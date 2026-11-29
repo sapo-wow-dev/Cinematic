@@ -1783,7 +1783,7 @@ end
 -- edges off too.
 function ns.TestLowHealth()
 	db = db or ns.GetDB()
-	ns.Log("vitals", "test from " .. tostring((debugstack(2, 1, 0) or "?"):gsub("\n", " ")))
+	ns.Log("vitals", "test from " .. tostring((ns.Stack(3, 1, 0):match(".+") or "?"):gsub("\n", " ")))
 	test = { from = db.lowHealthTestFrom, to = db.lowHealthTestTo, time = db.lowHealthTestTime,
 		start = GetTime(), hits = db.lowHealthTestHits }
 	glimpse = nil
@@ -1797,7 +1797,7 @@ end
 local GLIMPSE_FROM, GLIMPSE_TO, GLIMPSE_TIME = 0.7, 0.1, 1.4
 function ns.FlashVitals(seconds)
 	db = db or ns.GetDB()
-	ns.Log("vitals", "quick look from " .. tostring((debugstack(2, 1, 0) or "?"):gsub("\n", " ")))
+	ns.Log("vitals", "quick look from " .. tostring((ns.Stack(3, 1, 0):match(".+") or "?"):gsub("\n", " ")))
 	test ={ from = GLIMPSE_FROM, to = GLIMPSE_TO, time = GLIMPSE_TIME, start = GetTime(), hits = true,
 		hold = seconds or 2, quiet = true }
 	glimpse = true

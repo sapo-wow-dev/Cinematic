@@ -170,6 +170,25 @@ Check("raised by SetAlphaFromBoolean while faded: put back to 0", seenPart:GetAl
 panel2:SetAlpha(1)
 ns.SyncDetached(panel2)
 Check("its frame back up: the secret part back at 1", seenPart:GetAlpha() == 1, seenPart:GetAlpha())
+
+-- The call stack itself secret (BetterBlizzFrames' party range alpha detaching
+-- a frame's background from inside the game's range check, Forever 2026-11-28:
+-- "attempt to index local 'stack' (a secret string value)"). No error, and the
+-- part still fades with its frame, as the game's.
+local panel3 = Alpha(CreateFrame("Frame", "TestSecretStackPanel", UIParent))
+local background = Alpha(CreateFrame("Frame", "TestRangeBackground", panel3))
+panel3:SetAlpha(0.5)
+ns.SyncDetached(panel3)
+stack = SECRET
+local ok, err = pcall(background.SetIgnoreParentAlpha, background, true)
+stack = ""
+Check("a secret call stack: no error", ok, err)
+Check("a secret call stack: the part still fades with its frame", background:GetAlpha() == 0.5, background:GetAlpha())
+Check("a secret call stack: read as the game's", (ns.DetachedFor(panel3)[1] or {}).by == "game",
+	(ns.DetachedFor(panel3)[1] or {}).by)
+panel3:SetAlpha(1)
+ns.SyncDetached(panel3)
+Check("a secret call stack: its frame back up, the part back at 1", background:GetAlpha() == 1, background:GetAlpha())
 issecretvalue = realIsSecret -- luacheck: ignore 121
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

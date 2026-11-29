@@ -39,6 +39,19 @@ function Check.True(value)
 	return value and true or false
 end
 
+-- The call stack as a string we may read, "" when the game won't say. Inside a
+-- hook on the game's secret work (another addon's SetIgnoreParentAlpha from a
+-- range check, the game's combat text) debugstack() itself is a secret string:
+-- matching it errors "a secret string value, while execution tainted" (rule
+-- forever.debugstack.secret-in-hook; BetterBlizzFrames party range alpha,
+-- 2026-11-28). Use this, never debugstack() straight, for anything read.
+function Check.Stack(...)
+	local stack = _G.debugstack and _G.debugstack(...)
+	if type(stack) ~= "string" or (issecretvalue and issecretvalue(stack)) then return "" end
+	return stack
+end
+ns.Stack = Check.Stack
+
 -- Frames and regions ------------------------------------------------------------
 
 -- Whether our code may call its methods: not forbidden (forbidden ones, like

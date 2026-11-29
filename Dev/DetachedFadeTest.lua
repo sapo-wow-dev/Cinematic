@@ -29,11 +29,18 @@ local function Plain(value)
 	if value == nil or (issecretvalue and issecretvalue(value)) then return nil end
 	return value
 end
+-- (Each read only where the region has it: retail's gryphons lack one,
+-- "attempt to call a nil value" here, queue run q15cc 2026-11-29.)
+local function Read(region, method)
+	local fn = region[method]
+	if type(fn) ~= "function" then return "n/a" end
+	return tostring(Plain(fn(region)))
+end
 local function Describe(region)
 	if not region then return "missing" end
-	return ("alpha %s, effective %s, ignores parent %s, visible %s"):format(tostring(Plain(region:GetAlpha())),
-		tostring(Plain(region:GetEffectiveAlpha())), tostring(region:IsIgnoringParentAlpha()),
-		tostring(region:IsVisible()))
+	return ("%s: alpha %s, effective %s, ignores parent %s, visible %s"):format(
+		type(region.GetObjectType) == "function" and region:GetObjectType() or "?", Read(region, "GetAlpha"),
+		Read(region, "GetEffectiveAlpha"), Read(region, "IsIgnoringParentAlpha"), Read(region, "IsVisible"))
 end
 local function Shot()
 	pcall(function() Screenshot() end)
@@ -64,7 +71,14 @@ local theirsBool = loadstring([[
 local function Caps()
 	local bar = _G.MainActionBar or _G.MainMenuBar
 	local caps = bar and bar.EndCaps
-	return caps, caps and caps.LeftEndCap, caps and caps.RightEndCap
+	-- (Only gryphons that take every call the step makes: on retail one is
+	-- missing, and step 2 errored, queue run q15cc 2026-11-29: skipped there.)
+	for _, part in ipairs({ caps or false, caps and caps.LeftEndCap or false, caps and caps.RightEndCap or false }) do
+		for _, method in ipairs({ "GetAlpha", "SetAlpha", "GetEffectiveAlpha", "IsIgnoringParentAlpha" }) do
+			if not part or type(part[method]) ~= "function" then return nil end
+		end
+	end
+	return caps, caps.LeftEndCap, caps.RightEndCap
 end
 local function LogCaught(label)
 	local caught = ns.DetachedFor and ns.barArtStandIn and ns.DetachedFor(ns.barArtStandIn) or {}

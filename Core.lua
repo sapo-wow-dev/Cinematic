@@ -3317,7 +3317,7 @@ local function FromOthersAddon()
 	if not next(ns.OTHERS_CVAR_ADDONS) then
 		return false
 	end
-	local stack = (debugstack() or ""):gsub("\\", "/")
+	local stack = ns.Stack():gsub("\\", "/")
 	for folder in pairs(ns.OTHERS_CVAR_ADDONS) do
 		if stack:find("AddOns/" .. folder .. "/", 1, true) then
 			return true
@@ -3357,7 +3357,7 @@ local function CheckHeldCVar(name)
 		-- nobody remembers making can be traced: the game's options panel, a
 		-- /run, another addon, a test of ours.)
 		local by = "?"
-		for line in (debugstack and debugstack(3) or ""):gmatch("[^\n]+") do
+		for line in ns.Stack(4):gmatch("[^\n]+") do
 			local file = line:match("%[([^%]]+)%]") or line:match("^([^:]+:%d+)")
 			if file and not file:find("Core%.lua") and file ~= "C" and not file:find("^string") then
 				by = line:match("[^/\\]+%]?:%d+") or file
@@ -4030,7 +4030,7 @@ local function RunStep()
 	return stepFn(stepA, stepB, stepC, stepD)
 end
 local function StepHandler(err)
-	stepStack = debugstack(2)
+	stepStack = ns.Stack(3)
 	return err
 end
 local function Step(fn, a, b, c, d)

@@ -252,7 +252,7 @@ local function Log(frame, what)
 end
 
 local function Caller()
-	local stack = (debugstack(3, 2, 0) or "?"):gsub("\n", " < "):gsub("Interface[/\\]AddOns[/\\]", "")
+	local stack = (ns.Stack(4, 2, 0):match(".+") or "?"):gsub("\n", " < "):gsub("Interface[/\\]AddOns[/\\]", "")
 	return stack
 end
 

@@ -115,7 +115,7 @@ local function TraceMusicWrite(name, value)
 		MusicTrace(("fade %s = %s"):format(name, tostring(value)))
 		return
 	end
-	local stack = debugstack(3) or ""
+	local stack = ns.Stack(4)
 	if name == "Sound_MusicVolume" then
 		local ours = stack:find("AddOns/" .. ADDON_NAME .. "/", 1, true) ~= nil
 		local volume = tonumber(value)
@@ -576,7 +576,7 @@ local function MusicSwitchedByPlayer(name)
 		return
 	end
 	if ns.musicKeep.Idle() then return end -- (Audit 2026-11-25, D15: nothing held to note it in)
-	local stack = debugstack(3) or ""
+	local stack = ns.Stack(4)
 	if stack:find("AddOns/" .. ADDON_NAME .. "/", 1, true) then
 		return -- the addon's own switch
 	end

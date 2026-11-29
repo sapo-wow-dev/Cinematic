@@ -659,7 +659,7 @@ do
 		if pending or type(name) ~= "string" or not ROW_CVARS[name:lower()] then
 			return
 		end
-		local stack = (debugstack() or ""):gsub("\\", "/")
+		local stack = ns.Stack():gsub("\\", "/")
 		for folder, label in pairs(watched) do
 			if stack:find("AddOns/" .. folder .. "/", 1, true) then
 				pending = true

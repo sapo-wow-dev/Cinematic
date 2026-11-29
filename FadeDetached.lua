@@ -61,8 +61,10 @@ local function NameOf(region)
 end
 
 -- Who called SetIgnoreParentAlpha: the first addon on the stack (not this file).
+-- (ns.Stack: called from a hook on the game's secret work, BetterBlizzFrames'
+-- party range alpha on Forever, the stack is secret: "game" then.)
 local function Caller()
-	local stack = debugstack and debugstack(2, 10, 0) or ""
+	local stack = ns.Stack(3, 10, 0)
 	for line in stack:gmatch("[^\n]+") do
 		if not line:find("FadeDetached.lua", 1, true) then
 			if line:find(OUR_FOLDER) then return ADDON_NAME end

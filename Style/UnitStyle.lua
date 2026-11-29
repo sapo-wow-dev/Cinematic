@@ -2856,7 +2856,7 @@ function ns.RefreshUnitStyle(again)
 	-- (Each on its own, so one's trouble leaves the others dressed, with where it was.)
 	for _, info in ipairs(FRAMES) do
 		local ok, err = xpcall(function() DressFrame(info) end, function(text)
-			return tostring(text) .. " at " .. tostring(debugstack and debugstack(2, 3, 0))
+			return tostring(text) .. " at " .. ns.Stack(3, 3, 0)
 		end)
 		if not ok then ns.Log("style", "unit frame " .. tostring(info[1]) .. " failed: " .. err) end
 	end

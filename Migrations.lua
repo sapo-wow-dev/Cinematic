@@ -6079,7 +6079,7 @@ end
 function ns.RunMigrations()
 	for index, step in ipairs(STEPS) do
 		local ok, err = xpcall(step, function(message)
-			return tostring(message) .. "\n" .. (debugstack and debugstack(2) or "")
+			return tostring(message) .. "\n" .. ns.Stack(3)
 		end)
 		if not ok then
 			ns.migrationErrors = ns.migrationErrors or {}

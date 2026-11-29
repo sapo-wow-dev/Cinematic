@@ -1820,7 +1820,8 @@ function ns.PageBuildStep(now)
 		job.skipLooks = job.skipLooks - 1
 		return
 	end
-	local stack = (debugstack and debugstack(2, 100, 100))
+	-- (ns.Stack: "" when the game won't say, a secret stack: Checks.lua.)
+	local stack = (debugstack and ns.Stack(3, 100, 100))
 		or (debug and debug.traceback and debug.traceback()) or "[C]"
 	if stack:find("[C]", 1, true) then
 		job.skipLooks = 3

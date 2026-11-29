@@ -420,6 +420,31 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
     example = [[bad argument #1 to 'SendChatMessage' (Secret values are only allowed during untainted execution for this argument)]],
     source = "memory: chat-secret-blocked",
   },
+  {
+    id = "debugstack-secret",
+    status = "fixed",
+    title = "Reading debugstack() inside a hook on the game's secret work: \"attempt to index local 'stack' (a secret string value)\"",
+    match = {
+      all = { "a secret string value" },
+      any = { "local 'stack'", "debugstack" },
+    },
+    why = {
+      call = "stack:gmatch / :find / :gsub on what debugstack() returned",
+      caller = "FadeDetached.lua Caller(), from our hook on the shared SetIgnoreParentAlpha",
+      path = "the game's CompactUnitFrame_UpdateInRange (secret in-range) -> BetterBlizzFrames' party range alpha hook (forever/BetterBlizzFrames.lua:2777) -> frame.background:SetIgnoreParentAlpha(true) -> our hook -> debugstack() is a secret string",
+      rule = "debugstack() itself comes back secret when called from inside the game's secret work, ours or another addon's hook on it (engine rule forever.debugstack.secret-in-hook)",
+      pattern = "any debugstack() read with string methods: hooks, error handlers, CVar watchers",
+    },
+    dont = "Never read debugstack() straight: use ns.Stack(level + 1, ...) (Checks.lua), \"\" when the game won't say. Modules.lua (loads before Checks.lua) checks issecretvalue itself.",
+    fix = "2026-11-29: Check.Stack / ns.Stack in Checks.lua; every shipped debugstack read moved to it. Tools/offline/gryphons.lua: a secret call stack",
+    engine = { "forever.debugstack.secret-in-hook" },
+    seen = { "2026-11-20", "2026-11-28" },
+    example = [[Interface/AddOns/Cinematic/FadeDetached.lua:66: attempt to index local 'stack' (a secret string value, while execution tainted by 'Cinematic')
+[Interface/AddOns/Cinematic/FadeDetached.lua]:254: in function <Interface/AddOns/Cinematic/FadeDetached.lua:251>
+[C]: in function 'SetIgnoreParentAlpha'
+[Interface/AddOns/BetterBlizzFrames/forever/BetterBlizzFrames.lua]:2777: in function <...dOns/BetterBlizzFrames/forever/BetterBlizzFrames.lua:2770>]],
+    source = "a player's comment, 2026-11-28 (WoW Forever, BetterBlizzFrames)",
+  },
 
   -- Calls and drawing ----------------------------------------------------------
   {

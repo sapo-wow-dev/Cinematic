@@ -52,7 +52,7 @@ hooksecurefunc("CreateFrame", function(_, name, parent)
 			frame = count > 0 and select(count, UIParent:GetChildren())
 		end
 		if type(frame) == "table" then
-			madeBy[frame] = StackAddon(debugstack(2, 8, 0) or "")
+			madeBy[frame] = StackAddon(ns.Stack(3, 8, 0))
 		end
 	end
 end)

@@ -263,7 +263,7 @@ function ns.DebugCVarCost()
 			kept[name], counts[name] = fn, 0
 			ns[name] = function(...)
 				counts[name] = counts[name] + 1
-				if not stack then stack = debugstack and debugstack(2, 12, 0) or "?" end
+				if not stack then stack = ns.Stack(3, 12, 0) end
 				return fn(...)
 			end
 		end

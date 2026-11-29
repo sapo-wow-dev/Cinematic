@@ -217,7 +217,9 @@ function ns.Module(name, fn)
 	assert(PARTS[name], "unknown module " .. tostring(name))
 	-- (The game's stack text; offline, Lua's own.)
 	local stack = (debugstack and debugstack(2, 1, 0)) or (debug and debug.traceback and debug.traceback("", 2)) or ""
-	local file = type(stack) == "string" and stack:match("([%w_]+%.lua)")
+	-- (Loads before Checks.lua, so no ns.Stack: a secret stack is skipped here.)
+	local file = type(stack) == "string" and not (issecretvalue and issecretvalue(stack))
+		and stack:match("([%w_]+%.lua)")
 	if file then
 		partFiles[name] = partFiles[name] or {}
 		partFiles[name][file] = true

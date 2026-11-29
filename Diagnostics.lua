@@ -294,7 +294,7 @@ end
 -- feature starting over) turns it back on.
 local loopStack
 local function LoopHandler(err)
-	loopStack = debugstack and debugstack(2) or "" -- (none offline)
+	loopStack = ns.Stack(3) -- ("" offline, or when the game won't say)
 	return err
 end
 local function Breaker(frame, wrapped, why)
@@ -422,7 +422,7 @@ end
 local featureLoops = {} -- { frame, run, wanted, on }
 local gateStack
 local function GateHandler(err)
-	gateStack = debugstack and debugstack(2) or "" -- (none offline)
+	gateStack = ns.Stack(3) -- ("" offline, or when the game won't say)
 	return err
 end
 local function SyncFeatureLoop(loop)
@@ -632,12 +632,12 @@ local usingBugGrabber = false
 local original = geterrorhandler()
 seterrorhandler(function(message, ...)
 	-- (Dev copy's error window hears every one, even those dropped below.)
-	if ns.DevTap and not forwarding then pcall(ns.DevTap, "error", message, debugstack(2)) end
+	if ns.DevTap and not forwarding then pcall(ns.DevTap, "error", message, ns.Stack(3)) end
 	if Harmless(message) then -- (see Harmless)
 		return
 	end
 	if not forwarding and not usingBugGrabber then
-		local stack = debugstack(2)
+		local stack = ns.Stack(3)
 		if IsOurs(message) or IsOurs(stack) then
 			pcall(ns.ReportError, message, stack)
 		end
@@ -712,10 +712,10 @@ watcher:SetScript("OnEvent", function(_, event, addon, action)
 		-- (The event comes during the blocked call, so the stack says whose it
 		-- was; each different one logged once. Both ends: the top is the
 		-- blocked call, the bottom what started it, a click or code of ours.)
-		local stack = debugstack(2, 8, 8)
+		local stack = ns.Stack(3, 8, 8)
 		-- (Settings opened in a fight with the gamepad UI: known, harmless,
 		-- not logged: Options.lua ns.QuietSettingsBlock.)
-		if ns.QuietSettingsBlock and ns.QuietSettingsBlock(debugstack(2, 30, 0)) then return end
+		if ns.QuietSettingsBlock and ns.QuietSettingsBlock(ns.Stack(3, 30, 0)) then return end
 		ns.Log("BLOCKED", ("%s: %s"):format(event, tostring(action)))
 		if type(stack) == "string" and not blockedStacks[stack] then
 			blockedStacks[stack] = true

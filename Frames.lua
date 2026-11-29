@@ -13537,7 +13537,7 @@ do
 			local function OnMoved(frame)
 				if ns.swingDebug then
 					ns.Log("swing", ("%s SetPoint%s -> %s | %s"):format(frame:GetName() or "?", order.moving and " (ours)" or "",
-						order.Describe(frame), (debugstack(3, 2, 0) or ""):gsub("\n", " < ")))
+						order.Describe(frame), ns.Stack(4, 2, 0):gsub("\n", " < ")))
 				end
 				if order.moving then return end
 				order.game[frame] = nil
@@ -13563,7 +13563,7 @@ do
 				hooksecurefunc(bar, "ClearAllPoints", function(frame)
 					if ns.swingDebug and not order.moving then
 						ns.Log("swing", ("%s ClearAllPoints by the game | %s"):format(frame:GetName() or "?",
-							(debugstack(3, 2, 0) or ""):gsub("\n", " < ")))
+							ns.Stack(4, 2, 0):gsub("\n", " < ")))
 					end
 				end)
 			end
