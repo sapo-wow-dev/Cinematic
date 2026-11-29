@@ -289,7 +289,10 @@ do
 	local hearthItemSpell = {} -- item ID -> its spell ID, once the game has said
 	local pendingItems = {}
 	local GetItemSpell = C_Item and C_Item.GetItemSpell or _G.GetItemSpell
-	local function LearnHearthItem(itemID)
+	-- (ask: whether to ask the game to load it. Never from its own
+	-- GET_ITEM_INFO_RECEIVED: an item it can't load answers again each time,
+	-- a loop; release review 2026-11-29.)
+	local function LearnHearthItem(itemID, ask)
 		local ok, _, spellID = pcall(GetItemSpell or error, itemID)
 		if ok and type(spellID) == "number" then
 			hearthItemSpell[itemID], pendingItems[itemID] = spellID, nil
@@ -297,7 +300,7 @@ do
 			return true
 		end
 		pendingItems[itemID] = true
-		if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
+		if ask and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
 	end
 	function ns.HearthItemSpell(itemID) return hearthItemSpell[itemID] end
 	-- (Retail 12.1.5: at login the game knows the toys' names but not yet their
@@ -305,7 +308,7 @@ do
 	-- cast's start, so the ones still missing are asked again then.)
 	local function LearnPendingItems()
 		if next(pendingItems) then
-			for id in pairs(pendingItems) do LearnHearthItem(id) end
+			for id in pairs(pendingItems) do LearnHearthItem(id, true) end
 		end
 	end
 	ns.LearnHearthItems = LearnPendingItems
@@ -316,20 +319,34 @@ do
 	local itemWatcher = CreateFrame("Frame")
 	itemWatcher:RegisterEvent("PLAYER_LOGIN")
 	itemWatcher:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-	itemWatcher:SetScript("OnEvent", function(_, event, itemID)
+	itemWatcher:SetScript("OnEvent", function(_, event, itemID, success)
 		if event == "PLAYER_LOGIN" then
-			for _, id in ipairs(HEARTH_ITEMS) do LearnHearthItem(id) end
+			for _, id in ipairs(HEARTH_ITEMS) do LearnHearthItem(id, true) end
 		elseif pendingItems[itemID] then
-			LearnHearthItem(itemID)
+			-- (One the game says doesn't exist here: not asked about again.)
+			if success == false then pendingItems[itemID] = nil else LearnHearthItem(itemID) end
 		end
 	end)
 	-- Your house (Housing Dashboard's Teleport Home, or a friend's house from
 	-- your friends list): its cast has no name to go by, so a cast starting
 	-- just after one of the game's house trips is asked for counts as a
-	-- Hearthstone, and that spell from then on (retail).
+	-- Hearthstone. That spell counts from then on only once it took you away
+	-- (a loading screen just after it): a trip the game refused, and a mount
+	-- cast right after, made the mount a Hearthstone for the session
+	-- (release review 2026-11-29).
 	local houseAskedAt -- GetTime() when a house trip was asked for
 	local HOUSE_WINDOW = 1.5 -- seconds after it for its cast to start
-	local houseSpells = {}
+	local HOUSE_LOADING = 3 -- seconds after its cast's end for the loading screen
+	local houseSpells = {} -- spells that took you away after a house trip was asked for
+	local houseCast, houseCastEnd -- this trip's cast: its spell, and when it ended
+	itemWatcher:RegisterEvent("LOADING_SCREEN_ENABLED")
+	itemWatcher:RegisterEvent("PLAYER_LEAVING_WORLD")
+	itemWatcher:HookScript("OnEvent", function(_, event)
+		if (event == "LOADING_SCREEN_ENABLED" or event == "PLAYER_LEAVING_WORLD") and houseCast
+			and (not houseCastEnd or GetTime() - houseCastEnd <= HOUSE_LOADING) then
+			houseSpells[houseCast] = true
+		end
+	end)
 	ns.houseCalls = {} -- (the C_Housing calls watched: for /cine debug hearthtoys)
 	if C_Housing then
 		for name, fn in pairs(C_Housing) do
@@ -343,7 +360,13 @@ do
 		end
 		table.sort(ns.houseCalls)
 	end
-	function ns.HouseSpells() return houseSpells end
+	-- (The learned ones and this trip's cast: /cine debug hearthtoys waits on it mid-cast.)
+	function ns.HouseSpells()
+		local out = {}
+		for id in pairs(houseSpells) do out[id] = true end
+		if houseCast then out[houseCast] = true end
+		return out
+	end
 	local MIN_SWING = 1.5  -- seconds, at least, for the swing round
 	local castEndsAt -- when the cast ends (GetTime), while casting one
 	local castCamera = false -- that cast's event has the tele camera
@@ -351,13 +374,18 @@ do
 	-- "Hearth", "Teleport" or nil for a spell.
 	local function DepartEvent(spellID, castEvent)
 		if castEvent == "UNIT_SPELLCAST_START" then LearnPendingItems() end
-		if castEvent == "UNIT_SPELLCAST_START" and houseAskedAt and GetTime() - houseAskedAt <= HOUSE_WINDOW
-			and type(spellID) == "number" then
+		local secret = issecretvalue and issecretvalue(spellID)
+		if castEvent == "UNIT_SPELLCAST_START" then
+			houseCast, houseCastEnd = nil, nil
+			if houseAskedAt and GetTime() - houseAskedAt <= HOUSE_WINDOW and type(spellID) == "number" and not secret then
+				houseCast = spellID
+			end
 			houseAskedAt = nil
-			houseSpells[spellID] = true
+		elseif houseCast and spellID == houseCast and not secret then
+			houseCastEnd = GetTime()
 		end
 		local ok, event = pcall(function()
-			if HEARTH_IDS[spellID] or houseSpells[spellID] then
+			if HEARTH_IDS[spellID] or houseSpells[spellID] or (houseCast and spellID == houseCast) then
 				return "Hearth"
 			elseif TELEPORT_IDS[spellID] then
 				return "Teleport"
