@@ -708,7 +708,17 @@ do
 			return
 		end
 		hooked = true
-		for key in pairs(ROW_CVARS) do known[key] = GetCVar(key) end
+		local function Refresh()
+			for key in pairs(ROW_CVARS) do known[key] = GetCVar(key) end
+		end
+		Refresh()
+		-- (Again once the game has set its stored settings, which it does
+		-- without a SetCVar we'd see: a stale "off" missed the addon's switch
+		-- off. Release review 2026-11-29.)
+		local refresher = CreateFrame("Frame")
+		refresher:RegisterEvent("VARIABLES_LOADED")
+		refresher:RegisterEvent("PLAYER_LOGIN")
+		refresher:SetScript("OnEvent", Refresh)
 		if C_CVar and C_CVar.SetCVar then
 			hooksecurefunc(C_CVar, "SetCVar", ns.Profiled("Nameplate addon SetCVar hook", OnWrite))
 		end
