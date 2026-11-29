@@ -266,21 +266,98 @@ end
 -- (DepartTimeLeft), then a spin that speeds up, zooming in over the cast.
 -- Cancelled, it turns back and zooms back out; gone, the camera swings round
 -- behind you where you arrive.
--- Hearthstone itself and Astral Recall by ID, and any spell whose name holds
--- "Hearthstone" in your game language (Dalaran, Garrison, the toys). Teleports:
+-- Hearthstone itself and Astral Recall by ID, the hearthstone toys by their
+-- items (HEARTH_ITEMS), your house trips (retail), and any spell whose name
+-- holds "Hearthstone" in your game language (Dalaran, Garrison). Teleports:
 -- the mage city ones by ID, and any spell named like "Teleport: Stormwind" in
 -- your game language (the part up to the colon), Moonglade and newer cities too.
 do
 	local HEARTH_IDS = { [8690] = true, [556] = true }
 	local TELEPORT_IDS = { [3561] = true, [3562] = true, [3563] = true, [3565] = true, [3566] = true, [3567] = true }
+	-- The toys (and a few items) that take you to your Hearthstone's inn: many
+	-- of their spells aren't named "Hearthstone" (Venthyr Sinstone, Path of the
+	-- Naaru, Broker Translocation Matrix...), so each one's spell is asked from
+	-- the game by its item and counts as a Hearthstone (a player 2026-11-28:
+	-- no Teleport Vision with a hearthstone toy). An item the game hasn't
+	-- loaded yet is asked for and added when it comes in.
+	local HEARTH_ITEMS = {
+		28585, 54452, 64488, 93672, 142542, 162973, 163045, 165669, 165670, 165802, 166746, 166747,
+		168907, 172179, 180290, 182773, 183716, 184353, 188952, 190196, 190237, 193588, 200630,
+		206195, 208704, 209035, 210455, 212337, 228940, 235016, 236687, 245970, 246565,
+	}
+	ns.HEARTH_ITEMS = HEARTH_ITEMS -- (for /cine debug hearthtoys)
+	local hearthItemSpell = {} -- item ID -> its spell ID, once the game has said
+	local pendingItems = {}
+	local GetItemSpell = C_Item and C_Item.GetItemSpell or _G.GetItemSpell
+	local function LearnHearthItem(itemID)
+		local ok, _, spellID = pcall(GetItemSpell or error, itemID)
+		if ok and type(spellID) == "number" then
+			hearthItemSpell[itemID], pendingItems[itemID] = spellID, nil
+			HEARTH_IDS[spellID] = true
+			return true
+		end
+		pendingItems[itemID] = true
+		if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
+	end
+	function ns.HearthItemSpell(itemID) return hearthItemSpell[itemID] end
+	-- (Retail 12.1.5: at login the game knows the toys' names but not yet their
+	-- spells, and no event says when it does; the toy you use has it by its
+	-- cast's start, so the ones still missing are asked again then.)
+	local function LearnPendingItems()
+		if next(pendingItems) then
+			for id in pairs(pendingItems) do LearnHearthItem(id) end
+		end
+	end
+	ns.LearnHearthItems = LearnPendingItems
+	function ns.IsHearthToySpell(spellID)
+		for _, id in pairs(hearthItemSpell) do if id == spellID then return true end end
+		return false
+	end
+	local itemWatcher = CreateFrame("Frame")
+	itemWatcher:RegisterEvent("PLAYER_LOGIN")
+	itemWatcher:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+	itemWatcher:SetScript("OnEvent", function(_, event, itemID)
+		if event == "PLAYER_LOGIN" then
+			for _, id in ipairs(HEARTH_ITEMS) do LearnHearthItem(id) end
+		elseif pendingItems[itemID] then
+			LearnHearthItem(itemID)
+		end
+	end)
+	-- Your house (Housing Dashboard's Teleport Home, or a friend's house from
+	-- your friends list): its cast has no name to go by, so a cast starting
+	-- just after one of the game's house trips is asked for counts as a
+	-- Hearthstone, and that spell from then on (retail).
+	local houseAskedAt -- GetTime() when a house trip was asked for
+	local HOUSE_WINDOW = 1.5 -- seconds after it for its cast to start
+	local houseSpells = {}
+	ns.houseCalls = {} -- (the C_Housing calls watched: for /cine debug hearthtoys)
+	if C_Housing then
+		for name, fn in pairs(C_Housing) do
+			-- (Not the Get... ones: the game's own windows ask GetVisitCooldownInfo
+			-- all the time, and a toy cast just after it counted as a house trip.)
+			if type(fn) == "function" and not name:find("^Get")
+				and (name:find("Teleport", 1, true) or name:find("Visit", 1, true)) then
+				ns.houseCalls[#ns.houseCalls + 1] = name
+				pcall(hooksecurefunc, C_Housing, name, function() houseAskedAt = GetTime() end)
+			end
+		end
+		table.sort(ns.houseCalls)
+	end
+	function ns.HouseSpells() return houseSpells end
 	local MIN_SWING = 1.5  -- seconds, at least, for the swing round
 	local castEndsAt -- when the cast ends (GetTime), while casting one
 	local castCamera = false -- that cast's event has the tele camera
 	local pretending = false -- castEndsAt is a pretend cast's (the tele camera's key: PretendDepartCast)
 	-- "Hearth", "Teleport" or nil for a spell.
-	local function DepartEvent(spellID)
+	local function DepartEvent(spellID, castEvent)
+		if castEvent == "UNIT_SPELLCAST_START" then LearnPendingItems() end
+		if castEvent == "UNIT_SPELLCAST_START" and houseAskedAt and GetTime() - houseAskedAt <= HOUSE_WINDOW
+			and type(spellID) == "number" then
+			houseAskedAt = nil
+			houseSpells[spellID] = true
+		end
 		local ok, event = pcall(function()
-			if HEARTH_IDS[spellID] then
+			if HEARTH_IDS[spellID] or houseSpells[spellID] then
 				return "Hearth"
 			elseif TELEPORT_IDS[spellID] then
 				return "Teleport"
@@ -306,6 +383,7 @@ do
 		end)
 		return ok and event or nil
 	end
+	function ns.DepartEventOf(spellID) return DepartEvent(spellID) end -- (for /cine debug hearthtoys)
 	local departWatcher = CreateFrame("Frame")
 	departWatcher:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
 	departWatcher:RegisterUnitEvent("UNIT_SPELLCAST_STOP", "player")
@@ -314,7 +392,7 @@ do
 	departWatcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 
 	departWatcher:SetScript("OnEvent", function(_, event, _, _, spellID)
-		local depart = DepartEvent(spellID)
+		local depart = DepartEvent(spellID, event)
 		if not depart then
 			return
 		elseif event ~= "UNIT_SPELLCAST_START" and event ~= "UNIT_SPELLCAST_SUCCEEDED"
