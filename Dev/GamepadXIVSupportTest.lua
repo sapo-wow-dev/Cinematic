@@ -330,6 +330,62 @@ ns.TestKit.Define({
 			Force("addon:gxivPrompt", nil)
 			Force("gamepadbars", nil)
 		end },
+		-- (A player's log, 2026-11-26: with the gamepad UI, a settings page made
+		-- with the settings open took 19 s, and the game stopped it half made.
+		-- The game's SmartNavigation looks over the whole settings window for
+		-- each frame made in it; Options.lua lazyPages.OffNav makes pages off
+		-- the window. Tools/offline/gamepadpages.lua has the offline half.)
+		{ key = "pages", title = "settings pages made quickly with the gamepad UI (hands off)", seconds = 30,
+			run = function(r)
+			if not GamepadUI() then r:Skip("the gamepad UI is off") return end
+			if not SettingsPanel:IsShown() then ns.OpenOptions("Profiles") end
+			r:Sleep(1.5)
+			local nav = rawget(_G, "SmartNavigation")
+			local panels = type(nav) == "table" and rawget(nav, "activePanels")
+			local active = type(panels) == "table" and #panels or 0
+			r:Log(("settings open: %s, gamepad navigation panels active: %d"):format(tostring(SettingsPanel:IsShown()),
+				active))
+			r:Verdict(active > 0, "the gamepad navigation watches the open settings window")
+			local FRAMES = 60
+			local function Build(canvas)
+				for _ = 1, FRAMES do CreateFrame("Button", nil, CreateFrame("Frame", nil, canvas)) end
+			end
+			local function Timed(fn)
+				local started = debugprofilestop()
+				fn()
+				return debugprofilestop() - started
+			end
+			local old = CreateFrame("Frame", nil, SettingsPanel)
+			old:Hide()
+			local oldMs = Timed(function() Build(old) end)
+			local new = CreateFrame("Frame", nil, SettingsPanel)
+			new:Hide()
+			local newMs = Timed(function() ns.BuildOffNav(new, Build, new) end)
+			local back = new:GetParent() == SettingsPanel
+			old:SetParent(nil)
+			new:SetParent(nil)
+			r:Log(("%d frames in the window: %.0f ms made in place, %.0f ms made off it"):format(FRAMES * 2, oldMs,
+				newMs))
+			r:Verdict(back, "made off the window, then put back in it")
+			r:Verdict(newMs < 100, "made off the window: quick")
+			r:Verdict(newMs * 4 < oldMs or oldMs < 100, "made off the window: far quicker than in place")
+			-- (A real page not made yet: the HUD first, as in the log.)
+			local waiting
+			for _, entry in ipairs(ns.lazySettingsPages or {}) do
+				if not entry.made and (not waiting or entry.name == "HUD") then waiting = entry end
+			end
+			if waiting then
+				local ms = Timed(function() waiting.Make("gamepad test") end)
+				r:Log(("page %s made in %.0f ms with the settings open"):format(waiting.name, ms))
+				r:Verdict(ms < 3000, ("page %s made in under 3 s (the log had 19 s)"):format(waiting.name))
+				ns.OpenOptions(waiting.name)
+				r:Sleep(1)
+				r:Shot("the page made with the gamepad UI on")
+			else
+				r:Log("every page made already this session: the timed frames above stand for them")
+			end
+			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+		end },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.gamepadXIVTestSolo then r:Log("Gamepad XIV was loaded already: list left as it was") return end
 			CinematicDB.gamepadXIVTestSolo = nil

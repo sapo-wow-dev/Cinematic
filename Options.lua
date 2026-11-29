@@ -1843,6 +1843,34 @@ function lazyPages.Where(stack)
 	end
 	return #spots > 0 and table.concat(spots, " < ") or "?"
 end
+-- Builds a page off the gamepad UI's watch. With Forever's gamepad UI and the
+-- settings open, the game's SmartNavigation looks over every button in the
+-- whole settings window each time a frame is made inside it (its CreateFrame
+-- hook: SmartNavigation.lua UpdateParent > RefreshButtonGroups): thousands of
+-- looks for a page's thousands of frames. The HUD page took 19 s, till the
+-- game stopped it half made ("script ran too long", a player's log,
+-- 2026-11-26). Made with the canvas off the window (no parent, at the same
+-- scale and level), the hook finds no window; put back, one new frame on it
+-- has the game look over the window once.
+function lazyPages.OffNav(canvas, fn, ...)
+	local nav = rawget(_G, "SmartNavigation")
+	local panels = type(nav) == "table" and rawget(nav, "activePanels")
+	local parent = canvas and canvas.GetParent and canvas:GetParent()
+	if not (type(panels) == "table" and #panels > 0 and parent) then return fn(...) end
+	local scale, level = canvas:GetScale(), canvas:GetFrameLevel()
+	local effective = canvas:GetEffectiveScale()
+	canvas:SetParent(nil)
+	canvas:SetScale(effective)
+	lazyPages.offNav = (lazyPages.offNav or 0) + 1 -- (/cine debug gamepadpages)
+	local results = { pcall(fn, ...) }
+	canvas:SetParent(parent)
+	canvas:SetScale(scale)
+	canvas:SetFrameLevel(level)
+	CreateFrame("Frame", nil, canvas) -- (the game's one look over the window)
+	if not results[1] then error(results[2], 0) end
+	return unpack(results, 2)
+end
+ns.BuildOffNav = lazyPages.OffNav
 -- Runs the job a step (or to its end, finishing); true once made.
 function lazyPages.Run(job, finishing)
 	if finishing then job.finishing = true end
@@ -1855,7 +1883,7 @@ function lazyPages.Run(job, finishing)
 		end
 		local from = job.stopAt or "the start"
 		job.resumed = debugprofilestop()
-		local ok, err = coroutine.resume(job.co)
+		local ok, err = lazyPages.OffNav(job.canvas, coroutine.resume, job.co)
 		local spent = debugprofilestop() - job.resumed
 		job.work, job.steps = job.work + spent, job.steps + 1
 		if spent > job.longest then
@@ -1884,9 +1912,9 @@ function lazyPages.Run(job, finishing)
 	until not job.finishing
 	return false
 end
-function lazyPages.Start(name, build, why)
+function lazyPages.Start(name, build, why, canvas)
 	local job = { name = name, why = why, co = coroutine.create(build), work = 0, steps = 0, longest = 0,
-		skipLooks = 0, blocked = 0 }
+		skipLooks = 0, blocked = 0, canvas = canvas }
 	lazyPages.job = job
 	lazyPages.stepper = lazyPages.stepper or CreateFrame("Frame")
 	-- (Its own section in a profile: the timed calls stopped inside it stay
@@ -1915,22 +1943,31 @@ function lazyPages.Add(canvas, name, build)
 		made = true
 		entry.made = true
 		if ahead then
-			entry.job = lazyPages.Start(name, build, why)
+			entry.job = lazyPages.Start(name, build, why, canvas)
 			return
 		end
 		local started = type(debugprofilestop) == "function" and debugprofilestop()
-		ns.Guard(build)
+		lazyPages.OffNav(canvas, ns.Guard, build)
 		local ended = type(started) == "number" and debugprofilestop()
 		if type(ended) == "number" and ns.Log then
 			ns.Log("load", ("settings page %s made when first needed (%s) in %d ms"):format(name, why or "?",
 				ended - started))
 		end
 	end
-	-- (The page's own OnShow, set as it's made, runs straight after.)
+	-- (The page's own OnShow, set as it's made, runs straight after. Not when
+	-- the build set none: then GetScript can hand back the game's own caller
+	-- of this one, its OnShow with a HookScript on it (the gamepad UI's), and
+	-- calling it called this again, a C stack overflow, a player's log,
+	-- 2026-11-26. So once in, a second call goes no further.)
+	local inFirstShow = false
 	local function FirstShow(self, ...)
-		Make("opened")
-		local onShow = self:GetScript("OnShow")
-		if onShow and onShow ~= FirstShow then onShow(self, ...) end
+		if inFirstShow then return end
+		inFirstShow = true
+		local ok, err = pcall(Make, "opened")
+		local onShow = ok and self:GetScript("OnShow")
+		if onShow and onShow ~= FirstShow then ok, err = pcall(onShow, self, ...) end
+		inFirstShow = false
+		if not ok then error(err, 0) end
 	end
 	canvas:SetScript("OnShow", FirstShow)
 	lazyPages.list[#lazyPages.list + 1] = Make
