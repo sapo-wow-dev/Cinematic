@@ -3687,14 +3687,14 @@ function ns.IsFriendlyShowOn(key) return IsListOn("friendlyShow", key, TARGET_SH
 -- Places as the Nameplates page has them (bar its PvP flagged column, which
 -- goes with the open world here). Their defaults are below.
 ns.PLACE_SHOW = {
-	{ list = "bgShow", label = L["BGs & arenas"], tip = L["Show all through CineMode in battlegrounds and arenas."] },
+	{ list = "bgShow", label = L["BGs & arenas"], tip = L["Keep everything showing in CineMode in battlegrounds and arenas."] },
 	{ list = "worldShow", label = L["Open world"],
-		tip = L["Show all through CineMode out in the world, including inns (capital cities count as Cities)."] },
-	{ list = "cityShow", label = L["Cities"], tip = L["Show all through CineMode in capital cities."] },
+		tip = L["Keep everything showing in CineMode out in the world, including inns (capital cities count as Cities)."] },
+	{ list = "cityShow", label = L["Cities"], tip = L["Keep everything showing in CineMode in capital cities."] },
 	{ list = "groupShow", label = L["Grouped"],
-		tip = L["Show all through CineMode while you're in a party or raid, wherever you are."] },
+		tip = L["Keep everything showing in CineMode while you're in a party or raid, wherever you are."] },
 	{ list = "instanceShow", label = L["Instances"],
-		tip = L["Show all through CineMode in dungeons, scenarios and raids."] },
+		tip = L["Keep everything showing in CineMode in dungeons, scenarios and raids."] },
 }
 local NO_DEFAULTS = {}
 -- Ticked to start with: the raid and party frames in battlegrounds and

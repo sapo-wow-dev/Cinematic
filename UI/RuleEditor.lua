@@ -622,7 +622,7 @@ function BuildEditor()
 	do
 		local x = 0
 		local LOGIC = { { "AND", "and", L["Both sides true. A word added after a word gets AND by itself."] },
-			{ "OR", "or", L["Either side true. Right after an AND that was added for you, it takes its place."] },
+			{ "OR", "or", L["True if either side is true. If you pick it right after an AND that was added for you, it replaces that AND."] },
 			{ "NOT", "not", L["The next word or brackets false. Shift-click a word to add it with NOT."] },
 			{ "(", "(", L["Opens a group, around what you add next."] }, { ")", ")", L["Closes the group."] } }
 		for _, spec in ipairs(LOGIC) do
