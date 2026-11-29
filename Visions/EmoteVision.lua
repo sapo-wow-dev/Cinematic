@@ -28,7 +28,7 @@ DEFAULTS.emoteVisionPadGrab = "PADRSTICK" -- gamepad: the button that lets the f
 DEFAULTS.emoteVisionPlates = true     -- its Nameplates tab (the cards that need a plate: plates = true) at all
 -- (Its master: set above ns.Module. Audit 2026-11-25)
 DEFAULTS.emoteSettings = true         -- its Settings tab at all (that tab's switch; off: its settings as they start)
-DEFAULTS.emoteStyle = true            -- its Look tab at all (that tab's switch; off: the starting look and spot)
+DEFAULTS.emoteStyle = true            -- its Look tab at all (that tab's switch; off: the starting look and size; the spot stays yours)
 DEFAULTS.emoteVisionScale = 1
 DEFAULTS.emoteVisionPortrait = true    -- their face (or class icon) on the card
 DEFAULTS.emoteVisionPlayerMenu = true  -- an Emote section on a player's right-click menu
@@ -556,15 +556,18 @@ end
 
 -- A setting of the Settings or Look tab as its Enable Page leaves it
 -- (emoteSettings, emoteStyle): off, its default; others as saved. (On ns:
--- this file's main chunk is at Lua's 200-local cap.)
+-- this file's main chunk is at Lua's 200-local cap.) Where the card sits
+-- (emoteVisionSpot, X, Y: what Move and dragging it save) is always yours:
+-- under the switch, a drag with Enable Style or the Look tab off was saved
+-- and never used, the card back above speech (a player, 2026-11-28; fix card
+-- Tools/audits/2026-11-28-emote-spot-switch.md).
 do
 	local TAB = {}
 	for _, key in ipairs({ "emoteVisionStill", "emoteVisionRepeats", "emoteVisionRepeatMins", "emoteVisionGroupBuffs",
 		"emoteVisionHold", "emoteVisionPadGrab", "emoteVisionPlayerMenu", "emoteVisionMenuEmotes" }) do
 		TAB[key] = "emoteSettings"
 	end
-	for _, key in ipairs({ "emoteVisionLook", "emoteVisionPortrait", "emoteVisionScale", "emoteVisionSpot",
-		"emoteVisionX", "emoteVisionY" }) do
+	for _, key in ipairs({ "emoteVisionLook", "emoteVisionPortrait", "emoteVisionScale" }) do
 		TAB[key] = "emoteStyle"
 	end
 	function ns.EmoteOpt(key)
@@ -4370,10 +4373,12 @@ function ns.CreateEmoteVisionStylePanel(kit)
 	Tabs(content, title, 4)
 	local intro = kit.PageIntro(content, title,
 		L["Pick its style, look and position."])
-	-- (Off: the card's style, words, frame and spot as they start: Look and Opt.)
+	-- (Off: the card's style, words, frame and size as they start: Look and Opt.
+	-- Where it sits stays yours, its X, Y, Move and Reset not greyed: 2026-11-28.)
 	local switch = kit.PageSwitch(content, "emoteStyle", L["Enable Page"],
-		L["When on, the cards look and sit as this page says. When off, they use their default look, size " ..
-			"and spot, and this page keeps your settings for when you turn it back on."], intro, Changed)
+		L["When on, the cards look as this page says. When off, they use their default look and size, " ..
+			"and this page keeps your settings for when you turn it back on. Where the card sits is always yours."],
+		intro, Changed)
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "emoteVision")
 	local b = ns.VisionRows(kit, content, stack, Changed)
@@ -4413,7 +4418,7 @@ function ns.CreateEmoteVisionStylePanel(kit)
 		ns.GetDB().emoteVisionSpot = "own"
 		Changed()
 	end
-	line:Box("X", "emoteVisionX", -2000, 2000, 1, "%d", 1, XY_TIP, Own, 52)
+	local xBox = line:Box("X", "emoteVisionX", -2000, 2000, 1, "%d", 1, XY_TIP, Own, 52)
 	local yBox = line:Box("Y", "emoteVisionY", 0, 1600, 1, "%d", 1, XY_TIP, Own, 52)
 	local move = b.Button(row, L["Move"], 90, L["Lets you drag the card; click Done when finished."], function()
 		ns.MoveEmoteVision()
@@ -4428,6 +4433,8 @@ function ns.CreateEmoteVisionStylePanel(kit)
 		kit.Refresh()
 	end)
 	reset:SetPoint("LEFT", move, "RIGHT", 8, 0)
+	-- (Not under the page's switch: where it sits is used whatever it says.)
+	xBox.pageSwitch, yBox.pageSwitch, move.pageSwitch, reset.pageSwitch = false, false, false, false
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	canvas:Hide()

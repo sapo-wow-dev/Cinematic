@@ -5619,6 +5619,7 @@ L["The border for every Vision part that follows this page."] = "El borde para t
 L["Pick which Visions follow this page."] = "Elige qué Visiones siguen esta página."
 
 -- Visions/EmoteVision.lua
+L["When on, the cards look as this page says. When off, they use their default look and size, and this page keeps your settings for when you turn it back on. Where the card sits is always yours."] = "Activada, las tarjetas tienen el aspecto que dice esta página. Desactivada, usan su aspecto y tamaño predeterminados, y esta página guarda tus ajustes para cuando la vuelvas a activar. Dónde se coloca la tarjeta es siempre cosa tuya."
 L["Pick an emote, %s targets them, or move to cancel"] = "Elige un gesto, %s lo selecciona, o muévete para cancelar"
 L["Pick an emote, %s closes, or move to cancel"] = "Elige un gesto, %s cierra, o muévete para cancelar"
 L["%s: answer with the face buttons"] = "%s: responde con los botones frontales"

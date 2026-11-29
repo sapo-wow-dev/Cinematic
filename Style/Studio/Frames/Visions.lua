@@ -451,12 +451,13 @@ ns.StyleFrame("emote", {
 		{ id = "position", label = L["Position"], groups = {
 			R.Group("Place",
 				R.Slider("emoteVisionScale", L["Scale"], 50, 150, 5, "%", { scale = 100, tip = L["The whole card at once."] }),
+				-- (Where it sits: used whatever the page's switch says, so not greyed by it. 2026-11-28.)
 				R.Choice("emoteVisionSpot", L["Sits"], {
 					{ "speech", L["Above speech"], L["Just above the lines from behind you."] },
 					{ "own", L["Where you put it"], L["At the X and Y below (or where you drag it with Move)."] },
-				}),
-				R.Slider("emoteVisionX", L["Left/right"], -2000, 2000, 1, "px", { tip = L["How far right and up the card sits."], test = OwnSpot }),
-				R.Slider("emoteVisionY", L["Down/up"], 0, 1600, 1, "px", { tip = L["How far right and up the card sits."], test = OwnSpot }),
+				}, { free = true }),
+				R.Slider("emoteVisionX", L["Left/right"], -2000, 2000, 1, "px", { tip = L["How far right and up the card sits."], test = OwnSpot, free = true }),
+				R.Slider("emoteVisionY", L["Down/up"], 0, 1600, 1, "px", { tip = L["How far right and up the card sits."], test = OwnSpot, free = true }),
 				R.Button(L["Move"], function() ns.MoveEmoteVision() end, { tip = L["Lets you drag the card; click Done when finished."] })),
 		} },
 	},
