@@ -87,14 +87,22 @@ local function FollowPasses(plater)
 				local results = ns.Pack(ns.RunOthersCVarPass(pass, ...))
 				NoteAutoToggles()
 				if ns.db and ns.db.handlePlates then
+					-- (Only what its pass switched off goes back on, where a row
+					-- shows it: a plate setting off before it stays off, your
+					-- choice in the game's options. Till 2026-11-29 every
+					-- ticked row's went on: a player's report.)
 					local after = RowValues()
+					local only, names = {}, {}
 					for _, cvar in ipairs(ROW_CVARS) do
-						if before[cvar] ~= after[cvar] then
-							ns.Log("cvar", ("Plater (%s) set %s to %s: Nameplates page's rows switched on again")
-								:format(name, cvar, tostring(after[cvar])))
-							ns.EnsurePlateRows()
-							break
+						if tonumber(before[cvar]) == 1 and tonumber(after[cvar]) == 0 then
+							only[cvar:lower()] = true
+							names[#names + 1] = cvar
 						end
+					end
+					if #names > 0 then
+						ns.Log("cvar", ("Plater (%s) switched off %s: back on where the Nameplates page's rows show them")
+							:format(name, table.concat(names, ", ")))
+						ns.EnsurePlateRows(only)
 					end
 				end
 				return unpack(results, 1, results.n)

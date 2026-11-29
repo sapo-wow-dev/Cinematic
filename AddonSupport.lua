@@ -654,21 +654,46 @@ do
 	local watched = {} -- [folder] = label
 	local pending = false
 	local hooked = false
+	-- Each setting's last value, from every write (ours, the game's options,
+	-- the addon's): what it was just before the addon's write. And the ones
+	-- its pass switched off: [lowercased cvar] = true.
+	local known = {}
+	local switchedOff = {}
 
 	local function OnWrite(name)
-		if pending or type(name) ~= "string" or not ROW_CVARS[name:lower()] then
+		if type(name) ~= "string" or not ROW_CVARS[name:lower()] then
 			return
 		end
+		local key = name:lower()
+		local was, now = known[key], GetCVar(name)
+		known[key] = now
 		local stack = ns.Stack():gsub("\\", "/")
 		for folder, label in pairs(watched) do
 			if stack:find("AddOns/" .. folder .. "/", 1, true) then
+				-- Only a setting it switched off is put back on: one that was
+				-- off already stays off (the game's options, your choice).
+				-- Till 2026-11-29 every ticked row went on after its write,
+				-- undoing plates switched off in the game's options at each
+				-- login (a player's report).
+				if tonumber(was) == 1 and tonumber(now) == 0 then
+					switchedOff[key] = true
+				end
+				if pending then
+					return
+				end
 				pending = true
 				-- (After the rest of its pass: it writes several at once.)
 				C_Timer.After(0, function()
 					pending = false
-					if ns.db and ns.db.handlePlates then
-						ns.Log("cvar", label .. " set the game's nameplate settings: Nameplates page's rows switched on again")
-						ns.EnsurePlateRows()
+					local only = switchedOff
+					switchedOff = {}
+					if next(only) and ns.db and ns.db.handlePlates then
+						local names = {}
+						for cvar in pairs(only) do names[#names + 1] = cvar end
+						table.sort(names)
+						ns.Log("cvar", label .. " switched off " .. table.concat(names, ", ")
+							.. ": back on where the Nameplates page's rows show them")
+						ns.EnsurePlateRows(only)
 					end
 				end)
 				return
@@ -683,6 +708,7 @@ do
 			return
 		end
 		hooked = true
+		for key in pairs(ROW_CVARS) do known[key] = GetCVar(key) end
 		if C_CVar and C_CVar.SetCVar then
 			hooksecurefunc(C_CVar, "SetCVar", ns.Profiled("Nameplate addon SetCVar hook", OnWrite))
 		end

@@ -2062,9 +2062,10 @@ local function HandleSlash(msg)
 	elseif cmd == "debug" and arg == "themeart" then
 		-- (Dev copy: a style theme's box going with the Frame art rows and overrides, ThemeArtTest.lua.)
 		if ns.ThemeArtTest then ns.ThemeArtTest() else ns.Print("/cine debug themeart is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "cvartrace" then
-		-- (Dev copy: who changes plate, name and soft target settings at login, CVarTraceTest.lua.)
-		if ns.CVarTraceTest then ns.CVarTraceTest() else ns.Print("/cine debug cvartrace is in the dev copy only.") end
+	elseif cmd == "debug" and (arg == "cvartrace" or arg == "cvartrace untick") then
+		-- (Dev copy: who changes plate, name and soft target settings at login, CVarTraceTest.lua;
+		-- untick: the game's plate options switched off first, as a player does.)
+		if ns.CVarTraceTest then ns.CVarTraceTest(arg:match("untick")) else ns.Print("/cine debug cvartrace is in the dev copy only.") end
 	elseif cmd == "debug" and arg == "dotnumbers" then
 		-- (Dev copy: whether "Use the spell's cooldown, not its buff" hides DoT numbers, DotNumbersTest.lua.)
 		if ns.DotNumbersTest then ns.DotNumbersTest()

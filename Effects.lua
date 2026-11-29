@@ -4107,30 +4107,45 @@ function ns.HasPlateSettings(kind)
 	return false
 end
 
-function ns.EnablePlateRow(kind)
+-- only: just these settings ({ [lowercased cvar] = true }), nil for all of the row's.
+function ns.EnablePlateRow(kind, only)
 	-- (Enemies nearby covers enemy players too: their plates on as well.)
-	if kind == "NearbyEnemies" then ns.EnablePlateRow("Enemies") end
+	if kind == "NearbyEnemies" then ns.EnablePlateRow("Enemies", only) end
 	kind = UNIT_ROW_KIND[kind] or kind
 	if not PLATE_KIND_CVARS[kind] then
 		return
 	end
 	if InCombatLockdown() then
-		pendingPlateRows[kind] = true
+		-- (Waiting: all of the row's if any call wanted all, else every one asked for.)
+		local waiting = pendingPlateRows[kind]
+		if not only or waiting == true then
+			pendingPlateRows[kind] = true
+		else
+			waiting = waiting or {}
+			for cvar in pairs(only) do waiting[cvar] = true end
+			pendingPlateRows[kind] = waiting
+		end
 		return
 	end
 	pendingPlateRows[kind] = nil
 	for _, row in ipairs({ kind, PLATE_ROW_PARENT[kind] }) do
 		for _, cvar in ipairs(PLATE_KIND_CVARS[row]) do
-			SetOwnValue(cvar, "1")
+			if not only or only[cvar:lower()] then
+				SetOwnValue(cvar, "1")
+			end
 		end
 	end
 end
 
--- As the Nameplates page's master switch goes on (or another addon resets the
--- plate settings), every row with anything ticked has its game settings
--- switched on. Rows with nothing ticked are left alone. Not at login: plates
--- switched off in the game's options since stay off (your choice wins).
-function ns.EnsurePlateRows()
+-- As the Nameplates page's master switch goes on, every row with anything
+-- ticked has its game settings switched on. Rows with nothing ticked are left
+-- alone. Not at login: plates switched off in the game's options since stay
+-- off (your choice wins). only ({ [lowercased cvar] = true }): just these, for another
+-- addon's write (AddonSupport.lua, Support/Plater.lua): the settings it
+-- switched off, never one that was already off. Till 2026-11-29 that put
+-- every ticked row's settings on, undoing plates a player had switched off in
+-- the game's options at each such addon's login write (a player's report).
+function ns.EnsurePlateRows(only)
 	if not ns.db.handlePlates then
 		return -- (the game's own options decide: Nameplates page's switch off)
 	end
@@ -4141,13 +4156,13 @@ function ns.EnsurePlateRows()
 		-- (A row whose tab is off: your settings left as they are. Audit 2026-11-25)
 		local tabOff = ns.PlateTabOff(kind)
 		if not tabOff and ns.RuleTest(PLATE_RULE_KEY[kind]) then
-			ns.EnablePlateRow(kind) -- (a rule may show it)
+			ns.EnablePlateRow(kind, only) -- (a rule may show it)
 		end
 		for _, prefix in ipairs({ "plateAlways", "plateGroup", "plateCombat", "plateCombatPvP",
 			"plateCinematic", "plateInCities", "plateInInstances", "plateInPvP", "plateInBGs", "plateTargetEnemy",
 			"plateTargetFriendly" }) do
 			if not tabOff and ns.db[prefix .. kind] then
-				ns.EnablePlateRow(kind)
+				ns.EnablePlateRow(kind, only)
 				break
 			end
 		end
@@ -4155,7 +4170,7 @@ function ns.EnsurePlateRows()
 	-- (And friendly kinds shown in dungeons and raids, by their own setting.)
 	for _, kind in ipairs(ns.PLATE_INSTANCE_KINDS) do
 		if ns.db["plateInstance" .. kind] ~= "hide" and not ns.InstancePlatesTabOff() then -- (Audit 2026-11-25)
-			ns.EnablePlateRow(kind)
+			ns.EnablePlateRow(kind, only)
 		end
 	end
 end
@@ -4831,8 +4846,8 @@ function ns.UpdatePlates(cinematic, elapsed)
 		ns.ShowPlatesNow()
 	end
 	if next(pendingPlateRows) and not inCombat then
-		for kind in pairs(pendingPlateRows) do
-			ns.EnablePlateRow(kind)
+		for kind, only in pairs(pendingPlateRows) do
+			ns.EnablePlateRow(kind, only ~= true and only or nil)
 		end
 	end
 
