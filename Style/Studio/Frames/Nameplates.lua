@@ -104,7 +104,10 @@ local function PlateColorField(kind)
 	if fields[id] then return fields[id] end
 	local plateKey, sameKey = MarkKey(kind, "PlateColor"), MarkKey(kind, "AlsoSame")
 	local function Aggro() return ns.MarkRowBase(kind) == "aggro" end
-	local made = { default = ns.DEFAULTS[plateKey] or (ns.MarkRowDefault and ns.MarkRowDefault(plateKey)) or "-" }
+	-- (noHover, 2026-11-26: its set ticks Bar in it, which setting the saved color back
+	-- doesn't untick: pointing at a color left Bar in it saved. Tools/audits/2026-11-26-plate-hover.md.)
+	local made = { default = ns.DEFAULTS[plateKey] or (ns.MarkRowDefault and ns.MarkRowDefault(plateKey)) or "-",
+		noHover = true }
 	function made.get()
 		if not DB() then return made.default end
 		if Aggro() and ns.TargetMarkOwn("AlsoSame", kind) then return "target" end
@@ -245,11 +248,12 @@ local function Group(recipe, label, tip, ...)
 end
 
 -- A Smart row's mark (Options.lua's MARK_STYLES; the drawer's Mark line before the mock):
--- its style, color, size, opacity and movement. Rows only.
+-- its style, color, size, opacity and movement. Default's too (othersMark<key>).
 local function MarkStyles(v)
 	v = Note(v)
 	local base = ns.MarkRowBase and ns.MarkRowBase(v)
-	local list = { { "none", L["None"] } }
+	-- (Default's: no mark is the game's own look, as its drawer's OTHERS_STYLES said. 2026-11-26.)
+	local list = { { "none", v == FIRST and L["The game's"] or L["None"] } }
 	if base == "aggro" then list[#list + 1] = { "same", L["Your target's"] } end
 	for _, each in ipairs({ { "arrow", "Arrow" }, { "chevron", "Chevron" }, { "diamond", "Diamond" }, { "glow", "Glow" },
 		{ "brackets", "Brackets" }, { "carets", "Carets" }, { "corners", "Corners" }, { "underline", "Underline" } }) do
@@ -270,14 +274,24 @@ local function LookValueRow(v, key)
 	return value
 end
 local function MarkShown(_, v) local s = LookValueRow(v, "Style") return s ~= nil and s ~= "none" end
-local markPart = { id = "mark", label = L["Mark"], shown = function(v) return Note(v) ~= FIRST end, groups = {
+-- (Default's too, 2026-11-26: its drawer had a Mark line; without the part a mark set on
+-- Default (othersMark*) showed on every plate with no way to change or remove it.)
+local markPart = { id = "mark", label = L["Mark"], groups = {
 	Group("Look", "Mark", nil,
 		R.Choice(function(v) return RowKey(Note(v), "Style") end, L["Mark"], MarkStyles, { tip = L["The row's mark over the plate."] }),
-		R.Color(function(v) return RowKey(Note(v), "Color") end, L["Color"], {
-			{ value = "gold", text = L["Gold"], color = { 0.91, 0.72, 0.29 } },
-			{ value = "reaction", text = L["By reaction"], sub = L["Red, yellow or green by how the unit sees you"] },
-			{ value = "class", text = L["Class colors"], sub = L["Players in their class color; NPCs by reaction"] },
-			{ value = "custom", text = L["My own"], sub = L["From the palette"] } },
+		-- (An aggro row's first: Your target's ("same"), as its drawer's AGGRO_COLORS had it;
+		-- PlateParts' ArrowSetting then takes your target's Color and R, G, B. 2026-11-26.)
+		R.Color(function(v) return RowKey(Note(v), "Color") end, L["Color"], function(v)
+			local list = {}
+			if ns.MarkRowBase and ns.MarkRowBase(Note(v)) == "aggro" then
+				list[1] = { value = "same", text = L["Your target's"] }
+			end
+			list[#list + 1] = { value = "gold", text = L["Gold"], color = { 0.91, 0.72, 0.29 } }
+			list[#list + 1] = { value = "reaction", text = L["By reaction"], sub = L["Red, yellow or green by how the unit sees you"] }
+			list[#list + 1] = { value = "class", text = L["Class colors"], sub = L["Players in their class color; NPCs by reaction"] }
+			list[#list + 1] = { value = "custom", text = L["My own"], sub = L["From the palette"] }
+			return list
+		end,
 			function(v) v = Note(v) return { RowKey(v, "R"), RowKey(v, "G"), RowKey(v, "B") } end, "custom",
 			{ shown = MarkShown, tip = L["The mark's color."] }),
 		R.Slider(function(v) return RowKey(Note(v), "Size") end, L["Size"], 50, 200, 5, "%", { scale = 100, shown = MarkShown,
@@ -492,7 +506,12 @@ local layoutFields = {}
 local function LayoutField(kind, partKey, field, default)
 	local id = kind .. "|" .. tostring(partKey) .. "|" .. field
 	if layoutFields[id] then return layoutFields[id] end
-	local made = { default = default }
+	-- (The choices (Center, Balance, Hang on, Side) noHover, 2026-11-26: their set starts a
+	-- kind's own layout (a copy of All plates') and the part's table in plateLayoutData,
+	-- which setting the saved value back leaves: pointing at one saved that. The sliders
+	-- aren't hovered. Tools/audits/2026-11-26-plate-hover.md.)
+	local made = { default = default, noHover = (field == "center" or field == "count" or field == "to"
+		or field == "side") or nil }
 	function made.get()
 		local layout = ns.PlateLayoutShown(kind)
 		local p = partKey and ns.PlateLayoutPart(layout, partKey) or layout
@@ -570,10 +589,33 @@ local layoutParts = {
 local SHOWN_ROW = { health = "platePartHealth", name = "platePartName", level = "platePartLevel",
 	debuffs = "platePartDebuffs", buffs = "platePartBuffs", marker = "platePartRaidMarker",
 	elite = "platePartClassification", cast = "platePartCastBar" }
+-- (Audit 2026-11-26: a Shown row is the Overrides tab's setting (ns.StyleOverride), one for every
+-- plate: on All only (no kind has its own; on each kind it looked like that kind's), live by the
+-- Overrides' own gate, not Layout's switch (greyed yet used, or live yet not, before), and left
+-- out of Layout's wider resets (part, kind, page): only its own row resets it.)
+local function ShownGateOn(key)
+	return not ns.StyleOverrideOn or ns.StyleOverrideOn(key)
+end
+local function LayoutShown(rowKey)
+	return R.Shown(rowKey, { free = true, otherPage = true,
+		shown = function(_, v) return LNote(v) == "all" end,
+		test = function() return ShownGateOn(rowKey) end })
+end
+local function ShownStatus(db, v, partId)
+	local rowKey = SHOWN_ROW[partId or ""]
+	if not rowKey or LNote(v) ~= "all" then return nil end
+	if not ShownGateOn(rowKey) then
+		return L["Shown belongs to the Style hub's Overrides tab, which is off, so it doesn't change your plates."]
+	end
+	if not ns.StyleOn("plateLayout", db) then
+		return L["Shown belongs to the Style hub's Overrides tab: it changes your plates with Nameplate Layout off too."]
+	end
+	return nil
+end
 for _, part in ipairs(ns.PLATE_LAYOUT_PARTS or {}) do
 	local key = part.key
 	local props = {}
-	if SHOWN_ROW[key] then props[1] = R.Shown(SHOWN_ROW[key]) end
+	if SHOWN_ROW[key] then props[1] = LayoutShown(SHOWN_ROW[key]) end
 	if part.hang then
 		props[#props + 1] = R.Drop(LField(key, "to", "game"), L["Hang on"], function()
 			local choices = { { "game", L["Where the game hangs it"] } }
@@ -672,6 +714,7 @@ ns.StyleFrame("platelayout", {
 	pickers = true, -- (the mock's grammar, as Nameplate Style's)
 	variants = FOR,
 	variantsLabel = L["Layout for"], -- (its variants dropdown's name)
+	partStatus = ShownStatus, -- (a part's Shown row: whether the Overrides use it now)
 	looks = {
 		Preset("game", L["Game's"], L["Every part where the game puts it."]),
 		Preset("balanced", L["Balanced"], L["The game's places, the plate centered on its unit."]),

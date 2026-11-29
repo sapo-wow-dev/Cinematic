@@ -795,6 +795,7 @@ local SHOW_IN_TABS = {
 	range = {
 		{ "Show", "HUD:rangehint", "CineMode hides the range hint: pick when it shows." },
 		{ "Settings", "Range hint", "Which spell's range it checks." },
+		{ "Style", "Range Hint Style", "How the mark looks, comes and goes." }, -- (RangeHintStyle.lua)
 	},
 	-- (The Nameplates hub's two icons, 2026-11-16: Nameplates (the Nameplates
 	-- page's grids but Names, then its icons and looks) and Names (that page's
@@ -2216,6 +2217,14 @@ function ns.PopPreviewOut(preview, title)
 			if win.docked and win:GetLeft() then win.dragged = { win:GetLeft(), win:GetTop() } end
 			win.docked = not win.docked
 			win.Place()
+		end)
+		-- (2026-11-26: closing the settings, any way, or Escape closes it too, the preview back
+		-- on its row's page, as the pages' window does: it stayed over the game, its plate
+		-- preview still drawing. Hidden any way, the preview goes back.)
+		tinsert(UISpecialFrames, "CinematicRowPreviewWindow")
+		ns.CloseWithSettings(win)
+		win:SetScript("OnHide", function(self)
+			if self.held then ns.PopPreviewOut(self.held) end
 		end)
 	end
 	if win.held == preview then

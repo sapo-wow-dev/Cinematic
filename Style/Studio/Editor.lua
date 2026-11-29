@@ -167,6 +167,15 @@ local function KeyDefault(k)
 	if type(k) == "table" then return k.default end
 end
 Studio.KeyDefault = KeyDefault
+-- (A field that follows another setting while it has no value of its own: key.follows() says
+-- whether it does now (Cast bars' Nameplates, Default's). It's yours while it has one, even
+-- one equal to the other's now: 2026-11-26, compared by value, following Default showed edited
+-- with Default's changed, and one of its own equal to Default's was left by every Reset.)
+local function Moved(k)
+	if type(k) == "table" and k.follows then return not k.follows() end
+	local value = Get(k)
+	return value ~= nil and value ~= KeyDefault(k)
+end
 
 -- Where a property's value comes from now: "game", "theme", "general",
 -- "follows", "yours"; and the value.
@@ -178,7 +187,7 @@ function Studio.SourceOf(f, prop, variant)
 	if prop.kind == "swatch" then
 		-- (A color with no choice of its own: its swatch's keys alone.)
 		for _, rk in ipairs(Studio.RGB(prop, variant) or {}) do
-			if Get(rk) ~= nil and Get(rk) ~= KeyDefault(rk) then return "yours", nil end
+			if Moved(rk) then return "yours", nil end
 		end
 		return "game", nil
 	end
@@ -191,11 +200,15 @@ function Studio.SourceOf(f, prop, variant)
 	if themed == nil and prop.theme and ns.ActiveStyleTheme and ns.ActiveStyleTheme() then themed = prop.theme() end
 	if themed ~= nil and themed == value then return "theme", value end
 	local default = Studio.DefaultOf(prop, key)
-	if value == nil or value == default then
+	local unmoved
+	if type(key) == "table" and key.follows then unmoved = key.follows() else unmoved = value == nil or value == default end
+	if unmoved then
 		-- (A color: the swatch's keys count too, while its mode is Custom.)
 		if prop.rgb and prop.custom ~= nil and value == prop.custom then
 			for _, rk in ipairs(Studio.RGB(prop, variant) or {}) do
-				if Get(rk) ~= KeyDefault(rk) then return "yours", value end
+				if type(rk) == "table" and rk.follows then
+					if not rk.follows() then return "yours", value end
+				elseif Get(rk) ~= KeyDefault(rk) then return "yours", value end
 			end
 		end
 		return "game", value
@@ -374,25 +387,46 @@ function Studio.Redo()
 	hist[#hist + 1] = step
 	return step.desc
 end
+-- (Audit 2026-11-25: other settings loaded under the editor (a profile switched, loaded or
+-- reset: Profiles.lua's SettingsChanged; yours put back over a style demo) start a new
+-- history: Undo wrote the profile left's value into the new one.)
+function Studio.ClearHistory()
+	if #hist == 0 and #fut == 0 then return end
+	for i = #hist, 1, -1 do hist[i] = nil end
+	for i = #fut, 1, -1 do fut[i] = nil end
+	Notify(nil)
+end
 function Studio.CanUndo() return hist[#hist] and hist[#hist].desc end
 function Studio.CanRedo() return fut[#fut] and fut[#fut].desc end
+
+-- What Reset writes to a key: its reset value; a field that follows another setting while it
+-- has no value of its own (key.follows, Moved above) gets nil, which its set clears, so it
+-- follows again. (2026-11-26: it got the other's value as it was, and Reset everything
+-- reset Default first in the same step: that old value stayed as the nameplates' own.)
+local function ResetTo(k, value)
+	if type(k) == "table" and k.follows then return nil end
+	return value
+end
 
 -- Reset by scope: "prop" (one), "part", "variant", "frame", "all". Gives the
 -- writes it would make (to count them first) or makes them (apply = true).
 function Studio.ResetWrites(scope, f, variant, partId, prop)
 	local writes = {}
 	local function Add(frame, p, v)
+		-- (p.otherPage: another page's setting shown here too (Nameplate Layout's Shown rows, the
+		-- Overrides tab's): only its own row resets it, never a wider scope here. Audit 2026-11-26.)
+		if p.otherPage and scope ~= "prop" then return end
 		if p.kind == "swatch" then
 			if Studio.SourceOf(frame, p, v) == "yours" then
-				for _, rk in ipairs(Studio.RGB(p, v) or {}) do writes[#writes + 1] = { rk, KeyDefault(rk) } end
+				for _, rk in ipairs(Studio.RGB(p, v) or {}) do writes[#writes + 1] = { rk, ResetTo(rk, KeyDefault(rk)) } end
 			end
 			return
 		end
 		local key = Studio.KeyOf(p, v)
 		if key == nil or p.kind == "button" or p.kind == "text" then return end
 		if Studio.SourceOf(frame, p, v) ~= "yours" then return end
-		writes[#writes + 1] = { key, Studio.ResetValue(frame, p, v) }
-		for _, rk in ipairs(Studio.RGB(p, v) or {}) do writes[#writes + 1] = { rk, KeyDefault(rk) } end
+		writes[#writes + 1] = { key, ResetTo(key, Studio.ResetValue(frame, p, v)) }
+		for _, rk in ipairs(Studio.RGB(p, v) or {}) do writes[#writes + 1] = { rk, ResetTo(rk, KeyDefault(rk)) } end
 	end
 	local db = ns.GetDB() or {}
 	local list = scope == "all" and Studio.Ordered() or { f }
@@ -532,14 +566,19 @@ function Studio.Find(text, limit)
 end
 
 -- Whether a frame's look is live in the game now, and if not why: text, kind, action label, action.
-function Studio.Status(f)
+-- (variant, partId: the ones drawn, for f.partStatus(db, variant, partId): a line of the picked
+-- part's own, under the frame's (Nameplate Layout's Shown rows, the Overrides tab's). 2026-11-26.)
+function Studio.Status(f, variant, partId)
 	local db = ns.GetDB() or {}
+	local partText = f.partStatus and f.partStatus(db, variant, partId) or nil
 	if f.switch and not ns.StyleOn(f.switch, db) then
 		local chain = {}
 		if not db.styleGeneral then chain[#chain + 1] = L["Enable Style"] end
 		if not db[f.switch] then chain[#chain + 1] = f.label end
 		if #chain == 0 then chain[1] = L["a switch above it"] end
-		return L["Off: %s. Nothing here shows in the game."]:format(table.concat(chain, " > ")), "off", L["Turn on"],
+		local text = L["Off: %s. Nothing here shows in the game."]:format(table.concat(chain, " > "))
+		if partText then text = text .. "\n" .. partText end
+		return text, "off", L["Turn on"],
 			function()
 				local writes = {}
 				if not db.styleGeneral then writes[#writes + 1] = { "styleGeneral", true } end
@@ -557,6 +596,7 @@ function Studio.Status(f)
 		local text, kind, label, fn = f.status(db)
 		if text then return text, kind or "warn", label, fn end
 	end
+	if partText then return partText, "warn" end
 	return nil
 end
 end) -- (ns.Module "style")
