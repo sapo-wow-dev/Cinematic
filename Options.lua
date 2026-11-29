@@ -1863,12 +1863,14 @@ function lazyPages.Run(job, finishing)
 			job.longestTo = coroutine.status(job.co) == "dead" and "the end" or job.stopAt
 		end
 		if not ok then
+			job.failed = true
 			local okStack, stack = pcall(debugstack, job.co, 0, 30, 30)
 			pcall(ns.ReportError, err, okStack and stack or nil, true)
 		end
 		if coroutine.status(job.co) == "dead" then
 			if lazyPages.job == job then lazyPages.job = nil end
 			ns.SetOnUpdate(lazyPages.stepper, nil)
+			if job.onEnd then job.onEnd(not job.failed) end
 			if ns.Log then
 				ns.Log("load", ("settings page %s made when first needed (%s) in %d ms over %d frames%s,"
 					.. " longest %.1f ms (from %s to %s)%s")
@@ -1900,9 +1902,63 @@ function lazyPages.Start(name, build, why)
 	ns.SetOnUpdate(lazyPages.stepper, ns.Profiled and ns.Profiled("Settings page made ahead", Step) or Step)
 	return job
 end
+-- A build that stopped partway (an error, or the game's "script ran too long"):
+-- the page stayed half made for good, its outward calls (ns.PickFramesIcon...)
+-- reading locals it never got to (panel nil at Options.lua:9401, 2026-11-29,
+-- a GamepadXIV player). Now what it made is put back: the ns functions it set
+-- or changed back as they were, the frames it added hidden, and a line on the
+-- page says to /reload. It isn't made again in that session: its settings,
+-- search rows and hooks are already half registered.
+function lazyPages.Snapshot(canvas)
+	local keys, frames = {}, {}
+	for k, v in pairs(ns) do keys[k] = v end
+	local function Walk(frame)
+		frames[frame] = true
+		for _, region in ipairs({ frame:GetRegions() }) do frames[region] = true end
+		for _, child in ipairs({ frame:GetChildren() }) do Walk(child) end
+	end
+	Walk(canvas)
+	return { keys = keys, frames = frames, canvas = canvas }
+end
+function lazyPages.PutBack(snap, name)
+	local restored = 0
+	for k, v in pairs(ns) do
+		if type(v) == "function" and snap.keys[k] ~= v then
+			ns[k] = snap.keys[k]
+			restored = restored + 1
+		end
+	end
+	local hidden = 0
+	local function Walk(frame)
+		for _, region in ipairs({ frame:GetRegions() }) do
+			if not snap.frames[region] then region:Hide() hidden = hidden + 1 end
+		end
+		for _, child in ipairs({ frame:GetChildren() }) do
+			if snap.frames[child] then Walk(child) else child:Hide() hidden = hidden + 1 end
+		end
+	end
+	Walk(snap.canvas)
+	local note = snap.canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	note:SetPoint("TOPLEFT", 16, -60)
+	note:SetPoint("RIGHT", -16, 0)
+	note:SetJustifyH("LEFT")
+	note:SetText(L["This page couldn't finish loading: the game stopped it partway. Type /reload to load it again."])
+	note:Show()
+	snap.canvas.buildFailedNote = note
+	if ns.Log then
+		ns.Log("load", ("settings page %s: its build stopped partway, put back (%d calls, %d parts hidden)")
+			:format(name, restored, hidden))
+	end
+end
 function lazyPages.Add(canvas, name, build)
 	local made = false
 	local entry = {}
+	local function Ended(snap, ok)
+		if ok then return end
+		entry.failed = true
+		lazyPages.PutBack(snap, name)
+	end
+	-- true unless its build stopped partway (then the page is unusable: callers stop there).
 	local function Make(why, ahead)
 		if made then
 			-- (Being made ahead: done now, unless asked from inside that build.)
@@ -1910,27 +1966,42 @@ function lazyPages.Add(canvas, name, build)
 			if job and lazyPages.job == job and coroutine.running() ~= job.co then
 				lazyPages.Run(job, true)
 			end
-			return
+			return not entry.failed
 		end
 		made = true
 		entry.made = true
+		local snap = lazyPages.Snapshot(canvas)
 		if ahead then
 			entry.job = lazyPages.Start(name, build, why)
-			return
+			entry.job.onEnd = function(ok) Ended(snap, ok) end
+			return true
 		end
 		local started = type(debugprofilestop) == "function" and debugprofilestop()
-		ns.Guard(build)
+		local finished = false
+		ns.Guard(function()
+			build()
+			finished = true
+		end)
 		local ended = type(started) == "number" and debugprofilestop()
 		if type(ended) == "number" and ns.Log then
 			ns.Log("load", ("settings page %s made when first needed (%s) in %d ms"):format(name, why or "?",
 				ended - started))
 		end
+		Ended(snap, finished)
+		return finished
 	end
-	-- (The page's own OnShow, set as it's made, runs straight after.)
+	-- (The page's own OnShow, set as it's made, runs straight after. Once only:
+	-- a build that never set it, with the OnShow hooked by someone else, had
+	-- GetScript hand back their wrapper, which ran this again: C stack overflow,
+	-- 2026-11-29.)
+	local inFirstShow = false
 	local function FirstShow(self, ...)
-		Make("opened")
+		if inFirstShow then return end
+		inFirstShow = true
+		local ok = Make("opened")
 		local onShow = self:GetScript("OnShow")
-		if onShow and onShow ~= FirstShow then onShow(self, ...) end
+		if ok and onShow and onShow ~= FirstShow then ns.Guard(onShow, self, ...) end
+		inFirstShow = false
 	end
 	canvas:SetScript("OnShow", FirstShow)
 	lazyPages.list[#lazyPages.list + 1] = Make
@@ -9346,7 +9417,7 @@ local function CreateCombatPanel()
 	-- makes it first.)
 	local MakeHud
 	local function OpenSectionFirst(key)
-		MakeHud("a section opened")
+		if not MakeHud("a section opened") then return end -- (its build stopped partway: lazyPages.PutBack)
 		if ns.OpenFramesSection ~= OpenSectionFirst then return ns.OpenFramesSection(key) end
 	end
 	ns.OpenFramesSection = OpenSectionFirst
@@ -10107,8 +10178,7 @@ local function CreateCombatPanel()
 						or "Interface\\Icons\\INV_BannerPVP_02"
 				end,
 				onSelect = function()
-					MakeHud("its icon picked")
-					if ns.PickFramesIcon then ns.PickFramesIcon(icon) end
+					if MakeHud("its icon picked") and ns.PickFramesIcon then ns.PickFramesIcon(icon) end
 				end,
 			}
 		end
@@ -11893,8 +11963,7 @@ local function CreatePlatesPanel()
 	-- grids and showing its tabs.
 	local function PickIcon(names)
 		ShowSet(names)
-		MakePlates("its icon picked")
-		if ns.PickPlatesIcon then ns.PickPlatesIcon(names) end
+		if MakePlates("its icon picked") and ns.PickPlatesIcon then ns.PickPlatesIcon(names) end
 	end
 	canvas.hubTabs = {
 		{ name = "Nameplates", icon = "Interface\\Icons\\Ability_Hunter_SniperShot", label = "Nameplates",
@@ -14714,8 +14783,7 @@ do
 		-- (A hub tile each: Plate Style, and Marks hidden under it (the Style
 		-- hub's since 2026-11-17); showIn: the CineMode page's tabs for it.)
 		local function Pick(i)
-			MakeStyle("its tab picked")
-			if ShowPart then ShowPart(i) end
+			if MakeStyle("its tab picked") and ShowPart then ShowPart(i) end
 			ns.SetPageSwitchKey(content, i == 2 and "plateMarks" or "handlePlateStyle", i == 2 and smartCheck or switch)
 		end
 		canvas.hubTabs = {

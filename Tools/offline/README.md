@@ -19,6 +19,9 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
 - `lazysearch.lua`: settings pages made on first open, both clients: the main search shows Searching... and makes
   the waiting pages over frames, then the same matches as with every page made; a hub's General switch makes
   only its hub's pages, with the same page switches as with every page made.
+- `lazypagefail.lua [forever|retail]`: a settings page whose build stops partway (an error, or the game's "script
+  ran too long") is put back: the ns calls it set back as before, its added parts hidden, a /reload note shown, its
+  icons and sections doing nothing, a hooked OnShow run once. Made when opened and made ahead.
 - `templateparts.lua` (opt-in, not on by default): frames made from a game template get the template's real parts.
   - That means `frame.Icon`, `.Spark`, `.Text`, the child frames, and each part's atlas or file, size, layer,
     anchors and hidden flag. Without it, the stand-in hands back a stub or nil.
