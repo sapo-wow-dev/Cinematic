@@ -3627,10 +3627,14 @@ do
 		-- instances the GUID is secret, even out of fights: then a player is
 		-- one UnitIsPlayer or UnitPlayerControlled says is, never another's
 		-- pet. Else an escort NPC got the Emote rows, 2026-11-29.)
+		-- (UnitPlayerControlled stands in only where UnitIsPlayer can say false
+		-- for players, not on retail: there it let guardians and totems in,
+		-- and your own pet everywhere. Release review 2026-11-29.)
 		if guid then
 			if not guid:find("^Player%-") then return nil, "not a player" end
-		elseif not (ns.Flag(UnitIsPlayer(unit)) or ns.Flag(UnitPlayerControlled(unit)))
-			or ns.Flag(_G.UnitIsOtherPlayersPet and _G.UnitIsOtherPlayersPet(unit)) then
+		elseif not (ns.Flag(UnitIsPlayer(unit)) or (not ns.isRetail and ns.Flag(UnitPlayerControlled(unit))))
+			or ns.Flag(_G.UnitIsOtherPlayersPet and _G.UnitIsOtherPlayersPet(unit))
+			or ns.Flag(UnitIsUnit(unit, "pet")) then
 			return nil, "not a player (GUID secret)"
 		end
 		if ns.Flag(UnitIsUnit(unit, "player")) then return nil, "you" end
