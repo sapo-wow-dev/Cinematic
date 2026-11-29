@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-11-29", page = "Emote Vision", title = "Emote Vision card stays put",
+		text = "A card you drag now stays where you put it, even with its Look tab off. Its X, Y, Move and Reset are " ..
+			"on the Works Everywhere tab, and Style Studio's Emote editor now sets only its size." },
 	{ date = "2026-11-26", page = "Advanced Frames", client = "forever", title = "Gamepad XIV support",
 		text = "Gamepad XIV's cross hotbars fade with the Gamepad action bars row, its chat box fades with your " ..
 			"chat, and its interact prompt gets a row of its own." },
