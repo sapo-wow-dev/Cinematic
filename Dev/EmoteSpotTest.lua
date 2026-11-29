@@ -36,6 +36,19 @@ local function Spot(card)
 	return math.floor((left + right) / 2 * scale - UIParent:GetWidth() / 2 + 0.5), math.floor(bottom * scale + 0.5)
 end
 
+-- The page scrolled so frame sits near the view's top (run 1, 2026-11-29: the
+-- row was below the long Moments list, "past the edge" by 96 px; as
+-- CardEventsTest's).
+local function ScrollTo(frame)
+	local scroll = frame:GetParent()
+	while scroll and not scroll.SetVerticalScroll do scroll = scroll:GetParent() end
+	local content = scroll and scroll.GetScrollChild and scroll:GetScrollChild()
+	local top, frameTop = content and content:GetTop(), frame:GetTop()
+	if not (top and frameTop) then return end
+	local range = scroll:GetVerticalScrollRange() or 0
+	scroll:SetVerticalScroll(math.max(0, math.min(range, top - frameTop - 40)))
+end
+
 local function Close()
 	if ns.EmoteVisionMoving() then ns.MoveEmoteVision() end
 	if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
@@ -57,6 +70,9 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "drag", title = "drag with Look and Enable Style off", handsOff = true, run = function(r)
+			-- (The drag writes the spot itself: saved for the undo first, or
+			-- run 1 left the card at its test spot, 2026-11-29.)
+			for _, key in ipairs({ "emoteVisionSpot", "emoteVisionX", "emoteVisionY" }) do r:Set(key, ns.db[key]) end
 			r:Set("emoteVision", true)
 			r:Set("emoteStyle", false)
 			r:Set("styleGeneral", false)
@@ -104,6 +120,10 @@ ns.TestKit.Define({
 			local move, reset = FindButton(panel, "Move"), FindButton(panel, "Reset")
 			r:Verdict(move ~= nil and reset ~= nil, ("Move %s, Reset %s shown"):format(tostring(move ~= nil),
 				tostring(reset ~= nil)))
+			if move then
+				ScrollTo(move)
+				r:Sleep(0.5)
+			end
 			for name, control in pairs({ Move = move, Reset = reset }) do
 				local hits = r:Overlaps(control, panel)
 				r:Verdict(#hits == 0, name .. " covers: " .. (#hits == 0 and "nothing" or table.concat(hits, ", ")))
