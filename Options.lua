@@ -1820,10 +1820,11 @@ function ns.PageBuildStep(now)
 		job.skipLooks = job.skipLooks - 1
 		return
 	end
-	-- (ns.Stack: "" when the game won't say, a secret stack: Checks.lua.)
+	-- (ns.Stack: "" when the game won't say, a secret stack: Checks.lua. Then
+	-- it can't be shown there's no C in between: no stop. Release review 2026-11-29.)
 	local stack = (debugstack and ns.Stack(3, 100, 100))
 		or (debug and debug.traceback and debug.traceback()) or "[C]"
-	if stack:find("[C]", 1, true) then
+	if stack == "" or stack:find("[C]", 1, true) then
 		job.skipLooks = 3
 		job.blocked = job.blocked + 1
 		job.blockedAt = job.blockedAt or lazyPages.Where(stack)

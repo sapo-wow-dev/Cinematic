@@ -116,6 +116,12 @@ local function TraceMusicWrite(name, value)
 		return
 	end
 	local stack = ns.Stack(4)
+	-- (A secret stack, "": who wrote it is unknown, so what we knew stays.
+	-- Release review 2026-11-29.)
+	if stack == "" then
+		MusicTrace(("SET %s = %s by ? (the game won't say)"):format(name, tostring(value)))
+		return
+	end
 	if name == "Sound_MusicVolume" then
 		local ours = stack:find("AddOns/" .. ADDON_NAME .. "/", 1, true) ~= nil
 		local volume = tonumber(value)
@@ -577,7 +583,8 @@ local function MusicSwitchedByPlayer(name)
 	end
 	if ns.musicKeep.Idle() then return end -- (Audit 2026-11-25, D15: nothing held to note it in)
 	local stack = ns.Stack(4)
-	if stack:find("AddOns/" .. ADDON_NAME .. "/", 1, true) then
+	-- (A secret stack, "": not known to be yours, so not taken as yours.)
+	if stack == "" or stack:find("AddOns/" .. ADDON_NAME .. "/", 1, true) then
 		return -- the addon's own switch
 	end
 	local value = GetCVar("Sound_EnableMusic")
