@@ -38,7 +38,7 @@ Test: Tools/offline/panelstripsmatrix.lua retail
 ## Expectations changed
 | File | Check | Was | Now | OK'd |
 |------|-------|-----|-----|------|
-| none | | | | |
+| Tools/offline/panelstripsmatrix.lua | panel-strips setup | Quest Vision's talk window place left as it is (offline its pass was cut short by a FrameGuess.lua hook error) | talk window place and shop follow stubbed off; pins unchanged | 2026-11-29, the user: "Yes, edit the check" (release review v2.1.37) |
 
 ## Risk
 low: the passes and the strips are the same with the switches on. Unticking Drag windows alone (its box

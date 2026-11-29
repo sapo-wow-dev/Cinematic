@@ -45,6 +45,12 @@ local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 loaded = true
 local db = ns.db
 local bags = ContainerFrameCombinedBags
+-- (Quest Vision's talk window place keeps the passes on by itself, as the
+-- card says: off here, so the cells are about these switches only. Till
+-- 2026-11-29 an error in FrameGuess.lua's CreateFrame hook offline, with no
+-- debugstack, cut the pass short and hid that; be73dc9 ended the error.)
+ns.TalkWindowPlace = function() return nil end
+ns.ShopFollowsTalk = function() return false end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
