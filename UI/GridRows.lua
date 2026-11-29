@@ -351,9 +351,11 @@ local TABLE_LAYOUT, TABLE_LABEL_TRIM = { edit = true, menuW = MENU_W + 15 }, 12
 -- (For rows laid out under a table's, lined up with its columns: the Game
 -- Frames page's unit frame parts.)
 ns.GRID_TABLE_LAYOUT, ns.GRID_TABLE_LABEL_TRIM = TABLE_LAYOUT, TABLE_LABEL_TRIM
--- Combat and Location columns only (no Always, Target or rule): a row that
--- only says where and whether in fights, the Minimap page's Nearby Dots and Tracking.
-ns.GRID_PLACE_COMBAT_LAYOUT = { always = false, groups = { 1, 3 } }
+-- Combat and Location columns only, and the Edit button (no Always or
+-- Target): a row that says where and whether in fights, the Minimap page's
+-- Nearby Dots and Tracking. (No Edit till 2026-11-29: every other Show in
+-- row has one, the user asked where it was. RowOnNow reads its rule.)
+ns.GRID_PLACE_COMBAT_LAYOUT = { always = false, groups = { 1, 3 }, edit = true }
 -- (The same with Always first and the Edit button for a rule: the Shoulder
 -- Cam's Turn to your target, whose rule may want words the dropdowns lack,
 -- e.g. targetdead.)
