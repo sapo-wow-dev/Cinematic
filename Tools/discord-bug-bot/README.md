@@ -72,9 +72,10 @@ Type `/claude` in a bug or request post. Your PC saves the whole thread (message
 pictures, videos as frames plus a transcript, posts it links to) to
 `Tools/discord-inbox/` (never committed) and runs Claude in the repo on it:
 `/support` for the bug forum, `/feature` for the request forum (or pick with
-`skill:`, add a `note:`). That first turn runs in the background in plan mode;
-when it's done the session opens in the Claude desktop app's sidebar, titled
-`/feature: <post title>`, with the answer waiting. Nothing is posted in
+`skill:`, add a `note:`). The session shows in the Claude desktop app's sidebar
+within seconds, titled `/feature: <post title>`. Its first turn then runs in the
+background in plan mode, and the answer shows in the session when it's done. Don't
+type in the session until then: the app can't show a turn while it's running. Nothing is posted in
 Discord: replies are drafts for you. Jobs wait in a private channel, so `/claude`
 from your phone works while the PC is off; it opens when the PC is back.
 

@@ -468,15 +468,19 @@ def find_claude(cfg):
 
 
 FIRST_TURN_TIMEOUT = 60 * 60  # a first turn running longer than this is stopped, then opened anyway
+PLACEHOLDER_TIMEOUT = 5 * 60  # the one-line turn that makes the session
 
 
 def write_launcher(thread_md, skill, title, cfg):
     """How to open Claude on the thread; also writes start.cmd, which does the same by hand.
 
-    "open_in": "desktop" (default) runs the first turn (/feature or /support)
-    without a window under a fixed session ID, then opens that session in the
-    Claude desktop app, titled "/feature: <post title>". The desktop app can't
-    take a prompt itself yet (claude --desktop only opens existing sessions).
+    "open_in": "desktop" (default) puts the session in the Claude desktop app's
+    sidebar at once, titled "/feature: <post title>", then runs /feature (or
+    /support) into it without a window. The desktop app can't take a prompt
+    itself (claude --desktop only opens existing sessions) and refuses a
+    session whose turn is still running, so: a few-second placeholder turn
+    makes the session, it opens in the app, the real turn runs, and it opens
+    again so the app shows the answer.
     "open_in": "terminal" opens Claude in a Windows Terminal tab instead.
     """
     claude = find_claude(cfg)
@@ -496,6 +500,9 @@ def write_launcher(thread_md, skill, title, cfg):
         f.write(f'cd /d "{REPO}"\n')
         if plan["open_in"] == "desktop":
             f.write(f'"{claude}" -p --session-id {plan["session"]} --name "{plan["name"]}" '
+                    f'--permission-mode {plan["mode"]} "{placeholder_prompt(plan)}"\n')
+            f.write(f'"{claude}" --desktop --resume {plan["session"]}\n')
+            f.write(f'"{claude}" -p --resume {plan["session"]} '
                     f'--permission-mode {plan["mode"]} "{plan["prompt"]}" > "{plan["first_turn"]}"\n')
             f.write(f'"{claude}" --desktop --resume {plan["session"]}\n')
         else:
@@ -503,8 +510,20 @@ def write_launcher(thread_md, skill, title, cfg):
     return plan
 
 
-def first_turn_args(plan):
+def placeholder_prompt(plan):
+    # Plain words only: it also goes into start.cmd inside double quotes.
+    return f"Reply with only this line: {plan['prompt']} starts in a moment."
+
+
+def placeholder_args(plan):
+    """The quick turn that makes the session, so the app can list it at once."""
     return [plan["claude"], "-p", "--session-id", plan["session"], "--name", plan["name"],
+            "--permission-mode", plan["mode"], placeholder_prompt(plan)]
+
+
+def first_turn_args(plan):
+    """The real turn (/feature or /support), run into the already-open session."""
+    return [plan["claude"], "-p", "--resume", plan["session"],
             "--permission-mode", plan["mode"], plan["prompt"]]
 
 
@@ -530,19 +549,24 @@ def launch(plan, on_open=None):
             on_open(None)
         return
 
+    def headless(args, out, timeout):
+        return subprocess.run(args, cwd=REPO, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=timeout)
+
     def work():
         error = None
         try:
-            log(f"{plan['name']}: first turn running ({plan['session']})")
+            with open(plan["first_turn"], "w", encoding="utf-8") as out:
+                headless(placeholder_args(plan), out, PLACEHOLDER_TIMEOUT)
+            open_in_desktop(plan)
+            log(f"{plan['name']}: in the desktop app's sidebar; first turn running ({plan['session']})")
             with open(plan["first_turn"], "w", encoding="utf-8") as out:
                 try:
-                    subprocess.run(first_turn_args(plan), cwd=REPO, stdout=out, stderr=subprocess.STDOUT,
-                                   stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                                   timeout=FIRST_TURN_TIMEOUT)
+                    headless(first_turn_args(plan), out, FIRST_TURN_TIMEOUT)
                 except subprocess.TimeoutExpired:
                     error = "first turn ran over an hour; stopped"
-            open_in_desktop(plan)
-            log(f"{plan['name']}: opened in the desktop app")
+            open_in_desktop(plan)  # again, so the app shows the finished turn
+            log(f"{plan['name']}: first turn done")
         except Exception as err:
             error = str(err)
             log(f"{plan['name']}: couldn't open: {err} (start.cmd in its folder does it by hand)")

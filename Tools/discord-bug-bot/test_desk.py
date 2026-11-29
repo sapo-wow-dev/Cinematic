@@ -165,10 +165,13 @@ def main():
 
         launcher = open(os.path.join(folder, "start.cmd"), encoding="utf-8").read()
         rel = os.path.relpath(md, desk.REPO).replace("\\", "/")
-        check(f'--name "/feature: Combat Cards" --permission-mode plan "/feature {rel}"' in launcher,
+        check('--name "/feature: Combat Cards" --permission-mode plan ' in launcher
+              and f'--permission-mode plan "/feature {rel}"' in launcher,
               "launcher runs /feature on the saved thread in plan mode, named after the post")
-        check(" -p --session-id " in launcher and " --desktop --resume " in launcher,
-              "desktop launcher: first turn without a window, then opens that session in the app")
+        steps = [line for line in launcher.splitlines() if line.startswith('"')]
+        check(len(steps) == 4 and " -p --session-id " in steps[0] and " --desktop --resume " in steps[1]
+              and " -p --resume " in steps[2] and f'"/feature {rel}"' in steps[2] and " --desktop --resume " in steps[3],
+              "desktop launcher: placeholder turn, open in the app, real turn, open again")
         check(f'cd /d "{desk.REPO}"' in launcher, "launcher starts in the repo")
         check(queue[0]["content"].startswith("claude-done ") and '"folder"' in queue[0]["content"]
               and '"session"' in queue[0]["content"], "queue line marked done with its folder and session")
@@ -186,13 +189,19 @@ def main():
                     t.join(10)
         finally:
             desk.subprocess.run = real_run
-        check(len(calls) == 2 and calls[0][0] == desk.first_turn_args(plan) and "-p" in calls[0][0],
-              "desktop: the first turn runs first, without a window")
-        check(calls[0][1].get("stdin") is desk.subprocess.DEVNULL and calls[0][1].get("cwd") == desk.REPO,
-              "first turn reads no input and runs in the repo")
-        check(len(calls) == 2 and calls[1][0][1:] == ["--desktop", "--resume", plan["session"]]
+        opens = ["--desktop", "--resume", plan["session"]]
+        check(len(calls) == 4 and calls[0][0] == desk.placeholder_args(plan)
+              and calls[0][0][1:4] == ["-p", "--session-id", plan["session"]] and plan["prompt"] not in calls[0][0][-1:],
+              "desktop: a placeholder turn makes the session first, without the real prompt")
+        check(len(calls) == 4 and calls[1][0][1:] == opens
               and calls[1][1].get("creationflags") == desk.subprocess.CREATE_NEW_CONSOLE,
-              "then that session opens in the app, from a console of its own")
+              "then that session opens in the app at once, from a console of its own")
+        check(len(calls) == 4 and calls[2][0] == desk.first_turn_args(plan)
+              and calls[2][0][1:4] == ["-p", "--resume", plan["session"]] and calls[2][0][-1] == plan["prompt"],
+              "then the real turn runs into that same session")
+        check(all(calls[i][1].get("stdin") is desk.subprocess.DEVNULL and calls[i][1].get("cwd") == desk.REPO
+                  for i in (0, 2)), "both turns read no input and run in the repo")
+        check(len(calls) == 4 and calls[3][0][1:] == opens, "and it opens again so the app shows the answer")
         check(results == [None], "the job is marked done once it opened")
 
         term = desk.write_launcher(md, "support", "Combat Cards", dict(cfg, open_in="terminal"))
