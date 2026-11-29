@@ -69,7 +69,6 @@ local OLD = {
 	{ cmd = "xprelog", fn = "XpRelogTest", file = "XpRelogTest.lua", log = "xpRelogTestLog" },
 	{ cmd = "blockedline", fn = "BlockedLineTest", file = "BlockedLineTest.lua", log = "blockedLineTestLog" },
 	{ cmd = "secreterror", fn = "SecretErrorTest", file = "SecretErrorTest.lua", log = "secretErrorTestLog" },
-	{ cmd = "detached", fn = "DetachedFadeTest", file = "DetachedFadeTest.lua", log = "detachedFadeLog" },
 	{ cmd = "linecolors", fn = "LineColorProbe", file = "LineColorProbe.lua", log = "lineColorLog" },
 	{ cmd = "selftextstyle", fn = "SelfTextStyleTest", file = "SelfTextStyleTest.lua", log = "selfTextStyleLog" },
 	{ cmd = "selftextall", fn = "SelfTextCatalog", file = "SelfTextCatalog.lua", log = "selfTextAllLog" },
