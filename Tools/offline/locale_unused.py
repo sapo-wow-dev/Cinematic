@@ -40,11 +40,13 @@ ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v"
 
 
 def decode(body):
-    out, i = [], 0
+    # Built as bytes: a decimal escape is one byte, so "\\194\\183" is the
+    # two bytes of a UTF-8 "·", as Lua (and the loaded locale table) sees it.
+    out, i = bytearray(), 0
     while i < len(body):
         c = body[i]
         if c != "\\":
-            out.append(c)
+            out += c.encode("utf-8")
             i += 1
             continue
         n = body[i + 1]
@@ -52,12 +54,12 @@ def decode(body):
             j = i + 1
             while j < len(body) and j < i + 4 and body[j].isdigit():
                 j += 1
-            out.append(chr(int(body[i + 1:j])))
+            out.append(int(body[i + 1:j]))
             i = j
         else:
-            out.append(ESCAPES.get(n, n))
+            out += ESCAPES.get(n, n).encode("utf-8")
             i += 2
-    return "".join(out)
+    return out.decode("utf-8", "surrogateescape")
 
 
 LONG_OPEN = re.compile(r"\[(=*)\[")

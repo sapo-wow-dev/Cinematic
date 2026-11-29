@@ -8558,7 +8558,6 @@ L["As you come into an inn or a city (not at login, not in a fight): the place's
 L["As you reach a new level (after the fight, if you're in one): the level, the zone and how long it took this session. Max level at the cap."] = "升到新等級時（如果在戰鬥中，就等戰鬥結束）：顯示等級、區域，以及這次登入花了多久。滿等時顯示「最高等級」。"
 L["As you turn in a story quest (campaign, important or legendary) or a dungeon, raid or elite one: its title."] = "交劇情任務（戰役、重要或傳說任務）或地城、團隊副本、精英任務時：顯示任務名稱。"
 L["As your health drops, dark edges creep in around the screen with art themed to your class and talents (blood, frost, fire...), a heartbeat that quickens and a flash on big hits, so you can tell how you're doing at a glance."] = "生命值降低時，畫面邊緣會慢慢變暗，配上符合你職業和天賦主題的圖案（血、冰霜、火焰...），心跳越來越快，被重擊時還會閃一下，讓你一眼就知道自己狀況如何。"
-L["At an NPC"] = "在 NPC 旁"
 L["BigWigs, TomTom, HealBot Continued and Titan Panel get rows of their own and fade with Cinematic. Platynator and Threat Plates nameplates fade in CineMode, and Prat 3.0's chat follows the Chat page."] = "BigWigs、TomTom、HealBot Continued 和 Titan Panel 有了自己的列，會跟著 Cinematic 淡出。Platynator 和 Threat Plates 的名條會在 CineMode 中淡出，Prat 3.0 的聊天會跟著聊天頁面的設定。"
 L["Blood mist"] = "血霧"
 L["Camera Modes and Camera Triggers are now one Cameras page: a row for each trigger (an emote, a campfire, going AFK, a flight...) with the camera it starts, its music and CineMode, and where it can start. Copy a row to give a trigger a different camera in other places."] = "鏡頭模式和鏡頭觸發現在合併成一個鏡頭頁面：每個觸發條件（表情動作、營火、暫離、飛行...）一列，包含它啟動的鏡頭、音樂、CineMode，以及可以在哪裡啟動。複製一列，就能讓觸發條件在其他地方用不同的鏡頭。"

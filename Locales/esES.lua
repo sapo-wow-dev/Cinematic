@@ -7061,7 +7061,6 @@ L["A Minimap page in the Style hub: make the minimap square with a border in you
 
 -- UI/GridRows.lua (rule words)
 L["Gliding"] = "Planeando"
-L["At an NPC"] = "Con un PNJ"
 
 -- UI/ShareWindow.lua (restored: the v2.1.24 cleanup took these out, still used)
 L["%s (a shot of its own, added too)"] = "%s (un plano propio, también se añade)"
