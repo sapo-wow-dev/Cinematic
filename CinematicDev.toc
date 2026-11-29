@@ -334,6 +334,7 @@ Dev\PageCostTest.lua
 Dev\ProfilePartsTest.lua
 Dev\LevelEmoteTest.lua
 Dev\EmoteSpotTest.lua
+Dev\EmoteMenuTest.lua
 Dev\AuraPlateTest.lua
 Dev\RankDragonTest.lua
 Dev\FavLinesTest.lua

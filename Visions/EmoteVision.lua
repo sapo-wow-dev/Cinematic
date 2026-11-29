@@ -3618,9 +3618,21 @@ do
 		end
 		local unit = Plain(context.unit) or UnitFor(nil, name)
 		if not unit then return nil, "no unit" end
+		-- (A locked plate's menu, friendly plates in dungeons: not ours to add
+		-- to. Rows of ours there jumbled the whole menu, 2026-11-29.)
+		local owner = context.ownerFrame
+		if owner ~= nil and not ns.Reachable(owner) then return nil, "locked frame" end
 		local guid = Plain(UnitGUID(unit))
-		-- (By GUID: UnitIsPlayer can say false for players on Forever.)
-		if guid and not guid:find("^Player%-") then return nil, "not a player" end
+		-- (By GUID: UnitIsPlayer can say false for players on Forever. In
+		-- instances the GUID is secret, even out of fights: then a player is
+		-- one UnitIsPlayer or UnitPlayerControlled says is, never another's
+		-- pet. Else an escort NPC got the Emote rows, 2026-11-29.)
+		if guid then
+			if not guid:find("^Player%-") then return nil, "not a player" end
+		elseif not (ns.Flag(UnitIsPlayer(unit)) or ns.Flag(UnitPlayerControlled(unit)))
+			or ns.Flag(_G.UnitIsOtherPlayersPet and _G.UnitIsOtherPlayersPet(unit)) then
+			return nil, "not a player (GUID secret)"
+		end
 		if ns.Flag(UnitIsUnit(unit, "player")) then return nil, "you" end
 		if ns.Flag(UnitCanAttack("player", unit)) then return nil, "enemy" end
 		if ns.Flag(UnitInParty(unit)) or ns.Flag(UnitInRaid(unit)) then return nil, "in your group" end
@@ -3787,6 +3799,8 @@ do
 
 	-- Whether this client has the game's menus to add to (no: no option either).
 	function ns.EmotePlayerMenuAvailable() return hooked > 0 end
+	-- (Who a unit menu's Emote rows would be for, and why not: /cine debug emotemenu.)
+	function ns.EmoteMenuPlayer(context) return MenuPlayer(context) end
 	function ns.EmotePlayerMenuDebug()
 		return ("hooked %d of %d menus; last %s"):format(hooked, #TAGS, last)
 	end
