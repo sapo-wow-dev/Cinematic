@@ -422,7 +422,6 @@ if K then
 end
 
 -- Emote -----------------------------------------------------------------------------
-local function OwnSpot(db) return db.emoteVisionSpot == "own" end
 ns.StyleFrame("emote", {
 	label = L["Emote"], band = "Visions", sub = "RP", subRank = 3, page = "Emote Vision Style", switch = "emoteStyle",
 	shown = function() return VisionsLoaded() and ns.MakeEmoteVisionPreview ~= nil end,
@@ -449,15 +448,10 @@ ns.StyleFrame("emote", {
 				R.Shadow("emoteShadow")),
 		} },
 		{ id = "position", label = L["Position"], groups = {
+			-- (Only its scale: where it sits is on Emote Vision's Works Everywhere
+			-- tab, outside this page's switch, so a drag always sticks.)
 			R.Group("Place",
-				R.Slider("emoteVisionScale", L["Scale"], 50, 150, 5, "%", { scale = 100, tip = L["The whole card at once."] }),
-				R.Choice("emoteVisionSpot", L["Sits"], {
-					{ "speech", L["Above speech"], L["Just above the lines from behind you."] },
-					{ "own", L["Where you put it"], L["At the X and Y below (or where you drag it with Move)."] },
-				}),
-				R.Slider("emoteVisionX", L["Left/right"], -2000, 2000, 1, "px", { tip = L["How far right and up the card sits."], test = OwnSpot }),
-				R.Slider("emoteVisionY", L["Down/up"], 0, 1600, 1, "px", { tip = L["How far right and up the card sits."], test = OwnSpot }),
-				R.Button(L["Move"], function() ns.MoveEmoteVision() end, { tip = L["Lets you drag the card; click Done when finished."] })),
+				R.Slider("emoteVisionScale", L["Scale"], 50, 150, 5, "%", { scale = 100, tip = L["The whole card at once."] })),
 		} },
 	},
 })

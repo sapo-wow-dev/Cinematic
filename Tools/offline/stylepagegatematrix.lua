@@ -14,7 +14,7 @@ local LUA = os.getenv("CINE_LUA") or "lua5.1"
 local client, load = ...
 client = client or "forever"
 local KEYS = { "ufStyle", "selfTextStyle", "damageVisionLook", "lowHealthStyle", "questTalkStyled", "questItemStyle",
-	"rollStyle", "emoteStyle", "tintStyle", "letterboxStyle", "weatherStyle", "tintLook", "emoteLook" }
+	"rollStyle", "emoteStyle", "tintStyle", "letterboxStyle", "weatherStyle", "tintLook", "emoteLook", "emoteSpot" }
 local LOADS = { all = nil, style = "loadStyle", visions = "loadVisions" }
 
 if load then
@@ -34,6 +34,15 @@ if load then
 					local _, _, yours = ns.GetZoneTintInfo("Elwynn Forest")
 					db.zoneTints = nil
 					return yours and "yours" or "plain"
+				elseif key == "emoteSpot" then
+					-- (Its spot isn't the Look tab's: a drag sticks with Look
+					-- and Enable Style off, 2026-11-29.)
+					if not ns.EmoteOpt then return "n/a" end
+					local was, wasX, wasLook = db.emoteVisionSpot, db.emoteVisionX, db.emoteStyle
+					db.emoteVisionSpot, db.emoteVisionX, db.emoteStyle = "own", 123, false
+					local spot, x = ns.EmoteOpt("emoteVisionSpot"), ns.EmoteOpt("emoteVisionX")
+					db.emoteVisionSpot, db.emoteVisionX, db.emoteStyle = was, wasX, wasLook
+					return (spot == "own" and x == 123) and "yours" or "default"
 				elseif key == "emoteLook" then
 					if not ns.EmoteOpt then return "n/a" end
 					local was = db.emoteVisionScale
@@ -90,5 +99,7 @@ Matrix.Run({
 		{ "key=emoteLook", "default" },
 		{ "load=all enableStyle=on key=emoteLook", "yours" },
 		{ "load=visions key=emoteLook", "n/a" }, -- (Emote Vision isn't there)
+		{ "key=emoteSpot", "yours" }, -- (its spot: kept with Look and Enable Style off)
+		{ "load=visions key=emoteSpot", "n/a" },
 	},
 })

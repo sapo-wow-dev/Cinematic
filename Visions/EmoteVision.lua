@@ -563,8 +563,10 @@ do
 		"emoteVisionHold", "emoteVisionPadGrab", "emoteVisionPlayerMenu", "emoteVisionMenuEmotes" }) do
 		TAB[key] = "emoteSettings"
 	end
-	for _, key in ipairs({ "emoteVisionLook", "emoteVisionPortrait", "emoteVisionScale", "emoteVisionSpot",
-		"emoteVisionX", "emoteVisionY" }) do
+	-- (Its spot, emoteVisionSpot/X/Y, isn't here: it's on the Works Everywhere
+	-- tab, under Emote Vision's own switch, so a drag sticks with Look off.
+	-- It sat on Look and snapped back with Look or Enable Style off, 2026-11-29.)
+	for _, key in ipairs({ "emoteVisionLook", "emoteVisionPortrait", "emoteVisionScale" }) do
 		TAB[key] = "emoteStyle"
 	end
 	function ns.EmoteOpt(key)
@@ -2905,6 +2907,7 @@ function ns.MoveEmoteVision()
 	if card then card:SetAlpha(1) end
 end
 function ns.EmoteVisionMoving() return moving and true or false end
+function ns.EmoteVisionCard() return card end -- (for /cine debug emotespot)
 
 -- The game's Edit Mode (Core.lua's ns.OnEditMode): a card held up to drag
 -- while it's open, if the page is on; let go as it closes.
@@ -3288,10 +3291,10 @@ end
 
 local function Tabs(content, title, picked)
 	local panel = ns.PageTabs(content, {
-		{ L["Works Everywhere"], "Emote Vision", L["Turn it on and pick which moments show a card, and the emotes on each."] },
+		{ L["Works Everywhere"], "Emote Vision", L["Turn it on, pick which moments show a card and the emotes on each, and where it sits."] },
 		{ L["Nameplates Required"], "Emote Vision Nameplates", L["Cards that need the other player's nameplate. CineMode keeps it for them."] },
 		{ L["Settings"], "Emote Vision Settings", L["Which cards to skip, how long they stay, and the player menu."] },
-		{ L["Look"], "Emote Vision Style", L["Its style, words, frame and face, and where it sits."] },
+		{ L["Look"], "Emote Vision Style", L["Its style, words, frame, face and size."] },
 	}, picked)
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
@@ -4167,6 +4170,37 @@ function ns.CreateEmoteVisionPanel(kit)
 	stack:Help(content, L["Pick the moments that show a card and the emotes on it."])
 	MomentsGrid(kit, content, stack)
 
+	-- Where it sits: its X and Y (yours, once typed or dragged), Move to drag
+	-- it, Reset to put it back above speech from behind you. (Here, not on
+	-- Look: only this page's switch gates it, on whenever a card can show, so
+	-- a drag always sticks.)
+	stack:Header(content, L["Position"])
+	local b = ns.VisionRows(kit, content, stack, Changed)
+	local XY_TIP = L["How far right and up the card sits."]
+	local row, name = b.Row(L["Emote Vision:"])
+	local line = kit.BoxLine(content) -- (the page's: its Reset puts them back)
+	line:SetPoint("LEFT", name, "RIGHT", 4, 0)
+	kit.RecordKey(content, "emoteVisionSpot")
+	local function Own()
+		ns.GetDB().emoteVisionSpot = "own"
+		Changed()
+	end
+	line:Box("X", "emoteVisionX", -2000, 2000, 1, "%d", 1, XY_TIP, Own, 52)
+	local yBox = line:Box("Y", "emoteVisionY", 0, 1600, 1, "%d", 1, XY_TIP, Own, 52)
+	local move = b.Button(row, L["Move"], 90, L["Lets you drag the card; click Done when finished."], function()
+		ns.MoveEmoteVision()
+	end)
+	move:SetPoint("LEFT", yBox, "RIGHT", 16, 0)
+	ns.SetOnUpdate(move, function(self) self:SetText(ns.EmoteVisionMoving() and L["Done"] or L["Move"]) end)
+	local reset = b.Button(row, L["Reset"], 90, L["Puts the card back in its starting spot."], function()
+		local db = ns.GetDB()
+		db.emoteVisionX, db.emoteVisionY = DEFAULTS.emoteVisionX, DEFAULTS.emoteVisionY
+		db.emoteVisionSpot = DEFAULTS.emoteVisionSpot
+		Changed()
+		kit.Refresh()
+	end)
+	reset:SetPoint("LEFT", move, "RIGHT", 8, 0)
+
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Emote Vision")
@@ -4369,11 +4403,11 @@ function ns.CreateEmoteVisionStylePanel(kit)
 	local title = kit.Label(content, "GameFontNormalLarge", L["Emote Vision"])
 	Tabs(content, title, 4)
 	local intro = kit.PageIntro(content, title,
-		L["Pick its style, look and position."])
-	-- (Off: the card's style, words, frame and spot as they start: Look and Opt.)
+		L["Pick its style, look and size."])
+	-- (Off: the card's style, words, frame and size as they start: Look and Opt.)
 	local switch = kit.PageSwitch(content, "emoteStyle", L["Enable Page"],
-		L["When on, the cards look and sit as this page says. When off, they use their default look, size " ..
-			"and spot, and this page keeps your settings for when you turn it back on."], intro, Changed)
+		L["When on, the cards look as this page says. When off, they use their default look and size, " ..
+			"and this page keeps your settings for when you turn it back on."], intro, Changed)
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "emoteVision")
 	local b = ns.VisionRows(kit, content, stack, Changed)
@@ -4401,33 +4435,8 @@ function ns.CreateEmoteVisionStylePanel(kit)
 			"they're out of sight)."] },
 	}, On)
 
-	stack:Header(content, L["Position"])
+	-- (Its scale; where it sits is on the Works Everywhere tab.)
 	b.Number(L["Scale:"], "emoteVisionScale", 50, 150, 5, 100, "%", L["The whole card at once."], On)
-	-- Its X and Y (yours, once typed or dragged), Move to drag it, Reset to put
-	-- it back above speech from behind you.
-	local XY_TIP = L["How far right and up the card sits."]
-	local row, name = b.Row(L["Emote Vision:"])
-	local line = kit.BoxLine(content) -- (the page's: its Reset puts them back)
-	line:SetPoint("LEFT", name, "RIGHT", 4, 0)
-	local function Own()
-		ns.GetDB().emoteVisionSpot = "own"
-		Changed()
-	end
-	line:Box("X", "emoteVisionX", -2000, 2000, 1, "%d", 1, XY_TIP, Own, 52)
-	local yBox = line:Box("Y", "emoteVisionY", 0, 1600, 1, "%d", 1, XY_TIP, Own, 52)
-	local move = b.Button(row, L["Move"], 90, L["Lets you drag the card; click Done when finished."], function()
-		ns.MoveEmoteVision()
-	end)
-	move:SetPoint("LEFT", yBox, "RIGHT", 16, 0)
-	ns.SetOnUpdate(move, function(self) self:SetText(ns.EmoteVisionMoving() and L["Done"] or L["Move"]) end)
-	local reset = b.Button(row, L["Reset"], 90, L["Puts the card back in its starting spot."], function()
-		local db = ns.GetDB()
-		db.emoteVisionX, db.emoteVisionY = DEFAULTS.emoteVisionX, DEFAULTS.emoteVisionY
-		db.emoteVisionSpot = DEFAULTS.emoteVisionSpot
-		Changed()
-		kit.Refresh()
-	end)
-	reset:SetPoint("LEFT", move, "RIGHT", 8, 0)
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	canvas:Hide()

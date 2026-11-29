@@ -16,6 +16,9 @@ Base: baabf86
   Page boxes grey with Enable Style. Saved settings kept: on again, all as it was.
   (The finding's targetArrowStyle and questTalkStyle are values, not page switches: Quest Talk's switch is
   questTalkStyled; the target arrow has no page of its own. Not added.)
+- Later (2026-11-29, the user's pick after a player's report): the emote card's spot (emoteVisionSpot/X/Y) left
+  the Look tab for Emote Vision's Works Everywhere tab, so it no longer follows Look or Enable Style: a drag
+  snapped back with either off. The matrix's emoteSpot row pins it "yours" in every load.
 
 ## Who relies on the old behavior
 (`python -I Tools/audit.py refs tintStyle emoteStyle` and each key's grep.)
@@ -61,6 +64,8 @@ Test: Tools/offline/stylepagegatematrix.lua retail
 | style-page-gate | load=style key=tintLook | yours | plain |
 | style-page-gate | load=all enableStyle=off key=emoteLook | yours | default |
 | style-page-gate | load=style key=emoteLook | yours | default |
+| style-page-gate | load=all key=emoteSpot | default | yours |
+| style-page-gate | load=style key=emoteSpot | default | yours |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |
