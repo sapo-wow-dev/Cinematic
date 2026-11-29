@@ -516,6 +516,15 @@ function ns.SleepBagReport()
 	for _, text in ipairs(lines) do ns.Print(text) end
 end
 
+-- What it holds now, for /cine debug sleepbagtest (Dev/SleepBagTest.lua).
+function ns.SleepBagState()
+	local allowed, why = ns.CardAllowed("sleepBag")
+	return { inBag = state.inBag, stacks = state.stacks, unread = state.unread, fullAt = fullAt,
+		savedID = ns.db and ns.db.sleepBagRestingID, learning = learn ~= nil, shown = frame:IsShown(),
+		alpha = frame:GetAlpha(), wanted = wanted, allowed = allowed, why = why, text = label:GetText(),
+		frame = frame }
+end
+
 -- Camp Benefits' minute by the fire: watched every half second from the
 -- cursor resting on a fire till you move away. After it came (or ended),
 -- you stand up first before another minute counts.
