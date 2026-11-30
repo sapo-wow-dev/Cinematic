@@ -238,7 +238,9 @@ ns.TestKit.Define({
 			if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a profiler recording is already running") end
 			local before = ns.lastProfile
 			ns.StartProfile(30, true, false)
+			local heldFrom = GetTime()
 			r:Sleep(10) -- (the reveal held by questRevealTime: walked as play would)
+			local held = GetTime() - heldFrom
 			local profile = StopQuiet(before)
 			local counts = {}
 			for _, line in ipairs(profile and profile.lines or {}) do
@@ -263,8 +265,13 @@ ns.TestKit.Define({
 				if name:find("^quest focus: walked for ") then r:Log(("    %s: %.0f"):format(name, n * frames)) end
 			end
 			r:Verdict(walks > 0, "the walk ran while the quest was held")
-			-- (Settled, it should walk about once a second, not every pass.)
-			r:Verdict(skipped > walked, ("settled: the tracker walked %.0f of %.0f passes"):format(walked, walked + skipped))
+			-- (Settled, it walks once a second (Frames.lua focus.WALK_EVERY), not
+			-- every pass: counted against the seconds held, not the passes. The
+			-- settled frames pass itself runs about once a second now, so
+			-- "skipped more than walked" failed with the walk as meant: 9 of 10
+			-- passes, 2026-11-30.)
+			r:Verdict(walked <= held + 2, ("settled: the tracker walked %.0f times in %.0f s (once a second: up to %.0f), "
+				.. "%.0f passes"):format(walked, held, held + 2, walked + skipped))
 			-- (The answer the skip-when-settled fix needs: not a pass or fail.)
 			if walks == 0 then
 				r:Log("ANSWER: none (no walk ran)")
