@@ -6153,6 +6153,29 @@ STEPS[#STEPS + 1] = function()
 	ns.db.daylightRollsOursV1 = true
 end
 
+-- Chat's Hide your messages (chatHideOwn, 2026-11-30, the user: "disable this
+-- by default for chat, existing users dont get changed"): off to start for
+-- fresh installs and Reset. Setups from before keep it as they had it: on,
+-- in the settings, saved profiles and reset points, unless set already. Once.
+-- (db: the saved settings; Tools/offline/hideownupdate.lua hands in old ones.)
+function ns.HideOwnOnForOld(db)
+	local function On(store)
+		if type(store) == "table" and store.chatHideOwn == nil then store.chatHideOwn = true end
+	end
+	On(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			On(saved)
+			if type(saved) == "table" then On(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.hideOwnOnV1 then return end
+	if not ns.newInstall then ns.HideOwnOnForOld(ns.db) end
+	ns.db.hideOwnOnV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only
