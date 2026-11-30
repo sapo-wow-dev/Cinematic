@@ -15282,6 +15282,234 @@ end
 -- for each one installed; the rest listed), then frames beyond the built-in
 -- list, faded with /cine add.
 -- Sub-page: the minimap in cinematic mode: what reveals it, what keeps it open.
+-- Dot names (Minimap page, under Nearby Dots, 2026-11-30): a folder tab with
+-- every ore, herb and treasure name the sweep knows (NodeSweep.lua
+-- ns.DotNamesAll: built in, added, learned), each with Name it and Reveal
+-- ticks (minimapDotNameOff / minimapDotRevealOff: the names unticked), a kind
+-- filter, a Remove for added and learned names, and an Add box, on host (Show
+-- Advanced's Dot names tab, whose switch is Name what it is, minimapDotNames).
+local DOT_KINDS = { ore = L["Ore"], herb = L["Herbs"], treasure = L["Treasure"] }
+local DOT_FROM = { builtin = L["Built in"], added = L["Added"], learned = L["Learned"] }
+local function BuildDotNamesTab(content, host)
+
+	local function Set(key)
+		local set = {}
+		for name in (ns.GetDB()[key] or ""):gmatch("[^,]+") do
+			name = name:match("^%s*(.-)%s*$")
+			if name ~= "" then set[name] = true end
+		end
+		return set
+	end
+	local function SaveSet(key, set)
+		local list = {}
+		for name in pairs(set) do list[#list + 1] = name end
+		table.sort(list)
+		ns.GetDB()[key] = table.concat(list, ",")
+	end
+	local function Enabled()
+		local db = ns.GetDB()
+		return db.minimapNodesByCursor and db.minimapDotNames
+	end
+
+	-- Column headings, the kind filter (not saved: what the list shows now).
+	local shownKind = "all"
+	local COLS = { name = 0, kind = 230, from = 300, nameIt = 380, reveal = 440, remove = 500 }
+	local top = CreateFrame("Frame", nil, host)
+	top:SetSize(1, 1)
+	top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -44) -- (under the tab's own switch)
+	local kindButton = ns.PanelButton(host)
+	kindButton:SetSize(120, 20)
+	kindButton:SetPoint("TOPLEFT", top, "TOPLEFT", 0, 0)
+	local count = Label(host, "GameFontDisable", "")
+	count:SetPoint("LEFT", kindButton, "RIGHT", 12, 0)
+	for _, head in ipairs({ { "name", L["Name"] }, { "kind", L["Kind"] }, { "from", L["From"] },
+		{ "nameIt", L["Name it"] }, { "reveal", L["Reveal"] } }) do
+		local text = Label(host, "GameFontNormalSmall", head[2])
+		text:SetPoint("TOPLEFT", top, "TOPLEFT", COLS[head[1]], -30)
+	end
+	Tooltip(kindButton, L["Which kinds of names the list shows."])
+
+	local rows = {}
+	local function Row(i)
+		local row = rows[i]
+		if row then return row end
+		row = CreateFrame("Frame", nil, host)
+		row:SetSize(COLS.remove + 80, 24)
+		row.name = Label(row, "GameFontHighlight", "")
+		row.name:SetPoint("LEFT", COLS.name, 0)
+		row.name:SetWidth(COLS.kind - 30)
+		row.name:SetJustifyH("LEFT")
+		row.same = CreateFrame("Frame", nil, row)
+		row.same:SetSize(16, 20)
+		row.same:SetPoint("LEFT", COLS.kind - 24, 0)
+		local bang = row.same:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		bang:SetPoint("CENTER")
+		bang:SetText("!")
+		row.same:EnableMouse(true)
+		row.same:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(L["Same width as another name: it shows as either."], 1, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		row.same:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		row.kind = Label(row, "GameFontHighlightSmall", "")
+		row.kind:SetPoint("LEFT", COLS.kind, 0)
+		row.from = Label(row, "GameFontDisableSmall", "")
+		row.from:SetPoint("LEFT", COLS.from, 0)
+		local function Tick(col, key, tip)
+			local cb = ns.SkinCheck(CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate"))
+			cb:SetSize(22, 22)
+			cb:SetPoint("LEFT", COLS[col], 0)
+			cb.noSettingId = true -- (one name's tick in a list setting: /cine find minimapDotNameOff finds the list)
+			cb:SetScript("OnClick", function(self)
+				local set = Set(key)
+				set[row.entry.name] = (not self:GetChecked()) or nil
+				SaveSet(key, set)
+			end)
+			Tooltip(cb, tip)
+			return cb
+		end
+		row.nameIt = Tick("nameIt", "minimapDotNameOff", L["Shows this name beside the minimap."])
+		row.reveal = Tick("reveal", "minimapDotRevealOff", L["This node brings the minimap up."])
+		row.remove = ns.PanelButton(row)
+		row.remove:SetSize(70, 20)
+		row.remove:SetPoint("LEFT", COLS.remove, 0)
+		row.remove:SetText(L["Remove"])
+		row.remove:SetScript("OnClick", function()
+			local db, entry = ns.GetDB(), row.entry
+			local key = entry.from == "added" and "minimapDotAdded" or "minimapDotLearned"
+			local kept = {}
+			for part in (db[key] or ""):gmatch("[^;]+") do
+				local kind, name = part:match("^(%a+)~([^~]+)")
+				if not (kind == entry.kind and name == entry.name) then kept[#kept + 1] = part end
+			end
+			db[key] = table.concat(kept, ";")
+			Refresh()
+		end)
+		rows[i] = row
+		return row
+	end
+
+	-- Add a name: the box, its kind (a button that steps through them), Add.
+	local addKind = "ore"
+	local addLabel = Label(host, "GameFontHighlight", L["Add a name"])
+	local addBox = ns.SkinEditBox(CreateFrame("EditBox", nil, host, "InputBoxTemplate"))
+	addBox:SetSize(220, 20)
+	addBox:SetAutoFocus(false)
+	addBox:SetPoint("TOPLEFT", addLabel, "BOTTOMLEFT", 6, -6)
+	addBox.noSettingId = true
+	addBox.settingKey = "minimapDotAdded" -- (/cine find minimapDotAdded lands here)
+	addBox.searchLabel = L["Add a name"]
+	local addKindButton = ns.PanelButton(host)
+	addKindButton:SetSize(90, 20)
+	addKindButton:SetPoint("LEFT", addBox, "RIGHT", 8, 0)
+	local addButton = ns.PanelButton(host)
+	addButton:SetSize(70, 20)
+	addButton:SetPoint("LEFT", addKindButton, "RIGHT", 8, 0)
+	addButton:SetText(L["Add"])
+	local KIND_ORDER = { "ore", "herb", "treasure" }
+	local function Next(kind)
+		for i, each in ipairs(KIND_ORDER) do
+			if each == kind then return KIND_ORDER[i % #KIND_ORDER + 1] end
+		end
+		return "ore"
+	end
+	addKindButton:SetScript("OnClick", function()
+		addKind = Next(addKind)
+		addKindButton:SetText(DOT_KINDS[addKind])
+	end)
+	addKindButton:SetText(DOT_KINDS[addKind])
+	local function AddName()
+		local name = addBox:GetText():gsub("[~;,]", ""):match("^%s*(.-)%s*$")
+		addBox:SetText("")
+		addBox:ClearFocus()
+		if name == "" then return end
+		local db = ns.GetDB()
+		for _, entry in ipairs(ns.DotNamesAll and ns.DotNamesAll() or {}) do
+			if entry.name:lower() == name:lower() and entry.kind == addKind then return end
+		end
+		local entry = addKind .. "~" .. name
+		db.minimapDotAdded = (db.minimapDotAdded or "") ~= "" and (db.minimapDotAdded .. ";" .. entry) or entry
+		Refresh()
+	end
+	addBox:SetScript("OnEnterPressed", AddName)
+	addBox:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+	addButton:SetScript("OnClick", AddName)
+	local ADD_TIP = L["Type a node's name as the game shows it, then pick its kind."]
+	Tooltip(addBox, ADD_TIP)
+	Tooltip(addButton, ADD_TIP)
+	Tooltip(addKindButton, L["Click to pick ore, herb or treasure."])
+	kindButton:SetScript("OnClick", function()
+		shownKind = shownKind == "all" and "ore" or shownKind == "ore" and "herb"
+			or shownKind == "herb" and "treasure" or "all"
+		Refresh()
+	end)
+	-- (The tab's bottom edge, for the page's height: on the tab, shown with it.)
+	local bottom = CreateFrame("Frame", nil, host)
+	bottom:SetSize(1, 1)
+
+	RecordKey(content, "minimapDotNameOff")
+	RecordKey(content, "minimapDotRevealOff")
+	RecordKey(content, "minimapDotAdded")
+	RecordKey(content, "minimapDotLearned")
+	controls[#controls + 1] = { debugName = "dot names list", owner = content, Refresh = function()
+		local enabled = Enabled() and true or false
+		kindButton:SetText(shownKind == "all" and L["All kinds"] or DOT_KINDS[shownKind])
+		kindButton:SetEnabled(enabled)
+		local all = ns.DotNamesAll and ns.DotNamesAll() or {}
+		table.sort(all, function(a, b)
+			if a.kind ~= b.kind then return a.kind < b.kind end
+			return a.name < b.name
+		end)
+		-- (Same width, same kind: shown as either in game. Learned ones keep
+		-- their own measured width.)
+		local widths = {}
+		for _, entry in ipairs(all) do
+			local w = entry.from == "learned" and entry.width or (ns.DotNameSize and ns.DotNameSize(entry.name))
+			entry.w = w
+			if w then
+				local key = entry.kind .. ("%.0f"):format(w * 2)
+				widths[key] = (widths[key] or 0) + 1
+			end
+		end
+		local nameOff, revealOff = Set("minimapDotNameOff"), Set("minimapDotRevealOff")
+		local previous, shown, same = top, 0, 0
+		for _, entry in ipairs(all) do
+			if shownKind == "all" or entry.kind == shownKind then
+				shown = shown + 1
+				local row = Row(shown)
+				row.entry = entry
+				row.name:SetText(entry.name)
+				row.kind:SetText(DOT_KINDS[entry.kind] or entry.kind)
+				row.from:SetText(DOT_FROM[entry.from] or entry.from)
+				local twin = entry.w and (widths[entry.kind .. ("%.0f"):format(entry.w * 2)] or 0) > 1
+				if twin then same = same + 1 end
+				row.same:SetShown(twin and true or false)
+				row.nameIt:SetChecked(not nameOff[entry.name])
+				row.reveal:SetChecked(not revealOff[entry.name])
+				row.nameIt:SetEnabled(enabled)
+				row.reveal:SetEnabled(enabled)
+				row.remove:SetShown(entry.from ~= "builtin")
+				row.remove:SetEnabled(enabled)
+				row:ClearAllPoints()
+				row:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, shown == 1 and -46 or 0)
+				row:Show()
+				previous = row
+			end
+		end
+		for i = shown + 1, #rows do rows[i]:Hide() end
+		count:SetText(L["%d names, %d share a width"]:format(shown, same))
+		addLabel:ClearAllPoints()
+		addLabel:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, previous == top and -46 or -10)
+		addBox:SetEnabled(enabled)
+		addKindButton:SetEnabled(enabled)
+		addButton:SetEnabled(enabled)
+		bottom:ClearAllPoints()
+		bottom:SetPoint("TOPLEFT", addBox, "BOTTOMLEFT", -6, -10)
+		FitContentHeight(content)
+	end }
+end
+
 local function CreateMinimapPanel()
 	local canvas, content = CreateScrollPage()
 
@@ -15326,10 +15554,55 @@ local function CreateMinimapPanel()
 		aboveTracking = waypoint
 	end
 
+	-- Show Advanced's own folder tabs (2026-11-30, the user's ask): Reveal
+	-- (everything below, moved onto it once made) and Dot names (the list of
+	-- names Nearby Dots knows, BuildDotNamesTab). Dot names is a container
+	-- whose switch is Name what it is (minimapDotNames).
+	local advancedSubs = {}
+	local function PickAdvanced(i)
+		for j, sub in ipairs(advancedSubs) do sub:SetShown(i == j) end
+		if advancedSubs.Show then advancedSubs.Show(i) end
+		FitContentHeight(content)
+	end
+	local subTabs, subButtons, ShowSub, subBase = ns.FolderTabs(content, {
+		{ L["Reveal"], L["What brings the hidden minimap up for a while."] },
+		{ L["Dot names"], L["The ore, herb and treasure names it knows, and what each one does."] },
+	}, function(i) PickAdvanced(i) end)
+	advancedSubs.Show = ShowSub
+	-- (Both tab rows and the switch, for /cine debug dotname's gap check.)
+	ns.minimapTabRows = { outer = outer, subBase = subBase, subButtons = subButtons, switch = switch }
+	-- (10 under the page's own tab row, placed from that row: placed from the
+	-- switch, the page's adopt step put it 14 under the switch whatever the
+	-- offset, and the Reveal tab's top sat 5 into the page's tabs, measured
+	-- by /cine debug dotname tabs, 2026-11-30.)
+	subBase:SetPoint("TOPLEFT", aboveTracking or outer, aboveTracking and "BOTTOMLEFT" or "TOPLEFT",
+		aboveTracking and 2 or 8, -(ns.FOLDER_TAB_HEIGHT + 18)) -- (+10 gave a 5 gap: the tabs stand 4 taller)
+	subTabs:SetPoint("TOPLEFT", subBase)
+	subTabs:SetPoint("RIGHT", content, "RIGHT", -8, 0)
+	subTabs:SetHeight(1)
+	for i = 1, 2 do
+		local sub = CreateFrame("Frame", nil, content)
+		sub:SetSize(1, 1)
+		sub:SetPoint("TOPLEFT", subBase, "TOPLEFT", 0, -14)
+		sub.searchAlways = true
+		sub.openSection = function() PickAdvanced(i) end
+		advancedSubs[i] = sub
+	end
+	-- (Its switch is Name what it is's own setting: one switch, two places.
+	-- The settings audit, 2026-11-30.)
+	ns.TabContainer(subButtons[2], advancedSubs[2], "minimapDotNames")
+	-- (What's made from here till Keep open goes onto the Reveal tab.)
+	local beforeReveal = {}
+	for _, object in ipairs({ content:GetChildren() }) do beforeReveal[object] = true end
+	for _, object in ipairs({ content:GetRegions() }) do beforeReveal[object] = true end
+
 	-- Reveal: the faded minimap comes up for a while (pings), or while
 	-- something is on it (NodeSweep.lua looks).
 	local revealLabel = Label(content, "GameFontHighlight", L["Reveal"])
-	revealLabel:SetPoint("TOPLEFT", aboveTracking or switch, "BOTTOMLEFT", 4, -14)
+	-- (Its tab says Reveal now: the heading hidden, kept as the anchor of what
+	-- follows, sat so they start just under the tab's top.)
+	revealLabel:SetPoint("TOPLEFT", advancedSubs[1], "TOPLEFT", 4, 14)
+	revealLabel:Hide()
 	local aboveReveal
 	-- Reveal shows: which of the header's parts come up with the map
 	-- (minimapRevealParts, row keys comma-separated; "" = just the map).
@@ -15485,12 +15758,64 @@ local function CreateMinimapPanel()
 			previousReveal = spf
 		end
 		if cursorNodes then
-			local ping = Check(content, "minimapNodePing", L["Ping where it is"],
+			-- (Named apart from Pings above, which is someone else's ping: the
+			-- user's settings audit, 2026-11-30.)
+			local ping = Check(content, "minimapNodePing", L["Ping the dot it finds"],
 				L["Pings the minimap where a dot shows up; your group sees it."])
 			ping:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 20, -2)
 			GreyUnless(ping, function(db) return db.minimapNodesByCursor end)
 			ping.revealIndent = 20
-			previousReveal = ping
+			-- (Under Nearby Dots, not under Name what it is: it lets the sweep see
+			-- both kinds, names or not. The settings audit, 2026-11-30.)
+			local switchTracking = Check(content, "minimapDotSwitch", L["Switch Find Herbs and Find Minerals"],
+				L["Turns on the other one each time you've moved 15 yards."])
+			switchTracking:SetPoint("TOPLEFT", ping, "BOTTOMLEFT", 0, -2)
+			GreyUnless(switchTracking, function(db) return db.minimapNodesByCursor end)
+			-- (Which ore or herb it is, told by its tooltip's width: NodeSweep.lua cursor.NameDot.)
+			local names = Check(content, "minimapDotNames", L["Name what it is"],
+				L["Shows which ore or herb the dot is, beside the minimap."])
+			names:SetPoint("TOPLEFT", switchTracking, "BOTTOMLEFT", 0, -2)
+			GreyUnless(names, function(db) return db.minimapNodesByCursor end)
+			names.revealIndent = 20
+			-- Under it: what named dots do (NodeSweep.lua cursor.Judge, Learn, SwitchTick).
+			local function IfNames(db) return db.minimapNodesByCursor and db.minimapDotNames end
+			local gather = Check(content, "minimapDotGatherOnly", L["Only nodes you can gather"],
+				L["A node your skill can't gather doesn't bring the minimap up."])
+			gather:SetPoint("TOPLEFT", names, "BOTTOMLEFT", 20, -2)
+			GreyUnless(gather, IfNames)
+			local lastSub = gather
+			local function Pick(key, label, choices, tip)
+				local rowLabel = Label(content, "GameFontHighlight", label)
+				rowLabel:SetPoint("TOPLEFT", lastSub, "BOTTOMLEFT", lastSub == gather and 4 or 4, -6)
+				local menu = Dropdown(content, key, choices, 220)
+				if menu then
+					menu:SetPoint("TOPLEFT", rowLabel, "BOTTOMLEFT", -4, -4)
+					menu.rowName = rowLabel
+					-- (Found by /cine find and the search under its row's name: a
+					-- dropdown is left out of search otherwise, as it shows its
+					-- choice, not a label; dotname run 1 found neither.)
+					menu.searchSkip = nil
+					menu.searchLabel = label
+					menu.searchEdges = { top = rowLabel, bottom = menu, left = rowLabel, right = menu }
+					Tooltip(menu, tip)
+					GreyUnless(menu, IfNames)
+					lastSub = menu
+				else
+					lastSub = rowLabel
+				end
+			end
+			Pick("minimapDotUnknown", L["Dots it can't name"], {
+				{ value = "reveal", text = L["Bring the minimap up"] },
+				{ value = "skip", text = L["Leave it hidden"] },
+			}, L["What a dot does when no name you know fits it."])
+			-- (Three or more nodes always shows how many, and learning from
+			-- gathering is always on: no boxes for them. The settings audit, 2026-11-30.)
+			-- (What follows lines up with Ping the dot it finds again.)
+			local subEnd = CreateFrame("Frame", nil, content)
+			subEnd:SetSize(1, 1)
+			subEnd:SetPoint("TOPLEFT", lastSub, "BOTTOMLEFT", lastSub == gather and -20 or -24, -2)
+			subEnd.revealIndent = 20
+			previousReveal = subEnd
 		end
 		if kind[1] == "minimapRevealNodes" and not cursorNodes then
 			local function IfNodes(db) return db.minimapRevealNodes end
@@ -15637,6 +15962,14 @@ local function CreateMinimapPanel()
 
 	-- Keep open: the minimap stays up the whole time. (Its own tab, Keep Open:
 	-- what's made from here on goes onto it, at the end.)
+	-- (Reveal's settings onto its folder tab; the Dot names list onto its own.)
+	for _, set in ipairs({ { content:GetChildren() }, { content:GetRegions() } }) do
+		for _, object in ipairs(set) do
+			if not beforeReveal[object] then object:SetParent(advancedSubs[1]) end
+		end
+	end
+	BuildDotNamesTab(content, advancedSubs[2])
+	PickAdvanced(1)
 	local beforeKeep = {}
 	for _, object in ipairs({ content:GetChildren() }) do beforeKeep[object] = true end
 	for _, object in ipairs({ content:GetRegions() }) do beforeKeep[object] = true end

@@ -194,6 +194,20 @@ local DEFAULTS = {
 	-- your real mouse (NodeSweep.lua). Off to start with: it's a workaround.
 	minimapNodesByCursor = true, -- (on again 2026-11-10: the quest area outline is hidden while faded now, NodeSweep.lua)
 	minimapNodePing = true,       -- ...and pings where it heard what it found (NodeSweep.lua cursor.Mark)
+	minimapDotNames = true,       -- ...and names the ore or herb by the minimap (NodeSweep.lua cursor.NameDot, 2026-11-30)
+	-- ...and under that (NodeSweep.lua cursor.Judge, cursor.Learn, cursor.SwitchTick):
+	minimapDotGatherOnly = true,  -- only nodes your skill can gather bring it up
+	minimapDotUnknown = "reveal", -- a dot no name fits: "reveal" (brings it up) or "skip"
+	-- (Three or more nodes on one dot always say how many, and an unnamed dot
+	-- always learns its name from its loot: no settings, the settings audit 2026-11-30.)
+	minimapDotSwitch = false,     -- under Nearby Dots: switch Find Herbs and Find Minerals as you move (changes your tracking)
+	-- The Dot names list: names not named, names that don't bring it up (comma
+	-- lists), names you added ("kind~name", ";" between) and learned
+	-- ("kind~label~width~font", ";" between).
+	minimapDotNameOff = "",
+	minimapDotRevealOff = "",
+	minimapDotAdded = "",
+	minimapDotLearned = "",
 	-- ...where: its Show in row (row "minimap:dots", NodeSweep.lua: Combat and
 	-- Location), Open world ticked to start with. (Since 2026-11-13; the old
 	-- In combat too and Except in boxes below are read once, to move them over.)

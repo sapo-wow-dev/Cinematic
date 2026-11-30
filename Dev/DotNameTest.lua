@@ -38,7 +38,30 @@ end
 -- every short name gives that same width: a smallest tooltip width. So the
 -- name is drawn big in a hidden tooltip of our own, past that floor, and the
 -- known names drawn the same way.
-local BIG = 60
+-- (Run 4: at 60, one "▾ Iron Deposit" = 432.15 = Iron Deposit 372.15 + 60:
+-- the up/down arrow is as wide as the font is tall. But widths come in steps:
+-- Iron Deposit, Peacebloom and Stranglekelp all 372.15. So 120, the tallest
+-- font the game draws, memory font-max-120.)
+local BIG = 120
+-- Which names a dot can be: Find Minerals (2580) = ores, Find Herbs (2383) =
+-- herbs, both or neither = all.
+local ORES = { ["Copper Vein"] = true, ["Tin Vein"] = true, ["Silver Vein"] = true, ["Iron Deposit"] = true,
+	["Gold Vein"] = true, ["Mithril Deposit"] = true, ["Truesilver Deposit"] = true, ["Dark Iron Deposit"] = true,
+	["Small Thorium Vein"] = true, ["Rich Thorium Vein"] = true, ["Incendicite Mineral Vein"] = true,
+	["Lesser Bloodstone Deposit"] = true, ["Indurium Mineral Vein"] = true, ["Large chunks of Amber"] = true }
+local function Tracking()
+	local ores, herbs = false, false
+	if C_Minimap and C_Minimap.GetNumTrackingTypes and C_Minimap.GetTrackingInfo then
+		for i = 1, C_Minimap.GetNumTrackingTypes() do
+			local ok, info = pcall(C_Minimap.GetTrackingInfo, i)
+			if ok and type(info) == "table" and info.active then
+				if info.spellID == 2580 then ores = true end
+				if info.spellID == 2383 then herbs = true end
+			end
+		end
+	end
+	return ores, herbs
+end
 local big
 local function Big()
 	if not big then
@@ -147,13 +170,61 @@ ns.TestKit.Define({
 	needs = "Outdoors, Find Minerals or Find Herbs on, an ore or herb dot on your minimap",
 	gamepad = false,
 	files = { "Dev/DotNameTest.lua", "UI/NodeSweep.lua" },
+	settings = { "minimapNodesByCursor", "minimapDotNames" },
 	steps = {
+		{ key = "lines", title = "two names on one tooltip: where the extra width comes from", run = function(r)
+			-- (Runs 3 and 6: the Silver Vein + Iron Deposit dot, both behind an
+			-- arrow, was wider than its widest name + arrow by 0.6 x the font
+			-- size: 35.83 at 60, 71.66 at 120 (467.98 and 908.81). Hands off:
+			-- two names drawn as one text with a line break, and as two lines,
+			-- with stand-in arrows the font's own size, at 60 and 120.)
+			local t = Big()
+			local font, _, flags = _G.GameTooltipHeaderText:GetFont()
+			local function Width(size, fill)
+				t:SetOwner(UIParent, "ANCHOR_NONE")
+				t:SetPoint("CENTER")
+				fill(t)
+				for i = 1, t:NumLines() do
+					local left = _G["CinematicDotNameBigTextLeft" .. i]
+					if left then left:SetFont(font, size, flags) end
+				end
+				t:Show()
+				t:SetAlpha(0)
+				return t:GetWidth(), t:GetHeight()
+			end
+			local ARROW = "|TInterface\\Buttons\\WHITE8X8:0|t"
+			for _, size in ipairs({ 60, 120 }) do
+				local sample = size == 60 and 467.98 or 908.81
+				local function Log(label, fill)
+					local w, h = Width(size, fill)
+					r:Log(("%d %s: width %.2f, height %.2f; the dot was %.2f (%+.2f)"):format(size, label, w, h, sample,
+						sample - w))
+				end
+				Log("one name: Iron Deposit", function(x) x:SetText("Iron Deposit") end)
+				Log("arrow + Iron Deposit", function(x) x:SetText(ARROW .. " Iron Deposit") end)
+				Log("arrow+name, line break", function(x) x:SetText(ARROW .. " Silver Vein\n" .. ARROW .. " Iron Deposit") end)
+				Log("name, line break, no arrows", function(x) x:SetText("Silver Vein\nIron Deposit") end)
+				Log("arrow+name, two lines", function(x)
+					x:SetText(ARROW .. " Silver Vein")
+					x:AddLine(ARROW .. " Iron Deposit")
+				end)
+			end
+			Big():Hide()
+			r:Pass("measured (the numbers are the result)")
+		end, seconds = 3 },
 		{ key = "hover", title = "hover a dot: every width, plain or secret", run = function(r)
 			r:Require(not InCombatLockdown(), "out of a fight")
 			local got
+			-- (Run 5 read a quest area the mouse crossed on its way, 1 s in: now
+			-- the same tooltip width for a whole second first.)
+			local stillW, stillSince
 			r:WaitFor("Hover the minimap so it shows, then hold the mouse still on an ORE or HERB dot till this step moves on", {
 				check = function()
-					if not Minimap:IsMouseOver() or not GameTooltip:IsShown() then return false end
+					if not Minimap:IsMouseOver() or not GameTooltip:IsShown() then stillW = nil return false end
+					local okW, w = pcall(GameTooltip.GetWidth, GameTooltip)
+					if not okW or Secret(w) then return false end
+					if stillW ~= w then stillW, stillSince = w, GetTime() return false end
+					if GetTime() - stillSince < 1 then return false end
 					local t = Tip()
 					t:SetOwner(UIParent, "ANCHOR_NONE")
 					t:ClearAllPoints()
@@ -214,35 +285,47 @@ ns.TestKit.Define({
 			r:Log("big (" .. BIG .. "): the dot's tooltip width " .. Show(bigW) .. ", height " .. Show(got.bigHeight)
 				.. " (one known name drawn big: height " .. Show(BigName("Copper Vein") and Big().lastHeight) .. ")")
 			if type(bigW) == "number" and not Secret(bigW) then
-				local fitsBig, near = {}, {}
+				local ores, herbs = Tracking()
+				local any = ores == herbs
+				r:Log(("tracking: Find Minerals %s, Find Herbs %s: names looked at = %s"):format(tostring(ores),
+					tostring(herbs), any and "all" or (ores and "ores" or "herbs")))
+				-- Each name, bare and behind the arrow (as wide as the font is tall).
+				local fits, near, list = {}, {}, {}
 				for _, name in ipairs(NAMES) do
-					local w = BigName(name) or 0
-					if math.abs(w - bigW) <= 0.5 then fitsBig[#fitsBig + 1] = name end
-					near[#near + 1] = { name = name, gap = math.abs(w - bigW), w = w }
+					if any or (ores and ORES[name]) or (herbs and not ORES[name]) then
+						local w = BigName(name) or 0
+						list[#list + 1] = { name = name, w = w }
+						for _, form in ipairs({ { name, w }, { "arrow + " .. name, w + BIG } }) do
+							local gap = math.abs(form[2] - bigW)
+							if gap <= 0.5 then fits[#fits + 1] = form[1] end
+							near[#near + 1] = { name = form[1], gap = gap, w = form[2] }
+						end
+					end
 				end
 				table.sort(near, function(a, b) return a.gap < b.gap end)
-				r:Log(("big width %.2f: same as %s; closest %s %.2f, %s %.2f, %s %.2f"):format(bigW,
-					#fitsBig > 0 and table.concat(fitsBig, ", ") or "none", near[1].name, near[1].w,
+				r:Log(("big width %.2f: fits %s; closest %s %.2f, %s %.2f, %s %.2f"):format(bigW,
+					#fits > 0 and table.concat(fits, ", ") or "none", near[1].name, near[1].w,
 					near[2].name, near[2].w, near[3].name, near[3].w))
-				r:Verdict(#fitsBig == 1, "drawn big, exactly one known name fits: " .. table.concat(fitsBig, ", "))
-				-- (How far apart the known names' big widths are: the margin a
-				-- feature has.)
-				local widths = {}
-				for _, n in ipairs(near) do widths[#widths + 1] = n.w end
-				table.sort(widths)
-				local tightest = math.huge
-				for i = 2, #widths do
-					if widths[i] - widths[i - 1] < tightest then tightest = widths[i] - widths[i - 1] end
+				r:Verdict(#fits == 1, "drawn at " .. BIG .. ", exactly one name fits: " .. table.concat(fits, ", "))
+				-- Names of the looked-at kind that share a width at this size
+				-- (the margin a feature has), bare or with the arrow.
+				table.sort(list, function(a, b) return a.w < b.w end)
+				local same, all = {}, {}
+				for i, n in ipairs(list) do
+					all[#all + 1] = ("%s=%.2f"):format(n.name, n.w)
+					for j = i + 1, #list do
+						local o = list[j]
+						for _, d in ipairs({ 0, BIG, -BIG }) do
+							if math.abs(n.w + d - o.w) <= 0.5 then
+								same[#same + 1] = ("%s%s ~ %s"):format(d == BIG and "arrow+" or "", n.name,
+									(d == -BIG and "arrow+" or "") .. o.name)
+							end
+						end
+					end
 				end
-				r:Log(("big widths of the %d known names: the two closest are %.2f apart"):format(#widths, tightest))
-				-- (Every known name's big width, and the run-3 sample's leftover:
-				-- that dot was "Silver Vein" + "Iron Deposit", each behind an
-				-- up/down arrow, big width 467.98. Leftover = the arrow's width.)
-				local all = {}
-				for _, n in ipairs(near) do all[#all + 1] = ("%s=%.2f"):format(n.name, n.w) end
-				r:Log("big widths: " .. table.concat(all, ", "))
-				r:Log(("run-3 sample: 467.98 - Iron Deposit %.2f = %.2f; 467.98 - Silver Vein %.2f = %.2f"):format(
-					BigName("Iron Deposit"), 467.98 - BigName("Iron Deposit"), BigName("Silver Vein"), 467.98 - BigName("Silver Vein")))
+				r:Log("widths at " .. BIG .. ": " .. table.concat(all, ", "))
+				r:Log(("same width at %d (of %d names looked at): %s"):format(BIG, #list,
+					#same > 0 and table.concat(same, "; ") or "none"))
 			end
 			Big():Hide()
 			r:Verdict(width ~= nil, "a plain width of the name line: " .. tostring(from))
@@ -253,6 +336,275 @@ ns.TestKit.Define({
 				#fits > 0 and table.concat(fits, ", ") or "none", closest))
 			r:Verdict(#fits == 1, "exactly one known name fits the width")
 			Tip():Hide()
+		end },
+		{ key = "menu", title = "Name what it is on the Minimap page, under Nearby Dots", run = function(r)
+			local function Row()
+				local entry = ns.FindEntryOf("minimapDotNames")
+				return entry and entry.edges and entry.edges.top
+			end
+			for _, on in ipairs({ true, false }) do
+				r:Set("minimapNodesByCursor", on)
+				if _G.SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) r:Sleep(0.5) end
+				ns.FindSetting("minimapDotNames")
+				r:Sleep(3.2) -- (the search looks till the row stays put)
+				local row = Row()
+				local shown = row and ns.Flag(row:IsVisible())
+				r:Verdict(shown, ("/cine find minimapDotNames shows its row (Nearby Dots %s)"):format(on and "on" or "off"))
+				if shown then
+					local hits = r:Overlaps(row, SettingsPanel)
+					r:Verdict(#hits == 0, "the row covers nothing: " .. (#hits > 0 and table.concat(hits, "; ") or "none"))
+					local enabled = row.IsEnabled and row:IsEnabled()
+					r:Verdict(enabled == on, ("greyed with Nearby Dots off: enabled %s"):format(tostring(enabled)))
+				end
+				r:Shot(("Minimap page, Nearby Dots %s"):format(on and "on" or "off"), { behind = SettingsPanel })
+			end
+			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+		end },
+		{ key = "tabs", title = "Show Advanced's Reveal / Dot names tabs: the gap under the page's tab row", run = function(r)
+			-- (The user's screenshots, 2026-11-30: the two rows touched, before
+			-- and after a 12 px move. Where each really is, then a shot of the top.)
+			if _G.SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) r:Sleep(0.5) end
+			ns.FindSetting("handleMinimap")
+			r:Sleep(3.2)
+			local rows = ns.minimapTabRows
+			if not rows then return r:Fail("no ns.minimapTabRows (the Minimap page wasn't built)") end
+			local function Box(f)
+				if not (f and f.GetTop) then return "none" end
+				local ok, t, b, l = pcall(function() return f:GetTop(), f:GetBottom(), f:GetLeft() end)
+				return ok and ("top %s bottom %s left %s shown %s"):format(tostring(t), tostring(b), tostring(l),
+					tostring(f:IsVisible())) or "error"
+			end
+			r:Log("page tab row (outer): " .. Box(rows.outer))
+			r:Log("page switch: " .. Box(rows.switch))
+			r:Log("sub-tab base: " .. Box(rows.subBase))
+			r:Log("Reveal tab: " .. Box(rows.subButtons and rows.subButtons[1]))
+			local outerBottom = rows.outer and rows.outer:GetBottom()
+			local subTop = rows.subButtons and rows.subButtons[1] and rows.subButtons[1]:GetTop()
+			if outerBottom and subTop then
+				r:Log(("gap between the rows: %.1f"):format(outerBottom - subTop))
+				r:Verdict(outerBottom - subTop >= 8, ("a gap of at least 8 under the page's tabs: %.1f"):format(outerBottom - subTop))
+			end
+			if SettingsPanel.Container and SettingsPanel.Container.SettingsCanvas then
+				local scroll = rows.outer:GetParent() and rows.outer:GetParent():GetParent()
+				if scroll and scroll.SetVerticalScroll then pcall(scroll.SetVerticalScroll, scroll, 0) end
+			end
+			r:Sleep(0.5)
+			r:Shot("the Minimap page's top: both tab rows", { behind = SettingsPanel })
+			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+		end },
+		{ key = "feature", title = "Name what it is: the sweep names the dot it finds", run = function(r)
+			-- (The real feature, NodeSweep.lua cursor.NameDot: Nearby Dots and
+			-- Name what it is ticked, CineMode on so the minimap fades and the
+			-- sweep runs, then off again at the end of the step.)
+			r.cineAllowed = true
+			r:Set("minimapNodesByCursor", true)
+			r:Set("minimapDotNames", true)
+			-- (Everything else that holds the minimap up, off for the step: the
+			-- sweep only runs while it's faded. Put back by the kit.)
+			for _, key in ipairs({ "minimapRevealTurnIns", "minimapRevealAreas", "minimapRevealIcons",
+				"minimapRevealMapPin", "minimapQuestGivers", "minimapQuestie", "minimapRevealOnPing", "minimapIndoors",
+				"minimapKeepQuest", "minimapKeepOre", "minimapKeepHerbs", "minimapKeepTreasure", "minimapKeepHumanoids",
+				"minimapKeepFish", "minimapKeepBeasts", "minimapKeepDemons", "minimapKeepUndead", "minimapKeepDragonkin",
+				"minimapKeepElementals", "minimapKeepGiants", "minimapKeepHidden" }) do
+				if ns.db[key] then r:Set(key, false) end
+			end
+			if (ns.db.minimapKeepZones or "") ~= "" then r:Set("minimapKeepZones", "") end
+			if ns.IsGatheringTrackingOn and not ns.IsGatheringTrackingOn() then
+				r.cineAllowed = nil
+				return r:Skip("no ore or herb tracking on (Nearby Dots doesn't sweep without it)")
+			end
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				r:Log("CineMode turned ON by the test")
+			end
+			ns.dotNameLast = nil
+			-- (Run 1, 2026-11-30: stuck, the minimap was up from the start and
+			-- never faded, so no sweep ran ("waits: the minimap is up"), and the
+			-- wait had no end. Now 60 s at most, and every 5 s why it's up.)
+			local started, logged = GetTime(), -math.huge
+			local name = r:WaitFor("Stand where an ore or herb dot is on your minimap, mouse over the open world. Hands off", {
+				handsOff = true, seconds = 60, check = function()
+					local now = GetTime()
+					if now - logged >= 5 then
+						logged = now
+						local okWhy, up, by, _, kind = pcall(ns.MinimapRevealWhy, now)
+						r:Log(("%.0f s: minimap alpha %.2f, mouse on it %s, sweep: %s, reveal: %s by %s (%s)"):format(
+							now - started, Minimap:GetEffectiveAlpha(), tostring(ns.Flag(Minimap:IsMouseOver())),
+							tostring(ns.CursorSweepNoted and ns.CursorSweepNoted()), okWhy and tostring(up) or "error",
+							tostring(by), tostring(kind)))
+					end
+					if ns.DotNameShown() then return ns.DotNameShown() end
+					if ns.dotNameLast and not ns.dotNameLast.label then return "none" end
+					if now - started >= 60 then return "timeout" end
+				end })
+			local last = ns.dotNameLast
+			r:Log(("found: label %s (%s); shown beside the minimap: %s"):format(tostring(last and last.label),
+				tostring(last and last.how), tostring(ns.DotNameShown())))
+			r:Shot("the dot's name beside the minimap", { behind = { _G.CinematicDotNameTip or Minimap } })
+			r:Verdict(name ~= nil and name ~= "none" and name ~= "timeout",
+				"the sweep named the dot and showed it: " .. tostring(name))
+			r:Set("minimapDotNames", false)
+			r:Sleep(1.5)
+			r:Verdict(ns.DotNameShown() == nil, "Name what it is unticked: the name goes")
+			if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
+		{ key = "list", title = "the Dot names tab and Name what it is's options", run = function(r)
+			r:Set("minimapNodesByCursor", true)
+			r:Set("minimapDotNames", true)
+			for _, key in ipairs({ "minimapDotGatherOnly", "minimapDotUnknown", "minimapDotSwitch", "minimapNodePing",
+				"minimapDotAdded" }) do
+				if _G.SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) r:Sleep(0.5) end
+				ns.FindSetting(key)
+				r:Sleep(3.2)
+				local entry = ns.FindEntryOf(key)
+				local row = entry and entry.edges and entry.edges.top
+				local shown = row and ns.Flag(row:IsVisible())
+				r:Verdict(shown, "/cine find " .. key .. " shows it")
+				if shown then
+					local hits = r:Overlaps(row, SettingsPanel)
+					r:Verdict(#hits == 0, key .. " covers nothing: " .. (#hits > 0 and table.concat(hits, "; ") or "none"))
+				end
+			end
+			r:Shot("the Dot names tab (names on)", { behind = SettingsPanel })
+			local all = ns.DotNamesAll()
+			r:Log(("names known: %d (%s)"):format(#all, (function()
+				local by = {}
+				for _, e in ipairs(all) do by[e.kind .. "/" .. e.from] = (by[e.kind .. "/" .. e.from] or 0) + 1 end
+				local parts = {}
+				for k, v in pairs(by) do parts[#parts + 1] = k .. " " .. v end
+				table.sort(parts)
+				return table.concat(parts, ", ")
+			end)()))
+			r:Verdict(#all >= 14, "the list has the built-in names")
+			-- (Name what it is off: its options grey. The page opened again, so
+			-- it's refreshed: run 1 read it before it was.)
+			r:Set("minimapDotNames", false)
+			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) r:Sleep(0.5) end
+			ns.FindSetting("minimapDotGatherOnly")
+			r:Sleep(3.2)
+			local entry = ns.FindEntryOf("minimapDotGatherOnly")
+			local gather = entry and entry.edges and entry.edges.top
+			r:Verdict(gather and gather.IsEnabled and not gather:IsEnabled(), "Name what it is off: its options grey")
+			-- (The settings audit, 2026-11-30: the tracking switch is under
+			-- Nearby Dots now, usable with names off; the Dot names tab's switch
+			-- is Name what it is.)
+			local switchEntry = ns.FindEntryOf("minimapDotSwitch")
+			local switchBox = switchEntry and switchEntry.edges and switchEntry.edges.top
+			r:Verdict(switchBox and switchBox.IsEnabled and switchBox:IsEnabled(),
+				"Switch Find Herbs and Find Minerals still usable with names off")
+			local names = ns.FindEntryOf("minimapDotNames")
+			r:Log("minimapDotNames found as: " .. tostring(names and names.text))
+			r:Shot("Name what it is off", { behind = SettingsPanel })
+			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+		end },
+		{ key = "skill", title = "your gathering skills as Only nodes you can gather reads them", run = function(r)
+			for _, each in ipairs({ { "Mining", 186 }, { "Herbalism", 182 } }) do
+				r:Probe(("C_SkillInfo.GetSkillLineInfoByID(%d) %s"):format(each[2], each[1]), function()
+					local info = C_SkillInfo.GetSkillLineInfoByID(each[2])
+					return type(info) == "table" and ("rank %s of %s, name %s"):format(tostring(info.rank),
+						tostring(info.maxRank), tostring(info.name)) or tostring(info)
+				end)
+			end
+			r:Log(("read as: ore %s, herb %s (nil = not known: nothing left out)"):format(tostring(ns.DotSkill("ore")),
+				tostring(ns.DotSkill("herb"))))
+			r:Verdict(ns.DotSkill("ore") ~= nil or ns.DotSkill("herb") ~= nil, "at least one skill reads")
+		end },
+		{ key = "widths", title = "every known name at size 120: which share a width", run = function(r)
+			local by = {}
+			for _, entry in ipairs(ns.DotNamesAll()) do
+				local w = entry.from == "learned" and entry.width or ns.DotNameSize(entry.name)
+				local key = entry.kind .. " " .. (w and ("%.1f"):format(w) or "?")
+				by[key] = by[key] or {}
+				table.insert(by[key], entry.name)
+			end
+			local same = {}
+			for key, names in pairs(by) do
+				if #names > 1 then same[#same + 1] = key .. ": " .. table.concat(names, ", ") end
+			end
+			table.sort(same)
+			r:Log(("names sharing a width (same kind): %s"):format(#same > 0 and table.concat(same, "; ") or "none"))
+			r:Pass(("%d width(s) shared"):format(#same))
+		end, seconds = 3 },
+		{ key = "filter", title = "every name's Reveal unticked: the minimap stays hidden", run = function(r)
+			-- (The other half of the feature step: a named dot left out by your
+			-- ticks doesn't bring the minimap up, and the sweep says it left one out.)
+			r.cineAllowed = true
+			r:Set("minimapNodesByCursor", true)
+			r:Set("minimapDotNames", true)
+			for _, key in ipairs({ "minimapRevealTurnIns", "minimapRevealAreas", "minimapRevealIcons",
+				"minimapRevealMapPin", "minimapQuestGivers", "minimapQuestie", "minimapRevealOnPing", "minimapIndoors",
+				"minimapKeepQuest", "minimapKeepOre", "minimapKeepHerbs", "minimapKeepTreasure" }) do
+				if ns.db[key] then r:Set(key, false) end
+			end
+			local names = {}
+			for _, entry in ipairs(ns.DotNamesAll()) do names[#names + 1] = entry.name end
+			r:Set("minimapDotRevealOff", table.concat(names, ","))
+			r:Set("minimapDotUnknown", "skip")
+			if ns.IsGatheringTrackingOn and not ns.IsGatheringTrackingOn() then
+				r.cineAllowed = nil
+				return r:Skip("no ore or herb tracking on")
+			end
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+			ns.dotNameLast = nil
+			local started, peak = GetTime(), 0
+			r:WaitFor("Stay where the ore or herb dot is on your minimap, mouse over the open world. Hands off", {
+				handsOff = true, seconds = 25, check = function()
+					local into = GetTime() - started
+					if into > 3 then peak = math.max(peak, Minimap:GetEffectiveAlpha()) end
+					return into >= 25
+				end })
+			local last = ns.dotNameLast
+			r:Log(("sweep: %s; left out: %s (%s)"):format(tostring(ns.CursorSweepNoted()), tostring(last and last.skipped),
+				tostring(last and last.how)))
+			r:Verdict(last ~= nil and (last.skipped or 0) > 0, "the sweep heard a dot and left it out")
+			r:Verdict(peak < 0.5, ("the minimap stayed hidden (peak alpha %.2f)"):format(peak))
+			if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+		end },
+		{ key = "switch", title = "Switch Find Herbs and Find Minerals as you walk", run = function(r)
+			local herb, ore
+			for i = 1, C_Minimap.GetNumTrackingTypes() do
+				local info = C_Minimap.GetTrackingInfo(i)
+				if type(info) == "table" and info.spellID == 2383 then herb = i end
+				if type(info) == "table" and info.spellID == 2580 then ore = i end
+			end
+			if not (herb and ore) then return r:Skip("this character doesn't have both Find Herbs and Find Minerals") end
+			r:Set("minimapNodesByCursor", true)
+			r:Set("minimapDotNames", true)
+			r:Set("minimapDotSwitch", true)
+			if ns.SyncFeatureLoops then ns.SyncFeatureLoops() end
+			ns.switchedAt = nil
+			r:WaitFor("Walk 20 yards in any direction, out of a fight", { check = function() return ns.switchedAt ~= nil end })
+			r:Verdict(ns.switchedAt ~= nil, "tracking switched after walking")
+			r:Set("minimapDotSwitch", false)
+		end },
+		{ key = "loot", title = "what Learn names from gathering reads from loot", run = function(r)
+			local got
+			local watch = CreateFrame("Frame")
+			watch:RegisterEvent("LOOT_OPENED")
+			watch:SetScript("OnEvent", function()
+				got = {}
+				for slot = 1, GetNumLootItems() do
+					local okLink, link = pcall(GetLootSlotLink, slot)
+					local secret = okLink and issecretvalue and issecretvalue(link)
+					local classID, subclassID
+					if okLink and type(link) == "string" and not secret then
+						local _
+						_, _, _, _, _, classID, subclassID = C_Item.GetItemInfoInstant(link)
+					end
+					got[#got + 1] = ("slot %d: link %s, class %s/%s"):format(slot, secret and "secret"
+						or tostring(okLink and link), tostring(classID), tostring(subclassID))
+				end
+			end)
+			r:WaitFor("Gather any ore or herb node (mine it or pick it)", { check = function() return got ~= nil end })
+			watch:UnregisterEvent("LOOT_OPENED")
+			for _, line in ipairs(got) do r:Log(line) end
+			local ok = false
+			for _, line in ipairs(got) do
+				if line:find("class 7/7", 1, true) or line:find("class 7/9", 1, true) then ok = true end
+			end
+			r:Verdict(ok, "the loot reads plain as ore or herb (item class 7, subclass 7 or 9)")
 		end },
 	},
 })

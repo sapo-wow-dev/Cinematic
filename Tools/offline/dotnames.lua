@@ -1,0 +1,105 @@
+-- Dot names (UI/NodeSweep.lua cursor.Judge, CanGather, Learn, AllNames),
+-- offline (Lua 5.1 via Tools/offline/run.py):
+--   python -I Tools/offline/run.py Tools/offline/dotnames.lua < /dev/null
+-- What a named dot does by the Minimap page's settings: Name it and Reveal
+-- ticks, Only nodes you can gather, Dots it can't name, Three or more nodes,
+-- the Dot names tab switched off; and a dot learned from its loot. Stand-in
+-- NameDot results (the widths are measured in game: /cine debug dotname).
+-- PASS or FAIL per check.
+-- luacheck: push ignore 111 112 113 121 122 212 431
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+
+local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
+local db = ns.db
+local Judge = ns.DotJudge
+local function E(name, kind, skill) return { name = name, kind = kind or "ore", skill = skill or 1, from = "builtin" } end
+local function One(...) return { w = 100, h = 34, font = "F", kinds = { ore = true }, fits = { { ... } } } end
+local function Reset()
+	db.minimapDotNames, db.minimapNodesByCursor = true, true
+	db.minimapDotNameOff, db.minimapDotRevealOff, db.minimapDotAdded, db.minimapDotLearned = "", "", "", ""
+	db.minimapDotGatherOnly, db.minimapDotUnknown = false, "reveal"
+end
+
+Reset()
+local reveal, label = Judge(nil)
+Check("width unreadable: a dot as before (reveals, no name)", reveal == true and label == nil)
+reveal, label = Judge(One(E("Copper Vein")))
+Check("one fit: reveals, named", reveal == true and label == "Copper Vein", label)
+db.minimapDotRevealOff = "Copper Vein"
+reveal, label = Judge(One(E("Copper Vein")))
+Check("Reveal unticked: left out, still named", reveal == false and label == "Copper Vein", tostring(reveal))
+db.minimapDotRevealOff, db.minimapDotNameOff = "", "Copper Vein"
+reveal, label = Judge(One(E("Copper Vein")))
+Check("Name it unticked: reveals, no name", reveal == true and label == nil, label)
+db.minimapDotNameOff = ""
+reveal, label = Judge({ w = 1, h = 2, kinds = {}, fits = { { E("Silver Vein"), E("Iron Deposit") } } })
+Check("two nodes: both names", reveal == true and label == "Silver Vein + Iron Deposit", label)
+db.minimapDotRevealOff = "Silver Vein"
+reveal = Judge({ w = 1, h = 2, kinds = {}, fits = { { E("Silver Vein"), E("Iron Deposit") } } })
+Check("two nodes, one left out: the other still reveals", reveal == true)
+db.minimapDotRevealOff = ""
+reveal, label = Judge({ w = 1, h = 2, kinds = {}, fits = { { E("Iron Deposit") }, { E("Peacebloom", "herb") } } })
+Check("two names fit: either", reveal == true and label == "Iron Deposit or Peacebloom", label)
+reveal = Judge({ w = 1, h = 2, kinds = {}, fits = {} })
+Check("no name fits, Dots it can't name = bring it up", reveal == true)
+db.minimapDotUnknown = "skip"
+reveal = Judge({ w = 1, h = 2, kinds = {}, fits = {} })
+Check("no name fits, Dots it can't name = leave it hidden", reveal == false)
+reveal, label = Judge({ w = 1, h = 2, kinds = {}, fits = {}, many = 3 })
+Check("three nodes: always how many (no setting since the settings audit)", reveal == true and label == "3 nodes", label)
+
+-- Only nodes you can gather: Mining 50.
+Reset()
+db.minimapDotGatherOnly = true
+local skill = { [186] = { rank = 50 }, [182] = nil }
+C_SkillInfo = { GetSkillLineInfoByID = function(id) return skill[id] end }
+Check("Mining 50: Copper Vein (1) reveals", Judge(One(E("Copper Vein", "ore", 1))) == true)
+Check("Mining 50: Tin Vein (65) left out", Judge(One(E("Tin Vein", "ore", 65))) == false)
+Check("no Herbalism info: not known, nothing left out", Judge(One(E("Peacebloom", "herb", 1))) == true)
+skill[182] = { rank = 0 }
+Check("Herbalism 0: a herb left out", Judge(One(E("Peacebloom", "herb", 1))) == false)
+Check("treasure always", Judge(One(E("Solid Chest", "treasure"))) == true)
+C_SkillInfo = { GetSkillLineInfoByID = function() error("no") end }
+Check("skill unreadable: nothing left out", Judge(One(E("Tin Vein", "ore", 65))) == true)
+C_SkillInfo = nil
+
+-- Names you added.
+Reset()
+db.minimapDotAdded = "ore~Filón de cobre"
+local function Has(list, name)
+	for _, entry in ipairs(list) do if entry.name == name then return entry end end
+end
+local added = Has(ns.DotNamesAll(), "Filón de cobre")
+Check("added name in the list", added ~= nil and added.kind == "ore" and added.from == "added")
+
+-- Learn names from gathering: a dot no name fit, looted, its ore names it.
+Reset()
+GetNumLootItems = function() return 1 end
+GetLootSlotLink = function() return "|cffffffff|Hitem:2770::::::::|h[Copper Ore]|h|r" end
+C_Item = C_Item or {}
+C_Item.GetItemInfoInstant = function() return 2770, "Trade Goods", "Metal & Stone", "", 0, 7, 7 end
+local spot = { dot = { w = 834.65, h = 140.48, font = "Fonts\\FRIZQT__.TTF", kinds = { ore = true }, fits = {} } }
+ns.DotLearn(spot)
+Check("learned from loot", db.minimapDotLearned == "ore~Dot that gives Copper Ore~834.65~Fonts\\FRIZQT__.TTF",
+	db.minimapDotLearned)
+Check("the spot named at once", spot.label == "Dot that gives Copper Ore", spot.label)
+ns.DotLearn(spot)
+Check("not learned twice", select(2, db.minimapDotLearned:gsub(";", "")) == 0, db.minimapDotLearned)
+local learned = Has(ns.DotNamesAll(), "Dot that gives Copper Ore")
+Check("learned name in the list with its width", learned and learned.from == "learned" and learned.width == 834.65)
+local named = { dot = { w = 1, font = "F", kinds = { ore = true }, fits = { { E("Copper Vein") } } } }
+db.minimapDotLearned = ""
+ns.DotLearn(named)
+Check("a named dot isn't learned again", db.minimapDotLearned == "")
+db.minimapDotNames = false
+ns.DotLearn({ dot = { w = 834.65, font = "F", kinds = { ore = true }, fits = {} } })
+Check("Name what it is off: nothing learned", db.minimapDotLearned == "")
+
+
+print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
+if fails > 0 then os.exit(1) end
+-- luacheck: pop

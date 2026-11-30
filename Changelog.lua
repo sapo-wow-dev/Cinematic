@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-11-30", page = "Minimap", client = "forever", title = "Named minimap dots",
+		text = "Nearby Dots can now tell which ore or herb a dot is and show its name beside the minimap. The Dot " ..
+			"names tab lets you pick which names bring the minimap up, and add your own." },
 	{ date = "2026-11-29", page = "Emote Vision", title = "Emote Vision card stays put",
 		text = "A card you drag now stays where you put it, even with its Look tab off. Its X, Y, Move and Reset are " ..
 			"on the Works Everywhere tab, and Style Studio's Emote editor now sets only its size." },

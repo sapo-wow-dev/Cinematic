@@ -428,6 +428,24 @@ local function Probe(step, found, stop, radius, cx, cy)
 					text = cursor.KNOWN
 				else
 					text = cursor.DOT
+					-- (Name what it is: in this frame the dot is under the
+					-- pointer, so its tooltip can be measured now. Each dot
+					-- heard: one your filters leave out isn't a node, and the
+					-- sweep goes on past it.)
+					local s = cursor.s
+					if s and ns.db and ns.db.minimapDotNames then
+						s.named = true
+						local ok, result, how = pcall(cursor.NameDot)
+						if not ok then result, how = nil, "error " .. tostring(result) end
+						local reveal, label = cursor.Judge(result)
+						if reveal then
+							s.dotLabel, s.dotHow, s.dotResult = label, how, result
+						else
+							text = cursor.SKIP
+							s.skipped = (s.skipped or 0) + 1
+							s.skipHow = how
+						end
+					end
 				end
 				color = nil
 			end
@@ -2006,6 +2024,373 @@ function cursor.Mark()
 	end
 end
 
+-- Name what it is (minimapDotNames, under Nearby Dots): which ore or herb a
+-- found dot is, though the game keeps minimap names secret. The dot's own
+-- tooltip is drawn in a hidden tooltip of ours at the tallest font, and its
+-- width, which stays plain, matched against known names drawn the same way.
+-- Tested on Forever 71139 (engine rule forever.minimap.dot-tooltip-width-plain,
+-- /cine debug dotname, 2026-11-30): the up/down arrow before a node above or
+-- below you adds the font size; two nodes on one dot = the two names joined by
+-- a line break (+ the arrow); the height says how many lines. At 120 the 14
+-- classic ores all have their own width.
+cursor.NAME_SIZE = 120 -- (the tallest font the game draws, memory font-max-120)
+cursor.NAME_FIT = 0.5  -- how close a width has to be to count
+-- Built-in names: { name, kind, skill to gather }. Veins, deposits and chests
+-- aren't items, so English only (an English client's names); herbs come from
+-- their items (HERB_ITEMS, any language) with HERB_SKILL. The skill numbers are
+-- Classic's as remembered, not checked in game: Only nodes you can gather uses
+-- them, and an unread skill never filters (cursor.CanGather).
+cursor.ORES = {
+	{ "Copper Vein", 1 }, { "Tin Vein", 65 }, { "Incendicite Mineral Vein", 65 }, { "Silver Vein", 75 },
+	{ "Lesser Bloodstone Deposit", 75 }, { "Iron Deposit", 125 }, { "Indurium Mineral Vein", 150 },
+	{ "Gold Vein", 155 }, { "Mithril Deposit", 175 }, { "Truesilver Deposit", 230 }, { "Dark Iron Deposit", 230 },
+	{ "Small Thorium Vein", 245 }, { "Rich Thorium Vein", 275 }, { "Large chunks of Amber", 1 },
+}
+cursor.CHESTS = { "Battered Chest", "Tattered Chest", "Solid Chest", "Large Battered Chest",
+	"Large Iron Bound Chest", "Large Solid Chest", "Large Mithril Bound Chest" }
+cursor.HERB_SKILL = { [2447] = 1, [765] = 1, [2449] = 15, [785] = 50, [2450] = 70, [3820] = 85, [2453] = 100,
+	[3355] = 115, [3369] = 120, [3356] = 125, [3357] = 150, [3818] = 160, [3821] = 170, [3358] = 185, [3819] = 195,
+	[4625] = 205, [8831] = 210, [8836] = 220, [8838] = 230, [8839] = 235, [8845] = 245, [8846] = 250, [13464] = 260,
+	[13463] = 270, [13465] = 280, [13466] = 285, [13467] = 290, [13468] = 300 }
+cursor.SKILL_LINE = { ore = 186, herb = 182 } -- Mining, Herbalism (C_SkillInfo)
+cursor.TRACK_KIND = { [2580] = "ore", [2383] = "herb", [2481] = "treasure" } -- Find Minerals, Herbs, Treasure
+cursor.SKIP = "a dot you left out" -- (a named dot your filters leave out: not a node to the sweep)
+local nameTip, nameWidths, nameHeights
+local function NameTip()
+	if not nameTip then
+		nameTip = CreateFrame("GameTooltip", "CinematicDotNameMeasure", UIParent, "GameTooltipTemplate")
+		nameTip:SetAlpha(0)
+	end
+	return nameTip
+end
+-- Its width and height once filled (fill(tip)), at NAME_SIZE, out of sight.
+local function NameMeasure(fill)
+	local t = NameTip()
+	t:SetOwner(UIParent, "ANCHOR_NONE")
+	t:ClearAllPoints()
+	t:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", -50, -50)
+	if not pcall(fill, t) then return nil end
+	local line = _G.CinematicDotNameMeasureTextLeft1
+	local header = _G.GameTooltipHeaderText
+	if not (line and header) then return nil end
+	local font, _, flags = header:GetFont()
+	if not font or Secret(font) then return nil end
+	line:SetFont(font, cursor.NAME_SIZE, flags)
+	t:Show()
+	t:SetAlpha(0) -- (set once at creation didn't hold: dotname run 3 showed it)
+	local okW, w = pcall(t.GetWidth, t)
+	local okH, h = pcall(t.GetHeight, t)
+	t:Hide()
+	if not (okW and okH) or Secret(w) or Secret(h) or type(w) ~= "number" or type(h) ~= "number" then return nil end
+	return w, h
+end
+-- Which kinds to look for: what you track (Find Minerals, Herbs, Treasure);
+-- none of them = all. A set: { ore = true, ... }.
+function cursor.NameKinds()
+	local kinds, any = {}, false
+	if C_Minimap and C_Minimap.GetNumTrackingTypes and C_Minimap.GetTrackingInfo then
+		for i = 1, C_Minimap.GetNumTrackingTypes() do
+			local ok, info = pcall(C_Minimap.GetTrackingInfo, i)
+			local kind = ok and type(info) == "table" and info.active and cursor.TRACK_KIND[info.spellID]
+			if kind then kinds[kind], any = true, true end
+		end
+	end
+	if not any then kinds = { ore = true, herb = true, treasure = true } end
+	return kinds
+end
+
+-- A comma list setting as a set (minimapDotNameOff, minimapDotRevealOff).
+-- (The Dot names tab's switch is Name what it is itself: off, nothing here is
+-- read at all. The settings audit, 2026-11-30.)
+local function NameSet(key)
+	local set = {}
+	for name in ((ns.db and ns.db[key]) or ""):gmatch("[^,]+") do
+		name = name:match("^%s*(.-)%s*$")
+		if name ~= "" then set[name] = true end
+	end
+	return set
+end
+-- Names you added (minimapDotAdded: "kind~name" entries, ";" between).
+function cursor.Added()
+	local list = {}
+	for entry in ((ns.db and ns.db.minimapDotAdded) or ""):gmatch("[^;]+") do
+		local kind, name = entry:match("^(%a+)~(.+)$")
+		if kind and name then list[#list + 1] = { name = name, kind = kind, from = "added" } end
+	end
+	return list
+end
+-- Names learned from gathering (minimapDotLearned: "kind~label~width~font"
+-- entries, ";" between): the dot's own width, so they match only with that font.
+function cursor.Learned()
+	local list = {}
+	for entry in ((ns.db and ns.db.minimapDotLearned) or ""):gmatch("[^;]+") do
+		local kind, label, width, font = entry:match("^(%a+)~(.-)~([%d%.]+)~(.*)$")
+		if kind and tonumber(width) then
+			list[#list + 1] = { name = label, kind = kind, width = tonumber(width), font = font, from = "learned" }
+		end
+	end
+	return list
+end
+-- Every name known: built in, added and learned. (The Dot names list's rows;
+-- and what the sweep matches against.)
+function cursor.AllNames()
+	local list = {}
+	local english = GetLocale() == "enUS" or GetLocale() == "enGB"
+	if english then
+		for _, ore in ipairs(cursor.ORES) do list[#list + 1] = { name = ore[1], kind = "ore", skill = ore[2], from = "builtin" } end
+	end
+	if herbsMissing then LoadHerbNames() end
+	for name, id in pairs(herbNames) do
+		list[#list + 1] = { name = name, kind = "herb", skill = cursor.HERB_SKILL[id], from = "builtin" }
+	end
+	if english then
+		for _, chest in ipairs(cursor.CHESTS) do list[#list + 1] = { name = chest, kind = "treasure", from = "builtin" } end
+	end
+	for _, each in ipairs(cursor.Added()) do list[#list + 1] = each end
+	for _, each in ipairs(cursor.Learned()) do list[#list + 1] = each end
+	return list
+end
+ns.DotNamesAll = function() return cursor.AllNames() end
+
+-- Your skill in a kind's profession, or nil if it can't be read (no filter then).
+function cursor.Skill(kind)
+	local line = cursor.SKILL_LINE[kind]
+	if not (line and C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID) then return nil end
+	local ok, info = pcall(C_SkillInfo.GetSkillLineInfoByID, line)
+	if not ok or Secret(info) then return nil end
+	-- (No info: read as not known, not as no skill. Without the profession
+	-- there's no tracking for its dots anyway; a skill line ID this client
+	-- numbers differently would otherwise leave every node out.)
+	if type(info) ~= "table" then return nil end
+	local rank = info.rank
+	if type(rank) ~= "number" or Secret(rank) then return nil end
+	return rank
+end
+ns.DotSkill = function(kind) return cursor.Skill(kind) end
+-- Whether you can gather it (Only nodes you can gather).
+function cursor.CanGather(entry)
+	if entry.kind == "treasure" then return true end
+	local rank = cursor.Skill(entry.kind)
+	if rank == nil then return true end
+	if rank <= 0 then return false end
+	return rank >= (entry.skill or 1)
+end
+
+-- The names to match now: the kinds you track, the font in use.
+local function Candidates(kinds, font)
+	local list = {}
+	for _, entry in ipairs(cursor.AllNames()) do
+		if kinds[entry.kind] and (entry.from ~= "learned" or entry.font == font) then list[#list + 1] = entry end
+	end
+	return list
+end
+local function HeaderFont()
+	local header = _G.GameTooltipHeaderText
+	local font = header and header:GetFont()
+	return type(font) == "string" and not Secret(font) and font or nil
+end
+-- A known name's (or text's) width and height, worked out once per font
+-- (another font, or the UI scale changed: worked out again).
+local sizedFor
+local function NameSize(text)
+	local key = tostring(HeaderFont()) .. "@" .. tostring(UIParent:GetEffectiveScale())
+	if sizedFor ~= key then sizedFor, nameWidths, nameHeights = key, {}, {} end
+	if nameWidths[text] == nil then
+		local w, h = NameMeasure(function(t) t:SetText(text) end)
+		nameWidths[text], nameHeights[text] = w or false, h or false
+	end
+	return nameWidths[text] or nil, nameHeights[text] or nil
+end
+ns.DotNameSize = function(text) return NameSize(text) end
+-- The dot under the pointer right now (in the sweep's Look: the faded minimap
+-- under the real mouse this frame): its name(s) as text, or nil if none fits.
+-- Returns { w, h, font, kinds, fits = { { entries } ... }, many = n } or nil
+-- and why. Each fit is one or two entries (two nodes on one dot).
+function cursor.NameDot()
+	local w, h = NameMeasure(function(t) t:SetMinimapMouseover() end)
+	if not w then return nil, "no plain width" end
+	local font = HeaderFont()
+	local kinds = cursor.NameKinds()
+	local result = { w = w, h = h, font = font, kinds = kinds, fits = {} }
+	local list = Candidates(kinds, font)
+	local probe = list[1] and list[1].name or "Copper Vein"
+	local _, one = NameSize(probe)
+	local _, two = NameSize(probe .. "\n" .. probe)
+	if not (one and two) then return nil, "couldn't measure" end
+	local arrow, fit = cursor.NAME_SIZE, cursor.NAME_FIT
+	local function Near(tw) return tw and (math.abs(tw - w) <= fit or math.abs(tw + arrow - w) <= fit) end
+	if math.abs(h - one) <= 1 then
+		for _, entry in ipairs(list) do
+			local tw = entry.from == "learned" and entry.width or NameSize(entry.name)
+			if Near(tw) or (entry.from == "learned" and math.abs(tw - arrow - w) <= fit) then
+				result.fits[#result.fits + 1] = { entry }
+			end
+		end
+	elseif math.abs(h - two) <= 1 then
+		-- (Two nodes: the names joined by a line break. Joined text is at least
+		-- as wide as its widest name: pairs past the width aren't drawn. The
+		-- same name twice counts: two Copper Veins on one dot.)
+		local seen = {}
+		for i, a in ipairs(list) do
+			local wa = a.from ~= "learned" and NameSize(a.name)
+			if wa and wa <= w + fit then
+				for j, b in ipairs(list) do
+					local wb = b.from ~= "learned" and NameSize(b.name)
+					local key = math.min(i, j) .. ":" .. math.max(i, j)
+					if wb and wb <= w + fit and not seen[key] and Near(NameSize(a.name .. "\n" .. b.name)) then
+						seen[key] = true
+						result.fits[#result.fits + 1] = { a, b }
+					end
+				end
+			end
+		end
+	else
+		result.many = math.floor(h / one + 0.5)
+	end
+	return result, ("width %.2f, height %.2f, %d fit(s)%s"):format(w, h, #result.fits,
+		result.many and (", " .. result.many .. " lines") or "")
+end
+
+-- What a named dot does, by your filters: whether it brings the minimap up,
+-- and the text beside the minimap (nil: none). result from NameDot (nil: the
+-- width couldn't be read, so it's a dot like before).
+function cursor.Judge(result)
+	local db = ns.db or {}
+	if not result then return true, nil end
+	if result.many then
+		return true, ns.L["%d nodes"]:format(result.many)
+	end
+	if #result.fits == 0 then return db.minimapDotUnknown ~= "skip", nil end
+	local nameOff, revealOff = NameSet("minimapDotNameOff"), NameSet("minimapDotRevealOff")
+	local reveal, shown = false, {}
+	for _, fit in ipairs(result.fits) do
+		local names = {}
+		for _, entry in ipairs(fit) do
+			if not revealOff[entry.name] and (not db.minimapDotGatherOnly or cursor.CanGather(entry)) then reveal = true end
+			if not nameOff[entry.name] then names[#names + 1] = entry.name end
+		end
+		if #names > 0 then shown[#shown + 1] = table.concat(names, " + ") end
+	end
+	return reveal, #shown > 0 and table.concat(shown, ns.L[" or "]) or nil
+end
+ns.DotJudge = function(result) return cursor.Judge(result) end
+
+-- Learn names from gathering (always, with Name what it is on: no box of its
+-- own since the settings audit, 2026-11-30): looting by a dot no name
+-- fitted, its loot names it. An herb's node has its herb's name; an ore's
+-- node is called by what it gives ("Dot that gives Copper Ore"). Saved with
+-- the dot's width and the font (minimapDotLearned), matched by that width.
+-- (Item class 7 = trade goods: subclass 7 metal and stone, 9 herb.)
+function cursor.Learn(spot)
+	local db = ns.db
+	local dot = spot and spot.dot
+	if not (db and db.minimapDotNames and dot and dot.font) then return end
+	if dot.many or #dot.fits > 0 then return end
+	if not (GetNumLootItems and GetLootSlotLink and C_Item and C_Item.GetItemInfoInstant) then return end
+	for slot = 1, GetNumLootItems() do
+		local okLink, link = pcall(GetLootSlotLink, slot)
+		if okLink and type(link) == "string" and not Secret(link) then
+			local _, _, _, _, _, classID, subclassID = C_Item.GetItemInfoInstant(link)
+			local kind = classID == 7 and (subclassID == 7 and "ore" or subclassID == 9 and "herb") or nil
+			local name = link:match("%[(.-)%]")
+			if kind and name and dot.kinds[kind] then
+				local label = kind == "herb" and name or ns.L["Dot that gives %s"]:format(name)
+				for _, known in ipairs(cursor.Learned()) do
+					if known.font == dot.font and math.abs(known.width - dot.w) <= cursor.NAME_FIT then return end
+				end
+				label = (label:gsub("[~;,]", ""))
+				local entry = ("%s~%s~%.2f~%s"):format(kind, label, dot.w, dot.font)
+				db.minimapDotLearned = (db.minimapDotLearned or "") ~= "" and (db.minimapDotLearned .. ";" .. entry) or entry
+				spot.label = label
+				ns.Log("nodes", ("learned a dot from its loot: %s (%s, width %.2f)"):format(label, kind, dot.w))
+				ns.dotLearnedLast = { label = label, kind = kind, w = dot.w }
+				return
+			end
+		end
+	end
+end
+ns.DotLearn = function(spot) return cursor.Learn(spot) end
+
+-- Switch Find Herbs and Find Minerals (minimapDotSwitch, off to start with:
+-- it changes your tracking): with both, the game shows one kind's dots at a
+-- time, so each time you've moved SWITCH_YARDS since the last switch, the
+-- other is turned on. Not in fights, while looting or casting, while a sweep
+-- runs or a found node holds the minimap up, nor when neither is on (you
+-- turned tracking off yourself).
+cursor.SWITCH_YARDS = 15
+do
+	local switcher, lastN, lastW, looting = CreateFrame("Frame"), nil, nil, false
+	switcher:RegisterEvent("LOOT_OPENED")
+	switcher:RegisterEvent("LOOT_CLOSED")
+	switcher:SetScript("OnEvent", function(_, event) looting = event == "LOOT_OPENED" end)
+	local function Indexes()
+		local herb, ore, active
+		for i = 1, C_Minimap.GetNumTrackingTypes() do
+			local ok, info = pcall(C_Minimap.GetTrackingInfo, i)
+			if ok and type(info) == "table" then
+				if info.spellID == 2383 then herb = i end
+				if info.spellID == 2580 then ore = i end
+				if info.active and (info.spellID == 2383 or info.spellID == 2580) then active = info.spellID end
+			end
+		end
+		return herb, ore, active
+	end
+	function cursor.SwitchTick()
+		local db = ns.db
+		if not (db and db.minimapDotSwitch and cursor.On()) then lastN = nil return end
+		if not (C_Minimap and C_Minimap.SetTracking and C_Minimap.GetNumTrackingTypes) then return end
+		local n, w = Here()
+		if not n then return end
+		if not lastN then lastN, lastW = n, w return end
+		if (n - lastN) ^ 2 + (w - lastW) ^ 2 < cursor.SWITCH_YARDS ^ 2 then return end
+		if InCombatLockdown() or looting or sweepJob or cursor.spot then return end
+		if UnitCastingInfo("player") or UnitChannelInfo("player") then return end
+		local herb, ore, active = Indexes()
+		if not (herb and ore and active) then return end
+		local other = active == 2383 and ore or herb
+		if pcall(C_Minimap.SetTracking, other, true) then
+			lastN, lastW = n, w
+			ns.switchedAt = GetTime() -- (for /cine debug dotname)
+			ns.Log("nodes", ("tracking switched to %s after %d yards"):format(active == 2383 and "Find Minerals" or "Find Herbs",
+				cursor.SWITCH_YARDS))
+		end
+	end
+	-- (Only while the box is ticked: a feature loop on a game timer, not a
+	-- ticker running for everyone.)
+	ns.FeatureLoop(switcher, function() cursor.SwitchTick() end, function()
+		local db = ns.db
+		return db ~= nil and db.minimapDotSwitch == true and db.minimapNodesByCursor == true
+	end, 0.5)
+end
+
+-- The found dot's name by the minimap, while it holds the minimap up.
+local shownTip
+function cursor.ShowName(spot)
+	local db = ns.db
+	local on = db and db.minimapDotNames and spot and spot.label and ns.Flag(Minimap:IsVisible())
+		and (Minimap:GetEffectiveAlpha() or 0) > 0.3
+	if not on then
+		if shownTip and shownTip:IsShown() then shownTip:Hide() end
+		return
+	end
+	if not shownTip then
+		shownTip = CreateFrame("GameTooltip", "CinematicDotNameTip", UIParent, "GameTooltipTemplate")
+	end
+	if shownTip:IsShown() and shownTip.label == spot.label then return end
+	shownTip:SetOwner(Minimap, "ANCHOR_NONE")
+	shownTip:ClearAllPoints()
+	shownTip:SetPoint("RIGHT", Minimap, "LEFT", -8, 0)
+	shownTip:SetText(spot.label)
+	shownTip.label = spot.label
+	shownTip:Show()
+end
+-- (The name shown now, or nil: for /cine debug dotname.)
+function ns.DotNameShown()
+	return shownTip and shownTip:IsShown() and shownTip.label or nil
+end
+-- (Why the cursor sweep is or isn't sweeping now, as last noted.)
+function ns.CursorSweepNoted() return cursor.noted end
+
 -- Whether the last node found is still on the minimap: you within its view
 -- of the spot, for FOR at most. (Where you are isn't known: HOLD after it.)
 function cursor.Held(now)
@@ -2035,6 +2420,7 @@ cursor.loadedAt = GetTime()
 do
 	local loot = CreateFrame("Frame")
 	loot:RegisterEvent("LOOT_CLOSED")
+	loot:RegisterEvent("LOOT_OPENED")
 	loot:RegisterEvent("PLAYER_ENTERING_WORLD")
 	loot:RegisterEvent("PLAYER_REGEN_ENABLED")
 	loot:RegisterEvent("ADDON_ACTION_BLOCKED")
@@ -2063,7 +2449,12 @@ do
 			return
 		end
 		local spot, n, w = cursor.spot, Here()
-		if spot and n and (n - spot.n) ^ 2 + (w - spot.w) ^ 2 <= cursor.LOOTED ^ 2 then cursor.spot = nil end
+		local near = spot and n and (n - spot.n) ^ 2 + (w - spot.w) ^ 2 <= cursor.LOOTED ^ 2
+		if event == "LOOT_OPENED" then
+			if near then pcall(cursor.Learn, spot) end
+			return
+		end
+		if near then cursor.spot = nil end
 	end)
 end
 
@@ -2140,7 +2531,11 @@ local function CursorSweep(all)
 		for name in pairs(found) do
 			if IsNode(name) then any = true end
 		end
-		if not any then cursor.Note("swept, no node on the minimap") end
+		if not any then
+			cursor.Note(s.skipped and ("swept: %d dot(s) your filters leave out (%s), no other node"):format(s.skipped,
+				tostring(s.skipHow)) or "swept, no node on the minimap")
+			if s.skipped then ns.dotNameLast = { skipped = s.skipped, how = s.skipHow, at = GetTime() } end
+		end
 	end
 	local names = {}
 	for name, entry in pairs(found) do
@@ -2149,6 +2544,14 @@ local function CursorSweep(all)
 			seenAt = GetTime()
 			revealedBy, cursor.revealKind = name, "map"
 			cursor.Keep(name, entry.list)
+			if cursor.spot and name == cursor.DOT and s.named then
+				cursor.spot.label = s.dotLabel
+				-- (What Learn names from gathering needs if it's looted: its width.)
+				cursor.spot.dot = s.dotResult
+				ns.dotNameLast = { label = s.dotLabel, how = s.dotHow, at = GetTime(), skipped = s.skipped } -- (for /cine debug dotname)
+				ns.Log("nodes", ("cursor sweep: the dot is %s (%s; %d left out by your filters this sweep)"):format(
+					tostring(s.dotLabel or "not known"), tostring(s.dotHow), s.skipped or 0))
+			end
 			cursor.Mark()
 		end
 	end
@@ -2179,8 +2582,10 @@ function cursor.Reveal(now)
 	if cursor.Held(now) then
 		seenAt = now
 		cursor.Note("holding the minimap up for " .. tostring(cursor.spot and cursor.spot.name))
+		cursor.ShowName(cursor.spot)
 		return true
 	end
+	cursor.ShowName(nil)
 	if not sweepJob and now - sweptAt >= cursor.EVERY then
 		local why = cursor.NotReady()
 		cursor.Note(why and ("waits: " .. why) or nil)
@@ -2643,6 +3048,7 @@ function ns.IsMinimapRevealed(now)
 		cursor.Note(("off: Minimap page %s, game answers %s, client can %s"):format(tostring(ns.db.handleMinimap),
 			tostring(answer.state), tostring(cursor.Can())))
 	end
+	if not cursor.On() then cursor.ShowName(nil) end
 	if cursor.On() then
 		local started = ns.framePassTimes and debugprofilestop()
 		local quests = QuestReveals(now, QuestReveal())

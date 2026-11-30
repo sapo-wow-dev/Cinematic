@@ -595,7 +595,7 @@ return {
     fails = { "TextLeft1:GetText/GetStringWidth/GetUnboundedStringWidth (secret)", "short names by width (all at the floor)" },
     status = "tested",
     tested = "2026-11-30",
-    proof = "/cine debug dotname run qd0e7 (druid in Duskwood, Copper Vein)",
+    proof = "/cine debug dotname runs qd0e7 (Copper Vein), qdcdd, q3a78 and q5fc6: in an addon's own hidden tooltip filled by SetMinimapMouseover, TextLeft1:SetFont(font, N) after the fill then Show() gives a plain width past the floor; the up/down arrow before a node above/below you adds exactly N (at 60: arrow + Iron Deposit 432.15 = Iron Deposit 372.15 + 60); height says the line count (at 120: 140.48 one line, 260.48 two). Widths come in steps: at 60 Iron Deposit = Peacebloom = Stranglekelp; at 120 the 14 classic ores are all different. A dot with two nodes = the names joined by a line break, drawn by us at the same size, + N (Silver Vein\\nIron Deposit: 407.98 + 60 = 467.98, 788.81 + 120 = 908.81; dotname step 1, run q3d18); a line-broken text measures wider than its widest line alone, so match against the joined text, not the widest name. Not known: a dot whose lines don't all have the arrow",
     source = "Dev/DotNameTest.lua",
   },
   {

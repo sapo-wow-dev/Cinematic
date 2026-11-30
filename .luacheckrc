@@ -178,6 +178,8 @@ read_globals = {
 	"GetQuestLogQuestText",
 	"GetNumLootItems",
 	"GetLootSlotInfo",
+	"GetLootSlotLink",
+	"C_SkillInfo",
 	"GetLootSourceInfo",
 	"QUEST_MONSTERS_KILLED",
 	"GetQuestProgressBarPercent",
