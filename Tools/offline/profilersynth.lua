@@ -63,16 +63,24 @@ print(("GAME %.6f OVERHEAD %.8f INSIDE %s"):format(wall, p.overhead, tostring(p.
 -- (The run's own calibration is 2000 calls: too few for os.clock's 1 ms
 -- ticks. The same measure over 200,000: a wrapped call's whole cost, and the
 -- part inside its own row.)
+-- (As parts inside a section, as Profiler.lua's Calibrate: most wrapped
+-- calls are, and a section's own pcall isn't in a part's cost.)
 local CAL = 200000
 local noop = ns.Profiled("(noop)", function() end)
+local whole
+local holder = ns.Profiled("(holder)", function()
+	local c0 = osclock()
+	for _ = 1, CAL do noop() end
+	whole = (osclock() - c0) * 1000 / CAL
+end)
 ns.StartProfile(9999, true, false)
-local c0 = osclock()
-for _ = 1, CAL do noop() end
-local whole = (osclock() - c0) * 1000 / CAL
+holder()
 ns.StopProfile()
 local inside = 0
 for _, s in ipairs(ns.lastProfile.sections) do
-	if s.name == "(noop)" then inside = s.ms / CAL end
+	for _, c in ipairs(s.children) do
+		if c.name == "(noop)" then inside = c.ms / CAL end
+	end
 end
 print(("CAL %.8f %.8f"):format(whole, inside))
 -- (nested: "-" where the recorder doesn't count it)

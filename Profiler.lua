@@ -161,24 +161,44 @@ local function Finish(name, isSection, parentName, started, memory, pausedMs, pa
 	return ...
 end
 
+-- A section run protected (see ns.Profiled): its time recorded, then its
+-- error passed on as it was.
+local function FinishSection(name, started, memory, pausedMs, pausedKb, before, ok, ...)
+	Finish(name, true, nil, started, memory, pausedMs, pausedKb, before)
+	if not ok then
+		error((...), 0)
+	end
+	return ...
+end
+
 local wrappers = setmetatable({}, { __mode = "k" }) -- the functions ns.Profiled made
 -- (Diagnostics.lua loads before this file: its once-a-second check of every
 -- feature loop's want is timed here, wrapped below once ns.Profiled exists.)
 
 -- fn wrapped to be timed as `name` while profiling. Return values pass through.
+-- While profiling, a section (a wrapped call not inside another) runs through
+-- pcall: one that errored had left `current` set, so every section after it
+-- that frame was filed as its part and left out of the frame's time
+-- (2026-11-28 audit B2). Its error goes on unchanged (the message; the stack
+-- below the wrapper isn't in a game error's trace then). Not in a coroutine:
+-- pcall can't be yielded across in Lua 5.1 (the frame's end clears it there).
 function ns.Profiled(name, fn)
 	local wrapped = function(...)
 		if not ns.profiling then
 			return fn(...)
 		end
 		local parentName = current
-		local isSection = parentName == nil
-		if isSection then
+		local thread = coroutine.running()
+		local pause = thread and ns.pageBuildPause or noPause
+		wrappedCalls = wrappedCalls + 1
+		if parentName == nil and not thread then
+			current = name
+			return FinishSection(name, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, pcall(fn, ...))
+		end
+		if parentName == nil then
 			current = name
 		end
-		local pause = coroutine.running() and ns.pageBuildPause or noPause
-		wrappedCalls = wrappedCalls + 1
-		return Finish(name, isSection, parentName, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, fn(...))
+		return Finish(name, parentName == nil, parentName, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, fn(...))
 	end
 	wrappers[wrapped] = true
 	return wrapped
@@ -304,15 +324,21 @@ end
 
 -- What one wrapped call costs the profiler itself, in ms; and the part of it
 -- inside the call's own time (the rest is in whatever row it ran under, or,
--- for a section, in no row: Tools/perf/analyze.py).
+-- for a section, in no row: Tools/perf/analyze.py). Timed as parts inside a
+-- section, as most wrapped calls are (a section's own pcall isn't in it).
 local function Calibrate()
 	local noop = ns.Profiled("(calibration)", function() end)
-	local started = clock()
-	for _ = 1, CALIBRATE_CALLS do
-		noop()
-	end
-	local perCall = (clock() - started) / CALIBRATE_CALLS
-	local inside = sections["(calibration)"] and sections["(calibration)"].time / CALIBRATE_CALLS
+	local perCall
+	ns.Profiled("(calibration section)", function()
+		local started = clock()
+		for _ = 1, CALIBRATE_CALLS do
+			noop()
+		end
+		perCall = (clock() - started) / CALIBRATE_CALLS
+	end)()
+	local section = sections["(calibration section)"]
+	local part = section and section.children and section.children["(calibration)"]
+	local inside = part and part.time / CALIBRATE_CALLS
 	wipe(sections)
 	return perCall, inside
 end
