@@ -371,21 +371,33 @@ local armer = CreateFrame("Frame")
 armer:Hide()
 -- (The settings pages still waiting to be made, made first: after a /reload
 -- they're built in the background a step a frame, and a recording counted
--- them. One short hitch here instead; the user, 2026-11-30.)
-local function BuildPagesFirst()
+-- them; the user, 2026-11-30. A few ms a frame, the recording starting once
+-- they're made: all at once was a ~1 s freeze, 11 pages, 975 ms, 15:30.)
+local pagesFirst = { pending = false }
+local function WaitingPages()
 	local waiting = 0
 	for _, entry in ipairs(ns.lazySettingsPages or {}) do
 		if not entry.made then waiting = waiting + 1 end
 	end
-	if waiting > 0 and ns.MakeLazyPages then
-		ns.MakeLazyPages("a CPU recording")
-		ns.Log("cpu", ("%d settings pages made before the recording (made ahead in the background after a reload)")
-			:format(waiting))
-	end
+	return waiting
 end
 local function StartRecording(seconds, deep)
-	if ns.IsProfiling and ns.IsProfiling() then return end
-	BuildPagesFirst()
+	if (ns.IsProfiling and ns.IsProfiling()) or pagesFirst.pending then return end
+	local waiting = WaitingPages()
+	if waiting > 0 and ns.MakeLazyPagesSoon then
+		pagesFirst.pending = true
+		local queued = ns.MakeLazyPagesSoon("a CPU recording", nil, function()
+			pagesFirst.pending = false
+			ns.Log("cpu", ("%d settings pages made before the recording (made ahead in the background after a reload)")
+				:format(waiting))
+			StartRecording(seconds, deep)
+		end)
+		if queued then
+			ns.Print(L["Making the settings pages still waiting first, a little a frame: the recording starts once they're made."])
+			return
+		end
+		pagesFirst.pending = false
+	end
 	if ns.StartProfile(seconds, true, deep) then
 		ns.Print((deep and L["Detailed CPU recording for %d seconds: play as usual."]
 			or L["CPU recording for %d seconds: play as usual."]):format(seconds))
