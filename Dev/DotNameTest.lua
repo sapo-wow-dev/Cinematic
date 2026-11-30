@@ -28,6 +28,50 @@ local NAMES = {
 	"Swiftthistle",
 }
 
+-- The wiggle watcher (dev copy only, always on): the user, 2026-11-30, "with
+-- the minimap shown the pointer wiggles in place every few seconds" and a
+-- /reload may clear it, so a test started after one can miss it. Instead,
+-- while the minimap is up, each frame over HITCH ms and each pointer jump
+-- straight back is logged as it happens ("wiggle" lines in /cine log), with
+-- what was running: a /reload after it saves them. At most MAX lines a
+-- session, one a quarter second.
+do
+	local HITCH, MAX, GAP = 0.05, 300, 0.25
+	local lines, lastAt, lastX, lastY, lastDX, lastDY, lastLook = 0, 0, nil, nil, nil, nil, nil
+	local watcher = CreateFrame("Frame")
+	watcher:SetScript("OnUpdate", function(self, elapsed)
+		if lines >= MAX then self:SetScript("OnUpdate", nil) return end
+		local alpha = Minimap:GetEffectiveAlpha()
+		local x, y = GetCursorPosition()
+		local dx, dy = lastX and x - lastX or 0, lastY and y - lastY or 0
+		local back = lastDX and math.abs(dx) + math.abs(dy) > 8 and math.abs(lastDX) + math.abs(lastDY) > 8
+			and dx * lastDX + dy * lastDY < 0
+		local prevDX, prevDY = lastDX, lastDY
+		lastX, lastY, lastDX, lastDY = x, y, dx, dy
+		local looking = IsMouselooking and IsMouselooking() or false
+		local flip = lastLook ~= nil and looking ~= lastLook
+		lastLook = looking
+		if alpha < 0.5 then return end
+		if not (elapsed > HITCH or back or flip) then return end
+		local now = GetTime()
+		if now - lastAt < GAP then return end
+		lastAt, lines = now, lines + 1
+		local cursorOn, job = false, false
+		if ns.MinimapSweepBusy then cursorOn, job = ns.MinimapSweepBusy() end
+		local focus = ns.MouseFocus and ns.MouseFocus()
+		local okName, name = pcall(function()
+			return focus and ((focus.GetDebugName and focus:GetDebugName()) or focus:GetName()) or "nothing"
+		end)
+		ns.Log("wiggle", ("%s: frame %.0f ms, minimap alpha %.2f, cursor sweep %s, sweep job %s, mouselook %s, "
+			.. "pointer %.0f,%.0f%s on %s, CineMode %s, fight %s, fps %.0f"):format(
+			flip and "mouselook " .. (looking and "ON" or "off") or back and "pointer back-jump" or "freeze",
+			elapsed * 1000, alpha, tostring(cursorOn), tostring(job), tostring(looking), x, y,
+			back and (" (%+.0f,%+.0f then %+.0f,%+.0f)"):format(prevDX, prevDY, dx, dy) or "",
+			okName and tostring(name) or "?", tostring(ns.IsCineModeOn and ns.IsCineModeOn()),
+			tostring(InCombatLockdown()), GetFramerate()))
+	end)
+end
+
 local tip
 local function Tip()
 	if not tip then tip = CreateFrame("GameTooltip", "CinematicDotNameProbe", UIParent, "GameTooltipTemplate") end
@@ -606,6 +650,96 @@ ns.TestKit.Define({
 				if line:find("class 7/7", 1, true) or line:find("class 7/9", 1, true) then ok = true end
 			end
 			r:Verdict(ok, "the loot reads plain as ore or herb (item class 7, subclass 7 or 9)")
+		end },
+		{ key = "wiggle", title = "the mouse with the minimap shown: each freeze and what ran", run = function(r)
+			-- (The user, 2026-11-30: with the minimap shown the pointer "wiggles
+			-- in place every few seconds" and won't move much meanwhile. Nothing
+			-- of ours moves the real pointer, so: is the game freezing then, is a
+			-- sweep running with the minimap up, does mouselook flick on? Every
+			-- frame for 20 s once the minimap is up, settings as they are, the
+			-- CPU profiler (deep) on to name what took the time.)
+			local RECORD, HITCH = 20, 0.05
+			local frames, hitches, sweepUp, look, reversals, ms = 0, {}, 0, 0, 0, {}
+			local lastX, lastY, lastDX, lastDY, lastLook
+			local started
+			local watch = CreateFrame("Frame")
+			watch:SetScript("OnUpdate", function(_, elapsed)
+				if not started then return end
+				frames = frames + 1
+				local now = GetTime() - started
+				local x, y = GetCursorPosition()
+				local cursorOn, job = ns.MinimapSweepBusy()
+				local alpha = Minimap:GetEffectiveAlpha()
+				local looking = IsMouselooking and IsMouselooking() or false
+				if looking ~= lastLook then
+					if lastLook ~= nil then
+						look = look + 1
+						r:Log(("%.2f s: mouselook %s"):format(now, looking and "ON" or "off"))
+					end
+					lastLook = looking
+				end
+				if cursorOn and alpha > 0.01 then sweepUp = sweepUp + 1 end
+				-- (A wiggle: the pointer jumping one way, then straight back.)
+				local dx, dy = lastX and x - lastX or 0, lastY and y - lastY or 0
+				if lastDX and math.abs(dx) + math.abs(dy) > 8 and math.abs(lastDX) + math.abs(lastDY) > 8
+					and dx * lastDX + dy * lastDY < 0 then
+					reversals = reversals + 1
+					if reversals <= 30 then
+						r:Log(("%.2f s: pointer back-jump %+.0f,%+.0f then %+.0f,%+.0f (frame %.0f ms, sweep %s, job %s)"):format(
+							now, lastDX, lastDY, dx, dy, elapsed * 1000, tostring(cursorOn), tostring(job)))
+					end
+				end
+				lastX, lastY, lastDX, lastDY = x, y, dx, dy
+				ms[#ms + 1] = elapsed * 1000
+				if elapsed > HITCH and #hitches < 40 then
+					local focus = ns.MouseFocus and ns.MouseFocus()
+					local okName, name = pcall(function()
+						return focus and ((focus.GetDebugName and focus:GetDebugName()) or focus:GetName()) or "nothing"
+					end)
+					hitches[#hitches + 1] = ("%.2f s: frame took %.0f ms; minimap alpha %.2f, cursor sweep %s, sweep job %s, "
+						.. "mouselook %s, pointer %.0f,%.0f on %s, fight %s"):format(now, elapsed * 1000, alpha, tostring(cursorOn),
+						tostring(job), tostring(looking), x, y, okName and tostring(name) or "?", tostring(InCombatLockdown()))
+				end
+			end)
+			r:WaitFor("With the minimap showing, move the mouse around over the open world till this step moves on (20 s)", {
+				check = function()
+					if not started then
+						if Minimap:GetEffectiveAlpha() > 0.9 then
+							started = GetTime()
+							r:Log(("recording: CineMode %s, Nearby Dots %s, Name what it is %s, switch %s, tracking on %s; %s"):format(
+								tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(ns.db.minimapNodesByCursor),
+								tostring(ns.db.minimapDotNames), tostring(ns.db.minimapDotSwitch),
+								tostring(ns.IsGatheringTrackingOn and ns.IsGatheringTrackingOn()),
+								tostring(ns.MinimapSweepState and select(2, pcall(ns.MinimapSweepState)))))
+							if ns.StartProfile then r.profiling = ns.StartProfile(RECORD + 1, true, true) end
+						end
+						return false
+					end
+					return GetTime() - started >= RECORD
+				end })
+			watch:SetScript("OnUpdate", nil)
+			if r.profiling and ns.StopProfile then
+				local print, peek = ns.Print, ns.PeekChat
+				ns.Print, ns.PeekChat = function() end, nil
+				pcall(ns.StopProfile)
+				ns.Print, ns.PeekChat = print, peek
+				r.profiling = nil
+				local inSlow = false
+				for _, line in ipairs(ns.lastProfile and ns.lastProfile.lines or {}) do
+					if line:find("^slow calls") then inSlow = true end
+					if inSlow or line:find("^game's profiler") or line:find("spike") then r:Log("cpu: " .. line) end
+				end
+			end
+			table.sort(ms)
+			r:Log(("%d frames in %d s; frame ms median %.1f, 95th %.1f, worst %.1f; %d frames over %d ms"):format(frames, RECORD,
+				ms[math.max(1, math.floor(#ms / 2))] or 0, ms[math.max(1, math.floor(#ms * 0.95))] or 0, ms[#ms] or 0,
+				#hitches, HITCH * 1000))
+			for _, line in ipairs(hitches) do r:Log("freeze " .. line) end
+			r:Log(("pointer back-jumps %d, mouselook flips %d, frames the cursor sweep ran with the minimap up %d"):format(
+				reversals, look, sweepUp))
+			r:Verdict(sweepUp == 0, ("the cursor sweep never ran with the minimap shown (%d frames)"):format(sweepUp))
+			r:Verdict(look == 0, ("mouselook never flicked on (%d flips)"):format(look))
+			r:Verdict(#hitches == 0, ("no frame over %d ms (%d)"):format(HITCH * 1000, #hitches))
 		end },
 	},
 })

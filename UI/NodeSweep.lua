@@ -2397,6 +2397,9 @@ function ns.DotNameShown()
 end
 -- (Why the cursor sweep is or isn't sweeping now, as last noted.)
 function ns.CursorSweepNoted() return cursor.noted end
+-- (For /cine debug dotname's wiggle step: whether the cursor sweep has the
+-- minimap under the pointer now, and whether any sweep job is running.)
+function ns.MinimapSweepBusy() return cursor.s ~= nil, sweepJob ~= nil end
 
 -- Whether the last node found is still on the minimap: you within its view
 -- of the spot, for FOR at most. (Where you are isn't known: HOLD after it.)
