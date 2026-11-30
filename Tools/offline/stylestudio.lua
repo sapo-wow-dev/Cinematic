@@ -248,10 +248,11 @@ if not only and ns.StyleStudioButtonChecks then
 	Check(okR, "button clicks, the game's way, ran: " .. tostring(okR or errR))
 end
 
--- And the pages with the editor: Nameplates, Layout, Names and Range Hint; every other
+-- And the pages with the editor: Nameplates, Layout and Range Hint; every other
 -- Style page is its old self again (the user, 2026-11-25: "i want the old pages back
--- except for nameplates"), the editor on none of them.
-local EDITOR_PAGES = { plates = true, platelayout = true, names = true,
+-- except for nameplates"), the editor on none of them. Name Style is its old rows grid
+-- again since 2026-11-30 (the user: "yes, bring back the old Names grid").
+local EDITOR_PAGES = { plates = true, platelayout = true,
 	range = ns.CreateRangeHintStylePanel ~= nil } -- (Range Hint's page: Style/RangeHintStyle.lua, when it's there)
 for _, f in ipairs(Studio.Ordered()) do
 	if (not only or f.id == only) and f.page then

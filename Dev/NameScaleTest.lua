@@ -1044,8 +1044,8 @@ local SIZE_PAGE = "Name Style"
 local function SizeChoices(r)
 	ns.OpenOptions(SIZE_PAGE)
 	r:Sleep(0.8)
-	-- (On the page's Size tab since 2026-11-23; the Style Studio editor's
-	-- Distance part since 2026-11-25: nameStylePickTab(2) picks it.)
+	-- (On the page's Size tab since 2026-11-23: nameStylePickTab(2) picks it.
+	-- The old rows page is back since 2026-11-30, the editor gone from Names.)
 	if ns.nameStylePickTab then
 		ns.nameStylePickTab(2)
 		r:Sleep(0.3)
@@ -1054,7 +1054,7 @@ local function SizeChoices(r)
 	-- nothing greyed with the switch just turned off.)
 	if ns.lowHealthKit and ns.lowHealthKit.Refresh then ns.lowHealthKit.Refresh() end
 	r:Sleep(0.2)
-	return ns.NameSizeChoices and ns.NameSizeChoices() or {}
+	return ns.nameSizeChoices or {}
 end
 
 local function SizeInView(frame)

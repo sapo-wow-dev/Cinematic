@@ -17,7 +17,7 @@ local _, ns = ...
 local TOUCHED = { "styleGeneral", "tooltipStyle", "tooltipTextSize", "tooltipEdge", "tooltipBack", "tooltipAlpha",
 	"tooltipOutline", "tooltipShadow", "tooltipBar", "tooltipNames", "tooltipBarHeight", "tooltipFont",
 	"tooltipBarTexture", "tooltipBarColor", "tooltipGradient", "tooltipGradDir", "tooltipBarGround",
-	"unitCastStyle", "ufStyle", "ufShape" }
+	"unitCastStyle", "ufStyle", "ufShape", "plateNameStyle", "stylePreviewOut" }
 
 -- Every button clicked as you would (:Click()), and what it should do checked: the user,
 -- 2026-11-25: "you also need to test buttons ... clicking [Looks] again doesnt close it,
@@ -255,6 +255,7 @@ ns.TestKit.Define({
 	title = "Style Studio",
 	about = "the Style Studio window on every frame: parts, Undo, Reset, a look, Find; hands off",
 	settings = TOUCHED,
+	gamepad = false,
 	context = function()
 		local n = ns.Studio and #ns.Studio.Ordered() or 0
 		return ("style studio: %d frames, Enable Style %s"):format(n, tostring(ns.db and ns.db.styleGeneral))
@@ -413,12 +414,186 @@ ns.TestKit.Define({
 			end
 		end },
 		-- (The editor's pages since the old pages came back, the user 2026-11-25: "i want the
-		-- old pages back except for nameplates". Each opens with its editor, a part picked.)
-		{ key = "editors", title = "the editor on Nameplates, Layout, Names and Range Hint", handsOff = true,
+		-- old pages back except for nameplates". Each opens with its editor, a part picked.
+		-- Name Style left it 2026-11-30: its rows grid is back, the user's word.)
+		-- (Name Style's rows grid back, the user 2026-11-30: "yes, bring back the old Names grid".
+		-- The page with no editor, a row button for every NAME_ROWS row, each clear of the
+		-- page's other controls, kinds with nothing of their own grey (they go by the row
+		-- above), and both All names' and a kind's Look panel opening with their rows.)
+		{ key = "names", title = "Name Style: the rows grid, each row's Look panel", handsOff = true,
+			run = function(r)
+			r:Set("styleGeneral", true)
+			r:Set("plateNameStyle", true)
+			r:Set("stylePreviewOut", nil)
+			local open = ns.LookPanelOpen and ns.LookPanelOpen()
+			if open then open:Hide() end
+			r:Probe("open Name Style", ns.OpenOptions, "Name Style")
+			r:Sleep(0.6)
+			-- (The rows are on the Look tab (Forever): the page opens on the tab last used,
+			-- Size after namesize (run qefd7 found no rows, its shot on Size).)
+			if ns.nameStylePickTab then
+				ns.nameStylePickTab(1)
+				r:Sleep(0.4)
+			end
+			local canvas = ns.settingsCanvases and ns.settingsCanvases["Name Style"]
+			if not canvas then return r:Fail("Name Style: no page made") end
+			local editorUp = false
+			for h in pairs(ns.StylePageHosts and ns.StylePageHosts() or {}) do
+				if h:IsVisible() then editorUp = true end
+			end
+			r:Verdict(not editorUp, "Name Style: no Style editor on the page (the old rows grid)")
+			local buttons = {}
+			local function Walk(frame, depth)
+				if depth > 25 then return end
+				for _, child in ipairs({ frame:GetChildren() }) do
+					if child.opensLook and child:IsVisible() then buttons[child.searchLabel or "?"] = child end
+					Walk(child, depth + 1)
+				end
+			end
+			Walk(canvas, 0)
+			local count, missing = 0, {}
+			for _, info in ipairs(ns.NAME_ROWS) do
+				if buttons[info.label] then count = count + 1 else missing[#missing + 1] = info.label end
+			end
+			r:Verdict(#missing == 0, ("Name Style: a row button for each of the %d rows (%d; missing: %s)"):format(
+				#ns.NAME_ROWS, count, #missing == 0 and "none" or table.concat(missing, ", ")))
+			-- (Each row: words on its button, clear of everything else on the page; a kind
+			-- with nothing of its own grey, naming the row it goes by.)
+			local db = ns.GetDB()
+			-- (Each row scrolled into view first, low in the window under the preview held
+			-- at the top: run qc686 checked them unscrolled, all past the window's bottom.)
+			local scroll = buttons[ns.NAME_ROWS[1].label]
+			while scroll and not scroll.GetVerticalScrollRange do scroll = scroll:GetParent() end
+			local function InView(button)
+				if not (scroll and button:GetTop() and scroll:GetScrollChild()) then return end
+				local below = scroll:GetScrollChild():GetTop() - button:GetTop()
+				local at = below - (scroll:GetHeight() - 70)
+				scroll:SetVerticalScroll(math.max(0, math.min(scroll:GetVerticalScrollRange() or 0, at)))
+			end
+			-- (The scroll length grew 700 -> 1186 as the rows were scrolled to, and the view
+			-- jumped back 218 -> 50, run qdca6. A sweep top to bottom and back: each spot's
+			-- range, the scroll child's height, the last row's bottom in it, the held preview,
+			-- on this page and on Cast Bar Style (an old page with a held preview), to see
+			-- what grows and whether the old pages do it too.)
+			local function Sweep(page, sc)
+				if not (sc and sc.GetVerticalScrollRange and sc:GetScrollChild()) then
+					return r:Log(page .. ": no scroll frame found")
+				end
+				local child = sc:GetScrollChild()
+				local last = page == "Name Style" and buttons[ns.NAME_ROWS[#ns.NAME_ROWS].label]
+				local held
+				for _, each in ipairs(ns.STYLE_PREVIEWS or {}) do if each:IsVisible() and each.pin then held = each end end
+				local low, high = math.huge, 0
+				local function Spot(y)
+					sc:SetVerticalScroll(math.min(y, sc:GetVerticalScrollRange() or 0))
+					r:Sleep(0.2)
+					local range = sc:GetVerticalScrollRange() or 0
+					low, high = math.min(low, range), math.max(high, range)
+					local lastAt = last and last:GetBottom() and child:GetTop() - last:GetBottom()
+					r:Log(("%s sweep: asked %d, at %.0f, range %.0f, view %.0f, child %.0f tall, last row ends %s, preview held %s"):format(
+						page, y, sc:GetVerticalScroll(), range, sc:GetHeight(), child:GetHeight(),
+						lastAt and ("%.0f"):format(lastAt) or "-", tostring(held and held.pin.target)))
+				end
+				for y = 0, 1400, 100 do Spot(y) end
+				for y = 1400, 0, -200 do Spot(y) end
+				r:Verdict(high - low <= 20, ("%s: scroll length stays put while scrolling (%.0f to %.0f)"):format(page, low, high))
+				sc:SetVerticalScroll(0)
+				r:Sleep(0.3)
+			end
+			if not r:Proven("stylestudio run qb028 (2026-11-30): Name Style's length steady at 700, Cast Bar Style's at 31") then
+				Sweep("Name Style", scroll)
+				r:Probe("open Cast Bar Style", ns.OpenOptions, "Cast Bar Style")
+				r:Sleep(0.6)
+				local otherScroll
+				local function FindScroll(frame, depth)
+					if otherScroll or not frame or depth > 6 then return end
+					if frame.GetVerticalScrollRange and frame:GetScrollChild() then otherScroll = frame return end
+					for _, kid in ipairs({ frame:GetChildren() }) do FindScroll(kid, depth + 1) end
+				end
+				FindScroll(ns.settingsCanvases and ns.settingsCanvases["Cast Bar Style"], 0)
+				Sweep("Cast Bar Style", otherScroll)
+			end
+			r:Probe("open Name Style again", ns.OpenOptions, "Name Style")
+			r:Sleep(0.6)
+			if ns.nameStylePickTab then
+				ns.nameStylePickTab(1)
+				r:Sleep(0.4)
+			end
+			for _, info in ipairs(ns.NAME_ROWS) do
+				local button = buttons[info.label]
+				if button then
+					-- (Twice: the scroll length changes as the held preview lifts, so one
+					-- scroll can land short; run q8f85: 2 rows 20-26 px past the bottom.)
+					-- (Until it's in the window: the page is 190 shorter once the preview is
+					-- held at the top, run qb028's sweep (its length steady at 700), so a
+					-- scroll worked out before the hold lands short.)
+					for _ = 1, 4 do
+						InView(button)
+						r:Sleep(0.25)
+						if not (scroll and button:GetBottom()) or button:GetBottom() >= scroll:GetBottom() + 4 then break end
+					end
+					r:Log(("row %s: scrolled %.0f of %.0f"):format(info.label, scroll and scroll:GetVerticalScroll() or -1,
+						scroll and scroll:GetVerticalScrollRange() or -1))
+					local text = button:GetText() or ""
+					local hits = r:Overlaps(button, canvas)
+					r:Verdict(text ~= "" and #hits == 0, ("row %s: button %q, covers %s"):format(info.label, text,
+						#hits == 0 and "nothing" or table.concat(hits, ", ")))
+					local own = false
+					for _, key in ipairs(ns.NameRowKeys(info.key)) do
+						local v = db[key]
+						if v ~= nil and v ~= "inherit" then own = true end
+					end
+					if info.key ~= "all" and not own then
+						local red = button:GetFontString():GetTextColor()
+						r:Verdict(red < 0.7, ("row %s: nothing of its own, shown grey (%q)"):format(info.label, text))
+					end
+				end
+			end
+			local eighth = buttons[ns.NAME_ROWS[8] and ns.NAME_ROWS[8].label or ""]
+			if eighth then
+				InView(eighth)
+				r:Sleep(0.25)
+				InView(eighth)
+			end
+			r:Shot("Name Style rows grid", { behind = SettingsPanel })
+			-- (All names' Look panel, then a kind's: each opens, shows its rows, closes.)
+			local kind
+			for _, info in ipairs(ns.NAME_ROWS) do
+				if not kind and info.key ~= "all" and (info.depth or 0) >= 1 and buttons[info.label] then kind = info end
+			end
+			for _, info in ipairs({ ns.NAME_ROWS[1], kind }) do
+				local button = buttons[info.label]
+				if button then
+					open = ns.LookPanelOpen and ns.LookPanelOpen()
+					if open then open:Hide() end
+					r:Sleep(0.2)
+					r:Probe("click " .. info.label, button:GetScript("OnClick"), button)
+					r:Sleep(0.8)
+					local pop = ns.LookPanelOpen and ns.LookPanelOpen()
+					local words = 0
+					local function Words(frame, depth)
+						if depth > 12 or not frame:IsVisible() then return end
+						for _, region in ipairs({ frame:GetRegions() }) do
+							if region.GetText and region:IsVisible() and (region:GetText() or "") ~= "" then words = words + 1 end
+						end
+						for _, child in ipairs({ frame:GetChildren() }) do Words(child, depth + 1) end
+					end
+					if pop then Words(pop, 0) end
+					r:Verdict(pop ~= nil and words >= 6, ("%s: its Look panel opens (%d words shown)"):format(info.label, words))
+					if pop then
+						r:Shot(info.label .. "'s Look panel", { behind = { SettingsPanel, pop } })
+						pop:Hide()
+						r:Sleep(0.3)
+					end
+				end
+			end
+		end },
+		{ key = "editors", title = "the editor on Nameplates, Layout and Range Hint", handsOff = true,
+			proven = "stylestudio run qefd7 (2026-11-30): Layout and Range Hint editors shown, parts picked",
 			run = function(r)
 			local Studio = ns.Studio
 			for _, each in ipairs({ { "Nameplate Style", "plates" }, { "Nameplate Layout", "platelayout" },
-				{ "Name Style", "names" }, { "Range Hint Style", "range" } }) do
+				{ "Range Hint Style", "range" } }) do
 				local page, id = each[1], each[2]
 				local f = Studio.frames[id]
 				if not (f and f.pageCanvas) then
