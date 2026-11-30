@@ -54,7 +54,9 @@ for _, known in ipairs({
 		key = "dlReminder", addon = "DaylightUI_Buffs",
 		label = "DaylightUI buff reminder", short = "DaylightUI reminder",
 		about = L["its missing-buff reminder"],
-		names = { "DaylightUIBuffReminderHolder" },
+		-- (Its v2.5 on Forever renamed the holder "Reminders"; retail's
+		-- v1.9.5 still has the old one: both looked for.)
+		names = { "DaylightUIBuffRemindersHolder", "DaylightUIBuffReminderHolder" },
 	},
 	{
 		key = "dlPull", addon = "DaylightUI_UnitFrames",
