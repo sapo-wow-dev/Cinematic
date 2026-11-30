@@ -87,7 +87,11 @@ Put it in one of these, and say which:
 - **(c) Can do part of it**: what part, and what the game blocks.
 - **(d) Can't**: the game limit, plainly, and any close alternative.
 - **(e) Don't know yet**: what's unknown, and the ONE probe run (the /test
-  skill) that would settle it.
+  skill) that settles it. **USER RULE: we run the tests first.** Write the
+  probe (test kit, `ns.TestKit.Define`) and queue it now, in phase 1, without
+  asking (`Tools/testqueue.py add`, `wait <id>` in the background). The
+  category, plan and draft reply come after its log is read. A probe is test
+  code, not building the feature, so it needs no OK.
 - **(f) Doesn't fit**: clashes with Cinematic's mission ("bringing Azeroth to
   life"), a removed design, or something another addon does better. The user
   decides; say why it might not fit.
@@ -125,7 +129,8 @@ Add or update its line in `Tools/features/requests.md`:
 
 1. **Questions first** (cut-off text, two meanings, where it goes).
 2. **Findings**: the category (a-f), what already exists (ids), what the game
-   allows (with the rule or test that says so, or "untested"), how many times
+   allows (with the rule or test that says so; "untested" only when the
+   probe can't be run here, saying why), how many times
    it's been asked.
 3. **The plan** (step 5), short.
 4. **The draft reply**: one plain ```text block, commands on their own lines,
@@ -142,7 +147,8 @@ Add or update its line in `Tools/features/requests.md`:
    - can't: what the game doesn't let addons do, plainly, and any close
      alternative; thank them anyway
    - end with something like "Thanks for the idea!"
-5. **Stop.** Offer the next step (build it here, a probe run first, park it).
+5. **Stop.** Offer the next step (build it here, park it). A probe run is
+   never an offered step: it already ran before this report (step 4, e).
 
 ## Phase 2: on the user's OK
 

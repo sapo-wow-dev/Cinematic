@@ -59,7 +59,7 @@ Adding or fixing support for another addon. Two phases: **report**, then **build
    - risks (taint, secret values, combat)
    - **a test per frame**: a short table, one line per frame or row: what proves it works (hidden by its row and stays hidden, comes back, hover brings it up, its own setting still works...) and how: the generic in-game test (Phase 3) checks hide, stay hidden, come back, mouse while hidden and "every frame on screen covered" by itself; anything else it can't see (a hover trap, its own mouseover or combat fade, a frame that only shows in a dungeon or a vehicle) gets its own step in one test-kit test (Dev/<Addon>SupportTest.lua, Phase 3 step 4), at most one real action from the user per step.
 
-   If the player said what broke, lead with that one: cause, then fix. Ask where any new player-facing control goes before adding it. Then **stop and wait for OK**.
+   If the player said what broke, lead with that one: cause, then fix. **USER RULE: we run the tests first.** When the addon is installed here, reproduce what broke before this report, without asking: queue the addon kit (Phase 3) or the addon's existing test on the current code (write its ready recipe first if it has none: that's test code), and state the cause from the log, not from reading code. Ask where any new player-facing control goes before adding it. Then **stop and wait for OK**.
 
 ## Phase 2: build (after OK)
 

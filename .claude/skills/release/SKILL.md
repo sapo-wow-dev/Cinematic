@@ -56,14 +56,14 @@ without asking.
    - **In-game reminder** (not in `/release quick`, and not when the words
      after /release say `nogame`): right after starting the offline run,
      look at `python -I Tools/prerelease.py --game` for each client's last
-     run and its date, then ask with AskUserQuestion, saying when each last
-     ran (or "never"):
-     - **Run it now (Recommended)**: give the commands, each in its own
+     run and its date, say when each last ran (or "never"), and hand it
+     over without asking (USER RULE: we run the tests first):
+     - **Run it**: give the commands, each in its own
        code block: `/cine prerelease` on Forever, then on retail, then
        `/reload`. Don't wait: carry on with phase 1 while they run (about
        6 minutes each); the review's stop (step 8) reminds them to say
        "check log" with their answer.
-     - **Skip it this time**: carry on with `--nogame` on the prerelease
+     - **Skipped** only when the user says so: carry on with `--nogame` on the prerelease
        run (without it, no run or one older than the code FAILs); the
        review says "in-game check skipped". `/release quick` and `nogame`
        pass `--nogame` too.
@@ -72,7 +72,9 @@ without asking.
      NEW FAIL lines (passed last time, fail now); `CinematicDB.prereleaseLog`
      in that client's `CinematicDev.lua` has the whole run (screenshots are
      named there). A run from before the last code change in this release
-     doesn't count: say so and offer to skip or run again. Each NEW FAIL is
+     doesn't count: say so and hand over the run again (the commands, each
+     in its own code block), without asking (USER RULE: we run the tests
+     first); skip only when the words after /release say `nogame`. Each NEW FAIL is
      a finding; "still failing" lines are listed once, briefly.
    - **Test logs and ledgers** (not in `/release quick`): run
      `python -I .claude/skills/test/read_log.py` first, so every saved test

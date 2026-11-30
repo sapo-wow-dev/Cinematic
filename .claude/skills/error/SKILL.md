@@ -50,7 +50,8 @@ The user hit an error in game. The aim is never "make this line go away": it's t
      was there at all), **rule** (the game rule behind it), **pattern** (the shape of our code that allowed it). Can't
      name one? Keep reading the code or the Blizzard source. For a rule about the game, check
      `python -I .claude/skills/test/known.py <call>` first. Not known = one test-kit test that proves it (the /test
-     skill), never a guessed fix and "try it". Errors raised inside Blizzard files: our frame in the stack (pcall,
+     skill), written and queued right away without asking (USER RULE: we run the tests first), never a guessed fix
+     and "try it". Errors raised inside Blizzard files: our frame in the stack (pcall,
      hooks), or what we wrote earlier (taint), is the caller.
 
 5. The fix comes with, in the same change:

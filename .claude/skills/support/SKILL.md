@@ -138,11 +138,16 @@ run, and build it with the test kit (`Dev/TestKit.lua`,
 the undo and the context line. Hand it over through the test queue (/test
 skill, "Hand over through the test queue": `Tools/testqueue.py add`, then
 `wait <id>` in the background); when the wait ends I read it with
-`python -I .claude/skills/test/read_log.py testQueue_<id>`. If the run
-needs new debug code, say what it would log and ask before writing it. In the report, offer
-the local test as the next step, ahead of any player diagnostic. A draft
-reply asking the player for something is only for when we can't test it, or
-as a fallback the user picks.
+`python -I .claude/skills/test/read_log.py testQueue_<id>`.
+
+**USER RULE: we run the tests first.** When it can be tested here, write the
+test (new debug code included) and queue it right away, in this same turn.
+Never ask "should I write a test?" and never stop to offer it. No findings
+report and no player reply until the run's log is read: the report comes from
+the test result, not from reading code. (2026-11-29, gamepad Settings close
+case: I drafted a reply and asked "Should I write it?"; the user: "WE RUN THE
+TESTS FIRST".) A draft reply asking the player for something is only for when
+we can't test it here.
 
 **Not reproduced here proves nothing about the player.** Our test only covers
 the setup we made. Their other addons, settings, profile, class or a path we
@@ -239,8 +244,9 @@ Short, in chat:
    - no colons in the text; American spelling
    - `/cine find <id>` to take them to the setting
    - end with something like "Hope that helps, please let me know if it doesn't."
-4. **Stop.** Offer the next step (a local test run first when step 4b says
-   we can, then the fix, /addon-support, nothing).
+4. **Stop.** Offer the next step (the fix, /addon-support, nothing). A local
+   test is never an offered step: when step 4b says we can test, it has
+   already run before this report.
 
 ## Phase 2: on the user's OK
 
