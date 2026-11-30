@@ -208,6 +208,34 @@ do
 		.. ", parent now " .. tostring(line and (line:GetParent() == frameB and "the new" or "another")) .. ")")
 end
 
+-- A plate removed a second time, its first frame now another plate's: that
+-- frame left alone. (Our text kept the plate it was drawn for after its
+-- removal hid it, so the plate's next removal found it again and let go of
+-- the other plate's faded parts. The release review, 2026-11-30.)
+do
+	n = n + 1
+	local frameF, frameG = NewFrame(), NewFrame()
+	local plateP, plateB = NewPlate(), NewPlate()
+	local a, b, c = "nameplate" .. (n * 2), "nameplate" .. (n * 2 + 1), "nameplate" .. (n * 2 + 2)
+	Arrive(plateP, frameF, a)
+	NameOnly(plateP)
+	Leave(plateP, a, true)
+	Arrive(plateB, frameF, b)
+	Full(plateB)
+	local touched = 0
+	local LetGo = ns.platePartsKept.LetGo
+	ns.platePartsKept.LetGo = function(frame, ...)
+		if frame == frameF then touched = touched + 1 end
+		return LetGo(frame, ...)
+	end
+	Arrive(plateP, frameG, c)
+	Full(plateP)
+	Leave(plateP, c, true)
+	ns.platePartsKept.LetGo = LetGo
+	Check(touched == 0, ("a plate's second removal leaves its first frame, now another's, alone (let go %d times)")
+		:format(touched))
+end
+
 for _, warning in ipairs(wow.warnings) do
 	if warning:find("PlateParts") or warning:find("NAME_PLATE") then print("WARN " .. warning) end
 end

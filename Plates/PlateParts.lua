@@ -3687,6 +3687,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		local fresh = Usable(plate.UnitFrame) and texts[plate.UnitFrame]
 		if fresh and fresh.plate ~= plate and not ns.plateGoneFrameOld then
 			ns.HidePlateOwnName(plate.UnitFrame)
+			fresh.plate = nil
 		end
 		-- (The same for target colors another plate left on it.)
 		if Usable(plate.UnitFrame) and not ns.plateGoneFrameOld then ns.PlateTintLeft(plate, plate.UnitFrame) end
@@ -3746,7 +3747,9 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 			for unitFrame, text in pairs(texts) do
 				if text.plate == plate then
 					ns.HidePlateOwnName(unitFrame)
-					text.size, text.px = nil, nil
+					-- (Its plate forgotten: kept, the plate's next removal found
+					-- this frame again, another plate's by then. Release review.)
+					text.size, text.px, text.plate = nil, nil, nil
 					if not had and Usable(unitFrame) then
 						CentreName(unitFrame, false)
 						ns.platePartsKept.LetGo(unitFrame)
