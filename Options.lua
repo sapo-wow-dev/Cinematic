@@ -12523,7 +12523,7 @@ local function CreateNameStylePanel()
 					local setting = ColorSetting(keys[1])
 					if setting then return ns.NameLookColor(row, setting) end
 				end,
-				copyKind = "nameRow", copyName = label,
+				copyKind = "nameRow", copyName = label, noCopyTools = true,
 				-- (Start from a theme: a name theme's look in just this row.)
 				themeList = function()
 					local list = {}

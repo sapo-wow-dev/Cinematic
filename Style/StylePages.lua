@@ -4346,10 +4346,13 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 				kit.Refresh()
 				PaintTabs()
 			end
-			local last, compare
+			local last, compare, copy, paste
+			-- (spec.tabs.noCopyTools: no Hold to compare, Copy look or Paste. Name
+			-- Style's rows, the user 2026-11-30: "Remove them", as on the editor pages.)
+			local copyTools = not tabbed.noCopyTools
 			-- Hold to compare: held down, the sample without this row's own
 			-- changes (every counted setting as it starts); let go, as it is.
-			if preview then
+			if preview and copyTools then
 				compare = Tool(ns.L["Hold to compare"], 124,
 					ns.L["Hold it down to see the sample without this row's own changes, then let go to see them again."])
 				compare:SetPoint("LEFT", tools, "LEFT", 0, 0)
@@ -4378,28 +4381,30 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			-- Copy look / Paste: this panel's settings, into another panel of
 			-- the same kind (Target's into Focus', say).
 			local copyKind = tabbed.copyKind or title
-			local copy = Tool(ns.L["Copy look"], 86, ns.L["Keep this look, to paste into another row."])
-			if last then copy:SetPoint("LEFT", last, "RIGHT", 6, 0) else copy:SetPoint("LEFT", tools, "LEFT", 0, 0) end
-			local paste = Tool(ns.L["Paste"], 64, function()
-				if lookClip and lookClip.kind == copyKind then
-					return ns.L["This row's look as %s's, copied."]:format(lookClip.from)
-				end
-				return ns.L["Copy a look first (Copy look, in another row's panel)."]
-			end)
-			paste:SetPoint("LEFT", copy, "RIGHT", 6, 0)
-			copy:SetScript("OnClick", function(self)
-				local values = {}
-				for _, key in ipairs(LookKeys()) do values[key] = ns.StyleKeyGet(Field(key)) end
-				lookClip = { kind = copyKind, from = tabbed.copyName or title, values = values }
-				self:SetText(ns.L["Copied"])
-				C_Timer.After(0.9, function() self:SetText(ns.L["Copy look"]) end)
-				kit.Refresh()
-			end)
-			paste:SetScript("OnClick", function()
-				if lookClip and lookClip.kind == copyKind then Load(lookClip.values) end
-			end)
-			kit.GreyUnless(copy, On)
-			kit.GreyUnless(paste, function(db) return On(db) and lookClip ~= nil and lookClip.kind == copyKind end)
+			if copyTools then
+				copy = Tool(ns.L["Copy look"], 86, ns.L["Keep this look, to paste into another row."])
+				if last then copy:SetPoint("LEFT", last, "RIGHT", 6, 0) else copy:SetPoint("LEFT", tools, "LEFT", 0, 0) end
+				paste = Tool(ns.L["Paste"], 64, function()
+					if lookClip and lookClip.kind == copyKind then
+						return ns.L["This row's look as %s's, copied."]:format(lookClip.from)
+					end
+					return ns.L["Copy a look first (Copy look, in another row's panel)."]
+				end)
+				paste:SetPoint("LEFT", copy, "RIGHT", 6, 0)
+				copy:SetScript("OnClick", function(self)
+					local values = {}
+					for _, key in ipairs(LookKeys()) do values[key] = ns.StyleKeyGet(Field(key)) end
+					lookClip = { kind = copyKind, from = tabbed.copyName or title, values = values }
+					self:SetText(ns.L["Copied"])
+					C_Timer.After(0.9, function() self:SetText(ns.L["Copy look"]) end)
+					kit.Refresh()
+				end)
+				paste:SetScript("OnClick", function()
+					if lookClip and lookClip.kind == copyKind then Load(lookClip.values) end
+				end)
+				kit.GreyUnless(copy, On)
+				kit.GreyUnless(paste, function(db) return On(db) and lookClip ~= nil and lookClip.kind == copyKind end)
+			end
 			-- The panel's own sample, shown or not: not while the popped
 			-- preview is in sight, or there are two (the user's ask,
 			-- 2026-11-19); Hold to compare goes with it, the tools and tabs
@@ -4414,8 +4419,10 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 				tools:SetPoint("TOPLEFT", pop, "TOPLEFT", 12, -top)
 				strip:SetPoint("TOPLEFT", pop, "TOPLEFT", 0, -(top + 22 + 8))
 				if compare then compare:SetShown(show) end
-				copy:ClearAllPoints()
-				if show and compare then copy:SetPoint("LEFT", compare, "RIGHT", 6, 0) else copy:SetPoint("LEFT", tools, "LEFT", 0, 0) end
+				if copy then
+					copy:ClearAllPoints()
+					if show and compare then copy:SetPoint("LEFT", compare, "RIGHT", 6, 0) else copy:SetPoint("LEFT", tools, "LEFT", 0, 0) end
+				end
 				if refit then refit() end
 			end
 			-- Start from a theme: a theme's look in just this panel (spec.tabs.
@@ -4492,7 +4499,8 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			kit.AddControl(resetAll)
 			-- (And up by Paste, 2026-11-16: the same, this panel's settings only.)
 			local reset = Tool(ns.L["Reset"], 64, ns.L["Resets every setting in this panel."])
-			reset:SetPoint("LEFT", paste, "RIGHT", 6, 0)
+			-- (With no copy tools, noCopyTools, first on the tools line.)
+			if paste then reset:SetPoint("LEFT", paste, "RIGHT", 6, 0) else reset:SetPoint("LEFT", tools, "LEFT", 0, 0) end
 			reset:SetScript("OnClick", function() resetAll:GetScript("OnClick")(resetAll) end)
 			kit.GreyUnless(reset, function(db) return On(db) and AnyChanged() end)
 			-- (The pages scroll, between the tabs and the footer, where the panel
