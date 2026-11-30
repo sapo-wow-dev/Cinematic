@@ -4,8 +4,18 @@
 -- pick looks for Vitals Vision and the like. Drawn by ScreenEffects.lua's
 -- drawer (how, and the measured units, there); speed and tile multiply its
 -- own, to adjust by eye.
--- Space: next, Backspace: back, while it shows (not in a fight).
--- /cine debug screenfx shots: a screenshot of each, to review them all.
+--
+-- A kit test (Dev/TestKit.lua), into CinematicDB.screenfxTestLog. Steps:
+--   1 browse  one effect at a time: Next / Back buttons (or Space /
+--             Backspace, not in a fight), Done when you've seen enough;
+--             each effect shown is logged
+--   2 shots   a screenshot of each, SHOT_WAIT s apart, hands off (the
+--             game's "Screen captured" hidden so it isn't in the next one)
+-- /cine debug screenfx 1 browses only, /cine debug screenfx 2 shoots only.
+-- Words (key=value, since a plain number is a step number to the kit):
+--   at=N (list number), id=N (effect id), find=word, speed=N, tile=N,
+--   from=N (shots from list number N).
+-- The effects hidden again at the end (the kit's putBack).
 
 local _, ns = ...
 
@@ -23,10 +33,12 @@ local FIXES = {
 }
 ns.SCREEN_EFFECT_FIXES = FIXES
 
-local scout, shooter, effect
+local scout, effect
 local at = 0
 local speed, tile = 1, 1
+local shooting = false
 local SHOT_WAIT = 2.5 -- (seconds on each before its screenshot: past the fade-in, moving)
+local Move -- (below: Space / Backspace call it)
 
 -- (ns.SetOnUpdate where the protected one is loaded, else a plain OnUpdate.)
 local function SetOnUpdate(frame, fn)
@@ -73,14 +85,15 @@ local function Create()
 	scout:EnableKeyboard(true)
 	scout:SetPropagateKeyboardInput(true)
 	scout:SetScript("OnKeyDown", function(self, key)
-		if InCombatLockdown() or (shooter and shooter:IsShown()) then return end
+		if InCombatLockdown() or shooting then return end
 		local step = (key == "SPACE" and 1) or (key == "BACKSPACE" and -1) or nil
 		self:SetPropagateKeyboardInput(not step)
-		if step then ns.ScoutScreenEffects(step > 0 and "" or "back") end
+		if step and Move then Move(step) end
 	end)
 	scout:Hide()
 end
 
+-- One effect on screen; returns a line for the log.
 local function Show(index)
 	local list = ns.SCREEN_EFFECTS
 	at = (index - 1) % #list + 1
@@ -100,6 +113,7 @@ local function Show(index)
 	for key, value in pairs(fix) do fixed[#fixed + 1] = key .. "=" .. tostring(value) end
 	if skip and not fix.skip then fixed[#fixed + 1] = "skip=" .. skip end
 	table.sort(fixed)
+	missing = missing or {}
 	scout.lines[1]:SetText(("%d of %d   |   effect %d   |   %s"):format(at, #list, fx.id, fx.name))
 	scout.lines[2]:SetText(("overlay %s   |   layers %s"):format(fx.overlay ~= 0 and fx.overlay or "none",
 		#files > 0 and table.concat(files, "   ") or "none"))
@@ -110,91 +124,99 @@ local function Show(index)
 		or "") .. (#fixed > 0 and ("|cff60ff60fixed: %s|r   |   "):format(table.concat(fixed, " ")) or "")
 		.. ("speed %s, tile %s   |   Space: next, Backspace: back"):format(speed, tile))
 	scout:Show()
+	return ("%d of %d: effect %d %s%s%s"):format(at, #list, fx.id, tostring(fx.name),
+		#fixed > 0 and (", fixed " .. table.concat(fixed, " ")) or "",
+		#missing > 0 and (", not on this client: " .. table.concat(missing, ", ")) or "")
 end
 
--- A screenshot of each from a list number on, SHOT_WAIT seconds apart (the
--- game's "Screen captured" hidden so it isn't in the next one).
-local function Shoot(from)
-	if not shooter then
-		shooter = CreateFrame("Frame")
-		shooter:Hide()
-		-- (The screenshot is taken at the end of the frame it's asked in, so
-		-- the next effect is shown a frame later: asked and moved on in one
-		-- go, every shot caught the next effect at the start of its fade-in,
-		-- all but invisible, 2026-11-04.)
-		SetOnUpdate(shooter, function(self, elapsed)
-			self.left = self.left - elapsed
-			if self.left > 0 then return end
-			if not self.snapped then
-				self.snapped = true
-				Screenshot()
-				return
-			end
-			self.snapped = nil
-			if at >= #ns.SCREEN_EFFECTS then
-				self:Hide()
-				if ActionStatus then ActionStatus:SetAlpha(1) end
-				ns.Print("screen effects: shots done (Screenshots folder)")
-				return
-			end
-			Show(at + 1)
-			self.left = SHOT_WAIT
-		end)
-	end
-	if ActionStatus then ActionStatus:SetAlpha(0) end
-	Show(from)
-	shooter.left, shooter.snapped = SHOT_WAIT, nil
-	shooter:Show()
-	local total = (#ns.SCREEN_EFFECTS - at + 1) * SHOT_WAIT
-	ns.Print(("screen effects: a screenshot of each from %d, %d:%02d in all (off: /cine debug screenfx off)")
-		:format(at, math.floor(total / 60), total % 60))
+-- The words after the name: at=, id=, find=, speed=, tile=, from=.
+local function Words(arg)
+	local words = {}
+	for key, value in (arg or ""):gmatch("(%a+)=(%S+)") do words[key:lower()] = value end
+	return words
 end
 
--- /cine debug screenfx [number | id N | find words | speed N | tile N | shots [from] | back | off]
-function ns.ScoutScreenEffects(arg)
+-- Where to start: the words' list number, effect id or name.
+local function StartAt(words)
 	local list = ns.SCREEN_EFFECTS
-	if not list then ns.Print("/cine debug screenfx is in the dev copy only.") return end
-	arg = arg or ""
-	if arg == "off" then
-		if scout then scout:Hide() end
-		if shooter and shooter:IsShown() then
-			shooter:Hide()
-			if ActionStatus then ActionStatus:SetAlpha(1) end
-		end
-		ns.Print("screen effects: off")
-		return
-	end
-	if not scout then Create() end
-	local word, rest = arg:match("^(%S+)%s*(.-)$")
-	if word == "shots" then
-		Shoot(math.max(math.floor(tonumber(rest) or 1), 1))
-		return
-	elseif word == "speed" and tonumber(rest) then
-		speed = tonumber(rest)
-	elseif word == "tile" and tonumber(rest) then
-		tile = tonumber(rest)
-	elseif word == "id" and tonumber(rest) then
+	if tonumber(words.speed) then speed = tonumber(words.speed) end
+	if tonumber(words.tile) then tile = tonumber(words.tile) end
+	if tonumber(words.at) then return math.floor(tonumber(words.at)) end
+	if tonumber(words.id) then
 		for i, fx in ipairs(list) do
-			if fx.id == tonumber(rest) then at = i end
+			if fx.id == tonumber(words.id) then return i end
 		end
-	elseif word == "find" and rest ~= "" then
-		local found
-		for step = 1, #list do
-			local i = (at + step - 1) % #list + 1
-			if list[i].name:lower():find(rest:lower(), 1, true) then found = i break end
-		end
-		if not found then ns.Print("screen effects: no name has " .. rest) return end
-		at = found
-	elseif word == "back" then
-		at = at - 1
-	elseif tonumber(arg) then
-		at = tonumber(arg)
-	elseif arg == "" then
-		at = at + 1
-	else
-		ns.Print("/cine debug screenfx [number | id N | find words | speed N | tile N | shots [from] | back | off]")
-		return
 	end
-	if at < 1 then at = #list end
-	Show(at)
+	if words.find then
+		for i, fx in ipairs(list) do
+			if tostring(fx.name):lower():find(words.find:lower(), 1, true) then return i end
+		end
+	end
+	return math.max(at, 1)
 end
+
+ns.TestKit.Define({
+	name = "screenfx",
+	key = "screenfxTest",
+	title = "Screen effects",
+	about = "the game's full-screen effects one at a time (1: browse, 2: a screenshot of each; at= id= find= speed= tile= from=)",
+	files = { "Atmosphere/ScreenEffects.lua", "Atmosphere/ScreenEffectsData.lua" },
+	context = function()
+		return ("screen effects in the data: %s"):format(ns.SCREEN_EFFECTS and #ns.SCREEN_EFFECTS or "none")
+	end,
+	putBack = function()
+		Move = nil
+		shooting = false
+		if scout then scout:Hide() end
+		if ActionStatus then ActionStatus:SetAlpha(1) end
+		return "the effects hidden"
+	end,
+	steps = {
+		{ key = "browse", title = "the effects one at a time", run = function(r)
+			local list = ns.SCREEN_EFFECTS
+			if not list then return r:Fail("no screen effects data here (ScreenEffectsData.lua)") end
+			if not scout then Create() end
+			r:Log(Show(StartAt(Words(r.arg))))
+			local seen = 1
+			Move = function(step)
+				seen = seen + 1
+				r:Log(Show(at + step < 1 and #list or at + step))
+			end
+			r:WaitFor("Look through the effects: Next / Back (or Space / Backspace), Done when you've seen enough.",
+				{ buttons = { { label = "Back", fn = function() Move(-1) end },
+					{ label = "Next", fn = function() Move(1) end }, "Done" } })
+			Move = nil
+			r:Pass(("%d effect(s) shown, the last %d of %d"):format(seen, at, #list))
+		end },
+		{ key = "shots", title = "a screenshot of each", run = function(r)
+			local list = ns.SCREEN_EFFECTS
+			if not list then return r:Fail("no screen effects data here (ScreenEffectsData.lua)") end
+			if not scout then Create() end
+			local words = Words(r.arg)
+			local from = math.max(math.floor(tonumber(words.from) or 1), 1)
+			StartAt(words) -- (speed and tile)
+			local total = (#list - from + 1) * SHOT_WAIT
+			r:Prompt(("A screenshot of each effect from %d: hands off, %d:%02d in all."):format(from,
+				math.floor(total / 60), total % 60), nil, total, nil, true)
+			shooting = true
+			if ActionStatus then ActionStatus:SetAlpha(0) end
+			local shots = 0
+			for i = from, #list do
+				local line = Show(i)
+				r:Sleep(SHOT_WAIT)
+				-- (The screenshot is taken at the end of the frame it's asked in, so
+				-- the next effect is shown a frame later: asked and moved on in one
+				-- go, every shot caught the next effect at the start of its fade-in,
+				-- all but invisible, 2026-11-04.)
+				local ok = pcall(Screenshot)
+				shots = shots + (ok and 1 or 0)
+				r:Log(("screenshot %s: WoWScrnShot_%s"):format(line, date("%m%d%y_%H%M%S")))
+				r:Sleep(0.1)
+			end
+			shooting = false
+			if ActionStatus then ActionStatus:SetAlpha(1) end
+			r:Verdict(shots == #list - from + 1, ("%d of %d screenshot(s) taken (Screenshots folder)"):format(shots,
+				#list - from + 1))
+		end },
+	},
+})

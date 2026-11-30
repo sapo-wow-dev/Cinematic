@@ -1,27 +1,30 @@
 -- /cine debug chattab (dev copy only): a line landing in a docked chat tab
 -- you haven't selected (the Combat Log's crafting lines) must not bring chat
 -- up on the selected tab (player report, 2026-11-21; UI/Chat.lua
--- OtherDockTabSelected). One run, four rounds, each: a tab is selected, chat
--- is left to fade, then a pretend line goes through the peek filter for one
--- window, and two seconds of what chat does are logged, with a screenshot.
---   A: General selected, a crafting line for the Combat Log: chat stays down.
---   B: Combat Log selected, a crafting line for it: chat comes up.
---   C: General selected, a whisper for General: chat comes up.
---   D: General selected, a real whisper to a name no one has: the game's
---      "No player named" line comes up through the game (and Glass): chat
---      comes up.
---   E: Combat Log selected, a General channel line for it: the game runs the
---      filters for every window before it drops a channel's line from one
---      without the channel, so this tab (no channels) gets it: chat stays down
---      (player report, 2026-11-23: a questing tab with no channels; UI/Chat.lua
---      ShowsChannel).
---   F: General selected, the same channel line for General: chat comes up.
--- Before the rounds every chat window's state is logged (shown, docked, the
--- dock's selected tab, crafting lines going there), and every real crafting
--- line that comes in during the run too. Other players' crafting is ticked
--- for the run and your tab and tick are put back after. Nothing is printed
--- to chat while it runs (a line would change what's tested): the steps show
--- in big text on the screen. Again to stop.
+-- OtherDockTabSelected). Each round: a tab is selected, chat is left to
+-- fade, then a pretend line goes through the peek filter for one window, and
+-- two seconds of what chat does are logged, with a screenshot.
+--
+-- A kit test (Dev/TestKit.lua), hands off. The setup logs every chat
+-- window's state (shown, docked, the dock's selected tab, crafting lines
+-- going there); every real crafting line that comes in during the run is
+-- logged too. Steps, one round each (PASS/FAIL):
+--   1 A  General selected, a crafting line for the Combat Log: chat stays down.
+--   2 B  Combat Log selected, a crafting line for it: chat comes up.
+--   3 C  General selected, a whisper for General: chat comes up.
+--   4 D  General selected, a real whisper to a name no one has: the game's
+--        "No player named" line comes up through the game (and Glass): chat
+--        comes up.
+--   5 E  Combat Log selected, a General channel line for it: the game runs the
+--        filters for every window before it drops a channel's line from one
+--        without the channel, so this tab (no channels) gets it: chat stays down
+--        (player report, 2026-11-23: a questing tab with no channels; UI/Chat.lua
+--        ShowsChannel). Skipped when General has no channel.
+--   6 F  General selected, the same channel line for General: chat comes up.
+-- Other players' crafting and General's channel row are ticked for the run;
+-- your tab, tick and row put back after (the kit's putBack). Nothing is
+-- printed to chat while it runs (a line would change what's tested).
+-- Into CinematicDB.chattabTestLog.
 
 local _, ns = ...
 
@@ -32,23 +35,11 @@ local RISE = 0.25 -- chat counts as up once its alpha rises this much
 
 local driver = CreateFrame("Frame")
 local hidesWatched = {}
-local prompt, run
+local cur -- the kit's run
+local game -- { general, combat, channel, zoneID, rounds }: found at the setup
 
-local function Log(text) ns.Log("chattab", text) end
+local function Log(text) if cur then cur:Log(text) end end
 local function Num(v) return type(v) == "number" and ("%.2f"):format(v) or tostring(v) end
-
-local function Prompt(text)
-	if not prompt then
-		prompt = CreateFrame("Frame", nil, WorldFrame)
-		prompt:SetFrameStrata("TOOLTIP")
-		prompt:SetAllPoints(WorldFrame)
-		prompt.text = prompt:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-		prompt.text:SetPoint("TOP", prompt, "TOP", 0, -WorldFrame:GetHeight() * 0.2)
-		prompt.text:SetWidth(WorldFrame:GetWidth() * 0.6)
-	end
-	prompt.text:SetText(text or "")
-	prompt:SetShown(text ~= nil)
-end
 
 local function Selected()
 	local dock = rawget(_G, "GENERAL_CHAT_DOCK")
@@ -115,27 +106,6 @@ local function OtherAddons()
 	return #names > 0 and table.concat(names, ", ") or "none"
 end
 
-local function Stop(why)
-	ns.SetOnUpdate(driver, nil)
-	driver:UnregisterAllEvents()
-	Prompt(nil)
-	if not run then return end
-	local r = run
-	run = nil
-	ns.db.chatPeekTypes.tradeskill = r.keptTick
-	if r.keptSelected then Select(r.keptSelected) end
-	if r.channel then ns.db.chatPeekChannelList[r.channel] = r.keptChannel end
-	Log("tab, Other players' crafting tick and channel row put back (" .. tostring(r.keptTick) .. ", "
-		.. tostring(r.channel) .. " " .. tostring(r.keptChannel) .. ")")
-	local verdicts = {}
-	for _, round in ipairs(r.rounds) do
-		verdicts[#verdicts + 1] = round.name .. " " .. (round.verdict or "not run")
-	end
-	Log("verdict: " .. table.concat(verdicts, ", ") .. (why and (" (" .. why .. ")") or ""))
-	ns.Print("chattab done: " .. table.concat(verdicts, ", ") .. (why and (" (" .. why .. ")") or "")
-		.. ". Say \"check log\".")
-end
-
 local function Peeked(round, now)
 	local cf = round.target
 	local untilNow = ns.chatPeekUntil[cf] or 0
@@ -149,80 +119,12 @@ local function Peeked(round, now)
 		round.shows:GetName(), Num(alpha)))
 end
 
-local function Step()
-	local r = run
-	if not r then return end
-	local now = GetTime()
-	local round = r.rounds[r.index]
-	if not round then
-		Stop()
-		return
-	end
-	if round.phase == nil then
-		Select(round.select)
-		round.phase, round.from = "fade", now
-		round.shows = round.select or round.target
-		Prompt(("Round %s of %d: %s selected. Stand still, hands off the mouse and chat, while chat fades")
-			:format(round.name, #r.rounds, tostring(round.select and round.select.name or "?")))
-		Log(("round %s: selected %s (dock says %s)"):format(round.name, tostring(round.select and round.select:GetName()),
-			tostring(Selected() and Selected():GetName())))
-		Log("round " .. round.name .. " windows: " .. WindowsText())
-	elseif round.phase == "fade" then
-		local alpha = ns.ChatTestAlpha(round.shows) or 0
-		local held = (ns.chatPeekUntil[round.shows] or 0) > now or (ns.chatPeekUntil[round.target] or 0) > now
-		if (alpha < FADE_LOW and not held and now > round.from + 1) or now > round.from + FADE_WAIT then
-			round.faded = alpha < FADE_LOW
-			Log(("round %s: chat %s after %.1fs (alpha %s, hold %s)"):format(round.name,
-				round.faded and "faded" or "did NOT fade", now - round.from, Num(alpha), tostring(held)))
-			round.untilBefore = ns.chatPeekUntil[round.target] or 0
-			round.alphaBefore = alpha
-			round.countsShown = ns.ChatWindowShown(round.target)
-			round.lineAt = now
-			if round.real then
-				local Send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-				local ok, err = pcall(Send, round.text, "WHISPER", nil, round.whisperTo)
-				Log(("round %s: real whisper to %s sent %s"):format(round.name, round.whisperTo,
-					ok and "ok" or ("FAILED: " .. tostring(err))))
-			elseif round.args then
-				ns.ChatTestFilter(round.target, round.event, round.text, unpack(round.args))
-			else
-				ns.ChatTestFilter(round.target, round.event, round.text, "Cinetest", "", "", "", 0, "", 0, "", 0, 0, "")
-			end
-			Log(("round %s: pretend %s line through the filter for %s (counts as shown %s)"):format(round.name,
-				round.event, round.target:GetName(), tostring(round.countsShown)))
-			round.phase = "watch"
-			Prompt(("Round %s of %d: watching chat"):format(round.name, #r.rounds))
-		end
-	elseif round.phase == "watch" then
-		if not round.nextLog or now >= round.nextLog then
-			round.nextLog = now + 0.25
-			Peeked(round, now)
-		end
-		if not round.shot and now >= round.lineAt + 1 then
-			round.shot = true
-			Screenshot()
-			Log("round " .. round.name .. ": screenshot at +1s")
-		end
-		if now >= round.lineAt + WATCH then
-			local up = (round.held or round.copied or round.rose) == true -- (nil isn't false to ==)
-			local pass = (up == round.wantUp) and (round.faded or not round.wantUp)
-			round.verdict = pass and "PASS" or "FAIL"
-			Log(("round %s: %s (wanted chat %s; hold %s, line copy %s, alpha rose %s, faded first %s)"):format(
-				round.name, round.verdict, round.wantUp and "up" or "down", tostring(round.held == true),
-				tostring(round.copied == true), tostring(round.rose == true), tostring(round.faded)))
-			r.index = r.index + 1
-		end
-	end
-end
-
-function ns.ChatTabTest()
-	if run then
-		Stop("stopped")
-		return
-	end
+-- What the run found and set, and the game's events watched.
+local function Setup(r)
+	cur = r
 	local general, combat = rawget(_G, "ChatFrame1"), CombatLogWindow()
 	if not (general and combat and ns.ChatTestFilter and ns.ChatTestAlpha) then
-		ns.Print("chattab: no General or Combat Log window, or no chat test hooks")
+		r:Log("no General or Combat Log window, or no chat test hooks: every round skips")
 		return
 	end
 	general.name = general.name or "General"
@@ -235,51 +137,47 @@ function ns.ChatTabTest()
 		end
 	end
 	ns.debugNoCopyWindow = true
-	ns.Print("chattab: running, about 2-3 minutes. The steps show in big text; again to stop.")
-	run = {
-		index = 1,
-		keptTick = ns.db.chatPeekTypes.tradeskill,
-		keptSelected = Selected(),
-		channel = channel,
-		keptChannel = channel and ns.db.chatPeekChannelList[channel],
-		rounds = {
-			{ name = "A", select = general, target = combat, event = "CHAT_MSG_TRADESKILLS",
-				text = "Cinetest creates Copper Bar.", wantUp = false },
-			{ name = "B", select = combat, target = combat, event = "CHAT_MSG_TRADESKILLS",
-				text = "Cinetest creates Copper Bar.", wantUp = true },
-			{ name = "C", select = general, target = general, event = "CHAT_MSG_WHISPER",
-				text = "Cinetest whisper", wantUp = true },
-			{ name = "D", select = general, target = general, event = "CHAT_MSG_SYSTEM (real)", real = true,
-				whisperTo = "Zzqxcinetest", text = "Cinematic chat test", wantUp = true },
-		},
-	}
+	local selected = Selected()
+	r:Keep("selected", selected and selected:GetName() or nil)
+	r:Keep("tick", ns.db.chatPeekTypes.tradeskill)
 	if channel then
-		local args = { "Cinetest", "", "1. " .. channel, "", "", zoneID, 1, channel, 0, 0, "" }
-		local rounds = run.rounds
-		rounds[#rounds + 1] = { name = "E", select = combat, target = combat, event = "CHAT_MSG_CHANNEL",
-			text = "Cinetest General line", args = args, wantUp = false }
-		rounds[#rounds + 1] = { name = "F", select = general, target = general, event = "CHAT_MSG_CHANNEL",
-			text = "Cinetest General line", args = args, wantUp = true }
+		r:Keep("channel", channel)
+		r:Keep("channelWas", ns.db.chatPeekChannelList[channel])
 		ns.db.chatPeekChannelList[channel] = true
 	end
+	ns.db.chatPeekTypes.tradeskill = true
+	local args = channel and { "Cinetest", "", "1. " .. channel, "", "", zoneID, 1, channel, 0, 0, "" }
+	game = { general = general, combat = combat, channel = channel, rounds = {
+		A = { name = "A", select = general, target = combat, event = "CHAT_MSG_TRADESKILLS",
+			text = "Cinetest creates Copper Bar.", wantUp = false },
+		B = { name = "B", select = combat, target = combat, event = "CHAT_MSG_TRADESKILLS",
+			text = "Cinetest creates Copper Bar.", wantUp = true },
+		C = { name = "C", select = general, target = general, event = "CHAT_MSG_WHISPER",
+			text = "Cinetest whisper", wantUp = true },
+		D = { name = "D", select = general, target = general, event = "CHAT_MSG_SYSTEM (real)", real = true,
+			whisperTo = "Zzqxcinetest", text = "Cinematic chat test", wantUp = true },
+		E = args and { name = "E", select = combat, target = combat, event = "CHAT_MSG_CHANNEL",
+			text = "Cinetest General line", args = args, wantUp = false },
+		F = args and { name = "F", select = general, target = general, event = "CHAT_MSG_CHANNEL",
+			text = "Cinetest General line", args = args, wantUp = true },
+	} }
 	local combatChannels = {}
 	for _, value in pairs(combat.channelList or {}) do combatChannels[#combatChannels + 1] = tostring(value) end
-	Log(("channel rounds: General's channel %s (zone id %s), Combat Log's channels [%s], counts as shown there %s")
+	r:Log(("channel rounds: General's channel %s (zone id %s), Combat Log's channels [%s], counts as shown there %s")
 		:format(tostring(channel or "none: rounds E and F left out"), tostring(zoneID),
 		table.concat(combatChannels, ", "),
 		tostring(channel and ns.ChatShowsChannel(combat, "1. " .. channel, zoneID, channel))))
-	ns.db.chatPeekTypes.tradeskill = true
-	Log(("start: client %s, chat page %s, show chat on message %s, lines only %s, CineMode %s, in combat %s,"
-		.. " other addons: %s"):format(ns.isRetail and "retail" or "Forever/classic",
-		tostring(ns.PageOn("handleChat")), tostring(ns.db.chatPeek), tostring(ns.ChatPeekLinesOnly()),
-		tostring(ns.IsCineModeOn()), tostring(InCombatLockdown()), OtherAddons()))
-	Log("start windows: " .. WindowsText())
+	r:Log(("start: chat page %s, show chat on message %s, lines only %s, CineMode %s, in combat %s,"
+		.. " other addons: %s"):format(tostring(ns.PageOn("handleChat")), tostring(ns.db.chatPeek),
+		tostring(ns.ChatPeekLinesOnly()), tostring(ns.IsCineModeOn()), tostring(InCombatLockdown()), OtherAddons()))
+	r:Log("start windows: " .. WindowsText())
 	driver:RegisterEvent("CHAT_MSG_TRADESKILLS")
 	driver:RegisterEvent("CHAT_MSG_SYSTEM")
 	driver:SetScript("OnEvent", function(_, event, text)
+		if not cur then return end
 		local plain = type(text) == "string" and not (issecretvalue and issecretvalue(text))
 		if event == "CHAT_MSG_SYSTEM" then
-			if run and run.rounds[run.index] and run.rounds[run.index].real then
+			if game and game.real then
 				Log(("real system line in (%s); windows: %s"):format(plain and text or "unreadable", WindowsText()))
 			end
 			return
@@ -296,7 +194,7 @@ function ns.ChatTabTest()
 			for _, method in ipairs({ "Hide", "SetShown" }) do
 				if type(target[method]) == "function" then
 					hooksecurefunc(target, method, function(_, shown)
-						if run and not (method == "SetShown" and shown) then
+						if cur and not (method == "SetShown" and shown) then
 							Log(("%s:%s(%s) from %s"):format(label, method, tostring(shown),
 								(debugstack(2, 6, 0) or "?"):gsub("\n", " < ")))
 						end
@@ -305,5 +203,102 @@ function ns.ChatTabTest()
 			end
 		end
 	end
-	ns.SetOnUpdate(driver, Step)
 end
+
+-- One round: its tab selected, chat left to fade, the line, two seconds watched.
+local function Round(name)
+	return function(r)
+		cur = r
+		local round = game and game.rounds[name]
+		if not round then
+			return r:Skip(game and "General has no channel: no channel line to send" or "no chat windows or test hooks")
+		end
+		Select(round.select)
+		round.shows = round.select or round.target
+		r:Log(("round %s: selected %s (dock says %s)"):format(name, tostring(round.select and round.select:GetName()),
+			tostring(Selected() and Selected():GetName())))
+		r:Log("round " .. name .. " windows: " .. WindowsText())
+		local from = GetTime()
+		r:WaitFor(("%s selected. Hands off the mouse and chat while chat fades."):format(tostring(round.select.name)),
+			{ handsOff = true, seconds = FADE_WAIT, check = function()
+				local now = GetTime()
+				local alpha = ns.ChatTestAlpha(round.shows) or 0
+				local held = (ns.chatPeekUntil[round.shows] or 0) > now or (ns.chatPeekUntil[round.target] or 0) > now
+				return (alpha < FADE_LOW and not held and now > from + 1) or now > from + FADE_WAIT
+			end })
+		local now = GetTime()
+		local alpha = ns.ChatTestAlpha(round.shows) or 0
+		round.faded = alpha < FADE_LOW
+		r:Log(("round %s: chat %s after %.1fs (alpha %s)"):format(name, round.faded and "faded" or "did NOT fade",
+			now - from, Num(alpha)))
+		round.untilBefore = ns.chatPeekUntil[round.target] or 0
+		round.alphaBefore = alpha
+		round.countsShown = ns.ChatWindowShown(round.target)
+		round.lineAt = now
+		round.held, round.copied, round.rose = nil, nil, nil
+		if round.real then
+			-- (From a plain timer, as the old run's OnUpdate sent it: not from
+			-- the step's coroutine, whose calls the game can name resume().)
+			game.real = true
+			C_Timer.After(0, function()
+				local Send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+				local ok, err = pcall(Send, round.text, "WHISPER", nil, round.whisperTo)
+				Log(("round %s: real whisper to %s sent %s"):format(name, round.whisperTo,
+					ok and "ok" or ("FAILED: " .. tostring(err))))
+			end)
+		elseif round.args then
+			ns.ChatTestFilter(round.target, round.event, round.text, unpack(round.args))
+		else
+			ns.ChatTestFilter(round.target, round.event, round.text, "Cinetest", "", "", "", 0, "", 0, "", 0, 0, "")
+		end
+		r:Log(("round %s: pretend %s line through the filter for %s (counts as shown %s)"):format(name,
+			round.event, round.target:GetName(), tostring(round.countsShown)))
+		-- (What chat does, four times a second, while the shot is taken.)
+		local ticker = C_Timer.NewTicker(0.25, function()
+			if cur and GetTime() <= round.lineAt + WATCH + 0.01 then Peeked(round, GetTime()) end
+		end)
+		r:Prompt("Watching chat: hands off.", nil, WATCH, nil, true)
+		r:Shot(("round %s, a moment after the line"):format(name))
+		local left = round.lineAt + WATCH - GetTime()
+		if left > 0 then r:Sleep(left) end
+		ticker:Cancel()
+		game.real = nil
+		local up = (round.held or round.copied or round.rose) == true -- (nil isn't false to ==)
+		local pass = (up == round.wantUp) and (round.faded or not round.wantUp)
+		r:Verdict(pass, ("round %s: wanted chat %s; hold %s, line copy %s, alpha rose %s, faded first %s"):format(
+			name, round.wantUp and "up" or "down", tostring(round.held == true), tostring(round.copied == true),
+			tostring(round.rose == true), tostring(round.faded)))
+	end
+end
+
+-- Your tab, the crafting tick and the channel row as they were.
+local function PutBack(extra)
+	local function Value(v) if v == "<nil>" then return nil end return v end
+	driver:UnregisterAllEvents()
+	cur, game = nil, nil
+	if not (ns.db and ns.db.chatPeekTypes) then return "no chat settings yet" end
+	if extra.tick ~= nil then ns.db.chatPeekTypes.tradeskill = Value(extra.tick) end
+	local channel = Value(extra.channel)
+	if channel and ns.db.chatPeekChannelList then ns.db.chatPeekChannelList[channel] = Value(extra.channelWas) end
+	local selected = Value(extra.selected)
+	if selected and _G[selected] then Select(_G[selected]) end
+	return ("tab %s, Other players' crafting tick %s and channel row %s %s put back"):format(tostring(selected),
+		tostring(Value(extra.tick)), tostring(channel), tostring(Value(extra.channelWas)))
+end
+
+local steps = {}
+for _, name in ipairs({ "A", "B", "C", "D", "E", "F" }) do
+	steps[#steps + 1] = { key = name, title = "round " .. name, run = Round(name) }
+end
+
+ns.TestKit.Define({
+	name = "chattab",
+	key = "chattabTest",
+	title = "Chat tab test",
+	about = "a line in a chat tab you haven't selected (Combat Log crafting) doesn't bring chat up; six rounds, hands off",
+	needs = "Chat docked with General and the Combat Log (the game's default), out of a fight",
+	files = { "UI/Chat.lua" },
+	setup = Setup,
+	putBack = PutBack,
+	steps = steps,
+})

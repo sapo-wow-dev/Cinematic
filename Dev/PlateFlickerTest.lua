@@ -1,7 +1,7 @@
 -- /cine debug plateflicker: one run on your target's nameplate name flickering
 -- in a fight (retail, 2026-11-18 video: the name in the bar went bright and dim
--- every frame or two, and smaller, once the fight began). Two timed steps in
--- the big test box (Frames.lua's ns.PadTestBox), each with a screenshot:
+-- every frame or two, and smaller, once the fight began). A kit test
+-- (Dev/TestKit.lua), two timed steps, each with a screenshot:
 --   1 calm: you target a training dummy and don't attack;
 --   2 fight: you hit it.
 -- All the time it logs, for your target's plate: each call that sets its name's
@@ -12,23 +12,18 @@
 -- (CinematicDev.toc).
 local _, ns = ...
 
-local SETUP, WAIT = 8, 4 -- seconds: before the first step, before a step records
-local STEPS = {
-	{ key = "calm", seconds = 14, say = "%d/%d: TARGET the training dummy. Do NOT attack it. Just watch its plate." },
-	{ key = "fight", seconds = 26, say = "%d/%d: ATTACK the dummy now and KEEP HITTING it until the box says done." },
-}
+local WAIT = 4 -- seconds: before a step records
 local MAX_LINES = 4000 -- per step, so a busy fight can't fill the saved file
 local CALLS_KEPT = 4 -- calls logged in full per setter and caller; the rest only counted
 
-local run -- { at, step, starts, lines, counts, last, shot }
+local run -- { r, at, step, lines, counts, last, shot, name, seen, labels }: the step recording now
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.plateFlickerLog
-	if not log or not run then return end
+	if not run then return end
 	run.lines = run.lines + 1
 	if run.lines == MAX_LINES then text = "(step's log full: the rest only counted)" end
 	if run.lines > MAX_LINES then return end
-	log[#log + 1] = ("%.2f %s"):format(GetTime() - run.at, text)
+	run.r:Log(("%.2f %s"):format(GetTime() - run.at, text))
 end
 local function Plain(value)
 	if value == nil then return "nil" end
@@ -169,55 +164,14 @@ end
 local watcher = CreateFrame("Frame")
 watcher:Hide()
 
-local function Finish(done)
-	watcher:Hide()
-	if run then
-		for key, count in pairs(run.counts) do Say(("  total %s: %d"):format(key, count)) end
-	end
-	run = nil
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped.", "", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
+-- The step's totals: each setter and caller's calls.
+local function Totals()
+	for key, count in pairs(run.counts) do Say(("  total %s: %d"):format(key, count)) end
 end
 
-local function NewStep(index)
-	if run.step then
-		for key, count in pairs(run.counts) do Say(("  total %s: %d"):format(key, count)) end
-	end
-	run.step, run.counts, run.lines, run.last, run.shot = index, {}, 0, nil, nil
-	Say(("--- step %d: %s (in fight %s, CineMode %s, retail %s, style %s) ---"):format(index, STEPS[index].key,
-		tostring(InCombatLockdown()), tostring(ns.lastCinematic and true or false), tostring(ns.isRetail),
-		tostring(ns.db and ns.db.styleTheme)))
-end
-
+-- Each frame while a step records: the target's plate and name.
 ns.SetOnUpdate(watcher, function()
-	if not run then return end
-	local now = GetTime() - run.at
-	if now < SETUP then
-		ns.PadTestBox("Stand near a TRAINING DUMMY, out of a fight. Follow the box.",
-			("Starts in %d"):format(math.ceil(SETUP - now)), 1, 0.82, 0)
-		return
-	end
-	local index
-	for i = #run.starts, 1, -1 do
-		if now >= run.starts[i] then
-			index = i
-			break
-		end
-	end
-	if not index then return end
-	if index > #STEPS then
-		Finish(true)
-		return
-	end
-	if index ~= run.step then NewStep(index) end
-	local step = STEPS[index]
-	local into = now - run.starts[index]
-	if into < WAIT then
-		ns.PadTestBox(step.say:format(index, #STEPS), "GET READY", 1, 0.82, 0)
-		return
-	end
-	ns.PadTestBox(step.say:format(index, #STEPS), ("RECORDING: %d sec left"):format(math.ceil(step.seconds - into)),
-		0.3, 1, 0.3)
+	if not (run and run.recording) then return end
 	-- (The box moved off the plate's way? It's at the top: the plate is mid-screen.)
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
 	local name = plate and plate.UnitFrame and plate.UnitFrame.name
@@ -246,31 +200,48 @@ ns.SetOnUpdate(watcher, function()
 		run.last = line
 		Say(("  reads %s%s"):format(line, InCombatLockdown() and " [fight]" or ""))
 	end
-	if not run.shot and into >= step.seconds * 0.6 then
-		run.shot = true
-		ns.PadTestBoxHide()
-		local shotOk = pcall(Screenshot)
-		Say(("  screenshot step %d %s at %s%s"):format(index, step.key, date("%m%d%y_%H%M%S"), shotOk and "" or " (failed)"))
-	end
 end)
 
-function ns.PlateFlickerTest()
-	if run then
-		Finish(false)
-		return
+-- A timed step (its say on the box): get ready, then recorded, a shot 60%
+-- in, its totals at the end.
+local function Step(key, seconds)
+	return function(r)
+		run = { r = r, at = GetTime(), counts = {}, lines = 0 }
+		Say(("--- step %s (in fight %s, CineMode %s, retail %s, style %s) ---"):format(key,
+			tostring(InCombatLockdown()), tostring(ns.lastCinematic and true or false), tostring(ns.isRetail),
+			tostring(ns.db and ns.db.styleTheme)))
+		r:Sleep(WAIT)
+		run.recording = true
+		watcher:Show()
+		r:Sleep(seconds * 0.6 - WAIT)
+		r:Shot("step " .. key .. ": your target's plate")
+		Say("  (the shot above: its file named by the second)")
+		r:Sleep(math.max(0, seconds * 0.4 - 2.7)) -- (the shot's own pauses counted)
+		watcher:Hide()
+		Totals()
+		r:Log(("recorded: %d lines for this step%s"):format(run.lines, run.lines >= MAX_LINES and " (log full: the rest counted)" or ""))
+		run = nil
 	end
-	if InCombatLockdown() then
-		ns.Print("plate flicker test: not in a fight")
-		return
-	end
-	CinematicDB.plateFlickerLog = {}
-	run = { at = GetTime(), starts = {}, counts = {}, lines = 0 }
-	local at = SETUP
-	for i, step in ipairs(STEPS) do
-		run.starts[i] = at
-		at = at + step.seconds
-	end
-	run.starts[#STEPS + 1] = at
-	ns.Print("plate flicker test: follow the box (run it again to stop)")
-	watcher:Show()
 end
+
+ns.TestKit.Define({
+	name = "plateflicker",
+	key = "plateFlicker",
+	title = "Plate name flicker",
+	about = "what sets your target plate's name (color, font, alpha) out of a fight and in one",
+	needs = "Near a training dummy, out of a fight",
+	files = { "Plates/PlateParts.lua" },
+	-- (Stopped mid-step: the watch ends.)
+	finish = function()
+		watcher:Hide()
+		run = nil
+	end,
+	steps = {
+		{ key = "calm", title = "calm: target the dummy, don't attack", seconds = 14,
+			say = "TARGET the training dummy. Do NOT attack it. Just watch its plate (recording after 4 s).",
+			run = Step("calm", 14) },
+		{ key = "fight", title = "fight: hit the dummy", seconds = 26,
+			say = "ATTACK the dummy now and KEEP HITTING it until the step's done (recording after 4 s).",
+			run = Step("fight", 26) },
+	},
+})

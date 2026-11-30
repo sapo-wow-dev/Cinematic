@@ -9,20 +9,18 @@
 --   centers level), inside its page frame
 --   where it says you are (ns.FavoriteHere): that page, and its open tabs
 --   everything drawn it overlaps (0 wanted), by type and text
--- PASS when all hold; FAIL otherwise, with a screenshot (one a page, a
--- second apart: two in one second save one file). Summary at the end.
--- Into CinematicDB.favStarsTestLog. Run again to stop. Dev copy only.
+-- PASS when all hold; FAIL otherwise, with a screenshot (paced: one a page).
+-- Summary at the end. A kit test (Dev/TestKit.lua), hands off, one step:
+--   1 sweep  every page (or the words' ones) as above, a verdict a page
+-- Into CinematicDB.favStarsTestLog. Run again to stop; a page's switches
+-- put back after it, and at the end or the next login after a cut-off run
+-- (the kit's putBack). Dev copy only.
 local _, ns = ...
 
-local run
+local run -- { r, pages, pass, fail, none, failed } while a run goes
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.favStarsTestLog
-	if log then log[#log + 1] = text end
-end
-local function Shot(what)
-	local ok = pcall(function() Screenshot() end)
-	Say(("    screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
+	if run then run.r:Log(text) end
 end
 
 -- What a thing on the page is, in a few words.
@@ -154,6 +152,8 @@ local function TurnOn(name)
 			done[key] = true
 			if db[key] ~= true then
 				undo.keys[#undo.keys + 1] = { key = key, was = db[key] }
+				-- (For a cut-off run: put back at the next login.)
+				if run then run.r:Keep("page:" .. key, db[key]) end
 				db[key] = true
 			end
 			key = ns.PageSwitchOf and ns.PageSwitchOf(key)
@@ -179,11 +179,10 @@ local function Turned(undo)
 	return (" [was off: turned on %s%s]"):format(table.concat(keys, ", "), undo.on and "" or ", STILL OFF")
 end
 
-local function Finish(text)
+-- The summary, and the settings window closed.
+local function Summary(text)
 	if not run then return end
 	local this = run
-	run = nil
-	PutBack(this.name, this.undo)
 	Say(("--- summary: %d pages, %d PASS, %d FAIL, %d with no star ---"):format(#this.pages, this.pass, this.fail,
 		#this.none))
 	for _, line in ipairs(this.failed) do Say("  FAIL " .. line) end
@@ -192,27 +191,23 @@ local function Finish(text)
 	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
 		pcall(HideUIPanel, _G.SettingsPanel)
 	end
-	ns.TestPrompt(("Favorites stars sweep %s: %d PASS, %d FAIL, %d no star. Say \"check log\"."):format(text, this.pass,
-		this.fail, #this.none), 12)
 end
 
-local function Next()
-	if not run then return end
+-- One page: turned on if off, opened, its star looked at; a verdict, a
+-- shot when it fails; its switches put back.
+local function Page(r, name, i)
 	if InCombatLockdown() then
-		ns.TestPrompt("Favorites stars sweep: paused for the fight.", 3)
-		return C_Timer.After(1, Next)
+		r:WaitFor("Favorites stars sweep: paused for the fight (hands off till it ends).",
+			{ handsOff = true, check = function() return not InCombatLockdown() end })
 	end
-	run.i = run.i + 1
-	local name = run.pages[run.i]
-	if not name then return Finish("DONE") end
-	ns.TestPrompt(("Favorites stars sweep: %d of %d, %s. Just watch."):format(run.i, #run.pages, name), 2)
+	r:Prompt(("Favorites stars sweep: %d of %d, %s. Just watch: hands off."):format(i, #run.pages, name), nil, nil, nil, true)
 	local fine0, undo = pcall(TurnOn, name)
 	if not fine0 then Say(("%s: turning it on: error %s"):format(name, tostring(undo))) undo = nil end
 	run.name, run.undo = name, undo
 	local ok, err = pcall(ns.OpenOptions, name)
 	if not ok then Say(("%s: OpenOptions error %s"):format(name, tostring(err))) end
-	C_Timer.After(0.6, function()
-		if not run then return end
+	r:Sleep(0.6)
+	do
 		local shown = {}
 		for _, star in ipairs(ns.FavoriteStars()) do
 			if star:IsVisible() then shown[#shown + 1] = star end
@@ -222,7 +217,7 @@ local function Next()
 		local function Done(seconds)
 			PutBack(name, undo)
 			run.undo = nil
-			C_Timer.After(seconds, Next)
+			r:Sleep(seconds)
 		end
 		if #shown == 0 then
 			local why = ("%s (page shown %q): %s%s"):format(name, tostring(page), NoStarWhy(page or name), turned)
@@ -231,8 +226,18 @@ local function Next()
 			return Done(0.2)
 		end
 		local star = shown[1]
-		local over, touching = Overlaps(star)
-		local beside, where = BesideBox(star)
+		-- (A read that errors fails this page, not the sweep.)
+		local okLook, over, touching, beside, where = pcall(function()
+			local o, t = Overlaps(star)
+			local b, w = BesideBox(star)
+			return o, t, b, w
+		end)
+		if not okLook then
+			r:Fail(("%s: its star couldn't be looked at: %s"):format(name, tostring(over)))
+			run.fail = run.fail + 1
+			run.failed[#run.failed + 1] = name .. ": " .. tostring(over)
+			return Done(0.2)
+		end
 		-- Where it says you are: the page opened (a hub icon's frame goes by
 		-- the icon's name: Standard Frames is the HUD's General icon; an old
 		-- name opens another page: Card Style, the Card Vision icon).
@@ -251,6 +256,8 @@ local function Next()
 			#tabs > 0 and (" at " .. table.concat(tabs, " > ")) or "", where,
 			#over > 0 and table.concat(over, "; ") or "nothing", turned))
 		if touching and #touching > 0 then Say("    touching (box edges, not counted): " .. table.concat(touching, "; ")) end
+		r:Verdict(fine, name .. ": " .. (fine and "one star beside its search box, here, overlapping nothing"
+			or ("here %q, %s, overlaps %s"):format(tostring(at), where, #over > 0 and table.concat(over, "; ") or "nothing")))
 		if fine then
 			run.pass = run.pass + 1
 			return Done(0.2)
@@ -258,25 +265,21 @@ local function Next()
 		run.fail = run.fail + 1
 		run.failed[#run.failed + 1] = ("%s: here %q, %s, overlaps %s"):format(name, tostring(at), where,
 			#over > 0 and table.concat(over, "; ") or "nothing")
-		Shot(name)
-		Done(1.2) -- (a second before the next screenshot)
-	end)
+		r:Shot(name, { behind = star })
+		Done(0.2)
+	end
 end
 
-function ns.FavStarsTest(words)
-	if run then return Finish("stopped") end
-	if not (CinematicDB and ns.FavoriteStars and ns.HubNames and ns.OpenOptions) then
-		ns.Print("/cine debug favstars: the settings or Favorites aren't there.")
-		return
+-- The sweep: every page, or (words after the command, not step numbers)
+-- only the pages whose English names have one of them, any case.
+local function Sweep(r)
+	if not (ns.FavoriteStars and ns.HubNames and ns.OpenOptions) then
+		return r:Skip("the settings or Favorites aren't there")
 	end
-	if InCombatLockdown() then
-		ns.Print("/cine debug favstars: start it out of a fight.")
-		return
-	end
-	CinematicDB.favStarsTestLog = {}
-	-- (words: only the pages whose English names have one of them, any case)
 	local pages, wanted = Pages(), {}
-	for word in tostring(words or ""):gmatch("%S+") do wanted[#wanted + 1] = word:lower() end
+	for word in tostring(r.arg or ""):gmatch("%S+") do
+		if not word:match("^%d+$") and word ~= "full" then wanted[#wanted + 1] = word:lower() end
+	end
 	if #wanted > 0 then
 		local kept = {}
 		for _, name in ipairs(pages) do
@@ -286,9 +289,43 @@ function ns.FavStarsTest(words)
 		end
 		pages = kept
 	end
-	run = { pages = pages, i = 0, pass = 0, fail = 0, none = {}, failed = {} }
-	if ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
-	Say(("start %s: %s (game %s), %d pages"):format(date("%H:%M:%S"), ns.isRetail and "retail" or "Forever",
-		tostring((select(4, GetBuildInfo()))), #run.pages))
-	C_Timer.After(0.5, Next)
+	run = { r = r, pages = pages, pass = 0, fail = 0, none = {}, failed = {} }
+	Say(("start %s: %s (game %s), %d pages%s"):format(date("%H:%M:%S"), ns.isRetail and "retail" or "Forever",
+		tostring((select(4, GetBuildInfo()))), #run.pages, #wanted > 0 and (" (words: " .. table.concat(wanted, " ") .. ")")
+		or ""))
+	r:Sleep(0.5)
+	for i, name in ipairs(pages) do Page(r, name, i) end
+	Summary("DONE")
 end
+
+ns.TestKit.Define({
+	name = "favstars",
+	key = "favStarsTest",
+	title = "Favorites stars",
+	about = "every settings page's Favorites star as drawn: one, beside its search box, here, overlapping nothing (words: those pages)",
+	needs = "Out of a fight",
+	files = { "UI/Favorites.lua", "Options.lua" },
+	finish = function()
+		if not run then return end
+		PutBack(run.name, run.undo)
+		if run.r.index and run.r.index <= #run.r.steps then Summary("stopped") end
+		run = nil
+	end,
+	putBack = function(extra)
+		local db = ns.GetDB and ns.GetDB()
+		local n = 0
+		for key, was in pairs(extra) do
+			local own = type(key) == "string" and key:match("^page:(.+)$")
+			if own and db then
+				if was == "<nil>" then was = nil end
+				db[own] = was
+				n = n + 1
+			end
+		end
+		if n > 0 and ns.RefreshOptions then ns.RefreshOptions() end
+		return n .. " page switch(es) as they were"
+	end,
+	steps = {
+		{ key = "sweep", title = "every page's star", handsOff = true, run = Sweep },
+	},
+})

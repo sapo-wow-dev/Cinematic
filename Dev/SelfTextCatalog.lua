@@ -14,9 +14,14 @@
 --   - a kind not on the list: logged as NEW, screenshot too
 -- The big box keeps the count and what to try next for the kinds still
 -- missing. Kept across runs (CinematicDB.selfTextCatalog: run it on more
--- characters and classes and it adds up). Typed again: stops, writes the
--- summary (seen, missing, new), DONE box. Log: CinematicDB.selfTextAllLog.
--- Dev copy only.
+-- characters and classes and it adds up). A kit test (Dev/TestKit.lua), one
+-- step:
+--   1 collect  all of the above while you play, till you click Finish (or
+--              Stop, or a /reload ends it): then the summary (seen, missing,
+--              new) and a PASS with the counts.
+-- The settings back at the end (the kit's putBack, at the next login after
+-- a /reload or a crash); CineMode the kit's. Log: CinematicDB.selfTextAllLog
+-- (the kit's). Dev copy only.
 local _, ns = ...
 
 -- The kinds, by group, with what to do to get them.
@@ -63,8 +68,7 @@ local hooked = {}
 
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 local function Say(text)
-	local log = CinematicDB and CinematicDB.selfTextAllLog
-	if log then log[#log + 1] = ("%s %.1f %s"):format(date("%H:%M:%S"), run and GetTime() - run.at or 0, text) end
+	if run and run.r then run.r:Log(("%.1f %s"):format(GetTime() - run.at, text)) end
 end
 local function T(v)
 	if Secret(v) then return "secret" end
@@ -110,6 +114,8 @@ local function GroupsDone()
 	return done, open
 end
 
+-- The counts and what to try next, under the kit's box (and in the log
+-- when they change).
 local function ShowBox()
 	if not run then return end
 	local seen, all = Counts()
@@ -117,11 +123,17 @@ local function ShowBox()
 	local new = run.newCount > 0 and (" (+%d new kinds)"):format(run.newCount) or ""
 	local names = {}
 	for i = 2, #open do names[#names + 1] = open[i][1] end
-	ns.PadTestBox(("Combat text catalog: %d of %d groups (%d of %d kinds%s).\nPlay as normal; every message is recorded.\nTry next: %s")
+	local text = ("%d of %d groups (%d of %d kinds%s). Try next: %s\nstill none: %s\nClick Finish below when you're done.")
 		:format(done, #GROUPS, seen, all, new, open[1] and ("%s: %s"):format(open[1][1], open[1][2])
-			or "every group seen! Rare kinds still count."),
-		("still none: %s\n/cine debug selftextall again to finish"):format(#names > 0 and table.concat(names, ", ") or "-"),
-		0.3, 1, 0.3)
+			or "every group seen! Rare kinds still count.", #names > 0 and table.concat(names, ", ") or "-")
+	if text == run.box then return end
+	run.box = text
+	Say("box: " .. text:gsub("\n", " | "))
+	local box = ns.padTestBox
+	if box and box.sub and box:IsShown() then
+		box.sub:SetText(text)
+		if box.Fit then box:Fit() end
+	end
 end
 
 -- The first probe's kinds (/cine debug selftext, its log), into the catalog
@@ -293,15 +305,21 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 	end
 end)
 
--- What a run changed is saved as it starts, so a /reload, a logout or a
--- crash mid-run still gets it all put back (the first catalog run was
--- ended by a /reload and left the game's Text on Me settings on, 2026-11-20).
-local function PutBack(kept)
-	for name, value in pairs(kept.cvars or {}) do pcall(SetCVar, name, value) end
-	if kept.cine and ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then
-		Cinematic_ToggleCineMode()
+-- What a run changed is kept as it starts (the kit's undo, r:Keep), so a
+-- /reload, a logout or a crash mid-run still gets it all put back (the
+-- first catalog run was ended by a /reload and left the game's Text on Me
+-- settings on, 2026-11-20).
+local function PutBack(extra)
+	local back = {}
+	for key, value in pairs(extra or {}) do
+		local name = type(key) == "string" and key:match("^cvar:(.+)$")
+		if name then
+			pcall(SetCVar, name, value)
+			back[#back + 1] = name
+		end
 	end
-	CinematicDB.selfTextAllKept = nil
+	table.sort(back)
+	return #back > 0 and ("Text on Me settings put back: " .. table.concat(back, " ")) or "no Text on Me settings to put back"
 end
 
 local function Summary()
@@ -337,65 +355,33 @@ local function Summary()
 	return seen, all
 end
 
--- quiet: ended by a /reload or logout (no box, no timers).
-local function Finish(quiet)
+-- The end: every message still waiting settled, the watch off, the summary.
+-- why: how it ended (Finish, Stop, a /reload or logout). Returns the counts.
+local function End(why)
+	if not run then return end
 	run.ending = true
 	Match(true)
-	PutBack(CinematicDB.selfTextAllKept or {})
 	if run.ticker then run.ticker:Cancel() end
 	watcher:UnregisterAllEvents()
-	if quiet then Say("ended by a /reload or logout: settings put back") end
+	Say("ended: " .. why)
 	local seen, all = Summary()
 	Say("done")
 	run = nil
-	if quiet then return end
-	ns.PadTestBox(("Combat text catalog done: %d of %d kinds seen.\n/reload, then say \"check log\"."):format(seen, all),
-		"", 1, 0.82, 0)
-	C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+	return seen, all
 end
 
+-- (A /reload or logout mid-run: the summary still written; the settings
+-- the kit's putBack at the next login.)
 local ender = CreateFrame("Frame")
 ender:RegisterEvent("PLAYER_LOGOUT")
-ender:RegisterEvent("PLAYER_LOGIN")
-ender:SetScript("OnEvent", function(_, event)
-	if event == "PLAYER_LOGOUT" then
-		if run then pcall(Finish, true) end
-		return
-	end
-	if not CinematicDB then return end
-	local log = CinematicDB.selfTextAllLog
-	-- (A run that never finished, a crash: its saved changes put back.)
-	if CinematicDB.selfTextAllKept then
-		PutBack(CinematicDB.selfTextAllKept)
-		if type(log) == "table" then log[#log + 1] = date("%H:%M:%S") .. " unfinished run: settings put back at login" end
-		return
-	end
-	-- (The first run, before they were saved: ended by a /reload with its
-	-- Text on Me settings left on. Every one it turned on was 0 before: the
-	-- first probe's survey, 2026-11-20.)
-	if type(log) == "table" and #log > 0 and not tostring(log[#log]):find("done", 1, true)
-		and not tostring(log[#log]):find("put back", 1, true) then
-		for _, line in ipairs(log) do
-			local list = line:match("turned on for the run: (.+)$")
-			if list and list ~= "none" then
-				for name in list:gmatch("%S+") do pcall(SetCVar, name, "0") end
-				log[#log + 1] = date("%H:%M:%S") .. " unfinished first run: put back to 0: " .. list
-				return
-			end
-		end
-	end
+ender:SetScript("OnEvent", function()
+	if run then pcall(End, "a /reload or logout (settings put back at the next login)") end
 end)
 
-function ns.SelfTextCatalog()
-	if run then
-		Finish()
-		return
-	end
+-- The one step: the watch on till you click Finish.
+local function Collect(r)
 	ns.debugNoCopyWindow = true
-	CinematicDB.selfTextAllLog = {}
-	run = { at = GetTime(), pending = {}, drawn = {}, hits = {}, ctx = {}, counts = {}, newCount = 0 }
-	local kept = { cvars = {}, cine = ns.IsCineModeOn and ns.IsCineModeOn() or false }
-	if kept.cine and Cinematic_ToggleCineMode then Cinematic_ToggleCineMode() end
+	run = { r = r, at = GetTime(), pending = {}, drawn = {}, hits = {}, ctx = {}, counts = {}, newCount = 0 }
 	local added = FromFirstProbe()
 	local seen, all = Counts()
 	local done = GroupsDone()
@@ -408,12 +394,11 @@ function ns.SelfTextCatalog()
 	for _, name in ipairs(CVARS) do
 		local ok, value = pcall(GetCVar, name)
 		if ok and value ~= nil and value ~= "1" then
-			kept.cvars[name] = value
+			r:Keep("cvar:" .. name, value)
 			pcall(SetCVar, name, "1")
 			turned[#turned + 1] = name
 		end
 	end
-	CinematicDB.selfTextAllKept = kept
 	Say("turned on for the run: " .. (#turned > 0 and table.concat(turned, " ") or "none"))
 	HookTexts()
 	watcher:RegisterEvent("COMBAT_TEXT_UPDATE")
@@ -426,5 +411,27 @@ function ns.SelfTextCatalog()
 		local ok, err = pcall(Match)
 		if not ok and run then Say("error: " .. tostring(err)) end
 	end)
+	-- (The box first, the counts under it, then the wait for your Finish.)
+	r:Prompt("Play as normal: every combat text message about you is recorded.", nil, nil, { "Finish" })
 	ShowBox()
+	r:WaitFor(nil, { buttons = { "Finish" } })
+	local seenAll, known = End("you clicked Finish")
+	r:Pass(("catalog: %d of %d groups, %d of %d known kinds seen (all runs)"):format((GroupsDone()), #GROUPS,
+		seenAll or 0, known or 0))
 end
+
+ns.TestKit.Define({
+	name = "selftextall",
+	key = "selfTextAll",
+	title = "Combat text catalog",
+	about = "every kind of combat text message about you, collected while you play (adds up across runs)",
+	needs = "Somewhere to fight (a mob that hits you, a caster), heals, buffs",
+	cvars = CVARS,
+	files = { "Style/CombatTextStyle.lua" },
+	-- (Stop, or the run cut short: the summary, then the settings back.)
+	finish = function() End("the run stopped") end,
+	putBack = PutBack,
+	steps = {
+		{ key = "collect", title = "every combat text message about you, while you play", run = Collect },
+	},
+})

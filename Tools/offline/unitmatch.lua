@@ -1,7 +1,7 @@
 -- Preview Match, unit frames' run (dev tool, offline, Lua 5.1 via
 -- Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/unitmatch.lua <forever|retail> < /dev/null
--- /cine debug previewmatch units (Dev/PreviewMatchUnits.lua) on the style
+-- /cine debug unitmatch (Dev/PreviewMatchUnits.lua, on the test kit) on the style
 -- lab's real-layout stand-in (Tools/style-lab/frames.lua), with stand-in game
 -- frames laid out as the game's (PlayerFrame, TargetFrame: their health and
 -- power bars, name, level, portrait, frame art):
@@ -19,10 +19,18 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	F.Install(w)
 	rawset(_G, "CreateFontFamily", false)
 end)
--- (Timers run when the test says: in order, each one's own new ones after.)
+-- (Timers run when the test says: in order, each one's own new ones after.
+-- Tickers, the kit's waits among them, once a round.)
 C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
+local tickers = {}
+C_Timer.NewTicker = function(_, fn)
+	local t = { fn = fn, Cancel = function(self) self.cancelled = true end }
+	tickers[#tickers + 1] = t
+	return t
+end
 local function RunTimers()
 	for _ = 1, 50 do
+		for _, t in ipairs(tickers) do if not t.cancelled then t.fn(t) end end
 		if #timers == 0 then return end
 		local list = timers
 		timers = {}
@@ -173,16 +181,30 @@ pet.restArt:SetAtlas("UI-HUD-UnitFrame-Player-Rest-Flipbook")
 pet:Hide()
 
 local db = ns.GetDB()
-Check("run there", ns.PreviewMatchUnits ~= nil and ns.PreviewMatchKit ~= nil)
-if not ns.PreviewMatchUnits then os.exit(1) end
+-- (A kit test since 2026-11-29: /cine debug unitmatch, unitmasks, unitauras.)
+Check("run there: kit tests, the old command gone", ns.TestKit.Has("unitmatch") ~= nil and ns.TestKit.Has("unitmasks") ~= nil
+	and ns.TestKit.Has("unitauras") ~= nil and ns.PreviewMatchUnits == nil and ns.PreviewMatchKit ~= nil)
+if not ns.TestKit.Has("unitmatch") then os.exit(1) end
+-- A fresh kit run (one still going stopped first: typed again, the kit stops it).
+local function Start(words)
+	local running = ns.TestKit.Running()
+	if running then ns.TestKit.Finish(running, false) end
+	ns.TestKitRun(words)
+end
+-- The Go without button, while the run waits (none: nothing).
+local function Skip()
+	local running = ns.TestKit.Running()
+	local button = running and running.buttons and running.buttons["Go without"]
+	if button then button:GetScript("OnClick")(button, "LeftButton") end
+end
 
 local function Run(styleOn)
 	db.ufStyle = styleOn
 	db.styleGeneral = true
 	shots = 0
-	ns.PreviewMatch("units nothemes")
+	Start("unitmatch nothemes")
 	RunTimers()
-	ns.PreviewMatch("units skip") -- (no focus, no pet here)
+	Skip() -- (no focus, no pet here)
 	RunTimers()
 	local store = CinematicDB.previewMatch[client .. "-units"]
 	local got = {}
@@ -463,9 +485,9 @@ do
 	end
 	-- (The test compares both.)
 	petOut = false
-	ns.PreviewMatch("units nothemes")
+	Start("unitmatch nothemes")
 	RunTimers()
-	ns.PreviewMatch("units skip")
+	Skip()
 	RunTimers()
 	local store = CinematicDB.previewMatch[client .. "-units"]
 	local got = {}
@@ -660,9 +682,9 @@ do
 	_G.PlayerFrame:SetAlpha(0)
 	_G.TargetFrame.manabar:Show()
 	_G.TargetFrame.manabar:SetStatusBarTexture("UI-HUD-UnitFrame-Target-PortraitOn-Bar-Rage")
-	ns.PreviewMatch("units nothemes")
+	Start("unitmatch nothemes")
 	RunTimers()
-	ns.PreviewMatch("units skip")
+	Skip()
 	RunTimers()
 	local store = CinematicDB.previewMatch[client .. "-units"]
 	local faded, player, rage = false, nil, nil
@@ -768,7 +790,7 @@ do
 		for _, pair in ipairs(Store() and Store().pairs or {}) do if pair.name == name then return pair end end
 		return nil
 	end
-	ns.PreviewMatch("units nothemes")
+	Start("unitmatch nothemes")
 	RunTimers()
 	Check("your run: your look left on at the start", db.ufStyle == true)
 	Check("your run: waits for the frames and the buffs, says both", Logged("FRAMES: a FOCUS") and Logged("BUFFS: out of a fight"))
@@ -863,7 +885,7 @@ do
 	for _, method in ipairs({ "GetSize", "GetRect", "IsVisible", "IsShown", "GetLeft", "GetTop", "GetWidth", "GetHeight" }) do
 		secretButton[method] = function() return SECRET, SECRET, SECRET, SECRET end
 	end
-	ns.PreviewMatch("units nothemes")
+	Start("unitmatch nothemes")
 	RunTimers()
 	local store = CinematicDB.previewMatch[client .. "-units"]
 	local function Logged(text)
@@ -879,7 +901,7 @@ do
 	-- (No target yet: it waits for one with a buff, then probes. Run at once it
 	-- probed no target, 2026-11-21.)
 	target = false
-	local ok, err = pcall(ns.PreviewMatchUnits, "auras")
+	local ok, err = pcall(Start, "unitauras")
 	RunTimers()
 	store = CinematicDB.previewMatch[client .. "-units"]
 	Check("buffs probe on its own: no target, waits", ok and not Logged("AURAPROBE"), err)
@@ -1010,7 +1032,7 @@ do
 	focusFrame:Show()
 	targetTot:Show()
 	focusTot:Show()
-	ns.PreviewMatch("units nothemes")
+	Start("unitmatch nothemes")
 	RunTimers()
 	local store = CinematicDB.previewMatch[client .. "-units"]
 	local yours = false
@@ -1018,7 +1040,7 @@ do
 	Check("page off: one read, done, no waiting", store.pairs and #store.pairs >= 5 and not yours and db.ufStyle == false,
 		store.pairs and #store.pairs)
 	db.ufStyle = true
-	ns.PreviewMatch("units nothemes")
+	Start("unitmatch nothemes")
 	RunTimers()
 	store = CinematicDB.previewMatch[client .. "-units"]
 	local asked = false
@@ -1026,7 +1048,7 @@ do
 	Check("buffs measured before: not asked again, both looks read", not asked and store.pairs and #store.pairs >= 10,
 		store.pairs and #store.pairs)
 	-- (A fight begun right after your look's read: the game's waits for its end.)
-	ns.PreviewMatch("units nothemes")
+	Start("unitmatch nothemes")
 	fighting = true
 	RunTimers()
 	store = CinematicDB.previewMatch[client .. "-units"]
@@ -1046,11 +1068,11 @@ end
 
 -- A target but no focus or pet: waits for them, names them; skip goes without.
 do
-	ns.PreviewMatch("units nothemes")
+	Start("unitmatch nothemes")
 	RunTimers()
 	local store = CinematicDB.previewMatch[client .. "-units"]
 	Check("no focus or pet: waits", store and (store.pairs == nil or #store.pairs == 0))
-	ns.PreviewMatch("units skip")
+	Skip()
 	RunTimers()
 	store = CinematicDB.previewMatch[client .. "-units"]
 	local named = false
@@ -1060,7 +1082,7 @@ end
 petOut, focusSet, totUp = true, true, true -- (from here the waits are for the target only)
 -- Yourself targeted: waits for someone else (Forever keeps your own target frame's places secret).
 targetIsYou = true
-ns.PreviewMatch("units nothemes")
+Start("unitmatch nothemes")
 RunTimers()
 local mine = CinematicDB.previewMatch[client .. "-units"]
 Check("yourself targeted: waits", mine and (mine.pairs == nil or #mine.pairs == 0))
@@ -1072,12 +1094,11 @@ Check("yourself targeted: runs once it's someone else", mine and mine.pairs and 
 
 -- No target: waits for one, then runs.
 target = false
-ns.PreviewMatch("units nothemes")
+Start("unitmatch nothemes")
 RunTimers()
 local store = CinematicDB.previewMatch[client .. "-units"]
 Check("no target: waits", store and (store.pairs == nil or #store.pairs == 0))
 target = true
-ns.PreviewMatch("units nothemes") -- (already running: says so, starts nothing)
 wow.Fire("PLAYER_TARGET_CHANGED")
 RunTimers()
 store = CinematicDB.previewMatch[client .. "-units"]
@@ -1124,7 +1145,7 @@ do
 		end
 		return ok
 	end
-	ns.PreviewMatch("units")
+	Start("unitmatch")
 	RunTimers()
 	Check("themes: a fight in the middle waits", fighting and Logged("in a fight: this theme goes on again") ~= nil,
 		Logged("in a fight"))
@@ -1169,10 +1190,10 @@ do
 	target, totUp = false, false
 	targetTot:Hide()
 	focusTot:Hide()
-	ns.PreviewMatch("units skip") -- (not running: nothing)
-	ns.PreviewMatch("units")
+	Skip() -- (not running: nothing)
+	Start("unitmatch")
 	RunTimers()
-	ns.PreviewMatch("units skip") -- (step 1: no target, no targets of target)
+	Skip() -- (step 1: no target, no targets of target)
 	RunTimers()
 	Check("themes: no target, waits for one", Logged("themes: waiting for a TARGET") ~= nil and #Themed() == 0)
 	target = true
@@ -1181,18 +1202,20 @@ do
 	Check("themes: a target, goes on", #Themed() == #themes, #Themed())
 	-- (Skip in the themes step: the rest gone without, your theme back.)
 	target = false
-	ns.PreviewMatch("units")
+	Start("unitmatch")
 	RunTimers()
-	ns.PreviewMatch("units skip")
+	Skip()
 	RunTimers()
-	ns.PreviewMatch("units skip")
+	Skip()
 	RunTimers()
 	Check("themes: skip goes without them, your theme back", Logged("themes: skipped") ~= nil
 		and db.styleTheme == mineTheme and CinematicDB.previewMatchUnitsKept == nil, tostring(db.styleTheme))
-	-- (A reload in the middle: your theme back at the next login.)
+	-- (A reload in the middle: your theme back at the next login, the kit's
+	-- putBack for a run cut off, as its login handler calls it.)
 	CinematicDB.previewMatchUnitsKept = { ufStyle = true, theme = ns.StyleSnapshot() }
+	CinematicDB.unitMatchUndo = { extra = { kept = true } }
 	realApply("neon", true)
-	wow.Fire("PLAYER_LOGIN")
+	ns.TestKit.PutBack("unitmatch")
 	RunTimers()
 	Check("themes: cut short by a reload, your theme back at login", db.styleTheme == mineTheme
 		and CinematicDB.previewMatchUnitsKept == nil, tostring(db.styleTheme))
@@ -1307,9 +1330,32 @@ end
 -- The masks probe (/cine debug previewmatch units masks) runs through, shot taken.
 do
 	CinematicDB.previewMatchMaskShot = nil
-	local ok, err = pcall(ns.PreviewMatchUnits, "masks")
+	local ok, err = pcall(Start, "unitmasks")
 	RunTimers()
 	Check("masks probe runs, shot taken", ok and CinematicDB.previewMatchMaskShot ~= nil, err)
+	local done
+	for _, line in ipairs(CinematicDB.unitMasksLog or {}) do if line:find("DONE: 1 pass, 0 fail", 1, true) then done = line end end
+	Check("masks probe: the kit's DONE, its PASS", done ~= nil, done)
+end
+
+-- The kit's runs: a whole one (your look, the game's, no themes) to DONE,
+-- its verdicts the looks' layouts and the frames compared.
+do
+	db.ufStyle, db.styleGeneral = true, true
+	target, targetIsYou, petOut, focusSet, totUp, fighting = true, false, true, true, true, false
+	Start("unitmatch nothemes")
+	RunTimers()
+	RunTimers()
+	local done, compared, lua
+	for _, line in ipairs(CinematicDB.unitMatchLog or {}) do
+		if line:find("DONE: ", 1, true) then done = line end
+		if line:find("frames compared: ", 1, true) and line:find("PASS", 1, true) then compared = line end
+		if line:find("Lua error", 1, true) then lua = line end
+	end
+	Check("kit run: DONE, no Lua error", done ~= nil and lua == nil, lua or done)
+	Check("kit run: the frames compared, a PASS", compared ~= nil, compared)
+	Check("kit run: the undo cleared, your page back", CinematicDB.unitMatchUndo == nil and db.ufStyle == true
+		and CinematicDB.previewMatchUnitsKept == nil)
 end
 
 if fails > 0 then

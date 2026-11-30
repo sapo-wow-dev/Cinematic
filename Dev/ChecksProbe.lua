@@ -2,7 +2,11 @@
 -- which checks exist that could replace a pcall (secret values, forbidden or
 -- protected frames, events, templates), and whether each one agrees with
 -- what really happens. Read only, out of a fight. Saved in
--- CinematicDB.checksProbe[client] (read after /reload) and shown to copy.
+-- CinematicDB.checksProbe[client] (read after /reload).
+--
+-- A kit test (Dev/TestKit.lua), hands off, one step:
+--   1 probe  every line into the kit's log (CinematicDB.checksTestLog) and
+--            checksProbe[client]; PASS when they're saved, SKIP in a fight.
 local _, ns = ...
 
 local EVENTS = { -- (every event the addon registers by name, plus made-up ones)
@@ -80,13 +84,15 @@ local function Methods(object)
 	return Sorted(found)
 end
 
-function ns.ChecksProbe()
+local function Probe(r)
 	if InCombatLockdown() then
-		ns.Print("/cine debug checks: out of a fight, please (it makes test frames).")
-		return
+		return r:Skip("in a fight: it makes test frames, out of a fight please")
 	end
 	local lines = {}
-	local function Say(text) lines[#lines + 1] = text end
+	local function Say(text)
+		lines[#lines + 1] = text
+		r:Log(text)
+	end
 	local _, build, _, interface = GetBuildInfo()
 	Say(("checks probe: %s, game %s (%s), %s"):format(Client(), tostring(interface), tostring(build), date("%Y-%m-%d %H:%M")))
 
@@ -188,6 +194,18 @@ function ns.ChecksProbe()
 
 	CinematicDB.checksProbe = CinematicDB.checksProbe or {}
 	CinematicDB.checksProbe[Client()] = lines
-	ns.Print(("checks probe: %d lines saved for %s. /reload to write them, then tell Claude 'check log'."):format(#lines, Client()))
-	if ns.ShowText then ns.ShowText("/cine debug checks: press Ctrl+C to copy", table.concat(lines, "\n")) end
+	r:Verdict(#lines > 0 and CinematicDB.checksProbe[Client()] == lines,
+		("%d lines saved in checksProbe.%s"):format(#lines, Client()))
 end
+
+ns.TestKit.Define({
+	name = "checks",
+	key = "checksTest",
+	title = "Checks probe",
+	about = "which checks this client has to replace pcalls (Tools/pcall-plan.md), read only",
+	needs = "Out of a fight",
+	files = { "Checks.lua" },
+	steps = {
+		{ key = "probe", title = "globals, methods, events, templates, secret checks", handsOff = true, run = Probe },
+	},
+})

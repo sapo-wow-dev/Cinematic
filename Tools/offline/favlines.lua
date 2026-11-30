@@ -1,12 +1,13 @@
 -- Favorites lines probe check (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/favlines.lua < /dev/null
--- /cine debug favlines (Dev/FavLinesTest.lua, dev copy) run on a stand-in
--- settings window whose left list is drawn from the categories' subcategories
--- each time a page is picked. Checked: a clean run gives 7 PASS and 0 FAIL
--- through all 7 steps (the fight one too: you start it and open the window);
--- a list that keeps every line it was ever given gives FAILs (the probe can
--- fail); a list with blocked lines in the fight fails step 7; typed again
--- mid-run, it stops. Says PASS or FAIL per check.
+-- /cine debug favlines (Dev/FavLinesTest.lua, a kit test, dev copy) run on a
+-- stand-in settings window whose left list is drawn from the categories'
+-- subcategories each time a page is picked, through the kit (ns.TestKitRun,
+-- as Slash.lua's debug fallback does). Checked: a clean run gives 7 PASS and
+-- 0 FAIL through all 7 steps (the fight one too: you start it and open the
+-- window); a list that keeps every line it was ever given gives FAILs (the
+-- probe can fail); a list with blocked lines in the fight fails step 7;
+-- typed again mid-run, it stops. Says PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 212 432
 local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
 
@@ -16,22 +17,37 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
 
--- Timers run as the clock moves.
-local now, timers = 0, {}
+-- Timers and tickers run as the clock moves, a tenth of a second a step.
+local now, timers, tickers = 0, {}, {}
 GetTime = function() return now end
 C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + seconds, fn = fn } end
+C_Timer.NewTicker = function(every, fn)
+	local t = { every = every, next = now + every, fn = fn, Cancel = function(self) self.cancelled = true end }
+	tickers[#tickers + 1] = t
+	return t
+end
 local function Run(seconds)
 	local stop = now + seconds
-	while true do
-		local soon, at
-		for i, t in ipairs(timers) do if t.at <= stop and (not at or t.at < at) then soon, at = i, t.at end end
-		if not soon then break end
-		local t = table.remove(timers, soon)
-		now = math.max(now, t.at)
-		t.fn()
+	while now < stop do
+		now = now + 0.1
+		local due = {}
+		for i = #timers, 1, -1 do
+			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
+		end
+		for i = #due, 1, -1 do due[i].fn() end
+		for _, t in ipairs(tickers) do
+			if not t.cancelled and t.next <= now then
+				t.next = now + t.every
+				t.fn(t)
+			end
+		end
 	end
-	now = stop
 end
+ns.PadTestBox = function() end
+ns.PadTestBoxHide = function() end
+local cine = false
+ns.IsCineModeOn = function() return cine end
+Cinematic_ToggleCineMode = function() cine = not cine end
 hooksecurefunc = function(t, name, after)
 	local old = t[name]
 	t[name] = function(...) local a, b, c = old(...) after(...) return a, b, c end
@@ -143,19 +159,19 @@ local function Log() return table.concat(CinematicDB.favLinesTestLog or {}, "\n"
 local function FullRun()
 	combat = false
 	panel:Hide()
-	ns.FavLinesTest()
-	Run(30)
+	ns.TestKitRun("favlines")
+	Run(60)
 	combat = true
 	Run(1)
 	blocked = blocked + fightBlocks
 	panel:Show()
-	Run(5)
+	Run(8)
 	combat = false
 	panel:Hide()
 	Run(2)
 end
 
-Check("the probe is loaded", type(ns.FavLinesTest) == "function")
+Check("a kit test", ns.TestKit.Has("favlines") ~= nil and ns.FavLinesTest == nil)
 
 FullRun()
 local pass, fail, failText = Verdicts()
@@ -171,17 +187,19 @@ pass, fail = Verdicts()
 Check("list that keeps lines: the probe FAILs", fail >= 2, ("%d pass, %d fail"):format(pass, fail))
 sticky = false
 
+-- (Step 7's own FAIL, and the kit's for the step's blocked lines.)
 fightBlocks = 3
 FullRun()
 _, fail, failText = Verdicts()
-Check("blocked lines in the fight fail step 7", fail == 1 and failText:find("blocked %+3") ~= nil, failText)
+Check("blocked lines in the fight fail step 7", fail == 2 and failText:find("fight: Escape > Options in a fight: blocked %+3")
+	~= nil, failText)
 fightBlocks = 0
 
-ns.FavLinesTest()
+ns.TestKitRun("favlines")
 Run(2)
-ns.FavLinesTest()
+ns.TestKitRun("favlines")
 Run(40)
-Check("typed again mid-run: stopped", Log():find("stopped: ") ~= nil and not Log():find("DONE"))
+Check("typed again mid-run: stopped", Log():find("STOPPED: ") ~= nil and not Log():find("DONE"))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop

@@ -3,34 +3,33 @@
 -- made it fade with our Cast bar row: Support/EllesmereUI.lua). It fades an
 -- idle cast bar to alpha 0 (SetElementVisibility, never Hide) and back up
 -- as a cast starts, keeping the alpha it read to put back: our faded alpha
--- saved there would keep it hidden. Three steps, each waiting for a cast of
--- yours (no time limit; the command again stops it):
---   1 idle:  CineMode off, out of a fight, cast a spell with a cast time;
---   2 fight: CineMode off, in a fight, cast one;
---   3 cine:  the test turns CineMode on, cast one more.
--- Recorded into CinematicDB.euiCastTestLog: every SetAlpha on the frame with
--- the caller, its state when it changes (shown, visible, alpha, effective,
--- EllesmereUI's restore alpha, the bar inside), our entry (fade, target,
--- applied, base), the game's own cast bar, Inspect's reasons, and 0.4 s into
--- each cast its state and a screenshot. Verdicts at the end. Dev copy only.
+-- saved there would keep it hidden.
+--
+-- A kit test (Dev/TestKit.lua). Steps, each waiting for a cast of yours (no
+-- time limit):
+--   1 setup  EllesmereUI ready, its cast bar there, the recording on
+--   2 idle   CineMode off, out of a fight, cast a spell with a cast time
+--   3 fight  CineMode off, in a fight, cast one
+--   4 cine   the test turns CineMode on, cast one more
+-- Each cast: PASS when the cast bar is drawn 0.4 s in (visible, effective
+-- alpha over 0.5). Recorded into CinematicDB.euiCastTestLog: every SetAlpha on
+-- the frame with the caller, its state when it changes (shown, visible,
+-- alpha, effective, EllesmereUI's restore alpha, the bar inside), our entry
+-- (fade, target, applied, base), the game's own cast bar, Inspect's reasons,
+-- and 0.4 s into each cast its state and a screenshot. CineMode as it was at
+-- the end. Dev copy only.
 local addonName, ns = ...
 
-local STEPS = {
-	{ tag = "idle", say = "Cast bar test 1/3: OUT OF A FIGHT, cast any spell with a CAST TIME (a heal, a Hearthstone)." },
-	{ tag = "fight", say = "Cast bar test 2/3: ATTACK an enemy or a target dummy, then cast a spell with a CAST TIME." },
-	{ tag = "cine", say = "Cast bar test 3/3: CineMode is ON now. Cast a spell with a CAST TIME once more." },
-}
 local MAX_LINES = 4000
 local INTO = 0.4 -- seconds into a cast to read it and take the screenshot
 
-local run -- { step, entry, last, seen = { [tag] = facts }, cineWasOn, waiting, ticker }
+local run -- { tag, entry, last, ticker } while a run goes
 local hooked = false
-local events = CreateFrame("Frame")
 
 local function Log(text)
 	local log = CinematicDB and CinematicDB.euiCastTestLog
 	if not log or #log >= MAX_LINES then return end
-	log[#log + 1] = ("%.2f %s %s"):format(GetTime(), run and STEPS[run.step] and STEPS[run.step].tag or "-", text)
+	log[#log + 1] = ("%.2f %s %s"):format(GetTime(), run and run.tag or "-", text)
 end
 
 local function Secret(value) return issecretvalue and issecretvalue(value) end
@@ -161,11 +160,6 @@ local function LogSettings()
 	Log(("EUI profile %s castBar: %s"):format(tostring(active), table.concat(parts, " ")))
 end
 
-local function Verdict(name, ok, detail)
-	Log(("VERDICT %s: %s%s"):format(name, ok == nil and "CAN'T TELL" or (ok and "PASS" or "FAIL"),
-		detail and (" (" .. detail .. ")") or ""))
-end
-
 local function Over(value, min)
 	local n = Plain(value)
 	if not n then return nil end
@@ -180,107 +174,109 @@ local function SetCine(on)
 	end
 end
 
-local function Stop(done)
+local function Stop()
 	if not run then return end
-	run.ticker:Cancel()
-	events:UnregisterAllEvents()
-	if done then
-		for _, step in ipairs(STEPS) do
-			local seen = run.seen[step.tag]
-			local drawn = seen and Over(seen.effective, 0.5)
-			if seen and seen.visible ~= "true" then drawn = false end
-			Verdict("cast bar drawn while casting, " .. step.tag, drawn,
-				seen and ("visible %s, effective %s, restore %s"):format(seen.visible, Num(seen.effective), Num(seen.restore))
-					or "no cast seen")
-		end
-	end
-	local cineWasOn = run.cineWasOn
+	if run.ticker then run.ticker:Cancel() end
 	run = nil
-	SetCine(cineWasOn)
-	ns.TestPrompt(done and "Cast bar test DONE. Type /reload, then say \"check log\"." or "Cast bar test stopped.", 20)
 end
 
-local function Prompt()
-	ns.TestPrompt(STEPS[run.step].say, 3600)
-end
-
-local function OnCast()
-	if not run or run.waiting then return end
-	local step = STEPS[run.step]
-	if step.tag == "idle" and InCombatLockdown() then
-		Log("cast in a fight at step idle: not counted, waiting for one out of a fight")
-		return
-	end
-	if step.tag == "fight" and not InCombatLockdown() then
-		Log("cast out of a fight at step fight: not counted, waiting for one in a fight")
-		return
-	end
-	run.waiting = true
-	Log("cast started: " .. FactsLine(Facts()))
-	C_Timer.After(INTO, function()
-		if not run then return end
-		local facts = Facts()
-		run.seen[step.tag] = facts
-		Log(("into the cast %.1fs: %s"):format(INTO, FactsLine(facts)))
-		Shot(step.tag)
-		LogWhy(step.tag)
-		C_Timer.After(1, function()
-			if not run then return end
-			run.waiting = false
-			if run.step >= #STEPS then
-				Stop(true)
-				return
-			end
-			run.step = run.step + 1
-			if STEPS[run.step].tag == "cine" then SetCine(true) else SetCine(false) end
-			Log("facts: " .. FactsLine(Facts()))
-			Prompt()
-		end)
-	end)
-end
-
-events:SetScript("OnEvent", function(_, _, unit)
-	if unit == "player" then OnCast() end
-end)
-
-function ns.EuiCastTest()
-	if run then
-		Stop(false)
-		return
-	end
+local function Setup(r)
+	r:AddonReady("EllesmereUI")
 	if not Shell() then
-		ns.Print("euicast test: no ERB_CastBarFrame (EllesmereUI Resource Bars not loaded, or its Cast Bar is off). " ..
-			"Turn on its Cast Bar, then run this again.")
-		return
+		return r:Fail("no ERB_CastBarFrame (EllesmereUI Resource Bars not loaded, or its Cast Bar is off): turn on its"
+			.. " Cast Bar, then run this again")
 	end
-	CinematicDB.euiCastTestLog = {}
 	HookShell()
-	run = { step = 1, entry = Entry(), seen = {}, cineWasOn = ns.IsCineModeOn and ns.IsCineModeOn() or false }
+	r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() or false)
+	run = { tag = "start", entry = Entry() }
 	local meta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
 	local function Version(addon)
 		local ok, value = pcall(meta, addon, "Version")
 		return ok and tostring(value) or "?"
 	end
-	Log(("start %s: Cinematic %s, game %s, EllesmereUI Resource Bars %s, profile %s, Cast bar row on %s, CineMode was %s, EUI support %s"):format(
+	Log(("start %s: Cinematic %s, game %s, EllesmereUI Resource Bars %s, profile %s, Cast bar row on %s, EUI support %s"):format(
 		date("%Y-%m-%d %H:%M"), Version(addonName), tostring((GetBuildInfo())), Version("EllesmereUIResourceBars"),
 		tostring(ns.ActiveProfile and ns.ActiveProfile()), tostring(ns.IsCombatShowOn("castbar")),
-		run.cineWasOn and "on" or "off", tostring(ns.AddonSupportOn("EllesmereUIResourceBars"))))
+		tostring(ns.AddonSupportOn("EllesmereUIResourceBars"))))
 	LogSettings()
 	SetCine(false)
 	Log("facts: " .. FactsLine(Facts()))
 	LogWhy("start")
-	events:RegisterEvent("UNIT_SPELLCAST_START")
-	events:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START")
-	Prompt()
 	-- (Its state as it changes, twice a second; CineMode kept as the step wants.)
 	run.ticker = C_Timer.NewTicker(0.5, function()
 		if not run then return end
 		run.entry = run.entry or Entry()
-		SetCine(STEPS[run.step].tag == "cine")
+		if run.tag ~= "start" then SetCine(run.tag == "cine") end
 		local line = FactsLine(Facts())
 		if line ~= run.last then
 			run.last = line
 			Log("facts: " .. line)
 		end
 	end)
+	r:Pass("ERB_CastBarFrame there, one of our faded frames: " .. tostring(run.entry ~= nil))
 end
+
+-- One cast of yours, as the step wants it (in or out of a fight), read
+-- INTO s in: the cast bar drawn?
+local function CastStep(tag, say)
+	return function(r)
+		if not run then return r:Skip("no recording (step 1 didn't find the cast bar)") end
+		run.tag = tag
+		SetCine(tag == "cine")
+		Log("facts: " .. FactsLine(Facts()))
+		r:WaitFor(say, { events = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" },
+			filter = function(_, unit)
+				if unit ~= "player" then return false end
+				if tag == "idle" and InCombatLockdown() then
+					Log("cast in a fight at step idle: not counted, waiting for one out of a fight")
+					return false
+				end
+				if tag == "fight" and not InCombatLockdown() then
+					Log("cast out of a fight at step fight: not counted, waiting for one in a fight")
+					return false
+				end
+				return true
+			end })
+		Log("cast started: " .. FactsLine(Facts()))
+		r:Sleep(INTO)
+		local facts = Facts()
+		Log(("into the cast %.1fs: %s"):format(INTO, FactsLine(facts)))
+		Shot(tag)
+		LogWhy(tag)
+		local drawn = Over(facts.effective, 0.5)
+		if facts.visible ~= "true" then drawn = false end
+		local detail = ("cast bar drawn while casting, %s: visible %s, effective %s, restore %s"):format(tag,
+			facts.visible, Num(facts.effective), Num(facts.restore))
+		if drawn == nil then r:Skip("CAN'T TELL " .. detail) else r:Verdict(drawn, detail) end
+		r:Sleep(1)
+	end
+end
+
+ns.TestKit.Define({
+	name = "euicast",
+	key = "euiCastTest",
+	title = "EllesmereUI cast bar",
+	about = "EllesmereUI's cast bar drawn while you cast: out of a fight, in one, in CineMode",
+	needs = "EllesmereUI Resource Bars with its Cast Bar on, a spell with a cast time, a mob or dummy to attack",
+	cineMode = true, -- (step 4 turns it on itself)
+	files = { "Support/EllesmereUI.lua" },
+	putBack = function(extra)
+		Stop()
+		local was = extra.cineWas
+		if was ~= nil and was ~= "<nil>" and ns.IsCineModeOn and (ns.IsCineModeOn() and true or false) ~= was
+			and Cinematic_ToggleCineMode then
+			Cinematic_ToggleCineMode()
+			return "CineMode " .. (was and "on" or "off") .. " again"
+		end
+		return "CineMode as it was"
+	end,
+	steps = {
+		{ key = "setup", title = "EllesmereUI's cast bar recorded", handsOff = true, run = Setup },
+		{ key = "idle", title = "a cast out of a fight", run = CastStep("idle",
+			"OUT OF A FIGHT, cast any spell with a CAST TIME (a heal, a Hearthstone).") },
+		{ key = "fight", title = "a cast in a fight", run = CastStep("fight",
+			"ATTACK an enemy or a target dummy, then cast a spell with a CAST TIME.") },
+		{ key = "cine", title = "a cast in CineMode", run = CastStep("cine",
+			"CineMode is ON now. Cast a spell with a CAST TIME once more.") },
+	},
+})

@@ -36,7 +36,15 @@
 -- runs (the user's rule: Start in CineMode off, Cinematic itself on, which
 -- its cameras need), back after. Not in a fight (the fight line can't
 -- be pretended: it's checked by its own words, which the log shows).
--- Typed again while running: stops. Dev copy only (CinematicDev.toc).
+--
+-- A kit test (Dev/TestKit.lua), CineMode left to the test's own way above.
+-- Words after it (tile keys and the parts hover, groups, search, switches,
+-- everyswitch, tour, links): just those; the size and the closing always.
+-- Steps:
+--   1 open   the welcome window opened, the parts asked for lined up
+--   2 shelf  every part above in turn, its verdicts as it goes, hands off
+-- Its lines go in the main log (shelftest) and the kit's,
+-- CinematicDB.shelfTestLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
 local PLAY_FOR = 8   -- seconds a tile's watched at most
@@ -284,12 +292,17 @@ local function CameraWhy()
 		tostring(ns.testTravel), tostring(ns.playerMoving), tostring(ns.manualCam))
 end
 
-local function Log(text) ns.Log("shelftest", text) end
+local kit -- (the kit's run while one goes)
+local function Log(text)
+	ns.Log("shelftest", text)
+	if kit then kit:Log(text) end
+end
 local function Errors() return ns.DevErrorCount and (ns.DevErrorCount("error")) or 0 end
 local function Verdict(ok, what)
 	local line = (ok and "PASS " or "FAIL ") .. what
 	run.verdicts[#run.verdicts + 1] = line
-	Log("verdict: " .. line)
+	ns.Log("shelftest", "verdict: " .. line)
+	if kit then kit:Verdict(ok and true or false, what) end
 end
 
 -- The demo row (the frame with SetShelfOpen) in the welcome window.
@@ -310,26 +323,24 @@ local function Each(frame, test, out, depth)
 	return out
 end
 
--- One step after another: each fn(next) calls next when done.
-local function Steps(list)
-	local i = 0
-	local function Next()
+-- One part after another, in the kit's step: each fn(next) calls next when
+-- done (now or from a timer); the step waits for it.
+local function Steps(r, list)
+	for i, step in ipairs(list) do
 		if not run then return end
-		i = i + 1
-		while list[i] == false do i = i + 1 end -- (a part not asked for)
-		local step = list[i]
-		if not step then return end
-		C_Timer.After(0.3, function()
+		if step then -- (false: a part not asked for)
+			r:Sleep(0.3)
 			if not run then return end
-			local ok, err = pcall(step, Next)
+			local done = false
+			local ok, err = pcall(step, function() done = true end)
 			if not ok then
 				Log("step error: " .. tostring(err))
 				Verdict(false, "step " .. i .. " ran without an error: " .. tostring(err))
-				Next()
+				done = true
 			end
-		end)
+			if not done then r:WaitFor(nil, { check = function() return done or not run end }) end
+		end
 	end
-	Next()
 end
 
 local function Finish(stopped)
@@ -351,10 +362,7 @@ local function Finish(stopped)
 	end
 	local summary = stopped and "stopped" or (fails == 0 and ("all PASS (%d)"):format(#run.verdicts)
 		or ("%d FAIL of %d"):format(fails, #run.verdicts))
-	Log("summary: " .. summary)
-	ns.Print("Shelf test: " .. summary)
-	ns.PadTestBox(stopped and "Test stopped." or "Test done.", "/reload, then say: check log", 1, 0.82, 0)
-	C_Timer.After(20, function() if not run then ns.PadTestBoxHide() end end)
+	ns.Log("shelftest", "summary: " .. summary)
 	run = nil
 end
 
@@ -485,15 +493,13 @@ end
 -- and the closing again always run (a second, and they open the shelf).
 local PARTS = { groups = true, search = true, switches = true, tour = true, links = true, hover = true,
 	everyswitch = true }
-function ns.ShelfTest(list)
+-- The parts asked for, lined up: a list of fn(next), or nil and why not.
+local function Build(list)
 	-- (Never the Ctrl+C copy window over the game: the user's rule; its lines
 	-- are in chat and the log. Set first: the start's lines opened it.)
 	ns.debugNoCopyWindow = true
-	if run then return Finish(true) end
-	if InCombatLockdown() then
-		ns.Print("Shelf test: not in a fight.")
-		return
-	end
+	if run then Finish(true) end
+	if InCombatLockdown() then return nil, "in a fight: run it out of one" end
 	local only
 	-- (the chat command comes lowercased: keys matched without case)
 	for word in (list or ""):lower():gmatch("%S+") do
@@ -512,7 +518,8 @@ function ns.ShelfTest(list)
 		tostring(math.floor(UIParent:GetHeight())), tostring(ns.ProfileChosen()), tostring(ns.ActiveProfile())))
 	if not row then
 		Verdict(false, "the welcome window has the See it first row with a shelf")
-		return Finish(false)
+		Finish(false)
+		return nil, "no shelf row"
 	end
 	-- (Every word one it knows, else the list of them, and nothing run.)
 	if only then
@@ -523,10 +530,9 @@ function ns.ShelfTest(list)
 		end
 		for word in pairs(only) do
 			if not (known[word] or PARTS[word]) then
-				ns.Print(("Shelf test: no \"%s\". Tiles: %s. Parts: hover, groups, search, switches, everyswitch, tour, links."):format(word,
-					table.concat(keys, ", ")))
 				run = nil
-				return
+				return nil, ("no \"%s\". Tiles: %s. Parts: hover, groups, search, switches, everyswitch, tour, links."):format(
+					word, table.concat(keys, ", "))
 			end
 		end
 		local asked = {}
@@ -538,8 +544,7 @@ function ns.ShelfTest(list)
 	-- Start in CineMode off, so it doesn't come in by itself. Put back.
 	ns.db.fadeUI = false
 	if ns.RestartTimers then ns.RestartTimers() end
-	ns.Print(("Shelf test: %s, stand still, hands off (type it again to stop)"):format(
-		only and "just what you named" or "about 4 minutes"))
+	Log(("%s, stand still, hands off"):format(only and "just what you named" or "about 4 minutes"))
 	local closedH
 	local steps = {}
 	steps[#steps + 1] = function(Next)
@@ -1032,5 +1037,59 @@ function ns.ShelfTest(list)
 		Next()
 		Finish(false)
 	end
-	Steps(steps)
+	return steps
 end
+
+local built -- (step 1's list, for step 2)
+
+ns.TestKit.Define({
+	name = "shelf",
+	key = "shelfTest",
+	title = "Shelf test",
+	about = "the welcome window's See all shelf: size, hover, groups, search, every tile, switches, tour, links",
+	needs = "Out of a fight, standing still (the camera tiles end when you move)",
+	cineMode = true, -- (Start in CineMode off for the run, not the CineMode key: see above)
+	files = { "Profiles/Welcome.lua", "Profiles/ShowMe.lua", "Style/StyleDemos.lua" },
+	setup = function(r)
+		kit = r
+		r:Keep("fadeUI", ns.db.fadeUI == true)
+	end,
+	putBack = function(extra)
+		if run then
+			Finish(true)
+			kit = nil
+			return "the tiles stopped, your level and its settings back"
+		end
+		kit = nil
+		if extra.fadeUI ~= nil and extra.fadeUI ~= "<nil>" and ns.db.fadeUI ~= extra.fadeUI then
+			ns.db.fadeUI = extra.fadeUI
+			if ns.RestartTimers then ns.RestartTimers() end
+			return "Start in CineMode back to " .. tostring(extra.fadeUI)
+		end
+		return "nothing left to put back"
+	end,
+	steps = {
+		{ key = "open", title = "the welcome window opened", handsOff = true, run = function(r)
+			kit = r
+			-- (Words: tile keys and parts; numbers are the kit's steps.)
+			local words = {}
+			for word in (r.arg or ""):gmatch("%S+") do
+				if not word:match("^%d+$") and word ~= "full" then words[#words + 1] = word end
+			end
+			local why
+			built, why = Build(#words > 0 and table.concat(words, " ") or nil)
+			if not built then return r:Fail("not started: " .. tostring(why)) end
+			local parts = 0
+			for _, part in ipairs(built) do if part then parts = parts + 1 end end
+			r:Pass(("%d parts lined up"):format(parts))
+		end },
+		{ key = "shelf", title = "every part in turn: stand still, hands off", handsOff = true, run = function(r)
+			kit = r
+			if not (built and run) then return r:Skip("step 1 didn't open the shelf") end
+			local list = built
+			built = nil
+			Steps(r, list)
+			if run then Finish(false) end
+		end },
+	},
+})

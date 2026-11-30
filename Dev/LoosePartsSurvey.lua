@@ -9,6 +9,11 @@
 -- their own (they fade by it) and our own detached parts (DetachWhileFading).
 -- Secret answers are counted apart, never compared, and per frame (which
 -- frames a walk can't see into). Dev copy only.
+--
+-- A kit test (Dev/TestKit.lua), hands off, one step:
+--   1 survey  the walk, each part to the main log ("loose" lines) and to the
+--             kit's log (CinematicDB.looseTestLog), the summary in chat and
+--             the log; PASS when the walk ran (the parts found are facts).
 local _, ns = ...
 
 local MAX_DEPTH = 6
@@ -114,10 +119,15 @@ local function Top(counts, few)
 	return table.concat(names, ", "), #list
 end
 
-function ns.LoosePartsSurvey()
+local function Survey(r)
+	-- (Each line in the main log, as before, and in the kit's.)
+	local function Log(text)
+		ns.Log("loose", text)
+		r:Log(text)
+	end
 	local parts, skipped, ms = ns.SurveyLooseParts()
 	local byDepth, byFrame, frames = {}, {}, 0
-	ns.Log("loose", ("survey: client %s, game %s, CineMode %s, combat %s, %d managed frames, walk %.2f ms"):format(
+	Log(("survey: client %s, game %s, CineMode %s, combat %s, %d managed frames, walk %.2f ms"):format(
 		ns.isRetail and "retail" or "Forever/Classic", tostring(select(4, GetBuildInfo())), tostring(ns.IsCineModeOn and ns.IsCineModeOn()),
 		tostring(InCombatLockdown()), #(ns.managed or {}), ms))
 	for _, found in ipairs(parts) do
@@ -128,7 +138,7 @@ function ns.LoosePartsSurvey()
 		byFrame[key] = (byFrame[key] or 0) + 1
 		local okW, w = pcall(part.GetWidth, part)
 		local okH, h = pcall(part.GetHeight, part)
-		ns.Log("loose", ("%s [%s, frame alpha %s] depth %d: %s (%s) alpha %s shown %s visible %s %sx%s%s"):format(
+		Log(("%s [%s, frame alpha %s] depth %d: %s (%s) alpha %s shown %s visible %s %sx%s%s"):format(
 			key, tostring(entry.group), Number(entry.frame:GetAlpha()), found.depth, Label(part),
 			part.GetObjectType and part:GetObjectType() or "?", Number(part:GetAlpha()), Bool(part:IsShown()),
 			Bool(part.IsVisible and part:IsVisible()), okW and Number(w) or "?", okH and Number(h) or "?", Draws(part)))
@@ -142,13 +152,29 @@ function ns.LoosePartsSurvey()
 	local summary = ("loose parts: %d under %d frames (%s); skipped %d with a row, %d ours, %d secret, %d forbidden; "
 		.. "walk %.2f ms"):format(#parts, frames, #depths > 0 and table.concat(depths, ", ") or "none",
 		skipped.managed, skipped.own, skipped.secret, skipped.forbidden, ms)
-	-- (ns.Print logs it too: printed only, or the report has it twice.)
-	ns.Print(summary)
-	if most ~= "" then ns.Print("most: " .. most) end
-	-- (Parts a walk can't tell about: only a hook on SetIgnoreParentAlpha would catch them.)
-	if secretMost ~= "" then ns.Print(("secret answers under %d frames, most: %s"):format(secretFrames, secretMost)) end
-	for name, count in pairs(skipped.secretBy) do
-		ns.Log("loose", ("%s: %d parts answered secret"):format(name, count))
+	-- (ns.Print logs it too: printed only, or the main log has it twice; the
+	-- kit's log gets it once.)
+	local function Tell(text)
+		ns.Print(text)
+		r:Log(text)
 	end
-	ns.Print("Each part is in the log (/cine log, \"loose\" lines).")
+	Tell(summary)
+	if most ~= "" then Tell("most: " .. most) end
+	-- (Parts a walk can't tell about: only a hook on SetIgnoreParentAlpha would catch them.)
+	if secretMost ~= "" then Tell(("secret answers under %d frames, most: %s"):format(secretFrames, secretMost)) end
+	for name, count in pairs(skipped.secretBy) do
+		Log(("%s: %d parts answered secret"):format(name, count))
+	end
+	r:Pass(("the walk ran over %d managed frames: %d loose parts"):format(#(ns.managed or {}), #parts))
 end
+
+ns.TestKit.Define({
+	name = "loose",
+	key = "looseTest",
+	title = "Loose parts survey",
+	about = "the parts under faded frames that ignore their alpha (changes nothing)",
+	files = { "Frames.lua", "FadeDetached.lua" },
+	steps = {
+		{ key = "survey", title = "every managed frame walked", handsOff = true, run = Survey },
+	},
+})

@@ -11,22 +11,29 @@
 -- the UI went (frames under 0.1; the whole UI's: every one), each frame that
 -- went came back (over 0.9), the window stayed at about 0.3, and everything
 -- put back after (UIParent's alpha, the window's alpha, its parent's alpha
--- and its mouse). CineMode is switched off while it runs and back after
+-- and its mouse). Cinematic is switched off while it runs and back after
 -- (else the bars fade again after the demo, as CineMode has them); no
 -- settings changed. The mouse is left where it is: on the window, over the
 -- bars, it brought them up for the whole demo (fixed, Frames.lua).
--- Typed again while running: stops. Dev copy only (CinematicDev.toc).
+--
+-- A kit test (Dev/TestKit.lua), hands off:
+--   1 level  the demo with your level's fade
+--   2 whole  the demo with the whole UI's fade
+-- Its lines in the main log ("fadedemo") and the kit's
+-- (CinematicDB.fadedemoTestLog); Cinematic switched back on at the end (or
+-- at the next login after a cut-off run: the kit's putBack). Dev copy only.
 local _, ns = ...
 
-local RUNS = { "level", "whole" }
 local SAMPLE = 0.25
 local SHOT_AT = 3.5   -- seconds into a run: the hold
 local AFTER = 3       -- seconds watched after the demo ends
 local WATCH = { "PlayerFrame", "Minimap", "ChatFrame1", "ActionButton1", "MainMenuBar", "MainActionBar" }
 
-local run
-local ticker
-local function Log(text) ns.Log("fadedemo", text) end
+local current -- the kit run going (for Log)
+local function Log(text)
+	ns.Log("fadedemo", text)
+	if current then current:Log(text) end
+end
 local function Plain(value) return not (issecretvalue and issecretvalue(value)) end
 local function Num(value)
 	if type(value) ~= "number" then return tostring(value) end
@@ -81,11 +88,13 @@ local function Sample(part, t)
 	end
 end
 
-local Next
-local function Verdicts(part)
+local function Verdicts(r, part)
 	local window = _G.CinematicWelcome
-	local out = {}
-	local function Check(ok, what) out[#out + 1] = (ok and "PASS " or "FAIL ") .. what end
+	local function Check(ok, what)
+		Log(part.name .. " verdict: " .. (ok and "PASS " or "FAIL ") .. what)
+		r:Verdict(ok, part.name .. ": " .. what)
+	end
+	local function Note(text) Log(part.name .. " verdict: NOTE " .. text) end
 	Check(part.started, "the button started the demo")
 	-- (Each frame on its own: a level may keep one up in CineMode, the
 	-- Shoulder Cam level's minimap. The UI went: at least one frame did, and
@@ -100,12 +109,12 @@ local function Verdicts(part)
 		end
 	end
 	if #part.frames == 0 then
-		out[#out + 1] = "NOTE no watched frame was on screen to fade"
+		Note("no watched frame was on screen to fade")
 	elseif part.name == "whole" then
 		Check(#kept == 0, "every frame went" .. (#kept > 0 and ", not " .. table.concat(kept, ", ") or ""))
 	else
 		Check(#went > 0, "the UI went: " .. (#went > 0 and table.concat(went, ", ") or "nothing"))
-		if #kept > 0 then out[#out + 1] = "NOTE kept up by the level: " .. table.concat(kept, ", ") end
+		if #kept > 0 then Note("kept up by the level: " .. table.concat(kept, ", ")) end
 	end
 	Check(part.windowLow > 0.2 and part.windowHigh < 0.45,
 		("the window stayed faded, not gone (%s to %s)"):format(Num(part.windowLow), Num(part.windowHigh)))
@@ -115,47 +124,34 @@ local function Verdicts(part)
 		"the window's parent alpha put back")
 	Check(window and window:IsMouseEnabled(), "the window takes the mouse again")
 	Check(ns.fadeDemo == nil, "ns.fadeDemo cleared")
-	for _, line in ipairs(out) do Log(part.name .. " verdict: " .. line) end
-	return out
 end
 
-local function Finish(stopped)
-	if not run then return end
-	if ticker then ticker:Cancel() ticker = nil end
-	if ns.ShowMeRunning("fadeUI") then ns.StopShowMe() end
-	if run.enabled and not ns.db.enabled then ns.SetEnabled(true) end
-	local fails = 0
-	for _, part in ipairs(run.parts) do
-		for _, line in ipairs(part.verdicts or {}) do
-			if line:find("^FAIL") then fails = fails + 1 end
-		end
+-- One demo run: the button clicked, sampled till AFTER s past its end.
+local function Demo(r, name)
+	if InCombatLockdown() then
+		r:WaitFor("Paused till the fight ends (the demo needs it).",
+			{ handsOff = true, check = function() return not InCombatLockdown() end })
 	end
-	local summary = stopped and "stopped" or (fails == 0 and "all PASS" or ("%d FAIL"):format(fails))
-	Log("summary: " .. summary)
-	ns.Print("Fading UI demo test: " .. summary)
-	ns.PadTestBox(stopped and "Test stopped." or "Test done.", "/reload, then say: check log", 1, 0.82, 0)
-	C_Timer.After(20, function() if not run then ns.PadTestBoxHide() end end)
-	run = nil
-end
-
-local function Start(name)
+	-- (Its window, open: the first run opens it; a run of step 2 alone too.)
+	if not (_G.CinematicWelcome and _G.CinematicWelcome:IsShown()) then
+		ns.ShowWelcome()
+		r:Sleep(1)
+	end
 	local window = _G.CinematicWelcome
 	local button = window and FindButton(window, 0)
 	local part = { name = name, frames = Watched(), low = {}, last = {}, windowLow = 1, windowHigh = 0,
 		uiAlpha = UIParent:GetAlpha(), windowAlpha = window and window:GetAlpha(),
 		ignored = window and window.IsIgnoringParentAlpha and window:IsIgnoringParentAlpha() }
-	run.parts[#run.parts + 1] = part
 	Log(("%s start: profile chosen %s, active %s, frame pages on %s, tag \"%s\", blocked %s, watching %s"):format(name,
 		tostring(ns.ProfileChosen()), tostring(ns.ActiveProfile()), tostring(ns.AnyFramePageOn and ns.AnyFramePageOn()),
 		tostring(button and button.tag and button.tag:GetText()), tostring((ns.ShowMeBlocked("fadeUI", true))), -- (nothing returned when it can run: one value)
 		#part.frames > 0 and table.concat(part.frames, ", ") or "none"))
 	if not button then
 		Log(name .. ": no Fading UI button in the welcome window")
-		part.verdicts = { "FAIL no Fading UI button in the welcome window" }
-		return Next()
+		return r:Fail(name .. ": no Fading UI button in the welcome window")
 	end
-	ns.TestPrompt(("Fading UI demo, run %d of %d (%s): hands off, watch the UI fade, hold and come back."):format(
-		#run.parts, #RUNS, name == "level" and "your level's fade" or "the whole UI"), 6)
+	r:Prompt(("Fading UI demo (%s): hands off, watch the UI fade, hold and come back."):format(
+		name == "level" and "your level's fade" or "the whole UI"), nil, 10, nil, true)
 	-- (The whole UI's: the demo told nothing's looked after, as before a pick, just while it starts.)
 	local real = ns.AnyFramePageOn
 	if name == "whole" then ns.AnyFramePageOn = function() return false end end
@@ -164,49 +160,63 @@ local function Start(name)
 	if not ok then Log(name .. " click error: " .. tostring(err)) end
 	part.started = ns.ShowMeRunning("fadeUI")
 	local began, ended, shot = GetTime(), nil, false
-	ticker = C_Timer.NewTicker(SAMPLE, function()
+	while true do
 		local t = GetTime() - began
 		local okSample, why = pcall(Sample, part, t)
 		if not okSample then Log("sample error: " .. tostring(why)) end
 		if not shot and t >= SHOT_AT then
 			shot = true
-			pcall(Screenshot)
+			pcall(Screenshot) -- (in the hold: a paced r:Shot would wait past it)
 			Log(("%s screenshot at %s"):format(name, date("%H:%M:%S")))
 		end
 		if not ended and not ns.ShowMeRunning("fadeUI") then ended = GetTime() end
-		if ended and GetTime() - ended >= AFTER then
-			ticker:Cancel()
-			ticker = nil
-			part.verdicts = Verdicts(part)
-			Next()
-		end
-	end)
-end
-
-function Next()
-	if not run then return end
-	local name = RUNS[#run.parts + 1]
-	if not name then return Finish(false) end
-	C_Timer.After(1, function() if run then Start(name) end end)
-end
-
-function ns.FadeDemoTest()
-	-- (Never the Ctrl+C copy window over the game: the user's rule; its lines
-	-- are in chat and the log.)
-	ns.debugNoCopyWindow = true
-	if run then return Finish(true) end
-	if InCombatLockdown() then
-		ns.Print("Fading UI demo test: not in a fight.")
-		return
+		if ended and GetTime() - ended >= AFTER then break end
+		r:Sleep(SAMPLE)
 	end
-	-- (CineMode off for the test, the user's rule: the UI up as you play
-	-- without it, so the demo's fade and its coming back are its own. Put back.)
-	run = { parts = {}, enabled = ns.db.enabled and true or false }
-	Log(("start: client %s, UI scale %s, CineMode switched %s, mouseover %s"):format(tostring(ns.CLIENT),
-		Num(UIParent:GetEffectiveScale()), run.enabled and "on" or "off", tostring(ns.db.mouseover)))
-	ns.ShowWelcome()
-	if run.enabled then ns.SetEnabled(false) end
-	ns.Print("Fading UI demo test: two runs of about 10 seconds, hands off (type it again to stop)")
-	-- (the UI's time to come up from CineMode first)
-	C_Timer.After(2, Next)
+	Verdicts(r, part)
 end
+
+ns.TestKit.Define({
+	name = "fadedemo",
+	key = "fadedemoTest",
+	title = "Fading UI demo",
+	about = "the welcome window's Fading UI demo: the UI fades, the window stays at 0.3, all comes back",
+	needs = "Out of a fight",
+	files = { "Profiles/ShowMe.lua", "Frames.lua" },
+	setup = function(r)
+		current = r
+		-- (Never the Ctrl+C copy window over the game: the user's rule; its lines
+		-- are in chat and the log.)
+		ns.debugNoCopyWindow = true
+		local enabled = ns.db.enabled and true or false
+		Log(("start: client %s, UI scale %s, Cinematic switched %s, mouseover %s"):format(tostring(ns.CLIENT),
+			Num(UIParent:GetEffectiveScale()), enabled and "on" or "off", tostring(ns.db.mouseover)))
+		ns.ShowWelcome()
+		-- (Cinematic off for the test, the user's rule: the UI up as you play
+		-- without it, so the demo's fade and its coming back are its own. Put back.)
+		if enabled then
+			r:Keep("enabled", true)
+			ns.SetEnabled(false)
+		end
+		-- (the UI's time to come up from CineMode first)
+		r:Sleep(2)
+	end,
+	finish = function()
+		if ns.ShowMeRunning("fadeUI") then ns.StopShowMe() end
+		current = nil
+	end,
+	putBack = function(extra)
+		if extra.enabled == true and ns.db and not ns.db.enabled then
+			ns.SetEnabled(true)
+			return "Cinematic switched on again"
+		end
+		return "Cinematic as it was"
+	end,
+	steps = {
+		{ key = "level", title = "the demo, your level's fade", handsOff = true, run = function(r) Demo(r, "level") end },
+		{ key = "whole", title = "the demo, the whole UI's fade", handsOff = true, run = function(r)
+			r:Sleep(1)
+			Demo(r, "whole")
+		end },
+	},
+})

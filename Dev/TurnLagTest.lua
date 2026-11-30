@@ -1,7 +1,7 @@
 -- /cine debug turnlag: one run finding what makes turning the camera in a
 -- crowd laggy, Cinematic or the game. Hands off: the test turns the camera
 -- itself (MoveViewLeftStart at a set pace), so every turning step is the
--- same. Timed steps in the big test box (Frames.lua's ns.PadTestBox):
+-- same. A kit test (Dev/TestKit.lua), timed steps:
 --   1 CineMode on, camera still        (the calm baseline)
 --   2 CineMode on, turning slowly      (a turn in about 8 s)
 --   3 CineMode on, turning FAST        (about a turn a second: where it lags)
@@ -14,58 +14,32 @@
 -- 50 ms, Cinematic's ms a frame and all addons' (the game's profiler),
 -- memory made a second, nameplates added and taken away a second, and a
 -- screenshot. CineMode is put back as it was, the turning stopped, at the
--- end or if a /reload cuts it short. Into CinematicDB.turnLagLog. Dev copy
--- only (CinematicDev.toc).
+-- end or at the next login if a /reload cuts it short (the kit's putBack).
+-- A fight stops it. Into CinematicDB.turnLagLog. Dev copy only.
 local _, ns = ...
 
 local SETUP, WAIT = 10, 3 -- seconds: before the first step, settling at each step's start before measuring
 local SLOW, FAST = 0.25, 2  -- of the camera's yaw speed (180 a second): a turn in about 8 s, or 1 s
 
-local run -- { at, step, starts, notes, cine, turning }
+local turning -- (the pace the camera turns at now, or nil)
 
-local function Say(text)
-	local log = CinematicDB and CinematicDB.turnLagLog
-	if log then log[#log + 1] = ("%.1f %s"):format(run and GetTime() - run.at or 0, text) end
-end
-
+local function CineOn() return ns.lastCinematic and true or false end
 local function Turn(speed)
-	if speed and run.turning ~= speed then
-		if run.turning then pcall(MoveViewLeftStop) end
-		run.turning = speed
-		CinematicDB.turnLagTurning = true
+	if speed and turning ~= speed then
+		if turning then pcall(MoveViewLeftStop) end
+		turning = speed
 		pcall(MoveViewLeftStart, speed)
-	elseif not speed and run.turning then
-		run.turning = false
-		CinematicDB.turnLagTurning = nil
+	elseif not speed and turning then
+		turning = nil
 		pcall(MoveViewLeftStop)
 	end
 end
-local function CineMode(on)
-	if (ns.lastCinematic and true or false) == on then return end
-	if run.cine == nil then
-		run.cine = ns.lastCinematic and true or false
-		CinematicDB.turnLagCine = run.cine
-	end
+local function CineMode(r, on)
+	r:Keep("cineWas", CineOn())
+	if CineOn() == on then return end
 	if Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
 end
--- (Cut short by a /reload: the turning stops by itself; CineMode back.)
-local restorer = CreateFrame("Frame")
-restorer:RegisterEvent("PLAYER_ENTERING_WORLD")
-restorer:SetScript("OnEvent", function(self)
-	self:UnregisterAllEvents()
-	if CinematicDB and CinematicDB.turnLagTurning then
-		pcall(MoveViewLeftStop)
-		CinematicDB.turnLagTurning = nil
-	end
-	if CinematicDB and CinematicDB.turnLagCine ~= nil then
-		local want = CinematicDB.turnLagCine
-		CinematicDB.turnLagCine = nil
-		C_Timer.After(3, function()
-			if (ns.lastCinematic and true or false) ~= want and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
-		end)
-		ns.Print("turn lag test was cut short: CineMode is back as it was")
-	end
-end)
+local function Plates() return #(C_NamePlate and C_NamePlate.GetNamePlates() or {}) end
 
 -- Per frame while a step measures.
 local meter = CreateFrame("Frame")
@@ -106,142 +80,116 @@ local function Measure()
 end
 local function Result()
 	meter:Hide()
-	if not m or m.frames == 0 then return "nothing measured" end
+	if not m or m.frames == 0 then
+		m = nil
+		return "nothing measured"
+	end
 	local seconds = math.max(0.1, GetTime() - m.at)
 	local line = ("%d frames in %.1f s (%.0f fps): frame %.1f ms average, worst %.0f, over 33 ms %d, over 50 ms %d; "
 		.. "Cinematic %.2f ms a frame (worst %.1f), all addons %.2f; memory made %.0f KB a second; plates added %.1f, "
 		.. "removed %.1f a second, %d up now"):format(m.frames, seconds, m.frames / seconds, m.ms / m.frames, m.worst,
 		m.over33, m.over50, m.ourFrames > 0 and m.ours / m.ourFrames or -1, m.ourWorst,
 		m.ourFrames > 0 and m.all / m.ourFrames or -1, m.kbMade / seconds, m.added / seconds, m.removed / seconds,
-		#(C_NamePlate and C_NamePlate.GetNamePlates() or {}))
+		Plates())
 	m = nil
 	return line
 end
-local function Shot(what)
-	ns.PadTestBoxHide()
-	local ok = pcall(function() Screenshot() end)
-	return ("screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)")
+
+-- Stopped by a fight: a FAIL, and the run ends there.
+local function Fight(r)
+	if not InCombatLockdown() then return false end
+	r:Fail("a fight started: stopped")
+	ns.TestKit.Finish(r, false)
+	return true
 end
 
-local STEPS = {
-	{ key = "still-cine", seconds = 12, say = "%d/%d: CineMode ON, camera STILL. Hands off.",
-		act = function() CineMode(true) Turn(nil) end },
-	{ key = "slow-cine", seconds = 14, say = "%d/%d: CineMode ON, the test turns the camera SLOWLY. Hands off.",
-		act = function() CineMode(true) Turn(SLOW) end },
-	{ key = "fast-cine", seconds = 14, say = "%d/%d: CineMode ON, the test turns the camera FAST. Hands off.",
-		act = function() CineMode(true) Turn(FAST) end },
-	{ key = "fast-off", seconds = 14, say = "%d/%d: CineMode OFF, the test turns the camera FAST. Hands off.",
-		act = function() CineMode(false) Turn(FAST) end },
-	{ key = "fast-cine-detail", seconds = 19, detail = true,
-		say = "%d/%d: CineMode ON, turning FAST, with the detailed CPU recording. Hands off.",
-		act = function() CineMode(true) Turn(FAST) end },
+-- One timed step: CineMode and the turning as it says, settle, measure, a
+-- shot halfway, the figures logged at its end.
+local function Step(spec)
+	return function(r)
+		if Fight(r) then return end
+		local ok, err = pcall(spec.act, r)
+		r:Log(("CineMode %s, plates up %d%s"):format(tostring(ns.lastCinematic), Plates(),
+			ok and "" or (" error: " .. tostring(err))))
+		r:Sleep(WAIT)
+		if Fight(r) then return end
+		Measure()
+		if spec.detail and ns.StartProfile then
+			local profiling = ns.StartProfile(spec.seconds - WAIT - 1, true, true)
+			if profiling then r:Keep("profiling", true) end
+			r:Log("detailed recording " .. (profiling and "started" or "couldn't start (one running?)"))
+		end
+		r:Sleep(spec.seconds / 2 - WAIT)
+		r:Shot(spec.key)
+		r:Sleep(math.max(0, spec.seconds / 2 - 2.7)) -- (the shot's own pauses counted)
+		if Fight(r) then return end
+		r:Log("figures: " .. Result())
+	end
+end
+
+-- (Each step's words are its say, on the box as it starts, with its length.)
+local SPECS = {
+	{ key = "still-cine", seconds = 12, act = function(r) CineMode(r, true) Turn(nil) end },
+	{ key = "slow-cine", seconds = 14, act = function(r) CineMode(r, true) Turn(SLOW) end },
+	{ key = "fast-cine", seconds = 14, act = function(r) CineMode(r, true) Turn(FAST) end },
+	{ key = "fast-off", seconds = 14, act = function(r) CineMode(r, false) Turn(FAST) end },
+	{ key = "fast-cine-detail", seconds = 19, detail = true, act = function(r) CineMode(r, true) Turn(FAST) end },
 }
 
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	meter:Hide()
-	m = nil
-	Turn(nil)
-	if run.cine ~= nil then CineMode(run.cine) end
-	CinematicDB.turnLagCine = nil
-	if ns.IsProfiling and ns.IsProfiling() and run.profiling then ns.StopProfile() end
-	for i, step in ipairs(STEPS) do
-		local note = run.notes[step.key]
-		Say(("verdict %d %s: %s"):format(i, step.key, note and note.found or "not run"))
-	end
-	run = nil
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped.", "", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Tick()
-	local now = GetTime() - run.at
-	if InCombatLockdown() then
-		Say("stopped: a fight started")
-		Finish(false)
-		return
-	end
-	if now < SETUP then
-		ns.PadTestBox("Stand in the BUSIEST spot (lots of players), out of a fight. Then HANDS OFF the mouse and " ..
-			"keyboard: the test turns the camera and switches CineMode by itself.",
-			("Starts in %d"):format(math.ceil(SETUP - now)), 1, 0.82, 0)
-		return
-	end
-	local index
-	for i = #run.starts, 1, -1 do
-		if now >= run.starts[i] then index = i break end
-	end
-	if index > #STEPS then
-		local last = STEPS[run.step]
-		if last and run.notes[last.key] and not run.notes[last.key].found then
-			run.notes[last.key].found = Result()
-			Say("  " .. run.notes[last.key].found)
+ns.TestKit.Define({
+	name = "turnlag",
+	key = "turnLag",
+	title = "Turn lag",
+	about = "what makes turning the camera in a crowd laggy: CineMode on and off, still, slow and fast, hands off",
+	needs = "The busiest spot (lots of players), out of a fight",
+	cineMode = true, -- (it switches CineMode itself)
+	cvars = { "graphicsViewDistance" },
+	context = function()
+		return ("CineMode %s, Shoulder Cam %s, plates up %d, style theme %s"):format(tostring(ns.lastCinematic),
+			tostring(ns.db and ns.db.shoulderCam), Plates(), tostring(ns.db and ns.db.styleTheme))
+	end,
+	setup = function(r)
+		if InCombatLockdown() then return end -- (the first step stops it)
+		r:Prompt("Hands off the mouse and keyboard from now on: the test turns the camera and switches CineMode by"
+			.. " itself (in the busiest spot, lots of players).", ("Starts in %d s"):format(SETUP), SETUP, nil, true)
+		r:Sleep(SETUP)
+	end,
+	putBack = function(extra)
+		local said = {}
+		meter:Hide()
+		m = nil
+		if turning then said[#said + 1] = "turning stopped" end
+		Turn(nil)
+		pcall(MoveViewLeftStop) -- (after a /reload: the turning stops by itself, made sure)
+		if extra.profiling and ns.IsProfiling and ns.IsProfiling() and ns.StopProfile then
+			ns.StopProfile()
+			said[#said + 1] = "detailed recording stopped"
 		end
-		Finish(true)
-		return
-	end
-	local step = STEPS[index]
-	local into = now - run.starts[index]
-	local note = run.notes[step.key]
-	if index ~= run.step then
-		-- (The step before: its figures.)
-		local before = STEPS[run.step]
-		if before and run.notes[before.key] and not run.notes[before.key].found then
-			run.notes[before.key].found = Result()
-			Say("  " .. run.notes[before.key].found)
+		local was = extra.cineWas
+		if was ~= nil and was ~= "<nil>" then
+			local function Back()
+				if CineOn() ~= was and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+			end
+			-- (At the login after a cut-off run: once CineMode has settled.)
+			if ns.TestKit.Running() then Back() else C_Timer.After(3, Back) end
+			said[#said + 1] = "CineMode " .. (was and "on" or "off") .. " as it was"
 		end
-		run.step = index
-		note = {}
-		run.notes[step.key] = note
-		local ok, err = pcall(step.act)
-		Say(("--- step %d: %s (CineMode %s, plates up %d)%s ---"):format(index, step.key, tostring(ns.lastCinematic),
-			#(C_NamePlate and C_NamePlate.GetNamePlates() or {}), ok and "" or (" error: " .. tostring(err))))
-	end
-	if not note.measuring and into >= WAIT then
-		note.measuring = true
-		Measure()
-		if step.detail and ns.StartProfile then
-			run.profiling = ns.StartProfile(step.seconds - WAIT - 1, true, true)
-			Say("  detailed recording " .. (run.profiling and "started" or "couldn't start (one running?)"))
-		end
-	end
-	if not note.shot and into >= step.seconds / 2 then
-		note.shot = true
-		Say("  " .. Shot(("step %d %s"):format(index, step.key)))
-		return -- (the box stays hidden for the screenshot)
-	end
-	ns.PadTestBox(step.say:format(index, #STEPS), into < WAIT and "GET READY"
-		or ("RECORDING: %d sec left"):format(math.ceil(step.seconds - into)), into < WAIT and 1 or 0.3,
-		into < WAIT and 0.82 or 1, into < WAIT and 0 or 0.3)
-end
-
-function ns.TurnLagTest()
-	if run then
-		Finish(false)
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("turn lag test: not in a fight")
-		return
-	end
-	CinematicDB.turnLagLog = {}
-	run = { at = GetTime(), step = 0, notes = {}, starts = {} }
-	local at = SETUP
-	for i, step in ipairs(STEPS) do
-		run.starts[i] = at
-		at = at + step.seconds
-	end
-	run.starts[#STEPS + 1] = at
-	Say(("start: %s (game %s), CineMode %s, Shoulder Cam %s, plates up %d, view distance %s, style theme %s"):format(
-		ns.isRetail and "retail" or "classic", tostring((select(4, GetBuildInfo()))), tostring(ns.lastCinematic),
-		tostring(ns.db and ns.db.shoulderCam), #(C_NamePlate and C_NamePlate.GetNamePlates() or {}),
-		tostring(GetCVar and GetCVar("graphicsViewDistance")), tostring(ns.db and ns.db.styleTheme)))
-	run.ticker = C_Timer.NewTicker(0.25, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
-		end
-	end)
-	ns.Print(("turn lag test: %d sec, hands off, follow the box (type it again to stop)"):format(math.floor(at)))
-end
+		return #said > 0 and table.concat(said, ", ") or "nothing to put back"
+	end,
+	steps = {
+		{ key = "still-cine", title = "CineMode on, camera still", say = "CineMode ON, camera STILL. Hands off.",
+			seconds = 12, handsOff = true, run = Step(SPECS[1]) },
+		{ key = "slow-cine", title = "CineMode on, turning slowly",
+			say = "CineMode ON, the test turns the camera SLOWLY. Hands off.", seconds = 14, handsOff = true,
+			run = Step(SPECS[2]) },
+		{ key = "fast-cine", title = "CineMode on, turning fast",
+			say = "CineMode ON, the test turns the camera FAST. Hands off.", seconds = 14, handsOff = true,
+			run = Step(SPECS[3]) },
+		{ key = "fast-off", title = "CineMode off, turning fast",
+			say = "CineMode OFF, the test turns the camera FAST. Hands off.", seconds = 14, handsOff = true,
+			run = Step(SPECS[4]) },
+		{ key = "fast-cine-detail", title = "CineMode on, turning fast, detailed CPU recording",
+			say = "CineMode ON, turning FAST, with the detailed CPU recording. Hands off.", seconds = 19,
+			handsOff = true, run = Step(SPECS[5]) },
+	},
+})

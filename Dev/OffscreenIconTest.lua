@@ -3,15 +3,18 @@
 -- readable, found by /cine debug offscreen on Forever, 2026-11-20) tells a
 -- plate pinned to the screen's edge from one in view. That run saw it go on
 -- for 1 plate of 3 behind you, but couldn't prove the plate kept its unit.
--- One run, out of a fight, CineMode off (it waits for that, then turns Show
--- Offscreen on for the run and puts yours back, a /reload too):
+-- A kit test (Dev/TestKit.lua): out of a fight, CineMode off (the kit's),
+-- Show Offscreen on for the run (yours put back at the end, or at the next
+-- login after a /reload). Steps:
 --   1 in front   3+ plates in front of you, stand still
 --   2 behind     turn around once (it waits, no time limit)
 --   3 back       turn back to face them again
+--   4 judge      per unit seen in all three steps, its icon in each
+--                (off/on/off is the match), and the verdict
 -- Every 0.25 s, each plate's icon, unit and (where readable) name and GUID:
--- every change is logged as it happens, a plate taking a new unit too. Then
--- per unit seen in all three steps, its icon in each (off/on/off is the
--- match), and a verdict. Into CinematicDB.offIconLog. Dev copy only.
+-- every change is logged as it happens, a plate taking a new unit too.
+-- Steps 1-3: settled 1.5 s, then 2 s of readings, then a screenshot. Into
+-- CinematicDB.offIconLog. Dev copy only.
 local _, ns = ...
 
 local SETTLE = 1.5 -- seconds still before a step's readings count
@@ -19,11 +22,8 @@ local SAMPLE = 2 -- seconds of readings per step
 local TURNED = 2.4 -- radians away from your first facing for step 2 (about 140 degrees)
 local BACK = 0.8 -- radians from your first facing for step 3 (about 45 degrees)
 
-local run
-local function Say(text)
-	local log = CinematicDB and CinematicDB.offIconLog
-	if log then log[#log + 1] = ("%.2f %s"):format(run and GetTime() - run.at or 0, text) end
-end
+local watch -- this run's: { r, ticker, plates, phase, sampling, steps, facing }
+
 local function Secret(value) return issecretvalue and issecretvalue(value) end
 local function Plain(fn, ...)
 	local ok, value = pcall(fn, ...)
@@ -32,25 +32,16 @@ local function Plain(fn, ...)
 	return value
 end
 
-local function PutBack()
-	local saved = CinematicDB and CinematicDB.offIconWas
-	if saved == nil or InCombatLockdown() then return end
-	pcall(SetCVar, "nameplateShowOffscreen", saved)
-	CinematicDB.offIconWas = nil
-end
-local restorer = CreateFrame("Frame")
-restorer:RegisterEvent("PLAYER_LOGIN")
-restorer:SetScript("OnEvent", function(self)
-	self:UnregisterAllEvents()
-	C_Timer.After(1, PutBack)
-end)
-
 local function Plates()
 	return C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}
 end
 local function Facing()
 	local facing = Plain(GetPlayerFacing)
 	return facing
+end
+local function FacingText()
+	local facing = Facing()
+	return tostring(facing and ("%.2f"):format(facing))
 end
 local function Angle(a, b)
 	local diff = math.abs(a - b) % (2 * math.pi)
@@ -82,36 +73,35 @@ local function ReadPlate(plate)
 	}
 end
 
-local function Box(text, sub) ns.PadTestBox(text, sub or "", 1, 0.82, 0) end
-
 -- Watches every plate each tick: logs changes, and while a step samples,
 -- counts each unit's icon states for that step.
 local function Watch()
+	local w = watch
 	local seen = {}
 	for _, plate in ipairs(Plates()) do
 		local now = ReadPlate(plate)
 		seen[plate] = true
-		local was = run.plates[plate]
+		local was = w.plates[plate]
 		if not was then
-			Say(("plate up: %s icon %s alpha %s [%s]"):format(now.label, now.icon, now.alpha, run.phase))
+			w.r:Log(("plate up: %s icon %s alpha %s [%s]"):format(now.label, now.icon, now.alpha, w.phase))
 		elseif was.who ~= now.who then
-			Say(("plate took a new unit: %s -> %s, icon %s [%s]"):format(was.label, now.label, now.icon, run.phase))
+			w.r:Log(("plate took a new unit: %s -> %s, icon %s [%s]"):format(was.label, now.label, now.icon, w.phase))
 		elseif was.icon ~= now.icon then
-			Say(("icon %s -> %s: %s alpha %s, facing %s [%s]"):format(was.icon, now.icon, now.label, now.alpha,
-				tostring(Facing() and ("%.2f"):format(Facing())), run.phase))
+			w.r:Log(("icon %s -> %s: %s alpha %s, facing %s [%s]"):format(was.icon, now.icon, now.label, now.alpha,
+				FacingText(), w.phase))
 		end
-		run.plates[plate] = now
-		if run.sampling then
-			local units = run.steps[run.phase]
+		w.plates[plate] = now
+		if w.sampling then
+			local units = w.steps[w.phase]
 			local entry = units[now.who] or { label = now.label, counts = {} }
 			entry.counts[now.icon] = (entry.counts[now.icon] or 0) + 1
 			units[now.who] = entry
 		end
 	end
-	for plate, was in pairs(run.plates) do
+	for plate, was in pairs(w.plates) do
 		if not seen[plate] then
-			Say(("plate gone: %s (icon was %s) [%s]"):format(was.label, was.icon, run.phase))
-			run.plates[plate] = nil
+			w.r:Log(("plate gone: %s (icon was %s) [%s]"):format(was.label, was.icon, w.phase))
+			w.plates[plate] = nil
 		end
 	end
 end
@@ -126,131 +116,112 @@ local function Main(entry)
 	return best
 end
 
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	PutBack()
-	if done then
-		Say("--- per unit, icon in front / behind / back again ---")
-		local match, stayedOff, wrongFront, other, units = 0, 0, 0, 0, 0
-		for who, entry in pairs(run.steps.front) do
-			local front, behind, again = Main(entry), Main(run.steps.behind[who]), Main(run.steps.again[who])
-			units = units + 1
-			local kind
-			if front == "off" and behind == "on" and again == "off" then
-				match, kind = match + 1, "MATCH"
-			elseif front == "on" or again == "on" then
-				wrongFront, kind = wrongFront + 1, "on while in view"
-			elseif front == "off" and behind == "off" and again == "off" then
-				stayedOff, kind = stayedOff + 1, "never on"
-			else
-				other, kind = other + 1, "other"
+local function Stop()
+	if watch and watch.ticker then watch.ticker:Cancel() end
+	watch = nil
+end
+
+-- A step: wait until ready() says so (and out of a fight), settle, sample,
+-- a screenshot.
+local function Phase(r, phase, n, prompt, ready)
+	if not watch then return r:Skip("the watch didn't start (step 1 left out?)") end
+	watch.phase, watch.phaseAt = phase, GetTime()
+	r:WaitFor(prompt, { check = function() return not InCombatLockdown() and ready() end })
+	if phase == "front" then watch.facing = Facing() end
+	r:Log(("--- step %d (%s): ready, facing %s, %d plates ---"):format(n, phase, FacingText(), #Plates()))
+	r:Prompt(("%d/3: hands off, reading plates."):format(n), "Stay still.", SETTLE + SAMPLE, nil, true)
+	r:Sleep(SETTLE)
+	watch.sampling = true
+	r:Sleep(SAMPLE)
+	watch.sampling = false
+	r:Shot(phase)
+end
+
+local function Turned(limit, away)
+	return function()
+		local now = Facing()
+		if not (now and watch.facing) then return GetTime() - watch.phaseAt >= 8 end
+		local angle = Angle(now, watch.facing)
+		if away then return angle >= limit end
+		return angle <= limit
+	end
+end
+
+ns.TestKit.Define({
+	name = "officon",
+	key = "offIcon",
+	title = "Offscreen icon",
+	about = "does the plate's own offscreen icon follow the turn (in front, behind, back)",
+	needs = "Out of a fight, 3 or more mobs or players with plates close by",
+	cvars = { "nameplateShowOffscreen" },
+	files = { "Effects.lua", "Plates/PlateParts.lua" },
+	finish = Stop,
+	putBack = function(extra)
+		local was = extra and extra.offscreen
+		if was == nil or was == "<nil>" then return "Show Offscreen left as it was" end
+		if InCombatLockdown() then return "Show Offscreen NOT put back: in a fight" end
+		pcall(SetCVar, "nameplateShowOffscreen", was)
+		return "Show Offscreen put back: " .. tostring(was)
+	end,
+	steps = {
+		{ key = "front", title = "plates in front of you", run = function(r)
+			local zoom = Plain(GetCameraZoom)
+			r:Log(("start: %s (game %s), Cinematic %s, CineMode %s, camera zoom %s"):format(ns.isRetail and "retail" or "classic",
+				tostring((select(4, GetBuildInfo()))), ns.Version and ns.Version() or "?", tostring(ns.lastCinematic),
+				type(zoom) == "number" and ("%.1f"):format(zoom) or "?"))
+			if InCombatLockdown() then
+				r:WaitFor("Leave the fight first.", { check = function() return not InCombatLockdown() end })
 			end
-			Say(("  %s: %s / %s / %s  %s"):format(entry.label, front, behind, again, kind))
-		end
-		local verdict
-		if units == 0 then
-			verdict = "NO DATA: no plates read in front of you"
-		elseif match > 0 and wrongFront == 0 then
-			verdict = ("PASS: the icon came on behind you and went off in front for %d of %d units"):format(match, units)
-		elseif wrongFront > 0 then
-			verdict = ("FAIL: the icon was on for %d units in view"):format(wrongFront)
-		else
-			verdict = ("FAIL: the icon never followed the turn (%d never on, %d other)"):format(stayedOff, other)
-		end
-		Say(("%d units: %d match, %d never on, %d on in view, %d other"):format(units, match, stayedOff, wrongFront, other))
-		Say("verdict: " .. verdict)
-		ns.Print("officon: " .. verdict)
-	end
-	Say(done and "done" or "stopped early")
-	run = nil
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped.", "", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
-end
-
--- A step: wait until ready() says so (asking with prompt), settle, sample,
--- then go on to the next.
-local STEPS = {
-	front = { n = 1, next = "behind", prompt = "1/3: Stand where 3 or more mobs or players with plates are IN FRONT of you, close by. Stay still.",
-		ready = function() return #Plates() >= 3 end },
-	behind = { n = 2, next = "again", prompt = "2/3: TURN AROUND once so those plates are BEHIND you. Then stay still.",
-		ready = function()
-			local now = Facing()
-			return now and run.facing and Angle(now, run.facing) >= TURNED or not (now and run.facing) and GetTime() - run.phaseAt >= 8
+			r:Keep("offscreen", GetCVar("nameplateShowOffscreen"))
+			local was = GetCVar("nameplateShowOffscreen")
+			pcall(SetCVar, "nameplateShowOffscreen", "1")
+			r:Log(("Show Offscreen was %s, now %s"):format(tostring(was), tostring(GetCVar("nameplateShowOffscreen"))))
+			Stop()
+			watch = { r = r, plates = {}, phase = "front", phaseAt = GetTime(),
+				steps = { front = {}, behind = {}, again = {} } }
+			watch.ticker = C_Timer.NewTicker(0.25, function()
+				if not watch then return end
+				local ok, err = pcall(Watch)
+				if not ok then r:Log("watch error: " .. tostring(err)) end
+			end)
+			Phase(r, "front", 1, "Stand where 3 or more mobs or players with plates are IN FRONT of you, close by. Stay still.",
+				function() return #Plates() >= 3 end)
 		end },
-	again = { n = 3, next = nil, prompt = "3/3: TURN BACK to face them again. Then stay still.",
-		ready = function()
-			local now = Facing()
-			return now and run.facing and Angle(now, run.facing) <= BACK or not (now and run.facing) and GetTime() - run.phaseAt >= 8
+		{ key = "behind", title = "turned around", run = function(r)
+			Phase(r, "behind", 2, "TURN AROUND once so those plates are BEHIND you. Then stay still.", Turned(TURNED, true))
 		end },
-}
-
-local function Tick()
-	if InCombatLockdown() then
-		Box("Leave the fight first.", "WAITING FOR YOU")
-		return
-	end
-	if run.phase == "cine" then
-		-- (CineMode holds Show Offscreen itself: off first, then ours for the run.)
-		if ns.lastCinematic then
-			Box("Turn CineMode OFF for this test.", "WAITING FOR YOU")
-			return
-		end
-		CinematicDB.offIconWas = GetCVar("nameplateShowOffscreen")
-		pcall(SetCVar, "nameplateShowOffscreen", "1")
-		Say(("Show Offscreen was %s, now %s"):format(tostring(CinematicDB.offIconWas),
-			tostring(GetCVar("nameplateShowOffscreen"))))
-		run.phase, run.phaseAt, run.readyAt = "front", GetTime(), nil
-		return
-	end
-	Watch()
-	local step = STEPS[run.phase]
-	if not run.readyAt then
-		if not step.ready() then
-			Box(step.prompt, "WAITING FOR YOU")
-			return
-		end
-		run.readyAt = GetTime()
-		if run.phase == "front" then run.facing = Facing() end
-		Say(("--- step %d (%s): ready, facing %s, %d plates ---"):format(step.n, run.phase,
-			tostring(Facing() and ("%.2f"):format(Facing())), #Plates()))
-	end
-	local into = GetTime() - run.readyAt
-	run.sampling = into >= SETTLE
-	if into < SETTLE + SAMPLE then
-		Box(("%d/3: HANDS OFF: reading plates."):format(step.n))
-		return
-	end
-	run.sampling = false
-	pcall(Screenshot)
-	if not step.next then
-		Finish(true)
-		return
-	end
-	run.phase, run.phaseAt, run.readyAt = step.next, GetTime(), nil
-end
-
-function ns.OffscreenIconTest()
-	if run then
-		Finish(false)
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("officon: not in a fight")
-		return
-	end
-	CinematicDB.offIconLog = {}
-	run = { at = GetTime(), phase = "cine", phaseAt = GetTime(), plates = {},
-		steps = { front = {}, behind = {}, again = {} } }
-	local zoom = Plain(GetCameraZoom)
-	Say(("start: %s (game %s), Cinematic %s, CineMode %s, camera zoom %s"):format(ns.isRetail and "retail" or "classic",
-		tostring((select(4, GetBuildInfo()))), ns.Version and ns.Version() or "?", tostring(ns.lastCinematic),
-		zoom and ("%.1f"):format(zoom) or "?"))
-	run.ticker = C_Timer.NewTicker(0.25, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
-		end
-	end)
-	ns.Print("officon: follow the box (type it again to stop)")
-end
+		{ key = "again", title = "turned back", run = function(r)
+			Phase(r, "again", 3, "TURN BACK to face them again. Then stay still.", Turned(BACK, false))
+		end },
+		{ key = "judge", title = "per unit, in front / behind / back again", run = function(r)
+			if not watch then return r:Skip("no readings (step 1 left out?)") end
+			local steps = watch.steps
+			Stop()
+			local match, stayedOff, wrongFront, other, units = 0, 0, 0, 0, 0
+			for who, entry in pairs(steps.front) do
+				local front, behind, again = Main(entry), Main(steps.behind[who]), Main(steps.again[who])
+				units = units + 1
+				local kind
+				if front == "off" and behind == "on" and again == "off" then
+					match, kind = match + 1, "MATCH"
+				elseif front == "on" or again == "on" then
+					wrongFront, kind = wrongFront + 1, "on while in view"
+				elseif front == "off" and behind == "off" and again == "off" then
+					stayedOff, kind = stayedOff + 1, "never on"
+				else
+					other, kind = other + 1, "other"
+				end
+				r:Log(("  %s: %s / %s / %s  %s"):format(entry.label, front, behind, again, kind))
+			end
+			r:Log(("%d units: %d match, %d never on, %d on in view, %d other"):format(units, match, stayedOff, wrongFront, other))
+			if units == 0 then return r:Skip("NO DATA: no plates read in front of you") end
+			if match > 0 and wrongFront == 0 then
+				r:Pass(("the icon came on behind you and went off in front for %d of %d units"):format(match, units))
+			elseif wrongFront > 0 then
+				r:Fail(("the icon was on for %d units in view"):format(wrongFront))
+			else
+				r:Fail(("the icon never followed the turn (%d never on, %d other)"):format(stayedOff, other))
+			end
+		end },
+	},
+})

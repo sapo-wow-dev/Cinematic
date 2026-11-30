@@ -1,11 +1,12 @@
 -- Rule check test (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/rulecheck.lua < /dev/null
--- /cine debug rulecheck (Dev/RuleCheckTest.lua, dev copy) on a stand-in game:
--- the panel read and shot, the plate walk (bgTexture first, errors counted),
--- the camera trials (view saved, blend style 1 and 0, put back), a fight with
--- secret and plain UNIT_COMBAT amounts and UNIT_AURA, the three fight probes
--- each with a blocked action put down to it, then the reload step: blocked
--- (logged, DONE) and, in a second run, reloaded (the next login logs it).
+-- /cine debug rulecheck (Dev/RuleCheckTest.lua, dev copy, a kit test) on a
+-- stand-in game with pretend time: the panel read and shot, the plate walk
+-- (bgTexture first, errors counted), the camera trials (view saved, blend
+-- style 1 and 2, put back), a fight with secret and plain UNIT_COMBAT amounts
+-- and UNIT_AURA, the three fight probes each with a blocked action put down
+-- to it, then the reload step: blocked (logged, DONE) and, in a second run,
+-- reloaded (the kit picks up at step 6 after the login and logs it).
 -- CineMode, enemy plates and blend style put back; typed again mid-run, it
 -- stops cleanly. Says PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 212
@@ -35,10 +36,12 @@ local function Advance(seconds)
 	local stop = now + seconds
 	while now < stop - 1e-9 do
 		now = now + 0.01
-		for _, t in ipairs(tickers) do
-			if not t.cancelled and now >= t.next then
+		for i = #tickers, 1, -1 do
+			local t = tickers[i]
+			if t.cancelled then table.remove(tickers, i)
+			elseif now >= t.next then
 				t.next = t.next + t.every
-				t.fn()
+				t.fn(t)
 			end
 		end
 		local due = {}
@@ -69,7 +72,6 @@ local shots = 0
 Screenshot = function() shots = shots + 1 end
 CheckInteractDistance = function() return SECRET end
 SetUIVisibility = function() if combat then wow.Fire("ADDON_ACTION_BLOCKED", "CinematicDev", "SetUIVisibility()") end end
-local reloaded
 ReloadUI = function() wow.Fire("ADDON_ACTION_BLOCKED", "CinematicDev", "UNKNOWN()") end
 
 -- A plate: bgTexture's point reads, the plate's own errors.
@@ -92,10 +94,7 @@ plate.UnitFrame = unitFrame
 local plates = {}
 C_NamePlate = { GetNamePlates = function() return plates end, GetNamePlateForUnit = function() return plates[1] end }
 
-local box = ""
-ns.PadTestBox = function(text, sub) box = tostring(text) .. " / " .. tostring(sub) end
-ns.PadTestBoxHide = function() end
-ns.TestPrompt = function() end
+ns.PadTestBox, ns.PadTestBoxHide = function() end, function() end
 local cine = true
 ns.IsCineModeOn = function() return cine end
 _G.Cinematic_ToggleCineMode = function() cine = not cine end
@@ -106,17 +105,22 @@ local function Has(text)
 	for _, line in ipairs(Log()) do if line:find(text, 1, true) then return line end end
 end
 local function Fire(event, ...) wow.Fire(event, ...) end
+-- /cine debug rulecheck: the kit's run, also while Slash.lua's old branch is there.
+local function Slash()
+	local started, Start = false, ns.TestKit.Start
+	ns.TestKit.Start = function(...) started = true return Start(...) end
+	ns.HandleSlash("debug rulecheck")
+	if not started then ns.TestKitRun("rulecheck") end
+	ns.TestKit.Start = Start
+end
 
 CinematicDB = CinematicDB or {}
-Check("the command is on ns", type(ns.RuleCheckTest) == "function")
-local realTest, called = ns.RuleCheckTest, nil
-ns.RuleCheckTest = function() called = true end
-ns.HandleSlash("debug rulecheck")
-Check("/cine debug rulecheck starts the test", called == true)
-ns.RuleCheckTest = realTest
+Check("a kit test", ns.TestKit.Has("rulecheck") ~= nil and ns.TestKit.Has("rulecheck").key == "ruleCheck")
+Check("the old start function is gone", ns.RuleCheckTest == nil)
 
 -- 1. A whole run, reload blocked.
-ns.RuleCheckTest()
+Slash()
+Advance(0.3)
 Check("start logged", Has("start: forever") ~= nil, Log()[1])
 Check("CineMode off for the run", cine == false)
 Check("enemy plates held on", cvars.nameplateShowEnemies == "1")
@@ -124,23 +128,23 @@ Check("panel: color alpha read", Has("color alpha: A text alpha") ~= nil)
 Check("panel: zero height read", Has("zero height: frame") ~= nil, Has("zero"))
 Check("panel: cyrillic fonts read", Has("cyrillic: E (text, then font object)") ~= nil)
 Check("panel: blank font read", Has("blank font: SetFont returned") ~= nil)
-Advance(2)
-Check("panel screenshot", Has("screenshot (panel)") ~= nil)
-Check("step 2 waits for a plate", box:find("nameplate shows", 1, true) ~= nil, box)
+Advance(5)
+Check("panel screenshot", Has("screenshot panel") ~= nil)
+Check("step 2 waits for a plate", Has("asked: Stand where an enemy's nameplate shows") ~= nil)
 plates[1] = plate
-Advance(0.3)
+Advance(0.5)
 Check("bgTexture point read first", Has("plate healthBar.bgTexture: point TOPLEFT") ~= nil)
 Check("plate errors counted", Has("plate: 4 pieces, 1 with a readable point, 3 errors") ~= nil,
 	Has("pieces,"))
-Check("camera step", box:find("camera moves by itself", 1, true) ~= nil, box)
-Advance(18)
+Check("camera step, hands off", Has("hands off: Stand still in the open") ~= nil)
+Advance(25)
 Check("view saved", views[4] ~= nil)
 Check("blend 1 trial shot", Has("screenshot (blend 1: 0.15 s after SetView)") ~= nil)
-Check("blend 0 trial shot", Has("screenshot (blend 2: 1.3 s after SetView)") ~= nil)
+Check("blend 2 trial shot", Has("screenshot (blend 2: 1.3 s after SetView)") ~= nil)
 Check("zoom sampled", Has("zoom after SetView, blend 1:") ~= nil)
 Check("blend style put back", cvars.cameraViewBlendStyle == "1", cvars.cameraViewBlendStyle)
 Check("view put back under blend 1 at the end", Has("view put back; blend style put back: 1") ~= nil)
-Check("fight step", box:find("Attack an enemy", 1, true) ~= nil, box)
+Check("fight step", Has("asked: Attack an enemy and keep fighting") ~= nil)
 combat = true
 Advance(0.3)
 Fire("UNIT_COMBAT", "target", "WOUND", "", SECRET, 1)
@@ -155,47 +159,54 @@ Check("SetUIVisibility blocked put down to it",
 	Has("probe SetUIVisibility(true): blocked actions ADDON_ACTION_BLOCKED SetUIVisibility()") ~= nil)
 Check("SoftTarget SetCVar blocked put down to it", Has("blocked actions ADDON_ACTION_BLOCKED SetCVar()") ~= nil)
 Check("fight plate walked", Has("fight plate: 4 pieces") ~= nil)
+Check("asks for more hits", Has("asked: Keep fighting") ~= nil)
 for _ = 1, 8 do Fire("UNIT_COMBAT", "target", "WOUND", "", SECRET, 1) end
-Advance(0.3)
-Check("waits for the fight to end", box:find("Finish it", 1, true) ~= nil, box)
+Advance(0.5)
+Check("waits for the fight to end", Has("asked: Done in the fight. Finish it.") ~= nil)
 combat = false
-Advance(0.3)
+Advance(0.5)
 Check("result: amounts", Has("RESULT forever.unit_combat.amount: 9 of 10 amounts secret") ~= nil,
 	Has("unit_combat.amount"))
 Check("result: auras", Has("RESULT forever.unit_aura.addedauras: added auras in fights: on you 1 secret, 1 plain; on others 1 secret, 0 plain") ~= nil,
 	Has("addedauras"))
 Check("result: soft cvar", Has("RESULT forever.probe.softcvar: ran true, blocked") ~= nil, Has("probe.softcvar"))
 Check("result: plate", Has("RESULT forever.plate.bgtexture-getpoint: out of fights bgTexture TOPLEFT") ~= nil)
-Check("CineMode back before the reload", cine == true)
-Check("plates put back", cvars.nameplateShowEnemies == "0")
-Advance(6)
+Check("plates put back before the reload", cvars.nameplateShowEnemies == "0")
+Advance(8)
 Check("reload blocked result", Has("RESULT forever.reloadui.addon-code: ReloadUI from addon code did not reload;"
 	.. " blocked ADDON_ACTION_BLOCKED UNKNOWN()") ~= nil, Has("reloadui"))
-Check("done box", box:find("Rule check DONE", 1, true) ~= nil, box)
-Check("no pending reload", CinematicDB.ruleCheckReload == nil)
+local done = Has("DONE: ")
+Check("DONE, no FAIL (the blocked actions on purpose)", done and done:find(" 0 fail", 1, true) ~= nil, done)
+Check("step 6: no reload to log", Has("no reload went through") ~= nil)
+Check("no pending reload, nothing to pick up", CinematicDB.ruleCheckReload == nil and CinematicDB.ruleCheckResume == nil)
+Check("CineMode back", cine == true)
 Check("screenshots taken", shots >= 8, shots)
-Check("no errors logged", not Has("error:") and not Has("panel error"), Has("error"))
+-- (The fight's blocked actions on purpose are on the kit's step error lines: not these.)
+Check("no errors logged", not Has("event error") and not Has("panel error") and not Has("Lua error"),
+	Has("event error") or Has("panel error") or Has("Lua error"))
 Check("no timers left on", (function()
 	for _, t in ipairs(tickers) do if not t.cancelled then return false end end
 	return true
 end)())
 
--- 2. A reload that went through: the next login logs it.
-CinematicDB.ruleCheckLog = {}
+-- 2. A reload that went through: the kit picks up at step 6 after the login.
 CinematicDB.ruleCheckReload = { at = time() - 2, client = "retail" }
-reloaded = dofile("Tools/offline/load.lua")("retail", "CinematicDev.toc")
+CinematicDB.ruleCheckUndo = {}
+-- (As the kit's login does with the saved resume: step 6 picked up.)
+ns.TestKit.Start("rulecheck", "6", { steps = "6", pass = 0, fail = 0, skip = 0, verdicts = {} })
 Advance(4)
-Check("reload logged at the next login", Has("RESULT retail.reloadui.addon-code: ReloadUI() from addon code reloaded") ~= nil,
-	Log()[1])
+Check("reload logged after the login", Has("RESULT retail.reloadui.addon-code: ReloadUI() from addon code reloaded") ~= nil,
+	Log()[#Log()])
 Check("pending cleared", CinematicDB.ruleCheckReload == nil)
-Check("second load has the command", reloaded and type(reloaded.RuleCheckTest) == "function")
+Check("that run DONE", Has("DONE: ") ~= nil and not ns.TestKit.Running())
 
 -- 3. Typed again mid-run: stops and puts things back.
 cine, plates = true, {}
-ns.RuleCheckTest()
+Slash()
 Advance(2)
-ns.RuleCheckTest()
-Check("stopped early", Has("stopped early") ~= nil and box:find("stopped", 1, true) ~= nil, box)
+Slash()
+Advance(0.5)
+Check("stopped early", Has("STOPPED: ") ~= nil and not ns.TestKit.Running())
 Check("CineMode back after a stop", cine == true)
 Check("plates put back after a stop", cvars.nameplateShowEnemies == "0")
 

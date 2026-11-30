@@ -5,7 +5,8 @@
 -- alpha, one two levels down, one that follows it, a frame with a row of its
 -- own inside it (not walked into), our own detached part and a secret answer.
 -- It must find exactly the loose ones, count secret answers per frame, change
--- no alpha, and print its summary once.
+-- no alpha, and print its summary once; run as the kit test it is, DONE with
+-- its PASS and the summary in its kit log (looseTestLog).
 -- Says PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 212
 local function Alpha(frame, ignore)
@@ -41,7 +42,8 @@ local function Check(name, ok, detail)
 	if not ok then fails = fails + 1 end
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
-Check("the dev copy loaded the survey", type(ns.LoosePartsSurvey) == "function" and type(ns.SurveyLooseParts) == "function")
+Check("the dev copy loaded the survey, a kit test", ns.TestKit.Has("loose") ~= nil and type(ns.SurveyLooseParts) == "function")
+Check("the old start function is gone", ns.LoosePartsSurvey == nil)
 for _, w in ipairs(wow.warnings) do if w:find("LoosePartsSurvey") then Check("survey file loads", false, w) end end
 if type(ns.SurveyLooseParts) ~= "function" then os.exit(1) end
 
@@ -77,17 +79,30 @@ for key, object in pairs(made) do before[key] = object:GetAlpha() end
 local printed = {}
 local Print = ns.Print
 ns.Print = function(text) printed[#printed + 1] = text end
-ns.LoosePartsSurvey()
+ns.PadTestBox, ns.PadTestBoxHide = function() end, function() end
+-- (/cine debug loose: the kit's run, also while Slash.lua's old branch is there.)
+local started, Start = false, ns.TestKit.Start
+ns.TestKit.Start = function(...) started = true return Start(...) end
+ns.HandleSlash("debug loose")
+if not started then ns.TestKitRun("loose") end
+ns.TestKit.Start = Start
 ns.Print = Print
+local kitLog = CinematicDB.looseTestLog or {}
+local done
+for _, line in ipairs(kitLog) do if line:find("DONE: 1 pass, 0 fail", 1, true) then done = line end end
+Check("the kit run is DONE with its PASS", done ~= nil, kitLog[#kitLog])
+local inKit = false
+for _, line in ipairs(kitLog) do if line:find("loose parts: 4 under 2 frames", 1, true) then inKit = true end end
+Check("the summary in the kit's log", inKit)
 local changed = false
 for key, object in pairs(made) do if object:GetAlpha() ~= before[key] then changed = key end end
 Check("the survey changes no alpha", not changed, changed)
-Check("chat summary counts the parts", printed[1] and printed[1]:find("loose parts: 4 under 2 frames") ~= nil, printed[1])
-local summaries, secretLine = 0, nil
+local summaries, secretLine, summary = 0, nil, nil
 for _, line in ipairs(printed) do
-	if line:find("^loose parts:") then summaries = summaries + 1 end
+	if line:find("^loose parts:") then summaries, summary = summaries + 1, line end
 	if line:find("^secret answers under") then secretLine = line end
 end
+Check("chat summary counts the parts", summary and summary:find("loose parts: 4 under 2 frames") ~= nil, summary)
 Check("the summary printed once", summaries == 1, summaries)
 Check("chat says which frames had secret answers", secretLine and secretLine:find("under 1 frames, most: LooseTestBar 1", 1, true) ~= nil, secretLine)
 local logged = 0

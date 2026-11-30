@@ -19,3 +19,4 @@ Q1 FAIL -> fix the hold let-go (playerWins path). Q2 FAIL -> the caller line nam
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
 | 1 | 2026-11-29 | cvartrace untick (q6e32) | Q1, Q2, Q3 | Q4: no plate addon loaded; Q5: reload only |
+| 2 | 2026-11-29 | cvartrace, on the kit now (qfdbf) | fix check: 7 PASS 0 FAIL, errors +0; A (an other addon's write leaves your unticked options off) PASS after 1bfd22f; 3 options unticked (the rest were off already) | B not judged (no Enemies row ticked here); Q4, Q5 as before |

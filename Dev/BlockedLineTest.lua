@@ -1,6 +1,9 @@
--- /cine debug blockedline: proves the dev error box catches the yellow
--- "Interface action failed because of an AddOn" line, even with no
--- ADDON_ACTION_BLOCKED event (ErrorWindow.lua's hooks). Nothing to do but watch:
+-- Three kit tests (Dev/TestKit.lua) on the yellow "Interface action failed
+-- because of an AddOn" line and our settings window. Dev copy only.
+--
+-- /cine debug blockedline: proves the dev error box catches the line, even
+-- with no ADDON_ACTION_BLOCKED event (ErrorWindow.lua's hooks). Nothing to do
+-- but watch. A taint scan first (INFO, below), then:
 --   1 direct     calls the game's DisplayInterfaceActionBlockedMessage itself:
 --                one "blocked (no event)" entry, and no chat-line entry on top
 --                (the same line twice) (PASS/FAIL)
@@ -25,9 +28,49 @@
 --                settings window, game menu, panel list and gamepad UI, also
 --                once before step 1: Escape > Options in a fight blocked every
 --                settings line, so something read there is tainted (INFO)
--- Into CinematicDB.blockedLineTestLog, a verdict a step, a screenshot a step.
--- The yellow lines in chat during it are the test's. Run again to stop it.
--- Dev copy only.
+-- Steps 1, 2, 6 and 8 make blocked lines on purpose (not a FAIL of their
+-- own). Into CinematicDB.blockedLineTestLog, a screenshot a step. The yellow
+-- lines in chat during it are the test's.
+--
+-- /cine debug taintopen: which way of opening the settings leaves the
+-- window's lists written by us (the taint that blocks every settings line
+-- when Escape > Options opens it later in a fight). Each way gets a fresh
+-- /reload (its own step's Reload button), a scan before (clean wanted), the
+-- open, a scan after. "list" = fields in the left list (CategoryList), 0
+-- wanted. Two steps a way, the reload then the way (steps 2n-1 and 2n):
+--   1  2 game      you open it: Escape, then Options (the control)
+--   3  4 ours      ns.OpenOptions on two hub pages (Card Vision, then Chat:
+--                  the left-list fold runs), as the key, /cine and the
+--                  minimap do
+--   5  6 show      ShowUIPanel(SettingsPanel) from us, no page picked
+--   7  8 category  Settings.OpenToCategory from us (the old way)
+--   9 10 game+ours you open and close it first (the lists built by the game),
+--                  then ours as in ours: does our open taint lists the game
+--                  built
+--  11 12 fight     ours and closed, then you start a fight and open Escape >
+--                  Options in it: blocked lines counted, 0 wanted (PASS/FAIL)
+--                  (opento+fight passed 2026-11-20 and became
+--                  ns.PickSettingsCategory: our picks go through
+--                  Settings.OpenToCategory, so fight tests that now)
+-- No steps given: all six ways. "/cine debug taintopen 3 4 11 12": ours and
+-- fight only. Into CinematicDB.taintOpenTestLog, a screenshot a way, a
+-- summary at the end.
+--
+-- /cine debug fightopen: our settings opened in a REAL fight with the
+-- gamepad UI (2026-11-20: players want them in fights, so they open there
+-- again and the left list's blocked gamepad calls are kept out of the dev
+-- box). Each step waits for you, no time limit:
+--   1 open     you start a fight; the test opens the Card Vision page (an
+--              AddOns page). With the gamepad UI no page is picked in a
+--              fight (that moved the left list's set under our taint): window
+--              open, the pick waiting for the fight's end, dev box +0
+--              (PASS/FAIL); yellow chat lines, how many the box skipped (INFO)
+--   2 after    you end the fight, window left open: Card Vision comes up
+--              (PASS/FAIL); you close it: the quiet mark is off (PASS/FAIL);
+--              left list taint scan (INFO)
+--   3 next     you start a new fight and open Escape > Options yourself: 0
+--              blocked lines, in the box or in chat (PASS/FAIL; 1756 once)
+-- Into CinematicDB.fightOpenTestLog, a screenshot a step.
 local _, ns = ...
 
 local HOOK, CHAT = "blocked (no event)", "blocked (chat line only)"
@@ -35,15 +78,10 @@ local WAIT = 1.5 -- seconds
 local LINE = type(_G.INTERFACE_ACTION_BLOCKED) == "string" and _G.INTERFACE_ACTION_BLOCKED
 	or "Interface action failed because of an AddOn"
 
-local run
+local run -- the blockedline kit run going (its r)
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.blockedLineTestLog
-	if log then log[#log + 1] = ("%s %.1f %s"):format(date("%H:%M:%S"), run and GetTime() - run.at or 0, text) end
-end
-local function Shot(what)
-	local ok = pcall(function() Screenshot() end)
-	Say(("  screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
+	if run then run:Log(text) end
 end
 local function Counts()
 	return (ns.DevErrorCount(HOOK)), (ns.DevErrorCount(CHAT))
@@ -53,50 +91,20 @@ local function ChatLine()
 	local info = ChatTypeInfo and ChatTypeInfo.SYSTEM
 	frame:AddMessage(LINE, info and info.r or 1, info and info.g or 1, info and info.b or 0)
 end
-
-local function Finish(done)
-	if not run then return end
-	local this = run
-	run = nil
-	ns.chatRestoring = nil
-	local line = ("%s: %d pass, %d fail, %d info"):format(done and "done" or "stopped", this.pass, this.fail, this.info)
-	Say(line)
-	ns.TestPrompt(("Blocked line test %s. /reload, then say \"check log\"."):format(line), 12)
-end
-
 local function Verdict(ok, text)
-	if ok then run.pass = run.pass + 1 else run.fail = run.fail + 1 end
-	Say(("  verdict %s: %s"):format(ok and "PASS" or "FAIL", text))
+	if run then run:Verdict(ok, text) end
 end
 
 local function CloseSettings()
 	local window = _G.SettingsPanel
 	if window and window:IsShown() and HideUIPanel then pcall(HideUIPanel, window) end
 end
-
--- A step that opens our settings as our code does (ns.OpenOptions, page or
--- the main one): no blocked line wanted, and the page on screen (wantShown
--- given what ns.ShownOptionsPage says).
-local function OpenedStep(title, page, wantShown)
-	return { "settings opened by our code: " .. title, function()
-		CloseSettings()
-		local ok, err = pcall(ns.OpenOptions, page)
-		if not ok then Say("  OpenOptions error: " .. tostring(err)) end
-		return true
-	end, function(hook0, chat0, hook1, chat1)
-		local new = hook1 - hook0 + chat1 - chat0
-		if new > 0 then
-			local _, stack = ns.DevErrorCount(hook1 > hook0 and HOOK or CHAT)
-			if stack then Say("  stack:\n" .. stack) end
-		end
-		local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
-		Say(("  gamepad UI %s, GamePadEnable %s, page shown %q"):format(_G.SmartNavigation and "there" or "not there",
-			tostring(GetCVar and GetCVar("GamePadEnable")), tostring(shown)))
-		local pageOk = wantShown(shown) and true or false
-		Verdict(new == 0 and pageOk, ("blocked lines +%d (0 wanted), page %s"):format(new,
-			pageOk and "shown" or "NOT shown"))
-		CloseSettings()
-	end }
+local function PanelShown()
+	local panel = _G.SettingsPanel
+	return panel and panel:IsShown() and true or false
+end
+local function BlockedCount()
+	return (ns.DevErrorCount(HOOK)) + (ns.DevErrorCount(CHAT))
 end
 
 -- Which game values an addon wrote (issecurevariable: who tainted each field),
@@ -178,6 +186,33 @@ local function TaintScan(label, showMax, sayTo)
 end
 ns.SettingsTaintScan = TaintScan -- (FavLinesTest.lua: the left list's share before and after)
 
+-- /cine debug blockedline ---------------------------------------------------
+
+-- A step that opens our settings as our code does (ns.OpenOptions, page or
+-- the main one): no blocked line wanted, and the page on screen (wantShown
+-- given what ns.ShownOptionsPage says).
+local function OpenedStep(title, page, wantShown)
+	return { "settings opened by our code: " .. title, function()
+		CloseSettings()
+		local ok, err = pcall(ns.OpenOptions, page)
+		if not ok then Say("  OpenOptions error: " .. tostring(err)) end
+		return true
+	end, function(hook0, chat0, hook1, chat1)
+		local new = hook1 - hook0 + chat1 - chat0
+		if new > 0 then
+			local _, stack = ns.DevErrorCount(hook1 > hook0 and HOOK or CHAT)
+			if stack then Say("  stack:\n" .. stack) end
+		end
+		local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
+		Say(("  gamepad UI %s, GamePadEnable %s, page shown %q"):format(_G.SmartNavigation and "there" or "not there",
+			tostring(GetCVar and GetCVar("GamePadEnable")), tostring(shown)))
+		local pageOk = wantShown(shown) and true or false
+		Verdict(new == 0 and pageOk, ("blocked lines +%d (0 wanted), page %s"):format(new,
+			pageOk and "shown" or "NOT shown"))
+		CloseSettings()
+	end }
+end
+
 -- Each step: a title, what it does, and its check (given the counts before).
 local STEPS = {
 	{ "the game's blocked-line function called, 12 calls deep", function()
@@ -231,7 +266,6 @@ local STEPS = {
 		return true
 	end, function(hook0, chat0, hook1, chat1)
 		local new = hook1 - hook0 + chat1 - chat0
-		run.info = run.info + 1
 		Say(("  verdict INFO: the old way blocked %d time(s) now (it blocks only while the gamepad cursor is in no focus group)"):format(new))
 		CloseSettings()
 	end },
@@ -266,23 +300,22 @@ local STEPS = {
 	-- (A blocked call from the gamepad UI's own file, faked with a chunk of
 	-- that name: kept out of the box only while the settings were opened in
 	-- a fight, and in the box again after.)
-	{ "the gamepad UI's blocked line, settings opened in a fight, then not", function()
+	{ "the gamepad UI's blocked line, settings opened in a fight, then not", function(r)
 		if not (ns.SettingsOpenedInFight and type(_G.DisplayInterfaceActionBlockedMessage) == "function") then return end
 		local chunk = loadstring("local f = ... f()", "@Interface/AddOns/Blizzard_GamepadSmartNavigation/SmartNavigation.lua")
-		run.muted0 = ns.quietSettingsBlocks
+		r.muted0 = ns.quietSettingsBlocks
 		ns.SettingsOpenedInFight(true)
 		pcall(chunk, _G.DisplayInterfaceActionBlockedMessage)
 		-- (the box adds the hook's entry a frame later: mark off after it)
-		C_Timer.After(0.5, function()
-			ns.SettingsOpenedInFight(false)
-			run.hookMid = (ns.DevErrorCount(HOOK))
-			pcall(chunk, _G.DisplayInterfaceActionBlockedMessage)
-		end)
+		r:Sleep(0.5)
+		ns.SettingsOpenedInFight(false)
+		r.hookMid = (ns.DevErrorCount(HOOK))
+		pcall(chunk, _G.DisplayInterfaceActionBlockedMessage)
 		return true
-	end, function(hook0, _, hook1)
-		local quiet = (run.hookMid or -1) - hook0
-		local after = hook1 - (run.hookMid or hook1)
-		local muted = ns.quietSettingsBlocks - (run.muted0 or 0)
+	end, function(hook0, _, hook1, _, r)
+		local quiet = (r.hookMid or -1) - hook0
+		local after = hook1 - (r.hookMid or hook1)
+		local muted = (ns.quietSettingsBlocks or 0) - (r.muted0 or 0)
 		Verdict(quiet == 0 and after == 1 and muted >= 1,
 			("marked: box +%d (0 wanted), skipped %d (1+ wanted); unmarked: box +%d (1 wanted)"):format(quiet, muted, after))
 	end },
@@ -290,193 +323,93 @@ local STEPS = {
 		CloseSettings()
 		return true
 	end, function()
-		run.info = run.info + 1
 		TaintScan("verdict INFO: after the steps")
 	end },
 }
 
-local function Step(index)
-	if not run then return end
-	local step = STEPS[index]
-	if not step then return Finish(true) end
-	Say(("--- %d of %d: %s ---"):format(index, #STEPS, step[1]))
-	ns.TestPrompt(("Blocked line test: %d of %d, %s. Just watch."):format(index, #STEPS, step[1]), WAIT)
-	local hook0, chat0 = Counts()
-	if not step[2]() then
-		Verdict(false, "DisplayInterfaceActionBlockedMessage missing on this client")
-		return Step(index + 1)
-	end
-	C_Timer.After(WAIT, function()
-		if not run then return end
-		local ok, err = pcall(function()
-			local hook1, chat1 = Counts()
-			Say(("  box: hook entries %d -> %d, chat-line entries %d -> %d"):format(hook0, hook1, chat0, chat1))
-			Shot(("step %d"):format(index))
-			step[3](hook0, chat0, hook1, chat1)
-		end)
-		if not ok then
-			Say("error: " .. tostring(err))
-			return Finish(false)
+-- A blockedline step as a kit step: its act, WAIT s, the box's counts, a
+-- shot, its check. (Step 8's act waits half a second inside, after its first
+-- count: hook0 is taken first.)
+local function BoxStep(step)
+	return function(r)
+		if r.cant then return r:Skip(r.cant) end
+		local hook0, chat0 = Counts()
+		if not step[2](r) then
+			return Verdict(false, "DisplayInterfaceActionBlockedMessage missing on this client")
 		end
-		Step(index + 1)
-	end)
+		r:Sleep(WAIT)
+		local hook1, chat1 = Counts()
+		Say(("  box: hook entries %d -> %d, chat-line entries %d -> %d"):format(hook0, hook1, chat0, chat1))
+		r:Shot(step[1])
+		step[3](hook0, chat0, hook1, chat1, r)
+	end
 end
 
-function ns.BlockedLineTest()
-	if run then
-		Finish(false)
-		return
-	end
-	if not (CinematicDB and ns.DevErrorCount) then
-		ns.Print("/cine debug blockedline: the dev error box isn't loaded.")
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("/cine debug blockedline: not in a fight (the settings can't open then).")
-		return
-	end
-	CinematicDB.blockedLineTestLog = {}
-	run = { at = GetTime(), pass = 0, fail = 0, info = 0 }
-	local hook, chat = Counts()
-	Say(("start: %s (game %s), box has %d hook and %d chat-line entries"):format(ns.isRetail and "retail" or "Forever",
-		tostring((select(4, GetBuildInfo()))), hook, chat))
-	-- (before any step opens the settings: what was already tainted this session)
-	run.info = run.info + 1
-	local ok, err = pcall(TaintScan, "verdict INFO: before the steps")
-	if not ok then Say("  taint scan error: " .. tostring(err)) end
-	C_Timer.After(0.2, function() Step(1) end)
-end
+ns.TestKit.Define({
+	name = "blockedline",
+	key = "blockedLineTest",
+	title = "Blocked line",
+	about = "the dev error box catches the yellow blocked line (no event too), and our settings open without one",
+	needs = "Out of a fight",
+	files = { "Dev/ErrorWindow.lua", "Options.lua" },
+	setup = function(r)
+		if not ns.DevErrorCount then
+			r.cant = "the dev error box isn't loaded"
+			return
+		end
+		if InCombatLockdown() then
+			r.cant = "in a fight: the settings can't open then; start it out of one"
+			return
+		end
+		run = r
+		local hook, chat = Counts()
+		Say(("start: %s (game %s), box has %d hook and %d chat-line entries"):format(ns.isRetail and "retail" or "Forever",
+			tostring((select(4, GetBuildInfo()))), hook, chat))
+		-- (before any step opens the settings: what was already tainted this session)
+		local ok, err = pcall(TaintScan, "verdict INFO: before the steps")
+		if not ok then Say("  taint scan error: " .. tostring(err)) end
+	end,
+	finish = function()
+		ns.chatRestoring = nil
+		ns.testFakeFight = nil
+		run = nil
+	end,
+	steps = {
+		{ key = "direct", title = STEPS[1][1], handsOff = true, blockedOk = true, run = BoxStep(STEPS[1]) },
+		{ key = "chat", title = STEPS[2][1], handsOff = true, blockedOk = true, run = BoxStep(STEPS[2]) },
+		{ key = "replay", title = STEPS[3][1], handsOff = true, run = BoxStep(STEPS[3]) },
+		{ key = "settings", title = STEPS[4][1], handsOff = true, run = BoxStep(STEPS[4]) },
+		{ key = "page", title = STEPS[5][1], handsOff = true, run = BoxStep(STEPS[5]) },
+		{ key = "control", title = STEPS[6][1], handsOff = true, blockedOk = true, run = BoxStep(STEPS[6]) },
+		{ key = "fight", title = STEPS[7][1], handsOff = true, run = BoxStep(STEPS[7]) },
+		{ key = "quiet", title = STEPS[8][1], handsOff = true, blockedOk = true, run = BoxStep(STEPS[8]) },
+		{ key = "scan", title = STEPS[9][1], handsOff = true, run = BoxStep(STEPS[9]) },
+	},
+})
 
--- /cine debug taintopen [ways]: which way of opening the settings leaves the
--- window's lists written by us (the taint that blocks every settings line when
--- Escape > Options opens it later in a fight). Each way gets a fresh /reload
--- (click the test's Reload button), a scan before (clean wanted), the open, a
--- scan after. "list" = fields in the left list (CategoryList), 0 wanted:
---   1 game      you open it: Escape, then Options (the control)
---   2 ours      ns.OpenOptions on two hub pages (Card Vision, then Chat: the
---               left-list fold runs), as the key, /cine and the minimap do
---   3 show      ShowUIPanel(SettingsPanel) from us, no page picked
---   4 category  Settings.OpenToCategory from us (the old way)
---   5 game+ours you open and close it first (the lists built by the game), then
---               ours as in 2: does our open taint lists the game built
---   6 fight     ours as in 2 and closed, then you start a fight and open
---               Escape > Options in it: blocked lines counted, 0 wanted (PASS/FAIL)
---               (7 opento+fight passed 2026-11-20 and became ns.PickSettingsCategory:
---               our picks go through Settings.OpenToCategory, so 6 tests that now)
--- No ways given: all six. "/cine debug taintopen 2 6": those only.
--- Into CinematicDB.taintOpenTestLog, a screenshot a way, a summary at the end.
--- Run again to stop it. Dev copy only.
+-- /cine debug taintopen -----------------------------------------------------
+
 local TAINT_WAYS = { "game", "ours", "show", "category", "game+ours", "fight" }
-local taintWait, taintReloadButton, WatchSummary
+local taint -- the taintopen kit run going (its r)
 
 local function TSay(text)
-	local log = CinematicDB and CinematicDB.taintOpenTestLog
-	if log then log[#log + 1] = ("%s %s"):format(date("%H:%M:%S"), text) end
+	if taint then taint:Log(text) end
 end
-local function TShot(what)
-	local ok = pcall(function() Screenshot() end)
-	TSay(("  screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
-end
-local function PanelShown()
-	local panel = _G.SettingsPanel
-	return panel and panel:IsShown() and true or false
-end
-local function BlockedCount()
-	return (ns.DevErrorCount(HOOK)) + (ns.DevErrorCount(CHAT))
-end
--- (polls until check() is true, no time limit: you take as long as you like)
-local function WaitFor(check, after)
-	local token = {}
-	taintWait = token
-	local function Poll()
-		if taintWait ~= token then return end
-		if check() then return after() end
-		C_Timer.After(0.25, Poll)
-	end
-	Poll()
+local function TaintClose()
+	if PanelShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, _G.SettingsPanel) end
 end
 
-local function TaintState() return CinematicDB and CinematicDB.taintOpenTest end
+-- What each way found, kept through its reload: [way number] = { before,
+-- after, list, game, gameList, blocked }.
+local function Results()
+	CinematicDB.taintOpenResults = CinematicDB.taintOpenResults or {}
+	return CinematicDB.taintOpenResults
+end
 
 -- A scan: its total, and the left list's share of it.
 local function Scan(label, show)
 	local total, groups = TaintScan(label, show, TSay)
 	return total or -1, groups and groups["SettingsPanel.CategoryList"] or 0
-end
-
-local function TaintStop(text)
-	local state = TaintState()
-	taintWait = nil
-	if not state then return end
-	CinematicDB.taintOpenTest = nil
-	TSay("summary (tainted fields: all / in the left list; before: clean wanted):")
-	for _, n in ipairs(state.picks) do
-		local r = state.results[n]
-		local line = r and ("before %d, after %d / list %d"):format(r.before or -1, r.after or -1, r.list or -1) or "not run"
-		if r and r.game then line = line .. (", after your open %d / list %d"):format(r.game, r.gameList or -1) end
-		if r and r.blocked then line = line .. (", blocked in the fight %d (0 wanted)"):format(r.blocked) end
-		TSay(("  %d %s: %s"):format(n, TAINT_WAYS[n], line))
-	end
-	TSay(("%s: %d pass, %d fail"):format(text, state.pass or 0, state.fail or 0))
-	ns.TestPrompt(("Taint open test %s. Say \"check log\"."):format(text), 12)
-end
-
-local function TaintClose()
-	if PanelShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, _G.SettingsPanel) end
-end
-
-local function TaintNext(state)
-	state.pos = state.pos + 1
-	if state.pos > #state.picks then return TaintStop("done") end
-	-- (ReloadUI from our code is blocked on Forever, a timer's or a click's
-	-- (2026-11-20, both in the log): a secure button running /reload as a macro.)
-	TSay("  waiting for the Reload button click")
-	ns.TestPrompt(("Taint open test: click Reload for way %d."):format(state.picks[state.pos]), 3600)
-	TaintClose()
-	if not taintReloadButton then
-		taintReloadButton = CreateFrame("Button", "CinematicTaintTestReload", UIParent,
-			"SecureActionButtonTemplate, UIPanelButtonTemplate")
-		taintReloadButton:SetFrameStrata("FULLSCREEN_DIALOG")
-		taintReloadButton:SetSize(220, 44)
-		taintReloadButton:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-		taintReloadButton:SetText("Reload")
-		taintReloadButton:SetAttribute("type", "macro")
-		taintReloadButton:SetAttribute("macrotext", "/reload")
-		-- (down or up as the game's own buttons, not both: two reloads)
-		taintReloadButton:RegisterForClicks(GetCVarBool("ActionButtonUseKeyDown") and "AnyDown" or "AnyUp")
-		taintReloadButton:SetScript("PreClick", function()
-			TSay("  Reload clicked")
-			TaintClose()
-		end)
-	end
-	taintReloadButton:Show()
-end
-
-local function TaintAfterOpen(state, n, way)
-	C_Timer.After(1.5, function()
-		if TaintState() ~= state then return end
-		TShot(way)
-		local r = state.results[n]
-		WatchSummary()
-		r.after, r.list = Scan(("way %d %s, after the open"):format(n, way), 15)
-		TaintClose()
-		TaintNext(state)
-	end)
-end
-
--- (ours: two hub pages, so the left list's fold has a group to open and one
--- to fold, as it does when you go about the settings)
-local function OurOpen(label, after)
-	local ok, err = pcall(label == "show" and function() ShowUIPanel(_G.SettingsPanel) end
-		or label == "category" and function() Settings.OpenToCategory(ns.settingsCategory:GetID()) end
-		or function() ns.OpenOptions("Card Vision") end)
-	if not ok then TSay("  open error: " .. tostring(err)) end
-	if label == "show" or label == "category" then return after() end
-	C_Timer.After(1, function()
-		local fine, why = pcall(ns.OpenOptions, "Chat")
-		if not fine then TSay("  open error: " .. tostring(why)) end
-		after()
-	end)
 end
 
 -- Who makes the left list again, and who picks pages: each call into the log
@@ -485,6 +418,7 @@ end
 -- with the quiet pick in; this says from where, instead of a guess.)
 local watchCounts = {}
 local function Watch(name, line)
+	if not taint then return end
 	watchCounts[name] = (watchCounts[name] or 0) + 1
 	local n = watchCounts[name]
 	if n > 6 then return end
@@ -521,156 +455,177 @@ local function WatchRebuilds()
 	end
 	TSay("  watch: hooked CreateCategories, SetCurrentCategory, SelectCategory, PickSettingsCategory")
 end
-function WatchSummary()
+local function WatchSummary()
 	local parts = {}
 	for name, n in pairs(watchCounts) do parts[#parts + 1] = ("%s %d"):format(name, n) end
 	table.sort(parts)
 	TSay("  calls this way: " .. (#parts > 0 and table.concat(parts, ", ") or "none"))
 end
 
-local function TaintRunWay()
-	local state = TaintState()
-	if not state then return end
-	local n = state.picks[state.pos]
-	local way = n and TAINT_WAYS[n]
-	if not way then return TaintStop("done") end
+-- (ours: two hub pages, so the left list's fold has a group to open and one
+-- to fold, as it does when you go about the settings)
+local function OurOpen(r, label)
+	local ok, err = pcall(label == "show" and function() ShowUIPanel(_G.SettingsPanel) end
+		or label == "category" and function() Settings.OpenToCategory(ns.settingsCategory:GetID()) end
+		or function() ns.OpenOptions("Card Vision") end)
+	if not ok then TSay("  open error: " .. tostring(err)) end
+	if label == "show" or label == "category" then return end
+	r:Sleep(1)
+	local fine, why = pcall(ns.OpenOptions, "Chat")
+	if not fine then TSay("  open error: " .. tostring(why)) end
+end
+
+local function AfterOpen(r, n, way, res)
+	r:Sleep(1.5)
+	r:Shot(way)
+	WatchSummary()
+	res.after, res.list = Scan(("way %d %s, after the open"):format(n, way), 15)
+	TaintClose()
+end
+
+-- Way n's reload step: the settings closed, your click on Reload (a fresh
+-- window for the way, the step after).
+local function ReloadFor(n)
+	return function(r)
+		TaintClose()
+		r:WaitFor(("Click Reload for way %d (%s): a fresh window for it."):format(n, TAINT_WAYS[n]),
+			{ check = function() return false end, buttons = { { kind = "reload" } } })
+	end
+end
+
+-- A way's start, after its reload: the game settled, out of a fight, the
+-- scan before. Its results, or nil when it can't run.
+local function Begin(r, n)
+	local way = TAINT_WAYS[n]
+	if not (CinematicDB and ns.DevErrorCount) then return r:Skip("the dev error box isn't loaded") end
+	r:Sleep(2) -- (the game settled after the login)
 	if InCombatLockdown() then
 		TSay("  in a fight: waiting for its end")
-		return WaitFor(function() return not InCombatLockdown() end, TaintRunWay)
+		r:WaitFor("Paused till the fight ends.", { handsOff = true, check = function() return not InCombatLockdown() end })
 	end
-	TSay(("--- way %d %s (%d of %d this run; game %s, gamepad UI %s, GamePadEnable %s) ---"):format(n, way, state.pos,
-		#state.picks, tostring((select(4, GetBuildInfo()))), _G.SmartNavigation and "there" or "not there",
+	TSay(("--- way %d %s (game %s, gamepad UI %s, GamePadEnable %s) ---"):format(n, way,
+		tostring((select(4, GetBuildInfo()))), _G.SmartNavigation and "there" or "not there",
 		tostring(GetCVar and GetCVar("GamePadEnable"))))
 	TaintClose()
-	local r = {}
-	state.results[n] = r
-	r.before = Scan(("way %d %s, before"):format(n, way), 5)
+	local res = {}
+	Results()[n] = res
+	res.before = Scan(("way %d %s, before"):format(n, way), 5)
 	WatchRebuilds()
-	if way == "game" or way == "game+ours" then
-		ns.TestPrompt(("Taint open test, way %d: press Escape, then click Options."):format(n), 3600)
-		WaitFor(PanelShown, function()
-			ns.TestPrompt("Taint open test: got it, just watch.", 2)
-			if way == "game" then return TaintAfterOpen(state, n, way) end
-			C_Timer.After(1.5, function()
-				if TaintState() ~= state then return end
-				r.game, r.gameList = Scan(("way %d, after your open (game built it)"):format(n), 5)
-				ns.TestPrompt("Taint open test: now press Escape to close the settings.", 3600)
-				WaitFor(function() return not PanelShown() end, function()
-					ns.TestPrompt("Taint open test: got it, just watch.", 2)
-					C_Timer.After(1, function()
-						if TaintState() ~= state then return end
-						OurOpen("ours", function() TaintAfterOpen(state, n, way) end)
-					end)
-				end)
-			end)
-		end)
-	elseif way == "fight" then
-		ns.TestPrompt(("Taint open test, way %d: opening our settings. Just watch."):format(n), 3)
-		OurOpen("ours", function()
-			C_Timer.After(1.5, function()
-				if TaintState() ~= state then return end
-				WatchSummary()
-				r.after, r.list = Scan(("way %d, after our open"):format(n), 15)
-				TaintClose()
-				ns.TestPrompt("Taint open test: start a fight (attack a training dummy or any enemy). The test waits.", 3600)
-				WaitFor(InCombatLockdown, function()
-					local blocked0 = BlockedCount()
-					TSay(("  fight started, box has %d blocked entries"):format(blocked0))
-					watchCounts = {}
-					ns.TestPrompt("Taint open test: in the fight now press Escape, then click Options.", 3600)
-					WaitFor(PanelShown, function()
-						local fight = InCombatLockdown()
-						ns.TestPrompt("Taint open test: got it, keep fighting a moment.", 3)
-						C_Timer.After(3, function()
-							if TaintState() ~= state then return end
-							TShot("fight")
-							WatchSummary()
-							r.blocked = BlockedCount() - blocked0
-							if r.blocked > 0 then
-								local _, stack = ns.DevErrorCount(HOOK)
-								if stack then TSay("  newest blocked stack:\n" .. stack) end
-							end
-							local ok = r.blocked == 0 and fight
-							if ok then state.pass = (state.pass or 0) + 1 else state.fail = (state.fail or 0) + 1 end
-							TSay(("  verdict %s: Escape > Options in a fight: blocked lines +%d (0 wanted), opened %s"):format(
-								ok and "PASS" or "FAIL", r.blocked, fight and "in the fight" or "NOT in a fight"))
-							ns.TestPrompt("Taint open test: close the settings and end the fight. The test waits.", 3600)
-							WaitFor(function() return not InCombatLockdown() and not PanelShown() end, function()
-								TaintNext(state)
-							end)
-						end)
-					end)
-				end)
-			end)
-		end)
-	else
-		ns.TestPrompt(("Taint open test, way %d: %s. Just watch."):format(n, way), 3)
-		OurOpen(way, function() TaintAfterOpen(state, n, way) end)
+	return res
+end
+
+-- Ways 2-4: ours, show, category, opened by us; hands off.
+local function OurWay(n)
+	return function(r)
+		local res = Begin(r, n)
+		if not res then return end
+		local way = TAINT_WAYS[n]
+		r:Prompt(("Way %d: %s. Just watch: hands off."):format(n, way), nil, 3, nil, true)
+		OurOpen(r, way)
+		AfterOpen(r, n, way, res)
 	end
 end
 
-function ns.TaintOpenTest(words)
-	if TaintState() then return TaintStop("stopped") end
-	if not (CinematicDB and ns.DevErrorCount) then return end
-	if InCombatLockdown() then
-		ns.Print("/cine debug taintopen: not in a fight.")
-		return
+-- Ways 1 and 5: you open it (game), then for game+ours close it and ours.
+local function GameWay(n)
+	return function(r)
+		local res = Begin(r, n)
+		if not res then return end
+		local way = TAINT_WAYS[n]
+		r:WaitFor(("Way %d: press Escape, then click Options."):format(n), { check = PanelShown })
+		if way == "game" then return AfterOpen(r, n, way, res) end
+		r:Sleep(1.5)
+		res.game, res.gameList = Scan(("way %d, after your open (game built it)"):format(n), 5)
+		r:WaitFor("Now press Escape to close the settings.", { check = function() return not PanelShown() end })
+		r:Sleep(1)
+		OurOpen(r, "ours")
+		AfterOpen(r, n, way, res)
 	end
-	local picks = {}
-	for word in tostring(words or ""):gmatch("%d+") do
-		local n = tonumber(word)
-		if TAINT_WAYS[n] then picks[#picks + 1] = n end
-	end
-	if #picks == 0 then for n = 1, #TAINT_WAYS do picks[n] = n end end
-	CinematicDB.taintOpenTestLog = {}
-	-- (pos 0: the first way runs after the first reload, on a clean window)
-	CinematicDB.taintOpenTest = { pos = 0, picks = picks, results = {}, pass = 0, fail = 0 }
-	TSay("start: ways " .. table.concat(picks, " ") .. ", each after its own /reload")
-	TaintNext(CinematicDB.taintOpenTest)
 end
 
--- After each reload the test made: the next way, once the game has settled.
-local taintEvents = CreateFrame("Frame")
-taintEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
-taintEvents:SetScript("OnEvent", function(self)
-	self:UnregisterAllEvents()
-	local state = TaintState()
-	if not state or type(state.picks) ~= "table" then
-		if state then CinematicDB.taintOpenTest = nil end -- (an older run's)
-		return
+-- Way 6: ours and closed, then Escape > Options in a fight (PASS/FAIL).
+local function FightWay(n)
+	return function(r)
+		local res = Begin(r, n)
+		if not res then return end
+		r:Prompt(("Way %d: opening our settings. Just watch: hands off."):format(n), nil, 3, nil, true)
+		OurOpen(r, "ours")
+		r:Sleep(1.5)
+		WatchSummary()
+		res.after, res.list = Scan(("way %d, after our open"):format(n), 15)
+		TaintClose()
+		r:WaitFor("Start a fight (attack a training dummy or any enemy). The test waits.", { check = InCombatLockdown })
+		local blocked0 = BlockedCount()
+		TSay(("  fight started, box has %d blocked entries"):format(blocked0))
+		watchCounts = {}
+		r:WaitFor("In the fight now press Escape, then click Options.", { check = PanelShown })
+		local inFight = InCombatLockdown()
+		r:Prompt("Got it, keep fighting a moment.", nil, 3)
+		r:Sleep(3)
+		r:Shot("fight")
+		WatchSummary()
+		res.blocked = BlockedCount() - blocked0
+		if res.blocked > 0 then
+			local _, stack = ns.DevErrorCount(HOOK)
+			if stack then TSay("  newest blocked stack:\n" .. stack) end
+		end
+		r:Verdict(res.blocked == 0 and inFight, ("Escape > Options in a fight: blocked lines +%d (0 wanted), opened %s"):format(
+			res.blocked, inFight and "in the fight" or "NOT in a fight"))
+		r:WaitFor("Close the settings and end the fight. The test waits.",
+			{ check = function() return not InCombatLockdown() and not PanelShown() end })
 	end
-	if state.pos < 1 then state.pos = 1 end
-	C_Timer.After(4, TaintRunWay)
-end)
+end
 
--- /cine debug fightopen: our settings opened in a REAL fight with the gamepad
--- UI (2026-11-20: players want them in fights, so they open there again and
--- the left list's blocked gamepad calls are kept out of the dev box). One run,
--- the test says each step on screen and waits for it (no time limit):
---   1 open     you start a fight; the test opens the Card Vision page (an
---              AddOns page). With the gamepad UI no page is picked in a
---              fight (that moved the left list's set under our taint): window
---              open, the pick waiting for the fight's end, dev box +0
---              (PASS/FAIL); yellow chat lines, how many the box skipped (INFO)
---   2 after    you end the fight, window left open: Card Vision comes up
---              (PASS/FAIL); you close it: the quiet mark is off (PASS/FAIL);
---              left list taint scan (INFO)
---   3 next     you start a new fight and open Escape > Options yourself: 0
---              blocked lines, in the box or in chat (PASS/FAIL; 1756 once)
--- Into CinematicDB.fightOpenTestLog, a screenshot a step. Run again to stop.
--- Dev copy only.
-local fight, fightWait, fightHideHooked
+ns.TestKit.Define({
+	name = "taintopen",
+	key = "taintOpenTest",
+	title = "Taint open",
+	about = "which way of opening the settings taints its lists, one /reload a way (steps 2n-1, 2n: way n)",
+	needs = "Out of a fight; a training dummy or an enemy for the fight way",
+	files = { "Options.lua", "QoL/Reload.lua" },
+	setup = function(r) taint = r end,
+	finish = function()
+		-- The summary (tainted fields: all / in the left list; before: clean wanted).
+		local results = CinematicDB.taintOpenResults or {}
+		TSay("summary (tainted fields: all / in the left list; before: clean wanted):")
+		for n, way in ipairs(TAINT_WAYS) do
+			local res = results[n]
+			if res then
+				local line = ("before %d, after %d / list %d"):format(res.before or -1, res.after or -1, res.list or -1)
+				if res.game then line = line .. (", after your open %d / list %d"):format(res.game, res.gameList or -1) end
+				if res.blocked then line = line .. (", blocked in the fight %d (0 wanted)"):format(res.blocked) end
+				TSay(("  %d %s: %s"):format(n, way, line))
+			end
+		end
+		CinematicDB.taintOpenResults = nil
+		TaintClose()
+		taint = nil
+	end,
+	putBack = function()
+		CinematicDB.taintOpenResults = nil
+		return "the ways' results let go"
+	end,
+	steps = {
+		{ key = "reload1", title = "reload for way 1 (game)", run = ReloadFor(1) },
+		{ key = "game", title = "way 1: you open it (the control)", run = GameWay(1) },
+		{ key = "reload2", title = "reload for way 2 (ours)", run = ReloadFor(2) },
+		{ key = "ours", title = "way 2: ns.OpenOptions on two hub pages", handsOff = true, run = OurWay(2) },
+		{ key = "reload3", title = "reload for way 3 (show)", run = ReloadFor(3) },
+		{ key = "show", title = "way 3: ShowUIPanel from us", handsOff = true, run = OurWay(3) },
+		{ key = "reload4", title = "reload for way 4 (category)", run = ReloadFor(4) },
+		{ key = "category", title = "way 4: Settings.OpenToCategory from us", handsOff = true, run = OurWay(4) },
+		{ key = "reload5", title = "reload for way 5 (game+ours)", run = ReloadFor(5) },
+		{ key = "gameours", title = "way 5: you open and close it, then ours", run = GameWay(5) },
+		{ key = "reload6", title = "reload for way 6 (fight)", run = ReloadFor(6) },
+		{ key = "fight", title = "way 6: ours, then Escape > Options in a fight", run = FightWay(6) },
+	},
+})
+
+-- /cine debug fightopen -----------------------------------------------------
+
+local fight, fightHideHooked -- (fight: the fightopen kit run going, its r)
 local function FSay(text)
-	local log = CinematicDB and CinematicDB.fightOpenTestLog
-	if log then log[#log + 1] = ("%s %.1f %s"):format(date("%H:%M:%S"), fight and GetTime() - fight.at or 0, text) end
-end
-local function FShot(what)
-	local ok = pcall(function() Screenshot() end)
-	FSay(("  screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
-end
-local function FVerdict(ok, text)
-	if ok then fight.pass = fight.pass + 1 else fight.fail = fight.fail + 1 end
-	FSay(("  verdict %s: %s"):format(ok and "PASS" or "FAIL", text))
+	if fight then fight:Log(text) end
 end
 -- (yellow lines that reach chat while the test runs: what a player sees)
 local yellow, yellowHooked = 0, false
@@ -679,151 +634,68 @@ local function CountYellow(_, text)
 		yellow = yellow + 1
 	end
 end
-local function FWait(check, after)
-	local token = {}
-	fightWait = token
-	local function Poll()
-		if fightWait ~= token or not fight then return end
-		if check() then return after() end
-		C_Timer.After(0.25, Poll)
-	end
-	Poll()
-end
-local function FDone(text)
-	if not fight then return end
-	local this = fight
-	fight, fightWait = nil, nil
-	local line = ("%s: %d pass, %d fail"):format(text, this.pass, this.fail)
-	FSay(line)
-	ns.TestPrompt(("Fight open test %s. Say \"check log\"."):format(line), 12)
-end
 local function Counts3()
 	return BlockedCount(), yellow, ns.quietSettingsBlocks or 0
 end
-
-local function FightNext()
-	FSay("--- 3 of 3: a new fight, Escape > Options opened by you ---")
-	ns.TestPrompt("Fight open test: start ANOTHER fight. The test waits.", 3600)
-	FWait(InCombatLockdown, function()
-		local box0, yellow0 = Counts3()
-		ns.TestPrompt("Fight open test: in the fight press Escape, then click Options.", 3600)
-		FWait(PanelShown, function()
-			local inFight = InCombatLockdown()
-			ns.TestPrompt("Fight open test: got it, keep fighting a moment.", 3)
-			C_Timer.After(3, function()
-				if not fight then return end
-				FShot("step 3")
-				local box1, yellow1 = Counts3()
-				FSay(("  in a fight %s, quiet mark %s"):format(tostring(inFight), tostring(ns.settingsOpenedInFight)))
-				if box1 > box0 then
-					local _, stack = ns.DevErrorCount(HOOK)
-					if stack then FSay("  newest blocked stack:\n" .. stack) end
-				end
-				FVerdict(inFight and box1 == box0 and yellow1 == yellow0,
-					("Escape > Options in a new fight: dev box +%d, yellow chat lines +%d (0 and 0 wanted)"):format(
-						box1 - box0, yellow1 - yellow0))
-				ns.TestPrompt("Fight open test: close the settings and end the fight. The test waits.", 3600)
-				FWait(function() return not InCombatLockdown() and not PanelShown() end, function() FDone("done") end)
-			end)
-		end)
-	end)
+local function Ready(r)
+	if not (ns.DevErrorCount and ns.QuietSettingsBlock) then
+		r:Skip("the dev error box isn't loaded")
+		return false
+	end
+	return true
 end
 
-local function FAfterClosed()
-	ns.TestPrompt("Fight open test: press Escape to close the settings. The test waits.", 3600)
-	FWait(function() return not InCombatLockdown() and not PanelShown() end, function()
-		C_Timer.After(0.5, function()
-			if not fight then return end
-			FVerdict(not ns.settingsOpenedInFight, ("quiet mark after the fight: %s (off wanted)"):format(
-				ns.settingsOpenedInFight and "STILL ON" or "off"))
-			local ok, err = pcall(TaintScan, "verdict INFO: after the fight", 10, FSay)
-			if not ok then FSay("  taint scan error: " .. tostring(err)) end
-			FightNext()
-		end)
-	end)
-end
-
--- (Gamepad UI: our page is picked once the fight ends, if the window is still
--- open, the clean way, out of combat.)
-local function FightAfter()
-	FSay("--- 2 of 3: fight over, our page comes up, then settings closed ---")
-	ns.TestPrompt("Fight open test: end the fight, leave the settings open. The test waits.", 3600)
-	local openAtEnd
-	FWait(function()
-		openAtEnd = PanelShown()
-		return not InCombatLockdown()
-	end, function()
-		C_Timer.After(1.5, function()
-			if not fight then return end
-			FShot("step 2")
-			local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
-			local waits = ns.SettingsPickAfterFight and ns.SettingsPickAfterFight()
-			if not openAtEnd then
-				-- (Closed in the fight: nothing to pick, rightly; not this step's check.)
-				FSay(("  verdict SKIP: the window was closed before the fight ended, so no page to check (still waiting %s, false wanted)"):format(
-					tostring(waits)))
-			else
-				FVerdict(shown == "Card Vision" and not waits, ("after the fight: page %q (Card Vision wanted), still waiting %s"):format(
-					tostring(shown), tostring(waits)))
+ns.TestKit.Define({
+	name = "fightopen",
+	key = "fightOpenTest",
+	title = "Fight open",
+	about = "our settings opened in a real fight (gamepad UI), then Escape > Options in the next fight: 0 blocked lines",
+	needs = "A training dummy or an enemy to fight, twice; out of a fight at the start",
+	files = { "Options.lua", "Dev/ErrorWindow.lua" },
+	setup = function(r)
+		fight = r
+		if not yellowHooked then
+			yellowHooked = true
+			for i = 1, (NUM_CHAT_WINDOWS or 10) do
+				local frame = _G["ChatFrame" .. i]
+				if frame and frame.AddMessage then hooksecurefunc(frame, "AddMessage", CountYellow) end
 			end
-			FAfterClosed()
-		end)
-	end)
-end
-
-function ns.FightOpenTest()
-	if fight then return FDone("stopped") end
-	if not (CinematicDB and ns.DevErrorCount and ns.QuietSettingsBlock) then
-		ns.Print("/cine debug fightopen: the dev error box isn't loaded.")
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("/cine debug fightopen: start it out of a fight.")
-		return
-	end
-	if not yellowHooked then
-		yellowHooked = true
-		for i = 1, (NUM_CHAT_WINDOWS or 10) do
-			local frame = _G["ChatFrame" .. i]
-			if frame and frame.AddMessage then hooksecurefunc(frame, "AddMessage", CountYellow) end
 		end
-	end
-	CinematicDB.fightOpenTestLog = {}
-	fight = { at = GetTime(), pass = 0, fail = 0 }
-	-- (Who closes the window: twice it was gone by the fight's end with
-	-- nothing of ours closing it, 2026-11-22. Each hide logged with the fight
-	-- state and the stack; dev copy, this test only.)
-	local panel = _G.SettingsPanel
-	if panel and panel.HookScript and not fightHideHooked then
-		fightHideHooked = true
-		panel:HookScript("OnHide", function()
-			if not fight then return end
-			FSay(("  window hid: in a fight %s, lockdown %s, CineMode %s, stack:\n%s"):format(
-				tostring(UnitAffectingCombat and UnitAffectingCombat("player")), tostring(InCombatLockdown()),
-				tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(debugstack and debugstack(2, 14, 8))))
-		end)
-	end
-	if PanelShown() and HideUIPanel then pcall(HideUIPanel, _G.SettingsPanel) end
-	FSay(("start: %s (game %s), gamepad UI %s, GamePadEnable %s"):format(ns.isRetail and "retail" or "Forever",
-		tostring((select(4, GetBuildInfo()))), _G.SmartNavigation and "there" or "not there",
-		tostring(GetCVar and GetCVar("GamePadEnable"))))
-	pcall(TaintScan, "verdict INFO: before the fight", 5, FSay)
-	FSay("--- 1 of 3: our settings opened in a real fight ---")
-	ns.TestPrompt("Fight open test: start a fight (attack a training dummy or any enemy). The test waits.", 3600)
-	FWait(InCombatLockdown, function()
-		local box0, yellow0, quiet0 = Counts3()
-		ns.TestPrompt("Fight open test: in a fight, opening the settings. Just watch.", 3)
-		local ok, err = pcall(ns.OpenOptions, "Card Vision")
-		if not ok then FSay("  OpenOptions error: " .. tostring(err)) end
-		C_Timer.After(2, function()
-			if not fight then return end
-			FShot("step 1")
+		-- (Who closes the window: twice it was gone by the fight's end with
+		-- nothing of ours closing it, 2026-11-22. Each hide logged with the fight
+		-- state and the stack; dev copy, this test only.)
+		local panel = _G.SettingsPanel
+		if panel and panel.HookScript and not fightHideHooked then
+			fightHideHooked = true
+			panel:HookScript("OnHide", function()
+				if not fight then return end
+				FSay(("  window hid: in a fight %s, lockdown %s, CineMode %s, stack:\n%s"):format(
+					tostring(UnitAffectingCombat and UnitAffectingCombat("player")), tostring(InCombatLockdown()),
+					tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(debugstack and debugstack(2, 14, 8))))
+			end)
+		end
+		if PanelShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, _G.SettingsPanel) end
+		FSay(("start: %s (game %s), gamepad UI %s, GamePadEnable %s"):format(ns.isRetail and "retail" or "Forever",
+			tostring((select(4, GetBuildInfo()))), _G.SmartNavigation and "there" or "not there",
+			tostring(GetCVar and GetCVar("GamePadEnable"))))
+		pcall(TaintScan, "verdict INFO: before the fight", 5, FSay)
+	end,
+	finish = function() fight = nil end,
+	steps = {
+		{ key = "open", title = "our settings opened in a real fight", run = function(r)
+			if not Ready(r) then return end
+			r:WaitFor("Start a fight (attack a training dummy or any enemy). The test waits.", { check = InCombatLockdown })
+			local box0, yellow0, quiet0 = Counts3()
+			r:Prompt("In a fight, opening the settings. Just watch: hands off.", nil, 2, nil, true)
+			local ok, err = pcall(ns.OpenOptions, "Card Vision")
+			if not ok then FSay("  OpenOptions error: " .. tostring(err)) end
+			r:Sleep(2)
 			local box1, yellow1, quiet1 = Counts3()
 			local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
+			local open = PanelShown()
 			FSay(("  in a fight %s, page shown %q, quiet mark %s, waits for the fight's end %s"):format(
 				tostring(InCombatLockdown()), tostring(shown), tostring(ns.settingsOpenedInFight),
 				tostring(ns.OptionsOpenAfterFight and ns.OptionsOpenAfterFight())))
-			fight.info = true
 			FSay(("  verdict INFO: yellow chat lines +%d (what players see), skipped by the box %d"):format(
 				yellow1 - yellow0, quiet1 - quiet0))
 			if box1 > box0 then
@@ -834,10 +706,58 @@ function ns.FightOpenTest()
 			-- under our taint; the page waits for the fight's end. 2026-11-22.)
 			local waits, waitPage = false, nil
 			if ns.SettingsPickAfterFight then waits, waitPage = ns.SettingsPickAfterFight() end
-			FVerdict(PanelShown() and waits and waitPage == "Card Vision" and box1 == box0,
+			r:Verdict(open and waits and waitPage == "Card Vision" and box1 == box0,
 				("window %s (open wanted), page pick waits for the fight's end: %s (Card Vision wanted), dev box +%d (0 wanted)"):format(
-					PanelShown() and "open" or "closed", waits and tostring(waitPage) or "NO", box1 - box0))
-			FightAfter()
-		end)
-	end)
-end
+					open and "open" or "closed", waits and tostring(waitPage) or "NO", box1 - box0))
+			r:Shot("step 1") -- (no background: nothing of ours anchored to the game's window in a fight)
+		end },
+		{ key = "after", title = "fight over: our page comes up, then the settings closed", run = function(r)
+			if not Ready(r) then return end
+			local openAtEnd
+			r:WaitFor("End the fight, leave the settings open. The test waits.", { check = function()
+				openAtEnd = PanelShown()
+				return not InCombatLockdown()
+			end })
+			r:Sleep(1.5)
+			local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
+			local waits = ns.SettingsPickAfterFight and ns.SettingsPickAfterFight()
+			if not openAtEnd then
+				-- (Closed in the fight: nothing to pick, rightly; not this step's check.)
+				r:Skip(("the window was closed before the fight ended, so no page to check (still waiting %s, false wanted)"):format(
+					tostring(waits)))
+			else
+				r:Verdict(shown == "Card Vision" and not waits, ("after the fight: page %q (Card Vision wanted), still waiting %s"):format(
+					tostring(shown), tostring(waits)))
+			end
+			r:Shot("step 2")
+			r:WaitFor("Press Escape to close the settings. The test waits.",
+				{ check = function() return not InCombatLockdown() and not PanelShown() end })
+			r:Sleep(0.5)
+			r:Verdict(not ns.settingsOpenedInFight, ("quiet mark after the fight: %s (off wanted)"):format(
+				ns.settingsOpenedInFight and "STILL ON" or "off"))
+			local ok, err = pcall(TaintScan, "verdict INFO: after the fight", 10, FSay)
+			if not ok then FSay("  taint scan error: " .. tostring(err)) end
+		end },
+		{ key = "next", title = "a new fight, Escape > Options opened by you", run = function(r)
+			if not Ready(r) then return end
+			r:WaitFor("Start ANOTHER fight. The test waits.", { check = InCombatLockdown })
+			local box0, yellow0 = Counts3()
+			r:WaitFor("In the fight press Escape, then click Options.", { check = PanelShown })
+			local inFight = InCombatLockdown()
+			r:Prompt("Got it, keep fighting a moment.", nil, 3)
+			r:Sleep(3)
+			local box1, yellow1 = Counts3()
+			FSay(("  in a fight %s, quiet mark %s"):format(tostring(inFight), tostring(ns.settingsOpenedInFight)))
+			if box1 > box0 then
+				local _, stack = ns.DevErrorCount(HOOK)
+				if stack then FSay("  newest blocked stack:\n" .. stack) end
+			end
+			r:Verdict(inFight and box1 == box0 and yellow1 == yellow0,
+				("Escape > Options in a new fight: dev box +%d, yellow chat lines +%d (0 and 0 wanted)"):format(
+					box1 - box0, yellow1 - yellow0))
+			r:Shot("step 3")
+			r:WaitFor("Close the settings and end the fight. The test waits.",
+				{ check = function() return not InCombatLockdown() and not PanelShown() end })
+		end },
+	},
+})

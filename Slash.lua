@@ -553,54 +553,13 @@ local function HandleSlash(msg)
 		ns.DescribeLayouts()
 	elseif cmd == "debug" and arg == "layoutbase" then
 		ns.LayoutBaseTest()
-	elseif cmd == "debug" and arg == "followtest" then
-		-- (Dev copy: one run setting up the Follow HUD with each root and checking it, across two reloads, FollowHudTest.lua.)
-		if ns.FollowHudTest then ns.FollowHudTest() else ns.Print("/cine debug followtest is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "previewmatch" or arg:match("^previewmatch ")) then
-		-- (Dev copy: the Style previews next to the game's frames, compared, PreviewMatch.lua.)
-		if ns.PreviewMatch then ns.PreviewMatch(arg:match("^previewmatch%s*(.-)$")) else ns.Print("/cine debug previewmatch is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "loose" then
-		-- (Dev copy: the parts under faded frames that ignore their alpha, LoosePartsSurvey.lua.)
-		if ns.LoosePartsSurvey then ns.LoosePartsSurvey() else ns.Print("/cine debug loose is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "petplate" then
-		-- (Dev copy: your pet's plate read with CineMode on and off, PetPlateTest.lua.)
-		if ns.PetPlateTest then ns.PetPlateTest() else ns.Print("/cine debug petplate is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "templates" then
-		-- (Dev copy: which game templates the Style previews could be built from, TemplateProbe.lua.)
-		if ns.TemplateProbe then ns.TemplateProbe() else ns.Print("/cine debug templates is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "previewwatch" or arg == "previewwatch off") then
-		-- (Dev copy: records how the Style previews move, catching one over a page's rows, PreviewWatch.lua.)
-		if ns.PreviewWatch then ns.PreviewWatch(arg:match("off")) else ns.Print("/cine debug previewwatch is in the dev copy only.") end
 	elseif cmd == "prerelease" or (cmd == "debug" and (arg == "prerelease" or arg:find("^prerelease "))) then
 		-- (Dev copy: one run before a release, selftest + smoke checks + sweep, Dev/Prerelease.lua.)
 		if ns.Prerelease then ns.Prerelease(cmd == "prerelease" and arg or arg:match("^prerelease%s*(.*)$"))
 		else ns.Print("/cine prerelease is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "sweep" or arg:find("^sweep ")) then
-		-- (Dev copy: one run through every settings page and setting, Dev/Sweep.lua.)
-		if ns.SettingsSweep then ns.SettingsSweep(arg:match("^sweep%s*(.*)$"))
-		else ns.Print("/cine debug sweep is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "deathtest" then
-		-- (Dev copy: one run checking the Death Vision page, DeathVisionTest.lua.)
-		if ns.DeathVisionTest then ns.DeathVisionTest() else ns.Print("/cine debug deathtest is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "resettest" or arg == "resettest logout") then
-		-- (Dev copy: one run checking what a reset puts back, layouts and plate settings, ResetTest.lua.)
-		if ns.ResetTest then ns.ResetTest(arg:match("logout")) else ns.Print("/cine debug resettest is in the dev copy only.") end
 	elseif cmd == "debug" and (arg == "solo" or arg:find("^solo%s")) then
 		-- (Dev copy: only one addon with Cinematic, AddonTest.lua.)
 		if ns.SoloAddons then ns.SoloAddons(arg:match("^solo%s*(.-)%s*$")) else ns.Print("/cine debug solo is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^addontest") then
-		-- (Dev copy: one run testing our support for an addon, AddonTest.lua.)
-		if ns.AddonTest then ns.AddonTest(arg:match("^addontest%s*(.-)%s*$")) else ns.Print("/cine debug addontest is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "euicast" then
-		-- (Dev copy: one run recording EllesmereUI's cast bar while you cast, EuiCastTest.lua.)
-		if ns.EuiCastTest then ns.EuiCastTest() else ns.Print("/cine debug euicast is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "euiswing" then
-		-- (Dev copy: one run recording why EllesmereUI's swing timer stays hidden, EuiSwingTest.lua.)
-		if ns.EuiSwingTest then ns.EuiSwingTest() else ns.Print("/cine debug euiswing is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "euicd" or arg == "euicd bars") then
-		-- (Dev copy: one run recording why an icon goes missing from EllesmereUI's cooldown bar, or with
-		-- "bars" why a whole bar stays hidden in and out of CineMode, EuiCooldownTest.lua.)
-		if ns.EuiCooldownTest then ns.EuiCooldownTest(arg == "euicd bars") else ns.Print("/cine debug euicd is in the dev copy only.") end
 	elseif cmd == "debug" and (arg == "followhud" or arg:find("^followhud%s")) and ns.FollowHudDebug then
 		ns.FollowHudDebug(arg:match("^followhud%s+(%S+)"))
 	elseif cmd == "debug" and arg == "layoutexport" then
@@ -807,12 +766,6 @@ local function HandleSlash(msg)
 		ns.TeleportColorReel(arg:match("^colors%s*(.-)$"))
 	elseif cmd == "debug" and (arg == "gameedge" or arg:match("^gameedge ")) then
 		ns.ScoutGameEdges(arg:match("^gameedge%s*(.-)$"))
-	elseif cmd == "debug" and (arg == "portal" or arg:match("^portal ")) then
-		if ns.ScoutPortal then
-			ns.ScoutPortal(arg:match("^portal%s*(.-)$"))
-		else
-			ns.Print("/cine debug portal is in the dev copy only.")
-		end
 	elseif cmd == "debug" and arg == "stacks" then
 		if ns.CooldownStacksReport then ns.CooldownStacksReport() end
 	elseif cmd == "debug" and arg == "stacktest" then
@@ -823,21 +776,6 @@ local function HandleSlash(msg)
 		if ns.SleepBagReport then ns.SleepBagReport() end
 	elseif cmd == "debug" and (arg == "sleepbag test" or arg == "sleepbag test camp") then
 		if ns.SleepBagTest then ns.SleepBagTest(arg:match("camp$")) end
-	elseif cmd == "debug" and (arg == "screenfx" or arg:match("^screenfx ")) then
-		if ns.ScoutScreenEffects then
-			ns.ScoutScreenEffects(arg:match("^screenfx%s*(.-)$"))
-		else
-			ns.Print("/cine debug screenfx is in the dev copy only.")
-		end
-	elseif cmd == "debug" and (arg == "chatreveal" or arg:match("^chatreveal ")) then
-		if ns.ChatRevealTest then
-			ns.ChatRevealTest(arg:match("^chatreveal%s*(.-)$"))
-		else
-			ns.Print("/cine debug chatreveal is in the dev copy only.")
-		end
-	elseif cmd == "debug" and arg == "chattab" then
-		if ns.ChatTabTest then ns.ChatTabTest()
-		else ns.Print("/cine debug chattab is in the dev copy only.") end
 	elseif cmd == "debug" and arg == "heal" and ns.ReportHealForecast then
 		-- (In 3 seconds: time to start casting a heal on yourself.)
 		ns.Print("Measuring the heal bar in 3 seconds: start casting a heal on yourself.")
@@ -1503,7 +1441,9 @@ local function HandleSlash(msg)
 		local q = ns.GetQuestCamDebug()
 		ns.Print(("quest cam: %s, event camera %s; turned %.1f°, lowered %.1f°%s; your distance %s, zoomed to %s"):format(
 			q.active and "on" or (q.talking and "waiting") or "off", tostring(ns.db.eventQuestCamera), q.turned, q.lowered, q.handedOver and " (handed over to you)" or "", tostring(q.zoom), tostring(q.zoomedTo)))
-	elseif cmd == "debug" and arg == "shoulder" and ns.GetShoulderCamDebug then
+	elseif cmd == "debug" and arg:match("^shoulder$") and ns.GetShoulderCamDebug and not ns.TestKit then
+		-- (Player copy. The dev copy's kit test takes it: its help step shows
+		-- this state and the word list, Dev/ShoulderCamTest.lua.)
 		local d = ns.GetShoulderCamDebug()
 		ns.Print(("Shoulder Cam: setting %s, applied %s, %s, spot %s, paused %s, Show in Always %s, swap key %s; test_cameraOverShoulder %s, Keep Character Centered %s; mounted %s, in combat %s"):format(
 			tostring(d.setting), tostring(d.applied), tostring(d.side), tostring(d.spot), tostring(d.paused), tostring(d.always), tostring(d.key),
@@ -1514,8 +1454,6 @@ local function HandleSlash(msg)
 		ns.Print(("  Spot %s near, %s zoomed out at %s yards, %.0f%% now (zoom %.1f); back after %s sec%s"):format(
 			tostring(d.spot), tostring(d.spotFar), tostring(d.spotFarAt), (d.spotNow or 0) * 100, GetCameraZoom and GetCameraZoom() or 0,
 			tostring(d.backAfter), d.backIn and (", %.1f sec left"):format(d.backIn) or ""))
-	elseif cmd == "debug" and arg:find("^shoulder%s") and ns.ShoulderTest then
-		ns.ShoulderTest((arg:gsub("^shoulder%s+", "")))
 	elseif cmd == "debug" and (arg == "skyride" or arg:find("^skyride%s")) and ns.SkyrideDebug then
 		ns.SkyrideDebug(arg:match("^skyride%s+(.-)%s*$"))
 	elseif cmd == "debug" and arg == "help" then
@@ -1637,9 +1575,6 @@ local function HandleSlash(msg)
 			.. " (/reload to write the log)")
 	elseif cmd == "debug" and arg == "duels" then
 		ns.PrintDuelsDebug()
-	elseif cmd == "debug" and arg == "dueltarget" then
-		-- (Dev copy: a targeted duelist's plate under Your Target's hide, DuelTargetTest.lua.)
-		if ns.DuelTargetTest then ns.DuelTargetTest() else ns.Print("/cine debug dueltarget is in the dev copy only.") end
 	elseif cmd == "debug" and arg == "duels test" then
 		local on, why = ns.ToggleDuelTest()
 		ns.Print("pretend duels between friendly players around you: " .. OnOff(on)
@@ -1822,258 +1757,10 @@ local function HandleSlash(msg)
 	elseif cmd == "debug" and arg:find("^cursorsweep") then
 		-- (One cursor sweep, the faded minimap under your mouse: NodeSweep.lua.)
 		ns.CursorSweepTest(arg:match("^cursorsweep%s*(.*)$"))
-	elseif cmd == "debug" and arg == "mappin" then
-		-- (Dev copy: the map pin follows the Minimap page's Map pin boxes in the cursor sweep, MapPinTest.lua.)
-		if ns.MapPinTest then ns.MapPinTest() else ns.Print("/cine debug mappin is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^bufftest") then
-		-- (Dev copy: one run recording buff pictures left hidden after a "Just the new one" peek, BuffFadeTest.lua.)
-		if ns.BuffFadeTest then ns.BuffFadeTest(arg:match("^bufftest%s*(.*)$")) else
-			ns.Print("/cine debug bufftest is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "spokentest" then
-		-- (Dev copy: one run recording Spoken's narrator windows and portraits, SpokenTest.lua.)
-		if ns.SpokenTest then ns.SpokenTest() else ns.Print("/cine debug spokentest is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "lowmana" then
-		-- (Dev copy: one run recording why low mana doesn't bring your frames up, LowManaTest.lua.)
-		if ns.LowManaTest then ns.LowManaTest() else ns.Print("/cine debug lowmana is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "fadedemo" then
-		-- (Dev copy: one run checking the welcome window's Fading UI demo, FadeDemoTest.lua.)
-		if ns.FadeDemoTest then ns.FadeDemoTest() else ns.Print("/cine debug fadedemo is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "shelf" or arg:find("^shelf%s")) then
-		-- (Dev copy: one run checking the welcome window's See all shelf, ShelfTest.lua;
-		-- words after it: just those tiles and parts.)
-		if ns.ShelfTest then ns.ShelfTest(arg:match("^shelf%s+(.+)$")) else ns.Print("/cine debug shelf is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "whysecret" then
-		-- (Dev copy: one run checking Why on a frame the game shows by your health, WhyTest.lua.)
-		if ns.WhySecretTest then ns.WhySecretTest() else ns.Print("/cine debug whysecret is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^whytest") then
-		-- (Dev copy: one run checking the Why window's tabs against the game, WhyTest.lua.)
-		if ns.WhyTest then ns.WhyTest(arg:match("^whytest%s*(.*)$"))
-		else ns.Print("/cine debug whytest is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^hrtest") then
-		-- (Dev copy: one run checking Health & Resources' shares, opacity and fade range, ThresholdTest.lua.)
-		if ns.ThresholdTest then ns.ThresholdTest(arg:match("^hrtest%s*(.*)$"))
-		else ns.Print("/cine debug hrtest is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^partyflicker") then
-		-- (Dev copy: one run recording party frames flickering, PartyFlickerTest.lua.)
-		if ns.PartyFlickerTest then ns.PartyFlickerTest(arg:match("^partyflicker%s*(.*)$"))
-		else ns.Print("/cine debug partyflicker is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^flickertest") then
-		-- (Dev copy: one run recording whether your player frame flickers while not full, FlickerTest.lua.)
-		if ns.FlickerTest then ns.FlickerTest(arg:match("^flickertest%s*(.*)$"))
-		else ns.Print("/cine debug flickertest is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^namestest") then
-		-- (Dev copy: one run on names over heads missing far off, NamesTest.lua.)
-		if ns.NamesTest then ns.NamesTest(arg:match("^namestest%s*(.*)$"))
-		else ns.Print("/cine debug namestest is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^mythemes") then
-		-- (Dev copy: one run checking themes of yours on Style > Themes, MyThemesTest.lua.)
-		if ns.MyThemesTest then ns.MyThemesTest(arg:match("^mythemes%s*(.*)$"))
-		else ns.Print("/cine debug mythemes is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^release6") then
-		-- (Dev copy: one run checking the style revamp's release 6 and plate theme shapes, StyleSixTest.lua.)
-		if ns.StyleSixTest then ns.StyleSixTest(arg:match("^release6%s*(.*)$"))
-		else ns.Print("/cine debug release6 is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "plateflicker" then
-		-- (Dev copy: one run logging what sets your target plate's name in a fight, PlateFlickerTest.lua.)
-		if ns.PlateFlickerTest then ns.PlateFlickerTest()
-		else ns.Print("/cine debug plateflicker is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "numbers" then
-		-- (Dev copy: which shortened number styles the game gives combat text, NumberStyleTest.lua.)
-		if ns.NumberStyleTest then ns.NumberStyleTest()
-		else ns.Print("/cine debug numbers is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "cursortest" or arg == "cursortest methods") then
-		-- (Dev copy: one run checking Replace cursor icon, ours vs the game's cursor; methods: which way
-		-- of keeping ours doesn't flash, CursorReplaceTest.lua.)
-		if arg == "cursortest methods" and ns.CursorMethodTest then ns.CursorMethodTest()
-		elseif ns.CursorReplaceTest then ns.CursorReplaceTest()
-		else ns.Print("/cine debug cursortest is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "whosehit" then
-		-- (Dev copy: does anything tell your hits from strangers' with no log lines, WhoseHitTest.lua.)
-		if ns.WhoseHitTest then ns.WhoseHitTest()
-		else ns.Print("/cine debug whosehit is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "deadmob" then
-		-- (Dev copy: what addons can read about a dead mob, its name above all, CorpseTest.lua.)
-		if ns.CorpseTest then ns.CorpseTest() else ns.Print("/cine debug deadmob is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "pace" then
-		-- (Dev copy: the lighter update loops, idle tick, hover, fights, PaceTest.lua.)
-		if ns.PaceTest then ns.PaceTest() else ns.Print("/cine debug pace is in the dev copy only.") end
-	elseif cmd == "debug" and arg:match("^rulewords") and (arg == "rulewords" or arg:match("^rulewords (%a+)$")) then
-		-- (Dev copy: the travel and you rule words, the minimap case and the editor's dots, RuleWordsTest.lua;
-		-- "skip" passes a step, "minimap" and "glide" run only those parts.)
-		if ns.RuleWordsTest then ns.RuleWordsTest(arg:match("^rulewords (%a+)$")) else ns.Print("/cine debug rulewords is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "rulecheck" then
-		-- (Dev copy: settles the engine rules whose findings disagree, Tools/engine, RuleCheckTest.lua.)
-		if ns.RuleCheckTest then ns.RuleCheckTest() else ns.Print("/cine debug rulecheck is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "apidocs" or arg == "apidocs clear") then
-		-- (Dev copy: saves the game's own API docs for Tools/engine/apidocs.py, ApiDocsDump.lua.)
-		if ns.ApiDocsDump then ns.ApiDocsDump(arg:match("clear")) else ns.Print("/cine debug apidocs is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "totemhit" then
-		-- (Dev copy: what a shaman's totem hits bring our combat numbers, TotemHitTest.lua.)
-		if ns.TotemHitTest then ns.TotemHitTest() else ns.Print("/cine debug totemhit is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "pagestate" then
-		-- (Dev copy: the Style page on screen, its preview and what hangs from it, PageStateDebug.lua.)
-		if ns.PageStateDebug then ns.PageStateDebug() else ns.Print("/cine debug pagestate is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "checks" then
-		-- (Dev copy: which checks this client has to replace pcalls, ChecksProbe.lua, Tools/pcall-plan.md.)
-		if ns.ChecksProbe then ns.ChecksProbe()
-		else ns.Print("/cine debug checks is in the dev copy only.") end
 	elseif cmd == "debug" and arg == "errors" then
 		-- (Dev copy: the window every error and warning pops up in, ErrorWindow.lua.)
 		if ns.DevErrorWindowShow then ns.DevErrorWindowShow()
 		else ns.Print("/cine debug errors is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^cttest") then
-		-- (Dev copy: which way of moving the game's floating combat text works, CombatTextTest.lua.)
-		if ns.CombatTextTest then ns.CombatTextTest(arg:match("^cttest%s*(.*)$"))
-		else ns.Print("/cine debug cttest is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "xprelog" then
-		-- (Dev copy: whether a relog changes the floating text font, XpRelogTest.lua.)
-		if ns.XpRelogTest then ns.XpRelogTest()
-		else ns.Print("/cine debug xprelog is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "blockedline" then
-		-- (Dev copy: the error box catches the event-less "Interface action failed" line, BlockedLineTest.lua.)
-		if ns.BlockedLineTest then ns.BlockedLineTest()
-		else ns.Print("/cine debug blockedline is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "secreterror" then
-		-- (Dev copy: our error catcher given a secret error text, SecretErrorTest.lua.)
-		if ns.SecretErrorTest then ns.SecretErrorTest()
-		else ns.Print("/cine debug secreterror is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "linecolors" then
-		-- (Dev copy: whether combat log line colors tell kinds apart, one fight, LineColorProbe.lua.)
-		if ns.LineColorProbe then ns.LineColorProbe()
-		else ns.Print("/cine debug linecolors is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "selftextstyle" then
-		-- (Dev copy: the Text on You page in game, one run, SelfTextStyleTest.lua.)
-		if ns.SelfTextStyleTest then ns.SelfTextStyleTest()
-		else ns.Print("/cine debug selftextstyle is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "selftextall" then
-		-- (Dev copy: every kind of combat text message about you, collected as you play, SelfTextCatalog.lua.)
-		if ns.SelfTextCatalog then ns.SelfTextCatalog()
-		else ns.Print("/cine debug selftextall is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "selftext" or arg:find("^selftext ")) then
-		-- (Dev copy: what a Shoulder Cam text on you can use, SelfTextProbe.lua; step names after it: only those.)
-		if ns.SelfTextProbe then ns.SelfTextProbe(arg:match("^selftext%s*(.*)$"))
-		else ns.Print("/cine debug selftext is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "ctkeep" then
-		-- (Dev copy: Combat Text Style keeps the game's damage numbers through a reset, CombatTextKeepTest.lua.)
-		if ns.CombatTextKeepTest then ns.CombatTextKeepTest()
-		else ns.Print("/cine debug ctkeep is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "gsedit" then
-		-- (Dev copy: Help > Game Settings sets Yours, filters and links, GameSettingsEditTest.lua.)
-		if ns.GameSettingsEditTest then ns.GameSettingsEditTest()
-		else ns.Print("/cine debug gsedit is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "fightopen" then
-		-- (Dev copy: our settings opened in a real fight, then Escape > Options in the next, BlockedLineTest.lua.)
-		if ns.FightOpenTest then ns.FightOpenTest()
-		else ns.Print("/cine debug fightopen is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "taintopen" or arg:find("^taintopen ")) then
-		-- (Dev copy: which way of opening the settings taints its lists, one /reload a way, BlockedLineTest.lua.)
-		if ns.TaintOpenTest then ns.TaintOpenTest(arg:match("^taintopen%s*(.*)$"))
-		else ns.Print("/cine debug taintopen is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "reloadpaths" or arg:find("^reloadpaths ")) then
-		-- (Dev copy: each of our reloads reloads or is blocked, one /reload a step, ReloadPathsTest.lua.)
-		if ns.ReloadPathsTest then ns.ReloadPathsTest(arg:match("^reloadpaths%s*(.*)$"))
-		else ns.Print("/cine debug reloadpaths is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "addonlist" then
-		-- (Dev copy: the AddOns list opens on All and its Reload UI keeps your ticks, AddonListAllTest.lua.)
-		if ns.AddonListAllTest then ns.AddonListAllTest()
-		else ns.Print("/cine debug addonlist is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "reloadcover" then
-		-- (Dev copy: the secure Reload laid over each reload popup, no error, ReloadCoverTest.lua.)
-		if ns.ReloadCoverTest then ns.ReloadCoverTest()
-		else ns.Print("/cine debug reloadcover is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "favstars" or arg:find("^favstars ")) then
-		-- (Dev copy: every page's Favorites star looked at as drawn, FavStarsTest.lua;
-		-- words after it: only the pages whose names have one of them.)
-		if ns.FavStarsTest then ns.FavStarsTest(arg:match("^favstars%s*(.*)$"))
-		else ns.Print("/cine debug favstars is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "favorites" then
-		-- (Dev copy: the Favorites lines and stars over a reload, FavoritesTest.lua.)
-		if ns.FavoritesTest then ns.FavoritesTest()
-		else ns.Print("/cine debug favorites is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "favlines" then
-		-- (Dev copy: can the left list take Favorites lines that come and go, FavLinesTest.lua.)
-		if ns.FavLinesTest then ns.FavLinesTest()
-		else ns.Print("/cine debug favlines is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "lookdock" then
-		-- (Dev copy: a Look panel and the popped preview both in sight on every Style page, LookDockTest.lua.)
-		if ns.LookDockTest then ns.LookDockTest()
-		else ns.Print("/cine debug lookdock is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^gradtest") then
-		-- (Dev copy: the bar gradients, By health and the pop-up palette in one run, GradientTest.lua.)
-		if ns.GradientTest then ns.GradientTest(arg:match("^gradtest%s*(.*)$"))
-		else ns.Print("/cine debug gradtest is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^ufdrift") then
-		-- (Dev copy: records the player and target frames through fights, UnitDriftTest.lua.)
-		if ns.UnitDriftTest then ns.UnitDriftTest(arg:match("^ufdrift%s*(.*)$"))
-		else ns.Print("/cine debug ufdrift is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^questfocus") then
-		-- (Dev copy: one run recording the Quest tracker's Show just that quest, QuestFocusTest.lua.)
-		if ns.QuestFocusTest then ns.QuestFocusTest(arg:match("^questfocus%s*(.*)$"))
-		else ns.Print("/cine debug questfocus is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^dimname") then
-		-- (Dev copy: one run checking the action buttons' Opacity and the target's Name background, DimNameTest.lua.)
-		if ns.DimNameTest then ns.DimNameTest(arg:match("^dimname%s*(.*)$"))
-		else ns.Print("/cine debug dimname is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^emotefit") then
-		-- (Dev copy: one run checking Emote Vision's buttons fit their names in every style, EmoteFitTest.lua.)
-		if ns.EmoteFitTest then ns.EmoteFitTest(arg:match("^emotefit%s*(.*)$"))
-		else ns.Print("/cine debug emotefit is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^keysbars") then
-		-- (Dev copy: one run checking the Keyboard Map, Action Bars style and themecheck, KeysBarsTest.lua.)
-		if ns.KeysBarsTest then ns.KeysBarsTest(arg:match("^keysbars%s*(.*)$"))
-		else ns.Print("/cine debug keysbars is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "turnlag" then
-		-- (Dev copy: what makes turning the camera in a crowd laggy, CineMode on and off, TurnLagTest.lua.)
-		if ns.TurnLagTest then ns.TurnLagTest() else ns.Print("/cine debug turnlag is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "platecost" then
-		-- (Dev copy: where plates' cost goes while turning fast, fewer / names-only / stripped plates, PlateCostTest.lua.)
-		if ns.PlateCostTest then ns.PlateCostTest() else ns.Print("/cine debug platecost is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "friendplates" then
-		-- (Dev copy: friendly players' plates held only where rows want them, FriendPlatesTest.lua.)
-		if ns.FriendPlatesTest then ns.FriendPlatesTest() else ns.Print("/cine debug friendplates is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "offhold" then
-		-- (Dev copy: CineMode's smart Show Offscreen hold, OffscreenHoldTest.lua.)
-		if ns.OffscreenHoldTest then ns.OffscreenHoldTest() else ns.Print("/cine debug offhold is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "offscreen" then
-		-- (Dev copy: can an edge-pinned plate be told from one in view, OffscreenProbe.lua.)
-		if ns.OffscreenProbe then ns.OffscreenProbe() else ns.Print("/cine debug offscreen is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "officon" then
-		-- (Dev copy: does the plate's own offscreen icon follow the turn, OffscreenIconTest.lua.)
-		if ns.OffscreenIconTest then ns.OffscreenIconTest() else ns.Print("/cine debug officon is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "hvicons" then
-		-- (Dev copy: class icons and the Interrupted cast bar on Heal Vision's plates, HealIconsCastTest.lua.)
-		if ns.HealIconsCastTest then ns.HealIconsCastTest() else ns.Print("/cine debug hvicons is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "hvplates" then
-		-- (Dev copy: Heal Vision's Nameplates tick in CineMode and cities, HealPlatesTest.lua.)
-		if ns.HealPlatesTest then ns.HealPlatesTest() else ns.Print("/cine debug hvplates is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "npcnames" then
-		-- (Dev copy: NPC names with no Service NPCs match flashing up as you turn, NpcNamesTest.lua.)
-		if ns.NpcNamesTest then ns.NpcNamesTest() else ns.Print("/cine debug npcnames is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^namescale") then
-		-- (Dev copy: names over heads walking up to an NPC, the game's vs ours, NameScaleTest.lua.)
-		if ns.NameScaleTest then ns.NameScaleTest(arg:match("^namescale%s*(.*)$")) else ns.Print("/cine debug namescale is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "npctitle" then
-		-- (Dev copy: NPC titles going away up close, by plate settings, NpcTitleTest.lua.)
-		if ns.NpcTitleTest then ns.NpcTitleTest() else ns.Print("/cine debug npctitle is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "themeart" then
-		-- (Dev copy: a style theme's box going with the Frame art rows and overrides, ThemeArtTest.lua.)
-		if ns.ThemeArtTest then ns.ThemeArtTest() else ns.Print("/cine debug themeart is in the dev copy only.") end
-	elseif cmd == "debug" and (arg == "cvartrace" or arg == "cvartrace untick") then
-		-- (Dev copy: who changes plate, name and soft target settings at login, CVarTraceTest.lua;
-		-- untick: the game's plate options switched off first, as a player does.)
-		if ns.CVarTraceTest then ns.CVarTraceTest(arg:match("untick")) else ns.Print("/cine debug cvartrace is in the dev copy only.") end
-	elseif cmd == "debug" and arg == "dotnumbers" then
-		-- (Dev copy: whether "Use the spell's cooldown, not its buff" hides DoT numbers, DotNumbersTest.lua.)
-		if ns.DotNumbersTest then ns.DotNumbersTest()
-		else ns.Print("/cine debug dotnumbers is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^anytime") then
-		-- (Dev copy: one run checking the Cooldown Manager's When ready > Out of fights, ReadyAnyTimeTest.lua.)
-		if ns.ReadyAnyTimeTest then ns.ReadyAnyTimeTest(arg:match("^anytime%s*(.*)$"))
-		else ns.Print("/cine debug anytime is in the dev copy only.") end
-	elseif cmd == "debug" and arg:find("^stylerevamp") then
-		-- (Dev copy: one run checking the style revamp in the game, StyleRevampTest.lua.)
-		if ns.StyleRevampTest then ns.StyleRevampTest(arg:match("^stylerevamp%s*(.*)$"))
-		else ns.Print("/cine debug stylerevamp is in the dev copy only.") end
 	elseif cmd == "debug" and arg:find("^minimapcopy") and ns.MinimapCopyCommand then
 		-- (Dev copy: minimap tile test and live copy, MinimapCopy.lua.)
 		ns.MinimapCopyCommand(arg:match("^minimapcopy%s*(%a*)"))
@@ -2384,10 +2071,6 @@ local function HandleSlash(msg)
 		ns.ReportAggroRange()
 	elseif cmd == "debug" and arg == "aggro watch" then
 		ns.WatchAggroRange()
-	elseif cmd == "debug" and (arg == "aggro test" or arg == "aggro clear") then
-		-- (Dev copy: walk-in pulls measured to tune the near aggro guess, AggroTest.lua.)
-		if ns.AggroTest then ns.AggroTest(arg:match("^aggro (%a+)$") == "clear" and "clear" or nil)
-		else ns.Print("/cine debug aggro test is in the dev copy only.") end
 	elseif cmd == "debug" and arg == "textures" then
 		ns.ShowStyleTextures()
 	elseif cmd == "debug" and arg == "xpbar" then

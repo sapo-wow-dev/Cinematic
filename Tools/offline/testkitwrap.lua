@@ -86,12 +86,15 @@ local function RunClient(client)
 	ns.Print = function(text) printed[#printed + 1] = text end
 	ns.TestKitRun("kit")
 	print = oldPrint
-	local listed, header = false, false
+	-- (Every test on the kit since 2026-11-29: no old tests to list, and the
+	-- rewritten ones are listed as kit tests.)
+	local kitListed, header = false, false
 	for _, line in ipairs(printed) do
-		if line:find("favorites - FavoritesTest.lua", 1, true) then listed = true end
+		if line:find("favorites - ", 1, true) and line:find("steps)", 1, true) then kitListed = true end
 		if line:find("old tests (", 1, true) then header = true end
 	end
-	Check("/cine debug kit lists the old tests", listed and header)
+	Check("no old tests left on the list", #ns.TestKitOld == 0, #ns.TestKitOld)
+	Check("/cine debug kit: no old tests header, favorites listed as a kit test", kitListed and not header)
 end
 
 RunClient("forever")

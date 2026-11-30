@@ -1,11 +1,13 @@
 -- /cine debug selftext check (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/selftext.lua < /dev/null
--- The Shoulder Cam text-on-you probe (Dev/SelfTextProbe.lua) on a stand-in
--- of the game's CombatText: the command starts it, CineMode goes off, each
--- step waits for 4 hits (no time limit) and moves on, its setup is done and
--- put back (pink hook, font object, frame alpha, the CVar), our stand-in
--- text takes the amount, errors are counted per step, the verdicts are
--- written, and typed again mid-run it stops with everything put back.
+-- The Shoulder Cam text-on-you probe (Dev/SelfTextProbe.lua, a test kit
+-- test) on a stand-in of the game's CombatText: the kit starts it, CineMode
+-- goes off, each step waits for 4 hits (no time limit) and moves on, its
+-- setup is done and put back (pink hook, font object, frame alpha, the CVar),
+-- our stand-in text takes the amount, errors are counted per step, the
+-- verdicts are the kit's, a step named runs alone, and typed again mid-run it
+-- stops with everything put back. (Driven through ns.TestKitRun, as Slash.lua's
+-- /cine debug does once its old selftext branch is gone.)
 -- luacheck: push ignore 111 112 113 121 122 212 213
 local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
 
@@ -17,9 +19,13 @@ end
 
 local now = 100
 GetTime = function() return now end
-local timers, ticker = {}, nil
+local timers, tickers = {}, {}
 C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + seconds, fn = fn } end
-C_Timer.NewTicker = function(_, fn) ticker = { fn = fn, Cancel = function(self) self.cancelled = true end } return ticker end
+C_Timer.NewTicker = function(every, fn)
+	local t = { every = every, next = now + every, fn = fn, Cancel = function(self) self.cancelled = true end }
+	tickers[#tickers + 1] = t
+	return t
+end
 local cvars = { enableFloatingCombatText = "1", floatingCombatTextFloatMode = "1" }
 GetCVar = function(name) return cvars[name] end
 SetCVar = function(name, value) cvars[name] = tostring(value) end
@@ -37,6 +43,7 @@ hooksecurefunc = function(obj, name, fn)
 	end
 end
 Screenshot = function() end
+InCombatLockdown = function() return false end
 local info = { "COMBO_POINTS", 3 }
 C_CombatText = { GetCurrentEventInfo = function() return unpack(info) end, GetActiveUnit = function() return "player" end }
 local cine = true
@@ -45,6 +52,7 @@ _G.Cinematic_ToggleCineMode = function() cine = not cine end
 local box = ""
 ns.PadTestBox = function(text, sub) box = tostring(text) .. " | " .. tostring(sub) end
 ns.PadTestBoxHide = function() end
+ns.TestPrompt = function() end
 
 -- The game's CombatText: a frame with three texts, its font object.
 local ct = CreateFrame("Frame")
@@ -71,15 +79,17 @@ _G.CombatTextFont = {
 -- luacheck: pop
 
 local function Tick(seconds)
-	for _ = 1, math.floor((seconds or 0.2) / 0.2 + 0.5) do
-		now = now + 0.2
-		for i = #timers, 1, -1 do
-			if timers[i].at <= now then
-				local fn = table.remove(timers, i).fn
-				fn()
+	for _ = 1, math.floor((seconds or 0.2) / 0.1 + 0.5) do
+		now = now + 0.1
+		local due = {}
+		for i = #timers, 1, -1 do if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end end
+		for i = #due, 1, -1 do due[i].fn() end
+		for _, t in ipairs(tickers) do
+			if not t.cancelled and t.next <= now then
+				t.next = now + t.every
+				t.fn(t)
 			end
 		end
-		if ticker and not ticker.cancelled then ticker.fn() end
 	end
 end
 local function Log() return CinematicDB.selfTextLog or {} end
@@ -92,46 +102,41 @@ local function Hits(n, action)
 		Fire("UNIT_COMBAT", "player", action or "WOUND", "", 50, 1)
 		Tick(0.4)
 	end
-	Tick(1.4)
+	Tick(1.6)
 end
+local function Step(n, of) return box:find(("step %d/%d"):format(n, of or 7), 1, true) ~= nil end
 
-Check("the command is on ns", type(ns.SelfTextProbe) == "function")
-local real, called = ns.SelfTextProbe, nil
-ns.SelfTextProbe = function(args) called = args or "" end
-ns.HandleSlash("debug selftext")
-Check("/cine debug selftext starts it", called == "")
-ns.HandleSlash("debug selftext mirror")
-Check("step names passed on", called == "mirror", called)
-ns.SelfTextProbe = real
+Check("a kit test", ns.TestKit.Has("selftext") ~= nil)
+Check("the old command is gone", ns.SelfTextProbe == nil)
 
 -- 1. A whole run.
-ns.SelfTextProbe()
+Check("the kit starts it", ns.TestKitRun("selftext") == true)
 Check("CineMode off for the run", cine == false)
 Check("start logged", Has("start: Forever") ~= nil)
 Check("survey: font object", Has("CombatTextFont table: Fonts\\FRIZQT__.TTF, 25.00") ~= nil)
 Check("survey: the CVars", Has("cvar floatingCombatTextFloatMode = 1") ~= nil)
 Check("survey: C_CombatText", Has("C_CombatText: GetActiveUnit GetCurrentEventInfo") ~= nil)
-Check("step 1 asks for hits", box:find("Step 1 of 7", 1, true) ~= nil, box)
+Check("step 1 asks for hits", Step(1) and box:find("TAKE HITS", 1, true) ~= nil, box)
 Tick(5)
-Check("no time limit: still step 1 with no hits", box:find("Step 1 of 7", 1, true) ~= nil, box)
+Check("no time limit: still step 1 with no hits", Step(1), box)
 Fire("COMBAT_TEXT_UPDATE", "COMBO_POINTS")
 Check("event info logged", Has("COMBAT_TEXT_UPDATE COMBO_POINTS | info COMBO_POINTS, 3.00") ~= nil)
 Hits(4)
 Check("hit logged", Has("UNIT_COMBAT player WOUND  amount 50.00 school 1.00") ~= nil)
-Check("texts read at a screenshot", Has("screenshot step 1 watch hit 1") ~= nil)
-Check("verdict 1", Has("verdict 1 watch: no errors") ~= nil)
-Check("on to step 2", box:find("Step 2 of 7", 1, true) ~= nil, box)
+Check("texts read at a screenshot", Has("screenshot step 1 watch hit 1: WoWScrnShot_") ~= nil)
+Check("verdict 1", Has("verdict PASS watch: 1 watch: no errors") ~= nil)
+Check("on to step 2", Step(2), box)
 texts[1]:SetTextColor(1, 1, 1)
 Check("step 2: the game's color turns pink", texts[1]._color[3] == 1 and texts[1]._color[2] == 0.3,
 	table.concat(texts[1]._color, " "))
 Hits(4)
-Check("verdict 2: recolored", Has("verdict 2 color: no errors, 1 recolored") ~= nil)
+Check("verdict 2: recolored", Has("verdict PASS color: 2 color: no errors, 1 recolored") ~= nil)
 Check("step 3: font object bigger", font.size == 40 and font.flags == "THICKOUTLINE", font.size .. " " .. font.flags)
 texts[1]:SetTextColor(1, 1, 1)
 Check("pink hook idle after its step", texts[1]._color[2] == 1)
 ns.Log("deverror", "CombatText.lua:364: compare boom")
 Hits(4)
-Check("verdict 3: error counted", Has("verdict 3 font: ERRORS 1 (first: CombatText.lua:364: compare boom)") ~= nil)
+Check("verdict 3: error counted", Has("verdict FAIL font: 3 font: ERRORS 1 (first: CombatText.lua:364: compare boom)") ~= nil)
 Check("font put back", font.size == 25 and font.flags == "", font.size)
 Check("step 4: frame hidden", ctAlpha == 0)
 Hits(4)
@@ -139,14 +144,14 @@ Check("alpha put back", ctAlpha == 1)
 Check("step 5: the game's text off", cvars.enableFloatingCombatText == "0")
 Fire("COMBAT_TEXT_UPDATE", "AURA_START")
 Hits(4)
-Check("verdict 5: events still come", Has("verdict 5 off: PASS: COMBAT_TEXT_UPDATE still comes") ~= nil)
+Check("verdict 5: events still come", Has("verdict PASS off: 5 off: COMBAT_TEXT_UPDATE still comes") ~= nil)
 Check("CVar put back", cvars.enableFloatingCombatText == "1")
 Fire("COMBAT_TEXT_UPDATE", "COMBO_POINTS")
 Hits(3)
 Hits(1, "DODGE")
-Check("verdict 6: ours drawn", Has("verdict 6 ours: PASS: drew 4 hits, 1 other kinds") ~= nil)
+Check("verdict 6: ours drawn", Has("verdict PASS ours: 6 ours: drew 4 hits, 1 other kinds") ~= nil)
 Check("step 7: the game's frame hidden", ctAlpha == 0)
-Check("step 7 box", box:find("Step 7 of 7", 1, true) ~= nil, box)
+Check("step 7 box", Step(7), box)
 -- (The game draws each hit: color, then its words.)
 for _ = 1, 4 do
 	texts[2]:SetTextColor(1, 0.1, 0.1)
@@ -154,32 +159,33 @@ for _ = 1, 4 do
 	Fire("UNIT_COMBAT", "player", "WOUND", "", 12, 1)
 	Tick(0.4)
 end
-Tick(1.4)
-Check("verdict 7: copied", Has("verdict 7 mirror: PASS: copied 4 of 4 drawn (2 from the words given, 2 read back), 4 colored") ~= nil)
+Tick(1.6)
+Check("verdict 7: copied", Has("verdict PASS mirror: 7 mirror: copied 4 of 4 drawn (2 from the words given, 2 read back), 4 colored") ~= nil)
 Check("alpha put back after the mirror", ctAlpha == 1)
-Check("done box", box:find("Combat text test done", 1, true) ~= nil, box)
+local done = Has("DONE: ")
+Check("DONE: 6 pass, 1 fail", done and done:find("6 pass, 1 fail", 1, true) ~= nil, done)
 Check("CineMode put back", cine == true)
-Check("ticker stopped", ticker.cancelled == true)
-Check("nothing errored", not Has("error:") and not Has("survey error"))
+Check("nothing errored", not Has("Lua error") and not Has("survey error"))
+Check("not running after", ns.TestKit.Running() == nil)
 
 -- 1b. Only the mirror step, named.
-ticker = nil
-ns.SelfTextProbe("mirror")
-Check("named step only", box:find("Step 1 of 1", 1, true) ~= nil and Has("--- step 7 mirror") ~= nil, box)
+ns.TestKitRun("selftext mirror")
+Check("named step only", Step(7) and Has("--- step 7 mirror") ~= nil, box)
 Check("no other step", not Has("--- step 1 watch"))
 texts[3]:SetText("Mana Low")
 Hits(4)
-Check("one-step run done", box:find("Combat text test done", 1, true) ~= nil and Has("verdict 7 mirror: PASS: copied 1 of 1") ~= nil, box)
+done = Has("DONE: ")
+Check("one-step run done", done and done:find("1 pass, 0 fail", 1, true) ~= nil
+	and Has("verdict PASS mirror: 7 mirror: copied 1 of 1") ~= nil, done)
 
 -- 2. Typed again mid-run (in the hide step): stops, all put back.
-ticker = nil
-ns.SelfTextProbe()
+ns.TestKitRun("selftext")
 Hits(4)
 Hits(4)
 Hits(4)
 Check("mid-run: frame hidden", ctAlpha == 0)
-ns.SelfTextProbe()
-Check("stopped", Has("stopped") ~= nil and box:find("stopped", 1, true) ~= nil, box)
+ns.TestKitRun("selftext")
+Check("stopped", Has("STOPPED: ") ~= nil, box)
 Check("alpha put back after a stop", ctAlpha == 1)
 Check("CineMode put back after a stop", cine == true)
 Hits(4)

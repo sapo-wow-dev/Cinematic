@@ -2,26 +2,26 @@
 -- their portraits, after a player saw the speaker's head stay on screen with
 -- the window faded (the portrait is a 3D model, which doesn't fade with its
 -- window: Support/Spoken.lua makes it follow), and then "something is
--- hiding it". Two timed steps in the big test box (ns.PadTestBox): CineMode
--- off, then on (the test turns it, and puts it back), each with a quest
--- giver talked to so Spoken reads. Spoken is set to its Large Window (the
--- style with a 3D model) for the run, and put back. The log (its own list,
--- CinematicDB.spokenTestLog) gets each window and its portrait whenever they
--- change (shown, alpha, effective alpha, Cinematic's fade of it, which
--- portrait kind shows), every SetAlpha / Show / Hide on them with its caller,
--- Cinematic's reasons (/cine why) as each step starts and as a window
--- shows, and verdicts: HEAD LEFT (the portrait clearly above its window) and
--- PORTRAIT HIDDEN (the window up, its portrait not). Screenshots 5, 12 and 20
--- sec into each step and as a window shows. Dev copy only (CinematicDev.toc).
+-- hiding it". Spoken is set to its Large Window (the style with a 3D model)
+-- for the run, and put back. The log gets each window and its portrait
+-- whenever they change (shown, alpha, effective alpha, Cinematic's fade of
+-- it, which portrait kind shows), every SetAlpha / Show / Hide on them with
+-- its caller, Cinematic's reasons (/cine why) as each step starts and as a
+-- window shows, and the problems: HEAD LEFT (the portrait clearly above its
+-- window) and PORTRAIT HIDDEN (the window up, its portrait not).
+-- Screenshots 5, 12 and 20 sec into each step and as a window shows.
+-- A kit test (Dev/TestKit.lua), two timed steps, each with a quest giver
+-- talked to so Spoken reads (the test turns CineMode, and puts it back):
+--   1 off  CineMode off for 30 s: PASS when no HEAD LEFT / PORTRAIT HIDDEN
+--   2 on   CineMode on for 30 s: the same
+-- Into CinematicDB.spokenTestLog (the kit's). Dev copy only (CinematicDev.toc).
 local ADDON_NAME, ns = ...
 
-local LOG_MAX = 4000
-local READY = 4 -- seconds to read each step before it records
 local STEP_TIME = 30
 local WINDOWS = { "SpokenPlayerFrame", "SpokenMinimalPlayerFrame", "SpokenSubtitleFrame" }
 local SHORT = { SpokenPlayerFrame = "narrator", SpokenMinimalPlayerFrame = "minimal", SpokenSubtitleFrame = "subtitles" }
 
-local run -- { at, step, stepAt, last, hooked, kept, bad, phaseShot }
+local run -- { r, step, last, hooked, wasVisible, bad, badSince, badSeen, ticker }
 
 local function Num(value)
 	if value == nil then return "nil" end
@@ -31,22 +31,13 @@ local function Num(value)
 end
 
 local function Log(text)
-	local db = ns.db
-	if not db then return end
-	local log = db.spokenTestLog
-	if type(log) ~= "table" then
-		log = {}
-		db.spokenTestLog = log
-	end
-	if #log < LOG_MAX then
-		log[#log + 1] = ("%.1fs %s"):format(run and GetTime() - run.at or 0, text)
-	end
+	if run then run.r:Log(text) end
 end
 
 -- (Wrapped: C_Timer refused the game's Screenshot itself on WoW Forever.)
 local function Shot(why)
-	Log("screenshot: " .. why)
-	Screenshot()
+	Log(("screenshot: %s at %s"):format(why, date("%m%d%y_%H%M%S")))
+	pcall(Screenshot)
 end
 
 local function Call(object, method)
@@ -148,9 +139,10 @@ end
 
 -- Every SetAlpha / Show / Hide on the windows and their portraits, logged with
 -- the caller (a hook can't be taken off: one with no run does nothing).
+local hooked = {}
 local function Watch(region, label)
-	if not region or run.hooked[region] then return end
-	run.hooked[region] = true
+	if not region or hooked[region] then return end
+	hooked[region] = true
 	local lastAlphaCaller
 	hooksecurefunc(region, "SetAlpha", function(_, alpha)
 		if not run then return end
@@ -168,11 +160,9 @@ local function Watch(region, label)
 	end
 end
 
-local Finish
-
+-- Ten times a second: the windows' states, a window coming up, the problems.
 local function Tick()
 	local now = GetTime()
-	local into = now - run.stepAt - READY
 	local cine = ns.lastCinematic and true or false
 	local playing, style, hidePortrait = Spoken()
 	local head = ("CineMode %s | enabled %s, Advanced Frames page %s, rows narrator %s minimal %s subtitles %s | Spoken playing %s, " ..
@@ -201,13 +191,13 @@ local function Tick()
 			end
 			-- (A window coming up: its reasons, and two shots.)
 			local visible = Call(window, "IsVisible") == true
-			if visible and not run.wasVisible[name] then
+			if visible and not run.wasVisible[name] and run.step then
 				WhyLog(window, short)
 				Shot(("%s came up, step %d"):format(short, run.step))
 				C_Timer.After(2, function() if run then Shot(short .. " came up, 2 sec on") end end)
 			end
 			run.wasVisible[name] = visible
-			-- Verdicts, once they've lasted half a second.
+			-- The problems, once they've lasted half a second.
 			local windowAlpha = Call(window, "GetEffectiveAlpha")
 			local modelAlpha = model and Call(model, "GetAlpha")
 			local modelUp = model and Call(model, "IsVisible") == true
@@ -220,10 +210,10 @@ local function Tick()
 				bad = ("PORTRAIT HIDDEN: %s model alpha %s, window %s"):format(short, Num(modelAlpha), Num(windowAlpha))
 			end
 			local key = name .. (bad and bad:match("^%u+ %u+") or "")
-			if bad then
+			if bad and run.step then
 				run.badSince[key] = run.badSince[key] or now
-				if now - run.badSince[key] >= 0.5 and not run.badSeen[key] then
-					run.badSeen[key] = true
+				if now - run.badSince[key] >= 0.5 and not run.badSeen[key .. run.step] then
+					run.badSeen[key .. run.step] = true
 					run.bad[run.step] = (run.bad[run.step] and run.bad[run.step] .. "; " or "") .. bad
 					Log(("step %d %s"):format(run.step, bad))
 					Shot(bad)
@@ -235,76 +225,22 @@ local function Tick()
 			end
 		end
 	end
-	-- The box.
-	local wantCine = run.step == 2
-	local say = ("%d/2: CineMode %s. TALK TO A QUEST GIVER now and open a quest, so Spoken reads it aloud"):format(
-		run.step, wantCine and "ON" or "OFF")
-	if into < 0 then
-		ns.PadTestBox(say, ("GET READY: starts in %d"):format(math.ceil(-into)), 1, 0.82, 0)
-		return
-	end
-	if not run.started[run.step] then
-		run.started[run.step] = true
-		if cine ~= wantCine and Cinematic_ToggleCineMode then
-			Log(("act: CineMode %s"):format(wantCine and "on" or "off"))
-			Cinematic_ToggleCineMode()
-		end
-		C_Timer.After(1, function()
-			if not run then return end
-			for _, name in ipairs(WINDOWS) do
-				if _G[name] then WhyLog(_G[name], name .. " at step " .. run.step) end
-			end
-		end)
-		for _, at in ipairs({ 5, 12, 20 }) do
-			local step = run.step
-			C_Timer.After(at, function()
-				if run and run.step == step then Shot(("step %d, %d sec in"):format(step, at)) end
-			end)
-		end
-	end
-	ns.PadTestBox(say, ("RECORDING: %d sec left"):format(math.max(0, math.ceil(STEP_TIME - into))), 0.3, 1, 0.3)
-	if into >= STEP_TIME then
-		Log(("step %d done: %s"):format(run.step, run.bad[run.step] or "OK"))
-		run.step, run.stepAt = run.step + 1, now
-		if run.step > 2 then Finish(true) end
-	end
 end
 
-Finish = function(done)
-	run.ticker:Cancel()
-	local verdict = ("step 1 (CineMode off) %s | step 2 (CineMode on) %s"):format(run.bad[1] or "OK", run.bad[2] or "OK")
-	Log("verdict " .. verdict)
-	local frameConfig = SpokenFrameConfig()
-	if frameConfig and run.kept.spokenStyle ~= nil then
-		frameConfig.Style = run.kept.spokenStyle
-		Log("act: Spoken style back to " .. tostring(run.kept.spokenStyle))
-	end
-	if (ns.lastCinematic and true or false) ~= run.kept.cine and Cinematic_ToggleCineMode then
-		Log("act: CineMode back as it was")
-		Cinematic_ToggleCineMode()
-	end
-	run = nil
-	ns.Print("Spoken test: " .. verdict)
-	ns.Print("type /reload to save the log, then say check log")
-	ns.PadTestBox(done and "Test done. Type /reload, then say check log" or "Test stopped. Type /reload", verdict, 1, 0.82, 0)
-	C_Timer.After(20, function() if not run then ns.PadTestBoxHide() end end)
-end
-
--- Typed again while running: stops.
-function ns.SpokenTest()
+-- The watch, once a run: Spoken on its Large Window, the ticker going.
+local function Begin(r)
 	if run then
-		Finish(false)
+		run.r = r
 		return
 	end
-	ns.db.spokenTestLog = {}
-	run = { at = GetTime(), step = 1, stepAt = GetTime(), last = {}, hooked = {}, wasVisible = {}, started = {},
-		bad = {}, badSince = {}, badSeen = {}, kept = { cine = ns.lastCinematic and true or false } }
+	run = { r = r, last = {}, wasVisible = {}, bad = {}, badSince = {}, badSeen = {} }
 	-- (Large Window: the style with the 3D head the player saw left behind.)
 	local frameConfig = SpokenFrameConfig()
 	if frameConfig then
-		run.kept.spokenStyle = frameConfig.Style
+		r:Keep("spokenStyle", frameConfig.Style == nil and false or frameConfig.Style)
 		frameConfig.Style = "classic"
 	end
+	r:Keep("cine", ns.lastCinematic and true or false)
 	local versions = {}
 	for _, name in ipairs({ ADDON_NAME, "Spoken", "Spoken_Quests", "DialogueUI", "Immersion", "EllesmereUI", "ElvUI" }) do
 		if C_AddOns.IsAddOnLoaded(name) then
@@ -312,13 +248,74 @@ function ns.SpokenTest()
 			versions[#versions + 1] = name .. " " .. (ok and tostring(version) or "?")
 		end
 	end
-	Log(("start: build %s, %s, loaded: %s"):format(tostring((select(4, GetBuildInfo()))),
-		ns.isRetail and "retail" or "not retail", table.concat(versions, ", ")))
+	Log(("start: build %s, %s, loaded: %s, Spoken's window %s"):format(tostring((select(4, GetBuildInfo()))),
+		ns.isRetail and "retail" or "not retail", table.concat(versions, ", "), frameConfig and "Large Window" or "not found"))
 	run.ticker = C_Timer.NewTicker(0.1, function()
+		if not run then return end
 		local ok, err = pcall(Tick)
-		if not ok and run then
-			Log("error " .. tostring(err))
-			Finish(false)
-		end
+		if not ok then Log("error " .. tostring(err)) end
 	end)
 end
+
+local function Step(number, wantCine)
+	return function(r)
+		Begin(r)
+		run.step = number
+		local cine = ns.lastCinematic and true or false
+		if cine ~= wantCine and Cinematic_ToggleCineMode then
+			Log(("act: CineMode %s"):format(wantCine and "on" or "off"))
+			Cinematic_ToggleCineMode()
+		end
+		r:Prompt(("CineMode %s. TALK TO A QUEST GIVER now and open a quest, so Spoken reads it aloud."):format(
+			wantCine and "ON" or "OFF"), nil, STEP_TIME)
+		r:Sleep(1)
+		for _, name in ipairs(WINDOWS) do
+			if _G[name] then WhyLog(_G[name], name .. " at step " .. number) end
+		end
+		r:Sleep(4)
+		Shot(("step %d, 5 sec in"):format(number))
+		r:Sleep(7)
+		Shot(("step %d, 12 sec in"):format(number))
+		r:Sleep(8)
+		Shot(("step %d, 20 sec in"):format(number))
+		r:Sleep(STEP_TIME - 20)
+		run.step = nil
+		local bad = run.bad[number]
+		r:Verdict(bad == nil, ("CineMode %s: %s"):format(wantCine and "on" or "off", bad or "no HEAD LEFT, no PORTRAIT HIDDEN"))
+	end
+end
+
+-- Spoken's window style and CineMode as they were (the end, or a cut-off run).
+local function PutBack(extra)
+	local said = {}
+	if run and run.ticker then run.ticker:Cancel() end
+	run = nil
+	local frameConfig = SpokenFrameConfig()
+	local style = extra and extra.spokenStyle
+	if frameConfig and style ~= nil then
+		if style == false or style == "<nil>" then style = nil end
+		frameConfig.Style = style
+		said[#said + 1] = "Spoken's style back to " .. tostring(style)
+	end
+	local was = extra and extra.cine
+	if was ~= nil and was ~= "<nil>" and (ns.lastCinematic and true or false) ~= was and Cinematic_ToggleCineMode then
+		Cinematic_ToggleCineMode()
+		said[#said + 1] = "CineMode " .. (was and "on" or "off") .. " again"
+	end
+	return #said > 0 and table.concat(said, ", ") or "nothing to put back"
+end
+
+ns.TestKit.Define({
+	name = "spokentest",
+	key = "spokenTest",
+	title = "Spoken portraits",
+	about = "Spoken's narrator windows and their 3D portraits fade together, CineMode off and on",
+	needs = "Spoken loaded, near a quest giver",
+	cineMode = true, -- (the test turns CineMode off, then on, itself)
+	files = { "Support/Spoken.lua" },
+	putBack = PutBack,
+	steps = {
+		{ key = "off", title = "CineMode off: a quest giver talked to", run = Step(1, false) },
+		{ key = "on", title = "CineMode on: a quest giver talked to", run = Step(2, true) },
+	},
+})

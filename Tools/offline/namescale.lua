@@ -317,7 +317,7 @@ do
 	-- luacheck: pop
 end
 
--- The ruler (/cine debug namescale ruler): marks your spot, shows yards
+-- The ruler (/cine debug namescale ruler, ns.NameRuler): marks your spot, shows yards
 -- walked from it, and logs what our name does with its yards. A walk 0 to
 -- 32 yards, our name dimming at 29.
 -- luacheck: push ignore 111 112 113 121 122
@@ -341,7 +341,9 @@ do
 	ns.PlateNameState = function() return nil, 8, 0.69, -41, ours end
 	local chunk = assert(loadfile("Dev/NameScaleTest.lua"))
 	chunk("Cinematic", ns)
-	ns.NameScaleTest("ruler")
+	-- (/cine debug namescale ruler is a kit step now, Dev/TestKit.lua: the ruler itself, ns.NameRuler.)
+	Check(ns.NameScaleTest == nil, "ruler: the old namescale start is gone (a kit test now)")
+	ns.NameRuler()
 	Check(tick ~= nil, "ruler: started, ticking")
 	for x = 0, 32, 0.5 do
 		px, now = x, now + 0.1
@@ -354,7 +356,7 @@ do
 	Check(log:find("  30.0 yd: range >28yd", 1, true) ~= nil and log:find("  31.0 yd: range", 1, true) == nil,
 		"ruler: a line every 2 yards")
 	Check(shots == 2, ("ruler: a screenshot per change (%d)"):format(shots))
-	ns.NameScaleTest("ruler")
+	ns.NameRuler()
 	Check(tick == nil and log ~= "" and CinematicDB.nameScaleLog[#CinematicDB.nameScaleLog] :find("ruler stopped") ~= nil,
 		"ruler: typed again, stops")
 	C_Timer.NewTicker, GetTime, ns.PlateNameState = oldTicker, oldTime, oldState

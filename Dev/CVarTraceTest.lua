@@ -21,15 +21,21 @@
 -- the values Cinematic keeps for you. Into CinematicDB.cvarTraceLog. Dev copy
 -- only.
 --
--- /cine debug cvartrace untick (2026-11-29, a player: "everytime i unclick
--- something in the name plates section of the game when i log back in it
--- clicks it back on"). Before the reload, as a player would: CineMode on,
--- the game's plate options in UNTICK switched off while it holds them, then
--- CineMode off (each stays off?). Then the reload and the trace as above,
--- and at the end a PASS / FAIL per option (still off after the login?), and
--- what an other plate addon's write does (EllesmereUI, Platynator, Threat
--- Plates and Plater support call ns.EnsurePlateRows then; called here). Your
--- own values put back at the end (or at the next login if it was cut).
+-- A kit test (Dev/TestKit.lua): /cine debug cvartrace runs all three steps,
+-- /cine debug cvartrace 2 3 the trace alone (no options switched off).
+--   1 untick (2026-11-29, a player: "everytime i unclick something in the
+--     name plates section of the game when i log back in it clicks it back
+--     on"). As a player would: CineMode on, the game's plate options in
+--     UNTICK switched off while it holds them, then CineMode off (PASS /
+--     FAIL: each stays off).
+--   2 reload: armed, then your click on Reload (the kit picks up after it).
+--   3 trace: the trace as above, hands off; at its end a PASS / FAIL per
+--     option (still off after the login?), and what an other plate addon's
+--     write does (EllesmereUI, Platynator, Threat Plates and Plater support
+--     call ns.EnsurePlateRows then; called here). The verdicts go in the
+--     kit's log (cvarTraceTestLog), the whole trace stays in cvarTraceLog.
+-- Your own values and CineMode put back at the end (or at the next login if
+-- the run was cut off: the kit's putBack).
 local _, ns = ...
 
 local WATCH_FOR = 30 -- seconds after entering the world
@@ -322,7 +328,7 @@ Finish2 = function()
 	end
 	Say("done")
 	recording = false
-	if ns.TestPrompt then ns.TestPrompt("CVar trace done. /reload, then say \"check log\".", 15) end
+	CinematicDB.cvarTraceDone = true -- (the kit's step 3 waits on it)
 end
 
 -- Each second: CineMode turning on or off, and the NPC plates up.
@@ -345,10 +351,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
 		if not (CinematicDB and type(CinematicDB) == "table") then return end
 		self:UnregisterEvent("ADDON_LOADED")
 		if not CinematicDB.cvarTraceArmed then
-			-- (An untick run cut before its end: your options back at login.)
-			if CinematicDB.cvarTraceUndo then
-				C_Timer.After(2, function() if not InCombatLockdown() then ns.CVarTraceUndo() end end)
-			end
+			-- (A run cut before its end: the kit's putBack, below, at login.)
 			recording = false
 			buffer, start, known = nil, nil, {}
 			self:UnregisterAllEvents()
@@ -381,9 +384,6 @@ events:SetScript("OnEvent", function(self, event, arg1)
 				_G.Cinematic_ToggleCineMode()
 				Say("CineMode turned OFF by the test")
 			end
-			if ns.TestPrompt then
-				ns.TestPrompt(("CVar trace: hands off, recording %d sec."):format(WATCH_FOR), 6)
-			end
 		end)
 		C_Timer.After(WATCH_FOR, Finish)
 	elseif event == "CVAR_UPDATE" then
@@ -411,37 +411,16 @@ function ns.CVarTraceUndo()
 	Say("your options put back: " .. table.concat(parts, " "))
 end
 
-local function Arm()
-	CinematicDB.cvarTraceArmed = true
-	CinematicDB.cvarTraceLog = nil
-	-- (Not ns.ReloadOrAsk: its Reload popup's cover errors on Forever as it
-	-- anchors to the popup's button, QoL/Reload.lua:229, 2026-11-20. Where
-	-- our code can't reload, you type it.)
-	if not ns.reloadBlocked then
-		ReloadUI()
-		return
-	end
-	if ns.TestPrompt then
-		ns.TestPrompt("CVar trace armed. Stand near friendly NPCs, then type /reload", 10)
-	else
-		ns.Print("cvar trace armed: stand near friendly NPCs, then type /reload")
-	end
-end
-
--- The command. untick: the game's plate options switched off first, while
--- CineMode holds them as a player in it would (UNTICK, above), then armed.
-function ns.CVarTraceTest(untick)
-	if not untick then
-		Arm()
-		return
-	end
+local function Untick(r)
 	if InCombatLockdown() then
-		ns.Print("cvar trace untick: not in a fight (the game won't change plate options then)")
-		return
+		return r:Skip("in a fight: the game won't change plate options then")
 	end
 	local pre = {}
 	local t0 = GetTime()
-	local function P(text) pre[#pre + 1] = ("pre %.1f %s"):format(GetTime() - t0, text) end
+	local function P(text)
+		pre[#pre + 1] = ("pre %.1f %s"):format(GetTime() - t0, text)
+		r:Log(text)
+	end
 	local function Values(label)
 		local parts = {}
 		for _, cvar in ipairs(UNTICK) do
@@ -454,6 +433,7 @@ function ns.CVarTraceTest(untick)
 	end
 	local cineAtStart = CineOn()
 	CinematicDB.cvarTraceCineWas = cineAtStart
+	r:Keep("cineWas", cineAtStart)
 	-- (Your own values, before anything: what's put back at the end.)
 	local undo, unticked = {}, {}
 	for _, cvar in ipairs(UNTICK) do
@@ -470,33 +450,91 @@ function ns.CVarTraceTest(untick)
 	P(("untick run: CineMode %s, Nameplates page %s, Cinematic's kept plate values: %s"):format(tostring(cineAtStart),
 		tostring(ns.db and ns.db.handlePlates), #ours > 0 and table.concat(ours, " ") or "none"))
 	Values("at the start")
-	if ns.TestPrompt then ns.TestPrompt("CVar trace untick: hands off, about 6 sec, then a reload.", 8) end
 	if not cineAtStart and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
-	C_Timer.After(2, function()
-		Values(("CineMode %s"):format(CineOn() and "ON" or "off (could not turn it on)"))
-		-- (As the game's options would: each one on switched off.)
-		for _, cvar in ipairs(UNTICK) do
-			if GetCVar(cvar) ~= nil and GetCVar(cvar) ~= "0" then
-				SetCVar(cvar, "0")
-				unticked[cvar] = true
-			end
+	r:Sleep(2)
+	Values(("CineMode %s"):format(CineOn() and "ON" or "off (could not turn it on)"))
+	-- (As the game's options would: each one on switched off.)
+	for _, cvar in ipairs(UNTICK) do
+		if GetCVar(cvar) ~= nil and GetCVar(cvar) ~= "0" then
+			SetCVar(cvar, "0")
+			unticked[cvar] = true
 		end
-		CinematicDB.cvarTraceUnticked = unticked
-		C_Timer.After(1, function()
-			Values("unticked in CineMode")
-			if CineOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
-			C_Timer.After(2, function()
-				Values("CineMode off again")
-				for _, cvar in ipairs(UNTICK) do
-					if unticked[cvar] then
-						local now = GetCVar(cvar)
-						P(("%s: %s after CineMode let go (unticked in it)%s"):format(now == "0" and "PASS" or "FAIL", cvar,
-							now == "0" and " stayed off" or (" is " .. tostring(now))))
-					end
-				end
-				CinematicDB.cvarTracePre = pre
-				Arm()
-			end)
-		end)
-	end)
+	end
+	CinematicDB.cvarTraceUnticked = unticked
+	r:Sleep(1)
+	Values("unticked in CineMode")
+	if CineOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+	r:Sleep(2)
+	Values("CineMode off again")
+	local any = false
+	for _, cvar in ipairs(UNTICK) do
+		if unticked[cvar] then
+			any = true
+			local now = GetCVar(cvar)
+			r:Verdict(now == "0", ("%s after CineMode let go (unticked in it)%s"):format(cvar,
+				now == "0" and " stayed off" or (" is " .. tostring(now))))
+		end
+	end
+	if not any then r:Skip("every option in the list was off already: nothing to untick") end
+	CinematicDB.cvarTracePre = pre
 end
+
+-- Your options and CineMode as they were (the end, or a cut-off run at login).
+local function PutBack(extra)
+	local said = {}
+	if CinematicDB.cvarTraceUndo then
+		ns.CVarTraceUndo()
+		said[#said + 1] = "your plate options put back"
+	end
+	CinematicDB.cvarTraceArmed, CinematicDB.cvarTraceCineWas, CinematicDB.cvarTracePre = nil, nil, nil
+	local was = extra and extra.cineWas
+	if was ~= nil and was ~= "<nil>" and CineOn() ~= was and _G.Cinematic_ToggleCineMode then
+		_G.Cinematic_ToggleCineMode()
+		said[#said + 1] = "CineMode " .. (was and "on" or "off") .. " again"
+	end
+	return #said > 0 and table.concat(said, ", ") or "nothing to put back"
+end
+
+ns.TestKit.Define({
+	name = "cvartrace",
+	key = "cvarTraceTest",
+	title = "CVar trace",
+	about = "plate options you untick stay off through a login, and who changes plate settings at login (2 3: the trace alone)",
+	needs = "Open world or a city (not a dungeon), out of a fight, near friendly NPCs",
+	cineMode = true, -- (step 1 turns it on and off itself; the trace turns it off)
+	cvars = UNTICK,
+	files = { "AddonSupport.lua", "Effects.lua", "Support/Plater.lua", "Core.lua" },
+	putBack = PutBack,
+	steps = {
+		{ key = "untick", title = "the game's plate options unticked in CineMode", seconds = 6, handsOff = true,
+			run = Untick },
+		{ key = "reload", title = "armed: reload", run = function(r)
+			CinematicDB.cvarTraceArmed = true
+			CinematicDB.cvarTraceLog, CinematicDB.cvarTraceDone = nil, nil
+			r:WaitFor("Click Reload: the trace records the next login (hands off after it).",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "trace", title = "the login traced", seconds = WATCH_FOR + 5, run = function(r)
+			if not CinematicDB.cvarTraceLog then
+				return r:Skip("no trace recorded: step 2's reload didn't arm it")
+			end
+			r:WaitFor(("Recording the login for %d s: hands off."):format(WATCH_FOR),
+				{ handsOff = true, seconds = WATCH_FOR, check = function() return CinematicDB.cvarTraceDone end })
+			CinematicDB.cvarTraceDone = nil
+			local log = CinematicDB.cvarTraceLog or {}
+			local judged = 0
+			for _, line in ipairs(log) do
+				local result, text = line:match("^[%d%.]+ (%u%u%u%u?): (.+)$")
+				if result == "PASS" or result == "FAIL" then
+					judged = judged + 1
+					r:Verdict(result == "PASS", text)
+				elseif line:find(" B: ", 1, true) or line:find("plate addons followed", 1, true)
+					or line:find("settings changed since", 1, true) then
+					r:Log(line)
+				end
+			end
+			if judged == 0 then r:Log("no options unticked before the reload: nothing judged (the trace alone)") end
+			r:Log(("the whole trace: %d lines in cvarTraceLog (read_log.py cvarTraceLog)"):format(#log))
+		end },
+	},
+})

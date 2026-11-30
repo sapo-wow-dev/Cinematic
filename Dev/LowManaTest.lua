@@ -1,11 +1,19 @@
 -- /cine debug lowmana: one run recording why low mana (Health & Resources'
 -- "Show below this much mana") doesn't bring up your resource bar or player
--- frame. For 40 seconds the big test box (ns.PadTestBox) says what to do and
--- what it sees, and the log ("lowmana") gets each link of the chain whenever
--- it changes: CineMode, the page, the slider and tick, the game's display
--- setting, your mana and whether it reads as low, and per frame whether the
--- rule keeps it up, its fade alpha and whether it's drawn. A verdict at the
--- end names the first link that broke. Dev copy only (CinematicDev.toc).
+-- frame. The log gets each link of the chain whenever it changes: CineMode,
+-- the page, the slider and tick, the game's display setting, your mana and
+-- whether it reads as low, and per frame whether the rule keeps it up, its
+-- fade alpha and whether it's drawn.
+--
+-- A kit test (Dev/TestKit.lua), into CinematicDB.lowmanaTestLog. Steps:
+--   1 watch    for 40 s the box says what to do (CineMode on, spend mana)
+--              and what it sees; a red LOW MANA sign when the game says
+--              mana is under the share (mana secret: its own alpha)
+--   2 verdict  the first link that broke (PASS: WORKED, a frame came up;
+--              FAIL: the link named); mana secret all run: you're asked
+--              whether the frame came up with the sign (Yes / No)
+-- CineMode is yours to turn on (the kit leaves it alone). Dev copy only
+-- (CinematicDev.toc).
 local _, ns = ...
 
 local LENGTH = 40 -- seconds
@@ -16,9 +24,8 @@ local WATCH = {
 	CinematicPersonalPower = "prdWhenNotFull", CinematicPersonalMana = "prdWhenNotFull",
 }
 
-local run -- { at, ticker, last, facts }
+local run -- { at, last, facts, secretUsed, barNested }: this run's
 
-local function Log(text) ns.Log("lowmana", text) end
 local function Num(value)
 	if value == nil then return "nil" end
 	if issecretvalue and issecretvalue(value) then return "secret" end
@@ -62,6 +69,7 @@ end
 local sign
 local function Sign(show)
 	if not sign then
+		if not show then return end
 		sign = CreateFrame("Frame", nil, UIParent)
 		sign:SetFrameStrata("TOOLTIP")
 		sign:SetSize(420, 40)
@@ -78,7 +86,9 @@ local function Sign(show)
 	if show then ns.SetLowManaSecretAlpha(sign) end
 end
 
-local function Tick()
+-- One look at the chain: its line logged when it changed; returns what the
+-- box says to do.
+local function Tick(r)
 	local db = ns.db
 	local facts = run.facts
 	local cine = ns.lastCinematic and true or false
@@ -131,50 +141,47 @@ local function Tick()
 		barLine)
 	if line ~= run.last then
 		run.last = line
-		Log(("%.1fs %s"):format(GetTime() - run.at, line))
+		r:Log(("%.1fs %s"):format(GetTime() - run.at, line))
 	end
 	-- The box: what to do, and what it sees.
-	local left = math.max(0, math.ceil(LENGTH - (GetTime() - run.at)))
-	local say
-	if not cine then
-		say = "Turn CineMode ON"
-	elseif not share and Readable(UnitPowerMax("player", 0)) and UnitPowerMax("player", 0) == 0 then
-		say = "This character has no mana (max mana 0): log one that has"
-	elseif not share then
-		say = ("Spend mana under %d%%. When the red LOW MANA sign shows, does your %s show too?"):format(
-			math.floor(wanted * 100 + 0.5), run.secretUsed or "player frame")
-	elseif share >= wanted then
-		say = ("Spend mana: cast heals till you're under %d%% (now %d%%)"):format(math.floor(wanted * 100 + 0.5),
-			math.floor(share * 100))
-	else
-		say = ("Mana %d%%: low. Up now: %s"):format(math.floor(share * 100),
-			#shown > 0 and table.concat(shown, ", ") or "NOTHING")
+	if not cine then return "Turn CineMode ON." end
+	if not share and Readable(UnitPowerMax("player", 0)) and UnitPowerMax("player", 0) == 0 then
+		return "This character has no mana (max mana 0): log one that has."
 	end
-	ns.PadTestBox(say, ("%d sec left  (type it again to stop)"):format(left))
-	if left <= 0 then ns.LowManaTest(true) end
+	if not share then
+		return ("Spend mana under %d%%. When the red LOW MANA sign shows, does your %s show too?"):format(
+			math.floor(wanted * 100 + 0.5), run.secretUsed or "player frame")
+	end
+	if share >= wanted then
+		return ("Spend mana: cast heals till you're under %d%% (now %d%%)."):format(math.floor(wanted * 100 + 0.5),
+			math.floor(share * 100))
+	end
+	return ("Mana %d%%: low. Up now: %s"):format(math.floor(share * 100), #shown > 0 and table.concat(shown, ", ") or "NOTHING")
 end
 
+-- The first link that broke: ok (true: worked, nil: ask), text.
 local function Verdict()
 	local f, db = run.facts, ns.db
 	local wanted = math.floor((db.prPowerPlayer or 0) * 100 + 0.5)
-	if not f.cine then return "CineMode was never on: low mana only brings frames up in CineMode" end
-	if not f.page then return "The Health & Resources page was off" end
-	if wanted == 0 then return "Player Frame's power row is at Show below 0%" end
+	if not f.cine then return false, "CineMode was never on: low mana only brings frames up in CineMode" end
+	if not f.page then return false, "The Health & Resources page was off" end
+	if wanted == 0 then return false, "Player Frame's power row is at Show below 0%" end
 	if not f.read then
 		local used = {}
 		for name in pairs(WATCH) do
 			if f[name] and f[name].secret then used[#used + 1] = name end
 		end
+		table.sort(used)
 		if #used == 0 then
-			return ("Mana secret all run, and no frame got the game's alpha (curve API %s)"):format(
+			return false, ("Mana secret all run, and no frame got the game's alpha (curve API %s)"):format(
 				Bool(ns.ManaCurveReady and ns.ManaCurveReady()))
 		end
-		return ("Mana secret: the game set the alpha of %s%s. Did it come up under the share? Tell me"):format(
-			table.concat(used, ", "), ns.lowManaSecretError and (" (error: " .. ns.lowManaSecretError .. ")") or "")
+		return nil, ("Mana secret: the game set the alpha of %s%s"):format(table.concat(used, ", "),
+			ns.lowManaSecretError and (" (error: " .. ns.lowManaSecretError .. ")") or "")
 	end
 	if not f.low then
-		return ("Your mana never read as low: lowest %d%%, needs under %d%%"):format(math.floor((f.lowest or 1) * 100),
-			wanted)
+		return false, ("Your mana never read as low: lowest %d%%, needs under %d%%"):format(
+			math.floor((f.lowest or 1) * 100), wanted)
 	end
 	local kept, faded, notDrawn, worked = {}, {}, {}, {}
 	for name in pairs(WATCH) do
@@ -191,37 +198,63 @@ local function Verdict()
 		end
 	end
 	if #kept == 0 then
-		return ("Low mana read, but no frame took it (game display on %s, Your player frame too %s)"):format(
+		return false, ("Low mana read, but no frame took it (game display on %s, Your player frame too %s)"):format(
 			Bool(ns.PersonalDisplayOn and ns.PersonalDisplayOn()), Bool((db.prPowerPlayer or 0) > 0))
 	end
-	if #worked > 0 then return "WORKED: came up: " .. table.concat(worked, ", ") end
-	if #faded > 0 then return "The rule said show, but the fade never rose: " .. table.concat(faded, ", ") end
-	return "Faded in, but drawn hidden (a parent or the plate): " .. table.concat(notDrawn, ", ")
+	if #worked > 0 then return true, "WORKED: came up: " .. table.concat(worked, ", ") end
+	if #faded > 0 then return false, "The rule said show, but the fade never rose: " .. table.concat(faded, ", ") end
+	return false, "Faded in, but drawn hidden (a parent or the plate): " .. table.concat(notDrawn, ", ")
 end
 
--- Typed again while running: stops. done: the time ran out.
-function ns.LowManaTest(done)
-	if run then
-		run.ticker:Cancel()
-		local verdict = Verdict()
-		Log("verdict " .. verdict)
-		ns.Print("low mana test: " .. verdict)
-		run = nil
+ns.TestKit.Define({
+	name = "lowmana",
+	key = "lowmanaTest",
+	title = "Low mana check",
+	about = "why low mana (Health & Resources' Show below) doesn't bring your resource bar or player frame up",
+	needs = "A character with mana, out of a fight to start",
+	cineMode = true, -- (you turn it on: low mana only brings frames up in CineMode)
+	settings = { "prPowerPlayer" },
+	files = { "UI/PersonalResources.lua", "Style/PersonalMana.lua" },
+	context = function()
+		local addons = {}
+		for _, name in ipairs({ "ElvUI", "EllesmereUI", "ShadowedUnitFrames", "UnhaltedUnitFrames" }) do
+			if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name) then addons[#addons + 1] = name end
+		end
+		return "unit frame addons loaded: " .. (#addons > 0 and table.concat(addons, ", ") or "none")
+	end,
+	setup = function() run = { at = GetTime(), facts = {} } end,
+	putBack = function()
 		Sign(false)
-		ns.PadTestBox(done and "Test done." or "Test stopped.", verdict, 1, 0.82, 0)
-		C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
-		return
-	end
-	if done then return end
-	local addons = {}
-	for _, name in ipairs({ "ElvUI", "EllesmereUI", "ShadowedUnitFrames", "UnhaltedUnitFrames" }) do
-		if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name) then addons[#addons + 1] = name end
-	end
-	run = { at = GetTime(), facts = {} }
-	Log(("start: unit frame addons loaded: %s"):format(#addons > 0 and table.concat(addons, ", ") or "none"))
-	run.ticker = C_Timer.NewTicker(0.5, function()
-		local ok, err = pcall(Tick)
-		if not ok then Log("error: " .. tostring(err)) end
-	end)
-	ns.Print(("low mana test: %d sec, follow the box"):format(LENGTH))
-end
+		return "the LOW MANA sign hidden"
+	end,
+	steps = {
+		{ key = "watch", title = "your mana and frames watched", seconds = LENGTH, run = function(r)
+			run = run or { at = GetTime(), facts = {} }
+			run.at = GetTime()
+			local said
+			while GetTime() - run.at < LENGTH do
+				local ok, say = pcall(Tick, r)
+				if not ok then
+					r:Log("error: " .. tostring(say))
+				elseif say ~= said then
+					said = say
+					r:Prompt(say, nil, math.max(1, LENGTH - (GetTime() - run.at)))
+				end
+				r:Sleep(0.5)
+			end
+			Sign(false)
+		end },
+		{ key = "verdict", title = "the first link that broke", run = function(r)
+			if not run or next(run.facts) == nil then
+				return r:Skip("nothing watched: step 1 didn't run")
+			end
+			local ok, text = Verdict()
+			if ok == nil then
+				local _, answer = r:WaitFor(text .. ". Did your frame come up with the red LOW MANA sign?",
+					{ buttons = { "Yes", "No" } })
+				return r:Verdict(answer == "Yes", text .. ": came up with the sign, you said " .. tostring(answer))
+			end
+			r:Verdict(ok, text)
+		end },
+	},
+})

@@ -3,22 +3,26 @@
 -- messages have a secret text and place on Forever, and hanging them on a
 -- stand-in hid them. So one run tries each way in turn, each step just "heal
 -- yourself": the text is pushed 300 UI units right of the middle (Shoulder
--- Cam not needed), a screenshot is taken 0.5 s after each heal or hit on you,
--- and the step's own numbers go in the log (SetPoint calls the hook saw, how
--- many it moved, secret places, errors, what the texts hang on).
+-- Cam not needed), a screenshot is taken 0.5 s after each of the first two
+-- heals or hits on you, and the step's own numbers go in the log (SetPoint
+-- calls the hook saw, how many it moved, secret places, errors, what the
+-- texts hang on).
+--
+-- A kit test (Dev/TestKit.lua); the setup logs what the game's combat text
+-- has to work with. Steps (numbers as before: /cine debug cttest 3 5):
 --   1 game     nothing moved: the text where the game puts it (to compare with)
 --   2 sum      put again with the push added to the game's x, y (skipped when secret)
 --   3 adjust   AdjustPointsOffset by the push (the game sums it)
 --   4 stand    hung on a stand-in frame over the game's, pushed
 --   5 frame    the CombatText frame itself pushed (moves them if they hang on it)
 --   6 table    the game's start and end places (COMBAT_TEXT_LOCATIONS) pushed
--- Into CinematicDB.combatTextTestLog. Puts everything back after each step.
--- Dev copy only.
+-- Each: PASS when it ran (the screenshot says where the text went), FAIL on
+-- an error or when the hook moved none. Everything put back after each step.
+-- Into CinematicDB.combatTextTestLog. Dev copy only.
 local _, ns = ...
 
 local PUSH = 300  -- UI units right of where the game puts it
-local WAIT = 4    -- seconds to read a step
-local STEP = 16   -- seconds a step lasts in all
+local SECOND = 8  -- seconds a step waits for a second heal or hit
 
 local STEPS = {
 	{ key = "game", say = "the game's own place: the text should be in the MIDDLE" },
@@ -29,11 +33,12 @@ local STEPS = {
 	{ key = "table", say = "way 6 of 6: the text should be far RIGHT of the middle" },
 }
 
-local run -- { at, steps, step, notes, ticker, keptCT, keptTable }
+local cur -- the kit's run, while it goes
+local kept = {} -- { ct = points, places = { startX, endX } }: what a step moved
+local note -- { hits, combat }: the step's heals and hits
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.combatTextTestLog
-	if log then log[#log + 1] = ("%s %.1f %s"):format(date("%H:%M:%S"), run and GetTime() - run.at or 0, text) end
+	if cur then cur:Log(text) end
 end
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 local function T(v)
@@ -44,10 +49,6 @@ local function T(v)
 		return ok and name and not Secret(name) and tostring(name) or "table"
 	end
 	return tostring(v)
-end
-local function Shot(what)
-	local ok = pcall(function() Screenshot() end)
-	Say(("screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
 end
 
 -- The texts showing now: words, place, what they hang on (each value plain or "secret").
@@ -102,144 +103,113 @@ local function Begin(key)
 		local frame = _G.CombatText
 		local points = {}
 		for i = 1, frame:GetNumPoints() do points[i] = { frame:GetPoint(i) } end
-		run.keptCT = points
+		kept.ct = points
 		frame:ClearAllPoints()
 		for _, p in ipairs(points) do frame:SetPoint(p[1], p[2], p[3], (p[4] or 0) + PUSH, p[5] or 0) end
 		return ("pushed the frame (%d points)"):format(#points)
 	elseif key == "table" then
 		local places = _G.COMBAT_TEXT_LOCATIONS
 		if type(places) ~= "table" then return "no COMBAT_TEXT_LOCATIONS on this client" end
-		run.keptTable = { startX = places.startX, endX = places.endX }
+		kept.places = { startX = places.startX, endX = places.endX }
 		for _, field in ipairs({ "startX", "endX" }) do
 			if type(places[field]) == "number" and not Secret(places[field]) then places[field] = places[field] + PUSH end
 		end
-		return ("pushed startX %s -> %s, endX %s -> %s"):format(T(run.keptTable.startX), T(places.startX),
-			T(run.keptTable.endX), T(places.endX))
+		return ("pushed startX %s -> %s, endX %s -> %s"):format(T(kept.places.startX), T(places.startX),
+			T(kept.places.endX), T(places.endX))
 	end
 	return "hook way: " .. tostring(follow.method)
 end
 
 local function PutBack()
 	local follow = ns.CombatTextFollow
+	if not follow then return end
 	follow.testShift, follow.method = nil, follow.normal
-	if run and run.keptCT then
+	if kept.ct then
 		local frame = _G.CombatText
 		frame:ClearAllPoints()
-		for _, p in ipairs(run.keptCT) do frame:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
-		run.keptCT = nil
+		for _, p in ipairs(kept.ct) do frame:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+		kept.ct = nil
 	end
-	if run and run.keptTable then
+	if kept.places then
 		local places = _G.COMBAT_TEXT_LOCATIONS
-		places.startX, places.endX = run.keptTable.startX, run.keptTable.endX
-		run.keptTable = nil
+		places.startX, places.endX = kept.places.startX, kept.places.endX
+		kept.places = nil
 	end
 end
 
-local function Verdict(index)
-	local step = STEPS[index]
-	local note = run.notes[index]
-	if not note then return end
-	local stats = ns.CombatTextFollow.stats
-	local verdict
-	if note.hits == 0 then
-		verdict = "NO HEAL OR HIT SEEN (redo: /cine debug cttest " .. index .. ")"
-	elseif stats.err then
-		verdict = "ERROR " .. stats.err
-	elseif ns.CombatTextFollow.method and stats.slid == 0 then
-		verdict = "NOT MOVED (" .. (stats.skipped > 0 and "every place was secret" or "the hook never moved one") .. ")"
-	else
-		verdict = "ran; see the screenshot"
-	end
-	Say(("verdict %d %s: %s | heals/hits %d, in combat %s, SetPoint seen %d, moved %d, secret places %d, skipped %d, hang on %s; %s"):format(
-		index, step.key, verdict, note.hits, tostring(note.combat), stats.seen, stats.slid, stats.secret, stats.skipped,
-		tostring(stats.anchor), note.setup or "-"))
-end
-
+-- (Every heal or hit on you while a step waits: counted.)
 local watcher = CreateFrame("Frame")
 watcher:SetScript("OnEvent", function()
-	if not (run and run.recording) then return end
-	local index = run.step
-	local note = run.notes[index]
+	if not note then return end
 	note.hits = note.hits + 1
 	note.combat = note.combat or InCombatLockdown()
-	if note.hits <= 2 then
-		local hit = note.hits
-		C_Timer.After(0.5, function()
-			if run and run.step == index then
-				Say(("step %d %s, heal/hit %d:"):format(index, STEPS[index].key, hit))
-				pcall(Showing)
-				Shot(("step %d %s hit %d"):format(index, STEPS[index].key, hit))
-			end
-		end)
-	end
 end)
 
-local function Finish(done)
-	if not run then return end
-	if run.step and run.notes[run.step] then Verdict(run.step) end
-	PutBack()
-	if run.ticker then run.ticker:Cancel() end
-	watcher:UnregisterAllEvents()
-	run = nil
-	ns.PadTestBox(done and "Combat text test done. /reload, then say \"check log\"." or "Combat text test stopped.", "",
-		1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Tick()
-	local now = GetTime() - run.at
-	local slot = math.floor(now / STEP) + 1
-	if slot > #run.steps then
-		Finish(true)
-		return
-	end
-	local index = run.steps[slot]
-	local into = now - (slot - 1) * STEP
-	if index ~= run.step then
-		if run.step and run.notes[run.step] then Verdict(run.step) end
-		PutBack()
-		run.step, run.recording = index, false
-		run.notes[index] = { hits = 0 }
-		Say(("--- step %d %s (in combat %s) ---"):format(index, STEPS[index].key, tostring(InCombatLockdown())))
-		local ok, setup = pcall(Begin, STEPS[index].key)
-		run.notes[index].setup = ok and setup or ("setup error: " .. tostring(setup))
-		Say("  " .. run.notes[index].setup)
-	end
-	local say = ("Step %d of %d: HEAL YOURSELF (or take a hit).\n%s"):format(slot, #run.steps, STEPS[index].say)
-	if into < WAIT then
-		ns.PadTestBox(say, ("GET READY: starts in %d"):format(math.ceil(WAIT - into)), 1, 0.82, 0)
-	else
-		run.recording = true
-		ns.PadTestBox(say, ("RECORDING: %d sec left"):format(math.ceil(STEP - into)), 0.3, 1, 0.3)
-	end
-end
-
-function ns.CombatTextTest(args)
-	if run then
-		Finish(false)
-		return
-	end
-	if not ns.CombatTextFollow then
-		ns.Print("combat text test: Shoulder Cam isn't loaded")
-		return
-	end
-	local steps = {}
-	for number in (args or ""):gmatch("%d+") do
-		number = tonumber(number)
-		if STEPS[number] then steps[#steps + 1] = number end
-	end
-	if #steps == 0 then for i = 1, #STEPS do steps[i] = i end end
-	CinematicDB.combatTextTestLog = {}
-	run = { at = GetTime(), steps = steps, notes = {} }
-	Say(("start: %s (game %s), in combat %s, steps %s"):format(ns.isRetail and "retail" or "Forever",
-		tostring((select(4, GetBuildInfo()))), tostring(InCombatLockdown()), table.concat(steps, " ")))
-	pcall(Survey)
-	watcher:RegisterUnitEvent("UNIT_COMBAT", "player")
-	run.ticker = C_Timer.NewTicker(0.25, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			Finish(false)
+local function Way(index)
+	local step = STEPS[index]
+	return function(r)
+		if not ns.CombatTextFollow then return r:Skip("Shoulder Cam isn't loaded") end
+		cur = r
+		note = { hits = 0 }
+		watcher:RegisterUnitEvent("UNIT_COMBAT", "player")
+		local ok, setup = pcall(Begin, step.key)
+		setup = ok and setup or ("setup error: " .. tostring(setup))
+		r:Log(("in combat %s; %s"):format(tostring(InCombatLockdown()), setup))
+		local seen = note.hits
+		r:WaitFor(("Heal yourself (or take a hit): %s."):format(step.say), { check = function() return note.hits > seen end })
+		for hit = 1, 2 do
+			if hit == 2 then
+				local deadline = GetTime() + SECOND
+				seen = note.hits
+				local why = r:WaitFor(("Once more: heal yourself (or take a hit), %d s. %s."):format(SECOND, step.say),
+					{ seconds = SECOND, check = function()
+						if note.hits > seen then return "hit" end
+						return GetTime() >= deadline and "time"
+					end })
+				if why ~= "hit" then break end
+			end
+			r:Sleep(0.5)
+			Say(("heal/hit %d:"):format(hit))
+			pcall(Showing)
+			r:Shot(("step %d %s hit %d"):format(index, step.key, hit))
 		end
-	end)
+		watcher:UnregisterAllEvents()
+		local stats = ns.CombatTextFollow.stats
+		local line = ("heals/hits %d, in combat %s, SetPoint seen %d, moved %d, secret places %d, skipped %d, hang on %s; %s"):format(
+			note.hits, tostring(note.combat), stats.seen, stats.slid, stats.secret, stats.skipped, tostring(stats.anchor), setup)
+		if stats.err then
+			r:Fail(("%s: ERROR %s | %s"):format(step.key, tostring(stats.err), line))
+		elseif ns.CombatTextFollow.method and stats.slid == 0 then
+			r:Fail(("%s: NOT MOVED (%s) | %s"):format(step.key,
+				stats.skipped > 0 and "every place was secret" or "the hook never moved one", line))
+		else
+			r:Pass(("%s: ran; see the screenshot | %s"):format(step.key, line))
+		end
+		note = nil
+		PutBack()
+	end
 end
+
+local steps = {}
+for i, step in ipairs(STEPS) do steps[i] = { key = step.key, title = step.say, run = Way(i) } end
+
+ns.TestKit.Define({
+	name = "cttest",
+	key = "combatTextTest",
+	title = "Combat text test",
+	about = "which way of moving the game's floating combat text works (steps 1-6: game, sum, adjust, stand, frame, table)",
+	needs = "A heal of your own, or a mob to hit you",
+	cvars = { "enableFloatingCombatText" },
+	files = { "Camera/ShoulderCam.lua" },
+	setup = function(r)
+		cur = r
+		if ns.CombatTextFollow then pcall(Survey) else r:Log("Shoulder Cam isn't loaded: every step skips") end
+	end,
+	finish = function()
+		watcher:UnregisterAllEvents()
+		note = nil
+		PutBack()
+		cur = nil
+	end,
+	steps = steps,
+})

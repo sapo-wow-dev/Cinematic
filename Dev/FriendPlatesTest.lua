@@ -1,40 +1,38 @@
--- /cine debug friendplates: one run checking friendly players' plates since
--- CineMode stopped forcing them all on (6930a24, 2026-11-17: the setting
+-- /cine debug friendplates: friendly players' plates since CineMode stopped
+-- forcing them all on (6930a24, 2026-11-17: the setting
 -- nameplateShowFriendlyPlayers held only where a row wants it, or your target
--- is a friendly player). In a busy city, CineMode on, steps in the big test
--- box (Frames.lua's ns.PadTestBox), each waiting for what it asks of you:
---   1 no target      clear your target; hands off, the camera turns fast:
+-- is a friendly player). In a busy city, CineMode on.
+--
+-- A kit test (Dev/TestKit.lua), each step waiting for what it asks of you:
+--   1 cinemode       CineMode on (a button turns it on)
+--   2 no target      clear your target; hands off, the camera turns fast:
 --                    the setting off, no friendly player plates, no game
 --                    names over heads (their name setting held off)
---   2 friend target  target a friendly PLAYER; hands off, the camera turns
+--   3 friend target  target a friendly PLAYER; hands off, the camera turns
 --                    fast: the setting on, their plate up with its name
 --                    showing, and what turning costs meanwhile
---   3 cleared        clear your target: the setting lets go, plates go
---   4 group          only while you're in a group: each member near you
+--   4 cleared        clear your target: the setting lets go, plates go
+--   5 group          only while you're in a group: each member near you
 --                    has a plate, its name showing (skipped solo)
--- Each check logs PASS or FAIL with what it read, the timed steps frames,
+-- Each check a PASS or FAIL with what it read; the timed steps log frames,
 -- ms a frame, fps, Cinematic's ms, plates up and added a second, and a
 -- screenshot each (look for names over heads that shouldn't be there).
 -- Into CinematicDB.friendPlatesLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
-local SETUP = 8 -- seconds before the first step
 local FAST = 2 -- of the camera's yaw speed (PlateCostTest.lua's FAST)
 local TURN_SECONDS = 12
 local SETTLE = 2 -- seconds for the plate setting to follow a target change
-local WAIT_MAX = 45 -- seconds a step waits for you before it's skipped
 -- (The game's setting for friendly players' names over their heads.)
 local FRIEND_NAME_CVAR = "UnitNameFriendlyPlayerName"
 
-local run -- { at, index, phase, phaseAt, notes, cine, turning, pass, fail }
+local run -- { r, turning }: while the test runs
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.friendPlatesLog
-	if log then log[#log + 1] = ("%.1f %s"):format(run and GetTime() - run.at or 0, text) end
+	if run and run.r then run.r:Log(text) end
 end
 local function Check(what, ok, detail)
-	if ok then run.pass = run.pass + 1 else run.fail = run.fail + 1 end
-	Say(("  %s %s: %s"):format(ok and "PASS" or "FAIL", what, detail))
+	if run and run.r then run.r:Verdict(ok, ("%s: %s"):format(what, tostring(detail))) end
 end
 
 local function Turn(on)
@@ -165,11 +163,6 @@ local function Result()
 	m = nil
 	return line, figures
 end
-local function Shot(what)
-	ns.PadTestBoxHide()
-	local ok = pcall(function() Screenshot() end)
-	return ("screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)")
-end
 
 -- The group's units near enough for a plate.
 local function GroupUnits()
@@ -182,10 +175,26 @@ local function GroupUnits()
 	return units
 end
 
+-- (Queue run q4f92, 2026-11-29: 10 PASS, Stormwind, Forever.)
+local PROVEN = "friendplates q4f92 2026-11-29"
+-- The game's plate stacking: a flag per kind (Enum.NamePlateStackType).
+local STACK_CVAR = "nameplateStackingTypes"
+local STACK_FRIENDLY = Enum and Enum.NamePlateStackType and Enum.NamePlateStackType.Friendly or 2
+local STACK_OTHERS = { "nameplateOverlapV", "nameplateOverlapH", "nameplateMotionSpeed", "nameplateOtherTopInset",
+	"nameplateLargeTopInset", "nameplateTargetRadialPosition", "nameplateMaxDistance" }
+local function StackLine()
+	local parts = { ("%s=%q enemy %s friendly %s"):format(STACK_CVAR, tostring(GetCVar(STACK_CVAR)),
+		tostring(Ask(GetCVarBitfield, STACK_CVAR, Enum and Enum.NamePlateStackType and Enum.NamePlateStackType.Enemy or 1)),
+		tostring(Ask(GetCVarBitfield, STACK_CVAR, STACK_FRIENDLY))) }
+	for _, cvar in ipairs(STACK_OTHERS) do parts[#parts + 1] = cvar .. "=" .. tostring(GetCVar(cvar)) end
+	return table.concat(parts, " ")
+end
+
 -- Each step: what the box asks (and when it's done), whether the camera
--- turns, and its checks once ready (settled) and after turning.
+-- turns, and its checks once ready (settled) and after turning, or its
+-- probe (shots and settings of its own) in place of turning.
 local STEPS = {
-	{ key = "no-target", ask = "CLEAR your target (Escape). Then HANDS OFF: the camera turns by itself.",
+	{ key = "no-target", proven = PROVEN, ask ="CLEAR your target (Escape). Then HANDS OFF: the camera turns by itself.",
 		ready = function() return not Ask(UnitExists, "target") end, turn = true,
 		checks = function()
 			Say("  " .. SettingLine())
@@ -205,7 +214,7 @@ local STEPS = {
 			end
 		end },
 	{ key = "friend-target", ask = "TARGET a friendly PLAYER (click one, not an NPC). Then HANDS OFF: the camera turns.",
-		ready = TargetIsFriendlyPlayer, turn = true,
+		ready = TargetIsFriendlyPlayer, turn = true, proven = PROVEN,
 		checks = function()
 			Say("  " .. SettingLine())
 			Say(("  target: %s"):format(tostring(Ask(UnitName, "target"))))
@@ -227,7 +236,44 @@ local STEPS = {
 				Say("  (target gone or out of view after turning: not checked again)")
 			end
 		end },
-	{ key = "cleared", ask = "CLEAR your target (Escape). Stay still.",
+	-- (2026-11-29: Target names on Always, yet a friendly player target's name
+	-- sat over someone else in a crowd, or nowhere: the game's plate stacking
+	-- pushing it, every friendly player's plate up (invisible) while you target
+	-- one? Plate places can't be read, so the shots say: stacking as it is,
+	-- then its Friendly flag flipped, then put back.)
+	{ key = "stacking", ask = "TARGET a friendly PLAYER standing in a crowd of players. Then HANDS OFF.",
+		ready = TargetIsFriendlyPlayer,
+		checks = function()
+			Say(("  target: %s; %s"):format(tostring(Ask(UnitName, "target")), StackLine()))
+			local all, others = FriendPlateCount()
+			Say(("  friendly player plates up %d (%d not your target) of %d plates"):format(all, others, #Plates()))
+			local plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
+			local shown, detail = NameShowing("target", plate)
+			Say(("  target name: shown %s; %s"):format(tostring(shown), detail))
+		end,
+		-- (Run q8130: the stacking flag couldn't be flipped (value "A"), and the
+		-- name sat at the screen's left edge, away from everyone. Now: the
+		-- whole plate shown for a shot, so its bar says where the game put the
+		-- plate: name on the bar = the game's placing; bar over the player,
+		-- name elsewhere = ours.)
+		probe = function(r)
+			local plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
+			local frame = plate and plate.UnitFrame
+			local icon = frame and frame.behindCameraIcon
+			Say(("  offscreen: behind-camera icon %s, nameplateShowOffscreen %s, target visible %s, in view range %s"):format(
+				icon and tostring(Ask(icon.IsShown, icon)) or "none", tostring(GetCVar("nameplateShowOffscreen")),
+				tostring(Ask(UnitIsVisible, "target")), tostring(Ask(CheckInteractDistance, "target", 4))))
+			r:Shot("name only: is the name over your target?")
+			r:Set("plateAlwaysYourTarget", true)
+			if ns.RefreshAllPlates then pcall(ns.RefreshAllPlates) end
+			r:Prompt("Hands off: your target's whole plate shown.", nil, SETTLE, nil, true)
+			r:Sleep(SETTLE)
+			plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
+			local shown, detail = NameShowing("target", plate)
+			Say(("  whole plate: shown %s; %s"):format(tostring(shown), detail))
+			r:Shot("whole plate: is its bar over your target, the name on the bar?")
+		end },
+	{ key = "cleared", ask = "CLEAR your target (Escape). Stay still.", proven = PROVEN,
 		ready = function() return not Ask(UnitExists, "target") end,
 		checks = function()
 			Say("  " .. SettingLine())
@@ -266,144 +312,94 @@ local STEPS = {
 		end },
 }
 
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	meter:Hide()
-	m = nil
-	Turn(false)
-	Say(("done: %d PASS, %d FAIL%s"):format(run.pass, run.fail, done and "" or " (stopped early)"))
-	run = nil
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped.", "", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Box(text, sub, waiting)
-	ns.PadTestBox(text, sub, waiting and 1 or 0.3, waiting and 0.82 or 1, waiting and 0 or 0.3)
-end
-
--- Phases of a step: "wait" (for what it asks), "settle", "turn" (or "check"
--- for a still step), then the next step.
-local function Tick()
-	local now = GetTime() - run.at
-	if InCombatLockdown() then
-		Say("stopped: a fight started")
-		Finish(false)
-		return
-	end
-	if now < SETUP then
-		Box("Stand in a BUSY city spot (lots of players), out of a fight, CineMode ON. Follow the box: it asks you to "
-			.. "target or clear, then says HANDS OFF while it turns the camera.", ("Starts in %d"):format(math.ceil(SETUP - now)),
-			true)
-		return
-	end
-	if run.index == 0 then
-		run.index, run.phase, run.phaseAt = 1, "wait", GetTime()
-		if not ns.lastCinematic then Say("note: CineMode was off at the start; the checks expect it on") end
-	end
-	local step = STEPS[run.index]
-	if not step then
-		Finish(true)
-		return
-	end
-	local into = GetTime() - run.phaseAt
-	local function Next()
-		run.index, run.phase, run.phaseAt = run.index + 1, "wait", GetTime()
-	end
-	if run.phase == "wait" then
-		if not run.said then
-			run.said = true
-			Say(("--- step %d: %s (CineMode %s, plates up %d) ---"):format(run.index, step.key, tostring(ns.lastCinematic),
-				#Plates()))
-			local skipped = step.skip and step.skip()
-			if skipped then
-				Say("  skipped: " .. skipped)
-				run.said = nil
-				Next()
-				return
-			end
-		end
-		if step.ready() then
-			run.phase, run.phaseAt, run.said = "settle", GetTime(), nil
-		elseif into > WAIT_MAX then
-			Say(("  skipped: waited %d sec for: %s"):format(WAIT_MAX, step.ask))
-			run.said = nil
-			Next()
-		else
-			Box(("%d/%d: %s"):format(run.index, #STEPS, step.ask), ("WAITING FOR YOU: %d sec"):format(
-				math.ceil(WAIT_MAX - into)), true)
-		end
-		return
-	end
-	if run.phase == "settle" then
-		if not step.ready() then
-			Say("  undone before it settled: waiting again")
-			run.phase, run.phaseAt = "wait", GetTime()
-			run.said = true
+-- One step: waits for what it asks, lets the setting settle, checks, then
+-- turns the camera (or a shot for a still one).
+local function Phase(step, number)
+	return function(r)
+		run = run or {}
+		run.r = r
+		if InCombatLockdown() then return r:Skip("in a fight: the plates test is for out of one") end
+		local skipped = step.skip and step.skip()
+		if skipped then return r:Skip(skipped) end
+		Say(("CineMode %s, plates up %d"):format(tostring(ns.lastCinematic), #Plates()))
+		if not ns.lastCinematic then Say("note: CineMode is off; the checks expect it on") end
+		-- (Done, then still done once it settled: undone, it waits again.)
+		repeat
+			if not step.ready() then r:WaitFor(step.ask, { check = step.ready }) end
+			r:Prompt("Hands off: checking.", nil, SETTLE, nil, true)
+			r:Sleep(SETTLE)
+			local held = step.ready()
+			if not held then Say("undone before it settled: waiting again") end
+		until held
+		local ok, err = pcall(step.checks)
+		if not ok then r:Fail("error in checks: " .. tostring(err)) end
+		if step.probe then
+			step.probe(r) -- (not in a pcall: it waits, a yield the pcall would refuse)
 			return
 		end
-		if into >= SETTLE then
-			local ok, err = pcall(step.checks)
-			if not ok then Say("  error in checks: " .. tostring(err)) end
-			if step.turn then
-				Turn(true)
-				Measure()
-				run.phase, run.phaseAt, run.shot = "turn", GetTime(), nil
-			else
-				Say("  " .. Shot(("step %d %s"):format(run.index, step.key)))
-				Next()
-			end
-		else
-			Box(("%d/%d: %s"):format(run.index, #STEPS, step.ask), "HANDS OFF: checking", false)
-		end
-		return
-	end
-	if run.phase == "turn" then
-		if not run.shot and into >= TURN_SECONDS / 2 then
-			run.shot = true
-			Say("  " .. Shot(("step %d %s"):format(run.index, step.key)))
+		if not step.turn then
+			r:Shot(("step %d %s"):format(number, step.key))
 			return
 		end
-		if into >= TURN_SECONDS then
-			Turn(false)
-			local line, figures = Result()
-			Say("  " .. line)
-			if step.after then
-				local ok, err = pcall(step.after, figures)
-				if not ok then Say("  error in after-checks: " .. tostring(err)) end
-			end
-			Next()
-			return
+		r:Prompt("Hands off: turning the camera.", nil, TURN_SECONDS, nil, true)
+		local began = GetTime()
+		Turn(true)
+		Measure()
+		r:Sleep(TURN_SECONDS / 2 - 1.5) -- (the shot's own wait before it: at half way)
+		r:Shot(("step %d %s"):format(number, step.key))
+		local left = began + TURN_SECONDS - GetTime()
+		if left > 0 then r:Sleep(left) end
+		Turn(false)
+		local line, figures = Result()
+		Say(line)
+		if step.after then
+			local okAfter, errAfter = pcall(step.after, figures)
+			if not okAfter then r:Fail("error in after-checks: " .. tostring(errAfter)) end
 		end
-		Box(("%d/%d: HANDS OFF, turning the camera"):format(run.index, #STEPS), ("RECORDING: %d sec left"):format(
-			math.ceil(TURN_SECONDS - into)), false)
 	end
 end
 
-function ns.FriendPlatesTest()
-	if run then
-		Finish(false)
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("friend plates test: not in a fight")
-		return
-	end
-	CinematicDB.friendPlatesLog = {}
-	run = { at = GetTime(), index = 0, notes = {}, pass = 0, fail = 0 }
-	Say(("start: %s (game %s), CineMode %s, in group %s, plates up %d; %s"):format(ns.isRetail and "retail" or "classic",
-		tostring((select(4, GetBuildInfo()))), tostring(ns.lastCinematic), tostring(IsInGroup()), #Plates(),
-		SettingLine()))
-	local wants = ns.plates and ns.plates.friendWants
-	if wants then
-		Say(("rows: Friends rows %s, Group members rows %s, Your target names %s, Your target plates %s"):format(
-			tostring(wants.players), tostring(wants.groupRows), tostring(wants.targetNames), tostring(wants.target)))
-	end
-	run.ticker = C_Timer.NewTicker(0.25, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
+local steps = {
+	{ key = "cinemode", title = "CineMode on", run = function(r)
+		run = run or {}
+		run.r = r
+		Say(("in group %s, plates up %d; %s"):format(tostring(IsInGroup()), #Plates(), SettingLine()))
+		local wants = ns.plates and ns.plates.friendWants
+		if wants then
+			Say(("rows: Friends rows %s, Group members rows %s, Your target names %s, Your target plates %s"):format(
+				tostring(wants.players), tostring(wants.groupRows), tostring(wants.targetNames), tostring(wants.target)))
 		end
-	end)
-	ns.Print("friend plates test: follow the box (type it again to stop)")
+		if ns.lastCinematic then return end
+		r:WaitFor("Turn CineMode ON (the plates checked are CineMode's).", { check = function() return ns.lastCinematic end,
+			buttons = { { label = "Turn CineMode on", fn = function() if Cinematic_ToggleCineMode then Cinematic_ToggleCineMode() end end } } })
+	end },
+}
+for i, step in ipairs(STEPS) do
+	steps[#steps + 1] = { key = step.key, title = step.ask:match("^[^.]+"), run = Phase(step, i + 1) }
 end
+
+ns.TestKit.Define({
+	name = "friendplates",
+	key = "friendPlates",
+	title = "Friend plates test",
+	about = "friendly players' plates held only where rows want them (or your target is one), CineMode on",
+	needs = "A busy city spot with lots of players, out of a fight",
+	cineMode = true, -- (the plates checked are CineMode's: step 1 asks for it on)
+	cvars = { "nameplateShowFriendlyPlayers", FRIEND_NAME_CVAR, STACK_CVAR },
+	files = { "Effects.lua", "Plates/PlateSleep.lua", "Core.lua" },
+	finish = function()
+		meter:Hide()
+		m = nil
+		if run then Turn(false) end
+		run = nil
+	end,
+	putBack = function()
+		if CinematicDB.friendPlatesTurning then
+			pcall(MoveViewLeftStop)
+			CinematicDB.friendPlatesTurning = nil
+			return "the camera's turning stopped"
+		end
+		return "nothing of its own"
+	end,
+	steps = steps,
+})

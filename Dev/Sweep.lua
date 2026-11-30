@@ -27,6 +27,13 @@
 -- logged and the CVars are put back. A /reload in the middle: put back
 -- at the next login. Stops itself in a fight. Typed again: stops.
 -- Into CinematicDB.sweepLog: FAIL and WARN lines, then a summary.
+-- A kit test (Dev/TestKit.lua), one hands-off step, 1 sweep: the run as
+-- above with the words typed after "sweep" ("full" and step numbers left to
+-- the kit; a number after "visual" or "seed" is the sweep's own), then a
+-- verdict per page that had settings or notes (PASS: no FAIL line) and one for
+-- the whole run. The kit leaves CineMode alone (the sweep compares it).
+-- ns.SettingsSweep(args, onDone) stays the engine: /cine prerelease
+-- (Dev/Prerelease.lua) and Tools/offline/sweep.lua call it.
 local ADDON, ns = ...
 
 local DROPDOWN_CHOICES = 6 -- most choices of one dropdown tried in a full run
@@ -36,6 +43,8 @@ local BOX_STEPS = 5 -- wheel steps a number box moves in a visual run
 -- counted as a setting's side effect. (profiles: the active one is saved
 -- as settings change; put back with the rest at the end.)
 local QUIET = { log = true, sweepLog = true, sweepPending = true, pageTimes = true, pageTimesOn = true,
+	-- (The test kit's own records of the run: Dev/TestKit.lua.)
+	sweepPrevLog = true, sweepUndo = true, sweepResume = true,
 	sectionsOpen = true, selfTest = true, profiles = true, hubLastTab = true, hubKept = true,
 	-- (Counters and debug lists that grow as you play: 2026-11-17's first run.)
 	slashUsage = true, chatCamDebug = true, smartFindLooks = true,
@@ -474,8 +483,9 @@ local function HidePopups()
 end
 
 local function Settings() return _G.SettingsPanel or _G.InterfaceOptionsFrame end
+-- (Under the test kit its box stays, as in the kit's own shots.)
 local function Shot(what)
-	ns.PadTestBoxHide()
+	if not run.kit then ns.PadTestBoxHide() end
 	local ok = pcall(Screenshot)
 	return ("screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)")
 end
@@ -627,8 +637,12 @@ local function QueueVisual(c, index, total)
 		c.orig = Read(c)
 		c.saved = Saved(c)
 		c.values = KINDS[c.kind].Values(c, true, run.rnd)
-		ns.PadTestBox(("%d/%d: %s > %s"):format(index, total, c.page, c.label ~= "" and c.label or c.id),
-			"Just watch. Screenshots before and after.", 1, 0.82, 0)
+		local what = ("%d/%d: %s > %s"):format(index, total, c.page, c.label ~= "" and c.label or c.id)
+		if run.kit then
+			ns.TestPrompt(what .. ". Screenshots before and after.", 3600)
+		else
+			ns.PadTestBox(what, "Just watch. Screenshots before and after.", 1, 0.82, 0)
+		end
 	end, 2)
 	Add(c.id, function()
 		panel = Settings()
@@ -637,7 +651,7 @@ local function QueueVisual(c, index, total)
 			run.panel, run.alpha = panel, alpha
 			panel:SetAlpha(0)
 		end
-		ns.PadTestBoxHide()
+		if not run.kit then ns.PadTestBoxHide() end
 	end, 0.5)
 	Add(c.id, function()
 		local value = c.values[1]
@@ -944,9 +958,11 @@ local Finish
 
 local function Box()
 	if run.visual then return end
-	ns.PadTestBox(("Settings sweep: %d of %d settings%s. Don't touch anything, stay out of fights."):format(
-		run.done, run.total, run.current and (", " .. run.current.page) or ""),
-		("%d fail, %d warn (type /cine debug sweep to stop)"):format(run.fails, run.warns), 1, 0.82, 0)
+	local text = ("Settings sweep: %d of %d settings%s. Don't touch anything, stay out of fights."):format(
+		run.done, run.total, run.current and (", " .. run.current.page) or "")
+	-- (Under the test kit: on its box, under the step.)
+	if run.kit then return ns.TestPrompt(("%s %d fail, %d warn."):format(text, run.fails, run.warns), 3600) end
+	ns.PadTestBox(text, ("%d fail, %d warn (type /cine debug sweep to stop)"):format(run.fails, run.warns), 1, 0.82, 0)
 end
 
 local driver = CreateFrame("Frame")
@@ -1057,19 +1073,22 @@ function Finish(done)
 		Watch(false)
 		run = nil
 		ns.MenuTestBackdrop("sweep", false)
-		ns.PadTestBox(("Sweep %s: %d fail, %d warn. /reload, then say \"check log\"."):format(
-			done and "done" or "stopped", this.fails, this.warns), "", 1, 0.82, 0)
+		if not this.kit then
+			ns.PadTestBox(("Sweep %s: %d fail, %d warn. /reload, then say \"check log\"."):format(
+				done and "done" or "stopped", this.fails, this.warns), "", 1, 0.82, 0)
+		end
 		ns.Print(("settings sweep %s: %d fail, %d warn"):format(done and "done" or "stopped", this.fails, this.warns))
 		if this.onDone then
 			-- (/cine prerelease: it goes on with its own box.)
-			ns.Guard(this.onDone, done, this.fails, this.warns)
+			ns.Guard(this.onDone, done, this.fails, this.warns, this) -- (the run itself: the kit's per-page verdicts)
 		else
 			C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
 		end
 	end
 	run = nil -- (no more steps or notes while it waits)
 	if InCombatLockdown() then
-		ns.PadTestBox("Sweep stopped for the fight: your settings go back when it ends.", "", 1, 0.3, 0.3)
+		if this.kit then ns.TestPrompt("Sweep stopped for the fight: your settings go back when it ends.", 3600)
+		else ns.PadTestBox("Sweep stopped for the fight: your settings go back when it ends.", "", 1, 0.3, 0.3) end
 		local wait = CreateFrame("Frame")
 		wait:RegisterEvent("PLAYER_REGEN_ENABLED")
 		wait:SetScript("OnEvent", function(self)
@@ -1082,13 +1101,17 @@ function Finish(done)
 end
 
 -- onDone(finished, fails, warns): called when it ends (/cine prerelease).
--- Returns true when it started.
-function ns.SettingsSweep(args, onDone)
+-- kit: run by the test kit (below): its log already made, its box kept.
+-- Returns true when it started (and nil, why when it didn't).
+function ns.SettingsSweep(args, onDone, kit)
 	if run then
 		Finish(false)
 		return
 	end
-	if InCombatLockdown() then return ns.Print("not in a fight") end
+	if InCombatLockdown() then
+		ns.Print("not in a fight")
+		return nil, "in a fight"
+	end
 	local words, visual, count, seed, pagesOnly, shots = {}, false, nil, nil, false, false
 	local tokens = {}
 	for word in (args or ""):lower():gmatch("%S+") do tokens[#tokens + 1] = word end
@@ -1113,9 +1136,10 @@ function ns.SettingsSweep(args, onDone)
 	end
 	local filter = #words > 0 and table.concat(words, " ") or nil
 	seed = math.floor(seed or (time() % 100000))
-	CinematicDB.sweepLog = {}
+	if not kit or type(CinematicDB.sweepLog) ~= "table" then CinematicDB.sweepLog = {} end
 	run = { at = GetTime(), queue = {}, index = 1, nextAt = 0, fails = 0, warns = 0, done = 0, opened = 0,
-		pages = {}, visual = visual, seed = seed, rnd = Random(seed), looks = 0, shots = shots, onDone = onDone }
+		pages = {}, visual = visual, seed = seed, rnd = Random(seed), looks = 0, shots = shots, onDone = onDone,
+		kit = kit and true or nil }
 	Watch(true)
 	local pages, controls
 	local ok, err = pcall(function() pages, controls = Collect(filter) end)
@@ -1123,12 +1147,14 @@ function ns.SettingsSweep(args, onDone)
 		Say("couldn't list the settings: " .. FirstLine(err))
 		Watch(false)
 		run = nil
-		return ns.Print("sweep: couldn't list the settings (check log)")
+		ns.Print("sweep: couldn't list the settings (check log)")
+		return nil, "couldn't list the settings: " .. FirstLine(err)
 	end
 	if #controls == 0 then
 		Watch(false)
 		run = nil
-		return ns.Print(("sweep: no settings on pages named %q"):format(filter or ""))
+		ns.Print(("sweep: no settings on pages named %q"):format(filter or ""))
+		return nil, ("no settings on pages named %q"):format(filter or "")
 	end
 	for _, page in ipairs(pages) do
 		run.pages[Plain(page.name or "Cinematic")] = { tested = 0, fails = 0, warns = 0 }
@@ -1181,3 +1207,61 @@ function ns.SettingsSweep(args, onDone)
 end
 -- (Running now: /cine prerelease waits on it.)
 function ns.SettingsSweepRunning() return run ~= nil end
+
+-- The words for the sweep: what was typed, without the kit's own ("full",
+-- and step numbers unless the sweep's: after "visual" or "seed").
+local function SweepWords(arg)
+	local out, last = {}, nil
+	for word in (arg or ""):lower():gmatch("%S+") do
+		if word ~= "full" and (not word:match("^%d+$") or last == "visual" or last == "seed") then
+			out[#out + 1] = word
+		end
+		last = word
+	end
+	return table.concat(out, " ")
+end
+
+ns.TestKit.Define({
+	name = "sweep",
+	key = "sweep",
+	title = "Settings sweep",
+	about = "every settings page opened and every setting changed and put back (words: pages, shots, visual [N],"
+		.. " seed S, page words)",
+	needs = "Out of a fight; don't touch anything while it runs",
+	cineMode = true, -- (the sweep compares CineMode before and after: left alone)
+	files = { "Options.lua" },
+	-- (A number the sweep takes, "visual 30", picks no kit step: its one step runs.)
+	setup = function(r)
+		if #r.steps == 0 then r.steps = { { step = r.def.steps[1], number = 1 } } end
+	end,
+	-- (Stopped mid-run: the sweep stops too, and puts everything back.)
+	finish = function()
+		if run then ns.SettingsSweep() end
+	end,
+	steps = {
+		{ key = "sweep", title = "every page and setting: don't touch anything", handsOff = true, run = function(r)
+			local words = SweepWords(r.arg)
+			local result
+			local started, why = ns.SettingsSweep(words, function(finished, fails, warns, this)
+				result = { finished = finished, fails = fails, warns = warns, this = this }
+			end, true)
+			if not started then return r:Fail("didn't start: " .. tostring(why or "see chat")) end
+			r:WaitFor(("Settings sweep%s: don't touch anything, stay out of fights. Hands off."):format(
+				words ~= "" and (" (" .. words .. ")") or ""), { handsOff = true, check = function() return result end })
+			local this = result.this
+			local names = {}
+			for name, page in pairs(this.pages) do
+				if page.tested > 0 or page.fails > 0 or page.warns > 0 then names[#names + 1] = name end
+			end
+			table.sort(names)
+			for _, name in ipairs(names) do
+				local page = this.pages[name]
+				r:Verdict(page.fails == 0, ("page %s: %d settings, %d fail, %d warn"):format(name, page.tested,
+					page.fails, page.warns))
+			end
+			r:Verdict(result.finished and result.fails == 0, ("sweep %s: %d pages opened, %d of %d settings tested,"
+				.. " %d fail, %d warn, seed %d (the FAIL and WARN lines above)"):format(result.finished and "done"
+				or "stopped", this.opened, this.done, this.total, result.fails, result.warns, this.seed))
+		end },
+	},
+})

@@ -5,15 +5,16 @@
 -- takes secret ones. Whether it takes rules of our own (a divisor, no
 -- letter) is what this finds out, on each client.
 --
--- One run: (1) every style on plain numbers (22245, 887, 46), results logged
--- as they are, each with its verdict against what it should give; (2) then
--- it waits, with no time limit and a lasting box on screen saying what to
--- do, for a hit with a secret amount on any mob near you: every style on
--- that amount, drawn in a panel mid-screen, a screenshot, and a DONE box.
--- Secret results can't be read back, so the screenshot is the answer.
--- CineMode off for the run. Everything goes to /cine log ("numbers").
+-- A kit test (Dev/TestKit.lua). Steps:
+--   1 plain   every style on plain numbers (22245, 887, 46), each way of
+--             passing the rules, with its verdict against what it should
+--             give (a FAIL may only be rounding: read the result)
+--   2 secret  waits, no time limit, for a hit with a secret amount on any
+--             mob near you (a plate or your target): every style on it,
+--             drawn in a panel mid-screen, a screenshot. Secret results
+--             can't be read back, so the screenshot is the answer.
+-- Into CinematicDB.numbersTestLog. Dev copy only.
 local _, ns = ...
-
 
 -- The rules: the game's own data shape (FormattingUtil's
 -- NUMBER_ABBREVIATION_DATA: breakpoint, abbreviation, significandDivisor,
@@ -67,7 +68,7 @@ local function Show(result)
 	return '"' .. tostring(result) .. '"'
 end
 
-local panel, running
+local panel
 
 local function Panel()
 	if panel then return panel end
@@ -91,14 +92,14 @@ local function Panel()
 	return panel
 end
 
--- The secret hit: every style drawn, then a screenshot.
-local function OnSecret(amount)
-	local log = function(text) ns.Log("numbers", text) end
-	log(("hit amount: secret=%s"):format(tostring(Secret(amount))))
+-- The secret hit: every style drawn. Returns how many rows drew.
+local function OnSecret(r, amount)
+	r:Log(("hit amount: secret=%s"):format(tostring(Secret(amount))))
 	local okMath, quotient = pcall(function() return amount / 1000 end)
-	log(("our own math on it (amount / 1000): %s"):format(okMath and ("works, " .. Show(quotient)) or "refused"))
+	r:Log(("our own math on it (amount / 1000): %s"):format(okMath and ("works, " .. Show(quotient)) or "refused"))
 	local p = Panel()
 	p.title:SetText("Your hit in each style: /10 should be a tenth of the top row")
+	local drawn = 0
 	for i, style in ipairs(STYLES) do
 		local row = p.rows[i]
 		row.label:SetText(style[1])
@@ -111,85 +112,69 @@ local function OnSecret(amount)
 			local formName = style[4] and style[4] or form[1]
 			if ok and result ~= nil then
 				local drew = pcall(row.result.SetText, row.result, result)
-				log(("secret %s via %s: %s, drawn %s"):format(style[1], formName, Show(result), tostring(drew)))
+				r:Log(("secret %s via %s: %s, drawn %s"):format(style[1], formName, Show(result), tostring(drew)))
 				if drew then shown = true break end
 			else
-				log(("secret %s via %s: error %s"):format(style[1], formName, tostring(result):match("^[^\n]*")))
+				r:Log(("secret %s via %s: error %s"):format(style[1], formName, tostring(result):match("^[^\n]*")))
 			end
 		end
-		if not shown then row.result:SetText("|cffff5555failed|r") end
+		if shown then drawn = drawn + 1 else row.result:SetText("|cffff5555failed|r") end
 	end
 	p:Show()
-	C_Timer.After(0.5, function() pcall(Screenshot) end)
-	C_Timer.After(30, function() if panel then panel:Hide() end end)
+	return drawn
 end
 
--- CineMode off for the run (it hides the UI), back on at the end.
-local cineWasOn
-local function CineBack()
-	if cineWasOn and ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then
-		Cinematic_ToggleCineMode()
-	end
-	cineWasOn = nil
-end
-
-local function Stop(why)
-	if not running then return end
-	running:UnregisterAllEvents()
-	running = nil
-	ns.Log("numbers", "stopped: " .. why)
-	CineBack()
-end
-
--- One run, no time limit: plain numbers at once, then it waits (on screen,
--- for as long as it takes) for a hit in a fight, tests that, takes the
--- screenshot and says it's done. Run again to stop it early.
-function ns.NumberStyleTest()
-	if running then
-		Stop("run again")
-		ns.TestPrompt("Numbers test stopped.", 5)
-		return
-	end
-	if ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then
-		cineWasOn = true
-		Cinematic_ToggleCineMode()
-	end
-	local log = function(text) ns.Log("numbers", text) end
-	log(("start: client %s, AbbreviateNumbers %s, AbbreviateLargeNumbers %s, CreateAbbreviateConfig %s"):format(
-		ns.isRetail and "retail" or "forever", type(AbbreviateNumbers), type(AbbreviateLargeNumbers),
-		type(_G.CreateAbbreviateConfig)))
-	-- (1) Plain numbers: which form each style works in, and its verdict.
-	for _, style in ipairs(STYLES) do
-		for _, form in ipairs(style[4] and { FORMS[1] } or FORMS) do
-			local got, pass = {}, true
-			for n, value in ipairs(PLAIN) do
-				local ok, result = Run(style, value, form)
-				local text = ok and Show(result) or ("error " .. tostring(result):match("^[^\n]*"))
-				got[#got + 1] = text
-				if text ~= '"' .. style[3][n] .. '"' then pass = false end
+ns.TestKit.Define({
+	name = "numbers",
+	key = "numbersTest",
+	title = "Numbers test",
+	about = "which shortened number styles the game gives combat text, plain and secret amounts",
+	needs = "A mob to hit (a training dummy)",
+	files = { "Effects.lua", "Core.lua" },
+	finish = function() if panel then panel:Hide() end end, -- (a stop mid-shot)
+	context = function()
+		return ("AbbreviateNumbers %s, AbbreviateLargeNumbers %s, CreateAbbreviateConfig %s"):format(
+			type(AbbreviateNumbers), type(AbbreviateLargeNumbers), type(_G.CreateAbbreviateConfig))
+	end,
+	steps = {
+		{ key = "plain", title = "every style on plain numbers", run = function(r)
+			for _, style in ipairs(STYLES) do
+				for _, form in ipairs(style[4] and { FORMS[1] } or FORMS) do
+					local got, pass = {}, true
+					for n, value in ipairs(PLAIN) do
+						local ok, result = Run(style, value, form)
+						local text = ok and Show(result) or ("error " .. tostring(result):match("^[^\n]*"))
+						got[#got + 1] = text
+						if text ~= '"' .. style[3][n] .. '"' then pass = false end
+					end
+					r:Verdict(pass, ("plain %s via %s: %s (wanted %s)"):format(style[1], style[4] or form[1],
+						table.concat(got, ", "), table.concat(style[3], ", ")))
+				end
 			end
-			log(("plain %s via %s: %s -> %s (wanted %s)"):format(style[1], style[4] or form[1], table.concat(got, ", "),
-				pass and "PASS" or "FAIL", table.concat(style[3], ", ")))
-		end
-	end
-	-- (2) A hit on any mob near you (a plate or your target) with a secret
-	-- amount, as in a fight; a plain one (a fight's first hit can be) waits on.
-	running = CreateFrame("Frame")
-	running:RegisterEvent("UNIT_COMBAT")
-	local plainSeen = 0
-	running:SetScript("OnEvent", function(_, _, unit, action, _, amount)
-		if action ~= "WOUND" or amount == nil or type(unit) ~= "string" then return end
-		if unit ~= "target" and not unit:find("^nameplate") then return end
-		if not Secret(amount) then
-			plainSeen = plainSeen + 1
-			if plainSeen == 1 then log("a hit came with a plain amount: waiting for a secret one") end
-			return
-		end
-		Stop("got a secret hit")
-		local ok, err = pcall(OnSecret, amount)
-		if not ok then log("error: " .. tostring(err)) end
-		ns.TestPrompt("NUMBERS TEST DONE (screenshot taken).\n\nNow /reload, then tell Claude 'check log'.", 3600)
-	end)
-	ns.TestPrompt("NUMBERS TEST: attack a training dummy (or any mob).\n\n"
-		.. "It waits as long as you need, then shows your hit in each style and says DONE.", 3600)
-end
+		end },
+		{ key = "secret", title = "a hit with a secret amount", run = function(r)
+			-- (A hit on any mob near you with a secret amount, as in a fight; a
+			-- plain one (a fight's first hit can be) waits on.)
+			local plainSeen = 0
+			local _, _, _, _, amount = r:WaitFor("Attack a training dummy (or any mob): it shows your hit in each style.",
+				{ events = { "UNIT_COMBAT" }, filter = function(_, unit, action, _, value)
+					if action ~= "WOUND" or value == nil or type(unit) ~= "string" then return false end
+					if unit ~= "target" and not unit:find("^nameplate") then return false end
+					if not Secret(value) then
+						plainSeen = plainSeen + 1
+						if plainSeen == 1 then r:Log("a hit came with a plain amount: waiting for a secret one") end
+						return false
+					end
+					return true
+				end })
+			local ok, drawn = pcall(OnSecret, r, amount)
+			if not ok then
+				r:Fail("drawing the styles: " .. tostring(drawn))
+			else
+				r:Verdict(drawn == #STYLES, ("%d of %d styles drawn (the screenshot shows what each gave)"):format(drawn, #STYLES))
+				r:Shot("your hit in each style", { behind = panel })
+			end
+			if panel then panel:Hide() end
+		end },
+	},
+})

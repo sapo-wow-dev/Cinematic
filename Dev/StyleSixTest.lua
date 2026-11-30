@@ -1,68 +1,32 @@
--- /cine debug release6 [steps]: one run checking the style revamp's release
--- 6 in the game (every Style page on the Look panel template) and the plate
--- themes' shapes. Timed steps in the big test box (Frames.lua's
--- ns.PadTestBox); each opens what it shows, takes a screenshot (the box
--- hidden for it, named in the log) and logs what it found:
---   1-7  each Style page opened: Unit Frames and Raid Frames with their
---        Default row's Look panel opened by its button; Personal Resources,
---        Tooltips, Chat Bubbles, Action Bars and Combat Text with their
---        panel on the page. Logged: the page shown, the panels showing,
---        their size and tabs, errors;
+-- /cine debug release6: one run checking the style revamp's release 6 in the
+-- game (every Style page on the Look panel template) and the plate themes'
+-- shapes. Each step opens what it shows, takes a screenshot (named in the
+-- log) and logs what it found.
+--
+-- A kit test (Dev/TestKit.lua), into CinematicDB.styleSixLog. Steps:
+--   1-7  each Style page opened (hands off): Unit Frames and Raid Frames
+--        with their Default row's Look panel opened by its button; Personal
+--        Resources, Tooltips, Chat Bubbles, Action Bars and Combat Text with
+--        their panel on the page. Logged: the page shown, the panels
+--        showing, their size and tabs (PASS: opened, a panel showing);
 --   8    you close the settings window (the game won't let addons close it);
 --   9-10 plate themes Emberforge (Chisel shape) and Silver Screen (Bevel),
---        CineMode off so plates show their bars: logged, each plate's fill
---        masks (ours or the game's), its ground, texture.
--- What it changes (plate theme, CineMode) is put back at the end, and at
--- the next login if a /reload cuts it short. Into CinematicDB.styleSixLog.
--- Dev copy only (CinematicDev.toc).
+--        CineMode off (the kit's) so plates show their bars: logged, each
+--        plate's fill masks (ours or the game's), its ground, texture (PASS:
+--        a plate shaped; SKIP: no plates near).
+-- The plate theme is put back at the end, and at the next login if a
+-- /reload cuts it short (the kit's undo). Dev copy only (CinematicDev.toc).
 local _, ns = ...
 local L = ns.L
 
-local SETUP, STEP, WAIT = 8, 11, 4 -- seconds: the first step, each one's, before it acts
+local WAIT = 3 -- seconds after acting, before the screenshot
 
-local run -- { at, steps, step, notes, cine }
-
-local function Say(text)
-	local log = CinematicDB and CinematicDB.styleSixLog
-	if log then log[#log + 1] = ("%.1f %s"):format(run and GetTime() - run.at or 0, text) end
-end
 local function Plain(value)
 	if value == nil then return "nil" end
 	if issecretvalue and issecretvalue(value) then return "secret" end
 	if type(value) == "number" then return ("%.0f"):format(value) end
 	return tostring(value)
 end
-local function Shot(what)
-	ns.PadTestBoxHide()
-	local ok = pcall(function() Screenshot() end)
-	return ("screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)")
-end
-
--- (Settings it changes, kept to put back, here and at the next login.)
-local function Set(key, value)
-	local db = ns.GetDB()
-	CinematicDB.styleSixPending = CinematicDB.styleSixPending or {}
-	local pending = CinematicDB.styleSixPending
-	if pending[key] == nil then pending[key] = { value = db[key] } end
-	db[key] = value
-end
-local function PutBack()
-	local pending = CinematicDB.styleSixPending
-	if type(pending) ~= "table" then return end
-	local db = ns.GetDB()
-	for key, old in pairs(pending) do db[key] = old.value end
-	CinematicDB.styleSixPending = nil
-	if ns.RefreshPlateHealthStyle then ns.RefreshPlateHealthStyle() end
-	if ns.RefreshTargetArrows then ns.RefreshTargetArrows() end
-end
-local restorer = CreateFrame("Frame")
-restorer:RegisterEvent("PLAYER_LOGIN")
-restorer:SetScript("OnEvent", function()
-	if type(CinematicDB and CinematicDB.styleSixPending) == "table" then
-		PutBack()
-		ns.Print("release 6 test was cut short: its settings are back")
-	end
-end)
 
 -- Every frame under a frame (for a page's buttons).
 local function Each(frame, fn, depth)
@@ -75,13 +39,13 @@ local function Each(frame, fn, depth)
 end
 
 -- A page opened, and for one with rows, its Default row's Look panel opened
--- by its button (as a click does). Gives what it found.
-local function OpenPage(pageName, rowPage)
-	if InCombatLockdown() then return "in a fight: not opened" end
+-- by its button (as a click does). Gives whether it opened, and what it found.
+local function OpenPage(r, pageName, rowPage)
+	if InCombatLockdown() then return false, "in a fight: not opened" end
 	local ok, err = pcall(ns.OpenOptions, pageName)
-	if not ok then return "couldn't open: " .. tostring(err) end
+	if not ok then return false, "couldn't open: " .. tostring(err) end
 	local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas(pageName)
-	if not canvas then return "no page named " .. pageName end
+	if not canvas then return false, "no page named " .. pageName end
 	local clicked = 0
 	if rowPage then
 		Each(canvas, function(child)
@@ -89,11 +53,12 @@ local function OpenPage(pageName, rowPage)
 				and child.GetScript and child:GetScript("OnClick") then
 				local okClick, why = pcall(child.Click, child)
 				clicked = okClick and 1 or -1
-				if not okClick then Say("  click error: " .. tostring(why)) end
+				if not okClick then r:Log("click error: " .. tostring(why)) end
 			end
 		end)
 	end
-	return ("opened, page shown %s, Default row's button %s"):format(tostring(canvas:IsVisible()),
+	return canvas:IsVisible() and clicked ~= -1 and not (rowPage and clicked == 0),
+		("opened, page shown %s, Default row's button %s"):format(tostring(canvas:IsVisible()),
 		not rowPage and "-" or clicked == 1 and "clicked" or clicked == -1 and "errored" or "not found")
 end
 
@@ -111,7 +76,7 @@ local function Panels()
 				Plain(pop:GetHeight()), tabs)
 		end
 	end
-	return #seen > 0 and table.concat(seen, "; ") or "none showing"
+	return #seen, #seen > 0 and table.concat(seen, "; ") or "none showing"
 end
 
 -- Each plate's bar: its fill's masks (ours: a plate theme's shape), ground and texture.
@@ -139,138 +104,85 @@ local function Plates()
 			end
 		end
 	end
-	return ("%d of %d plates shaped; %s"):format(shaped, total, table.concat(lines, " | "))
+	return shaped, total, ("%d of %d plates shaped; %s"):format(shaped, total, table.concat(lines, " | "))
 end
 
-local function CineMode(on)
-	if (ns.lastCinematic and true or false) == on then return end
-	if run.cine == nil then run.cine = ns.lastCinematic and true or false end
-	if Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+-- A page step's run (its step table: page, rowPage).
+local function RunPage(r)
+	local key, page, rowPage = r.step.key, r.step.page, r.step.rowPage
+	local ok, opened = OpenPage(r, page, rowPage)
+	r:Log(opened)
+	r:Sleep(WAIT)
+	local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas(page)
+	r:Shot(("step %s"):format(key), canvas and { behind = canvas } or nil)
+	local count, found = Panels()
+	r:Log(found)
+	r:Verdict(ok and count > 0, ("%s: %s; panels %s"):format(page, opened, found))
 end
 
-local function PageStep(key, page, title, rowPage)
-	return { key = key, say = ("%%d/%%d: The settings open on %s%s. Just watch."):format(title,
-		rowPage and ", with its Default row's Look panel beside them" or ", its Look tabs on the page"),
-		act = function() return OpenPage(page, rowPage) end,
-		after = function() return Panels() end }
+-- A plate theme step's run (its step table: theme).
+local function RunPlate(r)
+	local key, theme = r.step.key, r.step.theme
+	r:Set("plateTheme", theme)
+	if ns.RefreshPlateHealthStyle then ns.RefreshPlateHealthStyle() end
+	if ns.RefreshTargetArrows then ns.RefreshTargetArrows() end
+	r:Log("plate theme " .. theme)
+	r:Sleep(WAIT)
+	r:Shot(("step %s"):format(key))
+	local shaped, total, found = Plates()
+	r:Log(found)
+	if total == 0 then return r:Skip(theme .. ": no plates near to look at") end
+	r:Verdict(shaped > 0, ("%s: %s"):format(theme, found))
 end
 
-local function PlateStep(key, theme, name, shape)
-	return { key = key, say = ("%%d/%%d: CineMode turns off. In %%d sec the nameplates' health bars take the %s plate " ..
-		"theme: a %s shape and a dark ground behind them."):format(name, shape),
-		act = function()
-			CineMode(false)
-			Set("plateTheme", theme)
-			if ns.RefreshPlateHealthStyle then ns.RefreshPlateHealthStyle() end
-			if ns.RefreshTargetArrows then ns.RefreshTargetArrows() end
-			return "plate theme " .. theme
-		end,
-		after = function() return Plates() end }
-end
-
-local STEPS = {
-	PageStep("unit", "Unit Style", "UNIT FRAME STYLE", true),
-	PageStep("raid", "Raid Style", "RAID FRAME STYLE", true),
-	PageStep("prd", "Personal Style", "PERSONAL RESOURCE STYLE", false),
-	PageStep("tooltip", "Tooltip Style", "TOOLTIP STYLE", false),
-	PageStep("bubble", "Bubble Style", "CHAT BUBBLE STYLE", false),
-	PageStep("action", "Action Style", "ACTION BAR STYLE", false),
-	PageStep("combattext", "Combat Text Style", "COMBAT TEXT STYLE", false),
-	{ key = "close", say = "%d/%d: CLOSE the settings window now (Escape), and any Look panel beside it. Stand " ..
-		"where nameplates show (a town).", act = function() return "waiting for you" end,
-		after = function()
-			local panel = SettingsPanel or InterfaceOptionsFrame
-			return "settings still open: " .. tostring(panel and panel:IsShown())
+ns.TestKit.Define({
+	name = "release6",
+	key = "styleSix",
+	title = "Release 6 check",
+	about = "every Style page on the Look panel template, and the plate themes' shapes",
+	needs = "Somewhere calm out of a fight, where nameplates show (a town)",
+	settings = { "plateTheme", "styleTheme" },
+	files = { "Style/PlateHealthStyle.lua", "Style/PageShots.lua", "Options.lua" },
+	setup = function()
+		ns.MenuTestBackdrop("release6", true) -- (gone for the plate steps: the settings are closed)
+	end,
+	finish = function()
+		ns.MenuTestBackdrop("release6", false)
+	end,
+	putBack = function()
+		if ns.RefreshPlateHealthStyle then ns.RefreshPlateHealthStyle() end
+		if ns.RefreshTargetArrows then ns.RefreshTargetArrows() end
+		return "plates restyled"
+	end,
+	steps = {
+		{ key = "unit", title = "Unit Frame Style opened, its Default row's Look panel beside it", seconds = WAIT + 4,
+			handsOff = true, run = RunPage, page = "Unit Style", rowPage = true },
+		{ key = "raid", title = "Raid Frame Style opened, its Default row's Look panel beside it", seconds = WAIT + 4,
+			handsOff = true, run = RunPage, page = "Raid Style", rowPage = true },
+		{ key = "prd", title = "Personal Resource Style opened, its Look tabs on the page", seconds = WAIT + 4,
+			handsOff = true, run = RunPage, page = "Personal Style" },
+		{ key = "tooltip", title = "Tooltip Style opened, its Look tabs on the page", seconds = WAIT + 4,
+			handsOff = true, run = RunPage, page = "Tooltip Style" },
+		{ key = "bubble", title = "Chat Bubble Style opened, its Look tabs on the page", seconds = WAIT + 4,
+			handsOff = true, run = RunPage, page = "Bubble Style" },
+		{ key = "action", title = "Action Bar Style opened, its Look tabs on the page", seconds = WAIT + 4,
+			handsOff = true, run = RunPage, page = "Action Style" },
+		{ key = "combattext", title = "Combat Text Style opened, its Look tabs on the page", seconds = WAIT + 4,
+			handsOff = true, run = RunPage, page = "Combat Text Style" },
+		{ key = "close", title = "the settings closed", run = function(r)
+			local function Open()
+				local panel = SettingsPanel or InterfaceOptionsFrame
+				return panel and panel:IsShown()
+			end
+			if Open() then
+				r:WaitFor("Close the settings window (Escape), and any Look panel beside it. Stand where nameplates show (a town).",
+					{ check = function() return not Open() end })
+			end
+			r:Verdict(not Open(), "settings closed")
 		end },
-	PlateStep("forge", "forge", "EMBERFORGE", "CHISEL (cut corners)"),
-	PlateStep("reel", "reel", "SILVER SCREEN", "BEVEL"),
-}
-
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	PutBack()
-	if run.cine ~= nil then CineMode(run.cine) end
-	for _, index in ipairs(run.steps) do
-		local step = STEPS[index]
-		local note = run.notes[step.key]
-		Say(("verdict %d %s: %s; %s"):format(index, step.key, note and note.acted or "not run",
-			note and note.found or "-"))
-	end
-	run = nil
-	ns.MenuTestBackdrop("release6", false)
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped.", "", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Tick()
-	local now = GetTime() - run.at
-	if now < SETUP then
-		ns.PadTestBox("Stand somewhere calm, OUT OF A FIGHT. The test opens each Style page by itself, then asks " ..
-			"you to close the settings for the nameplate steps.", ("Starts in %d"):format(math.ceil(SETUP - now)),
-			1, 0.82, 0)
-		return
-	end
-	local index = math.floor((now - SETUP) / STEP) + 1
-	if index > #run.steps then
-		Finish(true)
-		return
-	end
-	local step = STEPS[run.steps[index]]
-	local into = now - SETUP - (index - 1) * STEP
-	if index ~= run.step then
-		run.step = index
-		run.notes[step.key] = {}
-		Say(("--- step %d: %s (in combat %s, CineMode %s) ---"):format(run.steps[index], step.key,
-			tostring(InCombatLockdown()), tostring(ns.lastCinematic)))
-	end
-	local note = run.notes[step.key]
-	if into < WAIT then
-		ns.PadTestBox(step.say:format(index, #run.steps, math.ceil(WAIT - into)), "GET READY", 1, 0.82, 0)
-	else
-		ns.PadTestBox(step.say:format(index, #run.steps, 0), ("RECORDING: %d sec left"):format(math.ceil(STEP - into)),
-			0.3, 1, 0.3)
-	end
-	if not note.acted and into >= WAIT then
-		local ok, result = pcall(step.act)
-		note.acted = ok and tostring(result) or ("error: " .. tostring(result))
-		Say("  " .. note.acted)
-	elseif note.acted and not note.shot and into >= WAIT + 3 then
-		note.shot = true
-		Say("  " .. Shot(("step %d %s"):format(run.steps[index], step.key)))
-	elseif note.shot and not note.found and into >= WAIT + 4 then
-		local ok, result = pcall(step.after)
-		note.found = ok and tostring(result) or ("error: " .. tostring(result))
-		Say("  " .. note.found)
-	end
-end
-
-function ns.StyleSixTest(args)
-	if run then
-		Finish(false)
-		return
-	end
-	local steps = {}
-	for number in (args or ""):gmatch("%d+") do
-		number = tonumber(number)
-		if STEPS[number] then steps[#steps + 1] = number end
-	end
-	if #steps == 0 then
-		for i = 1, #STEPS do steps[i] = i end
-	end
-	CinematicDB.styleSixLog = {}
-	run = { at = GetTime(), steps = steps, step = -1, notes = {} }
-	ns.MenuTestBackdrop("release6", true) -- (gone for the plate steps: the settings are closed)
-	ns.debugNoCopyWindow = true -- (its copy window would sit over the shots)
-	local db = ns.GetDB()
-	Say(("start: %s (game %s), CineMode %s, in combat %s, theme %s, plate theme %s, steps %s"):format(
-		ns.isRetail and "retail" or "Forever", tostring((select(4, GetBuildInfo()))), tostring(ns.lastCinematic),
-		tostring(InCombatLockdown()), tostring(db.styleTheme), tostring(db.plateTheme), table.concat(steps, " ")))
-	run.ticker = C_Timer.NewTicker(0.5, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
-		end
-	end)
-	ns.Print(("release 6 test: %d sec, follow the box (type it again to stop)"):format(SETUP + #steps * STEP))
-end
+		{ key = "forge", title = "the Emberforge plate theme: a Chisel shape (cut corners) and a dark ground",
+			seconds = WAIT + 4, handsOff = true, run = RunPlate, theme = "forge" },
+		{ key = "reel", title = "the Silver Screen plate theme: a Bevel shape and a dark ground",
+			seconds = WAIT + 4, handsOff = true, run = RunPlate, theme = "reel" },
+	},
+})

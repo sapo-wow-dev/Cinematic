@@ -1,8 +1,7 @@
 -- /cine debug dimname [steps]: one run checking the Action Bar Style page's
 -- Opacity and the Unit Frames page's Name background (a player's two asks,
--- 2026-11-18), in the game. Timed steps in the big test box (Frames.lua's
--- ns.PadTestBox); each acts, takes a screenshot (the box hidden for it, named
--- in the log) and logs what it found:
+-- 2026-11-18), in the game. A kit test (Dev/TestKit.lua), timed steps;
+-- each acts, takes a screenshot (named in the log) and logs what it found:
 --   1 CineMode off, buttons at 50%: each bar's first button's alpha;
 --   2 back to 100%: the game's alpha back;
 --   3 circle portrait, Name background Auto: the strip hidden;
@@ -12,62 +11,33 @@
 --   7 50% with CineMode on, you hit a dummy: the buttons' and bars' alpha in
 --     the fight (last: a fight carried on into the next steps skipped them).
 -- What it changes is put back at the end, and at the next login if a /reload
--- cuts it short. Into CinematicDB.dimNameLog. Dev copy only (CinematicDev.toc).
+-- cuts it short (the kit's undo). Into CinematicDB.dimNameLog. Dev copy only
+-- (CinematicDev.toc).
 local _, ns = ...
 
 local SETUP, STEP, WAIT = 10, 12, 4 -- seconds: before the first step, a step's usual length, before it acts
 
-local run -- { at, steps, step, notes, starts, cine }
+local SETTINGS = { "abStyle", "abAlpha", "styleTheme", "styleOver_unitPartTargetNameBack",
+	"styleOver_unitPartFocusNameBack", "ufStyle", "ufOwn_TARGET", "ufOwn_FOCUS", "ufShape", "ufNameBack",
+	"ufNameBackR", "ufNameBackG", "ufNameBackB" }
 
-local function Say(text)
-	local log = CinematicDB and CinematicDB.dimNameLog
-	if log then log[#log + 1] = ("%.1f %s"):format(run and GetTime() - run.at or 0, text) end
-end
 local function Plain(value)
 	if value == nil then return "nil" end
 	if issecretvalue and issecretvalue(value) then return "secret" end
 	if type(value) == "number" then return ("%.2f"):format(value) end
 	return tostring(value)
 end
-local function Shot(what)
-	ns.PadTestBoxHide()
-	local ok = pcall(function() Screenshot() end)
-	return ("screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)")
-end
 
--- Settings it changes, kept to put back (here and at the next login).
-local function Set(key, value)
-	local db = ns.GetDB()
-	CinematicDB.dimNamePending = CinematicDB.dimNamePending or {}
-	local pending = CinematicDB.dimNamePending
-	if pending[key] == nil then pending[key] = { value = db[key] } end
-	db[key] = value
-end
 local function Refresh()
 	if ns.RefreshActionBarStyle then ns.RefreshActionBarStyle() end
 	if ns.RefreshUnitStyle then ns.RefreshUnitStyle() end
 end
-local function CineMode(on)
-	if (ns.lastCinematic and true or false) == on then return end
-	if run.cine == nil then run.cine = ns.lastCinematic and true or false end
+local function CineOn() return ns.lastCinematic and true or false end
+local function CineMode(r, on)
+	r:Keep("cineWas", CineOn())
+	if CineOn() == on then return end
 	if Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
 end
-local function PutBack()
-	local pending = CinematicDB.dimNamePending
-	if type(pending) ~= "table" then return end
-	local db = ns.GetDB()
-	for key, old in pairs(pending) do db[key] = old.value end
-	CinematicDB.dimNamePending = nil
-	Refresh()
-end
-local restorer = CreateFrame("Frame")
-restorer:RegisterEvent("PLAYER_LOGIN")
-restorer:SetScript("OnEvent", function()
-	if type(CinematicDB and CinematicDB.dimNamePending) == "table" then
-		PutBack()
-		ns.Print("opacity and name test was cut short: its settings are back")
-	end
-end)
 
 -- Each bar's first button: its alpha, its bar's, what it shows as.
 local BUTTONS = { "ActionButton1", "MultiBarBottomLeftButton1", "MultiBarBottomRightButton1", "MultiBarRightButton1",
@@ -117,195 +87,172 @@ end
 -- (The player's setup: the game's frames, no theme, a round portrait. A theme
 -- draws its own band behind the name and hides the game's strip by the Overrides
 -- tab: under one, every step looked the same, 2026-11-18 on Forever.)
-local function NameBack(mode)
-	Set("styleTheme", "game")
-	Set("styleOver_unitPartTargetNameBack", false)
-	Set("styleOver_unitPartFocusNameBack", false)
-	Set("ufStyle", true)
-	Set("ufOwn_TARGET", false)
-	Set("ufOwn_FOCUS", false)
-	Set("ufShape", "circle")
-	Set("ufNameBack", mode)
-	Set("ufNameBackR", 0.6)
-	Set("ufNameBackG", 0.1)
-	Set("ufNameBackB", 0.8)
+local function NameBack(r, mode)
+	r:Set("styleTheme", "game")
+	r:Set("styleOver_unitPartTargetNameBack", false)
+	r:Set("styleOver_unitPartFocusNameBack", false)
+	r:Set("ufStyle", true)
+	r:Set("ufOwn_TARGET", false)
+	r:Set("ufOwn_FOCUS", false)
+	r:Set("ufShape", "circle")
+	r:Set("ufNameBack", mode)
+	r:Set("ufNameBackR", 0.6)
+	r:Set("ufNameBackG", 0.1)
+	r:Set("ufNameBackB", 0.8)
 	Refresh()
 end
 
 local STEPS = {
-	{ key = "half", say = "%d/%d: CineMode turns off and your ACTION BUTTONS go HALF see-through. Just watch.",
-		act = function()
-			CineMode(false)
-			Set("abStyle", true)
-			Set("abAlpha", 0.5)
+	{ key = "half", say = "CineMode turns off and your ACTION BUTTONS go HALF see-through. Just watch: hands off.",
+		act = function(r)
+			CineMode(r, false)
+			r:Set("abStyle", true)
+			r:Set("abAlpha", 0.5)
 			Refresh()
 			return "opacity 50%"
 		end,
 		after = Buttons },
-	{ key = "full", say = "%d/%d: The action buttons go back to FULL. Just watch.",
-		act = function()
-			Set("abAlpha", 1)
+	{ key = "full", say = "The action buttons go back to FULL. Just watch: hands off.",
+		act = function(r)
+			r:Set("abAlpha", 1)
 			Refresh()
 			return "opacity 100%"
 		end,
 		after = Buttons },
-	{ key = "auto", seconds = 16, say = "%d/%d: TARGET an NPC who has a colored strip behind their " ..
+	{ key = "auto", seconds = 16, say = "TARGET an NPC who has a colored strip behind their " ..
 		"name (any mob or vendor). Your target's portrait goes ROUND and the strip should go away.",
-		act = function()
-			NameBack("auto")
+		act = function(r)
+			NameBack(r, "auto")
 			return "circle, Auto"
 		end,
 		shotAt = 11,
 		after = Strips },
-	{ key = "custom", seconds = 16, say = "%d/%d: The strip turns PURPLE. When the box turns green, press TAB to " ..
+	{ key = "custom", seconds = 16, say = "The strip turns PURPLE. After the screenshot, press TAB to " ..
 		"target someone else: it should stay purple.",
-		act = function()
-			NameBack("custom")
+		act = function(r)
+			NameBack(r, "custom")
 			return "Custom purple"
 		end,
 		shotAt = 11,
 		after = Strips },
-	{ key = "game", say = "%d/%d: The strip goes back to the GAME'S color (red, yellow or green). Just watch.",
-		act = function()
-			NameBack("game")
+	{ key = "game", say = "The strip goes back to the GAME'S color (red, yellow or green). Just watch: hands off.",
+		act = function(r)
+			NameBack(r, "game")
 			return "the game's"
 		end,
 		after = Strips },
-	{ key = "hide", say = "%d/%d: The strip is HIDDEN. Just watch.",
-		act = function()
-			NameBack("hide")
+	{ key = "hide", say = "The strip is HIDDEN. Just watch: hands off.",
+		act = function(r)
+			NameBack(r, "hide")
 			return "hidden"
 		end,
 		after = Strips },
-	{ key = "fight", seconds = 35, fightShot = true, say = "%d/%d: CineMode turns on, buttons at half. ATTACK the " ..
-		"training dummy now so your bars come up, and KEEP HITTING it until the test says done.",
-		act = function()
-			Set("abAlpha", 0.5)
+	{ key = "fight", seconds = 35, fightShot = true, say = "CineMode turns on, buttons at half. ATTACK the " ..
+		"training dummy now so your bars come up, and KEEP HITTING it until the step's done.",
+		act = function(r)
+			r:Set("abAlpha", 0.5)
 			Refresh()
-			CineMode(true)
+			CineMode(r, true)
 			return "opacity 50%, CineMode on"
 		end,
 		shotAt = 30,
 		after = Buttons },
 }
 
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	PutBack()
-	if run.cine ~= nil then CineMode(run.cine) end
-	Say("put back: settings" .. (InCombatLockdown() and " (buttons after the fight)" or ""))
-	for _, index in ipairs(run.steps) do
-		local step = STEPS[index]
-		local note = run.notes[step.key]
-		Say(("verdict %d %s: %s; %s"):format(index, step.key, note and note.acted or "not run", note and note.found or "-"))
-	end
-	run = nil
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped.", "", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Tick()
-	local now = GetTime() - run.at
-	if now < SETUP then
-		ns.PadTestBox("Stand somewhere calm, OUT OF A FIGHT, near something you can attack (a training dummy is " ..
-			"best). Follow the box: some steps ask you to do one thing.", ("Starts in %d"):format(math.ceil(SETUP - now)),
-			1, 0.82, 0)
-		return
-	end
-	local index
-	for i = #run.starts, 1, -1 do
-		if now >= run.starts[i] then
-			index = i
-			break
-		end
-	end
-	if not index then return end
-	if index > #run.steps then
-		Finish(true)
-		return
-	end
-	local step = STEPS[run.steps[index]]
-	local length = step.seconds or STEP
-	local into = now - run.starts[index]
-	if index ~= run.step then
-		run.step = index
-		run.notes[step.key] = {}
-		Say(("--- step %d: %s (in combat %s) ---"):format(run.steps[index], step.key, tostring(InCombatLockdown())))
-	end
-	local note = run.notes[step.key]
-	local shotAt = step.shotAt or (length - 5)
-	if into < WAIT then
-		ns.PadTestBox(step.say:format(index, #run.steps), "GET READY", 1, 0.82, 0)
-	elseif not note.shot or into >= (note.fightAt or shotAt) + 1 then
-		ns.PadTestBox(step.say:format(index, #run.steps), ("RECORDING: %d sec left"):format(math.ceil(length - into)),
-			0.3, 1, 0.3)
-	end
-	if not note.acted and into >= WAIT then
+-- One timed step: get ready, act, a shot (a fight step's a few seconds into
+-- the fight), then what it found, read near its end.
+local function Step(step)
+	return function(r)
+		local length = step.seconds or STEP
+		local began = GetTime()
+		r:Sleep(WAIT)
+		local acted
 		if InCombatLockdown() then
-			note.acted = "skipped: in a fight"
+			acted = "skipped: in a fight"
 		else
-			local ok, result = pcall(step.act)
-			note.acted = ok and tostring(result) or ("error: " .. tostring(result))
+			local ok, result = pcall(step.act, r)
+			acted = ok and tostring(result) or ("error: " .. tostring(result))
 		end
-		Say("  " .. note.acted)
-	elseif note.acted and not note.shot and (into >= shotAt
-		or (step.fightShot and InCombatLockdown() and into >= WAIT + 4)) then
-		-- (A fight step: its shot and reading a few seconds into the fight.)
-		if step.fightShot then note.fightAt = into end
-		note.shot = true
-		Say("  " .. Shot(("step %d %s"):format(run.steps[index], step.key)))
-	elseif note.shot and not note.found and (into >= length - 1.5 or (note.fightAt and into >= note.fightAt + 2)) then
-		local ok, result = pcall(step.after)
-		note.found = ok and tostring(result) or ("error: " .. tostring(result))
-		Say("  " .. note.found)
+		r:Log(acted)
+		if acted:find("^skipped") then return r:Skip(acted) end
+		local shotAt = step.shotAt or (length - 5)
+		local fightAt
+		if step.fightShot then
+			-- (Its shot and reading a few seconds into the fight.)
+			r:WaitFor(nil, { check = function()
+				local into = GetTime() - began
+				return into >= shotAt or (InCombatLockdown() and into >= WAIT + 4)
+			end })
+			fightAt = GetTime() - began
+		else
+			r:Sleep(math.max(0, shotAt - (GetTime() - began)))
+		end
+		r:Shot(step.key)
+		local readAt = fightAt and (fightAt + 2) or (length - 1.5)
+		r:Sleep(math.max(0, readAt - (GetTime() - began)))
+		local ok, found = pcall(step.after)
+		r:Log(("found %s; %s"):format(acted, ok and tostring(found) or ("error: " .. tostring(found))))
+		r:Sleep(math.max(0, length - (GetTime() - began)))
 	end
 end
 
-function ns.DimNameTest(args)
-	if run then
-		Finish(false)
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("opacity and name test: not in a fight")
-		return
-	end
-	if not (ns.RefreshActionBarStyle and ns.RefreshUnitStyle and ns.UnitNameStrip) then
-		ns.Print("opacity and name test: the Action Bars or Unit Frames page isn't loaded")
-		return
-	end
-	local steps = {}
-	for number in (args or ""):gmatch("%d+") do
-		number = tonumber(number)
-		if STEPS[number] then steps[#steps + 1] = number end
-	end
-	if #steps == 0 then
-		for i = 1, #STEPS do steps[i] = i end
-	end
-	CinematicDB.dimNameLog = {}
-	run = { at = GetTime(), steps = steps, step = -1, notes = {}, starts = {} }
-	local at = SETUP
-	for i, index in ipairs(steps) do
-		run.starts[i] = at
-		at = at + (STEPS[index].seconds or STEP)
-	end
-	run.starts[#steps + 1] = at
-	local db = ns.GetDB()
-	local IsLoaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
-	Say(("start: %s (game %s), bars page %s opacity %s, unit page %s shape %s nameBack %s, theme %s, " ..
-		"Dominos/Masque %s, steps %s"):format(ns.isRetail and "retail" or "classic", tostring((select(4, GetBuildInfo()))),
-		tostring(db.abStyle), tostring(db.abAlpha), tostring(db.ufStyle), tostring(db.ufShape), tostring(db.ufNameBack),
-		tostring(db.styleTheme), tostring(IsLoaded("Dominos") or IsLoaded("Masque")), table.concat(steps, " ")))
-	-- (Caught: an error here left the run half started, and the next try only stopped it.)
-	for _, Read in ipairs({ Buttons, Strips }) do
-		local ok, result = pcall(Read)
-		Say("before: " .. (ok and tostring(result) or ("error: " .. tostring(result))))
-	end
-	run.ticker = C_Timer.NewTicker(0.5, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
+ns.TestKit.Define({
+	name = "dimname",
+	key = "dimName",
+	title = "Opacity and name background",
+	about = "Action Bar Style's Opacity and Unit Frames' Name background, CineMode off and on, in a fight",
+	needs = "Out of a fight, near a training dummy (and an NPC with a colored name strip)",
+	cineMode = true, -- (it switches CineMode itself)
+	settings = SETTINGS,
+	files = { "Style/ActionBarStyle.lua", "Style/UnitStyle.lua" },
+	context = function()
+		local IsLoaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+		return ("Dominos/Masque %s"):format(tostring(IsLoaded("Dominos") or IsLoaded("Masque")))
+	end,
+	setup = function(r)
+		if not (ns.RefreshActionBarStyle and ns.RefreshUnitStyle and ns.UnitNameStrip) then
+			r:Fail("the Action Bars or Unit Frames page isn't loaded")
+			return ns.TestKit.Finish(r, false)
 		end
-	end)
-end
+		-- (Caught: an error here left the run half started, and the next try only stopped it.)
+		for _, Read in ipairs({ Buttons, Strips }) do
+			local ok, result = pcall(Read)
+			r:Log("before: " .. (ok and tostring(result) or ("error: " .. tostring(result))))
+		end
+		r:Prompt("Hands off for now: it starts in a moment (somewhere calm, out of a fight, near something you can"
+			.. " attack, a training dummy is best). Some steps ask you to do one thing.", ("Starts in %d s"):format(SETUP),
+			SETUP, nil, true)
+		r:Sleep(SETUP)
+	end,
+	-- (The kit puts the settings back first; then they're applied, and CineMode as it was.)
+	putBack = function(extra)
+		Refresh()
+		local said = { "bars and frames refreshed" .. (InCombatLockdown() and " (buttons after the fight)" or "") }
+		local was = extra.cineWas
+		if was ~= nil and was ~= "<nil>" then
+			local function Back()
+				if CineOn() ~= was and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+			end
+			-- (At the login after a cut-off run: once CineMode has settled.)
+			if ns.TestKit.Running() then Back() else C_Timer.After(3, Back) end
+			said[#said + 1] = "CineMode " .. (was and "on" or "off") .. " as it was"
+		end
+		return table.concat(said, ", ")
+	end,
+	-- (Each step's say is STEPS' words, on the box as it starts, with its length.)
+	steps = {
+		{ key = "half", title = "CineMode off, buttons at 50%", say = STEPS[1].say, seconds = STEP, handsOff = true,
+			run = Step(STEPS[1]) },
+		{ key = "full", title = "buttons back to 100%", say = STEPS[2].say, seconds = STEP, handsOff = true,
+			run = Step(STEPS[2]) },
+		{ key = "auto", title = "circle portrait, Name background Auto: you target an NPC", say = STEPS[3].say,
+			seconds = STEPS[3].seconds, run = Step(STEPS[3]) },
+		{ key = "custom", title = "Custom purple: you Tab to someone new", say = STEPS[4].say,
+			seconds = STEPS[4].seconds, run = Step(STEPS[4]) },
+		{ key = "game", title = "the game's color", say = STEPS[5].say, seconds = STEP, handsOff = true,
+			run = Step(STEPS[5]) },
+		{ key = "hide", title = "Hidden", say = STEPS[6].say, seconds = STEP, handsOff = true, run = Step(STEPS[6]) },
+		{ key = "fight", title = "50% with CineMode on: you hit a dummy", say = STEPS[7].say,
+			seconds = STEPS[7].seconds, run = Step(STEPS[7]) },
+	},
+})

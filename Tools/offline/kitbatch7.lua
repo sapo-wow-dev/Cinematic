@@ -1,0 +1,188 @@
+-- Kit batch 7 (offline, Lua 5.1 via Tools/offline/run.py):
+--   python -I Tools/offline/run.py Tools/offline/kitbatch7.lua [forever|retail] < /dev/null
+-- The older tests rewritten onto the test kit (Dev/TestKit.lua): rulewords,
+-- whysecret, whytest, favlines, mappin, followtest, npctitle, reloadpaths,
+-- officon, pagestate, aggro, xprelog, portal. Each is a kit test, its old
+-- start function is gone; on the stand-in, with pretend timers, each starts
+-- with no Lua error (typed again: stopped), and the ones that can finish
+-- here do: portal's reel, aggro clear, pagestate with a preview up,
+-- reloadpaths' last step, whytest's Recent step, xprelog at the top level.
+-- (Driven through ns.TestKitRun, as Slash.lua's debug fallback does: until
+-- Slash.lua's old branches for these go, /cine debug <cmd> reaches them
+-- first; said as a NOTE, not a FAIL.) PASS or FAIL per check.
+-- luacheck: push ignore 111 112 113 121 122 212 431
+local client = arg and arg[1] or "forever"
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+local function Has(log, pattern)
+	for _, line in ipairs(log or {}) do
+		if line:find(pattern) then return line end
+	end
+end
+
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+local now = 100
+local timers, tickers = {}, {}
+GetTime = function() return now end
+C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
+C_Timer.NewTicker = function(every, fn)
+	local t = { every = every, next = now + every, fn = fn, Cancel = function(self) self.cancelled = true end }
+	tickers[#tickers + 1] = t
+	return t
+end
+local function Advance(seconds)
+	local stop = now + seconds
+	while now < stop do
+		now = now + 0.1
+		local due = {}
+		for i = #timers, 1, -1 do
+			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
+		end
+		for i = #due, 1, -1 do due[i].fn() end
+		for _, t in ipairs(tickers) do
+			if not t.cancelled and t.next <= now then
+				t.next = now + t.every
+				t.fn(t)
+			end
+		end
+	end
+end
+InCombatLockdown = function() return false end
+local cine = false
+ns.IsCineModeOn = function() return cine end
+Cinematic_ToggleCineMode = function() cine = not cine end
+ns.PadTestBox = function() end
+ns.PadTestBoxHide = function() end
+Screenshot = function() end
+-- (The Follow HUD's Edit Mode side, as a stand-in: no layouts to read.)
+C_EditMode = C_EditMode or {}
+C_EditMode.GetLayouts = function() return { layouts = {} } end
+ns.ActiveLayoutName = function() return "Mine" end
+ns.FollowHudPicks = function() return nil end
+ns.FollowHudDefaultPicks = function() return { root = "prd" } end
+ns.FollowHudSetUp = function() return true end
+ns.FollowHudUndo = function() return true end
+
+local TESTS = {
+	{ cmd = "rulewords", key = "ruleWords", old = "RuleWordsTest" },
+	{ cmd = "whysecret", key = "whySecretTest", old = "WhySecretTest" },
+	{ cmd = "whytest", key = "whytestTest", old = "WhyTest" },
+	{ cmd = "favlines", key = "favLinesTest", old = "FavLinesTest" },
+	{ cmd = "mappin", key = "mapPin", old = "MapPinTest" },
+	{ cmd = "followtest", key = "followTest", old = "FollowHudTest" },
+	{ cmd = "npctitle", key = "npcTitle", old = "NpcTitleTest" },
+	{ cmd = "reloadpaths", key = "reloadPaths", old = "ReloadPathsTest" },
+	{ cmd = "officon", key = "offIcon", old = "OffscreenIconTest" },
+	{ cmd = "pagestate", key = "pageState", old = "PageStateDebug" },
+	{ cmd = "aggrotest", key = "aggroTest", old = "AggroTest" },
+	{ cmd = "xprelog", key = "xpRelogTest", old = "XpRelogTest" },
+	{ cmd = "portal", key = "portalTest", old = "ScoutPortal" },
+}
+
+local function Log(key) return CinematicDB[key .. "Log"] or {} end
+local function Run(text) return ns.TestKitRun(text) end
+local function Running() return ns.TestKit.Running() and not ns.TestKit.Running().stopped end
+local function Ended(key)
+	return Has(Log(key), "DONE: ") or Has(Log(key), "STOPPED: ")
+end
+local function NoLuaError(key)
+	return Has(Log(key), "Lua error") == nil, Has(Log(key), "Lua error")
+end
+
+-- Each one: a kit test, the old start function gone; started, no Lua error
+-- in its first steps, typed again: stopped.
+for _, t in ipairs(TESTS) do
+	local def = ns.TestKit.Has(t.cmd)
+	Check(t.cmd .. ": a kit test, key " .. t.key, def ~= nil and def.key == t.key, def and def.key)
+	Check(t.cmd .. ": old ns." .. t.old .. " gone", ns[t.old] == nil)
+	Run(t.cmd)
+	Advance(6)
+	if Running() then Run(t.cmd) end -- (typed again: stops)
+	Advance(1)
+	Check(t.cmd .. ": ran and ended", Ended(t.key) ~= nil, Log(t.key)[#Log(t.key)])
+	local clean, line = NoLuaError(t.key)
+	Check(t.cmd .. ": no Lua error", clean, line)
+	Check(t.cmd .. ": nothing left running", not Running())
+end
+
+-- The ones that can finish on the stand-in.
+Run("portal 1 s1")
+Advance(40)
+local done = Has(Log("portalTest"), "DONE: ")
+Check("portal reel: DONE with its PASS", done and done:find("1 pass, 0 fail", 1, true) ~= nil, done)
+Check("portal reel: each model said", Has(Log("portalTest"), "portal 22 of 22") ~= nil)
+
+ns.db.aggroSamples = { { mob = 10, me = 10, yards = 12 } }
+Run("aggrotest clear")
+Advance(3)
+done = Has(Log("aggroTest"), "DONE: ")
+Check("aggro clear: pulls forgotten, DONE", done and done:find("1 pass, 0 fail, 1 skip", 1, true) ~= nil
+	and ns.db.aggroSamples == nil, done)
+
+local preview = (ns.STYLE_PREVIEWS or {})[1]
+if preview then
+	preview:Show()
+	Run("pagestate")
+	Advance(10)
+	done = Has(Log("pageState"), "DONE: ")
+	Check("pagestate: a preview up, snapshot DONE", done and done:find("1 pass, 0 fail", 1, true) ~= nil, done)
+	Check("pagestate: preview logged", Has(Log("pageState"), "preview %[preview%]") ~= nil)
+	preview:Hide()
+else
+	Check("pagestate: a Style preview on the stand-in", false)
+end
+
+Run("reloadpaths 9")
+Advance(4)
+done = Has(Log("reloadPaths"), "DONE: ")
+Check("reloadpaths 9: the last step, nothing to judge, DONE", done ~= nil and Has(Log("reloadPaths"),
+	"no reload left to judge") ~= nil, done)
+
+-- A pending reload from a step before, seen after a "login" (a new load).
+CinematicDB.reloadPathsTest = { pending = { pos = 3, id = "button", load = "another load", clicked = true } }
+Run("reloadpaths 9")
+Advance(4)
+done = Has(Log("reloadPaths"), "DONE: ")
+Check("reloadpaths: a reload after the click judged PASS", done and done:find("1 pass, 0 fail", 1, true) ~= nil, done)
+
+Run("whytest recent")
+Advance(40)
+done = Has(Log("whytestTest"), "DONE: ")
+Check("whytest recent: the other steps left out, DONE", done ~= nil and Has(Log("whytestTest"),
+	"left out: not named") ~= nil, done)
+Check("whytest recent: its verdict", Has(Log("whytestTest"), "verdict %u+ recent:") ~= nil,
+	Has(Log("whytestTest"), "verdict"))
+
+local maxLevel, level = GetMaxPlayerLevel, UnitLevel
+GetMaxPlayerLevel = function() return 60 end
+UnitLevel = function() return 60 end
+Run("xprelog")
+Advance(5)
+done = Has(Log("xpRelogTest"), "DONE: ")
+Check("xprelog at the top level: every step skips, DONE", done and done:find("0 pass, 0 fail, 3 skip", 1, true) ~= nil,
+	done)
+GetMaxPlayerLevel, UnitLevel = maxLevel, level
+
+-- Slash.lua: its old branches still in front of the kit? (A NOTE till they go.)
+local intercepted = {}
+for _, t in ipairs(TESTS) do
+	local before = #Log(t.key)
+	ns.HandleSlash("debug " .. t.cmd)
+	Advance(1)
+	if Running() then
+		Run(t.cmd)
+		Advance(1)
+	elseif #Log(t.key) == before then
+		intercepted[#intercepted + 1] = t.cmd
+	end
+end
+if #intercepted > 0 then
+	print("NOTE Slash.lua's old branches still catch: " .. table.concat(intercepted, ", "))
+end
+
+print(fails == 0 and "all passed" or (fails .. " failed"))
+-- luacheck: pop
+if fails > 0 then os.exit(1) end

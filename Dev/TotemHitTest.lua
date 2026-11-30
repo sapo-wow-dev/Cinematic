@@ -4,22 +4,25 @@
 -- when a combat log line comes with it, and a hit with none as your pet's only
 -- when you have a pet (CombatTextStyle.lua, PetHit): a totem isn't one. This
 -- finds out what a totem's hit brings: a log line or none, which school, the
--- pet unit, a cast event, and what our numbers made of it. Steps on screen,
--- each waiting as long as it takes (type the command again to stop):
+-- pet unit, a cast event, and what our numbers made of it. A kit test
+-- (Dev/TestKit.lua), each step waiting as long as it takes:
 --   1 target  a training dummy no one else is hitting, its plate up
 --   2 totem   put down a totem that attacks, then don't attack: only its hits
+--             (hands off once it's down); its verdicts
 --   3 both    attack the dummy too, the totem still up: yours and its at once
 -- The /cine debug combattext recorder (Diagnostics.lua) logs every plate hit,
--- log line, cast and what our numbers did with each; this adds the totems up
--- (GetTotemInfo, each change) and a verdict per step. The Combat Text Style
--- held on for the run (your pet's numbers: ours), CineMode off; both put back.
+-- log line, cast and what our numbers did with each (its own combatTextLog);
+-- this adds the totems up (GetTotemInfo, each change) and a verdict per step,
+-- its lines in the recorder's log and the kit's (CinematicDB.totemHitLog).
+-- The Combat Text Style held on for the run (your pet's numbers: ours, the
+-- kit's undo), CineMode off (the kit); both put back.
 -- And the totem's own shots (2026-11-20, the first run: its Fire hits came
 -- with no log line, every one left out): your totem is the plate of its name
 -- that comes just after you cast it; every cast event from it is logged with
 -- its target, and each totem hit with how long after its last cast it landed,
 -- to see whether its casts can mark its hits as a pet's do. Friendly plates
 -- and totem plates held on for the run, so the totem has a plate to hear.
--- Into CinematicDB.combatTextLog. Dev copy only (CinematicDev.toc).
+-- Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
 local LINES = 25000   -- the recorder's cap (busy dummies: 4000 in 26 s)
@@ -36,7 +39,7 @@ local PLATES = ns.CVarSet("Totem test: totem plates", "/cine debug totemhit: you
 local CAST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED",
 	"UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_STOP" }
 
-local run -- { step, saved, cineWas, frame, ticker, count, verdicts, lastCast, totems }
+local run -- { r, step, frame, ticker, count, lastCast, totems, totemGuids, rec } while a run goes
 
 local function Plain(value)
 	return not (issecretvalue and issecretvalue(value))
@@ -46,13 +49,11 @@ local function Show(value)
 	return tostring(value)
 end
 
+-- A line in the recorder's log and the kit's.
 local function Rec(text)
 	local rec = ns.combatTextRecord
 	if rec then rec("TOTEMHIT " .. text) end
-end
-
-local function Prompt(text)
-	ns.TestPrompt(text, 600)
+	if run then run.r:Log("TOTEMHIT " .. text) end
 end
 
 -- The totems up now, one per slot, and whether any is.
@@ -102,40 +103,10 @@ local function Spells(count)
 	return table.concat(list, ", ")
 end
 
-local function Verdict(key, text)
-	run.verdicts[#run.verdicts + 1] = text
+-- A VERDICT line in the recorder's log; ok given: a kit verdict too, else a fact.
+local function Verdict(key, text, ok)
 	Rec("VERDICT " .. key .. ": " .. text)
-end
-
-local function Restore()
-	for key, value in pairs(run.saved) do ns.db[key] = value end
-	-- (A key that was nil: back to nil, the default.)
-	for _, key in ipairs(HELD) do
-		if run.saved[key] == nil then ns.db[key] = nil end
-	end
-	if ns.RefreshCombatTextStyle then pcall(ns.RefreshCombatTextStyle) end
-	ns.ApplyCVarSet(PLATES, false)
-	if run.cineWas and _G.Cinematic_ToggleCineMode and not (ns.IsCineModeOn and ns.IsCineModeOn()) then
-		_G.Cinematic_ToggleCineMode()
-	end
-end
-
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	run.frame:UnregisterAllEvents()
-	run.frame:SetScript("OnEvent", nil)
-	Rec((done and "done" or "stopped early") .. "; totems " .. (Totems()))
-	Restore()
-	local lines = run.verdicts
-	local stillRecording = ns.combatTextRecord == run.rec
-	run = nil
-	if stillRecording then ns.CombatTextProbe() end -- (run again: the recorder stops)
-	if done then
-		ns.TestPrompt("Totem test DONE.\n" .. table.concat(lines, "\n") .. "\n\nNow /reload, then tell Claude 'check log'.",
-			30)
-	else
-		ns.TestPrompt("Totem test stopped. /reload, then tell Claude 'check log'.", 10)
-	end
+	if ok ~= nil then run.r:Verdict(ok, key .. ": " .. text) end
 end
 
 local function Go(step)
@@ -150,9 +121,10 @@ local function StepVerdict(key)
 	if key == "totem" then
 		Verdict("totem log", c.lines > 0 and ("%d combat log lines came with %d totem hits"):format(c.lines, c.totemHits)
 			or ("NO combat log line came with %d totem hits"):format(c.totemHits))
-		Verdict("totem numbers", c.drawn >= c.totemHits and ("PASS: %d numbers drawn for %d totem hits"):format(c.drawn,
+		local drawn = c.drawn >= c.totemHits
+		Verdict("totem numbers", drawn and ("PASS: %d numbers drawn for %d totem hits"):format(c.drawn,
 			c.totemHits) or ("FAIL: %d numbers drawn for %d totem hits, %d left out"):format(c.drawn, c.totemHits,
-			c.leftOut))
+			c.leftOut), drawn)
 		local plates = 0
 		for _ in pairs(run.totemGuids) do plates = plates + 1 end
 		Verdict("totem casts", c.totemCasts > 0 and ("%d cast events from your totems (%s)"):format(c.totemCasts,
@@ -175,47 +147,6 @@ local function TargetReady()
 	local get = ns.Check.Api("C_NamePlate.GetNamePlateForUnit")
 	local okP, plate = pcall(get or function() end, "target")
 	return okP and plate ~= nil
-end
-
-local function Tick()
-	local step = run.step
-	local totems, any = Totems()
-	if totems ~= run.totems then
-		run.totems = totems
-		Rec("totems now: " .. totems)
-	end
-	if step == "target" then
-		if TargetReady() then
-			Rec("target: " .. Show((select(2, pcall(UnitName, "target")))) .. " " .. Show((select(2, pcall(UnitGUID,
-				"target")))))
-			Go("totem")
-			return
-		end
-		Prompt("Totem test 1/3: target a training dummy NO ONE else is hitting, close enough to see its nameplate.")
-	elseif step == "totem" then
-		local c = run.count
-		if c.totemHits >= TOTEM_HITS then
-			StepVerdict("totem")
-			Go("both")
-			return
-		end
-		if not any then
-			Prompt("Totem test 2/3: stand about 20 yards from the dummy and put down Searing Totem there (far: its bolts fly longest).")
-		else
-			Prompt(("Totem test 2/3: DON'T attack. Let the totem hit the dummy (%d of %d hits).")
-				:format(c.totemHits, TOTEM_HITS))
-		end
-	elseif step == "both" then
-		local c = run.count
-		if c.hits >= BOTH_HITS and c.casts >= BOTH_CASTS then
-			StepVerdict("both")
-			Finish(true)
-			return
-		end
-		Prompt(("Totem test 3/3: now attack the dummy with your spells too, totem still up (%d of %d hits, %d of %d casts)%s.")
-			:format(math.min(c.hits, BOTH_HITS), BOTH_HITS, math.min(c.casts, BOTH_CASTS), BOTH_CASTS,
-			any and "" or ". Put a totem down again"))
-	end
 end
 
 -- A cast event from a unit: yours (counted, a totem's name kept for its
@@ -298,39 +229,46 @@ local function OnEvent(_, event, ...)
 	end
 end
 
-function ns.TotemHitTest()
-	if run then
-		Rec("stopped: command typed again")
-		Finish(false)
-		return
-	end
+-- The run's own parts let go: events, the totem watch, the recorder.
+local function Stop(done)
+	if not run then return end
+	if run.ticker then run.ticker:Cancel() end
+	run.frame:UnregisterAllEvents()
+	run.frame:SetScript("OnEvent", nil)
+	Rec((done and "done" or "stopped early") .. "; totems " .. (Totems()))
+	local stillRecording = ns.combatTextRecord == run.rec
+	run = nil
+	if stillRecording then ns.CombatTextProbe() end -- (run again: the recorder stops)
+end
+
+-- Set up: a shaman out of a fight; the style held on, totem plates on, the
+-- recorder started, every unit's cast events heard.
+local function Setup(r)
 	if InCombatLockdown() then
-		ns.Print("totemhit: not in a fight.")
+		r.cant = "in a fight: start it out of one"
 		return
 	end
 	local okClass, _, class = pcall(UnitClass, "player")
 	if not okClass or class ~= "SHAMAN" then
-		ns.Print("totemhit: this test needs a shaman (log in on one and type it again).")
+		r.cant = "this test needs a shaman (log in on one and run it again)"
 		return
 	end
-	run = { saved = {}, verdicts = {}, count = ZeroCount(), totemGuids = {} }
-	for _, key in ipairs(HELD) do run.saved[key] = ns.db[key] end
-	ns.db.styleGeneral, ns.db.combatTextStyle, ns.db.combatTextNumbers, ns.db.combatTextPetBy = true, true, true, "ours"
+	r:Set("styleGeneral", true)
+	r:Set("combatTextStyle", true)
+	r:Set("combatTextNumbers", true)
+	r:Set("combatTextPetBy", "ours")
 	if ns.RefreshCombatTextStyle then pcall(ns.RefreshCombatTextStyle) end
+	r:Keep("plates", true)
 	ns.ApplyCVarSet(PLATES, true)
-	run.cineWas = ns.IsCineModeOn and ns.IsCineModeOn() and true or false
-	if run.cineWas and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
 	if ns.combatTextRecord then ns.CombatTextProbe() end -- (one already running: stopped, fresh one below)
 	ns.CombatTextProbe(LINES, SECONDS)
-	run.rec = ns.combatTextRecord
-	if not run.rec then
-		Restore()
-		run = nil
-		ns.Print("totemhit: the recorder didn't start.")
+	local rec = ns.combatTextRecord
+	if not rec then
+		r.cant = "the recorder didn't start"
 		return
 	end
+	run = { r = r, count = ZeroCount(), totemGuids = {} }
 	-- (Counted as the recorder hears our numbers' steps, for the verdicts.)
-	local original = run.rec
 	run.rec = function(text)
 		if run and type(text) == "string" then
 			local c = run.count
@@ -339,13 +277,13 @@ function ns.TotemHitTest()
 			elseif text:find("^pet check:") then c.petChecks = c.petChecks + 1
 			elseif text:find("^PET'S") then c.pets = c.pets + 1 end
 		end
-		return original(text)
+		return rec(text)
 	end
 	ns.combatTextRecord = run.rec
 	local okOn, on = pcall(ns.StyleOn, "combatTextStyle")
-	Rec(("start: %s (game %s), Combat Text Style on %s, held back by %s, CineMode was %s; totems %s; %s"):format(
+	Rec(("start: %s (game %s), Combat Text Style on %s, held back by %s; totems %s; %s"):format(
 		ns.isRetail and "retail" or "Forever", tostring((select(4, GetBuildInfo()))), okOn and tostring(on) or "error",
-		tostring(ns.combatTextBlocked), tostring(run.cineWas), (Totems()), PetLine()))
+		tostring(ns.combatTextBlocked), (Totems()), PetLine()))
 	run.frame = CreateFrame("Frame")
 	local registered = {}
 	local events = { "UNIT_COMBAT", "COMBAT_LOG_MESSAGE", "PLAYER_TOTEM_UPDATE", "NAME_PLATE_UNIT_ADDED" }
@@ -357,16 +295,74 @@ function ns.TotemHitTest()
 	Rec(("plates: nameplateShowFriends=%s nameplateShowFriendlyTotems=%s"):format(
 		tostring(GetCVar("nameplateShowFriends")), tostring(GetCVar("nameplateShowFriendlyTotems"))))
 	run.frame:SetScript("OnEvent", function(...)
+		if not run then return end
 		local ok, err = pcall(OnEvent, ...)
 		if not ok then Rec("event error: " .. tostring(err)) end
 	end)
-	Go("target")
+	-- (The totems up, each change, all run long.)
 	run.ticker = C_Timer.NewTicker(0.25, function()
 		if not run then return end
-		local ok, err = pcall(Tick)
-		if not ok then
-			Rec("error: " .. tostring(err))
-			if run then Finish(false) end
+		local totems = Totems()
+		if totems ~= run.totems then
+			run.totems = totems
+			Rec("totems now: " .. totems)
 		end
 	end)
 end
+
+-- Can't run (not a shaman, in a fight, no recorder): each step says so.
+local function Cant(r)
+	if r.cant then
+		r:Skip(r.cant)
+		return true
+	end
+	return not run
+end
+
+ns.TestKit.Define({
+	name = "totemhit",
+	key = "totemHit",
+	title = "Totem hits",
+	about = "what a shaman's totem hits bring our combat numbers: a log line, a cast, a school, drawn or left out",
+	needs = "A shaman with an attacking totem (Searing Totem), a training dummy no one else is hitting",
+	settings = HELD,
+	cvars = { "nameplateShowFriends", "nameplateShowFriendlyTotems" },
+	files = { "Style/CombatTextStyle.lua", "Diagnostics.lua" },
+	setup = Setup,
+	finish = function(r) Stop((r.index or 0) > #r.steps) end, -- (past the last step: done, else stopped)
+	putBack = function(extra)
+		if ns.RefreshCombatTextStyle then pcall(ns.RefreshCombatTextStyle) end
+		if extra.plates then ns.ApplyCVarSet(PLATES, false) end
+		return "combat text refreshed, totem plates let go"
+	end,
+	steps = {
+		{ key = "target", title = "a training dummy targeted", run = function(r)
+			if Cant(r) then return end
+			Go("target")
+			r:WaitFor("Target a training dummy NO ONE else is hitting, close enough to see its nameplate.",
+				{ check = TargetReady })
+			Rec("target: " .. Show((select(2, pcall(UnitName, "target")))) .. " " .. Show((select(2, pcall(UnitGUID,
+				"target")))))
+		end },
+		{ key = "totem", title = "the totem's hits alone", run = function(r)
+			if Cant(r) then return end
+			Go("totem")
+			if not select(2, Totems()) then
+				r:WaitFor("Stand about 20 yards from the dummy and put down Searing Totem there (far: its bolts fly longest).",
+					{ check = function() return select(2, Totems()) end })
+			end
+			r:WaitFor(("DON'T attack: hands off, let the totem hit the dummy %d times."):format(TOTEM_HITS),
+				{ handsOff = true, check = function() return run and run.count.totemHits >= TOTEM_HITS end })
+			StepVerdict("totem")
+		end },
+		{ key = "both", title = "yours and the totem's at once", run = function(r)
+			if Cant(r) then return end
+			Go("both")
+			r:WaitFor(("Now attack the dummy with your spells too, totem still up (%d hits, %d casts of yours)."):format(
+				BOTH_HITS, BOTH_CASTS), { check = function()
+					return run and run.count.hits >= BOTH_HITS and run.count.casts >= BOTH_CASTS
+				end })
+			StepVerdict("both")
+		end },
+	},
+})

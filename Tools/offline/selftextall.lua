@@ -1,12 +1,13 @@
 -- /cine debug selftextall check (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/selftextall.lua < /dev/null
--- The combat text catalog (Dev/SelfTextCatalog.lua) on a stand-in of the
--- game's CombatText: the command starts it, every "Text on Me" setting goes
--- on and CineMode off, a message's kind, info shape, color and hit are put
--- together, a color with no event is "no event", a kind not on the list is
--- NEW, first ones get a screenshot, the box counts and says what to try,
--- typed again it writes the summary and puts everything back, and a second
--- run keeps the first run's kinds.
+-- The combat text catalog (Dev/SelfTextCatalog.lua, a kit test since
+-- 2026-11-29) on a stand-in of the game's CombatText: the kit starts it,
+-- every "Text on Me" setting goes on and CineMode off, a message's kind, info
+-- shape, color and hit are put together, a color with no event is "no
+-- event", a kind not on the list is NEW, first ones get a screenshot, the box
+-- counts and says what to try, Finish writes the summary and puts everything
+-- back, a /reload mid-run writes it too and the kit puts the settings back at
+-- the next login, and a second run keeps the first run's kinds.
 -- luacheck: push ignore 111 112 113 121 122 212 213
 local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
 
@@ -18,9 +19,13 @@ end
 
 local now = 100
 GetTime = function() return now end
-local timers, ticker = {}, nil
+local timers, tickers = {}, {}
 C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + seconds, fn = fn } end
-C_Timer.NewTicker = function(_, fn) ticker = { fn = fn, Cancel = function(self) self.cancelled = true end } return ticker end
+C_Timer.NewTicker = function(every, fn)
+	local t = { every = every, next = now + every, fn = fn, Cancel = function(self) self.cancelled = true end }
+	tickers[#tickers + 1] = t
+	return t
+end
 local cvars = { enableFloatingCombatText = "1", floatingCombatTextAuras_v2 = "0", floatingCombatTextCombatState_v2 = "0",
 	floatingCombatTextEnergyGains_v2 = "1" }
 GetCVar = function(name) return cvars[name] end
@@ -45,8 +50,7 @@ C_CombatText = { GetCurrentEventInfo = function() return unpack(info) end }
 local cine = true
 ns.IsCineModeOn = function() return cine end
 _G.Cinematic_ToggleCineMode = function() cine = not cine end
-local box = ""
-ns.PadTestBox = function(text, sub) box = tostring(text) .. " | " .. tostring(sub) end
+ns.PadTestBox = function() end
 ns.PadTestBoxHide = function() end
 UnitClass = function() return "Warrior", "WARRIOR" end
 
@@ -61,14 +65,41 @@ text.GetTextColor = function(self) return unpack(self._color) end
 local function Tick(seconds)
 	for _ = 1, math.floor((seconds or 0.1) / 0.1 + 0.5) do
 		now = now + 0.1
+		local due = {}
 		for i = #timers, 1, -1 do
-			if timers[i].at <= now then table.remove(timers, i).fn() end
+			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
 		end
-		if ticker and not ticker.cancelled then ticker.fn() end
+		for i = #due, 1, -1 do due[i].fn() end
+		for _, t in ipairs(tickers) do
+			if not t.cancelled and t.next <= now then
+				t.next = now + t.every
+				t.fn(t)
+			end
+		end
 	end
 end
 local function Has(want)
 	for _, line in ipairs(CinematicDB.selfTextAllLog or {}) do if line:find(want, 1, true) then return line end end
+end
+-- The last box line (its counts, as they changed).
+local function Box()
+	local last = ""
+	for _, line in ipairs(CinematicDB.selfTextAllLog or {}) do
+		local box = line:match("box: (.*)$")
+		if box then last = box end
+	end
+	return last
+end
+local function Click(label)
+	local run = ns.TestKit.Running()
+	local button = run and run.buttons and run.buttons[label]
+	if button then button:GetScript("OnClick")(button, "LeftButton") end
+	Tick(0.5)
+	return button ~= nil
+end
+local function Start()
+	ns.TestKitRun("selftextall")
+	Tick(0.5)
 end
 -- A message as the game sends it: its event, its hit on you, its text
 -- drawn in a color (none: not drawn), what else came in that instant.
@@ -84,33 +115,28 @@ local function Message(kind, values, action, color, power)
 	Tick(0.5)
 end
 
-Check("the command is on ns", type(ns.SelfTextCatalog) == "function")
-local real, called = ns.SelfTextCatalog, nil
-ns.SelfTextCatalog = function() called = true end
-ns.HandleSlash("debug selftextall")
-Check("/cine debug selftextall starts it", called == true)
-ns.SelfTextCatalog = real
+Check("a kit test, the old command gone", ns.TestKit.Has("selftextall") ~= nil and ns.SelfTextCatalog == nil)
 
 -- (The first probe's log, as run 1 left it.)
 CinematicDB.selfTextLog = { "15:02:40 3.3   COMBAT_TEXT_UPDATE ENERGIZE | info secret, secret, nil, nil, nil, nil, nil",
 	"15:02:46 9.0   COMBAT_TEXT_UPDATE DAMAGE | info secret, nil, nil, nil, nil, nil, nil" }
-ns.SelfTextCatalog()
+Start()
 Check("first probe's kinds taken in", Has("from the first probe's log: ENERGIZE DAMAGE") ~= nil)
 Check("their shape", CinematicDB.selfTextCatalog.ENERGIZE.shapes["secret ?, secret ?"] == true)
 Check("groups seen before logged", Has("groups seen before 2 of 12") ~= nil)
-Check("box skips groups already had", box:find("Try next: Spells on you", 1, true) ~= nil, box)
-Check("box: groups left", box:find("still none: Missed you", 1, true) ~= nil, box)
+Check("box skips groups already had", Box():find("Try next: Spells on you", 1, true) ~= nil, Box())
+Check("box: groups left", Box():find("still none: Missed you", 1, true) ~= nil, Box())
+Check("a Finish button", Click("Finish"))
 CinematicDB.selfTextCatalog.ENERGIZE, CinematicDB.selfTextCatalog.DAMAGE = nil, nil
-ns.SelfTextCatalog()
 CinematicDB.selfTextLog = nil
 CinematicDB.selfTextCatalog = {}
 shots = 0
-ns.SelfTextCatalog()
+Start()
 Check("CineMode off", cine == false)
 Check("Text on Me settings on", cvars.floatingCombatTextAuras_v2 == "1" and cvars.floatingCombatTextCombatState_v2 == "1")
 Check("a missing setting left alone", cvars.floatingCombatTextHonorGains_v2 == nil)
 Check("turned-on list logged", Has("turned on for the run: floatingCombatTextAuras_v2 floatingCombatTextCombatState_v2") ~= nil)
-Check("box: first hint is hits", box:find("Hits on you: let a mob hit you", 1, true) ~= nil, box)
+Check("box: first hint is hits", Box():find("Hits on you: let a mob hit you", 1, true) ~= nil, Box())
 Message("DAMAGE", { S(12) }, "WOUND", { 1, 0.1, 0.1 })
 Check("DAMAGE put together", Has("DAMAGE #1: info secret table | drawn yes, color 1.00 0.10 0.10 | your hit WOUND  | with nothing") ~= nil)
 Tick(0.3)
@@ -131,62 +157,52 @@ text:SetText(S("-Combat"))
 Tick(0.5)
 Check("no-event text with fight end", Has("no event #2: info - | drawn yes, color 0.10 1.00 0.10 | your hit none | with fight end") ~= nil)
 Check("new kind flagged", Has("NEW kind: SHINY_NEW_THING") ~= nil)
-Check("box counts", box:find("+1 new", 1, true) ~= nil, box)
+Check("box counts", Box():find("+1 new", 1, true) ~= nil, Box())
 Message("DAMAGE_CRIT", { S(30) }, "WOUND", { 1, 0.1, 0.1 })
 Message("SPLIT_DAMAGE", { S(3) })
-Check("box moves on to the next group", box:find("Try next: Spells on you", 1, true) ~= nil, box)
-Check("box counts groups", box:find("4 of 12 groups", 1, true) ~= nil, box)
-ns.SelfTextCatalog()
+Check("box moves on to the next group", Box():find("Try next: Spells on you", 1, true) ~= nil, Box())
+Check("box counts groups", Box():find("4 of 12 groups", 1, true) ~= nil, Box())
+Click("Finish")
 Check("summary: missing listed", Has("Spells on you: missing SPELL_DAMAGE, SPELL_DAMAGE_CRIT, PERIODIC_DAMAGE, DAMAGE_SHIELD") ~= nil)
 Check("summary: seen with its look", Has("DAMAGE x2 [info secret table | drawn 2 yes 0 no | color 1.00 0.10 0.10 | hit WOUND  | with none]") ~= nil)
 Check("summary: group marks", Has("[done] Hits on you") ~= nil and Has("[NONE] Heals") ~= nil)
 Check("summary: group total", Has("seen 4 of 12 groups, 6 of") ~= nil)
 Check("summary: new", Has("NEW SHINY_NEW_THING x1") ~= nil)
-Check("done box", box:find("catalog done: 6 of", 1, true) ~= nil, box)
+local done = Has("DONE: ")
+Check("DONE, the counts' PASS", done and done:find("1 pass, 0 fail", 1, true) ~= nil and Has("PASS collect: catalog: 4 of 12 groups, 6 of") ~= nil, done)
 Check("settings put back", cvars.floatingCombatTextAuras_v2 == "0" and cvars.floatingCombatTextCombatState_v2 == "0"
 	and cvars.floatingCombatTextEnergyGains_v2 == "1")
 Check("CineMode put back", cine == true)
-Check("ticker stopped", ticker.cancelled == true)
-Check("nothing errored", not Has("error"))
+Check("nothing errored", not Has("error: ") and not Has("Lua error"))
 Message("HEAL", { S(5) }, "HEAL", { 0.1, 1, 0.1 })
 Check("nothing recorded after", CinematicDB.selfTextCatalog.HEAL == nil)
+Check("the kit's undo cleared at the end", CinematicDB.selfTextAllUndo == nil)
 
-Check("kept changes cleared at the end", CinematicDB.selfTextAllKept == nil)
-
--- Ended by a /reload: the summary written and everything put back.
-ns.SelfTextCatalog()
-Check("changes saved as it starts", CinematicDB.selfTextAllKept and CinematicDB.selfTextAllKept.cvars.floatingCombatTextAuras_v2 == "0")
+-- Ended by a /reload: the summary written, the settings back at the next login.
+Start()
+Check("changes kept as it starts", CinematicDB.selfTextAllUndo and CinematicDB.selfTextAllUndo.extra
+	and CinematicDB.selfTextAllUndo.extra["cvar:floatingCombatTextAuras_v2"] == "0")
 wow.Fire("PLAYER_LOGOUT")
-Check("logout: ended", Has("ended by a /reload or logout: settings put back") ~= nil and Has("=== summary") ~= nil)
-Check("logout: settings put back", cvars.floatingCombatTextAuras_v2 == "0" and cine == true and CinematicDB.selfTextAllKept == nil)
+Check("logout: ended", Has("ended: a /reload or logout") ~= nil and Has("=== summary") ~= nil)
+ns.TestKit.Running().stopped = true -- (the reload)
+-- (The next login's put back for a run cut off: the kit's own, as its login
+-- handler calls it. A whole second login sets off the rest of the addon's
+-- stand-in timers.)
+local said = ns.TestKit.PutBack("selftextall")
+Check("login: settings put back", cvars.floatingCombatTextAuras_v2 == "0" and CinematicDB.selfTextAllUndo == nil
+	and tostring(said):find("Text on Me settings put back", 1, true) ~= nil, said)
 
--- A crash mid-run: put back at the next login.
-ns.SelfTextCatalog()
-local stuck = CinematicDB.selfTextAllKept
-ticker.cancelled = true
--- (As the game starts again: the saved changes, the run gone.)
-CinematicDB.selfTextAllKept = stuck
-wow.Fire("PLAYER_LOGIN")
-Check("crash: put back at login", cvars.floatingCombatTextAuras_v2 == "0" and CinematicDB.selfTextAllKept == nil
-	and Has("unfinished run: settings put back at login") ~= nil)
-ns.SelfTextCatalog() -- (the old run object still there in this stand-in: ends it)
-
--- The first run, ended by a /reload before changes were saved: its list put back to 0.
-cvars.floatingCombatTextAuras_v2, cvars.floatingCombatTextCombatState_v2 = "1", "1"
-CinematicDB.selfTextAllLog = { "15:28:13 0.0 turned on for the run: floatingCombatTextAuras_v2 floatingCombatTextCombatState_v2",
-	"15:29:19 65.7 screenshot first no event at 112026_152919" }
-wow.Fire("PLAYER_LOGIN")
-Check("old run: put back to 0", cvars.floatingCombatTextAuras_v2 == "0" and cvars.floatingCombatTextCombatState_v2 == "0")
-Check("old run: logged once", Has("unfinished first run: put back to 0") ~= nil)
-cvars.floatingCombatTextAuras_v2 = "1"
-wow.Fire("PLAYER_LOGIN")
-Check("old run: not again", cvars.floatingCombatTextAuras_v2 == "1")
-cvars.floatingCombatTextAuras_v2 = "0"
+-- Stop mid-run: the summary, then everything back.
+cine = true
+Start()
+Check("Stop button", Click("Stop"))
+Check("stopped: summary and put back", Has("ended: the run stopped") ~= nil and Has("STOPPED: ") ~= nil
+	and cvars.floatingCombatTextAuras_v2 == "0" and cine == true)
 
 -- A second run keeps the first's kinds.
-ns.SelfTextCatalog()
+Start()
 Check("second run starts with them", Has("kinds seen before 6 of") ~= nil)
-ns.SelfTextCatalog()
+Click("Finish")
 
 for _, warning in ipairs(wow.warnings) do
 	if warning:find("SelfText", 1, true) then Check("load: " .. warning, false) end

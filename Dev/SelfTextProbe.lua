@@ -2,9 +2,9 @@
 -- (Tools/self-combat-text-plan.md, 2026-11-20). The game's floating combat
 -- text about you (Blizzard_CombatText: "-26", "+120", "Dodge", "<Combo
 -- Points>") has a secret text and place on Forever, so moving it skips
--- every message now. One run, each step just "take hits or heal yourself"
--- (it moves on after 4 of them, no time limit), screenshots after the 1st
--- and 3rd of each step, every event and every error logged:
+-- every message now. A kit test (Dev/TestKit.lua), each step just "take hits
+-- or heal yourself" (it moves on after 4 of them, no time limit), screenshots
+-- after the 1st and 3rd of each step, every event and every error logged:
 --   1 watch  the game's text as it is; every COMBAT_TEXT_UPDATE with what
 --            C_CombatText.GetCurrentEventInfo gives (plain or secret), every
 --            UNIT_COMBAT on you, each showing text's font, color and alpha
@@ -20,10 +20,12 @@
 --            the game set them (every other one read back with GetText
 --            instead), its color. Every message the game makes, Low Mana and
 --            ones with no event too, with our place and look (2026-11-20).
--- /cine debug selftext mirror (or any step names): only those steps.
--- Each step's errors counted (the dev error window's deverror lines).
--- CineMode off for the run; everything put back after each step and at the
--- end. Into CinematicDB.selfTextLog. Typed again: stops. Dev copy only.
+-- /cine debug selftext mirror (or any step names, or step numbers): only those
+-- steps. Each step's errors counted (the dev error window's deverror lines):
+-- a step PASSes with no errors and what it looks for seen. CineMode off for
+-- the run; everything put back after each step and at the end. Into
+-- CinematicDB.selfTextLog (its COMBAT_TEXT_UPDATE lines are read by
+-- /cine debug selftextall, SelfTextCatalog.lua). Dev copy only.
 local _, ns = ...
 
 local NEED = 4      -- your hits or heals a step waits for
@@ -58,17 +60,18 @@ local function T(v)
 	return tostring(v)
 end
 local function Say(text)
-	local log = CinematicDB and CinematicDB.selfTextLog
-	if log then log[#log + 1] = ("%s %.1f %s"):format(date("%H:%M:%S"), run and GetTime() - run.at or 0, text) end
+	if run then run.r:Log(("%.1f %s"):format(GetTime() - run.at, text)) end
 end
 local function All(...)
 	local parts = {}
 	for i = 1, select("#", ...) do parts[i] = T((select(i, ...))) end
 	return table.concat(parts, ", ")
 end
+-- (Straight after a hit, not the kit's r:Shot: its 1.5 s pause lets the
+-- floating text drift off. Its line as the kit writes one.)
 local function Shot(what)
 	local ok = pcall(function() Screenshot() end)
-	Say(("screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
+	Say(("screenshot %s: WoWScrnShot_%s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
 end
 local function Texts()
 	local frame = _G.CombatText
@@ -267,6 +270,7 @@ local function Begin(key)
 		return "CombatText alpha 0"
 	elseif key == "off" then
 		run.keptCVar = GetCVar("enableFloatingCombatText")
+		run.r:Keep("floatingCVar", run.keptCVar)
 		SetCVar("enableFloatingCombatText", "0")
 		return "enableFloatingCombatText " .. T(run.keptCVar) .. " -> " .. T(GetCVar("enableFloatingCombatText"))
 	elseif key == "mirror" then
@@ -299,79 +303,74 @@ local function PutBack()
 	end
 end
 
-local function Verdict()
+-- The step's verdict: PASS with no errors and what it looks for seen.
+local function Verdict(r)
 	local index, note = run.step, run.note
 	if not (index and note) then return end
 	local key = STEPS[index].key
-	local verdict
+	local ok, verdict
 	if note.hits == 0 then
-		verdict = "NO HIT OR HEAL SEEN"
+		ok, verdict = false, "NO HIT OR HEAL SEEN"
 	elseif note.errors > 0 then
-		verdict = ("ERRORS %d (first: %s)"):format(note.errors, note.firstError or "?")
+		ok, verdict = false, ("ERRORS %d (first: %s)"):format(note.errors, note.firstError or "?")
 	elseif key == "off" then
-		verdict = note.ctu > 0 and "PASS: COMBAT_TEXT_UPDATE still comes with the game's text off"
+		ok = note.ctu > 0
+		verdict = ok and "COMBAT_TEXT_UPDATE still comes with the game's text off"
 			or "COMBAT_TEXT_UPDATE STOPPED with it off (our text needs the game's on, hidden by alpha)"
 	elseif key == "color" then
-		verdict = note.recolored > 0 and ("no errors, %d recolored; see the screenshot"):format(note.recolored)
+		ok = note.recolored > 0
+		verdict = ok and ("no errors, %d recolored; see the screenshot"):format(note.recolored)
 			or "NOT RECOLORED (the game never called SetTextColor on its texts)"
 	elseif key == "mirror" then
 		local line = ("copied %d of %d drawn (%d from the words given, %d read back), %d colored"):format(
 			note.viaArg + note.viaGet, note.copies, note.viaArg, note.viaGet, note.colored)
 		if note.copies == 0 then
-			verdict = "NOTHING TO COPY (the game set no text on its texts)"
+			ok, verdict = false, "NOTHING TO COPY (the game set no text on its texts)"
 		elseif note.mirrorErr then
-			verdict = ("COPY FAILED: %s | %s"):format(note.mirrorErr, line)
+			ok, verdict = false, ("COPY FAILED: %s | %s"):format(note.mirrorErr, line)
 		else
-			verdict = "PASS: " .. line .. "; see the screenshot"
+			ok, verdict = true, line .. "; see the screenshot"
 		end
 	elseif key == "ours" then
+		ok = not note.ourErr
 		verdict = note.ourErr and ("OUR SetText FAILED: " .. note.ourErr)
-			or ("PASS: drew %d hits, %d other kinds; see the screenshot"):format(note.ours, note.ourKinds)
+			or ("drew %d hits, %d other kinds; see the screenshot"):format(note.ours, note.ourKinds)
 	else
-		verdict = "no errors; see the screenshot"
+		ok, verdict = true, "no errors; see the screenshot"
 	end
-	Say(("verdict %d %s: %s | hits %d, COMBAT_TEXT_UPDATE %d, in combat %s; %s"):format(index, key, verdict,
+	r:Verdict(ok, ("%d %s: %s | hits %d, COMBAT_TEXT_UPDATE %d, in combat %s; %s"):format(index, key, verdict,
 		note.hits, note.ctu, tostring(note.combat), note.setup or "-"))
 end
 
-local function Box(index, got)
-	ns.PadTestBox(("Step %d of %d: TAKE HITS OR HEAL YOURSELF.\n%s"):format(run.pos, #run.steps, STEPS[index].say),
-		("%d of %d"):format(got, NEED), 0.3, 1, 0.3)
-end
-
-local function StartStep(pos)
-	if run.step then
-		Verdict()
-		PutBack()
-	end
-	local index = run.steps[pos]
-	run.pos, run.step, run.key = pos, index, STEPS[index].key
-	run.note = { hits = 0, ctu = 0, errors = 0, recolored = 0, ours = 0, ourKinds = 0, copies = 0, viaArg = 0,
-		viaGet = 0, colored = 0 }
-	Say(("--- step %d %s (in combat %s) ---"):format(index, run.key, tostring(InCombatLockdown())))
-	local ok, setup = pcall(Begin, run.key)
-	run.note.setup = ok and setup or ("setup error: " .. tostring(setup))
-	Say("  " .. run.note.setup)
-	Box(index, 0)
-end
-
-local function Finish(done)
-	if not run then return end
-	Verdict()
-	PutBack()
-	if run.ticker then run.ticker:Cancel() end
-	if run.cineWasOn and ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then
-		Cinematic_ToggleCineMode()
-	end
-	Say(done and "done" or "stopped")
-	run = nil
-	ns.PadTestBox(done and "Combat text test done. /reload, then say \"check log\"." or "Combat text test stopped.", "",
-		1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
+-- (The hits so far, under the step's words on the kit's box.)
+local function Count(got)
+	if ns.TestPrompt then ns.TestPrompt(("%d of %d"):format(got, NEED), 3600) end
 end
 
 local logged = 0
 local watcher = CreateFrame("Frame")
+
+-- One step: its setup, your hits or heals (4, no time limit), its verdict,
+-- its setup put back.
+local function Step(index)
+	return function(r)
+		run.r = r
+		run.step, run.key, run.nextAt = index, STEPS[index].key, nil
+		run.note = { hits = 0, ctu = 0, errors = 0, recolored = 0, ours = 0, ourKinds = 0, copies = 0, viaArg = 0,
+			viaGet = 0, colored = 0 }
+		Say(("--- step %d %s (in combat %s) ---"):format(index, run.key, tostring(InCombatLockdown())))
+		local ok, setup = pcall(Begin, run.key)
+		run.note.setup = ok and setup or ("setup error: " .. tostring(setup))
+		Say("  " .. run.note.setup)
+		r:WaitFor("TAKE HITS OR HEAL YOURSELF.\n" .. STEPS[index].say, { check = function()
+			return run and run.nextAt and GetTime() >= run.nextAt
+		end })
+		Verdict(r)
+		PutBack()
+		run.step, run.key, run.note = nil, nil, nil
+	end
+end
+
 watcher:SetScript("OnEvent", function(_, event, ...)
 	if not run or not run.note then return end
 	local note = run.note
@@ -414,61 +413,80 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 			end
 		end)
 	end
-	if hit <= NEED then Box(index, hit) end
+	if hit <= NEED then Count(hit) end
 	if hit == NEED then run.nextAt = GetTime() + GAP end
 end)
 
-function ns.SelfTextProbe(args)
+-- The run's end, or a stop: the step's setup put back, the watch off.
+local function Stop()
+	watcher:UnregisterAllEvents()
 	if run then
-		watcher:UnregisterAllEvents()
-		Finish(false)
-		return
+		PutBack()
+		Say("stopped watching")
 	end
-	ns.debugNoCopyWindow = true
-	if not logHooked then
-		logHooked = true
-		hooksecurefunc(ns, "Log", function(kind, text)
-			if kind == "deverror" and run and run.note then
-				run.note.errors = run.note.errors + 1
-				run.note.firstError = run.note.firstError or tostring(text):sub(1, 160)
-				Say("  ERROR " .. tostring(text):sub(1, 300))
-			end
-		end)
-	end
-	CinematicDB.selfTextLog = {}
-	logged = 0
-	-- (Steps named: only those, in order; none named: all.)
-	local steps = {}
-	for word in (args or ""):gmatch("%a+") do
-		for i, step in ipairs(STEPS) do if step.key == word:lower() then steps[#steps + 1] = i end end
-	end
-	if #steps == 0 then for i = 1, #STEPS do steps[i] = i end end
-	run = { at = GetTime(), steps = steps, cineWasOn = ns.IsCineModeOn and ns.IsCineModeOn() or false }
-	if run.cineWasOn and Cinematic_ToggleCineMode then Cinematic_ToggleCineMode() end
-	Say(("start: %s (game %s), in combat %s, CineMode was %s"):format(ns.isRetail and "retail" or "Forever",
-		tostring((select(4, GetBuildInfo()))), tostring(InCombatLockdown()), tostring(run.cineWasOn)))
-	local ok, err = pcall(Survey)
-	if not ok then Say("survey error: " .. tostring(err)) end
-	watcher:RegisterEvent("COMBAT_TEXT_UPDATE")
-	watcher:RegisterUnitEvent("UNIT_COMBAT", "player")
-	StartStep(1)
-	run.ticker = C_Timer.NewTicker(0.2, function()
-		if not run then return end
-		local okTick, errTick = pcall(function()
-			if run.nextAt and GetTime() >= run.nextAt then
-				run.nextAt = nil
-				if run.pos < #run.steps then
-					StartStep(run.pos + 1)
-				else
-					watcher:UnregisterAllEvents()
-					Finish(true)
-				end
-			end
-		end)
-		if not okTick then
-			Say("error: " .. tostring(errTick))
-			watcher:UnregisterAllEvents()
-			Finish(false)
-		end
-	end)
+	run = nil
 end
+
+
+ns.TestKit.Define({
+	name = "selftext",
+	key = "selfText",
+	title = "Combat text on you",
+	about = "what a Shoulder Cam text on you can use: the game's text styled, hidden, off, ours, mirrored (step names: only those)",
+	needs = "Something that hits you, or a heal on yourself",
+	cvars = { "enableFloatingCombatText" },
+	files = { "Style/CombatTextStyle.lua", "Style/CombatTextTexts.lua" },
+	setup = function(r)
+		ns.debugNoCopyWindow = true
+		if not logHooked then
+			logHooked = true
+			hooksecurefunc(ns, "Log", function(kind, text)
+				if kind == "deverror" and run and run.note then
+					run.note.errors = run.note.errors + 1
+					run.note.firstError = run.note.firstError or tostring(text):sub(1, 160)
+					Say("  ERROR " .. tostring(text):sub(1, 300))
+				end
+			end)
+		end
+		logged = 0
+		-- (Steps named: only those, in order; none named: all, or the numbers given.)
+		local named = {}
+		for word in (r.arg or ""):gmatch("%a+") do
+			for i, step in ipairs(STEPS) do if step.key == word:lower() then named[i] = true end end
+		end
+		if next(named) then
+			local keep = {}
+			for i, step in ipairs(r.def.steps) do
+				if named[i] then keep[#keep + 1] = { step = step, number = i } end
+			end
+			r.steps = keep -- (the kit's picked list, before its first step)
+		end
+		run = { r = r, at = GetTime() }
+		Say(("start: %s, in combat %s"):format(ns.isRetail and "retail" or "Forever", tostring(InCombatLockdown())))
+		local ok, err = pcall(Survey)
+		if not ok then Say("survey error: " .. tostring(err)) end
+		watcher:RegisterEvent("COMBAT_TEXT_UPDATE")
+		watcher:RegisterUnitEvent("UNIT_COMBAT", "player")
+	end,
+	finish = Stop,
+	putBack = function(extra)
+		Stop()
+		-- (A /reload in step 5: the setting lives on, the rest went with the reload.)
+		local was = extra.floatingCVar
+		if type(was) == "string" and was ~= "<nil>" and GetCVar("enableFloatingCombatText") ~= was then
+			SetCVar("enableFloatingCombatText", was)
+			return "enableFloatingCombatText " .. was .. " again"
+		end
+		return "the game's combat text as it was"
+	end,
+	-- (Each waits for your 4 hits or heals, STEPS' words on the box.)
+	steps = {
+		{ key = "watch", title = "the game's text as it is", run = Step(1) },
+		{ key = "color", title = "the game's texts recolored pink", run = Step(2) },
+		{ key = "font", title = "its font object bigger, a thick edge", run = Step(3) },
+		{ key = "hide", title = "its frame's alpha 0", run = Step(4) },
+		{ key = "off", title = "enableFloatingCombatText 0: events still come?", run = Step(5) },
+		{ key = "ours", title = "our own stand-in text", run = Step(6) },
+		{ key = "mirror", title = "the game's frame hidden, each message copied into ours", run = Step(7) },
+	},
+})

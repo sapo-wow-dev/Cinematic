@@ -1,66 +1,52 @@
 -- /cine debug keysbars [steps]: one run checking the Keyboard Map, the Action
 -- Bars style page and the style themes' way back to the game's look, in the
--- game. Timed steps in the big test box (Frames.lua's ns.PadTestBox); each
--- acts, takes a screenshot (the box hidden for it, named in the log) and logs
--- what it found:
---   1 the Keyboard Map opened: its layout, size, strata, each kind's count and
---     the names cut off on their keys;
---   2 the same on the German layout (its letters drawn by the font);
---   3 you open the spellbook and drop a spell on a dark key: what got bound,
---     and whether the map was over the spellbook;
---   4 you right-click that key and click Yes: whether it's unbound again;
---   5 you close the spellbook; the action buttons go square with a dark line;
---   6 round, and you press an ability with a cooldown: the sweep against the
---     icon;
---   7 back to the game's look, no /reload: the game's art back;
---   8 /cine debug themecheck: every theme pair, then the game's.
--- What it changes (map layout, action bar look, CineMode, keys bound on the map) is put
--- back at the end, and at the next login if a /reload cuts it short. Into
--- CinematicDB.keysBarsLog. Dev copy only (CinematicDev.toc).
+-- game. Each step acts, takes a screenshot (the box hidden for it, named in
+-- the log) and logs what it found. A kit test (Dev/TestKit.lua), its steps:
+--   1 map        the Keyboard Map opened: its layout, size, strata, each
+--                kind's count and the names cut off on their keys;
+--   2 german     the same on the German layout (its letters drawn by the font);
+--   3 drop       you open the spellbook and drop a spell on a dark key: what
+--                got bound (PASS: a key was), and whether the map was over the
+--                spellbook;
+--   4 clear      you right-click that key and click Yes: PASS when it's
+--                unbound again and the box gone;
+--   5 square     you close the spellbook; the action buttons go square with a
+--                dark line;
+--   6 round      round, and you press an ability with a cooldown: the sweep
+--                against the icon;
+--   7 game       back to the game's look, no /reload: the game's art back;
+--   8 themecheck /cine debug themecheck: every theme pair, then the game's
+--                (PASS: every part came back).
+-- What it changes (map layout, action bar look, keys bound on the map) is
+-- put back at the end, and at the next login if a /reload cuts it short (the
+-- kit's undo and putBack); CineMode the kit's (off, it fades the bars). Into
+-- CinematicDB.keysBarsLog (the kit's). Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
-local SETUP, STEP, WAIT = 10, 12, 4 -- seconds: before the first step, a step's usual length, before it acts
+local WAIT = 3 -- seconds after a step acts, before its shot
 
-local run -- { at, steps, step, notes, starts, keys, boundCombo }
+local run -- { slots, keys, boundCombo, themecheck, print } (once a run)
 
-local function Say(text)
-	local log = CinematicDB and CinematicDB.keysBarsLog
-	if log then log[#log + 1] = ("%.1f %s"):format(run and GetTime() - run.at or 0, text) end
-end
 local function Plain(value)
 	if value == nil then return "nil" end
 	if issecretvalue and issecretvalue(value) then return "secret" end
 	if type(value) == "number" then return ("%.1f"):format(value) end
 	return tostring(value)
 end
-local function Shot(what)
-	ns.PadTestBoxHide()
-	local ok = pcall(function() Screenshot() end)
-	return ("screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)")
+-- A shot with the box hidden for it, named in the log.
+local function Shot(r, what)
+	if ns.PadTestBoxHide then ns.PadTestBoxHide() end
+	r:Shot(what)
+	if ns.padTestBox then ns.padTestBox:Show() end
 end
 
--- Settings it changes, kept to put back (here and at the next login); keys
--- bound from the map, kept by combo (false: was unbound).
-local function Set(key, value)
-	local db = ns.GetDB()
-	CinematicDB.keysBarsPending = CinematicDB.keysBarsPending or {}
-	local pending = CinematicDB.keysBarsPending
-	if pending[key] == nil then pending[key] = { value = db[key] } end
-	db[key] = value
-end
--- (CineMode fades the action bars: off for the bar steps, back at the end.)
-local function CineMode(on)
-	if (ns.lastCinematic and true or false) == on then return end
-	if run.cine == nil then run.cine = ns.lastCinematic and true or false end
-	if Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
-end
-local function Bars(shape, edge)
-	CineMode(false)
-	Set("abStyle", true)
-	Set("abShape", shape)
-	Set("abEdge", edge)
+local function Bars(r, shape, edge)
+	r:Set("abStyle", true)
+	r:Set("abShape", shape)
+	r:Set("abEdge", edge)
 	if ns.RefreshActionBarStyle then ns.RefreshActionBarStyle() end
 end
+-- Keys bound from the map, kept by combo (false: was unbound), put back.
 local function PutBackKeys()
 	local kept = CinematicDB.keysBarsKeys
 	if type(kept) ~= "table" or InCombatLockdown() then return 0 end
@@ -75,25 +61,6 @@ local function PutBackKeys()
 	CinematicDB.keysBarsKeys = nil
 	return count
 end
-local function PutBack()
-	local pending = CinematicDB.keysBarsPending
-	if type(pending) == "table" then
-		local db = ns.GetDB()
-		for key, old in pairs(pending) do db[key] = old.value end
-		CinematicDB.keysBarsPending = nil
-		if ns.RefreshActionBarStyle then ns.RefreshActionBarStyle() end
-		if ns.KeyboardMapChanged then ns.KeyboardMapChanged() end
-	end
-	return PutBackKeys()
-end
-local restorer = CreateFrame("Frame")
-restorer:RegisterEvent("PLAYER_LOGIN")
-restorer:SetScript("OnEvent", function()
-	if type(CinematicDB and (CinematicDB.keysBarsPending or CinematicDB.keysBarsKeys)) == "table" then
-		PutBack()
-		ns.Print("keys and bars test was cut short: its settings and keys are back")
-	end
-end)
 
 -- Every map key's binding now (combo = action, false for none).
 local function Bindings()
@@ -111,10 +78,11 @@ local function Slots()
 	return out
 end
 -- (Kept before the first step that can bind a key, here and for the next login.)
-local function KeepKeys()
+local function KeepKeys(r)
 	run.slots = run.slots or Slots()
 	run.keys = run.keys or Bindings()
 	CinematicDB.keysBarsKeys = CinematicDB.keysBarsKeys or run.keys
+	r:Keep("keys", true)
 end
 local function Changed()
 	local now, list = Bindings(), {}
@@ -155,6 +123,7 @@ end
 -- against the icon, the first six.
 local SWEEP_BARS = { "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarRightButton",
 	"MultiBarLeftButton", "MultiBar5Button", "MultiBar6Button", "MultiBar7Button" }
+local NO_SWEEP = "no sweep showing on bars 1 to 8"
 local function Sweeps()
 	local lines = {}
 	for n = 1, #SWEEP_BARS * 12 do
@@ -169,7 +138,7 @@ local function Sweeps()
 				okMask and Plain(masks) or "?")
 		end
 	end
-	return #lines > 0 and table.concat(lines, "; ") or "no sweep showing on bars 1 to 8"
+	return #lines > 0 and table.concat(lines, "; ") or NO_SWEEP
 end
 local function BarState()
 	local state = ns.ActionBarState and ns.ActionBarState() or "no ActionBarState"
@@ -182,13 +151,14 @@ local function BarState()
 end
 
 -- themecheck's last line (its result), caught as it prints.
-local function CatchPrints(on)
+local function CatchPrints(r, on)
 	if on and not run.print then
 		run.print = ns.Print
 		ns.Print = function(msg, ...)
 			if type(msg) == "string" and msg:find("^themecheck:") then
-				run.themecheck = msg
-				Say("  " .. msg)
+				r:Log(msg)
+				-- (Its end: the pairs tried, or stopped; not its first line.)
+				if msg:find("theme pairs", 1, true) or msg:find("stopped", 1, true) then run.themecheck = msg end
 			end
 			return run.print(msg, ...)
 		end
@@ -197,206 +167,157 @@ local function CatchPrints(on)
 	end
 end
 
-local STEPS = {
-	{ key = "map", say = "%d/%d: The KEYBOARD MAP opens on your keyboard. Just watch.",
-		act = function()
-			KeepKeys()
-			ns.KeyboardMapOpen(true)
-			return "opened, layout setting " .. tostring(ns.GetDB().kbLayout)
-		end,
-		after = function() return ns.KeyboardMapTestInfo() end },
-	{ key = "german", say = "%d/%d: The map changes to the GERMAN keyboard (ß, Ü, Ö, Ä keys). Just watch.",
-		act = function()
-			Set("kbLayout", "de")
-			ns.KeyboardMapChanged()
-			return "layout de"
-		end,
-		after = function()
-			local info = ns.KeyboardMapTestInfo()
-			local pending = CinematicDB.keysBarsPending and CinematicDB.keysBarsPending.kbLayout
-			ns.GetDB().kbLayout = pending and pending.value or "auto"
-			ns.KeyboardMapChanged()
-			return info
-		end },
-	{ key = "drop", seconds = 30, say = "%d/%d: Press P for your SPELLBOOK. DRAG any spell from it and DROP it on a " ..
-		"DARK key on the map (one with nothing on it). Leave the spellbook open.",
-		act = function()
-			KeepKeys()
-			ns.KeyboardMapOpen(true)
-			return "waiting for the drop; " .. MapOverBook()
-		end,
-		after = function()
-			local list = Changed()
-			local lines = {}
-			for _, each in ipairs(list) do
-				lines[#lines + 1] = ("%s: %s > %s"):format(each.combo, tostring(each.was), tostring(each.now))
-				if not each.was and each.now and not run.boundCombo then run.boundCombo = each.combo end
-			end
-			local slots, now = {}, Slots()
-			for slot, was in pairs(run.slots or {}) do
-				if now[slot] ~= was then slots[#slots + 1] = ("slot %d %s > %s"):format(slot, tostring(was), tostring(now[slot])) end
-			end
-			return ("%d keys changed%s; %d action slots changed%s; %s"):format(#list,
-				#lines > 0 and (" (" .. table.concat(lines, ", ") .. ")") or "", #slots,
-				#slots > 0 and (" (" .. table.concat(slots, ", ") .. ")") or "", MapOverBook())
-		end },
-	{ key = "clear", seconds = 20, say = "%d/%d: RIGHT-CLICK the key you just dropped the spell on, then click YES " ..
-		"in the box that asks.",
-		act = function()
-			return run.boundCombo and ("watching " .. run.boundCombo) or "nothing was bound in the last step"
-		end,
-		after = function()
-			if not run.boundCombo then return "no key to check" end
-			local now = GetBindingAction(run.boundCombo, true)
-			local popup = StaticPopup_Visible and StaticPopup_Visible("CINEMATIC_KEYMAP_CLEAR")
-			return ("%s now %s (cleared %s), clear box still up %s"):format(run.boundCombo, tostring(now),
-				tostring(not now or now == ""), tostring(popup and true or false))
-		end },
-	{ key = "square", say = "%d/%d: CLOSE the spellbook. The map closes, CineMode turns off, and your action " ..
-		"buttons go SQUARE with a dark line round them. Just watch.",
-		act = function()
-			ns.KeyboardMapClose()
-			Bars("square", "thin")
-			return "square, thin line"
-		end,
-		after = function() return BarState() end },
-	{ key = "round", seconds = 16, say = "%d/%d: The buttons go ROUND. When the box turns green, PRESS one ability " ..
-		"that has a COOLDOWN (not just the short one every spell has).",
-		act = function()
-			Bars("round", "game")
-			return "round, game's outline"
-		end,
-		shotAt = 8,
-		after = function() return BarState() .. " || " .. Sweeps() end },
-	{ key = "game", say = "%d/%d: The buttons go back to the GAME'S look, without a reload. Just watch.",
-		act = function()
-			Bars("game", "game")
-			return "game's shape and outline"
-		end,
-		after = function() return BarState() .. " || " .. Sweeps() end },
-	{ key = "themecheck", seconds = 80, say = "%d/%d: Every style THEME is tried and taken off again, about a " ..
-		"minute. Your frames flicker: that's it working. Just watch.",
-		act = function()
-			if not ns.ThemeCheck then return "no ThemeCheck" end
-			CatchPrints(true)
-			ns.ThemeCheck()
-			return "themecheck started, target " .. tostring(UnitExists("target"))
-		end,
-		shotAt = 30,
-		after = function() return run.themecheck or "themecheck hadn't finished" end },
-}
-
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	CatchPrints(false)
-	if ns.KeyboardMapClose then ns.KeyboardMapClose() end
-	local keys = PutBack()
-	if run.cine ~= nil then CineMode(run.cine) end
-	Say(("put back: settings, %d keys"):format(keys))
-	for _, index in ipairs(run.steps) do
-		local step = STEPS[index]
-		local note = run.notes[step.key]
-		Say(("verdict %d %s: %s; %s"):format(index, step.key, note and note.acted or "not run", note and note.found or "-"))
-	end
-	run = nil
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped.", "", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Tick()
-	local now = GetTime() - run.at
-	if now < SETUP then
-		ns.PadTestBox("Stand somewhere calm, OUT OF A FIGHT, and TARGET anyone (or yourself, F1). Follow the box: " ..
-			"some steps ask you to do one thing.", ("Starts in %d"):format(math.ceil(SETUP - now)), 1, 0.82, 0)
-		return
-	end
-	local index
-	for i = #run.starts, 1, -1 do
-		if now >= run.starts[i] then
-			index = i
-			break
-		end
-	end
-	if not index then return end
-	if index > #run.steps then
-		Finish(true)
-		return
-	end
-	local step = STEPS[run.steps[index]]
-	local length = step.seconds or STEP
-	local into = now - run.starts[index]
-	if index ~= run.step then
-		run.step = index
-		run.notes[step.key] = {}
-		Say(("--- step %d: %s (in combat %s) ---"):format(run.steps[index], step.key, tostring(InCombatLockdown())))
-	end
-	local note = run.notes[step.key]
-	local shotAt = step.shotAt or (length - 5)
-	if into < WAIT then
-		ns.PadTestBox(step.say:format(index, #run.steps), "GET READY", 1, 0.82, 0)
-	elseif not note.shot or into >= shotAt + 1 then
-		ns.PadTestBox(step.say:format(index, #run.steps), ("RECORDING: %d sec left"):format(math.ceil(length - into)),
-			0.3, 1, 0.3)
-	end
-	if not note.acted and into >= WAIT then
-		if InCombatLockdown() then
-			note.acted = "skipped: in a fight"
-		else
-			local ok, result = pcall(step.act)
-			note.acted = ok and tostring(result) or ("error: " .. tostring(result))
-		end
-		Say("  " .. note.acted)
-	elseif note.acted and not note.shot and into >= shotAt then
-		note.shot = true
-		Say("  " .. Shot(("step %d %s"):format(run.steps[index], step.key)))
-	elseif note.shot and not note.found and into >= length - 1.5 then
-		local ok, result = pcall(step.after)
-		note.found = ok and tostring(result) or ("error: " .. tostring(result))
-		Say("  " .. note.found)
-	end
-end
-
-function ns.KeysBarsTest(args)
-	if run then
-		Finish(false)
-		return
-	end
+-- Once a run (any step first): out of a fight, the pages there.
+local function Ready(r)
+	if run ~= nil then return run end -- (false: tried this run, not loaded)
 	if InCombatLockdown() then
-		ns.Print("keys and bars test: not in a fight")
-		return
+		r:WaitFor("Leave the fight: the test changes keys and bars, never in one.", { events = { "PLAYER_REGEN_ENABLED" } })
 	end
 	if not (ns.KeyboardMapOpen and ns.KeyboardMapTestInfo and ns.RefreshActionBarStyle) then
-		ns.Print("keys and bars test: the Keyboard Map or Action Bars page isn't loaded")
-		return
+		run = false
+		r:Fail("the Keyboard Map or Action Bars page isn't loaded")
+		return nil
 	end
-	local steps = {}
-	for number in (args or ""):gmatch("%d+") do
-		number = tonumber(number)
-		if STEPS[number] then steps[#steps + 1] = number end
-	end
-	if #steps == 0 then
-		for i = 1, #STEPS do steps[i] = i end
-	end
-	CinematicDB.keysBarsLog = {}
-	run = { at = GetTime(), steps = steps, step = -1, notes = {}, starts = {} }
-	local at = SETUP
-	for i, index in ipairs(steps) do
-		run.starts[i] = at
-		at = at + (STEPS[index].seconds or STEP)
-	end
-	run.starts[#steps + 1] = at
-	local db = ns.GetDB()
-	Say(("start: %s (game %s), locale %s, map layout %s, bars %s/%s/%s, theme %s, Dominos/Masque %s, steps %s"):format(
-		ns.isRetail and "retail" or "classic", tostring((select(4, GetBuildInfo()))), tostring(GetLocale()),
+	run = {}
+	local db = ns.db
+	local Loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+	r:Log(("locale %s, map layout %s, bars %s/%s/%s, theme %s, Dominos/Masque %s"):format(tostring(GetLocale()),
 		tostring(db.kbLayout), tostring(db.abStyle), tostring(db.abShape), tostring(db.abEdge), tostring(db.styleTheme),
-		tostring((C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded)("Dominos") or
-			(C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded)("Masque")), table.concat(steps, " ")))
-	run.ticker = C_Timer.NewTicker(0.5, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
-		end
-	end)
-	ns.Print(("keys and bars test: %d sec, follow the box (type it again to stop)"):format(math.floor(at)))
+		tostring(Loaded("Dominos") or Loaded("Masque"))))
+	return run
 end
+
+local function Steps(r)
+	return Ready(r) and true or false
+end
+
+local STEPS = {
+	{ key = "map", title = "the Keyboard Map opens on your keyboard", hands = true, run = function(r)
+		KeepKeys(r)
+		ns.KeyboardMapOpen(true)
+		r:Log("opened, layout setting " .. tostring(ns.db.kbLayout))
+		r:Sleep(WAIT)
+		Shot(r, "map")
+		r:Log(ns.KeyboardMapTestInfo())
+	end },
+	{ key = "german", title = "the map on the GERMAN keyboard (ß, Ü, Ö, Ä keys)", hands = true, run = function(r)
+		local was = ns.db.kbLayout
+		ns.KeyboardMapOpen(true)
+		r:Set("kbLayout", "de")
+		ns.KeyboardMapChanged()
+		r:Sleep(WAIT)
+		Shot(r, "german")
+		r:Log(ns.KeyboardMapTestInfo())
+		ns.db.kbLayout = was or "auto"
+		ns.KeyboardMapChanged()
+	end },
+	{ key = "drop", title = "a spell dropped on a dark key", run = function(r)
+		KeepKeys(r)
+		ns.KeyboardMapOpen(true)
+		r:Log("waiting for the drop; " .. MapOverBook())
+		r:WaitFor("Press P for your SPELLBOOK. DRAG any spell from it and DROP it on a DARK key on the map (one "
+			.. "with nothing on it). Leave the spellbook open.", { check = function()
+				for _, each in ipairs(Changed()) do if not each.was and each.now then return true end end
+			end, buttons = { "Can't do it" } })
+		r:Sleep(1)
+		Shot(r, "drop")
+		local list = Changed()
+		local lines = {}
+		for _, each in ipairs(list) do
+			lines[#lines + 1] = ("%s: %s > %s"):format(each.combo, tostring(each.was), tostring(each.now))
+			if not each.was and each.now and not run.boundCombo then run.boundCombo = each.combo end
+		end
+		local slots, now = {}, Slots()
+		for slot, was in pairs(run.slots or {}) do
+			if now[slot] ~= was then slots[#slots + 1] = ("slot %d %s > %s"):format(slot, tostring(was), tostring(now[slot])) end
+		end
+		r:Log(("%d keys changed%s; %d action slots changed%s; %s"):format(#list,
+			#lines > 0 and (" (" .. table.concat(lines, ", ") .. ")") or "", #slots,
+			#slots > 0 and (" (" .. table.concat(slots, ", ") .. ")") or "", MapOverBook()))
+		r:Verdict(run.boundCombo ~= nil, "a dark key got the spell: " .. tostring(run.boundCombo))
+	end },
+	{ key = "clear", title = "the key cleared by a right-click and Yes", run = function(r)
+		if not run.boundCombo then return r:Skip("nothing was bound in step 3") end
+		local function Cleared()
+			local action = GetBindingAction(run.boundCombo, true)
+			local popup = StaticPopup_Visible and StaticPopup_Visible("CINEMATIC_KEYMAP_CLEAR")
+			return (not action or action == "") and not popup
+		end
+		r:WaitFor(("RIGHT-CLICK the key you just dropped the spell on (%s), then click YES in the box that asks.")
+			:format(run.boundCombo), { check = Cleared, buttons = { "Can't do it" } })
+		local now = GetBindingAction(run.boundCombo, true)
+		local popup = StaticPopup_Visible and StaticPopup_Visible("CINEMATIC_KEYMAP_CLEAR")
+		Shot(r, "clear")
+		r:Verdict(Cleared(), ("%s now %s (cleared %s), clear box still up %s"):format(run.boundCombo, tostring(now),
+			tostring(not now or now == ""), tostring(popup and true or false)))
+	end },
+	{ key = "square", title = "the action buttons SQUARE with a dark line", run = function(r)
+		if Spellbook() then
+			r:WaitFor("CLOSE the spellbook: then the map closes and your action buttons go SQUARE.",
+				{ check = function() return not Spellbook() end })
+		end
+		ns.KeyboardMapClose()
+		Bars(r, "square", "thin")
+		r:Log("square, thin line")
+		r:Sleep(WAIT)
+		Shot(r, "square")
+		r:Log(BarState())
+	end },
+	{ key = "round", title = "ROUND buttons, a cooldown's sweep", run = function(r)
+		Bars(r, "round", "game")
+		r:Log("round, game's outline")
+		r:WaitFor("PRESS one ability that has a COOLDOWN (not just the short one every spell has).",
+			{ check = function() return Sweeps() ~= NO_SWEEP end, buttons = { "No cooldown to press" } })
+		r:Sleep(1)
+		Shot(r, "round")
+		r:Log(BarState() .. " || " .. Sweeps())
+	end },
+	{ key = "game", title = "the buttons back to the GAME'S look, without a reload", hands = true, run = function(r)
+		Bars(r, "game", "game")
+		r:Log("game's shape and outline")
+		r:Sleep(WAIT)
+		Shot(r, "game")
+		r:Log(BarState() .. " || " .. Sweeps())
+	end },
+	{ key = "themecheck", title = "every style THEME tried and taken off (your frames flicker: that's it working)",
+		hands = true, seconds = 80, run = function(r)
+		if not ns.ThemeCheck then return r:Fail("no ThemeCheck") end
+		run.themecheck = nil
+		CatchPrints(r, true)
+		ns.ThemeCheck()
+		r:Log("themecheck started, target " .. tostring(UnitExists("target")))
+		r:Sleep(30)
+		Shot(r, "themecheck")
+		r:WaitFor("Every style theme is tried, about a minute: hands off.", { handsOff = true, seconds = 50,
+			check = function() return run.themecheck end })
+		CatchPrints(r, false)
+		local count = tonumber((run.themecheck or ""):match("(%d+) parts didn't come back"))
+		r:Verdict(count == 0, run.themecheck or "themecheck hadn't finished")
+	end },
+}
+
+local steps = {}
+for i, spec in ipairs(STEPS) do
+	steps[i] = { key = spec.key, title = spec.title, handsOff = spec.hands, seconds = spec.seconds or (spec.hands and 6),
+		run = function(r) if Steps(r) then spec.run(r) else r:Skip("not set up") end end }
+end
+
+ns.TestKit.Define({
+	name = "keysbars",
+	key = "keysBars",
+	title = "Keyboard Map and bars",
+	about = "the Keyboard Map, the Action Bars style page and themecheck, in the game",
+	needs = "Out of a fight, a target (anyone, or yourself), an ability with a cooldown on your bars",
+	settings = { "kbLayout", "abStyle", "abShape", "abEdge" },
+	files = { "QoL/KeyboardMap.lua", "Style/ActionBarStyle.lua", "Style/ThemeShots.lua" },
+	putBack = function()
+		if run and run.print then ns.Print, run.print = run.print, nil end
+		run = nil
+		if ns.KeyboardMapClose then pcall(ns.KeyboardMapClose) end
+		local keys = PutBackKeys()
+		if ns.RefreshActionBarStyle then pcall(ns.RefreshActionBarStyle) end
+		if ns.KeyboardMapChanged then pcall(ns.KeyboardMapChanged) end
+		return ("%d key(s) put back"):format(keys)
+	end,
+	steps = steps,
+})

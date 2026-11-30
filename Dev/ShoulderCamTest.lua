@@ -2,16 +2,37 @@
 -- or more in the saved log (category "shoulder"), so a run's read from the
 -- file after a /reload. Tools/shoulder-test-plan.md has the runs.
 --
--- on, off, left, right, spot <percent>, strength <percent>: set it from chat.
+-- A kit test (Dev/TestKit.lua, at the end of this file): the word typed
+-- picks its one step (the kit's box, Skip step and Stop, context line,
+-- undo, DONE; the kit's log in CinematicDB.shoulderTestLog, each run's own
+-- lines in the main log and its ns.db list as before). Each run's boxes go
+-- on the kit's box, its PASS / FAIL lines are the kit's verdicts (a run that
+-- judges nothing: a PASS when it ends), its "/reload, then check log" box
+-- the kit's DONE, and Stop (or the word typed again) stops it. Steps:
+--   1 help (no word): the Shoulder Cam now, and the words
+--   2-15 scan, frames, watch, quiet, try, padscan, swingsize (sizes), on,
+--     off, left, right, spot, strength, layout: done at once, hands off
+--   16 sweep: Start and Say it again buttons (it talks: a click)
+--   17 calibrate: the player copy's run from a Calibrate button, judged
+--   18-19 cams, prdcheck: hands off
+--   20-44 walls, forms, shift, map, zoomcurve, mounts, aimclick, drag,
+--     follow, lock, angles, selftarget, selfdodge, durations, partyself,
+--     selfwhere, selfframe, standin, selfclicks, fakeselftest, fakeself,
+--     today, profiletest, selfpair, selfdump: follow the box
+--   45 other: a word another file adds (selffront), handed to its own run
+-- Each run's own timers and checks are as they were (below, word by word).
+--
+-- on, off, left, right, spot <percent>, strength <percent>: set it from chat
+--   (kept: the kit doesn't put these back).
 -- scan: every camera setting the client has, its default, who you are.
 -- frames: where the frames that follow you are anchored, and can they move.
 -- watch: (again to stop; stays on over a reload) every change to a camera
 --   setting and who made it, the warning popup, mounts and forms, and each
 --   session's values at login. For "what keeps writing that?".
--- sweep offsets|zoom|ease|next|stop: measures where you really are on screen.
+-- sweep offsets|zoom|ease|calibrate: measures where you really are on screen.
 --   It says a line (the game puts your chat bubble right over you), then steps
 --   the offset or the zoom and reads the bubble. A bubble doesn't last: when
---   it's gone the sweep waits, and "sweep next" says another line and goes on.
+--   it's gone the sweep waits, and Say it again says another line and goes on.
 -- quiet: (stays on over a reload; again and /reload to stop) stops the game
 --   hearing the event that brings up the experimental warning, as DynamicCam
 --   and DialogueUI do, to see if that keeps it away here. For testing so far.
@@ -58,7 +79,54 @@ local TRIES = {
 	walls = { cameraIndirectVisibility = "1", cameraIndirectOffset = "10" },
 }
 
-local function Log(text) ns.Log("shoulder", text) end
+-- The test kit (Dev/TestKit.lua) runs each word as a step of the "shoulder"
+-- kit test (at the end of this file). While one runs, the runs here report
+-- to it: their boxes go on the kit's box (KitBox), their PASS / FAIL lines
+-- become its verdicts (ToKit), and its Stop ends them.
+local kitMode -- { run, word, words, seen, verdicts, printed, key, hidden, boxDone }
+local kitCalling -- (the kit calling ns.ShoulderTest: kitMode kept)
+local Running = {} -- [word] = function() return true while that word's run goes end
+local function KitRun()
+	local run = kitMode and kitMode.run
+	if not run or run.stopped or not (ns.TestKit and ns.TestKit.Running() == run) then return nil end
+	return run
+end
+local function Judge(run, piece)
+	local m = kitMode
+	if m.seen[piece] then return end
+	local fail, pass = piece:find("%f[%w]FAIL%f[%W]"), piece:find("%f[%w]PASS%f[%W]")
+	if fail or pass then
+		m.seen[piece], m.verdicts = true, m.verdicts + 1
+		run:Verdict(not fail, piece)
+	elseif piece:find("%f[%w]UNSURE%f[%W]") or piece:find("CAN'T TELL", 1, true) then
+		m.seen[piece], m.verdicts = true, m.verdicts + 1
+		run:Skip(piece)
+	elseif piece:find("VERDICT", 1, true) or piece:lower():find("^verdicts?:") then
+		m.seen[piece] = true
+		run:Log(piece)
+	end
+end
+-- A run's line: its PASS / FAIL as the kit's verdict (each once), a line of
+-- several ("verdicts: a PASS; b FAIL") judged piece by piece.
+local function ToKit(text)
+	local run = KitRun()
+	if not run or type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
+	local count = 0
+	for _, word in ipairs({ "%f[%w]PASS%f[%W]", "%f[%w]FAIL%f[%W]", "%f[%w]UNSURE%f[%W]", "CAN'T TELL" }) do
+		count = count + select(2, text:gsub(word, ""))
+	end
+	local list = (text:gsub("^verdicts?: ", "")) -- (a list of the ones already judged, as they came)
+	if count > 1 then
+		for piece in (list .. "; "):gmatch("(.-); ") do Judge(run, piece) end
+	else
+		Judge(run, count == 1 and list or text)
+	end
+end
+
+local function Log(text)
+	ns.Log("shoulder", text)
+	ToKit(text)
+end
 local Forms -- (below)
 local function Say(text)
 	Log(text)
@@ -68,6 +136,53 @@ end
 local function Text(value)
 	local ok, text = pcall(tostring, value)
 	return ok and text or "secret"
+end
+
+-- A run's box: on the kit's box while a kit run goes (a new box a new
+-- prompt; the same one with new numbers, a countdown, just its line
+-- changed), its last "/reload, then check log" box the kit's DONE instead.
+-- After a kit run's end, a late box or hide of its run is dropped (the
+-- kit's own box stays); outside the kit, the box as ever.
+local function KitBox(head, sub, r, g, b)
+	local run = KitRun()
+	if not run then
+		if kitMode then return end
+		return ns.PadTestBox(head, sub, r, g, b)
+	end
+	local m = kitMode
+	head, sub = Text(head), sub ~= nil and Text(sub) or nil
+	local all = (head .. " " .. (sub or "")):lower()
+	if all:find("/reload", 1, true) or all:find("check log", 1, true) then
+		m.boxDone = true
+		run:Log(("its last box: %s | %s"):format(head, sub or ""))
+		if sub then ToKit(sub) end
+		return
+	end
+	local box = ns.padTestBox
+	local key = head .. "\n" .. (sub or ""):gsub("%d+", "#")
+	if key ~= m.key or not box then
+		m.key = key
+		local grey = r and g and b and math.abs(r - g) < 0.05 and math.abs(g - b) < 0.05
+		local quiet = all:find("hands off", 1, true) or all:find("just wait", 1, true) or all:find("wait...", 1, true)
+		run:Prompt(head, sub, nil, nil, (grey or quiet) and true or nil)
+	else
+		box.sub:SetText(sub or "")
+		if box.Fit then box:Fit() end
+		box:Show()
+	end
+	m.hidden = nil
+end
+local function KitBoxHide()
+	if kitMode and not KitRun() then return end
+	if ns.PadTestBoxHide then ns.PadTestBoxHide() end
+	-- (Hidden for a run's screenshot: back a second on, if it wasn't shown again.)
+	local m = kitMode
+	if m then
+		m.hidden = true
+		C_Timer.After(1, function()
+			if kitMode == m and m.hidden and KitRun() and ns.padTestBox then ns.padTestBox:Show() end
+		end)
+	end
 end
 
 -- Who you are now: what the game's offset scales with (race, mount, form).
@@ -420,8 +535,8 @@ ns.SetOnUpdate(stepper, function(_, elapsed)
 			if sweep.name == "calibrate" and ns.ShoulderCalibrateWait then
 				ns.ShoulderCalibrateWait(sweep.at, #sweep.steps, tostring(y))
 			else
-				Say(("sweep waiting at step %d of %d: %s. Type /cine debug shoulder sweep next"):format(sweep.at,
-					#sweep.steps, tostring(y)))
+				Say(("sweep waiting at step %d of %d: %s. %s"):format(sweep.at, #sweep.steps, tostring(y),
+					KitRun() and "Click Say it again" or "Type /cine debug shoulder sweep next"))
 			end
 		end
 		return
@@ -512,7 +627,7 @@ local function Sweep(what)
 	BeginStep(kept[1])
 	stepper:Show()
 	if what == "calibrate" then
-		ns.PadTestBox("Calibrating: " .. Who():match("^(%S+ sex %S+)"), "stand still, hands off the camera", 0.7, 0.7, 0.7)
+		KitBox("Calibrating: " .. Who():match("^(%S+ sex %S+)"), "stand still, hands off the camera", 0.7, 0.7, 0.7)
 	end
 	ns.Print(("shoulder sweep %s: stand still and leave the camera alone"):format(what))
 end
@@ -527,6 +642,8 @@ ns.ShoulderSweep = Sweep
 -- bubble runs out, a button says the line again (a click lets an addon talk).
 local CALIBRATE_SPREAD = 0.06
 function ns.ShoulderCalibrateWait(at, of, why)
+	-- (In a kit run, its sweep step's Say it again button does this.)
+	if KitRun() then return Log(("calibrate: waiting at step %d of %d (%s)"):format(at, of, why)) end
 	local button = ns.shoulderCalibrateButton
 	if not button then
 		button = CreateFrame("Button", nil, nil, "UIPanelButtonTemplate")
@@ -535,7 +652,7 @@ function ns.ShoulderCalibrateWait(at, of, why)
 		button:SetText("Say it again and go on")
 		button:SetScript("OnClick", function(self)
 			self:Hide()
-			ns.PadTestBox("Calibrating", "stand still, hands off the camera", 0.7, 0.7, 0.7)
+			KitBox("Calibrating", "stand still, hands off the camera", 0.7, 0.7, 0.7)
 			Sweep("next")
 		end)
 		ns.shoulderCalibrateButton = button
@@ -544,7 +661,7 @@ function ns.ShoulderCalibrateWait(at, of, why)
 	button:SetPoint("TOP", UIParent, "TOP", 0, -260)
 	button:SetScale(UIParent:GetEffectiveScale())
 	button:Show()
-	ns.PadTestBox(("Calibrating: step %d of %d"):format(at, of), "the bubble's gone: CLICK the button below to go on",
+	KitBox(("Calibrating: step %d of %d"):format(at, of), "the bubble's gone: CLICK the button below to go on",
 		0.3, 1, 0.3)
 	Log(("calibrate: waiting at step %d of %d (%s)"):format(at, of, why))
 end
@@ -554,7 +671,7 @@ function ns.ShoulderCalibrated(run)
 	table.sort(list)
 	local key = ns.ShoulderModelKey and ns.ShoulderModelKey() or "?"
 	if #list < 6 then
-		ns.PadTestBox("Calibration: not enough readings", ("%d of 8; run it again"):format(#list), 1, 0.3, 0.3)
+		KitBox("Calibration: not enough readings", ("%d of 8; run it again"):format(#list), 1, 0.3, 0.3)
 		Log(("calibrate: %s: only %d readings"):format(key, #list))
 		return
 	end
@@ -571,10 +688,10 @@ function ns.ShoulderCalibrated(run)
 	Log(("calibrate: %s = %.2f (%s: readings %s, spread %.3f) | %s"):format(key, factor, good and "good" or "redo",
 		table.concat((function() local t = {} for i, f in ipairs(list) do t[i] = ("%.2f"):format(f) end return t end)(), " "),
 		spread, Who()))
-	ns.PadTestBox(("%s: %.2f"):format(key, factor), good and "good: saved. /reload so I can read it, then the next one"
+	KitBox(("%s: %.2f"):format(key, factor), good and "good: saved. /reload so I can read it, then the next one"
 		or ("readings disagree (%.2f apart): run it again somewhere open and flat"):format(spread),
 		good and 0.3 or 1, good and 1 or 0.3, good and 0.3 or 0.3)
-	C_Timer.After(15, function() if not sweep then ns.PadTestBoxHide() end end)
+	C_Timer.After(15, function() if not sweep then KitBoxHide() end end)
 end
 
 local function Try(what)
@@ -624,7 +741,7 @@ local function WallsEnd(why)
 	for cvar, value in pairs(wallRun.kept) do SetCVar(cvar, value) end
 	ns.shoulderTestHold = nil
 	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
-	ns.PadTestBoxHide()
+	KitBoxHide()
 	Log(("walls: %s; wall settings back (%s)"):format(why, Text(GetCVar("cameraIndirectVisibility"))))
 	wallRun = nil
 end
@@ -687,7 +804,7 @@ local function FormsEnd(why)
 	formRun = nil
 	ns.shoulderSwap, ns.shoulderTestHold = nil, nil
 	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
-	ns.PadTestBoxHide()
+	KitBoxHide()
 	Log(("forms: %s"):format(why))
 end
 local function FormsBox()
@@ -695,19 +812,19 @@ local function FormsBox()
 	local timing = FORM_TIMINGS[run.at]
 	local head = ("%d/%d  %s"):format(run.at, #FORM_TIMINGS, timing[1])
 	if run.phase == "wait" then
-		ns.PadTestBox(head, "wait...", 0.7, 0.7, 0.7)
+		KitBox(head, "wait...", 0.7, 0.7, 0.7)
 	elseif run.phase == "in" then
-		ns.PadTestBox(head, "SHIFT INTO YOUR FORM now (cat, bear...: the same one each time; stand still, hands off the camera)", 0.3, 1, 0.3)
+		KitBox(head, "SHIFT INTO YOUR FORM now (cat, bear...: the same one each time; stand still, hands off the camera)", 0.3, 1, 0.3)
 	else
-		ns.PadTestBox(head, "count to 2, then SHIFT BACK OUT", 1, 0.82, 0)
+		KitBox(head, "count to 2, then SHIFT BACK OUT", 1, 0.82, 0)
 	end
 end
 local function FormsStart(at)
 	local run = formRun
 	if at > #FORM_TIMINGS then
 		FormsEnd("done")
-		ns.PadTestBox("Forms run done", "stop the recording, then /reload", 0.3, 1, 0.3)
-		C_Timer.After(8, function() if not formRun then ns.PadTestBoxHide() end end)
+		KitBox("Forms run done", "stop the recording, then /reload", 0.3, 1, 0.3)
+		C_Timer.After(8, function() if not formRun then KitBoxHide() end end)
 		return
 	end
 	local timing = FORM_TIMINGS[at]
@@ -794,7 +911,7 @@ local function ShiftEnd(why)
 	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
 	if run.bubbles then SetCVar("chatBubbles", run.bubbles) end
 	Log(("shift: %s"):format(why))
-	C_Timer.After(20, function() if not shiftRun then ns.PadTestBoxHide() end end)
+	C_Timer.After(20, function() if not shiftRun then KitBoxHide() end end)
 end
 -- (A frame's middle across the screen, -1 to 1, or nil: hidden, unreadable.)
 local function FrameAcross(name)
@@ -857,9 +974,9 @@ function Shift(at, moving)
 	Log(("shift: %s on | %s | offset %s, zoom %.2f, side %s"):format(timing[1], Who(), Text(GetCVar(SHOULDER)), Zoom(),
 		Text(ns.db.shoulderCamSide)))
 	if moving then
-		ns.PadTestBox("Shift while running", "RUN straight ahead (autorun's fine), then SHIFT INTO YOUR FORM", 0.3, 1, 0.3)
+		KitBox("Shift while running", "RUN straight ahead (autorun's fine), then SHIFT INTO YOUR FORM", 0.3, 1, 0.3)
 	else
-		ns.PadTestBox(("Shift %d/%d: %s"):format(shiftNext, #SHIFT_TIMINGS, timing[1]),
+		KitBox(("Shift %d/%d: %s"):format(shiftNext, #SHIFT_TIMINGS, timing[1]),
 			"SHIFT INTO YOUR FORM now (stand still, hands off the camera)", 0.3, 1, 0.3)
 	end
 	local startedAt = GetTime()
@@ -897,7 +1014,7 @@ function Shift(at, moving)
 		if not run.leg then
 			if now - startedAt > 15 then
 				ShiftEnd("no shift in 15 s")
-				ns.PadTestBox("Shift: nothing happened", "type the command again and shift within 15 s", 1, 0.3, 0.3)
+				KitBox("Shift: nothing happened", "type the command again and shift within 15 s", 1, 0.3, 0.3)
 			end
 			return
 		end
@@ -905,23 +1022,23 @@ function Shift(at, moving)
 			if run.leg == "in" and not run.inDone then
 				run.inDone = true
 				ShiftSummary(run, "in")
-				ns.PadTestBox(moving and "Shift while running" or ("Shift: %s"):format(timing[1]),
+				KitBox(moving and "Shift while running" or ("Shift: %s"):format(timing[1]),
 					moving and "keep running, now SHIFT BACK OUT" or "now SHIFT BACK OUT", 1, 0.82, 0)
 			elseif run.leg == "out" then
 				ShiftSummary(run, "out")
 				ShiftEnd("done")
 				if moving then
-					ns.PadTestBox("Shift while running done", "stop running; type it again for another, or /reload and say check log",
+					KitBox("Shift while running done", "stop running; type it again for another, or /reload and say check log",
 						0.3, 1, 0.3)
 				elseif SHIFT_TIMINGS[shiftNext + 1] then
 					-- (Said again too soon, the game blocks an addon's line:
 					-- ADDON_ACTION_BLOCKED 1.2 s after a run, 2026-11-14.)
 					-- (A button's click got the line blocked, ADDON_ACTION_BLOCKED,
 					-- 1.2 and 11 s after a run, 2026-11-14; typed, it's never been.)
-					ns.PadTestBox(("Shift %d/%d done"):format(shiftNext, #SHIFT_TIMINGS),
+					KitBox(("Shift %d/%d done"):format(shiftNext, #SHIFT_TIMINGS),
 						("next: TYPE /cine debug shoulder shift %d"):format(shiftNext + 1), 0.3, 1, 0.3)
 				else
-					ns.PadTestBox("Shift runs all done", "/reload and say check log", 0.3, 1, 0.3)
+					KitBox("Shift runs all done", "/reload and say check log", 0.3, 1, 0.3)
 				end
 			end
 			return
@@ -957,7 +1074,7 @@ local function Walls()
 		if wallRun ~= run then return end
 		local walk, now = run.walk, GetTime()
 		local left = walk.ends - now
-		ns.PadTestBox(("%d/2: WALK along that wall and past the tree, the same way, a few times"):format(#run.walks),
+		KitBox(("%d/2: WALK along that wall and past the tree, the same way, a few times"):format(#run.walks),
 			("%s - %d s left"):format(walk.label, math.max(0, math.ceil(left))))
 		local zoom, offset = Zoom(), Text(GetCVar(SHOULDER))
 		local indoors = IsIndoors and ns.Flag(IsIndoors()) or false
@@ -1053,14 +1170,14 @@ local function CamEnd()
 	ns.shoulderTestHold = nil
 	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
 	Log(("cams: done, %d settings put back"):format(back))
-	ns.PadTestBox("Cams run done", "check log: /reload", 0.3, 1, 0.3)
-	C_Timer.After(8, function() if not camRun then ns.PadTestBoxHide() end end)
+	KitBox("Cams run done", "check log: /reload", 0.3, 1, 0.3)
+	C_Timer.After(8, function() if not camRun then KitBoxHide() end end)
 end
 local function CamStep(at)
 	local run = camRun
 	local word = CAM_WORDS[at]
 	if not word then return CamEnd() end
-	ns.PadTestBox(("Cams %d/%d"):format(at, #CAM_WORDS), "ActionCam " .. word .. " (just wait)", 0.7, 0.7, 0.7)
+	KitBox(("Cams %d/%d"):format(at, #CAM_WORDS), "ActionCam " .. word .. " (just wait)", 0.7, 0.7, 0.7)
 	local off = CamExec("off")
 	C_Timer.After(CAM_WAIT, function()
 		if camRun ~= run then return end
@@ -1195,6 +1312,7 @@ do
 	}
 	local TRIAL_BACK, TRIAL_LENGTH = 3.0, 4.5
 	local run
+	Running.map = function() return run ~= nil end
 	local function Put(values)
 		for name, value in pairs(values) do
 			if GetCVar(name) ~= nil then pcall(SetCVar, name, value) end
@@ -1238,8 +1356,8 @@ do
 		local trial = MAP_STILL[at]
 		if not trial then
 			End("done")
-			ns.PadTestBox("Map run done", "stop the recording, then /reload", 0.3, 1, 0.3)
-			C_Timer.After(8, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Map run done", "stop the recording, then /reload", 0.3, 1, 0.3)
+			C_Timer.After(8, function() if not run then KitBoxHide() end end)
 			return
 		end
 		local missing = {}
@@ -1250,7 +1368,7 @@ do
 		Change(trial[2] or {})
 		Log(("map: trial %d (%s) starts, zoom %.2f%s"):format(at, trial[1], Zoom(),
 			#missing > 0 and (", not on this client: " .. table.concat(missing, ", ")) or ""))
-		ns.PadTestBox(("Map %d/%d  %s"):format(at, #MAP_STILL, trial[1]), "stand still, hands off", 0.7, 0.7, 0.7)
+		KitBox(("Map %d/%d  %s"):format(at, #MAP_STILL, trial[1]), "stand still, hands off", 0.7, 0.7, 0.7)
 	end
 	local function Tick()
 		if not run then return end
@@ -1390,14 +1508,14 @@ do
 	-- the file's time (WoWScrnShot_MMDDYY_HHMMSS). Called from our own
 	-- function: handed to a timer itself it was refused on Forever.
 	local function Shot(what, line)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		local ok, err = pcall(function() Screenshot() end)
 		Log(ok and ("map: screenshot %s at %s | %s"):format(what, date("%m%d%y_%H%M%S"), FriendState())
 			or ("map: screenshot %s failed: %s"):format(what, tostring(err)))
 		local this = run
 		C_Timer.After(0.2, function()
 			if run == this and run.at then
-				ns.PadTestBox(("Talk %d/%d  %s"):format(run.at, #run.list, run.list[run.at][1]), line, 1, 0.82, 0)
+				KitBox(("Talk %d/%d  %s"):format(run.at, #run.list, run.list[run.at][1]), line, 1, 0.82, 0)
 			end
 		end)
 	end
@@ -1414,14 +1532,14 @@ do
 		end
 	end
 	local function TalkBox(line, r, g, b)
-		ns.PadTestBox(("Talk %d/%d  %s"):format(run.at, #run.list, run.list[run.at][1]), line, r, g, b)
+		KitBox(("Talk %d/%d  %s"):format(run.at, #run.list, run.list[run.at][1]), line, r, g, b)
 	end
 	local function TalkBegin(at)
 		local trial = run.list[at]
 		if not trial then
 			End("done")
-			ns.PadTestBox("Talk run done", "stop the recording, then /reload", 0.3, 1, 0.3)
-			C_Timer.After(8, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Talk run done", "stop the recording, then /reload", 0.3, 1, 0.3)
+			C_Timer.After(8, function() if not run then KitBoxHide() end end)
 			return
 		end
 		run.at, run.phase, run.began, run.writes = at, "settle", GetTime(), {}
@@ -1571,8 +1689,8 @@ do
 		local trial = MAP_WALK[at]
 		if not trial then
 			End("done")
-			ns.PadTestBox("Walk run done", "stop the recording, then /reload", 0.3, 1, 0.3)
-			C_Timer.After(8, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Walk run done", "stop the recording, then /reload", 0.3, 1, 0.3)
+			C_Timer.After(8, function() if not run then KitBoxHide() end end)
 			return
 		end
 		local missing = {}
@@ -1592,7 +1710,7 @@ do
 		local step = WALK_STEPS[run.step + 1]
 		if step and into >= step[1] then
 			run.step = run.step + 1
-			ns.PadTestBox(("Walk %d/%d  %s"):format(run.at, #MAP_WALK, MAP_WALK[run.at][1]), step[2], step[3], step[4], step[5])
+			KitBox(("Walk %d/%d  %s"):format(run.at, #MAP_WALK, MAP_WALK[run.at][1]), step[2], step[3], step[4], step[5])
 			Log(("map: walk %d: %s"):format(run.at, step[2]))
 		end
 		if into < WALK_BACK and #run.track < into * 10 then
@@ -1641,14 +1759,14 @@ do
 	}
 	local ENEMY_SETTLE, ENEMY_HOLD, ENEMY_RETURN = 2.5, 5, 3 -- seconds: before "target", targeted till "clear", after
 	local function EnemyBox(line, r, g, b)
-		ns.PadTestBox(("Enemy %d/%d  %s"):format(run.at, #MAP_ENEMY, MAP_ENEMY[run.at][1]), line, r, g, b)
+		KitBox(("Enemy %d/%d  %s"):format(run.at, #MAP_ENEMY, MAP_ENEMY[run.at][1]), line, r, g, b)
 	end
 	local function EnemyBegin(at)
 		local trial = MAP_ENEMY[at]
 		if not trial then
 			End("done")
-			ns.PadTestBox("Enemy run done", "stop the recording, then /reload", 0.3, 1, 0.3)
-			C_Timer.After(8, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Enemy run done", "stop the recording, then /reload", 0.3, 1, 0.3)
+			C_Timer.After(8, function() if not run then KitBoxHide() end end)
 			return
 		end
 		run.at, run.phase, run.began, run.writes, run.lastYaw, run.lastPitch = at, "settle", GetTime(), {}, nil, nil
@@ -1745,7 +1863,7 @@ do
 	-- were one file, the run of 2026-11-16.)
 	local SOFT_SHOTS = { 0.2, 1.2, 2.2, 3.2 }
 	local function SoftBox(line, r, g, b)
-		ns.PadTestBox(("Soft %d/%d  %s"):format(run.at, #MAP_SOFT, MAP_SOFT[run.at][1]), line, r, g, b)
+		KitBox(("Soft %d/%d  %s"):format(run.at, #MAP_SOFT, MAP_SOFT[run.at][1]), line, r, g, b)
 	end
 	local function Plain(fn, ...)
 		local ok, value = pcall(fn, ...)
@@ -1773,7 +1891,7 @@ do
 		end
 	end
 	local function SoftShot(what, line)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		local ok, err = pcall(function() Screenshot() end)
 		Log(ok and ("map: soft %d screenshot %s at %s | %s | strengths %s/%s"):format(run.at, what,
 			date("%m%d%y_%H%M%S"), (SoftNow()), Text(GetCVar(E .. "StrengthYaw")), Text(GetCVar(E .. "StrengthPitch")))
@@ -1788,8 +1906,8 @@ do
 			for i, verdict in ipairs(run.verdicts) do lines[#lines + 1] = ("%d: %s"):format(i, verdict) end
 			Log("map: soft verdicts | " .. table.concat(lines, " | "))
 			End("done")
-			ns.PadTestBox("Soft run done", "/reload and say check log", 0.3, 1, 0.3)
-			C_Timer.After(10, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Soft run done", "/reload and say check log", 0.3, 1, 0.3)
+			C_Timer.After(10, function() if not run then KitBoxHide() end end)
 			return
 		end
 		run.at, run.phase, run.began, run.lastYaw, run.lastPitch = at, "settle", GetTime(), nil, nil
@@ -1919,10 +2037,10 @@ do
 	}
 	local SWITCH_SHOTS = { 0.2, 1.2, 2.2, 3.2 }
 	local function SwitchBox(line, r, g, b)
-		ns.PadTestBox(("Switch %d/%d  %s"):format(run.at, #MAP_SWITCH, MAP_SWITCH[run.at][1]), line, r, g, b)
+		KitBox(("Switch %d/%d  %s"):format(run.at, #MAP_SWITCH, MAP_SWITCH[run.at][1]), line, r, g, b)
 	end
 	local function SwitchShot(what, line)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		local ok, err = pcall(function() Screenshot() end)
 		Log(ok and ("map: switch %d screenshot %s at %s | target %s | strengths %s/%s"):format(run.at, what,
 			date("%m%d%y_%H%M%S"), Text(Plain(UnitName, "target")), Text(GetCVar(E .. "StrengthYaw")),
@@ -1934,8 +2052,8 @@ do
 	local function SwitchBegin(at)
 		if not MAP_SWITCH[at] then
 			End("done")
-			ns.PadTestBox("Switch run done", "/reload and say check log", 0.3, 1, 0.3)
-			C_Timer.After(10, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Switch run done", "/reload and say check log", 0.3, 1, 0.3)
+			C_Timer.After(10, function() if not run then KitBoxHide() end end)
 			return
 		end
 		run.at, run.phase, run.began, run.lastYaw, run.lastPitch = at, "settle", GetTime(), nil, nil
@@ -2033,7 +2151,7 @@ do
 	function ns.ShoulderMap(which)
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder map: stopped")
 		end
 		local kind, from = (which or ""):match("^(%S+)%s*(%d*)$")
@@ -2092,7 +2210,8 @@ do
 	}
 	local CAT_AT, CAT_FORM, CAT_TIMES = 18, 1, 2
 	local run
-	local function Box(line, r, g, b) ns.PadTestBox("Zoom curve", line, r, g, b) end
+	Running.zoomcurve = function() return run ~= nil end
+	local function Box(line, r, g, b) KitBox("Zoom curve", line, r, g, b) end
 	local function End(why)
 		if not run then return end
 		run.frame:UnregisterAllEvents()
@@ -2135,7 +2254,7 @@ do
 	function ns.ShoulderZoomCurve()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder zoomcurve: stopped")
 		end
 		local offset = tonumber(GetCVar(SHOULDER)) or 0
@@ -2161,7 +2280,7 @@ do
 				if run.shifts >= CAT_TIMES then
 					End("done")
 					Box("done: stop the recording, then /reload", 0.3, 1, 0.3)
-					C_Timer.After(8, function() if not run then ns.PadTestBoxHide() end end)
+					C_Timer.After(8, function() if not run then KitBoxHide() end end)
 				else
 					run.phase = "wait"
 					Box("wait...", 0.7, 0.7, 0.7)
@@ -2226,6 +2345,7 @@ do
 	local MOUNT_SETTLE = 3   -- seconds after mounting before the steps (the mount-up animation)
 	local WAIT_MOST = 40     -- seconds the box waits for a mount before ending the run
 	local run
+	Running.mounts = function() return run ~= nil end
 	local function MountNow()
 		if not (C_MountJournal and C_MountJournal.GetMountIDs) then return "?" end
 		for _, id in ipairs(C_MountJournal.GetMountIDs()) do
@@ -2239,7 +2359,7 @@ do
 	end
 	local function Mounted() return IsMounted and ns.Flag(IsMounted()) or false end
 	local function Box(line, r, g, b)
-		ns.PadTestBox(("Mounts  %s"):format(run.label), line, r, g, b)
+		KitBox(("Mounts  %s"):format(run.label), line, r, g, b)
 	end
 	local function End(why)
 		if not run then return end
@@ -2255,8 +2375,8 @@ do
 	end
 	local function Finish()
 		End("done")
-		ns.PadTestBox("Mounts run done", "stop the recording, then /reload", 0.3, 1, 0.3)
-		C_Timer.After(8, function() if not run then ns.PadTestBoxHide() end end)
+		KitBox("Mounts run done", "stop the recording, then /reload", 0.3, 1, 0.3)
+		C_Timer.After(8, function() if not run then KitBoxHide() end end)
 	end
 	local function Steps(label)
 		run.phase, run.step, run.clock, run.label = "steps", 1, 0, label
@@ -2303,7 +2423,7 @@ do
 	function ns.ShoulderMounts()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder mounts: stopped")
 		end
 		if InCombatLockdown() then return ns.Print("shoulder mounts: not in a fight") end
@@ -2338,8 +2458,9 @@ do
 	local AIM_BACK = 1     -- ...and after the glide back's done before the next spot
 	local AIM_LOG = 0.1    -- seconds between log lines while it turns
 	local run
+	Running.aimclick = function() return run ~= nil end
 	local function Box(line, r, g, b)
-		ns.PadTestBox(("Aim %d/%d  dummy at the %s"):format(run.at, #AIM_SPOTS, AIM_SPOTS[run.at]), line, r, g, b)
+		KitBox(("Aim %d/%d  dummy at the %s"):format(run.at, #AIM_SPOTS, AIM_SPOTS[run.at]), line, r, g, b)
 	end
 	local function Facing()
 		local ok, facing = pcall(GetPlayerFacing)
@@ -2389,8 +2510,8 @@ do
 				run.at = run.at + 1
 				if not AIM_SPOTS[run.at] then
 					End("done")
-					ns.PadTestBox("Aim run done", "stop the recording, then /reload", 0.3, 1, 0.3)
-					C_Timer.After(8, function() if not run then ns.PadTestBoxHide() end end)
+					KitBox("Aim run done", "stop the recording, then /reload", 0.3, 1, 0.3)
+					C_Timer.After(8, function() if not run then KitBoxHide() end end)
 					return
 				end
 				Place()
@@ -2420,7 +2541,7 @@ do
 	function ns.ShoulderAimClick()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder aimclick: stopped")
 		end
 		if not (ns.Setting("shoulderCam") and ns.db.shoulderCamTargetTurn) then
@@ -2459,8 +2580,9 @@ do
 		"cameraSmoothStyle", "mouseInvertYaw", "rawMouseEnable", "enableMouseSpeed" }
 	local CursorDelta = _G["GetCursorDelta"] -- (retail; may not be there)
 	local run
+	Running.drag = function() return run ~= nil end
 	local function Box(line, r, g, b)
-		ns.PadTestBox(("Drag %d/%d"):format(run.at, #DRAG_STEPS), line, r, g, b)
+		KitBox(("Drag %d/%d"):format(run.at, #DRAG_STEPS), line, r, g, b)
 	end
 	local function Facing()
 		local ok, facing = pcall(GetPlayerFacing)
@@ -2524,8 +2646,8 @@ do
 			run.at = run.at + 1
 			if not DRAG_STEPS[run.at] then
 				End("done")
-				ns.PadTestBox("Drag run done", "stop the recording, then /reload", 0.3, 1, 0.3)
-				C_Timer.After(8, function() if not run then ns.PadTestBoxHide() end end)
+				KitBox("Drag run done", "stop the recording, then /reload", 0.3, 1, 0.3)
+				C_Timer.After(8, function() if not run then KitBoxHide() end end)
 				return
 			end
 			Ask()
@@ -2534,7 +2656,7 @@ do
 	function ns.ShoulderDrag()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder drag: stopped")
 		end
 		run = { frame = CreateFrame("Frame"), at = 1 }
@@ -2650,6 +2772,7 @@ do
 	end
 	local CursorDelta = _G["GetCursorDelta"] -- (retail; may not be there)
 	local run
+	Running.follow = function() return run ~= nil end
 	local function Number(fn, ...)
 		local ok, a, b = pcall(fn, ...)
 		local okNumber, both = pcall(function() return { a + 0, b ~= nil and b + 0 or nil } end)
@@ -2665,11 +2788,12 @@ do
 		return ("%.3f"):format((center[1] * scale / UIParent:GetWidth() - 0.5) * 2)
 	end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderFollowRun
 		if #lines < MOST_LINES then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
 	local function Box(line, r, g, b, left)
-		ns.PadTestBox(("Follow %d/%d  %s"):format(run.at, #FOLLOW_TRIALS, FOLLOW_TRIALS[run.at][1]),
+		KitBox(("Follow %d/%d  %s"):format(run.at, #FOLLOW_TRIALS, FOLLOW_TRIALS[run.at][1]),
 			left and ("%s  (%.0f)"):format(line, math.max(0, math.ceil(left))) or line, r, g, b)
 	end
 	local function Enemy() return UnitExists("target") and ns.Flag(UnitCanAttack("player", "target")) or false end
@@ -2688,8 +2812,8 @@ do
 		local trial = FOLLOW_TRIALS[run.at]
 		if not trial then
 			End("done")
-			ns.PadTestBox("Follow run done", "stop the recording, then /reload", 0.3, 1, 0.3)
-			C_Timer.After(8, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Follow run done", "stop the recording, then /reload", 0.3, 1, 0.3)
+			C_Timer.After(8, function() if not run then KitBoxHide() end end)
 			return
 		end
 		local step = trial[2][run.step]
@@ -2765,7 +2889,7 @@ do
 	function ns.ShoulderFollow(only)
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder follow: stopped")
 		end
 		if not (ns.Setting("shoulderCam") and ns.db.shoulderCamFrames) then
@@ -2813,11 +2937,13 @@ do
 	local LOCK_FRAMES = { "PlayerFrame", "TargetFrame", "FocusFrame" }
 	local ALSO = { "PersonalResourceDisplayFrame", "PlayerCastingBarFrame" } -- (read only: protected by a portrait on them?)
 	local run
+	Running.lock = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderLockRun
 		if #lines < 400 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
-	local function Box(line, r, g, b) ns.PadTestBox("Lock run", line, r, g, b) end
+	local function Box(line, r, g, b) KitBox("Lock run", line, r, g, b) end
 	local function Protected(frame)
 		local ok, protected, explicit = pcall(frame.IsProtected, frame)
 		if not ok then return "unreadable" end
@@ -2905,14 +3031,14 @@ do
 			local verdict = Verdict()
 			Write("verdict: " .. verdict)
 			End("done")
-			ns.PadTestBox("Lock run done: check log (/reload)", verdict, 0.3, 1, 0.3)
-			C_Timer.After(20, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Lock run done: check log (/reload)", verdict, 0.3, 1, 0.3)
+			C_Timer.After(20, function() if not run then KitBoxHide() end end)
 		end
 	end
 	function ns.ShoulderLock()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder lock: stopped")
 		end
 		ns.db.shoulderLockRun = {}
@@ -2942,7 +3068,9 @@ do
 	local NEAR = 4      -- degrees either side of a step that count as there
 	local HOLD = 3      -- seconds held still at each step
 	local run
+	Running.angles = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderAngleRun
 		if #lines < 6000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
@@ -2961,7 +3089,7 @@ do
 		return ok and okNumber and ("%.3f"):format(share) or "?"
 	end
 	local function Box(head, line, r, g, b)
-		ns.PadTestBox(head, line, r, g, b)
+		KitBox(head, line, r, g, b)
 	end
 	local function End(why)
 		if not run then return end
@@ -3019,14 +3147,14 @@ do
 			run.phase, run.clock = "turn", 0
 		elseif run.phase == "back" and not enemy then
 			End("done")
-			ns.PadTestBox("Angles run done", "stop the recording, then /reload", 0.3, 1, 0.3)
-			C_Timer.After(8, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Angles run done", "stop the recording, then /reload", 0.3, 1, 0.3)
+			C_Timer.After(8, function() if not run then KitBoxHide() end end)
 		end
 	end
 	function ns.ShoulderAngles()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder angles: stopped")
 		end
 		if not (ns.Setting("shoulderCam") and ns.db.shoulderCamFrames) then
@@ -3085,7 +3213,9 @@ do
 	local PRD_ZOOMS = { 6, 9, 12, 15, 4, 8 }
 	local PRD_HOLD = 3 -- seconds at each (the zoom's glide and the frames' ease settled)
 	local run
+	Running.prdcheck = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderPrdRun
 		if #lines < 4000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
@@ -3119,13 +3249,13 @@ do
 			run.at, run.clock = run.at + 1, 0
 			if not PRD_ZOOMS[run.at] then
 				End("done")
-				ns.PadTestBox("PRD check done", "stop the recording, then /reload", 0.3, 1, 0.3)
-				C_Timer.After(8, function() if not run then ns.PadTestBoxHide() end end)
+				KitBox("PRD check done", "stop the recording, then /reload", 0.3, 1, 0.3)
+				C_Timer.After(8, function() if not run then KitBoxHide() end end)
 				return
 			end
 			ZoomTo(PRD_ZOOMS[run.at])
 			Write(("zoom to %d"):format(PRD_ZOOMS[run.at]))
-			ns.PadTestBox(("PRD check %d/%d: zoom %d"):format(run.at, #PRD_ZOOMS, PRD_ZOOMS[run.at]),
+			KitBox(("PRD check %d/%d: zoom %d"):format(run.at, #PRD_ZOOMS, PRD_ZOOMS[run.at]),
 				"hands off, stand still", 0.7, 0.7, 0.7)
 		end
 		if run.sampleClock < 0.1 then return end
@@ -3139,7 +3269,7 @@ do
 	function ns.ShoulderPrdCheck()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder prdcheck: stopped")
 		end
 		if not (ns.Setting("shoulderCam") and ns.db.shoulderCamFrames) then
@@ -3153,7 +3283,7 @@ do
 		Log("prdcheck: starts (lines go into db.shoulderPrdRun)")
 		ZoomTo(PRD_ZOOMS[1])
 		run.frame:SetScript("OnUpdate", Tick)
-		ns.PadTestBox(("PRD check 1/%d: zoom %d"):format(#PRD_ZOOMS, PRD_ZOOMS[1]), "hands off, stand still",
+		KitBox(("PRD check 1/%d: zoom %d"):format(#PRD_ZOOMS, PRD_ZOOMS[1]), "hands off, stand still",
 			0.7, 0.7, 0.7)
 		ns.ShoulderTestGrid(true)
 		ns.Print("shoulder prdcheck: record your screen; about 20 seconds; type it again to stop")
@@ -3225,7 +3355,9 @@ do
 		{ "offset doubled", function(v) return { [SHOULDER] = ("%.2f"):format(v * 2) } end },
 	}
 	local run
+	Running.selftarget = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderSelfRun
 		if #lines < 4000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
@@ -3246,7 +3378,7 @@ do
 		return all
 	end
 	local function Shot(what)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		C_Timer.After(0.1, function()
 			local ok = pcall(function() Screenshot() end)
 			Write(("screenshot %s at %s: %s"):format(what, date("%m%d%y_%H%M%S"), ok and "taken" or "failed"))
@@ -3263,7 +3395,7 @@ do
 		run = nil
 		if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
 	end
-	local function Box(head, line, r, g, b) ns.PadTestBox(head, line, r or 1, g or 0.82, b or 0) end
+	local function Box(head, line, r, g, b) KitBox(head, line, r or 1, g or 0.82, b or 0) end
 	local function Try(i)
 		local step = STEPS[i]
 		local sets = step[2](tonumber(GetCVar(SHOULDER)) or 0)
@@ -3335,15 +3467,15 @@ do
 			Shot(("%d cleared again"):format(#STEPS + 3))
 			End("done")
 			C_Timer.After(0.5, function()
-				ns.PadTestBox("Self target run done", "/reload, then say check log", 0.3, 1, 0.3)
-				C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+				KitBox("Self target run done", "/reload, then say check log", 0.3, 1, 0.3)
+				C_Timer.After(15, function() if not run then KitBoxHide() end end)
 			end)
 		end
 	end
 	function ns.ShoulderSelfTarget()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder selftarget: stopped")
 		end
 		if not ns.Setting("shoulderCam") then
@@ -3387,14 +3519,16 @@ do
 		{ "ActionCam off, then the offset alone", function(v) return { [SHOULDER] = ("%.2f"):format(v) } end, "off" },
 	}
 	local run
+	Running.selfdodge = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderSelfDodge
 		if #lines < 4000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
 	local function Self() return UnitExists("target") and ns.Flag(UnitIsUnit("target", "player")) end
-	local function Box(head, line, r, g, b) ns.PadTestBox(head, line, r or 1, g or 0.82, b or 0) end
+	local function Box(head, line, r, g, b) KitBox(head, line, r or 1, g or 0.82, b or 0) end
 	local function Shot(what)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		C_Timer.After(0.1, function()
 			local ok = pcall(function() Screenshot() end)
 			if run then Write(("screenshot %s at %s: %s"):format(what, date("%m%d%y_%H%M%S"), ok and "taken" or "failed")) end
@@ -3502,15 +3636,15 @@ do
 			run.phase = "ending"
 			C_Timer.After(0.5, function()
 				End("done")
-				ns.PadTestBox("Self dodge run done", "/reload, then say check log", 0.3, 1, 0.3)
-				C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+				KitBox("Self dodge run done", "/reload, then say check log", 0.3, 1, 0.3)
+				C_Timer.After(15, function() if not run then KitBoxHide() end end)
 			end)
 		end
 	end
 	function ns.ShoulderSelfDodge()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder selfdodge: stopped")
 		end
 		if not ns.Setting("shoulderCam") then
@@ -3555,7 +3689,9 @@ end
 do
 	local SHOW = 5
 	local run
+	Running.durations = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderDurations
 		if issecretvalue and issecretvalue(text) then text = "(a line with a secret value in it)" end
 		if #lines < 4000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
@@ -3565,11 +3701,11 @@ do
 		run.verdicts[#run.verdicts + 1] = text
 		Write(text)
 	end
-	local function Box(head, line) ns.PadTestBox(head, line, 1, 0.82, 0) end
+	local function Box(head, line) KitBox(head, line, 1, 0.82, 0) end
 	local function Secret(v) return issecretvalue and issecretvalue(v) or false end
 	local function Show(v) return Secret(v) and "secret" or Text(v) end
 	local function Shot(what)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		C_Timer.After(0.1, function()
 			local ok = pcall(function() Screenshot() end)
 			if run then Write(("screenshot %s at %s: %s"):format(what, date("%m%d%y_%H%M%S"), ok and "taken" or "failed")) end
@@ -3770,8 +3906,8 @@ do
 				return C_Timer.After(0.5, function()
 					if not run then return end
 					End("done")
-					ns.PadTestBox("Durations run done", "/reload, then say check log", 0.3, 1, 0.3)
-					C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+					KitBox("Durations run done", "/reload, then say check log", 0.3, 1, 0.3)
+					C_Timer.After(15, function() if not run then KitBoxHide() end end)
 				end)
 			end
 			for _, f in pairs(run.icons) do f:Hide() end
@@ -3791,7 +3927,7 @@ do
 	function ns.ShoulderDurations()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder durations: stopped")
 		end
 		if InCombatLockdown() then return ns.Print("shoulder durations: out of combat, please") end
@@ -3829,7 +3965,9 @@ end
 -- one). Into db.shoulderPartySelf.
 do
 	local run
+	Running.partyself = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderPartySelf
 		-- (A line made of a secret value (a name in a fight) is secret too: it
 		-- saved as nil, the retail partyself run 2026-11-20.)
@@ -3842,7 +3980,7 @@ do
 	local function TargetText()
 		return Self() and "you" or UnitExists("target") and "someone else" or "none"
 	end
-	local function Box(head, line) ns.PadTestBox(head, line, 1, 0.82, 0) end
+	local function Box(head, line) KitBox(head, line, 1, 0.82, 0) end
 	local function Verdict(text)
 		-- (Never a secret value in the list: joined at the end, it errored.)
 		if issecretvalue and issecretvalue(text) then text = "(a verdict with a secret value in it)" end
@@ -3927,8 +4065,8 @@ do
 	end
 	local function Done(line)
 		End("done")
-		ns.PadTestBox("Party self run done", line or "/reload, then say check log", 0.3, 1, 0.3)
-		C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+		KitBox("Party self run done", line or "/reload, then say check log", 0.3, 1, 0.3)
+		C_Timer.After(15, function() if not run then KitBoxHide() end end)
 	end
 	-- (A click on any party or raid frame, which and how: hooked once each, out of fights.)
 	local hooked = {}
@@ -4047,7 +4185,7 @@ do
 	function ns.ShoulderPartySelf()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder partyself: stopped")
 		end
 		if InCombatLockdown() then return ns.Print("shoulder partyself: out of combat, please") end
@@ -4102,7 +4240,9 @@ do
 	local CLICKS = 3
 	local menuHooked
 	local run
+	Running.selfwhere = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderSelfWhere
 		-- (A line made of a secret value (a name in a fight) is secret too: it
 		-- saved as nil, the retail partyself run 2026-11-20.)
@@ -4111,7 +4251,7 @@ do
 	end
 	local function Self() return UnitExists("target") and ns.Flag(UnitIsUnit("target", "player")) end
 	local function Other() return UnitExists("target") and not Self() end
-	local function Box(head, line) ns.PadTestBox(head, line, 1, 0.82, 0) end
+	local function Box(head, line) KitBox(head, line, 1, 0.82, 0) end
 	-- (A region's place in UIParent units: left, bottom, width, height; or nil.)
 	local function Place(region)
 		if type(region) ~= "table" or not region.GetLeft then return nil end
@@ -4270,7 +4410,7 @@ do
 				run.verdicts[#run.verdicts + 1] = "select FAIL: you got targeted (no stand-in)"
 				Write(run.verdicts[#run.verdicts] .. ": " .. State())
 				End("done")
-				ns.PadTestBox("Self where run done", "CLEAR YOUR TARGET (Esc), /reload, then say check log", 0.3, 1, 0.3)
+				KitBox("Self where run done", "CLEAR YOUR TARGET (Esc), /reload, then say check log", 0.3, 1, 0.3)
 				return
 			end
 			if not (stand and stand:IsShown()) then run.clock = 0 return end
@@ -4322,8 +4462,8 @@ do
 				return
 			end
 			End("done")
-			ns.PadTestBox("Self where run done", "CLOSE ANY MENU (Esc), /reload, then say check log", 0.3, 1, 0.3)
-			C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Self where run done", "CLOSE ANY MENU (Esc), /reload, then say check log", 0.3, 1, 0.3)
+			C_Timer.After(15, function() if not run then KitBoxHide() end end)
 		elseif run.phase == "wantFight" then
 			if not InCombatLockdown() then run.clock = 0 return end
 			if run.clock < 1 then return end
@@ -4344,8 +4484,8 @@ do
 				(standUp and menuUp) and "PASS" or "FAIL", standUp and "up" or "DOWN", menuUp and "up" or "AWAY", selects, Text(fighting))
 			Write(run.verdicts[#run.verdicts])
 			End("done")
-			ns.PadTestBox("Self where run done", "/reload, then say check log", 0.3, 1, 0.3)
-			C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Self where run done", "/reload, then say check log", 0.3, 1, 0.3)
+			C_Timer.After(15, function() if not run then KitBoxHide() end end)
 		end
 	end
 	-- mode: "fight" for the right-click in a fight (selfwhere fight): no
@@ -4354,7 +4494,7 @@ do
 	function ns.ShoulderSelfWhere(mode)
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder selfwhere: stopped")
 		end
 		if InCombatLockdown() then return ns.Print("shoulder selfwhere: out of combat, please") end
@@ -4433,7 +4573,9 @@ end
 -- Every target change is logged. Into db.shoulderSelfFrame.
 do
 	local run, menuHooked
+	Running.selfframe = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderSelfFrame
 		-- (A line made of a secret value (a name in a fight) is secret too: it
 		-- saved as nil, the retail partyself run 2026-11-20.)
@@ -4442,7 +4584,7 @@ do
 	end
 	local function Self() return UnitExists("target") and ns.Flag(UnitIsUnit("target", "player")) end
 	local function Other() return UnitExists("target") and not Self() end
-	local function Box(head, line) ns.PadTestBox(head, line, 1, 0.82, 0) end
+	local function Box(head, line) KitBox(head, line, 1, 0.82, 0) end
 	local function Verdict(text)
 		-- (Never a secret value in the list: joined at the end, it errored.)
 		if issecretvalue and issecretvalue(text) then text = "(a verdict with a secret value in it)" end
@@ -4450,7 +4592,7 @@ do
 		Write(text)
 	end
 	local function Shot(what)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		C_Timer.After(0.1, function()
 			local ok = pcall(function() Screenshot() end)
 			if run then Write(("screenshot %s at %s: %s"):format(what, date("%m%d%y_%H%M%S"), ok and "taken" or "failed")) end
@@ -5011,14 +5153,14 @@ do
 				(not standUp and not menuUp) and "PASS" or "FAIL: still up after 15 s", standUp and "still up" or "down",
 				menuUp and "still up" or "away", TargetText(), Text(gameMenu), Text(InCombatLockdown())))
 			End("done")
-			ns.PadTestBox("Self frame run done", "/reload, then say check log", 0.3, 1, 0.3)
-			C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Self frame run done", "/reload, then say check log", 0.3, 1, 0.3)
+			C_Timer.After(15, function() if not run then KitBoxHide() end end)
 		end
 	end
 	function ns.ShoulderSelfFrame()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder selfframe: stopped")
 		end
 		if InCombatLockdown() then return ns.Print("shoulder selfframe: out of combat, please") end
@@ -5097,14 +5239,16 @@ end
 do
 	local CAST_WAIT = 20
 	local run, copy
+	Running.standin = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderStandIn
 		if #lines < 4000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
 	local function Self() return UnitExists("target") and ns.Flag(UnitIsUnit("target", "player")) end
-	local function Box(head, line) ns.PadTestBox(head, line, 1, 0.82, 0) end
+	local function Box(head, line) KitBox(head, line, 1, 0.82, 0) end
 	local function Shot(what)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		C_Timer.After(0.1, function()
 			local ok = pcall(function() Screenshot() end)
 			if run then Write(("screenshot %s at %s: %s"):format(what, date("%m%d%y_%H%M%S"), ok and "taken" or "failed")) end
@@ -5245,15 +5389,15 @@ do
 			C_Timer.After(0.5, function()
 				if not run then return end
 				End("done")
-				ns.PadTestBox("Stand-in run done", "CLEAR YOUR TARGET (Esc), /reload, then say check log", 0.3, 1, 0.3)
-				C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+				KitBox("Stand-in run done", "CLEAR YOUR TARGET (Esc), /reload, then say check log", 0.3, 1, 0.3)
+				C_Timer.After(15, function() if not run then KitBoxHide() end end)
 			end)
 		end
 	end
 	function ns.ShoulderStandIn()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder standin: stopped")
 		end
 		if InCombatLockdown() then return ns.Print("shoulder standin: out of combat, please") end
@@ -5290,13 +5434,15 @@ end
 -- the button's mouse settings, what's under the mouse and whether a menu is open.
 do
 	local run
+	Running.selfclicks = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderSelfClicks
 		if #lines < 4000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
 	local function Self() return UnitExists("target") and ns.Flag(UnitIsUnit("target", "player")) end
 	local function Other() return UnitExists("target") and not Self() end
-	local function Box(head, line) ns.PadTestBox(head, line, 1, 0.82, 0) end
+	local function Box(head, line) KitBox(head, line, 1, 0.82, 0) end
 	local function Built(button)
 		button:RegisterForClicks(GetCVarBool("ActionButtonUseKeyDown") and "AnyDown" or "AnyUp")
 	end
@@ -5395,8 +5541,8 @@ do
 		local setup = SETUPS[run.at]
 		if not setup then
 			End("done")
-			ns.PadTestBox("Self clicks run done", "/reload, then say check log", 0.3, 1, 0.3)
-			C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+			KitBox("Self clicks run done", "/reload, then say check log", 0.3, 1, 0.3)
+			C_Timer.After(15, function() if not run then KitBoxHide() end end)
 			return
 		end
 		if InCombatLockdown() then return End("a fight started") end
@@ -5408,7 +5554,7 @@ do
 	function ns.ShoulderSelfClicks()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder selfclicks: stopped")
 		end
 		if InCombatLockdown() then return ns.Print("shoulder selfclicks: out of combat, please") end
@@ -5470,13 +5616,15 @@ end
 --   off:    the option off: your keys are the game's again, the button gone.
 do
 	local run
+	Running.fakeselftest = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderFakeSelfTest
 		if #lines < 4000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
 	local function Self() return UnitExists("target") and ns.Flag(UnitIsUnit("target", "player")) end
 	local function Other() return UnitExists("target") and not Self() end
-	local function Box(head, line, r, g, b) ns.PadTestBox(head, line, r or 1, g or 0.82, b or 0) end
+	local function Box(head, line, r, g, b) KitBox(head, line, r or 1, g or 0.82, b or 0) end
 	local function Verdict(text)
 		-- (Never a secret value in the list: joined at the end, it errored.)
 		if issecretvalue and issecretvalue(text) then text = "(a verdict with a secret value in it)" end
@@ -5484,7 +5632,7 @@ do
 		Write(text)
 	end
 	local function Shot(what)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		C_Timer.After(0.1, function()
 			local ok = pcall(function() Screenshot() end)
 			if run then Write(("screenshot %s at %s: %s"):format(what, date("%m%d%y_%H%M%S"), ok and "taken" or "failed")) end
@@ -5512,8 +5660,8 @@ do
 	end
 	local function Done()
 		End("done")
-		ns.PadTestBox("Fake self test done", "/reload, then say check log", 0.3, 1, 0.3)
-		C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+		KitBox("Fake self test done", "/reload, then say check log", 0.3, 1, 0.3)
+		C_Timer.After(15, function() if not run then KitBoxHide() end end)
 	end
 	local STEPS = { "key", "frame", "menu" }
 	local ASK = { key = "PRESS YOUR TARGET SELF KEY (%s)", frame = "LEFT-CLICK YOUR PLAYER FRAME (the yellow box)",
@@ -5603,7 +5751,7 @@ do
 	function ns.ShoulderFakeSelfTest()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder fakeselftest: stopped")
 		end
 		if InCombatLockdown() then return ns.Print("shoulder fakeselftest: out of combat, please") end
@@ -5638,15 +5786,17 @@ do
 	local SELF_CVARS = { "autoSelfCast", "enableAutoSelfCast", "ActionButtonUseKeyDown", "SoftTargetFriend",
 		"SoftTargetEnemy", "SoftTargetInteract" }
 	local run, button
+	Running.fakeself = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderFakeSelf
 		if #lines < 4000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
 	local function Self() return UnitExists("target") and ns.Flag(UnitIsUnit("target", "player")) end
 	local function Other() return UnitExists("target") and not Self() end
-	local function Box(head, line, r, g, b) ns.PadTestBox(head, line, r or 1, g or 0.82, b or 0) end
+	local function Box(head, line, r, g, b) KitBox(head, line, r or 1, g or 0.82, b or 0) end
 	local function Shot(what)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		C_Timer.After(0.1, function()
 			local ok = pcall(function() Screenshot() end)
 			if run then Write(("screenshot %s at %s: %s"):format(what, date("%m%d%y_%H%M%S"), ok and "taken" or "failed")) end
@@ -5812,8 +5962,8 @@ do
 				run.phase = "between"
 				C_Timer.After(0.3, function() if run then End("done") end end)
 				C_Timer.After(0.8, function()
-					ns.PadTestBox("Fake self run done", "/reload, then say check log", 0.3, 1, 0.3)
-					C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+					KitBox("Fake self run done", "/reload, then say check log", 0.3, 1, 0.3)
+					C_Timer.After(15, function() if not run then KitBoxHide() end end)
 				end)
 				return
 			end
@@ -5822,8 +5972,8 @@ do
 				Write("cast: nothing cast, skipped")
 				run.phase = "between"
 				End("done")
-				ns.PadTestBox("Fake self run done", "/reload, then say check log", 0.3, 1, 0.3)
-				C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+				KitBox("Fake self run done", "/reload, then say check log", 0.3, 1, 0.3)
+				C_Timer.After(15, function() if not run then KitBoxHide() end end)
 				return
 			end
 			if not run.cast then
@@ -5845,7 +5995,7 @@ do
 	function ns.ShoulderFakeSelf()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder fakeself: stopped")
 		end
 		if InCombatLockdown() then
@@ -5922,7 +6072,9 @@ end
 do
 	local WAIT = 60
 	local run
+	Running.today = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderTodayRun
 		if #lines < 8000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
@@ -5933,16 +6085,16 @@ do
 	end
 	local function Box(head, line, r, g, b)
 		run.boxShown = { head, line, r or 1, g or 0.82, b or 0 }
-		ns.PadTestBox(head, line, r or 1, g or 0.82, b or 0)
+		KitBox(head, line, r or 1, g or 0.82, b or 0)
 	end
 	local function Shot(what)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		C_Timer.After(0.05, function()
 			if not run then return end
 			local ok = pcall(function() Screenshot() end)
 			Write(("screenshot %s at %s: %s"):format(what, date("%m%d%y_%H%M%S"), ok and "taken" or "failed"))
 			C_Timer.After(0.3, function()
-				if run and run.boxShown then ns.PadTestBox(unpack(run.boxShown)) end
+				if run and run.boxShown then KitBox(unpack(run.boxShown)) end
 			end)
 		end)
 	end
@@ -6200,8 +6352,8 @@ do
 			else
 				local verdicts = table.concat(run.verdicts, " ")
 				End("done")
-				ns.PadTestBox("Today run done: /reload, then say check log", verdicts, 0.3, 1, 0.3)
-				C_Timer.After(20, function() if not run then ns.PadTestBoxHide() end end)
+				KitBox("Today run done: /reload, then say check log", verdicts, 0.3, 1, 0.3)
+				C_Timer.After(20, function() if not run then KitBoxHide() end end)
 			end
 		end
 	end
@@ -6209,7 +6361,7 @@ do
 	function ns.ShoulderToday(only)
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder today: stopped")
 		end
 		if not ns.Setting("shoulderCam") then
@@ -6250,7 +6402,9 @@ end
 do
 	local WAIT = 120
 	local run
+	Running.profiletest = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderProfileRun
 		if #lines < 6000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
@@ -6261,15 +6415,15 @@ do
 	end
 	local function Box(head, line, r, g, b)
 		run.boxShown = { head, line, r or 1, g or 0.82, b or 0 }
-		ns.PadTestBox(head, line, r or 1, g or 0.82, b or 0)
+		KitBox(head, line, r or 1, g or 0.82, b or 0)
 	end
 	local function Shot(what)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		C_Timer.After(0.05, function()
 			if not run then return end
 			local ok = pcall(function() Screenshot() end)
 			Write(("screenshot %s at %s: %s"):format(what, date("%m%d%y_%H%M%S"), ok and "taken" or "failed"))
-			C_Timer.After(0.3, function() if run and run.boxShown then ns.PadTestBox(unpack(run.boxShown)) end end)
+			C_Timer.After(0.3, function() if run and run.boxShown then KitBox(unpack(run.boxShown)) end end)
 		end)
 	end
 	local function Offset() return tonumber(GetCVar(SHOULDER)) or 0 end
@@ -6501,15 +6655,15 @@ do
 			else
 				local verdicts = table.concat(run.verdicts, " ")
 				End("done")
-				ns.PadTestBox("Profile run done: /reload, then say check log", verdicts, 0.3, 1, 0.3)
-				C_Timer.After(20, function() if not run then ns.PadTestBoxHide() end end)
+				KitBox("Profile run done: /reload, then say check log", verdicts, 0.3, 1, 0.3)
+				C_Timer.After(20, function() if not run then KitBoxHide() end end)
 			end
 		end
 	end
 	function ns.ShoulderProfileTest()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder profiletest: stopped")
 		end
 		if InCombatLockdown() then return ns.Print("shoulder profiletest: not in a fight") end
@@ -6536,7 +6690,9 @@ end
 do
 	local run
 	local driver = CreateFrame("Frame")
+	Running.selfpair = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderSelfPair
 		if issecretvalue and issecretvalue(text) then text = "(a line with a secret value in it)" end
 		if #lines < 8000 then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
@@ -6553,7 +6709,7 @@ do
 		ns.debugNoCopyWindow = true
 		run.stepBegan, run.expectEnd = GetTime(), seconds and (GetTime() + seconds) or nil
 		if ns.PadTestBox then
-			ns.PadTestBox("Self pair: " .. text, seconds and "Hands off: the test does this part."
+			KitBox("Self pair: " .. text, seconds and "Hands off: the test does this part."
 				or "No time limit. /cine debug shoulder selfpair again stops it.", 1, 0.82, 0)
 		elseif ns.TestPrompt then
 			ns.TestPrompt("Self pair: " .. text, 3600)
@@ -6976,13 +7132,16 @@ do
 				want and "tick" or "untick"))
 			-- (A button opens Edit Mode with your click: nothing tainted, rule
 			-- forever.targetframe.buffsontop-addon-taint.)
-			if ns.TestKit and ns.TestKit.ShowButtons then ns.TestKit.ShowButtons({ { kind = "editmode" } }) end
+			-- (In a kit run, on its row with Skip step and Stop.)
+			if KitRun() then KitRun():Buttons({ { kind = "editmode" } })
+			elseif ns.TestKit and ns.TestKit.ShowButtons then ns.TestKit.ShowButtons({ { kind = "editmode" } }) end
 			Write(("asked: Buffs on Top %s"):format(want and "on" or "off"))
 			while not Settled(want) do
 				if InCombatLockdown() then return false end
 				coroutine.yield()
 			end
-			if ns.TestKit and ns.TestKit.HideButtons then ns.TestKit.HideButtons() end
+			if KitRun() then KitRun():Buttons()
+			elseif ns.TestKit and ns.TestKit.HideButtons then ns.TestKit.HideButtons() end
 			Write(("Buffs on Top %s now"):format(want and "on" or "off"))
 			Wait(1.0)
 			return true
@@ -7164,12 +7323,12 @@ do
 		run = nil
 		Log(("selfpair: %s, %d lines in db.shoulderSelfPair"):format(why, #ns.db.shoulderSelfPair))
 		local took = type(ns.PadTestTime) == "function" and ns.PadTestTime(GetTime() - ended.began) or "?"
-		if ns.PadTestBoxClock then ns.PadTestBoxClock(function() return "took " .. took end) end
+		if not kitMode and ns.PadTestBoxClock then ns.PadTestBoxClock(function() return "took " .. took end) end
 		local good = why == "done"
 		if ns.PadTestBox then
-			ns.PadTestBox(("Self pair %s (%s)"):format(good and "DONE" or "stopped", why), "/reload, then say \"check log\".",
+			KitBox(("Self pair %s (%s)"):format(good and "DONE" or "stopped", why), "/reload, then say \"check log\".",
 				good and 0.3 or 1, good and 1 or 0.6, 0.3)
-			C_Timer.After(60, function() if not run and ns.PadTestBoxHide then ns.PadTestBoxHide() end end)
+			C_Timer.After(60, function() if not run and ns.PadTestBoxHide then KitBoxHide() end end)
 		else
 			ns.Print(("Self pair: done (%s). /reload, then tell Claude 'check log'"):format(why))
 		end
@@ -7190,7 +7349,8 @@ do
 			clicks = type(rest) == "string" and rest:lower():find("clicks") ~= nil,
 			quick = type(rest) == "string" and rest:lower():find("quick") ~= nil }
 		local timed = run
-		if ns.PadTestBoxClock and type(ns.TestKit) == "table" and ns.TestKit.Clock then
+		-- (In a kit run, the kit's own timers stay.)
+		if not KitRun() and ns.PadTestBoxClock and type(ns.TestKit) == "table" and ns.TestKit.Clock then
 			ns.PadTestBoxClock(function() return ns.TestKit.Clock(timed) end)
 		end
 		-- (The option off: your Target Self key targets you, the game's frame up.)
@@ -7228,12 +7388,14 @@ do
 	local MOST_LINES, MOST_PER_DUMP, MOST_DEPTH = 9000, 1800, 12
 	local run
 	local function Secret(v) return issecretvalue and issecretvalue(v) or false end
+	Running.selfdump = function() return run ~= nil end
 	local function Write(text)
+		ToKit(text)
 		local lines = ns.db.shoulderSelfDump
 		if Secret(text) then text = "(a line with a secret value in it)" end
 		if #lines < MOST_LINES then lines[#lines + 1] = ("%.2f %s"):format(GetTime() - run.began, text) end
 	end
-	local function Box(head, line) ns.PadTestBox(head, line, 1, 0.82, 0) end
+	local function Box(head, line) KitBox(head, line, 1, 0.82, 0) end
 	-- (Any value as text: a secret one says so, numbers to two places.)
 	local function V(v)
 		if Secret(v) then return "secret" end
@@ -7587,7 +7749,7 @@ do
 		run = nil
 	end
 	local function Shot(what)
-		ns.PadTestBoxHide()
+		KitBoxHide()
 		C_Timer.After(0.1, function()
 			local ok = pcall(function() Screenshot() end)
 			if run then Write(("screenshot %s at %s: %s"):format(what, date("%m%d%y_%H%M%S"), ok and "taken" or "failed")) end
@@ -7619,7 +7781,7 @@ do
 			h.shownAt = run.clock
 			Write(label .. " hover: " .. line)
 		end
-		ns.PadTestBox(run.hoverHead or "hover", line, 1, 0.82, 0)
+		KitBox(run.hoverHead or "hover", line, 1, 0.82, 0)
 	end
 	-- A hover step: one of its buffs a second, then the frame itself a second.
 	local function Hover(label, root, after)
@@ -7674,7 +7836,7 @@ do
 		if not ok and run then
 			Write("error: " .. V(err))
 			End("error")
-			ns.PadTestBox("Self frame parts stopped", "an error: say check log", 1, 0.3, 0.3)
+			KitBox("Self frame parts stopped", "an error: say check log", 1, 0.3, 0.3)
 		end
 	end
 	function Step()
@@ -7722,15 +7884,15 @@ do
 			end
 			Hover("ours in the fight", stand, function()
 				End("done")
-				ns.PadTestBox("Self frame parts done", "/reload, then say check log", 0.3, 1, 0.3)
-				C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
+				KitBox("Self frame parts done", "/reload, then say check log", 0.3, 1, 0.3)
+				C_Timer.After(15, function() if not run then KitBoxHide() end end)
 			end)
 		end
 	end
 	function ns.ShoulderSelfDump()
 		if run then
 			End("stopped")
-			ns.PadTestBoxHide()
+			KitBoxHide()
 			return ns.Print("shoulder selfdump: stopped")
 		end
 		if InCombatLockdown() then return ns.Print("shoulder selfdump: out of combat, please") end
@@ -7756,9 +7918,12 @@ local function Set(key, value)
 	ns.Print(("shoulder: %s %s; offset now %s"):format(key, tostring(value), Text(GetCVar(SHOULDER))))
 end
 
--- /cine debug shoulder <what>.
+-- /cine debug shoulder <what>: the kit test's steps call it (below); the
+-- Shoulder Cam sim (Tools/shoulder-sim/sim.lua) and ShoulderSelfFrontTest.lua's
+-- word too. Called from outside a kit run, a kit run's leftovers are let go.
 function ns.ShoulderTest(arg)
-	local what, rest = arg:match("^(%S+)%s*(.-)%s*$")
+	if not kitCalling then kitMode = nil end
+	local what, rest = (arg or ""):match("^(%S*)%s*(.-)%s*$")
 	rest = rest ~= "" and rest or nil
 	if what == "scan" then Scan()
 	elseif what == "frames" then Frames()
@@ -7818,6 +7983,301 @@ function ns.ShoulderTest(arg)
 		ns.Print("shoulder: scan, frames, watch, quiet, sweep offsets|zoom|ease|next|stop, try pitch|head|enemy|interact|walls|off, walls, forms, shift [n|move], cams, map still|talk|ramp|back|walk|enemy, zoomcurve, mounts, aimclick, drag, follow [trial], angles, padscan, prdcheck, calibrate, lock, selftarget, selfdodge, fakeself, fakeselftest, selfclicks, standin, selfframe, selfdump, selfwhere, partyself, durations, today, profiletest, " ..
 			"on, off, left, right, spot <percent>, strength <percent>, layout")
 	end
+end
+
+-- The kit test: /cine debug shoulder <word> [its words] -------------------------
+
+-- (The runs kept in this file's locals, for the steps' waits.)
+Running.sweep = function() return sweep ~= nil end
+Running.walls = function() return wallRun ~= nil end
+Running.forms = function() return formRun ~= nil end
+Running.shift = function() return shiftRun ~= nil end
+Running.cams = function() return camRun ~= nil end
+Running.calibrate = function() return ns.ShoulderCalibrateRunning and ns.ShoulderCalibrateRunning() or false end
+-- (A run that its word typed again doesn't stop: how it's stopped.)
+local KIT_STOPS = {
+	sweep = function() Sweep("stop") end,
+	cams = function() if camRun then CamEnd() end end,
+	calibrate = function() if ns.ShoulderCalibrateStop then ns.ShoulderCalibrateStop() end end,
+}
+-- (Settings the test runs change and put back themselves: saved in the
+-- kit's undo too, so a run cut off by a /reload still gets them back. Not
+-- for on, off, left, right, spot, strength: setting them is the point.)
+local KIT_KEEP = { "shoulderCam", "shoulderCamFakeSelf", "shoulderCamAlways", "shoulderCamSpot", "shoulderCamSide",
+	"shoulderCamTargetTurn", "shoulderCamTargetFollow" }
+local KIT_SETS = { on = true, off = true, left = true, right = true, spot = true, strength = true, layout = true,
+	watch = true, quiet = true, try = true }
+
+-- The words typed after "shoulder" (after a kit reload, or a step run by
+-- number, the step's own word).
+local function KitWords(r, word)
+	local words = ((r.arg or ""):gsub("%f[%w]full%f[%W]", "")):match("^%s*(.-)%s*$")
+	if not words:match("^%a") then return word end
+	return words
+end
+
+-- ns.ShoulderTest from the kit: its chat lines kept (why a run didn't start).
+local function KitDispatch(words)
+	local printed, base = {}, ns.Print
+	kitCalling = true
+	ns.Print = function(text, ...)
+		printed[#printed + 1] = Text(text)
+		return base(text, ...)
+	end
+	local ok, err = pcall(ns.ShoulderTest, words)
+	ns.Print, kitCalling = base, nil
+	if kitMode then kitMode.printed = printed end
+	return ok, err, printed
+end
+
+local function KitStart(r, word)
+	local words = KitWords(r, word)
+	kitMode = { run = r, word = word, words = words, seen = {}, verdicts = 0, printed = {} }
+	if not KIT_SETS[word] then
+		for _, key in ipairs(KIT_KEEP) do r:Set(key, ns.db[key]) end
+	end
+	r:Log("runs: /cine debug shoulder " .. words)
+	return words
+end
+
+local function KitSaid(r, printed)
+	for _, line in ipairs(printed or {}) do r:Log("said: " .. line) end
+	return printed and printed[#printed] or "nothing said"
+end
+
+-- Its run till it ends (or its last box comes), then a PASS if it judged
+-- nothing itself: its lines are in the log (/cine log shoulder) and its
+-- own ns.db list.
+local function KitWait(r, word)
+	local running = Running[word]
+	if not running then return end
+	r:WaitFor(nil, { check = function() return not running() or kitMode.boxDone end })
+	if kitMode.verdicts == 0 then r:Pass(word .. ": its run ended; its lines are in the log (/cine log shoulder)") end
+end
+
+-- One word's run: started, waited on, judged by its own lines.
+local function KitMode(r, word)
+	local words = KitStart(r, word)
+	local ok, err, printed = KitDispatch(words)
+	local last = KitSaid(r, printed)
+	if not ok then return r:Fail("it errored: " .. Text(err)) end
+	local running = Running[word]
+	if not running then return r:Pass(("done: %s"):format(last)) end
+	if not running() then
+		-- (A run that ended as it started, its last box up: "no frame of you".)
+		if not kitMode.boxDone then return r:Fail(("it didn't start: %s"):format(last)) end
+		if kitMode.verdicts == 0 then r:Pass(word .. ": its run ended as it started; its lines are in the log") end
+		return
+	end
+	KitWait(r, word)
+end
+
+-- sweep offsets|zoom|ease|calibrate: it says a line in /say, which the game
+-- takes from a click only: started by the Start button, and the Say it
+-- again button when a bubble runs out (was "sweep next").
+local function KitSweep(r)
+	local words = KitStart(r, "sweep")
+	local what = words:match("^sweep%s+(%S+)")
+	if not SWEEPS[what or ""] then
+		return r:Fail("which sweep? /cine debug shoulder sweep offsets, zoom, ease or calibrate")
+	end
+	local printed
+	r:Click(("Click Start: it says a line in /say and runs the %s sweep while the bubble's up. Then stand still and leave the camera alone.")
+		:format(what), function() printed = select(3, KitDispatch(words)) end, "Start")
+	local last = KitSaid(r, printed)
+	if not sweep then return r:Fail(("it didn't start: %s"):format(last)) end
+	while sweep do
+		if sweep.paused then
+			r:Click("The bubble's gone: click Say it again to go on (stand still, leave the camera alone).",
+				function() Sweep("next") end, "Say it again")
+		else
+			r:Sleep(0.2)
+		end
+	end
+	if kitMode.verdicts == 0 then r:Pass(("the %s sweep ended: its readings are in the log"):format(what)) end
+end
+
+-- calibrate: the player copy (Camera/ShoulderCalibrate.lua) from its
+-- button, a click (it talks); what it saved judged.
+local function KitCalibrate(r)
+	KitStart(r, "calibrate")
+	local why = ns.ShoulderCalibrateCantStart and ns.ShoulderCalibrateCantStart()
+	if why then return r:Fail("it can't start: " .. Text(why)) end
+	if not ns.ShoulderCalibrateStart then return r:Fail("no Calibrate run on this copy") end
+	local key = ns.ShoulderModelKey and ns.ShoulderModelKey() or "?"
+	local was = ns.db.shoulderCalibrations and ns.db.shoulderCalibrations[key]
+	was = was and was.when
+	local ok, err = r:Click("Click Calibrate: it says lines in /say. Then stand still for about 10 s and leave the camera alone.",
+		function() ns.ShoulderCalibrateStart() end, "Calibrate")
+	if not ok then return r:Fail("it didn't start: " .. Text(err)) end
+	r:Sleep(0.5)
+	if not Running.calibrate() then return r:Fail("the run didn't start (/cine log shoulder)") end
+	r:WaitFor(nil, { check = function() return not Running.calibrate() end })
+	local c = ns.db.shoulderCalibrations and ns.db.shoulderCalibrations[key]
+	if not c then return r:Fail("nothing saved for " .. Text(key) .. " (stopped? /cine log shoulder)") end
+	if was and c.when == was then r:Log("(saved in the same minute as the one before: can't tell it's new)") end
+	r:Log(("result: %s = %.2f, spread %.3f, %d readings, zoom %s"):format(key, c.factor or 0, c.spread or 0,
+		c.readings or 0, Text(c.zoom)))
+	r:Verdict(c.good == true, ("readings agree (spread %.3f, good under %.2f)"):format(c.spread or 0, CALIBRATE_SPREAD))
+end
+
+-- No word: what the Shoulder Cam's doing, and the words.
+local function KitHelp(r)
+	local d = ns.GetShoulderCamDebug and ns.GetShoulderCamDebug() or {}
+	r:Fields("Shoulder Cam", {
+		setting = function() return d.setting end, applied = function() return d.applied end,
+		side = function() return d.side end, spot = function() return d.spot end, paused = function() return d.paused end,
+		offset = function() return GetCVar(SHOULDER) end, centered = function() return GetCVar(CENTERED) end,
+		follow = function() return d.follow end, model = function() return d.model end, size = function() return d.scale end,
+		zoom = function() return Zoom() end })
+	kitMode = { run = r, word = "help", words = "", seen = {}, verdicts = 0, printed = {} }
+	local _, _, printed = KitDispatch("")
+	KitSaid(r, printed)
+	r:Pass("which run: /cine debug shoulder <word>, the words above")
+end
+
+local KIT_NEEDS = "what the word's run says: most want the Shoulder Cam on, out of a fight, on foot (its box says)"
+local kitDef = ns.TestKit and ns.TestKit.Define({
+	name = "shoulder",
+	key = "shoulderTest",
+	title = "Shoulder Cam tests",
+	about = "the Shoulder Cam's runs, one per word: /cine debug shoulder scan, sweep offsets, selfframe... (its own lines in /cine log shoulder)",
+	needs = KIT_NEEDS,
+	settings = KIT_KEEP,
+	cvars = { SHOULDER, CENTERED, REDUCE, "cameraFov", "chatBubbles" },
+	context = function()
+		local d = ns.GetShoulderCamDebug and ns.GetShoulderCamDebug() or {}
+		return ("shoulder: %s | setting %s, applied %s, side %s, spot %s, follow %s, zoom %.1f"):format(Who(),
+			Text(d.setting), Text(d.applied), Text(d.side), Text(d.spot), Text(d.follow), tonumber(Zoom()) or 0)
+	end,
+	-- Only the step of the word typed (after a reload or by number: those steps).
+	setup = function(run)
+		local word = ((run.arg or ""):gsub("%f[%w]full%f[%W]", "")):match("^%s*(%a+)")
+		local steps = run.def.steps
+		local number
+		if word then
+			number = run.def.stepOf[word] or run.def.stepOf.other
+		elseif not (run.arg or ""):find("%d") then
+			number = 1
+		end
+		if number then run.steps = { { step = steps[number], number = number } } end
+	end,
+	-- Stop, Skip step or the word typed again: a run still going stopped,
+	-- its own put-back done (the kit's box stays; its late boxes dropped).
+	finish = function()
+		local m = kitMode
+		if not m or m.boxDone then return end
+		local running = Running[m.word]
+		if not (running and running()) then return end
+		local ok, err = pcall(KIT_STOPS[m.word] or function() KitDispatch(m.words) end)
+		if not ok then ns.Log("shoulder", "kit stop failed: " .. Text(err)) end
+	end,
+	putBack = function()
+		if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
+		return "the Shoulder Cam applied again"
+	end,
+	steps = {
+		{ key = "help", title = "the Shoulder Cam now, and the words", handsOff = true, run = KitHelp },
+		{ key = "scan", title = "every camera setting, its default, who you are", handsOff = true,
+			run = function(r) KitMode(r, "scan") end },
+		{ key = "frames", title = "where the frames that follow you are anchored", handsOff = true,
+			run = function(r) KitMode(r, "frames") end },
+		{ key = "watch", title = "camera setting changes watched (on or off; stays over a reload)", handsOff = true,
+			run = function(r) KitMode(r, "watch") end },
+		{ key = "quiet", title = "the experimental warning's event kept from the game (on or off)", handsOff = true,
+			run = function(r) KitMode(r, "quiet") end },
+		{ key = "try", title = "one of the game's experimental camera settings on or off", handsOff = true,
+			run = function(r) KitMode(r, "try") end },
+		{ key = "padscan", title = "every gamepad, centering or following setting", handsOff = true,
+			run = function(r) KitMode(r, "padscan") end },
+		{ key = "swingsize", title = "the swing timer's sizes (also: sizes)", handsOff = true,
+			run = function(r) KitMode(r, "swingsize") end },
+		{ key = "on", title = "the Shoulder Cam on", handsOff = true, run = function(r) KitMode(r, "on") end },
+		{ key = "off", title = "the Shoulder Cam off", handsOff = true, run = function(r) KitMode(r, "off") end },
+		{ key = "left", title = "over the left shoulder", handsOff = true, run = function(r) KitMode(r, "left") end },
+		{ key = "right", title = "over the right shoulder", handsOff = true, run = function(r) KitMode(r, "right") end },
+		{ key = "spot", title = "Spot on screen, spot <percent>", handsOff = true, run = function(r) KitMode(r, "spot") end },
+		{ key = "strength", title = "Frames follow strength, strength <percent>", handsOff = true,
+			run = function(r) KitMode(r, "strength") end },
+		{ key = "layout", title = "the Shoulder Cam layout made again and switched to", handsOff = true,
+			run = function(r) KitMode(r, "layout") end },
+		{ key = "sweep", title = "where you really are on screen, read off your chat bubble", run = KitSweep },
+		{ key = "calibrate", title = "your model's size factor, the player copy's Calibrate run", run = KitCalibrate },
+		{ key = "cams", title = "every camera setting and each ActionCam word's changes", handsOff = true,
+			run = function(r) KitMode(r, "cams") end },
+		{ key = "prdcheck", title = "the personal resource display under you at each zoom", handsOff = true,
+			run = function(r) KitMode(r, "prdcheck") end },
+		{ key = "walls", title = "two timed doorway walks, as is and with the wall setting",
+			say = "Walk where the box says (two timed walks).", run = function(r) KitMode(r, "walls") end },
+		{ key = "forms", title = "the view's bump as you shift form",
+			say = "Shift in and out of your form when the box says.", run = function(r) KitMode(r, "forms") end },
+		{ key = "shift", title = "one shift timing measured (shift [n|move])",
+			say = "Shift into your form and back out when the box says.", run = function(r) KitMode(r, "shift") end },
+		{ key = "map", title = "what a camera setting does (map still|talk|ramp|back|walk|enemy|soft|switch)",
+			say = "Do what the box says (record your screen).", run = function(r) KitMode(r, "map") end },
+		{ key = "zoomcurve", title = "zooming with the Shoulder Cam, step by step",
+			say = "Record your screen; do what the box says.", run = function(r) KitMode(r, "zoomcurve") end },
+		{ key = "mounts", title = "how much a mount scales the offset",
+			say = "Mount and dismount when the box says.", run = function(r) KitMode(r, "mounts") end },
+		{ key = "aimclick", title = "how far Turn to your target turns the camera",
+			say = "Click the dummy when the box says.", run = function(r) KitMode(r, "aimclick") end },
+		{ key = "drag", title = "your camera turns, seen by an addon",
+			say = "Drag the camera when the box says.", run = function(r) KitMode(r, "drag") end },
+		{ key = "follow", title = "Frames follow the turn (follow [trial])",
+			say = "Do what the box says (record your screen).", run = function(r) KitMode(r, "follow") end },
+		{ key = "lock", title = "which unit frames lock in fights",
+			say = "Fight the training dummy when the box says.", run = function(r) KitMode(r, "lock") end },
+		{ key = "angles", title = "how far the turn toward your target goes",
+			say = "Click the dummy when the box says.", run = function(r) KitMode(r, "angles") end },
+		{ key = "selftarget", title = "why the camera goes to the middle with yourself targeted",
+			say = "Target yourself and clear it when the box says.", run = function(r) KitMode(r, "selftarget") end },
+		{ key = "selfdodge", title = "the settings selftarget didn't try",
+			say = "Target yourself and clear it when the box says.", run = function(r) KitMode(r, "selfdodge") end },
+		{ key = "durations", title = "the stand-in's buff and debuff timers, out of and in a fight",
+			say = "Do what the box says (a fight at the end).", run = function(r) KitMode(r, "durations") end },
+		{ key = "partyself", title = "selecting yourself in the party and raid frames",
+			say = "Click in the party frames when the box says (a fight at the end).",
+			run = function(r) KitMode(r, "partyself") end },
+		{ key = "selfwhere", title = "Keep the shoulder when selecting yourself, turned on with no reload (selfwhere [fight])",
+			say = "Click your frame when the box says.", run = function(r) KitMode(r, "selfwhere") end },
+		{ key = "selfframe", title = "the stand-in target frame of you",
+			say = "Select yourself when the box says (a fight at the end).", run = function(r) KitMode(r, "selfframe") end },
+		{ key = "standin", title = "the game's target frame template showing you",
+			say = "Do what the box says.", run = function(r) KitMode(r, "standin") end },
+		{ key = "selfclicks", title = "clicks on your player frame in CineMode",
+			say = "Click your player frame when the box says.", run = function(r)
+				r.cineAllowed = true -- (it turns CineMode on itself, and back)
+				KitMode(r, "selfclicks")
+			end },
+		{ key = "fakeselftest", title = "Keep the shoulder when selecting yourself: keys, frame, menu, off",
+			say = "Press Target Self or click your frame when the box says.", run = function(r) KitMode(r, "fakeselftest") end },
+		{ key = "fakeself", title = "selecting yourself clearing your target instead",
+			say = "Press Target Self or click your frame when the box says.", run = function(r) KitMode(r, "fakeself") end },
+		{ key = "today", title = "the Shoulder Cam changes of 2026-11-15 (today [part])",
+			say = "Outdoors in a town, on foot: do what the box says.", run = function(r) KitMode(r, "today") end },
+		{ key = "profiletest", title = "the Shoulder Cam welcome level",
+			say = "Outdoors, on foot, near something to fight: do what the box says.",
+			run = function(r) KitMode(r, "profiletest") end },
+		{ key = "selfpair", title = "the stand-in and the game's target frame of you side by side (selfpair [ontop] [clicks] [quick])",
+			say = "Select yourself when the box says.", run = function(r) KitMode(r, "selfpair") end },
+		{ key = "selfdump", title = "every part of the game's target frame of you, and of ours",
+			say = "Select yourself when the box says (a fight at the end).", run = function(r) KitMode(r, "selfdump") end },
+		-- (A word another file adds to ns.ShoulderTest, ShoulderSelfFrontTest.lua's
+		-- selffront: its own run and box, not followed here.)
+		{ key = "other", title = "a word another file adds (selffront)", handsOff = true, run = function(r)
+			local words = KitStart(r, "other")
+			local ok, err, printed = KitDispatch(words)
+			local last = KitSaid(r, printed)
+			if not ok then return r:Fail("it errored: " .. Text(err)) end
+			if last:find("^shoulder: scan, frames") then return r:Fail("not a word it knows: " .. words) end
+			r:Pass(("handed to its own run (its own box): %s"):format(last))
+		end },
+	},
+})
+if kitDef then
+	kitDef.stepOf = {}
+	for i, step in ipairs(kitDef.steps) do kitDef.stepOf[step.key] = i end
+	kitDef.stepOf.sizes = kitDef.stepOf.swingsize
 end
 
 -- Ghost Wolf's size, measured: the player copy's Calibrate run (Camera/

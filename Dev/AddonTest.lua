@@ -7,21 +7,26 @@
 -- as it was and reloads. While solo is on, each login says so on screen and
 -- names any other addon that still loaded.
 --
--- /cine debug addontest <Addon> [quick|full]: one run that tests itself,
+-- /cine debug addontest <Addon> [quick|full]: a kit test (Dev/TestKit.lua),
 -- logged into CinematicDB.addonTestLog (/reload, then "check log"). CineMode
--- off for the run, back as it was at the end (3 seconds to settle first, so
--- frames fading in as CineMode goes off count as already up).
---   1 target: you target anything (frames that only show with a target);
---   2 fight: you fight something, a dummy will do; it goes on once the
---     fight ends (quick skips 1 and 2). A step that showed no new kind of
+-- off for the run (the kit's), back as it was at the end. Steps:
+--   1 start: 3 seconds to settle (frames fading in as CineMode goes off
+--     count as already up), its frames looked at, a screenshot; hands off;
+--   2 target: you target anything (frames that only show with a target);
+--   3 fight: you fight something, a dummy will do; it goes on once the
+--     fight ends (quick skips 2 and 3). A step that showed no new kind of
 --     frame is skipped the next time, on the same version of the addon
 --     (CinematicDB.addonTestSteps); full asks both again;
---   3 rows: hands off. Each row the addon's frames fade with (its own rows on
+--   4 rows: hands off. Each row the addon's frames fade with (its own rows on
 --     the Addons page, and the game's rows its frames stand in for) is hidden
 --     by its key, then shown, then handed back. Per row: did every frame go to
 --     0 and stay there (an addon setting its alpha back fights our fade), did
 --     each come back, and did it stop taking the mouse while hidden (hover
---     would need ns.HOVER_BY_RECT). A screenshot of each hidden row.
+--     would need ns.HOVER_BY_RECT). A screenshot of each hidden row;
+--   5 verdicts: every frame covered, its parts loaded, ran alone.
+-- (The addon kit, Dev/AddonKitTest.lua, runs the same test inside its own
+-- kit run: ns.AddonTest(words) and ns.AddonTestRunning() stay for it, its
+-- verdicts as VERDICT lines in addonTestLog.)
 -- All along, every frame the addon made (named or not, told by the game's
 -- taint record: whose code made it) that draws something on screen is
 -- checked: faded by us (itself or a frame it sits in), left alone on
@@ -508,13 +513,26 @@ local function Log(text)
 	log[#log + 1] = ("%.2f %s %s"):format(GetTime(), run and run.stage or "-", text)
 end
 
+-- (A kit run, run.kit: its verdicts; the addon kit's run: VERDICT lines.)
 local function Verdict(name, ok, detail)
-	Log(("VERDICT %s: %s%s"):format(name, ok == nil and "CAN'T TELL" or (ok and "PASS" or "FAIL"),
-		detail and (" (" .. detail .. ")") or ""))
+	local kit = run and run.kit
+	if kit then
+		if ok == nil then kit:Skip(("%s: can't tell%s"):format(name, detail and (" (" .. detail .. ")") or ""))
+		else kit:Verdict(ok, name .. (detail and (" (" .. detail .. ")") or "")) end
+	else
+		Log(("VERDICT %s: %s%s"):format(name, ok == nil and "CAN'T TELL" or (ok and "PASS" or "FAIL"),
+			detail and (" (" .. detail .. ")") or ""))
+	end
 	if run then
 		local kind = ok == nil and "unclear" or (ok and "pass" or "fail")
 		run.tally[kind] = run.tally[kind] + 1
 	end
+end
+
+-- What the box says: the kit's box (hands off) on a kit run, else the old prompt.
+local function Prompt(text, seconds)
+	local kit = run and run.kit
+	if kit then kit:Prompt(text, nil, seconds, nil, true) else ns.TestPrompt(text, seconds) end
 end
 
 local function Shot(what)
@@ -837,7 +855,8 @@ local function TestRow(index)
 	if not run then return end
 	local item = run.rows[index]
 	if not item then
-		Finish(true)
+		-- (A kit run: its rows step goes on to the verdicts.)
+		if run.kit then run.rowsDone = true else Finish(true) end
 		return
 	end
 	run.stage = "row " .. item.key
@@ -848,7 +867,7 @@ local function TestRow(index)
 		C_Timer.After(0.2, function() TestRow(index + 1) end)
 		return
 	end
-	ns.TestPrompt(("Addon test: row %d/%d, %s (hands off)"):format(index, #run.rows, label), SETTLE + HOLD + 4)
+	Prompt(("Addon test: row %d/%d, %s (hands off)"):format(index, #run.rows, label), SETTLE + HOLD + 4)
 	wipe(before)
 	for _, entry in ipairs(entries) do before[entry] = Read(entry) end
 	Force(item.key, "hide")
@@ -944,7 +963,7 @@ local function WaitForMade(missing, untaken)
 			Log(("waiting for %d of its frames (up to %ds): %d not made yet, %d not taken over by us yet: %s%s"):format(
 				#waiting, MADE_WAIT, #missing, #untaken,
 				table.concat(waiting, ", ", 1, math.min(#waiting, 4)), #waiting > 4 and ", ..." or ""))
-			ns.TestPrompt(("Addon test: waiting for %s to make its frames (hands off)"):format(run.target), MADE_WAIT + 2)
+			Prompt(("Addon test: waiting for %s to make its frames (hands off)"):format(run.target), MADE_WAIT + 2)
 		end
 		if GetTime() < run.madeWaitUntil then
 			C_Timer.After(0.5, StartRows)
@@ -1035,31 +1054,40 @@ events:SetScript("OnEvent", function(_, event)
 	end
 end)
 
-Finish = function(done)
+-- The ticker and events stopped, the fades at the player's speed again, and
+-- rows still forced by the test back to what they were.
+local function Cleanup()
 	if not run then return end
-	run.ticker:Cancel()
+	if run.ticker then run.ticker:Cancel() end
 	events:UnregisterAllEvents()
 	ns.testFadeTime = nil -- (before the rows go back: they fade at the player's own speed)
-	-- (Rows still forced by the test go back to what they were.)
 	for _, item in ipairs(run.forceBefore and run.rows or {}) do
 		if ns.db.frameForce[item.key] ~= run.forceBefore[item.key] then Force(item.key, run.forceBefore[item.key]) end
 	end
-	if done then
-		Inventory()
-		ns.AddonTestCoverAgain(run.frames, ManagedBy())
-		local open, covered = {}, 0
-		for _, seen in pairs(run.frames) do
-			if seen.cover then covered = covered + 1 else open[#open + 1] = seen.line end
-		end
-		table.sort(open)
-		Verdict("every frame on screen covered", #open == 0,
-			("%d covered, %d NOT COVERED"):format(covered, #open))
-		for _, line in ipairs(open) do Log("  NOT COVERED " .. line) end
-		Verdict("its parts loaded", #run.unloaded == 0, #run.unloaded > 0
-			and ("not loaded, their rows untested: " .. table.concat(run.unloaded, ", ")) or nil)
-		Verdict("ran alone", #run.others == 0, #run.others > 0 and ("also loaded: " .. table.concat(run.others, ", ")) or nil)
-		Log(("totals: %d pass, %d fail, %d can't tell"):format(run.tally.pass, run.tally.fail, run.tally.unclear))
+end
+
+-- The end's verdicts: every frame on screen covered, its parts, alone.
+local function FinalVerdicts()
+	Inventory()
+	ns.AddonTestCoverAgain(run.frames, ManagedBy())
+	local open, covered = {}, 0
+	for _, seen in pairs(run.frames) do
+		if seen.cover then covered = covered + 1 else open[#open + 1] = seen.line end
 	end
+	table.sort(open)
+	Verdict("every frame on screen covered", #open == 0,
+		("%d covered, %d NOT COVERED"):format(covered, #open))
+	for _, line in ipairs(open) do Log("  NOT COVERED " .. line) end
+	Verdict("its parts loaded", #run.unloaded == 0, #run.unloaded > 0
+		and ("not loaded, their rows untested: " .. table.concat(run.unloaded, ", ")) or nil)
+	Verdict("ran alone", #run.others == 0, #run.others > 0 and ("also loaded: " .. table.concat(run.others, ", ")) or nil)
+	Log(("totals: %d pass, %d fail, %d can't tell"):format(run.tally.pass, run.tally.fail, run.tally.unclear))
+end
+
+Finish = function(done)
+	if not run then return end
+	Cleanup()
+	if done then FinalVerdicts() end
 	local cineWasOn, tally = run.cineWasOn, run.tally
 	run = nil
 	SetCine(cineWasOn)
@@ -1070,27 +1098,24 @@ end
 -- Whether an addon test is running (the addon kit's test waits for it to end).
 function ns.AddonTestRunning() return run ~= nil end
 
-function ns.AddonTest(words)
-	if run then
-		Finish(false)
-		return
-	end
-	local typed, mode = words:match("^(%S+)%s*(%S*)")
+-- The run set up for <Addon> [quick|full]: its state, the start lines, its
+-- frames watched every 2 seconds. kit: the kit run it's a step of (nil: the
+-- addon kit's call, ns.AddonTest). False and why when it can't start.
+local function Begin(words, kit)
+	local typed, mode = (words or ""):match("^(%S+)%s*(%S*)")
 	local target = typed and Resolve(typed)
 	if not target then
-		ns.Print("addontest: /cine debug addontest <Addon> [quick|full] (its folder name: " .. tostring(typed) .. " isn't installed)")
-		return
+		return false, ("/cine debug addontest <Addon> [quick|full] (its folder name: %s isn't installed)"):format(tostring(typed))
 	end
 	if not IsLoaded(target) then
-		ns.Print("addontest: " .. target .. " isn't loaded. Turn it on (or /cine debug solo " .. target .. ") first.")
-		return
+		return false, target .. " isn't loaded. Turn it on (or /cine debug solo " .. target .. ") first."
 	end
-	CinematicDB.addonTestLog = {}
+	if not kit then CinematicDB.addonTestLog = {} end -- (a kit run's log is the kit's: the same list)
 	local solo = CinematicDB.soloAddons
 	run = {
 		target = target, quick = mode == "quick", frames = {}, tally = { pass = 0, fail = 0, unclear = 0 },
 		cineWasOn = ns.IsCineModeOn and ns.IsCineModeOn() or false, stage = "start",
-		kinds = {}, ran = {},
+		kinds = {}, ran = {}, kit = kit,
 	}
 	run.others = Others(type(solo) == "table" and solo.keep or { addonName, target })
 	-- (Its own parts and what it needs count as alone without solo too.)
@@ -1147,10 +1172,25 @@ function ns.AddonTest(words)
 	else
 		Log("ready: no recipe for " .. target .. " (/addon-support writes one)")
 	end
-	SetCine(false)
+	if not kit then SetCine(false) end -- (a kit run: the kit keeps it off)
 	-- (Its frames as they come and go, every 2 seconds.)
 	run.ticker = C_Timer.NewTicker(2, Inventory)
 	Inventory()
+	return true
+end
+
+-- The addon kit's call (Dev/AddonKitTest.lua): the whole test as one run of
+-- its own, its verdicts as VERDICT lines. Called again while it runs: stops.
+function ns.AddonTest(words)
+	if run then
+		Finish(false)
+		return
+	end
+	local ok, why = Begin(words)
+	if not ok then
+		ns.Print("addontest: " .. why)
+		return
+	end
 	ns.TestPrompt("Addon test: getting ready (hands off)", 5)
 	C_Timer.After(3, function()
 		if not run then return end
@@ -1159,3 +1199,88 @@ function ns.AddonTest(words)
 		Step(1)
 	end)
 end
+
+-- (Kit steps: no run, step 1's setup didn't start it.)
+local function NoRun(r)
+	if run then return false end
+	r:Skip("no addon test going: the setup couldn't start it (see its line)")
+	return true
+end
+
+ns.TestKit.Define({
+	name = "addontest",
+	key = "addonTest",
+	title = "Addon test",
+	about = "our support for an addon: every row hidden and shown, every frame of it on screen covered (<Addon> [quick|full])",
+	needs = "The addon loaded (alone: /cine debug solo <Addon>); a target and a fight unless quick",
+	files = { "AddonSupport.lua", "Frames.lua", "Support/" },
+	setup = function(r)
+		local ok, why = Begin(r.arg, r)
+		if not ok then r:Fail(why) end
+	end,
+	finish = function()
+		Cleanup()
+		run = nil
+	end,
+	steps = {
+		{ key = "start", title = "getting ready: its frames looked at", seconds = 4, handsOff = true, run = function(r)
+			if NoRun(r) then return end
+			r:Sleep(3)
+			Inventory()
+			Shot("start")
+		end },
+		{ key = "target", title = "you target anything", run = function(r)
+			if NoRun(r) then return end
+			if run.quick then return r:Skip("quick: no target step") end
+			if run.skips.target then
+				return r:Skip(("the last run on %s %s showed no new frame in it (full asks it again)"):format(run.target,
+					run.version))
+			end
+			run.stage = "target"
+			r:WaitFor("Target anything (an NPC, a player, yourself).", { events = { "PLAYER_TARGET_CHANGED" },
+				filter = function() return UnitExists("target") end })
+			run.ran.target = true
+			Log("target: " .. tostring(UnitName("target")))
+			r:Sleep(1.5)
+			Inventory()
+			Shot("target")
+		end },
+		{ key = "fight", title = "you fight something", run = function(r)
+			if NoRun(r) then return end
+			if run.quick then return r:Skip("quick: no fight step") end
+			if run.skips.fight then
+				return r:Skip(("the last run on %s %s showed no new frame in it (full asks it again)"):format(run.target,
+					run.version))
+			end
+			run.stage = "fight"
+			if not InCombatLockdown() then
+				r:WaitFor("Fight something (a target dummy works). The test goes on by itself when the fight ends.",
+					{ events = { "PLAYER_REGEN_DISABLED" } })
+			end
+			run.fought = true
+			Log("fight started")
+			r:Sleep(2)
+			Shot("fight")
+			if InCombatLockdown() then
+				r:WaitFor("Fight on: the test goes on by itself when the fight ends.",
+					{ check = function() return not InCombatLockdown() end })
+			end
+			run.ran.fight = true
+			Log("fight over")
+			r:Sleep(1)
+		end },
+		{ key = "rows", title = "each row hidden, shown and handed back", run = function(r)
+			if NoRun(r) then return end
+			run.rowsDone = nil
+			StartRows()
+			r:WaitFor(("Hiding and showing %s's rows (hands off)."):format(run.target),
+				{ handsOff = true, check = function() return not run or run.rowsDone end })
+			if not run then return end
+			ns.testFadeTime = nil
+		end },
+		{ key = "verdicts", title = "every frame covered, its parts, alone", run = function(r)
+			if NoRun(r) then return end
+			FinalVerdicts()
+		end },
+	},
+})

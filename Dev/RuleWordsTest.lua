@@ -1,8 +1,11 @@
 -- /cine debug rulewords: one run on the Show in rule words for travel and you
 -- (moving, autorun, rpwalk, swimming, flying, gliding, afk, outdoors,
--- resting, stealthed, sitting, interacting). Steps on screen, each waiting as long as
--- it takes; the Skip step button ("/cine debug rulewords skip") passes a step you can't do, the
--- command alone again stops the run.
+-- resting, stealthed, sitting, interacting). A kit test (Dev/TestKit.lua):
+-- steps on screen, each waiting as long as it takes; the kit's Skip step
+-- button passes a step you can't do, Stop (or the command again) stops it.
+-- Words: "minimap" runs Part A without the city (steps 1-4 and 8), "glide"
+-- (retail) the Gliding button read off the editor's pieces, then a glide;
+-- the steps not in it leave themselves out.
 --   Part A, the player's case: the Minimap row's rule set to "not combat and
 --   not autorun", and the Minimap page's own ways up (Keep open, the Reveal
 --   boxes, quest givers, Questie, pings: MINIMAP_EXTRAS) off for the run, so
@@ -24,8 +27,16 @@
 -- IsIndoors, UnitOnTaxi, the glide, our moving / auto-run / walk follow, keys
 -- held, the last emote, NPC windows shown, UnitExists("npc"); "secret" when
 -- the game hides one), the editor's dots and the minimap's opacity. A RESULT
--- line per check, screenshots paced 1.5 s apart. Into CinematicDB.ruleWordsLog.
--- Dev copy only (CinematicDev.toc).
+-- line per check (a PASS / FAIL verdict too), the kit's paced screenshots.
+-- Steps: 1 still, 2 autorun, 3 stop, 4 walk, 5 city, 6 autorun-city, 7
+-- stop-city, 8 fight (Part A), 9 editor, 10 moving, 11 autorun, 12 rpwalk,
+-- 13 swimming, 14 flying, 15 flightpath, (retail only: 16 glide-button, in
+-- the glide run only, 17 gliding,) then afk, outdoors, resting, stealthed,
+-- sit-emote, sit-key, npc-vendor, npc-mail, npc-quest (16-24 on Forever,
+-- 18-26 on retail; Tools/testscan.py lists them). The settings
+-- the run changes put back by the kit at the end, or at the next login after
+-- a /reload mid-run. Into CinematicDB.ruleWordsLog. Dev copy only
+-- (CinematicDev.toc).
 local _, ns = ...
 
 local RULE = "not combat and not autorun"
@@ -38,7 +49,6 @@ local DOT_LAG = 1.0 -- seconds the editor's dot may take (it refreshes every hal
 local QUICK = 0.5 -- seconds: the most auto-run may take to start the minimap's fade
 local STILL = 4 -- seconds standing still / walking by hand
 local MOVED = 0.05 -- opacity: a change this big counts as a fade starting
-local SHOT_GAP = 1.5 -- seconds between screenshots (one file a second, see test-screenshot-pacing)
 
 -- The Minimap page's settings that bring the minimap up apart from its row
 -- (Keep open's tracking and prey, the Reveal boxes, pings): off in the run.
@@ -46,12 +56,11 @@ local MINIMAP_EXTRAS = { "minimapKeepOpen", "minimapRevealNodes", "minimapReveal
 	"minimapRevealIcons", "minimapQuestGivers", "minimapQuestie", "minimapNodesByCursor", "minimapRevealOnPing" }
 local HOLD = DOT_LAG + 0.2 -- seconds a word must stay on before the step asks for it off
 
-local run
+local run -- this run's: { r (the kit's), at, words, raw, dots, ... }
 local autoRunKeyAt = -math.huge -- (the auto-run key, from a hook made once)
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.ruleWordsLog
-	if log then log[#log + 1] = ("%.2f %s"):format(run and GetTime() - run.at or 0, text) end
+	if run and run.r then run.r:Log(("%.2f %s"):format(GetTime() - run.at, text)) end
 end
 
 local function Secret(value)
@@ -83,24 +92,24 @@ local function EditorOpen()
 	return editor ~= nil and editor:IsShown() and true or false
 end
 
+-- The kit's box (its Skip step and Stop buttons with it): what to do now.
 local function Prompt(text, sub)
-	ns.PadTestBox(text, sub or "", 1, 0.82, 0)
-	-- (Buttons for the typed commands: the test kit's row.)
-	if ns.TestKit and ns.TestKit.ShowButtons then
-		ns.TestKit.ShowButtons({ { label = "Skip step", fn = function() ns.RuleWordsTest("skip") end },
-			{ label = "Stop", fn = function() ns.RuleWordsTest() end } })
-	end
+	local r = run.r
+	r:Prompt(text, sub ~= "" and sub or nil)
 	Say("BOX " .. text .. (sub and sub ~= "" and (" / " .. sub) or ""))
 end
 
+-- A RESULT line, and the kit's verdict (ok nil: said only).
 local function Result(key, ok, text)
 	local mark = ok == nil and "" or ok and "PASS " or "FAIL "
 	run.results[#run.results + 1] = mark .. key .. ": " .. text
 	Say("RESULT " .. key .. ": " .. mark .. text)
+	if ok ~= nil then run.r:Verdict(ok and true or false, key .. ": " .. text) end
 end
 
+-- (Taken by the step's loop: the kit's paced shot.)
 local function Shot(label)
-	run.shots[#run.shots + 1] = { label = label, at = GetTime() + 1 }
+	run.shots[#run.shots + 1] = label
 end
 
 -- The minimap's opacity as you see it (nil: can't be read).
@@ -315,29 +324,19 @@ local function DotText(step)
 		want[2] and "on" or "off", got[2] and Fmt(got[2]) or "never")
 end
 
-local STEPS -- (built at the start: the client's)
-local Go
-
-local function NextStep()
-	run.index = run.index + 1
-	local step = STEPS[run.index]
-	if not step then return nil end
-	Go(step)
-	return step
-end
-
-Go = function(step)
+-- A step begun: its machine reset, its box up (the ticker runs it from here).
+local function Go(step)
 	run.step, run.stepAt = step, GetTime()
-	step.phase, step.t = 1, {}
+	step.phase, step.t, step.done, step.ok = 1, {}, nil, nil
+	step.editorSeen = nil
 	step.lagFrom = run.dotLags[step.word or ""] and #run.dotLags[step.word] + 1 or 1
-	Say(("--- step %d/%d %s (CineMode %s, settings %s, editor %s) ---"):format(run.index, #STEPS, step.key,
+	Say(("--- step %s (CineMode %s, settings %s, editor %s) ---"):format(step.key,
 		tostring(CineOn()), tostring(SettingsOpen()), tostring(EditorOpen())))
 	if step.start then step.start(step) end
-	local n = ("Rule words %d/%d: "):format(run.index, #STEPS)
 	if step.word then
-		Prompt(n .. step.onText, step.sub or "Or press Skip step")
+		Prompt(step.onText, step.sub or "Or press Skip step")
 	elseif step.prompt then
-		Prompt(n .. step.prompt, step.sub or "")
+		Prompt(step.prompt, step.sub or "")
 	end
 end
 
@@ -366,7 +365,7 @@ local function RunCycle(step, words, now)
 		elseif now - step.t.firstAt >= HOLD then
 			Shot(step.key .. ": " .. step.word .. (want and " on" or " off"))
 			step.phase = 2
-			Prompt(("Rule words %d/%d: "):format(run.index, #STEPS) .. step.offText, "")
+			Prompt(step.offText, "")
 		end
 	elseif step.phase == 2 then
 		if words[step.word] ~= want then
@@ -445,7 +444,7 @@ local function StopStep(tag)
 	}
 end
 
-local function BuildSteps(only)
+local function BuildSteps()
 	local steps = {}
 	local function Add(step) steps[#steps + 1] = step end
 	-- Part A
@@ -509,7 +508,7 @@ local function BuildSteps(only)
 						step.fade.doneAt and "gone" or "still up", step.fade.doneAt and Fmt(step.fade.doneAt - step.t.fightAt)
 						.. " in" or "", #secrets > 0 and table.concat(secrets, ", ") or "none"))
 					step.phase = 3
-					Prompt(("Rule words %d/%d: "):format(run.index, #STEPS) .. "End the fight", "Win it, or run off.")
+					Prompt("End the fight", "Win it, or run off.")
 				end
 			elseif not InCombatLockdown() then -- (not words.combat: the Calm Timer counts as combat there)
 				return true
@@ -564,7 +563,7 @@ local function BuildSteps(only)
 					hasGlide and "shown" or "not shown", ns.isRetail and "retail" or "Forever"))
 				Shot("editor: Travel line")
 				step.phase = 3
-				Prompt(("Rule words %d/%d: "):format(run.index, #STEPS) .. "Close the settings (their Close button)",
+				Prompt("Close the settings (their Close button)",
 					"The rule editor comes back by itself and stays up while you play. Don't click in it.")
 			end
 		end })
@@ -630,100 +629,55 @@ local function BuildSteps(only)
 	Add(Cycle("npc-mail", "interacting", "Open a mailbox", "Close it", { extra = NpcExtra, more = NpcMore() }))
 	Add(Cycle("npc-quest", "interacting", "Talk to a quest giver", "Close the window",
 		{ extra = NpcExtra, more = NpcMore() }))
-	-- Short runs: only what the full one left. "minimap": Part A without the
-	-- city. "glide" (retail): the Gliding button read off the editor's pieces
-	-- (no editor to open), then a glide.
-	local SHORT = { minimap = { still = true, autorun = true, stop = true, walk = true, fight = true },
-		glide = { ["glide-button"] = true, gliding = true } }
-	local keep = SHORT[only]
-	if not keep then return steps end
-	if only == "glide" then
-		table.insert(steps, 1, { key = "glide-button", part = "B", prompt = "Checking the editor's Gliding button",
-			run = function()
-				local found = false
-				for _, group in ipairs(ns.RulePieces()) do
-					for _, piece in ipairs(group[3]) do
-						if piece[1] == "gliding" then found = group[1] end
-					end
-				end
-				Result("gliding-button", (found ~= false) == (ns.isRetail and true or false), ("Gliding button %s on %s"):format(
-					found and ("on the " .. tostring(found) .. " line") or "not in the editor", ns.isRetail and "retail" or "Forever"))
-				return true
-			end })
+	-- The glide run's first (retail): the Gliding button read off the editor's
+	-- pieces (no editor to open). Left out of the full run (the editor step
+	-- checks the button there).
+	if ns.isRetail then
+		for i, step in ipairs(steps) do
+			if step.key == "gliding" then
+				table.insert(steps, i, { key = "glide-button", part = "B", prompt = "Checking the editor's Gliding button",
+					run = function()
+						local found = false
+						for _, group in ipairs(ns.RulePieces()) do
+							for _, piece in ipairs(group[3]) do
+								if piece[1] == "gliding" then found = group[1] end
+							end
+						end
+						Result("gliding-button", (found ~= false) == (ns.isRetail and true or false), ("Gliding button %s on %s"):format(
+							found and ("on the " .. tostring(found) .. " line") or "not in the editor", ns.isRetail and "retail" or "Forever"))
+						return true
+					end })
+				break
+			end
+		end
 	end
-	local short, part = {}, only == "minimap" and "A" or "B"
-	for _, step in ipairs(steps) do
-		if keep[step.key] and step.part == part then short[#short + 1] = step end
-	end
-	return short
+	return steps
 end
 
--- What a run changes, put back from CinematicDB.ruleWordsUndo (saved at its
--- start, so a /reload mid-run, which skips Finish, is put right at the next
--- login). Returns what it did, in words.
+-- Short runs: only what the full one left. "minimap": Part A without the
+-- city. "glide" (retail): the Gliding button, then a glide.
+local SHORT = { minimap = { part = "A", still = true, autorun = true, stop = true, walk = true, fight = true },
+	glide = { part = "B", ["glide-button"] = true, gliding = true } }
+local function Mode(r)
+	for word in tostring(r.arg or ""):gmatch("%a+") do
+		if SHORT[word:lower()] then return word:lower() end
+	end
+end
+local function Wanted(r, step)
+	local mode = Mode(r)
+	if not mode then return step.key ~= "glide-button" end
+	local keep = SHORT[mode]
+	return keep[step.key] and step.part == keep.part or false
+end
+
 local NIL = "<nil>" -- (a setting that wasn't set: SavedVariables keeps no nils in a table)
-function ns.RuleWordsPutBack()
-	local undo, db = CinematicDB and CinematicDB.ruleWordsUndo, ns.db
-	if not (undo and db) then return "nothing to put back" end
-	db.frameRules = db.frameRules or {}
-	local rule = undo.rule
-	if rule == NIL then rule = nil end
-	db.frameRules.minimap = rule
-	for _, key in ipairs(MINIMAP_EXTRAS) do
-		local value = undo.extras and undo.extras[key]
-		if value == NIL then value = nil end
-		db[key] = value
-	end
-	CinematicDB.ruleWordsUndo = nil
-	return ("Minimap rule put back (%s), Minimap page settings put back"):format(tostring(rule))
-end
--- The first run cut off by a /reload (2026-11-21, 07:58) saved no undo, and
--- the next run took its leftovers for yours: what your profile had at 07:47
--- (the minimap rule unset; Keep open and the Reveal boxes on; ping,
--- Questie and the cursor sweep unset, so on by default). /cine debug
--- rulewords restore puts these.
-local RESTORE_1121 = { rule = NIL, extras = { minimapKeepOpen = true, minimapRevealNodes = true,
-	minimapRevealTurnIns = true, minimapRevealAreas = true, minimapRevealIcons = true, minimapQuestGivers = true,
-	minimapQuestie = NIL, minimapNodesByCursor = NIL, minimapRevealOnPing = NIL } }
-function ns.RuleWordsAtLogin()
-	if CinematicDB and CinematicDB.ruleWordsUndo and ns.db then
-		local said = ns.RuleWordsPutBack()
-		local log = CinematicDB.ruleWordsLog
-		if log then log[#log + 1] = "login: the run was cut off (a /reload?): " .. said end
-		ns.Print("rule words test was cut off: " .. said)
-	end
-end
-do
-	local login = CreateFrame("Frame")
-	login:RegisterEvent("PLAYER_ENTERING_WORLD")
-	login:SetScript("OnEvent", function(self)
-		self:UnregisterAllEvents()
-		ns.RuleWordsAtLogin()
-	end)
-end
-
-local function Finish(done)
-	if ns.TestKit and ns.TestKit.HideButtons then ns.TestKit.HideButtons() end
-	if run.ticker then run.ticker:Cancel() end
-	if run.origOpen then ns.OpenRuleEditor = run.origOpen end
-	-- (The editor first: closing, it writes its text back to the row.)
-	run.target = nil
-	if EditorOpen() then _G.CinematicRuleEditor:Hide() end
-	Say("  " .. ns.RuleWordsPutBack())
-	SetCine(run.cineWas)
-	Say(done and "done" or "stopped early")
-	local lines = run.results
-	run = nil
-	ns.PadTestBox(done and "Rule words test DONE. /reload, then say \"check log\"." or "Rule words test stopped.",
-		table.concat(lines, "\n"), 1, 1, 1)
-	C_Timer.After(30, function() if not run then ns.PadTestBoxHide() end end)
-end
 
 local function Tick()
 	local now = GetTime()
 	local words = Watch(now)
 	-- (Part A wants CineMode on, Part B off: put back if it went.)
 	local step = run.step
+	if not step then return end
 	local wantCine = step.part == "A"
 	if CineOn() ~= wantCine and now - (run.cineSetAt or 0) > 1 then
 		run.cineSetAt = now
@@ -743,100 +697,55 @@ local function Tick()
 		if ok and editor then LetGo(editor, 0) end
 		Say("  rule editor opened again by the test" .. (ok and "" or (": error " .. tostring(err))))
 	end
-	-- Screenshots, paced.
-	local shot = run.shots[1]
-	if shot and now >= shot.at and now - run.shotAt >= SHOT_GAP then
-		table.remove(run.shots, 1)
-		run.shotAt = now
-		if _G.Screenshot then _G.Screenshot() end
-		Say("screenshot (" .. shot.label .. ")")
-	end
-	if run.skip then
-		run.skip = nil
-		if not run.finishing then
-			Result(step.key, nil, "not tested (skipped)")
-			if not NextStep() then run.finishing = true end
-		end
-		return
-	end
-	if run.finishing then
-		if #run.shots == 0 then Finish(true) end
-		return
-	end
+	if step.done then return end
 	local finished
 	if step.word then finished = RunCycle(step, words, now) else finished = step.run(step, words, now) end
-	if finished and not NextStep() then
-		run.finishing = true -- (the last screenshots first)
-	end
+	if finished then step.done = true end
 end
 
-function ns.RuleWordsTest(arg)
-	ns.debugNoCopyWindow = true
-	if arg == "skip" then
-		if run then run.skip = true else ns.Print("rule words test: not running") end
-		return
-	end
-	if arg == "restore" then
-		if run then ns.Print("rule words test: running, type it again to stop first") return end
-		CinematicDB.ruleWordsUndo = RESTORE_1121
-		ns.Print("rule words test: " .. ns.RuleWordsPutBack() .. " (as they were at 07:47)")
-		return
-	end
-	if run then
-		Say("stopped: command typed again")
-		Finish(false)
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("rule words test: not in a fight")
-		return
-	end
-	if arg == "glide" and not ns.isRetail then
-		ns.Print("rule words test: the glide run is for retail (skyriding)")
-		return
-	end
+-- The run's start (the setup): what it can't do said, the Minimap row's rule
+-- and the Minimap page's own ways up set for the run (the kit's undo), the
+-- editor's opener watched, CineMode on, and the 0.03 s watch.
+local cant
+local function Start(r)
+	cant = nil
+	if InCombatLockdown() then cant = "not in a fight: start it out of one" return end
+	if Mode(r) == "glide" and not ns.isRetail then cant = "the glide run is for retail (skyriding)" return end
 	if not (ns.RULE_WORDS and ns.RULE_WORDS.autorun and ns.RuleFactsFor) then
-		ns.Print("rule words test: this copy has no autorun rule word: put the new words in first")
+		cant = "this copy has no autorun rule word: put the new words in first"
 		return
 	end
 	if hooksecurefunc and _G.ToggleAutoRun and not ns.ruleWordsHooked then
 		ns.ruleWordsHooked = true
 		hooksecurefunc("ToggleAutoRun", function() autoRunKeyAt = GetTime() end)
 	end
-	CinematicDB.ruleWordsLog = {}
-	run = { at = GetTime(), results = {}, shots = {}, shotAt = -math.huge, index = 0,
-		words = {}, wordAt = {}, raw = {}, dots = {}, dotLags = {} }
+	run = { r = r, at = GetTime(), results = {}, shots = {}, words = {}, wordAt = {}, raw = {}, dots = {}, dotLags = {} }
 	Say(("start: %s (game %s), version %s, CineMode %s, settings %s"):format(ns.isRetail and "retail" or "Forever",
 		tostring((select(4, GetBuildInfo()))), tostring(ns.Version and ns.Version()), tostring(CineOn()),
 		tostring(SettingsOpen())))
-	run.cineWas = CineOn()
+	r:Keep("cineWas", CineOn())
 	local db = ns.db
-	-- (A run cut off before its end, with no login since: its settings back first.)
-	if CinematicDB.ruleWordsUndo then Say("  a cut-off run's settings first: " .. ns.RuleWordsPutBack()) end
 	local ruleWas = db.frameRules and db.frameRules.minimap
-	-- (What to put back, saved: a /reload mid-run puts it back at the next login.)
-	local undo = { rule = ruleWas == nil and NIL or ruleWas, extras = {}, profile = ns.ActiveProfile and ns.ActiveProfile() }
+	r:Keep("rule", ruleWas == nil and NIL or ruleWas)
 	db.frameRules = db.frameRules or {}
 	db.frameRules.minimap = RULE
 	Say(("  Minimap rule set to %q (was %s); fade out %s s, fade in %s s"):format(RULE, tostring(ruleWas),
 		tostring(db.fadeOutTime), tostring(db.fadeInTime)))
 	local was = {}
 	for _, key in ipairs(MINIMAP_EXTRAS) do
-		local value = db[key]
-		undo.extras[key] = value == nil and NIL or value
-		was[#was + 1] = key .. "=" .. tostring(value)
-		db[key] = false
+		was[#was + 1] = key .. "=" .. tostring(db[key])
+		r:Set(key, false)
 	end
-	CinematicDB.ruleWordsUndo = undo
 	Say("  Minimap page's own ways up turned off for the run (were " .. table.concat(was, ", ") .. ")")
 	-- (The Minimap row's editor target, kept from your click on its Edit.)
-	run.origOpen = ns.OpenRuleEditor
+	local origOpen = ns.OpenRuleEditor
+	run.origOpen = origOpen
 	ns.OpenRuleEditor = function(target, ...)
 		if run and type(target) == "table" and target.key == "minimap" and not run.target then
 			run.target = target
 			Say("  the Minimap row's editor kept for the run")
 		end
-		return run.origOpen(target, ...)
+		return origOpen(target, ...)
 	end
 	Watch(GetTime())
 	local first = {}
@@ -846,18 +755,83 @@ function ns.RuleWordsTest(arg)
 	for _, w in ipairs(NEW) do if run.words[w] then on[#on + 1] = w end end
 	for _, w in ipairs(CONTEXT) do if run.words[w] then on[#on + 1] = w end end
 	Say("  words on at start: " .. (#on > 0 and table.concat(on, ", ") or "none"))
-	STEPS = BuildSteps(arg)
-	Say("  run: " .. tostring(arg or "full") .. ", " .. #STEPS .. " steps")
+	local count = 0
+	for _, step in ipairs(r.def.steps) do if Wanted(r, step.machine) then count = count + 1 end end
+	Say("  run: " .. tostring(Mode(r) or "full") .. ", " .. count .. " steps")
 	run.cineSetAt = GetTime()
 	SetCine(true)
-	NextStep()
+	local mine = run
 	run.ticker = C_Timer.NewTicker(0.03, function()
-		if not run then return end
+		if run ~= mine then return end
 		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
-		end
+		if not ok then Say("error: " .. tostring(err)) end
 	end)
-	ns.TestPrompt("Rule words test: follow the box (type it again to stop)")
 end
+
+-- The end (before the kit's put back): the watch off, the editor's opener
+-- back, the editor closed (closing, it writes its text back to the row).
+local function Stop()
+	if not run then return end
+	if run.ticker then run.ticker:Cancel() end
+	if run.origOpen then ns.OpenRuleEditor = run.origOpen end
+	run.target = nil
+	if EditorOpen() then _G.CinematicRuleEditor:Hide() end
+	Say("RESULTS: " .. (#run.results > 0 and table.concat(run.results, " | ") or "none"))
+	run = nil
+end
+
+-- A kit step for one of the machine's steps: begun, then the step's box up
+-- till the ticker says it's done, its screenshots taken as they come.
+local function KitStep(step)
+	return { key = step.key, title = step.prompt or step.onText or step.key, machine = step, run = function(r)
+		if cant then
+			-- (Said once, as the first step's SKIP; the rest left out.)
+			if r.cantSaid then return r:Log("left out: " .. cant) end
+			r.cantSaid = true
+			return r:Skip(cant)
+		end
+		if not Wanted(r, step) then return r:Log("left out of this run (" .. tostring(Mode(r) or "full") .. ")") end
+		if not run then return r:Skip("the run didn't start") end
+		run.r = r
+		Go(step)
+		while true do
+			r:WaitFor(nil, { check = function() return step.done or #run.shots > 0 end })
+			while #run.shots > 0 do r:Shot(table.remove(run.shots, 1)) end
+			if step.done then break end
+		end
+	end }
+end
+
+local kitSteps = {}
+for i, step in ipairs(BuildSteps()) do kitSteps[i] = KitStep(step) end
+
+ns.TestKit.Define({
+	name = "rulewords",
+	key = "ruleWords",
+	title = "Rule words",
+	about = "the travel and you rule words, the minimap case and the editor's dots (minimap, glide: short runs)",
+	needs = "Out of a fight, near a city, deep water, a flying mount, a flight path, an inn, a vendor, a mailbox, a quest giver",
+	cineMode = true, -- (Part A runs in CineMode, Part B out of it: the test turns it on and off)
+	settings = MINIMAP_EXTRAS,
+	files = { "UI/RuleEditor.lua", "Frames.lua", "Core.lua" },
+	setup = Start,
+	finish = Stop,
+	putBack = function(extra)
+		extra = extra or {}
+		local said = {}
+		if extra.rule ~= nil then
+			local rule = extra.rule
+			if rule == NIL then rule = nil end
+			ns.db.frameRules = ns.db.frameRules or {}
+			ns.db.frameRules.minimap = rule
+			said[#said + 1] = ("Minimap rule put back (%s)"):format(tostring(rule))
+		end
+		local was = extra.cineWas
+		if was ~= nil and was ~= NIL then
+			SetCine(was)
+			said[#said + 1] = "CineMode " .. (was and "on" or "off") .. " as it was"
+		end
+		return #said > 0 and table.concat(said, ", ") or "nothing of its own to put back"
+	end,
+	steps = kitSteps,
+})

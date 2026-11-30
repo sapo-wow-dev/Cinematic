@@ -1,12 +1,16 @@
--- /cine debug previewmatch units [skip|stop]: the Preview Match test for the Unit
--- Frames page's preview (Tools/preview-match-plan.md, step 4). Do its
--- mock-ups look like the game's own player, target, focus, pet and target of
--- target frames (the target's and the focus's)?
--- One run, steps on screen, no time limit, CineMode off for the run, never
--- opens Settings: it makes the page's preview itself (ns.MakeUnitStylePreview)
--- in a strip at the screen's left.
+-- /cine debug unitmatch [nothemes]: the Preview Match test for the Unit
+-- Frames page's preview (Tools/preview-match-plan.md, step 4; it was
+-- "previewmatch units"). Do its mock-ups look like the game's own player,
+-- target, focus, pet and target of target frames (the target's and the focus's)?
+-- A kit test (Dev/TestKit.lua): no time limit, CineMode off for the run (the
+-- kit's), never opens Settings: it makes the page's preview itself
+-- (ns.MakeUnitStylePreview) in a strip at the screen's left. Its steps follow
+-- the run below (1 yours, 2 game, 3 themes, then 4 judge: each look's layout
+-- and the pairs compared as verdicts); run alone, step 2 or 3 goes without
+-- step 1's goals. Its own kit tests too: /cine debug unitmasks (the masks
+-- probe) and /cine debug unitauras (the buffs probe).
 --   1 in your look as it is (nothing changed), two goals, any order, each
---     kept once met (or "/cine debug previewmatch units skip"):
+--     kept once met (or the Go without button):
 --     FRAMES: a target, not yourself (on Forever your own target frame's
 --       places are secret, 2026-11-20), a focus, your pet out, the target
 --       and the focus each targeting someone (pull the focused mob: fighting
@@ -18,7 +22,8 @@
 --   3 every built-in theme on the real frames, out of a fight, one after
 --     another (a player as target and focus, your pet): each read, compared
 --     and shot; your theme put back ("units nothemes" goes without);
---   then your settings back (at the next login too if a reload cuts it short).
+--   then your settings back (at the next login too if a reload cuts it
+--   short: the kit's putBack, CinematicDB.previewMatchUnitsKept).
 -- Read, per frame: its parts (frame art, portrait, health and power bars,
 -- name, level), each placed and sized in widths of its health bar, the bars'
 -- fill art and color, the texts' font, size, justify and color. Each pair
@@ -48,7 +53,8 @@ local ROLES = { "art", "portrait", "health", "power", "power2", "name", "level",
 local PLACE_OFF, SIZE_OFF, SHAPE_OFF, FONT_OFF = 0.08, 0.2, 0.25, 0.25
 
 local K = ns.PreviewMatchKit
-local run -- { step, phase, reads, shots, events, cineWasOn }
+local run -- { step, phase, reads, shots, events }
+local kitRun -- (the kit's run going now: the log's main lines go on its log too)
 local Missing, Ready -- (step 1, below)
 
 local function Store()
@@ -65,6 +71,10 @@ end
 local function Log(text)
 	local store = Store()
 	store.lines = store.lines or {}
+	-- (Not the detail lines, a part's or a tree's: they stay in the store.)
+	if kitRun and ns.TestKit.Running() == kitRun and not text:find("^  ") and not text:find("^TREE") then
+		kitRun:Log(text)
+	end
 	if #store.lines >= MAX_LINES then return end
 	store.lines[#store.lines + 1] = ("%s %s %s"):format(date("%H:%M:%S"), run and run.phase or "-", text)
 end
@@ -501,13 +511,6 @@ local function PutBack()
 	if ns.RefreshUnitStyle then pcall(ns.RefreshUnitStyle) end
 	return true
 end
-local restore = CreateFrame("Frame")
-restore:RegisterEvent("PLAYER_LOGIN")
-restore:SetScript("OnEvent", function()
-	C_Timer.After(1.2, function()
-		if PutBack() then ns.Print("preview match: your Unit Frames Style setting and theme put back (a reload cut the test short).") end
-	end)
-end)
 
 -- The page's preview, in a strip at the screen's left, under the unit frames.
 local strip, preview
@@ -521,10 +524,16 @@ local function MakePreview()
 	preview:SetAllPoints()
 end
 
+-- (The kit's box off the screen for it: it sits over the top, where the
+-- unit frames are. Back once the step moves on: ShowBox.)
+local function ShowBox()
+	if ns.padTestBox and kitRun and ns.TestKit.Running() == kitRun then ns.padTestBox:Show() end
+end
 local function Shot(name)
-	pcall(ns.TestPrompt, " ", 0.05)
+	if ns.PadTestBoxHide then ns.PadTestBoxHide() end
 	local stamp = date("%m%d%y_%H%M%S")
-	Screenshot()
+	pcall(Screenshot)
+	C_Timer.After(0.3, ShowBox)
 	run.shots[#run.shots + 1] = { name = name, stamp = stamp, time = time() }
 	Log(("SHOT %s %s"):format(name, stamp))
 	return stamp
@@ -730,13 +739,12 @@ local function Finish()
 	else
 		PutBack()
 	end
-	K.SetCine(run.cineWasOn)
 	if strip then strip:Hide() end
 	local buffs = (run.auraDone == "skipped" and " Buffs skipped, not measured.")
 		or (run.auraDone == "unreadable" and " Buffs: their place unreadable, probed.") or ""
+	Log(("done: %d frames compared.%s"):format(#summary, buffs))
+	Log("preview match: " .. (#summary > 0 and table.concat(summary, ", ") or "nothing read"))
 	run = nil
-	ns.TestPrompt(("Preview match (unit frames) DONE: %d frames compared.%s /reload, then tell Claude 'check log'."):format(#summary, buffs), 30)
-	ns.Print("preview match: " .. (#summary > 0 and table.concat(summary, ", ") or "nothing read"))
 end
 
 -- Fights: the frames are read fine in one (their places aren't secret), but
@@ -765,7 +773,7 @@ local function WhenCalm(fn, why)
 	afterCalm = fn
 	calm:RegisterEvent("PLAYER_REGEN_ENABLED")
 	Log("in a fight: " .. why .. " once it ends")
-	ns.TestPrompt(("Preview match (unit frames): in a fight. %s: finish it, then stand still."):format(why), 600)
+	ns.TestPrompt(("In a fight. %s: finish it, then stand still."):format(why), 600)
 	return false
 end
 
@@ -974,7 +982,7 @@ Themes = function()
 	if not WhenCalm(Themes, "the themes go on") then return end
 	local missing = ThemeMissing()
 	if #missing > 0 then
-		local text = ("Preview match (unit frames) 3/3, themes: out of a fight, waiting for %s. Or type /cine debug previewmatch units skip")
+		local text = ("Themes: out of a fight, waiting for %s. Or click Go without.")
 			:format(table.concat(missing, ", "))
 		if text ~= run.themePrompted then
 			run.themePrompted = text
@@ -992,7 +1000,7 @@ Themes = function()
 		ThemesDone()
 		return
 	end
-	ns.TestPrompt(("Preview match (unit frames) 3/3, themes: hands off, %d of %d: %s."):format(at, #run.themes, ThemeName(key)), 3)
+	ns.TestPrompt(("Themes: hands off, %d of %d: %s."):format(at, #run.themes, ThemeName(key)), 3)
 	local db = K.DB()
 	db.ufStyle = true
 	local ok = ns.ApplyStyleTheme and ns.ApplyStyleTheme(key, true)
@@ -1025,7 +1033,7 @@ Second = function()
 	if not run then return end
 	run.step = 2 -- (step 1's checks stop: a fight's end brings this back)
 	if not WhenCalm(Second, "the game's look goes on and is read") then return end
-	ns.TestPrompt("Preview match (unit frames) 2/3: hands off, reading the game's look.", 3)
+	ns.TestPrompt("Hands off, reading the game's look.", 3)
 	K.DB().ufStyle = false
 	if ns.RefreshUnitStyle then pcall(ns.RefreshUnitStyle) end
 	C_Timer.After(SETTLE, function()
@@ -1060,7 +1068,7 @@ local function Prompt(frames)
 			and "BUFFS: after this fight, target anyone but you with a buff (a player near you): their place can't be read in a fight"
 			or "BUFFS: out of a fight, target anyone but you with a buff on their frame (a player near you)"
 	end
-	local text = ("Preview match (unit frames) 1/3: waiting for %s. Each is kept once met. Or type /cine debug previewmatch units skip")
+	local text = ("Waiting for %s. Each is kept once met. Or click Go without.")
 		:format(table.concat(parts, " | "))
 	if text ~= run.prompted then
 		run.prompted = text
@@ -1076,7 +1084,7 @@ Ready = function()
 	if not run.framesRead and (#frames == 0 or run.skipFrames) then
 		if #frames > 0 then Log("skipped waiting for: " .. table.concat(frames, ", ")) end
 		run.framesRead = "reading"
-		ns.TestPrompt("Preview match (unit frames) 1/3: hands off, reading your look.", 3)
+		ns.TestPrompt("Hands off, reading your look.", 3)
 		ReadPhase(run.first, run.first == "game", function()
 			run.framesRead = true
 			run.prompted = nil
@@ -1123,13 +1131,12 @@ local function Stop()
 	if not run then return end
 	run.events:UnregisterAllEvents()
 	PutBack()
-	K.SetCine(run.cineWasOn)
 	if strip then strip:Hide() end
+	Log("stopped: your settings back")
 	run = nil
-	ns.TestPrompt("Preview match (unit frames) stopped. Your settings are back.", 5)
 end
 
--- "/cine debug previewmatch units masks": when does a masked texture stop
+-- "/cine debug unitmasks": when does a masked texture stop
 -- drawing? In game 2026-11-20 every masked face and bar fill of the preview
 -- drew nothing once its layout pass ran (each frame moved twice, measured
 -- between, then the stage sized and scaled), while the game said each was
@@ -1227,99 +1234,75 @@ local function MaskProbe()
 	end)
 end
 
-function ns.PreviewMatchUnits(arg)
-	if arg == "masks" then
-		MaskProbe()
-		return
+-- /cine debug unitauras: the buffs probe on its own. Target anyone with a
+-- buff, out of a fight; a few seconds. (It waits for that target: run at
+-- once, it probed no target at all, 2026-11-21.)
+local function AurasProbe(r)
+	kitRun = r
+	Store().lines = {}
+	r:WaitFor("Target anyone but you who has a buff (a player near you), out of a fight.", { check = function()
+		return not InCombatLockdown() and UnitExists("target") and not UnitIsUnit("target", "player") and TargetHasAura()
+	end })
+	-- (A moment on: its buff buttons are drawn after the target changes.)
+	r:Sleep(0.5)
+	pcall(ProbeAuras)
+	-- (And a screenshot, the target frame's place in it logged in screen
+	-- pixels from the top-left: its buff icons found in the picture if
+	-- nothing above places them.)
+	local frame = _G.TargetFrame
+	local physW, physH = K.ScreenSize()
+	local scale = K.Num(K.Call(frame, "GetEffectiveScale"))
+	local l, b, w, h = K.Call(frame, "GetRect")
+	l, b, w, h = K.Num(l), K.Num(b), K.Num(w), K.Num(h)
+	local uiH = K.Num(K.Call(UIParent, "GetHeight"))
+	local uiScale = K.Num(K.Call(UIParent, "GetEffectiveScale"))
+	if l and scale and uiH and uiScale then
+		local px = physH / (uiH * uiScale)
+		Log(("AURAPROBE shot: screen %dx%d, target frame at %d,%d size %dx%d px (top-left)"):format(physW, physH,
+			K.Round(l * scale * px, 0), K.Round(physH - (b + h) * scale * px, 0), K.Round(w * scale * px, 0),
+			K.Round(h * scale * px, 0)))
 	end
-	if arg == "stop" then
-		Stop()
-		return
+	if ns.PadTestBoxHide then ns.PadTestBoxHide() end
+	r:Sleep(0.3)
+	local stamp = date("%m%d%y_%H%M%S")
+	pcall(Screenshot)
+	Log("AURAPROBE SHOT " .. stamp)
+	r:Sleep(1)
+	ShowBox()
+	local probed = 0
+	for _, line in ipairs(Store().lines or {}) do if line:find("AURAPROBE", 1, true) then probed = probed + 1 end end
+	r:Verdict(probed > 0, ("buffs probe: %d AURAPROBE lines in CinematicDB.previewMatch[\"%s-units\"], shot %s"):format(
+		probed, K.Client(), stamp))
+end
+
+-- Go without what the run waits for now (the Go without button): step 1's
+-- goals, or the themes left.
+local function GoWithout()
+	if run and run.step == 1 then
+		run.skipFrames, run.skipAura = true, true
+		Ready()
+	elseif run and run.step == 3 then
+		run.skipThemes = true
+		Themes()
 	end
-	-- (On its own: target anyone with a buff, out of a fight. A few seconds.)
-	-- (It waits for that target: run at once, it probed no target at all, 2026-11-21.)
-	if arg == "auras" then
-		Store().lines = {}
-		local token = {}
-		ns.previewMatchAuraProbe = token
-		-- (CineMode off for it: it hides the frames the shot is of. Back on after.)
-		local cineWasOn = ns.IsCineModeOn and ns.IsCineModeOn() and true or false
-		K.SetCine(false)
-		local said
-		local function Wait()
-			if ns.previewMatchAuraProbe ~= token then return end
-			local ready = not InCombatLockdown() and UnitExists("target") and not UnitIsUnit("target", "player")
-				and TargetHasAura()
-			if not ready then
-				local text = InCombatLockdown() and "Buffs probe: waiting for the fight to end."
-					or "Buffs probe: target anyone but you who has a buff (a player near you), out of a fight."
-				if text ~= said then
-					said = text
-					ns.TestPrompt(text, 600)
-				end
-				C_Timer.After(0.5, Wait)
-				return
-			end
-			-- (A moment on: its buff buttons are drawn after the target changes.)
-			C_Timer.After(0.5, function()
-				if ns.previewMatchAuraProbe ~= token then return end
-				ns.previewMatchAuraProbe = nil
-				pcall(ProbeAuras)
-				-- (And a screenshot, the target frame's place in it logged in screen
-				-- pixels from the top-left: its buff icons found in the picture if
-				-- nothing above places them.)
-				pcall(ns.TestPrompt, " ", 0.05)
-				local frame = _G.TargetFrame
-				local physW, physH = K.ScreenSize()
-				local scale = K.Num(K.Call(frame, "GetEffectiveScale"))
-				local l, b, w, h = K.Call(frame, "GetRect")
-				l, b, w, h = K.Num(l), K.Num(b), K.Num(w), K.Num(h)
-				local uiH = K.Num(K.Call(UIParent, "GetHeight"))
-				local uiScale = K.Num(K.Call(UIParent, "GetEffectiveScale"))
-				if l and scale and uiH and uiScale then
-					local px = physH / (uiH * uiScale)
-					Log(("AURAPROBE shot: screen %dx%d, target frame at %d,%d size %dx%d px (top-left)"):format(physW, physH,
-						K.Round(l * scale * px, 0), K.Round(physH - (b + h) * scale * px, 0), K.Round(w * scale * px, 0),
-						K.Round(h * scale * px, 0)))
-				end
-				C_Timer.After(0.3, function()
-					local stamp = date("%m%d%y_%H%M%S")
-					Screenshot()
-					Log("AURAPROBE SHOT " .. stamp)
-					C_Timer.After(1, function()
-						K.SetCine(cineWasOn)
-						ns.TestPrompt("Buffs probe DONE. /reload, then tell Claude 'check log'.", 15)
-					end)
-				end)
-			end)
-		end
-		Wait()
-		return
-	end
-	if arg == "skip" then
-		-- (Goes without whatever step 1 still waits for.)
-		if run and run.step == 1 then
-			run.skipFrames, run.skipAura = true, true
-			Ready()
-		elseif run and run.step == 3 then
-			run.skipThemes = true
-			Themes()
-		end
-		return
-	end
-	if run then
-		ns.Print("preview match: already running (/cine debug previewmatch units stop to stop it)")
-		return
-	end
+end
+
+-- The run's start (any step first): your look as it is, the themes to read
+-- (none with "nothemes"), the preview made, step 1's checks going.
+local function Begin(r)
+	kitRun = r
+	if run then return true end
 	-- (Started out of a fight: the game's look goes on at its end, which a fight forbids.)
 	if InCombatLockdown() then
-		ns.Print("preview match: start it out of a fight (fighting is fine once it's going).")
-		return
+		r:WaitFor("Leave the fight first: the game's look goes on at the end of step 1, which a fight forbids "
+			.. "(fighting is fine once it's going).", { events = { "PLAYER_REGEN_ENABLED" } })
 	end
 	if not (K and ns.MakeUnitStylePreview) then
-		ns.Print("preview match: the unit frames page's preview maker is missing.")
-		return
+		r:Fail("the unit frames page's preview maker is missing")
+		return false
 	end
+	local arg = (r.arg or ""):find("nothemes") and "nothemes" or ""
+	r:Keep("kept", true) -- (the kit's putBack puts your page and theme back, at the next login too)
 	local store = Store()
 	wipe(store)
 	local version, build = GetBuildInfo()
@@ -1328,8 +1311,7 @@ function ns.PreviewMatchUnits(arg)
 	store.screen = { physW, physH }
 	store.uiScale = K.Round(UIParent:GetEffectiveScale(), 4)
 	local db = K.DB()
-	run = { step = 1, phase = "start", reads = {}, shots = {},
-		cineWasOn = ns.IsCineModeOn and ns.IsCineModeOn() and true or false }
+	run = { step = 1, phase = "start", reads = {}, shots = {} }
 	-- (Your look first, as it is: nothing changed till step 2.)
 	run.first = (db.ufStyle and ns.StyleOn and ns.StyleOn("ufStyle")) and "yours" or "game"
 	CinematicDB.previewMatchUnitsKept = { ufStyle = db.ufStyle }
@@ -1370,7 +1352,109 @@ function ns.PreviewMatchUnits(arg)
 	end
 	Ready()
 	C_Timer.After(1, Tick)
+	return true
 end
+
+-- A step: the run going (begun here if it isn't: run alone, step 2 or 3 go
+-- without step 1's goals), then a wait till the run has moved past it.
+-- done(): it has. asks: your turn (step 1, the themes' wait), with Go without.
+local function Phase(text, done, asks, alone)
+	return function(r)
+		if run == nil and not r.unitsBegun then
+			r.unitsBegun = true
+			if not Begin(r) then return r:Skip("not started") end
+			if alone then GoWithout() end
+		end
+		kitRun = r
+		while not done() do
+			local _, label = r:WaitFor(text, { check = done, handsOff = not asks,
+				buttons = asks and { "Go without" } or nil })
+			if label == "Go without" then GoWithout() end
+		end
+	end
+end
+
+-- The end: each look's layout check and the pairs compared, as verdicts.
+local function Judge(r)
+	local store = Store()
+	local looks = {}
+	for phase in pairs(store.layout or {}) do looks[#looks + 1] = phase end
+	table.sort(looks)
+	for _, phase in ipairs(looks) do
+		local problems = store.layout[phase]
+		r:Verdict(#problems == 0, ("layout (%s look): %s"):format(phase, #problems == 0 and "clean"
+			or (#problems .. " problems: " .. tostring(problems[1]))))
+	end
+	local scores = {}
+	for _, pair in ipairs(store.pairs or {}) do scores[#scores + 1] = ("%s %d"):format(pair.name, pair.score or 0) end
+	r:Verdict(#scores > 0, ("%d frames compared: %s"):format(#scores, #scores > 0 and table.concat(scores, ", ") or "none read"))
+end
+
+local function StepOne() return not run or run.step ~= 1 end
+local function StepTwo() return not run or run.step == 3 end
+local function Over() return not run end
+
+ns.TestKit.Define({
+	name = "unitmatch",
+	key = "unitMatch",
+	title = "Preview match (unit frames)",
+	about = "the Unit Frames page's preview next to the game's frames, your look, the game's and every theme (nothemes: without)",
+	needs = "Out of a fight to start; a target (not you), a focus, your pet, their targets; a player with a buff",
+	settings = { "ufStyle", "styleTheme" },
+	cvars = { "showTargetOfTarget" },
+	files = { "Style/UnitStyle.lua", "Style/UnitFrameCopy.lua", "Style/StyleThemes.lua" },
+	-- (Stop: the run ended, your page and theme back.)
+	finish = function() if run then Stop() end end,
+	putBack = function()
+		kitRun = nil
+		return PutBack() and "your Unit Frames Style setting and theme put back" or "nothing to put back"
+	end,
+	steps = {
+		{ key = "yours", title = "your look as it is: the frames up, and a target's buff", run = Phase(
+			"Get the frames up: a target (not you), a focus, your pet, and the target and focus each targeting someone "
+			.. "(pull the focused mob: fighting is fine); and, out of a fight, a target with a buff. Each is kept once "
+			.. "met; what's still missing is under this.", StepOne, true) },
+		{ key = "game", title = "the game's look, read once you're out of any fight", run = Phase(
+			"The game's look is read once you're out of any fight: hands off.", StepTwo, false, true) },
+		{ key = "themes", title = "every built-in theme on the real frames", run = Phase(
+			"Every built-in theme goes on the real frames, out of a fight; it needs a target (not you), a focus "
+			.. "and your pet. Or click Go without.", Over, true, true) },
+		{ key = "judge", title = "each look's layout and the pairs compared", handsOff = true, seconds = 1, run = Judge },
+	},
+})
+
+ns.TestKit.Define({
+	name = "unitmasks",
+	key = "unitMasks",
+	title = "Preview match masks",
+	about = "when a masked texture of the unit frames' preview stops drawing: each case shot once",
+	files = { "Style/UnitStyle.lua" },
+	steps = {
+		{ key = "masks", title = "each masked case and three whole previews, one shot", handsOff = true, seconds = 5,
+			run = function(r)
+				CinematicDB.previewMatchMaskShot = nil
+				MaskProbe()
+				r:Sleep(4)
+				r:Verdict(CinematicDB.previewMatchMaskShot ~= nil, "masks probe shot: " .. tostring(CinematicDB.previewMatchMaskShot))
+			end },
+	},
+})
+
+ns.TestKit.Define({
+	name = "unitauras",
+	key = "unitAuras",
+	title = "Preview match buffs probe",
+	about = "where the game puts a target's buffs, every call that could tell, and a shot",
+	needs = "Out of a fight, a player near you with a buff",
+	files = { "Style/UnitStyle.lua", "Style/UnitFrameCopy.lua" },
+	putBack = function()
+		kitRun = nil
+		return "nothing to put back"
+	end,
+	steps = {
+		{ key = "probe", title = "a target with a buff probed", run = AurasProbe },
+	},
+})
 
 -- (For the Shoulder Cam's stand-in target frame test, /cine debug shoulder
 -- selfframe: Dev/ShoulderCamTest.lua reads the stand-in, which carries the

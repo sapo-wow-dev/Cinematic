@@ -15,25 +15,23 @@
 --   under               the panel hung under the preview (else where the
 --                       preview went: above or left of the settings)
 -- then closes the panel and checks the preview is back beside the settings.
--- A screenshot a page (skipped ones too). Into CinematicDB.lookDockTestLog, a verdict a page
--- and a count at the end. Both run docked: spots you dragged the panel or
--- the preview window to, the preview's Pop out and the page opened are put
--- back after. Pages with their Look rows on a tab count too. Run again to
--- stop it.
+-- A screenshot a page (skipped ones too). Pages with their Look rows on a
+-- tab count too.
+--
+-- A kit test (Dev/TestKit.lua), into CinematicDB.lookDockTestLog. Steps:
+--   1 docked  both docked as they start (spots you dragged the panel or the
+--             preview window to: the kit's undo), the preview popped out
+--   2 pages   every page above, hands off: a PASS / FAIL / SKIP a page
+-- The spots, the preview's Pop out put back after.
 -- Dev copy only.
 local _, ns = ...
 
 local OPEN_WAIT, LOOK_WAIT, CLOSE_WAIT = 1.0, 1.0, 0.6 -- seconds
+local NIL = "<nil>"
 
-local run -- { at, pages, index, pass, fail, kept }
-
-local function Say(text)
-	local log = CinematicDB and CinematicDB.lookDockTestLog
-	if log then log[#log + 1] = ("%s %.1f %s"):format(date("%H:%M:%S"), run and GetTime() - run.at or 0, text) end
-end
-local function Shot(what)
+local function Shot(r, what)
 	local ok = pcall(function() Screenshot() end)
-	Say(("  screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
+	r:Log(("screenshot %s: WoWScrnShot_%s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
 end
 
 -- A frame's box in screen pixels (frames with scales of their own compare).
@@ -126,31 +124,6 @@ local function OwnPreview(canvas)
 	end
 end
 
-local Next
-
-local function Finish(done)
-	if not run then return end
-	local kept, this = run.kept, run
-	run = nil
-	ns.MenuTestBackdrop("lookdock", false)
-	local open = ns.LookPanelOpen and ns.LookPanelOpen()
-	if open then open:Hide() end
-	local db = ns.GetDB()
-	if db then db.lookPanel, db.stylePreviewPos = kept.lookPanel, kept.previewPos end
-	-- (The preview put back, and popped again where it was if it was out.)
-	local popped = ns.StylePreviewDebug and ns.StylePreviewDebug()
-	if popped and popped.popButton then
-		popped.popButton:Click()
-		if kept.previewOut then popped.popButton:Click() end
-	end
-	if db then db.stylePreviewOut = kept.previewOut end
-	if kept.page then ns.OpenOptions(kept.page) end
-	local line = ("%s: %d pages, %d pass, %d fail, %d skipped"):format(done and "done" or "stopped",
-		math.min(this.index or 0, #this.pages), this.pass, this.fail, this.skip)
-	Say(line)
-	ns.TestPrompt(("Look dock test %s. /reload, then say \"check log\". (A yellow \"Interface action failed\" is the settings opened by the test: the game's, harmless.)"):format(line), 12)
-end
-
 -- (Words shown in a frame and under it: a panel with next to none is empty.)
 local function Words(frame, depth)
 	if depth > 12 or not frame:IsVisible() then return 0 end
@@ -177,15 +150,15 @@ local function PreviewsShown()
 	return list
 end
 -- The previews in sight, logged; two or more is a problem.
-local function CheckPreviews(problems)
+local function CheckPreviews(r, problems)
 	local shown = PreviewsShown()
-	Say(("  previews in sight: %d %s"):format(#shown, table.concat(shown, ", ")))
+	r:Log(("previews in sight: %d %s"):format(#shown, table.concat(shown, ", ")))
 	if #shown > 1 then problems[#problems + 1] = ("%d previews in sight"):format(#shown) end
 	if #shown == 0 then problems[#problems + 1] = "no preview in sight" end
 end
 
 -- One page, checked with its Look panel open.
-local function Check(page)
+local function Check(r, page)
 	local popped, window = ns.StylePreviewDebug()
 	local pop = page.pop
 	local problems = {}
@@ -207,144 +180,149 @@ local function Check(page)
 	if Overlap(popBox, setBox) then problems[#problems + 1] = "Look panel covers the settings" end
 	local words = Words(pop, 0)
 	if words < 6 then problems[#problems + 1] = ("Look panel looks empty (%d words shown)"):format(words) end
-	CheckPreviews(problems)
+	CheckPreviews(r, problems)
 	-- (The panel's own sample, a second preview, while the popped one shows.)
 	if pop.sampleShown and ns.PreviewWindowShown and ns.PreviewWindowShown() then
 		problems[#problems + 1] = "the Look panel's own sample shows too: two previews"
 	end
 	local where = pop.underPreview and "under the preview" or pop.besideSettings and "beside the settings" or "its own spot"
-	Say(("  preview %s, side %s, scale %.2f, window %s | panel %s (%s), height %.0f, %d words | settings %s"):format(
+	r:Log(("preview %s, side %s, scale %.2f, window %s | panel %s (%s), height %.0f, %d words | settings %s"):format(
 		popped and "popped" or "not popped", tostring(window and window.side), popped and popped:GetScale() or 0,
 		BoxText(winBox), BoxText(popBox), where, pop:GetHeight(), words, BoxText(setBox)))
 	return problems, where
 end
 
-local function Step()
-	if not run then return end
-	run.index = run.index + 1
-	local page = run.pages[run.index]
-	if not page then
-		Finish(true)
-		return
-	end
-	Say(("--- %d of %d: %s ---"):format(run.index, #run.pages, page.name))
-	ns.TestPrompt(("Look dock test: %d of %d, %s. Just watch."):format(run.index, #run.pages, page.name), OPEN_WAIT + LOOK_WAIT)
+-- One page: opened, its preview popped, its Look panel opened and checked,
+-- then closed. A verdict for it.
+local function OnePage(r, index, count, page)
+	r:Log(("--- %d of %d: %s ---"):format(index, count, page.name))
 	ns.OpenOptions(page.name)
-	C_Timer.After(OPEN_WAIT, function()
-		if not run then return end
-		-- (The page itself drawn: a page with next to no words shown is blank.
-		-- Under 5: a short page, Cast Bar Style's Look tab, shows 6.)
-		local pageWords = Words(page.canvas, 0)
-		Say(("  page shows %d words"):format(pageWords))
-		page.blank = pageWords < 5 and ("the page looks blank (%d words shown)"):format(pageWords) or nil
-		local popped = ns.StylePreviewDebug()
-		if not popped then
-			local own = OwnPreview(page.canvas)
-			if own and own.popButton then own.popButton:Click() end
-			popped = ns.StylePreviewDebug()
-		end
-		if not popped then
-			run.skip = run.skip + 1
-			Say("  verdict SKIP: no preview pops out on this page")
-			Shot(page.name)
-			return Next(0.4)
-		end
-		local open = ns.LookPanelOpen and ns.LookPanelOpen()
-		if open then open:Hide() end -- (the last page's, if left up)
-		if not OpenLook(page) then
-			if page.button then
-				run.fail = run.fail + 1
-				Say(("  verdict FAIL: its Look button (%s) opened no Look panel"):format(tostring(page.title)))
+	r:Sleep(OPEN_WAIT)
+	-- (The page itself drawn: a page with next to no words shown is blank.
+	-- Under 5: a short page, Cast Bar Style's Look tab, shows 6.)
+	local pageWords = Words(page.canvas, 0)
+	r:Log(("page shows %d words"):format(pageWords))
+	page.blank = pageWords < 5 and ("the page looks blank (%d words shown)"):format(pageWords) or nil
+	local popped = ns.StylePreviewDebug()
+	if not popped then
+		local own = OwnPreview(page.canvas)
+		if own and own.popButton then own.popButton:Click() end
+		popped = ns.StylePreviewDebug()
+	end
+	if not popped then
+		Shot(r, page.name)
+		r:Skip(page.name .. ": no preview pops out on this page")
+		return r:Sleep(0.4)
+	end
+	local open = ns.LookPanelOpen and ns.LookPanelOpen()
+	if open then open:Hide() end -- (the last page's, if left up)
+	if not OpenLook(page) then
+		Shot(r, page.name)
+		if page.button then
+			r:Fail(("%s: its Look button (%s) opened no Look panel"):format(page.name, tostring(page.title)))
+		else
+			-- (No Look panel: the preview alone checked, docked and single.)
+			local problems = { page.blank }
+			CheckPreviews(r, problems)
+			if #problems == 0 then
+				r:Skip(page.name .. ": a preview but no Look panel button on this page")
 			else
-				-- (No Look panel: the preview alone checked, docked and single.)
-				local problems = { page.blank }
-				CheckPreviews(problems)
-				if #problems == 0 then
-					run.skip = run.skip + 1
-					Say("  verdict SKIP: a preview but no Look panel button on this page")
-				else
-					run.fail = run.fail + 1
-					Say(("  verdict FAIL: %s (no Look panel on this page)"):format(table.concat(problems, "; ")))
-				end
+				r:Fail(("%s: %s (no Look panel on this page)"):format(page.name, table.concat(problems, "; ")))
 			end
-			Shot(page.name)
-			return Next(0.4)
 		end
-		Say(("  Look panel: %s"):format(tostring(page.title)))
-		C_Timer.After(LOOK_WAIT, function()
-			if not run then return end
-			local ok, problems, where = pcall(Check, page)
-			if not ok then problems, where = { "test error: " .. tostring(problems) }, "?" end
-			if page.blank then problems[#problems + 1] = page.blank end
-			-- (The screenshot's taken as the frame ends: the panel closed a
-			-- moment after, not in the same frame, or it isn't in the picture.)
-			Shot(page.name)
-			C_Timer.After(0.3, function() if run then page.pop:Hide() end end)
-			C_Timer.After(0.3 + CLOSE_WAIT, function()
-				if not run then return end
-				local _, window = ns.StylePreviewDebug()
-				if not (window and window:IsShown()) then
-					problems[#problems + 1] = "preview window not back after the panel closed"
-				end
-				Say(("  closed: preview window shown %s, side %s"):format(tostring(window and window:IsShown()),
-					tostring(window and window.side)))
-				if #problems == 0 then
-					run.pass = run.pass + 1
-					Say(("  verdict PASS: both in sight, panel %s"):format(where))
-				else
-					run.fail = run.fail + 1
-					Say(("  verdict FAIL: %s (panel %s)"):format(table.concat(problems, "; "), where))
-				end
-				Next()
-			end)
-		end)
-	end)
-end
-Next = function(wait)
-	C_Timer.After(wait or 0.1, function()
-		local ok, err = pcall(Step)
-		if not ok then
-			Say("error: " .. tostring(err))
-			Finish(false)
-		end
-	end)
+		return r:Sleep(0.4)
+	end
+	r:Log(("Look panel: %s"):format(tostring(page.title)))
+	r:Sleep(LOOK_WAIT)
+	local ok, problems, where = pcall(Check, r, page)
+	if not ok then problems, where = { "test error: " .. tostring(problems) }, "?" end
+	if page.blank then problems[#problems + 1] = page.blank end
+	-- (The screenshot's taken as the frame ends: the panel closed a moment
+	-- after, not in the same frame, or it isn't in the picture.)
+	Shot(r, page.name)
+	r:Sleep(0.3)
+	page.pop:Hide()
+	r:Sleep(CLOSE_WAIT)
+	local _, window = ns.StylePreviewDebug()
+	if not (window and window:IsShown()) then
+		problems[#problems + 1] = "preview window not back after the panel closed"
+	end
+	r:Log(("closed: preview window shown %s, side %s"):format(tostring(window and window:IsShown()),
+		tostring(window and window.side)))
+	if #problems == 0 then
+		r:Pass(("%s: both in sight, panel %s"):format(page.name, where))
+	else
+		r:Fail(("%s: %s (panel %s)"):format(page.name, table.concat(problems, "; "), where))
+	end
 end
 
-function ns.LookDockTest()
-	if run then
-		Finish(false)
-		return
-	end
-	local db = ns.GetDB()
-	if not (db and CinematicDB) then return end
-	if InCombatLockdown() then
-		ns.Print("/cine debug lookdock: not in a fight (the settings can't be moved then).")
-		return
-	end
-	local pages = Pages()
-	if #pages == 0 then
-		ns.Print("/cine debug lookdock: no Look panels made yet; open the settings once, then run it again.")
-		return
-	end
-	CinematicDB.lookDockTestLog = {}
-	run = { at = GetTime(), pages = pages, index = 0, pass = 0, fail = 0, skip = 0,
-		kept = { lookPanel = db.lookPanel, previewOut = db.stylePreviewOut, previewPos = db.stylePreviewPos,
-			page = ns.lastOptionsPage } }
-	ns.MenuTestBackdrop("lookdock", true)
-	ns.debugNoCopyWindow = true -- (its copy window would sit over the checks)
-	-- (Both docked, as they start: spots you dragged the panel or the preview
-	-- to are put back after.)
-	db.lookPanel, db.stylePreviewPos = nil, nil
-	db.stylePreviewOut = true -- (each page's preview pops out as the page shows)
-	-- (One popped already, where you dragged it: put back and popped again, docked.)
-	local already = ns.StylePreviewDebug and ns.StylePreviewDebug()
-	if already and already.popButton then
-		already.popButton:Click()
-		already.popButton:Click()
-	end
-	local w, h = UIParent:GetWidth(), UIParent:GetHeight() -- (UI units)
-	Say(("start: %s (game %s), %d pages, screen %.0f x %.0f, UI scale %.2f, preview popped out before %s"):format(
-		ns.isRetail and "retail" or "Forever", tostring((select(4, GetBuildInfo()))), #pages, w, h,
-		UIParent:GetEffectiveScale(), tostring(run.kept.previewOut)))
-	Next()
-end
+ns.TestKit.Define({
+	name = "lookdock",
+	key = "lookDockTest",
+	title = "Look dock test",
+	about = "a Look panel and the popped preview both in sight on every Style page with a preview",
+	needs = "Out of a fight (the settings can't be moved then)",
+	settings = { "lookPanel", "stylePreviewPos", "stylePreviewOut" },
+	files = { "Style/StylePages.lua", "Style/PageShots.lua" },
+	context = function()
+		return ("UI scale %.2f, screen %.0f x %.0f (UI units)"):format(UIParent:GetEffectiveScale(), UIParent:GetWidth(),
+			UIParent:GetHeight())
+	end,
+	setup = function() ns.MenuTestBackdrop("lookdock", true) end,
+	finish = function()
+		ns.MenuTestBackdrop("lookdock", false)
+		local open = ns.LookPanelOpen and ns.LookPanelOpen()
+		if open then open:Hide() end
+	end,
+	-- (After the kit put the settings back: the preview put back, and popped
+	-- again where it was if it was out.)
+	putBack = function(extra)
+		if extra.previewOut == nil then return "nothing to put back" end
+		local out = extra.previewOut
+		if out == NIL then out = nil end
+		local popped = ns.StylePreviewDebug and ns.StylePreviewDebug()
+		if popped and popped.popButton then
+			popped.popButton:Click()
+			if out then popped.popButton:Click() end
+		end
+		ns.db.stylePreviewOut = out
+		return "the preview popped " .. (out and "out again" or "back in")
+	end,
+	steps = {
+		{ key = "docked", title = "both docked, the preview popped out", handsOff = true, run = function(r)
+			if InCombatLockdown() then return r:Fail("in a fight: the settings can't be moved then") end
+			r:Keep("previewOut", ns.db.stylePreviewOut)
+			-- (Both docked, as they start: spots you dragged the panel or the
+			-- preview to are put back after.)
+			r:Set("lookPanel", nil)
+			r:Set("stylePreviewPos", nil)
+			r:Set("stylePreviewOut", true) -- (each page's preview pops out as the page shows)
+			-- (One popped already, where you dragged it: put back and popped again, docked.)
+			local already = ns.StylePreviewDebug and ns.StylePreviewDebug()
+			if already and already.popButton then
+				already.popButton:Click()
+				already.popButton:Click()
+			end
+			r:Pass("both docked, the preview set to pop out")
+		end },
+		{ key = "pages", title = "every page with a Look panel or a preview", run = function(r)
+			if InCombatLockdown() then return r:Fail("in a fight: the settings can't be moved then") end
+			-- (The pages' canvases are made as the settings first open.)
+			if #Pages() == 0 and ns.OpenOptions then
+				pcall(ns.OpenOptions)
+				r:Sleep(OPEN_WAIT)
+			end
+			local pages = Pages()
+			if #pages == 0 then return r:Fail("no Look panels made: the settings didn't open") end
+			r:Prompt(("Opening %d pages, each with its Look panel: just watch (hands off)."):format(#pages), nil,
+				#pages * (OPEN_WAIT + LOOK_WAIT + CLOSE_WAIT + 0.5), nil, true)
+			for i, page in ipairs(pages) do
+				if InCombatLockdown() then return r:Skip("a fight started: the rest not checked") end
+				OnePage(r, i, #pages, page)
+				r:Sleep(0.1)
+			end
+			r:Log(("%d pages looked at (a yellow \"Interface action failed\" is the settings opened by the test: the game's, harmless)")
+				:format(#pages))
+		end },
+	},
+})

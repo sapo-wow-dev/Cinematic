@@ -3,37 +3,22 @@
 -- a change made there survive the window's own Reload UI? (2026-11-21: with
 -- our secure cover over Reload UI on Forever, nothing was ever saved; the
 -- cover's gone.) One addon is the test's (the first that isn't Cinematic or
--- Blizzard's); the test flips its tick itself, for All characters:
+-- Blizzard's); the test flips its tick itself, for All characters.
+-- A kit test (Dev/TestKit.lua), its steps:
 --   1 open     the window opened: PASS when its dropdown says All, put there by
 --              our code, and no cover of ours is on the window. Its tick
---              flipped; then YOU click Reload UI (the window's own).
+--              flipped; then YOU click Reload UI (the window's own: the kit
+--              picks up after it, as after its own Reload button).
 --   2 saved    after that reload: PASS when the flip was kept. Flipped back;
 --              YOU click Reload UI once more.
 --   3 back     after that reload: PASS when it's back as it was.
--- Logs any ADDON_ACTION_BLOCKED / ADDON_ACTION_FORBIDDEN in between. Into
--- CinematicDB.addonListLog, with screenshots. The setting and CineMode put back
--- at the end. Run again to stop (the window closed without saving). Dev copy only.
+-- Blocked actions in between: the kit's per-step counts. Into
+-- CinematicDB.addonListLog (the kit's), with screenshots. The setting put
+-- back at the end (the kit's undo), CineMode the kit's. Dev copy only.
 local _, ns = ...
 
+-- (Across the reloads: the test's addon and its ticks.)
 local function State() return CinematicDB and CinematicDB.addonListTest end
-
-local function Say(text)
-	local log = CinematicDB and CinematicDB.addonListLog
-	if log then log[#log + 1] = ("%s %s"):format(date("%H:%M:%S"), text) end
-end
-local function Shot(what)
-	local ok = pcall(function() Screenshot() end)
-	Say(("  screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
-end
-local function Verdict(state, name, problems)
-	if #problems == 0 then
-		state.pass = state.pass + 1
-		Say(("  %s verdict PASS"):format(name))
-	else
-		state.fail = state.fail + 1
-		Say(("  %s verdict FAIL: %s"):format(name, table.concat(problems, "; ")))
-	end
-end
 
 -- Enabled for All characters: 0 none, 1 some, 2 all. And for you.
 local function Enabled(name, character)
@@ -62,148 +47,127 @@ local function Window()
 	return _G.AddonList
 end
 
-local function Finish(text)
-	local state = State()
-	if not state then return end
-	CinematicDB.addonListTest = nil
-	if ns.db then ns.db.addonListAll = state.settingWas end
-	if state.cineWasOn and ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then
-		Cinematic_ToggleCineMode()
-	end
-	local line = ("%s: %d pass, %d fail"):format(text, state.pass, state.fail)
-	Say(line)
-	ns.TestPrompt(("AddOns list test %s. Say \"check log\"."):format(line), 15)
-end
-
-local function AskReload(state, what)
-	ns.TestPrompt(("AddOns list test: %s Click Reload UI in the AddOns list (bottom right)."):format(what), 3600)
-	state.waiting = true
+-- The window's own Reload UI: the rest of the run kept for the login (as the
+-- kit's Reload button does), then a wait that only the reload ends.
+local function AskReload(r, what)
+	r:SaveResume()
+	r:WaitFor(("%s Click Reload UI in the AddOns list (bottom right): the test picks up after it."):format(what),
+		{ check = function() return false end })
 end
 
 -- Step 1: opened on All, the test addon flipped, waits for your Reload UI.
-local function StepOpen(state)
-	Say("step 1 open")
-	local list = Window()
-	if not list then
-		Verdict(state, "open", { "no AddonList window on this client" })
-		return Finish("DONE")
+local function Open(r)
+	if InCombatLockdown() then
+		r:WaitFor("Leave the fight first: the AddOns window can't open in one.", { events = { "PLAYER_REGEN_ENABLED" } })
 	end
+	CinematicDB.addonListTest = nil
+	r:Log(("you %s, setting was %s, Quality of life page %s"):format(tostring(UnitName("player")),
+		tostring(ns.db.addonListAll), tostring(ns.db.handleQuality)))
+	r:Set("addonListAll", true)
+	if ns.db.handleQuality == false then
+		return r:Fail("the Quality of life page is off: the setting can't work")
+	end
+	local list = Window()
+	if not list then return r:Fail("no AddonList window on this client") end
 	if list:IsShown() then list:Hide() end
 	ns.AddonListAllRestart()
 	ShowUIPanel(list)
-	C_Timer.After(1, function()
-		if not State() then return end
-		local problems = {}
-		local text = DropdownText(list)
-		local secure, by = true, nil
-		if issecurevariable then secure, by = issecurevariable(list, "shouldReload") end
-		Say(("  window shown %s, put on All by us %s, dropdown says %s (ALL %s), cover of ours %s"):format(
-			tostring(list:IsShown()), tostring(ns.AddonListAllState().cleared), tostring(text), tostring(ALL),
-			tostring(_G.CinematicAddonListReload ~= nil)))
-		Say(("  INFO shouldReload secure %s%s"):format(tostring(secure), by and (", by " .. by) or ""))
-		if not list:IsShown() then problems[#problems + 1] = "window didn't open" end
-		if not ns.AddonListAllState().cleared then problems[#problems + 1] = "our code didn't put it on All" end
-		if text ~= ALL then problems[#problems + 1] = "dropdown doesn't say All" end
-		if _G.CinematicAddonListReload then problems[#problems + 1] = "a cover of ours is still made" end
-		Verdict(state, "open", problems)
-		-- The test's addon flipped, for All characters.
-		local name
-		for i = 1, C_AddOns.GetNumAddOns() do
-			local each = C_AddOns.GetAddOnInfo(i)
-			if each and each ~= "Cinematic" and each ~= "CinematicDev" and not each:find("^Blizzard_") then
-				name = each
-				break
-			end
+	r:Sleep(1)
+	local text = DropdownText(list)
+	local secure, by = true, nil
+	if issecurevariable then secure, by = issecurevariable(list, "shouldReload") end
+	r:Log(("window shown %s, put on All by us %s, dropdown says %s (ALL %s), cover of ours %s"):format(
+		tostring(list:IsShown()), tostring(ns.AddonListAllState().cleared), tostring(text), tostring(ALL),
+		tostring(_G.CinematicAddonListReload ~= nil)))
+	r:Log(("INFO shouldReload secure %s%s"):format(tostring(secure), by and (", by " .. by) or ""))
+	r:Verdict(list:IsShown(), "the window opened")
+	r:Verdict(ns.AddonListAllState().cleared, "our code put it on All")
+	r:Verdict(text == ALL, "its dropdown says All: " .. tostring(text))
+	r:Verdict(_G.CinematicAddonListReload == nil, "no cover of ours made")
+	-- The test's addon flipped, for All characters.
+	local name
+	for i = 1, C_AddOns.GetNumAddOns() do
+		local each = C_AddOns.GetAddOnInfo(i)
+		if each and each ~= "Cinematic" and each ~= "CinematicDev" and not each:find("^Blizzard_") then
+			name = each
+			break
 		end
-		if not name then
-			Say("  no other addon to flip: nothing more to check (INFO)")
-			list:Hide()
-			return Finish("DONE")
-		end
-		local before = Enabled(name, nil)
-		state.addon, state.before, state.want = name, before, (before == 2) and 0 or 2
-		Say(("  test addon %s before: %s"):format(name, StateText(name)))
-		Flip(name, state.want == 2)
-		if AddonList_Update then pcall(AddonList_Update) end
-		Say(("  flipped to %s: %s; button says %s"):format(state.want == 2 and "on" or "off", StateText(name),
-			tostring(list.OkayButton and list.OkayButton:GetText())))
-		Shot("open")
-		state.step = "saved"
-		AskReload(state, ("%s was turned %s for All characters."):format(name, state.want == 2 and "on" or "off"))
-	end)
+	end
+	if not name then
+		list:Hide()
+		return r:Skip("no other addon to flip: nothing more to check")
+	end
+	local before = Enabled(name, nil)
+	local state = { addon = name, before = before, want = (before == 2) and 0 or 2 }
+	CinematicDB.addonListTest = state
+	r:Keep("addon", name)
+	r:Log(("test addon %s before: %s"):format(name, StateText(name)))
+	Flip(name, state.want == 2)
+	if AddonList_Update then pcall(AddonList_Update) end
+	r:Log(("flipped to %s: %s; button says %s"):format(state.want == 2 and "on" or "off", StateText(name),
+		tostring(list.OkayButton and list.OkayButton:GetText())))
+	r:Shot("open", { behind = list })
+	AskReload(r, ("%s was turned %s for All characters."):format(name, state.want == 2 and "on" or "off"))
 end
 
--- Steps 2 and 3, after each reload.
-local function AfterReload(state)
+-- Step 2, after the first reload: kept? Then flipped back.
+local function Saved(r)
+	local state = State()
+	if not state then return r:Skip("no flip from step 1 to check") end
+	r:Sleep(1)
 	local name = state.addon
-	state.waiting = nil
-	Say(("after reload (%s): %s; blocked lines so far %d"):format(state.step, StateText(name), state.blocked or 0))
-	if state.step == "saved" then
-		Verdict(state, "saved", Enabled(name, nil) == state.want and {} or
-			{ ("the change wasn't kept: All %s, wanted %s"):format(tostring(Enabled(name, nil)), tostring(state.want)) })
-		local list = Window()
-		ShowUIPanel(list)
-		C_Timer.After(1, function()
-			if not State() then return end
-			Flip(name, state.before == 2)
-			if AddonList_Update then pcall(AddonList_Update) end
-			Say(("  flipped back: %s; dropdown says %s; button says %s"):format(StateText(name), tostring(DropdownText(list)),
-				tostring(list.OkayButton and list.OkayButton:GetText())))
-			Shot("back")
-			state.step = "back"
-			AskReload(state, ("putting %s back as it was."):format(name))
-		end)
-	elseif state.step == "back" then
-		Verdict(state, "back", Enabled(name, nil) == state.before and {} or
-			{ ("not back: All %s, was %s"):format(tostring(Enabled(name, nil)), tostring(state.before)) })
-		Finish("DONE")
-	end
+	r:Log(("after the reload: %s"):format(StateText(name)))
+	r:Verdict(Enabled(name, nil) == state.want, ("the change was kept: All %s, wanted %s"):format(
+		tostring(Enabled(name, nil)), tostring(state.want)))
+	local list = Window()
+	ShowUIPanel(list)
+	r:Sleep(1)
+	Flip(name, state.before == 2)
+	if AddonList_Update then pcall(AddonList_Update) end
+	r:Log(("flipped back: %s; dropdown says %s; button says %s"):format(StateText(name), tostring(DropdownText(list)),
+		tostring(list.OkayButton and list.OkayButton:GetText())))
+	r:Shot("back", { behind = list })
+	state.flippedBack = true
+	AskReload(r, ("Putting %s back as it was."):format(name))
 end
 
-local watcher = CreateFrame("Frame")
-watcher:RegisterEvent("PLAYER_LOGIN")
-watcher:RegisterEvent("ADDON_ACTION_BLOCKED")
-watcher:RegisterEvent("ADDON_ACTION_FORBIDDEN")
-watcher:SetScript("OnEvent", function(_, event, who, what)
+-- Step 3, after the second reload: back as it was?
+local function Back(r)
 	local state = State()
-	if not state then return end
-	if event == "PLAYER_LOGIN" then
-		if state.step then
-			C_Timer.After(3, function()
-				if State() then AfterReload(State()) end
-			end)
-		end
-	else
-		state.blocked = (state.blocked or 0) + 1
-		Say(("  %s: %s %s"):format(event, tostring(who), tostring(what)))
-	end
-end)
+	if not (state and state.flippedBack) then return r:Skip("nothing flipped back in step 2 to check") end
+	r:Sleep(1)
+	local name = state.addon
+	r:Log(("after the reload: %s"):format(StateText(name)))
+	r:Verdict(Enabled(name, nil) == state.before, ("back as it was: All %s, was %s"):format(
+		tostring(Enabled(name, nil)), tostring(state.before)))
+	CinematicDB.addonListTest = nil
+end
 
-function ns.AddonListAllTest()
-	local state = State()
-	if state then
+ns.TestKit.Define({
+	name = "addonlist",
+	key = "addonList",
+	title = "AddOns list on All",
+	about = "the AddOns list opens on All and a tick changed there survives its Reload UI (you click Reload UI twice)",
+	needs = "Out of a fight, another addon installed (its tick is flipped and put back)",
+	settings = { "addonListAll", "handleQuality" },
+	files = { "QoL/AddonListAll.lua" },
+	-- (A run cut short: the window closed, the test's addon as it was.)
+	putBack = function()
+		local said = {}
+		local state = State()
+		if state and state.addon and Enabled(state.addon, nil) ~= state.before then
+			Flip(state.addon, state.before == 2)
+			said[#said + 1] = state.addon .. " ticked as it was (saved at the next reload)"
+		end
+		CinematicDB.addonListTest = nil
 		if _G.AddonList and _G.AddonList:IsShown() then
 			if AddonList_Hide then pcall(AddonList_Hide, false) else _G.AddonList:Hide() end
 		end
-		return Finish("stopped")
-	end
-	if not CinematicDB then return end
-	if InCombatLockdown() then return ns.Print("/cine debug addonlist: not in a fight.") end
-	local cineWasOn = ns.IsCineModeOn and ns.IsCineModeOn() or false
-	if cineWasOn and Cinematic_ToggleCineMode then Cinematic_ToggleCineMode() end
-	CinematicDB.addonListLog = {}
-	state = { pass = 0, fail = 0, cineWasOn = cineWasOn, settingWas = ns.db and ns.db.addonListAll }
-	CinematicDB.addonListTest = state
-	local build, _, _, toc = GetBuildInfo()
-	Say(("start: client %s (build %s, toc %s), you %s, setting was %s, Quality of life page %s, CineMode was %s"):format(
-		ns.isRetail and "retail" or ns.isClassicEra and "Classic Era" or "Forever", tostring(build), tostring(toc),
-		tostring(UnitName("player")), tostring(state.settingWas), tostring(ns.db and ns.db.handleQuality),
-		tostring(cineWasOn)))
-	if ns.db then ns.db.addonListAll = true end
-	if ns.db and ns.db.handleQuality == false then
-		Say("  the Quality of life page is off: the setting can't work (FAIL)")
-		state.fail = state.fail + 1
-		return Finish("DONE")
-	end
-	StepOpen(state)
-end
+		return #said > 0 and table.concat(said, ", ") or "the window closed"
+	end,
+	steps = {
+		{ key = "open", title = "the AddOns list opens on All; a tick flipped, then your Reload UI", run = Open },
+		{ key = "saved", title = "after the reload: the flip kept; flipped back, then your Reload UI", run = Saved },
+		{ key = "back", title = "after the reload: back as it was", handsOff = true, seconds = 2, run = Back },
+	},
+})

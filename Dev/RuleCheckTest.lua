@@ -1,26 +1,27 @@
 -- /cine debug rulecheck: one run that settles the engine rules (Tools/engine)
 -- whose findings disagree or never said which client (2026-11-20). Run it on
--- each client. Steps on screen, each waiting as long as it takes (type the
--- command again to stop):
---   1 panel   on its own: a test panel lower left (text alpha, a zero-height
+-- each client. A kit test (Dev/TestKit.lua), each step waiting as long as
+-- it takes:
+--   1 panel   hands off: a test panel lower left (text alpha, a zero-height
 --             frame, Cyrillic after a font swap, the blank font), read back
 --             and screenshotted
 --   2 plate   stand where an enemy plate shows: every plate piece's
 --             GetPoint/GetLeft (healthBar.bgTexture first)
 --   3 camera  stand still: the test tilts and zooms the camera itself for
---             under a second, then SetView with blend style 1 and 0, zoom read
+--             under a second, then SetView with blend style 1 and 2, zoom read
 --             every 0.03 s and screenshots (view 4 is saved over, as the
 --             Shoulder Cam map test does)
 --   4 fight   fight an enemy: UNIT_COMBAT amounts and UNIT_AURA addedAuras,
 --             secret or plain; then in the fight CheckInteractDistance,
 --             SetUIVisibility(true) and SetCVar of a SoftTarget setting to
---             its own value, each watched for a blocked action; the plate walk
---             again
---   5 reload  out of the fight: ReloadUI() from addon code. Blocked = the run
---             ends here; reloaded = the next login logs it and ends the run.
--- A RESULT line per rule id at the end, and on screen. CineMode off for the
--- run and put back; enemy plates and blend style put back. Into
--- CinematicDB.ruleCheckLog. Dev copy only (CinematicDev.toc).
+--             its own value, each watched for a blocked action (blocked on
+--             purpose: not a FAIL); the plate walk again
+--   5 reload  out of the fight: a RESULT line per rule id, enemy plates and
+--             the blend style put back, then ReloadUI() from addon code.
+--             Blocked: its RESULT here (and step 6 has nothing to do);
+--   6 after   reloaded: the kit picks up here after the login, its RESULT.
+-- RESULT lines are facts for Tools/engine, not verdicts. CineMode off for
+-- the run (the kit). Into CinematicDB.ruleCheckLog. Dev copy only.
 local ADDON_NAME, ns = ...
 
 local BLANK = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Fonts\\Blank.ttf"
@@ -33,7 +34,7 @@ local SHOT_GAP = 1.15 -- seconds between screenshots (the game names them by the
 local PLATES = ns.CVarSet("Rule check: enemy plates", "/cine debug rulecheck: enemy plates on for the run",
 	{ values = { nameplateShowEnemies = "1" } })
 
-local run -- { at, step, results, events, ticker, cineWas, hits, auras, blocked, probe, ... }
+local run -- { r, at, found, events, hits, auraLines, probe, panel, blendWas } while a run goes
 
 local function Client()
 	if ns.isRetail then return "retail" end
@@ -41,8 +42,7 @@ local function Client()
 end
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.ruleCheckLog
-	if log then log[#log + 1] = ("%s %.2f %s"):format(date("%H:%M:%S"), run and GetTime() - run.at or 0, text) end
+	if run then run.r:Log(("%.2f %s"):format(GetTime() - run.at, text)) end
 end
 
 local function Secret(value) return ns.Check.Secret(value) end
@@ -52,41 +52,27 @@ local function Show(value)
 end
 
 local function Result(id, text)
-	if run then run.results[#run.results + 1] = id .. ": " .. text end
 	Say("RESULT " .. id .. ": " .. text)
 end
 
-local function Prompt(text, sub)
-	ns.PadTestBox(text, sub or "", 1, 0.82, 0)
-end
-
+-- A shot at its exact moment (the camera's: a paced r:Shot waits 1.5 s first).
 local function Shot(what)
-	if ns.PadTestBoxHide then ns.PadTestBoxHide() end
+	if ns.DevErrorWindowHide then pcall(ns.DevErrorWindowHide) end
 	local ok = pcall(function() Screenshot() end)
 	Say(ok and ("  screenshot (%s) at %s"):format(what, date("%m%d%y_%H%M%S")) or "  screenshot failed: " .. what)
 end
 
-local function CineOn() return ns.IsCineModeOn and ns.IsCineModeOn() and true or false end
-local function SetCine(on)
-	if CineOn() ~= on and _G.Cinematic_ToggleCineMode then
-		_G.Cinematic_ToggleCineMode()
-		Say("  CineMode turned " .. (on and "ON" or "OFF") .. " by the test")
-	end
-end
-
 -- fn() in a pcall, with every ADDON_ACTION_BLOCKED in the next second put
--- down to it; then done(ok, first return, blocked names).
-local function Probe(label, fn, done)
+-- down to it: ok, its first return, the blocked names.
+local function BlockProbe(r, label, fn)
 	run.probe = { label = label, blocked = {} }
 	local ok, a = pcall(fn)
 	Say(("  probe %s: %s %s"):format(label, ok and "ran" or "error", ok and Show(a) or tostring(a)))
-	C_Timer.After(1, function()
-		if not run then return end
-		local blocked = run.probe and run.probe.blocked or {}
-		run.probe = nil
-		Say(("  probe %s: blocked actions %s"):format(label, #blocked > 0 and table.concat(blocked, ", ") or "none"))
-		done(ok, a, blocked)
-	end)
+	r:Sleep(1)
+	local blocked = run.probe and run.probe.blocked or {}
+	run.probe = nil
+	Say(("  probe %s: blocked actions %s"):format(label, #blocked > 0 and table.concat(blocked, ", ") or "none"))
+	return ok, a, blocked
 end
 
 -- Step 1: the panel ---------------------------------------------------------
@@ -247,225 +233,57 @@ local function ZoomSampler(label, seconds)
 end
 
 -- One trial: tilt down and zoom out, then SetView(VIEW_SLOT) under the blend
--- style; next() after its shots.
-local function ViewTrial(style, nextStep)
+-- style, shots at their moments.
+local function ViewTrial(r, style)
 	Say(("  view trial: blend style %s, zoom before %s"):format(style, Show(GetCameraZoom())))
 	MoveViewDownStart()
 	CameraZoomOut(6)
-	C_Timer.After(0.4, function()
-		MoveViewDownStop()
-		C_Timer.After(1.2, function()
-			if not run then return end
-			-- (Shots at least 1.1 s apart: the game names them by the second, so
-			-- two in one second overwrite each other; 2026-11-20 run lost 4.)
-			Shot("blend " .. style .. ": moved, before SetView")
-			C_Timer.After(SHOT_GAP, function()
-				if not run then return end
-				SetCVar("cameraViewBlendStyle", style)
-				ZoomSampler("after SetView, blend " .. style, 1.6)
-				SetView(VIEW_SLOT)
-				C_Timer.After(0.15, function() Shot("blend " .. style .. ": 0.15 s after SetView") end)
-				C_Timer.After(0.15 + SHOT_GAP, function()
-					Shot("blend " .. style .. ": " .. (0.15 + SHOT_GAP) .. " s after SetView")
-				end)
-				C_Timer.After(2.5, function() if run then nextStep() end end)
-			end)
-		end)
-	end)
+	r:Sleep(0.4)
+	MoveViewDownStop()
+	r:Sleep(1.2)
+	-- (Shots at least 1.1 s apart: the game names them by the second, so
+	-- two in one second overwrite each other; 2026-11-20 run lost 4.)
+	Shot("blend " .. style .. ": moved, before SetView")
+	r:Sleep(SHOT_GAP)
+	SetCVar("cameraViewBlendStyle", style)
+	ZoomSampler("after SetView, blend " .. style, 1.6)
+	SetView(VIEW_SLOT)
+	r:Sleep(0.15)
+	Shot("blend " .. style .. ": 0.15 s after SetView")
+	r:Sleep(SHOT_GAP)
+	Shot("blend " .. style .. ": " .. (0.15 + SHOT_GAP) .. " s after SetView")
+	r:Sleep(2.5 - 0.15 - SHOT_GAP)
 end
 
-local function Camera(done)
+local function Camera(r)
 	run.blendWas = GetCVar("cameraViewBlendStyle")
+	r:Keep("blendWas", run.blendWas)
 	Say(("  camera: blend style %s, zoom %s, view %d saved over"):format(tostring(run.blendWas),
 		Show(GetCameraZoom()), VIEW_SLOT))
 	pcall(_G.SaveView, VIEW_SLOT)
 	Shot("tilt: before")
 	-- Tilt sign: a short MoveViewDown, shots before and after (I read them).
-	C_Timer.After(SHOT_GAP, function()
-	if not run then return end
+	r:Sleep(SHOT_GAP)
 	MoveViewDownStart()
-	C_Timer.After(0.3, function()
-		MoveViewDownStop()
-		C_Timer.After(0.3, function()
-			if not run then return end
-			Shot("tilt: after MoveViewDown 0.3 s")
-			-- (Style 1 brings a view back; 0 did nothing at all, 2026-11-20, so the
-			-- trials are 1 and 2, and the view is put back under 1 at the end.)
-			SetCVar("cameraViewBlendStyle", "1")
-			SetView(VIEW_SLOT)
-			C_Timer.After(1.5, function()
-				if not run then return end
-				ViewTrial("1", function()
-					ViewTrial("2", function()
-						SetCVar("cameraViewBlendStyle", "1")
-						SetView(VIEW_SLOT)
-						C_Timer.After(1.5, function()
-							if not run then return end
-							SetCVar("cameraViewBlendStyle", run.blendWas or "1")
-							Say("  view put back; blend style put back: " .. tostring(GetCVar("cameraViewBlendStyle")))
-							done()
-						end)
-					end)
-				end)
-			end)
-		end)
-	end)
-	end)
+	r:Sleep(0.3)
+	MoveViewDownStop()
+	r:Sleep(0.3)
+	Shot("tilt: after MoveViewDown 0.3 s")
+	-- (Style 1 brings a view back; 0 did nothing at all, 2026-11-20, so the
+	-- trials are 1 and 2, and the view is put back under 1 at the end.)
+	SetCVar("cameraViewBlendStyle", "1")
+	SetView(VIEW_SLOT)
+	r:Sleep(1.5)
+	ViewTrial(r, "1")
+	ViewTrial(r, "2")
+	SetCVar("cameraViewBlendStyle", "1")
+	SetView(VIEW_SLOT)
+	r:Sleep(1.5)
+	SetCVar("cameraViewBlendStyle", run.blendWas or "1")
+	Say("  view put back; blend style put back: " .. tostring(GetCVar("cameraViewBlendStyle")))
 end
 
--- Ending -------------------------------------------------------------------
-
-local function Restore()
-	if run.ticker then run.ticker:Cancel() end
-	run.events:UnregisterAllEvents()
-	run.events:SetScript("OnEvent", nil)
-	if run.panel then run.panel:Hide() end
-	if run.blendWas then SetCVar("cameraViewBlendStyle", run.blendWas) end
-	ns.ApplyCVarSet(PLATES, false)
-	if run.cineWas then SetCine(true) end
-end
-
-local function DoneBox(lines, reloaded)
-	ns.PadTestBox("Rule check DONE." .. (reloaded and " Say \"check log\"." or " /reload, then say \"check log\"."),
-		table.concat(lines, "\n"), 1, 1, 1)
-	C_Timer.After(40, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Stop()
-	Say("stopped early")
-	Restore()
-	run = nil
-	ns.PadTestBox("Rule check stopped.", "", 1, 1, 1)
-	C_Timer.After(10, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Results()
-	local c, f = Client(), run.found
-	Result(c .. ".fontstring.color-alpha-is-alpha", ("B's text alpha after SetAlpha(1) read %s (0.16 = two values"
-		.. ", 1 = one; the screenshot says what drew)"):format(Show(f.alphaB)))
-	Result(c .. ".font.setfont-rejects-empty-glyphs", "SetFont(Blank.ttf) returned " .. Show(f.blank))
-	Result(c .. ".plate.bgtexture-getpoint", f.plate and ("out of fights bgTexture %s; %d pieces readable, %d errors")
-		:format(f.plate[1], f.plate[2], f.plate[3]) or "no plate walked")
-	Result(c .. ".plate.getpoint-in-fight", f.platefight and ("bgTexture %s; %d pieces readable, %d errors")
-		:format(f.platefight[1], f.platefight[2], f.platefight[3]) or "no plate walked in the fight")
-	Result(c .. ".unit_combat.amount", ("%d of %d amounts secret"):format(f.secretHits or 0, run.hits))
-	Result(c .. ".unit_aura.addedauras", ("added auras in fights: on you %d secret, %d plain; on others %d secret,"
-		.. " %d plain"):format(f.secretplayer or 0, f.plainplayer or 0, f.secretother or 0, f.plainother or 0))
-	for _, key in ipairs({ "interact", "uivis", "softcvar" }) do
-		local p = f[key]
-		Result(c .. ".probe." .. key, p or "not run (no fight)")
-	end
-end
-
--- Reload: the last step, run after everything else is put back.
-local function TryReload()
-	local lines = run.results
-	CinematicDB.ruleCheckReload = { at = time(), client = Client() }
-	Say("reload: calling ReloadUI() from addon code")
-	run.probe = { label = "ReloadUI", blocked = {} }
-	local ok, err = pcall(ReloadUI)
-	Say("  ReloadUI pcall: " .. (ok and "ran" or tostring(err)))
-	C_Timer.After(2, function()
-		local blocked = run and run.probe and run.probe.blocked or {}
-		CinematicDB.ruleCheckReload = nil
-		lines[#lines + 1] = ""
-		local text = ("ReloadUI from addon code did not reload; blocked %s"):format(#blocked > 0
-			and table.concat(blocked, ", ") or "none heard")
-		Say("RESULT " .. Client() .. ".reloadui.addon-code: " .. text)
-		lines[#lines + 1] = "reload: " .. text
-		if run then
-			run.events:UnregisterAllEvents()
-			run = nil
-		end
-		Say("done")
-		DoneBox(lines, false)
-	end)
-end
-
-local function Finish()
-	Results()
-	Restore()
-	Say("settings put back; reload step next")
-	Prompt("5/5: Last: the test calls ReloadUI() itself in 3 s.", "If the UI reloads, the run ends on its own")
-	local events = run.events
-	-- (Kept listening for the blocked action alone.)
-	events:RegisterEvent("ADDON_ACTION_BLOCKED")
-	events:RegisterEvent("ADDON_ACTION_FORBIDDEN")
-	events:SetScript("OnEvent", function(_, event, addon, fn)
-		if run and run.probe then run.probe.blocked[#run.probe.blocked + 1] = event .. " " .. tostring(fn) end
-		Say(("  %s %s %s"):format(event, tostring(addon), tostring(fn)))
-	end)
-	C_Timer.After(3, function() if run then TryReload() end end)
-end
-
--- Steps ----------------------------------------------------------------------
-
-local function Go(step)
-	run.step, run.stepAt = step, GetTime()
-	Say(("--- step %s (fight %s) ---"):format(step, tostring(InCombatLockdown())))
-end
-
-local function FightProbes()
-	run.probing = true
-	local f = run.found
-	Probe("CheckInteractDistance target 3", function() return CheckInteractDistance("target", 3) end,
-		function(ok, a, blocked)
-			f.interact = (ok and "answered " .. Show(a) or "error") .. (#blocked > 0 and ", blocked" or ", not blocked")
-			Probe("SetUIVisibility(true)", function() SetUIVisibility(true) end, function(ok2, _, blocked2)
-				f.uivis = (ok2 and "ran" or "error") .. (#blocked2 > 0 and ", blocked " .. blocked2[1] or ", not blocked")
-				local cvar = "SoftTargetEnemy"
-				Probe("SetCVar " .. cvar .. " to its own value", function() return SetCVar(cvar, GetCVar(cvar)) end,
-					function(ok3, a3, blocked3)
-						f.softcvar = (ok3 and "ran " .. Show(a3) or "error")
-							.. (#blocked3 > 0 and ", blocked " .. blocked3[1] or ", not blocked")
-						local plate = APlate("target")
-						if plate then
-							local bg, n, errors = WalkPlate(plate, "fight plate")
-							f.platefight = { bg, n, errors }
-						end
-						run.probed = true
-					end)
-			end)
-		end)
-end
-
-local function Tick()
-	if CineOn() then SetCine(false) end
-	local step = run.step
-	if step == "plate" then
-		local plate = APlate()
-		if not plate then
-			Prompt("2/5: Stand where an enemy's nameplate shows.", "Waiting for a nameplate")
-			return
-		end
-		local bg, n, errors = WalkPlate(plate, "plate")
-		run.found.plate = { bg, n, errors }
-		Go("camera")
-		Prompt("3/5: Stand still in the open (no trees or roof above). The camera moves by itself for a few seconds.",
-			"Don't touch the mouse")
-		Camera(function() if run then Go("fight") end end)
-	elseif step == "fight" then
-		if not InCombatLockdown() then
-			Prompt("4/5: Attack an enemy and keep fighting.", ("Hits heard %d, auras %d"):format(run.hits, run.auraLines))
-			return
-		end
-		if not run.probing then FightProbes() end
-		if run.probed and run.hits >= HITS then
-			Go("end")
-			Prompt("4/5: Done in the fight. Finish it.", "Waiting for the fight to end")
-		else
-			Prompt("4/5: Keep fighting.", ("Hits heard %d of %d, probes %s"):format(run.hits, HITS,
-				run.probed and "done" or "running"))
-		end
-	elseif step == "end" then
-		if InCombatLockdown() then
-			Prompt("4/5: Done in the fight. Finish it.", "Waiting for the fight to end")
-			return
-		end
-		Go("reload")
-		Finish()
-	end
-end
+-- Events ---------------------------------------------------------------------
 
 local function OnEvent(_, event, ...)
 	local f = run.found
@@ -508,24 +326,21 @@ local function OnEvent(_, event, ...)
 	end
 end
 
-function ns.RuleCheckTest()
+-- Set up: enemy plates on, the events heard (out of a fight).
+local function Setup(r)
 	ns.debugNoCopyWindow = true
-	if run then
-		Stop()
-		return
-	end
+	-- (After the reload, step 6 alone: nothing to set up.)
+	if CinematicDB.ruleCheckReload then return end
 	if InCombatLockdown() then
-		ns.Print("rule check: not in a fight")
+		r.cant = "in a fight: start it out of one"
 		return
 	end
-	CinematicDB.ruleCheckLog = {}
-	run = { at = GetTime(), results = {}, found = {}, hits = 0, auraLines = 0 }
-	Say(("start: %s (game %s, build %s), version %s, CineMode %s, blend style %s, enemy plates %s"):format(Client(),
+	run = { r = r, at = GetTime(), found = {}, hits = 0, auraLines = 0 }
+	Say(("start: %s (game %s, build %s), version %s, blend style %s, enemy plates %s"):format(Client(),
 		tostring((select(4, GetBuildInfo()))), tostring((select(2, GetBuildInfo()))),
 		tostring(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")),
-		tostring(CineOn()), tostring(GetCVar("cameraViewBlendStyle")), tostring(GetCVar("nameplateShowEnemies"))))
-	run.cineWas = CineOn()
-	SetCine(false)
+		tostring(GetCVar("cameraViewBlendStyle")), tostring(GetCVar("nameplateShowEnemies"))))
+	r:Keep("plates", true)
 	ns.ApplyCVarSet(PLATES, true)
 	run.events = CreateFrame("Frame")
 	local registered = {}
@@ -538,40 +353,152 @@ function ns.RuleCheckTest()
 		local ok, err = pcall(OnEvent, ...)
 		if not ok then Say("event error: " .. tostring(err)) end
 	end)
-	ns.TestPrompt("Rule check: follow the box (type it again to stop)")
-	Go("panel")
-	Prompt("1/5: Nothing to do: reading a test panel.", "Screenshot in a second")
-	local ok, err = pcall(Panel)
-	if not ok then Say("panel error: " .. tostring(err)) end
-	C_Timer.After(1, function()
-		if not run then return end
-		Shot("panel")
-		C_Timer.After(0.5, function()
-			if not run then return end
-			if run.panel then run.panel:Hide() end
-			Go("plate")
-			run.ticker = C_Timer.NewTicker(0.25, function()
-				if not run then return end
-				local ok2, err2 = pcall(Tick)
-				if not ok2 then
-					Say("error: " .. tostring(err2))
-					if run then Stop() end
-				end
-			end)
-		end)
-	end)
 end
 
--- A reload that went through: the next login logs it and shows DONE.
-local login = CreateFrame("Frame")
-login:RegisterEvent("PLAYER_LOGIN")
-login:SetScript("OnEvent", function(self)
-	self:UnregisterAllEvents()
-	local pending = CinematicDB and CinematicDB.ruleCheckReload
-	if not pending then return end
-	CinematicDB.ruleCheckReload = nil
-	Say(("RESULT %s.reloadui.addon-code: ReloadUI() from addon code reloaded the UI (%d s after the call)"):format(
-		tostring(pending.client), time() - (pending.at or time())))
-	Say("done")
-	C_Timer.After(3, function() DoneBox({ "ReloadUI from addon code reloaded the UI" }, true) end)
-end)
+local function Cant(r)
+	if r.cant then
+		r:Skip(r.cant)
+		return true
+	end
+	if not run then
+		r:Skip("nothing set up (a run after the reload: step 6 only)")
+		return true
+	end
+end
+
+local function Results()
+	local c, f = Client(), run.found
+	Result(c .. ".fontstring.color-alpha-is-alpha", ("B's text alpha after SetAlpha(1) read %s (0.16 = two values"
+		.. ", 1 = one; the screenshot says what drew)"):format(Show(f.alphaB)))
+	Result(c .. ".font.setfont-rejects-empty-glyphs", "SetFont(Blank.ttf) returned " .. Show(f.blank))
+	Result(c .. ".plate.bgtexture-getpoint", f.plate and ("out of fights bgTexture %s; %d pieces readable, %d errors")
+		:format(f.plate[1], f.plate[2], f.plate[3]) or "no plate walked")
+	Result(c .. ".plate.getpoint-in-fight", f.platefight and ("bgTexture %s; %d pieces readable, %d errors")
+		:format(f.platefight[1], f.platefight[2], f.platefight[3]) or "no plate walked in the fight")
+	Result(c .. ".unit_combat.amount", ("%d of %d amounts secret"):format(f.secretHits or 0, run.hits))
+	Result(c .. ".unit_aura.addedauras", ("added auras in fights: on you %d secret, %d plain; on others %d secret,"
+		.. " %d plain"):format(f.secretplayer or 0, f.plainplayer or 0, f.secretother or 0, f.plainother or 0))
+	for _, key in ipairs({ "interact", "uivis", "softcvar" }) do
+		local p = f[key]
+		Result(c .. ".probe." .. key, p or "not run (no fight)")
+	end
+end
+
+-- What the run changed, let go (before the reload: the kit's put back
+-- comes after it only if the UI doesn't reload).
+local function LetGo()
+	if not run then return end
+	if run.panel then run.panel:Hide() end
+	if run.blendWas then SetCVar("cameraViewBlendStyle", run.blendWas) end
+	ns.ApplyCVarSet(PLATES, false)
+	if run.events then
+		run.events:UnregisterEvent("UNIT_COMBAT")
+		run.events:UnregisterEvent("UNIT_AURA")
+	end
+end
+
+ns.TestKit.Define({
+	name = "rulecheck",
+	key = "ruleCheck",
+	title = "Rule check",
+	about = "settles the engine rules whose findings disagree (Tools/engine): panel, plates, camera, a fight, ReloadUI",
+	needs = "Open ground (no roof), an enemy's nameplate in view, an enemy to fight",
+	cvars = { "cameraViewBlendStyle", "nameplateShowEnemies" },
+	files = { "Plates/PlateParts.lua", "Camera/Camera.lua" },
+	setup = Setup,
+	finish = function()
+		if not run then return end
+		LetGo()
+		if run.events then
+			run.events:UnregisterAllEvents()
+			run.events:SetScript("OnEvent", nil)
+		end
+		run = nil
+	end,
+	putBack = function(extra)
+		if extra.plates then ns.ApplyCVarSet(PLATES, false) end
+		if type(extra.blendWas) == "string" and extra.blendWas ~= "<nil>" then
+			SetCVar("cameraViewBlendStyle", extra.blendWas)
+		end
+		CinematicDB.ruleCheckReload = nil
+		return "enemy plates let go, blend style " .. tostring(GetCVar("cameraViewBlendStyle"))
+	end,
+	steps = {
+		{ key = "panel", title = "a test panel read back", handsOff = true, run = function(r)
+			if Cant(r) then return end
+			local ok, err = pcall(Panel)
+			if not ok then Say("panel error: " .. tostring(err)) end
+			r:Sleep(1)
+			r:Shot("panel", run.panel and { behind = run.panel } or nil)
+			if run.panel then run.panel:Hide() end
+		end },
+		{ key = "plate", title = "an enemy plate walked", run = function(r)
+			if Cant(r) then return end
+			local plate = r:WaitFor("Stand where an enemy's nameplate shows.", { check = function() return APlate() end })
+			local bg, n, errors = WalkPlate(type(plate) == "table" and plate or APlate(), "plate")
+			run.found.plate = { bg, n, errors }
+		end },
+		{ key = "camera", title = "the camera tilted, zoomed and set back", handsOff = true, run = function(r)
+			if Cant(r) then return end
+			r:Prompt("Stand still in the open (no trees or roof above). The camera moves by itself: hands off, don't touch the mouse.",
+				nil, 18, nil, true)
+			Camera(r)
+		end },
+		{ key = "fight", title = "a fight: amounts, auras, the probes", blockedOk = true, run = function(r)
+			if Cant(r) then return end
+			local f = run.found
+			r:WaitFor("Attack an enemy and keep fighting.", { check = InCombatLockdown })
+			local ok, a, blocked = BlockProbe(r, "CheckInteractDistance target 3",
+				function() return CheckInteractDistance("target", 3) end)
+			f.interact = (ok and "answered " .. Show(a) or "error") .. (#blocked > 0 and ", blocked" or ", not blocked")
+			local okUi, _, blockedUi = BlockProbe(r, "SetUIVisibility(true)", function() SetUIVisibility(true) end)
+			f.uivis = (okUi and "ran" or "error") .. (#blockedUi > 0 and ", blocked " .. blockedUi[1] or ", not blocked")
+			local cvar = "SoftTargetEnemy"
+			ok, a, blocked = BlockProbe(r, "SetCVar " .. cvar .. " to its own value",
+				function() return SetCVar(cvar, GetCVar(cvar)) end)
+			f.softcvar = (ok and "ran " .. Show(a) or "error") .. (#blocked > 0 and ", blocked " .. blocked[1] or ", not blocked")
+			local plate = APlate("target")
+			if plate then
+				local bg, n, errors = WalkPlate(plate, "fight plate")
+				f.platefight = { bg, n, errors }
+			end
+			if run.hits < HITS then
+				r:WaitFor(("Keep fighting (%d hits heard of %d)."):format(run.hits, HITS),
+					{ check = function() return run.hits >= HITS end })
+			end
+			r:WaitFor("Done in the fight. Finish it.", { check = function() return not InCombatLockdown() end })
+		end },
+		{ key = "reload", title = "the results, then ReloadUI() from addon code", blockedOk = true, run = function(r)
+			if Cant(r) then return end
+			Results()
+			LetGo()
+			Say("settings put back; the reload next")
+			r:Prompt("Last: the test calls ReloadUI() itself in 3 s. Hands off: if the UI reloads, the run picks up after it.",
+				nil, 3, nil, true)
+			r:Sleep(3)
+			-- (Picked up at step 6 if it reloads.)
+			r:SaveResume()
+			CinematicDB.ruleCheckReload = { at = time(), client = Client() }
+			Say("reload: calling ReloadUI() from addon code")
+			run.probe = { label = "ReloadUI", blocked = {} }
+			local ok, err = pcall(ReloadUI)
+			Say("  ReloadUI pcall: " .. (ok and "ran" or tostring(err)))
+			r:Sleep(2)
+			local blocked = run.probe and run.probe.blocked or {}
+			run.probe = nil
+			-- (Still here: it didn't reload; nothing to pick up.)
+			CinematicDB.ruleCheckReload, CinematicDB.ruleCheckResume = nil, nil
+			Result(Client() .. ".reloadui.addon-code", ("ReloadUI from addon code did not reload; blocked %s"):format(
+				#blocked > 0 and table.concat(blocked, ", ") or "none heard"))
+		end },
+		{ key = "after", title = "after the reload", handsOff = true, run = function(r)
+			local pending = CinematicDB.ruleCheckReload
+			if not pending then
+				return r:Log("no reload went through: step 5's RESULT says so")
+			end
+			CinematicDB.ruleCheckReload = nil
+			r:Log(("RESULT %s.reloadui.addon-code: ReloadUI() from addon code reloaded the UI (%d s after the call)"):format(
+				tostring(pending.client), time() - (pending.at or time())))
+		end },
+	},
+})

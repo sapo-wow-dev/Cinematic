@@ -3,17 +3,25 @@
 -- Changes no settings. Watches every party frame it can find (the game's,
 -- the raid-style ones and other addons' such as DaylightUI's) at every frame
 -- drawn: its own alpha, its alpha on screen, shown or not, and our fade. Each
--- change goes to the log ("partyflicker"), and so does every SetAlpha an
--- addon makes on a frame we fade (with the line of code that made it) and
--- every one of ours, the raid aura settings (raidFramesDisplayBuffs...)
--- changing, a screenshot every 5 seconds and a verdict per step: flickers
--- (gone then back within a second) and how often its alpha was set back and
--- forth. "partyflicker 3": only that step. Typed again while running: stops.
+-- change goes to the log, and so does every SetAlpha an addon makes on a
+-- frame we fade (with the line of code that made it) and every one of ours,
+-- the raid aura settings (raidFramesDisplayBuffs...) changing, a screenshot
+-- every 5 seconds and a verdict per step: PASS when steady, FAIL when it
+-- flickers (gone then back within a second) or its alpha is set back and
+-- forth (ours straight after an addon's, over 20 times).
 -- (2026-11-19, after a run where DaylightUI dimmed with plain SetAlpha only:
 -- its repaints are counted by kind, plain or SetAlphaFromBoolean (secret),
 -- an addon's or ours logged only when the value changes, each party unit's
 -- dead / ghost / in range logged as it changes, and a step 5 for a member
--- who's dead and far off, the player's clip. "partyflicker 35": those two.)
+-- who's dead and far off, the player's clip.)
+-- A kit test (Dev/TestKit.lua): the test turns CineMode off or on for each
+-- step itself (back as it was after); not in a party = each step SKIPs.
+--   1 still  CineMode off, standing still
+--   2 cine   CineMode on, standing still
+--   3 range  CineMode on, a member walks out of range and back
+--   4 fight  CineMode on, a fight with the party close by
+--   5 ghost  CineMode on, a member dead far from you (or you, released)
+-- "partyflicker 3 5": only those. Into CinematicDB.partyFlickerTestLog.
 -- Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
@@ -28,21 +36,21 @@ local ADDONS = { "DaylightUI", "DaylightUI_UnitFrames", "ElvUI", "EllesmereUI", 
 	"Grid2", "VuhDo", "Cell", "ShadowedUnitFrames", "PitBull4", "Aptechka" }
 
 local STEPS = {
-	{ key = "still", length = 30, cine = false, say = "1/5 CINEMODE OFF: in a party, stand still, mouse away " ..
+	{ key = "still", length = 30, cine = false, say = "CINEMODE OFF: in a party, stand still, mouse away " ..
 		"from your frames. Watch the party frames: do they blink?" },
-	{ key = "cine", length = 30, cine = true, say = "2/5 CINEMODE ON: stand still, mouse away from your " ..
+	{ key = "cine", length = 30, cine = true, say = "CINEMODE ON: stand still, mouse away from your " ..
 		"frames. Watch the party frames: do they blink?" },
-	{ key = "range", length = 40, cine = true, say = "3/5 OUT OF RANGE: CineMode on, walk far from a party " ..
+	{ key = "range", length = 40, cine = true, say = "OUT OF RANGE: CineMode on, walk far from a party " ..
 		"member (or have them walk off), then back. Watch their frame" },
-	{ key = "fight", length = 40, cine = true, say = "4/5 FIGHT: CineMode on, start a fight with your party " ..
+	{ key = "fight", length = 40, cine = true, say = "FIGHT: CineMode on, start a fight with your party " ..
 		"close by, keep it going. Watch the party frames" },
-	{ key = "ghost", length = 60, cine = true, say = "5/5 DEAD: CineMode on, a party member dies far from you " ..
+	{ key = "ghost", length = 60, cine = true, say = "DEAD: CineMode on, a party member dies far from you " ..
 		"(or you die and release). Watch their frames: do they blink?" },
 }
 
-local run
+local run -- { r, watched, entries, count, scanned, step, oldTrace, unitState, foundAt }
 local watcher = CreateFrame("Frame")
-local function Log(text) ns.Log("partyflicker", text) end
+local function Log(text) if run and run.r then run.r:Log(text) end end
 local function Secret(value) return issecretvalue and issecretvalue(value) or false end
 local function Num(value)
 	if value == nil then return "nil" end
@@ -50,8 +58,6 @@ local function Num(value)
 	if type(value) == "number" then return ("%.2f"):format(value) end
 	return tostring(value)
 end
--- (Wrapped: C_Timer refused the game's Screenshot itself on WoW Forever.)
-local function Shot() Screenshot() end
 local function Loaded(name)
 	local isLoaded = C_AddOns and C_AddOns.IsAddOnLoaded or _G.IsAddOnLoaded
 	local ok, yes = pcall(isLoaded, name)
@@ -62,6 +68,7 @@ local function Version(name)
 	local ok, version = pcall(meta, name, "Version")
 	return ok and version or "?"
 end
+local function CineOn() return ns.lastCinematic and true or false end
 
 -- The first line of code outside Cinematic (and the game's hook glue) that
 -- led here: who set the alpha.
@@ -132,9 +139,9 @@ end
 -- through the alpha trace's hook, which stays as it was.)
 local function Trace(entry, what, value)
 	local step = run and run.step
-	local watch = step and step.started and not step.skip and run.entries[entry]
+	local watch = step and step.recording and run.entries[entry]
 	local now = GetTime()
-	if not watch or now - step.at < READ then return end
+	if not watch then return end
 	if what == "ours" then
 		step.ours = (step.ours or 0) + 1
 	else
@@ -152,7 +159,7 @@ local function Trace(entry, what, value)
 	watch["last" .. (what == "ours" and "Ours" or "Theirs")] = said
 	step.lines = (step.lines or 0) + 1
 	if step.lines <= MAX_LINES then
-		Log(("%s %.2fs %s %s %s (fade %s, base %s)%s"):format(step.key, now - step.at - READ, watch.label, what,
+		Log(("%s %.2fs %s %s %s (fade %s, base %s)%s"):format(step.key, now - step.at, watch.label, what,
 			Num(value), Num(entry.alpha), Num(entry.baseAlpha), what == "ours" and "" or (" by " .. Caller())))
 	end
 end
@@ -176,7 +183,7 @@ local function SampleUnits(step, now)
 				unit == "player" and "-" or Ask(UnitInRange, unit))
 			if state ~= run.unitState[unit] then
 				run.unitState[unit] = state
-				Log(("%s %.2fs unit %s: %s"):format(step.key, now - step.at - READ, unit, state))
+				Log(("%s %.2fs unit %s: %s"):format(step.key, now - step.at, unit, state))
 			end
 		end
 	end
@@ -197,7 +204,7 @@ local function Sample(step, now)
 			watch.last = state
 			step.lines = (step.lines or 0) + 1
 			if step.lines <= MAX_LINES then
-				Log(("%s %.2fs %s %s"):format(step.key, now - step.at - READ, watch.label, state))
+				Log(("%s %.2fs %s %s"):format(step.key, now - step.at, watch.label, state))
 			end
 		end
 		-- (Up: shown and drawn over a fifth; secret counts as up, and so does
@@ -219,89 +226,11 @@ local function Sample(step, now)
 	end
 end
 
-local function Verdict(step)
-	if step.skip then return ("%s: SKIPPED, %s"):format(step.key, step.skip) end
-	if run.count == 0 then return ("%s: FAILED, no party frames found (in a party?)"):format(step.key) end
-	local fight = step.spec.key ~= "fight" and step.fighting and ", a fight came in" or ""
-	local churn = ("addon SetAlpha %d (plain %d, secret %d), ours %d, back to back %d, state changes %d"):format(
-		step.theirs or 0, step.plain or 0, step.secret or 0, step.ours or 0, step.tugs or 0, step.changes or 0)
-	if (step.flickers or 0) > 0 then
-		return ("%s: FLICKERED %d times (%s%s)"):format(step.key, step.flickers, churn, fight)
-	end
-	if (step.tugs or 0) > 20 then
-		return ("%s: NO FLICKER SEEN, but alpha set back and forth (%s%s)"):format(step.key, churn, fight)
-	end
-	return ("%s: PASS, steady (%s%s), %d screenshots"):format(step.key, churn, fight, step.shots or 0)
-end
-
-local function Finish(stopped)
-	if not run then return end
-	run.watcher:SetScript("OnUpdate", nil)
-	run.watcher:UnregisterAllEvents()
-	ns.AlphaTrace = run.oldTrace
-	ns.Print(("Party flicker test %s"):format(stopped and "stopped" or "done"))
-	for _, step in ipairs(run.done) do
-		local verdict = Verdict(step)
-		Log("verdict " .. verdict)
-		ns.Print("  " .. verdict)
-	end
-	for _, watch in pairs(run.watched) do
-		if watch.flickers then Log(("frame %s flickered %d times"):format(watch.label, watch.flickers)) end
-		if watch.plain or watch.secret then
-			Log(("frame %s repainted by its addon: plain %d, secret %d"):format(watch.label, watch.plain or 0,
-				watch.secret or 0))
-		end
-	end
-	ns.PadTestBox(stopped and "Test stopped." or "Test done.", "/reload, then say: check log", 1, 0.82, 0)
-	C_Timer.After(20, function() if not run then ns.PadTestBoxHide() end end)
-	run = nil
-end
-
+-- Each frame drawn while a step records.
 local function OnUpdate()
+	local step = run and run.step
+	if not (step and step.recording) then return end
 	local now = GetTime()
-	if not run.step then
-		run.index = run.index + 1
-		local spec = run.steps[run.index]
-		if not spec then return Finish(false) end
-		local step = { key = spec.key, at = now, spec = spec }
-		if not IsInGroup() then
-			step.skip = "not in a party"
-			Log(("%s skipped: %s"):format(step.key, step.skip))
-		end
-		run.step, run.done[#run.done + 1] = step, step
-	end
-	local step = run.step
-	local spec = step.spec
-	if step.skip then
-		ns.PadTestBox(spec.say, "SKIPPED: " .. step.skip, 1, 0.3, 0.3)
-		if now - step.at >= 4 then run.step = nil end
-		return
-	end
-	-- (Waiting on CineMode as the step wants it: the clock starts after.)
-	local cine = ns.lastCinematic and true or false
-	if not step.started then
-		if cine ~= spec.cine then
-			step.at = now
-			ns.PadTestBox(spec.say, spec.cine and "waiting: turn CineMode ON" or "waiting: turn CineMode OFF",
-				1, 0.82, 0)
-			return
-		end
-		step.started = true
-		step.at = now
-		FindFrames()
-		-- (Each step logs its first values again.)
-		for _, watch in pairs(run.watched) do watch.lastTheirs, watch.lastOurs = nil, nil end
-		run.unitState = nil
-		Log(("%s start: %d frames watched, CineMode %s, party frames %s"):format(step.key, run.count,
-			tostring(cine), ns.RaidStyleParty and (ns.RaidStyleParty() and "raid style" or "normal") or "?"))
-	end
-	local left = READ + spec.length - (now - step.at)
-	if now - step.at < READ then
-		ns.PadTestBox(spec.say, ("GET READY: starts in %d"):format(math.ceil(READ - (now - step.at))), 1, 0.82, 0)
-		return
-	end
-	ns.PadTestBox(spec.say, ("RECORDING: %d sec left%s"):format(math.ceil(left),
-		step.flickers and (", FLICKERS: %d"):format(step.flickers) or ""), 0.2, 1, 0.2)
 	step.fighting = step.fighting or InCombatLockdown()
 	-- (New frames as the group changes: a cheap look each second.)
 	if now - (run.foundAt or 0) >= 1 then
@@ -313,16 +242,10 @@ local function OnUpdate()
 		step.unitsAt = now
 		SampleUnits(step, now)
 	end
-	if now - (step.shotAt or 0) >= SHOT_EVERY then
-		step.shotAt = now
-		step.shots = (step.shots or 0) + 1
-		Log(("%s screenshot %d at %s"):format(step.key, step.shots, date("%H:%M:%S")))
-		pcall(Shot)
-	end
-	if left <= 0 then run.step = nil end
 end
 
 local function OnEvent(_, event, name, value)
+	if not run then return end
 	if event == "CVAR_UPDATE" and type(name) == "string" and CVARS[name:lower()] then
 		Log(("setting %s = %s%s"):format(name, tostring(value), run.step and (" (step " .. run.step.key .. ")") or ""))
 	elseif event == "GROUP_ROSTER_UPDATE" then
@@ -330,44 +253,129 @@ local function OnEvent(_, event, name, value)
 	end
 end
 
-function ns.PartyFlickerTest(only)
-	if run then return Finish(true) end
-	local steps = {}
-	if type(only) == "string" then
-		for number in only:gmatch("%d") do
-			if STEPS[tonumber(number)] then steps[#steps + 1] = STEPS[tonumber(number)] end
-		end
-	end
-	if #steps == 0 then steps = STEPS end
-	run = { steps = steps, index = 0, done = {}, watched = {}, entries = {}, count = 0 }
-	Log(("start: %d steps, client %s, in group %s (%d)"):format(#steps,
-		ns.isRetail and "retail" or "Forever/Classic", tostring(IsInGroup()), GetNumGroupMembers()))
-	local addons = {}
-	for _, name in ipairs(ADDONS) do
-		if Loaded(name) then addons[#addons + 1] = name .. " " .. Version(name) end
-	end
-	Log("frame addons: " .. (#addons > 0 and table.concat(addons, ", ") or "none"))
-	for cvar in pairs(CVARS) do
-		local value = GetCVar(cvar)
-		if value ~= nil then Log(("setting %s = %s at start"):format(cvar, value)) end
-	end
+-- The watch on, the alpha trace hooked (setup); both off (the end).
+local function Start(r)
+	run = { r = r, watched = {}, entries = {}, count = 0 }
 	run.oldTrace = ns.AlphaTrace
 	local old = run.oldTrace
 	ns.AlphaTrace = function(entry, what, value)
 		if old then old(entry, what, value) end
 		pcall(Trace, entry, what, value)
 	end
-	run.watcher = watcher
-	run.watcher:RegisterEvent("CVAR_UPDATE")
-	run.watcher:RegisterEvent("GROUP_ROSTER_UPDATE")
-	run.watcher:SetScript("OnEvent", OnEvent)
-	run.watcher:SetScript("OnUpdate", function()
+	watcher:RegisterEvent("CVAR_UPDATE")
+	watcher:RegisterEvent("GROUP_ROSTER_UPDATE")
+	watcher:SetScript("OnEvent", OnEvent)
+	watcher:SetScript("OnUpdate", function()
 		local ok, err = pcall(OnUpdate)
 		if not ok then
 			Log("error: " .. tostring(err))
-			ns.Print("Party flicker test error: " .. tostring(err))
-			Finish(true)
+			if run then run.step = nil end
 		end
 	end)
-	ns.Print(("Party flicker test: %d steps, follow the box (type it again to stop)"):format(#steps))
 end
+local function Stop()
+	watcher:SetScript("OnUpdate", nil)
+	watcher:UnregisterAllEvents()
+	if not run then return end
+	for _, watch in pairs(run.watched) do
+		if watch.flickers then Log(("frame %s flickered %d times"):format(watch.label, watch.flickers)) end
+		if watch.plain or watch.secret then
+			Log(("frame %s repainted by its addon: plain %d, secret %d"):format(watch.label, watch.plain or 0,
+				watch.secret or 0))
+		end
+	end
+	ns.AlphaTrace = run.oldTrace
+	run = nil
+end
+
+local function Verdict(r, step)
+	if run.count == 0 then return r:Fail(("%s: no party frames found (in a party?)"):format(step.key)) end
+	local fight = step.spec.key ~= "fight" and step.fighting and ", a fight came in" or ""
+	local churn = ("addon SetAlpha %d (plain %d, secret %d), ours %d, back to back %d, state changes %d"):format(
+		step.theirs or 0, step.plain or 0, step.secret or 0, step.ours or 0, step.tugs or 0, step.changes or 0)
+	if (step.flickers or 0) > 0 then
+		return r:Fail(("%s: FLICKERED %d times (%s%s)"):format(step.key, step.flickers, churn, fight))
+	end
+	if (step.tugs or 0) > 20 then
+		return r:Fail(("%s: no flicker seen, but alpha set back and forth (%s%s)"):format(step.key, churn, fight))
+	end
+	r:Pass(("%s: steady (%s%s), %d screenshots"):format(step.key, churn, fight, step.shots or 0))
+end
+
+local function Step(spec)
+	return function(r)
+		if not run then Start(r) end
+		run.r = r
+		if not IsInGroup() then return r:Skip("not in a party") end
+		-- (CineMode as the step wants it: the test switches it.)
+		r:Keep("cineWas", CineOn())
+		if CineOn() ~= spec.cine and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+		local step = { key = spec.key, spec = spec }
+		run.step = step
+		r:Sleep(READ)
+		FindFrames()
+		-- (Each step logs its first values again.)
+		for _, watch in pairs(run.watched) do watch.lastTheirs, watch.lastOurs = nil, nil end
+		run.unitState = nil
+		Log(("%s start: %d frames watched, CineMode %s, party frames %s"):format(step.key, run.count,
+			tostring(CineOn()), ns.RaidStyleParty and (ns.RaidStyleParty() and "raid style" or "normal") or "?"))
+		step.at, step.recording = GetTime(), true
+		local stop = step.at + spec.length
+		while GetTime() < stop do
+			r:Sleep(math.max(0.1, math.min(SHOT_EVERY - 2.7, stop - GetTime())))
+			if GetTime() >= stop then break end
+			step.shots = (step.shots or 0) + 1
+			r:Shot(("%s %d: the party frames"):format(step.key, step.shots))
+		end
+		step.recording = false
+		run.step = nil
+		Verdict(r, step)
+	end
+end
+
+ns.TestKit.Define({
+	name = "partyflicker",
+	key = "partyFlickerTest",
+	title = "Party frames flicker",
+	about = "party frames (the game's, raid style, other addons') blinking: CineMode off, on, out of range, fights, dead",
+	needs = "In a party (a member who can walk off, fight and die far away for steps 3 to 5)",
+	cineMode = true, -- (it switches CineMode for each step itself)
+	cvars = { "raidFramesDisplayBuffs", "raidFramesDisplayDebuffs", "useCompactPartyFrames", "raidOptionDisplayPets" },
+	files = { "Frames.lua", "Support/DaylightUI.lua" },
+	context = function()
+		local addons = {}
+		for _, name in ipairs(ADDONS) do
+			if Loaded(name) then addons[#addons + 1] = name .. " " .. Version(name) end
+		end
+		return ("in group %s (%d); frame addons: %s"):format(tostring(IsInGroup()), GetNumGroupMembers(),
+			#addons > 0 and table.concat(addons, ", ") or "none")
+	end,
+	setup = function(r) Start(r) end,
+	finish = function() Stop() end,
+	putBack = function(extra)
+		Stop()
+		local was = extra.cineWas
+		if was ~= nil and was ~= "<nil>" then
+			local function Back()
+				if CineOn() ~= was and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+			end
+			-- (At the login after a cut-off run: once CineMode has settled.)
+			if ns.TestKit.Running() then Back() else C_Timer.After(3, Back) end
+			return "CineMode " .. (was and "on" or "off") .. " as it was"
+		end
+		return "the watch stopped"
+	end,
+	-- (Each step's say is STEPS' words, on the box as it starts: 5 s to read, then recorded.)
+	steps = {
+		{ key = "still", title = "CineMode off, standing still", say = STEPS[1].say, seconds = READ + STEPS[1].length,
+			handsOff = true, run = Step(STEPS[1]) },
+		{ key = "cine", title = "CineMode on, standing still", say = STEPS[2].say, seconds = READ + STEPS[2].length,
+			handsOff = true, run = Step(STEPS[2]) },
+		{ key = "range", title = "a member out of range and back", say = STEPS[3].say,
+			seconds = READ + STEPS[3].length, run = Step(STEPS[3]) },
+		{ key = "fight", title = "a fight with the party close by", say = STEPS[4].say,
+			seconds = READ + STEPS[4].length, run = Step(STEPS[4]) },
+		{ key = "ghost", title = "a member dead far from you", say = STEPS[5].say, seconds = READ + STEPS[5].length,
+			run = Step(STEPS[5]) },
+	},
+})

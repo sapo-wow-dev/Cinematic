@@ -1,20 +1,26 @@
 -- /cine debug npcnames: one run on guards' names flashing up as you turn
 -- (2026-11-18, Stormwind: a Stormwind City Patroller's name up one moment,
 -- gone the next; no title, so the Service NPCs row shouldn't keep it). In a
--- city among guards, CineMode on, no target; steps in the big test box
--- (Frames.lua's ns.PadTestBox):
---   1 still   hands off, the camera doesn't move: the baseline
---   2 turn    hands off, the camera turns left by itself
---   3 turn    the same, turning right
+-- city among guards, CineMode on (the test turns it on), no target.
+--
+-- A kit test (Dev/TestKit.lua). Steps:
+--   1 ready       8 s to stand close to NPCs whose names show, then hands off
+--   2 still       hands off, the camera doesn't move: the baseline
+--   3 turn left   hands off, the camera turns left by itself
+--   4 turn right  the same, turning right
+--   5 fast left   turning left, fast
+--   6 fast right  turning right, fast
 -- Every frame, each NPC plate (not players): whether its name shows, as
 -- Effects works it out (/cine debug names' line: its alphas) and as drawn
 -- (the plate's and our name text's alpha). Each time a name with no Service
 -- NPCs match comes up (a flash), the log gets the unit, how long the plate
 -- had been up, soft target / mouseover / target, the full reason line, and
 -- how long it stayed; the game's UnitName* settings at the start and each
--- time one changes; a screenshot every 3 sec while turning. A verdict per
--- step: PASS with no flash, else FAIL with the units and reasons. Into
--- CinematicDB.npcNamesLog. Dev copy only (CinematicDev.toc).
+-- time one changes; a screenshot every 3 sec while turning. Two verdicts per
+-- step: flashes (PASS with none, else FAIL with the units and reasons) and
+-- drops (below; no name drawn the whole step: a SKIP). A fight: the step
+-- SKIPs. CineMode as it was at the end. Into CinematicDB.npcNamesLog. Dev
+-- copy only (CinematicDev.toc).
 -- Also the other way round (2026-11-18, vendors' names at a camp gone for a
 -- split second as you turn fast): a name that was drawn and isn't any more
 -- while its plate stays (a DROP: logged with what's drawn, the reason line,
@@ -31,18 +37,17 @@ local NAME_CVARS = { "UnitNameNPC", "UnitNameFriendlySpecialNPCName", "UnitNameI
 	"UnitNameNonCombatCreatureName", "UnitNameHostleNPC", "UnitNameForceHideMinus", "nameplateShowFriendlyNPCs",
 	"nameplateShowAll", "nameplateShowOnlyNames", "SoftTargetInteract", "SoftTargetFriend" }
 local STEPS = {
-	{ key = "still", say = "HANDS OFF, don't move: the camera stays still" },
-	{ key = "turn left", turn = "left", say = "HANDS OFF: the camera turns LEFT by itself" },
-	{ key = "turn right", turn = "right", say = "HANDS OFF: the camera turns RIGHT by itself" },
-	{ key = "fast left", turn = "left", speed = FAST * 2, say = "HANDS OFF: the camera turns LEFT, FAST" },
-	{ key = "fast right", turn = "right", speed = FAST * 2, say = "HANDS OFF: the camera turns RIGHT, FAST" },
+	{ key = "still", say = "don't move: the camera stays still" },
+	{ key = "turn left", turn = "left", say = "the camera turns LEFT by itself" },
+	{ key = "turn right", turn = "right", say = "the camera turns RIGHT by itself" },
+	{ key = "fast left", turn = "left", speed = FAST * 2, say = "the camera turns LEFT, FAST" },
+	{ key = "fast right", turn = "right", speed = FAST * 2, say = "the camera turns RIGHT, FAST" },
 }
 
-local run -- { at, index, stepAt, shotAt, cvars, open, flashes, pass, fail }
+local run -- { kit, step, cvars, open, drop, late, shown, goneAt } while a run goes
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.npcNamesLog
-	if log then log[#log + 1] = ("%.2f %s"):format(run and GetTime() - run.at or 0, text) end
+	if run and run.kit then run.kit:Log(text) end
 end
 local function Plain(value)
 	if issecretvalue and issecretvalue(value) then return nil end
@@ -58,25 +63,12 @@ local function Turn(way, speed)
 	if turning then
 		pcall(turning == "left" and MoveViewLeftStop or MoveViewRightStop)
 		turning = nil
-		CinematicDB.npcNamesTurning = nil
 	end
 	if way then
 		turning = way
-		CinematicDB.npcNamesTurning = true
 		pcall(way == "left" and MoveViewLeftStart or MoveViewRightStart, speed or FAST)
 	end
 end
--- (Cut short by a /reload: the turning stops.)
-local restorer = CreateFrame("Frame")
-restorer:RegisterEvent("PLAYER_ENTERING_WORLD")
-restorer:SetScript("OnEvent", function(self)
-	self:UnregisterAllEvents()
-	if CinematicDB and CinematicDB.npcNamesTurning then
-		pcall(MoveViewLeftStop)
-		pcall(MoveViewRightStop)
-		CinematicDB.npcNamesTurning = nil
-	end
-end)
 
 -- When each plate got its unit (its age at a flash).
 local addedAt = {}
@@ -296,10 +288,6 @@ local function Dump(label)
 	if n == 0 then Say(("  %s: no NPC plates up"):format(label)) end
 end
 
-local function Box(text, sub, waiting)
-	ns.PadTestBox(text, sub, waiting and 1 or 0.3, waiting and 0.82 or 1, waiting and 0 or 0.3)
-end
-
 local function EndStep()
 	local step = run.step
 	if not step then return end
@@ -323,105 +311,115 @@ local function EndStep()
 		for name, count in pairs(who) do list[#list + 1] = ("%s x%d"):format(name, count) end
 		return table.concat(list, ", ")
 	end
+	local r = run.kit
 	if step.flashes == 0 then
-		run.pass = run.pass + 1
-		Say(("  PASS %s flashes: no NPC name without a Service NPCs match came up"):format(step.key))
+		r:Pass(("%s flashes: no NPC name without a Service NPCs match came up"):format(step.key))
 	else
-		run.fail = run.fail + 1
-		Say(("  FAIL %s flashes: %d: %s"):format(step.key, step.flashes, List(step.who)))
+		r:Fail(("%s flashes: %d: %s"):format(step.key, step.flashes, List(step.who)))
 	end
 	if step.drawnMax == 0 then
-		Say(("  NO DATA %s drops: no NPC name was drawn the whole step (as the recorder reads it), so none could"
+		r:Skip(("NO DATA %s drops: no NPC name was drawn the whole step (as the recorder reads it), so none could"
 			.. " drop; compare the screenshots"):format(step.key))
 	elseif step.drops + step.late == 0 then
-		run.pass = run.pass + 1
-		Say(("  PASS %s drops: no drawn name went blank, no plate came blank (%d drawn plates went and came)")
+		r:Pass(("%s drops: no drawn name went blank, no plate came blank (%d drawn plates went and came)")
 			:format(step.key, step.gone))
 	else
-		run.fail = run.fail + 1
-		Say(("  FAIL %s drops: %d drops (%s), %d late (%s); %d drawn plates went and came"):format(step.key,
+		r:Fail(("%s drops: %d drops (%s), %d late (%s); %d drawn plates went and came"):format(step.key,
 			step.drops, List(step.dropWho), step.late, List(step.lateWho), step.gone))
 	end
 	run.step = nil
 end
 
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	EndStep()
+local function Stop()
+	if run and run.step then pcall(EndStep) end
 	sampler:Hide()
 	Turn(nil)
-	Say(("done: %d PASS, %d FAIL%s"):format(run.pass, run.fail, done and "" or " (stopped early)"))
 	run = nil
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped.", "", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
 end
 
-local function Tick()
-	local now = GetTime() - run.at
+local function CineOn(on)
+	if (ns.lastCinematic and true or false) ~= on and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+end
+
+-- The run's state, made at the first step that runs (step numbers: any).
+local function Ensure(r)
+	if not run then
+		run = { open = {}, cvars = CVarLine(), drop = {}, late = {}, shown = {}, goneAt = {} }
+		r:Log(("CineMode %s, plates up %d, Service NPCs show %s"):format(tostring(ns.lastCinematic),
+			#(C_NamePlate.GetNamePlates() or {}), tostring(ns.db.nameServiceShow)))
+		r:Log("name settings: " .. run.cvars)
+		r:Log(("return fix loaded: %s"):format(tostring(ns.plateSightNear and ns.plateSightNear.back ~= nil or false)))
+	end
+	run.kit = r
+	return run
+end
+
+local function Ready(r)
 	if InCombatLockdown() then
-		Say("stopped: a fight started")
-		Finish(false)
-		return
+		r:WaitFor("Leave the fight first.", { check = function() return not InCombatLockdown() end })
 	end
-	if now < SETUP then
-		Box("Stand CLOSE to NPCs whose names show (vendors, names up now), out of a fight, CineMode ON, NO target. "
-			.. "Then HANDS OFF: the camera turns by itself.", ("Starts in %d"):format(math.ceil(SETUP - now)), true)
-		return
-	end
-	local into = run.step and GetTime() - run.step.at or STEP
-	if into >= STEP then
-		EndStep()
-		run.index = run.index + 1
-		local spec = STEPS[run.index]
-		if not spec then
-			Finish(true)
-			return
-		end
-		run.step = { key = spec.key, at = GetTime(), flashes = 0, who = {}, shotAt = GetTime(), drops = 0,
+	r:Keep("cine", ns.lastCinematic and true or false)
+	CineOn(true)
+	Ensure(r)
+	r:Prompt("Stand CLOSE to NPCs whose names show (vendors, names up now), out of a fight, NO target. "
+		.. "Then let go of the mouse and keys: the camera turns by itself.", nil, SETUP)
+	r:Sleep(SETUP)
+end
+
+local function SpecStep(index, spec)
+	return function(r)
+		if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+		r:Keep("cine", ns.lastCinematic and true or false)
+		CineOn(true)
+		Ensure(r)
+		run.step = { key = spec.key, at = GetTime(), flashes = 0, who = {}, drops = 0,
 			dropWho = {}, late = 0, lateWho = {}, gone = 0, frames = 0, drawnSum = 0, npcSum = 0, drawnMax = 0,
 			drawnMin = math.huge, noneFrames = 0 }
-		Say(("--- step %d: %s (CineMode %s, target %s, plates up %d) ---"):format(run.index, spec.key,
-			tostring(ns.lastCinematic), tostring(Ask(UnitExists, "target") or false), #(C_NamePlate.GetNamePlates() or {})))
+		r:Log(("CineMode %s, target %s, plates up %d"):format(tostring(ns.lastCinematic),
+			tostring(Ask(UnitExists, "target") or false), #(C_NamePlate.GetNamePlates() or {})))
 		Dump("at start")
+		sampler:Show()
 		Turn(spec.turn, spec.speed)
-		into = 0
+		r:Prompt(("%d/%d, hands off: %s"):format(index, #STEPS, spec.say), "Recording.", STEP, nil, true)
+		-- (A screenshot every SHOT_EVERY s while it records.)
+		local at = GetTime()
+		while GetTime() - at < STEP - SHOT_EVERY do
+			r:Sleep(math.max(0.1, SHOT_EVERY - 2.7))
+			r:Shot(spec.key)
+		end
+		r:Sleep(math.max(0.1, STEP - (GetTime() - at)))
+		local fight = InCombatLockdown()
+		EndStep()
+		sampler:Hide()
+		if fight then r:Log("a fight started in this step: read its verdicts loosely") end
 	end
-	local spec = STEPS[run.index]
-	if GetTime() - run.step.shotAt >= SHOT_EVERY then
-		run.step.shotAt = GetTime()
-		ns.PadTestBoxHide()
-		pcall(function() Screenshot() end)
-		Say(("  screenshot at %s"):format(date("%m%d%y_%H%M%S")))
-		return
-	end
-	Box(("%d/%d: %s"):format(run.index, #STEPS, spec.say), ("RECORDING: %d sec left"):format(math.ceil(STEP - into)),
-		false)
 end
 
-function ns.NpcNamesTest()
-	if run then
-		Finish(false)
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("npc names test: not in a fight")
-		return
-	end
-	CinematicDB.npcNamesLog = {}
-	run = { at = GetTime(), index = 0, open = {}, pass = 0, fail = 0, cvars = CVarLine(), drop = {}, late = {},
-		shown = {}, goneAt = {} }
-	Say(("start: %s (game %s), CineMode %s, plates up %d, Service NPCs show %s"):format(
-		ns.isRetail and "retail" or "classic", tostring((select(4, GetBuildInfo()))), tostring(ns.lastCinematic),
-		#(C_NamePlate.GetNamePlates() or {}), tostring(ns.db.nameServiceShow)))
-	Say("name settings: " .. run.cvars)
-	Say(("return fix loaded: %s"):format(tostring(ns.plateSightNear and ns.plateSightNear.back ~= nil or false)))
-	sampler:Show()
-	run.ticker = C_Timer.NewTicker(0.25, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
-		end
-	end)
-	ns.Print("npc names test: follow the box (type it again to stop)")
+local steps = { { key = "ready", title = "stand close to NPCs whose names show", seconds = SETUP, run = Ready } }
+for index, spec in ipairs(STEPS) do
+	steps[#steps + 1] = { key = spec.key:gsub(" ", ""), title = spec.say, seconds = STEP, handsOff = true,
+		run = SpecStep(index, spec) }
 end
+
+ns.TestKit.Define({
+	name = "npcnames",
+	key = "npcNames",
+	title = "NPC names",
+	about = "NPC names with no Service NPCs match flashing up, or drawn ones dropping, as the camera turns",
+	needs = "A city among guards or a camp with vendors, out of a fight, no target",
+	cineMode = true, -- (it turns CineMode on itself)
+	cvars = NAME_CVARS,
+	files = { "Effects.lua", "Plates/PlateParts.lua", "Plates/PlateSleep.lua", "Plates/PlateGuild.lua" },
+	putBack = function(extra)
+		Stop()
+		pcall(MoveViewLeftStop)
+		pcall(MoveViewRightStop)
+		local was = extra.cine
+		if was ~= nil and was ~= "<nil>" and (ns.lastCinematic and true or false) ~= was then
+			CineOn(was)
+			return "the turning stopped, CineMode " .. (was and "on" or "off") .. " again"
+		end
+		return "the turning stopped"
+	end,
+	steps = steps,
+})

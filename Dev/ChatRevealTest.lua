@@ -7,8 +7,17 @@
 --   B: nothing after it: the copy crosses over the window's own line.
 -- Every frame of each hover is logged (window alpha, copy alpha, quick fade,
 -- lines up), with screenshots in round A, and a verdict per round. Nothing is
--- printed to chat while a round runs (a chat line would change what's tested);
--- the steps show in big text on the screen.
+-- printed to chat while a round runs (a chat line would change what's tested).
+--
+-- A kit test (Dev/TestKit.lua). CineMode left as you have it (the chat's
+-- fade is what's tested). Steps:
+--   1 setup    Show just those messages on, a 30 s reveal (the kit's undo)
+--   2 round A  move off the chat till it fades; the line revealed, a loot
+--              line under it; mouse over the chat (PASS / FAIL)
+--   3 round B  the same with no line after it (PASS / FAIL)
+-- REDO results (another chat line came in, the copy went before the hover)
+-- are SKIPs. Its lines go in the main log (chatreveal) and the kit's,
+-- CinematicDB.chatRevealTestLog.
 
 local _, ns = ...
 
@@ -19,21 +28,11 @@ local QUICK_MAX = 0.35 -- round A: the copy must be gone this soon after the ris
 local SHOTS = { 0.05, 0.4 } -- round A screenshots, seconds after the rise starts
 
 local driver = CreateFrame("Frame")
-local prompt, run
+local run -- { chatFrame, round, kit }
 
-local function Log(text) ns.Log("chatreveal", text) end
-
-local function Prompt(text)
-	if not prompt then
-		prompt = CreateFrame("Frame", nil, WorldFrame)
-		prompt:SetFrameStrata("TOOLTIP")
-		prompt:SetAllPoints(WorldFrame)
-		prompt.text = prompt:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-		prompt.text:SetPoint("TOP", prompt, "TOP", 0, -WorldFrame:GetHeight() * 0.2)
-		prompt.text:SetWidth(WorldFrame:GetWidth() * 0.6)
-	end
-	prompt.text:SetText(text or "")
-	prompt:SetShown(text ~= nil)
+local function Log(text)
+	ns.Log("chatreveal", text)
+	if run and run.kit then run.kit:Log(text) end
 end
 
 local function Num(v) return type(v) == "number" and ("%.2f"):format(v) or tostring(v) end
@@ -68,49 +67,28 @@ local function Watch(r, cf, now)
 	if type(count) == "number" then r.lastCount = count end
 end
 
-local Next
-
-local function Finish(text)
-	ns.SetOnUpdate(driver, nil)
-	Prompt(nil)
-	if run and run.restoreLinesOnly ~= nil then ns.db.chatPeekLinesOnly = run.restoreLinesOnly end
-	if run and run.holdSet then ns.db.chatPeekTime = run.restoreHold end
-	run = nil
-	Log(text)
-	ns.Print(text)
-end
-
-local function Verdict(round)
-	local r = round
-	local lines = {}
-	if not r.riseAt then
-		lines[#lines + 1] = "FAIL: no hover seen (the window never came up)"
-	elseif r.goneBeforeRise then
-		lines[#lines + 1] = "REDO: the copy went before the hover"
-	elseif r.otherLine then
-		lines[#lines + 1] = "REDO: another chat line came in during the round (see new window line)"
-	else
-		local gone = r.goneAt and (r.goneAt - r.riseAt) or nil
-		local overlap = ("overlap %.2fs"):format(r.overlap)
-		if r.name == "A" then
-			local ok = r.quickSeen and gone and gone <= QUICK_MAX
-			lines[#lines + 1] = ("%s: quick fade %s, copy gone %s after rise (want <= %.2f), %s"):format(
-				ok and "PASS" or "FAIL", r.quickSeen and "yes" or "NO", gone and Num(gone) .. "s" or "never",
-				QUICK_MAX, overlap)
-		else
-			local ok = not r.quickSeen and r.linesUpAtRise
-			lines[#lines + 1] = ("%s: lines up at rise %s, quick fade %s (want no), copy gone %s after rise, %s"):format(
-				ok and "PASS" or "FAIL", tostring(r.linesUpAtRise), r.quickSeen and "YES" or "no",
-				gone and Num(gone) .. "s" or "never", overlap)
-		end
+-- A round's end: its result (pass, redo or fail) and its words.
+local function Result(r)
+	if r.failText then return false, r.failText end
+	if not r.riseAt then return false, "no hover seen (the window never came up)" end
+	if r.goneBeforeRise then return "redo", "the copy went before the hover" end
+	if r.otherLine then return "redo", "another chat line came in during the round (see new window line)" end
+	local gone = r.goneAt and (r.goneAt - r.riseAt) or nil
+	local overlap = ("overlap %.2fs"):format(r.overlap)
+	if r.name == "A" then
+		return r.quickSeen and gone and gone <= QUICK_MAX and true or false,
+			("quick fade %s, copy gone %s after rise (want <= %.2f), %s"):format(r.quickSeen and "yes" or "NO",
+			gone and Num(gone) .. "s" or "never", QUICK_MAX, overlap)
 	end
-	return ("round %s: %s"):format(r.name, table.concat(lines, "; "))
+	return not r.quickSeen and r.linesUpAtRise and true or false,
+		("lines up at rise %s, quick fade %s (want no), copy gone %s after rise, %s"):format(tostring(r.linesUpAtRise),
+		r.quickSeen and "YES" or "no", gone and Num(gone) .. "s" or "never", overlap)
 end
 
 -- Each frame while a round waits for or records the hover.
 local function Step()
 	local r = run and run.round
-	if not r then return end
+	if not r or r.done then return end
 	local cf, now = run.chatFrame, GetTime()
 	local st = ns.ChatCopyState(cf)
 	if r.phase == "fade" then
@@ -119,13 +97,13 @@ local function Step()
 			r.unseenAt = r.unseenAt or now
 			if now - r.unseenAt >= (tonumber(ns.FadeOutTime()) or 0.5) + 0.8 then
 				r.phase = "peek"
-				Prompt("Round " .. r.name .. ": hands off the chat for a moment")
 				r.peekAt = now + 0.6
 			end
 		else
 			r.unseenAt = nil
 			if now > r.started + FADE_WAIT then
-				Finish("chatreveal: chat never faded out (is CineMode on?). " .. Verdict(r))
+				r.failText = "chat never faded out (is CineMode on?)"
+				r.done = true
 			end
 		end
 	elseif r.phase == "peek" then
@@ -138,9 +116,6 @@ local function Step()
 			r.lastCount = cf:GetNumMessages()
 			r.lootAt = now + 0.5
 			r.hoverFrom = now
-			if not r.loot then
-				Prompt("Round " .. r.name .. ": mouse over the chat window now, and stay on it")
-			end
 		end
 	elseif r.phase == "loot" then
 		if now >= r.lootAt then
@@ -149,7 +124,6 @@ local function Step()
 				info and info.b or 0)
 			Log(("round %s: loot line in: %s"):format(r.name, StateText(ns.ChatCopyState(cf))))
 			r.phase = "hover"
-			Prompt("Round " .. r.name .. ": mouse over the chat window now, and stay on it")
 		end
 	elseif r.phase == "hover" then
 		local alpha = st and st.windowAlpha or 0
@@ -159,13 +133,15 @@ local function Step()
 			if not (st and st.shown) then
 				r.goneBeforeRise = true
 				Log(("round %s: copy gone before any hover: %s"):format(r.name, StateText(st)))
-				Next()
+				r.done = true
+				return
 			elseif alpha > r.startAlpha + 0.03 then
 				r.riseAt = now
 				r.linesUpAtRise = st.linesUp
 				Log(("round %s: window starts coming up: %s"):format(r.name, StateText(st)))
 			elseif now > r.hoverFrom + HOVER_WAIT then
-				Next()
+				r.done = true
+				return
 			end
 		end
 		if r.riseAt then
@@ -183,72 +159,78 @@ local function Step()
 					if not r.shot[i] and t >= at then
 						r.shot[i] = true
 						local before = st and st.windowCount
-						Screenshot()
-						Log(("round %s: screenshot %d at +%.2fs (window lines before %s)"):format(r.name, i, t, tostring(before)))
+						-- (Its own moment, frame-exact: not the kit's paced r:Shot.)
+						pcall(function() Screenshot() end)
+						Log(("round %s: screenshot %d at +%.2fs: WoWScrnShot_%s (window lines before %s)"):format(r.name, i, t,
+							date("%m%d%y_%H%M%S"), tostring(before)))
 					end
 				end
 			end
-			if t >= AFTER_RISE then Next() end
+			if t >= AFTER_RISE then r.done = true end
 		end
 	end
 end
 
-local ROUNDS = {
-	{ name = "A", loot = true },
-	{ name = "B", loot = false },
-}
-
-Next = function()
-	local r = run.round
-	if r then
-		run.verdicts[#run.verdicts + 1] = Verdict(r)
-		Log(run.verdicts[#run.verdicts])
-	end
-	run.index = run.index + 1
-	local spec = ROUNDS[run.index]
-	if not spec then
-		Finish("chatreveal: done. " .. table.concat(run.verdicts, " | ") .. " -- check log")
-		return
-	end
-	run.round = { name = spec.name, loot = spec.loot, phase = "fade", started = GetTime(), overlap = 0, shot = {} }
-	Prompt("Round " .. spec.name .. ": move the mouse off the chat and wait")
+local function Stop()
+	ns.SetOnUpdate(driver, nil)
+	run = nil
 end
 
-function ns.ChatRevealTest(text)
-	if (text or ""):match("off") then
-		if run then Finish("chatreveal: stopped.") else ns.Print("chatreveal: not running.") end
-		return
-	end
-	if run then
-		ns.Print("chatreveal: already running. /cine debug chatreveal off stops it.")
-		return
-	end
+local function Ready(r)
 	local cf = DEFAULT_CHAT_FRAME
-	if not (ns.ChatTestPeek and ns.ChatCopyState and cf) then
-		ns.Print("chatreveal: the chat code has no test hooks.")
-		return
-	end
-	if not ns.PageOn("handleChat") then
-		ns.Print("chatreveal: turn the Chat page on first.")
-		return
-	end
-	if not ns.ChatWindowShown(cf) then
-		ns.Print("chatreveal: select your main chat tab first.")
-		return
-	end
-	run = { chatFrame = cf, index = 0, verdicts = {} }
-	-- (Show just those messages on for the test, put back after.)
-	if not ns.db.chatPeekLinesOnly then
-		run.restoreLinesOnly = false
-		ns.db.chatPeekLinesOnly = true
-	end
-	-- (A long reveal time for the test, put back after: time to get to the chat.)
-	run.holdSet, run.restoreHold = true, ns.db.chatPeekTime
-	ns.db.chatPeekTime = 30
-	Log(("start: %s, CineMode %s, hold %s, fade out %s, lines-only was %s"):format(ns.isRetail and "retail" or "classic",
-		tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(ns.HoldTime("chatPeekTime")),
-		tostring(ns.FadeOutTime()), tostring(run.restoreLinesOnly == nil)))
-	ns.Print("chatreveal: 2 rounds, follow the big text. Don't type in chat till it says done.")
-	ns.SetOnUpdate(driver, Step)
-	Next()
+	if not (ns.ChatTestPeek and ns.ChatCopyState and cf) then return r:Fail("the chat code has no test hooks") end
+	if not ns.PageOn("handleChat") then return r:Skip("the Chat page is off: turn it on first") end
+	if not ns.ChatWindowShown(cf) then return r:Skip("select your main chat tab first") end
+	return cf
 end
+
+local function Round(name, loot)
+	return function(r)
+		local cf = Ready(r)
+		if not cf then return end
+		run = { chatFrame = cf, kit = r }
+		local round = { name = name, loot = loot, phase = "fade", started = GetTime(), overlap = 0, shot = {} }
+		run.round = round
+		ns.SetOnUpdate(driver, Step)
+		r:WaitFor(("Round %s: move the mouse off the chat and wait (don't type in chat)."):format(name),
+			{ check = function() return round.phase ~= "fade" or round.done end })
+		if not round.done then
+			r:WaitFor(("Round %s: hands off the chat for a moment."):format(name),
+				{ handsOff = true, check = function() return round.phase == "hover" or round.done end })
+		end
+		if not round.done then
+			r:WaitFor(("Round %s: mouse over the chat window now, and stay on it."):format(name),
+				{ seconds = HOVER_WAIT, check = function() return round.done end })
+		end
+		Stop()
+		local ok, text = Result(round)
+		local line = ("round %s: %s"):format(name, text)
+		Log(line)
+		if ok == "redo" then r:Skip("REDO " .. line) else r:Verdict(ok, line) end
+	end
+end
+
+ns.TestKit.Define({
+	name = "chatreveal",
+	key = "chatRevealTest",
+	title = "Chat reveal",
+	about = "a revealed chat line handing off to the chat window coming up on hover",
+	needs = "The Chat page on, your main chat tab selected, a quiet chat",
+	cineMode = true, -- (the chat's fade as you have it)
+	settings = { "chatPeekLinesOnly", "chatPeekTime" },
+	files = { "UI/Chat.lua" },
+	putBack = function()
+		if run then Stop() end
+		return "the recorder stopped"
+	end,
+	steps = {
+		{ key = "setup", title = "Show just those messages on, a 30 s reveal", handsOff = true, run = function(r)
+			r:Set("chatPeekLinesOnly", true)
+			r:Set("chatPeekTime", 30) -- (time to get to the chat)
+			r:Log(("CineMode %s, hold %s, fade out %s"):format(tostring(ns.IsCineModeOn and ns.IsCineModeOn()),
+				tostring(ns.HoldTime("chatPeekTime")), tostring(ns.FadeOutTime())))
+		end },
+		{ key = "roundA", title = "round A: a loot line under the revealed one", run = Round("A", true) },
+		{ key = "roundB", title = "round B: nothing after the revealed one", run = Round("B", false) },
+	},
+})

@@ -11,6 +11,12 @@
 --     OVERLAP: what's covered and the full state; a screenshot only once it
 --     has stayed STAYS seconds with the preview still; "gone" when it ends.
 -- Dev copy only.
+--
+-- A kit test (Dev/TestKit.lua), one hands-off step:
+--   1 watch: /cine debug previewwatch turns the watch on (PASS once it
+--     traces), /cine debug previewwatch off turns it off and keeps it off
+--     (PASS once it stopped). The watch's own lines stay in previewWatchLog
+--     (they go on after the run); the run's in previewWatchTestLog.
 local _, ns = ...
 
 local CHECK, KEEP = 0.5, 400
@@ -127,20 +133,38 @@ local function Start(quiet)
 	end
 end
 
-function ns.PreviewWatch(arg)
-	if arg == "off" then
-		CinematicDB.previewWatchOn = false -- (kept off: else it's on by itself)
-		ns.PreviewTrace = nil
-		if ticker then ticker:Cancel() end
-		ticker, overlap = nil, nil
-		Say("--- watch off")
-		ns.Print("preview watch off: say \"check log\" (after a /reload)")
+local function Off()
+	CinematicDB.previewWatchOn = false -- (kept off: else it's on by itself)
+	ns.PreviewTrace = nil
+	if ticker then ticker:Cancel() end
+	ticker, overlap = nil, nil
+	Say("--- watch off")
+end
+
+local function Watch(r)
+	if (r.arg or ""):find("off") then
+		Off()
+		r:Verdict(ns.PreviewTrace == nil and CinematicDB.previewWatchOn == false,
+			"watch off, kept off after a login; its lines: previewWatchLog (after a /reload)")
 		return
 	end
 	CinematicDB.previewWatchOn = true
 	CinematicDB.previewWatchLog = CinematicDB.previewWatchLog or {}
 	Start()
+	r:Verdict(ns.PreviewTrace == Trace and ticker ~= nil, "watch on: use the Style pages as usual (scroll, tabs, pop out, "
+		.. "put back); it records till /cine debug previewwatch off, into previewWatchLog")
 end
+
+ns.TestKit.Define({
+	name = "previewwatch",
+	key = "previewWatchTest",
+	title = "Preview watch",
+	about = "records how the Style previews move, catching one over a page's rows (off: stops it)",
+	files = { "Style/StylePages.lua", "Style/PageShots.lua" },
+	steps = {
+		{ key = "watch", title = "the preview watch turned on (or off)", handsOff = true, seconds = 1, run = Watch },
+	},
+})
 
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("PLAYER_LOGIN")

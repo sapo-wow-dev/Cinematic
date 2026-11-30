@@ -1,20 +1,24 @@
 -- /cine debug whytest [steps, by number or name]: one run checking the Why window (/cine why)
--- against the real game, step by step in the big test box (ns.PadTestBox):
--- what to do, a GET READY countdown, then RECORDING. Each step opens the
--- window at the tab it checks, logs what that tab's rows say whenever they
--- change ("whytest" in the saved log), takes screenshots, and ends with its
--- own verdict. Steps: 1 every tab in turn, 2 a Hearthstone (Teleport Vision
--- and the cameras), 3 a target (the Target row), 4 a Zone card (Cards and
--- Recent), 5 sitting still (the standing-still timer and the triggers), 6 the
--- world map (what pauses the timer), 7 the Recent tab, 8 the Player frame row
--- opened and closed on each filter (its parts only while open). Numbers after it run
--- just those steps. Typed again: stops. Dev copy only (CinematicDev.toc).
+-- against the real game, a kit test (Dev/TestKit.lua): each step says what
+-- to do, a GET READY countdown, then RECORDING. Each step opens the window at
+-- the tab it checks, logs what that tab's rows say whenever they change,
+-- takes screenshots, and ends with its own verdict (a SKIP when it can't
+-- tell). Steps: 1 tabs: every tab in turn, 2 hearth: a Hearthstone (Teleport
+-- Vision and the cameras), 3 target: a target (the Target row), 4 card: a
+-- Zone card (Cards and Recent), 5 sit: sitting still (the standing-still
+-- timer and the triggers), 6 map: the world map (what pauses the timer), 7
+-- recent: the Recent tab, 8 fold: the Player frame row opened and closed on
+-- each filter (its parts only while open). Numbers after it run just those
+-- steps (the kit's); names ("tabs card") too: the steps not named leave
+-- themselves out. Into CinematicDB.whytestTestLog. Dev copy only.
+--
+-- /cine debug whysecret: below, its own kit test.
 local _, ns = ...
 
 local READY = 4 -- seconds to read a step before it records
-local run
+local run -- this step's: { r, stepAt }
 
-local function Log(text) ns.Log("whytest", text) end
+local function Log(text) if run then run.r:Log(text) end end
 local function Bare(text)
 	return (tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
@@ -48,13 +52,9 @@ local function Snapshot(tab)
 	Log(("tab %s: %d rows"):format(tab, count))
 	return count
 end
--- A screenshot, named in the log by step and time (from a function of ours:
--- the game won't take Screenshot passed to a timer as it is).
+-- A screenshot: queued, the step's loop takes it (the kit's paced shot).
 local function Shot(what)
-	C_Timer.After(0.3, function()
-		Log(("screenshot %s at %s"):format(what, date("%H:%M:%S")))
-		Screenshot()
-	end)
+	if run then run.shots[#run.shots + 1] = what end
 end
 -- The row's line, logged whenever it changes.
 local function Watch(s, name, item)
@@ -126,12 +126,15 @@ local STEPS = {
 		end },
 	{ name = "hearth", say = "Cast your Hearthstone. After about 3 seconds, move to cancel it.", length = 20,
 		prep = function() ns.WhyWindowTab("visions", "page:Teleport Vision") end,
-		tick = function(s)
+		tick = function(s, t)
 			local casting = ns.Flag(UnitCastingInfo("player")) and true or false
 			if casting and not s.cast then
-				s.cast = true
+				s.cast = t
 				Log("cast seen: " .. tostring(UnitCastingInfo("player")))
-				C_Timer.After(1.5, function() if run and run.s == s then Shot("2 hearth casting") end end)
+			end
+			if s.cast and not s.castShot and t - s.cast >= 1.5 then
+				s.castShot = true
+				Shot("2 hearth casting")
 			end
 			if ns.TeleportVisionShown and ns.TeleportVisionShown() then s.portal = true end
 			local row = Find("visions", "page:Teleport Vision")
@@ -316,104 +319,85 @@ local STEPS = {
 		end },
 }
 
-local function Finish(stopped)
-	run.ticker:Cancel()
-	local passed, failed, skipped = 0, 0, 0
-	for _, result in ipairs(run.results) do
-		if result.ok == true then passed = passed + 1 elseif result.ok == false then failed = failed + 1
-		else skipped = skipped + 1 end
-	end
-	local summary = ("%d passed, %d failed, %d skipped%s"):format(passed, failed, skipped, stopped and " (stopped)" or "")
-	Log("done: " .. summary)
-	ns.Print("Why test: " .. summary)
-	ns.PadTestBox(stopped and "Test stopped." or "Test done.", summary .. ". /reload and say check log", 1, 0.82, 0)
-	ns.TestPrompt(ns.L["Why test done: /reload and say check log"], 10)
-	C_Timer.After(20, function() if not run then ns.PadTestBoxHide() end end)
-	run = nil
-end
+-- (Just watch: nothing for you to do in these.)
+local WATCH = { tabs = true, card = true, recent = true, fold = true }
 
-local function Tick()
-	local step = STEPS[run.order[run.at]]
-	local now = GetTime()
-	if not run.s then
-		run.s, run.stepAt = {}, now + READY
-		Log(("step %d %s: %s"):format(run.order[run.at], step.name, step.say))
-		local ok, err = pcall(step.prep)
-		if not ok then Log("prep error: " .. tostring(err)) end
-	end
-	local number = ("Step %d of %d"):format(run.at, #run.order)
-	if now < run.stepAt then
-		ns.PadTestBox(number .. ": " .. step.say, ("|cffffd100GET READY: starts in %d|r"):format(math.ceil(run.stepAt - now)))
-		return
-	end
-	local t = now - run.stepAt
-	local ok, err = pcall(step.tick, run.s, t)
-	if not ok then Log("tick error: " .. tostring(err)) end
-	if t < step.length then
-		ns.PadTestBox(number .. ": " .. step.say, ("|cff40ff40RECORDING: %d sec left|r"):format(math.ceil(step.length - t)))
-		return
-	end
-	local okVerdict, pass, text = pcall(step.verdict, run.s)
-	if not okVerdict then pass, text = false, "verdict error: " .. tostring(pass) end
-	local word = (pass == true and "PASS") or (pass == false and "FAIL") or "SKIPPED"
-	Log(("verdict step %d %s: %s %s"):format(run.order[run.at], step.name, word, tostring(text)))
-	run.results[#run.results + 1] = { ok = pass }
-	run.at, run.s = run.at + 1, nil
-	if run.at > #run.order then Finish() end
-end
-
-function ns.WhyTest(args)
-	if run then return Finish(true) end
-	local order = {}
-	-- (Steps by number or by name: "1 3" or "tabs card".)
-	for word in tostring(args or ""):gmatch("%S+") do
-		local n = tonumber(word)
-		if not n then
-			for i, step in ipairs(STEPS) do
-				if step.name == word:lower() then n = i end
+-- Named in the words typed ("tabs card"): only those; none named: all.
+local function Named(r, name)
+	local any, hit = false, false
+	for word in tostring(r.arg or ""):gmatch("%a+") do
+		for _, step in ipairs(STEPS) do
+			if step.name == word:lower() then
+				any = true
+				if step.name == name then hit = true end
 			end
 		end
-		if n and STEPS[n] then order[#order + 1] = n end
 	end
-	if #order == 0 then
-		for i = 1, #STEPS do order[i] = i end
-	end
-	run = { order = order, at = 1, results = {} }
-	local db = ns.db
-	Log(("start: steps %s | Cinematic %s, %s | CineMode %s | Why page %s | Teleport Vision %s, Card Vision %s, " ..
-		"Enable Cameras %s, Pause in windows %s"):format(table.concat(order, " "), ns.Version and ns.Version() or "?",
-		ns.isRetail and "retail" or ("game " .. tostring(select(4, GetBuildInfo()))), tostring(ns.lastCinematic and true),
-		tostring(ns.WhyPageOn and ns.WhyPageOn()), tostring(db.teleportVision), tostring(db.cards),
-		tostring(db.cameraModes), tostring(db.pauseCamsInWindows)))
-	run.ticker = C_Timer.NewTicker(0.25, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Log("error: " .. tostring(err))
-			if run then Finish(true) end
-		end
-	end)
-	ns.Print(("Why test: %d steps, follow the box at the top of the screen (type it again to stop)"):format(#order))
+	return not any or hit
 end
+
+-- A step: its prep, GET READY, then RECORDING with its tick every quarter
+-- second (its shots taken between), then its verdict.
+local function KitStep(step)
+	return { key = step.name, title = step.say, run = function(r)
+		if not Named(r, step.name) then return r:Log("left out: not named in the words typed") end
+		local s = {}
+		run = { r = r, stepAt = GetTime() + READY, shots = {} }
+		local ok, err = pcall(step.prep)
+		if not ok then Log("prep error: " .. tostring(err)) end
+		local watch = WATCH[step.name]
+		r:Prompt(step.say, "GET READY", READY, nil, watch)
+		r:Sleep(READY)
+		r:Prompt(step.say, "RECORDING", step.length, nil, watch)
+		while true do
+			local t = GetTime() - run.stepAt
+			local okTick, errTick = pcall(step.tick, s, t)
+			if not okTick then Log("tick error: " .. tostring(errTick)) end
+			while #run.shots > 0 do r:Shot(table.remove(run.shots, 1)) end
+			if t >= step.length then break end
+			r:Sleep(0.25)
+		end
+		local okVerdict, pass, text = pcall(step.verdict, s)
+		if not okVerdict then pass, text = false, "verdict error: " .. tostring(pass) end
+		if pass == nil then r:Skip(tostring(text)) else r:Verdict(pass, tostring(text)) end
+		run = nil
+	end }
+end
+
+local kitSteps = {}
+for i, step in ipairs(STEPS) do kitSteps[i] = KitStep(step) end
+
+ns.TestKit.Define({
+	name = "whytest",
+	key = "whytestTest",
+	title = "Why window",
+	about = "the Why window's tabs against the game: tabs, hearth, target, card, sit, map, recent, fold (names pick steps)",
+	needs = "Out of a fight, a Hearthstone, something to target, somewhere to /sit",
+	cineMode = true, -- (as you play: the cameras and the timer are what it checks)
+	settings = { "teleportVision", "cards", "cameraModes", "pauseCamsInWindows" },
+	files = { "UI/Why.lua", "UI/WhyPanel.lua" },
+	context = function()
+		return ("Why page %s"):format(tostring(ns.WhyPageOn and ns.WhyPageOn()))
+	end,
+	finish = function()
+		run = nil
+		if _G.CinematicWhyWindow then _G.CinematicWhyWindow:Hide() end
+	end,
+	steps = kitSteps,
+})
 
 -- /cine debug whysecret: one run checking Why on a frame the game shows by
 -- your health (a player's report 2026-11-19: the player frame up while Why
 -- said HIDDEN). In CineMode (the curve only runs there; back as it was
 -- after), with the player frame's Health row as the report had it (the
--- defaults; yours back after). Step 0, now: no curve yet, no opacity line.
--- Step 1: get hit, end the fight and stand still (health secret out of a
--- fight on Forever, under full); once the game's curve sets its opacity
--- (entry.manaSecret), Why must say set by the game with its "sets its opacity"
--- line, not HIDDEN (screenshot). Up to 120 sec. Typed again: stops.
+-- defaults; yours back after, the kit's undo). A kit test, two steps:
+--   1 now:   no curve yet, no opacity line (PASS/FAIL).
+--   2 curve: get hit, end the fight and stand still (health secret out of a
+--            fight on Forever, under full); once the game's curve sets its
+--            opacity (entry.manaSecret), Why must say set by the game with
+--            its "sets its opacity" line, not HIDDEN (screenshot). Up to 120
+--            sec (a FAIL after).
 -- Into CinematicDB.whySecretTestLog. Dev copy only.
-local secretRun
-local function SLog(text)
-	local log = CinematicDB and CinematicDB.whySecretTestLog
-	if log then log[#log + 1] = ("%.1f %s"):format(secretRun and GetTime() - secretRun.at or 0, text) end
-end
-local function SVerdict(name, ok, detail)
-	SLog(("%s %s: %s"):format(ok and "PASS" or "FAIL", name, detail))
-	ns.Print(("%s %s"):format(ok and "|cff40ff40PASS|r" or "|cffff4040FAIL|r", name))
-end
 local function PlayerEntry()
 	for _, entry in ipairs(ns.managed or {}) do
 		if entry.name == "PlayerFrame" then return entry end
@@ -441,107 +425,99 @@ local function SecretText(spec)
 end
 -- The player frame's Health row as the report had it (the defaults: Always in
 -- fights, Not full after one, under 95% out of one), for the run; yours back
--- after (and at the next login after a /reload mid-run).
+-- after (and at the next login after a /reload mid-run): the kit's undo.
 local SECRET_KEYS = { personalResources = true, prHealthPlayer = 1, prHealthPlayerCalm = 0.99,
 	prHealthPlayerAlways = 0.95, prHealthPlayerLinkCalm = false, prHealthPlayerLinkAlways = false }
-local function SecretPutBack()
-	local db, kept = ns.GetDB(), CinematicDB and CinematicDB.whySecretKept
-	if not (db and kept) then return end
-	for key, value in pairs(kept) do
-		if value == "__nil" then db[key] = nil else db[key] = value end
-	end
-	CinematicDB.whySecretKept = nil
-end
-local secretLogin = CreateFrame("Frame")
-secretLogin:RegisterEvent("PLAYER_LOGIN")
-secretLogin:SetScript("OnEvent", function()
-	C_Timer.After(1, function() if not secretRun then ns.Guard(SecretPutBack) end end)
-end)
-local function SecretFinish(stopped)
-	local r = secretRun
-	if not r then return end
-	if r.ticker then r.ticker:Cancel() end
-	SecretPutBack()
-	if r.cineWasOff and ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then
-		Cinematic_ToggleCineMode()
-	end
-	SLog(stopped and "stopped" or "done")
-	secretRun = nil
-	ns.TestPrompt(stopped and "Why test stopped." or "Why test done. /reload, then say \"check log\".", 12)
+local SECRET_LIST = {}
+for key in pairs(SECRET_KEYS) do SECRET_LIST[#SECRET_LIST + 1] = key end
+table.sort(SECRET_LIST)
+
+-- Why asked about the player frame, its answer waited for.
+local function AskWhy(r, entry)
+	local got
+	ns.WhyLater(entry, function(ok, status, out) got = { ok, status, out or {} } end)
+	r:WaitFor(nil, { check = function() return got end })
+	return got[1], got[2], got[3]
 end
 
-function ns.WhySecretTest()
-	if secretRun then return SecretFinish(true) end
-	local entry = PlayerEntry()
-	if not entry then return ns.Print("no player frame managed") end
-	CinematicDB.whySecretTestLog = {}
-	secretRun = { at = GetTime(), entry = entry, cineWasOff = not (ns.IsCineModeOn and ns.IsCineModeOn()) }
-	if secretRun.cineWasOff and Cinematic_ToggleCineMode then Cinematic_ToggleCineMode() end
-	local db, kept, yours = ns.GetDB(), {}, {}
-	for key, value in pairs(SECRET_KEYS) do
-		kept[key] = db[key] == nil and "__nil" or db[key]
-		yours[#yours + 1] = key .. "=" .. tostring(db[key])
-		db[key] = value
-	end
-	CinematicDB.whySecretKept = kept
-	table.sort(yours)
-	SLog("yours (back after): " .. table.concat(yours, ", "))
-	SLog(("start %s | Cinematic %s, game %s | CineMode was %s | in combat %s, health %s, dead %s")
-		:format(date("%Y-%m-%d %H:%M:%S"), ns.Version and ns.Version() or "?", tostring(select(4, GetBuildInfo())),
-		secretRun.cineWasOff and "off" or "on", tostring(InCombatLockdown()), Health(),
-		tostring(ns.Flag(UnitIsDeadOrGhost("player")))))
-	-- Step 0: now, out of a fight.
-	C_Timer.After(1.5, function()
-		if not secretRun then return end
-		local spec = entry.manaSecret
-		ns.WhyLater(entry, function(ok, status, out)
-			if not secretRun then return end
-			local text, opacity = Reasons(out)
-			SLog(("0 now: curve %s, why %s: %s"):format(SecretText(spec), tostring(status), text))
-			if not ok then
-				SVerdict("0 why works", false, tostring(status))
-			elseif spec then
-				SVerdict("0 curve already on: says set by the game + opacity line", status == "game" and opacity,
-					("status %s, line %s"):format(tostring(status), tostring(opacity)))
-			else
-				SVerdict("0 no curve: no opacity line", not opacity, ("status %s"):format(tostring(status)))
+local function CineOn() return ns.IsCineModeOn and ns.IsCineModeOn() and true or false end
+
+local secretEntry
+
+ns.TestKit.Define({
+	name = "whysecret",
+	key = "whySecretTest",
+	title = "Why on a health-shown frame",
+	about = "Why on a frame the game shows by your health: set by the game with its opacity line, not HIDDEN",
+	needs = "Out of a fight, a mob to fight that hits you (then stand still, don't eat or bandage)",
+	cineMode = true, -- (the curve only runs in CineMode: the test turns it on)
+	settings = SECRET_LIST,
+	files = { "UI/Why.lua", "Frames.lua" },
+	putBack = function(extra)
+		if extra and extra.cineWasOff == true and CineOn() and Cinematic_ToggleCineMode then
+			Cinematic_ToggleCineMode()
+			return "CineMode off again"
+		end
+		return "CineMode as it was"
+	end,
+	steps = {
+		{ key = "now", title = "now, out of a fight: no curve yet", run = function(r)
+			secretEntry = PlayerEntry()
+			if not secretEntry then return r:Skip("no player frame managed") end
+			local cineWasOff = not CineOn()
+			r:Keep("cineWasOff", cineWasOff)
+			if cineWasOff and Cinematic_ToggleCineMode then Cinematic_ToggleCineMode() end
+			local yours = {}
+			for _, key in ipairs(SECRET_LIST) do
+				yours[#yours + 1] = key .. "=" .. tostring(ns.db[key])
+				r:Set(key, SECRET_KEYS[key])
 			end
-			ns.TestPrompt("Step 1: attack a mob and let it hit you a few times, then finish the fight " ..
-				"and stand still. Don't eat or bandage.", 15)
-			secretRun.step1At = GetTime()
-		end)
-	end)
-	-- Step 1: watch for the curve, then ask Why once.
-	secretRun.ticker = C_Timer.NewTicker(1, function()
-		local r = secretRun
-		if not (r and r.step1At) or r.checking then return end
-		local spec = entry.manaSecret
-		local waited = GetTime() - r.step1At
-		if math.floor(waited) % 5 == 0 then
-			SLog(("1 waiting %.0f s: combat %s, health %s, curve %s, frame shown %s"):format(waited,
-				tostring(InCombatLockdown()), Health(), SecretText(spec), tostring(ns.Flag(entry.frame:IsVisible()))))
-		end
-		if math.floor(waited) % 20 == 19 then
-			ns.TestPrompt("Step 1: get hit a few times, then finish the fight and stand still.", 8)
-		end
-		if spec then
-			r.checking = true
-			Shot("whysecret 1 curve on")
-			SLog("SHOT 1 curve on (" .. date("%H:%M:%S") .. ")")
-			ns.WhyLater(entry, function(ok, status, out)
-				if not secretRun then return end
-				local text, opacity = Reasons(out)
-				SLog(("1 curve on: curve %s, health %s, why %s: %s"):format(SecretText(spec), Health(),
-					tostring(status), text))
-				SVerdict("1 game-set frame says set by the game, not HIDDEN", ok and status == "game" and opacity,
-					("status %s, opacity line %s"):format(tostring(status), tostring(opacity)))
-				SecretFinish()
-			end)
-		elseif waited > 120 then
-			SVerdict("1 curve seen", false, "no game-set opacity in 120 sec (health readable, or full after the fight, " ..
-				"or never under the share): " .. Health())
-			SecretFinish()
-		end
-	end)
-	ns.Print("Why secret test: follow the text in the middle of the screen (type it again to stop)")
-end
+			r:Log("yours (back after): " .. table.concat(yours, ", "))
+			r:Log(("start %s | Cinematic %s, game %s | CineMode was %s | in combat %s, health %s, dead %s")
+				:format(date("%Y-%m-%d %H:%M:%S"), ns.Version and ns.Version() or "?", tostring(select(4, GetBuildInfo())),
+				cineWasOff and "off" or "on", tostring(InCombatLockdown()), Health(),
+				tostring(ns.Flag(UnitIsDeadOrGhost("player")))))
+			r:Sleep(1.5)
+			local spec = secretEntry.manaSecret
+			local ok, status, out = AskWhy(r, secretEntry)
+			local text, opacity = Reasons(out)
+			r:Log(("0 now: curve %s, why %s: %s"):format(SecretText(spec), tostring(status), text))
+			if not ok then
+				r:Fail("why works: " .. tostring(status))
+			elseif spec then
+				r:Verdict(status == "game" and opacity, ("curve already on: says set by the game + opacity line (status %s, line %s)")
+					:format(tostring(status), tostring(opacity)))
+			else
+				r:Verdict(not opacity, ("no curve: no opacity line (status %s)"):format(tostring(status)))
+			end
+		end },
+		{ key = "curve", title = "the game's curve on after a fight", run = function(r)
+			local entry = secretEntry or PlayerEntry()
+			if not entry then return r:Skip("no player frame managed") end
+			local started, logged = GetTime(), -1
+			local spec = r:WaitFor("Attack a mob and let it hit you a few times, then finish the fight and stand still."
+				.. " Don't eat or bandage.", { seconds = 120, check = function()
+					local waited = GetTime() - started
+					local spec = entry.manaSecret
+					if math.floor(waited / 5) ~= logged then
+						logged = math.floor(waited / 5)
+						r:Log(("1 waiting %.0f s: combat %s, health %s, curve %s, frame shown %s"):format(waited,
+							tostring(InCombatLockdown()), Health(), SecretText(spec), tostring(ns.Flag(entry.frame:IsVisible()))))
+					end
+					if spec then return spec end
+					if waited > 120 then return "none" end
+				end })
+			if spec == "none" then
+				return r:Fail("curve seen: no game-set opacity in 120 sec (health readable, or full after the fight, "
+					.. "or never under the share): " .. Health())
+			end
+			r:Shot("whysecret 1 curve on")
+			local ok, status, out = AskWhy(r, entry)
+			local text, opacity = Reasons(out)
+			r:Log(("1 curve on: curve %s, health %s, why %s: %s"):format(SecretText(entry.manaSecret), Health(),
+				tostring(status), text))
+			r:Verdict(ok and status == "game" and opacity, ("game-set frame says set by the game, not HIDDEN (status %s,"
+				.. " opacity line %s)"):format(tostring(status), tostring(opacity)))
+		end },
+	},
+})

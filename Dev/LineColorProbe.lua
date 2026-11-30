@@ -1,8 +1,8 @@
 -- /cine debug linecolors: step 0 of Tools/combat-log-color-plan.md. Can a
 -- combat log line's color (COMBAT_LOG_MESSAGE's plain 2nd-4th values) say
 -- what kind of line it is, so Combat Text Style pairs a line only with a hit
--- of the same kind? One thing to do: kill one mob. It ends by itself when
--- the fight does (no time limit before it starts).
+-- of the same kind? One thing to do: kill one mob (no time limit before the
+-- fight starts; the step ends by itself when the fight does). Logged:
 --   - the Combat Log's filters (Blizzard_CombatLog_Filters): plain or
 --     secret, the current one's name, whose lines it lists (you, your pet),
 --     how it colors (lineColoring, lineColorPriority, per-event colors)
@@ -12,20 +12,26 @@
 --   - each line paired with the hit of its instant, or a swing's hit
 --     0.2-0.9 s after it, and named by its color from the filter's own
 --     per-event colors
--- Verdicts: the filter readable; how many colors; per color, the events the
--- filter gives that color and the hits seen with it (one kind only =
--- usable); colors matching the filter; lines with no hit of yours near
--- (your pet's?); swings seen. Your filter is left as it is. CineMode off
--- for the run. Into CinematicDB.lineColorLog. Typed again: stops. Dev copy only.
+-- The VERDICT lines: the filter readable (PASS/FAIL); how many colors; per
+-- color, the events the filter gives that color and the hits seen with it
+-- (one kind only = usable); colors matching the filter; lines with no hit of
+-- yours near (your pet's?); swings seen. Your filter is left as it is.
 --
 -- Run 2 (2026-11-21, Tools/tests/combat-log-colors.md): the same fight also
 -- confirms step 1 in Combat Text Style (its line kinds by color). The page is
 -- turned on for the run (your numbers ours, your pet's ours; your settings
--- kept and put back, even after a /reload), its own pairing is logged
--- ("page ..." lines), and its counts go in the verdicts: kill lines skipped,
--- lines of unknown kind, your hits drawn and left out, your pet's, dev
--- errors. Each hit's gap to your last cast and your pet's last cast is logged
--- (are your pet's hits taking lines now?). One screenshot 3 s into the fight.
+-- put back by the kit's undo, even after a /reload), its own pairing is
+-- logged ("page ..." lines), and its counts go in the verdicts: kill lines
+-- skipped, lines of unknown kind, your hits drawn and left out, your pet's,
+-- dev errors (PASS/FAIL). Each hit's gap to your last cast and your pet's
+-- last cast is logged (are your pet's hits taking lines now?). One
+-- screenshot 3 s into the fight.
+--
+-- A kit test (Dev/TestKit.lua). Steps:
+--   1 filter   the page on, filtered events on if off, the filter read
+--   2 fight    kill one mob: its lines and hits recorded (a screenshot 3 s in)
+--   3 verdict  the lines paired with the hits, the verdicts
+-- Into CinematicDB.lineColorLog. Dev copy only.
 local _, ns = ...
 
 local PAGE_KEYS = { styleGeneral = true, combatTextStyle = true, combatTextNumbers = true, combatTextDamageBy = "ours",
@@ -37,13 +43,12 @@ local KEY_EVENTS = { "SWING_DAMAGE", "SWING_MISSED", "RANGE_DAMAGE", "SPELL_DAMA
 	"SPELL_MISSED", "SPELL_HEAL", "SPELL_PERIODIC_HEAL", "SPELL_ENERGIZE", "SPELL_CAST_SUCCESS", "SPELL_AURA_APPLIED",
 	"DAMAGE_SHIELD", "SPELL_INTERRUPT", "PARTY_KILL", "UNIT_DIED" }
 
-local run
+local run -- { r, at, lines, hits, ... }: while the test runs
 local logHooked = false
 
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 local function Say(text)
-	local log = CinematicDB and CinematicDB.lineColorLog
-	if log then log[#log + 1] = ("%s %.2f %s"):format(date("%H:%M:%S"), run and GetTime() - run.at or 0, text) end
+	if run and run.r then run.r:Log(("%.2f %s"):format(GetTime() - run.at, text)) end
 end
 local function T(v)
 	if Secret(v) then return "secret" end
@@ -56,9 +61,6 @@ local function Key(r, g, b)
 		return "secret"
 	end
 	return ("%d/%d/%d"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
-end
-local function Box(text, sub, waiting)
-	ns.PadTestBox(text, sub or "", waiting and 0.3 or 1, waiting and 1 or 0.82, waiting and 0.3 or 0)
 end
 
 -- The filters: what's readable, and each event's color by the current one.
@@ -196,8 +198,10 @@ local function Analyze()
 	end
 	local orphans = 0
 	for index in ipairs(hits) do if not used[index] then orphans = orphans + 1 end end
-	Say(("VERDICT filter: %s"):format(run.filter and ("readable, current \"" .. T(run.filter.name) .. "\", sources "
-		.. table.concat(run.filter.sources, " ")) or "NOT readable"))
+	local filterText = ("VERDICT filter: %s"):format(run.filter and ("readable, current \"" .. T(run.filter.name)
+		.. "\", sources " .. table.concat(run.filter.sources, " ")) or "NOT readable")
+	Say(filterText)
+	run.r:Verdict(run.filter ~= nil, filterText)
 	Say(("VERDICT colors: %d colors over %d lines; %d of them came with one kind of hit only"):format(#order, #lines, usable))
 	Say(("old lines sent again (Oldest order, not counted): %d"):format(run.oldLines or 0))
 	Say(("VERDICT filter match: %d lines' colors are colors the filter gives events, %d not"):format(matched, unmatched))
@@ -258,6 +262,7 @@ local function Analyze()
 			:format(skipped, drawn, others)
 	end
 	Say("VERDICT page step 1: " .. verdict)
+	run.r:Verdict(verdict:find("^PASS") ~= nil, "page step 1: " .. verdict:gsub("^%u+:? ?", ""))
 	-- (1b: your pet's spell hits, with lines now, drawn as your pet's.)
 	local petLike = 0
 	for _, hit in ipairs(hits) do
@@ -279,6 +284,8 @@ local function Analyze()
 			petLike, run.petCasts)
 	end
 	Say("VERDICT pet: " .. petVerdict .. (" | %d lines with no hit near"):format(none))
+	if petVerdict:find("^SKIP") then run.r:Skip("pet: your pet cast nothing")
+	else run.r:Verdict(petVerdict:find("^PASS") ~= nil, "pet: " .. petVerdict:gsub("^%u+: ", "")) end
 	return #order, #lines
 end
 
@@ -339,80 +346,29 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 		if run.casts <= 30 then Say(("cast by %s"):format(T(unit))) end
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		run.fought = true
-		Box("Combat colors test: FIGHTING. Kill it.", "it ends by itself when the fight does", true)
 		Say("fight started")
-		-- (One look at the numbers, 3 s in: a second of its own.)
-		C_Timer.After(3, function()
-			if run then
-				local ok = pcall(function() Screenshot() end)
-				Say(("screenshot fight at %s%s"):format(date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
-			end
-		end)
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		Say("fight ended")
-		if run.fought then
-			C_Timer.After(1, function() if run then ns.LineColorProbe() end end) -- (late lines, then finish)
-		end
+		if run.fought then run.ended = true end
 	end
 end)
 
--- The page's settings put back (kept in CinematicDB so a /reload mid-run
--- still puts them back at the next login).
-local function PutPageBack()
-	local kept = CinematicDB and CinematicDB.lineColorKept
-	if type(kept) ~= "table" then return end
-	for key in pairs(PAGE_KEYS) do ns.db[key] = kept[key] end
-	CinematicDB.lineColorKept = nil
-	if ns.RefreshCombatTextStyle then pcall(ns.RefreshCombatTextStyle) end
-end
-local loginWatch = CreateFrame("Frame")
-loginWatch:RegisterEvent("PLAYER_LOGIN")
-loginWatch:SetScript("OnEvent", function()
-	if not run and CinematicDB and CinematicDB.lineColorKept then
-		PutPageBack()
-		local log = CinematicDB.lineColorLog
-		if type(log) == "table" then log[#log + 1] = date("%H:%M:%S") .. " unfinished run: your Combat Text settings put back at login" end
-	end
-end)
-
-local function Finish()
+-- The run's own state let go: the watcher, the page's recorder (the end, a stop).
+local function Stop()
 	watcher:UnregisterAllEvents()
-	if run.turnedOn then pcall(C_CombatLog.SetFilteredEventsEnabled, false) end
-	ns.combatTextRecord = run.keptRecord
-	if run.cineWasOn and ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then
-		Cinematic_ToggleCineMode()
-	end
-	local ok, colors, lines = pcall(Analyze)
-	if not ok then Say("analysis error: " .. tostring(colors)) end
-	PutPageBack()
-	Say("done | your Combat Text settings back")
-	local fought = run.fought
+	if run then ns.combatTextRecord = run.keptRecord end
 	run = nil
-	if not fought then
-		Box("Combat colors test stopped (no fight).")
-	else
-		Box(("Combat colors test done: %s colors over %s lines.\n/reload, then say \"check log\"."):format(
-			tostring(colors or "?"), tostring(lines or "?")))
-	end
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
 end
 
-function ns.LineColorProbe()
-	if run then
-		Finish()
-		return
-	end
+-- Step 1: the page on for the run, the filter read, the events listened to.
+local function Begin(r)
 	ns.debugNoCopyWindow = true
-	CinematicDB.lineColorLog = {}
-	run = { at = GetTime(), lines = {}, hits = {}, swings = 0, swingHits = 0, casts = 0, petHits = 0, petCasts = 0,
-		castTimes = {}, errors = 0, hadPet = UnitExists and UnitExists("pet") or false,
-		cineWasOn = ns.IsCineModeOn and ns.IsCineModeOn() or false }
-	if run.cineWasOn and Cinematic_ToggleCineMode then Cinematic_ToggleCineMode() end
-	-- (Combat Text Style on for the run, yours kept; its pairing logged.)
+	run = { r = r, at = GetTime(), lines = {}, hits = {}, swings = 0, swingHits = 0, casts = 0, petHits = 0, petCasts = 0,
+		castTimes = {}, errors = 0, hadPet = UnitExists and UnitExists("pet") or false }
+	-- (Combat Text Style on for the run, yours put back by the kit; its pairing logged.)
 	local kept = {}
 	for key in pairs(PAGE_KEYS) do kept[key] = ns.db[key] end
-	CinematicDB.lineColorKept = CinematicDB.lineColorKept or kept
-	for key, value in pairs(PAGE_KEYS) do ns.db[key] = value end
+	for key, value in pairs(PAGE_KEYS) do r:Set(key, value) end
 	if ns.RefreshCombatTextStyle then pcall(ns.RefreshCombatTextStyle) end
 	local function Copy(t) local c = {} for k, v in pairs(t or {}) do c[k] = v end return c end
 	run.page = { kinds = Copy(ns.combatTextLineKinds), whose = Copy(ns.combatTextWhose), leftOut = 0, pets = 0, totems = 0 }
@@ -441,8 +397,7 @@ function ns.LineColorProbe()
 		tostring(kept.combatTextStyle), tostring(kept.combatTextNumbers), tostring(kept.combatTextDamageBy),
 		tostring(kept.combatTextPetBy)))
 	local class = select(2, UnitClass("player"))
-	Say(("start: %s (game %s), class %s, level %s, pet %s, in a group %s, nameplates %s"):format(
-		ns.isRetail and "retail" or "Forever", tostring((select(4, GetBuildInfo()))), tostring(class),
+	Say(("start: class %s, level %s, pet %s, in a group %s, nameplates %s"):format(tostring(class),
 		tostring(UnitLevel("player")), tostring(run.hadPet), tostring(IsInGroup and IsInGroup() or false),
 		tostring(GetCVar("nameplateShowEnemies"))))
 	local okFilter, filter = pcall(ReadFilters)
@@ -453,7 +408,7 @@ function ns.LineColorProbe()
 		local okOn, on = pcall(C_CombatLog.AreFilteredEventsEnabled)
 		if okOn and not Secret(on) and not on then
 			pcall(C_CombatLog.SetFilteredEventsEnabled, true)
-			run.turnedOn = true
+			r:Keep("turnedOn", true)
 		end
 		Say("filtered events were on: " .. tostring(okOn and T(on)))
 	end
@@ -463,10 +418,54 @@ function ns.LineColorProbe()
 		if not ok then Say("could not listen to " .. event) end
 	end
 	pcall(watcher.RegisterUnitEvent, watcher, "UNIT_SPELLCAST_SUCCEEDED", "player", "pet")
-	if InCombatLockdown() then
-		run.fought = true
-		Box("Combat colors test: FIGHTING. Kill it.", "it ends by itself when the fight does", true)
-	else
-		Box("Combat colors test: KILL ONE MOB.", "it ends by itself when the fight does", true)
-	end
+	if InCombatLockdown() then run.fought = true end
 end
+
+local keys = {}
+for key in pairs(PAGE_KEYS) do keys[#keys + 1] = key end
+table.sort(keys)
+
+ns.TestKit.Define({
+	name = "linecolors",
+	key = "lineColor",
+	title = "Combat colors test",
+	about = "whether combat log line colors tell kinds apart, and Combat Text Style's pairing by them; one fight",
+	needs = "A mob to kill",
+	settings = keys,
+	files = { "Effects.lua", "Style/CombatTextStyle.lua" },
+	finish = function() Stop() end,
+	putBack = function(extra)
+		local said = {}
+		if extra.turnedOn == true and C_CombatLog and C_CombatLog.SetFilteredEventsEnabled then
+			pcall(C_CombatLog.SetFilteredEventsEnabled, false)
+			said[#said + 1] = "filtered events off again"
+		end
+		if ns.RefreshCombatTextStyle then pcall(ns.RefreshCombatTextStyle) end
+		said[#said + 1] = "Combat Text Style redrawn with your settings"
+		return table.concat(said, ", ")
+	end,
+	steps = {
+		{ key = "filter", title = "the page on, the filter read", run = Begin },
+		{ key = "fight", title = "one fight", run = function(r)
+			if not run then Begin(r) end
+			run.r = r
+			if not run.fought then
+				r:WaitFor("Kill one mob: it goes on by itself when the fight ends.", { check = function() return run.fought end })
+			end
+			r:Prompt("Fighting: kill it.", "It goes on by itself when the fight ends.")
+			-- (One look at the numbers, 3 s in.)
+			r:Sleep(1.5)
+			if not run.ended then r:Shot("fight, 3 s in") end
+			r:WaitFor(nil, { check = function() return run.ended end })
+			r:Sleep(1) -- (late lines)
+		end },
+		{ key = "verdict", title = "the lines paired with the hits", run = function(r)
+			if not (run and run.fought) then return r:Skip("no fight recorded (step 2)") end
+			run.r = r
+			watcher:UnregisterAllEvents()
+			local ok, colors, lines = pcall(Analyze)
+			if not ok then return r:Fail("analysis error: " .. tostring(colors)) end
+			Say(("done: %s colors over %s lines"):format(tostring(colors), tostring(lines)))
+		end },
+	},
+})

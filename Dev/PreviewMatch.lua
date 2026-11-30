@@ -1,27 +1,36 @@
--- /cine debug previewmatch [skip|stop]: the Preview Match test
+-- /cine debug previewmatch: the Preview Match test
 -- (Tools/preview-match-plan.md). Do the cast bar previews look like the
 -- game's bars, and does These bars' pick of the other kind's game look
 -- (PlateCastStyle.lua's GameAs) dress the real bars and put them back? One
--- run, steps on screen, no time limit, CineMode off for the run. It never
--- opens Settings (on Forever that sets off the gamepad's "Interface action
+-- run, no time limit, CineMode off for the run (the kit's). It never opens
+-- Settings (on Forever that sets off the gamepad's "Interface action
 -- failed" line): it makes the preview bars itself, by the pages' own code
--- (ns.MakeCastLookSample), in a strip at the screen's right. Dev copy only.
---   1 you target yourself and cast (Hearthstone is best): your bar, the
---     target's and our samples read and shot, as your settings are;
---   2 a nameplate shows a cast (a caster mob, players in a city; or
---     the Skip step button, or "/cine debug previewmatch skip"): its bar and our plate sample;
---   3 the test picks the other kind's game look for You, Target & focus and
---     Nameplates itself; you cast again: the same read, and checked;
---   4 a nameplate casts again (or skip): checked the same;
---   5 hands off: your picks put back, the bars checked back as in step 1.
--- Your settings come back at the end, on stop, and at the next login if a
--- reload cuts the run short (CinematicDB.previewMatchKept).
+-- (ns.MakeCastLookSample), in a strip at the screen's left. Dev copy only.
+-- A kit test (Dev/TestKit.lua), its steps (Skip step on a plate step when
+-- nothing casts near you):
+--   1 cast        you target yourself and cast (Hearthstone is best): your
+--                 bar, the target's and our samples read and shot, as your
+--                 settings are (first the samples: made from the game's
+--                 templates, PASS / FAIL);
+--   2 plate       a nameplate shows a cast (a caster mob, your pet, players
+--                 in a city): its bar and our plate sample;
+--   3 othercast   the test picks the other kind's game look for You, Target
+--                 & focus and Nameplates itself; you cast again: the same
+--                 read, and checked;
+--   4 otherplate  a nameplate casts again: checked the same;
+--   5 back        hands off: your picks put back, the bars checked back as
+--                 in step 1, each pair compared (the scores).
+-- The unit frames' run is its own kit test: /cine debug unitmatch
+-- (Dev/PreviewMatchUnits.lua; it was "previewmatch units").
+-- Your settings come back at the end, on Stop, and at the next login if a
+-- reload cuts the run short (the kit's putBack, CinematicDB.previewMatchKept).
 -- Read: each frame's named parts both share (Icon, Text, Spark, Border,
 -- TextBorder...), every one that shows: art, color, size and place as parts
 -- of the bar's size, fonts; the bar's fill and shape; its place on screen
 -- for the offline report (Tools/preview-match/build.py). Each pair compared
 -- part by part, one line per difference, scored. Verdicts PASS/FAIL at the
--- end. Saved into CinematicDB.previewMatch[client]; /reload, "check log".
+-- end. Saved into CinematicDB.previewMatch[client] (for build.py), the run's
+-- lines in previewMatchTestLog too (the kit's); /reload, "check log".
 local _, ns = ...
 
 local INTO, AFTER_SHOT = 0.5, 1.2 -- (seconds)
@@ -47,7 +56,7 @@ end
 -- How far apart is "different" (as parts of the bar's own size).
 local SIZE_OFF, PLACE_X_OFF, PLACE_Y_OFF, FONT_OFF, SHAPE_OFF = 0.15, 0.08, 0.6, 0.25, 0.25
 
-local run -- { step, reads = { [key] = read }, shots = {}, cineWasOn, events }
+local run -- { r, tag, reads = { [key] = read }, shots = {}, facts = {} } (once a kit run)
 
 local function Client()
 	local interface = tonumber((select(4, GetBuildInfo()))) or 0
@@ -68,6 +77,7 @@ end
 local function Log(text)
 	local store = Store()
 	store.lines = store.lines or {}
+	if run and run.r then run.r:Log(text) end
 	if #store.lines >= MAX_LINES then return end
 	store.lines[#store.lines + 1] = ("%s %s %s"):format(date("%H:%M:%S"), run and run.tag or "-", text)
 end
@@ -325,15 +335,20 @@ local function ReadBar(bar, label, template)
 	return read
 end
 
+-- (Right as the bars are read, so its stamp is theirs for build.py; the
+-- kit's box off the screen for it: it sits over the top, where the target
+-- frame is. Then a moment before the box comes back.)
 local function Shot(name)
-	-- (The step's words off the screen first: they sit over the top of it,
-	-- where the target frame is.)
-	pcall(ns.TestPrompt, " ", 0.05)
+	if ns.PadTestBoxHide then ns.PadTestBoxHide() end
 	local stamp = date("%m%d%y_%H%M%S")
-	Screenshot()
+	pcall(Screenshot)
 	run.shots[#run.shots + 1] = { name = name, stamp = stamp, time = time() }
 	Log(("SHOT %s %s"):format(name, stamp))
 	return stamp
+end
+local function AfterShot()
+	run.r:Sleep(AFTER_SHOT)
+	if ns.padTestBox then ns.padTestBox:Show() end
 end
 
 local function Keep(key, read, stamp)
@@ -548,13 +563,6 @@ local function PutBack()
 	if ns.RefreshPlateCastStyle then pcall(ns.RefreshPlateCastStyle) end
 	return true
 end
-local restore = CreateFrame("Frame")
-restore:RegisterEvent("PLAYER_LOGIN")
-restore:SetScript("OnEvent", function()
-	C_Timer.After(1, function()
-		if PutBack() then ns.Print("preview match: your cast bar settings put back (a reload cut the test short).") end
-	end)
-end)
 
 -- The test's own samples, as the pages' previews make them, in a strip at
 -- the screen's right, clear of the unit frames and your cast bar.
@@ -621,15 +629,22 @@ local function Facts(bar)
 	return facts
 end
 
+-- A verdict: the kit's (nil: a SKIP), and the store's list for build.py.
 local verdicts = {}
 local function Verdict(ok, text)
 	local line = (ok == nil and "SKIP " or ok and "PASS " or "FAIL ") .. text
 	verdicts[#verdicts + 1] = line
-	Log("VERDICT " .. line)
+	local store = Store()
+	store.lines = store.lines or {}
+	if #store.lines < MAX_LINES then store.lines[#store.lines + 1] = ("%s %s VERDICT %s"):format(date("%H:%M:%S"),
+		run and run.tag or "-", line) end
+	if not (run and run.r) then return end
+	if ok == nil then run.r:Skip(text) else run.r:Verdict(ok, text) end
 end
 
+-- The end (step 5, or Stop): the reads and shots stored, each pair compared.
 local function Finish()
-	if ns.TestKit and ns.TestKit.HideButtons then ns.TestKit.HideButtons() end
+	if not run then return end
 	local store = Store()
 	store.reads, store.shots, store.verdicts = run.reads, run.shots, verdicts
 	store.pairs = {}
@@ -654,14 +669,9 @@ local function Finish()
 			store.pairs[#store.pairs + 1] = entry
 		end
 	end
-	run.events:UnregisterAllEvents()
-	SetCine(run.cineWasOn)
 	if strip then strip:Hide() end
-	local fails = 0
-	for _, line in ipairs(verdicts) do if line:find("^FAIL") then fails = fails + 1 end end
+	Log("preview match: " .. (#summary > 0 and table.concat(summary, ", ") or "no pair read"))
 	run = nil
-	ns.TestPrompt(("Preview match DONE: %d verdicts, %d FAIL. /reload, then tell Claude 'check log'."):format(#verdicts, fails), 30)
-	ns.Print("preview match: " .. table.concat(summary, ", "))
 end
 
 local function ReadSamples(phase, stamp)
@@ -671,26 +681,23 @@ local function ReadSamples(phase, stamp)
 end
 
 -- Step 5: your picks back, the bars checked back as in step 1.
-local function BackStep()
-	run.step, run.tag = 5, "back"
-	ns.TestPrompt("Preview match 5/5: hands off, putting your settings back.", 3)
+local function BackStep(r)
+	run.tag = "back"
 	PutBack()
 	RefreshSamples()
-	C_Timer.After(1, function()
-		if not run then return end
-		for _, which in ipairs({ "player", "target" }) do
-			local before = run.facts["game:" .. which]
-			local now = Facts(which == "player" and PlayerBar() or _G.TargetFrameSpellBar)
-			if before and now then
-				Verdict(before.justify == now.justify and before.unitBorder == now.unitBorder,
-					("%s bar back as before: name justify %s (was %s), our unit border %s (was %s)"):format(which,
-						tostring(now.justify), tostring(before.justify), tostring(now.unitBorder), tostring(before.unitBorder)))
-			else
-				Verdict(nil, which .. " bar back as before: not read in step 1")
-			end
+	r:Sleep(1)
+	for _, which in ipairs({ "player", "target" }) do
+		local before = run.facts["game:" .. which]
+		local now = Facts(which == "player" and PlayerBar() or _G.TargetFrameSpellBar)
+		if before and now then
+			Verdict(before.justify == now.justify and before.unitBorder == now.unitBorder,
+				("%s bar back as before: name justify %s (was %s), our unit border %s (was %s)"):format(which,
+					tostring(now.justify), tostring(before.justify), tostring(now.unitBorder), tostring(before.unitBorder)))
+		else
+			Verdict(nil, which .. " bar back as before: not read in step 1")
 		end
-		Finish()
-	end)
+	end
+	Finish()
 end
 
 -- The other kind's game look, picked by the test.
@@ -734,151 +741,110 @@ local function CheckOther(which, facts, label)
 	end
 end
 
-local function PlateStep(step)
-	run.step, run.tag = step, step == 2 and "game" or "other"
-	PlatesOn()
-	ns.TestPrompt(("Preview match %d/5: nameplates are on. Get a CAST on one: fight something with your PET out "
-		.. "(its spells count), or a caster mob. Or press Skip step"):format(step), 600)
-	if ns.TestKit and ns.TestKit.ShowButtons then
-		ns.TestKit.ShowButtons({ { label = "Skip step", fn = function() ns.PreviewMatch("skip") end },
-			{ label = "Stop", fn = function() ns.PreviewMatch("stop") end } })
+local CASTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" }
+
+-- Steps 1 and 3: your cast, your bar, the target's and the samples read.
+local function CastStep(r, phase)
+	run.tag = phase
+	PlatesBack() -- (a plate step skipped: its nameplate settings back first)
+	local text = ("TARGET YOURSELF, then cast a spell with a CAST TIME (Hearthstone is best)%s."):format(
+		phase == "other" and ". Your bars are in the other kind's game look now" or "")
+	while true do
+		r:WaitFor(text, { events = CASTS, filter = function(_, unit) return unit == "player" end })
+		r:Sleep(INTO)
+		RefreshSamples()
+		-- (Your bar must be showing: a cast that ended early showed nothing,
+		-- 2026-11-20. Then another cast is waited for.)
+		local now = ReadBar(PlayerBar(), "player")
+		if now and now.parts and next(now.parts) then break end
+		Log("your cast bar isn't showing: waiting for another cast")
+		text = "Your cast bar didn't show. Cast again, one with a longer CAST TIME (Hearthstone)."
 	end
-end
-local function CastStep(step)
-	run.step, run.tag = step, step == 1 and "game" or "other"
-	ns.TestPrompt(("Preview match %d/5: TARGET YOURSELF, then cast a spell with a CAST TIME (Hearthstone is best)%s.")
-		:format(step, step == 3 and ". Your bars are in the other kind's game look now" or ""), 600)
-end
-local function AfterPlate()
-	if ns.TestKit and ns.TestKit.HideButtons then ns.TestKit.HideButtons() end
-	PlatesBack()
-	if run.step < 3 then
-		SetOther()
-		CastStep(3)
+	local stamp = Shot(phase .. " cast")
+	Keep(phase .. ":player", ReadBar(PlayerBar(), "player"), stamp)
+	run.facts[phase .. ":player"] = Facts(PlayerBar())
+	if UnitIsUnit("target", "player") then
+		Keep(phase .. ":target", ReadBar(_G.TargetFrameSpellBar, "target", "TargetSpellBarTemplate"), stamp)
+		run.facts[phase .. ":target"] = Facts(_G.TargetFrameSpellBar)
 	else
-		BackStep()
+		Log("target: not you, target bar not read")
 	end
-end
-
-local function OnEvent(_, event, unit)
-	if not run then return end
-	if not (event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START") then return end
-	if (run.step == 1 or run.step == 3) and unit == "player" then
-		local phase, step = run.tag, run.step
-		run.step = step + 0.5
-		C_Timer.After(INTO, function()
-			if not run then return end
-			RefreshSamples()
-			-- (Your bar must be showing: a cast that ended early showed nothing,
-			-- 2026-11-20. Then another cast is waited for.)
-			local now = ReadBar(PlayerBar(), "player")
-			if not (now and now.parts and next(now.parts)) then
-				Log("your cast bar isn't showing: waiting for another cast")
-				run.step = step
-				ns.TestPrompt(("Preview match %d/5: your cast bar didn't show. Cast again, one with a longer CAST TIME (Hearthstone)."):format(step), 600)
-				return
-			end
-			local stamp = Shot(phase .. " cast")
-			Keep(phase .. ":player", ReadBar(PlayerBar(), "player"), stamp)
-			run.facts[phase .. ":player"] = Facts(PlayerBar())
-			if UnitIsUnit("target", "player") then
-				Keep(phase .. ":target", ReadBar(_G.TargetFrameSpellBar, "target", "TargetSpellBarTemplate"), stamp)
-				run.facts[phase .. ":target"] = Facts(_G.TargetFrameSpellBar)
-			else
-				Log("target: not you, target bar not read")
-			end
-			ReadSamples(phase, stamp)
-			-- (Your bar's art in the theme's color, Interface Recolor's irCast: the
-			-- preview's in the same color, 2026-11-19.)
-			local real, ours = run.reads[phase .. ":player"], run.reads[phase .. ":ours:player"]
-			for _, part in ipairs({ "Border", "TextBorder" }) do
-				local g = real and real.parts and real.parts[part]
-				local o = ours and ours.parts and ours.parts[part]
-				if g and o then
-					Verdict(not ColorOff(g.color, o.color), ("%s: your bar's %s %s, the preview's %s"):format(phase, part,
-						tostring(g.color), tostring(o.color)))
-				end
-			end
-			if phase == "other" then
-				CheckOther("unit", run.facts["other:player"], "your bar")
-				CheckOther("unit", run.facts["other:target"], "target bar")
-				CheckOther("unit", Facts(samples.unit), "target sample")
-				CheckOther("plate", Facts(samples.plate), "plate sample")
-			end
-			C_Timer.After(AFTER_SHOT, function() if run then PlateStep(step + 1) end end)
-		end)
-	elseif (run.step == 2 or run.step == 4) and type(unit) == "string" and (unit:find("^nameplate") or unit == "pet") then
-		local phase, step = run.tag, run.step
-		run.step = step + 0.5
-		C_Timer.After(INTO, function()
-			if not run then return end
-			local bar, why = PlateBar(unit)
-			if not bar then
-				Log(("plate %s: %s, waiting for another"):format(unit, tostring(why or "no cast bar")))
-				run.step = step
-				return
-			end
-			RefreshSamples()
-			local stamp = Shot(phase .. " plate")
-			-- (No template sizes for a plate: its icon and name are placed by the
-			-- game's code as a cast starts, the template's are meaningless.)
-			local read = ReadBar(bar, "plate")
-			Keep(phase .. ":plate", read, stamp)
-			if read and read.parts then
-				for _, name in ipairs({ "Text", "Icon" }) do
-					local part = read.parts[name]
-					if part then Log(("plate %s: points %s, justify %s"):format(name, tostring(part.points), tostring(part.justify))) end
-				end
-			end
-			if phase == "other" then CheckOther("plate", Facts(bar), "nameplate bar") end
-			C_Timer.After(AFTER_SHOT, function() if run then AfterPlate() end end)
-		end)
-	end
-end
-
-local function Stop()
-	if not run then return end
-	if ns.TestKit and ns.TestKit.HideButtons then ns.TestKit.HideButtons() end
-	run.events:UnregisterAllEvents()
-	PutBack()
-	SetCine(run.cineWasOn)
-	if strip then strip:Hide() end
-	run = nil
-	ns.TestPrompt("Preview match stopped. Your settings are back.", 5)
-end
-
--- (Its readers, for the unit frames' run, Dev/PreviewMatchUnits.lua.)
-ns.PreviewMatchKit = { Client = Client, Plain = Plain, Num = Num, Call = Call, Round = Round, Showing = Showing,
-	ScreenSize = ScreenSize, Pixels = Pixels, Grow = Grow, Art = Art, ColorOff = ColorOff, SetCine = SetCine, DB = DB }
-
-function ns.PreviewMatch(arg)
-	arg = arg or ""
-	if arg:match("^units") then
-		if ns.PreviewMatchUnits then ns.PreviewMatchUnits(arg:match("^units%s*(.-)$")) end
-		return
-	end
-	if arg == "stop" then
-		Stop()
-		return
-	end
-	if arg == "skip" then
-		if run and (run.step == 2 or run.step == 4) then
-			Log("plate step " .. run.step .. " skipped")
-			AfterPlate()
+	ReadSamples(phase, stamp)
+	-- (Your bar's art in the theme's color, Interface Recolor's irCast: the
+	-- preview's in the same color, 2026-11-19.)
+	local real, ours = run.reads[phase .. ":player"], run.reads[phase .. ":ours:player"]
+	for _, part in ipairs({ "Border", "TextBorder" }) do
+		local g = real and real.parts and real.parts[part]
+		local o = ours and ours.parts and ours.parts[part]
+		if g and o then
+			Verdict(not ColorOff(g.color, o.color), ("%s: your bar's %s %s, the preview's %s"):format(phase, part,
+				tostring(g.color), tostring(o.color)))
 		end
-		return
 	end
+	if phase == "other" then
+		CheckOther("unit", run.facts["other:player"], "your bar")
+		CheckOther("unit", run.facts["other:target"], "target bar")
+		CheckOther("unit", Facts(samples.unit), "target sample")
+		CheckOther("plate", Facts(samples.plate), "plate sample")
+	end
+	AfterShot()
+end
+
+-- Steps 2 and 4: a nameplate's cast, its bar and our plate sample read.
+-- (Nameplates on for the step only; never in a fight: as it ends.)
+local function PlateStep(r, phase)
+	run.tag = phase
+	PlatesOn()
+	local bar, unit
+	while not bar do
+		local _, castUnit = r:WaitFor("Nameplates are on. Get a CAST on one: fight something with your PET out (its spells "
+			.. "count), or a caster mob. Nothing casting near you: Skip step.", { events = CASTS, filter = function(_, who)
+				return type(who) == "string" and (who:find("^nameplate") ~= nil or who == "pet")
+			end })
+		unit = castUnit
+		r:Sleep(INTO)
+		local why
+		bar, why = PlateBar(unit)
+		if not bar then Log(("plate %s: %s, waiting for another"):format(tostring(unit), tostring(why or "no cast bar"))) end
+	end
+	RefreshSamples()
+	local stamp = Shot(phase .. " plate")
+	-- (No template sizes for a plate: its icon and name are placed by the
+	-- game's code as a cast starts, the template's are meaningless.)
+	local read = ReadBar(bar, "plate")
+	Keep(phase .. ":plate", read, stamp)
+	if read and read.parts then
+		for _, name in ipairs({ "Text", "Icon" }) do
+			local part = read.parts[name]
+			if part then Log(("plate %s: points %s, justify %s"):format(name, tostring(part.points), tostring(part.justify))) end
+		end
+	end
+	if phase == "other" then CheckOther("plate", Facts(bar), "nameplate bar") end
+	AfterShot()
+	PlatesBack()
+end
+
+-- Once a kit run (any step first): out of a fight, your settings kept, the
+-- samples made and checked.
+local function Ready(r)
+	if run == false then return false end
 	if run then
-		ns.Print("preview match: already running (/cine debug previewmatch stop to stop it)")
-		return
+		run.r = r
+		return true
+	end
+	-- (The old "previewmatch units": its own kit test now.)
+	if (r.arg or ""):find("units") then
+		r:Fail("the unit frames' run is /cine debug unitmatch now (masks: unitmasks, auras: unitauras)")
+		run = false
+		return false
 	end
 	if InCombatLockdown() then
-		ns.Print("preview match: not in a fight. Try again after it.")
-		return
+		r:WaitFor("Leave the fight: the test starts out of one.", { events = { "PLAYER_REGEN_ENABLED" } })
 	end
 	if not ns.MakeCastLookSample then
-		ns.Print("preview match: the cast bar page's sample maker is missing.")
-		return
+		r:Fail("the cast bar page's sample maker is missing")
+		run = false -- (said once a run: the next steps skip)
+		return false
 	end
 	local store = Store()
 	wipe(store)
@@ -888,14 +854,9 @@ function ns.PreviewMatch(arg)
 	store.client, store.build, store.started = Client(), ("%s %s"):format(tostring(version), tostring(build)), date()
 	store.screen = { physW, physH }
 	store.uiScale = Round(UIParent:GetEffectiveScale(), 4)
-	run = { step = 1, tag = "game", reads = {}, shots = {}, facts = {},
-		cineWasOn = ns.IsCineModeOn and ns.IsCineModeOn() and true or false }
-	run.events = CreateFrame("Frame")
-	run.events:RegisterEvent("UNIT_SPELLCAST_START")
-	run.events:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START")
-	run.events:SetScript("OnEvent", OnEvent)
-	SetCine(false)
+	run = { r = r, tag = "game", reads = {}, shots = {}, facts = {} }
 	KeepSettings()
+	r:Keep("kept", true)
 	local db = DB()
 	local settings = {}
 	for _, key in ipairs(KEPT_KEYS) do settings[#settings + 1] = ("%s=%s"):format(key, tostring(db[key])) end
@@ -911,5 +872,48 @@ function ns.PreviewMatch(arg)
 		Verdict(bar.fromTemplate ~= nil and points > 0, ("%s sample from the game's %s, icon anchored at %d points"):format(
 			kind, tostring(bar.fromTemplate or "drawn stand-in"), points))
 	end
-	CastStep(1)
+	return true
 end
+
+local function Step(fn, ...)
+	local args = { ... }
+	return function(r)
+		if not Ready(r) then return r:Skip("not set up") end
+		fn(r, unpack(args))
+	end
+end
+
+-- (Its readers, for the unit frames' run, Dev/PreviewMatchUnits.lua.)
+ns.PreviewMatchKit = { Client = Client, Plain = Plain, Num = Num, Call = Call, Round = Round, Showing = Showing,
+	ScreenSize = ScreenSize, Pixels = Pixels, Grow = Grow, Art = Art, ColorOff = ColorOff, SetCine = SetCine, DB = DB }
+
+ns.TestKit.Define({
+	name = "previewmatch",
+	key = "previewMatchTest",
+	title = "Preview match",
+	about = "the cast bar previews next to the game's own bars, compared part by part (unit frames: unitmatch)",
+	needs = "Out of a fight; a spell with a cast time (Hearthstone); something casting near you (your pet, a caster mob)",
+	settings = KEPT_KEYS,
+	cvars = { "nameplateShowAll", "nameplateShowEnemies", "nameplateShowFriends" },
+	files = { "Style/PlateCastStyle.lua", "Style/StylePages.lua" },
+	-- (Stop: what was read stored and compared; then your settings back.)
+	finish = function()
+		if run then Finish() end
+	end,
+	putBack = function()
+		if strip then strip:Hide() end
+		run = nil
+		return PutBack() and "your cast bar and nameplate settings put back (nameplates: as a fight ends)" or "nothing to put back"
+	end,
+	steps = {
+		{ key = "cast", title = "your cast: your bar, the target's and our samples", run = Step(CastStep, "game") },
+		{ key = "plate", title = "a nameplate's cast and our plate sample", run = Step(PlateStep, "game") },
+		{ key = "othercast", title = "the other kind's game look: your cast again", run = Step(function(r)
+			SetOther()
+			CastStep(r, "other")
+		end) },
+		{ key = "otherplate", title = "the other kind's game look: a nameplate's cast", run = Step(PlateStep, "other") },
+		{ key = "back", title = "your picks put back, the bars as in step 1, each pair compared", handsOff = true,
+			seconds = 2, run = Step(BackStep) },
+	},
+})

@@ -18,6 +18,10 @@
 -- Also watches ADDON_ACTION_BLOCKED during the run.
 -- Saved into CinematicDB.templateProbe[client]. /reload after it (the made
 -- frames go away), then "check log".
+--
+-- A kit test (Dev/TestKit.lua), one hands-off step:
+--   1 probe: all of the above; PASS once its lines are saved, the counts in
+--     the kit's log (templatesTestLog), the whole list in templateProbe.
 local _, ns = ...
 
 -- Names worth a look (lowercase parts of a template's name).
@@ -161,10 +165,9 @@ end
 
 local holder -- (hidden, off screen; the made frames sit in it)
 
-function ns.TemplateProbe()
+local function Probe(r)
 	if InCombatLockdown() then
-		ns.Print("/cine debug templates: not in a fight. Try again after it.")
-		return
+		r:WaitFor("Leave the fight: the probe makes frames, never in one.", { events = { "PLAYER_REGEN_ENABLED" } })
 	end
 	local client = Client()
 	local lines = {}
@@ -261,8 +264,23 @@ function ns.TemplateProbe()
 
 	CinematicDB.templateProbe = CinematicDB.templateProbe or {}
 	CinematicDB.templateProbe[client] = lines
-	ns.Log("debug", ("templates probe (%s): made %d, failed %d, skipped %d, blocked %d; %d lines in CinematicDB.templateProbe")
-		:format(client, made, failed, skipped, #blocked, #lines))
-	ns.Print(("templates probe done on %s: made %d, failed %d, skipped %d, blocked %d. /reload now, then tell Claude 'check log'.")
-		:format(client, made, failed, skipped, #blocked))
+	r:Log(("blocked during the run: %s"):format(#blocked > 0 and table.concat(blocked, "; ") or "none"))
+	r:Verdict(CinematicDB.templateProbe[client] == lines and made > 0,
+		("templates probe (%s): made %d, failed %d, skipped %d, not on this client %d, blocked %d; %d lines in CinematicDB.templateProbe")
+		:format(client, made, failed, skipped, unknown, #blocked, #lines))
 end
+
+ns.TestKit.Define({
+	name = "templates",
+	key = "templatesTest",
+	title = "Template probe",
+	about = "which of the game's templates the Style previews could be built from (CinematicDB.templateProbe)",
+	needs = "Out of a fight",
+	files = { "Style/StylePages.lua", "Style/PlateCastStyle.lua" },
+	steps = {
+		-- (blockedOk: a template's own setup touching secure code is a finding,
+		-- logged in its line, not the test failing.)
+		{ key = "probe", title = "the game's templates made and read", handsOff = true, seconds = 5, blockedOk = true,
+			run = Probe },
+	},
+})

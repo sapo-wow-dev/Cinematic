@@ -20,27 +20,34 @@
 --   each RefreshUnitStyle call (in a fight or not), the game's own art and
 --   classification updates, blocked actions and our "style" log lines;
 --   the target's kind (level, classification, power) and the page's settings.
--- Into CinematicDB.ufDriftLog (the newest 30000 lines). Changes no settings.
--- Dev copy only.
+-- Into the kit's CinematicDB.ufDriftLog (the newest 30000 lines). Changes no
+-- settings. Dev copy only.
+--
+-- A kit test (Dev/TestKit.lua):
+--   1 record  the recorder on till you click Frames look wrong (or 20
+--             minutes; always: no limit); a DRIFT verdict after each fight
+--             (PASS: everything back where it was)
+--   2 again   always only: picked up after each /reload or login (the run's
+--             steps saved as the game logs out), recording on; else SKIP
+-- Typed again while it runs: stops (and turns always off).
 local _, ns = ...
 
 local LIMIT = 20 * 60 -- seconds: a single run stops by itself after this
 local KEEP = 30000 -- log lines
 local FRAMES = { "PlayerFrame", "TargetFrame" }
 
-local run -- { at, last = { [frameName] = { [key] = line } }, pre, preTarget, fights, ticker, always }
+local run -- { r, at, last = { [frameName] = { [key] = line } }, pre, preTarget, fights, ticker, always }
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.ufDriftLog
-	if not log then return end
+	if not (run and CinematicDB) then return end
+	local log = CinematicDB.ufDriftLog
 	-- (An always-on log keeps the newest lines: the old ones go in a block.)
-	if #log >= KEEP then
+	if type(log) == "table" and #log >= KEEP then
 		local kept = {}
 		for i = #log - KEEP + 5001, #log do kept[#kept + 1] = log[i] end
 		CinematicDB.ufDriftLog = kept
-		log = kept
 	end
-	log[#log + 1] = ("%s %.1f %s"):format(date("%H:%M:%S"), run and GetTime() - run.at or 0, text)
+	run.r:Log(("%.1f %s"):format(GetTime() - run.at, text))
 end
 local function Secret(value) return issecretvalue and issecretvalue(value) end
 -- (Forever hides some reads in fights: shown, alpha, a layer.)
@@ -199,6 +206,10 @@ local function Drift(fight)
 	end)
 	if not ok then Say("drift check failed: " .. tostring(err)) end
 	Say(("DRIFT fight %d: %d not as before the fight"):format(fight, total))
+	if run then
+		run.r:Verdict(ok and total == 0, ("fight %d: the player and target frames back as before it (%d not)"):format(
+			fight, total))
+	end
 	if total > 0 then Shot("drift fight " .. fight) end
 end
 
@@ -273,22 +284,20 @@ watcher:SetScript("OnEvent", function(_, event, a, b)
 	end
 end)
 
-local function Stop(why)
+-- The recorder off: the last snapshot in full (shot: r:Shot from a step,
+-- the plain one from the kit's finish, which can't wait).
+local function Stop(why, r)
 	if not run then return end
 	Snap("end (" .. why .. ")", true)
-	Shot("end")
 	if run.ticker then run.ticker:Cancel() end
-	run = nil
-	CinematicDB.ufDriftAlways = nil
 	watcher:UnregisterAllEvents()
-	-- (After the shot, so the prompt isn't in it.)
-	C_Timer.After(0.5, function() ns.TestPrompt("Unit frame recorder done. /reload now, then say check log", 10) end)
+	if r then r:Shot("end") else Shot("end") end
+	run = nil
 end
 
-local function Start(always, fresh)
+local function Start(r, always)
 	Hook()
-	if fresh or type(CinematicDB.ufDriftLog) ~= "table" then CinematicDB.ufDriftLog = {} end
-	run = { at = GetTime(), last = {}, fights = 0, always = always }
+	run = { r = r, at = GetTime(), last = {}, fights = 0, always = always }
 	Say(("start%s: %s (game %s)"):format(always and " (always)" or "", ns.isRetail and "retail" or "classic",
 		tostring((select(4, GetBuildInfo())))))
 	for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
@@ -297,38 +306,67 @@ local function Start(always, fresh)
 		pcall(watcher.RegisterEvent, watcher, event)
 	end
 	Snap("start", true)
-	if not always then
-		local started = run
-		C_Timer.After(LIMIT, function() if run == started then Stop("20 minutes") end end)
-	end
 end
 
-function ns.UnitDriftTest(args)
-	if run then
-		Stop("you stopped it")
-		return
-	end
-	if not ns.RefreshUnitStyle then
-		ns.Print("unit frame recorder: the Unit Frames page isn't loaded")
-		return
-	end
-	local always = (args or ""):find("always") ~= nil
-	CinematicDB.ufDriftAlways = always or nil
-	Start(always, true)
-	Shot("start")
-	ns.TestPrompt(always and "Unit frame recorder on, at every login too. When the frames look wrong: /cine debug ufdrift"
-		or "Unit frame recorder on. Fight until the frames look wrong, then /cine debug ufdrift again", 10)
+-- Recording till you say the frames look wrong (a single run: LIMIT at most).
+local function Record(r, always)
+	Start(r, always)
+	r:Shot("start", { behind = { _G.PlayerFrame, _G.TargetFrame } })
+	local began = GetTime()
+	local why = r:WaitFor(always and "Unit frame recorder on, at every login and /reload too. Play; when the frames look wrong, click Frames look wrong."
+		or "Unit frame recorder on. Fight until the frames look wrong, then click Frames look wrong.", {
+		buttons = { "Frames look wrong" },
+		check = function() return not always and GetTime() - began >= LIMIT and "20 minutes" end })
+	local fights = run and run.fights or 0
+	Stop(why == "button" and "you clicked Frames look wrong" or tostring(why), r)
+	CinematicDB.ufDriftAlways = nil
+	r:Pass(("recorded %d fight(s); the DRIFT lines say what moved"):format(fights))
 end
 
--- Always on: again after each login and /reload (once the frames are dressed:
--- our own passes run up to 2 s in), the log carried on.
-local starter = CreateFrame("Frame")
-starter:RegisterEvent("PLAYER_ENTERING_WORLD")
-starter:SetScript("OnEvent", function()
-	if run or not (CinematicDB and CinematicDB.ufDriftAlways) then return end
-	C_Timer.After(3, function()
-		if run or not CinematicDB.ufDriftAlways or not ns.RefreshUnitStyle then return end
-		Start(true, false)
-		ns.Print("unit frame recorder is on (always); /cine debug ufdrift stops it")
-	end)
+ns.TestKit.Define({
+	name = "ufdrift",
+	key = "ufDrift",
+	title = "Unit frame recorder",
+	about = "records the player and target frames through fights (\"always\": at every login too, till you stop it)",
+	needs = "Fights (any mobs); the frames looking wrong is what it waits for",
+	files = { "Style/UnitStyle.lua", "Style/UnitFrameWatch.lua" },
+	setup = function(r)
+		-- (Fresh: always as typed; after a reload or login: as kept.)
+		if (r.arg or ""):find("always") then CinematicDB.ufDriftAlways = true
+		elseif not (r.arg or ""):match("^%s*2%s*$") then CinematicDB.ufDriftAlways = nil end
+	end,
+	finish = function()
+		-- (Stopped mid-run, or typed again: the recorder off, always too.)
+		Stop("stopped")
+		CinematicDB.ufDriftAlways = nil
+	end,
+	putBack = function()
+		CinematicDB.ufDriftAlways = nil
+		return "recorder off"
+	end,
+	steps = {
+		{ key = "record", title = "recording the unit frames", run = function(r)
+			if not ns.RefreshUnitStyle then return r:Skip("the Unit Frames page isn't loaded") end
+			Record(r, CinematicDB.ufDriftAlways and true or false)
+		end },
+		{ key = "again", title = "always: recording again after a login", run = function(r)
+			if not CinematicDB.ufDriftAlways then return r:Skip("not always: nothing to pick up") end
+			if not ns.RefreshUnitStyle then return r:Skip("the Unit Frames page isn't loaded") end
+			-- (Once the frames are dressed: our own passes run up to 2 s in.)
+			r:Sleep(1)
+			Record(r, true)
+		end },
+	},
+})
+
+-- Always on: as the game logs out (a /reload too), the run kept to pick up
+-- at step 2 after the login, its verdicts and the log carried on.
+local saver = CreateFrame("Frame")
+saver:RegisterEvent("PLAYER_LOGOUT")
+saver:SetScript("OnEvent", function()
+	local r = ns.TestKit.Running and ns.TestKit.Running()
+	if not (run and r and r.def.name == "ufdrift" and CinematicDB and CinematicDB.ufDriftAlways) then return end
+	Say("logout: picked up at the next login")
+	CinematicDB.ufDriftResume = { steps = "2", pass = r.pass, fail = r.fail, skip = r.skip, verdicts = r.verdicts,
+		full = r.full or nil }
 end)

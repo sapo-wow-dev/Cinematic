@@ -607,7 +607,8 @@ def _selftest(fails, sweep):
               and "[in kitcheck step 5/7 shots]" in text and "(no test or step said)" not in text, text)
         check("errorlog: no test log, nothing read", errorlog.report([], game, show=lambda s: None) == 0)
         check("either: any one client is enough", owed({"client": ""}, {"retail": clean}) == [])
-        check("older tests can be queued (namescale)", "namescale" in old_tests() and "namescale" in kit_tests())
+        check("namescale is a kit test now, no older ones left (2026-11-29)",
+              "namescale" in kit_tests() and not old_tests())
         check("remove by session", remove(path, session="Other session", catalog=cat) == 1 and read(path) == [])
         # The queue-wide sweep (2026-11-25): the load error at the queue's reload and one between tests are swept,
         # one line per error, a day-old session's not; each claimed once, the second session sees whose it is.

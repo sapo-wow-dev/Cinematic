@@ -1,11 +1,13 @@
 -- Totem test check (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/totemhit.lua < /dev/null
--- /cine debug totemhit (Dev/TotemHitTest.lua, dev copy) on a stand-in: a
--- shaman targets a dummy, drops a totem, its hits land (no line, left out),
--- then attacks too. Checked: the command starts it, a non-shaman is refused,
--- each step moves on, the verdicts count lines, drawn and left out, the
--- Combat Text settings are held and put back, CineMode put back, the
--- recorder stopped; typed again mid-run, it stops cleanly.
+-- /cine debug totemhit (Dev/TotemHitTest.lua, dev copy, a kit test) on a
+-- stand-in with pretend time: a shaman targets a dummy, drops a totem, its
+-- hits land (no line, left out), then attacks too. Checked: it's a kit test
+-- and the old start function is gone, a non-shaman gets a SKIP a step and
+-- nothing started, each step moves on, the verdicts count lines, drawn and
+-- left out (the numbers' one a kit FAIL here: none drawn), the Combat Text
+-- settings are held and put back (the kit's undo), CineMode off for the run
+-- and back, the recorder stopped; typed again mid-run, it stops cleanly.
 -- luacheck: push ignore 111 112 113 121 122 212
 local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
 
@@ -17,7 +19,33 @@ end
 
 local now, combat, class = 100, false, "SHAMAN"
 local target, totem = nil, nil
+local timers, tickers = {}, {}
 GetTime = function() return now end
+C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
+C_Timer.NewTicker = function(every, fn)
+	local t = { every = every, next = now + every, fn = fn, Cancel = function(self) self.cancelled = true end }
+	tickers[#tickers + 1] = t
+	return t
+end
+local function Advance(seconds)
+	local stop = now + seconds
+	while now < stop do
+		now = now + 0.05
+		local due = {}
+		for i = #timers, 1, -1 do
+			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
+		end
+		for i = #due, 1, -1 do due[i].fn() end
+		for i = #tickers, 1, -1 do
+			local t = tickers[i]
+			if t.cancelled then table.remove(tickers, i)
+			elseif t.next <= now then
+				t.next = now + t.every
+				t.fn(t)
+			end
+		end
+	end
+end
 InCombatLockdown = function() return combat end
 UnitClass = function() return "Shaman", class end
 UnitCanAttack = function(_, unit) return unit == "target" and target ~= nil end
@@ -45,11 +73,8 @@ GetTotemInfo = function(slot)
 	if slot == 1 and totem then return true, totem, 90, 60 end
 	return false
 end
-local ticker
-C_Timer.NewTicker = function(_, fn) ticker = { fn = fn, Cancel = function(self) self.cancelled = true end } return ticker end
-C_Timer.After = function() end
-local prompt = ""
-ns.TestPrompt = function(text) prompt = tostring(text) end
+Screenshot = function() end
+ns.PadTestBox, ns.PadTestBoxHide = function() end, function() end
 local cine = true
 ns.IsCineModeOn = function() return cine end
 _G.Cinematic_ToggleCineMode = function() cine = not cine end
@@ -64,69 +89,77 @@ end
 ns.RefreshCombatTextStyle = function() end
 -- luacheck: pop
 
-local function Tick(seconds)
-	for _ = 1, math.floor((seconds or 0.25) / 0.25) do
-		now = now + 0.25
-		if ticker and not ticker.cancelled then ticker.fn() end
-	end
-end
 local function Has(text)
 	for _, line in ipairs(recLines) do if line:find(text, 1, true) then return line end end
 end
+local function Log() return CinematicDB.totemHitLog or {} end
+local function InLog(text)
+	for _, line in ipairs(Log()) do if line:find(text, 1, true) then return line end end
+end
 local function Fire(event, ...) wow.Fire(event, ...) end
+-- /cine debug totemhit: the kit's run, also while Slash.lua's old branch is there.
+local function Slash()
+	local started, Start = false, ns.TestKit.Start
+	ns.TestKit.Start = function(...) started = true return Start(...) end
+	ns.HandleSlash("debug totemhit")
+	if not started then ns.TestKitRun("totemhit") end
+	ns.TestKit.Start = Start
+end
 -- A hit on the dummy's plate, and what our numbers made of it.
 local function Hit(school, drawn)
 	Fire("UNIT_COMBAT", "nameplate1", "WOUND", "", 50, school)
 	ns.combatTextRecord(drawn and "DRAWN unit=nameplate1" or "LEFT OUT")
-	now = now + 2
+	Advance(2)
 end
 
-Check("the command is on ns", type(ns.TotemHitTest) == "function")
-local realTest, called = ns.TotemHitTest, nil
-ns.TotemHitTest = function() called = true end
-ns.HandleSlash("debug totemhit")
-Check("/cine debug totemhit starts the test", called == true)
-ns.TotemHitTest = realTest
+Check("a kit test", ns.TestKit.Has("totemhit") ~= nil)
+Check("its own log key (not combatTextLog)", ns.TestKit.Has("totemhit").key == "totemHit")
+Check("the old start function is gone", ns.TotemHitTest == nil)
 
--- 0. Not a shaman: refused, nothing changed.
+-- 0. Not a shaman: a SKIP a step, nothing started.
 class = "MAGE"
-ns.TotemHitTest()
-Check("a mage is refused", not recording and ticker == nil)
+Slash()
+Advance(1)
+Check("a mage: each step a SKIP", InLog("DONE: 0 pass, 0 fail, 3 skip") ~= nil, Log()[#Log()])
+Check("a mage: no recorder", not recording)
 class = "SHAMAN"
 
 -- 1. A whole run.
 ns.db.combatTextStyle, ns.db.combatTextPetBy = false, "game"
-ns.TotemHitTest()
+Slash()
+Advance(0.3)
 Check("recorder started long", recording and recArgs[2] == 1800, recArgs and recArgs[2])
 Check("style held on", ns.db.combatTextStyle == true and ns.db.combatTextPetBy == "ours")
 Check("CineMode off for the run", cine == false)
 Check("totem plates held on", cvars.nameplateShowFriendlyTotems == "1", cvars.nameplateShowFriendlyTotems)
 Check("start logged", Has("TOTEMHIT start: Forever") ~= nil)
-Tick()
-Check("step 1 asks for a dummy", prompt:find("1/3", 1, true) ~= nil, prompt)
+Check("start in the kit's log too", InLog("TOTEMHIT start: Forever") ~= nil)
+Check("step 1 asks for a dummy", InLog("asked: Target a training dummy") ~= nil)
 target = "Training Dummy"
-Tick()
+Advance(0.5)
 Check("on to the totem step", Has("--- step totem") ~= nil)
-Tick()
-Check("step 2 asks for a totem", prompt:find("put down", 1, true) ~= nil, prompt)
+Check("step 2 asks for a totem", InLog("asked: Stand about 20 yards") ~= nil)
 totem = "Searing Totem"
 Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-1", 3599)
 Fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
 Check("totem plate found", Has("your totem's plate: nameplate2 Searing Totem " .. TOTEM_GUID) ~= nil)
-Tick()
+Advance(0.5)
 Check("totem seen", Has("totems now: 1=Searing Totem") ~= nil)
-Check("step 2 says don't attack", prompt:find("DON'T attack", 1, true) ~= nil, prompt)
-now = now + 2
+Check("step 2 says don't attack, hands off", InLog("hands off: DON'T attack") ~= nil)
+Advance(2)
 Hit(1, false) -- (a swing: not the totem's)
 for i = 1, 8 do
 	if i > 1 then Fire("UNIT_SPELLCAST_SUCCEEDED", "nameplate2", "cast-t", 3606) end
 	now = now + 0.5
 	Hit(4, false)
+	if i == 7 then Fire("COMBAT_LOG_MESSAGE", "x") end
 end
-Fire("COMBAT_LOG_MESSAGE", "x")
-Tick()
-Check("verdict: one log line", Has("VERDICT totem log: 1 combat log lines came with 8 totem hits") ~= nil)
-Check("verdict: numbers left out", Has("VERDICT totem numbers: FAIL: 0 numbers drawn for 8 totem hits, 9 left out") ~= nil)
+Advance(0.5)
+Check("verdict: one log line", Has("VERDICT totem log: 1 combat log lines came with 8 totem hits") ~= nil, Has("totem log"))
+-- (Our own numbers may draw one as the pretend timers run: fewer than 8 is a FAIL.)
+local numbers = Has("VERDICT totem numbers: FAIL: ")
+Check("verdict: numbers left out", numbers and numbers:find("drawn for 8 totem hits, 9 left out", 1, true) ~= nil, numbers)
+Check("the numbers' verdict a kit FAIL", InLog("verdict FAIL totem: totem numbers: FAIL: ") ~= nil)
 Check("verdict: totem casts", Has("VERDICT totem casts: 7 cast events from your totems (Attack 3606 x7)") ~= nil)
 Check("verdict: matched", Has("VERDICT totem match: 7 of 8 totem hits landed within 3 s of a totem cast") ~= nil)
 Check("verdict: target", Has("VERDICT totem target: its target read on 7 of 7 casts, 7 of them your target") ~= nil)
@@ -134,22 +167,25 @@ Check("verdict: schools", Has("VERDICT totem schools: 1 x1, 4 x8") ~= nil)
 Check("on to both", Has("--- step both") ~= nil)
 for _ = 1, 4 do Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-2", 403) end
 for _ = 1, 12 do Hit(4, true) end
-Tick()
-Check("verdict: both", Has("VERDICT both: 12 hits on the dummy, 4 casts of yours, 0 log lines, 12 drawn") ~= nil)
-Check("done prompt", prompt:find("Totem test DONE", 1, true) ~= nil, prompt)
+Advance(1)
+Check("verdict: both", Has("VERDICT both: 12 hits on the dummy, 4 casts of yours, 0 log lines, 12 drawn") ~= nil,
+	Has("VERDICT both"))
+local done = InLog("DONE: ")
+Check("DONE, the one FAIL the numbers'", done and done:find("0 pass, 1 fail, 0 skip", 1, true) ~= nil, done)
 Check("settings put back", ns.db.combatTextStyle == false and ns.db.combatTextPetBy == "game")
 Check("CineMode put back", cine == true)
 Check("totem plates put back", cvars.nameplateShowFriendlyTotems == "0", cvars.nameplateShowFriendlyTotems)
 Check("recorder stopped", not recording)
-Check("ticker stopped", ticker.cancelled == true)
-Check("no errors logged", not Has("error"))
+Check("done in the recorder's log", Has("TOTEMHIT done;") ~= nil)
+Check("no errors logged", not Has("error") and not InLog("Lua error"))
 
 -- 2. Typed again mid-run: stops, all put back.
-ticker = nil
-ns.TotemHitTest()
-Tick()
-ns.TotemHitTest()
-Check("stopped early", Has("stopped early") ~= nil and prompt:find("stopped", 1, true) ~= nil, prompt)
+target, totem = nil, nil
+Slash()
+Advance(0.5)
+Slash()
+Advance(0.5)
+Check("stopped early", Has("stopped early") ~= nil and InLog("STOPPED: ") ~= nil)
 Check("no verdicts when stopped", not Has("VERDICT"))
 Check("settings put back after a stop", ns.db.combatTextStyle == false and ns.db.combatTextPetBy == "game")
 Check("recorder stopped after a stop", not recording)

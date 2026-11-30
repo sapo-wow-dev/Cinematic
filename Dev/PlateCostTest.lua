@@ -2,24 +2,28 @@
 -- the camera turns fast in a crowd (plates coming and going), and what
 -- sleeping plates (PlateSleep.lua) save. Hands off: the test turns the camera
 -- itself at the turn lag test's fast pace (TurnLagTest.lua), CineMode on
--- unless said. Timed steps in the big test box (Frames.lua's ns.PadTestBox):
---   1 baseline          plates never sleep (as before 2026-11-17)
---   2 sleep, ours       our work skipped on plates showing nothing
---   3 sleep, hide       and the game's frame on them hidden
---   4 sleep, strip      and its events taken away too (given back on waking)
---   5 baseline again    (drift check: crowd moving, warm caches)
---   6 CineMode off      (the game alone, near enough)
+-- unless said.
 -- 2026-11-17's first run (fewer plates by distance, names-only plates, the
 -- game's frame stripped by hand): distance didn't cut the count in a city
 -- (the 40-plate cap), Forever has no names-only setting, stripping saved ~4 ms.
--- Each step logs: frames, average and worst frame time, frames over 33 and
--- 50 ms, Cinematic's ms a frame, the game's plate add-on's (always 0 on
--- Forever: its profiler doesn't time it), all addons', memory made a second,
--- plates added and taken away a second, plates up on average, plates slept
--- and woken, and a screenshot. At the end, verdicts against the baseline.
--- CineMode and the sleep mode are put back at the end, or after a /reload
--- that cuts it short. Into CinematicDB.plateCostLog. Dev copy only
--- (CinematicDev.toc).
+--
+-- A kit test (Dev/TestKit.lua). Timed steps:
+--   1 ready             10 s to stand in the busiest spot, then hands off
+--   2 baseline          plates never sleep (as before 2026-11-17)
+--   3 sleep, ours       our work skipped on plates showing nothing
+--   4 sleep, hide       and the game's frame on them hidden
+--   5 sleep, strip      and its events taken away too (given back on waking)
+--   6 baseline again    (drift check: crowd moving, warm caches)
+--   7 CineMode off      (the game alone, near enough)
+--   8 verdicts          each step against the baseline (PASS: measured)
+-- Each measured step logs: frames, average and worst frame time, frames
+-- over 33 and 50 ms, Cinematic's ms a frame, the game's plate add-on's
+-- (always 0 on Forever: its profiler doesn't time it), all addons', memory
+-- made a second, plates added and taken away a second, plates up on
+-- average, plates slept and woken, and a screenshot. A fight in a step: a
+-- SKIP. CineMode and the sleep mode put back at the end, or after a /reload
+-- that cuts it short (the kit's putBack). Into CinematicDB.plateCostLog. Dev
+-- copy only (CinematicDev.toc).
 local _, ns = ...
 
 local SETUP, WAIT = 10, 3 -- seconds: before the first step, settling at each step's start before measuring
@@ -28,73 +32,32 @@ local STEP_SECONDS = 14
 -- (Where the game's own plate code is an add-on the profiler may report.)
 local PLATE_ADDONS = { "Blizzard_NamePlates", "Blizzard_Nameplates" }
 
-local run -- { at, step, starts, notes, cine, turning, mode }
+local run -- { kit, notes, turning }
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.plateCostLog
-	if log then log[#log + 1] = ("%.1f %s"):format(run and GetTime() - run.at or 0, text) end
+	if run and run.kit then run.kit:Log(text) end
+end
+local function Ensure(r)
+	run = run or { notes = {} }
+	run.kit = r
+	return run
 end
 
 local function Turn(speed)
+	if not run then return end
 	if speed and run.turning ~= speed then
 		if run.turning then pcall(MoveViewLeftStop) end
 		run.turning = speed
-		CinematicDB.plateCostTurning = true
 		pcall(MoveViewLeftStart, speed)
 	elseif not speed and run.turning then
 		run.turning = false
-		CinematicDB.plateCostTurning = nil
 		pcall(MoveViewLeftStop)
 	end
 end
 local function CineMode(on)
 	if (ns.lastCinematic and true or false) == on then return end
-	if run.cine == nil then
-		run.cine = ns.lastCinematic and true or false
-		CinematicDB.plateCostCine = run.cine
-	end
 	if Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
 end
-
--- (Game settings an older run of this test changed, put back.)
-local function PutBackCVars()
-	local saved = CinematicDB and CinematicDB.plateCostCVars
-	if not saved then return end
-	for name, value in pairs(saved) do
-		pcall(SetCVar, name, value)
-		Say(("  %s back to %s (reads %s)"):format(name, tostring(value), tostring(GetCVar(name))))
-	end
-	CinematicDB.plateCostCVars = nil
-end
-
--- (Cut short by a /reload: the turning stops by itself; settings and
--- CineMode back.)
-local restorer = CreateFrame("Frame")
-restorer:RegisterEvent("PLAYER_ENTERING_WORLD")
-restorer:SetScript("OnEvent", function(self)
-	self:UnregisterAllEvents()
-	if not CinematicDB then return end
-	local cut = false
-	if CinematicDB.plateCostTurning then
-		pcall(MoveViewLeftStop)
-		CinematicDB.plateCostTurning = nil
-		cut = true
-	end
-	if CinematicDB.plateCostCVars then
-		for name, value in pairs(CinematicDB.plateCostCVars) do pcall(SetCVar, name, value) end
-		CinematicDB.plateCostCVars = nil
-		cut = true
-	end
-	if CinematicDB.plateCostCine ~= nil then
-		local want = CinematicDB.plateCostCine
-		CinematicDB.plateCostCine = nil
-		cut = true
-		C_Timer.After(3, function()
-			if (ns.lastCinematic and true or false) ~= want and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
-		end)
-	end
-	if cut then ns.Print("plate cost test was cut short: settings and CineMode are back as they were") end
-end)
 
 -- The game's profiler: one add-on's ms this frame (nil if it won't say).
 local function MetricId()
@@ -191,194 +154,179 @@ local function Result()
 	m = nil
 	return line, figures
 end
-local function Shot(what)
-	ns.PadTestBoxHide()
-	local ok = pcall(function() Screenshot() end)
-	return ("screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)")
-end
 
 -- Sleeping plates' modes (PlateSleep.lua), set for a step: every plate
 -- woken first so the step starts clean.
 local function Mode(mode)
 	local sleep = ns.plateSleep
 	if not sleep then return "skipped: no plate sleep here" end
-	if run.mode == nil then run.mode = sleep.mode end
+	run.kit:Keep("sleepMode", sleep.mode)
 	sleep.mode = mode
 	sleep.WakeAll()
-	Say("  plate sleep mode " .. mode)
+	Say("plate sleep mode " .. mode)
 end
 local function SleepCounts()
-	if ns.plateSleep then Say("  " .. ns.plateSleep.Describe()) end
+	if ns.plateSleep then Say(ns.plateSleep.Describe()) end
 	-- (Friendly players' plates: CineMode turns them on only where a row wants them.)
 	local set = ns.plates and ns.plates.FRIEND_PLAYER_CVARS
-	Say(("  friendly player plates: game setting %s, held on by CineMode %s, yours %s"):format(
+	Say(("friendly player plates: game setting %s, held on by CineMode %s, yours %s"):format(
 		tostring(GetCVar("nameplateShowFriendlyPlayers")), tostring(set and set.active or false),
 		tostring(ns.db.savedCVars and ns.db.savedCVars.nameplateShowFriendlyPlayers)))
 end
 
-local STEPS = {
-	{ key = "baseline", say = "%d/%d: CineMode ON, plates NOT sleeping (as before). Turning FAST. Hands off.",
-		act = function() CineMode(true) Turn(FAST) return Mode("off") end, undo = SleepCounts },
-	{ key = "sleep-ours", say = "%d/%d: CineMode ON, plates SLEEP (our work only). Turning FAST. Hands off.",
-		act = function() CineMode(true) Turn(FAST) return Mode("ours") end, undo = SleepCounts },
-	{ key = "sleep-hide", say = "%d/%d: CineMode ON, plates SLEEP (game frame hidden). Turning FAST. Hands off.",
-		act = function() CineMode(true) Turn(FAST) return Mode("hide") end, undo = SleepCounts },
-	{ key = "sleep-strip", say = "%d/%d: CineMode ON, plates SLEEP (game frame hidden, no events). Turning FAST. Hands off.",
-		act = function() CineMode(true) Turn(FAST) return Mode("strip") end, undo = SleepCounts },
-	{ key = "baseline-again", say = "%d/%d: CineMode ON, plates NOT sleeping, again. Turning FAST. Hands off.",
-		act = function() CineMode(true) Turn(FAST) return Mode("off") end, undo = SleepCounts },
-	{ key = "cinemode-off", say = "%d/%d: CineMode OFF, turning FAST. Hands off.",
-		act = function() Mode("hide") CineMode(false) Turn(FAST) end, undo = SleepCounts },
+local SPECS = {
+	{ key = "baseline", say = "CineMode ON, plates NOT sleeping (as before). Turning FAST. Hands off.",
+		act = function() CineMode(true) Turn(FAST) return Mode("off") end },
+	{ key = "sleep-ours", say = "CineMode ON, plates SLEEP (our work only). Turning FAST. Hands off.",
+		act = function() CineMode(true) Turn(FAST) return Mode("ours") end },
+	{ key = "sleep-hide", say = "CineMode ON, plates SLEEP (game frame hidden). Turning FAST. Hands off.",
+		act = function() CineMode(true) Turn(FAST) return Mode("hide") end },
+	{ key = "sleep-strip", say = "CineMode ON, plates SLEEP (game frame hidden, no events). Turning FAST. Hands off.",
+		act = function() CineMode(true) Turn(FAST) return Mode("strip") end },
+	{ key = "baseline-again", say = "CineMode ON, plates NOT sleeping, again. Turning FAST. Hands off.",
+		act = function() CineMode(true) Turn(FAST) return Mode("off") end },
+	{ key = "cinemode-off", say = "CineMode OFF, turning FAST. Hands off.",
+		act = function() Mode("hide") CineMode(false) Turn(FAST) end },
 }
 
+local function SpecStep(spec)
+	return function(r)
+		Ensure(r)
+		local note = {}
+		run.notes[spec.key] = note
+		if InCombatLockdown() then
+			note.skipped = "a fight: not measured"
+			return r:Skip(note.skipped)
+		end
+		local ok, skipped = pcall(spec.act)
+		if ok and type(skipped) == "string" then note.skipped = skipped end
+		r:Log(("CineMode %s, plates up %d%s"):format(tostring(ns.lastCinematic), PlateCount(),
+			ok and (note.skipped and (" " .. note.skipped) or "") or (" error: " .. tostring(skipped))))
+		if not ok then
+			Turn(nil)
+			return r:Fail("its setup errored: " .. tostring(skipped))
+		end
+		if note.skipped then
+			Turn(nil)
+			return r:Skip(note.skipped)
+		end
+		r:Prompt(("Hands off: %s"):format(spec.say), "Get ready, then recording.", STEP_SECONDS, nil, true)
+		r:Sleep(WAIT)
+		Measure()
+		r:Sleep(STEP_SECONDS / 2 - WAIT)
+		r:Shot(spec.key)
+		r:Sleep(math.max(0.5, STEP_SECONDS / 2 - 2.7))
+		local line, figures = Result()
+		note.figures = figures
+		r:Log(line)
+		pcall(SleepCounts)
+		if InCombatLockdown() then
+			note.figures, note.skipped = nil, "a fight started: not counted"
+			r:Skip(note.skipped)
+		end
+	end
+end
+
 -- Each step against the two baselines' average: frame time and fps.
-local function Verdicts()
+local function Verdicts(r)
+	Ensure(r)
+	Turn(nil)
 	local base1, base2 = run.notes.baseline, run.notes["baseline-again"]
 	local b1, b2 = base1 and base1.figures, base2 and base2.figures
 	local base = b1 and b2 and (b1.frame + b2.frame) / 2 or (b1 or b2) and (b1 or b2).frame
 	if b1 and b2 then
-		Say(("verdict drift: baseline %.1f ms then %.1f ms a frame (%.0f%% apart%s)"):format(b1.frame, b2.frame,
+		r:Log(("drift: baseline %.1f ms then %.1f ms a frame (%.0f%% apart%s)"):format(b1.frame, b2.frame,
 			math.abs(b1.frame - b2.frame) / math.max(b1.frame, b2.frame) * 100,
 			math.abs(b1.frame - b2.frame) / math.max(b1.frame, b2.frame) > 0.15 and ": crowd changed, read the rest loosely"
 				or ""))
 	end
-	for i, step in ipairs(STEPS) do
-		local note = run.notes[step.key]
+	local measured = 0
+	for i, spec in ipairs(SPECS) do
+		local note = run.notes[spec.key]
 		local f = note and note.figures
 		if note and note.skipped then
-			Say(("verdict %d %s: %s"):format(i, step.key, note.skipped))
+			r:Log(("%d %s: %s"):format(i, spec.key, note.skipped))
 		elseif not f then
-			Say(("verdict %d %s: not run"):format(i, step.key))
-		elseif base and not step.key:find("^baseline") then
+			r:Log(("%d %s: not run"):format(i, spec.key))
+		elseif base and not spec.key:find("^baseline") then
+			measured = measured + 1
 			local saved = base - f.frame
-			Say(("verdict %d %s: %.1f ms a frame vs baseline %.1f (%s%.1f ms, %.0f fps), %.1f plates up, %.1f added a second; "
-				.. "Cinematic %s ms, game plate code %s ms"):format(i, step.key, f.frame, base, saved >= 0 and "saves " or "costs ",
+			r:Log(("%d %s: %.1f ms a frame vs baseline %.1f (%s%.1f ms, %.0f fps), %.1f plates up, %.1f added a second; "
+				.. "Cinematic %s ms, game plate code %s ms"):format(i, spec.key, f.frame, base, saved >= 0 and "saves " or "costs ",
 				math.abs(saved), f.fps, f.plates, f.added, f.ours and ("%.2f"):format(f.ours) or "n/a",
 				f.blizz and ("%.2f"):format(f.blizz) or "n/a"))
 		else
-			Say(("verdict %d %s: %.1f ms a frame (%.0f fps), %.1f plates up, %.1f added a second; Cinematic %s ms, "
-				.. "game plate code %s ms"):format(i, step.key, f.frame, f.fps, f.plates, f.added,
+			measured = measured + 1
+			r:Log(("%d %s: %.1f ms a frame (%.0f fps), %.1f plates up, %.1f added a second; Cinematic %s ms, "
+				.. "game plate code %s ms"):format(i, spec.key, f.frame, f.fps, f.plates, f.added,
 				f.ours and ("%.2f"):format(f.ours) or "n/a", f.blizz and ("%.2f"):format(f.blizz) or "n/a"))
 		end
 	end
-end
-
-local function EndStep(index)
-	local step = STEPS[index]
-	local note = step and run.notes[step.key]
-	if not note or note.ended then return end
-	note.ended = true
-	if not note.skipped then
-		local line, figures = Result()
-		note.figures = figures
-		Say("  " .. line)
-	end
-	if step.undo then pcall(step.undo) end
-end
-
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	EndStep(run.step)
-	meter:Hide()
-	m = nil
-	Turn(nil)
-	PutBackCVars()
-	if run.cine ~= nil then CineMode(run.cine) end
-	CinematicDB.plateCostCine = nil
-	if ns.plateSleep and run.mode then
-		ns.plateSleep.mode = run.mode
-		ns.plateSleep.WakeAll()
-	end
-	Verdicts()
+	r:Verdict(measured > 0 and base ~= nil, ("%d of %d steps measured, a baseline %s"):format(measured, #SPECS,
+		base and ("%.1f ms a frame"):format(base) or "missing"))
 	run = nil
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped.", "", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
 end
 
-local function Tick()
-	local now = GetTime() - run.at
-	if InCombatLockdown() then
-		Say("stopped: a fight started")
-		Finish(false)
-		return
-	end
-	if now < SETUP then
-		ns.PadTestBox("Stand in the BUSIEST spot (lots of players), out of a fight. Then HANDS OFF the mouse and " ..
-			"keyboard: the test turns the camera and switches CineMode by itself.",
-			("Starts in %d"):format(math.ceil(SETUP - now)), 1, 0.82, 0)
-		return
-	end
-	local index
-	for i = #run.starts, 1, -1 do
-		if now >= run.starts[i] then index = i break end
-	end
-	if index > #STEPS then
-		Finish(true)
-		return
-	end
-	local step = STEPS[index]
-	local into = now - run.starts[index]
-	local note = run.notes[step.key]
-	if index ~= run.step then
-		EndStep(run.step)
-		run.step = index
-		note = {}
-		run.notes[step.key] = note
-		local ok, skipped = pcall(step.act)
-		if ok and type(skipped) == "string" then note.skipped = skipped end
-		Say(("--- step %d: %s (CineMode %s, plates up %d)%s ---"):format(index, step.key, tostring(ns.lastCinematic),
-			PlateCount(), ok and (note.skipped and (" " .. note.skipped) or "") or (" error: " .. tostring(skipped))))
-	end
-	if not note.skipped and not note.measuring and into >= WAIT then
-		note.measuring = true
-		Measure()
-	end
-	if not note.skipped and not note.shot and into >= STEP_SECONDS / 2 then
-		note.shot = true
-		Say("  " .. Shot(("step %d %s"):format(index, step.key)))
-		return -- (the box stays hidden for the screenshot)
-	end
-	ns.PadTestBox(step.say:format(index, #STEPS), into < WAIT and "GET READY"
-		or ("RECORDING: %d sec left"):format(math.ceil(STEP_SECONDS - into)), into < WAIT and 1 or 0.3,
-		into < WAIT and 0.82 or 1, into < WAIT and 0 or 0.3)
-end
-
-function ns.PlateCostTest()
-	if run then
-		Finish(false)
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("plate cost test: not in a fight")
-		return
-	end
-	CinematicDB.plateCostLog = {}
-	run = { at = GetTime(), step = 0, notes = {}, starts = {} }
-	local at = SETUP
-	for i = 1, #STEPS do
-		run.starts[i] = at
-		at = at + STEP_SECONDS
-	end
-	run.starts[#STEPS + 1] = at
-	plateAddOn = nil
-	local loaded = {}
-	for _, name in ipairs(PLATE_ADDONS) do
-		local isLoaded = C_AddOns and C_AddOns.IsAddOnLoaded and select(1, C_AddOns.IsAddOnLoaded(name))
-		loaded[#loaded + 1] = ("%s loaded %s, profiler %s"):format(name, tostring(isLoaded),
-			AddOnMs(name) ~= nil and "reports it" or "silent")
-	end
-	Say(("start: %s (game %s), CineMode %s, plates up %d, nameplateMaxDistance %s, nameplateShowOnlyNames %s, "
-		.. "nameplateShowOffscreen %s, NamePlateDriverFrame %s; %s"):format(ns.isRetail and "retail" or "classic",
-		tostring((select(4, GetBuildInfo()))), tostring(ns.lastCinematic), PlateCount(),
-		tostring(GetCVar("nameplateMaxDistance")), tostring(GetCVar("nameplateShowOnlyNames")),
-		tostring(GetCVar("nameplateShowOffscreen")), _G.NamePlateDriverFrame and "found" or "not found",
-		table.concat(loaded, "; ")))
-	run.ticker = C_Timer.NewTicker(0.25, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
+local steps = {
+	{ key = "ready", title = "the busiest spot", seconds = SETUP, run = function(r)
+		Ensure(r)
+		run.notes = {}
+		plateAddOn = nil
+		local loaded = {}
+		for _, name in ipairs(PLATE_ADDONS) do
+			local isLoaded = C_AddOns and C_AddOns.IsAddOnLoaded and select(1, C_AddOns.IsAddOnLoaded(name))
+			loaded[#loaded + 1] = ("%s loaded %s, profiler %s"):format(name, tostring(isLoaded),
+				AddOnMs(name) ~= nil and "reports it" or "silent")
 		end
-	end)
-	ns.Print(("plate cost test: %d sec, hands off, follow the box (type it again to stop)"):format(math.floor(at)))
+		r:Log(("CineMode %s, plates up %d, nameplateMaxDistance %s, nameplateShowOnlyNames %s, "
+			.. "nameplateShowOffscreen %s, NamePlateDriverFrame %s; %s"):format(tostring(ns.lastCinematic), PlateCount(),
+			tostring(GetCVar("nameplateMaxDistance")), tostring(GetCVar("nameplateShowOnlyNames")),
+			tostring(GetCVar("nameplateShowOffscreen")), _G.NamePlateDriverFrame and "found" or "not found",
+			table.concat(loaded, "; ")))
+		r:Keep("cine", ns.lastCinematic and true or false)
+		r:Prompt("Stand in the BUSIEST spot (lots of players), out of a fight. Then let go of the mouse and "
+			.. "keyboard: the test turns the camera and switches CineMode by itself.", nil, SETUP)
+		r:Sleep(SETUP)
+	end },
+}
+for _, spec in ipairs(SPECS) do
+	steps[#steps + 1] = { key = spec.key, title = spec.say:match("^(.-)%. "), seconds = STEP_SECONDS, handsOff = true,
+		run = SpecStep(spec) }
 end
+steps[#steps + 1] = { key = "verdicts", title = "each step against the baseline", handsOff = true, run = Verdicts }
+
+ns.TestKit.Define({
+	name = "platecost",
+	key = "plateCost",
+	title = "Plate cost",
+	about = "where plates' cost goes while turning fast in a crowd, and what sleeping plates save",
+	needs = "A busy city spot (lots of players), out of a fight",
+	cineMode = true, -- (the steps switch it themselves)
+	cvars = { "nameplateMaxDistance", "nameplateShowOffscreen", "nameplateShowFriendlyPlayers" },
+	files = { "Plates/PlateSleep.lua", "Effects.lua" },
+	putBack = function(extra)
+		local said = {}
+		meter:Hide()
+		m = nil
+		if run and run.turning then Turn(nil) else pcall(MoveViewLeftStop) end
+		run = nil
+		-- (Game settings an older run of this test changed.)
+		if CinematicDB.plateCostCVars then
+			for name, value in pairs(CinematicDB.plateCostCVars) do pcall(SetCVar, name, value) end
+			CinematicDB.plateCostCVars = nil
+			said[#said + 1] = "an older run's plate settings"
+		end
+		if ns.plateSleep and extra.sleepMode ~= nil and extra.sleepMode ~= "<nil>" then
+			ns.plateSleep.mode = extra.sleepMode
+			ns.plateSleep.WakeAll()
+			said[#said + 1] = "plate sleep mode " .. tostring(extra.sleepMode)
+		end
+		local was = extra.cine
+		if was ~= nil and was ~= "<nil>" and (ns.lastCinematic and true or false) ~= was then
+			CineMode(was)
+			said[#said + 1] = "CineMode " .. (was and "on" or "off")
+		end
+		return #said > 0 and (table.concat(said, ", ") .. " again") or "the turning stopped"
+	end,
+	steps = steps,
+})

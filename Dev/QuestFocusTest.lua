@@ -5,15 +5,32 @@
 -- then, whether focus took), why focus let go, what kept the tracker up each
 -- pass (on change), the tracker's shape (its sections and the quest IDs in
 -- them) at the start and after each reveal, your settings and the other
--- addons' trackers. A screenshot 1.5 s after each reveal. Into its own saved
--- list, CinematicDB.questFocusLog. Typed again while running: stops.
--- Dev copy only (CinematicDev.toc).
+-- addons' trackers. A screenshot 1.5 s after each reveal.
+--
+-- /cine debug questfocus height: can the game's tracker be given room to
+-- draw every tracked quest for a reveal? Out of combat: its height fields and
+-- methods, then A (its Edit Mode height raised, its update called) and B (the
+-- frame made taller, its update called), each counted (quests drawn), shot
+-- and put back; whether its fields are still secure; then 3 minutes of play
+-- (fights too) watching for blocked actions the tries may have left.
+--
+-- A kit test (Dev/TestKit.lua), into CinematicDB.questFocusLog. Steps:
+--   1 record  (questfocus) 4 minutes of questing recorded (PASS: a reveal
+--             seen)
+--   2 height  (questfocus height) A and B tried and put back, hands off
+--             (PASS: the tracker's fields still secure)
+--   3 play    (questfocus height) 3 minutes of play, blocked actions logged
+--             (PASS: none)
+-- Plain questfocus runs 1, questfocus height 2 and 3 (step numbers pick
+-- any). Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
 local LENGTH = 240 -- seconds
 local MAX_LINES, MAX_SHOTS = 4000, 15
+local HEIGHT_PLAY = 180
+local BIG = 3000
 
-local run
+local active -- { r, last, shots, lines, reveals }: the recording going
 
 function ns.questFocusRecKeys(set)
 	local keys = {}
@@ -22,11 +39,15 @@ function ns.questFocusRecKeys(set)
 	return #keys > 0 and table.concat(keys, ",") or "none"
 end
 
-local function Add(text)
-	if not run then return end
-	local log = run.log
-	if #log >= MAX_LINES then return end
-	log[#log + 1] = ("%7.2f %s"):format(GetTime() - run.start, text)
+local function Height(r) return (r.arg or ""):find("height") ~= nil end
+local function Numbered(r) return (" " .. (r.arg or "") .. " "):find("%s%d+%s") ~= nil end
+
+local function Add(r, text)
+	if active then
+		if active.lines >= MAX_LINES then return end
+		active.lines = active.lines + 1
+	end
+	r:Log(text)
 end
 
 local function Shown(frame)
@@ -45,9 +66,9 @@ local function Watched(id)
 end
 
 -- The game tracker's sections and the quest IDs in each one's usedBlocks.
-local function Shape(why)
+local function Shape(r, why)
 	local tracker = _G.ObjectiveTrackerFrame
-	Add(("shape (%s): ObjectiveTrackerFrame %s, modules %s, Header %s"):format(why, Shown(tracker),
+	Add(r, ("shape (%s): ObjectiveTrackerFrame %s, modules %s, Header %s"):format(why, Shown(tracker),
 		tracker and type(tracker.modules) == "table" and #tracker.modules or "no",
 		tracker and Shown(tracker.Header) or "none"))
 	if type(tracker) ~= "table" then return end
@@ -70,61 +91,43 @@ local function Shape(why)
 		else
 			line = line .. ", no usedBlocks"
 		end
-		Add(line)
+		Add(r, line)
 	end
 	local log = C_QuestLog
 	if log and log.GetNumQuestWatches then
 		local ok, count = pcall(log.GetNumQuestWatches)
-		Add("  quest watches: " .. (ok and tostring(count) or "error"))
+		Add(r, "  quest watches: " .. (ok and tostring(count) or "error"))
 	end
 end
 
-local function Shot()
-	Screenshot()
-end
-
-local function Finish(stopped)
-	if not run then return end
-	Shape("end")
-	Add(stopped and "stopped" or "done")
-	ns.questFocusRec = nil
-	if run.timer then run.timer:Cancel() end
-	run = nil
-	ns.TestPrompt("Quest focus test done: /reload and say check log", 15)
-end
-
+-- Frames.lua's quest reveal tells us each thing it does (ns.questFocusRec).
 local function Record(kind, text)
-	if not run then return end
+	local rec = active
+	if not rec then return end
 	-- (Each pass's state: only when it changes.)
 	if kind == "tick" or kind == "why" or kind == "standin" then
-		if run.last[kind] == text then return end
-		run.last[kind] = text
+		if rec.last[kind] == text then return end
+		rec.last[kind] = text
 	end
-	Add(kind .. ": " .. text)
+	Add(rec.r, kind .. ": " .. text)
 	if kind == "reveal" then
-		C_Timer.After(0.6, function() if run then Shape("0.6 s after reveal") end end)
-		if run.shots < MAX_SHOTS then
-			run.shots = run.shots + 1
-			local number = run.shots
+		rec.reveals = rec.reveals + 1
+		C_Timer.After(0.6, function() if active == rec then Shape(rec.r, "0.6 s after reveal") end end)
+		if rec.shots < MAX_SHOTS then
+			rec.shots = rec.shots + 1
+			local number = rec.shots
 			C_Timer.After(1.5, function()
-				if run then
-					Add(("screenshot %d (1.5 s after that reveal)"):format(number))
-					Shot()
+				if active == rec then
+					pcall(Screenshot)
+					Add(rec.r, ("screenshot %d (1.5 s after that reveal): WoWScrnShot_%s"):format(number,
+						date("%m%d%y_%H%M%S")))
 				end
 			end)
 		end
 	end
 end
 
--- "questfocus height": can the game's tracker be given room to draw every
--- tracked quest for a reveal? Out of combat: its height fields and methods,
--- then A (its Edit Mode height raised, its update called) and B (the frame
--- made taller, its update called), each counted (quests drawn), shot and
--- put back; whether its fields are still secure; then 3 minutes of play
--- (fights too) watching for blocked actions the tries may have left.
-local HEIGHT_PLAY = 180
-local BIG = 3000
-
+-- (The height test's reads.)
 local function Blocks()
 	local section = _G.QuestObjectiveTracker
 	local count = 0
@@ -138,9 +141,9 @@ local function Blocks()
 	return count
 end
 
-local function Fields(name, object)
+local function Fields(r, name, object)
 	if type(object) ~= "table" then
-		Add(name .. ": none")
+		r:Log(name .. ": none")
 		return
 	end
 	local out = {}
@@ -151,21 +154,21 @@ local function Fields(name, object)
 		end
 	end
 	table.sort(out)
-	Add(name .. ": " .. (#out > 0 and table.concat(out, ", ") or "nothing matching"))
+	r:Log(name .. ": " .. (#out > 0 and table.concat(out, ", ") or "nothing matching"))
 end
 
-local function Measure(why)
+local function Measure(r, why)
 	local tracker = _G.ObjectiveTrackerFrame
 	local okH, height = pcall(tracker.GetHeight, tracker)
 	local okT, top = pcall(tracker.GetTop, tracker)
 	local okB, bottom = pcall(tracker.GetBottom, tracker)
 	local watches = C_QuestLog and C_QuestLog.GetNumQuestWatches and C_QuestLog.GetNumQuestWatches()
-	Add(("%s: height %s, top %s, bottom %s, editModeHeight %s, quests drawn %d of %s watched"):format(why,
+	r:Log(("%s: height %s, top %s, bottom %s, editModeHeight %s, quests drawn %d of %s watched"):format(why,
 		okH and tostring(height) or "?", okT and tostring(top) or "?", okB and tostring(bottom) or "?",
 		tostring(tracker.editModeHeight), Blocks(), tostring(watches)))
 end
 
-local function Update(why)
+local function Update(r, why)
 	local tracker = _G.ObjectiveTrackerFrame
 	local tries = {
 		{ "ObjectiveTrackerFrame:UpdateHeight", tracker.UpdateHeight, tracker },
@@ -181,134 +184,149 @@ local function Update(why)
 			done[#done + 1] = try[1] .. (ok and " ok" or (" error " .. tostring(err)))
 		end
 	end
-	Add(why .. " update: " .. (#done > 0 and table.concat(done, "; ") or "no update function found"))
+	r:Log(why .. " update: " .. (#done > 0 and table.concat(done, "; ") or "no update function found"))
 end
 
-local function Secure(why)
+-- Whether the tracker's fields are still the game's own; true when all are.
+local function Secure(r, why)
 	local tracker = _G.ObjectiveTrackerFrame
-	local out = {}
+	local out, all = {}, true
 	for _, key in ipairs({ "editModeHeight", "UpdateHeight", "Update" }) do
 		local ok, secure, taint = pcall(issecurevariable, tracker, key)
+		if ok and not secure then all = false end
 		out[#out + 1] = ("%s %s%s"):format(key, ok and (secure and "secure" or "TAINTED") or "?",
 			ok and taint and (" by " .. tostring(taint)) or "")
 	end
-	Add(why .. " secure: " .. table.concat(out, ", "))
+	r:Log(why .. " secure: " .. table.concat(out, ", "))
+	return all, table.concat(out, ", ")
 end
 
-local function HeightTest()
-	local tracker = _G.ObjectiveTrackerFrame
-	if type(tracker) ~= "table" then
-		ns.Print("No game quest tracker.")
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("Out of combat first.")
-		return
-	end
-	local db = ns.db
-	db.questFocusLog = {}
-	run = { log = db.questFocusLog, start = GetTime(), last = {}, shots = 0 }
-	Add("height test start: client " .. (ns.isRetail and "retail" or "Forever/Classic"))
-	run.events = CreateFrame("Frame")
-	for _, event in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
-		run.events:RegisterEvent(event)
-	end
-	run.events:SetScript("OnEvent", function(_, event, addon, action)
-		Add(("%s: %s %s (in combat %s)"):format(event, tostring(addon), tostring(action), tostring(InCombatLockdown())))
-	end)
-	Fields("ObjectiveTrackerFrame", tracker)
-	Fields("ObjectiveTrackerManager", _G.ObjectiveTrackerManager)
-	Fields("QuestObjectiveTracker", _G.QuestObjectiveTracker)
-	Secure("before")
-	Measure("before")
-	ns.TestPrompt("Tracker height test: stand still, out of combat, 12 sec. Don't touch the tracker.", 12)
-	local savedEdit, savedHeight = tracker.editModeHeight, tracker:GetHeight()
-	-- (The tracker shown fully for the test, to see it.)
-	local savedAlpha = tracker:GetAlpha()
-	local function Step(delay, fn)
-		C_Timer.After(delay, function()
-			if not run then return end
-			if InCombatLockdown() then
-				Add("combat started: steps skipped, put back")
-				tracker.editModeHeight = savedEdit
-				pcall(tracker.SetHeight, tracker, savedHeight)
-				return
-			end
-			local ok, err = pcall(fn)
-			if not ok then Add("step error: " .. tostring(err)) end
-		end)
-	end
-	Step(1, function()
-		tracker:SetAlpha(1)
-		Shot()
-		Add("screenshot 1: as it is")
-		if type(savedEdit) == "number" then
-			tracker.editModeHeight = BIG
-			Update("A (editModeHeight " .. BIG .. ")")
-		else
-			Add("A skipped: no editModeHeight")
-		end
-	end)
-	Step(2.5, function()
-		Measure("A")
-		tracker:SetAlpha(1)
-		Shot()
-		Add("screenshot 2: A")
-		tracker.editModeHeight = savedEdit
-		Update("A put back")
-	end)
-	Step(4, function()
-		Measure("A put back")
-		tracker:SetHeight(BIG)
-		Update("B (SetHeight " .. BIG .. ")")
-	end)
-	Step(5.5, function()
-		Measure("B")
-		tracker:SetAlpha(1)
-		Shot()
-		Add("screenshot 3: B")
-		tracker:SetHeight(savedHeight)
-		Update("B put back")
-	end)
-	Step(7, function()
-		Measure("B put back")
-		Secure("after")
-		tracker:SetAlpha(savedAlpha)
-		Shot()
-		Add("screenshot 4: put back")
-		ns.TestPrompt("Now play 3 min: fight, use a quest item if you have one. Blocked actions get logged.", 12)
-		run.timer = C_Timer.NewTimer(HEIGHT_PLAY, function()
-			if run and run.events then run.events:UnregisterAllEvents() end
-			Finish(false)
-		end)
-	end)
-end
+local blockWatch -- (blocked actions, the height test's play)
 
-function ns.QuestFocusTest(mode)
-	if run then
-		if run.events then run.events:UnregisterAllEvents() end
-		return Finish(true)
-	end
-	if mode == "height" then return HeightTest() end
-	local db = ns.db
-	if not db then return end
-	db.questFocusLog = {}
-	run = { log = db.questFocusLog, start = GetTime(), last = {}, shots = 0 }
-	Add(("start: client %s, build %s"):format(ns.isRetail and "retail" or "Forever/Classic",
-		tostring((select(4, GetBuildInfo())))))
-	local keys = { "questRevealOnProgress", "questRevealOnAccept", "questRevealOnScenario", "questRevealOnlyThat",
-		"questRevealCollapse", "questProgressCalm", "questAcceptCalm", "questRevealTime", "calmTime" }
-	local settings = {}
-	for _, key in ipairs(keys) do settings[#settings + 1] = key .. "=" .. tostring(db[key]) end
-	Add("settings: " .. table.concat(settings, ", ") .. ", Quest tracker page on "
-		.. tostring(ns.PageOn and ns.PageOn("handleQuests")))
-	local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
-	Add(("addons: Questie %s (Questie_BaseFrame %s), EllesmereUI tracker %s, addon tracker up %s"):format(
-		tostring(loaded and loaded("Questie")), Shown(_G.Questie_BaseFrame), Shown(_G.EUI_CustomQuestTracker),
-		tostring(ns.QuestTrackerOfAddonUp and ns.QuestTrackerOfAddonUp())))
-	Shape("start")
-	ns.questFocusRec = Record
-	run.timer = C_Timer.NewTimer(LENGTH, function() Finish(false) end)
-	ns.TestPrompt("Quest focus test, 4 min: kill mobs for a quest in your tracker (one not in it too, "
-		.. "if you can). Don't hover the tracker. Type it again to stop early.", 12)
-end
+ns.TestKit.Define({
+	name = "questfocus",
+	key = "questFocus",
+	title = "Quest focus test",
+	about = "the Quest tracker's Show just that quest while you quest 4 min (height: the tracker's height tries, 2 3)",
+	needs = "Quests in your tracker with mobs to kill for them",
+	settings = { "questRevealOnProgress", "questRevealOnAccept", "questRevealOnScenario", "questRevealOnlyThat",
+		"questRevealCollapse", "questProgressCalm", "questAcceptCalm", "questRevealTime", "calmTime" },
+	files = { "Frames.lua", "UI/QuestStandIn.lua" },
+	context = function()
+		local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+		return ("Quest tracker page on %s; addons: Questie %s (Questie_BaseFrame %s), EllesmereUI tracker %s, addon tracker up %s")
+			:format(tostring(ns.PageOn and ns.PageOn("handleQuests")), tostring(loaded and loaded("Questie")),
+			Shown(_G.Questie_BaseFrame), Shown(_G.EUI_CustomQuestTracker),
+			tostring(ns.QuestTrackerOfAddonUp and ns.QuestTrackerOfAddonUp()))
+	end,
+	putBack = function()
+		active = nil
+		ns.questFocusRec = nil
+		if blockWatch then blockWatch:UnregisterAllEvents() end
+		return "the recording stopped"
+	end,
+	steps = {
+		{ key = "record", title = "4 minutes of questing recorded", seconds = LENGTH, run = function(r)
+			if Height(r) and not Numbered(r) then return r:Skip("questfocus height: the height steps only") end
+			active = { r = r, last = {}, shots = 0, lines = 0, reveals = 0 }
+			local rec = active
+			Shape(r, "start")
+			ns.questFocusRec = Record
+			local stopAt = GetTime() + LENGTH
+			r:WaitFor("Kill mobs for a quest in your tracker (one not in it too, if you can). Don't hover the tracker.",
+				{ seconds = LENGTH, check = function() return GetTime() >= stopAt end })
+			ns.questFocusRec = nil
+			Shape(r, "end")
+			active = nil
+			r:Verdict(rec.reveals > 0, ("%d reveal(s) seen, %d screenshot(s), %d line(s)"):format(rec.reveals, rec.shots,
+				rec.lines))
+		end },
+		{ key = "height", title = "the tracker's height: A and B tried, put back", seconds = 9, handsOff = true,
+			run = function(r)
+				if not Height(r) and not Numbered(r) then return r:Skip("questfocus height runs this") end
+				local tracker = _G.ObjectiveTrackerFrame
+				if type(tracker) ~= "table" then return r:Skip("no game quest tracker") end
+				if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+				Fields(r, "ObjectiveTrackerFrame", tracker)
+				Fields(r, "ObjectiveTrackerManager", _G.ObjectiveTrackerManager)
+				Fields(r, "QuestObjectiveTracker", _G.QuestObjectiveTracker)
+				Secure(r, "before")
+				Measure(r, "before")
+				r:Prompt("Tracker height test: stand still, out of combat. Don't touch the tracker (hands off).", nil, 9, nil,
+					true)
+				local savedEdit, savedHeight = tracker.editModeHeight, tracker:GetHeight()
+				-- (The tracker shown fully for the test, to see it.)
+				local savedAlpha = tracker:GetAlpha()
+				local broke = false
+				local function Step(delay, fn)
+					if broke then return end
+					r:Sleep(delay)
+					if InCombatLockdown() then
+						r:Log("combat started: steps skipped, put back")
+						tracker.editModeHeight = savedEdit
+						pcall(tracker.SetHeight, tracker, savedHeight)
+						broke = true
+						return
+					end
+					local ok, err = pcall(fn)
+					if not ok then r:Log("step error: " .. tostring(err)) end
+				end
+				local function Snap(label)
+					pcall(Screenshot)
+					r:Log(("screenshot %s: WoWScrnShot_%s"):format(label, date("%m%d%y_%H%M%S")))
+				end
+				Step(1, function()
+					tracker:SetAlpha(1)
+					Snap("1: as it is")
+					if type(savedEdit) == "number" then
+						tracker.editModeHeight = BIG
+						Update(r, "A (editModeHeight " .. BIG .. ")")
+					else
+						r:Log("A skipped: no editModeHeight")
+					end
+				end)
+				Step(1.5, function()
+					Measure(r, "A")
+					tracker:SetAlpha(1)
+					Snap("2: A")
+					tracker.editModeHeight = savedEdit
+					Update(r, "A put back")
+				end)
+				Step(1.5, function()
+					Measure(r, "A put back")
+					tracker:SetHeight(BIG)
+					Update(r, "B (SetHeight " .. BIG .. ")")
+				end)
+				Step(1.5, function()
+					Measure(r, "B")
+					tracker:SetAlpha(1)
+					Snap("3: B")
+					tracker:SetHeight(savedHeight)
+					Update(r, "B put back")
+				end)
+				Step(1.5, function()
+					Measure(r, "B put back")
+					tracker:SetAlpha(savedAlpha)
+					Snap("4: put back")
+				end)
+				if broke then return r:Skip("a fight started: A / B cut short, put back") end
+				local secure, text = Secure(r, "after")
+				r:Verdict(secure, "the tracker's fields after the tries: " .. text)
+			end },
+		{ key = "play", title = "3 minutes of play, blocked actions logged", seconds = HEIGHT_PLAY, run = function(r)
+			if not Height(r) and not Numbered(r) then return r:Skip("questfocus height runs this") end
+			local blocked = 0
+			blockWatch = blockWatch or CreateFrame("Frame")
+			for _, event in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do blockWatch:RegisterEvent(event) end
+			blockWatch:SetScript("OnEvent", function(_, event, addon, action)
+				blocked = blocked + 1
+				r:Log(("%s: %s %s (in combat %s)"):format(event, tostring(addon), tostring(action), tostring(InCombatLockdown())))
+			end)
+			local stopAt = GetTime() + HEIGHT_PLAY
+			r:WaitFor("Play 3 min: fight, use a quest item if you have one. Blocked actions get logged.",
+				{ seconds = HEIGHT_PLAY, check = function() return GetTime() >= stopAt end })
+			blockWatch:UnregisterAllEvents()
+			r:Verdict(blocked == 0, ("%d blocked action(s) while you played"):format(blocked))
+		end },
+	},
+})

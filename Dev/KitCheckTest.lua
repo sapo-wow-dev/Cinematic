@@ -90,7 +90,9 @@ ns.TestKit.Define({
 				r:Skip("no last run's stand-in log yet: the next kitcheck after a /reload checks its closing line")
 			end
 			local count, missing = ns.TestKit.WrapState()
-			r:Verdict(count > 50 and #missing == 0, ("%d old tests wrapped at login, start function missing: %s"):format(
+			-- (Every test is on the kit since 2026-11-29: the list is empty,
+			-- the wrapper stays for a test brought in from elsewhere.)
+			r:Verdict(#missing == 0, ("%d old tests wrapped at login, start function missing: %s"):format(
 				count, #missing > 0 and table.concat(missing, ", ") or "none"))
 			-- A stand-in with its own log, through the real wrapper.
 			ns.KitCheckOwnStandIn = function(stop)

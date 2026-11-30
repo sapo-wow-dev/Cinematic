@@ -10,15 +10,17 @@
 -- every piece of each plate (children and regions, a few levels down), reading
 -- each piece's points, size, shown, alpha and art: the health bar's
 -- background texture's points were readable before (PlateRowLook.lua).
--- One run, out of a fight, CineMode off (it waits for that, then turns Show
--- Offscreen on for the run and puts yours back, a /reload too):
---   1 in front   plates up in front of you, still: every readable value of
---                each plate
---   2 behind     turn your character around (it waits, no time limit, for
---                you to face the other way): the same values again for the
---                same plates, now pinned to the edge
--- Then per plate, which values differ between the two, and each error text
--- once. Into CinematicDB.offscreenProbeLog. Dev copy only (CinematicDev.toc).
+--
+-- A kit test (Dev/TestKit.lua). Out of a fight, CineMode off (the kit's),
+-- Show Offscreen on for the run and yours put back (a /reload too):
+--   1 front   plates up in front of you, still: every readable value of
+--             each plate
+--   2 behind  turn your character around (it waits, no time limit, for you
+--             to face the other way): the same values again for the same
+--             plates, now pinned to the edge; then per plate, which values
+--             differ between the two, and each error text once (PASS: some
+--             plates in both)
+-- Into CinematicDB.offscreenProbeLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
 local SETTLE = 2
@@ -27,10 +29,9 @@ local TURNED = 2.4 -- radians your facing must change for step 2 (about 140 degr
 local DEPTH = 3 -- levels of children walked under each plate
 local MAX_PIECES = 80 -- pieces read per plate, at most
 
-local run
+local run -- { kit, front, back, facing, errors, errorIds }
 local function Say(text)
-	local log = CinematicDB and CinematicDB.offscreenProbeLog
-	if log then log[#log + 1] = ("%.1f %s"):format(run and GetTime() - run.at or 0, text) end
+	if run and run.kit then run.kit:Log(text) end
 end
 local function Secret(value) return issecretvalue and issecretvalue(value) end
 local function Show(value)
@@ -64,20 +65,6 @@ local function Read(frame, method, ...)
 	for i = 2, count do parts[#parts + 1] = Show(out[i]) end
 	return #parts > 0 and table.concat(parts, " ") or "nil"
 end
-
--- PutBack: your Show Offscreen as it was.
-local function PutBack()
-	local saved = CinematicDB and CinematicDB.offscreenProbeWas
-	if saved == nil or InCombatLockdown() then return end
-	pcall(SetCVar, "nameplateShowOffscreen", saved)
-	CinematicDB.offscreenProbeWas = nil
-end
-local restorer = CreateFrame("Frame")
-restorer:RegisterEvent("PLAYER_LOGIN")
-restorer:SetScript("OnEvent", function(self)
-	self:UnregisterAllEvents()
-	C_Timer.After(1, PutBack)
-end)
 
 local function Plates()
 	return C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}
@@ -160,52 +147,6 @@ local function Count(snap)
 	for _ in pairs(snap) do n = n + 1 end
 	return n
 end
-local function Box(text, sub) ns.PadTestBox(text, sub or "", 1, 0.82, 0) end
-
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	PutBack()
-	if done then
-		Say("--- compare: values that differ for the same plate, in front vs behind ---")
-		local both, gone = 0, 0
-		local sameEverywhere = {}
-		for plate, front in pairs(run.front) do
-			local back = run.back[plate]
-			if back and back.token == front.token then
-				both = both + 1
-				local diffs = {}
-				for field, value in pairs(front.r) do
-					local after = back.r[field]
-					if after ~= value then
-						diffs[#diffs + 1] = ("%s: %s -> %s"):format(field, value, tostring(after))
-						sameEverywhere[field] = (sameEverywhere[field] or 0) + 1
-					end
-				end
-				for field, value in pairs(back.r) do
-					if front.r[field] == nil then diffs[#diffs + 1] = ("%s: nil -> %s"):format(field, value) end
-				end
-				table.sort(diffs)
-				Say(("  %s: %d fields, %s"):format(front.token, Count(front.r),
-					#diffs > 0 and table.concat(diffs, "; ") or "nothing differs"))
-			else
-				gone = gone + 1
-			end
-		end
-		-- (A field that changed on every plate is the likeliest tell.)
-		local always = {}
-		for field, n in pairs(sameEverywhere) do
-			if n == both then always[#always + 1] = field end
-		end
-		table.sort(always)
-		Say(("changed on every plate (%d): %s"):format(both, #always > 0 and table.concat(always, ", ") or "none"))
-		Say(("%d plates in both, %d in front had no plate behind you (or a new unit)"):format(both, gone))
-	end
-	for i, text in ipairs(run.errors) do Say(("error #%d: %s"):format(i, text)) end
-	Say(done and "done" or "stopped early")
-	run = nil
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped.", "", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
-end
 
 -- (Every field for the first 2 plates only: the compare covers the rest.)
 local function LogSnapshot(label, snap)
@@ -220,99 +161,121 @@ local function LogSnapshot(label, snap)
 	end
 end
 
-local function Tick()
-	if InCombatLockdown() then
-		Box("Leave the fight first.", "WAITING FOR YOU")
-		return
-	end
-	local into = GetTime() - run.phaseAt
-	if run.phase == "cine" then
-		-- (CineMode holds Show Offscreen itself: off first, then ours for the run.)
-		if ns.lastCinematic then
-			Box("Turn CineMode OFF for this test.", "WAITING FOR YOU")
-			return
-		end
-		CinematicDB.offscreenProbeWas = GetCVar("nameplateShowOffscreen")
-		pcall(SetCVar, "nameplateShowOffscreen", "1")
-		Say(("Show Offscreen was %s, now %s"):format(tostring(CinematicDB.offscreenProbeWas),
-			tostring(GetCVar("nameplateShowOffscreen"))))
-		run.phase, run.phaseAt = "front", GetTime()
-		return
-	end
-	if run.phase == "front" then
-		local count = #Plates()
-		if count < 3 then
-			Box("1/2: Stand where 3 or more mobs or players with plates are IN FRONT of you, close by. Stay still.",
-				"WAITING FOR YOU")
-			run.phaseAt = GetTime()
-			return
-		end
-		if into < SETTLE then
-			Box("1/2: In front of you. HANDS OFF: reading plates.")
-			return
-		end
-		run.samples = run.samples + 1
-		run.front = Snapshot()
-		if run.samples >= SAMPLES then
-			Say(("--- in front: %d plates, facing %s ---"):format(count, Show(Facing())))
-			LogSnapshot("front", run.front)
-			pcall(Screenshot)
-			run.facing = Facing()
-			run.phase, run.phaseAt, run.samples = "turn", GetTime(), 0
-			if not run.facing then Say("note: facing unreadable: step 2 waits for 8 s instead") end
-		end
-		return
-	end
-	if run.phase == "turn" then
-		local now = Facing()
-		local turned
-		if run.facing and now then
-			local diff = math.abs(now - run.facing) % (2 * math.pi)
-			if diff > math.pi then diff = 2 * math.pi - diff end
-			turned = diff >= TURNED
+-- Values that differ for the same plate, in front vs behind: how many plates
+-- were in both.
+local function Compare()
+	Say("--- compare: values that differ for the same plate, in front vs behind ---")
+	local both, gone = 0, 0
+	local sameEverywhere = {}
+	for plate, front in pairs(run.front) do
+		local back = run.back[plate]
+		if back and back.token == front.token then
+			both = both + 1
+			local diffs = {}
+			for field, value in pairs(front.r) do
+				local after = back.r[field]
+				if after ~= value then
+					diffs[#diffs + 1] = ("%s: %s -> %s"):format(field, value, tostring(after))
+					sameEverywhere[field] = (sameEverywhere[field] or 0) + 1
+				end
+			end
+			for field, value in pairs(back.r) do
+				if front.r[field] == nil then diffs[#diffs + 1] = ("%s: nil -> %s"):format(field, value) end
+			end
+			table.sort(diffs)
+			Say(("  %s: %d fields, %s"):format(front.token, Count(front.r),
+				#diffs > 0 and table.concat(diffs, "; ") or "nothing differs"))
 		else
-			turned = into >= 8
+			gone = gone + 1
 		end
-		if not turned then
-			Box("2/2: TURN AROUND so those plates are BEHIND you. Then stay still.", "WAITING FOR YOU")
-			return
-		end
-		run.phase, run.phaseAt = "back", GetTime()
-		return
 	end
-	if run.phase == "back" then
-		if into < SETTLE then
-			Box("2/2: Behind you. HANDS OFF: reading plates.")
-			return
-		end
-		run.back = Snapshot()
-		Say(("--- behind: %d plates, facing %s ---"):format(#Plates(), Show(Facing())))
-		LogSnapshot("back", run.back)
-		pcall(Screenshot)
-		Finish(true)
+	-- (A field that changed on every plate is the likeliest tell.)
+	local always = {}
+	for field, n in pairs(sameEverywhere) do
+		if n == both then always[#always + 1] = field end
+	end
+	table.sort(always)
+	Say(("changed on every plate (%d): %s"):format(both, #always > 0 and table.concat(always, ", ") or "none"))
+	Say(("%d plates in both, %d in front had no plate behind you (or a new unit)"):format(both, gone))
+	for i, text in ipairs(run.errors) do Say(("error #%d: %s"):format(i, text)) end
+	return both, always
+end
+
+local function OutOfFight(r)
+	if InCombatLockdown() then
+		r:WaitFor("Leave the fight first.", { check = function() return not InCombatLockdown() end })
 	end
 end
 
-function ns.OffscreenProbe()
-	if run then
-		Finish(false)
-		return
+local function Front(r)
+	run = { kit = r, front = {}, back = {}, errors = {}, errorIds = {} }
+	OutOfFight(r)
+	-- (CineMode holds Show Offscreen itself: off for the run (the kit's), ours for the run.)
+	r:Keep("offscreen", GetCVar("nameplateShowOffscreen"))
+	pcall(SetCVar, "nameplateShowOffscreen", "1")
+	Say(("Show Offscreen now %s, CineMode %s"):format(tostring(GetCVar("nameplateShowOffscreen")),
+		tostring(ns.lastCinematic)))
+	if #Plates() < 3 then
+		r:WaitFor("Stand where 3 or more mobs or players with plates are IN FRONT of you, close by. Stay still.",
+			{ check = function() return #Plates() >= 3 end })
 	end
-	if InCombatLockdown() then
-		ns.Print("offscreen probe: not in a fight")
-		return
+	r:Prompt("In front of you, hands off: reading plates.", nil, SETTLE + SAMPLES * 0.25, nil, true)
+	r:Sleep(SETTLE)
+	for _ = 1, SAMPLES do
+		run.front = Snapshot()
+		r:Sleep(0.25)
 	end
-	CinematicDB.offscreenProbeLog = {}
-	run = { at = GetTime(), phase = "cine", phaseAt = GetTime(), samples = 0, front = {}, back = {},
-		errors = {}, errorIds = {} }
-	Say(("start: %s (game %s), Cinematic %s, CineMode %s"):format(ns.isRetail and "retail" or "classic",
-		tostring((select(4, GetBuildInfo()))), ns.Version and ns.Version() or "?", tostring(ns.lastCinematic)))
-	run.ticker = C_Timer.NewTicker(0.25, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
-		end
-	end)
-	ns.Print("offscreen probe: follow the box (type it again to stop)")
+	local count = Count(run.front)
+	Say(("--- in front: %d plates, facing %s ---"):format(count, Show(Facing())))
+	LogSnapshot("front", run.front)
+	r:Shot("in front")
+	run.facing = Facing()
+	if not run.facing then Say("note: facing unreadable: step 2 waits for 8 s instead") end
+	r:Verdict(count > 0, count .. " plates read in front")
 end
+
+local function Behind(r)
+	if not (run and next(run.front)) then return r:Skip("no plates read in front (step 1)") end
+	run.kit = r
+	local from = GetTime()
+	r:WaitFor("TURN AROUND so those plates are BEHIND you. Then stay still.", { check = function()
+		local now = Facing()
+		if run.facing and now then
+			local diff = math.abs(now - run.facing) % (2 * math.pi)
+			if diff > math.pi then diff = 2 * math.pi - diff end
+			return diff >= TURNED
+		end
+		return GetTime() - from >= 8
+	end })
+	r:Prompt("Behind you, hands off: reading plates.", nil, SETTLE, nil, true)
+	r:Sleep(SETTLE)
+	run.back = Snapshot()
+	Say(("--- behind: %d plates, facing %s ---"):format(#Plates(), Show(Facing())))
+	LogSnapshot("back", run.back)
+	r:Shot("behind you")
+	local both, always = Compare()
+	r:Verdict(both > 0, ("%d plates in both, changed on every one: %s"):format(both,
+		#always > 0 and table.concat(always, ", ") or "none"))
+end
+
+ns.TestKit.Define({
+	name = "offscreen",
+	key = "offscreenProbe",
+	title = "Offscreen plates",
+	about = "can an edge-pinned plate be told from one in view: every readable value, in front and behind",
+	needs = "Out of a fight, 3 or more mobs or players with plates close by",
+	cvars = { "nameplateShowOffscreen" },
+	files = { "Style/CombatTextStyle.lua", "Effects.lua" },
+	putBack = function(extra)
+		run = nil
+		local was = extra.offscreen
+		if was == nil or was == "<nil>" then return "nothing of its own" end
+		if InCombatLockdown() then return "Show Offscreen NOT put back (in a fight): it was " .. tostring(was) end
+		pcall(SetCVar, "nameplateShowOffscreen", was)
+		return "Show Offscreen back to " .. tostring(was)
+	end,
+	steps = {
+		{ key = "front", title = "plates in front of you", run = Front },
+		{ key = "behind", title = "the same plates behind you", run = Behind },
+	},
+})

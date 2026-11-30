@@ -3,21 +3,21 @@
 -- Dead units get no nameplate, and the game draws their names over the body
 -- itself (no frame to read), so the only ways in are the unit
 -- names the game gives out (target, mouseover, soft interact) and the death
--- itself (the combat log). Steps on screen, each waiting as long as it takes
--- (type the command again to stop):
+-- itself (the combat log). A kit test (Dev/TestKit.lua), each step waiting
+-- as long as it takes:
 --   1 kill   target an enemy and kill it (its GUID kept while it lives)
 --   2 calm   the fight over: the corpse as your target, a screenshot
 --   3 mouse  Esc, mouse over the body: the corpse as mouseover, a screenshot
 --   4 soft   mouse off, walk up and right-click it: what soft interact picks
 --            on the way, then the loot window or the corpse targeted
---   5 after  loot closed (or 3 s on): the corpse once more, looted
+--   5 after  loot closed (or 3 s on): the corpse once more, looted; a
+--            RESULT line per question
 -- Logged: each read (name, GUID, level, dead, tapped, lootable, health,
 -- tooltip lines, plate) for each unit name, with <secret> where secret;
 -- death lines from the combat log; plates added or removed for it; every
--- client setting with Dead or Corpse in its name. A RESULT line per question
--- at the end, and on screen. Soft interact held on (SoftTargetInteract 3) for
--- the run and put back; CineMode off for the run and put back. Into
--- CinematicDB.corpseLog. Dev copy only (CinematicDev.toc).
+-- client setting with Dead or Corpse in its name. Soft interact held on
+-- (SoftTargetInteract 3) for the run and put back; CineMode off for the run
+-- (the kit). Into CinematicDB.corpseLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
 local CVARS = { "SoftTargetInteract", "SoftTargetEnemy", "SoftTargetFriend", "UnitNameNPC", "UnitNameHostleNPC",
@@ -28,11 +28,10 @@ local TOKENS = { "softinteract", "softenemy", "softfriend" }
 local AFTER_WAIT = 3 -- seconds after the loot window or the corpse targeted, if no loot window closes
 local DEATH_LINES = 40 -- combat log lines kept
 
-local run -- { at, step, guid, name, results, events, ticker, cineWas, soft, deathLines }
+local run -- { r, at, step, guid, name, found, events, ticker, soft, deathLines } while a run goes
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.corpseLog
-	if log then log[#log + 1] = ("%.2f %s"):format(run and GetTime() - run.at or 0, text) end
+	if run then run.r:Log(("%.2f %s"):format(GetTime() - run.at, text)) end
 end
 
 local function Secret(value)
@@ -139,54 +138,8 @@ local function DeadPlates(label)
 	return ours
 end
 
-local function Shot(what)
-	if ns.PadTestBoxHide then ns.PadTestBoxHide() end
-	local ok = pcall(function() Screenshot() end)
-	Say(ok and ("  screenshot (%s) at %s"):format(what, date("%m%d%y_%H%M%S")) or "  screenshot failed")
-end
-
-local function Prompt(text, sub)
-	ns.PadTestBox(text, sub or "", 1, 0.82, 0)
-end
-
-local function CineOn()
-	return ns.IsCineModeOn and ns.IsCineModeOn() and true or false
-end
-local function SetCine(on)
-	if CineOn() ~= on and _G.Cinematic_ToggleCineMode then
-		_G.Cinematic_ToggleCineMode()
-		Say("  CineMode turned " .. (on and "ON" or "OFF") .. " by the test")
-	end
-end
-
 local function Result(key, text)
-	run.results[#run.results + 1] = text
 	Say("RESULT " .. key .. ": " .. text)
-end
-
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	run.events:UnregisterAllEvents()
-	run.events:SetScript("OnEvent", nil)
-	local r = run.found
-	if done then
-		Result("target", r.target and "the corpse's name reads as your target" or "no name read on the corpse as target")
-		Result("mouseover", r.mouseover and "the corpse's name reads on mouseover" or "no name read on mouseover")
-		Result("soft", r.soft and ("soft interact picked the corpse (%s)"):format(r.soft)
-			or "soft interact never picked the corpse")
-		Result("death", r.death and ("the death came in the combat log (%s)"):format(r.death)
-			or "no death line for it in the combat log")
-		Result("plate", r.plate and "a plate stayed on the corpse" or "no plate on the corpse")
-	end
-	ns.ApplyCVarSet(SOFT, false)
-	if run.cineWas then SetCine(true) end
-	Say("settings after: " .. CVarLine())
-	Say(done and "done" or "stopped early")
-	local lines = run.results
-	run = nil
-	ns.PadTestBox(done and "Corpse test DONE. /reload, then say \"check log\"." or "Corpse test stopped.",
-		table.concat(lines, "\n"), 1, 1, 1)
-	C_Timer.After(30, function() if not run then ns.PadTestBoxHide() end end)
 end
 
 -- What soft interact and the other soft names hold, logged when it changes.
@@ -198,7 +151,7 @@ local function WatchSoft()
 			.. (guid == run.guid and " (the kill)" or "") .. (Dead(token) and " dead" or "")) or "none")
 		if token == "softinteract" and guid and guid == run.guid and not run.found.soft then
 			run.found.soft = run.step
-			Say("  soft interact picked the kill's corpse in step " .. run.step)
+			Say("  soft interact picked the kill's corpse in step " .. tostring(run.step))
 			Dump(token, "picked")
 		end
 	end
@@ -215,80 +168,6 @@ local function Go(step)
 		tostring(Guid("target"))))
 end
 
-local function Tick()
-	WatchSoft()
-	local step = run.step
-	if step == "kill" then
-		local guid = Guid("target")
-		if guid and not Dead("target") and Ask("UnitCanAttack", "player", "target") == "true" then
-			if guid ~= run.guid then
-				run.guid = guid
-				local _, name = pcall(UnitName, "target")
-				run.name = not Secret(name) and name or nil
-				Say(("  the kill: %s %s, level %s"):format(Ask("UnitName", "target"), guid, Ask("UnitLevel", "target")))
-				Dump("target", "alive")
-			end
-		elseif guid and guid == run.guid and Dead("target") then
-			Say("  the kill died (target reads dead)")
-			-- (Counts for the target result too: looting can clear the target before
-			-- the fight ends, as auto loot did on Forever, 2026-11-20.)
-			run.found.target = Dump("target", "just dead")
-			Go("calm")
-		end
-		Prompt("1/4: Target an enemy you can kill quickly, and KILL it. Stay close to its body.",
-			run.guid and ("Your kill: " .. tostring(run.name or run.guid)) or "No enemy targeted yet")
-	elseif step == "calm" then
-		if InCombatLockdown() then
-			Prompt("2/4: Killed. Finish the fight. Stay by the body and keep it targeted.", "Waiting for the fight to end")
-			return
-		end
-		if not run.calmSettled then
-			run.calmSettled = GetTime()
-			Prompt("2/4: Stand still, keep the body targeted.", "Recording")
-			return
-		end
-		if GetTime() - run.calmSettled < 1.5 then return end
-		local guid = Guid("target")
-		if guid and guid == run.guid then
-			run.found.target = Dump("target", "corpse as target") or run.found.target
-		else
-			Say("  the corpse wasn't your target after the fight (target " .. tostring(guid) .. ")")
-		end
-		run.found.plate = DeadPlates("after the fight") or run.found.plate
-		Shot("corpse targeted")
-		Go("mouse")
-	elseif step == "mouse" then
-		local guid = Guid("mouseover")
-		if guid and guid == run.guid then
-			run.found.mouseover = Dump("mouseover", "corpse as mouseover")
-			Shot("corpse under the mouse")
-			Go("soft")
-			return
-		end
-		Prompt("3/4: Press ESC to clear your target, then hold the MOUSE over the body.",
-			guid and ("Under the mouse: " .. Ask("UnitName", "mouseover") .. " (not your kill)") or "Waiting for the mouse")
-	elseif step == "soft" then
-		local guid = Guid("target")
-		if guid and guid == run.guid then
-			Say("  right-click targeted the corpse")
-			Dump("target", "right-clicked")
-			Go("after")
-			return
-		end
-		Prompt("4/4: Move the mouse OFF the body. Walk right up to it, then RIGHT-CLICK it.",
-			run.found.soft and "Soft interact picked it" or "Waiting for the right-click")
-	elseif step == "after" then
-		if run.lootOpen or GetTime() - run.stepAt < AFTER_WAIT then
-			Prompt("Close the loot window (take it or not).", "Almost done")
-			return
-		end
-		Dump("target", "after")
-		Dump("softinteract", "after")
-		run.found.plate = DeadPlates("at the end") or run.found.plate
-		Finish(true)
-	end
-end
-
 local function OnEvent(_, event, ...)
 	if event == "COMBAT_LOG_EVENT_UNFILTERED" then
 		local info = ns.Check.Api("CombatLogGetCurrentEventInfo")
@@ -299,9 +178,9 @@ local function OnEvent(_, event, ...)
 			local ours = not Secret(destGUID) and destGUID == run.guid
 			if ours and not run.found.death then run.found.death = sub end
 			-- (Its death heard before the target read dead, or with the target gone.)
-			if ours and run.step == "kill" then
+			if ours and run.step == "kill" and not run.killed then
 				Say("  the kill died (combat log)")
-				Go("calm")
+				run.killed = true
 			end
 			if run.deathLines < DEATH_LINES then
 				run.deathLines = run.deathLines + 1
@@ -337,10 +216,10 @@ local function OnEvent(_, event, ...)
 	elseif event == "LOOT_OPENED" then
 		run.lootOpen = true
 		Say(("  loot window open: %s items"):format(Ask("GetNumLootItems")))
-		if run.step == "soft" then
+		if run.step == "soft" and not run.looted then
 			Dump("softinteract", "looting")
 			Dump("target", "looting")
-			Go("after")
+			run.looted = true
 		end
 	elseif event == "LOOT_CLOSED" then
 		run.lootOpen = false
@@ -351,27 +230,22 @@ local function OnEvent(_, event, ...)
 	end
 end
 
-function ns.CorpseTest()
+-- Set up: soft interact held on, the events heard, the soft names watched.
+local function Setup(r)
+	-- (Never the Ctrl+C copy window over the game.)
 	ns.debugNoCopyWindow = true
-	if run then
-		Say("stopped: command typed again")
-		Finish(false)
-		return
-	end
 	if InCombatLockdown() then
-		ns.Print("corpse test: not in a fight")
+		r.cant = "in a fight: start it out of one"
 		return
 	end
-	CinematicDB.corpseLog = {}
-	run = { at = GetTime(), results = {}, found = {}, deathLines = 0 }
+	run = { r = r, at = GetTime(), found = {}, deathLines = 0 }
 	Say(("start: %s (game %s), version %s, target %s"):format(ns.isRetail and "retail" or "Forever",
 		tostring((select(4, GetBuildInfo()))), Ask("C_AddOns.GetAddOnMetadata", "CinematicDev", "Version"),
 		tostring(Guid("target"))))
 	Say("settings at the start: " .. CVarLine())
 	Say("settings with Dead or Corpse in the name: " .. DeadCVars())
 	Say("combat log restricted: " .. Ask("C_CombatLog.IsCombatLogRestricted"))
-	run.cineWas = CineOn()
-	SetCine(false)
+	r:Keep("soft", true)
 	ns.ApplyCVarSet(SOFT, true)
 	Say("settings held: " .. CVarLine())
 	run.events = CreateFrame("Frame")
@@ -388,17 +262,134 @@ function ns.CorpseTest()
 	end
 	Say("events: " .. table.concat(registered, ", "))
 	run.events:SetScript("OnEvent", function(...)
+		if not run then return end
 		local ok, err = pcall(OnEvent, ...)
-		if not ok and run then Say("event error: " .. tostring(err)) end
+		if not ok then Say("event error: " .. tostring(err)) end
 	end)
-	Go("kill")
 	run.ticker = C_Timer.NewTicker(0.25, function()
 		if not run then return end
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
-		end
+		local ok, err = pcall(WatchSoft)
+		if not ok then Say("soft watch error: " .. tostring(err)) end
 	end)
-	ns.TestPrompt("Corpse test: follow the box (type it again to stop)")
 end
+
+local function Cant(r)
+	if r.cant then
+		r:Skip(r.cant)
+		return true
+	end
+	return not run
+end
+
+-- The kill: the enemy you target kept while it lives; its death on the
+-- target (or the combat log's line) ends the step.
+local function KillCheck()
+	if run.killed then return true end
+	local guid = Guid("target")
+	if guid and not Dead("target") and Ask("UnitCanAttack", "player", "target") == "true" then
+		if guid ~= run.guid then
+			run.guid = guid
+			local _, name = pcall(UnitName, "target")
+			run.name = not Secret(name) and name or nil
+			Say(("  the kill: %s %s, level %s"):format(Ask("UnitName", "target"), guid, Ask("UnitLevel", "target")))
+			Dump("target", "alive")
+		end
+	elseif guid and guid == run.guid and Dead("target") then
+		Say("  the kill died (target reads dead)")
+		-- (Counts for the target result too: looting can clear the target before
+		-- the fight ends, as auto loot did on Forever, 2026-11-20.)
+		run.found.target = Dump("target", "just dead")
+		run.killed = true
+	end
+	return run.killed
+end
+
+ns.TestKit.Define({
+	name = "deadmob",
+	key = "corpse",
+	title = "Dead mob reads",
+	about = "what addons can read about a dead mob, its name above all: target, mouseover, soft interact, the log",
+	needs = "An enemy you can kill quickly, out of a fight at the start",
+	cvars = CVARS,
+	files = { "Visions/CardMoments.lua", "Effects.lua" },
+	setup = Setup,
+	finish = function()
+		if not run then return end
+		if run.ticker then run.ticker:Cancel() end
+		run.events:UnregisterAllEvents()
+		run.events:SetScript("OnEvent", nil)
+		Say("settings at the end: " .. CVarLine())
+		run = nil
+	end,
+	putBack = function(extra)
+		if extra.soft then ns.ApplyCVarSet(SOFT, false) end
+		return "soft interact let go"
+	end,
+	steps = {
+		{ key = "kill", title = "an enemy targeted and killed", run = function(r)
+			if Cant(r) then return end
+			Go("kill")
+			r:WaitFor("Target an enemy you can kill quickly, and KILL it. Stay close to its body.", { check = KillCheck })
+		end },
+		{ key = "calm", title = "the fight over, the corpse targeted", run = function(r)
+			if Cant(r) then return end
+			Go("calm")
+			if InCombatLockdown() then
+				r:WaitFor("Killed. Finish the fight. Stay by the body and keep it targeted.",
+					{ check = function() return not InCombatLockdown() end })
+			end
+			r:Prompt("Recording: hands off, keep the body targeted.", nil, 1.5, nil, true)
+			r:Sleep(1.5)
+			local guid = Guid("target")
+			if guid and guid == run.guid then
+				run.found.target = Dump("target", "corpse as target") or run.found.target
+			else
+				Say("  the corpse wasn't your target after the fight (target " .. tostring(guid) .. ")")
+			end
+			run.found.plate = DeadPlates("after the fight") or run.found.plate
+			r:Shot("corpse targeted")
+		end },
+		{ key = "mouse", title = "the corpse under the mouse", run = function(r)
+			if Cant(r) then return end
+			Go("mouse")
+			r:WaitFor("Press ESC to clear your target, then hold the MOUSE over the body.", { check = function()
+				local guid = Guid("mouseover")
+				return guid and guid == run.guid
+			end })
+			run.found.mouseover = Dump("mouseover", "corpse as mouseover")
+			r:Shot("corpse under the mouse")
+		end },
+		{ key = "soft", title = "walked up and right-clicked", run = function(r)
+			if Cant(r) then return end
+			Go("soft")
+			local how = r:WaitFor("Move the mouse OFF the body. Walk right up to it, then RIGHT-CLICK it.",
+				{ check = function()
+					if run.looted then return "looting" end
+					local guid = Guid("target")
+					return guid and guid == run.guid and "targeted"
+				end })
+			if how == "targeted" then
+				Say("  right-click targeted the corpse")
+				Dump("target", "right-clicked")
+			end
+		end },
+		{ key = "after", title = "looted: the corpse once more; the results", run = function(r)
+			if Cant(r) then return end
+			Go("after")
+			r:WaitFor("Close the loot window (take it or not).", { check = function()
+				return not run.lootOpen and GetTime() - run.stepAt >= AFTER_WAIT
+			end })
+			Dump("target", "after")
+			Dump("softinteract", "after")
+			run.found.plate = DeadPlates("at the end") or run.found.plate
+			local f = run.found
+			Result("target", f.target and "the corpse's name reads as your target" or "no name read on the corpse as target")
+			Result("mouseover", f.mouseover and "the corpse's name reads on mouseover" or "no name read on mouseover")
+			Result("soft", f.soft and ("soft interact picked the corpse (%s)"):format(f.soft)
+				or "soft interact never picked the corpse")
+			Result("death", f.death and ("the death came in the combat log (%s)"):format(f.death)
+				or "no death line for it in the combat log")
+			Result("plate", f.plate and "a plate stayed on the corpse" or "no plate on the corpse")
+		end },
+	},
+})

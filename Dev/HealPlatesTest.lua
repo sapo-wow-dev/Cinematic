@@ -2,70 +2,33 @@
 -- CineMode (2026-11-19: CineMode kept strangers' plates off, so it showed
 -- nothing on them; now the tick keeps friendly plates on and up, the Don't
 -- fade parts follow CineMode's Names rows, and it's off in capital cities).
--- Steps in the big test box (Frames.lua's ns.PadTestBox), each waiting for
--- what it asks, with no time limit (type it again to end there):
---   1 healthy     open world near friendly players, CineMode on: their
---                 plates on and held up whole, health bars faded, names at
---                 CineMode's level (nothing over healthy strangers)
---   2 everyone    the test sets Damage's line to 100% for a moment: every
---                 friendly player counts as hurt, their bars show in full
---   3 city        in a capital city: the tick lets go, plates back to
---                 CineMode's rows
--- The test turns the tick on itself, sets Don't fade to the name only, and
--- puts those and the line back after (a /reload too). Each check logs PASS or FAIL with what it read, and a
--- screenshot per step. Into CinematicDB.healPlatesLog. Dev copy only
--- (CinematicDev.toc).
+-- The test turns the tick on itself, Show only while hurt on Nameplates,
+-- Damage's opacity at 0 (healthy bars gone outright, plain to see on the
+-- screenshots, where the game hides the alphas); the kit puts them back
+-- after (a /reload too). Each check a PASS or FAIL with what it read, and a
+-- screenshot per step.
+--
+-- A kit test (Dev/TestKit.lua), into CinematicDB.healPlatesLog. Steps, each
+-- waiting for what it asks with no time limit, then 3 s to settle:
+--   1 healthy        open world near friendly players, CineMode on: their
+--                    plates on and held up whole, health bars faded, names
+--                    at CineMode's level (nothing over healthy strangers)
+--   2 who-sets       who sets one plate's health bar and level alpha for
+--                    3 s (hands off): only Heal Vision
+--   3 everyone-hurt  Damage's line at 100% for the step: every friendly
+--                    player counts as hurt, their bars show in full
+--   4 city           in a capital city: the tick lets go, plates back to
+--                    CineMode's rows
+-- Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
-local SETUP = 6 -- seconds before the first step
 local SETTLE = 3 -- seconds for plates and settings to follow
 local MAX_PLATES = 8 -- friendly plates logged per step
 
-local run -- { at, index, phase, phaseAt, pass, fail, said }
-
-local function Say(text)
-	local log = CinematicDB and CinematicDB.healPlatesLog
-	if log then log[#log + 1] = ("%.1f %s"):format(run and GetTime() - run.at or 0, text) end
-end
-local function Check(what, ok, detail)
-	if ok then run.pass = run.pass + 1 else run.fail = run.fail + 1 end
-	Say(("  %s %s: %s"):format(ok and "PASS" or "FAIL", what, detail))
-end
-
--- The tick and Damage's line as they were: put back at the end, or after a
--- /reload cut the run short.
--- Damage's line and opacity as Heal Vision reads them: the role's own when
--- your role has its own settings (ns.HealVisionSetting), first run's lesson.
-local function RoleKey(key)
-	local saved = CinematicDB and CinematicDB.healPlatesRestore
-	if saved and saved.keys and saved.keys[key] then return saved.keys[key] end
-	-- (Plates go by their own table since 2026-11-19: strangers by Other
-	-- players' row, not a role tab.)
-	return key == "healVisionShowBelow" and "healVisionPlateOthersBelow" or "healVisionPlateOthersAlpha"
-end
-local function BelowKey() return RoleKey("healVisionShowBelow") end
-local function AlphaKey() return RoleKey("healVisionMinAlpha") end
-
-local function PutBack()
-	local saved = CinematicDB and CinematicDB.healPlatesRestore
-	if not (saved and ns.db) then return end
-	ns.db[ns.HEAL_VISION_TABS.PLATES] = saved.plates
-	-- (Keys as saved at the start; a run from before they were saved wrote
-	-- the shared ones.)
-	local keys = saved.keys or { healVisionShowBelow = "healVisionShowBelow", healVisionMinAlpha = "healVisionMinAlpha" }
-	ns.db[keys.healVisionShowBelow] = saved.below
-	if saved.minAlpha ~= nil then ns.db[keys.healVisionMinAlpha] = saved.minAlpha end
-	for key, value in pairs(saved.keep or {}) do ns.db[key] = value end
-	if saved.show ~= nil then ns.db.healVisionPlatesShow = saved.show end
-	CinematicDB.healPlatesRestore = nil
-	if ns.ApplyHealVisionPlates then ns.ApplyHealVisionPlates() end
-end
-local restorer = CreateFrame("Frame")
-restorer:RegisterEvent("PLAYER_LOGIN")
-restorer:SetScript("OnEvent", function(self)
-	self:UnregisterAllEvents()
-	C_Timer.After(1, PutBack)
-end)
+-- Damage's line and opacity as Heal Vision reads them for plates: their own
+-- table since 2026-11-19, strangers by Other players' row, not a role tab.
+local BELOW, ALPHA = "healVisionPlateOthersBelow", "healVisionPlateOthersAlpha"
+local function TabKey() return ns.HEAL_VISION_TABS and ns.HEAL_VISION_TABS.PLATES end
 
 local function Plates()
 	return C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}
@@ -148,34 +111,32 @@ local function PartAlphas(info, part)
 	return low, high, secret
 end
 
-local function Shot(what)
-	ns.PadTestBoxHide()
-	local ok = pcall(function() Screenshot() end)
-	return ("screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)")
-end
-
 local function OpenWorld()
 	local suffix = ns.PlateSuffix and ns.PlateSuffix()
 	return suffix ~= "Cities" and suffix ~= "Instances" and suffix ~= "BGs"
 end
 
+local function Check(r, what, ok, detail)
+	r:Verdict(ok and true or false, ("%s: %s"):format(what, tostring(detail)))
+end
+
 -- The plates' checks for a step: held up whole, health bars by want ("faded"
 -- or "shown"), kept parts at the kept level.
-local function PlateChecks(health)
-	Say("  " .. SetsLine())
+local function PlateChecks(r, health)
+	r:Log(SetsLine())
 	local list = FriendPlates()
-	Check("friendly player plates up", #list > 0, ("%d of %d plates"):format(#list, #Plates()))
-	local floor = tonumber(ns.db[AlphaKey()]) or 0
+	Check(r, "friendly player plates up", #list > 0, ("%d of %d plates"):format(#list, #Plates()))
+	local floor = tonumber(ns.db[ALPHA]) or 0
 	for i, each in ipairs(list) do
 		if i > MAX_PLATES then
-			Say(("  (%d more not logged)"):format(#list - MAX_PLATES))
+			r:Log(("(%d more not logged)"):format(#list - MAX_PLATES))
 			break
 		end
 		local line, info, whole = PlateLine(each.unit, each.plate)
-		Say("  " .. line)
+		r:Log(line)
 		local who = tostring(Ask(UnitName, each.unit))
-		Check(who .. ": Heal Vision holds the plate", info.unit == true, tostring(info.unit))
-		Check(who .. ": plate up whole", whole and whole >= 0.99 or false, tostring(whole))
+		Check(r, who .. ": Heal Vision holds the plate", info.unit == true, tostring(info.unit))
+		Check(r, who .. ": plate up whole", whole and whole >= 0.99 or false, tostring(whole))
 		-- (The Plate parts grid's level on the Health part's frames: plain, ours.
 		-- At 0 the hurt's bars can't show, whatever Heal Vision sets inside.)
 		local frames = {}
@@ -186,27 +147,27 @@ local function PlateChecks(health)
 		end
 		local lowest = math.huge
 		for _, alpha in ipairs(frames) do lowest = math.min(lowest, alpha) end
-		Check(who .. ": Health part frames at full (parts grid)", #frames > 0 and lowest >= 0.99,
+		Check(r, who .. ": Health part frames at full (parts grid)", #frames > 0 and lowest >= 0.99,
 			#frames > 0 and table.concat(frames, ",") or "none found")
 		local low, high, secret = PartAlphas(info, "Health")
 		if low == nil then
-			Check(who .. ": health bar layers held", false, "none")
+			Check(r, who .. ": health bar layers held", false, "none")
 		elseif info.parts.Health.kept then
-			Check(who .. ": health bar faded by health (not in Don't fade)", false, "kept")
+			Check(r, who .. ": health bar faded by health (not in Don't fade)", false, "kept")
 		elseif health == "faded" then
-			Check(who .. ": health bar faded (healthy)", secret or high <= floor + 0.05,
+			Check(r, who .. ": health bar faded (healthy)", secret or high <= floor + 0.05,
 				("%s to %s (Damage opacity %.2f)%s"):format(low, high, floor, secret and ", some secret" or ""))
 		else
-			Check(who .. ": health bar shown (hurt)", secret or low >= 0.95,
+			Check(r, who .. ": health bar shown (hurt)", secret or low >= 0.95,
 				("%s to %s%s"):format(low, high, secret and ", some secret" or ""))
 		end
 		local level = info.keptLevel or 1
 		local nameLow, nameHigh = PartAlphas(info, "Name")
 		if nameLow ~= nil then
-			Check(who .. ": name at CineMode's level", nameHigh <= level + 0.05,
+			Check(r, who .. ": name at CineMode's level", nameHigh <= level + 0.05,
 				("%s to %s, kept level %.2f"):format(nameLow, nameHigh, level))
 		else
-			Say(("  %s: name not held (kept level %s: CineMode shows it in full, or Name isn't in Don't fade)")
+			r:Log(("%s: name not held (kept level %s: CineMode shows it in full, or Name isn't in Don't fade)")
 				:format(who, tostring(info.keptLevel)))
 		end
 	end
@@ -246,175 +207,133 @@ local function WatchPlate(unit)
 	return count
 end
 
-local STEPS = {
-	{ key = "healthy", ask = "Go to the OPEN WORLD (not a city or instance) near friendly PLAYERS, CineMode ON. "
-		.. "Then stay still.",
-		ready = function() return ns.lastCinematic and OpenWorld() and #FriendPlates() > 0 end,
-		checks = function() PlateChecks("faded") end },
-	{ key = "who-sets", ask = "Stay still: watching who sets one plate's health bar and level alpha.",
-		start = function()
-			watch = nil
-			for _, each in ipairs(FriendPlates()) do
-				local info = ns.HealVisionPlateInfo(each.unit)
-				if info.parts.Health then
-					run.watched = each.unit
-					Say(("  watching %s: %d layers (Health, Level)"):format(tostring(Ask(UnitName, each.unit)),
-						WatchPlate(each.unit)))
-					watch = {}
-					break
-				end
-			end
-			if not watch then Say("  no held plate with a health bar to watch") end
-		end,
-		ready = function() return true end,
-		checks = function()
-			local lines = {}
-			for key, count in pairs(watch or {}) do lines[#lines + 1] = ("%s x%d"):format(key, count) end
-			table.sort(lines)
-			Say("  SetAlpha callers in 3 s: " .. (#lines > 0 and table.concat(lines, "; ") or "none"))
-			local others = 0
-			for key, count in pairs(watch or {}) do
-				if not key:find("HealVisionFrames", 1, true) then others = others + count end
-			end
-			Check("only Heal Vision sets those layers", watch ~= nil and others == 0,
-				("%d calls from elsewhere"):format(others))
-			watch = nil
-		end },
-	{ key = "everyone-hurt", ask = "Stay still: every friendly player now counts as hurt (Damage's line at 100%).",
-		start = function()
-			ns.db[BelowKey()] = 1
-			ns.ApplyHealVisionPlates()
-			Say("  Damage's line set to 100% for this step")
-		end,
-		ready = function() return ns.lastCinematic and #FriendPlates() > 0 end,
-		checks = function()
-			PlateChecks("shown")
-			local saved = CinematicDB.healPlatesRestore
-			ns.db[BelowKey()] = saved and saved.below
-			ns.ApplyHealVisionPlates()
-			Say("  Damage's line put back: " .. tostring(ns.db[BelowKey()]))
-		end },
-	{ key = "city", ask = "Now go into a CAPITAL CITY (hearth or walk), CineMode ON. Type the command again to end "
-		.. "here if you can't.",
-		ready = function() return ns.lastCinematic and ns.PlateSuffix and ns.PlateSuffix() == "Cities" end,
-		checks = function()
-			Say("  " .. SetsLine())
-			Check("Heal Vision off in the city", not ns.HealVisionPlatesOn(), tostring(ns.HealVisionPlatesOn()))
-			local held = 0
-			for _, each in ipairs(FriendPlates()) do
-				local info = ns.HealVisionPlateInfo(each.unit)
-				if next(info.parts) then
-					held = held + 1
-					if held <= MAX_PLATES then Say("  still held: " .. (PlateLine(each.unit, each.plate))) end
-				end
-			end
-			Check("no plate held in the city", held == 0, ("%d held of %d friendly plates"):format(held, #FriendPlates()))
-			local p, wants = ns.plates, ns.plates.friendWants
-			Check("friendly players' plates only as rows want", not p.FRIEND_PLAYER_CVARS.active
-				or wants.players or wants.groupRows or wants.plateCards or false, SetsLine())
-			Check("their bars only as rows want", not p.FRIEND_BODY_CVARS.active or wants.body or false, SetsLine())
-		end },
-}
-
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	PutBack()
-	Say(("done: %d PASS, %d FAIL%s; tick %s and Damage's line %s put back"):format(run.pass, run.fail,
-		done and "" or " (stopped early)", tostring(ns.db[ns.HEAL_VISION_TABS.PLATES]), tostring(ns.db[BelowKey()])))
-	run = nil
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped. /reload, then say \"check log\".",
-		"", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Box(text, sub, waiting)
-	ns.PadTestBox(text, sub, waiting and 1 or 0.3, waiting and 0.82 or 1, waiting and 0 or 0.3)
-end
-
-local function Tick()
-	local now = GetTime() - run.at
-	if now < SETUP then
-		Box("Heal Vision plates test. Out of a fight, CineMode ON. Follow the box: it waits for you at each step.",
-			("Starts in %d"):format(math.ceil(SETUP - now)), true)
-		return
-	end
-	if run.index == 0 then run.index, run.phase, run.phaseAt = 1, "wait", GetTime() end
-	local step = STEPS[run.index]
-	if not step then
-		Finish(true)
-		return
-	end
-	if run.phase == "wait" then
-		if not run.said then
-			run.said = true
-			Say(("--- step %d: %s (CineMode %s, plates up %d) ---"):format(run.index, step.key,
-				tostring(ns.lastCinematic), #Plates()))
-			if step.start then step.start() end
-		end
-		if InCombatLockdown() then
-			Box(("%d/%d: leave the fight first"):format(run.index, #STEPS), "WAITING FOR YOU", true)
-		elseif step.ready() then
-			run.phase, run.phaseAt = "settle", GetTime()
-		else
-			Box(("%d/%d: %s"):format(run.index, #STEPS, step.ask), "WAITING FOR YOU", true)
-		end
-		return
-	end
-	if run.phase == "settle" then
-		if not step.ready() or InCombatLockdown() then
-			Say("  undone before it settled: waiting again")
-			run.phase = "wait"
-			return
-		end
-		if GetTime() - run.phaseAt >= SETTLE then
-			local ok, err = pcall(step.checks)
-			if not ok then Say("  error in checks: " .. tostring(err)) end
-			Say("  " .. Shot(("step %d %s"):format(run.index, step.key)))
-			run.index, run.phase, run.phaseAt, run.said = run.index + 1, "wait", GetTime(), nil
-		else
-			Box(("%d/%d: %s"):format(run.index, #STEPS, step.ask), "HANDS OFF: checking", false)
-		end
+-- Waits for what a step asks (out of a fight), then SETTLE s with it still
+-- so; undone before it settled: waits again.
+local function Ready(r, ask, ready)
+	while true do
+		local function Now() return not InCombatLockdown() and ready() end
+		if not Now() then r:WaitFor(ask, { check = Now }) end
+		r:Prompt(ask, "Hands off: checking.", SETTLE, nil, true)
+		r:Sleep(SETTLE)
+		if Now() then return end
+		r:Log("undone before it settled: waiting again")
 	end
 end
 
-function ns.HealPlatesTest()
-	if run then
-		Finish(false)
-		return
-	end
+-- A step's run: what it sets first, the wait for what it asks, its checks,
+-- a screenshot.
+local function RunStep(r, ask, ready, before, checks)
 	if not (ns.HealVisionPlateInfo and ns.HealVisionPlatesOn) then
-		ns.Print("heal plates test: Heal Vision's plate code isn't loaded")
-		return
+		return r:Fail("Heal Vision's plate code isn't loaded")
 	end
-	CinematicDB.healPlatesLog = {}
-	CinematicDB.healPlatesRestore = { plates = ns.db[ns.HEAL_VISION_TABS.PLATES] }
-	local keys = { healVisionShowBelow = BelowKey(), healVisionMinAlpha = AlphaKey() }
-	CinematicDB.healPlatesRestore.keys = keys
-	CinematicDB.healPlatesRestore.below = ns.db[keys.healVisionShowBelow]
-	run = { at = GetTime(), index = 0, pass = 0, fail = 0 }
-	ns.db[ns.HEAL_VISION_TABS.PLATES] = true -- (the Nameplates tab's switch)
-	-- (Show only while hurt on Nameplates for the run: the whole plate.)
-	CinematicDB.healPlatesRestore.show = ns.db.healVisionPlatesShow
-	ns.db.healVisionPlatesShow = "plates"
-	-- (Damage's opacity at 0 for the run: healthy bars gone outright, plain
-	-- to see on the screenshots, where the game hides the alphas.)
-	CinematicDB.healPlatesRestore.minAlpha = ns.db[AlphaKey()]
-	ns.db[AlphaKey()] = 0
-	ns.ApplyHealVisionPlates()
-	Say(("start: %s (game %s), Cinematic %s, CineMode %s, in group %s, plates up %d; Heal Vision page %s, tick was %s, "
-		.. "Damage keys %s, line %s opacity %s, fade range %s, show only while hurt %s (Nameplates for the run)"):format(ns.isRetail and "retail" or "classic",
-		tostring((select(4, GetBuildInfo()))), ns.Version and ns.Version() or "?", tostring(ns.lastCinematic),
-		tostring(IsInGroup()), #Plates(), tostring(ns.Setting("handleHealVision")),
-		tostring(CinematicDB.healPlatesRestore.plates), BelowKey() .. "/" .. AlphaKey(), tostring(ns.db[BelowKey()]),
-		tostring(CinematicDB.healPlatesRestore.minAlpha) .. " (0 for the run)", tostring(ns.db.healVisionFadeRange),
-		tostring(CinematicDB.healPlatesRestore.show)))
-	Say("  " .. SetsLine())
-	run.ticker = C_Timer.NewTicker(0.25, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
-		end
-	end)
-	ns.Print("heal plates test: follow the box (type it again to stop)")
+	r:Log(("CineMode %s, plates up %d"):format(tostring(ns.lastCinematic), #Plates()))
+	if before then before(r) end
+	Ready(r, ask, ready)
+	local ok, err = pcall(checks, r)
+	if not ok then r:Fail("error in checks: " .. tostring(err)) end
+	r:Shot("step " .. tostring(r.step and r.step.key))
 end
+
+local hurtWas -- (Damage's line before step 3 set it to 100%)
+
+ns.TestKit.Define({
+	name = "hvplates",
+	key = "healPlates",
+	title = "Heal Vision plates test",
+	about = "Heal Vision's Nameplates tick in CineMode: friendly plates held up, bars by health, off in cities",
+	needs = "Open world near friendly players, then a capital city; out of a fight",
+	cineMode = true, -- (the tick is CineMode's: you keep it on)
+	settings = { "handleHealVision", "healVisionPlatesShow", BELOW, ALPHA, "healVisionFadeRange" },
+	files = { "Visions/HealVisionFrames.lua", "Plates/PlateParts.lua", "Effects.lua" },
+	context = function()
+		return ("Heal Vision tick was %s, in group %s, plates up %d"):format(tostring(TabKey() and ns.db[TabKey()]),
+			tostring(IsInGroup()), #Plates())
+	end,
+	setup = function(r)
+		if not TabKey() then return end
+		r:Set(TabKey(), true) -- (the Nameplates tab's switch)
+		-- (Show only while hurt on Nameplates for the run: the whole plate.)
+		r:Set("healVisionPlatesShow", "plates")
+		-- (Damage's opacity at 0 for the run: healthy bars gone outright.)
+		r:Set(ALPHA, 0)
+		if ns.ApplyHealVisionPlates then ns.ApplyHealVisionPlates() end
+		r:Log(SetsLine())
+	end,
+	putBack = function()
+		watch = nil
+		if ns.ApplyHealVisionPlates then ns.ApplyHealVisionPlates() end
+		return "Heal Vision's plates applied again"
+	end,
+	steps = {
+		{ key = "healthy", title = "healthy friendly players' plates", run = function(r) RunStep(r,
+			"Go to the OPEN WORLD (not a city or instance) near friendly PLAYERS, CineMode ON. Then stay still.",
+			function() return ns.lastCinematic and OpenWorld() and #FriendPlates() > 0 end, nil,
+			function() PlateChecks(r, "faded") end) end },
+		{ key = "who-sets", title = "who sets one plate's health bar and level alpha", handsOff = true,
+			run = function(r) RunStep(r,
+			"Stay still: watching who sets one plate's health bar and level alpha (hands off).",
+			function() return true end,
+			function()
+				watch = nil
+				for _, each in ipairs(FriendPlates()) do
+					local info = ns.HealVisionPlateInfo(each.unit)
+					if info.parts.Health then
+						r:Log(("watching %s: %d layers (Health, Level)"):format(tostring(Ask(UnitName, each.unit)),
+							WatchPlate(each.unit)))
+						watch = {}
+						break
+					end
+				end
+				if not watch then r:Log("no held plate with a health bar to watch") end
+			end,
+			function()
+				local lines = {}
+				for key, count in pairs(watch or {}) do lines[#lines + 1] = ("%s x%d"):format(key, count) end
+				table.sort(lines)
+				r:Log(("SetAlpha callers in %d s: %s"):format(SETTLE, #lines > 0 and table.concat(lines, "; ") or "none"))
+				local others = 0
+				for key, count in pairs(watch or {}) do
+					if not key:find("HealVisionFrames", 1, true) then others = others + count end
+				end
+				Check(r, "only Heal Vision sets those layers", watch ~= nil and others == 0,
+					("%d calls from elsewhere"):format(others))
+				watch = nil
+			end) end },
+		{ key = "everyone-hurt", title = "every friendly player counts as hurt", run = function(r) RunStep(r,
+			"Stay still: every friendly player now counts as hurt (Damage's line at 100%).",
+			function() return ns.lastCinematic and #FriendPlates() > 0 end,
+			function()
+				hurtWas = ns.db[BELOW]
+				r:Set(BELOW, 1)
+				ns.ApplyHealVisionPlates()
+				r:Log("Damage's line set to 100% for this step")
+			end,
+			function()
+				PlateChecks(r, "shown")
+				ns.db[BELOW] = hurtWas
+				ns.ApplyHealVisionPlates()
+				r:Log("Damage's line put back: " .. tostring(ns.db[BELOW]))
+			end) end },
+		{ key = "city", title = "in a capital city: the tick lets go", run = function(r) RunStep(r,
+			"Now go into a CAPITAL CITY (hearth or walk), CineMode ON. Skip step if you can't.",
+			function() return ns.lastCinematic and ns.PlateSuffix and ns.PlateSuffix() == "Cities" end, nil,
+			function()
+				r:Log(SetsLine())
+				Check(r, "Heal Vision off in the city", not ns.HealVisionPlatesOn(), tostring(ns.HealVisionPlatesOn()))
+				local held = 0
+				for _, each in ipairs(FriendPlates()) do
+					local info = ns.HealVisionPlateInfo(each.unit)
+					if next(info.parts) then
+						held = held + 1
+						if held <= MAX_PLATES then r:Log("still held: " .. (PlateLine(each.unit, each.plate))) end
+					end
+				end
+				Check(r, "no plate held in the city", held == 0, ("%d held of %d friendly plates"):format(held,
+					#FriendPlates()))
+				local p, wants = ns.plates, ns.plates.friendWants
+				Check(r, "friendly players' plates only as rows want", not p.FRIEND_PLAYER_CVARS.active
+					or wants.players or wants.groupRows or wants.plateCards or false, SetsLine())
+				Check(r, "their bars only as rows want", not p.FRIEND_BODY_CVARS.active or wants.body or false, SetsLine())
+			end) end },
+	},
+})

@@ -435,10 +435,11 @@ local function RunClient(client)
 	-- The picker lists the older ones last, as Older test.
 	Q.Open()
 	local oldRow
-	for _, item in ipairs(Q.model.items) do if item.name == "namescale" then oldRow = item end end
-	Check("picker: older tests listed (namescale)", oldRow ~= nil and Q.Needs("namescale") == "older")
+	-- (The stand-in older test: every real one is on the kit since 2026-11-29.)
+	for _, item in ipairs(Q.model.items) do if item.name == "fakeold" then oldRow = item end end
+	Check("picker: older tests listed (fakeold)", oldRow ~= nil and Q.Needs("fakeold") == "older")
 	Click(Q.buttons["Needs me"])
-	Check("Needs me doesn't check the older ones", not Q.model.checked["t:namescale"])
+	Check("Needs me doesn't check the older ones", not Q.model.checked["t:fakeold"])
 	Q.Close()
 	Kit.extraOld[1] = nil
 

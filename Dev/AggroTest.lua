@@ -1,20 +1,30 @@
--- /cine debug aggro test: measures how far mobs really attack you from, to
+-- /cine debug aggrotest: measures how far mobs really attack you from, to
 -- tune the Nameplates rows' Near aggro range guess (Frames' ns.AggroRadius).
 -- No call says where a mob is, but your own spot is readable (UnitPosition)
 -- and your attacks' ranges are known: you target a red mob standing still and
 -- walk straight at it. Each time it comes into reach of one of your attacks
 -- (or the 28-yard interact distance) the spot is kept; when it attacks you,
 -- the pull was at that attack's yards less how far you walked since, far
--- finer than the range steps alone. Each pull is saved (CinematicDB.
--- aggroSamples, every session) and the best fit of all of them shown: yards
--- at your level and per level of difference, against the guess's. The big
--- test box says what to do and what it sees. Typed again: stops. "/cine debug
--- aggro clear": forgets the pulls. Dev copy only (CinematicDev.toc).
+-- finer than the range steps alone. Each pull is saved (ns.db.aggroSamples,
+-- every session) and the best fit of all of them shown: yards at your level
+-- and per level of difference, against the guess's.
+-- A kit test (Dev/TestKit.lua), /cine debug aggrotest (or aggrotest clear;
+-- not "aggro": /cine debug aggro and aggro watch print the near aggro state):
+--   1 pulls  your turn: the box says what to do and what it sees, as often
+--            as you like; each pull counted is a PASS with its yards; Done
+--            ends it.
+--   2 fit    the best fit of every pull saved (PASS with pulls, SKIP without).
+-- "/cine debug aggrotest clear": the pulls forgotten (step 1 says so, step 2
+-- skips). Into CinematicDB.aggroTestLog (and "aggro" lines in the main log).
+-- Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
-local run -- { ticker, mob = { guid, name, level, me, rings = { [yards] = in reach }, flips = { [yards] = spot }, done } }
+local current -- this run's state: { r, ticker, mob = { guid, name, level, me, rings, flips, done } }
 
-local function Log(text) ns.Log("aggro", text) end
+local function Log(text)
+	ns.Log("aggro", text)
+	if current then current.r:Log(text) end
+end
 local function Plain(fn, ...)
 	if not fn then return nil end
 	local ok, value = pcall(fn, ...)
@@ -92,14 +102,27 @@ local function Sorted(rings)
 	return list
 end
 
-local function Box(text, sub, r, g, b)
-	ns.PadTestBox(text, sub or "(/cine debug aggro test again stops)", r, g, b)
+-- The kit's box: what to do (a new line asks again), what it sees under it.
+local function Box(text, sub)
+	local run = current
+	if text ~= run.said then
+		run.said, run.sub = text, sub
+		run.r:Prompt(text, sub, nil, { "Done" })
+	elseif sub ~= run.sub then
+		run.sub = sub
+		local box = ns.padTestBox
+		if box and box.sub then
+			box.sub:SetText(sub or "")
+			if box.Fit then box:Fit() end
+		end
+	end
 end
 
 local function Tick()
+	local run = current
 	local spot = Spot()
 	if not spot then
-		Box("Can't read where you are here.", "Try outdoors, out of a dungeon.", 1, 0.3, 0.3)
+		Box("Can't read where you are here.", "Try outdoors, out of a dungeon.")
 		return
 	end
 	local unit = "target"
@@ -119,20 +142,18 @@ local function Tick()
 			me = Plain(UnitEffectiveLevel or UnitLevel, "player"), rings = Rings(unit), flips = {} }
 		run.mob = mob
 		local list = Sorted(mob.rings)
+		local inside = {}
+		for _, y in ipairs(list) do if mob.rings[y] then inside[#inside + 1] = y end end
 		Log(("target %s, level %s, you %s; checks at %s yd; in reach of %s"):format(mob.name, tostring(mob.level),
-			tostring(mob.me), table.concat(list, ", "), (function()
-				local inside = {}
-				for _, y in ipairs(list) do if mob.rings[y] then inside[#inside + 1] = y end end
-				return #inside > 0 and table.concat(inside, ", ") or "none"
-			end)()))
+			tostring(mob.me), table.concat(list, ", "), #inside > 0 and table.concat(inside, ", ") or "none"))
 	end
 	if mob.done then
-		Box("Done with this one: kill it or run, then target the next.", mob.done)
+		Box("Done with this one: kill it or run, then target the next (or click Done).", mob.done)
 		return
 	end
 	local after = Plain(UnitThreatSituation, "player", unit) ~= nil or Plain(UnitIsUnit, "targettarget", "player") == true
 	if type(mob.level) ~= "number" or type(mob.me) ~= "number" or mob.level <= 0 then
-		Box("Can't use this one (no level, or a skull).", "Target another red mob.", 1, 0.6, 0)
+		Box("Can't use this one (no level, or a skull).", "Target another red mob.")
 		return
 	end
 	local diff = mob.level - mob.me
@@ -177,39 +198,54 @@ local function Tick()
 		result = ("%s attacked at %.1f yd (guess %d): %.1f yd in from %d yd"):format(mob.name, yards, Guess(diff),
 			walked, ring)
 		Log(result .. "; " .. Fit())
-		Box(result, Fit(), 0.3, 1, 0.4)
+		run.r:Pass("pull counted: " .. result)
 	else
 		result = ("%s attacked before you walked into reach of any check (past %s yd), or you started too close: not counted"):format(
 			mob.name, tostring(nearest or "-"))
 		Log(result)
-		Box(result, Fit(), 1, 0.6, 0)
 	end
+	Box(result, Fit())
 	mob.done = result
 end
 
-function ns.AggroTest(arg)
-	if arg == "clear" then
-		if ns.db then ns.db.aggroSamples = nil end
-		ns.Print("aggro test: pulls forgotten")
-		return
-	end
-	if run then
-		run.ticker:Cancel()
-		run = nil
-		local fit = Fit()
-		Log("stopped: " .. fit)
-		ns.Print("aggro test: " .. fit)
-		ns.PadTestBox("Aggro test stopped.", fit, 1, 0.82, 0)
-		C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
-		return
-	end
-	run = {}
-	local spells = ns.AggroRangeChecks()
-	Log(("start: game %s, you level %s, %d attacks on your bars, %d pulls saved"):format(
-		tostring((select(4, GetBuildInfo()))), tostring(Plain(UnitLevel, "player")), #spells, #Samples()))
-	run.ticker = C_Timer.NewTicker(0.1, function()
-		local ok, err = pcall(Tick)
-		if not ok then Log("error: " .. tostring(err)) end
-	end)
-	ns.Print("aggro test: follow the box")
+local function Stop()
+	if current and current.ticker then current.ticker:Cancel() end
+	current = nil
 end
+
+ns.TestKit.Define({
+	name = "aggrotest",
+	key = "aggroTest",
+	title = "Aggro range",
+	about = "walk-in pulls measured to tune the near aggro guess (aggrotest clear forgets the pulls)",
+	needs = "Outdoors, red mobs standing still to walk at (one at a time)",
+	files = { "Frames.lua" },
+	finish = Stop,
+	steps = {
+		{ key = "pulls", title = "walk-in pulls", run = function(r)
+			if (r.arg or ""):find("clear", 1, true) then
+				ns.db.aggroSamples = nil
+				Log("pulls forgotten (aggrotest clear)")
+				return r:Pass("pulls forgotten")
+			end
+			local spells = ns.AggroRangeChecks()
+			Log(("start: game %s, you level %s, %d attacks on your bars, %d pulls saved"):format(
+				tostring((select(4, GetBuildInfo()))), tostring(Plain(UnitLevel, "player")), #spells, #Samples()))
+			local first = "Target a red mob standing still, further than your longest attack, then walk straight at it."
+			current = { r = r, said = first }
+			current.ticker = C_Timer.NewTicker(0.1, function()
+				if not current then return end
+				local ok, err = pcall(Tick)
+				if not ok then Log("error: " .. tostring(err)) end
+			end)
+			r:WaitFor(first, { buttons = { "Done" } })
+			Stop()
+		end },
+		{ key = "fit", title = "the best fit", run = function(r)
+			if (r.arg or ""):find("clear", 1, true) then return r:Skip("aggrotest clear: no pulls to fit") end
+			local fit = Fit()
+			Log("fit: " .. fit)
+			if #Samples() > 0 then r:Pass(fit) else r:Skip(fit) end
+		end },
+	},
+})

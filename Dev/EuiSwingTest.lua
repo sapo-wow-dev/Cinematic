@@ -1,11 +1,12 @@
 -- /cine debug euiswing: one run finding why EllesmereUI's swing timer
 -- (ERB_SwingTimerFrame, its shell) stays hidden in CineMode on WoW Forever
 -- (player report 2026-11-16, v2.1.4: gone in fights and out, back with
--- CineMode or the HUD page off). Three timed steps in the test box:
---   1 still:  out of a fight, CineMode on;
+-- CineMode or the HUD page off). A kit test (Dev/TestKit.lua), three timed
+-- steps:
+--   1 still:  out of a fight, CineMode on (the test turns it on), hands off;
 --   2 fight:  auto-attacking an enemy or a target dummy;
---   3 after:  out of the fight again, standing still.
--- Recorded the whole time, into CinematicDB.euiSwingTestLog:
+--   3 after:  out of the fight again, standing still; then the verdicts.
+-- Recorded the whole time, into the kit's CinematicDB.euiSwingTestLog:
 --   every SetAlpha on its shell, ours or its own, with the caller;
 --   twice a second when anything changes: the shell (shown, visible, alpha,
 --   effective alpha), its rows (shown, alpha, drawn, running), our entry
@@ -13,24 +14,21 @@
 --   back after hiding it (SetElementVisibility saves the alpha it reads,
 --   ours in it: our faded alpha saved there would come back as its own);
 --   Inspect's reasons and a screenshot at the end of each step.
--- Verdicts at the end. Dev copy only (CinematicDev.toc).
+-- Needs EllesmereUI Resource Bars with its Enable Swing Timer on (the first
+-- step waits till it is). CineMode as it was at the end. Dev copy only.
 local addonName, ns = ...
 
 local WAIT = 4 -- seconds to read the box
-local STEPS = {
-	{ secs = 14, say = "1/3: Stand STILL, OUT OF A FIGHT. CineMode ON. Don't touch anything.", tag = "still" },
-	{ secs = 18, say = "2/3: ATTACK an enemy or a target dummy and keep auto-attacking (melee).", tag = "fight" },
-	{ secs = 18, say = "3/3: STOP attacking and LEAVE the fight. Then stand still.", tag = "after" },
-}
+local SECONDS = { still = 14, fight = 18, after = 18 }
 local MAX_LINES = 4000
 
-local run -- { step, at, ticker, entry, last, seen = { [tag] = facts } }
+local run -- { r, tag, entry, last, lines, seen = { [tag] = facts } } while a run goes
 local hooked = false
 
 local function Log(text)
-	local log = CinematicDB and CinematicDB.euiSwingTestLog
-	if not log or #log >= MAX_LINES then return end
-	log[#log + 1] = ("%.2f %s %s"):format(GetTime(), run and STEPS[run.step] and STEPS[run.step].tag or "-", text)
+	if not run or run.lines >= MAX_LINES then return end
+	run.lines = run.lines + 1
+	run.r:Log(("%.2f %s %s"):format(GetTime(), run.tag or "-", text))
 end
 
 local function Secret(value) return issecretvalue and issecretvalue(value) end
@@ -123,12 +121,6 @@ local function FactsLine(facts)
 			Num(facts.restore), facts.rows, facts.ours)
 end
 
-local function Shot(what)
-	ns.PadTestBoxHide()
-	local ok = pcall(function() Screenshot() end)
-	Log(ok and ("screenshot %s at %s"):format(what, date("%m%d%y_%H%M%S")) or "screenshot failed")
-end
-
 local function LogWhy(tag)
 	if not (run and run.entry and ns.WhyLater) then return end
 	ns.WhyLater(run.entry, function(ok, status, out)
@@ -170,11 +162,6 @@ local function LogSettings()
 	Log(("EUI profile %s swingTimer: %s"):format(tostring(active), table.concat(parts, " ")))
 end
 
-local function Verdict(name, ok, detail)
-	Log(("VERDICT %s: %s%s"):format(name, ok == nil and "CAN'T TELL" or (ok and "PASS" or "FAIL"),
-		detail and (" (" .. detail .. ")") or ""))
-end
-
 -- true over min, false under, nil when it can't be read.
 local function Over(value, min)
 	local n = Plain(value)
@@ -182,48 +169,27 @@ local function Over(value, min)
 	return n > min
 end
 
-local function Finish()
-	local seen = run.seen
-	local fight = seen.fight
-	-- (Shown too: its alpha alone passed with the frame never shown, 2026-11-16.)
-	local drawn = fight and Over(fight.effective, 0.5)
-	if fight and fight.visible ~= "true" then drawn = false end
-	Verdict("swing bar drawn in the fight", drawn,
-		fight and ("visible %s, effective alpha %s"):format(fight.visible, Num(fight.effective)) or "no fight step")
-	-- (nil: it never hid it, so it shows at full.)
-	local restore = seen.after and seen.after.restore
-	Verdict("EllesmereUI keeps a full alpha to put back", restore == nil or Over(restore, 0.9), "restore " .. Num(restore))
-	local entry = run.entry
-	Verdict("our base alpha full (what it set itself)", entry and Over(entry.baseAlpha, 0.9),
-		entry and ("base " .. Num(entry.baseAlpha)) or "no entry")
-	run.ticker:Cancel()
-	run = nil
-	ns.PadTestBox("Test done. Type /reload to save it, then say 'check log'.", "", 1, 0.82, 0)
-	C_Timer.After(20, function() if not run then ns.PadTestBoxHide() end end)
+-- A verdict: PASS / FAIL, or CAN'T TELL (nil) as a skip.
+local function Verdict(r, name, ok, detail)
+	local text = name .. (detail and (" (" .. detail .. ")") or "")
+	if ok == nil then r:Skip("can't tell: " .. text) else r:Verdict(ok, text) end
 end
 
-function ns.EuiSwingTest()
-	if run then
-		run.ticker:Cancel()
-		run = nil
-		ns.PadTestBoxHide()
-		ns.Print("euiswing test stopped")
-		return
-	end
+-- Ready: the addon's swing timer there and switched on; the run's state made.
+local function Ready(r)
 	if not Shell() then
-		ns.Print("euiswing test: no ERB_SwingTimerFrame (EllesmereUI Resource Bars not loaded)")
-		return
+		r.noShell = true
+		return r:Skip("no ERB_SwingTimerFrame (EllesmereUI Resource Bars not loaded)")
 	end
 	-- (Shown once it's switched on: hidden for good only while its Enable
 	-- Swing Timer is off, its default. Off, the run proves nothing.)
 	if not ns.Flag(Call(Shell(), "IsShown")) then
-		ns.Print("euiswing test: EllesmereUI's swing timer is off. Turn on Enable Swing Timer on its Resource Bars > " ..
-			"Swing Timer page, then run this again.")
-		return
+		r:WaitFor("Turn on Enable Swing Timer on EllesmereUI's Resource Bars > Swing Timer page.",
+			{ check = function() return ns.Flag(Call(Shell(), "IsShown")) end })
 	end
-	CinematicDB.euiSwingTestLog = {}
+	if run then return true end
 	HookShell()
-	run = { step = 1, at = GetTime(), entry = Entry(), seen = {} }
+	run = { r = r, entry = Entry(), seen = {}, lines = 0 }
 	local meta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
 	local function Version(addon)
 		local ok, value = pcall(meta, addon, "Version")
@@ -240,34 +206,81 @@ function ns.EuiSwingTest()
 	LogSettings()
 	Log("facts: " .. FactsLine(Facts()))
 	LogWhy("start")
-	run.ticker = C_Timer.NewTicker(0.5, function()
+	return true
+end
+
+-- One timed step: WAIT s to read the box, then recorded till its time's up;
+-- what it saw kept for the verdicts, the reasons and a screenshot.
+local function Timed(r, tag, say, handsOff)
+	if not Ready(r) then return end
+	run.tag = tag
+	local began = GetTime()
+	local ticker = C_Timer.NewTicker(0.5, function()
 		if not run then return end
 		-- (Made later than the scan? Found once it's one of ours.)
 		run.entry = run.entry or Entry()
-		local step = STEPS[run.step]
-		local into = GetTime() - run.at
-		if into < WAIT then
-			ns.PadTestBox(step.say, ("GET READY: starts in %d"):format(math.ceil(WAIT - into)), 1, 0.82, 0)
-		else
-			ns.PadTestBox(step.say, ("RECORDING: %d sec left"):format(math.ceil(step.secs - into)), 0.2, 1, 0.2)
-		end
-		local facts = Facts()
-		local line = FactsLine(facts)
+		local line = FactsLine(Facts())
 		if line ~= run.last then
 			run.last = line
 			Log("facts: " .. line)
 		end
-		if into >= step.secs then
-			run.seen[step.tag] = facts
-			LogWhy(step.tag)
-			Shot(step.tag)
-			if run.step >= #STEPS then
-				-- (The last reasons come half a second on: the verdicts after them.)
-				C_Timer.After(0.6, function() if run then Finish() end end)
-				run.ticker:Cancel()
-				return
-			end
-			run.step, run.at = run.step + 1, GetTime()
-		end
 	end)
+	r:WaitFor(say, { seconds = SECONDS[tag], handsOff = handsOff,
+		check = function() return GetTime() - began >= SECONDS[tag] end })
+	ticker:Cancel()
+	run.seen[tag] = Facts()
+	LogWhy(tag)
+	r:Shot(tag, { behind = Shell() })
 end
+
+ns.TestKit.Define({
+	name = "euiswing",
+	key = "euiSwingTest",
+	title = "EllesmereUI swing timer",
+	about = "why EllesmereUI's swing timer stays hidden in CineMode: its shell's alpha, ours and its own",
+	needs = "EllesmereUI Resource Bars with Enable Swing Timer on, and a target dummy or an enemy to melee",
+	cineMode = true, -- (the test is about CineMode: on for the run, as it was after)
+	files = { "Support/EllesmereUI.lua", "Frames.lua" },
+	putBack = function(extra)
+		if extra.cineTurnedOn == true and ns.lastCinematic and _G.Cinematic_ToggleCineMode then
+			pcall(_G.Cinematic_ToggleCineMode)
+			return "CineMode off again, as it was"
+		end
+		return "CineMode as it was"
+	end,
+	finish = function() run = nil end,
+	steps = {
+		{ key = "still", title = "out of a fight, CineMode on", run = function(r)
+			if not ns.lastCinematic and _G.Cinematic_ToggleCineMode then
+				r:Keep("cineTurnedOn", true)
+				pcall(_G.Cinematic_ToggleCineMode)
+			end
+			r:Prompt("Get ready: hands off, stand still out of a fight.", nil, WAIT, nil, true)
+			r:Sleep(WAIT)
+			Timed(r, "still", "Stand STILL, OUT OF A FIGHT. CineMode ON. Don't touch anything: hands off.", true)
+		end },
+		{ key = "fight", title = "auto-attacking", run = function(r)
+			Timed(r, "fight", "ATTACK an enemy or a target dummy and keep auto-attacking (melee).")
+		end },
+		{ key = "after", title = "out of the fight again; verdicts", run = function(r)
+			Timed(r, "after", "STOP attacking and LEAVE the fight. Then stand still.")
+			if not run then return end
+			-- (The last reasons come half a second on: the verdicts after them.)
+			r:Sleep(0.6)
+			local seen = run.seen
+			local fight = seen.fight
+			-- (Shown too: its alpha alone passed with the frame never shown, 2026-11-16.)
+			local drawn = fight and Over(fight.effective, 0.5)
+			if fight and fight.visible ~= "true" then drawn = false end
+			Verdict(r, "swing bar drawn in the fight", drawn,
+				fight and ("visible %s, effective alpha %s"):format(fight.visible, Num(fight.effective)) or "no fight step")
+			-- (nil: it never hid it, so it shows at full.)
+			local restore = seen.after and seen.after.restore
+			Verdict(r, "EllesmereUI keeps a full alpha to put back", restore == nil or Over(restore, 0.9),
+				"restore " .. Num(restore))
+			local entry = run.entry
+			Verdict(r, "our base alpha full (what it set itself)", entry and Over(entry.baseAlpha, 0.9),
+				entry and ("base " .. Num(entry.baseAlpha)) or "no entry")
+		end },
+	},
+})

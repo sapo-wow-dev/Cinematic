@@ -17,8 +17,17 @@ Check(log[#log] and log[#log]:find("login: watching", 1, true) ~= nil, "its log 
 ns.PreviewTrace("sticky hold", nil, "test")
 Check(log[#log] and log[#log]:find("sticky hold (test)", 1, true) ~= nil, "a preview move is logged")
 
-ns.PreviewWatch("off")
+-- (A kit test since 2026-11-29: /cine debug previewwatch off, through the kit.)
+Check(ns.PreviewWatch == nil and ns.TestKit.Has("previewwatch") ~= nil, "a kit test, the old command gone")
+ns.TestKitRun("previewwatch off")
 Check(ns.PreviewTrace == nil and db.previewWatchOn == false, "off stops it and is kept")
+local kitLog = db.previewWatchTestLog or {}
+local done
+for _, line in ipairs(kitLog) do if line:find("DONE: 1 pass, 0 fail", 1, true) then done = line end end
+Check(done ~= nil, "the kit run says DONE, 1 pass (" .. tostring(done) .. ")")
+ns.TestKitRun("previewwatch")
+Check(ns.PreviewTrace ~= nil and db.previewWatchOn == true, "on again through the kit")
+ns.TestKitRun("previewwatch off")
 
 -- (A login with it turned off: the saved setting as the game hands it back.)
 local ns2 = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function()

@@ -1,11 +1,12 @@
 -- /cine debug namestest [steps]: one run on a player's report (2026-11-14):
 -- with Cinematic on, even on Blank Slate, names over heads show only near
 -- them, with a band further out where units have no name at all. Stand in a
--- busy city with players near and far on screen; each timed step in the big
--- test box (Frames.lua's ns.PadTestBox) takes a screenshot 3 seconds in, and
--- the log gets every name and plate setting (yours, the game's default,
--- saved by us, which of our sets holds it) and each plate up now (kind,
--- distance, plate and name shown/alpha).
+-- busy city with players near and far on screen. A kit test
+-- (Dev/TestKit.lua), hands off, CineMode left as you have it: each timed
+-- step takes a screenshot 4 seconds in, and the log gets every name and
+-- plate setting (yours, the game's default, saved by us, which of our sets
+-- holds it) and each plate up now (kind, distance, plate and name
+-- shown/alpha).
 --   1 as is:       Cinematic running as it is now, friendly names kept up
 --                  (ns.namesTestKeepFriends, steps 1 and 2: the player's
 --                  setup; the Cinema profile hides them, so the first run,
@@ -24,7 +25,8 @@
 -- Each plate's line has its own alpha, sight and our text (2nd report,
 -- Ironforge 2026-11-14: near names ours, far ones the game's, a band of
 -- none between, 9 friendly plates up showing only names). 4 and 5 show the game's own rule: a unit with a plate loses its name over
--- its head. The settings are put back after each. Into its own saved list,
+-- its head. The settings are put back after each (and at the next login
+-- after a /reload mid-run: the kit's putBack). Into its own saved list,
 -- CinematicDB.namesTestLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
@@ -43,21 +45,17 @@ local FALLBACK = { "UnitNameOwn", "UnitNameNPC", "UnitNameHostleNPC", "UnitNameI
 	"nameplateShowOffscreen", "nameplateOccludedAlphaMult" }
 
 local STEPS = {
-	{ key = "as is", say = "%d/%d: AS IS, friendly names kept. Don't move. Screenshot in %d sec." },
-	{ key = "no sight", say = "%d/%d: Cinematic's SIGHT CHECK OFF for this step. Don't move. Screenshot in %d sec." },
-	{ key = "paused", say = "%d/%d: Cinematic PAUSED (a red chat line says so, it starts again after). " ..
-		"Don't move. Screenshot in %d sec." },
-	{ key = "plates off", say = "%d/%d: Friendly NAMEPLATES OFF for this step. Don't move. Screenshot in %d sec." },
-	{ key = "plates on", say = "%d/%d: Friendly NAMEPLATES ON for this step. Don't move. Screenshot in %d sec." },
+	{ key = "as is", say = "AS IS, friendly names kept. Don't move: hands off." },
+	{ key = "no sight", say = "Cinematic's SIGHT CHECK OFF for this step. Don't move: hands off." },
+	{ key = "paused", say = "Cinematic PAUSED (a red chat line says so, it starts again after). Don't move: hands off." },
+	{ key = "plates off", say = "Friendly NAMEPLATES OFF for this step. Don't move: hands off." },
+	{ key = "plates on", say = "Friendly NAMEPLATES ON for this step. Don't move: hands off." },
 }
 
-local run -- { at, steps, step, undo, notes }
+local run -- the kit's run going now
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.namesTestLog
-	if log then
-		log[#log + 1] = ("%.1f %s"):format(run and GetTime() - run.at or 0, text)
-	end
+	if run then run:Log(text) end
 end
 
 local function Plain(value)
@@ -72,13 +70,6 @@ local function Call(f, ...)
 	local ok, a, b = pcall(f, ...)
 	if ok then return a, b end
 	return nil
-end
-
--- Our own function calling Screenshot (handed to a timer it's refused).
-local function Shot(what)
-	ns.PadTestBoxHide()
-	local ok, err = pcall(function() Screenshot() end)
-	return ok and ("screenshot %s at %s"):format(what, date("%m%d%y_%H%M%S")) or ("screenshot failed: " .. tostring(err))
 end
 
 local function CVarNames()
@@ -201,12 +192,14 @@ local function LogPlates()
 end
 
 -- Sets settings for a step; returns how to put them back.
+-- (Kept in the kit's undo too: a /reload mid-step gets them back at login.)
 local function SetCVars(names, value)
 	local old = {}
 	for _, name in ipairs(names) do
 		local now = GetCVar(name)
 		if now ~= nil then
 			old[name] = now
+			run:Keep("cvar:" .. name, now)
 			if not pcall(SetCVar, name, value) then Say("  couldn't set " .. name) end
 		end
 	end
@@ -221,7 +214,7 @@ end
 local function Pause(why)
 	if ns.Suspend and not (ns.IsSuspended and ns.IsSuspended()) then
 		ns.Suspend(why)
-		run.paused = true
+		run:Keep("paused", true)
 	end
 end
 local APPLY = {
@@ -244,103 +237,85 @@ local APPLY = {
 	end,
 }
 
-local function Undo()
-	if run and run.undo then
-		local ok, err = pcall(run.undo)
-		Say("  put back" .. (ok and "" or (": " .. tostring(err))))
-		run.undo = nil
-	end
-end
-
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	Undo()
-	if run.paused and ns.Resume then
-		ns.Resume()
-		Say("  Cinematic started again")
-	end
-	for _, index in ipairs(run.steps) do
-		local note = run.notes[index] or {}
-		local line = ("%d %s: %s"):format(index, STEPS[index].key, note.shot and
-			("%d of %d plates with a name showing; %s"):format(note.named or 0, note.total or 0, note.shot) or "not run")
-		Say("verdict " .. line)
-	end
-	LogCVars("settings after")
-	run = nil
-	ns.PadTestBox(done and "Names test done." or "Names test stopped.",
-		"/reload, then say \"check log\" (the screenshots tell me the rest)", 1, 0.82, 0)
-	C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Tick()
-	local now = GetTime() - run.at
-	if now < SETUP then
-		ns.PadTestBox("Stand in a BUSY CITY, zoomed out, looking down a street with players and NPCs both NEAR and " ..
-			"FAR (60+ yards). Out of combat. Then don't move or turn till the end.",
-			("Starts in %d"):format(math.ceil(SETUP - now)), 1, 0.82, 0)
-		return
-	end
-	local index = math.floor((now - SETUP) / STEP) + 1
-	if index > #run.steps then
-		Finish(true)
-		return
-	end
-	local number = run.steps[index]
+-- One timed step: its change, a shot 4 s in with what's on screen logged,
+-- the rest of its time, then its change put back. (In a fight the game won't
+-- change plate settings: SKIP.)
+local function Step(number)
 	local step = STEPS[number]
-	local into = now - SETUP - (index - 1) * STEP
-	if index ~= run.step then
-		Undo()
-		run.step = index
-		run.notes[number] = {}
-		Say(("--- step %d: %s ---"):format(number, step.key))
+	return function(r)
+		run = r
+		if InCombatLockdown() then return r:Skip("in a fight: plate settings can't change") end
 		local ok, undo = pcall(APPLY[step.key])
-		if not ok then Say("  error: " .. tostring(undo)) else run.undo = undo end
-	end
-	local note = run.notes[number]
-	if into < SHOT then
-		ns.PadTestBox(step.say:format(index, #run.steps, math.ceil(SHOT - into)), "GET READY: don't move", 1, 0.82, 0)
-	elseif not note.shot then
-		note.shot = Shot(("step %d %s"):format(number, step.key))
-		Say("  " .. note.shot)
+		if not ok then Say("error: " .. tostring(undo)) end
+		r:Sleep(SHOT)
+		r:Shot(("step %d %s"):format(number, step.key))
 		LogState()
 		LogCVars("settings now")
-		note.named, note.total = LogPlates()
-	else
-		ns.PadTestBox(step.say:format(index, #run.steps, 0), ("RECORDED. Next in %d"):format(math.ceil(STEP - into)),
-			0.3, 1, 0.3)
+		local named, total = LogPlates()
+		r:Log(("recorded: %d of %d plates with a name showing"):format(named or 0, total or 0))
+		r:Sleep(math.max(0, STEP - SHOT - 2.7)) -- (the shot's own pauses counted)
+		if ok and undo then
+			local fine, err = pcall(undo)
+			Say("put back" .. (fine and "" or (": " .. tostring(err))))
+		end
 	end
 end
 
--- Typed again while running: stops.
-function ns.NamesTest(args)
-	if run then
-		Finish(false)
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("names test: out of combat please (plate settings can't change in a fight).")
-		return
-	end
-	local steps = {}
-	for number in (args or ""):gmatch("%d+") do
-		number = tonumber(number)
-		if STEPS[number] then steps[#steps + 1] = number end
-	end
-	if #steps == 0 then
-		for i = 1, #STEPS do steps[i] = i end
-	end
-	CinematicDB.namesTestLog = {}
-	run = { at = GetTime(), steps = steps, step = -1, notes = {} }
-	Say(("start: %s (game %s), Cinematic %s, steps %s"):format(ns.isRetail and "retail" or "not retail",
-		tostring((select(4, GetBuildInfo()))), tostring(C_AddOns and C_AddOns.GetAddOnMetadata and Call(C_AddOns.GetAddOnMetadata, "Cinematic", "Version")), table.concat(steps, " ")))
-	LogState()
-	LogCVars("settings at start")
-	run.ticker = C_Timer.NewTicker(0.5, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
+-- The test's flags off, the friendly plate settings as they were, and
+-- Cinematic started again (a run cut off too, at the next login).
+local function PutBack(extra)
+	local said = {}
+	ns.namesTestKeepFriends, ns.namesTestNoSight = nil, nil
+	for key, was in pairs(extra) do
+		local name = type(key) == "string" and key:match("^cvar:(.+)$")
+		if name and GetCVar(name) ~= was then
+			pcall(SetCVar, name, was)
+			said[#said + 1] = name .. "=" .. tostring(was)
 		end
-	end)
-	ns.Print(("names test: %d sec, follow the box (type it again to stop)"):format(SETUP + #steps * STEP))
+	end
+	if extra.paused == true and ns.Resume and ns.IsSuspended and ns.IsSuspended() then
+		ns.Resume()
+		said[#said + 1] = "Cinematic started again"
+	end
+	if run then LogCVars("settings after") end
+	run = nil
+	return #said > 0 and table.concat(said, ", ") or "flags off"
 end
+
+ns.TestKit.Define({
+	name = "namestest",
+	key = "namesTest",
+	title = "Names over heads",
+	about = "names over heads missing far off: as is, no sight check, Cinematic paused, friendly plates off and on",
+	needs = "A busy city, zoomed out, looking down a street with players and NPCs near and far (60+ yards), out of a fight",
+	cineMode = true, -- (as is: CineMode left as you have it)
+	cvars = FRIEND_PLATES,
+	files = { "Plates/PlateParts.lua", "Effects.lua" },
+	context = function()
+		return "Cinematic " .. tostring(C_AddOns and C_AddOns.GetAddOnMetadata
+			and Call(C_AddOns.GetAddOnMetadata, "Cinematic", "Version"))
+	end,
+	setup = function(r)
+		run = r
+		LogState()
+		LogCVars("settings at start")
+		if InCombatLockdown() then return end
+		r:Prompt("Hands off from now on: don't move or turn till the end (in a BUSY CITY, zoomed out, looking down a"
+			.. " street with players and NPCs both NEAR and FAR, 60+ yards).", ("Starts in %d s"):format(SETUP), SETUP,
+			nil, true)
+		r:Sleep(SETUP)
+	end,
+	putBack = PutBack,
+	-- (Each step's say is STEPS' words, on the box as it starts.)
+	steps = {
+		{ key = "as-is", title = "as is, friendly names kept", say = STEPS[1].say, seconds = STEP, handsOff = true,
+			run = Step(1) },
+		{ key = "no-sight", title = "Cinematic's sight check off", say = STEPS[2].say, seconds = STEP, handsOff = true,
+			run = Step(2) },
+		{ key = "paused", title = "Cinematic paused", say = STEPS[3].say, seconds = STEP, handsOff = true, run = Step(3) },
+		{ key = "plates-off", title = "friendly nameplates off", say = STEPS[4].say, seconds = STEP, handsOff = true,
+			run = Step(4) },
+		{ key = "plates-on", title = "friendly nameplates on", say = STEPS[5].say, seconds = STEP, handsOff = true,
+			run = Step(5) },
+	},
+})

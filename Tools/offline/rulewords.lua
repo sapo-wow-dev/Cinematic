@@ -1,12 +1,14 @@
 -- Rule words test (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/rulewords.lua < /dev/null
--- /cine debug rulewords (Dev/RuleWordsTest.lua, dev copy) on a stand-in game
--- (Forever, then retail): the whole run played through, the game's answers
--- and our movement follow set by hand, a stand-in rule editor with its dots.
--- Checks the Minimap row's rule is set and put back, Part A's fades timed,
--- the editor's Travel line read, each word's step passed with its dots,
--- skip, the Gliding button per client, stop by typing it again. PASS or FAIL
--- per check.
+-- /cine debug rulewords (Dev/RuleWordsTest.lua, a kit test, dev copy) on a
+-- stand-in game (Forever, then retail), through the kit (ns.TestKitRun, as
+-- Slash.lua's debug fallback does): the whole run played through, the game's
+-- answers and our movement follow set by hand, a stand-in rule editor with
+-- its dots. Checks the Minimap row's rule is set and put back, Part A's fades
+-- timed, the editor's Travel line read, each word's step passed with its
+-- dots, the kit's Skip step, the Gliding button per client, stop by typing
+-- it again, a run cut off put back at the next login, the short runs. PASS
+-- or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 212 431
 local SECRET = setmetatable({}, { __tostring = function() return "secret" end })
 local fails = 0
@@ -169,16 +171,11 @@ local function RunClient(client)
 		settings = false
 		editor:Hide()
 	end
-	Check("the command is on ns", type(ns.RuleWordsTest) == "function")
-	local realTest, called = ns.RuleWordsTest, nil
-	ns.RuleWordsTest = function(arg) called = arg or "run" end
-	ns.HandleSlash("debug rulewords")
-	Check("/cine debug rulewords starts it", called == "run")
-	ns.HandleSlash("debug rulewords skip")
-	Check("/cine debug rulewords skip passes skip", called == "skip")
-	ns.RuleWordsTest = realTest
+	Check("a kit test, the old command gone", ns.TestKit.Has("rulewords") ~= nil and ns.RuleWordsTest == nil)
+	local function Start(words) ns.TestKitRun("rulewords" .. (words and (" " .. words) or "")) end
+	local function Skip() ns.TestKit.Running():SkipStep() end -- (the kit's Skip step button)
 
-	ns.RuleWordsTest()
+	Start()
 	Check("start logged", Has("start: " .. (client == "retail" and "retail" or "Forever")) ~= nil, Log()[1])
 	Check("rule set on the Minimap row", db.frameRules.minimap == "not combat and not autorun")
 	Check("CineMode on for Part A", cine == true)
@@ -291,9 +288,9 @@ local function RunClient(client)
 	Word("inn", function() g.resting = true Resting() end, function() g.resting = false Resting() end, "resting")
 	-- Stealth: skipped.
 	Check("stealth step", Wait("Stealth"))
-	ns.HandleSlash("debug rulewords skip")
+	Skip()
 	Advance(0.2)
-	Check("skip: not tested", Has("RESULT stealthed: not tested (skipped)") ~= nil, Has("RESULT stealthed"))
+	Check("skip: not tested", Has("SKIP stealthed: skipped by you") ~= nil, Has("SKIP"))
 	Word("/sit", function() sitting = true end, function() sitting = false end, "sit-emote")
 	Word("sit key", function() sitting = true end, function() sitting = false end, "sit-key")
 	Word("vendor", function() Merchant(true) end, function() Merchant(false) end, "npc-vendor")
@@ -323,17 +320,17 @@ local function RunClient(client)
 
 	-- Typed again mid-run: stops, rule put back.
 	db.frameRules.minimap = "combat"
-	ns.RuleWordsTest()
+	Start()
 	Advance(0.5)
-	ns.RuleWordsTest()
+	Start()
 	Check("stop: rule put back", db.frameRules.minimap == "combat", db.frameRules.minimap)
-	Check("stop: logged", Has("stopped early") ~= nil)
+	Check("stop: logged", Has("STOPPED: ") ~= nil)
 	Check("stop: box", box:find("stopped", 1, true) ~= nil, box)
 	db.frameRules.minimap = nil
 	Advance(31)
 
 	-- Short run: the minimap case only (5 steps, no city, no editor).
-	ns.HandleSlash("debug rulewords minimap")
+	Start("minimap")
 	Check("minimap run: 5 steps", Has("run: minimap, 5 steps") ~= nil, Has("run:"))
 	Wait("Stand still")
 	Advance(4.5)
@@ -358,34 +355,25 @@ local function RunClient(client)
 	Check("minimap run: settings put back", db.minimapKeepOpen == true and db.frameRules.minimap == nil)
 	Advance(31)
 
-	-- A run cut off by a /reload: no Finish; the next login puts it back.
+	-- A run cut off by a /reload: no end; the next login puts it back (the kit's).
 	db.minimapKeepOpen, db.minimapRevealAreas, db.minimapQuestie = true, true, nil
 	db.frameRules.minimap = nil
-	ns.RuleWordsTest("minimap")
+	Start("minimap")
 	Check("undo saved at the start", CinematicDB.ruleWordsUndo ~= nil and db.minimapKeepOpen == false)
+	ns.TestKit.Running().stopped = true -- (the reload: nothing more runs)
 	local print0 = ns.Print
 	ns.Print = function() end
-	ns.RuleWordsAtLogin() -- (the login after the /reload: PLAYER_ENTERING_WORLD's)
+	ns.TestKit.ResetLogin()
+	wow.Fire("PLAYER_ENTERING_WORLD") -- (the login after the /reload)
+	for i = #timers, 1, -1 do timers[i] = nil end -- (the login's own timers: other code the stand-in can't run)
 	ns.Print = print0
 	Check("login puts a cut-off run back", db.minimapKeepOpen == true and db.minimapRevealAreas == true
 		and db.minimapQuestie == nil and db.frameRules.minimap == nil and CinematicDB.ruleWordsUndo == nil)
 	Check("login logs it", Has("login: the run was cut off") ~= nil)
-	ns.RuleWordsTest() -- (stops the stand-in's still running run: nothing left to put back)
-	Check("stopping after: nothing to put back", Has("nothing to put back") ~= nil)
 	Advance(31)
 
-	-- restore: the 07:47 values.
-	db.minimapKeepOpen, db.minimapRevealIcons, db.minimapRevealOnPing = false, false, false
-	db.frameRules.minimap = "not combat and not autorun"
-	ns.HandleSlash("debug rulewords restore")
-	Check("restore: 07:47 values", db.minimapKeepOpen == true and db.minimapRevealIcons == true
-		and db.minimapRevealOnPing == nil and db.frameRules.minimap == nil)
-
-	-- Short run: the glide (retail only).
-	local printed
-	ns.Print = function(text) printed = text end
-	ns.HandleSlash("debug rulewords glide")
-	ns.Print = print0
+	-- Short run: the glide (retail only; on Forever its one step says why not).
+	Start("glide")
 	if client == "retail" then
 		Check("glide run: 2 steps", Has("run: glide, 2 steps") ~= nil, Has("run:"))
 		Advance(0.3)
@@ -401,7 +389,9 @@ local function RunClient(client)
 		Check("glide run: gliding PASS", Has("RESULT gliding: PASS") ~= nil, Has("RESULT gliding:"))
 		Check("glide run: DONE", box:find("DONE", 1, true) ~= nil, (box:match("^[^/]*")))
 	else
-		Check("glide run: refused on Forever", printed and printed:find("retail", 1, true) ~= nil, printed)
+		Advance(2)
+		Check("glide run: refused on Forever", Has("SKIP still: the glide run is for retail") ~= nil, Has("SKIP"))
+		Check("glide run: DONE on Forever", Has("DONE: ") ~= nil)
 	end
 end
 

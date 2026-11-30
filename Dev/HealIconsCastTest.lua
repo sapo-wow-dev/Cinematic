@@ -6,16 +6,19 @@
 -- only thing it asks is that you stand near some. CineMode ON for the run
 -- (2026-11-20: outside it Forever built no friendly player plates even with
 -- every plate setting on; CineMode holds them for Heal Vision, proven).
--- For the run (all put back after, a /reload too): Heal Vision's plates on
--- Nameplates, Other players never shown by health (every stranger's plate
--- should be gone), friendly class icons Always, friendly players' plates on
--- with their bars (cast bars live on full plates only).
---   1 icons     every held stranger plate: its class and role icon frames,
+-- For the run (all put back after, a /reload too: the kit's undo): Heal
+-- Vision's plates on Nameplates, Other players never shown by health (every
+-- stranger's plate should be gone), friendly class icons Always, friendly
+-- players' plates on with their bars (cast bars live on full plates only).
+-- A kit test (Dev/TestKit.lua), each step settled SETTLE s first (in a
+-- fight: it waits):
+--   1 setup     CineMode on, Heal Vision's plates applied
+--   2 icons     every held stranger plate: its class and role icon frames,
 --               shown or not, their frame and picture alphas. Any icon up
 --               on a plate that should be gone: FAIL. Screenshot.
---   2 everything every picture and text on those plates: any still showing,
+--   3 everything every picture and text on those plates: any still showing,
 --               by name (the catch-all, after the icons slipped through).
---   3 cast      one held stranger plate: which frames are its cast bar part
+--   4 cast      one held stranger plate: which frames are its cast bar part
 --               (the container or the bar), then the game's own interrupt
 --               played on its cast bar (CastingBarMixin's), Heal Vision told
 --               as the game would. Every frame for 3 s: the bar's shown,
@@ -28,14 +31,12 @@ local SETTLE = 2
 local WATCH = 3 -- seconds the cast bar is watched
 local MAX_PLATES = 6
 
-local run
+local run -- { r, at, watch } while a run goes
 local function Say(text)
-	local log = CinematicDB and CinematicDB.hvIconsLog
-	if log then log[#log + 1] = ("%.2f %s"):format(run and GetTime() - run.at or 0, text) end
+	if run then run.r:Log(("%.2f %s"):format(GetTime() - run.at, text)) end
 end
 local function Check(what, ok, detail)
-	if ok then run.pass = run.pass + 1 else run.fail = run.fail + 1 end
-	Say(("  %s %s: %s"):format(ok and "PASS" or "FAIL", what, detail))
+	if run then run.r:Verdict(ok, ("%s: %s"):format(what, detail)) end
 end
 local function Secret(value) return issecretvalue and issecretvalue(value) end
 local function Plain(value) if Secret(value) then return nil end return value end
@@ -57,35 +58,34 @@ local function Cine() return ns.lastCinematic and true or false end
 local function SetCine(want)
 	if Cine() ~= want and _G.Cinematic_ToggleCineMode then pcall(_G.Cinematic_ToggleCineMode) end
 end
+-- A shot at its moment (the cast watch's: from the meter, not a step).
 local function Screenshot(what)
-	ns.PadTestBoxHide()
 	local ok = pcall(function() _G.Screenshot() end)
 	Say(("  screenshot %s at %s%s"):format(what, date("%m%d%y_%H%M%S"), ok and "" or " (failed)"))
 end
 
--- The run's settings: [key] = value, and the game settings: [cvar] = value.
+-- The run's settings: [key] = value (the kit's undo puts them back).
 local SETTINGS = { [ns.HEAL_VISION_TABS.PLATES] = true, healVisionPlatesShow = "plates", healVisionPlateOthersBelow = 0,
 	plateIconAlwaysClassFriendly = true }
+local SETTING_KEYS = {}
+for key in pairs(SETTINGS) do SETTING_KEYS[#SETTING_KEYS + 1] = key end
+table.sort(SETTING_KEYS)
 -- (No game settings of its own: CineMode holds the plates. Outside it, every
 -- friendly plate setting on still gave none on Forever, 2026-11-20.)
 
-local function PutBack()
-	local saved = CinematicDB and CinematicDB.hvIconsRestore
-	if not (saved and ns.db) or InCombatLockdown() then return end
-	for key, value in pairs(saved.settings or {}) do ns.db[key] = value end
-	if saved.hasRule and type(ns.db.frameRules) == "table" then ns.db.frameRules.healVision = saved.rule end
-	for cvar, value in pairs(saved.cvars or {}) do pcall(SetCVar, cvar, value) end
-	CinematicDB.hvIconsRestore = nil
+-- Heal Vision's rule back (the settings: the kit's, before this), CineMode
+-- off if the run turned it on (back on if it was: the kit's).
+local function PutBack(extra)
+	if ns.db and type(ns.db.frameRules) == "table" and extra.rule ~= nil then
+		ns.db.frameRules.healVision = extra.rule ~= "<nil>" and extra.rule or nil
+	end
 	if ns.ApplyHealVisionPlates then ns.ApplyHealVisionPlates() end
-	-- (CineMode as it was before the run.)
-	C_Timer.After(0.5, function() SetCine(saved.cine and true or false) end)
+	if extra.cineTurnedOn == true and Cine() then
+		C_Timer.After(0.5, function() SetCine(false) end)
+		return "Heal Vision's rule put back, CineMode off again"
+	end
+	return "Heal Vision's rule put back"
 end
-local restorer = CreateFrame("Frame")
-restorer:RegisterEvent("PLAYER_LOGIN")
-restorer:SetScript("OnEvent", function(self)
-	self:UnregisterAllEvents()
-	C_Timer.After(2, PutBack)
-end)
 
 local function Plates()
 	return C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}
@@ -142,7 +142,7 @@ end
 local STEPS = {}
 -- (Friendly players' plates on, once CineMode is fully off: its letting go
 -- puts your own settings back, over ours if they came first.)
-STEPS[#STEPS + 1] = { key = "setup", ask = "Setting up: turning CineMode on.",
+STEPS[#STEPS + 1] = { key = "setup", wait = "Setting up: turning CineMode on, hands off.",
 	ready = function() return Cine() end,
 	checks = function()
 		-- (CineMode holds friendly plates and their bars for Heal Vision itself.)
@@ -329,103 +329,95 @@ ns.SetOnUpdate(meter, function()
 			and (Secret(boxAlpha) or (Plain(boxAlpha) or 1) <= 0.05),
 			("container %s, alpha %s; the bar was forced on at full for %d s (the screenshots show it unseen)"):format(
 				container and Name(container) or "none", Show(boxAlpha), WATCH))
-		run.index, run.phase = run.index + 1, "start"
 	end
 end)
 
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	meter:Hide()
-	Say(("done: %d PASS, %d FAIL%s"):format(run.pass, run.fail, done and "" or " (stopped early)"))
-	run = nil
-	PutBack()
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped. /reload, then say \"check log\".",
-		"", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Tick()
-	if run.watch then return end
-	local step = STEPS[run.index]
-	if not step then
-		Finish(true)
-		return
-	end
-	if InCombatLockdown() then
-		ns.PadTestBox(("%d/%d: leave the fight first"):format(run.index, #STEPS), "WAITING FOR YOU", 1, 0.82, 0)
-		return
-	end
-	if run.phase == "start" then
-		Say(("--- step %d: %s ---"):format(run.index, step.key))
-		run.phase, run.phaseAt = "wait", GetTime()
-		return
-	end
-	if run.phase == "wait" then
-		if step.ready() then
-			run.phase, run.phaseAt = "settle", GetTime()
-		else
-			ns.PadTestBox(("%d/%d: %s"):format(run.index, #STEPS, step.ask or "HANDS OFF"), "WAITING FOR YOU: " .. Missing(),
-				1, 0.82, 0)
-			-- (In the log too, every 5 s: what it's waiting on.)
-			if GetTime() - (run.saidWait or 0) >= 5 then
-				run.saidWait = GetTime()
-				Say("  waiting: " .. Missing())
+-- One step as a kit step: a wait till ready (hands off: the test's own
+-- doing; in a fight, paused till it ends), SETTLE s settled, its checks,
+-- and the cast bar's watch till it ends.
+local function RunStep(step)
+	return function(r)
+		if not run then return r:Skip(r.cant or "not set up") end
+		local function Ready() return not InCombatLockdown() and step.ready() end
+		while true do
+			if not Ready() then
+				local text = InCombatLockdown() and "Paused till the fight ends." or step.wait
+					or "Waiting for Heal Vision's plates: hands off."
+				local said = 0
+				r:WaitFor(text, { handsOff = true, check = function()
+					-- (In the log too, every 5 s: what it's waiting on.)
+					if GetTime() - said >= 5 then
+						said = GetTime()
+						Say("  waiting: " .. Missing())
+					end
+					return Ready()
+				end })
 			end
-		end
-		return
-	end
-	if run.phase == "settle" then
-		if GetTime() - run.phaseAt < SETTLE then
-			ns.PadTestBox(("%d/%d: HANDS OFF"):format(run.index, #STEPS), "checking", 0.3, 1, 0.3)
-			return
+			r:Sleep(SETTLE)
+			if Ready() then break end
 		end
 		local ok, err = pcall(step.checks)
 		if not ok then Say("  error in checks: " .. tostring(err)) end
 		if step.watch and run.watch then
-			ns.PadTestBoxHide()
 			meter:Show()
-		else
-			run.index, run.phase = run.index + 1, "start"
+			r:WaitFor(nil, { handsOff = true, seconds = WATCH, check = function() return not (run and run.watch) end })
 		end
 	end
 end
 
-function ns.HealIconsCastTest()
-	if run then
-		Finish(false)
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("heal vision icons test: not in a fight")
-		return
-	end
-	CinematicDB.hvIconsLog = {}
-	local saved = { settings = {}, cvars = {}, cine = Cine() }
-	for key, value in pairs(SETTINGS) do
-		saved.settings[key] = ns.db[key]
-		ns.db[key] = value
-	end
-	-- (Heal Vision's rule "not dead" for the run, not "not city and not dead":
-	-- the test runs in a city too, where crowds are.)
-	if type(ns.db.frameRules) == "table" then
-		saved.hasRule, saved.rule = true, ns.db.frameRules.healVision
-		ns.db.frameRules.healVision = "not dead"
-	end
-	SetCine(true)
-	CinematicDB.hvIconsRestore = saved
-	if ns.ApplyHealVisionPlates then ns.ApplyHealVisionPlates() end
-	run = { at = GetTime(), index = 1, phase = "start", pass = 0, fail = 0 }
-	Say(("start: %s (game %s), Cinematic %s, CineMode was %s; Heal Vision page %s, here %s, place %s; Icons page %s, "
-		.. "Plate Cast Style %s"):format(ns.isRetail and "retail" or "classic", tostring((select(4, GetBuildInfo()))),
-		ns.Version and ns.Version() or "?", tostring(saved.cine), tostring(ns.Setting("handleHealVision")),
-		tostring(ns.HealVisionPlatesOn and ns.HealVisionPlatesOn()), tostring(ns.PlateSuffix and ns.PlateSuffix() or "open world"),
-		tostring(ns.Setting("handlePlateIcons")), tostring(ns.StyleOn and ns.StyleOn("plateCastStyle"))))
-	run.ticker = C_Timer.NewTicker(0.25, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
+
+ns.TestKit.Define({
+	name = "hvicons",
+	key = "hvIcons",
+	title = "Heal Vision icons and cast bar",
+	about = "Heal Vision's hidden stranger plates: no class or role icon, nothing showing, no Interrupted cast bar",
+	needs = "Near other players (not in your group), out of a fight; a city is fine",
+	cineMode = true, -- (CineMode holds the friendly plates: on for the run)
+	settings = SETTING_KEYS,
+	files = { "Visions/HealVisionFrames.lua", "Plates/PlateParts.lua" },
+	setup = function(r)
+		if InCombatLockdown() then
+			r.cant = "in a fight: start it out of one"
+			return
 		end
-	end)
-	ns.Print("heal vision icons test: follow the box (type it again to stop)")
-end
+		local cineWas = Cine()
+		for _, key in ipairs(SETTING_KEYS) do r:Set(key, SETTINGS[key]) end
+		-- (Heal Vision's rule "not dead" for the run, not "not city and not dead":
+		-- the test runs in a city too, where crowds are.)
+		if type(ns.db.frameRules) == "table" then
+			r:Keep("rule", ns.db.frameRules.healVision)
+			ns.db.frameRules.healVision = "not dead"
+		end
+		if ns.ApplyHealVisionPlates then ns.ApplyHealVisionPlates() end
+		-- (CineMode on for every step, a run of one step too.)
+		if not cineWas then
+			r:Keep("cineTurnedOn", true)
+			SetCine(true)
+		end
+		run = { r = r, at = GetTime() }
+		Say(("start: %s (game %s), Cinematic %s, CineMode was %s; Heal Vision page %s, here %s, place %s; Icons page %s, "
+			.. "Plate Cast Style %s"):format(ns.isRetail and "retail" or "classic", tostring((select(4, GetBuildInfo()))),
+			ns.Version and ns.Version() or "?", tostring(cineWas), tostring(ns.Setting("handleHealVision")),
+			tostring(ns.HealVisionPlatesOn and ns.HealVisionPlatesOn()), tostring(ns.PlateSuffix and ns.PlateSuffix() or "open world"),
+			tostring(ns.Setting("handlePlateIcons")), tostring(ns.StyleOn and ns.StyleOn("plateCastStyle"))))
+	end,
+	finish = function()
+		meter:Hide()
+		local w = run and run.watch
+		if w then pcall(function() w.bar.casting, w.bar.channeling = nil, nil w.bar:Hide() end) end
+		run = nil
+	end,
+	putBack = PutBack,
+	steps = {
+		{ key = "setup", title = "CineMode on, Heal Vision's plates applied", handsOff = true, run = RunStep(STEPS[1]) },
+		{ key = "icons", title = "class and role icons on hidden plates", run = function(r)
+			-- (Your turn first: other players near.)
+			if run and not STEPS[2].ready() then
+				r:WaitFor(STEPS[2].ask, { check = function() return STEPS[2].ready() end })
+			end
+			RunStep(STEPS[2])(r)
+		end },
+		{ key = "everything", title = "anything still showing on hidden plates", handsOff = true, run = RunStep(STEPS[3]) },
+		{ key = "cast", title = "an Interrupted cast bar on a hidden plate", handsOff = true, run = RunStep(STEPS[4]) },
+	},
+})

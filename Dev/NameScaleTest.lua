@@ -1,28 +1,37 @@
--- /cine debug namescale: one run to calibrate the size of names over heads
--- on WoW Forever (2026-11-20). Its plates don't scale, so ours are sized by
--- the camera's zoom plus a fixed guess at the unit's distance (PlateParts'
+-- /cine debug namescale: calibrates the size of names over heads on WoW
+-- Forever (2026-11-20). Its plates don't scale, so ours are sized by the
+-- camera's zoom plus a fixed guess at the unit's distance (PlateParts'
 -- Look, UNIT_YARDS): walking up to an NPC, the game's own name grows and
--- ours may not. The run walks the same path twice, in the big test box
--- (Frames.lua's ns.PadTestBox):
---   setup   target a friendly NPC ~40 yards straight ahead, zoom set;
---   far     hands off: ours shot, Cinematic paused, the game's shot, back
---           on (the same spot and camera: the fairest pair; run 3 found
---           run 2's heights wrong, its walks' camera differed);
---   1 game  ("full" only) Cinematic paused: walk up to the NPC and stop;
---   back    ("full" only) walk back to the start spot;
---   2 ours  Cinematic running: the walk;
---   near    hands off by the NPC: Cinematic paused, the game's shot (ours:
---           the walk's last), back on;
---   ui      ("full" only, proven run 3: the game's names stay the same at
---           any UI scale, ours too with the fix) standing there, hands off: the other UI scale (1 or 0.64),
---           ours shot, Cinematic paused, the game's shot, the UI scale
---           back, the game's shot (PlateParts keeps ours the same on
---           screen at any UI scale: right only if the game's don't move).
---   cam     ("full" only, proven run 3: ours and the game's the same with it
---           off, within ~10%) still there: Cinematic running, Shoulder Cam switched off,
---           ours shot, paused, the game's shot; Shoulder Cam back on (runs
---           1-2 were all with it on: does the fit hold without?). Skipped
---           if it was off.
+-- ours may not.
+--
+-- A kit test (Dev/TestKit.lua). Steps:
+--   1 setup  target a friendly NPC ~40 yards straight ahead, zoom set;
+--   2 far    hands off: ours shot, Cinematic paused, the game's shot, back
+--            on (the same spot and camera: the fairest pair; run 3 found
+--            run 2's heights wrong, its walks' camera differed);
+--   3 game   (proven) Cinematic paused: walk up to the NPC and stop;
+--   4 back   (proven) walk back to the start spot;
+--   5 ours   Cinematic running: the walk (PASS/FAIL: our name kept one
+--            size the whole walk);
+--   6 near   hands off by the NPC: Cinematic paused, the game's shot (ours:
+--            the walk's last), back on;
+--   7 ui     (proven run 3: the game's names stay the same at any UI scale,
+--            ours too with the fix) standing there, hands off: the other UI
+--            scale (1 or 0.64), ours shot, Cinematic paused, the game's
+--            shot, the UI scale back, the game's shot (PlateParts keeps ours
+--            the same on screen at any UI scale: right only if the game's
+--            don't move).
+--   8 cam    (proven run 3: ours and the game's the same with it off,
+--            within ~10%) still there: Cinematic running, Shoulder Cam
+--            switched off, ours shot, paused, the game's shot; Shoulder Cam
+--            back on (runs 1-2 were all with it on: does the fit hold
+--            without?). Skipped if it was off.
+--   9 ruler  the ruler (below) alone: /cine debug namescale ruler (or 9);
+--            left out of every other run.
+-- Walk 1 and back are proven (runs 1 and 2, 2026-11-23: the game's names
+-- measured twice, the same within 5%, Tools/tests/name-scale.md), UI scale
+-- and Shoulder Cam too (runs 1-8): left out unless "full" (/cine debug
+-- namescale full).
 -- Every shot logs the camera's settings (CAMERA_CVARS, Shoulder Cam on), and
 -- the file it was saved as (SCREENSHOT_SUCCEEDED's time: a second after the
 -- call at times, run 3). Paused quietly (ns.suspendQuiet): no red "stopped"
@@ -30,29 +39,25 @@
 -- Zoom only since 2026-11-23 (PlateParts' Look: the user didn't want names
 -- resizing as they walk): a plain run is far, the walk and near, its
 -- verdict that our name kept one size the whole walk; the far and near
--- pairs show it against the game's (ours: the game's at ~8 yards since 2026-11-23, 16 before). "full"
--- adds walk 1, UI scale and Shoulder Cam (proven, runs 1-8).
--- Walk 1 and back are proven (runs 1 and 2, 2026-11-23: the game's names
--- measured twice, the same within 5%, Tools/tests/name-scale.md): left out
--- unless "full" (/cine debug namescale full).
+-- pairs show it against the game's (ours: the game's at ~8 yards since
+-- 2026-11-23, 16 before).
 -- A screenshot every SHOT_YARDS walked (from the start spot, UnitPosition;
 -- every SHOT_SECONDS walking where it can't be read), so the two walks give
--- pairs at the same spots. Each shot's log line: yards walked, the target's
--- distance (exact if readable, else its interact band), the camera's zoom,
--- our Look (size, height) and the facing. Into CinematicDB.nameScaleLog.
--- Dev copy only (CinematicDev.toc).
+-- pairs at the same spots (the walk's own shots, not the kit's: those take
+-- 2.7 s each). Each shot's log line: yards walked, the target's distance
+-- (exact if readable, else its interact band), the camera's zoom, our Look
+-- (size, height) and the facing. Into CinematicDB.nameScaleLog. Dev copy
+-- only (CinematicDev.toc).
 local _, ns = ...
 
-local SETUP, SHOT_YARDS, SHOT_SECONDS, STILL = 10, 3, 1.5, 1.5
+local SHOT_YARDS, SHOT_SECONDS, STILL = 3, 1.5, 1.5
 local HOME_YARDS = 1.5 -- this near the start spot counts as back on it
 local TICK = 0.1
 
-local UiScaleStep -- (below)
-local run -- { at, phase, phaseAt, start, shots, walked, lastShotAt, nextShot, stillSince, near, paused }
+local run -- { r, phase, start, shots, lastShotAt, nextShot, stillSince, near, paused, full }
 
 local function Say(text)
-	local log = CinematicDB and CinematicDB.nameScaleLog
-	if log then log[#log + 1] = ("%.1f %s"):format(run and GetTime() - run.at or 0, text) end
+	if run and run.r then run.r:Log(text) end
 end
 
 -- (Every return passed on: ns.PlateNameState's text is its 5th; a cap of
@@ -129,14 +134,17 @@ local saved = CreateFrame("Frame")
 saved:RegisterEvent("SCREENSHOT_SUCCEEDED")
 saved:RegisterEvent("SCREENSHOT_FAILED")
 saved:SetScript("OnEvent", function(_, event)
-	if run then
-		Say(event == "SCREENSHOT_SUCCEEDED" and ("    saved WoWScrnShot_%s.jpg"):format(date("%m%d%y_%H%M%S"))
-			or "    screenshot FAILED")
+	if run and run.shotWhy then
+		-- (In the kit's own shot line form, for check log to open it.)
+		Say(event == "SCREENSHOT_SUCCEEDED" and ("screenshot %s: WoWScrnShot_%s"):format(run.shotWhy,
+			date("%m%d%y_%H%M%S")) or ("screenshot %s: FAILED"):format(run.shotWhy))
+		run.shotWhy = nil
 	end
 end)
 
+-- A shot of the walk's own: the box already cleared a tick before.
 local function Shot(why)
-	Clear()
+	run.shotWhy = ("%s #%d %s"):format(run.phase, (run.shots[run.phase] or 0) + 1, why)
 	local ok, err = pcall(function() Screenshot() end)
 	-- (The target's own name as sized: band, eased yards, size, height.)
 	local plate = C_NamePlate and Call(C_NamePlate.GetNamePlateForUnit, "target")
@@ -151,24 +159,30 @@ local function Shot(why)
 		run.sizesSeen = run.sizesSeen or {}
 		run.sizesSeen[size] = true
 	end
+	local facing, zoom = Plain(Call(GetPlayerFacing)), Plain(Call(GetCameraZoom))
 	Say(("  shot %s #%d %s: walked %s, target %s, zoom %.1f, our band %s yards %s size %s y %s, plate scale %s " ..
 		"(UI %.2f), facing %s, %s"):format(run.phase, run.shots[run.phase], why,
-		walked and ("%.1fyd"):format(walked) or "?", (TargetDistance()), Plain(Call(GetCameraZoom)) or -1,
-		tostring(band), yards and ("%.1f"):format(yards) or "nil", tostring(size), tostring(y), tostring(plateScale),
-		UIParent:GetEffectiveScale(), tostring(Plain(Call(GetPlayerFacing)) and ("%.2f"):format(GetPlayerFacing()) or "?"),
+		walked and ("%.1fyd"):format(walked) or "?", (TargetDistance()), type(zoom) == "number" and zoom or -1,
+		tostring(band), type(yards) == "number" and ("%.1f"):format(yards) or "nil", tostring(size), tostring(y),
+		tostring(plateScale), UIParent:GetEffectiveScale(), type(facing) == "number" and ("%.2f"):format(facing) or "?",
 		ok and date("%m%d%y_%H%M%S") or ("failed: " .. tostring(err))))
 	Say("    camera: " .. CameraLine())
 end
 
-local function Box(text, sub, r, g, b)
-	ns.PadTestBox(text, sub, r or 1, g or 0.82, b or 0)
+-- The screen cleared, a tick on the shot, the box back.
+local function ShotNow(r, why)
+	Clear()
+	r:Sleep(TICK)
+	Shot(why)
+	if ns.padTestBox then ns.padTestBox:Show() end
 end
 
-local function Phase(name)
-	run.phase, run.phaseAt = name, GetTime()
+-- A step: the run's state (made by the first one run), its phase named.
+local function Phase(r, name)
+	run = run or { shots = {} }
+	run.r, run.full = r, r.full
+	run.phase = name
 	run.nextShot, run.lastShotAt, run.stillSince, run.near = 0, 0, nil, false
-	run.uiStep, run.uiCleared = nil, nil
-	Say(("--- %s ---"):format(name))
 end
 
 -- Cinematic paused and back, quietly (ns.suspendQuiet: a test line, no red
@@ -191,19 +205,21 @@ local function Resume()
 end
 
 local function PutScaleBack()
-	if run.uiOld then
-		for name, value in pairs(run.uiOld) do pcall(SetCVar, name, value) end
-		run.uiOld = nil
+	local undo = CinematicDB and CinematicDB.nameScaleUndo
+	local old = undo and undo.extra and undo.extra.uiOld
+	if type(old) == "table" and not (run and run.scaleBack) then
+		for name, value in pairs(old) do pcall(SetCVar, name, value) end
+		if run then run.scaleBack = true end
 		Say(("  UI scale put back: %.2f"):format(UIParent:GetEffectiveScale()))
+		return true
 	end
 end
 
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
+-- (Stopped mid step: Cinematic running and Shoulder Cam back first.)
+local function Stop()
+	if not run then return end
 	ns.plateNameSteps, ns.plateNameSizeTest = nil, nil
-	if ns.TestKit and ns.TestKit.HideButtons then ns.TestKit.HideButtons() end
 	PutScaleBack()
-	-- (Stopped mid step: Cinematic running and Shoulder Cam back first.)
 	if run.paused then
 		Resume()
 		Say("  Cinematic started again")
@@ -214,188 +230,114 @@ local function Finish(done)
 		run.shoulderWas = nil
 		Say("  Shoulder Cam back on")
 	end
-	if run.full then
-		Say(("verdict: game walk %d shots, ours %d shots, position %s"):format(run.shots.game or 0, run.shots.ours or 0,
-			run.start and "read" or "unreadable (shots by time)"))
-	end
-	-- Ours stays one size the whole walk (zoom only, the user 2026-11-23:
-	-- per-distance sizes popping every second were too much).
-	if run.firstSize then
-		local count = 0
-		for _ in pairs(run.sizesSeen or {}) do count = count + 1 end
-		Say(("verdict %s: our name kept one size walking in (%d size(s) seen, %.3f)"):format(
-			count == 1 and "PASS" or "FAIL", count, run.firstSize))
-	elseif run.phase ~= "setup" then
-		Say("verdict FAIL: no size of ours read on the walk (no target plate, or not Name Style's)")
-	end
+	if ns.NameRulerStop then ns.NameRulerStop() end
 	run = nil
-	Box(done and "Name scale test done." or "Name scale test stopped.", "/reload, then say \"check log\"")
-	C_Timer.After(15, function() if not run then ns.PadTestBoxHide() end end)
 end
 
 -- A walk: a shot at the start, every SHOT_YARDS (or SHOT_SECONDS walking),
 -- one more on stopping by the NPC; done once stood still that near.
-local function Walk(title)
+local function Walk(r, title)
 	local name = UnitName("target") or "the NPC"
-	if run.pending then
-		local why = run.pending
-		run.pending = nil
-		Shot(why)
-		return why == "end"
+	local said
+	while true do
+		local pending
+		local walked = FromStart()
+		if run.nextShot == 0 then
+			pending = "start"
+			run.nextShot, run.lastShotAt = SHOT_YARDS, GetTime()
+		elseif walked and walked >= run.nextShot then
+			pending = ""
+			run.nextShot = run.nextShot + SHOT_YARDS
+		elseif not walked and Moving() and GetTime() - run.lastShotAt >= SHOT_SECONDS then
+			pending = ""
+			run.lastShotAt = GetTime()
+		end
+		if Near() then run.near = true end
+		if run.near and not Moving() then
+			run.stillSince = run.stillSince or GetTime()
+			if GetTime() - run.stillSince >= STILL then pending = "end" end
+		else
+			run.stillSince = nil
+		end
+		if pending then
+			ShotNow(r, pending)
+			if pending == "end" then return end
+		else
+			-- (The box said again only when what it says changes: each time it dings.)
+			if said ~= run.near then
+				said = run.near
+				r:Prompt(("%s: WALK slowly straight to %s and stop next to them. Don't zoom or turn the camera."):format(
+					title, name), run.near and "Close enough: STOP" or "Walking...")
+			end
+			r:Sleep(TICK)
+		end
 	end
-	local walked = FromStart()
-	if run.nextShot == 0 then
-		run.pending = "start"
-		run.nextShot, run.lastShotAt = SHOT_YARDS, GetTime()
-	elseif walked and walked >= run.nextShot then
-		run.pending = ""
-		run.nextShot = run.nextShot + SHOT_YARDS
-	elseif not walked and Moving() and GetTime() - run.lastShotAt >= SHOT_SECONDS then
-		run.pending = ""
-		run.lastShotAt = GetTime()
-	end
-	if Near() then run.near = true end
-	if run.near and not Moving() then
-		run.stillSince = run.stillSince or GetTime()
-		if GetTime() - run.stillSince >= STILL then run.pending = "end" end
-	else
-		run.stillSince = nil
-	end
-	if run.pending then
-		Clear()
-		return false
-	end
-	Box(("%s: WALK slowly straight to %s and stop next to them. Don't zoom or turn the camera."):format(title, name),
-		run.near and "Close enough: STOP" or "Walking...", 0.3, 1, 0.3)
-	return false
 end
 
--- Standing next to the NPC: the other UI scale, ours and the game's shot.
--- Each shot's tick clears the screen first, the next takes it.
-local UI_STEPS = {
-	{ at = 1, act = "scale" }, { at = 3, act = "shot", why = "ui ours other scale" },
-	{ at = 4, act = "pause" }, { at = 6, act = "shot", why = "ui game other scale" },
-	{ at = 7, act = "back" }, { at = 9, act = "shot", why = "ui game own scale" },
-	{ at = 10, act = "resume" }, { at = 11, act = "shoulder off" }, { at = 14, act = "shot", why = "cam ours shoulder off" },
-	{ at = 15, act = "pause" }, { at = 17, act = "shot", why = "cam game shoulder off" },
-	{ at = 18, act = "shoulder on" }, { at = 19, act = "done" },
-}
-
 -- Shoulder Cam on or off, as its key does (Cinematic_ToggleShoulderCam).
-local function SetShoulder(on)
+local function SetShoulder(r, on)
 	if not ns.db then return end
-	ns.db.shoulderCam = on
+	r:Set("shoulderCam", on)
 	if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
 	Say(("  Shoulder Cam %s: %s"):format(on and "on" or "off", CameraLine()))
 end
--- Standing still: ours, then the game's, from the same spot and camera.
-local FAR_PAIR = {
-	{ at = 1, act = "shot", why = "far ours" }, { at = 2, act = "pause" }, { at = 4, act = "shot", why = "far game" },
-	{ at = 5, act = "resume" }, { at = 7, act = "done" },
-}
-local NEAR_PAIR = {
-	{ at = 1, act = "pause" }, { at = 3, act = "shot", why = "near game" }, { at = 4, act = "resume" },
-	{ at = 5, act = "done" },
-}
 
--- Runs a list of timed acts (into: seconds since its phase began); its
--- "done" calls onDone.
-UiScaleStep = function(into, list, text, onDone)
-	list = list or UI_STEPS
-	local step = list[run.uiStep or 1]
-	if not step then return end
-	if into < step.at then
-		Box(text or "HANDS OFF, stay next to the NPC: checking names at another UI scale.",
-			("%d sec"):format(math.ceil(list[#list].at - into)))
-		return
+-- The walk test's steps (the ruler's is with the Define, below).
+local function Setup(r)
+	Phase(r, "setup")
+	if InCombatLockdown() then return r:Skip("in a fight: out of combat please") end
+	local function Target() return UnitExists("target") and not UnitIsPlayer("target") end
+	if not Target() then
+		r:WaitFor(run.full and ("Out of combat, TARGET a friendly NPC about 40 yards STRAIGHT AHEAD, open ground between "
+			.. "you. Set your zoom and leave it. Stand still.") or
+			"Out of combat, TARGET a friendly NPC 10 to 20 yards ahead, its name on screen. Then stand still.",
+			{ check = Target })
 	end
-	if step.act == "shot" and not run.uiCleared then
-		if step.why:find("^cam") and not run.shoulderWas then
-			run.uiStep = run.uiStep + 1 -- (Shoulder Cam was off: no shot)
-			return
-		end
-		run.uiCleared = true
-		Clear()
-		return
-	end
-	run.uiCleared = nil
-	run.uiStep = (run.uiStep or 1) + 1
-	if step.act == "scale" then
-		local was = UIParent:GetEffectiveScale()
-		run.uiOld = { useUiScale = GetCVar("useUiScale"), uiScale = GetCVar("uiScale") }
-		local other = was < 0.8 and "1" or "0.64"
-		pcall(SetCVar, "useUiScale", "1")
-		pcall(SetCVar, "uiScale", other)
-		Say(("  UI scale %.2f -> %s: UIParent now %.2f"):format(was, other, UIParent:GetEffectiveScale()))
-	elseif step.act == "shot" then
-		Shot(step.why)
-	elseif step.act == "pause" then
-		Pause("name scale test, " .. (step.why or "pair"))
-	elseif step.act == "back" then
-		PutScaleBack()
-	elseif step.act == "resume" then
-		Resume()
-	elseif step.act == "shoulder off" then
-		if not (ns.db and ns.db.shoulderCam) then
-			Say("  Shoulder Cam was off: its step skipped")
-			run.uiStep = #list -- (on to done)
-		else
-			run.shoulderWas = true
-			SetShoulder(false)
-		end
-	elseif step.act == "shoulder on" then
-		Resume()
-		if run.shoulderWas then
-			SetShoulder(true)
-			run.shoulderWas = nil
-		end
-	elseif step.act == "done" then
-		if onDone then onDone() else Finish(true) end
-	end
+	r:Prompt("Hands off: stand still, it starts in a moment.", nil, 3, nil, true)
+	r:Sleep(3)
+	local x, y = Position()
+	run.start = x and { x = x, y = y } or nil
+	Say("  camera at start: " .. CameraLine())
+	-- (The game's shots compare with ITS name over the head: a character whose
+	-- settings show NPC plates instead drew a full target plate when paused,
+	-- run 13, so those shots had no name to compare.)
+	Say(("  game's own: UnitNameNPC %s, nameplateShowFriendlyNPCs %s, nameplateSelectedScale %s%s"):format(
+		tostring(GetCVar("UnitNameNPC")), tostring(GetCVar("nameplateShowFriendlyNPCs")),
+		tostring(GetCVar("nameplateSelectedScale")),
+		GetCVar("UnitNameNPC") == "0" and " (NPC names over heads OFF: the game shots show a plate, not a name)" or ""))
+	Say(("start: target %s, %s, position %s, zoom %.1f, Name Style %s, close %s/%s far %s/%s"):format(
+		tostring(UnitName("target")), (TargetDistance()), run.start and ("%.1f,%.1f"):format(x, y) or "unreadable",
+		Plain(Call(GetCameraZoom)) or -1, tostring(ns.db and ns.db.plateNameStyle),
+		tostring(ns.db and ns.db.plateNameCloseSize), tostring(ns.db and ns.db.plateNameCloseY),
+		tostring(ns.db and ns.db.plateNameFarSize), tostring(ns.db and ns.db.plateNameFarY)))
 end
 
-local function Tick()
-	if not run then return end
-	local now = GetTime()
-	if run.phase == "setup" then
-		local left = SETUP - (now - run.phaseAt)
-		local target = UnitExists("target") and not UnitIsPlayer("target")
-		if left > 0 or not target then
-			Box(run.full and ("Out of combat, TARGET a friendly NPC about 40 yards STRAIGHT AHEAD, open ground between " ..
-				"you. Set your zoom and leave it. Stand still.") or
-				"Out of combat, TARGET a friendly NPC 10 to 20 yards ahead, its name on screen. Then stand still.",
-				target and ("Starts in %d"):format(math.ceil(math.max(0, left))) or "Target an NPC to start")
-			return
-		end
-		local x, y = Position()
-		run.start = x and { x = x, y = y } or nil
-		Say("  camera at start: " .. CameraLine())
-		-- (The game's shots compare with ITS name over the head: a character whose
-		-- settings show NPC plates instead drew a full target plate when paused,
-		-- run 13, so those shots had no name to compare.)
-		Say(("  game's own: UnitNameNPC %s, nameplateShowFriendlyNPCs %s, nameplateSelectedScale %s%s"):format(
-			tostring(GetCVar("UnitNameNPC")), tostring(GetCVar("nameplateShowFriendlyNPCs")),
-			tostring(GetCVar("nameplateSelectedScale")),
-			GetCVar("UnitNameNPC") == "0" and " (NPC names over heads OFF: the game shots show a plate, not a name)" or ""))
-		Say(("start: target %s, %s, position %s, zoom %.1f, Name Style %s, close %s/%s far %s/%s"):format(
-			tostring(UnitName("target")), (TargetDistance()), run.start and ("%.1f,%.1f"):format(x, y) or "unreadable",
-			Plain(Call(GetCameraZoom)) or -1, tostring(ns.db and ns.db.plateNameStyle),
-			tostring(ns.db and ns.db.plateNameCloseSize), tostring(ns.db and ns.db.plateNameCloseY),
-			tostring(ns.db and ns.db.plateNameFarSize), tostring(ns.db and ns.db.plateNameFarY)))
-		Phase("far")
-	elseif run.phase == "far" then
-		UiScaleStep(now - run.phaseAt, FAR_PAIR, "HANDS OFF, stand still: ours and the game's name from here.", function()
-			if not run.full then
-				Say("walk 1, UI scale, Shoulder Cam: proven (runs 1-8), left out; \"full\" runs them")
-				Phase("ours")
-				return
-			end
-			Pause("name scale test, walk 1")
-			Phase("game")
-		end)
-	elseif run.phase == "game" then
-		if Walk("1/2 GAME'S NAMES (Cinematic paused)") then Phase("back") end
-	elseif run.phase == "back" then
+-- Standing still: ours, then the game's, from the same spot and camera.
+local function Far(r)
+	Phase(r, "far")
+	r:Prompt("Hands off, stand still: ours and the game's name from here.", nil, 7, nil, true)
+	r:Sleep(1)
+	ShotNow(r, "far ours")
+	r:Sleep(1)
+	Pause("name scale test, pair")
+	r:Sleep(2)
+	ShotNow(r, "far game")
+	r:Sleep(1)
+	Resume()
+	r:Sleep(2)
+end
+
+local function GameWalk(r)
+	Phase(r, "game")
+	Pause("name scale test, walk 1")
+	Walk(r, "1/2 GAME'S NAMES (Cinematic paused)")
+	Say(("game walk %d shots, position %s"):format(run.shots.game or 0, run.start and "read" or "unreadable (shots by time)"))
+end
+
+local function Back(r)
+	Phase(r, "back")
+	local said
+	while true do
 		local away = FromStart()
 		local home
 		if away then
@@ -404,28 +346,97 @@ local function Tick()
 			home = not Near() and Call(CheckInteractDistance, "target", 4) ~= true
 		end
 		if home and not Moving() then
-			run.stillSince = run.stillSince or now
-			if now - run.stillSince >= STILL then
-				Resume()
-				Phase("ours")
-				return
+			run.stillSince = run.stillSince or GetTime()
+			if GetTime() - run.stillSince >= STILL then break end
+			if said ~= "home" then
+				said = "home"
+				r:Prompt("Back on the start spot. FACE the NPC as before and stand still.", "Starting walk 2...")
 			end
-			Box("Back on the start spot. FACE the NPC as before and stand still.", "Starting walk 2...", 0.3, 1, 0.3)
 		else
 			run.stillSince = nil
-			Box("Walk BACK to where you started, then face the NPC again (keep it targeted, same zoom).",
-				away and ("%.1f yards from the start spot"):format(away) or "Past 28 yards from the NPC")
+			if said ~= "away" then
+				said = "away"
+				r:Prompt("Walk BACK to where you started, then face the NPC again (keep it targeted, same zoom).")
+			end
 		end
-	elseif run.phase == "ours" then
-		if Walk(run.full and "2/2 CINEMATIC'S NAMES" or "CINEMATIC'S NAMES") then Phase("near") end
-	elseif run.phase == "near" then
-		UiScaleStep(now - run.phaseAt, NEAR_PAIR, "HANDS OFF, stay next to the NPC: the game's name from here.",
-			function()
-				if run.full then Phase("ui") else Finish(true) end
-			end)
-	elseif run.phase == "ui" then
-		UiScaleStep(now - run.phaseAt)
+		r:Sleep(TICK)
 	end
+	Resume()
+end
+
+-- Ours stays one size the whole walk (zoom only, the user 2026-11-23:
+-- per-distance sizes popping every second were too much).
+local function OursWalk(r)
+	Phase(r, "ours")
+	Resume()
+	run.firstSize, run.sizesSeen = nil, nil
+	Walk(r, run.full and "2/2 CINEMATIC'S NAMES" or "CINEMATIC'S NAMES")
+	if run.full then Say(("ours walk %d shots"):format(run.shots.ours or 0)) end
+	if run.firstSize then
+		local count = 0
+		for _ in pairs(run.sizesSeen or {}) do count = count + 1 end
+		r:Verdict(count == 1, ("our name kept one size walking in (%d size(s) seen, %.3f)"):format(count, run.firstSize))
+	else
+		r:Fail("no size of ours read on the walk (no target plate, or not Name Style's)")
+	end
+end
+
+local function NearPair(r)
+	Phase(r, "near")
+	r:Prompt("Hands off, stay next to the NPC: the game's name from here.", nil, 5, nil, true)
+	r:Sleep(1)
+	Pause("name scale test, pair")
+	r:Sleep(2)
+	ShotNow(r, "near game")
+	r:Sleep(1)
+	Resume()
+	r:Sleep(1)
+end
+
+-- Standing next to the NPC: the other UI scale, ours and the game's shot.
+local function UiScale(r)
+	Phase(r, "ui")
+	r:Prompt("Hands off, stay next to the NPC: checking names at another UI scale.", nil, 10, nil, true)
+	r:Sleep(1)
+	local was = UIParent:GetEffectiveScale()
+	r:Keep("uiOld", { useUiScale = GetCVar("useUiScale"), uiScale = GetCVar("uiScale") })
+	run.scaleBack = nil
+	local other = was < 0.8 and "1" or "0.64"
+	pcall(SetCVar, "useUiScale", "1")
+	pcall(SetCVar, "uiScale", other)
+	Say(("  UI scale %.2f -> %s: UIParent now %.2f"):format(was, other, UIParent:GetEffectiveScale()))
+	r:Sleep(2)
+	ShotNow(r, "ui ours other scale")
+	r:Sleep(1)
+	Pause("name scale test, ui")
+	r:Sleep(2)
+	ShotNow(r, "ui game other scale")
+	r:Sleep(1)
+	PutScaleBack()
+	r:Sleep(2)
+	ShotNow(r, "ui game own scale")
+	r:Sleep(1)
+	Resume()
+end
+
+-- Still there: Shoulder Cam off, ours and the game's; back on.
+local function Cam(r)
+	Phase(r, "cam")
+	if not (ns.db and ns.db.shoulderCam) then return r:Skip("Shoulder Cam was off: nothing to switch off") end
+	r:Prompt("Hands off, stay next to the NPC: names with Shoulder Cam off.", nil, 8, nil, true)
+	r:Sleep(1)
+	run.shoulderWas = true
+	SetShoulder(r, false)
+	r:Sleep(3)
+	ShotNow(r, "cam ours shoulder off")
+	r:Sleep(1)
+	Pause("name scale test, cam")
+	r:Sleep(2)
+	ShotNow(r, "cam game shoulder off")
+	r:Sleep(1)
+	Resume()
+	SetShoulder(r, true)
+	run.shoulderWas = nil
 end
 
 -- /cine debug namescale ruler (the user 2026-11-23: names "jump" a little
@@ -708,32 +719,64 @@ function ns.NameRulerUnit() if ruler then return MarkedUnit() end end
 function ns.NameRulerState() if ruler then return RulerState() end end
 function ns.NameRulerStop() if ruler then RulerStop() end end
 
--- Typed again while running: stops.
-function ns.NameScaleTest(arg)
-	if arg == "ruler" then return ns.NameRuler() end
-	if run then
-		Finish(false)
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("name scale test: out of combat please.")
-		return
-	end
-	CinematicDB.nameScaleLog = {}
-	run = { at = GetTime(), shots = {}, full = arg == "full" }
-	Phase("setup")
-	Say(("start: %s (game %s), Cinematic %s"):format(ns.isRetail and "retail" or "not retail",
-		tostring((select(4, GetBuildInfo()))),
-		tostring(C_AddOns and C_AddOns.GetAddOnMetadata and Call(C_AddOns.GetAddOnMetadata, "Cinematic", "Version"))))
-	run.ticker = C_Timer.NewTicker(TICK, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
-		end
-	end)
-	ns.Print("name scale test: follow the box (type it again to stop)")
+-- The ruler as a step (9): marks your spot, then runs till you click Done.
+local function Ruler(r)
+	Phase(r, "ruler")
+	ns.NameRuler({ test = true, say = function(text) r:Log(text) end })
+	r:WaitFor("Stand by the NPC, target it, click Mark here. Walk BACKWARD (S) so you keep watching its name. "
+		.. "Click Done when you're through.", { buttons = { { label = "Mark here", fn = function() ns.NameRulerMark() end },
+		"Done" } })
+	ns.NameRulerStop()
 end
+
+local PROVEN_WALK = "runs 1 and 2, 2026-11-23: the game's names measured twice, the same within 5%"
+local PROVEN_CAM = "runs 1-8, Tools/tests/name-scale.md"
+
+-- (Guarded: Tools/offline/namescale.lua loads this file with no kit, for the ruler.)
+if ns.TestKit then ns.TestKit.Define({
+	name = "namescale",
+	key = "nameScale",
+	title = "Name scale test",
+	about = "names over heads walking up to an NPC, the game's vs ours (ruler: the ruler alone; full: every step)",
+	needs = "Out of a fight, a friendly NPC 10 to 40 yards straight ahead on open ground",
+	settings = { "shoulderCam" },
+	files = { "Plates/PlateParts.lua", "Effects.lua" },
+	setup = function(r)
+		-- (ruler: the ruler alone; else it's left out unless its number is given.)
+		local words = r.arg or ""
+		local ruler = words:find("%f[%a]ruler%f[%A]") ~= nil
+		local numbered = words:find("%d") ~= nil
+		local kept = {}
+		for _, picked in ipairs(r.steps) do
+			local isRuler = picked.step.key == "ruler"
+			if (ruler and isRuler) or (not ruler and (numbered or not isRuler)) then kept[#kept + 1] = picked end
+		end
+		r.steps = kept
+		r:Log(("Cinematic %s; %s"):format(
+			tostring(C_AddOns and C_AddOns.GetAddOnMetadata and Call(C_AddOns.GetAddOnMetadata, "Cinematic", "Version")),
+			ruler and "the ruler alone" or "the walk test"))
+	end,
+	finish = function() Stop() end,
+	putBack = function(extra)
+		if type(extra.uiOld) == "table" then
+			for name, value in pairs(extra.uiOld) do pcall(SetCVar, name, value) end
+			return "UI scale as it was"
+		end
+		return "nothing of its own"
+	end,
+	steps = {
+		{ key = "setup", title = "a friendly NPC targeted, the start spot", run = Setup },
+		{ key = "far", title = "far: ours and the game's from the start spot", run = Far },
+		{ key = "game", title = "walk 1: the game's names (Cinematic paused)", proven = PROVEN_WALK, run = GameWalk },
+		{ key = "back", title = "back to the start spot", proven = PROVEN_WALK, run = Back },
+		{ key = "ours", title = "the walk: Cinematic's names", run = OursWalk },
+		{ key = "near", title = "near: the game's by the NPC", run = NearPair },
+		{ key = "ui", title = "the other UI scale", proven = "run 3: the game's names stay the same at any UI scale",
+			run = UiScale },
+		{ key = "cam", title = "Shoulder Cam off", proven = PROVEN_CAM, run = Cam },
+		{ key = "ruler", title = "the ruler", run = Ruler },
+	},
+}) end
 
 -- /cine debug namejump (a kit test, here so no new file needs a restart):
 -- what makes NPC names over heads "jump" a little past 28 yards (the user,

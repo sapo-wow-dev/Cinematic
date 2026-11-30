@@ -11,6 +11,12 @@
 -- from those (the tab panel, the tabs' frames): shown, alpha, place, whether
 -- the game could place it at all, inside the page's view or how far out, and
 -- its anchor chain up to the page (a loop called out). A screenshot too.
+-- A kit test (Dev/TestKit.lua), two steps:
+--   1 page      the Style page open: at once if a preview is on screen, else
+--               it waits for you to open it (the kit closes the settings as
+--               it starts).
+--   2 snapshot  hands off: the lines above, a screenshot, a PASS when every
+--               preview on screen was read without an error.
 -- Into CinematicDB.pageStateLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
@@ -208,35 +214,64 @@ local function Snapshot(preview, index, popped, popWindow)
 	if listed == 0 then Say("  NOTHING hangs from the preview, its spot or its slot") end
 end
 
-function ns.PageStateDebug()
-	ns.debugNoCopyWindow = true
-	CinematicDB.pageStateLog = {}
-	lines = CinematicDB.pageStateLog
-	local settings = _G.SettingsPanel or _G.InterfaceOptionsFrame
-	Say(("pagestate %s: %s (game %s), fight %s, CineMode %s, settings window shown %s"):format(date("%Y-%m-%d %H:%M:%S"),
-		ns.isRetail and "retail" or "Forever", tostring((select(4, GetBuildInfo()))), tostring(InCombatLockdown()),
-		tostring(ns.IsCineModeOn and ns.IsCineModeOn() or false), tostring(settings and settings:IsShown() or false)))
-	local popped, popWindow, slid
-	if ns.StylePreviewDebug then popped, popWindow, slid = ns.StylePreviewDebug() end
-	Say(("pop out window shown %s, settings slid down %s, a preview moving %s"):format(
-		tostring(popWindow and popWindow:IsShown() or false), tostring(slid ~= nil),
-		tostring(ns.StickyPreviewMoving and ns.StickyPreviewMoving() or false)))
-	local count = 0
-	for index, preview in ipairs(ns.STYLE_PREVIEWS or {}) do
-		if OnScreen(preview) or popped == preview then
-			count = count + 1
-			local ok, err = pcall(Snapshot, preview, index, popped, popWindow)
-			if not ok then Say("  error: " .. tostring(err)) end
-		end
+local function AnyOnScreen()
+	local popped
+	if ns.StylePreviewDebug then popped = ns.StylePreviewDebug() end
+	if popped then return true end
+	for _, preview in ipairs(ns.STYLE_PREVIEWS or {}) do
+		if OnScreen(preview) then return true end
 	end
-	if count == 0 then Say("no Style preview on screen: open the page where the settings vanished first") end
-	pcall(function() Screenshot() end)
-	local outside = 0
-	for _, line in ipairs(lines) do
-		if line:find("BELOW the view", 1, true) or line:find("ABOVE the view", 1, true) or line:find("NONE (", 1, true) then
-			outside = outside + 1
-		end
-	end
-	ns.Print(("pagestate: %d previews, %d lines logged, %d places off the page or unplaced, screenshot taken."
-		.. " /reload, then say 'check log'."):format(count, #lines, outside))
+	return false
 end
+
+ns.TestKit.Define({
+	name = "pagestate",
+	key = "pageState",
+	title = "Style page snapshot",
+	about = "the Style page on screen, its preview and what hangs from it (for settings that vanish under it)",
+	cineMode = true, -- (a snapshot of the page as you have it: CineMode left alone)
+	files = { "Style/StylePages.lua" },
+	steps = {
+		{ key = "page", title = "the Style page open", run = function(r)
+			if AnyOnScreen() then return r:Log("a Style preview is on screen already") end
+			r:WaitFor("Open the Style page where the settings vanished (its preview on screen). The snapshot follows by itself.",
+				{ check = AnyOnScreen })
+		end },
+		{ key = "snapshot", title = "the snapshot", handsOff = true, run = function(r)
+			lines = {}
+			local settings = _G.SettingsPanel or _G.InterfaceOptionsFrame
+			Say(("pagestate %s: %s (game %s), fight %s, CineMode %s, settings window shown %s"):format(
+				date("%Y-%m-%d %H:%M:%S"), ns.isRetail and "retail" or "Forever", tostring((select(4, GetBuildInfo()))),
+				tostring(InCombatLockdown()), tostring(ns.IsCineModeOn and ns.IsCineModeOn() or false),
+				tostring(settings and settings:IsShown() or false)))
+			local popped, popWindow, slid
+			if ns.StylePreviewDebug then popped, popWindow, slid = ns.StylePreviewDebug() end
+			Say(("pop out window shown %s, settings slid down %s, a preview moving %s"):format(
+				tostring(popWindow and popWindow:IsShown() or false), tostring(slid ~= nil),
+				tostring(ns.StickyPreviewMoving and ns.StickyPreviewMoving() or false)))
+			local count, errors = 0, 0
+			for index, preview in ipairs(ns.STYLE_PREVIEWS or {}) do
+				if OnScreen(preview) or popped == preview then
+					count = count + 1
+					local ok, err = pcall(Snapshot, preview, index, popped, popWindow)
+					if not ok then
+						errors = errors + 1
+						Say("  error: " .. tostring(err))
+					end
+				end
+			end
+			if count == 0 then Say("no Style preview on screen: open the page where the settings vanished first") end
+			local outside = 0
+			for _, line in ipairs(lines) do
+				r:Log(line)
+				if line:find("BELOW the view", 1, true) or line:find("ABOVE the view", 1, true) or line:find("NONE (", 1, true) then
+					outside = outside + 1
+				end
+			end
+			r:Shot("the page")
+			r:Log(("%d previews, %d lines, %d places off the page or unplaced"):format(count, #lines, outside))
+			if count == 0 then return r:Skip("no Style preview on screen to snapshot") end
+			r:Verdict(errors == 0, ("%d preview(s) snapshot, %d error(s)"):format(count, errors))
+		end },
+	},
+})

@@ -133,7 +133,7 @@ read_globals = {
 	"GetBindingText",
 	"GetBuildInfo",
 	"GetPhysicalScreenSize",
-	"GetCVar",
+	"GetCVar", "GetCVarBitfield",
 	"GetRaidTargetIndex", "SetRaidTarget", "CanBeRaidTarget",
 	"UnitIsGroupLeader", "UnitIsGroupAssistant", "IsEveryoneAssistant", "NONE",
 	"CinematicMenuWheel", "CinematicMarkerWheel", "CinematicWorldMarkerWheel", "CinematicMasterWheel", "CinematicVisionWheel",

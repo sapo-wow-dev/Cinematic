@@ -1,12 +1,16 @@
 -- /cine debug euicd: one run finding why a spell's icon goes missing from
 -- EllesmereUI's cooldown bar (its cooldown manager places the game's
 -- Essential and Utility icons on its own ECME_CDMBar_* bars) with Cinematic
--- on (player report 2026-11-16: "makes my 3rd cooldown disappear"). Three
--- timed steps in the test box:
---   1 now:    out of a fight, as it is (our per-spell fades on);
---   2 paused: the same, the Cooldown Manager page's per-spell fades paused
---             (ns.cooldownFadePaused: every icon back to full);
---   3 fight:  fades on again, attacking a dummy or an enemy and casting.
+-- on (player report 2026-11-16: "makes my 3rd cooldown disappear").
+--
+-- A kit test (Dev/TestKit.lua). /cine debug euicd runs steps 1-4, /cine
+-- debug euicd bars steps 5-8 (the other steps SKIP), step numbers just those:
+--   1 now:     out of a fight, as it is (our per-spell fades on);
+--   2 paused:  the same, the Cooldown Manager page's per-spell fades paused
+--              (ns.cooldownFadePaused: every icon back to full);
+--   3 fight:   fades on again, attacking a dummy or an enemy and casting;
+--   4 icons:   a verdict per spell.
+--   5-8 bars:  below.
 -- Recorded the whole time, into CinematicDB.euiCdTestLog:
 --   twice a second when anything changes, each icon in the game's spell bars
 --   (spell, shown, alpha, effective alpha, our fade target and alpha, its
@@ -15,27 +19,27 @@
 --   every SetAlpha under 0.05 on those icons, counted by who did it (us,
 --   EllesmereUI, other) with the first caller's stack;
 --   our settings and EllesmereUI's for its bars; a screenshot each step.
--- Verdicts at the end, one per spell. Dev copy only (CinematicDev.toc).
+-- CineMode and the per-spell fades as they were at the end. Dev copy only
+-- (CinematicDev.toc).
 local addonName, ns = ...
 
-local WAIT = 4 -- seconds to read the box
 local ICON_STEPS = {
-	{ secs = 12, say = "1/3: Stand STILL, OUT OF A FIGHT. Don't cast. Look at EllesmereUI's cooldown bar.", tag = "now" },
-	{ secs = 12, say = "2/3: Still STILL, no casting. (Cinematic's per-spell fades are paused now.)", tag = "paused" },
-	{ secs = 20, say = "3/3: ATTACK a target dummy or an enemy and CAST your spells, the 3rd one too.", tag = "fight" },
+	{ secs = 12, say = "Stand STILL, OUT OF A FIGHT. Don't cast. Look at EllesmereUI's cooldown bar.", tag = "now" },
+	{ secs = 12, say = "Still STILL, no casting. (Cinematic's per-spell fades are paused now.)", tag = "paused",
+		paused = true },
+	{ secs = 20, say = "ATTACK a target dummy or an enemy and CAST your spells, the 3rd one too.", tag = "fight" },
 }
-local STEPS = ICON_STEPS -- (the run's steps: these, or the bars run's, below)
 local SPELL_BARS = { EssentialCooldownViewer = "essential", UtilityCooldownViewer = "utility" }
 local EUI_BARS = { "ECME_CDMBar_cooldowns", "ECME_CDMBar_utility" }
 local MAX_LINES = 5000
 
-local run -- { step, at, ticker, last, seen = { [tag] = { [icon] = facts } }, darks = { [key] = n }, firsts }
+local run -- { tag, ticker, last, seen = { [tag] = { [icon] = facts } }, darks = { [key] = n }, firsts }
 local hookedIcons = setmetatable({}, { __mode = "k" })
 
 local function Log(text)
 	local log = CinematicDB and CinematicDB.euiCdTestLog
 	if not log or #log >= MAX_LINES then return end
-	log[#log + 1] = ("%.2f %s %s"):format(GetTime(), run and STEPS[run.step] and STEPS[run.step].tag or "-", text)
+	log[#log + 1] = ("%.2f %s %s"):format(GetTime(), run and run.tag or "-", text)
 end
 
 local function Secret(value) return issecretvalue and issecretvalue(value) end
@@ -161,12 +165,6 @@ local function Snapshot()
 	return icons, lines
 end
 
-local function Shot(what)
-	ns.PadTestBoxHide()
-	local ok = pcall(function() Screenshot() end)
-	Log(ok and ("screenshot %s at %s"):format(what, date("%m%d%y_%H%M%S")) or "screenshot failed")
-end
-
 -- Our Cooldown Manager settings that fade single icons.
 local function LogOurSettings()
 	local db = ns.db
@@ -223,9 +221,12 @@ local function LogEuiSettings()
 	Dump("profile " .. tostring(active), cdm, 1)
 end
 
-local function Verdict(name, ok, detail)
+-- A verdict in the kit's log (nil: CAN'T TELL, a SKIP), and in this log.
+local function Verdict(r, name, ok, detail)
 	Log(("VERDICT %s: %s%s"):format(name, ok == nil and "CAN'T TELL" or (ok and "PASS" or "FAIL"),
 		detail and (" (" .. detail .. ")") or ""))
+	local text = name .. (detail and (" (" .. detail .. ")") or "")
+	if ok == nil then r:Skip("CAN'T TELL " .. text) else r:Verdict(ok, text) end
 end
 
 -- Seen: shown, and its effective alpha over 0.5 (nil when unreadable).
@@ -237,7 +238,7 @@ local function Seen(f)
 	return eff > 0.5
 end
 
-local function Finish()
+local function IconVerdicts(r)
 	ns.cooldownFadePaused = nil
 	ns.readyPace.due = true
 	local now, paused, fight = run.seen.now or {}, run.seen.paused or {}, run.seen.fight or {}
@@ -258,38 +259,36 @@ local function Finish()
 		local detail = ("still %s, paused %s, fight %s; our mode %s (%s)"):format(tostring(seenA), tostring(seenB),
 			tostring(seenC), f.mode, f.from)
 		if seenA == false and seenB == true then
-			Verdict(spell .. ": hidden by OUR per-spell fade", false, detail)
+			Verdict(r, spell .. ": hidden by OUR per-spell fade", false, detail)
 		elseif seenA == false and seenB == false then
-			Verdict(spell .. ": hidden with our fade paused too (not that)", false, detail)
+			Verdict(r, spell .. ": hidden with our fade paused too (not that)", false, detail)
 		elseif seenC == false then
-			Verdict(spell .. ": hidden in the fight", false, detail)
+			Verdict(r, spell .. ": hidden in the fight", false, detail)
 		else
-			Verdict(spell .. ": seen", seenA ~= nil and seenB ~= nil, detail)
+			Verdict(r, spell .. ": seen", seenA ~= nil and seenB ~= nil, detail)
 		end
 	end
+	if #spells == 0 then r:Skip("no icons seen in the game's spell bars (steps 1-3 didn't run, or none there)") end
 	local darks = {}
 	for key, count in pairs(run.darks) do darks[#darks + 1] = ("%s x%d"):format(key, count) end
 	table.sort(darks)
 	Log("dark SetAlpha counts: " .. (#darks > 0 and table.concat(darks, ", ") or "none"))
-	run.ticker:Cancel()
-	run = nil
-	ns.PadTestBox("Test done. Type /reload to save it, then say 'check log'.", "", 1, 0.82, 0)
-	C_Timer.After(20, function() if not run then ns.PadTestBoxHide() end end)
+	r:Log("dark SetAlpha counts: " .. (#darks > 0 and table.concat(darks, ", ") or "none"))
 end
 
 -- /cine debug euicd bars: the whole bars, not single icons (Reddit report
 -- 2026-11-19: "my cooldown manager refused to show on the screen when it was
--- supposed to", with EllesmereUI). Three timed steps: CineMode off, then on,
+-- supposed to", with EllesmereUI). Steps 5-7 timed: CineMode off, then on,
 -- out of a fight; then on, in a fight. Each half second when anything
 -- changes: each of EllesmereUI's bars and the game's viewers (shown, alpha,
 -- effective alpha, how many icons), our fade entry for it (group, the alpha
 -- we want and set), and its row's In combat tick. At each step's end, /cine
--- why's reasons for each bar. Verdicts: a bar hidden where its row says it
--- shows. Into CinematicDB.euiCdTestLog too.
+-- why's reasons for each bar. Step 8's verdicts: a bar hidden where its row
+-- says it shows. Into CinematicDB.euiCdTestLog too.
 local BAR_STEPS = {
-	{ secs = 10, say = "1/3: Stand STILL, OUT OF A FIGHT. CineMode is OFF now.", tag = "off", cine = false },
-	{ secs = 10, say = "2/3: Still OUT OF A FIGHT. CineMode is ON now.", tag = "cine", cine = true },
-	{ secs = 20, say = "3/3: ATTACK a target dummy or an enemy and CAST. CineMode stays ON.", tag = "fight", cine = true },
+	{ secs = 10, say = "Stand STILL, OUT OF A FIGHT. CineMode is OFF now.", tag = "off", cine = false },
+	{ secs = 10, say = "Still OUT OF A FIGHT. CineMode is ON now.", tag = "cine", cine = true },
+	{ secs = 20, say = "ATTACK a target dummy or an enemy and CAST. CineMode stays ON.", tag = "barfight", cine = true },
 }
 -- Each bar and the row that should show it.
 local WHOLE_BARS = {
@@ -329,32 +328,32 @@ local function BarLine(f)
 				or "not faded by us")
 end
 
-local function BarsFinish()
+local function BarVerdicts(r)
+	local seen = run.seen
+	if not (seen.off and seen.cine and seen.barfight) then
+		return r:Skip("steps 5-7 didn't all run: nothing to judge")
+	end
 	for _, spec in ipairs(WHOLE_BARS) do
 		local name = spec[1]
-		local off, cine, fight = run.seen.off[name], run.seen.cine[name], run.seen.fight[name]
+		local off, cine, fight = seen.off[name], seen.cine[name], seen.barfight[name]
 		local any = (off and off.icons or 0) + (cine and cine.icons or 0) + (fight and fight.icons or 0)
 		if not (off and off.made) then
-			Verdict(name, nil, "not made: its bar is off or empty")
+			Verdict(r, name, nil, "not made: its bar is off or empty")
 		elseif any == 0 then
 			-- (An empty bar is kept at alpha 0: nothing to see either way.)
-			Verdict(name .. ": no icons the whole run", nil, "empty, nothing to tell")
+			Verdict(r, name .. ": no icons the whole run", nil, "empty, nothing to tell")
 		else
 			local detail = ("CineMode off %s, on %s, fight %s; row In combat %s"):format(tostring(Seen(off)),
 				tostring(Seen(cine)), tostring(Seen(fight)), tostring(fight and fight.rowOn))
 			if Seen(off) == false then
-				Verdict(name .. ": hidden with CineMode OFF", false, detail)
+				Verdict(r, name .. ": hidden with CineMode OFF", false, detail)
 			elseif fight and fight.rowOn and Seen(fight) == false then
-				Verdict(name .. ": hidden in the FIGHT though its row's In combat is ticked", false, detail)
+				Verdict(r, name .. ": hidden in the FIGHT though its row's In combat is ticked", false, detail)
 			else
-				Verdict(name .. ": as its row says", Seen(off) ~= nil, detail)
+				Verdict(r, name .. ": as its row says", Seen(off) ~= nil, detail)
 			end
 		end
 	end
-	run.ticker:Cancel()
-	run = nil
-	ns.PadTestBox("Test done. Type /reload to save it, then say 'check log'.", "", 1, 0.82, 0)
-	C_Timer.After(20, function() if not run then ns.PadTestBoxHide() end end)
 end
 
 local function WhyAll(tag)
@@ -380,123 +379,140 @@ local function SetCine(want)
 	end
 end
 
-local function BarsTest()
-	CinematicDB.euiCdTestLog = {}
-	STEPS = BAR_STEPS
-	run = { step = 1, at = GetTime(), seen = {}, darks = {}, firsts = {}, bars = true }
-	local meta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-	local function Version(addon)
-		local ok, value = pcall(meta, addon, "Version")
-		return ok and tostring(value) or "?"
+-- What's up now, icons or whole bars: { [key] = facts } and its lines.
+local function IconSnapshot() return Snapshot() end
+local function BarSnapshot()
+	local facts, lines = {}, {}
+	for _, spec in ipairs(WHOLE_BARS) do
+		local f = BarFacts(spec[1], spec[2])
+		facts[spec[1]] = f
+		lines[#lines + 1] = BarLine(f)
 	end
-	local _, class = UnitClass("player")
-	Log(("start bars %s: Cinematic %s, game %s, EllesmereUI CDM %s, profile %s, class %s"):format(
-		date("%Y-%m-%d %H:%M"), Version(addonName), tostring((GetBuildInfo())),
-		Version("EllesmereUICooldownManager"), tostring(ns.ActiveProfile and ns.ActiveProfile()), tostring(class)))
-	LogOurSettings()
-	LogEuiSettings()
-	SetCine(false)
+	return facts, lines
+end
+
+-- Twice a second while a step records: the snapshot logged when it changes.
+local function Record(take, cine)
+	if run.ticker then run.ticker:Cancel() end
+	run.take = take
 	run.ticker = C_Timer.NewTicker(0.5, function()
 		if not run then return end
-		local step = STEPS[run.step]
-		local into = GetTime() - run.at
-		if into < WAIT then
-			ns.PadTestBox(step.say, ("GET READY: starts in %d"):format(math.ceil(WAIT - into)), 1, 0.82, 0)
-		else
-			ns.PadTestBox(step.say, ("RECORDING: %d sec left"):format(math.ceil(step.secs - into)), 0.2, 1, 0.2)
-		end
-		local facts, lines = {}, {}
-		for _, spec in ipairs(WHOLE_BARS) do
-			local f = BarFacts(spec[1], spec[2])
-			facts[spec[1]] = f
-			lines[#lines + 1] = BarLine(f)
-		end
+		local _, lines = take()
 		local text = table.concat(lines, "\n")
 		if text ~= run.last then
 			run.last = text
-			Log(("snapshot (combat %s, CineMode %s):"):format(InCombatLockdown() and "yes" or "no",
-				ns.lastCinematic and "on" or "off"))
+			Log(("snapshot (combat %s%s):"):format(InCombatLockdown() and "yes" or "no",
+				cine and (", CineMode " .. (ns.lastCinematic and "on" or "off")) or ""))
 			for _, line in ipairs(lines) do Log("  " .. line) end
-		end
-		if into >= step.secs then
-			run.seen[step.tag] = facts
-			WhyAll(step.tag)
-			Shot(step.tag)
-			if run.step >= #STEPS then
-				run.ticker:Cancel()
-				C_Timer.After(0.8, function() if run then BarsFinish() end end)
-				return
-			end
-			run.step, run.at = run.step + 1, GetTime()
-			SetCine(STEPS[run.step].cine)
 		end
 	end)
 end
 
-function ns.EuiCooldownTest(bars)
-	if run then
-		run.ticker:Cancel()
-		run = nil
-		ns.cooldownFadePaused = nil
-		ns.readyPace.due = true
-		ns.PadTestBoxHide()
-		ns.Print("euicd test stopped")
-		return
+local function StopRecording()
+	if run and run.ticker then run.ticker:Cancel() run.ticker = nil end
+end
+
+-- Which steps this run's words want: "icons" (1-4), "bars" (5-8) or
+-- "steps" (step numbers: each as asked).
+local mode = "icons"
+local function Wanted(r, want)
+	if mode ~= "steps" and mode ~= want then
+		r:Skip(("not this run's part (%s): /cine debug euicd%s runs it"):format(mode, want == "bars" and " bars" or ""))
+		return false
 	end
-	local isLoaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
-	if not isLoaded("EllesmereUICooldownManager") then
-		ns.Print("euicd test: EllesmereUI Cooldown Manager isn't loaded")
-		return
-	end
-	if bars then
-		BarsTest()
-		return
-	end
-	STEPS = ICON_STEPS
-	CinematicDB.euiCdTestLog = {}
-	run = { step = 1, at = GetTime(), seen = {}, darks = {}, firsts = {} }
-	local meta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-	local function Version(addon)
-		local ok, value = pcall(meta, addon, "Version")
-		return ok and tostring(value) or "?"
-	end
-	local _, class = UnitClass("player")
-	local spec = GetSpecialization and GetSpecialization()
-	Log(("start %s: Cinematic %s, game %s, EllesmereUI CDM %s, profile %s, class %s spec %s, CineMode %s"):format(
-		date("%Y-%m-%d %H:%M"), Version(addonName), tostring((GetBuildInfo())),
-		Version("EllesmereUICooldownManager"), tostring(ns.ActiveProfile and ns.ActiveProfile()), tostring(class),
-		tostring(spec), ns.lastCinematic and "on" or "off"))
-	LogOurSettings()
-	LogEuiSettings()
-	run.ticker = C_Timer.NewTicker(0.5, function()
-		if not run then return end
-		local step = STEPS[run.step]
-		local into = GetTime() - run.at
-		if into < WAIT then
-			ns.PadTestBox(step.say, ("GET READY: starts in %d"):format(math.ceil(WAIT - into)), 1, 0.82, 0)
+	if not run then return r:Skip("EllesmereUI Cooldown Manager isn't loaded") end
+	return true
+end
+
+local function TimedStep(spec, bars)
+	return function(r)
+		if not Wanted(r, bars and "bars" or "icons") then return end
+		run.tag = spec.tag
+		if bars then
+			SetCine(spec.cine)
 		else
-			ns.PadTestBox(step.say, ("RECORDING: %d sec left"):format(math.ceil(step.secs - into)), 0.2, 1, 0.2)
-		end
-		local icons, lines = Snapshot()
-		local text = table.concat(lines, "\n")
-		if text ~= run.last then
-			run.last = text
-			Log(("snapshot (combat %s):"):format(InCombatLockdown() and "yes" or "no"))
-			for _, line in ipairs(lines) do Log("  " .. line) end
-		end
-		if into >= step.secs then
-			run.seen[step.tag] = icons
-			Shot(step.tag)
-			if run.step >= #STEPS then
-				run.ticker:Cancel()
-				C_Timer.After(0.6, function() if run then Finish() end end)
-				return
-			end
-			run.step, run.at = run.step + 1, GetTime()
-			-- (Step 2 pauses our per-spell fades; step 3 puts them back.)
-			ns.cooldownFadePaused = STEPS[run.step].tag == "paused" or nil
+			-- (Step 2 pauses our per-spell fades; the others have them on.)
+			ns.cooldownFadePaused = spec.paused or nil
 			ns.readyPace.due = true
 			Log("our per-spell fades " .. (ns.cooldownFadePaused and "PAUSED" or "on"))
 		end
-	end)
+		Record(bars and BarSnapshot or IconSnapshot, bars)
+		r:Prompt(spec.say, ("%d s recorded."):format(spec.secs), spec.secs, nil, spec.tag ~= "fight"
+			and spec.tag ~= "barfight")
+		r:Sleep(spec.secs)
+		run.seen[spec.tag] = (bars and BarSnapshot or IconSnapshot)()
+		StopRecording()
+		if bars then WhyAll(spec.tag) end
+		r:Shot(spec.tag)
+		r:Log(("%s recorded: %d %s"):format(spec.tag, (function()
+			local n = 0
+			for _ in pairs(run.seen[spec.tag]) do n = n + 1 end
+			return n
+		end)(), bars and "bars" or "icons"))
+	end
 end
+
+local steps = {}
+for _, spec in ipairs(ICON_STEPS) do
+	steps[#steps + 1] = { key = spec.tag, title = spec.say:match("^(.-)%. "), seconds = spec.secs,
+		run = TimedStep(spec, false) }
+end
+steps[#steps + 1] = { key = "icons", title = "a verdict per spell", handsOff = true, run = function(r)
+	if Wanted(r, "icons") then IconVerdicts(r) end
+end }
+for _, spec in ipairs(BAR_STEPS) do
+	steps[#steps + 1] = { key = spec.tag, title = spec.say:match("^(.-)%. "), seconds = spec.secs,
+		run = TimedStep(spec, true) }
+end
+steps[#steps + 1] = { key = "bars", title = "a verdict per bar", handsOff = true, run = function(r)
+	if Wanted(r, "bars") then BarVerdicts(r) end
+end }
+
+ns.TestKit.Define({
+	name = "euicd",
+	key = "euiCdTest",
+	title = "EllesmereUI cooldowns",
+	about = "icons missing from EllesmereUI's cooldown bar (bars: whole bars hidden in or out of CineMode)",
+	needs = "EllesmereUI Cooldown Manager, a target dummy or an enemy to attack",
+	cineMode = true, -- (icons: as you have it; bars: it switches it itself)
+	files = { "Support/EllesmereUI.lua", "Frames.lua" },
+	setup = function(r)
+		local words = r.arg or ""
+		mode = words:find("bars") and "bars" or words:find("%d") and "steps" or "icons"
+		r:Keep("cine", ns.lastCinematic and true or false)
+		run = nil
+		local isLoaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+		if not isLoaded("EllesmereUICooldownManager") then
+			r:Log("EllesmereUI Cooldown Manager isn't loaded: every step skips")
+			return
+		end
+		r:AddonReady("EllesmereUI")
+		run = { tag = "start", seen = {}, darks = {}, firsts = {} }
+		local meta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+		local function Version(addon)
+			local ok, value = pcall(meta, addon, "Version")
+			return ok and tostring(value) or "?"
+		end
+		local _, class = UnitClass("player")
+		local spec = GetSpecialization and GetSpecialization()
+		Log(("start %s (%s): Cinematic %s, game %s, EllesmereUI CDM %s, profile %s, class %s spec %s, CineMode %s"):format(
+			mode, date("%Y-%m-%d %H:%M"), Version(addonName), tostring((GetBuildInfo())),
+			Version("EllesmereUICooldownManager"), tostring(ns.ActiveProfile and ns.ActiveProfile()), tostring(class),
+			tostring(spec), ns.lastCinematic and "on" or "off"))
+		LogOurSettings()
+		LogEuiSettings()
+	end,
+	putBack = function(extra)
+		StopRecording()
+		run = nil
+		ns.cooldownFadePaused = nil
+		if ns.readyPace then ns.readyPace.due = true end
+		local was = extra.cine
+		if was ~= nil and was ~= "<nil>" and (ns.lastCinematic and true or false) ~= was then
+			SetCine(was)
+			return "per-spell fades on, CineMode " .. (was and "on" or "off") .. " again"
+		end
+		return "per-spell fades on"
+	end,
+	steps = steps,
+})

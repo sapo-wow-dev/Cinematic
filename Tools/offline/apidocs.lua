@@ -10,7 +10,7 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
 
-local loaded, reloadText = {}, nil
+local loaded, finished = {}, nil
 CinematicDB = {}
 GetBuildInfo = function() return "12.1.5", "69594", "Aug 28 2026", 120105 end
 date = os.date
@@ -59,10 +59,9 @@ APIDocumentation = { systems = {
 local ns = {
 	isRetail = true,
 	PadTestBox = function() end, PadTestBoxHide = function() end, Print = print,
-	ReloadOrAsk = function(text) reloadText = text end,
 }
 assert(loadfile("Dev/ApiDocsDump.lua"))("Cinematic", ns)
-ns.ApiDocsDump()
+Check("the walk starts (no test kit here: no test defined)", ns.ApiDocsDump(nil, function(dump) finished = dump end) == true)
 RunFrames()
 
 local d = CinematicDB.apiDocs
@@ -79,8 +78,7 @@ local want = {
 for _, w in ipairs(want) do Check("line " .. w, lines[w]) end
 Check("four lines", d and #d.lines == 4, d and #d.lines)
 Check("counts", d and d.counts == "2 systems, 2 functions, 1 events, 1 tables", d and d.counts)
-Check("asks for a reload", reloadText and reloadText:find("Reload to save it"), reloadText)
-Check("reload flag set", CinematicDB.apiDocsReload == true)
+Check("its end called back with the dump", finished ~= nil and finished == d)
 ns.ApiDocsDump("clear")
 Check("clear drops it", CinematicDB.apiDocs == nil)
 

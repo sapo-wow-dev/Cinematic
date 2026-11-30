@@ -6,28 +6,31 @@
 -- view (outdoors), no target. The game's NPC names over heads held on the
 -- whole run (as a fresh install has them), so there's a title to lose; your
 -- moving closer done by the plate range instead of walking (5 yards: no
--- plate on it yet, 60: a plate). Steps on screen, a screenshot each:
---   1 far        friendly NPC plates on, range 5: name and title over the head
---   2 near       the same, range 60: its plate comes (the player's moment)
---   3 near, off  friendly NPC plates off, range 60: the title should stay
---   4 cine far   CineMode on, as 1 (Cinematic's own names rows decide now)
---   5 cine near  CineMode on, as 2 (Cinematic's title line under plates)
---   6 page far   CineMode on, the Nameplates and Names pages on (as a fresh
+-- plate on it yet, 60: a plate).
+-- A kit test (Dev/TestKit.lua). Steps, a screenshot each:
+--   1 place      stand there (10 s to get set, or click Ready); the game's
+--                plate and name settings logged, NPC names held on
+--   2 far        friendly NPC plates on, range 5: name and title over the head
+--   3 near       the same, range 60: its plate comes (the player's moment)
+--   4 near, off  friendly NPC plates off, range 60: the title should stay
+--   5 cine far   CineMode on, as 2 (Cinematic's own names rows decide now)
+--   6 cine near  CineMode on, as 3 (Cinematic's title line under plates)
+--   7 page far   CineMode on, the Nameplates and Names pages on (as a fresh
 --                install has them: CineMode's own name-only plates), far
---   7 page near  the same, near: Service NPCs' titles on Cinematic's plates
--- (Steps 6 and 7 with your own Names and Nameplates rows: their Service NPCs
+--   8 page near  the same, near: Service NPCs' titles on Cinematic's plates
+-- (Steps 7 and 8 with your own Names and Nameplates rows: their Service NPCs
 -- and Friendly NPCs ones and rules logged at the start. The pages' switches
--- put back as they were at the end.)
+-- put back by the kit.)
 -- Every step's game settings held by sets of ours (ns.CVarSet: put back as
--- they let go, and after a /reload by the leftover pass); CineMode off at the
--- start and put back as it was. At the start: the game's plate and name
--- settings, which of our sets hold them, your values from before Cinematic
--- wrote them and its own (cvarsBefore / cvarsOurs), and your Names and
--- Nameplates rows for friendly and service NPCs. Each step, settled and at its
--- end: every NPC plate (pets and guardians left out): name, title as read,
--- plate and name drawn, Cinematic's title line. The title the game draws over
--- a head can't be read by addons: the screenshots settle that part. Into
--- CinematicDB.npcTitleLog. Dev copy only (CinematicDev.toc).
+-- they let go, and after a /reload by the leftover pass); CineMode off for
+-- steps 2-4, put back as it was at the end. At the start: the game's plate
+-- and name settings, which of our sets hold them, your values from before
+-- Cinematic wrote them and its own (cvarsBefore / cvarsOurs), and your Names
+-- and Nameplates rows for friendly and service NPCs. Each step, settled and
+-- at its end: every NPC plate (pets and guardians left out): name, title as
+-- read, plate and name drawn, Cinematic's title line. The title the game
+-- draws over a head can't be read by addons: the screenshots settle that
+-- part. Into CinematicDB.npcTitleLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
 local SETUP, STEP, SETTLE, CINE_SETTLE = 10, 8, 2, 3 -- seconds
@@ -47,37 +50,6 @@ local OFF = ns.CVarSet("NPC title test: plates off", "/cine debug npctitle: frie
 	{ secure = true, values = { nameplateShowFriendlyNPCs = "0", nameplateMaxDistance = "60" } })
 local SETS = { BASE, FAR, NEAR, OFF }
 
--- plates: NPC plates expected drawn (true/false), nil to just report.
-local STEPS = {
-	{ key = "far", set = FAR, plates = false, say = "FAR: plates on, but only within 5 yards. Stand still." },
-	{ key = "near", set = NEAR, plates = true, say = "NEAR: plates on, within 60 yards. Stand still." },
-	{ key = "near, off", set = OFF, plates = false, say = "NEAR, plates OFF. Stand still." },
-	{ key = "cine far", set = FAR, cine = true, say = "CineMode ON, far (5 yards). Stand still." },
-	{ key = "cine near", set = NEAR, cine = true, say = "CineMode ON, near (60 yards). Stand still." },
-	{ key = "page far", set = FAR, cine = true, page = true,
-		say = "CineMode ON, Nameplates page ON, far (5 yards). Stand still." },
-	{ key = "page near", set = NEAR, cine = true, page = true,
-		say = "CineMode ON, Nameplates page ON, near (60 yards). Stand still." },
-}
-
-local run -- { at, index, step, pass, fail, cineWas, pageWas, pageOn, ticker }
-
--- (Cut short by a /reload while the pages were on for steps 6 and 7: put back.)
-local restorer = CreateFrame("Frame")
-restorer:RegisterEvent("PLAYER_ENTERING_WORLD")
-restorer:SetScript("OnEvent", function(self)
-	self:UnregisterAllEvents()
-	local was = CinematicDB and CinematicDB.npcTitlePageWas
-	if was and ns.db then
-		ns.db.handlePlates, ns.db.handleNames = was.plates, was.names
-		CinematicDB.npcTitlePageWas = nil
-	end
-end)
-
-local function Say(text)
-	local log = CinematicDB and CinematicDB.npcTitleLog
-	if log then log[#log + 1] = ("%.2f %s"):format(run and GetTime() - run.at or 0, text) end
-end
 local function Plain(value)
 	if issecretvalue and issecretvalue(value) then return nil end
 	return value
@@ -103,22 +75,22 @@ end
 local function CineOn()
 	return ns.IsCineModeOn and ns.IsCineModeOn() and true or false
 end
-local function SetCine(on)
+local function SetCine(r, on)
 	if CineOn() ~= on and _G.Cinematic_ToggleCineMode then
 		_G.Cinematic_ToggleCineMode()
-		Say("  CineMode turned " .. (on and "ON" or "OFF") .. " by the test")
+		if r then r:Log("CineMode turned " .. (on and "ON" or "OFF") .. " by the test") end
 	end
 end
 
 -- Who has the game's plate and name settings, and Cinematic's own rows for
 -- friendly and service NPCs (the Names grid writes the NPC names settings
 -- as yours: an unticked Friendly NPCs row turns them off).
-local function SetupLines()
+local function SetupLines(r)
 	local keep = ns.chardb or ns.db
 	local before, ours = keep.cvarsBefore or {}, keep.cvarsOurs or {}
 	for _, cvar in ipairs(CVARS) do
 		local holder = ns.CVarHolder and ns.CVarHolder(cvar)
-		Say(("  %s now %s; held by %s; yours before Cinematic %s, Cinematic's %s; saved %s"):format(cvar,
+		r:Log(("%s now %s; held by %s; yours before Cinematic %s, Cinematic's %s; saved %s"):format(cvar,
 			tostring(GetCVar(cvar)), holder and tostring(holder.label) or "none", tostring(before[cvar]),
 			tostring(ours[cvar]), tostring(ns.db.savedCVars and ns.db.savedCVars[cvar])))
 	end
@@ -130,8 +102,8 @@ local function SetupLines()
 		end
 	end
 	table.sort(rows)
-	Say("  rows ticked: " .. (#rows > 0 and table.concat(rows, ", ") or "none"))
-	Say(("  handlePlates %s, handleNames %s, nameServiceShow %s, nameServiceClassOnly %s, questObjectGlow %s,"
+	r:Log("rows ticked: " .. (#rows > 0 and table.concat(rows, ", ") or "none"))
+	r:Log(("handlePlates %s, handleNames %s, nameServiceShow %s, nameServiceClassOnly %s, questObjectGlow %s,"
 		.. " CineMode %s"):format(tostring(ns.db.handlePlates), tostring(ns.db.handleNames),
 		tostring(ns.db.nameServiceShow), tostring(ns.db.nameServiceClassOnly), tostring(ns.db.questObjectGlow),
 		tostring(CineOn())))
@@ -139,16 +111,16 @@ local function SetupLines()
 	for _, kind in ipairs(ns.SERVICE_KINDS or {}) do
 		kinds[#kinds + 1] = kind.key .. (ns.db["nameService" .. kind.key] and "+" or "-")
 	end
-	Say("  Service NPCs kinds: " .. table.concat(kinds, " "))
+	r:Log("Service NPCs kinds: " .. table.concat(kinds, " "))
 	local rules = ns.db.frameRules or {}
-	Say(("  rules: name:ServiceNPCs '%s', name:FriendlyNPCs '%s', plate:FriendlyNPCs '%s'"):format(
+	r:Log(("rules: name:ServiceNPCs '%s', name:FriendlyNPCs '%s', plate:FriendlyNPCs '%s'"):format(
 		tostring(rules["name:ServiceNPCs"]), tostring(rules["name:FriendlyNPCs"]), tostring(rules["plate:FriendlyNPCs"])))
 end
 
 -- Every NPC plate now (players, pets and guardians left out), one line each;
 -- returns how many are drawn, how many with a title, and how many of those
 -- show Cinematic's title line.
-local function Dump(label)
+local function Dump(r, label)
 	local drawn, titled, lined = 0, 0, 0
 	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
 		local frame = plate.UnitFrame
@@ -172,152 +144,119 @@ local function Dump(label)
 					if line2Shown then lined = lined + 1 end
 				end
 			end
-			Say(("  %s %s: plate visible %s alpha %s; game name visible %s alpha %s; our name %s; title line %s; %s"
+			r:Log(("%s %s: plate visible %s alpha %s; game name visible %s alpha %s; our name %s; title line %s; %s"
 				.. "; target %s"):format(label, tostring(Ask(UnitName, unit)), tostring(visible), Alpha(plate),
 				tostring(name and Ask(name.IsVisible, name)), Alpha(name), ours and ("alpha " .. Alpha(ours)) or "none",
 				line2 and ("'" .. tostring(Plain(line2:GetText())) .. "' visible " .. tostring(line2Shown) .. " alpha "
 				.. Alpha(line2)) or "none", title, tostring(Ask(UnitIsUnit, unit, "target"))))
 		end
 	end
-	Say(("  %s: %d NPC plates drawn, %d of them with a title, %d showing Cinematic's title line"):format(label, drawn,
+	r:Log(("%s: %d NPC plates drawn, %d of them with a title, %d showing Cinematic's title line"):format(label, drawn,
 		titled, lined))
 	return drawn, titled, lined
 end
 
-local function Shot(what)
-	if ns.PadTestBoxHide then ns.PadTestBoxHide() end
-	local ok = pcall(function() Screenshot() end)
-	Say(ok and ("  screenshot (%s) at %s"):format(what, date("%m%d%y_%H%M%S")) or "  screenshot failed")
-end
+-- One step: the settings applied, settled, a dump and a screenshot, the rest
+-- of the step, a dump at its end and its verdict. plates: NPC plates expected
+-- drawn (true/false), nil to just report.
+local SPECS = {
+	{ key = "far", set = FAR, plates = false, say = "FAR: plates on, but only within 5 yards. Stand still." },
+	{ key = "near", set = NEAR, plates = true, say = "NEAR: plates on, within 60 yards. Stand still." },
+	{ key = "near, off", set = OFF, plates = false, say = "NEAR, plates OFF. Stand still." },
+	{ key = "cine far", set = FAR, cine = true, say = "CineMode ON, far (5 yards). Stand still." },
+	{ key = "cine near", set = NEAR, cine = true, say = "CineMode ON, near (60 yards). Stand still." },
+	{ key = "page far", set = FAR, cine = true, page = true,
+		say = "CineMode ON, Nameplates page ON, far (5 yards). Stand still." },
+	{ key = "page near", set = NEAR, cine = true, page = true,
+		say = "CineMode ON, Nameplates page ON, near (60 yards). Stand still." },
+}
+local PLAIN, CINE = STEP, STEP + CINE_SETTLE - SETTLE -- (a step's seconds)
 
-local function Prompt(text, sub, waiting)
-	ns.PadTestBox(text, sub, waiting and 1 or 0.3, waiting and 0.82 or 1, waiting and 0 or 0.3)
-end
-
-local function Verdict(ok, text)
-	run[ok and "pass" or "fail"] = run[ok and "pass" or "fail"] + 1
-	Say(("  %s %s"):format(ok and "PASS" or "FAIL", text))
-end
-
-local function EndStep()
-	local step = run.step
-	if not step then return end
-	local spec = step.spec
-	local drawn, titled, lined = Dump("at end")
-	local range = GetCVar("nameplateMaxDistance")
-	if spec.plates == false then
-		Verdict(drawn == 0, ("%s: %d NPC plates drawn, expected none (range %s); its screenshot shows the names and"
-			.. " titles over heads"):format(spec.key, drawn, tostring(range)))
-	elseif spec.plates then
-		Verdict(titled > 0, ("%s: %d NPC plates drawn, %d with a title (needed: one with a title to show the"
-			.. " moment); compare its screenshot with step 1's"):format(spec.key, drawn, titled))
-	else
-		Say(("  RESULT %s: %d NPC plates drawn, %d with a title, %d of those with Cinematic's title line; see its"
-			.. " screenshot"):format(spec.key, drawn, titled, lined))
-	end
-	ns.ApplyCVarSet(spec.set, false)
-	run.step = nil
-end
-
-local function Finish(done)
-	if run.ticker then run.ticker:Cancel() end
-	if run.step then EndStep() end
-	SetCine(false)
-	if run.pageOn then
-		ns.db.handlePlates, ns.db.handleNames = run.pageWas[1], run.pageWas[2]
-		CinematicDB.npcTitlePageWas = nil
-		Say(("  Nameplates and Names pages put back (%s, %s)"):format(tostring(run.pageWas[1]),
-			tostring(run.pageWas[2])))
-	end
-	for i = #SETS, 1, -1 do ns.ApplyCVarSet(SETS[i], false) end
-	if run.cineWas then SetCine(true) end
-	Say("settings after: " .. CVarLine())
-	Say(("done: %d PASS, %d FAIL%s"):format(run.pass, run.fail, done and "" or " (stopped early)"))
-	run = nil
-	ns.PadTestBox(done and "Test done. /reload, then say \"check log\"." or "Test stopped.", "", 1, 0.82, 0)
-	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
-end
-
-local function Tick()
-	local now = GetTime() - run.at
-	if InCombatLockdown() then
-		Say("stopped: a fight started")
-		Finish(false)
-		return
-	end
-	if now < SETUP then
-		Prompt("Stand OUTDOORS 10 to 15 yards from a TRAINER or VENDOR (a title under its name), in plain view,"
-			.. " NO target. Then stand still: the test changes the settings itself.",
-			("Starts in %d"):format(math.ceil(SETUP - now)), true)
-		return
-	end
-	local step = run.step
-	if not step or GetTime() - step.at >= STEP + (step.spec.cine and CINE_SETTLE - SETTLE or 0) then
-		EndStep()
-		run.index = run.index + 1
-		local spec = STEPS[run.index]
-		if not spec then
-			Finish(true)
-			return
-		end
-		if spec.page and not run.pageOn then
+local function RunStep(r, index)
+	local spec = SPECS[index]
+	do
+		if InCombatLockdown() then return r:Skip("in a fight: the game won't change plate settings then") end
+		if spec.page and not ns.db.handlePlates or spec.page and not ns.db.handleNames then
 			-- (CineMode off and on round it, so it's applied afresh with the pages on.)
-			SetCine(false)
-			run.pageOn = true
-			CinematicDB.npcTitlePageWas = { plates = run.pageWas[1], names = run.pageWas[2] }
-			ns.db.handlePlates, ns.db.handleNames = true, true
+			SetCine(r, false)
+			r:Set("handlePlates", true)
+			r:Set("handleNames", true)
 			if ns.EnsurePlateRows then ns.EnsurePlateRows() end
-			Say(("  Nameplates and Names pages turned ON by the test (were %s, %s)"):format(tostring(run.pageWas[1]),
-				tostring(run.pageWas[2])))
 		end
-		SetCine(spec.cine and true or false)
+		SetCine(r, spec.cine and true or false)
+		ns.ApplyCVarSet(BASE, true)
 		ns.ApplyCVarSet(spec.set, true)
-		run.step = { spec = spec, at = GetTime() }
-		Say(("--- step %d: %s (CineMode %s, target %s) ---"):format(run.index, spec.key, tostring(CineOn()),
-			tostring(Ask(UnitExists, "target") or false)))
-		Say("  settings: " .. CVarLine())
-		step = run.step
+		r:Log(("CineMode %s, target %s; settings: %s"):format(tostring(CineOn()), tostring(Ask(UnitExists, "target") or false),
+			CVarLine()))
+		local settle = spec.cine and CINE_SETTLE or SETTLE
+		local total = STEP + (spec.cine and CINE_SETTLE - SETTLE or 0)
+		r:Prompt("Hands off: " .. spec.say, "Recording.", total, nil, true)
+		r:Sleep(settle)
+		r:Log("settings settled: " .. CVarLine())
+		Dump(r, "settled")
+		r:Shot(spec.key)
+		r:Sleep(math.max(0, total - settle - 1))
+		local drawn, titled, lined = Dump(r, "at end")
+		local range = GetCVar("nameplateMaxDistance")
+		if spec.plates == false then
+			r:Verdict(drawn == 0, ("%s: %d NPC plates drawn, expected none (range %s); its screenshot shows the names and"
+				.. " titles over heads"):format(spec.key, drawn, tostring(range)))
+		elseif spec.plates then
+			r:Verdict(titled > 0, ("%s: %d NPC plates drawn, %d with a title (needed: one with a title to show the"
+				.. " moment); compare its screenshot with step 2's"):format(spec.key, drawn, titled))
+		else
+			r:Log(("RESULT %s: %d NPC plates drawn, %d with a title, %d of those with Cinematic's title line; see its"
+				.. " screenshot"):format(spec.key, drawn, titled, lined))
+		end
+		ns.ApplyCVarSet(spec.set, false)
 	end
-	local into = GetTime() - step.at
-	local settle = step.spec.cine and CINE_SETTLE or SETTLE
-	if into >= settle and not step.settled then
-		step.settled = true
-		Say("  settings settled: " .. CVarLine())
-		Dump("settled")
-		Shot(step.spec.key)
-		return
-	end
-	if into >= settle and into < settle + 1 then return end -- (the screenshot's moment: no box)
-	local total = STEP + (step.spec.cine and CINE_SETTLE - SETTLE or 0)
-	Prompt(("%d/%d: %s"):format(run.index, #STEPS, step.spec.say), ("RECORDING: %d sec left"):format(
-		math.ceil(total - into)), false)
 end
 
-function ns.NpcTitleTest()
-	if run then
-		Finish(false)
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("npc title test: not in a fight")
-		return
-	end
-	CinematicDB.npcTitleLog = {}
-	run = { at = GetTime(), index = 0, pass = 0, fail = 0, pageWas = { ns.db.handlePlates, ns.db.handleNames } }
-	Say(("start: %s (game %s), version %s, target %s, plates up %d"):format(ns.isRetail and "retail" or "Forever",
-		tostring((select(4, GetBuildInfo()))), tostring(Ask(C_AddOns and C_AddOns.GetAddOnMetadata, "CinematicDev",
-		"Version")), tostring(Ask(UnitExists, "target") or false), #(C_NamePlate.GetNamePlates() or {})))
-	Say("settings at the start:")
-	SetupLines()
-	run.cineWas = CineOn()
-	SetCine(false)
-	ns.ApplyCVarSet(BASE, true)
-	run.ticker = C_Timer.NewTicker(0.25, function()
-		local ok, err = pcall(Tick)
-		if not ok then
-			Say("error: " .. tostring(err))
-			if run then Finish(false) end
-		end
-	end)
-	ns.TestPrompt("NPC title test: follow the box (type it again to stop)")
-end
+ns.TestKit.Define({
+	name = "npctitle",
+	key = "npcTitle",
+	title = "NPC titles up close",
+	about = "NPC titles going away up close, by plate settings, CineMode and the Nameplates and Names pages",
+	needs = "Outdoors, 10 to 15 yards from a trainer or vendor (a title under its name), out of a fight, no target",
+	cineMode = true, -- (steps 5-8 turn it on themselves)
+	settings = { "handlePlates", "handleNames" },
+	cvars = CVARS,
+	files = { "Core.lua", "Plates/PlateGuild.lua", "Frames.lua" },
+	finish = function() SetCine(nil, false) end,
+	putBack = function(extra)
+		for i = #SETS, 1, -1 do ns.ApplyCVarSet(SETS[i], false) end
+		local was = extra and extra.cineWas
+		if was ~= nil and was ~= "<nil>" then SetCine(nil, was) end
+		return "the test's plate and name settings let go, CineMode " .. (CineOn() and "on" or "off") .. " as it was"
+	end,
+	steps = {
+		{ key = "place", title = "stand by a trainer or vendor", run = function(r)
+			r:Keep("cineWas", CineOn())
+			r:Log(("start: %s (game %s), version %s, target %s, plates up %d"):format(ns.isRetail and "retail" or "Forever",
+				tostring((select(4, GetBuildInfo()))), tostring(Ask(C_AddOns and C_AddOns.GetAddOnMetadata, "CinematicDev",
+				"Version")), tostring(Ask(UnitExists, "target") or false), #(C_NamePlate.GetNamePlates() or {})))
+			r:Log("settings at the start:")
+			SetupLines(r)
+			local at = GetTime() + SETUP
+			r:WaitFor("Stand OUTDOORS 10 to 15 yards from a TRAINER or VENDOR (a title under its name), in plain view,"
+				.. " NO target. Then stand still: the test changes the settings itself.",
+				{ seconds = SETUP, buttons = { "Ready" }, check = function() return GetTime() >= at end })
+			SetCine(r, false)
+			ns.ApplyCVarSet(BASE, true)
+		end },
+		{ key = "far", title = "friendly NPC plates on, 5 yards", handsOff = true, seconds = PLAIN,
+			run = function(r) RunStep(r, 1) end },
+		{ key = "near", title = "friendly NPC plates on, 60 yards", handsOff = true, seconds = PLAIN,
+			run = function(r) RunStep(r, 2) end },
+		{ key = "near, off", title = "friendly NPC plates off, 60 yards", handsOff = true, seconds = PLAIN,
+			run = function(r) RunStep(r, 3) end },
+		{ key = "cine far", title = "CineMode on, 5 yards", handsOff = true, seconds = CINE,
+			run = function(r) RunStep(r, 4) end },
+		{ key = "cine near", title = "CineMode on, 60 yards", handsOff = true, seconds = CINE,
+			run = function(r) RunStep(r, 5) end },
+		{ key = "page far", title = "CineMode and the Nameplates and Names pages on, 5 yards", handsOff = true,
+			seconds = CINE, run = function(r) RunStep(r, 6) end },
+		{ key = "page near", title = "CineMode and the Nameplates and Names pages on, 60 yards", handsOff = true,
+			seconds = CINE, run = function(r) RunStep(r, 7) end },
+	},
+})
