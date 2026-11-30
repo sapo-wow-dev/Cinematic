@@ -136,6 +136,7 @@ local function Sleep(plate)
 	sleep.asleep[plate] = true
 	sleep.pending[plate] = nil
 	sleep.count.slept = sleep.count.slept + 1
+	if ns.plateNameTrail then ns.plateNameTrail(plate, "sleeps") end -- (the names test's: PlateParts' OwnName)
 	local frame = plate.UnitFrame
 	if not frame or sleep.mode == "ours" then return end
 	if sleep.mode == "strip" and not sleep.stash[frame] then Strip(frame) end
@@ -150,6 +151,7 @@ function sleep.Wake(plate)
 	if not (plate and sleep.asleep[plate]) then return end
 	sleep.asleep[plate] = nil
 	sleep.count.woke = sleep.count.woke + 1
+	if ns.plateNameTrail then ns.plateNameTrail(plate, "wakes") end
 	local frame = plate.UnitFrame
 	if frame then
 		Unstrip(frame)
@@ -208,6 +210,7 @@ ns.SetOnUpdate(driver, ns.Profiled("Plate wake", function(self)
 	for plate in pairs(sleep.pending) do
 		sleep.pending[plate] = nil
 		if not sleep.asleep[plate] and plate.UnitFrame then
+			if ns.plateNameTrail then ns.plateNameTrail(plate, "woken: its work done again") end
 			for _, fn in ipairs(wakers) do
 				local ok, err = pcall(fn, plate)
 				if not ok and ns.Log then ns.Log("plates", "plate wake error: " .. tostring(err)) end

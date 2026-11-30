@@ -1,0 +1,159 @@
+-- Names left on pooled unit frames (offline, Lua 5.1 via run.py):
+--   python -I Tools/offline/run.py Tools/offline/platepool.lua forever
+-- On WoW Forever a plate's unit frame comes from a pool
+-- (Blizzard_NamePlateBase's AcquireUnitFrame / ReleaseUnitFrame): on removal
+-- the game gives it back BEFORE an addon's NAME_PLATE_UNIT_REMOVED runs
+-- (plate.UnitFrame nil there: 153 of 153 removals, /cine debug npcnames 8,
+-- 2026-11-30), then hands it to the next plate. Our name text for a plate
+-- showing its name alone was left showing on it, under an enemy plate's bar
+-- in another unit's name (Discord, 2026-11-30). Plates/PlateParts.lua's
+-- removal now finds the frame by the plate its text was drawn for.
+-- Checked, old way (ns.plateGoneFrameOld) and fixed: a friendly NPC's
+-- name-only plate removed the Forever way, its frame handed to an enemy's
+-- plate; the frame still on the plate at removal (retail's order); no removal
+-- event at all (the new plate's arrival hides it); and a name-only plate
+-- given a frame keeps its own text. PASS or FAIL.
+-- luacheck: push ignore 111 112 113 121 122
+local client = arg and arg[1] or "forever"
+package.path = "Tools/offline/?.lua;" .. package.path
+local wow = dofile("Tools/offline/wow.lua")
+wow.Install(client)
+local ns = {}
+for line in io.lines("Cinematic.toc") do
+	line = line:gsub("\r", "")
+	if line ~= "" and not line:find("^#") then
+		local chunk, loadErr = loadfile((line:gsub("\\", "/")))
+		if not chunk then print("FAIL " .. line .. " doesn't compile: " .. tostring(loadErr)) end
+		if chunk then
+			local ok, err = pcall(chunk, "Cinematic", ns)
+			if not ok then wow.Warn(line .. ": " .. tostring(err)) end
+		end
+	end
+end
+wow.Fire("ADDON_LOADED", "Cinematic")
+wow.Fire("PLAYER_LOGIN")
+
+-- Plates by unit token, as the game gives them.
+local byUnit = {}
+C_NamePlate = C_NamePlate or {}
+C_NamePlate.GetNamePlateForUnit = function(unit) return byUnit[unit] end
+C_NamePlate.GetNamePlates = function()
+	local list = {}
+	for _, plate in pairs(byUnit) do list[#list + 1] = plate end
+	return list
+end
+UnitName = function(unit) return "Unit " .. tostring(unit) end
+-- luacheck: pop
+ns.Reachable = function() return true end
+ns.namesTestNoSight = true -- (names show at once: no sight wait)
+-- (Our own text for names shown alone: Enable Style and the Nameplates
+-- page's name tick on.)
+ns.db.styleGeneral, ns.db.plateNameStyle = true, true
+ns.StyleOn = function() return true end
+ns.GameOwnsObjectPlate = function() return false end -- (a unit's plate, not an object's: QuestGlow.lua)
+
+local failed = 0
+local function Check(ok, text)
+	print((ok and "PASS " or "FAIL ") .. text)
+	if not ok then failed = failed + 1 end
+end
+Check(ns.PlateNameOurs ~= nil and ns.HidePlateOwnName ~= nil and ns.SetPlateBody ~= nil,
+	"ns.PlateNameOurs, ns.HidePlateOwnName, ns.SetPlateBody found")
+if failed > 0 then return print(failed .. " FAILED") end
+
+local function NewFrame()
+	local frame = wow.CreateFrame("Button")
+	frame.name = frame:CreateFontString()
+	frame.name:SetText("game name")
+	return frame
+end
+-- (A plain table, not the stand-in's frame: its frames answer any unset
+-- capitalized field with a stub, so plate.UnitFrame would never be nil.)
+local function NewPlate()
+	return { GetAlpha = function() return 1 end, IsVisible = function() return true end,
+		IsShown = function() return true end, IsForbidden = function() return false end, _children = {}, _regions = {} }
+end
+-- The game's arrival: the plate gets a frame from the pool and its unit.
+local function Arrive(plate, frame, unit)
+	plate.UnitFrame, plate.namePlateUnitToken, frame.unit = frame, unit, unit
+	frame:SetParent(plate)
+	byUnit[unit] = plate
+	wow.Fire("NAME_PLATE_UNIT_ADDED", unit)
+end
+-- The game's removal: on Forever the frame goes back first (released), then
+-- addons hear of it; retail's order (released = false) the other way round.
+local function Leave(plate, unit, released)
+	if released then
+		plate.UnitFrame.unit = nil
+		plate.UnitFrame = nil
+	end
+	wow.Fire("NAME_PLATE_UNIT_REMOVED", unit)
+	byUnit[unit] = nil
+	plate.UnitFrame, plate.namePlateUnitToken = nil, nil
+end
+local function NameOnly(plate) ns.SetPlateBody(plate, 0, 1, nil, nil, 0) end
+local function Full(plate) ns.SetPlateBody(plate, 1, 0, nil, nil, 0) end
+local function OursOn(plate)
+	local ours = ns.PlateNameOurs(plate)
+	return ours ~= nil, ours
+end
+
+local n = 0
+-- One case: a friendly name-only plate leaves, its frame goes to an enemy.
+local function Case(old, released, removal)
+	ns.plateGoneFrameOld = old or nil
+	n = n + 1
+	local frame = NewFrame()
+	local friend, enemy = NewPlate(), NewPlate()
+	local a, b = "nameplate" .. (n * 2), "nameplate" .. (n * 2 + 1)
+	Arrive(friend, frame, a)
+	NameOnly(friend)
+	local drawn = OursOn(friend)
+	if removal then
+		Leave(friend, a, released)
+	else
+		byUnit[a], friend.UnitFrame = nil, nil -- (no event heard)
+	end
+	-- (The next plate comes with nothing faded, out of CineMode or in a fight:
+	-- no plate parts levels under 1, no plate held up for its name. Then the
+	-- arrival lays out nothing, and only the removal could have hidden ours.
+	-- In CineMode the arrival's layout hid it by chance.)
+	ns.UpdatePlateParts(false, 60, false)
+	-- (The keeper's half-second sweep lets go of the parts the gone plate
+	-- held faded: the old removal missed them too, frame already gone.)
+	ns.platePartsKept.LetGoOrphans()
+	Arrive(enemy, frame, b)
+	Full(enemy)
+	local on, ours = OursOn(enemy)
+	ns.plateGoneFrameOld = nil
+	return drawn, on, ours
+end
+
+local drawn, on, ours = Case(true, true, true)
+Check(drawn, "setup: our text drawn on a friendly NPC's name-only plate")
+Check(on and ours and not ours.nameOnly, "old way, Forever's order: our text left on the frame, now under an enemy's"
+	.. " plate (the bug)" .. (ours and (": " .. ours.line) or ""))
+drawn, on, ours = Case(false, true, true)
+Check(drawn and not on, "fixed, Forever's order: nothing of ours on the enemy's plate"
+	.. (ours and (": " .. ours.line) or ""))
+drawn, on = Case(true, false, true)
+Check(drawn and not on, "old way, frame still on the plate at removal (retail's order): hidden (unchanged)")
+drawn, on = Case(false, false, true)
+Check(drawn and not on, "fixed, frame still on the plate at removal: hidden")
+drawn, on = Case(false, true, false)
+Check(drawn and not on, "fixed, no removal heard: hidden as the frame's next plate arrives")
+
+-- A name-only plate given a frame keeps its own text (the arrival hides only
+-- what another plate left).
+local frame, plate = NewFrame(), NewPlate()
+n = n + 1
+Arrive(plate, frame, "nameplate" .. (n * 2))
+NameOnly(plate)
+wow.Fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. (n * 2)) -- (heard again: the same plate)
+local still, kept = OursOn(plate)
+Check(still and kept.nameOnly, "a name-only plate's own text kept through its arrival")
+
+for _, warning in ipairs(wow.warnings) do
+	if warning:find("PlateParts") or warning:find("NAME_PLATE") then print("WARN " .. warning) end
+end
+print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))

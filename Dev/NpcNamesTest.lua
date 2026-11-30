@@ -10,6 +10,9 @@
 --   4 turn right  the same, turning right
 --   5 fast left   turning left, fast
 --   6 fast right  turning right, fast
+--   7 play        hands on: play among NPCs and mobs, fight one (stray names, below)
+--   8 pool        stand close to an NPC whose name shows, then hands off: the camera
+--                 turns away, CineMode off, turns back; old plate removal, then the fix
 -- Every frame, each NPC plate (not players): whether its name shows, as
 -- Effects works it out (/cine debug names' line: its alphas) and as drawn
 -- (the plate's and our name text's alpha). Each time a name with no Service
@@ -29,9 +32,21 @@
 -- each drawn name's plate going and coming back (its unit out of view and
 -- back: how long it was gone). One-frame drops may be this sampler running
 -- before Cinematic draws that frame: the frame count says.
+-- Step 7, play (2026-11-30, Discord: a copy of a unit's own name, or another
+-- unit's, in its name-only color UNDER an enemy plate's bar; the user saw
+-- one on a Greater Tarantula): hands on, 90 s of playing as usual among
+-- friendly NPCs and hostile mobs, one of them fought. Every frame, on every
+-- plate (players too), anything of ours drawn on its name (our text, its swap
+-- copy, its health fill) while the plate isn't showing its name alone is a
+-- STRAY: logged with the plate's state (ns.PlateNameOurs) and its trail, the
+-- last things its name went through (PlateParts' and PlateSleep's
+-- ns.plateNameTrail: shares, applies and why one was skipped, our text shown
+-- or hidden, plate added or removed, sleeping, waking, words redrawn). The
+-- step ends 5 s after the first stray. Strays are checked in every step.
 local _, ns = ...
 
 local SETUP, STEP, SHOT_EVERY = 8, 12, 3 -- seconds
+local PLAY, TRAIL = 90, 30 -- seconds of the play step; entries kept per plate's trail
 local FAST = 2 -- of the camera's yaw speed (as FriendPlatesTest's)
 local NAME_CVARS = { "UnitNameNPC", "UnitNameFriendlySpecialNPCName", "UnitNameInteractiveNPC",
 	"UnitNameNonCombatCreatureName", "UnitNameHostleNPC", "UnitNameForceHideMinus", "nameplateShowFriendlyNPCs",
@@ -58,6 +73,35 @@ local function Ask(fn, ...)
 	return ok and Plain(value) or nil
 end
 
+-- Each plate's trail while a run goes: [plate] = { { at, what, times }, ... },
+-- the newest last, a repeat counted on the one before it ([false]: plate
+-- events with no plate found).
+local trails = {}
+local function Trail(plate, what)
+	local key = plate or false
+	local list = trails[key]
+	if not list then
+		list = {}
+		trails[key] = list
+	end
+	local last = list[#list]
+	if last and last.what == what then
+		last.times, last.at = last.times + 1, GetTime()
+		return
+	end
+	list[#list + 1] = { at = GetTime(), what = what, times = 1 }
+	if #list > TRAIL then table.remove(list, 1) end
+end
+local function SayTrail(plate)
+	local list = trails[plate or false]
+	if not list then return Say("    trail: nothing recorded") end
+	local now = GetTime()
+	Say(("    trail, oldest first (%d):"):format(#list))
+	for _, entry in ipairs(list) do
+		Say(("      -%.2f s %s%s"):format(now - entry.at, entry.what, entry.times > 1 and (" x" .. entry.times) or ""))
+	end
+end
+
 local turning
 local function Turn(way, speed)
 	if turning then
@@ -78,6 +122,13 @@ events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 events:SetScript("OnEvent", function(_, event, unit)
 	local plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, unit)
 	if plate then addedAt[plate] = event == "NAME_PLATE_UNIT_ADDED" and GetTime() or nil end
+	-- (Step 8: whether the plate still had its unit frame as this ran; the
+	-- game gives it back to its pool on removal, Blizzard_NamePlateBase.)
+	if run and plate then
+		local key = event == "NAME_PLATE_UNIT_REMOVED" and "removed" or "added"
+		run[key] = (run[key] or 0) + 1
+		if not plate.UnitFrame then run[key .. "NoFrame"] = (run[key .. "NoFrame"] or 0) + 1 end
+	end
 	if not (run and run.open and plate) then return end
 	local now = GetTime()
 	local guid = Ask(UnitGUID, unit)
@@ -192,7 +243,41 @@ ns.SetOnUpdate(sampler, function()
 	if not step then return end
 	local drawnNow, npcs = 0, 0
 	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
-		local look = Look(plate)
+		-- (A stray: ours drawn on a plate not showing its name alone.)
+		local okOurs, ours = pcall(ns.PlateNameOurs, plate)
+		if not okOurs then
+			if not run.oursError then
+				run.oursError = true
+				Say("  stray check error: " .. tostring(ours))
+			end
+			ours = nil
+		end
+		local stray = ours and not ours.nameOnly
+		local strayWas = run.stray[plate]
+		if stray and not strayWas then
+			step.strays = step.strays + 1
+			local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+			local who = ("%s [%s]"):format(tostring(unit and Ask(UnitName, unit)), tostring(unit))
+			step.strayWho[who] = (step.strayWho[who] or 0) + 1
+			run.stray[plate] = { who = who, at = now }
+			run.caught = run.caught or now
+			Say(("  STRAY %s: reaction %s, in a fight %s, plate up %s s; %s"):format(who,
+				tostring(unit and Ask(UnitReaction, unit, "player")), tostring(InCombatLockdown()),
+				addedAt[plate] and ("%.2f"):format(now - addedAt[plate]) or "?",
+				unit and ("target %s, mouseover %s, soft enemy %s"):format(tostring(Ask(UnitIsUnit, unit, "target")),
+					tostring(Ask(UnitIsUnit, unit, "mouseover")), tostring(Ask(UnitIsUnit, unit, "softenemy"))) or ""))
+			Say("    " .. ours.line)
+			local okText, textLine = pcall(ns.DescribePlateNameText, plate)
+			Say("    " .. (okText and tostring(textLine) or "text unreadable"))
+			SayTrail(plate)
+			-- (Its screenshot: the step's own r:Shot, which puts the box back.)
+		elseif strayWas and not stray then
+			Say(("  stray over: %s, up %.2f s"):format(strayWas.who, now - strayWas.at))
+			SayTrail(plate)
+			run.stray[plate] = nil
+		end
+		-- (Playing: strays only, no flash or drop checks, whose own screenshots hide the box.)
+		local look = not step.play and Look(plate) or nil
 		if look then
 			npcs = npcs + 1
 			if look.drawn then drawnNow = drawnNow + 1 end
@@ -306,12 +391,31 @@ local function EndStep()
 			drop.frames))
 		run.drop[plate] = nil
 	end
+	for plate, stray in pairs(run.stray) do
+		Say(("  stray still up at the step's end: %s, %.2f s"):format(stray.who, GetTime() - stray.at))
+		run.stray[plate] = nil
+	end
 	local function List(who)
 		local list = {}
 		for name, count in pairs(who) do list[#list + 1] = ("%s x%d"):format(name, count) end
 		return table.concat(list, ", ")
 	end
 	local r = run.kit
+	if step.noVerdict then
+		-- (Step 8's halves: it gives its own verdicts.)
+		run.step = nil
+		return
+	end
+	if step.strays == 0 then
+		r:Pass(("%s strays: nothing of ours drawn on a plate not showing its name alone"):format(step.key))
+	else
+		r:Fail(("%s strays: %d: %s"):format(step.key, step.strays, List(step.strayWho)))
+	end
+	if step.play then
+		-- (Playing, fights and all: only strays count.)
+		run.step = nil
+		return
+	end
 	if step.flashes == 0 then
 		r:Pass(("%s flashes: no NPC name without a Service NPCs match came up"):format(step.key))
 	else
@@ -335,6 +439,9 @@ local function Stop()
 	sampler:Hide()
 	Turn(nil)
 	run = nil
+	ns.plateNameTrail = nil
+	ns.plateGoneFrameOld = nil -- (step 8's old way, never left on)
+	wipe(trails)
 end
 
 local function CineOn(on)
@@ -344,7 +451,8 @@ end
 -- The run's state, made at the first step that runs (step numbers: any).
 local function Ensure(r)
 	if not run then
-		run = { open = {}, cvars = CVarLine(), drop = {}, late = {}, shown = {}, goneAt = {} }
+		run = { open = {}, cvars = CVarLine(), drop = {}, late = {}, shown = {}, goneAt = {}, stray = {} }
+		ns.plateNameTrail = Trail -- (every plate's name's trail: see Trail)
 		r:Log(("CineMode %s, plates up %d, Service NPCs show %s"):format(tostring(ns.lastCinematic),
 			#(C_NamePlate.GetNamePlates() or {}), tostring(ns.db.nameServiceShow)))
 		r:Log("name settings: " .. run.cvars)
@@ -366,15 +474,19 @@ local function Ready(r)
 	r:Sleep(SETUP)
 end
 
+local function NewStep(key)
+	return { key = key, at = GetTime(), flashes = 0, who = {}, drops = 0,
+		dropWho = {}, late = 0, lateWho = {}, gone = 0, frames = 0, drawnSum = 0, npcSum = 0, drawnMax = 0,
+		drawnMin = math.huge, noneFrames = 0, strays = 0, strayWho = {} }
+end
+
 local function SpecStep(index, spec)
 	return function(r)
 		if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 		r:Keep("cine", ns.lastCinematic and true or false)
 		CineOn(true)
 		Ensure(r)
-		run.step = { key = spec.key, at = GetTime(), flashes = 0, who = {}, drops = 0,
-			dropWho = {}, late = 0, lateWho = {}, gone = 0, frames = 0, drawnSum = 0, npcSum = 0, drawnMax = 0,
-			drawnMin = math.huge, noneFrames = 0 }
+		run.step = NewStep(spec.key)
 		r:Log(("CineMode %s, target %s, plates up %d"):format(tostring(ns.lastCinematic),
 			tostring(Ask(UnitExists, "target") or false), #(C_NamePlate.GetNamePlates() or {})))
 		Dump("at start")
@@ -395,11 +507,133 @@ local function SpecStep(index, spec)
 	end
 end
 
+-- Step 7: play as usual, fights and all; strays only (see the top).
+local function Play(r)
+	r:Keep("cine", ns.lastCinematic and true or false)
+	CineOn(true)
+	Ensure(r)
+	run.caught = nil
+	run.step = NewStep("play")
+	run.step.play = true
+	r:Log(("CineMode %s, in a fight %s, plates up %d, Nameplate Style names %s"):format(tostring(ns.lastCinematic),
+		tostring(InCombatLockdown()), #(C_NamePlate.GetNamePlates() or {}),
+		tostring(ns.Setting("plateNameStyle"))))
+	sampler:Show()
+	r:Prompt("Play as usual: walk among friendly NPCs (names showing) and hostile mobs, then target a hostile mob "
+		.. "and fight it till it dies. A name under a plate's bar is what this looks for: it stops 5 s after one.",
+		"Recording.", PLAY)
+	local at = GetTime()
+	local shot = false
+	while GetTime() - at < PLAY and not (run.caught and GetTime() - run.caught >= 5) do
+		r:Sleep(0.25)
+		if run.caught and not shot then
+			shot = true
+			r:Shot("stray")
+		end
+	end
+	r:Log(("ended after %.0f s, %s"):format(GetTime() - at, run.caught and "a stray caught" or "no stray caught"))
+	EndStep()
+	sampler:Hide()
+end
+
+-- Step 8: the fix for names left on a pooled unit frame (PlateParts'
+-- removal), old way then new. What the bug needs (Tools/offline/platepool.lua):
+-- our name text drawn on a plate showing its name alone (CineMode, close to
+-- an NPC whose name shows), that plate going (the camera turns away: its unit
+-- frame back to the game's pool, ours left on it the old way), then plates
+-- coming with nothing faded (CineMode off: no plate laid out as it comes),
+-- one of them given that frame (the camera turns back). Each half: the test
+-- waits for a name of ours, then does the rest itself.
+local AWAY, BACK = 6, 6 -- seconds turning away at most, and back
+-- The plates with our name text drawn on them, showing their names alone (nil: none).
+local function NamesDrawn()
+	local found
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local okOurs, ours = pcall(ns.PlateNameOurs, plate)
+		if okOurs and ours and ours.nameOnly then
+			found = found or {}
+			found[#found + 1] = plate
+		end
+	end
+	return found
+end
+local function PoolHalf(r, old, label)
+	ns.plateGoneFrameOld = old or nil
+	CineOn(true)
+	local drawn = NamesDrawn()
+	if not drawn then
+		drawn = r:WaitFor(("%s: stand CLOSE (a few steps) to a vendor or other NPC whose name shows over its head, "
+			.. "out of a fight, no target. It goes on by itself once a name shows."):format(label),
+			{ check = NamesDrawn })
+	end
+	r:Log(("%s: %d names of ours drawn on plates showing their name alone"):format(label, #drawn))
+	run.removed, run.removedNoFrame, run.added, run.addedNoFrame = 0, 0, 0, 0
+	run.step = NewStep(label)
+	run.step.play, run.step.noVerdict = true, true
+	sampler:Show()
+	r:Prompt(("Hands off (%s): the camera turns away, CineMode goes off, the camera turns back."):format(label),
+		"Recording.", AWAY + 2 + BACK + 1, nil, true)
+	-- (Away till no name of ours shows on a plate that's up.)
+	Turn("left", FAST * 2)
+	local at = GetTime()
+	while GetTime() - at < AWAY and NamesDrawn() do r:Sleep(0.1) end
+	Turn(nil)
+	local gone = not NamesDrawn()
+	r:Log(("%s: turned away %.1f s, the named plates gone %s; plates removed %d (no unit frame left at the test's"
+		.. " handler %d)"):format(label, GetTime() - at, tostring(gone), run.removed, run.removedNoFrame))
+	-- (Nothing faded: CineMode off, its fades and the keeper's sweep done.)
+	CineOn(false)
+	r:Sleep(2)
+	Turn("right", FAST * 2)
+	r:Sleep(BACK / 2)
+	r:Shot(label)
+	r:Sleep(BACK / 2)
+	Turn(nil)
+	r:Sleep(1)
+	CineOn(true)
+	local strays, who = run.step.strays, run.step.strayWho
+	local list = {}
+	for name, count in pairs(who) do list[#list + 1] = ("%s x%d"):format(name, count) end
+	r:Log(("%s: %d strays (%s); plates removed %d, with no unit frame left as the test saw it %d; added %d, no frame %d")
+		:format(label, strays, table.concat(list, ", "), run.removed, run.removedNoFrame, run.added, run.addedNoFrame))
+	EndStep()
+	sampler:Hide()
+	ns.plateGoneFrameOld = nil
+	return strays, run.removed
+end
+local function Pool(r)
+	if InCombatLockdown() then
+		r:WaitFor("Leave the fight first.", { check = function() return not InCombatLockdown() end })
+	end
+	r:Keep("cine", ns.lastCinematic and true or false)
+	CineOn(true)
+	Ensure(r)
+	local oldStrays, oldRemoved = PoolHalf(r, true, "old way")
+	local newStrays, newRemoved = PoolHalf(r, false, "fixed")
+	if oldRemoved + newRemoved == 0 then
+		return r:Skip("NO DATA: no plate came or went while turning; stand closer to NPCs and mobs")
+	end
+	if oldStrays > 0 then
+		r:Pass(("before: the old way left %d names on plates not showing their name alone (the bug)"):format(oldStrays))
+	else
+		r:Skip(("NO DATA before: the old way left no stray this time (%d plates went), so the fix can't be compared")
+			:format(oldRemoved))
+	end
+	if newStrays == 0 then
+		r:Pass(("fixed: no name left on a plate not showing its name alone (%d plates went)"):format(newRemoved))
+	else
+		r:Fail(("fixed: still %d strays: see the STRAY lines and their trails"):format(newStrays))
+	end
+end
+
 local steps = { { key = "ready", title = "stand close to NPCs whose names show", seconds = SETUP, run = Ready } }
 for index, spec in ipairs(STEPS) do
 	steps[#steps + 1] = { key = spec.key:gsub(" ", ""), title = spec.say, seconds = STEP, handsOff = true,
 		run = SpecStep(index, spec) }
 end
+steps[#steps + 1] = { key = "play", title = "play among NPCs and mobs, fight one", seconds = PLAY, run = Play }
+steps[#steps + 1] = { key = "pool", title = "stand close to an NPC whose name shows; old way, then fixed",
+	seconds = 2 * (AWAY + 2 + BACK + 1), run = Pool }
 
 ns.TestKit.Define({
 	name = "npcnames",

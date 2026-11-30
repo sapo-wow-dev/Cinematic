@@ -1017,22 +1017,33 @@ function ns.PlateNameZoom(yards) zoom = yards end -- (the same: the camera's zoo
 -- its band swaps, its copy in the old look fading out under it.
 -- (lineAlpha: how far its second line shows, for a glow or band round the
 -- line alone: DressShown.)
+-- Our text on a unit frame hidden, with its swap copy, health fill, glow
+-- and band. (On ns: this file is near Lua's limit of 200 locals.)
+function ns.HidePlateOwnName(unitFrame)
+	local text, ghost = texts[unitFrame], ghosts[unitFrame]
+	if text then
+		text:Hide()
+		DressShown(text, nil)
+		if Fill.texts[text] then
+			Fill.texts[text].bar:Hide()
+		end
+	end
+	if ghost then
+		ghost:Hide()
+	end
+end
 local function OwnName(plate, alpha, lineAlpha)
 	local unitFrame = plate.UnitFrame
 	local text, ghost = texts[unitFrame], ghosts[unitFrame]
 	local name = unitFrame.name
 	local unit = UnitOf(plate)
+	-- (The names test's trail of what each plate's name went through: nil
+	-- outside it. Dev/NpcNamesTest.lua's stray names.)
+	if ns.plateNameTrail then
+		ns.plateNameTrail(plate, alpha and ("own name at %.2f"):format(alpha) or "own name hidden")
+	end
 	if not (alpha and alpha >= 0 and unit and Usable(name)) then
-		if text then
-			text:Hide()
-			DressShown(text, nil)
-			if Fill.texts[text] then
-				Fill.texts[text].bar:Hide()
-			end
-		end
-		if ghost then
-			ghost:Hide()
-		end
+		ns.HidePlateOwnName(unitFrame)
 		return
 	end
 	if not text then
@@ -1095,12 +1106,19 @@ local questieIcons = {} -- [plate] = Questie's icon frame on it (see RefreshQues
 
 local function ApplyPlate(plate, personal)
 	local unitFrame = plate and plate.UnitFrame
+	local trail = ns.plateNameTrail -- (the names test's: see OwnName)
 	if not Usable(unitFrame) or not ns.Reachable(plate) then
+		if trail and plate then trail(plate, "apply skipped: unit frame not usable or plate not reachable") end
 		return
 	end
 	-- (Showing nothing: done as it wakes. PlateSleep.lua.)
 	if ns.PlateAsleep(plate) then
+		if trail then trail(plate, "apply skipped: asleep") end
 		return
+	end
+	if trail then
+		trail(plate, ("apply: body %s name %s text %s sight %s swap %s"):format(tostring(bodyShare[plate]),
+			tostring(nameShare[plate]), tostring(textShare[plate]), tostring(sight[plate]), tostring(swaps[plate] ~= nil)))
 	end
 	local body = bodyShare[plate] or 1
 	local kept = nameShare[plate]
@@ -3640,10 +3658,20 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 	end
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	if not plate then
+		-- (The names test's trail: a plate event with no plate found for it.)
+		if ns.plateNameTrail then ns.plateNameTrail(nil, ("%s %s: no plate for it"):format(event, tostring(unit))) end
 		return
 	end
+	if ns.plateNameTrail then ns.plateNameTrail(plate, ("%s %s"):format(event, tostring(unit))) end
 	-- (A new plate's name starts hidden: see sight.)
 	if event == "NAME_PLATE_UNIT_ADDED" then
+		-- (The unit frame the game gave it from its pool: our text from the plate
+		-- that had it before, hidden, should a removal ever have missed it. One
+		-- drawn for this plate already is kept. See the removal below.)
+		local fresh = Usable(plate.UnitFrame) and texts[plate.UnitFrame]
+		if fresh and fresh.plate ~= plate and not ns.plateGoneFrameOld then
+			ns.HidePlateOwnName(plate.UnitFrame)
+		end
 		sight[plate] = not ns.namesTestNoSight and 0 or nil -- (the names test's no sight check step: shown)
 		local near = ns.plateSightNear
 		near.is[plate], near.at[plate], near.back[plate] = nil, nil, nil -- (a new unit: asked again)
@@ -3683,16 +3711,37 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		kindParts.kinds[plate] = nil
 		bodyShare[plate], nameShare[plate], markShare[plate], textShare[plate] = nil, nil, nil, nil
 		bandOf[plate], swaps[plate] = nil, nil
-		local gone = plate.UnitFrame and texts[plate.UnitFrame]
-		if gone then gone.size, gone.px = nil, nil end
 		sight[plate], dimSince[plate], clearSince[plate] = nil, nil, nil
 		ns.plateSightNear.is[plate], ns.plateSightNear.at[plate] = nil, nil
 		ns.plateSightNear.service[plate], ns.plateSightNear.far[plate] = nil, nil
 		ns.plateSightNear.out[plate], ns.plateSightNear.outAt[plate] = nil, nil
-		if Usable(plate.UnitFrame) then
-			CentreName(plate.UnitFrame, false)
+		-- The unit frame it had, let go of. On WoW Forever a plate's unit frame
+		-- comes from a pool: the game gives it back before this runs
+		-- (plate.UnitFrame nil here, Blizzard_NamePlateBase's ReleaseUnitFrame)
+		-- and hands it to the next plate that comes, with whatever of ours is still
+		-- on it. Our text left showing drew under an enemy plate's bar, in another
+		-- unit's name or color (Discord, 2026-11-30). Found by the plate our
+		-- text was last drawn for (text.plate). (ns.plateGoneFrameOld: the old
+		-- way, for the names test's before/after, Dev/NpcNamesTest.lua.)
+		local had = Usable(plate.UnitFrame) and plate.UnitFrame or nil
+		if not ns.plateGoneFrameOld then
+			for unitFrame, text in pairs(texts) do
+				if text.plate == plate then
+					ns.HidePlateOwnName(unitFrame)
+					text.size, text.px = nil, nil
+					if not had and Usable(unitFrame) then
+						CentreName(unitFrame, false)
+						ns.platePartsKept.LetGo(unitFrame)
+					end
+				end
+			end
+		end
+		local gone = had and texts[had]
+		if gone then gone.size, gone.px = nil, nil end
+		if had then
+			CentreName(had, false)
 			OwnName(plate, nil)
-			ns.platePartsKept.LetGo(plate.UnitFrame)
+			ns.platePartsKept.LetGo(had)
 		end
 		if icons[plate] then
 			icons[plate]:Hide()
@@ -3742,6 +3791,11 @@ function ns.SetPlateBody(plate, body, name, mark, text, service)
 	ns.plateSightNear.service[plate] = name and service == 1 or nil
 	if bodyShare[plate] == body and nameShare[plate] == name and markShare[plate] == mark and textShare[plate] == text then
 		return
+	end
+	if ns.plateNameTrail then
+		ns.plateNameTrail(plate, ("shares: body %s -> %s, name %s -> %s, text %s -> %s"):format(
+			tostring(bodyShare[plate]), tostring(body), tostring(nameShare[plate]), tostring(name),
+			tostring(textShare[plate]), tostring(text)))
 	end
 	bodyShare[plate], nameShare[plate], markShare[plate], textShare[plate] = body, name, mark, text
 	if name then
@@ -3839,6 +3893,9 @@ ns.SetOnUpdate(farWatch, ns.Profiled("Plate names", function(self, elapsed)
 		farCheckAt = now + FAR_CHECK
 		for unitFrame, text in pairs(texts) do
 			if text:IsShown() and Usable(unitFrame.name) and unitFrame.unit then
+				if ns.plateNameTrail and text.plate then
+					ns.plateNameTrail(text.plate, "words redrawn (far check)")
+				end
 				DrawName(text, unitFrame.name, unitFrame.unit)
 			end
 		end
@@ -3850,6 +3907,39 @@ end))
 
 function ns.WatchFarNames()
 	farWatch:Show()
+end
+
+-- For the names test's stray names (Dev/NpcNamesTest.lua): what of ours is
+-- drawn on a plate's name (our text, its swap copy, its health fill), and
+-- whether the plate is showing its name alone as ApplyPlate works it out
+-- (anything of ours drawn on a plate that isn't: a stray). nil: none of ours.
+function ns.PlateNameOurs(plate)
+	local unitFrame = plate and plate.UnitFrame
+	if not unitFrame then return nil end
+	local text, ghost = texts[unitFrame], ghosts[unitFrame]
+	local fill = text and Fill.texts[text]
+	local function On(region)
+		if not region then return false end
+		local okShown, shown = pcall(region.IsVisible, region)
+		local okAlpha, alpha = pcall(region.GetAlpha, region)
+		return okShown and shown == true and okAlpha and Known(alpha) and alpha > 0.05 or false
+	end
+	local drawn = { text = On(text), ghost = On(ghost), fill = fill and On(fill.bar) and On(fill.lit) or false }
+	if not (drawn.text or drawn.ghost or drawn.fill) then return nil end
+	local body = bodyShare[plate] or 1
+	local nameOnly = nameShare[plate] ~= nil and body < 0.5
+	local okWords, words = pcall(text and text.GetText or function() end, text)
+	return {
+		nameOnly = nameOnly,
+		line = ("ours drawn: text %s ghost %s fill %s, words %s, text alpha %s, y %s; name only %s (body %s name %s text %s"
+			.. " sight %s swap %s), asleep %s, reachable %s, plate visible %s alpha %s"):format(
+			tostring(drawn.text), tostring(drawn.ghost), tostring(drawn.fill),
+			okWords and Known(words) and tostring(words) or "secret", text and ("%.2f"):format(text:GetAlpha()) or "-",
+			tostring(text and text.y), tostring(nameOnly), tostring(bodyShare[plate]), tostring(nameShare[plate]),
+			tostring(textShare[plate]), tostring(sight[plate]), tostring(swaps[plate] ~= nil),
+			tostring(ns.PlateAsleep(plate)), tostring(ns.Reachable(plate)), tostring(plate:IsVisible()),
+			tostring(Known(plate:GetAlpha()) and ("%.2f"):format(plate:GetAlpha()) or "secret")),
+	}
 end
 
 -- For the names test (NamesTest.lua): a plate's own alpha as the game has it
