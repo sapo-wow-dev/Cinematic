@@ -296,6 +296,7 @@ Dev\NumberStyleTest.lua
 Dev\CursorReplaceTest.lua
 Dev\LookDockTest.lua
 Dev\BlockedLineTest.lua
+Dev\PadRollTest.lua
 Dev\SecretErrorTest.lua
 Dev\CombatTextKeepTest.lua
 Dev\CombatTextSpellsTest.lua

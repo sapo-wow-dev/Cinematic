@@ -1314,6 +1314,13 @@ local function AnyRollFrameShown()
 	if frameShown then
 		return true
 	end
+	-- (Forever's gamepad UI hides the roll frames and lists the rolls in
+	-- GamepadGroupLootRollFrame instead: the game's, not another addon's.
+	-- Without this Roll Vision stepped aside after the first roll there.)
+	local padList = _G.GamepadGroupLootRollFrame
+	if padList and ns.Flag(padList:IsShown()) then
+		return true
+	end
 	for i = 1, 10 do
 		local frame = _G["GroupLootFrame" .. i]
 		if not frame then
@@ -1782,6 +1789,7 @@ end
 
 -- The setting turned off: away it goes.
 function ns.RefreshRollWindow()
+	if ns.RollPadWatch then ns.RollPadWatch() end -- (the gamepad tooltip, below)
 	if not Enabled() or (Competing() and not pinned and not testing) then
 		Close()
 	elseif window then
@@ -1982,4 +1990,92 @@ function ns.MakeRollPreview(parent, width)
 	end)
 	return holder
 end
+
+---------------------------------------------------------------------------
+-- Forever's gamepad UI: the game lists rolls in GamepadGroupLootRollFrame
+-- (top left) and never shows the item's tooltip there, nor can the controller
+-- reach Roll Vision's cards. So while that list is up, the item it has picked
+-- (its own waitingRolls[selectedRollIndex]) shows in a tooltip of ours beside
+-- it. Only reads: no hook on the list, no call into the gamepad code (feeding
+-- that list from addon code got SetPreferredGamepadInteractTarget forbidden,
+-- /cine debug padroll run qeac0). Polled from a frame of ours, 5 times a second.
+
+local padTip, padRoll
+local padWatch = CreateFrame("Frame")
+
+local function PadUI()
+	return _G.InputUtil and _G.InputUtil.IsGamepadUIEnabled and _G.InputUtil.IsGamepadUIEnabled() == true or false
+end
+
+-- The roll the game's gamepad list has picked, and its item link; or nil.
+function ns.RollPadPick()
+	local list = _G.GamepadGroupLootRollFrame
+	if not (list and ns.Flag(list:IsShown())) then return nil end
+	local rolls, index = list.waitingRolls, list.selectedRollIndex
+	if type(rolls) ~= "table" then return nil end
+	local roll = rolls[type(index) == "number" and index or 1]
+	local id = type(roll) == "table" and roll.rollID
+	if not id then return nil end
+	local ok, link = pcall(_G.GetLootRollItemLink, id)
+	if ok and type(link) == "string" and not Secret(link) then
+		return id, link
+	end
+	return id
+end
+
+local function PadTipHide()
+	padRoll = nil
+	if padTip then padTip:Hide() end
+end
+
+local function PadTipUpdate()
+	local id, link = ns.RollPadPick()
+	if not (id and link) then
+		PadTipHide()
+		return
+	end
+	if id == padRoll and padTip:IsShown() then return end
+	padRoll = id
+	local list = _G.GamepadGroupLootRollFrame
+	padTip = padTip or CreateFrame("GameTooltip", "CinematicRollPadTip", UIParent, "GameTooltipTemplate")
+	padTip:SetOwner(list, "ANCHOR_NONE")
+	padTip:ClearAllPoints()
+	padTip:SetPoint("TOPLEFT", list, "TOPRIGHT", 8, 0)
+	padTip:SetHyperlink(link)
+	padTip:Show()
+end
+ns.RollPadTipUpdate = PadTipUpdate -- (/cine debug padroll)
+function ns.RollPadTipShown() return padTip ~= nil and padTip:IsShown() and padRoll end
+
+-- (Only on a client with that list and the gamepad UI on at load: turning
+-- the gamepad UI on or off reloads the UI, rule
+-- forever.gamepad.interface-style-reloads-ui. And only with Roll Vision on:
+-- off, no loop at all, ns.RefreshRollWindow starts or stops it.)
+local padSince = 0
+local padOn = false
+local function PadTick(_, delta)
+	padSince = padSince + delta
+	if padSince < 0.2 then return end
+	padSince = 0
+	if not Enabled() then ns.RollPadWatch() return end -- (off some other way: a profile switch)
+	PadTipUpdate()
+end
+local function PadWatch()
+	local want = Enabled() and _G.GamepadGroupLootRollFrame ~= nil and PadUI()
+	if want == padOn then return end
+	padOn = want
+	if want then
+		ns.SetOnUpdate(padWatch, PadTick)
+	else
+		ns.SetOnUpdate(padWatch, nil)
+		PadTipHide()
+	end
+end
+ns.RollPadWatch = PadWatch
+function ns.RollPadWatching() return padOn end -- (/cine debug padroll)
+PadWatch()
+-- (Again at login: the files load before the game has set its gamepad UI up,
+-- so the check at load can come too early.)
+padWatch:RegisterEvent("PLAYER_ENTERING_WORLD")
+padWatch:SetScript("OnEvent", function() PadWatch() end)
 end) -- (ns.Module "visions")
