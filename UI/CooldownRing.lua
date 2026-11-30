@@ -258,9 +258,14 @@ ns.CooldownRingDescriptionSize = DescriptionSize
 ns.CooldownRingDescriptionCharges = DescriptionCharges
 
 -- The spell IDs an icon stands for (its own and its ranks), plain only.
+-- (One table, filled afresh each call: its only caller, SizeFor, is done
+-- with it before the next. A new one each was ~0.25 KB twice an icon a look,
+-- /perf 2026-11-30.)
+local iconIds = {}
 local function IconSpells(icon)
 	local info = ns.IconCooldownInfo and ns.IconCooldownInfo(icon)
-	local ids = {}
+	local ids = iconIds
+	wipe(ids)
 	if type(info) ~= "table" then return ids end
 	local own = Plain(info.spellID)
 	if own then ids[own] = true end
@@ -302,10 +307,14 @@ ns.CooldownRingSizeFor = SizeFor
 -- SetText take it as the absorb. The most seen out of fights is kept per
 -- icon spell, for a description with no "N charges".
 local mostSeen = {} -- spell ID -> the highest plain count seen
+-- (Read through pcall, as a field read may error; by these, not a new
+-- closure each read.)
+local function ReadAura(icon) return icon.auraDataCached end
+local function ReadApplications(data) return data.applications end
 local function Charges(icon)
-	local ok, data = pcall(function() return icon.auraDataCached end)
+	local ok, data = pcall(ReadAura, icon)
 	if not ok or type(data) ~= "table" then return nil end
-	local okCount, count = pcall(function() return data.applications end)
+	local okCount, count = pcall(ReadApplications, data)
 	-- (type() only: the count may be secret, and testing one errors.)
 	if not okCount or type(count) == "nil" then return nil end
 	if not Secret(count) and type(count) ~= "number" then return nil end
@@ -460,11 +469,15 @@ end
 
 -- The page's look on a ring: colors, the spent part, size, the amount's text.
 -- (Set again only when the look changed.)
+-- (The look's settings that change a ring's paint, as one key; the list and
+-- the parts made once, not each look: /perf 2026-11-30.)
+local PAINT_KEYS = { "cdmRingColor", "cdmRingR", "cdmRingG", "cdmRingB", "cdmRingTrack", "cdmRingScale",
+	"cdmAmountX", "cdmAmountY", "cdmAmountSize", "cdmGradFullR", "cdmGradFullG", "cdmGradFullB", "cdmGradEmptyR",
+	"cdmGradEmptyG", "cdmGradEmptyB" }
+local paintParts = {}
 local function Paint(ring, look)
-	local parts = {}
-	for i, k in ipairs({ "cdmRingColor", "cdmRingR", "cdmRingG", "cdmRingB", "cdmRingTrack", "cdmRingScale",
-		"cdmAmountX", "cdmAmountY", "cdmAmountSize", "cdmGradFullR", "cdmGradFullG", "cdmGradFullB", "cdmGradEmptyR",
-		"cdmGradEmptyG", "cdmGradEmptyB" }) do
+	local parts = paintParts
+	for i, k in ipairs(PAINT_KEYS) do
 		parts[i] = tostring(look[k])
 	end
 	local key = table.concat(parts, ",")

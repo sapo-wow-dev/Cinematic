@@ -350,6 +350,21 @@ do
 	C_Spell.GetSpellDescription = describe -- luacheck: ignore 122
 end
 
+-- Garbage a look, the shield's ring shown (/perf 2026-11-30: ~4 KB a look
+-- in game; Paint's key list and parts, IconSpells' table, Charges' closures
+-- were made each look).
+do
+	for _ = 1, 5 do ns.CooldownRingUpdate() end
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local before = collectgarbage("count")
+	for _ = 1, 200 do ns.CooldownRingUpdate() end
+	local kb = (collectgarbage("count") - before) / 200
+	collectgarbage("restart")
+	print(("KB %.3f a look"):format(kb))
+	Check(("a look makes %.2f KB with a ring shown"):format(kb), kb < 0.6, kb)
+end
+
 -- The page off.
 db.handleCooldowns = false
 ns.CooldownRingUpdate()
