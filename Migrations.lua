@@ -6176,6 +6176,29 @@ STEPS[#STEPS + 1] = function()
 	ns.db.hideOwnOnV1 = true
 end
 
+-- Nearby Dots' Only nodes you can gather (minimapDotGatherOnly, 2026-11-30):
+-- on to start for fresh installs; off for setups from before, so a dot that
+-- brought their minimap up still does (the release review, the user: "Off for
+-- existing players"). Its skill numbers aren't checked in game yet. In the
+-- settings, saved profiles and reset points, unless set already. Once.
+function ns.DotGatherOffForOld(db)
+	local function Off(store)
+		if type(store) == "table" and store.minimapDotGatherOnly == nil then store.minimapDotGatherOnly = false end
+	end
+	Off(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Off(saved)
+			if type(saved) == "table" then Off(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.dotGatherOffV1 then return end
+	if not ns.newInstall then ns.DotGatherOffForOld(ns.db) end
+	ns.db.dotGatherOffV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only
