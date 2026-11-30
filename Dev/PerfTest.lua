@@ -16,6 +16,8 @@
 --                 puts the tracker's alphas back itself (the walk's probe)
 --   9 shoulderfollow  the Shoulder Cam's Frames follow you loop, x 60 (with
 --                 Shoulder Cam and Frames follow you on; its garbage per call)
+--  10 ringlook    the Cooldown Manager's drain ring look, x 60 (with a ring set
+--                 on a tracked buff)
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -293,6 +295,13 @@ ns.TestKit.Define({
 				return r:Skip("Shoulder Cam or its Frames follow you is off")
 			end
 			Bench(r, "shoulderfollow", "Shoulder Cam follower (Frames follow you)", function() run(follower, 1 / 60) end)
+		end },
+		-- (2026-11-30: 4.1 KB and 0.51 ms a look in a recording, ~4 a second.)
+		{ key = "ringlook", title = "Cooldown Manager drain ring look", seconds = 3, run = function(r)
+			if not ns.CooldownRingUpdate then return r:Skip("the drain ring is missing") end
+			local any = ns.CooldownRowAny and ns.CooldownRowAny("ring", function(v) return v ~= nil and v ~= "off" end)
+			if not any then return r:Skip("no ring set on a tracked buff (the Cooldown Manager's Buffs tab)") end
+			Bench(r, "ringlook", "drain ring look (ns.CooldownRingUpdate)", function() ns.CooldownRingUpdate() end)
 		end },
 	},
 })
