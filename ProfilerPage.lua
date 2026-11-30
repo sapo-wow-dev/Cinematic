@@ -369,7 +369,23 @@ ns.DEFAULTS.profilerNow = false     -- start right away, with the settings open 
 local armedSeconds, armedDeep
 local armer = CreateFrame("Frame")
 armer:Hide()
+-- (The settings pages still waiting to be made, made first: after a /reload
+-- they're built in the background a step a frame, and a recording counted
+-- them. One short hitch here instead; the user, 2026-11-30.)
+local function BuildPagesFirst()
+	local waiting = 0
+	for _, entry in ipairs(ns.lazySettingsPages or {}) do
+		if not entry.made then waiting = waiting + 1 end
+	end
+	if waiting > 0 and ns.MakeLazyPages then
+		ns.MakeLazyPages("a CPU recording")
+		ns.Log("cpu", ("%d settings pages made before the recording (made ahead in the background after a reload)")
+			:format(waiting))
+	end
+end
 local function StartRecording(seconds, deep)
+	if ns.IsProfiling and ns.IsProfiling() then return end
+	BuildPagesFirst()
 	if ns.StartProfile(seconds, true, deep) then
 		ns.Print((deep and L["Detailed CPU recording for %d seconds: play as usual."]
 			or L["CPU recording for %d seconds: play as usual."]):format(seconds))

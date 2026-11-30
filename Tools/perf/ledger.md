@@ -328,6 +328,13 @@ list holds GetCombatShownFrames). Leads: Detached parts walk 2.2 ms a call, 36 K
 of frames, 1% then); Drain ring watcher 0.51 ms and 4.1 KB a look; Personal mana cost events
 2.95 KB a call.
 
+2026-11-30 13:59 Forever, normal, open world, CineMode, fights 100%, 80 fps, 115 s after
+/reload (fixes 20-24 loaded): 0.979 ms a frame (13:13: 1.108), 132 KB/s (153). Fixes measured:
+Personal mana cost events 19.3 -> 2.3 KB/s; Drain ring watcher 17.5 -> 7.8 KB/s (4.13 -> 1.73 KB
+a look); Enemies in yd fade 11.4 -> 4.8 KB/s; Detached parts walk 35.8 -> 0.19 KB a walk. Not
+timed 0.102 ms a frame. "Settings page made ahead" 0 at 115 s: the page builds were done.
+Since then /cine profiler makes any pages still waiting before it records (ProfilerPage.lua).
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's
