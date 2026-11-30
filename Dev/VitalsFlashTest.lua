@@ -131,6 +131,11 @@ ns.TestKit.Define({
 			r:Set("lowHealthEdges", false)
 			Settle(r)
 			r:Verdict(CVar() == "0", "off: still yours")
+			r:Set("lowHealthEdges", true)
+			Settle(r)
+			r:Sleep(1.3)
+			r:Verdict(CVar() == "0" and not Set().active, "on again: still yours for the session (not ticked over it)")
+			ns.vitalsFlashYours = false -- (for the next steps: as after a /reload)
 		end },
 		{ key = "logout", title = "logging out", run = function(r)
 			if CVar() == nil then return r:Skip("no setting") end

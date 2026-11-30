@@ -1565,9 +1565,19 @@ end
 -- Holds or lets go of the tick above, as Vitals Vision is on or off. (Not
 -- after its loop failed, ClearVitals, or while Cinematic is stopped.)
 local flashGivenBack = false
+-- (Unticked by you while ours held it: yours for the session, not ticked
+-- again when Vitals Vision comes back on. Without it, turning its tab or
+-- edges off and on, or /cine stop and resume, ticked it over yours again.
+-- The release review, 2026-11-30. Until a /reload; the kit test clears it.)
+ns.vitalsFlashYours = false
 local function HoldGameFlash()
 	if not db or ns.GameLowHealthFlashOff() == nil then return end
-	local want = not flashGivenBack and not (ns.IsSuspended and ns.IsSuspended())
+	if FLASH_OFF.active and not ns.IsCVarHeld(GAME_FLASH_CVAR)
+		and not (db.cvarsLeftAlone and db.cvarsLeftAlone[GAME_FLASH_CVAR]) and not ns.vitalsFlashYours then
+		ns.vitalsFlashYours = true
+		ns.Log("vitals", "game's low health flash: you unticked it, yours for the session")
+	end
+	local want = not flashGivenBack and not ns.vitalsFlashYours and not (ns.IsSuspended and ns.IsSuspended())
 		and ns.Setting(ns.VITALS_HEALTH_TAB) and db.lowHealthEdges and not GameSaysNoFlash() and true or false
 	if want ~= (FLASH_OFF.active or false) then
 		ns.Log("vitals", "game's low health flash " .. (want and "ticked off (Vitals Vision on)" or "yours back"))
