@@ -4750,7 +4750,7 @@ do
 	ns.PAGE_HUB = { ["Nameplate Marks"] = "Style", ["Nameplate Names"] = "UI Manager",
 		["Unit Frame Links"] = "Addons", ["Chat Links"] = "Addons", ["Buffs Links"] = "Addons",
 		["Minimap Links"] = "Addons", ["Quest Tracker Links"] = "Addons", ["Cooldown Links"] = "Addons",
-		["Swing Links"] = "Addons", ["Minimap Keep Open"] = "UI Manager", ["PRD Keep Up"] = "UI Manager",
+		["Swing Links"] = "Addons", ["PRD Keep Up"] = "UI Manager",
 		["Cooldown Settings"] = "UI Manager" }
 	function ns.PageHub(name)
 		if type(name) ~= "string" then return nil end
@@ -15524,25 +15524,15 @@ local function CreateMinimapPanel()
 	local switch = PageSwitch(content, "handleMinimap", L["Enable Page"],
 		L["Turns this tab's minimap settings on or off."], subtitle)
 
-	-- Two parts (ns.PageTabsBelow, its tabs not drawn: the icon's pick them):
-	-- Reveal and Keep Open (2026-11-16). (Its Addon Frame Links: the Addons
-	-- hub's Links page, 2026-11-17.)
-	local partHosts, PickPart, TabsShown, AdoptTab = ns.PageTabsBelow(content, switch, {
+	-- One part (ns.PageTabsBelow, its tab not drawn: the icon's picks it): Show
+	-- Advanced. (Keep Open was a second part, its own icon tab, 2026-11-16 to
+	-- 2026-11-30; now a folder tab inside Show Advanced, below. Its Addon Frame
+	-- Links: the Addons hub's Links page, 2026-11-17.)
+	local _, PickPart, TabsShown, AdoptTab = ns.PageTabsBelow(content, switch, {
 		{ L["Show Advanced"], L["What brings the hidden minimap up for a while."] },
-		{ L["Keep Open"], L["Where and when the minimap stays up the whole time."] },
 	}, "Minimap/page", nil, nil, 1, nil, true)
-	local keepHost = partHosts[2]
-	-- (Keep Open's own switch since 2026-11-17, under the Minimap icon's Show
-	-- as Show Advanced's is (Frames.lua's ns.SHOW_IN_CHILDREN): on its tab's
-	-- frame, so its settings grey with it; the page's header switch is its
-	-- while its tab's up.)
-	local keepSwitch = PageSwitch(keepHost, "minimapKeepOpen", L["Enable Page"],
-		L["Turns this tab's minimap settings on or off."], keepHost)
-	keepHost:HookScript("OnShow", function() ns.SetPageSwitchKey(content, "minimapKeepOpen", keepSwitch) end)
-	keepHost:HookScript("OnHide", function() ns.SetPageSwitchKey(content, "handleMinimap", switch) end)
 	ns.ShowInParts(canvas, content, title, "minimap", PickPart, ShowOuter, { label = "Minimap",
-		icon = "Interface\\Icons\\INV_Misc_Map_01", titles = { L["Show Advanced"], L["Keep Open"] },
-		switchLabel = "Show Advanced", switchLabels = { "Show Advanced", "Keep Open" }, switchFrames = { nil, keepHost } })
+		icon = "Interface\\Icons\\INV_Misc_Map_01", titles = { L["Show Advanced"] }, switchLabel = "Show Advanced" })
 	ns.LinkPointer(content, { "minimap" })
 
 	-- Retail's quest waypoint (the marker in the world showing where to go).
@@ -15554,10 +15544,12 @@ local function CreateMinimapPanel()
 		aboveTracking = waypoint
 	end
 
-	-- Show Advanced's own folder tabs (2026-11-30, the user's ask): Reveal
-	-- (everything below, moved onto it once made) and Dot names (the list of
-	-- names Nearby Dots knows, BuildDotNamesTab). Dot names is a container
-	-- whose switch is Name what it is (minimapDotNames).
+	-- Show Advanced's own folder tabs (2026-11-30, the user's asks): Reveal
+	-- (everything below, moved onto it once made), Keep Open (its own switch,
+	-- minimapKeepOpen, now under Show Advanced's: Frames.lua's
+	-- ns.SHOW_IN_CHILDREN; fix card Tools/audits/2026-11-30-minimap-keep-open-tab.md)
+	-- and Dot names (the list of names Nearby Dots knows, BuildDotNamesTab), a
+	-- container whose switch is Name what it is (minimapDotNames).
 	local advancedSubs = {}
 	local function PickAdvanced(i)
 		for j, sub in ipairs(advancedSubs) do sub:SetShown(i == j) end
@@ -15566,6 +15558,7 @@ local function CreateMinimapPanel()
 	end
 	local subTabs, subButtons, ShowSub, subBase = ns.FolderTabs(content, {
 		{ L["Reveal"], L["What brings the hidden minimap up for a while."] },
+		{ L["Keep Open"], L["Where and when the minimap stays up the whole time."] },
 		{ L["Dot names"], L["The ore, herb and treasure names it knows, and what each one does."] },
 	}, function(i) PickAdvanced(i) end)
 	advancedSubs.Show = ShowSub
@@ -15580,7 +15573,7 @@ local function CreateMinimapPanel()
 	subTabs:SetPoint("TOPLEFT", subBase)
 	subTabs:SetPoint("RIGHT", content, "RIGHT", -8, 0)
 	subTabs:SetHeight(1)
-	for i = 1, 2 do
+	for i = 1, 3 do
 		local sub = CreateFrame("Frame", nil, content)
 		sub:SetSize(1, 1)
 		sub:SetPoint("TOPLEFT", subBase, "TOPLEFT", 0, -14)
@@ -15588,9 +15581,11 @@ local function CreateMinimapPanel()
 		sub.openSection = function() PickAdvanced(i) end
 		advancedSubs[i] = sub
 	end
-	-- (Its switch is Name what it is's own setting: one switch, two places.
-	-- The settings audit, 2026-11-30.)
-	ns.TabContainer(subButtons[2], advancedSubs[2], "minimapDotNames")
+	local keepHost = advancedSubs[2]
+	ns.TabContainer(subButtons[2], keepHost, "minimapKeepOpen")
+	-- (Dot names' switch is Name what it is's own setting: one switch, two
+	-- places. The settings audit, 2026-11-30.)
+	ns.TabContainer(subButtons[3], advancedSubs[3], "minimapDotNames")
 	-- (What's made from here till Keep open goes onto the Reveal tab.)
 	local beforeReveal = {}
 	for _, object in ipairs({ content:GetChildren() }) do beforeReveal[object] = true end
@@ -15968,7 +15963,7 @@ local function CreateMinimapPanel()
 			if not beforeReveal[object] then object:SetParent(advancedSubs[1]) end
 		end
 	end
-	BuildDotNamesTab(content, advancedSubs[2])
+	BuildDotNamesTab(content, advancedSubs[3])
 	PickAdvanced(1)
 	local beforeKeep = {}
 	for _, object in ipairs({ content:GetChildren() }) do beforeKeep[object] = true end
@@ -16155,8 +16150,11 @@ local function CreateMinimapPanel()
 			if not beforeKeep[object] then object:SetParent(keepHost) end
 		end
 	end
+	-- (Its tab says Keep Open: the heading hidden, kept as the anchor, sat so
+	-- what follows starts under the tab's own Enable switch.)
 	keepLabel:ClearAllPoints()
-	keepLabel:SetPoint("TOPLEFT", keepHost, "TOPLEFT", 4, 0)
+	keepLabel:SetPoint("TOPLEFT", keepHost, "TOPLEFT", 4, -30)
+	keepLabel:Hide()
 	AdoptTab(switch) -- (everything above onto the Reveal tab)
 	canvas:SetScript("OnShow", PageShown(function()
 		Refresh()

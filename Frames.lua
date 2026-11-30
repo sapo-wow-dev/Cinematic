@@ -765,7 +765,9 @@ end
 ns.SHOW_IN_CHILDREN = {
 	-- (The Interface hub's.)
 	showInUnits = { "personalResources" }, showInPrd = { "prdKeepUp" },
-	showInMinimap = { "handleMinimap", "minimapKeepOpen" }, showInQuests = { "handleQuests" },
+	-- (Keep Open under Show Advanced since 2026-11-30, a tab inside it: Show
+	-- Advanced off stops it too. Fix card Tools/audits/2026-11-30-minimap-keep-open-tab.md.)
+	showInMinimap = { "handleMinimap" }, handleMinimap = { "minimapKeepOpen" }, showInQuests = { "handleQuests" },
 	showInChat = { "handleChat", "handleBubbles" }, showInBuffs = { "handleBuffs" },
 	showInCooldowns = { "handleCooldowns" }, showInSwing = { "handleSwing" },
 	showInRange = ns.isDev and { "handleRangeHint" } or nil, -- (Range Hint: dev copy only)

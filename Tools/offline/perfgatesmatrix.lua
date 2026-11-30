@@ -115,7 +115,11 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "reads=2" },
-		{ "page=off keepOpen=off", "reads=0" },
+		-- (Keep Open a tab inside Show Advanced since 2026-11-30: Show Advanced
+		-- off stops it too, so nothing reads the tracking list. Was reads=2 for
+		-- keepOpen=on; OK'd by the user 2026-11-30, fix card
+		-- Tools/audits/2026-11-30-minimap-keep-open-tab.md.)
+		{ "page=off", "reads=0" },
 	},
 })
 -- luacheck: pop

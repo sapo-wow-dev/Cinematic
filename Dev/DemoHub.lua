@@ -204,7 +204,7 @@ Add("1. Settings & menus", { key = "tour-ui-shots", name = "Settings tour: Inter
 			["HUD:chat"] = { "Chat", "Chat bubbles" },
 			["Mouseover groups"] = { "Tooltips", "Cursor Hide" },
 			["HUD:buffs"] = { "Buffs/debuffs" },
-			["HUD:minimap"] = { "Minimap", "Minimap Keep Open" }, ["HUD:quests"] = { "Quest tracker" },
+			["HUD:minimap"] = { "Minimap" }, ["HUD:quests"] = { "Quest tracker" },
 			["Nameplates"] = { "Plate Icons" } }
 		local function Shoot(name, label, band)
 			d.Cue("icon: " .. label)

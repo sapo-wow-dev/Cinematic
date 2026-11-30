@@ -754,9 +754,8 @@ local SHOW_IN_TABS = {
 	},
 	minimap = {
 		{ "Show", "HUD:minimap", "CineMode hides the minimap: pick which parts show, and when." },
-		{ "Show Advanced", "Minimap", "What brings the hidden minimap up for a while." },
-		{ "Keep Open", "Minimap Keep Open", "When the minimap stays up the whole time: in certain zones, indoors, with a tracked quest, or " ..
-			"while tracking." },
+		-- (Keep Open: a tab inside Show Advanced since 2026-11-30, not one here.)
+		{ "Show Advanced", "Minimap", "What brings the hidden minimap up for a while, or keeps it up." },
 		{ "Minimap Style", "Minimap Style", "How the minimap looks: its shape, border and ring." }, -- (MinimapStyle.lua)
 	},
 	quests = {

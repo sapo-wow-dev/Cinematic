@@ -452,8 +452,9 @@ ns.TestKit.Define({
 		{ key = "list", title = "the Dot names tab and Name what it is's options", run = function(r)
 			r:Set("minimapNodesByCursor", true)
 			r:Set("minimapDotNames", true)
+			-- (minimapIndoors: Keep Open, a tab inside Show Advanced since 2026-11-30.)
 			for _, key in ipairs({ "minimapDotGatherOnly", "minimapDotUnknown", "minimapDotSwitch", "minimapNodePing",
-				"minimapDotAdded" }) do
+				"minimapDotAdded", "minimapIndoors" }) do
 				if _G.SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) r:Sleep(0.5) end
 				ns.FindSetting(key)
 				r:Sleep(3.2)
