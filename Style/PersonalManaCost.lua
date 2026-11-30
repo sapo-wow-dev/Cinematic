@@ -235,11 +235,16 @@ watcher:RegisterUnitEvent("UNIT_MAXPOWER", "player")
 watcher:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
 watcher:SetScript("OnEvent", ns.Profiled("Personal mana cost events", function(_, event, _, arg2, spellID)
+	-- (The trace lines built only when they'll be logged: built first, every
+	-- power tick for 2 s after each cast made ~150 B of strings, /perf 2026-11-30.)
+	local tracing = ns.LogDetailOn and ns.LogDetailOn()
 	if event:find("^UNIT_SPELLCAST_") and event ~= "UNIT_SPELLCAST_START" then
 		traceUntil = GetTime() + 2
-		Trace(("%s guid %s (ours %s): mana %s, casting info %s, paid %s"):format(event:sub(16), Shown(arg2),
-			Shown(casting), Shown(UnitPower("player", MANA)), Shown((UnitCastingInfo("player"))), tostring(paid)))
-	elseif event == "UNIT_POWER_FREQUENT" and GetTime() < traceUntil then
+		if tracing then
+			Trace(("%s guid %s (ours %s): mana %s, casting info %s, paid %s"):format(event:sub(16), Shown(arg2),
+				Shown(casting), Shown(UnitPower("player", MANA)), Shown((UnitCastingInfo("player"))), tostring(paid)))
+		end
+	elseif tracing and event == "UNIT_POWER_FREQUENT" and GetTime() < traceUntil then
 		Trace(("power %s: mana %s, last %s, casting %s, start mana %s, paid %s"):format(Shown(arg2),
 			Shown(UnitPower("player", MANA)), Shown(lastMana), casting and "yes" or "no", Shown(startMana), tostring(paid)))
 	end
