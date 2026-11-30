@@ -311,6 +311,18 @@ confirmed: Plate parts keeper 0.034 ms a frame at 5 plates (0.10 on 11-22 at
 row's hoverWatch, CooldownRing/CooldownStacks watchers, CooldownMissing
 ticker, FadeDetached walker). Next: time them, then one normal run.
 
+2026-11-30 13:11 Forever, normal, open world, CineMode, fights 71% of frames, 78 fps (the audit's
+in-game check; vs 11-23 19:47, 113 fps, fights 100%): game 1.108 ms a frame (0.929 then), but
+86 ms a second against 105: the frame figure is up by the lower fps (Update tick 32.7 ms a
+second now, 32.9 then). Not timed: 0.137 ms a frame (0.390 then): the audit's timers name most
+of it (Shoulder Cam follower 0.183 the biggest, after its garbage fix). Garbage 153 KB/s (73.5
+then): newly timed code's, not more made (Personal mana cost events 19.3, Drain ring watcher
+17.5, Enemies in yd fade 11.4). Slow calls: one (8.2 ms); its own times read right (the combat
+list holds GetCombatShownFrames). Leads: Detached parts walk 2.2 ms a call, 36 KB a call
+(inline in SetEntryAlpha); SetEntryAlpha 0.024 ms a call (0.012 then: not known why; moving 23%
+of frames, 1% then); Drain ring watcher 0.51 ms and 4.1 KB a look; Personal mana cost events
+2.95 KB a call.
+
 ## Ruled out
 
 - GetCombatShownFrames' per-row ticks as its cost (fix 6, 2026-11-22 14:11).
