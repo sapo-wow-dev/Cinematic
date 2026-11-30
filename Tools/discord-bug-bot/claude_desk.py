@@ -5,9 +5,9 @@
 queue channel. This script reads that channel, saves the whole thread
 (messages, pictures, videos as frames + a transcript, linked posts) to
 Tools/discord-inbox/<date>-<title>/, runs /support (bug forum) or /feature
-(request forum) on it, and opens that session in the Claude desktop app,
-titled "/feature: <post title>" (config "open_in": "terminal" for a terminal
-tab instead). It never posts in the thread. Setup: README.md step 7.
+(request forum) on it in a Windows Terminal tab you watch from the first
+second, titled "/feature: <post title>". It never posts in the thread.
+Setup: README.md step 7.
 
     python Tools/discord-bug-bot/claude_desk.py --setup   # once: token + queue channel
     python Tools/discord-bug-bot/claude_desk.py           # keep running (polls every 10 s)
@@ -29,7 +29,6 @@ import re
 import shutil
 import subprocess
 import sys
-import threading
 import time
 import urllib.error
 import urllib.parse
@@ -467,21 +466,16 @@ def find_claude(cfg):
     return max(copies, key=os.path.getmtime) if copies else None
 
 
-FIRST_TURN_TIMEOUT = 60 * 60  # a first turn running longer than this is stopped, then opened anyway
-PLACEHOLDER_TIMEOUT = 5 * 60  # the one-line turn that makes the session
-
-
 def write_launcher(thread_md, skill, title, cfg):
     """How to open Claude on the thread; also writes start.cmd, which does the same by hand.
 
-    "open_in": "desktop" (default) puts the session in the Claude desktop app's
-    sidebar at once, titled "/feature: <post title>", then runs /feature (or
-    /support) into it without a window. The desktop app can't take a prompt
-    itself (claude --desktop only opens existing sessions) and refuses a
-    session whose turn is still running, so: a few-second placeholder turn
-    makes the session, it opens in the app, the real turn runs, and it opens
-    again so the app shows the answer.
-    "open_in": "terminal" opens Claude in a Windows Terminal tab instead.
+    One interactive session in a terminal tab, running /support (or /feature)
+    from the start, so you see it work and answer in the same session.
+    No desktop-app mode: claude --desktop can't take a prompt ("doesn't take a
+    prompt yet"), and the old way round it (a placeholder turn opened in the
+    app, the real turn run in the background) left the app showing a stale
+    copy that said it had never started (2026-11-29). Move a finished session
+    into the app with /desktop inside it.
     """
     claude = find_claude(cfg)
     if not claude:
@@ -490,90 +484,35 @@ def write_launcher(thread_md, skill, title, cfg):
     label = re.sub(r"[^A-Za-z0-9 .,'-]", "", title).strip()[:50] or "thread"  # nothing cmd could read as a command
     folder = os.path.dirname(thread_md)
     plan = {
-        "claude": claude, "mode": cfg.get("permission_mode", "plan"), "open_in": cfg.get("open_in", "desktop"),
+        "claude": claude, "mode": cfg.get("permission_mode", "plan"),
         "session": str(uuid.uuid4()), "name": f"/{skill}: {label}", "prompt": f"/{skill} {rel}",
-        "first_turn": os.path.join(folder, "first-turn.txt"), "cmd": os.path.join(folder, "start.cmd"),
+        "cmd": os.path.join(folder, "start.cmd"),
     }
     with open(plan["cmd"], "w", encoding="utf-8", newline="\r\n") as f:
         f.write("@echo off\n")
         f.write(f"title Claude {plan['name']}\n")
         f.write(f'cd /d "{REPO}"\n')
-        if plan["open_in"] == "desktop":
-            f.write(f'"{claude}" -p --session-id {plan["session"]} --name "{plan["name"]}" '
-                    f'--permission-mode {plan["mode"]} "{placeholder_prompt(plan)}"\n')
-            f.write(f'"{claude}" --desktop --resume {plan["session"]}\n')
-            f.write(f'"{claude}" -p --resume {plan["session"]} '
-                    f'--permission-mode {plan["mode"]} "{plan["prompt"]}" > "{plan["first_turn"]}"\n')
-            f.write(f'"{claude}" --desktop --resume {plan["session"]}\n')
-        else:
-            f.write(f'"{claude}" --permission-mode {plan["mode"]} --name "{plan["name"]}" "{plan["prompt"]}"\n')
+        f.write(f'"{claude}" --session-id {plan["session"]} --permission-mode {plan["mode"]} '
+                f'--name "{plan["name"]}" "{plan["prompt"]}"\n')
     return plan
 
 
-def placeholder_prompt(plan):
-    # Plain words only: it also goes into start.cmd inside double quotes.
-    return f"Reply with only this line: {plan['prompt']} starts in a moment."
-
-
-def placeholder_args(plan):
-    """The quick turn that makes the session, so the app can list it at once."""
-    return [plan["claude"], "-p", "--session-id", plan["session"], "--name", plan["name"],
-            "--permission-mode", plan["mode"], placeholder_prompt(plan)]
-
-
-def first_turn_args(plan):
-    """The real turn (/feature or /support), run into the already-open session."""
-    return [plan["claude"], "-p", "--resume", plan["session"],
-            "--permission-mode", plan["mode"], plan["prompt"]]
-
-
-def open_in_desktop(plan):
-    # --desktop refuses to run without a console (it checks for redirected
-    # output), so it gets its own small window, minimized, that closes itself.
-    si = subprocess.STARTUPINFO()
-    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    si.wShowWindow = 7  # SW_SHOWMINNOACTIVE
-    subprocess.run([plan["claude"], "--desktop", "--resume", plan["session"]], cwd=REPO,
-                   creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=si, timeout=120)
-
-
 def launch(plan, on_open=None):
-    """Opens Claude. In desktop mode the first turn runs on its own thread, so
-    the queue keeps moving; on_open(error) is called once the session opens."""
-    if plan["open_in"] != "desktop":
+    """Opens the session in a terminal tab (its own window without Windows
+    Terminal); on_open(error) is called once it's started."""
+    error = None
+    try:
         if shutil.which("wt"):
-            subprocess.Popen(["wt", "-w", "0", "nt", "-d", REPO, "cmd", "/k", plan["cmd"]])
+            subprocess.Popen(["wt", "-w", "0", "nt", "--title", f"Claude {plan['name']}", "-d", REPO,
+                              "cmd", "/k", plan["cmd"]])
         else:
             subprocess.Popen(["cmd", "/k", plan["cmd"]], cwd=REPO, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
-        if on_open:
-            on_open(None)
-        return
-
-    def headless(args, out, timeout):
-        return subprocess.run(args, cwd=REPO, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=timeout)
-
-    def work():
-        error = None
-        try:
-            with open(plan["first_turn"], "w", encoding="utf-8") as out:
-                headless(placeholder_args(plan), out, PLACEHOLDER_TIMEOUT)
-            open_in_desktop(plan)
-            log(f"{plan['name']}: in the desktop app's sidebar; first turn running ({plan['session']})")
-            with open(plan["first_turn"], "w", encoding="utf-8") as out:
-                try:
-                    headless(first_turn_args(plan), out, FIRST_TURN_TIMEOUT)
-                except subprocess.TimeoutExpired:
-                    error = "first turn ran over an hour; stopped"
-            open_in_desktop(plan)  # again, so the app shows the finished turn
-            log(f"{plan['name']}: first turn done")
-        except Exception as err:
-            error = str(err)
-            log(f"{plan['name']}: couldn't open: {err} (start.cmd in its folder does it by hand)")
-        if on_open:
-            on_open(error)
-
-    threading.Thread(target=work, daemon=False).start()
+        log(f"{plan['name']}: opened in a terminal tab ({plan['session']})")
+    except Exception as err:
+        error = str(err)
+        log(f"{plan['name']}: couldn't open: {err} (start.cmd in its folder does it by hand)")
+    if on_open:
+        on_open(error)
 
 
 # ---------------------------------------------------------------- the queue
@@ -612,7 +551,6 @@ def run_job(api, queue, msg_id, job, cfg, do_launch=True, inbox=INBOX):
 
         log(f"/{job['skill']} {title}: {thread_md}")
         if do_launch:
-            api.patch(path, {"content": "claude-running " + json.dumps(info)})
             launch(plan, opened)
         else:
             opened(None)
@@ -680,5 +618,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except KeyboardInterrupt:  # Ctrl+C: a first turn already running still opens
+    except KeyboardInterrupt:  # Ctrl+C: sessions already open keep running in their tabs
         log("stopped")

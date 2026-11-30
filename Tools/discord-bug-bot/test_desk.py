@@ -165,49 +165,36 @@ def main():
 
         launcher = open(os.path.join(folder, "start.cmd"), encoding="utf-8").read()
         rel = os.path.relpath(md, desk.REPO).replace("\\", "/")
-        check('--name "/feature: Combat Cards" --permission-mode plan ' in launcher
-              and f'--permission-mode plan "/feature {rel}"' in launcher,
-              "launcher runs /feature on the saved thread in plan mode, named after the post")
         steps = [line for line in launcher.splitlines() if line.startswith('"')]
-        check(len(steps) == 4 and " -p --session-id " in steps[0] and " --desktop --resume " in steps[1]
-              and " -p --resume " in steps[2] and f'"/feature {rel}"' in steps[2] and " --desktop --resume " in steps[3],
-              "desktop launcher: placeholder turn, open in the app, real turn, open again")
+        check(len(steps) == 1 and " --session-id " in steps[0] and " --permission-mode plan " in steps[0]
+              and steps[0].endswith(f'--name "/feature: Combat Cards" "/feature {rel}"'),
+              "launcher: ONE interactive session running /feature on the thread in plan mode, named after the post")
+        check(" -p " not in launcher and "--desktop" not in launcher and "Reply with only" not in launcher,
+              "no background turn, no placeholder, no desktop reopen (the stale-copy bug)")
         check(f'cd /d "{desk.REPO}"' in launcher, "launcher starts in the repo")
         check(queue[0]["content"].startswith("claude-done ") and '"folder"' in queue[0]["content"]
               and '"session"' in queue[0]["content"], "queue line marked done with its folder and session")
 
-        # Desktop launch, with a fake subprocess: what it runs and in what order.
-        plan = desk.write_launcher(md, "feature", "LET'S ROCK! & <calc>", cfg)
+        # Launch, with a fake Popen: one visible terminal tab running start.cmd.
+        plan = desk.write_launcher(md, "feature", "LET'S ROCK! & <calc>", dict(cfg, open_in="desktop"))
         check(plan["name"] == "/feature: LET'S ROCK  calc", "session name keeps nothing cmd could run")
+        check(plan["session"] in open(plan["cmd"], encoding="utf-8").read(), "start.cmd uses the session id the queue line names")
         calls, results = [], []
-        real_run = desk.subprocess.run
-        desk.subprocess.run = lambda args, **kw: calls.append((args, kw))
+        real_popen, real_which = desk.subprocess.Popen, desk.shutil.which
+        desk.subprocess.Popen = lambda args, **kw: calls.append((args, kw))
         try:
+            desk.shutil.which = lambda name: "wt.exe" if name == "wt" else real_which(name)
             desk.launch(plan, results.append)
-            for t in desk.threading.enumerate():
-                if t is not desk.threading.current_thread() and not t.daemon:
-                    t.join(10)
+            desk.shutil.which = lambda name: None if name == "wt" else real_which(name)
+            desk.launch(plan, results.append)
         finally:
-            desk.subprocess.run = real_run
-        opens = ["--desktop", "--resume", plan["session"]]
-        check(len(calls) == 4 and calls[0][0] == desk.placeholder_args(plan)
-              and calls[0][0][1:4] == ["-p", "--session-id", plan["session"]] and plan["prompt"] not in calls[0][0][-1:],
-              "desktop: a placeholder turn makes the session first, without the real prompt")
-        check(len(calls) == 4 and calls[1][0][1:] == opens
+            desk.subprocess.Popen, desk.shutil.which = real_popen, real_which
+        check(len(calls) == 2 and calls[0][0][:4] == ["wt", "-w", "0", "nt"] and calls[0][0][-3:] == ["cmd", "/k", plan["cmd"]],
+              "an old \"open_in\": \"desktop\" config still opens a Windows Terminal tab running start.cmd")
+        check(len(calls) == 2 and calls[1][0] == ["cmd", "/k", plan["cmd"]]
               and calls[1][1].get("creationflags") == desk.subprocess.CREATE_NEW_CONSOLE,
-              "then that session opens in the app at once, from a console of its own")
-        check(len(calls) == 4 and calls[2][0] == desk.first_turn_args(plan)
-              and calls[2][0][1:4] == ["-p", "--resume", plan["session"]] and calls[2][0][-1] == plan["prompt"],
-              "then the real turn runs into that same session")
-        check(all(calls[i][1].get("stdin") is desk.subprocess.DEVNULL and calls[i][1].get("cwd") == desk.REPO
-                  for i in (0, 2)), "both turns read no input and run in the repo")
-        check(len(calls) == 4 and calls[3][0][1:] == opens, "and it opens again so the app shows the answer")
-        check(results == [None], "the job is marked done once it opened")
-
-        term = desk.write_launcher(md, "support", "Combat Cards", dict(cfg, open_in="terminal"))
-        tcmd = open(term["cmd"], encoding="utf-8").read()
-        check(" -p " not in tcmd and f'--name "/support: Combat Cards" "/support {rel}"' in tcmd,
-              "open_in terminal: one interactive session in a terminal")
+              "without Windows Terminal: a console window of its own")
+        check(results == [None, None], "the job is marked done once it opened")
         check(api.patches[0][1].startswith("claude-taken "), "job claimed before the work")
 
         try:
