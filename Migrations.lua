@@ -6142,9 +6142,14 @@ function ns.DaylightRollsOursForOld(db)
 	if type(db.conflictPicks) ~= "table" then db.conflictPicks = {} end
 	if db.conflictPicks["DaylightUI:rolls"] == nil then db.conflictPicks["DaylightUI:rolls"] = "ours" end
 end
+-- (2026-11-29: the row shipped in v2.1.35 and v2.1.36 with Theirs as its default, so
+-- setups that ran either already have DaylightUI's window: kept. Told apart by
+-- nearbyEnemiesOffV1, a mark v2.1.35 first saved, as read before this load's steps
+-- (ranSinceRollsRow, ns.RunMigrations). Fix card 2026-11-29-daylight-rolls-since.md.)
+local ranSinceRollsRow
 STEPS[#STEPS + 1] = function()
 	if ns.db.daylightRollsOursV1 then return end
-	if not ns.newInstall then ns.DaylightRollsOursForOld(ns.db) end
+	if not ns.newInstall and not ranSinceRollsRow then ns.DaylightRollsOursForOld(ns.db) end
 	ns.db.daylightRollsOursV1 = true
 end
 
@@ -6156,6 +6161,7 @@ end
 -- there, and "ns.X or {}" would do nothing and mark it done.
 -- Tools/offline/modules.lua fails on a step's error with Visions off.)
 function ns.RunMigrations()
+	ranSinceRollsRow = ns.db.nearbyEnemiesOffV1 == true
 	for index, step in ipairs(STEPS) do
 		local ok, err = xpcall(step, function(message)
 			return tostring(message) .. "\n" .. ns.Stack(3)

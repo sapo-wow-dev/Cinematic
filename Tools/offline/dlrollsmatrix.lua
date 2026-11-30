@@ -40,7 +40,9 @@ Matrix.Run({
 	name = "dl-rolls-update",
 	fixed = { client = client },
 	dims = {
-		{ "install", { "fresh", "existing" } },
+		-- (existing: from v2.1.34 or older, before the row; since: ran v2.1.35 or
+		-- v2.1.36, which shipped the row at Theirs: nearbyEnemiesOffV1 saved.)
+		{ "install", { "fresh", "existing", "since" } },
 		{ "pick", { "none", "theirs", "ours" } },
 		{ "their", { "on", "off" } },
 		{ "rollWindow", { "on", "off" } },
@@ -54,6 +56,7 @@ Matrix.Run({
 		for key in pairs(db) do
 			if type(key) == "string" and key:match("^daylightRolls.*V%d+$") then db[key] = nil end
 		end
+		db.nearbyEnemiesOffV1 = c.install ~= "existing" or nil
 		db.conflictPicks = c.pick ~= "none" and { [row.id] = c.pick } or {}
 		ns.newInstall = c.install == "fresh"
 		ns.RunMigrations()
@@ -80,6 +83,10 @@ Matrix.Run({
 		{ "pick=theirs rollWindow=off", "rv=off pick=theirs" },
 		{ "pick=none install=fresh rollWindow=off", "rv=off pick=theirs" },
 		{ "pick=none install=existing rollWindow=off", "rv=off pick=ours" },
+		-- (Ran v2.1.35 or v2.1.36: the row's default they already have, kept. 2026-11-29.)
+		{ "pick=none install=since", "rv=aside pick=theirs" },
+		{ "pick=none install=since their=off", "rv=plays pick=theirs" },
+		{ "pick=none install=since rollWindow=off", "rv=off pick=theirs" },
 	},
 })
 C_AddOns.IsAddOnLoaded = IsLoaded -- luacheck: ignore 122
