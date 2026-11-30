@@ -602,11 +602,14 @@ def game_spikes(rec):
 
 
 def counts(rec):
+    """count lines as a frame's share; from the total when the line has one
+    (since 2026-11-30: a rare count read 0.000 a frame)."""
     out = {}
+    frames = (rec.get("fps") or 0) * (rec.get("seconds") or 0)
     for line in rec.get("lines") or []:
-        m = re.match(r"count (.+): ([\d.]+) a frame", line)
+        m = re.match(r"count (.+): ([\d.]+) a frame(?: \((\d+) in all\))?", line)
         if m:
-            out[m.group(1)] = float(m.group(2))
+            out[m.group(1)] = int(m.group(3)) / frames if m.group(3) and frames > 0 else float(m.group(2))
     return out
 
 
@@ -1357,6 +1360,11 @@ def selftest():
     bad += analyze_check()
     bad += kind_check()
     bad += bench_check()
+    # Count lines: the total when given (a rare one read 0.000 a frame), the share when not.
+    got = counts({"fps": 80, "seconds": 120, "lines": ["count frames pass down: totems: 0.000 a frame (3 in all)",
+                                                        "count old style: 0.250 a frame"]})
+    if abs(got.get("frames pass down: totems", 0) - 3 / 9600) > 1e-9 or got.get("old style") != 0.25:
+        bad.append("counts: %r" % got)
     print("selftest: %s" % ("PASS" if not bad else "FAIL\n  " + "\n  ".join(bad)))
     return not bad
 

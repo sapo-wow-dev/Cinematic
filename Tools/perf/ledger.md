@@ -343,6 +343,16 @@ every 1/8 s in a fight (Core pass.fightWait), every frame when one can't fade al
 frames, prd, the art stand-in, the quest tracker). Lead: a totem frame that never settles
 would hold full passes all fight; counts by frame and "stuck" added for the next run.
 
+2026-11-30 14:29 / 14:38 (normal; fights 9% / 85%): nothing stuck ("frames pass held, stuck"
+none). 14:29: the totem and stance bars and the PRD faded in and out together ~2.3 times a
+second each; 14:38: totem, swing and action bars came up ~10 times each, all by the
+fight/target column; the fading passes held most by the quest tracker (136 entry-passes),
+TargetFrameToT and FocusFrame (97), BuffFrame (97), PetFrame (88). So the fades are play
+(fight starts and ends, targets); their cost is that a fade of a frame that can't fade alone
+(quest tracker, unit frames and their parts, PRD, the art stand-in) makes every fading pass a
+full one over ~170 frames. Lead: let those fade in the cheap pass, one kind at a time.
+(Count lines now give their totals: a rare count read 0.000 a frame.)
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's

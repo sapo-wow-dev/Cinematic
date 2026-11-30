@@ -478,7 +478,8 @@ local function BuildReport()
 	end
 	table.sort(countNames)
 	for _, name in ipairs(countNames) do
-		Add("count %s: %.3f a frame", name, counts[name] / frames)
+		-- (With the total: a rare count, under 0.0005 a frame, read 0.000.)
+		Add("count %s: %.3f a frame (%d in all)", name, counts[name] / frames, counts[name])
 	end
 	return lines
 end
