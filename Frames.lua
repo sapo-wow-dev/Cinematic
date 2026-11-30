@@ -14530,6 +14530,9 @@ function ns.UpdateFrames(cinematic, elapsed)
 				or entry.frame == _G.ObjectiveTrackerFrame or ns.chatLinkBackdrop[entry.frame] then
 				tickTables.fadeOnly = false
 			end
+			-- (A CPU recording: which frames' groups keep the pass from settling,
+			-- "frames pass held by: <group>", /perf 2026-11-30.)
+			if ns.profiling then ns.ProfileCount("frames pass held by: " .. tostring(entry.group)) end
 			-- (/cine debug framepass: which frames keep the pass from settling.)
 			if clock and ns.framePassTimes then
 				local name = ("%s (%s)"):format(tostring(entry.name or entry.group), tostring(entry.group))

@@ -4624,9 +4624,11 @@ local function OnUpdate(_, elapsed)
 		pass.skip = false
 		pass.elapsed = pass.elapsed + elapsed
 	else
-		-- (/cine debug framepass: why this pass ran, Slash.lua.)
+		-- (/cine debug framepass: why this pass ran, Slash.lua. Counted in a CPU
+		-- recording too, "frames pass ran: ...": why it runs ~6 a second in
+		-- fights, for a fast path, /perf 2026-11-30.)
 		local times = ns.framePassTimes
-		if times then
+		if times or ns.profiling then
 			local why
 			if not ns.framesSettled then why = "a frame still fading"
 			elseif fadeOn ~= pass.fadeOn or fight ~= pass.fight or immersive ~= pass.immersive then why = "CineMode, fight or immersive changed"
@@ -4636,8 +4638,11 @@ local function OnUpdate(_, elapsed)
 			elseif woken then why = "woken: " .. (type(woken) == "string" and woken or "other")
 			elseif not wait then why = "fight or immersive (every other tick)"
 			else why = "its timer" end
-			times.why[why] = (times.why[why] or 0) + 1
-			times.lastWhy = why -- (for the slowest pass's line)
+			if times then
+				times.why[why] = (times.why[why] or 0) + 1
+				times.lastWhy = why -- (for the slowest pass's line)
+			end
+			if ns.profiling then ns.ProfileCount("frames pass ran: " .. why) end
 		end
 		ns.framesWake = nil
 		pass.skip = true
