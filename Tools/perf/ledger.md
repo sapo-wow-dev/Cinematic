@@ -39,6 +39,7 @@ Tools/perf/reports/.
 | 2026-11-23 | 18. Timers on 11-23's untimed code ("not wrapped" 0.39-0.56 ms) | "Unit frame dress" + "Unit power keep" (Style/UnitStyle.lua, the best suspect), "Cooldown Missing pass"/"show", "Drain ring watcher", "Plate mouseover watch", "Mana Vision events", "Feature loop gates" (Profiler.lua wraps ns.SyncFeatureLoops), "Detached parts walk"; Chat's copy watch set once till cleared (was per chat line); test newtimers.lua | names the untimed cost in the next normal run | - | - |
 | 2026-11-22 | 4. FindQuestieIcon closure + table per plate | Children as varargs (PickQuestieIcon); test questieicon.lua: 0 KB per 1000 looks | ~14 KB/s at 40 plates, with Questie loaded only (the sweep is gated on QuestieLoader; never ran without it) | - | - |
 | 2026-11-30 | Audit A1. Analyzer traced 19 of 107 rows to another file's function of the same name, first in disk order ("Vitals" -> Effects.lua) | A label's passed function looked up in the label's own file (nearest above), ns.X where defined, the rest sorted; card 2026-11-30-perf-label-sources.md, check analyze.py --selftest (source_check) | Source: lines right for every row | - | - |
+| 2026-11-30 | Audit A2+A9. Deep runs: a row's net took off only its own wrappers (a section with 400 wrapped calls under it read ~2x), and the not-timed gap took off every wrapper (hid untimed code) | Profiler.lua counts each row's nested wrapped calls and the in-row part of a wrapper (overheadIn); analyze.py net_ms / untimed_gap; card 2026-11-30-perf-wrapper-cost.md, test Tools/perf/wrappertest.py (synthetic run: rows within 10% of the truth, was +90% / -100%) | deep rows and the gap readable as real ms | - | 11-23 18:53 deep run re-read: Update tick 0.845 -> 0.514 net; not timed hidden -> 0.312 |
 
 ## Open leads
 
@@ -67,8 +68,11 @@ First /perf dig, 2026-11-22 (4 agents, each claim checked in code):
 - Timers to add (cost nothing unprofiled): ns.plates.FriendWants/FriendRowWanted/
   OffscreenWhy, UpdateLockedPlates, duels.Sync/Update, PlateParts watchers.
 - Fights not recorded since 2026-11-11 (~1.1 ms/frame then).
-- Analyzer note: a deep run's "not timed" gap is mostly the profiler's own
-  wrapper cost; a normal (not deep) run gives the real unwrapped figure.
+- Analyzer note (rewritten 2026-11-30, audit A9, OK'd by the user): a deep
+  run's "not timed" gap holds only the part of each section's own wrapper
+  outside its time; every other wrapper is inside the section times. Was:
+  "mostly the profiler's own wrapper cost", which hid real untimed code
+  (Tools/perf/wrappertest.py; the 11-23 18:53 deep run: 0.312 ms a frame).
 
 2026-11-22 02:20 recording (fixes 1-4 in, but slow checks off: not comparable):
 UpdatePlates worst 4.76 ms (was 9.01), WarmCombatShown 0.6 ms a call x 0.52 a

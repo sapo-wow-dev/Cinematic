@@ -31,6 +31,11 @@ local counts = {}    -- [name] = how many times (see ns.ProfileCount)
 local current        -- the section running now (parts called meanwhile go under it)
 local run            -- the profile under way
 local stepNames = {} -- [function] = name, for the tick's steps (see ns.ProfileStep)
+-- Wrapped calls made while profiling, so far: a row's "nested" is how many ran
+-- inside its calls, whose wrappers' cost is in its time (the analyzer takes
+-- it out: Tools/perf/analyze.py net_ms). markCalls: the count at each
+-- ProfileMark, for its ProfileStep.
+local wrappedCalls, markCalls = 0, {}
 local localNames = {} -- names for local functions run as steps (ns.ProfileName)
 
 local function Stat(list, name)
@@ -65,7 +70,7 @@ local function NoteSlow(name, ms, kb)
 	table.sort(slow, function(a, b) return a.ms > b.ms end)
 	slow[SLOW_KEEP + 1] = nil
 end
-local function Record(name, isSection, ms, kb, parentName)
+local function Record(name, isSection, ms, kb, parentName, nested)
 	local stat
 	if isSection then
 		stat = Stat(sections, name)
@@ -81,6 +86,9 @@ local function Record(name, isSection, ms, kb, parentName)
 	end
 	stat.time = stat.time + ms
 	stat.calls = stat.calls + 1
+	if nested then
+		stat.nested = (stat.nested or 0) + nested
+	end
 	if kb > 0 then
 		stat.kb = stat.kb + kb
 	end
@@ -92,7 +100,7 @@ end
 -- (A settings page made ahead stops between frames inside timed calls: the
 -- time and garbage while stopped, ns.pageBuildPause, aren't theirs. Options.lua.)
 local noPause = { ms = 0, kb = 0 }
-local function Finish(name, isSection, parentName, started, memory, pausedMs, pausedKb, ...)
+local function Finish(name, isSection, parentName, started, memory, pausedMs, pausedKb, before, ...)
 	-- (Only a call inside the build can span a stop: the stepper's own time,
 	-- out on the main thread, is all its own.)
 	local pause = coroutine.running() and ns.pageBuildPause or noPause
@@ -102,7 +110,7 @@ local function Finish(name, isSection, parentName, started, memory, pausedMs, pa
 		current = nil
 	end
 	if ns.profiling and run then
-		Record(name, isSection, ms, kb, parentName)
+		Record(name, isSection, ms, kb, parentName, wrappedCalls - before)
 	end
 	return ...
 end
@@ -123,7 +131,8 @@ function ns.Profiled(name, fn)
 			current = name
 		end
 		local pause = coroutine.running() and ns.pageBuildPause or noPause
-		return Finish(name, isSection, parentName, clock(), Memory(), pause.ms, pause.kb, fn(...))
+		wrappedCalls = wrappedCalls + 1
+		return Finish(name, isSection, parentName, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, fn(...))
 	end
 	wrappers[wrapped] = true
 	return wrapped
@@ -169,15 +178,21 @@ local function UnwrapAll()
 end
 
 -- For code that times itself (Core.lua's Step): the start, then the end.
+-- (The wrapped-call count is kept here, not handed back: Step passes on
+-- only the two. Steps run one after another, so a stack pairs them.)
 function ns.ProfileMark()
+	markCalls[#markCalls + 1] = wrappedCalls
 	return clock(), Memory()
 end
 
 function ns.ProfileStep(fn, started, memory)
 	local ms = clock() - started
 	local kb = Memory() - memory
+	local before = markCalls[#markCalls]
+	markCalls[#markCalls] = nil
 	if ns.profiling then
-		Record(stepNames[fn] or localNames[fn] or "(step)", current == nil, ms, kb, current)
+		Record(stepNames[fn] or localNames[fn] or "(step)", current == nil, ms, kb, current,
+			before and wrappedCalls - before)
 	end
 end
 
@@ -240,7 +255,9 @@ local function State()
 		ns.EffectPlace and ns.EffectPlace() or "?", #(ns.managed or {}), plates)
 end
 
--- What one wrapped call costs the profiler itself, in ms.
+-- What one wrapped call costs the profiler itself, in ms; and the part of it
+-- inside the call's own time (the rest is in whatever row it ran under, or,
+-- for a section, in no row: Tools/perf/analyze.py).
 local function Calibrate()
 	local noop = ns.Profiled("(calibration)", function() end)
 	local started = clock()
@@ -248,8 +265,9 @@ local function Calibrate()
 		noop()
 	end
 	local perCall = (clock() - started) / CALIBRATE_CALLS
+	local inside = sections["(calibration)"] and sections["(calibration)"].time / CALIBRATE_CALLS
 	wipe(sections)
-	return perCall
+	return perCall, inside
 end
 
 local watcher = CreateFrame("Frame")
@@ -359,11 +377,12 @@ local function Summary(lines)
 	local frames = math.max(run.frames, 1)
 	local function Row(name, stat)
 		return { name = name, ms = stat.time / frames, calls = stat.calls / frames, average = stat.time / stat.calls,
-			worst = stat.max, kb = stat.kb / seconds }
+			worst = stat.max, kb = stat.kb / seconds, nested = stat.nested and stat.nested / frames }
 	end
 	local summary = { lines = lines, seconds = seconds, fps = frames / seconds, frameMs = seconds * 1000 / frames,
 		startState = run.startState, endState = State(), worst = run.worst, spikes = run.spikes,
-		overhead = run.overhead, sections = {}, total = 0, kb = 0, finished = time(), deep = run.deep }
+		overhead = run.overhead, overheadIn = run.overheadIn, sections = {}, total = 0, kb = 0, finished = time(),
+		deep = run.deep }
 	for _, name in ipairs(Sorted(sections)) do
 		local stat = sections[name]
 		local row = Row(name, stat)
@@ -454,7 +473,7 @@ function ns.StartProfile(seconds, quiet, deep)
 		end
 	end
 	ns.profiling = true
-	run.overhead = Calibrate()
+	run.overhead, run.overheadIn = Calibrate()
 	for _, metric in ipairs(GAME_SPIKES) do
 		run.gameSpikes[metric] = GameMetric("addon", metric)
 	end

@@ -480,6 +480,44 @@ def real_ms(rec):
     return measured - overhead, None, overhead
 
 
+def net_ms(row, rec):
+    """A deep run's row without the profiler's wrappers: (net ms, wrapper ms).
+    Every wrapped call run inside the row's calls has its whole wrapper inside
+    the row's time (rows are flat: a part at any depth is listed straight under
+    its section, so a section holds all of them, a part only those it ran
+    itself). Its own wrapper is only partly inside its own time. Recordings
+    from 2026-11-30 count both (Profiler.lua: nested, overheadIn); older ones:
+    a section's nested taken as all its parts' calls, a part's as none, and
+    its own wrapper counted whole. (Tools/perf/wrappertest.py: a synthetic
+    recording against the truth.)"""
+    if not rec.get("deep"):
+        return row.get("ms", 0), 0.0
+    per_call = rec.get("overhead") or 0
+    inside = rec.get("overheadIn")
+    inside = per_call if inside is None else inside
+    nested = row.get("nested")
+    if nested is None:
+        nested = sum(c.get("calls", 0) for c in row.get("children") or []) if row.get("section") is None else 0
+    wrappers = nested * per_call + row.get("calls", 0) * inside
+    return max(0.0, row.get("ms", 0) - wrappers), wrappers
+
+
+def untimed_gap(rec, game):
+    """The game's figure minus the sections' (ms a frame): code no timer covers.
+    In a deep run, a section's own wrapper is partly outside its time (and in
+    the game's), so that part comes off; its parts' wrappers are inside the
+    section times already, so they don't (before 2026-11-30 every wrapper came
+    off, which hid real untimed code: wrappertest.py)."""
+    gap = game - (rec.get("total") or 0)
+    if not rec.get("deep"):
+        return gap, 0.0
+    per_call = rec.get("overhead") or 0
+    inside = rec.get("overheadIn")
+    outside = per_call - (inside if inside is not None else 0)
+    wrappers = outside * sum(s.get("calls", 0) for s in rec.get("sections") or [])
+    return gap - wrappers, wrappers
+
+
 def rows(rec):
     """Every row with its section, deduplicating 'X' and 'ns.X' pairs (the
     step's own timer and the deep wrapper over the same call)."""
@@ -604,15 +642,14 @@ def analyze(rec, history, index, top):
         avg = r.get("average", 0)
         worst = r.get("worst", 0)
         kb = r.get("kb", 0)
-        own_overhead = per_call_cost * calls
-        net = max(0.0, ms - own_overhead)
+        net, own_overhead = net_ms(r, rec)
         where = r["section"] and ("under " + r["section"]) or "section"
         # Steady cost: what it takes off every frame.
         if net >= 0.02:
             issues.append(Issue("steady", name, net,
                                 "%.3f ms a frame (%s)" % (net, where),
                                 "%.2f calls a frame, %.4f ms a call%s" % (
-                                    calls, avg, ", ~%.3f of it the profiler's wrapper" % own_overhead
+                                    calls, avg, ", ~%.3f a frame taken off for the profiler's wrappers" % own_overhead
                                     if own_overhead > 0.002 else ""), r, r["section"]))
         total_calls = calls * frames_per_s * (rec.get("seconds") or 0)
         # One-offs (opening settings, a first build): listed apart, not ranked
@@ -668,15 +705,12 @@ def analyze(rec, history, index, top):
                                     "branches, then record again", None, s["section"]))
     # Unwrapped time: the game sees more than the timers.
     if game is not None:
-        gap = game - (rec.get("total") or 0)
-        # (A deep run's wrappers are only half inside their own timers: up to
-        # the whole overhead lands in this gap. 2026-11-22: 0.455 gap with
-        # 0.511 overhead = nothing real. A normal run gives the true figure.)
-        real_gap = gap - overhead if deep else gap
+        real_gap, gap_wrappers = untimed_gap(rec, game)
         if real_gap > 0.08:
             issues.append(Issue("unwrapped", "(not timed)", real_gap,
                                 "%.3f ms a frame the game counts that no timer covers%s" % (
-                                    real_gap, " (after the profiler's own %.3f)" % overhead if deep else ""),
+                                    real_gap, " (after the sections' own wrappers, %.3f)" % gap_wrappers
+                                    if deep else ""),
                                 "events, hooks and scripts not wrapped with ns.Profiled", None, None))
 
     # Against earlier recordings of the same kind.
