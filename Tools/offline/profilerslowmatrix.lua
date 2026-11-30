@@ -4,7 +4,8 @@
 --   python -I Tools/audit.py diff Tools/offline/profilerslowmatrix.lua --base <ref>
 -- Profiler.lua alone, on a clock the test moves: a 10+ ms section A whose
 -- timed parts sit in each other (a chain), side by side (siblings), both, a
--- loop timed by ns.ProfileAdd inside a part, and a step handed over wrapped
+-- loop timed by ns.ProfileAdd inside a part (with its start or not), a
+-- stretch reported later with its start (Frames.lua's pass), and a step handed over wrapped
 -- (Core.lua's Step timer around its ns.Profiled wrapper: same start, same end).
 -- Each cell: the slow call's parts and, since 2026-11-30, each one's own time
 -- no part in it covers (" ; own:"), the section's too: what the analyzer
@@ -62,6 +63,36 @@ local LAYOUTS = {
 		end)
 		return function() Work(3) B() end
 	end,
+	-- As added, the loop's start given (one stretch: ns.ProfileAdd's 4th value)
+	addedstart = function()
+		local B = ns.Profiled("B", function()
+			Work(2)
+			local t = now
+			Work(5)
+			ns.ProfileAdd("loop", now - t, 0, t)
+		end)
+		return function() Work(3) B() end
+	end,
+	-- As Frames.lua's pass: A 3, a stretch "span" reported later with its
+	-- start, holding a wrapped C (4: 1, a 2 ms sum reported inside it, 1),
+	-- then A 2 more before "span" is reported.
+	batched = function()
+		local C = ns.Profiled("C", function()
+			Work(1)
+			local s = now
+			Work(2)
+			ns.ProfileAdd("sum", now - s, 0)
+			Work(1)
+		end)
+		return function()
+			Work(3)
+			local t0 = now
+			C()
+			local t1 = now
+			Work(2)
+			ns.ProfileAdd("span", t1 - t0, 0, t0)
+		end
+	end,
 	-- A 4, the step S (6) timed by Step around its own wrapper
 	step = function()
 		return function()
@@ -73,13 +104,19 @@ local LAYOUTS = {
 	end,
 }
 
+-- (No collection during a cell: one that ran made the line say so, ", memory
+-- -N KB: a collection ran in it", at random. Read past that clause too.)
 local function Cell(c)
 	local A = ns.Profiled("A", LAYOUTS[c.layout]())
+	collectgarbage("stop")
 	ns.StartProfile(9999, true, false)
 	A()
 	ns.StopProfile()
+	collectgarbage("restart")
 	for _, line in ipairs(ns.lastProfile.lines) do
-		local parts = line:match("^    at .-%(fight [^)]*%): (.*)$")
+		local rest = line:match("^    at .-%(fight [^)]*%)(.*)$")
+		rest = rest and rest:gsub("^, memory [-%d]+ KB: a collection ran in it", "")
+		local parts = rest and rest:match("^: (.*)$")
 		if parts then return parts end
 	end
 	return "no slow call"
@@ -89,13 +126,17 @@ local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
 	name = "profiler-slow",
 	fixed = { client = client },
-	dims = { { "layout", { "chain", "siblings", "mixed", "added", "step" } } },
+	dims = { { "layout", { "chain", "siblings", "mixed", "added", "addedstart", "batched", "step" } } },
 	cell = Cell,
 	pins = {
 		{ "layout=chain", "B 6.0, C 3.0 ; own: A 4.0, B 3.0, C 3.0" },
 		{ "layout=siblings", "B 4.0, C 4.0 ; own: B 4.0, C 4.0, A 2.0" },
 		{ "layout=mixed", "B 5.0, C 3.0, D 3.0 ; own: C 3.0, D 3.0, A 2.0, B 2.0" },
-		{ "layout=added", "B 7.0, loop 5.0 ; own: loop 5.0, A 3.0, B 2.0" },
+		-- (A part reported with no start: where it lay isn't known, so no own time
+		-- of its own; it sits in what ran as it was reported. 2026-11-30.)
+		{ "layout=added", "B 7.0, loop 5.0 ; own: A 3.0, B 2.0" },
+		{ "layout=addedstart", "B 7.0, loop 5.0 ; own: loop 5.0, A 3.0, B 2.0" },
+		{ "layout=batched", "C 4.0, span 4.0, sum 2.0 ; own: A 5.0, C 2.0" },
 		{ "layout=step", "ns.S 6.0 ; own: ns.S 6.0, A 4.0" },
 	},
 })

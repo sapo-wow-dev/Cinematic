@@ -63,14 +63,28 @@ end
 local SLOW_MS, SLOW_KEEP, SLOW_PARTS = 8, 12, 5
 local KID_MS = 0.5
 local EDGE = 0.005 -- (ms: a part's start read a call before or after its caller's)
+-- (A part ns.ProfileAdd was given no start for, kid.point: often a sum of
+-- pieces, reported later: where its time lay isn't known. It sits in what was
+-- still running as it was reported, holds no part, and has no own time of its
+-- own to name. 2026-11-30: taken as ending as reported, Frames.lua's parts
+-- added up at the end of a pass came out holding the wrong ones.)
 local function SlowOwn(name, ms)
 	local kids = run.kids
 	for i, kid in ipairs(kids) do
-		-- (its parent: the smallest other part around it; ties to the one that ended later)
+		-- (its parent: the smallest other part around it; ties to the one that ended first)
 		local parent
 		for j, other in ipairs(kids) do
-			if j ~= i and other[3] <= kid[3] + EDGE and kid[4] <= other[4] + EDGE and other[2] >= kid[2]
-				and (other[2] > kid[2] or j > i) and (not parent or other[2] < parent[2]) then
+			local around
+			if j == i or other.point then
+				around = false
+			elseif kid.point then
+				-- (still running as it was reported: ended after, started before)
+				around = j > i and other[3] <= kid[3] + EDGE and kid[3] <= other[4] + EDGE
+			else
+				around = other[3] <= kid[3] + EDGE and kid[4] <= other[4] + EDGE and other[2] >= kid[2]
+					and (other[2] > kid[2] or j > i)
+			end
+			if around and (not parent or other[2] < parent[2]) then
 				parent = other
 			end
 		end
@@ -89,7 +103,7 @@ local function SlowOwn(name, ms)
 	end
 	local list = { { name, sectionOwn } }
 	for _, kid in ipairs(kids) do
-		list[#list + 1] = { kid[1], kid.own }
+		if not kid.point then list[#list + 1] = { kid[1], kid.own } end
 	end
 	table.sort(list, function(a, b) return a[2] > b[2] or (a[2] == b[2] and a[1] < b[1]) end)
 	local out = {}
@@ -102,7 +116,7 @@ end
 local function NoteSlow(name, ms, kb)
 	local kids = run.kids
 	local own = SlowOwn(name, ms)
-	table.sort(kids, function(a, b) return a[2] > b[2] end)
+	table.sort(kids, function(a, b) return a[2] > b[2] or (a[2] == b[2] and a[1] < b[1]) end)
 	local parts = {}
 	for i = 1, math.min(#kids, SLOW_PARTS) do
 		parts[i] = ("%s %.1f"):format(kids[i][1], kids[i][2])
@@ -117,7 +131,7 @@ local function NoteSlow(name, ms, kb)
 	table.sort(slow, function(a, b) return a.ms > b.ms end)
 	slow[SLOW_KEEP + 1] = nil
 end
-local function Record(name, isSection, ms, kb, parentName, nested, started)
+local function Record(name, isSection, ms, kb, parentName, nested, started, point)
 	local stat
 	if isSection then
 		stat = Stat(sections, name)
@@ -126,7 +140,10 @@ local function Record(name, isSection, ms, kb, parentName, nested, started)
 		wipe(run.kids)
 	else
 		if parentName == nil then return end
-		if ms >= KID_MS then run.kids[#run.kids + 1] = { name, ms, started or 0, (started or 0) + ms } end
+		if ms >= KID_MS then
+			-- (A point: started is when it was reported.)
+			run.kids[#run.kids + 1] = { name, ms, started or 0, (started or 0) + (point and 0 or ms), point = point }
+		end
 		local parent = Stat(sections, parentName)
 		parent.children = parent.children or {}
 		stat = Stat(parent.children, name)
@@ -283,10 +300,17 @@ end
 -- lines from 0.5 ms. For the parts of a long function that are loops or
 -- branches, not functions (the frames' pass, its combat list: 2026-11-22).
 -- Callers check ns.profiling first. Outside a section: not recorded.
-function ns.ProfileAdd(name, ms, kb)
+-- started (optional): its debugprofilestop() at the start, when it's one
+-- stretch: its slow call lines then know what it holds and what holds it.
+-- Without it (a sum of pieces, say): it sits in what was running as it's
+-- reported, holds nothing, and its own time isn't named (see SlowOwn).
+function ns.ProfileAdd(name, ms, kb, started)
 	if ns.profiling and run and current ~= nil then
-		-- (It ends now: the caller timed it just before.)
-		Record(name, false, ms, kb or 0, current, nil, clock() - ms)
+		if started then
+			Record(name, false, ms, kb or 0, current, nil, started)
+		else
+			Record(name, false, ms, kb or 0, current, nil, clock(), true)
+		end
 	end
 end
 

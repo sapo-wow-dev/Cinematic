@@ -6074,15 +6074,15 @@ do
 		if prof then
 			-- (Time only: the list's garbage is its own row's.)
 			local p6 = prof()
-			ns.ProfileAdd("combat list: fight target and cast", p1 - p0)
-			ns.ProfileAdd("combat list: place lists", p2 - p1)
-			ns.ProfileAdd("combat list: fight ticks and rule facts", p3 - p2)
+			ns.ProfileAdd("combat list: fight target and cast", p1 - p0, nil, p0)
+			ns.ProfileAdd("combat list: place lists", p2 - p1, nil, p1)
+			ns.ProfileAdd("combat list: fight ticks and rule facts", p3 - p2, nil, p2)
 			ns.ProfileAdd("combat list: rows' rules", ruleMs)
 			ns.ProfileAdd("combat list: rows' ticks", tickMs)
 			ns.ProfileAdd("combat list: rows' fight hold", holdMs)
 			ns.ProfileAdd("combat list: rows other", (p4 - p3) - ruleMs - tickMs - holdMs)
-			ns.ProfileAdd("combat list: spellbook bars", p5 - p4)
-			ns.ProfileAdd("combat list: added frames", p6 - p5)
+			ns.ProfileAdd("combat list: spellbook bars", p5 - p4, nil, p4)
+			ns.ProfileAdd("combat list: added frames", p6 - p5, nil, p5)
 		end
 		return shown
 	end
@@ -6122,7 +6122,7 @@ do
 		local book = ns.SpellbookOpen()
 		ns.RuleFacts(fighting or calm) -- (its stamp brought up to date)
 		local stamp, pad = ns.factsStamp, ns.IsGamePadOn() and true or false
-		if k0 then ns.ProfileAdd("combat list: change check", debugprofilestop() - k0) end
+		if k0 then ns.ProfileAdd("combat list: change check", debugprofilestop() - k0, nil, k0) end
 		if keptShown and now >= keptAt and fighting == wasFighting
 			and calm == wasCalm and target == wasTarget and enemy == wasEnemy and cast == wasCast
 			and ruleCast == wasRuleCast and book == wasBook
@@ -8930,7 +8930,7 @@ do
 			if prof then ns.fadeRelativeTag = "quest tracker walk" end
 			found, sawQuests = ApplyFocus(entry.frame, focus.othersAlpha, timers, want == 0)
 			ns.fadeRelativeTag = nil
-			if prof then ns.ProfileAdd("quest focus: game's tracker", debugprofilestop() - started) end
+			if prof then ns.ProfileAdd("quest focus: game's tracker", debugprofilestop() - started, nil, started) end
 			ns.NoteSlowCall("quest tracker focus (game's tracker)", started)
 			focus.walkedAt, focus.walkAlpha, focus.lastFound, focus.lastSaw = now, entry.alpha, found, sawQuests
 		else
@@ -8979,7 +8979,7 @@ do
 					started)
 			end
 		end
-		if q0 then ns.ProfileAdd("quest focus: addons' trackers", prof() - q0) end
+		if q0 then ns.ProfileAdd("quest focus: addons' trackers", prof() - q0, nil, q0) end
 		-- (None of its quests in the tracker by then. A tracked quest the
 		-- tracker has no room for (a full one lists only the first 16 or so)
 		-- isn't drawn: with the game's tracker readable (it has quests), the
@@ -14670,18 +14670,20 @@ function ns.UpdateFrames(cinematic, elapsed)
 		-- (Profiling only: the parts, under the tick, named in its slow calls.)
 		-- (Time only: the pass's garbage is its own row's, UpdateFrames.)
 		local t, tick5 = tickTables.passTimes, clock()
-		ns.ProfileAdd("frames pass: switches", t.syncAt - tick0)
-		ns.ProfileAdd("frames pass: combat list", t.combatAt - t.syncAt)
-		ns.ProfileAdd("frames pass: rest of setup", tick1 - t.combatAt)
-		ns.ProfileAdd("frames pass: mouse hover", tick2 - tick1)
-		ns.ProfileAdd("frames pass: peeks and minimap reveal", t.ev0 - tick2)
-		ns.ProfileAdd("frames pass: cooldown bars", t.ev1 - t.ev0)
-		ns.ProfileAdd("frames pass: groups", t.ev2 - t.ev1)
-		ns.ProfileAdd("frames pass: unit frame parts", t.ev3 - t.ev2)
-		ns.ProfileAdd("frames pass: death and minimap", tick3 - t.ev3)
+		-- (Each stretch with its start, so a slow call line knows what it holds;
+		-- "targets" and "applying" are sums, none. 2026-11-30.)
+		ns.ProfileAdd("frames pass: switches", t.syncAt - tick0, nil, tick0)
+		ns.ProfileAdd("frames pass: combat list", t.combatAt - t.syncAt, nil, t.syncAt)
+		ns.ProfileAdd("frames pass: rest of setup", tick1 - t.combatAt, nil, t.combatAt)
+		ns.ProfileAdd("frames pass: mouse hover", tick2 - tick1, nil, tick1)
+		ns.ProfileAdd("frames pass: peeks and minimap reveal", t.ev0 - tick2, nil, tick2)
+		ns.ProfileAdd("frames pass: cooldown bars", t.ev1 - t.ev0, nil, t.ev0)
+		ns.ProfileAdd("frames pass: groups", t.ev2 - t.ev1, nil, t.ev1)
+		ns.ProfileAdd("frames pass: unit frame parts", t.ev3 - t.ev2, nil, t.ev2)
+		ns.ProfileAdd("frames pass: death and minimap", tick3 - t.ev3, nil, t.ev3)
 		ns.ProfileAdd("frames pass: targets", targetTime)
 		ns.ProfileAdd("frames pass: applying", tick4 - tick3 - targetTime)
-		ns.ProfileAdd("frames pass: after", tick5 - tick4)
+		ns.ProfileAdd("frames pass: after", tick5 - tick4, nil, tick4)
 	elseif clock then
 		local t = ns.framePassTimes
 		local tick5 = clock()
