@@ -247,7 +247,8 @@ def lua_sources():
         for n in names:
             if n.endswith(".lua"):
                 files.append(os.path.join(root, n))
-    return files
+    # (Sorted: the same answer on every disk, not os.walk's order.)
+    return sorted(files, key=lambda f: os.path.relpath(f, REPO).replace("\\", "/"))
 
 
 def strip_code(text):
@@ -353,16 +354,39 @@ class Index:
                 else:
                     arg = re.match(r"\s*,\s*([\w.]+)", clean[m.end():])
                     if arg:
-                        self.labels.setdefault(m.group(1), []).append(("->", arg.group(1)))
+                        self.labels.setdefault(m.group(1), []).append(("->", arg.group(1), rel, line))
             for m in PROFNAME_RE.finditer(text):
                 line = text.count("\n", 0, m.start()) + 1
                 self.labels.setdefault(m.group(2), []).append((rel, line))
-                self.labels.setdefault(m.group(2), []).append(("->", m.group(1)))
+                self.labels.setdefault(m.group(2), []).append(("->", m.group(1), rel, line))
             self.locals_by_file[rel] = local_names
 
     def find(self, name):
         """Definitions for a profiler row name ('ns.X', 'X', 'Update tick')."""
         seen, out = set(), []
+
+        def add(d):
+            if (d[0], d[1]) not in seen:
+                seen.add((d[0], d[1]))
+                out.append(d)
+        # A label given a function by name (ns.Profiled("Vitals", Update)):
+        # that function where the label is, not the first "Update" anywhere
+        # (2026-11-28 audit: 17 of 107 labels traced to another file). An
+        # ns.X: its own definition. A local: the nearest one above the label in
+        # the label's file, else any in that file.
+        for target in self.labels.get(name, []):
+            if target[0] != "->" or len(target) < 4:
+                continue
+            arg, rel, line = target[1], target[2], target[3]
+            if arg.startswith("ns."):
+                for d in sorted(self.defs.get(arg, []), key=lambda d: (d[0].startswith("Dev/"), d[0], d[1])):
+                    add(d)
+                continue
+            short = arg.split(".")[-1]
+            here = [d for d in self.defs.get(short, []) if d[0] == rel]
+            above = [d for d in here if d[1] <= line]
+            for d in sorted(above, key=lambda d: -d[1]) + sorted(here, key=lambda d: d[1]):
+                add(d)
         keys = [name]
         if name.startswith("ns."):
             keys += [name[3:]]
@@ -372,13 +396,15 @@ class Index:
             if target[0] == "->":
                 keys.append(target[1])
                 keys.append(target[1].split(".")[-1])
+        rest = []
         for k in keys:
             for d in self.defs.get(k, []):
-                if (d[0], d[1]) not in seen:
-                    seen.add((d[0], d[1]))
-                    out.append(d)
-        # (A Dev/ test's wrapper of the same name last: the real one first.)
-        out.sort(key=lambda d: d[0].startswith("Dev/"))
+                if (d[0], d[1]) not in seen and d not in rest:
+                    rest.append(d)
+        # (A Dev/ test's wrapper of the same name last: the real one first;
+        # then by file and line, the same on every disk.)
+        for d in sorted(rest, key=lambda d: (d[0].startswith("Dev/"), d[0], d[1])):
+            add(d)
         if not out:
             for target in self.labels.get(name, []):
                 if target[0] != "->":
@@ -991,6 +1017,35 @@ def bench_report(runs):
     return "\n".join(out)
 
 
+def source_check():
+    """Every ns.Profiled / ns.ProfileName label traced to its own file (or, for a
+    function passed as ns.X, the file defining ns.X), the same whatever order
+    the files are read in."""
+    bad = []
+    index = Index()
+    real = lua_sources
+    try:
+        globals()["lua_sources"] = lambda: list(reversed(real()))
+        backwards = Index()
+    finally:
+        globals()["lua_sources"] = real
+    for label, targets in sorted(index.labels.items()):
+        own = {t[0] for t in targets if t[0] != "->"}
+        for t in targets:
+            if t[0] == "->" and t[1].startswith("ns."):
+                own |= {d[0] for d in index.defs.get(t[1], [])}
+        found = index.find(label)
+        if not found or found[0][0] not in own:
+            bad.append("source of %r: %s, not in %s" % (label, found[0][:2] if found else None, sorted(own)))
+        again = backwards.find(label)
+        if [d[:2] for d in again] != [d[:2] for d in found]:
+            bad.append("source of %r depends on the file order: %s / %s" % (
+                label, found[0][:2] if found else None, again[0][:2] if again else None))
+    if len(index.labels) < 50:
+        bad.append("only %d labels found" % len(index.labels))
+    return bad
+
+
 def selftest():
     bad = []
     lines = ["CinematicDev: now 2.182, average 1.696, worst 216.87", "Cinematic: now 3.879, average 0.809, worst 112.35",
@@ -1012,6 +1067,7 @@ def selftest():
         bad.append("one copy %r" % one)
     if addon_rank([]) != [] or "isn't in" not in addon_rank(parse_addons(lines[2:3]))[0]:
         bad.append("empty / missing")
+    bad += source_check()
     print("selftest: %s" % ("PASS" if not bad else "FAIL\n  " + "\n  ".join(bad)))
     return not bad
 
