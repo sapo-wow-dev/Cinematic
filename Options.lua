@@ -16102,7 +16102,7 @@ local function BuildDotNamesTab(content, host)
 			end
 		end
 		for i = shown + 1, #rows do rows[i]:Hide() end
-		count:SetText(L["%d names, %d share a width"]:format(shown, same))
+		count:SetText(L["%d names, %d of them too alike to tell apart"]:format(shown, same))
 		addLabel:ClearAllPoints()
 		addLabel:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, previous == top and -46 or -10)
 		addBox:SetEnabled(enabled)
@@ -16160,11 +16160,18 @@ local function CreateMinimapPanel()
 		if advancedSubs.Show then advancedSubs.Show(i) end
 		FitContentHeight(content)
 	end
-	local subTabs, subButtons, ShowSub, subBase = ns.FolderTabs(content, {
+	-- (Dot names only where the cursor sweep finds dots, as Name what it is
+	-- below: elsewhere its ticks did nothing. The release review, 2026-11-30.)
+	local dotNamesTab = not ns.CanSweepMinimap() and ns.CanRevealQuestsOnly() and ns.CanCursorSweepMinimap
+		and ns.CanCursorSweepMinimap() and true or false
+	local subList = {
 		{ L["Reveal"], L["What brings the hidden minimap up for a while."] },
 		{ L["Keep Open"], L["Where and when the minimap stays up the whole time."] },
-		{ L["Dot names"], L["The ore, herb and treasure names it knows, and what each one does."] },
-	}, function(i) PickAdvanced(i) end)
+	}
+	if dotNamesTab then
+		subList[3] = { L["Dot names"], L["The ore, herb and treasure names it knows, and what each one does."] }
+	end
+	local subTabs, subButtons, ShowSub, subBase = ns.FolderTabs(content, subList, function(i) PickAdvanced(i) end)
 	advancedSubs.Show = ShowSub
 	-- (Both tab rows and the switch, for /cine debug dotname's gap check.)
 	ns.minimapTabRows = { outer = outer, subBase = subBase, subButtons = subButtons, switch = switch }
@@ -16177,7 +16184,7 @@ local function CreateMinimapPanel()
 	subTabs:SetPoint("TOPLEFT", subBase)
 	subTabs:SetPoint("RIGHT", content, "RIGHT", -8, 0)
 	subTabs:SetHeight(1)
-	for i = 1, 3 do
+	for i = 1, #subList do
 		local sub = CreateFrame("Frame", nil, content)
 		sub:SetSize(1, 1)
 		sub:SetPoint("TOPLEFT", subBase, "TOPLEFT", 0, -14)
@@ -16189,7 +16196,7 @@ local function CreateMinimapPanel()
 	ns.TabContainer(subButtons[2], keepHost, "minimapKeepOpen")
 	-- (Dot names' switch is Name what it is's own setting: one switch, two
 	-- places. The settings audit, 2026-11-30.)
-	ns.TabContainer(subButtons[3], advancedSubs[3], "minimapDotNames")
+	if dotNamesTab then ns.TabContainer(subButtons[3], advancedSubs[3], "minimapDotNames") end
 	-- (What's made from here till Keep open goes onto the Reveal tab.)
 	local beforeReveal = {}
 	for _, object in ipairs({ content:GetChildren() }) do beforeReveal[object] = true end
@@ -16567,7 +16574,7 @@ local function CreateMinimapPanel()
 			if not beforeReveal[object] then object:SetParent(advancedSubs[1]) end
 		end
 	end
-	BuildDotNamesTab(content, advancedSubs[3])
+	if dotNamesTab then BuildDotNamesTab(content, advancedSubs[3]) end
 	PickAdvanced(1)
 	local beforeKeep = {}
 	for _, object in ipairs({ content:GetChildren() }) do beforeKeep[object] = true end

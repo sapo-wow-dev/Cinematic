@@ -14179,6 +14179,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- (Keep open and Reveal, Minimap page: "Except in" is for gathering tracking only.)
 	events.tracking = not taxiHidesMinimap and (keepOpenOn and ((keepForGathering and not trackingPaused) or keepForCreatures)
 		or minimapPage and ns.IsMinimapRevealed(now))
+	if ns.DotNameUnasked then ns.DotNameUnasked(now) end
 	events.quest, events.roster = ns.PageOn("handleQuests") and questReveal, rosterReveal
 	events.gamepad = ns.PageOn("handleGamepad") and padReveal
 	if clock then tickTables.passTimes.ev0 = clock() end

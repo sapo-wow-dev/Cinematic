@@ -99,6 +99,39 @@ db.minimapDotNames = false
 ns.DotLearn({ dot = { w = 834.65, font = "F", kinds = { ore = true }, fits = {} } })
 Check("Name what it is off: nothing learned", db.minimapDotLearned == "")
 
+-- Loot from a mob opened by the dot: its ore doesn't name the dot (the release
+-- review, 2026-11-30: a mob's drop taught a wrong name for good).
+Reset()
+GetLootSourceInfo = function() return "Creature-0-1-2-3-4-5" end
+ns.DotLearn({ dot = { w = 834.65, font = "F", kinds = { ore = true }, fits = {} } })
+Check("a mob's loot: nothing learned", db.minimapDotLearned == "", db.minimapDotLearned)
+GetLootSourceInfo = function() return "GameObject-0-1-2-3-4-5" end
+ns.DotLearn({ dot = { w = 834.65, font = "F", kinds = { ore = true }, fits = {} } })
+Check("a node's loot: learned", db.minimapDotLearned ~= "", db.minimapDotLearned)
+GetLootSourceInfo = nil
+
+-- The name beside the minimap: hidden on a pass that didn't ask the reveals
+-- (a flight path, the page off, Keep open), kept on one that did.
+local function Up(fn, wanted)
+	for i = 1, 200 do
+		local n, v = debug.getupvalue(fn, i)
+		if not n then return nil end
+		if n == wanted then return v end
+	end
+end
+local cursor = Up(ns.DotNameUnasked, "cursor")
+rawset(Minimap, "IsVisible", function() return true end)
+rawset(Minimap, "GetEffectiveAlpha", function() return 1 end)
+Reset()
+cursor.ShowName({ label = "Copper Vein" })
+local tip = Up(ns.DotNameUnasked, "shownTip")
+Check("the name shown", tip ~= nil and tip:IsShown() == true)
+cursor.askedAt = 5
+ns.DotNameUnasked(5)
+Check("a pass that asked: the name kept", tip and tip:IsShown() == true)
+ns.DotNameUnasked(6)
+Check("a pass that didn't ask (flight, page off): the name hidden", tip and tip:IsShown() == false)
+
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

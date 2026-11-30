@@ -2289,7 +2289,14 @@ function cursor.Learn(spot)
 	if not (GetNumLootItems and GetLootSlotLink and C_Item and C_Item.GetItemInfoInstant) then return end
 	for slot = 1, GetNumLootItems() do
 		local okLink, link = pcall(GetLootSlotLink, slot)
-		if okLink and type(link) == "string" and not Secret(link) then
+		-- (From a node only: a mob's ore or herb drop opened by the dot taught
+		-- a wrong name for good. The release review, 2026-11-30. Where the
+		-- game won't say, as before.)
+		local okSource, source = false, nil
+		if GetLootSourceInfo then okSource, source = pcall(GetLootSourceInfo, slot) end
+		local fromMob = okSource and type(source) == "string" and not Secret(source)
+			and not source:find("^GameObject")
+		if okLink and type(link) == "string" and not Secret(link) and not fromMob then
 			local _, _, _, _, _, classID, subclassID = C_Item.GetItemInfoInstant(link)
 			local kind = classID == 7 and (subclassID == 7 and "ore" or subclassID == 9 and "herb") or nil
 			local name = link:match("%[(.-)%]")
@@ -2576,6 +2583,14 @@ function cursor.Note(why)
 	if why == cursor.noted then return end
 	cursor.noted = why
 	ns.Log("nodes", "cursor sweep: " .. (why or "ready"))
+end
+
+-- (The name beside the minimap, hidden on a pass that didn't ask the reveals:
+-- a flight path, the Minimap page off, Keep open, a test. Left up there, it
+-- stood by a hidden or faded minimap. The release review, 2026-11-30; called
+-- by Frames.lua's pass after its ask.)
+function ns.DotNameUnasked(now)
+	if cursor.askedAt ~= now and shownTip and shownTip:IsShown() then shownTip:Hide() end
 end
 
 function cursor.Reveal(now)
@@ -3042,6 +3057,7 @@ function ns.IsMinimapRevealed(now)
 	-- (/cine debug questnodes: nothing reveals it meanwhile, so it can fade
 	-- for the test's sweep. A node found had held it up, 2026-11-13.)
 	if cursor.testing then return false end
+	cursor.askedAt = now -- (ns.DotNameUnasked)
 	local questie = GiversFound(now)
 	-- (Nodes by the cursor sweep, quests from the quest log: both can be on.)
 	if not cursor.On() and ns.db and ns.db.minimapNodesByCursor then
