@@ -4896,7 +4896,10 @@ do
 	-- the next nearest. Each answer kept for the pass (RING_KEEP s): ten rows
 	-- on 40 plates ask each plate once per ring.
 	do
-		local RING_KEEP, RING_LOOK_EVERY, SHORT_YARDS, LONG_YARDS = 0.2, 3, 11, 28
+		-- (RING_LOOK_EVERY: the spellbook read again at least this often; at once
+		-- after rings.dirty, set by the events below. Every 3 s, it was ~11 KB/s
+		-- of the game's spell tables with Nearby Enemies on: /perf 2026-11-30.)
+		local RING_KEEP, RING_LOOK_EVERY, SHORT_YARDS, LONG_YARDS = 0.2, 60, 11, 28
 		local rings = { harmful = {}, helpful = {} } -- { yards, id } each, by yards
 		local ringsAt, kept, keptAt = -math.huge, {}, -math.huge
 		local function Spells()
@@ -4952,11 +4955,22 @@ do
 					end
 				end
 			end
-			for _, list in pairs(rings) do table.sort(list, function(a, b) return a.yards < b.yards end) end
+			table.sort(rings.harmful, function(a, b) return a.yards < b.yards end)
+			table.sort(rings.helpful, function(a, b) return a.yards < b.yards end)
 		end
+		-- (Your spells, bars, form or talents changed: read again at the next ask.
+		-- pcall: an event a client hasn't got is left out.)
+		rings.watch = CreateFrame("Frame")
+		for _, event in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "ACTIONBAR_SLOT_CHANGED",
+			"ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "UPDATE_SHAPESHIFT_FORM", "PLAYER_TALENT_UPDATE",
+			"ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+			pcall(rings.watch.RegisterEvent, rings.watch, event)
+		end
+		rings.watch:SetScript("OnEvent", function() rings.dirty = true end)
 		local function LookForRings()
 			local now = GetTime()
-			if now - ringsAt >= RING_LOOK_EVERY then
+			if rings.dirty or now - ringsAt >= RING_LOOK_EVERY then
+				rings.dirty = nil
 				ringsAt = now
 				FindRings()
 			end

@@ -30,10 +30,10 @@ local function RunClient(client, toc)
 	local now, fight = 100, false
 	local units = { nameplate1 = { yards = 15, enemy = true }, nameplate2 = { yards = 35, enemy = true },
 		nameplate3 = { yards = 12, enemy = false } }
-	local calls = { interact = 0, spell = 0 }
+	local calls = { interact = 0, spell = 0, reads = 0 }
 	-- (The game stand-ins before the files load: Frames keeps C_Spell's
 	-- harmful / helpful tests from load time.)
-	local ns = dofile("Tools/offline/load.lua")(client, toc, function()
+	local ns, wow = dofile("Tools/offline/load.lua")(client, toc, function()
 		GetTime = function() return now end
 		InCombatLockdown = function() return fight end
 		CheckInteractDistance = function(unit, index)
@@ -43,6 +43,7 @@ local function RunClient(client, toc)
 			return u.yards <= (index == 4 and 28 or 11)
 		end
 		GetActionInfo = function(slot)
+			if slot == 1 then calls.reads = calls.reads + 1 end -- (a read of the bars: the rings looked for)
 			local ids = { 101, 102, 103, 201 }
 			if ids[slot] then return "spell", ids[slot] end
 		end
@@ -216,6 +217,30 @@ local function RunClient(client, toc)
 	Check("a plate's unit leaving forgets its level", ns.plates.nearLevels.nameplate1 == nil)
 	ns.Reachable = reachable
 	ns.plates.nearYards = nil
+
+	-- The rings read from your spells and bars: again when they change (an
+	-- event), else once a minute; every 3 s before, ~11 KB/s of the game's
+	-- spell tables with Nearby Enemies on (/perf 2026-11-30).
+	local function Asks(seconds)
+		for _ = 1, seconds * 5 do now = now + 0.2 ns.UnitWithinYards("nameplate1", 20) end
+	end
+	Asks(1)
+	local reads = calls.reads
+	Asks(30)
+	Check("rings: not read again in 30 s with nothing changed", calls.reads == reads, calls.reads - reads)
+	wow.Fire("SPELLS_CHANGED")
+	Asks(1)
+	Check("rings: read again once after SPELLS_CHANGED", calls.reads == reads + 1, calls.reads - reads)
+	-- (A spell's range changed with its event: the next ask uses it.)
+	SPELLS[101].max = 36
+	wow.Fire("ACTIONBAR_SLOT_CHANGED")
+	Check("rings: Bolt now 36 after its event: enemy at 35 within 36 = true", Within("nameplate2", 36) == true)
+	SPELLS[101].max = 30
+	wow.Fire("SPELLS_CHANGED")
+	Check("rings: Bolt 30 again: enemy at 35 within 36 = false", Within("nameplate2", 36) == false)
+	reads = calls.reads
+	Asks(61)
+	Check("rings: read again within a minute with no event", calls.reads == reads + 1, calls.reads - reads)
 end
 
 RunClient("forever", "CinematicDev.toc")
