@@ -96,6 +96,6 @@ Matrix.Run({
 		{ "layout=siblings", "B 4.0, C 4.0 ; own: B 4.0, C 4.0, A 2.0" },
 		{ "layout=mixed", "B 5.0, C 3.0, D 3.0 ; own: C 3.0, D 3.0, A 2.0, B 2.0" },
 		{ "layout=added", "B 7.0, loop 5.0 ; own: loop 5.0, A 3.0, B 2.0" },
-		{ "layout=step", "ns.S 6.0, S 6.0 ; own: ns.S 6.0, A 4.0" },
+		{ "layout=step", "ns.S 6.0 ; own: ns.S 6.0, A 4.0" },
 	},
 })

@@ -256,6 +256,12 @@ function ns.ProfileStep(fn, started, memory)
 	local kb = Memory() - memory
 	local before = markCalls[#markCalls]
 	markCalls[#markCalls] = nil
+	-- (A step handed over wrapped, by ns.Profiled or a deep run, is timed by
+	-- its wrapper: recorded here too, it was listed twice, or in the same row
+	-- twice (SetEntryAlpha). 2026-11-28 audit B3.)
+	if wrappers[fn] then
+		return
+	end
 	if ns.profiling then
 		Record(stepNames[fn] or localNames[fn] or "(step)", current == nil, ms, kb, current,
 			before and wrappedCalls - before, started)
@@ -541,10 +547,6 @@ function ns.StartProfile(seconds, quiet, deep)
 	}
 	if deep then
 		WrapAll()
-		-- (Steps handed over wrapped keep their own names.)
-		for key, wrapped in pairs(deepWrapped) do
-			stepNames[wrapped] = key
-		end
 	end
 	ns.profiling = true
 	run.overhead, run.overheadIn = Calibrate()
