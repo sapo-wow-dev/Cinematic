@@ -74,12 +74,53 @@ local function KeyboardHolders()
 	return #found > 0 and table.concat(found, ", ") or "none"
 end
 
+-- A text box as it looks: shown, its alpha on screen (ours fade the chat),
+-- and the start of what's in it. (2026-11-30's MISS lines: ChatFrame1EditBox
+-- had the keyboard; whether you could see it, not known then.)
+local function BoxLooks(box)
+	if not box then return "" end
+	local text = Call(box.GetText, box)
+	return (" (visible %s, alpha on screen %.2f, text %q)"):format(tostring(Yes(Call(box.IsVisible, box))),
+		tonumber(Call(box.GetEffectiveAlpha, box)) or -1, type(text) == "string" and text:sub(1, 40) or "?")
+end
+
+-- Who opened a chat box: the addon lines of the stack at its focus.
+local function Caller()
+	local stack = Call(debugstack, 3, 12, 0) or ""
+	local lines = {}
+	for line in stack:gmatch("[^\n]+") do
+		if line:find("AddOns", 1, true) and not line:find("JumpWatch", 1, true) then
+			lines[#lines + 1] = line:gsub("^.-AddOns[/\\]", ""):sub(1, 90)
+		end
+		if #lines >= 3 then break end
+	end
+	return #lines > 0 and table.concat(lines, " < ") or "no addon in the stack (the game's own key or click)"
+end
+
+local watch = { on = false, keys = {}, down = {}, lastCall = 0, presses = 0, jumped = 0 }
+
+local chatHooked
+local function HookChatBoxes()
+	if chatHooked then return end
+	chatHooked = true
+	for i = 1, tonumber(NUM_CHAT_WINDOWS) or 10 do
+		local box = _G["ChatFrame" .. i .. "EditBox"]
+		if box and box.HookScript then
+			box:HookScript("OnEditFocusGained", function(self)
+				if watch.on then Say(("chat box %s took the keyboard: %s%s"):format(Name(self), Caller(), BoxLooks(self))) end
+			end)
+			box:HookScript("OnEditFocusLost", function(self)
+				if watch.on then Say(("chat box %s let the keyboard go%s"):format(Name(self), BoxLooks(self))) end
+			end)
+		end
+	end
+end
+
 local function Bound(key)
 	return ("%s (override counted: %s)"):format(tostring(Call(GetBindingAction, key)),
 		tostring(Call(GetBindingAction, key, true)))
 end
 
-local watch = { on = false, keys = {}, down = {}, lastCall = 0, presses = 0, jumped = 0 }
 local watcher = CreateFrame("Frame")
 
 -- The keys bound to Jump now (Space, or whatever you use).
@@ -127,7 +168,8 @@ local function Poll()
 			local at = GetTime()
 			watch.lastPress = at
 			-- (Read at the press: by the settle they may have gone.)
-			local focus = Name(Call(GetCurrentKeyBoardFocus))
+			local focusBox = Call(GetCurrentKeyBoardFocus)
+			local focus = Name(focusBox) .. BoxLooks(focusBox)
 			local holders = (watch.lastCall >= at - 0.05) and "-" or KeyboardHolders()
 			Settle(key, at, focus, holders)
 		end
@@ -154,6 +196,7 @@ local function Start(quiet)
 		end)
 	end
 	JumpKeys()
+	HookChatBoxes()
 	watch.on = true
 	watcher:RegisterEvent("UPDATE_BINDINGS")
 	watcher:SetScript("OnEvent", JumpKeys)
@@ -197,6 +240,32 @@ local function Jump(r)
 	r:Verdict(ok and watch.jumped > before, "your jump logged as jumped")
 end
 
+-- The chat box opened and closed by the test: both logged, with who opened it.
+local function ChatBox(r)
+	if not watch.on then return r:Skip("the watch is off (/cine debug jumpwatch turns it on)") end
+	local open = _G.ChatFrame_OpenChat or (ChatFrameUtil and ChatFrameUtil.OpenChat)
+	if not open then return r:Skip("no ChatFrame_OpenChat here") end
+	local log = CinematicDB.jumpWatchLog
+	local from = #log
+	open("")
+	local box = Call(GetCurrentKeyBoardFocus)
+	r:Log("focus after opening: " .. Name(box) .. BoxLooks(box))
+	r:Sleep(0.5)
+	if box and box.ClearFocus then box:ClearFocus() end
+	local closeChat = _G.ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
+	if box and closeChat then pcall(closeChat, box) end
+	r:Sleep(0.3)
+	local took, went
+	for i = from + 1, #log do
+		if log[i]:find("took the keyboard", 1, true) then took = log[i] end
+		if log[i]:find("let the keyboard go", 1, true) then went = log[i] end
+	end
+	r:Log("took: " .. tostring(took))
+	r:Log("went: " .. tostring(went))
+	r:Verdict(took ~= nil and took:find("JumpWatch", 1, true) == nil and went ~= nil,
+		"the chat box taking and letting go of the keyboard both logged")
+end
+
 ns.TestKit.Define({
 	name = "jumpwatch",
 	key = "jumpWatchTest",
@@ -206,6 +275,7 @@ ns.TestKit.Define({
 	files = {},
 	steps = {
 		{ key = "watch", title = "the jump watch turned on (or off)", handsOff = true, seconds = 1, run = Watch },
+		{ key = "chat", title = "the chat box's focus logged", handsOff = true, seconds = 2, run = ChatBox },
 		{ key = "jump", title = "a jump logged", run = Jump },
 	},
 })
