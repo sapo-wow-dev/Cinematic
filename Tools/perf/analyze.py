@@ -388,6 +388,17 @@ class Index:
             if arg.startswith("ns."):
                 for d in sorted(self.defs.get(arg, []), key=lambda d: (d[0].startswith("Dev/"), d[0], d[1])):
                     add(d)
+                # (A field of a table on ns, ns.featureGate.Sync: the function
+                # the table is built with, in the file that builds it.)
+                parts = arg.split(".")
+                if not self.defs.get(arg) and len(parts) == 3:
+                    built = re.compile(r"ns\." + parts[1] + r"\s*=\s*\{[^}]*\b" + parts[2] + r"\s*=\s*(\w+)")
+                    for f, (text, clean) in sorted(self.files.items()):
+                        m = built.search(clean)
+                        if m:
+                            for d in self.defs.get(m.group(1), []):
+                                if d[0] == f:
+                                    add(d)
                 continue
             short = arg.split(".")[-1]
             here = [d for d in self.defs.get(short, []) if d[0] == rel]
@@ -785,16 +796,22 @@ def analyze(rec, history, index, top):
         def row_key(r):
             return r["section"], r["name"][3:] if r["name"].startswith("ns.") else r["name"]
         prev_rows = {row_key(r): r for r in rows(prev)}
+        # (Compared by ms a second, the work done: the same work over fewer
+        # frames reads more a frame. 2026-11-30: a run at 78 fps read +0.13 ms
+        # a frame on the tick against one at 113 fps, 32.7 vs 32.9 ms a
+        # second. Shown as ms a frame at this run's fps.)
+        fps_now, fps_prev = rec.get("fps") or 60, prev.get("fps") or 60
         for r in all_rows:
             p = prev_rows.get(row_key(r))
             if not p:
                 continue
-            d = r.get("ms", 0) - p.get("ms", 0)
+            now_s, prev_s = r.get("ms", 0) * fps_now, p.get("ms", 0) * fps_prev
+            d = (now_s - prev_s) / fps_now
             dkb = r.get("kb", 0) - p.get("kb", 0)
-            if d >= 0.02 or (d >= 0.01 and d > p.get("ms", 0)):
+            if d >= 0.02 or (d >= 0.01 and now_s > 2 * prev_s):
                 issues.append(Issue("regression", r["name"], d * 2,
-                                    "+%.3f ms a frame since %s (%.3f -> %.3f)" % (
-                                        d, stamp(prev.get("finished")), p.get("ms", 0), r.get("ms", 0)),
+                                    "+%.3f ms a frame at this run's fps since %s (%.1f -> %.1f ms a second)" % (
+                                        d, stamp(prev.get("finished")), prev_s, now_s),
                                     "same kind of recording: look at what changed in it", r, r["section"]))
             if dkb >= 5:
                 issues.append(Issue("regression", r["name"], dkb / 20,
@@ -969,9 +986,12 @@ def report(rec, res, cov_missing, top):
         add("")
     if res["trend"]:
         prev, prev_real = res["trend"]
-        add("- Last recording of this kind (%s): %.3f ms a frame, %.1f KB/s -> now %+.3f ms, %+.1f KB/s." % (
-            stamp(prev.get("finished")), prev_real, prev.get("kb") or 0, real - prev_real,
-            (rec.get("kb") or 0) - (prev.get("kb") or 0)))
+        fps_now, fps_prev = rec.get("fps") or 60, prev.get("fps") or 60
+        add("- Last recording of this kind (%s): %.3f ms a frame at %.0f fps (%.1f ms a second), %.1f KB/s -> now "
+            "%+.3f ms a frame at %.0f fps (%+.1f ms a second), %+.1f KB/s." % (
+                stamp(prev.get("finished")), prev_real, fps_prev, prev_real * fps_prev, prev.get("kb") or 0,
+                real - prev_real, fps_now, real * fps_now - prev_real * fps_prev,
+                (rec.get("kb") or 0) - (prev.get("kb") or 0)))
     else:
         add("- No earlier recording of this kind in Tools/perf/history yet.")
     smp = rec.get("samples")
@@ -1153,6 +1173,11 @@ def source_check():
         for t in targets:
             if t[0] == "->" and t[1].startswith("ns."):
                 own |= {d[0] for d in index.defs.get(t[1], [])}
+                # (ns.A.B: the file that builds ns.A.)
+                parts = t[1].split(".")
+                if len(parts) == 3:
+                    own |= {f for f, (text, clean) in index.files.items()
+                            if re.search(r"ns\." + parts[1] + r"\s*=\s*\{", clean)}
         found = index.find(label)
         if not found or found[0][0] not in own:
             bad.append("source of %r: %s, not in %s" % (label, found[0][:2] if found else None, sorted(own)))
@@ -1227,6 +1252,15 @@ def analyze_check():
     got = {k for k in _issues(two(0.5, 0.2, 2000), [two(0.5, 0.01, 1000)]) if k[0] == "regression"}
     if got != {("regression", "Foo")}:
         bad.append("A4: Foo under Y grew 0.01 -> 0.2, regressions %r" % sorted(got))
+    # The same work a second at a lower fps: no regression (2026-11-30).
+    slow = _rec([_row("T", 0.42)], finished=2000, fps=78)
+    fast = _rec([_row("T", 0.29)], finished=1000, fps=113)
+    got = {k for k in _issues(slow, [fast]) if k[0] == "regression"}
+    if got:
+        bad.append("same ms a second at 78 vs 113 fps, regressions %r" % sorted(got))
+    more = _rec([_row("T", 0.60)], finished=2000, fps=78)
+    if ("regression", "T") not in _issues(more, [fast]):
+        bad.append("more work a second (46.8 vs 32.8 ms) not a regression")
     # A5: slow calls.
     head = "    at 5.0 s: A %s ms, out of combat, CineMode (fight no fight change yet): "
     cases = [
