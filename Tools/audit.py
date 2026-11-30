@@ -51,6 +51,8 @@ import tarfile
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "Tools"))
+import runcache  # noqa: E402
 PY = sys.executable
 MEMORY = os.path.expanduser(r"~\.claude\projects\C--dev-Cinematic\memory")
 HARNESS = ("Tools/offline/run.py", "Tools/offline/wow.lua", "Tools/offline/load.lua", "Tools/offline/matrix.lua")
@@ -275,7 +277,18 @@ def diff(test, args, base_ref="HEAD", new="worktree", changes=(), loose=False, p
     source = new_code if os.path.exists(os.path.join(new_code, test)) else ROOT
     new_code = with_harness(new_code, test, source)
     base_code = with_harness(tree(base_ref), test, source)
-    _, out_b = run_lua(base_code, test, args, nopins=True)
+    # (The old code's cells, kept between runs for a commit (runcache): its
+    # code is fixed, and the harness and test copied in are in the key.)
+    sha = runcache.commit(base_ref)
+    k = sha and runcache.key("audit base", sha, test, list(args),
+                             files=[os.path.join(source, rel) for rel in list(HARNESS) + [test]])
+    kept = runcache.get(k)
+    if kept:
+        out_b = kept["output"]
+    else:
+        _, out_b = run_lua(base_code, test, args, nopins=True)
+        if cells(out_b):
+            runcache.put(k, {"output": out_b})
     _, out_n = run_lua(new_code, test, args)
     base, now = cells(out_b), cells(out_n)
     label = "%s %s" % (test, " ".join(args))

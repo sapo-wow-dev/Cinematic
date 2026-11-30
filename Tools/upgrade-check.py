@@ -45,6 +45,8 @@ import tarfile
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "Tools"))
+import runcache  # noqa: E402
 WOW = os.environ.get("CINE_WOW", r"C:\Program Files (x86)\World of Warcraft")
 CLIENTS = {"forever": "_forever_", "retail": "_retail_"}
 TOC = "Cinematic.toc"  # (the player copy: what players run)
@@ -92,6 +94,29 @@ def settled(code, client, saved, out, saved_out, drop=(), flip=False):
     first = out + ".first"
     errors = run(code, client, saved, first + ".txt", first + ".lua", drop, flip)
     return errors or run(code, client, first + ".lua", out, saved_out)
+
+
+def settled_old(sha, code, client, saved, out, saved_out, drop=(), flip=False):
+    """settled() on the old version, kept between runs (runcache): the old
+    commit's code is fixed, and what it loads (the saved file, by content,
+    and today's run.py and dump script) is in the key."""
+    inputs = [os.path.join(ROOT, "Tools", "offline", "run.py"), os.path.join(ROOT, DUMP)]
+    k = sha and runcache.key("upgrade old", sha, client, saved == "fresh", list(drop), flip,
+                             files=inputs + ([] if saved == "fresh" else [saved]))
+    kept = runcache.get(k)
+    if kept:
+        for path, text in ((out, kept["out"]), (saved_out, kept["saved"])):
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(text)
+        return []
+    errors = settled(code, client, saved, out, saved_out, drop, flip)
+    if not errors:
+        texts = []
+        for path in (out, saved_out):
+            with open(path, encoding="utf-8", newline="") as f:
+                texts.append(f.read())
+        runcache.put(k, {"out": texts[0], "saved": texts[1]})
+    return errors
 
 
 def read(path):
@@ -209,6 +234,7 @@ def main():
     findings = 0
     try:
         old_code = os.path.join(scratch, "old")
+        old_sha = runcache.commit(old_ref)
         export(old_ref, old_code)
         new_code = ROOT
         if new_ref:
@@ -219,7 +245,7 @@ def main():
         for client, folder in CLIENTS.items():
             f = lambda name: os.path.join(scratch, "%s-%s" % (client, name))
             # A player who installed the old version and changed nothing.
-            errors = settled(old_code, client, "fresh", f("old.txt"), f("old.lua"))
+            errors = settled_old(old_sha, old_code, client, "fresh", f("old.txt"), f("old.lua"))
             errors += run(new_code, client, f("old.lua"), f("upgraded.txt"), f("upgraded.lua"))
             errors += run(new_code, client, f("upgraded.lua"), f("reloaded.txt"))
             errors += run(new_code, client, "fresh", f("new.txt"))
@@ -244,7 +270,7 @@ def main():
                 findings += len(lines)
                 defaults_done = True
             # A player who turned every on/off setting the other way.
-            errors = settled(old_code, client, f("old.lua"), f("flip-old.txt"), f("flip-old.lua"), flip=True)
+            errors = settled_old(old_sha, old_code, client, f("old.lua"), f("flip-old.txt"), f("flip-old.lua"), flip=True)
             errors += run(new_code, client, f("flip-old.lua"), f("flip-new.txt"), f("flip-new.lua"))
             errors += run(new_code, client, f("flip-new.lua"), f("flip-again.txt"))
             if errors:
@@ -264,7 +290,7 @@ def main():
             for path in sorted(glob.glob(os.path.join(WOW, folder, "WTF", "Account", "*", "SavedVariables",
                                                       "Cinematic.lua"))):
                 drop = sorted(new_flags - old_flags)
-                errors = settled(old_code, client, path, f("mine-old.txt"), f("mine-old.lua"), drop)
+                errors = settled_old(old_sha, old_code, client, path, f("mine-old.txt"), f("mine-old.lua"), drop)
                 errors += run(new_code, client, path, f("mine-new.txt"), f("mine-new.lua"), drop)
                 errors += run(new_code, client, f("mine-new.lua"), f("mine-again.txt"))
                 if errors:

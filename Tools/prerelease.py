@@ -1,11 +1,14 @@
 """Every check that runs outside the game, before a release, in one go. From
 the repo root:
 
-    python -I Tools/prerelease.py            all of it (about 4 minutes)
+    python -I Tools/prerelease.py            all of it (about 4 minutes; the first run after a new tag longer)
     python -I Tools/prerelease.py --game     only the in-game runs' results
     python -I Tools/prerelease.py --nogame   the in-game runs skipped this time (said, not a FAIL)
 
-Runs side by side, each a PASS or FAIL line, then one line for all of it:
+Runs side by side, as many cores' worth at a time as the PC has, longest
+first by each check's time last run (Tools/.cache/prerelease-times.json); the
+last release's own runs are kept between runs (Tools/runcache.py). Each a
+PASS or FAIL line with its own time, then one line for all of it:
 - luacheck (baseline 0 warnings) and the Lua 5.1 compile of every .lua (the
   200-local cap and syntax, which luacheck misses);
 - check-toc.py (dev TOC = release TOC + dev files, packaging);
@@ -53,6 +56,7 @@ Exit 1 on any FAIL. Needs lupa (pip install lupa) and luacheck in ~/bin.
 The game's folder: CINE_WOW, else C:/Program Files (x86)/World of Warcraft.
 """
 import glob
+import json
 import os
 import re
 import shutil
@@ -65,6 +69,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WOW = os.environ.get("CINE_WOW", r"C:\Program Files (x86)\World of Warcraft")
 CLIENTS = {"forever": "_forever_", "retail": "_retail_"}
 PY = sys.executable
+CORES = os.cpu_count() or 4
+sys.path.insert(0, os.path.join(ROOT, "Tools"))
 HOME = os.path.expanduser("~")
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
 OFFLINE_TESTS = [
@@ -217,23 +223,86 @@ def saved_files(client, name):
 
 
 class Job:
-    """One check as a process: its name, command, and how to read its output."""
+    """One check as a process: its name, command, how to read its output, and how many cores it keeps busy
+    (a check that runs its own side by side, like the audit kit's matrices). Started by run_jobs."""
 
-    def __init__(self, name, cmd, judge=None):
-        self.name, self.cmd, self.judge = name, cmd, judge
+    def __init__(self, name, cmd, judge=None, cores=1):
+        self.name, self.cmd, self.judge, self.cores = name, cmd, judge, cores
+        self.proc = None
+
+    def start(self, folder):
+        # (Output to a file, not a pipe: a pipe nobody reads yet fills up and
+        # stops the check.)
         self.started = time.time()
-        self.proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                     stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+        self.log = open(os.path.join(folder, "%d.txt" % id(self)), "w+", encoding="utf-8", errors="replace")
+        self.proc = subprocess.Popen(self.cmd, cwd=ROOT, stdout=self.log, stderr=subprocess.STDOUT,
+                                     stdin=subprocess.DEVNULL)
 
-    def finish(self):
-        output, _ = self.proc.communicate()
+    def done(self, limit=None):
+        if self.proc.poll() is None:
+            if limit is None or time.time() - self.started < limit:
+                return False
+            # (A check that never ends held the whole run: profilerpages.lua
+            # looping on a half-done change, 2026-11-30.)
+            self.proc.kill()
+            self.proc.wait()
+            self.seconds = time.time() - self.started
+            self.log.seek(0)
+            tail = self.log.read().strip().splitlines()[-4:]
+            self.log.close()
+            self.ok, self.output = False, "\n".join(tail)
+            self.detail = "stopped after %.0f s: never finished (stuck?)" % self.seconds
+            return True
         self.seconds = time.time() - self.started
+        self.log.seek(0)
+        output = self.log.read()
+        self.log.close()
         ok = self.proc.returncode == 0
         detail = ""
         if self.judge:
             ok, detail = self.judge(ok, output)
         self.ok, self.output, self.detail = ok, output, detail
-        return self
+        return True
+
+
+TIMES = os.path.join(ROOT, "Tools", ".cache", "prerelease-times.json")
+
+
+def read_times():
+    try:
+        with open(TIMES, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def order(jobs, times):
+    """Longest first, by each check's time last run (one never timed first of all: it could be long). With
+    the longest started last, the run waits on it alone at the end (before 2026-11-30 all ~300 started at
+    once on 16 cores: 630 s, against ~170 s of work a core)."""
+    return sorted(jobs, key=lambda j: -times.get(j.name, float("inf")))
+
+
+def limit_for(job, times):
+    """A check's time limit: 4 times its last run, never under 3 minutes or over 20; 15 minutes never timed."""
+    last = times.get(job.name)
+    return 900 if last is None else min(1200, max(180, 4 * last))
+
+
+def run_jobs(jobs, cores, folder, limits=None):
+    """Start jobs in order, keeping at most `cores` cores busy (a job bigger than that runs alone); one past
+    its limit (limits: {job: seconds}) is stopped and FAILs."""
+    limits = limits or {}
+    waiting, running = list(jobs), []
+    while waiting or running:
+        busy = sum(j.cores for j in running)
+        while waiting and (not running or busy + waiting[0].cores <= cores):
+            job = waiting.pop(0)
+            job.start(folder)
+            running.append(job)
+            busy += job.cores
+        time.sleep(0.05)
+        running = [j for j in running if not j.done(limits.get(j))]
 
 
 def last_line(output, starts=None):
@@ -430,6 +499,59 @@ def selftest():
     failed += 0 if good else 1
     print("%s judge: a changed default shown past 40 dropped lines; repeats once; dropped/new counted" % (
         "PASS" if good else "FAIL"))
+    # Side by side: longest first (never-timed before all), the core budget kept, a big job alone.
+    jobs = [Job(n, [PY, "-c", "import time; time.sleep(0.4)"], cores=c) for n, c in
+            (("a", 1), ("b", 1), ("c", 1), ("big", 3), ("new", 1))]
+    good = [j.name for j in order(jobs, {"a": 1, "b": 9, "c": 5, "big": 2})] == ["new", "b", "c", "big", "a"]
+    failed += 0 if good else 1
+    print("%s side by side: longest first, a never-timed check before all" % ("PASS" if good else "FAIL"))
+    folder = tempfile.mkdtemp(prefix="cine-prerelease-selftest-")
+    run_jobs(jobs, 2, folder)
+    spans = [(j.started, j.started + j.seconds, j) for j in jobs]
+    most = max(sum(o.cores for s2, e2, o in spans if s2 < e and s < e2) for s, e, _ in spans)
+    big = next(sp for sp in spans if sp[2].name == "big")
+    alone = not any(s < big[1] and big[0] < e for s, e, j in spans if j.name != "big")
+    good = all(j.ok for j in jobs) and most <= 3 and alone and sum(
+        1 for s, e, j in spans if j.cores == 1 and any(s < e2 and s2 < e for s2, e2, o in spans if o is not j
+                                                       and o.cores == 1)) > 0
+    failed += 0 if good else 1
+    print("%s side by side: 2 cores' worth at a time, two small ones together, the 3-core one alone%s" % (
+        "PASS" if good else "FAIL", "" if good else " (most %d, alone %s)" % (most, alone)))
+    stuck = Job("stuck", [PY, "-c", "import time; time.sleep(30)"])
+    run_jobs([stuck], 2, folder, {stuck: 0.5})
+    good = not stuck.ok and stuck.detail.startswith("stopped after") and stuck.seconds < 10
+    failed += 0 if good else 1
+    print("%s a check past its time limit is stopped and FAILs (one that never ends held a whole run)" % (
+        "PASS" if good else "FAIL"))
+    good = (limit_for(stuck, {}) == 900 and limit_for(stuck, {"stuck": 3}) == 180
+            and limit_for(stuck, {"stuck": 100}) == 400 and limit_for(stuck, {"stuck": 1152}) == 1200)
+    failed += 0 if good else 1
+    print("%s time limits: 4x its last run, 3 minutes at least, 15 never timed" % ("PASS" if good else "FAIL"))
+    shutil.rmtree(folder, ignore_errors=True)
+    # The kept runs (runcache): a changed input file is a new key; kept and read back; CINE_NOCACHE keeps nothing.
+    import runcache
+    real_dir = runcache.DIR
+    runcache.DIR = tempfile.mkdtemp(prefix="cine-runcache-selftest-")
+    try:
+        src = os.path.join(runcache.DIR, "test.lua")
+        with open(src, "w") as f:
+            f.write("a")
+        k1 = runcache.key("x", "abc", files=[src])
+        runcache.put(k1, {"output": "CELL m | k: 1"})
+        with open(src, "w") as f:
+            f.write("b")
+        k2 = runcache.key("x", "abc", files=[src])
+        os.environ["CINE_NOCACHE"] = "1"
+        off = runcache.get(k1)
+        del os.environ["CINE_NOCACHE"]
+        good = (k1 != k2 and runcache.get(k1) == {"output": "CELL m | k: 1"} and runcache.get(k2) is None
+                and off is None and runcache.commit("worktree") is None and runcache.commit("HEAD"))
+        failed += 0 if good else 1
+        print("%s kept runs: a changed file is a new key, kept runs read back, CINE_NOCACHE skips them" % (
+            "PASS" if good else "FAIL"))
+    finally:
+        shutil.rmtree(runcache.DIR, ignore_errors=True)
+        runcache.DIR = real_dir
     found = {script for _, script, *_ in found_tests()}
     good = "Tools/offline/followhud.lua" in found and not any("matrix" in s for s in found)
     failed += 0 if good else 1
@@ -537,7 +659,8 @@ def main():
         jobs.append(Job("audit kit's own checks (Tools/audit.py selftest)", [PY, "-I", "Tools/audit.py", "selftest"],
                         judge_test))
         jobs.append(Job("fix cards' matrices vs the last release (Tools/audits)", [PY, "-I", "Tools/audit.py",
-                                                                                   "prerelease"], judge_audit))
+                                                                                   "prerelease"], judge_audit,
+                        cores=max(2, min(8, CORES // 2))))  # (audit.py's own side by side)
         jobs.append(Job("expectations changed since the last release", [PY, "-I", "Tools/audit.py", "since"],
                         judge_since))
         jobs.append(Job("upgrade check (existing players' settings)", [PY, "-I", "Tools/upgrade-check.py"],
@@ -548,11 +671,11 @@ def main():
                         [PY, "-I", "Tools/release-audit.py", "impact"], judge_impact))
         jobs.append(Job("other addons vs our support", [PY, "-I", "Tools/addon-check.py"], judge_addons))
         jobs.append(Job("addon kit: game frames we touch vs Tools/addon-kit/touchpoints.txt",
-                        [PY, "-I", "Tools/addon-kit/touchpoints.py"], lambda ok, out: (ok, last_line(out))))
+                        [PY, "-I", "Tools/addon-kit/touchpoints.py"], lambda ok, out: (ok, last_line(out)), cores=4))
         jobs.append(Job("addon kit: past addon misses replayed (Tools/addon-kit/misses)",
-                        [PY, "-I", "Tools/addon-kit/misses.py"], lambda ok, out: (ok, last_line(out))))
+                        [PY, "-I", "Tools/addon-kit/misses.py"], lambda ok, out: (ok, last_line(out)), cores=4))
         jobs.append(Job("addon kit: rule walk, every row x word x tick vs its baseline (both clients)",
-                        [PY, "-I", "Tools/addon-kit/rulewalk.py"], lambda ok, out: (ok, last_line(out))))
+                        [PY, "-I", "Tools/addon-kit/rulewalk.py"], lambda ok, out: (ok, last_line(out)), cores=2))
         # (diff.py's: the probes run offline with no addon and with DaylightUI's
         # chat, each way a run can't be judged refused.)
         for kit in ("touchpoints", "misses", "rulewalk", "diff"):
@@ -565,12 +688,20 @@ def main():
                     out = os.path.join(scratch, "%s-%s.txt" % (client, name))
                     jobs.append(Job("updates on your %s %s" % (client, name),
                                     lua + ["Tools/offline/migrate-test.lua", client, toc, path, out], judge_migrate))
-        print("prerelease: %d checks running side by side (the offline check takes a few minutes)..." % len(jobs))
+        print("prerelease: %d checks, %d at a time, longest first (about 4 minutes; less when the last "
+              "release's runs are kept, Tools/runcache.py)..." % (len(jobs), CORES))
         sys.stdout.flush()
+        began = time.time()
+        times = read_times()
+        run_jobs(order(jobs, times), CORES, scratch, {job: limit_for(job, times) for job in jobs})
+        # (A stopped check keeps its old time: its limit stays where it was.)
+        times.update({job.name: round(job.seconds, 1) for job in jobs if not job.detail.startswith("stopped after")})
+        os.makedirs(os.path.dirname(TIMES), exist_ok=True)
+        with open(TIMES, "w", encoding="utf-8") as f:
+            json.dump(times, f, indent=0, sort_keys=True)
 
     failed = 0
     for job in jobs:
-        job.finish()
         mark = "PASS" if job.ok else "FAIL"
         failed += 0 if job.ok else 1
         print("%s  %s (%.0f s): %s" % (mark, job.name, job.seconds, job.detail))
@@ -578,6 +709,9 @@ def main():
             print("      " + "\n      ".join(job.output.strip().splitlines()[-8:]))
     if not only_game:
         shutil.rmtree(scratch, ignore_errors=True)
+        slow = sorted(jobs, key=lambda j: -j.seconds)[:3]
+        print("prerelease: took %.0f s; longest: %s" % (time.time() - began, ", ".join(
+            "%s %.0f s" % (j.name.split(" (")[0], j.seconds) for j in slow)))
     for name, ok, detail in game_results("--nogame" in sys.argv):
         mark = "PASS" if ok else ("----" if ok is None else "FAIL")
         failed += 1 if ok is False else 0

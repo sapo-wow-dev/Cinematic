@@ -36,6 +36,9 @@ Tools/tests/logs/
 # Discord threads saved for Claude (Tools/discord-bug-bot/claude_desk.py): players' posts and files
 Tools/discord-inbox/
 
+# Old-release runs kept between checks (Tools/runcache.py): rebuilt on their own
+Tools/.cache/
+
 # Profiler recordings and reports (Tools/perf/analyze.py): game data from this PC
 Tools/perf/history/
 Tools/perf/reports/

@@ -44,8 +44,12 @@ without asking.
    files are already covered by its folder entries. New `Textures/*.tga` need
    only a /reload in game. Anything that looks like scratch output, ask.
 
-3. **Checks.** All the offline ones in one go (about 2 minutes; run it in
-   the background, stdin from /dev/null):
+3. **Checks.** All the offline ones in one go (run it in the background,
+   stdin from /dev/null; its last lines say how long it took and its three
+   longest checks). It runs as many at a time as the PC has cores, longest
+   first, and keeps the last tag's runs between runs (Tools/runcache.py), so
+   the first run after a new tag is the slow one and a re-run after fixes
+   (step 9) is quicker. `CINE_NOCACHE=1` runs everything from scratch:
    `python -I Tools/prerelease.py < /dev/null`
    It runs luacheck, the Lua 5.1 compile of every file, check-toc, the full
    offline check, the settings sweep on the stand-in game (both clients,

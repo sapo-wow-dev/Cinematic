@@ -348,11 +348,15 @@ def hooks_lua(touches):
 def kit_coverage(scratch):
     """([(probe, touch point)], problems): the probes' P lines, run offline on both clients."""
     out, problems = [], []
-    for client in CLIENTS:
+
+    def run(client):
         path = os.path.join(scratch, "kit-%s.txt" % client)
-        proc = subprocess.run([sys.executable, "-I", "Tools/offline/run.py", "Tools/addon-kit/kitrun.lua", client, path],
-                              cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace")
+        return path, subprocess.run([sys.executable, "-I", "Tools/offline/run.py", "Tools/addon-kit/kitrun.lua", client,
+                                     path], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace")
+    with ThreadPoolExecutor(len(CLIENTS)) as pool:
+        runs = list(pool.map(run, CLIENTS))
+    for client, (path, proc) in zip(CLIENTS, runs):
         if proc.returncode != 0 or not os.path.exists(path):
             problems.append("the probes didn't run offline on %s: %s" % (client, (proc.stdout + proc.stderr)[-300:]))
             continue
@@ -447,6 +451,9 @@ def main():
         sys.exit(selftest())
     update = "--update" in sys.argv
     scratch = tempfile.mkdtemp(prefix="cine-touch-")
+    # (The probes' run needs nothing from the touch maps: both at once, 4
+    # runs side by side, where one after the other took ~170 s.)
+    coverage = ThreadPoolExecutor(1).submit(kit_coverage, scratch)
     touches, keys, have, problems = build(scratch)
     for p in problems:
         print("FAIL " + p)
@@ -463,7 +470,7 @@ def main():
             f.write(render(touches))
         with open(HOOKS_LUA, "w", encoding="utf-8", newline="\n") as f:
             f.write(hooks_lua(touches))
-        probed, problems = kit_coverage(scratch)
+        probed, problems = coverage.result()
         for p in problems:
             print("FAIL " + p)
         covered = {point for _, point in probed}
@@ -488,7 +495,7 @@ def main():
     with open(HOOKS_LUA, encoding="utf-8") if os.path.exists(HOOKS_LUA) else open(os.devnull) as f:
         if f.read().replace("\r\n", "\n") != hooks_lua(old):
             fails.append("Dev/AddonKitTouches.lua isn't the registry's: --update")
-    probed, problems = kit_coverage(scratch)
+    probed, problems = coverage.result()
     fails += problems
     for probe, point in probed:
         if point not in touches:
