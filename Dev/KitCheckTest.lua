@@ -10,8 +10,10 @@
 --               it resumes, with the value (PASS/FAIL)
 --   5 shots     two paced screenshots, two seconds apart, in the log, the
 --               second with a background behind a small frame (PASS/FAIL)
---   6 skip      a SKIP verdict with why
---   7 old       the old tests wrapped (Dev/TestKitWrap.lua): how many, none
+--   6 popupbox  the box under a popup with the secure Reload cover: placed
+--               at its spot, anchored to the screen, not to it (PASS/FAIL)
+--   7 skip      a SKIP verdict with why
+--   8 old       the old tests wrapped (Dev/TestKitWrap.lua): how many, none
 --               missing; a stand-in with its own log and one writing into the
 --               main log, through the real wrapper (PASS/FAIL)
 -- At the end the setting is put back (checked in the log's put back line).
@@ -74,6 +76,39 @@ ns.TestKit.Define({
 			end
 			r:Verdict(found == 2, found .. " screenshot lines (the files: check log opens them)")
 			r:Verdict(backed, "the second shot had its background: " .. tostring(backed))
+		end },
+		-- The box under a popup with our secure Reload cover: placed at its
+		-- spot, not anchored to it (hung on it, a fight locked the box and
+		-- every countdown resize was blocked, x71 in addon kit run q1eb0).
+		{ key = "popupbox", title = "the box under a Reload popup, not hung on it", run = function(r)
+			StaticPopupDialogs.CINEMATIC_KITCHECK_POPUP = {
+				text = "Test kit check: a popup like the Reload one (it closes by itself)",
+				button1 = rawget(_G, "OKAY") or "Okay", cineReload = 1, -- (the secure cover laid over it, on Forever)
+				timeout = 0, whileDead = true, hideOnEscape = true,
+			}
+			StaticPopup_Show("CINEMATIC_KITCHECK_POPUP")
+			ns.PadTestBox("Test kit check", "the box under a popup")
+			r:Sleep(0.6) -- (Place runs from its OnUpdate every 0.25 s)
+			local box = ns.padTestBox
+			local popup
+			for i = 1, (_G.STATICPOPUP_NUMDIALOGS or 4) do
+				local dialog = _G["StaticPopup" .. i]
+				if dialog and dialog:IsShown() and dialog.which == "CINEMATIC_KITCHECK_POPUP" then popup = dialog end
+			end
+			if not (box and popup) then
+				StaticPopup_Hide("CINEMATIC_KITCHECK_POPUP")
+				return r:Fail(("no box (%s) or no popup (%s)"):format(tostring(box ~= nil), tostring(popup ~= nil)))
+			end
+			local _, relativeTo = box:GetPoint(1)
+			local restricted = box.IsAnchoringRestricted and ns.Flag(box:IsAnchoringRestricted())
+			local gap = popup:GetBottom() * popup:GetEffectiveScale() - box:GetTop() * box:GetEffectiveScale()
+			r:Log(("box anchored to %s, anchoring restricted %s, popup bottom to box top %.1f px"):format(
+				relativeTo and (relativeTo:GetName() or "a frame") or "nil", tostring(restricted), gap))
+			r:Shot("the box under the popup")
+			StaticPopup_Hide("CINEMATIC_KITCHECK_POPUP")
+			r:Verdict(relativeTo == UIParent, "the box is anchored to the screen, not the popup")
+			r:Verdict(not restricted, "the box's anchoring isn't restricted")
+			r:Verdict(gap > 0 and gap < 40 * box:GetEffectiveScale(), "the box sits just under the popup")
 		end },
 		{ key = "skip", title = "a skip", run = function(r)
 			r:Skip("nothing to check here, on purpose")

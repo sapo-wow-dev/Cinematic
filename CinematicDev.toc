@@ -78,6 +78,7 @@ Support\HealBot.lua
 Support\TitanPanel.lua
 Support\TomTom.lua
 Support\ShamanPower.lua
+Support\SpellActivationOverlay.lua
 Frames.lua
 RuleAxes.lua
 UI\QuestStandIn.lua
@@ -405,6 +406,7 @@ Dev\MikScrollingBattleText_ForeverSupportTest.lua
 Dev\PlatynatorSupportTest.lua
 Dev\RXPGuidesSupportTest.lua
 Dev\GamepadXIVSupportTest.lua
+Dev\SpellActivationOverlaySupportTest.lua
 Dev\AddonTest.lua
 Dev\EuiCooldownTest.lua
 Dev\BuffFadeTest.lua

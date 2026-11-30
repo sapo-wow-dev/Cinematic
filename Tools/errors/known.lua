@@ -4,6 +4,29 @@
 return {
   -- Our dev tools ---------------------------------------------------------
   {
+    id = "test-box-on-reload-popup-blocked",
+    status = "fixed",
+    title = "Blocked in a fight: the test box's Fit resized it while it hung on the Reload popup",
+    match = {
+      any = { "in function 'Fit'", "Frame:SetSize()" },
+      all = { "CinematicDev" },
+    },
+    why = {
+      call = "box:SetSize in ns.PadTestBox's box.Fit (Frames.lua), from its OnUpdate each time the countdown line changed (about once a second)",
+      caller = "the test kit's box (Dev/TestKit.lua prompts), placed under a shown StaticPopup by box.Place",
+      path = "kit asks Reload -> StaticPopup with our secure Reload cover (QoL/Reload.lua) -> box anchored TOP to that popup's BOTTOM -> a fight starts -> the anchor family is locked -> every Fit blocked (x71, addon kit run q1eb0, 2026-11-30)",
+      rule = "a frame anchored to a frame whose family has a protected one is locked with it in combat (memory protected-anchor-lock)",
+      pattern = "any frame of ours anchored to a StaticPopup (or any frame a secure cover sits on) and then moved or resized",
+    },
+    dont = "Don't anchor our frames to the game's popups: read where the popup is and anchor to UIParent at that spot.",
+    fix = "2026-11-30: box.Place reads the lowest popup's bottom and anchors the box to UIParent there, re-placed when that spot changes",
+    seen = { "2026-11-30" },
+    example = [[13:29:42 x1  blocked  (CinematicDev)
+  CinematicDev: Frame:SetSize() (in combat)
+      [C]: in function 'SetSize'
+      [CinematicDev/Frames.lua]:9768: in function 'Fit']],
+  },
+  {
     id = "minimap-ping-callback-forbidden",
     status = "fixed",
     title = "Forbidden at load: Frames.lua registered MINIMAP_PING with RegisterEventCallback",

@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-11-30", page = "Advanced Frames", client = "forever", title = "SpellActivationOverlay support",
+		text = "Its proc alerts get a row on the Addons page, and slide over with you with Shoulder Cam's Frames " ..
+			"follow you." },
 	{ date = "2026-11-30", page = "Minimap", client = "forever", title = "Named minimap dots",
 		text = "Nearby Dots can now tell which ore or herb a dot is and show its name beside the minimap. The Dot " ..
 			"names tab lets you pick which names bring the minimap up, and add your own." },

@@ -9783,19 +9783,27 @@ function ns.PadTestBox(text, sub, r, g, b)
 		end
 		-- (Under any of the game's popups that's up: they open where it sits, and
 		-- it hid them, loadvisions run 2's Reload box. Back up once they go.)
+		-- Placed at the popup's spot, not anchored to it: the Reload popup
+		-- carries our secure Reload cover (QoL/Reload.lua), so a box hung on
+		-- it was locked with it in a fight, and each Fit was blocked
+		-- (ADDON_ACTION_BLOCKED Frame:SetSize x71, addon kit run q1eb0).
 		box.Place = function(self)
-			local under
+			local under, bottom
 			for i = 1, (_G.STATICPOPUP_NUMDIALOGS or 4) do
 				local popup = _G["StaticPopup" .. i]
-				if popup and popup:IsShown() and (not under or (popup:GetBottom() or 0) < (under:GetBottom() or 0)) then
-					under = popup
+				local low = popup and popup:IsShown() and popup:GetBottom()
+				if low then
+					low = low * popup:GetEffectiveScale() / self:GetEffectiveScale()
+					if not bottom or low < bottom then under, bottom = popup, low end
 				end
 			end
-			if under == self.placedUnder and self.placed then return end
-			self.placed, self.placedUnder = true, under
+			bottom = bottom and math.floor(bottom + 0.5)
+			if self.placed and under == self.placedUnder and bottom == self.placedAt then return end
+			self.placed, self.placedUnder, self.placedAt = true, under, bottom
 			self:ClearAllPoints()
-			if under then
-				self:SetPoint("TOP", under, "BOTTOM", 0, -16)
+			if bottom then
+				-- (bottom: in the box's own units, as its offsets are.)
+				self:SetPoint("TOP", UIParent, "BOTTOM", 0, bottom - 16)
 			else
 				self:SetPoint("TOP", UIParent, "TOP", 0, -120)
 			end

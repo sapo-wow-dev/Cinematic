@@ -32,6 +32,7 @@ KNOWN_REPOS = {
     "guidelime": "max-ri/Guidelime",
     "questie": "Questie/Questie",
     "rxpguides": "RestedXP/RXPGuides",
+    "spellactivationoverlay": "ennvina/spellactivationoverlay",
 }
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]

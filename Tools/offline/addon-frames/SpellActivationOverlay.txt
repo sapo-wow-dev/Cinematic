@@ -1,0 +1,19 @@
+# SpellActivationOverlay's named frames that Support/SpellActivationOverlay.lua
+# doesn't name, each with why it needs no line there (Tools/addon-check.py
+# check 3). A new frame of its that's in neither = a MISS: decide it (a row, a
+# fade, or here with why). One per line: name or glob (*), a space, why.
+# Checked against v3.1.2, 2026-11-30 (code read).
+
+# On screen, inside its alert frame (SpellActivationOverlayContainerFrame:
+# its row, and Shoulder Cam's Spell alerts pick), so faded and moved with it.
+SpellActivationOverlayAddonFrame inside SpellActivationOverlayContainerFrame (holds the glows; its own combat dimming left to it)
+SpellActivationOverlayAuraContainer inside SpellActivationOverlayAddonFrame, SetAllPoints (auracontainer.lua:370)
+
+# Invisible helpers: event, glow and database frames that draw nothing.
+SpellActivationOverlayDBLoader its saved settings loader, draws nothing (options/db.lua:210)
+SpellActivationOverlayGlowEngineFrame its button-glow timer, draws nothing (components/glow.lua:156)
+SpellActivationOverlayLABBinder its LibActionButton hook-up, draws nothing (components/glow.lua:490)
+
+# Its options panel (/sao) and every part of it: a settings window.
+SpellActivationOverlayOptionsPanel* its options panel, a settings window
+OptionSubValues_* dropdowns on its options panel (options/classoptions.lua:56)

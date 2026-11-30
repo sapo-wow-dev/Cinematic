@@ -60,7 +60,7 @@ rawset(_G, "EditModeManagerFrame", { IsEditModeActive = function() return false 
 for _, name in ipairs({ "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame",
 	"PersonalResourceDisplayFrame", "CinematicPersonalResource", "SwingTimerMainHandFrame", "SwingTimerOffHandFrame",
 	"SwingTimerRangedFrame", "CinematicRangeHint", "EssentialCooldownViewer", "UtilityCooldownViewer",
-	"BuffIconCooldownViewer", "BuffBarCooldownViewer", "SpellActivationOverlayFrame", "LossOfControlFrame" }) do
+	"BuffIconCooldownViewer", "BuffBarCooldownViewer", "SpellActivationOverlayFrame", "SpellActivationOverlayContainerFrame", "LossOfControlFrame" }) do
 	if rawget(_G, name) == nil then rawset(_G, name, false) end
 end
 

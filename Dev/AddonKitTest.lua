@@ -189,6 +189,24 @@ local function ProbesFor(r, i)
 	end
 	r:Verdict(errors == 0, ("%s: every probe ran (%s)"):format(target, lines[#lines]:sub(3)))
 	if target ~= "none" and Loaded(target) and ns.AddonTest then
+		-- (Its rows on for the test, put back after: an addon installed since
+		-- the last login starts with its rows off, as the Default row's
+		-- Always says (ns.DefaultNewAddons), so nothing of it was faded and
+		-- the rows couldn't be tested: SpellActivationOverlay, run q5666.)
+		local turned = 0
+		for _, known in ipairs(ns.ADDON_FRAMES) do
+			if known.addon == target and ns.IsAddonFramesOn and not ns.IsAddonFramesOn(known.key) then
+				local was = ns.db.addonFrames[known.key]
+				r:Keep("rowWas:" .. known.key, was == nil and "unset" or was)
+				ns.db.addonFrames[known.key] = true
+				turned = turned + 1
+				r:Log("row on for the test: " .. known.key)
+			end
+		end
+		if turned > 0 then
+			if ns.BuildManagedList then ns.BuildManagedList() end
+			r:Sleep(((ns.db and tonumber(ns.db.fadeOutTime)) or 1) + 1)
+		end
 		ns.AddonTest(target .. " quick")
 		r:WaitFor("The addon test is hiding and showing " .. target .. "'s rows", { handsOff = true,
 			check = function() return not ns.AddonTestRunning() end })
@@ -288,4 +306,17 @@ ns.TestKit.Define({
 	-- baseline for all, and last, its put-back Reload the queue's own.)
 	mergeArgs = true, lastInQueue = true,
 	steps = steps,
+	-- (The rows the probes step turned on, back as they were.)
+	putBack = function(extra)
+		local n = 0
+		for key, was in pairs(extra) do
+			local row = type(key) == "string" and key:match("^rowWas:(.+)$")
+			if row and ns.db and ns.db.addonFrames then
+				if was == "unset" then ns.db.addonFrames[row] = nil else ns.db.addonFrames[row] = was end
+				n = n + 1
+			end
+		end
+		if n > 0 and ns.BuildManagedList then ns.BuildManagedList() end
+		return n .. " addon row(s) put back"
+	end,
 })
