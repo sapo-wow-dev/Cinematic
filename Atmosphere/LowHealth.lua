@@ -1538,16 +1538,47 @@ end
 -- with its Accessibility tick "Do Not Flash Screen at Low Health" (this CVar).
 -- nil: the client has no such setting.
 local GAME_FLASH_CVAR = "doNotFlashLowHealthWarning"
+
+-- While Vitals Vision is on (its Health tab and Screen edges), that tick is
+-- ticked: ours replaces the game's flash. Yours back when it's off, at
+-- logout and on /cine stop (every set let go); untick it yourself in the
+-- game's settings meanwhile and yours wins. (Asked for 2026-11-30.)
+local FLASH_OFF = ns.CVarSet("Game's low health flash off", "Vitals Vision on: its edges replace the game's red flash",
+	{ playerWins = true, values = { [GAME_FLASH_CVAR] = "1" } })
+ns.VITALS_GAME_FLASH_OFF = FLASH_OFF
+
+-- Your own tick (true: no flash). While ours is written, yours is the one
+-- saved to put back. nil: the client has no such setting.
 function ns.GameLowHealthFlashOff()
 	local value = GetCVar(GAME_FLASH_CVAR)
 	if value == nil then return nil end
-	return value == "1"
+	local saved = ns.db and ns.db.savedCVars and ns.db.savedCVars[GAME_FLASH_CVAR]
+	if FLASH_OFF.active and saved ~= nil then value = saved end
+	return tostring(value) == "1"
 end
 
 -- The edges held back by that tick (Follow the game's setting).
 local function GameSaysNoFlash()
 	return db.lowHealthFollowGame and ns.GameLowHealthFlashOff() == true
 end
+
+-- Holds or lets go of the tick above, as Vitals Vision is on or off. (Not
+-- after its loop failed, ClearVitals, or while Cinematic is stopped.)
+local flashGivenBack = false
+local function HoldGameFlash()
+	if not db or ns.GameLowHealthFlashOff() == nil then return end
+	local want = not flashGivenBack and not (ns.IsSuspended and ns.IsSuspended())
+		and ns.Setting(ns.VITALS_HEALTH_TAB) and db.lowHealthEdges and not GameSaysNoFlash() and true or false
+	if want ~= (FLASH_OFF.active or false) then
+		ns.Log("vitals", "game's low health flash " .. (want and "ticked off (Vitals Vision on)" or "yours back"))
+		ns.ApplyCVarSet(FLASH_OFF, want)
+	end
+end
+-- (Logging out: yours back before the game saves it. Named for the test.)
+function ns.VitalsFlashLetGo() pcall(ns.ApplyCVarSet, FLASH_OFF, false) end
+local flashLetGo = CreateFrame("Frame")
+flashLetGo:RegisterEvent("PLAYER_LOGOUT")
+flashLetGo:SetScript("OnEvent", function() ns.VitalsFlashLetGo() end)
 
 -- While our edges show, the game's red flash is hidden under them (its
 -- alpha: it pulses by setting its own, so that's hooked too). Back as it
@@ -1630,6 +1661,7 @@ WantedTheme = ns.Profiled("Vitals: theme", WantedTheme)
 Wanted = ns.Profiled("Vitals: health", Wanted)
 local function Update(_, elapsed)
 	local now = GetTime()
+	flashGivenBack = false -- (running again: /cine resume revived it)
 	local look = Look()
 	theme = WantedTheme(look)
 	look = ThemeLook(look, theme)
@@ -1774,6 +1806,7 @@ end
 ns.RefreshLowHealth = function()
 	wipe(secretCurves) -- (their points follow the start and full settings)
 	if screen then screen.shown = nil end -- (set up again: the look may have changed)
+	HoldGameFlash()
 	Wake()
 	if ns.RefreshManaVision then ns.RefreshManaVision() end -- (low mana: the same pages)
 end
@@ -1839,6 +1872,8 @@ local function ClearVitals()
 		if screen.portal then screen.portal:Hide() end
 	end
 	GameFlashHidden(false)
+	flashGivenBack = true
+	pcall(ns.ApplyCVarSet, FLASH_OFF, false)
 	if frame then frame:Hide() end
 	if driver then driver:Hide() end
 end
@@ -2156,6 +2191,9 @@ events:SetScript("OnEvent", function(_, event, _, action, _, amount)
 		end
 		Create()
 		ns.SetOnUpdate(driver, ns.Profiled("Vitals", Update), ClearVitals)
+		-- (Once a second too: CineMode coming on or off, a profile loaded,
+		-- with the edges asleep at full health, turns it on or off.)
+		C_Timer.NewTicker(1, function() ns.Guard(HoldGameFlash) end)
 		-- (Its Health and Mana tabs' right-click: settled at once, as its page's
 		-- switch does. Asleep with secret health, the edges stayed. Audit 2026-11-25.)
 		if ns.tabSwitchHooks then
@@ -2207,9 +2245,9 @@ function ns.ReportVitals()
 	ns.Print(("Vitals: on %s, edges %s, art opacity %s, combat %s, test %s"):format(Show(db.lowHealth),
 		Show(db.lowHealthEdges), Show(db.lowHealthBloodAlpha), Show(ns.Flag(UnitAffectingCombat("player"))),
 		Show(test ~= nil)))
-	ns.Print(("Game's low health flash: setting %s, followed %s, its frame %s, hidden under ours %s"):format(
-		Show(GetCVar(GAME_FLASH_CVAR)), Show(db.lowHealthFollowGame), _G.LowHealthFrame and "here" or "none",
-		Show(hideGameFlash)))
+	ns.Print(("Game's low health flash: setting %s (yours: no flash %s, ticked by us %s), followed %s, its frame %s, hidden under ours %s"):format(
+		Show(GetCVar(GAME_FLASH_CVAR)), Show(ns.GameLowHealthFlashOff()), Show(FLASH_OFF.active or false),
+		Show(db.lowHealthFollowGame), _G.LowHealthFrame and "here" or "none", Show(hideGameFlash)))
 	ns.Print(("  health %s / %s, share %s, curve %s, level %.2f, art size %.2f screens"):format(Show(health),
 		Show(max), Show(HealthShare()), Show(SecretCurve() and true), level, screen.artScale))
 	ns.Print(("  theme %s (edge %s), frame shown %s, alpha %s, driver %s"):format(Show(screen.shown and screen.shown.key),

@@ -455,6 +455,7 @@ Dev\BarTaintCatch.lua
 Dev\BarTaintTest.lua
 Dev\DrunkCamTest.lua
 Dev\ManaVisionTest.lua
+Dev\VitalsFlashTest.lua
 Dev\RangeHintTest.lua
 Dev\StyleStudioTest.lua
 # (The test queue: TestQueueList.lua is written by Tools/testqueue.py, not kept in git)
