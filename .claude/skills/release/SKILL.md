@@ -41,7 +41,8 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
   (v2.1.37 and v2.1.38 both did, mid-release): long outputs go to a file in
   the scratchpad and only what matters is read back (FAIL lines, summary
   lines, a count); subagents report findings only (step 4); whats-new runs
-  once over the whole release (step 10), never again per commit.
+  once over the whole release (step 7a, its question in the review's),
+  never again per commit.
 
 ## Phase 1: gather, check, review (no commits)
 
@@ -244,6 +245,14 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    No "Fixes #N" / "Closes #N" anywhere; "(issue #N)" is fine.
    A file whose hunks belong to two topics: say so; it's split at commit time.
 
+7a. **What's new** (not in `/release quick`; since 2026-11-30 here, not in
+   phase 2, so its question joins the review's instead of a stop of its
+   own): follow the whats-new skill's steps over the whole release (the
+   commits since the last tag and everything uncommitted): decide whether
+   any planned topic is a new feature worth a New features entry, and if
+   so draft it (its title and text, in the Changelog.lua and esES.lua
+   form). Write nothing yet. Usually there's none: say so in one line.
+
 8. **Stop and show the user**, briefly:
    - the version it will be (vX.Y.Z),
    - each planned commit: subject + its files,
@@ -260,8 +269,12 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    - `full` only: translations, how many keys missing / stale, per language,
    - `full` only: guidebook, each page and what it needs (one line each),
    - review findings, worst first, each with file:line and a proposed fix,
-   - untracked files you'd leave out, and why.
-   Then ask with AskUserQuestion: first, for the flags that aren't "meant
+   - untracked files you'd leave out, and why,
+   - What's new (step 7a): each drafted New features entry in full, or
+     "no new feature in this release".
+   Then ask with AskUserQuestion: each drafted New features entry its own
+   question (add it, add it reworded: they say how, or leave it out); then
+   for the flags that aren't "meant
    and told", one question per flag (up to 4 per call; more: the first 4,
    the rest listed and asked after) with its choices: keep it and tell
    players (a subject / What's new line), keep the old behavior for existing
@@ -303,10 +316,13 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
     If another session edits code after this, run 9a again before
     committing. Never push a release while the full run fails.
 
-10. **What's new**: run the whats-new skill once, over the whole release;
-    any New features entry only with the user's yes (it goes in the
-    matching commit). This covers every commit in step 13: don't run it
-    again per commit.
+10. **What's new**: write the New features entries the user said yes to at
+    the review (step 7a's drafts, reworded as they asked) into Changelog.lua
+    and esES.lua; they go in the matching topic's commit. Nothing to ask
+    here. Only when a topic landed or was added since the review (step 9b,
+    a fix in step 9) decide 7a for that topic alone, and ask its entry with
+    9b's question. Step 7a covers every commit in step 13: never run
+    whats-new again per commit.
 
 11. **Translations** (`full` only): write every missing key into each locale file, in that
     language, under a comment naming the source file (as the files do now);

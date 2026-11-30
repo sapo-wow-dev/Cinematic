@@ -5,8 +5,9 @@ description: Run before every commit in the Cinematic repo. Reviews the changes 
 
 # What's new check (before each commit)
 
-In a `/release`: run once over the whole release (its step 10); the
-release's commits after that don't run this again.
+In a `/release`: run once over the whole release in phase 1 (its step
+7a), its question asked with the review's; the release's commits after
+that don't run this again.
 
 Cinematic's settings end with a **Community** hub; two of its pages matter here:
 
