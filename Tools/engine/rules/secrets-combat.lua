@@ -1115,4 +1115,18 @@ return {
     proof = "/cine debug cdmboth run 1 (GetAuraDuration 85 of 85 errors) and run 3 (SetCooldown 84 of 84 errors; bar and copy 0 errors, shots 20 then 16 s, the bar shorter)",
     source = "Tools/tests/cdm-both.md",
   },
+  {
+    id = "forever.aura-tooltip.by-index-in-combat",
+    area = "auras",
+    clients = { "forever" },
+    api = { "GameTooltip:SetUnitAura", "GameTooltip:SetUnitAuraByAuraInstanceID", "BuffFrame.auraFrames" },
+    when = "in combat",
+    rule = "In a fight, an addon's own GameTooltip fills for your aura by index: SetUnitAura(\"player\", button.buttonInfo.index, filter) works (3 lines, text secret). SetUnitAuraByAuraInstanceID with the icon's (secret) aura id errors \"Auras cannot be accessed when secret while tainted\". BuffFrame's buttonInfo.index stays plain (its place in ForEachAura order); auraInstanceID is secret; every buttonInfo table is remade on each update, so a table can't mark which icon is new. #BuffFrame.auraInfo / #DebuffFrame.auraInfo read plain. A new aura is NOT always the highest index: Demon Skin added next to Might of Stormwind got index 1 (out of a fight, ids plain), and in a fight the highest index showed the old buff. Out of a fight SetUnitAuraByAuraInstanceID works with the id from UNIT_AURA addedAuras.",
+    works = { "tip:SetUnitAura(\"player\", button.buttonInfo.index, filter)", "#BuffFrame.auraInfo" },
+    fails = { "tip:SetUnitAuraByAuraInstanceID(\"player\", secretId)", "buttonInfo table identity across updates", "highest index = the new aura" },
+    status = "tested",
+    tested = "2026-11-30",
+    proof = "/cine debug autoauratip runs qfc5c (calm, Arcane Intellect by aura id), q3291 (fight: by id error, by index 3 lines, 3 of 3 tables new) and q6107 (new Demon Skin index 1 of 2; fight shot showed Might of Stormwind)",
+    source = "Dev/AutoAuraTipTest.lua",
+  },
 }

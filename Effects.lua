@@ -3833,6 +3833,22 @@ function ns.PlateItemsWhy()
 		return a.key < b.key
 	end)
 	for i = #items, 41, -1 do items[i] = nil end -- (a city's worth: the first 40)
+	-- Your target with no plate at all, a Names row wanting its name: the
+	-- game's cap of about 40 plates left it out (rule
+	-- forever.plate.cap-skips-target, 2026-11-29). First, past the cut.
+	local okPlate, targetPlate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+	if platesForced and ns.HasTarget() and okPlate and targetPlate == nil and ns.TargetNameRow("target")
+		and (nameLevel.YourTarget or 0) > 0.05 then
+		local okName, who = pcall(UnitName, "target")
+		local known = okName and Known(who) and type(who) == "string" and who ~= ""
+		table.insert(items, 1, {
+			key = "target-no-plate",
+			title = known and ("%s (%s)"):format(who, L["Target"]) or L["Target"],
+			status = "hidden",
+			reasons = { { state = "block", page = page, text = L["The game gave your target no nameplate: it shows " ..
+				"about 40 at most, and in a crowd your target can be left out. Names sit on plates, so its name can't show"] } },
+		})
+	end
 	return items
 end
 

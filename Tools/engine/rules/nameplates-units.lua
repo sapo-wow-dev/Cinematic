@@ -307,6 +307,18 @@ return {
     source = "memory: forced-plates-lag",
   },
   {
+    id = "forever.plate.cap-skips-target",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "nameplateShowFriendlyPlayers", "C_NamePlate.GetNamePlateForUnit" },
+    when = "a friendly player targeted in a Stormwind crowd",
+    rule = "The ~40 plate cap does not favor your target: a friendly player in view (UnitIsVisible true, within 28 yd) got no plate (GetNamePlateForUnit nil) with 40 up, so no CineMode name. Switching nameplateShowFriendlyPlayers 0 -> 1 three times (plates 40 -> ~8 -> 40) never gave it one. Not Cinematic's doing: CineMode off with the game's own nameplateShowFriendlyPlayers 1, 40 up (32 friendly players), the target had none either (qff3a). nameplatePlayerMaxDistance 60 -> 25 dropped the count under the cap (37) and the target got its plate in 0.29 s, its name over it (qff3a, Zodd). C_Console.GetAllCommands is missing on Forever (no settings list from the API). There is no target-only friendly player plate setting, and the API docs (C_NamePlate, C_NamePlateManager: 8 functions) have nothing that reads or sets the plate count or picks which units get one.",
+    status = "tested",
+    tested = "2026-11-29",
+    proof = "/cine debug friendplates step 4, queue runs q0122 + qc302 (target Rage)",
+    source = "Target names on Always not showing, user report 2026-11-29",
+  },
+  {
     id = "forever.cvar.nameplateshowonlynames-missing",
     area = "nameplates",
     clients = { "forever" },

@@ -250,6 +250,14 @@ local STEPS = {
 			local plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
 			local shown, detail = NameShowing("target", plate)
 			Say(("  target name: shown %s; %s"):format(tostring(shown), detail))
+			-- (/cine why's Nameplates list names the plate cap for a target with none.)
+			if not plate and ns.PlateItemsWhy then
+				local ok, items = pcall(ns.PlateItemsWhy)
+				local first = ok and type(items) == "table" and items[1]
+				Check("/cine why says your target got no plate", first and first.key == "target-no-plate" or false,
+					first and (tostring(first.title) .. ": " .. tostring(first.reasons[1] and first.reasons[1].text))
+					or tostring(items))
+			end
 		end,
 		-- (Run q8130: the stacking flag couldn't be flipped (value "A"), and the
 		-- name sat at the screen's left edge, away from everyone. Now: the
@@ -263,15 +271,85 @@ local STEPS = {
 			Say(("  offscreen: behind-camera icon %s, nameplateShowOffscreen %s, target visible %s, in view range %s"):format(
 				icon and tostring(Ask(icon.IsShown, icon)) or "none", tostring(GetCVar("nameplateShowOffscreen")),
 				tostring(Ask(UnitIsVisible, "target")), tostring(Ask(CheckInteractDistance, "target", 4))))
-			r:Shot("name only: is the name over your target?")
-			r:Set("plateAlwaysYourTarget", true)
-			if ns.RefreshAllPlates then pcall(ns.RefreshAllPlates) end
-			r:Prompt("Hands off: your target's whole plate shown.", nil, SETTLE, nil, true)
-			r:Sleep(SETTLE)
-			plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
-			local shown, detail = NameShowing("target", plate)
-			Say(("  whole plate: shown %s; %s"):format(tostring(shown), detail))
-			r:Shot("whole plate: is its bar over your target, the name on the bar?")
+			-- (Run q0122: 40 plates up, the game's cap, 25 of them friendly
+			-- players, none your target's: no plate, no name. Can switching
+			-- friendly player plates off and on again win your target one? Up to
+			-- 3 tries, each waiting 3 s for its plate.)
+			Say(("  our text: %s"):format(ns.DescribePlateNameText and ns.DescribePlateNameText(plate) or "no describer"))
+			r:Shot("before: is the name over your target?")
+			-- (Run qc302: switching friendly player plates off and on 3 times
+			-- never won it one: rule forever.plate.cap-skips-target. Now the
+			-- limit itself: every plate setting the game has, its help line,
+			-- and whether a shorter range for players' plates (fewer of the
+			-- crowd) lets your target's in.)
+			local found = 0
+			local okAll, all = pcall(C_Console and C_Console.GetAllCommands or error)
+			for _, info in ipairs(okAll and type(all) == "table" and all or {}) do
+				local cmd = type(info) == "table" and info.command
+				if type(cmd) == "string" and cmd:lower():find("plate") then
+					found = found + 1
+					Say(("  cvar %s = %s (default %s): %s"):format(cmd, tostring(GetCVar(cmd)),
+						tostring(Ask(GetCVarDefault, cmd)), tostring(info.help)))
+				end
+			end
+			Say(("  %d plate settings found (C_Console.GetAllCommands %s)"):format(found, okAll and "read" or tostring(all)))
+			-- (The user, 2026-11-30: "in CineMode off I will only see 40 plates?"
+			-- CineMode off, friendly player plates on as a player would tick
+			-- them: the count, and whether your target gets one.)
+			if ns.lastCinematic and Cinematic_ToggleCineMode then
+				local friendsWas = GetCVar("nameplateShowFriendlyPlayers")
+				r:Prompt("Hands off: CineMode off, the game's friendly player plates on.", nil, 4, nil, true)
+				Cinematic_ToggleCineMode()
+				r:Sleep(1)
+				pcall(SetCVar, "nameplateShowFriendlyPlayers", "1")
+				r:Sleep(3)
+				local offPlate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
+				local friends = FriendPlateCount()
+				Say(("  CineMode off (%s), nameplateShowFriendlyPlayers %s: %d plates up, %d friendly players; target plate %s")
+					:format(tostring(ns.lastCinematic), tostring(GetCVar("nameplateShowFriendlyPlayers")), #Plates(), friends,
+					offPlate and "YES" or "no"))
+				r:Shot("CineMode off, friendly plates on: how many plates, and your target's?")
+				pcall(SetCVar, "nameplateShowFriendlyPlayers", friendsWas)
+				Cinematic_ToggleCineMode()
+				r:Sleep(2)
+				plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
+				Say(("  CineMode back %s, nameplateShowFriendlyPlayers %s"):format(tostring(ns.lastCinematic),
+					tostring(GetCVar("nameplateShowFriendlyPlayers"))))
+			end
+			if plate then
+				Say("  your target has a plate: the range isn't tried (target one with none, in a bigger crowd)")
+				return
+			end
+			local RANGE = "nameplatePlayerMaxDistance"
+			local was = GetCVar(RANGE)
+			if was == nil then
+				Say("  no " .. RANGE .. " on this client: range not tried")
+				return
+			end
+			CinematicDB.friendPlatesRange = was -- (put back by putBack after a /reload mid-way)
+			for _, yards in ipairs({ 25, 15 }) do
+				r:Prompt(("Hands off: players' plate range %d yards."):format(yards), nil, 3.5, nil, true)
+				pcall(SetCVar, RANGE, tostring(yards))
+				local began = GetTime()
+				repeat
+					r:Sleep(0.25)
+					plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
+				until plate or GetTime() - began > 3
+				local friends, others = FriendPlateCount()
+				Say(("  %s %d (was %s): target plate %s after %.2f s; friendly player plates %d (%d not your target) of %d")
+					:format(RANGE, yards, tostring(was), plate and "YES" or "no", GetTime() - began, friends, others, #Plates()))
+				if plate then
+					r:Sleep(0.5) -- (our name's fade in)
+					local shown, detail = NameShowing("target", plate)
+					Say(("  name shown %s; %s"):format(tostring(shown), detail))
+					r:Shot(("players' plate range %d: is the name over your target now?"):format(yards))
+					break
+				end
+			end
+			pcall(SetCVar, RANGE, was)
+			CinematicDB.friendPlatesRange = nil
+			Say(("  put back: %s %s"):format(RANGE, tostring(GetCVar(RANGE))))
+			if not plate then r:Shot("shorter range: still no name?") end
 		end },
 	{ key = "cleared", ask = "CLEAR your target (Escape). Stay still.", proven = PROVEN,
 		ready = function() return not Ask(UnitExists, "target") end,
@@ -385,7 +463,7 @@ ns.TestKit.Define({
 	about = "friendly players' plates held only where rows want them (or your target is one), CineMode on",
 	needs = "A busy city spot with lots of players, out of a fight",
 	cineMode = true, -- (the plates checked are CineMode's: step 1 asks for it on)
-	cvars = { "nameplateShowFriendlyPlayers", FRIEND_NAME_CVAR, STACK_CVAR },
+	cvars = { "nameplateShowFriendlyPlayers", FRIEND_NAME_CVAR, STACK_CVAR, "nameplatePlayerMaxDistance" },
 	files = { "Effects.lua", "Plates/PlateSleep.lua", "Core.lua" },
 	finish = function()
 		meter:Hide()
@@ -394,6 +472,11 @@ ns.TestKit.Define({
 		run = nil
 	end,
 	putBack = function()
+		if CinematicDB.friendPlatesRange then
+			pcall(SetCVar, "nameplatePlayerMaxDistance", CinematicDB.friendPlatesRange)
+			CinematicDB.friendPlatesRange = nil
+			return "players' plate range put back"
+		end
 		if CinematicDB.friendPlatesTurning then
 			pcall(MoveViewLeftStop)
 			CinematicDB.friendPlatesTurning = nil

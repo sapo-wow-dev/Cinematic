@@ -194,6 +194,31 @@ local function RunClient(client)
 	Click(ns.TestKit.Running().buttons.Stop)
 	Check("Stop button: STOPPED", Has(CinematicDB.kitButtonsTestLog, "STOPPED: ") ~= nil and ns.TestKit.Running() == nil)
 
+	-- r:Require / r:Abort: a missing need stops the run there (padclose went
+	-- on without the gamepad UI, 2026-11-29): a FAIL with why, the rest of the
+	-- step and the steps after never run, put back, the box says why.
+	local ran = {}
+	ns.TestKit.Define({ name = "kitabort", key = "kitAbortTest", title = "Kit abort", settings = { "kitCheckProbe" },
+		steps = {
+			{ key = "have", title = "a need that's there", run = function(r)
+				r:Set("kitCheckProbe", "during")
+				r:Require(true, "the first need is there")
+			end },
+			{ key = "need", title = "a need that's missing", run = function(r)
+				r:Require(false, "the gamepad UI is on")
+				ran.step = true
+			end },
+			{ key = "never", title = "never runs", run = function() ran.next = true end },
+		} })
+	ns.HandleSlash("debug kitabort")
+	Advance(3)
+	local stopped = Has(CinematicDB.kitAbortTestLog, "STOPPED: ")
+	Check("Require false: STOPPED, 1 pass 1 fail", stopped and stopped:find("1 pass, 1 fail, 0 skip", 1, true) ~= nil, stopped)
+	Check("its FAIL says why", Has(CinematicDB.kitAbortTestLog, "FAIL need: test stopped: needed, not so: the gamepad UI is on") ~= nil)
+	Check("the rest of the step and the next step never ran", not ran.step and not ran.next)
+	Check("not running, put back", ns.TestKit.Running() == nil and ns.db.kitCheckProbe == nil, ns.db.kitCheckProbe)
+	Check("the box says why", (box or ""):find("Kit abort stopped: needed, not so: the gamepad UI is on", 1, true) ~= nil, box)
+
 	-- r:Click: its call runs in the click (a hardware event), not before,
 	-- and the wait gets what it returned; a step's own blocked resume()
 	-- (levelemote run 2: an /e line from a timer) gets the hint.
@@ -463,6 +488,33 @@ local function RunClient(client)
 		and not asks("Friendly NAMEPLATES OFF for this step. Don't move: hands off.")
 		and not asks("Turning FAST. Hands off.") and not asks("the TARGETS fade"))
 	ns.DevErrorEntries = nil
+
+	-- gamepad = false: with the gamepad UI on, nothing runs till you turn it
+	-- off (the pick-up saved first: ticking it reloads the UI); off already,
+	-- the steps run (autoauratip ran with it on, 2026-11-30).
+	local pad, padRan = true, 0
+	local oldInput = _G.InputUtil
+	_G.InputUtil = { IsGamepadUIEnabled = function() return pad end }
+	local padDef = ns.TestKit.Define({ name = "kitpad", key = "kitPadTest", title = "Kit pad", gamepad = false,
+		needs = "a mob", steps = { { key = "one", run = function() padRan = padRan + 1 end } } })
+	Check("gamepad: the queue's needs say it", padDef.needs == "Gamepad UI off; a mob", padDef.needs)
+	ns.HandleSlash("debug kitpad")
+	Advance(2)
+	local plog = CinematicDB.kitPadTestLog
+	Check("gamepad on, needed off: no step ran, asked", padRan == 0 and Has(plog, "this test needs it off") ~= nil
+		and Has(plog, "asked: Turn off the gamepad UI") ~= nil, Has(plog, "asked:"))
+	Check("gamepad: the pick-up saved before the switch", CinematicDB.kitPadTestResume ~= nil
+		and CinematicDB.kitPadTestResume.steps == "1", CinematicDB.kitPadTestResume and CinematicDB.kitPadTestResume.steps)
+	pad = false
+	Advance(2)
+	Check("gamepad: switched with no reload, the Reload button asked for", padRan == 0
+		and Has(plog, "switched with no reload") ~= nil and Has(plog, "asked: Reload, so the test starts clean") ~= nil)
+	ns.HandleSlash("debug kitpad") -- (stop)
+	CinematicDB.kitPadTestResume = nil
+	ns.HandleSlash("debug kitpad")
+	Advance(2)
+	Check("gamepad off already: the step ran", padRan == 1 and Has(CinematicDB.kitPadTestLog, "DONE: ") ~= nil, padRan)
+	_G.InputUtil = oldInput
 end
 
 RunClient("forever")

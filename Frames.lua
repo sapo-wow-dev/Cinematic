@@ -9384,11 +9384,24 @@ do
 		end
 	end
 	local pingWatcher = CreateFrame("Frame")
-	pcall(pingWatcher.RegisterEvent, pingWatcher, "MINIMAP_PING")
-	pingWatcher:SetScript("OnEvent", function(_, _, unit)
+	local function OnPing(unit)
 		local ok, mine = pcall(UnitIsUnit, unit or "player", "player")
-		Reveal("ping event (" .. tostring(unit) .. ")", ok and ns.Flag(mine))
-	end)
+		local okName, name = pcall(tostring, unit)
+		Reveal("ping event (" .. (okName and not (issecretvalue and issecretvalue(name)) and name or "?") .. ")",
+			ok and ns.Flag(mine))
+	end
+	-- (WoW Forever game 71139: MINIMAP_PING is a callback event an addon can't
+	-- take. RegisterEvent errors "unknown event" (pingtip run 1, 2026-11-30),
+	-- and RegisterEventCallback, Blizzard Minimap.lua's way, is FORBIDDEN for
+	-- addons (the user's error window, same day). So someone else's ping can't
+	-- bring the minimap up there; your own still does, by the hook below. Never
+	-- try RegisterEventCallback for it again. Which way worked, for the tests.)
+	if pcall(pingWatcher.RegisterEvent, pingWatcher, "MINIMAP_PING") then
+		ns.pingWatchHow = "event"
+		pingWatcher:SetScript("OnEvent", function(_, _, unit) OnPing(unit) end)
+	else
+		ns.pingWatchHow = "none"
+	end
 	-- (Your own clicks, in case the event doesn't come for them: the click
 	-- pings through Minimap:PingLocation. NodeSweep.lua's pings go through it
 	-- too and are told apart the same way.)

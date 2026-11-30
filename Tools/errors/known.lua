@@ -4,6 +4,29 @@
 return {
   -- Our dev tools ---------------------------------------------------------
   {
+    id = "minimap-ping-callback-forbidden",
+    status = "fixed",
+    title = "Forbidden at load: Frames.lua registered MINIMAP_PING with RegisterEventCallback",
+    match = {
+      any = { "Frames.lua]:9400: in main chunk" },
+      all = { "forbidden", "CinematicDev" },
+    },
+    why = {
+      call = "pingWatcher:RegisterEventCallback(\"MINIMAP_PING\", fn) in a pcall at load",
+      caller = "Frames.lua minimap Reveal on pings, added 2026-11-30 because RegisterEvent(\"MINIMAP_PING\") errors \"unknown event\" on Forever 71139 (pingtip run 1)",
+      path = "load -> Frames.lua main chunk -> RegisterEventCallback -> ADDON_ACTION_FORBIDDEN (UNKNOWN(), out of combat); the pcall doesn't stop the forbidden report",
+      rule = "MINIMAP_PING is a callback event with SecretPayloads + HasRestrictions; RegisterEventCallback for it is forbidden to addons on Forever (engine rule forever.minimap.ping-event-closed)",
+      pattern = "any RegisterEventCallback / RegisterUnitEventCallback from addon code for a restricted event; a pcall hides errors, not forbidden reports",
+    },
+    dont = "Don't take MINIMAP_PING on Forever by any way but a plain pcall'd RegisterEvent; your own pings come from hooksecurefunc(Minimap, \"PingLocation\").",
+    fix = "2026-11-30, same session, before any commit: the RegisterEventCallback branch removed; ns.pingWatchHow says \"event\" or \"none\"",
+    seen = { "2026-11-30" },
+    example = [[07:18:29 x1  forbidden  (CinematicDev)
+  CinematicDev: UNKNOWN() (out of combat)
+      [C]: in function 'pcall'
+      [CinematicDev/Frames.lua]:9400: in main chunk]],
+  },
+  {
     id = "solo-split-companion",
     status = "fixed",
     title = "Another addon errors at load because our solo (addon kit) kept it but not its companion addon (Questie without QuestieDB)",

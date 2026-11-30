@@ -3965,6 +3965,31 @@ ns.SetOnUpdate(namesColours, function()
 		ns.Log("names", line)
 	end
 end)
+-- (For tests: our name text on a plate, as drawn: shown, alpha, words, font
+-- size, look size and height, pixel measure, scales and the game's name under it.)
+function ns.DescribePlateNameText(plate)
+	local unitFrame = plate and plate.UnitFrame
+	local text = unitFrame and texts[unitFrame]
+	if not text then return "no text of ours" end
+	local function Read(object, method, ...)
+		local ok, a, b, c = pcall(object[method], object, ...)
+		if not ok then return "err" end
+		local parts = {}
+		for _, v in ipairs({ a, b, c }) do
+			parts[#parts + 1] = (issecretvalue and issecretvalue(v)) and "secret"
+				or type(v) == "number" and ("%.3g"):format(v) or tostring(v)
+		end
+		return table.concat(parts, ",")
+	end
+	local name = unitFrame.name
+	return ("shown %s visible %s alpha %s words %s font %s size %s y %s px %s pxPer %s height %s scale %s/%s plate %s/%s/%s " ..
+		"| game name shown %s alpha %s font %s"):format(
+		Read(text, "IsShown"), Read(text, "IsVisible"), Read(text, "GetAlpha"), Read(text, "GetText"), Read(text, "GetFont"),
+		tostring(text.size), tostring(text.y), tostring(text.px), tostring(text.pxPer), Read(text, "GetStringHeight"),
+		Read(text, "GetEffectiveScale"), Read(text, "GetTextScale"), Read(plate, "IsVisible"), Read(plate, "GetAlpha"),
+		Read(unitFrame, "GetAlpha"), name and Read(name, "IsShown") or "-", name and Read(name, "GetAlpha") or "-",
+		name and Read(name, "GetFont") or "-")
+end
 function ns.ToggleNamesDebug()
 	if namesTicker then
 		namesTicker:Cancel()

@@ -52,6 +52,8 @@
 --     console = false,                           -- (only to leave out the live console: / cvar: lines)
 --     cineMode = true,                           -- (only to leave CineMode alone)
 --     needs = "be in a city",                    -- where to be / what to have: the test queue shows it
+--     gamepad = false,                           -- the gamepad UI off (true: on) before step 1, asked for
+--                                                -- if not; set it on EVERY test whose result can differ
 --     context = function(run) return "..." end,  -- more for the context line
 --     putBack = function(extra) return "..." end, -- puts back run.undo.extra
 --     steps = {
@@ -469,6 +471,25 @@ function Run:Verdict(ok, text)
 end
 function Run:Pass(text) return self:Verdict(true, text) end
 function Run:Fail(text) return self:Verdict(false, text) end
+
+-- The rest can't run (what it needs isn't there: the gamepad UI off for a
+-- gamepad test, padclose 2026-11-29 went on through every step without it):
+-- a FAIL that says why, the run stopped and put back, the box says why. No
+-- step after it runs, nor the rest of this one (its coroutine is never
+-- resumed). From setup or a step.
+function Run:Abort(why)
+	why = tostring(why)
+	self:Verdict(false, "test stopped: " .. why)
+	self.abortWhy = why
+	Kit.Finish(self, false)
+	if self.co and coroutine.running() == self.co then coroutine.yield() end
+end
+
+-- A check the rest needs: a PASS, or Abort with the same words.
+function Run:Require(ok, text)
+	if ok then return self:Verdict(true, text) end
+	self:Abort("needed, not so: " .. tostring(text))
+end
 function Run:Skip(why)
 	self.skip = self.skip + 1
 	local line = ("SKIP %s: %s"):format(self.step and self.step.key or "run", tostring(why))
@@ -1279,7 +1300,8 @@ function Kit.Finish(run, done)
 		Box(run, ("%s DONE: %d pass, %d fail, %d skip."):format(title, run.pass, run.fail, run.skip),
 			"/reload, then say \"check log\".", run.fail > 0 and 1 or 0.3, run.fail > 0 and 0.4 or 1, 0.3)
 	else
-		Box(run, title .. " stopped.", "Your settings are put back. /reload, then say \"check log\".", 1, 0.6, 0.3)
+		Box(run, run.abortWhy and (title .. " stopped: " .. run.abortWhy) or (title .. " stopped."),
+			"Your settings are put back. /reload, then say \"check log\".", 1, 0.6, 0.3)
 	end
 	ns.Print(("%s %s"):format(title, summary))
 	-- (The held error window, if errors came: not in the queue, which opens it at its end.)
@@ -1475,8 +1497,41 @@ function Kit.Start(name, arg, resume)
 	Kit.WrapTestPrompt()
 	StepErrorsOpen(run) -- ("setup" till the first step)
 	CloseWindows(run, "start")
-	run.co = coroutine.create(function() if def.setup then def.setup(run) end end)
+	run.co = coroutine.create(function()
+		Kit.GamepadGate(run)
+		if def.setup then def.setup(run) end
+	end)
 	run:Resume(run.co)
+end
+
+-- A test that says gamepad = true / false runs only with the gamepad UI that
+-- way: the user switches between tests (padclose leaves it on), and a test
+-- that ran in the other mode tells nothing (autoauratip 2026-11-30 ran with it
+-- on: the user had to stop it). Only the player can switch it (rule
+-- forever.gamepad.interface-style-protected), and ticking it reloads the UI by
+-- itself (padclose run qae8f): the pick-up is saved first, so every step runs
+-- after the reload; with no reload of its own, a Reload button so the steps
+-- start clean.
+function Kit.GamepadUI()
+	return _G.InputUtil and _G.InputUtil.IsGamepadUIEnabled and _G.InputUtil.IsGamepadUIEnabled() == true or false
+end
+function Kit.GamepadGate(run)
+	local want = run.def.gamepad
+	if want == nil then return end
+	want = want and true or false
+	local now = Kit.GamepadUI()
+	Say(run, ("gamepad UI %s, this test needs it %s"):format(now and "on" or "off", want and "on" or "off"))
+	if now == want then return end
+	run:SaveResume()
+	run:WaitFor(("Turn %s the gamepad UI: Escape, Options, Gamepad, %s Enable Gamepad UI. Then close Settings"):format(
+		want and "on" or "off", want and "tick" or "untick"),
+		{ check = function()
+			local panel = _G.SettingsPanel
+			return Kit.GamepadUI() == want and not (panel and panel:IsShown())
+		end })
+	Say(run, "gamepad UI switched with no reload of its own")
+	run:WaitFor("Reload, so the test starts clean", { check = function() return false end,
+		buttons = { { kind = "reload" } } })
 end
 
 -- An older test's own big prompt (ns.TestPrompt, UI/TooltipParts.lua) while
@@ -1505,6 +1560,11 @@ end
 function Kit.Define(def)
 	assert(def.name and def.key and def.steps, "TestKit.Define needs name, key and steps")
 	def.title = def.title or def.name
+	-- (The queue's picker shows what the gamepad gate will ask for.)
+	if def.gamepad ~= nil then
+		local pad = def.gamepad and "Gamepad UI on" or "Gamepad UI off"
+		def.needs = def.needs and (pad .. "; " .. def.needs) or pad
+	end
 	if not defs[def.name] then order[#order + 1] = def.name end
 	defs[def.name] = def
 	return def
