@@ -32,6 +32,7 @@ ns.profiling = false
 local sections = {}  -- [name] = { time, calls, kb, max, children = { [name] = stat } }
 local counts = {}    -- [name] = how many times (see ns.ProfileCount)
 local current        -- the section running now (parts called meanwhile go under it)
+local open = {}      -- [name] = true while a call of that label runs (see ns.Profiled)
 local run            -- the profile under way
 local stepNames = {} -- [function] = name, for the tick's steps (see ns.ProfileStep)
 -- Wrapped calls made while profiling, so far: a row's "nested" is how many ran
@@ -152,8 +153,10 @@ local function Finish(name, isSection, parentName, started, memory, pausedMs, pa
 	local pause = coroutine.running() and ns.pageBuildPause or noPause
 	local ms = clock() - started - (pause.ms - pausedMs)
 	local kb = Memory() - memory - (pause.kb - pausedKb)
+	open[name] = nil
 	if isSection and current == name then
 		current = nil
+		wipe(open) -- (a part that errored never closed)
 	end
 	if ns.profiling and run then
 		Record(name, isSection, ms, kb, parentName, wrappedCalls - before, started)
@@ -187,6 +190,13 @@ function ns.Profiled(name, fn)
 		if not ns.profiling then
 			return fn(...)
 		end
+		-- (A label run again inside itself, a hook it sets off calling it: in
+		-- its time already, not a part of its own, nor its time twice in its
+		-- row. "Unit power keep" listed itself, 2026-11-28 audit.)
+		if open[name] then
+			return fn(...)
+		end
+		open[name] = true
 		local parentName = current
 		local thread = coroutine.running()
 		local pause = thread and ns.pageBuildPause or noPause
@@ -486,6 +496,7 @@ function ns.StopProfile()
 	end
 	ns.profiling = false
 	current = nil
+	wipe(open)
 	watcher:Hide()
 	UnwrapAll()
 	local lines = BuildReport()
@@ -574,6 +585,7 @@ end
 
 ns.SetOnUpdate(watcher, function(_, elapsed)
 	current = nil -- (a wrapped call that errored never finished)
+	wipe(open)
 	if run.first then
 		-- (The first update only starts the count: the frame before was partly unmeasured.)
 		run.first, run.frameMs = false, 0

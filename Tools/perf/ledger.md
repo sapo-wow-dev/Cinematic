@@ -46,6 +46,7 @@ Tools/perf/reports/.
 | 2026-11-30 | Audit A8. --bench compared runs made at any build, CineMode, plate or faded-frame count | Compared with the latest like run; else marked "not like for like" with no verdict; card 2026-11-30-perf-bench-like.md, check analyze.py --selftest (bench_check) | bench verdicts only on like runs | - | - |
 | 2026-11-30 | Audit B2. A section that errored kept `current` till the frame's end: later sections that frame filed as its parts, out of the frame's time | While profiling, a main-thread section runs through pcall: its time recorded, error passed on unchanged; calibration times parts inside a section; card 2026-11-30-perf-errored-section.md, test profilererrormatrix.lua | worst/spike counts right in frames with an error | - | - |
 | 2026-11-30 | Audit B3. A step handed to Core's Step already wrapped was recorded twice: two rows in deep runs (X, ns.X), one row doubled in normal runs (SetEntryAlpha: ms and calls x2) | ProfileStep leaves wrapped functions to their wrapper; card 2026-11-30-perf-step-once.md, test profilerstepmatrix.lua | SetEntryAlpha's row halves (the real figure) | - | - |
+| 2026-11-30 | Audit D. A label set off again inside itself listed itself as its own part ("Unit power keep": KeepColor -> fill hook -> Keep) or counted twice in its row | A call of a label already running is untimed (in the outer's time); card 2026-11-30-perf-self-nested.md, test profilerselfmatrix.lua | Unit power keep read once | - | - |
 
 ## Open leads
 
