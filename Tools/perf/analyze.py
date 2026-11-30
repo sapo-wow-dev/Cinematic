@@ -1061,6 +1061,22 @@ def report(rec, res, cov_missing, top):
     return "\n".join(out)
 
 
+def bench_unlike(now, prev):
+    """What makes two /cine debug perf runs of a step not like for like (the
+    game build, CineMode, how many frames we fade, how many plates), as short
+    texts; [] when they compare. A field an older run didn't save isn't
+    checked. (2026-11-28 audit A8: any two were compared.)"""
+    out = []
+    for key, what in (("build", "build"), ("inCine", "CineMode")):
+        if now.get(key) is not None and prev.get(key) is not None and now[key] != prev[key]:
+            out.append("%s %s vs %s" % (what, prev[key], now[key]))
+    for key, what, near in (("plates", "plates", 2), ("managed", "faded frames", 5)):
+        a, b = prev.get(key), now.get(key)
+        if a is not None and b is not None and abs(a - b) > max(near, 0.25 * max(a, b)):
+            out.append("%s %d vs %d" % (what, a, b))
+    return out
+
+
 def bench_report(runs):
     """/cine debug perf (Dev/PerfTest.lua) results: each step's latest run on
     each client against its run before, with the parts of the slowest."""
@@ -1083,13 +1099,19 @@ def bench_report(runs):
         if step == "questlive":
             lives.append((client, now))
             continue
-        prev = rs[-2] if len(rs) > 1 else None
+        # (The latest earlier run like this one; else the latest, marked.)
+        earlier = rs[:-1]
+        like = [r for r in earlier if not bench_unlike(now, r)]
+        prev = like[-1] if like else (earlier[-1] if earlier else None)
+        unlike = bench_unlike(now, prev) if prev else []
         change = ""
         if prev and prev.get("avg"):
             pct = (now.get("avg", 0) - prev["avg"]) * 100 / prev["avg"]
             change = "%+.0f%%" % pct + (" (slower)" if pct > 15 else " (faster)" if pct < -15 else "")
+        if unlike:
+            change = "not like for like: %s" % ", ".join(unlike)
         median = ""
-        if prev and prev.get("p50"):
+        if prev and prev.get("p50") and not unlike:
             mp = (now.get("p50", 0) - prev["p50"]) * 100 / prev["p50"]
             median = "%+.0f%%" % mp + (" (slower)" if mp > 15 else " (faster)" if mp < -15 else "")
         out.append("| %s | %s | %.3f | %.3f | %.3f | %.2f | %.2f | %s | %s | %s |" % (
@@ -1251,6 +1273,30 @@ def kind_check():
     return bad
 
 
+def bench_check():
+    """--bench compares a step's run with an earlier like one (2026-11-28 audit A8)."""
+    bad = []
+    base = {"client": "forever", "step": "frames", "label": "Frames pass", "build": 16001, "inCine": True,
+            "managed": 170, "plates": 5, "p50": 1.0, "p95": 1.2, "worst": 2.0, "kbCall": 0.1}
+    like = dict(base, at=100, avg=1.0)
+    other = dict(base, at=200, avg=3.0, plates=40)
+    now = dict(base, at=300, avg=1.1)
+
+    def row(text):
+        return next((line for line in text.splitlines() if line.startswith("| forever | Frames pass")), "")
+    got = row(bench_report([like, other, now]))
+    if "1.000 (" not in got or "+10%" not in got:
+        bad.append("A8: not compared with the like run (5 plates) over the latest (40): %r" % got)
+    got = row(bench_report([other, now]))
+    if "not like for like: plates 40 vs 5" not in got or "(faster)" in got:
+        bad.append("A8: only an unlike run before: %r" % got)
+    for what, change in [("build", {"build": 16002}), ("CineMode", {"inCine": False}),
+                         ("faded frames", {"managed": 100})]:
+        if not bench_unlike(dict(now, **change), like) or bench_unlike(dict(now, plates=6, managed=172), like):
+            bad.append("A8: %s not told apart, or a near count told apart" % what)
+    return bad
+
+
 def selftest():
     bad = []
     lines = ["CinematicDev: now 2.182, average 1.696, worst 216.87", "Cinematic: now 3.879, average 0.809, worst 112.35",
@@ -1276,6 +1322,7 @@ def selftest():
     bad += login_check()
     bad += analyze_check()
     bad += kind_check()
+    bad += bench_check()
     print("selftest: %s" % ("PASS" if not bad else "FAIL\n  " + "\n  ".join(bad)))
     return not bad
 
