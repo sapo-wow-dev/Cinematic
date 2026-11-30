@@ -12,7 +12,8 @@
 -- A failed jump with no line at that time at all: the game never saw the key
 -- go down (the keyboard or Windows, not the game or an addon).
 -- Only watches: polls IsKeyDown each frame and hooks JumpOrAscendStart; it
--- takes no keys and binds nothing. Dev copy only.
+-- takes no keys and binds nothing. While a chat box has the keyboard, a red
+-- marker mid-screen says so (every miss so far was then). Dev copy only.
 --
 -- A kit test (Dev/TestKit.lua), /cine debug jumpwatch [off]:
 --   1 watch: turns the watch on (or off, kept off), hands off.
@@ -159,7 +160,36 @@ local function Settle(key, at, focus, holders)
 	end)
 end
 
+-- The marker: big text mid-screen while a chat box has the keyboard (user,
+-- 2026-11-30: "idk when this is on visually"). Takes no mouse or keys.
+local marker
+local function ChatHasKeyboard()
+	local focus = Call(GetCurrentKeyBoardFocus)
+	local name = focus and Call(focus.GetName, focus)
+	return type(name) == "string" and name:find("^ChatFrame%d+EditBox$") ~= nil
+end
+local function ShowMarker(on)
+	if on and not marker then
+		marker = CreateFrame("Frame", "CinematicJumpWatchMarker", UIParent)
+		marker:SetFrameStrata("TOOLTIP")
+		marker:SetSize(900, 60)
+		marker:SetPoint("CENTER", 0, 180)
+		marker:EnableMouse(false)
+		local back = marker:CreateTexture(nil, "BACKGROUND")
+		back:SetAllPoints()
+		back:SetColorTexture(0.5, 0, 0, 0.6)
+		local text = marker:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+		text:SetPoint("CENTER")
+		text:SetTextColor(1, 1, 1)
+		text:SetText("CHAT BOX HAS THE KEYBOARD: Space won't jump")
+		marker.text = text
+	end
+	if marker and marker:IsShown() ~= (on and true or false) then marker:SetShown(on and true or false) end
+end
+watch.ShowMarker = ShowMarker
+
 local function Poll()
+	ShowMarker(ChatHasKeyboard())
 	if not IsKeyDown then return end
 	for key in pairs(watch.keys) do
 		local down = Yes(Call(IsKeyDown, key))
@@ -213,6 +243,7 @@ local function Off()
 	watch.on = false
 	watcher:UnregisterAllEvents()
 	ns.SetOnUpdate(watcher, nil)
+	ShowMarker(false)
 	Say("--- watch off")
 end
 
@@ -251,6 +282,9 @@ local function ChatBox(r)
 	local box = Call(GetCurrentKeyBoardFocus)
 	r:Log("focus after opening: " .. Name(box) .. BoxLooks(box))
 	r:Sleep(0.5)
+	local markerUp = marker ~= nil and marker:IsVisible() and true or false
+	r:Log(("marker with the chat box open: %s"):format(markerUp and "shown" or "NOT shown"))
+	r:Shot("chat box open: the marker mid-screen")
 	if box and box.ClearFocus then box:ClearFocus() end
 	local closeChat = _G.ChatEdit_DeactivateChat or (ChatFrameUtil and ChatFrameUtil.DeactivateChat)
 	if box and closeChat then pcall(closeChat, box) end
@@ -264,6 +298,9 @@ local function ChatBox(r)
 	r:Log("went: " .. tostring(went))
 	r:Verdict(took ~= nil and took:find("JumpWatch", 1, true) == nil and went ~= nil,
 		"the chat box taking and letting go of the keyboard both logged")
+	local markerGone = not (marker and marker:IsShown())
+	r:Verdict(markerUp and markerGone, ("the marker up while the chat box had the keyboard (%s), gone after (%s)")
+		:format(markerUp and "yes" or "NO", markerGone and "yes" or "NO"))
 end
 
 ns.TestKit.Define({
