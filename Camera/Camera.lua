@@ -381,7 +381,7 @@ do
 				houseCast = spellID
 			end
 			houseAskedAt = nil
-		elseif houseCast and spellID == houseCast and not secret then
+		elseif not secret and houseCast and spellID == houseCast then
 			houseCastEnd = GetTime()
 		end
 		local ok, event = pcall(function()
