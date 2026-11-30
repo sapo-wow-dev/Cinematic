@@ -14494,6 +14494,27 @@ function ns.UpdateFrames(cinematic, elapsed)
 			ns.QuestFocusTick(entry, shownAnyway or not ns.db.questRevealOnlyThat, elapsed,
 				trackerTimerUp and not shownAnyway and (not triggered[row] or (questReveal and ns.db.questRevealOnlyThat)))
 		end
+		-- (A CPU recording: what brought a frame up, or that it went down, when
+		-- its target changed: "frames pass up: <group>: <what>", "frames pass
+		-- down: <group>". The totem and stance bars and the PRD faded in and out
+		-- ~2.3 times a second, keeping the pass full: /perf 2026-11-30.)
+		if ns.profiling then
+			if entry.profTarget ~= nil and entry.profTarget ~= target then
+				if target > 0 then
+					local why = (not cinematic and "out of CineMode " or "")
+						.. (editingLayout and "Edit Mode " or "") .. (typingShown and "typing " or "")
+						.. (chatShowing and "chat " or "") .. (hovered[row] and "hover " or "")
+						.. (triggered[row] and "its trigger " or (tracking and "kept up " or ""))
+						.. (listShown and "fight/target column " or (fightingShown and "keep up " or ""))
+						.. (ns.previewRows and "preview " or "") .. (ns.frameForceOn and "keybind " or "")
+						.. (target < 1 and "a share " or "")
+					ns.ProfileCount("frames pass up: " .. tostring(entry.group) .. ": " .. (why ~= "" and why or "?"))
+				else
+					ns.ProfileCount("frames pass down: " .. tostring(entry.group))
+				end
+			end
+			entry.profTarget = target
+		end
 		-- (/cine debug framepass: a frame whose target keeps flipping between
 		-- passes, which keeps the pass from settling.)
 		if clock and ns.framePassTimes then

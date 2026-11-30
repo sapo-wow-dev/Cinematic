@@ -133,6 +133,9 @@ Check(Read("Core.lua"):find('if ns.profiling then ns.ProfileCount("frames pass r
 Check(Read("Frames.lua"):find('ns.ProfileCount("frames pass held by: " .. who)', 1, true) ~= nil
 	and Read("Frames.lua"):find('ns.ProfileCount("frames pass held, stuck: " .. who)', 1, true) ~= nil,
 	"frames pass: the frames holding it, and the stuck ones, counted while recording")
+Check(Read("Frames.lua"):find('ns.ProfileCount("frames pass up: " .. tostring(entry.group)', 1, true) ~= nil
+	and Read("Frames.lua"):find('ns.ProfileCount("frames pass down: " .. tostring(entry.group))', 1, true) ~= nil,
+	"frames pass: what brought a frame up, or that it went down, counted while recording")
 -- Not recording: a wrapper passes the call and its values through, nothing recorded.
 local calls = 0
 local wrapped = ns.Profiled("(not recording check)", function(a, b) calls = calls + 1 return b, a end)
