@@ -138,7 +138,7 @@ local function Settle(key, at, focus, holders)
 	local left = false
 	-- (Pressed while still in the air from the last jump: the game doesn't jump
 	-- again then. Said on the line, as the state at the end can't show it.)
-	local airborne = Yes(Call(IsFalling)) and "in the air at the press" or "on the ground at the press"
+	local airborne = "on the ground at the press"
 	local function Look()
 		if Yes(Call(IsFalling)) or Yes(Call(IsFlying)) then left = true end
 	end
@@ -146,6 +146,7 @@ local function Settle(key, at, focus, holders)
 	for i = 1, 5 do C_Timer.After(SETTLE * i / 5, Look) end
 	C_Timer.After(SETTLE + 0.05, function()
 		local called = watch.lastCall >= at - 0.05
+		if called and watch.airAtCall then airborne = "in the air at the press" end
 		if called and left then
 			watch.jumped = watch.jumped + 1
 			-- (In the air at the press, "jumped" may be the last jump still going.)
@@ -215,6 +216,10 @@ local function Start(quiet)
 			if not watch.on then return end
 			local now = GetTime()
 			watch.lastCall = now
+			-- (Read here, before the jump starts: the poll sees the key a frame
+			-- after the call, already falling, and said "in the air" for every
+			-- press on 2026-11-30.)
+			watch.airAtCall = Yes(Call(IsFalling))
 			-- (No key of Jump's seen down around it. The call runs before the
 			-- next frame's poll sees the key: looked at a moment later. Every
 			-- jump logged this on 2026-11-30 when looked at at once.)
