@@ -3372,10 +3372,25 @@ local function CheckHeldCVar(name)
 	end
 end
 
-if C_CVar and C_CVar.SetCVar then
-	hooksecurefunc(C_CVar, "SetCVar", ns.Profiled("SetCVar hook", CheckHeldCVar))
+-- (The game's SetCVar calls C_CVar.SetCVar (Forever's Blizzard_SharedXMLBase
+-- CvarUtil.lua), so both hooks ran for one write: the same check twice, two
+-- calls in the profiler. SetCVar's hook skips the write its C_CVar.SetCVar
+-- hook just checked: the hook right before it, the same setting, this frame.
+-- A client whose SetCVar doesn't forward has no such hook before it. 2026-11-28 audit.)
+local cvarHook = { Check = ns.Profiled("SetCVar hook", CheckHeldCVar) }
+function cvarHook.ViaC(name)
+	cvarHook.name, cvarHook.at = name, GetTime()
+	cvarHook.Check(name)
 end
-hooksecurefunc("SetCVar", ns.Profiled("SetCVar hook", CheckHeldCVar))
+function cvarHook.Global(name)
+	local forwarded = cvarHook.name == name and cvarHook.at == GetTime()
+	cvarHook.name = nil
+	if not forwarded then cvarHook.Check(name) end
+end
+if C_CVar and C_CVar.SetCVar then
+	hooksecurefunc(C_CVar, "SetCVar", cvarHook.ViaC)
+end
+hooksecurefunc("SetCVar", cvarHook.Global)
 -- Changes made outside Lua (console commands) only show up as this event.
 local heldWatcher = CreateFrame("Frame")
 heldWatcher:RegisterEvent("CVAR_UPDATE") -- (its script is below)

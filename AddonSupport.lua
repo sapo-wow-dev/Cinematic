@@ -719,9 +719,21 @@ do
 		refresher:RegisterEvent("VARIABLES_LOADED")
 		refresher:RegisterEvent("PLAYER_LOGIN")
 		refresher:SetScript("OnEvent", Refresh)
+		-- (Once a write: the game's SetCVar calls C_CVar.SetCVar, so both hooks
+		-- ran for it; SetCVar's skips the one its C_CVar hook just saw. Core.lua's
+		-- cvarHook says more. 2026-11-28 audit.)
+		local timed = ns.Profiled("Nameplate addon SetCVar hook", OnWrite)
+		local viaC = {}
 		if C_CVar and C_CVar.SetCVar then
-			hooksecurefunc(C_CVar, "SetCVar", ns.Profiled("Nameplate addon SetCVar hook", OnWrite))
+			hooksecurefunc(C_CVar, "SetCVar", function(name)
+				viaC.name, viaC.at = name, GetTime()
+				timed(name)
+			end)
 		end
-		hooksecurefunc("SetCVar", ns.Profiled("Nameplate addon SetCVar hook", OnWrite))
+		hooksecurefunc("SetCVar", function(name)
+			local forwarded = viaC.name == name and viaC.at == GetTime()
+			viaC.name = nil
+			if not forwarded then timed(name) end
+		end)
 	end
 end
