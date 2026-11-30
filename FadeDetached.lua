@@ -134,15 +134,22 @@ local function OnOwnAlpha(region, alpha)
 	Apply(region)
 end
 
+-- (Timed, made once as the first part is taken: this file loads before
+-- Profiler.lua. 2026-11-28 profiler audit.)
+local timedHooks = {}
 local function Take(region, root)
 	if taken[region] then return Apply(region) end
 	local own = Plain(region:GetAlpha()) or 1
 	taken[region] = { own = own }
+	if not timedHooks.own and ns.Profiled then
+		timedHooks.own = ns.Profiled("Detached part SetAlpha hook", OnOwnAlpha)
+		timedHooks.bool = ns.Profiled("Detached part SetAlphaFromBoolean hook", OnBoolAlpha)
+	end
 	if not hooked[region] then
 		hooked[region] = true
-		hooksecurefunc(region, "SetAlpha", OnOwnAlpha)
+		hooksecurefunc(region, "SetAlpha", timedHooks.own or OnOwnAlpha)
 		if type(region.SetAlphaFromBoolean) == "function" then
-			hooksecurefunc(region, "SetAlphaFromBoolean", OnBoolAlpha)
+			hooksecurefunc(region, "SetAlphaFromBoolean", timedHooks.bool or OnBoolAlpha)
 		end
 	end
 	-- (Logged when an addon detached it, as Cinematic watched: the game's own,
@@ -278,6 +285,16 @@ end
 ns.OnIgnoreParentAlpha = OnIgnore -- (Tools/offline/gryphons.lua: its stand-in has no shared methods)
 
 -- Hooked once per kind of frame (each kind's methods are one table, shared).
+-- (Every widget's SetIgnoreParentAlpha, ours and the game's: timed while
+-- recording, made at the first call then, as this file loads before
+-- Profiler.lua; not recording, one check. 2026-11-28 profiler audit.)
+local function OnIgnoreHook(region, on)
+	if ns.profiling then
+		timedHooks.ignore = timedHooks.ignore or ns.Profiled("SetIgnoreParentAlpha hook", OnIgnore)
+		return timedHooks.ignore(region, on)
+	end
+	return OnIgnore(region, on)
+end
 do
 	local done = {}
 	local function HookKind(object)
@@ -285,7 +302,7 @@ do
 		local methods = type(meta) == "table" and meta.__index
 		if type(methods) == "table" and not done[methods] and type(methods.SetIgnoreParentAlpha) == "function" then
 			done[methods] = true
-			hooksecurefunc(methods, "SetIgnoreParentAlpha", OnIgnore)
+			hooksecurefunc(methods, "SetIgnoreParentAlpha", OnIgnoreHook)
 		end
 	end
 	local probe = CreateFrame("Frame")

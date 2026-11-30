@@ -166,6 +166,8 @@ local function OnUpdate(_, elapsed)
 	sinceStep = 0
 	ns.DirectorStep()
 end
+-- (Timed: the every-frame look before a step. 2026-11-28 profiler audit.)
+OnUpdate = ns.Profiled("Camera director guard", OnUpdate)
 -- (A plain flag: asked several times a frame.)
 local running = false
 function ns.DirectorRunning()

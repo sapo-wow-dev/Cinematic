@@ -855,7 +855,8 @@ local function VisionWanted()
 end
 -- (Runs only while a Heal Vision is on or still has frames: no loop at all
 -- otherwise.)
-ns.WakeHealVisionLoop = ns.FeatureLoop(watcher, function(_, elapsed)
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+ns.WakeHealVisionLoop = ns.FeatureLoop(watcher, ns.Profiled("Heal Vision loop", function(_, elapsed)
 	if not next(members) and not next(touched) and not VisionWanted() then
 		return
 	end
@@ -897,7 +898,7 @@ ns.WakeHealVisionLoop = ns.FeatureLoop(watcher, function(_, elapsed)
 		Scan()
 	end
 	UpdateAll()
-end, function()
+end), function()
 	return next(members) ~= nil or next(touched) ~= nil or VisionWanted()
 end)
 
@@ -1335,7 +1336,7 @@ function ns.ApplyHealVisionPlates()
 		end
 	end
 	if on and not plateTicker then
-		plateTicker = C_Timer.NewTicker(0.5, function() UpdateAllPlates() end)
+		plateTicker = C_Timer.NewTicker(0.5, ns.Profiled("Heal Vision plates tick", function() UpdateAllPlates() end))
 	elseif not on and plateTicker then
 		plateTicker:Cancel()
 		plateTicker = nil

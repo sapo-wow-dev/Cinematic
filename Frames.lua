@@ -11244,11 +11244,14 @@ do
 	end
 
 	local since = 0
+	-- (Timed: each look, not every frame's count. 2026-11-28 profiler audit.
+	-- A field, not a local: this chunk is at Lua's 200-locals limit.)
+	watcher.Update = ns.Profiled("Cooldown keybinds", Update)
 	ns.SetOnUpdate(watcher, function(_, elapsed)
 		since = since + elapsed
 		if since < 0.5 then return end
 		since = 0
-		Update()
+		watcher.Update()
 	end)
 	watcher:Hide()
 	watcher:SetScript("OnEvent", function(_, event)
@@ -11354,9 +11357,10 @@ do
 	local watcher = CreateFrame("Frame")
 	-- (Runs while the page is on, or the game's own still need putting back,
 	-- twice a second on a game timer: nothing otherwise.)
-	ns.FeatureLoop(watcher, function()
+	-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+	ns.FeatureLoop(watcher, ns.Profiled("Cooldown numbers", function()
 		Update()
-	end, function()
+	end), function()
 		return active or (ns.db and ns.PageOn("handleCooldowns")) and true or false
 	end, 0.5)
 	watcher:RegisterEvent("CVAR_UPDATE")
@@ -16460,19 +16464,21 @@ do
 	watcher:RegisterUnitEvent("UNIT_TARGET", "target", "focus")
 	-- (After a fight: the focus's target of target's mouse, if left waiting.)
 	watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
-	watcher:SetScript("OnEvent", function(_, event)
+	-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+	watcher:SetScript("OnEvent", ns.Profiled("Unit frame parts events", function(_, event)
 		ns.ApplyUnitFrameParts()
 		if event == "PLAYER_ENTERING_WORLD" then
 			C_Timer.After(0, ns.ApplyUnitFrameParts)
 		end
-	end)
+	end))
 	-- Parts shown by more than Always (FRAMES.dynamic, as last applied):
 	-- applied again when what their rows know changes (a fight, a place, a
 	-- group...), checked 4 times a second, and at once for a cast a rule names.
 	-- (Runs only while some part's shown by more than Always, or a part's
 	-- fading: no loop at all otherwise. Woken as the parts are applied.)
 	local lastFacts, since, lastCast = {}, 0, false
-	ns.WakeUnitPartsLoop = ns.FeatureLoop(watcher, function(_, elapsed)
+	-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+	ns.WakeUnitPartsLoop = ns.FeatureLoop(watcher, ns.Profiled("Unit frame parts loop", function(_, elapsed)
 		FRAMES.StepFades(elapsed)
 		since = since + elapsed
 		local cast = ns.db and FRAMES.dynamic and ns.CastingRuleOn() or false
@@ -16493,7 +16499,7 @@ do
 		if changed then
 			ns.ApplyUnitFrameParts()
 		end
-	end, function()
+	end), function()
 		return FRAMES.dynamic or next(FRAMES.fade) ~= nil
 	end)
 	do

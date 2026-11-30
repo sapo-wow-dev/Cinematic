@@ -3364,7 +3364,8 @@ function ns.CameraWatcherWhy()
 	if exitBox and exitBox:IsShown() then on[#on + 1] = "its Stop button" end
 	return #on > 0 and table.concat(on, ", ") or "nothing"
 end
-ns.FeatureLoop(watcher, function(_, elapsed)
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+ns.FeatureLoop(watcher, ns.Profiled("Camera script watcher", function(_, elapsed)
 	if not ns.db then return end
 	local key, camera, held, afresh = zoomer.TriggerNowSeen()
 	-- No script playing and nothing of one still easing back (its zoom, your
@@ -3532,7 +3533,7 @@ ns.FeatureLoop(watcher, function(_, elapsed)
 	elseif exitBox and exitBox:IsShown() then
 		exitBox:Hide()
 	end
-end, WatcherWanted) -- (Audit 2026-11-25)
+end), WatcherWanted) -- (Audit 2026-11-25)
 
 -- The running script's Edge haze (0-1), or nil (Focus.lua asks).
 function ns.CameraScriptHaze()

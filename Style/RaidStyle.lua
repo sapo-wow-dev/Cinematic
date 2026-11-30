@@ -205,7 +205,8 @@ local function Dress(frame)
 		-- unit read then: these frames change hands.)
 		if not valueHooked[health] then
 			valueHooked[health] = true
-			hooksecurefunc(health, "SetValue", function(self)
+			-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+			hooksecurefunc(health, "SetValue", ns.Profiled("Raid health color", function(self)
 				if dressing or not ns.StyleOn("rfStyle") then return end
 				local id = GroupOf(frame)
 				local now = id and View(id)
@@ -213,7 +214,7 @@ local function Dress(frame)
 				dressing = true
 				ns.UnitStyleByHealth(self, now, frame.displayedUnit or frame.unit, ns.UnitStyleFade(now))
 				dressing = false
-			end)
+			end))
 		end
 		-- (A new fill comes back on the bar's usual layer, over the role icon: the
 		-- game keeps it lower down.)
@@ -301,6 +302,9 @@ function ns.RefreshRaidStyle()
 	for _, frame in ipairs(Members()) do Dress(frame) end
 end
 
+-- (Timed, every path: the game's hooks below and each refresh's members.
+-- 2026-11-28 profiler audit.)
+Dress = ns.Profiled("Raid frame dress", Dress)
 -- The game sets a frame up, recolors its health and writes its name as
 -- members come and go: ours again after it.
 for _, name in ipairs({ "DefaultCompactUnitFrameSetup", "DefaultCompactMiniFrameSetup", "CompactUnitFrame_UpdateAll",

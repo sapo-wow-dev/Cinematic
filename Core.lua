@@ -3912,7 +3912,8 @@ do
 	local WATCH_EVERY = 0.25
 	local freeSince, watched, mouseWas = nil, 0, false
 	local watch = CreateFrame("Frame")
-	ns.SetOnUpdate(watch, function(_, elapsed)
+	-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+	ns.SetOnUpdate(watch, ns.Profiled("Camera speed watch", function(_, elapsed)
 		if not ns.db then
 			return
 		end
@@ -3956,7 +3957,7 @@ do
 				SetCVar(cvar, default)
 			end
 		end
-	end)
+	end))
 end
 
 -- Puts back anything left over from a session that ended without restoring.

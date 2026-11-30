@@ -430,7 +430,8 @@ local function CostsMana(spellID)
 	end
 	return false
 end
-watcher:SetScript("OnEvent", function(_, event, _, arg2, arg3)
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+watcher:SetScript("OnEvent", ns.Profiled("Personal mana events", function(_, event, _, arg2, arg3)
 	if event == "UNIT_POWER_FREQUENT" then
 		-- (A secret token can't be compared: maybe mana.)
 		if not Readable(arg2) or arg2 == "MANA" then
@@ -449,5 +450,5 @@ watcher:SetScript("OnEvent", function(_, event, _, arg2, arg3)
 		return
 	end
 	Update()
-end)
+end))
 end) -- (ns.Module "style")

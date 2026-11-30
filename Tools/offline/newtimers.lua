@@ -85,4 +85,59 @@ local diagnostics = Read("Diagnostics.lua")
 Check(select(2, diagnostics:gsub("[^%w%.]SyncFeatureLoop%(", "")) == 1 and type(ns.featureGate) == "table",
 	"every feature loop gate goes through ns.featureGate.Sync (the sweep and the wakes), timed")
 
+-- 2026-11-28 profiler audit (C2-C9): timers on hot code that had none. Each
+-- label made once, at load where its file makes it then, or in its file.
+local HOT = {
+	["Camera/CameraScripts.lua"] = { "Camera script watcher" },
+	["Camera/ShoulderCam.lua"] = { "Shoulder Cam poller", "Shoulder Cam follower" },
+	["UI/CooldownStacks.lua"] = { "Cooldown stacks", "Cooldown stacks events" },
+	["Frames.lua"] = { "Cooldown keybinds", "Cooldown numbers", "Unit frame parts events", "Unit frame parts loop" },
+	["Style/RaidStyle.lua"] = { "Raid frame dress", "Raid health color" },
+	["Plates/PlateParts.lua"] = { "Plate parts easer", "Plate marks When check", "Plate parts mouseover watch",
+		"Plate parts events" },
+	["Core.lua"] = { "Camera speed watch" },
+	["Camera/Director.lua"] = { "Camera director guard" },
+	["Style/PersonalMana.lua"] = { "Personal mana events" },
+	["Style/PersonalManaCost.lua"] = { "Personal mana cost events" },
+	["Visions/CardMoments.lua"] = { "Card moments events" },
+	["Visions/HealVisionFrames.lua"] = { "Heal Vision loop", "Heal Vision plates tick" },
+	["FadeDetached.lua"] = { "Detached part SetAlpha hook", "Detached part SetAlphaFromBoolean hook",
+		"SetIgnoreParentAlpha hook" },
+}
+local allLabels = {}
+for line in io.lines("Cinematic.toc") do
+	line = line:gsub("\r", "")
+	if line ~= "" and not line:find("^#") then
+		for label in Read((line:gsub("\\", "/"))):gmatch('ns%.Profiled%("([^"]+)"') do
+			allLabels[label] = (allLabels[label] or 0) + 1
+		end
+	end
+end
+for path, labels in pairs(HOT) do
+	local text = Read(path)
+	for _, label in ipairs(labels) do
+		local found = select(2, text:gsub('ns%.Profiled%("' .. label:gsub("%p", "%%%0") .. '"', ""))
+		Check(found == 1 and allLabels[label] == 1 and (made[label] or 0) <= 1,
+			("timer: %s, once, in %s (made at load: %s)"):format(label, path, tostring(made[label] or 0)))
+	end
+end
+-- The hook on every widget's SetIgnoreParentAlpha, hooked before Profiler.lua
+-- loads: a wrapper only while recording.
+Check(Read("FadeDetached.lua"):find("if ns.profiling then\n\t\ttimedHooks.ignore", 1, true) ~= nil
+	or Read("FadeDetached.lua"):find("if ns.profiling then\r\n\t\ttimedHooks.ignore", 1, true) ~= nil,
+	"SetIgnoreParentAlpha hook: timed only while recording")
+-- Not recording: a wrapper passes the call and its values through, nothing recorded.
+local calls = 0
+local wrapped = ns.Profiled("(not recording check)", function(a, b) calls = calls + 1 return b, a end)
+local x, y = wrapped(1, 2)
+local recorded = false
+if ns.StartProfile and ns.StartProfile(9999, true, false) then
+	ns.StopProfile()
+	for _, s in ipairs(ns.lastProfile and ns.lastProfile.sections or {}) do
+		if s.name == "(not recording check)" then recorded = true end
+	end
+end
+Check(calls == 1 and x == 2 and y == 1 and not ns.profiling and not recorded,
+	"not recording: a timed call runs once, its values through, nothing recorded")
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

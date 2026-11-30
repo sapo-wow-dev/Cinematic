@@ -3267,7 +3267,8 @@ local goals = { opacity = {}, width = {}, height = {} }
 local settled = {}
 local easer = CreateFrame("Frame")
 easer:Hide()
-ns.SetOnUpdate(easer, function(self, elapsed)
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+ns.SetOnUpdate(easer, ns.Profiled("Plate parts easer", function(self, elapsed)
 	local time = ns.PlateChangeTime()
 	local step = time > 0 and elapsed / time or 1
 	for plate, goal in pairs(goals.opacity) do
@@ -3288,7 +3289,7 @@ ns.SetOnUpdate(easer, function(self, elapsed)
 	if not (next(goals.opacity) or next(goals.width) or next(goals.height)) then
 		self:Hide()
 	end
-end)
+end))
 -- (What, its value now and the goal, 1 for none; jump: there at once.)
 local function MoveTo(what, plate, now, goal, jump)
 	if jump or math.abs(now - goal) < 0.001 then
@@ -3509,18 +3510,20 @@ end
 -- starts or stops fitting (a fight starting, a zone changing...).
 local WHEN_CHECK = 0.5
 -- (Runs only while the marks are on: no loop at all otherwise.)
-ns.FeatureLoop(CreateFrame("Frame"), function()
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+ns.FeatureLoop(CreateFrame("Frame"), ns.Profiled("Plate marks When check", function()
 	-- (The aggro rows too: an enemy joining a fight has no event of its own;
 	-- and the rows with a Distance: none for moving either.)
 	if (levels.TargetArrow or 0) > 0 and (UpdateWhen() or AggroRowsOn() or DistanceRowsOn()) then
 		RefreshMarks()
 	end
-end, function()
+end), function()
 	return (levels.TargetArrow or 0) > 0
 end, WHEN_CHECK)
 
 local mouseoverAt = 0
-ns.SetOnUpdate(mouseoverWatch, function(self)
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+ns.SetOnUpdate(mouseoverWatch, ns.Profiled("Plate parts mouseover watch", function(self)
 	local now = GetTime()
 	if now < mouseoverAt then
 		return
@@ -3531,7 +3534,7 @@ ns.SetOnUpdate(mouseoverWatch, function(self)
 	elseif not PlateOf("mouseover", mouseoverPlate) then
 		RefreshTargetArrow(mouseoverPlate)
 	end
-end)
+end))
 
 -- After a change on the Target Indicator page: the arrows styled anew.
 function ns.RefreshTargetArrows()
@@ -3596,7 +3599,8 @@ watcher:RegisterEvent("UNIT_TARGET")
 -- (Not every client has these.)
 pcall(watcher.RegisterEvent, watcher, "PLAYER_ROLES_ASSIGNED")
 pcall(watcher.RegisterEvent, watcher, "PLAYER_FOCUS_CHANGED")
-watcher:SetScript("OnEvent", function(_, event, unit)
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event, unit)
 	if not (ns.db and C_NamePlate and C_NamePlate.GetNamePlateForUnit) then
 		return
 	end
@@ -3721,7 +3725,7 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 	if event == "NAME_PLATE_UNIT_ADDED" and AnyFaded() then
 		ApplyPlate(plate, PersonalPlate())
 	end
-end)
+end))
 
 -- From Effects, with each plate's alpha: how much of it the plate's parts
 -- other than the name get (body, 0 to 1) and the name at least (name), for a

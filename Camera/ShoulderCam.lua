@@ -3305,7 +3305,8 @@ local function DemoTick()
 end
 ns.SHOULDER_DEMO_SECONDS = DEMO_OUT_AT + DEMO_IN + 1
 
-ns.SetOnUpdate(poller, function(_, elapsed)
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+ns.SetOnUpdate(poller, ns.Profiled("Shoulder Cam poller", function(_, elapsed)
 	SyncGameEscape()
 	DemoTick()
 	TalkTick(elapsed)
@@ -3326,7 +3327,7 @@ ns.SetOnUpdate(poller, function(_, elapsed)
 	if math.abs((tonumber(GetCVar("test_cameraOverShoulder")) or 0) - tonumber(value)) >= OFFSET_STEP then
 		Write(yours, "test_cameraOverShoulder", value)
 	end
-end)
+end))
 
 -- The swap shoulders key: a button its key binding clicks, bound on the
 -- Shoulder Cam page or in the game's Key Bindings (Bindings.xml, since
@@ -3608,7 +3609,8 @@ end
 local CAST_BAR_NAMES ={ "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame" }
 local follower = CreateFrame("Frame")
 follower:Hide()
-ns.SetOnUpdate(follower, function(self, elapsed)
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+ns.SetOnUpdate(follower, ns.Profiled("Shoulder Cam follower", function(self, elapsed)
 	if EditModeOpen() then
 		PutBack()
 		return
@@ -3682,7 +3684,7 @@ ns.SetOnUpdate(follower, function(self, elapsed)
 		PutBack()
 		if not next(followed) then self:Hide() end
 	end
-end)
+end))
 
 function UpdateFollow()
 	if ns.db and ShoulderOn() and ns.db.shoulderCamFrames or next(followed) then

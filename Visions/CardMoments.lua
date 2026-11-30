@@ -1225,7 +1225,8 @@ for _, event in ipairs({ "UNIT_HEALTH", "UNIT_FLAGS" }) do
 	pcall(watcher.RegisterUnitEvent, watcher, event, "target")
 end
 local loginAt = 0
-watcher:SetScript("OnEvent", function(_, event, ...)
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, event, ...)
 	if not ns.db then return end
 	if event == "PLAYER_ENTERING_WORLD" then
 		local login, reload = ...
@@ -1338,5 +1339,5 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 			Killed(Plain(victim) and Plain(victim):match("^[^%-]+"))
 		end
 	end
-end)
+end))
 end) -- (ns.Module "visions")

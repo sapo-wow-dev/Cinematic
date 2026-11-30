@@ -211,16 +211,19 @@ end
 
 local watcher = CreateFrame("Frame")
 local since = 0
+-- (Timed: each look, not every frame's count. 2026-11-28 profiler audit.)
+watcher.Update = ns.Profiled("Cooldown stacks", Update)
 ns.SetOnUpdate(watcher, function(_, elapsed)
 	since = since + elapsed
 	if since < 0.2 then return end
 	since = 0
-	Update()
+	watcher.Update()
 end)
 watcher:Hide()
 
 -- Your casts: one more stack each (a fresh count once the last ran out).
-watcher:SetScript("OnEvent", function(_, event, _, _, spellID)
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+watcher:SetScript("OnEvent", ns.Profiled("Cooldown stacks events", function(_, event, _, _, spellID)
 	-- (Off, nothing counted: page off = all off. Audit 2026-11-25.)
 	if event ~= "PLAYER_ENTERING_WORLD" and not On() then return end
 	if event == "UNIT_SPELLCAST_SUCCEEDED" then
@@ -246,7 +249,7 @@ watcher:SetScript("OnEvent", function(_, event, _, _, spellID)
 		return
 	end
 	Update()
-end)
+end))
 pcall(watcher.RegisterUnitEvent, watcher, "UNIT_SPELLCAST_SUCCEEDED", "player")
 pcall(watcher.RegisterEvent, watcher, "PLAYER_DEAD")
 pcall(watcher.RegisterEvent, watcher, "PLAYER_ENTERING_WORLD")

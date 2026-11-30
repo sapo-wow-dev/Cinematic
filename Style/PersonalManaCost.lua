@@ -233,7 +233,8 @@ watcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 watcher:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
 watcher:RegisterUnitEvent("UNIT_MAXPOWER", "player")
 watcher:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
-watcher:SetScript("OnEvent", function(_, event, _, arg2, spellID)
+-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+watcher:SetScript("OnEvent", ns.Profiled("Personal mana cost events", function(_, event, _, arg2, spellID)
 	if event:find("^UNIT_SPELLCAST_") and event ~= "UNIT_SPELLCAST_START" then
 		traceUntil = GetTime() + 2
 		Trace(("%s guid %s (ours %s): mana %s, casting info %s, paid %s"):format(event:sub(16), Shown(arg2),
@@ -269,5 +270,5 @@ watcher:SetScript("OnEvent", function(_, event, _, arg2, spellID)
 			Update()
 		end
 	end
-end)
+end))
 end) -- (ns.Module "style")
