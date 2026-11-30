@@ -9,6 +9,8 @@
 #
 # On once per clone: git config core.hooksPath Tools/hooks
 # Skipped only when the user asks: CINE_SKIP_CHECKS=1 git commit ...
+# A /release's topic commits before its last: CINE_QUICK_CHECKS=1 (luacheck,
+# compile and TOCs only; the release skill, step 13).
 
 [ -n "$CINE_SKIP_CHECKS" ] && { echo "pre-commit: checks skipped (CINE_SKIP_CHECKS)"; exit 0; }
 
@@ -31,42 +33,78 @@ luacheck=$(command -v luacheck 2>/dev/null || command -v luacheck.exe 2>/dev/nul
 python=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
 
 failed=0
+# The staged .lua files this commit changes (added, changed, renamed).
+changed=$(cd "$root" && git diff --cached --name-only --diff-filter=ACMR -- '*.lua' | tr '\n' ' ')
+
+# Each check runs side by side (one after another took ~98 s a commit; side by
+# side it's the offline check's ~45 s), its output kept and shown in order.
+logs="$tmp/.checks"
+mkdir -p "$logs"
+pids=""
+n=0
+check() { # check <name> <command...>: start one in the background
+	n=$((n + 1))
+	name="$n-$1"; shift
+	( "$@" > "$logs/$name.out" 2>&1; echo $? > "$logs/$name.rc" ) &
+	pids="$pids $!"
+}
+
 cd "$tmp" || exit 1
-if [ -n "$luacheck" ]; then
-	"$luacheck" . -q --no-color || failed=1
+[ -z "$luacheck" ] && echo "pre-commit: luacheck not found, skipped"
+[ -z "$python" ] && echo "pre-commit: python not found, TOC and offline checks skipped"
+
+if [ -n "$CINE_QUICK_CHECKS" ]; then
+	# A /release's topic commits before its last (the user's OK, 2026-11-30):
+	# prerelease just passed on this same code, and the last commit runs every
+	# check on the whole release. Here only what stops a broken load: luacheck
+	# and the Lua 5.1 compile of this commit's own files, and the TOCs.
+	echo "pre-commit: quick checks (CINE_QUICK_CHECKS: a release's commit before its last)"
+	if [ -n "$luacheck" ] && [ -n "$changed" ]; then check luacheck "$luacheck" $changed -q --no-color; fi
+	if [ -n "$python" ] && [ -n "$changed" ] && [ -f "$HOME/bin/luacompile.py" ]; then
+		check luacompile "$python" "$HOME/bin/luacompile.py" $changed
+	fi
+	if [ -n "$python" ] && [ -f Tools/check-toc.py ]; then check toc "$python" -I Tools/check-toc.py; fi
 else
-	echo "pre-commit: luacheck not found, skipped"
+	if [ -n "$luacheck" ]; then check luacheck "$luacheck" . -q --no-color -j 16; fi
+	if [ -n "$python" ]; then
+		if [ -f Tools/check-toc.py ]; then check toc "$python" -I Tools/check-toc.py; fi
+		# (A kit test named like an older /cine debug command never runs.)
+		if [ -f Tools/kit-names.py ]; then check kitnames "$python" -I Tools/kit-names.py; fi
+		# (A local function called above its own line calls a nil global; luacheck
+		# misses it when the name is also a known global. known.lua:
+		# lua-local-before-defined. A hit is within one file: only this commit's.)
+		if [ -n "$luacheck" ] && [ -n "$changed" ] && [ -f Tools/errors/forwardlocal.py ]; then
+			check forwardlocal "$python" -I Tools/errors/forwardlocal.py "$luacheck" $changed
+		fi
+		# (Known errors' don'ts: code doing what a traced error says never to do,
+		# Tools/errors/known.lua. Not a git checkout here, so it walks the files.)
+		if [ -f Tools/errors/errors.py ]; then
+			check errorsselftest "$python" -I Tools/errors/errors.py selftest
+			check errors "$python" -I Tools/errors/errors.py check .
+		fi
+		if command -v lua5.1 >/dev/null 2>&1; then
+			check offline lua5.1 Tools/offline/check.lua
+		else
+			check offline "$python" -I Tools/offline/run.py Tools/offline/check.lua
+		fi
+	fi
 fi
-if [ -n "$python" ]; then
-	if [ -f Tools/check-toc.py ]; then "$python" -I Tools/check-toc.py || failed=1; fi
-	# (A kit test named like an older /cine debug command never runs.)
-	if [ -f Tools/kit-names.py ]; then "$python" -I Tools/kit-names.py || failed=1; fi
-	# (A local function called above its own line calls a nil global; luacheck
-	# misses it when the name is also a known global. known.lua:
-	# lua-local-before-defined.)
-	if [ -n "$luacheck" ] && [ -f Tools/errors/forwardlocal.py ]; then
-		"$python" -I Tools/errors/forwardlocal.py "$luacheck" || failed=1
-	fi
-	# (Known errors' don'ts: code doing what a traced error says never to do,
-	# Tools/errors/known.lua. Not a git checkout here, so it walks the files.)
-	if [ -f Tools/errors/errors.py ]; then
-		"$python" -I Tools/errors/errors.py selftest >/dev/null || { "$python" -I Tools/errors/errors.py selftest; failed=1; }
-		"$python" -I Tools/errors/errors.py check . || failed=1
-	fi
-	if command -v lua5.1 >/dev/null 2>&1; then
-		lua5.1 Tools/offline/check.lua || failed=1
-	else
-		"$python" -I Tools/offline/run.py Tools/offline/check.lua || failed=1
-	fi
-	# (A staged fix card, Tools/audits: its matrices on HEAD's code and on
-	# what's staged; a changed cell the card doesn't declare fails. Run from
-	# the repo for git, on the staged copy here.)
-	if [ -f Tools/audit.py ]; then
-		(cd "$root" && "$python" -I Tools/audit.py precommit "$tmp") || failed=1
-	fi
-else
-	echo "pre-commit: python not found, TOC and offline checks skipped"
+# (A staged fix card, Tools/audits: its matrices on HEAD's code and on
+# what's staged; a changed cell the card doesn't declare fails. Run from
+# the repo for git, on the staged copy here.)
+if [ -n "$python" ] && [ -f Tools/audit.py ]; then
+	check audit sh -c 'cd "$1" && "$2" -I Tools/audit.py precommit "$3"' _ "$root" "$python" "$tmp"
 fi
+
+for pid in $pids; do wait "$pid"; done
+for rc in "$logs"/*.rc; do
+	[ -f "$rc" ] || continue
+	out="${rc%.rc}.out"
+	# (errors.py selftest: quiet when it passes, as before.)
+	case "$out" in *-errorsselftest.out) [ "$(cat "$rc")" = 0 ] && continue ;; esac
+	cat "$out"
+	[ "$(cat "$rc")" = 0 ] || failed=1
+done
 
 if [ "$failed" != 0 ]; then
 	echo "pre-commit: checks failed, nothing committed. Fix the above and commit again."

@@ -26,6 +26,23 @@ Three modes, picked by the first word after /release:
 `nogame` anywhere after /release skips the in-game reminder (step 3)
 without asking.
 
+Three rules for the whole release (from timing past ones, 2026-11-30):
+- **Never wait silently.** Every time the release stops for the user (the
+  review, a NEW FAIL, code that landed, anything it can't decide), the
+  turn ends with AskUserQuestion (buttons), never a question in prose, and
+  a PushNotification (load it with ToolSearch) saying what it's waiting on:
+  "v2.1.39 is waiting on you: 2 flags to decide". v2.1.37 sat finished for
+  8.5 h because its stop was a line at the end of a long message.
+- **Log the timeline.** At each numbered step, in the same command as the
+  step's first one: `python -I Tools/release-log.py add vX.Y.Z "step N <what>"`
+  (a stop: `"step N waiting on you: <what>"`). Step 15's report ends with
+  `python -I Tools/release-log.py show vX.Y.Z`.
+- **Keep the conversation small**, so a release doesn't run out of context
+  (v2.1.37 and v2.1.38 both did, mid-release): long outputs go to a file in
+  the scratchpad and only what matters is read back (FAIL lines, summary
+  lines, a count); subagents report findings only (step 4); whats-new runs
+  once over the whole release (step 10), never again per commit.
+
 ## Phase 1: gather, check, review (no commits)
 
 1. **Where things stand.**
@@ -49,7 +66,9 @@ without asking.
    longest checks). It runs as many at a time as the PC has cores, longest
    first, and keeps the last tag's runs between runs (Tools/runcache.py), so
    the first run after a new tag is the slow one and a re-run after fixes
-   (step 9) is quicker. `CINE_NOCACHE=1` runs everything from scratch:
+   (step 9) is quicker. `CINE_NOCACHE=1` runs everything from scratch.
+   Its output goes to a file (`> <scratchpad>/prerelease.txt`); read back
+   only `grep -v "^PASS"` of it (the FAIL lines and the summary):
    `python -I Tools/prerelease.py < /dev/null`
    It runs luacheck, the Lua 5.1 compile of every file, check-toc, the full
    offline check, the settings sweep on the stand-in game (both clients,
@@ -75,8 +94,9 @@ without asking.
      Reading results: `python -I Tools/prerelease.py --game` shows each run's
      NEW FAIL lines (passed last time, fail now); `CinematicDB.prereleaseLog`
      in that client's `CinematicDev.lua` has the whole run (screenshots are
-     named there). A run from before the last code change in this release
-     doesn't count: say so and hand over the run again (the commands, each
+     named there). A run from before the last change to the code it checks
+     (player code, or its own Dev/Prerelease.lua and Dev/Sweep.lua; another
+     dev tool's change doesn't count) doesn't count: say so and hand over the run again (the commands, each
      in its own code block), without asking (USER RULE: we run the tests
      first); skip only when the words after /release say `nogame`. Each NEW FAIL is
      a finding; "still failing" lines are listed once, briefly.
@@ -173,7 +193,9 @@ without asking.
      they never turned on, a changed control or label, more CPU in fights;
    - report, no edits: each finding with file:line, what goes wrong (inputs ->
      what the player sees), severity (bug / risk / nit), the fix; each player
-     change with the commit that made it; "nothing" is a fine answer.
+     change with the commit that made it; "nothing" is a fine answer. Only
+     findings and player changes, one or two lines each, no summary of the
+     diff or what was read (the reports land in this conversation).
    Check each reported finding yourself (read the code) before it goes in
    the review: drop what doesn't hold. A fix the user picks goes through
    the /audit skill (a card, its own commit) when it changes behavior;
@@ -249,8 +271,11 @@ without asking.
    players (a once-only update or a gate), fix it, or leave it; then what to
    do with the release: fix the findings first (recommended when there are
    any), release as is, or stop. They may also reword subjects or drop
-   things. **End the turn there.** Never go on to phase 2 in the same turn
-   as the review.
+   things. Before asking, save the **review point**:
+   `git rev-parse HEAD > <scratchpad>/review-point`, and the list of
+   uncommitted files you reviewed (`git status --short > <scratchpad>/review-files`).
+   **End the turn there** (with the notification). Never go on to phase 2
+   in the same turn as the review.
 
 ## Phase 2: on the user's go-ahead
 
@@ -258,6 +283,19 @@ without asking.
    "Reading results"). A NEW FAIL: show it and ask (fix it first, release
    anyway, or stop) before anything else, and end the turn there.
    Then apply any fixes they agreed to and re-run step 3 on those files.
+
+9b. **What landed since the review** (other sessions keep working):
+   `git log --oneline $(cat <scratchpad>/review-point)..HEAD` and the
+   uncommitted files not in `review-files`. Nothing: carry on. Something:
+   never a restart and never a silent stop. Audit only that
+   (`python -I Tools/release-audit.py areas $(cat <scratchpad>/review-point) --out ...`
+   and `impact <review point>`, subagents as in step 4 for its parts) and
+   ask once, with buttons (the never-wait-silently rule): each commit or
+   file with its subject and any finding, choices "include it" (committed
+   ones are already on main: this is the only choice for them unless the
+   release stops), "leave it out" (uncommitted: not staged), "stop the
+   release". Run the prerelease again only when code that ships landed;
+   the in-game runs only when player code or their own files did.
 
 9a. **Profile snapshots**: once all code edits are done, run
     `python -I Tools/offline/run.py Tools/offline/check.lua --update < /dev/null`,
@@ -267,8 +305,10 @@ without asking.
     If another session edits code after this, run 9a again before
     committing. Never push a release while the full run fails.
 
-10. **What's new**: run the whats-new skill over the whole release; any New
-    features entry only with the user's yes (it goes in the matching commit).
+10. **What's new**: run the whats-new skill once, over the whole release;
+    any New features entry only with the user's yes (it goes in the
+    matching commit). This covers every commit in step 13: don't run it
+    again per commit.
 
 11. **Translations** (`full` only): write every missing key into each locale file, in that
     language, under a comment naming the source file (as the files do now);
@@ -292,7 +332,16 @@ without asking.
    never `--unidiff-zero` (see the partial-staging memory). Before each
    commit, check the staged copies:
    `git checkout-index -a --prefix=<scratchpad>/staged/` then luacompile the
-   staged `.lua` files, and read `git diff --cached --stat`. Commit messages
+   staged `.lua` files, and read `git diff --cached --stat`.
+   **Quick checks on every commit but the last** (the user's OK,
+   2026-11-30): prerelease just passed on this code, so the topic commits
+   before the last one run `CINE_QUICK_CHECKS=1 git commit ...` (the hook
+   then runs luacheck and the compile of that commit's files, and the
+   TOCs: ~5 s, where the full hook is ~45 s), and the last commit runs the
+   full hook on the whole release. A fix card staged in any commit still
+   gets its matrices (the hook runs them in both modes). If code changed
+   since the prerelease run (a fix in step 9, a landing in 9b) and step 3
+   wasn't re-run, every commit runs the full hook. Commit messages
    have no Co-Authored-By line (the addon page says it's AI developed). If something changed in the working tree
    since the review (another session still working), list it and ask whether
    it goes in.
@@ -319,7 +368,8 @@ without asking.
     doesn't go out this way.
 
 15. **Report**: the version, the commits (`git log --oneline <prev tag>..`),
-    and what's left uncommitted, if anything. If a commit answers a GitHub
+    what's left uncommitted, if anything, and the timeline
+    (`python -I Tools/release-log.py show vX.Y.Z`: work and waiting). If a commit answers a GitHub
     issue, offer a short draft reply for it and leave the issue open.
 
 ## Quick release (`/release quick`)

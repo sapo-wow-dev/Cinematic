@@ -438,10 +438,28 @@ def judge_upgrade(ok, output):
     return ok, detail
 
 
+# The dev copy's files the in-game /cine prerelease runs on: a change to another dev-only file doesn't make
+# its run stale.
+PRERELEASE_DEV = {"Dev/Prerelease.lua", "Dev/Sweep.lua"}
+
+
+def toc_files(toc):
+    with open(os.path.join(ROOT, toc), encoding="utf-8", errors="replace") as f:
+        return {l.strip().replace("\\", "/") for l in f if l.strip() and not l.startswith("#")}
+
+
+def dev_only_files():
+    """Files only the dev copy loads (CinematicDev.toc, not Cinematic.toc), but for the in-game run's own: a
+    change to one (a dev tool) doesn't make the in-game runs stale. Before 2026-11-30 any change did, and
+    other sessions' dev-tool commits (108 of the commits in 10 days) kept asking for another ~8 min run."""
+    return sorted(toc_files("CinematicDev.toc") - toc_files("Cinematic.toc") - PRERELEASE_DEV)
+
+
 def last_code_change():
-    """When the addon's code last changed: its last commit, or a file changed since (not Tools/, docs/ or
-    .claude/: they don't run in the game). As "YYYY-MM-DD HH:MM", the in-game runs' own clock."""
-    outside = ["--", ".", ":!Tools", ":!docs", ":!.claude", ":!*.md"]
+    """When the code the in-game runs check last changed: its last commit, or a file changed since (not
+    Tools/, docs/ or .claude/: they don't run in the game; not a dev-only file but the in-game run's own). As
+    "YYYY-MM-DD HH:MM", the in-game runs' own clock."""
+    outside = ["--", ".", ":!Tools", ":!docs", ":!.claude", ":!*.md"] + [":!" + f for f in dev_only_files()]
     stamp = subprocess.run(["git", "log", "-1", "--format=%cd", "--date=format-local:%Y-%m-%d %H:%M"] + outside,
                            cwd=ROOT, capture_output=True, text=True).stdout.strip()
     changed = subprocess.run(["git", "diff", "HEAD", "--name-only"] + outside, cwd=ROOT, capture_output=True,
@@ -552,6 +570,12 @@ def selftest():
     finally:
         shutil.rmtree(runcache.DIR, ignore_errors=True)
         runcache.DIR = real_dir
+    dev = set(dev_only_files())
+    good = ("Dev/DotNameTest.lua" in dev and "Dev/Prerelease.lua" not in dev and "Dev/Sweep.lua" not in dev
+            and "Frames.lua" not in dev and not any(f.endswith(".toc") for f in dev))
+    failed += 0 if good else 1
+    print("%s in-game runs: a dev tool's change doesn't make them stale; player code and the run's own do" % (
+        "PASS" if good else "FAIL"))
     found = {script for _, script, *_ in found_tests()}
     good = "Tools/offline/followhud.lua" in found and not any("matrix" in s for s in found)
     failed += 0 if good else 1
@@ -667,6 +691,8 @@ def main():
                         judge_upgrade))
         jobs.append(Job("release audit's own checks (Tools/release-audit.py selftest)",
                         [PY, "-I", "Tools/release-audit.py", "selftest"], judge_test))
+        jobs.append(Job("release log's own checks (Tools/release-log.py selftest)",
+                        [PY, "-I", "Tools/release-log.py", "selftest"], judge_test))
         jobs.append(Job("player impact scan (labels, pages, commands, keys, CVars, hooks, load)",
                         [PY, "-I", "Tools/release-audit.py", "impact"], judge_impact))
         jobs.append(Job("other addons vs our support", [PY, "-I", "Tools/addon-check.py"], judge_addons))

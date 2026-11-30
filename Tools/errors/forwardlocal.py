@@ -10,7 +10,10 @@ luacheck with no whitelist and flags every global read whose name gets a
 A use that means the real global gets `-- dont-ok: lua-local-before-defined`
 on its line. Exit 1 on any hit.
 
-Usage: python -I Tools/errors/forwardlocal.py [luacheck path]
+Usage: python -I Tools/errors/forwardlocal.py [luacheck path] [file.lua ...]
+With files (the pre-commit hook passes the staged changed ones), only those:
+a hit is within one file, so the others can't have a new one (~1 s, where
+every file took ~32 s).
 """
 import os
 import re
@@ -24,9 +27,12 @@ LINE = re.compile(r"^(.+?):(\d+):\d+: \(W11[1-3]\).*?'([^']+)'\s*$")
 
 def main():
     luacheck = sys.argv[1] if len(sys.argv) > 1 else "luacheck"
+    only = [f for f in sys.argv[2:] if f.endswith(".lua") and os.path.exists(os.path.join(ROOT, f))]
+    if len(sys.argv) > 2 and not only:
+        return 0  # (files given, none of them Lua: nothing to check)
     out = subprocess.run(
-        [luacheck, ".", "--no-config", "--std", "lua51", "--codes", "--formatter", "plain",
-         "--exclude-files", "Release/*", ".claude/*", "Libs/*"],
+        [luacheck] + (only or ["."]) + ["--no-config", "--std", "lua51", "--codes", "--formatter", "plain",
+                                        "--exclude-files", "Release/*", ".claude/*", "Libs/*"],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     files, hits = {}, []
     for line in out.splitlines():
