@@ -164,7 +164,10 @@ local function KitBox(head, sub, r, g, b)
 		m.key = key
 		local grey = r and g and b and math.abs(r - g) < 0.05 and math.abs(g - b) < 0.05
 		local quiet = all:find("hands off", 1, true) or all:find("just wait", 1, true) or all:find("wait...", 1, true)
-		run:Prompt(head, sub, nil, nil, (grey or quiet) and true or nil)
+		-- ("TARGET THE ENEMY now, then hands off" is your turn: the kit's own
+		-- read of the box's words, head and line both.)
+		local asks = ns.TestKit.AsksFirst and ns.TestKit.AsksFirst(head .. " " .. (sub or ""))
+		run:Prompt(head, sub, nil, nil, (grey or quiet) and not asks and true or nil)
 	else
 		box.sub:SetText(sub or "")
 		if box.Fit then box:Fit() end

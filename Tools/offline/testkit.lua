@@ -431,6 +431,13 @@ local function RunClient(client)
 			modes.wait = r.mode
 			r:WaitFor("Hit a mob once", { check = function() return true end })
 			modes.ask = r.mode
+			-- (An ask, then hands off: your turn till it's done, 2026-11-30.)
+			r:WaitFor("TARGET a friendly PLAYER in a crowd. Then HANDS OFF.", { check = function() return true end })
+			modes.thenOff = r.mode
+			r:WaitFor("Hands off: checking.", { handsOff = true, check = function() return true end })
+			modes.checking = r.mode
+			r:Prompt("Got it: TARGET it again, then hands off", nil, 1, nil, true)
+			modes.flagged = r.mode
 		end },
 		{ key = "three", run = function(r) modes.three = r.mode end },
 	} })
@@ -446,6 +453,15 @@ local function RunClient(client)
 		modes.one == "off" and modes.wait == "off" and modes.ask == "you" and modes.three == "off",
 		("%s %s %s %s"):format(tostring(modes.one), tostring(modes.wait), tostring(modes.ask), tostring(modes.three)))
 	Check("logged as hands off / asked", Has(slog, "hands off: Waiting for the game") ~= nil and Has(slog, "asked: Hit a mob once") ~= nil)
+	Check("words that ask first are your turn, \"then HANDS OFF\" or handsOff = true; plain hands off words aren't",
+		modes.thenOff == "you" and modes.flagged == "you" and modes.checking == "off",
+		("%s %s %s"):format(tostring(modes.thenOff), tostring(modes.flagged), tostring(modes.checking)))
+	local asks = ns.TestKit.AsksFirst
+	Check("ask words: whole capital words only",
+		asks("CLEAR your target (Escape). Then HANDS OFF") and asks("TAB to the enemy, then hands off")
+		and not asks("CineMode ON, the test turns the camera FAST. Hands off.")
+		and not asks("Friendly NAMEPLATES OFF for this step. Don't move: hands off.")
+		and not asks("Turning FAST. Hands off.") and not asks("the TARGETS fade"))
 	ns.DevErrorEntries = nil
 end
 

@@ -396,7 +396,8 @@ ns.TestKit.Define({
 			local blocked0 = Blocked()
 			r:WaitFor("In the fight press Escape, then click Options. The test waits.", { check = PanelShown })
 			local inFight = InCombatLockdown()
-			r:Prompt("Got it: hands off, keep fighting a moment.", nil, 3, nil, true)
+			-- (Keep fighting is something you do: your turn, not hands off.)
+			r:Prompt("Got it: keep fighting a moment, no clicks.", nil, 3)
 			r:Sleep(3)
 			r:Shot("7")
 			local new = Blocked() - blocked0

@@ -7,6 +7,7 @@ and the setup on its own; the game adds up the steps a run picks.
 
 An ask: r:WaitFor / r:Prompt / r:Click with words, a step's say = "...", an Edit Mode or Target yourself button.
 Not an ask (hands off): a wait or prompt with handsOff = true, or whose words say "hands off"; a wait with no words.
+Words that ask first ("TARGET a player. Then HANDS OFF", an ask word in capitals) are an ask either way.
 A Reload button is counted apart (reloads).
 
     python -I Tools/testscan.py [test ...]     prints each test's steps and what they ask
@@ -31,6 +32,21 @@ DEFINE = re.compile(r"TestKit\.Define\s*\(")
 NAME = re.compile(r'\bname\s*=\s*"([^"]+)"')
 NEEDS = re.compile(r'\bneeds\s*=\s*"((?:[^"\\]|\\.)*)"')
 KEY = re.compile(r'\bkey\s*=\s*"([^"]+)"')
+# (Dev/TestKit.lua's Kit.AsksFirst, the same words: "TARGET a player. Then HANDS OFF" asks first, so it's an ask
+# whatever handsOff says; the user, 2026-11-30: "its not really hands off".)
+ASK_WORDS = re.compile(r"(?<![\w-])(TARGET|CLEAR|CLICK|LEFT-CLICK|RIGHT-CLICK|PRESS|TAB|SHIFT|CAST|WALK|JUMP|MOUNT|"
+                       r"TYPE|EQUIP|OPEN|CLOSE|START|STOP|MOVE|ATTACK|SELECT|TURN|STRAFE)(?![\w-])")
+
+
+def asks_first(words):
+    """True when the words ask you to do something, hands off or not."""
+    lower = (words or "").lower()
+    return "then hands off" in lower or "hands off after" in lower or bool(ASK_WORDS.search(words or ""))
+
+
+def says_hands_off(words):
+    """Words that make a box hands off: they say so and ask nothing first."""
+    return bool(words) and "hands off" in words.lower() and not asks_first(words)
 
 
 def unlua(text):
@@ -143,7 +159,7 @@ def asks_in(text, masked, a, b):
         words = first_string(text, masked, m.end())
         if words is None and m.group(1) != "Click":
             continue  # (a wait with no words: nothing on the box)
-        if HANDS_OFF.search(args) or (words and "hands off" in words.lower()):
+        if (HANDS_OFF.search(args) and not asks_first(words)) or says_hands_off(words):
             continue
         if re.search(r'kind\s*=\s*"reload"', args):
             continue  # (a Reload box: counted as a reload, below, not twice)
@@ -153,7 +169,7 @@ def asks_in(text, masked, a, b):
     for m in SAY.finditer(masked, a, b):
         words = first_string(text, masked, m.end())
         # (The step's own handsOff = true, anywhere in the step's table.)
-        if words is None or (words and "hands off" in words.lower()):
+        if words is None or says_hands_off(words):
             continue
         asks += 1
         first = first or words or ""
@@ -284,7 +300,7 @@ def scan_file(path, root=ROOT):
                 say = SAY.search(masked, a, b)
                 if say and re.search(r"\bhandsOff\s*=\s*true\b", Level(masked, a, b)):
                     words = first_string(text, masked, say.end())
-                    if words is not None and "hands off" not in (words or "").lower():
+                    if words is not None and "hands off" not in (words or "").lower() and not asks_first(words):
                         asks = max(0, asks - 1)
                         first = "" if first == words else first
                 info["steps"].append({"key": key.group(1) if key else "?", "asks": asks, "reloads": reloads,

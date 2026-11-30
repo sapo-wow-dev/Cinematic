@@ -497,6 +497,8 @@ def _selftest(fails, sweep):
                     '  r:WaitFor("The test does it: hands off", { check = f }) end } end\n'
                     'steps[#steps + 1] = { key = "hit", say = "Hit a mob \\"once\\" -- not a comment", run = function(r) end }\n'
                     'steps[#steps + 1] = { key = "auto", say = "Watch it fade", handsOff = true, seconds = 5, run = function(r) end }\n'
+                    'steps[#steps + 1] = { key = "then", run = function(r)\n'
+                    '  r:WaitFor("TARGET a friendly PLAYER. Then HANDS OFF.", { handsOff = true, check = f }) end }\n'
                     'ns.TestKit.Define({ name = "mixedtest", key = "mixedTest", setup = function(r)\n'
                     '  r:Prompt("Stand still") end, steps = steps })\n')
         cat = scan(tmp)
@@ -507,9 +509,9 @@ def _selftest(fails, sweep):
         check("scan: a wait on the game only is hands off", quiet.get("asks") == 0 and quiet.get("reloads") == 0, quiet)
         steps = mixed.get("steps") or []
         check("scan: steps from a built list, in order, by key",
-              [s["key"] for s in steps] == ["look", "row", "hit", "auto"], steps)
-        check("scan: handsOff = true and \"hands off\" words aren't asks; a say is",
-              [s["asks"] for s in steps] == [0, 0, 1, 0] and steps[2]["first"] == 'Hit a mob "once" -- not a comment',
+              [s["key"] for s in steps] == ["look", "row", "hit", "auto", "then"], steps)
+        check("scan: handsOff = true and \"hands off\" words aren't asks; a say is; \"TARGET ... Then HANDS OFF\" is",
+              [s["asks"] for s in steps] == [0, 0, 1, 0, 1] and steps[2]["first"] == 'Hit a mob "once" -- not a comment',
               steps)
         check("scan: the setup on its own", mixed.get("setup") == (1, 0, "Stand still"), mixed.get("setup"))
         path = os.path.join(tmp, "TestQueueList.lua")

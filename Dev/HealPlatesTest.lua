@@ -213,7 +213,8 @@ local function Ready(r, ask, ready)
 	while true do
 		local function Now() return not InCombatLockdown() and ready() end
 		if not Now() then r:WaitFor(ask, { check = Now }) end
-		r:Prompt(ask, "Hands off: checking.", SETTLE, nil, true)
+		-- (Done: the ask's words, "TARGET ...", would make it your turn again.)
+		r:Prompt("Hands off: checking.", "Keep it as it is.", SETTLE, nil, true)
 		r:Sleep(SETTLE)
 		if Now() then return end
 		r:Log("undone before it settled: waiting again")

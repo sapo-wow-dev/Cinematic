@@ -891,12 +891,31 @@ function Run:Buttons(extra)
 	return labels
 end
 
+-- Words that ask you to do something first: "TARGET a player. Then HANDS
+-- OFF" is your turn till it's done, not hands off (the user, 2026-11-30:
+-- "handsoff but also target a player. its not really hands off"). A
+-- "then hands off" / "hands off after", or an ask word in capitals.
+local ASK_WORDS = { "TARGET", "CLEAR", "CLICK", "LEFT%-CLICK", "RIGHT%-CLICK", "PRESS", "TAB", "SHIFT", "CAST",
+	"WALK", "JUMP", "MOUNT", "TYPE", "EQUIP", "OPEN", "CLOSE", "START", "STOP", "MOVE", "ATTACK", "SELECT", "TURN",
+	"STRAFE" }
+function Kit.AsksFirst(text)
+	text = tostring(text or "")
+	local lower = text:lower()
+	if lower:find("then hands off", 1, true) or lower:find("hands off after", 1, true) then return true end
+	local plain = " " .. text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " "
+	for _, word in ipairs(ASK_WORDS) do
+		if plain:find("[^%w%-]" .. word .. "[^%w%-]") then return true end
+	end
+	return false
+end
+
 -- handsOff: the box only says what the test does (a wait on the game, a
--- timed watch); words saying "hands off" count too. Else it's your turn.
+-- timed watch); words saying "hands off" count too. Else it's your turn,
+-- and always when the words ask you to do something (Kit.AsksFirst).
 function Run:Prompt(text, sub, seconds, buttons, handsOff)
 	if seconds then self.expectEnd = GetTime() + seconds else self.expectEnd = nil end
 	text = tostring(text)
-	local mode = (handsOff or text:lower():find("hands off", 1, true)) and "off" or "you"
+	local mode = (handsOff or text:lower():find("hands off", 1, true)) and not Kit.AsksFirst(text) and "off" or "you"
 	SetMode(self, mode)
 	if mode == "you" then
 		-- (A sound, so it's not missed (the side-by-side run 10 waited 2.5
