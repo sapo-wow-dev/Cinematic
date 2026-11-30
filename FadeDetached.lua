@@ -176,37 +176,50 @@ function Detached(region)
 		and not (ns.IsManagedFrame and ns.IsManagedFrame(region))
 end
 
-local function Walk(frame, depth, list, count)
+-- (Each frame's regions and children gone over as the game hands them back,
+-- not copied into a table: two a frame, ~36 KB a walk, /perf 2026-11-30.)
+local Walk
+local function WalkRegions(list, count, ...)
+	for i = 1, select("#", ...) do
+		local region = select(i, ...)
+		count[1] = count[1] + 1
+		if Detached(region) then list[#list + 1] = region end
+	end
+end
+local function WalkChildren(depth, list, count, ...)
+	for i = 1, select("#", ...) do
+		local child = select(i, ...)
+		count[1] = count[1] + 1
+		if Detached(child) then list[#list + 1] = child end
+		if Reachable(child) then Walk(child, depth + 1, list, count) end
+	end
+end
+function Walk(frame, depth, list, count)
 	if depth > MAX_DEPTH or count[1] > MAX_NODES then return end
-	if frame.GetRegions then
-		for _, region in ipairs({ frame:GetRegions() }) do
-			count[1] = count[1] + 1
-			if Detached(region) then list[#list + 1] = region end
-		end
-	end
-	if frame.GetChildren then
-		for _, child in ipairs({ frame:GetChildren() }) do
-			count[1] = count[1] + 1
-			if Detached(child) then list[#list + 1] = child end
-			if Reachable(child) then Walk(child, depth + 1, list, count) end
-		end
-	end
+	if frame.GetRegions then WalkRegions(list, count, frame:GetRegions()) end
+	if frame.GetChildren then WalkChildren(depth, list, count, frame:GetChildren()) end
 end
 
 -- The walks waiting, done a budget's worth a frame (now, then each frame).
 local queue, spentFrame, spent = {}, nil, 0
 local walker
+-- (Reused: the node count, the seen set, and each root's last-but-one list.)
+local walkCount, walkSeen = { 0 }, {}
 local function WalkRoot(root)
 	local info = roots[root]
 	if not (info and info.down and Usable(root)) then return end
-	local list = {}
-	Walk(root, 1, list, { 0 })
-	local seen = {}
-	for _, region in ipairs(list) do seen[region] = true end
+	local list = info.spare or {}
+	info.spare = nil
+	wipe(list)
+	walkCount[1] = 0
+	Walk(root, 1, list, walkCount)
+	wipe(walkSeen)
+	for _, region in ipairs(list) do walkSeen[region] = true end
 	for _, region in ipairs(info.list) do
-		if taken[region] and not seen[region] then list[#list + 1] = region end
+		if taken[region] and not walkSeen[region] then list[#list + 1] = region end
 	end
-	info.list = list
+	wipe(walkSeen)
+	info.spare, info.list = info.list, list
 	for _, region in ipairs(list) do Take(region, root) end
 end
 function Drain()
