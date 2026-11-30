@@ -330,6 +330,11 @@ of frames, 1% then); Drain ring watcher 0.51 ms and 4.1 KB a look; Personal mana
 
 ## Ruled out
 
+- Skipping the detached parts walk for roots walked before and unchanged (fix 22's
+  other half): a part that ignores its parent's alpha by its XML template, made under
+  a root after its last walk, has no SetIgnoreParentAlpha call to mark the root and
+  would stay up while it's faded. The user, 2026-11-30: "No, keep walking".
+
 - GetCombatShownFrames' per-row ticks as its cost (fix 6, 2026-11-22 14:11).
 
 - Minimap sweep garbage (~410 B a point): the game's tooltip tables; only
