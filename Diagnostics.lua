@@ -89,14 +89,20 @@ function ns.Log(category, text)
 		return
 	end
 	log[#log + 1] = line
-	-- Trim in batches rather than shifting the whole list every line.
+	-- Trim in batches rather than shifting the whole list every line; in
+	-- place: a new table each batch was ~5 KB of garbage a line averaged out
+	-- with verbose logging (5000 lines), charged to whatever logged it (the
+	-- dev copy's recordings, 2026-11-30).
 	local max = ns.Verbose() and VERBOSE_LOG_MAX or LOG_MAX
-	if #log > max + 50 then
-		local kept = {}
-		for i = #log - max + 1, #log do
-			kept[#kept + 1] = log[i]
+	local n = #log
+	if n > max + 50 then
+		local drop = n - max
+		for i = 1, max do
+			log[i] = log[i + drop]
 		end
-		ns.db.log = kept
+		for i = n, max + 1, -1 do
+			log[i] = nil
+		end
 	end
 end
 
