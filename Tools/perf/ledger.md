@@ -335,6 +335,14 @@ a look); Enemies in yd fade 11.4 -> 4.8 KB/s; Detached parts walk 35.8 -> 0.19 K
 timed 0.102 ms a frame. "Settings page made ahead" 0 at 115 s: the page builds were done.
 Since then /cine profiler makes any pages still waiting before it records (ProfilerPage.lua).
 
+2026-11-30 14:19 Forever, normal, fights 77%, 77 fps (8 s after /reload; the profiler made
+11 pages first): frames pass 7.8 a second, 1.84 ms a pass. Why it ran (a second): a frame still
+fading 5.2, its timer 1.3, modifier key 0.6, wakes 0.6. Held by (entries a second): totems 10.0,
+bars 6.2, cooldowns 3.6, target 3.1, player 2.8, prd 1.8. A fading frame forces a full pass
+every 1/8 s in a fight (Core pass.fightWait), every frame when one can't fade alone (unit
+frames, prd, the art stand-in, the quest tracker). Lead: a totem frame that never settles
+would hold full passes all fight; counts by frame and "stuck" added for the next run.
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's

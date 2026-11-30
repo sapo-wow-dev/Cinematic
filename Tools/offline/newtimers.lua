@@ -130,8 +130,9 @@ Check(Read("FadeDetached.lua"):find("if ns.profiling then\n\t\ttimedHooks.ignore
 -- recording (/perf 2026-11-30: why ~6 passes a second in fights).
 Check(Read("Core.lua"):find('if ns.profiling then ns.ProfileCount("frames pass ran: " .. why) end', 1, true) ~= nil,
 	"frames pass: why it ran, counted while recording")
-Check(Read("Frames.lua"):find('if ns.profiling then ns.ProfileCount("frames pass held by: " .. tostring(entry.group)) end',
-	1, true) ~= nil, "frames pass: the groups holding it, counted while recording")
+Check(Read("Frames.lua"):find('ns.ProfileCount("frames pass held by: " .. who)', 1, true) ~= nil
+	and Read("Frames.lua"):find('ns.ProfileCount("frames pass held, stuck: " .. who)', 1, true) ~= nil,
+	"frames pass: the frames holding it, and the stuck ones, counted while recording")
 -- Not recording: a wrapper passes the call and its values through, nothing recorded.
 local calls = 0
 local wrapped = ns.Profiled("(not recording check)", function(a, b) calls = calls + 1 return b, a end)

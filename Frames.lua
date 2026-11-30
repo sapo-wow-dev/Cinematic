@@ -14530,9 +14530,16 @@ function ns.UpdateFrames(cinematic, elapsed)
 				or entry.frame == _G.ObjectiveTrackerFrame or ns.chatLinkBackdrop[entry.frame] then
 				tickTables.fadeOnly = false
 			end
-			-- (A CPU recording: which frames' groups keep the pass from settling,
-			-- "frames pass held by: <group>", /perf 2026-11-30.)
-			if ns.profiling then ns.ProfileCount("frames pass held by: " .. tostring(entry.group)) end
+			-- (A CPU recording: which frames keep the pass from settling, "frames
+			-- pass held by: <group>: <frame>", and which of them didn't move
+			-- since the last pass, "... stuck: ...": stuck, never at its target,
+			-- it keeps the pass full every 1/8 s a whole fight. /perf 2026-11-30.)
+			if ns.profiling then
+				local who = tostring(entry.group) .. ": " .. tostring(entry.name)
+				ns.ProfileCount("frames pass held by: " .. who)
+				if entry.passAlpha == entry.alpha then ns.ProfileCount("frames pass held, stuck: " .. who) end
+				entry.passAlpha = entry.alpha
+			end
 			-- (/cine debug framepass: which frames keep the pass from settling.)
 			if clock and ns.framePassTimes then
 				local name = ("%s (%s)"):format(tostring(entry.name or entry.group), tostring(entry.group))
