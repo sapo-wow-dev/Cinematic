@@ -129,6 +129,7 @@ read_globals = {
 	"wipe",
 	"GetBindingAction",
 	"GetBindingKey",
+	"GetCurrentKeyBoardFocus",
 	"GetBonusBarOffset", "GetMacroSpell", "FindBaseSpellByID",
 	"GetBindingText",
 	"GetBuildInfo",
