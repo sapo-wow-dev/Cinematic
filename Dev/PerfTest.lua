@@ -14,6 +14,8 @@
 --                 quest walk, ns.QuestFocusTick, x 60 once settled
 --   8 questlive   that focus held 10 s with the profiler on: whether the game
 --                 puts the tracker's alphas back itself (the walk's probe)
+--   9 shoulderfollow  the Shoulder Cam's Frames follow you loop, x 60 (with
+--                 Shoulder Cam and Frames follow you on; its garbage per call)
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -274,6 +276,16 @@ ns.TestKit.Define({
 				r:Log(("ANSWER: the game put %.0f parts' alpha back in 10 s (%.0f walks): walk on its redraws too")
 					:format(changed, walks))
 			end
+		end },
+		-- (2026-11-30: ~7 KB a frame of garbage, its point reads: 273-692 KB/s.)
+		{ key = "shoulderfollow", title = "Shoulder Cam: Frames follow you", seconds = 3, run = function(r)
+			local follower = ns.shoulderFollower
+			local run = follower and follower:GetScript("OnUpdate")
+			if not run then return r:Skip("the follower is missing") end
+			if not (ns.Setting("shoulderCam") and ns.GetDB().shoulderCamFrames) then
+				return r:Skip("Shoulder Cam or its Frames follow you is off")
+			end
+			Bench(r, "shoulderfollow", "Shoulder Cam follower (Frames follow you)", function() run(follower, 1 / 60) end)
 		end },
 	},
 })

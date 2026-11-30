@@ -1,0 +1,173 @@
+-- The Shoulder Cam's "Frames follow you" loop, every state (the audit kit's
+-- matrix, Tools/offline/matrix.lua; fix card Tools/audits/2026-11-30-shoulder-follow-garbage.md):
+--   python -I Tools/offline/run.py Tools/offline/shoulderfollowmatrix.lua [forever|retail] < /dev/null
+--   python -I Tools/audit.py diff Tools/offline/shoulderfollowmatrix.lua --base <ref>
+-- The addon loaded offline; the follower's own function taken as it's given
+-- to ns.Profiled ("Shoulder Cam follower"), run as its OnUpdate would be.
+-- Stand-in frames with real anchor points under the followed names: the cast
+-- bar, the PRD (lined up under it), the swing timers (the off hand chained
+-- under the main hand) and the Cooldown Manager's essential row. The game
+-- leaves them still, or moves the essential row every frame (moving); the
+-- camera is behind you or over your shoulder (1.5 yards); the frames' height 0
+-- or 20 (lifted while over); then nothing changes, the swing timers are
+-- unpicked, or Frames follow you is turned off (60 ticks more).
+-- Each cell: every frame's first point at the end (where the player sees
+-- it), and the garbage the loop made over 1000 ticks, settled (2026-11-30:
+-- ~7 KB a tick in game, its point reads).
+-- luacheck: push ignore 111 112 113 121 122 142 143
+local client = arg and arg[1] or "forever"
+package.path = "Tools/offline/?.lua;" .. package.path
+local wow = dofile("Tools/offline/wow.lua")
+wow.Install(client)
+local cvars = { test_cameraOverShoulder = "0", cameraFov = "90" }
+GetCVar = function(name) return cvars[name] or "0" end
+GetCameraZoom = function() return 8 end
+UnitIsUnit = function() return false end
+rawset(UIParent, "GetWidth", function() return 1920 end)
+rawset(UIParent, "GetHeight", function() return 1080 end)
+rawset(WorldFrame, "GetWidth", function() return 1920 end)
+rawset(WorldFrame, "GetHeight", function() return 1080 end)
+local follow
+local ns = setmetatable({}, { __newindex = function(t, k, v)
+	if k == "Profiled" then
+		rawset(t, k, function(name, fn)
+			if name == "Shoulder Cam follower" then follow = fn end
+			return v(name, fn)
+		end)
+	else
+		rawset(t, k, v)
+	end
+end })
+for line in io.lines("Cinematic.toc") do
+	line = line:gsub("\r", "")
+	if line ~= "" and not line:find("^#") then
+		local chunk = loadfile((line:gsub("\\", "/")))
+		if chunk then pcall(chunk, "Cinematic", ns) end
+	end
+end
+wow.Fire("ADDON_LOADED", "Cinematic")
+wow.Fire("PLAYER_LOGIN")
+-- luacheck: pop
+assert(follow, "no Shoulder Cam follower given to ns.Profiled")
+ns.ShoulderCamUnlocked = function() return true end
+ns.FeatureYieldedTo = function() return false end
+-- (Shoulder Cam on, as for a player with it ticked; Edit Mode closed.)
+local Setting = ns.Setting
+ns.Setting = function(key, ...) if key == "shoulderCam" then return true end return Setting(key, ...) end
+rawset(_G, "EditModeManagerFrame", { IsEditModeActive = function() return false end })
+-- (The followed names no frame has here are absent, as in game: the
+-- stand-in's stub for an unknown global is a new table each time.)
+for _, name in ipairs({ "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame",
+	"PersonalResourceDisplayFrame", "CinematicPersonalResource", "SwingTimerMainHandFrame", "SwingTimerOffHandFrame",
+	"SwingTimerRangedFrame", "CinematicRangeHint", "EssentialCooldownViewer", "UtilityCooldownViewer",
+	"BuffIconCooldownViewer", "BuffBarCooldownViewer", "SpellActivationOverlayFrame", "LossOfControlFrame" }) do
+	if rawget(_G, name) == nil then rawset(_G, name, false) end
+end
+
+-- A stand-in frame: its points kept in tables it reuses (its own garbage none).
+local function Fake(name)
+	local f = { name = name, n = 0, pts = {} }
+	function f.GetName(self) return self.name end
+	function f.GetNumPoints(self) return self.n end
+	function f.GetPoint(self, i)
+		local p = i <= self.n and self.pts[i]
+		if p then return p[1], p[2], p[3], p[4], p[5] end
+	end
+	function f.ClearAllPoints(self) self.n = 0 end
+	function f.SetPoint(self, point, to, toPoint, x, y)
+		self.n = self.n + 1
+		local p = self.pts[self.n]
+		if not p then p = {} self.pts[self.n] = p end
+		p[1], p[2], p[3], p[4], p[5] = point, to, toPoint, x or 0, y or 0
+	end
+	function f.IsProtected() return false end
+	function f.GetEffectiveScale() return 1 end
+	function f.GetCenter(self)
+		local p = self.pts[1]
+		local base = (p and p[2] and p[2] ~= UIParent and p[2].GetCenter) and p[2]:GetCenter() or 960
+		return base + (p and p[4] or 0), 500
+	end
+	_G[name] = f
+	return f
+end
+
+local function Cell(c)
+	local db = ns.db
+	db.shoulderCam, db.shoulderCamFrames = true, true
+	db.shoulderCamFramesStrength, db.shoulderCamFramesHeight = 1, c.height
+	db.shoulderCamFollowSwing = true
+	cvars.test_cameraOverShoulder = c.camera == "over" and "1.5" or "0"
+	local cast, prd = Fake("PlayerCastingBarFrame"), Fake("PersonalResourceDisplayFrame")
+	local main, off = Fake("SwingTimerMainHandFrame"), Fake("SwingTimerOffHandFrame")
+	local row = Fake("EssentialCooldownViewer")
+	cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
+	prd:SetPoint("CENTER", UIParent, "CENTER", -410, -250)
+	main:SetPoint("CENTER", UIParent, "CENTER", 0, -300)
+	off:SetPoint("TOP", main, "BOTTOM", 0, -4)
+	row:SetPoint("CENTER", UIParent, "CENTER", 0, -350)
+	local self = { Hide = function() end }
+	local function Tick(i)
+		-- (The game puts the row back on its own place every frame: moving.)
+		if c.game == "moving" then
+			row:ClearAllPoints()
+			row:SetPoint("CENTER", UIParent, "CENTER", i % 2 == 0 and 0 or 2, -350)
+		end
+		follow(self, 1 / 60)
+	end
+	for i = 1, 200 do Tick(i) end
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local before = collectgarbage("count")
+	for i = 201, 1200 do Tick(i) end
+	local kb = collectgarbage("count") - before
+	collectgarbage("restart")
+	-- (Then: the swing timers no longer picked, or Frames follow you off:
+	-- each back on its own place.)
+	if c["then"] == "swing off" then db.shoulderCamFollowSwing = false end
+	if c["then"] == "all off" then db.shoulderCamFrames = false end
+	for i = 1201, 1260 do Tick(i) end
+	local out = {}
+	for _, f in ipairs({ cast, prd, main, off, row }) do
+		local p, to = f.pts[1], f.pts[1] and f.pts[1][2]
+		out[#out + 1] = ("%s %s %s %.0f %.0f"):format(f.name:gsub("Frame$", ""):gsub("CooldownViewer", "Row"),
+			p and p[1] or "-", to == UIParent and "UI" or (to and to.name or "-"), p and p[4] or 0, p and p[5] or 0)
+	end
+	return ("%s; garbage %s"):format(table.concat(out, ", "),
+		kb < 1 and "none" or ("%.0f KB per 1000 ticks"):format(kb))
+end
+
+local Matrix = dofile("Tools/offline/matrix.lua")
+Matrix.Run({
+	name = "shoulder-follow",
+	fixed = { client = client },
+	dims = { { "game", { "still", "moving" } }, { "camera", { "behind", "over" } }, { "height", { 0, 20 } },
+		{ "then", { "none", "swing off", "all off" } } },
+	cell = Cell,
+	-- (Every frame where the code before 2026-11-30 put it; no garbage.)
+	pins = {
+		{ "game=still camera=behind height=0 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=still camera=behind height=0 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=still camera=behind height=0 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=still camera=behind height=20 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=still camera=behind height=20 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=still camera=behind height=20 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=still camera=over height=0 then=none", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -180 -250, SwingTimerMainHand CENTER UI -180 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
+		{ "game=still camera=over height=0 then=swing off", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -180 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
+		{ "game=still camera=over height=0 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=still camera=over height=20 then=none", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -180 -230, SwingTimerMainHand CENTER UI -180 -280, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
+		{ "game=still camera=over height=20 then=swing off", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -180 -230, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
+		{ "game=still camera=over height=20 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=behind height=0 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=behind height=0 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=behind height=0 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=behind height=20 then=none", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=behind height=20 then=swing off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI 0 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=behind height=20 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=over height=0 then=none", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -180 -250, SwingTimerMainHand CENTER UI -180 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
+		{ "game=moving camera=over height=0 then=swing off", "PlayerCastingBar CENTER UI -180 -200, PersonalResourceDisplay CENTER UI -180 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -350; garbage none" },
+		{ "game=moving camera=over height=0 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+		{ "game=moving camera=over height=20 then=none", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -180 -230, SwingTimerMainHand CENTER UI -180 -280, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
+		{ "game=moving camera=over height=20 then=swing off", "PlayerCastingBar CENTER UI -180 -180, PersonalResourceDisplay CENTER UI -180 -230, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI -180 -330; garbage none" },
+		{ "game=moving camera=over height=20 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
+	},
+})

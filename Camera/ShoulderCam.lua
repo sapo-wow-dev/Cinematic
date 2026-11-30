@@ -3429,17 +3429,38 @@ local function EditModeOpen()
 end
 
 -- A frame's points, or nil if any can't be read plainly (secret, restricted).
-local function ReadPoints(frame)
+-- Whether ReadPoints would give its points (each one readable), without
+-- making a table: Mover asks it every frame. (It was ReadPoints itself,
+-- thrown away: most of the follower's ~7 KB a frame of garbage with its
+-- other reads, 2026-11-30 recordings.)
+local function HasPoints(frame)
 	local ok, count = pcall(frame.GetNumPoints, frame)
-	if not ok or type(count) ~= "number" or count == 0 then return nil end
-	local points = {}
+	if not ok or type(count) ~= "number" or count == 0 then return false end
 	for i = 1, count do
-		local okPoint, point, relativeTo, relativePoint, x, y = pcall(frame.GetPoint, frame, i)
+		local okPoint, point, _, _, x, y = pcall(frame.GetPoint, frame, i)
 		if not okPoint or type(point) ~= "string" or type(x) ~= "number" or type(y) ~= "number" then
-			return nil
+			return false
 		end
-		points[i] = { point, relativeTo, relativePoint, x, y }
 	end
+	return true
+end
+
+-- A frame's points (nil if any can't be read). into: a points table of ours to
+-- fill instead of a new one (its point tables reused), left as it was if nil.
+local function ReadPoints(frame, into)
+	if not HasPoints(frame) then return nil end
+	local _, count = pcall(frame.GetNumPoints, frame)
+	local points = into or {}
+	for i = 1, count do
+		local _, point, relativeTo, relativePoint, x, y = pcall(frame.GetPoint, frame, i)
+		local p = points[i]
+		if p then
+			p[1], p[2], p[3], p[4], p[5] = point, relativeTo, relativePoint, x, y
+		else
+			points[i] = { point, relativeTo, relativePoint, x, y }
+		end
+	end
+	for i = #points, count + 1, -1 do points[i] = nil end
 	return points
 end
 
@@ -3457,15 +3478,6 @@ local function StillAt(frame, points)
 			or math.abs(x - want[4]) > 0.01 or math.abs(y - want[5]) > 0.01 then
 			return false
 		end
-	end
-	return true
-end
-
-local function SamePoints(a, b)
-	if not (a and b) or #a ~= #b then return false end
-	for i = 1, #a do
-		for j = 1, 3 do if a[i][j] ~= b[i][j] then return false end end
-		if math.abs(a[i][4] - b[i][4]) > 0.01 or math.abs(a[i][5] - b[i][5]) > 0.01 then return false end
 	end
 	return true
 end
@@ -3504,7 +3516,7 @@ end
 local function Mover(frame)
 	local hangs = Hangs(frame)
 	if hangs == "plate" then return false end
-	if hangs then return not (Hangs(hangs) ~= "plate" and ReadPoints(hangs)) end
+	if hangs then return not (Hangs(hangs) ~= "plate" and HasPoints(hangs)) end
 	return true
 end
 
@@ -3513,14 +3525,22 @@ local function Place(frame, entry, shift, lift)
 	if ns.Flag(frame:IsProtected()) and InCombatLockdown() then return false end
 	lift = lift or 0
 	local scale = UIParent:GetEffectiveScale() / math.max(0.01, frame:GetEffectiveScale())
-	local ours = {}
 	frame:ClearAllPoints()
-	for i, p in ipairs(entry.points) do
-		ours[i] = { p[1], p[2], p[3], p[4] + shift * scale, p[5] + lift * scale }
-		frame:SetPoint(p[1], p[2] or UIParent, p[3], ours[i][4], ours[i][5])
+	for _, p in ipairs(entry.points) do
+		frame:SetPoint(p[1], p[2] or UIParent, p[3], p[4] + shift * scale, p[5] + lift * scale)
 	end
-	-- (Read back: what the game reports for them, to see when it moves them.)
-	entry.ours, entry.shift, entry.lift = ReadPoints(frame) or ours, shift, lift
+	-- (Read back: what the game reports for them, to see when it moves them.
+	-- Into the last read back, not the game's points it may still share.)
+	local reuse = entry.ours ~= entry.points and entry.ours or entry.spare
+	entry.spare = nil
+	local ours = ReadPoints(frame, reuse)
+	if not ours then
+		ours = {}
+		for i, p in ipairs(entry.points) do
+			ours[i] = { p[1], p[2], p[3], p[4] + shift * scale, p[5] + lift * scale }
+		end
+	end
+	entry.ours, entry.shift, entry.lift = ours, shift, lift
 	return true
 end
 
@@ -3609,6 +3629,7 @@ end
 local CAST_BAR_NAMES ={ "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame" }
 local follower = CreateFrame("Frame")
 follower:Hide()
+ns.shoulderFollower = follower -- (its loop timed by /cine debug perf: Dev/PerfTest.lua)
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
 ns.SetOnUpdate(follower, ns.Profiled("Shoulder Cam follower", function(self, elapsed)
 	if EditModeOpen() then
@@ -3653,10 +3674,17 @@ ns.SetOnUpdate(follower, ns.Profiled("Shoulder Cam follower", function(self, ela
 		local frame = _G[name]
 		if type(frame) == "table" and frame.GetPoint then
 			local entry = followed[frame]
-			-- (Moved by the game since: its new place. Read into a table only then.)
+			-- (Moved by the game since: its new place. Read only then; into its
+			-- entry's own tables when it has one, a frame the game moves every
+			-- frame making no garbage. Not still where we put it is not the same
+			-- points: StillAt reads them as the old same-points check compared.)
 			if not (entry and StillAt(frame, entry.ours)) then
-				local now = ReadPoints(frame)
-				if now and (not entry or not SamePoints(now, entry.ours)) then
+				local now = ReadPoints(frame, entry and entry.points)
+				if now and entry then
+					-- (Its last read back kept for Place to fill again.)
+					if entry.ours ~= entry.points then entry.spare = entry.ours end
+					entry.points, entry.ours, entry.shift, entry.lift, entry.homeX = now, now, 0, 0, CenterX(frame)
+				elseif now then
 					entry = { points = now, ours = now, shift = 0, lift = 0, homeX = CenterX(frame) }
 					followed[frame] = entry
 				end
@@ -3670,8 +3698,11 @@ ns.SetOnUpdate(follower, ns.Profiled("Shoulder Cam follower", function(self, ela
 				shift = shift + (castX - entry.homeX) * followLift.align
 			end
 			local lift = ((mover and master or 0) + own) * followLift.share
+			-- (Kept while home: forgotten, it was read afresh into a new entry
+			-- every frame, a swing timer riding on another, 2026-11-30. PutBack
+			-- lets it go once it's no longer picked, or all stop.)
 			if entry and not mover and math.abs(lift) < 0.5 then
-				if Home(entry) or Place(frame, entry, 0, 0) then followed[frame] = nil end
+				if not Home(entry) then Place(frame, entry, 0, 0) end
 				entry = nil
 			end
 			if entry and (math.abs(entry.shift - shift) >= 0.5 or math.abs((entry.lift or 0) - lift) >= 0.5) then
