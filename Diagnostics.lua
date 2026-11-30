@@ -465,6 +465,10 @@ local function SyncFeatureLoop(loop)
 		end
 	end
 end
+-- (Called through here: Profiler.lua, loaded after, times it as "Feature
+-- loop gates", every call: the sweep and each wake. Not a function on ns: a
+-- deep run would time it twice. 2026-11-28 audit.)
+ns.featureGate = { Sync = SyncFeatureLoop }
 -- every (optional): fn runs every that many seconds, on a game timer, rather
 -- than every frame; fn(frame, seconds since its last run) as for an update loop.
 -- clear (optional): hides what it draws and resets its state, run if its
@@ -488,8 +492,8 @@ function ns.FeatureLoop(frame, fn, wanted, every, clear)
 	end
 	featureLoops[#featureLoops + 1] = loop
 	featureLoops[frame] = loop
-	SyncFeatureLoop(loop)
-	return function() SyncFeatureLoop(loop) end
+	ns.featureGate.Sync(loop)
+	return function() ns.featureGate.Sync(loop) end
 end
 -- A loop its breaker turned off, while still wanted, started again (/cine
 -- resume). Not on a wake: features wake theirs on many events, so a loop
@@ -503,7 +507,7 @@ local function ReviveFeatureLoop(loop)
 end
 function ns.WakeFeatureLoop(frame)
 	local loop = featureLoops[frame]
-	if loop then SyncFeatureLoop(loop) end
+	if loop then ns.featureGate.Sync(loop) end
 end
 -- /cine resume: every loop a breaker turned off starts again (each still
 -- failing turns itself off again after REPEAT_LIMIT errors). A set loop only
@@ -522,7 +526,7 @@ end
 function ns.RunFeatureLoopSoon(frame)
 	local loop = featureLoops[frame]
 	if not loop then return end
-	SyncFeatureLoop(loop)
+	ns.featureGate.Sync(loop)
 	if not loop.on or loop.soon then return end
 	if not loop.every then return end -- (an update loop runs next frame anyway)
 	loop.soon = true
@@ -534,7 +538,7 @@ end
 -- (All of them, as a setting may have changed: once a second, and after a
 -- profile loads, ns.SyncFeatureLoops.)
 function ns.SyncFeatureLoops()
-	for _, loop in ipairs(featureLoops) do SyncFeatureLoop(loop) end
+	for _, loop in ipairs(featureLoops) do ns.featureGate.Sync(loop) end
 end
 C_Timer.NewTicker(1, function() ns.SyncFeatureLoops() end)
 -- (/cine debug loops: which feature loops are off now.)

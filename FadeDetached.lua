@@ -241,7 +241,12 @@ function ns.SyncDetached(root, owner)
 		-- detached later come by the hook.)
 		info.down = true
 		queue[#queue + 1] = root
-		Drain()
+		-- (Timed as the walker's: run here, inline, it was in its caller's row,
+		-- SetEntryAlpha. 2026-11-28 audit.)
+		if not walker then walker = CreateFrame("Frame") end
+		if not walker.timedDrain and ns.Profiled then walker.timedDrain = ns.Profiled("Detached parts walk", Drain) end
+		local drain = walker.timedDrain or Drain
+		drain()
 	elseif alpha >= 1 then
 		info.down = false
 	end

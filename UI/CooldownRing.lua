@@ -687,12 +687,15 @@ ns.CooldownRingUpdate = Update
 
 local watcher = CreateFrame("Frame")
 local since = 0
-ns.SetOnUpdate(watcher, ns.Profiled("Drain ring watcher", function(_, elapsed)
+-- (Timed: each look, from the watch and from the events. The watch alone was,
+-- every frame a call: its average a sixtieth of a look's. 2026-11-28 audit.)
+watcher.Update = ns.Profiled("Drain ring watcher", Update)
+ns.SetOnUpdate(watcher, function(_, elapsed)
 	since = since + elapsed
 	if since < 0.25 then return end -- (the icon going on or off; amounts come by event)
 	since = 0
-	Update()
-end))
+	watcher.Update()
+end)
 watcher:Hide()
 watcher:SetScript("OnEvent", function(_, event, unit, _, spellID)
 	if unit ~= "player" then return end
@@ -700,7 +703,7 @@ watcher:SetScript("OnEvent", function(_, event, unit, _, spellID)
 		local id = Plain(spellID)
 		if id then lastCast[id] = GetTime() end
 	end
-	Update()
+	watcher.Update()
 end)
 
 -- Starts or stops it as the rows say (any ring set) and the page's switch.

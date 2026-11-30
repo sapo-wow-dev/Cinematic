@@ -1320,7 +1320,7 @@ function totem.Take(guid, at, now)
 end
 if ns.Check.Api("UnitIsOwnerOrControllerOfUnit") then
 	pcall(totem.frame.RegisterEvent, totem.frame, "UNIT_SPELLCAST_SUCCEEDED") -- (every unit's: the totem's plate)
-	totem.frame:SetScript("OnEvent", ns.Profiled("Combat text", function(_, _, unit) totem.OnCast(unit) end))
+	totem.frame:SetScript("OnEvent", ns.Profiled("Combat text: totem casts", function(_, _, unit) totem.OnCast(unit) end))
 end
 function totem.Hit(hit, now)
 	local node = NODE[hit.id]
@@ -2079,7 +2079,7 @@ local listeners = {}
 local function Listen(unit)
 	if listeners[unit] then return end
 	local frame = CreateFrame("Frame")
-	frame:SetScript("OnEvent", ns.Profiled("Combat text", function(_, _, ...) OnHit(...) end))
+	frame:SetScript("OnEvent", ns.Profiled("Combat text: your hits", function(_, _, ...) OnHit(...) end))
 	if pcall(frame.RegisterUnitEvent, frame, "UNIT_COMBAT", unit) then
 		listeners[unit] = frame
 	end
@@ -2107,7 +2107,7 @@ driver:SetScript("OnEvent", ns.Profiled("Combat text plates", function(_, event,
 			local noPlate = CreateFrame("Frame", nil, holder)
 			noPlate:SetSize(1, 1)
 			noPlate:SetPoint("CENTER", holder, "CENTER", 0, GONE_Y)
-			onTarget:SetScript("OnEvent", ns.Profiled("Combat text", function(_, _, _, action, flag, amount, school)
+			onTarget:SetScript("OnEvent", ns.Profiled("Combat text: target hits", function(_, _, _, action, flag, amount, school)
 				if not On() or not Plain(action) then return end
 				-- (You as your target: your own hits' listener has those.)
 				local okSelf, isSelf = pcall(UnitIsUnit, "target", "player")

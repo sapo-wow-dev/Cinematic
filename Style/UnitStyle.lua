@@ -2596,6 +2596,8 @@ function later.GameSet(bar, info, frame)
 	if dressing then return end
 	if later.Plain(bar) and later.SameUnit(frame) then later.Dress(info) else Dress(info) end
 end
+-- (Timed: the game's sets on our bars, each hook's own cost. 2026-11-28 audit.)
+later.GameSet = ns.Profiled("Unit frame game set", later.GameSet)
 
 -- Game frame -> its entry, as last dressed (the portrait hook's lookup, so
 -- it doesn't rebuild every list on each portrait update; refilled by
@@ -2689,15 +2691,16 @@ local function DressFrame(info)
 					hooksecurefunc(health, "SetStatusBarColor", function(self) later.GameSet(self, info, frame) end)
 				end
 				-- (By health: its color again as its health changes.)
+				-- (Timed: every health change of every dressed frame. 2026-11-28 audit.)
 				if health and health.SetValue then
-					hooksecurefunc(health, "SetValue", function(self)
+					hooksecurefunc(health, "SetValue", ns.Profiled("Unit health color", function(self)
 						if dressing or not ns.StyleOn("ufStyle") then return end
 						local now = View(info[1])
 						if now.ufHealthColor ~= "health" then return end
 						dressing = true
 						ByHealth(self, now, frame.unit, Fade(now))
 						dressing = false
-					end)
+					end))
 				end
 				-- (A power bar's fill and color change with the unit's power: the
 				-- game's newest is what's ours to tint and to put back. It sets
@@ -2745,9 +2748,11 @@ function Dress(info)
 	if dressing then return end
 	DressFrame(info)
 end
--- (Timed: the game's bar hooks above call it through this upvalue. Untimed,
--- it was likely most of the profiler's "not wrapped" time, 2026-11-23.)
-Dress = ns.Profiled("Unit frame dress", Dress)
+-- (Timed: the game's bar hooks above (through Dress) and ns.RefreshUnitStyle
+-- call it through this upvalue. Untimed, it was likely most of the
+-- profiler's "not wrapped" time, 2026-11-23; on Dress only, it missed
+-- RefreshUnitStyle's passes, its biggest path: 2026-11-28 audit C1.)
+DressFrame = ns.Profiled("Unit frame dress", DressFrame)
 
 -- Every frame again (the page's settings changing, a new target...).
 -- For /cine debug themecheck: where the parts we move are, as text to compare.
@@ -2893,13 +2898,14 @@ watcher:SetScript("OnEvent", function(_, event, name)
 	end
 end)
 if hooksecurefunc and type(_G.UnitFramePortrait_Update) == "function" then
-	hooksecurefunc("UnitFramePortrait_Update", function(frame)
+	-- (Timed: the game's every portrait update. 2026-11-28 audit.)
+	hooksecurefunc("UnitFramePortrait_Update", ns.Profiled("Unit portrait dress", function(frame)
 		local info = frame and frameInfo[frame]
 		if info then
 			local _, _, _, portrait = Parts(frame)
 			DressPortrait(portrait, ns.StyleOn("ufStyle") and View(info[1]) or nil, frame.unit)
 		end
-	end)
+	end))
 end
 
 -- The preview: the five frames as small mock-ups, each dressed by its own

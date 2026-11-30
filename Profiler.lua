@@ -618,4 +618,6 @@ ns.SetOnUpdate(watcher, function(_, elapsed)
 end)
 
 -- (See wrappers: Diagnostics.lua loads first.)
-if ns.SyncFeatureLoops then ns.SyncFeatureLoops = ns.Profiled("Feature loop gates", ns.SyncFeatureLoops) end
+-- (Each gate, as the once-a-second sweep and every wake run it: the wakes, from
+-- events, were untimed. 2026-11-28 audit.)
+if ns.featureGate then ns.featureGate.Sync = ns.Profiled("Feature loop gates", ns.featureGate.Sync) end

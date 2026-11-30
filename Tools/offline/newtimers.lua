@@ -54,4 +54,35 @@ for path, name in pairs({ ["Style/UnitStyle.lua"] = "Unit power keep", ["UI/Cool
 end
 Check(ns.SyncFeatureLoops ~= nil, "ns.SyncFeatureLoops still there, wrapped")
 
+-- 2026-11-28 profiler audit (C1, D): timers moved to where the time is, and
+-- one label per handler.
+Check(made["Unit frame game set"] == 1, ("timer at load: Unit frame game set (%s)"):format(tostring(made["Unit frame game set"])))
+local unitStyle = Read("Style/UnitStyle.lua")
+Check(unitStyle:find('DressFrame = ns.Profiled("Unit frame dress", DressFrame)', 1, true) ~= nil
+	and not unitStyle:find('Dress = ns.Profiled("Unit frame dress", Dress)', 1, true),
+	"Unit frame dress times DressFrame: the bar hooks' Dress and ns.RefreshUnitStyle's passes both")
+for path, name in pairs({ ["Style/UnitStyle.lua"] = { "Unit health color", "Unit portrait dress" },
+	["Style/CombatTextStyle.lua"] = { "Combat text: totem casts", "Combat text: your hits", "Combat text: target hits" } }) do
+	for _, label in ipairs(name) do
+		Check(Read(path):find('ns.Profiled("' .. label .. '"', 1, true) ~= nil, ("timer: %s, in %s"):format(label, path))
+	end
+end
+local plainCombatText = {}
+for line in io.lines("Cinematic.toc") do
+	line = line:gsub("\r", "")
+	if line ~= "" and not line:find("^#") and Read((line:gsub("\\", "/"))):find('ns.Profiled("Combat text"', 1, true) then
+		plainCombatText[#plainCombatText + 1] = line
+	end
+end
+Check(#plainCombatText == 0, "no handler left under the shared \"Combat text\" label: " .. table.concat(plainCombatText, ", "))
+local ring = Read("UI/CooldownRing.lua")
+Check(ring:find('watcher.Update = ns.Profiled("Drain ring watcher", Update)', 1, true) ~= nil
+	and select(2, ring:gsub("watcher%.Update%(%)", "")) == 2,
+	"Drain ring watcher times each look, from the watch and from the events")
+Check(Read("FadeDetached.lua"):find("local drain = walker.timedDrain or Drain", 1, true) ~= nil,
+	"Detached parts walk times the first walk too, run inline from ns.SyncDetached")
+local diagnostics = Read("Diagnostics.lua")
+Check(select(2, diagnostics:gsub("[^%w%.]SyncFeatureLoop%(", "")) == 1 and type(ns.featureGate) == "table",
+	"every feature loop gate goes through ns.featureGate.Sync (the sweep and the wakes), timed")
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))
