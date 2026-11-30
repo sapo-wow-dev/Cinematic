@@ -20,6 +20,9 @@ local DEEP_CHILD_ROWS = 40 -- ...in a deep profile (every ns function timed)
 local CALIBRATE_CALLS = 2000
 
 local clock = debugprofilestop
+-- (When this UI session loaded: a recording started soon after a /reload or
+-- login reads high from its builds; the analyzer warns, from sinceLogin.)
+local loadedAt = GetTime()
 local function Memory()
 	return collectgarbage("count")
 end
@@ -381,6 +384,7 @@ local function Summary(lines)
 	end
 	local summary = { lines = lines, seconds = seconds, fps = frames / seconds, frameMs = seconds * 1000 / frames,
 		startState = run.startState, endState = State(), worst = run.worst, spikes = run.spikes,
+		sinceLogin = run.sinceLogin,
 		overhead = run.overhead, overheadIn = run.overheadIn, sections = {}, total = 0, kb = 0, finished = time(),
 		deep = run.deep }
 	for _, name in ipairs(Sorted(sections)) do
@@ -463,7 +467,7 @@ function ns.StartProfile(seconds, quiet, deep)
 		frames = 0, elapsed = 0, frameMs = 0, worst = 0, spikes = { [1] = 0, [5] = 0, [16] = 0 },
 		game = { addon = 0, overall = 0, app = 0 }, gameFrames = 0, gameSpikes = {},
 		startState = State(), quiet = quiet, deep = deep,
-		kids = {}, slow = {}, startedAt = GetTime(),
+		kids = {}, slow = {}, startedAt = GetTime(), sinceLogin = GetTime() - loadedAt,
 	}
 	if deep then
 		WrapAll()

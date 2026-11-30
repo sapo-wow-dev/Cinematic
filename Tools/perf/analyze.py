@@ -183,14 +183,21 @@ def summarize_samples(samples):
             "max": vals_sorted[-1], "by_state": {k: sum(v) / len(v) for k, v in by_state.items()}}
 
 
+START_RE = re.compile(r"cmd: /cine profiler(?! stop)|(Detailed )?CPU recording for \d+ seconds")
+
+
 def since_login(log, rec):
-    """Seconds from the last /reload or login to the recording's start (from
-    the log's "session: ----" line), or None. The first minutes after one
-    carry builds that end on their own (settings pages and slots made ahead),
-    so a recording started then reads high."""
+    """Seconds from the last /reload or login to the recording's start, or
+    None. The first minutes after one carry builds that end on their own
+    (settings pages and slots made ahead), so a recording started then reads
+    high. Saved with the recording since 2026-11-30 (Profiler.lua sinceLogin);
+    older ones: from the log, the last start line (the command, not its stop;
+    the page button's English line) after its "session: ----" line."""
+    if isinstance(rec.get("sinceLogin"), (int, float)):
+        return rec["sinceLogin"]
     start_line = None
     for i, line in enumerate(log):
-        if isinstance(line, str) and ("Detailed CPU recording" in line or "cmd: /cine profiler" in line):
+        if isinstance(line, str) and START_RE.search(line):
             start_line = i
     if start_line is None:
         return None
@@ -1080,6 +1087,27 @@ def source_check():
     return bad
 
 
+def login_check():
+    """since_login: a recording's start, not its stop; the Profiler page's button; the saved figure first."""
+    bad = []
+    session = "10:00:00 session: ---- Cinematic"
+    cases = [
+        ("command, then its stop", [session, "10:01:00 cmd: /cine profiler 120", "10:03:10 cmd: /cine profiler stop"],
+         {}, 60),
+        ("the page's button", [session, "10:00:40 CPU recording for 120 seconds: play as usual."], {}, 40),
+        ("the page's button, deep", [session, "10:02:00 Detailed CPU recording for 60 seconds: play as usual."], {},
+         120),
+        ("saved with the recording", [], {"sinceLogin": 42.5}, 42.5),
+        ("saved beats the log", [session, "10:09:00 cmd: /cine profiler"], {"sinceLogin": 30}, 30),
+        ("no start", [session], {}, None),
+    ]
+    for what, log, rec, want in cases:
+        got = since_login(log, rec)
+        if got != want:
+            bad.append("since_login, %s: %r, not %r" % (what, got, want))
+    return bad
+
+
 def selftest():
     bad = []
     lines = ["CinematicDev: now 2.182, average 1.696, worst 216.87", "Cinematic: now 3.879, average 0.809, worst 112.35",
@@ -1102,6 +1130,7 @@ def selftest():
     if addon_rank([]) != [] or "isn't in" not in addon_rank(parse_addons(lines[2:3]))[0]:
         bad.append("empty / missing")
     bad += source_check()
+    bad += login_check()
     print("selftest: %s" % ("PASS" if not bad else "FAIL\n  " + "\n  ".join(bad)))
     return not bad
 
