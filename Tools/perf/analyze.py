@@ -612,21 +612,34 @@ def fight_share(rec):
     return sum(c.get(k, 0) for k in keys) / asked
 
 
-def kind_of(rec):
-    """A recording's kind, to compare like with like. Fights by the share of
-    frames in one (or its Calm Timer), not the start: a run that starts calm
-    and fights half the time is a fight run. Place from the start."""
-    st = rec.get("start") or {}
-    plates = max(st.get("plates", 0), (rec.get("end") or {}).get("plates", 0))
-    band = "0-5 plates" if plates <= 5 else ("6-20 plates" if plates <= 20 else "20+ plates")
+MANY_PLATES = 20  # over this: the "20+ plates" kind, and "many plates" in coverage
+
+
+def fights_of(rec):
+    """"fights" or "calm": by the share of frames in a fight (or its Calm
+    Timer), not the start: a run that starts calm and fights half the time is
+    a fight run. Recordings without the counts: by the start. (One word for
+    both: 2026-11-28 audit A7, older ones read "fight", newer "fights", and
+    were never compared.)"""
     share = fight_share(rec)
     if share is None:
-        fights = "fight" if st.get("combat") else "calm"
-    else:
-        fights = "fights" if share >= 0.15 else "calm"
+        return "fights" if (rec.get("start") or {}).get("combat") else "calm"
+    return "fights" if share >= 0.15 else "calm"
+
+
+def plates_of(rec):
+    return max((rec.get("start") or {}).get("plates", 0), (rec.get("end") or {}).get("plates", 0))
+
+
+def kind_of(rec):
+    """A recording's kind, to compare like with like. Fights: fights_of.
+    Place from the start."""
+    st = rec.get("start") or {}
+    plates = plates_of(rec)
+    band = "0-5 plates" if plates <= 5 else ("6-20 plates" if plates <= MANY_PLATES else "20+ plates")
     # (Deep and normal runs apart: a deep one's figures carry its wrappers.)
     return "%s | %s | %s | %s | %s | %s | %s" % (rec.get("client"), "deep" if rec.get("deep") else "normal",
-                                                 st.get("mode", "?"), fights, st.get("place", "?"),
+                                                 st.get("mode", "?"), fights_of(rec), st.get("place", "?"),
                                                  st.get("group", "?"), band)
 
 
@@ -887,14 +900,15 @@ def coverage(history, latest):
     have = {}
     for h in history + latest:
         st = h.get("start") or {}
+        # (Fights and plates as kind_of reads them: 2026-11-28 audit A7.)
         have.setdefault(h.get("client"), set()).add((
-            "fight" if st.get("combat") else "calm",
+            fights_of(h),
             st.get("group", "solo") if st.get("group") in ("party", "raid") else "solo",
-            "many plates" if st.get("plates", 0) > 15 else "few plates",
+            "many plates" if plates_of(h) > MANY_PLATES else "few plates",
             st.get("mode", "?")))
-    wanted = [("fight", "solo", "few plates", "CineMode"), ("fight", "party", "many plates", "CineMode"),
+    wanted = [("fights", "solo", "few plates", "CineMode"), ("fights", "party", "many plates", "CineMode"),
               ("calm", "solo", "many plates", "CineMode"), ("calm", "solo", "few plates", "normal UI"),
-              ("fight", "solo", "few plates", "normal UI")]
+              ("fights", "solo", "few plates", "normal UI")]
     missing = {}
     for client in ("forever", "retail"):
         got = have.get(client, set())
@@ -1217,6 +1231,26 @@ def analyze_check():
     return bad
 
 
+def kind_check():
+    """kind_of and coverage read fights and plates alike (2026-11-28 audit A7)."""
+    bad = []
+    counted = ["count slow checks off: in a fight: 0.500 a frame", "count slow checks on: 0.500 a frame"]
+    old = {"client": "forever", "start": {"mode": "CineMode", "combat": True, "plates": 3}, "end": {"plates": 3}}
+    new = dict(old, start=dict(old["start"], combat=False), lines=counted)
+    if kind_of(old) != kind_of(new):
+        bad.append("A7: a fight run with and without the counts: %r / %r" % (kind_of(old), kind_of(new)))
+    for plates, band, many in [(18, "6-20 plates", False), (25, "20+ plates", True)]:
+        rec = dict(old, start=dict(old["start"], plates=plates))
+        have, _ = coverage([rec], [])
+        got_many = any(k[2] == "many plates" for k in have["forever"])
+        if band not in kind_of(rec) or got_many != many:
+            bad.append("A7: %d plates: kind %r, coverage many %r" % (plates, kind_of(rec), got_many))
+    _, missing = coverage([old, new], [])
+    if ("fights", "solo", "few plates", "CineMode") in missing["forever"]:
+        bad.append("A7: a fight run doesn't fill coverage's solo fight in CineMode: %r" % missing["forever"])
+    return bad
+
+
 def selftest():
     bad = []
     lines = ["CinematicDev: now 2.182, average 1.696, worst 216.87", "Cinematic: now 3.879, average 0.809, worst 112.35",
@@ -1241,6 +1275,7 @@ def selftest():
     bad += source_check()
     bad += login_check()
     bad += analyze_check()
+    bad += kind_check()
     print("selftest: %s" % ("PASS" if not bad else "FAIL\n  " + "\n  ".join(bad)))
     return not bad
 
