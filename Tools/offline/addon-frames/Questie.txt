@@ -26,3 +26,4 @@ QuestieWaypointMinimapTooltip its route tooltip on the minimap
 QuestieTrackerQuestTooltip its tracker's quest tooltip
 QuestieTutorialChooseObjectiveType its one-time tutorial popup
 QuestieTutorialShowRunes its one-time tutorial popup
+Questie_QuestLogButton a 1x1 secure click overlay moved onto the tracker line you point at, parked off screen otherwise (TrackerQuestLogButton.lua:172, v12.16.0)

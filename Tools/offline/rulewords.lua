@@ -190,8 +190,11 @@ local function RunClient(client)
 	Move("run")
 	Advance(2.5)
 	-- (The facts are held half a second with the slow checks on, and no
-	-- movement event works them out afresh: the word comes that late.)
-	Check("autorun: fade timed", (Has("RESULT autorun:") or ""):find("minimap fade started 0%.[56]%d s after") ~= nil,
+	-- movement event works them out afresh: the word comes up to that late,
+	-- by where the hold stands at the key. Not at once (0.0x: the test forcing
+	-- the facts afresh, as it did from badf2f0), and not past the hold.)
+	local fadeAt = tonumber((Has("RESULT autorun:") or ""):match("minimap fade started (%d+%.%d+) s after"))
+	Check("autorun: fade timed (0.1 to 0.6 s after the key)", fadeAt ~= nil and fadeAt >= 0.1 and fadeAt <= 0.6,
 		Has("RESULT autorun"))
 	Check("autorun word logged", Has("word autorun ON") ~= nil)
 	Check("step 3 asks to stop", Wait("Stop auto-run"))

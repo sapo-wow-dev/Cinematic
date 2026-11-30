@@ -98,7 +98,9 @@ Matrix.Run({
 		if not Lift then return "Lift not found" end
 		n = n + 1
 		local said = "Line " .. n
-		db.handleBubbles, db.bubblesOffTop = true, c.page ~= "off"
+		-- (The switches above the page too: a new player's load turns them off
+		-- till a profile is picked, since be73dc9 let that load finish.)
+		db.handleFrames, db.showInChat, db.handleBubbles, db.bubblesOffTop = true, true, true, c.page ~= "off"
 		local bubble, inside, words = NewBubble(said)
 		if c.first == "text" then
 			-- (Retail's way: its inside hangs off its text.)

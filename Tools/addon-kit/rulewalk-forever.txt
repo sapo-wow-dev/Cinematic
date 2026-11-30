@@ -147,6 +147,7 @@ CELL addon:rxpItem none=----- always=+++++ combat=-+--- enemy=---+- friendly=---
 CELL addon:rxpSplits none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
 CELL addon:rxpTarget none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
 CELL addon:shamanPowerCooldowns none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:spellActivationOverlay none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:spokenMinimal none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:spokenNarrator none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:spokenSubtitles none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+

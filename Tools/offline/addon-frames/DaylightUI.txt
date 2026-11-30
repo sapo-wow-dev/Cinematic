@@ -84,3 +84,5 @@ DaylightUISweep its /dui sweep test label (a test command)
 DaylightUIBagUse its invisible use button laid over the bag slot under the pointer (v2.1): draws nothing
 DaylightUIRollStack its loot roll window, up only while you roll: against Roll Vision on the Conflicts page (Loot roll window), held hidden with Ours
 DaylightUITooltipPill its tooltip's rich pill, shown only with a tooltip up (goes with the tooltip)
+DaylightUIBuffRemindersCursor a 1x1 frame its buff reminder moves with the mouse, nothing drawn (DaylightUI_Buffs/ReminderRow.lua:124, v2.5.3)
+DaylightUIQuestJournalHolder the holder of its quest log window, which we leave alone (DaylightUI Journal.lua:1396, v2.5.3)

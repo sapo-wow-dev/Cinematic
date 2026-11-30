@@ -36,7 +36,14 @@ assert(loginTimer, "no login timer")
 local moments
 for _, frame in ipairs(wow.frames) do
 	local onEvent = frame._scripts and frame._scripts.OnEvent
-	local info = onEvent and debug.getinfo(onEvent, "S")
+	-- (Its OnEvent in a profiler wrapper since c1e43c3: the real one is its fn.)
+	local inner = onEvent
+	for i = 1, 10 do
+		local n, v = debug.getupvalue(onEvent or print, i)
+		if not n then break end
+		if n == "fn" then inner = v end
+	end
+	local info = onEvent and debug.getinfo(inner, "S")
 	if info and info.source:find("CardMoments.lua", 1, true) and frame._events.CRITERIA_EARNED then moments = frame end
 end
 assert(moments, "no CRITERIA_EARNED frame")

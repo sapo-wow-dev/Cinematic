@@ -62,7 +62,9 @@ NOT_CHECKED = {
     # (Its party and raid frames' holders: its Group's name .. "Holder"
     # (DaylightUI_UnitFrames/Group.lua), "DaylightUIParty" / "DaylightUIRaid".
     # Seen made by the addon kit's rows stage, run qded2, 2026-11-25, v2.2.7.)
-    "DaylightUI": {"DaylightUIPartyHolder", "DaylightUIRaidHolder"},
+    # (Its buff reminder's holder before v2.5 renamed it DaylightUIBuffRemindersHolder:
+    # still retail's v1.9.5, gone from Forever's v2.5.3. Both are in the row.)
+    "DaylightUI": {"DaylightUIPartyHolder", "DaylightUIRaidHolder", "DaylightUIBuffReminderHolder"},
     # (Its scroll areas: "BattleTextForever" .. def.label, the labels in its AREAS
     # table, Core.lua. Read from v1.29.0, 2026-11-22.)
     "BattleTextForever": {"BattleTextForeverIncoming", "BattleTextForeverHealing",
@@ -86,7 +88,9 @@ SINCE = {
     # (RollStack: its 2.2 loot rolls. ComboPoints: in v2.2.3, maybe earlier.
     # WelcomeHolder: new after v2.2.3. None in v1.9.5.)
     "DaylightUI": {"DaylightUIFlightWelcome": "1.9.6", "DaylightUIRollStack": "2.2",
-                   "DaylightUIComboPoints": "2.2.3", "DaylightUIWelcomeHolder": "2.2.4"},
+                   "DaylightUIComboPoints": "2.2.3", "DaylightUIWelcomeHolder": "2.2.4",
+                   # (After v2.2.7 the check's baseline, by v2.5.3: the exact version not known.)
+                   "DaylightUIBuffRemindersHolder": "2.2.8"},
 }
 
 

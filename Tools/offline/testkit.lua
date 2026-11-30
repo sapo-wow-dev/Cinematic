@@ -64,6 +64,11 @@ local function RunClient(client)
 	ns.PadTestBox = function(text, sub) box = tostring(text) .. " | " .. tostring(sub) end
 	ns.PadTestBoxHide = function() end
 
+	-- (kitcheck's popupbox step, a1fd487: the real box under a real Reload
+	-- popup, which the stand-in box here doesn't draw. Skipped offline.)
+	for _, s in ipairs(ns.TestKit.Has("kitcheck").steps) do
+		if s.key == "popupbox" then s.run = function(r) r:Skip("in game only: the real box under a real popup") end end
+	end
 	CinematicDB.kitCheckStandInLog = nil -- (another client's run, no reload between)
 	-- A whole run.
 	ns.stillSince = now - 500 -- (standing still a long while: the AFK camera's due)
@@ -76,7 +81,7 @@ local function RunClient(client)
 	local log = CinematicDB.kitCheckTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)
-	Check("first run: 10 pass, 0 fail, 2 skip (no last run yet)", done and done:find("10 pass, 0 fail, 2 skip", 1, true) ~= nil, done)
+	Check("first run: 10 pass, 0 fail, 3 skip (no last run yet; popupbox in game only)", done and done:find("10 pass, 0 fail, 3 skip", 1, true) ~= nil, done)
 	Check("context line", Has(log, "context: Cinematic .*" .. client) ~= nil, Has(log, "context:"))
 	Check("settings and cvars in the context", Has(log, "settings kitCheckProbe=") ~= nil and Has(log, "cvars ") ~= nil)
 	Check("a state line per step", Has(log, "step 1 probe: .*| combat") ~= nil, Has(log, "step 1"))
@@ -92,7 +97,7 @@ local function RunClient(client)
 	-- Typed again while it runs: stopped and put back; the last run kept.
 	ns.HandleSlash("debug kitcheck 2 4")
 	Advance(0.5)
-	Check("step numbers pick steps", Has(CinematicDB.kitCheckTestLog, "2 of 7 step") ~= nil)
+	Check("step numbers pick steps", Has(CinematicDB.kitCheckTestLog, "2 of 8 step") ~= nil)
 	Check("previous run kept", CinematicDB.kitCheckTestPrevLog and Has(CinematicDB.kitCheckTestPrevLog, "DONE: ") ~= nil)
 	Check("setting changed mid-run", ns.db.kitCheckProbe == "kit check", ns.db.kitCheckProbe)
 	ns.HandleSlash("debug kitcheck")
@@ -120,7 +125,7 @@ local function RunClient(client)
 	ns.HandleSlash("debug kitcheck")
 	Advance(30)
 	local again = Has(CinematicDB.kitCheckTestLog, "DONE: ")
-	Check("after a reload: 11 pass, 0 fail, 1 skip", again and again:find("11 pass, 0 fail, 1 skip", 1, true) ~= nil, again)
+	Check("after a reload: 11 pass, 0 fail, 2 skip", again and again:find("11 pass, 0 fail, 2 skip", 1, true) ~= nil, again)
 	Check("closing line verdict", Has(CinematicDB.kitCheckTestLog, "PASS old: the last run's closing line") ~= nil)
 
 	-- The buttons: an answer wakes the wait, Skip step drops a step, Stop

@@ -57,6 +57,7 @@ local MINIMAP_EXTRAS = { "minimapKeepOpen", "minimapRevealNodes", "minimapReveal
 local HOLD = DOT_LAG + 0.2 -- seconds a word must stay on before the step asks for it off
 
 local run -- this run's: { r (the kit's), at, words, raw, dots, ... }
+local timingFade -- an auto-run step is timing the minimap's fade: Words reads the held facts
 local autoRunKeyAt = -math.huge -- (the auto-run key, from a hook made once)
 
 local function Say(text)
@@ -153,10 +154,20 @@ local function Words()
 	-- (Every word, a rule naming it or not: ns.factsUsed. As the Minimap row
 	-- reads them: the Calm Timer as combat.)
 	local fight = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) or ns.InCalm()
-	local facts = ns.RuleFactsAll and ns.RuleFactsAll(fight) or {}
+	-- (RuleFactsAll works every word out now and drops the rows' 0.5 s hold
+	-- (Frames.lua FACTS_SLOW_HOLD): called each sample, since badf2f0 the
+	-- auto-run step saw the fade 0.03 s after the key, sooner than players
+	-- get it. While an auto-run step times the fade: the held facts, as the
+	-- rows read them; a word no rule uses keeps its last value then.)
+	local held = timingFade and ns.RuleFactsFor
+	local facts = held and ns.RuleFactsFor("minimap") or (ns.RuleFactsAll and ns.RuleFactsAll(fight)) or {}
 	local out = {}
-	for _, word in ipairs(NEW) do out[word] = facts[word] and true or false end
-	for _, word in ipairs(CONTEXT) do out[word] = facts[word] and true or false end
+	local function Read(word)
+		if held and facts[word] == nil and run and run.words then return run.words[word] or false end
+		return facts[word] and true or false
+	end
+	for _, word in ipairs(NEW) do out[word] = Read(word) end
+	for _, word in ipairs(CONTEXT) do out[word] = Read(word) end
 	return out
 end
 
@@ -388,6 +399,7 @@ local function AutoRunStep(tag)
 		prompt = "Press your auto-run key and let it run" .. tag, sub = "Keep your hands off the movement keys.",
 		run = function(step, words, now)
 			if step.phase == 1 then
+				timingFade = true
 				if ns.playerMoving and not step.t.moveAt then step.t.moveAt = now end
 				if words.autorun then
 					local pressed = now - autoRunKeyAt < 3 and autoRunKeyAt or step.t.moveAt or now
@@ -404,6 +416,7 @@ local function AutoRunStep(tag)
 				FadeCheck(step.fade, now)
 				local limit = (ns.db.fadeOutTime or 1) + 3
 				if step.fade.doneAt or now - step.t.wordAt > limit then
+					timingFade = nil
 					local f, p = step.fade, step.t.pressAt
 					local start = f.startedAt and f.startedAt - p
 					Result(step.key, start ~= nil and start <= QUICK, ("auto-run%s: word %s after the key, minimap fade"
@@ -777,7 +790,7 @@ local function Stop()
 	run.target = nil
 	if EditorOpen() then _G.CinematicRuleEditor:Hide() end
 	Say("RESULTS: " .. (#run.results > 0 and table.concat(run.results, " | ") or "none"))
-	run = nil
+	run, timingFade = nil, nil
 end
 
 -- A kit step for one of the machine's steps: begun, then the step's box up

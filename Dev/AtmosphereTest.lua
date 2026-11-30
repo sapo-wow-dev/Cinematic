@@ -500,60 +500,59 @@ ns.TestKit.Define({
 			ns.OpenOptions("Effects")
 			r:Sleep(0.5)
 			local rule = ns.db.frameRules and ns.db.frameRules["effect:haze"] or ""
-			-- (The World and Travel lines opened past their +N, if they have
-			-- one (2026-11-24: two rows each, the rest behind it), put back after.)
-			if type(ns.db.ruleEditorOpen) ~= "table" then ns.db.ruleEditorOpen = {} end
-			local wasOpen = { rain = ns.db.ruleEditorOpen.rain, moving = ns.db.ruleEditorOpen.moving }
-			ns.db.ruleEditorOpen.rain, ns.db.ruleEditorOpen.moving = true, true
 			-- (A stand-in row: what the editor asks of one, each doing nothing.
 			-- Without SetText, typing focus calling it raised an error, run 1.)
 			ns.OpenRuleEditor({ key = "effect:haze", label = ns.L["Haze"], Text = function() return rule end,
 				SetText = function() end, ResetToGrid = function() end, Close = function() end })
-			ns.db.ruleEditorOpen.rain, ns.db.ruleEditorOpen.moving = wasOpen.rain, wasOpen.moving
 			r:Sleep(0.6)
 			local editor = _G.CinematicRuleEditor
 			if not editor or not editor:IsShown() then return r:Fail("the rule editor didn't open") end
-			local byLabel, lines = {}, {}
+			local lines = {}
 			for _, group in ipairs(ns.RulePieces()) do
 				if group[1] == ns.L["World"] or group[1] == ns.L["Travel"] then
 					for _, piece in ipairs(group[3]) do
-						byLabel[piece[2]] = piece[1]
 						lines[#lines + 1] = piece[1]
 					end
 				end
 			end
-			local found = {}
-			local function Walk(frame, depth)
-				if depth > 6 then return end
-				for _, child in ipairs({ frame:GetChildren() }) do
-					if child.dot and child.GetText then
-						local text = tostring(child:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-						if byLabel[text] and child:IsVisible() then found[byLabel[text]] = child end
+			-- (The editor shows one category's words at a time since 0fac41f,
+			-- 2026-11-25: each category shown in turn, as a click would, and its
+			-- World and Travel buttons judged while they're on screen.)
+			-- (Its word buttons: editor.wordButtons, each its word at b.it.entry.w,
+			-- as Dev/MouseWordsTest.lua reads them.)
+			local wanted = {}
+			for _, word in ipairs(lines) do wanted[word] = true end
+			local found, cut, covered = {}, 0, 0
+			local function Walk()
+				for _, b in pairs(editor.wordButtons or {}) do
+					local word = b.it and b.it.entry and b.it.entry.w
+					if word and wanted[word] and not found[word] and b:IsVisible() then
+						found[word] = b
+						if b.text and not ns.noRealLayout and b.text:IsTruncated() == true then cut = cut + 1 end
+						local hits = r:Overlaps(b, editor)
+						if #hits > 0 then
+							covered = covered + 1
+							r:Log(word .. " covers: " .. table.concat(hits, ", "))
+						end
 					end
-					Walk(child, depth + 1)
 				end
 			end
-			Walk(editor, 0)
-			local missing, cut, covered = {}, 0, 0
-			for _, word in ipairs(lines) do
-				local button = found[word]
-				if not button then
-					missing[#missing + 1] = word
-				else
-					local text = button.GetFontString and button:GetFontString()
-					if text and not ns.noRealLayout and text:IsTruncated() == true then cut = cut + 1 end
-					local hits = r:Overlaps(button, editor)
-					if #hits > 0 then
-						covered = covered + 1
-						r:Log(word .. " covers: " .. table.concat(hits, ", "))
-					end
+			for _, cat in ipairs(ns.RuleCatalog()) do
+				if not cat.units and editor.ShowCategory then
+					editor.ShowCategory(cat.key)
+					Walk()
 				end
+			end
+			local missing = {}
+			for _, word in ipairs(lines) do
+				if not found[word] then missing[#missing + 1] = word end
 			end
 			r:Verdict(#missing == 0 and cut == 0 and covered == 0,
 				("editor's World and Travel lines: %d of %d buttons, %d cut short, %d with something over them%s"):format(
 				#lines - #missing, #lines, cut, covered, #missing > 0 and (" (missing " .. table.concat(missing, ", ") .. ")") or ""))
 			local storm = found.storm
-			r:Verdict(storm ~= nil and tostring(storm:GetText() or ""):find(ns.L["Storm (heavy rain)"], 1, true) ~= nil,
+			local stormText = storm and (storm.text and storm.text:GetText() or storm.GetText and storm:GetText())
+			r:Verdict(tostring(stormText or ""):find(ns.L["Storm (heavy rain)"], 1, true) ~= nil,
 				"the World line's storm button reads " .. ns.L["Storm (heavy rain)"])
 			r:Shot("rule editor: World line", { behind = editor })
 			editor:Hide()

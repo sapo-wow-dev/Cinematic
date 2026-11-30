@@ -1,7 +1,7 @@
 ---
 name: release
 description: The user typed /release. Gather everything uncommitted in C:\dev\Cinematic, run the checks, audit all shipped code since the last release (one subagent per area) and raise every change existing players could notice as a flag for the user, review it (with `full`, also find missing translations and guidebook updates), and stop for the user's review; on their go-ahead, commit it in player-readable commits, push, tag the next version and push the tag (the GitHub Action uploads to CurseForge).
-argument-hint: "[quick|full] [nogame] [version, default next patch] [anything to leave out or note]"
+argument-hint: "[quick|full] [game] [version, default next patch] [anything to leave out or note]"
 disable-model-invocation: true
 ---
 
@@ -23,8 +23,8 @@ Three modes, picked by the first word after /release:
   (`git log -1 --format=%h -- docs/`), not just this diff.
 - **`/release quick`**: skips almost all of it: see "Quick release" at the end.
 
-`nogame` anywhere after /release skips the in-game reminder (step 3)
-without asking.
+The in-game `/cine prerelease` runs are optional (step 3); `game` anywhere
+after /release asks for them this time.
 
 Three rules for the whole release (from timing past ones, 2026-11-30):
 - **Never wait silently.** Every time the release stops for the user (the
@@ -76,30 +76,26 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    once-only update on the user's own saved settings; then it reads the last
    in-game `/cine prerelease` runs from the saved settings. It must end
    `prerelease: all passed`. Each FAIL line is a finding.
-   - **In-game reminder** (not in `/release quick`, and not when the words
-     after /release say `nogame`): right after starting the offline run,
-     look at `python -I Tools/prerelease.py --game` for each client's last
-     run and its date, say when each last ran (or "never"), and hand it
-     over without asking (USER RULE: we run the tests first):
-     - **Run it**: give the commands, each in its own
-       code block: `/cine prerelease` on Forever, then on retail, then
-       `/reload`. Don't wait: carry on with phase 1 while they run (about
-       6 minutes each); the review's stop (step 8) reminds them to say
-       "check log" with their answer.
-     - **Skipped** only when the user says so: carry on with `--nogame` on the prerelease
-       run (without it, no run or one older than the code FAILs); the
-       review says "in-game check skipped". `/release quick` and `nogame`
-       pass `--nogame` too.
-     - **Already ran it**: read the results now (below).
+   - **In-game runs are optional** (the user, 2026-11-30: "dont need to run
+     it every release"). Don't hand over `/cine prerelease` and don't wait
+     for it. The prerelease line just says when each client last ran it
+     (or "never") and whether that run is of this code; a stale or missing
+     run is never a FAIL and never a finding. Two cases still count:
+     - **`/release game`** (the word `game` after /release): the user wants
+       them this time. Right after starting the offline run, give the
+       commands, each in its own code block: `/cine prerelease` on Forever,
+       then on retail, then `/reload`. Carry on with phase 1 while they run
+       (about 8 minutes each); the review's stop (step 8) reminds them to
+       say "check log". Pass `--needgame` to the prerelease run.
+     - **A run of this code that has a NEW FAIL** (the user ran it on their
+       own): that FAILs the prerelease line and is a finding.
      Reading results: `python -I Tools/prerelease.py --game` shows each run's
      NEW FAIL lines (passed last time, fail now); `CinematicDB.prereleaseLog`
      in that client's `CinematicDev.lua` has the whole run (screenshots are
-     named there). A run from before the last change to the code it checks
-     (player code, or its own Dev/Prerelease.lua and Dev/Sweep.lua; another
-     dev tool's change doesn't count) doesn't count: say so and hand over the run again (the commands, each
-     in its own code block), without asking (USER RULE: we run the tests
-     first); skip only when the words after /release say `nogame`. Each NEW FAIL is
-     a finding; "still failing" lines are listed once, briefly.
+     named there). A run counts when it's newer than the last change to the
+     code it checks (player code, or its own Dev/Prerelease.lua and
+     Dev/Sweep.lua). Each NEW FAIL is a finding; "still failing" lines are
+     listed once, briefly.
    - **Test logs and ledgers** (not in `/release quick`): run
      `python -I .claude/skills/test/read_log.py` first, so every saved test
      log is archived before a run clears it, and look at its FAIL counts.
@@ -257,8 +253,9 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      verdict; or "nothing changes for existing players",
    - the release code audit (step 4): how many parts were read, and its
      findings below with the rest,
-   - in game: each client's NEW FAIL lines, or "skipped", or "running:
-     say check log with your answer" (then phase 2 starts by reading them,
+   - in game (one line): when each client last ran it and whether it's of
+     this code, its NEW FAIL lines if any; with `game`, "running: say check
+     log with your answer" (then phase 2 starts by reading them,
      and stops again if there's a NEW FAIL),
    - `full` only: translations, how many keys missing / stale, per language,
    - `full` only: guidebook, each page and what it needs (one line each),
@@ -295,7 +292,8 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    ones are already on main: this is the only choice for them unless the
    release stops), "leave it out" (uncommitted: not staged), "stop the
    release". Run the prerelease again only when code that ships landed;
-   the in-game runs only when player code or their own files did.
+   the in-game runs only with `game`, and only when player code or their
+   own files did.
 
 9a. **Profile snapshots**: once all code edits are done, run
     `python -I Tools/offline/run.py Tools/offline/check.lua --update < /dev/null`,

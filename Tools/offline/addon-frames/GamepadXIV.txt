@@ -34,3 +34,4 @@ GamepadXIVInviteRole* secure click buttons for its invite popups, draw nothing (
 GamepadXIVItemMove a hidden secure button for moving bag items (Items.lua:223)
 GamepadXIVLfgCancel a secure click button, draws nothing (Lfg.lua:500)
 GamepadXIVMinimapButton a child of the Minimap: fades with it (Minimap.lua:202)
+GamepadXIVAnswerPicker its combat answer picker popup, shown only when you open it (Input.lua:928, v0.1.34)

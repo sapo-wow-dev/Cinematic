@@ -92,6 +92,8 @@ local function Upvalue(fn, name)
 	end
 end
 local DressFrame = Upvalue(ns.RefreshUnitStyle, "DressFrame")
+-- (DressFrame in its profiler wrapper since 426096f: the real one is its fn.)
+if DressFrame and not Upvalue(DressFrame, "Dress") then DressFrame = Upvalue(DressFrame, "fn") end
 local Dress = DressFrame and Upvalue(DressFrame, "Dress")
 -- (Dress timed by the profiler (ns.Profiled, 2026-11-23): the wrapper's "fn" is
 -- the Dress that calls DressFrame. Reach only: the same function counted.)

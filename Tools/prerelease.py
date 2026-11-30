@@ -3,7 +3,8 @@ the repo root:
 
     python -I Tools/prerelease.py            all of it (about 4 minutes; the first run after a new tag longer)
     python -I Tools/prerelease.py --game     only the in-game runs' results
-    python -I Tools/prerelease.py --nogame   the in-game runs skipped this time (said, not a FAIL)
+    python -I Tools/prerelease.py --nogame   the in-game runs not read at all
+    python -I Tools/prerelease.py --needgame each client needs a full in-game run of this code
 
 Runs side by side, as many cores' worth at a time as the PC has, longest
 first by each check's time last run (Tools/.cache/prerelease-times.json); the
@@ -48,9 +49,11 @@ PASS or FAIL line with its own time, then one line for all of it:
   whether its commit carried the user's OK; never a FAIL).
 Then the last /cine prerelease runs on each client, read from the dev
 copy's saved settings (after a /reload): their summary and NEW FAIL lines.
-Each client needs a finished full run newer than the last change to the
-addon's code (a commit or a changed file outside Tools/, docs/, .claude/):
-none, or an older one, FAILs, unless --nogame says they were skipped.
+A run counts when it's newer than the last change to the code it checks
+(player code, or its own Dev/Prerelease.lua and Dev/Sweep.lua). The runs are
+optional (none, or an older one, is listed, never a FAIL; a run of this
+code with a NEW FAIL still FAILs); --needgame makes a full run of this code
+on each client a must, as before 2026-11-30.
 
 Exit 1 on any FAIL. Needs lupa (pip install lupa) and luacheck in ~/bin.
 The game's folder: CINE_WOW, else C:/Program Files (x86)/World of Warcraft.
@@ -485,17 +488,19 @@ def selftest():
         failed += 0 if got == want else 1
     run = ('{ kind = "%s", when = "%s", finished = true, summary = "s", new = {%s}, '
            'results = { ["x"] = { detail = "d" } } }')
+    old, new = run % ("full", "2026-11-23 09:00", ""), run % ("full", "2026-11-23 11:00", "")
+    newfail = run % ("full", "2026-11-23 11:00", '"x"')
     cases = [
-        ("no run: FAIL", "", "2026-11-23 10:00", False, False),
-        ("a full run older than the code: FAIL", run % ("full", "2026-11-23 09:00", ""), "2026-11-23 10:00", False,
-         False),
-        ("a full run newer than the code: PASS", run % ("full", "2026-11-23 11:00", ""), "2026-11-23 10:00", False,
-         True),
-        ("a newer full run with a NEW FAIL: FAIL", run % ("full", "2026-11-23 11:00", '"x"'), "2026-11-23 10:00",
-         False, False),
-        ("only an older quick run, no full: FAIL", run % ("quick", "2026-11-23 09:00", ""), "2026-11-23 10:00", False,
-         False),
-        ("--nogame: never a FAIL", "", "2026-11-23 10:00", True, True),
+        ("--needgame: no run FAILs", "", "2026-11-23 10:00", "need", False),
+        ("--needgame: a full run older than the code FAILs", old, "2026-11-23 10:00", "need", False),
+        ("--needgame: a full run newer than the code passes", new, "2026-11-23 10:00", "need", True),
+        ("--needgame: a newer full run with a NEW FAIL FAILs", newfail, "2026-11-23 10:00", "need", False),
+        ("--needgame: only an older quick run, no full, FAILs", run % ("quick", "2026-11-23 09:00", ""),
+         "2026-11-23 10:00", "need", False),
+        ("optional (the default): no run isn't a FAIL", "", "2026-11-23 10:00", "optional", True),
+        ("optional: a run older than the code isn't a FAIL", old, "2026-11-23 10:00", "optional", True),
+        ("optional: a newer run with a NEW FAIL still FAILs", newfail, "2026-11-23 10:00", "optional", False),
+        ("--nogame: never a FAIL", "", "2026-11-23 10:00", "skip", True),
     ]
     for name, ok, output, want in [
         ("judge: ok lines pass (servicefardim's)", True, "ok   1 x\nok   2 y\nx: all passed\n", True),
@@ -583,7 +588,7 @@ def selftest():
     global last_code_change
     real_since = last_code_change
     try:
-        for name, runs, since, skipped, want in cases:
+        for name, runs, since, mode, want in cases:
             WOW = tempfile.mkdtemp(prefix="cine-prerelease-selftest-")
             for client, folder in CLIENTS.items():
                 saved = os.path.join(WOW, folder, "WTF", "Account", "A", "SavedVariables")
@@ -591,7 +596,7 @@ def selftest():
                 with open(os.path.join(saved, "CinematicDev.lua"), "w", encoding="utf-8") as f:
                     f.write("CinematicDB = { prerelease = { %s = { %s } } }\n" % (client, runs))
             last_code_change = lambda since=since: since  # noqa: E731
-            rows = game_results(skipped)
+            rows = game_results(mode == "skip", required=mode == "need")
             passed = all(ok is not False for _, ok, _ in rows)
             good = passed == want
             failed += 0 if good else 1
@@ -602,12 +607,14 @@ def selftest():
     return failed
 
 
-def game_results(skipped=False):
-    """The last /cine prerelease runs per client and kind, from the dev copy's saved settings. Each client
-    needs a finished full run after the last code change: none, or an older one, FAILs (it proves nothing
-    about this code). --nogame: the user skipped them this time (said, never a FAIL)."""
+def game_results(skipped=False, required=False):
+    """The last /cine prerelease runs per client and kind, from the dev copy's saved settings. Optional since
+    2026-11-30 (the user: "dont need to run it every release"): no run, or one older than the code, is
+    shown (----), never a FAIL; a run of this code with a NEW FAIL still FAILs. required (--needgame): each
+    client needs a finished full run after the last code change, as before. --nogame: not even read."""
     if skipped:
         return [("in game, %s" % client, None, "skipped this time (--nogame)") for client in CLIENTS]
+    missing = False if required else None
     try:
         import lupa.lua51 as lua51
     except ImportError:
@@ -617,7 +624,7 @@ def game_results(skipped=False):
     for client in CLIENTS:
         files = saved_files(client, "CinematicDev.lua")
         if not files:
-            rows.append(("in game, %s" % client, False, "no CinematicDev.lua saved settings found"))
+            rows.append(("in game, %s" % client, missing, "no CinematicDev.lua saved settings found"))
             continue
         for path in files:
             lua = lua51.LuaRuntime(unpack_returned_tuples=True)
@@ -629,22 +636,21 @@ def game_results(skipped=False):
             store = db and db["prerelease"]
             runs = store and store[client]
             if not runs or len(runs) == 0:
-                rows.append(("in game, %s" % client, False, "no /cine prerelease run yet (run it, or --nogame to "
-                                                            "skip it this time)"))
+                rows.append(("in game, %s" % client, missing, "no /cine prerelease run yet (optional)"))
                 continue
             latest = {}
             for i in range(1, len(runs) + 1):
                 latest[runs[i]["kind"]] = runs[i]
             if "full" not in latest:
-                rows.append(("in game, %s, full" % client, False, "no full /cine prerelease run yet"))
+                rows.append(("in game, %s, full" % client, missing, "no full /cine prerelease run yet (optional)"))
             for kind in ("full", "quick", "guided"):
                 each = latest.get(kind)
                 if not each:
                     continue
                 if str(each["when"]) < since:
                     # (A run of older code: it proves nothing about this one.)
-                    rows.append(("in game, %s, %s" % (client, kind), False if kind == "full" else None,
-                                 "%s (%s): older than the last code change (%s), run it again" % (
+                    rows.append(("in game, %s, %s" % (client, kind), missing if kind == "full" else None,
+                                 "%s (%s): older than the last code change (%s) (optional)" % (
                                      each["summary"], each["when"], since)))
                     continue
                 new = each["new"]
@@ -738,7 +744,7 @@ def main():
         slow = sorted(jobs, key=lambda j: -j.seconds)[:3]
         print("prerelease: took %.0f s; longest: %s" % (time.time() - began, ", ".join(
             "%s %.0f s" % (j.name.split(" (")[0], j.seconds) for j in slow)))
-    for name, ok, detail in game_results("--nogame" in sys.argv):
+    for name, ok, detail in game_results("--nogame" in sys.argv, required="--needgame" in sys.argv):
         mark = "PASS" if ok else ("----" if ok is None else "FAIL")
         failed += 1 if ok is False else 0
         print("%s  %s: %s" % (mark, name, detail))

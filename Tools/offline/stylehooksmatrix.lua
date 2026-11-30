@@ -62,6 +62,8 @@ Matrix.Run({
 		local db = ns.db
 		-- (The refresh's work, counted where each frame's own game frames are listed.)
 		local DressFrame = Up(ns.RefreshUnitStyle, "DressFrame")
+		-- (In its profiler wrapper since 426096f: the real one is its fn.)
+		if DressFrame and not Up(DressFrame, "GameFrames") then DressFrame = Up(DressFrame, "fn") end
 		if not DressFrame then return "no stand-in" end
 		local GameFrames, at = Up(DressFrame, "GameFrames")
 		if not at then return "no stand-in" end

@@ -91,6 +91,22 @@ def game_names():
 
 # --- static: our code -------------------------------------------------------------
 
+def code_names():
+    """Every name our code writes, as a word or in quotes, and each one's family (MirrorTimer1 ->
+    MirrorTimer#)."""
+    out = set()
+    for path in our_files():
+        with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as f:
+            text = strip(f.read())
+        for m in IDENT.finditer(text):
+            out.add(m.group(1))
+        for m in STRING.finditer(text):
+            out.add(m.group(1))
+        for m in BUILT.finditer(text):
+            out.add(m.group(1) + "#" + (m.group(2) or ""))
+    return out | {family(n) for n in out}
+
+
 def our_files():
     out = subprocess.run(["git", "ls-files", "*.lua"], cwd=ROOT, capture_output=True, text=True).stdout.split()
     return [f for f in out if not f.startswith(SKIP_DIRS)]
@@ -130,6 +146,8 @@ def blocks(text):
 IDENT = re.compile(r"(?<![\w.:])([A-Z]\w{3,})\b")
 BUILT = re.compile(r'"([A-Z]\w+)"\s*\.\.\s*[\w.\[\]()]+(?:\s*\.\.\s*"(\w+)")?')
 DEFINES = re.compile(r"(?:\bfunction\s+((?:ns\.)?[A-Za-z_]\w*)\s*\(|\b((?:ns\.)?[A-Za-z_]\w*)\s*=\s*function\b)")
+LOCAL_SET = re.compile(r"\blocal\s+([A-Za-z_][\w\s,]*?)\s*=\s*([^\n]+)")
+LOCAL_FN = re.compile(r"\blocal\s+function\s+([A-Za-z_]\w*)|\blocal\s+([A-Za-z_]\w*)\s*=\s*function\b")
 CALLS = re.compile(r"(?<![\w:])((?:ns\.)?[A-Za-z_]\w*)\s*\(")
 # Settings pages: their touches count (the files list), but a page's controls
 # sit in big blocks with tooltips on every one: no setting links from there.
@@ -161,10 +179,19 @@ def static_touches(files, names, settings):
     for path in files:
         with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as f:
             text = strip(f.read())
+        # (A name the file makes local is its own, not the game's: Plates/PlateLayout.lua's
+        # local Clamp and a Studio file's local ColorSwatch read as new touch points, 2026-11-30.)
+        # (Local functions only: `local CreateFrame = CreateFrame` is the game's, kept.)
+        own = {a or b for a, b in LOCAL_FN.findall(text)}
+        # (And a local bound to our own ns value: `local RANGE, Clamp = ns.X, ns.PlateLayoutClamp`.)
+        for lhs, rhs in LOCAL_SET.findall(text):
+            for name, value in zip(lhs.split(","), rhs.split(",")):
+                if value.strip().startswith("ns."):
+                    own.add(name.strip())
         for block in blocks(text):
             hit = set()
             for m in IDENT.finditer(block):
-                if m.group(1) in names:
+                if m.group(1) in names and m.group(1) not in own:
                     hit.add(family(m.group(1)))
             for m in STRING.finditer(block):
                 if m.group(1) in names:
@@ -427,6 +454,12 @@ def compare(old, new):
 
 def build(scratch):
     names, have = game_names()
+    # (The probes' own frames are game frames too: UIParent, CastingBarFrame,
+    # MirrorTimer#... Forever's export never names them and there's no retail
+    # export here, so the scan never saw our code touch them, and every probe
+    # on one FAILed "which the code doesn't touch", 2026-11-30.)
+    for _, point in probe_touches():
+        names.add(point.replace("#", "1"))
     with ThreadPoolExecutor(len(CLIENTS)) as pool:
         jobs = {c: pool.submit(run_touchmap, c, os.path.join(scratch, "touchmap-%s.txt" % c)) for c in CLIENTS}
     dyn, keys, problems = [], set(), []
@@ -497,8 +530,16 @@ def main():
             fails.append("Dev/AddonKitTouches.lua isn't the registry's: --update")
     probed, problems = coverage.result()
     fails += problems
+    said = None
     for probe, point in probed:
         if point not in touches:
+            # (A game frame Forever's export never names (CastingBarFrame,
+            # MirrorTimer#, WatchFrame...) is never a touch point, though our
+            # code names it: looked for in our code as written, 2026-11-30.)
+            if said is None:
+                said = code_names()
+            if point in said:
+                continue
             fails.append("probe %s names touch point %s, which the code doesn't touch (a typo, or gone)" % (probe, point))
     covered = {point for _, point in probed} & set(touches)
     unprobed = read_unprobed()

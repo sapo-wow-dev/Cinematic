@@ -73,6 +73,7 @@ rawset(tooltip, "GetUnit", function() return "Young Wolf", "mouseover" end)
 local LinesToCut, SkipsWait = Local("LinesToCut"), Local("SkipsWait")
 Check("1 the tooltip passes found", LinesToCut ~= nil and SkipsWait ~= nil)
 db.enabled, db.handleTooltips, db.tooltipNoWaitQuest, db.tooltipFullAfter = true, true, true, 2
+db.mouseover = true -- (the Tooltips page is under Mouseover's Show since 6e67ddd: Audit 2026-11-25)
 ns.IsQuestMob = function() return false end
 if LinesToCut then pcall(LinesToCut, tooltip, 1, "mouseover", false) end
 if SkipsWait then pcall(SkipsWait, tooltip) end
