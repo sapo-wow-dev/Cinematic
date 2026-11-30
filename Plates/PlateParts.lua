@@ -2738,6 +2738,7 @@ do
 		end
 		tint = tint or {}
 		tints[unitFrame] = tint
+		tint.plate = plate -- (whose it is: ns.PlateTintLeft)
 		tint.level = level
 		for _, part in ipairs(TINT_PARTS) do
 			local kind = kinds[part]
@@ -2750,6 +2751,21 @@ do
 		end
 		painter:Show()
 	end
+
+	-- Colors left on a pooled unit frame given back (WoW Forever: see the
+	-- removal in the watcher). With a unit frame: its tint if it was another
+	-- plate's (the frame's new plate arriving). Without: the tint of the
+	-- plate's last frame (the plate let go of, its frame already gone). Left,
+	-- the painter kept the target's colors on the frame's next plate.
+	function ns.PlateTintLeft(plate, unitFrame)
+		for frame, tint in pairs(tints) do
+			if (unitFrame and frame == unitFrame and tint.plate ~= plate) or (not unitFrame and tint.plate == plate) then
+				Untint(frame)
+			end
+		end
+	end
+	-- (For Tools/offline/platepool.lua: a plate tinted, and a frame's tint.)
+	ns.platePartsTint = { Set = function(...) TintTarget(...) end, Of = function(frame) return tints[frame] end }
 end
 
 -- Whether a unit is after you: you have its aggro, or it's fighting you and
@@ -3672,6 +3688,8 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		if fresh and fresh.plate ~= plate and not ns.plateGoneFrameOld then
 			ns.HidePlateOwnName(plate.UnitFrame)
 		end
+		-- (The same for target colors another plate left on it.)
+		if Usable(plate.UnitFrame) and not ns.plateGoneFrameOld then ns.PlateTintLeft(plate, plate.UnitFrame) end
 		sight[plate] = not ns.namesTestNoSight and 0 or nil -- (the names test's no sight check step: shown)
 		local near = ns.plateSightNear
 		near.is[plate], near.at[plate], near.back[plate] = nil, nil, nil -- (a new unit: asked again)
@@ -3758,6 +3776,8 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 			arrows[plate].styled = false
 		end
 		TintTarget(plate, 0)
+		-- (Its frame gone already, its target colors on it too: see had above.)
+		if not had and not ns.plateGoneFrameOld then ns.PlateTintLeft(plate) end
 		ForgetPlateLook(plate)
 		return
 	end

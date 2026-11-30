@@ -660,6 +660,13 @@ local function Refresh(plate)
 	if not line then
 		line = unitFrame:CreateFontString(nil, "OVERLAY")
 		lines[plate] = line
+	elseif line:GetParent() ~= unitFrame then
+		-- (Moved onto the plate's unit frame of now. On WoW Forever the game
+		-- hands a plate whichever unit frame its pool has, each time a unit
+		-- comes: left on the one it was made on, the line showed and faded
+		-- with that frame, under another plate or hidden in the pool, so the
+		-- title or guild went missing. Tools/offline/platepool.lua.)
+		line:SetParent(unitFrame)
 	end
 	-- (Its parent can change with the plate's unit frame: anchored anew each time.)
 	-- Always under the name, even while the name's text is faded out (Titles

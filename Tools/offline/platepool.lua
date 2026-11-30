@@ -12,7 +12,9 @@
 -- name-only plate removed the Forever way, its frame handed to an enemy's
 -- plate; the frame still on the plate at removal (retail's order); no removal
 -- event at all (the new plate's arrival hides it); and a name-only plate
--- given a frame keeps its own text. PASS or FAIL.
+-- given a frame keeps its own text. The same for the target's colors
+-- (TintTarget), and the second line (PlateGuild.lua) moved onto the plate's
+-- frame of now. PASS or FAIL.
 -- luacheck: push ignore 111 112 113 121 122
 local client = arg and arg[1] or "forever"
 package.path = "Tools/offline/?.lua;" .. package.path
@@ -152,6 +154,59 @@ NameOnly(plate)
 wow.Fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. (n * 2)) -- (heard again: the same plate)
 local still, kept = OursOn(plate)
 Check(still and kept.nameOnly, "a name-only plate's own text kept through its arrival")
+
+-- Target colors (PlateParts' TintTarget): painted on the unit frame each
+-- frame while its tint is kept. A tinted plate let go of the Forever way, its
+-- frame handed to the next plate.
+local function TintCase(old, removal)
+	ns.plateGoneFrameOld = old or nil
+	n = n + 1
+	local frame = NewFrame()
+	local first, second = NewPlate(), NewPlate()
+	local a, b = "nameplate" .. (n * 2), "nameplate" .. (n * 2 + 1)
+	Arrive(first, frame, a)
+	local ok, err = pcall(ns.platePartsTint.Set, first, 1, a, { bar = "target", name = "target" })
+	if not ok then print("WARN tint: " .. tostring(err)) end
+	local tinted = ns.platePartsTint.Of(frame) ~= nil
+	if removal then
+		Leave(first, a, true)
+	else
+		byUnit[a], first.UnitFrame = nil, nil
+	end
+	Arrive(second, frame, b)
+	local left = ns.platePartsTint.Of(frame) ~= nil
+	ns.plateGoneFrameOld = nil
+	return tinted, left
+end
+local tinted, left = TintCase(true, true)
+Check(tinted and left, "old way, Forever's order: the target's colors left on the frame, now the next plate's (the bug)")
+tinted, left = TintCase(false, true)
+Check(tinted and not left, "fixed, Forever's order: the target's colors given back")
+tinted, left = TintCase(false, false)
+Check(tinted and not left, "fixed, no removal heard: given back as the frame's next plate arrives")
+
+-- The second line (guild or title, PlateGuild.lua): made on the plate's unit
+-- frame of then, moved onto its frame of now, which the pool can change.
+-- luacheck: push ignore 121 122
+UnitGUID = function(unit) return "Player-1-" .. tostring(unit) end
+GetGuildInfo = function() return "Guild" end
+-- luacheck: pop
+ns.plateGuildLevel = 1
+do
+	n = n + 1
+	local frameA, frameB, plate = NewFrame(), NewFrame(), NewPlate()
+	local a, b = "nameplate" .. (n * 2), "nameplate" .. (n * 2 + 1)
+	Arrive(plate, frameA, a)
+	ns.SetPlateGuild(plate, 1, 1)
+	local line = ns.PlateLine2Text(plate)
+	Leave(plate, a, true)
+	Arrive(plate, frameB, b)
+	ns.SetPlateGuild(plate, 1, 1)
+	local again = ns.PlateLine2Text(plate)
+	Check(line ~= nil and again == line and line:GetParent() == frameB,
+		"guild line: on the plate's new unit frame (made on " .. tostring(line and "the old one" or "none")
+		.. ", parent now " .. tostring(line and (line:GetParent() == frameB and "the new" or "another")) .. ")")
+end
 
 for _, warning in ipairs(wow.warnings) do
 	if warning:find("PlateParts") or warning:find("NAME_PLATE") then print("WARN " .. warning) end
