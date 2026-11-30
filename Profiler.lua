@@ -55,9 +55,52 @@ end
 -- The slow calls (a section over SLOW_MS): when, what of it took the time,
 -- and how long after a fight's start or end, for the hitches (2026-11-21: up
 -- to 86 ms frames around fights, with only each part's worst to go by).
+-- Each part's start and end are kept, so what holds what is known (parts are
+-- listed flat under their section at any depth): "own" is each one's time
+-- that no part over 0.5 ms in it covers, the section's too (2026-11-28 audit
+-- A5: the analyzer had guessed every part sat under the biggest).
 local SLOW_MS, SLOW_KEEP, SLOW_PARTS = 8, 12, 5
+local KID_MS = 0.5
+local EDGE = 0.005 -- (ms: a part's start read a call before or after its caller's)
+local function SlowOwn(name, ms)
+	local kids = run.kids
+	for i, kid in ipairs(kids) do
+		-- (its parent: the smallest other part around it; ties to the one that ended later)
+		local parent
+		for j, other in ipairs(kids) do
+			if j ~= i and other[3] <= kid[3] + EDGE and kid[4] <= other[4] + EDGE and other[2] >= kid[2]
+				and (other[2] > kid[2] or j > i) and (not parent or other[2] < parent[2]) then
+				parent = other
+			end
+		end
+		kid.parent = parent
+	end
+	local sectionOwn = ms
+	for _, kid in ipairs(kids) do
+		kid.own = kid[2]
+	end
+	for _, kid in ipairs(kids) do
+		if kid.parent then
+			kid.parent.own = kid.parent.own - kid[2]
+		else
+			sectionOwn = sectionOwn - kid[2]
+		end
+	end
+	local list = { { name, sectionOwn } }
+	for _, kid in ipairs(kids) do
+		list[#list + 1] = { kid[1], kid.own }
+	end
+	table.sort(list, function(a, b) return a[2] > b[2] or (a[2] == b[2] and a[1] < b[1]) end)
+	local out = {}
+	for _, item in ipairs(list) do
+		if item[2] < KID_MS or #out >= SLOW_PARTS then break end
+		out[#out + 1] = ("%s %.1f"):format(item[1], item[2])
+	end
+	return #out > 0 and (" ; own: " .. table.concat(out, ", ")) or ""
+end
 local function NoteSlow(name, ms, kb)
 	local kids = run.kids
+	local own = SlowOwn(name, ms)
 	table.sort(kids, function(a, b) return a[2] > b[2] end)
 	local parts = {}
 	for i = 1, math.min(#kids, SLOW_PARTS) do
@@ -66,14 +109,14 @@ local function NoteSlow(name, ms, kb)
 	local now = GetTime()
 	local fight = run.fightAt and ("%s %.1f s before"):format(run.fightWhat, now - run.fightAt) or "no fight change yet"
 	local slow = run.slow
-	slow[#slow + 1] = { ms = ms, text = ("at %.1f s: %s %.1f ms, %s, %s (fight %s)%s: %s"):format(now - run.startedAt,
+	slow[#slow + 1] = { ms = ms, text = ("at %.1f s: %s %.1f ms, %s, %s (fight %s)%s: %s%s"):format(now - run.startedAt,
 		name, ms, InCombatLockdown() and "in combat" or "out of combat", ns.lastCinematic and "CineMode" or "normal UI",
 		fight, kb < 0 and (", memory %.0f KB: a collection ran in it"):format(kb) or "",
-		#parts > 0 and table.concat(parts, ", ") or "(no timed parts)") }
+		#parts > 0 and table.concat(parts, ", ") or "(no timed parts)", own) }
 	table.sort(slow, function(a, b) return a.ms > b.ms end)
 	slow[SLOW_KEEP + 1] = nil
 end
-local function Record(name, isSection, ms, kb, parentName, nested)
+local function Record(name, isSection, ms, kb, parentName, nested, started)
 	local stat
 	if isSection then
 		stat = Stat(sections, name)
@@ -82,7 +125,7 @@ local function Record(name, isSection, ms, kb, parentName, nested)
 		wipe(run.kids)
 	else
 		if parentName == nil then return end
-		if ms >= 0.5 then run.kids[#run.kids + 1] = { name, ms } end
+		if ms >= KID_MS then run.kids[#run.kids + 1] = { name, ms, started or 0, (started or 0) + ms } end
 		local parent = Stat(sections, parentName)
 		parent.children = parent.children or {}
 		stat = Stat(parent.children, name)
@@ -113,7 +156,7 @@ local function Finish(name, isSection, parentName, started, memory, pausedMs, pa
 		current = nil
 	end
 	if ns.profiling and run then
-		Record(name, isSection, ms, kb, parentName, wrappedCalls - before)
+		Record(name, isSection, ms, kb, parentName, wrappedCalls - before, started)
 	end
 	return ...
 end
@@ -195,7 +238,7 @@ function ns.ProfileStep(fn, started, memory)
 	markCalls[#markCalls] = nil
 	if ns.profiling then
 		Record(stepNames[fn] or localNames[fn] or "(step)", current == nil, ms, kb, current,
-			before and wrappedCalls - before)
+			before and wrappedCalls - before, started)
 	end
 end
 
@@ -206,7 +249,8 @@ end
 -- Callers check ns.profiling first. Outside a section: not recorded.
 function ns.ProfileAdd(name, ms, kb)
 	if ns.profiling and run and current ~= nil then
-		Record(name, false, ms, kb or 0, current)
+		-- (It ends now: the caller timed it just before.)
+		Record(name, false, ms, kb or 0, current, nil, clock() - ms)
 	end
 end
 

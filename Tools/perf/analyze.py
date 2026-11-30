@@ -563,14 +563,22 @@ def slow_calls(rec):
             m = SLOW_RE.search(line)
             if not m:
                 continue
-            parts = []
-            for p in m.group(7).split(", "):
-                pm = re.match(r"(.+) ([\d.]+)$", p)
-                if pm:
-                    parts.append((pm.group(1), float(pm.group(2))))
+            # (Since 2026-11-30 the line ends with " ; own: X 2.1, Y 0.9": each
+            # one's time no part in it covers, the section's too: Profiler.lua
+            # SlowOwn, from each part's start and end.)
+            listed, _, own_text = m.group(7).partition(" ; own: ")
+
+            def pairs(text):
+                out_pairs = []
+                for p in text.split(", "):
+                    pm = re.match(r"(.+) ([\d.]+)$", p)
+                    if pm:
+                        out_pairs.append((pm.group(1), float(pm.group(2))))
+                return out_pairs
             out.append({"at": float(m.group(1)), "section": m.group(2), "ms": float(m.group(3)),
                         "combat": m.group(4) == "in combat", "mode": m.group(5), "fight": m.group(6),
-                        "gc": "collection ran" in line, "parts": parts})
+                        "gc": "collection ran" in line, "parts": pairs(listed),
+                        "own": pairs(own_text) if own_text else None})
     return out
 
 
@@ -620,6 +628,39 @@ def kind_of(rec):
     return "%s | %s | %s | %s | %s | %s | %s" % (rec.get("client"), "deep" if rec.get("deep") else "normal",
                                                  st.get("mode", "?"), fights, st.get("place", "?"),
                                                  st.get("group", "?"), band)
+
+
+HIDDEN_MS = 2.0  # a slow call's time no timer explains, worth naming
+
+
+def slow_hidden(s):
+    """[(name, ms)] of a slow call's time that no timed part explains.
+    Recordings since 2026-11-30 say it (" ; own:", from each part's start and
+    end): the section's own and each part's own. Older ones list parts flat,
+    with nothing on what holds what, so only the least that's sure, and only
+    when every part over 0.5 ms is listed (fewer than 5): the section's own,
+    its ms minus all of them (parts inside others make it more, never less);
+    and the biggest part's, minus every other part. (2026-11-28 audit A5:
+    siblings were taken as its parts, and the section's own never named.)"""
+    if s.get("own") is not None:
+        return [(name, ms) for name, ms in s["own"] if ms >= HIDDEN_MS]
+    parts = {}
+    for pname, pms in s["parts"]:
+        key = pname[3:] if pname.startswith("ns.") else pname
+        parts[key] = max(parts.get(key, 0), pms)
+    out = []
+    if len(s["parts"]) >= 5:
+        return out
+    least = s["ms"] - sum(pms for _, pms in s["parts"])
+    if least >= HIDDEN_MS:
+        out.append((s["section"], least))
+    ordered = sorted(parts.items(), key=lambda kv: -kv[1])
+    if ordered:
+        top_name, top_ms = ordered[0]
+        least = top_ms - sum(v for _, v in ordered[1:])
+        if least >= HIDDEN_MS:
+            out.append((top_name, least))
+    return out
 
 
 class Issue:
@@ -679,10 +720,17 @@ def analyze(rec, history, index, top):
                                 "worst %.2f ms against %.3f average" % (worst, avg),
                                 "a rare path is %dx the normal one: find what that call did" % (worst / max(avg, 0.001)),
                                 r, r["section"]))
-        # Garbage: collection runs in proportion to it.
-        if kb >= 2.0 and not (r["section"] is None and r.get("children")):
-            issues.append(Issue("garbage", name, kb / 20, "%.1f KB a second" % kb,
-                                "%.2f KB a call" % (kb / max(calls * frames_per_s, 0.001)), r, r["section"]))
+        # Garbage: collection runs in proportion to it. A section's own: its
+        # KB minus its parts' (parts can sit in each other, so this is the
+        # least it makes itself; 2026-11-28 audit A6: a section with any part
+        # was never flagged).
+        own_kb = kb
+        if r["section"] is None and r.get("children"):
+            own_kb = kb - sum(c.get("kb", 0) for c in r["children"])
+        if own_kb >= 2.0:
+            issues.append(Issue("garbage", name, own_kb / 20, "%.1f KB a second%s" % (
+                                    own_kb, " of its own (%.1f with its parts)" % kb if own_kb != kb else ""),
+                                "%.2f KB a call" % (own_kb / max(calls * frames_per_s, 0.001)), r, r["section"]))
         # Called too often: per-call costs add up, and the answer rarely changes.
         if calls >= 3 and avg < 0.01 and r["section"] is not None:
             issues.append(Issue("chatty", name, calls * max(avg, per_call_cost) / 2,
@@ -693,23 +741,13 @@ def analyze(rec, history, index, top):
     # Hidden time: slow calls whose timed parts don't add up.
     slows = slow_calls(rec)
     for s in slows:
-        parts = {}
-        for pname, pms in s["parts"]:
-            key = pname[3:] if pname.startswith("ns.") else pname
-            parts[key] = max(parts.get(key, 0), pms)
-        # the biggest part and what's under it: parts listed flat, so the
-        # biggest one's own uncovered time = it minus the next ones it calls
-        ordered = sorted(parts.items(), key=lambda kv: -kv[1])
-        if ordered:
-            top_name, top_ms = ordered[0]
-            covered = sum(v for k, v in ordered[1:] if v < top_ms)
-            hidden = top_ms - covered
-            if top_ms >= 3 and hidden >= 0.6 * top_ms and len(ordered) <= 4:
-                issues.append(Issue("hidden", top_name, hidden / 2,
-                                    "%.1f ms of a %.1f ms slow call no timer below it explains (at %.1f s, %s, %s)"
-                                    % (hidden, s["ms"], s["at"], "fight" if s["combat"] else "calm", s["mode"]),
-                                    "its local functions aren't timed: name them (ns.ProfileName) or time the "
-                                    "branches, then record again", None, s["section"]))
+        for hname, hidden in slow_hidden(s):
+            issues.append(Issue("hidden", hname, hidden / 2,
+                                "%.1f ms of a %.1f ms slow call no timer below it explains (at %.1f s, %s, %s%s)"
+                                % (hidden, s["ms"], s["at"], "fight" if s["combat"] else "calm", s["mode"],
+                                   ", a collection ran in it" if s["gc"] else ""),
+                                "its local functions aren't timed: name them (ns.ProfileName) or time the "
+                                "branches, then record again", None, s["section"]))
     # Unwrapped time: the game sees more than the timers.
     if game is not None:
         real_gap, gap_wrappers = untimed_gap(rec, game)
@@ -729,9 +767,13 @@ def analyze(rec, history, index, top):
         prev = max(same, key=lambda h: h.get("finished") or 0)
         prev_real = real_ms(prev)[0]
         trend = (prev, prev_real)
-        prev_rows = {r["name"]: r for r in rows(prev)}
+        # (By section and name: a part of the same name under another
+        # section is another row. 2026-11-28 audit A4.)
+        def row_key(r):
+            return r["section"], r["name"][3:] if r["name"].startswith("ns.") else r["name"]
+        prev_rows = {row_key(r): r for r in rows(prev)}
         for r in all_rows:
-            p = prev_rows.get(r["name"])
+            p = prev_rows.get(row_key(r))
             if not p:
                 continue
             d = r.get("ms", 0) - p.get("ms", 0)
@@ -1108,6 +1150,73 @@ def login_check():
     return bad
 
 
+class _NoIndex:
+    files, locals_by_file = {}, {}
+
+    def find(self, name):
+        return []
+
+
+def _rec(sections, lines=(), finished=2000, **more):
+    rec = {"client": "forever", "fps": 60, "frameMs": 16.7, "seconds": 120, "finished": finished,
+           "sections": sections, "lines": list(lines), "start": {"mode": "CineMode", "plates": 3},
+           "end": {"plates": 3}, "total": sum(s["ms"] for s in sections)}
+    rec.update(more)
+    return rec
+
+
+def _row(name, ms, kb=0.0, children=None, calls=1.0):
+    row = {"name": name, "ms": ms, "calls": calls, "average": ms / calls, "worst": ms, "kb": kb}
+    if children is not None:
+        row["children"] = children
+    return row
+
+
+def _issues(rec, history=()):
+    res = analyze(rec, list(history), _NoIndex(), 50)
+    return {(i.kind, i.name) for m in res["ranked"] + res["oneoffs"] for i in m["issues"]}
+
+
+def analyze_check():
+    """analyze(): regressions by section and name (A4), a slow call's hidden
+    time (A5), a section's own garbage (A6). 2026-11-28 audit."""
+    bad = []
+    # A4: "Foo" under two sections, the same as before in each: no regression.
+    def two(foo_x, foo_y, finished):
+        return _rec([_row("X", 1.0, children=[_row("Foo", foo_x)]), _row("Y", 0.5, children=[_row("Foo", foo_y)])],
+                    finished=finished)
+    got = {k for k in _issues(two(0.5, 0.01, 2000), [two(0.5, 0.01, 1000)]) if k[0] == "regression"}
+    if got:
+        bad.append("A4: same rows as before, regressions %r" % sorted(got))
+    got = {k for k in _issues(two(0.5, 0.2, 2000), [two(0.5, 0.01, 1000)]) if k[0] == "regression"}
+    if got != {("regression", "Foo")}:
+        bad.append("A4: Foo under Y grew 0.01 -> 0.2, regressions %r" % sorted(got))
+    # A5: slow calls.
+    head = "    at 5.0 s: A %s ms, out of combat, CineMode (fight no fight change yet): "
+    cases = [
+        ("own: the section, a part and its part", "10.0", "B 6.0, C 3.0 ; own: A 4.0, B 3.0, C 3.0",
+         {"A", "B", "C"}),
+        ("own: nothing hidden", "9.0", "B 8.0 ; own: B 1.0, A 1.0", set()),
+        ("old line: siblings, the section's own", "10.0", "B 4.0, C 4.0", {"A"}),
+        ("old line: one part, its own and the section's", "12.0", "B 6.0", {"A", "B"}),
+        ("old line: five parts listed (more may be): nothing sure", "20.0",
+         "B 9.0, C 1.0, D 1.0, E 1.0, F 1.0", set()),
+    ]
+    for what, ms, parts, want in cases:
+        rec = _rec([_row("A", 0.01)], lines=["slow calls (over 8 ms), slowest first:", head % ms + parts])
+        got = {name for kind, name in _issues(rec) if kind == "hidden"}
+        if got != want:
+            bad.append("A5: %s: hidden %r, not %r" % (what, sorted(got), sorted(want)))
+    # A6: a section's own garbage.
+    for what, kb, kids, want in [("7 KB/s its own", 10.0, [3.0], True), ("all in its part", 10.0, [9.5], False),
+                                 ("no parts", 3.0, None, True)]:
+        rec = _rec([_row("S", 0.01, kb=kb, children=None if kids is None else [_row("P", 0.001, kb=k) for k in kids])])
+        got = ("garbage", "S") in _issues(rec)
+        if got != want:
+            bad.append("A6: %s: section flagged %r, not %r" % (what, got, want))
+    return bad
+
+
 def selftest():
     bad = []
     lines = ["CinematicDev: now 2.182, average 1.696, worst 216.87", "Cinematic: now 3.879, average 0.809, worst 112.35",
@@ -1131,6 +1240,7 @@ def selftest():
         bad.append("empty / missing")
     bad += source_check()
     bad += login_check()
+    bad += analyze_check()
     print("selftest: %s" % ("PASS" if not bad else "FAIL\n  " + "\n  ".join(bad)))
     return not bad
 
