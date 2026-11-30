@@ -4963,7 +4963,7 @@ do
 		rings.watch = CreateFrame("Frame")
 		for _, event in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "ACTIONBAR_SLOT_CHANGED",
 			"ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "UPDATE_SHAPESHIFT_FORM", "PLAYER_TALENT_UPDATE",
-			"ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+			"ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "PLAYER_ENTERING_WORLD" }) do
 			pcall(rings.watch.RegisterEvent, rings.watch, event)
 		end
 		rings.watch:SetScript("OnEvent", function() rings.dirty = true end)

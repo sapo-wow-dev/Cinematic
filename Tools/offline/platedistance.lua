@@ -238,6 +238,11 @@ local function RunClient(client, toc)
 	SPELLS[101].max = 30
 	wow.Fire("SPELLS_CHANGED")
 	Check("rings: Bolt 30 again: enemy at 35 within 36 = false", Within("nameplate2", 36) == false)
+	-- (A talent learned on a Classic-style client: its event, the release review 2026-11-30.)
+	reads = calls.reads
+	wow.Fire("CHARACTER_POINTS_CHANGED")
+	Asks(1)
+	Check("rings: read again once after CHARACTER_POINTS_CHANGED", calls.reads == reads + 1, calls.reads - reads)
 	reads = calls.reads
 	Asks(61)
 	Check("rings: read again within a minute with no event", calls.reads == reads + 1, calls.reads - reads)
