@@ -94,6 +94,9 @@ end
 
 local function Settle(key, at, focus, holders)
 	local left = false
+	-- (Pressed while still in the air from the last jump: the game doesn't jump
+	-- again then. Said on the line, as the state at the end can't show it.)
+	local airborne = Yes(Call(IsFalling)) and "in the air at the press" or "on the ground at the press"
 	local function Look()
 		if Yes(Call(IsFalling)) or Yes(Call(IsFlying)) then left = true end
 	end
@@ -103,9 +106,10 @@ local function Settle(key, at, focus, holders)
 		local called = watch.lastCall >= at - 0.05
 		if called and left then
 			watch.jumped = watch.jumped + 1
-			Say(("%s: jumped"):format(key))
+			-- (In the air at the press, "jumped" may be the last jump still going.)
+			Say(("%s: jumped%s"):format(key, airborne:find("in the air") and " (in the air at the press)" or ""))
 		elseif called then
-			Say(("%s: CALLED, NO JUMP | %s"):format(key, State()))
+			Say(("%s: CALLED, NO JUMP (%s) | %s"):format(key, airborne, State()))
 		else
 			Say(("%s: MISS, no jump call | bound %s | text box %s | keyboard held by %s | %s"):format(key, Bound(key),
 				focus, holders, State()))
@@ -139,10 +143,14 @@ local function Start(quiet)
 			if not watch.on then return end
 			local now = GetTime()
 			watch.lastCall = now
-			-- (No key of Jump's seen down this frame or just before.)
-			if not (watch.lastPress and now - watch.lastPress < 0.2) then
-				Say("jump call, no press seen (a tap under a frame long, or another key or button) | " .. State())
-			end
+			-- (No key of Jump's seen down around it. The call runs before the
+			-- next frame's poll sees the key: looked at a moment later. Every
+			-- jump logged this on 2026-11-30 when looked at at once.)
+			C_Timer.After(0.15, function()
+				if not (watch.lastPress and math.abs(watch.lastPress - now) < 0.2) then
+					Say("jump call, no press seen (a tap under a frame long, or another key or button) | " .. State())
+				end
+			end)
 		end)
 	end
 	JumpKeys()
