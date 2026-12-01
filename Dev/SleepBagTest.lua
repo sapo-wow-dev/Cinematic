@@ -4,7 +4,10 @@
 -- stay till DONE (about 3 minutes). Steps:
 --   1 setup  hands off: the saved Resting ID and what spell it is, the
 --            language, Well-Rested now, may the row show here (and why not);
---            the saved ID cleared so this stay learns it afresh (put back after)
+--            the saved ID cleared so this stay learns it afresh (put back after).
+--            Already lying in the bag: the card's read vs the game's buffs, is
+--            it on screen, a shot; the ID kept and step 2 skipped
+--            (started where you are)
 --   2 bag    YOUR TURN: use the bag. Every buff new or refreshed in the 6 s
 --            after Unroll Bag (what Learn() picks from), the ID it learned and
 --            its name: Resting or another buff (cause 1)
@@ -60,13 +63,24 @@ local function BuffLine(list)
 end
 
 local function StateLine(s)
-	return ("in bag %s, stacks %s, unread %s, saved ID %s, learning %s, may show %s%s, frame shown %s, alpha %.2f, wanted %s, text %q"):format(
-		tostring(s.inBag), tostring(s.stacks), tostring(s.unread), tostring(s.savedID), tostring(s.learning),
+	return ("in bag %s, stacks %s, full for %s, unread %s, saved ID %s, learning %s, may show %s%s, frame shown %s, alpha %.2f, wanted %s, text %q"):format(
+		tostring(s.inBag), tostring(s.stacks), s.fullAt and ("%.0f s"):format(GetTime() - s.fullAt) or "-",
+		tostring(s.unread), tostring(s.savedID), tostring(s.learning),
 		tostring(s.allowed), s.why and (" (" .. s.why .. ")") or "", tostring(s.shown), s.alpha or 0,
 		tostring(s.wanted), tostring(s.text))
 end
 
-local startStacks, learnedID
+-- In the bag by the game's own buffs: the saved Resting ID on you, or a buff
+-- named Resting (English).
+local function GameInBag(buffs, savedID)
+	if savedID and buffs[savedID] then return true end
+	for _, b in pairs(buffs) do
+		if b.name == "Resting" then return true end
+	end
+	return false
+end
+
+local startStacks, learnedID, alreadyIn
 
 ns.TestKit.Define({
 	name = "sleepbagtest",
@@ -94,11 +108,29 @@ ns.TestKit.Define({
 			r:Log("buffs now: " .. BuffLine(buffs))
 			startStacks = buffs[WELL_RESTED] and math.max(1, tonumber(buffs[WELL_RESTED].count) or 1) or 0
 			r:Log(("Well-Rested now %d/3%s"):format(startStacks,
-				startStacks >= 3 and ": already full, so the line shows Fully rested for 5 s only (cause 3)" or ""))
+				startStacks >= 3 and ": already full, so the line shows Fully rested and the time left the whole stay" or ""))
 			r:Verdict(s.allowed, "the row may show here: " .. tostring(s.allowed) .. (s.why and (" (" .. s.why .. ")") or ""))
+			-- (Already lying in the bag as it starts: started where you are, the
+			-- saved ID kept and the bag step skipped. 2026-12-01: "im in a
+			-- sleeping bag and the card isnt showing".)
+			local gameIn = GameInBag(buffs, s.savedID)
+			alreadyIn = gameIn or s.inBag == true
+			r:Log(("in the bag by the game's buffs %s, by the card %s"):format(tostring(gameIn), tostring(s.inBag)))
+			if alreadyIn then
+				r:Verdict(s.inBag == gameIn, ("the card reads you in the bag as the game's buffs do: card %s, buffs %s"):format(
+					tostring(s.inBag), tostring(gameIn)))
+				r:Verdict(s.shown and (s.alpha or 0) > 0.5,
+					("the card is on screen now: frame shown %s, alpha %.2f"):format(tostring(s.shown), s.alpha or 0))
+				r:Shot("lying in the bag as the test starts", { behind = s.frame })
+				return
+			end
 			r:Set("sleepBagRestingID", nil) -- (this stay learns it afresh; the old one put back after)
 		end },
 		{ key = "bag", title = "use the bag: what it learns", run = function(r)
+			if alreadyIn then
+				r:Log("already lying in the bag: nothing to use, the saved ID kept")
+				return
+			end
 			local before = Buffs()
 			r:WaitFor("Use your Cozy Sleeping Bag now and lie in it. Stay lying till DONE (about 3 minutes).", {
 				events = { "UNIT_SPELLCAST_SUCCEEDED" },
@@ -147,6 +179,7 @@ ns.TestKit.Define({
 		{ key = "stay", title = "lying in the bag: does the line show", say = "Hands off: stay lying in the bag till DONE.", handsOff = true, run = function(r)
 			local start, last, shot = GetTime(), nil, false
 			local below, missed = 0, 0
+			local full, fullMissed, fullTimed = 0, 0, false
 			while GetTime() - start < 240 do
 				local s = ns.SleepBagState()
 				local line = StateLine(s)
@@ -166,8 +199,14 @@ ns.TestKit.Define({
 					r:Log("out of the bag (got up, or Resting not read)")
 					break
 				end
-				if s.fullAt and GetTime() - s.fullAt > 8 then
-					r:Log(("3/3 seen; shown now %s (fades 5 s after full, by design)"):format(tostring(s.shown and s.alpha > 0.05)))
+				-- (At 3/3 it stays up with the time left, 2026-12-01: watched 15 s on.)
+				if s.inBag and s.fullAt and GetTime() - s.fullAt > 2 then
+					full = full + 1
+					if not (s.shown and (s.alpha or 0) > 0.5) then fullMissed = fullMissed + 1 end
+					if type(s.text) == "string" and s.text:find("%(") then fullTimed = true end
+				end
+				if s.fullAt and GetTime() - s.fullAt > 15 then
+					r:Log(("3/3 for 15 s; shown now %s, text %q"):format(tostring(s.shown and s.alpha > 0.05), tostring(s.text)))
 					break
 				end
 				r:Sleep(1)
@@ -177,7 +216,13 @@ ns.TestKit.Define({
 			else
 				r:Verdict(missed == 0, ("shown the whole stay below 3/3: missed %d of %d checks"):format(missed, below))
 			end
-			r:Verdict(shot or startStacks >= 3, "the line was seen on screen: " .. tostring(shot))
+			if full == 0 then
+				r:Skip("never in the bag at 3/3 for long: see the lines above")
+			else
+				r:Verdict(fullMissed == 0, ("still shown at 3/3 (no fade): missed %d of %d checks"):format(fullMissed, full))
+				r:Verdict(fullTimed, "at 3/3 it says Fully rested with the time left: " .. tostring(fullTimed))
+			end
+			r:Verdict(shot, "the line was seen on screen: " .. tostring(shot))
 		end },
 	},
 })

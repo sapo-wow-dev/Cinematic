@@ -20,4 +20,5 @@ Flight time bar (same thread): not in this test yet.
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 2 | 2026-12-01 | queue qcc42 (sleepbagtest, can start already in the bag) | Q4 YES: already 3/3 (2846 s left), learned Resting 1331671, "Fully rested" on screen, faded 5 s after 3/3; 6 PASS, 0 errors | the stay below 3/3 (started full) |
 | 1 | 2026-11-29 | queue qc647 (sleepbagtest) | Q1-Q3, Q5: 7 PASS, 0 errors; not reproduced | the player's "sometimes" case: a buff cast in the window, a non-English client, or their Show in row; needs their /cine debug sleepbag |

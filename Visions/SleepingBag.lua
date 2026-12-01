@@ -4,8 +4,10 @@
 -- on you), a line in the middle of the top letterbox bar shows how many you
 -- have, "Well-Rested 1/3", and one bar for the timer: a third of it for
 -- each stack, the next one's third filling up as its minute goes (at 1/3, a
--- third full). A new stack makes it flash. At 3/3 it says Fully rested for a
--- moment and fades; getting up (Resting gone) fades it too. With no
+-- third full). A new stack makes it flash. At 3/3 it says Fully rested and
+-- Well-Rested's time left, and stays up while you lie there (2026-12-01:
+-- it faded 5 s after 3/3, so lying down full showed nothing); getting up
+-- (Resting gone) fades it. With no
 -- letterbox up: just inside the top of the screen. Its font and color are
 -- its row's look (the Style tab), its Show in row says where it may show.
 -- Every change of the two auras goes in the log ("sleepbag"), to see what
@@ -22,7 +24,7 @@ local MAX = 3               -- stacks Well-Rested goes up to
 local STACK_TIME = 60       -- seconds in the bag a stack takes (the Resting aura's time, if it doesn't say)
 local FADE = 0.6            -- seconds a fade in or out takes
 local CHECK = 0.5           -- seconds between asks of whether it may show (and its place)
-local FULL_HOLD = 5         -- seconds Fully rested stays before it fades
+local FULL_HOLD = 5         -- seconds Camp Benefits (and the Test's 3/3) stays before it fades
 local PULSE = 0.9           -- seconds a new stack's flash takes to fade
 local LOW = 0.025           -- with no bar: its middle this far under the top, a share of the screen's height
 local TEST_STEP = 4         -- the Test's seconds a stack
@@ -368,7 +370,10 @@ local function Line()
 	if not full and nextAt then
 		coming = math.max(0, math.min(1, 1 - (nextAt - now) / (test and TEST_STEP or STACK_TIME)))
 	end
-	return full and L["Fully rested"] or ("%s %d/%d"):format(WellRestedName(), stacks, MAX),
+	local _, ends = Now()
+	local fullText = ends and ends > now and ("%s (%s)"):format(L["Fully rested"], Left(ends - now))
+		or L["Fully rested"]
+	return full and fullText or ("%s %d/%d"):format(WellRestedName(), stacks, MAX),
 		math.min(1, (stacks + coming) / MAX), MAX
 end
 
@@ -406,7 +411,7 @@ local function Wanted()
 	local now = GetTime()
 	if test then return now - test.start < TestLength() end
 	if state.inBag then
-		if fullAt and now - fullAt > FULL_HOLD then return false end
+		-- (Up the whole stay, 3/3 too: Fully rested and the time left.)
 		return ns.CardAllowed("sleepBag") and true or false
 	end
 	if camp.since then

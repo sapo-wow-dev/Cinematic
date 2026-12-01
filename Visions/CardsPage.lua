@@ -2185,7 +2185,7 @@ function ns.CreateCardSettingsPanel(kit)
 		stack:Note(content, L["Its look is on the Style tab, its sound on the Sounds tab."], NOTE_W)
 	end)
 	parts.Part("sleepBag", function()
-		stack:Note(content, L["Shows in the top bar while you're in a sleeping bag, and fades at 3/3 or as you " ..
+		stack:Note(content, L["Shows in the top bar while you're in a sleeping bag, at 3/3 too, and fades as you " ..
 			"get up. Its font and color are on the Style tab; it plays no sound."], NOTE_W)
 	end)
 	for _, id in ipairs({ "cleared", "discover", "newZone", "arrival", "rested", "levelUp", "achievement", "explore", "almost", "step",
