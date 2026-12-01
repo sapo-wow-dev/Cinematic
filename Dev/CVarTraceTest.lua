@@ -44,6 +44,10 @@
 --     (db.cvarsBefore): kept while a stand-in other character still has a
 --     value of ours, forgotten after (PASS / FAIL). All put back in the same
 --     frame. Also Dev/Prerelease.lua's smoke check.
+--   5 enemieson (2026-12-01, the user: "fix my saved enemy plates value"):
+--     your own enemy plates set to on (ns.SetYourCVar, and the account's own
+--     taken as on), then CineMode on and off: PASS if they stay on. NOT put
+--     back: it fixes the saved value. Only when asked: /cine debug cvartrace 5.
 -- Your own values and CineMode put back at the end (or at the next login if
 -- the run was cut off: the kit's putBack).
 local _, ns = ...
@@ -622,6 +626,46 @@ ns.TestKit.Define({
 				local ok, detail = ns.CVarTraceGiveBackCheck()
 				if ok == nil then return r:Skip(detail) end
 				r:Verdict(ok, "the give-back under a hold keeps the hold, puts yours in its saved value: " .. detail)
+			end },
+		-- (Not put back: it fixes the player's saved value, on purpose.)
+		{ key = "enemieson", title = "your own enemy plates set on, kept through CineMode off", seconds = 8, handsOff = true,
+			run = function(r)
+				local cvar = "nameplateShowEnemies"
+				if InCombatLockdown() then return r:Skip("in a fight: plate settings can't change then") end
+				if GetCVar(cvar) == nil then return r:Skip(cvar .. " isn't on this client") end
+				local function State(label)
+					local holder = ns.CVarHolder(cvar)
+					local chars = {}
+					for name in pairs(ns.db.cvarsOursChars and ns.db.cvarsOursChars[cvar] or {}) do chars[#chars + 1] = name end
+					table.sort(chars)
+					r:Log(("%s: %s %s, held by %s, yours saved %s, account's own %s, characters with a row value %s"):format(
+						label, cvar, tostring(GetCVar(cvar)), holder and tostring(holder.label) or "none",
+						tostring(ns.db.savedCVars[cvar]), tostring(ns.db.cvarsBefore and ns.db.cvarsBefore[cvar]),
+						#chars > 0 and table.concat(chars, ", ") or "none"))
+				end
+				State("before")
+				local cineWas = CineOn()
+				r:Keep("cineWas", cineWas)
+				-- (Yours set as the Game Settings page's Yours column does; and the
+				-- account's own taken as on, so a character's older 0 can't move
+				-- over it at that character's next login.)
+				r:Verdict(ns.SetYourCVar(cvar, "1") == true, "yours set to 1 (ns.SetYourCVar)")
+				ns.OwnCVarsBefore()[cvar] = "1"
+				State("set")
+				-- (Through a CineMode off, as the run that found it: on, then off.)
+				if not cineWas and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+				r:Sleep(2)
+				State("CineMode " .. (CineOn() and "on" or "off (could not turn it on)"))
+				if CineOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+				r:Sleep(2)
+				State("CineMode off")
+				r:Verdict(not CineOn() and GetCVar(cvar) == "1" and ns.db.savedCVars[cvar] == nil,
+					("after CineMode off: enemy plates %s (yours saved %s)"):format(tostring(GetCVar(cvar)),
+					tostring(ns.db.savedCVars[cvar])))
+				if cineWas and not CineOn() and _G.Cinematic_ToggleCineMode then
+					_G.Cinematic_ToggleCineMode()
+					r:Log("CineMode back on, as it was")
+				end
 			end },
 	},
 })
