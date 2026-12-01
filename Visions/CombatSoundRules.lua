@@ -197,6 +197,10 @@ local function StartHeld(id, level, seconds, file)
 end
 
 function ns.PlayCombatSound(id, volume)
+	-- (Cinematic stopped for the session, ns.Suspend: no cue, your Ambience
+	-- volume left alone. A fight's cue set it after a stop: the simprobe run,
+	-- 2026-12-01.)
+	if ns.IsSuspended() then return end
 	local entry = SOUND[id]
 	local seconds = entry and entry[4] or 3
 	if GetCVar("Sound_EnableAmbience") ~= "1" then
@@ -212,6 +216,7 @@ end
 -- game's ambient sound off: at your sound effects volume, share not heard.
 local fileSound -- (its handle, while it may be playing)
 function ns.PlayAmbienceFile(id, share, seconds)
+	if ns.IsSuspended() then return false end -- (stopped: as PlayCombatSound)
 	local played
 	if GetCVar("Sound_EnableAmbience") ~= "1" then
 		played = Start(id, "SFX", seconds, true)
@@ -239,6 +244,12 @@ guard:RegisterEvent("PLAYER_ENTERING_WORLD")
 guard:RegisterEvent("PLAYER_LOGOUT")
 guard:SetScript("OnEvent", function(self, event)
 	if event == "PLAYER_ENTERING_WORLD" then self:UnregisterEvent(event) end
+	if ns.db then Restore(true) end
+end)
+-- (A safety stop: the cue playing cut, your Ambience volume back at once.)
+ns.OnSafetyStop(function()
+	Stop(CUT_MS)
+	fileSound = nil
 	if ns.db then Restore(true) end
 end)
 

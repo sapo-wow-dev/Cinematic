@@ -714,6 +714,13 @@ function ns.Cards.Fire(id, card, force)
 	end
 	card.id, card.forced = id, force and true or nil
 	if not force then
+		-- (Cinematic stopped for the session, ns.Suspend: no card, nor its sound.
+		-- A fight's card and its cue played after a stop: the simprobe run,
+		-- 2026-12-01. A Test from its page still shows.)
+		if ns.IsSuspended() then
+			Note(card, L["skipped"], "off", L["Cinematic is stopped for this session: /cine resume starts it again."])
+			return false
+		end
 		local allowed, why, yield = ns.CardAllowed(id, card.edge)
 		if not allowed then
 			Note(card, L["skipped"], yield and "held" or "off", why)

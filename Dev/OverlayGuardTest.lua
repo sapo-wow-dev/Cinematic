@@ -14,6 +14,9 @@
 --              the script ended, Shoulder Cam's settings back, nothing of
 --              theirs written while stopped, no script can start; /cine
 --              resume brings Shoulder Cam back (card 2026-11-30-suspend-cameras)
+--   5 sounds   a fight cue playing, a safety stop: your Ambience volume back
+--              at once; stopped, no fight card and no cue, the volume left
+--              alone (card 2026-12-01-suspend-sounds)
 -- Into CinematicDB.overlayGuardTestLog. Dev copy only.
 local _, ns = ...
 
@@ -159,6 +162,37 @@ ns.TestKit.Define({
 			r:Sleep(1.5)
 			r:Verdict(GetCVar("CameraKeepCharacterCentered") == "0", "after /cine resume: Shoulder Cam on again")
 			ns.StopCameraScript()
+		end },
+		{ key = "sounds", title = "a safety stop with a fight cue playing, then a fight card while stopped", handsOff = true,
+			seconds = 6, run = function(r)
+			r:Set("cards", true)
+			r:Set("combatOnEnter", true)
+			if GetCVar("Sound_EnableAmbience") ~= "1" then
+				return r:Skip("the game's ambient sound is off: cues play as sound effects, no volume to hold")
+			end
+			local yours = GetCVar("Sound_AmbienceVolume")
+			-- (Entering combat's first sound, half volume.)
+			local first = ns.ParseCombatSounds(ns.db.combatSounds)
+			local id
+			for _, rule in ipairs(first) do
+				if rule.edge == "in" and rule.sounds[1] then id = rule.sounds[1][1] break end
+			end
+			ns.PlayCombatSound(id or 700, 0.5)
+			r:Log(("cue %s: Sound_AmbienceVolume %s (yours %s)"):format(tostring(id or 700), GetCVar("Sound_AmbienceVolume"), yours))
+			r:Verdict(ns.db.combatHeldAmbience ~= nil, "before: the cue holds your Ambience volume")
+			ns.suspendQuiet = true
+			ns.Suspend("overlayguard test, sounds")
+			r:Verdict(SameNumber(GetCVar("Sound_AmbienceVolume"), yours) and ns.db.combatHeldAmbience == nil,
+				("the stop gave the Ambience volume back at once: %s (yours %s)"):format(GetCVar("Sound_AmbienceVolume"), yours))
+			ns.PlayCombatSound(id or 700, 0.5)
+			if ns.CardFightCard then ns.CardFightCard(true) end
+			r:Sleep(1) -- (the fight card's cue comes 0.25 s after it)
+			r:Verdict(not (ns.Cards and ns.Cards.Current()), "stopped: no fight card")
+			r:Verdict(SameNumber(GetCVar("Sound_AmbienceVolume"), yours) and ns.db.combatHeldAmbience == nil,
+				("stopped: no cue, the volume left alone (%s)"):format(GetCVar("Sound_AmbienceVolume")))
+			ns.Resume()
+			ns.suspendQuiet = nil
+			r:Sleep(1)
 		end },
 	},
 })
