@@ -333,6 +333,7 @@ Dev\PvpCardTest.lua
 Dev\MinimapSquareTest.lua
 Dev\WindowSpotsTest.lua
 Dev\CardEventsTest.lua
+Dev\LevelUpCardTest.lua
 Dev\PerfTest.lua
 Dev\ResetPopupTest.lua
 Dev\ResetCvarsTest.lua
