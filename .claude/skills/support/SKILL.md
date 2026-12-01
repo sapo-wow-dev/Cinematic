@@ -137,7 +137,7 @@ run, and build it with the test kit (`Dev/TestKit.lua`,
 `ns.TestKit.Define`), which makes the `/cine debug <name>` command, the box,
 the undo and the context line. Hand it over through the test queue (/test
 skill, "Hand over through the test queue": `Tools/testqueue.py add`, then
-`wait <id>` in the foreground, /test skill); when the wait ends I read it with
+`wait <id>` in the background, then end the turn, /test skill); when the wait ends I read it with
 `python -I .claude/skills/test/read_log.py testQueue_<id>`.
 
 **USER RULE: we run the tests first.** When it can be tested here, write the
