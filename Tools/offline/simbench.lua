@@ -153,6 +153,57 @@ for _, client in ipairs({ "forever", "retail" }) do
 	bench:Apply({ 0, "e", "NAME_PLATE_UNIT_REMOVED", "nameplate3" })
 	Check("a plate gone", C_NamePlate.GetNamePlateForUnit("nameplate3") == nil and not UnitExists("nameplate3"))
 	Check("the report says what game data is missing", bench:Report():find("console settings: ", 1, true) ~= nil)
+	-- The engine map, on three frames of known behaviour: one changing every
+	-- frame, one setting the same value every frame, one changing only after
+	-- an event (its own frame loop otherwise idle).
+	do
+		local mapBench = Bench.New({ client = client, fps = 20 })
+		mapBench.counting = true
+		local busy = CreateFrame("Frame", "SimMapBusy", UIParent)
+		local n = 0
+		busy:SetScript("OnUpdate", function(f) n = n + 1 f:SetAlpha(n % 2) end)
+		local same = CreateFrame("Frame", "SimMapSame", UIParent)
+		same:SetScript("OnUpdate", function(f) f:SetAlpha(1) end)
+		local fade = CreateFrame("Frame", "SimMapFade", UIParent)
+		local tick = 0
+		fade:SetScript("OnUpdate", function(f)
+			tick = tick + 1
+			local phase = tick % 50
+			if phase < 5 then f:SetAlpha(phase / 5) end -- (a 5-frame fade every 50 frames)
+		end)
+		local woken = CreateFrame("Frame", "SimMapWoken", UIParent)
+		local due = false
+		local k = 0
+		woken:SetScript("OnUpdate", function(f)
+			if due then
+				due = false
+				k = k + 1
+				f:SetAlpha(k % 2)
+			end
+		end)
+		for step = 1, 200 do
+			if step % 10 == 0 then
+				mapBench:Fire("SIM_TEST_EVENT")
+				due = true
+			end
+			mapBench:Step(0.05)
+		end
+		local lines = table.concat(mapBench:EngineMap(), "\n")
+		local function Row(name) return lines:match("[^\n]*" .. name .. "[^\n]*") end
+		Check("map: a frame changing every frame is kept on the frame loop",
+			(Row("SimMapBusy") or ""):find("keep on the frame loop", 1, true) ~= nil, Row("SimMapBusy"))
+		Check("map: a frame setting the same value every frame: changed something once only, the rest no-ops",
+			(Row("SimMapSame") or ""):find("changed something once only", 1, true) ~= nil, Row("SimMapSame"))
+		Check("map: a frame changing only after an event: off the frame loop, on that event",
+			(Row("SimMapWoken") or ""):find("on SIM_TEST_EVENT", 1, true) ~= nil, Row("SimMapWoken"))
+		Check("map: a frame fading in short streaks, idle between: frame loop only while changing",
+			(Row("SimMapFade") or ""):find("frame loop only while changing %(changes in streaks of [45] frames") ~= nil,
+			Row("SimMapFade"))
+		fade:SetScript("OnUpdate", nil)
+		busy:SetScript("OnUpdate", nil)
+		same:SetScript("OnUpdate", nil)
+		woken:SetScript("OnUpdate", nil)
+	end
 end
 
 -- Cinematic through the scenarios.

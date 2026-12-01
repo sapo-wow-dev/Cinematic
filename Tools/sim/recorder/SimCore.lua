@@ -15,6 +15,15 @@ local select, type, tostring = select, type, tostring
 local function Secret(value)
 	return issecretvalue ~= nil and issecretvalue(value) or false
 end
+-- Text that can be a table key: a string, not a secret one. On retail an
+-- event's unit argument can come secret (type() still "string"), and
+-- indexing a table with it errors "cannot be indexed with secret keys"
+-- (rule retail.events.secret-unit-arg; CinematicRecorder, a dungeon pull,
+-- 2026-12-01).
+local function Plain(value)
+	return type(value) == "string" and not Secret(value)
+end
+Core.Secret, Core.Plain = Secret, Plain
 local function Clock()
 	return debugprofilestop and debugprofilestop() or 0
 end
@@ -86,7 +95,7 @@ listener:SetScript("OnEvent", function(_, event, ...)
 	local started = Clock()
 	if event == "CVAR_UPDATE" then
 		local name = ...
-		if type(name) == "string" then
+		if Plain(name) then
 			local key = name:lower()
 			cvarUpdates[key] = GetTime()
 			if Core.watchForeign and not (ownWrites[key] and GetTime() - ownWrites[key] < 1) then
@@ -95,10 +104,10 @@ listener:SetScript("OnEvent", function(_, event, ...)
 		end
 	elseif event == "NAME_PLATE_UNIT_ADDED" then
 		local unit = ...
-		if type(unit) == "string" then plateTokens[unit] = true end
+		if Plain(unit) then plateTokens[unit] = true end
 	elseif event == "NAME_PLATE_UNIT_REMOVED" then
 		local unit = ...
-		if type(unit) == "string" then plateTokens[unit] = nil end
+		if Plain(unit) then plateTokens[unit] = nil end
 	end
 	-- The combat log's payload, read in its own handler (the only time the
 	-- reader answers): { ok, fields... }.
@@ -249,6 +258,7 @@ local function Change(was, unit, field, text)
 	return #unit + #field + #text + 3
 end
 local function LookUnit(unit)
+	if not Plain(unit) then return 0 end -- (a secret unit token: can't be a key, can't be looked at)
 	local bytes = 0
 	local was = seen[unit] or {}
 	seen[unit] = was

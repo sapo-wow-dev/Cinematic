@@ -1,0 +1,444 @@
+== flight | forever | Cinematic.toc | profile Balanced | 86 fps | 95 s | 8187 frames
+in CineMode 100% of the frames
+
+-- game data used
+engine rules: 395
+API docs: 8440 functions and events
+console settings: 1800 (client forever|version 1.60.1|build 71139|toc 16001|at 2026-11-30 18:47)
+behaviours from engine rules:
+  visible    all.frame.onupdate-visible-only: tested
+  order      all.frame.in-frame-order: tested
+  cvarCase   forever.cvar.names-any-case: tested
+  secret     forever.unitpower.mana-secret: tested
+  cvarUpdate forever.cvar.cvar-update-on-change: tested
+  secureFlag forever.cvar.secure-flag: tested
+  cvarAbsent forever.cvar.absent-names: tested
+  softTarget forever.softtarget.cvars-protected-combat: tested
+  cleu       forever.combatlog.cleu-forbidden: tested
+assumptions (no rule yet):
+  retail, Classic Era: CVAR_UPDATE on every SetCVar, setting names as written, every name there (Forever's rules forever.cvar.* not run on them)
+  retail, Classic Era: the frame order as Forever's (rule all.frame.in-frame-order run on Forever only)
+  an event reaches the frames registered for it in the order they were made (no rule); the game's events all at the frame's start (the rule saw some at its end too)
+  a setting written in a fight with a new value: blocked as the same value is (rule forever.cvar.secure-flag ran same-value writes only)
+  Edit Mode: two preset layouts (Modern, Classic), the first active, none saved, 5 a type at most
+  the quest log empty (recordings don't hold it): quest features see no quests
+  stand-in values: every frame at 0,0 100x20 (GetRect), the minimap at zoom 0 of 5, no tracking types
+  a frame's Is.../Has... question the stand-in has no answer for: no (a stub answered yes: a menu never closed)
+
+-- loops (OnUpdate)
+14.0 OnUpdates run a frame on average
+  100.0% of frames  FeatureLoop Atmosphere/TeleportVision.lua:329
+  100.0% of frames  FeatureLoop Camera/CameraScripts.lua:3380
+  100.0% of frames  FeatureLoop Camera/ZoomGuard.lua:246
+  100.0% of frames  FeatureLoop QoL/Campfire.lua:663
+  100.0% of frames  FeatureLoop Visions/HealVisionFrames.lua:859
+  100.0% of frames  SetOnUpdate Core.lua:3930
+  100.0% of frames  SetOnUpdate Effects.lua:3228
+  100.0% of frames  SetOnUpdate Effects.lua:711
+  100.0% of frames  SetOnUpdate Options.lua:3114
+  100.0% of frames  SetOnUpdate UI/CooldownStacks.lua:216
+  100.0% of frames  frame made at Camera/Director.lua:19
+  100.0% of frames  frame made at Core.lua:4051
+   96.2% of frames  frame made at Core.lua:4093
+   96.2% of frames  SetOnUpdate Visions/FlightLine.lua:153
+    2.6% of frames  SetOnUpdate Profiles/ProfileModules.lua:1261
+    1.1% of frames  SetOnUpdate UI/NodeSweep.lua:2896
+    0.5% of frames  SetOnUpdate UI/Bubbles.lua:1062
+    0.2% of frames  SetOnUpdate Visions/QuestGlow.lua:1274
+
+-- events (sent, and handler calls)
+    17.1/s  CVAR_UPDATE
+     3.8/s  SPELL_ACTIVATION_OVERLAY_HIDE
+     0.4/s  BN_FRIEND_INFO_CHANGED
+     0.3/s  ACTION_RANGE_CHECK_UPDATE
+     0.3/s  SPELL_UPDATE_USABLE
+     0.2/s  AREA_POIS_UPDATED
+     0.2/s  FOG_OF_WAR_UPDATED
+     0.2/s  MOUNT_JOURNAL_USABILITY_CHANGED
+     0.2/s  UNIT_DAMAGE
+     0.1/s  WORLD_CURSOR_TOOLTIP_UPDATE
+     0.1/s  UNIT_FACTION
+     0.1/s  NAME_PLATE_UNIT_ADDED
+     0.1/s  NAME_PLATE_UNIT_REMOVED
+     0.1/s  ZONE_CHANGED
+     0.1/s  UNIT_TARGET
+     0.1/s  UPDATE_MOUSEOVER_UNIT
+     0.1/s  CONSOLE_MESSAGE
+     0.1/s  BN_INFO_CHANGED
+     0.1/s  CRITERIA_UPDATE
+     0.0/s  GLOBAL_MOUSE_DOWN
+  (76 more kinds)
+    17.1/s  FeatureLoop Frames.lua:11396 <- CVAR_UPDATE
+    17.1/s  frame made at Atmosphere/Music.lua:146 <- CVAR_UPDATE
+    17.1/s  frame made at Core.lua:3409 <- CVAR_UPDATE
+    17.1/s  frame made at Effects.lua:5824 <- CVAR_UPDATE
+    17.1/s  frame made at Frames.lua:10096 <- CVAR_UPDATE
+    17.1/s  frame made at Frames.lua:163 <- CVAR_UPDATE
+    17.1/s  frame made at Graphics.lua:286 <- CVAR_UPDATE
+    17.1/s  frame made at Options.lua:17897 <- CVAR_UPDATE
+    17.1/s  frame made at Options.lua:4241 <- CVAR_UPDATE
+    17.1/s  frame made at Plates/PlateLayout.lua:845 <- CVAR_UPDATE
+    17.1/s  frame made at Profiles/Profiles.lua:401 <- CVAR_UPDATE
+    17.1/s  frame made at Style/UnitStyle.lua:2916 <- CVAR_UPDATE
+    17.1/s  frame made at Visions/DamageVision.lua:1263 <- CVAR_UPDATE
+     0.1/s  frame made at Effects.lua:4651 <- UNIT_FACTION
+     0.1/s  frame made at Frames.lua:5386 <- UNIT_FACTION
+     0.1/s  frame made at Plates/PlateParts.lua:3624 <- UNIT_FACTION
+     0.1/s  frame made at Style/UnitStyle.lua:2916 <- UNIT_FACTION
+     0.1/s  SetOnUpdate Effects.lua:3228 <- NAME_PLATE_UNIT_ADDED
+     0.1/s  SetOnUpdate Effects.lua:3228 <- NAME_PLATE_UNIT_REMOVED
+     0.1/s  frame made at Core.lua:4051 <- NAME_PLATE_UNIT_ADDED
+  (182 more)
+
+-- timers: 3457 fired
+    1630 made  timer Effects.lua:5832
+      12 made  timer Style/CombatTextStyle.lua:2247
+      11 made  timer Camera/CameraScripts.lua:1713
+       4 made  timer Camera/ShoulderCalibrate.lua:536
+       3 made  timer Effects.lua:1009
+       3 made  timer Style/UnitStyle.lua:2900
+       2 made  ticker =(tail call):-1
+       2 made  timer Camera/QuestCam.lua:1233
+       2 made  timer Frames.lua:6685
+       2 made  timer Frames.lua:7278
+       2 made  timer Style/QuestTrackerStyle.lua:418
+       1 made  timer =(tail call):-1
+       1 made  timer Frames.lua:9276
+       1 made  timer Style/PersonalManaCost.lua:261
+       1 made  timer Visions/CardMoments.lua:1345
+  (5 more)
+
+-- reads of the game (a second)
+    1787.8  UnitAffectingCombat
+    1768.8  InCombatLockdown
+     353.7  IsMouselooking
+     204.1  GetRealZoneText
+     137.4  GetCameraZoom
+     130.1  UnitIsDeadOrGhost
+      92.3  GetPlayerFacing
+      88.1  GetCVarBool
+      86.0  GetCursorPosition
+      86.0  UnitOnTaxi
+      86.0  C_PlayerInfo.GetGlidingInfo
+      86.0  GetSubZoneText
+      77.8  UnitExists
+      48.5  GetCVar
+      34.4  UnitChannelInfo
+      33.4  UnitCastingInfo
+      30.9  ChatEdit_GetActiveWindow
+      28.7  IsModifierKeyDown
+      13.9  C_NamePlate.GetNamePlateForUnit
+       8.0  UnitIsPlayer
+-- calls into the game (a second)
+    1109.9  SetAlpha
+     291.6  SetShown
+     258.2  SetVertexColor
+     129.1  SetSize
+      18.0  SetCVar
+       7.7  Hide
+       5.7  Show
+       2.1  CameraZoomOut
+       0.7  CameraZoomIn
+       0.2  ClearAllPoints
+       0.2  SetDesaturated
+       0.2  SetPoint
+       0.2  MoveViewLeftStart
+       0.1  SetTexture
+       0.1  MoveViewRightStart
+       0.1  SetText
+       0.1  MoveViewUpStart
+       0.1  MoveViewDownStart
+       0.0  MoveViewLeftStop
+       0.0  MoveViewRightStop
+
+-- blocked
+  none
+-- asked, not modelled: functions (the stand-in's stub answered)
+  x5867   UnitIsPVP  (in this client's docs)
+  x3572   UnitIsGhost  (in this client's docs)
+  x1890   GetSheathState  (in this client's docs)
+  x1686   GetAreaSpiritHealerTime  (in this client's docs)
+  x682    UnitPosition  (in this client's docs)
+  x622    UnitIsFriend  (in this client's docs)
+  x489    UnitIsAFK  (in this client's docs)
+  x314    UnitPlayerControlled  (in this client's docs)
+  x266    GetMouseFoci  (in this client's docs)
+  x152    UnitCanAttack  (in this client's docs)
+  x136    UnitInVehicle  (in this client's docs)
+  x88     C_QuestLog.GetActivePreyQuest  (in this client's docs)
+  x31     SetUnitCursorTexture  (in this client's docs)
+  x20     UnitIsPVPFreeForAll  (in this client's docs)
+  x12     CheckInteractDistance  (in this client's docs)
+  x8      UnitInParty  (in this client's docs)
+  x8      UnitSex  (in this client's docs)
+  x2      GetCursorInfo  (in this client's docs)
+  x2      GetMoney  (in this client's docs)
+  x1      UnitClassification  (in this client's docs)
+  x1      UnitPowerType  (in this client's docs)
+-- asked, not modelled: game frames and tables (the stand-in's stub answered)
+  x25678  CinematicRuleEditor
+  x9425   SettingsPanel
+  x3073   CreateColor
+  x2510   WorldMapFrame
+  x2046   EditModeManagerFrame
+  x1941   MacroFrame
+  x1941   PlayerSpellsFrame
+  x1941   SpellBookFrame
+  x1825   GossipFrame
+  x1825   QuestFrame
+  x1823   MerchantFrame
+  x1822   AchievementFrame
+  x1822   AddonList
+  x1822   AuctionFrame
+  x1822   AuctionHouseFrame
+  x1822   BankFrame
+  x1822   BarberShopFrame
+  x1822   CharacterFrame
+  x1822   ChatConfigFrame
+  x1822   CinematicFrame
+  x1822   ClassTrainerFrame
+  x1822   CollectionsJournal
+  x1822   CommunitiesFrame
+  x1822   CraftFrame
+  x1822   EncounterJournal
+  (280 more)
+-- engine map: every job, where it runs, how often it changes anything (228 jobs; 46 bench entries left out, each standing for the named job it ran)
+   (a change: a frame call or game setting given something other than it last had, or the view moved:
+    MoveView*, zoom, SetView. Reads aren't changes. Proposals follow the thresholds below: for weighing,
+    not decided. Not calibrated against the game's profiler yet: plan step 6.)
+   thresholds: a frame job runs in >= 50% of frames; keep >= 80% of runs changing; idle < 20%; busy event >= 10 runs/s; set off by: an event 2x likelier before a changing run; animating: streaks of >= 3 frames
+     runs/s  frames changing changes/s   no-op/s  reads/s  job: where now -> proposal
+       86.0    100%       0%       0.0       0.0    258.0  Camera director guard: every frame -> off the frame loop: changed nothing here
+                                                     its parts: Camera director
+       86.0    100%      21%      19.8       0.9    262.6  Camera script watcher: every frame -> frame loop only while changing (asleep when idle)
+                                                     its parts: MenuWindowOpen, NPCWindowOpen
+       86.0    100%       0%       0.0       0.0     86.0  Camera speed watch: every frame -> off the frame loop: changed nothing here
+       86.0    100%       0%       0.0       0.0     96.2  Campfire sit button: every frame -> off the frame loop: changed nothing here
+       86.0    100%       0%       0.0       0.0      9.4  Enemies in yd fade: every frame -> off the frame loop: changed nothing here
+       86.0    100%       0%       0.0       0.0      0.0  Heal Vision loop: every frame -> off the frame loop: changed nothing here
+       86.0    100%       0%       0.0    1025.3      0.0  Plate keeper: every frame -> off the frame loop: changed nothing here
+       86.0    100%      33%     156.5     533.4   2957.1  Update tick: every frame -> frame loop only while changing (asleep when idle)
+                                                     its parts: ActiveEvent, GetCombatShownFrames, GetPlaceType, IsEntryHovered, Plates refresh step, RefreshAllPlates
+       86.0    100%       0%       0.0       0.0      0.0  frame: FeatureLoop Atmosphere/TeleportVision.lua:329: every frame -> off the frame loop: changed nothing here
+       86.0    100%       0%       0.0       0.0    128.4  frame: FeatureLoop Camera/ZoomGuard.lua:246: every frame -> off the frame loop: changed nothing here
+       86.0    100%       0%       0.0       0.0      0.0  frame: SetOnUpdate Options.lua:3114: every frame -> off the frame loop: changed nothing here
+       86.0    100%       0%       0.0       0.0      0.0  frame: SetOnUpdate UI/CooldownStacks.lua:216: every frame -> off the frame loop: changed nothing here
+       82.7     96%       0%       0.0       0.0    330.9  Orbit camera (every frame): every frame -> off the frame loop: changed nothing here
+                                                     its parts: IsCameraOffHere
+       82.7     96%       0%       0.0      82.7     82.2  frame: SetOnUpdate Visions/FlightLine.lua:153: every frame -> off the frame loop: changed nothing here
+       32.5      1%       0%       0.0       0.0     14.3  Feature loop gates: ticker, event NAME_PLATE_UNIT_ADDED, event PLAYER_SOFT_INTERACT_CHANGED -> timer mostly idle: slower
+       18.7     10%       0%       0.0       1.0      1.0  timer =(tail call):-1: ticker, timer -> timer mostly idle: slower
+       17.1     18%       0%       0.0       0.0      0.0  CVAR_UPDATE event: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  Graphics+ event: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  event CVAR_UPDATE: FeatureLoop Frames.lua:11396: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  event CVAR_UPDATE: frame made at Atmosphere/Music.lua:146: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  event CVAR_UPDATE: frame made at Effects.lua:5824: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  event CVAR_UPDATE: frame made at Frames.lua:10096: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  event CVAR_UPDATE: frame made at Frames.lua:163: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  event CVAR_UPDATE: frame made at Options.lua:17897: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  event CVAR_UPDATE: frame made at Options.lua:4241: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  event CVAR_UPDATE: frame made at Plates/PlateLayout.lua:845: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  event CVAR_UPDATE: frame made at Profiles/Profiles.lua:401: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  event CVAR_UPDATE: frame made at Style/UnitStyle.lua:2916: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  event CVAR_UPDATE: frame made at Visions/DamageVision.lua:1263: event CVAR_UPDATE -> busy event (17/s): a cooldown, once a frame or every X s, with a trailing run
+       17.1     18%       0%       0.0       0.0      0.0  timer Effects.lua:5832: timer -> timer mostly idle: slower
+        4.8      6%       0%       0.0       0.0      0.0  Cooldown stacks: every frame -> off the frame loop: changed nothing here
+        4.0      5%       0%       0.0       0.0      0.0  Cooldown Missing pass: ticker -> timer mostly idle: slower
+        4.0      5%       0%       0.0       0.0     46.6  Server message watch: ticker -> timer mostly idle: slower
+        2.2      3%       0%       0.0       0.0      0.4  frame: SetOnUpdate Profiles/ProfileModules.lua:1261: every frame -> off the frame loop: changed nothing here
+        2.0      2%       0%       0.0       0.0      2.0  Cooldown numbers: ticker -> timer mostly idle: slower
+        0.9      1%       1%       0.0       0.0      0.0  frame: SetOnUpdate UI/NodeSweep.lua:2896: every frame -> off the frame loop: changed something once only
+        0.6      0%       0%       0.0       0.0      1.1  Plate parts events: event UNIT_FACTION, event NAME_PLATE_UNIT_ADDED, event NAME_PLATE_UNIT_REMOVED -> on its event, but mostly changes nothing: check before working
+        0.5      0%       0%       0.0       0.0      0.1  Unit frame dress: timer, event PLAYER_TARGET_CHANGED, event UNIT_FACTION -> timer mostly idle: slower
+        0.5      1%       0%       0.0       0.0      0.0  frame: SetOnUpdate UI/Bubbles.lua:1062: every frame -> off the frame loop: changed nothing here
+        0.3      0%       0%       0.0       0.0      0.5  Combat text plates: event NAME_PLATE_UNIT_ADDED, event NAME_PLATE_UNIT_REMOVED -> on its event, but mostly changes nothing: check before working
+        0.2      0%       0%       0.0       0.0      0.3  Card moments events: event NAME_PLATE_UNIT_ADDED, event UPDATE_MOUSEOVER_UNIT, event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.2      0%      22%       0.0       0.1      1.6  frame: SetOnUpdate Visions/QuestGlow.lua:1274: every frame -> frame loop only while changing (asleep when idle)
+        0.1      0%       0%       0.0       0.0      0.0  event UNIT_FACTION: frame made at Effects.lua:4651: event UNIT_FACTION -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event UNIT_FACTION: frame made at Frames.lua:5386: event UNIT_FACTION -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event UNIT_FACTION: frame made at Style/UnitStyle.lua:2916: event UNIT_FACTION -> on its event, but mostly changes nothing: check before working
+        0.1      0%     100%       0.3       0.1      2.1  Core events: event NAME_PLATE_UNIT_ADDED -> fine on its event
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_ADDED: SetOnUpdate Effects.lua:3228: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_ADDED: frame made at Effects.lua:4755: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_ADDED: frame made at Effects.lua:994: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_ADDED: frame made at Plates/NameRowLook.lua:272: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.1  event NAME_PLATE_UNIT_ADDED: frame made at Plates/PlateGuild.lua:750: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_ADDED: frame made at Plates/PlateLayout.lua:845: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.1  event NAME_PLATE_UNIT_ADDED: frame made at Plates/PlateRowLook.lua:313: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.1  event NAME_PLATE_UNIT_ADDED: frame made at Style/PlateCastStyle.lua:1511: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.1  event NAME_PLATE_UNIT_ADDED: frame made at Style/PlateHealthStyle.lua:464: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      1.4  event NAME_PLATE_UNIT_ADDED: frame made at Visions/EmoteVision.lua:2730: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestMobs.lua:700: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestTalk.lua:2864: event NAME_PLATE_UNIT_ADDED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_REMOVED: SetOnUpdate Effects.lua:3228: event NAME_PLATE_UNIT_REMOVED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_REMOVED: frame made at Effects.lua:4755: event NAME_PLATE_UNIT_REMOVED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_REMOVED: frame made at Plates/NameRowLook.lua:272: event NAME_PLATE_UNIT_REMOVED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.1  event NAME_PLATE_UNIT_REMOVED: frame made at Plates/PlateGuild.lua:750: event NAME_PLATE_UNIT_REMOVED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.1  event NAME_PLATE_UNIT_REMOVED: frame made at Plates/PlateRowLook.lua:313: event NAME_PLATE_UNIT_REMOVED -> on its event, but mostly changes nothing: check before working
+        0.1      0%     100%       0.1       0.0      0.1  event NAME_PLATE_UNIT_REMOVED: frame made at Plates/PlateSleep.lua:227: event NAME_PLATE_UNIT_REMOVED -> fine on its event
+        0.1      0%       0%       0.0       0.0      0.1  event NAME_PLATE_UNIT_REMOVED: frame made at Visions/EmoteVision.lua:2730: event NAME_PLATE_UNIT_REMOVED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_REMOVED: frame made at Visions/QuestMobs.lua:700: event NAME_PLATE_UNIT_REMOVED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event NAME_PLATE_UNIT_REMOVED: frame made at Visions/QuestTalk.lua:2864: event NAME_PLATE_UNIT_REMOVED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  timer Style/CombatTextStyle.lua:2247: timer -> timer mostly idle: slower
+        0.1      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED: FeatureLoop Visions/QuestItemButton.lua:633: event ZONE_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.1      0.1  event ZONE_CHANGED: frame made at Camera/ShoulderCam.lua:4040: event ZONE_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED: frame made at Core.lua:2823: event ZONE_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED: frame made at Frames.lua:13883: event ZONE_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED: frame made at Frames.lua:5386: event ZONE_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED: frame made at Style/TintStyle.lua:1445: event ZONE_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED: frame made at Visions/QuestGlow.lua:718: event ZONE_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.1      0%     100%       0.1       0.0      0.0  timer Camera/CameraScripts.lua:1713: timer -> fine on its timer
+        0.1      0%       0%       0.0       0.0      0.0  event UNIT_TARGET: frame made at Visions/EmoteVision.lua:2730: event UNIT_TARGET -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.2  event UPDATE_MOUSEOVER_UNIT: SetOnUpdate Camera/QuestCam.lua:1100: event UPDATE_MOUSEOVER_UNIT -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event UPDATE_MOUSEOVER_UNIT: frame made at Effects.lua:4755: event UPDATE_MOUSEOVER_UNIT -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event UPDATE_MOUSEOVER_UNIT: frame made at Frames.lua:13883: event UPDATE_MOUSEOVER_UNIT -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event UPDATE_MOUSEOVER_UNIT: frame made at Frames.lua:4012: event UPDATE_MOUSEOVER_UNIT -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.5  event UPDATE_MOUSEOVER_UNIT: frame made at Plates/PlateSleep.lua:113: event UPDATE_MOUSEOVER_UNIT -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.2  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/EmoteVision.lua:2730: event UPDATE_MOUSEOVER_UNIT -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.0  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/QuestMobs.lua:700: event UPDATE_MOUSEOVER_UNIT -> on its event, but mostly changes nothing: check before working
+        0.1      0%       0%       0.0       0.0      0.1  Time of day check: ticker -> timer mostly idle: slower
+        0.1      0%       0%       0.0       0.0      0.0  Unit frame parts events: event PLAYER_TARGET_CHANGED, event UNIT_TARGET, event UNIT_FACTION -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  Find found frames: ticker -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  chat bubbles event: event PLAYER_TARGET_CHANGED, event CHAT_MSG_MONSTER_YELL, event ZONE_CHANGED_NEW_AREA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GLOBAL_MOUSE_DOWN: FeatureLoop Camera/Camera.lua:1572: event GLOBAL_MOUSE_DOWN -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GLOBAL_MOUSE_DOWN: frame made at Camera/Camera.lua:712: event GLOBAL_MOUSE_DOWN -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GLOBAL_MOUSE_DOWN: frame made at Camera/QuestCam.lua:1118: event GLOBAL_MOUSE_DOWN -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GLOBAL_MOUSE_DOWN: frame made at Camera/ShoulderCam.lua:2940: event GLOBAL_MOUSE_DOWN -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GLOBAL_MOUSE_UP: CinematicShoulderEscapeButton: event GLOBAL_MOUSE_UP -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GLOBAL_MOUSE_UP: FeatureLoop Camera/Camera.lua:1572: event GLOBAL_MOUSE_UP -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_SOFT_INTERACT_CHANGED: frame made at Camera/Camera.lua:831: event PLAYER_SOFT_INTERACT_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.3  event PLAYER_SOFT_INTERACT_CHANGED: frame made at Plates/PlateSleep.lua:113: event PLAYER_SOFT_INTERACT_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_SOFT_INTERACT_CHANGED: frame made at Visions/QuestMobs.lua:700: event PLAYER_SOFT_INTERACT_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:10288: event SPELL_UPDATE_COOLDOWN -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:12098: event SPELL_UPDATE_COOLDOWN -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:13883: event SPELL_UPDATE_COOLDOWN -> on its event, but mostly changes nothing: check before working
+        0.0      0%      25%       0.0       0.1      0.1  timer Camera/ShoulderCalibrate.lua:536: timer -> fine on its timer
+        0.0      0%       0%       0.0       0.0      0.0  event BAG_UPDATE_COOLDOWN: FeatureLoop Visions/QuestItemButton.lua:633: event BAG_UPDATE_COOLDOWN -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event BAG_UPDATE_COOLDOWN: frame made at Frames.lua:10462: event BAG_UPDATE_COOLDOWN -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.2  event PLAYER_SOFT_FRIEND_CHANGED: frame made at Plates/PlateSleep.lua:113: event PLAYER_SOFT_FRIEND_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_SOFT_FRIEND_CHANGED: frame made at Visions/QuestMobs.lua:700: event PLAYER_SOFT_FRIEND_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_AURA: FeatureLoop Visions/HealVisionFrames.lua:859: event UNIT_AURA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.3  timer Effects.lua:1009: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  Last time: event PLAYER_MONEY, event ZONE_CHANGED_NEW_AREA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  UNIT_AURA (camp benefits): event UNIT_AURA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  UNIT_AURA (campfire): event UNIT_AURA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.1  UNIT_AURA (peeks): event UNIT_AURA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  UNIT_AURA (sleeping bag): event UNIT_AURA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event CURSOR_CHANGED: frame made at QoL/DragEquip.lua:102: event CURSOR_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event MODIFIER_STATE_CHANGED: frame made at Options.lua:130: event MODIFIER_STATE_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_INTERACTION_MANAGER_FRAME_HIDE: frame made at Camera/ShoulderCam.lua:4040: event PLAYER_INTERACTION_MANAGER_FRAME_HIDE -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_INTERACTION_MANAGER_FRAME_HIDE: frame made at Effects.lua:4755: event PLAYER_INTERACTION_MANAGER_FRAME_HIDE -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_INTERACTION_MANAGER_FRAME_HIDE: frame made at RuleAxes.lua:117: event PLAYER_INTERACTION_MANAGER_FRAME_HIDE -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_INTERACTION_MANAGER_FRAME_SHOW: frame made at Camera/ShoulderCam.lua:4040: event PLAYER_INTERACTION_MANAGER_FRAME_SHOW -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_INTERACTION_MANAGER_FRAME_SHOW: frame made at Effects.lua:4755: event PLAYER_INTERACTION_MANAGER_FRAME_SHOW -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_INTERACTION_MANAGER_FRAME_SHOW: frame made at RuleAxes.lua:117: event PLAYER_INTERACTION_MANAGER_FRAME_SHOW -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: FeatureLoop Camera/ShoulderCam.lua:2749: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: FeatureLoop Visions/HealVisionFrames.lua:859: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: FeatureLoop Visions/QuestMobs.lua:1028: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%      50%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: frame made at Camera/ShoulderCam.lua:4040: event PLAYER_TARGET_CHANGED -> fine on its event
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: frame made at Core.lua:2676: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: frame made at Effects.lua:4755: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: frame made at Frames.lua:13883: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: frame made at Frames.lua:4565: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: frame made at Frames.lua:5386: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: frame made at Plates/NameRowLook.lua:272: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.1  event PLAYER_TARGET_CHANGED: frame made at Plates/PlateSleep.lua:113: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: frame made at Style/UnitFrameWatch.lua:232: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: frame made at Visions/CombatVision.lua:1347: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.1  event PLAYER_TARGET_CHANGED: frame made at Visions/EmoteVision.lua:2730: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_TARGET_CHANGED: frame made at Visions/QuestMobs.lua:700: event PLAYER_TARGET_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event QUEST_WATCH_LIST_CHANGED: FeatureLoop Visions/QuestItemButton.lua:633: event QUEST_WATCH_LIST_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event QUEST_WATCH_LIST_CHANGED: frame made at Frames.lua:8324: event QUEST_WATCH_LIST_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event QUEST_WATCH_LIST_CHANGED: frame made at Style/QuestTrackerStyle.lua:446: event QUEST_WATCH_LIST_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event QUEST_WATCH_LIST_CHANGED: frame made at Visions/QuestMobs.lua:553: event QUEST_WATCH_LIST_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event TAXIMAP_CLOSED: frame made at Camera/ShoulderCam.lua:4040: event TAXIMAP_CLOSED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_AURA: frame made at Camera/Director.lua:19: event UNIT_AURA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_AURA: frame made at Frames.lua:12098: event UNIT_AURA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_AURA: frame made at Frames.lua:13883: event UNIT_AURA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_AURA: frame made at UI/CooldownMissing.lua:381: event UNIT_AURA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_AURA: frame made at UI/Tracking.lua:88: event UNIT_AURA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_AURA: frame made at Visions/EmoteVision.lua:2730: event UNIT_AURA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UPDATE_BONUS_ACTIONBAR: SetOnUpdate Frames.lua:11285: event UPDATE_BONUS_ACTIONBAR -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UPDATE_BONUS_ACTIONBAR: frame made at Frames.lua:4974: event UPDATE_BONUS_ACTIONBAR -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UPDATE_SHAPESHIFT_FORM: SetOnUpdate Frames.lua:11285: event UPDATE_SHAPESHIFT_FORM -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UPDATE_SHAPESHIFT_FORM: frame made at Camera/ShoulderCalibrate.lua:532: event UPDATE_SHAPESHIFT_FORM -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UPDATE_SHAPESHIFT_FORM: frame made at Camera/ShoulderCam.lua:4040: event UPDATE_SHAPESHIFT_FORM -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UPDATE_SHAPESHIFT_FORM: frame made at Frames.lua:10802: event UPDATE_SHAPESHIFT_FORM -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UPDATE_SHAPESHIFT_FORM: frame made at Frames.lua:13883: event UPDATE_SHAPESHIFT_FORM -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UPDATE_SHAPESHIFT_FORM: frame made at Frames.lua:4974: event UPDATE_SHAPESHIFT_FORM -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event WEATHER_CHANGED: frame made at Frames.lua:5386: event WEATHER_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  timer Frames.lua:6685: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  timer Frames.lua:7278: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  timer Style/QuestTrackerStyle.lua:418: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  Mana Vision events: event UNIT_DISPLAYPOWER -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  Personal mana cost events: event UNIT_DISPLAYPOWER -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event ACTIONBAR_SLOT_CHANGED: SetOnUpdate Frames.lua:11285: event ACTIONBAR_SLOT_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event ACTIONBAR_SLOT_CHANGED: frame made at Frames.lua:4974: event ACTIONBAR_SLOT_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event CHAT_MSG_MONSTER_YELL: frame made at Camera/CameraScripts.lua:2995: event CHAT_MSG_MONSTER_YELL -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event CHAT_MSG_MONSTER_YELL: frame made at Camera/ChatCam.lua:207: event CHAT_MSG_MONSTER_YELL -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event COOLDOWN_VIEWER_SPELL_OVERRIDE_UPDATED: frame made at Frames.lua:10174: event COOLDOWN_VIEWER_SPELL_OVERRIDE_UPDATED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_CLOSED: FeatureLoop Camera/QuestCam.lua:1565: event GOSSIP_CLOSED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_CLOSED: frame made at Camera/CameraScripts.lua:2995: event GOSSIP_CLOSED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_CLOSED: frame made at Camera/ChatCam.lua:207: event GOSSIP_CLOSED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_CLOSED: frame made at Camera/ShoulderCam.lua:4040: event GOSSIP_CLOSED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_CLOSED: frame made at Effects.lua:4755: event GOSSIP_CLOSED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_CLOSED: frame made at Visions/QuestTalk.lua:2864: event GOSSIP_CLOSED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_SHOW: FeatureLoop Camera/QuestCam.lua:1565: event GOSSIP_SHOW -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_SHOW: frame made at Camera/CameraScripts.lua:2995: event GOSSIP_SHOW -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_SHOW: frame made at Camera/ChatCam.lua:207: event GOSSIP_SHOW -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_SHOW: frame made at Camera/MultiQuestFix.lua:208: event GOSSIP_SHOW -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_SHOW: frame made at Camera/ShoulderCam.lua:4040: event GOSSIP_SHOW -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_SHOW: frame made at Effects.lua:4755: event GOSSIP_SHOW -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_SHOW: frame made at Visions/QuestGlow.lua:1128: event GOSSIP_SHOW -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event GOSSIP_SHOW: frame made at Visions/QuestTalk.lua:2864: event GOSSIP_SHOW -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_CONTROL_LOST: frame made at Camera/Director.lua:19: event PLAYER_CONTROL_LOST -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_CONTROL_LOST: frame made at Frames.lua:5386: event PLAYER_CONTROL_LOST -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_FLAGS_CHANGED: frame made at Camera/Director.lua:19: event PLAYER_FLAGS_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_FLAGS_CHANGED: frame made at Frames.lua:5386: event PLAYER_FLAGS_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_MONEY: frame made at QoL/HunterAmmo.lua:282: event PLAYER_MONEY -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_MOUNT_DISPLAY_CHANGED: frame made at Camera/Director.lua:19: event PLAYER_MOUNT_DISPLAY_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_MOUNT_DISPLAY_CHANGED: frame made at Camera/ShoulderCalibrate.lua:532: event PLAYER_MOUNT_DISPLAY_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_MOUNT_DISPLAY_CHANGED: frame made at Camera/ShoulderCam.lua:444: event PLAYER_MOUNT_DISPLAY_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_MOUNT_DISPLAY_CHANGED: frame made at Frames.lua:13883: event PLAYER_MOUNT_DISPLAY_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_MOUNT_DISPLAY_CHANGED: frame made at Frames.lua:5386: event PLAYER_MOUNT_DISPLAY_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event PLAYER_MOUNT_DISPLAY_CHANGED: frame made at Frames.lua:5412: event PLAYER_MOUNT_DISPLAY_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event SCENARIO_UPDATE: frame made at Frames.lua:8324: event SCENARIO_UPDATE -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event SCENARIO_UPDATE: frame made at Frames.lua:9268: event SCENARIO_UPDATE -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event SPELLS_CHANGED: FeatureLoop Visions/QuestItemButton.lua:633: event SPELLS_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event SPELLS_CHANGED: SetOnUpdate Frames.lua:11285: event SPELLS_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event SPELLS_CHANGED: frame made at Frames.lua:10174: event SPELLS_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event SPELLS_CHANGED: frame made at Frames.lua:10802: event SPELLS_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event SPELLS_CHANGED: frame made at Frames.lua:10910: event SPELLS_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event SPELLS_CHANGED: frame made at Frames.lua:4974: event SPELLS_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event TAXIMAP_OPENED: frame made at Camera/ShoulderCam.lua:4040: event TAXIMAP_OPENED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_DISPLAYPOWER: frame made at Frames.lua:13883: event UNIT_DISPLAYPOWER -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_DISPLAYPOWER: frame made at Style/PersonalStyle.lua:658: event UNIT_DISPLAYPOWER -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_DISPLAYPOWER: frame made at Style/UnitFrameWatch.lua:232: event UNIT_DISPLAYPOWER -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_DISPLAYPOWER: frame made at UI/PersonalResources.lua:90: event UNIT_DISPLAYPOWER -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_FACTION: frame made at Frames.lua:5412: event UNIT_FACTION -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_FLAGS: frame made at Effects.lua:4651: event UNIT_FLAGS -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_FLAGS: frame made at Frames.lua:5412: event UNIT_FLAGS -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_MODEL_CHANGED: frame made at Camera/ShoulderCalibrate.lua:532: event UNIT_MODEL_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UNIT_MODEL_CHANGED: frame made at Camera/ShoulderCam.lua:4040: event UNIT_MODEL_CHANGED -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event UPDATE_INVENTORY_DURABILITY: frame made at Frames.lua:9303: event UPDATE_INVENTORY_DURABILITY -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED_NEW_AREA: FeatureLoop Visions/HealVisionFrames.lua:859: event ZONE_CHANGED_NEW_AREA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED_NEW_AREA: FeatureLoop Visions/QuestItemButton.lua:633: event ZONE_CHANGED_NEW_AREA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED_NEW_AREA: frame made at Core.lua:2823: event ZONE_CHANGED_NEW_AREA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED_NEW_AREA: frame made at Frames.lua:13883: event ZONE_CHANGED_NEW_AREA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED_NEW_AREA: frame made at Frames.lua:5386: event ZONE_CHANGED_NEW_AREA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED_NEW_AREA: frame made at Frames.lua:8324: event ZONE_CHANGED_NEW_AREA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED_NEW_AREA: frame made at Style/TintStyle.lua:1445: event ZONE_CHANGED_NEW_AREA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED_NEW_AREA: frame made at UI/NodeSweep.lua:124: event ZONE_CHANGED_NEW_AREA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  event ZONE_CHANGED_NEW_AREA: frame made at Visions/QuestGlow.lua:718: event ZONE_CHANGED_NEW_AREA -> on its event, but mostly changes nothing: check before working
+        0.0      0%       0%       0.0       0.0      0.0  timer Frames.lua:9276: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  timer Profiles/Backups.lua:186: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  timer Style/MinimapStyle.lua:579: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  timer Style/PersonalManaCost.lua:261: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  timer Visions/CardMoments.lua:1345: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  timer Visions/CardMoments.lua:1347: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  timer Visions/CardMoments.lua:1367: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  timer Visions/CardMoments.lua:498: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  timer Visions/CardMoments.lua:632: timer -> timer mostly idle: slower
+        0.0      0%       0%       0.0       0.0      0.0  timer Visions/QuestTalk.lua:2880: timer -> timer mostly idle: slower
+-- errors (a loop that errors on the stand-in counts wrong: fix the bench or the scenario)
+  none

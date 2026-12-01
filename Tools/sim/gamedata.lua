@@ -24,8 +24,15 @@ end
 -- "F Unit UnitPower(unit:UnitToken, type:number?) -> (power:number {SecretReturns=true})"
 -- "E Unit UNIT_POWER_UPDATE(unitTarget:UnitToken)"
 local function ParseDocs(lines)
-	local docs = { functions = {}, events = {}, namespaces = {}, count = 0 }
+	local docs = { functions = {}, events = {}, namespaces = {}, enums = {}, count = 0 }
 	for _, line in ipairs(lines) do
+		-- "T - PlayerInteractionType Enumeration(None:PlayerInteractionType {EnumValue=0}, ...)"
+		local enumName, fields = line:match("^T %S+ ([%w_]+) Enumeration%((.*)%)")
+		if enumName then
+			local enum = {}
+			for key, value in fields:gmatch("([%w_]+):[%w_]+ {EnumValue=(%-?%d+)") do enum[key] = tonumber(value) end
+			docs.enums[enumName] = enum
+		end
 		local kind, name, args = line:match("^([FE]) %S+ ([^%s(]+)%((.-)%)")
 		if kind == "F" then
 			local space = name:match("^([%w_]+)%.")

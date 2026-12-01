@@ -45,6 +45,7 @@ local ASSUMPTIONS = {
 	"a setting written in a fight with a new value: blocked as the same value is (rule forever.cvar.secure-flag "
 		.. "ran same-value writes only)",
 	"Edit Mode: two preset layouts (Modern, Classic), the first active, none saved, 5 a type at most",
+	"the quest log empty (recordings don't hold it): quest features see no quests",
 	"stand-in values: every frame at 0,0 100x20 (GetRect), the minimap at zoom 0 of 5, no tracking types",
 	"a frame's Is.../Has... question the stand-in has no answer for: no (a stub answered yes: a menu never closed)",
 }
@@ -111,7 +112,15 @@ function Bench.New(opts)
 	self.plates = {}
 	self.count = { onupdate = {}, onupdateFrames = 0, frames = 0, events = {}, handlers = {}, timersMade = {},
 		timersFired = 0, calls = {}, reads = {}, blocked = {}, asked = {}, errors = {}, cineFrames = 0, stops = {},
-		cineOff = {} }
+		cineOff = {}, eventFrames = {}, docsLack = {} }
+	-- Jobs (the engine map): every run of a profiled section (ns.Profiled's
+	-- name) and of each entry the bench makes (a frame's OnUpdate, an event's
+	-- handler, a timer), with the game calls made in it and whether they
+	-- changed anything. jobs[name] = { runs, useful, calls, changes, reads,
+	-- via = { [how it was set off] = runs }, frames = n, eventsBefore = { [event] = useful runs } }.
+	self.jobs = {}
+	self.stacks = {} -- [coroutine or "main"] = { { name, changed, via }, ... }
+	self.curEvents, self.prevEvents = {}, {}
 	self.counting = false
 	-- (A fresh install each time: a bench before this one in the same Lua
 	-- left its saved settings in the globals, and the next "login" wasn't
@@ -122,6 +131,161 @@ function Bench.New(opts)
 	self:Install()
 	return self
 end
+
+-- Jobs ---------------------------------------------------------------------------
+-- A stack per coroutine (a page build yields mid-job: its jobs stay on its
+-- own stack). An entry (OnUpdate, handler, timer) opens a job and closes
+-- everything above it after its pcall, so an error can't leave one open.
+local function Stack(self)
+	local key = coroutine.running() or "main"
+	local stack = self.stacks[key]
+	if not stack then
+		stack = {}
+		self.stacks[key] = stack
+	end
+	return stack
+end
+
+local function Job(self, name)
+	local job = self.jobs[name]
+	if not job then
+		job = { runs = 0, useful = 0, calls = 0, changes = 0, reads = 0, via = {}, frames = 0, lastFrame = -1,
+			eventsBefore = {} }
+		self.jobs[name] = job
+	end
+	return job
+end
+
+-- Opens a job; gives the depth to close back to.
+-- (An entry: the bench's own frame, event or timer job. A profiled section
+-- run straight from an entry is a job of its own; one run inside another
+-- section is part of that one.)
+function Bench:JobOpen(name, via)
+	local stack = Stack(self)
+	local depth = #stack
+	local below = stack[depth]
+	local run = { name = name, changed = false, via = via or (below and below.via) or "?", entry = via ~= nil }
+	-- (An entry is never a part: a handler set off by a job's own SetCVar is
+	-- its event's job, though its changes count for the job too.)
+	if below and not run.entry then
+		run.parent = (not below.entry) and below.name or nil
+		if below.entry then below.child = true end
+	end
+	stack[depth + 1] = run
+	return depth
+end
+
+-- Closes every job above depth, each counted as one run.
+function Bench:JobClose(depth)
+	local stack = Stack(self)
+	for k = #stack, depth + 1, -1 do
+		local run = stack[k]
+		stack[k] = nil
+		if self.counting then
+			local job = Job(self, run.name)
+			job.runs = job.runs + 1
+			job.via[run.via] = (job.via[run.via] or 0) + 1
+			job.entry = run.entry
+			if run.child then job.withChild = (job.withChild or 0) + 1 end
+			if run.parent then
+				job.parents = job.parents or {}
+				job.parents[run.parent] = (job.parents[run.parent] or 0) + 1
+			end
+			if job.lastFrame ~= self.count.frames then
+				job.lastFrame = self.count.frames
+				job.frames = job.frames + 1
+			end
+			if run.changed then
+				job.useful = job.useful + 1
+				-- (Streaks: changing in frame after frame, as a fade does, or
+				-- once now and then.)
+				local frame = self.count.frames
+				if job.lastUseful ~= frame then
+					if job.lastUseful ~= frame - 1 then job.streaks = (job.streaks or 0) + 1 end
+					job.lastUseful = frame
+					job.usefulFrames = (job.usefulFrames or 0) + 1
+				end
+				-- (What came just before a run that changed something: the
+				-- events of this frame and the one before.)
+				for event in pairs(self.curEvents) do job.eventsBefore[event] = (job.eventsBefore[event] or 0) + 1 end
+				for event in pairs(self.prevEvents) do
+					if not self.curEvents[event] then job.eventsBefore[event] = (job.eventsBefore[event] or 0) + 1 end
+				end
+			end
+		end
+	end
+end
+
+-- A call into the game made now: counted on the job running, and a change
+-- marks every job open (the change is theirs too).
+function Bench:JobCall(changed)
+	if not self.counting then return end
+	local stack = Stack(self)
+	local top = stack[#stack]
+	if not top then return end
+	local job = Job(self, top.name)
+	job.calls = job.calls + 1
+	if changed then
+		job.changes = job.changes + 1
+		for k = 1, #stack do stack[k].changed = true end
+	end
+end
+
+function Bench:JobRead()
+	if not self.counting then return end
+	local stack = Stack(self)
+	local top = stack[#stack]
+	if top then
+		local job = Job(self, top.name)
+		job.reads = job.reads + 1
+	end
+end
+
+-- Does this call change what the frame shows? Its value against the last one
+-- set by the same call (Show, Hide and SetShown are one "shown"; a SetPoint
+-- after ClearAllPoints putting back the same point changes nothing).
+local function Text(v)
+	if type(v) == "number" then return ("%.3f"):format(v) end
+	return tostring(v)
+end
+local function Changes(f, method, ...)
+	local set = rawget(f, "_simSet")
+	if not set then
+		set = {}
+		rawset(f, "_simSet", set)
+	end
+	local key, value
+	if method == "Show" or method == "Hide" or method == "SetShown" then
+		key = "shown"
+		if method == "SetShown" then value = tostring(not not (...)) else value = tostring(method == "Show") end
+	elseif method == "ClearAllPoints" then
+		local cleared = {}
+		for k, v in pairs(set) do
+			if k:find("^SetPoint:") then
+				cleared[k], set[k] = v, nil
+			end
+		end
+		rawset(f, "_simCleared", cleared)
+		return false -- (a change only if what's set after differs)
+	else
+		local parts = {}
+		for i = 1, select("#", ...) do parts[i] = Text((select(i, ...))) end
+		if method == "SetPoint" then
+			key = "SetPoint:" .. tostring((...))
+		else
+			key = method
+		end
+		value = table.concat(parts, ",")
+	end
+	local was = set[key]
+	if was == nil then
+		local cleared = rawget(f, "_simCleared")
+		was = cleared and cleared[key]
+	end
+	set[key] = value
+	return was ~= value
+end
+Bench.Changes = Changes
 
 -- Everything the game gives, put in place before Cinematic's files load (they
 -- keep their own copies: local GetTime = GetTime).
@@ -138,7 +302,10 @@ function Bench:Install()
 
 	local function Read(name, fn)
 		return function(...)
-			if bench.counting then Add(count.reads, name) end
+			if bench.counting then
+				Add(count.reads, name)
+				bench:JobRead()
+			end
 			return fn(...)
 		end
 	end
@@ -158,8 +325,26 @@ function Bench:Install()
 		return type(unit) == "string" and bench.state.units[unit] or nil
 	end
 
-	local onInstall = function(wow)
+	local onInstall = function(wow, ns)
 		bench.wow = wow
+		-- Every ns.Profiled section a job of its own: caught as Profiler.lua
+		-- makes ns.Profiled (the metatable goes once loaded, below).
+		if type(ns) == "table" then
+			setmetatable(ns, { __newindex = function(t, key, value)
+				if key == "Profiled" and type(value) == "function" then
+					local real = value
+					value = function(name, fn)
+						local wrapped = real(name, fn)
+						return function(...)
+							if not bench.counting then return wrapped(...) end
+							local depth = bench:JobOpen(tostring(name))
+							return (function(...) bench:JobClose(depth) return ... end)(wrapped(...))
+						end
+					end
+				end
+				rawset(t, key, value)
+			end })
+		end
 		local M = wow.Methods
 		-- (A frame the stand-in doesn't have is its stub, whose parent was the
 		-- stub again: a walk up the parents never ended. In the game it ends.)
@@ -236,7 +421,10 @@ function Bench:Install()
 		for _, name in ipairs(COUNTED_METHODS) do
 			local was = rawget(M, name)
 			M[name] = function(f, ...)
-				if bench.counting then Add(count.calls, name) end
+				if bench.counting then
+					Add(count.calls, name)
+					bench:JobCall(Changes(f, name, ...))
+				end
 				if was then return was(f, ...) end
 			end
 		end
@@ -254,6 +442,19 @@ function Bench:Install()
 		_G.debugstack = function(level) return debug.traceback("", (level or 1) + 1) end
 
 		-- The clock and timers.
+		-- The game's Enum tables, from this client's API docs (the stand-in has
+		-- none: Enum was its stub, and a loop over Enum.PlayerInteractionType
+		-- errored on number keys, quest-solo 2026-12-01).
+		if data.docs and next(data.docs.enums) then
+			local enum = {}
+			for name, values in pairs(data.docs.enums) do enum[name] = values end
+			rawset(_G, "Enum", enum)
+		end
+		-- The quest log: empty (recordings don't hold it; listed as an assumption).
+		_G.C_QuestLog = Partial("C_QuestLog", {
+			GetNumQuestLogEntries = Read("C_QuestLog.GetNumQuestLogEntries", function() return 0 end),
+			GetInfo = Read("C_QuestLog.GetInfo", function() return nil end),
+		})
 		_G.GetTime = function() return bench.now end
 		_G.GetTimePreciseSec = function() return bench.now end
 		_G.debugprofilestop = function() return bench.now * 1000 end
@@ -314,6 +515,9 @@ function Bench:Install()
 				return false
 			end
 			local was = GetValue(name)
+			-- (A setting given a new value changes how the game shows or moves
+			-- things: a change for the job; the same value, a no-op.)
+			if bench.counting then bench:JobCall(was ~= tostring(value)) end
 			cvars[Key(name)] = tostring(value)
 			if not (data.Rule(RULES.cvarUpdate) and was == tostring(value)) then
 				bench:Fire("CVAR_UPDATE", name, tostring(value))
@@ -426,7 +630,10 @@ function Bench:Install()
 		_G.GetCameraZoom = Read("GetCameraZoom", function() return P.zoom or 15 end)
 		local function Zoom(name, sign)
 			_G[name] = function(amount)
-				if bench.counting then Add(count.calls, name) end
+				if bench.counting then
+					Add(count.calls, name)
+					bench:JobCall(true) -- (the view moves: a change)
+				end
 				P.zoom = math.max(0, math.min(39, (P.zoom or 15) + sign * (tonumber(amount) or 1)))
 			end
 		end
@@ -434,7 +641,12 @@ function Bench:Install()
 		Zoom("CameraZoomOut", 1)
 		for _, name in ipairs({ "MoveViewLeftStart", "MoveViewLeftStop", "MoveViewRightStart", "MoveViewRightStop",
 			"MoveViewUpStart", "MoveViewUpStop", "MoveViewDownStart", "MoveViewDownStop", "SetView", "SaveView" }) do
-			_G[name] = function() if bench.counting then Add(count.calls, name) end end
+			_G[name] = function()
+				if bench.counting then
+					Add(count.calls, name)
+					bench:JobCall(name ~= "SaveView") -- (the view starts or stops moving: a change)
+				end
+			end
 		end
 
 		-- A frame's yes/no question the stand-in can't answer: no. (The stub
@@ -497,6 +709,7 @@ function Bench:Install()
 	end
 	local ns, wow = dofile("Tools/offline/load.lua")(self.client, self.toc, onInstall)
 	loadfile = realLoadfile
+	setmetatable(ns, nil) -- (ns.Profiled caught; Slash.lua sets its own on ns for a debug watch)
 	self.ns, self.wow = ns, wow
 	-- (Frames made before the counter, the stand-in's own: numbered too, in
 	-- order, so every list is in one order each run.)
@@ -540,7 +753,12 @@ end
 -- every frame that asked for all events.
 function Bench:Fire(event, ...)
 	local count = self.count
-	if self.counting then Add(count.events, event) end
+	if self.counting then
+		Add(count.events, event)
+		-- (What sets jobs off: the game's events only. One fired while a job
+		-- runs is Cinematic's own doing, a CVAR_UPDATE from its SetCVar.)
+		if #Stack(self) == 0 then self.curEvents[event] = true end
+	end
 	local list = self.sorted[event]
 	if not list then
 		list = Sorted(self.byEvent[event] or {})
@@ -559,7 +777,9 @@ function Bench:Fire(event, ...)
 				local handler = f._scripts.OnEvent
 				if handler then
 					if self.counting then Add(count.handlers, Name(f) .. " <- " .. event) end
+					local depth = self:JobOpen(("event %s: %s"):format(event, Name(f)), "event " .. event)
 					local ok, err = pcall(handler, f, event, ...)
+					self:JobClose(depth)
 					if not ok then Add(count.errors, ("OnEvent %s: %s"):format(event, tostring(err):sub(1, 140))) end
 				end
 			end
@@ -616,7 +836,9 @@ function Bench:Apply(entry)
 				local line = tostring(entry[4] or "")
 				table.insert(self.chatFrames[1]._lines, line)
 			end
-			if self.data.HasEvent(event) == false then Add(self.count.errors, "scenario event this client hasn't got: " .. event) end
+			-- (The game sent it, so the client has it: one the docs lack means
+			-- the docs are older than the client, not an error.)
+			if self.data.HasEvent(event) == false then Add(self.count.docsLack, event) end
 			-- (An argument recorded as a secret, "?", comes as one.)
 			local args, n = {}, 0
 			for i = 4, table.maxn(entry) do
@@ -635,6 +857,7 @@ end
 function Bench:Step(dt)
 	self.now = self.now + dt
 	local count = self.count
+	self.prevEvents, self.curEvents = self.curEvents, {}
 	local stream, i = self.stream, self.next
 	while stream and stream[i] and stream[i][1] + self.start <= self.now do
 		self:Apply(stream[i])
@@ -654,7 +877,9 @@ function Bench:Step(dt)
 	for _, t in ipairs(due) do
 		if not t.cancelled then
 			if self.counting then count.timersFired = count.timersFired + 1 end
+			local depth = self:JobOpen("timer " .. t.made, t.every and "ticker" or "timer")
 			local ok, err = pcall(t.fn, t)
+			self:JobClose(depth)
 			if not ok then Add(count.errors, ("timer %s: %s"):format(t.made, tostring(err):sub(1, 140))) end
 			if t.every and not t.cancelled then
 				t.times = t.times and t.times - 1
@@ -682,13 +907,21 @@ function Bench:Step(dt)
 		if fn and Visible(f) then
 			ran = ran + 1
 			if self.counting then Add(count.onupdate, Name(f)) end
+			local depth = self:JobOpen("frame: " .. Name(f), "every frame")
 			local ok, err = pcall(fn, f, dt)
+			self:JobClose(depth)
 			if not ok then Add(count.errors, ("OnUpdate %s: %s"):format(Name(f), tostring(err):sub(1, 140))) end
 		end
 	end
 	if self.counting then
 		count.frames = count.frames + 1
 		count.onupdateFrames = count.onupdateFrames + ran
+		-- (Frames with the event this frame or the one before: the same
+		-- window a changing run's events are taken from.)
+		for event in pairs(self.curEvents) do Add(count.eventFrames, event) end
+		for event in pairs(self.prevEvents) do
+			if not self.curEvents[event] then Add(count.eventFrames, event) end
+		end
 		if self.ns.lastCinematic then
 			count.cineFrames = count.cineFrames + 1
 		else
@@ -726,6 +959,129 @@ function Bench:Play(scenario, opts)
 	for _ = 1, frames do self:Step(dt) end
 	self.counting = false
 	return self.count
+end
+
+-- The engine map's thresholds: choices for proposing, not game facts.
+local MAP = {
+	everyFrame = 0.5, -- runs in at least half the frames: a frame job
+	keep = 0.8,       -- changes something in at least this share of its runs: keep it where it is
+	idle = 0.2,       -- changes something in under this share: it mostly runs for nothing
+	busy = 10,        -- an event job run this many times a second or more: busy
+	lift = 2,         -- an event counts as what sets a job off if it comes before its changing runs
+	                  -- this many times more often than before any frame
+	streak = 3,       -- changing in streaks this many frames long on average: something animating
+}
+Bench.MAP = MAP
+
+-- Each job: where it runs now, how often, how often it changes anything, and
+-- the cheapest engine its numbers point to. Lines for the report.
+function Bench:EngineMap()
+	local out = {}
+	local function Say(fmt, ...) out[#out + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
+	local c = self.count
+	local frames = math.max(c.frames, 1)
+	local seconds = frames / self.fps
+	-- (Left out: an entry whose runs nearly all ran a named job, which stands
+	-- for it. A section run mostly inside another is listed as part of it.)
+	local list, parts, hidden = {}, {}, 0
+	for name, job in pairs(self.jobs) do
+		if job.runs > 0 then
+			local nested = 0
+			for _, n in pairs(job.parents or {}) do nested = nested + n end
+			if job.entry and (job.withChild or 0) >= 0.9 * job.runs then
+				hidden = hidden + 1
+			elseif nested > job.runs / 2 then
+				local top, topN = nil, 0
+				for parent, n in pairs(job.parents) do
+					if n > topN or (n == topN and parent < top) then top, topN = parent, n end
+				end
+				parts[top] = parts[top] or {}
+				table.insert(parts[top], name)
+			else
+				list[#list + 1] = { name = name, job = job }
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.job.runs ~= b.job.runs then return a.job.runs > b.job.runs end
+		return a.name < b.name
+	end)
+	Say("-- engine map: every job, where it runs, how often it changes anything (%d jobs; %d bench entries left"
+		.. " out, each standing for the named job it ran)", #list, hidden)
+	Say("   (a change: a frame call or game setting given something other than it last had, or the view moved:")
+	Say("    MoveView*, zoom, SetView. Reads aren't changes. Proposals follow the thresholds below: for weighing,")
+	Say("    not decided. Not calibrated against the game's profiler yet: plan step 6.)")
+	Say("   thresholds: a frame job runs in >= %d%% of frames; keep >= %d%% of runs changing; idle < %d%%;"
+		.. " busy event >= %d runs/s; set off by: an event %dx likelier before a changing run; animating: streaks of"
+		.. " >= %d frames", MAP.everyFrame * 100, MAP.keep * 100, MAP.idle * 100, MAP.busy, MAP.lift, MAP.streak)
+	Say("   %8s %7s %8s %9s %9s %8s  %s", "runs/s", "frames", "changing", "changes/s", "no-op/s", "reads/s", "job: where now -> proposal")
+	for _, row in ipairs(list) do
+		local job = row.job
+		local share = job.frames / frames
+		local useful = job.useful / job.runs
+		local vias = {}
+		for via, n in pairs(job.via) do vias[#vias + 1] = { via, n } end
+		table.sort(vias, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+		local main = vias[1] and vias[1][1] or "?"
+		local where = {}
+		for k = 1, math.min(#vias, 3) do where[k] = vias[k][1] end
+		-- What sets it off: events likelier before its changing runs than before any frame.
+		local lifts = {}
+		for event, n in pairs(job.eventsBefore) do
+			local base = (c.eventFrames[event] or 0) / frames
+			local here = n / math.max(job.useful, 1)
+			if n >= 3 and base > 0 and here >= 0.5 and here / base >= MAP.lift then
+				lifts[#lifts + 1] = { event, here / base }
+			end
+		end
+		table.sort(lifts, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+		local by = {}
+		for k = 1, math.min(#lifts, 3) do by[k] = lifts[k][1] end
+		local proposal
+		if main == "every frame" or share >= MAP.everyFrame then
+			if useful >= MAP.keep then
+				proposal = "keep on the frame loop: changes something most frames"
+			elseif useful < MAP.idle then
+				local streak = (job.usefulFrames or 0) / math.max(job.streaks or 1, 1)
+				if streak >= MAP.streak then
+					proposal = ("frame loop only while changing (changes in streaks of %.0f frames, idle between)"):format(streak)
+						.. (#by > 0 and (", woken by " .. table.concat(by, ", ")) or "")
+				elseif #by > 0 then
+					proposal = "off the frame loop: on " .. table.concat(by, ", ")
+				elseif job.useful > 1 then
+					proposal = ("off the frame loop: a timer (changes about every %.1f s)"):format(seconds / job.useful)
+				else
+					proposal = job.useful == 1 and "off the frame loop: changed something once only"
+						or "off the frame loop: changed nothing here"
+				end
+			else
+				proposal = "frame loop only while changing (asleep when idle)"
+					.. (#by > 0 and (", woken by " .. table.concat(by, ", ")) or "")
+			end
+		elseif main:find("^event ") then
+			local perSecond = job.runs / seconds
+			if perSecond >= MAP.busy then
+				proposal = ("busy event (%.0f/s): a cooldown, once a frame or every X s, with a trailing run"):format(perSecond)
+			elseif useful < MAP.idle then
+				proposal = "on its event, but mostly changes nothing: check before working"
+			else
+				proposal = "fine on its event"
+			end
+		elseif main == "timer" or main == "ticker" then
+			proposal = useful < MAP.idle and (#by > 0 and ("timer mostly idle: on " .. table.concat(by, ", ") .. " instead")
+				or "timer mostly idle: slower") or "fine on its timer"
+		else
+			proposal = "-"
+		end
+		Say("   %8.1f %6.0f%% %7.0f%% %9.1f %9.1f %8.1f  %s: %s -> %s", job.runs / seconds, share * 100, useful * 100,
+			job.changes / seconds, (job.calls - job.changes) / seconds, job.reads / seconds, row.name,
+			table.concat(where, ", "), proposal)
+		if parts[row.name] then
+			table.sort(parts[row.name])
+			Say("   %47s   its parts: %s", "", table.concat(parts[row.name], ", "))
+		end
+	end
+	return out
 end
 
 function Bench:Report()
@@ -816,6 +1172,12 @@ function Bench:Report()
 				or "  (NOT in this client's docs)"))
 		end
 		if an > #asked then Say("  (%d more)", an - #asked) end
+	end
+	for _, line in ipairs(self:EngineMap()) do Say("%s", line) end
+	local lack = Top(c.docsLack, 20)
+	if #lack > 0 then
+		Say("-- events the game sent that its API docs lack (the docs are older than the client: export them again)")
+		for _, e in ipairs(lack) do Say("  x%d %s", e[2], e[1]) end
 	end
 	Say("-- errors (a loop that errors on the stand-in counts wrong: fix the bench or the scenario)")
 	local errors = Top(c.errors, 15)

@@ -226,7 +226,9 @@ Forever first. Retail next, for secret values and its newer events.
      it; snapshots every 0.2 s (player, target, focus, mouseover, pet, every
      plate by token, you, the cursor); each frame's length; settings held
      and yours put back (at the next login after a /reload too); stops at 300
-     s or 4 MB. The combat log's payload is off by default (`combatlog on`);
+     s or 4 MB. Saved as it records: one cut off by a /reload is kept up to
+     there (2026-12-01; before, a /reload before /simrec stop lost it).
+     How to record: Tools/sim/recording-guide.md. The combat log's payload is off by default (`combatlog on`);
      Forever sends addons no combat log (simprobe run 3).
    - `install.py` links it into the game's AddOns folder (a junction, as
      CinematicDev's).
@@ -251,7 +253,18 @@ Forever first. Retail next, for secret values and its newer events.
    step 4's world comes with the recordings.
 4. **World and plates** from the snapshots, the asked-not-modelled list
    worked down.
-5. **Report** and baselines.
+5. **Report** and baselines. Built 2026-12-01 ahead of the recordings:
+   `Tools/sim/report.lua` plays every scenario in Balanced, Cinema and
+   Subtle into `Tools/sim/baselines/<scenario>-<profile>.txt`. Each report
+   ends with the **engine map** (step 7's input): every job (each
+   `ns.Profiled` section, and each OnUpdate, handler or timer not inside
+   one), how it's set off now, runs a second, the share of frames it runs
+   in, the share of its runs that change anything on screen (a call setting
+   something other than it last set), no-op calls and reads a second, the
+   events likelier just before its changing runs, and a proposal from
+   thresholds the report prints (keep on the frame loop / off it, on these
+   events or a timer / asleep when idle / a cooldown for a busy event).
+   Checked in Tools/offline/simbench.lua on frames of known behaviour.
 6. **Calibration** of every scenario.
 7. **Use:** the measured map of the whole addon (every job, its engine now,
    its trigger, its cost) and the shared-state table (who writes and reads

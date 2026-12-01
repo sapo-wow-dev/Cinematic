@@ -30,7 +30,11 @@ end
 package.path = "Tools/offline/?.lua;" .. package.path
 local wow = dofile("Tools/offline/wow.lua")
 wow.Install("forever")
-issecretvalue = function(v) return v == SECRET end
+-- (A secret unit argument, as retail sent in a dungeon fight 2026-12-01: in
+-- the game a secret string still has type "string". The stand-in can't make
+-- one, so this word stands in for it.)
+local SECRET_UNIT = "party1-secret"
+issecretvalue = function(v) return v == SECRET or v == SECRET_UNIT end
 local M = wow.Methods
 M.RegisterAllEvents = function(self) self._events = setmetatable({}, { __index = function() return true end }) end
 
@@ -143,6 +147,8 @@ Run(2, function()
 		wow.Fire("UNIT_HEALTH", "target")
 	end
 end)
+Check("on screen while recording: REC, its name, the time counting", ns.Recorder.badge:IsShown()
+	and tostring(ns.Recorder.badgeText:GetText()):find("^REC  city %(forever%)  0:02$") ~= nil, ns.Recorder.badgeText:GetText())
 wow.Fire("CHAT_MSG_SAY", "hello Sapo", "Aldren1-Stormrage", "Common", "", "Aldren1", "", 0, 0, "", 0, 1, "Player-4395-01")
 SlashCmdList.SIMREC("mark Aldren1 waves")
 -- Something else switches a held setting: held again, noted.
@@ -150,11 +156,26 @@ Set("nameplateShowFriendlyPlayers", "0")
 Check("a setting changed by something else is held again", Get("nameplateShowFriendlyPlayers") == "1")
 fight = true
 wow.Fire("UNIT_HEALTH", "target")
+wow.Fire("UNIT_HEALTH", SECRET_UNIT)
+wow.Fire("NAME_PLATE_UNIT_ADDED", SECRET_UNIT)
 Run(0.5)
 fight = false
 SlashCmdList.SIMREC("stop")
 local rec = CinematicRecorderDB.recordings and CinematicRecorderDB.recordings.city
+Check("a secret unit argument: the event recorded with ?, the unit never looked at or kept",
+	Has(rec and rec.lines, "\te\tUNIT_HEALTH\t%?$") ~= nil and Has(rec and rec.lines, SECRET_UNIT) == nil)
 Check("saved", rec ~= nil and CinematicRecorderDB.active == nil)
+Check("the REC sign gone at the stop", not ns.Recorder.badge:IsShown())
+-- A plan scenario: the sign shows its target, and says done once reached.
+SlashCmdList.SIMREC("start city-walk")
+Run(1.1)
+Check("a plan scenario's sign shows its target", tostring(ns.Recorder.badgeText:GetText()) == "REC  city-walk (forever)  0:01 / 1:00",
+	ns.Recorder.badgeText:GetText())
+Run(59.5)
+Check("at the target: done, stop it", tostring(ns.Recorder.badgeText:GetText()):find("^REC  city%-walk %(forever%)  1:00 / 1:00  done") ~= nil,
+	ns.Recorder.badgeText:GetText())
+SlashCmdList.SIMREC("stop")
+CinematicRecorderDB.recordings["city-walk"] = nil
 local back = true
 for k, v in pairs(yours) do if cvars[k] ~= v then back = false end end
 Check("your settings put back", back and CinematicRecorderDB.yours == nil)
@@ -178,19 +199,23 @@ Check("the mark", Has(lines, "\tm\tAldren1 waves$") ~= nil)
 Check("the cursor in whole pixels", Has(lines, "\ts\tcursor\txy\t512,300$") ~= nil)
 Check("you: zone and speed", Has(lines, "\ts\tplayer\tzone\tStormwind City$") ~= nil)
 
--- A /reload mid-recording: closed as cut off at the next login, settings back.
+-- A /reload mid-recording (no /simrec stop): what was recorded is kept,
+-- closed as cut off at the next login, and your settings put back.
 SlashCmdList.SIMREC("start cut")
-CinematicRecorderDB.active = "cut" -- (as saved)
-local saved = CinematicRecorderDB
-ns.Recorder.Stop("test") -- (the session ends; the saved table is what the next login gets)
-CinematicRecorderDB = saved
-CinematicRecorderDB.active = "cut"
-CinematicRecorderDB.recordings.cut = nil
-CinematicRecorderDB.yours = { nameplateShowFriendlyPlayers = "0" }
-Set("nameplateShowFriendlyPlayers", "1")
+Run(1, function() if math.random() < 0.3 then wow.Fire("UNIT_HEALTH", "target") end end)
+SlashCmdList.SIMREC("list")
+Check("/simrec list while recording says so", Has(said, "cut: recording now") ~= nil)
+ns.Recorder.Forget() -- (the session ends: only the saved table is left)
+Check("the cut-off one's lines were in the saved table already", CinematicRecorderDB.active == "cut"
+	and CinematicRecorderDB.recordings.cut and #CinematicRecorderDB.recordings.cut.lines > 5
+	and Get("nameplateShowFriendlyPlayers") == "1")
 wow.Fire("PLAYER_LOGIN")
-Check("login after a cut-off recording: said, settings back", CinematicRecorderDB.active == nil
-	and Has(said, "cut off") ~= nil and Get("nameplateShowFriendlyPlayers") == "0")
+local cut = CinematicRecorderDB.recordings.cut
+Check("login after a cut-off recording: kept up to there, closed, said, settings back", CinematicRecorderDB.active == nil
+	and cut and cut.header.stopped:find("cut off", 1, true) ~= nil and tonumber(cut.header.length) > 0.5
+	and tonumber(cut.header.events) > 0 and cut.header.changedCounts == nil and Has(said, "kept up to there") ~= nil
+	and Get("nameplateShowFriendlyPlayers") == "0", cut and cut.header.stopped)
+CinematicRecorderDB.recordings.cut = nil
 
 -- Into a scenario: saved as the game would, converted, played on the bench.
 local function Serialize(v, indent)
@@ -241,6 +266,18 @@ Check("the bench plays it with no errors", #errors == 0, table.concat(errors, ";
 Check("the bench got its plate events", (bench.count.events.NAME_PLATE_UNIT_ADDED or 0) >= 5,
 	bench.count.events.NAME_PLATE_UNIT_ADDED)
 Check("the bench's report doesn't say synthetic", not bench:Report():find("SYNTHETIC", 1, true))
+Check("the report has the engine map", bench:Report():find("-- engine map:", 1, true) ~= nil)
+-- Tools/sim/report.lua over it: a report per profile.
+local reportOut = outDir .. "/baselines"
+local reportSaid = io.popen(('python -I Tools/offline/run.py Tools/sim/report.lua --dir "%s" --out "%s" --profiles Balanced,Subtle city-forever 2>&1')
+	:format(outDir, reportOut)):read("*a")
+local balanced = io.open(reportOut .. "/city-forever-Balanced.txt", "r")
+local text2 = balanced and balanced:read("*a") or ""
+if balanced then balanced:close() end
+Check("report.lua: a report per profile, with the map", text2:find("-- engine map:", 1, true) ~= nil
+	and io.open(reportOut .. "/city-forever-Subtle.txt", "r") ~= nil, reportSaid)
+os.remove(reportOut .. "/city-forever-Balanced.txt")
+os.remove(reportOut .. "/city-forever-Subtle.txt")
 os.remove(sv)
 os.remove(path)
 

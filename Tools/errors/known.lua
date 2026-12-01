@@ -27,6 +27,29 @@ return {
       [CinematicDev/Frames.lua]:9768: in function 'Fit']],
   },
   {
+    id = "recorder-secret-unit-key",
+    status = "fixed",
+    title = "The recorder used a secret unit argument as a table key (retail, a dungeon fight)",
+    match = {
+      all = { "cannot be indexed with secret keys" },
+      any = { "CinematicRecorder", "SimCore.lua" },
+    },
+    why = {
+      call = "seen[unit] in SimCore.lua LookUnit, unit a secret string",
+      caller = "Recorder.lua OnEvent: an event's first argument taken as the unit to look at, then SimCore's plate tokens and settings watch the same way",
+      path = "recording dungeon-pull on retail (2026-12-01 07:45): an event in the fight sent its unit argument secret",
+      rule = "on retail an event's unit argument can be secret, type() still \"string\" (rule retail.events.secret-unit-arg)",
+      pattern = "type(x) == \"string\" as the only check before using an event's argument as a table key",
+    },
+    dont = "Check an event's argument with Core.Plain (a string and not secret) before using it as a key; a secret one is recorded as \"?\" and not looked at.",
+    fix = "2026-12-01: Core.Plain in SimCore.lua (LookUnit, plate tokens, the settings watch) and Recorder.lua (the unit to look at, held settings)",
+    engine = { "retail.events.secret-unit-arg" },
+    seen = { "2026-12-01" },
+    example = [[Interface/AddOns/CinematicRecorder/SimCore.lua:253: attempted to index a table that cannot be indexed with secret keys
+[Interface/AddOns/CinematicRecorder/SimCore.lua]:253: in function 'LookUnit'
+[Interface/AddOns/CinematicRecorder/Recorder.lua]:160: in function 'onEvent']],
+  },
+  {
     id = "simprobe-fight-secure-write",
     status = "fixed",
     title = "Blocked in a fight: the simulation probe wrote a secure setting on purpose (stack: only the kit's resume)",

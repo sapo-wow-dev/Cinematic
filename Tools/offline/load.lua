@@ -17,7 +17,9 @@ return function(client, toc, onInstall)
 		wow.touchSetting = function() return ns.SweepCurrentKey and ns.SweepCurrentKey() or nil end
 		wow.StartTouches()
 	end
-	if onInstall then onInstall(wow) end -- (Tools/style-lab: real layout, before any frame is made)
+	-- (Tools/style-lab: real layout, before any frame is made. ns too, still
+	-- empty: the replay bench catches ns.Profiled as Profiler.lua makes it.)
+	if onInstall then onInstall(wow, ns) end
 	toc = toc or "Cinematic.toc"
 	local addonName = toc:match("([^/]+)%.toc$")
 	for line in io.lines(toc) do
