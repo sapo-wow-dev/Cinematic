@@ -122,6 +122,33 @@ samples.levelUp = function()
 	return LevelCard((Plain(UnitLevel("player")) or 41) + 1, 42 * 60)
 end
 
+-- The game's own "You've Reached Level N" banner skipped when our Level up
+-- card plays for it (the user, 2026-12-01: both showed at a real level up in
+-- Dun Morogh). Only that one: the level's other toasts (a new spell...) still
+-- show. The game's toast queue is EventToastManagerFrame; its DisplayToast()
+-- drops the toast up now and shows the next, before this one is drawn.
+local skippingToast
+function ns.SkipLevelToast(manager)
+	if skippingToast or not ns.db then return false end
+	local toast = manager and manager.currentDisplayingToast
+	local info = type(toast) == "table" and toast.toastInfo
+	local kind = Enum.EventToastEventType and Enum.EventToastEventType.LevelUp
+	if not (type(info) == "table" and kind and info.eventType == kind) then return false end
+	if ns.IsSuspended() or not ns.CardOn("levelUp") then return false end
+	-- (In a fight with its In a fight on Don't show, no card comes: the game's stays.)
+	local fight = ns.db.cardFight_levelUp
+	if fight ~= "show" and fight ~= "wait" and ns.Flag(UnitAffectingCombat("player")) then return false end
+	skippingToast = true
+	local ok, err = pcall(manager.DisplayToast, manager)
+	skippingToast = nil
+	ns.Log("card", ("the game's level-up banner (%s) skipped for the Level up card%s"):format(
+		Plain(info.title) and tostring(info.title) or "secret", ok and "" or (": " .. tostring(err))))
+	return ok
+end
+if _G.EventToastManagerFrame and _G.EventToastManagerFrame.DisplayToast then
+	hooksecurefunc(_G.EventToastManagerFrame, "DisplayToast", ns.SkipLevelToast)
+end
+
 ---------------------------------------------------------------------------
 -- Discovered: a zone you're in for the first time, a subzone the game says
 -- you discovered ("Discovered: Goldshire"), a dungeon or raid you're in for
