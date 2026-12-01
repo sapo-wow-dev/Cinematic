@@ -226,8 +226,17 @@ user a command, and the user runs them all from one click
 
 ```
 python -I Tools/testqueue.py add <test> [steps | full] --session "<this session's short name>" --note "<what it checks>" [--needs "<where to be / what to have>"]
-python -I Tools/testqueue.py wait <id>      (run_in_background: it ends when the game saved the result)
+python -I Tools/testqueue.py wait <id> --timeout 9.5      (FOREGROUND, Bash timeout 600000)
 ```
+
+**Wait in the foreground (USER RULE, 2026-12-01: an Idle session while a test
+is queued is "very frustrating").** Never `run_in_background` for `wait`: the
+turn would end and the session shows Idle. Run it in the foreground with
+`--timeout 9.5` (a foreground call caps at 10 min). Exit 2 ("still owed ...
+after 9 min") leaves the entry queued: run the same `wait` again, and keep
+going until it exits 0 or 1. Write the hand-over text (queued id, "/reload,
+then Run all") BEFORE the first `wait`, so the user sees it while the session
+stays Working.
 
 - The game shows a picker: queued tests first, then every kit test, each with
   Hands off / Needs you and what it asks. **Per step** (Tools/testscan.py,
@@ -280,7 +289,7 @@ python -I Tools/testqueue.py wait <id>      (run_in_background: it ends when the
 - The reply is then: queued as `<id>`, "/reload, then click Run all" (the box
   offers every session's tests; it also says the box will ask for, if
   anything), and that the results come back on their own after the Reload
-  button at the end. No "check log" needed: the background `wait` wakes you.
+  button at the end. No "check log" needed: the foreground `wait` loop holds the turn until the result is in.
 - **Queued group**: right after `add`, file this session under the sidebar's
   **Queued** group: `mcp__ccd_sidebar__list_groups`, take the id of the group
   named `Queued` (none: `create_group` "Queued"), then
@@ -298,7 +307,7 @@ python -I Tools/testqueue.py wait <id>      (run_in_background: it ends when the
   reported issue): `wait` prints `requeue: <add command>`. The turn's
   `wrap_up` ALWAYS offers a **Requeue** reply button (first, unless a fix is
   clearly needed first: then "Fix + requeue" first, "Requeue" second). On the
-  click, run that exact add command (and a background `wait` on the new id);
+  click, run that exact add command (and the foreground `wait` loop on the new id);
   never requeue on your own.
 - `list` shows every queued test and result; `remove <id>` or
   `--session "<name>"` takes them off; `/cine debug testqueue` brings the

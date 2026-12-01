@@ -89,7 +89,7 @@ Put it in one of these, and say which:
 - **(e) Don't know yet**: what's unknown, and the ONE probe run (the /test
   skill) that settles it. **USER RULE: we run the tests first.** Write the
   probe (test kit, `ns.TestKit.Define`) and queue it now, in phase 1, without
-  asking (`Tools/testqueue.py add`, `wait <id>` in the background). The
+  asking (`Tools/testqueue.py add`, `wait <id>` in the foreground, /test skill). The
   category, plan and draft reply come after its log is read. A probe is test
   code, not building the feature, so it needs no OK.
 - **(f) Doesn't fit**: clashes with Cinematic's mission ("bringing Azeroth to
@@ -160,7 +160,7 @@ Add or update its line in `Tools/features/requests.md`:
   it: the offline check's PASS lines, then the kit test queued through the
   test queue (/test skill, "Hand over through the test queue":
   `Tools/testqueue.py add <name> --session ... --note ... [--needs ...]`,
-  `wait <id>` in the background), and the reply "queued as <id>: /reload,
+  `wait <id>` in the foreground), and the reply "queued as <id>: /reload,
   then Run checked". The /test skill's rules hold: self-running, at most one
   real action. When the wait ends, read `read_log.py testQueue_<id>`, fix and
   queue again until it passes. (A test not on the kit: `/reload` and the ONE
