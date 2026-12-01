@@ -4790,6 +4790,9 @@ function ns.Resume()
 	if _G.CinematicFocus then _G.CinematicFocus:Show() end
 	if _G.CinematicWeatherFX then _G.CinematicWeatherFX:Show() end -- (Audit 2026-11-25, C16)
 	if ns.ApplyHealVisionFrames then ns.ApplyHealVisionFrames() end
+	-- (Shoulder Cam, off while stopped (ShoulderCam.lua): on again. Camera
+	-- scripts need nothing: their trigger starts them, as before.)
+	if ns.ApplyShoulderCam then ns.Guard(ns.ApplyShoulderCam) end
 	-- (The game settings a safety stop let go (RestoreEverything, every set
 	-- held) and that are written only as a setting changes: written again
 	-- now, or combat text, Text on You and the plate style stayed the game's

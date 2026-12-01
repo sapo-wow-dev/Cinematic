@@ -2794,6 +2794,10 @@ end
 local function Start(script, trigger, camera)
 	-- (Its Script tab off on the Scripts page: it doesn't play.)
 	if ns.CameraScriptPartOff(script.id, "script") then return end
+	-- (Cinematic stopped for the session, ns.Suspend: none starts till /cine
+	-- resume. The AFK camera started 5 minutes after a stop that said it put
+	-- everything back, and drove the camera: the simprobe run, 2026-11-30.)
+	if ns.IsSuspended() then return end
 	if run then StopAll() end
 	-- (A copy: editing it on its page meanwhile can't trip it up. A built-in
 	-- one's switched-off steps kept, to be passed by.)
@@ -3612,6 +3616,7 @@ end
 -- Plays a script now, from its page or a command. False and why if it can't.
 function ns.PlayCameraScript(script)
 	if not ns.db.enabled then return false, L["Cinematic is off (/cine on turns it on)"] end
+	if ns.IsSuspended() then return false, L["Cinematic is stopped for this session: /cine resume starts it again."] end
 	if InFight() then return false, L["not in combat"] end
 	-- (One playing: finished first, not just stopped (Start's StopAll), or its
 	-- raised zoom max, end music and key scene stayed on. Audit 2026-11-22.)
@@ -3735,6 +3740,11 @@ function ns.StopCameraScript()
 	if run then Finish("stopped") return true end
 	return false
 end
+-- (A safety stop: the one playing stops where it is, its settings back. Not
+-- held as one you stopped: after /cine resume its trigger starts it again.)
+ns.OnSafetyStop(function()
+	if ns.StopCameraScript() then stoppedFor = nil end
+end)
 
 -- The steps under way now (not the groups they're in), by their place in the
 -- script as its page lists them ("2.1"; When it ends' "e.1.1"), and the

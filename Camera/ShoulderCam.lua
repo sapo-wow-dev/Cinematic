@@ -56,6 +56,11 @@ local demo
 local function ShoulderOn()
 	if not ns.ShoulderCamUnlocked() then return false end
 	if ns.FeatureYieldedTo and ns.FeatureYieldedTo("shoulderCam") then return false end
+	-- (Cinematic stopped for the session, ns.Suspend: off, your camera settings
+	-- given back (the safety stop calls ApplyShoulderCam, below), and back on
+	-- /cine resume. It kept writing the offset after a stop that said it put
+	-- everything back: the simprobe run, 2026-11-30.)
+	if ns.IsSuspended() then return false end
 	return demo ~= nil or ns.Setting("shoulderCam")
 end
 
@@ -3239,6 +3244,12 @@ function ns.ApplyShoulderCam()
 	end
 	if UpdateFollow then UpdateFollow() end
 end
+-- (A safety stop: off at once, the demo too, your settings back. ns.Resume
+-- calls ApplyShoulderCam again.)
+ns.OnSafetyStop(function()
+	demo = nil
+	ns.ApplyShoulderCam()
+end)
 
 -- (Picks up pauses, and the page's sliders and ticks, a moment later; the
 -- offset follows your zoom every frame in between.)
@@ -3252,6 +3263,7 @@ local waited = 0
 -- middle too: shoulderCamYours). Picking it is the one-time question's yes.
 local DEMO_IN, DEMO_SWAP_AT, DEMO_OUT_AT = 0.9, 2.2, 5.2 -- seconds from the start
 function ns.ShoulderCamDemoBlocked()
+	if ns.IsSuspended() then return L["Cinematic is stopped for this session: /cine resume starts it again."] end
 	if InCombatLockdown() then return L["Not in a fight: try it once the fight ends."] end
 	if not ns.isRetail and ns.IsGamePadOn and ns.IsGamePadOn() then
 		return L["Shoulder Cam is paused while the gamepad UI is on: the game keeps your character centered in it."]

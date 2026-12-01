@@ -10,18 +10,33 @@
 --   3 hearth   YOUR TURN, the one real action: cast your Hearthstone (or a
 --              teleport) and let it take you: 4 s after its cast, no
 --              portal, tooltip and cast bar at full, the cast marked over
+--   4 cameras  a camera script playing and Shoulder Cam on, a safety stop:
+--              the script ended, Shoulder Cam's settings back, nothing of
+--              theirs written while stopped, no script can start; /cine
+--              resume brings Shoulder Cam back (card 2026-11-30-suspend-cameras)
 -- Into CinematicDB.overlayGuardTestLog. Dev copy only.
 local _, ns = ...
 
 local function Tooltip() return GameTooltip and GameTooltip:GetAlpha() or -1 end
+
+-- (A script that only waits: nothing of the camera moves in the test.)
+local function WaitScript()
+	local wait = ns.NewCameraScriptStep("wait")
+	wait.what, wait.secs = "time", 60
+	return { id = "overlayGuardWait", name = "Overlay guard wait", steps = { wait }, ending = {}, rules = {} }
+end
+local SHOULDER_CVARS = { "CameraKeepCharacterCentered", "test_cameraOverShoulder" }
+local function SameNumber(a, b) return math.abs((tonumber(a) or -1) - (tonumber(b) or -2)) < 0.01 end
 
 ns.TestKit.Define({
 	name = "overlayguard",
 	key = "overlayGuardTest",
 	title = "Overlays never left frozen",
 	about = "a tripped loop, a safety stop and a real Hearthstone: nothing left on screen",
-	settings = { "teleportVision", "deathScreen" },
+	settings = { "teleportVision", "deathScreen", "shoulderCam" },
 	needs = "a Hearthstone ready (or a teleport spell), out of a fight",
+	-- (Shoulder Cam is paused with Forever's gamepad UI on: step 4 needs it off.)
+	gamepad = false,
 	steps = {
 		{ key = "tripped", title = "Teleport Vision's loop made to fail", handsOff = true, seconds = 6, run = function(r)
 			r:Set("teleportVision", true)
@@ -101,6 +116,49 @@ ns.TestKit.Define({
 			r:Verdict(not (bar and bar.cinematicTeleHidden), "cast bar not held faded")
 			r:Verdict(cast ~= nil and cast ~= before and cast.done ~= nil, "a new cast seen, and marked over")
 			r:Shot("4 s after the cast")
+		end },
+		{ key = "cameras", title = "a safety stop with a camera script and Shoulder Cam on", handsOff = true, seconds = 8,
+			run = function(r)
+			r:Set("shoulderCam", true)
+			r:Set("shoulderCamAlways", true) -- (on wherever you stand: its Show in row can't pause it)
+			r:Set("shoulderCamNoticed", true) -- (its one-time question answered: it writes at once)
+			r:Set("outsideCineCameras", true) -- (on with CineMode off too: the master tick holds it back)
+			ns.ApplyShoulderCam()
+			r:Sleep(1.5)
+			local yours = ns.db.shoulderCamYours or {}
+			local was = {}
+			for _, cvar in ipairs(SHOULDER_CVARS) do
+				was[cvar] = yours[cvar] or GetCVar(cvar)
+				r:Log(("before: %s %s (yours %s)"):format(cvar, tostring(GetCVar(cvar)), tostring(was[cvar])))
+			end
+			r:Verdict(GetCVar("CameraKeepCharacterCentered") == "0", "before: Shoulder Cam holds Keep Character Centered off")
+			local played, why = ns.PlayCameraScript(WaitScript())
+			r:Verdict(played == true and ns.PlayingCameraScript() ~= nil,
+				"before: a camera script playing (" .. tostring(why or "played") .. ")")
+			r:Shot("before the stop")
+			ns.suspendQuiet = true
+			ns.Suspend("overlayguard test, cameras")
+			r:Sleep(1)
+			r:Verdict(ns.PlayingCameraScript() == nil, "the stop ended the camera script")
+			for _, cvar in ipairs(SHOULDER_CVARS) do
+				r:Verdict(SameNumber(GetCVar(cvar), was[cvar]),
+					("the stop gave %s back: %s (yours %s)"):format(cvar, tostring(GetCVar(cvar)), tostring(was[cvar])))
+			end
+			local again, refused = ns.PlayCameraScript(WaitScript())
+			r:Verdict(not again and ns.PlayingCameraScript() == nil,
+				"stopped: a camera script can't start (" .. tostring(refused) .. ")")
+			-- (Shoulder Cam's checks come 5 times a second: 2 s of them, nothing written.)
+			local offset = GetCVar("test_cameraOverShoulder")
+			r:Sleep(2)
+			r:Verdict(GetCVar("test_cameraOverShoulder") == offset and GetCVar("CameraKeepCharacterCentered") ==
+				tostring(was.CameraKeepCharacterCentered),
+				("stopped 2 s: Shoulder Cam wrote nothing (offset %s)"):format(tostring(GetCVar("test_cameraOverShoulder"))))
+			r:Shot("stopped")
+			ns.Resume()
+			ns.suspendQuiet = nil
+			r:Sleep(1.5)
+			r:Verdict(GetCVar("CameraKeepCharacterCentered") == "0", "after /cine resume: Shoulder Cam on again")
+			ns.StopCameraScript()
 		end },
 	},
 })
