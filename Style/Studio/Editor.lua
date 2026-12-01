@@ -317,6 +317,22 @@ end
 -- Changes { { key, value } } as one step named desc, on frame f.
 function Studio.Apply(f, desc, writes)
 	local step = { desc = desc, f = f and f.id, changes = {} }
+	-- (A field with writes(value): one setting that stands for several (Nameplate Quick's
+	-- switches, PlateQuickPage.lua): its own writes in its place, so Undo puts back each
+	-- setting as it was, not just the switch.)
+	local expanded
+	for i, w in ipairs(writes) do
+		if type(w[1]) == "table" and w[1].writes then
+			if not expanded then
+				expanded = {}
+				for j = 1, i - 1 do expanded[j] = writes[j] end
+			end
+			for _, each in ipairs(w[1].writes(w[2]) or {}) do expanded[#expanded + 1] = each end
+		elseif expanded then
+			expanded[#expanded + 1] = w
+		end
+	end
+	writes = expanded or writes
 	for _, w in ipairs(writes) do
 		local before = Get(w[1])
 		if not Same(before, w[2]) then

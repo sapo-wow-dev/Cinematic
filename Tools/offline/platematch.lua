@@ -103,12 +103,15 @@ ns.OpenOptions = function(page)
 				end
 			end
 		end
-	elseif page == "Nameplate Layout" then
-		-- (The Layout tab's page, built at login: shown in the window.)
-		local layout = ns.plateLayoutPage
-		if layout then
-			layout.canvas:SetParent(panel)
-			layout.canvas:Show()
+	elseif page == "Nameplate Layout" or page == "Nameplate Quick" then
+		-- (The Layout and Quick tabs' pages, built at login: shown in the window.)
+		local made = page == "Nameplate Layout" and ns.plateLayoutPage or ns.plateQuickPage
+		-- (One page up at a time, as the window shows them: the other's preview let go of the plate.)
+		local other = page == "Nameplate Layout" and ns.plateQuickPage or ns.plateLayoutPage
+		if other then other.canvas:Hide() end
+		if made then
+			made.canvas:SetParent(panel)
+			made.canvas:Show()
 		end
 	elseif not panel.page then
 		local canvas = CreateFrame("Frame", nil, panel)
@@ -145,8 +148,8 @@ local log = CinematicDB.plateMatchTestLog
 local done = Has(log, "DONE: ")
 -- (16 skips: the preview's 11, and the layout steps' 5 measured ones (offline places nothing, no fight).)
 -- (+1: the editor beside the preview, not measured offline, 2026-11-25; +1: no player's class icon up
--- offline, layoutlive's Class icon check, 2026-12-01.)
-Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 18 skip", 1, true) ~= nil,
+-- offline, layoutlive's Class icon check, 2026-12-01; +7: the Quick tab's measured places, 2026-12-01.)
+Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 25 skip", 1, true) ~= nil,
 	done or Has(log, "verdict FAIL") or Has(log, "STOPPED"))
 Check("no Lua error in the test", Has(log, "FAIL Lua error") == nil, Has(log, "FAIL Lua error"))
 Check("full: the proven steps run too", Has(log, "proven, left out") == nil and Has(log, "step 1 templates") ~= nil)
@@ -184,7 +187,9 @@ Check("the page: on, the preview and its picks tried; off, the off card", Count(
 	and Count(log, "verdict PASS page: page switch off: the off card shows") == 1
 	and Count(log, "verdict SKIP page: no real layout to measure") == 1)
 Check("a shot per sample, per state, the open dropdown, per page state, the compare and the layout",
-	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4, shots)
+	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 12, shots)
+	-- (+12: the Quick tab's four sub-tabs, its switches on the preview (name; cast bar; gray off and
+	-- on; marker and crowd control; everything on), your target's plate, and all off, 2026-12-01.)
 	-- (+1: the State dropdown open; Nameplate Style's page: a shot per unit, per state, the theme, Customize, off;
 	-- +7: the Layout tab's game places, a kind's bottom row (2026-11-25), nudge (the game's place), Custom,
 	-- Balanced, popped out and off; +4: the
@@ -215,12 +220,14 @@ done = Has(log, "DONE: ")
 Check("plain: finished, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil, done or Has(log, "verdict FAIL"))
 -- (The page's step only: the three layout steps proven, runs q57bf, q2431 and (with the Class icon
 -- part, 2026-12-01) q6829.)
-Check("plain: the page's step only, of eight", Has(log, "start: /cine debug platematch, .*1 of 8 step") ~= nil
-	and Has(log, "step %d stylepage") ~= nil and Has(log, "step %d preview") == nil, Has(log, "start:"))
+-- (+ the Quick tab's step, 2026-12-01, proven in run q7562: of nine.)
+Check("plain: the page's step only, of nine", Has(log, "start: /cine debug platematch, .*1 of 9 step") ~= nil
+	and Has(log, "step %d stylepage") ~= nil and Has(log, "step %d quickpage") == nil and Has(log, "step %d preview") == nil,
+	Has(log, "start:"))
 Check("plain: each unit with its debuffs and crowd control, no state loop", Count(log, "verdict PASS stylepage: page state %a+:") == 0
 	and Count(log, "verdict SKIP stylepage: %a+: places not read") == 4, Count(log, "places not read"))
 Check("plain: the theme pointed at checked (new on the previewer)", Has(log, "verdict PASS stylepage: a theme pointed at") ~= nil)
--- (Opened once: Nameplate Style. The Layout tab's step is proven, left out.)
+-- (Opened once: Nameplate Style. The Layout and Quick tabs' steps are proven, left out.)
 Check("plain: the off pass, the state loop and Customize left out", #opened - openedBefore == 1
 	and Has(log, "verdict PASS stylepage: page switch off") == nil and Has(log, "verdict PASS stylepage: Customize opens") == nil
 	-- (2026-11-25 Style Studio: 2 proven lines, was 3; the Customize button is gone, its proven check with it.

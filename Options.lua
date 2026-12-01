@@ -3406,6 +3406,9 @@ do
 			-- (Nameplate Style: its Smart tab a second icon of its page's, hidden under it: canvas.hubTabs.)
 			{ "Nameplate Style", "Interface\\Icons\\Ability_Marksmanship", label = "Nameplates", section = "Interface",
 				sub = "Nameplates" },
+			-- (Quick: one switch each for the looks players ask for most, PlateQuickPage.lua.)
+			{ "Nameplate Quick", "Interface\\Icons\\Ability_Marksmanship", label = "Quick",
+				section = "Interface", sub = "Nameplates", tabOf = "Nameplate Style" },
 			-- (Layout: where each plate part sits, PlateLayoutPage.lua; Forever only for now: no
 			-- page on retail, as Self Text Style's.)
 			{ "Nameplate Layout", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Layout",
@@ -23287,6 +23290,10 @@ ns.OnLanguage(function()
 	if ns.CreatePlateLayoutPage then -- (PlateLayoutPage.lua: Nameplate Style's Layout tab)
 		ns.CreatePlateLayoutPage(ns.lowHealthKit)
 		Lap("CreatePlateLayoutPage")
+	end
+	if ns.CreatePlateQuickPage then -- (PlateQuickPage.lua: Nameplate Style's Quick tab)
+		ns.CreatePlateQuickPage(ns.lowHealthKit)
+		Lap("CreatePlateQuickPage")
 	end
 	CreateEffectsPanel()
 	Lap("CreateEffectsPanel")

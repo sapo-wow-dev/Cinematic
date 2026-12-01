@@ -252,7 +252,8 @@ end
 -- Style page is its old self again (the user, 2026-11-25: "i want the old pages back
 -- except for nameplates"), the editor on none of them. Name Style is its old rows grid
 -- again since 2026-11-30 (the user: "yes, bring back the old Names grid").
-local EDITOR_PAGES = { plates = true, platelayout = true,
+-- (Nameplate Quick's switches too, its own editor: PlateQuickPage.lua, the user 2026-12-01.)
+local EDITOR_PAGES = { plates = true, platelayout = true, platequick = true,
 	range = ns.CreateRangeHintStylePanel ~= nil } -- (Range Hint's page: Style/RangeHintStyle.lua, when it's there)
 for _, f in ipairs(Studio.Ordered()) do
 	if (not only or f.id == only) and f.page then

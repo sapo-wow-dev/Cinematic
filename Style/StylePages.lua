@@ -540,7 +540,7 @@ end
 -- round the whole page (the user 2026-11-25, "like the screenshot"), and under the tabs its title with an On switch at the right (the
 -- page's own switch: ns.PageSwitchOff / ns.FlipPageSwitch). content.MockSetPage(page):
 -- another page's title and switch, Default and Smart sharing one canvas.
-local MOCK_TITLES = { ["Nameplate Marks"] = "Smart Style" }
+local MOCK_TITLES = { ["Nameplate Marks"] = "Smart Style", ["Nameplate Quick"] = "Quick Settings" }
 function ns.MockPageChrome(content, panel, page)
 	local L = ns.L
 	local canvas = content:GetParent() and content:GetParent():GetParent()
@@ -803,6 +803,9 @@ local SHOW_IN_TABS = {
 		{ "Show", "Nameplates", "CineMode hides nameplates: pick which show, and when." },
 		{ "Icons", "Plate Icons", "Icons beside players' health bars on their nameplates." },
 		{ "Default", "Nameplate Style", "How the nameplates look, before Smart's rows." },
+		-- (One switch each for the looks players ask for most, second (the user, 2026-12-01):
+		-- PlateQuickPage.lua.)
+		{ "Quick", "Nameplate Quick", "Common nameplate looks in one click." },
 		-- (Where each plate part sits: PlateLayoutPage.lua, right after Default (the user, 2026-11-25).
 		-- WoW Forever only for now.)
 		{ "Layout", "Nameplate Layout", "Where each part of the nameplates sits, and the plate's balance.",

@@ -249,6 +249,12 @@ local function MakeRow(body, entry)
 		control:SetPoint("LEFT", row, "LEFT", ((kind == "button" and not pickers) or kind == "text") and 14 or LABEL_W, 0)
 		row.control = control
 	end
+	-- (prop.tag(db, variant): a short word after the control, nil for none: Nameplate Quick's
+	-- "Custom", a switch whose settings were changed on another tab. PlateQuickPage.lua.)
+	if prop.tag and control then
+		row.tag = C.Text(row, "GameFontNormalSmall", C.AMBER)
+		row.tag:SetPoint("LEFT", control, "RIGHT", 8, 0)
+	end
 	function row:Update()
 		local db = ns.GetDB() or {}
 		local shown = Studio.Shown(prop, db, Variant())
@@ -275,6 +281,11 @@ local function MakeRow(body, entry)
 			else
 				self.control:SetValue(value)
 			end
+		end
+		if self.tag then
+			local word = prop.tag(db, Variant())
+			self.tag:SetText(word or "")
+			self.tag:SetShown(word ~= nil)
 		end
 		local on = prop.free or not f.switch or ns.StyleOn(f.switch, db)
 		if on and prop.test then on = prop.test(db, Variant()) and true or false end

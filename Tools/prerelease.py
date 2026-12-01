@@ -90,6 +90,8 @@ OFFLINE_TESTS = [
     ("plate layout: parts moved, kept, put back, hung, sized, balanced", "Tools/offline/platelayout.lua"),
     ("Smart rows within / past any yards: ids, rings, fights", "Tools/offline/platedistance.lua"),
     ("plate layout tab: builds, holds no keyboard till a part is pointed at", "Tools/offline/platelayoutpage.lua"),
+    ("plate Quick tab: its switches On, Off, Custom, Undo, Reset, forever", "Tools/offline/platequick.lua", "forever"),
+    ("plate Quick tab: its switches On, Off, Custom, Undo, Reset, retail", "Tools/offline/platequick.lua", "retail"),
     ("no addon's support runs with it not loaded; late loads followed, forever", "Tools/offline/noaddons.lua", "forever"),
     ("no addon's support runs with it not loaded; late loads followed, retail", "Tools/offline/noaddons.lua", "retail"),
     ("party flicker (DaylightUI range fade)", "Tools/offline/partyflicker.lua"),

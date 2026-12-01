@@ -64,6 +64,7 @@ local BACK = {
 	["Bubble Style"] = "Chat bubbles", ["Tooltip Style"] = "Tooltips",
 	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates", ["Cast Bar Style"] = "Nameplates",
 	["Nameplate Layout"] = "Nameplates", -- (e439474, 2026-11-25: a Style hub icon, its gear to Nameplates)
+	["Nameplate Quick"] = "Nameplates", -- (the Quick tab, PlateQuickPage.lua, 2026-12-01)
 	["Name Style"] = "Nameplate Names",
 	["Letterbox Style"] = "Letterbox", ["Tint Style"] = "Tint", ["Weather Style"] = "Weather",
 	["Vitals Style"] = "Vitals Vision", ["Roll Style"] = "Roll Vision",

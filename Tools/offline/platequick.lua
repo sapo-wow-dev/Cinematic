@@ -1,0 +1,183 @@
+-- Nameplate Style's Quick tab (Plates/PlateQuickPage.lua) on the stand-in:
+--   python -I Tools/offline/run.py Tools/offline/platequick.lua [forever|retail] < /dev/null
+-- 1. The tab: second in Nameplate Style's tabs, its page built with the editor, its four
+--    sub-tabs (Name, Cast bar, Parts, Size), the twelve switches; Layout's (and the level
+--    box's) hidden on retail.
+-- 2. No two switches write the same setting.
+-- 3. Each switch through the Studio, as a click makes it: starts On or Off as it should; On
+--    writes its settings (Layout's switch with a layout one) and reads On; Undo puts back
+--    every setting exactly; Off writes its Off; a setting changed by hand reads Custom (and
+--    the row's tag says so); Reset puts back how it starts.
+-- (The measured switches (the name's move, the icon's size, the cast bar's width) need the
+-- game's plate: only their unmeasured lines are checked here; the game test measures.)
+-- Exit 1 on any FAIL.
+local client = ...
+client = client or "forever"
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+local Studio = ns.Studio
+local fails, passes = 0, 0
+local function Check(ok, text)
+	if ok then passes = passes + 1 else fails = fails + 1 print("FAIL " .. text) end
+end
+
+local f = Studio and Studio.frames.platequick
+Check(f ~= nil, "the platequick frame is registered")
+if not f then print(client .. ": no frame") os.exit(1) end
+
+-- 1. The tab and its page.
+local tabs = ns.ShowInTabs("plates")
+local names = {}
+for _, each in ipairs(tabs) do names[#names + 1] = each[2] end
+local styleTabs = {}
+for _, name in ipairs(names) do
+	if ns.PageHub and ns.PageHub(name) == "Style" then styleTabs[#styleTabs + 1] = name end
+end
+Check(styleTabs[1] == "Nameplate Style" and styleTabs[2] == "Nameplate Quick",
+	"Quick second in Nameplate Style's tabs: " .. table.concat(styleTabs, ", "))
+Check(f.pageCanvas ~= nil, "the Quick page built with the editor")
+Check(ns.plateQuickPage ~= nil and ns.plateQuickPage.holder ~= nil, "the Quick page's preview made")
+local PARTS = {}
+for _, part in ipairs(f.parts) do PARTS[#PARTS + 1] = part.label end
+Check(table.concat(PARTS, ",") == "Name,Cast bar,Parts,Size", "its sub-tabs: " .. table.concat(PARTS, ","))
+local SW = ns.PLATE_QUICK_SWITCHES
+Check(SW and #SW == 12, "twelve switches: " .. tostring(SW and #SW))
+
+-- Each switch's row (its prop and part) by its label.
+local function RowOf(sw)
+	for _, part in ipairs(f.parts) do
+		for _, group in ipairs(part.groups) do
+			for _, prop in ipairs(group.props) do
+				if prop.label == sw.label then return prop, part end
+			end
+		end
+	end
+end
+local db = ns.GetDB()
+for _, sw in ipairs(SW) do
+	local prop = RowOf(sw)
+	Check(prop ~= nil and prop.kind == "switch", sw.id .. ": a switch row")
+	if prop then
+		local shown = Studio.Shown(prop, db, false)
+		local want = not (ns.isRetail and (sw.layout or sw.forever))
+		Check(shown == want, ("%s: shown %s on %s"):format(sw.id, tostring(shown), client))
+		Check(type(prop.tip) == "string" and prop.tip ~= "", sw.id .. ": a tooltip")
+	end
+end
+
+-- 2. No two switches write the same setting.
+local seen = {}
+for _, sw in ipairs(SW) do
+	local lines = {}
+	for _, each in ipairs(sw.on) do lines[#lines + 1] = each end
+	for _, each in ipairs(sw.retailOn or {}) do lines[#lines + 1] = each end
+	for _, line in ipairs(lines) do
+		local key = type(line[1]) == "table" and ("layout " .. line[1].part .. "." .. line[1].field) or line[1]
+		Check(seen[key] == nil, ("%s and %s both write %s"):format(tostring(seen[key]), sw.id, key))
+		seen[key] = sw.id
+	end
+end
+
+-- 3. Each switch as a click makes it.
+local STARTS_ON = { castTarget = true, castLocked = true }
+local function Snapshot()
+	local copy = {}
+	for k, v in pairs(db) do
+		if type(v) == "table" then
+			local t = {}
+			for a, b in pairs(v) do t[a] = b end
+			copy[k] = t
+		else
+			copy[k] = v
+		end
+	end
+	copy.layoutText = ns.Serialize and ns.Serialize(db.plateLayoutData) or nil
+	return copy
+end
+local function LayoutText()
+	local out = {}
+	local all = db.plateLayoutData and db.plateLayoutData.all
+	for key, part in pairs(all and all.parts or {}) do
+		local fields = {}
+		for field, value in pairs(part) do fields[#fields + 1] = field .. "=" .. tostring(value) end
+		table.sort(fields)
+		if #fields > 0 then out[#out + 1] = key .. "{" .. table.concat(fields, ",") .. "}" end
+	end
+	table.sort(out)
+	return table.concat(out, " ")
+end
+local function Same(a, b)
+	if type(a) == "number" and type(b) == "number" then return math.abs(a - b) < 0.001 end
+	return a == b
+end
+for _, sw in ipairs(SW) do
+	local prop, part = RowOf(sw)
+	if prop and Studio.Shown(prop, db, false) then
+		local field = prop.key
+		local measured = false
+		for _, line in ipairs(sw.on) do if line.measured then measured = true end end
+		Check(ns.PlateQuickState(sw.id) == (STARTS_ON[sw.id] and "on" or "off"),
+			("%s starts %s (reads %s)"):format(sw.id, STARTS_ON[sw.id] and "on" or "off", tostring(ns.PlateQuickState(sw.id))))
+		local beforeKeys, beforeLayout = Snapshot(), LayoutText()
+		-- On, as the switch's click: Studio.Set. (One already on, or measured with nothing to
+		-- measure, makes no step: Undo then would undo the switch before's.)
+		local steps = #Studio.hist
+		Studio.Set(f, prop, false, true, part)
+		local made = #Studio.hist > steps
+		for _, line in ipairs(sw.on) do
+			if not line.measured then
+				local target, value = line[1], line[2]
+				local now = type(target) == "table" and target.get() or db[target]
+				if type(value) ~= "function" then
+					Check(Same(now, value), ("%s on: %s is %s (wants %s)"):format(sw.id,
+						type(target) == "table" and (target.part .. "." .. target.field) or target, tostring(now), tostring(value)))
+				end
+			end
+		end
+		if sw.layout then Check(db.plateLayout == true, sw.id .. " on: Layout's switch on") end
+		if not measured then
+			Check(ns.PlateQuickState(sw.id) == "on", sw.id .. " reads On after On: " .. tostring(ns.PlateQuickState(sw.id)))
+			Check(field.get() == true, sw.id .. ": its switch shows On")
+		end
+		-- Undo: every setting exactly as before.
+		Check(made or STARTS_ON[sw.id] or measured, sw.id .. ": On made one Undo step")
+		if made then Studio.Undo() end
+		local undone = true
+		for k, v in pairs(beforeKeys) do
+			if k ~= "layoutText" and type(v) ~= "table" and not Same(db[k], v) then
+				undone = false
+				print(("  %s after Undo: %s (was %s)"):format(k, tostring(db[k]), tostring(v)))
+			end
+		end
+		Check(undone and LayoutText() == beforeLayout, sw.id .. ": Undo puts every setting back (" .. LayoutText() .. ")")
+		Check(ns.PlateQuickState(sw.id) == (STARTS_ON[sw.id] and "on" or "off"), sw.id .. ": back as it started after Undo")
+		if not measured then
+			-- Off, from On.
+			Studio.Set(f, prop, false, true, part)
+			Studio.Set(f, prop, false, false, part)
+			Check(ns.PlateQuickState(sw.id) == "off", sw.id .. " reads Off after Off: " .. tostring(ns.PlateQuickState(sw.id)))
+			Check(field.get() == false, sw.id .. ": its switch shows Off")
+			-- Custom: its first setting changed by hand to something neither On nor Off.
+			local line = sw.on[1]
+			local target = line[1]
+			local odd = type(line[2]) == "boolean" and nil or (type(line[2]) == "number" and 0.85 or "inleft")
+			if type(line[2]) == "string" and type(target) == "string" then odd = "show" end
+			if odd ~= nil then
+				ns.StyleKeyPut(target, odd)
+				Check(ns.PlateQuickState(sw.id) == "custom", sw.id .. " reads Custom with " .. tostring(odd) .. ": "
+					.. tostring(ns.PlateQuickState(sw.id)))
+				Check(prop.tag(db, false) == ns.L["Custom"], sw.id .. ": the row's tag says Custom")
+				Check(Studio.SourceOf(f, prop, false) == "yours", sw.id .. ": Custom marked as yours")
+			end
+			-- Reset: back how it starts.
+			Studio.Reset("prop", f, false, part.id, prop)
+			Check(ns.PlateQuickState(sw.id) == (STARTS_ON[sw.id] and "on" or "off"), sw.id .. ": Reset puts back how it starts: "
+				.. tostring(ns.PlateQuickState(sw.id)))
+			Check(prop.tag(db, false) == nil, sw.id .. ": no tag after Reset")
+		end
+		db.plateLayout = beforeKeys.plateLayout
+	end
+end
+
+print(("platequick %s: %d pass, %d fail"):format(client, passes, fails))
+if fails > 0 then print(fails .. " FAILED") os.exit(1) end
+print("ALL PASS")

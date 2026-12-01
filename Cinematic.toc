@@ -232,6 +232,7 @@ Style\Studio\Frames\GeneralBand.lua
 Style\Studio\Frames\CombatBand.lua
 Style\Studio\Frames\FloatingText.lua
 Style\Studio\Frames\Nameplates.lua
+Plates\PlateQuickPage.lua
 Style\Studio\Frames\Names.lua
 Style\Studio\Frames\Visions.lua
 Style\Studio\Frames\VisionsWorld.lua
