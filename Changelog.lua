@@ -14,7 +14,7 @@ ns.CHANGELOG_FEATURES = {
 	-- (forever: most of its switches move plate parts, which Nameplate Layout does on WoW Forever only.)
 	{ date = "2026-12-01", page = "Nameplate Quick", client = "forever", title = "Quick nameplate settings",
 		text = "Nameplate Style has a new Quick tab: one switch each for common looks, like the name inside the " ..
-			"bar, the spell name inside the cast bar, a wide cast bar or crowd control on top." },
+			"bar, the spell name inside the cast bar, no cast bar or crowd control on top." },
 	{ date = "2026-12-01", page = "Card Vision", title = "Quest progress card",
 		text = "As a quest's objective counts up, \"Handful of Oats 5/8\" shows small in the top left of the " ..
 			"letterbox, in place of the game's yellow line. Turn it on in Card Vision > Events > Your story." },

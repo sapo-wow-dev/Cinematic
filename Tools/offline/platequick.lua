@@ -1,7 +1,7 @@
 -- Nameplate Style's Quick tab (Plates/PlateQuickPage.lua) on the stand-in:
 --   python -I Tools/offline/run.py Tools/offline/platequick.lua [forever|retail] < /dev/null
 -- 1. The tab: second in Nameplate Style's tabs, its page built with the editor, its four
---    sub-tabs (Name, Cast bar, Parts, Size), the twelve switches; Layout's (and the level
+--    sub-tabs (Name, Cast bar, Parts, Size), the thirteen switches; Layout's (and the level
 --    box's) hidden on retail.
 -- 2. No two switches write the same setting.
 -- 3. Each switch through the Studio, as a click makes it: starts On or Off as it should; On
@@ -40,7 +40,10 @@ local PARTS = {}
 for _, part in ipairs(f.parts) do PARTS[#PARTS + 1] = part.label end
 Check(table.concat(PARTS, ",") == "Name,Cast bar,Parts,Size", "its sub-tabs: " .. table.concat(PARTS, ","))
 local SW = ns.PLATE_QUICK_SWITCHES
-Check(SW and #SW == 12, "twelve switches: " .. tostring(SW and #SW))
+-- (15 since 2026-12-01: Wide cast bar out, No cast bar and No spell name in; Gray if locked now
+-- Can't interrupt; No name and Icon in bar in; Marker on left, Crowd on top and Compact plates now
+-- the Marker, Crowd control and Size lists.)
+Check(SW and #SW == 15, "fifteen switches and lists: " .. tostring(SW and #SW))
 
 -- Each switch's row (its prop and part) by its label.
 local function RowOf(sw)
@@ -55,7 +58,7 @@ end
 local db = ns.GetDB()
 for _, sw in ipairs(SW) do
 	local prop = RowOf(sw)
-	Check(prop ~= nil and prop.kind == "switch", sw.id .. ": a switch row")
+	Check(prop ~= nil and prop.kind == (sw.choices and "drop" or "switch"), sw.id .. ": a " .. (sw.choices and "list" or "switch") .. " row")
 	if prop then
 		local shown = Studio.Shown(prop, db, false)
 		local want = not (ns.isRetail and (sw.layout or sw.forever))
@@ -81,17 +84,22 @@ end
 local seen = {}
 for _, sw in ipairs(SW) do
 	local lines = {}
-	for _, each in ipairs(sw.on) do lines[#lines + 1] = each end
+	for _, each in ipairs(sw.on or {}) do lines[#lines + 1] = each end
 	for _, each in ipairs(sw.retailOn or {}) do lines[#lines + 1] = each end
+	for _, choice in ipairs(sw.choices or {}) do for _, each in ipairs(choice[3]) do lines[#lines + 1] = each end end
+	local mine = {} -- (a list's choices share their targets: only other switches count)
 	for _, line in ipairs(lines) do
 		local key = type(line[1]) == "table" and ("layout " .. line[1].part .. "." .. line[1].field) or line[1]
-		Check(seen[key] == nil, ("%s and %s both write %s"):format(tostring(seen[key]), sw.id, key))
-		seen[key] = sw.id
+		if not mine[key] then
+			Check(seen[key] == nil, ("%s and %s both write %s"):format(tostring(seen[key]), sw.id, key))
+			seen[key] = sw.id
+			mine[key] = true
+		end
 	end
 end
 
 -- 3. Each switch as a click makes it.
-local STARTS_ON = { castTarget = true, castLocked = true }
+local STARTS_ON = { castTarget = true, castShield = true }
 local function Snapshot()
 	local copy = {}
 	for k, v in pairs(db) do
@@ -122,9 +130,54 @@ local function Same(a, b)
 	if type(a) == "number" and type(b) == "number" then return math.abs(a - b) < 0.001 end
 	return a == b
 end
+-- A list: starts on the game's value; each unmeasured value picked reads back, writes its
+-- lines, Undo puts every setting back; a value written by hand reads Custom; Reset: the game's.
+local function CheckList(sw, prop, part)
+	local first = sw.default or sw.choices[1][1]
+	Check(ns.PlateQuickState(sw.id) == first, ("%s starts on %s (reads %s)"):format(sw.id, first, tostring(ns.PlateQuickState(sw.id))))
+	Check(prop.key.get() == first, sw.id .. ": its list shows " .. first)
+	for _, choice in ipairs(sw.choices) do
+		local measured = false
+		for _, line in ipairs(choice[3]) do if line.measured then measured = true end end
+		if choice[1] ~= first and not measured then
+			local beforeLayout = LayoutText()
+			local before = {}
+			for k, v in pairs(db) do if type(v) ~= "table" then before[k] = v end end
+			local steps = #Studio.hist
+			Studio.Set(f, prop, false, choice[1], part)
+			Check(#Studio.hist == steps + 1, sw.id .. " " .. choice[1] .. ": one Undo step")
+			Check(ns.PlateQuickState(sw.id) == choice[1], ("%s %s picked, reads %s"):format(sw.id, choice[1], tostring(ns.PlateQuickState(sw.id))))
+			for _, line in ipairs(choice[3]) do
+				if not line.when or line.when() then
+					local now = type(line[1]) == "table" and line[1].get() or db[line[1]]
+					Check(Same(now, line[2]), ("%s %s: %s is %s (wants %s)"):format(sw.id, choice[1],
+						type(line[1]) == "table" and (line[1].part .. "." .. line[1].field) or line[1], tostring(now), tostring(line[2])))
+				end
+			end
+			if sw.layout then Check(db.plateLayout == true, sw.id .. " " .. choice[1] .. ": Layout's switch on") end
+			Studio.Undo()
+			local undone = true
+			for k, v in pairs(before) do if not Same(db[k], v) then undone = false print(("  %s after Undo: %s (was %s)"):format(k, tostring(db[k]), tostring(v))) end end
+			Check(undone and LayoutText() == beforeLayout and ns.PlateQuickState(sw.id) == first, sw.id .. " " .. choice[1] .. ": Undo puts every setting back")
+			-- Custom: the value's first line written by hand off by a little, then Reset.
+			Studio.Set(f, prop, false, choice[1], part)
+			local line = choice[3][1]
+			local odd = type(line[2]) == "number" and line[2] + 0.05 or (type(line[2]) == "string" and "inleft" or nil)
+			if odd ~= nil then
+				ns.StyleKeyPut(line[1], odd)
+				Check(ns.PlateQuickState(sw.id) == "custom", sw.id .. " " .. choice[1] .. ": a hand change reads Custom")
+				Check(prop.tag(db, false) == ns.L["Custom"], sw.id .. ": the row's tag says Custom")
+			end
+			Studio.Reset("prop", f, false, part.id, prop)
+			Check(ns.PlateQuickState(sw.id) == first, sw.id .. " " .. choice[1] .. ": Reset puts back the game's: " .. tostring(ns.PlateQuickState(sw.id)))
+		end
+	end
+end
 for _, sw in ipairs(SW) do
 	local prop, part = RowOf(sw)
-	if prop and Studio.Shown(prop, db, false) then
+	if prop and sw.choices then
+		if Studio.Shown(prop, db, false) then CheckList(sw, prop, part) end
+	elseif prop and Studio.Shown(prop, db, false) then
 		local field = prop.key
 		local measured = false
 		for _, line in ipairs(sw.on) do if line.measured then measured = true end end

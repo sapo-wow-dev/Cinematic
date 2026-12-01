@@ -63,27 +63,20 @@ local function Path(frame, path)
 	for name in path:gmatch("[^.]+") do frame = type(frame) == "table" and frame[name] or nil end
 	return frame
 end
--- A region's height or width on screen (nil: not readable).
-local function Size(region, which)
-	if not region then return nil end
-	local ok, value, scale = pcall(function()
-		return which == "w" and region:GetWidth() or region:GetHeight(), region:GetEffectiveScale()
-	end)
-	if ok and type(value) == "number" and type(scale) == "number" and value > 0 then return value * scale end
-end
-local function Round(value, step) return math.floor(value / step + 0.5) * step end
 
 -- What each switch measures off the preview (nil: no plate to measure, nothing written).
 local MEASURE = {}
 -- The name's move down into the bar, in the plate's units (Layout's Name in the bar preset's
 -- way, PlateLayoutPage.lua): from where it is now.
--- A point of a region on screen: its middle, top or bottom (y) or middle (x).
+-- A point of a region on screen: its middle, top or bottom (y), or its middle, left or right (x).
+local X_POINTS = { x = true, left = true, right = true }
 local function At(region, where)
 	local ok, value = pcall(function()
 		local eff = region:GetEffectiveScale()
 		local x, y = region:GetCenter()
 		if where == "top" then y = region:GetTop() elseif where == "bottom" then y = region:GetBottom() end
-		return (where == "x" and x or y) * eff
+		if where == "left" then x = region:GetLeft() elseif where == "right" then x = region:GetRight() end
+		return (X_POINTS[where] and x or y) * eff
 	end)
 	if ok and type(value) == "number" then return value end
 end
@@ -109,41 +102,46 @@ function MEASURE.spellY()
 	local bar = CastBar()
 	return bar and MoveBy("castText", "y", bar.Text, "y", bar, "y")
 end
--- (Crowd control hangs on the level box; hung on the name is a loop Layout refuses, run
--- qae0d. Moved over the name instead: its middle on the name's, its bottom 2 over the name.)
-function MEASURE.crowdX()
-	local copy = Copy()
-	local crowd = copy and Path(copy, "AurasFrame.CrowdControlListFrame")
-	return crowd and MoveBy("crowd", "x", crowd, "x", copy.name, "x")
+-- Icon in bar: the spell icon as tall as the cast bar, and the cast bar moved down onto the
+-- icon's row (it sits on the icon's top: Blizzard_NamePlateCastingBar.lua), so the icon is
+-- inside its left end and the spell name, hung on the icon's right, inside it too. (The game
+-- does the same with its Block, Cast Focus and Classic styles: spellNameInsideCastBar.)
+local function Height(region)
+	local ok, h, eff = pcall(function() return region:GetHeight(), region:GetEffectiveScale() end)
+	if ok and type(h) == "number" and h > 0 and type(eff) == "number" then return h * eff end
 end
-function MEASURE.crowdY()
-	local copy = Copy()
-	local crowd = copy and Path(copy, "AurasFrame.CrowdControlListFrame")
-	return crowd and MoveBy("crowd", "y", crowd, "bottom", copy.name, "top", 2 * copy:GetEffectiveScale())
+function MEASURE.iconInScale()
+	local bar = CastBar()
+	local barH, iconH = Height(bar), Height(bar and bar.Icon)
+	if not (barH and iconH) then return nil end
+	local now = LayoutAt("castIcon", "scale").get() or 1
+	return math.max(0.25, math.min(2, math.floor(now * barH / iconH / 0.05 + 0.5) * 0.05))
 end
--- Cast Bars' Width (times the game's) that makes the cast bar as wide as the health bar.
-function MEASURE.castWidth()
-	local copy = Copy()
-	local castW = Size(copy and Path(copy, "CastBarsContainer.castBar"), "w")
-	local healthW = Size(copy and copy.HealthBarsContainer, "w")
-	if not (castW and healthW) then return nil end
-	local db = DB()
-	local now = db and tonumber(db.plateCastWidth) or 1
-	return math.max(0.5, math.min(2, Round(now * healthW / castW, 0.01)))
+function MEASURE.castDown()
+	local copy, bar = Copy(), CastBar()
+	local barH = Height(bar)
+	if not (copy and barH) then return nil end
+	return -math.floor(barH / copy:GetEffectiveScale() + 0.5)
 end
--- Gray uninterruptible casts off: they take an ordinary cast's color.
-local function CastColor(i)
-	return function()
-		local db = DB() or {}
-		return db[({ "plateCastR", "plateCastG", "plateCastB" })[i]] or 1
-	end
+-- A list's lines hanging a Layout part on another, a side of it, 2 apart.
+local function Hang(key, to, side)
+	return { { LayoutAt(key, "to"), to }, { LayoutAt(key, "side"), side }, { LayoutAt(key, "gap"), 2 } }
 end
-
+-- Size's steps: the bars' width and height (where the client lets them change: ns.plateSizes,
+-- Forever the width alone) and the cast bar's height, times the game's.
+local function SizeLines(times)
+	return { { "plateStyleWidth", times, when = function() return (ns.plateSizes or {}).width end },
+		{ "plateStyleHeight", times, when = function() return (ns.plateSizes or {}).height end },
+		{ "plateCastHeight", times } }
+end
 -- The switches. on / off: { target, value } each; a value may be a function (worked out
 -- as it's set: what's measured, or read). measured: On is any value of its own (it may
 -- differ by plate style), not one exact value. off left out: each target's default.
 -- layout: writes All plates' layout (Layout's switch turned on with it; Forever only).
-local LOCKED = { 0.6, 0.6, 0.65 } -- (Cast Bars' own gray: PlateCastStyle.lua's DEFAULTS)
+-- A list (choices, the user 2026-12-01: "marker on *dropdown* left top right bottom"):
+-- { value, its name, its lines }, first the game's (no lines: every target its default);
+-- a measured line in a list is matched to what it measures now (within 2), to tell its
+-- sides apart. when = fn(): a line only where it applies.
 local SWITCHES = {
 	-- (Labels short: the editor's label column cut the long ones, run qae0d's shot. The tip
 	-- says it whole.)
@@ -151,55 +149,109 @@ local SWITCHES = {
 		tip = L["Moves the name down into the health bar."],
 		on = { { LayoutAt("name", "y"), MEASURE.nameY, measured = true },
 			{ LayoutAt("debuffs", "y"), MEASURE.nameY, measured = true } } },
+	{ id = "noName", part = "name", label = L["No name"],
+		tip = L["Hides the name on every plate."],
+		on = { { "styleOver_platePartName", "hide" } } },
 	{ id = "hideLevel", part = "name", forever = true, label = L["No level box"],
 		tip = L["Hides the level box on every plate."],
 		on = { { "styleOver_platePartLevel", "hide" } } },
 	{ id = "spellIn", part = "cast", layout = true, label = L["Spell in bar"],
 		tip = L["Moves the spell's name up into the cast bar."],
 		on = { { LayoutAt("castText", "y"), MEASURE.spellY, measured = true } } },
+	{ id = "iconIn", part = "cast", layout = true, label = L["Icon in bar"],
+		tip = L["Puts the spell icon inside the cast bar's left end, as tall as the bar."],
+		on = { { LayoutAt("castIcon", "scale"), MEASURE.iconInScale, measured = true },
+			{ LayoutAt("cast", "y"), MEASURE.castDown, measured = true } } },
 	-- (Was Spell icon at bar height: the cast bar sits on the icon, so the icon can't go beside
 	-- it, and sized to the bar it was 4 pixels tall, run qae0d. Cast Bars' own Icon instead.)
 	{ id = "noIcon", part = "cast", label = L["No spell icon"],
 		tip = L["Hides the spell's icon by the cast bar."],
 		on = { { "plateCastIcon", false } } },
-	{ id = "castWide", part = "cast", label = L["Wide cast bar"],
-		tip = L["Sizes the cast bar to the health bar's width."],
-		on = { { "plateCastWidth", MEASURE.castWidth, measured = true } } },
+	-- (Wide cast bar, gone 2026-12-01: the game's cast bar is the health bar's width already, so
+	-- its On and Off wrote the same and it could never change, the user "i cant turn it off or on".
+	-- No cast bar and No spell name in its place, the user's.)
+	{ id = "noCastBar", part = "cast", label = L["No cast bar"],
+		tip = L["Hides the cast bar on every plate."],
+		on = { { "styleOver_platePartCastBar", "hide" } } },
+	{ id = "noSpellName", part = "cast", label = L["No spell name"],
+		tip = L["Hides the spell's name on the cast bar."],
+		on = { { "plateCastText", false } } },
 	{ id = "castTarget", part = "cast", label = L["Cast's target"],
 		tip = L["Shows who the spell is cast at."],
 		on = { { "plateCastTarget", true } }, off = { { "plateCastTarget", false } } },
 	{ id = "castTimer", part = "cast", label = L["Cast timer"],
 		tip = L["Shows the seconds left at the cast bar's right end."],
 		on = { { "plateCastTimer", true } } },
-	{ id = "castLocked", part = "cast", label = L["Gray if locked"],
-		tip = L["Casts you can't interrupt turn gray, with a shield."],
-		on = { { "plateCastShield", true }, { "plateCastLockedR", LOCKED[1] }, { "plateCastLockedG", LOCKED[2] },
-			{ "plateCastLockedB", LOCKED[3] } },
-		off = { { "plateCastShield", false }, { "plateCastLockedR", CastColor(1) }, { "plateCastLockedG", CastColor(2) },
-			{ "plateCastLockedB", CastColor(3) } } },
+	-- (Was Gray if locked (the shield and Cast Bars' gray): the user 2026-12-01, "i dont like
+	-- this. uninterruptable icon seems better". The shield alone, Layout's name for it.)
+	{ id = "castShield", part = "cast", label = L["Can't interrupt"],
+		tip = L["Shows a shield on casts you can't interrupt."],
+		on = { { "plateCastShield", true } }, off = { { "plateCastShield", false } } },
 	{ id = "debuffsOnly", part = "parts", label = L["Debuffs only"],
 		tip = L["Hides buffs on the plates, so only debuffs show."],
 		on = { { "styleOver_platePartBuffs", "hide" } } },
-	{ id = "markerLeft", part = "parts", layout = true, label = L["Marker on left"],
-		tip = L["Puts the raid marker just left of the health bar."],
-		on = { { LayoutAt("marker", "to"), "health" }, { LayoutAt("marker", "side"), "left" },
-			{ LayoutAt("marker", "gap"), 2 } } },
-	-- (Not bigger as planned: a moved part's offsets are measured at its own size.)
-	{ id = "crowdTop", part = "parts", layout = true, label = L["Crowd on top"],
-		tip = L["Puts crowd control over the name."],
-		on = { { LayoutAt("crowd", "x"), MEASURE.crowdX, measured = true },
-			{ LayoutAt("crowd", "y"), MEASURE.crowdY, measured = true } } },
-	{ id = "compact", part = "size", label = L["Compact plates"],
-		tip = L["Thinner bars."],
-		on = { { "plateCastHeight", 0.7 } }, retailOn = { { "plateStyleHeight", 0.7 } } },
+	-- (Marker and Crowd control: lists of sides, the game's first, the user 2026-12-01 ("Marker on
+	-- left is dumb", "crowd should have same dropdown default right"). The marker hangs on a part
+	-- (Top over the name, Right past the level box, Bottom under the cast bar); crowd control
+	-- too (Left of the health bar). Run qf62a: Layout's loop check had read every hang on the
+	-- preview as a loop, so crowd control was moved by measure and drifted; fixed there.)
+	{ id = "marker", part = "parts", layout = true, label = L["Marker"],
+		tip = L["Which side of the plate the raid marker sits on."],
+		choices = {
+			{ "left", L["Left"], {} },
+			{ "above", L["Top"], Hang("marker", "name", "above") },
+			{ "right", L["Right"], Hang("marker", "level", "right") },
+			{ "below", L["Bottom"], Hang("marker", "cast", "below") },
+		} },
+	{ id = "crowd", part = "parts", layout = true, label = L["Crowd control"],
+		tip = L["Which side of the plate crowd control sits on."],
+		choices = {
+			{ "right", L["Right"], {} },
+			{ "left", L["Left"], Hang("crowd", "health", "left") },
+			{ "above", L["Top"], Hang("crowd", "name", "above") },
+			{ "below", L["Bottom"], Hang("crowd", "cast", "below") },
+		} },
+	-- (Was Compact plates: the user 2026-12-01, "compact seems odd, maybe a dropdown with some
+	-- different sizes?", the whole plate.)
+	{ id = "size", part = "size", label = L["Size"], default = "medium", -- (smallest first, the game's second)
+		tip = L["How big the plates' bars are."],
+		choices = {
+			{ "small", L["Small"], SizeLines(0.8) },
+			{ "medium", L["Medium"], {} },
+			{ "large", L["Large"], SizeLines(1.2) },
+			{ "larger", L["Larger"], SizeLines(1.4) },
+		} },
 }
 ns.PLATE_QUICK_SWITCHES = SWITCHES -- (the tests and the offline check read them)
 
+-- A line applies here (when), and a list of lines with only those.
+local function Applies(line) return not line.when or line.when() and true or false end
+local function Lines(list)
+	local out = {}
+	for _, line in ipairs(list or {}) do if Applies(line) then out[#out + 1] = line end end
+	return out
+end
 local function OnList(sw)
-	local list = {}
-	for _, each in ipairs(sw.on) do list[#list + 1] = each end
-	if ns.isRetail then for _, each in ipairs(sw.retailOn or {}) do list[#list + 1] = each end end
+	local list = Lines(sw.on)
+	if ns.isRetail then for _, each in ipairs(Lines(sw.retailOn)) do list[#list + 1] = each end end
 	return list
+end
+-- A list's default (the game's) and every target any of its choices writes.
+local function DefaultOf(sw) return sw.default or sw.choices[1][1] end
+local function Targets(sw)
+	local out, seen = {}, {}
+	for _, choice in ipairs(sw.choices) do
+		for _, line in ipairs(Lines(choice[3])) do
+			if not seen[line[1]] then
+				seen[line[1]] = true
+				out[#out + 1] = line[1]
+			end
+		end
+	end
+	return out
+end
+local function ChoiceLine(choice, target)
+	for _, line in ipairs(Lines(choice[3])) do if line[1] == target then return line end end
 end
 -- Off's value for an on line: the switch's own off, else the target's default.
 local function OffValue(sw, line)
@@ -223,8 +275,37 @@ local function Matches(target, value, measured)
 	return Same(now, Value(value))
 end
 
--- A switch's state now: "on", "off" or "custom".
+-- (A list's measured line: what it measures now, within 2 (its sides told apart); with no
+-- plate to read, any value of its own.)
+local function NearMeasure(target, value)
+	local now = Get(target)
+	local wanted = Value(value)
+	if wanted ~= nil then
+		local a = now == nil and Default(target) or now
+		return type(a) == "number" and math.abs(a - wanted) <= 2
+	end
+	return now ~= nil and not Same(now, Default(target))
+end
+-- A list's value now, or "custom".
+local function ChoiceState(sw)
+	local targets = Targets(sw)
+	for _, choice in ipairs(sw.choices) do
+		local all = true
+		for _, target in ipairs(targets) do
+			local line = ChoiceLine(choice, target)
+			local ok
+			if not line then ok = Same(Get(target), Default(target))
+			elseif line.measured then ok = NearMeasure(target, line[2])
+			else ok = Same(Get(target), Value(line[2])) end
+			if not ok then all = false break end
+		end
+		if all then return choice[1] end
+	end
+	return "custom"
+end
+-- A switch's state now: "on", "off" or "custom"; a list's, its value or "custom".
 local function StateOf(sw)
+	if sw.choices then return ChoiceState(sw) end
 	local on, off = true, true
 	for _, line in ipairs(OnList(sw)) do
 		if not Matches(line[1], line[2], line.measured) then on = false end
@@ -238,9 +319,28 @@ ns.PlateQuickState = function(id)
 	for _, sw in ipairs(SWITCHES) do if sw.id == id then return StateOf(sw) end end
 end
 
--- What a switch writes, turned on or off ({ target, value } each, for Studio.Apply).
--- (Measured with no plate to read: that line left as it is.)
+-- What a list writes for a value: its lines, every other target back to its default.
+local function ChoiceWrites(sw, value)
+	local picked
+	for _, choice in ipairs(sw.choices) do if choice[1] == value then picked = choice end end
+	if not picked then return {} end
+	local writes = {}
+	for _, target in ipairs(Targets(sw)) do
+		local line = ChoiceLine(picked, target)
+		if line then
+			local v = Value(line[2])
+			if v ~= nil or not line.measured then writes[#writes + 1] = { target, v } end
+		else
+			writes[#writes + 1] = { target, Default(target) }
+		end
+	end
+	if sw.layout and #Lines(picked[3]) > 0 then writes[#writes + 1] = { "plateLayout", true } end
+	return writes
+end
+-- What a switch writes, turned on or off ({ target, value } each, for Studio.Apply); a
+-- list's, for its value. (Measured with no plate to read: that line left as it is.)
 local function WritesOf(sw, on)
+	if sw.choices then return ChoiceWrites(sw, on) end
 	local writes = {}
 	for _, line in ipairs(OnList(sw)) do
 		local value
@@ -260,8 +360,27 @@ end
 -- nil is Reset's, back to how it starts.
 local starts = {}
 local fields = {}
+-- (A list's: its value (Custom shows the game's, with the row's tag); its default the game's.
+-- noHover: pointing at a choice previews nothing, it'd write the layout, as Layout's lists.)
+local function ChoiceField(sw)
+	local field = { default = DefaultOf(sw), noHover = true }
+	function field.get()
+		local state = ChoiceState(sw)
+		return state == "custom" and DefaultOf(sw) or state
+	end
+	function field.follows() return ChoiceState(sw) == DefaultOf(sw) end
+	function field.writes(value) return ChoiceWrites(sw, value == nil and DefaultOf(sw) or value) end
+	function field.set(value)
+		for _, w in ipairs(field.writes(value)) do ns.StyleKeyPut(w[1], w[2]) end
+	end
+	return field
+end
 local function FieldOf(sw)
 	if fields[sw.id] then return fields[sw.id] end
+	if sw.choices then
+		fields[sw.id] = ChoiceField(sw)
+		return fields[sw.id]
+	end
 	local field = {}
 	-- (How it starts: on where every on value is the default (Show the cast's target).)
 	local function Starts()
@@ -307,16 +426,24 @@ end
 -- The sub-tabs, each with where its switches write (its heading's tooltip, as Default's).
 local PARTS = {
 	{ id = "name", label = L["Name"], tip = L["These change the Layout tab's All plates and the Style hub's Overrides."] },
-	{ id = "cast", label = L["Cast bar"], tip = L["These change settings on the Cast Bars and Layout tabs."] },
+	{ id = "cast", label = L["Cast bar"],
+		tip = L["These change the Cast Bars tab, the Layout tab's All plates and the Style hub's Overrides."] },
 	{ id = "parts", label = L["Parts"], tip = L["These change the Layout tab's All plates and the Style hub's Overrides."] },
-	{ id = "size", label = L["Size"], tip = L["This changes the bars' height, as Default's and Cast Bars' Height do."] },
+	{ id = "size", label = L["Size"], tip = L["This changes the bars' size, as Default's Width and Height and Cast Bars' Height do."] },
 }
 local parts = {}
 for _, part in ipairs(PARTS) do
 	local props = {}
 	for _, sw in ipairs(SWITCHES) do
 		if sw.part == part.id then
-			props[#props + 1] = R.Switch(FieldOf(sw), sw.label, { tip = sw.tip, shown = Shown(sw), tag = Tag(sw) })
+			local opts = { tip = sw.tip, shown = Shown(sw), tag = Tag(sw) }
+			if sw.choices then
+				local options = {}
+				for _, choice in ipairs(sw.choices) do options[#options + 1] = { choice[1], choice[2] } end
+				props[#props + 1] = R.Drop(FieldOf(sw), sw.label, options, opts)
+			else
+				props[#props + 1] = R.Switch(FieldOf(sw), sw.label, opts)
+			end
 		end
 	end
 	local group = R.Group("Look", unpack(props))

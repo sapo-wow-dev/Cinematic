@@ -602,11 +602,19 @@ local function AnchorsOf(frame, unitFrame)
 end
 -- Whether hanging frame on target would loop (target already hangs on frame,
 -- through any chain).
-local function Loops(frame, target, unitFrame, depth)
+local function Loops(frame, target, unitFrame, depth, seen)
 	if target == frame then return true end
+	-- (The plate's own frame and what holds it can't hang on a part of it: a loop comes back to
+	-- the part before that. Run qf62a: on the previews the chain past it (holder, page, Settings)
+	-- ran past the depth below and every hang read as a loop, the marker on the cast bar too.
+	-- seen: each frame looked through once, so two that point at each other end too.)
+	if target == unitFrame or (unitFrame and target == unitFrame:GetParent()) then return false end
+	seen = seen or {}
+	if seen[target] then return false end
+	seen[target] = true
 	if (depth or 0) > 12 then return true end
 	for _, each in ipairs(AnchorsOf(target, unitFrame) or {}) do
-		if type(each[2]) == "table" and each[2] ~= target and Loops(frame, each[2], unitFrame, (depth or 0) + 1) then
+		if type(each[2]) == "table" and each[2] ~= target and Loops(frame, each[2], unitFrame, (depth or 0) + 1, seen) then
 			return true
 		end
 	end

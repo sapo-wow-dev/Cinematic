@@ -148,8 +148,9 @@ local log = CinematicDB.plateMatchTestLog
 local done = Has(log, "DONE: ")
 -- (16 skips: the preview's 11, and the layout steps' 5 measured ones (offline places nothing, no fight).)
 -- (+1: the editor beside the preview, not measured offline, 2026-11-25; +1: no player's class icon up
--- offline, layoutlive's Class icon check, 2026-12-01; +7: the Quick tab's measured places, 2026-12-01.)
-Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 25 skip", 1, true) ~= nil,
+-- offline, layoutlive's Class icon check, 2026-12-01; +23: the Quick tab's measured places, 2026-12-01
+-- (crowd control's sides hang now, no longer measured: read back offline too).)
+Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 41 skip", 1, true) ~= nil,
 	done or Has(log, "verdict FAIL") or Has(log, "STOPPED"))
 Check("no Lua error in the test", Has(log, "FAIL Lua error") == nil, Has(log, "FAIL Lua error"))
 Check("full: the proven steps run too", Has(log, "proven, left out") == nil and Has(log, "step 1 templates") ~= nil)
@@ -187,9 +188,10 @@ Check("the page: on, the preview and its picks tried; off, the off card", Count(
 	and Count(log, "verdict PASS page: page switch off: the off card shows") == 1
 	and Count(log, "verdict SKIP page: no real layout to measure") == 1)
 Check("a shot per sample, per state, the open dropdown, per page state, the compare and the layout",
-	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 12, shots)
-	-- (+12: the Quick tab's four sub-tabs, its switches on the preview (name; cast bar; gray off and
-	-- on; marker and crowd control; everything on), your target's plate, and all off, 2026-12-01.)
+	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 16, shots)
+	-- (+16: the Quick tab's four sub-tabs, its switches on the preview (no name; name in the bar; the
+	-- icon in the bar; spell name hidden; the shield off and on; no cast bar; the marker on top; crowd
+	-- control on the left; Size Larger), your target's plate, and all off, 2026-12-01.)
 	-- (+1: the State dropdown open; Nameplate Style's page: a shot per unit, per state, the theme, Customize, off;
 	-- +7: the Layout tab's game places, a kind's bottom row (2026-11-25), nudge (the game's place), Custom,
 	-- Balanced, popped out and off; +4: the

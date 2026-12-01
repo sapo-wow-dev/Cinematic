@@ -3365,6 +3365,30 @@ local function SizeOwn(plate, unitFrame, bar)
 	return { inset = (frameWidth - castWidth) / 2, width = ownWidth, height = ownHeight, cast = cast,
 		frame = unitFrame, plate = plate }
 end
+-- The previews' copy of the game's plate at the page's Width and Height, as a real plate gets
+-- them (the same inset and height, at once; none while the Nameplates page is off). Run qb763:
+-- the copy never got them, so Width showed on real plates only. Returns why it wasn't sized.
+function ns.SizePlateCopy(unitFrame)
+	local bar = unitFrame and unitFrame.HealthBarsContainer
+	if not (Usable(unitFrame) and Usable(bar)) then return "no bar" end
+	local width, height = 1, 1
+	if ns.StyleOn("plateMarks") then width, height = MasterSize() end
+	local own = ownSizes[bar]
+	if math.abs(width - 1) < 0.001 and math.abs(height - 1) < 0.001 then
+		if own then
+			ownSizes[bar] = nil
+			RestoreSize(bar, own)
+		end
+		return
+	end
+	if not own then
+		local why
+		own, why = SizeOwn(nil, unitFrame, bar)
+		if not own then return why end
+		ownSizes[bar] = own
+	end
+	ReanchorSized(bar, own, width, height)
+end
 -- (The quest mark's spot goes by the bar's width, not its edge: put in it
 -- again as the bar changes, each step of the way. The class and role icons
 -- hang off the bar's left edge and go with it.)

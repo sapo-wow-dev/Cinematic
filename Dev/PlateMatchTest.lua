@@ -1381,7 +1381,7 @@ ns.TestKit.Define({
 		-- one. Nothing to do: hands off.
 		{ key = "quickpage", title = "Nameplate Style's Quick tab: every switch clicked and measured", handsOff = true,
 			-- (The icon check read IsVisible in that run; its alpha since, the shot showed it gone.)
-			proven = "platematch q7562 (2026-12-01): 78 of 79, every switch on, measured, off, labels whole",
+			proven = "platematch q6a55 (2026-12-01): 123 of 123, every switch on, measured, off, labels whole; each list value placed",
 			run = function(r)
 			if not (ns.OpenOptions and ns.CreatePlateQuickPage) then return r:Skip(NoStyle()) end
 			if InCombatLockdown() then
@@ -1397,12 +1397,16 @@ ns.TestKit.Define({
 			r:Set("plateLayout", false)
 			r:Set("plateLayoutData", {})
 			for _, sw in ipairs(SW) do
-				for _, line in ipairs(sw.on) do
+				local lines = {}
+				for _, line in ipairs(sw.on or {}) do lines[#lines + 1] = line end
+				for _, line in ipairs(sw.retailOn or {}) do lines[#lines + 1] = line end
+				for _, choice in ipairs(sw.choices or {}) do
+					for _, line in ipairs(choice[3]) do lines[#lines + 1] = line end
+				end
+				for _, line in ipairs(lines) do
 					if type(line[1]) == "string" then r:Set(line[1], ns.DEFAULTS[line[1]]) end
 				end
-				for _, line in ipairs(sw.retailOn or {}) do r:Set(line[1], ns.DEFAULTS[line[1]]) end
 			end
-			for _, key in ipairs({ "plateCastLockedR", "plateCastLockedG", "plateCastLockedB" }) do r:Set(key, ns.DEFAULTS[key]) end
 			if ns.PlateLayoutChanged then ns.PlateLayoutChanged() end
 			if ns.RefreshPlateCastStyle then ns.RefreshPlateCastStyle() end
 			PreviewsOnPage(r)
@@ -1528,6 +1532,15 @@ ns.TestKit.Define({
 				return state == "on"
 			end
 			local function Mid(a, b) return a and b and (a + b) / 2 end
+			-- Alpha times every parent's (run q7887: Forever's FontStrings have no GetEffectiveAlpha).
+			local function SeenAlpha(region)
+				local a = 1
+				while region do
+					a = a * (region:GetAlpha() or 1)
+					region = region.GetParent and region:GetParent()
+				end
+				return a
+			end
 			-- (Where a part ends up: measured in game; offline the stand-in places nothing.)
 			local function Placed(ok, text)
 				if ns.noRealLayout then return r:Skip("no real layout to measure (offline): " .. text) end
@@ -1572,11 +1585,19 @@ ns.TestKit.Define({
 					S(lay.debuffs and lay.debuffs.y), tostring(db.plateLayout)))
 				r:Shot("Quick: Name inside the bar", { behind = panel })
 			end
+			-- 1b. No name (the user 2026-12-01): the Style hub's Overrides hide it; the preview by alpha.
+			if On("noName", "No name") then
+				r:Verdict(ns.StyleOverride("platePartName") == "hide", "the name's override: hidden")
+				Placed(not copy.name:IsVisible() or SeenAlpha(copy.name) < 0.01, "the preview's name hidden")
+				r:Shot("Quick: no name", { behind = panel })
+			end
 			-- 2. Hide the level box.
 			if On("hideLevel", "Hide the level box") then
 				r:Verdict(ns.StyleOverride("platePartLevel") == "hide", "the level box's override: hidden")
+				-- (The preview hides an overridden part by its alpha (PlateRowLook.lua): IsVisible stays true,
+				-- run qf59a read "shown" while the shot had it gone.)
 				local box = copy.PlayerLevelDiffFrame
-				r:Log("  the preview's level box shown: " .. tostring(box and box:IsVisible()))
+				Placed(box and (not box:IsVisible() or SeenAlpha(box) < 0.01), "the preview's level box hidden")
 			end
 			-- 3. Spell name inside the cast bar: moved up (run qae0d: hung on the cast bar is a loop).
 			if On("spellIn", "Spell in bar") and cast and cast.Text then
@@ -1588,6 +1609,26 @@ ns.TestKit.Define({
 					"the spell name inside the cast bar, on its middle")
 				Probe("castText", "cast", cast.Text)
 			end
+			-- 3b. Icon in bar (the user 2026-12-01): the icon as tall as the cast bar, the bar moved down onto
+			-- the icon's row, so the icon is in its left end and the spell name, hung on the icon, in it too.
+			-- Spell in bar off for it (both move the name), on again after.
+			if rowOf.iconIn and cast and cast.Icon then
+				if ns.PlateQuickState("spellIn") == "on" then Click("spellIn") end
+				if On("iconIn", "Icon in bar") then
+					local il, ir, ib, it = Box(cast.Icon)
+					local cl, cr, cb, ct = Box(cast)
+					local _, _, tb, tt = Box(cast.Text)
+					local lay = db.plateLayoutData.all.parts
+					r:Log(("  icon %s, cast bar %s, spell name %s; icon scale %s, cast bar y %s"):format(BoxText(cast.Icon),
+						BoxText(cast), BoxText(cast.Text), S(lay.castIcon and lay.castIcon.scale), S(lay.cast and lay.cast.y)))
+					Placed(il and cl and il >= cl - 0.5 and ir <= cr and math.abs(Mid(ib, it) - Mid(cb, ct)) < 1.5,
+						"the icon inside the cast bar's left end, on its middle")
+					Placed(it and ct and math.abs((it - ib) - (ct - cb)) < 1.5, "the icon as tall as the cast bar (within 1.5)")
+					Placed(tb and cb and math.abs(Mid(tb, tt) - Mid(cb, ct)) < 1.5, "the spell name in the bar too, on its middle")
+					r:Shot("Quick: the spell icon in the cast bar", { behind = panel })
+				end
+				Click("spellIn")
+			end
 			-- 4. No spell icon (was Spell icon at bar height: the cast bar sits on the icon, run qae0d).
 			if On("noIcon", "No spell icon") and cast and cast.Icon then
 				r:Verdict(db.plateCastIcon == false, "Cast Bars' Icon off")
@@ -1595,15 +1636,26 @@ ns.TestKit.Define({
 				Placed(not cast.Icon:IsVisible() or cast.Icon:GetAlpha() == 0, "the preview's spell icon hidden")
 				r:Log("  the cast bar " .. BoxText(cast) .. " with the icon hidden")
 			end
-			-- 5. Cast bar as wide as the health bar.
-			if On("castWide", "Cast bar as wide as the health bar") and cast then
-				local cl, cr = Box(cast)
-				local bl, br = Box(bar)
-				r:Log(("  cast bar %s, health bar %s, Width %s"):format(BoxText(cast), BoxText(bar), S(db.plateCastWidth)))
-				Placed(cl and bl and math.abs((cr - cl) - (br - bl)) < 2, "the cast bar as wide as the health bar (within 2)")
-				r:Shot("Quick: spell name in the bar, icon at its height, as wide as the health bar", { behind = panel })
+			-- 5. No spell name (Wide cast bar's place, 2026-12-01: it could never change). Cast Bars
+			-- hides parts by their alpha.
+			if On("noSpellName", "No spell name") and cast and cast.Text then
+				r:Verdict(db.plateCastText == false, "Cast Bars' spell name off")
+				Placed(not cast.Text:IsVisible() or cast.Text:GetAlpha() == 0, "the preview's spell name hidden")
+				r:Shot("Quick: spell name hidden, no spell icon", { behind = panel })
 			end
 			-- 6. Show the cast's target: starts on; off and on again.
+			-- (The user 2026-12-01, "i cant seem to preview it": a plain cast's target is the game's own
+			-- preview name (SimulateCast's default), shown only with Spell Target ticked in the game's
+			-- nameplate cast bar display. Both read here.)
+			if cast and cast.CastTargetNameText then
+				local okB, spellTarget = pcall(function()
+					return _G.CVarCallbackRegistry:GetCVarBitfieldIndex("nameplateCastBarDisplay", Enum.NamePlateCastBarDisplay.SpellTarget)
+				end)
+				local name = cast.CastTargetNameText
+				local okN, text = pcall(name.GetText, name)
+				r:Log(("  PROBE cast's target: the game's Spell Target ticked %s; on a plain cast the name %q, shown %s, alpha %s"):format(
+					okB and tostring(spellTarget) or "unreadable", okN and tostring(text) or "?", tostring(name:IsShown()), S(name:GetAlpha())))
+			end
 			if rowOf.castTarget then
 				Click("castTarget")
 				r:Verdict(db.plateCastTarget == false and ns.PlateQuickState("castTarget") == "off", "Show the cast's target: clicked off")
@@ -1612,75 +1664,145 @@ ns.TestKit.Define({
 			end
 			-- 7. Cast timer.
 			if On("castTimer", "Cast timer") then r:Verdict(db.plateCastTimer == true, "Cast Bars' timer on") end
-			-- 8. Gray uninterruptible casts: starts on; off takes a cast's color, and back.
-			if rowOf.castLocked then
-				Click("castLocked")
-				r:Verdict(db.plateCastShield == false and math.abs((db.plateCastLockedR or 0) - (db.plateCastR or 1)) < 0.001
-					and ns.PlateQuickState("castLocked") == "off", "Gray uninterruptible casts off: no shield, a cast's color")
+			-- 8. Can't interrupt (was Gray if locked, the user 2026-12-01): the shield on a cast that
+			-- can't be interrupted. Starts on; off and on again, on a locked cast.
+			if rowOf.castShield and cast then
 				Want("locked")
 				page.Redraw()
 				r:Sleep(0.3)
-				r:Shot("Quick: uninterruptible casts not gray", { behind = panel })
-				On("castLocked", "Gray uninterruptible casts")
-				page.Redraw()
-				r:Sleep(0.3)
-				-- (Not known before this run: does the gray show with the game's own fill?)
-				r:Log(("  cast fill %s; the bar's color now %s"):format(tostring(db.plateCastFill), cast and (function()
-					local okC, rr, gg, bb = pcall(function() return cast:GetStatusBarColor() end)
-					return okC and ("%s,%s,%s"):format(S(rr), S(gg), S(bb)) or "unreadable"
-				end)() or "-"))
-				r:Shot("Quick: uninterruptible casts gray, shield on", { behind = panel })
+				local shield = cast.BorderShield
+				local function ShieldUp() return shield and shield:IsVisible() and shield:GetAlpha() > 0 end
+				r:Log("  a locked cast, the shield up at the start: " .. tostring(ShieldUp()))
+				Click("castShield")
+				r:Verdict(db.plateCastShield == false and ns.PlateQuickState("castShield") == "off", "Can't interrupt: clicked off")
+				Placed(not ShieldUp(), "the preview's shield hidden")
+				r:Shot("Quick: a locked cast, no shield", { behind = panel })
+				On("castShield", "Can't interrupt")
+				Placed(ShieldUp(), "the preview's shield shown")
+				r:Shot("Quick: a locked cast with its shield", { behind = panel })
 				Want("locked") -- (off again)
+			end
+			-- 8b. No cast bar: the Style hub's Overrides hide it.
+			if On("noCastBar", "No cast bar") then
+				r:Verdict(ns.StyleOverride("platePartCastBar") == "hide", "the cast bar's override: hidden")
+				-- (By alpha, as the level box: run qf59a's shot had it gone, its IsVisible true.)
+				Placed(cast and (not cast:IsVisible() or SeenAlpha(cast) < 0.01), "the preview's cast bar hidden")
+				r:Shot("Quick: no cast bar", { behind = panel })
 			end
 			-- 9. Debuffs only.
 			if On("debuffsOnly", "Debuffs only") then
 				r:Verdict(ns.StyleOverride("platePartBuffs") == "hide", "the buffs' override: hidden")
 			end
-			-- 10. Raid marker left of the bar.
-			if On("markerLeft", "Raid marker left of the bar") then
+			-- The lists (the user 2026-12-01): each value picked as the dropdown picks it (Studio.Set),
+			-- read back, and where its part lands measured. The game's value first.
+			local function Pick(id, value)
+				local each = rowOf[id]
+				if not each then return false end
+				editor:Pick(each.part.id)
+				r:Sleep(0.2)
+				ns.Studio.Set(f, each.prop, false, value, each.part)
+				r:Sleep(0.3)
+				page.Redraw()
+				r:Sleep(0.3)
+				local state = ns.PlateQuickState(id)
+				r:Verdict(state == value, ("%s: %s picked, reads %s"):format(id, value, tostring(state)))
+				return state == value
+			end
+			local nameBox = function() return Box(copy.name) end
+			-- 10. Marker: Left (the game's), Top (over the name), Right (past the level box), Bottom (under
+			-- the cast bar).
+			if rowOf.marker and ns.Studio.Shown(rowOf.marker.prop, db, false) then
 				Want("marker")
 				page.Redraw()
 				r:Sleep(0.3)
-				local ml, mr, mb, mt = Box(copy.RaidTargetFrame)
-				local bl, _, bb, bt = Box(bar)
-				r:Log(("  marker %s, bar %s"):format(BoxText(copy.RaidTargetFrame), BoxText(bar)))
-				Placed(mr and bl and mr <= bl + 0.5 and ml < bl and math.abs(Mid(mb, mt) - Mid(bb, bt)) < 2,
-					"the marker left of the bar, on its middle")
-			end
-			-- 11. Crowd control on top: moved over the name (run qae0d: hung on it is a loop). Up on the
-			-- preview first, as it's measured where it is.
-			Want("crowd")
-			page.Redraw()
-			r:Sleep(0.3)
-			if On("crowdTop", "Crowd on top") then
-				local crowd = copy.AurasFrame and copy.AurasFrame.CrowdControlListFrame
-				local cl, cr, cb = Box(crowd)
-				local nl, nr, _, nt = Box(copy.name)
-				local lay = db.plateLayoutData.all.parts.crowd or {}
-				r:Log(("  crowd control %s, name %s, its x %s y %s"):format(BoxText(crowd), BoxText(copy.name), S(lay.x), S(lay.y)))
-				Placed(cb and nt and cb >= nt - 0.5 and cb <= nt + 4 and math.abs(Mid(cl, cr) - Mid(nl, nr)) < 2,
-					"crowd control just over the name, on its middle")
-				if crowd then Probe("crowd", "name", crowd) end
-				r:Shot("Quick: marker left of the bar, crowd control on top", { behind = panel })
-			end
-			-- 12. Compact plates.
-			do
-				local _, _, cb0, ct0 = Box(cast)
-				local _, _, bb0, bt0 = Box(bar)
-				if On("compact", "Compact plates") then
-					local _, _, cb1, ct1 = Box(cast)
-					local _, _, bb1, bt1 = Box(bar)
-					r:Log(("  cast bar %s -> %s tall, health bar %s -> %s tall"):format(S(ct0 and ct0 - cb0), S(ct1 and ct1 - cb1),
-						S(bt0 and bt0 - bb0), S(bt1 and bt1 - bb1)))
-					Placed(ct0 and ct1 and (ct1 - cb1) < (ct0 - cb0) - 0.5, "the cast bar thinner")
-					if ns.isRetail then Placed(bt0 and bt1 and (bt1 - bb1) < (bt0 - bb0) - 0.5, "the health bar thinner (retail)") end
-					r:Shot("Quick: everything on", { behind = panel })
+				local m = copy.RaidTargetFrame
+				for _, side in ipairs({ "left", "above", "right", "below" }) do
+					if Pick("marker", side) then
+						local ml, mr, mb, mt = Box(m)
+						local bl, br, bb, bt = Box(bar)
+						local nl, nr, _, nt = nameBox()
+						local _, lr = Box(copy.PlayerLevelDiffFrame)
+						local _, _, cb = Box(cast)
+						r:Log(("  marker %s: %s (bar %s, name %s)"):format(side, BoxText(m), BoxText(bar), BoxText(copy.name)))
+						-- (Probe, run qb763: the marker stayed left on every side although each read back.)
+						local HUNG_ON = { above = "name", right = "level", below = "cast" }
+						if HUNG_ON[side] then Probe("marker", HUNG_ON[side], m) end
+						local ok
+						if side == "left" then ok = mr and bl and mr <= bl + 0.5 and math.abs(Mid(mb, mt) - Mid(bb, bt)) < 2
+						elseif side == "above" then ok = mb and nt and mb >= nt - 0.5 and math.abs(Mid(ml, mr) - Mid(nl, nr)) < 2
+						elseif side == "right" then ok = ml and lr and ml >= lr - 0.5 and ml > br
+						else ok = mt and cb and mt <= cb + 0.5 end
+						Placed(ok, "the marker on the " .. side .. " side")
+						if side == "above" then r:Shot("Quick: the marker on top", { behind = panel }) end
+					end
 				end
 			end
-			-- Every switch on at once: no two undo each other.
+			-- 11. Crowd control: Right (the game's), Left, Top (over the name), Bottom (under the cast bar).
+			-- Up on the preview first, as its moves are measured where it is.
+			if rowOf.crowd and ns.Studio.Shown(rowOf.crowd.prop, db, false) then
+				Want("crowd")
+				page.Redraw()
+				r:Sleep(0.3)
+				local crowd = copy.AurasFrame and copy.AurasFrame.CrowdControlListFrame
+				for _, side in ipairs({ "right", "left", "above", "below" }) do
+					local picked = crowd and Pick("crowd", side)
+					if crowd and not picked then
+						-- (Probe, run qb763: Left and Top read Custom. Where it went, what was written, what
+						-- it measures now.)
+						local lay = db.plateLayoutData.all.parts.crowd or {}
+						local again = {}
+						for _, w in ipairs(ns.PlateQuickWrites("crowd", side) or {}) do again[#again + 1] = S(w[2]) end
+						r:Log(("  PROBE crowd control %s: %s, its x %s y %s; measured again %s; anchors %s"):format(side,
+							BoxText(crowd), S(lay.x), S(lay.y), table.concat(again, ","), Anchors(crowd)))
+					end
+					if picked then
+						local cl, cr, cb, ct = Box(crowd)
+						local bl, br, bb, bt = Box(bar)
+						local nl, nr, _, nt = nameBox()
+						local _, _, castB = Box(cast)
+						local lay = db.plateLayoutData.all.parts.crowd or {}
+						r:Log(("  crowd control %s: %s, its x %s y %s"):format(side, BoxText(crowd), S(lay.x), S(lay.y)))
+						local ok
+						if side == "right" then ok = cl and br and cl >= br - 0.5
+						elseif side == "left" then ok = cr and bl and cr <= bl + 0.5 and math.abs(Mid(cb, ct) - Mid(bb, bt)) < 2
+						elseif side == "above" then ok = cb and nt and cb >= nt - 0.5 and cb <= nt + 4 and math.abs(Mid(cl, cr) - Mid(nl, nr)) < 2
+						else ok = ct and castB and ct <= castB + 0.5 and math.abs(Mid(cl, cr) - Mid(bl, br)) < 2 end
+						Placed(ok, "crowd control on the " .. side .. " side")
+						if side == "left" then r:Shot("Quick: crowd control on the left", { behind = panel }) end
+					end
+				end
+			end
+			-- 12. Size: Small, Medium (the game's), Large, Larger: the health bar's width (and height where the
+			-- client lets it change) and the cast bar's height grow in that order.
+			if rowOf.size then
+				local seen = {}
+				for _, value in ipairs({ "medium", "small", "large", "larger" }) do
+					if Pick("size", value) then
+						local bl, br, bb, bt = Box(bar)
+						local _, _, cb, ct = Box(cast)
+						-- (In the plate's own units: the preview fits a bigger plate to its stage, run qf62a.)
+						local k = copy:GetEffectiveScale()
+						seen[value] = { w = bl and (br - bl) / k, h = bt and (bt - bb) / k, c = ct and (ct - cb) / k }
+						if page.holder and page.holder.sizeSkipped then
+							r:Log("  the preview's copy not sized: " .. tostring(page.holder.sizeSkipped))
+						end
+						r:Log(("  size %s: health bar %s x %s, cast bar %s tall"):format(value, S(seen[value].w), S(seen[value].h), S(seen[value].c)))
+					end
+				end
+				local function Grows(key)
+					local a, b, c, d = seen.small, seen.medium, seen.large, seen.larger
+					return a and b and c and d and a[key] and a[key] < b[key] - 0.3 and b[key] < c[key] - 0.3 and c[key] < d[key] - 0.3
+				end
+				Placed(Grows("c"), "Size: the cast bar taller at each step")
+				if (ns.plateSizes or {}).width then Placed(Grows("w"), "Size: the health bar wider at each step") end
+				if (ns.plateSizes or {}).height then Placed(Grows("h"), "Size: the health bar taller at each step") end
+				r:Shot("Quick: everything on, Size Larger", { behind = panel })
+			end
+			-- Every switch on at once: no two undo each other (the lists left as picked).
 			local allOn = {}
 			for _, sw in ipairs(SW) do
-				if rowOf[sw.id] and ns.Studio.Shown(rowOf[sw.id].prop, db, false) and ns.PlateQuickState(sw.id) ~= "on" then
+				if not sw.choices and rowOf[sw.id] and ns.Studio.Shown(rowOf[sw.id].prop, db, false)
+					and ns.PlateQuickState(sw.id) ~= "on" then
 					allOn[#allOn + 1] = sw.id
 				end
 			end
@@ -1698,7 +1820,13 @@ ns.TestKit.Define({
 			end
 			-- Every switch off again: each reads Off, its settings back.
 			for _, sw in ipairs(SW) do
-				if rowOf[sw.id] and ns.Studio.Shown(rowOf[sw.id].prop, db, false) then
+				if sw.choices then
+					-- (A list back to the game's value.)
+					if rowOf[sw.id] and ns.Studio.Shown(rowOf[sw.id].prop, db, false) then
+						local first = sw.default or sw.choices[1][1]
+						Pick(sw.id, first)
+					end
+				elseif rowOf[sw.id] and ns.Studio.Shown(rowOf[sw.id].prop, db, false) then
 					Click(sw.id)
 					local state = ns.PlateQuickState(sw.id)
 					-- (A measured switch with nothing to change (the cast bar already the health bar's width):
@@ -1717,6 +1845,12 @@ ns.TestKit.Define({
 			local left = {}
 			for key, part in pairs(lay) do for field in pairs(part) do left[#left + 1] = key .. "." .. field end end
 			r:Verdict(#left == 0, "every layout part back to the game's" .. (#left > 0 and (": " .. table.concat(left, ", ")) or ""))
+			-- (What the Cast Bars switches hid, back: by alpha, as Cast Bars hides them.)
+			page.Redraw()
+			r:Sleep(0.3)
+			if cast and cast.Text and cast.Icon then
+				Placed(cast.Text:GetAlpha() > 0 and cast.Icon:GetAlpha() > 0, "the spell name and icon back")
+			end
 			r:Shot("Quick tab, every switch off again", { behind = panel })
 		end },
 	},
