@@ -1664,6 +1664,11 @@ local movers = {
 		grow = "MoveViewDown", shrink = "MoveViewUp" },
 }
 movers.yaw.other, movers.pitch.other = movers.pitch, movers.yaw
+-- (most: the highest speed setting sent, the game's top for cameraYawMoveSpeed.
+-- Past it: "Value out of range (0.100000 - 360.000000)", the write refused. The
+-- AFK camera's turn handed over to its slow drift sent up to 1024, 116 times in
+-- 2 minutes: the simprobe run, 2026-11-30. (Not on this file's locals: 200 max.))
+movers.yaw.most, movers.pitch.most = 360, 360
 for _, m in pairs(movers) do m.lastStop = -math.huge end -- (when its last move stopped)
 
 local function Command(m)
@@ -1802,7 +1807,10 @@ local function Begin(m)
 		local speed = held.sent * held.share
 		m.held = nil
 		m.blendFrom = speed
-		m.sent = math.max(MIN_SETTING, speed / m.share)
+		-- (A slow move taking over a fast one: its share raised so the speed
+		-- it goes on at fits under the game's top setting.)
+		m.share = math.max(m.share, speed / m.most)
+		m.sent = math.min(m.most, math.max(MIN_SETTING, speed / m.share))
 		m.pending, m.creeping, m.moving, m.t, m.primedUntil = false, nil, true, 0, 0
 		ns.SetHeldSpeed(m.who, m.cvar, m.sent)
 		Send(Command(m) .. "Start", m.share)
@@ -1878,7 +1886,7 @@ local function StepMove(m, elapsed)
 	if m.blendFrom and m.blend > 0 and m.t < m.blend then
 		speed = m.blendFrom + (speed - m.blendFrom) * EaseShape(m.t, 2 * m.blend, 0.5)
 	end
-	local setting = math.max(MIN_SETTING, speed / m.share)
+	local setting = math.min(m.most, math.max(MIN_SETTING, speed / m.share))
 	if not m.sent then
 		Send(Command(m) .. "Start", m.share)
 		m.sent = MIN_SETTING
