@@ -97,7 +97,7 @@ ns.DotLearn(named)
 Check("a named dot isn't learned again", db.minimapDotLearned == "")
 db.minimapDotNames = false
 ns.DotLearn({ dot = { w = 834.65, font = "F", kinds = { ore = true }, fits = {} } })
-Check("Name what it is off: nothing learned", db.minimapDotLearned == "")
+Check("Show ore and herb names by the minimap off: nothing learned", db.minimapDotLearned == "")
 
 -- Loot from a mob opened by the dot: its ore doesn't name the dot (the release
 -- review, 2026-11-30: a mob's drop taught a wrong name for good).

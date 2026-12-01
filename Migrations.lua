@@ -6242,6 +6242,65 @@ STEPS[#STEPS + 1] = function()
 	ns.db.dotPingKindsV1 = true
 end
 
+-- Not on flight paths (minimapHideOnTaxi) went, 2026-12-01: the Reveal tab's
+-- Reveal row ("not taxi" to start, Core.lua's RULE_DEFAULTS) and Keep open's
+-- Tracking row (its rule, "... and not taxi") do it now. Unticked before:
+-- the Reveal row's rule cleared (its ticks: everywhere) and the Tracking
+-- row's ticks kept. Ticked or never set (it was on): the Tracking row's
+-- ticks made a rule with "and not taxi", unless it had a rule already (its
+-- ticks as the Edit button words them, GridRows.lua). Runs before the rows'
+-- default rules are filled in (Core.lua: EnsureTables after the migrations).
+-- In the settings, saved profiles and reset points. Once.
+local TRACK_WORDS = { { "combatShow", "combat" }, { "enemyShow", "enemy" }, { "friendlyShow", "friendly" },
+	{ "bgShow", "bg" }, { "worldShow", "world" }, { "cityShow", "city" }, { "groupShow", "group" },
+	{ "instanceShow", "instance" } }
+function ns.RevealRowFromTaxiBox(db)
+	local track, reveal = ns.MINIMAP_TRACKING_ROW, ns.MINIMAP_REVEAL_ROW
+	local function Rules(store)
+		if type(store.frameRules) ~= "table" then store.frameRules = {} end
+		return store.frameRules
+	end
+	local function Move(store)
+		if type(store) ~= "table" then return end
+		local had = type(store.frameRules) == "table" and store.frameRules[track] ~= nil
+		if store.minimapHideOnTaxi == false then
+			local rules = Rules(store)
+			if rules[reveal] == nil then rules[reveal] = "" end
+			if rules[track] == nil then rules[track] = "" end
+		elseif not had then
+			local words = {}
+			for _, each in ipairs(TRACK_WORDS) do
+				local list = type(store[each[1]]) == "table" and store[each[1]] or nil
+				local on = list and list[track]
+				if on == nil then on = ns.LIST_DEFAULTS[each[1]][track] end
+				if on then words[#words + 1] = each[2] end
+			end
+			-- (A sparse copy, nothing of its own: the default rule is the same.)
+			local ownTicks = false
+			for _, each in ipairs(TRACK_WORDS) do
+				if type(store[each[1]]) == "table" and store[each[1]][track] ~= nil then ownTicks = true end
+			end
+			if ownTicks or store == db then
+				Rules(store)[track] = #words > 0 and ("(" .. table.concat(words, " or ") .. ") and not taxi") or ""
+			end
+		end
+		store.minimapHideOnTaxi = nil
+		store.minimapPingTime = nil -- (its slider went too: 30 s now)
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Move(saved)
+			if type(saved) == "table" then Move(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.minimapRevealRowV1 then return end
+	if not ns.newInstall then ns.RevealRowFromTaxiBox(ns.db) end
+	ns.db.minimapRevealRowV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

@@ -9355,7 +9355,7 @@ do
 end
 
 -- A group member pinging the minimap brings it up the same way
--- (minimapRevealOnPing) for minimapPingTime seconds, even in a camera mode
+-- (minimapRevealOnPing) for ns.MINIMAP_PING_TIME seconds, even in a camera mode
 -- that hides it. Your own pings too, but not the ones NodeSweep.lua makes on
 -- ore and herbs (its own reveal shows those; theirs come back a moment later).
 local pingRevealUntil = 0
@@ -9399,12 +9399,9 @@ do
 			if ns.pingDebug then ns.Print(how .. ": taken as an ore/herb ping, skipped") end
 			return
 		end
-		-- (Override Default Reveal Time, Minimap page: Off, all the way left, uses the mouseover time.)
-		local pingTime = tonumber(ns.db.minimapPingTime) or 0
-		if pingTime <= 0 then
-			pingTime = math.max(0, (ns.db.mouseoverHold or 0) - ns.FadeOutTime())
-		end
-		pingRevealUntil = GetTime() + ns.FadeInTime() + pingTime
+		-- (30 seconds once faded in, fixed since 2026-12-01: its Override Default
+		-- Reveal Time slider went, the user's call; 30 was its default.)
+		pingRevealUntil = GetTime() + ns.FadeInTime() + ns.MINIMAP_PING_TIME
 		ns.framesWake = "minimap ping" -- (the frames' pass at once: Core.lua)
 		if ns.pingDebug then
 			ns.Print(("%s: minimap up for %.1f sec"):format(how, pingRevealUntil - GetTime()))
@@ -9441,9 +9438,9 @@ do
 	function ns.ReportPingReveal()
 		ns.pingDebug = not ns.pingDebug
 		ns.Print("print minimap pings: " .. (ns.pingDebug and "on" or "off") .. " (until you /reload)")
-		ns.Print(("Minimap page on: %s, Pings: %s, Show for: %s sec, Not on flight paths: %s"):format(
+		ns.Print(("Minimap page on: %s, Pings: %s, Show for: %s sec, Reveal row on here: %s"):format(
 			tostring(ns.PageOn("handleMinimap")), tostring(ns.db.minimapRevealOnPing),
-			tostring(ns.db.minimapPingTime), tostring(ns.db.minimapHideOnTaxi)))
+			tostring(ns.MINIMAP_PING_TIME), tostring(ns.IsMinimapRevealHere())))
 		local any = false
 		for _, group in ipairs(ns.GetHoverGroups()) do
 			if group.triggers and group.triggers.ping then
@@ -14180,16 +14177,21 @@ function ns.UpdateFrames(cinematic, elapsed)
 			ns.AuraSay("  rows it brings up: " .. (#rows > 0 and table.concat(rows, ", ") or "none (no group has New buff or debuff ticked)"))
 		end
 	end
-	-- (Not on flight paths, Minimap page: no pings, reveals or tracking bring it up then.)
-	local taxiHidesMinimap = (minimapPage or keepOpenOn) and ns.db.minimapHideOnTaxi and ns.Flag(ns.OnTaxi())
-	events.ping = minimapPage and pingReveal and not taxiHidesMinimap
+	-- Where pings and the Reveal tab bring it up: its Reveal row (Minimap page;
+	-- "not taxi" to start, in place of the Not on flight paths box since
+	-- 2026-12-01, the user: "a show in row for reveal"). Keep open's zones and
+	-- creature tracking stay down on flight paths, as the box had them by
+	-- default; its gathering tracking goes by its Tracking row.
+	local revealOff = minimapPage and not ns.IsMinimapRevealHere()
+	local keepOnTaxi = keepOpenOn and ns.Flag(ns.OnTaxi())
+	events.ping = minimapPage and pingReveal and not revealOff
 	if ns.mmRec then
 		ns.mmRec.keep = (keepForGathering and not trackingPaused and "gathering tracking")
 			or (keepForCreatures and "creature tracking") or nil
 	end
 	-- (Keep open and Reveal, Minimap page: "Except in" is for gathering tracking only.)
-	events.tracking = not taxiHidesMinimap and (keepOpenOn and ((keepForGathering and not trackingPaused) or keepForCreatures)
-		or minimapPage and ns.IsMinimapRevealed(now))
+	events.tracking = keepOpenOn and ((keepForGathering and not trackingPaused) or (keepForCreatures and not keepOnTaxi))
+		or minimapPage and not revealOff and ns.IsMinimapRevealed(now)
 	if ns.DotNameUnasked then ns.DotNameUnasked(now) end
 	events.quest, events.roster = ns.PageOn("handleQuests") and questReveal, rosterReveal
 	events.gamepad = ns.PageOn("handleGamepad") and padReveal
@@ -14287,8 +14289,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 			and ((ns.db.minimapKeepQuestFor or 0) <= 0 or now - ns.questActivityAt < ns.db.minimapKeepQuestFor * 60)
 		-- (Retail: hunting your prey.)
 		or ns.db.minimapKeepPrey and ns.IsHuntingPrey(now)
-		-- (Zones you picked: not on flight paths, where Not on flight paths is ticked.)
-		or not taxiHidesMinimap and ns.IsMinimapKeptInZone())
+		-- (Zones you picked: not on flight paths.)
+		or not keepOnTaxi and ns.IsMinimapKeptInZone())
 	-- (The Minimap and Waypoint rows' Always: only while the row has no rule,
 	-- ns.AlwaysTickOn.)
 	local minimapAlways, waypointAlways = ns.AlwaysTickOn("minimap"), ns.AlwaysTickOn("waypoint")
@@ -14322,7 +14324,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		w.debuffsOnly, w.auraOnly, w.buffPeekUp = debuffsOnly, auraOnly, buffPeekUntil > now
 		w.buffsOnly = events.aura and not debuffPeekOn
 		w.flashTestUp, w.trackerTimerUp, w.questTimerUp = flashTestUp, trackerTimerUp, questTimerUp
-		w.taxiHidesMinimap, w.trackingPaused, w.cooldownBarUp = taxiHidesMinimap, trackingPaused, barUp
+		w.revealOff, w.keepOnTaxi, w.trackingPaused, w.cooldownBarUp = revealOff, keepOnTaxi, trackingPaused, barUp
 		w.portraitAllowed, w.fighting, w.calm, w.offWhen = portraitAllowed, fighting, calm, offWhen
 		w.displayOff, w.chatPage, w.typing = displayOff, chatPage, typing
 		ns.whyTick = w

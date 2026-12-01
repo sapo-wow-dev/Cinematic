@@ -301,6 +301,25 @@ ns.CURSOR_DOT_NAMES = { dot = cursor.DOT, known = cursor.KNOWN }
 cursor.ROW = "minimap:dots"
 ns.LIST_DEFAULTS.worldShow[cursor.ROW] = true
 ns.MINIMAP_DOTS_ROW = cursor.ROW
+-- Whether that row shows anywhere at all: its rule (but "never"), or any of
+-- its Combat and Location ticks. With nothing ticked, what's under it on the
+-- Minimap page greys, and Switch Find Herbs and Find Minerals stops, as with
+-- Nearby Dots' own tick off (minimapNodesByCursor, in Reveal for since
+-- 2026-12-01). (db: the settings, or a copy of them.)
+local DOTS_LISTS = { "combatShow", "worldShow", "cityShow", "groupShow", "instanceShow", "bgShow" }
+function ns.DotsRowAnywhere(db)
+	db = db or ns.db
+	if not db then return false end
+	local rule = type(db.frameRules) == "table" and db.frameRules[cursor.ROW]
+	if type(rule) == "string" and rule:find("%S") then return not rule:match("^%s*never%s*$") end
+	for _, list in ipairs(DOTS_LISTS) do
+		local on
+		if type(db[list]) == "table" then on = db[list][cursor.ROW] end
+		if on == nil then on = ns.LIST_DEFAULTS[list][cursor.ROW] end
+		if on then return true end
+	end
+	return false
+end
 
 -- The pretend mouse's turn on the minimap (OnMinimap): the faded minimap
 -- grown or back on the screen for it (Grow) and the soft cursor on, then
@@ -428,7 +447,7 @@ local function Probe(step, found, stop, radius, cx, cy)
 					text = cursor.KNOWN
 				else
 					text = cursor.DOT
-					-- (Name what it is: in this frame the dot is under the
+					-- (Show ore and herb names by the minimap: in this frame the dot is under the
 					-- pointer, so its tooltip can be measured now. Each dot
 					-- heard: one your filters leave out isn't a node, and the
 					-- sweep goes on past it.)
@@ -2052,7 +2071,7 @@ function cursor.Mark()
 	end
 end
 
--- Name what it is (minimapDotNames, under Nearby Dots): which ore or herb a
+-- Show ore and herb names by the minimap (minimapDotNames, under Nearby Dots): which ore or herb a
 -- found dot is, though the game keeps minimap names secret. The dot's own
 -- tooltip is drawn in a hidden tooltip of ours at the tallest font, and its
 -- width, which stays plain, matched against known names drawn the same way.
@@ -2133,7 +2152,7 @@ function cursor.NameKinds()
 end
 -- The kinds a found dot may be, for Ping the dot it finds: a set of "ore",
 -- "herb", "treasure", or { unknown = true }. name: what the sweep heard
--- (cursor.DOT for a secret dot); result: Name what it is's (NameDot), nil
+-- (cursor.DOT for a secret dot); result: Show ore and herb names by the minimap's (NameDot), nil
 -- when it's off or couldn't read the dot. A named dot: its names' kinds
 -- (two that fit, both kinds). Three or more nodes on it: what you track.
 -- No name: the one kind you track; tracking none or more, "unknown".
@@ -2159,7 +2178,7 @@ end
 ns.DotKinds = function(name, result) return cursor.DotKinds(name, result) end
 
 -- A comma list setting as a set (minimapDotNameOff, minimapDotRevealOff).
--- (The Dot names tab's switch is Name what it is itself: off, nothing here is
+-- (The Dot names tab's switch is Show ore and herb names by the minimap itself: off, nothing here is
 -- read at all. The settings audit, 2026-11-30.)
 local function NameSet(key)
 	local set = {}
@@ -2334,7 +2353,7 @@ function cursor.Judge(result)
 end
 ns.DotJudge = function(result) return cursor.Judge(result) end
 
--- Learn names from gathering (always, with Name what it is on: no box of its
+-- Learn names from gathering (always, with Show ore and herb names by the minimap on: no box of its
 -- own since the settings audit, 2026-11-30): looting by a dot no name
 -- fitted, its loot names it. An herb's node has its herb's name; an ore's
 -- node is called by what it gives ("Dot that gives Copper Ore"). Saved with
@@ -2426,6 +2445,7 @@ do
 	ns.FeatureLoop(switcher, function() cursor.SwitchTick() end, function()
 		local db = ns.db
 		return db ~= nil and db.minimapDotSwitch == true and db.minimapNodesByCursor == true
+			and ns.DotsRowAnywhere(db)
 	end, 0.5)
 end
 

@@ -15990,8 +15990,10 @@ end
 -- ns.DotNamesAll: built in, added, learned), each with Name it and Reveal
 -- ticks (minimapDotNameOff / minimapDotRevealOff: the names unticked), a kind
 -- filter, a Remove for added and learned names, and an Add box, on host (Show
--- Advanced's Dot names tab, whose switch is Name what it is, minimapDotNames).
+-- Advanced's Dot names tab, whose switch is Show ore and herb names by the minimap, minimapDotNames).
 local DOT_KINDS = { ore = L["Ore"], herb = L["Herbs"], treasure = L["Treasure"] }
+-- (The Minimap page's tabs: each one's first row this far under the tab row's line.)
+ns.MINIMAP_TAB_GAP = 12 -- (on ns: this file is at Lua's 200 locals)
 local DOT_FROM = { builtin = L["Built in"], added = L["Added"], learned = L["Learned"] }
 local function BuildDotNamesTab(content, host)
 
@@ -16019,7 +16021,17 @@ local function BuildDotNamesTab(content, host)
 	local COLS = { name = 0, kind = 230, from = 300, nameIt = 380, reveal = 440, remove = 500 }
 	local top = CreateFrame("Frame", nil, host)
 	top:SetSize(1, 1)
-	top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -44) -- (under the tab's own switch)
+	-- (MINIMAP_TAB_GAP under the tab row's line, as the Minimap page's other
+	-- tabs: it was 44 into the tab, room for a switch that's on the tab now,
+	-- the user 2026-12-01.)
+	local line = ns.minimapTabRows and ns.minimapTabRows.subButtons and ns.minimapTabRows.subButtons[1]
+	if line then
+		top:SetPoint("LEFT", host, "LEFT", 0, 0)
+		top:SetPoint("TOP", line, "BOTTOM", 0, -ns.MINIMAP_TAB_GAP)
+		ns.minimapTabRows.dotNamesFirst = top -- (for /cine debug dotname: the tab's top gap)
+	else
+		top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -44)
+	end
 	local kindButton = ns.PanelButton(host)
 	kindButton:SetSize(120, 20)
 	kindButton:SetPoint("TOPLEFT", top, "TOPLEFT", 0, 0)
@@ -16252,14 +16264,14 @@ local function CreateMinimapPanel()
 	-- minimapKeepOpen, now under Show Advanced's: Frames.lua's
 	-- ns.SHOW_IN_CHILDREN; fix card Tools/audits/2026-11-30-minimap-keep-open-tab.md)
 	-- and Dot names (the list of names Nearby Dots knows, BuildDotNamesTab), a
-	-- container whose switch is Name what it is (minimapDotNames).
+	-- container whose switch is Show ore and herb names by the minimap (minimapDotNames).
 	local advancedSubs = {}
 	local function PickAdvanced(i)
 		for j, sub in ipairs(advancedSubs) do sub:SetShown(i == j) end
 		if advancedSubs.Show then advancedSubs.Show(i) end
 		FitContentHeight(content)
 	end
-	-- (Dot names only where the cursor sweep finds dots, as Name what it is
+	-- (Dot names only where the cursor sweep finds dots, as Show ore and herb names by the minimap
 	-- below: elsewhere its ticks did nothing. The release review, 2026-11-30.)
 	local dotNamesTab = not ns.CanSweepMinimap() and ns.CanRevealQuestsOnly() and ns.CanCursorSweepMinimap
 		and ns.CanCursorSweepMinimap() and true or false
@@ -16293,7 +16305,7 @@ local function CreateMinimapPanel()
 	end
 	local keepHost = advancedSubs[2]
 	ns.TabContainer(subButtons[2], keepHost, "minimapKeepOpen")
-	-- (Dot names' switch is Name what it is's own setting: one switch, two
+	-- (Dot names' switch is Show ore and herb names by the minimap's own setting: one switch, two
 	-- places. The settings audit, 2026-11-30.)
 	if dotNamesTab then ns.TabContainer(subButtons[3], advancedSubs[3], "minimapDotNames") end
 	-- (What's made from here till Keep open goes onto the Reveal tab.)
@@ -16308,7 +16320,6 @@ local function CreateMinimapPanel()
 	-- follows, sat so they start just under the tab's top.)
 	revealLabel:SetPoint("TOPLEFT", advancedSubs[1], "TOPLEFT", 4, 14)
 	revealLabel:Hide()
-	local aboveReveal
 	-- Reveal shows: which of the header's parts come up with the map
 	-- (minimapRevealParts, row keys comma-separated; "" = just the map).
 	-- Only the parts this client has (a managed frame in their row).
@@ -16342,14 +16353,71 @@ local function CreateMinimapPanel()
 		end
 		SetParts(keys)
 	end
+	-- The tab's layout (2026-12-01, the user: "looks so bad... dropdowns have
+	-- labels"): rows down one column, each dropdown's name at the left and
+	-- the dropdown at CONTROL_X, boxes at their indent, the Show in rows'
+	-- dropdowns lined up with the rest. Row(height, gap): the next row.
+	-- (One table, the user 2026-12-01 "fix all six": every row on the same
+	-- faint band as the Show in rows, alternating as theirs do, from SHOW_PAD
+	-- left of the names to the Show in rows' Edit button; every name NAME_X
+	-- in from its row, where a box's square starts, so names and boxes line up.)
+	local CONTROL_X, MENU_W, SHOW_PAD, NAME_X = 200, 220, 8, 6
+	local BAND_RIGHT = CONTROL_X + ns.GridWidth(ns.GRID_PLACE_COMBAT_LAYOUT)
+	local bands = 0
+	-- (The first row from the tab row's line, MINIMAP_TAB_GAP under it, as
+	-- Keep Open's and Dot names' are: each tab started 30 to 60 lower, room for
+	-- switches that are on the tabs now. The user 2026-12-01: "a lot of empty
+	-- space at the top of each of the 3 tabs".)
+	local lastRow = CreateFrame("Frame", nil, content)
+	lastRow:SetSize(1, 1)
+	lastRow:SetPoint("LEFT", revealLabel, "LEFT", 8, 0)
+	-- (The Reveal heading first since 2026-12-01: its words about MINIMAP_TAB_GAP
+	-- under the line, the heading row's top 4 over them.)
+	lastRow:SetPoint("TOP", subButtons[1], "BOTTOM", 0, -ns.MINIMAP_TAB_GAP + 3)
+	local function Row(height, gap, plain)
+		local row = CreateFrame("Frame", nil, content)
+		row:SetSize(1, height)
+		row:SetPoint("TOPLEFT", lastRow, "BOTTOMLEFT", 0, -(gap or 2))
+		lastRow = row
+		if not plain then
+			bands = bands + 1
+			local band = row:CreateTexture(nil, "BACKGROUND", nil, -8)
+			band:SetPoint("TOPLEFT", row, "TOPLEFT", -SHOW_PAD, gap or 2) -- (its gap too: one band to the next)
+			band:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", -SHOW_PAD, 0)
+			band:SetWidth(BAND_RIGHT + SHOW_PAD)
+			band:SetColorTexture(1, 1, 1, bands % 2 == 1 and 0.05 or 0.02) -- (GridRows.lua's row bands)
+		end
+		return row
+	end
+	-- A dropdown with its name before it, indent in from the column.
+	local function Named(label, control, indent)
+		local row = Row(28, 0)
+		local name = Label(content, "GameFontHighlight", label)
+		name:SetPoint("LEFT", row, "LEFT", (indent or 0) + NAME_X, 0)
+		name:SetWidth(CONTROL_X - (indent or 0) - NAME_X - 6)
+		name:SetJustifyH("LEFT")
+		name:SetWordWrap(false)
+		control:SetPoint("LEFT", row, "LEFT", CONTROL_X, 0)
+		control.rowName = name
+		control.searchEdges = { top = name, bottom = control, left = name, right = control }
+		return name
+	end
+	-- A box (or a line of text) at its indent.
+	local function Boxed(control, indent)
+		local row = Row(26, 0) -- (a box is 26 tall: 24 overlapped the next, dotname qf9ed)
+		control:SetPoint("LEFT", row, "LEFT", indent or 0, 0)
+	end
+	-- (Its row, made where it goes: third, under Reveal for.)
+	local function PartsRow()
 	RecordKey(content, "minimapRevealParts")
 	local okParts, parts = ns.MenuDropdown(content)
 	if okParts and parts and parts.SetupMenu then
-		-- (Straight under Reveal, no name of its own: "Reveal shows" under
-		-- "Reveal" said it twice, the user 2026-11-13. Its tip says what it is.)
-		parts:SetPoint("TOPLEFT", revealLabel, "BOTTOMLEFT", 8, -6)
-		parts:SetWidth(260)
-		parts.searchSkip = true -- (it shows the current ticks, not a label)
+		-- (Named since 2026-12-01, the user's words: every dropdown on the tab
+		-- has its name before it. It had none: "Reveal shows" under "Reveal"
+		-- said it twice, the user 2026-11-13.)
+		parts:SetWidth(MENU_W)
+		Named(L["Minimap parts to reveal"], parts)
+		parts.searchLabel, parts.settingKey = L["Minimap parts to reveal"], "minimapRevealParts"
 		parts:SetupMenu(function(_, root)
 			root:CreateButton(L["Everything"], function()
 				local keys = {}
@@ -16382,27 +16450,8 @@ local function CreateMinimapPanel()
 		parts.Refresh = function(self) self:GenerateMenu() end
 		controls[#controls + 1] = parts
 		Tooltip(parts, L["Which parts come up with the minimap when it's revealed."])
-		aboveReveal = parts
 	end
-	local ping = Check(content, "minimapRevealOnPing", L["Pings"],
-		L["Shows the minimap when someone pings it."], function(value)
-			ns.GetDB().minimapRevealOnPing = value
-			Refresh() -- grey out / enable the time below
-		end)
-	if aboveReveal then
-		ping:SetPoint("TOPLEFT", aboveReveal, "BOTTOMLEFT", 4, -6)
-	else
-		ping:SetPoint("TOPLEFT", revealLabel, "BOTTOMLEFT", 12, -4)
 	end
-	local pingTime = Slider(content, "minimapPingTime", L["Override Default Reveal Time"], 0, 60, 1,
-		function(value) return value == 0 and L["Off"] or L["%d sec"]:format(value) end)
-	pingTime:SetPoint("TOPLEFT", ping, "BOTTOMLEFT", 4, -26)
-	Tooltip(pingTime, L["How long the minimap stays up after a ping."])
-	GreyUnless(pingTime, function(db) return db.minimapRevealOnPing end)
-	-- (What goes under the slider lines up with the checkboxes again.)
-	local pingSpacer = CreateFrame("Frame", nil, content)
-	pingSpacer:SetSize(1, 1)
-	pingSpacer:SetPoint("TOPLEFT", pingTime, "BOTTOMLEFT", -4, -14)
 	local questsOnly = not ns.CanSweepMinimap() and ns.CanRevealQuestsOnly()
 	-- (Nodes there by the cursor sweep instead, NodeSweep.lua: its own key,
 	-- off to start with, and no marks, which need where each node is.)
@@ -16419,10 +16468,62 @@ local function CreateMinimapPanel()
 		end
 		return kept
 	end
-	local previousReveal = pingSpacer
-	local alsoKinds = {} -- (all but the nodes: Also shows for's ticks, below)
+	-- A Show in row, Combat and Location only (the user 2026-11-13: where it
+	-- looks and whether in fights; no Always, Location's every place is it),
+	-- its dropdowns lined up with the rest. Padded (the user 2026-12-01): the
+	-- band SHOW_PAD left of the name, the name on the column with the others
+	-- (NAME_X), its band one of the tab's alternating ones. noHeadings: no
+	-- Combat and Location over it, the row straight under the last (the
+	-- columns line up with the first row's headings). Gives the row's name.
+	local function ShowRow(item, noHeadings)
+		local tableTop = Row(1, 0, true)
+		local tableAnchor = CreateFrame("Frame", nil, content)
+		tableAnchor:SetSize(1, 1)
+		-- (GridRows.lua puts the row its headings' height under the table's
+		-- top, headings or not, and the table's top 6 over this anchor.)
+		tableAnchor:SetPoint("TOPLEFT", tableTop, "TOPLEFT", -SHOW_PAD,
+			noHeadings and (FRAME_HEADING_HEIGHT - 2) or 0)
+		local label = ShowTable(content, tableAnchor, { opts = { anyFight = true }, underHeader = true,
+			layout = ns.GRID_PLACE_COMBAT_LAYOUT, labelWidth = CONTROL_X + SHOW_PAD + ns.GRID_TABLE_LABEL_TRIM,
+			labelInset = SHOW_PAD + NAME_X, bandFrom = bands, noHeadings = noHeadings or nil, item })
+		bands = bands + 1
+		-- (What follows straight under the row's band: its name sits 5 into
+		-- the 24 tall row.)
+		local tableEnd = CreateFrame("Frame", nil, content)
+		tableEnd:SetSize(1, 1)
+		tableEnd:SetPoint("LEFT", tableTop, "LEFT", 0, 0)
+		tableEnd:SetPoint("TOP", label, "TOP", 0, 5 - 24)
+		lastRow = tableEnd
+		return label
+	end
+	-- A section's heading (the user 2026-12-01: "not just a random line"; then
+	-- the top one too, "a header like the nearby dots one called Reveal"): its
+	-- name in the page's heading font, a gold rule under it the table's width.
+	-- Gives the name, the rule and its row.
+	local function SectionHead(text, gap)
+		local headRow = Row(26, gap, true)
+		local heading = Label(content, "GameFontNormalLarge", text)
+		heading:SetPoint("BOTTOMLEFT", headRow, "BOTTOMLEFT", NAME_X - SHOW_PAD + 2, 6)
+		heading:SetWidth(heading:GetStringWidth() + 2) -- (what's after it right after the words)
+		local headRule = headRow:CreateTexture(nil, "ARTWORK")
+		headRule:SetColorTexture(1, 0.82, 0, 0.35)
+		headRule:SetHeight(1)
+		headRule:SetPoint("BOTTOMLEFT", headRow, "BOTTOMLEFT", -SHOW_PAD, 0)
+		headRule:SetWidth(BAND_RIGHT + SHOW_PAD)
+		return heading, headRule, headRow
+	end
+	-- The tab's top, in the user's order (2026-12-01): the Reveal section
+	-- (Works in, Reveal for, Minimap parts to reveal), then Nearby Dots'.
+	ns.minimapTabRows.revealHeading = SectionHead(L["Reveal"], 0)
+	Row(1, 4, true)
+	-- Works in: where pings and the tab's reveals bring it up (Core.lua's
+	-- ns.MINIMAP_REVEAL_ROW: "not taxi" to start, in place of the Not on
+	-- flight paths box, 2026-12-01). (Named so by the user.)
+	ns.minimapTabRows.worksIn = ShowRow({ key = ns.MINIMAP_REVEAL_ROW, label = L["Works in"],
+		tip = L["Where pings and everything on this tab bring the minimap up."] })
+	local alsoKinds = {} -- (all but the nodes: Reveal for's ticks, below)
 	-- (Hidden where the minimap can't be swept: retail, and Forever once the game stopped answering, NodeSweep.lua.)
-	for _, kind in ipairs(RevealKinds(not (ns.CanSweepMinimap() or questsOnly) and {} or {
+	local revealKinds = RevealKinds(not (ns.CanSweepMinimap() or questsOnly) and {} or {
 		{ "minimapRevealNodes", L["Nearby ore, herbs and treasure"],
 			L["Shows the minimap while a vein, herb or chest is on it."] },
 		{ "minimapRevealTurnIns", L["Quest turn-ins"],
@@ -16433,61 +16534,84 @@ local function CreateMinimapPanel()
 			L["Shows the minimap while another named icon is on it."] },
 		{ "minimapRevealMapPin", L["Map pin"],
 			L["Shows the minimap while your map pin is on it."] },
-	})) do
+	})
+	for _, kind in ipairs(revealKinds) do
+		if kind[1] ~= "minimapRevealNodes" then alsoKinds[#alsoKinds + 1] = kind end
+	end
+	-- The nodes, under the line (made last, NodesSection() below): Nearby
+	-- Dots by the cursor sweep, a section of its own; where the minimap can be
+	-- swept, Nearby ore, herbs and treasure's box with its marks.
+	local function NodesSection()
+	for _, kind in ipairs(revealKinds) do
 		local cursorNodes = byCursor and kind[1] == "minimapRevealNodes"
 		local check
-		if kind[1] ~= "minimapRevealNodes" then
-			alsoKinds[#alsoKinds + 1] = kind -- (ticks of Also shows for, under the nodes)
-		elseif not cursorNodes then
+		if kind[1] == "minimapRevealNodes" and not cursorNodes then
 			-- (Under it: how each node is marked, minimapNodeMark.)
 			check = Check(content, kind[1], kind[2], kind[3], function(value)
 				ns.GetDB()[kind[1]] = value
 				Refresh()
 			end)
-			check:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", -(previousReveal.revealIndent or 0),
-				previousReveal.revealIndent and -6 or -2)
-			previousReveal = check
+			Boxed(check)
 		end
 		if cursorNodes then
-			-- Nearby Dots: its Show in row (NodeSweep.lua's cursor.ROW), the tick
-			-- before its name switching it on at all (minimapNodesByCursor: a box
-			-- of its own over the row till 2026-12-01, the user: "feels like
-			-- duplicate"). Open world ticked to start with, In combat its fights.
+			-- Nearby Dots: a section of its own, its heading, then its own Works
+			-- in row (NodeSweep.lua's cursor.ROW), its settings under it. On or
+			-- off by its tick in Reveal for (minimapNodesByCursor; the user
+			-- 2026-12-01: "add Nearby Dots as an option to the dropdown. if its
+			-- unselected the nearby dots sections is and looks disabled"): off,
+			-- the whole section greys, its heading too. Its settings grey as well
+			-- while its row shows nowhere (ns.DotsRowAnywhere).
 			-- (The cursor sweep can't read names since Forever's 2026-11-12 patch,
 			-- NodeSweep.lua: any dot counts.)
 			local DOTS_TIP = L["Shows the minimap while a gathering dot is near you."]
-			local function IfDots(db) return db.minimapNodesByCursor end
-			local rowTop = CreateFrame("Frame", nil, content)
-			rowTop:SetSize(1, 1)
-			rowTop:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", -(previousReveal.revealIndent or 0), 0)
-			local dotsLabel = ShowTable(content, rowTop, {
-				opts = { anyFight = true }, underHeader = true,
-				-- (Just Combat and Location: where it looks and whether in fights,
-				-- the user 2026-11-13. No Always: Location's every place is it.)
-				layout = ns.GRID_PLACE_COMBAT_LAYOUT,
-				{ key = ns.MINIMAP_DOTS_ROW, label = L["Nearby Dots"], showKey = "minimapNodesByCursor",
-					showTip = DOTS_TIP, tip = DOTS_TIP },
-			})
-			-- What the workaround costs: a red "!" after the row's name, the
+			local function IfDots(db) return db.minimapNodesByCursor and ns.DotsRowAnywhere(db) end
+			-- (A section, the user 2026-12-01: "not just a random line": its
+			-- name in the page's heading font, a gold rule under it the table's
+			-- width, then its rows, the band's alternation carrying on.)
+			local heading, headRule = SectionHead(L["Nearby Dots"], 16)
+			ns.dotsHeading = heading -- (for /cine debug dotname's menu step)
+			Row(1, 4, true)
+			-- (Its row greyed too while Nearby Dots is off: item.usable.)
+			local dotsWorksIn = ShowRow({ key = ns.MINIMAP_DOTS_ROW, label = L["Works in"], tip = DOTS_TIP,
+				usable = function() local db = ns.GetDB() return db and db.minimapNodesByCursor and true or false end }, true)
+			-- (Its row's frame: a rule's coloured words don't grey with the row,
+			-- so the whole row fades while Nearby Dots is off. q46f9's shot.)
+			local dotsRowFrame
+			for _, child in ipairs({ content:GetChildren() }) do
+				if child.RowId then
+					local ok, id = pcall(child.RowId)
+					if ok and id == ns.MINIMAP_DOTS_ROW then dotsRowFrame = child end
+				end
+			end
+			-- What the workaround costs: a red "!" after the heading, the
 			-- words in its tip (a block of red text under it was a lot, the
 			-- user 2026-11-13).
 			local warn = CreateFrame("Frame", nil, content)
 			warn:SetSize(16, 18)
-			-- (The name cut to its words, so the "!" sits clear of it.)
-			dotsLabel:SetWidth(math.min(dotsLabel:GetStringWidth() + 2, dotsLabel:GetWidth()))
-			warn:SetPoint("LEFT", dotsLabel, "RIGHT", 4, 0)
+			warn:SetPoint("LEFT", heading, "RIGHT", 6, 0)
 			local bang = warn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 			bang:SetPoint("CENTER")
 			bang:SetText("!")
 			bang:SetTextColor(1, 0.3, 0.25)
 			warn:EnableMouse(true)
-			Tooltip(warn, L["A workaround that briefly moves the hidden minimap under your mouse."])
+			-- (What it does said too, the user 2026-12-01: it scans the hidden
+			-- minimap for dots, and their names.)
+			Tooltip(warn, L["A workaround: it scans the hidden minimap for dots and their names by briefly moving it under your mouse."])
 			ns.dotsRowWarn = warn -- (for /cine debug dotname's menu step)
-			-- (Its settings under the row, indented, greyed with its tick.)
-			local rowEnd = CreateFrame("Frame", nil, content)
-			rowEnd:SetSize(1, 1)
-			rowEnd:SetPoint("LEFT", rowTop, "LEFT", 0, 0)
-			rowEnd:SetPoint("TOP", dotsLabel, "BOTTOM", 0, -8)
+			-- (The heading, its "!" and rule greyed with the section: kept up
+			-- with the page's controls.)
+			local headLook = CreateFrame("Frame", nil, content)
+			headLook.Refresh = function()
+				local db = ns.GetDB()
+				local on = db and db.minimapNodesByCursor and true or false
+				heading:SetFontObject(on and "GameFontNormalLarge" or "GameFontDisableLarge")
+			dotsWorksIn:SetFontObject(on and "GameFontHighlight" or "GameFontDisable")
+			if dotsRowFrame then dotsRowFrame:SetAlpha(on and 1 or 0.45) end
+				bang:SetTextColor(1, 0.3, 0.25, on and 1 or 0.4)
+				headRule:SetColorTexture(on and 1 or 0.5, on and 0.82 or 0.5, on and 0 or 0.5, 0.35)
+			end
+			headLook.searchSkip = true
+			controls[#controls + 1] = headLook
 			-- Ping the dot it finds (minimapDotPing): which kinds of dot get the
 			-- game's ping, ticks of one dropdown (a box till 2026-12-01, the user:
 			-- "make the ping only on certain things"); none ticked, no ping.
@@ -16512,75 +16636,53 @@ local function CreateMinimapPanel()
 					tip = dotKind == "unknown" and L["A dot it can't tell the kind of."] or nil,
 					on = function() return PingOn(dotKind) end, set = function(value) PingSet(dotKind, value) end }
 			end
-			local pingLabel = Label(content, "GameFontHighlight", L["Ping the dot it finds"])
-			pingLabel:SetPoint("TOPLEFT", rowEnd, "TOPLEFT", 24, 0)
-			local ping = TickDropdown(content, pingTicks, 220)
+			local ping = TickDropdown(content, pingTicks, MENU_W)
 			if ping then
-				ping:SetPoint("TOPLEFT", pingLabel, "BOTTOMLEFT", -4, -4)
-				ping.rowName = pingLabel
-				ping.searchEdges = { top = pingLabel, bottom = ping, left = pingLabel, right = ping }
+				Named(L["Ping the dot it finds"], ping, 20)
 				Tooltip(ping, PING_TIP)
 			else
 				-- (No dropdowns on this client: one box, every kind or none.)
-				pingLabel:Hide()
 				ping = Check(content, { key = "minimapDotPing",
 					get = function() return (ns.GetDB().minimapDotPing or "") ~= "" end,
 					set = function(value) ns.GetDB().minimapDotPing = value and ALL_PINGS or "" end },
 					L["Ping the dot it finds"], PING_TIP)
-				ping:SetPoint("TOPLEFT", rowEnd, "TOPLEFT", 20, 0)
+				Boxed(ping, 20)
 			end
 			GreyUnless(ping, IfDots)
 			ns.dotPingMenu = ping -- (for /cine debug dotname's menu step)
-			-- (Under Nearby Dots, not under Name what it is: it lets the sweep see
+			-- (Under Nearby Dots, not under Show ore and herb names by the minimap: it lets the sweep see
 			-- both kinds, names or not. The settings audit, 2026-11-30.)
 			local switchTracking = Check(content, "minimapDotSwitch", L["Switch Find Herbs and Find Minerals"],
 				L["Turns on the other one each time you've moved 15 yards."])
-			switchTracking:SetPoint("TOPLEFT", ping, "BOTTOMLEFT", 0, -4)
+			Boxed(switchTracking, 20)
 			GreyUnless(switchTracking, IfDots)
 			-- (Which ore or herb it is, told by its tooltip's width: NodeSweep.lua cursor.NameDot.)
-			local names = Check(content, "minimapDotNames", L["Name what it is"],
+			local names = Check(content, "minimapDotNames", L["Show ore and herb names by the minimap"],
 				L["Shows which ore or herb the dot is, beside the minimap."])
-			names:SetPoint("TOPLEFT", switchTracking, "BOTTOMLEFT", 0, -2)
+			Boxed(names, 20)
 			GreyUnless(names, IfDots)
 			-- Under it: what named dots do (NodeSweep.lua cursor.Judge, Learn, SwitchTick).
-			local function IfNames(db) return db.minimapNodesByCursor and db.minimapDotNames end
+			local function IfNames(db) return IfDots(db) and db.minimapDotNames end
 			local gather = Check(content, "minimapDotGatherOnly", L["Only nodes you can gather"],
 				L["A node your skill can't gather doesn't bring the minimap up."])
-			gather:SetPoint("TOPLEFT", names, "BOTTOMLEFT", 20, -2)
+			Boxed(gather, 40)
 			GreyUnless(gather, IfNames)
-			local lastSub = gather
-			local function Pick(key, label, choices, tip)
-				local rowLabel = Label(content, "GameFontHighlight", label)
-				rowLabel:SetPoint("TOPLEFT", lastSub, "BOTTOMLEFT", lastSub == gather and 4 or 4, -6)
-				local menu = Dropdown(content, key, choices, 220)
-				if menu then
-					menu:SetPoint("TOPLEFT", rowLabel, "BOTTOMLEFT", -4, -4)
-					menu.rowName = rowLabel
-					-- (Found by /cine find and the search under its row's name: a
-					-- dropdown is left out of search otherwise, as it shows its
-					-- choice, not a label; dotname run 1 found neither.)
-					menu.searchSkip = nil
-					menu.searchLabel = label
-					menu.searchEdges = { top = rowLabel, bottom = menu, left = rowLabel, right = menu }
-					Tooltip(menu, tip)
-					GreyUnless(menu, IfNames)
-					lastSub = menu
-				else
-					lastSub = rowLabel
-				end
-			end
-			Pick("minimapDotUnknown", L["Dots it can't name"], {
+			local unknown = Dropdown(content, "minimapDotUnknown", {
 				{ value = "reveal", text = L["Bring the minimap up"] },
 				{ value = "skip", text = L["Leave it hidden"] },
-			}, L["What a dot does when no name you know fits it."])
+			}, MENU_W)
+			if unknown then
+				Named(L["Dots it can't name"], unknown, 40)
+				-- (Found by /cine find and the search under its row's name: a
+				-- dropdown is left out of search otherwise, as it shows its
+				-- choice, not a label; dotname run 1 found neither.)
+				unknown.searchSkip = nil
+				unknown.searchLabel = L["Dots it can't name"]
+				Tooltip(unknown, L["What a dot does when no name you know fits it."])
+				GreyUnless(unknown, IfNames)
+			end
 			-- (Three or more nodes always shows how many, and learning from
 			-- gathering is always on: no boxes for them. The settings audit, 2026-11-30.)
-			-- (What follows lines up with the row's tick again.)
-			local subEnd = CreateFrame("Frame", nil, content)
-			subEnd:SetSize(1, 1)
-			subEnd:SetPoint("LEFT", rowTop, "LEFT", 0, 0)
-			subEnd:SetPoint("TOP", lastSub, "BOTTOM", 0, -4)
-			previousReveal = subEnd
 		end
 		if kind[1] == "minimapRevealNodes" and not cursorNodes then
 			local function IfNodes(db) return db.minimapRevealNodes end
@@ -16590,16 +16692,11 @@ local function CreateMinimapPanel()
 				{ value = "ping", text = L["Ping"] },
 				{ value = "off", text = L["Off"] },
 			}
-			local markLabel = Label(content, "GameFontHighlight", L["Mark where it is"])
-			markLabel:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 20, -6)
-			local mark = Dropdown(content, "minimapNodeMark", MARKS, 240)
+			local mark = Dropdown(content, "minimapNodeMark", MARKS, MENU_W)
 			if mark then
-				mark:SetPoint("TOPLEFT", markLabel, "BOTTOMLEFT", -4, -4)
-				mark.rowName = markLabel
+				Named(L["Mark where it is"], mark, 20)
 				Tooltip(mark, MARK_TIP)
 				GreyUnless(mark, IfNodes)
-				mark.revealIndent = 16
-				previousReveal = mark
 				-- Node icons (minimapNodeIcons, kinds comma-separated): which kinds
 				-- get their icon on the node, kept there while it's on the minimap.
 				local ICON_KINDS = { { "ore", L["Ore"] }, { "herb", L["Herbs"] } }
@@ -16611,10 +16708,8 @@ local function CreateMinimapPanel()
 				RecordKey(content, "minimapNodeIcons")
 				local okIcons, icons = ns.MenuDropdown(content)
 				if okIcons and icons and icons.SetupMenu then
-					local iconsLabel = Label(content, "GameFontHighlight", L["Node icons"])
-					iconsLabel:SetPoint("TOPLEFT", mark, "BOTTOMLEFT", 4, -8)
-					icons:SetPoint("TOPLEFT", iconsLabel, "BOTTOMLEFT", -4, -4)
-					icons:SetWidth(240)
+					icons:SetWidth(MENU_W)
+					Named(L["Node icons"], icons, 20)
 					icons.searchSkip = true -- (it shows the current ticks, not a label)
 					icons:SetupMenu(function(_, root)
 						for _, iconKind in ipairs(ICON_KINDS) do
@@ -16639,25 +16734,22 @@ local function CreateMinimapPanel()
 					end
 					icons.Refresh = function(self) self:GenerateMenu() end
 					controls[#controls + 1] = icons
-					icons.rowName = iconsLabel
 					Tooltip(icons, L["Shows the herb or ore icon on the ticked kinds of nodes."])
 					GreyUnless(icons, IfNodes)
-					icons.revealIndent = 16
-					previousReveal = icons
 				end
 			else
-				previousReveal = markLabel
+				-- (No dropdowns on this client: its name, then a choice a line.)
+				Boxed(Label(content, "GameFontHighlight", L["Mark where it is"]), 20 + NAME_X)
 				for _, choice in ipairs(MARKS) do
 					local radio = Choice(content, "minimapNodeMark", choice.value, choice.text, MARK_TIP)
-					radio:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", previousReveal == markLabel and -4 or 0, -2)
+					Boxed(radio, 20)
 					GreyUnless(radio, IfNodes)
-					previousReveal = radio
 				end
-				previousReveal.revealIndent = 16
 			end
 		end
 	end
-	-- Also shows for: what else brings the minimap up, ticks of one dropdown
+	end
+	-- Reveal for: what else brings the minimap up, ticks of one dropdown
 	-- under the nodes (boxes till 2026-12-01, the user: "make the page less
 	-- tall"; under Nearby Dots, their pick). Each tick its own setting, as
 	-- when it was a box. (One alone stays a box.)
@@ -16667,6 +16759,12 @@ local function CreateMinimapPanel()
 			on = function() return ns.GetDB()[key] end, set = function(value) ns.GetDB()[key] = value end }
 		for k, v in pairs(extra or {}) do tick[k] = v end
 		alsoTicks[#alsoTicks + 1] = tick
+	end
+	AlsoTick("minimapRevealOnPing", L["Pings"], L["Shows the minimap when someone pings it."])
+	-- (Nearby Dots, the cursor sweep's: its section's on/off, the user
+	-- 2026-12-01. Unticked, its section below greys.)
+	if byCursor then
+		AlsoTick("minimapNodesByCursor", L["Nearby Dots"], L["Shows the minimap while a gathering dot is near you."])
 	end
 	for _, kind in ipairs(alsoKinds) do AlsoTick(kind[1], kind[2], kind[3]) end
 	-- Quest givers nearby (QuestGlow.lua): NPC nameplates the game would show
@@ -16683,26 +16781,16 @@ local function CreateMinimapPanel()
 			usable = function() return ns.QuestieLoaded() end,
 			unusableTip = QUESTIE_TIP .. "\n\n" .. L["Needs Questie: it isn't loaded."] })
 	end
-	local function RevealUnder(control, x)
-		control:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", (x or 0) - (previousReveal.revealIndent or 0),
-			previousReveal.revealIndent and -6 or -2)
-	end
-	local alsoMenu = #alsoTicks > 1 and TickDropdown(content, alsoTicks, 240)
+	local alsoMenu = #alsoTicks > 1 and TickDropdown(content, alsoTicks, MENU_W)
 	if alsoMenu then
-		local alsoLabel = Label(content, "GameFontHighlight", L["Also shows for"])
-		alsoLabel:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", 4 - (previousReveal.revealIndent or 0), -8)
-		alsoMenu:SetPoint("TOPLEFT", alsoLabel, "BOTTOMLEFT", -4, -4)
-		alsoMenu.rowName = alsoLabel
-		alsoMenu.searchEdges = { top = alsoLabel, bottom = alsoMenu, left = alsoLabel, right = alsoMenu }
+		Named(L["Reveal for"], alsoMenu) -- (Also shows for till the user renamed it, 2026-12-01)
 		Tooltip(alsoMenu, L["What else brings the minimap up while it's on it or near you."])
 		ns.revealAlsoMenu = alsoMenu -- (for /cine debug dotname's menu step)
-		previousReveal = alsoMenu
 	else
 		for _, tick in ipairs(alsoTicks) do
 			local box = Check(content, tick.key, tick.label, tick.tip)
-			RevealUnder(box)
+			Boxed(box)
 			if tick.usable then GreyUnless(box, function() return tick.usable() end) end
-			previousReveal = box
 		end
 	end
 	-- (Under it, only with Shortest Path Forever loaded and Map pin there:
@@ -16715,16 +16803,25 @@ local function CreateMinimapPanel()
 		if hasPin then
 			local spf = Check(content, "minimapRevealMapPinSkipSPF", L["Not for Shortest Path"],
 				L["Shortest Path Forever's journey pin doesn't show the minimap."])
-			RevealUnder(spf, 20)
+			Boxed(spf, CONTROL_X)
 			GreyUnless(spf, function(db) return db.minimapRevealMapPin end)
-			spf.revealIndent = 20
-			previousReveal = spf
 		end
 	end
-	local onTaxi = Check(content, "minimapHideOnTaxi", L["Not on flight paths"],
-		L["Keeps the minimap hidden while you're on a flight path."])
-	RevealUnder(onTaxi)
-	previousReveal = onTaxi
+	-- (A ping holds it up 30 seconds: its Override Default Reveal Time slider
+	-- went 2026-12-01, the user's call, Core.lua's ns.MINIMAP_PING_TIME. The
+	-- Not on flight paths box went with it: Works in above does that.)
+	PartsRow()
+	-- (A line, then the nodes: Nearby Dots' section, or the nodes' box.)
+	local hasNodes = false
+	for _, kind in ipairs(revealKinds) do
+		if kind[1] == "minimapRevealNodes" then hasNodes = true end
+	end
+	if hasNodes then
+		-- (Nearby Dots' section brings its own heading; the nodes' box, a gap.)
+		if not byCursor then Row(1, 12, true) end
+		NodesSection()
+	end
+	local previousReveal = Row(1, 4, true)
 
 
 	-- Keep open: the minimap stays up the whole time. (Its own tab, Keep Open:
@@ -16750,6 +16847,8 @@ local function CreateMinimapPanel()
 	-- as a part of Indoors, the user 2026-11-13.)
 	local zonesLabel = Label(content, "GameFontHighlightSmall", L["In these zones:"])
 	zonesLabel:SetPoint("TOPLEFT", keepLabel, "BOTTOMLEFT", 16, -6)
+	ns.minimapTabRows.keepFirst = zonesLabel -- (for /cine debug dotname: the tab's top gap)
+	ns.minimapTabRows.pick = PickAdvanced
 	local function ZoneEntries()
 		local entries = {}
 		for id in (ns.GetDB().minimapKeepZones or ""):gmatch("%d+") do
@@ -16925,7 +17024,11 @@ local function CreateMinimapPanel()
 	-- (Its tab says Keep Open: the heading hidden, kept as the anchor, sat so
 	-- what follows starts under the tab's own Enable switch.)
 	keepLabel:ClearAllPoints()
-	keepLabel:SetPoint("TOPLEFT", keepHost, "TOPLEFT", 4, -30)
+	-- (Its bottom 6 under the tab row's line: what follows starts 6 under that,
+	-- MINIMAP_TAB_GAP in all, as the other tabs. It sat 30 into the tab for a
+	-- switch that's on the tab now, the user 2026-12-01.)
+	keepLabel:SetPoint("LEFT", keepHost, "LEFT", 4, 0)
+	keepLabel:SetPoint("BOTTOM", subButtons[1], "BOTTOM", 0, 6 - ns.MINIMAP_TAB_GAP)
 	keepLabel:Hide()
 	AdoptTab(switch) -- (everything above onto the Reveal tab)
 	canvas:SetScript("OnShow", PageShown(function()

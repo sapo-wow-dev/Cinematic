@@ -556,9 +556,9 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
       pattern = "any debugstack() read with string methods: hooks, error handlers, CVar watchers",
     },
     dont = "Never read debugstack() straight: use ns.Stack(level + 1, ...) (Checks.lua), \"\" when the game won't say. Modules.lua (loads before Checks.lua) checks issecretvalue itself.",
-    fix = "2026-11-29: Check.Stack / ns.Stack in Checks.lua; every shipped debugstack read moved to it. Tools/offline/gryphons.lua: a secret call stack",
+    fix = "2026-11-29: Check.Stack / ns.Stack in Checks.lua; every shipped debugstack read moved to it. Tools/offline/gryphons.lua: a secret call stack. 2026-12-01: back in the dev copy's replay recorder (Tools/sim/recorder/SimCore.lua OwnCall, new since, its own loader without ns.Stack): it checks issecretvalue now; a secret stack is caller not said, the call left out and counted (Tools/offline/simcalibrate.lua: a call with a secret stack)",
     engine = { "forever.debugstack.secret-in-hook" },
-    seen = { "2026-11-20", "2026-11-28" },
+    seen = { "2026-11-20", "2026-11-28", "2026-12-01" },
     example = [[Interface/AddOns/Cinematic/FadeDetached.lua:66: attempt to index local 'stack' (a secret string value, while execution tainted by 'Cinematic')
 [Interface/AddOns/Cinematic/FadeDetached.lua]:254: in function <Interface/AddOns/Cinematic/FadeDetached.lua:251>
 [C]: in function 'SetIgnoreParentAlpha'

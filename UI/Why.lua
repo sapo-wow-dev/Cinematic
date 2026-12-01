@@ -170,7 +170,7 @@ local function TriggerSetting(key, row, n)
 	if key == "cooldown" and ns.COOLDOWN_MEMBER_BAR and ns.COOLDOWN_MEMBER_BAR[row] == "utility" then
 		return "cooldownUtilityWhileRecharging"
 	end
-	if (key == "ping" or key == "tracking") and n.tick and n.tick.taxiHidesMinimap then return "minimapHideOnTaxi" end
+	if (key == "ping" or key == "tracking") and n.tick and n.tick.revealOff then return "row:" .. ns.MINIMAP_REVEAL_ROW end
 	return TRIGGER_SETTING[key]
 end
 
@@ -222,8 +222,8 @@ local function TriggerWaits(key, n, row)
 		if #only > 0 then text = text .. " (" .. table.concat(only, "; ") .. ")" end
 		return text
 	elseif key == "ping" or key == "tracking" then
-		if tick.taxiHidesMinimap then
-			return L["%s: not on flight paths (Not on flight paths), and you're on one"]:format(TriggerLabel(key))
+		if tick.revealOff then
+			return L["%s: not here, by Works in (Minimap page, Reveal tab)"]:format(TriggerLabel(key))
 		end
 		if key == "ping" then return L["Shows when someone in your group pings the minimap"] end
 		return tick.trackingPaused and L["Tracking doesn't count here (Except in), but a Reveal still does"]
@@ -327,9 +327,9 @@ local function AdvancedNow(entry, n, out)
 				"Personal Resources", "prdManaRecent")
 		end
 	end
-	if entry.group == "minimap" and tick.taxiHidesMinimap and not n.hovered then
-		Add(out, "block", L["You're on a flight path (Not on flight paths): no tracking, reveal or ping brings it up"],
-			"Minimap", "minimapHideOnTaxi")
+	if entry.group == "minimap" and tick.revealOff and not n.hovered then
+		Add(out, "block", L["Works in (Reveal tab) leaves it down here: no reveal or ping brings it up"],
+			"Minimap", "row:" .. ns.MINIMAP_REVEAL_ROW)
 	end
 	if entry.group == "misc" and ns.PageOn("handleQuests") and db.durabilityShow and db.durabilityHideInCam and ns.activeCam
 		and ns.HasDurabilityAlert and ns.HasDurabilityAlert() then
@@ -727,7 +727,7 @@ local function Explain(entry)
 				if ns.db.minimapKeepPrey and ns.IsHuntingPrey(GetTime()) then
 					Add(out, "on", L["Keep open: hunting your prey"], "Minimap", "minimapKeepPrey")
 				end
-				local onTaxi = ns.db.minimapHideOnTaxi and ns.Flag(ns.OnTaxi())
+				local onTaxi = ns.Flag(ns.OnTaxi()) -- (zones you picked: never on flight paths, Frames.lua)
 				if not onTaxi and ns.IsMinimapKeptInZone() then
 					Add(out, "on", L["Keep open: in this zone"], "Minimap")
 				end

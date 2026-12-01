@@ -24,9 +24,17 @@ end
 
 for _, client in ipairs({ "forever", "retail" }) do
 	print("== " .. client)
+	CinematicDB = nil -- luacheck: ignore 111 (each client a fresh install: the rules cleared above stay otherwise)
 	local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 	Check("layout has the Edit column", ns.GRID_PLACE_COMBAT_LAYOUT.edit == true)
-	for _, row in ipairs({ { ns.MINIMAP_DOTS_ROW, "Nearby Dots" }, { ns.MINIMAP_TRACKING_ROW, "Tracking" } }) do
+	-- (Tracking and Reveal start with a rule since 2026-12-01, "... not taxi":
+	-- Edit then puts it back in the dropdowns, if it can. Cleared here, as a
+	-- player's without one, so Edit opens the editor.)
+	for _, row in ipairs({ { ns.MINIMAP_DOTS_ROW, "Nearby Dots" }, { ns.MINIMAP_TRACKING_ROW, "Tracking" },
+		{ ns.MINIMAP_REVEAL_ROW, "Reveal" } }) do
+		Check(row[2] .. ": its default rule", ns.db.frameRules[row[1]] == ns.RULE_DEFAULTS[row[1]],
+			ns.db.frameRules[row[1]])
+		ns.db.frameRules[row[1]] = ""
 		local content = CreateFrame("Frame", nil, UIParent)
 		local top = CreateFrame("Frame", nil, content)
 		local ok, err = pcall(ns.ShowTable, content, top, {

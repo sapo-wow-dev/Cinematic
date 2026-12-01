@@ -166,7 +166,6 @@ local DEFAULTS = {
 	questRevealCollapse = true, -- ...drawn at the top of the tracker, not in its own place under the faded ones
 	questRevealTime = 8,        -- seconds a reveal keeps the tracker up, in place of the mouseover time (0 = off)
 	minimapRevealOnPing = true, -- a group member pinging the minimap shows it as a mouseover would
-	minimapPingTime = 30,       -- ...for this many seconds (once faded in), then it fades
 	cooldownWhileRecharging = false, -- the Cooldown Manager stays up while a cooldown recharges (Mouseover groups
 	                                 -- with Cooldown recharging ticked: the Cooldowns group by default)
 	cooldownAfterCombat = true,     -- ...only within the Calm Timer after a fight (these two: the Essential bar,
@@ -195,8 +194,9 @@ local DEFAULTS = {
 	minimapNodesByCursor = true, -- (on again 2026-11-10: the quest area outline is hidden while faded now, NodeSweep.lua)
 	-- ...and pings where it heard what it found, for the kinds ticked (comma
 	-- list of ore, herb, treasure, unknown; "" none: NodeSweep.lua cursor.Mark).
-	-- (Was minimapNodePing, on or off, till 2026-12-01: Migrations.lua.)
-	minimapDotPing = "ore,herb,treasure,unknown",
+	-- (Was minimapNodePing, on or off, till 2026-12-01: Migrations.lua. Ore and
+	-- herbs to start, the user 2026-12-01.)
+	minimapDotPing = "ore,herb",
 	minimapDotNames = true,       -- ...and names the ore or herb by the minimap (NodeSweep.lua cursor.NameDot, 2026-11-30)
 	-- ...and under that (NodeSweep.lua cursor.Judge, cursor.Learn, cursor.SwitchTick):
 	minimapDotGatherOnly = true,  -- only nodes your skill can gather bring it up
@@ -226,7 +226,8 @@ local DEFAULTS = {
 	minimapRevealMapPinSkipSPF = true, -- ...not while Shortest Path Forever guides a journey with it
 	minimapQuestGivers = true,   -- NPC nameplates with a quest cursor (QuestGlow.lua)
 	minimapQuestie = true,       -- Questie's own minimap icons too: quests on offer near you (Support/QuestieMinimap.lua)
-	minimapHideOnTaxi = true,    -- none of these, pings or Keep open's tracking bring it up on a flight path
+	-- (Where these and pings bring it up: the Reveal row, ns.MINIMAP_REVEAL_ROW;
+	-- the Not on flight paths box, minimapHideOnTaxi, till 2026-12-01.)
 	-- The header parts (row keys, comma-separated) that come up with the map when one of those or a
 	-- ping brings it up; "" = just the map (hovering shows all). Default: all of them.
 	-- (Just the map to start with since 2026-11-10, every profile.)
@@ -3060,6 +3061,28 @@ function ns.IsTrackingOffHere()
 	local ok, on = pcall(ns.RowOnNow, ns.MINIMAP_TRACKING_ROW, nil, true)
 	return ok and not on
 end
+-- (Not on flight paths, as the Not on flight paths box had it till
+-- 2026-12-01: in its rule now. A player's own ticks were made a rule with
+-- it, Migrations.lua's minimapRevealRowV1.)
+ns.RULE_DEFAULTS[ns.MINIMAP_TRACKING_ROW] = "(combat or world) and not taxi"
+
+-- Where pings and the Reveal tab's reveals bring the minimap up: its Reveal
+-- row (Minimap page, Reveal tab, 2026-12-01, the user: "a show in row for
+-- reveal"), in place of the Not on flight paths box: its rule "not taxi" to
+-- start; cleared, its ticks: everywhere, in fights too.
+ns.MINIMAP_REVEAL_ROW = "minimap:reveal"
+for _, list in ipairs({ "combatShow", "bgShow", "worldShow", "cityShow", "groupShow", "instanceShow" }) do
+	ns.LIST_DEFAULTS[list][ns.MINIMAP_REVEAL_ROW] = true
+end
+ns.RULE_DEFAULTS[ns.MINIMAP_REVEAL_ROW] = "not taxi"
+function ns.IsMinimapRevealHere()
+	if not ns.RowOnNow then return true end
+	local ok, on = pcall(ns.RowOnNow, ns.MINIMAP_REVEAL_ROW, nil, true)
+	return not ok or on and true or false
+end
+-- How long a ping keeps the minimap up once faded in (Frames.lua; its
+-- Override Default Reveal Time slider went 2026-12-01, 30 its default).
+ns.MINIMAP_PING_TIME = 30
 
 -- The zone map you're on (its ID), up through the small maps inside it
 -- (caves, city districts) to the zone or dungeon map they're in, or nil.

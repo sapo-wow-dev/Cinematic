@@ -913,8 +913,11 @@ function ns.GridTable(content, columnTop, rows, kit)
 		end
 		local y = -kit.headingHeight - 4 - (r - 1) * ROW_HEIGHT - gap
 		local rowLabel = kit.Label(content, "GameFontHighlight", item.label)
-		rowLabel:SetPoint("TOPLEFT", columnTop, "TOPLEFT", 0, y - 5)
-		rowLabel:SetWidth(LABEL_WIDTH - 4 - ns.GRID_DOT_ROOM)
+		-- (rows.labelInset: the names that far into the rows' band, the
+		-- Minimap page's Reveal table, the user 2026-12-01: "needs some padding".)
+		local inset = rows.labelInset or 0
+		rowLabel:SetPoint("TOPLEFT", columnTop, "TOPLEFT", inset, y - 5)
+		rowLabel:SetWidth(LABEL_WIDTH - 4 - ns.GRID_DOT_ROOM - inset)
 		rowLabel:SetJustifyH("LEFT")
 		rowLabel:SetWordWrap(false)
 		kit.ShowBox(content, item, rowLabel) -- (its frame on at all: item.showKey)

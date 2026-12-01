@@ -206,6 +206,19 @@ local function Fits(lineName, width, tolerance)
 	return fits, table.concat(closest, "; ")
 end
 
+-- Nearby Dots on or off as players switch it since 2026-12-01: its tick in
+-- Reveal for (minimapNodesByCursor). On, its Works in row's rule "always" too,
+-- so it shows here whatever its ticks: in a copy of the rules set through the
+-- kit, so its undo puts them back.
+local function DotsRow(r, on)
+	r:Set("minimapNodesByCursor", on)
+	if not on then return end
+	local rules = {}
+	for key, text in pairs(ns.db.frameRules or {}) do rules[key] = text end
+	rules[ns.MINIMAP_DOTS_ROW] = "always"
+	r:Set("frameRules", rules)
+end
+
 ns.TestKit.Define({
 	name = "dotname",
 	key = "dotNameTest",
@@ -381,13 +394,13 @@ ns.TestKit.Define({
 			r:Verdict(#fits == 1, "exactly one known name fits the width")
 			Tip():Hide()
 		end },
-		{ key = "menu", title = "Name what it is on the Minimap page, under Nearby Dots", run = function(r)
+		{ key = "menu", title = "Show ore and herb names by the minimap on the Minimap page, under Nearby Dots", run = function(r)
 			local function Row()
 				local entry = ns.FindEntryOf("minimapDotNames")
 				return entry and entry.edges and entry.edges.top
 			end
 			for _, on in ipairs({ true, false }) do
-				r:Set("minimapNodesByCursor", on)
+				DotsRow(r, on) -- (its Works in row "always" or "never": its only switch now)
 				if _G.SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() r:Sleep(0.5) end
 				ns.FindSetting("minimapDotNames")
 				r:Sleep(3.2) -- (the search looks till the row stays put)
@@ -403,7 +416,7 @@ ns.TestKit.Define({
 				r:Shot(("Minimap page, Nearby Dots %s"):format(on and "on" or "off"), { behind = SettingsPanel })
 			end
 			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
-		end, proven = "q51cc 2026-12-01: found, clear, greyed both ways under the Nearby Dots row" },
+		end },
 		{ key = "tabs", title = "Show Advanced's Reveal / Dot names tabs: the gap under the page's tab row", run = function(r)
 			-- (The user's screenshots, 2026-11-30: the two rows touched, before
 			-- and after a 12 px move. Where each really is, then a shot of the top.)
@@ -436,12 +449,12 @@ ns.TestKit.Define({
 			r:Shot("the Minimap page's top: both tab rows", { behind = SettingsPanel })
 			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
-		{ key = "feature", title = "Name what it is: the sweep names the dot it finds", run = function(r)
+		{ key = "feature", title = "Show ore and herb names by the minimap: the sweep names the dot it finds", run = function(r)
 			-- (The real feature, NodeSweep.lua cursor.NameDot: Nearby Dots and
-			-- Name what it is ticked, CineMode on so the minimap fades and the
+			-- Show ore and herb names by the minimap ticked, CineMode on so the minimap fades and the
 			-- sweep runs, then off again at the end of the step.)
 			r.cineAllowed = true
-			r:Set("minimapNodesByCursor", true)
+			DotsRow(r, true) -- (Nearby Dots on: its row, its only switch; an earlier step may have left it "never")
 			r:Set("minimapDotNames", true)
 			-- (Everything else that holds the minimap up, off for the step: the
 			-- sweep only runs while it's faded. Put back by the kit.)
@@ -489,12 +502,12 @@ ns.TestKit.Define({
 				"the sweep named the dot and showed it: " .. tostring(name))
 			r:Set("minimapDotNames", false)
 			r:Sleep(1.5)
-			r:Verdict(ns.DotNameShown() == nil, "Name what it is unticked: the name goes")
+			r:Verdict(ns.DotNameShown() == nil, "Show ore and herb names by the minimap unticked: the name goes")
 			if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },
-		{ key = "list", title = "the Dot names tab and Name what it is's options", run = function(r)
-			r:Set("minimapNodesByCursor", true)
+		{ key = "list", title = "the Dot names tab and Show ore and herb names by the minimap's options", run = function(r)
+			DotsRow(r, true) -- (Nearby Dots on: its row, its only switch; an earlier step may have left it "never")
 			r:Set("minimapDotNames", true)
 			-- (minimapIndoors: Keep Open, a tab inside Show Advanced since 2026-11-30.)
 			for _, key in ipairs({ "minimapDotGatherOnly", "minimapDotUnknown", "minimapDotSwitch", "minimapDotPing",
@@ -522,7 +535,7 @@ ns.TestKit.Define({
 				return table.concat(parts, ", ")
 			end)()))
 			r:Verdict(#all >= 14, "the list has the built-in names")
-			-- (Name what it is off: its options grey. The page opened again, so
+			-- (Show ore and herb names by the minimap off: its options grey. The page opened again, so
 			-- it's refreshed: run 1 read it before it was.)
 			r:Set("minimapDotNames", false)
 			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() r:Sleep(0.5) end
@@ -530,19 +543,19 @@ ns.TestKit.Define({
 			r:Sleep(3.2)
 			local entry = ns.FindEntryOf("minimapDotGatherOnly")
 			local gather = entry and entry.edges and entry.edges.top
-			r:Verdict(gather and gather.IsEnabled and not gather:IsEnabled(), "Name what it is off: its options grey")
+			r:Verdict(gather and gather.IsEnabled and not gather:IsEnabled(), "Show ore and herb names by the minimap off: its options grey")
 			-- (The settings audit, 2026-11-30: the tracking switch is under
 			-- Nearby Dots now, usable with names off; the Dot names tab's switch
-			-- is Name what it is.)
+			-- is Show ore and herb names by the minimap.)
 			local switchEntry = ns.FindEntryOf("minimapDotSwitch")
 			local switchBox = switchEntry and switchEntry.edges and switchEntry.edges.top
 			r:Verdict(switchBox and switchBox.IsEnabled and switchBox:IsEnabled(),
 				"Switch Find Herbs and Find Minerals still usable with names off")
 			local names = ns.FindEntryOf("minimapDotNames")
 			r:Log("minimapDotNames found as: " .. tostring(names and names.text))
-			r:Shot("Name what it is off", { behind = SettingsPanel })
+			r:Shot("Show ore and herb names by the minimap off", { behind = SettingsPanel })
 			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
-		end, proven = "q51cc 2026-12-01: every key found and clear, minimapDotPing too" },
+		end },
 		{ key = "skill", title = "your gathering skills as Only nodes you can gather reads them", run = function(r)
 			for _, each in ipairs({ { "Mining", 186 }, { "Herbalism", 182 } }) do
 				r:Probe(("C_SkillInfo.GetSkillLineInfoByID(%d) %s"):format(each[2], each[1]), function()
@@ -575,7 +588,7 @@ ns.TestKit.Define({
 			-- (The other half of the feature step: a named dot left out by your
 			-- ticks doesn't bring the minimap up, and the sweep says it left one out.)
 			r.cineAllowed = true
-			r:Set("minimapNodesByCursor", true)
+			DotsRow(r, true) -- (Nearby Dots on: its row, its only switch; an earlier step may have left it "never")
 			r:Set("minimapDotNames", true)
 			for _, key in ipairs({ "minimapRevealTurnIns", "minimapRevealAreas", "minimapRevealIcons",
 				"minimapRevealMapPin", "minimapQuestGivers", "minimapQuestie", "minimapRevealOnPing", "minimapIndoors",
@@ -615,7 +628,7 @@ ns.TestKit.Define({
 				if type(info) == "table" and info.spellID == 2580 then ore = i end
 			end
 			if not (herb and ore) then return r:Skip("this character doesn't have both Find Herbs and Find Minerals") end
-			r:Set("minimapNodesByCursor", true)
+			DotsRow(r, true) -- (Nearby Dots on: its row, its only switch; an earlier step may have left it "never")
 			r:Set("minimapDotNames", true)
 			r:Set("minimapDotSwitch", true)
 			if ns.SyncFeatureLoops then ns.SyncFeatureLoops() end
@@ -706,7 +719,7 @@ ns.TestKit.Define({
 					if not started then
 						if Minimap:GetEffectiveAlpha() > 0.9 then
 							started = GetTime()
-							r:Log(("recording: CineMode %s, Nearby Dots %s, Name what it is %s, switch %s, tracking on %s; %s"):format(
+							r:Log(("recording: CineMode %s, Nearby Dots %s, Show ore and herb names by the minimap %s, switch %s, tracking on %s; %s"):format(
 								tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(ns.db.minimapNodesByCursor),
 								tostring(ns.db.minimapDotNames), tostring(ns.db.minimapDotSwitch),
 								tostring(ns.IsGatheringTrackingOn and ns.IsGatheringTrackingOn()),
@@ -812,8 +825,8 @@ ns.TestKit.Define({
 				("a herb find: pinged (decided %s, kinds %s, PingLocation calls %d)"):format(tostring(last and last.pinged),
 					tostring(last and last.kinds), Pings()))
 			r:Shot("the herb find's ping on the minimap", { behind = Minimap })
-		end, seconds = 4 },
-		{ key = "revealmenu", title = "the Reveal tab: Nearby Dots row tick, ping dropdown, Also shows for", run = function(r)
+		end, seconds = 4, proven = "q04f2 2026-12-01: every kind right, ore no ping, herb one PingLocation" },
+		{ key = "revealmenu", title = "the Reveal tab: Nearby Dots row tick, ping dropdown, Reveal for", run = function(r)
 			-- (2026-12-01: the Nearby Dots box joined its Show in row; the ping
 			-- box and the reveal boxes became dropdowns of ticks. Each state of
 			-- the tab, every control's place, each tick found and saved.)
@@ -832,21 +845,83 @@ ns.TestKit.Define({
 				local hits = r:Overlaps(frame, SettingsPanel)
 				r:Verdict(#hits == 0, label .. " covers nothing: " .. (#hits > 0 and table.concat(hits, "; ") or "none"))
 			end
-			r:Set("minimapNodesByCursor", true)
+			DotsRow(r, true)
 			r:Set("minimapDotPing", "ore,herb,treasure,unknown")
-			local box = Open("minimapNodesByCursor")
-			r:Verdict(box and box.GetObjectType and box:GetObjectType() == "CheckButton" and ns.Flag(box:IsVisible()),
-				"/cine find minimapNodesByCursor lands on the row's tick")
-			r:Verdict(box and box:GetChecked() == true, "the row's tick shows Nearby Dots on")
+			-- (Nearby Dots' box went 2026-12-01: a section, its own Works in row
+			-- its only switch.)
+			local dotsRow = Open("row:" .. ns.MINIMAP_DOTS_ROW)
+			r:Verdict(dotsRow ~= nil and ns.Flag(dotsRow:IsVisible()), "/cine find row:minimap:dots shows Nearby Dots' row")
+			local dotsTick = ns.FindEntryOf("minimapNodesByCursor")
+			r:Verdict(dotsTick and dotsTick.edges and dotsTick.edges.bottom == ns.revealAlsoMenu,
+				"/cine find minimapNodesByCursor lands on Reveal for (Nearby Dots' tick)")
 			local ping, also, warn = ns.dotPingMenu, ns.revealAlsoMenu, ns.dotsRowWarn
-			Clear("the row's tick", box)
 			Clear("the red !", warn)
 			Clear("Ping the dot it finds", ping)
-			for _, key in ipairs({ "minimapDotSwitch", "minimapDotNames", "minimapHideOnTaxi" }) do
+			-- (2026-12-01 layout: each dropdown's name at its left, the dropdowns
+			-- in one column with the Show in rows'; the Reveal row on top, in
+			-- place of Not on flight paths and the ping time slider.)
+			local controls = {}
+			for _, key in ipairs({ "minimapRevealParts", "minimapDotSwitch", "minimapDotNames", "minimapDotUnknown",
+				"row:" .. ns.MINIMAP_REVEAL_ROW, "row:" .. ns.MINIMAP_DOTS_ROW }) do
 				local entry = ns.FindEntryOf(key)
+				controls[key] = entry and entry.edges and (entry.edges.bottom or entry.edges.top)
 				Clear(key, entry and entry.edges and entry.edges.top)
 			end
-			if also then Clear("Also shows for", also) else r:Log("no Also shows for (one tick or none here: boxes)") end
+			if also then Clear("Reveal for", also) else r:Log("no Reveal for (one tick or none here: boxes)") end
+			r:Verdict(ns.FindEntryOf("minimapHideOnTaxi") == nil and ns.FindEntryOf("minimapPingTime") == nil,
+				"Not on flight paths and the ping time slider are gone")
+			r:Verdict(ns.db.frameRules[ns.MINIMAP_REVEAL_ROW] ~= nil,
+				"the Reveal row's rule: " .. tostring(ns.db.frameRules[ns.MINIMAP_REVEAL_ROW]))
+			r:Log("Tracking row's rule: " .. tostring(ns.db.frameRules[ns.MINIMAP_TRACKING_ROW]))
+			local revealRow = controls["row:" .. ns.MINIMAP_REVEAL_ROW]
+			-- The user's order (2026-12-01): Works in, Reveal for, Minimap parts
+			-- to reveal, then Nearby Dots' section (its row, its settings).
+			local order = { { "Works in", revealRow }, { "Reveal for", also },
+				{ "Minimap parts to reveal", controls.minimapRevealParts },
+				{ "Nearby Dots' Works in", controls["row:" .. ns.MINIMAP_DOTS_ROW] }, { "Ping the dot it finds", ping } }
+			local tops = {}
+			for i, each in ipairs(order) do
+				local top = each[2] and each[2].GetTop and each[2]:GetTop()
+				tops[i] = ("%s %s"):format(each[1], top and ("%.0f"):format(top) or "?")
+				local before = order[i - 1] and order[i - 1][2]
+				if before and before.GetTop and top and before:GetTop() then
+					r:Verdict(top < before:GetTop(), ("%s is under %s"):format(each[1], order[i - 1][1]))
+				end
+			end
+			r:Log("tops: " .. table.concat(tops, ", "))
+			-- The dropdowns' left edges, one column (2 px either way).
+			local column = revealRow and revealRow:GetLeft()
+			local lefts = {}
+			for _, each in ipairs({ { "Minimap parts to reveal", controls.minimapRevealParts }, { "Ping the dot it finds", ping },
+				{ "Dots it can't name", controls.minimapDotUnknown }, { "Reveal for", also },
+				{ "Nearby Dots row", controls["row:" .. ns.MINIMAP_DOTS_ROW] } }) do
+				local left = each[2] and each[2].GetLeft and each[2]:GetLeft()
+				lefts[#lefts + 1] = ("%s %s"):format(each[1], left and ("%.0f"):format(left) or "?")
+				if column and left then
+					r:Verdict(math.abs(left - column) <= 2, ("%s lines up with the Reveal row's dropdowns (%.0f vs %.0f)")
+						:format(each[1], left, column))
+				end
+			end
+			-- (Every name whole, none cut short by the column.)
+			for _, each in ipairs({ controls.minimapRevealParts, ping, controls.minimapDotUnknown, also }) do
+				local name = each and each.rowName
+				if name and name.IsTruncated then
+					r:Verdict(not name:IsTruncated(), ("\"%s\" shows whole"):format(tostring(name:GetText())))
+				end
+			end
+			r:Log("left edges: Reveal row " .. tostring(column and ("%.0f"):format(column)) .. "; " .. table.concat(lefts, ", "))
+			r:Verdict(also and also.TickLabels()[1] == ns.L["Pings"],
+				"Pings is Reveal for's first tick: " .. tostring(also and also.TickLabels()[1]))
+			-- The Reveal row's rule, here and on a flight path (the facts copied, taxi set).
+			local facts = {}
+			for k, v in pairs(ns.RuleFacts(InCombatLockdown())) do facts[k] = v end
+			facts.taxi = false
+			local here = ns.RuleShows(ns.MINIMAP_REVEAL_ROW, facts)
+			facts.taxi = true
+			local flying = ns.RuleShows(ns.MINIMAP_REVEAL_ROW, facts)
+			r:Verdict(here == true and flying == false,
+				("Reveal row: shows off a flight path (%s), not on one (%s)"):format(tostring(here), tostring(flying)))
+			r:Verdict(ns.IsMinimapRevealHere() == true, "ns.IsMinimapRevealHere() now, off a flight path: true")
 			r:Log("ping shows: " .. tostring(ping and ping.TickShown and ping.TickShown()))
 			r:Shot("Reveal tab, Nearby Dots on", { behind = SettingsPanel })
 			-- The ping's ticks: herbs off, saved, shown.
@@ -861,34 +936,109 @@ ns.TestKit.Define({
 				r:Verdict(ns.db.minimapDotPing == "", "all unticked: saved empty, no ping")
 				r:Log("all unticked shows: " .. ping.TickShown())
 			end
-			-- Also shows for: each tick found by /cine find, and saved as its own setting.
+			-- Reveal for: each tick found by /cine find, and saved as its own setting.
 			if also and also.searchKeys then
 				for _, each in ipairs(also.searchKeys) do
 					local entry = ns.FindEntryOf(each.key)
 					r:Verdict(entry and entry.edges and entry.edges.bottom == also,
-						("/cine find %s (%s) lands on Also shows for"):format(each.key, each.label))
+						("/cine find %s (%s) lands on Reveal for"):format(each.key, each.label))
 				end
 				local first = also.searchKeys[1].key
 				local was = ns.db[first] and true or false
 				also.TickSet(1, not was)
 				r:Verdict((ns.db[first] and true or false) == not was, ("ticking %s saves it: %s"):format(first, tostring(ns.db[first])))
 				also.TickSet(1, was)
-				r:Log("Also shows for shows: " .. also.TickShown())
+				r:Log("Reveal for shows: " .. also.TickShown())
 				r:Log("Questie loaded: " .. tostring(ns.QuestieLoaded and ns.QuestieLoaded()) .. "; Shortest Path loaded: "
 					.. tostring(ns.SPFLoaded and ns.SPFLoaded()))
 			end
 			local found = Open("minimapRevealTurnIns")
 			r:Verdict(found ~= nil and ns.Flag(found:IsVisible()), "/cine find minimapRevealTurnIns opens the tab at it")
-			-- Nearby Dots off: the row and what's under it grey; Also shows for doesn't.
-			r:Set("minimapNodesByCursor", false)
-			Open("minimapNodesByCursor")
+			-- Nearby Dots unticked in Reveal for: its whole section greys (its
+			-- heading, its row, what's under it); Reveal for doesn't.
+			DotsRow(r, false)
+			local offRow = Open("row:" .. ns.MINIMAP_DOTS_ROW)
+			r:Verdict(offRow and offRow:GetAlpha() < 1, ("Nearby Dots off: its Works in row fades (alpha %s)")
+				:format(tostring(offRow and offRow:GetAlpha())))
+			local headFont = ns.dotsHeading and ns.dotsHeading:GetFontObject()
+			r:Verdict(headFont == _G.GameFontDisableLarge, "Nearby Dots off: its heading greys")
 			r:Verdict(ping and ping.IsEnabled and not ping:IsEnabled(), "Nearby Dots off: Ping the dot it finds greys")
 			local names = ns.FindEntryOf("minimapDotNames")
 			names = names and names.edges and names.edges.top
-			r:Verdict(names and names.IsEnabled and not names:IsEnabled(), "Nearby Dots off: Name what it is greys")
-			if also then r:Verdict(also:IsEnabled() ~= false, "Also shows for stays usable") end
+			r:Verdict(names and names.IsEnabled and not names:IsEnabled(), "Nearby Dots off: Show ore and herb names by the minimap greys")
+			if also then r:Verdict(also:IsEnabled() ~= false, "Reveal for stays usable") end
 			r:Shot("Reveal tab, Nearby Dots off", { behind = SettingsPanel })
 			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end, seconds = 30 },
+		{ key = "layout", title = "the Minimap page's three tabs: their tops, one edge for the names, the section", run = function(r)
+			-- (The user 2026-12-01, "fix all six" and "a lot of empty space at
+			-- the top of each of the 3 tabs": measured, then a shot of each.)
+			DotsRow(r, true)
+			if _G.SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() r:Sleep(0.5) end
+			ns.FindSetting("minimapRevealParts")
+			r:Sleep(3.2)
+			local rows = ns.minimapTabRows
+			if not (rows and rows.subButtons and rows.pick) then return r:Fail("the Minimap page's tabs weren't made") end
+			local line = rows.subButtons[1]:GetBottom()
+			r:Log(("tab row's line at %.1f"):format(line or -1))
+			local function Gap(label, frame, most)
+				local top = frame and frame:IsVisible() and frame:GetTop()
+				if not (top and line) then return r:Verdict(false, label .. ": not on the page") end
+				r:Verdict(line - top <= most, ("%s starts %.1f under the tab row (at most %d)"):format(label, line - top, most))
+			end
+			-- Reveal: Works in's headings 12 under, its row 22 under them.
+			local parts = ns.FindEntryOf("minimapRevealParts")
+			parts = parts and parts.edges and parts.edges.bottom
+			Gap("Reveal: its heading", rows.revealHeading, 12 + 4)
+			r:Verdict(rows.revealHeading and rows.revealHeading:GetText() == ns.L["Reveal"],
+				"the Reveal section's heading: " .. tostring(rows.revealHeading and rows.revealHeading:GetText()))
+			-- One edge for the names (1 px either way).
+			local edge = parts and parts.rowName and parts.rowName:GetLeft()
+			local names = { { "Works in", rows.worksIn }, { "Reveal for", ns.revealAlsoMenu and ns.revealAlsoMenu.rowName },
+				{ "Minimap parts to reveal", parts and parts.rowName } }
+			for _, each in ipairs(names) do
+				local left = each[2] and each[2]:GetLeft()
+				if edge and left then
+					r:Verdict(math.abs(left - edge) <= 1, ("%s's name on the names' edge (%.1f vs %.1f)"):format(each[1], left, edge))
+				end
+			end
+			-- Under Nearby Dots: its names in line with its boxes' squares.
+			local ping = ns.dotPingMenu and ns.dotPingMenu.rowName
+			local switch = ns.FindEntryOf("minimapDotSwitch")
+			switch = switch and switch.edges and switch.edges.top
+			local square = switch and (switch.GetNormalTexture and switch:GetNormalTexture() or switch)
+			r:Log(("Ping the dot it finds' name at %s; Switch's box at %s, its square at %s"):format(
+				tostring(ping and ping:GetLeft()), tostring(switch and switch:GetLeft()),
+				tostring(square and square.GetLeft and square:GetLeft())))
+			-- The section: its heading, the "!" right after it.
+			local heading, warn = ns.dotsHeading, ns.dotsRowWarn
+			if heading and warn and heading:GetRight() and warn:GetLeft() then
+				r:Verdict(warn:GetLeft() - heading:GetRight() <= 10,
+					("the \"!\" right after Nearby Dots (%.1f apart)"):format(warn:GetLeft() - heading:GetRight()))
+			end
+			-- (Its tip says the hidden minimap is scanned for dots and names, the user 2026-12-01.)
+			local warnTip = warn and warn.searchTip or ""
+			r:Verdict(warnTip:find("scans the hidden minimap", 1, true) ~= nil and warnTip:find("names", 1, true) ~= nil,
+				"the \"!\" tip: " .. warnTip)
+			local hits = heading and r:Overlaps(heading, SettingsPanel) or {}
+			r:Verdict(#hits == 0, "the Nearby Dots heading covers nothing: " .. (#hits > 0 and table.concat(hits, "; ") or "none"))
+			r:Shot("Reveal tab", { behind = SettingsPanel })
+			-- The other two tabs' tops.
+			rows.pick(2)
+			r:Sleep(0.5)
+			Gap("Keep Open: In these zones", rows.keepFirst, 12 + 4)
+			r:Shot("Keep Open tab", { behind = SettingsPanel })
+			if rows.dotNamesFirst then
+				rows.pick(3)
+				r:Sleep(0.5)
+				local first = rows.dotNamesFirst
+				local top = first:GetTop()
+				r:Verdict(line and top and line - top <= 12 + 4,
+					("Dot names' first row starts %.1f under the tab row"):format(line and top and line - top or -1))
+				r:Shot("Dot names tab", { behind = SettingsPanel })
+			end
+			rows.pick(1)
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+		end, seconds = 20 },
 	},
 })
