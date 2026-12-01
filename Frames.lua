@@ -3710,6 +3710,17 @@ function ns.IsCineShowOn(key)
 	end
 	return on
 end
+-- A row's Always tick as code outside the shared path reads it: on only
+-- while the row has no rule, as on every row (a rule replaces the ticks,
+-- Always too: ns.RowOnNow, GetCombatShownFrames). For the rows whose Always
+-- is a setting of its own (ns.CINE_SHOW_SETTING) and whose code reads it
+-- before the rule: the Minimap and Waypoint rows, Shoulder Cam, Skyriding
+-- Cam, the nameplate icons and marks. (2026-12-01: the Minimap row with
+-- "always and not camera" stayed up in the AFK camera, the rule saying
+-- hidden; Action bar 1's faded.)
+function ns.AlwaysTickOn(key)
+	return ns.IsCineShowOn(key) and not (ns.RuleTest and ns.RuleTest(key)) or false
+end
 function ns.IsEnemyShowOn(key) return IsListOn("enemyShow", key, ENEMY_SHOW_DEFAULT) end
 -- Whether a row's on for the Calm Timer after a fight. The Calm Timer is the
 -- fight still (2026-11-10): CineMode comes back only once it runs out, so a
@@ -14278,6 +14289,9 @@ function ns.UpdateFrames(cinematic, elapsed)
 		or ns.db.minimapKeepPrey and ns.IsHuntingPrey(now)
 		-- (Zones you picked: not on flight paths, where Not on flight paths is ticked.)
 		or not taxiHidesMinimap and ns.IsMinimapKeptInZone())
+	-- (The Minimap and Waypoint rows' Always: only while the row has no rule,
+	-- ns.AlwaysTickOn.)
+	local minimapAlways, waypointAlways = ns.AlwaysTickOn("minimap"), ns.AlwaysTickOn("waypoint")
 
 	-- (Up unless their rows' frames are faded below: let go, they're up.)
 	personalPower.health, personalPower.level, personalPower.mana = 1, 1, 1
@@ -14339,9 +14353,9 @@ function ns.UpdateFrames(cinematic, elapsed)
 		local ownRow = ownPartyRows and entry.rspGroup
 		local row = ownRow or entry.row
 		-- (Kept up by a setting, or brought up by an event ticked for one of its Mouseover groups.)
-		local tracking = ((ns.db.alwaysShowMinimap or keepIndoors)
+		local tracking = ((minimapAlways or keepIndoors)
 			and (entry.group == "minimap" or ns.MinimapRevealShows(entry.group)))
-			or (ns.db.alwaysShowWaypoint and entry.group == "waypoint")
+			or (waypointAlways and entry.group == "waypoint")
 			or (questTimerUp and entry.group == "questtimer")
 			or (trackerTimerUp and entry.group == "quests" and entry.frame == _G.ObjectiveTrackerFrame)
 			or (durabilityUp and entry.group == "misc")

@@ -848,3 +848,175 @@ ns.TestKit.Define({
 	end,
 	steps = kitSteps,
 })
+
+-- /cine debug alwaysrule: the Show in rows whose Always is a setting of its
+-- own (ns.CINE_SHOW_SETTING) read it before the row's rule till 2026-12-01:
+-- Minimap, Waypoint, Shoulder Cam, Skyriding Cam, the nameplate icons and
+-- marks. Now as every row: a rule replaces the ticks, Always too
+-- (ns.AlwaysTickOn). Hands off, stand still. Steps:
+--   1 ticks    each row: Always ticked, no rule: AlwaysTickOn true; a rule
+--              ("never"): false; and what each row's own code says then
+--              (Shoulder Cam's pause on a mount, Skyriding Cam on, a plate
+--              icon wanted, in CineMode and out) (PASS/FAIL)
+--   2 minimap  the player's case: CineMode on, the Minimap page's own ways up
+--              off, Always ticked, rule "always and not camera", the AFK
+--              camera started by the test: the minimap fades; the rule taken
+--              away (Always alone): it shows again (PASS/FAIL); shots
+-- Rules, settings, CineMode and the camera put back after. Into
+-- CinematicDB.alwaysRuleTestLog. Dev copy only.
+do
+	local ROWS = { "minimap", "waypoint", "shoulder:cam", "skyride:cam", "plateicon:ClassEnemy", "platemark:show" }
+	local function Alpha(name)
+		local frame = _G[name]
+		if not frame or not frame.GetEffectiveAlpha then return nil end
+		local okShown, shown = pcall(frame.IsVisible, frame)
+		if okShown and not Secret(shown) and not shown then return 0 end
+		local ok, alpha = pcall(frame.GetEffectiveAlpha, frame)
+		if not ok or Secret(alpha) or type(alpha) ~= "number" then return nil end
+		return alpha
+	end
+	local function F(a) return a and ("%.2f"):format(a) or "?" end
+	local function Settle(r) r:Sleep(math.max(ns.db.fadeOutTime or 1, ns.db.fadeInTime or 1) + 1.5) end
+	local function SetRule(key, text) ns.db.frameRules[key] = text end
+	-- (A rule's answer is kept up to 0.5 s, ns.RuleShows, and a plate row's
+	-- 0.25 s, PlateIcons.lua: a moment after each change before reading.)
+	local function SetRuleWait(r, key, text)
+		SetRule(key, text)
+		r:Sleep(0.7)
+	end
+	local function Try(fn, ...)
+		local ok, value = pcall(fn, ...)
+		if not ok then return "error: " .. tostring(value) end
+		return value
+	end
+
+	ns.TestKit.Define({
+		name = "alwaysrule",
+		key = "alwaysRuleTest",
+		title = "Always under a rule",
+		about = "Minimap, Waypoint, Shoulder Cam, Skyriding Cam, plate icons: a rule replaces their Always tick",
+		needs = "Out of a fight, outdoors, stand still (hands off)",
+		gamepad = false,
+		cineMode = true, -- (step 2 turns CineMode on itself: the AFK camera runs in it)
+		settings = { "alwaysShowMinimap", "alwaysShowWaypoint", "shoulderCamAlways", "skyrideCamAlways",
+			"plateIconAlwaysClassEnemy", "targetArrowAlways" },
+		files = { "Frames.lua", "Camera/ShoulderCam.lua", "Camera/SkyrideCam.lua", "Plates/PlateIcons.lua", "UI/Why.lua" },
+		setup = function(r)
+			ns.db.frameRules = ns.db.frameRules or {}
+			for _, key in ipairs(ROWS) do
+				local was = ns.db.frameRules[key]
+				r:Keep("rule:" .. key, was == nil and NIL or was)
+				r:Log(("  %s rule was %s, Always %s"):format(key, tostring(was), tostring(ns.IsCineShowOn(key))))
+			end
+			r:Keep("cineWas", CineOn())
+		end,
+		putBack = function(extra)
+			extra = extra or {}
+			local said = {}
+			if ns.manualCam and _G.Cinematic_StartCam then
+				_G.Cinematic_StartCam("idle", true, "test")
+				said[#said + 1] = "AFK camera stopped"
+			end
+			ns.db.frameRules = ns.db.frameRules or {}
+			for _, key in ipairs(ROWS) do
+				local was = extra["rule:" .. key]
+				if was ~= nil then ns.db.frameRules[key] = was ~= NIL and was or nil end
+			end
+			said[#said + 1] = "rules put back"
+			local cine = extra.cineWas
+			if cine ~= nil and cine ~= NIL and CineOn() ~= cine and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				said[#said + 1] = "CineMode " .. (cine and "on" or "off") .. " as it was"
+			end
+			if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
+			return table.concat(said, ", ")
+		end,
+		steps = {
+			{ key = "ticks", title = "Each row: Always with and without a rule", seconds = 8, handsOff = true,
+				run = function(r)
+					if not ns.AlwaysTickOn then return r:Fail("no ns.AlwaysTickOn in this copy") end
+					for _, key in ipairs(ROWS) do
+						local setting = ns.CINE_SHOW_SETTING[key]
+						if key == "skyride:cam" and not ns.SkyrideCamOn then
+							-- (SkyrideCam.lua loads on retail only, with gliding: its line 18.)
+							r:Skip("Skyriding Cam: retail only, not loaded here")
+						elseif not setting then
+							r:Fail(key .. ": no Always setting of its own (ns.CINE_SHOW_SETTING)")
+						else
+							r:Set(setting, true)
+							SetRule(key, "")
+							local alone = ns.AlwaysTickOn(key)
+							SetRule(key, "never")
+							local ruled = ns.AlwaysTickOn(key)
+							r:Verdict(alone == true and ruled == false, ("%s (%s): Always alone %s, under a rule %s"):format(
+								key, setting, tostring(alone), tostring(ruled)))
+						end
+					end
+					-- Shoulder Cam: Always ticked, rule "not mounted": it pauses on a mount now.
+					SetRuleWait(r, "shoulder:cam", "")
+					local freeMount = Try(ns.ShoulderPausedMounted)
+					SetRuleWait(r, "shoulder:cam", "not mounted")
+					local ruledMount = Try(ns.ShoulderPausedMounted)
+					r:Verdict(freeMount == false and ruledMount == true, ("Shoulder Cam on a mount, Always ticked: no rule"
+						.. " pauses %s, rule \"not mounted\" pauses %s"):format(tostring(freeMount), tostring(ruledMount)))
+					-- Skyriding Cam: Always ticked; rule "never": off. (Retail only.)
+					if not ns.SkyrideCamOn then
+						r:Skip("Skyriding Cam: retail only, not loaded here")
+					else
+					SetRuleWait(r, "skyride:cam", "")
+					local skyFree = Try(ns.SkyrideCamOn)
+					SetRuleWait(r, "skyride:cam", "never")
+					local skyRuled = Try(ns.SkyrideCamOn)
+					if skyFree ~= true then
+						r:Skip(("Skyriding Cam: off here even with Always and no rule (%s, page switch %s)"):format(
+							tostring(skyFree), tostring(ns.db.skyrideCam)))
+					else
+						r:Verdict(skyRuled == false, ("Skyriding Cam, Always ticked: no rule on %s, rule \"never\" on %s"):format(
+							tostring(skyFree), tostring(skyRuled)))
+					end
+					end
+					-- A plate icon and the target marks: Always ticked; rule "never": not wanted, in CineMode or out.
+					for _, item in ipairs({ { "ClassEnemy", "plateicon:ClassEnemy" }, { "TargetArrow", "platemark:show" } }) do
+						SetRuleWait(r, item[2], "")
+						local inFree, outFree = Try(ns.PlateIconWanted, item[1], true), Try(ns.PlateIconWanted, item[1], false)
+						SetRuleWait(r, item[2], "never")
+						local inRuled, outRuled = Try(ns.PlateIconWanted, item[1], true), Try(ns.PlateIconWanted, item[1], false)
+						if inFree ~= true then
+							r:Skip(("%s: not wanted even with Always and no rule (%s: its page off here?)"):format(item[1],
+								tostring(inFree)))
+						else
+							r:Verdict(outFree == true and inRuled == false and outRuled == false, ("%s, Always ticked: no rule"
+								.. " in/out of CineMode %s/%s, rule \"never\" %s/%s"):format(item[1], tostring(inFree),
+								tostring(outFree), tostring(inRuled), tostring(outRuled)))
+						end
+					end
+					for _, key in ipairs(ROWS) do SetRule(key, "") end
+				end },
+			{ key = "minimap", title = "Stand still: the minimap in the AFK camera", seconds = 20, handsOff = true,
+				run = function(r)
+					if InCombatLockdown() then return r:Skip("in a fight: start it out of one") end
+					for _, key in ipairs(MINIMAP_EXTRAS) do r:Set(key, false) end
+					r:Set("alwaysShowMinimap", true)
+					SetRule("minimap", "always and not camera")
+					if not CineOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+					_G.Cinematic_StartCam("idle", true, "test")
+					local cam = r:WaitFor(nil, { handsOff = true, seconds = 6,
+						check = function() return ns.activeCam ~= nil and tostring(ns.activeCam) end })
+					if not ns.activeCam then return r:Fail("the AFK camera did not start (" .. tostring(cam) .. ")") end
+					Settle(r)
+					local ruled = Alpha("Minimap")
+					r:Log(("  camera %s, Always %s, rule %q: minimap %s, AlwaysTickOn %s"):format(tostring(ns.activeCam),
+						tostring(ns.db.alwaysShowMinimap), ns.db.frameRules.minimap, F(ruled),
+						tostring(ns.AlwaysTickOn("minimap"))))
+					r:Shot("AFK camera, Always ticked, rule always and not camera", { behind = _G.Minimap })
+					r:Verdict((ruled or 1) <= 0.1, "minimap faded by its rule over its Always tick (" .. F(ruled) .. ")")
+					SetRule("minimap", "")
+					Settle(r)
+					local alone = Alpha("Minimap")
+					r:Log(("  rule taken away, Always %s: minimap %s"):format(tostring(ns.db.alwaysShowMinimap), F(alone)))
+					r:Shot("AFK camera, Always ticked, no rule", { behind = _G.Minimap })
+					r:Verdict((alone or 0) >= 0.9, "minimap up by its Always tick with no rule (" .. F(alone) .. ")")
+				end },
+		},
+	})
+end

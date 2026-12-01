@@ -91,7 +91,8 @@ end
 -- Whether its row turns it off on a mount here (as if you were mounted): a
 -- mount being cast eases it out early then.
 function ns.ShoulderPausedMounted()
-	if ns.db.shoulderCamAlways or not (ns.RuleFactsNow and ns.RuleShows) then return false end
+	-- (Its row's Always: only while the row has no rule, ns.AlwaysTickOn.)
+	if ns.AlwaysTickOn(ROW_KEY) or not (ns.RuleFactsNow and ns.RuleShows) then return false end
 	local ok, off = pcall(function()
 		local facts = ns.RuleFactsNow()
 		local was = facts.mounted
@@ -154,7 +155,9 @@ local function PauseReason()
 		return demo.ending and "demo" or nil
 	end
 	MovePauseBoxes(db)
-	if not db.shoulderCamAlways then
+	-- (Its row's Always: only while the row has no rule, ns.AlwaysTickOn. A
+	-- rule replaces the ticks, Always too, as on every Show in row.)
+	if not ns.AlwaysTickOn(ROW_KEY) then
 		local ok, here = pcall(ns.RowOnNow, ROW_KEY, false, true)
 		if not (ok and here) then
 			-- (ns.Flag: either can be secret on Forever. The likely why, for the log.)

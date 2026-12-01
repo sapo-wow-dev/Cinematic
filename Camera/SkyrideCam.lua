@@ -25,7 +25,8 @@ ns.CINE_SHOW_SETTING[ROW_KEY] = "skyrideCamAlways"
 function ns.SkyrideCamOn()
 	local db = ns.db
 	if not (db and ns.Setting("skyrideCam")) then return false end
-	if db.skyrideCamAlways then return true end
+	-- (Its row's Always: only while the row has no rule, ns.AlwaysTickOn.)
+	if ns.AlwaysTickOn(ROW_KEY) then return true end
 	local ok, here = pcall(ns.RowOnNow, ROW_KEY, false, true)
 	return ok and here and true or false
 end

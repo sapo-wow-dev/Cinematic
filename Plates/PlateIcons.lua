@@ -61,7 +61,8 @@ local function Wanted(part, cinematic)
 	-- with Style off. Audit 2026-11-25.)
 	if part == "TargetArrow" and not ns.StyleOn("plateMarks") then return false end
 	if (colours or part == "TargetArrow") and ns.PlateStyleTabOff() then return false end
-	if db[ALWAYS_KEY[colours and "TargetArrow" or part]] then return true end
+	-- (Its row's Always: only while the row has no rule, ns.AlwaysTickOn.)
+	if ns.AlwaysTickOn(key) then return true end
 	if not cinematic then return false end
 	local now = GetTime()
 	if now - readAt >= READ_EVERY then

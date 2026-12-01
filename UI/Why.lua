@@ -342,7 +342,7 @@ end
 local function AdvancedWaiting(entry, n, out)
 	local db, tick = ns.db, n.tick or NONE
 	local group = entry.group
-	if group == "minimap" and ns.PageOn("minimapKeepOpen") and not db.alwaysShowMinimap then
+	if group == "minimap" and ns.PageOn("minimapKeepOpen") and not ns.AlwaysTickOn("minimap") then
 		if db.minimapIndoors and not (IsIndoors and ns.Flag(IsIndoors())) then
 			Add(out, "off", L["Keep open: indoors (you're outdoors)"], "Minimap", "minimapIndoors")
 		end
@@ -709,7 +709,8 @@ local function Explain(entry)
 	if n.tracking then
 		local before = #out
 		if entry.group == "minimap" then
-			if ns.db.alwaysShowMinimap then
+			-- (Only while the row has no rule, as Frames.lua reads it: ns.AlwaysTickOn.)
+			if ns.AlwaysTickOn("minimap") then
 				Add(out, "on", L["Keep open: always"], "Minimap", "alwaysShowMinimap")
 			end
 			if n.keepIndoors then
@@ -731,7 +732,7 @@ local function Explain(entry)
 					Add(out, "on", L["Keep open: in this zone"], "Minimap")
 				end
 			end
-		elseif entry.group == "waypoint" and ns.db.alwaysShowWaypoint then
+		elseif entry.group == "waypoint" and ns.AlwaysTickOn("waypoint") then
 			Add(out, "on", L["Always show the waypoint is on"], nil, "alwaysShowWaypoint")
 		elseif entry.group == "questtimer" and n.questTimerUp then
 			Add(out, "on", L["A quest timer is running"], "Quest tracker", "questTimerShow")
