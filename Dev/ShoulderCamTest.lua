@@ -5719,8 +5719,11 @@ do
 			local offset = tonumber(GetCVar(SHOULDER)) or 0
 			if step == "menu" then
 				local kept = Other() and Text(UnitName("target")) == Text(run.before)
+				-- (Ours, since 2026-11-20: our button opens your menu itself, no
+				-- click reaches your frame (ShoulderCam.lua). This still wanted
+				-- "frame", the qeaa3 run 2026-12-01: ours, target kept.)
 				Verdict(("menu %s: right-click reached %s, target kept %s"):format(
-					run.got.who == "frame" and kept and "PASS" or "FAIL", run.got.who, Text(kept)))
+					run.got.who == "ours" and kept and "PASS" or "FAIL", run.got.who, Text(kept)))
 			else
 				local ok = not UnitExists("target") and run.got.who == "ours" and math.abs(offset) >= math.abs(run.offset) * 0.5
 				Verdict(("%s %s: click on %s, target %s, offset %.2f (start %.2f)"):format(step, ok and "PASS" or "FAIL",
@@ -8139,6 +8142,324 @@ local function KitHelp(r)
 	r:Pass("which run: /cine debug shoulder <word>, the words above")
 end
 
+-- selfbadge: the stand-in target frame of you with a theme's level badge:
+-- its level in its ring's middle as it comes up, and again after its own
+-- code puts the ring and level back on the game's spots (Respot does, as it
+-- reads the game's frame again). The level sat off the ring, user 2026-12-01.
+-- No action: up with no target (the side-by-side test's call).
+local function KitSelfBadge(r)
+	local function Num(v)
+		if issecretvalue and issecretvalue(v) then return nil end
+		return type(v) == "number" and v or nil
+	end
+	if InCombatLockdown() then r:WaitFor("Leave the fight first.", { events = { "PLAYER_REGEN_ENABLED" } }) end
+	if not (ns.ShoulderSelfTargetBeside and ns.ShoulderSelfTargetFrame and ns.RefreshUnitStyle) then
+		return r:Fail("no stand-in calls on this copy")
+	end
+	local kept
+	if (ns.db.styleTheme or "game") == "game" and ns.ApplyStyleTheme and ns.StyleSnapshot then
+		kept = ns.StyleSnapshot()
+		ns.ApplyStyleTheme("fel", true)
+		r:Log("theme for the run: fel (Fel Pact), yours put back at the end")
+	else
+		r:Log("theme: " .. Text(ns.db.styleTheme) .. ", shape " .. Text(ns.db.ufShape))
+	end
+	local function Done()
+		ns.ShoulderSelfTargetBeside(nil)
+		if kept and ns.RestoreStyleSnapshot then ns.RestoreStyleSnapshot(kept) end
+	end
+	if not ns.ShoulderSelfTargetBeside(0) then
+		Done()
+		return r:Fail("the stand-in didn't come up (/cine log shoulder)")
+	end
+	r:Sleep(0.8) -- (the style's settling pass is at 0.4)
+	local f = ns.ShoulderSelfTargetFrame()
+	local main = f and f.TargetFrameContent and f.TargetFrameContent.TargetFrameContentMain
+	local ring, text = main and main.LevelBackgroundCircle, main and main.LevelText
+	if not (ring and text) then
+		Done()
+		return r:Fail("the stand-in has no level ring or level")
+	end
+	-- (How far the level's words are from the ring's middle, across and up.)
+	local function Off(label)
+		local rx, ry = ring:GetCenter()
+		local tx, ty = text:GetCenter()
+		local wide, justify = text:GetStringWidth(), text:GetJustifyH()
+		local words = justify == "RIGHT" and text:GetRight() and text:GetRight() - wide / 2
+			or justify == "LEFT" and text:GetLeft() and text:GetLeft() + wide / 2 or tx
+		if not (Num(rx) and Num(ry) and Num(words) and Num(ty)) then
+			r:Log(label .. ": unreadable")
+			return nil
+		end
+		local point, rel, relPoint, x, y = text:GetPoint(1)
+		local file, size = text:GetFont()
+		r:Log(("%s: ring %.1fx%.1f at %.1f,%.1f; level %q at %.1f,%.1f (words %.1f wide, justify %s, font %s %.1f), off %.1f across %.1f up; level's point %s on %s %s %s,%s; ring shown %s"):format(
+			label, ring:GetWidth(), ring:GetHeight(), rx, ry, Text(text:GetText()), words, ty, wide, Text(justify),
+			Text(file and file:match("[^\\/]+$")), size or 0, words - rx, ty - ry, Text(point),
+			rel == f.portrait and "the portrait" or rel == f and "the frame" or Text(rel and rel.GetName and rel:GetName()),
+			Text(relPoint), Text(x and ("%.1f"):format(x)), Text(y and ("%.1f"):format(y)), Text(ns.Flag(ring:IsVisible()))))
+		return math.max(math.abs(words - rx), math.abs(ty - ry)), ring:GetWidth()
+	end
+	local off1, ringW = Off("as it came up")
+	r:Verdict(off1 ~= nil and off1 <= 1, ("as it comes up, the level's in its ring's middle (off by %s, 1 at most)"):format(
+		off1 and ("%.1f"):format(off1) or "?"))
+	r:Shot("the stand-in as it came up", { behind = f })
+	-- (As Respot puts them back: the ring at its full size on the frame, the
+	-- level by its right side on the frame, both on the game's spots.)
+	local left, top = ring:GetLeft(), ring:GetTop()
+	local fl, ft = f:GetLeft(), f:GetTop()
+	if not (Num(left) and Num(top) and Num(fl) and Num(ft) and Num(ringW)) then
+		Done()
+		return r:Fail("the ring's place can't be read")
+	end
+	local scale = f:GetEffectiveScale() / ring:GetEffectiveScale()
+	ring:ClearAllPoints()
+	ring:SetSize(ringW / 0.62, ring:GetHeight() / 0.62)
+	ring:SetPoint("TOPLEFT", f, "TOPLEFT", (left - fl) / scale - 6, (top - ft) / scale + 4)
+	text:ClearAllPoints()
+	text:SetPoint("RIGHT", f, "TOPLEFT", (left - fl) / scale + 8, (top - ft) / scale - 4)
+	local off2 = Off("put back on the game's spots by its frame")
+	r:Log(("(before the fix it stayed like this: off by %s)"):format(off2 and ("%.1f"):format(off2) or "?"))
+	ns.RefreshUnitStyle(true)
+	r:Sleep(0.3)
+	local off3, ringW3 = Off("after the style's next pass")
+	r:Verdict(off3 ~= nil and off3 <= 1, ("after its frame moved them, the level's back in its ring's middle (off by %s)"):format(
+		off3 and ("%.1f"):format(off3) or "?"))
+	r:Verdict(ringW3 ~= nil and math.abs(ringW3 - ringW) <= 0.5, ("the ring's its badge size again (%.1f, was %.1f)"):format(
+		ringW3 or 0, ringW))
+	r:Shot("the stand-in after its frame moved the badge", { behind = f })
+	Done()
+end
+
+-- badgespot: where the theme's level badge sits on the portrait, the
+-- stand-in of you against the game's target frame (any target: the badge's
+-- place doesn't hang on who). Yours sat further in, under the face; your
+-- pet's on the portrait's corner, user's screenshots 2026-12-01. Your own
+-- theme, as it is. One action: target an NPC or your pet.
+local function KitBadgeSpot(r)
+	local function Num(v)
+		if issecretvalue and issecretvalue(v) then return nil end
+		return type(v) == "number" and v or nil
+	end
+	if InCombatLockdown() then r:WaitFor("Leave the fight first.", { events = { "PLAYER_REGEN_ENABLED" } }) end
+	if not (ns.ShoulderSelfTargetBeside and ns.ShoulderSelfTargetFrame and ns.RefreshUnitStyle) then
+		return r:Fail("no stand-in calls on this copy")
+	end
+	r:Log(("theme %s, shape %s, layout %s"):format(Text(ns.db.styleTheme), Text(ns.db.ufShape),
+		Text(ns.UnitThemeLayout and ns.UnitThemeLayout())))
+	r:WaitFor("Target your pet or any NPC (not yourself), then leave it targeted.", { check = function()
+		return UnitExists("target") and not ns.Flag(UnitIsUnit("target", "player")) or nil
+	end })
+	r:Sleep(0.6)
+	local game = _G.TargetFrame
+	local art = game and game.TargetFrameContainer and game.TargetFrameContainer.FrameTexture
+	local h = art and Num(art:GetHeight()) or 100
+	local bottom = art and Num(art:GetBottom()) or 400
+	if not ns.ShoulderSelfTargetBeside(bottom > h + 160 and -(h + 80) or (h + 80)) then
+		ns.ShoulderSelfTargetBeside(nil)
+		return r:Fail("the stand-in didn't come up (/cine log shoulder)")
+	end
+	r:Sleep(0.8) -- (the style's settling pass is at 0.4)
+	local ours = ns.ShoulderSelfTargetFrame()
+	-- (The ring's middle from the portrait's outer bottom corner, in parts of
+	-- the portrait's width, as ns.ThemeBadgeSpot has it; and every size read.)
+	local function Geo(label, frame)
+		local main = frame and frame.TargetFrameContent and frame.TargetFrameContent.TargetFrameContentMain
+		local ring, text, portrait = main and main.LevelBackgroundCircle, main and main.LevelText, frame and frame.portrait
+		if not (ring and portrait) then
+			r:Log(label .. ": no ring or portrait")
+			return nil
+		end
+		local s = portrait:GetEffectiveScale() / frame:GetEffectiveScale()
+		local pl, pr, pb, pt = portrait:GetLeft(), portrait:GetRight(), portrait:GetBottom(), portrait:GetTop()
+		local rx, ry = ring:GetCenter()
+		local fx = frame.healthbar and frame.healthbar:GetCenter()
+		if not (Num(pl) and Num(pr) and Num(pb) and Num(pt) and Num(rx) and Num(ry)) then
+			r:Log(label .. ": unreadable")
+			return nil
+		end
+		local px = (pl + pr) / 2
+		local flip = Num(fx) and px > fx
+		local wide = pr - pl
+		local across = flip and (pr - rx * ring:GetEffectiveScale() / portrait:GetEffectiveScale()) or
+			(rx * ring:GetEffectiveScale() / portrait:GetEffectiveScale() - pl)
+		local rs = ring:GetEffectiveScale() / portrait:GetEffectiveScale()
+		local up = ry * rs - pb
+		local point, rel, relPoint, x, y = ring:GetPoint(1)
+		local tx, ty
+		if text then tx, ty = text:GetCenter() end
+		r:Log(("%s: portrait %.1fx%.1f (scale %.3f), ring %.1f wide, ring middle %.1f in, %.1f up from the outer bottom corner = %.3f, %.3f of the portrait; flipped %s; ring's point %s on %s %s %s,%s; level at %s,%s (ring %.1f,%.1f)"):format(
+			label, wide, pt - pb, s, ring:GetWidth() * rs, across, up, across / wide, up / wide, Text(flip), Text(point),
+			rel == portrait and "the portrait" or rel == frame and "the frame" or Text(rel and rel.GetName and rel:GetName() or rel),
+			Text(relPoint), Text(x and ("%.1f"):format(x)), Text(y and ("%.1f"):format(y)),
+			Text(tx and ("%.1f"):format(tx)), Text(ty and ("%.1f"):format(ty)), rx, ry))
+		for _, name in ipairs({ "holder", "TargetFrameContainer" }) do
+			local part = frame[name]
+			if part and part.GetSize then
+				r:Log(("%s %s: %.1fx%.1f"):format(label, name, part:GetWidth() or 0, part:GetHeight() or 0))
+			end
+		end
+		local off = Num(tx) and Num(ty) and math.max(math.abs(tx - rx), math.abs(ty - ry)) or nil
+		return { across / wide, up / wide, ring:GetWidth() * rs / wide, wide, off }
+	end
+	local g, o = Geo("game", game), Geo("ours", ours)
+	if g and o then
+		r:Verdict(math.abs(g[1] - o[1]) <= 0.02 and math.abs(g[2] - o[2]) <= 0.02,
+			("the ring on the same spot of the portrait: game %.3f in, %.3f up; ours %.3f in, %.3f up"):format(g[1], g[2], o[1], o[2]))
+		r:Verdict(math.abs(g[3] - o[3]) <= 0.02, ("the ring the same size for its portrait: game %.3f, ours %.3f (portraits %.1f, %.1f)"):format(
+			g[3], o[3], g[4], o[4]))
+		r:Verdict(math.abs(g[4] - o[4]) <= 1, ("the portraits the same size: game %.1f, ours %.1f"):format(g[4], o[4]))
+		-- (The game's level is 0.5 under its ring's middle: ours as close, the
+		-- 2026-12-01 run had it 0.9 to the right.)
+		r:Verdict(g[5] ~= nil and o[5] ~= nil and math.abs(g[5] - o[5]) <= 0.3,
+			("the level as far from its ring's middle: game %s, ours %s"):format(Text(g[5] and ("%.1f"):format(g[5])),
+			Text(o[5] and ("%.1f"):format(o[5]))))
+	else
+		r:Fail("a frame couldn't be measured")
+	end
+	r:Shot("the game's target frame and the stand-in", { behind = { game, ours } })
+	ns.ShoulderSelfTargetBeside(nil)
+end
+
+-- petclick: with Keep the shoulder when selecting yourself on, your pet
+-- frame takes the mouse: "i cant click my pet frame with this setting on",
+-- user 2026-12-01. Our select button covers your player frame, and the pet
+-- frame is the player frame's child. Logs both places and their overlap,
+-- then what's under your mouse on the pet frame. One action: hover it.
+local function KitPetClick(r)
+	if InCombatLockdown() then r:WaitFor("Leave the fight first.", { events = { "PLAYER_REGEN_ENABLED" } }) end
+	local pet = _G.PetFrame
+	if not UnitExists("pet") then
+		r:WaitFor("Call your pet (it needs to be out for this test).", { check = function() return UnitExists("pet") or nil end })
+		r:Sleep(0.6)
+	end
+	if not ns.Setting("shoulderCam") then r:Set("shoulderCam", true) end
+	r:Set("shoulderCamFakeSelf", true)
+	local state
+	for _ = 1, 25 do
+		state = ns.ShoulderFakeSelfState and ns.ShoulderFakeSelfState() or {}
+		if state.want and state.covered then break end
+		r:Sleep(0.2)
+	end
+	local button = state.button
+	if not (button and button:IsShown()) then return r:Fail("our select button isn't up: " .. Text(state.why)) end
+	local function Box(label, f)
+		if not (f and f.GetLeft and f:GetLeft()) then
+			r:Log(label .. ": no place")
+			return nil
+		end
+		local k = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		local box = { f:GetLeft() * k, f:GetBottom() * k, f:GetRight() * k, f:GetTop() * k }
+		local hl, hr, ht, hb = 0, 0, 0, 0
+		if f.GetHitRectInsets then hl, hr, ht, hb = f:GetHitRectInsets() end
+		r:Log(("%s: left %.1f bottom %.1f right %.1f top %.1f; strata %s level %s; shown %s, mouse %s, hit insets %s %s %s %s, parent %s"):format(
+			label, box[1], box[2], box[3], box[4], Text(f:GetFrameStrata()), Text(f:GetFrameLevel()), Text(f:IsVisible()),
+			Text(f.IsMouseEnabled and f:IsMouseEnabled()), Text(hl), Text(hr), Text(ht), Text(hb),
+			Text(f:GetParent() and f:GetParent():GetName())))
+		return box
+	end
+	local p, f = Box("PetFrame", pet), Box("PlayerFrame", _G.PlayerFrame)
+	-- (The pet frame's hit box: where it takes clicks.)
+	local hit
+	if p then
+		local l, rr, t, bb = pet:GetHitRectInsets()
+		local k = pet:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		hit = { p[1] + l * k, p[2] + bb * k, p[3] - rr * k, p[4] - t * k }
+	end
+	local function Overlap(a, c)
+		return math.max(0, math.min(a[3], c[3]) - math.max(a[1], c[1])) * math.max(0, math.min(a[4], c[4]) - math.max(a[2], c[2]))
+	end
+	-- (Every piece of ours shown: none on the pet's hit box, and with it they
+	-- fill your frame's box, no gap a click would select you through.)
+	local shown, area, underOurs = 0, 0, 0
+	local b = Box("our select button (piece 1)", button)
+	for i, piece in ipairs(state.pieces or { button }) do
+		if piece:IsShown() then
+			local box = i == 1 and b or Box("our select button (piece " .. i .. ")", piece)
+			if box then
+				shown = shown + 1
+				area = area + (box[3] - box[1]) * (box[4] - box[2])
+				if hit then underOurs = underOurs + Overlap(box, hit) end
+			end
+		end
+	end
+	if f and hit then
+		local frameArea = (f[3] - f[1]) * (f[4] - f[2])
+		local petIn = Overlap(f, hit)
+		r:Log(("pieces shown %d, covering %.0f; your frame's box %.0f, the pet's hit box in it %.0f"):format(shown, area,
+			frameArea, petIn))
+		r:Verdict(underOurs < 1, ("none of ours on your pet frame's hit box (%.0f under ours)"):format(underOurs))
+		r:Verdict(math.abs(area + petIn - frameArea) < 2, ("ours and the pet's hit box fill your frame's box (%.0f + %.0f of %.0f)"):format(
+			area, petIn, frameArea))
+	end
+	r:Shot("your player and pet frames", { behind = { _G.PlayerFrame, pet } })
+	local function Under()
+		local focus = ns.MouseFocus()
+		local name = focus and (focus.GetName and focus:GetName() or (focus == button and "our select button") or tostring(focus))
+		return focus, Text(name)
+	end
+	-- (What of the pet frame takes the mouse: its own hit box is only its
+	-- portrait (insets 7/66/6/7); its bars and name may be frames of their own.)
+	local function Kids(parent, depth)
+		for _, kid in ipairs({ parent:GetChildren() }) do
+			if kid:IsVisible() and kid.IsMouseEnabled and kid:IsMouseEnabled() then
+				local k = kid:GetEffectiveScale() / UIParent:GetEffectiveScale()
+				r:Log(("pet frame part taking the mouse: %s, %.1f %.1f %.1f %.1f, level %s"):format(
+					Text(kid.GetDebugName and kid:GetDebugName() or kid:GetName()), (kid:GetLeft() or 0) * k,
+					(kid:GetBottom() or 0) * k, (kid:GetRight() or 0) * k, (kid:GetTop() or 0) * k, Text(kid:GetFrameLevel())))
+			end
+			if depth < 4 then Kids(kid, depth + 1) end
+		end
+	end
+	Kids(pet, 1)
+	local function Where()
+		local x, y = GetCursorPosition()
+		local s = UIParent:GetEffectiveScale()
+		return x / s, y / s
+	end
+	local function OnPet(focus)
+		for _ = 1, 8 do
+			if not focus then return false end
+			if focus == pet then return true end
+			focus = focus.GetParent and focus:GetParent()
+		end
+		return false
+	end
+	-- (The part that was under ours: the pet frame inside your frame's box.
+	-- Held still, then asked of the game too, with the setting off for a
+	-- moment, the mouse where it is: what the game gives that spot is what
+	-- ours must give it.)
+	local still, lastX, lastY = 0, nil, nil
+	r:WaitFor("Move the mouse onto your PET frame's NAME (its top half) and hold it STILL for 2 seconds.", { check = function()
+		local x, y = Where()
+		local inside = p and f and x >= p[1] and x <= p[3] and y >= p[2] and y <= p[4]
+			and x >= f[1] and x <= f[3] and y >= f[2] and y <= f[4]
+		if inside and lastX and math.abs(x - lastX) < 0.5 and math.abs(y - lastY) < 0.5 then
+			still = still + 1
+		else
+			still = 0
+		end
+		lastX, lastY = x, y
+		return inside and still >= 8 or nil
+	end })
+	local x1, y1 = Where()
+	local focusOn, nameOn = Under()
+	r:Set("shoulderCamFakeSelf", false)
+	r:Sleep(0.7)
+	local x2, y2 = Where()
+	local focusOff, nameOff = Under()
+	r:Set("shoulderCamFakeSelf", true)
+	r:Log(("mouse at %.1f,%.1f (then %.1f,%.1f): with the setting on, on %s; off (the game's), on %s; in the pet's own hit box %s"):format(
+		x1, y1, x2, y2, nameOn, nameOff, Text(hit and x1 >= hit[1] and x1 <= hit[3] and y1 >= hit[2] and y1 <= hit[4])))
+	if math.abs(x1 - x2) > 1 or math.abs(y1 - y2) > 1 then return r:Fail("the mouse moved between the two reads: run it again") end
+	if OnPet(focusOff) then
+		r:Verdict(OnPet(focusOn), ("the game gives that spot to your pet frame (%s), and so do we (%s)"):format(nameOff, nameOn))
+	else
+		r:Verdict(focusOn ~= focusOff, ("the game gives that spot to %s, not your pet frame; ours (%s) keeps selecting yourself off it"):format(
+			nameOff, nameOn))
+	end
+end
+
 local KIT_NEEDS = "what the word's run says: most want the Shoulder Cam on, out of a fight, on foot (its box says)"
 local kitDef = ns.TestKit and ns.TestKit.Define({
 	name = "shoulder",
@@ -8245,6 +8566,12 @@ local kitDef = ns.TestKit and ns.TestKit.Define({
 			say = "Click your frame when the box says.", run = function(r) KitMode(r, "selfwhere") end },
 		{ key = "selfframe", title = "the stand-in target frame of you",
 			say = "Select yourself when the box says (a fight at the end).", run = function(r) KitMode(r, "selfframe") end },
+		{ key = "selfbadge", title = "the stand-in's level in its theme badge's middle, also after it's moved",
+			handsOff = true, run = KitSelfBadge },
+		{ key = "badgespot", title = "the stand-in's level badge on the portrait's same spot as the game's target frame",
+			say = "Target your pet or any NPC when the box says.", run = KitBadgeSpot },
+		{ key = "petclick", title = "your pet frame takes the mouse with Keep the shoulder when selecting yourself on",
+			say = "Hover your pet frame when the box says.", run = KitPetClick },
 		{ key = "standin", title = "the game's target frame template showing you",
 			say = "Do what the box says.", run = function(r) KitMode(r, "standin") end },
 		{ key = "selfclicks", title = "clicks on your player frame in CineMode",

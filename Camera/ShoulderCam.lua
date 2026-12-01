@@ -1355,18 +1355,34 @@ gameEsc.Sync = SyncGameEscape -- (its PLAYER_REGEN_ENABLED, above)
 -- 51 to its 1). So ours is toplevel too, brought in front as it's placed, and
 -- again whenever the mouse finds your frame through it (FrameInFront).
 do
-	local fake = CreateFrame("Button", "CinematicShoulderSelfButton", UIParent, "SecureActionButtonTemplate")
-	fake:SetAttribute("*type1", "macro")
-	fake:SetAttribute("*macrotext1", "/cleartarget")
-	fake:SetAttribute("unit", "player")
-	fake:SetAttribute("*type2", "togglemenu") -- (your menu, as your frame's right-click)
-	fake:Hide()
+	-- (In pieces round your pet frame where it overlaps yours: one box over
+	-- the whole of your frame covered the top half of your pet frame, its name
+	-- and health bar, so it couldn't be clicked: "i cant click my pet frame
+	-- with this setting on", user 2026-12-01; the petclick run, 120x25 of its
+	-- 120x49 under ours. The game's pet frame is over yours there. The first
+	-- piece is the one your Target Self keys click; the rest, its copies.)
+	local pieces = {}
+	for i = 1, 4 do
+		local piece = CreateFrame("Button", i == 1 and "CinematicShoulderSelfButton" or ("CinematicShoulderSelfButton" .. i),
+			UIParent, "SecureActionButtonTemplate")
+		piece:SetAttribute("*type1", "macro")
+		piece:SetAttribute("*macrotext1", "/cleartarget")
+		piece:SetAttribute("unit", "player")
+		piece:SetAttribute("*type2", "togglemenu") -- (your menu, as your frame's right-click)
+		piece:Hide()
+		pieces[i] = piece
+	end
+	local fake = pieces[1]
+	local function IsPiece(frame)
+		for _, piece in ipairs(pieces) do if frame == piece then return true end end
+		return false
+	end
 	-- (Your tooltip on hovering it, where the game puts a unit's, as hovering
 	-- your frame shows it: it had none, so with it on your portrait showed no
 	-- tooltip (the mousewords run, 2026-11-24: mouseover you, focus this
 	-- button, no tooltip). Hooked, not the game's UnitFrame_OnEnter (taint);
 	-- only the tooltip, so the secure clicks stay as they were.)
-	fake:HookScript("OnEnter", function(self)
+	local function TipOn(self)
 		ns.Guard(function()
 			local tip = _G.GameTooltip
 			if not tip then return end
@@ -1378,10 +1394,10 @@ do
 			tip:SetUnit("player")
 			tip:Show()
 		end)
-	end)
+	end
 	-- (Kept up to date while it stays, as the game's own unit frames do: the
 	-- tooltip calls its owner's UpdateTooltip now and then. Only while it's ours.)
-	fake.UpdateTooltip = function(self)
+	local function TipUpdate(self)
 		ns.Guard(function()
 			local tip = _G.GameTooltip
 			if tip and tip:GetOwner() == self then tip:SetUnit("player") end
@@ -1391,23 +1407,33 @@ do
 		local tip = _G.GameTooltip
 		if tip and tip:GetOwner() == self then tip:Hide() end
 	end
-	fake:HookScript("OnLeave", TipAway)
-	fake:HookScript("OnHide", TipAway) -- (put away under the mouse: its tooltip with it)
+	for _, piece in ipairs(pieces) do
+		piece:HookScript("OnEnter", TipOn)
+		piece.UpdateTooltip = TipUpdate
+		piece:HookScript("OnLeave", TipAway)
+		piece:HookScript("OnHide", TipAway) -- (put away under the mouse: its tooltip with it)
+	end
 	-- (ns.shoulderSelfHoldFront: /cine debug shoulder selffront holds this
 	-- off, to show your frame in front first.)
 	local function Front()
 		if ns.shoulderSelfHoldFront then return false end
-		if not fake:IsToplevel() then fake:SetToplevel(true) end
-		fake:Raise()
+		for _, piece in ipairs(pieces) do
+			if piece:IsShown() then
+				if not piece:IsToplevel() then piece:SetToplevel(true) end
+				piece:Raise()
+			end
+		end
 		return true
 	end
 	-- Whether the mouse is on your frame (or a part of it) and not on ours:
-	-- yours in front of ours.
+	-- yours in front of ours. (Not your pet frame, the player frame's child:
+	-- the mouse there brought ours in front of it again.)
 	local function FrameInFront()
 		local focus = ns.MouseFocus and ns.MouseFocus()
 		local frame = _G.PlayerFrame
-		if not (focus and frame) or focus == fake then return false end
+		if not (focus and frame) or IsPiece(focus) then return false end
 		for _ = 1, 6 do
+			if focus == _G.PetFrame then return false end
 			if focus == frame then return true end
 			focus = focus.GetParent and focus:GetParent()
 			if not focus then return false end
@@ -1456,26 +1482,62 @@ do
 				frame:GetFrameStrata(), frame:GetFrameLevel())
 		end
 		local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-		return ("%.1f %.1f %.1f %.1f %s %d"):format(frame:GetLeft() * scale, frame:GetBottom() * scale,
+		local key = ("%.1f %.1f %.1f %.1f %s %d"):format(frame:GetLeft() * scale, frame:GetBottom() * scale,
 			frame:GetWidth() * scale, frame:GetHeight() * scale, frame:GetFrameStrata(), frame:GetFrameLevel())
+		-- (Your pet frame shown: where it takes clicks, its hit box, left out.)
+		local pet = _G.PetFrame
+		if pet and ns.Flag(pet:IsVisible()) and pet:GetLeft() then
+			local k = pet:GetEffectiveScale() / UIParent:GetEffectiveScale()
+			local l, r, t, b = 0, 0, 0, 0
+			if pet.GetHitRectInsets then l, r, t, b = pet:GetHitRectInsets() end
+			for _, v in ipairs({ l, r, t, b }) do
+				if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then l, r, t, b = 0, 0, 0, 0 break end
+			end
+			key = key .. (" pet %.1f %.1f %.1f %.1f"):format((pet:GetLeft() + l) * k, (pet:GetBottom() + b) * k,
+				(pet:GetRight() - r) * k, (pet:GetTop() - t) * k)
+		end
+		return key
+	end
+	-- Your frame's box less your pet frame's: up to 4 boxes round it (left,
+	-- bottom, right, top in UIParent's units), the whole box with no overlap.
+	local function Boxes(rect)
+		local left, bottom, width, height = rect:match("^(%S+) (%S+) (%S+) (%S+)")
+		left, bottom, width, height = tonumber(left), tonumber(bottom), tonumber(width), tonumber(height)
+		local right, top = left + width, bottom + height
+		local pl, pb, pr, pt = rect:match(" pet (%S+) (%S+) (%S+) (%S+)")
+		pl, pb, pr, pt = tonumber(pl), tonumber(pb), tonumber(pr), tonumber(pt)
+		if not pl then return { { left, bottom, right, top } } end
+		pl, pr = math.max(pl, left), math.min(pr, right)
+		pb, pt = math.max(pb, bottom), math.min(pt, top)
+		if pl >= pr or pb >= pt then return { { left, bottom, right, top } } end
+		local boxes = {}
+		local function Add(l, b, r, t) if r - l >= 1 and t - b >= 1 then boxes[#boxes + 1] = { l, b, r, t } end end
+		Add(left, pt, right, top) -- (above it)
+		Add(left, bottom, right, pb) -- (under it)
+		Add(left, pb, pl, pt) -- (beside it)
+		Add(pr, pb, right, pt)
+		return boxes
 	end
 	local function Place(rect)
-		if rect == "" then
-			fake:Hide()
-			ns.hoverStandIn[fake] = nil
-			return
-		end
+		local boxes = rect ~= "" and Boxes(rect) or {}
 		local frame = _G.PlayerFrame
-		local left, bottom, width, height = rect:match("^(%S+) (%S+) (%S+) (%S+)")
-		fake:ClearAllPoints()
-		fake:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", tonumber(left), tonumber(bottom))
-		fake:SetSize(tonumber(width), tonumber(height))
-		fake:SetFrameStrata(frame:GetFrameStrata())
-		fake:SetFrameLevel(frame:GetFrameLevel() + 50)
-		fake:SetToplevel(not ns.shoulderSelfHoldFront)
-		fake:Show()
-		Front()
-		ns.hoverStandIn[fake] = frame
+		for i, piece in ipairs(pieces) do
+			local box = boxes[i]
+			if box then
+				piece:ClearAllPoints()
+				piece:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", box[1], box[2])
+				piece:SetSize(box[3] - box[1], box[4] - box[2])
+				piece:SetFrameStrata(frame:GetFrameStrata())
+				piece:SetFrameLevel(frame:GetFrameLevel() + 50)
+				piece:SetToplevel(not ns.shoulderSelfHoldFront)
+				piece:Show()
+				ns.hoverStandIn[piece] = frame
+			else
+				piece:Hide()
+				ns.hoverStandIn[piece] = nil
+			end
+		end
+		if #boxes > 0 then Front() end
 	end
 	local function Sync()
 		if InCombatLockdown() then return end
@@ -1647,6 +1709,17 @@ do
 			or (not ns.isRetail and ns.UNIT_FRAME_RECIPES and Placed(ns.UNIT_FRAME_RECIPES.TARGET.level)
 				and ns.UNIT_FRAME_RECIPES.TARGET.level)
 		if not level then return end
+		-- (With a ring, on its middle as the game's: CENTER on its circle, 0.5
+		-- down (Camelot TargetFrame.lua). By the box's right side it sat 0.9 to
+		-- the right of the ring's middle, the game's dead on: "the level for my
+		-- frame is a bit askew", badgespot run 2026-12-01.)
+		if stand.circle then
+			stand.level:ClearAllPoints()
+			stand.level:SetSize(0, 0)
+			stand.level:SetPoint("CENTER", stand.circle, "CENTER", 0, -0.5)
+			stand.level:SetJustifyH("CENTER")
+			return
+		end
 		local justify = level.justify or "RIGHT"
 		local x = justify == "RIGHT" and level.x + level.w or justify == "CENTER" and level.x + level.w / 2 or level.x
 		stand.level:ClearAllPoints()
@@ -2070,7 +2143,7 @@ do
 			ns.Guard(StandUp)
 		end
 	end
-	fake:HookScript("OnClick", SelectedYourself)
+	for _, piece in ipairs(pieces) do piece:HookScript("OnClick", SelectedYourself) end
 	stand.SelectedYourself = SelectedYourself
 	-- Your target frame's fade (Frames.lua's entry for it): while the stand-in
 	-- is up the show rules count you as your own target (ns.ShoulderSelfTargetUp),
@@ -2542,7 +2615,7 @@ do
 			owner:Show()
 		end
 	]]
-	menu:WrapScript(fake, "OnClick", MENU_ON_SELECT)
+	for _, piece in ipairs(pieces) do menu:WrapScript(piece, "OnClick", MENU_ON_SELECT) end
 	local function SyncMenu()
 		if InCombatLockdown() then return end
 		local on = state.want and Build() ~= nil
@@ -2657,7 +2730,9 @@ do
 			return ns.Guard(SelfTargeted)
 		elseif event == "PLAYER_LOGIN" then
 			-- (On key down or up as the game's action buttons are, not both: it'd go twice.)
-			fake:RegisterForClicks(GetCVarBool("ActionButtonUseKeyDown") and "AnyDown" or "AnyUp")
+			for _, piece in ipairs(pieces) do
+				piece:RegisterForClicks(GetCVarBool("ActionButtonUseKeyDown") and "AnyDown" or "AnyUp")
+			end
 			-- (The stand-in's menu button as our button: on mouse up only, its
 			-- right-click opened no menu, the first selfwhere run 2026-11-20.)
 			menu:RegisterForClicks(GetCVarBool("ActionButtonUseKeyDown") and "AnyDown" or "AnyUp")
@@ -2688,7 +2763,7 @@ do
 	-- (The run and test commands: what it's doing now.)
 	function ns.ShoulderFakeSelfState()
 		return { want = state.want, why = state.why, keys = state.keys, covered = state.rect ~= "", rect = state.rect,
-			passThrough = passThrough, button = fake }
+			passThrough = passThrough, button = fake, pieces = pieces }
 	end
 end
 

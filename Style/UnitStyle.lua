@@ -2127,6 +2127,48 @@ local function ShrinkBadge(frame, state, on, portrait, shape)
 		end
 		state.small, state.badgeShape = nil, nil
 	end
+	-- (Put in its place again by its own frame since: shrunk and placed again,
+	-- what it was now kept to put back. Shoulder Cam's stand-in of you puts its
+	-- ring and level back on the game's spots as it reads the game's frame
+	-- again, so the level sat off the ring's middle, user 2026-12-01.)
+	if on and state.small and state.badgeShape == shape then
+		for region, was in pairs(state.small) do
+			local points = ns.NumPoints(region)
+			if type(points) ~= "number" or not Readable(points) then points = 1 end
+			local moved = points ~= 1
+			if not moved then
+				local point, rel = region:GetPoint(1)
+				moved = Readable(point) and (point ~= "CENTER" or rel ~= portrait) or false
+			end
+			local wide, tall, file, size, flags
+			if was.file then
+				file, size, flags = region:GetFont()
+				if Readable(size) and size and math.abs(size - was.size * BADGE_TEXT) > 0.1 then moved = true end
+			else
+				wide, tall = region:GetSize()
+				if Readable(wide) and Readable(tall) and math.abs(wide - was.wide * BADGE_SIZE) > 0.1 then moved = true end
+			end
+			if moved then
+				local spots = {}
+				local count = ns.NumPoints(region)
+				if type(count) == "number" and Readable(count) then
+					for i = 1, count do spots[i] = { region:GetPoint(i) } end
+				end
+				if #spots > 0 then was.spots = spots end
+				if was.file then
+					if file and Readable(size) and size and math.abs(size - was.size * BADGE_TEXT) > 0.1 then
+						was.file, was.size, was.flags = file, size, flags
+						region:SetFont(file, size * BADGE_TEXT, flags or "")
+					end
+				elseif Readable(wide) and Readable(tall) and math.abs(wide - was.wide * BADGE_SIZE) > 0.1 then
+					was.wide, was.tall = wide, tall
+					region:SetSize(wide * BADGE_SIZE, tall * BADGE_SIZE)
+				end
+				state.badgeShape = nil
+			end
+		end
+		if not state.badgeShape then ns.LogDetail("style", "level badge: put in its place again (its frame had moved it)") end
+	end
 	-- (On the shape's own spot: the portrait's far bottom corner, mirrored with it.)
 	if on and state.small and state.badgeShape ~= shape then
 		local wide = portrait:GetWidth()
