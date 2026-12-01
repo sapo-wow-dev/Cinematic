@@ -40,11 +40,32 @@ local function Install()
 		end
 	end
 	debugstack = function() return "Interface/AddOns/CinematicDev/Effects.lua:1: in function 'GiveBackOwnCVars'" end
+	UnitName = function() return CHAR_NAME end
+	GetRealmName = function() return "Realm" end
+	-- (Saved per character as before 2026-12-01: a Druid's own 0, kept with
+	-- its value of ours; the login moves it to the account.)
+	CinematicCharDB = { cvarsBefore = { nameplateShowEnemyMinions = "0", UnitNameNPC = "1" },
+		cvarsOurs = { nameplateShowEnemyMinions = "1" } }
+	cvars.nameplateShowEnemyMinions, cvars.UnitNameNPC = "1", "1"
+	-- (A player past the profile pick, Nameplates page on: their rows' values wanted.)
+	CinematicDB = { enabled = true, profileChosen = true, handlePlates = true }
 	-- luacheck: pop
 end
+CHAR_NAME = "Druid" -- luacheck: ignore 111
 
 local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", Install)
 ns.db.cvarsLeftAlone = ns.db.cvarsLeftAlone or {}
+
+-- 3: the player's own is the account's (the game keeps these per account).
+-- 3a the login moved the Druid's old per-character one over (only where it
+-- has a value of ours), and counted the Druid.
+local druid = ns.chardb
+Check("3a the Druid's own moved to the account", ns.db.cvarsBefore.nameplateShowEnemyMinions == "0"
+	and druid.cvarsBefore == nil, tostring(ns.db.cvarsBefore.nameplateShowEnemyMinions))
+Check("3a one with no value of ours left behind", ns.db.cvarsBefore.UnitNameNPC == nil,
+	tostring(ns.db.cvarsBefore.UnitNameNPC))
+local minionChars = ns.db.cvarsOursChars and ns.db.cvarsOursChars.nameplateShowEnemyMinions
+Check("3a the Druid counted", minionChars ~= nil and minionChars["Druid-Realm"] == true)
 
 -- 1: the kit's check, no hold of ours on it (the stand-in alone), then under a
 -- real hold (as CineMode's "All plates on").
@@ -69,7 +90,7 @@ Check("1b let go: yours back", cvars[CVAR] == "0" and ns.db.savedCVars[CVAR] == 
 -- yours (the before) is what letting go puts back.
 cvars[CVAR] = "1"
 local keep = ns.chardb or ns.db
-keep.cvarsBefore, keep.cvarsOurs = { [CVAR] = "0" }, { [CVAR] = "1" }
+ns.db.cvarsBefore, keep.cvarsOurs = { [CVAR] = "0" }, { [CVAR] = "1" }
 ns.ApplyCVarSet(hold, true) -- (yours saved: 1, the rows' value)
 local logWas = #(ns.db.log or {})
 ns.GiveBackOwnCVars()
@@ -84,6 +105,44 @@ Check("2 yours (the before) in the hold's saved value", ns.db.savedCVars[CVAR] =
 Check("2 the rows' value still kept for the next login", keep.cvarsOurs[CVAR] == "1", tostring(keep.cvarsOurs[CVAR]))
 ns.ApplyCVarSet(hold, false)
 Check("2 let go: the before back", cvars[CVAR] == "0" and ns.db.savedCVars[CVAR] == nil, cvars[CVAR])
+
+-- 3: the player's own is the account's (the game keeps these per account).
+-- (3a, right after the load: above.)
+-- 3b a Mage's rows write enemy plates on: the account's own taken once, and
+-- the Mage's value of ours its own.
+ns.db.cvarsBefore[CVAR], druid.cvarsOurs[CVAR] = nil, nil
+if ns.db.cvarsOursChars then ns.db.cvarsOursChars[CVAR] = nil end
+cvars[CVAR] = "1" -- (yours: on)
+CHAR_NAME = "Mage" -- luacheck: ignore 111
+ns.chardb = {}
+local mage = ns.chardb
+ns.EnablePlateRow("Enemies")
+Check("3b the Mage's row: yours (1) kept for the account", ns.db.cvarsBefore[CVAR] == "1"
+	and mage.cvarsBefore == nil and mage.cvarsOurs[CVAR] == "1", tostring(ns.db.cvarsBefore[CVAR]))
+-- 3c the Druid's rows write it too, then the Druid unticks it (off, as yours
+-- would be had it been the Druid's): the account's own stays the Mage's 1,
+-- not the value the Druid found.
+CHAR_NAME = "Druid" -- luacheck: ignore 111
+ns.chardb = druid
+cvars[CVAR] = "0" -- (as if a fade or another row had it off right then)
+ns.EnablePlateRow("Enemies")
+Check("3c the Druid's row: the account's own still 1", ns.db.cvarsBefore[CVAR] == "1",
+	tostring(ns.db.cvarsBefore[CVAR]))
+-- 3d the Druid logs out: yours (1) back, not a 0 of its own.
+ns.GiveBackOwnCVars()
+Check("3d the Druid's logout gives back the account's own", cvars[CVAR] == "1", cvars[CVAR])
+-- 3e dropped by the Druid: kept for the Mage; dropped by the Mage too: forgotten.
+ns.NoteOwnCVar(CVAR, nil)
+Check("3e the Druid's dropped: still the Mage's", ns.db.cvarsBefore[CVAR] == "1")
+CHAR_NAME = "Mage" -- luacheck: ignore 111
+ns.chardb = mage
+ns.NoteOwnCVar(CVAR, nil)
+Check("3e the Mage's dropped: forgotten", ns.db.cvarsBefore[CVAR] == nil)
+-- 3f yours set on the Game Settings page is the one given back after.
+ns.EnablePlateRow("Enemies")
+ns.SetYourCVar(CVAR, "0")
+ns.GiveBackOwnCVars()
+Check("3f yours from the Game Settings page stays yours through the logout", cvars[CVAR] == "0", cvars[CVAR])
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

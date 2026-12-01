@@ -85,22 +85,23 @@ local function PlateStep(r)
 	end
 	if not cvar then return r:Fail("1 plate: no plate setting to try on this client") end
 	local keep = ns.chardb or ns.db
-	local was, wasBefore, wasHeld = GetCVar(cvar), keep.cvarsBefore, ns.IsCVarHeld(cvar)
+	local was, wasBefore, wasHeld = GetCVar(cvar), ns.db.cvarsBefore, ns.IsCVarHeld(cvar)
+	local wasOurs, wasChars = keep.cvarsOurs, ns.db.cvarsOursChars
 	local n = 0
 	for _ in pairs(wasBefore or {}) do n = n + 1 end
 	r:Log(("%s is %s, held %s, cvarsBefore had %d"):format(cvar, tostring(was), tostring(wasHeld), n))
-	keep.cvarsBefore = nil
+	ns.db.cvarsBefore = nil
 	SetCVar(cvar, "0")
 	ns.EnablePlateRow(kind)
-	local on, saved = GetCVar(cvar), keep.cvarsBefore and keep.cvarsBefore[cvar]
+	local on, saved = GetCVar(cvar), ns.db.cvarsBefore and ns.db.cvarsBefore[cvar]
 	r:Verdict(on == "1" or wasHeld, ("1a row writes it on: %s now %s (held %s)"):format(cvar, tostring(on), tostring(wasHeld)))
 	r:Verdict(saved == "0", ("1b yours kept first: cvarsBefore %s = %s"):format(cvar, tostring(saved)))
 	ns.PutBackOwnCVars()
 	local back = GetCVar(cvar)
-	r:Verdict(back == "0" and keep.cvarsBefore == nil,
-		("1c reset puts yours back: %s now %s, cvarsBefore %s"):format(cvar, tostring(back), tostring(keep.cvarsBefore)))
+	r:Verdict(back == "0" and ns.db.cvarsBefore == nil,
+		("1c reset puts yours back: %s now %s, cvarsBefore %s"):format(cvar, tostring(back), tostring(ns.db.cvarsBefore)))
 	SetCVar(cvar, was)
-	keep.cvarsBefore = wasBefore
+	ns.db.cvarsBefore, keep.cvarsOurs, ns.db.cvarsOursChars = wasBefore, wasOurs, wasChars
 	r:Log(("%s back to %s"):format(cvar, tostring(GetCVar(cvar))))
 end
 
@@ -156,15 +157,15 @@ local function LogoutStart(r)
 	local keep = ns.chardb or ns.db
 	local was = GetCVar(CVAR)
 	if was == nil then return r:Fail("L1 now: " .. CVAR .. " not on this client") end
-	CinematicDB.resetTest = { stage = "L2", was = was, before = keep.cvarsBefore and keep.cvarsBefore[CVAR],
+	CinematicDB.resetTest = { stage = "L2", was = was, before = ns.db.cvarsBefore and ns.db.cvarsBefore[CVAR],
 		ours = keep.cvarsOurs and keep.cvarsOurs[CVAR] }
 	r:Keep("logout", true)
-	if keep.cvarsBefore then keep.cvarsBefore[CVAR] = nil end
+	if ns.db.cvarsBefore then ns.db.cvarsBefore[CVAR] = nil end
 	if keep.cvarsOurs then keep.cvarsOurs[CVAR] = nil end
 	SetCVar(CVAR, "0")
 	ns.EnablePlateRow(KIND)
 	local held = ns.IsCVarHeld(CVAR)
-	local before, ours = keep.cvarsBefore or {}, keep.cvarsOurs or {}
+	local before, ours = ns.db.cvarsBefore or {}, keep.cvarsOurs or {}
 	r:Verdict((GetCVar(CVAR) == "1" or held) and before[CVAR] == "0" and ours[CVAR] == "1",
 		("L1 row writes on, off kept as yours: %s now %s (held %s, saved %s), before %s, ours %s; enabled %s, plates page %s")
 		:format(CVAR, tostring(GetCVar(CVAR)), tostring(held), tostring(ns.db.savedCVars[CVAR]),
@@ -178,14 +179,15 @@ local function LogoutLoaded()
 	local now = GetCVar(CVAR)
 	CinematicDB.resetTest.loaded = { ok = now == "0" and char.cvarsOurs and char.cvarsOurs[CVAR] == "1" or false,
 		detail = ("%s at load %s, ours noted %s, before %s"):format(CVAR, tostring(now),
-		tostring(char.cvarsOurs and char.cvarsOurs[CVAR]), tostring(char.cvarsBefore and char.cvarsBefore[CVAR])) }
+		tostring(char.cvarsOurs and char.cvarsOurs[CVAR]),
+		tostring(CinematicDB.cvarsBefore and CinematicDB.cvarsBefore[CVAR])) }
 	CinematicDB.resetTest.stage = "L3"
 end
 
 -- Your plate setting and the noted values as they were before step 5.
 local function LogoutPutBack(saved)
 	local keep = ns.chardb or ns.db
-	if keep.cvarsBefore then keep.cvarsBefore[CVAR] = saved.before end
+	if ns.db.cvarsBefore then ns.db.cvarsBefore[CVAR] = saved.before end
 	if keep.cvarsOurs then keep.cvarsOurs[CVAR] = saved.ours end
 	if ns.IsCVarHeld(CVAR) then ns.db.savedCVars[CVAR] = saved.was else SetCVar(CVAR, saved.was) end
 end

@@ -3632,6 +3632,12 @@ function ns.SetYourCVar(cvar, value)
 		return false
 	end
 	value = tostring(value)
+	-- (Yours from before the Nameplates rows wrote theirs, given back at
+	-- logout (Effects.lua's ns.GiveBackOwnCVars), is this one now: else the
+	-- next logout gave the old one back over it.)
+	if ns.db.cvarsBefore and ns.db.cvarsBefore[cvar] ~= nil then
+		ns.db.cvarsBefore[cvar] = value
+	end
 	local leftAlone = ns.db.cvarsLeftAlone and ns.db.cvarsLeftAlone[cvar]
 	if not leftAlone and ns.CVarHolder(cvar) and (heldCVars[cvar:lower()] or ns.db.savedCVars[cvar] ~= nil) then
 		ns.db.savedCVars[cvar] = value

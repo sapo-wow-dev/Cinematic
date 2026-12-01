@@ -197,26 +197,57 @@ end
 
 -- Sets a game setting for the rows: straight away, or, while cinematic mode
 -- has it put away, in the value it comes back to. The player's own value
--- from before the first such write is kept (cvarsBefore, per character as
--- the game keeps these) and ours too (cvarsOurs): logging out puts theirs
+-- from before the first such write is kept for the account (db.cvarsBefore),
+-- ours per character (chardb.cvarsOurs: each character's rows), and which
+-- characters have ours of each (db.cvarsOursChars): logging out puts theirs
 -- back and logging in ours again (ns.GiveBackOwnCVars), and a reset puts
 -- theirs back for good (ns.PutBackOwnCVars). Till 2026-11-17 they stayed
 -- written for good, and removing the addon left plates and names as the rows
--- had set them (a player's report).
+-- had set them (a player's report). The player's own was per character too
+-- till 2026-12-01, but the game keeps these per account (every one the rows
+-- write is in the account's config-cache.wtf on Forever, retail and Classic
+-- Era; only nameplateShowSelf is a character's, and no row writes it): a
+-- Druid's logout gave its own 0 back to the whole account, and enemy plates
+-- went off on every other character.
+function ns.OwnCVarsBefore()
+	ns.db.cvarsBefore = ns.db.cvarsBefore or {}
+	return ns.db.cvarsBefore
+end
+function ns.OwnCVarsChar()
+	return ("%s-%s"):format(tostring(UnitName("player") or "?"), tostring(_G.GetRealmName and _G.GetRealmName() or "?"))
+end
+-- This character's value of ours for a setting, set (value) or dropped (nil).
+-- The player's own is forgotten once no character has one of ours, or at
+-- once with forget (the player changed it: theirs now, for every character).
+function ns.NoteOwnCVar(cvar, value, forget)
+	local keep = ns.chardb or ns.db
+	if value ~= nil then
+		keep.cvarsOurs = keep.cvarsOurs or {}
+		keep.cvarsOurs[cvar] = value
+	elseif keep.cvarsOurs then
+		keep.cvarsOurs[cvar] = nil
+	end
+	ns.db.cvarsOursChars = ns.db.cvarsOursChars or {}
+	local chars = ns.db.cvarsOursChars[cvar] or {}
+	chars[ns.OwnCVarsChar()] = value ~= nil or nil
+	ns.db.cvarsOursChars[cvar] = next(chars) and chars or nil
+	if (forget or not next(chars)) and ns.db.cvarsBefore then
+		ns.db.cvarsBefore[cvar] = nil
+	end
+end
+
 local function SetOwnValue(cvar, value)
 	if GetCVar(cvar) == nil then
 		return
 	end
-	local keep = ns.chardb or ns.db
-	if keep then
-		keep.cvarsBefore = keep.cvarsBefore or {}
-		if keep.cvarsBefore[cvar] == nil then
+	if ns.db then
+		local before = ns.OwnCVarsBefore()
+		if before[cvar] == nil then
 			local yours = ns.db.savedCVars and ns.db.savedCVars[cvar]
 			if yours == nil then yours = GetCVar(cvar) end
-			keep.cvarsBefore[cvar] = yours
+			before[cvar] = yours
 		end
-		keep.cvarsOurs = keep.cvarsOurs or {}
-		keep.cvarsOurs[cvar] = value
+		ns.NoteOwnCVar(cvar, value)
 	end
 	if ns.IsCVarHeld(cvar) then
 		ns.db.savedCVars[cvar] = value
@@ -246,6 +277,7 @@ function ns.PutBackOwnCVars()
 		end
 		if keep then keep.cvarsBefore, keep.cvarsOurs = nil, nil end
 	end
+	if ns.db then ns.db.cvarsOursChars = nil end
 end
 
 -- Logging out (Core.lua, after the held settings are let go): each setting
@@ -257,7 +289,7 @@ end
 function ns.GiveBackOwnCVars()
 	if InCombatLockdown() then return end
 	local keep = ns.chardb or ns.db
-	local before, ours = keep and keep.cvarsBefore, keep and keep.cvarsOurs
+	local before, ours = ns.db and ns.db.cvarsBefore, keep and keep.cvarsOurs
 	if not (before and ours) then return end
 	for cvar, value in pairs(ours) do
 		-- (Held by a set of ours now, "All plates on" in CineMode say: ours is
@@ -271,10 +303,10 @@ function ns.GiveBackOwnCVars()
 		local held = ns.CVarHolder(cvar) and ns.db.savedCVars and ns.db.savedCVars[cvar] ~= nil
 		local now = held and ns.db.savedCVars[cvar] or GetCVar(cvar)
 		if GetCVar(cvar) == nil or before[cvar] == nil then
-			ours[cvar] = nil
+			ns.NoteOwnCVar(cvar, nil)
 		elseif now ~= value then
 			ns.Log("cvar", ("%s is %s, not ours (%s): yours now, left"):format(cvar, tostring(now), tostring(value)))
-			ours[cvar], before[cvar] = nil, nil
+			ns.NoteOwnCVar(cvar, nil, true)
 		elseif now ~= before[cvar] then
 			if held then
 				ns.db.savedCVars[cvar] = before[cvar]
@@ -298,19 +330,34 @@ do
 			return
 		end
 		local keep = ns.chardb or ns.db
-		local ours = keep and keep.cvarsOurs
+		if not (keep and ns.db) then return end
+		-- (The player's own from when it was kept per character: the account's
+		-- now, the first character's to log in after 2026-12-01 kept where the
+		-- account has none; and this character's settings of ours counted.)
+		if keep ~= ns.db and keep.cvarsBefore then
+			local before = ns.OwnCVarsBefore()
+			for cvar, value in pairs(keep.cvarsBefore) do
+				if before[cvar] == nil and keep.cvarsOurs and keep.cvarsOurs[cvar] ~= nil then
+					before[cvar] = value
+				end
+			end
+			keep.cvarsBefore = nil
+		end
+		local ours = keep.cvarsOurs
 		if not ours then return end
+		for cvar, value in pairs(ours) do ns.NoteOwnCVar(cvar, value) end
 		local wanted = ns.db.enabled and (ns.db.handlePlates or ns.db.handleNames ~= false)
 			and (not ns.ProfileChosen or ns.ProfileChosen())
 		if not wanted then
-			keep.cvarsBefore, keep.cvarsOurs = nil, nil
+			for cvar in pairs(ours) do ns.NoteOwnCVar(cvar, nil) end
+			keep.cvarsOurs = nil
 			return
 		end
-		local before = keep.cvarsBefore or {}
+		local before = ns.OwnCVarsBefore()
 		for cvar, value in pairs(ours) do
 			-- (Changed while we weren't loaded: the player's, left and forgotten.)
 			if before[cvar] ~= nil and GetCVar(cvar) ~= before[cvar] and GetCVar(cvar) ~= value then
-				ours[cvar], before[cvar] = nil, nil
+				ns.NoteOwnCVar(cvar, nil, true)
 			else
 				SetOwnValue(cvar, value)
 			end

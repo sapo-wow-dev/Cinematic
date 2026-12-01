@@ -87,7 +87,7 @@ end
 -- as yours: an unticked Friendly NPCs row turns them off).
 local function SetupLines(r)
 	local keep = ns.chardb or ns.db
-	local before, ours = keep.cvarsBefore or {}, keep.cvarsOurs or {}
+	local before, ours = ns.db.cvarsBefore or {}, keep.cvarsOurs or {}
 	for _, cvar in ipairs(CVARS) do
 		local holder = ns.CVarHolder and ns.CVarHolder(cvar)
 		r:Log(("%s now %s; held by %s; yours before Cinematic %s, Cinematic's %s; saved %s"):format(cvar,

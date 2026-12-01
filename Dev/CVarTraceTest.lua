@@ -40,8 +40,10 @@
 --     off, on every character). Hands off, no CineMode needed: a stand-in
 --     hold on nameplateShowEnemies at its value, a stand-in row value of
 --     yours, ns.GiveBackOwnCVars, then: still held, unchanged, yours in the
---     hold's saved value, the row's value kept (PASS / FAIL). All put back
---     in the same frame. Also Dev/Prerelease.lua's smoke check.
+--     hold's saved value, the row's value kept; and yours is the account's
+--     (db.cvarsBefore): kept while a stand-in other character still has a
+--     value of ours, forgotten after (PASS / FAIL). All put back in the same
+--     frame. Also Dev/Prerelease.lua's smoke check.
 -- Your own values and CineMode put back at the end (or at the next login if
 -- the run was cut off: the kit's putBack).
 local _, ns = ...
@@ -246,7 +248,7 @@ local function Finish()
 		local holder = ns.CVarHolder and ns.CVarHolder(cvar)
 		local keep = ns.chardb or ns.db or {}
 		local saved = ns.db and ns.db.savedCVars and ns.db.savedCVars[cvar]
-		local before = keep.cvarsBefore and keep.cvarsBefore[cvar]
+		local before = ns.db and ns.db.cvarsBefore and ns.db.cvarsBefore[cvar]
 		local ours = keep.cvarsOurs and keep.cvarsOurs[cvar]
 		if holder or saved ~= nil or before ~= nil or ours ~= nil then
 			Say(("  %s: held by %s; saved %s; yours before Cinematic %s, Cinematic's %s"):format(cvar,
@@ -510,16 +512,28 @@ function ns.CVarTraceGiveBackCheck()
 		return nil, ("a value of yours left over unheld (%s): put back at the next login"):format(
 			tostring(ns.db.savedCVars[cvar]))
 	end
-	local beforeWas, oursWas = keep.cvarsBefore, keep.cvarsOurs
+	local beforeWas, oursWas, charsWas = ns.db.cvarsBefore, keep.cvarsOurs, ns.db.cvarsOursChars
 	local set = { playerWins = true, values = { [cvar] = value } }
 	ns.CVarSet("Give-back check (test)", "Dev/CVarTraceTest.lua step 4, let go at once", set)
 	ns.ApplyCVarSet(set, true)
 	local yours = ns.db.savedCVars[cvar]
 	local stand = yours == "1" and "0" or "1" -- (yours before the rows wrote: the other value)
-	keep.cvarsBefore, keep.cvarsOurs = { [cvar] = stand }, { [cvar] = yours }
+	local me = ns.OwnCVarsChar()
+	ns.db.cvarsBefore, keep.cvarsOurs = { [cvar] = stand }, { [cvar] = yours }
+	ns.db.cvarsOursChars = { [cvar] = { [me] = true, ["Stand-in-Other"] = true } }
 	local ok, err = pcall(ns.GiveBackOwnCVars)
 	local held, now, saved, oursLeft = ns.IsCVarHeld(cvar), GetCVar(cvar), ns.db.savedCVars[cvar], keep.cvarsOurs[cvar]
-	keep.cvarsBefore, keep.cvarsOurs = beforeWas, oursWas
+	-- (The player's own is the account's: dropping this character's value of
+	-- ours keeps it while another character has one, forgets it after.)
+	local ok2, keptWithOther, leftAfter = pcall(function()
+		ns.NoteOwnCVar(cvar, nil)
+		local kept = ns.db.cvarsBefore[cvar]
+		local chars = ns.db.cvarsOursChars and ns.db.cvarsOursChars[cvar]
+		if chars then chars["Stand-in-Other"] = nil end
+		ns.NoteOwnCVar(cvar, nil)
+		return kept, ns.db.cvarsBefore[cvar]
+	end)
+	ns.db.cvarsBefore, keep.cvarsOurs, ns.db.cvarsOursChars = beforeWas, oursWas, charsWas
 	ns.db.savedCVars[cvar] = yours -- (what letting go puts back, or what a real hold keeps)
 	ns.ApplyCVarSet(set, false)
 	for i = #ns.cvarSets, 1, -1 do
@@ -530,7 +544,10 @@ function ns.CVarTraceGiveBackCheck()
 		.. " value %s, saved %s, row value %s%s | put back: %s"):format(cvar, tostring(value),
 		realHolder and tostring(realHolder.label) or "none", tostring(yours), stand, tostring(held), tostring(now),
 		tostring(saved), tostring(oursLeft), ok and "" or (", errored: " .. tostring(err)), tostring(after))
+		.. (" | the account's own: kept while another character has a value of ours %s, forgotten after %s%s"):format(
+		tostring(keptWithOther), tostring(leftAfter == nil), ok2 and "" or (", errored: " .. tostring(keptWithOther)))
 	local good = ok and held and now == value and saved == stand and oursLeft == yours and after == value
+		and ok2 and keptWithOther == stand and leftAfter == nil
 	return good and true or false, detail
 end
 
