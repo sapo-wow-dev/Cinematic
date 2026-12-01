@@ -615,7 +615,10 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
     check = { pattern = [[:IsForbidden\(\)]], allow = { "Checks.lua", "Dev/", "Tools/", "Libs/" } },
     fix = "2026-11-22: ns.Reachable (Checks.lua: not forbidden, a secret answer counts as forbidden, and in a fight CanBeAccessedInContext() asked once per frame, kept till the fight ends; a GetParent probe where a client has no such check) in place of every IsForbidden() guard, 144 in 48 files (issue #7). Earlier: d88eb23 for IsShown/GetText in Frames.lua",
     engine = { "forever.frame.not-forbidden-still-refuses" },
-    seen = { "2026-11-11", "2026-11-22" },
+    -- (2026-12-01, out of a fight: Support/DaylightUI.lua's new scan of UIParent's children called GetName with
+    -- no guard at all, so the IsForbidden check above never saw it; fixed with ns.Reachable first. 8 other
+    -- UIParent:GetChildren() walks have no ns.Reachable in their first lines: to review.)
+    seen = { "2026-11-11", "2026-11-22", "2026-12-01" },
     example = [[Interface/AddOns/Cinematic/FadeDetached.lua:155: calling '?' on bad self (Attempt to access forbidden object from code tainted by an AddOn - Usage: local parent = self:GetParent())
 [C]: in function '?'
 [Cinematic/FadeDetached.lua]:155: in function <Cinematic/FadeDetached.lua:154>]],

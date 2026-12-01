@@ -193,9 +193,13 @@ local function ProbesFor(r, i)
 		-- the last login starts with its rows off, as the Default row's
 		-- Always says (ns.DefaultNewAddons), so nothing of it was faded and
 		-- the rows couldn't be tested: SpellActivationOverlay, run q5666.)
+		-- (Its parts' rows too: a suite's rows name the part, DaylightUI_Procs
+		-- for DaylightUI's proc alerts, left off in run q558e, 2026-12-01.)
 		local turned = 0
 		for _, known in ipairs(ns.ADDON_FRAMES) do
-			if known.addon == target and ns.IsAddonFramesOn and not ns.IsAddonFramesOn(known.key) then
+			local ours = known.addon == target or known.suite == target
+				or (type(known.addon) == "string" and known.addon:sub(1, #target + 1) == target .. "_")
+			if ours and ns.IsAddonFramesOn and not ns.IsAddonFramesOn(known.key) then
 				local was = ns.db.addonFrames[known.key]
 				r:Keep("rowWas:" .. known.key, was == nil and "unset" or was)
 				ns.db.addonFrames[known.key] = true

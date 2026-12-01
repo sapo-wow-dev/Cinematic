@@ -90,7 +90,10 @@ SINCE = {
     "DaylightUI": {"DaylightUIFlightWelcome": "1.9.6", "DaylightUIRollStack": "2.2",
                    "DaylightUIComboPoints": "2.2.3", "DaylightUIWelcomeHolder": "2.2.4",
                    # (After v2.2.7 the check's baseline, by v2.5.3: the exact version not known.)
-                   "DaylightUIBuffRemindersHolder": "2.2.8"},
+                   "DaylightUIBuffRemindersHolder": "2.2.8",
+                   # (Its proc alerts: 1.16 by its API's frame list; their aura layer after
+                   # v2.2.7, by v2.5.3. Neither in retail's leftover 1.9.5.)
+                   "DaylightUIProcs": "1.16", "DaylightUIProcsAuras": "2.2.8"},
 }
 
 

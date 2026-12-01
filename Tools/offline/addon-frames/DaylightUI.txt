@@ -86,3 +86,7 @@ DaylightUIRollStack its loot roll window, up only while you roll: against Roll V
 DaylightUITooltipPill its tooltip's rich pill, shown only with a tooltip up (goes with the tooltip)
 DaylightUIBuffRemindersCursor a 1x1 frame its buff reminder moves with the mouse, nothing drawn (DaylightUI_Buffs/ReminderRow.lua:124, v2.5.3)
 DaylightUIQuestJournalHolder the holder of its quest log window, which we leave alone (DaylightUI Journal.lua:1396, v2.5.3)
+DaylightUIBuffReminderCast* invisible secure click areas it puts over each reminder icon (out of combat), nothing drawn; the icons fade with the reminder row (DaylightUI_Buffs/ReminderRow.lua:794, 847)
+DaylightUITotemSets inside its totem bar's holder: fades with the Totems row (DaylightUI_ActionBars/TotemSets.lua:287)
+DaylightUITotemSet* a totem set's row, inside DaylightUITotemSets (TotemSets.lua:297)
+DaylightUITotemPick* the pick-a-totem popup a right-click on a totem opens, shown on purpose (TotemSets.lua:217)

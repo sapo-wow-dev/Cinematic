@@ -31,7 +31,9 @@ local WANT = {
 	{ "Quests", "nav.arrow", true },
 }
 -- Its test mode's parts whose samples our rows cover (its tick box can hide them).
-local PARTS = { "flight", "loot", "questprogress", "meter", "threat", "buffreminder", "party", "datatexts" }
+-- (procs, 2.5: its proc alerts' test flare, the proc its Alerts page has
+-- picked, else the character's first: no click needed, Procs/Options.lua.)
+local PARTS = { "flight", "loot", "questprogress", "meter", "threat", "buffreminder", "party", "datatexts", "procs" }
 
 -- A module that's up, or nil (each is its own addon, and can be off).
 local function Module(name)
@@ -113,7 +115,8 @@ local function FirstQuest()
 end
 
 ns.TestKit.DefineAddonReady("DaylightUI", {
-	about = "its setup guide closed, its default-off parts on, a meter window, a quest picked, its test mode on",
+	about = "its setup guide closed, its default-off parts on, a meter window, a quest picked, its test mode on"
+		.. " (a test proc flare up)",
 	ready = function()
 		if not DUI() then return false, "DaylightUI's core isn't there" end
 		if Shown("DaylightUIInstaller") then return false, "its setup guide is open" end
@@ -217,4 +220,163 @@ ns.TestKit.DefineAddonReady("DaylightUI", {
 		"Empty quest log? Pick up any quest from a quest giver (a yellow !).",
 		"Its sample frames went away (a fight ends them)? Type /dui test.",
 	},
+})
+
+-- /cine debug dlprocs (dev copy only): DaylightUI 2.5's proc alerts with
+-- Shoulder Cam's Frames follow you (the user, 2026-12-01: they stand in for
+-- the game's spell alerts, as SpellActivationOverlay's do). Its holder,
+-- DaylightUIProcs, is in the "Spell alerts" pick; its aura layer is anchored
+-- to it, so it comes along. No real action (out of a fight: DaylightUI's test
+-- mode, which shows the test flare, ends in one).
+--   solo/back  DaylightUI alone for the run, then your addons back
+--   1 follow   its test flare up, over your shoulder: the holder slides as
+--              far as the other frames, its aura layer with it; unticked,
+--              back where it was
+-- Into CinematicDB.dlProcsTestLog.
+local function Holder() return rawget(_G, "DaylightUIProcs") end
+local function Auras() return rawget(_G, "DaylightUIProcsAuras") end
+
+-- Its first point's offset across, as Shoulder Cam moves it (plain), and
+-- what that point hangs from; nil when it can't be read plain. (Its middle,
+-- GetCenter, read back secret on Forever: run q1da4's Lua error.)
+local function PointX(frame)
+	if not frame then return nil end
+	local ok, _, to, _, x = pcall(frame.GetPoint, frame, 1)
+	if not ok or type(x) ~= "number" or (issecretvalue and issecretvalue(x)) then return nil end
+	return x, to
+end
+
+-- DaylightUI's test mode on (its test flare up: the proc its Alerts page
+-- picked, else the character's first), kept to put back. Only that: this
+-- test needs no more of its ready recipe (which asked for a quest and its
+-- setup guide closed, run q1da4).
+local function TestFlare(r)
+	local dui = rawget(_G, "DaylightUI")
+	if not (dui and type(dui.SetTestMode) == "function") then return false end
+	if dui.testMode ~= true then
+		r:Keep("dlProcsTestMode", true)
+		local ok, on = pcall(dui.SetTestMode, true)
+		r:Log("DaylightUI test mode (as /dui test): " .. tostring(ok and on))
+		r:Sleep(1)
+	end
+	return dui.testMode == true
+end
+
+ns.TestKit.Define({
+	name = "dlprocs",
+	key = "dlProcsTest",
+	title = "DaylightUI proc alerts",
+	about = "its proc alerts (and their aura layer) slide with Shoulder Cam's Spell alerts pick",
+	gamepad = false,
+	settings = { "shoulderCam", "shoulderCamFrames", "shoulderCamFollowSpellAlerts",
+		"shoulderCamFollowSpellAlertsHeight", "shoulderCamFramesHeight" },
+	context = function()
+		return ("holder %s, aura layer %s"):format(tostring(Holder() ~= nil), tostring(Auras() ~= nil))
+	end,
+	putBack = function(extra)
+		local said = {}
+		local dui = rawget(_G, "DaylightUI")
+		if extra.dlProcsTestMode and dui and dui.testMode == true and type(dui.SetTestMode) == "function" then
+			pcall(dui.SetTestMode, false)
+			said[#said + 1] = "DaylightUI test mode off"
+		end
+		return #said > 0 and table.concat(said, "; ") or nil
+	end,
+	steps = {
+		{ key = "solo", title = "DaylightUI loaded", run = function(r)
+			local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+			if IsLoaded("DaylightUI_Procs") then return r:Log("DaylightUI's proc alerts already loaded") end
+			if not ns.SoloAddons then return r:Skip("no solo here") end
+			-- (Another run's solo still on refuses a new one ("already on"): off
+			-- first, as the addon kit does. Runs q388c and q89d6 reloaded with
+			-- DaylightUI still off, a stopped kit run's solo left on.)
+			if type(CinematicDB.soloAddons) == "table" then
+				r:Log("an earlier solo was still on: turned off first")
+				ns.SoloAddons("off", true)
+			end
+			ns.SoloAddons("DaylightUI", true)
+			if type(CinematicDB.soloAddons) ~= "table" then return r:Fail("solo for DaylightUI didn't take") end
+			CinematicDB.dlProcsSolo = true
+			r:WaitFor("Reload, for DaylightUI alone with Cinematic", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
+		{ key = "follow", title = "its proc alerts slide over your shoulder", run = function(r)
+			local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+			if not IsLoaded("DaylightUI_Procs") then
+				-- (After step 1's solo it must be: a fail, not a quiet skip.)
+				if CinematicDB.dlProcsSolo then return r:Fail("DaylightUI's proc alerts didn't load after the solo reload") end
+				return r:Skip("DaylightUI's proc alerts aren't loaded")
+			end
+			if InCombatLockdown() then r:WaitFor("Leave the fight. It goes on by itself.", {
+				events = { "PLAYER_REGEN_ENABLED" } }) end
+			-- (Shoulder Cam waits while you ride (ns.ShoulderPausedMounted): run
+			-- qe156 was mounted, and the camera never went over.)
+			if IsMounted() then
+				r:WaitFor("Get off your mount. It goes on by itself.", {
+					check = function() return not IsMounted() or nil end })
+				r:Sleep(1)
+			end
+			if not TestFlare(r) then r:Log("DaylightUI's test mode didn't come on: no test flare, positions still read") end
+			local holder, auras = Holder(), Auras()
+			if not holder then return r:Fail("DaylightUIProcs isn't made (its proc alerts off?)") end
+			-- (Home read with the pick off: with Shoulder Cam already over your
+			-- shoulder and it ticked, home was the slid place, run qd85a.)
+			r:Set("shoulderCamFollowSpellAlerts", false)
+			r:Sleep(1)
+			local home = PointX(holder)
+			if not home then return r:Fail("its holder's place can't be read plain") end
+			r:Set("shoulderCamFollowSpellAlerts", true)
+			r:Set("shoulderCamFollowSpellAlertsHeight", 0)
+			r:Set("shoulderCamFramesHeight", 0)
+			r:Set("shoulderCamFrames", true)
+			r:Set("shoulderCam", true)
+			local giveUp = GetTime() + 8
+			r:WaitFor(nil, { handsOff = true, check = function()
+				local shift = ns.ShoulderYouShift and ns.ShoulderYouShift() or 0
+				return (math.abs(shift) > 5 or GetTime() > giveUp) or nil
+			end })
+			local shift = ns.ShoulderYouShift and ns.ShoulderYouShift() or 0
+			if math.abs(shift) <= 5 then
+				return r:Fail(("the camera didn't go over your shoulder in 8 s (shift %.0f)"):format(shift))
+			end
+			r:Sleep(1.5) -- (the frames ease over in ~0.3 s)
+			shift = ns.ShoulderYouShift()
+			local now = PointX(holder)
+			local moved = now and now - home
+			r:Log(("holder moved %s, Shoulder Cam's slide %.0f"):format(tostring(moved and ("%.0f"):format(moved)), shift))
+			r:Verdict(moved and math.abs(moved - shift) < 12, "its proc alerts slid over with you, as far as the other frames")
+			if auras then
+				-- (Anchored to the holder, it moves with it: still hung from it.)
+				local _, to = PointX(auras)
+				if to == nil then
+					local ok, _, rel = pcall(auras.GetPoint, auras, 1)
+					to = ok and rel or nil
+				end
+				r:Verdict(to == holder, "its aura layer still hangs from the holder, so it came along")
+			else
+				r:Log("no aura layer on this client (DaylightUI says so in chat)")
+			end
+			r:Shot("DaylightUI proc alerts over the shoulder")
+			r:Set("shoulderCamFollowSpellAlerts", false)
+			r:Sleep(1)
+			local back = PointX(holder)
+			r:Log(("unticked: holder off home by %s"):format(tostring(back and ("%.0f"):format(back - home))))
+			r:Verdict(back and math.abs(back - home) < 2, "Spell alerts unticked, its proc alerts back where they were")
+		end },
+		{ key = "back", title = "your addon list back", run = function(r)
+			if not CinematicDB.dlProcsSolo then return r:Log("solo wasn't set by this test") end
+			CinematicDB.dlProcsSolo = nil
+			ns.SoloAddons("off", true)
+			-- (Last in a test queue: the queue's own Reload at the end brings
+			-- them back, as the addon kit's does. Its own Reload as the last
+			-- step read as a cut-off: runs q388c, q89d6, qd85a.)
+			local queue = ns.TestQueue
+			if queue and queue.FoldReload and queue.FoldReload("get your addons back") then
+				return r:Log("your addons come back at the test queue's Reload at the end")
+			end
+			r:WaitFor("Reload, to get your addons back", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
+	},
+	lastInQueue = true,
 })

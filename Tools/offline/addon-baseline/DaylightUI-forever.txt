@@ -1,4 +1,4 @@
-# version 2.2.7
+# version 2.5.4
 EnableMouse(false or a variable) in DaylightUI/Book/Fight.lua
 EnableMouse(false or a variable) in DaylightUI/Character/List.lua
 EnableMouse(false or a variable) in DaylightUI/Character/Slots.lua
@@ -6,7 +6,9 @@ EnableMouse(false or a variable) in DaylightUI/Fade.lua
 EnableMouse(false or a variable) in DaylightUI/InstallerCards.lua
 EnableMouse(false or a variable) in DaylightUI/Motion.lua
 EnableMouse(false or a variable) in DaylightUI/Movers.lua
+EnableMouse(false or a variable) in DaylightUI/Options/SampleStrip.lua
 EnableMouse(false or a variable) in DaylightUI/Options/Widgets.lua
+EnableMouse(false or a variable) in DaylightUI/Pad.lua
 EnableMouse(false or a variable) in DaylightUI/PrivateAuras.lua
 EnableMouse(false or a variable) in DaylightUI/Social/Raid.lua
 EnableMouse(false or a variable) in DaylightUI/Style.lua
@@ -19,12 +21,13 @@ EnableMouse(false or a variable) in DaylightUI_ActionBars/CdmEffects.lua
 EnableMouse(false or a variable) in DaylightUI_ActionBars/CdmRows.lua
 EnableMouse(false or a variable) in DaylightUI_ActionBars/Park.lua
 EnableMouse(false or a variable) in DaylightUI_ActionBars/Small.lua
+EnableMouse(false or a variable) in DaylightUI_ActionBars/TotemSets.lua
 EnableMouse(false or a variable) in DaylightUI_ActionBars/Totems.lua
 EnableMouse(false or a variable) in DaylightUI_Buffs/Bar.lua
 EnableMouse(false or a variable) in DaylightUI_Buffs/Feel.lua
 EnableMouse(false or a variable) in DaylightUI_Buffs/PreviewBar.lua
 EnableMouse(false or a variable) in DaylightUI_Buffs/Private.lua
-EnableMouse(false or a variable) in DaylightUI_Buffs/Reminder.lua
+EnableMouse(false or a variable) in DaylightUI_Buffs/ReminderRow.lua
 EnableMouse(false or a variable) in DaylightUI_Chat/Box.lua
 EnableMouse(false or a variable) in DaylightUI_Chat/Bubbles.lua
 EnableMouse(false or a variable) in DaylightUI_Chat/Chat.lua
@@ -36,6 +39,8 @@ EnableMouse(false or a variable) in DaylightUI_Chat/Tiles.lua
 EnableMouse(false or a variable) in DaylightUI_InfoPanel/Minimap.lua
 EnableMouse(false or a variable) in DaylightUI_Nameplates/Auras.lua
 EnableMouse(false or a variable) in DaylightUI_Nameplates/Sample.lua
+EnableMouse(false or a variable) in DaylightUI_Procs/Flares.lua
+EnableMouse(false or a variable) in DaylightUI_Procs/Game.lua
 EnableMouse(false or a variable) in DaylightUI_QoL/Afk.lua
 EnableMouse(false or a variable) in DaylightUI_QoL/Campfire.lua
 EnableMouse(false or a variable) in DaylightUI_QoL/CursorRing.lua
@@ -64,6 +69,7 @@ EnableMouse(false or a variable) in DaylightUI_Skins/Packs/Spells.lua
 EnableMouse(false or a variable) in DaylightUI_Skins/Packs/System.lua
 EnableMouse(false or a variable) in DaylightUI_Skins/Rolls/Stack.lua
 EnableMouse(false or a variable) in DaylightUI_Tooltip/Ghost.lua
+EnableMouse(false or a variable) in DaylightUI_Tooltip/Rich/Design.lua
 EnableMouse(false or a variable) in DaylightUI_Tooltip/Rich/Panel.lua
 EnableMouse(false or a variable) in DaylightUI_Tooltip/Rich/Pill.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/Arrive.lua
@@ -98,8 +104,10 @@ frame DaylightUIBagUse
 frame DaylightUIBar
 frame DaylightUIBar*Button*
 frame DaylightUIBarKeys
-frame DaylightUIBuffReminder
-frame DaylightUIBuffReminderHolder
+frame DaylightUIBuffReminderCast
+frame DaylightUIBuffReminderCast*
+frame DaylightUIBuffRemindersCursor
+frame DaylightUIBuffRemindersHolder
 frame DaylightUIBuffs
 frame DaylightUIBuffsAnchor
 frame DaylightUIBuffsEdgeEditor
@@ -171,6 +179,8 @@ frame DaylightUIPortrait_
 frame DaylightUIPortrait_*
 frame DaylightUIPowerBar_
 frame DaylightUIPowerBar_*
+frame DaylightUIProcs
+frame DaylightUIProcsAuras
 frame DaylightUIProfileBox
 frame DaylightUIPullTimer
 frame DaylightUIQuestArrow
@@ -179,6 +189,7 @@ frame DaylightUIQuestItem
 frame DaylightUIQuestItem*
 frame DaylightUIQuestItems
 frame DaylightUIQuestJournal
+frame DaylightUIQuestJournalHolder
 frame DaylightUIQuestMarker
 frame DaylightUIQuestProgress
 frame DaylightUIQuestTracker
@@ -196,6 +207,11 @@ frame DaylightUIThreatMeterFrame
 frame DaylightUIThreatTag_target
 frame DaylightUITooltipAnchor
 frame DaylightUITooltipPill
+frame DaylightUITotemPick
+frame DaylightUITotemPick*
+frame DaylightUITotemSet
+frame DaylightUITotemSet*
+frame DaylightUITotemSets
 frame DaylightUITourAsk
 frame DaylightUITrackerAnchor
 frame DaylightUITrainAllButton
@@ -212,10 +228,14 @@ hooks GameTooltip_SetDefaultAnchor
 hooks GamepadActionBarStyleUtil:ApplyCollapsedActionBarStyle
 hooks GamepadActionBarStyleUtil:ApplyExpandedActionBarStyle
 hooks GamepadActionBarStyleUtil:ApplyExtraButtonStyles
+hooks H:BuildUI
+hooks H:CreateDisplay
+hooks HandleModifiedItemClick
 hooks InboxFrame_OnClick
 hooks InspectPaperDollItemSlotButton_Update
 hooks MerchantFrame_UpdateMerchantInfo
 hooks MoneyFrame_Update
+hooks MultiCastFlyoutFrame_ToggleFlyout
 hooks NavBar_AddButton
 hooks PanelTemplates_DeselectTab
 hooks PanelTemplates_SelectTab
@@ -242,6 +262,7 @@ hooks UpdateUIPanelPositions
 partial mouse handling in DaylightUI_ActionBars/BuffBars.lua
 partial mouse handling in DaylightUI_ActionBars/CdmAuras.lua
 partial mouse handling in DaylightUI_ActionBars/CdmBars.lua
+partial mouse handling in DaylightUI_ActionBars/CdmEffects.lua
 partial mouse handling in DaylightUI_QoL/Flight.lua
 partial mouse handling in DaylightUI_QoL/LootFeed.lua
 partial mouse handling in DaylightUI_Skins/MapPins.lua

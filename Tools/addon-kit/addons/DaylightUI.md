@@ -1,6 +1,6 @@
 # DaylightUI
 
-Version read: _forever_ v2.2.7 and _retail_ v1.9.5 (both interface 16001), 2026-11-25 (code read, not yet proven by a run of the recipe)
+Version read: _forever_ v2.2.7 and _retail_ v1.9.5 (both interface 16001), 2026-11-25 (code read, not yet proven by a run of the recipe). New in 2.5 read on _forever_ v2.5.4, 2026-12-01 (code read): proc alerts, clickable reminder icons, totem sets. Retail's copy is a leftover built for Forever (interface 16001): it never loads there.
 
 File:line below is the _forever_ copy unless it says retail. The levers the
 recipe uses are in both copies (checked: the same defaults, the same
@@ -46,6 +46,9 @@ Advanced Frames rows cover (Support/DaylightUI.lua):
 - Data bar: `databar.enabled` (off by default, InfoPanel/Defaults.lua:120; DataBar.lua:236-240).
 - Cursor ring: `cursorRing` (off by default) and `cursorRingWhen = "always"` (QoL/Defaults.lua:103-104, CursorRing.lua:55-60).
 - Leader tab: in a group as leader/assist, or test mode with the party or raid sample (Leader.lua:117-120, 162-167).
+- Proc alerts (2.5): `DaylightUIProcs` (Procs/Flares.lua:939), a 640x640 holder at the middle, movable in unlock mode; flares in it when a watched proc is up, on by default (`enabled`, Procs/Defaults.lua:7). It turns the game's spell alerts off meanwhile (`displaySpellActivationOverlays`, Engine.lua:504-528). Its aura layer `DaylightUIProcsAuras` (Game.lua:114) is set to the holder's area but hangs from UIParent; no such frame on a client without aura containers (it says so in chat). Test mode shows a test flare: the proc its Alerts page picked, else the character's first (Options.lua:15-19; `procs` test part, Flares.lua:964). Test mode ends in a fight. Our row: dlProcs, the aura layer riding it.
+- Reminder icons' click areas (2.5): `DaylightUIBuffReminderCast<n>`, invisible secure buttons over each clickable reminder icon, placed out of combat only (Buffs/ReminderRow.lua:794, 847). Faded, the icons still take clicks there.
+- Totem sets (2.5, shamans, `bars.totem.sets`): `DaylightUITotemSets` and `DaylightUITotemSet<n>` inside its totem bar's holder (ActionBars/TotemSets.lua:287, 297, built from Totems.lua:715): fade with the Totems row. Right-click a totem: `DaylightUITotemPick<n>`, a picker popup on UIParent (TotemSets.lua:217).
 
 ## Set up for a test
 - by code: `DaylightUI:GetModule(name).db` is the module's table in the active profile (Core.lua:747, 798; DB.lua:961). The recipe writes it there and calls the module's own `OnSettingChanged` (QoL/Module.lua:24, InfoPanel/Module.lua:15, Quests/Module.lua:44 with the path) out of fights. Applies at once, no reload.
