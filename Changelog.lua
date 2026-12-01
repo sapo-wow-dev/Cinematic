@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-01", page = "Card Vision", title = "Quest progress card",
+		text = "As a quest's objective counts up, \"Handful of Oats 5/8\" shows small in the top left of the " ..
+			"letterbox, in place of the game's yellow line. Turn it on in Card Vision > Events > Your story." },
 	{ date = "2026-11-30", page = "Advanced Frames", client = "forever", title = "SpellActivationOverlay support",
 		text = "Its proc alerts get a row on the Addons page, and slide over with you with Shoulder Cam's Frames " ..
 			"follow you." },

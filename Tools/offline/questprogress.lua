@@ -1,0 +1,231 @@
+-- Quest progress card check (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
+--   python -I Tools/offline/run.py Tools/offline/questprogress.lua < /dev/null
+-- The game's yellow "Handful of Oats: 5/8" line as a quest's objective counts
+-- up shows as the Cards page's Quest progress card (CardMoments.lua), and
+-- the game's line goes while the card's on screen. On the stand-in game with
+-- a clock and a game line frame of its own: heard by the event first and by
+-- the line first, a newer count replacing the last, (Complete) and
+-- Objective Complete., other yellow lines, red lines, the row off and a
+-- bigger card playing leave the game's line. Then the update (a player from
+-- before: off in their settings and profile copies, not their reset
+-- points) and a profile's Reset bringing it on. Says PASS or FAIL per check.
+-- (Optional first argument: another .toc to load, to run it on older code.)
+local now = 100
+local timers = {}
+local KINDS = { [290] = "ERR_QUEST_ADD_ITEM_SII", [291] = "ERR_QUEST_ADD_KILL_SII",
+	[294] = "ERR_QUEST_OBJECTIVE_COMPLETE_S", [295] = "ERR_QUEST_UNKNOWN_COMPLETE", [50] = "ERR_INV_FULL",
+	[60] = "ERR_LOOT_ROLL_STATUS" }
+
+-- luacheck: push ignore 111 112 113 121 122 212
+-- (A player from before the card: settings, a saved profile copy, one that
+-- had it on, and a reset point.)
+CinematicDB = {
+	profile = "Cinema", liveProfile = "Cinema", combatOnEnter = true, plateNameFriendsV2 = true,
+	profiles = { Mine = { combatOnEnter = true }, Theirs = { cardQuestProgressOn = true } },
+	profileResetPoints = { Cinema = { combatOnEnter = true } },
+}
+local ns, wow = dofile("Tools/offline/load.lua")("forever", arg and arg[1], function()
+	GetTime = function() return now end
+	C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + (seconds or 0), fn = fn } end
+	ERR_QUEST_ADD_ITEM_SII = "%s: %d/%d"
+	ERR_QUEST_ADD_KILL_SII = "%s slain: %d/%d"
+	ERR_QUEST_ADD_FOUND_SII = "%s: %d/%d"
+	ERR_QUEST_ADD_PLAYER_KILL_SII = "Players slain: %d/%d"
+	ERR_QUEST_OBJECTIVE_COMPLETE_S = "%s (Complete)"
+	ERR_QUEST_UNKNOWN_COMPLETE = "Objective Complete."
+	GetGameMessageInfo = function(kind) return KINDS[kind] end
+	-- (Hooks run, as in the game: the stand-in's never do.)
+	hooksecurefunc = function(target, name, post)
+		if type(target) == "string" then target, name, post = _G, target, name end
+		local old = target[name]
+		rawset(target, name, function(...)
+			local a, b, c, d = old(...)
+			post(...)
+			return a, b, c, d
+		end)
+	end
+	-- The game's line frame: the lines on it now.
+	local errors = CreateFrame("Frame", "UIErrorsFrame", UIParent)
+	errors.lines = {}
+	rawset(errors, "AddMessage", function(self, text) self.lines[#self.lines + 1] = text end)
+	rawset(errors, "Clear", function(self) self.lines = {} end)
+end)
+-- luacheck: pop
+
+local function Advance(seconds)
+	local stop = now + seconds
+	while now < stop - 1e-9 do
+		now = math.min(stop, now + 0.1)
+		local due = {}
+		for i = #timers, 1, -1 do
+			if timers[i].at <= now + 1e-9 then
+				due[#due + 1] = timers[i]
+				table.remove(timers, i)
+			end
+		end
+		table.sort(due, function(a, b) return a.at < b.at end)
+		for _, timer in ipairs(due) do pcall(timer.fn) end
+		local screen = _G.CinematicCard
+		local update = screen and screen._scripts and screen._scripts.OnUpdate
+		if update then pcall(update, screen, 0.1) end
+	end
+end
+
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+
+local db = ns.db
+local errors = _G.UIErrorsFrame
+
+-- The update, for a player from before it.
+Check("not taken for a new install", ns.newInstall ~= true, tostring(ns.newInstall))
+Check("on to start with (a new install's)", ns.DEFAULTS.cardQuestProgressOn == true)
+Check("player from before: the row off", db.cardQuestProgressOn == false, tostring(db.cardQuestProgressOn))
+Check("...in a saved profile copy", db.profiles.Mine.cardQuestProgressOn == false,
+	tostring(db.profiles.Mine.cardQuestProgressOn))
+Check("...a copy that had it on keeps it", db.profiles.Theirs.cardQuestProgressOn == true,
+	tostring(db.profiles.Theirs.cardQuestProgressOn))
+Check("...not in a reset point", db.profileResetPoints.Cinema.cardQuestProgressOn == nil,
+	tostring(db.profileResetPoints.Cinema.cardQuestProgressOn))
+Check("the update marked done", db.questProgressOffV1 == true)
+db.cardQuestProgressOn = true
+ns.RunMigrations()
+Check("ticked after the update: stays on", db.cardQuestProgressOn == true)
+
+-- The card.
+db.cards = true
+db.cardQuestProgressOn = true
+local function Playing() local card = ns.Cards.Current() return card and card.id or nil end
+local function Shown() local card = ns.Cards.Current() return card and (card.name .. "|" .. card.sub) or "none" end
+local function Reset()
+	for _, id in ipairs({ "questProgress", "levelUp" }) do pcall(ns.Cards.Cut, id) end
+	Advance(40)
+	errors.lines = {}
+end
+-- The game's frame hearing the event before us (its line written first),
+-- or after us.
+-- (The game's own line carries its kind: UIErrorsMixin:TryDisplayMessage.)
+local function GameFirst(kind, text)
+	errors:AddMessage(text, 1, 1, 0, 1, kind)
+	wow.Fire("UI_INFO_MESSAGE", kind, text)
+end
+local function OursFirst(kind, text)
+	wow.Fire("UI_INFO_MESSAGE", kind, text)
+	errors:AddMessage(text, 1, 1, 0, 1, kind)
+end
+Check("Quest progress allowed on the stand-in", ns.CardAllowed("questProgress"))
+Check("in the Your story group", (function()
+	for _, group in ipairs(ns.CARD_GROUPS) do
+		if group.name == "Your story" then
+			for _, id in ipairs(group) do
+				if id == "questProgress" then return true end
+			end
+		end
+	end
+end)())
+Check("starts from the Ticker style (top bar, left end)", ns.CardBase("questProgress") == "ticker"
+	and ns.CardLook("questProgress").combatPlace == "top" and ns.CardLook("questProgress").combatAlign == "left",
+	ns.CardBase("questProgress"))
+
+Reset()
+OursFirst(290, "Handful of Oats: 5/8")
+Advance(0.2)
+Check("event first: the card", Playing() == "questProgress" and Shown() == "Handful of Oats|5/8", Shown())
+Check("event first: the game's line gone", #errors.lines == 0, table.concat(errors.lines, ", "))
+
+Reset()
+GameFirst(290, "Handful of Oats: 5/8")
+Advance(0.2)
+Check("line first: the card", Playing() == "questProgress" and Shown() == "Handful of Oats|5/8", Shown())
+Check("line first: the game's line gone", #errors.lines == 0, table.concat(errors.lines, ", "))
+Check("heard both ways: one card", #select(2, ns.Cards.Queue()) == 0)
+
+-- A newer count while the last one's on screen: it replaces it.
+Advance(0.5)
+GameFirst(290, "Handful of Oats: 6/8")
+Advance(1)
+Check("newer count: replaces the last", Shown() == "Handful of Oats|6/8", Shown())
+Check("newer count: the game's line gone", #errors.lines == 0, table.concat(errors.lines, ", "))
+
+Reset()
+OursFirst(291, "Kobold Vermin slain: 3/10")
+Advance(0.2)
+Check("kill count", Shown() == "Kobold Vermin slain|3/10", Shown())
+
+Reset()
+GameFirst(294, "Handful of Oats (Complete)")
+Advance(0.2)
+Check("objective done", Shown() == "Handful of Oats|Complete", Shown())
+Check("objective done: the game's line gone", #errors.lines == 0)
+
+Reset()
+OursFirst(295, "Objective Complete.")
+Advance(0.2)
+Check("Objective Complete.", Shown() == "Objective Complete.|", Shown())
+
+-- Not a quest's line: no card, the game's line stays.
+Reset()
+GameFirst(50, "Inventory is full.")
+Advance(0.2)
+Check("other yellow line: no card", Playing() == nil, Playing())
+Check("other yellow line: stays", #errors.lines == 1)
+Reset()
+OursFirst(60, "Need roll: 3/5")
+Advance(0.2)
+Check("another kind with a count in it: no card", Playing() == nil, Shown())
+Check("another kind with a count in it: stays", #errors.lines == 1)
+Reset()
+GameFirst(60, "Greed roll: 2/5")
+Advance(0.2)
+Check("...the game's frame hearing it first: no card", Playing() == nil, Shown())
+Check("...the game's frame hearing it first: stays", #errors.lines == 1)
+-- (The quest map writes its line straight there, with no kind: its words.)
+Reset()
+errors:AddMessage("Scout the farm: 1/1", 1, 1, 0)
+Advance(0.2)
+Check("quest map's own line (no kind): the card", Shown() == "Scout the farm|1/1", Shown())
+Check("quest map's own line: gone", #errors.lines == 0)
+Reset()
+errors:AddMessage("Ammo: 3/5", 1, 0.1, 0.1)
+Advance(0.2)
+Check("red line with a count: no card", Playing() == nil, Shown())
+Check("red line with a count: stays", #errors.lines == 1)
+
+-- The row off: the game's line as it is.
+Reset()
+db.cardQuestProgressOn = false
+GameFirst(290, "Handful of Oats: 7/8")
+Advance(0.2)
+Check("row off: no card", Playing() == nil, Shown())
+Check("row off: the game's line stays", #errors.lines == 1)
+db.cardQuestProgressOn = true
+
+-- A bigger card playing: ours waits, the game's line stays.
+Reset()
+ns.Cards.Fire("levelUp", { name = "Level 12", sub = "" }, true)
+Advance(0.2)
+GameFirst(290, "Handful of Oats: 8/8")
+Advance(0.2)
+Check("bigger card playing: it stays on screen", Playing() == "levelUp", Playing())
+Check("bigger card playing: the game's line stays", #errors.lines == 1, #errors.lines)
+
+-- A profile's Reset brings it on: with its reset point from before the
+-- update, and a built-in with none.
+Reset()
+db.cardQuestProgressOn = false
+ns.SaveProfile()
+ns.ResetProfile()
+Check("Reset to a reset point from before: on", ns.Setting("cardQuestProgressOn") == true,
+	tostring(ns.Setting("cardQuestProgressOn")))
+db.cardQuestProgressOn = false
+ns.SaveProfile()
+db.profileResetPoints.Cinema = nil
+ns.ResetProfile()
+Check("Reset of a built-in profile: on", ns.Setting("cardQuestProgressOn") == true,
+	tostring(ns.Setting("cardQuestProgressOn")))
+
+print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
+os.exit(fails == 0 and 0 or 1)

@@ -32,6 +32,9 @@ DEFAULTS.cardReputationOn = false
 DEFAULTS.cardCollectOn = false
 DEFAULTS.cardProfessionOn = false
 DEFAULTS.cardQuestOn = false
+-- (On to start with, unlike the rest: off for players from before it,
+-- Migrations.lua's questProgressOffV1.)
+DEFAULTS.cardQuestProgressOn = true
 DEFAULTS.cardClearedOn = false
 DEFAULTS.cardRareOn = false
 DEFAULTS.cardBattlegroundOn = false
@@ -275,12 +278,102 @@ end
 -- (/cine debug zonecard feeds a "Discovered:" line here as the game's own,
 -- Dev/ZoneCardTest.lua.)
 ns.CardInfoLine = InfoLine
+
+---------------------------------------------------------------------------
+-- Quest progress: the game's yellow line as a quest's objective counts up
+-- ("Handful of Oats: 5/8", "Handful of Oats (Complete)", "Objective
+-- Complete.") as a small card in the top bar's left end, in place of the
+-- line. Heard both ways, whichever comes first: the game's UI_INFO_MESSAGE
+-- (its kind's name from GetGameMessageInfo, in any language) and the line
+-- written (UIErrorsFrame:AddMessage: the game's quest map writes one there
+-- itself). The game's line goes only while the card's on screen: one held
+-- or waiting behind a bigger card leaves it, so the count's never lost.
+local QUEST_KINDS = { ERR_QUEST_ADD_ITEM_SII = true, ERR_QUEST_ADD_KILL_SII = true, ERR_QUEST_ADD_FOUND_SII = true,
+	ERR_QUEST_ADD_PLAYER_KILL_SII = true, ERR_QUEST_OBJECTIVE_COMPLETE_S = true, ERR_QUEST_UNKNOWN_COMPLETE = true }
+local QUEST_COUNTS, QUEST_DONE = {}, Pattern(ERR_QUEST_OBJECTIVE_COMPLETE_S)
+for _, format in ipairs({ ERR_QUEST_ADD_ITEM_SII, ERR_QUEST_ADD_KILL_SII, ERR_QUEST_ADD_FOUND_SII,
+	ERR_QUEST_ADD_PLAYER_KILL_SII }) do
+	local pattern = Pattern(format)
+	for _, had in ipairs(QUEST_COUNTS) do
+		if had == pattern then pattern = nil break end
+	end
+	if pattern then QUEST_COUNTS[#QUEST_COUNTS + 1] = pattern end
+end
+-- The card for a line, or nil (not a quest's). kind: the game's name for
+-- it (nil: not known, the line's words decide).
+local function QuestProgressCard(text, kind)
+	if kind and not QUEST_KINDS[kind] then return nil end
+	for _, pattern in ipairs(QUEST_COUNTS) do
+		local name, have, need = text:match(pattern)
+		-- (A language putting the counts first: the line as it is.)
+		if name and not name:match("^%d+$") then return { name = name, sub = have .. "/" .. need } end
+		if name then return { name = text, sub = "" } end
+	end
+	local done = QUEST_DONE and text:match(QUEST_DONE)
+	if done then return { name = done, sub = L["Complete"] } end
+	if kind or text == ERR_QUEST_UNKNOWN_COMPLETE then return { name = text, sub = "" } end
+	return nil
+end
+-- On screen now, or cutting in on the one that is (a newer count replacing
+-- the last): not waiting behind a bigger card.
+local function OnScreen(card)
+	local current, waiting = ns.Cards.Queue()
+	if current == card then return true end
+	return waiting[1] == card and current ~= nil and (current.priority or 0) <= (card.priority or 0)
+end
+local questLast, questLastAt, questShown = nil, -math.huge, false
+-- True if its card has the line now (the game's line can go).
+local function QuestLine(text, kind)
+	text = Plain(text)
+	if not (text and ns.db and ns.CardOn("questProgress")) then return false end
+	-- (The same line heard the other way: what the first one did.)
+	if text == questLast and GetTime() - questLastAt < 1 then return questShown end
+	local card = QuestProgressCard(text, kind)
+	if not card then
+		-- (The game's said it's another kind of line: its words heard after
+		-- aren't taken for a quest's.)
+		if kind then questLast, questLastAt, questShown = text, GetTime(), false end
+		return false
+	end
+	questLast, questLastAt = text, GetTime()
+	questShown = ns.Cards.Fire("questProgress", card) and OnScreen(card) or false
+	ns.Log("card", ("quest line %q (%s): %s"):format(text, tostring(kind or "words"),
+		questShown and "card shows it, game's line goes" or "no card on screen, game's line stays"))
+	return questShown
+end
+-- The game's name for an info line's kind (nil: not known).
+local function MessageKind(kind)
+	if not (GetGameMessageInfo and Plain(kind)) then return nil end
+	local ok, name = pcall(GetGameMessageInfo, kind)
+	return ok and Plain(name) or nil
+end
+-- (/cine debug cardevents and Tools/offline/questprogress.lua: a line as
+-- the game's own, each way.)
+ns.CardQuestLine = QuestLine
+ns.CardQuestProgressCard = QuestProgressCard
+samples.questProgress = function()
+	return { name = L["Handful of Oats"], sub = "5/8" }
+end
+ns.CardSequences.questProgress = function()
+	return { { name = L["Handful of Oats"], sub = "5/8" }, { name = L["Handful of Oats"], sub = "6/8" },
+		{ name = L["Handful of Oats"], sub = L["Complete"] } }
+end
+
 -- (The game's yellow "Discovered:" line goes the moment it's written, so
 -- it never draws: the card's fired right here if its event hasn't come yet,
--- and the event's own call after is the same place again, skipped.)
+-- and the event's own call after is the same place again, skipped. A
+-- quest's progress line the same way, above. Red lines are errors: not
+-- either.)
 if UIErrorsFrame and UIErrorsFrame.AddMessage then
-	hooksecurefunc(UIErrorsFrame, "AddMessage", function(frame, text)
-		if not (ns.db and ns.CardOn("discover")) then return end
+	-- (kind: the game's own lines carry it, UIErrorsMixin:TryDisplayMessage;
+	-- one written straight here, as the quest map's, doesn't.)
+	hooksecurefunc(UIErrorsFrame, "AddMessage", function(frame, text, _, g, _, _, kind)
+		if not ns.db then return end
+		if not (Plain(g) and g < 0.5) and QuestLine(text, MessageKind(kind)) then
+			if frame.Clear then pcall(frame.Clear, frame) end
+			return
+		end
+		if not ns.CardOn("discover") then return end
 		text = Plain(text)
 		if not text then return end
 		for _, pattern in ipairs(DISCOVERED) do
@@ -1261,6 +1354,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, even
 	elseif event == "UI_INFO_MESSAGE" then
 		local first, second = ...
 		InfoLine(type(first) == "number" and second or first)
+		if type(first) == "number" then QuestLine(second, MessageKind(first)) end
 	elseif event == "CHAT_MSG_SYSTEM" then
 		InfoLine(...)
 		SystemLine(...)

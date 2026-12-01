@@ -5730,6 +5730,25 @@ STEPS[#STEPS + 1] = function()
 	ns.db.pvpCardOffV1 = true
 end
 
+-- The Quest progress card (CardMoments.lua, 2026-12-01) is on for a new
+-- install and off for a player who had Cinematic before it: their settings
+-- and their saved profile copies. Not their reset points (unlike the PvP
+-- card's): a profile's Reset brings it on, as a new install has it (the
+-- user, 2026-12-01). Once.
+-- (db: the saved settings; Tools/offline/questprogress.lua hands in pretend ones.)
+function ns.QuestProgressOffForOld(db)
+	local function Off(store)
+		if type(store) == "table" and store.cardQuestProgressOn == nil then store.cardQuestProgressOn = false end
+	end
+	Off(db)
+	for _, saved in pairs(type(db.profiles) == "table" and db.profiles or {}) do Off(saved) end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.questProgressOffV1 then return end
+	if not ns.newInstall then ns.QuestProgressOffForOld(ns.db) end
+	ns.db.questProgressOffV1 = true
+end
+
 -- The minimap's look moved off Interface Recolor onto a Minimap page of its
 -- own (Style/MinimapStyle.lua, 2026-11-23), its switch minimapStyle: off for
 -- anyone whose Interface Recolor was off, so their minimap stays the game's.

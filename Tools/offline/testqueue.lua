@@ -95,7 +95,10 @@ local function RunClient(client)
 		{ id = "qc", test = "kitcheck", args = "1 2", session = "Session two", note = "two steps" },
 	}
 	-- (What the tests ask: as testqueue.py's scan writes it.)
-	ns.TestQueueCatalog = { kitcheck = { asks = 0, reloads = 0 }, cardevents = { asks = 0, reloads = 0 },
+	-- (atmosphere: a quiet kit test with no gamepad gate, the Hands off
+	-- check's sample; cardevents was, till its gamepad = false, 2026-12-01,
+	-- made it "Gamepad UI off": Needs you.)
+	ns.TestQueueCatalog = { kitcheck = { asks = 0, reloads = 0 }, atmosphere = { asks = 0, reloads = 0 },
 		cdmgrid = { asks = 2, reloads = 0, first = "Right-click one of your tracked buffs off" } }
 	Login(true, false)
 	Advance(6)
@@ -166,7 +169,7 @@ local function RunClient(client)
 	Check("Needs me: just the ones that ask or need a place (a test's needs =)", Q.model.checked["t:cdmgrid"] == true
 		and Q.model.checked["t:cdmround"] == true and wrong == nil, wrong)
 	Click(Q.buttons["Hands off"])
-	Check("Hands off: the quiet ones, queued and not", Q.model.checked.qa and Q.model.checked.qc and Q.model.checked["t:cardevents"]
+	Check("Hands off: the quiet ones, queued and not", Q.model.checked.qa and Q.model.checked.qc and Q.model.checked["t:atmosphere"]
 		and not Q.model.checked["t:cdmgrid"] and not Q.model.checked.qb, Count())
 	Click(Q.buttons["Queued"])
 	Check("Queued: the three again", Count() == 3 and Q.model.checked.qb == true)

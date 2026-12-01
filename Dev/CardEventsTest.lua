@@ -17,11 +17,50 @@
 --             flashed and /cine find cardReputationOn both show its tab
 --             and the row in view
 --   6 pageoff Card Vision switched off: the page's off card shows
+--   7 questline the game's own yellow quest line ("Handful of Oats: 5/8",
+--             through its line frame as the game writes it): the Quest
+--             progress card shows it in the top bar's left end and the
+--             game's line is gone; a newer count replaces it; a shot
 -- Settings put back after. Into CinematicDB.cardEventsTestLog. Dev copy only.
 local _, ns = ...
 
 local PAGE = "Card Vision"
 local COMBAT_TAB = "tabOn:Card Vision/events:1"
+local STORY_TAB = "tabOn:Card Vision/events:4"
+
+-- A part of the card on screen: its box in screen pixels (nil: not shown,
+-- or unread).
+local function CardBox(key)
+	local screen = _G.CinematicCard
+	local cue = screen and screen.cue
+	local part = cue and cue[key]
+	if not (part and ns.Flag(part:IsShown())) then return nil end
+	local l, t = part:GetLeft(), part:GetTop()
+	local s = part:GetEffectiveScale()
+	if type(l) ~= "number" or type(t) ~= "number" or (issecretvalue and (issecretvalue(l) or issecretvalue(t))) then
+		return nil
+	end
+	return l * s, t * s
+end
+-- The game's own quest line, as the game writes it: its line frame's
+-- TryDisplayMessage with the kind (UIErrorsFrame.lua), else the line alone.
+local function GameQuestLine(r, have)
+	local text = ERR_QUEST_ADD_ITEM_SII:format("Handful of Oats", have, 8)
+	local kind = _G.LE_GAME_ERR_QUEST_ADD_ITEM_SII
+	if kind and UIErrorsFrame.TryDisplayMessage then
+		UIErrorsFrame:TryDisplayMessage(kind, text, 1, 1, 0)
+	else
+		UIErrorsFrame:AddMessage(text, 1, 1, 0)
+	end
+	r:Log(("the game's line \"%s\" written (kind %s, %s)"):format(text, tostring(kind),
+		kind and "TryDisplayMessage" or "AddMessage, no kind"))
+	return text, kind
+end
+-- Whether the game's line frame still shows that line.
+local function GameLineShown(text, kind)
+	local line = kind and UIErrorsFrame.GetFontStringByID and UIErrorsFrame:GetFontStringByID(kind)
+	return line ~= nil and ns.Flag(line:IsShown()) and line:GetText() == text
+end
 
 -- The page's parts (CardsPage.lua's ns.cardEventsPage), the page opened first.
 local function Open(r)
@@ -67,8 +106,10 @@ ns.TestKit.Define({
 	name = "cardevents",
 	key = "cardEventsTest",
 	title = "Card Vision Events tab",
-	about = "the Events tab's type tiles and situation tabs, nothing to do",
-	settings = { "cards", COMBAT_TAB },
+	about = "the Events tab's type tiles and situation tabs, and the Quest progress card, nothing to do",
+	gamepad = false,
+	settings = { "cards", COMBAT_TAB, STORY_TAB, "cardQuestProgressOn" },
+	putBack = function() ns.Cards.Cut("questProgress") return "Quest progress card put away" end,
 	context = function()
 		return ("cards %s, Combat tab %s, picked %s"):format(tostring(ns.db.cards), tostring(ns.db[COMBAT_TAB]),
 			tostring(ns.cardEventsPage and ns.cardEventsPage.Picked()))
@@ -227,6 +268,42 @@ ns.TestKit.Define({
 			r:Set("cards", true)
 			ns.lowHealthKit.Refresh()
 			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+		end },
+		{ key = "questline", title = "the game's quest line as the Quest progress card", handsOff = true, run = function(r)
+			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			r:Set("cards", true)
+			r:Set(STORY_TAB, true)
+			r:Set("cardQuestProgressOn", true)
+			for _, id in ipairs({ "questProgress", "levelUp", "zone", "subzone", "discover" }) do ns.Cards.Cut(id) end
+			r:Sleep(1)
+			local look = ns.CardLook("questProgress")
+			local allowed, why = ns.CardAllowed("questProgress")
+			r:Log(("look: place %s, align %s, no letterbox %s; letterbox up %s; allowed %s %s"):format(
+				tostring(look.combatPlace), tostring(look.combatAlign), tostring(look.combatBarFallback),
+				tostring(ns.LetterboxUp and ns.LetterboxUp()), tostring(allowed), tostring(why or "")))
+			if not allowed then return r:Fail("the card isn't allowed here: " .. tostring(why)) end
+			local text, kind = GameQuestLine(r, 5)
+			r:Sleep(0.6)
+			local card = ns.Cards.Current()
+			r:Log(("card: %s \"%s\" / \"%s\"; game's line shown %s"):format(tostring(card and card.id),
+				tostring(card and card.name), tostring(card and card.sub), tostring(GameLineShown(text, kind))))
+			r:Verdict(card and card.id == "questProgress" and card.name == "Handful of Oats" and card.sub == "5/8",
+				"the Quest progress card shows \"Handful of Oats\" with 5/8")
+			r:Verdict(not GameLineShown(text, kind), "the game's yellow line is gone")
+			local x, y = CardBox("text")
+			local w, h = UIParent:GetWidth() * UIParent:GetEffectiveScale(), UIParent:GetHeight() * UIParent:GetEffectiveScale()
+			r:Log(("card words at x %s, y %s of %.0f x %.0f"):format(tostring(x and ("%.0f"):format(x)),
+				tostring(y and ("%.0f"):format(y)), w, h))
+			r:Verdict(x and y and x < w * 0.25 and y > h * 0.8, "its words in the top left")
+			r:Shot("Quest progress card, top left", { behind = _G.CinematicCard })
+			text, kind = GameQuestLine(r, 6)
+			r:Sleep(1)
+			card = ns.Cards.Current()
+			r:Log(("after 6/8: card %s \"%s\" / \"%s\"; game's line shown %s"):format(tostring(card and card.id),
+				tostring(card and card.name), tostring(card and card.sub), tostring(GameLineShown(text, kind))))
+			r:Verdict(card and card.id == "questProgress" and card.sub == "6/8" and not GameLineShown(text, kind),
+				"a newer count replaces it, the game's line gone again")
+			ns.Cards.Cut("questProgress")
 		end },
 	},
 })

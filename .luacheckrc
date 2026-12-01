@@ -425,7 +425,9 @@ read_globals = {
 	"seterrorhandler",
 	"tinsert",
 	-- CardMoments.lua
-	"MAX_PLAYER_LEVEL", "ERR_ZONE_EXPLORED", "ERR_ZONE_EXPLORED_XP", "C_MapExplorationInfo", "GetAchievementInfo", "GetCategoryList", "GetCategoryInfo", "GetCategoryNumAchievements",
+	"MAX_PLAYER_LEVEL", "ERR_ZONE_EXPLORED", "ERR_ZONE_EXPLORED_XP", "ERR_QUEST_ADD_ITEM_SII", "ERR_QUEST_ADD_KILL_SII",
+	"ERR_QUEST_ADD_FOUND_SII", "ERR_QUEST_ADD_PLAYER_KILL_SII", "ERR_QUEST_OBJECTIVE_COMPLETE_S",
+	"ERR_QUEST_UNKNOWN_COMPLETE","C_MapExplorationInfo", "GetAchievementInfo", "GetCategoryList", "GetCategoryInfo", "GetCategoryNumAchievements",
 	"GetAchievementNumCriteria", "GetAchievementCriteriaInfo",
 	"FACTION_STANDING_CHANGED", "C_PetJournal", "GetProfessions", "GetProfessionInfo", "GetNumSkillLines",
 	"GetSkillLineInfo", "TRADE_SKILLS", "SECONDARY_SKILLS", "GetQuestTagInfo", "GetBattlefieldWinner",

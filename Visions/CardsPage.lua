@@ -938,6 +938,8 @@ local TIPS = {
 	profession = "A profession learned, or its cap raised (Journeyman, Expert...).",
 	quest = "As you turn in a story quest (campaign, important or legendary) or a dungeon, raid or elite one: " ..
 		"its title.",
+	questProgress = "As a quest's objective counts up (\"Handful of Oats 5/8\"): small in the top bar's left " ..
+		"end, in place of the game's yellow line.",
 	rare = "A rare's name as you first target it, point at it or (out of fights) its nameplate shows. Once " ..
 		"per rare each session.",
 	battleground = "A battleground's or arena's name as the gates open, then Victory or Defeat.",
@@ -2188,7 +2190,7 @@ function ns.CreateCardSettingsPanel(kit)
 	end)
 	for _, id in ipairs({ "cleared", "discover", "newZone", "arrival", "rested", "levelUp", "achievement", "explore", "almost", "step",
 		"reputation", "collect",
-		"profession", "quest", "rare", "battleground", "streak" }) do
+		"profession", "quest", "questProgress", "rare", "battleground", "streak" }) do
 		parts.Part(id, function()
 			if SOULS_TIPS[id] then SoulsRow(id, L[SOULS_TIPS[id]]) end
 			-- (Whose alert a rare RareScanner finds shows as: only with it

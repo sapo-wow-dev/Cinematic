@@ -126,6 +126,11 @@ local EVENTS = {
 		icon = "Interface\\Icons\\Trade_BlackSmithing", inFight = "wait" },
 	{ id = "quest", name = "Story quest", on = "cardQuestOn", priority = 55,
 		icon = "Interface\\Icons\\INV_Misc_Book_07", inFight = "wait" },
+	-- (The game's yellow "Handful of Oats: 5/8" line as a quest's objective
+	-- counts up, in its place: CardMoments.lua. Shown in a fight, where kill
+	-- counts go up.)
+	{ id = "questProgress", name = "Quest progress", on = "cardQuestProgressOn", priority = 30,
+		icon = "Interface\\Icons\\INV_Misc_Note_06", inFight = "show" },
 	{ id = "rare", name = "Rare spotted", on = "cardRareOn", priority = 60,
 		icon = "Interface\\Icons\\Ability_Hunter_MarkedForDeath", inFight = "show" },
 	{ id = "felled", name = "Rare felled", on = "cardFelledOn", priority = 62,
@@ -159,7 +164,7 @@ ns.CARD_GROUPS = {
 	{ name = "Combat", "combatIn", "combatPvp", "combatOut", "attack", "streak", "death", "revived" },
 	{ name = "Bosses and rares", "boss", "bossDown", "cleared", "rare", "felled" },
 	{ name = "Places and travel", "zone", "subzone", "discover", "newZone", "departure", "arrival", "rested", "sleepBag" },
-	{ name = "Your story", "login", "time", "quest" },
+	{ name = "Your story", "login", "time", "quest", "questProgress" },
 	{ name = "Progress", "levelUp", "achievement", "explore", "almost", "step", "reputation", "collect", "profession" },
 	{ name = "Player vs. player", "duel", "battleground" },
 }
@@ -316,7 +321,7 @@ local BASES = { combatIn = "danger", combatPvp = "follow", combatOut = "respite"
 	newZone = "headline", quest = "milestone", battleground = "place",
 	zone = "place", subzone = "follow", departure = "follow", arrival = "follow", login = "place", boss = "place", duel = "place",
 	time = "milestone",
-	reputation = "ticker", collect = "ticker", explore = "ticker", almost = "ticker", step = "ticker", profession = "ticker", rested = "ticker", sleepBag = "ticker",
+	reputation = "ticker", collect = "ticker", explore = "ticker", almost = "ticker", step = "ticker", profession = "ticker", rested = "ticker", sleepBag = "ticker", questProgress = "ticker",
 	streak = "ticker", rare = "rare", bossDown = "triumph", felled = "victory", revived = "victory" }
 -- (What each started from before the families, for the update moving
 -- yours onto them: Core.lua's cardsV7.)

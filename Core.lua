@@ -1784,7 +1784,7 @@ for page, keys in pairs({
 		"cardDiscoverOn", "cardNewZoneOn", "cardDepartureOn", "cardArrivalOn", "cardRestedOn", "cardSleepBagOn", "cardAchievementOn", "cardExploreOn", "cardAlmostOn", "cardStepOn",
 		"cardReputationOn", "cardCollectOn",
 		"cardProfessionOn", "cardQuestOn", "cardClearedOn", "cardRareOn", "cardBattlegroundOn", "cardStreakOn",
-		"cardBossDownOn", "cardFelledOn", "cardRevivedOn", "cardCombatPvpOn" },
+		"cardBossDownOn", "cardFelledOn", "cardRevivedOn", "cardCombatPvpOn", "cardQuestProgressOn" },
 	cameraModes = { "shoulderCam", "skyrideCam" }, -- Cameras > General's Enable Cameras: Shoulder Cam, Skyriding Cam
 	-- Visions > General's Enable Visions over every Vision page's switch: a master,
 	-- as Enable Style is (the user, 2026-11-25: it was a cascade that wrote the
