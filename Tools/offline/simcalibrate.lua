@@ -1,6 +1,6 @@
 -- The calibration test, end to end (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/simcalibrate.lua
--- Dev/SimCalibrateTest.lua (/cine debug simcalibrate) on the stand-in game
+-- Dev/SimCalibrateTest.lua (/cine debug simcalfight, then simcalcity) on the stand-in game
 -- (Forever) with a small pretend world (plates coming and going, a fight
 -- with secret health): both steps run, each minute is saved with its lines,
 -- frames and the profiler's counts; then Tools/sim/convert.py --calibration
@@ -46,6 +46,8 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 	w.Methods.IsEventRegistered = function(self, event) return self._events[event] ~= nil end
 	w.Methods.SetAlpha = function(self, alpha) self._alpha = alpha end
 	w.Methods.GetStatusBarColor = function() return 0, 0.8, 0, 1 end
+	w.Methods.SetStatusBarTexture = function(self, texture) self._barTexture = texture end
+	w.Methods.AddMessage = function() end -- (a chat window's, as the game's)
 	w.Methods.GetAlpha = function(self) return self._alpha or 1 end
 	local hookLines = {}
 	hooksecurefunc = function(a, b, c)
@@ -84,6 +86,7 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 	local bar = w.CreateFrame("StatusBar", nil, player)
 	rawset(bar, "_key", "healthbar")
 	player.healthbar = bar
+	player.unit = "player" -- (the game's unit frames carry their unit)
 	-- (A shortcut field to a part deeper down, a texture: the game's
 	-- PlayerFrame.portrait.)
 	local content = w.CreateFrame("Frame", nil, player)
@@ -94,6 +97,17 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 	content.Portrait = portrait
 	player.portrait = portrait
 	player:RegisterEvent("UNIT_HEALTH")
+	-- (A nameplate the game lists: the recorder takes its parts as the
+	-- bench's plate template.)
+	local plate = w.CreateFrame("Frame", "NamePlate1", UIParent)
+	local unitFrame = w.CreateFrame("Button", nil, plate)
+	rawset(unitFrame, "_key", "UnitFrame")
+	plate.UnitFrame = unitFrame
+	local plateBar = w.CreateFrame("StatusBar", nil, unitFrame)
+	rawset(plateBar, "_key", "healthBar")
+	unitFrame.healthBar = plateBar
+	C_NamePlate = C_NamePlate or {}
+	C_NamePlate.GetNamePlates = function() return { plate } end
 	local target = w.CreateFrame("Button", "TargetFrame", UIParent)
 	-- (The game can answer IsEventRegistered secret: seen at a questing
 	-- minute's end, 2026-12-01.)
@@ -138,8 +152,7 @@ UnitName = function(unit) return unit == "player" and "Tester" or "Mob" end
 C_AddOns = { GetNumAddOns = function() return 1 end, GetAddOnInfo = function() return "CinematicDev" end,
 	IsAddOnLoaded = function() return true, true end }
 
-local box = ""
-ns.PadTestBox = function(text, sub) box = tostring(text) .. " | " .. tostring(sub) end
+ns.PadTestBox = function() end
 ns.PadTestBoxHide = function() end
 local t = 0
 local function World(dt)
@@ -155,8 +168,13 @@ local function World(dt)
 	end
 	if fight and math.random() < 4 * dt then
 		wow.Fire("UNIT_HEALTH", "target")
+		-- (A line the game adds to a mapped frame's window: loot, XP, system.)
+		TargetFrame:AddMessage("Mob loots Linen Cloth")
+		-- (An aura change with its table, as the game's UNIT_AURA sends.)
+		wow.Fire("UNIT_AURA", "player", { isFullUpdate = false, updatedAuraInstanceIDs = { 7 } })
 		-- (The game's own calls: its health bar set, the portrait redrawn.)
 		PlayerFrame.healthbar:SetValue(80)
+		PlayerFrame.healthbar:SetStatusBarTexture("bar")
 		UnitFramePortrait_Update(TargetFrame)
 		-- (And Cinematic's own: its fade setting the player frame's alpha.)
 		ns.SetFrameAlpha(PlayerFrame, 0.5)
@@ -166,6 +184,8 @@ local function World(dt)
 		TargetFrame:SetAlpha(0.6)
 		secretWork = false
 	end
+	-- (A frame the game hides from its C code: no Hide call for a hook.)
+	if fight and t > 1 then rawset(PlayerFrame.Content, "_shown", false) end
 	-- (The game shows the target frame in a fight, hides it out of one.)
 	if fight ~= TargetFrame:IsShown() then
 		if fight then TargetFrame:Show() else TargetFrame:Hide() end
@@ -212,26 +232,29 @@ end
 math.randomseed(3)
 local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
 ns.simCalibrateSeconds = 5 -- (short minutes: the logic is the same, the run stays under a minute)
-ns.HandleSlash("debug simcalibrate")
-local asked = {}
-for _ = 1, 3000 do
-	Advance(0.5)
-	local run = ns.TestKit.Running()
-	if not run then break end
-	-- (You start by mobs: "By mobs" first, then the city's Ready.)
-	local buttons = run.buttons or {}
-	if not asked[box] and buttons["By mobs"] then
-		asked[box] = true
-		fight = true
-		wow.Fire("PLAYER_REGEN_DISABLED")
-		Click(buttons["By mobs"])
-	elseif not asked[box] and box:find("Ready", 1, true) and buttons.Ready then
-		asked[box] = true
+-- (Two tests, one place each: the fight minute, then the city's.)
+local function RunMinute(command, fighting)
+	ns.HandleSlash(command)
+	local clicked = false
+	for _ = 1, 3000 do
+		Advance(0.5)
+		local run = ns.TestKit.Running()
+		if not run then break end
+		local buttons = run.buttons or {}
+		if not clicked and buttons.Ready then
+			clicked = true
+			fight = fighting
+			wow.Fire(fighting and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
+			Click(buttons.Ready)
+		end
+	end
+	if fight then
 		fight = false
 		wow.Fire("PLAYER_REGEN_ENABLED")
-		Click(buttons.Ready)
 	end
 end
+RunMinute("debug simcalfight", true)
+RunMinute("debug simcalcity", false)
 fight = false
 -- (The addon's own errors while it ran: none, or the counts are of a broken run.)
 local addonErrors = {}
@@ -239,18 +262,26 @@ for _, line in ipairs(ns.db and ns.db.log or {}) do
 	if line:find(" ERROR: ") or line:find(" safety: ") then addonErrors[#addonErrors + 1] = line:sub(1, 300) end
 end
 Check("no errors from Cinematic while it ran", #addonErrors == 0, table.concat(addonErrors, "\n  "))
-Check("the order follows where you are: the fight minute first, then the city's",
-	Has(CinematicDB.simCalibrateTestLog, "simcal quest|") and Has(CinematicDB.simCalibrateTestLog, "simcal city|")
-	and (function()
-		local q, c
-		for i, line in ipairs(CinematicDB.simCalibrateTestLog) do
-			if line:find("simcal quest|", 1, true) then q = i end
-			if line:find("simcal city|", 1, true) then c = i end
-		end
-		return q and c and q < c
-	end)())
-local log = CinematicDB.simCalibrateTestLog
-Check("finished DONE", Has(log, "DONE: ") ~= nil, Has(log, "DONE: ") or tostring(ns.TestKit.Running()))
+-- (Both tests' logs, one after the other, for the checks below.)
+local fightLog, cityLog = CinematicDB.simCalFightTestLog or {}, CinematicDB.simCalCityTestLog or {}
+Check("each test records its own place: the fight test the quest minute, the city test the city's",
+	Has(fightLog, "simcal quest|") ~= nil and Has(fightLog, "simcal city|") == nil
+	and Has(cityLog, "simcal city|") ~= nil and Has(cityLog, "simcal quest|") == nil)
+local log = {}
+for _, line in ipairs(fightLog) do log[#log + 1] = line end
+for _, line in ipairs(cityLog) do log[#log + 1] = line end
+Check("both finished DONE", Has(fightLog, "DONE: ") ~= nil and Has(cityLog, "DONE: ") ~= nil,
+	tostring(Has(fightLog, "DONE: ")) .. " / " .. tostring(Has(cityLog, "DONE: ")))
+Check("the fight list's rows saved a second into the fight (rule, cine, fight, hold)",
+	CinematicDB.simCalibration and CinematicDB.simCalibration.quest
+	and tostring(CinematicDB.simCalibration.quest.header.fightRows or ""):find("^[%w]+=[01%-!],[01%-!],[01%-!],[01%-!]") ~= nil
+	and tonumber(CinematicDB.simCalibration.quest.header.fightRowsAt) ~= nil,
+	CinematicDB.simCalibration and CinematicDB.simCalibration.quest
+	and tostring(CinematicDB.simCalibration.quest.header.fightRows):sub(1, 80))
+Check("the city minute after the fight: how long since it ended saved (sinceFight)",
+	CinematicDB.simCalibration and CinematicDB.simCalibration.city
+	and tonumber(CinematicDB.simCalibration.city.header.sinceFight) ~= nil,
+	CinematicDB.simCalibration and CinematicDB.simCalibration.city and CinematicDB.simCalibration.city.header.sinceFight)
 local cal = CinematicDB.simCalibration or {}
 for _, key in ipairs({ "city", "quest" }) do
 	local rec = cal[key]
@@ -285,6 +316,21 @@ Check("the player frame's shortcut fields mapped: healthbar, portrait (a texture
 	and (qmap.PlayerFrame.keys or ""):find("portrait=PlayerFrame.Content.Portrait", 1, true) ~= nil
 	and qmap["PlayerFrame.Content.Portrait"] and qmap["PlayerFrame.Content.Portrait"].kind == "Texture",
 	qmap.PlayerFrame and qmap.PlayerFrame.keys)
+Check("the first nameplate's parts saved as the plate template (relative paths, its fields)", (function()
+	local pm = cal.quest and cal.quest.plateMap or {}
+	return pm["."] ~= nil and pm.UnitFrame and pm.UnitFrame.parent == "." and pm["UnitFrame.healthBar"]
+		and pm["UnitFrame.healthBar"].kind == "StatusBar" and (pm["."].keys or ""):find("UnitFrame=UnitFrame", 1, true) ~= nil
+end)(), cal.quest and cal.quest.plateMap and cal.quest.plateMap["."] and cal.quest.plateMap["."].keys)
+Check("a frame shown or hidden with no Show or Hide call still written (the snapshot looks)",
+	cal.quest and Has(cal.quest.lines, "\ts\tframe:PlayerFrame%.Content\tshown\tfalse") ~= nil)
+Check("the game's chat window lines written (AddMessage)", cal.quest
+	and Has(cal.quest.lines, "\t[hu]\tF:TargetFrame:AddMessage\ts:Mob loots") ~= nil)
+Check("an event's table argument written as JSON (UNIT_AURA's updateInfo)", cal.quest
+	and Has(cal.quest.lines, '\te\tUNIT_AURA\ts:player\tj:{.*"updatedAuraInstanceIDs":%[7%]') ~= nil,
+	cal.quest and Has(cal.quest.lines, "\te\tUNIT_AURA\t"))
+Check("a unit frame's unit mapped, a bar's texture sets written", qmap.PlayerFrame and qmap.PlayerFrame.unit == "player"
+	and Has(cal.quest.lines, "\t[hu]\tF:PlayerFrame%.healthbar:SetStatusBarTexture\t") ~= nil,
+	qmap.PlayerFrame and qmap.PlayerFrame.unit)
 Check("a status bar's color, value and range mapped", qmap["PlayerFrame.healthbar"]
 	and (qmap["PlayerFrame.healthbar"].color or ""):find("^[%d.]+,[%d.]+,[%d.]+,[%d.]+$") ~= nil
 	and qmap["PlayerFrame.healthbar"].value ~= nil and (qmap["PlayerFrame.healthbar"].range or ""):find(",") ~= nil,
@@ -349,6 +395,15 @@ Check("the bench stands in for the game's frames from the recording's map and re
 	compared:find("stand%-ins %(the recording's%)") ~= nil
 	and compared:find("calls replayed: [1-9]%d* %(recorded; [1-9]%d* of them caller not said") ~= nil,
 	compared:match("the game's frames:[^\n]*"))
+local report = ""
+local reportFile = io.open("Tools/sim/calibration/calibrate-offline-forever.txt", "r")
+if reportFile then report = reportFile:read("*a") reportFile:close() end
+-- (How many differ isn't weighed here: the stand-in's game side runs a fresh
+-- install's profile, the bench your saved settings.)
+Check("the fight list's rows compared at that moment on the bench",
+	report:find("fight list rows at [%d.]+ s %(rule,cine,fight,hold%): %d+ of [1-9]%d* differ") ~= nil
+	and not report:find("the bench never got there", 1, true),
+	report:match("fight list rows[^\n]*"))
 Check("the frame files written where --out says, the repo's left alone",
 	io.open(outDir .. "/blizzard/forever.lua", "r") ~= nil and io.open(outDir .. "/Frames.lua", "r") ~= nil)
 os.remove(outDir .. "/blizzard/forever.lua")

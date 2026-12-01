@@ -63,7 +63,8 @@ for _, name in ipairs(names) do
 		local client = h.client or name:match("%-(%a[%a_]*)$") or "forever"
 		local rate = fps or math.floor((tonumber(h.fps) or 60) + 0.5)
 		for _, profile in ipairs(profiles) do
-			local bench = Bench.New({ client = client, fps = rate, frameMap = (Bench.FrameMap(scenario, client)) })
+			local bench = Bench.New({ client = client, fps = rate, frameMap = (Bench.FrameMap(scenario, client)),
+				plateMap = scenario.plateMap })
 			bench:Play(scenario, { profile = profile })
 			local text = bench:Report()
 			local path = ("%s/%s-%s.txt"):format(OUT, name, profile)

@@ -28,6 +28,7 @@ ns.SIM_FRAME_ROOTS = {
 		"UIParent, ChatFrame4EditBox",
 		"UIParent, ChatFrame5",
 		"UIParent, ChatFrame5EditBox",
+		"UIParent, ChatFrame5Tab",
 		"UIParent, ChatFrame6",
 		"UIParent, ChatFrame6EditBox",
 		"UIParent, ChatFrame6Tab",

@@ -40,6 +40,7 @@ setting changed by something else) is refused unless --force: its events
 aren't the game's alone.
 """
 import glob
+import json
 import os
 import re
 import sys
@@ -97,7 +98,10 @@ def load_db(path, root="CinematicRecorderDB", key="recordings"):
         frames = [rec["frames"][i] for i in range(1, len(rec["frames"]) + 1)] if rec["frames"] is not None else []
         # (The game's frames mapped at the start: path -> facts. Older recordings have none.)
         frame_map = to_py(rec["frameMap"]) if rec["frameMap"] is not None else {}
-        out[str(name)] = {"header": header, "lines": lines, "frames": frames, "frameMap": frame_map}
+        # (A nameplate's parts, the template the bench builds each plate from.)
+        plate_map = to_py(rec["plateMap"]) if rec["plateMap"] is not None else {}
+        out[str(name)] = {"header": header, "lines": lines, "frames": frames, "frameMap": frame_map,
+                          "plateMap": plate_map}
     return out
 
 
@@ -113,6 +117,13 @@ def decode(text):
         return number(text[2:])
     if text.startswith("b:"):
         return text[2:] == "true"
+    if text.startswith("j:"):
+        # (A plain table, UNIT_AURA's updateInfo: its secrets stay "?", the
+        # bench makes them secret again.)
+        try:
+            return json.loads(text[2:])
+        except ValueError:
+            return None
     return None  # (t, f: a table or function: not kept)
 
 
@@ -273,8 +284,19 @@ def convert(name, rec):
                 args = [ok] + [decode(x) for x in rest[1:]]
             else:
                 args = [decode(x) for x in rest]
+            def clean(value):
+                # (A table's text hidden as an argument's: GUIDs, names.)
+                if isinstance(value, dict):
+                    return {k: clean(v) for k, v in value.items()}
+                if isinstance(value, list):
+                    return [clean(v) for v in value]
+                if isinstance(value, str) and value != "?":
+                    return h.guid(value) if GUID.match(value) else h.text(value)
+                return value
             for i, value in enumerate(args):
-                if isinstance(value, str):
+                if isinstance(value, (dict, list)):
+                    args[i] = clean(value)
+                elif isinstance(value, str):
                     if GUID.match(value):
                         args[i] = h.guid(value)
                     elif kind == "e" and event.startswith("CHAT_MSG_") and i == 0:
@@ -290,13 +312,19 @@ def convert(name, rec):
             # "F:<path>"; text is hidden as an event's is. "u": the same, its
             # caller not said (a secret stack), kept as "u".
             args = []
+            # (A chat window's line: its text is anyone's words, kept only as
+            # its length, as a chat event's message is.)
+            chat_line = parts[2].endswith(":AddMessage")
             for x in parts[3:]:
                 if x.startswith("F:"):
                     args.append(x)
                     continue
                 value = decode(x)
                 if isinstance(value, str):
-                    value = h.guid(value) if GUID.match(value) else h.text(value)
+                    if chat_line and not args:
+                        value = "x" * len(value)
+                    else:
+                        value = h.guid(value) if GUID.match(value) else h.text(value)
                 args.append(value)
             parsed.append((t, kind, parts[2]) + tuple(args))
         elif kind == "m" and len(parts) >= 3:
@@ -309,7 +337,11 @@ def convert(name, rec):
     frame_map = {}
     for path, info in (rec.get("frameMap") or {}).items():
         frame_map[str(path)] = {str(k): (h.text(v) if isinstance(v, str) else v) for k, v in info.items()}
-    return {"header": header, "frames": rec["frames"], "stream": parsed, "frameMap": frame_map}, notes
+    plate_map = {}
+    for path, info in (rec.get("plateMap") or {}).items():
+        plate_map[str(path)] = {str(k): (h.text(v) if isinstance(v, str) else v) for k, v in info.items()}
+    return {"header": header, "frames": rec["frames"], "stream": parsed, "frameMap": frame_map,
+            "plateMap": plate_map}, notes
 
 
 def lua_value(value):
@@ -344,6 +376,11 @@ def render(scenario):
     out.append("\tframeMap = {")
     for path in sorted(scenario.get("frameMap") or {}):
         out.append("\t\t[%s] = %s," % (lua_value(path), lua_value(scenario["frameMap"][path])))
+    out.append("\t},")
+    # (A nameplate's parts: the bench builds each plate from them.)
+    out.append("\tplateMap = {")
+    for path in sorted(scenario.get("plateMap") or {}):
+        out.append("\t\t[%s] = %s," % (lua_value(path), lua_value(scenario["plateMap"][path])))
     out.append("\t},")
     out.append("\tstream = {")
     for entry in scenario["stream"]:
@@ -477,10 +514,13 @@ def selftest():
 "0.090\th\tF:PlayerFrame.healthbar:SetValue\tn:250",
 "0.095\th\tPlaySound\tn:567\ts:Aldren",
 "0.097\tu\tF:PlayerFrame.healthbar:SetValue\tn:240",
+"0.0975\tu\tF:ChatFrame1:AddMessage\ts:Aldren loots Linen\tn:1",
+"0.098\te\tUNIT_AURA\ts:player\tj:{\"isFullUpdate\":false,\"addedAuras\":[{\"spellId\":1459,\"sourceGUID\":\"Player-4395-0ABC\",\"isHelpful\":true}]}",
 },
 ["frames"] = { 16.6, 16.8 },
 ["frameMap"] = { ["PlayerFrame"] = { ["kind"] = "Button", ["name"] = "PlayerFrame", ["root"] = "true", ["shown"] = "true",
   ["rect"] = "10.0,600.0,232.0,100.0", ["events"] = "UNIT_HEALTH:player" } },
+["plateMap"] = { ["UnitFrame.healthBar"] = { ["kind"] = "StatusBar", ["parent"] = "UnitFrame", ["path"] = "UnitFrame.healthBar" } },
 },
 ["t2"] = { ["header"] = { ["name"] = "t2", ["flags"] = "other addons loaded" }, ["lines"] = {}, ["frames"] = {} },
 },
@@ -504,6 +544,10 @@ def selftest():
                      '"cursor", "focus", "PlayerFrame" }', '"frame:TargetFrame", "shown", true }',
                      '"h", "UnitFramePortrait_Update", "F:TargetFrame" }', '"h", "F:PlayerFrame.healthbar:SetValue", 250 }',
                      '"h", "PlaySound", 567, "Player1" }', '"u", "F:PlayerFrame.healthbar:SetValue", 240 }',
+                     '["UnitFrame.healthBar"] = { ["kind"] = "StatusBar"',
+                     '"u", "F:ChatFrame1:AddMessage", "xxxxxxxxxxxxxxxxxx", 1 }',
+                     '"UNIT_AURA", "player", { ["addedAuras"] = { { ["isHelpful"] = true, ["sourceGUID"] = "Player-0-',
+                     '["spellId"] = 1459 } }, ["isFullUpdate"] = false }',
                      '["PlayerFrame"] = { ["events"] = "UNIT_HEALTH:player"',
                      '"exists", true', '"zone"] = "Stormwind City"', '"note"] = "with Player1"'):
             if want not in text:
@@ -549,7 +593,8 @@ def main():
         files = [("file", args[1])]
         args = args[2:]
     if not files:
-        print("no saved file found (/simrec start, stop, then /reload; or /cine debug simcalibrate, then /reload)")
+        print("no saved file found (/simrec start, stop, then /reload; or /cine debug simcalfight or simcalcity, "
+              "then /reload)")
         sys.exit(1)
     wanted = set(args)
     done = 0

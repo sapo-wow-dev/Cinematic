@@ -232,6 +232,13 @@ local READS = {
 	{ "hp", "UnitHealth" }, { "hpmax", "UnitHealthMax" }, { "power", "UnitPower" }, { "powermax", "UnitPowerMax" },
 	{ "combat", "UnitAffectingCombat" }, { "dead", "UnitIsDeadOrGhost" }, { "isplayer", "UnitIsPlayer" },
 	{ "cast", "UnitCastingInfo" }, { "chan", "UnitChannelInfo" },
+	-- (How Cinematic sorts a plate, Effects.lua PlateKind and the plate rows:
+	-- without them the bench's stub said yes to both of the first two, and a
+	-- hostile mob read as a friendly player's minion, qc9ec.)
+	{ "friend", function(unit) return UnitIsFriend("player", unit) end },
+	{ "controlled", "UnitPlayerControlled" },
+	{ "canattack", function(unit) return UnitCanAttack("player", unit) end },
+	{ "classification", "UnitClassification" }, { "tapdenied", "UnitIsTapDenied" },
 }
 -- You (unit "player"), the bench's player fields.
 local YOU = {
@@ -428,7 +435,9 @@ end
 -- whether it has an OnUpdate. paths[frame] = path. Roots and their parents up
 -- to UIParent; under a root, its status bars (depth 4).
 local MAP_DEPTH = 4
-function Core.MapFrames(roots)
+-- (shortcutDepth: how far shortcut fields are followed, 2 by default; a
+-- nameplate's parts sit one deeper, plate.UnitFrame.healthBar.)
+function Core.MapFrames(roots, shortcutDepth)
 	local map, paths = {}, {}
 	local function Add(frame)
 		if type(frame) ~= "table" or paths[frame] then return paths[frame] end
@@ -454,6 +463,10 @@ function Core.MapFrames(roots)
 		info.onUpdate = Get("GetScript", "OnUpdate") ~= nil and "true" or "false"
 		info.onEvent = Get("GetScript", "OnEvent") ~= nil and "true" or "false"
 		info.mouse = Text(Get("IsMouseEnabled"))
+		-- (The unit a unit frame shows, its .unit: Cinematic reads it, and
+		-- without it every bar set re-dressed the frame on the bench, qb238.)
+		local okUnit, unit = pcall(function() return rawget(frame, "unit") end)
+		if okUnit and Plain(unit) and unit ~= "" then info.unit = unit end
 		-- (A status bar's color, value and range as it starts: the bench's
 		-- stand-in starts from them. "?" a secret one.)
 		if info.kind == "StatusBar" then
@@ -488,7 +501,7 @@ function Core.MapFrames(roots)
 	-- Style/UnitStyle.lua Parts). Each target mapped too (textures and texts
 	-- as well), and written "key=path|key=path"; a frame found by one has its
 	-- own read in turn (TargetFrame.totFrame's bars), to SHORTCUT_DEPTH.
-	local SHORTCUT_DEPTH, SHORTCUT_MAX = 2, 60
+	local SHORTCUT_DEPTH, SHORTCUT_MAX = shortcutDepth or 2, 60
 	-- (Not a field pointing up, at its parent or the screen's frames: those
 	-- aren't its parts, and UIParent mapped made the bench parent it to itself.)
 	local function Shortcuts(frame, depth)
@@ -531,6 +544,59 @@ function Core.MapFrames(roots)
 	return map, paths
 end
 
+-- The chat windows as GetChatWindowInfo has them: "id=name,shown,docked|..."
+-- (shown and docked 1 or 0). Cinematic finds its live log's tab by name
+-- (Diagnostics.lua): 812 of its own lines a minute into the "cinematic" tab
+-- in the game, none on the bench, which answered no window (qb5c4).
+function Core.ChatWindows()
+	local list = {}
+	if not GetChatWindowInfo then return "" end
+	for id = 1, NUM_CHAT_WINDOWS or 10 do
+		local ok, name, _, _, _, _, _, shown, _, docked = pcall(GetChatWindowInfo, id)
+		if ok and Plain(name) and name ~= "" then
+			list[#list + 1] = ("%d=%s,%d,%d"):format(id, (name:gsub("[|,=\t\r\n]", " ")), shown and 1 or 0,
+				docked and 1 or 0)
+		end
+	end
+	return table.concat(list, "|")
+end
+
+-- A nameplate's parts as a template the bench builds each plate from: the
+-- plate's map with its own path cut off ("." the plate, "UnitFrame.healthBar"
+-- a part), parents the same way. Taken from the first plate a stream sees:
+-- the game's plates are all built alike (one pool of one template).
+function Core.MapPlate(plate)
+	local platePath = FramePath(plate)
+	if not platePath then return nil end
+	local map = Core.MapFrames({ plate }, 3)
+	local prefix = platePath .. "."
+	local function Rel(path)
+		if path == platePath then return "." end
+		if path and path:sub(1, #prefix) == prefix then return path:sub(#prefix + 1) end
+	end
+	local template = {}
+	for path, info in pairs(map) do
+		local rel = Rel(path)
+		if rel then
+			local copy = {}
+			for k, v in pairs(info) do copy[k] = v end
+			copy.path, copy.root, copy.name = rel, nil, nil
+			copy.parent = info.parent and Rel(info.parent) or nil
+			if info.keys then
+				local list = {}
+				for pair in info.keys:gmatch("[^|]+") do
+					local key, target = pair:match("^([^=]+)=(.+)$")
+					local relTarget = target and Rel(target)
+					if relTarget then list[#list + 1] = key .. "=" .. relTarget end
+				end
+				copy.keys = table.concat(list, "|")
+			end
+			template[rel] = copy -- ("." the plate itself)
+		end
+	end
+	return template
+end
+
 -- Which of the stream's events each mapped frame is registered for (with its
 -- units: "UNIT_HEALTH:player,vehicle"): the bench sends it those, so a hook
 -- on its OnEvent runs as often as the game's did. Read at the stream's end,
@@ -561,17 +627,45 @@ end
 
 -- The global functions Cinematic hooks that the game's code calls (the
 -- replay calls each, so Cinematic's hook runs). Not SetCVar or ConsoleExec:
--- the bench writes settings itself. Not ReloadUI or the test helpers.
+-- the bench writes settings itself. Not ReloadUI or the test helpers. Hooked
+-- by name in the code, and through a list in a loop (Camera, ChatCam,
+-- QuestCam, ShoulderCam, SkyrideCam, Frames, CenterPanels, ActionBarStyle,
+-- QuestTrackerStyle, TooltipStyle, RaidStyle, HealVisionFrames, Slash): those
+-- were missing, and Raid frame dress ran 61 times a second in the game, never
+-- on the bench (qb238).
 Core.HOOKED_FUNCTIONS = { "TakeTaxiNode", "SetItemRef", "JumpOrAscendStart", "UpdateUIPanelPositions",
 	"UpdateContainerFrameAnchors", "UnitFramePortrait_Update", "ToggleSheath", "ToggleAutoRun",
 	"TargetFrame_UpdateAuras", "StaticPopup_Show", "StartDuel", "SortBags", "SitStandOrDescendStart", "SendWho",
 	"PlaySound", "MerchantFrame_Update", "LootFrame_Show", "InspectUnit", "FadingFrame_Show", "FCF_StopAlertFlash",
 	"FCF_StartAlertFlash", "FCF_OpenTemporaryWindow", "DoEmote", "DisplayInterfaceActionBlockedMessage",
-	"ConfirmSummon", "CompactUnitFrame_UpdateCenterStatusIcon", "AcceptDuel" }
+	"ConfirmSummon", "CompactUnitFrame_UpdateCenterStatusIcon", "AcceptDuel",
+	-- (Hooked through lists.)
+	"CameraZoomIn", "CameraZoomOut", "MoveViewLeftStart", "MoveViewLeftStop", "MoveViewRightStart",
+	"MoveViewRightStop", "MoveViewUpStart", "MoveViewUpStop", "MoveViewDownStart", "MoveViewDownStop", "SetView",
+	"ResetView", "CameraOrSelectOrMoveStart", "CameraOrSelectOrMoveStop", "TurnOrActionStart", "TurnOrActionStop",
+	"TurnLeftStart", "TurnRightStart", "PitchUpStart", "PitchUpStop", "PitchDownStart", "PitchDownStop",
+	"MoveForwardStart", "MoveForwardStop", "MoveBackwardStart", "MoveBackwardStop", "AscendStop", "DescendStop",
+	"AcceptQuest", "AcknowledgeAutoAcceptQuest", "CompleteQuest", "GetQuestReward", "SelectAvailableQuest",
+	"SelectActiveQuest", "SelectGossipAvailableQuest", "SelectGossipActiveQuest", "SelectGossipOption",
+	"OpenAllBags", "ToggleAllBags", "OpenBag", "ToggleBag", "ToggleBackpack", "OpenBackpack",
+	"TargetNearestEnemy", "TargetNearestEnemyPlayer", "TargetNearest", "TargetNearestFriend",
+	"TargetNearestPartyMember", "TargetNearestRaidMember", "TargetLastTarget", "TargetLastEnemy", "TargetUnit",
+	"FCF_DockFrame", "FCF_UnDockFrame", "PlayerFrame_UpdateLevel", "PlayerFrame_ToPlayerArt",
+	"PlayerFrame_ToVehicleArt", "TargetFrame_CheckLevel", "ShowUIPanel", "HideUIPanel",
+	"ActionButton_ShowOverlayGlow", "ActionButton_HideOverlayGlow", "ObjectiveTracker_Update", "QuestWatch_Update",
+	"WatchFrame_Update", "SharedTooltip_SetBackdropStyle", "GameTooltip_SetBackdropStyle",
+	"CompactUnitFrame_UpdateInRange", "CompactUnitFrame_UpdateAll", "DefaultCompactUnitFrameSetup",
+	"DefaultCompactMiniFrameSetup", "CompactUnitFrame_UpdateHealthColor", "CompactUnitFrame_UpdateName" }
 -- The methods on a mapped frame whose calls are written (status bars' values
 -- and colors: Cinematic's unit frame hooks; alpha: its fades put back).
-Core.HOOKED_METHODS = { "SetAlpha" }
-Core.HOOKED_BAR_METHODS = { "SetValue", "SetMinMaxValues", "SetStatusBarColor" }
+-- (AddMessage: a chat window's lines, from chat and from loot, XP and the
+-- system: Cinematic's chat history and line copies run on them, 18 and 59 a
+-- second in the game's fight minute, next to none on the bench, qc9ec. The
+-- converter hides the text.)
+Core.HOOKED_METHODS = { "SetAlpha", "AddMessage" }
+-- (SetStatusBarTexture too: half of Cinematic's "Unit frame game set" runs
+-- from the game's texture sets, missing on the bench, qb238.)
+Core.HOOKED_BAR_METHODS = { "SetValue", "SetMinMaxValues", "SetStatusBarColor", "SetStatusBarTexture" }
 
 -- Recording a stream ---------------------------------------------------------------
 -- The game's events and what changed, into target.lines, each frame's length
@@ -585,8 +679,43 @@ Core.HOOKED_BAR_METHODS = { "SetValue", "SetMinMaxValues", "SetStatusBarColor" }
 -- replay's handler sees what the game's did).
 
 -- One value as text, typed for the converter: s:text, n:12, b:true, x (nil),
--- ? (secret), t (a table), f (a function). Tabs and line breaks in text
--- become spaces (the line's separators).
+-- ? (secret), j:<JSON> (a plain table, UNIT_AURA's updateInfo: a secret in it
+-- as "?"), t (a table it couldn't write), f (a function). Tabs and line
+-- breaks in text become spaces (the line's separators).
+-- (The table: without it the bench's UNIT_AURA came with none, and
+-- Cinematic peeked the buffs at every aura change the game's didn't, qb238.)
+local JSON_DEPTH, JSON_MAX = 4, 60
+local function Json(value, depth, budget)
+	if Secret(value) then return '"?"' end
+	local kind = type(value)
+	if kind == "string" then
+		return '"' .. value:gsub('[%c"\\]', function(c)
+			if c == '"' or c == "\\" then return "\\" .. c end
+			return " "
+		end) .. '"'
+	elseif kind == "number" then
+		if value ~= value or value == math.huge or value == -math.huge then return "null" end
+		return tostring(value)
+	elseif kind == "boolean" then
+		return tostring(value)
+	elseif kind ~= "table" or depth > JSON_DEPTH then
+		return "null"
+	end
+	budget.n = budget.n + 1
+	if budget.n > JSON_MAX then return "null" end
+	local n = #value
+	local parts = {}
+	if n > 0 then
+		for i = 1, n do parts[i] = Json(value[i], depth + 1, budget) end
+		return "[" .. table.concat(parts, ",") .. "]"
+	end
+	for k, v in pairs(value) do
+		if type(k) == "string" and not Secret(k) and type(v) ~= "function" then
+			parts[#parts + 1] = Json(k, depth + 1, budget) .. ":" .. Json(v, depth + 1, budget)
+		end
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
 function Core.Encode(value)
 	if Secret(value) then return "?" end
 	local kind = type(value)
@@ -594,6 +723,10 @@ function Core.Encode(value)
 	if kind == "string" then return "s:" .. value:gsub("[\t\r\n]", " ") end
 	if kind == "number" then return "n:" .. tostring(value) end
 	if kind == "boolean" then return "b:" .. tostring(value) end
+	if kind == "table" and type(rawget(value, 0)) ~= "userdata" then
+		local ok, text = pcall(Json, value, 1, { n = 0 })
+		if ok then return "j:" .. text end
+	end
 	return kind:sub(1, 1)
 end
 local Encode = Core.Encode
@@ -737,8 +870,28 @@ streamTicker:SetScript("OnUpdate", function(_, elapsed)
 	if s.since >= (s.opts.every or 0.2) then
 		s.since = 0
 		Core.Snapshot()
-		Core.LookCursor()
+		-- (Each mapped frame's shown state looked at too: the game shows some
+		-- from its C code, no Show call for the hook, GameTooltip over a unit:
+		-- the city minute's "tooltip shown" ticks were 12 a second in the
+		-- game, 1 on the bench, qb238. What the hooks missed is the game's.)
+		if s.paths then
+			for frame in pairs(s.paths) do ShownCheck(frame) end
+		end
+		-- (The first nameplate seen: its parts as the template for the
+		-- bench's plates, target.plateMap. Only with the frame map asked for.)
+		if s.opts.roots and not s.target.plateMap and C_NamePlate and C_NamePlate.GetNamePlates then
+			local ok, list = pcall(C_NamePlate.GetNamePlates)
+			local plate = ok and type(list) == "table" and list[1] or nil
+			if plate and not Secret(plate) then
+				local okMap, template = pcall(Core.MapPlate, plate)
+				if okMap and template and next(template) then s.target.plateMap = template end
+			end
+		end
 	end
+	-- (The cursor every frame, written only when it moved: at 0.2 s the bench
+	-- saw a fifth of the mouse moves Cinematic's tick saw, qb238 "tick busy:
+	-- mouse moved" 0.18 a second against the game's 0.98.)
+	Core.LookCursor()
 	if s.opts.frame then s.opts.frame(s, GetTime() - s.started) end
 end)
 

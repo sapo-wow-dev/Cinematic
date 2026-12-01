@@ -188,6 +188,7 @@ local function Start(name, note)
 		after = After, frame = Frame, roots = roots, calls = true })
 	CinematicRecorderDB.recordings[name].frameMap = r.frameMap -- (the same table: its events filled in at the stop)
 	h.frameRoots = ("%d of %d found"):format(#roots, #(ns.SIM_FRAME_ROOTS and ns.SIM_FRAME_ROOTS[r.client] or {}))
+	h.chatWindows = Core.ChatWindows() -- (the bench's GetChatWindowInfo)
 	badgeShown = -1
 	Badge(name, 0)
 	badge:Show()
@@ -238,6 +239,8 @@ function Stop(why)
 	local s = Core.StopStream()
 	Core.readCombatLog = false
 	local saved = CinematicRecorderDB.recordings[r.name]
+	-- (The nameplate template, taken when the first plate showed: SimCore.)
+	if saved and r.plateMap then saved.plateMap = r.plateMap end
 	local h, length = Close(saved, why or "/simrec stop", s and s.length)
 	CinematicRecorderDB.active = nil
 	local back = PutBack()

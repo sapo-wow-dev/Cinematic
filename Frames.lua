@@ -7046,14 +7046,17 @@ do
 	local function IsBuffButton(child)
 		return child.buttonInfo ~= nil or ns.BuffIconOf(child) ~= nil
 	end
-	local function Walk(fn, arg, depth, ...)
+	-- (extra, not "arg": a Lua 5.1 built with its old vararg compatibility, as
+	-- the offline stand-in's, makes its own arg in a function with ... and
+	-- hid this one: the replay bench's buff peeks errored. The game's Lua ran it.)
+	local function Walk(fn, extra, depth, ...)
 		for i = 1, select("#", ...) do
 			local child = select(i, ...)
 			local ok, isButton = pcall(IsBuffButton, child)
 			if ok and isButton then
-				fn(child, arg)
+				fn(child, extra)
 			elseif depth > 1 and child.GetChildren then
-				Walk(fn, arg, depth - 1, child:GetChildren())
+				Walk(fn, extra, depth - 1, child:GetChildren())
 			end
 		end
 	end

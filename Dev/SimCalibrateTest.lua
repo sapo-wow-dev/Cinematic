@@ -1,28 +1,56 @@
--- /cine debug simcalibrate: the replay bench's calibration (Tools/sim-plan.md
--- part 5). Cinematic runs as you play it (CineMode left alone, your own
+-- /cine debug simcalfight and simcalcity: the replay bench's calibration
+-- (Tools/sim-plan.md part 5), one minute each, run where you are. Cinematic runs as you play it (CineMode left alone, your own
 -- settings), and for one minute at a time the game's events are recorded
 -- (the recorder's stream, Tools/sim/recorder/SimCore.lua) while Cinematic's
 -- profiler counts every section's calls (ns.StartProfile, quiet). The bench
 -- then replays that same minute with the same saved settings, and
 -- Tools/sim/calibrate.lua compares its runs a second per job with the
 -- profiler's calls a second: where they differ, the bench is wrong and gets
--- fixed before its engine map is used. Steps:
---   1 first   where you are now: a busy city (stand still a minute) or by
---             mobs (play normally a minute), picked by a button
---   2 second  the other place's minute
--- (Either order: a test starts with the place you're in, not a trip.)
--- Each minute is saved in CinematicDB.simCalibration[<step>] (the lines, the
--- frames, a header with the profiler's counts). After the run:
+-- fixed before its engine map is used. simcalfight: a minute by mobs,
+-- fighting a few; simcalcity: a minute standing still in a busy city.
+-- Each minute is saved in CinematicDB.simCalibration["quest" or "city"] (the
+-- lines, the frames, a header with the profiler's counts), the other's kept.
+-- After a run:
 --   python -I Tools/sim/convert.py --calibration
 --   python -I Tools/offline/run.py Tools/sim/calibrate.lua
 -- CVAR_UPDATE and CONSOLE_MESSAGE are left out of the recording: with
 -- Cinematic on, most are its own writes, and the bench sends those itself
--- when Cinematic writes in the replay. Into CinematicDB.simCalibrateTestLog.
+-- when Cinematic writes in the replay. Into CinematicDB.simCalFightTestLog
+-- and simCalCityTestLog.
 -- Dev copy only.
 local _, ns = ...
 
 local Core = ns.SimCore
-local calibrateFirst -- (which place step 1 took: step 2 takes the other)
+-- (When the last fight ended, for each minute's header.sinceFight: the bench
+-- plays a fight that long before, so Cinematic's calm timer is where the
+-- game's was. The city minute after the questing one had it running.)
+local lastFightEnd
+local fightWatch = CreateFrame("Frame")
+fightWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
+fightWatch:SetScript("OnEvent", function() lastFightEnd = GetTime() end)
+
+-- The fight list's rows as Cinematic answers them, a second into the first
+-- fight: "key=rule,cine,fight,hold;..." (1, 0, or - for no answer). The bench
+-- asks the same at the same moment (Tools/sim/calibrate.lua FightRows, the
+-- same questions): where they differ is why the bench's fight list held rows
+-- the game's didn't (the bars, totems, cooldown bars up on the bench, q9212).
+local function Mark(value)
+	if value == nil then return "-" end
+	return value and "1" or "0"
+end
+local function FightRows()
+	local list = {}
+	local facts = ns.RuleFacts and ns.RuleFacts(true)
+	for _, item in ipairs(ns.COMBAT_SHOW or {}) do
+		local okRule, rule = pcall(ns.RuleShows, item.key, facts)
+		local okCine, cine = pcall(ns.IsCineShowOn, item.key)
+		local okFight, fight = pcall(ns.IsCombatShowOn, item.key)
+		local okHold, hold = pcall(ns.FightHold, item.key)
+		list[#list + 1] = ("%s=%s,%s,%s,%s"):format(item.key, okRule and Mark(rule) or "!", okCine and Mark(cine) or "!",
+			okFight and Mark(fight and true or false) or "!", okHold and Mark(hold) or "!")
+	end
+	return table.concat(list, ";")
+end
 local SECONDS = 60 -- (ns.simCalibrateSeconds overrides it: the offline proof's short minutes)
 
 local function ClientName()
@@ -69,7 +97,9 @@ local function Calibrate(r, key, ask)
 	local header = { name = key, client = ClientName(), version = tostring(version), build = tostring(build),
 		toc = tostring(toc), date = date("%Y-%m-%d %H:%M:%S"), zone = tostring(GetRealZoneText() or ""),
 		subzone = tostring(GetSubZoneText() or ""), profile = tostring(ns.ActiveProfile and ns.ActiveProfile() or "?"),
-		addons = Addons(), calibration = "game", left_out = "CVAR_UPDATE, CONSOLE_MESSAGE" }
+		addons = Addons(), calibration = "game", left_out = "CVAR_UPDATE, CONSOLE_MESSAGE",
+		sinceFight = lastFightEnd and ("%.1f"):format(GetTime() - lastFightEnd) or nil,
+		chatWindows = Core.ChatWindows() }
 	-- (The saved table is the stream's target: its frameMap lands there too.)
 	local target = { header = header, lines = {}, frames = {} }
 	CinematicDB.simCalibration = CinematicDB.simCalibration or {}
@@ -88,13 +118,21 @@ local function Calibrate(r, key, ask)
 	-- ns.cineOffCode. The bench can't know a window you opened; this says
 	-- whether that's why the minutes differ.)
 	local offCodes = {}
+	local fightAt -- (the first fight's start, seconds into the stream)
 	local seconds = ns.simCalibrateSeconds or SECONDS
 	r:Prompt(ask, ("Recording and profiling: %d seconds"):format(seconds), seconds, nil, key == "city")
 	Core.readCombatLog = false
 	local stream = Core.StartStream(target, { skip = { CVAR_UPDATE = true, CONSOLE_MESSAGE = true },
 		roots = roots, calls = true,
-		frame = function()
+		frame = function(_, at)
 			frames = frames + 1
+			-- (A second into the first fight: the fight list's rows, and when.)
+			if not header.fightRows then
+				if not fightAt and InCombatLockdown() then fightAt = at end
+				if fightAt and at - fightAt >= 1 then
+					header.fightRows, header.fightRowsAt = FightRows(), ("%.2f"):format(at)
+				end
+			end
 			if ns.lastCinematic then
 				cine = cine + 1
 			else
@@ -185,50 +223,56 @@ local function Calibrate(r, key, ask)
 		:format(key, own, stream.calls, cineUp and "" or ", CineMode never up"))
 end
 
+-- Two tests, one place each (the user, 2026-12-01: going to a city and then
+-- finding a place to fight is a lot of work for one run): run each where you
+-- are. Each minute is saved under its own key, so one run doesn't touch the
+-- other's.
+local FILES = { "Dev/SimCalibrateTest.lua", "Tools/sim/recorder/SimCore.lua" }
+local function Context()
+	return ("calibration: profile %s, CineMode %s"):format(tostring(ns.ActiveProfile and ns.ActiveProfile()),
+		tostring(ns.lastCinematic))
+end
+local function PutBack()
+	if Core.Streaming() then Core.StopStream() end
+	if ns.IsProfiling and ns.IsProfiling() then ns.StopProfile() end
+	return "stream and profiler stopped"
+end
+-- (One step: Ready where you are, then the minute.)
+local function Minute(title, ready, scenario, hands)
+	return { { key = "minute", title = title, run = function(r)
+		r:WaitFor(ready, { buttons = { "Ready" } })
+		Calibrate(r, scenario, hands)
+	end } }
+end
+
 ns.TestKit.Define({
-	name = "simcalibrate",
-	key = "simCalibrateTest",
-	title = "Simulation calibration",
-	about = "a minute standing in a city and a minute questing, recorded and profiled together, for the replay bench",
-	needs = "a busy city (stand still a minute) and mobs to fight (a minute), in either order: it starts with where you are",
+	name = "simcalfight",
+	key = "simCalFightTest",
+	title = "Simulation calibration: fight",
+	about = "a minute questing and fighting, recorded and profiled together, for the replay bench",
+	needs = "mobs to fight nearby, out of a fight at the start",
 	cineMode = true, -- (Cinematic as you play it: CineMode left alone)
 	gamepad = false, -- (the bench plays mouse and keyboard: the gamepad UI changes what Cinematic does)
-	files = { "Dev/SimCalibrateTest.lua", "Tools/sim/recorder/SimCore.lua" },
-	context = function()
-		return ("calibration: profile %s, CineMode %s"):format(tostring(ns.ActiveProfile and ns.ActiveProfile()),
-			tostring(ns.lastCinematic))
-	end,
-	putBack = function()
-		if Core.Streaming() then Core.StopStream() end
-		if ns.IsProfiling and ns.IsProfiling() then ns.StopProfile() end
-		return "stream and profiler stopped"
-	end,
-	-- (Where you are first: the minute for that place, then the other. The
-	-- user, 2026-12-01: tests sending them to a city, then a fight, then a
-	-- city again are annoying; a test starts with the place they're in.)
-	steps = {
-		{ key = "first", title = "the minute for where you are now (a busy city, or by mobs), recorded and profiled",
-			run = function(r)
-				local _, which = r:WaitFor("Where are you? In a busy city (players and NPCs around): stand still a "
-					.. "minute. By mobs to fight: play normally a minute. Out of a fight, then click where you are.",
-					{ buttons = { "In a city", "By mobs" } })
-				calibrateFirst = which
-				if which == "By mobs" then
-					Calibrate(r, "quest", "Play normally: walk to mobs and fight a few")
-				else
-					Calibrate(r, "city", "Hands off: stand still in the city")
-				end
-			end },
-		{ key = "second", title = "the other minute (the city, or mobs), recorded and profiled", run = function(r)
-			if calibrateFirst == "By mobs" then
-				r:WaitFor("Now a busy city (players and NPCs around), out of fights, then click Ready: "
-					.. "stand still a minute.", { buttons = { "Ready" } })
-				Calibrate(r, "city", "Hands off: stand still in the city")
-			else
-				r:WaitFor("Now somewhere with mobs to fight, out of a fight, then click Ready: play normally "
-					.. "a minute, walk to mobs and fight a few.", { buttons = { "Ready" } })
-				Calibrate(r, "quest", "Play normally: walk to mobs and fight a few")
-			end
-		end },
-	},
+	files = FILES,
+	context = Context,
+	putBack = PutBack,
+	steps = Minute("a minute by mobs, fighting a few, recorded and profiled",
+		"By mobs to fight, out of a fight, then click Ready: play normally a minute, walk to mobs and fight a few.",
+		"quest", "Play normally: walk to mobs and fight a few"),
+})
+
+ns.TestKit.Define({
+	name = "simcalcity",
+	key = "simCalCityTest",
+	title = "Simulation calibration: city",
+	about = "a minute standing still in a busy city, recorded and profiled together, for the replay bench",
+	needs = "a busy city (players and NPCs around), out of a fight",
+	cineMode = true,
+	gamepad = false, -- (as the fight minute's)
+	files = FILES,
+	context = Context,
+	putBack = PutBack,
+	steps = Minute("a minute standing still in a busy city, recorded and profiled",
+		"In a busy city (players and NPCs around), out of a fight, then click Ready: stand still a minute.",
+		"city", "Hands off: stand still in the city"),
 })

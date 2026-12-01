@@ -1,6 +1,6 @@
 -- The replay bench's calibration (Tools/sim-plan.md part 5): each minute the
 -- calibration test recorded and profiled together (Dev/SimCalibrateTest.lua,
--- /cine debug simcalibrate; converted with python -I Tools/sim/convert.py
+-- /cine debug simcalfight and simcalcity; converted with python -I Tools/sim/convert.py
 -- --calibration into Tools/sim/scenarios/calibrate-*.lua) replayed on the
 -- bench with the same saved settings, and each profiled name's runs a second
 -- set against the game's profiler's calls a second. Where they differ by more
@@ -36,7 +36,8 @@ if #names == 0 then
 	if list then list:close() end
 end
 if #names == 0 then
-	print("no calibration scenarios (run /cine debug simcalibrate, /reload, then python -I Tools/sim/convert.py --calibration)")
+	print("no calibration scenarios (run /cine debug simcalfight or simcalcity, /reload, then python -I Tools/sim/convert.py "
+		.. "--calibration)")
 	os.exit(1)
 end
 table.sort(names)
@@ -99,6 +100,27 @@ local function GameSettings(client, saved)
 	return values, files
 end
 
+-- The fight list's rows as the bench's Cinematic answers them: the same
+-- questions and format as Dev/SimCalibrateTest.lua's FightRows (keep the two
+-- alike): "key=rule,cine,fight,hold;..." with 1, 0, - (no answer), ! (errored).
+local function FightRows(ns)
+	local function Mark(value)
+		if value == nil then return "-" end
+		return value and "1" or "0"
+	end
+	local list = {}
+	local facts = ns.RuleFacts and ns.RuleFacts(true)
+	for _, item in ipairs(ns.COMBAT_SHOW or {}) do
+		local okRule, rule = pcall(ns.RuleShows, item.key, facts)
+		local okCine, cine = pcall(ns.IsCineShowOn, item.key)
+		local okFight, fight = pcall(ns.IsCombatShowOn, item.key)
+		local okHold, hold = pcall(ns.FightHold, item.key)
+		list[#list + 1] = ("%s=%s,%s,%s,%s"):format(item.key, okRule and Mark(rule) or "!", okCine and Mark(cine) or "!",
+			okFight and Mark(fight and true or false) or "!", okHold and Mark(hold) or "!")
+	end
+	return table.concat(list, ";")
+end
+
 local Bench = dofile("Tools/sim/bench.lua")
 local anyOff = false
 for _, name in ipairs(names) do
@@ -111,7 +133,22 @@ for _, name in ipairs(names) do
 	local cvarCount = 0
 	for _ in pairs(cvars) do cvarCount = cvarCount + 1 end
 	local frameMap, mapFrom = Bench.FrameMap(scenario, client)
-	local bench = Bench.New({ client = client, fps = fps, saved = saved, cvars = cvars, frameMap = frameMap })
+	local bench = Bench.New({ client = client, fps = fps, saved = saved, cvars = cvars, frameMap = frameMap,
+		plateMap = scenario.plateMap })
+	-- (The fight list's rows asked at the moment the game's were, a second
+	-- into the first fight: the same questions as Dev/SimCalibrateTest.lua's
+	-- FightRows, so where they differ shows.)
+	local benchRows
+	local rowsAt = tonumber(h.fightRowsAt)
+	if rowsAt and h.fightRows then
+		local step = bench.Step
+		bench.Step = function(self, dt)
+			step(self, dt)
+			if not benchRows and self.counting and self.now - self.start >= rowsAt then
+				benchRows = FightRows(self.ns)
+			end
+		end
+	end
 	bench:Play(scenario)
 	local seconds = bench:Seconds()
 	local game = h.gameCalls or {}
@@ -178,6 +215,20 @@ for _, name in ipairs(names) do
 	for _, n in pairs(bench.count.errors) do errors = errors + n end
 	Say("bench errors: %d", errors)
 	for text, n in pairs(bench.count.errors) do Say("  x%d %s", n, tostring(text):sub(1, 300)) end
+	if h.fightRows then
+		-- (Rule, CineMode tick, fight tick, hold: "1", "0", "-" no answer.)
+		local gameRows, benchMap, differ = {}, {}, {}
+		for key, v in tostring(h.fightRows):gmatch("([^=;]+)=([^;]+)") do gameRows[#gameRows + 1] = { key, v } end
+		for key, v in tostring(benchRows or ""):gmatch("([^=;]+)=([^;]+)") do benchMap[key] = v end
+		for _, row in ipairs(gameRows) do
+			if benchMap[row[1]] ~= row[2] then
+				differ[#differ + 1] = ("%s game %s bench %s"):format(row[1], row[2], tostring(benchMap[row[1]]))
+			end
+		end
+		Say("fight list rows at %s s (rule,cine,fight,hold): %d of %d differ%s", tostring(h.fightRowsAt), #differ,
+			#gameRows, benchRows and "" or " (the bench never got there)")
+		for _, line in ipairs(differ) do Say("  %s", line) end
+	end
 	Say("%10s %10s  %-12s %s", "game/s", "bench/s", "", "name")
 	for _, row in ipairs(rows) do
 		if row[4] ~= "low" and row[4] ~= "unnamed" then Say("%10.2f %10.2f  %-12s %s", row[2], row[3], row[4], row[1]) end

@@ -56,7 +56,13 @@ local ASSUMPTIONS = {
 		.. "those lines has frames that never change",
 	"calls whose caller the game wouldn't say (a secret stack, rule forever.debugstack.secret-in-hook; \"u\" "
 		.. "lines): replayed as the game's; any that were Cinematic's run twice (the report counts them)",
-	"frames the game made after the map was taken (a raid joined mid-recording), and nameplates' parts: not stood in for",
+	"Edit Mode closed all through (the recordings never open it; not recorded)",
+	"a unit's friend, can-attack, player-controlled, classification and tapped-by-others: the recording's, "
+		.. "else from its reaction (friend 5 and up, attackable 4 and down, enemy 3 and down) and GUID "
+		.. "(Player- or Pet-: controlled), normal, not tapped",
+	"frames the game made after the map was taken (a raid joined mid-recording): not stood in for",
+	"nameplates: every plate built from the recording's first plate (its plateMap), at that plate's place; "
+		.. "a recording without one has bare plates (a unit frame and its name text, no other parts)",
 	"chat filters: run by each chat window registered for the event (the map's); with no map, by the first window",
 	"IsMouseOver: the frame's rect widened by its offsets (top, bottom, left, right), the cursor divided by its "
 		.. "effective scale (as Cinematic's own calls use it; no rule)",
@@ -576,6 +582,14 @@ function Bench:Install()
 			if c then return c[1], c[2], c[3], c[4] end
 			return 1, 1, 1, 1
 		end
+		-- (A message frame's fade, kept: the stub's GetFadeDuration turned
+		-- UI/Chat.lua's copy end time into 0, every lines-only copy over the
+		-- moment it showed, qb5c4. Unset: 3 s fade, 10 s visible, not
+		-- checked against the game's.)
+		M.SetFadeDuration = function(f, seconds) rawset(f, "_fadeDuration", seconds) end
+		M.GetFadeDuration = function(f) return rawget(f, "_fadeDuration") or 3 end
+		M.SetTimeVisible = function(f, seconds) rawset(f, "_timeVisible", seconds) end
+		M.GetTimeVisible = function(f) return rawget(f, "_timeVisible") or 10 end
 		M.SetMinMaxValues = function(f, low, high) rawset(f, "_range", { low, high }) end
 		M.GetMinMaxValues = function(f)
 			local r = rawget(f, "_range")
@@ -795,9 +809,61 @@ function Bench:Install()
 		_G.UnitIsPlayer = Field("UnitIsPlayer", "isplayer", false)
 		_G.UnitCastingInfo = Field("UnitCastingInfo", "cast", nil)
 		_G.UnitChannelInfo = Field("UnitChannelInfo", "chan", nil)
-		_G.UnitReaction = Read("UnitReaction", function(_, unit)
-			local u = Unit(unit)
+		-- (The other one's reaction to you, whichever order it's asked in: the
+		-- recording reads UnitReaction("player", unit), Cinematic asks
+		-- UnitReaction(unit, "player") too, and that read your own: none.)
+		local function Other(a, b)
+			if a == "player" then return Unit(b) end
+			if b == "player" then return Unit(a) end
+			return Unit(b) or Unit(a)
+		end
+		_G.UnitReaction = Read("UnitReaction", function(a, b)
+			local u = Other(a, b)
 			return u and u.exists and Value(u.reaction) or nil
+		end)
+		-- How a unit stands to you: the recording's own reads (friend,
+		-- controlled, canattack, classification, tapdenied), else worked out
+		-- from its reaction and GUID (an older recording: an assumption).
+		-- The stub said yes to each, and every mob read as a friendly
+		-- player's minion on the bench (qc9ec).
+		local function Reaction(u)
+			return u and type(u.reaction) == "number" and u.reaction or nil
+		end
+		_G.UnitIsFriend = Read("UnitIsFriend", function(a, b)
+			local u = Other(a, b)
+			if not u or not u.exists then return false end
+			if u.friend ~= nil then return Value(u.friend) end
+			local r = Reaction(u)
+			return r ~= nil and r >= 5
+		end)
+		_G.UnitIsEnemy = Read("UnitIsEnemy", function(a, b)
+			local r = Reaction(Other(a, b))
+			return r ~= nil and r <= 3
+		end)
+		_G.UnitCanAttack = Read("UnitCanAttack", function(a, b)
+			local u = Other(a, b)
+			if not u or not u.exists then return false end
+			if u.canattack ~= nil then return Value(u.canattack) end
+			local r = Reaction(u)
+			return r ~= nil and r <= 4
+		end)
+		_G.UnitPlayerControlled = Read("UnitPlayerControlled", function(unit)
+			local u = unit == "player" and P or Unit(unit)
+			if unit == "player" then return true end
+			if not u or not u.exists then return false end
+			if u.controlled ~= nil then return Value(u.controlled) end
+			local guid = type(u.guid) == "string" and u.guid or ""
+			return guid:find("^Player%-") ~= nil or guid:find("^Pet%-") ~= nil
+		end)
+		_G.UnitClassification = Read("UnitClassification", function(unit)
+			local u = Unit(unit)
+			if u and u.classification ~= nil then return Value(u.classification) end
+			return u and u.exists and "normal" or nil
+		end)
+		_G.UnitIsTapDenied = Read("UnitIsTapDenied", function(unit)
+			local u = Unit(unit)
+			if u and u.tapdenied ~= nil then return Value(u.tapdenied) end
+			return false
 		end)
 		_G.UnitIsUnit = Read("UnitIsUnit", function(a, b)
 			if a == b then return true end
@@ -821,9 +887,19 @@ function Bench:Install()
 		_G.UnitOnTaxi = Read("UnitOnTaxi", function(unit) return unit == "player" and (P.taxi or false) or false end)
 		_G.GetPlayerFacing = Read("GetPlayerFacing", function() return P.facing or 0 end)
 		_G.IsMouseButtonDown = Read("IsMouseButtonDown", function() return false end)
-		for _, name in ipairs({ "IsModifierKeyDown", "IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown" }) do
-			_G[name] = Read(name, function() return false end)
+		-- (Modifier keys from the recording's MODIFIER_STATE_CHANGED events,
+		-- "LALT", 1 down and 0 up, bench.mods: the game's frames pass ran
+		-- 10.91 times a second for one held while questing, qb238; the
+		-- bench's answered never.)
+		bench.mods = {}
+		local function Down(a, b)
+			return bench.mods["L" .. a] or bench.mods["R" .. a] or (b and (bench.mods["L" .. b] or bench.mods["R" .. b]))
+				or false
 		end
+		_G.IsShiftKeyDown = Read("IsShiftKeyDown", function() return Down("SHIFT") end)
+		_G.IsControlKeyDown = Read("IsControlKeyDown", function() return Down("CTRL") end)
+		_G.IsAltKeyDown = Read("IsAltKeyDown", function() return Down("ALT") end)
+		_G.IsModifierKeyDown = Read("IsModifierKeyDown", function() return Down("SHIFT", "CTRL") or Down("ALT") end)
 		_G.C_PlayerInfo = Partial("C_PlayerInfo", { GetGlidingInfo = Read("C_PlayerInfo.GetGlidingInfo", function()
 			return P.gliding or false, P.gliding or false, P.gliding and (P.speed or 0) or 0
 		end) })
@@ -906,7 +982,21 @@ function Bench:Install()
 			GetCopyOfPresetLayouts = function() return { { layoutName = "Modern" }, { layoutName = "Classic" } } end,
 		})
 		_G.C_NamePlate = Partial("C_NamePlate", {
-			GetNamePlateForUnit = Read("C_NamePlate.GetNamePlateForUnit", function(unit) return bench.plates[unit] end),
+			-- (Any unit token, as the game's: "target" gives your target's
+			-- plate, the one showing the same unit (its GUID). By nameplateN
+			-- alone, no plate was ever your target's: Target colors never ran
+			-- on the bench, 58 a second in the game, qc9ec.)
+			GetNamePlateForUnit = Read("C_NamePlate.GetNamePlateForUnit", function(unit)
+				if bench.plates[unit] then return bench.plates[unit] end
+				local u = type(unit) == "string" and (unit == "player" and P or Unit(unit))
+				local guid = u and u.exists ~= false and u.guid
+				if not guid then return nil end
+				for token, plate in pairs(bench.plates) do
+					local other = Unit(token)
+					if other and other.guid == guid then return plate end
+				end
+				return nil
+			end),
 			GetNamePlates = Read("C_NamePlate.GetNamePlates", function()
 				local list = {}
 				for _, plate in pairs(bench.plates) do list[#list + 1] = plate end
@@ -975,7 +1065,41 @@ function Bench:Install()
 		end
 
 		bench:MakeGameFunctions()
+		-- (A frame's ID: a chat window's is its number, ChatFrame4's 4.)
+		M.GetID = function(f) return rawget(f, "_id") or 0 end
+		M.SetID = function(f, id) rawset(f, "_id", id) end
+		-- The chat windows as the recording's header has them (chatWindows:
+		-- "id=name,shown,docked|..."): Cinematic finds its live log's tab by
+		-- name, and wrote 812 lines a minute into it in the game, none on the
+		-- bench (qb5c4). None recorded: no window, as before.
+		_G.GetChatWindowInfo = function(id)
+			local text = bench.scenario and bench.scenario.header and bench.scenario.header.chatWindows
+			for entry in tostring(text or ""):gmatch("[^|]+") do
+				local n, name, shown, docked = entry:match("^(%d+)=(.-),(%d),(%d)$")
+				if tonumber(n) == id then
+					return name, 14, 1, 1, 1, 1, shown == "1", false, docked == "1", false
+				end
+			end
+			return nil
+		end
 		bench:MakeGameFrames(M)
+		-- Edit Mode closed: the stand-in's stub answered IsEditModeActive with
+		-- a table, read as open (Core.lua ns.EditModeActive), and the frames
+		-- pass shows every frame in Edit Mode: nothing ever faded on the
+		-- bench (SetEntryAlpha 0 runs against the game's 125 a second).
+		local manager = rawget(_G, "EditModeManagerFrame")
+		if type(manager) ~= "table" then
+			manager = CreateFrame("Frame", "EditModeManagerFrame", _G.UIParent)
+		end
+		rawset(manager, "IsEditModeActive", function() return false end)
+		-- The chat bubbles' font object, as the game's: a file and a size. The
+		-- stand-in knows GameFont* and SystemFont* only; its stub gave no size
+		-- and UI/Speech.lua's speech text errored on a CHAT_MSG_TEXT_EMOTE
+		-- (Plates/PlateParts.lua SetNameFont, qb238's city minute).
+		if type(rawget(_G, "ChatBubbleFont")) ~= "table" then
+			rawset(_G, "ChatBubbleFont", setmetatable({ GetFont = function() return "font", 13, "" end },
+				{ __index = function() return function() end end }))
+		end
 	end
 
 	-- Hooks on Cinematic's loop helpers once Diagnostics.lua has run: each
@@ -1075,7 +1199,109 @@ function Bench.FrameMap(scenario, client)
 	return nil, "none"
 end
 
+-- A stand-in given the facts its map entry has: shown, alpha, scale, mouse,
+-- rect, an OnUpdate where the game's had one, a bar's color, value and range
+-- (a secret one, "?", comes as one), and its events (unit is a nameplate's
+-- token, put for the template's own).
+local function GameFacts(f, info, M, data, unit)
+	rawset(f, "_shown", info.shown ~= "false")
+	rawset(f, "_alpha", tonumber(info.alpha) or 1)
+	rawset(f, "_scale", tonumber(info.scale) or 1)
+	rawset(f, "_mouse", info.mouse == "true")
+	-- (A unit frame's unit, a plate's its own token.)
+	if type(info.unit) == "string" then
+		rawset(f, "unit", (unit and info.unit:find("^nameplate%d+$")) and unit or info.unit)
+	end
+	local l, b, w, h = tostring(info.rect or ""):match("^([^,]+),([^,]+),([^,]+),([^,]+)$")
+	if tonumber(l) and tonumber(b) and tonumber(w) and tonumber(h) then
+		rawset(f, "_rect", { tonumber(l), tonumber(b), tonumber(w), tonumber(h) })
+	end
+	if info.onUpdate == "true" then
+		M.SetScript(f, "OnUpdate", GAME_ONUPDATE)
+	end
+	local function Value(v)
+		if v == "?" then return SECRET end
+		return tonumber(v)
+	end
+	local cr, cg, cb, ca = tostring(info.color or ""):match("^([^,]+),([^,]+),([^,]+),([^,]+)$")
+	if cr and Value(cr) and Value(cg) and Value(cb) then
+		rawset(f, "_barColor", { Value(cr), Value(cg), Value(cb), Value(ca) or 1 })
+	end
+	if Value(info.value) then rawset(f, "_value", Value(info.value)) end
+	local low, high = tostring(info.range or ""):match("^([^,]+),([^,]+)$")
+	if Value(low) and Value(high) then rawset(f, "_range", { Value(low), Value(high) }) end
+	for token in tostring(info.events or ""):gmatch("%S+") do
+		local event, units = token:match("^([^:]+):?(.*)$")
+		if data.HasEvent(event) ~= false then
+			if units ~= "" then
+				local list = {}
+				for u in units:gmatch("[^,]+") do
+					list[#list + 1] = (unit and u:find("^nameplate%d+$")) and unit or u
+				end
+				M.RegisterUnitEvent(f, event, unpack(list))
+			else
+				M.RegisterEvent(f, event)
+			end
+		end
+	end
+end
+
+-- A nameplate's parts from the recording's template (opts.plateMap, Core.
+-- MapPlate: "." the plate, "UnitFrame.healthBar" a part): each plate built
+-- alike, parent keys and shortcut fields set, events for its own token. With
+-- no template, the bare plate and unit frame as before.
+function Bench:BuildPlate(plate, unit)
+	local template, M = self.opts.plateMap, self.methods
+	if type(template) ~= "table" or not next(template) or not M then return false end
+	local paths = {}
+	for rel in pairs(template) do
+		if rel ~= "." then paths[#paths + 1] = rel end
+	end
+	-- (Parents first: fewer steps first.)
+	table.sort(paths, function(a, b)
+		local x, y = select(2, a:gsub("%.", "")), select(2, b:gsub("%.", ""))
+		if x ~= y then return x < y end
+		return a < b
+	end)
+	local made = { ["."] = plate }
+	for _, rel in ipairs(paths) do
+		local info = template[rel]
+		local parent = made[info.parent or "."] or plate
+		local kind = info.kind and info.kind ~= "nil" and info.kind or "Frame"
+		local f
+		if kind == "Texture" then
+			f = M.CreateTexture(parent)
+		elseif kind == "FontString" then
+			f = M.CreateFontString(parent)
+		else
+			f = CreateFrame(kind, nil, parent)
+		end
+		local key = rel:match("([^.]+)$")
+		if not key:find(ADDRESS) and rawget(parent, key) == nil then rawset(parent, key, f) end
+		rawset(f, "_gamePath", "plate:" .. rel)
+		GameFacts(f, info, M, self.data, unit)
+		made[rel] = f
+	end
+	for _, rel in ipairs(paths) do
+		local f = made[rel]
+		for pair in tostring(template[rel].keys or ""):gmatch("[^|]+") do
+			local key, target = pair:match("^([^=]+)=(.+)$")
+			local value = target and made[target]
+			if value and rawget(f, key) == nil then rawset(f, key, value) end
+		end
+	end
+	if template["."] then
+		for pair in tostring(template["."].keys or ""):gmatch("[^|]+") do
+			local key, target = pair:match("^([^=]+)=(.+)$")
+			local value = target and made[target]
+			if value and rawget(plate, key) == nil then rawset(plate, key, value) end
+		end
+	end
+	return true
+end
+
 function Bench:MakeGameFrames(M)
+	self.methods = M
 	self.gameFrames = {}
 	local map = self.opts.frameMap
 	if type(map) ~= "table" then return end
@@ -1110,42 +1336,9 @@ function Bench:MakeGameFrames(M)
 			rawset(parent, key, f)
 		end
 		rawset(f, "_gamePath", path)
-		rawset(f, "_shown", info.shown ~= "false")
-		rawset(f, "_alpha", tonumber(info.alpha) or 1)
-		rawset(f, "_scale", tonumber(info.scale) or 1)
-		rawset(f, "_mouse", info.mouse == "true")
-		local l, b, w, h = tostring(info.rect or ""):match("^([^,]+),([^,]+),([^,]+),([^,]+)$")
-		if tonumber(l) and tonumber(b) and tonumber(w) and tonumber(h) then
-			rawset(f, "_rect", { tonumber(l), tonumber(b), tonumber(w), tonumber(h) })
-		end
-		if info.onUpdate == "true" then
-			M.SetScript(f, "OnUpdate", GAME_ONUPDATE)
-		end
-		-- (A bar's color, value and range as the game's started; a secret
-		-- one, "?", comes as one.)
-		local function Value(v)
-			if v == "?" then return SECRET end
-			return tonumber(v)
-		end
-		local cr, cg, cb, ca = tostring(info.color or ""):match("^([^,]+),([^,]+),([^,]+),([^,]+)$")
-		if cr and Value(cr) and Value(cg) and Value(cb) then
-			rawset(f, "_barColor", { Value(cr), Value(cg), Value(cb), Value(ca) or 1 })
-		end
-		if Value(info.value) then rawset(f, "_value", Value(info.value)) end
-		local low, high = tostring(info.range or ""):match("^([^,]+),([^,]+)$")
-		if Value(low) and Value(high) then rawset(f, "_range", { Value(low), Value(high) }) end
-		for token in tostring(info.events or ""):gmatch("%S+") do
-			local event, units = token:match("^([^:]+):?(.*)$")
-			if data.HasEvent(event) ~= false then
-				if units ~= "" then
-					local list = {}
-					for unit in units:gmatch("[^,]+") do list[#list + 1] = unit end
-					M.RegisterUnitEvent(f, event, unpack(list))
-				else
-					M.RegisterEvent(f, event)
-				end
-			end
-		end
+		GameFacts(f, info, M, data)
+		local chatId = name and name:match("^ChatFrame(%d+)$")
+		if chatId then rawset(f, "_id", tonumber(chatId)) end
 		made[path] = f
 		self.gameFrames[path] = f
 		return f
@@ -1298,7 +1491,14 @@ function Bench:PlateAdded(unit)
 	local plate = self.plates[unit]
 	if not plate then
 		plate = CreateFrame("Frame", nil, WorldFrame)
-		plate.UnitFrame = CreateFrame("Button", nil, plate)
+		-- (Built from the recording's plate template where it has one.)
+		if not self:BuildPlate(plate, unit) or not rawget(plate, "UnitFrame") then
+			plate.UnitFrame = CreateFrame("Button", nil, plate)
+			-- (Its name text, as every game plate has: without it the stub stood
+			-- in, its GetFont gave no size and Plates/PlateParts.lua's name font
+			-- errored on the bench, qb238.)
+			if self.methods then plate.UnitFrame.name = self.methods.CreateFontString(plate.UnitFrame) end
+		end
 		plate.namePlateUnitToken = unit
 		plate.UnitFrame.unit = unit
 		self.plates[unit] = plate
@@ -1343,18 +1543,30 @@ function Bench:Apply(entry)
 		elseif event == "NAME_PLATE_UNIT_REMOVED" then
 			self:PlateRemoved(entry[4])
 		else
-			if event:find("^CHAT_MSG_") and self.chatFrames then
-				local line = tostring(entry[4] or "")
-				table.insert(self.chatFrames[1]._lines, line)
+			-- (Its key down or up before the event goes out, as in the game.)
+			if event == "MODIFIER_STATE_CHANGED" and self.mods and type(entry[4]) == "string" then
+				self.mods[entry[4]] = tonumber(entry[5]) == 1 or nil
 			end
+			-- (A chat message's line goes into its window after the event, as
+			-- the game's window adds it in its own handler: ChatFilters below,
+			-- or the recording's AddMessage. Put in before, Cinematic's lines-
+			-- only peek saw no new line and never showed a copy, qb5c4.)
 			-- (The game sent it, so the client has it: one the docs lack means
 			-- the docs are older than the client, not an error.)
 			if self.data.HasEvent(event) == false then Add(self.count.docsLack, event) end
-			-- (An argument recorded as a secret, "?", comes as one.)
+			-- (An argument recorded as a secret, "?", comes as one; inside a
+			-- table too, UNIT_AURA's updateInfo, given as a fresh copy.)
+			local function Arg(v)
+				if v == "?" then return SECRET end
+				if type(v) ~= "table" then return v end
+				local copy = {}
+				for k, x in pairs(v) do copy[k] = Arg(x) end
+				return copy
+			end
 			local args, n = {}, 0
 			for i = 4, table.maxn(entry) do
 				n = n + 1
-				args[n] = entry[i] == "?" and SECRET or entry[i]
+				args[n] = Arg(entry[i])
 			end
 			self:Fire(event, unpack(args, 1, n))
 			if event:find("^CHAT_MSG_") then self:ChatFilters(event, unpack(args, 1, n)) end
@@ -1381,20 +1593,46 @@ end
 -- A chat event's message filters (ChatFrame_AddMessageEventFilter), run by
 -- each chat window registered for it, as the game's chat handler does; with
 -- no map of the windows' events, by the first window alone (an assumption).
+-- Then the message added to each window that kept it: the window's
+-- AddMessage as the game's call, Cinematic's hooks on it run (its chat
+-- history and line copies: "Chat line copies" ran 11 a second in the game's
+-- city minute, never on the bench, qb238). The line is the message's text,
+-- not the game's formatted one (an assumption). A recording with the game's
+-- own lines (AddMessage calls, since 2026-12-01) replays those instead.
 function Bench:ChatFilters(event, ...)
-	local filters = self.chatFilters and self.chatFilters[event]
-	if not filters or #filters == 0 then return end
+	local filters = self.chatFilters and self.chatFilters[event] or {}
 	local mapped = false
 	for _, f in ipairs(self.chatFrames or {}) do
 		if rawget(f, "_gamePath") then mapped = true end
 	end
+	local text = ...
 	for i, f in ipairs(self.chatFrames or {}) do
 		if (mapped and f._events[event] ~= nil) or (not mapped and i == 1) then
+			local kept = true
 			for _, fn in ipairs(filters) do
 				local ok, err = pcall(fn, f, event, ...)
 				if not ok then Add(self.count.errors, ("chat filter %s: %s"):format(event, tostring(err):sub(1, 140))) end
-				if ok and err == true then break end -- (filtered out: the rest don't see it)
+				if ok and err == true then kept = false break end -- (filtered out: the rest don't see it)
 			end
+			if kept and type(text) == "string" and not self.chatLinesRecorded then
+				self:GameMethod(f, "AddMessage", text)
+			end
+		end
+	end
+end
+
+-- One of the game's own method calls on an object: its original as the
+-- game's (not counted as Cinematic's), then Cinematic's hooks on it.
+function Bench:GameMethod(obj, name, ...)
+	local h = self.hooks[obj] and self.hooks[obj][name]
+	local orig = h and h.orig or obj[name]
+	self.gameCall = true
+	if type(orig) == "function" then pcall(orig, obj, ...) end
+	self.gameCall = false
+	if h then
+		for _, post in ipairs(h.posts) do
+			local ok, err = pcall(post, obj, ...)
+			if not ok then Add(self.count.errors, ("hook %s: %s"):format(name, tostring(err):sub(1, 140))) end
 		end
 	end
 end
@@ -1495,7 +1733,24 @@ function Bench:Play(scenario, opts)
 	local dt = 1 / self.fps
 	self:Fire("PLAYER_ENTERING_WORLD", true, false)
 	self:Fire("LOADING_SCREEN_DISABLED")
-	for _ = 1, math.floor((opts.settle or 3) * self.fps) do self:Step(dt) end
+	-- (A fight that ended header.sinceFight seconds before the recording, as
+	-- the game had: Cinematic's calm timer runs on into the minute. The city
+	-- minute after the questing one had it running, AllFaded and
+	-- IsPlayerRecovering 12 to 14 a second in the game, never on the bench,
+	-- qb238. Not counted.)
+	local settle = opts.settle or 3
+	local sinceFight = tonumber(scenario.header and scenario.header.sinceFight)
+	if sinceFight and sinceFight >= 0 and sinceFight < 300 then
+		self.state.player.combat = true
+		self:Fire("PLAYER_REGEN_DISABLED")
+		for _ = 1, self.fps do self:Step(dt) end
+		self.state.player.combat = false
+		self:Fire("PLAYER_REGEN_ENABLED")
+		-- (The settle below is part of that time: counting starts sinceFight after.)
+		for _ = 1, math.floor(math.max(0, sinceFight - settle) * self.fps) do self:Step(dt) end
+		if sinceFight < settle then settle = sinceFight end
+	end
+	for _ = 1, math.floor(settle * self.fps) do self:Step(dt) end
 	-- (By time, entries with one time kept in their order: a recording writes a
 	-- unit's changes just before the event about it, at the same time, and
 	-- table.sort alone isn't stable.)
@@ -1506,7 +1761,38 @@ function Bench:Play(scenario, opts)
 		return a.i < b.i
 	end)
 	for i, s in ipairs(stream) do stream[i] = s.entry end
+	-- (A chat event's window lines come just before it in a recording, at the
+	-- same time: the game's chat window handles the event, its filters (and
+	-- Cinematic's lines-only peek, noting where the window is up to) then
+	-- AddMessage, before the recorder's own handler writes the event. Put
+	-- after it here, so the peek finds its new line, as in the game: before
+	-- it, no copy ever showed on the bench, qb5c4.)
+	for i = 2, #stream do
+		local entry = stream[i]
+		if entry[2] == "e" and type(entry[3]) == "string" and entry[3]:find("^CHAT_MSG_") then
+			local j = i - 1
+			while j >= 1 and stream[j][1] == entry[1] and (stream[j][2] == "h" or stream[j][2] == "u")
+				and type(stream[j][3]) == "string" and stream[j][3]:find(":AddMessage$") do
+				j = j - 1
+			end
+			if j < i - 1 then
+				local lines = {}
+				for k = j + 1, i - 1 do lines[#lines + 1] = stream[k] end
+				stream[j + 1] = entry
+				for k, line in ipairs(lines) do stream[j + 1 + k] = line end
+			end
+		end
+	end
 	self.stream = stream
+	-- (The game's own chat window lines recorded: replayed as they came, and
+	-- the bench's own from chat events left out, or each would add twice.)
+	self.chatLinesRecorded = false
+	for _, entry in ipairs(stream) do
+		if (entry[2] == "h" or entry[2] == "u") and type(entry[3]) == "string" and entry[3]:find(":AddMessage$") then
+			self.chatLinesRecorded = true
+			break
+		end
+	end
 	self.next, self.start = 1, self.now
 	-- (The tick steps' names, as ns.StartProfile takes them: each function's
 	-- key on ns. Profiling on for the steps to be reported: see Install.)

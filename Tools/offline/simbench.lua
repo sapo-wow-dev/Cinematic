@@ -258,13 +258,79 @@ for _, client in ipairs({ "forever", "retail" }) do
 	end
 end
 
+-- No vararg function with a parameter named arg in the addon's files: this
+-- Lua 5.1 (lupa, built with its old vararg compatibility) makes its own arg
+-- in a function with ... and hides that parameter, the game's doesn't
+-- (Frames.lua's buff icon walk errored on the bench only, 2026-12-01).
+do
+	local found = {}
+	local list = io.popen('dir /s /b *.lua 2>nul')
+	for path in list:lines() do
+		local rel = path:gsub("\\", "/"):match("/Cinematic/(.*)$") or path
+		if not rel:find("^Tools/") and not rel:find("^Libs/") and not rel:find("^%.") then
+			local f = io.open(path, "r")
+			if f then
+				local n = 0
+				for line in f:lines() do
+					n = n + 1
+					local params = line:match("function[^(]*%(([^)]*)%)")
+					if params and params:find("%.%.%.") and (" " .. params .. ","):find("[%s(,]arg[%s,]") then
+						found[#found + 1] = rel .. ":" .. n
+					end
+				end
+				f:close()
+			end
+		end
+	end
+	list:close()
+	Check("no vararg function takes a parameter named arg (the stand-in's Lua hides it)", #found == 0,
+		table.concat(found, ", "))
+end
+
+-- A chat event's window lines, written just before it at the same time (the
+-- game's window handles the event first), replayed after it.
+print("== chat lines after their event")
+do
+	local bench = Bench.New({ client = "forever", fps = 10,
+		frameMap = { ChatFrame1 = { kind = "ScrollingMessageFrame", name = "ChatFrame1", shown = "true",
+			events = "CHAT_MSG_SAY" } } })
+	local order = {}
+	hooksecurefunc(bench.chatFrames[1], "AddMessage", function() order[#order + 1] = "line" end)
+	ChatFrame_AddMessageEventFilter("CHAT_MSG_SAY", function() order[#order + 1] = "event" end)
+	bench:Play({ header = { length = 0.3 }, stream = {
+		{ 0.1, "h", "F:ChatFrame1:AddMessage", "xxxx" },
+		{ 0.1, "e", "CHAT_MSG_SAY", "xx", "Player1" },
+	} })
+	Check("a chat event's window lines at its time go after it (the window adds them in its handler)",
+		order[1] == "event" and order[2] == "line", table.concat(order, ","))
+end
+
+-- A fight that ended before the recording (header.sinceFight): played before
+-- the counting starts, that long before it.
+print("== a fight before the recording")
+do
+	local bench = Bench.New({ client = "forever", fps = 10 })
+	local endedAt, startedAt
+	local f = CreateFrame("Frame")
+	f:RegisterEvent("PLAYER_REGEN_ENABLED")
+	f:RegisterEvent("PLAYER_REGEN_DISABLED")
+	f:SetScript("OnEvent", function(_, event)
+		if event == "PLAYER_REGEN_ENABLED" then endedAt = bench.now else startedAt = bench.now end
+	end)
+	bench:Play({ header = { length = 1, sinceFight = "5.0" }, stream = {} })
+	f:UnregisterAllEvents()
+	Check("the fight played before the minute, ended sinceFight before the counting",
+		startedAt ~= nil and endedAt ~= nil and math.abs((bench.start - endedAt) - 5) < 0.3
+		and InCombatLockdown() == false, endedAt and (bench.start - endedAt))
+end
+
 -- The game's own frames and calls (Tools/sim-plan.md part 6): stand-ins from
 -- a frame map, hooks for real, the game's calls replayed as the game's.
 print("== the game's frames")
 do
 	local bench = Bench.New({ client = "forever", fps = 10, frameMap = {
 		PlayerFrame = { kind = "Button", name = "PlayerFrame", shown = "true", alpha = "1.0", scale = "0.8",
-			rect = "100.0,500.0,200.0,80.0", mouse = "true", onUpdate = "true", events = "UNIT_HEALTH:player",
+			rect = "100.0,500.0,200.0,80.0", mouse = "true", onUpdate = "true", events = "UNIT_HEALTH:player", unit = "player",
 			keys = "healthbar=PlayerFrame.healthbar|manabar=PlayerFrame.Content.ManaBar|portrait=PlayerFrame.Content.Portrait" },
 		["PlayerFrame.healthbar"] = { kind = "StatusBar", parent = "PlayerFrame", shown = "true", rect = "150.0,520.0,100.0,10.0" },
 		["PlayerFrame.Content"] = { kind = "Frame", parent = "PlayerFrame", shown = "true" },
@@ -285,15 +351,96 @@ do
 			local r2 = bar:GetStatusBarColor()
 			return first and r2 == 0.2
 		end)())
+	-- A nameplate from the recording's template: its parts, keys, events for its own token.
+	bench.opts.plateMap = {
+		["."] = { kind = "Frame", keys = "UnitFrame=UnitFrame" },
+		UnitFrame = { kind = "Button", parent = ".", events = "UNIT_HEALTH:nameplate1",
+			keys = "healthBar=UnitFrame.HealthBarsContainer.healthBar|name=UnitFrame.name" },
+		["UnitFrame.HealthBarsContainer"] = { kind = "Frame", parent = "UnitFrame" },
+		["UnitFrame.HealthBarsContainer.healthBar"] = { kind = "StatusBar", parent = "UnitFrame.HealthBarsContainer",
+			color = "1.000,0.000,0.000,1.000" },
+		["UnitFrame.name"] = { kind = "FontString", parent = "UnitFrame" },
+	}
+	bench:PlateAdded("nameplate3")
+	local plate = bench.plates.nameplate3
+	local uf = plate and plate.UnitFrame
+	Check("a nameplate built from the template: its health bar and name by their fields, colored, its token's events",
+		uf ~= nil and uf.unit == "nameplate3" and uf.healthBar ~= nil and uf.healthBar:GetObjectType() == "StatusBar"
+		and select(1, uf.healthBar:GetStatusBarColor()) == 1 and uf.name ~= nil and uf.name:GetObjectType() == "FontString"
+		and uf:IsEventRegistered("UNIT_HEALTH") ~= false, uf and uf.healthBar and uf.healthBar:GetObjectType())
+	-- (Your target's plate by "target", as the game's: the plate showing its GUID.)
+	bench.state.units.nameplate3.guid = "Creature-0-1-0-1-77-1"
+	bench.state.units.target = { exists = true, guid = "Creature-0-1-0-1-77-1" }
+	Check("your target's plate found by \"target\" (the plate with its GUID)",
+		C_NamePlate.GetNamePlateForUnit("target") == plate and C_NamePlate.GetNamePlateForUnit("focus") == nil)
+	-- (How the unit stands to you: a hostile mob from its reaction and GUID,
+	-- either order of UnitReaction; the recording's own read wins.)
+	local u3 = bench.state.units.nameplate3
+	u3.reaction = 2
+	Check("a hostile mob: not friend, attackable, enemy, not player-controlled, reaction either way round",
+		UnitIsFriend("player", "nameplate3") == false and UnitCanAttack("player", "nameplate3") == true
+		and UnitIsEnemy("player", "nameplate3") == true and UnitPlayerControlled("nameplate3") == false
+		and UnitReaction("nameplate3", "player") == 2 and UnitReaction("player", "nameplate3") == 2
+		and UnitClassification("nameplate3") == "normal")
+	u3.friend, u3.controlled = true, true
+	Check("the recording's own reads win (friend, controlled)", UnitIsFriend("player", "nameplate3") == true
+		and UnitPlayerControlled("nameplate3") == true)
+	u3.friend, u3.controlled, u3.reaction = nil, nil, nil
+	bench.state.units.target = nil
+	bench:PlateRemoved("nameplate3")
+	bench.opts.plateMap = nil
+	Check("an event's table argument reaches handlers as a copy, its \"?\" secret again", (function()
+		local got
+		local f = CreateFrame("Frame")
+		f:RegisterEvent("UNIT_AURA")
+		f:SetScript("OnEvent", function(_, _, _, info) got = info end)
+		local info = { isFullUpdate = false, addedAuras = { { spellId = 1459, name = "?" } } }
+		bench:Apply({ 0, "e", "UNIT_AURA", "player", info })
+		f:UnregisterAllEvents()
+		return type(got) == "table" and got ~= info and got.isFullUpdate == false
+			and got.addedAuras[1].spellId == 1459 and got.addedAuras[1].name == Bench.SECRET
+	end)())
+	Check("a modifier key down and up by the recording's MODIFIER_STATE_CHANGED", (function()
+		bench:Apply({ 0, "e", "MODIFIER_STATE_CHANGED", "LALT", 1 })
+		local down = IsModifierKeyDown() == true and IsAltKeyDown() == true and IsShiftKeyDown() == false
+		bench:Apply({ 0, "e", "MODIFIER_STATE_CHANGED", "LALT", 0 })
+		return down and IsModifierKeyDown() == false
+	end)())
+	Check("chat windows as the recording's header has them (GetChatWindowInfo), a chat frame's ID its number",
+		(function()
+			bench.scenario = { header = { chatWindows = "1=General,1,1|4=cinematic,0,1" } }
+			local name, _, _, _, _, _, shown, _, docked = GetChatWindowInfo(4)
+			local none = GetChatWindowInfo(3)
+			local frame = CreateFrame("Frame")
+			frame:SetID(4)
+			bench.scenario = nil
+			return name == "cinematic" and shown == false and docked == true and none == nil and frame:GetID() == 4
+		end)())
+	Check("a message frame keeps its fade and visible time", (function()
+		local frame = CreateFrame("ScrollingMessageFrame")
+		frame:SetFadeDuration(0.4)
+		frame:SetTimeVisible(6)
+		return frame:GetFadeDuration() == 0.4 and frame:GetTimeVisible() == 6
+	end)())
+	Check("the chat bubbles' font object gives a file and a size", (function()
+		local file, size = ChatBubbleFont:GetFont()
+		return type(file) == "string" and type(size) == "number"
+	end)())
+	Check("Edit Mode reads closed (the stub's table read as open: nothing faded)",
+		bench.ns.EditModeActive and bench.ns.EditModeActive() == false)
 	Check("UIParent in the map: not its own parent", UIParent:GetParent() ~= UIParent)
 	Check("the game's hooked globals are functions before Cinematic loads (its portrait hook set)",
 		-- (Made by the first bench in this run: globals stay for the later ones.)
 		type(rawget(_G, "UnitFramePortrait_Update")) == "function" and bench.gameFunctions ~= nil
 		and bench.hooks[_G] ~= nil and bench.hooks[_G].UnitFramePortrait_Update ~= nil
 		and #bench.hooks[_G].UnitFramePortrait_Update.posts >= 1, #(bench.gameFunctions or {}))
+	Check("the ones hooked through a list too (RaidStyle's raid frame dress)",
+		bench.hooks[_G].CompactUnitFrame_UpdateHealthColor ~= nil
+		and #bench.hooks[_G].CompactUnitFrame_UpdateHealthColor.posts >= 1)
 	local player = rawget(_G, "PlayerFrame")
 	Check("a named game frame is a global, a parent key on its parent", type(player) == "table"
 		and player.healthbar ~= nil and player.healthbar:GetParent() == player and player:GetObjectType() == "Button")
+	Check("a unit frame's unit from the map", rawget(_G, "PlayerFrame").unit == "player")
 	Check("its shortcut fields set as the game's: a deeper bar, a portrait texture (a region of its parent)",
 		player.manabar == player.Content.ManaBar and player.manabar:GetObjectType() == "StatusBar"
 		and player.portrait ~= nil and player.portrait:GetObjectType() == "Texture"
@@ -349,10 +496,20 @@ do
 	Check("its events (unit filter kept) and OnUpdate reach Cinematic's hooks", events == 1 and updates == 1,
 		events .. " events, " .. updates .. " updates")
 	-- Chat filters: run by each window registered for the event.
-	local filtered = 0
+	local filtered, added = 0, {}
 	ChatFrame_AddMessageEventFilter("CHAT_MSG_SAY", function() filtered = filtered + 1 end)
+	local window = bench.chatFrames and bench.chatFrames[1]
+	if window then hooksecurefunc(window, "AddMessage", function(_, text) added[#added + 1] = text end) end
 	bench:Apply({ 0, "e", "CHAT_MSG_SAY", "hi", "Player1" })
 	Check("a chat filter runs for the event (no map of the windows: the first window)", filtered == 1, filtered)
+	Check("the kept message added to the window as the game's call (hooks on AddMessage run)",
+		added[#added] == "hi", table.concat(added, ","))
+	-- (With the game's own lines recorded: those replayed, none made from the event.)
+	bench.chatLinesRecorded = true
+	local before = #added
+	bench:Apply({ 0, "e", "CHAT_MSG_SAY", "again", "Player1" })
+	Check("with the game's lines recorded, a chat event adds none of its own", #added == before, #added - before)
+	bench.chatLinesRecorded = false
 end
 
 -- The same input, the same report.

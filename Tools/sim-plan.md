@@ -310,7 +310,30 @@ Forever first. Retail next, for secret values and its newer events.
    - Proofs: `Tools/offline/simbench.lua` ("the game's frames") and
      `Tools/offline/simcalibrate.lua` (mapped, written, Cinematic's own told
      apart, converted, stood in for and replayed). Not covered: frames made
-     after the map (a raid joined mid-minute) and nameplates' parts.
+     after the map (a raid joined mid-minute).
+   - Since (2026-12-01, against qb238): shortcut fields and the parts they
+     point at mapped (`keys`), bars' color, value and range, unit frames'
+     `unit`; every global Cinematic hooks, by name or through a list, made a
+     function on the bench and recorded; calls whose caller the game won't say
+     written as `u` and replayed as the game's; Edit Mode closed on the bench
+     (its stub read as open: nothing faded); modifier keys from
+     `MODIFIER_STATE_CHANGED`; the cursor read every frame; each mapped
+     frame's shown state looked at each snapshot (the game shows some from
+     C); event table arguments as `j:<JSON>` (UNIT_AURA's updateInfo); a
+     nameplate template (`plateMap`, the first plate's parts) each bench
+     plate is built from; `header.sinceFight` (a fight played that long
+     before the minute); chat messages added to their windows as the game's
+     `AddMessage`; each scenario replayed in a process of its own.
+   - Then (against qc9ec, the fight minute alone): `C_NamePlate.
+     GetNamePlateForUnit("target")` finds your target's plate; units'
+     friend, controlled, can-attack, classification and tapped read (and
+     worked out from reaction and GUID for older recordings); `UnitReaction`
+     either way round; the game's chat window lines (`AddMessage`, text as
+     x's) recorded and replayed; the buff icon walk's `arg` parameter renamed
+     (lupa's Lua 5.1 hides a parameter named arg in a vararg function, the
+     game's doesn't). Fight minute: 87 of 110 names within 10%.
+   - The calibration is two tests now, one place each: `simcalfight` and
+     `simcalcity`.
 7. **Use:** the measured map of the whole addon (every job, its engine now,
    its trigger, its cost) and the shared-state table (who writes and reads
    `ns.lastCinematic`, `ns.framesWake`, `ns.scene`...) for the engine
