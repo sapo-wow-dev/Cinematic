@@ -49,8 +49,10 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
 1. **Where things stand.**
    - `git branch --show-current` must be `main`; `git fetch origin` and check
      `main` isn't behind `origin/main` (if it is, stop and say so).
-   - `git config user.name` / `user.email` must be `sapo` and the noreply
-     address, never the real name or Gmail (see the public-identity memory).
+   - `git config user.name` / `user.email` must be `sapo` and
+     `sapowowdev+git@gmail.com` (the public identity: the plus address is
+     meant), never the real name or the personal Gmail (see the
+     public-identity memory).
    - Latest tag: `git tag --sort=-v:refname | head -1`. Next version = last
      number + 1 (v2.0.7 -> v2.0.8) unless the user gave one.
    - `git status --short`, `git diff --stat`, and the untracked files.
@@ -172,8 +174,12 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
    releases were never reviewed by one. Only what ships counts:
    `python -I Tools/release-audit.py areas --out <scratchpad>/release-audit`
    writes one diff per area (a big area in parts), with the commits since
-   the tag that touched it at the top. Start one subagent per part, all in
-   one message (general-purpose; run them while step 3 runs), each told:
+   the tag that touched it at the top. Its last line counts the shipped
+   lines. **A small release (under ~150 shipped lines in all): read the
+   diffs yourself**, with the same brief as below, while step 3 runs; a
+   subagent costs more than it finds there (v2.1.40's dry run: 1 part, +3
+   -1). Otherwise start one subagent per part, all in one message
+   (general-purpose; run them while step 3 runs), each told:
    - read its diff file in full, and the code around each hunk (the whole
      function, its callers, the settings it reads) in the working tree;
    - look for real problems: bugs, nil errors, wrong client branches
@@ -398,7 +404,7 @@ say so in its review. The full
 offline check still runs (step 2a): GitHub runs it on every push.
 
 1. `main`, not behind `origin/main` (fetch first), identity `sapo` +
-   noreply: same as step 1. Next version = last tag's patch + 1 unless the
+   `sapowowdev+git@gmail.com`: same as step 1. Next version = last tag's patch + 1 unless the
    words after `quick` give one.
 2. **Only the checks that stop a broken load** (seconds): luacheck and
    `luacompile.py` on every changed or new `.lua`. A failure here stops the
