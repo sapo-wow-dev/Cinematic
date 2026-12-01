@@ -64,6 +64,19 @@ for _, sw in ipairs(SW) do
 	end
 end
 
+-- The switches' look: the one on/off pill (ns.MakeSwitchLook), not the old gold box (the user
+-- 2026-12-01, "these checkboxes are ugly"). Every Style editor's switch is this one.
+do
+	local clicked
+	local sw = Studio.C.Switch(UIParent, function(value) clicked = value end)
+	Check(sw.track ~= nil and sw.knob ~= nil and sw.fill == nil, "the editor's switch is the pill (a track and a knob)")
+	Check(sw.on == false, "it starts off")
+	sw:SetValue(true)
+	Check(sw.on == true and sw.value == true, "SetValue(true) paints it on")
+	sw:GetScript("OnClick")(sw)
+	Check(clicked == false, "a click asks for the other value")
+end
+
 -- 2. No two switches write the same setting.
 local seen = {}
 for _, sw in ipairs(SW) do

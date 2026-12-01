@@ -751,32 +751,19 @@ function C.Slider(parent, width, prop, onSet, onSlide)
 	return box
 end
 
--- A switch, as the old Look panels' toggle (StylePages.lua's rows.Toggle): a small box
--- that fills gold when on, on a dark field with a dim edge, lit gold when on.
--- :SetValue(bool). (b.knob: the box, as tests and the rail asked for before.)
+-- A switch: the one on/off look (Options.lua's ns.MakeSwitchLook, the CineMode page's pills
+-- and the page headers'): a green track with its knob right while on, dark with a grey knob
+-- left while off. (Was a small box filling gold, the old Look panels' toggle: the user
+-- 2026-12-01, "these checkboxes are ugly", on the Quick tab.) :SetValue(bool); b.knob.
 function C.Switch(parent, onSet)
 	local b = CreateFrame("Button", nil, parent)
-	b:SetSize(26, 22)
-	b.fill = Fill(b, { 0.1, 0.1, 0.12 }, 0.95)
-	b.edge = Edge(b, { 0.24, 0.24, 0.28 }, 1)
-	local glow = NoSnap(b:CreateTexture(nil, "HIGHLIGHT"))
-	glow:SetAllPoints()
-	glow:SetTexture(FLAT)
-	glow:SetVertexColor(1, 1, 1, 0.07)
-	local box = NoSnap(b:CreateTexture(nil, "ARTWORK"))
-	box:SetTexture(FLAT)
-	box:SetSize(10, 10)
-	box:SetPoint("CENTER")
-	local boxFrame = CreateFrame("Frame", nil, b)
-	boxFrame:SetAllPoints(box)
-	Edge(boxFrame, { 0.45, 0.45, 0.5 }, 1)
-	b.knob = box
+	ns.MakeSwitchLook(b)
 	b:SetScript("OnClick", function(self) onSet(not self.value) end)
 	function b:SetValue(value)
 		self.value = value and true or false
-		box:SetVertexColor(1, 0.82, 0, self.value and 1 or 0)
-		if self.value then self.edge.Paint({ 0.66, 0.54, 0.17 }, 1) else self.edge.Paint({ 0.24, 0.24, 0.28 }, 1) end
+		ns.PaintSwitchLook(self, self.value)
 	end
+	b:SetValue(false)
 	hooksecurefunc(b, "SetEnabled", function(self, on) self:SetAlpha(on and 1 or 0.4) end)
 	return b
 end
