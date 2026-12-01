@@ -260,14 +260,27 @@ function ns.GiveBackOwnCVars()
 	local before, ours = keep and keep.cvarsBefore, keep and keep.cvarsOurs
 	if not (before and ours) then return end
 	for cvar, value in pairs(ours) do
-		local now = GetCVar(cvar)
-		if now == nil or before[cvar] == nil then
+		-- (Held by a set of ours now, "All plates on" in CineMode say: ours is
+		-- in its saved value (SetOwnValue), and yours goes there, put back as
+		-- it lets go or at the next login. Written past the hold, the hold's
+		-- change check took it for your own change: it forgot the value it
+		-- kept for you, and the next hold saved the given-back one as yours,
+		-- carried from session to session. 2026-12-01, a Druid's logout:
+		-- "nameplateShowEnemies changed to 0 outside the addon", then every
+		-- CineMode off after it switched enemy plates off.)
+		local held = ns.CVarHolder(cvar) and ns.db.savedCVars and ns.db.savedCVars[cvar] ~= nil
+		local now = held and ns.db.savedCVars[cvar] or GetCVar(cvar)
+		if GetCVar(cvar) == nil or before[cvar] == nil then
 			ours[cvar] = nil
 		elseif now ~= value then
 			ns.Log("cvar", ("%s is %s, not ours (%s): yours now, left"):format(cvar, tostring(now), tostring(value)))
 			ours[cvar], before[cvar] = nil, nil
 		elseif now ~= before[cvar] then
-			SetCVar(cvar, before[cvar])
+			if held then
+				ns.db.savedCVars[cvar] = before[cvar]
+			else
+				SetCVar(cvar, before[cvar])
+			end
 		end
 	end
 end

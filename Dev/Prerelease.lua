@@ -455,6 +455,18 @@ Smoke("scroll bar: hidden when the page fits", function(done)
 	end)
 end)
 
+-- A plate setting the Nameplates rows wrote, given back at logout while a set
+-- of ours holds it (CineMode's "All plates on"): the hold stays, yours goes in
+-- its saved value. Written past it, the hold forgot yours and CineMode off
+-- switched enemy plates off after (2026-12-01). Stand-ins, put back at once.
+-- (In the kit: /cine debug cvartrace 4.)
+Smoke("plates: a held setting given back at logout stays held", function()
+	if not ns.CVarTraceGiveBackCheck then return "skip", "no ns.CVarTraceGiveBackCheck" end
+	local ok, detail = ns.CVarTraceGiveBackCheck()
+	if ok == nil then return "skip", detail end
+	return ok and "pass" or "fail", detail
+end)
+
 -- A style theme's box (plate, bridge, shadow, ring) goes with its frame's Frame
 -- art: hidden while the Art part is, by its row or override (it stayed drawn
 -- with the row unticked, 2026-11-20). Read only: your settings as they are.

@@ -34,6 +34,14 @@
 --     write does (EllesmereUI, Platynator, Threat Plates and Plater support
 --     call ns.EnsurePlateRows then; called here). The verdicts go in the
 --     kit's log (cvarTraceTestLog), the whole trace stays in cvarTraceLog.
+--   4 giveback (2026-12-01: a Druid's logout gave its own enemy plates value
+--     back past CineMode's "All plates on" hold; the hold took it for the
+--     player's change and every CineMode off after switched enemy plates
+--     off, on every character). Hands off, no CineMode needed: a stand-in
+--     hold on nameplateShowEnemies at its value, a stand-in row value of
+--     yours, ns.GiveBackOwnCVars, then: still held, unchanged, yours in the
+--     hold's saved value, the row's value kept (PASS / FAIL). All put back
+--     in the same frame. Also Dev/Prerelease.lua's smoke check.
 -- Your own values and CineMode put back at the end (or at the next login if
 -- the run was cut off: the kit's putBack).
 local _, ns = ...
@@ -479,6 +487,53 @@ local function Untick(r)
 	CinematicDB.cvarTracePre = pre
 end
 
+-- Step 4 (and the prerelease smoke check): a setting the rows wrote, given
+-- back at logout (ns.GiveBackOwnCVars) while a set of ours holds it. A
+-- stand-in hold at the setting's own value (nothing on screen changes) and
+-- stand-in row values (only this setting: your real ones untouched), all put
+-- back before it returns (no yield in it). Returns ok (nil: skipped), detail.
+function ns.CVarTraceGiveBackCheck()
+	local cvar = "nameplateShowEnemies"
+	if InCombatLockdown() then return nil, "in a fight: plate settings can't change then" end
+	if GetCVar(cvar) == nil then return nil, cvar .. " isn't on this client" end
+	if not (ns.db and ns.db.savedCVars and ns.ApplyCVarSet and ns.GiveBackOwnCVars and ns.IsCVarHeld) then
+		return nil, "Cinematic's held settings aren't loaded"
+	end
+	if ns.db.cvarsLeftAlone and ns.db.cvarsLeftAlone[cvar] then
+		return nil, cvar .. " is kept as yours on the Game Settings page: never held"
+	end
+	local keep = ns.chardb or ns.db
+	local value = GetCVar(cvar)
+	local realHolder = ns.CVarHolder(cvar)
+	if not realHolder and ns.db.savedCVars[cvar] ~= nil then
+		-- (Letting the stand-in go would write that one.)
+		return nil, ("a value of yours left over unheld (%s): put back at the next login"):format(
+			tostring(ns.db.savedCVars[cvar]))
+	end
+	local beforeWas, oursWas = keep.cvarsBefore, keep.cvarsOurs
+	local set = { playerWins = true, values = { [cvar] = value } }
+	ns.CVarSet("Give-back check (test)", "Dev/CVarTraceTest.lua step 4, let go at once", set)
+	ns.ApplyCVarSet(set, true)
+	local yours = ns.db.savedCVars[cvar]
+	local stand = yours == "1" and "0" or "1" -- (yours before the rows wrote: the other value)
+	keep.cvarsBefore, keep.cvarsOurs = { [cvar] = stand }, { [cvar] = yours }
+	local ok, err = pcall(ns.GiveBackOwnCVars)
+	local held, now, saved, oursLeft = ns.IsCVarHeld(cvar), GetCVar(cvar), ns.db.savedCVars[cvar], keep.cvarsOurs[cvar]
+	keep.cvarsBefore, keep.cvarsOurs = beforeWas, oursWas
+	ns.db.savedCVars[cvar] = yours -- (what letting go puts back, or what a real hold keeps)
+	ns.ApplyCVarSet(set, false)
+	for i = #ns.cvarSets, 1, -1 do
+		if ns.cvarSets[i] == set then table.remove(ns.cvarSets, i) end
+	end
+	local after = GetCVar(cvar)
+	local detail = ("%s %s, also held by %s; yours %s, before-the-rows stand-in %s | after the give-back: held %s,"
+		.. " value %s, saved %s, row value %s%s | put back: %s"):format(cvar, tostring(value),
+		realHolder and tostring(realHolder.label) or "none", tostring(yours), stand, tostring(held), tostring(now),
+		tostring(saved), tostring(oursLeft), ok and "" or (", errored: " .. tostring(err)), tostring(after))
+	local good = ok and held and now == value and saved == stand and oursLeft == yours and after == value
+	return good and true or false, detail
+end
+
 -- Your options and CineMode as they were (the end, or a cut-off run at login).
 local function PutBack(extra)
 	local said = {}
@@ -536,5 +591,20 @@ ns.TestKit.Define({
 			if judged == 0 then r:Log("no options unticked before the reload: nothing judged (the trace alone)") end
 			r:Log(("the whole trace: %d lines in cvarTraceLog (read_log.py cvarTraceLog)"):format(#log))
 		end },
+		{ key = "giveback", title = "a held setting given back at logout", seconds = 3, handsOff = true,
+			run = function(r)
+				-- (The values Cinematic keeps for you now, for the log.)
+				local parts = {}
+				for _, cvar in ipairs(UNTICK) do
+					local holder = ns.CVarHolder and ns.CVarHolder(cvar)
+					local saved = ns.db and ns.db.savedCVars and ns.db.savedCVars[cvar]
+					parts[#parts + 1] = ("%s=%s%s%s"):format(cvar, tostring(GetCVar(cvar)),
+						holder and (" held:" .. tostring(holder.label)) or "", saved ~= nil and (" yours:" .. tostring(saved)) or "")
+				end
+				r:Log("now: " .. table.concat(parts, " | "))
+				local ok, detail = ns.CVarTraceGiveBackCheck()
+				if ok == nil then return r:Skip(detail) end
+				r:Verdict(ok, "the give-back under a hold keeps the hold, puts yours in its saved value: " .. detail)
+			end },
 	},
 })
