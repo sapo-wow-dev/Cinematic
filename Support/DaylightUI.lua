@@ -58,6 +58,17 @@ for _, known in ipairs({
 		-- v1.9.5 still has the old one: both looked for.)
 		names = { "DaylightUIBuffRemindersHolder", "DaylightUIBuffReminderHolder" },
 	},
+	-- (Its proc alerts, 2.5 on Forever: the flares round your character when a
+	-- proc is up, standing in for the game's spell alerts, which it turns off
+	-- meanwhile. The game's have no row of ours, so a row of their own, as
+	-- SpellActivationOverlay's. Its aura layer, the procs only the game can
+	-- see, fills the same area: it rides this row, set below.)
+	{
+		key = "dlProcs", addon = "DaylightUI_Procs",
+		label = "DaylightUI proc alerts", short = "DaylightUI procs",
+		about = L["its proc alerts round your character"],
+		names = { "DaylightUIProcs" },
+	},
 	{
 		key = "dlPull", addon = "DaylightUI_UnitFrames",
 		label = "DaylightUI pull timer", short = "DaylightUI pull",
@@ -227,6 +238,17 @@ ns.WhenAddonLoads("DaylightUI", function()
 	-- Its quest tracker sets its item buttons' holder (screen-sized) to the
 	-- tracker's alpha by hand.
 	ns.FadeWithRow("quests", "quests", { "DaylightUIQuestItems" }, true, true)
+	-- Its proc alerts' aura layer (the procs only the game can see) fills the
+	-- proc alerts' area but hangs from UIParent: with their row (the user,
+	-- 2026-12-01: one thing to a player, so one row). Made when the alerts
+	-- load, or never on a client that has no aura container.
+	ns.AddScanner(function()
+		if not ns.IsAddonFramesOn("dlProcs") then return end
+		local auras = rawget(_G, "DaylightUIProcsAuras")
+		if type(auras) == "table" and auras.SetAlpha and not ns.IsFaded(auras) then
+			ns.AddFoundFrame(auras, "addon:dlProcs", true, true)
+		end
+	end)
 	-- Its tracked recipes panel stands in for the game's tracker's recipes
 	-- while its quest tracker is on: it goes with that row. (No fade area of
 	-- its own.)
@@ -625,6 +647,30 @@ ns.WhenAddonLoads("DaylightUI", function()
 		"DaylightUIErrorText", "WorldMapFrame" })
 	-- (Its test mode's box of sample tick boxes, /dui test: up only then. Kit run q79da.)
 	ns.LeaveAlone({ "DaylightUITestBox" })
+	-- (And its crowd control alert's sample, "Stunned 4.2" in the game's
+	-- loss of control spot: unnamed on UIParent, made in test mode only
+	-- (Skins/Packs/LossOfControl.lua). The real alert is inside the game's
+	-- LossOfControlFrame and goes with it. Looked for only in test mode, and
+	-- once found, never again. Kit run q558e, 2026-12-01.)
+	local ccSample
+	ns.AddScanner(function()
+		local dui = DUI()
+		local game = rawget(_G, "LossOfControlFrame")
+		if ccSample or not (dui and dui.testMode == true and game) then return end
+		for _, child in ipairs({ UIParent:GetChildren() }) do
+			-- (ns.Reachable first: a forbidden child refused GetName, run q388c;
+			-- known.lua region-refuses-tainted-code.)
+			if ns.Reachable(child) and rawget(child, "art") and rawget(child, "words") and rawget(child, "bar")
+				and not child:GetName() then
+				local _, to = child:GetPoint(1)
+				if to == game then
+					ccSample = child
+					ns.LeaveAloneFrame(child)
+					break
+				end
+			end
+		end
+	end)
 	ns.AddScanner(function()
 		local dui = DUI()
 		local ui = dui and dui.InstallerUI

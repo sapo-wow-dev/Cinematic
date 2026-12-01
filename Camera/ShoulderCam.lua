@@ -3415,8 +3415,10 @@ local FOLLOW_GROUPS = {
 	-- (The proc alerts round the middle (Lava Surge's curves...): not protected.
 	-- SpellActivationOverlay's frame stands in for the game's, the user,
 	-- 2026-11-30: Support/SpellActivationOverlay.lua.)
+	-- DaylightUI's proc alerts stand in for them too (the user, 2026-12-01):
+	-- their holder only, its aura layer is anchored to it (Support/DaylightUI.lua).
 	{ key = "shoulderCamFollowSpellAlerts", frames = { "SpellActivationOverlayFrame",
-		"SpellActivationOverlayContainerFrame" } },
+		"SpellActivationOverlayContainerFrame", "DaylightUIProcs" } },
 	-- (The game's loss of control alert, "Feared 1.5 seconds": user, 2026-11-18.)
 	{ key = "shoulderCamFollowLossOfControl", frames = { "LossOfControlFrame" } },
 	-- (The game's floating combat text about you, "-26", "<3 Combo Points>":
