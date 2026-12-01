@@ -65,6 +65,57 @@ local function BlockedCount()
 	return n
 end
 
+-- In a fight: each setting written with the value it already has, the
+-- BLOCKED count before and after. Which ones a fight blocks, against the
+-- game's own secure flag (C_CVar.GetCVarInfo, Tools/engine/api/forever-cvars.txt):
+-- the replay bench takes that flag as the fight's block list, and rule
+-- forever.softtarget.cvars-protected-combat says every SoftTarget* is
+-- blocked, while the flag marks only SoftTargetEnemy, SoftTargetInteract and
+-- SoftTargetInteractRange of them (2026-11-30). SoftTargetInteract (flagged,
+-- tested blocked) is left out: its answer is known.
+-- (nameplateMaxDistance, flagged, was written too in run 2 and blocked as
+-- the flag says: left out now, its answer known, so a full run blocks nothing.)
+local FIGHT_WRITES = { "SoftTargetIconGameObject", "SoftTargetNameplateInteract", "nameplateShowEnemies" }
+local FIGHT_SECONDS = 20 -- (the combat log window: seconds in a fight)
+local function FightWrites(r)
+	local info = (C_CVar and C_CVar.GetCVarInfo) or _G.GetCVarInfo
+	for _, cvar in ipairs(FIGHT_WRITES) do
+		if not Fighting() then
+			r:WaitFor("Pull the next mob: the test goes on once you're in a fight", { events = { "PLAYER_REGEN_DISABLED" } })
+		end
+		local value = Core.Read(cvar)
+		local flagged = "?"
+		if info then
+			local ok, _, _, _, _, _, secure = pcall(info, cvar)
+			if ok then flagged = secure and "secure" or "not secure" end
+		end
+		if value == nil then
+			r:Log(("simprobe fightwrite|%s|absent"):format(cvar))
+		else
+			local blocked0 = BlockedCount()
+			local ok, err, back = Core.Write(cvar, value)
+			r:Sleep(0.3)
+			local blocked = BlockedCount() - blocked0
+			r:Log(("simprobe fightwrite|%s|flag %s|in fight %s|call ok=%s%s|reads %s|blocked +%d"):format(cvar, flagged,
+				tostring(Fighting()), tostring(ok), err and (" " .. tostring(err)) or "", tostring(back), blocked))
+		end
+	end
+end
+
+-- Settings written while paused by anything but the probe (Core.foreign,
+-- from CVAR_UPDATE): run 1's city minute had the AFK camera (a camera
+-- script) and Shoulder Cam writing camera settings with Cinematic paused, as
+-- ns.Suspend doesn't stop them. A step's numbers with any are not clean.
+local function ForeignWrites(r, where)
+	local list = {}
+	for name, n in pairs(Core.foreign) do list[#list + 1] = name .. " x" .. n end
+	table.sort(list)
+	Core.watchForeign, Core.foreign = false, {}
+	r:Log(("simprobe foreign|%s|%s"):format(where, #list > 0 and table.concat(list, ", ") or "none"))
+	r:Verdict(#list == 0, #list == 0 and ("no setting written by anything else while paused (" .. where .. ")")
+		or ("settings written by something else while paused (" .. where .. "): " .. table.concat(list, ", ")))
+end
+
 -- Cinematic paused (quietly) so it holds no game setting while we switch them.
 local function Pause(r)
 	if ns.Suspend and ns.IsSuspended and not ns.IsSuspended() then
@@ -379,11 +430,20 @@ local PLAYER_READS = {
 	{ "GetShapeshiftForm", function() return GetShapeshiftForm and GetShapeshiftForm() end },
 }
 
+-- A plate unit to read: one that isn't the target, else the target's own
+-- plate (run 2 fought one mob at a time: "plate not seen"). UnitIsUnit can
+-- be secret in a fight (rule forever.unit.pettarget-unreadable): under pcall.
 local function FirstPlate()
+	local own
 	for i = 1, 40 do
 		local unit = "nameplate" .. i
-		if UnitExists(unit) and not UnitIsUnit(unit, "target") then return unit end
+		if UnitExists(unit) then
+			local ok, same = pcall(function() return UnitIsUnit(unit, "target") and true or false end)
+			if ok and not same then return unit end
+			own = own or unit
+		end
 	end
+	return own
 end
 
 -- Every read on each unit, SAMPLES times in the fight: how often plain,
@@ -456,64 +516,80 @@ local function EngineVisibility(r)
 	r:Verdict(counts.shown > 0, "a shown frame's OnUpdate ran " .. counts.shown .. " times in 1 s")
 end
 
--- Within a frame: the order of three OnUpdates (made A, B, C), a
--- C_Timer.After(0) asked from A, a fast ticker and the game's events, each
--- placed by GetTime: the same as the frame's OnUpdates (after them) or a new
--- one (the next frame, before its OnUpdates).
+-- Within a frame: the order of four OnUpdates (A, B, C made together, D a
+-- quarter second later), a C_Timer.After(0) asked from each OnUpdate, a fast
+-- ticker and the game's events. Each callback is noted with GetTime; the
+-- notes sharing a time are one frame, in the order they ran. (Run 1 assumed
+-- A ran first and placed the rest by it, but its first frame ran C and B
+-- before A: OnUpdates don't run in the order made, so the order is now read
+-- whole.) Tags: A B C D the OnUpdates; a b c d an After(0) asked from that
+-- OnUpdate; T the ticker; E the game's events (a run of them folded to one).
 local ORDER_EVENTS = { "UNIT_AURA", "UNIT_POWER_UPDATE", "UNIT_HEALTH", "UPDATE_MOUSEOVER_UNIT", "CURSOR_CHANGED",
 	"WORLD_CURSOR_TOOLTIP_UPDATE", "CHAT_MSG_CHANNEL", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED",
-	"MODIFIER_STATE_CHANGED", "UNIT_COMBAT", "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING" }
+	"MODIFIER_STATE_CHANGED", "UNIT_COMBAT", "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING",
+	"SPELL_ACTIVATION_OVERLAY_HIDE", "CHAT_MSG_TRADESKILLS", "COMPANION_UPDATE" }
 local function EngineOrder(r)
-	local frameNo, frameTime, insideOnUpdates = 0, -1, false
-	local orders, frames, sameTime, timeAsks = {}, 0, 0, 0
-	local placed = { after0 = { same = 0, next = 0, inside = 0 }, ticker = { same = 0, next = 0, inside = 0 },
-		event = { same = 0, next = 0, inside = 0 } }
-	local order = ""
-	local function Place(kind)
-		local t = GetTime()
-		local p = placed[kind]
-		if insideOnUpdates and t == frameTime then p.inside = p.inside + 1
-		elseif t == frameTime then p.same = p.same + 1
-		else p.next = p.next + 1 end
+	local notes, recording = {}, true
+	local sameTime, timeAsks = 0, 0
+	local function Note(tag)
+		if recording then notes[#notes + 1] = { GetTime(), tag } end
 	end
 	local made = {}
-	for i, name in ipairs({ "A", "B", "C" }) do
+	local function Make(name)
 		local f = CreateFrame("Frame", nil, UIParent)
-		made[i] = f
+		made[#made + 1] = f
 		f:SetScript("OnUpdate", function()
-			if name == "A" then
-				if order ~= "" then orders[order] = (orders[order] or 0) + 1 end
-				order, frameNo, frames = "", frameNo + 1, frames + 1
-				frameTime = GetTime()
-				insideOnUpdates = true
-				local t2 = GetTime()
-				timeAsks = timeAsks + 1
-				if t2 == frameTime then sameTime = sameTime + 1 end
-				if frameNo >= 3 and frameNo <= 30 then C_Timer.After(0, function() Place("after0") end) end
-			end
-			order = order .. name
-			if name == "C" then insideOnUpdates = false end
+			local t = GetTime()
+			Note(name)
+			timeAsks = timeAsks + 1
+			if GetTime() == t then sameTime = sameTime + 1 end
+			C_Timer.After(0, function() Note(name:lower()) end)
 		end)
 	end
-	local ticker = C_Timer.NewTicker(0.001, function() Place("ticker") end)
+	Make("A") Make("B") Make("C")
+	local ticker = C_Timer.NewTicker(0.001, function() Note("T") end)
 	local listener = CreateFrame("Frame")
 	for _, event in ipairs(ORDER_EVENTS) do pcall(listener.RegisterEvent, listener, event) end
-	listener:SetScript("OnEvent", function() Place("event") end)
+	listener:SetScript("OnEvent", function() Note("E") end)
+	local fps0 = GetFramerate and GetFramerate()
+	r:Sleep(0.25)
+	Make("D")
 	r:Sleep(1.5)
+	recording = false
 	ticker:Cancel()
 	listener:UnregisterAllEvents()
 	for _, f in ipairs(made) do f:SetScript("OnUpdate", nil) end
+	-- One string per frame (the notes sharing a time); the first and last
+	-- frames left out (cut in the middle), and only frames D ran in.
+	local frames, times = {}, {}
+	for _, n in ipairs(notes) do
+		local t, tag = n[1], n[2]
+		if not frames[t] then
+			frames[t] = {}
+			times[#times + 1] = t
+		end
+		local f = frames[t]
+		if not (tag == "E" and f[#f] == "E") then f[#f + 1] = tag end
+	end
+	local kinds, counted = {}, 0
+	for i = 2, #times - 1 do
+		local seq = table.concat(frames[times[i]])
+		if seq:find("D", 1, true) then
+			kinds[seq] = (kinds[seq] or 0) + 1
+			counted = counted + 1
+		end
+	end
 	local parts = {}
-	for o, n in pairs(orders) do parts[#parts + 1] = o .. " " .. n end
-	table.sort(parts)
-	local function P(p) return ("same frame after the OnUpdates %d, among them %d, next frame before them %d")
-		:format(p.same, p.inside, p.next) end
-	r:Log(("simprobe engine|order|%d frames|OnUpdate orders: %s|GetTime the same twice in one OnUpdate %d of %d")
-		:format(frames, table.concat(parts, ", "), sameTime, timeAsks))
-	r:Log("simprobe engine|after0|" .. P(placed.after0))
-	r:Log("simprobe engine|ticker|" .. P(placed.ticker))
-	r:Log("simprobe engine|events|" .. P(placed.event))
-	r:Verdict(frames > 0, frames .. " frames seen in 1.5 s")
+	for seq, n in pairs(kinds) do parts[#parts + 1] = { seq, n } end
+	table.sort(parts, function(a, b) return a[2] > b[2] end)
+	local list = {}
+	for i = 1, math.min(#parts, 6) do list[i] = parts[i][1] .. " x" .. parts[i][2] end
+	r:Log(("simprobe engine|sequence|%d frames with D|%s|GetTime the same twice in one OnUpdate %d of %d|fps %.0f then %.0f")
+		:format(counted, table.concat(list, ", "), sameTime, timeAsks, tonumber(fps0) or 0,
+			tonumber(GetFramerate and GetFramerate()) or 0))
+	r:Log("  (one frame each: A B C made together, D 0.25 s later; a b c d their After(0); T a 1 ms ticker; "
+		.. "E the game's events)")
+	r:Verdict(counted > 0, counted .. " frames read whole")
 end
 
 -- Every console command and setting, each setting with its value, default
@@ -625,11 +701,20 @@ ns.TestKit.Define({
 	steps = {
 		{ key = "engine", title = "how the game runs a frame; every console setting saved", seconds = 5,
 			run = function(r)
-				EngineVisibility(r)
-				EngineOrder(r)
-				EngineConsole(r)
+				if not r:Proven("simprobe run 1 (2026-11-30, Forever): shown 15, under a hidden parent 0, hidden 0, no parent 15") then
+					EngineVisibility(r)
+				end
+				if not r:Proven("simprobe run 2 (2026-12-01, Forever): dcbaTDCBA x45 of 52 frames (After(0)s, ticker, "
+					.. "OnUpdates newest first), GetTime fixed 226/226") then
+					EngineOrder(r)
+				end
+				if not r:Proven("simprobe run 1 (2026-11-30, Forever): 1800 settings saved, Tools/engine/api/forever-cvars.txt") then
+					EngineConsole(r)
+				end
 			end },
 		{ key = "events", title = "every event heard, the combat log, blocked?", blockedOk = true, seconds = 10,
+			proven = "simprobe run 1 (2026-11-30, Forever): RegisterAllEvents took, 8 kinds in 8 s, no BLOCKED (way A); "
+				.. "the combat log's readers are looked at in the fight step now",
 			run = function(r)
 				if InCombatLockdown() then
 					r:WaitFor("Out of the fight, please (hands off till then)",
@@ -666,8 +751,12 @@ ns.TestKit.Define({
 					r:Pass(("answered NO: RegisterAllEvents ok %s, %d kinds, blocked +%d: way B (%d names registered, %d unknown) for the rest")
 						:format(tostring(ok), kinds, blocked, Core.registered or 0, Core.unknown or 0))
 				end
-				r:Verdict(type(CombatLogGetCurrentEventInfo) == "function",
-					"CombatLogGetCurrentEventInfo is " .. type(CombatLogGetCurrentEventInfo))
+				-- (Which readers there are is a fact, not a pass or fail: Forever has
+				-- no CombatLogGetCurrentEventInfo, run 1.)
+				local readers = {}
+				for event, get in pairs(Core.COMBAT_LOG) do readers[#readers + 1] = event .. " " .. type(get()) end
+				table.sort(readers)
+				r:Log("  combat log readers: " .. table.concat(readers, ", "))
 				local top = {}
 				for event, n in pairs(w.counts) do top[#top + 1] = { event, n } end
 				table.sort(top, function(a, b) return a[2] > b[2] end)
@@ -676,6 +765,7 @@ ns.TestKit.Define({
 				r:Log("  most heard (8 s): " .. table.concat(parts, ", "))
 			end },
 		{ key = "settings", title = "every game settings set: there, takes, CVAR_UPDATE, put back", seconds = 15,
+			proven = "simprobe run 1 (2026-11-30, Forever): 63 sets, 116 settings took, 0 didn't, 31 not on the client",
 			run = function(r)
 				if InCombatLockdown() then
 					r:WaitFor("Out of the fight, please (hands off till then)",
@@ -728,6 +818,7 @@ ns.TestKit.Define({
 				r:Verdict(missed == 0, missed .. " settings didn't read back as written")
 			end },
 		{ key = "bulk", title = "the sets expected to change nothing sent: all on vs yours", seconds = 45,
+			proven = "simprobe run 1 (2026-11-30, Forever): the 13 camera and cursor sets together changed nothing sent",
 			run = function(r)
 				if InCombatLockdown() then
 					r:WaitFor("Out of the fight, please (hands off till then)",
@@ -750,19 +841,34 @@ ns.TestKit.Define({
 				local result = ABTest(r, "bulk (" .. #labels .. " sets)", "bulk", values)
 				r:Verdict(result.verdict ~= "unreliable", "bulk A/B " .. result.verdict)
 			end },
-		{ key = "city", title = "a busy city: each plate set A/B, then a minute with every send-more set on", run = function(r)
+		{ key = "city", title = "a busy city: each plate set A/B, then a minute with every send-more set on",
+			proven = "simprobe run 2 (2026-12-01, Forever, Stormwind): the minute clean, 26.8 events/s, 111 KB a minute, "
+				.. "recorder 5.5 ms/s, 40 plates held (GetNamePlates 40, highest nameplate40)",
+			run = function(r)
 			local sets = Units(r, "plates")
+			-- (Run 1's A/B: only "Duel plates" and "Friendly player plates on" sent
+			-- more, both by nameplateShowFriendlyPlayers 0 -> 1. Its weighed
+			-- minute is redone: the AFK camera ran in it, and plates were only
+			-- counted up to nameplate40.)
+			local abProven = r:Proven("simprobe run 1 (2026-11-30, Forever): each plate set A/B; send-more: "
+				.. "Duel plates, Friendly player plates on")
+			local seconds = (abProven and 0 or Seconds(sets)) + SIZE_SECONDS
 			r:WaitFor("Go to a busy city (players and NPCs around), out of fights, then click Ready. "
-				.. "Stand still there for about " .. math.ceil((Seconds(sets) + SIZE_SECONDS) / 60) .. " minutes.",
+				.. "Stand still there for about " .. math.ceil(seconds / 60) .. (seconds > 60 and " minutes." or " minute."),
 				{ buttons = { "Ready" } })
 			Pause(r)
 			Listen()
+			Core.foreign, Core.watchForeign = {}, true
 			r:Prompt("Hands off: stand still in the city while the plate settings switch back and forth", nil,
-				Seconds(sets) + SIZE_SECONDS, nil, true)
+				seconds, nil, true)
 			local more = {}
 			for _, set in ipairs(sets) do
-				local result = ABTest(r, set.label, "plates", set.values, { secure = set.secure })
-				if result.verdict == "changes" and result.a > result.b then more[#more + 1] = set end
+				if abProven then
+					if set.label == "Duel plates" or set.label == "Friendly player plates on" then more[#more + 1] = set end
+				else
+					local result = ABTest(r, set.label, "plates", set.values, { secure = set.secure })
+					if result.verdict == "changes" and result.a > result.b then more[#more + 1] = set end
+				end
 			end
 			-- A minute with every set that sent more on (the first set's value where two want one setting).
 			local values, labels = {}, {}
@@ -781,14 +887,22 @@ ns.TestKit.Define({
 			Core.Snapshot()
 			Core.Window("city minute", 0)
 			local plates, platesMax, looks = 0, 0, 0
+			local game, gameMax, gameLooks, highest = 0, 0, 0, 0
 			local stop = GetTime() + SIZE_SECONDS
 			while GetTime() < stop do
 				r:Sleep(SNAPSHOT_EVERY)
-				local _, units = Core.Snapshot()
+				local _, units, count, top = Core.Snapshot()
 				plates, platesMax, looks = plates + units, math.max(platesMax, units), looks + 1
+				if count then game, gameMax, gameLooks = game + count, math.max(gameMax, count), gameLooks + 1 end
+				highest = math.max(highest, top or 0)
 			end
 			local w = Core.Window(nil)
 			Apply(names, base)
+			r:Log(("simprobe plates|city|by token avg %.1f max %d|GetNamePlates avg %s max %s|highest nameplateN %d")
+				:format(looks > 0 and plates / looks or 0, platesMax,
+					gameLooks > 0 and ("%.1f"):format(game / gameLooks) or "none", gameLooks > 0 and tostring(gameMax) or "none",
+					highest))
+			ForeignWrites(r, "city")
 			local top = {}
 			for event, n in pairs(w.counts) do top[#top + 1] = { event, n } end
 			table.sort(top, function(a, b) return a[2] > b[2] end)
@@ -800,7 +914,10 @@ ns.TestKit.Define({
 			r:Log("  most heard: " .. table.concat(parts, ", "))
 			r:Verdict(w.total > 0, "events heard in the city minute: " .. w.total)
 		end },
-		{ key = "soft", title = "quest objects and NPCs: the soft targeting sets A/B", run = function(r)
+		{ key = "soft", title = "quest objects and NPCs: the soft targeting sets A/B",
+			proven = "simprobe run 1 (2026-11-30, Forever): Quest soft targeting and Fishing reel send PLAYER_SOFT_INTERACT_CHANGED "
+				.. "(0 > 1.8/s, 0 > 0.8/s); Object icons hidden already at its values",
+			run = function(r)
 			local sets = Units(r, "soft")
 			r:WaitFor("Stand by quest objects or NPCs you can talk to (a few around you), out of fights, then click "
 				.. "Ready and walk slowly among them for about " .. math.ceil(Seconds(sets) / 60) .. " minutes.",
@@ -814,47 +931,83 @@ ns.TestKit.Define({
 			end
 			r:Verdict(#sets > 0, #sets .. " soft targeting sets tested")
 		end },
-		{ key = "fight", title = "fights: secret reads, the fight sets A/B, the combat log", run = function(r)
+		-- (Run 2 put the combat log last, after 6 settings A/B each needing a
+		-- fight on for 36 s, with no countdown: the fight dragged on past 4
+		-- minutes and was skipped before the combat log. Now the combat log
+		-- comes first, the A/B is left out (proven too noisy in a fight), and
+		-- the box counts the fighting seconds down.)
+		{ key = "fight", title = "fights: the combat log, secret reads (A/B and fight writes proven in run 2)",
+			proven = "simprobe run 3 (2026-12-01, Forever): no combat log reaches addons (neither event heard by "
+				.. "RegisterAllEvents, no reader, IsCombatLogRestricted true); UNIT_COMBAT the one secret-argument event; "
+				.. "reads as run 2 (a plate's reads: no plate up, not known)",
+			blockedOk = true, run = function(r)
 			local sets = Units(r, "fight")
 			local raid = SetsIn("raid")
-			r:WaitFor("Find mobs to fight (a few, one after another, or a training dummy) and pull the first one. "
-				.. "Keep fighting for about " .. math.ceil((Seconds(sets) + 20) / 60) .. " minutes.",
+			r:WaitFor("Find mobs to fight (one after another, or a training dummy) and pull the first one. "
+				.. "About " .. (FIGHT_SECONDS + 15) .. " seconds of fighting in all; the box counts it down.",
 				{ events = { "PLAYER_REGEN_DISABLED" } })
 			Pause(r)
 			Listen()
+			Core.foreign, Core.watchForeign = {}, true
 			Core.readCombatLog = true
-			SecretReads(r, 12)
-			for _, set in ipairs(sets) do
-				if set.secure then
-					r:Log(("simprobe set|%s|fight|skipped|secure: can't switch in a fight"):format(set.label))
-				else
-					ABTest(r, set.label, "fight", set.values, { fight = true, before = function()
-						if not Fighting() then
-							r:WaitFor("Pull the next mob: the test goes on once you're in a fight",
-								{ events = { "PLAYER_REGEN_DISABLED" } })
-						end
-					end })
+			Core.onCombatLog = function(n, info, event)
+				local types = {}
+				for i = 2, math.min(#info, 13) do
+					local v = info[i]
+					types[#types + 1] = (issecretvalue and issecretvalue(v)) and "secret" or type(v)
 				end
+				r:Log(("  combat log payload %d (%s): call ok=%s%s, %d fields: %s"):format(n, event, tostring(info[1]),
+					info[1] and "" or (" " .. tostring(info[2])), #info - 1, table.concat(types, ",")))
 			end
-			for _, set in ipairs(raid) do
-				r:Log(("simprobe set|%s|raid|skipped|raid frames: needs a raid"):format(tostring(set.label)))
-			end
-			-- The fight's events: which carry secret arguments, the combat log.
+			-- The fight's events first: the combat log, which carry secret
+			-- arguments. FIGHT_SECONDS counted only while in a fight.
 			Core.Window("fight events", 0)
-			for _ = 1, 20 do
-				if not Fighting() then
-					r:WaitFor("Pull one more mob: the last look at the fight's events",
-						{ events = { "PLAYER_REGEN_DISABLED" } })
+			local fought = 0
+			while fought < FIGHT_SECONDS do
+				if not Fighting() then -- (the window stays open: the combat log is what it's for)
+					r:WaitFor(("Pull the next mob: %d of %d seconds of fighting left"):format(FIGHT_SECONDS - fought + 15,
+						FIGHT_SECONDS + 15), { events = { "PLAYER_REGEN_DISABLED" } })
 				end
-				r:Sleep(0.5)
+				if fought % 5 == 0 then
+					r:Prompt(("Keep fighting: %d seconds left"):format(FIGHT_SECONDS - fought + 15), nil, nil, nil, false)
+				end
+				r:Sleep(1)
+				fought = fought + 1
 			end
 			local w = Core.Window(nil)
 			local secret = {}
 			for event, n in pairs(w.secretArgs) do secret[#secret + 1] = ("%s %d/%d"):format(event, n, w.counts[event] or n) end
 			table.sort(secret)
 			r:Log(("simprobe secretargs|%s"):format(#secret > 0 and table.concat(secret, ", ") or "none"))
-			r:Log(("simprobe combatlog|heard %d|read %d|secret payloads %d|mode %s"):format(
-				w.counts.COMBAT_LOG_EVENT_UNFILTERED or 0, w.combatLog, w.combatLogSecret, Mode()))
+			local by = {}
+			for event, get in pairs(Core.COMBAT_LOG) do
+				by[#by + 1] = ("%s heard %d read %d (reader %s)"):format(event, w.counts[event] or 0,
+					w.combatLogBy[event] or 0, type(get()))
+			end
+			table.sort(by)
+			local restricted = "no call"
+			if C_CombatLog and C_CombatLog.IsCombatLogRestricted then
+				local ok, value = pcall(C_CombatLog.IsCombatLogRestricted)
+				restricted = ok and tostring(value) or ("error " .. tostring(value))
+			end
+			r:Log(("simprobe combatlog|%s|read %d|secret payloads %d|IsCombatLogRestricted %s|mode %s"):format(
+				table.concat(by, "; "), w.combatLog, w.combatLogSecret, restricted, Mode()))
+			-- Then the reads (about 12 s more), the target's own plate when no other is up.
+			SecretReads(r, 12)
+			if not r:Proven("simprobe run 2 (2026-12-01, Forever): same-value writes in a fight: SoftTargetIconGameObject, "
+				.. "SoftTargetNameplateInteract, nameplateShowEnemies not blocked; nameplateMaxDistance (secure flag) blocked") then
+				FightWrites(r)
+			end
+			if not r:Proven("simprobe run 2 (2026-12-01, Forever): the fight sets' A/B is noise (each fight sends "
+				.. "differently; DAMAGE_METER, UNIT_HEALTH rates moved with the pulls, not the settings): the recorder holds them on") then
+				for _, set in ipairs(sets) do
+					if not set.secure then ABTest(r, set.label, "fight", set.values, { fight = true }) end
+				end
+			end
+			for _, set in ipairs(raid) do
+				r:Log(("simprobe set|%s|raid|skipped|raid frames: needs a raid"):format(tostring(set.label)))
+			end
+			ForeignWrites(r, "fight")
 			r:Verdict(w.total > 0, "events in the fight: " .. w.total)
 		end },
 	},

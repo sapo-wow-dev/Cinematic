@@ -1,0 +1,10 @@
+## Interface: 120100, 50504, 40402, 38000, 20506, 16001, 11509, 11508
+## Title: Cinematic Recorder |cffff8800(Dev)|r
+## Notes: Records what the game sends while you play, for Cinematic's replay bench (/simrec). A developer tool: run it alone, with no other addons.
+## Author: sapo
+## Category: Development Tools
+## Version: dev
+## SavedVariables: CinematicRecorderDB
+SimCore.lua
+CVars.lua
+Recorder.lua

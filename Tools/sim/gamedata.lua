@@ -24,10 +24,12 @@ end
 -- "F Unit UnitPower(unit:UnitToken, type:number?) -> (power:number {SecretReturns=true})"
 -- "E Unit UNIT_POWER_UPDATE(unitTarget:UnitToken)"
 local function ParseDocs(lines)
-	local docs = { functions = {}, events = {}, count = 0 }
+	local docs = { functions = {}, events = {}, namespaces = {}, count = 0 }
 	for _, line in ipairs(lines) do
 		local kind, name, args = line:match("^([FE]) %S+ ([^%s(]+)%((.-)%)")
 		if kind == "F" then
+			local space = name:match("^([%w_]+)%.")
+			if space then docs.namespaces[space] = true end
 			docs.functions[name] = {
 				line = line,
 				secretReturns = line:find("SecretReturns", 1, true) ~= nil,
@@ -44,7 +46,8 @@ local function ParseDocs(lines)
 	return docs
 end
 
--- "cvar<TAB>name<TAB>value<TAB>default<TAB>flags<TAB>help"
+-- "cvar<TAB>name<TAB>value<TAB>default<TAB>flags<TAB>help", kept by the name
+-- lower-cased: the game takes names in any case (rule forever.cvar.names-any-case).
 local function ParseCVars(lines)
 	local cvars = { settings = {}, count = 0, header = nil }
 	for _, line in ipairs(lines) do
@@ -55,7 +58,7 @@ local function ParseCVars(lines)
 			if kind == "cvar" then
 				local set = {}
 				for flag in flags:gmatch("[^,]+") do set[flag] = true end
-				cvars.settings[name] = { value = value, default = default, flags = set }
+				cvars.settings[name:lower()] = { name = name, value = value, default = default, flags = set }
 				cvars.count = cvars.count + 1
 			end
 		end
@@ -103,19 +106,33 @@ return function(client)
 		if not data.docs then return nil end
 		return data.docs.functions[name] ~= nil
 	end
+	-- A namespace (C_TooltipInfo): any of its functions in the docs.
+	function data.HasNamespace(name)
+		if not data.docs then return nil end
+		return data.docs.namespaces[name] == true
+	end
 	function data.HasEvent(name)
 		if not data.docs then return nil end
 		return data.docs.events[name] ~= nil
 	end
 	-- A setting's default (nil: unknown) and whether it's secure (nil: unknown).
+	local function Setting(name)
+		return data.cvars and data.cvars.settings[tostring(name):lower()]
+	end
 	function data.CVarDefault(name)
-		local s = data.cvars and data.cvars.settings[name]
+		local s = Setting(name)
 		return s and s.default
 	end
 	function data.CVarSecure(name)
 		if not data.cvars then return nil end
-		local s = data.cvars.settings[name]
+		local s = Setting(name)
 		return s and s.flags.secure or false
+	end
+	-- Is it on this client? true / false, or nil with no settings list to say
+	-- (rule forever.cvar.absent-names: a missing one reads nil, sets nothing).
+	function data.HasCVar(name)
+		if not data.cvars then return nil end
+		return Setting(name) ~= nil
 	end
 	return data
 end

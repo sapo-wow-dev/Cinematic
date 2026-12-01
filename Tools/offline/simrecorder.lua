@@ -1,0 +1,249 @@
+-- The recorder, end to end (offline, Lua 5.1 via Tools/offline/run.py):
+--   python -I Tools/offline/run.py Tools/offline/simrecorder.lua
+-- The recorder addon (Tools/sim/recorder, CinematicRecorder.toc) alone on the
+-- stand-in game (Forever) with a small pretend world: it records a city half
+-- minute with /simrec, then Tools/sim/convert.py turns the saved recording
+-- into a scenario (names hidden), and the replay bench plays it through
+-- Cinematic. Checks: every setting held and put back, a setting changed by
+-- something else held again and flagged, a unit's changes written before the
+-- event about it, secrets kept as "?", the cut-off recording at login, names
+-- gone from the scenario, and the bench playing it with no errors. The
+-- pretend world proves the tools' logic, not one game fact.
+-- luacheck: push ignore 111 112 113 121 122 142 143 212 431
+local SECRET = setmetatable({}, { __tostring = function() return "secret" end })
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+local function Has(lines, pattern)
+	for _, line in ipairs(lines or {}) do
+		if line:find(pattern) then return line end
+	end
+end
+local function IndexOf(lines, pattern)
+	for i, line in ipairs(lines or {}) do
+		if line:find(pattern) then return i end
+	end
+end
+
+package.path = "Tools/offline/?.lua;" .. package.path
+local wow = dofile("Tools/offline/wow.lua")
+wow.Install("forever")
+issecretvalue = function(v) return v == SECRET end
+local M = wow.Methods
+M.RegisterAllEvents = function(self) self._events = setmetatable({}, { __index = function() return true end }) end
+
+local now = 100
+GetTime = function() return now end
+local timers = {}
+C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
+
+-- The world: game settings that hold their values (CVAR_UPDATE on a change,
+-- rule forever.cvar.cvar-update-on-change), names in any case.
+local cvars = {}
+local said = {}
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) said[#said + 1] = text end }
+local function Get(name) return cvars[name:lower()] end
+local function Set(name, value)
+	local key = name:lower()
+	if cvars[key] == nil then return false end
+	if cvars[key] ~= tostring(value) then
+		cvars[key] = tostring(value)
+		wow.Fire("CVAR_UPDATE", name, tostring(value))
+	end
+	return true
+end
+GetCVar, SetCVar = Get, Set
+C_CVar = { GetCVar = Get, SetCVar = Set }
+local fight = false
+InCombatLockdown = function() return fight end
+local plates, targetHp = 0, 100
+UnitExists = function(unit)
+	if unit == "player" or unit == "target" then return true end
+	local n = tonumber((unit or ""):match("^nameplate(%d+)$") or "")
+	return n ~= nil and n <= plates
+end
+UnitGUID = function(unit)
+	if unit == "player" then return "Player-4395-0ABCDEF0" end
+	if unit == "target" then return "Creature-0-4395-0-1-1234-0000ABCD" end
+	return "Player-4395-0" .. (tonumber(unit:match("%d+")) or 0)
+end
+UnitName = function(unit)
+	if unit == "player" then return "Sapo" end
+	if unit == "target" then return "Training Dummy" end
+	return "Aldren" .. unit:match("%d+")
+end
+UnitIsPlayer = function(unit) return unit ~= "target" end
+UnitHealth = function(unit) return unit == "target" and (fight and SECRET or targetHp) or 100 end
+GetCursorPosition = function() return 512.4, 300.7 end
+GetRealZoneText = function() return "Stormwind City" end
+GetSubZoneText = function() return "Trade District" end
+C_AddOns = { GetNumAddOns = function() return 1 end, GetAddOnInfo = function() return "CinematicRecorder" end,
+	IsAddOnLoaded = function() return true, true end }
+
+-- The recorder, loaded from its own .toc (its folder: the addon).
+local dir = "Tools/sim/recorder/"
+local ns = {}
+for line in io.lines(dir .. "CinematicRecorder.toc") do
+	line = line:gsub("\r", "")
+	if line ~= "" and not line:find("^#") then
+		assert(loadfile(dir .. line))("CinematicRecorder", ns)
+	end
+end
+-- Every setting in the list there, at 0, but two this client doesn't have.
+for _, s in ipairs(ns.SIM_CVARS.forever) do cvars[s.name:lower()] = "0" end
+cvars["nameplateshowfriends"] = nil
+cvars["floatingcombattextcombatdamage"] = nil
+local yours = {}
+for k, v in pairs(cvars) do yours[k] = v end
+-- (No saved table yet. The stand-in answers an unknown global with a stub
+-- table, so "nil" is set as false: the game's nil, as far as "or {}" goes.)
+rawset(_G, "CinematicRecorderDB", false)
+wow.Fire("ADDON_LOADED", "CinematicRecorder")
+wow.Fire("PLAYER_LOGIN")
+Check("saved table made at login", type(CinematicRecorderDB) == "table")
+
+local function Step(dt)
+	now = now + dt
+	for _, frame in ipairs(wow.frames) do
+		local fn = frame._scripts and frame._scripts.OnUpdate
+		if fn and frame._shown ~= false then fn(frame, dt) end
+	end
+	for i = #timers, 1, -1 do
+		if timers[i].at <= now then table.remove(timers, i).fn() end
+	end
+end
+local function Run(seconds, each)
+	local stop = now + seconds
+	while now < stop do
+		Step(1 / 30)
+		if each then each() end
+	end
+end
+
+-- Not in a fight.
+fight = true
+SlashCmdList.SIMREC("start city in a fight")
+Check("refuses to start in a fight", CinematicRecorderDB.active == nil and Has(said, "not in a fight") ~= nil)
+fight = false
+
+SlashCmdList.SIMREC("start city standing by the bank with Aldren1")
+Check("recording", CinematicRecorderDB.active == "city", said[#said])
+Check("every setting at the recorder's value", Get("nameplateShowFriendlyPlayers") == "1" and Get("SoftTargetInteract") == "3")
+local t = 0
+Run(2, function()
+	t = t + 1
+	if t % 10 == 0 then
+		plates = math.min(plates + 1, 5)
+		wow.Fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. plates)
+	end
+	if t % 15 == 0 then
+		targetHp = targetHp - 5
+		wow.Fire("UNIT_HEALTH", "target")
+	end
+end)
+wow.Fire("CHAT_MSG_SAY", "hello Sapo", "Aldren1-Stormrage", "Common", "", "Aldren1", "", 0, 0, "", 0, 1, "Player-4395-01")
+SlashCmdList.SIMREC("mark Aldren1 waves")
+-- Something else switches a held setting: held again, noted.
+Set("nameplateShowFriendlyPlayers", "0")
+Check("a setting changed by something else is held again", Get("nameplateShowFriendlyPlayers") == "1")
+fight = true
+wow.Fire("UNIT_HEALTH", "target")
+Run(0.5)
+fight = false
+SlashCmdList.SIMREC("stop")
+local rec = CinematicRecorderDB.recordings and CinematicRecorderDB.recordings.city
+Check("saved", rec ~= nil and CinematicRecorderDB.active == nil)
+local back = true
+for k, v in pairs(yours) do if cvars[k] ~= v then back = false end end
+Check("your settings put back", back and CinematicRecorderDB.yours == nil)
+local h = rec.header
+Check("header: client, zone, length", h.client == "forever" and h.zone == "Stormwind City" and tonumber(h.length) > 2, h.length)
+Check("header: settings not on this client listed", h.absent:find("nameplateShowFriends", 1, true) ~= nil
+	and h.absent:find("floatingCombatTextCombatDamage", 1, true) ~= nil, h.absent)
+Check("header: the outside change named and flagged", h.changedByOthers:find("nameplateShowFriendlyPlayers x1", 1, true) ~= nil
+	and h.flags:find("changed by something else", 1, true) ~= nil, h.changedByOthers .. " | " .. h.flags)
+Check("frames: one length a frame", #rec.frames > 60, #rec.frames)
+local lines = rec.lines
+Check("events recorded with their arguments", Has(lines, "\te\tNAME_PLATE_UNIT_ADDED\ts:nameplate1$") ~= nil)
+Check("the recorder's own writes left out of the stream", Has(lines, "\te\tCVAR_UPDATE\t") == nil
+	or not Has(lines, "\te\tCVAR_UPDATE\ts:nameplateShowFriendlyPlayers\ts:1"), Has(lines, "CVAR_UPDATE"))
+local hpAt = IndexOf(lines, "\ts\ttarget\thp\t95$")
+local eventAt = hpAt and IndexOf({ select(hpAt, unpack(lines)) }, "\te\tUNIT_HEALTH\ts:target$")
+Check("a unit's change written just before the event about it", hpAt ~= nil and eventAt == 2,
+	tostring(hpAt) .. " " .. tostring(eventAt))
+Check("a secret read kept as ?", Has(lines, "\ts\ttarget\thp\t%?$") ~= nil)
+Check("the mark", Has(lines, "\tm\tAldren1 waves$") ~= nil)
+Check("the cursor in whole pixels", Has(lines, "\ts\tcursor\txy\t512,300$") ~= nil)
+Check("you: zone and speed", Has(lines, "\ts\tplayer\tzone\tStormwind City$") ~= nil)
+
+-- A /reload mid-recording: closed as cut off at the next login, settings back.
+SlashCmdList.SIMREC("start cut")
+CinematicRecorderDB.active = "cut" -- (as saved)
+local saved = CinematicRecorderDB
+ns.Recorder.Stop("test") -- (the session ends; the saved table is what the next login gets)
+CinematicRecorderDB = saved
+CinematicRecorderDB.active = "cut"
+CinematicRecorderDB.recordings.cut = nil
+CinematicRecorderDB.yours = { nameplateShowFriendlyPlayers = "0" }
+Set("nameplateShowFriendlyPlayers", "1")
+wow.Fire("PLAYER_LOGIN")
+Check("login after a cut-off recording: said, settings back", CinematicRecorderDB.active == nil
+	and Has(said, "cut off") ~= nil and Get("nameplateShowFriendlyPlayers") == "0")
+
+-- Into a scenario: saved as the game would, converted, played on the bench.
+local function Serialize(v, indent)
+	indent = indent or ""
+	if type(v) == "table" then
+		local out = { "{\n" }
+		local keys = {}
+		for k in pairs(v) do keys[#keys + 1] = k end
+		table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+		for _, k in ipairs(keys) do
+			local key = type(k) == "number" and ("[" .. k .. "]") or ("[%q]"):format(k)
+			out[#out + 1] = indent .. "\t" .. key .. " = " .. Serialize(v[k], indent .. "\t") .. ",\n"
+		end
+		out[#out + 1] = indent .. "}"
+		return table.concat(out)
+	elseif type(v) == "number" or type(v) == "boolean" then
+		return tostring(v)
+	end
+	assert(type(v) == "string", "the saved table holds a " .. type(v) .. ": the game wouldn't save it")
+	return ("%q"):format(v)
+end
+local tmp = os.getenv("TEMP") or os.getenv("TMP") or "."
+local sv = tmp .. "/CinematicRecorder-offline.lua"
+local outDir = tmp .. "/simrecorder-offline"
+local f = assert(io.open(sv, "w"))
+f:write("CinematicRecorderDB = " .. Serialize(CinematicRecorderDB) .. "\n")
+f:close()
+local cmd = ('python -I Tools/sim/convert.py --file "%s" --out "%s" city'):format(sv, outDir)
+local refused = io.popen(cmd .. " 2>&1"):read("*a")
+Check("the converter refuses the flagged recording", refused:find("REFUSED city", 1, true) ~= nil, refused)
+local out = io.popen(cmd .. " --force 2>&1"):read("*a")
+Check("converted with --force", out:find("-> ", 1, true) ~= nil, out)
+local path = outDir .. "/city-forever.lua"
+local text = io.open(path, "r") and io.open(path, "r"):read("*a") or ""
+for _, leak in ipairs({ "Sapo", "Aldren", "0ABCDEF0", "4395" }) do
+	Check("no " .. leak .. " in the scenario", text ~= "" and not text:find(leak, 1, true))
+end
+local scenario = dofile(path)
+Check("the scenario loads, its stream whole", scenario and #scenario.stream > 20 and scenario.header.client == "forever",
+	scenario and #scenario.stream)
+
+local Bench = dofile("Tools/sim/bench.lua")
+local bench = Bench.New({ client = "forever", fps = 30 })
+bench:Play(scenario, { profile = "Balanced" })
+local errors = {}
+for e, n in pairs(bench.count.errors) do errors[#errors + 1] = n .. "x " .. e end
+Check("the bench plays it with no errors", #errors == 0, table.concat(errors, "; "))
+Check("the bench got its plate events", (bench.count.events.NAME_PLATE_UNIT_ADDED or 0) >= 5,
+	bench.count.events.NAME_PLATE_UNIT_ADDED)
+Check("the bench's report doesn't say synthetic", not bench:Report():find("SYNTHETIC", 1, true))
+os.remove(sv)
+os.remove(path)
+
+print(fails == 0 and "all passed" or (fails .. " failed"))
+if fails > 0 then os.exit(1) end
+-- luacheck: pop

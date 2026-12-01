@@ -203,14 +203,39 @@ Forever first. Retail next, for secret values and its newer events.
 ## Steps
 
 1. **Probe** (one in-game run, `/test`; built 2026-11-27: `/cine debug
-   simprobe`, Dev/SimProbeTest.lua on the recorder's core Dev/SimCore.lua,
+   simprobe`, Dev/SimProbeTest.lua on the recorder's core Tools/sim/recorder/SimCore.lua,
    ledger Tools/tests/sim-probe.md): on Forever and retail,
    every setting in the list set and read back (and which change what's
    sent), `RegisterAllEvents` and its cost, the combat log on Forever, how big
    60 s in a city is, what reads as secret in a fight. Engine rules for the
    answers.
+   Done in three runs (2026-11-30 to 2026-12-01, Forever; ledger): every
+   answer in the engine rules.
 2. **Settings list** (`Tools/sim/cvars.lua`), **recorder** and
    **converter**: the five scenarios recorded on Forever, no other addons.
+   Built 2026-11-30 from run 1's answers:
+   - `Tools/sim/cvars.lua` writes `Tools/sim/recorder/CVars.lua` (75
+     settings a client: the side that sends more where sets disagree, a mark
+     per set from the engine rules; `--check` fails if stale or a set has no
+     mark).
+   - `Tools/sim/recorder/` is the addon CinematicRecorder: `SimCore.lua` (the
+     core, also loaded by CinematicDev for the probe), `CVars.lua`,
+     `Recorder.lua` (`/simrec start <name> [note] | mark | stop | status |
+     list | delete | every <s> | combatlog on|off`). Events by
+     RegisterAllEvents; a unit's changes written just before the event about
+     it; snapshots every 0.2 s (player, target, focus, mouseover, pet, every
+     plate by token, you, the cursor); each frame's length; settings held
+     and yours put back (at the next login after a /reload too); stops at 300
+     s or 4 MB. The combat log's payload is off by default (`combatlog on`);
+     Forever sends addons no combat log (simprobe run 3).
+   - `install.py` links it into the game's AddOns folder (a junction, as
+     CinematicDev's).
+   - `Tools/sim/convert.py` writes `Tools/sim/scenarios/<name>-<client>.lua`,
+     names and chat hidden, refusing a flagged recording (`--force`).
+   - Proof: `Tools/offline/simrecorder.lua` (record on the stand-in,
+     convert, play on the bench).
+   Not yet: the bench runs at a fixed frame rate (a recording's frame
+   lengths unused) and ignores the combat log's payload entries.
 3. **Clock, frame driver, timers** on the stand-in: Cinematic runs a
    recorded minute with no world (everything asked is listed).
    Built 2026-11-27, ahead of the recordings: `Tools/sim/bench.lua`
@@ -235,8 +260,10 @@ Forever first. Retail next, for secret values and its newer events.
 
 ## Open questions
 
-- Does Forever have `RegisterAllEvents` and `CombatLogGetCurrentEventInfo`?
-  (Step 1.)
+- ~~Does Forever have `RegisterAllEvents` and `CombatLogGetCurrentEventInfo`?~~
+  RegisterAllEvents yes; no combat log at all for addons on Forever (rules
+  forever.events.registerallevents, forever.combatlog.no-getcurrenteventinfo):
+  its recordings have none, and the replay sends none there.
 - ~~Record with Cinematic on, off, or both?~~ No other addons, with
   Cinematic's game settings for the scenario (the user, 2026-11-27).
 - ~~Which profile's settings?~~ All of them on, the side that sends more;

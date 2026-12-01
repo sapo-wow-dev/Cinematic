@@ -67,10 +67,16 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
   Tools/tests/sim-probe.md) on a small pretend world: game settings that hold their values, plates sent while plates
   are on, soft target events while soft targeting is on, city chat, fights with secret reads and the combat log.
   Every step runs on Forever and retail, the A/B finds the settings that change what's sent and no others, everything
-  is put back and Cinematic resumed; a third run has RegisterAllEvents blocked and checks the fallback (way B).
+  is put back and Cinematic resumed; a third run has RegisterAllEvents blocked and checks the fallback (way B); a
+  fourth is a plain run (proven steps left out) with a stand-in AFK camera writing a setting, which the probe names.
+- `simrecorder.lua`: the recorder (Tools/sim/recorder, `/simrec`) end to end on the stand-in: a recording with its
+  settings held and put back, a setting changed by something else held again and flagged, each unit's changes
+  written before the event about it, secrets as "?", a cut-off recording closed at login; then Tools/sim/convert.py
+  (names hidden, the flagged recording refused without --force) and the replay bench playing the scenario.
 - `simbench.lua`: the replay bench (Tools/sim/bench.lua) checked: its game behaviours one by one (OnUpdate only up a
   shown chain, timers, unit-filtered events, the combat log forbidden by name on Forever, SoftTarget settings blocked
-  in a fight, secrets erroring on arithmetic, plates made and gone), then Cinematic through the synthetic scenarios in
+  in a fight, secrets erroring on arithmetic, plates made and gone, Forever's settings: any case, CVAR_UPDATE on a
+  change only, a missing one nil), then Cinematic through the synthetic scenarios in
   Balanced, Cinema and Subtle on both clients: no errors, no safety stop, every loop named, CineMode as each profile
   says in a fight, and the same report twice.
 - `testqueue.lua`: the test queue (Dev/TestQueue.lua) with kitcheck as the queued test, both clients: the offer at

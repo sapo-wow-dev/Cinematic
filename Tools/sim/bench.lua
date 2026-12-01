@@ -28,11 +28,22 @@ local RULES = {
 	cleu = "forever.combatlog.cleu-forbidden",
 	softTarget = "forever.softtarget.cvars-protected-combat",
 	secret = "forever.unitpower.mana-secret",
+	cvarUpdate = "forever.cvar.cvar-update-on-change",
+	cvarCase = "forever.cvar.names-any-case",
+	cvarAbsent = "forever.cvar.absent-names",
+	secureFlag = "forever.cvar.secure-flag",
 }
+-- (Done on every client whatever the rule's clients: the frame driver has no
+-- other way to run frames.)
+local ALWAYS = { visible = true, order = true }
 local ASSUMPTIONS = {
-	"CVAR_UPDATE fires on an addon's own SetCVar (simprobe step 3, ledger Q4)",
-	"events reach frames in the order the frames were made (no rule)",
-	"a secure setting (console settings' secure flag) written in a fight is blocked, as the wiki says for SetCVar",
+	"retail, Classic Era: CVAR_UPDATE on every SetCVar, setting names as written, every name there (Forever's rules "
+		.. "forever.cvar.* not run on them)",
+	"retail, Classic Era: the frame order as Forever's (rule all.frame.in-frame-order run on Forever only)",
+	"an event reaches the frames registered for it in the order they were made (no rule); the game's events "
+		.. "all at the frame's start (the rule saw some at its end too)",
+	"a setting written in a fight with a new value: blocked as the same value is (rule forever.cvar.secure-flag "
+		.. "ran same-value writes only)",
 	"Edit Mode: two preset layouts (Modern, Classic), the first active, none saved, 5 a type at most",
 	"stand-in values: every frame at 0,0 100x20 (GetRect), the minimap at zoom 0 of 5, no tracking types",
 	"a frame's Is.../Has... question the stand-in has no answer for: no (a stub answered yes: a menu never closed)",
@@ -264,26 +275,49 @@ function Bench:Install()
 			NewTicker = function(every, fn, times) return Timer(every, fn, every, times) end,
 		}
 
-		-- Game settings: a store over the console's defaults (Tools/engine/api/<client>-cvars.txt).
+		-- Game settings: a store over the console's defaults (Tools/engine/api/<client>-cvars.txt),
+		-- names in any case (RULES.cvarCase); a setting the client's list doesn't
+		-- have reads nil and takes nothing (RULES.cvarAbsent); CVAR_UPDATE only
+		-- when the value changes (RULES.cvarUpdate). With no list: every name is
+		-- there, "0" by default (said missing in the report).
 		local cvars = {}
 		bench.cvars = cvars
+		local function Key(name)
+			return data.Rule(RULES.cvarCase) and tostring(name):lower() or tostring(name)
+		end
+		local function Absent(name)
+			return data.HasCVar(name) == false and data.Rule(RULES.cvarAbsent) ~= nil
+		end
 		local function GetValue(name)
-			if cvars[name] ~= nil then return cvars[name] end
+			if Absent(name) then return nil end
+			local key = Key(name)
+			if cvars[key] ~= nil then return cvars[key] end
 			return data.CVarDefault(name) or "0"
 		end
 		local function SetValue(name, value)
 			if bench.counting then Add(count.calls, "SetCVar") end
+			if Absent(name) then
+				if bench.counting then Add(count.asked, "SetCVar on a setting this client doesn't have: " .. tostring(name)) end
+				return false
+			end
+			-- In a fight: with the console's list, its secure flag is what's
+			-- blocked (RULES.secureFlag); with none (no list on this PC), every
+			-- SoftTarget* one (RULES.softTarget, the older, wider rule).
 			local fight = bench.state.player.combat
-			if fight and tostring(name):lower():find("^softtarget") and data.Rule(RULES.softTarget) then
+			local secure = data.CVarSecure(name)
+			if fight and secure == nil and tostring(name):lower():find("^softtarget") and data.Rule(RULES.softTarget) then
 				Add(count.blocked, RULES.softTarget .. " (SetCVar " .. tostring(name) .. ", " .. Caller() .. ")")
 				return false
 			end
-			if fight and data.CVarSecure(name) then
-				Add(count.blocked, "console settings: secure in a fight (SetCVar " .. tostring(name) .. ", " .. Caller() .. ")")
+			if fight and secure then
+				Add(count.blocked, RULES.secureFlag .. ": secure in a fight (SetCVar " .. tostring(name) .. ", " .. Caller() .. ")")
 				return false
 			end
-			cvars[name] = tostring(value)
-			bench:Fire("CVAR_UPDATE", name, tostring(value))
+			local was = GetValue(name)
+			cvars[Key(name)] = tostring(value)
+			if not (data.Rule(RULES.cvarUpdate) and was == tostring(value)) then
+				bench:Fire("CVAR_UPDATE", name, tostring(value))
+			end
 			return true
 		end
 		_G.GetCVar = Read("GetCVar", GetValue)
@@ -583,13 +617,21 @@ function Bench:Apply(entry)
 				table.insert(self.chatFrames[1]._lines, line)
 			end
 			if self.data.HasEvent(event) == false then Add(self.count.errors, "scenario event this client hasn't got: " .. event) end
-			self:Fire(event, unpack(entry, 4))
+			-- (An argument recorded as a secret, "?", comes as one.)
+			local args, n = {}, 0
+			for i = 4, table.maxn(entry) do
+				n = n + 1
+				args[n] = entry[i] == "?" and SECRET or entry[i]
+			end
+			self:Fire(event, unpack(args, 1, n))
 		end
 	end
 end
 
--- One frame: the scenario's entries due, the timers due, then every visible
--- frame's OnUpdate in the order made (rule all.frame.in-frame-order: unknown).
+-- One frame: the scenario's entries due (the game's events at the frame's
+-- start), the timers due (by time, then the order asked), then every
+-- visible frame's OnUpdate, the newest frame first (rule
+-- all.frame.in-frame-order, Forever tested 2026-12-01).
 function Bench:Step(dt)
 	self.now = self.now + dt
 	local count = self.count
@@ -626,9 +668,12 @@ function Bench:Step(dt)
 			end
 		end
 	end
+	-- (Newest frame first: rule all.frame.in-frame-order.)
 	local list = self.sorted.onUpdate
 	if not list then
-		list = Sorted(self.onUpdates)
+		local made = Sorted(self.onUpdates)
+		list = {}
+		for k = #made, 1, -1 do list[#list + 1] = made[k] end
 		self.sorted.onUpdate = list
 	end
 	local ran = 0
@@ -664,8 +709,17 @@ function Bench:Play(scenario, opts)
 	self:Fire("PLAYER_ENTERING_WORLD", true, false)
 	self:Fire("LOADING_SCREEN_DISABLED")
 	for _ = 1, math.floor((opts.settle or 3) * self.fps) do self:Step(dt) end
-	self.stream = scenario.stream or {}
-	table.sort(self.stream, function(a, b) return a[1] < b[1] end)
+	-- (By time, entries with one time kept in their order: a recording writes a
+	-- unit's changes just before the event about it, at the same time, and
+	-- table.sort alone isn't stable.)
+	local stream = {}
+	for i, entry in ipairs(scenario.stream or {}) do stream[i] = { entry = entry, i = i } end
+	table.sort(stream, function(a, b)
+		if a.entry[1] ~= b.entry[1] then return a.entry[1] < b.entry[1] end
+		return a.i < b.i
+	end)
+	for i, s in ipairs(stream) do stream[i] = s.entry end
+	self.stream = stream
 	self.next, self.start = 1, self.now
 	self.counting = true
 	local frames = math.floor((scenario.header.length or 10) * self.fps)
@@ -697,7 +751,8 @@ function Bench:Report()
 		local rule = data.rules[id]
 		local here = data.Rule(id)
 		Say("  %-10s %s: %s%s", what, id, rule and rule.status or "NO SUCH RULE",
-			rule and not here and (" (not for " .. self.client .. ": not applied)") or "")
+			rule and not here and (ALWAYS[what] and (" (not run on " .. self.client .. ": done here too, an assumption)")
+				or (" (not for " .. self.client .. ": not applied)")) or "")
 	end
 	Say("assumptions (no rule yet):")
 	for _, a in ipairs(ASSUMPTIONS) do Say("  %s", a) end
@@ -749,7 +804,14 @@ function Bench:Report()
 		local asked, an = Top(group[2], 25)
 		if #asked == 0 then Say("  none") end
 		for _, e in ipairs(asked) do
-			local has = data.HasFunction(e[1])
+			-- (The docs list functions, events and C_ namespaces' functions, never
+			-- frames: a frame gets no docs note.)
+			local has
+			if group[2] == functions then
+				has = data.HasFunction(e[1])
+			elseif e[1]:find("^C_") then
+				has = data.HasNamespace(e[1])
+			end
 			Say("  x%-6d %s%s", e[2], e[1], has == nil and "" or (has and "  (in this client's docs)"
 				or "  (NOT in this client's docs)"))
 		end

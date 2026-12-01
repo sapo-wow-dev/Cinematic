@@ -18,7 +18,12 @@ noinfo. The replay bench (Tools/sim/gamedata.lua) reads it: each setting's
 default, and which are secure (blocked in a fight).
 
 It prints the counts per client, and SECURE lines for the settings Cinematic's
-own sets (ns.CVarSet) write that are secure there.
+own sets (ns.CVarSet) write that are secure there. Names are matched ignoring
+case, as the game does (Forever 2026-11-30: the list says
+nameplateShowFriendlyNpcs, and SetCVar/GetCVar "nameplateShowFriendlyNPCs"
+took and read back). ABSENT lines: the sets' settings the client doesn't
+list, from the source and from the probe's own "simprobe setting|" lines
+(the live sets, those built in loops too).
 """
 import os
 import re
@@ -82,11 +87,21 @@ def ours():
     return names
 
 
+def probe_absent(lines):
+    """The settings the probe's settings step found missing: "simprobe setting|...|name ABSENT; ..." lines."""
+    names = set()
+    for line in lines or []:
+        if "simprobe setting|" in line:
+            names.update(re.findall(r"([A-Za-z][A-Za-z0-9_]+) ABSENT", line))
+    return names
+
+
 def run(paths):
     found = 0
     mine = ours()
     for client_hint, path in paths:
         tables = savedlogs.log_tables(path)
+        mine_here = mine | probe_absent(tables.get("simProbeTestLog"))
         parsed = parse(tables.get(KEY))
         if not parsed:
             print("%s: no %s in %s (run /cine debug simprobe 1, then /reload)" % (client_hint, KEY, path))
@@ -100,11 +115,13 @@ def run(paths):
         secure = sorted(n for n, s in settings.items() if "secure" in s[2])
         print("%s: %d settings (%d secure), %d commands -> %s" % (client, len(settings), len(secure), len(commands),
                                                                   os.path.relpath(out, ROOT)))
-        hit = sorted(n for n in secure if n in mine)
+        lower = {n.lower() for n in settings}
+        mine_lower = {n.lower() for n in mine_here}
+        hit = sorted(n for n in secure if n.lower() in mine_lower)
         if hit:
             print("SECURE %s: Cinematic's sets write %d secure settings (blocked in a fight): %s"
                   % (client, len(hit), ", ".join(hit)))
-        missing = sorted(n for n in mine if n not in settings)
+        missing = sorted(n for n in mine_here if n.lower() not in lower)
         if missing:
             print("ABSENT %s: Cinematic's sets name %d settings this client doesn't list: %s"
                   % (client, len(missing), ", ".join(missing)))
@@ -129,6 +146,8 @@ def selftest():
         problems.append("render: %r" % text)
     if parse(["no header"]) is not None or parse([]) is not None:
         problems.append("a log with no header was read")
+    if probe_absent(["x simprobe setting|Plates|plates|secure|nameplateShowFriends ABSENT; nameplateShowAll 0->1 took"])             != {"nameplateShowFriends"}:
+        problems.append("probe_absent: ABSENT names not read")
     if "nameplateShowAll" not in ours():
         problems.append("ours: Cinematic's own sets not found (nameplateShowAll)")
     with tempfile.TemporaryDirectory() as tmp:

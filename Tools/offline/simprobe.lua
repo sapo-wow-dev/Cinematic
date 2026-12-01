@@ -27,8 +27,12 @@ local function Count(log, pattern)
 	return n
 end
 
-local function RunClient(client, blockAll)
-	print("== " .. client .. (blockAll and " (RegisterAllEvents blocked)" or ""))
+-- opts.plain: a plain run (proven steps and checks left out), with a
+-- stand-in AFK camera writing a camera setting while the city minute runs
+-- (simprobe run 1): the watch must name it.
+local function RunClient(client, blockAll, opts)
+	opts = opts or {}
+	print("== " .. client .. (blockAll and " (RegisterAllEvents blocked)" or "") .. (opts.plain and " (plain run)" or ""))
 	local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
 		issecretvalue = function(value) return value == SECRET end
 		local M = w.Methods
@@ -53,6 +57,7 @@ local function RunClient(client, blockAll)
 		for cvar in pairs(set.values) do cvars[cvar] = "0" end
 	end
 	cvars.SoftTargetInteract = "1" -- (yours: on at 1, Quest Vision's 3)
+	cvars.cameraZoomSpeed = "20" -- (the stand-in AFK camera's)
 	local original = {}
 	for k, v in pairs(cvars) do original[k] = v end
 	local function Get(name) return cvars[name] end
@@ -79,7 +84,23 @@ local function RunClient(client, blockAll)
 	UnitHealthMax = function() return 100 end
 	UnitName = function(unit) return unit end
 	UnitGUID = function(unit) return "guid-" .. unit end
-	CombatLogGetCurrentEventInfo = function() return now, "SWING_DAMAGE", false, "src", SECRET end
+	-- The combat log: Forever has no CombatLogGetCurrentEventInfo (simprobe
+	-- run 1, 2026-11-30); what it sends instead is made up here (the internal
+	-- event and its reader, from its API docs), to prove the probe's logic.
+	local CLOG = client == "forever" and "COMBAT_LOG_EVENT_INTERNAL_UNFILTERED" or "COMBAT_LOG_EVENT_UNFILTERED"
+	if client == "forever" then
+		CombatLogGetCurrentEventInfo = nil
+		C_CombatLogInternal = { GetCurrentEventInfo = function() return now, "SWING_DAMAGE", false, "src", SECRET end }
+	else
+		CombatLogGetCurrentEventInfo = function() return now, "SWING_DAMAGE", false, "src", SECRET end
+	end
+	C_CombatLog = { IsCombatLogRestricted = function() return client == "forever" end }
+	C_NamePlate = C_NamePlate or {}
+	C_NamePlate.GetNamePlates = function()
+		local list = {}
+		for i = 1, plates do list[i] = {} end
+		return list
+	end
 	-- The console: every setting above, plus a command and a secure one.
 	ConsoleGetAllCommands = function()
 		local list = { { command = "reloadui", commandType = 1, help = "Reloads the UI" } }
@@ -91,11 +112,20 @@ local function RunClient(client, blockAll)
 		return cvars[name], "0", false, false, false, name:find("^SoftTarget") ~= nil, false
 	end
 
+	local box = "" -- (what the test's box says now)
+	local chatDue = 0
 	-- What the game sends, by the settings.
 	local function World(dt)
 		local platesOn = cvars.nameplateShowAll == "1" or cvars.nameplateShowEnemies == "1"
+			or cvars.nameplateShowFriendlyPlayers == "1"
 		plates = platesOn and 5 or 0
-		if math.random() < 2 * dt then wow.Fire("CHAT_MSG_CHANNEL", "hello", "Player17") end
+		-- (A city's chat, steady: two lines a second. Random chat made the
+		-- bulk A/B read a change by chance.)
+		chatDue = chatDue + 2 * dt
+		if chatDue >= 1 then
+			chatDue = chatDue - 1
+			wow.Fire("CHAT_MSG_CHANNEL", "hello", "Player17")
+		end
 		if platesOn and math.random() < 3 * dt then
 			wow.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
 			wow.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
@@ -105,7 +135,10 @@ local function RunClient(client, blockAll)
 		end
 		if fight then
 			if math.random() < 5 * dt then wow.Fire("UNIT_HEALTH", "target", SECRET) end
-			if math.random() < 8 * dt then wow.Fire("COMBAT_LOG_EVENT_UNFILTERED") end
+			if math.random() < 8 * dt then wow.Fire(CLOG) end
+		end
+		if opts.afk and box:find("stand still in the city", 1, true) and math.random() < 3 * dt then
+			Set("cameraZoomSpeed", math.random() < 0.5 and "0.30" or "20")
 		end
 	end
 	-- The frames the test makes get their OnUpdate each step while shown up
@@ -149,14 +182,13 @@ local function RunClient(client, blockAll)
 	local cine = true
 	ns.IsCineModeOn = function() return cine end
 	Cinematic_ToggleCineMode = function() cine = not cine end
-	local box = ""
 	ns.PadTestBox = function(text, sub) box = tostring(text) .. " | " .. tostring(sub) end
 	ns.PadTestBoxHide = function() end
 
 	-- You: answer what the box asks.
 	local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
 	firstOwn = #wow.frames + 1
-	ns.HandleSlash("debug simprobe")
+	ns.HandleSlash(opts.plain and "debug simprobe" or "debug simprobe full")
 	local asked = {}
 	for _ = 1, 4000 do
 		Advance(0.5)
@@ -185,11 +217,39 @@ local function RunClient(client, blockAll)
 	Check("finished DONE", done ~= nil, done or tostring(ns.TestKit.Running() and ns.TestKit.Running().step
 		and ns.TestKit.Running().step.key))
 	local vis = Has(log, "simprobe engine|onupdate|")
-	Check("engine: OnUpdate only up a shown chain", vis and vis:find("hidden parent 0|hidden itself 0|", 1, true) ~= nil
-		and not vis:find("|shown 0|", 1, true), vis)
-	local order = Has(log, "simprobe engine|order|")
-	Check("engine: OnUpdate order logged", order and order:find("ABC", 1, true) ~= nil, order)
-	Check("engine: After(0) placed", Has(log, "simprobe engine|after0|same frame") ~= nil, Has(log, "after0"))
+	if not opts.plain then
+		Check("engine: OnUpdate only up a shown chain", vis and vis:find("hidden parent 0|hidden itself 0|", 1, true) ~= nil
+			and not vis:find("|shown 0|", 1, true), vis)
+	end
+	local seq = Has(log, "simprobe engine|sequence|")
+	local sizeLine = Has(log, "simprobe size|city")
+	local platesLine = Has(log, "simprobe plates|city|")
+	if not opts.plain then
+		Check("engine: whole frames read, D in them", seq and not seq:find("|0 frames with D|", 1, true)
+			and seq:find("D", 1, true) ~= nil, seq)
+		Check("city: plates counted by token and by GetNamePlates", platesLine and platesLine:find("GetNamePlates avg 5.0 max 5", 1, true)
+			~= nil and platesLine:find("by token avg 5.0 max 5", 1, true) ~= nil, platesLine)
+	end
+	local fw = Count(log, "simprobe fightwrite|")
+	local clog = Has(log, "simprobe combatlog|")
+	if not opts.plain then
+		Check("fight: each fight write logged (a full run)", fw == 3, fw)
+		Check("combat log: IsCombatLogRestricted logged", clog and clog:find("IsCombatLogRestricted " .. tostring(client == "forever"), 1,
+			true) ~= nil, clog)
+	end
+	if opts.plain then
+		Check("plain: every step proven (simprobe runs 1-3): nothing asked", Has(log, "simprobe %a+|") == nil
+			and Has(log, "asked: ") == nil, Has(log, "simprobe %a+|") or Has(log, "asked: "))
+		return
+	end
+	if opts.afk then
+		local foreign = Has(log, "simprobe foreign|city|")
+		Check("afk: the stand-in AFK camera's writes named", foreign and foreign:find("camerazoomspeed x", 1, true) ~= nil, foreign)
+		Check("afk: and a FAIL for them", Has(log, "verdict FAIL city: settings written by something else while paused %(city%)") ~= nil)
+		Check("afk: no other FAIL", Count(log, "verdict FAIL ") == 1, Has(log, "verdict FAIL "))
+		return
+	end
+	Check("city: nothing else wrote a setting", Has(log, "simprobe foreign|city|none") ~= nil, Has(log, "simprobe foreign|city|"))
 	local console = Has(log, "simprobe engine|console|")
 	Check("engine: console settings saved", console and CinematicDB.simCVarsLog and #CinematicDB.simCVarsLog > 50, console)
 	local secureLine
@@ -223,19 +283,18 @@ local function RunClient(client, blockAll)
 	local soft = Has(log, "simprobe set|Quest soft targeting|soft|")
 	Check("Quest soft targeting: changes, soft target events", soft and soft:find("PLAYER_SOFT_INTERACT_CHANGED", 1, true) ~= nil,
 		soft)
-	local size = Has(log, "simprobe size|city")
-	Check("the city minute weighed", size and size:find("KB a minute", 1, true) ~= nil and size:find("All plates on", 1, true) ~= nil,
-		size)
+	Check("the city minute weighed", sizeLine and sizeLine:find("KB a minute", 1, true) ~= nil
+		and sizeLine:find("All plates on", 1, true) ~= nil, sizeLine)
 	local target = Has(log, "simprobe reads|target|")
 	Check("fight reads: target health secret on Forever only", target and (target:find("UnitHealth=SECRET", 1, true) ~= nil)
 		== (client == "forever"), target)
 	Check("fight: secret arguments named", Has(log, "simprobe secretargs|.*UNIT_HEALTH") ~= nil, Has(log, "secretargs"))
-	local clog = Has(log, "simprobe combatlog|")
 	if blockAll and client == "forever" then
-		Check("way B on Forever: combat log never registered by name", clog and clog:find("heard 0", 1, true) ~= nil, clog)
+		Check("way B on Forever: combat log never registered by name", clog and clog:find("read 0|", 1, true) ~= nil
+			and not clog:find("heard [1-9]"), clog)
 	else
-		Check("combat log heard and read, payload secret", clog and not clog:find("heard 0|", 1, true)
-			and not clog:find("secret payloads 0", 1, true), clog)
+		Check("combat log heard and read on its own event, payload secret", clog and clog:find(CLOG .. " heard [1-9]%d* read [1-9]")
+			~= nil and not clog:find("secret payloads 0", 1, true), clog)
 	end
 	local changed = {}
 	for k, v in pairs(original) do
@@ -253,6 +312,8 @@ end
 RunClient("forever")
 RunClient("retail")
 RunClient("forever", true)
+RunClient("forever", false, { afk = true })
+RunClient("forever", false, { plain = true })
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop

@@ -27,6 +27,32 @@ return {
       [CinematicDev/Frames.lua]:9768: in function 'Fit']],
   },
   {
+    id = "simprobe-fight-secure-write",
+    status = "fixed",
+    title = "Blocked in a fight: the simulation probe wrote a secure setting on purpose (stack: only the kit's resume)",
+    match = {
+      all = { "resume()" },
+      any = { "TestKit.lua]:1122", "in function 'resume'" },
+      none = { "SetCVar", "GamepadXIVSupportTest.lua", "InputDeviceInterfaceStyle" },
+    },
+    why = {
+      call = "SetCVar(\"nameplateMaxDistance\", <the value it had>) in a fight: ADDON_ACTION_BLOCKED, pcall ok",
+      caller = "Dev/SimProbeTest.lua FightWrites (simprobe step 7), run inside the kit's step coroutine, so the stack shows only [C] resume < Dev/TestKit.lua Resume",
+      path = "the probe asked whether the console's secure flag is what a fight blocks: one flagged and three unflagged settings written in a fight (simprobe run 2, q4678, 2026-12-01 05:52:27)",
+      rule = "a setting with the console's secure flag can't be written in a fight, even with its own value (rule forever.cvar.secure-flag)",
+      pattern = "a probe writing a secure setting in a fight to see it blocked, kept in the test after its answer was known",
+    },
+    dont = "A probe that triggers a block on purpose drops that write once the answer is in a rule (r:Proven or removed), so a full run blocks nothing; and the kit's blocked line names the test and step, read it: this stack alone can't say which test it was.",
+    fix = "2026-12-01: nameplateMaxDistance taken out of FIGHT_WRITES (its answer in rule forever.cvar.secure-flag); the unflagged three stay (they block nothing) and run only in a full run",
+    engine = { "forever.cvar.secure-flag" },
+    seen = { "2026-12-01" },
+    example = [[05:52:27.25 BLOCKED: ADDON_ACTION_BLOCKED: resume()
+  CinematicDev: resume() (in combat)
+      [C]: in function 'resume'
+      [CinematicDev/Dev/TestKit.lua]:1122: in function 'Resume'
+      [CinematicDev/Dev/TestKit.lua]:1021: in function <CinematicDev/Dev/TestKit.lua:1021>]],
+  },
+  {
     id = "minimap-ping-callback-forbidden",
     status = "fixed",
     title = "Forbidden at load: Frames.lua registered MINIMAP_PING with RegisterEventCallback",

@@ -43,6 +43,24 @@ for _, client in ipairs({ "forever", "retail" }) do
 		ran.under == 0 and ran.self == 0 and ran.shown == 5 and ran.orphan == 5,
 		("%d %d %d %d"):format(ran.under, ran.self, ran.shown, ran.orphan))
 	for _, f in pairs(frames) do f:SetScript("OnUpdate", nil) end
+	-- Within a frame: After(0)s asked last frame, then OnUpdates newest first
+	-- (rule all.frame.in-frame-order: dcbaTDCBA).
+	local order = {}
+	local made = {}
+	for _, name in ipairs({ "A", "B", "C" }) do
+		local fr = CreateFrame("Frame", nil, UIParent)
+		made[#made + 1] = fr
+		fr:SetScript("OnUpdate", function()
+			order[#order + 1] = name
+			C_Timer.After(0, function() order[#order + 1] = name:lower() end)
+		end)
+	end
+	bench:Step(0.1)
+	order = {}
+	bench:Step(0.1)
+	for _, fr in ipairs(made) do fr:SetScript("OnUpdate", nil) end
+	Check("a frame: After(0)s in the order asked, then OnUpdates newest first (rule all.frame.in-frame-order)",
+		table.concat(order) == "cbaCBA", table.concat(order))
 	-- Timers: After(0) next step, a ticker repeating, a cancelled one never.
 	local fired = { after = 0, ticker = 0, cancelled = 0 }
 	C_Timer.After(0, function() fired.after = fired.after + 1 end)
@@ -84,10 +102,41 @@ for _, client in ipairs({ "forever", "retail" }) do
 	bench.state.player.combat = true
 	SetCVar("SoftTargetInteract", "3")
 	bench.state.player.combat = false
-	Check("SoftTarget setting in a fight blocked, not written", Blocked(bench, "softtarget") == 1
-		and GetCVar("SoftTargetInteract") ~= "3", Blocked(bench, "softtarget"))
+	Check("SoftTargetInteract (flagged secure) in a fight blocked, not written", Blocked(bench, "SetCVar SoftTargetInteract") == 1
+		and GetCVar("SoftTargetInteract") ~= "3", Blocked(bench, "SetCVar SoftTargetInteract"))
+	-- An unflagged SoftTarget setting in a fight: written on Forever (rule
+	-- forever.cvar.secure-flag); with no settings list (retail here), blocked
+	-- by the older rule.
+	if bench.data.HasCVar("SoftTargetIconGameObject") ~= nil then
+		bench.state.player.combat = true
+		SetCVar("SoftTargetIconGameObject", "1")
+		bench.state.player.combat = false
+		Check("SoftTargetIconGameObject (not flagged) in a fight written (rule forever.cvar.secure-flag)",
+			Blocked(bench, "SetCVar SoftTargetIconGameObject") == 0 and GetCVar("SoftTargetIconGameObject") == "1")
+	end
 	SetCVar("SoftTargetInteract", "3")
 	Check("out of the fight it's written", GetCVar("SoftTargetInteract") == "3")
+	-- Settings on Forever (simprobe run 1): any case, CVAR_UPDATE only on a
+	-- change, and a setting the client doesn't list reads nil. With no
+	-- settings list (another PC) the absent check can't be made: said so.
+	local updates = 0
+	local watch = CreateFrame("Frame")
+	watch:RegisterEvent("CVAR_UPDATE")
+	watch:SetScript("OnEvent", function() updates = updates + 1 end)
+	SetCVar("nameplateShowFriendlyNPCs", "5") -- (a value no default has)
+	SetCVar("nameplateShowFriendlyNPCs", "5")
+	local forever = client == "forever"
+	Check("CVAR_UPDATE: " .. (forever and "on a change only (rule forever.cvar.cvar-update-on-change)" or "every write"),
+		updates == (forever and 1 or 2), updates)
+	Check("setting names: " .. (forever and "any case (rule forever.cvar.names-any-case)" or "as written"),
+		(GetCVar("nameplateshowfriendlynpcs") == "5") == forever, GetCVar("nameplateshowfriendlynpcs"))
+	watch:UnregisterAllEvents()
+	if bench.data.HasCVar("nameplateShowFriends") == nil then
+		print("SKIP absent settings: no settings list for " .. client .. " on this PC")
+	else
+		Check("a setting not on " .. client .. " reads nil, takes nothing (rule forever.cvar.absent-names)",
+			GetCVar("nameplateShowFriends") == nil and SetCVar("nameplateShowFriends", "1") == false)
+	end
 	-- Secrets: arithmetic and joining error, as in the game.
 	local S = Bench.SECRET
 	Check("a secret errors on arithmetic", not pcall(function() return S + 1 end))
@@ -118,13 +167,24 @@ local function NoErrors(bench)
 	for r in pairs(bench.count.stops) do list[#list + 1] = "STOP " .. r end
 	return #list == 0, table.concat(list, "; ")
 end
+-- The tick's frame is named by the line that makes it; found, not hard-coded
+-- (a fixed line number broke as soon as Core.lua grew).
+local tickAt
+do
+	local n = 0
+	for line in io.lines("Core.lua") do
+		n = n + 1
+		if line:find('^local ticker = CreateFrame%("Frame"%)') then tickAt = "Core.lua:" .. n break end
+	end
+end
+Check("Core.lua's tick frame found", tickAt ~= nil, tickAt)
 for _, client in ipairs({ "forever", "retail" }) do
 	for _, profile in ipairs({ "Balanced", "Cinema", "Subtle" }) do
 		print("== " .. client .. ", " .. profile)
 		local idle = Play(client, profile, Synthetic.idle({ length = 6 }))
 		Check("idle: no errors, no safety stop", NoErrors(idle))
 		Check("idle: the update tick runs (Core.lua's OnUpdate)", (function()
-			for name in pairs(idle.count.onupdate) do if name:find("Core.lua:4017", 1, true) then return true end end
+			for name in pairs(idle.count.onupdate) do if tickAt and name:find(tickAt, 1, true) then return true end end
 		end)() == true)
 		local unnamed = 0
 		for name in pairs(idle.count.onupdate) do if name:find("made at ?", 1, true) then unnamed = unnamed + 1 end end
