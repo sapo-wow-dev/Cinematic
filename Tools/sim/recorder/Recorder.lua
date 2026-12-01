@@ -31,27 +31,9 @@ local function ClientName()
 	return "classic"
 end
 
-local function Secret(value)
-	return issecretvalue ~= nil and issecretvalue(value) or false
-end
-
--- One value as text, typed for the converter: s:text, n:12, b:true, x (nil),
--- ? (secret), t (a table), f (a function). Tabs and line breaks in text
--- become spaces (the line's separators).
-local function Encode(value)
-	if Secret(value) then return "?" end
-	local kind = type(value)
-	if kind == "nil" then return "x" end
-	if kind == "string" then return "s:" .. value:gsub("[\t\r\n]", " ") end
-	if kind == "number" then return "n:" .. tostring(value) end
-	if kind == "boolean" then return "b:" .. tostring(value) end
-	return kind:sub(1, 1)
-end
-
--- The recording under way ----------------------------------------------------------
-local rec -- { name, started, lines, bytes, frames, events, held = {name -> value}, ... }
-local ticker = CreateFrame("Frame") -- (frame lengths and snapshots: shown, no parent: rule all.frame.onupdate-visible-only)
-local since = 0
+-- The recording under way (the lines, frames and snapshots: SimCore's stream,
+-- Core.StartStream) ------------------------------------------------------------------
+local rec -- { name, client, lines, frames, held = {name -> value}, changed, stream, header }
 
 -- On screen while recording: a red "REC <name> 0:42" at the top, counting
 -- up; gone at the stop.
@@ -92,15 +74,6 @@ local function Badge(name, seconds)
 	badge:SetWidth(math.max(160, (tonumber(badgeText:GetStringWidth()) or 0) + 24))
 end
 
-local function Now()
-	return ("%.3f"):format(GetTime() - rec.started)
-end
-
-local function Add(line)
-	rec.lines[#rec.lines + 1] = line
-	rec.bytes = rec.bytes + #line + 4
-end
-
 local Stop -- (below)
 
 -- The settings: Cinematic's (CVars.lua), held through the recording.
@@ -138,58 +111,27 @@ local function PutBack()
 	return n
 end
 
--- Each event: the units it's about looked at first (their changes written
--- before it, so the replay's handler sees what the game's did), then the
--- event, then the combat log's payload if it's read.
-local UNIT_EVENTS = { PLAYER_TARGET_CHANGED = "target", PLAYER_FOCUS_CHANGED = "focus",
-	UPDATE_MOUSEOVER_UNIT = "mouseover", UNIT_PET = "pet" }
-local function OnEvent(event, info, ...)
-	if not rec then return end
-	if event == "CVAR_UPDATE" then
-		local name, value = ...
-		if Core.Plain(name) and Core.OwnWrite(name) then return end -- (ours: held again, or put back)
-		local held = Core.Plain(name) and rec.held[name:lower()]
-		if held then
-			rec.changed[held.name] = (rec.changed[held.name] or 0) + 1
-			if not Core.Same(value, held.value) and not InCombatLockdown() then Core.Write(held.name, held.value) end
-		end
+-- The stream's hooks: settings changes held (the recorder's own writes left
+-- out of the recording), the caps, the sign.
+local function Before(event, ...)
+	if event ~= "CVAR_UPDATE" or not rec then return true end
+	local name, value = ...
+	if Core.Plain(name) and Core.OwnWrite(name) then return false end -- (ours: held again, or put back)
+	local held = Core.Plain(name) and rec.held[name:lower()]
+	if held then
+		rec.changed[held.name] = (rec.changed[held.name] or 0) + 1
+		if not Core.Same(value, held.value) and not InCombatLockdown() then Core.Write(held.name, held.value) end
 	end
-	local unit = UNIT_EVENTS[event]
-	local first = ...
-	-- (A secret unit argument, retail in a fight: recorded as "?", not looked at.)
-	if not unit and Core.Plain(first) and (event:find("^UNIT_") or event:find("^NAME_PLATE_UNIT_")) then unit = first end
-	if unit and event ~= "NAME_PLATE_UNIT_REMOVED" then Core.LookUnit(unit) end
-	local parts = { Now(), "e", event }
-	for i = 1, select("#", ...) do parts[#parts + 1] = Encode((select(i, ...))) end
-	Add(table.concat(parts, "\t"))
-	if event == "NAME_PLATE_UNIT_REMOVED" and Core.Plain(first) then Core.LookUnit(first) end
-	if info then
-		local c = { Now(), "c", event, info[1] and "ok" or ("err:" .. tostring(info[2]):gsub("[\t\r\n]", " ")) }
-		if info[1] then
-			for i = 2, #info do c[#c + 1] = Encode(info[i]) end
-		end
-		Add(table.concat(c, "\t"))
-	end
-	rec.events = rec.events + 1
-	if rec.bytes > MAX_BYTES then Stop("the size cap (" .. MAX_BYTES / 1024 .. " KB)") end
+	return true
 end
-
-local function OnChange(unit, field, text)
-	if rec then Add(table.concat({ Now(), "s", unit, field, text }, "\t")) end
+local function After(s)
+	if s.bytes > MAX_BYTES then Stop("the size cap (" .. MAX_BYTES / 1024 .. " KB)") end
 end
-
-ticker:SetScript("OnUpdate", function(_, elapsed)
+local function Frame(_, seconds)
 	if not rec then return end
-	rec.frames[#rec.frames + 1] = math.floor(elapsed * 10000 + 0.5) / 10 -- (ms, 0.1)
-	since = since + elapsed
-	if since >= (CinematicRecorderDB.every or SNAPSHOT_EVERY) then
-		since = 0
-		Core.Snapshot()
-		Core.LookCursor()
-	end
-	Badge(rec.name, GetTime() - rec.started)
-	if GetTime() - rec.started > MAX_SECONDS then Stop("the length cap (" .. MAX_SECONDS .. " s)") end
-end)
+	Badge(rec.name, seconds)
+	if seconds > MAX_SECONDS then Stop("the length cap (" .. MAX_SECONDS .. " s)") end
+end
 
 local function Addons()
 	local list = {}
@@ -209,18 +151,13 @@ local function Start(name, note)
 	if InCombatLockdown() then return Say("not in a fight: some of the settings can't change in one") end
 	if not name or name == "" then return Say("/simrec start <name> [note]") end
 	local version, build, _, toc = GetBuildInfo()
-	local r = { name = name, client = ClientName(), lines = {}, bytes = 0, frames = {}, events = 0, changed = {},
+	local r = { name = name, client = ClientName(), lines = {}, frames = {}, changed = {},
 		header = { name = name, note = note or "", client = ClientName(), version = tostring(version),
 			build = tostring(build), toc = tostring(toc), date = date("%Y-%m-%d %H:%M:%S"),
 			zone = tostring(GetRealZoneText() or ""), subzone = tostring(GetSubZoneText() or "") } }
 	SetAll(r)
-	Core.ForgetSnapshots()
 	Core.readCombatLog = CinematicRecorderDB.readCombatLog == true
-	Core.Listen("all")
-	Core.onEvent, Core.onChange = OnEvent, OnChange
-	r.started = GetTime()
 	rec = r
-	since = 0
 	local addons = Addons()
 	local h = r.header
 	h.addons = table.concat(addons, ", ")
@@ -239,8 +176,8 @@ local function Start(name, note)
 	CinematicRecorderDB.recordings = CinematicRecorderDB.recordings or {}
 	CinematicRecorderDB.recordings[name] = { header = h, lines = r.lines, frames = r.frames }
 	CinematicRecorderDB.active = name
-	Core.Snapshot()
-	Core.LookCursor()
+	r.stream = Core.StartStream(r, { every = CinematicRecorderDB.every or SNAPSHOT_EVERY, before = Before,
+		after = After, frame = Frame })
 	badgeShown = -1
 	Badge(name, 0)
 	badge:Show()
@@ -288,11 +225,10 @@ function Stop(why)
 	local r = rec
 	rec = nil
 	badge:Hide()
-	Core.onEvent, Core.onChange = nil, nil
-	Core.Stop()
+	local s = Core.StopStream()
 	Core.readCombatLog = false
 	local saved = CinematicRecorderDB.recordings[r.name]
-	local h, length = Close(saved, why or "/simrec stop", GetTime() - r.started)
+	local h, length = Close(saved, why or "/simrec stop", s and s.length)
 	CinematicRecorderDB.active = nil
 	local back = PutBack()
 	Say(("%s stopped (%s): %.0f s, %s events, %d KB%s. /reload or log out to save it.")
@@ -336,7 +272,7 @@ SlashCmdList.SIMREC = function(msg)
 		Stop()
 	elseif cmd == "mark" then
 		if rec then
-			Add(table.concat({ Now(), "m", (rest:gsub("[\t\r\n]", " ")) }, "\t"))
+			Core.StreamMark(rest)
 			Say("marked: " .. rest)
 		else
 			Say("not recording")
@@ -378,8 +314,9 @@ SlashCmdList.SIMREC = function(msg)
 		end
 	elseif cmd == "status" then
 		if rec then
-			Say(("recording %s: %.0f s, %d events, %d KB"):format(rec.name, GetTime() - rec.started, rec.events,
-				math.floor(rec.bytes / 1024)))
+			local s = rec.stream
+			Say(("recording %s: %.0f s, %d events, %d KB"):format(rec.name, GetTime() - s.started, s.events,
+				math.floor(s.bytes / 1024)))
 		else
 			Say("not recording. /simrec start <name> [note]")
 		end
@@ -395,6 +332,5 @@ ns.Recorder = { Start = Start, Stop = function(why) Stop(why) end, Active = func
 	Forget = function()
 		rec = nil
 		badge:Hide()
-		Core.onEvent, Core.onChange = nil, nil
-		Core.Stop()
+		Core.StopStream()
 	end }

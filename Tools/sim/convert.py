@@ -64,17 +64,35 @@ def saved_files():
     return out
 
 
-def load_db(path):
-    """CinematicRecorderDB as Python: {name: {header, lines, frames}}."""
+def to_py(value):
+    """A Lua table as a dict (nested ones too); anything else as it is."""
+    if lua51.lua_type(value) == "table":
+        return {k: to_py(v) for k, v in value.items()}
+    return value
+
+
+def calibration_files():
+    """(client, path) for each client's dev copy saved file (the calibration test's)."""
+    out = []
+    for client, folder in CLIENT_DIRS.items():
+        for path in glob.glob(os.path.join(WOW, folder, "WTF", "Account", "*", "SavedVariables", "CinematicDev.lua")):
+            out.append((client, path))
+    return out
+
+
+def load_db(path, root="CinematicRecorderDB", key="recordings"):
+    """The recordings as Python: {name: {header, lines, frames}}. Default: the
+    recorder's (CinematicRecorderDB.recordings); the calibration test's are
+    CinematicDB.simCalibration in the dev copy's file."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     with open(path, encoding="utf-8", errors="replace") as handle:
         lua.execute(handle.read())
-    db = lua.globals().CinematicRecorderDB
+    db = lua.globals()[root]
     out = {}
-    if db is None or db["recordings"] is None:
+    if db is None or db[key] is None:
         return out
-    for name, rec in db["recordings"].items():
-        header = {k: v for k, v in rec["header"].items()} if rec["header"] is not None else {}
+    for name, rec in db[key].items():
+        header = {k: to_py(v) for k, v in rec["header"].items()} if rec["header"] is not None else {}
         lines = [rec["lines"][i] for i in range(1, len(rec["lines"]) + 1)] if rec["lines"] is not None else []
         frames = [rec["frames"][i] for i in range(1, len(rec["frames"]) + 1)] if rec["frames"] is not None else []
         out[str(name)] = {"header": header, "lines": lines, "frames": frames}
@@ -277,6 +295,8 @@ def lua_value(value):
         return repr(value)
     if isinstance(value, (list, tuple)):
         return "{ " + ", ".join(lua_value(v) for v in value) + " }"
+    if isinstance(value, dict):
+        return "{ " + ", ".join("[%s] = %s" % (lua_value(k), lua_value(value[k])) for k in sorted(value, key=str)) + " }"
     text = str(value)
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "") + '"'
 
@@ -403,22 +423,29 @@ def main():
         i = args.index("--out")
         OUT_DIR = os.path.abspath(args[i + 1])
         del args[i:i + 2]
-    files = saved_files()
+    # --calibration: the calibration test's minutes (Dev/SimCalibrateTest.lua,
+    # CinematicDB.simCalibration in the dev copy's saved file), written as
+    # calibrate-<step>-<client>.lua, the profiler's counts in the header.
+    calibration = "--calibration" in args
+    args = [a for a in args if a != "--calibration"]
+    files = calibration_files() if calibration else saved_files()
     if args[:1] == ["--file"]:
         files = [("file", args[1])]
         args = args[2:]
     if not files:
-        print("no recorder SavedVariables found (/simrec start, stop, then /reload)")
+        print("no saved file found (/simrec start, stop, then /reload; or /cine debug simcalibrate, then /reload)")
         sys.exit(1)
     wanted = set(args)
     done = 0
     for client, path in files:
-        db = load_db(path)
+        db = load_db(path, "CinematicDB", "simCalibration") if calibration else load_db(path)
         for name, rec in sorted(db.items()):
             if wanted and name not in wanted:
                 continue
             c = rec["header"].get("client") or client
-            if write(name, c, rec, force):
+            out_name = ("calibrate-" + name) if calibration else name
+            # (Calibration runs with Cinematic on by design: not flagged for it.)
+            if write(out_name, c, rec, force or calibration):
                 done += 1
     if not done:
         print("nothing converted")

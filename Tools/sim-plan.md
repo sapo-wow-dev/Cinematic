@@ -265,7 +265,18 @@ Forever first. Retail next, for secret values and its newer events.
    thresholds the report prints (keep on the frame loop / off it, on these
    events or a timer / asleep when idle / a cooldown for a busy event).
    Checked in Tools/offline/simbench.lua on frames of known behaviour.
-6. **Calibration** of every scenario.
+6. **Calibration** of every scenario. Built 2026-12-01: `/cine debug
+   simcalibrate` (Dev/SimCalibrateTest.lua, queued like any kit test)
+   records a minute standing in a city and a minute questing with
+   Cinematic on, its profiler counting each section's calls the same
+   minute (not a second run in the same place: the same minute, so the
+   counts must match). `python -I Tools/sim/convert.py --calibration`
+   writes `Tools/sim/scenarios/calibrate-*.lua` (the profiler's counts in
+   the header), and `Tools/sim/calibrate.lua` replays each on the bench
+   with the player's own saved settings (Bench.New opts.saved) and sets
+   each name's runs a second against the game's: within 10% ok, else OFF,
+   written to `Tools/sim/calibration/<scenario>.txt`. Offline proof:
+   `Tools/offline/simcalibrate.lua`.
 7. **Use:** the measured map of the whole addon (every job, its engine now,
    its trigger, its cost) and the shared-state table (who writes and reads
    `ns.lastCinematic`, `ns.framesWake`, `ns.scene`...) for the engine

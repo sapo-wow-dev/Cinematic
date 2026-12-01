@@ -1,0 +1,103 @@
+== calibration: calibrate-city-forever | forever | 60.6 s at 36 fps | profile Shoulder Cam | saved settings: C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\LORDZEPPELIN\SavedVariables\CinematicDev.lua
+game settings: 202 of yours (Config.wtf, config-cache.wtf), the rest the console's defaults
+CineMode: game 100% of frames, bench 100%
+names: 40 ok (within 10%), 26 off, 25 too few to weigh (under 0.5/s both), 30 with no profiler name (bench entries the game can't count)
+bench errors: 0
+    game/s    bench/s               name
+   1214.61       0.00  GAME ONLY    ReapplyIfChanged
+    134.84      97.60  OFF -28%     GetPlaceType
+    106.65     111.91  ok           ActiveEvent
+     95.34       0.00  GAME ONLY    SetEntryAlpha
+     87.69      11.80  OFF -87%     IsEntryHovered
+     41.07      42.84  ok           NPCWindowOpen
+     35.97      35.95  ok           Camera director guard
+     35.97      35.95  ok           Camera script watcher
+     35.97      35.95  ok           Camera speed watch
+     35.97      35.95  ok           Campfire sit button
+     35.97       0.00  GAME ONLY    CooldownFlash
+     35.97      35.95  ok           Enemies in yd fade
+     35.97      35.95  ok           Heal Vision loop
+     35.97      35.15  ok           Plate keeper
+     35.97      35.95  ok           Shoulder Cam follower
+     35.97      35.95  ok           Shoulder Cam poller
+     35.97      35.95  ok           Shoulder Cam self select
+     35.97      35.95  ok           Update tick
+     33.00      34.27  ok           MenuWindowOpen
+     32.86      31.86  ok           Feature loop gates
+     22.29      23.67  ok           LetterboxExtra
+     22.29      23.67  ok           ShouldBeCinematic
+     22.29      23.67  ok           UpdateCVars
+     22.29      23.67  ok           UpdateDroppedTarget
+     22.29      23.67  ok           UpdateLetterbox
+     22.29      23.67  ok           UpdateMusic
+     22.29      23.67  ok           UpdatePlates
+     22.29      23.67  ok           UpdateReadyOnly
+     22.29      23.67  ok           UpdateTaxi
+     22.29      23.67  ok           UpdateTint
+     22.29      23.67  ok           UpdateTooltip
+     22.29      23.67  ok           WarmCombatShown
+     17.70      19.76  OFF +12%     Camera director
+     13.38       1.55  OFF -88%     GetCombatShownFrames
+     13.38       1.55  OFF -88%     UpdateFrames
+     13.38       1.55  OFF -88%     combat list: change check
+     13.38       1.55  OFF -88%     frames pass: after
+     13.38       1.55  OFF -88%     frames pass: applying
+     13.38       1.55  OFF -88%     frames pass: combat list
+     13.38       1.55  OFF -88%     frames pass: cooldown bars
+     13.38       1.55  OFF -88%     frames pass: death and minimap
+     13.38       1.55  OFF -88%     frames pass: groups
+     13.38       1.55  OFF -88%     frames pass: mouse hover
+     13.38       1.55  OFF -88%     frames pass: peeks and minimap reveal
+     13.38       1.55  OFF -88%     frames pass: rest of setup
+     13.38       1.55  OFF -88%     frames pass: switches
+     13.38       1.55  OFF -88%     frames pass: targets
+     13.38       1.55  OFF -88%     frames pass: unit frame parts
+     10.68       0.00  GAME ONLY    Raid frame dress
+      9.18       9.99  ok           Chat copy button
+      8.08       8.57  ok           ns.DecideScene
+      4.79       4.77  ok           Cooldown stacks
+      3.80       3.99  ok           Cooldown Missing pass
+      3.80       3.99  ok           Server message watch
+      3.80       3.76  ok           Drain ring watcher
+      3.37       0.00  GAME ONLY    Chat filter
+      2.99       3.07  ok           IsCameraOffHere
+      2.54       0.00  GAME ONLY    Plate names
+      2.54       0.00  GAME ONLY    Plate parts keeper
+      2.18       2.00  ok           BuildManagedListStep
+      1.97       2.00  ok           Cooldown numbers
+      1.97       2.00  ok           Plate marks When check
+      1.49       1.39  ok           Plates refresh step
+      1.09       1.09  ok           Plate parts events
+      0.94       0.94  ok           Card moments events
+      0.83       0.00  GAME ONLY    Heal Vision frame alpha hook
+-- no profiler name (runs a second on the bench; give the code a name to weigh it):
+                35.95  frame: FeatureLoop Atmosphere/TeleportVision.lua:329
+                35.95  frame: FeatureLoop Camera/CameraScripts.lua:3380
+                35.95  frame: FeatureLoop Camera/ShoulderCam.lua:2749
+                35.95  frame: FeatureLoop QoL/Campfire.lua:663
+                35.95  frame: FeatureLoop Visions/HealVisionFrames.lua:859
+                35.95  frame: SetOnUpdate Camera/ShoulderCam.lua:3399
+                35.95  frame: SetOnUpdate Camera/ShoulderCam.lua:3729
+                35.95  frame: SetOnUpdate Core.lua:3961
+                35.95  frame: SetOnUpdate Effects.lua:3288
+                35.95  frame: SetOnUpdate Options.lua:3210
+                35.95  frame: SetOnUpdate UI/CooldownRing.lua:706
+                35.95  frame: SetOnUpdate UI/CooldownStacks.lua:216
+                35.95  frame: frame made at Camera/Director.lua:19
+                35.95  frame: frame made at Core.lua:4082
+                35.15  frame: SetOnUpdate Effects.lua:771
+                31.53  timer =(tail call):-1
+                 8.98  frame: SetOnUpdate Camera/QuestCam.lua:1100
+                 5.55  frame: SetOnUpdate Visions/QuestGlow.lua:1274
+                 1.47  frame: SetOnUpdate UI/Bubbles.lua:1062
+                 1.02  frame: SetOnUpdate Profiles/ProfileModules.lua:1261
+                 0.76  event UPDATE_MOUSEOVER_UNIT: SetOnUpdate Camera/QuestCam.lua:1100
+                 0.76  event UPDATE_MOUSEOVER_UNIT: frame made at Effects.lua:4815
+                 0.76  event UPDATE_MOUSEOVER_UNIT: frame made at Frames.lua:13880
+                 0.76  event UPDATE_MOUSEOVER_UNIT: frame made at Frames.lua:4012
+                 0.76  event UPDATE_MOUSEOVER_UNIT: frame made at Plates/PlateParts.lua:3774
+                 0.76  event UPDATE_MOUSEOVER_UNIT: frame made at Plates/PlateSleep.lua:113
+                 0.76  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/CardMoments.lua:1327
+                 0.76  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/EmoteVision.lua:2730
+                 0.76  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/QuestMobs.lua:700
+                 0.56  frame: SetOnUpdate UI/NodeSweep.lua:2955

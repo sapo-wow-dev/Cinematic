@@ -39,7 +39,9 @@ if #names == 0 then
 	local list = io.popen('dir /b "' .. DIR:gsub("/", "\\") .. '\\*.lua" 2>nul')
 	for line in (list and list:lines() or function() end) do
 		local name = line:gsub("\r", ""):match("^(.-)%.lua$")
-		if name then names[#names + 1] = name end
+		-- (The calibration's minutes, recorded with Cinematic on: for
+		-- Tools/sim/calibrate.lua, not the baselines. By name still.)
+		if name and not name:find("^calibrate%-") then names[#names + 1] = name end
 	end
 	if list then list:close() end
 end

@@ -1,0 +1,221 @@
+== calibration: calibrate-quest-forever | forever | 60.3 s at 91 fps | profile Shoulder Cam | saved settings: C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\LORDZEPPELIN\SavedVariables\CinematicDev.lua
+game settings: 202 of yours (Config.wtf, config-cache.wtf), the rest the console's defaults
+CineMode: game 100% of frames, bench 100%
+names: 57 ok (within 10%), 53 off, 21 too few to weigh (under 0.5/s both), 78 with no profiler name (bench entries the game can't count)
+bench errors: 0
+    game/s    bench/s               name
+    413.34       0.00  GAME ONLY    ReapplyIfChanged
+    358.34      27.35  OFF -92%     IsEntryHovered
+    164.72       0.00  GAME ONLY    Unit power keep
+    156.38     144.09  ok           GetPlaceType
+    123.68     132.79  ok           ActiveEvent
+    105.33       0.00  GAME ONLY    Unit frame game set
+     91.14      91.12  ok           Camera director guard
+     91.14      91.12  ok           Camera script watcher
+     91.14      91.12  ok           Camera speed watch
+     91.14      91.12  ok           Campfire sit button
+     91.14       0.00  GAME ONLY    CooldownFlash
+     91.14      91.12  ok           Enemies in yd fade
+     91.14      91.12  ok           Heal Vision loop
+     91.14      67.74  OFF -26%     Plate keeper
+     91.14      91.12  ok           Shoulder Cam follower
+     91.14      91.12  ok           Shoulder Cam poller
+     91.14      91.12  ok           Shoulder Cam self select
+     91.14      91.12  ok           Update tick
+     71.31       0.00  GAME ONLY    Target colors
+     54.09       0.00  GAME ONLY    Unit portrait dress
+     54.01       0.00  GAME ONLY    Unit health color
+     51.27       0.00  GAME ONLY    SetEntryAlpha
+      0.00      50.17  BENCH ONLY   Plate names
+     48.17       0.00  GAME ONLY    Plate cast bar style update
+     42.59      44.57  ok           NPCWindowOpen
+     24.82      35.72  OFF +44%     Camera director
+     33.73      35.70  ok           MenuWindowOpen
+     35.52      33.15  ok           Feature loop gates
+     30.35      30.35  ok           LetterboxExtra
+     30.35      30.35  ok           UpdateCVars
+     30.35      30.35  ok           UpdateLetterbox
+     30.35      30.35  ok           UpdateMusic
+     30.35      30.35  ok           UpdatePlates
+     30.35      30.35  ok           UpdateReadyOnly
+     30.35      30.35  ok           UpdateTaxi
+     30.35      30.35  ok           UpdateTint
+     30.35      30.35  ok           UpdateTooltip
+     30.35      30.35  ok           WarmCombatShown
+     30.34      30.33  ok           ShouldBeCinematic
+     30.34      30.33  ok           UpdateDroppedTarget
+     28.54       0.00  GAME ONLY    Cast bar update hook
+     23.06      23.05  ok           Core events
+     17.95      12.76  OFF -29%     combat list: change check
+      0.00      17.62  BENCH ONLY   Quest cam
+      1.39      17.60  OFF +1164%   CVAR_UPDATE event
+      1.39      17.60  OFF +1164%   Graphics+ event
+     15.70      14.44  ok           Plate names target scale
+     12.02       0.00  GAME ONLY    Raid frame dress
+      9.51      10.01  ok           Chat copy button
+      9.33       9.33  ok           IsPlayerRecovering
+      8.85       8.87  ok           ns.DecideScene
+      6.63       3.43  OFF -48%     GetCombatShownFrames
+      6.63       3.43  OFF -48%     UpdateFrames
+      6.63       3.43  OFF -48%     frames pass: after
+      6.63       3.43  OFF -48%     frames pass: applying
+      6.63       3.43  OFF -48%     frames pass: combat list
+      6.63       3.43  OFF -48%     frames pass: cooldown bars
+      6.63       3.43  OFF -48%     frames pass: death and minimap
+      6.63       3.43  OFF -48%     frames pass: groups
+      6.63       3.43  OFF -48%     frames pass: mouse hover
+      6.63       3.43  OFF -48%     frames pass: peeks and minimap reveal
+      6.63       3.43  OFF -48%     frames pass: rest of setup
+      6.63       3.43  OFF -48%     frames pass: switches
+      6.63       3.43  OFF -48%     frames pass: targets
+      6.63       3.43  OFF -48%     frames pass: unit frame parts
+      6.56       6.56  ok           Personal mana cost events
+      0.00       6.00  BENCH ONLY   Right-click cast watch
+      5.97       0.00  GAME ONLY    SetCVar hook
+      5.90       0.70  OFF -88%     Plate parts easer
+      5.65       2.19  OFF -61%     Unit frame dress
+      5.49       5.57  ok           Plates refresh step
+      4.87       4.87  ok           Cooldown stacks
+      4.71       0.00  GAME ONLY    Party frame alpha hook
+      4.36       4.36  ok           Drain ring watcher
+      4.29       1.86  OFF -57%     HoverProbe
+      3.93       4.01  ok           Cooldown Missing pass
+      3.93       4.01  ok           Server message watch
+      3.30       3.46  ok           RefreshAllPlates
+      2.98       2.93  ok           IsCameraOffHere
+      2.19       2.01  ok           BuildManagedListStep
+      2.02       2.02  ok           Health/power events
+      1.99       2.01  ok           Cooldown numbers
+      1.99       2.01  ok           Plate marks When check
+      1.96       0.00  GAME ONLY    Cast bar fade hook
+      1.94       1.94  ok           Card moments events
+      1.89       0.00  GAME ONLY    Heal Vision frame alpha hook
+      1.82       1.82  ok           Plate parts events
+      1.82       0.00  GAME ONLY    UpdateFadingFrames
+      1.41       0.86  OFF -39%     combat list: added frames
+      1.41       0.86  OFF -39%     combat list: fight target and cast
+      1.41       0.86  OFF -39%     combat list: fight ticks and rule facts
+      1.41       0.86  OFF -39%     combat list: place lists
+      1.41       0.86  OFF -39%     combat list: rows other
+      1.41       0.86  OFF -39%     combat list: rows' fight hold
+      1.41       0.86  OFF -39%     combat list: rows' rules
+      1.41       0.86  OFF -39%     combat list: rows' ticks
+      1.41       0.86  OFF -39%     combat list: spellbook bars
+      1.23       1.23  ok           Combat text log
+      1.21       1.21  ok           Combat text: target hits
+      1.19       1.19  ok           Combat text: your hits
+      1.11       1.11  ok           Combat text: totem casts
+      0.99       0.99  ok           Mana Vision events
+      0.81       0.00  GAME ONLY    Plate cast bar style
+      0.76       0.76  ok           Vitals
+      0.76       0.76  ok           Vitals: health
+      0.76       0.76  ok           Vitals: heartbeat
+      0.76       0.76  ok           Vitals: sparks
+      0.76       0.76  ok           Vitals: theme
+      0.63       0.00  GAME ONLY    Cast bar hook
+      0.63       0.63  ok           Combat text plates
+-- the profiler's counts, a second (why things ran): game, bench (this minute was recorded before the test saved the game's: bench only)
+      0.00      63.33  tick busy: fight
+      0.00      27.60  slow checks off: in a fight
+      0.00      20.07  slow checks off: Calm Timer
+      0.00      19.09  tick busy: settling: PLAYER_TARGET_CHANGED
+      0.00       3.45  tick busy: tooltip shown (Tooltips page on)
+      0.00       3.31  tick busy: settling: ZONE_CHANGED
+      0.00       1.87  tick busy: settling: CineMode or a fight changed
+      0.00       1.71  frames pass ran: its timer
+      0.00       0.33  frames pass ran: woken: UNIT_SPELLCAST_START
+      0.00       0.30  frames pass ran: woken: UNIT_SPELLCAST_STOP
+      0.00       0.28  frames pass ran: woken: UPDATE_MOUSEOVER_UNIT
+      0.00       0.17  frames pass ran: woken: UNIT_HEALTH
+      0.00       0.15  frames pass ran: woken: PLAYER_TARGET_CHANGED
+      0.00       0.12  frames pass ran: woken: BAG_UPDATE_DELAYED
+      0.00       0.12  frames pass ran: woken: SPELL_UPDATE_COOLDOWN
+      0.00       0.10  frames pass ran: woken: UNIT_POWER_UPDATE
+      0.00       0.08  frames pass ran: CineMode, fight or immersive changed
+      0.00       0.03  frames pass ran: woken: UNIT_SPELLCAST_CHANNEL_START
+      0.00       0.03  tick busy: settling: UNIT_SPELLCAST_STOP
+      0.00       0.02  frames pass ran: woken: UNIT_AURA
+      0.00       0.02  frames pass ran: woken: UNIT_SPELLCAST_INTERRUPTED
+      0.00       0.02  frames pass ran: woken: ZONE_CHANGED
+      0.00       0.02  minimap points
+      0.00       0.02  tick busy: wake: UNIT_HEALTH
+      0.00       0.02  tick busy: wake: ZONE_CHANGED
+-- no profiler name (runs a second on the bench; give the code a name to weigh it):
+                91.12  frame: FeatureLoop Atmosphere/TeleportVision.lua:329
+                91.12  frame: FeatureLoop Camera/CameraScripts.lua:3380
+                91.12  frame: FeatureLoop Camera/ShoulderCam.lua:2749
+                91.12  frame: FeatureLoop QoL/Campfire.lua:663
+                91.12  frame: FeatureLoop Visions/HealVisionFrames.lua:859
+                91.12  frame: SetOnUpdate Camera/ShoulderCam.lua:3399
+                91.12  frame: SetOnUpdate Camera/ShoulderCam.lua:3729
+                91.12  frame: SetOnUpdate Core.lua:3961
+                91.12  frame: SetOnUpdate Effects.lua:3288
+                91.12  frame: SetOnUpdate Options.lua:3210
+                91.12  frame: SetOnUpdate UI/CooldownRing.lua:706
+                91.12  frame: SetOnUpdate UI/CooldownStacks.lua:216
+                91.12  frame: frame made at Camera/Director.lua:19
+                91.12  frame: frame made at Core.lua:4082
+                67.74  frame: SetOnUpdate Effects.lua:771
+                62.42  frame: FeatureLoop Camera/ZoomGuard.lua:246
+                50.17  frame: SetOnUpdate Plates/PlateParts.lua:4002
+                34.24  timer =(tail call):-1
+                26.80  frame: SetOnUpdate UI/NodeSweep.lua:2955
+                22.74  frame: SetOnUpdate Profiles/ProfileModules.lua:1261
+                17.62  frame: FeatureLoop Camera/QuestCam.lua:1565
+                17.57  event CVAR_UPDATE: FeatureLoop Frames.lua:11393
+                17.57  event CVAR_UPDATE: SetOnUpdate Plates/PlateParts.lua:1024
+                17.57  event CVAR_UPDATE: frame made at Atmosphere/Music.lua:146
+                17.57  event CVAR_UPDATE: frame made at Core.lua:3434
+                17.57  event CVAR_UPDATE: frame made at Effects.lua:5884
+                17.57  event CVAR_UPDATE: frame made at Frames.lua:10093
+                17.57  event CVAR_UPDATE: frame made at Frames.lua:163
+                17.57  event CVAR_UPDATE: frame made at Graphics.lua:286
+                17.57  event CVAR_UPDATE: frame made at Options.lua:18036
+                17.57  event CVAR_UPDATE: frame made at Options.lua:4340
+                17.57  event CVAR_UPDATE: frame made at Plates/PlateLayout.lua:924
+                17.57  event CVAR_UPDATE: frame made at Profiles/Profiles.lua:401
+                17.57  event CVAR_UPDATE: frame made at Style/UnitStyle.lua:2916
+                17.57  event CVAR_UPDATE: frame made at Visions/DamageVision.lua:1263
+                17.57  timer Effects.lua:5892
+                14.44  frame: SetOnUpdate Plates/PlateParts.lua:1024
+                11.37  event PLAYER_STARTED_MOVING: frame made at Camera/CameraScripts.lua:2995
+                11.37  event PLAYER_STARTED_MOVING: frame made at Camera/ChatCam.lua:207
+                11.37  event PLAYER_STARTED_MOVING: frame made at Core.lua:4082
+                11.35  event PLAYER_STOPPED_MOVING: FeatureLoop Camera/Camera.lua:1572
+                11.35  event PLAYER_STOPPED_MOVING: frame made at Camera/CameraScripts.lua:2995
+                11.35  event PLAYER_STOPPED_MOVING: frame made at Camera/ChatCam.lua:207
+                11.35  event PLAYER_STOPPED_MOVING: frame made at Core.lua:4082
+                11.35  event PLAYER_STOPPED_MOVING: frame made at Visions/EmoteVision.lua:2730
+                11.35  timer Visions/EmoteVision.lua:2833
+                 7.74  frame: SetOnUpdate Atmosphere/TeleportVision.lua:421
+                 6.60  event DAMAGE_METER_COMBAT_SESSION_UPDATED: frame made at Visions/DamageVision.lua:1263
+                 6.00  frame: FeatureLoop Camera/Camera.lua:1137
+                 5.68  event UNIT_POWER_FREQUENT: frame made at Style/PersonalManaCost.lua:226
+                 5.10  frame: SetOnUpdate Visions/QuestGlow.lua:1274
+                 4.97  frame: SetOnUpdate Camera/QuestCam.lua:1100
+                 4.23  event UNIT_HEALTH: FeatureLoop Visions/HealVisionFrames.lua:859
+                 2.90  event UNIT_HAPPINESS: frame made at Frames.lua:9341
+                 1.81  event UNIT_POWER_UPDATE: frame made at Frames.lua:13880
+                 1.33  event UNIT_AURA: FeatureLoop Visions/HealVisionFrames.lua:859
+                 1.23  event COMBAT_LOG_MESSAGE: frame made at Style/CombatTextStyle.lua:2168
+                 1.21  event UNIT_COMBAT: frame made at Style/CombatTextStyle.lua:2103
+                 1.21  timer Style/CombatTextStyle.lua:2164
+                 1.19  event UNIT_COMBAT: frame made at Style/CombatTextStyle.lua:2081
+                 1.11  event UNIT_SPELLCAST_SUCCEEDED: frame made at Style/CombatTextStyle.lua:1289
+                 1.06  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:10285
+                 1.06  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:12095
+                 1.06  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:13880
+                 1.04  event UNIT_HEALTH: frame made at Visions/CardMoments.lua:1327
+                 0.93  event UNIT_POWER_UPDATE: frame made at Atmosphere/ManaVision.lua:282
+                 0.93  event UNIT_POWER_UPDATE: frame made at Frames.lua:8153
+                 0.93  event UNIT_POWER_UPDATE: frame made at UI/PersonalResources.lua:90
+                 0.88  timer Atmosphere/TeleportVision.lua:445
+                 0.83  frame: SetOnUpdate UI/Bubbles.lua:1062
+                 0.76  frame: SetOnUpdate Atmosphere/LowHealth.lua:2203
+                 0.71  event UNIT_HEALTH: frame made at Atmosphere/LowHealth.lua:2169
+                 0.71  event UNIT_HEALTH: frame made at Frames.lua:13880
+                 0.71  event UNIT_HEALTH: frame made at Frames.lua:8153
+                 0.71  event UNIT_HEALTH: frame made at UI/PersonalResources.lua:90
+                 0.70  frame: SetOnUpdate Plates/PlateParts.lua:3455
+                 0.65  event UNIT_FLAGS: frame made at Effects.lua:4711
+                 0.61  event UNIT_SPELLCAST_SUCCEEDED: frame made at Frames.lua:13880

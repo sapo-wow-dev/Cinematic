@@ -241,6 +241,11 @@ local YOU = {
 	{ "stealthed", "IsStealthed" }, { "taxi", function() return UnitOnTaxi and UnitOnTaxi("player") end },
 	{ "facing", function() return GetPlayerFacing and GetPlayerFacing() and math.floor(GetPlayerFacing() * 100) / 100 end },
 	{ "zone", "GetRealZoneText" }, { "subzone", "GetSubZoneText" },
+	-- (The chat input box open: Cinematic runs its frames pass every other
+	-- tick then. The calibration's city minute had it open for most of it,
+	-- 709 of the game's passes, and the bench, not knowing, ran 1.5 a second
+	-- against 13.4, 2026-12-01.)
+	{ "chat", function() return ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() ~= nil end },
 }
 local function Text(value)
 	if Secret(value) then return "?" end
@@ -293,7 +298,7 @@ local cursorWas = {}
 function Core.LookCursor()
 	if not GetCursorPosition then return 0 end
 	local x, y = GetCursorPosition()
-	return Change(cursorWas, "cursor", "xy", ("%d,%d"):format(x or 0, y or 0))
+	return Change(cursorWas, "cursor", "xy", ("%d,%d"):format(tonumber(x) or 0, tonumber(y) or 0))
 end
 -- Gives the bytes this look adds, the plates looked at (by token), the
 -- game's own plate count (C_NamePlate.GetNamePlates) and the highest
@@ -335,4 +340,122 @@ end
 function Core.ForgetSnapshots()
 	wipe(seen)
 	wipe(cursorWas)
+end
+
+-- Recording a stream ---------------------------------------------------------------
+-- The game's events and what changed, into target.lines, each frame's length
+-- into target.frames: the recorder addon's (/simrec) and the calibration
+-- test's (Dev/SimCalibrateTest.lua) one way of recording. Lines:
+--   <t> e <EVENT> <arg>...        an event, each argument Encoded
+--   <t> c <EVENT> ok|err:<msg> <field>...   the combat log's payload, if read
+--   <t> s <unit> <field> <text>   a fact that changed (unit "cursor": field xy)
+--   <t> m <text>                  a mark
+-- Each event's unit is looked at first, so its changes come before it (the
+-- replay's handler sees what the game's did).
+
+-- One value as text, typed for the converter: s:text, n:12, b:true, x (nil),
+-- ? (secret), t (a table), f (a function). Tabs and line breaks in text
+-- become spaces (the line's separators).
+function Core.Encode(value)
+	if Secret(value) then return "?" end
+	local kind = type(value)
+	if kind == "nil" then return "x" end
+	if kind == "string" then return "s:" .. value:gsub("[\t\r\n]", " ") end
+	if kind == "number" then return "n:" .. tostring(value) end
+	if kind == "boolean" then return "b:" .. tostring(value) end
+	return kind:sub(1, 1)
+end
+local Encode = Core.Encode
+
+local UNIT_EVENTS = { PLAYER_TARGET_CHANGED = "target", PLAYER_FOCUS_CHANGED = "focus",
+	UPDATE_MOUSEOVER_UNIT = "mouseover", UNIT_PET = "pet" }
+local stream -- { target, opts, started, since, events, bytes }
+local streamTicker = CreateFrame("Frame") -- (shown, no parent: rule all.frame.onupdate-visible-only)
+
+local function Now()
+	return ("%.3f"):format(GetTime() - stream.started)
+end
+local function AddLine(line)
+	local lines = stream.target.lines
+	lines[#lines + 1] = line
+	stream.bytes = stream.bytes + #line + 4
+end
+
+local function StreamEvent(event, info, ...)
+	local s = stream
+	if not s then return end
+	if s.opts.skip and s.opts.skip[event] then return end
+	-- (before: the caller's own say first; false leaves the event out.)
+	if s.opts.before and s.opts.before(event, ...) == false then return end
+	local unit = UNIT_EVENTS[event]
+	local first = ...
+	-- (A secret unit argument, retail in a fight: recorded as "?", not looked at.)
+	if not unit and Plain(first) and (event:find("^UNIT_") or event:find("^NAME_PLATE_UNIT_")) then unit = first end
+	if unit and event ~= "NAME_PLATE_UNIT_REMOVED" then Core.LookUnit(unit) end
+	local parts = { Now(), "e", event }
+	for i = 1, select("#", ...) do parts[#parts + 1] = Encode((select(i, ...))) end
+	AddLine(table.concat(parts, "\t"))
+	if event == "NAME_PLATE_UNIT_REMOVED" and Plain(first) then Core.LookUnit(first) end
+	if info then
+		local c = { Now(), "c", event, info[1] and "ok" or ("err:" .. tostring(info[2]):gsub("[\t\r\n]", " ")) }
+		if info[1] then
+			for i = 2, #info do c[#c + 1] = Encode(info[i]) end
+		end
+		AddLine(table.concat(c, "\t"))
+	end
+	s.events = s.events + 1
+	if s.opts.after then s.opts.after(s) end
+end
+
+local function StreamChange(unit, field, text)
+	if stream then AddLine(table.concat({ Now(), "s", unit, field, text }, "\t")) end
+end
+
+streamTicker:SetScript("OnUpdate", function(_, elapsed)
+	local s = stream
+	if not s then return end
+	local frames = s.target.frames
+	frames[#frames + 1] = math.floor(elapsed * 10000 + 0.5) / 10 -- (ms, 0.1)
+	s.since = s.since + elapsed
+	if s.since >= (s.opts.every or 0.2) then
+		s.since = 0
+		Core.Snapshot()
+		Core.LookCursor()
+	end
+	if s.opts.frame then s.opts.frame(s, GetTime() - s.started) end
+end)
+
+-- Starts recording into target ({ lines = {}, frames = {} }, kept by the
+-- caller: a saved table, so a /reload keeps what's there). opts: every
+-- (snapshot seconds, 0.2), skip ({ [event] = true } left out), before(event,
+-- ...) (false: left out), after(stream) (each event written), frame(stream,
+-- seconds) (each frame). Gives the stream ({ events, bytes, started }).
+function Core.StartStream(target, opts)
+	Core.StopStream()
+	stream = { target = target, opts = opts or {}, started = GetTime(), since = 0, events = 0, bytes = 0 }
+	Core.ForgetSnapshots()
+	Core.Listen("all")
+	Core.onEvent, Core.onChange = StreamEvent, StreamChange
+	Core.Snapshot()
+	Core.LookCursor()
+	return stream
+end
+
+function Core.StreamMark(text)
+	if stream then AddLine(table.concat({ Now(), "m", (tostring(text):gsub("[\t\r\n]", " ")) }, "\t")) end
+end
+
+-- Stops it; gives the stream it was (nil if none) with its length.
+function Core.StopStream()
+	local s = stream
+	if not s then return nil end
+	stream = nil
+	Core.onEvent, Core.onChange = nil, nil
+	Core.Stop()
+	s.length = GetTime() - s.started
+	return s
+end
+
+function Core.Streaming()
+	return stream
 end

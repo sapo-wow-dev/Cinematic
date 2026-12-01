@@ -321,6 +321,7 @@ Dev\SleepBagTest.lua
 Dev\SimEvents.lua
 Tools\sim\recorder\SimCore.lua
 Dev\SimProbeTest.lua
+Dev\SimCalibrateTest.lua
 Dev\ShieldProbeTest.lua
 Dev\HearthToysTest.lua
 Dev\SpellScanTest.lua

@@ -46,6 +46,8 @@ local ASSUMPTIONS = {
 		.. "ran same-value writes only)",
 	"Edit Mode: two preset layouts (Modern, Classic), the first active, none saved, 5 a type at most",
 	"the quest log empty (recordings don't hold it): quest features see no quests",
+	"no auras on anyone (recordings don't hold them): aura features (campfire, Visions on buffs) see none",
+	"a game yes/no question the bench doesn't model (Is*, Has*, UnitIs*, Can*): no",
 	"stand-in values: every frame at 0,0 100x20 (GetRect), the minimap at zoom 0 of 5, no tracking types",
 	"a frame's Is.../Has... question the stand-in has no answer for: no (a stub answered yes: a menu never closed)",
 }
@@ -112,7 +114,7 @@ function Bench.New(opts)
 	self.plates = {}
 	self.count = { onupdate = {}, onupdateFrames = 0, frames = 0, events = {}, handlers = {}, timersMade = {},
 		timersFired = 0, calls = {}, reads = {}, blocked = {}, asked = {}, errors = {}, cineFrames = 0, stops = {},
-		cineOff = {}, eventFrames = {}, docsLack = {} }
+		cineOff = {}, eventFrames = {}, docsLack = {}, profileCounts = {} }
 	-- Jobs (the engine map): every run of a profiled section (ns.Profiled's
 	-- name) and of each entry the bench makes (a frame's OnUpdate, an event's
 	-- handler, a timer), with the game calls made in it and whether they
@@ -127,6 +129,21 @@ function Bench.New(opts)
 	-- fresh. Chance and the date fixed too: the same input, the same report.)
 	rawset(_G, "CinematicDB", nil)
 	rawset(_G, "CinematicCharDB", nil)
+	-- opts.saved: a SavedVariables file (the dev copy's CinematicDev.lua): its
+	-- CinematicDB as the saved settings instead of a fresh install, so the
+	-- bench runs with the player's own (calibration: memory sim-with-saved-settings).
+	-- opts.savedChar: the character's file, for CinematicCharDB.
+	for _, pair in ipairs({ { opts.saved, "CinematicDB" }, { opts.savedChar, "CinematicCharDB" } }) do
+		if pair[1] then
+			local chunk = assert(loadfile(pair[1]))
+			local env = {}
+			setfenv(chunk, env)
+			chunk()
+			rawset(_G, pair[2], env[pair[2]])
+		end
+	end
+	self.saved = opts.saved
+	self.opts = opts
 	math.randomseed(1)
 	self:Install()
 	return self
@@ -231,6 +248,25 @@ function Bench:JobCall(changed)
 	end
 end
 
+-- One run of a part timed by the code itself (ns.ProfileAdd): counted under
+-- its name, set off as the job running it was; no change of its own known.
+function Bench:JobCount(name)
+	local stack = Stack(self)
+	local top = stack[#stack]
+	local job = Job(self, name)
+	local via = top and top.via or "?"
+	job.runs = job.runs + 1
+	job.via[via] = (job.via[via] or 0) + 1
+	if job.lastFrame ~= self.count.frames then
+		job.lastFrame = self.count.frames
+		job.frames = job.frames + 1
+	end
+	if top and not top.entry then
+		job.parents = job.parents or {}
+		job.parents[top.name] = (job.parents[top.name] or 0) + 1
+	end
+end
+
 function Bench:JobRead()
 	if not self.counting then return end
 	local stack = Stack(self)
@@ -330,16 +366,29 @@ function Bench:Install()
 		-- Every ns.Profiled section a job of its own: caught as Profiler.lua
 		-- makes ns.Profiled (the metatable goes once loaded, below).
 		if type(ns) == "table" then
+			bench.localNames = {}
+			bench.wrapped = setmetatable({}, { __mode = "k" })
 			setmetatable(ns, { __newindex = function(t, key, value)
+				-- (ns.ProfileName(fn, name): the names the profiler gives local
+				-- functions run as tick steps; kept for the steps' jobs.)
+				if key == "ProfileName" and type(value) == "function" then
+					local realName = value
+					value = function(fn, name)
+						bench.localNames[fn] = name
+						return realName(fn, name)
+					end
+				end
 				if key == "Profiled" and type(value) == "function" then
 					local real = value
 					value = function(name, fn)
 						local wrapped = real(name, fn)
-						return function(...)
+						local mine = function(...)
 							if not bench.counting then return wrapped(...) end
 							local depth = bench:JobOpen(tostring(name))
 							return (function(...) bench:JobClose(depth) return ... end)(wrapped(...))
 						end
+						bench.wrapped[mine] = true
+						return mine
 					end
 				end
 				rawset(t, key, value)
@@ -349,6 +398,48 @@ function Bench:Install()
 		-- (A frame the stand-in doesn't have is its stub, whose parent was the
 		-- stub again: a walk up the parents never ended. In the game it ends.)
 		rawset(wow.Stub, "GetParent", function() return nil end)
+		-- (A game frame the stand-in doesn't model, TargetFrame's parts say,
+		-- answered its place and scale with the stub itself, a table: Shoulder
+		-- Cam's format of them errored till the safety stop, calibration
+		-- 2026-12-01. Numbers now, as the stand-in's own frames give: listed
+		-- with the stand-in values in ASSUMPTIONS.)
+		for _, name in ipairs({ "GetLeft", "GetRight", "GetTop", "GetBottom", "GetWidth", "GetHeight" }) do
+			rawset(wow.Stub, name, function() return 0 end)
+		end
+		for _, name in ipairs({ "GetScale", "GetEffectiveScale", "GetAlpha", "GetEffectiveAlpha" }) do
+			rawset(wow.Stub, name, function() return 1 end)
+		end
+		-- The game's bit library (32-bit, as WoW's): the stand-in has none and
+		-- combat text's school masks errored on every UNIT_COMBAT (calibration
+		-- 2026-12-01, quest minute).
+		if rawget(_G, "bit") == nil then
+			local function Op(a, b, f)
+				a, b = (tonumber(a) or 0) % 4294967296, (tonumber(b) or 0) % 4294967296
+				local r, p = 0, 1
+				for _ = 1, 32 do
+					local x, y = a % 2, b % 2
+					if f(x, y) then r = r + p end
+					a, b, p = (a - x) / 2, (b - y) / 2, p * 2
+				end
+				return r
+			end
+			rawset(_G, "bit", {
+				band = function(a, b, ...)
+					local r = Op(a, b, function(x, y) return x == 1 and y == 1 end)
+					if ... then return _G.bit.band(r, ...) end
+					return r
+				end,
+				bor = function(a, b, ...)
+					local r = Op(a, b, function(x, y) return x == 1 or y == 1 end)
+					if ... then return _G.bit.bor(r, ...) end
+					return r
+				end,
+				bxor = function(a, b) return Op(a, b, function(x, y) return x ~= y end) end,
+				bnot = function(a) return 4294967295 - (tonumber(a) or 0) % 4294967296 end,
+				lshift = function(a, n) return ((tonumber(a) or 0) * 2 ^ n) % 4294967296 end,
+				rshift = function(a, n) return math.floor(((tonumber(a) or 0) % 4294967296) / 2 ^ n) end,
+			})
+		end
 		-- Frames: where each was made, in order.
 		local create = _G.CreateFrame
 		_G.CreateFrame = function(...)
@@ -431,9 +522,20 @@ function Bench:Install()
 		-- What Cinematic asks that the bench doesn't model: the stand-in's stub.
 		local mt = getmetatable(_G)
 		local index = mt.__index
+		-- (A yes/no question of the game's the bench doesn't model, UnitIsAFK,
+		-- IsMounted's kin: no, as for frames below. The stub counted as yes:
+		-- UnitIsAFK started the AFK camera the moment a replay began and held
+		-- the director stepping every frame, calibration 2026-12-01.)
+		local no = function() return false end
 		mt.__index = function(t, key)
 			local v = index(t, key)
-			if v == wow.Stub and bench.counting then Add(count.asked, key) end
+			if v == wow.Stub then
+				if bench.counting then Add(count.asked, key) end
+				if type(key) == "string" and (key:find("^Is%u") or key:find("^Has%u") or key:find("^UnitIs%u")
+					or key:find("^UnitHas%u") or key:find("^Can%u") or key:find("^UnitCan%u")) then
+					return no
+				end
+			end
 			return v
 		end
 
@@ -450,6 +552,22 @@ function Bench:Install()
 			for name, values in pairs(data.docs.enums) do enum[name] = values end
 			rawset(_G, "Enum", enum)
 		end
+		-- Auras: none on anyone (recordings don't hold them; listed as an
+		-- assumption). The stub answered an aura read with a table, read as
+		-- "found": the cozy campfire camera started, calibration 2026-12-01.
+		local function None(name)
+			return setmetatable({}, { __index = function(_, key)
+				if bench.counting then Add(count.asked, name .. "." .. tostring(key)) end
+				return function() return nil end
+			end })
+		end
+		_G.C_UnitAuras = None("C_UnitAuras")
+		_G.AuraUtil = None("AuraUtil")
+		for _, fname in ipairs({ "UnitAura", "UnitBuff", "UnitDebuff" }) do
+			_G[fname] = Read(fname, function() return nil end)
+		end
+		-- In the world (a replay is always after login).
+		_G.IsLoggedIn = function() return true end
 		-- The quest log: empty (recordings don't hold it; listed as an assumption).
 		_G.C_QuestLog = Partial("C_QuestLog", {
 			GetNumQuestLogEntries = Read("C_QuestLog.GetNumQuestLogEntries", function() return 0 end),
@@ -483,6 +601,13 @@ function Bench:Install()
 		-- there, "0" by default (said missing in the report).
 		local cvars = {}
 		bench.cvars = cvars
+		-- (opts.cvars: the player's own values, { name = value }, over the
+		-- console's defaults: the calibration's, from the game's saved settings
+		-- files. Cinematic reads dozens; with defaults, Vitals ran every frame
+		-- where the game, with doNotFlashLowHealthWarning 1, kept it off.)
+		for name, value in pairs(bench.opts.cvars or {}) do
+			cvars[(data.Rule(RULES.cvarCase) and tostring(name):lower() or tostring(name))] = tostring(value)
+		end
 		local function Key(name)
 			return data.Rule(RULES.cvarCase) and tostring(name):lower() or tostring(name)
 		end
@@ -538,7 +663,9 @@ function Bench:Install()
 			_G.issecretvalue = nil
 		end
 		local P = bench.state.player
-		_G.InCombatLockdown = Read("InCombatLockdown", function() return P.combat end)
+		-- (A boolean, as the game's: a recording's combat fact can be nil, and
+		-- Frames.lua keys a table by it.)
+		_G.InCombatLockdown = Read("InCombatLockdown", function() return P.combat == true end)
 		_G.UnitAffectingCombat = Read("UnitAffectingCombat", function(unit)
 			if unit == "player" then return P.combat end
 			local u = Unit(unit)
@@ -602,7 +729,10 @@ function Bench:Install()
 		_G.C_PlayerInfo = Partial("C_PlayerInfo", { GetGlidingInfo = Read("C_PlayerInfo.GetGlidingInfo", function()
 			return P.gliding or false, P.gliding or false, P.gliding and (P.speed or 0) or 0
 		end) })
-		_G.ChatEdit_GetActiveWindow = Read("ChatEdit_GetActiveWindow", function() return nil end)
+		-- (The chat input box: open when the recording says so, P.chat.)
+		_G.ChatEdit_GetActiveWindow = Read("ChatEdit_GetActiveWindow", function()
+			return P.chat and (bench.chatFrames and bench.chatFrames[1] or true) or nil
+		end)
 		_G.GetBindingKey = Read("GetBindingKey", function() return nil end)
 		_G.GetGameTime = Read("GetGameTime", function() return P.hour or 12, P.minute or 0 end)
 		_G.GetFramerate = function() return bench.fps end
@@ -651,7 +781,6 @@ function Bench:Install()
 
 		-- A frame's yes/no question the stand-in can't answer: no. (The stub
 		-- counts as yes: a dropdown's IsMenuOpen kept a wait going for good.)
-		local no = function() return false end
 		setmetatable(M, { __index = function(_, key)
 			if type(key) == "string" and (key:find("^Is%u") or key:find("^Has%u")) then
 				if bench.counting then Add(count.asked, "frame:" .. key) end
@@ -711,6 +840,37 @@ function Bench:Install()
 	loadfile = realLoadfile
 	setmetatable(ns, nil) -- (ns.Profiled caught; Slash.lua sets its own on ns for a debug watch)
 	self.ns, self.wow = ns, wow
+	-- The profiler's other jobs: Core.lua's tick steps (ns.ProfileMark, then
+	-- ns.ProfileStep with the step's function, named as the profiler names
+	-- them: its key on ns, or ns.ProfileName's), and the parts code times
+	-- itself (ns.ProfileAdd). Step calls them only while ns.profiling, so the
+	-- bench plays with it on (Play), as the game was during calibration; with
+	-- no profile run under way the profiler records nothing itself.
+	ns.ProfileMark = function()
+		if not bench.counting then return nil end
+		return bench:JobOpen("(step)"), 0
+	end
+	ns.ProfileStep = function(fn, depth)
+		local stack = Stack(bench)
+		local run = stack[depth + 1]
+		if run and run.name == "(step)" then
+			if bench.wrapped[fn] then
+				-- (A step that is a profiled section: its own job already counted.)
+				for k = #stack, depth + 1, -1 do stack[k] = nil end
+				return
+			end
+			run.name = (bench.stepNames and bench.stepNames[fn]) or bench.localNames[fn] or "(step)"
+		end
+		bench:JobClose(depth)
+	end
+	ns.ProfileAdd = function(name)
+		if bench.counting then bench:JobCount(tostring(name)) end
+	end
+	-- (The profiler's counts, "frames pass ran: <why>"...: kept for the
+	-- calibration to set against the game's.)
+	ns.ProfileCount = function(name, n)
+		if bench.counting then Add(count.profileCounts, tostring(name), n or 1) end
+	end
 	-- (Frames made before the counter, the stand-in's own: numbered too, in
 	-- order, so every list is in one order each run.)
 	for i, f in ipairs(wow.frames) do
@@ -915,6 +1075,7 @@ function Bench:Step(dt)
 	end
 	if self.counting then
 		count.frames = count.frames + 1
+		count.time = (count.time or 0) + dt -- (seconds played: frames vary in length)
 		count.onupdateFrames = count.onupdateFrames + ran
 		-- (Frames with the event this frame or the one before: the same
 		-- window a changing run's events are taken from.)
@@ -936,7 +1097,8 @@ function Bench:Play(scenario, opts)
 	opts = opts or {}
 	self.scenario = scenario
 	local ns = self.ns
-	if ns.SetProfile then ns.SetProfile(opts.profile or ns.DEFAULT_PROFILE) end
+	-- (With the player's saved settings, their own setup stands: no profile picked.)
+	if ns.SetProfile and not (self.saved and not opts.profile) then ns.SetProfile(opts.profile or ns.DEFAULT_PROFILE) end
 	self.profile = ns.ActiveProfile and ns.ActiveProfile()
 	local dt = 1 / self.fps
 	self:Fire("PLAYER_ENTERING_WORLD", true, false)
@@ -954,9 +1116,31 @@ function Bench:Play(scenario, opts)
 	for i, s in ipairs(stream) do stream[i] = s.entry end
 	self.stream = stream
 	self.next, self.start = 1, self.now
+	-- (The tick steps' names, as ns.StartProfile takes them: each function's
+	-- key on ns. Profiling on for the steps to be reported: see Install.)
+	self.stepNames = {}
+	for key, value in pairs(ns) do
+		if type(value) == "function" then self.stepNames[value] = key end
+	end
+	ns.profiling = true
 	self.counting = true
-	local frames = math.floor((scenario.header.length or 10) * self.fps)
-	for _ = 1, frames do self:Step(dt) end
+	-- Each recorded frame's own length (ms), as the game ran them: code that
+	-- runs when enough time has built up (the update tick's steps) runs as
+	-- often as it did. A fixed length made the tick's steps run 19% too
+	-- seldom, calibration 2026-12-01. opts.fixed (or a scenario with no
+	-- frame lengths): every frame 1/fps.
+	local lengths = not opts.fixed and type(scenario.frames) == "table" and #scenario.frames > 0 and scenario.frames
+	if lengths then
+		self.frameLengths = true
+		for _, ms in ipairs(lengths) do
+			local step = (tonumber(ms) or 0) / 1000
+			if step > 0 then self:Step(step) end
+		end
+	else
+		local frames = math.floor((scenario.header.length or 10) * self.fps)
+		for _ = 1, frames do self:Step(dt) end
+	end
+	ns.profiling = false
 	self.counting = false
 	return self.count
 end
@@ -980,7 +1164,7 @@ function Bench:EngineMap()
 	local function Say(fmt, ...) out[#out + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
 	local c = self.count
 	local frames = math.max(c.frames, 1)
-	local seconds = frames / self.fps
+	local seconds = self:Seconds()
 	-- (Left out: an entry whose runs nearly all ran a named job, which stands
 	-- for it. A section run mostly inside another is listed as part of it.)
 	local list, parts, hidden = {}, {}, 0
@@ -1084,13 +1268,20 @@ function Bench:EngineMap()
 	return out
 end
 
+-- Seconds played while counting (each frame's own length added up).
+function Bench:Seconds()
+	local c = self.count
+	return (c.time and c.time > 0) and c.time or c.frames / self.fps
+end
+
 function Bench:Report()
 	local c, data, h = self.count, self.data, self.scenario and self.scenario.header or {}
 	local out = {}
 	local function Say(fmt, ...) out[#out + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
-	local seconds = c.frames / self.fps
-	Say("== %s | %s | %s | profile %s | %d fps | %.0f s | %d frames", h.name or "?", self.client, self.toc,
-		tostring(self.profile), self.fps, seconds, c.frames)
+	local seconds = self:Seconds()
+	Say("== %s | %s | %s | profile %s | %s | %.0f s | %d frames", h.name or "?", self.client, self.toc,
+		tostring(self.profile), self.frameLengths and "the recording's own frame lengths" or (self.fps .. " fps"),
+		seconds, c.frames)
 	if h.synthetic then Say("SYNTHETIC: made up to test the bench, not a recording of the game. Its numbers aren't findings.") end
 	Say("in CineMode %d%% of the frames", c.frames > 0 and math.floor(c.cineFrames / c.frames * 100 + 0.5) or 0)
 	for _, e in ipairs((Top(c.cineOff, 3))) do Say("  off %d%%: %s", math.floor(e[2] / c.frames * 100 + 0.5), e[1]) end
