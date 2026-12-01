@@ -149,6 +149,7 @@ OFFLINE_TESTS = [
     ("chat lines-only peeks only with the game's own chat", "Tools/offline/chatdefault.lua"),
     ("/cine debug chatdefault passes, game's chat and DaylightUI's", "Tools/offline/chatdefaultkit.lua"),
     ("combat text keeps the game's numbers as its rows say", "Tools/offline/combattextkeep.lua"),
+    ("plate settings given back at logout: past a hold, the account's own value", "Tools/offline/givebackhold.lua"),
     ("combat text: a totem's hit matched to its cast", "Tools/offline/totemcast.lua"),
     ("totem test (/cine debug totemhit) steps and verdicts", "Tools/offline/totemhit.lua"),
     ("page snapshot (/cine debug pagestate) logs the preview and what hangs from it", "Tools/offline/pagestate.lua"),

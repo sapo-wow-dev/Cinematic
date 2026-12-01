@@ -114,6 +114,10 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
 - `combattextkeep.lua`: Combat Text Style's game-number settings kept as its rows say: a reset of the game's options
   (an outside write) put back, Game's handing them over, the page off and Keep yours letting go; a plain "your
   change wins" set still lets go.
+- `givebackhold.lua`: the plate and name settings the Nameplates rows wrote, given back at logout: past a hold of
+  ours (CineMode's "All plates on") into its saved value, not over it; your own value kept for the account, not a
+  character (the old per-character one moved over at login, kept while any character has a row value, forgotten
+  after); the Game Settings page's Yours column given back after.
 - `servicefardim.lua [forever|retail]`: the Friendly NPCs tab's "Far, behind walls" slider (nameServiceFarDim):
   past 28 yards only Service NPCs names fade to it while their plates are dimmed; near ones hide; none in fights.
 - `minrangefar.lua [forever|retail]`: Smart Style's Out of range with a least-range spell on the bars (a warrior's
