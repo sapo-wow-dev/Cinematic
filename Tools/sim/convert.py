@@ -95,7 +95,9 @@ def load_db(path, root="CinematicRecorderDB", key="recordings"):
         header = {k: to_py(v) for k, v in rec["header"].items()} if rec["header"] is not None else {}
         lines = [rec["lines"][i] for i in range(1, len(rec["lines"]) + 1)] if rec["lines"] is not None else []
         frames = [rec["frames"][i] for i in range(1, len(rec["frames"]) + 1)] if rec["frames"] is not None else []
-        out[str(name)] = {"header": header, "lines": lines, "frames": frames}
+        # (The game's frames mapped at the start: path -> facts. Older recordings have none.)
+        frame_map = to_py(rec["frameMap"]) if rec["frameMap"] is not None else {}
+        out[str(name)] = {"header": header, "lines": lines, "frames": frames, "frameMap": frame_map}
     return out
 
 
@@ -239,7 +241,15 @@ def convert(name, rec):
         if kind == "s" and len(parts) >= 5:
             unit, field, text = parts[2], parts[3], parts[4]
             if unit == "cursor":
-                parsed.append((t, "s", "cursor", None, fact("xy", text)))
+                if field == "focus":
+                    # (What the mouse is over: "none", "world" or a frame's path.)
+                    parsed.append((t, "s", "cursor", "focus", text))
+                else:
+                    parsed.append((t, "s", "cursor", None, fact("xy", text)))
+                continue
+            if unit.startswith("frame:"):
+                # (A mapped game frame shown or hidden by the game.)
+                parsed.append((t, "s", unit, field, fact(field, text)))
                 continue
             value = fact(field, text)
             if field == "guid":
@@ -274,6 +284,21 @@ def convert(name, rec):
                     else:
                         args[i] = h.text(value)
             parsed.append((t, kind, event) + tuple(args))
+        elif kind in ("h", "u") and len(parts) >= 3:
+            # A call of the game's code: a global function Cinematic hooks, or
+            # "F:<path>:<method>" on a mapped frame. A frame argument stays
+            # "F:<path>"; text is hidden as an event's is. "u": the same, its
+            # caller not said (a secret stack), kept as "u".
+            args = []
+            for x in parts[3:]:
+                if x.startswith("F:"):
+                    args.append(x)
+                    continue
+                value = decode(x)
+                if isinstance(value, str):
+                    value = h.guid(value) if GUID.match(value) else h.text(value)
+                args.append(value)
+            parsed.append((t, kind, parts[2]) + tuple(args))
         elif kind == "m" and len(parts) >= 3:
             parsed.append((t, "m", h.text(parts[2])))
     for key in ("zone", "subzone", "note", "name"):
@@ -281,7 +306,10 @@ def convert(name, rec):
             header[key] = h.text(header[key])
     header["converted"] = "Tools/sim/convert.py"
     notes = ["%d names, %d GUIDs hidden" % (len(h.names) + (1 if h.you_name else 0), len(h.guids) + (1 if h.you_guid else 0))]
-    return {"header": header, "frames": rec["frames"], "stream": parsed}, notes
+    frame_map = {}
+    for path, info in (rec.get("frameMap") or {}).items():
+        frame_map[str(path)] = {str(k): (h.text(v) if isinstance(v, str) else v) for k, v in info.items()}
+    return {"header": header, "frames": rec["frames"], "stream": parsed, "frameMap": frame_map}, notes
 
 
 def lua_value(value):
@@ -312,6 +340,11 @@ def render(scenario):
         out.append("\t\t[%s] = %s," % (lua_value(key), lua_value(value)))
     out.append("\t},")
     out.append("\tframes = { " + ", ".join(lua_value(f) for f in scenario["frames"]) + " },")
+    # (The game's frames mapped at the start: the bench's stand-ins.)
+    out.append("\tframeMap = {")
+    for path in sorted(scenario.get("frameMap") or {}):
+        out.append("\t\t[%s] = %s," % (lua_value(path), lua_value(scenario["frameMap"][path])))
+    out.append("\t},")
     out.append("\tstream = {")
     for entry in scenario["stream"]:
         # (A nil in an entry stays in its place: the cursor's field slot, an
@@ -347,6 +380,76 @@ def write(name, client, rec, force):
     return True
 
 
+FRAMES_LUA = os.path.join(ROOT, "Tools", "sim", "recorder", "Frames.lua")
+BLIZZARD_DIR = os.path.join(ROOT, "Tools", "sim", "blizzard")
+ADDRESS = re.compile(r"(^|\.)[0-9a-fA-F]{8,}(\.|$)")
+
+
+def write_frames(maps, out=None):
+    """After --calibration: per client, the game's frames the calibration
+    mapped, merged (events joined), into Tools/sim/blizzard/<client>.lua (the
+    bench's stand-ins for a scenario with no map of its own), and the roots
+    reachable by name into the recorder's Frames.lua (what /simrec maps)."""
+    # (--out: both files there instead, the repo's left alone: the offline proof's.)
+    blizzard_dir = os.path.join(out, "blizzard") if out else BLIZZARD_DIR
+    frames_lua = os.path.join(out, "Frames.lua") if out else FRAMES_LUA
+    os.makedirs(blizzard_dir, exist_ok=True)
+    roots = {}
+    for client, merged_from in sorted(maps.items()):
+        merged = {}
+        for frame_map in merged_from:
+            for path, info in frame_map.items():
+                was = merged.get(path)
+                if was is None:
+                    merged[path] = dict(info)
+                    continue
+                events = set((was.get("events") or "").split()) | set((info.get("events") or "").split())
+                was["events"] = " ".join(sorted(events))
+                if info.get("root") == "true":
+                    was["root"] = "true"
+        path_out = os.path.join(blizzard_dir, "%s.lua" % client)
+        lines = ["-- The game's frames on %s, as the calibration test mapped them (Dev/SimCalibrateTest.lua):" % client,
+                 "-- the replay bench's stand-ins for a scenario that has no map of its own. Made by",
+                 "-- python -I Tools/sim/convert.py --calibration. Don't edit.",
+                 "return {"]
+        for path in sorted(merged):
+            lines.append("\t[%s] = %s," % (lua_value(path), lua_value(merged[path])))
+        lines.append("}")
+        with open(path_out, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("\n".join(lines) + "\n")
+        roots[client] = sorted(p for p, info in merged.items() if info.get("root") == "true" and not ADDRESS.search(p))
+        print("frames (%s): %d mapped, %d roots by name -> %s" % (client, len(merged), len(roots[client]),
+              os.path.relpath(path_out, ROOT)))
+    # (The recorder's list keeps every client's: a client not calibrated this time keeps its old one.)
+    old = {}
+    if os.path.exists(frames_lua):
+        lua = lua51.LuaRuntime(unpack_returned_tuples=True)
+        ns = lua.table()
+        try:
+            lua.execute(open(frames_lua, encoding="utf-8").read().replace("local _, ns = ...", "local ns = ..."), ns)
+        except Exception:  # noqa: BLE001
+            pass
+        got = ns["SIM_FRAME_ROOTS"]
+        if got is not None:
+            for client, paths in got.items():
+                old[str(client)] = [str(paths[i]) for i in range(1, len(paths) + 1)]
+    old.update(roots)
+    lines = ["-- The game's frames the recorder maps, per client: the frames Cinematic",
+             "-- fades, by the paths the last calibration run found them at",
+             "-- (Dev/SimCalibrateTest.lua). Made by python -I Tools/sim/convert.py",
+             "-- --calibration. Don't edit.",
+             "local _, ns = ...",
+             "ns.SIM_FRAME_ROOTS = {"]
+    for client in sorted(old):
+        lines.append("\t%s = {" % client)
+        for path in old[client]:
+            lines.append("\t\t%s," % lua_value(path))
+        lines.append("\t},")
+    lines.append("}")
+    with open(frames_lua, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(lines) + "\n")
+
+
 def selftest():
     problems = []
     sv = r'''CinematicRecorderDB = {
@@ -368,8 +471,16 @@ def selftest():
 "0.050\tc\tCOMBAT_LOG_EVENT_INTERNAL_UNFILTERED\tok\tn:12.5\ts:SWING_DAMAGE\tb:false\ts:Player-4395-0DEF\t?",
 "0.060\tm\tAldren pulls",
 "0.070\ts\tcursor\txy\t512,300",
+"0.070\ts\tcursor\tfocus\tPlayerFrame",
+"0.080\ts\tframe:TargetFrame\tshown\ttrue",
+"0.090\th\tUnitFramePortrait_Update\tF:TargetFrame",
+"0.090\th\tF:PlayerFrame.healthbar:SetValue\tn:250",
+"0.095\th\tPlaySound\tn:567\ts:Aldren",
+"0.097\tu\tF:PlayerFrame.healthbar:SetValue\tn:240",
 },
 ["frames"] = { 16.6, 16.8 },
+["frameMap"] = { ["PlayerFrame"] = { ["kind"] = "Button", ["name"] = "PlayerFrame", ["root"] = "true", ["shown"] = "true",
+  ["rect"] = "10.0,600.0,232.0,100.0", ["events"] = "UNIT_HEALTH:player" } },
 },
 ["t2"] = { ["header"] = { ["name"] = "t2", ["flags"] = "other addons loaded" }, ["lines"] = {}, ["frames"] = {} },
 },
@@ -390,6 +501,10 @@ def selftest():
         for want in ('"You"', '"Player1"', '"Player-0-1"', '"Player-0-2"', '"Creature-0-0-0-0-1234-1"', '"xxxxxxxxxx", "Player1"',
                      '{ 0.01, "s", "nameplate1", "hp", "?" }', '"COMBAT_LOG_EVENT_INTERNAL_UNFILTERED", true, 12.5',
                      '{ 0.06, "m", "Player1 pulls" }', '"cursor", nil, { 512, 300 }', "frames = { 16.6, 16.8 }",
+                     '"cursor", "focus", "PlayerFrame" }', '"frame:TargetFrame", "shown", true }',
+                     '"h", "UnitFramePortrait_Update", "F:TargetFrame" }', '"h", "F:PlayerFrame.healthbar:SetValue", 250 }',
+                     '"h", "PlaySound", 567, "Player1" }', '"u", "F:PlayerFrame.healthbar:SetValue", 240 }',
+                     '["PlayerFrame"] = { ["events"] = "UNIT_HEALTH:player"',
                      '"exists", true', '"zone"] = "Stormwind City"', '"note"] = "with Player1"'):
             if want not in text:
                 problems.append("missing %s" % want)
@@ -418,7 +533,8 @@ def main():
         sys.exit(0 if selftest() else 1)
     force = "--force" in args
     args = [a for a in args if a != "--force"]
-    if "--out" in args:
+    out_given = "--out" in args
+    if out_given:
         global OUT_DIR
         i = args.index("--out")
         OUT_DIR = os.path.abspath(args[i + 1])
@@ -437,6 +553,7 @@ def main():
         sys.exit(1)
     wanted = set(args)
     done = 0
+    maps = {}
     for client, path in files:
         db = load_db(path, "CinematicDB", "simCalibration") if calibration else load_db(path)
         for name, rec in sorted(db.items()):
@@ -447,6 +564,10 @@ def main():
             # (Calibration runs with Cinematic on by design: not flagged for it.)
             if write(out_name, c, rec, force or calibration):
                 done += 1
+                if calibration and rec.get("frameMap"):
+                    maps.setdefault(c, []).append(rec["frameMap"])
+    if maps:
+        write_frames(maps, OUT_DIR if out_given else None)
     if not done:
         print("nothing converted")
     sys.exit(0 if done else 1)

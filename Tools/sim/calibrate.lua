@@ -40,6 +40,23 @@ if #names == 0 then
 	os.exit(1)
 end
 table.sort(names)
+-- Each scenario in a process of its own: two benches in one Lua state share
+-- the stand-in's globals, and the second replay's unit frame hooks counted
+-- nothing (calibrate-quest 0 runs with the city first, the game's rate alone;
+-- 2026-12-01).
+if #names > 1 then
+	local failed = false
+	for _, name in ipairs(names) do
+		local cmd = ('python -I Tools/offline/run.py Tools/sim/calibrate.lua %s%s 2>&1'):format(name,
+			savedArg and (' --saved "%s"'):format(savedArg) or "")
+		local pipe = io.popen(cmd)
+		io.write(pipe:read("*a"))
+		local ok = pipe:close()
+		if not ok then failed = true end
+	end
+	if failed then os.exit(1) end
+	os.exit(0)
+end
 os.execute('mkdir "' .. OUT:gsub("/", "\\") .. '" 2>nul')
 
 -- The dev copy's account saved file for a client (its CinematicDB: the settings played with).
@@ -93,7 +110,8 @@ for _, name in ipairs(names) do
 	local cvars, cvarFiles = GameSettings(client, saved)
 	local cvarCount = 0
 	for _ in pairs(cvars) do cvarCount = cvarCount + 1 end
-	local bench = Bench.New({ client = client, fps = fps, saved = saved, cvars = cvars })
+	local frameMap, mapFrom = Bench.FrameMap(scenario, client)
+	local bench = Bench.New({ client = client, fps = fps, saved = saved, cvars = cvars, frameMap = frameMap })
 	bench:Play(scenario)
 	local seconds = bench:Seconds()
 	local game = h.gameCalls or {}
@@ -138,13 +156,28 @@ for _, name in ipairs(names) do
 		tostring(h.profile), saved or "NONE (a fresh install: not comparable)")
 	Say("game settings: %d of yours (%s), the rest the console's defaults", cvarCount,
 		#cvarFiles > 0 and table.concat(cvarFiles, ", ") or "none found")
-	Say("CineMode: game %.0f%% of frames, bench %.0f%%", (tonumber(h.cineShare) or 0) * 100,
-		bench.count.frames > 0 and bench.count.cineFrames / bench.count.frames * 100 or 0)
+	Say("CineMode: game %.0f%% of frames, bench %.0f%%; the game's off: %s", (tonumber(h.cineShare) or 0) * 100,
+		bench.count.frames > 0 and bench.count.cineFrames / bench.count.frames * 100 or 0,
+		h.cineOff == nil and "not recorded (an older recording)" or h.cineOff == "" and "never" or h.cineOff)
+	if (h.unsureCalls or "") ~= "" then
+		Say("the game's calls with their caller not said (a secret stack; recorded: %s): %s",
+			h.unsureMarked and "marked, replayed as the game's" or "left out by this older recording", h.unsureCalls)
+	end
 	Say("names: %d ok (within %d%%), %d off, %d too few to weigh (under %.1f/s both), %d with no profiler name"
 		.. " (bench entries the game can't count)", ok, TOLERANCE * 100, off, low, LOW, unnamed)
+	local standIns, calls, unmapped = 0, 0, 0
+	for _ in pairs(frameMap or {}) do standIns = standIns + 1 end
+	for _, n in pairs(bench.count.gameCalls) do calls = calls + n end
+	for _ in pairs(bench.count.gameUnmapped) do unmapped = unmapped + 1 end
+	local unsure = 0
+	for _, n in pairs(bench.count.gameCallsUnsure) do unsure = unsure + n end
+	Say("the game's frames: %d stand-ins (%s); the game's calls replayed: %d (%s; %d of them caller not said, "
+		.. "replayed as the game's); frames not in the map: %d",
+		standIns, mapFrom, calls, calls > 0 and "recorded" or "none in this recording", unsure, unmapped)
 	local errors = 0
 	for _, n in pairs(bench.count.errors) do errors = errors + n end
 	Say("bench errors: %d", errors)
+	for text, n in pairs(bench.count.errors) do Say("  x%d %s", n, tostring(text):sub(1, 300)) end
 	Say("%10s %10s  %-12s %s", "game/s", "bench/s", "", "name")
 	for _, row in ipairs(rows) do
 		if row[4] ~= "low" and row[4] ~= "unnamed" then Say("%10.2f %10.2f  %-12s %s", row[2], row[3], row[4], row[1]) end
@@ -174,7 +207,7 @@ for _, name in ipairs(names) do
 	local f = assert(io.open(path, "w"))
 	f:write(table.concat(out, "\n"), "\n")
 	f:close()
-	for k = 1, 4 do print(out[k]) end
+	for k = 1, 6 do print(out[k]) end
 	print("  -> " .. path)
 	if off > 0 or errors > 0 then anyOff = true end
 end

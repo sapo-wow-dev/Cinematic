@@ -48,7 +48,18 @@ local ASSUMPTIONS = {
 	"the quest log empty (recordings don't hold it): quest features see no quests",
 	"no auras on anyone (recordings don't hold them): aura features (campfire, Visions on buffs) see none",
 	"a game yes/no question the bench doesn't model (Is*, Has*, UnitIs*, Can*): no",
-	"stand-in values: every frame at 0,0 100x20 (GetRect), the minimap at zoom 0 of 5, no tracking types",
+	"stand-in values: every frame not in the game's frame map at 0,0 100x20 (GetRect), the minimap at zoom 0 of "
+		.. "5, no tracking types, your realm \"Realm\"",
+	"the game's own frames: stand-ins from the frame map (the recording's, else the last calibration's), "
+		.. "running none of the game's code; what that code did to them comes from the recording (shown changes, "
+		.. "status bar values and colors, alpha, the global functions Cinematic hooks), so a recording without "
+		.. "those lines has frames that never change",
+	"calls whose caller the game wouldn't say (a secret stack, rule forever.debugstack.secret-in-hook; \"u\" "
+		.. "lines): replayed as the game's; any that were Cinematic's run twice (the report counts them)",
+	"frames the game made after the map was taken (a raid joined mid-recording), and nameplates' parts: not stood in for",
+	"chat filters: run by each chat window registered for the event (the map's); with no map, by the first window",
+	"IsMouseOver: the frame's rect widened by its offsets (top, bottom, left, right), the cursor divided by its "
+		.. "effective scale (as Cinematic's own calls use it; no rule)",
 	"a frame's Is.../Has... question the stand-in has no answer for: no (a stub answered yes: a menu never closed)",
 }
 
@@ -114,7 +125,7 @@ function Bench.New(opts)
 	self.plates = {}
 	self.count = { onupdate = {}, onupdateFrames = 0, frames = 0, events = {}, handlers = {}, timersMade = {},
 		timersFired = 0, calls = {}, reads = {}, blocked = {}, asked = {}, errors = {}, cineFrames = 0, stops = {},
-		cineOff = {}, eventFrames = {}, docsLack = {}, profileCounts = {} }
+		cineOff = {}, eventFrames = {}, docsLack = {}, profileCounts = {}, gameCalls = {}, gameCallsUnsure = {}, gameUnmapped = {} }
 	-- Jobs (the engine map): every run of a profiled section (ns.Profiled's
 	-- name) and of each entry the bench makes (a frame's OnUpdate, an event's
 	-- handler, a timer), with the game calls made in it and whether they
@@ -508,11 +519,88 @@ function Bench:Install()
 			sorted.all = nil
 		end
 		M.IsEventRegistered = function(f, event) return f._events[event] ~= nil or allEvents[f] == true end
-		-- Calls into the game, counted while playing.
+		-- A frame's alpha, kept, and the place and scale the game's frames had
+		-- (their map's rect): the stand-in had none, every frame read alpha 1
+		-- and sat at 0,0, so a faded frame read as put back by something else
+		-- on every pass and no hover could land.
+		M.SetAlpha = function(f, alpha)
+			if alpha ~= SECRET then alpha = tonumber(alpha) or 1 end
+			rawset(f, "_alpha", alpha)
+		end
+		M.GetAlpha = function(f)
+			local alpha = rawget(f, "_alpha")
+			if alpha == nil then return 1 end
+			return alpha
+		end
+		M.GetEffectiveAlpha = function(f)
+			local alpha = 1
+			while type(f) == "table" and rawget(f, "_children") do
+				local own = rawget(f, "_alpha")
+				if own == SECRET then return SECRET end
+				alpha = alpha * (own or 1)
+				f = rawget(f, "_parent")
+			end
+			return alpha
+		end
+		local function Rect(f)
+			return rawget(f, "_rect")
+		end
+		M.GetRect = function(f)
+			local r = Rect(f)
+			if r then return r[1], r[2], r[3], r[4] end
+			return 0, 0, 100, 20
+		end
+		M.GetLeft = function(f) local r = Rect(f) return r and r[1] or 0 end
+		M.GetBottom = function(f) local r = Rect(f) return r and r[2] or 0 end
+		M.GetRight = function(f) local r = Rect(f) return r and r[1] + r[3] or 100 end
+		M.GetTop = function(f) local r = Rect(f) return r and r[2] + r[4] or 20 end
+		M.GetWidth = function(f) local r = Rect(f) return r and r[3] or 100 end
+		M.GetHeight = function(f) local r = Rect(f) return r and r[4] or 20 end
+		M.GetSize = function(f) return M.GetWidth(f), M.GetHeight(f) end
+		M.GetCenter = function(f)
+			local r = Rect(f)
+			if r then return r[1] + r[3] / 2, r[2] + r[4] / 2 end
+			return 50, 10
+		end
+		M.GetEffectiveScale = function(f) return rawget(f, "_scale") or 1 end
+		-- A status bar's color and range, kept (the game's bars start from the
+		-- map's): the stand-in had none, its stub tables came back and
+		-- Cinematic's bar hooks failed comparing them (Style/UnitStyle.lua
+		-- DressFrame's power color). A bar never colored reads white, as a new
+		-- one does in the game (no rule: not checked).
+		M.SetStatusBarColor = function(f, r, g, b, a)
+			rawset(f, "_barColor", { r, g, b, a == nil and 1 or a })
+		end
+		M.GetStatusBarColor = function(f)
+			local c = rawget(f, "_barColor")
+			if c then return c[1], c[2], c[3], c[4] end
+			return 1, 1, 1, 1
+		end
+		M.SetMinMaxValues = function(f, low, high) rawset(f, "_range", { low, high }) end
+		M.GetMinMaxValues = function(f)
+			local r = rawget(f, "_range")
+			if r then return r[1], r[2] end
+			return 0, 1
+		end
+		M.IsMouseEnabled = function(f) return rawget(f, "_mouse") == true end
+		-- (The mouse over its rect, offsets widening it as the game's do:
+		-- top, bottom, left, right. The cursor is in screen units: divided by
+		-- the frame's effective scale.)
+		M.IsMouseOver = function(f, top, bottom, left, right)
+			local r = Rect(f)
+			if not r then return false end
+			local scale = rawget(f, "_scale") or 1
+			local x, y = bench.state.cursor[1] or 0, bench.state.cursor[2] or 0
+			x, y = (tonumber(x) or 0) / scale, (tonumber(y) or 0) / scale
+			return x >= r[1] + (left or 0) and x <= r[1] + r[3] + (right or 0)
+				and y >= r[2] + (bottom or 0) and y <= r[2] + r[4] + (top or 0)
+		end
+		-- Calls into the game, counted while playing. (Not the game's own,
+		-- replayed from the recording: bench.gameCall.)
 		for _, name in ipairs(COUNTED_METHODS) do
 			local was = rawget(M, name)
 			M[name] = function(f, ...)
-				if bench.counting then
+				if bench.counting and not bench.gameCall then
 					Add(count.calls, name)
 					bench:JobCall(Changes(f, name, ...))
 				end
@@ -686,7 +774,17 @@ function Bench:Install()
 			end)
 		end
 		_G.UnitGUID = Field("UnitGUID", "guid", nil)
-		_G.UnitName = Field("UnitName", "name", nil)
+		-- (You always have a name in the game: "You", as the converter names
+		-- you, when the recording has none (a synthetic one). And a realm, as
+		-- text: the stub answered a table and a chat filter's "name-realm" errored.)
+		local unitName = Field("UnitName", "name", nil)
+		_G.UnitName = function(unit)
+			local name, realm = unitName(unit)
+			if name == nil and unit == "player" then return "You" end
+			return name, realm
+		end
+		_G.GetRealmName = function() return "Realm" end
+		_G.GetNormalizedRealmName = function() return "Realm" end
 		_G.UnitHealth = Field("UnitHealth", "hp", 100)
 		_G.UnitHealthMax = Field("UnitHealthMax", "hpmax", 100)
 		_G.UnitPower = Field("UnitPower", "power", 100)
@@ -755,6 +853,10 @@ function Bench:Install()
 			bench.chatFrames[i] = f
 		end
 		_G.DEFAULT_CHAT_FRAME, _G.SELECTED_CHAT_FRAME = _G.ChatFrame1, _G.ChatFrame1
+		-- (The game's tooltip is hidden till something's hovered; the
+		-- stand-in's was shown, and with hooks running the tooltip watch kept
+		-- the tick busy all the city minute, which the game's profiler never saw.)
+		if type(_G.GameTooltip) == "table" then rawset(_G.GameTooltip, "_shown", false) end
 
 		-- The camera's distance: zooms move it, counted as calls into the game.
 		_G.GetCameraZoom = Read("GetCameraZoom", function() return P.zoom or 15 end)
@@ -789,7 +891,6 @@ function Bench:Install()
 		end })
 
 		-- Plain values where the stand-in had none (a stub can't be compared or counted).
-		M.GetRect = function() return 0, 0, 100, 20 end
 		M.GetZoom = function() return 0 end
 		M.GetZoomLevels = function() return 5 end
 		_G.C_Minimap = Partial("C_Minimap", { GetNumTrackingTypes = function() return 0 end,
@@ -813,6 +914,68 @@ function Bench:Install()
 				return list
 			end),
 		})
+
+		-- hooksecurefunc for real: a hook runs after the function or method
+		-- it's on, as in the game (the stand-in's did nothing, and none of
+		-- Cinematic's hooks ever ran on the bench). Kept per object and name,
+		-- so the game's own calls (Bench:GameCall) run the original apart.
+		-- Not on the stand-in's shared stub (a frame it doesn't have).
+		bench.hooks = setmetatable({}, { __mode = "k" })
+		_G.hooksecurefunc = function(a, b, c)
+			local target, name, post
+			if type(a) == "string" then target, name, post = _G, a, b else target, name, post = a, b, c end
+			if type(target) ~= "table" or target == wow.Stub or type(name) ~= "string" or type(post) ~= "function" then
+				return
+			end
+			local byName = bench.hooks[target]
+			if not byName then
+				byName = {}
+				bench.hooks[target] = byName
+			end
+			local h = byName[name]
+			if not h then
+				h = { orig = target[name], posts = {} }
+				byName[name] = h
+				rawset(target, name, function(...)
+					local n, results = 0, {}
+					if h.orig ~= nil then
+						results = { h.orig(...) }
+						n = table.maxn(results)
+					end
+					for _, fn in ipairs(h.posts) do fn(...) end
+					return unpack(results, 1, n)
+				end)
+			end
+			table.insert(h.posts, post)
+		end
+
+		-- The frame under the mouse: the recording's (state.focus: nil over
+		-- nothing, "world", or a game frame's path), as both of the game's
+		-- calls give it.
+		local function Focus()
+			local focus = bench.state.focus
+			if focus == nil or focus == "none" or focus == "?" then return nil end
+			if focus == "world" then return _G.WorldFrame end
+			return bench:GameFrame(focus)
+		end
+		_G.GetMouseFocus = Read("GetMouseFocus", Focus)
+		_G.GetMouseFoci = Read("GetMouseFoci", function() return { Focus() } end)
+
+		-- The chat windows' message filters: run by each window registered
+		-- for the event, as the game's chat handler does (Bench:Apply).
+		bench.chatFilters = {}
+		_G.ChatFrame_AddMessageEventFilter = function(event, fn)
+			bench.chatFilters[event] = bench.chatFilters[event] or {}
+			table.insert(bench.chatFilters[event], fn)
+		end
+		_G.ChatFrame_RemoveMessageEventFilter = function(event, fn)
+			for i, have in ipairs(bench.chatFilters[event] or {}) do
+				if have == fn then table.remove(bench.chatFilters[event], i) break end
+			end
+		end
+
+		bench:MakeGameFunctions()
+		bench:MakeGameFrames(M)
 	end
 
 	-- Hooks on Cinematic's loop helpers once Diagnostics.lua has run: each
@@ -889,6 +1052,186 @@ function Bench:Install()
 	end
 end
 
+-- The game's own frames ------------------------------------------------------------
+-- Stand-ins for the frames Cinematic fades (opts.frameMap: the recording's
+-- map, or Bench.FrameMap's fallback), made before Cinematic loads: by name
+-- as globals, by parent key on their parent, with the place, scale, alpha
+-- and shown state the game had, its events registered (so a hook on their
+-- OnEvent runs as often), and an OnUpdate where the game's had one (so a
+-- hook on it runs each frame they're shown). They run none of the game's
+-- code: what the game's code did to them comes from the recording (shown
+-- changes, Bench:GameCall).
+local GAME_ONUPDATE = function() end
+local ADDRESS = "^%x%x%x%x%x%x%x%x+$"
+
+-- A scenario's frame map, or this client's fallback (Tools/sim/blizzard/
+-- <client>.lua, from the last calibration), or nil.
+function Bench.FrameMap(scenario, client)
+	if type(scenario) == "table" and type(scenario.frameMap) == "table" and next(scenario.frameMap) then
+		return scenario.frameMap, "the recording's"
+	end
+	local chunk = loadfile(("Tools/sim/blizzard/%s.lua"):format(client or "forever"))
+	if chunk then return chunk(), "the last calibration's (Tools/sim/blizzard)" end
+	return nil, "none"
+end
+
+function Bench:MakeGameFrames(M)
+	self.gameFrames = {}
+	local map = self.opts.frameMap
+	if type(map) ~= "table" then return end
+	local data = self.data
+	local made = {}
+	local function Make(path)
+		if made[path] ~= nil then return made[path] or nil end
+		local info = map[path]
+		if not info then return nil end
+		made[path] = false -- (a loop in the parents stops here)
+		local parent = info.parent and Make(info.parent) or _G.UIParent
+		local name = info.name
+		local f = name and rawget(_G, name)
+		local kind = info.kind and info.kind ~= "nil" and info.kind or "Frame"
+		if kind == "Texture" or kind == "FontString" then
+			-- (A part a shortcut field points at, the portrait or the name:
+			-- made as its parent's region.)
+			f = kind == "Texture" and M.CreateTexture(parent) or M.CreateFontString(parent)
+			if name then rawset(_G, name, f) end
+		elseif type(f) ~= "table" or not rawget(f, "_children") then
+			f = CreateFrame(kind, name, parent)
+		elseif f == parent or f == _G.UIParent then
+			-- (The screen's own frame in a map: kept as it is, never its own
+			-- parent; a walk up the parents would never end.)
+			made[path] = f
+			return f
+		elseif f:GetParent() ~= parent and parent then
+			f:SetParent(parent)
+		end
+		local key = path:match("([^.]+)$")
+		if path:find(".", 1, true) and not key:find(ADDRESS) and rawget(parent, key) == nil then
+			rawset(parent, key, f)
+		end
+		rawset(f, "_gamePath", path)
+		rawset(f, "_shown", info.shown ~= "false")
+		rawset(f, "_alpha", tonumber(info.alpha) or 1)
+		rawset(f, "_scale", tonumber(info.scale) or 1)
+		rawset(f, "_mouse", info.mouse == "true")
+		local l, b, w, h = tostring(info.rect or ""):match("^([^,]+),([^,]+),([^,]+),([^,]+)$")
+		if tonumber(l) and tonumber(b) and tonumber(w) and tonumber(h) then
+			rawset(f, "_rect", { tonumber(l), tonumber(b), tonumber(w), tonumber(h) })
+		end
+		if info.onUpdate == "true" then
+			M.SetScript(f, "OnUpdate", GAME_ONUPDATE)
+		end
+		-- (A bar's color, value and range as the game's started; a secret
+		-- one, "?", comes as one.)
+		local function Value(v)
+			if v == "?" then return SECRET end
+			return tonumber(v)
+		end
+		local cr, cg, cb, ca = tostring(info.color or ""):match("^([^,]+),([^,]+),([^,]+),([^,]+)$")
+		if cr and Value(cr) and Value(cg) and Value(cb) then
+			rawset(f, "_barColor", { Value(cr), Value(cg), Value(cb), Value(ca) or 1 })
+		end
+		if Value(info.value) then rawset(f, "_value", Value(info.value)) end
+		local low, high = tostring(info.range or ""):match("^([^,]+),([^,]+)$")
+		if Value(low) and Value(high) then rawset(f, "_range", { Value(low), Value(high) }) end
+		for token in tostring(info.events or ""):gmatch("%S+") do
+			local event, units = token:match("^([^:]+):?(.*)$")
+			if data.HasEvent(event) ~= false then
+				if units ~= "" then
+					local list = {}
+					for unit in units:gmatch("[^,]+") do list[#list + 1] = unit end
+					M.RegisterUnitEvent(f, event, unpack(list))
+				else
+					M.RegisterEvent(f, event)
+				end
+			end
+		end
+		made[path] = f
+		self.gameFrames[path] = f
+		return f
+	end
+	local paths = {}
+	for path in pairs(map) do paths[#paths + 1] = path end
+	table.sort(paths)
+	for _, path in ipairs(paths) do Make(path) end
+	-- The shortcut fields ("healthbar=<path>|portrait=<path>"): set on the
+	-- stand-in as the game set them, so Cinematic finds the parts as it does
+	-- in the game (Style/UnitStyle.lua Parts). One the stand-in already has
+	-- (a parent key) is left.
+	for _, path in ipairs(paths) do
+		local f = made[path]
+		for pair in tostring(map[path].keys or ""):gmatch("[^|]+") do
+			local key, target = pair:match("^([^=]+)=(.+)$")
+			local value = target and made[target]
+			if f and value and rawget(f, key) == nil then rawset(f, key, value) end
+		end
+	end
+end
+
+-- The game's global functions the recorder hooks (SimCore.lua's
+-- Core.HOOKED_FUNCTIONS, read from its text: one list for both): each one the
+-- stand-in lacks made a function doing nothing, before Cinematic loads. The
+-- stand-in gives an unknown global as its stub table, and Cinematic hooks one
+-- only when it's a function (Style/UnitStyle.lua's UnitFramePortrait_Update):
+-- with none, a replayed call reached no hook.
+function Bench:MakeGameFunctions()
+	local file = io.open("Tools/sim/recorder/SimCore.lua", "r")
+	if not file then return end
+	local text = file:read("*a")
+	file:close()
+	local list = text:match("Core%.HOOKED_FUNCTIONS = (%b{})") or ""
+	self.gameFunctions = {}
+	for name in list:gmatch('"([%w_]+)"') do
+		if type(rawget(_G, name)) ~= "function" then
+			rawset(_G, name, function() end)
+			self.gameFunctions[#self.gameFunctions + 1] = name
+		end
+	end
+end
+
+-- A game frame by its path: the stand-in, or (one the map doesn't have: the
+-- mouse over something else, a call's argument) a bare frame of its own.
+function Bench:GameFrame(path)
+	local f = self.gameFrames and self.gameFrames[path]
+	if f then return f end
+	self.gameFrames = self.gameFrames or {}
+	f = CreateFrame("Frame", nil, _G.UIParent)
+	rawset(f, "_gamePath", path)
+	self.gameFrames[path] = f
+	if self.counting then Add(self.count.gameUnmapped, path) end
+	return f
+end
+
+-- One of the game's own calls from the recording: a global function, or
+-- "F:<path>:<method>" on a game frame. The game's original runs as the
+-- game's (not counted as Cinematic's calls into it), then Cinematic's hooks
+-- on it, as in the game.
+function Bench:GameCall(target, ...)
+	local obj, name
+	local path, method = target:match("^F:(.+):([%w_]+)$")
+	if path then
+		obj, name = self:GameFrame(path), method
+	else
+		obj, name = _G, target
+	end
+	if self.counting then Add(self.count.gameCalls, target) end
+	local h = self.hooks[obj] and self.hooks[obj][name]
+	local orig
+	if h then orig = h.orig else orig = obj[name] end
+	self.gameCall = true
+	if orig ~= nil then
+		if path then pcall(orig, obj, ...) else pcall(orig, ...) end
+	end
+	self.gameCall = false
+	if h then
+		for _, post in ipairs(h.posts) do
+			local ok, err
+			if path then ok, err = pcall(post, obj, ...) else ok, err = pcall(post, ...) end
+			if not ok then Add(self.count.errors, ("hook %s: %s"):format(target, tostring(err):sub(1, 140))) end
+		end
+	end
+end
+
 -- Frames in the order they were made.
 local function Sorted(set)
 	local list = {}
@@ -906,7 +1249,7 @@ local function Visible(frame)
 end
 
 local function Name(frame)
-	return rawget(frame, "_simLoop") or rawget(frame, "_name") or ("frame made at " .. tostring(rawget(frame, "_simMade")))
+	return rawget(frame, "_simLoop") or rawget(frame, "_name") or rawget(frame, "_gamePath") or ("frame made at " .. tostring(rawget(frame, "_simMade")))
 end
 
 -- Sends an event to every frame registered for it (unit filters kept), then
@@ -979,7 +1322,15 @@ function Bench:Apply(entry)
 		if unit == "player" then
 			self.state.player[field] = value
 		elseif unit == "cursor" then
-			self.state.cursor = value
+			if field == "focus" then
+				self.state.focus = value
+			else
+				self.state.cursor = value
+			end
+		elseif unit:find("^frame:") then
+			-- (A game frame shown or hidden by the game's code: its Show or
+			-- Hide, Cinematic's hooks on them run.)
+			if field == "shown" then self:GameCall("F:" .. unit:sub(7) .. ":" .. (value and "Show" or "Hide")) end
 		else
 			local u = self.state.units[unit] or {}
 			self.state.units[unit] = u
@@ -1006,6 +1357,44 @@ function Bench:Apply(entry)
 				args[n] = entry[i] == "?" and SECRET or entry[i]
 			end
 			self:Fire(event, unpack(args, 1, n))
+			if event:find("^CHAT_MSG_") then self:ChatFilters(event, unpack(args, 1, n)) end
+		end
+	elseif kind == "h" or kind == "u" then
+		-- ("u": its caller not said, a secret stack: replayed as the game's,
+		-- counted apart so the report says how many might be Cinematic's.)
+		if kind == "u" and self.counting then Add(self.count.gameCallsUnsure, entry[3]) end
+		local args, n = {}, 0
+		for i = 4, table.maxn(entry) do
+			n = n + 1
+			local v = entry[i]
+			if v == "?" then
+				v = SECRET
+			elseif type(v) == "string" and v:find("^F:") then
+				v = self:GameFrame(v:sub(3))
+			end
+			args[n] = v
+		end
+		self:GameCall(entry[3], unpack(args, 1, n))
+	end
+end
+
+-- A chat event's message filters (ChatFrame_AddMessageEventFilter), run by
+-- each chat window registered for it, as the game's chat handler does; with
+-- no map of the windows' events, by the first window alone (an assumption).
+function Bench:ChatFilters(event, ...)
+	local filters = self.chatFilters and self.chatFilters[event]
+	if not filters or #filters == 0 then return end
+	local mapped = false
+	for _, f in ipairs(self.chatFrames or {}) do
+		if rawget(f, "_gamePath") then mapped = true end
+	end
+	for i, f in ipairs(self.chatFrames or {}) do
+		if (mapped and f._events[event] ~= nil) or (not mapped and i == 1) then
+			for _, fn in ipairs(filters) do
+				local ok, err = pcall(fn, f, event, ...)
+				if not ok then Add(self.count.errors, ("chat filter %s: %s"):format(event, tostring(err):sub(1, 140))) end
+				if ok and err == true then break end -- (filtered out: the rest don't see it)
+			end
 		end
 	end
 end
@@ -1064,6 +1453,9 @@ function Bench:Step(dt)
 	local ran = 0
 	for _, f in ipairs(list) do
 		local fn = self.onUpdates[f] and f._scripts.OnUpdate
+		-- (A game frame's own OnUpdate, nothing of Cinematic's on it: the
+		-- game's code, not run here.)
+		if fn == GAME_ONUPDATE then fn = nil end
 		if fn and Visible(f) then
 			ran = ran + 1
 			if self.counting then Add(count.onupdate, Name(f)) end

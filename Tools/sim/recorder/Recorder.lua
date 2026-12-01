@@ -176,8 +176,18 @@ local function Start(name, note)
 	CinematicRecorderDB.recordings = CinematicRecorderDB.recordings or {}
 	CinematicRecorderDB.recordings[name] = { header = h, lines = r.lines, frames = r.frames }
 	CinematicRecorderDB.active = name
+	-- (The game's frames Cinematic fades, by the paths the last calibration
+	-- found them at (Frames.lua, from Tools/sim/convert.py --calibration):
+	-- mapped, their shown changes and the game's calls on them written.)
+	local roots = {}
+	for _, path in ipairs(ns.SIM_FRAME_ROOTS and ns.SIM_FRAME_ROOTS[r.client] or {}) do
+		local frame = Core.FindFrame(path)
+		if frame then roots[#roots + 1] = frame end
+	end
 	r.stream = Core.StartStream(r, { every = CinematicRecorderDB.every or SNAPSHOT_EVERY, before = Before,
-		after = After, frame = Frame })
+		after = After, frame = Frame, roots = roots, calls = true })
+	CinematicRecorderDB.recordings[name].frameMap = r.frameMap -- (the same table: its events filled in at the stop)
+	h.frameRoots = ("%d of %d found"):format(#roots, #(ns.SIM_FRAME_ROOTS and ns.SIM_FRAME_ROOTS[r.client] or {}))
 	badgeShown = -1
 	Badge(name, 0)
 	badge:Show()

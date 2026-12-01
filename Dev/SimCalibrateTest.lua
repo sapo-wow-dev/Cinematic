@@ -70,17 +70,37 @@ local function Calibrate(r, key, ask)
 		toc = tostring(toc), date = date("%Y-%m-%d %H:%M:%S"), zone = tostring(GetRealZoneText() or ""),
 		subzone = tostring(GetSubZoneText() or ""), profile = tostring(ns.ActiveProfile and ns.ActiveProfile() or "?"),
 		addons = Addons(), calibration = "game", left_out = "CVAR_UPDATE, CONSOLE_MESSAGE" }
-	local target = { lines = {}, frames = {} }
+	-- (The saved table is the stream's target: its frameMap lands there too.)
+	local target = { header = header, lines = {}, frames = {} }
 	CinematicDB.simCalibration = CinematicDB.simCalibration or {}
-	CinematicDB.simCalibration[key] = { header = header, lines = target.lines, frames = target.frames }
+	CinematicDB.simCalibration[key] = target
+	-- The game's frames Cinematic fades (its entries): mapped for the bench's
+	-- stand-ins, and the game's own calls on them written (Cinematic's left
+	-- out: the bench runs those itself).
+	local roots = {}
+	for _, entry in ipairs(ns.managed or {}) do
+		if not entry.removed and type(entry.frame) == "table" and type(entry.frame.GetDebugName) == "function" then
+			roots[#roots + 1] = entry.frame
+		end
+	end
 	local cine, frames = 0, 0
+	-- (Why CineMode was off, a frame each: ShouldBeCinematic's own code,
+	-- ns.cineOffCode. The bench can't know a window you opened; this says
+	-- whether that's why the minutes differ.)
+	local offCodes = {}
 	local seconds = ns.simCalibrateSeconds or SECONDS
 	r:Prompt(ask, ("Recording and profiling: %d seconds"):format(seconds), seconds, nil, key == "city")
 	Core.readCombatLog = false
 	local stream = Core.StartStream(target, { skip = { CVAR_UPDATE = true, CONSOLE_MESSAGE = true },
+		roots = roots, calls = true,
 		frame = function()
 			frames = frames + 1
-			if ns.lastCinematic then cine = cine + 1 end
+			if ns.lastCinematic then
+				cine = cine + 1
+			else
+				local code = tostring(ns.cineOffCode or "?")
+				offCodes[code] = (offCodes[code] or 0) + 1
+			end
 		end })
 	ns.StartProfile(seconds + 30, true)
 	local stop = GetTime() + seconds
@@ -97,6 +117,10 @@ local function Calibrate(r, key, ask)
 	header.events = tostring(stream.events)
 	header.fps = ("%.1f"):format(summary.fps or 0)
 	header.cineShare = ("%.3f"):format(frames > 0 and cine / frames or 0)
+	local offList = {}
+	for code, n in pairs(offCodes) do offList[#offList + 1] = ("%s %.0f%%"):format(code, n / frames * 100) end
+	table.sort(offList)
+	header.cineOff = table.concat(offList, ", ")
 	header.gameCalls = calls -- (name -> calls a second, the profiler's)
 	-- The profiler's counts too (ns.ProfileCount: "frames pass ran: <why>"...),
 	-- a second each: why things ran, to set against the bench's.
@@ -107,10 +131,58 @@ local function Calibrate(r, key, ask)
 	end
 	header.gameCounts = counts
 	header.profileSeconds = ("%.1f"):format(summary.seconds or 0)
-	r:Log(("simcal %s|%s s|events %d|fps %s|CineMode %.0f%% of frames|profiler %d names over %s s|profile %s")
-		:format(key, header.length, stream.events, header.fps, (tonumber(header.cineShare) or 0) * 100, names,
-			header.profileSeconds, header.profile))
+	r:Log(("simcal %s|%s s|events %d|fps %s|CineMode %.0f%% of frames (off: %s)|profiler %d names over %s s|profile %s")
+		:format(key, header.length, stream.events, header.fps, (tonumber(header.cineShare) or 0) * 100,
+			header.cineOff ~= "" and header.cineOff or "never", names, header.profileSeconds, header.profile))
+	-- The game's frames and calls: how many mapped (of Cinematic's entries),
+	-- the game's calls written, and Cinematic's own left out by who called
+	-- (none left out while Cinematic faded frames: the caller check failed).
+	local mapped, withEvents, rootsMapped, missed, notSaid = 0, 0, 0, {}, 0
+	for _, info in pairs(target.frameMap or {}) do
+		mapped = mapped + 1
+		if (info.events or "") ~= "" then withEvents = withEvents + 1 end
+		if info.eventsNotSaid then notSaid = notSaid + 1 end
+	end
+	for _, frame in ipairs(roots) do
+		local path = stream.paths and stream.paths[frame]
+		if path then
+			rootsMapped = rootsMapped + 1
+		elseif #missed < 5 then
+			missed[#missed + 1] = tostring(frame.GetName and frame:GetName() or "?")
+		end
+	end
+	if #missed > 0 then r:Log("simcal frames not mapped (first 5): " .. table.concat(missed, ", ")) end
+	local own, ownList = 0, {}
+	for name, n in pairs(stream.own) do
+		own = own + n
+		ownList[#ownList + 1] = name .. " " .. n
+	end
+	table.sort(ownList)
+	local unsure, unsureList = 0, {}
+	for name, n in pairs(stream.unsure or {}) do
+		unsure = unsure + n
+		unsureList[#unsureList + 1] = name .. " " .. n
+	end
+	table.sort(unsureList)
+	header.calls = tostring(stream.calls)
+	header.ownCalls = table.concat(ownList, ", ")
+	-- (Calls whose caller the game wouldn't say: written marked, "u", and
+	-- replayed by the bench as the game's.)
+	header.unsureCalls = table.concat(unsureList, ", ")
+	header.unsureMarked = "true" -- (older recordings left them out)
+	r:Log(("simcal %s caller not said (written marked)|%d: %s"):format(key, unsure, header.unsureCalls))
+	r:Log(("simcal %s frames|%d entries|%d mapped|%d with events|%d with events not said (secret)|%d game calls "
+		.. "written|%d own left out: %s"):format(key, #roots, mapped, withEvents, notSaid, stream.calls, own,
+			header.ownCalls))
 	r:Verdict(stream.events > 0 and names > 0, ("%s: %d events recorded, %d profiled names"):format(key, stream.events, names))
+	r:Verdict(#roots > 0 and rootsMapped == #roots, ("%s: %d of Cinematic's %d frames mapped (%d with their parents "
+		.. "and bars)"):format(key, rootsMapped, #roots, mapped))
+	-- (With CineMode up, Cinematic sets its faded frames' alpha every pass:
+	-- none told apart then means the caller check failed and its own calls
+	-- went in as the game's.)
+	local cineUp = (tonumber(header.cineShare) or 0) > 0
+	r:Verdict(own > 0 or not cineUp, ("%s: Cinematic's own calls told apart (%d; the game's written: %d)%s")
+		:format(key, own, stream.calls, cineUp and "" or ", CineMode never up"))
 end
 
 ns.TestKit.Define({

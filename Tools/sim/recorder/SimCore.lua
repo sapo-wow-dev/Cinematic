@@ -298,7 +298,29 @@ local cursorWas = {}
 function Core.LookCursor()
 	if not GetCursorPosition then return 0 end
 	local x, y = GetCursorPosition()
-	return Change(cursorWas, "cursor", "xy", ("%d,%d"):format(tonumber(x) or 0, tonumber(y) or 0))
+	local bytes = Change(cursorWas, "cursor", "xy", ("%d,%d"):format(tonumber(x) or 0, tonumber(y) or 0))
+	-- What the mouse is over: "none", "world" (WorldFrame) or a frame's path
+	-- ("?" one with none): the bench's mouse focus.
+	local focus
+	if GetMouseFoci then
+		local ok, foci = pcall(GetMouseFoci)
+		focus = ok and type(foci) == "table" and foci[1] or nil
+	elseif GetMouseFocus then
+		focus = GetMouseFocus()
+	end
+	local text
+	if focus == nil then
+		text = "none"
+	elseif Secret(focus) then
+		text = "?"
+	elseif focus == WorldFrame then
+		text = "world"
+	else
+		-- (Core's, set further down this file.)
+		local s = Core.Streaming and Core.Streaming()
+		text = (s and s.paths and s.paths[focus]) or Core.FramePath(focus) or "?"
+	end
+	return bytes + Change(cursorWas, "cursor", "focus", text)
 end
 -- Gives the bytes this look adds, the plates looked at (by token), the
 -- game's own plate count (C_NamePlate.GetNamePlates) and the highest
@@ -341,6 +363,215 @@ function Core.ForgetSnapshots()
 	wipe(seen)
 	wipe(cursorWas)
 end
+
+-- The game's frames ------------------------------------------------------------
+-- What the replay bench stands in for the game's own UI (Tools/sim-plan.md
+-- part 6): the frames Cinematic fades (and their parents, and the status
+-- bars inside them), mapped once at a stream's start, and the game's own
+-- calls on them, and on the global functions Cinematic hooks, written as the
+-- stream goes. A frame's path is its GetDebugName(true) (parent keys:
+-- "PlayerFrame.healthbar"); an unnamed one's carries its address, unique for
+-- the session.
+local function FramePath(frame)
+	if type(frame) ~= "table" or Secret(frame) or type(frame.GetDebugName) ~= "function" then return nil end
+	local ok, path = pcall(frame.GetDebugName, frame, true)
+	if ok and Plain(path) and path ~= "" then return path end
+end
+Core.FramePath = FramePath
+
+-- A path back to its frame: the global, then each parent key ("PlayerFrame.
+-- healthbar"). nil when a step isn't there (an unnamed frame's address).
+function Core.FindFrame(path)
+	local frame
+	for key in tostring(path):gmatch("[^.]+") do
+		if frame == nil then
+			frame = rawget(_G, key)
+		elseif type(frame) == "table" then
+			frame = rawget(frame, key)
+		end
+		if type(frame) ~= "table" then return nil end
+	end
+	return frame
+end
+
+-- Who called the hooked method or function: true when it's Cinematic's own
+-- code (the dev copy's or the release's, not the recorder), which the bench
+-- runs itself on the replay. Only the direct caller counts: the game's code
+-- that Cinematic started (a fade it asked for) is the game's, the bench
+-- doesn't run it. nil when the game won't say: debugstack() comes back
+-- secret inside the game's secret work (engine rule
+-- forever.debugstack.secret-in-hook; known error debugstack-secret,
+-- simcalibrate step 2, 2026-12-01), and a secret string can't be read.
+local function OwnCall()
+	if not debugstack then return false end
+	local stack = debugstack(3, 6, 0)
+	if Secret(stack) then return nil end
+	if type(stack) ~= "string" then return false end
+	for line in stack:gmatch("[^\n]+") do
+		if not line:find("SimCore%.lua") and not line:find("^%[C%]") and not line:find("%[C%]:") then
+			local own = line:find("AddOns[/\\]Cinematic[/\\]") or line:find("AddOns[/\\]CinematicDev[/\\]")
+			return own ~= nil
+		end
+	end
+	return false
+end
+Core.OwnCall = OwnCall
+
+local function Number(value)
+	if Secret(value) then return "?" end
+	value = tonumber(value)
+	return value and ("%.1f"):format(value) or "x"
+end
+
+-- The map: each frame's kind, name, parent (its path), shown, alpha, rect
+-- ("left,bottom,width,height", the frame's own units), effective scale, and
+-- whether it has an OnUpdate. paths[frame] = path. Roots and their parents up
+-- to UIParent; under a root, its status bars (depth 4).
+local MAP_DEPTH = 4
+function Core.MapFrames(roots)
+	local map, paths = {}, {}
+	local function Add(frame)
+		if type(frame) ~= "table" or paths[frame] then return paths[frame] end
+		local path = FramePath(frame)
+		if not path then return nil end
+		paths[frame] = path
+		local info = { path = path }
+		map[path] = info
+		local function Get(method, ...)
+			local fn = frame[method]
+			if type(fn) ~= "function" then return nil end
+			local ok, a, b, c, d = pcall(fn, frame, ...)
+			if ok then return a, b, c, d end
+		end
+		info.kind = Text(Get("GetObjectType"))
+		local name = Get("GetName")
+		info.name = Plain(name) and name or nil
+		info.shown = Text(Get("IsShown"))
+		info.alpha = Number(Get("GetAlpha"))
+		info.scale = Number(Get("GetEffectiveScale"))
+		local l, b, w, h = Get("GetRect")
+		info.rect = ("%s,%s,%s,%s"):format(Number(l), Number(b), Number(w), Number(h))
+		info.onUpdate = Get("GetScript", "OnUpdate") ~= nil and "true" or "false"
+		info.onEvent = Get("GetScript", "OnEvent") ~= nil and "true" or "false"
+		info.mouse = Text(Get("IsMouseEnabled"))
+		-- (A status bar's color, value and range as it starts: the bench's
+		-- stand-in starts from them. "?" a secret one.)
+		if info.kind == "StatusBar" then
+			local function Fine(v) -- (colors to 3 places: 0.55 isn't 0.6)
+				if Secret(v) then return "?" end
+				v = tonumber(v)
+				return v and ("%.3f"):format(v) or "x"
+			end
+			local r, g, b, a = Get("GetStatusBarColor")
+			info.color = ("%s,%s,%s,%s"):format(Fine(r), Fine(g), Fine(b), Fine(a))
+			info.value = Number(Get("GetValue"))
+			local low, high = Get("GetMinMaxValues")
+			info.range = ("%s,%s"):format(Number(low), Number(high))
+		end
+		local parent = Get("GetParent")
+		if parent and parent ~= UIParent and parent ~= WorldFrame then info.parent = Add(parent) end
+		return path
+	end
+	local function Bars(frame, depth)
+		if depth > MAP_DEPTH or type(frame.GetChildren) ~= "function" then return end
+		local ok, kids = pcall(function() return { frame:GetChildren() } end)
+		if not ok then return end
+		for _, kid in ipairs(kids) do
+			local okKind, kind = pcall(kid.GetObjectType, kid)
+			if okKind and kind == "StatusBar" then Add(kid) end
+			Bars(kid, depth + 1)
+		end
+	end
+	-- A frame's shortcut fields: its own keys whose value is another of the
+	-- game's objects (PlayerFrame.healthbar, .manabar, .name, .portrait: the
+	-- game sets them, and Cinematic finds a frame's parts by them,
+	-- Style/UnitStyle.lua Parts). Each target mapped too (textures and texts
+	-- as well), and written "key=path|key=path"; a frame found by one has its
+	-- own read in turn (TargetFrame.totFrame's bars), to SHORTCUT_DEPTH.
+	local SHORTCUT_DEPTH, SHORTCUT_MAX = 2, 60
+	-- (Not a field pointing up, at its parent or the screen's frames: those
+	-- aren't its parts, and UIParent mapped made the bench parent it to itself.)
+	local function Shortcuts(frame, depth)
+		local path = paths[frame]
+		if not path or depth > SHORTCUT_DEPTH or map[path].keys then return end
+		local list, found = {}, {}
+		local okParent, parent = pcall(frame.GetParent, frame)
+		if not okParent then parent = nil end
+		local ok = pcall(function()
+			for key, value in pairs(frame) do
+				if #list >= SHORTCUT_MAX then break end
+				if type(key) == "string" and not Secret(key) and key:find("^[%a][%w_]*$") and type(value) == "table"
+					and not Secret(value) and value ~= frame and value ~= parent and value ~= UIParent
+					and value ~= WorldFrame and type(value.GetObjectType) == "function"
+					and type(value.GetDebugName) == "function" then
+					local target = Add(value)
+					if target then
+						list[#list + 1] = key .. "=" .. target
+						found[#found + 1] = value
+					end
+				end
+			end
+		end)
+		if not ok then return end
+		table.sort(list)
+		map[path].keys = table.concat(list, "|")
+		for _, value in ipairs(found) do
+			local okKind, kind = pcall(value.GetObjectType, value)
+			if okKind and kind ~= "Texture" and kind ~= "FontString" then Shortcuts(value, depth + 1) end
+		end
+	end
+	for _, frame in ipairs(roots) do
+		local path = Add(frame)
+		if path then
+			map[path].root = "true"
+			Bars(frame, 1)
+			Shortcuts(frame, 1)
+		end
+	end
+	return map, paths
+end
+
+-- Which of the stream's events each mapped frame is registered for (with its
+-- units: "UNIT_HEALTH:player,vehicle"): the bench sends it those, so a hook
+-- on its OnEvent runs as often as the game's did. Read at the stream's end,
+-- for the events it saw. The game can answer secret (seen 2026-12-01 at a
+-- questing minute's end, Forever: "a secret boolean value"): not readable,
+-- so those are counted in the frame's eventsNotSaid instead.
+function Core.MapEvents(map, paths, events)
+	for frame, path in pairs(paths) do
+		local list, notSaid = {}, 0
+		if type(frame.IsEventRegistered) == "function" then
+			for event in pairs(events) do
+				local ok, on, a, b = pcall(frame.IsEventRegistered, frame, event)
+				if ok and Secret(on) then
+					notSaid = notSaid + 1
+				elseif ok and on then
+					local units = {}
+					if Plain(a) then units[#units + 1] = a end
+					if Plain(b) then units[#units + 1] = b end
+					list[#list + 1] = #units > 0 and (event .. ":" .. table.concat(units, ",")) or event
+				end
+			end
+		end
+		table.sort(list)
+		map[path].events = table.concat(list, " ")
+		if notSaid > 0 then map[path].eventsNotSaid = tostring(notSaid) end
+	end
+end
+
+-- The global functions Cinematic hooks that the game's code calls (the
+-- replay calls each, so Cinematic's hook runs). Not SetCVar or ConsoleExec:
+-- the bench writes settings itself. Not ReloadUI or the test helpers.
+Core.HOOKED_FUNCTIONS = { "TakeTaxiNode", "SetItemRef", "JumpOrAscendStart", "UpdateUIPanelPositions",
+	"UpdateContainerFrameAnchors", "UnitFramePortrait_Update", "ToggleSheath", "ToggleAutoRun",
+	"TargetFrame_UpdateAuras", "StaticPopup_Show", "StartDuel", "SortBags", "SitStandOrDescendStart", "SendWho",
+	"PlaySound", "MerchantFrame_Update", "LootFrame_Show", "InspectUnit", "FadingFrame_Show", "FCF_StopAlertFlash",
+	"FCF_StartAlertFlash", "FCF_OpenTemporaryWindow", "DoEmote", "DisplayInterfaceActionBlockedMessage",
+	"ConfirmSummon", "CompactUnitFrame_UpdateCenterStatusIcon", "AcceptDuel" }
+-- The methods on a mapped frame whose calls are written (status bars' values
+-- and colors: Cinematic's unit frame hooks; alpha: its fades put back).
+Core.HOOKED_METHODS = { "SetAlpha" }
+Core.HOOKED_BAR_METHODS = { "SetValue", "SetMinMaxValues", "SetStatusBarColor" }
 
 -- Recording a stream ---------------------------------------------------------------
 -- The game's events and what changed, into target.lines, each frame's length
@@ -404,7 +635,93 @@ local function StreamEvent(event, info, ...)
 		AddLine(table.concat(c, "\t"))
 	end
 	s.events = s.events + 1
+	s.seen[event] = true
 	if s.opts.after then s.opts.after(s) end
+end
+
+-- The game's calls: "<t> h <target> <arg>...", target a global function's
+-- name or "F:<path>:<method>" on a mapped frame; a frame argument as
+-- "F:<path>". Cinematic's own calls left out (Core.OwnCall), counted in
+-- stream.own. Calls whose caller the game wouldn't say (a secret stack) are
+-- written as "<t> u <target> <arg>..." and counted in stream.unsure: the
+-- bench replays them as the game's and its report says how many (the user,
+-- 2026-12-01: replay them, marked). Returns "own", "unsure" or nil (the game's).
+local function Caller(s, target)
+	local own = OwnCall()
+	if own == nil then
+		s.unsure[target] = (s.unsure[target] or 0) + 1
+		return "unsure"
+	end
+	if own then
+		s.own[target] = (s.own[target] or 0) + 1
+		return "own"
+	end
+end
+local function FrameArg(s, value)
+	if type(value) ~= "table" or Secret(value) then return nil end
+	local path = s.paths and s.paths[value] or FramePath(value)
+	return path and ("F:" .. path) or nil
+end
+local function WriteCall(target, ...)
+	local s = stream
+	if not s or not s.opts.calls then return end
+	local who = Caller(s, target)
+	if who == "own" then return end
+	local parts = { Now(), who == "unsure" and "u" or "h", target }
+	for i = 1, select("#", ...) do
+		local value = select(i, ...)
+		parts[#parts + 1] = FrameArg(s, value) or Encode(value)
+	end
+	AddLine(table.concat(parts, "\t"))
+	s.calls = s.calls + 1
+end
+Core.WriteCall = WriteCall
+
+-- Hooks are for good (hooksecurefunc can't be undone): each set once a
+-- session, doing nothing outside a stream.
+local hookedFunctions = {}
+local hookedObjects = setmetatable({}, { __mode = "k" })
+local function HookFunctions()
+	for _, name in ipairs(Core.HOOKED_FUNCTIONS) do
+		if not hookedFunctions[name] and type(_G[name]) == "function" then
+			hookedFunctions[name] = true
+			hooksecurefunc(name, function(...) WriteCall(name, ...) end)
+		end
+	end
+end
+-- A mapped frame shown or hidden by the game: "s frame:<path> shown <bool>".
+local function ShownCheck(frame)
+	local s = stream
+	local path = s and s.paths and s.paths[frame]
+	if not path then return end
+	local ok, shown = pcall(frame.IsShown, frame)
+	if not ok or Secret(shown) then return end
+	local text = shown and "true" or "false"
+	if s.shown[path] == text then return end
+	s.shown[path] = text
+	-- (Caller not said: written still, counted. Show and Hide twice are the
+	-- same as once, so a replay of Cinematic's own is harmless here.)
+	if Caller(s, "shown") == "own" then return end
+	AddLine(table.concat({ Now(), "s", "frame:" .. path, "shown", text }, "\t"))
+end
+local function HookFrame(frame, kind)
+	if hookedObjects[frame] then return end
+	hookedObjects[frame] = true
+	local function Hook(method, fn)
+		if type(frame[method]) == "function" then pcall(hooksecurefunc, frame, method, fn) end
+	end
+	for _, method in ipairs({ "Show", "Hide", "SetShown" }) do Hook(method, ShownCheck) end
+	local methods = { Core.HOOKED_METHODS }
+	if kind == "StatusBar" then methods[2] = Core.HOOKED_BAR_METHODS end
+	for _, list in ipairs(methods) do
+		for _, method in ipairs(list) do
+			Hook(method, function(self, ...)
+				local s = stream
+				local path = s and s.paths and s.paths[self]
+				if path then WriteCall("F:" .. path .. ":" .. method, ...) end
+			end)
+		end
+	end
 end
 
 local function StreamChange(unit, field, text)
@@ -429,13 +746,27 @@ end)
 -- caller: a saved table, so a /reload keeps what's there). opts: every
 -- (snapshot seconds, 0.2), skip ({ [event] = true } left out), before(event,
 -- ...) (false: left out), after(stream) (each event written), frame(stream,
--- seconds) (each frame). Gives the stream ({ events, bytes, started }).
+-- seconds) (each frame), roots (the game's frames to map: target.frameMap,
+-- their shown changes and calls written), calls (write the game's calls:
+-- Core.HOOKED_FUNCTIONS and the mapped frames'). Gives the stream ({ events,
+-- bytes, started, calls, own }).
 function Core.StartStream(target, opts)
 	Core.StopStream()
-	stream = { target = target, opts = opts or {}, started = GetTime(), since = 0, events = 0, bytes = 0 }
+	stream = { target = target, opts = opts or {}, started = GetTime(), since = 0, events = 0, bytes = 0,
+		seen = {}, calls = 0, own = {}, unsure = {}, shown = {} }
 	Core.ForgetSnapshots()
 	Core.Listen("all")
 	Core.onEvent, Core.onChange = StreamEvent, StreamChange
+	if stream.opts.roots then
+		local map, paths = Core.MapFrames(stream.opts.roots)
+		stream.map, stream.paths = map, paths
+		target.frameMap = map
+		for frame, path in pairs(paths) do
+			stream.shown[path] = map[path].shown
+			HookFrame(frame, map[path].kind)
+		end
+	end
+	if stream.opts.calls then HookFunctions() end
 	Core.Snapshot()
 	Core.LookCursor()
 	return stream
@@ -452,6 +783,7 @@ function Core.StopStream()
 	stream = nil
 	Core.onEvent, Core.onChange = nil, nil
 	Core.Stop()
+	if s.map then Core.MapEvents(s.map, s.paths, s.seen) end
 	s.length = GetTime() - s.started
 	return s
 end

@@ -258,6 +258,103 @@ for _, client in ipairs({ "forever", "retail" }) do
 	end
 end
 
+-- The game's own frames and calls (Tools/sim-plan.md part 6): stand-ins from
+-- a frame map, hooks for real, the game's calls replayed as the game's.
+print("== the game's frames")
+do
+	local bench = Bench.New({ client = "forever", fps = 10, frameMap = {
+		PlayerFrame = { kind = "Button", name = "PlayerFrame", shown = "true", alpha = "1.0", scale = "0.8",
+			rect = "100.0,500.0,200.0,80.0", mouse = "true", onUpdate = "true", events = "UNIT_HEALTH:player",
+			keys = "healthbar=PlayerFrame.healthbar|manabar=PlayerFrame.Content.ManaBar|portrait=PlayerFrame.Content.Portrait" },
+		["PlayerFrame.healthbar"] = { kind = "StatusBar", parent = "PlayerFrame", shown = "true", rect = "150.0,520.0,100.0,10.0" },
+		["PlayerFrame.Content"] = { kind = "Frame", parent = "PlayerFrame", shown = "true" },
+		["PlayerFrame.Content.ManaBar"] = { kind = "StatusBar", parent = "PlayerFrame.Content", shown = "true",
+			color = "0.000,0.000,1.000,1.000", value = "?", range = "0.0,100.0" },
+		["PlayerFrame.Content.Portrait"] = { kind = "Texture", parent = "PlayerFrame.Content", shown = "true" },
+		TargetFrame = { kind = "Button", name = "TargetFrame", shown = "false", rect = "400.0,500.0,200.0,80.0" },
+		-- (The screen's own frame in a map: kept, never its own parent.)
+		UIParent = { kind = "Frame", name = "UIParent", shown = "true" },
+	} })
+	Check("a bar's color, value and range from the map (a secret value as one), kept as set",
+		(function()
+			local bar = rawget(_G, "PlayerFrame").manabar
+			local r, g, b = bar:GetStatusBarColor()
+			local low, high = bar:GetMinMaxValues()
+			local first = r == 0 and g == 0 and b == 1 and low == 0 and high == 100 and bar:GetValue() == Bench.SECRET
+			bar:SetStatusBarColor(0.2, 0.3, 0.4)
+			local r2 = bar:GetStatusBarColor()
+			return first and r2 == 0.2
+		end)())
+	Check("UIParent in the map: not its own parent", UIParent:GetParent() ~= UIParent)
+	Check("the game's hooked globals are functions before Cinematic loads (its portrait hook set)",
+		-- (Made by the first bench in this run: globals stay for the later ones.)
+		type(rawget(_G, "UnitFramePortrait_Update")) == "function" and bench.gameFunctions ~= nil
+		and bench.hooks[_G] ~= nil and bench.hooks[_G].UnitFramePortrait_Update ~= nil
+		and #bench.hooks[_G].UnitFramePortrait_Update.posts >= 1, #(bench.gameFunctions or {}))
+	local player = rawget(_G, "PlayerFrame")
+	Check("a named game frame is a global, a parent key on its parent", type(player) == "table"
+		and player.healthbar ~= nil and player.healthbar:GetParent() == player and player:GetObjectType() == "Button")
+	Check("its shortcut fields set as the game's: a deeper bar, a portrait texture (a region of its parent)",
+		player.manabar == player.Content.ManaBar and player.manabar:GetObjectType() == "StatusBar"
+		and player.portrait ~= nil and player.portrait:GetObjectType() == "Texture"
+		and player.portrait:GetParent() == player.Content, player.portrait and player.portrait:GetObjectType())
+	Check("its place, scale, shown state from the map", player:GetLeft() == 100 and player:GetTop() == 580
+		and player:GetEffectiveScale() == 0.8 and TargetFrame:IsShown() == false and player:IsMouseEnabled() == true)
+	-- (The cursor in screen units: 160,440 is 200,550 in the frame's at scale 0.8.)
+	bench.state.cursor = { 160, 440 }
+	Check("the mouse over it by its rect and scale", player:IsMouseOver() == true and TargetFrame:IsMouseOver() == false)
+	Check("an offset widens its rect", player:IsMouseOver(0, 0, 0, 0) == true and (function()
+		bench.state.cursor = { 70, 440 } -- (87.5 in the frame's units: left of 100)
+		return player:IsMouseOver() == false and player:IsMouseOver(0, 0, -20, 0) == true
+	end)())
+	-- Hooks run after the call, on the game's call too; the game's original
+	-- isn't counted as a call of Cinematic's.
+	local got = {}
+	hooksecurefunc(player.healthbar, "SetValue", function(_, v) got[#got + 1] = "bar " .. tostring(v) end)
+	hooksecurefunc("UnitFramePortrait_Update", function(f) got[#got + 1] = "portrait " .. tostring(f == TargetFrame) end)
+	hooksecurefunc(TargetFrame, "Show", function() got[#got + 1] = "shown" end)
+	bench.counting = true
+	local callsBefore = bench.count.calls.SetAlpha or 0
+	bench:Apply({ 0, "h", "F:PlayerFrame.healthbar:SetValue", 42 })
+	bench:Apply({ 0, "h", "UnitFramePortrait_Update", "F:TargetFrame" })
+	bench:Apply({ 0, "s", "frame:TargetFrame", "shown", true })
+	bench:Apply({ 0, "h", "F:PlayerFrame:SetAlpha", 0.4 })
+	Check("the game's calls run Cinematic's hooks, with frame arguments as the stand-ins",
+		table.concat(got, ",") == "bar 42,portrait true,shown", table.concat(got, ","))
+	Check("the game's calls change the stand-ins (shown, value, alpha)", TargetFrame:IsShown() and
+		player.healthbar:GetValue() == 42 and player:GetAlpha() == 0.4)
+	Check("the game's own calls aren't counted as Cinematic's", (bench.count.calls.SetAlpha or 0) == callsBefore
+		and bench.count.gameCalls["F:PlayerFrame:SetAlpha"] == 1)
+	-- A call whose caller wasn't said ("u"): replayed as the game's, counted apart.
+	bench:Apply({ 0, "u", "F:PlayerFrame.healthbar:SetValue", 17 })
+	Check("a caller-not-said call replayed as the game's (hooks run), counted apart",
+		got[#got] == "bar 17" and player.healthbar:GetValue() == 17
+		and bench.count.gameCallsUnsure["F:PlayerFrame.healthbar:SetValue"] == 1, got[#got])
+	-- What the mouse is over: none, the world, a game frame.
+	bench:Apply({ 0, "s", "cursor", "focus", "PlayerFrame" })
+	local focus = GetMouseFoci()[1]
+	bench:Apply({ 0, "s", "cursor", "focus", "world" })
+	local world = GetMouseFocus()
+	bench:Apply({ 0, "s", "cursor", "focus", "none" })
+	Check("the mouse focus: a game frame, the world, nothing", focus == player and world == WorldFrame
+		and GetMouseFocus() == nil)
+	-- Its registered events reach a hook on its OnEvent; its OnUpdate runs
+	-- only what Cinematic hooked onto it.
+	local events, updates = 0, 0
+	player:HookScript("OnEvent", function() events = events + 1 end)
+	bench:Fire("UNIT_HEALTH", "player")
+	bench:Fire("UNIT_HEALTH", "target")
+	player:HookScript("OnUpdate", function() updates = updates + 1 end)
+	bench:Step(0.1)
+	Check("its events (unit filter kept) and OnUpdate reach Cinematic's hooks", events == 1 and updates == 1,
+		events .. " events, " .. updates .. " updates")
+	-- Chat filters: run by each window registered for the event.
+	local filtered = 0
+	ChatFrame_AddMessageEventFilter("CHAT_MSG_SAY", function() filtered = filtered + 1 end)
+	bench:Apply({ 0, "e", "CHAT_MSG_SAY", "hi", "Player1" })
+	Check("a chat filter runs for the event (no map of the windows: the first window)", filtered == 1, filtered)
+end
+
 -- The same input, the same report.
 print("== determinism")
 local a = Play("forever", "Cinema", Synthetic.city({ length = 6 })):Report()

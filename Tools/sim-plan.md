@@ -196,8 +196,9 @@ Forever first. Retail next, for secret values and its newer events.
 
 - Real milliseconds: the stand-in isn't the game. Time comes from the
   in-game profiler; the bench counts work.
-- The game's own side: Blizzard's frames reacting, the plate system,
-  drawing. Calls into the game are counted, not run.
+- The game's own side: Blizzard's code doesn't run, the plate system,
+  drawing. Calls into the game are counted, not run. What the game's code
+  did to its frames is replayed from the recording (step 6b), not worked out.
 - Taint and protected frames: nothing is protected on the stand-in.
 
 ## Steps
@@ -277,6 +278,39 @@ Forever first. Retail next, for secret values and its newer events.
    each name's runs a second against the game's: within 10% ok, else OFF,
    written to `Tools/sim/calibration/<scenario>.txt`. Offline proof:
    `Tools/offline/simcalibrate.lua`.
+   First results (2026-12-01): city 40 of 66 names ok, quest 57 of 110. The
+   gap was the game's own UI: the bench had none of the game's frames (every
+   one Cinematic looked up was the stand-in's one shared stub) and no
+   working `hooksecurefunc`, so its fades, hovers and hooks never ran.
+6b. **The game's frames and calls** (built 2026-12-01, the user's "A then B"):
+   - Recorded: at a stream's start the frames Cinematic fades (the
+     calibration: its entries; `/simrec`: the paths in
+     `Tools/sim/recorder/Frames.lua`, from the last calibration), their
+     parents and the status bars in them, are mapped (`Core.MapFrames`: path
+     by `GetDebugName(true)`, kind, name, parent, shown, alpha, rect, scale,
+     mouse, OnUpdate; at the end, the stream's events each is registered for).
+     As it goes: their shown changes (`s frame:<path> shown`), the game's
+     calls on them (`SetAlpha`; a bar's `SetValue`, `SetMinMaxValues`,
+     `SetStatusBarColor`) and on the global functions Cinematic hooks
+     (`h <target> <args>`, a frame argument as `F:<path>`), and what the mouse
+     is over (`s cursor focus`). Cinematic's own calls are left out by who
+     called (`Core.OwnCall`: the stack's first caller in its folder), counted
+     in the header (`ownCalls`): the bench runs those itself.
+   - Converted: `frameMap` carried into the scenario; `--calibration` also
+     writes `Tools/sim/blizzard/<client>.lua` (the bench's stand-ins for a
+     scenario with no map) and the recorder's `Frames.lua`.
+   - Bench: stand-ins from the map before Cinematic loads (globals and parent
+     keys, place, scale, alpha, shown, events, an OnUpdate where the game had
+     one); `hooksecurefunc` for real; a frame's alpha kept and its rect used
+     for `IsMouseOver`; `GetMouseFocus`/`GetMouseFoci` from the recording;
+     the game's calls replayed (`Bench:GameCall`: the original as the
+     game's, not counted as Cinematic's, then its hooks); chat filters run
+     per window registered for the event. They run none of the game's own
+     code, only what the recording says it did.
+   - Proofs: `Tools/offline/simbench.lua` ("the game's frames") and
+     `Tools/offline/simcalibrate.lua` (mapped, written, Cinematic's own told
+     apart, converted, stood in for and replayed). Not covered: frames made
+     after the map (a raid joined mid-minute) and nameplates' parts.
 7. **Use:** the measured map of the whole addon (every job, its engine now,
    its trigger, its cost) and the shared-state table (who writes and reads
    `ns.lastCinematic`, `ns.framesWake`, `ns.scene`...) for the engine
