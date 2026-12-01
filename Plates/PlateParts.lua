@@ -946,7 +946,109 @@ local function DrawName(text, name, unit)
 		if fill then
 			fill.lit:SetScale(scale)
 		end
+	elseif FAR_USED then
+		ns.plateNameCounter.Apply(text)
 	end
+end
+
+-- Your target's name one size, targeted or not (the user, 2026-12-01: a
+-- vendor's name grew as it was clicked). The game grows your target's plate
+-- (nameplateSelectedScale, 1.2 by default, eased over a few frames, then
+-- back: Tools/tests/name-scale.md runs 13-15) and our name and title on it
+-- with it, a size change on a click. A name on a plate at the UI's scale or
+-- over it ignores its plate's scale (SetIgnoreParentScale), at the UI's own:
+-- the plate grows under it and it draws as every other name does, no frame
+-- behind the game's ease. (Undoing the growth by a scale read each frame was
+-- tried first, 2026-12-01 namesize run q67eb: a frame behind, 1.5% off, a
+-- letter a pixel taller for a moment.) A plate the game makes smaller (its own
+-- distance step) keeps that, the name following it. Forever only: retail's
+-- undo is Fixed size, above. A watch sets it every frame for a moment after
+-- each change of target (Watch), for a plate coming up from smaller. Not in
+-- fights (a plate may be locked then): set once one ends.
+-- ns.plateNameNoCounter: the old way (tests). (On ns: this file's main chunk
+-- is near Lua's 200 locals.)
+-- (What an ignoring text draws at isn't its own scale alone: 0.96 and 0.66 of
+-- it on two plates, namesize run q59b5, while not following the plate's
+-- growth at all. So it's measured: its scale set to 1, read, and set to give
+-- the UI's.)
+ns.plateNameCounter = { STILL = 1, frame = CreateFrame("Frame") }
+-- Whether our text should ignore its plate's scale now.
+function ns.plateNameCounter.Wanted(text)
+	if ns.plateNameNoCounter then return false end
+	local parent = text:GetParent()
+	local okPlate, plateScale = pcall(parent.GetEffectiveScale, parent)
+	local ui = UIParent:GetEffectiveScale()
+	return okPlate and Known(plateScale) and Known(ui) and ui > 0 and plateScale >= ui * 0.999 or false
+end
+-- Sets it on the text, its health fill's copy and its title line. True when
+-- it changed.
+function ns.plateNameCounter.Apply(text)
+	if not (text.SetScale and text.SetIgnoreParentScale) then return false end
+	local counter = ns.plateNameCounter
+	local ignore = counter.Wanted(text)
+	local ui = UIParent:GetEffectiveScale()
+	if ignore then
+		-- (Already drawn at the UI's scale: nothing to do.)
+		local okNow, now = pcall(text.GetEffectiveScale, text)
+		if text.counterIgnore and okNow and Known(now) and Known(ui) and math.abs(now / ui - 1) < 0.0005 then return false end
+	elseif not text.counterIgnore then
+		return false
+	end
+	if InCombatLockdown() then
+		counter.owed = true
+		return false
+	end
+	text.counterIgnore = ignore
+	local fill = Fill.texts[text]
+	-- (The title line takes the name's as it's drawn too: PlateGuild's Dress.)
+	local line = text.plate and ns.PlateLine2Text and ns.PlateLine2Text(text.plate)
+	for _, region in pairs({ text, fill and fill.lit or false, line or false }) do
+		if region and region.SetIgnoreParentScale then
+			region:SetIgnoreParentScale(ignore)
+			region:SetScale(1)
+			if ignore then
+				local okUnit, unit = pcall(region.GetEffectiveScale, region)
+				if okUnit and Known(unit) and Known(ui) and unit > 0 then region:SetScale(ui / unit) end
+			end
+		end
+	end
+	return true
+end
+-- Every frame till the plates' scales have held STILL seconds.
+function ns.plateNameCounter.Watch()
+	local counter = ns.plateNameCounter
+	counter.movedAt = GetTime()
+	counter.frame:Show()
+end
+ns.plateNameCounter.frame:Hide()
+ns.SetOnUpdate(ns.plateNameCounter.frame, ns.Profiled("Plate names target scale", function(self)
+	local counter, now = ns.plateNameCounter, GetTime()
+	for _, text in pairs(texts) do
+		if (text:IsShown() or text.counterIgnore) and counter.Apply(text) then
+			counter.movedAt = now
+		end
+	end
+	if now - (counter.movedAt or 0) >= counter.STILL then self:Hide() end
+end))
+-- (The setting itself changed, from the game's options or another addon:
+-- the target's plate eases to it the same way.)
+-- (And a fight over with a change owed: set now. The UI's scale changed: the
+-- names' own scale with it.)
+if FAR_USED then
+	ns.plateNameCounter.frame:RegisterEvent("CVAR_UPDATE")
+	ns.plateNameCounter.frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+	ns.plateNameCounter.frame:RegisterEvent("UI_SCALE_CHANGED")
+	ns.plateNameCounter.frame:SetScript("OnEvent", function(_, event, name)
+		local counter = ns.plateNameCounter
+		if event == "PLAYER_REGEN_ENABLED" then
+			if counter.owed then
+				counter.owed = nil
+				counter.Watch()
+			end
+		elseif event == "UI_SCALE_CHANGED" or (type(name) == "string" and name:lower() == "nameplateselectedscale") then
+			counter.Watch()
+		end
+	end)
 end
 
 -- A text's size and height as the camera's zoom has them now (dirty when
@@ -3696,6 +3798,9 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		end
 		return
 	end
+	-- (The old target's plate and the new one's ease their scales: our names on
+	-- them kept one size through it. See ns.plateNameCounter.)
+	if FAR_USED and event == "PLAYER_TARGET_CHANGED" then ns.plateNameCounter.Watch() end
 	-- (The marks move to the new target's, focus's or mouseover's plate.)
 	if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" then
 		RefreshMarks()
@@ -3729,6 +3834,12 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 	if ns.plateNameTrail then ns.plateNameTrail(plate, ("%s %s"):format(event, tostring(unit))) end
 	-- (A new plate's name starts hidden: see sight.)
 	if event == "NAME_PLATE_UNIT_ADDED" then
+		-- (Your target's plate coming into range grows to its scale: our name kept
+		-- one size through it. See ns.plateNameCounter.)
+		if FAR_USED then
+			local okTarget, isTarget = pcall(UnitIsUnit, unit, "target")
+			if okTarget and Known(isTarget) and isTarget then ns.plateNameCounter.Watch() end
+		end
 		-- (The unit frame the game gave it from its pool: our text from the plate
 		-- that had it before, hidden, should a removal ever have missed it. One
 		-- drawn for this plate already is kept. See the removal below.)

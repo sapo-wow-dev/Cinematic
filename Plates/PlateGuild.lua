@@ -636,7 +636,18 @@ function guildLine.Dress(line, name, look, lineColor, row, isIcon)
 	if isIcon then r, g, b = 1, 1, 1 end
 	line:SetTextColor(r, g, b)
 	if line.SetVertexColor then line:SetVertexColor(r, g, b) end
-	if name.GetScale then line:SetScale(name:GetScale()) end
+	-- (And whether it ignores its plate's scale, as our name does on a grown
+	-- target plate: PlateParts' ns.plateNameCounter.)
+	-- (Not set in a fight, as the name's isn't: the line keeps its scale till
+	-- the two match again.)
+	local matched = true
+	if name.IsIgnoringParentScale and line.SetIgnoreParentScale then
+		local okIgnore, ignore = pcall(name.IsIgnoringParentScale, name)
+		if okIgnore and type(ignore) == "boolean" and line:IsIgnoringParentScale() ~= ignore then
+			if InCombatLockdown() then matched = false else line:SetIgnoreParentScale(ignore) end
+		end
+	end
+	if matched and name.GetScale then line:SetScale(name:GetScale()) end
 end
 local function Refresh(plate)
 	local share = shares[plate] or 0

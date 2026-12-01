@@ -1084,7 +1084,8 @@ if ns.TestKit and not ns.isRetail then ns.TestKit.Define({
 	about = "the Name Style page's Size by and Far names choices: on the page, greyed when off, each one working",
 	cineMode = true,
 	settings = { "plateNameStyle", "plateNameSizeBy", "plateNameFarStep" },
-	cvars = { "nameplateMinScale", "nameplateMaxScaleDistance", "nameplateMinScaleDistance" },
+	cvars = { "nameplateMinScale", "nameplateMaxScaleDistance", "nameplateMinScaleDistance", "nameplateSelectedScale" },
+	needs = "for the target step: out of a fight, near a friendly NPC whose name shows over its head",
 	context = function()
 		local set = ns.plates and ns.plates.FAR_NAME_CVARS
 		return ("Size by %s, Far names %s, set held %s at %s, CineMode %s"):format(tostring(ns.db.plateNameSizeBy),
@@ -1185,7 +1186,152 @@ if ns.TestKit and not ns.isRetail then ns.TestKit.Define({
 			end
 			if not cine then r:Log("CineMode was off: the game's nameplateMinScale not checked (Far names smaller is CineMode's)") end
 		end },
+		-- (The user, 2026-12-01: a vendor's name grew as it was clicked. The game
+		-- grows your target's plate, nameplateSelectedScale; ns.plateNameCounter
+		-- takes that off our name and title. One action: click an NPC. Then the
+		-- test sets the setting itself, 1 / 1.2 / 1.5, the old way and the new.)
+		{ key = "target", title = "your target's name one size",
+			proven = "namesize step 5 run q8372, 2026-12-01: name and title 1.000 at 1 / 1.2 / 1.5 and every click frame",
+			run = function(r)
+			if not ns.plateNameCounter then return r:Fail("no ns.plateNameCounter: the fix isn't loaded") end
+			if InCombatLockdown() then return r:Skip("in a fight: nameplateSelectedScale can't be set") end
+			local was = GetCVar("nameplateSelectedScale")
+			r:Keep("selected", was)
+			local ui = UIParent:GetEffectiveScale()
+			local function Shown3(n) return type(n) == "number" and ("%.3f"):format(n) or tostring(n) end
+			local function Ratio(region)
+				if not region then return nil end
+				local ok, scale = pcall(region.GetEffectiveScale, region)
+				if not (ok and type(scale) == "number" and not (issecretvalue and issecretvalue(scale))) then return nil end
+				return scale / ui
+			end
+			local function TargetParts()
+				local plate = C_NamePlate.GetNamePlateForUnit("target")
+				local text = plate and ns.PlateNameText and ns.PlateNameText(plate)
+				return plate, text, plate and ns.PlateLine2Text and ns.PlateLine2Text(plate)
+			end
+			-- (Not the target's plate: run q67eb's pick read the target's itself.)
+			local function Other()
+				local targetPlate = C_NamePlate.GetNamePlateForUnit("target")
+				for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					local text = plate ~= targetPlate and ns.PlateNameText and ns.PlateNameText(plate)
+					if text then return text end
+				end
+			end
+			local function Ignoring(region)
+				if not (region and region.IsIgnoringParentScale) then return "?" end
+				local ok, on = pcall(region.IsIgnoringParentScale, region)
+				return ok and tostring(on) or "?"
+			end
+			-- (The scale chain, own / effective x the UI: what an ignoring text
+			-- draws at was 0.96 and 0.66 of its own in run q59b5.)
+			local function Own(region)
+				if not region then return "nil" end
+				local ok, scale = pcall(region.GetScale, region)
+				return ok and Shown3(scale) or "?"
+			end
+			local function Chain(plate, text)
+				local unitFrame = plate and plate.UnitFrame
+				local holder = plate and plate:GetParent()
+				return ("chain own/eff: text %s/%s, unit frame %s/%s, plate %s/%s, plate's parent %s %s/%s"):format(
+					Own(text), Shown3(Ratio(text)), Own(unitFrame), Shown3(Ratio(unitFrame)), Own(plate), Shown3(Ratio(plate)),
+					holder and holder.GetName and tostring(holder:GetName()) or "?", Own(holder), Shown3(Ratio(holder)))
+			end
+			local function Read(label)
+				local plate, text, line = TargetParts()
+				local pr, tr, lr, other = Ratio(plate and plate.UnitFrame), Ratio(text), Ratio(line), Ratio(Other())
+				r:Log(("%s: plate %s x the UI, our name %s (ignores the plate's scale %s), title %s (%s), another "
+					.. "plate's name %s, watch %s"):format(label, Shown3(pr), Shown3(tr), Ignoring(text), Shown3(lr),
+					Ignoring(line), Shown3(other), ns.plateNameCounter.frame:IsShown() and "on" or "off"))
+				r:Log("  " .. Chain(plate, text))
+				return pr, tr, lr
+			end
+			-- 1. The real click: every frame through the game's ease.
+			local startGuid = UnitGUID("target")
+			-- (With a title: the line under the name is checked too. Polled each
+			-- frame, so the click's first frames are in the samples.)
+			r:WaitFor("Click a friendly NPC with a title under its name, a vendor or trainer (another one if one is "
+				.. "targeted now)", {
+				check = function()
+					if not UnitExists("target") or UnitIsPlayer("target") or UnitGUID("target") == startGuid then return false end
+					local _, text, line = TargetParts()
+					return text ~= nil and line ~= nil
+				end })
+			local firstPlate, text = TargetParts()
+			r:Log("at the click: " .. Chain(firstPlate, text))
+			local samples, worst, plateMost, heights = 0, 0, 0, {}
+			local started = GetTime()
+			while GetTime() - started < 1.5 do
+				local plate = TargetParts()
+				local pr, tr = Ratio(plate and plate.UnitFrame), Ratio(text)
+				if pr and tr then
+					samples = samples + 1
+					if samples <= 3 or math.abs(tr - 1) > worst + 0.001 then
+						r:Log(("  frame %d: plate %s, our name %s (ignores %s)"):format(samples, Shown3(pr), Shown3(tr),
+							Ignoring(text)))
+					end
+					plateMost = math.max(plateMost, pr)
+					worst = math.max(worst, math.abs(tr - 1))
+					local okFont, _, size = pcall(text.GetFont, text)
+					local _, screenHigh = GetPhysicalScreenSize()
+					if okFont and size then heights[math.floor(size * tr * ui * screenHigh / 768 + 0.5)] = true end
+				end
+				r:Sleep(0.01)
+			end
+			local drawn = {}
+			for px in pairs(heights) do drawn[#drawn + 1] = px end
+			table.sort(drawn)
+			r:Log(("click: %d frames, the plate grew to %s x the UI"):format(samples, Shown3(plateMost)))
+			r:Verdict(samples > 0 and worst < 0.01, ("click: our name drawn at the UI's scale every frame (most off %.1f%%), "
+				.. "letter heights seen %s px"):format(worst * 100, table.concat(drawn, ", ")))
+			-- 2. The setting itself, the old way (A) and the new (B).
+			local function Sweep(mode)
+				ns.plateNameNoCounter = mode == "A" or nil
+				local got = {}
+				for _, value in ipairs({ 1, 1.2, 1.5 }) do
+					SetCVar("nameplateSelectedScale", value)
+					r:Sleep(0.1)
+					local watching = ns.plateNameCounter.frame:IsShown()
+					if mode == "A" then ns.plateNameCounter.Watch() end -- (to take the old way's 1 at once)
+					r:Sleep(1.4)
+					local pr, tr, lr = Read(("%s at %s (watch started by the setting: %s)"):format(mode, value,
+						tostring(watching)))
+					got[value] = { plate = pr, text = tr, line = lr, watching = watching }
+					if value ~= 1.2 then
+						local _, shotText, shotLine = TargetParts()
+						r:Shot(("%s, nameplateSelectedScale %s"):format(mode == "A" and "old way" or "new way", value),
+							{ behind = { shotText, shotLine } })
+					end
+				end
+				return got
+			end
+			local old = Sweep("A")
+			local new = Sweep("B")
+			ns.plateNameNoCounter = nil
+			local a = old[1.5]
+			r:Verdict(a.plate and a.text and math.abs(a.text / a.plate - 1) < 0.02 and a.plate > 1.3,
+				("cause: the old way, our name grows with the target's plate (plate %s, name %s at 1.5)"):format(
+				Shown3(a.plate), Shown3(a.text)))
+			local okAll, line = true, {}
+			for _, value in ipairs({ 1, 1.2, 1.5 }) do
+				local b = new[value]
+				local ok = b.text and math.abs(b.text - 1) < 0.01 and (not b.line or math.abs(b.line - 1) < 0.01)
+				okAll = okAll and ok
+				line[#line + 1] = ("%s: name %s title %s"):format(value, Shown3(b.text), Shown3(b.line))
+			end
+			r:Verdict(okAll, "the new way: name and title at the UI's scale at every setting (" .. table.concat(line, "; ") .. ")")
+			r:Verdict(new[1.5].watching, "the setting's change started the watch by itself (CVAR_UPDATE)")
+			SetCVar("nameplateSelectedScale", was)
+		end },
 	},
+	putBack = function(extra)
+		ns.plateNameNoCounter = nil
+		if extra.selected then
+			SetCVar("nameplateSelectedScale", extra.selected)
+			return "nameplateSelectedScale back to " .. tostring(extra.selected)
+		end
+		return "nameplateSelectedScale untouched"
+	end,
 }) end
 
 -- /cine debug zoomstep: proof that Far names smaller's step hangs on the

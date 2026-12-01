@@ -79,6 +79,18 @@ return {
     source = "test: namejump run 14",
   },
   {
+    id = "forever.plate.selected-scale-on-plate",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "nameplateSelectedScale", "NamePlate:GetScale", "Region:SetIgnoreParentScale", "Region:GetEffectiveScale" },
+    when = "your target's plate, with anything of yours on its UnitFrame",
+    rule = "The game grows your target's plate by setting the plate's OWN scale (UI 0.64: plate 0.640 / 0.768 / 0.960 at nameplateSelectedScale 1 / 1.2 / 1.5; its UnitFrame stays 1), eased over a few frames on a click (1.190 -> 1.200), so every child grows with it. A CVAR_UPDATE fires on SetCVar of it. A FontString on the UnitFrame with SetIgnoreParentScale(true) doesn't follow that growth at all (0.0% off every frame of a click), but what it draws at is not its own scale alone (0.96 and 0.66 of it on two plates): set its scale to 1, read GetEffectiveScale, then SetScale(ui / that). SetIgnoreParentScale and SetScale are marked IsProtectedFunction in the API docs; out of fights they raised no BLOCKED; in fights untested.",
+    status = "tested",
+    tested = "2026-12-01",
+    proof = "/cine debug namesize step 5, runs q67eb / q59b5 / q8372 (Forever, Dun Morogh, 2026-12-01): chain own/eff logged at each setting; WoWScrnShot_120126_085209 / 085215 / 085225",
+    source = "test: namesize target step",
+  },
+  {
     id = "forever.plate.narrow-width",
     area = "nameplates",
     clients = { "forever" },

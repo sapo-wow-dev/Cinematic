@@ -361,6 +361,50 @@ do
 		"ruler: typed again, stops")
 	C_Timer.NewTicker, GetTime, ns.PlateNameState = oldTicker, oldTime, oldState
 end
+-- Your target's plate grown by the game (nameplateSelectedScale, the user
+-- 2026-12-01: a vendor's name grew as it was clicked): our name, its fill
+-- copy and its title take the growth off, through the ease and back; a plate
+-- the game made smaller keeps that; the old way (tests) takes nothing off.
+if client == "forever" then
+	local counter = ns.plateNameCounter
+	local ui, plateScale = 0.64, 0.64
+	local oldUi = UIParent.GetEffectiveScale
+	UIParent.GetEffectiveScale = function() return ui end
+	local parent = { GetEffectiveScale = function() return plateScale end }
+	-- (Drawn: while it ignores its plate's scale, its own times something of
+	-- the plate's that isn't its growth (0.96 or 0.66 in game, run q59b5: 0.6
+	-- here); else the plate's times its own.)
+	local text = { GetParent = function() return parent end, SetScale = function(self, s) self.set = s end,
+		SetIgnoreParentScale = function(self, on) self.ignore = on end }
+	function text:GetEffectiveScale()
+		return self.ignore and (self.set or 1) * 0.6 or plateScale * (self.set or 1)
+	end
+	local function At(scale)
+		plateScale = ui * scale
+		counter.Apply(text)
+		return text:GetEffectiveScale() / ui
+	end
+	Check(At(1) == 1 and text.ignore == true, "target scale: a plate at the UI's scale, the name ignores it (same size)")
+	Check(math.abs(At(1.2) - 1) < 0.001, "target scale: grown 1.2x, our name drawn at the UI's scale")
+	Check(math.abs(At(1.1) - 1) < 0.001, "target scale: easing back at 1.1x, still the UI's")
+	Check(math.abs(At(0.8) - 0.8) < 0.001 and text.ignore == false and math.abs(At(1) - 1) < 0.001,
+		"target scale: a plate made smaller keeps it (0.8), back at 1 the same as before")
+	local oldLockdown = InCombatLockdown
+	InCombatLockdown = function() return true end -- luacheck: ignore 121
+	local before = text.ignore
+	At(0.8)
+	Check(text.ignore == before and counter.owed == true, "target scale: in a fight nothing set, owed till it ends")
+	InCombatLockdown = oldLockdown -- luacheck: ignore 121
+	counter.owed = nil
+	ns.plateNameNoCounter = true
+	Check(math.abs(At(1.5) - 1.5) < 0.001, "target scale: the old way grows with the plate (1.5)")
+	ns.plateNameNoCounter = nil
+	Check(math.abs(At(1.5) - 1) < 0.001, "target scale: 1.5x, the UI's")
+	counter.frame:Hide()
+	counter.Watch()
+	Check(counter.frame:IsShown(), "target scale: Watch starts the per-frame watch")
+	UIParent.GetEffectiveScale = oldUi
+end
 -- luacheck: pop
 
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
