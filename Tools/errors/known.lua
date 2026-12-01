@@ -203,6 +203,31 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
   },
   -- Settings window -------------------------------------------------------
   {
+    id = "test-close-settings-in-fight",
+    status = "fixed",
+    title = "A test closing Settings with HideUIPanel in a fight: one blocked line",
+    match = {
+      all = { "HideUIPanel", "DisplayInterfaceActionBlockedMessage", "UIParentPanelManager" },
+    },
+    why = {
+      call = "HideUIPanel(SettingsPanel) -> UIParentPanelManager -> DisplayInterfaceActionBlockedMessage",
+      caller = "a kit test's step closing the settings window after looking at a page (Dev/DotNameTest.lua:528, :544)",
+      path = "a mob pulled the character mid-step (level 4, Dun Morogh); the step's close ran in combat lockdown",
+      rule = "HideUIPanel on the settings window from addon code is blocked in combat lockdown",
+      pattern = "17 Dev tests closed Settings with HideUIPanel(SettingsPanel), each blocked if a fight started",
+    },
+    dont = "Don't close the settings window with HideUIPanel from a test: use ns.TestKit.CloseSettings() (hides it directly in a fight where it isn't protected, as the settings key does).",
+    check = { pattern = [[HideUIPanel\(SettingsPanel\)]], allow = { "Dev/TestKit.lua" } },
+    fix = "2026-12-01: Kit.CloseSettings (Dev/TestKit.lua); every Dev test's HideUIPanel(SettingsPanel) moved to it",
+    seen = { "2026-12-01" },
+    example = [[blocked (no event): Interface action failed line, (in combat)
+[C]: in function 'DisplayInterfaceActionBlockedMessage'
+[Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua]:856: in function <...>
+[Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua]:920: in function <...>
+[C]: in function 'HideUIPanel']],
+    source = "/cine debug dotname, queue q51cc, 2026-12-01",
+  },
+  {
     id = "settings-pick-in-fight-gamepad",
     status = "accepted",
     title = "Settings opened from our code in a fight: one blocked line per list row (gamepad UI)",

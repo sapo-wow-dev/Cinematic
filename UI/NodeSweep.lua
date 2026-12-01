@@ -2012,13 +2012,41 @@ function cursor.Keep(name, list)
 		math.sqrt(x * x + y * y) * perUnit))
 end
 
--- Ping where it is (minimapNodePing) on a find: the game's ping where it was
+-- Ping the dot it finds (minimapDotPing, kinds comma-separated: "ore",
+-- "herb", "treasure", "unknown") on a find: the game's ping where it was
 -- heard, the middle of the grid points that heard it (a few yards off the dot
--- at most). (Our ring was tried too; the user wanted just the ping.)
+-- at most), if the dot is one of the ticked kinds (cursor.DotKinds). (Our
+-- ring was tried too; the user wanted just the ping. Kinds since 2026-12-01,
+-- the user: "make the ping only on certain things".)
+ns.DOT_PING_KINDS = { "ore", "herb", "treasure", "unknown" }
+function cursor.PingWanted(kinds)
+	local list = "," .. ((ns.db and ns.db.minimapDotPing) or "") .. ","
+	for kind in pairs(kinds) do
+		if list:find("," .. kind .. ",", 1, true) then return true end
+	end
+	return false
+end
+ns.DotPingWanted = function(kinds) return cursor.PingWanted(kinds) end
+-- (/cine debug dotname: Mark for a made-up find in the minimap's middle,
+-- where you stand; gives what it decided, ns.dotPingLast.)
+function ns.DotMarkTry(name, result)
+	local saved = cursor.spot
+	cursor.spot = { name = name, dot = result, x = 0, y = 0 }
+	local ok, err = pcall(cursor.Mark)
+	cursor.spot = saved
+	if not ok then error(err, 0) end
+	return ns.dotPingLast
+end
 function cursor.Mark()
 	local spot = cursor.spot
 	if not spot then return end
-	if ns.db and ns.db.minimapNodePing and Minimap.PingLocation then
+	local kinds = cursor.DotKinds(spot.name, spot.dot)
+	local wanted = cursor.PingWanted(kinds)
+	local said = {}
+	for kind in pairs(kinds) do said[#said + 1] = kind end
+	table.sort(said)
+	ns.dotPingLast = { kinds = table.concat(said, ","), pinged = wanted, at = GetTime() } -- (for /cine debug dotname)
+	if wanted and Minimap.PingLocation then
 		ns.nodePingAt = GetTime() -- (not a ping of yours for Pings, Minimap page)
 		pcall(Minimap.PingLocation, Minimap, spot.x, spot.y)
 	end
@@ -2084,20 +2112,51 @@ local function NameMeasure(fill)
 	if not (okW and okH) or Secret(w) or Secret(h) or type(w) ~= "number" or type(h) ~= "number" then return nil end
 	return w, h
 end
--- Which kinds to look for: what you track (Find Minerals, Herbs, Treasure);
--- none of them = all. A set: { ore = true, ... }.
-function cursor.NameKinds()
-	local kinds, any = {}, false
+-- What you track of Find Minerals, Herbs and Treasure: a set ({ ore = true,
+-- ... }) and how many.
+function cursor.TrackedKinds()
+	local kinds, count = {}, 0
 	if C_Minimap and C_Minimap.GetNumTrackingTypes and C_Minimap.GetTrackingInfo then
 		for i = 1, C_Minimap.GetNumTrackingTypes() do
 			local ok, info = pcall(C_Minimap.GetTrackingInfo, i)
 			local kind = ok and type(info) == "table" and info.active and cursor.TRACK_KIND[info.spellID]
-			if kind then kinds[kind], any = true, true end
+			if kind and not kinds[kind] then kinds[kind], count = true, count + 1 end
 		end
 	end
-	if not any then kinds = { ore = true, herb = true, treasure = true } end
+	return kinds, count
+end
+-- Which kinds to look for: what you track; none of them = all.
+function cursor.NameKinds()
+	local kinds, count = cursor.TrackedKinds()
+	if count == 0 then kinds = { ore = true, herb = true, treasure = true } end
 	return kinds
 end
+-- The kinds a found dot may be, for Ping the dot it finds: a set of "ore",
+-- "herb", "treasure", or { unknown = true }. name: what the sweep heard
+-- (cursor.DOT for a secret dot); result: Name what it is's (NameDot), nil
+-- when it's off or couldn't read the dot. A named dot: its names' kinds
+-- (two that fit, both kinds). Three or more nodes on it: what you track.
+-- No name: the one kind you track; tracking none or more, "unknown".
+function cursor.DotKinds(name, result)
+	if name ~= cursor.DOT then
+		local kind = ns.NodeKind(name)
+		if kind == "ore" or kind == "herb" or kind == "treasure" then return { [kind] = true } end
+		return { unknown = true }
+	end
+	if result and not result.many then
+		local kinds, any = {}, false
+		for _, fit in ipairs(result.fits or {}) do
+			for _, entry in ipairs(fit) do
+				if entry.kind then kinds[entry.kind], any = true, true end
+			end
+		end
+		if any then return kinds end
+	end
+	local tracked, count = cursor.TrackedKinds()
+	if count == 1 or (count > 1 and result and result.many) then return tracked end
+	return { unknown = true }
+end
+ns.DotKinds = function(name, result) return cursor.DotKinds(name, result) end
 
 -- A comma list setting as a set (minimapDotNameOff, minimapDotRevealOff).
 -- (The Dot names tab's switch is Name what it is itself: off, nothing here is

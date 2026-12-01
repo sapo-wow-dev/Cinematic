@@ -156,7 +156,7 @@ ns.TestKit.Define({
 			r:Verdict(FindText(panel, ns.L["All names"]) == nil and FindText(panel, ns.L["Mouseover names"]) == nil,
 				"no All names or names rows on the Nameplates icon")
 			r:Shot("Nameplates icon, Target tab", { behind = panel })
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "talk", title = "talking: your target's name, then every name, gone",
 			proven = "run 4 (queue q11ff), 2026-11-24: 5/5", run = function(r)

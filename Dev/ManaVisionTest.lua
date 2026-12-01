@@ -14,7 +14,7 @@ local function Tab() return ns.VITALS_MANA_TAB end
 
 -- A page's canvas, opened, and the section (tab body) a control sits in.
 local function Open(r, page)
-	if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+	if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 	ns.OpenOptions(page)
 	r:Sleep(0.8)
 end
@@ -91,7 +91,7 @@ ns.TestKit.Define({
 	end,
 	putBack = function()
 		if ns.StopManaVisionTest then ns.StopManaVisionTest() end
-		if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+		if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		return "mana test stopped, settings closed"
 	end,
 	steps = {
@@ -122,7 +122,7 @@ ns.TestKit.Define({
 			ScrollTo(r, "Vitals Style", preview)
 			CheckClear(r, "Style's Mana preview", preview, "Vitals Style")
 			r:Shot("Vitals Style, Mana tab: look and its preview", { behind = SettingsPanel })
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "test", title = "the page's Test", run = function(r)
 			if not ns.TestManaVision then r:Skip("not loaded") return end

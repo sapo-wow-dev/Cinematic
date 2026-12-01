@@ -72,7 +72,7 @@ end
 
 local function CloseSettings()
 	if SettingsPanel and SettingsPanel:IsShown() and not InCombatLockdown() then
-		HideUIPanel(SettingsPanel)
+		ns.TestKit.CloseSettings()
 	elseif InterfaceOptionsFrame and InterfaceOptionsFrame:IsShown() and not InCombatLockdown() then
 		HideUIPanel(InterfaceOptionsFrame)
 	end

@@ -727,6 +727,20 @@ local function HideButtons()
 	if bigHolder then bigHolder:Hide() end
 end
 Kit.HideButtons = HideButtons
+-- Closes the settings window from a test. HideUIPanel is blocked in a fight
+-- (an "Interface action failed" line: /cine debug dotname, queue q51cc,
+-- 2026-12-01, a mob pulled mid-step), so then it's hidden directly where
+-- the window isn't protected, as the settings key does, else left open.
+-- (Tools/errors/known.lua test-close-settings-in-fight.)
+function Kit.CloseSettings()
+	local panel = _G.SettingsPanel
+	if not (panel and ns.Flag(panel:IsShown())) then return end
+	if InCombatLockdown() then
+		if not panel:IsProtected() then panel:Hide() end
+	else
+		HideUIPanel(panel)
+	end
+end
 -- (Whether this client has /editmode: logged on the context line.)
 function Kit.HasEditModeSlash()
 	local list = _G.hash_SlashCmdList

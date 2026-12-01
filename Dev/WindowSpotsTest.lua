@@ -54,7 +54,7 @@ local function Mid(box)
 end
 
 local function CloseAll()
-	if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+	if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 	if FriendsFrame and FriendsFrame:IsShown() then HideUIPanel(FriendsFrame) end
 	if CharacterFrame and CharacterFrame:IsShown() then HideUIPanel(CharacterFrame) end
 end

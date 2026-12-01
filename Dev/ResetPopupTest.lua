@@ -117,7 +117,7 @@ ns.TestKit.Define({
 				t1 and t2 and ("%.1f"):format(t1 - t2) or "?", m1 and m2 and ("%.1f"):format(m1 - m2) or "?"))
 			r:Shot("the confirm, in its place", { behind = second })
 			HideBoth()
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "welcome", title = "the welcome window stays put under a box", run = function(r)
 			HideBoth()

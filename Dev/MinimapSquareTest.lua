@@ -60,7 +60,7 @@ local function Apply()
 	ns.RefreshMinimapStyle()
 end
 local function CloseOptions()
-	if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+	if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 end
 local function MapShot(r, label)
 	CloseOptions()

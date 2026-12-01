@@ -248,7 +248,7 @@ ns.TestKit.Define({
 			local g = page.tabOf.reputation
 			r:Verdict(page.Current() == g, "its row's flash picked its tab (" .. tostring(page.groups[g].name) .. ")")
 			page.tabs[1]:Click()
-			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			r:Sleep(0.5)
 			local said = ns.FindSetting("cardReputationOn")
 			r:Sleep(3.2) -- (the search looks till the row stays put)
@@ -267,10 +267,10 @@ ns.TestKit.Define({
 			r:Shot("Card Vision off", { behind = SettingsPanel })
 			r:Set("cards", true)
 			ns.lowHealthKit.Refresh()
-			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "questline", title = "the game's quest line as the Quest progress card", handsOff = true, run = function(r)
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			r:Set("cards", true)
 			r:Set(STORY_TAB, true)
 			r:Set("cardQuestProgressOn", true)

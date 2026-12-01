@@ -257,7 +257,7 @@ ns.TestKit.Define({
 				end
 			end
 			r:Set("handlePlates", true)
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "ready", title = "CineMode on, the row off", proven = "run 2, 2026-11-23: 2/2", run = function(r)
 			r:Set("handlePlates", true)

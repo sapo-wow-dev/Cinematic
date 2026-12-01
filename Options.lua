@@ -1391,6 +1391,83 @@ local function Dropdown(parent, key, choices, width, onChange)
 	return dropdown
 end
 
+-- A dropdown of ticks, kept open for ticking more: ticks = { { label, tip,
+-- key = its setting (for /cine find and the page's Reset), on() = ticked,
+-- set(value), usable() = optional: greyed in the menu unless it holds,
+-- unusableTip } ... }. Shows the ticked ones' names, or empty when none is.
+-- Each tick's name and setting are found by search and /cine find, landing
+-- on the dropdown (searchKeys). Nil on clients without the modern dropdown.
+local function TickDropdown(parent, ticks, width, empty)
+	local ok, dropdown = ns.MenuDropdown(parent)
+	if not (ok and dropdown and dropdown.SetupMenu) then return nil end
+	dropdown:SetWidth(width or 220)
+	local function On(tick) return ns.GetDB() ~= nil and tick.on() and true or false end
+	dropdown:SetupMenu(function(_, root)
+		for _, tick in ipairs(ticks) do
+			local box = root:CreateCheckbox(tick.label, function() return On(tick) end, function()
+				tick.set(not On(tick))
+				Refresh()
+				return MenuResponse and MenuResponse.Refresh
+			end)
+			local usable = not tick.usable or tick.usable()
+			if box and box.SetEnabled and tick.usable then box:SetEnabled(usable and true or false) end
+			local tip = (not usable and tick.unusableTip) or tick.tip
+			if box and box.SetTooltip and tip then
+				box:SetTooltip(function(tooltip)
+					tooltip:SetText(tick.label, 1, 1, 1)
+					tooltip:AddLine(tip, nil, nil, nil, true)
+				end)
+			end
+		end
+	end)
+	if dropdown.SetSelectionText then
+		dropdown:SetSelectionText(function()
+			local shown = {}
+			for _, tick in ipairs(ticks) do
+				if On(tick) then shown[#shown + 1] = tick.label end
+			end
+			return #shown > 0 and table.concat(shown, ", ") or empty or L["None"]
+		end)
+	end
+	dropdown.Refresh = function(self) self:GenerateMenu() end
+	dropdown.searchKeys = {}
+	for _, tick in ipairs(ticks) do
+		RecordKey(parent, tick.key)
+		dropdown.searchKeys[#dropdown.searchKeys + 1] = { key = tick.key, label = tick.label, tip = tick.tip }
+		-- (tick.own: its own on/off setting, made a box again where a setting
+		-- is shown away from its page: ns.SettingControl.)
+		if tick.own then
+			Remember({ searchTip = tick.tip, GetObjectType = function() return "CheckButton" end }, tick.key,
+				function(where, changed)
+					return Check(where, tick.key, tick.label, tick.tip, function(value)
+						tick.set(value)
+						changed(value)
+					end)
+				end)
+		end
+	end
+	-- (/cine debug tests: tick i set as clicking it in the menu does, and
+	-- what the dropdown shows.)
+	dropdown.TickSet = function(i, value)
+		ticks[i].set(value)
+		Refresh()
+	end
+	dropdown.TickLabels = function()
+		local labels = {}
+		for i, tick in ipairs(ticks) do labels[i] = tick.label end
+		return labels
+	end
+	dropdown.TickShown = function()
+		local shown = {}
+		for _, tick in ipairs(ticks) do
+			if On(tick) then shown[#shown + 1] = tick.label end
+		end
+		return #shown > 0 and table.concat(shown, ", ") or empty or L["None"]
+	end
+	controls[#controls + 1] = dropdown
+	return dropdown
+end
+
 -- A setting's control made again on parent, as its own page has it (its
 -- tip, its greying): changed(value) after each change. Nil for a setting
 -- with no control remembered.
@@ -2107,6 +2184,19 @@ local function BuildSearchIndex(pages)
 			-- (A closed section's settings count: finding one opens it.)
 			if frame.searchSkip or not (frame:IsShown() or frame.searchAlways) then return end
 			buried = buried or frame.openSection ~= nil or not frame:IsShown()
+			-- (A dropdown of ticks, TickDropdown: each tick's name and setting,
+			-- landing on the dropdown; not the ticked names it shows.)
+			if frame.searchKeys then
+				local edges = frame.searchEdges or { top = frame, bottom = frame, left = frame, right = frame }
+				for _, each in ipairs(frame.searchKeys) do
+					if not keyed[each.key] then
+						keyed[each.key] = { page = page, text = SearchText(each.label) or each.key, edges = edges }
+					end
+					add(each.label, each.tip, 1, edges, { settingKey = each.key,
+						GetObjectType = function() return "CheckButton" end }, buried)
+				end
+				return
+			end
 			-- (A Show in grid row: row:<its rule's key>, GridRows.lua.)
 			if frame.RowId then
 				local ok, id = pcall(frame.RowId)
@@ -2158,6 +2248,12 @@ local function BuildSearchIndex(pages)
 		-- ids /cine debug ids lists found nothing, 2026-11-19.
 		local function keyWalk(frame)
 			if frame.searchSkip then return end
+			for _, each in ipairs(frame.searchKeys or {}) do -- (TickDropdown's ticks)
+				if not keyed[each.key] then
+					keyed[each.key] = { page = page, text = SearchText(each.label) or each.key,
+						edges = frame.searchEdges or { top = frame, bottom = frame, left = frame, right = frame } }
+				end
+			end
 			local id = type(frame.settingKey) == "string" and frame.settingKey or nil
 			if frame.RowId then
 				local ok, rowId = pcall(frame.RowId)
@@ -16321,6 +16417,7 @@ local function CreateMinimapPanel()
 		return kept
 	end
 	local previousReveal = pingSpacer
+	local alsoKinds = {} -- (all but the nodes: Also shows for's ticks, below)
 	-- (Hidden where the minimap can't be swept: retail, and Forever once the game stopped answering, NodeSweep.lua.)
 	for _, kind in ipairs(RevealKinds(not (ns.CanSweepMinimap() or questsOnly) and {} or {
 		{ "minimapRevealNodes", L["Nearby ore, herbs and treasure"],
@@ -16335,54 +16432,113 @@ local function CreateMinimapPanel()
 			L["Shows the minimap while your map pin is on it."] },
 	})) do
 		local cursorNodes = byCursor and kind[1] == "minimapRevealNodes"
-		local key = cursorNodes and "minimapNodesByCursor" or kind[1]
-		-- (The cursor sweep can't read names since Forever's 2026-11-12 patch,
-		-- NodeSweep.lua: any dot counts, and its box says so.)
-		local label, tip = kind[2], kind[3]
-		if cursorNodes then
-			label = L["Nearby Dots"]
-			tip = L["Shows the minimap while a gathering dot is near you."]
-		end
-		local check = Check(content, key, label, tip,
-			kind[1] == "minimapRevealNodes" and function(value)
-				ns.GetDB()[key] = value
+		local check
+		if kind[1] ~= "minimapRevealNodes" then
+			alsoKinds[#alsoKinds + 1] = kind -- (ticks of Also shows for, under the nodes)
+		elseif not cursorNodes then
+			-- (Under it: how each node is marked, minimapNodeMark.)
+			check = Check(content, kind[1], kind[2], kind[3], function(value)
+				ns.GetDB()[kind[1]] = value
 				Refresh()
-			end or nil)
-		check:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", -(previousReveal.revealIndent or 0),
-			previousReveal.revealIndent and -6 or -2)
-		previousReveal = check
-		-- (Under it: how each node is marked, minimapNodeMark.)
-		-- (The cursor sweep: a ping where it heard its find, just a box.)
-		-- (Under Map pin, only with Shortest Path Forever loaded: its journeys
-		-- move the pin hop by hop, NodeSweep.lua ns.MapPinIsSPF.)
-		if kind[1] == "minimapRevealMapPin" and ns.SPFLoaded and ns.SPFLoaded() then
-			local spf = Check(content, "minimapRevealMapPinSkipSPF", L["Not for Shortest Path"],
-				L["Shortest Path Forever's journey pin doesn't show the minimap."])
-			spf:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 20, -2)
-			GreyUnless(spf, function(db) return db.minimapRevealMapPin end)
-			spf.revealIndent = 20
-			previousReveal = spf
+			end)
+			check:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", -(previousReveal.revealIndent or 0),
+				previousReveal.revealIndent and -6 or -2)
+			previousReveal = check
 		end
 		if cursorNodes then
+			-- Nearby Dots: its Show in row (NodeSweep.lua's cursor.ROW), the tick
+			-- before its name switching it on at all (minimapNodesByCursor: a box
+			-- of its own over the row till 2026-12-01, the user: "feels like
+			-- duplicate"). Open world ticked to start with, In combat its fights.
+			-- (The cursor sweep can't read names since Forever's 2026-11-12 patch,
+			-- NodeSweep.lua: any dot counts.)
+			local DOTS_TIP = L["Shows the minimap while a gathering dot is near you."]
+			local function IfDots(db) return db.minimapNodesByCursor end
+			local rowTop = CreateFrame("Frame", nil, content)
+			rowTop:SetSize(1, 1)
+			rowTop:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", -(previousReveal.revealIndent or 0), 0)
+			local dotsLabel = ShowTable(content, rowTop, {
+				opts = { anyFight = true }, underHeader = true,
+				-- (Just Combat and Location: where it looks and whether in fights,
+				-- the user 2026-11-13. No Always: Location's every place is it.)
+				layout = ns.GRID_PLACE_COMBAT_LAYOUT,
+				{ key = ns.MINIMAP_DOTS_ROW, label = L["Nearby Dots"], showKey = "minimapNodesByCursor",
+					showTip = DOTS_TIP, tip = DOTS_TIP },
+			})
+			-- What the workaround costs: a red "!" after the row's name, the
+			-- words in its tip (a block of red text under it was a lot, the
+			-- user 2026-11-13).
+			local warn = CreateFrame("Frame", nil, content)
+			warn:SetSize(16, 18)
+			-- (The name cut to its words, so the "!" sits clear of it.)
+			dotsLabel:SetWidth(math.min(dotsLabel:GetStringWidth() + 2, dotsLabel:GetWidth()))
+			warn:SetPoint("LEFT", dotsLabel, "RIGHT", 4, 0)
+			local bang = warn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+			bang:SetPoint("CENTER")
+			bang:SetText("!")
+			bang:SetTextColor(1, 0.3, 0.25)
+			warn:EnableMouse(true)
+			Tooltip(warn, L["A workaround that briefly moves the hidden minimap under your mouse."])
+			ns.dotsRowWarn = warn -- (for /cine debug dotname's menu step)
+			-- (Its settings under the row, indented, greyed with its tick.)
+			local rowEnd = CreateFrame("Frame", nil, content)
+			rowEnd:SetSize(1, 1)
+			rowEnd:SetPoint("LEFT", rowTop, "LEFT", 0, 0)
+			rowEnd:SetPoint("TOP", dotsLabel, "BOTTOM", 0, -8)
+			-- Ping the dot it finds (minimapDotPing): which kinds of dot get the
+			-- game's ping, ticks of one dropdown (a box till 2026-12-01, the user:
+			-- "make the ping only on certain things"); none ticked, no ping.
 			-- (Named apart from Pings above, which is someone else's ping: the
 			-- user's settings audit, 2026-11-30.)
-			local ping = Check(content, "minimapNodePing", L["Ping the dot it finds"],
-				L["Pings the minimap where a dot shows up; your group sees it."])
-			ping:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 20, -2)
-			GreyUnless(ping, function(db) return db.minimapNodesByCursor end)
-			ping.revealIndent = 20
+			local PING_TIP = L["Pings the minimap where a dot shows up; your group sees it."]
+			local ALL_PINGS = table.concat(ns.DOT_PING_KINDS, ",")
+			local function PingOn(dotKind)
+				return ("," .. (ns.GetDB().minimapDotPing or "") .. ","):find("," .. dotKind .. ",", 1, true) ~= nil
+			end
+			local function PingSet(dotKind, value)
+				local keep = {}
+				for _, each in ipairs(ns.DOT_PING_KINDS) do
+					if (each == dotKind and value) or (each ~= dotKind and PingOn(each)) then keep[#keep + 1] = each end
+				end
+				ns.GetDB().minimapDotPing = table.concat(keep, ",")
+			end
+			local PING_NAMES = { ore = L["Ore"], herb = L["Herbs"], treasure = L["Treasure"], unknown = L["Dots it can't name"] }
+			local pingTicks = {}
+			for _, dotKind in ipairs(ns.DOT_PING_KINDS) do
+				pingTicks[#pingTicks + 1] = { key = "minimapDotPing", label = PING_NAMES[dotKind],
+					tip = dotKind == "unknown" and L["A dot it can't tell the kind of."] or nil,
+					on = function() return PingOn(dotKind) end, set = function(value) PingSet(dotKind, value) end }
+			end
+			local pingLabel = Label(content, "GameFontHighlight", L["Ping the dot it finds"])
+			pingLabel:SetPoint("TOPLEFT", rowEnd, "TOPLEFT", 24, 0)
+			local ping = TickDropdown(content, pingTicks, 220)
+			if ping then
+				ping:SetPoint("TOPLEFT", pingLabel, "BOTTOMLEFT", -4, -4)
+				ping.rowName = pingLabel
+				ping.searchEdges = { top = pingLabel, bottom = ping, left = pingLabel, right = ping }
+				Tooltip(ping, PING_TIP)
+			else
+				-- (No dropdowns on this client: one box, every kind or none.)
+				pingLabel:Hide()
+				ping = Check(content, { key = "minimapDotPing",
+					get = function() return (ns.GetDB().minimapDotPing or "") ~= "" end,
+					set = function(value) ns.GetDB().minimapDotPing = value and ALL_PINGS or "" end },
+					L["Ping the dot it finds"], PING_TIP)
+				ping:SetPoint("TOPLEFT", rowEnd, "TOPLEFT", 20, 0)
+			end
+			GreyUnless(ping, IfDots)
+			ns.dotPingMenu = ping -- (for /cine debug dotname's menu step)
 			-- (Under Nearby Dots, not under Name what it is: it lets the sweep see
 			-- both kinds, names or not. The settings audit, 2026-11-30.)
 			local switchTracking = Check(content, "minimapDotSwitch", L["Switch Find Herbs and Find Minerals"],
 				L["Turns on the other one each time you've moved 15 yards."])
-			switchTracking:SetPoint("TOPLEFT", ping, "BOTTOMLEFT", 0, -2)
-			GreyUnless(switchTracking, function(db) return db.minimapNodesByCursor end)
+			switchTracking:SetPoint("TOPLEFT", ping, "BOTTOMLEFT", 0, -4)
+			GreyUnless(switchTracking, IfDots)
 			-- (Which ore or herb it is, told by its tooltip's width: NodeSweep.lua cursor.NameDot.)
 			local names = Check(content, "minimapDotNames", L["Name what it is"],
 				L["Shows which ore or herb the dot is, beside the minimap."])
 			names:SetPoint("TOPLEFT", switchTracking, "BOTTOMLEFT", 0, -2)
-			GreyUnless(names, function(db) return db.minimapNodesByCursor end)
-			names.revealIndent = 20
+			GreyUnless(names, IfDots)
 			-- Under it: what named dots do (NodeSweep.lua cursor.Judge, Learn, SwitchTick).
 			local function IfNames(db) return db.minimapNodesByCursor and db.minimapDotNames end
 			local gather = Check(content, "minimapDotGatherOnly", L["Only nodes you can gather"],
@@ -16416,11 +16572,11 @@ local function CreateMinimapPanel()
 			}, L["What a dot does when no name you know fits it."])
 			-- (Three or more nodes always shows how many, and learning from
 			-- gathering is always on: no boxes for them. The settings audit, 2026-11-30.)
-			-- (What follows lines up with Ping the dot it finds again.)
+			-- (What follows lines up with the row's tick again.)
 			local subEnd = CreateFrame("Frame", nil, content)
 			subEnd:SetSize(1, 1)
-			subEnd:SetPoint("TOPLEFT", lastSub, "BOTTOMLEFT", lastSub == gather and -20 or -24, -2)
-			subEnd.revealIndent = 20
+			subEnd:SetPoint("LEFT", rowTop, "LEFT", 0, 0)
+			subEnd:SetPoint("TOP", lastSub, "BOTTOM", 0, -4)
 			previousReveal = subEnd
 		end
 		if kind[1] == "minimapRevealNodes" and not cursorNodes then
@@ -16497,72 +16653,74 @@ local function CreateMinimapPanel()
 				previousReveal.revealIndent = 16
 			end
 		end
-		if cursorNodes then
-			-- What the workaround costs: a red "!" after the box's name, the
-			-- words in its tip (a block of red text under it was a lot, the
-			-- user 2026-11-13).
-			local warn = CreateFrame("Frame", nil, content)
-			warn:SetSize(16, 18)
-			local nameText = check.Text or check.text
-			warn:SetPoint("LEFT", nameText or check, "RIGHT", 6, 0)
-			local bang = warn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-			bang:SetPoint("CENTER")
-			bang:SetText("!")
-			bang:SetTextColor(1, 0.3, 0.25)
-			warn:EnableMouse(true)
-			Tooltip(warn, L["A workaround that briefly moves the hidden minimap under your mouse."])
-			-- Where it looks: its Show in row (NodeSweep.lua's cursor.ROW), Open
-			-- world ticked to start with, In combat its fights. (In place of In
-			-- combat too and an Except in row, 2026-11-13.)
-			local rowTop = CreateFrame("Frame", nil, content)
-			rowTop:SetSize(1, 1)
-			-- (Under Ping where it is, at its edge, close under it: the column
-			-- headings make the gap. At the box's own edge it stuck out left
-			-- of it, and a full gap left a hole, seen 2026-11-13.)
-			rowTop:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", 0, 0)
-			local lastRow = ShowTable(content, rowTop, {
-				opts = { anyFight = true }, underHeader = true,
-				-- (Its name 20 narrower for the indent: the columns end where
-				-- the page's other tables do, clear of the scroll bar.)
-				labelWidth = FRAME_LABEL_WIDTH - 20,
-				-- (Just Combat and Location: where it looks and whether in fights,
-				-- the user 2026-11-13. No Always: Location's every place is it.)
-				layout = ns.GRID_PLACE_COMBAT_LAYOUT,
-				{ key = ns.MINIMAP_DOTS_ROW, label = L["Nearby Dots"] },
-			})
-			-- (What comes next goes under the row's whole height, back at the
-			-- box's edge: placed at its label, Quest turn-ins ran into it.)
-			local rowEnd = CreateFrame("Frame", nil, content)
-			rowEnd:SetSize(1, 1)
-			rowEnd:SetPoint("TOPLEFT", lastRow, "BOTTOMLEFT", 0, -8)
-			rowEnd.revealIndent = (previousReveal.revealIndent or 0)
-			previousReveal = rowEnd
-		end
 	end
+	-- Also shows for: what else brings the minimap up, ticks of one dropdown
+	-- under the nodes (boxes till 2026-12-01, the user: "make the page less
+	-- tall"; under Nearby Dots, their pick). Each tick its own setting, as
+	-- when it was a box. (One alone stays a box.)
+	local alsoTicks = {}
+	local function AlsoTick(key, label, tip, extra)
+		local tick = { key = key, label = label, tip = tip, own = true,
+			on = function() return ns.GetDB()[key] end, set = function(value) ns.GetDB()[key] = value end }
+		for k, v in pairs(extra or {}) do tick[k] = v end
+		alsoTicks[#alsoTicks + 1] = tick
+	end
+	for _, kind in ipairs(alsoKinds) do AlsoTick(kind[1], kind[2], kind[3]) end
 	-- Quest givers nearby (QuestGlow.lua): NPC nameplates the game would show
-	-- a quest cursor over. (Hidden on a client without SetUnitCursorTexture.)
+	-- a quest cursor over. (Left out on a client without SetUnitCursorTexture.)
 	if ns.QuestGiversPossible and ns.QuestGiversPossible() then
-		local givers = Check(content, "minimapQuestGivers", L["Quest givers nearby"],
-			L["Shows the minimap while a quest giver is near you."])
-		givers:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", -(previousReveal.revealIndent or 0),
-			previousReveal.revealIndent and -6 or -2)
-		previousReveal = givers
+		AlsoTick("minimapQuestGivers", L["Quest givers nearby"], L["Shows the minimap while a quest giver is near you."])
 	end
 	-- Use Questie DB (Support/QuestieMinimap.lua): Questie's own minimap
-	-- icons reveal it too. Greyed out while Questie isn't loaded; hidden on
+	-- icons reveal it too. Greyed out while Questie isn't loaded; left out on
 	-- retail, which Questie never runs on.
 	if ns.QuestieMinimapPossible and ns.QuestieMinimapPossible() then
-		local questie = Check(content, "minimapQuestie", L["Use Questie DB"],
-			L["Shows the minimap while one of Questie's quest icons is on it."] ..
-			(ns.QuestieLoaded() and "" or ("\n\n" .. L["Needs Questie: it isn't loaded."])))
-		questie:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", -(previousReveal.revealIndent or 0),
+		local QUESTIE_TIP = L["Shows the minimap while one of Questie's quest icons is on it."]
+		AlsoTick("minimapQuestie", L["Use Questie DB"], QUESTIE_TIP, {
+			usable = function() return ns.QuestieLoaded() end,
+			unusableTip = QUESTIE_TIP .. "\n\n" .. L["Needs Questie: it isn't loaded."] })
+	end
+	local function RevealUnder(control, x)
+		control:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", (x or 0) - (previousReveal.revealIndent or 0),
 			previousReveal.revealIndent and -6 or -2)
-		GreyUnless(questie, function() return ns.QuestieLoaded() end)
-		previousReveal = questie
+	end
+	local alsoMenu = #alsoTicks > 1 and TickDropdown(content, alsoTicks, 240)
+	if alsoMenu then
+		local alsoLabel = Label(content, "GameFontHighlight", L["Also shows for"])
+		alsoLabel:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", 4 - (previousReveal.revealIndent or 0), -8)
+		alsoMenu:SetPoint("TOPLEFT", alsoLabel, "BOTTOMLEFT", -4, -4)
+		alsoMenu.rowName = alsoLabel
+		alsoMenu.searchEdges = { top = alsoLabel, bottom = alsoMenu, left = alsoLabel, right = alsoMenu }
+		Tooltip(alsoMenu, L["What else brings the minimap up while it's on it or near you."])
+		ns.revealAlsoMenu = alsoMenu -- (for /cine debug dotname's menu step)
+		previousReveal = alsoMenu
+	else
+		for _, tick in ipairs(alsoTicks) do
+			local box = Check(content, tick.key, tick.label, tick.tip)
+			RevealUnder(box)
+			if tick.usable then GreyUnless(box, function() return tick.usable() end) end
+			previousReveal = box
+		end
+	end
+	-- (Under it, only with Shortest Path Forever loaded and Map pin there:
+	-- its journeys move the pin hop by hop, NodeSweep.lua ns.MapPinIsSPF.)
+	if ns.SPFLoaded and ns.SPFLoaded() then
+		local hasPin = false
+		for _, tick in ipairs(alsoTicks) do
+			if tick.key == "minimapRevealMapPin" then hasPin = true end
+		end
+		if hasPin then
+			local spf = Check(content, "minimapRevealMapPinSkipSPF", L["Not for Shortest Path"],
+				L["Shortest Path Forever's journey pin doesn't show the minimap."])
+			RevealUnder(spf, 20)
+			GreyUnless(spf, function(db) return db.minimapRevealMapPin end)
+			spf.revealIndent = 20
+			previousReveal = spf
+		end
 	end
 	local onTaxi = Check(content, "minimapHideOnTaxi", L["Not on flight paths"],
 		L["Keeps the minimap hidden while you're on a flight path."])
-	onTaxi:SetPoint("TOPLEFT", previousReveal, "BOTTOMLEFT", 0, -2)
+	RevealUnder(onTaxi)
 	previousReveal = onTaxi
 
 
@@ -21296,6 +21454,12 @@ function ns.SettingIds()
 			-- the switch in the page's header: named so, not left blank.)
 			if frame.hiddenSwitch then label = "Enable Page (page header switch)" end
 			local kind = frame:GetObjectType()
+			for _, each in ipairs(frame.searchKeys or {}) do -- (TickDropdown's ticks)
+				if not seen[each.key] then
+					seen[each.key] = true
+					with[#with + 1] = ("%s | %s | %s"):format(each.key, pageName, SearchText(each.label) or "")
+				end
+			end
 			if id and not seen[id] then
 				seen[id] = true
 				with[#with + 1] = ("%s | %s | %s"):format(id, pageName, label or "")

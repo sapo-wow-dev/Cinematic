@@ -44,7 +44,7 @@ ns.TestKit.Define({
 				r:Verdict(ns.db[key] ~= nil, ("%s: still a container, %s = %s"):format(section.tab, key, tostring(ns.db[key])))
 				r:Shot(section.tab .. " tab", { behind = SettingsPanel })
 			end
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 	},
 })

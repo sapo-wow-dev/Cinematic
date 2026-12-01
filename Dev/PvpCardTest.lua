@@ -121,7 +121,7 @@ ns.TestKit.Define({
 			local hits = r:Overlaps(label:GetParent(), panel) -- (its row: the name with its tick and +)
 			r:Verdict(#hits == 0, "nothing over its row")
 			r:Shot("Card Vision Events tab: the PvP row", { behind = panel })
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "duel", title = "a pretend duel starts, then a pretend mob fight", proven = "run 4, 2026-11-23: 4/4", run = function(r)
 			r:Set("cards", true)
@@ -166,13 +166,13 @@ ns.TestKit.Define({
 					tostring(scroll and scroll:GetVerticalScroll())), inView and tick:IsVisible()
 			end
 			local starts = {
-				{ name = "settings closed", go = function() if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end end },
+				{ name = "settings closed", go = function() if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end end },
 				{ name = "on Card Vision's Settings tab", go = function() ns.OpenOptions("Card Settings") end },
 				{ name = "on another page (Camera)", go = function() ns.OpenOptions("Camera") end },
 			}
 			for _, start in ipairs(starts) do
 				for _, id in ipairs({ "cardCombatPvpOn", "combatOnEnter", "cardDuelOn" }) do
-					if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+					if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 					r:Sleep(0.4)
 					start.go()
 					r:Sleep(0.6)
@@ -194,7 +194,7 @@ ns.TestKit.Define({
 					end
 				end
 			end
-			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "update", title = "players from before keep it off", proven = "run 8, 2026-11-23: 6/6", run = function(r)
 			-- (Your own saved settings are a player's from before it: Cinematic

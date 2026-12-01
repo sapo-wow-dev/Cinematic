@@ -241,7 +241,7 @@ ns.TestKit.Define({
 			-- settings): on the page, clear of everything, and its click turns
 			-- it on (as shown: Tools/tests rule test-menu-as-shown).
 			r:Set("healVisionKeepAuras", false)
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			ns.OpenOptions("Heal Vision")
 			r:Sleep(0.8)
 			local canvas = ns.settingsCanvases and ns.settingsCanvases["Heal Vision"]
@@ -270,7 +270,7 @@ ns.TestKit.Define({
 				r:Fail(("the tick isn't shown on the page (found %s): set here instead"):format(tostring(check ~= nil)))
 				r:Set("healVisionKeepAuras", true)
 			end
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			Apply(r)
 			local list, whole, keptUp = LogMembers(r, "parts", true)
 			r:Verdict(#list > 0 and whole == 0, ("%d of %d faded whole (0 wanted)"):format(whole, #list))

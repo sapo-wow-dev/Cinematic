@@ -384,7 +384,7 @@ ns.TestKit.Define({
 			else
 				r:Log("every page made already this session: the timed frames above stand for them")
 			end
-			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.gamepadXIVTestSolo then r:Log("Gamepad XIV was loaded already: list left as it was") return end

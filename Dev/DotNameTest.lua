@@ -214,7 +214,7 @@ ns.TestKit.Define({
 	needs = "Outdoors, Find Minerals or Find Herbs on, an ore or herb dot on your minimap",
 	gamepad = false,
 	files = { "Dev/DotNameTest.lua", "UI/NodeSweep.lua" },
-	settings = { "minimapNodesByCursor", "minimapDotNames" },
+	settings = { "minimapNodesByCursor", "minimapDotNames", "minimapDotPing" },
 	steps = {
 		{ key = "lines", title = "two names on one tooltip: where the extra width comes from", run = function(r)
 			-- (Runs 3 and 6: the Silver Vein + Iron Deposit dot, both behind an
@@ -388,7 +388,7 @@ ns.TestKit.Define({
 			end
 			for _, on in ipairs({ true, false }) do
 				r:Set("minimapNodesByCursor", on)
-				if _G.SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) r:Sleep(0.5) end
+				if _G.SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() r:Sleep(0.5) end
 				ns.FindSetting("minimapDotNames")
 				r:Sleep(3.2) -- (the search looks till the row stays put)
 				local row = Row()
@@ -402,12 +402,12 @@ ns.TestKit.Define({
 				end
 				r:Shot(("Minimap page, Nearby Dots %s"):format(on and "on" or "off"), { behind = SettingsPanel })
 			end
-			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
-		end },
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+		end, proven = "q51cc 2026-12-01: found, clear, greyed both ways under the Nearby Dots row" },
 		{ key = "tabs", title = "Show Advanced's Reveal / Dot names tabs: the gap under the page's tab row", run = function(r)
 			-- (The user's screenshots, 2026-11-30: the two rows touched, before
 			-- and after a 12 px move. Where each really is, then a shot of the top.)
-			if _G.SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) r:Sleep(0.5) end
+			if _G.SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() r:Sleep(0.5) end
 			ns.FindSetting("handleMinimap")
 			r:Sleep(3.2)
 			local rows = ns.minimapTabRows
@@ -434,7 +434,7 @@ ns.TestKit.Define({
 			end
 			r:Sleep(0.5)
 			r:Shot("the Minimap page's top: both tab rows", { behind = SettingsPanel })
-			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "feature", title = "Name what it is: the sweep names the dot it finds", run = function(r)
 			-- (The real feature, NodeSweep.lua cursor.NameDot: Nearby Dots and
@@ -497,9 +497,9 @@ ns.TestKit.Define({
 			r:Set("minimapNodesByCursor", true)
 			r:Set("minimapDotNames", true)
 			-- (minimapIndoors: Keep Open, a tab inside Show Advanced since 2026-11-30.)
-			for _, key in ipairs({ "minimapDotGatherOnly", "minimapDotUnknown", "minimapDotSwitch", "minimapNodePing",
+			for _, key in ipairs({ "minimapDotGatherOnly", "minimapDotUnknown", "minimapDotSwitch", "minimapDotPing",
 				"minimapDotAdded", "minimapIndoors" }) do
-				if _G.SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) r:Sleep(0.5) end
+				if _G.SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() r:Sleep(0.5) end
 				ns.FindSetting(key)
 				r:Sleep(3.2)
 				local entry = ns.FindEntryOf(key)
@@ -525,7 +525,7 @@ ns.TestKit.Define({
 			-- (Name what it is off: its options grey. The page opened again, so
 			-- it's refreshed: run 1 read it before it was.)
 			r:Set("minimapDotNames", false)
-			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) r:Sleep(0.5) end
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() r:Sleep(0.5) end
 			ns.FindSetting("minimapDotGatherOnly")
 			r:Sleep(3.2)
 			local entry = ns.FindEntryOf("minimapDotGatherOnly")
@@ -541,8 +541,8 @@ ns.TestKit.Define({
 			local names = ns.FindEntryOf("minimapDotNames")
 			r:Log("minimapDotNames found as: " .. tostring(names and names.text))
 			r:Shot("Name what it is off", { behind = SettingsPanel })
-			if SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
-		end },
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+		end, proven = "q51cc 2026-12-01: every key found and clear, minimapDotPing too" },
 		{ key = "skill", title = "your gathering skills as Only nodes you can gather reads them", run = function(r)
 			for _, each in ipairs({ { "Mining", 186 }, { "Herbalism", 182 } }) do
 				r:Probe(("C_SkillInfo.GetSkillLineInfoByID(%d) %s"):format(each[2], each[1]), function()
@@ -741,5 +741,154 @@ ns.TestKit.Define({
 			r:Verdict(look == 0, ("mouselook never flicked on (%d flips)"):format(look))
 			r:Verdict(#hitches == 0, ("no frame over %d ms (%d)"):format(HITCH * 1000, #hitches))
 		end },
+		{ key = "pingkinds", title = "Ping the dot it finds: which kinds of dot get the ping", run = function(r)
+			-- (2026-12-01: the box became ticks per kind. Made-up finds, no
+			-- hover: DotKinds reads each, PingWanted against the ticks, then
+			-- Mark itself, the game's ping counted by MINIMAP_PING.)
+			local DOT = ns.CURSOR_DOT_NAMES.dot
+			local function Kinds(set)
+				local list = {}
+				for kind in pairs(set) do list[#list + 1] = kind end
+				table.sort(list)
+				return table.concat(list, ",")
+			end
+			local function Fit(...)
+				local fit = {}
+				for _, kind in ipairs({ ... }) do fit[#fit + 1] = { name = "made-up " .. kind, kind = kind } end
+				return { fits = { fit }, w = 1, h = 1 }
+			end
+			local tracked = {}
+			for i = 1, C_Minimap.GetNumTrackingTypes() do
+				local info = C_Minimap.GetTrackingInfo(i)
+				if type(info) == "table" and info.active then
+					local kind = ({ [2580] = "ore", [2383] = "herb", [2481] = "treasure" })[info.spellID]
+					if kind then tracked[#tracked + 1] = kind end
+				end
+			end
+			table.sort(tracked)
+			r:Log("tracking on now (Find Minerals/Herbs/Treasure): " .. (#tracked > 0 and table.concat(tracked, ",") or "none"))
+			local unnamed = #tracked == 1 and tracked[1] or "unknown"
+			local cases = {
+				{ "a named ore dot", DOT, Fit("ore"), "ore" },
+				{ "a named herb dot", DOT, Fit("herb"), "herb" },
+				{ "a chest", DOT, Fit("treasure"), "treasure" },
+				{ "two nodes: ore + herb", DOT, Fit("ore", "herb"), "herb,ore" },
+				{ "no name (names off)", DOT, nil, unnamed },
+				{ "no name fits", DOT, { fits = {}, w = 1, h = 1 }, unnamed },
+				{ "three nodes", DOT, { fits = {}, many = 3 }, #tracked > 0 and table.concat(tracked, ",") or "unknown" },
+			}
+			for _, case in ipairs(cases) do
+				local got = Kinds(ns.DotKinds(case[2], case[3]))
+				r:Verdict(got == case[4], ("%s: kinds %s (want %s)"):format(case[1], got, case[4]))
+			end
+			for _, ticks in ipairs({ "herb", "ore,treasure", "unknown", "" }) do
+				r:Set("minimapDotPing", ticks)
+				local want = { ore = ticks:find("ore") ~= nil, herb = ticks:find("herb") ~= nil }
+				r:Verdict(ns.DotPingWanted({ ore = true }) == want.ore and ns.DotPingWanted({ herb = true }) == want.herb
+					and ns.DotPingWanted({ ore = true, herb = true }) == (want.ore or want.herb),
+					("ticked %q: ore %s, herb %s, ore+herb %s"):format(ticks, tostring(ns.DotPingWanted({ ore = true })),
+						tostring(ns.DotPingWanted({ herb = true })), tostring(ns.DotPingWanted({ ore = true, herb = true }))))
+			end
+			-- Mark itself: herbs only ticked, an ore find doesn't ping, a herb one
+			-- does. (Counted by a hook on Minimap:PingLocation: Forever has no
+			-- MINIMAP_PING for addons, rule forever.minimap.ping-event-closed;
+			-- q51cc 2026-12-01 errored on it.)
+			if not ns.dotPingHooked then
+				ns.dotPingHooked, ns.dotPingCalls = true, 0
+				hooksecurefunc(Minimap, "PingLocation", function() ns.dotPingCalls = ns.dotPingCalls + 1 end)
+			end
+			local calls = ns.dotPingCalls
+			local function Pings() return ns.dotPingCalls - calls end
+			r:Set("minimapDotPing", "herb")
+			local before = ns.nodePingAt
+			local last = ns.DotMarkTry(DOT, Fit("ore"))
+			r:Sleep(1)
+			r:Verdict(last and last.pinged == false and Pings() == 0 and ns.nodePingAt == before,
+				("an ore find with herbs ticked: no ping (decided %s, PingLocation calls %d)"):format(
+					tostring(last and last.pinged), Pings()))
+			last = ns.DotMarkTry(DOT, Fit("herb"))
+			r:Sleep(1)
+			r:Verdict(last and last.pinged == true and Pings() == 1 and ns.nodePingAt ~= before,
+				("a herb find: pinged (decided %s, kinds %s, PingLocation calls %d)"):format(tostring(last and last.pinged),
+					tostring(last and last.kinds), Pings()))
+			r:Shot("the herb find's ping on the minimap", { behind = Minimap })
+		end, seconds = 4 },
+		{ key = "revealmenu", title = "the Reveal tab: Nearby Dots row tick, ping dropdown, Also shows for", run = function(r)
+			-- (2026-12-01: the Nearby Dots box joined its Show in row; the ping
+			-- box and the reveal boxes became dropdowns of ticks. Each state of
+			-- the tab, every control's place, each tick found and saved.)
+			local function Open(key)
+				if _G.SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() r:Sleep(0.5) end
+				ns.FindSetting(key)
+				r:Sleep(3.2) -- (the search looks till the row stays put)
+				local entry = ns.FindEntryOf(key)
+				return entry and entry.edges and entry.edges.top
+			end
+			local function Clear(label, frame)
+				if not (frame and ns.Flag(frame:IsVisible())) then
+					r:Verdict(false, label .. " is on the page")
+					return
+				end
+				local hits = r:Overlaps(frame, SettingsPanel)
+				r:Verdict(#hits == 0, label .. " covers nothing: " .. (#hits > 0 and table.concat(hits, "; ") or "none"))
+			end
+			r:Set("minimapNodesByCursor", true)
+			r:Set("minimapDotPing", "ore,herb,treasure,unknown")
+			local box = Open("minimapNodesByCursor")
+			r:Verdict(box and box.GetObjectType and box:GetObjectType() == "CheckButton" and ns.Flag(box:IsVisible()),
+				"/cine find minimapNodesByCursor lands on the row's tick")
+			r:Verdict(box and box:GetChecked() == true, "the row's tick shows Nearby Dots on")
+			local ping, also, warn = ns.dotPingMenu, ns.revealAlsoMenu, ns.dotsRowWarn
+			Clear("the row's tick", box)
+			Clear("the red !", warn)
+			Clear("Ping the dot it finds", ping)
+			for _, key in ipairs({ "minimapDotSwitch", "minimapDotNames", "minimapHideOnTaxi" }) do
+				local entry = ns.FindEntryOf(key)
+				Clear(key, entry and entry.edges and entry.edges.top)
+			end
+			if also then Clear("Also shows for", also) else r:Log("no Also shows for (one tick or none here: boxes)") end
+			r:Log("ping shows: " .. tostring(ping and ping.TickShown and ping.TickShown()))
+			r:Shot("Reveal tab, Nearby Dots on", { behind = SettingsPanel })
+			-- The ping's ticks: herbs off, saved, shown.
+			if ping and ping.TickSet then
+				local labels = ping.TickLabels()
+				r:Log("ping ticks: " .. table.concat(labels, " / "))
+				ping.TickSet(2, false)
+				r:Verdict(ns.db.minimapDotPing == "ore,treasure,unknown",
+					"Herbs unticked: saved as " .. tostring(ns.db.minimapDotPing))
+				r:Verdict(not ping.TickShown():find(labels[2], 1, true), "the dropdown shows: " .. ping.TickShown())
+				for i = 1, #labels do ping.TickSet(i, false) end
+				r:Verdict(ns.db.minimapDotPing == "", "all unticked: saved empty, no ping")
+				r:Log("all unticked shows: " .. ping.TickShown())
+			end
+			-- Also shows for: each tick found by /cine find, and saved as its own setting.
+			if also and also.searchKeys then
+				for _, each in ipairs(also.searchKeys) do
+					local entry = ns.FindEntryOf(each.key)
+					r:Verdict(entry and entry.edges and entry.edges.bottom == also,
+						("/cine find %s (%s) lands on Also shows for"):format(each.key, each.label))
+				end
+				local first = also.searchKeys[1].key
+				local was = ns.db[first] and true or false
+				also.TickSet(1, not was)
+				r:Verdict((ns.db[first] and true or false) == not was, ("ticking %s saves it: %s"):format(first, tostring(ns.db[first])))
+				also.TickSet(1, was)
+				r:Log("Also shows for shows: " .. also.TickShown())
+				r:Log("Questie loaded: " .. tostring(ns.QuestieLoaded and ns.QuestieLoaded()) .. "; Shortest Path loaded: "
+					.. tostring(ns.SPFLoaded and ns.SPFLoaded()))
+			end
+			local found = Open("minimapRevealTurnIns")
+			r:Verdict(found ~= nil and ns.Flag(found:IsVisible()), "/cine find minimapRevealTurnIns opens the tab at it")
+			-- Nearby Dots off: the row and what's under it grey; Also shows for doesn't.
+			r:Set("minimapNodesByCursor", false)
+			Open("minimapNodesByCursor")
+			r:Verdict(ping and ping.IsEnabled and not ping:IsEnabled(), "Nearby Dots off: Ping the dot it finds greys")
+			local names = ns.FindEntryOf("minimapDotNames")
+			names = names and names.edges and names.edges.top
+			r:Verdict(names and names.IsEnabled and not names:IsEnabled(), "Nearby Dots off: Name what it is greys")
+			if also then r:Verdict(also:IsEnabled() ~= false, "Also shows for stays usable") end
+			r:Shot("Reveal tab, Nearby Dots off", { behind = SettingsPanel })
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+		end, seconds = 30 },
 	},
 })

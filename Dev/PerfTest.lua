@@ -166,7 +166,7 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "cine", title = "CineMode on", run = function(r)
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			r:Set("enabled", true)
 			r:Set("fadeUI", true)
 			local on = Within(r, 8, function() return ns.lastCinematic end)

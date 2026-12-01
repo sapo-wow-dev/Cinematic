@@ -193,7 +193,10 @@ local DEFAULTS = {
 	-- Forever game 70862 on): the cursor sweep, the faded minimap moved under
 	-- your real mouse (NodeSweep.lua). Off to start with: it's a workaround.
 	minimapNodesByCursor = true, -- (on again 2026-11-10: the quest area outline is hidden while faded now, NodeSweep.lua)
-	minimapNodePing = true,       -- ...and pings where it heard what it found (NodeSweep.lua cursor.Mark)
+	-- ...and pings where it heard what it found, for the kinds ticked (comma
+	-- list of ore, herb, treasure, unknown; "" none: NodeSweep.lua cursor.Mark).
+	-- (Was minimapNodePing, on or off, till 2026-12-01: Migrations.lua.)
+	minimapDotPing = "ore,herb,treasure,unknown",
 	minimapDotNames = true,       -- ...and names the ore or herb by the minimap (NodeSweep.lua cursor.NameDot, 2026-11-30)
 	-- ...and under that (NodeSweep.lua cursor.Judge, cursor.Learn, cursor.SwitchTick):
 	minimapDotGatherOnly = true,  -- only nodes your skill can gather bring it up

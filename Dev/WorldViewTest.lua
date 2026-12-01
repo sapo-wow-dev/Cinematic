@@ -412,7 +412,7 @@ ns.TestKit.Define({
 			r:Sleep(0.5)
 			r:Verdict(db.letterboxLinked == false and db.letterboxSizeBottom == TOP,
 				"unlinked again: the bottom keeps the height it showed")
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			ns.worldViewKey = nil
 			Cinematic_ToggleLetterbox()
 			Until(5, function() return not ns.LetterboxUp() end)

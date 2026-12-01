@@ -6218,6 +6218,30 @@ STEPS[#STEPS + 1] = function()
 	ns.db.dotGatherOffV1 = true
 end
 
+-- Ping the dot it finds: once a box (minimapNodePing), now which kinds of dot
+-- get the ping (minimapDotPing, 2026-12-01). Unticked: none ticked. In the
+-- settings, saved profiles and reset points, unless set already. Once. (The
+-- Mark where it is step at the top still reads minimapNodePing: it's left.)
+function ns.DotPingFromBox(db)
+	local function Move(store)
+		if type(store) == "table" and store.minimapNodePing == false and store.minimapDotPing == nil then
+			store.minimapDotPing = ""
+		end
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Move(saved)
+			if type(saved) == "table" then Move(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.dotPingKindsV1 then return end
+	if not ns.newInstall then ns.DotPingFromBox(ns.db) end
+	ns.db.dotPingKindsV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

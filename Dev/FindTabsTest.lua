@@ -112,7 +112,7 @@ ns.TestKit.Define({
 	settings = { "cardDepartureLineEdges" },
 	finish = function()
 		tracing = nil
-		if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+		if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 	end,
 	steps = {
 		{ key = "plates", title = "Nameplates and Names tabs", run = Cases({

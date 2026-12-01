@@ -60,7 +60,7 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "live", title = "the row takes CineMode off and lets it back", run = function(r)
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			r:Set("enabled", true)
 			r:Set("fadeUI", true)
 			r:Set("cineExitAlways", true)
@@ -112,7 +112,7 @@ ns.TestKit.Define({
 			r:Verdict(not Usable(box.stayInCombat) and not Usable(box.revealAtNPCs) and not Usable(box.offWhileMoving),
 				"ticked: boxes greyed")
 			r:Shot("ticked: boxes greyed, row usable", { behind = tab })
-			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 	},
 })
