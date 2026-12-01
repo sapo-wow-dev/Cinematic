@@ -52,6 +52,13 @@ local PARTS = {
 		hang = true, tip = "The shield shown for a cast you can't interrupt." },
 	{ key = "softTarget", path = "SoftTargetFrame", label = "Soft target icon", scale = true, hang = true, frame = true,
 		tip = "The interact or quest icon over your soft target." },
+	-- (Cinematic's own, not the game's (PlateParts.lua's class icon, its field on the unit
+	-- frame): own, placed straight (OwnSpot below), no anchors mirrored. The role icon goes
+	-- with it: beside it, or in its place when it's not up. noTarget: nothing hangs on it,
+	-- as only players have one.)
+	{ key = "classIcon", path = "cinematicClassIcon", label = "Class icon", scale = true, hang = true, frame = true,
+		own = true, noTarget = true,
+		tip = "Cinematic's class icon on players' plates (the Icons page), and the role icon beside it." },
 }
 ns.PLATE_LAYOUT_PARTS = PARTS
 local PART_BY_KEY = {}
@@ -403,7 +410,7 @@ end
 -- How each part counts for Balanced when its Balance isn't set: the parts that
 -- only sometimes show (a marker, the elite mark, buffs, crowd control) only
 -- while they're up, the rest always (the user, 2026-11-25: "Count while shown").
-local DEFAULT_COUNT = { marker = "shown", elite = "shown", buffs = "shown", crowd = "shown" }
+local DEFAULT_COUNT = { marker = "shown", elite = "shown", buffs = "shown", crowd = "shown", classIcon = "shown" }
 ns.PLATE_LAYOUT_DEFAULT_COUNT = DEFAULT_COUNT
 function ns.PlateLayoutCountOf(layout, key)
 	local p = type(layout) == "table" and type(layout.parts) == "table" and layout.parts[key]
@@ -508,7 +515,67 @@ end
 local function HangTarget(unitFrame, to)
 	if to == "plate" then return unitFrame end
 	local part = PART_BY_KEY[to]
-	return part and Field(unitFrame, part.path) or nil
+	return part and not part.noTarget and Field(unitFrame, part.path) or nil
+end
+
+-- ---------------------------------------------------------------------------
+-- Our own parts (the class icon): where one goes, by its part's settings p (nil:
+-- its own spot, just left of the bar, PlateParts.lua's), as { point, rel,
+-- relPoint, x, y }, and its size, times its own.
+local function OwnSpot(unitFrame, p)
+	local R = ns.PLATE_LAYOUT_RANGE
+	local x, y = Clamp(Num(p and p.x, 0), R.x), Clamp(Num(p and p.y, 0), R.y)
+	local scale = math.max(0.25, Num(p and p.scale, 1))
+	if p and p.to then
+		local side = SIDES[p.side or "right"] or SIDES.right
+		local target = HangTarget(unitFrame, p.to)
+		if target then
+			local gap = Num(p.gap, 0)
+			return { side[1], target, side[2], side[3] * gap + x, side[4] * gap + y }, scale
+		end
+	end
+	local bar = unitFrame.HealthBarsContainer or unitFrame.healthBar or unitFrame
+	return { "RIGHT", bar, "LEFT", -3 + x, y }, scale
+end
+-- Where a plate's class icon goes now (PlateParts.lua asks on each refresh): the
+-- layout its unit's kind takes while the layout's on, a copy's own (its page's).
+function ns.PlateLayoutIconSpot(plate)
+	local unitFrame = plate and plate.UnitFrame
+	if not unitFrame then return nil end
+	local layout
+	if plate.gameCopy then
+		layout = plate.layoutNow
+	elseif Active() then
+		layout = ns.PlateLayoutFor(ns.PlateLayoutKindOf(unitFrame.unit))
+	end
+	return OwnSpot(unitFrame, layout and ns.PlateLayoutPart(layout, "classIcon") or nil)
+end
+-- A stand-in class icon on our copy of the game's plate (the previews), for a player
+-- sample (its class, ns.SetGamePlateUnit's plate.unitClass): the Layout tab places it.
+local function CopyClassIcon(plate, unitFrame, p)
+	local icon = unitFrame.cinematicClassIcon
+	local class = not plate.measuring and plate.unitClass
+	local coords = class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
+	if not coords then
+		if icon then icon:Hide() end
+		return
+	end
+	if not icon then
+		icon = CreateFrame("Frame", nil, unitFrame)
+		local bar = unitFrame.HealthBarsContainer or unitFrame
+		icon:SetFrameLevel((bar.GetFrameLevel and bar:GetFrameLevel() or 0) + 5)
+		icon.texture = icon:CreateTexture(nil, "OVERLAY")
+		icon.texture:SetAllPoints()
+		icon.texture:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+		unitFrame.cinematicClassIcon = icon
+	end
+	icon.texture:SetTexCoord(unpack(coords))
+	local spot, scale = OwnSpot(unitFrame, p)
+	local size = 22 * (ns.db and ns.db.plateIconSize or 1) * scale -- (as PlateParts sizes the real one)
+	icon:SetSize(size, size)
+	icon:ClearAllPoints()
+	icon:SetPoint(unpack(spot))
+	icon:Show()
 end
 -- A frame's anchors as far as they can be known: watched, read off it (our
 -- copies), or the recipe's (by its path on the unit frame).
@@ -630,6 +697,10 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 	-- (Never touched: the game's as it is. A level box hidden by Cinematic still
 	-- moves crowd control in, with no layout too: see ns.PlateLayoutLevelHidden.)
 	local noLevel = levelHidden[plate] and (plate.gameCopy or (ns.StyleOn and ns.StyleOn())) and true or nil
+	-- (A copy's stand-in class icon, with or without a layout: the previews show it on a player.)
+	if plate.gameCopy then
+		CopyClassIcon(plate, unitFrame, layout and type(layout.parts) == "table" and layout.parts.classIcon or nil)
+	end
 	if not layout and not layoutHooked[unitFrame] and not noLevel then return end
 	HookLayout(plate, unitFrame)
 	local parts = layout and type(layout.parts) == "table" and layout.parts or {}
@@ -659,7 +730,13 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 		end
 	end
 	for _, part in ipairs(PARTS) do
-		if part.key ~= "softTarget" then
+		if part.own then
+			-- (Ours: placed straight, by PlateParts, which asks ns.PlateLayoutIconSpot; a
+			-- copy's stand-in above.)
+			if not plate.gameCopy and ns.PlacePlateIcons then
+				ns.PlacePlateIcons(plate)
+			end
+		elseif part.key ~= "softTarget" then
 			local frame = Field(unitFrame, part.path)
 			if frame and frame.ClearAllPoints then
 				local t = Watch(frame, plate)
@@ -839,6 +916,8 @@ function ns.PlateLayoutChanged()
 	version = version + 1
 	AllPlates(function(plate)
 		if Active() or layoutHooked[plate.UnitFrame or false] then ApplyPlate(plate) end
+		-- (The class icon, ours: placed again whatever the layout, its spot back with it off.)
+		if ns.PlacePlateIcons then ns.PlacePlateIcons(plate) end
 	end)
 end
 

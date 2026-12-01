@@ -144,7 +144,9 @@ Advance(400) -- (19 states shot on two previews, paced)
 local log = CinematicDB.plateMatchTestLog
 local done = Has(log, "DONE: ")
 -- (16 skips: the preview's 11, and the layout steps' 5 measured ones (offline places nothing, no fight).)
-Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 17 skip", 1, true) ~= nil, -- (+1: the editor beside the preview, not measured offline, 2026-11-25)
+-- (+1: the editor beside the preview, not measured offline, 2026-11-25; +1: no player's class icon up
+-- offline, layoutlive's Class icon check, 2026-12-01.)
+Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 18 skip", 1, true) ~= nil,
 	done or Has(log, "verdict FAIL") or Has(log, "STOPPED"))
 Check("no Lua error in the test", Has(log, "FAIL Lua error") == nil, Has(log, "FAIL Lua error"))
 Check("full: the proven steps run too", Has(log, "proven, left out") == nil and Has(log, "step 1 templates") ~= nil)
@@ -211,7 +213,8 @@ Advance(200)
 log = CinematicDB.plateMatchTestLog
 done = Has(log, "DONE: ")
 Check("plain: finished, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil, done or Has(log, "verdict FAIL"))
--- (The page's step only: the three layout steps proven 2026-11-25, runs q57bf and q2431.)
+-- (The page's step only: the three layout steps proven, runs q57bf, q2431 and (with the Class icon
+-- part, 2026-12-01) q6829.)
 Check("plain: the page's step only, of eight", Has(log, "start: /cine debug platematch, .*1 of 8 step") ~= nil
 	and Has(log, "step %d stylepage") ~= nil and Has(log, "step %d preview") == nil, Has(log, "start:"))
 Check("plain: each unit with its debuffs and crowd control, no state loop", Count(log, "verdict PASS stylepage: page state %a+:") == 0

@@ -434,6 +434,7 @@ ns.TestKit.Define({
 	title = "Nameplate preview match",
 	about = "the nameplate previews built on the game's own plate: every sample and state, the page, a real plate",
 	needs = "A mob with a nameplate to target, out of a fight",
+	gamepad = false, -- (it opens and closes the Settings panel: its close path differs with the gamepad UI)
 	cvars = CVARS,
 	settings = { "combatTextStyle", "handlePlateStyle" },
 	context = function()
@@ -803,7 +804,7 @@ ns.TestKit.Define({
 			-- (Rebuilt look, 2026-11-25: the user, "this looks like shit"; proven again in run q2e75.)
 			-- (Its guides rebuilt as marks off the plate, 2026-11-25, proven in run q2431; then
 			-- picking a part shows it and the Buffs sample: to prove again.)
-			proven = "platematch q7ba3 + qa2a4 (2026-11-25): guides in all three centers, every part picked shows, popped out, no keyboard held, 27 of 27",
+			proven = "platematch q6829 (2026-12-01): guides, balance, every part picked shows, the Class icon moved, sized, hung and mirrored, popped out, no keyboard held",
 			run = function(r)
 			-- (Its level box as its page says: your own Hidden takes it off the preview and out of the
 			-- readout, run q38ce read "Centered" where the test wants it 26 right.)
@@ -1137,6 +1138,85 @@ ns.TestKit.Define({
 				for _, key in ipairs(before2) do if not statesNow2[key] then ns.TogglePlatePreviewState(key) end end
 				page.Redraw()
 			end
+			-- The class icon, Cinematic's own part (2026-12-01): picked from All plates, the preview
+			-- turns to a player with the icon just left of the bar; moved and sized, hung over the
+			-- name, mirrored; then put back. (Its real plates: layoutlive.)
+			if measured then
+				page.Edit("all")
+				page.Select("classIcon")
+				page.Redraw()
+				r:Sleep(0.3)
+				local icon = copy.cinematicClassIcon
+				local hbc = copy.HealthBarsContainer
+				local cs = copy:GetEffectiveScale()
+				-- (The icon's right edge to the bar's left, in the plate's units: 3 as the game's spot.)
+				local function IconGap()
+					local okG, ir, bl = pcall(function()
+						return icon:GetRight() * icon:GetEffectiveScale(), hbc:GetLeft() * hbc:GetEffectiveScale()
+					end)
+					return okG and ir and bl and (bl - ir) / cs or nil
+				end
+				r:Verdict(icon ~= nil and icon:IsVisible() and page.holder.gamePlate.unitClass ~= nil,
+					("class icon picked: a player on the preview (%s), its icon shown"):format(
+					tostring(page.holder.gamePlate.unitClass)))
+				if icon then
+					local g0 = IconGap()
+					r:Verdict(g0 ~= nil and math.abs(g0 - 3) < 1.5, ("class icon: just left of the bar, %s off it"):format(S(g0)))
+					r:Verdict(page.hits.classIcon ~= nil and page.hits.classIcon:IsShown(), "class icon: clickable on the preview")
+					r:Shot("Layout tab, Class icon picked: a player, its icon left of the bar", { behind = panel })
+					local base = 22 * (ns.db.plateIconSize or 1)
+					r:Set("plateLayoutData", { all = { parts = { classIcon = { x = 12, scale = 1.5 } } } })
+					ns.PlateLayoutChanged()
+					page.Redraw()
+					if page.Refresh then page.Refresh() end
+					r:Sleep(0.3)
+					local g1, w1 = IconGap(), icon:GetWidth()
+					r:Verdict(g1 ~= nil and math.abs(g1 + 9) < 1.5 and math.abs(w1 - base * 1.5) < 0.5,
+						("class icon 12 right and 150%%: %s off the bar (want -9), %s wide (want %s)"):format(S(g1), S(w1),
+						S(base * 1.5)))
+					r:Shot("Layout tab, Class icon 12 right, 150%", { behind = panel })
+					r:Set("plateLayoutData", { all = { parts = { classIcon = { to = "name", side = "above", gap = 2 } } } })
+					ns.PlateLayoutChanged()
+					page.Redraw()
+					r:Sleep(0.3)
+					local okH, ib, nt = pcall(function()
+						return icon:GetBottom() * icon:GetEffectiveScale(), copy.name:GetTop() * copy.name:GetEffectiveScale()
+					end)
+					local up = okH and ib and nt and (ib - nt) / cs or nil
+					r:Verdict(up ~= nil and math.abs(up - 2) < 1.5, ("class icon hung above the name: %s over it (want 2)"):format(S(up)))
+					r:Shot("Layout tab, Class icon hung above the name", { behind = panel })
+					-- (Mirrored: across the bar's middle, right of the bar.)
+					-- (Measured off the preview as it's drawn: back at its own spot first. Run q0ae6 mirrored
+					-- it while still hung over the name, its middle on the bar's: moved by 0.)
+					r:Set("plateLayoutData", { all = { parts = {} } })
+					ns.PlateLayoutChanged()
+					page.Redraw()
+					r:Sleep(0.3)
+					ns.PlateLayoutMirror(ns.PlateLayoutGet("all", true), "classIcon", page.holder.gamePlate)
+					ns.PlateLayoutChanged()
+					page.Redraw()
+					r:Sleep(0.3)
+					local okM, il, br = pcall(function()
+						return icon:GetLeft() * icon:GetEffectiveScale(), hbc:GetRight() * hbc:GetEffectiveScale()
+					end)
+					local past = okM and il and br and (il - br) / cs or nil
+					r:Verdict(past ~= nil and math.abs(past - 3) < 1.5, ("class icon mirrored: right of the bar, %s off it (want 3)")
+						:format(S(past)))
+					r:Shot("Layout tab, Class icon mirrored", { behind = panel })
+					-- (Hung on nothing: the class icon isn't in another part's Hang on list.)
+					local inList = false
+					for _, part in ipairs(ns.PLATE_LAYOUT_PARTS) do
+						if part.key == "classIcon" then inList = not part.noTarget end
+					end
+					r:Verdict(not inList, "nothing hangs on the class icon (not a Hang on choice)")
+				end
+				r:Set("plateLayoutData", {})
+				ns.PlateLayoutChanged()
+				if page.holder.PickSample then page.holder.PickSample(1) end
+				page.Select("level")
+				page.Redraw()
+				r:Sleep(0.2)
+			end
 			-- The shared preview frame (the user, 2026-11-25: "i cant pop it out"): popped out into
 			-- its window, the plate and its parts still there and clickable, then put back. Your
 			-- pop-out choice (account-wide) as it was after.
@@ -1175,7 +1255,7 @@ ns.TestKit.Define({
 			r:Verdict(not (okK and kb == true), "settings closed: no keyboard held")
 		end },
 		{ key = "layoutlive", title = "a layout on your target's real plate: moved, kept, put back, no errors",
-			proven = "platematch q2b06 + q57bf (2026-11-25): 14 moved, kept through the game's re-layout, 0 errors, all back",
+			proven = "platematch q6829 (2026-12-01): 14 moved, the Class icon's spot 4 up, kept through the game's re-layout, 0 errors, all back",
 			run = function(r)
 			if not ns.PlateLayoutApply then return r:Skip(NoStyle()) end
 			r:WaitFor("Target any mob with a nameplate (no need to fight it).", { check = function()
@@ -1216,6 +1296,24 @@ ns.TestKit.Define({
 			else r:Verdict(moved >= 8, moved .. " parts moved on the plates (every part asked, on each plate up)") end
 			r:Shot("your target's plate: name 10 up, the rest 4 up, level box left of a bigger marker, balanced",
 				nil) -- (no panel: behind a plate it covered the plate, run qb095)
+			-- The class icon's spot on a real plate (4 up with the rest), and any player's class icon
+			-- up nearby placed there (none near: only the spot checked).
+			local livePlate = C_NamePlate.GetNamePlateForUnit("target")
+			local spot = livePlate and ns.PlateLayoutIconSpot and ns.PlateLayoutIconSpot(livePlate)
+			r:Verdict(spot ~= nil and spot[1] == "RIGHT" and spot[4] == -3 and spot[5] == 4,
+				"class icon spot on your target's plate: 4 up, left of the bar: " .. (spot and (tostring(spot[1]) .. " "
+				.. S(spot[4]) .. "," .. S(spot[5])) or "none"))
+			local icons, placedRight = 0, 0
+			for _, each in ipairs(C_NamePlate.GetNamePlates() or {}) do
+				local cls = ns.PlateIconFrames and ns.PlateIconFrames(each)
+				if cls and cls:IsShown() then
+					icons = icons + 1
+					if (cls.spotKey or ""):find("-3,4@", 1, true) then placedRight = placedRight + 1 end
+				end
+			end
+			r:Log(("  players' class icons up: %d, %d at the layout's spot"):format(icons, placedRight))
+			if icons > 0 then r:Verdict(placedRight == icons, placedRight .. " of " .. icons .. " class icons at the layout's spot")
+			else r:Skip("no player's class icon up nearby: the real icon's place not seen") end
 			-- Kept: the game lays every plate out again when its debuff padding
 			-- changes (its CVar callback runs the game's own UpdateAnchors, not
 			-- through our hook: the stray re-anchor path, put right next frame).

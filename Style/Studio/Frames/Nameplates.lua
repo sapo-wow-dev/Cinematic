@@ -621,7 +621,8 @@ for _, part in ipairs(ns.PLATE_LAYOUT_PARTS or {}) do
 			local choices = { { "game", L["Where the game hangs it"] } }
 			local plate = LayoutPlate()
 			for _, other in ipairs(ns.PLATE_LAYOUT_PARTS) do
-				if other.key ~= key and not (ns.PlateLayoutWouldLoop and plate and plate.gameCopy
+				-- (noTarget: the class icon, on players' plates only: nothing hangs on it.)
+				if other.key ~= key and not other.noTarget and not (ns.PlateLayoutWouldLoop and plate and plate.gameCopy
 					and ns.PlateLayoutWouldLoop(plate, key, other.key)) then
 					choices[#choices + 1] = { other.key, L["On: %s"]:format(L[other.label]) }
 				end

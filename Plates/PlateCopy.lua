@@ -233,6 +233,9 @@ function ns.SetGamePlateUnit(plate, kind, name, color, nameColor, givenClass)
 	local bar = copy.HealthBarsContainer.healthBar
 	local mine = UnitEffectiveLevel and UnitEffectiveLevel("player") or UnitLevel("player") or 1
 	local game, level, levelColor
+	-- (Another player's class: Cinematic's class icon on it, PlateLayout.lua's stand-in. Not
+	-- on your own plate, as on your real one.)
+	plate.unitClass = (kind == "enemy player" or kind == "friendly player") and givenClass or nil
 	if kind == "player" or kind == "enemy player" or kind == "friendly player" then
 		local class = givenClass or select(2, UnitClass("player"))
 		local classColor = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]

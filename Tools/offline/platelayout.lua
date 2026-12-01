@@ -306,9 +306,11 @@ local function CX(frame) local l, r = frame:Rect() return (l + r) / 2 end
 local function Snapshot(uf)
 	local shot = {}
 	for _, part in ipairs(ns.PLATE_LAYOUT_PARTS) do
-		local f = Field(uf, part.path)
-		local l, r, b, t = f:Rect()
-		shot[part.key] = { l, r, b, t }
+		if not part.own then -- (the class icon: Cinematic's, section 11)
+			local f = Field(uf, part.path)
+			local l, r, b, t = f:Rect()
+			shot[part.key] = { l, r, b, t }
+		end
 	end
 	return shot
 end
@@ -425,7 +427,7 @@ local function GroupCX(keys)
 	return (l + r) / 2
 end
 local ALL = {}
-for _, part in ipairs(ns.PLATE_LAYOUT_PARTS) do ALL[#ALL + 1] = part.key end
+for _, part in ipairs(ns.PLATE_LAYOUT_PARTS) do if not part.own then ALL[#ALL + 1] = part.key end end
 -- (These checks count every part, as all did by default before 2026-11-25: the parts
 -- that only sometimes show set to Always counts. The new default after them.)
 local ALWAYS = { count = "always" }
@@ -538,6 +540,56 @@ Flush()
 Check("preview: kept after the game's control pass", Near(L(preview.UnitFrame.RaidTargetFrame), gameP.marker[1] - 8))
 ns.PlateLayoutApply(preview, false)
 Check("preview: put back", Same(gameP, Snapshot(preview.UnitFrame)))
+
+-- 11. The class icon: Cinematic's own part, placed straight ----------------------
+local FrameMeta = getmetatable(UIParent)
+function FrameMeta:SetFrameLevel(level) self.level = level end
+function FrameMeta:GetFrameLevel() return self.level or 0 end
+function FrameMeta:SetTexture() end
+function FrameMeta:SetTexCoord() end
+CLASS_ICON_TCOORDS = { WARRIOR = { 0, 0.25, 0, 0.25 } }
+local placed = {}
+ns.PlacePlateIcons = function(plate) placed[plate] = (placed[plate] or 0) + 1 end
+local hbcA = ufA.HealthBarsContainer
+Set({ parts = {} })
+local spot, scale = ns.PlateLayoutIconSpot(plateA)
+Check("class icon, no layout: just left of the bar", spot and spot[1] == "RIGHT" and spot[2] == hbcA and spot[3] == "LEFT"
+	and spot[4] == -3 and spot[5] == 0 and scale == 1)
+Check("class icon: placed again on every layout change", (placed[plateA] or 0) >= 1, placed[plateA])
+Set({ parts = { classIcon = { x = 10, y = 4, scale = 1.5 } } })
+spot, scale = ns.PlateLayoutIconSpot(plateA)
+Check("class icon moved and sized: the layout on", ns.PlateLayoutActive() and spot[2] == hbcA and spot[4] == 7
+	and spot[5] == 4 and scale == 1.5, spot and (tostring(spot[4]) .. "," .. tostring(spot[5]) .. " x" .. tostring(scale)))
+Set({ parts = { classIcon = { to = "name", side = "above", gap = 2 } } })
+spot = ns.PlateLayoutIconSpot(plateA)
+Check("class icon hung above the name", spot[1] == "BOTTOM" and spot[2] == ufA.name and spot[3] == "TOP" and spot[4] == 0
+	and spot[5] == 2)
+ns.db.plateLayout = false
+ns.PlateLayoutChanged()
+spot = ns.PlateLayoutIconSpot(plateA)
+Check("switch off: the class icon's own spot", spot[2] == hbcA and spot[4] == -3)
+ns.db.plateLayout = true
+-- (Nothing hangs on it: a part asked to stays where the game has it.)
+ufA.cinematicClassIcon = New(ufA)
+Set({ parts = { marker = { to = "classIcon", side = "left" } } })
+local markerNow = Snapshot(ufA).marker
+Check("nothing hangs on the class icon", Near(markerNow[1], game.marker[1]) and Near(markerNow[2], game.marker[2]))
+ufA.cinematicClassIcon = nil
+Set({ parts = {} })
+-- The preview's stand-in: on a player sample only, where the layout puts it.
+preview.unitClass = "WARRIOR"
+ns.PlateLayoutApply(preview, { parts = { classIcon = { x = -6 } } })
+local stand = preview.UnitFrame.cinematicClassIcon
+Check("preview: a stand-in class icon on a player", stand ~= nil and stand:IsShown())
+if stand then
+	Check("preview: the stand-in 6 further left of the bar", Near(R(stand), L(preview.UnitFrame.HealthBarsContainer) - 9),
+		R(stand) - L(preview.UnitFrame.HealthBarsContainer))
+end
+ns.PlateLayoutApply(preview, false)
+Check("preview, no layout: its own spot", stand and Near(R(stand), L(preview.UnitFrame.HealthBarsContainer) - 3))
+preview.unitClass = nil
+ns.PlateLayoutApply(preview, false)
+Check("preview, not a player: no class icon", stand and not stand:IsShown())
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

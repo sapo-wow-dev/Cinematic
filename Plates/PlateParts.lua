@@ -1306,13 +1306,16 @@ local function ClassIcon(plate)
 	end
 	local bar = unitFrame.HealthBarsContainer or unitFrame.healthBar or unitFrame
 	icon = CreateFrame("Frame", nil, unitFrame)
-	icon:SetSize(22, 22)
-	icon:SetPoint("RIGHT", bar, "LEFT", -3, 0)
+	icon.bar = bar
+	icon:Hide() -- (its refresh shows it; made for a role icon to sit by, it stays hidden)
 	icon:SetFrameLevel((bar.GetFrameLevel and bar:GetFrameLevel() or 0) + 5)
 	icon.texture = icon:CreateTexture(nil, "OVERLAY")
 	icon.texture:SetAllPoints()
 	icon.texture:SetTexture(CLASS_TEXTURE)
 	icons[plate] = icon
+	-- (On the unit frame by name too: Plate Layout's Class icon part finds it there, PlateLayout.lua.)
+	unitFrame.cinematicClassIcon = icon
+	ns.PlacePlateIcons(plate)
 	return icon
 end
 
@@ -1336,8 +1339,7 @@ local function RefreshClass(plate)
 	end
 	icon = ClassIcon(plate)
 	if icon then
-		local size = 22 * (ns.db.plateIconSize or 1) -- (the Icons page's Size)
-		icon:SetSize(size, size)
+		ns.PlacePlateIcons(plate) -- (its spot and size: by its unit's kind, so asked each time)
 		icon.texture:SetTexCoord(unpack(CLASS_ICON_TCOORDS[info.class]))
 		icon:SetAlpha(level)
 		icon:Show()
@@ -1358,6 +1360,41 @@ local plateRole = {} -- [plate] = an entry of ROLES, or false for no icon
 local roleIcons = {} -- [plate] = icon frame
 -- (A plate's class and role icon frames, if made: Heal Vision's tests.)
 function ns.PlateIconFrames(plate) return icons[plate], roleIcons[plate] end
+
+-- Where a plate's class icon sits, and how big it and the role icon are: just left
+-- of the bar, or as Nameplate Layout's Class icon part says (ns.PlateLayoutIconSpot,
+-- Forever with Style). The role icon sits by the class icon (RefreshRoleIcon), so it
+-- goes with it. Set again only when it changed. Plate Layout calls it after a change.
+-- (An ns function, not a local: this file's main chunk is at Lua's 200 locals.)
+function ns.PlacePlateIcons(plate)
+	local icon = plate and icons[plate]
+	if not (icon and ns.db) then
+		return
+	end
+	local spot, scale
+	if ns.PlateLayoutIconSpot then
+		spot, scale = ns.PlateLayoutIconSpot(plate)
+	end
+	scale = scale or 1
+	local size = (ns.db.plateIconSize or 1) * scale -- (the Icons page's Size, times the part's)
+	local key = spot and (tostring(spot[2]) .. spot[1] .. spot[3] .. spot[4] .. "," .. spot[5]) or "own"
+	key = key .. "@" .. size
+	if icon.spotKey ~= key then
+		icon.spotKey = key
+		icon:SetSize(22 * size, 22 * size)
+		icon:ClearAllPoints()
+		if spot then
+			icon:SetPoint(spot[1], spot[2], spot[3], spot[4], spot[5])
+		else
+			icon:SetPoint("RIGHT", icon.bar, "LEFT", -3, 0)
+		end
+	end
+	icon.size = size
+	local role = roleIcons[plate]
+	if role then
+		role:SetSize(18 * size, 18 * size)
+	end
+end
 
 -- A plate's unit's role in your group, if it's a player with one.
 local function ReadRole(plate)
@@ -1406,12 +1443,23 @@ local function RefreshRoleIcon(plate)
 	end
 	icon = RoleIcon(plate)
 	if icon then
-		local classIcon = icons[plate]
+		-- (By the class icon's spot, wherever Plate Layout puts it: left of it while it or Duel
+		-- Vision's badge is up, else in its place. Its frame made, hidden, to sit by.)
+		local classIcon = ClassIcon(plate)
 		local beside = ns.DuelBadgeShown(plate) or (classIcon and classIcon:IsShown())
 		local scale = ns.db.plateIconSize or 1 -- (the Icons page's Size)
-		icon:SetSize(18 * scale, 18 * scale)
 		icon:ClearAllPoints()
-		icon:SetPoint("RIGHT", icon.bar, "LEFT", beside and -(22 * scale + 6) or -3, 0)
+		if classIcon then
+			ns.PlacePlateIcons(plate) -- (its size with the class icon's)
+			if beside then
+				icon:SetPoint("RIGHT", classIcon, "LEFT", -3, 0)
+			else
+				icon:SetPoint("RIGHT", classIcon, "RIGHT", 0, 0)
+			end
+		else
+			icon:SetSize(18 * scale, 18 * scale)
+			icon:SetPoint("RIGHT", icon.bar, "LEFT", beside and -(22 * scale + 6) or -3, 0)
+		end
 		icon.texture:SetTexCoord(unpack(role.coords))
 		icon:SetAlpha(level)
 		icon:Show()

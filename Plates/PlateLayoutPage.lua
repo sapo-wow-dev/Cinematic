@@ -473,6 +473,16 @@ function ns.CreatePlateLayoutPage(kit)
 	local PART_STATE = { debuffs = "debuffs", buffs = "buffs", crowd = "crowd", marker = "marker", elite = "elite",
 		cast = "casting", castIcon = "casting", castText = "casting", castShield = "locked", softTarget = "quest" }
 	local function ShowPart(key)
+		-- (The class icon is on other players' plates only: All plates' preview turns to the
+		-- Enemy player sample for it. A kind's layout keeps its own unit.)
+		if key == "classIcon" then
+			local plate = holder and holder.gamePlate
+			if editKey == "all" and plate and not plate.unitClass and holder.PickSample then
+				holder.PickSample(4)
+				return true
+			end
+			return false
+		end
 		local state = PART_STATE[key]
 		local states = ns.PlatePreviewStates and ns.PlatePreviewStates(holder)
 		if not (state and states and ns.TogglePlatePreviewState) then return false end
