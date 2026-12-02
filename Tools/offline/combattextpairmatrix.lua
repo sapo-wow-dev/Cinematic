@@ -144,6 +144,12 @@ local function Miss(action) Send("UNIT_COMBAT", "nameplate1", action, "", 0, 1) 
 Blizzard_CombatLog_Filters = { currentFilter = 1, filters = { { name = "My actions", filters = { -- luacheck: ignore 111
 	{ sourceFlags = { [17681] = true }, eventList = { SWING_DAMAGE = true, SPELL_DAMAGE = true, RANGE_DAMAGE = true,
 		SPELL_PERIODIC_DAMAGE = true, SPELL_HEAL = true, SPELL_PERIODIC_HEAL = true, PARTY_KILL = true } },
+	-- (Its second part, as saved: no sources, every destination flag false. In
+	-- game it sends nothing: it lists the misses, and no miss ever came with a
+	-- line (runs q408d, q02f0). Read as "any source", it made the pet rule
+	-- think your pet's lines come: run q6b07, 2026-12-02.)
+	{ destFlags = { [17681] = false, [12561] = false }, eventList = { SWING_MISSED = true, SPELL_MISSED = true,
+		RANGE_MISSED = true, SWING_DAMAGE = true, SPELL_DAMAGE = true, SPELL_HEAL = true, SPELL_EXTRA_ATTACKS = true } },
 } } } }
 local L = ns.CombatTextLines
 local whose = ns.combatTextWhose

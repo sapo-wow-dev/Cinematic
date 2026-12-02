@@ -135,11 +135,17 @@ Frames(2)
 Blizzard_CombatLog_Filters = { currentFilter = 1, filters = { { name = "My actions", filters = { -- luacheck: ignore 111
 	{ sourceFlags = { [17681] = true }, eventList = { SWING_DAMAGE = true, SPELL_DAMAGE = true, RANGE_DAMAGE = true,
 		SPELL_PERIODIC_DAMAGE = true, SPELL_HEAL = true, SPELL_PERIODIC_HEAL = true, PARTY_KILL = true } },
+	-- (Its second part, as saved: no sources, every destination flag false. In
+	-- game it sends nothing: it lists the misses, and no miss ever came with a
+	-- line (runs q408d, q02f0). Read as "any source", it made the pet rule
+	-- think your pet's lines come: run q6b07, 2026-12-02.)
+	{ destFlags = { [17681] = false, [12561] = false }, eventList = { SWING_MISSED = true, SPELL_MISSED = true,
+		RANGE_MISSED = true, SWING_DAMAGE = true, SPELL_DAMAGE = true, SPELL_HEAL = true, SPELL_EXTRA_ATTACKS = true } },
 } } } }
 local whose = ns.combatTextWhose
 local L = ns.CombatTextLines
 
-local FIGHTS = { "q6dce", "q0add", "q02f0", "q408d", "q2c57", "q5436", "q5e22", "q7217" }
+local FIGHTS = { "q6dce", "q0add", "q02f0", "q408d", "q2c57", "q5436", "q5e22", "q7217", "q6b07", "qbeda" }
 -- (Hits nothing can prove yours, so left out by the rule (only ever your own),
 -- each named: q5436 28.031, a RESIST on your target with no cast of yours in
 -- its frame and no line (misses come with none).)
@@ -153,7 +159,11 @@ local EXCUSED = { q5436 = 1, q7217 = 4 }
 -- druid's own Thorns (q5e22 cast it in the fight), the warlock's Blood Pact
 -- from its imp and Might of Stormwind from no one in the group.)
 local SETUP = {
-	q7217 = { class = "WARLOCK", auras = { { name = "Blood Pact", sourceUnit = "pet" }, { name = "Might of Stormwind" } } },
+	q7217 = { class = "WARLOCK", pet = true, auras = { { name = "Blood Pact", sourceUnit = "pet" }, { name = "Might of Stormwind" } } },
+	q6b07 = { class = "WARLOCK", pet = true, auras = { { name = "Blood Pact", sourceUnit = "pet" }, { name = "Demon Skin", sourceUnit = "player" },
+		{ name = "Mark of the Wild" }, { name = "Might of Stormwind" } } },
+	qbeda = { class = "WARLOCK", pet = true, auras = { { name = "Demon Skin", sourceUnit = "player" }, { name = "Mark of the Wild" },
+		{ name = "Might of Stormwind" } } },
 }
 local DEFAULT = { class = "DRUID", auras = { { name = "Thorns", sourceUnit = "player" } } }
 local fails = 0
@@ -181,10 +191,9 @@ for _, name in ipairs(FIGHTS) do
 	local cut = last
 	local lost, petDrawn = {}, 0
 	local show = os.getenv("REPLAY_TRACE") == name
-	petOut = false
-	for row in io.lines("Tools/offline/fixtures/combattext-fights/" .. name .. ".txt") do
-		if row:find("PET CAST ", 1, true) then petOut = true break end
-	end
+	-- (A pet out, from the fight's log ("pet out true"): qbeda's pet only swung,
+	-- no casts in the recording.)
+	petOut = (SETUP[name] or DEFAULT).pet == true
 	ns.combatTextRecord = function(text)
 		if tostring(text):find("^PET'S") or tostring(text):find("^TOTEM'S") then petDrawn = petDrawn + 1 end
 		if show and not tostring(text):find("^%d") then print(("  %.3f page: %s"):format(now - base, tostring(text):sub(1, 110))) end

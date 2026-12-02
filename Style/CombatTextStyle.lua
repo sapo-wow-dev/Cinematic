@@ -764,6 +764,13 @@ local function SendsYours(settings, event, petOnly)
 					end
 				end
 				onYouOnly = any and not other
+				-- (A destination list with no flag on matches no one: My actions'
+				-- second part (no sources, both destination flags false) sends
+				-- nothing in game, its misses never came with a line (runs q408d,
+				-- q02f0). Read as "any source" it made the pet rule think your
+				-- pet's lines come: run q6b07, 2026-12-02. Audit fix,
+				-- Tools/audits/2026-12-02-combat-text-filter-empty-part.md.)
+				if not any then fromYou = false end
 			end
 			if fromYou and not onYouOnly
 				and (not event or type(part.eventList) ~= "table" or part.eventList[event] == true) then
