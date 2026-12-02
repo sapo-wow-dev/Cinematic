@@ -706,6 +706,59 @@ do
 	bench.scenario = nil
 end
 
+-- The Cooldown Manager's icons from the frame map (their cooldown ID, info and
+-- spell, as the game's icon methods give them) and their spells' answers from
+-- the recording, a new table each call where the game makes one.
+print("== Cooldown Manager icons and their spells")
+do
+	local bench = Bench.New({ client = "forever", fps = 10, frameMap = {
+		EssentialCooldownViewer = { kind = "Frame", name = "EssentialCooldownViewer", shown = "true", root = "true" },
+		["EssentialCooldownViewer.abc123456789"] = { kind = "Frame", parent = "EssentialCooldownViewer", shown = "true",
+			cooldownID = 77, spellID = 8921, cooldownInfo = { spellID = 8921, overrideSpellID = 8921, charges = false },
+			icon_auraInstanceID = 12, icon_layoutIndex = 1, auraDataCached = { applications = 2 },
+			activeIn = "EssentialCooldownViewer" },
+		["EssentialCooldownViewer.abc123456789.Cooldown"] = { kind = "Cooldown",
+			parent = "EssentialCooldownViewer.abc123456789", shown = "true" },
+	} })
+	local viewer = rawget(_G, "EssentialCooldownViewer")
+	local icon = viewer and select(1, viewer:GetChildren())
+	Check("an icon under its bar, with its cooldown ID, info and spell as the game's methods give them",
+		icon and icon.cooldownID == 77 and icon:GetCooldownID() == 77 and icon:GetSpellID() == 8921
+		and icon:GetCooldownInfo().overrideSpellID == 8921 and select(1, icon:GetChildren()):GetObjectType() == "Cooldown"
+		and icon.auraInstanceID == 12 and icon.layoutIndex == 1 and icon.auraDataCached.applications == 2)
+	Check("its bar's pool lists its active icons (itemFramePool:EnumerateActive)", (function()
+		local n, found = 0, nil
+		for item in viewer.itemFramePool:EnumerateActive() do n, found = n + 1, item end
+		return n == 1 and found == icon
+	end)())
+	bench.scenario = { spells = { [8921] = { name = "Moonfire", baseCooldown = 6000, usable = true, noPower = false,
+		cooldown = { startIn = -2, duration = 6, isEnabled = true }, costs = { { type = 0, cost = 30 } } } } }
+	bench.start = 500
+	local cd = C_Spell.GetSpellCooldown(8921)
+	local info = C_CooldownViewer.GetCooldownViewerCooldownInfo(77)
+	local usable, noPower = C_Spell.IsSpellUsable(8921)
+	Check("its spell's cooldown on the bench's clock, costs, usable, name, base cooldown; its info by cooldown ID; "
+		.. "new tables each call; another spell nothing",
+		cd and cd.startTime == 498 and cd.duration == 6 and cd ~= C_Spell.GetSpellCooldown(8921)
+		and C_Spell.GetSpellPowerCost(8921)[1].cost == 30 and usable == true and noPower == false
+		and C_Spell.GetSpellName(8921) == "Moonfire" and info and info.spellID == 8921
+		and info ~= C_CooldownViewer.GetCooldownViewerCooldownInfo(77)
+		and C_Spell.GetSpellCooldown(1) == nil and C_CooldownViewer.GetCooldownViewerCooldownInfo(78) == nil
+		-- (GetSpellBaseCooldown only where the client's docs have it: not Forever's.)
+		and (bench.data.HasFunction("GetSpellBaseCooldown") == false or GetSpellBaseCooldown(8921) == 6000),
+		("start %s, cost %s, usable %s %s, name %s, info %s, base %s"):format(tostring(cd and cd.startTime),
+			tostring((C_Spell.GetSpellPowerCost(8921) or {})[1] and C_Spell.GetSpellPowerCost(8921)[1].cost),
+			tostring(usable), tostring(noPower), tostring(C_Spell.GetSpellName(8921)), tostring(info and info.spellID),
+			type(GetSpellBaseCooldown)))
+	local walked = {}
+	-- (The bar among Cinematic's frames, as its scan puts it with the Cooldown Manager page on.)
+	table.insert(bench.ns.managed, { name = "EssentialCooldownViewer", frame = viewer, group = "cooldowns" })
+	bench.ns.EachCooldownIcon(function(_, id, bar) walked[#walked + 1] = id .. "@" .. bar end)
+	Check("Cinematic's walk of the Cooldown Manager finds the icon and its spell",
+		walked[1] == "8921@EssentialCooldownViewer", table.concat(walked, ","))
+	bench.scenario = nil
+end
+
 -- Tools/sim/garbage.lua: the bench's rows set against a game log's (the perf
 -- idle step's "garbage by row" and ms a frame), "loop <file>:<line>" found.
 print("== garbage.lua against a game log")

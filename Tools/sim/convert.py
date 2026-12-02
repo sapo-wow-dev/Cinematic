@@ -114,8 +114,10 @@ def load_db(path, root="CinematicRecorderDB", key="recordings"):
         quest_log = listed(to_py(rec["questLog"])) if rec["questLog"] is not None else None
         auras = listed(to_py(rec["auras"])) if rec["auras"] is not None else None
         map_facts = listed(to_py(rec["mapFacts"])) if rec["mapFacts"] is not None else None
+        spells = listed(to_py(rec["spells"])) if rec["spells"] is not None else None
         out[str(name)] = {"header": header, "lines": lines, "frames": frames, "frameMap": frame_map,
-                          "plateMap": plate_map, "questLog": quest_log, "auras": auras, "mapFacts": map_facts}
+                          "plateMap": plate_map, "questLog": quest_log, "auras": auras, "mapFacts": map_facts,
+                          "spells": spells}
     return out
 
 
@@ -381,6 +383,11 @@ def convert(name, rec):
         on_map = scenario["mapFacts"].get("questsOnMap")
         notes.append("map %s, %d quests on it" % (scenario["mapFacts"].get("mapID", "?"),
                                                   len(on_map) if isinstance(on_map, list) else 0))
+    # (The Cooldown Manager's spells, keyed by spell ID: kept numbers, no names in them but the spells'.)
+    if isinstance(rec.get("spells"), dict):
+        scenario["spells"] = {int(k): v for k, v in rec["spells"].items() if isinstance(v, dict)}
+        icons = sum(1 for info in frame_map.values() if isinstance(info, dict) and info.get("cooldownID") is not None)
+        notes.append("Cooldown Manager: %d icons, %d spells" % (icons, len(scenario["spells"])))
     return scenario, notes
 
 
@@ -435,6 +442,11 @@ def render(scenario):
         out.append("\t},")
     if scenario.get("mapFacts") is not None:
         out.append("\tmapFacts = %s," % lua_value(scenario["mapFacts"]))
+    if scenario.get("spells") is not None:
+        out.append("\tspells = {")
+        for spell in sorted(scenario["spells"]):
+            out.append("\t\t[%d] = %s," % (spell, lua_value(scenario["spells"][spell])))
+        out.append("\t},")
     out.append("\tstream = {")
     for entry in scenario["stream"]:
         # (A nil in an entry stays in its place: the cursor's field slot, an
@@ -579,6 +591,8 @@ def selftest():
     ["objectives"] = { { ["text"] = "Wolves slain: 1/5", ["finished"] = false } } } },
 ["auras"] = { ["player"] = { { ["name"] = "Mark of the Wild", ["spellId"] = 1126, ["isHelpful"] = true, ["expiresIn"] = 100.5 } },
   ["target"] = {} },
+["spells"] = { [8921] = { ["name"] = "Moonfire", ["cooldown"] = { ["duration"] = 0, ["isEnabled"] = true },
+  ["costs"] = { { ["type"] = 0, ["cost"] = 30 } } } },
 ["mapFacts"] = { ["mapID"] = 1437, ["x"] = 0.5, ["y"] = 0.25, ["world00"] = { 100, 200 }, ["viewRadius"] = 150,
   ["questsOnMap"] = { { ["questID"] = 101, ["x"] = 0.4, ["y"] = 0.3 } } },
 },
@@ -616,7 +630,8 @@ def selftest():
                      '["player"] = { { ["expiresIn"] = 100.5, ["isHelpful"] = true, ["name"] = "Mark of the Wild"',
                      '["target"] = {  },',
                      'mapFacts = { ["mapID"] = 1437, ["questsOnMap"] = { { ["questID"] = 101, ["x"] = 0.4, ["y"] = 0.3 } }',
-                     '["world00"] = { 100, 200 }'):
+                     '["world00"] = { 100, 200 }',
+                     '[8921] = { ["cooldown"] = { ["duration"] = 0, ["isEnabled"] = true }, ["costs"] = { { ["cost"] = 30'):
             if want not in text:
                 problems.append("missing %s" % want)
         lua = lua51.LuaRuntime(unpack_returned_tuples=True)

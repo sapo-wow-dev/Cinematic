@@ -341,6 +341,74 @@ return function(bench, Read, Partial)
 		end,
 	})
 
+	-- Spells and the Cooldown Manager -------------------------------------------
+	-- The spells the Cooldown Manager's icons show, as recorded at the start
+	-- (scenario.spells, SimCore.lua Core.Spells): their cooldown (its start
+	-- put on the bench's clock), charges, power costs, usable, name, base
+	-- cooldown; and each icon's Cooldown Manager info by its cooldown ID (the
+	-- frame map's). A new table each call where the game makes one: the
+	-- cooldown features ask several times a second (qdb57: ~19 KB a second
+	-- standing still, none on the bench before 2026-12-02). Another spell:
+	-- nothing, as the game says for one it doesn't know.
+	local function Spell(id)
+		local spells = Scenario().spells
+		return type(spells) == "table" and type(id) == "number" and spells[id] or nil
+	end
+	local spellAPI = {
+		GetSpellCooldown = Read("C_Spell.GetSpellCooldown", function(id)
+			local s = Spell(id)
+			if not (s and type(s.cooldown) == "table") then return nil end
+			local cd = Copy(s.cooldown)
+			cd.startIn = nil
+			local startIn = tonumber(s.cooldown.startIn)
+			cd.startTime = startIn and (bench.start or bench.now) + startIn or cd.startTime or 0
+			return cd
+		end, true),
+		GetSpellCharges = Read("C_Spell.GetSpellCharges", function(id)
+			local s = Spell(id)
+			return s and type(s.charges) == "table" and Copy(s.charges) or nil
+		end, true),
+		GetSpellPowerCost = Read("C_Spell.GetSpellPowerCost", function(id)
+			local s = Spell(id)
+			if not (s and type(s.costs) == "table") then return nil end
+			local list = {}
+			for k, cost in ipairs(s.costs) do list[k] = Copy(cost) end
+			return list
+		end, true),
+		IsSpellUsable = Read("C_Spell.IsSpellUsable", function(id)
+			local s = Spell(id)
+			if not s then return false, false end
+			return Value(s.usable) == true, Value(s.noPower) == true
+		end),
+		GetSpellName = Read("C_Spell.GetSpellName", function(id)
+			local s = Spell(id)
+			return s and s.name or nil
+		end),
+	}
+	_G.C_Spell = Partial("C_Spell", spellAPI)
+	if Has("GetSpellBaseCooldown") then
+		_G.GetSpellBaseCooldown = Read("GetSpellBaseCooldown", function(id)
+			local s = Spell(id)
+			if not (s and s.baseCooldown) then return nil end
+			return s.baseCooldown, 0
+		end)
+	end
+	-- (Each icon's info by cooldown ID, from the frame map: looked up once.)
+	local infoByID
+	_G.C_CooldownViewer = Partial("C_CooldownViewer", {
+		GetCooldownViewerCooldownInfo = Read("C_CooldownViewer.GetCooldownViewerCooldownInfo", function(id)
+			if not infoByID then
+				infoByID = {}
+				for _, info in pairs(bench.opts.frameMap or {}) do
+					local cooldownID = tonumber(info.cooldownID)
+					if cooldownID and type(info.cooldownInfo) == "table" then infoByID[cooldownID] = info.cooldownInfo end
+				end
+			end
+			local info = type(id) == "number" and infoByID[id]
+			return info and Copy(info) or nil
+		end, true),
+	})
+
 	-- A unit's cursor (SetUnitCursorTexture): the atlas or file the recording
 	-- read for it (cursorAtlas, cursorFile) put on the texture; none, no
 	-- cursor. (The quest giver look, Visions/QuestGlow.lua, reads it from

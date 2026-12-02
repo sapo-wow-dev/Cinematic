@@ -56,8 +56,9 @@ local ASSUMPTIONS = {
 		.. "recording took them at its start, unchanged after, you not moving on it (Tools/sim/questsauras.lua); a "
 		.. "recording from before 2026-12-02 has none: no quests, no auras, no map",
 	"a unit's cursor (SetUnitCursorTexture) as its snapshots read it; an older recording's: none",
-	"the action bars, spells and cooldowns not recorded (GetActionInfo and kin answered by the stub, listed as "
-		.. "asked)",
+	"the Cooldown Manager's icons and their spells (cooldown, charges, costs, usable) as the recording took them "
+		.. "at its start, unchanged after (a cooldown runs out on the bench's clock); a recording from before "
+		.. "2026-12-02 has none. The action bars aren't recorded (GetActionInfo and kin: the stub, listed as asked)",
 	"garbage: the stand-in's own answers and plumbing are the bench's (the game's are C); a table the game "
 		.. "makes new each call is the caller's (questsauras.lua, GetNamePlates, GetMouseFoci); any other the game "
 		.. "makes that the stand-in doesn't is missing",
@@ -1441,6 +1442,25 @@ local function GameFacts(f, info, M, data, unit)
 	if Value(info.value) then rawset(f, "_value", Value(info.value)) end
 	local low, high = tostring(info.range or ""):match("^([^,]+),([^,]+)$")
 	if Value(low) and Value(high) then rawset(f, "_range", { Value(low), Value(high) }) end
+	-- (A Cooldown Manager icon: its cooldown ID, the Cooldown Manager's info
+	-- for it and its spell as the recording read them, answered by the
+	-- game's own methods' plain reads (its icon mixin's GetCooldownID,
+	-- GetCooldownInfo, GetSpellID: fields, no garbage).)
+	if tonumber(info.cooldownID) then
+		rawset(f, "cooldownID", tonumber(info.cooldownID))
+		rawset(f, "cooldownInfo", type(info.cooldownInfo) == "table" and info.cooldownInfo or nil)
+		rawset(f, "_simSpell", tonumber(info.spellID))
+		if info.fromAura ~= nil then rawset(f, "wasSetFromAura", info.fromAura == "true") end
+		-- (Its other plain fields as recorded: "icon_<field>"; its aura data.)
+		for key, v in pairs(info) do
+			local field = type(key) == "string" and key:match("^icon_(.+)$")
+			if field then rawset(f, field, v == "?" and SECRET or v) end
+		end
+		if type(info.auraDataCached) == "table" then rawset(f, "auraDataCached", info.auraDataCached) end
+		rawset(f, "GetCooldownID", function(icon) return rawget(icon, "cooldownID") end)
+		rawset(f, "GetCooldownInfo", function(icon) return rawget(icon, "cooldownInfo") end)
+		rawset(f, "GetSpellID", function(icon) return rawget(icon, "_simSpell") end)
+	end
 	for token in tostring(info.events or ""):gmatch("%S+") do
 		local event, units = token:match("^([^:]+):?(.*)$")
 		if data.HasEvent(event) ~= false then
@@ -1558,6 +1578,21 @@ function Bench:MakeGameFrames(M)
 	for path in pairs(map) do paths[#paths + 1] = path end
 	table.sort(paths)
 	for _, path in ipairs(paths) do Make(path) end
+	-- The Cooldown Manager bars' pools: each bar's active icons as the
+	-- recording's pool listed them (activeIn), walked as the game's
+	-- itemFramePool:EnumerateActive (pairs over its active set: no garbage).
+	local pools = {}
+	for _, path in ipairs(paths) do
+		local bar = map[path].activeIn
+		if bar and made[path] and made[bar] then
+			pools[bar] = pools[bar] or {}
+			pools[bar][made[path]] = true
+		end
+	end
+	for bar, set in pairs(pools) do
+		rawset(made[bar], "itemFramePool", { activeObjects = set,
+			EnumerateActive = function(pool) return pairs(pool.activeObjects) end })
+	end
 	-- The shortcut fields ("healthbar=<path>|portrait=<path>"): set on the
 	-- stand-in as the game set them, so Cinematic finds the parts as it does
 	-- in the game (Style/UnitStyle.lua Parts). One the stand-in already has

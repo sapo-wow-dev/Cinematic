@@ -453,6 +453,19 @@ end
 -- whether it has an OnUpdate. paths[frame] = path. Roots and their parents up
 -- to UIParent; under a root, its status bars (depth 4).
 local MAP_DEPTH = 4
+-- A game table's plain values (a table field left out), a secret one "?":
+-- what the bench answers the game's questions with (quest info, auras, a
+-- cooldown icon's info, a spell's cooldown).
+local function Plainly(t)
+	local out = {}
+	for k, v in pairs(t) do
+		local kind = type(v)
+		if Plain(k) and (kind == "number" or kind == "string" or kind == "boolean") then
+			out[k] = Secret(v) and "?" or v
+		end
+	end
+	return out
+end
 -- (shortcutDepth: how far shortcut fields are followed, 2 by default; a
 -- nameplate's parts sit one deeper, plate.UnitFrame.healthBar.)
 function Core.MapFrames(roots, shortcutDepth)
@@ -551,15 +564,160 @@ function Core.MapFrames(roots, shortcutDepth)
 			if okKind and kind ~= "Texture" and kind ~= "FontString" then Shortcuts(value, depth + 1) end
 		end
 	end
+	-- The Cooldown Manager's icons under its bars (to ICON_DEPTH): each one
+	-- with what Cinematic reads from it (its cooldown ID, spell, whether its
+	-- spell is the buff's, the Cooldown Manager's info for it), and its
+	-- cooldown swipes. Cinematic walks them several times a second (Frames.lua
+	-- EachCooldownIcon); the map held the bars only, and that work, a quarter
+	-- of the game's garbage standing still, never ran on the bench (qdb57).
+	local ICON_DEPTH, ICONS_MAX = 3, 120
+	local icons = 0
+	-- (Each icon's plain fields Cinematic reads too: its buff's aura, its
+	-- place in the bar, whether its cooldown is a real one, and the aura data
+	-- the game keeps on it. The drain ring skipped every icon with no
+	-- auraInstanceID: q4f46's bench did none of its work.)
+	local ICON_FIELDS = { "auraInstanceID", "auraDataUnit", "layoutIndex", "isOnActualCooldown", "hideWhenInactive" }
+	-- (The bars' active icons, as their pools list them: Cinematic's walk of
+	-- every icon goes by the pool, itemFramePool:EnumerateActive.)
+	local active = {}
+	local function Pool(viewer, path)
+		local ok = pcall(function()
+			local pool = viewer.itemFramePool
+			if type(pool) == "table" and type(pool.EnumerateActive) == "function" then
+				for item in pool:EnumerateActive() do active[item] = path end
+			end
+		end)
+		return ok
+	end
+	-- (One icon, or its swipe, kind "Cooldown": mapped; an icon's facts once.)
+	local function Icon(kid, kind, cooldownID)
+		local path = Add(kid)
+		local info = path and map[path]
+		if not info or kind == "Cooldown" or info.cooldownID then return end
+		icons = icons + 1
+		info.cooldownID = cooldownID
+		local okSpell, spellID = pcall(function() return kid.GetSpellID and kid:GetSpellID() end)
+		if okSpell and type(spellID) == "number" and not Secret(spellID) then info.spellID = spellID end
+		local okAura, fromAura = pcall(function() return rawget(kid, "wasSetFromAura") end)
+		if okAura and fromAura ~= nil then info.fromAura = Secret(fromAura) and "?" or tostring(fromAura) end
+		local okInfo, cooldownInfo = pcall(function() return kid.GetCooldownInfo and kid:GetCooldownInfo() end)
+		if okInfo and type(cooldownInfo) == "table" and not Secret(cooldownInfo) then
+			info.cooldownInfo = Plainly(cooldownInfo)
+		end
+		for _, field in ipairs(ICON_FIELDS) do
+			local okField, value = pcall(rawget, kid, field)
+			local kindOf = okField and type(value)
+			if kindOf == "number" or kindOf == "string" or kindOf == "boolean" then
+				info["icon_" .. field] = Secret(value) and "?" or value
+			end
+		end
+		local okData, data = pcall(rawget, kid, "auraDataCached")
+		if okData and type(data) == "table" and not Secret(data) then info.auraDataCached = Plainly(data) end
+		if active[kid] then info.activeIn = active[kid] end
+	end
+	local function IconID(kid)
+		local okID, cooldownID = pcall(function() return rawget(kid, "cooldownID") end)
+		cooldownID = okID and cooldownID or nil
+		if type(cooldownID) == "number" and not Secret(cooldownID) then return cooldownID end
+	end
+	local function Icons(frame, depth)
+		if depth > ICON_DEPTH or icons >= ICONS_MAX or type(frame.GetChildren) ~= "function" then return end
+		local ok, kids = pcall(function() return { frame:GetChildren() } end)
+		if not ok then return end
+		for _, kid in ipairs(kids) do
+			local okKind, kind = pcall(kid.GetObjectType, kid)
+			local cooldownID = IconID(kid)
+			if okKind and (kind == "Cooldown" or cooldownID) then Icon(kid, kind, cooldownID) end
+			if okKind and kind ~= "Cooldown" then Icons(kid, depth + 1) end
+		end
+	end
 	for _, frame in ipairs(roots) do
 		local path = Add(frame)
 		if path then
 			map[path].root = "true"
 			Bars(frame, 1)
 			Shortcuts(frame, 1)
+			local okName, name = pcall(frame.GetName, frame)
+			if okName and Plain(name) and Core.COOLDOWN_VIEWERS[name] then
+				Pool(frame, path)
+				Icons(frame, 1)
+				-- (A pooled icon the walk didn't reach: recorded too, with its swipe.)
+				for item, bar in pairs(active) do
+					local cooldownID = bar == path and icons < ICONS_MAX and IconID(item)
+					if cooldownID then
+						Icon(item, "Frame", cooldownID)
+						pcall(function()
+							local swipe = rawget(item, "Cooldown")
+							if type(swipe) == "table" then Add(swipe) end
+						end)
+					end
+				end
+			end
 		end
 	end
 	return map, paths
+end
+Core.COOLDOWN_VIEWERS = { EssentialCooldownViewer = true, UtilityCooldownViewer = true, BuffIconCooldownViewer = true,
+	BuffBarCooldownViewer = true }
+
+-- Each spell the Cooldown Manager's icons show (map entries' spellID and
+-- their info's spellID and overrideSpellID), with the game's answers about
+-- it: its cooldown (startIn: seconds from now it started, the bench's clock
+-- puts it back), charges, power costs, usable, name, base cooldown.
+-- { [spell ID] = facts }.
+function Core.Spells(map)
+	local spells = {}
+	local function Want(id)
+		if type(id) == "number" and not Secret(id) and id > 0 then spells[id] = spells[id] or {} end
+	end
+	for _, info in pairs(map or {}) do
+		Want(info.spellID)
+		if type(info.cooldownInfo) == "table" then
+			Want(info.cooldownInfo.spellID)
+			Want(info.cooldownInfo.overrideSpellID)
+		end
+	end
+	local S = C_Spell or {}
+	local now = GetTime()
+	for id, facts in pairs(spells) do
+		if S.GetSpellCooldown then
+			local ok, cd = pcall(S.GetSpellCooldown, id)
+			if ok and type(cd) == "table" and not Secret(cd) then
+				facts.cooldown = Plainly(cd)
+				local start = cd.startTime
+				if type(start) == "number" and not Secret(start) and start > 0 then
+					facts.cooldown.startIn = math.floor((start - now) * 100 + 0.5) / 100
+					facts.cooldown.startTime = nil
+				end
+			end
+		end
+		if S.GetSpellCharges then
+			local ok, charges = pcall(S.GetSpellCharges, id)
+			if ok and type(charges) == "table" and not Secret(charges) then facts.charges = Plainly(charges) end
+		end
+		if S.GetSpellPowerCost then
+			local ok, costs = pcall(S.GetSpellPowerCost, id)
+			if ok and type(costs) == "table" and not Secret(costs) then
+				facts.costs = {}
+				for k, cost in ipairs(costs) do
+					if type(cost) == "table" then facts.costs[k] = Plainly(cost) end
+				end
+			end
+		end
+		if S.IsSpellUsable then
+			local ok, usable, noPower = pcall(S.IsSpellUsable, id)
+			if ok and not Secret(usable) and not Secret(noPower) then facts.usable, facts.noPower = usable, noPower end
+		end
+		if S.GetSpellName then
+			local ok, name = pcall(S.GetSpellName, id)
+			if ok and Plain(name) then facts.name = name end
+		end
+		if GetSpellBaseCooldown then
+			local ok, ms = pcall(GetSpellBaseCooldown, id)
+			if ok and type(ms) == "number" and not Secret(ms) then facts.baseCooldown = ms end
+		end
+	end
+	return spells
 end
 
 -- The chat windows as GetChatWindowInfo has them: "id=name,shown,docked|..."
@@ -922,17 +1080,7 @@ end)
 -- auras, and the quest features' work never ran offline (the player standing
 -- still in game had 24 tracked quests, q3bc7, 2026-12-02). Taken once, at
 -- the start: changes during a recording aren't written. Plain values only
--- (a table field left out), a secret one "?".
-local function Plainly(t)
-	local out = {}
-	for k, v in pairs(t) do
-		local kind = type(v)
-		if Plain(k) and (kind == "number" or kind == "string" or kind == "boolean") then
-			out[k] = Secret(v) and "?" or v
-		end
-	end
-	return out
-end
+-- (a table field left out), a secret one "?" (Plainly, above).
 local QUEST_LOG_MAX, AURAS_MAX = 120, 40
 
 -- Each entry of the quest log as C_QuestLog.GetInfo has it, a quest's own
@@ -1090,6 +1238,9 @@ function Core.StartStream(target, opts)
 	target.auras = okAuras and auras or nil
 	local okMap, mapFacts = pcall(Core.MapFacts)
 	target.mapFacts = okMap and mapFacts or nil
+	-- (The Cooldown Manager's icons' spells: their cooldowns and costs.)
+	local okSpells, spells = pcall(Core.Spells, stream.map)
+	target.spells = okSpells and spells or nil
 	Core.Snapshot()
 	Core.LookCursor()
 	return stream
