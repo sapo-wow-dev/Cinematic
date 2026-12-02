@@ -1162,6 +1162,7 @@ local off = {
 	pending = {},  -- off-class hits waiting HOLD
 	youHit = {},   -- times of hits on you, each good for one shield hit
 	wand = {},     -- times of your wand's shots, each good for one hit
+	WAND_FLIGHT = 1.2, -- seconds a wand's shot may fly before its hit (0.17-0.22 s up close, run q7217)
 }
 -- Your own damage shield (Thorns), with no line (2026-12-01, run q6dce,
 -- Forever druid): the Combat Log's My actions sends no DAMAGE_SHIELD line, so
@@ -1764,7 +1765,25 @@ local function ResolveOff(now, cutoff)
 	for _, hit in ipairs(ripe) do
 		local mine
 		local swung = hit[1] and group.swung[hit[1]]
-		if TakeTime(off.wand, hit.at, PET_WAIT) then
+		-- (Your wand's shot: its hit lands after it (0.17-0.22 s in run q7217, a
+		-- warlock's wand) with its own line (taken by now if a hit of yours took
+		-- it, the next one within HOLD). Before, any off-class hit within 2.5 s
+		-- either side of a shot was the wand's: a Nature hit (not yours) 0.125 s
+		-- before a Shoot was drawn as yours (q7217 620.806). Audit fix,
+		-- Tools/audits/2026-12-01-combat-text-wand-shot.md.)
+		local shot
+		for i, t in ipairs(off.wand) do
+			if hit.at >= t and hit.at - t <= off.WAND_FLIGHT then shot = table.remove(off.wand, i) break end
+		end
+		if shot and running then
+			Fresh(lines, now, MELEE_HOLD)
+			if not TakeTime(lines, hit.at, HOLD) then
+				table.insert(off.wand, shot)
+				table.sort(off.wand)
+				shot = nil
+			end
+		end
+		if shot then
 			mine = "your wand"
 		elseif swung and math.abs(swung - hit.at) <= off.WINDOW and running then
 			-- (A weapon proc, 2026-11-19: Fiery Weapon on a warrior, on the mob

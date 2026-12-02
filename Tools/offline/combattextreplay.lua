@@ -139,15 +139,16 @@ Blizzard_CombatLog_Filters = { currentFilter = 1, filters = { { name = "My actio
 local whose = ns.combatTextWhose
 local L = ns.CombatTextLines
 
-local FIGHTS = { "q6dce", "q0add", "q02f0", "q408d", "q2c57", "q5436", "q5e22" } -- (q7217 waits for the wand rule)
+local FIGHTS = { "q6dce", "q0add", "q02f0", "q408d", "q2c57", "q5436", "q5e22", "q7217" }
 -- (Hits nothing can prove yours, so left out by the rule (only ever your own),
 -- each named: q5436 28.031, a RESIST on your target with no cast of yours in
 -- its frame and no line (misses come with none).)
 -- q7217 (a warlock, level 13): 5 Nature hits on your target every 2 s, each
 -- 0.3 s before a hit on you (a damage shield's pattern); a warlock deals no
 -- Nature and had no damage shield of its own (Blood Pact, Might of Stormwind
--- from no one in the group): not yours by the rule.
-local EXCUSED = { q5436 = 1, q7217 = 5 }
+-- from no one in the group): not yours by the rule. 4 here: the fifth
+-- (620.806) was still waiting when the recording ended (not judged).
+local EXCUSED = { q5436 = 1, q7217 = 4 }
 -- (Each fight's class and the buffs on you as it started, from its log: the
 -- druid's own Thorns (q5e22 cast it in the fight), the warlock's Blood Pact
 -- from its imp and Might of Stormwind from no one in the group.)

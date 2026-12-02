@@ -268,6 +268,7 @@ ns.TestKit.Define({
 			state = state or {}
 			state.oldRecord = state.oldRecord or ns.combatTextRecord
 			local drawn, leftOut, first = 0, 0, nil
+			local lastOnTarget, elsewhere = false, 0
 			-- (Run qccaa, 2026-12-01: 4 of 9 left out alone under My actions, all
 			-- hits not of school 1, their lines 0.2-0.4 s off or late. So the
 			-- fight is recorded whole: each plate hit on your target with its
@@ -326,7 +327,12 @@ ns.TestKit.Define({
 				elseif not text:find("^plate hit ") then
 					Tape("page: " .. text:sub(1, 140))
 				end
-				if text == "LEFT OUT" then leftOut = leftOut + 1 end
+				-- (Only hits on your own target count as left out: run q7217 had other
+				-- players fighting mobs nearby, their hits rightly left out. The pet
+				-- check before a left-out hit says whether it was on your target.)
+				if text:find("^pet check: ") then lastOnTarget = text:find("on your target=true", 1, true) ~= nil end
+				if text == "LEFT OUT" and lastOnTarget then leftOut = leftOut + 1 end
+				if text == "LEFT OUT" and not lastOnTarget then elsewhere = elsewhere + 1 end
 			end
 			r:WaitFor("Hit a mob for about 10 seconds (swings and spells). Your numbers should show on it.", {
 				check = function() return first and GetTime() - first >= 10 and drawn >= 4 and "fought" end })
@@ -338,7 +344,9 @@ ns.TestKit.Define({
 			r:Log(("the fight, timed from the ask (%d lines):"):format(#tape))
 			for _, line in ipairs(tape) do r:Log("  " .. line) end
 			r:Shot("your numbers after the reload")
-			r:Verdict(drawn >= 4 and leftOut == 0, ("your hits drawn: %d, left out: %d (alone: none should be)"):format(drawn, leftOut))
+			r:Log(("left out on other mobs (other players' hits, rightly): %d"):format(elsewhere))
+			r:Verdict(drawn >= 4 and leftOut == 0, ("your hits drawn: %d, left out on your target: %d (none should be)"):format(drawn,
+				leftOut))
 		end },
 		-- (2026-12-01 probe: a damage shield on you that isn't yours (another
 		-- druid's Thorns on a druid) shows as yours under My actions. Known:

@@ -19,6 +19,7 @@ local now = 1000
 local mobOnYou = false -- (the mob targets you: a damage shield of yours answers its swing)
 local fighting = false -- (InCombatLockdown)
 local petOut = false -- (an imp out)
+local myClass = "SOMEONE"
 local myAuras = {} -- (your buffs: { name, sourceUnit })
 local timers = {}
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(stub)
@@ -27,7 +28,19 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	issecretvalue = function() return false end
 	C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + (seconds or 0), fn = fn } end
 	C_CombatLog = { AreFilteredEventsEnabled = function() return true end, SetFilteredEventsEnabled = function() end }
-	UnitClass = function() return "Someone", "SOMEONE" end -- (a class not in off.CLASS: every school its)
+	UnitClass = function() return myClass, myClass end -- (SOMEONE: a class not in off.CLASS, every school its)
+	-- (WoW's bit library, for a real class's schools (small masks).)
+	bit = bit or {
+		band = function(a, b)
+			local r, p = 0, 1
+			for _ = 1, 31 do
+				if a % 2 == 1 and b % 2 == 1 then r = r + p end
+				a, b, p = math.floor(a / 2), math.floor(b / 2), p * 2
+			end
+			return r
+		end,
+		bnot = function(a) return 4294967295 - a end,
+	}
 	UnitGUID = function(unit) if unit == "target" or unit == "nameplate1" then return "Creature-1" end end
 	UnitCanAttack = function(_, unit) return unit == "target" or unit == "nameplate1" end
 	UnitIsUnit = function(a, b)
@@ -235,6 +248,13 @@ local SEQ = {
 	-- run q7217 613.781: your wand's Shoot (a ranged PLAYER_SWING), its hit
 	-- and line 0.2 s on; then a stranger's swing on your target: not yours.
 	wandThenStrangerSwing = function() RangedSwing() Frames(0.22) Spell() Line() Frames(0.3) Swing() end,
+	-- (A warlock's wand, run q7217: Shoot, its hit 0.2 s on with its line.)
+	wandShot = function() myClass = "WARLOCK" Cast(5019) Frames(0.2) Spell() Line() end,
+	-- q7217 620.806: an off-class hit (Nature, a warlock's not) with no line
+	-- 0.12 s before your Shoot: not your wand's.
+	strangerBeforeWand = function() myClass = "WARLOCK" Thorns() Frames(0.12) Cast(5019) end,
+	-- An Arcane hit after your Shoot with no line (a stranger's): not yours.
+	wandNoLine = function() myClass = "WARLOCK" Cast(5019) Frames(0.2) Spell() end,
 	slowSwings = function()
 		PlayerSwing() Line() Frames(0.96) PlayerSwing() Line() Frames(0.1) Swing() Frames(0.4) Swing()
 	end,
@@ -245,7 +265,7 @@ local ORDER = { "spellInstant", "swingInstant", "swingLead", "strangerSwing", "s
 	"swingMarkAfter", "strangerSpellOnSwingLine", "thornsInPhysicalInstant", "thornsAfterLineInInstant", "slowSwings",
 	"thornsSlowHitOnYou", "procMissThenSwing", "strangerMissNoCast", "abilityDodged",
 	"swingDodgedNoLine", "strangerDodge", "thornsNotYours", "thornsNoShieldOnYou", "thornsCastInFight",
-	"abilityInSwingFrame", "petCastThenYourTick", "wandThenStrangerSwing" }
+	"abilityInSwingFrame", "petCastThenYourTick", "wandThenStrangerSwing", "wandShot", "strangerBeforeWand", "wandNoLine" }
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -259,6 +279,8 @@ Matrix.Run({
 		Frames(3) -- (the last cell's held hits and lines gone)
 		wipe(L.lines) wipe(L.swingLines) wipe(L.pending) wipe(L.owed)
 		mobOnYou, fighting, petOut = false, false, false
+		myClass = "SOMEONE"
+		ns.CombatTextOff.mask = nil
 		-- (Your buffs, read as out of a fight: your own Thorns, unless the cell says.)
 		local AURAS = { thornsNotYours = { { name = "Thorns", sourceUnit = "party1" } }, thornsNoShieldOnYou = {},
 			thornsCastInFight = {} }
@@ -273,6 +295,7 @@ Matrix.Run({
 			local r, g, b = tostring(text):match("^DRAWN .- color=([%d%.]+),([%d%.]+),([%d%.]+)")
 			if r then drawn[#drawn + 1] = (r == "1.00" and g == "1.00" and b == "1.00") and "w" or "s" end
 		end
+		ns.CombatTextOff.mask = nil -- (the cell's class: read again)
 		SEQ[c.seq]()
 		Frames(2)
 		fighting = false
@@ -316,6 +339,9 @@ Matrix.Run({
 		{ "seq=abilityInSwingFrame", "mine=2 out=0 drawn=s,w" },
 		{ "seq=petCastThenYourTick", "mine=1 out=0 drawn=s,s" },
 		{ "seq=wandThenStrangerSwing", "mine=1 out=1 drawn=s" },
+		{ "seq=wandShot", "mine=1 out=0 drawn=s" },
+		{ "seq=strangerBeforeWand", "mine=0 out=1 drawn=none" },
+		{ "seq=wandNoLine", "mine=0 out=1 drawn=none" },
 		{ "seq=strangerDodge", "mine=0 out=1 drawn=none" },
 	},
 })
