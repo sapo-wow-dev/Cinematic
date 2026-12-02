@@ -199,8 +199,8 @@ local SEQ = {
 }
 local ORDER = {
 	"spellInstant", "swingInstant", "swingLead", "strangerSwing", "strangerSpell", "spellLateHitch",
-	"burstAfterHitch", "spellLateFrames", "strangerThenYoursHitch", "twoSwings", "swingLeadSpellBetween",
-	"strangerMissNoCast", "abilityDodged", "strangerDodge" }
+	"burstAfterHitch", "spellLateFrames", "strangerThenYoursHitch", "staleThenSwingThenStranger", "twoSwings",
+	"swingLeadSpellBetween", "strangerMissNoCast", "abilityDodged", "strangerDodge" }
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -239,6 +239,7 @@ Matrix.Run({
 		-- (Late with frames running: still lost. Finding 3 of the audit, not these fixes.)
 		{ "seq=spellLateFrames", "mine=0 out=1 drawn=none" },
 		{ "seq=strangerThenYoursHitch", "mine=1 out=1 drawn=s" },
+		{ "seq=staleThenSwingThenStranger", "mine=1 out=1 drawn=w" },
 		{ "seq=twoSwings", "mine=2 out=0 drawn=w,w" },
 		{ "seq=swingLeadSpellBetween", "mine=2 out=0 drawn=s,w" },
 		{ "seq=strangerMissNoCast", "mine=0 out=1 drawn=none" },

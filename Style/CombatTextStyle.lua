@@ -691,8 +691,8 @@ end
 -- - A swing's line (a hit, a miss, a parry) comes 0.3 to 0.75 s BEFORE its
 --   hit on the plate (the plate's hit waits for the swing to land on
 --   screen). With HOLD alone every swing was left out: no numbers in bear
---   form. So a line is kept MELEE_HOLD, and a swing takes the oldest kept;
---   anything else only one HOLD fresh.
+--   form. So a line is kept MELEE_HOLD, and a swing takes the newest kept
+--   (the oldest till 2026-12-01: TakeLine); anything else only one HOLD fresh.
 -- - A hit on you (or a miss) comes with no line at all; held one back for it
 --   before, which took the line of a hit of yours landing just after. Your
 --   heals on yourself do come with one, so those alone still take theirs.
@@ -968,17 +968,28 @@ local function NoteLineKind(at, kind)
 end
 
 -- A line waiting for this hit, taken (its time; false: none): a swing's is
--- the oldest kept, any other's the newest if it came within HOLD. (via: a white swing takes its
+-- the newest kept, any other's the newest if it came within HOLD. (via: a white swing takes its
 -- own kind of line first; with a filter that tells kinds apart, only that.)
+-- (A swing took the oldest kept before: a line no hit took (a kill's, a hit
+-- on a mob with no plate) went to your next swing, and your swing's own line
+-- waited for a stranger's swing, drawn as yours. Swings' lines came 0-0.07 s
+-- before their hits in the 2026-12-01 fights, at most 0.5 s: the newest is
+-- the swing's. Audit fix, Tools/audits/2026-12-01-combat-text-swing-line.md.)
 local function TakeLine(now, melee, via)
 	Fresh(lines, now, MELEE_HOLD)
 	Fresh(SWING_LINES, now, MELEE_HOLD)
+	-- (A line in the hit's own instant is its, first: an extra swing (a proc's)
+	-- comes with its own line and no PLAYER_SWING; it took an older swing's,
+	-- and its own went to a Thorns hit, run q0add 15.738.)
+	-- (Lines of unknown kind only: with a filter that colors kinds apart, a
+	-- spell's line is never a swing's, linekinds.lua 4.)
+	if melee and not lineColors.kinds and lines[1] and lines[#lines] == now then return table.remove(lines) end
 	if melee and SwingVia(via) and SWING_LINES[1] then
 		return table.remove(SWING_LINES, 1)
 	end
 	if melee and SwingVia(via) and lineColors.kinds then return false end
 	if melee then
-		if lines[1] then return table.remove(lines, 1) end
+		if lines[1] then return table.remove(lines) end
 	elseif lines[1] and now - lines[#lines] <= HOLD then
 		return table.remove(lines)
 	end
@@ -2075,7 +2086,9 @@ local function Physical(then_)
 	local at = held or GetTime()
 	C_Timer.After(0, function()
 		local was = claimAt
-		claimAt = held
+		-- (Timed as it landed, not a frame on: its own instant's line is its,
+		-- run q0add 15.738, audit card 2026-12-01-combat-text-swing-line.md.)
+		claimAt = held or at
 		then_(castAt == at)
 		claimAt = was
 	end)
