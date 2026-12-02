@@ -1313,6 +1313,8 @@ local function ApplyPlate(plate, personal)
 		and not (ns.GameOwnsObjectPlate and ns.GameOwnsObjectPlate(plate.namePlateUnitToken
 			or unitFrame.unit))
 	CentreName(unitFrame, nameOnly and not ours)
+	-- (Name in bar and the rest of Layout's name leave a name-only plate's name the game's: PlateLayout.lua.)
+	if ns.PlateLayoutNameOnly then ns.PlateLayoutNameOnly(plate, nameOnly) end
 	-- (Its Name Style row's opacity: NameRowLook.lua.)
 	local nameOpacity = 1
 	if ours and nameAlpha > 0 then
@@ -4057,6 +4059,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		if had then
 			CentreName(had, false)
 			OwnName(plate, nil)
+			if ns.PlateLayoutNameOnly then ns.PlateLayoutNameOnly(plate, nil) end
 			ns.platePartsKept.LetGo(had)
 		end
 		if icons[plate] then

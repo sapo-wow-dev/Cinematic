@@ -243,6 +243,17 @@ local dirty, driver = {}, CreateFrame("Frame")
 -- 0: the Plate parts grid, a Nameplate Style row's Look). The box is only
 -- see-through there, so the game keeps crowd control beside it: moved in here.
 local levelHidden = setmetatable({}, { __mode = "k" })
+-- [plate] = true while Cinematic shows it as its name alone (PlateParts.lua's ApplyPlate: the bar faded
+-- out, the game's name or our own text hung on it showing). Name in bar, Name alignment and Name width
+-- leave its name as the game's, as on a plate the game shows name only: the user 2026-12-02, two shots
+-- of a friendly NPC's name gone low with Name in bar on, "this should only apply to our nameplates".
+local nameOnlyPlates = setmetatable({}, { __mode = "k" })
+local function ShowsOnlyName(plate, unitFrame)
+	if plate and nameOnlyPlates[plate] then return true end
+	local ok, only = pcall(function() return unitFrame.IsShowOnlyName and unitFrame:IsShowOnlyName() end)
+	return ok and only == true
+end
+ns.PlateLayoutShowsOnlyName = ShowsOnlyName
 -- Whether a plate is ours to look after now: the layout on, its level box hidden by
 -- Cinematic, or a preview's copy. Else the game's re-layouts cost nothing here (the
 -- gating audit, 2026-11-25: the layout's loop ran with every switch off).
@@ -777,8 +788,7 @@ local function AlignName(unitFrame, align, spanToo, width, plate)
 	local want = NAME_ALIGN[align]
 	local cutL, cutR = NameCut(plate, align, width)
 	-- (A plate that shows only the name: none of it, nor stretched for the debuffs, which it doesn't show.)
-	local okOnly, only = pcall(function() return unitFrame.IsShowOnlyName and unitFrame:IsShowOnlyName() end)
-	if okOnly and only == true then want, cutL, cutR, spanToo = nil, 0, 0, false end
+	if ShowsOnlyName(plate, unitFrame) then want, cutL, cutR, spanToo = nil, 0, 0, false end
 	if (want or cutL > 0 or cutR > 0) and ns.PlateNameCentred and ns.PlateNameCentred(name) then want, cutL, cutR = nil, 0, 0 end
 	SpanName(name, want ~= nil or spanToo == true or cutL > 0 or cutR > 0, cutL, cutR)
 	if want then
@@ -936,11 +946,8 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 				-- (Not on a plate that shows only the name, the game's for friendly players (no bar to be in): the
 				-- user 2026-12-02, "name in bar should only affect nameplates not names". The name left the game's,
 				-- as Name alignment and width leave it (AlignName).)
-				local nameOnly = false
-				if part.key == "name" then
-					local okOnly, only = pcall(function() return unitFrame.IsShowOnlyName and unitFrame:IsShowOnlyName() end)
-					nameOnly = okOnly and only == true
-				end
+				-- (And Cinematic's own name-only plates, see nameOnlyPlates.)
+				local nameOnly = part.key == "name" and ShowsOnlyName(plate, unitFrame)
 				local inBar = layout and part.key == "name" and p and p.inbar and not nameOnly and container
 					and (container.healthBar or container)
 				if nameOnly and p and p.inbar then
@@ -1008,6 +1015,15 @@ function ns.PlateLayoutLevelHidden(plate, hidden)
 	if not plate or levelHidden[plate] == hidden then return end
 	if ns.isRetail then return end -- (Forever only, as the rest of the layout)
 	levelHidden[plate] = hidden
+	ApplyPlate(plate)
+end
+-- Whether Cinematic shows a plate as its name alone (PlateParts.lua's ApplyPlate, each pass: nothing done
+-- unless it changed). See nameOnlyPlates.
+function ns.PlateLayoutNameOnly(plate, on)
+	on = on and true or nil
+	if not plate or nameOnlyPlates[plate] == on then return end
+	if ns.isRetail then return end -- (Forever only, as the rest of the layout)
+	nameOnlyPlates[plate] = on
 	ApplyPlate(plate)
 end
 -- (For the page's preview and the tests: a layout on a stand-in plate.)

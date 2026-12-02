@@ -591,5 +591,23 @@ preview.unitClass = nil
 ns.PlateLayoutApply(preview, false)
 Check("preview, not a player: no class icon", stand and not stand:IsShown())
 
+-- Name in bar leaves a plate Cinematic shows as its name alone (PlateParts' ApplyPlate tells): the user
+-- 2026-12-02, a friendly NPC's name gone low with Name in bar on, "this should only apply to our nameplates".
+Set({ parts = { name = { inbar = true } } })
+local inBarB = B(ufA.name)
+Check("name in bar: the name moved off the game's place", not Near(inBarB, game.name[3]), inBarB)
+Check("name in bar: the name held by Layout", ns.PlateLayoutHeldAnchors(ufA.name) ~= nil)
+ns.PlateLayoutNameOnly(plateA, true)
+Check("name in bar, Cinematic's name-only plate: the game's place", Near(B(ufA.name), game.name[3]),
+	tostring(B(ufA.name)) .. " vs " .. tostring(game.name[3]))
+Check("name-only: the layout's own test of it says so", ns.PlateLayoutShowsOnlyName(plateA, ufA) == true)
+-- (What the kit's nameonly step reads, a real plate's anchors unreadable: nil = the game's own.)
+Check("name-only: the name not held by Layout", ns.PlateLayoutHeldAnchors(ufA.name) == nil)
+ns.PlateLayoutNameOnly(plateA, false)
+Check("name in bar again once the plate shows its bar", Near(B(ufA.name), inBarB), B(ufA.name))
+ns.PlateLayoutNameOnly(plateA, nil)
+Set({ parts = {} })
+Check("name back where the game had it", Near(B(ufA.name), game.name[3]))
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

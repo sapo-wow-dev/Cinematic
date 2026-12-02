@@ -1811,6 +1811,7 @@ ns.TestKit.Define({
 					local _, _, bb2, bt2 = Box(bar)
 					Placed(nb2 and bb2 and math.abs(Mid(nb2, nt2) - Mid(bb2, bt2)) < 2, "Name in bar again once the plate shows its bar")
 				end
+				-- (1b. Cinematic's own name-only plates: the nameonly step, on its own.)
 			end
 			-- (1b. No name, now the Name opacity list's Hidden: with the lists, below.)
 			-- 2. Level box (was No level box; the user 2026-12-01: "call the setting Level Box and invert the logic
@@ -3726,6 +3727,91 @@ ns.TestKit.Define({
 			Pick("spellIcon", "default")
 			r:Verdict(Y() == nil and ns.PlateQuickState("spellName") == "default",
 				("Spell icon Default: the spell name the game's again (y %s, reads %s)"):format(S(Y()), tostring(ns.PlateQuickState("spellName"))))
+		end },
+		-- Name in bar leaves a plate Cinematic shows as its name alone (the bar faded out, our own text hung on the
+		-- game's name): the user 2026-12-02, two shots of a friendly NPC's name gone low with Name in bar on, "this
+		-- should only apply to our nameplates". Its own small step (the user: "why do you need to run the full 3+
+		-- minute test everytime"): Name in bar written, no page, no clicks; every such real plate around you
+		-- measured, then a hostile one's name checked in its bar; your layout put back.
+		{ key = "nameonly", title = "Name in bar: plates shown as their name alone keep it over the bar", handsOff = true,
+			run = function(r)
+			if not (ns.PlateLayoutShowsOnlyName and ns.PlateLayoutChanged) then return r:Skip(NoStyle()) end
+			if ns.isRetail then return r:Skip("Layout is Forever only") end
+			local db = ns.GetDB()
+			r:Set("styleGeneral", true)
+			r:Set("handlePlateStyle", true)
+			r:Set("plateLayout", true)
+			local saved = db.plateLayoutData
+			local function Copy(t)
+				if type(t) ~= "table" then return t end
+				local out = {}
+				for k, v in pairs(t) do out[k] = Copy(v) end
+				return out
+			end
+			local layout = type(saved) == "table" and Copy(saved) or {}
+			layout.all = type(layout.all) == "table" and layout.all or {}
+			layout.all.parts = type(layout.all.parts) == "table" and layout.all.parts or {}
+			layout.all.parts.name = type(layout.all.parts.name) == "table" and layout.all.parts.name or {}
+			layout.all.parts.name.inbar = true
+			-- (Through the kit's undo: your own layout back even if the step stops part way.)
+			r:Set("plateLayoutData", layout)
+			ns.PlateLayoutChanged()
+			-- (CineMode on: its plates are the ones shown as the name alone, the kit runs with it off. The user at
+			-- run q4287: "this step turns off cinemode which shows the name only". Off again at the step's end.)
+			r.cineAllowed = true
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				r:Log("  CineMode turned ON by the test")
+			end
+			r:Sleep(2)
+			-- (One near you, waited for: run qad80's Stormwind plates all had their bars.)
+			local function AnyAlone()
+				for _, real in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					if real.UnitFrame and ns.PlateLayoutShowsOnlyName(real, real.UnitFrame) then return "alone" end
+				end
+			end
+			if not AnyAlone() then
+				AskThenHandsOff(r, "Go near a friendly NPC whose plate shows only its name (no bar).",
+					{ check = AnyAlone, buttons = { "Leave it out" } })
+			end
+			-- (Anchors, not places: a real plate's places can't be read on Forever, run qad80 measured none of the
+			-- four plates in its shot. Name in bar's anchors are the name's LEFT and RIGHT on the bar's, PlateLayout.lua.)
+			-- (Nor its anchors, run q09fb: "anchor 1 unreadable" on both plates. So what Layout holds the name by:
+			-- ns.PlateLayoutHeldAnchors is nil while the name is where the game puts it, else the game's anchors it
+			-- moved it from. In the bar = held; left alone = not held.)
+			local function InBar(name)
+				local held = ns.PlateLayoutHeldAnchors and ns.PlateLayoutHeldAnchors(name)
+				return held ~= nil, held and ("held by Layout, moved from %d game anchor(s)"):format(#held) or "the game's own"
+			end
+			local only, barred, all = 0, 0, 0
+			for _, real in ipairs(C_NamePlate.GetNamePlates() or {}) do
+				all = all + 1
+				local uf = real.UnitFrame
+				local hb = uf and uf.HealthBarsContainer
+				hb = hb and (hb.healthBar or hb)
+				local okT, text = pcall(function() return tostring(uf.name:GetText()) end)
+				text = okT and text or "?"
+				if not (uf and uf.name and hb) then
+					r:Log("  plate " .. text .. ": no name or bar to read")
+				elseif ns.PlateLayoutShowsOnlyName(real, uf) then
+					only = only + 1
+					local on, said = InBar(uf.name)
+					r:Log(("  name alone: %s, its name's anchors %s"):format(text, tostring(said)))
+					r:Verdict(on == false, text .. ": shown as its name alone, its name not hung in the bar")
+				elseif barred == 0 then
+					barred = 1
+					local on, said = InBar(uf.name)
+					r:Log(("  with its bar: %s, its name's anchors %s"):format(text, tostring(said)))
+					r:Verdict(on == true, text .. ": with its bar, its name hung in the bar")
+				end
+			end
+			r:Log(("  plates: %d; shown as their name alone: %d; with their bar checked: %d"):format(all, only, barred))
+			if only == 0 then r:Verdict(false, "no plate shown as its name alone around you: nothing measured") end
+			r:Shot("Name in bar: name-only plates and a plate with its bar", nil)
+			if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
+			db.plateLayoutData = saved
+			ns.PlateLayoutChanged()
 		end },
 	},
 })
