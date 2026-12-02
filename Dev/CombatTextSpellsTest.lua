@@ -235,17 +235,26 @@ ns.TestKit.Define({
 			local kept = filters.currentFilter
 			r:Log(("Combat Log filter now: %s (%s), sends yours %s"):format(tostring(kept),
 				tostring(filters.filters[kept] and filters.filters[kept].name), tostring(Sends(true))))
-			-- (Already on a filter that sends yours: nothing to check here, and
-			-- never asked to break it (run q326f asked, and was cut off).)
+			-- (On a filter that sends yours: the player switches it by hand, the
+			-- game's own click (from code it taints the combat log, run qeb3b).
+			-- The user asked for this check 2026-12-02: the chat line had never
+			-- been seen in game.)
+			local logFrom = #(ns.db.log or {})
 			if Sends(true) ~= false then
-				return r:Skip("your Combat Log's filter already sends your hits: nothing to set back")
+				r:WaitFor("Click \"What happened to me?\" above your Combat Log tab (the Combat Log tab selected).", {
+					check = function() return Sends(true) == false and "switched" end })
 			end
-			-- (The chat line, from the log: it may have come at login.)
-			local said = false
-			for _, line in ipairs(ns.db.log or CinematicDB.log or {}) do
-				if tostring(line):find("can't show till it's My actions", 1, true) then said = true end
+			-- (The chat line and the log line, from now on or from login.)
+			local said, chat = false, false
+			for _, line in ipairs(ns.db.log or {}) do
+				line = tostring(line)
+				if line:find("can't show till it's My actions", 1, true) then said = true end
+				if line:find("chat:", 1, true) and line:find("Click My actions", 1, true) then chat = true end
 			end
-			r:Verdict(said, "the filter that hides your hits is noticed (logged; the chat line goes with it)")
+			r:Log(("log lines looked at: %d (from %d)"):format(#(ns.db.log or {}), logFrom))
+			r:Verdict(said, "the filter that hides your hits is noticed (logged)")
+			r:Verdict(chat, "the chat line asking you to click My actions was printed")
+			r:Shot("chat after the switch")
 			r:Verdict(ns.CombatTextStateLine():match("running=(%a+)") == "true",
 				"hits still wait for lines: no one else's counted as yours")
 			r:WaitFor("Reload: Cinematic sets the Combat Log back to a filter with your hits as it saves.", {
