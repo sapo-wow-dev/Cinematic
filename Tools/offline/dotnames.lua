@@ -2,7 +2,7 @@
 -- offline (Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/dotnames.lua < /dev/null
 -- What a named dot does by the Minimap page's settings: Name it and Reveal
--- ticks, Only nodes you can gather, Dots it can't name, Three or more nodes,
+-- ticks, Only nodes you can gather, Dots it can't name (three or more lines too),
 -- the Dot names tab switched off; and a dot learned from its loot. Stand-in
 -- NameDot results (the widths are measured in game: /cine debug dotname).
 -- PASS or FAIL per check.
@@ -50,7 +50,11 @@ db.minimapDotUnknown = "skip"
 reveal = Judge({ w = 1, h = 2, kinds = {}, fits = {} })
 Check("no name fits, Dots it can't name = leave it hidden", reveal == false)
 reveal, label = Judge({ w = 1, h = 2, kinds = {}, fits = {}, many = 3 })
-Check("three nodes: always how many (no setting since the settings audit)", reveal == true and label == "3 nodes", label)
+Check("three lines, Dots it can't name = leave it hidden: hidden, no \"3 nodes\" (none near, 2026-12-02)",
+	reveal == false and label == nil, label)
+db.minimapDotUnknown = "reveal"
+reveal, label = Judge({ w = 1, h = 2, kinds = {}, fits = {}, many = 3 })
+Check("three lines, Dots it can't name = bring it up: up, no name", reveal == true and label == nil, label)
 
 -- Only nodes you can gather: Mining 50.
 Reset()
@@ -123,15 +127,52 @@ local cursor = Up(ns.DotNameUnasked, "cursor")
 rawset(Minimap, "IsVisible", function() return true end)
 rawset(Minimap, "GetEffectiveAlpha", function() return 1 end)
 Reset()
-cursor.ShowName({ label = "Copper Vein" })
+local clock = 100
+local realTime = GetTime
+GetTime = function() return clock end
+db.mouseoverHold = 3
+local found = { label = "Copper Vein", at = 100 }
+cursor.ShowName(found)
 local tip = Up(ns.DotNameUnasked, "shownTip")
 Check("the name shown", tip ~= nil and tip:IsShown() == true)
+clock = 102.9
+cursor.ShowName(found)
+Check("2.9 s after the find (Stays after mouseover 3): still shown", tip:IsShown() == true)
+clock = 103.1
+cursor.ShowName(found)
+Check("3.1 s after the find: the name goes (the hold goes on)", tip:IsShown() == false)
+db.mouseoverHold = 10
+cursor.ShowName(found)
+Check("Stays after mouseover 10: shown again at 3.1 s", tip:IsShown() == true)
+db.mouseoverHold = 3
+clock = 100
+cursor.ShowName(found)
+GetTime = realTime
 cursor.askedAt = 5
 ns.DotNameUnasked(5)
 Check("a pass that asked: the name kept", tip and tip:IsShown() == true)
 ns.DotNameUnasked(6)
 Check("a pass that didn't ask (flight, page off): the name hidden", tip and tip:IsShown() == false)
 
+
+-- A held dot by your filters now (cursor.Held): its Reveal unticked mid-hold
+-- lets it go; Name it unticked takes its name (dotname q530f, 2026-12-02).
+Reset()
+cursor.spot = { name = "a dot on the minimap", dot = One(E("Copper Vein")), at = 0, label = "Copper Vein" }
+db.minimapDotNameOff = "Copper Vein"
+pcall(cursor.Held, 1)
+Check("held, Name it unticked: the name goes", cursor.spot ~= nil and cursor.spot.label == nil,
+	cursor.spot and tostring(cursor.spot.label))
+db.minimapDotNameOff, db.minimapDotRevealOff = "", "Copper Vein"
+pcall(cursor.Held, 1.5)
+Check("held, Reveal unticked under a second later: not judged again yet", cursor.spot ~= nil)
+local held = cursor.Held(2)
+Check("held, Reveal unticked: let go", held == false and cursor.spot == nil, tostring(held))
+cursor.spot = { name = "a dot on the minimap", at = 0 }
+db.minimapDotRevealOff = "Copper Vein"
+pcall(cursor.Held, 3)
+Check("held, no name read (names off): not judged, kept", cursor.spot ~= nil)
+cursor.spot = nil
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

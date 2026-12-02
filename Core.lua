@@ -201,8 +201,8 @@ local DEFAULTS = {
 	-- ...and under that (NodeSweep.lua cursor.Judge, cursor.Learn, cursor.SwitchTick):
 	minimapDotGatherOnly = true,  -- only nodes your skill can gather bring it up
 	minimapDotUnknown = "reveal", -- a dot no name fits: "reveal" (brings it up) or "skip"
-	-- (Three or more nodes on one dot always say how many, and an unnamed dot
-	-- always learns its name from its loot: no settings, the settings audit 2026-11-30.)
+	-- (A dot three or more lines tall counts as one no name fits, 2026-12-02; an
+	-- unnamed dot always learns its name from its loot: no setting, the settings audit 2026-11-30.)
 	minimapDotSwitch = false,     -- under Nearby Dots: switch Find Herbs and Find Minerals as you move (changes your tracking)
 	-- The Dot names list: names not named, names that don't bring it up (comma
 	-- lists), names you added ("kind~name", ";" between) and learned

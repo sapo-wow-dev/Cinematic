@@ -16681,8 +16681,8 @@ local function CreateMinimapPanel()
 				Tooltip(unknown, L["What a dot does when no name you know fits it."])
 				GreyUnless(unknown, IfNames)
 			end
-			-- (Three or more nodes always shows how many, and learning from
-			-- gathering is always on: no boxes for them. The settings audit, 2026-11-30.)
+			-- (A dot three or more lines tall goes by Dots it can't name, 2026-12-02;
+			-- learning from gathering is always on, no box. The settings audit, 2026-11-30.)
 		end
 		if kind[1] == "minimapRevealNodes" and not cursorNodes then
 			local function IfNodes(db) return db.minimapRevealNodes end

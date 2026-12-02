@@ -500,6 +500,18 @@ ns.TestKit.Define({
 			r:Shot("the dot's name beside the minimap", { behind = { _G.CinematicDotNameTip or Minimap } })
 			r:Verdict(name ~= nil and name ~= "none" and name ~= "timeout",
 				"the sweep named the dot and showed it: " .. tostring(name))
+			-- (The name for Stays after mouseover from the find, not the whole
+			-- hold: the user 2026-12-02, "make it default like 3 seconds".)
+			local hold = tonumber(ns.HoldTime("mouseoverHold")) or 3
+			local seen = GetTime()
+			r:WaitFor("Hands off: the name should go", { handsOff = true, seconds = hold + 3,
+				check = function() return ns.DotNameShown() == nil end })
+			local after = GetTime() - seen
+			local held = tostring(ns.CursorSweepNoted and ns.CursorSweepNoted())
+			r:Verdict(ns.DotNameShown() == nil and after <= hold + 1,
+				("the name went %.1f s after it showed (Stays after mouseover %d s)"):format(after, hold))
+			r:Verdict(held:find("holding") ~= nil and Minimap:GetEffectiveAlpha() > 0.5,
+				("the minimap still up for the dot after the name went: %s, alpha %.2f"):format(held, Minimap:GetEffectiveAlpha()))
 			r:Set("minimapDotNames", false)
 			r:Sleep(1.5)
 			r:Verdict(ns.DotNameShown() == nil, "Show ore and herb names by the minimap unticked: the name goes")
@@ -605,18 +617,26 @@ ns.TestKit.Define({
 			end
 			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
 			ns.dotNameLast = nil
-			local started, peak = GetTime(), 0
+			-- (What brought it up, not just its alpha: run q5c28 2026-12-02 let
+			-- the dot go, then the mouse on the minimap showed it, alpha 1.00.)
+			local started, peak, byDot = GetTime(), 0, nil
 			r:WaitFor("Stay where the ore or herb dot is on your minimap, mouse over the open world. Hands off", {
 				handsOff = true, seconds = 25, check = function()
-					local into = GetTime() - started
-					if into > 3 then peak = math.max(peak, Minimap:GetEffectiveAlpha()) end
+					local now = GetTime()
+					local into = now - started
+					if into > 3 then
+						peak = math.max(peak, Minimap:GetEffectiveAlpha())
+						local ok, up, by = pcall(ns.MinimapRevealWhy, now)
+						if ok and up and tostring(by):find("dot") then byDot = byDot or tostring(by) end
+					end
 					return into >= 25
 				end })
 			local last = ns.dotNameLast
 			r:Log(("sweep: %s; left out: %s (%s)"):format(tostring(ns.CursorSweepNoted()), tostring(last and last.skipped),
 				tostring(last and last.how)))
 			r:Verdict(last ~= nil and (last.skipped or 0) > 0, "the sweep heard a dot and left it out")
-			r:Verdict(peak < 0.5, ("the minimap stayed hidden (peak alpha %.2f)"):format(peak))
+			r:Verdict(byDot == nil, ("no dot brought the minimap up (by a dot: %s; peak alpha %.2f, any cause)"):format(
+				tostring(byDot), peak))
 			if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },
@@ -788,7 +808,7 @@ ns.TestKit.Define({
 				{ "two nodes: ore + herb", DOT, Fit("ore", "herb"), "herb,ore" },
 				{ "no name (names off)", DOT, nil, unnamed },
 				{ "no name fits", DOT, { fits = {}, w = 1, h = 1 }, unnamed },
-				{ "three nodes", DOT, { fits = {}, many = 3 }, #tracked > 0 and table.concat(tracked, ",") or "unknown" },
+				{ "three lines (not known to be nodes)", DOT, { fits = {}, many = 3 }, unnamed },
 			}
 			for _, case in ipairs(cases) do
 				local got = Kinds(ns.DotKinds(case[2], case[3]))
@@ -825,7 +845,7 @@ ns.TestKit.Define({
 				("a herb find: pinged (decided %s, kinds %s, PingLocation calls %d)"):format(tostring(last and last.pinged),
 					tostring(last and last.kinds), Pings()))
 			r:Shot("the herb find's ping on the minimap", { behind = Minimap })
-		end, seconds = 4, proven = "q04f2 2026-12-01: every kind right, ore no ping, herb one PingLocation" },
+		end, seconds = 4 }, -- (proven q04f2 2026-12-01; three lines changed to unknown 2026-12-02: again)
 		{ key = "revealmenu", title = "the Reveal tab: Nearby Dots row tick, ping dropdown, Reveal for", run = function(r)
 			-- (2026-12-01: the Nearby Dots box joined its Show in row; the ping
 			-- box and the reveal boxes became dropdowns of ticks. Each state of

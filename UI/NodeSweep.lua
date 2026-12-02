@@ -2154,8 +2154,8 @@ end
 -- "herb", "treasure", or { unknown = true }. name: what the sweep heard
 -- (cursor.DOT for a secret dot); result: Show ore and herb names by the minimap's (NameDot), nil
 -- when it's off or couldn't read the dot. A named dot: its names' kinds
--- (two that fit, both kinds). Three or more nodes on it: what you track.
--- No name: the one kind you track; tracking none or more, "unknown".
+-- (two that fit, both kinds). No name, or three or more lines (not known to
+-- be nodes): the one kind you track; tracking none or more, "unknown".
 function cursor.DotKinds(name, result)
 	if name ~= cursor.DOT then
 		local kind = ns.NodeKind(name)
@@ -2172,7 +2172,7 @@ function cursor.DotKinds(name, result)
 		if any then return kinds end
 	end
 	local tracked, count = cursor.TrackedKinds()
-	if count == 1 or (count > 1 and result and result.many) then return tracked end
+	if count == 1 then return tracked end
 	return { unknown = true }
 end
 ns.DotKinds = function(name, result) return cursor.DotKinds(name, result) end
@@ -2335,10 +2335,9 @@ end
 function cursor.Judge(result)
 	local db = ns.db or {}
 	if not result then return true, nil end
-	if result.many then
-		return true, ns.L["%d nodes"]:format(result.many)
-	end
-	if #result.fits == 0 then return db.minimapDotUnknown ~= "skip", nil end
+	-- (Three or more lines: a dot no name fits, like none fitting. The lines
+	-- aren't all nodes: "3 nodes" showed with no ore near, the user 2026-12-02.)
+	if result.many or #result.fits == 0 then return db.minimapDotUnknown ~= "skip", nil end
 	local nameOff, revealOff = NameSet("minimapDotNameOff"), NameSet("minimapDotRevealOff")
 	local reveal, shown = false, {}
 	for _, fit in ipairs(result.fits) do
@@ -2449,12 +2448,15 @@ do
 	end, 0.5)
 end
 
--- The found dot's name by the minimap, while it holds the minimap up.
+-- The found dot's name by the minimap: for Stays after mouseover from the
+-- find (3 s by default), not the whole hold (up to cursor.FOR, 2 minutes;
+-- the user 2026-12-02: "make it default like 3 seconds", the name only).
 local shownTip
 function cursor.ShowName(spot)
 	local db = ns.db
-	local on = db and db.minimapDotNames and spot and spot.label and ns.Flag(Minimap:IsVisible())
-		and (Minimap:GetEffectiveAlpha() or 0) > 0.3
+	local on = db and db.minimapDotNames and spot and spot.label and spot.at
+		and GetTime() - spot.at < (tonumber(ns.HoldTime("mouseoverHold")) or 3)
+		and ns.Flag(Minimap:IsVisible()) and (Minimap:GetEffectiveAlpha() or 0) > 0.3
 	if not on then
 		if shownTip and shownTip:IsShown() then shownTip:Hide() end
 		return
@@ -2488,6 +2490,20 @@ function cursor.Held(now)
 	if now - spot.at > cursor.FOR then
 		cursor.spot = nil
 		return false
+	end
+	-- (A named dot by your filters as they are now, once a second: one you've
+	-- since left out lets go at once, and its name follows Name it. Judged
+	-- only when found, a Reveal unticked mid-hold kept the minimap up, dotname
+	-- q530f filter step, 2026-12-02.)
+	if spot.dot and now - (spot.judgedAt or -math.huge) >= 1 then
+		spot.judgedAt = now
+		local reveal, label = cursor.Judge(spot.dot)
+		spot.label = label
+		if not reveal then
+			ns.Log("nodes", ("cursor sweep: %s is left out by your filters now: let go"):format(tostring(spot.name)))
+			cursor.spot, seenAt = nil, -math.huge
+			return false
+		end
 	end
 	local n, w = Here()
 	local ok, radius = pcall(C_Minimap.GetViewRadius)
