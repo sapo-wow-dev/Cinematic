@@ -14112,12 +14112,12 @@ function ns.UpdateFrames(cinematic, elapsed)
 	if not ns.isRetail then
 		ns.UpdateSwingOrder()
 	end
-	if clock then tickTables.passTimes.syncAt = clock() end
+	if clock then tickTables.passTimes.syncAt, tickTables.passTimes.syncKb = clock(), collectgarbage("count") end
 	local combatShown
 	if cinematic then
 		combatShown = GetCombatShownFrames()
 	end
-	if clock then tickTables.passTimes.combatAt = clock() end
+	if clock then tickTables.passTimes.combatAt, tickTables.passTimes.combatKb = clock(), collectgarbage("count") end
 	local fighting = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
 	-- (Casting at an enemy: the rows it brings up fade in over what's left of
 	-- the cast, at the Combat fade in time just after it.)
@@ -14245,6 +14245,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- window, which lets it through, and its buttons sit over the bars, which
 	-- stayed up under it the whole demo, tested 2026-11-20.)
 	local tick1 = clock and clock()
+	if clock then tickTables.passTimes.kb1 = collectgarbage("count") end
 	if cinematic and ns.db.mouseover and not ns.whyPicking and not ns.fadeDemo then
 		local mouseRows = wipe(tickTables.mouseRows)
 		-- (Asked of every faded frame, many times a second: with the mouse
@@ -14308,6 +14309,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		end
 	end
 	local tick2 = clock and clock()
+	if clock then tickTables.passTimes.kb2 = collectgarbage("count") end
 	local events = tickTables.events
 	events.chat, events.whisper, events.typing = dockPeek, whisperUnread, typingWindows
 	-- (The Minimap, Quest tracker, Buffs/debuffs and Cooldown Manager pages'
@@ -14353,7 +14355,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	if ns.DotNameUnasked then ns.DotNameUnasked(now) end
 	events.quest, events.roster = ns.PageOn("handleQuests") and questReveal, rosterReveal
 	events.gamepad = ns.PageOn("handleGamepad") and padReveal
-	if clock then tickTables.passTimes.ev0 = clock() end
+	if clock then tickTables.passTimes.ev0, tickTables.passTimes.ev0Kb = clock(), collectgarbage("count") end
 	-- (Each bar's own Stay up while recharging: Essential's, with Enhanced
 	-- Cooldown Manager's bars, and Utility's. A bar comes up only for its own
 	-- cooldowns; anything else in the group, for either.)
@@ -14367,7 +14369,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	events.cooldown = barUp.essential or barUp.utility
 	-- (The page's Flash Test: the Essential and Utility bars up while it plays.)
 	local flashTestUp = ns.CooldownFlashTesting(now)
-	if clock then tickTables.passTimes.ev1 = clock() end
+	if clock then tickTables.passTimes.ev1, tickTables.passTimes.ev1Kb = clock(), collectgarbage("count") end
 	-- (auraOnly: rows brought up by a buff or debuff peek and nothing else.)
 	local auraOnly = wipe(tickTables.auraOnly)
 	for _, group in ipairs(hoverGroups) do
@@ -14396,7 +14398,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- (All but the parts unticked in its groups. After the events: they're
 	-- groups up too. Out of CineMode no group's up: any group it's in counts.)
 	local partsBusy = false
-	if clock then tickTables.passTimes.ev2 = clock() end
+	if clock then tickTables.passTimes.ev2, tickTables.passTimes.ev2Kb = clock(), collectgarbage("count") end
 	if ns.SetUnitPartsHovered then
 		ns.SetUnitPartsOff(hoverGroups, cinematic and tickTables.groupsUp or nil, offWhen)
 		local partsHovered, partsHeldUntil = wipe(tickTables.partsHovered), tickTables.partsHeldUntil
@@ -14418,7 +14420,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		end
 		if ns.SetUnitPartsHovered(partsHovered, elapsed) then partsBusy = true end
 	end
-	if clock then tickTables.passTimes.ev3 = clock() end
+	if clock then tickTables.passTimes.ev3, tickTables.passTimes.ev3Kb = clock(), collectgarbage("count") end
 
 	-- Dead, with the death camera watching: everything goes, quickly, whatever
 	-- would normally keep it up (the release button is a popup: it stays).
@@ -14464,6 +14466,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		unsettled["unit frame parts held after the mouse"] = (unsettled["unit frame parts held after the mouse"] or 0) + 1
 	end
 	local tick3, targetTime = clock and clock(), 0
+	if clock then tickTables.passTimes.kb3 = collectgarbage("count") end
 	-- (The frames left fading after this pass, which the passes in between
 	-- fade on alone, ns.UpdateFadingFrames. Not with a fade whose pace
 	-- changes as it goes: a cast at an enemy's, the death fade's.)
@@ -14673,8 +14676,12 @@ function ns.UpdateFrames(cinematic, elapsed)
 					"target %s"):format(tostring(cinematic), tostring(hovered[row]), tostring(fightingShown),
 					tostring(ns.previewRows ~= nil), tostring(triggered[row]), tostring(target)))
 			end
+			local questKb = clock and collectgarbage("count") -- (its garbage apart, inside "applying")
 			ns.QuestFocusTick(entry, shownAnyway or not ns.db.questRevealOnlyThat, elapsed,
 				trackerTimerUp and not shownAnyway and (not triggered[row] or (questReveal and ns.db.questRevealOnlyThat)))
+			if questKb and not ns.framePassTimes then
+				ns.ProfileAdd("frames pass: quest tracker focus", 0, collectgarbage("count") - questKb)
+			end
 		end
 		-- (A CPU recording: what brought a frame up, or that it went down, when
 		-- its target changed: "frames pass up: <group>: <what>", "frames pass
@@ -14883,6 +14890,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		end
 	end
 	local tick4 = clock and clock()
+	if clock then tickTables.passTimes.kb4 = collectgarbage("count") end
 	personalPower.AfterFade(displayOff)
 	-- A chat window's button column (inside the window on Classic clients)
 	-- draws a strip of the window's dark background: it comes and goes with
@@ -14906,18 +14914,22 @@ function ns.UpdateFrames(cinematic, elapsed)
 		local t, tick5 = tickTables.passTimes, clock()
 		-- (Each stretch with its start, so a slow call line knows what it holds;
 		-- "targets" and "applying" are sums, none. 2026-11-30.)
-		ns.ProfileAdd("frames pass: switches", t.syncAt - tick0, nil, tick0)
-		ns.ProfileAdd("frames pass: combat list", t.combatAt - t.syncAt, nil, t.syncAt)
-		ns.ProfileAdd("frames pass: rest of setup", tick1 - t.combatAt, nil, t.combatAt)
-		ns.ProfileAdd("frames pass: mouse hover", tick2 - tick1, nil, tick1)
-		ns.ProfileAdd("frames pass: peeks and minimap reveal", t.ev0 - tick2, nil, tick2)
-		ns.ProfileAdd("frames pass: cooldown bars", t.ev1 - t.ev0, nil, t.ev0)
-		ns.ProfileAdd("frames pass: groups", t.ev2 - t.ev1, nil, t.ev1)
-		ns.ProfileAdd("frames pass: unit frame parts", t.ev3 - t.ev2, nil, t.ev2)
-		ns.ProfileAdd("frames pass: death and minimap", tick3 - t.ev3, nil, t.ev3)
+		-- (And its garbage, KB: the pass made ~26 KB a call standing still with
+		-- no part saying where, run q3bc7 2026-12-02. "applying" holds the
+		-- targets' too: they're worked out inside it.)
+		local kb5 = collectgarbage("count")
+		ns.ProfileAdd("frames pass: switches", t.syncAt - tick0, t.syncKb - t.kb0, tick0)
+		ns.ProfileAdd("frames pass: combat list", t.combatAt - t.syncAt, t.combatKb - t.syncKb, t.syncAt)
+		ns.ProfileAdd("frames pass: rest of setup", tick1 - t.combatAt, t.kb1 - t.combatKb, t.combatAt)
+		ns.ProfileAdd("frames pass: mouse hover", tick2 - tick1, t.kb2 - t.kb1, tick1)
+		ns.ProfileAdd("frames pass: peeks and minimap reveal", t.ev0 - tick2, t.ev0Kb - t.kb2, tick2)
+		ns.ProfileAdd("frames pass: cooldown bars", t.ev1 - t.ev0, t.ev1Kb - t.ev0Kb, t.ev0)
+		ns.ProfileAdd("frames pass: groups", t.ev2 - t.ev1, t.ev2Kb - t.ev1Kb, t.ev1)
+		ns.ProfileAdd("frames pass: unit frame parts", t.ev3 - t.ev2, t.ev3Kb - t.ev2Kb, t.ev2)
+		ns.ProfileAdd("frames pass: death and minimap", tick3 - t.ev3, t.kb3 - t.ev3Kb, t.ev3)
 		ns.ProfileAdd("frames pass: targets", targetTime)
-		ns.ProfileAdd("frames pass: applying", tick4 - tick3 - targetTime)
-		ns.ProfileAdd("frames pass: after", tick5 - tick4, nil, tick4)
+		ns.ProfileAdd("frames pass: applying", tick4 - tick3 - targetTime, t.kb4 - t.kb3)
+		ns.ProfileAdd("frames pass: after", tick5 - tick4, kb5 - t.kb4, tick4)
 	elseif clock then
 		local t = ns.framePassTimes
 		local tick5 = clock()

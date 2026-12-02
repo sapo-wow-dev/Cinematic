@@ -3115,16 +3115,52 @@ end
 -- which needs it in its place, waits too. Seen at the pointer 2026-11-10.)
 -- (Not looked at all with reveal false: only the debug report read it then,
 -- and that looks for itself.)
+-- Looked at again only when something it goes by may have changed: you
+-- moving (or on a flight path), the quest log, the zone, the minimap's zoom,
+-- its two Reveal boxes; else every QUEST_LOOK_STILL seconds, for what no
+-- event tells (a boat). Standing still, each look was ~21 KB of the game's
+-- tables (the quests on the map, a world position each) every 1.5 s, a
+-- quarter of our garbage (run qdb57, 2026-12-02). Found ones keep the
+-- minimap up between looks, as each look did.
+local QUEST_LOOK_STILL = 10
+do
+	local events = CreateFrame("Frame")
+	for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
+		"ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "MINIMAP_UPDATE_ZOOM" }) do
+		pcall(events.RegisterEvent, events, event)
+	end
+	events:SetScript("OnEvent", function() questLook.dirty = true end)
+end
+function questLook.Due(now)
+	local db = ns.db
+	local moving = ns.playerMoving or ns.stopWhileGliding or ns.Flag(ns.OnTaxi())
+	if moving then questLook.dirty = true end -- (and once more after you stop)
+	local boxes = db and ((db.minimapRevealAreas and "a" or "") .. (db.minimapRevealTurnIns and "t" or "")) or ""
+	if boxes ~= questLook.boxes then questLook.boxes, questLook.dirty = boxes, true end
+	if now - questLook.at < SWEEP_EVERY then return false end
+	return moving or questLook.dirty or now - questLook.at >= QUEST_LOOK_STILL
+end
+ns.questLook = questLook -- (Tools/offline/questlookidle.lua)
 local function QuestReveals(now, reveal)
-	if reveal and now - questLook.at >= SWEEP_EVERY then
-		questLook.at = now
+	if reveal and questLook.Due(now) then
+		questLook.at, questLook.dirty = now, false
+		local kb = ns.profiling and collectgarbage("count")
 		local ok, wanted, why = pcall(QuestsOnMinimap)
+		if kb then ns.ProfileAdd("minimap reveal: quest areas look", 0, collectgarbage("count") - kb) end
 		questLook.failed = not ok and ("failed: " .. tostring(wanted)) or (ok and not wanted and why) or nil
+		questLook.found = nil
 		if ok and wanted and #wanted > 0 then
 			table.sort(wanted)
 			seenAt = now
-			revealedBy, cursor.revealKind = table.concat(wanted, ", "), "quest"
+			questLook.found = table.concat(wanted, ", ")
+			revealedBy, cursor.revealKind = questLook.found, "quest"
 		end
+	elseif reveal and questLook.found then
+		-- (Still there: nothing it goes by changed since the look that found them.)
+		seenAt = now
+		revealedBy, cursor.revealKind = questLook.found, "quest"
+	elseif not reveal then
+		questLook.found, questLook.dirty = nil, true -- (a fresh look once it's wanted again)
 	end
 	return reveal and now - seenAt < HOLD or false
 end
@@ -3163,7 +3199,9 @@ local function GiversFound(now)
 		local started = ns.framePassTimes and debugprofilestop()
 		-- (Questie's only with it in: ns.AddonUp, Tools/offline/noaddons.lua.)
 		if ns[key] and (key ~= "QuestieMinimapRevealed" or ns.AddonUp("Questie")) then
+			local kb = ns.profiling and collectgarbage("count") -- (its garbage, recordings only: run qdb57)
 			ok, shown, names = pcall(ns[key], now)
+			if kb then ns.ProfileAdd("minimap reveal: " .. key, 0, collectgarbage("count") - kb) end
 		end
 		cursor.TimeNote(key, started)
 		if ok and shown then

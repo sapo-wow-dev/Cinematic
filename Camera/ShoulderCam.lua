@@ -3587,9 +3587,17 @@ local followLift = { share = 0, align = 0 }
 -- read every frame's anchors every frame for nothing standing still: 0.167
 -- ms a frame, a quarter of our time, run q335a 2026-12-02.
 local followRest = { steady = false, moved = false, nextLook = 0, placing = false,
-	hooked = setmetatable({}, { __mode = "k" }), REST_LOOK = 0.25 }
+	hooked = setmetatable({}, { __mode = "k" }), REST_LOOK = 0.25, marks = 0 }
 function followRest.MarkMoved()
+	followRest.marks = followRest.marks + 1
 	if not followRest.placing then followRest.moved = true end
+end
+-- (/cine debug perf 12: how often the hooks fired, ours and anyone's, and
+-- how many frames are hooked.)
+function ns.ShoulderFollowMarks()
+	local hooked = 0
+	for _ in pairs(followRest.hooked) do hooked = hooked + 1 end
+	return followRest.marks, hooked
 end
 function followRest.Hook(frame)
 	if followRest.hooked[frame] then return end

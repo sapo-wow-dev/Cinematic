@@ -1,0 +1,106 @@
+-- The minimap's quest area look standing still (offline, Lua 5.1 via Tools/offline/run.py):
+--   python -I Tools/offline/run.py Tools/offline/questlookidle.lua < /dev/null
+-- 2026-12-02 (run qdb57): each look (NodeSweep.lua QuestsOnMinimap) made ~21 KB
+-- of the game's tables every 1.5 s standing still, a quarter of our garbage.
+-- Now it looks again only when something it goes by changed. Checks, with a
+-- quest area on the minimap (Wetlands-like, WoW Forever's client without the
+-- cursor sweep's answer): standing still 30 s, a look at the start and one
+-- every 10 s (was every 1.5 s), the minimap held up all through; moving, a
+-- look every 1.5 s as before, and one more after you stop; a quest log
+-- change, a zone change and the minimap's zoom each bring a look at once (on
+-- the 1.5 s pace); a Reveal box unticked and ticked again, a fresh look; the
+-- quest gone (turned in), the next look lets the minimap go.
+-- Says PASS or FAIL per check. (Optional first argument: another .toc.)
+-- luacheck: push ignore 111 112 113
+CinematicDB = { profile = "Cinema", liveProfile = "Cinema", handleMinimap = true, minimapRevealAreas = true,
+	minimapRevealTurnIns = true }
+-- luacheck: pop
+local looks, questUp = 0, true
+local ns, wow = dofile("Tools/offline/load.lua")("forever", arg and arg[1], function()
+	-- luacheck: push ignore 111 112 113 121 122
+	GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
+	C_QuestLog = C_QuestLog or {}
+	C_QuestLog.GetQuestsOnMap = function()
+		looks = looks + 1
+		return questUp and { { questID = 101, x = 0.5, y = 0.5 } } or {}
+	end
+	C_QuestLog.GetTitleForQuestID = function() return "Quest in the area" end
+	C_QuestLog.IsComplete = function() return false end
+	C_Map = C_Map or {}
+	C_Map.GetBestMapForUnit = function() return 1437 end
+	C_Map.GetPlayerMapPosition = function() return { x = 0.5, y = 0.5 } end
+	-- (You and the quest's spot at the same place: it's on the minimap.)
+	C_Map.GetWorldPosFromMapPos = function() return 0, { x = 500, y = 500 } end
+	UnitOnTaxi = function() return false end
+	C_Minimap = C_Minimap or {}
+	C_Minimap.GetViewRadius = function() return 200 end
+	CreateVector2D = CreateVector2D or function(x, y)
+		return { x = x, y = y, SetXY = function(self, a, b) self.x, self.y = a, b end }
+	end
+	Minimap.AdjustPointsOffset = Minimap.AdjustPointsOffset or function() end
+	Minimap.SetIconScale = Minimap.SetIconScale or function() end
+	-- luacheck: pop
+end)
+
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+
+Check("built as the quest log client (no cursor sweep answer)", ns.CanRevealQuestsOnly and ns.CanRevealQuestsOnly())
+Check("the look's state is reachable", type(ns.questLook) == "table" and type(ns.questLook.Due) == "function")
+
+local now = 1000
+-- Frames 0.1 s apart for the seconds given; whether the minimap was held up on every one.
+local function Play(seconds)
+	local allUp = true
+	for _ = 1, math.floor(seconds * 10 + 0.5) do
+		now = now + 0.1
+		if not ns.IsMinimapRevealed(now) then allUp = false end
+	end
+	return allUp
+end
+
+ns.playerMoving = false
+looks = 0
+local up = Play(30)
+Check("standing still 30 s: a look at the start and one each 10 s, not each 1.5 s", looks >= 3 and looks <= 4,
+	looks .. " looks")
+Check("standing still: the quest area holds the minimap up on every frame", up)
+
+looks = 0
+ns.playerMoving = true
+Play(6)
+local moving = looks
+ns.playerMoving = false
+Play(3)
+Check("moving 6 s: a look each 1.5 s, as before", moving >= 3 and moving <= 5, moving .. " looks")
+Check("stopping: one more look after", looks == moving + 1, (looks - moving) .. " after the stop")
+
+for _, event in ipairs({ "QUEST_LOG_UPDATE", "ZONE_CHANGED_NEW_AREA", "MINIMAP_UPDATE_ZOOM" }) do
+	Play(2)
+	looks = 0
+	wow.Fire(event)
+	Play(2)
+	Check(event .. ": a look at once", looks == 1, looks .. " looks in 2 s")
+end
+
+Play(2)
+looks = 0
+ns.db.minimapRevealAreas = false
+Play(2)
+ns.db.minimapRevealAreas = true
+Play(2)
+Check("a Reveal box changed: fresh looks", looks >= 1, looks .. " looks")
+
+questUp = false
+wow.Fire("QUEST_LOG_UPDATE")
+Play(2)
+local stillUp = ns.IsMinimapRevealed(now)
+Play(40)
+Check("the quest gone: the minimap's let go after its hold", not ns.IsMinimapRevealed(now),
+	"up right after: " .. tostring(stillUp))
+
+print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
+if fails > 0 then os.exit(1) end

@@ -50,15 +50,28 @@ local function Usable(frame)
 	return type(frame) == "table" and frame.SetAlpha and ns.Reachable(frame)
 end
 
-local function Field(unitFrame, field)
-	local value = unitFrame
-	for name in field:gmatch("[^.]+") do
-		if type(value) ~= "table" then
-			return nil
+-- (Each path split once, kept: a gmatch per call made an iterator and its
+-- strings every time, most of the keeper's 197 KB a second with plates up
+-- on the replay bench, 2026-12-02. A path's parts: paths[field].)
+local Field
+do
+	local paths = {}
+	function Field(unitFrame, field)
+		local path = paths[field]
+		if not path then
+			path = {}
+			for name in field:gmatch("[^.]+") do path[#path + 1] = name end
+			paths[field] = path
 		end
-		value = value[name]
+		local value = unitFrame
+		for i = 1, #path do
+			if type(value) ~= "table" then
+				return nil
+			end
+			value = value[path[i]]
+		end
+		return value
 	end
-	return value
 end
 
 -- Calls fn(frame, ...) for each of a part's frames on a unit frame (or its
@@ -128,15 +141,19 @@ end
 -- them with every switch off, and a pooled plate coming back with them hidden.
 -- (Every part is faded through EachPartFrame on a plate: so one not found there
 -- now is no plate's.) Audit 2026-11-25.
+-- (One table and one function for every sweep: a closure per part per plate
+-- and a fresh table each 0.5 s before, 2026-12-02.)
+local up = {}
+local function MarkUp(frame) up[frame] = true end
 local function LetGoOrphans()
 	local ok, plates = pcall(C_NamePlate.GetNamePlates)
 	if not ok or type(plates) ~= "table" then return end
-	local up = {}
+	wipe(up)
 	for _, plate in ipairs(plates) do
 		local unitFrame = plate.UnitFrame
 		if unitFrame then
 			for part in pairs(PART_FRAMES) do
-				EachPartFrame(unitFrame, part, function(frame) up[frame] = true end)
+				EachPartFrame(unitFrame, part, MarkUp)
 			end
 		end
 	end
@@ -147,6 +164,7 @@ local function LetGoOrphans()
 			ns.ProfileCount("plate parts: let go, no plate")
 		end
 	end
+	wipe(up) -- (no plate's frames kept between sweeps)
 end
 ns.platePartsKept.LetGoOrphans = LetGoOrphans -- (Tools/offline/platekeeper.lua)
 function ns.platePartsKept.Tick(self)

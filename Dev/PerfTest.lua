@@ -419,6 +419,22 @@ ns.TestKit.Define({
 						.. "by us %.3f ms a frame, %.1f KB a second"):format(label, seconds, summary.fps or 0,
 						game and game.addon or -1, share and ("%.1f%%"):format(share) or "?", game and game.overall or -1,
 						game and game.app or -1, summary.total or 0, summary.kb or 0))
+					-- (What the game counts that no row shows: the profiler's own
+					-- wrapping (its calibrated cost a call x calls a frame) and the rest,
+					-- untimed. With the settings window's state: open, its pages' loops run.)
+					local calls = 0
+					for _, row in ipairs(summary.sections or {}) do
+						calls = calls + (row.calls or 0)
+						for _, child in ipairs(row.children or {}) do calls = calls + (child.calls or 0) end
+					end
+					local own = (summary.overhead or 0) * calls
+					local panel = _G.SettingsPanel
+					r:Log(("  not in the rows: %.3f ms a frame; the profiler's own wrapping about %.3f of it (%.1f timed calls "
+						.. "a frame, %.2f microseconds each), untimed %.3f; settings window open: ours %s, the game's %s")
+						:format((game and game.addon or 0) - (summary.total or 0), own, calls, (summary.overhead or 0) * 1000,
+						(game and game.addon or 0) - (summary.total or 0) - own,
+						tostring(ns.OurSettingsShown and ns.OurSettingsShown() or false),
+						tostring(panel and ns.Flag(panel:IsShown()) or false)))
 					-- (Every row and its parts, the biggest first: what runs while nothing happens.)
 					local rows = {}
 					for _, row in ipairs(summary.sections or {}) do
@@ -437,7 +453,31 @@ ns.TestKit.Define({
 					return game, share
 				end
 				if InCombatLockdown() then return r:Skip("in a fight: standing still is measured out of one") end
+				local marks0 = ns.ShoulderFollowMarks and ns.ShoulderFollowMarks()
 				local inGame, inShare = Measure(ns.lastCinematic and "in CineMode" or "out of CineMode (it was off)", 20)
+				if marks0 then
+					local marks1, hooked = ns.ShoulderFollowMarks()
+					r:Log(("  Shoulder Cam follower's move hooks: fired %d times in the 20 s (ours and anyone's), %d frames "
+						.. "hooked"):format(marks1 - marks0, hooked))
+				end
+				-- (The game's figure for us with our profiler off: no wrapping,
+				-- so what players pay. Read each frame from a frame of the test's.)
+				local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+					and Enum.AddOnProfilerMetric.LastTime
+				if metric then
+					local sum, frames = 0, 0
+					local reader = CreateFrame("Frame")
+					reader:SetScript("OnUpdate", function()
+						local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
+						if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+							sum, frames = sum + value, frames + 1
+						end
+					end)
+					r:Sleep(10)
+					reader:SetScript("OnUpdate", nil)
+					r:Log(("standing still, our profiler off: the game's profiler, us %.3f ms a frame (%d frames, 10 s)")
+						:format(frames > 0 and sum / frames or -1, frames))
+				end
 				-- (Our real garbage, the profiler off (its own rows' strings and
 				-- wrappers count in its KB a second): our memory's growth with the
 				-- collection paused for 10 s, the game's count for this addon.)
@@ -453,6 +493,36 @@ ns.TestKit.Define({
 					collectgarbage("restart")
 					r:Log(("standing still, the profiler off: our garbage %.1f KB a second (%s, 10 s, collection paused)")
 						:format((kb1 - kb0) / 10, addonName))
+				end
+				-- (Whose garbage, exactly: a recording with the collection paused,
+				-- so no collection step inside a row eats into its count (with it
+				-- running, qa801 gave the frames pass ~27 KB a call; timed alone,
+				-- step 2, 1.2). Every row and part by KB, the biggest first.)
+				do
+					collectgarbage("collect")
+					collectgarbage("stop")
+					local before = ns.lastProfile
+					ns.StartProfile(15, true, false)
+					r:Sleep(10)
+					local summary = StopQuiet(before) or {}
+					collectgarbage("restart")
+					local rows = {}
+					for _, row in ipairs(summary.sections or {}) do
+						rows[#rows + 1] = { name = row.name, kb = row.kb or 0, calls = row.calls or 0 }
+						for _, child in ipairs(row.children or {}) do
+							rows[#rows + 1] = { name = "  > " .. child.name, kb = child.kb or 0, calls = child.calls or 0,
+								parent = row.name }
+						end
+					end
+					table.sort(rows, function(a, b) return a.kb > b.kb end)
+					r:Log(("standing still, garbage by row (collection paused, 10 s at %.0f fps): %.1f KB a second in the rows")
+						:format(summary.fps or 0, summary.kb or 0))
+					for i = 1, math.min(20, #rows) do
+						local row = rows[i]
+						local perCall = row.calls > 0 and (summary.fps or 0) > 0 and row.kb / (row.calls * summary.fps) or 0
+						r:Log(("  %s: %.2f KB a second, %.2f calls a frame, %.3f KB a call%s"):format(row.name, row.kb,
+							row.calls, perCall, row.parent and (" (under " .. row.parent .. ")") or ""))
+					end
 				end
 				local wasOn = ns.lastCinematic
 				if wasOn and Cinematic_ToggleCineMode then
