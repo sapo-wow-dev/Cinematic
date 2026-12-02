@@ -132,9 +132,14 @@ for tab, keys in ipairs({
 	for _, key in ipairs(keys) do TAB_OF[key] = tab end
 end
 ns.RANGE_STYLE_TAB_OF = TAB_OF
+-- (Each tab's switch key built once: a format at every setting read, a new
+-- string each time once collected, 1.6 KB a layout, offline 2026-12-02.)
+local TAB_KEY = {}
+for n = 1, 4 do TAB_KEY[n] = ("tabOn:%s:%d"):format(ns.RANGE_STYLE_TABS, n) end
 function ns.RangeStyleTabOn(n)
 	local db = ns.db
-	return not (db and db[("tabOn:%s:%d"):format(ns.RANGE_STYLE_TABS, n)] == false)
+	local key = TAB_KEY[n] or ("tabOn:%s:%d"):format(ns.RANGE_STYLE_TABS, n)
+	return not (db and db[key] == false)
 end
 -- A part switched off: these instead of the defaults.
 local OFF_VALUE = {
@@ -287,13 +292,30 @@ local function ChosenSpell()
 	return barSpells[1]
 end
 
+-- (Each spell's name and least range noted once, till your spells change:
+-- C_Spell.GetSpellInfo hands back a new table each call, and the mark's
+-- layout and the too-close check asked several times a second.)
+local nameOf, leastOf = {}, {}
 local function SpellName(id)
 	if not id then return nil end
+	local known = nameOf[id]
+	if known then return known end
+	local name
 	if C_Spell and C_Spell.GetSpellName then
-		local ok, name = pcall(C_Spell.GetSpellName, id)
-		if ok and type(name) == "string" then return name end
+		local ok, got = pcall(C_Spell.GetSpellName, id)
+		if ok and type(got) == "string" then name = got end
 	end
-	return (SpellInfo(id))
+	name = name or (SpellInfo(id))
+	if type(name) == "string" and Plain(name) then nameOf[id] = name end
+	return name
+end
+local function LeastRange(id)
+	local known = leastOf[id]
+	if known ~= nil then return known end
+	local _, _, minRange = SpellInfo(id)
+	known = type(minRange) == "number" and Plain(minRange) and minRange or 0
+	leastOf[id] = known
+	return known
 end
 
 -- The Settings tab's Spell dropdown: Auto, then each attack on your bars,
@@ -385,6 +407,22 @@ local function Words(spell, why, name)
 	return name
 end
 
+-- A mark texture's path (RangeMark_<shape>_<weight>), joined once and kept.
+local markPaths = {}
+local function MarkPath(shape, weight)
+	local byWeight = markPaths[shape]
+	if not byWeight then
+		byWeight = {}
+		markPaths[shape] = byWeight
+	end
+	local path = byWeight[weight]
+	if not path then
+		path = ART .. "RangeMark_" .. tostring(shape) .. "_" .. tostring(weight)
+		byWeight[weight] = path
+	end
+	return path
+end
+
 -- Lays the parts out: info = { spell, why, name (a sample's) }. Gives the
 -- size it takes.
 function ns.RangeHintDraw(p, info)
@@ -416,7 +454,7 @@ function ns.RangeHintDraw(p, info)
 	elseif hasShape then
 		if p.masked then p.shape:RemoveMaskTexture(p.mask); p.masked = false end
 		local weight = look.rangeHintWeight or "normal" -- (the dot: its size)
-		p.shape:SetTexture(ART .. "RangeMark_" .. shape .. "_" .. weight)
+		p.shape:SetTexture(MarkPath(shape, weight))
 		p.shape:SetTexCoord(0, 1, 0, 1)
 		p.shape:SetDesaturated(false)
 		p.shape:SetVertexColor(r, g, b)
@@ -426,7 +464,7 @@ function ns.RangeHintDraw(p, info)
 	-- Its glow.
 	local glow = tonumber(look.rangeHintGlow) or 0
 	if hasShape and glow > 0 then
-		p.glow:SetTexture(ART .. "RangeMark_" .. (shape == "icon" and "dot" or shape) .. "_glow")
+		p.glow:SetTexture(MarkPath(shape == "icon" and "dot" or shape, "glow"))
 		p.glow:SetVertexColor(r, g, b, math.min(1, glow))
 		p.glow:SetSize(size / GLOW_FIT, size / GLOW_FIT)
 		p.glow:Show()
@@ -594,8 +632,7 @@ local reachForTest -- (the kit test's stand-in for the game's answer: true, fals
 local nearForTest
 local function TooClose(spell)
 	if ns.isRetail then return false end
-	local _, _, minRange = SpellInfo(spell)
-	if not (type(minRange) == "number" and Plain(minRange) and minRange > 0) then return false end
+	if LeastRange(spell) <= 0 then return false end
 	if nearForTest ~= nil then return nearForTest end
 	local ok, near = pcall(CheckInteractDistance, "target", 3)
 	return ok and Plain(near) and near == true or false
@@ -628,8 +665,10 @@ end
 
 -- The live mark laid out again (a setting, the spell or the words changed).
 -- The frame takes the mark's size: Edit Mode's box and the test's bar check.
+local drawInfo = {} -- (one table, filled each time: no garbage)
 local function Redraw()
-	local w, h = ns.RangeHintDraw(parts, { spell = state.spell, why = state.why })
+	drawInfo.spell, drawInfo.why = state.spell, state.why
+	local w, h = ns.RangeHintDraw(parts, drawInfo)
 	frame:SetSize(w, h)
 end
 
@@ -637,15 +676,32 @@ end
 -- out of range, fade in or out at their speeds, rise or grow coming in,
 -- pulse, and go again after Hide after.
 local outSince, shownSince
+-- (The mark's offset, scale and alpha as last set: set again only when they
+-- change. It stood still with the same three set every frame.)
+local markY, markScale, markAlpha = 0, 1, 0
+local function SetMarkAlpha(a)
+	if a ~= markAlpha then
+		markAlpha = a
+		mark:SetAlpha(a)
+	end
+end
+-- Gives whether it still moves (a fade, a pulse) and, when it rests, the
+-- time it must look again (Show after or Hide after running out), or nil.
 local function Motion(elapsed)
 	local now = GetTime()
 	local target = 0
+	local nextAt
 	if state.out then
 		outSince = outSince or now
 		local delay = editing and 0 or tonumber(look.rangeHintDelay) or 0
 		local hideAfter = editing and 0 or tonumber(look.rangeHintHideAfter) or 0
 		local held = now - outSince
 		if held >= delay and (hideAfter <= 0 or held < delay + hideAfter) then target = 1 end
+		if held < delay then
+			nextAt = outSince + delay
+		elseif hideAfter > 0 and held < delay + hideAfter then
+			nextAt = outSince + delay + hideAfter
+		end
 	else
 		outSince = nil
 	end
@@ -659,12 +715,21 @@ local function Motion(elapsed)
 	-- (Rise and grow only coming in: going, it just fades.)
 	local enter = look.rangeHintEnter
 	local coming = wanted == 1
-	mark:ClearAllPoints()
-	mark:SetPoint("CENTER", frame, "CENTER", 0, (enter == "rise" and coming) and -(1 - alpha) * 8 or 0)
-	mark:SetScale((enter == "grow" and coming) and (0.8 + 0.2 * alpha) or 1)
+	local y = (enter == "rise" and coming) and -(1 - alpha) * 8 or 0
+	if y ~= markY then
+		markY = y
+		mark:ClearAllPoints()
+		mark:SetPoint("CENTER", frame, "CENTER", 0, y)
+	end
+	local scale = (enter == "grow" and coming) and (0.8 + 0.2 * alpha) or 1
+	if scale ~= markScale then
+		markScale = scale
+		mark:SetScale(scale)
+	end
 	local pulse = 1
 	local mode = look.rangeHintPulse
-	if alpha == 1 and shownSince and (mode == "always" or (mode == "start" and now - shownSince < 3)) then
+	local pulsing = alpha == 1 and shownSince and (mode == "always" or (mode == "start" and now - shownSince < 3))
+	if pulsing then
 		pulse = 0.7 + 0.3 * (0.5 + 0.5 * math.cos((now - shownSince) * 2 * math.pi / 1.6))
 	end
 	-- (The Settings tab's Under you > Chevron and name tick: off, the mark
@@ -674,7 +739,8 @@ local function Motion(elapsed)
 	local markOff = not editing and db and ns.RangeLookOn and not ns.RangeLookOn("rangeLookMark")
 	-- (Its Show in row says not here: hidden, as CineMode's fade did for its HUD row.)
 	if not ns.RangeVisionHere() then markOff = true end
-	mark:SetAlpha(markOff and 0 or alpha * (tonumber(look.rangeHintAlpha) or 1) * pulse)
+	SetMarkAlpha(markOff and 0 or alpha * (tonumber(look.rangeHintAlpha) or 1) * pulse)
+	return alpha ~= wanted or pulsing and true or false, nextAt
 end
 
 -- How many steps you are from range, for the looks (Visions/RangeLooks.lua,
@@ -703,6 +769,8 @@ function Steps(spell, reaches)
 	if not scanned then Scan() end
 	local mine = barYards[spell]
 	if not mine then return 1, 1 end -- (a spell not on your bars: just it)
+	-- (No look shows steps: the other spells aren't asked at all.)
+	if ns.RangeLooksNeedSteps and not ns.RangeLooksNeedSteps() then return 1, 1 end
 	local out, asked = 0, 0
 	for _, id in ipairs(barSpells) do
 		if (barYards[id] or 0) >= mine then
@@ -724,6 +792,93 @@ end
 local REDRAW_EVERY = 0.25
 local checkIn, redrawIn = 0, 0
 local Wake -- (below: the watcher stops through it)
+
+-- ---------------------------------------------------------------------------
+-- Watching, by events (Range Vision's cost, 2026-12-02, the user: "can
+-- everything be event based?"). The game says when a spell's range answer
+-- changes (C_Spell.EnableSpellRangeCheck, then SPELL_RANGE_CHECK_UPDATE:
+-- on a target change and as you walk in or out, in fights too, plain; the
+-- calibrate-quest-forever recording). So nothing runs each frame unless the
+-- mark is moving (a fade, a pulse), and only for a target it can answer
+-- for (living, an enemy, a spell picked) a slow watch: its Show in row, a
+-- setting changed with a settings window open, a spell with a least range
+-- (the too-close check has no event), and once a second the answer asked
+-- again (caught: counted, for the perf test). Without the game's event (an
+-- older client), the Test and Edit Mode: the per-frame watch, as before.
+-- ---------------------------------------------------------------------------
+local eventMode = type(C_Spell) == "table" and type(rawget(C_Spell, "EnableSpellRangeCheck")) == "function"
+local WATCH_EVERY, POLL_EVERY, SAFETY_EVERY = 0.25, CHECK_EVERY, 1
+local watch, watchEvery -- (the slow watch's ticker and its pace, or nil)
+local animating = false -- (event mode: the mark's per-frame motion running)
+local polling = false -- (the old per-frame watch running)
+local asleep = false -- (Range Vision off: events dropped but the target change)
+local safetyAt, lastHere = 0, nil
+local needsPoll = false -- (the spell has a least range: asked every POLL_EVERY)
+-- (The perf test reads these: checks, caught by the once-a-second ask, watch
+-- ticks, the game's range events for our spells, the target's own events,
+-- the mark's motion frames.)
+local stats = { checks = 0, caught = 0, ticks = 0, events = 0, unitEvents = 0, frames = 0 }
+local enabled = {} -- spell id: its range check turned on by us
+local wantChecks = {}
+
+local function Settling() return editing or GetTime() < demoUntil or not eventMode end
+local function SettingsOpen()
+	if ns.OurSettingsShown and ns.OurSettingsShown() then return true end
+	local studio = _G.CinematicStyleStudio
+	return studio and studio:IsShown() or false
+end
+
+-- The game's range checks on for the spell asked and, while a look shows
+-- steps (ns.RangeLooksNeedSteps), each longer attack on your bars; off for
+-- the rest of ours.
+local function SyncChecks(spell)
+	if not eventMode then return end
+	wipe(wantChecks)
+	if spell then
+		wantChecks[spell] = true
+		if ns.RangeLooksNeedSteps and ns.RangeLooksNeedSteps() then
+			if not scanned then Scan() end
+			local mine = barYards[spell]
+			if mine then
+				for _, id in ipairs(barSpells) do
+					if (barYards[id] or 0) >= mine then wantChecks[id] = true end
+				end
+			end
+		end
+	end
+	for id in pairs(wantChecks) do
+		if not enabled[id] then
+			enabled[id] = true
+			pcall(C_Spell.EnableSpellRangeCheck, id, true)
+		end
+	end
+	for id in pairs(enabled) do
+		if not wantChecks[id] then
+			enabled[id] = nil
+			pcall(C_Spell.EnableSpellRangeCheck, id, false)
+		end
+	end
+end
+
+-- Asks the game again and keeps the answer (state). Gives whether the mark
+-- changed (shown, its spell, why) and whether anything the looks read did.
+local function Check()
+	stats.checks = stats.checks + 1
+	local out, why, spell, reaches = Evaluate()
+	if editing then out, why = true, "edit mode" end
+	local changed = out ~= state.out or spell ~= state.spell or why ~= state.why
+	if changed then
+		ns.Log("range", ("%s: %s (%s)"):format(out and "shown" or "hidden", why,
+			tostring(SpellName(spell) or spell)))
+	end
+	local steps, stepsMax = Steps(spell, reaches)
+	local moved = changed or reaches ~= state.reaches or steps ~= state.steps or stepsMax ~= state.stepsMax
+	state.out, state.why, state.spell, state.reaches = out, why, spell, reaches
+	state.steps, state.stepsMax = steps, stepsMax
+	return changed, moved
+end
+
+-- The old per-frame watch: the Test, Edit Mode, a client without the event.
 local function OnUpdate(_, elapsed)
 	checkIn = checkIn - elapsed
 	redrawIn = redrawIn - elapsed
@@ -731,56 +886,267 @@ local function OnUpdate(_, elapsed)
 		checkIn = CHECK_EVERY
 		-- (Turned off from anywhere, no refresh called: stop at once.)
 		if not ns.RangeHintOn() then return Wake() end
-		local out, why, spell, reaches = Evaluate()
-		if editing then out, why = true, "edit mode" end
-		local changed = out ~= state.out or spell ~= state.spell or why ~= state.why
-		if changed then
-			ns.Log("range", ("%s: %s (%s)"):format(out and "shown" or "hidden", why,
-				tostring(SpellName(spell) or spell)))
-		end
-		state.out, state.why, state.spell, state.reaches = out, why, spell, reaches
-		state.steps, state.stepsMax = Steps(spell, reaches)
-		if out and (changed or redrawIn <= 0) then
+		-- (The Test or Edit Mode over: the events take over again.)
+		if not Settling() then return Wake() end
+		local changed, moved = Check()
+		local due = redrawIn <= 0
+		if state.out and (changed or due) then
 			Redraw()
 			redrawIn = REDRAW_EVERY
+		end
+		-- (The looks rest between changes: woken by a new answer, the Show in
+		-- row, and a setting, as the event mode's slow watch does.)
+		local here = ns.RangeVisionHere()
+		if moved or here ~= lastHere then
+			lastHere = here
+			if ns.RangeLooksKick then ns.RangeLooksKick() end
+		end
+		if due then
+			redrawIn = REDRAW_EVERY
+			if ns.RangeLooksSettingsTick then ns.RangeLooksSettingsTick() end
 		end
 	end
 	Motion(elapsed)
 	if alpha == 0 and wanted == 0 and not editing and not UnitExists("target") and GetTime() >= demoUntil then
 		ns.SetOnUpdate(frame, nil) -- (nothing to watch till a new target)
+		polling = false
 	end
 end
 
--- Starts watching (a new target, a setting changed, Edit Mode); it stops by
--- itself with no target and the mark gone.
-function Wake()
-	-- Off: nothing runs (no watching, no layout, no spell scan) and the mark's
-	-- gone at once. (Edit Mode's box and the Test only come with it on.)
-	if not ns.RangeHintOn() then
-		ns.SetOnUpdate(frame, nil)
-		editing, demoUntil, wanted, alpha = false, 0, 0, 0
-		state.out, state.why = false, "off"
-		mark:SetAlpha(0)
+-- Event mode: the mark's motion, each frame only while it moves; resting, a
+-- timer for Show after / Hide after. Its own frame, its loop set once and
+-- run only while that frame is shown (ns.SetOnUpdate makes a new wrapper
+-- each time it's set: started and stopped at every change, that was 5 KB
+-- a second of garbage on the replay bench).
+local motionSerial = 0 -- (the latest rest: an older one's timer wakes nothing)
+local motion = CreateFrame("Frame")
+local function Animate(_, elapsed)
+	stats.frames = stats.frames + 1
+	local moving, nextAt = Motion(elapsed)
+	if moving then return end
+	animating = false
+	motion:Hide()
+	motionSerial = motionSerial + 1
+	if nextAt then
+		local serial = motionSerial
+		C_Timer.After(math.max(0.01, nextAt - GetTime()), function()
+			if motionSerial == serial then
+				animating = true
+				motion:Show()
+			end
+		end)
+	end
+end
+ns.SetOnUpdate(motion, Animate)
+motion:Hide()
+local function Kick()
+	if polling or Settling() then return end
+	if not animating then
+		animating = true
+		if not motion:GetScript("OnUpdate") then ns.SetOnUpdate(motion, Animate) end -- (stopped by an error: set again)
+		motion:Show()
+	end
+end
+local function StopMotion()
+	animating = false
+	motionSerial = motionSerial + 1
+	motion:Hide()
+end
+
+local function LooksKick() if ns.RangeLooksKick then ns.RangeLooksKick() end end
+
+-- What a change of answer does (event mode): laid out again if the mark
+-- changed, its motion started, the looks woken.
+local function Answered(changed, moved)
+	if changed and state.out then Redraw() end
+	if changed then Kick() end
+	if moved then LooksKick() end
+end
+
+-- A target it can answer for: an enemy, alive, a spell picked.
+local function Usable()
+	local why = state.why
+	return why == "out of range" or why == "in range" or why == "too close"
+end
+
+local Watching -- (below: starts or stops the slow watch)
+local function Tick()
+	stats.ticks = stats.ticks + 1
+	if not ns.RangeHintOn() then return Wake() end
+	local now = GetTime()
+	local safety = now - safetyAt >= SAFETY_EVERY
+	if needsPoll or safety then
+		local changed, moved = Check()
+		if safety and not needsPoll then
+			safetyAt = now
+			if changed or moved then stats.caught = stats.caught + 1 end
+		end
+		Answered(changed, moved)
+		if not Usable() then return Watching() end
+	end
+	-- Its Show in row (asked a few times a second as before, ns.RangeVisionHere).
+	local here = ns.RangeVisionHere()
+	if here ~= lastHere then
+		lastHere = here
+		Kick()
+		LooksKick()
+	end
+	-- A setting changed: with a settings window open, every tick; else once a
+	-- second (a /run, a profile picked from elsewhere).
+	if safety or SettingsOpen() then
+		if safety then safetyAt = now end
+		if state.out then Redraw() end
+		Kick()
+		if ns.RangeLooksSettingsTick then ns.RangeLooksSettingsTick() end
+	end
+end
+
+-- The target's own events, only while it has one we answer for (its death)
+-- or one that could become one (an enemy now, UNIT_FLAGS / UNIT_FACTION).
+local unitEvents = CreateFrame("Frame")
+function Watching()
+	local usable = eventMode and not asleep and Usable() and not Settling()
+	local spell = state.spell
+	-- (The game's range checks: only for a target it answers for.)
+	SyncChecks(usable and spell or nil)
+	needsPoll = usable and spell and LeastRange(spell) > 0 or false
+	local every = needsPoll and POLL_EVERY or WATCH_EVERY
+	if usable then
+		if not watch or watchEvery ~= every then
+			if watch then watch:Cancel() end
+			watch, watchEvery = C_Timer.NewTicker(every, Tick), every
+			safetyAt = GetTime()
+		end
+		unitEvents:RegisterUnitEvent("UNIT_HEALTH", "target")
+	else
+		if watch then watch:Cancel() end
+		watch, watchEvery = nil, nil
+		unitEvents:UnregisterEvent("UNIT_HEALTH")
+	end
+	if eventMode and not asleep and UnitExists("target") and not usable then
+		unitEvents:RegisterUnitEvent("UNIT_FLAGS", "target")
+		unitEvents:RegisterUnitEvent("UNIT_FACTION", "target")
+	else
+		unitEvents:UnregisterEvent("UNIT_FLAGS")
+		unitEvents:UnregisterEvent("UNIT_FACTION")
+	end
+end
+-- (Several events in a frame, one check: the next frame.)
+local checkQueued = false
+local function QueuedCheck()
+	checkQueued = false
+	if asleep or Settling() then return end
+	if not ns.RangeHintOn() then return Wake() end
+	Answered(Check())
+	Watching()
+end
+local function CheckSoon()
+	if checkQueued or asleep or Settling() then return end
+	checkQueued = true
+	C_Timer.After(0, QueuedCheck)
+end
+unitEvents:SetScript("OnEvent", function(_, event)
+	stats.unitEvents = stats.unitEvents + 1
+	if event == "UNIT_HEALTH" then
+		-- (Every hit on it fires this: only its death matters.)
+		local dead = UnitIsDeadOrGhost("target")
+		if Plain(dead) and dead then CheckSoon() end
 		return
 	end
+	CheckSoon()
+end)
+
+-- Starts watching (a new target, a setting changed, Edit Mode); it stops by
+-- itself with no target and the mark gone.
+local events = CreateFrame("Frame")
+local function Listen(on)
+	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED", "SPELLS_CHANGED" }) do
+		if on then events:RegisterEvent(event) else events:UnregisterEvent(event) end
+	end
+	if eventMode then
+		if on then
+			eventMode = pcall(events.RegisterEvent, events, "SPELL_RANGE_CHECK_UPDATE") and true or false
+		else
+			events:UnregisterEvent("SPELL_RANGE_CHECK_UPDATE")
+		end
+	end
+end
+function Wake()
+	-- Off: nothing runs (no watching, no layout, no spell scan, no events but
+	-- the target change, which wakes it if it was turned on without a
+	-- refresh) and the mark's gone at once. (Edit Mode's box and the Test
+	-- only come with it on.)
+	if not ns.RangeHintOn() then
+		if asleep then return end
+		asleep = true
+		ns.SetOnUpdate(frame, nil)
+		polling = false
+		StopMotion()
+		editing, demoUntil, wanted, alpha = false, 0, 0, 0
+		state.out, state.why, state.spell, state.reaches = false, "off", nil, nil
+		SetMarkAlpha(0)
+		Listen(false)
+		Watching()
+		if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+		return
+	end
+	if asleep then
+		asleep = false
+		scanned = false -- (the bars may have changed while it slept)
+		wipe(nameOf)
+		wipe(leastOf)
+		Listen(true)
+	end
 	Place()
-	Redraw()
-	checkIn = 0
-	-- (Never frame:Show() here: CineMode's fade owns the frame itself.)
-	ns.SetOnUpdate(frame, OnUpdate)
+	if Settling() then
+		Redraw()
+		checkIn = 0
+		-- (Never frame:Show() here: CineMode's fade owns the frame itself.)
+		ns.SetOnUpdate(frame, OnUpdate)
+		polling = true
+		StopMotion()
+		Watching() -- (the slow watch stops: this one asks)
+	else
+		if polling then
+			-- (Back from the Test or Edit Mode: the per-frame watch hands over.)
+			ns.SetOnUpdate(frame, nil)
+			polling = false
+		end
+		Check()
+		Redraw()
+		lastHere = ns.RangeVisionHere()
+		Kick()
+		Watching()
+	end
 	-- (The looks read this state: woken with it, Visions/RangeLooks.lua.)
 	if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 end
 ns.RangeHintRefresh = Wake
+-- (A look that shows steps turned on or off: the checks and steps again.)
+function ns.RangeHintRecheck()
+	if asleep or not eventMode or Settling() then return end
+	Answered(Check())
+	Watching()
+end
 
-local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
-events:RegisterEvent("PLAYER_ENTERING_WORLD")
-events:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
-events:RegisterEvent("SPELLS_CHANGED")
-events:SetScript("OnEvent", function(_, event)
+Listen(true)
+events:SetScript("OnEvent", function(_, event, id)
+	if event == "SPELL_RANGE_CHECK_UPDATE" then
+		-- (Only ours: the Cooldown Manager turns its spells' checks on too.)
+		if Plain(id) and not enabled[id] then return end
+		stats.events = stats.events + 1
+		CheckSoon()
+		return
+	end
 	if event == "ACTIONBAR_SLOT_CHANGED" or event == "SPELLS_CHANGED" then
 		scanned = false -- (looked at again when next asked)
+		if event == "SPELLS_CHANGED" then
+			wipe(nameOf)
+			wipe(leastOf)
+		end
+		-- (Auto's spell may be another now: asked again, once for a burst.)
+		if eventMode and UnitExists("target") then CheckSoon() end
 		return
 	end
 	if event == "PLAYER_ENTERING_WORLD" then scanned = false end
@@ -867,15 +1233,39 @@ end
 -- stands in for the game's range answer (true, false, "nil"; nil = the game's).
 ns.RangeHint = {
 	frame = frame, mark = mark, label = label,
+	-- (A copy, for the tests: watching = anything of it running, per frame or
+	-- the slow watch.)
 	State = function()
 		return { out = state.out, why = state.why, spell = state.spell, reaches = state.reaches,
 			steps = state.steps, stepsMax = state.stepsMax,
-			alpha = alpha, name = label:GetText(), watching = frame:GetScript("OnUpdate") ~= nil }
+			alpha = alpha, name = label:GetText(),
+			watching = frame:GetScript("OnUpdate") ~= nil or motion:IsShown() or watch ~= nil,
+			perFrame = frame:GetScript("OnUpdate") ~= nil or motion:IsShown(), slowWatch = watch ~= nil, eventMode = eventMode,
+			checksOn = (function() local n = 0 for _ in pairs(enabled) do n = n + 1 end return n end)() }
 	end,
+	-- The state itself, read only (the looks read it each frame they draw: no copy, no garbage).
+	Live = function() return state end,
+	motionFrame = motion, -- (event mode's per-frame motion: its OnUpdate runs while shown)
+	-- (The perf test: checks, safety catches, watch ticks, events, motion frames.)
+	stats = stats,
+	-- (The offline event-mode test: the game's event API stood in after loading.)
+	SetEventMode = function(on)
+		eventMode = on and true or false
+		asleep = false
+		Listen(true)
+		Wake()
+	end,
+	Enabled = function() return enabled end,
+	-- (The perf test: one frame of the mark's motion.)
+	Motion = function(elapsed) return Motion(elapsed or 0.01) end,
 	Evaluate = Evaluate,
 	Fake = function(answer) reachForTest = answer; Wake() end,
 	-- (The looks' stand-in steps with Fake(false): { steps, stepsMax }; nil = 1 of 1.)
-	FakeSteps = function(steps, max) stepsForTest = steps and { steps, max or steps } or nil; checkIn = 0 end,
+	FakeSteps = function(steps, max)
+		stepsForTest = steps and { steps, max or steps } or nil
+		checkIn = 0
+		ns.RangeHintRecheck() -- (by events: asked again at once, nothing per frame to see it)
+	end,
 	-- (Too close's stand-in: true, false; nil = the game's.)
 	FakeNear = function(near) nearForTest = near; Wake() end,
 	parts = parts, Redraw = Redraw,
@@ -885,6 +1275,8 @@ ns.RangeHint = {
 		demoUntil = (seconds or 0) > 0 and GetTime() + seconds or 0
 		checkIn = 0
 		ns.SetOnUpdate(frame, OnUpdate)
+		polling = true
+		StopMotion()
 	end,
 	Demoing = function() return GetTime() < demoUntil end,
 	Spells = function() Scan(); return barSpells, barYards, meleeSpells end,

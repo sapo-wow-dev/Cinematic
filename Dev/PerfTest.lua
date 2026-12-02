@@ -32,6 +32,10 @@
 --  15 partsplit2  the server message watch, mouse hover over every frame,
 --                 UpdateReadyOnly's passes in 10 s and a forced one, the camera
 --                 director's scene and step: KB a call each (for the replay bench)
+--  17 rangesplit  Range Vision: each look's draw alone (a preview's), the
+--                 screen's looks, Range Hint's layout, motion, state copy and
+--                 ask: ms and KB a call; then 10 s standing still with an enemy
+--                 targeted: what ran each second (needs an enemy targeted)
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -826,6 +830,99 @@ ns.TestKit.Define({
 						ns.DirectorStep()
 					end)
 				end
+			end },
+		-- Range Vision's cost, look by look (the user, 2026-12-02: before, its
+		-- looks' loop was 0.053 ms and 110.7 KB a second standing still, run
+		-- q800f). Each look's draw alone on a Range Look Style preview stage
+		-- (the same draw code as the screen's, no target needed; it reads every
+		-- setting afresh, as with a settings window open: the most it costs),
+		-- the screen's looks through the Test's walk in, Range Hint's layout,
+		-- motion, state copy and range ask; then 10 s standing still with an
+		-- enemy targeted: what ran (per frame, the slow watch, the game's range
+		-- events, the once-a-second ask and what it caught).
+		-- (The user, 2026-12-02, run q55ba: "i didnt know i needed to target an
+		-- enemy, the test did not say that". It says so on screen at the step,
+		-- in its title and its own box, not only in the queue's note.)
+		{ key = "rangesplit", title = "Range Vision: each look's draw, and what runs standing still (needs an enemy targeted)",
+			seconds = 45,
+			run = function(r)
+				local RH, RL = ns.RangeHint, ns.RangeLooks
+				if not (RH and RL and ns.RangeLookPreview) then return r:Skip("Range Vision not loaded (Visions left out)") end
+				r:Set("handleRangeHint", true)
+				ns.RangeHintRefresh()
+				local s = RH.State()
+				r:Log(("Range Vision on: the game's range event %s, target %s, why %s, range checks on %d"):format(
+					tostring(s.eventMode), tostring(UnitExists("target")), tostring(s.why), s.checksOn or -1))
+				-- (1) Each look's draw alone, on a hidden stage. Moments: mid-fade a step
+				-- in (1.65 s), just in range for the one-shots (4.3 s), the click line's streak.
+				local holder = CreateFrame("Frame", nil, UIParent)
+				holder:SetSize(480, 170)
+				holder:SetPoint("CENTER")
+				holder:SetAlpha(0)
+				local stage = ns.RangeLookPreview(holder, 480, "rangeLookTrail")
+				stage:SetPoint("TOPLEFT", holder, "TOPLEFT")
+				stage:SetScript("OnUpdate", nil) -- (stepped here only)
+				local LOOKS = {
+					{ "rangeLookTrail", 1.65 }, { "rangeLookRippleYou", 4.3 }, { "rangeLookBrackets", 1.65 },
+					{ "rangeLookHang", 1.65 }, { "rangeLookUnderline", 1.65 }, { "rangeLookNameWarm", 1.65 },
+					{ "rangeLookDim", 1.65 }, { "rangeLookRippleMob", 4.3 }, { "rangeLookEdgeWarm", 1.65 },
+					{ "rangeLookEdgeHaze", 1.65 }, { "rangeLookLetterbox", 1.65 }, { "rangeLookEdgeTop", 1.65 },
+					{ "rangeLookEdgeFlash", 4.3 }, { "rangeLookClickLine", 0.45 },
+				}
+				for _, each in ipairs(LOOKS) do
+					local look, at = each[1], each[2]
+					stage:SetLook(look)
+					Bench(r, "range-" .. look, look .. "'s draw alone (a preview's frame)", function() stage.Step(0.01) end,
+						{ before = function() stage:Seek(at) end })
+				end
+				stage:Hide()
+				holder:Hide()
+				-- (2) The screen's looks, one frame each, through the Test's walk in.
+				RL.Test(true)
+				Bench(r, "range-live", "the screen's looks, one frame (the Test's walk in, your looks on)", function()
+					RL.Draw(0.01)
+				end)
+				RL.Test(false)
+				-- (3) Range Hint's pieces.
+				Bench(r, "range-redraw", "Range Hint's layout (RangeHintDraw)", function() RH.Redraw() end)
+				Bench(r, "range-motion", "Range Hint's motion, one frame", function() RH.Motion(0.01) end)
+				Bench(r, "range-state", "RangeHint.State() (the copy the looks read each frame before)", function()
+					RH.State()
+				end)
+				Bench(r, "range-evaluate", "Range Hint's ask (Evaluate: your spell's range)", function() RH.Evaluate() end)
+				ns.RangeHintRefresh()
+				-- (4) Standing still with an enemy targeted: what runs.
+				local function Enemy() return UnitExists("target") and UnitCanAttack("player", "target") end
+				if not Enemy() then
+					r:Prompt("Target an enemy now (any, near or far), then stand still", "The test waits 20 s for it.", 20)
+					if not Within(r, 20, Enemy) then
+						return r:Skip("no enemy targeted in 20 s: the standing-still part not measured")
+					end
+				end
+				r:Prompt("Hands off: stand still 12 s, keep the enemy targeted", nil, 12, nil, true)
+				r:Sleep(2) -- (the target's fades done)
+				local st, before = RH.stats, {}
+				for k, v in pairs(st) do before[k] = v end
+				local drawn0, t0 = RL.State().drawn or 0, GetTime()
+				local perFrameSeen, looksSeen = 0, 0
+				for _ = 1, 50 do
+					r:Sleep(0.2)
+					if RH.State().perFrame then perFrameSeen = perFrameSeen + 1 end
+					if RL.State().watching then looksSeen = looksSeen + 1 end
+				end
+				local secs = GetTime() - t0
+				local function Per(k) return ((st[k] or 0) - (before[k] or 0)) / secs end
+				local looksDrawn = ((RL.State().drawn or 0) - drawn0) / secs
+				s = RH.State()
+				r:Log(("standing still %.1f s, %s (%s): a second, Range Hint's checks %.1f, the game's range events %.1f, "
+					.. "the target's own events %.1f, slow watch ticks %.1f, mark motion frames %.1f, looks drawn %.1f; the "
+					.. "once-a-second ask caught %d change(s) the events missed; per-frame seen in %d of 50 looks, the "
+					.. "looks' loop in %d of 50; range checks on %d"):format(secs, tostring(UnitName("target")),
+					tostring(s.why), Per("checks"), Per("events"), Per("unitEvents"), Per("ticks"), Per("frames"),
+					looksDrawn, (st.caught or 0) - (before.caught or 0), perFrameSeen, looksSeen, s.checksOn or -1))
+				r:Verdict(s.eventMode and perFrameSeen <= 2 and looksSeen <= 10,
+					("standing still: nothing each frame (Range Hint's motion seen %d of 50, the looks %d of 50)"):format(
+					perFrameSeen, looksSeen))
 			end },
 	},
 })

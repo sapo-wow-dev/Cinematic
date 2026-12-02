@@ -38,7 +38,12 @@ local Bench = dofile("Tools/sim/bench.lua")
 -- with their places, parts and bars, as the calibration plays it. Without, every
 -- game frame was a bare stand-in. 2026-12-02.)
 local frameMap = scenario.header and Bench.FrameMap(scenario, client) or nil
-local bench = Bench.New({ client = client, fps = fps, saved = saved, frameMap = frameMap, plateMap = scenario.plateMap })
+-- (CINE_BENCH_TOC: another file list, CinematicDev.toc for the dev copy's
+-- features, Range Vision among them; compare.py --toc. Default: Cinematic.toc.)
+local toc = os.getenv and os.getenv("CINE_BENCH_TOC")
+if toc == "" then toc = nil end
+local bench = Bench.New({ client = client, fps = fps, saved = saved, frameMap = frameMap, plateMap = scenario.plateMap,
+	toc = toc })
 bench:Play(scenario, { profile = profile, plain = plain, settle = settle })
 print(bench:Report())
 -- luacheck: pop

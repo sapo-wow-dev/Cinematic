@@ -80,13 +80,17 @@ local function TrailShape()
 	return value:match("^trail:(%a+)$") or "dots"
 end
 
+-- (Each tab's switch key, built once: it was a format at every ask.)
+local TAB_KEY = {}
+for tab = 1, 4 do TAB_KEY[tab] = ("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, tab) end
+
 -- A look's on: Range Vision on, its tab on, its choice picked (or its tick on).
 local function On(key)
 	if not (ns.RangeHintOn and ns.RangeHintOn()) then return false end
 	local db = ns.db
 	if not db then return false end
 	local tab = TAB_OF[key]
-	if not tab or db[("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, tab)] == false then return false end
+	if not tab or db[TAB_KEY[tab]] == false then return false end
 	local is = LOOK_IS[key]
 	if is then
 		local value = tostring(Choice(is[1]))
@@ -124,7 +128,7 @@ local function Ease(now, want, elapsed, time)
 end
 
 local function Color()
-	local st = ns.RangeHint and ns.RangeHint.State()
+	local st = ns.RangeHint and ns.RangeHint.Live and ns.RangeHint.Live() -- (no copy: no garbage)
 	if ns.RangeHintMarkColor then return ns.RangeHintMarkColor(st and st.spell) end
 	return 0.94, 0.54, 0.31
 end
@@ -192,22 +196,48 @@ local STYLE_OF = {
 }
 ns.RANGE_LOOK_STYLE_OF = STYLE_OF
 
+-- Each setting's key, joined once ("rangeLook" .. id .. field).
+local KEY = setmetatable({}, { __index = function(keys, id)
+	local byField = setmetatable({}, { __index = function(t, field)
+		local key = "rangeLook" .. id .. field
+		t[field] = key
+		return key
+	end })
+	keys[id] = byField
+	return byField
+end })
 -- A look's setting now: Range Hint Style's (its page on), else the default.
-local function S(id, field)
-	local key = "rangeLook" .. id .. field
+local function Read(key)
 	local look = ns.RangeHintLook
 	local value = look and look[key]
 	if value == nil then value = DEFAULTS[key] end
 	return value
 end
-ns.RangeLookStyle = S
+-- (Kept between draws while no settings window is open: each one went
+-- through Range Hint Style's page lookup, 29 a frame, offline 2026-12-02.
+-- Cleared on every refresh and once a second; a preview reads afresh.)
+local NONE = {}
+local cache, caching = {}, false
+local function S(id, field)
+	local key = KEY[id][field]
+	if not caching then return Read(key) end
+	local value = cache[key]
+	if value == nil then
+		value = Read(key)
+		cache[key] = value == nil and NONE or value
+		return value
+	end
+	if value == NONE then return nil end
+	return value
+end
+ns.RangeLookStyle = function(id, field) return Read(KEY[id][field]) end
 -- A look's color: its own, or the mark's (r, g, b).
 local function LookColor(id, r, g, b)
 	if S(id, "Own") then return S(id, "R") or r, S(id, "G") or g, S(id, "B") or b end
 	return r, g, b
 end
 local function Num(id, field, low, high)
-	local value = tonumber(S(id, field)) or tonumber(DEFAULTS["rangeLook" .. id .. field]) or 0
+	local value = tonumber(S(id, field)) or tonumber(DEFAULTS[KEY[id][field]]) or 0
 	if low and value < low then value = low end
 	if high and value > high then value = high end
 	return value
@@ -226,13 +256,29 @@ local function NewState()
 end
 local live = NewState()
 local function K(st, id) return st.kOf[id] or 0 end
-local function Advance(st, elapsed)
-	for id in pairs(STYLE) do
-		st.kOf[id] = Ease(st.kOf[id] or 0, st.target, elapsed, math.max(0.01, Num(id, "Fade")))
+-- ids: the looks to ease (a list of style ids), or nil: every look (a
+-- preview). Gives whether any still moves.
+local function Advance(st, elapsed, ids)
+	local moving = false
+	if ids then
+		for i = 1, #ids do
+			local id = ids[i]
+			local now = st.kOf[id] or 0
+			if now ~= st.target then
+				local eased = Ease(now, st.target, elapsed, math.max(0.01, Num(id, "Fade")))
+				st.kOf[id] = eased
+				if eased ~= st.target then moving = true end
+			end
+		end
+	else
+		for id in pairs(STYLE) do
+			st.kOf[id] = Ease(st.kOf[id] or 0, st.target, elapsed, math.max(0.01, Num(id, "Fade")))
+		end
 	end
 	st.rippleYou = math.max(0, st.rippleYou - elapsed)
 	st.rippleMob = math.max(0, st.rippleMob - elapsed)
 	st.flash = math.max(0, st.flash - elapsed)
+	return moving
 end
 -- Coming into range: the one-shots, each its own Length.
 local function Arrive(st)
@@ -244,7 +290,11 @@ end
 -- (The RangeMark textures are 64 px with the shape a small share of it: an
 -- 11 px dot drew about 3 px, run qa5fa. Sizes here are the texture's.)
 local DOT = 3
-local RING = { thin = "RangeMark_ring_thin", normal = "RangeMark_ring_normal", bold = "RangeMark_ring_bold" }
+-- (Texture paths whole, kept: joined at each draw, each was a new string
+-- once the old one was collected.)
+local RING = { thin = ART .. "RangeMark_ring_thin", normal = ART .. "RangeMark_ring_normal",
+	bold = ART .. "RangeMark_ring_bold" }
+local TEX_DOT, TEX_CHEVRON = ART .. "RangeMark_dot_normal", ART .. "RangeMark_chevron_normal"
 
 -- ---------------------------------------------------------------------------
 -- A rig: every look's frames, drawn on the screen (the live one) or on a
@@ -337,6 +387,10 @@ local function MakeRig(spec)
 	rig.barBottom = edge:CreateTexture(nil, "BORDER")
 	rig.barBottom:SetPoint("BOTTOMLEFT")
 	rig.barBottom:SetPoint("BOTTOMRIGHT")
+	rig.bars = { rig.barTop, rig.barBottom }
+	-- (Clear till the letterbox is on: they were set clear every frame before.)
+	rig.barTop:SetAlpha(0)
+	rig.barBottom:SetAlpha(0)
 	-- (Each bar's soft inner edge, Letterbox's Feather: a gradient from the
 	-- bar's color, its strength in its colors, rule forever.texture.gradient-keeps-alpha.)
 	rig.featherTop = edge:CreateTexture(nil, "BORDER", nil, 1)
@@ -413,7 +467,7 @@ local function DrawRipple(rings, left, length, id, start, alpha, r, g, b, flat)
 		local delay = (i - 1) * 0.25 * length
 		local p = left > 0 and (1 - (left + delay) / length) or 1
 		if i <= count and left > 0 and p >= 0 and p < 1 then
-			t:SetTexture(ART .. line)
+			t:SetTexture(line)
 			local w = start + p * Num(id, "Size", 20)
 			t:SetSize(w, w * flat)
 			t:SetVertexColor(r, g, b)
@@ -424,9 +478,10 @@ local function DrawRipple(rings, left, length, id, start, alpha, r, g, b, flat)
 	end
 end
 
--- Under you. want(name): whether that look draws.
-local function DrawYou(rig, st, want, alpha, r, g, b)
-	local trail = want("rangeLookTrail")
+-- Under you. want(name): whether that look draws. (Each part drawn only
+-- while its look is on, and once more as it goes off, to clear it:
+-- rig.<part>Lit. Before, every part was set every frame, on or not.)
+local function DrawTrail(rig, st, trail, alpha, r, g, b)
 	local shape = TrailShape()
 	local k = K(st, "Trail")
 	local tr, tg, tb = LookColor("Trail", r, g, b)
@@ -439,18 +494,18 @@ local function DrawYou(rig, st, want, alpha, r, g, b)
 		if a > 0 then
 			t:ClearAllPoints()
 			if shape == "chevrons" then
-				t:SetTexture(ART .. "RangeMark_chevron_normal")
+				t:SetTexture(TEX_CHEVRON)
 				t:SetTexCoord(0, 1, 1, 0) -- (pointing up, ahead: the mark's points down at you, run q8eba)
 				t:SetSize(36 * size, 36 * size)
 				t:SetPoint("CENTER", rig.you, "CENTER", 0, rise + (i - 1) * spacing)
 			elseif shape == "arc" then
-				t:SetTexture(ART .. "RangeMark_dot_normal")
+				t:SetTexture(TEX_DOT)
 				t:SetTexCoord(0, 1, 0, 1)
 				t:SetSize(12 * DOT * size, 8 * DOT * size)
 				local angle = math.rad(90 + ((i - 1) - 1.5) * 22)
 				t:SetPoint("CENTER", rig.you, "CENTER", math.cos(angle) * arc, math.sin(angle) * 26 + rise * 0.2)
 			else
-				t:SetTexture(ART .. "RangeMark_dot_normal")
+				t:SetTexture(TEX_DOT)
 				t:SetTexCoord(0, 1, 0, 1)
 				local dot = (10 - (i - 1) * 1.5) * DOT * size
 				t:SetSize(dot, dot)
@@ -460,18 +515,27 @@ local function DrawYou(rig, st, want, alpha, r, g, b)
 		end
 		t:SetAlpha(a * alpha * opacity * (1 - (i - 1) * 0.12))
 	end
+end
+local function DrawYou(rig, st, want, alpha, r, g, b)
+	local trail = want("rangeLookTrail")
+	if trail or rig.trailLit then
+		rig.trailLit = trail
+		DrawTrail(rig, st, trail, alpha, r, g, b)
+	end
 	if st.rippleYou > 0 and want("rangeLookRippleYou") then
 		local rr, rg, rb = LookColor("RippleYou", r, g, b)
 		DrawRipple(rig.ringYou, st.rippleYou, st.rippleYouLen, "RippleYou", 40, alpha, rr, rg, rb, 0.32)
-	else
+		rig.ringYouLit = true
+	elseif rig.ringYouLit then
+		rig.ringYouLit = false
 		for _, t in ipairs(rig.ringYou) do t:SetAlpha(0) end
 	end
 end
 
+local CORNER_SPOTS = { { "TOPLEFT", -1, 1 }, { "TOPRIGHT", 1, 1 }, { "BOTTOMLEFT", -1, -1 }, { "BOTTOMRIGHT", 1, -1 } }
 local function PlaceCorners(rig, gap)
 	local L, thick = Num("Brackets", "Corner", 4), Num("Brackets", "Thick", 1)
-	local spots = { { "TOPLEFT", -1, 1 }, { "TOPRIGHT", 1, 1 }, { "BOTTOMLEFT", -1, -1 }, { "BOTTOMRIGHT", 1, -1 } }
-	for i, spot in ipairs(spots) do
+	for i, spot in ipairs(CORNER_SPOTS) do
 		local point, sx, sy = spot[1], spot[2], spot[3]
 		local x, y = sx * (6 + gap), sy * (4 + gap * 0.6)
 		local h, v = rig.corners[i * 2 - 1], rig.corners[i * 2]
@@ -484,56 +548,90 @@ local function PlaceCorners(rig, gap)
 	end
 end
 
+-- The name's copy: its font and words, set only when they change (no
+-- closure per frame: pcall(CopyName, rig, name)).
+local function CopyName(rig, name)
+	local font, size, flags = name:GetFont()
+	if font and (font ~= rig.copyFont or size ~= rig.copySize or flags ~= rig.copyFlags) then
+		rig.nameCopy:SetFont(font, size, flags)
+		rig.copyFont, rig.copySize, rig.copyFlags = font, size, flags
+	end
+	local text = name:GetText() or ""
+	if text ~= rig.copyText then
+		rig.nameCopy:SetText(text)
+		rig.copyText = text
+	end
+end
+
 -- On the target's nameplate (the rig's holder already placed on it).
 local function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
 	-- Brackets: wide apart far, a step in per spell that reaches; shut and
 	-- gone in range (they flash as they close, if Shut is on).
-	local bracketA = 0
-	local kb = K(st, "Brackets")
-	if want("rangeLookBrackets") then
-		bracketA = outNow and 1 or (S("Brackets", "Shut") and math.max(0, st.flash / math.max(0.01, st.flashLen)) or 0)
-		if not outNow and kb > 0.01 then bracketA = math.max(bracketA, math.min(1, kb)) end
-		PlaceCorners(rig, kb * Num("Brackets", "Gap", 0))
-	end
-	local cr, cg, cb = LookColor("Brackets", r, g, b)
-	for _, t in ipairs(rig.corners) do
-		t:SetVertexColor(cr, cg, cb)
-		t:SetAlpha(bracketA * alpha * 0.95 * Num("Brackets", "Alpha", 0, 1))
+	-- (Each part drawn while its look is on, and once as it goes off: rig.<part>Lit.)
+	local brackets = want("rangeLookBrackets")
+	if brackets or rig.bracketsLit then
+		rig.bracketsLit = brackets
+		local bracketA = 0
+		local kb = K(st, "Brackets")
+		if brackets then
+			bracketA = outNow and 1 or (S("Brackets", "Shut") and math.max(0, st.flash / math.max(0.01, st.flashLen)) or 0)
+			if not outNow and kb > 0.01 then bracketA = math.max(bracketA, math.min(1, kb)) end
+			PlaceCorners(rig, kb * Num("Brackets", "Gap", 0))
+		end
+		local cr, cg, cb = LookColor("Brackets", r, g, b)
+		for _, t in ipairs(rig.corners) do
+			t:SetVertexColor(cr, cg, cb)
+			t:SetAlpha(bracketA * alpha * 0.95 * Num("Brackets", "Alpha", 0, 1))
+		end
 	end
 	-- Hanging dots: one per step left, the lowest goes first.
-	local hangOn, kh = want("rangeLookHang"), K(st, "Hang")
-	local hr, hg, hb = LookColor("Hang", r, g, b)
-	local hsize, hspace, hmost = Num("Hang", "Size", 0.3, 3), Num("Hang", "Spacing", 4), Num("Hang", "Most", 1, 4)
-	for i, t in ipairs(rig.hang) do
-		local a = hangOn and i <= hmost and math.max(0, math.min(1, kh - (i - 1))) or 0
-		local size = (7 - (i - 1)) * DOT * hsize
-		t:ClearAllPoints()
-		t:SetPoint("CENTER", rig.plate, "BOTTOM", 0, -12 - (i - 1) * hspace)
-		t:SetSize(size, size)
-		t:SetVertexColor(hr, hg, hb)
-		t:SetAlpha(a * alpha * (0.95 - (i - 1) * 0.12) * Num("Hang", "Alpha", 0, 1))
+	local hangOn = want("rangeLookHang")
+	if hangOn or rig.hangLit then
+		rig.hangLit = hangOn
+		local kh = K(st, "Hang")
+		local hr, hg, hb = LookColor("Hang", r, g, b)
+		local hsize, hspace, hmost = Num("Hang", "Size", 0.3, 3), Num("Hang", "Spacing", 4), Num("Hang", "Most", 1, 4)
+		for i, t in ipairs(rig.hang) do
+			local a = hangOn and i <= hmost and math.max(0, math.min(1, kh - (i - 1))) or 0
+			local size = (7 - (i - 1)) * DOT * hsize
+			t:ClearAllPoints()
+			t:SetPoint("CENTER", rig.plate, "BOTTOM", 0, -12 - (i - 1) * hspace)
+			t:SetSize(size, size)
+			t:SetVertexColor(hr, hg, hb)
+			t:SetAlpha(a * alpha * (0.95 - (i - 1) * 0.12) * Num("Hang", "Alpha", 0, 1))
+		end
 	end
 	-- Dotted underline: while out of range.
-	local ur, ug, ub = LookColor("Underline", r, g, b)
-	local gap = Num("Underline", "Gap", 0)
-	rig.underline:ClearAllPoints()
-	rig.underline:SetPoint("TOPLEFT", rig.plate, "BOTTOMLEFT", 0, -gap)
-	rig.underline:SetPoint("TOPRIGHT", rig.plate, "BOTTOMRIGHT", 0, -gap)
-	rig.underline:SetHeight(Num("Underline", "Thick", 2))
-	rig.underline:SetTexCoord(0, Num("Underline", "Dots", 2), 0, 1)
-	rig.underline:SetVertexColor(ur, ug, ub)
-	rig.underline:SetAlpha(want("rangeLookUnderline") and math.min(1, K(st, "Underline")) * alpha * 0.9
-		* Num("Underline", "Alpha", 0, 1) or 0)
+	local underline = want("rangeLookUnderline")
+	if underline or rig.underlineLit then
+		rig.underlineLit = underline
+		local ur, ug, ub = LookColor("Underline", r, g, b)
+		local gap = Num("Underline", "Gap", 0)
+		rig.underline:ClearAllPoints()
+		rig.underline:SetPoint("TOPLEFT", rig.plate, "BOTTOMLEFT", 0, -gap)
+		rig.underline:SetPoint("TOPRIGHT", rig.plate, "BOTTOMRIGHT", 0, -gap)
+		rig.underline:SetHeight(Num("Underline", "Thick", 2))
+		rig.underline:SetTexCoord(0, Num("Underline", "Dots", 2), 0, 1)
+		rig.underline:SetVertexColor(ur, ug, ub)
+		rig.underline:SetAlpha(underline and math.min(1, K(st, "Underline")) * alpha * 0.9
+			* Num("Underline", "Alpha", 0, 1) or 0)
+	end
 	-- Dim: a dark veil over the plate while out of range.
-	local dr, dg, db = LookColor("Dim", 0, 0, 0)
-	rig.veil:SetVertexColor(dr, dg, db)
-	rig.veil:SetAlpha(want("rangeLookDim") and math.min(1, K(st, "Dim")) * alpha * Num("Dim", "Dark", 0, 1)
-		* Num("Dim", "Alpha", 0, 1) or 0)
+	local dim = want("rangeLookDim")
+	if dim or rig.dimLit then
+		rig.dimLit = dim
+		local dr, dg, db = LookColor("Dim", 0, 0, 0)
+		rig.veil:SetVertexColor(dr, dg, db)
+		rig.veil:SetAlpha(dim and math.min(1, K(st, "Dim")) * alpha * Num("Dim", "Dark", 0, 1)
+			* Num("Dim", "Alpha", 0, 1) or 0)
+	end
 	-- Ripple: rings round the bar as you come into range.
 	if st.rippleMob > 0 and want("rangeLookRippleMob") then
 		local rr, rg, rb = LookColor("RippleMob", r, g, b)
 		DrawRipple(rig.ringMob, st.rippleMob, st.rippleMobLen, "RippleMob", 80, alpha, rr, rg, rb, 0.3)
-	else
+		rig.ringMobLit = true
+	elseif rig.ringMobLit then
+		rig.ringMobLit = false
 		for _, t in ipairs(rig.ringMob) do t:SetAlpha(0) end
 	end
 	-- The name warms up: our own copy laid over the name, its font and words
@@ -541,17 +639,15 @@ local function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
 	-- (cool) to near (the look's) as you close in. Color only, never size.
 	local name = rig.nameOf
 	if want("rangeLookNameWarm") and name then
-		local ok = pcall(function()
-			local font, size, flags = name:GetFont()
-			if font then rig.nameCopy:SetFont(font, size, flags) end
-			rig.nameCopy:SetText(name:GetText() or "")
-		end)
+		local ok = pcall(CopyName, rig, name)
 		local nr, ng, nb = LookColor("Name", r, g, b)
 		local fr, fg, fb = Num("Name", "FarR", 0, 1), Num("Name", "FarG", 0, 1), Num("Name", "FarB", 0, 1)
 		local t = st.maxSteps > 0 and math.min(1, K(st, "Name") / st.maxSteps) or 0
 		rig.nameCopy:SetTextColor(nr + (fr - nr) * t, ng + (fg - ng) * t, nb + (fb - nb) * t)
 		rig.nameCopy:SetAlpha(ok and alpha * Num("Name", "Alpha", 0, 1) or 0)
-	else
+		rig.nameLit = true
+	elseif rig.nameLit then
+		rig.nameLit = false
 		rig.nameCopy:SetAlpha(0)
 	end
 end
@@ -561,9 +657,30 @@ end
 -- stayed on screen, run qad1f; rule forever.texture.gradient-keeps-alpha.
 -- So the strength goes into the gradient's own colors, and nothing shown
 -- is hidden, never faded to 0.)
+-- (Each texture's two colors made once and filled again, and nothing set
+-- when the gradient is the one it has: a new pair of CreateColor tables a
+-- side every frame, 12 KB a frame for the warm edge, offline 2026-12-02.)
+local gradientOf = setmetatable({}, { __mode = "k" })
 local function Gradient(t, vertical, r, g, b, a, fromStart)
-	local strong = CreateColor and CreateColor(r, g, b, a)
-	local none = CreateColor and CreateColor(r, g, b, 0)
+	local was = gradientOf[t]
+	if not was then
+		was = {}
+		gradientOf[t] = was
+	elseif was.r == r and was.g == g and was.b == b and was.a == a and was.vertical == vertical
+		and was.fromStart == fromStart then
+		return
+	end
+	was.r, was.g, was.b, was.a, was.vertical, was.fromStart = r, g, b, a, vertical, fromStart
+	local strong, none = was.strong, was.none
+	if CreateColor then
+		if strong and strong.SetRGBA then
+			strong:SetRGBA(r, g, b, a)
+			none:SetRGBA(r, g, b, 0)
+		else
+			strong, none = CreateColor(r, g, b, a), CreateColor(r, g, b, 0)
+			was.strong, was.none = strong, none
+		end
+	end
 	t:SetTexture(WHITE)
 	if strong and t.SetGradient then
 		-- (SetGradient(orientation, from, to): VERTICAL runs bottom to top,
@@ -604,60 +721,82 @@ local function ColorEdges(set, depth, r, g, b, a, sides)
 	end
 end
 
+-- A look's share of the way from in range to the farthest (its steps eased).
+local function Share(st, id) return st.maxSteps > 0 and math.min(1, K(st, id) / st.maxSteps) or 0 end
+
+-- (Each part drawn while its look is on, and once as it goes off: rig.<part>Lit.)
 local function DrawEdges(rig, st, want, alpha, r, g, b)
-	local h = rig.height() or 768
-	local any = want("rangeLookEdgeWarm") or want("rangeLookEdgeHaze") or want("rangeLookLetterbox")
-		or want("rangeLookEdgeTop") or (st.flash > 0 and want("rangeLookEdgeFlash"))
+	local warm, haze, box = want("rangeLookEdgeWarm"), want("rangeLookEdgeHaze"), want("rangeLookLetterbox")
+	local top, flash = want("rangeLookEdgeTop"), st.flash > 0 and want("rangeLookEdgeFlash")
+	local any = warm or haze or box or top or flash
 	if not any then
-		rig.edge:Hide()
+		if rig.edgeLit then
+			rig.edgeLit = false
+			rig.edge:Hide()
+		end
 		return
 	end
-	rig.edge:Show()
-	local function Share(id) return st.maxSteps > 0 and math.min(1, K(st, id) / st.maxSteps) or 0 end
-	if want("rangeLookEdgeWarm") then
+	if not rig.edgeLit then
+		rig.edgeLit = true
+		rig.edge:Show()
+	end
+	local h = rig.height() or 768
+	if warm then
+		rig.warmLit = true
 		local wr, wg, wb = LookColor("Warm", r, g, b)
-		ColorEdges(rig.warm, h * (0.02 + Num("Warm", "Depth", 0) * Share("Warm")), wr, wg, wb,
+		ColorEdges(rig.warm, h * (0.02 + Num("Warm", "Depth", 0) * Share(st, "Warm")), wr, wg, wb,
 			math.min(1, K(st, "Warm")) * alpha * Num("Warm", "Strength", 0, 1) * Num("Warm", "Alpha", 0, 1), S("Warm", "Sides"))
-	else
+	elseif rig.warmLit then
+		rig.warmLit = false
 		HideAll(rig.warm)
 	end
-	local zr, zg, zb = LookColor("Haze", r, g, b)
-	rig.haze:SetVertexColor(zr, zg, zb)
-	rig.haze:SetAlpha(want("rangeLookEdgeHaze") and Share("Haze") * alpha * Num("Haze", "Strength", 0, 1)
-		* Num("Haze", "Alpha", 0, 1) or 0)
-	local bar = want("rangeLookLetterbox") and h * Num("Letterbox", "Height", 0) * K(st, "Letterbox") or 0
-	local lr, lg, lb = LookColor("Letterbox", 0, 0, 0)
-	local barAlpha = bar > 0.5 and alpha * Num("Letterbox", "Alpha", 0, 1) or 0
-	for _, t in ipairs({ rig.barTop, rig.barBottom }) do
-		t:SetColorTexture(lr, lg, lb, 1)
-		t:SetHeight(math.max(0.01, bar))
-		t:SetAlpha(barAlpha)
+	if haze or rig.hazeLit then
+		rig.hazeLit = haze
+		local zr, zg, zb = LookColor("Haze", r, g, b)
+		rig.haze:SetVertexColor(zr, zg, zb)
+		rig.haze:SetAlpha(haze and Share(st, "Haze") * alpha * Num("Haze", "Strength", 0, 1)
+			* Num("Haze", "Alpha", 0, 1) or 0)
 	end
-	-- Its feather: a soft edge inside each bar, as deep as Feather (no deeper
-	-- than the bar's own height times two), strong at the bar, gone inward.
-	local feather = barAlpha > 0 and math.min(Num("Letterbox", "Feather", 0), bar * 2) or 0
-	if feather > 0.5 then
-		rig.featherTop:SetHeight(feather)
-		rig.featherBottom:SetHeight(feather)
-		GradientShown(rig.featherTop, true, lr, lg, lb, barAlpha, false)
-		GradientShown(rig.featherBottom, true, lr, lg, lb, barAlpha, true)
-	else
-		rig.featherTop:Hide()
-		rig.featherBottom:Hide()
+	if box or rig.boxLit then
+		rig.boxLit = box
+		local bar = box and h * Num("Letterbox", "Height", 0) * K(st, "Letterbox") or 0
+		local lr, lg, lb = LookColor("Letterbox", 0, 0, 0)
+		local barAlpha = bar > 0.5 and alpha * Num("Letterbox", "Alpha", 0, 1) or 0
+		for _, t in ipairs(rig.bars) do
+			t:SetColorTexture(lr, lg, lb, 1)
+			t:SetHeight(math.max(0.01, bar))
+			t:SetAlpha(barAlpha)
+		end
+		-- Its feather: a soft edge inside each bar, as deep as Feather (no deeper
+		-- than the bar's own height times two), strong at the bar, gone inward.
+		local feather = barAlpha > 0 and math.min(Num("Letterbox", "Feather", 0), bar * 2) or 0
+		if feather > 0.5 then
+			rig.featherTop:SetHeight(feather)
+			rig.featherBottom:SetHeight(feather)
+			GradientShown(rig.featherTop, true, lr, lg, lb, barAlpha, false)
+			GradientShown(rig.featherBottom, true, lr, lg, lb, barAlpha, true)
+		else
+			rig.featherTop:Hide()
+			rig.featherBottom:Hide()
+		end
 	end
-	if want("rangeLookEdgeTop") and K(st, "Top") > 0.01 then
+	if top and K(st, "Top") > 0.01 then
+		rig.topLit = true
 		local pr, pg, pb = LookColor("Top", r, g, b)
-		rig.topGlow:SetHeight(h * (0.05 + Num("Top", "Height", 0) * Share("Top")))
+		rig.topGlow:SetHeight(h * (0.05 + Num("Top", "Height", 0) * Share(st, "Top")))
 		GradientShown(rig.topGlow, true, pr, pg, pb, math.min(1, K(st, "Top")) * alpha * Num("Top", "Strength", 0, 1)
 			* Num("Top", "Alpha", 0, 1), false)
-	else
+	elseif rig.topLit then
+		rig.topLit = false
 		rig.topGlow:Hide()
 	end
-	if st.flash > 0 and want("rangeLookEdgeFlash") then
+	if flash then
+		rig.flashLit = true
 		local fr, fg, fb = LookColor("Flash", r, g, b)
 		ColorEdges(rig.flashEdges, h * Num("Flash", "Depth", 0), fr, fg, fb,
 			(st.flash / math.max(0.01, st.flashLen)) * alpha * Num("Flash", "Strength", 0, 1) * Num("Flash", "Alpha", 0, 1))
-	else
+	elseif rig.flashLit then
+		rig.flashLit = false
 		HideAll(rig.flashEdges)
 	end
 end
@@ -695,14 +834,17 @@ local function ScreenOf(frame)
 end
 local function DrawClick(rig, st, want, alpha, r, g, b)
 	local click = rig.click
+	if not click and not rig.clickLit then return end -- (nothing flying, nothing left to clear)
 	local speed, tail = Num("Click", "Speed", 0.1, 2), Num("Click", "Tail", 0.05, 1)
 	local done = speed * (1 + tail) + 0.08
 	if not click or not want("rangeLookClickLine") or click.age >= done then
 		rig.click = nil
+		rig.clickLit = false
 		for _, t in ipairs(rig.clickDots) do t:SetAlpha(0) end
 		rig.clickRing:SetAlpha(0)
 		return
 	end
+	rig.clickLit = true
 	local layer = rig.clickLayer
 	local scale = layer:GetEffectiveScale()
 	local left, bottom = layer:GetLeft(), layer:GetBottom()
@@ -773,10 +915,39 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 end
 
 -- The screen's rig: under Range Vision's mark, on the target's plate, the
--- whole screen's edges.
-local rig = MakeRig({ you = _G.CinematicRangeHint or UIParent, plate = UIParent, edge = UIParent, live = true,
-	height = function() return UIParent:GetHeight() end })
-local you, pips, plateLooks, edge = rig.you, rig.pips, rig.plate, rig.edge
+-- whole screen's edges. Made the first time a look is on (or the tests ask
+-- for its frames): with Range Vision off, or only the chevron, none of its
+-- frames exist.
+local rig
+local Kick -- (below: one more frame drawn)
+local function Rig()
+	if rig then return rig end
+	local mark = _G.CinematicRangeHint
+	rig = MakeRig({ you = mark or UIParent, plate = UIParent, edge = UIParent, live = true,
+		height = function() return UIParent:GetHeight() end })
+	-- (The looks show only with the mark's frame shown, Shown(): drawn again
+	-- as CineMode shows or hides it, not asked each frame.)
+	if mark then
+		mark:HookScript("OnShow", function() if Kick then Kick() end end)
+		mark:HookScript("OnHide", function() if Kick then Kick() end end)
+	end
+	return rig
+end
+local function HidePlate()
+	if rig then
+		rig.plate:Hide()
+	end
+end
+local function HideEdge()
+	if rig then
+		rig.edge:Hide()
+		rig.edgeLit = false
+	end
+end
+-- The looks on now (but the chevron), worked out on each refresh, never per
+-- frame: active[name] = true; activeIds: their style ids (the fades eased).
+local active, activeIds = {}, {}
+local function Act(name) return active[name] == true end
 
 local plateOf -- (the plate the holder hangs on now)
 local placeError -- (the last anchoring error, for the test)
@@ -841,7 +1012,7 @@ local function BreatheSpeed(distance)
 	end)
 end
 local function Breathe(outNow)
-	local want = outNow and On("rangeLookBreathe") and UnitExists("target")
+	local want = outNow and active.rangeLookBreathe and UnitExists("target")
 	if want and not breathedOut then
 		breathedOut = Zoom() or 0
 		local far = Num("Breathe", "Far", 0.2, 10)
@@ -862,12 +1033,12 @@ local LEAN = { enable = "test_cameraTargetFocusEnemyEnable", yaw = "test_cameraT
 	pitch = "test_cameraTargetFocusEnemyStrengthPitch" }
 local leanShare, leanSaved = 0, nil
 local function Lean(outNow, elapsed)
-	local mine = On("rangeLookLean") and not (ns.db and ns.db.shoulderCamTargetTurn)
+	local mine = active.rangeLookLean and not (ns.db and ns.db.shoulderCamTargetTurn)
+	if not mine and not leanSaved then return false end -- (no camera look: nothing asked)
 	if mine and not leanSaved then
 		leanSaved = { GetCVar(LEAN.enable), GetCVar(LEAN.yaw), GetCVar(LEAN.pitch) }
 		pcall(SetCVar, LEAN.enable, "1")
 	end
-	if not leanSaved then return end
 	local want = (mine and outNow and UnitExists("target")) and 1 or 0
 	local before = leanShare
 	local fade = math.max(0.05, Num("Lean", "Fade"))
@@ -887,7 +1058,10 @@ local function Lean(outNow, elapsed)
 		pcall(SetCVar, LEAN.yaw, leanSaved[2] or "0.5")
 		pcall(SetCVar, LEAN.pitch, leanSaved[3] or "0.4")
 		leanSaved, LEAN.lastYaw, LEAN.lastPitch = nil, nil, nil
+		return false
 	end
+	-- (Still moving: easing, or on its way back to yours.)
+	return leanShare ~= want or not mine
 end
 
 -- ---------------------------------------------------------------------------
@@ -896,12 +1070,39 @@ end
 -- ---------------------------------------------------------------------------
 local driver = CreateFrame("Frame")
 local Wake
-local function AnyOn()
+-- (The looks that read how many steps away you are, not just in or out:
+-- with none of them on, Range Hint asks no other spell, ns.RangeLooksNeedSteps.)
+local SHOWS_STEPS = { rangeLookTrail = true, rangeLookHang = true, rangeLookBrackets = true,
+	rangeLookNameWarm = true, rangeLookEdgeWarm = true, rangeLookEdgeHaze = true, rangeLookLetterbox = true,
+	rangeLookEdgeTop = true }
+local PLATE_LOOKS = { "rangeLookBrackets", "rangeLookNameWarm", "rangeLookHang", "rangeLookUnderline", "rangeLookDim" }
+local anyActive, needSteps, plateActive = false, false, false
+local function ComputeActive()
+	local had = anyActive
+	anyActive, needSteps, plateActive = false, false, false
+	wipe(activeIds)
 	for _, look in ipairs(LOOKS) do
-		if look ~= "rangeLookMark" and On(look) then return true end
+		local on = look ~= "rangeLookMark" and On(look) or false
+		local was = active[look]
+		active[look] = on
+		if on then
+			anyActive = true
+			if SHOWS_STEPS[look] then needSteps = true end
+			local id = STYLE_OF[look]
+			if id then
+				activeIds[#activeIds + 1] = id
+				-- (Turned on with others already running: at its place, as when
+				-- every look eased whether on or not.)
+				if not was and had then live.kOf[id] = live.target end
+			end
+		end
 	end
-	return false
+	for _, look in ipairs(PLATE_LOOKS) do
+		if active[look] then plateActive = true end
+	end
+	if active.rangeLookRippleMob then plateActive = true end
 end
+function ns.RangeLooksNeedSteps() return needSteps end
 
 -- The Settings tab's Test: a walk in, as stand-in steps over time, no target
 -- needed (the nameplate looks still want one: they hang on its plate). Each
@@ -923,18 +1124,23 @@ local function DemoSteps()
 	return steps
 end
 
-local function OnUpdate(_, elapsed)
-	local st = ns.RangeHint and ns.RangeHint.State() or {}
+-- One frame of the looks: what Range Hint says now (its state itself, read
+-- only: no copy), eased, drawn. Gives whether anything still moves.
+local demoState = {} -- (the Test's stand-in answer, one table)
+local NO_STATE = {}
+local function Draw(elapsed)
+	local st = ns.RangeHint and ns.RangeHint.Live and ns.RangeHint.Live() or NO_STATE
 	local hasTarget = UnitExists("target") and st.why ~= "no target" and st.why ~= "off"
 	local steps = (hasTarget and st.out and st.why ~= "too close") and (st.steps or 1) or 0
 	if hasTarget and (st.stepsMax or 0) > 0 then live.maxSteps = st.stepsMax end
 	local demo = DemoSteps()
 	if demo then
 		hasTarget, steps, live.maxSteps = true, demo, 3
-		st = { reaches = demo == 0 }
+		demoState.reaches = demo == 0
+		st = demoState
 	end
 	live.target = steps
-	Advance(live, elapsed)
+	local moving = Advance(live, elapsed, activeIds)
 	local isIn = hasTarget and st.reaches == true or nil
 	if hasTarget and st.reaches ~= nil then
 		if isIn and live.wasIn == false then Arrive(live) end
@@ -945,53 +1151,124 @@ local function OnUpdate(_, elapsed)
 	local r, g, b = Color()
 	local alpha = demo and 1 or Shown()
 	local outNow = steps > 0
-	DrawYou(rig, live, On, alpha, r, g, b)
-	local plateWanted = On("rangeLookBrackets") or On("rangeLookNameWarm") or On("rangeLookHang")
-		or On("rangeLookUnderline") or On("rangeLookDim") or (live.rippleMob > 0 and On("rangeLookRippleMob"))
+	local rg = Rig()
+	DrawYou(rg, live, Act, alpha, r, g, b)
+	local plateWanted = plateActive and (active.rangeLookBrackets or active.rangeLookNameWarm or active.rangeLookHang
+		or active.rangeLookUnderline or active.rangeLookDim or (live.rippleMob > 0 and active.rangeLookRippleMob))
 	if plateWanted and UnitExists("target") and Hang() then
-		plateLooks:Show()
-		DrawPlate(rig, live, On, alpha, r, g, b, outNow)
+		rg.plate:Show()
+		DrawPlate(rg, live, Act, alpha, r, g, b, outNow)
 	else
-		plateLooks:Hide()
+		rg.plate:Hide()
 	end
-	DrawEdges(rig, live, On, alpha, r, g, b)
-	if rig.click then rig.click.age = rig.click.age + elapsed end
-	DrawClick(rig, live, On, alpha, r, g, b)
+	DrawEdges(rg, live, Act, alpha, r, g, b)
+	if rg.click then rg.click.age = rg.click.age + elapsed end
+	DrawClick(rg, live, Act, alpha, r, g, b)
 	Breathe(outNow and alpha > 0)
-	Lean(outNow and alpha > 0, elapsed)
-	-- (Nothing left to do: no target, everything gone, the camera back.)
-	-- (Only with no target at all: just after a new one, Range Hint's state can
-	-- still say "no target" for a frame, and stopping then left the first
-	-- look group dark, run qad1f.)
-	-- (Only the looks that are on: an unused one's slow Fade (the lean's) kept
-	-- it running a second longer for nothing.)
-	local still = 0
-	for name, id in pairs(STYLE_OF) do
-		if On(name) then still = still + (live.kOf[id] or 0) end
-	end
-	if not demoAt and not UnitExists("target") and still == 0 and live.rippleYou == 0 and live.rippleMob == 0
-		and live.flash == 0 and not breathedOut and leanShare == 0 and not leanSaved and not rig.click then
-		plateLooks:Hide()
-		edge:Hide()
-		ns.SetOnUpdate(driver, nil)
-	end
+	local leaning = Lean(outNow and alpha > 0, elapsed)
+	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.rippleMob > 0 or live.flash > 0
+		or rg.click ~= nil
 end
 
+-- Each frame only while something moves (a fade, a ripple, the flash, the
+-- click line, the lean, the Test); then it rests till Range Hint's answer,
+-- your target, its plate, the mark's frame or a setting changes (Kick).
+-- (Before: every frame while you had a target, in range or not, standing
+-- still: 0.053 ms and 110 KB a second, run q800f.) Its loop is set once and
+-- runs while the driver frame is shown: ns.SetOnUpdate makes a new wrapper
+-- each time it's set, garbage at every start.
+local running = false
+local drawn = 0 -- (frames drawn: the perf test)
+local function OnUpdate(_, elapsed)
+	drawn = drawn + 1
+	if Draw(elapsed) then return end
+	-- (At rest. With no target at all, nothing of it left on screen.)
+	if not UnitExists("target") then
+		HidePlate()
+		HideEdge()
+	end
+	running = false
+	driver:Hide()
+end
+-- (The loop stopped for errors, Diagnostics.lua's safety stop: nothing of
+-- it left on screen, your camera's lean settings back.)
+local function ClearLooks()
+	running = false
+	driver:Hide()
+	if rig then
+		HidePlate()
+		HideEdge()
+		for _, list in ipairs({ rig.pips, rig.ringYou, rig.clickDots }) do
+			for _, t in ipairs(list) do t:SetAlpha(0) end
+		end
+		rig.clickRing:SetAlpha(0)
+		rig.click = nil
+		rig.trailLit, rig.ringYouLit, rig.clickLit = false, false, false
+	end
+	if leanSaved then
+		pcall(SetCVar, LEAN.enable, leanSaved[1] or "0")
+		pcall(SetCVar, LEAN.yaw, leanSaved[2] or "0.5")
+		pcall(SetCVar, LEAN.pitch, leanSaved[3] or "0.4")
+		leanSaved, LEAN.lastYaw, LEAN.lastPitch = nil, nil, nil
+		leanShare = 0
+	end
+end
+ns.SetOnUpdate(driver, OnUpdate, ClearLooks)
+driver:Hide()
+function Kick()
+	if running or not (anyActive or breathedOut or leanSaved or demoAt) then return end
+	running = true
+	-- (Stopped by an error: set again.)
+	if not driver:GetScript("OnUpdate") then ns.SetOnUpdate(driver, OnUpdate, ClearLooks) end
+	driver:Show()
+end
+ns.RangeLooksKick = Kick
+
+local Listen -- (below: the looks' own events, only those the looks on need)
+-- (Settings kept between draws only with no settings window open: one open,
+-- they're read afresh each draw, as before.)
+local function SettingsOpen()
+	if ns.OurSettingsShown and ns.OurSettingsShown() then return true end
+	local studio = _G.CinematicStyleStudio
+	return studio and studio:IsShown() or false
+end
 function Wake()
-	if not AnyOn() and not breathedOut and not leanSaved then
-		ns.SetOnUpdate(driver, nil)
-		plateLooks:Hide()
-		edge:Hide()
-		for _, t in ipairs(pips) do t:SetAlpha(0) end
-		for _, t in ipairs(rig.ringYou) do t:SetAlpha(0) end
+	-- (A refresh: the settings may have changed.)
+	caching = not SettingsOpen()
+	wipe(cache)
+	local hadSteps = needSteps
+	ComputeActive()
+	if Listen then Listen() end
+	if needSteps ~= hadSteps and ns.RangeHintRecheck then ns.RangeHintRecheck() end
+	if not anyActive and not breathedOut and not leanSaved and not demoAt then
+		running = false
+		driver:Hide()
+		if rig then
+			HidePlate()
+			HideEdge()
+			for _, t in ipairs(rig.pips) do t:SetAlpha(0) end
+			for _, t in ipairs(rig.ringYou) do t:SetAlpha(0) end
+			rig.trailLit, rig.ringYouLit = false, false
+		end
 		wipe(live.kOf)
 		live.wasIn = nil
 		return
 	end
 	plateOf = nil -- (hung again: a new target's plate)
-	ns.SetOnUpdate(driver, OnUpdate)
+	Kick()
 end
 ns.RangeLooksRefresh = Wake
+-- (Range Hint's slow watch: with a settings window open every quarter
+-- second, else once a second: settings read afresh, the looks drawn once.)
+function ns.RangeLooksSettingsTick()
+	caching = not SettingsOpen()
+	wipe(cache)
+	local hadSteps = needSteps
+	ComputeActive()
+	if Listen then Listen() end
+	if needSteps ~= hadSteps and ns.RangeHintRecheck then ns.RangeHintRecheck() end
+	Kick()
+end
 
 -- The click: where the mouse last went down (GLOBAL_MOUSE_DOWN), taken as
 -- the click on the nameplate when the target changes within CLICK_WINDOW of
@@ -1008,29 +1285,53 @@ local function TargetClicked()
 	ns.rangeClickProbe = { downAge = lastDown and (now - lastDown.t) or false, button = lastDown and lastDown.button,
 		mouseover = okM and ns.Flag and ns.Flag(over) or false, drawn = false }
 	if not (fresh and UnitExists("target") and On("rangeLookClickLine")) then return end
-	rig.click = { x = lastDown.x, y = lastDown.y, age = 0, facing = Facing() }
+	Rig().click = { x = lastDown.x, y = lastDown.y, age = 0, facing = Facing() }
 	ns.rangeClickProbe.drawn = true
+	Kick()
 end
 
+-- Its own events, only while a look that needs them is on (the user,
+-- 2026-12-02: off means it does nothing): the mouse and the target change
+-- for the click line, the plates coming and going for the nameplate looks.
+-- (Range Hint wakes the rest: a new target, entering the world, a refresh.)
 local events = CreateFrame("Frame")
-pcall(events.RegisterEvent, events, "GLOBAL_MOUSE_DOWN")
-events:RegisterEvent("PLAYER_TARGET_CHANGED")
-events:RegisterEvent("PLAYER_ENTERING_WORLD")
-events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
-events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+local listening = {}
+local function Hear(event, on)
+	if (listening[event] or false) == on then return end
+	listening[event] = on
+	if on then
+		pcall(events.RegisterEvent, events, event)
+	else
+		events:UnregisterEvent(event)
+	end
+end
+function Listen()
+	local click = active.rangeLookClickLine == true
+	Hear("GLOBAL_MOUSE_DOWN", click)
+	Hear("PLAYER_TARGET_CHANGED", click)
+	Hear("NAME_PLATE_UNIT_ADDED", plateActive)
+	Hear("NAME_PLATE_UNIT_REMOVED", plateActive)
+end
+local down = {} -- (lastDown: one table, filled at each press)
 events:SetScript("OnEvent", function(_, event, unit)
 	if event == "GLOBAL_MOUSE_DOWN" then
 		local x, y = GetCursorPosition()
-		lastDown = { t = GetTime(), x = x, y = y, button = unit }
+		down.t, down.x, down.y, down.button = GetTime(), x, y, unit
+		lastDown = down
 		return
 	end
-	if event == "PLAYER_TARGET_CHANGED" then TargetClicked() end
-	if (event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED")
-		and not (unit and UnitIsUnit and UnitIsUnit(unit, "target")) then
+	if event == "PLAYER_TARGET_CHANGED" then
+		TargetClicked()
 		return
 	end
-	Wake()
+	-- (A plate came or went: only the target's matters.)
+	if unit and UnitIsUnit and UnitIsUnit(unit, "target") then
+		plateOf = nil
+		Kick()
+	end
 end)
+ComputeActive()
+Listen()
 
 -- ---------------------------------------------------------------------------
 -- A look's preview (Range Look Style): a small stage with you, a target's
@@ -1084,6 +1385,9 @@ function ns.RangeLookPreview(parent, width, look)
 	local clock = 0
 	local CLICK_AT = 0.3 -- (each walk in, its bar clicked this far in: the click line's preview)
 	local function Update(elapsed)
+		-- (A preview shows a setting as it's changed: read afresh, never kept.)
+		local kept = caching
+		caching = false
 		local before = clock % DEMO_TIME
 		clock = clock + elapsed
 		local now = clock % DEMO_TIME
@@ -1102,8 +1406,10 @@ function ns.RangeLookPreview(parent, width, look)
 		DrawPlate(pr, st, Want, 1, r, g, b, steps > 0)
 		DrawEdges(pr, st, Want, 1, r, g, b)
 		DrawClick(pr, st, Want, 1, r, g, b)
+		caching = kept
 	end
 	stage:SetScript("OnUpdate", function(_, elapsed) Update(elapsed) end)
+	stage.Step = Update -- (the perf test: one frame of this look's draw)
 	function stage:Refresh() end -- (it reads the settings each frame)
 	-- Jumps the walk to t seconds in (0 to 6.8: three steps out from 0, in
 	-- range from 4.2), drawn as it would be then: the 1.5 s before it played
@@ -1136,19 +1442,34 @@ ns.RangeLooks = {
 		local still = 0
 		for _, v in pairs(live.kOf) do still = math.max(still, v) end
 		return { k = still, kOf = live.kOf, maxSteps = live.maxSteps, wasIn = live.wasIn, rippleYou = live.rippleYou,
-			rippleMob = live.rippleMob, flash = live.flash, plateShown = plateLooks:IsShown(), edgeShown = edge:IsShown(),
+			rippleMob = live.rippleMob, flash = live.flash, plateShown = rig and rig.plate:IsShown() or false,
+			edgeShown = rig and rig.edge:IsShown() or false,
 			hung = plateOf ~= nil, placeError = placeError, breathedOut = breathedOut, leanShare = leanShare,
-			watching = driver:GetScript("OnUpdate") ~= nil }
+			watching = driver:IsShown(), made = rig ~= nil, drawn = drawn, needSteps = needSteps,
+			listening = listening }
 	end,
-	frames = { you = you, pips = pips, ringYou = rig.ringYou[1], ringsYou = rig.ringYou, plate = plateLooks,
-		corners = rig.corners, hang = rig.hang, underline = rig.underline, veil = rig.veil, ringMob = rig.ringMob[1],
-		ringsMob = rig.ringMob, nameCopy = rig.nameCopy, edge = edge, warm = rig.warm, haze = rig.haze,
-		barTop = rig.barTop, barBottom = rig.barBottom, topGlow = rig.topGlow, flashEdges = rig.flashEdges,
-		featherTop = rig.featherTop, featherBottom = rig.featherBottom, clickDots = rig.clickDots,
-		clickRing = rig.clickRing, clickLayer = rig.clickLayer },
+	-- (The screen's frames, made when first asked for.)
+	frames = setmetatable({}, { __index = function(frames, key)
+		local r = Rig()
+		local all = { you = r.you, pips = r.pips, ringYou = r.ringYou[1], ringsYou = r.ringYou, plate = r.plate,
+			corners = r.corners, hang = r.hang, underline = r.underline, veil = r.veil, ringMob = r.ringMob[1],
+			ringsMob = r.ringMob, nameCopy = r.nameCopy, edge = r.edge, warm = r.warm, haze = r.haze,
+			barTop = r.barTop, barBottom = r.barBottom, topGlow = r.topGlow, flashEdges = r.flashEdges,
+			featherTop = r.featherTop, featherBottom = r.featherBottom, clickDots = r.clickDots,
+			clickRing = r.clickRing, clickLayer = r.clickLayer }
+		for k, v in pairs(all) do rawset(frames, k, v) end
+		return all[key]
+	end }),
 	-- (Offline and the kit test: a click at x, y (screen pixels) as the target changes.)
-	Click = function(x, y) rig.click = { x = x, y = y, age = 0, facing = Facing() } end,
-	ClickState = function() return rig.click end,
+	Click = function(x, y)
+		Rig().click = { x = x, y = y, age = 0, facing = Facing() }
+		Kick()
+	end,
+	ClickState = function() return rig and rig.click end,
+	Rig = function() return rig end,
+	-- (The perf test and the offline checks: one frame of the live looks, and the active set.)
+	Draw = function(elapsed) return Draw(elapsed or 0.01) end,
+	Active = function() return active end,
 	Wake = Wake,
 	On = On,
 	-- The Settings tab's Test: plays the walk in (DEMO), or stops it (Test()
@@ -1157,7 +1478,7 @@ ns.RangeLooks = {
 		if on == nil then on = not demoAt end
 		if on then
 			demoAt, live.wasIn = GetTime(), false
-			ns.SetOnUpdate(driver, OnUpdate)
+			Kick()
 			-- (The chevron too, as it shows out of range: Range Hint's own demo.)
 			if ns.RangeHint and ns.RangeHint.Demo then ns.RangeHint.Demo(4.2) end
 		else

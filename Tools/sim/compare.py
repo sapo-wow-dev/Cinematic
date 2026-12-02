@@ -2,6 +2,7 @@
 and on the code as it is now, side by side (dev tool).
 
     python -I Tools/sim/compare.py [scenario ...] [--ref HEAD] [--files a.lua b.lua] [--profile NAME] [--profiled]
+        [--toc CinematicDev.toc]
 
 Each scenario (Tools/sim/scenarios/<name>.lua; default: city-still-forever,
 calibrate-city-forever, calibrate-quest-forever) is played by Tools/sim/run.lua
@@ -210,12 +211,17 @@ def main():
     parser.add_argument("--settle", type=float, default=60,
                         help="seconds after the login a recording without its own sinceLogin starts (default 60)")
     parser.add_argument("--keep", help="build the old copy here and keep it (default: a temporary folder)")
+    parser.add_argument("--toc", default=None,
+                        help="the file list the bench loads (default Cinematic.toc; CinematicDev.toc for the dev "
+                             "copy's features, Range Vision among them)")
     args = parser.parse_args()
     files = args.files if args.files is not None else changed_files(args.ref)
     if not files:
         print(f"nothing changed since {args.ref} outside Tools/: both runs would be the same code")
         return 0
     saved = None if args.fresh else saved_settings()
+    if args.toc:
+        os.environ["CINE_BENCH_TOC"] = args.toc  # (Tools/sim/run.lua reads it; both copies played with it)
     profile = args.profile or (None if saved else "Shoulder Cam")
     print(f"before: {args.ref} for {', '.join(files)}; after: the files as they are now")
     print(f"settings: {'your saved ones (' + saved + ')' if saved else 'a fresh install'}"

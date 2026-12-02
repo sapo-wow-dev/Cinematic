@@ -1,0 +1,236 @@
+-- Range Vision by the game's range events (Range Vision's cost work,
+-- 2026-12-02, the user: everything event based, nothing running when off,
+-- only for a target it can answer for, only what's on):
+--   python -I Tools/offline/run.py Tools/offline/rangevisionevents.lua [forever|retail]
+-- Off: a click, a plate, a target change run none of it. A friend, a dead
+-- target: nothing runs, no range check on. An enemy standing still: nothing
+-- each frame, a slow watch, one range check on (the steps' spells only with a
+-- look that shows steps). Walking in or out: the game's event; one missed:
+-- caught by the once-a-second ask. Its Show in row, a setting (window open:
+-- at once; closed: within a second), Show after's timer, a pulse, a death.
+-- Each look's draw makes no garbage and touches only its own frames.
+local env = dofile("Tools/offline/rangevisionenv.lua")
+local ns, RH, RL, Check, Run, Answer = env.ns, env.RH, env.RL, env.Check, env.Run, env.Answer
+local D = ns.DEFAULTS
+
+local function Count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+local function Ids(t)
+	local list = {}
+	for id in pairs(t) do list[#list + 1] = id end
+	table.sort(list)
+	return table.concat(list, ",")
+end
+local function S() return RH.State() end
+local function Quiet()
+	local s, l = S(), RL.State()
+	return not s.perFrame and not l.watching
+end
+
+env.EventMode()
+Check(S().eventMode, "the game's range event used")
+local cineOn, rowSays = false, true
+ns.IsCineModeOn = function() return cineOn end
+ns.RowOnNow = function(key) return key == "range:vision" and rowSays end
+local settingsOpen = false
+ns.OurSettingsShown = function() return settingsOpen end
+
+-- Off: nothing of it runs.
+ns.db.handleRangeHint = false
+ns.RangeHintRefresh()
+Run(0.5)
+local checks, events, asked = RH.stats.checks, RH.stats.events, env.asked
+env.wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+env.wow.Fire("NAME_PLATE_UNIT_ADDED", "target")
+env.wow.Fire("NAME_PLATE_UNIT_REMOVED", "target")
+Answer(116, false)
+env.Target(true)
+Run(1.5)
+Check(RH.stats.checks == checks and RH.stats.events == events and env.asked == asked,
+	("off: a click, a plate, a target: nothing asked (checks +%d, events +%d, game asked +%d)"):format(
+	RH.stats.checks - checks, RH.stats.events - events, env.asked - asked))
+Check(Quiet() and not S().slowWatch and env.LiveTickers() == 0, "off: no loop, no watch, no timer")
+Check(Count(env.checksOn) == 0, "off: no range check on")
+Check(not RL.State().made, "off: the looks' frames never made")
+local heard = 0
+for _, on in pairs(RL.State().listening) do if on then heard = heard + 1 end end
+Check(heard == 0, "off: the looks listen to no event")
+
+-- On, your settings (the chevron and the ripple under you), an enemy two steps out.
+ns.db.handleRangeHint = true
+env.Only("rangeLookMark", "rangeLookRippleYou")
+env.Target(false)
+Answer(116, false)
+Answer(133, false)
+Answer(2136, false)
+env.Target(true)
+Run(2)
+local s = S()
+Check(s.out and s.why == "out of range" and (rawget(RH.mark, "_a") or 0) == 1, "an enemy out of range: the chevron up")
+Check(Quiet() and s.slowWatch, "standing still: nothing each frame, the slow watch on")
+Check(Ids(env.checksOn) == "116", "one range check on: the spell (no look shows steps): " .. Ids(env.checksOn))
+asked = env.asked
+local ticks, drawn = env.ticks, RL.State().drawn
+Run(4)
+-- (Once a second at most: the settings read again, a setting changed by a /run shows.)
+Check(RL.State().drawn - drawn <= 5, "4 s standing still: the looks drawn " .. RL.State().drawn - drawn
+	.. " times (once a second, for a setting changed)")
+Check(env.asked - asked <= 5, ("4 s standing still: the game asked %d times (once a second)"):format(env.asked - asked))
+Check(env.ticks - ticks <= 17, ("4 s: %d slow watch ticks (4 a second)"):format(env.ticks - ticks))
+-- (The replay bench, 2026-12-02: starting and stopping the loops with
+-- ns.SetOnUpdate made 5 KB a second of wrappers. Standing still: none.)
+collectgarbage("collect")
+Run(1, 1 / 60) -- (a second first: what the steps before left settles)
+collectgarbage("stop")
+local kb0 = collectgarbage("count")
+Run(2, 1 / 60)
+local restBytes = (collectgarbage("count") - kb0) * 1024 / 2
+collectgarbage("restart")
+Check(restBytes < 64, ("standing still: %.0f bytes of garbage a second (watch ticks, the once-a-second ask and draw)"):format(
+	restBytes))
+
+-- Walking in: the game's event, then the fade out, then rest.
+checks = RH.stats.checks
+Answer(116, true)
+Run(0.05)
+Check(S().why == "in range" and RH.stats.checks == checks + 1, "walked in: the event, one check (" .. S().why .. ")")
+Check(S().perFrame, "the chevron fades out each frame")
+Run(1.2) -- (the chevron's 0.35 s fade, the ripple's 0.9 s)
+Check((rawget(RH.mark, "_a") or 0) == 0 and Quiet(), "faded out, the ripple played, then rests")
+-- Another spell's event (the Cooldown Manager's): nothing asked.
+checks = RH.stats.checks
+env.wow.Fire("SPELL_RANGE_CHECK_UPDATE", 9999, false, true)
+Run(0.05)
+Check(RH.stats.checks == checks, "another spell's range event: nothing asked")
+-- A missed event: the once-a-second ask catches it.
+local caught = RH.stats.caught
+Answer(116, false, true)
+Run(1.3)
+Check(S().why == "out of range" and RH.stats.caught == caught + 1, "a change with no event: caught within 1.25 s (caught "
+	.. (RH.stats.caught - caught) .. ")")
+Run(1)
+
+-- Its Show in row: hidden and back, no loop left running.
+cineOn, rowSays = true, false
+Run(0.6)
+Check((rawget(RH.mark, "_a") or 1) == 0, "its row says not here: hidden")
+rowSays = true
+Run(0.6)
+Check((rawget(RH.mark, "_a") or 0) == 1 and Quiet(), "its row says here: shown, then rests")
+cineOn = false
+
+-- A setting: with a settings window open, within a quarter second; closed, within a second.
+settingsOpen = true
+D.rangeHintAlpha = 0.5
+Run(0.3)
+Check(math.abs((rawget(RH.mark, "_a") or 0) - 0.5) < 0.01, "a setting, window open: shown within 0.3 s")
+settingsOpen = false
+D.rangeHintAlpha = 0.8
+Run(1.3) -- (the once-a-second ask, on the watch's quarter-second tick: 1.25 s at most)
+Check(math.abs((rawget(RH.mark, "_a") or 0) - 0.8) < 0.01, "a setting, window closed: shown within 1.25 s")
+D.rangeHintAlpha = 1
+Run(1.1)
+
+-- Show after (a timer, nothing each frame while it waits).
+D.rangeHintDelay = 0.5
+Answer(116, true)
+Run(1)
+Answer(116, false)
+Run(0.3)
+Check((rawget(RH.mark, "_a") or 0) == 0 and not S().perFrame, "Show after 0.5: waiting, nothing each frame")
+Run(0.6)
+Check((rawget(RH.mark, "_a") or 0) > 0, "Show after 0.5: up on time")
+D.rangeHintDelay = 0
+-- A pulse runs each frame while it pulses.
+D.rangeHintPulse = "always"
+ns.RangeHintRefresh()
+Run(1)
+Check(S().perFrame, "Pulse always: drawn each frame")
+D.rangeHintPulse = "off"
+ns.RangeHintRefresh()
+Run(1)
+Check(Quiet(), "Pulse off: rests again")
+
+-- Its death: the game's health event, then nothing.
+env.target.dead = true
+env.wow.Fire("UNIT_HEALTH", "target")
+Run(0.1)
+Check(S().why == "target dead", "the target died: seen at once (" .. S().why .. ")")
+Run(1)
+Check(Quiet() and not S().slowWatch and Count(env.checksOn) == 0, "dead: no loop, no watch, no range check")
+-- A friend (no answer): the same.
+env.Target(false)
+Answer(116, nil)
+Answer(133, nil)
+Answer(2136, nil)
+env.Target(true)
+Run(1)
+Check(S().why == "no answer" and Quiet() and not S().slowWatch and Count(env.checksOn) == 0,
+	"a friend: no loop, no watch, no range check (" .. S().why .. ")")
+-- No spell on your bars: the same.
+env.Target(false)
+
+-- A look that shows steps: the longer spells' checks too, steps counted.
+Answer(116, false)
+Answer(133, false)
+Answer(2136, false)
+env.Only("rangeLookTrail:dots")
+env.Target(true)
+Run(1)
+Check(Ids(env.checksOn) == "116,133" and S().steps == 2,
+	("the trail: Frostbolt's and Fireball's checks (%s), two steps (%s)"):format(Ids(env.checksOn), tostring(S().steps)))
+Answer(133, true)
+Run(1)
+Check(S().steps == 1 and Quiet(), "Fireball's event: one step, then rests")
+env.Only("rangeLookMark")
+Run(0.1)
+Check(Ids(env.checksOn) == "116", "back to the chevron: Fireball's check off (" .. Ids(env.checksOn) .. ")")
+
+-- Each look's draw: no garbage, and only its own frames touched.
+local LOOKS = { "rangeLookTrail:dots", "rangeLookTrail:chevrons", "rangeLookTrail:arc", "rangeLookBrackets",
+	"rangeLookHang", "rangeLookUnderline", "rangeLookNameWarm", "rangeLookDim", "rangeLookEdgeWarm", "rangeLookEdgeHaze",
+	"rangeLookLetterbox", "rangeLookEdgeTop", "rangeLookBreathe", "rangeLookLean" }
+local regions = env.Regions()
+local function Touched()
+	local list = {}
+	for _, each in ipairs(regions) do
+		if rawget(each.region, "_touched") then list[#list + 1] = each end
+		rawset(each.region, "_touched", nil)
+	end
+	return list
+end
+for _, name in ipairs(LOOKS) do
+	local look = name:match("^[^:]+")
+	Answer(133, false)
+	Answer(116, false)
+	env.Only(name)
+	Run(1)
+	-- Garbage: 30 draws mid-fade (steps moving), the collection paused.
+	Answer(133, true)
+	Run(0.05)
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local before = collectgarbage("count")
+	for _ = 1, 30 do RL.Draw(0.002) end
+	local kb = collectgarbage("count") - before
+	collectgarbage("restart")
+	Check(kb <= 0, ("%s: no garbage drawing (%.0f bytes in 30 draws)"):format(name, kb * 1024))
+	-- Frames touched while it moves: its own (and the holders) only.
+	Run(1)
+	Answer(133, false)
+	Touched()
+	env.record = true
+	Run(0.5)
+	env.record = false
+	local strays = {}
+	for _, each in ipairs(Touched()) do
+		if each.look ~= look and each.look ~= "frame" then strays[#strays + 1] = each.name end
+	end
+	Check(#strays == 0, name .. ": only its own frames touched" .. (#strays > 0 and (" (also " .. table.concat(strays, ", ") .. ")") or ""))
+end
+
+-- Off again, no refresh: it stops by itself, its checks off.
+ns.db.handleRangeHint = false
+Run(1.1)
+Check(Quiet() and not S().slowWatch and Count(env.checksOn) == 0 and env.LiveTickers() == 0,
+	"turned off with no refresh: everything stops, its checks off")
+env.Done("rangevisionevents")

@@ -102,7 +102,8 @@ local function Run(seconds)
 	while t < seconds do
 		local fn = RH.frame:GetScript("OnUpdate")
 		if fn then fn(RH.frame, 0.05) end
-		local looks = RL.driver:GetScript("OnUpdate")
+		-- (Only while its frame is shown, as in the game: the looks rest hidden.)
+		local looks = RL.driver:IsShown() and RL.driver:GetScript("OnUpdate")
 		if looks then looks(RL.driver, 0.05) end
 		t = t + 0.05
 	end
@@ -129,13 +130,19 @@ Check(ns.db.rangeLookPlate == "dots" and not RL.On("rangeLookBrackets"), "pickin
 Set("rangeLookBrackets", true)
 
 -- (Run qad1f: the looks stopped before Range Hint's first check of a new
--- target. A target, then one frame of the looks first: still watching.)
+-- target and the first look group stayed dark. The looks rest between
+-- changes now (Range Vision's cost, the user's OK 2026-12-02), so: a
+-- target, one frame of the looks first (Range Hint not asked yet), then
+-- Range Hint's first check says out: the looks are woken and light up.)
 answer[133], answer[116], answer[2136] = false, false, false
 target.exists = true
 wow.Fire("PLAYER_TARGET_CHANGED")
-local first = RL.driver:GetScript("OnUpdate")
+local first = RL.driver:IsShown() and RL.driver:GetScript("OnUpdate")
 if first then first(RL.driver, 0.05) end
-Check(RL.State().watching, "a new target: the looks keep watching before Range Hint's first check")
+Run(0.1)
+Check(RH.State().out and RL.State().watching and A(F.pips[1]) > 0,
+	("a new target: lit once Range Hint's first check says out (out %s, watching %s, first mark %.2f)"):format(
+	tostring(RH.State().out), tostring(RL.State().watching), A(F.pips[1])))
 target.exists = false
 wow.Fire("PLAYER_TARGET_CHANGED")
 Run(0.5)
