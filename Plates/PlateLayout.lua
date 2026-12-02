@@ -950,7 +950,11 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 				local nameOnly = part.key == "name" and ShowsOnlyName(plate, unitFrame)
 				local inBar = layout and part.key == "name" and p and p.inbar and not nameOnly and container
 					and (container.healthBar or container)
-				if nameOnly and p and p.inbar then
+				-- (Nor the health bar's move: the game hangs the name on the bar's top, so a bar moved down took
+				-- a name-only plate's name, and our text on it, down with it, the bar itself faded out. The user
+				-- 2026-12-02, Master Mathias Shaw's name low over his head, Health bar's y -12.5.)
+				local barOfNameOnly = part.key == "health" and ShowsOnlyName(plate, unitFrame)
+				if barOfNameOnly or (nameOnly and p and p.inbar) then
 					PutBack(frame, t)
 				elseif inBar and Seed(frame, part.path, unitFrame, t) then
 					local key = "inbar," .. Num(p.x, 0) .. "," .. Num(p.y, 0)

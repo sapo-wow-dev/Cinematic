@@ -3733,7 +3733,7 @@ ns.TestKit.Define({
 		-- should only apply to our nameplates". Its own small step (the user: "why do you need to run the full 3+
 		-- minute test everytime"): Name in bar written, no page, no clicks; every such real plate around you
 		-- measured, then a hostile one's name checked in its bar; your layout put back.
-		{ key = "nameonly", title = "Name in bar: plates shown as their name alone keep it over the bar", handsOff = true,
+		{ key = "nameonly", title = "Name in bar and Health bar y: plates shown as their name alone keep the name where the game puts it", handsOff = true,
 			run = function(r)
 			if not (ns.PlateLayoutShowsOnlyName and ns.PlateLayoutChanged) then return r:Skip(NoStyle()) end
 			if ns.isRetail then return r:Skip("Layout is Forever only") end
@@ -3753,6 +3753,10 @@ ns.TestKit.Define({
 			layout.all.parts = type(layout.all.parts) == "table" and layout.all.parts or {}
 			layout.all.parts.name = type(layout.all.parts.name) == "table" and layout.all.parts.name or {}
 			layout.all.parts.name.inbar = true
+			-- (The health bar moved down too, which took name-only plates' names down with it: the user 2026-12-02,
+			-- Master Mathias Shaw's name low, Health bar's y -12.5. Left at the game's place on those plates.)
+			layout.all.parts.health = type(layout.all.parts.health) == "table" and layout.all.parts.health or {}
+			layout.all.parts.health.y = -12.5
 			-- (Through the kit's undo: your own layout back even if the step stops part way.)
 			r:Set("plateLayoutData", layout)
 			ns.PlateLayoutChanged()
@@ -3798,11 +3802,17 @@ ns.TestKit.Define({
 					local on, said = InBar(uf.name)
 					r:Log(("  name alone: %s, its name's anchors %s"):format(text, tostring(said)))
 					r:Verdict(on == false, text .. ": shown as its name alone, its name not hung in the bar")
+					local moved, saidBar = InBar(uf.HealthBarsContainer)
+					r:Log(("  name alone: %s, its health bar's anchors %s"):format(text, tostring(saidBar)))
+					r:Verdict(moved == false, text .. ": shown as its name alone, its health bar (and the name on it) not moved down")
 				elseif barred == 0 then
 					barred = 1
 					local on, said = InBar(uf.name)
 					r:Log(("  with its bar: %s, its name's anchors %s"):format(text, tostring(said)))
 					r:Verdict(on == true, text .. ": with its bar, its name hung in the bar")
+					local moved, saidBar = InBar(uf.HealthBarsContainer)
+					r:Log(("  with its bar: %s, its health bar's anchors %s"):format(text, tostring(saidBar)))
+					r:Verdict(moved == true, text .. ": with its bar, its health bar moved down by Layout")
 				end
 			end
 			r:Log(("  plates: %d; shown as their name alone: %d; with their bar checked: %d"):format(all, only, barred))

@@ -608,6 +608,18 @@ Check("name in bar again once the plate shows its bar", Near(B(ufA.name), inBarB
 ns.PlateLayoutNameOnly(plateA, nil)
 Set({ parts = {} })
 Check("name back where the game had it", Near(B(ufA.name), game.name[3]))
+-- The health bar moved down takes the name hung on it: not on a name-only plate (the user 2026-12-02,
+-- Master Mathias Shaw's name low with Health bar's y -12.5).
+Set({ parts = { health = { y = -12.5 } } })
+Check("health bar down: the name with it on a plate with its bar", Near(B(ufA.name), game.name[3] - 12.5), B(ufA.name))
+ns.PlateLayoutNameOnly(plateA, true)
+Check("health bar down, name-only plate: the name at the game's place", Near(B(ufA.name), game.name[3]),
+	tostring(B(ufA.name)) .. " vs " .. tostring(game.name[3]))
+Check("health bar down, name-only plate: the bar not held by Layout", ns.PlateLayoutHeldAnchors(ufA.HealthBarsContainer) == nil)
+ns.PlateLayoutNameOnly(plateA, false)
+Check("health bar down again once the plate shows its bar", Near(B(ufA.name), game.name[3] - 12.5), B(ufA.name))
+ns.PlateLayoutNameOnly(plateA, nil)
+Set({ parts = {} })
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end
