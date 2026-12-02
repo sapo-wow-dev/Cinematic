@@ -165,6 +165,10 @@ function ns.CreatePlateLayoutPage(kit)
 	holder:SetAllPoints(preview)
 	holder.zoomSkip, holder.noAutoFit = true, true
 	holder.plainStage = true -- (the mock's plain black stage, no Scene)
+	-- (Its own Unit and Plate's middle marks and Guides button, below: the Nameplate tabs' shared guides
+	-- (PlateRowLook.lua's ns.PlacePlateGuides) add only the width under the plate here, on or off with
+	-- the rest, the user 2026-12-02: "lets standardize the guide".)
+	holder.ownGuides = true
 	if holder.sceneButton then holder.sceneButton:Hide() end
 	-- (Its bottom row, the user 2026-11-25: "not in the bottom left nice and neat",
 	-- Scene "randomly offset". The Unit list only with All plates: a single kind's
@@ -676,12 +680,18 @@ function ns.CreatePlateLayoutPage(kit)
 		return true
 	end
 	local guideBox, allBox
+	-- (On or off for every Nameplate tab at once: the shared guides' switch, PlateRowLook.lua. They redraw
+	-- this page's own marks by holder.onGuides.)
 	guideBox = Flat(overlay, L["Guides"], 64, function()
-		guides = not guides
+		if ns.PlateGuidesSet then ns.PlateGuidesSet(not ns.plateGuidesOn) else guides = not guides RedrawOverlay() end
+	end)
+	holder.onGuides = function()
+		guides = ns.plateGuidesOn ~= false
 		guideBox:SetOn(guides)
 		RedrawOverlay()
-	end)
-	guideBox:SetOn(true)
+	end
+	guides = ns.plateGuidesOn ~= false
+	guideBox:SetOn(guides)
 	kit.Tooltip(guideBox, L["Lines behind the plate. White: where the game anchors the plate on its unit, across " ..
 		"and down. Blue (with Balanced or Custom): the middle of what's showing. The line at the top says how far " ..
 		"off it is."])

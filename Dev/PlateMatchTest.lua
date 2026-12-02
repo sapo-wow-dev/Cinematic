@@ -1273,6 +1273,10 @@ ns.TestKit.Define({
 				return found
 			end
 			r:Set("styleGeneral", true)
+			-- (The level box shown for this step: hidden, crowd control goes beside the bar in its place with the
+			-- layout off too (ns.PlateLayoutLevelHidden, by design), and run q4853's "switch off: nothing moved"
+			-- counted those three. Your Level box setting set aside, put back after.)
+			r:Set("styleOver_platePartLevel", "show")
 			r:Set("handlePlateStyle", true)
 			r:Set("plateLayout", true)
 			r:Set("plateLayoutData", {})
@@ -1488,8 +1492,15 @@ ns.TestKit.Define({
 				-- The width guide (the user 2026-12-02: "lets add a guide that shows width"): shown, the bar you see
 				-- wide end to end, under the plate's lowest part, its words inside the stage over the Preview
 				-- list, the same number as Size's Medium.
-				local g = page.holder and page.holder.widthGuide
+				-- (The Nameplate tabs' shared guides since 2026-12-02, "lets standardize the guide": PlateRowLook.lua.)
+				local g = page.holder and page.holder.guides
 				local seen = container.healthBar or container
+				-- Its button over the Preview list, and the Unit's middle lines (Layout's own on Layout).
+				if g then
+					r:Verdict(g.button ~= nil and g.button:IsVisible() and (g.button.text and g.button.text:GetText() or "") == ns.L["Guides"],
+						"the Quick tab's preview has the Guides button")
+					r:Verdict(g.down:IsVisible() and g.across:IsVisible() and g.name:IsVisible(), "the Unit's middle lines shown, named")
+				end
 				local function Box4(region)
 					local ok, l, rt, b, t = pcall(function()
 						local e = region:GetEffectiveScale()
@@ -2209,6 +2220,57 @@ ns.TestKit.Define({
 				Placed(cast.Text:GetAlpha() > 0 and cast.Icon:GetAlpha() > 0, "the spell name and icon back")
 			end
 			r:Shot("Quick tab, every switch off again", { behind = panel })
+			-- Every Nameplate tab's preview with the same guides (the user 2026-12-02: "lets standardize the guide
+			-- ... they all should have the button and it should show the lines / width"): Default, Quick, Layout
+			-- and Cast Bars opened in turn, each its Guides button (Layout's own), the Unit's middle lines (Layout's
+			-- own) and the width under the plate; then off on one, off on all; on again. (Smart's previews are in
+			-- its rows' drawers, opened one at a time: not here.)
+			local TABS = { "Nameplate Style", "Nameplate Quick", "Nameplate Layout", "Cast Bar Style" }
+			local function Shown(holder)
+				local ok, v = pcall(holder.IsVisible, holder)
+				return ok and v
+			end
+			local function OnPage()
+				for _, holder in ipairs(ns.PlateGuideHolders and ns.PlateGuideHolders() or {}) do
+					if Shown(holder) and holder.guides then return holder end
+				end
+			end
+			local seenHolders = {}
+			for _, name in ipairs(TABS) do
+				if name ~= "Nameplate Layout" or not ns.isRetail then
+					pcall(ns.OpenOptions, name)
+					r:Sleep(1.5)
+					local holder = OnPage()
+					local g = holder and holder.guides
+					local button = g and (g.button or (holder.ownGuides and ns.plateLayoutPage and ns.plateLayoutPage.controls
+						and ns.plateLayoutPage.controls[2] and ns.plateLayoutPage.controls[2][1]))
+					local unit = g and (holder.ownGuides or (g.down:IsVisible() and g.name:IsVisible()))
+					local width = g and g.line:IsVisible() and g.text:IsVisible()
+					r:Log(("  %s: a preview with guides %s, its button %s, the Unit's middle %s, the width %q"):format(name, tostring(holder ~= nil),
+						tostring(button and button:IsVisible()), tostring(unit), tostring(g and g.text:GetText())))
+					if not ns.noRealLayout then
+						r:Verdict(holder ~= nil and button ~= nil and button:IsVisible() and unit and width,
+							name .. ": the Guides button, the Unit's middle lines and the width")
+					end
+					if holder then seenHolders[#seenHolders + 1] = holder end
+					r:Shot(name .. ": its preview's guides", { behind = _G.SettingsPanel })
+				end
+			end
+			-- Off on one tab: off on every one; on again.
+			if ns.PlateGuidesSet and #seenHolders > 0 then
+				ns.PlateGuidesSet(false)
+				r:Sleep(0.3)
+				local stillOn = 0
+				for _, holder in ipairs(seenHolders) do
+					local g = holder.guides
+					if g and (g.line:IsShown() or g.down:IsShown()) then stillOn = stillOn + 1 end
+				end
+				r:Verdict(stillOn == 0, "Guides off: off on every tab's preview (" .. stillOn .. " still on)")
+				ns.PlateGuidesSet(true)
+				r:Sleep(0.3)
+			end
+			pcall(ns.OpenOptions, "Nameplate Quick")
+			r:Sleep(1)
 		end },
 		-- Name alignment as the user does it (2026-12-01, twice: "name alignment not working", Left picked,
 		-- the name centered; step 9 picked it on its own settings and saw it move). Your settings as they

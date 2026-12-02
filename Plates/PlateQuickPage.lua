@@ -185,25 +185,12 @@ function MEASURE.healthDown()
 	if scale <= 0 then return nil end
 	return -math.floor(iconH / scale / copy:GetEffectiveScale() + 0.5)
 end
--- The game's health bar width on the preview's copy (its own units: what Width multiplies),
--- where the client lets Width change. nil: not drawn yet.
--- The bar you see (healthBar: Classic draws it inside a wider frame) in the plate's own units, and
--- how much narrower it is than its frame, which Width sizes. nil: not drawn yet.
-local function SeenWidth()
-	local copy = Copy()
-	local frame = copy and copy.HealthBarsContainer
-	local seen = frame and (frame.healthBar or frame)
-	local ok, fw = pcall(function() return frame:GetWidth() end)
-	if not (ok and type(fw) == "number" and fw > 0) then return nil end
-	-- (The frame's own where the bar's can't be read.)
-	local okS, sw = pcall(function() return seen:GetWidth() end)
-	if not (okS and type(sw) == "number" and sw > 0) then sw = fw end
-	return sw, fw - sw, fw
-end
--- The frame's width and that difference, where the client lets Width change (ns.plateSizes).
+-- The bar frame's width (what Width sizes) and how much narrower the bar you see is, where the client
+-- lets Width change (ns.plateSizes): the Nameplate tabs' width guide measures the same
+-- (PlateRowLook.lua's ns.PlateSeenWidth). nil: not drawn yet.
 local function BarWidth()
-	if not (ns.plateSizes or {}).width then return nil end
-	local _, inset, frame = SeenWidth()
+	if not ((ns.plateSizes or {}).width and ns.PlateSeenWidth) then return nil end
+	local _, inset, frame = ns.PlateSeenWidth(Copy())
 	return frame, inset
 end
 -- A list's lines hanging a Layout part on another, a side of it, 2 apart.
@@ -768,63 +755,14 @@ function ns.CreatePlateQuickPage(kit)
 	if ns.PlatePreviewStates and not ns.PlatePreviewStates(holder).casting and ns.TogglePlatePreviewState then
 		ns.TogglePlatePreviewState("casting", holder)
 	end
-	-- The width guide (the user 2026-12-02, "the previewer nameplate width looks really small", then "lets
-	-- add a guide that shows width"): the preview fits the plate to its stage, smaller than a real one, so
-	-- under the plate, never across it (as Layout's guides), a line the bar you see wide, a tick at each
-	-- end, and its width in the plate's own units under it, the number the Size list gives. White as
-	-- Layout's Unit guide, the page's own text size.
-	local guide = CreateFrame("Frame", nil, holder)
-	guide:SetAllPoints(holder)
-	guide:SetFrameLevel(holder:GetFrameLevel() + 30)
-	local guideLine, guideLeft, guideRight = guide:CreateTexture(nil, "OVERLAY"), guide:CreateTexture(nil, "OVERLAY"),
-		guide:CreateTexture(nil, "OVERLAY")
-	for _, t in ipairs({ guideLine, guideLeft, guideRight }) do t:SetColorTexture(1, 1, 1, 0.45) end
-	local guideText = guide:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	guideText:SetTextColor(1, 1, 1)
-	guideText.searchSkip = true
-	holder.widthGuide = { frame = guide, line = guideLine, text = guideText } -- (the tests read it)
-	local function PlaceGuide()
-		local copy = holder.gamePlate and holder.gamePlate.gameCopy
-		local frame = copy and copy.HealthBarsContainer
-		local seen = frame and (frame.healthBar or frame)
-		local width = SeenWidth()
-		local ok, lo, hi, low = pcall(function()
-			local e = seen:GetEffectiveScale()
-			local left, right = seen:GetLeft() * e, seen:GetRight() * e
-			-- (Under the lowest of the plate, its cast bars and the spell icon: never across a part.)
-			local bottom
-			for _, region in ipairs({ copy, copy.CastBarsContainer, copy.CastBarsContainer and copy.CastBarsContainer.castBar
-				and copy.CastBarsContainer.castBar.Icon }) do
-				local okB, b = pcall(function() return region:GetBottom() * region:GetEffectiveScale() end)
-				if okB and type(b) == "number" then bottom = math.min(bottom or b, b) end
-			end
-			return left, right, bottom
-		end)
-		local shown = ok and type(lo) == "number" and type(hi) == "number" and type(low) == "number" and width ~= nil
-		for _, piece in ipairs({ guideLine, guideLeft, guideRight, guideText }) do piece:SetShown(shown) end
-		if not shown then return end
-		local ge = guide:GetEffectiveScale()
-		local x, wide, y = lo / ge - guide:GetLeft(), (hi - lo) / ge, low / ge - guide:GetBottom() - 4
-		guideLine:ClearAllPoints()
-		guideLine:SetPoint("TOPLEFT", guide, "BOTTOMLEFT", x, y)
-		guideLine:SetSize(math.max(1, wide), 1)
-		guideLeft:ClearAllPoints()
-		guideLeft:SetPoint("TOPLEFT", guide, "BOTTOMLEFT", x, y + 2)
-		guideLeft:SetSize(1, 5)
-		guideRight:ClearAllPoints()
-		guideRight:SetPoint("TOPRIGHT", guide, "BOTTOMLEFT", x + wide, y + 2)
-		guideRight:SetSize(1, 5)
-		guideText:ClearAllPoints()
-		guideText:SetPoint("TOP", guideLine, "BOTTOM", 0, -2)
-		guideText:SetText(("%d px"):format(math.floor(width + 0.5)))
-	end
+	-- (Its guides, the width under the plate too: the Nameplate tabs' own, PlateRowLook.lua's
+	-- ns.PlacePlateGuides, drawn by ns.PlatePreviewFit. The user 2026-12-02: "lets standardize the guide".)
 	Redraw = function()
 		if not holder:IsVisible() then return end
 		holder.fitToHeight = true
 		-- (Its Refresh dresses the cast bar (PlateCopy.lua), then the layout goes on, as Layout's
 		-- preview: no StylePlateCast after it, which laid the cast bar out over the layout.)
 		ns.PlatePreviewFit(holder, preview:GetWidth() or WIDTH, preview:GetHeight() or 230, holder.plateLift or 38)
-		PlaceGuide()
 	end
 	holder.onStates = Redraw
 

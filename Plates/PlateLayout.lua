@@ -1090,17 +1090,28 @@ end)
 -- copies, the page's preview and the balance measure, left out).
 function ns.PlateLayoutReport()
 	local watched, moved = 0, 0
-	for _, t in pairs(track) do
+	-- (Which, by part and how: run q0e69's layoutlive left 3 moved with the switch off, none named.)
+	local which = {}
+	for frame, t in pairs(track) do
 		if t.plate and not t.plate.gameCopy and t.anchors then
 			watched = watched + 1
-			if t.applied or (t.appliedScale or 1) ~= 1 then moved = moved + 1 end
+			if t.applied or (t.appliedScale or 1) ~= 1 then
+				moved = moved + 1
+				local name = "?"
+				local unitFrame = t.plate.UnitFrame
+				for _, part in ipairs(PARTS) do
+					if unitFrame and Field(unitFrame, part.path) == frame then name = part.key end
+				end
+				which[#which + 1] = name .. "=" .. tostring(t.applied)
+			end
 		end
 	end
 	local book = recipe
 	local seeded = 0
 	for _ in pairs(book or {}) do seeded = seeded + 1 end
-	return ("layout %s, %d parts watched, %d moved, recipe %s (%d parts), version %d"):format(
-		Active() and "on" or "off", watched, moved, book and "read" or "not read", seeded, version)
+	return ("layout %s, %d parts watched, %d moved, recipe %s (%d parts), version %d%s"):format(
+		Active() and "on" or "off", watched, moved, book and "read" or "not read", seeded, version,
+		#which > 0 and (" (" .. table.concat(which, "; ") .. ")") or "")
 end
 -- (For Tools/offline/platelayout.lua.)
 ns.plateLayoutInner = { track = track, Anchor = Anchor, Place = Place, PutBack = PutBack, Seed = Seed,

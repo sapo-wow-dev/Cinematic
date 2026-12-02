@@ -1116,6 +1116,147 @@ local function Span(holder, frame)
 end
 ns.PlatePreviewSpan = Span -- (the tests read it)
 ns.PLATE_STAGE_H = 230 -- (every Nameplate tab's stage, Layout's too: one height)
+-- The bar you see on a preview's copy (healthBar: Classic draws it inside a wider frame) in the plate's
+-- own units, how much narrower it is than its frame (which Width sizes), and the frame's. nil: not drawn.
+function ns.PlateSeenWidth(copy)
+	local frame = copy and copy.HealthBarsContainer
+	local seen = frame and (frame.healthBar or frame)
+	local ok, fw = pcall(function() return frame:GetWidth() end)
+	if not (ok and type(fw) == "number" and fw > 0) then return nil end
+	-- (The frame's own where the bar's can't be read.)
+	local okS, sw = pcall(function() return seen:GetWidth() end)
+	if not (okS and type(sw) == "number" and sw > 0) then sw = fw end
+	return sw, fw - sw, fw
+end
+
+-- The Nameplate tabs' guides, one set on every tab's preview (the user 2026-12-02: "lets standardize the
+-- guide ... they all should have the button and it should show the lines / width"): a Guides button over
+-- the Preview list; white lines behind the plate, across and down through where the game anchors it on its
+-- unit, named Unit's middle (Layout's own, PlateLayoutPage.lua: holder.ownGuides there, its button driving
+-- these); under the plate, never across it, a line the bar you see wide with its width in the plate's own
+-- units, the Size list's number. On or off for every tab at once.
+ns.plateGuidesOn = true
+local guideHolders = setmetatable({}, { __mode = "k" })
+local PlaceGuides
+function ns.PlateGuidesSet(on)
+	ns.plateGuidesOn = on and true or false
+	for holder in pairs(guideHolders) do
+		PlaceGuides(holder)
+		if holder.onGuides then holder.onGuides() end
+	end
+end
+local function MakeGuides(holder)
+	local g = {}
+	g.behind = CreateFrame("Frame", nil, holder)
+	g.behind:SetAllPoints(holder)
+	g.behind:SetFrameLevel(holder:GetFrameLevel() + 1)
+	g.over = CreateFrame("Frame", nil, holder)
+	g.over:SetAllPoints(holder)
+	g.over:SetFrameLevel(holder:GetFrameLevel() + 30)
+	g.down, g.across = g.behind:CreateTexture(nil, "ARTWORK"), g.behind:CreateTexture(nil, "ARTWORK")
+	g.line, g.left, g.right = g.over:CreateTexture(nil, "OVERLAY"), g.over:CreateTexture(nil, "OVERLAY"), g.over:CreateTexture(nil, "OVERLAY")
+	for _, t in ipairs({ g.down, g.across, g.line, g.left, g.right }) do t:SetColorTexture(1, 1, 1, 0.45) end
+	-- (The page's own text size, as Layout's: "the unit line is so small no one would know what it is".)
+	g.name = g.over:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	g.name:SetText(ns.L["Unit's middle"])
+	g.name.searchSkip = true
+	g.text = g.over:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	g.text.searchSkip = true
+	if not holder.ownGuides and ns.Studio and ns.Studio.C then
+		g.button = ns.Studio.C.Button(g.over, ns.L["Guides"])
+		g.button:SetScript("OnClick", function() ns.PlateGuidesSet(not ns.plateGuidesOn) end)
+		if ns.Studio.C.Tip then
+			ns.Studio.C.Tip(g.button, ns.L["Lines behind the plate where the game anchors it on its unit, and the width of its health bar under it."])
+		end
+	end
+	holder.guides = g
+	guideHolders[holder] = true
+	return g
+end
+PlaceGuides = function(holder)
+	local g = holder.guides or MakeGuides(holder)
+	local game = holder.gamePlate
+	local copy = game and game.gameCopy
+	-- (The plate over the lines behind it: they show only round it.)
+	if game then game:SetFrameLevel(math.max(game:GetFrameLevel(), g.behind:GetFrameLevel() + 2)) end
+	local lift = holder.plateLift or 38
+	if g.button then
+		g.button:ClearAllPoints()
+		if holder.unitDropdown then
+			g.button:SetPoint("BOTTOMLEFT", holder.unitDropdown, "TOPLEFT", 0, 4)
+		else
+			g.button:SetPoint("BOTTOMLEFT", g.over, "BOTTOMLEFT", 6, lift + 3)
+		end
+		g.button:Paint(ns.plateGuidesOn and "on" or nil)
+		g.button:SetShown(copy ~= nil)
+	end
+	local pieces = { g.down, g.across, g.name, g.line, g.left, g.right, g.text }
+	local function Off() for _, piece in ipairs(pieces) do piece:Hide() end end
+	if not (ns.plateGuidesOn and copy and game:IsShown()) then return Off() end
+	-- A frame's rect in the guides' units.
+	local oe, ol, ob = g.over:GetEffectiveScale(), g.over:GetLeft(), g.over:GetBottom()
+	if not (ol and ob) then return Off() end
+	local function Rect(frame)
+		local ok, l, r, b, t, e = pcall(function()
+			return frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop(), frame:GetEffectiveScale()
+		end)
+		if not (ok and type(l) == "number" and type(r) == "number" and type(b) == "number" and type(t) == "number") then return nil end
+		return l * e / oe - ol, r * e / oe - ol, b * e / oe - ob, t * e / oe - ob
+	end
+	-- Unit's middle: where the game hangs the plate on its unit, its frame's middle (Layout's own there).
+	local cl, cr, cb, ct = Rect(copy)
+	local unitOn = not holder.ownGuides and cl ~= nil
+	for _, piece in ipairs({ g.down, g.across, g.name }) do piece:SetShown(unitOn) end
+	if unitOn then
+		local x, y = math.floor((cl + cr) / 2 + 0.5), math.floor((cb + ct) / 2 + 0.5)
+		g.name:ClearAllPoints()
+		g.name:SetPoint("TOP", g.over, "TOPLEFT", x, -6)
+		g.down:ClearAllPoints()
+		g.down:SetPoint("TOPLEFT", g.over, "TOPLEFT", x, -22)
+		g.down:SetPoint("BOTTOMLEFT", g.over, "BOTTOMLEFT", x, lift + 2)
+		g.down:SetWidth(1)
+		g.across:ClearAllPoints()
+		g.across:SetPoint("BOTTOMLEFT", g.over, "BOTTOMLEFT", 6, y)
+		g.across:SetPoint("BOTTOMRIGHT", g.over, "BOTTOMRIGHT", -6, y)
+		g.across:SetHeight(1)
+	end
+	-- The width: under the lowest of the plate, its cast bars and the spell icon, the bar you see wide.
+	local frame = copy.HealthBarsContainer
+	local seen = frame and (frame.healthBar or frame)
+	local width = ns.PlateSeenWidth(copy)
+	local sl, sr
+	if seen then sl, sr = Rect(seen) end -- (not "seen and Rect": its first value only)
+	local low
+	local castBars = copy.CastBarsContainer
+	for _, region in ipairs({ copy, castBars, castBars and castBars.castBar and castBars.castBar.Icon }) do
+		local _, _, b = Rect(region)
+		if b then low = math.min(low or b, b) end
+	end
+	local widthOn = width ~= nil and sl ~= nil and sr ~= nil and low ~= nil
+	for _, piece in ipairs({ g.line, g.left, g.right, g.text }) do piece:SetShown(widthOn) end
+	if not widthOn then return end
+	local y = low - 4
+	g.line:ClearAllPoints()
+	g.line:SetPoint("TOPLEFT", g.over, "BOTTOMLEFT", sl, y)
+	g.line:SetSize(math.max(1, sr - sl), 1)
+	g.left:ClearAllPoints()
+	g.left:SetPoint("TOPLEFT", g.over, "BOTTOMLEFT", sl, y + 2)
+	g.left:SetSize(1, 5)
+	g.right:ClearAllPoints()
+	g.right:SetPoint("TOPRIGHT", g.over, "BOTTOMLEFT", sr, y + 2)
+	g.right:SetSize(1, 5)
+	g.text:ClearAllPoints()
+	g.text:SetPoint("TOP", g.line, "BOTTOM", 0, -2)
+	g.text:SetText(("%d px"):format(math.floor(width + 0.5)))
+end
+ns.PlacePlateGuides = function(holder) PlaceGuides(holder) end
+-- (The previews with guides, for the tests.)
+function ns.PlateGuideHolders()
+	local out = {}
+	for holder in pairs(guideHolders) do out[#out + 1] = holder end
+	return out
+end
+
 function ns.PlatePreviewFit(holder, width, height, lift)
 	local game = holder.gamePlate
 	local copy = game and game.gameCopy
@@ -1130,7 +1271,11 @@ function ns.PlatePreviewFit(holder, width, height, lift)
 	local scale = math.max(0.6, math.min(1.6, (room - 8) / 89.1, (width - 12) / wide))
 	holder.gameShift, holder.gameScale, holder.gameLift = nil, scale, lift
 	holder:Refresh()
-	if not copy then return end
+	-- (The Nameplate tabs' guides, laid out after the plate: ns.PlacePlateGuides, above.)
+	if not copy then
+		if holder.oneList then PlaceGuides(holder) end
+		return
+	end
 	-- The layout, when the Layout page is on (Forever): the sample unit's kind's.
 	local layout = false
 	if holder.layoutOverride ~= nil then
@@ -1216,6 +1361,7 @@ function ns.PlatePreviewFit(holder, width, height, lift)
 	holder.gameLift = lift + (room - (high - low) * scale) / 2 - low * scale
 	holder:Refresh()
 	if ns.PlateLayoutApply then ns.PlateLayoutApply(game, layout) end
+	if holder.oneList then PlaceGuides(holder) end
 end
 
 -- What a row's usual gives for one Look setting (the Look panel's Inherit

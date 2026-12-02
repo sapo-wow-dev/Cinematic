@@ -176,7 +176,8 @@ local combat, style = 0, 0
 for _, page in ipairs(opened) do
 	if page == "Combat Text Style" then combat = combat + 1 elseif page == "Nameplate Style" then style = style + 1 end
 end
-Check("Combat Text Style and Nameplate Style opened, each with its switch on and off", combat == 2 and style == 2,
+-- (Nameplate Style 3: and once more by the Quick step's look at every Nameplate tab's guides, 2026-12-02.)
+Check("Combat Text Style and Nameplate Style opened, each with its switch on and off", combat == 2 and style == 3,
 	combat .. ", " .. style)
 Check("Nameplate Style: one big game plate, its lists, every unit and state on it",
 	Has(log, "verdict PASS stylepage: one game plate, as big as the stage allows") ~= nil -- (was "drawn bigger": 2026-11-25)
@@ -195,8 +196,9 @@ Check("the page: on, the preview and its picks tried; off, the off card", Count(
 	and Count(log, "verdict PASS page: page switch off: the off card shows") == 1
 	and Count(log, "verdict SKIP page: no real layout to measure") == 1)
 Check("a shot per sample, per state, the open dropdown, per page state, the compare and the layout",
-	-- (+1: the Quick tab's preview as it opens, its widths probed, 2026-12-02.)
-	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 26, shots)
+	-- (+1: the Quick tab's preview as it opens, its widths probed, 2026-12-02; +4: each Nameplate tab's
+	-- guides, 2026-12-02.)
+	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 30, shots)
 	-- (+16: the Quick tab's four sub-tabs, its switches on the preview (no name; name in the bar; the
 	-- icon in the bar; spell name hidden; the shield off and on; no cast bar; the marker on top; crowd
 	-- control on the left; Size Larger), your target's plate, and all off, 2026-12-01.)
