@@ -91,6 +91,59 @@ local function Calls(summary)
 	return calls
 end
 
+-- Cinematic's garbage by row, right after the recorded minute, doing the same
+-- (GARBAGE_SECONDS): the collection paused, the stream stopped (its hooks run
+-- inside Cinematic's calls on the game's frames, its caller check a new string
+-- each: in its rows' garbage while streaming). Logged as /cine debug perf's
+-- "garbage by row" (Tools/sim/garbage.lua reads either), and kept in the
+-- minute's header (gameKb: name -> { KB a second, calls a frame, parent }), so
+-- the bench sets its rows against the same place and moment offline. The
+-- standing-still perf runs were minutes and places apart from the recording;
+-- this is the fight's own (2026-12-02).
+local GARBAGE_SECONDS = 20
+local function GarbageByRow(r, key, header, ask)
+	local seconds = ns.simCalibrateGarbageSeconds or GARBAGE_SECONDS
+	r:Prompt(ask, ("Garbage by row: %d seconds"):format(seconds), seconds, nil, key ~= "quest")
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local before = ns.lastProfile
+	local log, print = ns.Log, ns.Print
+	ns.StartProfile(seconds + 15, true, false)
+	local stop = GetTime() + seconds
+	while GetTime() < stop do
+		r:Sleep(1)
+	end
+	-- (Quiet: the profiler's own summary not printed or logged.)
+	ns.Log = function(category, ...) if category ~= "cpu" then return log(category, ...) end end
+	ns.Print = function() end
+	pcall(ns.StopProfile)
+	ns.Log, ns.Print = log, print
+	collectgarbage("restart")
+	local summary = ns.lastProfile or {}
+	ns.lastProfile = before
+	local rows, kept = {}, {}
+	for _, row in ipairs(summary.sections or {}) do
+		rows[#rows + 1] = { name = row.name, kb = row.kb or 0, calls = row.calls or 0 }
+		for _, child in ipairs(row.children or {}) do
+			rows[#rows + 1] = { name = child.name, kb = child.kb or 0, calls = child.calls or 0, parent = row.name }
+		end
+	end
+	table.sort(rows, function(a, b) return a.kb > b.kb end)
+	r:Log(("%s, garbage by row (collection paused, %d s at %.0f fps): %.1f KB a second in the rows"):format(key, seconds,
+		summary.fps or 0, summary.kb or 0))
+	for i = 1, math.min(30, #rows) do
+		local row = rows[i]
+		local perCall = row.calls > 0 and (summary.fps or 0) > 0 and row.kb / (row.calls * summary.fps) or 0
+		r:Log(("  %s%s: %.2f KB a second, %.2f calls a frame, %.3f KB a call%s"):format(row.parent and "> " or "", row.name,
+			row.kb, row.calls, perCall, row.parent and (" (under " .. row.parent .. ")") or ""))
+		kept[row.name] = { ("%.3f"):format(row.kb), ("%.3f"):format(row.calls), row.parent }
+	end
+	header.gameKb = kept
+	header.gameKbFps = ("%.1f"):format(summary.fps or 0)
+	header.gameKbInFight = tostring(InCombatLockdown() and true or false)
+	r:Verdict(#rows > 0, ("%s: garbage by row logged (%d rows, %.1f KB a second)"):format(key, #rows, summary.kb or 0))
+end
+
 -- One minute: the stream and the profiler together.
 local function Calibrate(r, key, ask)
 	if ns.IsProfiling and ns.IsProfiling() then
@@ -228,6 +281,7 @@ local function Calibrate(r, key, ask)
 	local cineUp = (tonumber(header.cineShare) or 0) > 0
 	r:Verdict(own > 0 or not cineUp, ("%s: Cinematic's own calls told apart (%d; the game's written: %d)%s")
 		:format(key, own, stream.calls, cineUp and "" or ", CineMode never up"))
+	GarbageByRow(r, key, header, ask)
 end
 
 -- Two tests, one place each (the user, 2026-12-01: going to a city and then

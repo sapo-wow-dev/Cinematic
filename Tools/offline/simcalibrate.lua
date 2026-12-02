@@ -232,6 +232,7 @@ end
 math.randomseed(3)
 local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
 ns.simCalibrateSeconds = 5 -- (short minutes: the logic is the same, the run stays under a minute)
+ns.simCalibrateGarbageSeconds = 3 -- (the garbage by row window after each minute, short too)
 -- (Two tests, one place each: the fight minute, then the city's.)
 local function RunMinute(command, fighting)
 	ns.HandleSlash(command)
@@ -304,6 +305,12 @@ for _, key in ipairs({ "city", "quest" }) do
 	Check(key .. ": the profiler's counts in the header", n > 3 and tonumber(rec.header.fps) ~= nil, n)
 	Check(key .. ": its own settings writes left out", rec and Has(rec.lines, "\te\tCVAR_UPDATE\t") == nil)
 	Check(key .. ": a log line", Has(log, "simcal " .. key .. "|") ~= nil, Has(log, "simcal " .. key .. "|"))
+	-- (Its garbage by row right after it, the stream stopped: logged and kept in the header.)
+	local kept = 0
+	for _ in pairs(rec and rec.header.gameKb or {}) do kept = kept + 1 end
+	Check(key .. ": its garbage by row logged and kept in the header", Has(log, "^[%d:]+%s+" .. key
+		.. ", garbage by row %(collection paused") ~= nil and kept > 0 and tonumber(rec.header.gameKbFps) ~= nil,
+		kept .. " rows")
 end
 Check("the fight minute has the secret health", cal.quest and Has(cal.quest.lines, "\ts\ttarget\thp\t%?$") ~= nil)
 local qmap = cal.quest and cal.quest.frameMap or {}
@@ -387,6 +394,17 @@ Check("converted: calibrate-city and calibrate-quest", said:find("calibrate-city
 local scenario = io.open(outDir .. "/calibrate-city-forever.lua", "r") and dofile(outDir .. "/calibrate-city-forever.lua")
 Check("the scenario carries the game's counts", scenario and type(scenario.header.gameCalls) == "table"
 	and scenario.header.calibration == "game")
+Check("the scenario carries the minute's garbage by row", scenario and type(scenario.header.gameKb) == "table"
+	and next(scenario.header.gameKb) ~= nil)
+-- (garbage.lua with no log: the minute's own rows, set beside the bench's.)
+do
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/garbage.lua "%s" --saved none 2>&1'):format(outDir
+		.. "/calibrate-city-forever.lua"))
+	local out = pipe:read("*a")
+	pipe:close()
+	Check("garbage.lua sets the bench's rows against the minute's own", out:find("the minute's own garbage by row", 1, true)
+		~= nil and out:find("rows within 2x a call", 1, true) ~= nil, out:sub(1, 300))
+end
 os.remove(sv)
 -- (calibrate.lua reads Tools/sim/scenarios: pointed at the temp folder by copying the one file in.)
 local copy = "Tools/sim/scenarios/calibrate-offline-forever.lua"
