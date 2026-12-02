@@ -53,11 +53,14 @@ function ns.RangeVisionHere()
 	end
 	return hereNow
 end
--- (0.19 up: the highest spot clear of the personal resource bars and the
--- swing timer under them, measured by /cine debug rangehint, run q85c2
--- 2026-11-25. 0.3 sat on the bars, the spell's name hidden (qeb71); 0.25 on
--- the swing timer, faded till you attack (qc733).)
-DEFAULTS.rangeHintX, DEFAULTS.rangeHintY = 0.5, 0.19
+-- (Its first spot is where you stand, in and out of Shoulder Cam (the user,
+-- 2026-12-02: "the default location for under you effects should be right
+-- where the player is"); over your shoulder, Frames follow you slides it
+-- across with you. 0.33 up: just over the personal resource bars, which sit
+-- just under your feet at a normal zoom (Profiles/Layouts.lua's 330; at 0.3
+-- the mark sat on them, run qeb71). Before: 0.19, under the bars and the swing
+-- timer (run q85c2), low under you even lifted +100 over the shoulder.)
+DEFAULTS.rangeHintX, DEFAULTS.rangeHintY = 0.5, 0.33
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE",
 	"WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER" }
 for _, class in ipairs(CLASSES) do

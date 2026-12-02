@@ -6301,6 +6301,31 @@ STEPS[#STEPS + 1] = function()
 	ns.db.minimapRevealRowV1 = true
 end
 
+-- Range Vision's Under you spot (rangeHintX/Y) starts where you stand since
+-- 2026-12-02 (0.5, 0.33; Visions/RangeHint.lua). A spot saved at the old
+-- first one (0.5, 0.19: Edit Mode's right-click saved it) moves there too: in
+-- the settings and the saved profile copies. A spot of your own stays. Once.
+-- (db: the saved settings; Tools/offline/rangehint.lua hands in pretend ones.)
+function ns.RangeHintSpotToYou(db)
+	local function Move(store)
+		if type(store) == "table" and store.rangeHintX == 0.5 and store.rangeHintY == 0.19 then
+			store.rangeHintY = 0.33
+		end
+	end
+	Move(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Move(saved)
+			if type(saved) == "table" then Move(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeHintSpotYouV1 then return end
+	if not ns.newInstall then ns.RangeHintSpotToYou(ns.db) end
+	ns.db.rangeHintSpotYouV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

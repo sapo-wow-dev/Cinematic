@@ -242,6 +242,20 @@ mover.draggedAt = nil
 mover:GetScript("OnClick")(mover, "RightButton")
 Check(ns.db.rangeHintX == ns.DEFAULTS.rangeHintX and ns.db.rangeHintY == ns.DEFAULTS.rangeHintY,
 	"right-click puts it back to its first spot")
+-- Its first spot where you stand (the user, 2026-12-02): the middle across,
+-- 0.33 up, not 0.19 under the bars; a spot saved at the old first one moves
+-- there once (Migrations.lua), one of your own stays.
+Check(ns.DEFAULTS.rangeHintX == 0.5 and ns.DEFAULTS.rangeHintY == 0.33, ("its first spot is where you stand (%s, %s)"):format(
+	tostring(ns.DEFAULTS.rangeHintX), tostring(ns.DEFAULTS.rangeHintY)))
+do
+	local old = { rangeHintX = 0.5, rangeHintY = 0.19,
+		profiles = { A = { rangeHintX = 0.5, rangeHintY = 0.19 }, B = { rangeHintX = 0.3, rangeHintY = 0.19 } },
+		profileResetPoints = { A = { settings = { rangeHintX = 0.5, rangeHintY = 0.19 } } } }
+	ns.RangeHintSpotToYou(old)
+	Check(old.rangeHintY == 0.33 and old.profiles.A.rangeHintY == 0.33
+		and old.profileResetPoints.A.settings.rangeHintY == 0.33, "the old first spot saved moves to where you stand")
+	Check(old.profiles.B.rangeHintX == 0.3 and old.profiles.B.rangeHintY == 0.19, "a spot of your own stays")
+end
 RH.EditExit()
 Run(1)
 s = RH.State()

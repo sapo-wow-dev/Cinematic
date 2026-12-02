@@ -45,6 +45,13 @@ ns.TestKit.Define({
 	about = "A mark under your character while your target is out of your spell's range (Visions/RangeHint.lua)",
 	settings = { "handleRangeHint", "visionsAll" },
 	needs = "a mob to fight nearby",
+	gamepad = false, -- (Shoulder Cam's camera and the Settings close path differ with the gamepad UI)
+	-- (The youspot step turns Shoulder Cam off and on: its camera put back
+	-- with the settings.)
+	putBack = function()
+		if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
+		return "Shoulder Cam applied as your settings have it"
+	end,
 	steps = {
 		-- Range Vision's page (a Vision since 2026-12-02, the user): off by
 		-- default, its Vision tab (switch, Show in, spell, looks) and its Look tab.
@@ -81,6 +88,9 @@ ns.TestKit.Define({
 			local RH = ns.RangeHint
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
+			-- (Its spot read plain: over your shoulder Frames follow you slid it
+			-- 169 across, read as missing its spot, run q26b5. The slide: youspot.)
+			r:Set("shoulderCamFollowRangeHint", false)
 			r:Set("handleRangeHint", false)
 			RH.EditEnter()
 			r:Verdict(not (RH.Mover() and RH.Mover():IsShown()), "page off: no Edit Mode box")
@@ -112,7 +122,8 @@ ns.TestKit.Define({
 			while f do
 				local okKind, isBar = pcall(f.IsObjectType, f, "StatusBar")
 				local okShown, shown = pcall(f.IsVisible, f)
-				if okKind and isBar and okShown and shown == true then
+				-- (A frame's IsVisible can be secret: compared, a Lua error, run q538d.)
+				if okKind and Plain(isBar) and isBar and okShown and Plain(shown) and shown == true then
 					local okRect, l, rt, t, b = pcall(Rect, f)
 					if okRect and l then
 						local okName, name = pcall(f.GetDebugName, f)
@@ -134,20 +145,11 @@ ns.TestKit.Define({
 				r:Log(("  over the mark: %s, left %d right %d top %d bottom %d (screen px)"):format(bar.name,
 					bar.l, bar.r, bar.t, bar.b))
 			end
-			r:Verdict(placed and #over == 0, ("its first spot is clear of every bar there, shown or faded%s"):format(
-				#over > 0 and (": " .. over[1].name) or ""))
-			-- The highest spot under the bars that's clear (the mark's middle, a
-			-- share of the screen), for its first spot.
+			-- (Its first spot is where you stand since 2026-12-02 (the user), not
+			-- clear of the bars under you: what's there is logged, not judged.)
+			r:Verdict(placed, "its place can be read")
+			r:Log(("%d bar(s) over its first spot (%.2f up)"):format(#over, ns.DEFAULTS.rangeHintY))
 			local db = ns.GetDB()
-			local clear
-			for y = 25, 8, -1 do
-				db.rangeHintY = y / 100
-				RH.EditEnter() -- (places it)
-				if #Over() == 0 then clear = y / 100; break end
-			end
-			db.rangeHintY = ns.DEFAULTS.rangeHintY
-			RH.EditEnter()
-			r:Log("highest clear spot at or under 0.25: " .. tostring(clear))
 			r:Shot("Range Hint in Edit Mode", { behind = mover })
 			-- A drag: the box put down at a quarter across, three quarters up.
 			local w, h = UIParent:GetWidth(), UIParent:GetHeight()
@@ -485,6 +487,95 @@ ns.TestKit.Define({
 			r:Verdict(lifted and math.abs(lifted - 250) < 12, "+250 lifts the mark 250 over your shoulder")
 			r:Shot("Range Hint lifted +250 over the shoulder")
 			RH.Demo(0)
+		end },
+		-- Under you starts where you stand (the user, 2026-12-02: "the default
+		-- location for under you effects should be right where the player is.
+		-- both in and out of shoulder cam"). Hands off, CineMode on: its first
+		-- spot, the trail and ripple playing (the Under you tab's Test), Shoulder
+		-- Cam off and then over your shoulder, a shot each to see they're at
+		-- your feet. Shoulder Cam put back after.
+		{ key = "youspot", title = "Under you at your feet, Shoulder Cam off and on", handsOff = true, seconds = 30,
+			run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and RL.frames) then return r:Fail("Visions/RangeLooks.lua not loaded") end
+			r:Verdict(ns.DEFAULTS.rangeHintX == 0.5 and ns.DEFAULTS.rangeHintY == 0.33,
+				("its first spot: the middle, 0.33 up (%s, %s)"):format(tostring(ns.DEFAULTS.rangeHintX),
+				tostring(ns.DEFAULTS.rangeHintY)))
+			r:Verdict(ns.db.rangeHintSpotYouV1 == true, "the once-only move of the old first spot has run")
+			r:Log(("your saved spot: %s, %s; UIParent %.0f x %.0f, its scale %.3f; Layouts' 330 (under your feet) = %.3f up")
+				:format(tostring(ns.db.rangeHintX), tostring(ns.db.rangeHintY), UIParent:GetWidth(), UIParent:GetHeight(),
+				UIParent:GetEffectiveScale(), 330 / UIParent:GetHeight()))
+			r:Set("handleRangeHint", true)
+			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
+			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
+			r:Set("rangeLookYou", "trail:dots")
+			r:Set("rangeLookRippleYou", true)
+			r:Set("shoulderCamFollowRangeHint", true)
+			r:Set("shoulderCamFramesHeight", 0)
+			r:Set("shoulderCamFollowRangeHintHeight", 0)
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			r.cineAllowed = true
+			local cineByTest = false
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				cineByTest = true
+				r:Log("CineMode turned ON by the test")
+			end
+			local you = RL.frames.you
+			-- Where the looks' middle is, as shares of the screen (+ the slide).
+			local function Spot()
+				local ok, x, y = pcall(you.GetCenter, you)
+				if not (ok and Plain(x) and Plain(y)) then return nil end
+				local scale = you:GetEffectiveScale() / UIParent:GetEffectiveScale()
+				return x * scale / UIParent:GetWidth(), y * scale / UIParent:GetHeight()
+			end
+			local function Look(label)
+				RL.Test(true)
+				r:Sleep(1.5)
+				local x, y = Spot()
+				local shift = ns.ShoulderYouShift and ns.ShoulderYouShift() or 0
+				local want = 0.5 + shift / UIParent:GetWidth()
+				r:Log(("%s: the looks' middle %s, %s; Shoulder Cam's slide %.0f (%.3f across)"):format(label,
+					x and ("%.3f"):format(x) or "?", y and ("%.3f"):format(y) or "?", shift, want))
+				r:Verdict(x and math.abs(x - want) < 0.01 and math.abs(y - 0.33) < 0.01,
+					label .. ": the looks sit on your spot, across where you are")
+				r:Shot(label .. ": trail and ripple under you, at your feet?")
+				r:Sleep(6)
+			end
+			-- Out of Shoulder Cam.
+			r:Set("shoulderCam", false)
+			if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+			local giveUp = GetTime() + 8
+			r:WaitFor(nil, { handsOff = true, check = function()
+				local shift = ns.ShoulderYouShift and ns.ShoulderYouShift() or 0
+				return (math.abs(shift) <= 1 or GetTime() > giveUp) or nil
+			end })
+			r:Sleep(1)
+			Look("Shoulder Cam off")
+			-- Over your shoulder.
+			r:Set("shoulderCam", true)
+			r:Set("shoulderCamAlways", true) -- (on wherever you stand: its Show in row can't pause it)
+			r:Set("shoulderCamNoticed", true)
+			r:Set("outsideCineCameras", true)
+			r:Set("shoulderCamFrames", true)
+			if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+			giveUp = GetTime() + 8
+			r:WaitFor(nil, { handsOff = true, check = function()
+				local shift = ns.ShoulderYouShift and ns.ShoulderYouShift() or 0
+				return (math.abs(shift) > 5 or GetTime() > giveUp) or nil
+			end })
+			local shift = ns.ShoulderYouShift and ns.ShoulderYouShift() or 0
+			if math.abs(shift) <= 5 then
+				r:Fail(("the camera didn't go over your shoulder in 8 s (slide %.0f)"):format(shift))
+			else
+				r:Sleep(1.5) -- (the frames ease over in ~0.3 s)
+				Look("Shoulder Cam over your shoulder")
+			end
+			if cineByTest and ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				r:Log("CineMode turned off again by the test")
+			end
+			r.cineAllowed = nil
 		end },
 		-- Range Vision's icons: the Visions hub's Combat band, red X (dev copy
 		-- only), and its look in the Style hub's Visions band, Combat; nothing
