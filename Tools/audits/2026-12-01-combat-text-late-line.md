@@ -3,7 +3,7 @@ Fix: a combat log line that came late (after a long frame) dropped the hits of y
 Found by: audit 2026-12-01 (finding 4, whose-hit matching)
 Code: Style/CombatTextStyle.lua: OnLine, LATE
 Clients: both
-Base: HEAD
+Base: cb73fb2^
 
 ## Before / after
 - Before: after a stutter (a long frame), your spells' lines came in a burst after the hits. Each line first dropped every hit waiting more than 0.15 s (as someone else's), then found none to pair with: those hits of yours never showed. Trace 2026-12-01 42825.5-42826.788 (Forever druid, solo): 2 of yours left out in the same instant 3 lines came.

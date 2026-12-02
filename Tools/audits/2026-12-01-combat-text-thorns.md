@@ -3,7 +3,7 @@ Fix: your own damage shield's hits (Thorns) never showed with the Combat Log on 
 Found by: audit 2026-12-01 (finding 1, whose-hit matching), proven by run q6dce
 Code: Style/CombatTextStyle.lua: shield (Candidate, Resolve, physicalDue), DropUnclaimed, Claim (onYou; a candidate takes no line on landing), MatchLine (avoidShield), ResolveDeferred, Physical, FilterLists
 Clients: both
-Base: HEAD
+Base: b0285c0^
 
 ## Before / after
 - Before: My actions sends no DAMAGE_SHIELD line (the user's saved filter, 2026-12-01), so a Thorns hit (Nature, a druid's own school) waited 0.15 s for a line, found none and was left out (3 of 3 in run q6dce). While it waited it took the next spell's line (5.520 Thorns took a Moonfire tick's line), and the chain cost a swing too.

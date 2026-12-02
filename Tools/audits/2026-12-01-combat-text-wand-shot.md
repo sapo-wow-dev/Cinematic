@@ -3,7 +3,7 @@ Fix: any off-class hit within 2.5 s either side of your wand's Shoot, in any sch
 Found by: replay of in-game run q7217 (a warlock, 2026-12-01, 620.806)
 Code: Style/CombatTextStyle.lua: ResolveOff (the wand branch), off.WAND_FLIGHT
 Clients: both
-Base: HEAD
+Base: 05f6d6c^
 
 ## Before / after
 - Before: TakeTime(off.wand, hit.at, 2.5): a hit in a school your class can't deal landing 2.5 s before or after a Shoot of yours took the shot and was drawn as your wand's. q7217: a Nature hit (a warlock deals none, no line) 0.125 s before a Shoot was drawn as yours.

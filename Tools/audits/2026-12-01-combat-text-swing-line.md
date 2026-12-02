@@ -3,7 +3,7 @@ Fix: a swing took the oldest combat log line kept from the last second; a leftov
 Found by: audit 2026-12-01 (finding 5, whose-hit matching)
 Code: Style/CombatTextStyle.lua: TakeLine, Physical (timed as it landed)
 Clients: both
-Base: HEAD
+Base: 4ce51c3^
 
 ## Before / after
 - Before: a line no hit took (a kill's, a hit of yours on a mob with no nameplate) stayed up to 1 s; your next swing took it, and your swing's own line waited, taken by the next physical hit on the mob, anyone's. Solo, a stranger's swing could show as yours. Trace 2026-12-01 42850.920: the swing took a line 0.92 s old, not its own 0.035 s one.

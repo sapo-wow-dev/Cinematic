@@ -3,7 +3,7 @@ Fix: a damage shield on you that someone else cast (another druid's Thorns on a 
 Found by: the user's question 2026-12-01 ("does thorns still count on the person getting hit?"), probe run q2b30
 Code: Style/CombatTextStyle.lua: shield.Candidate (shield.mine), shield.Names, shield.Look, shield.OnCast, shield.OnAura, the shieldWatch frame
 Clients: both
-Base: HEAD
+Base: 4a415d9^
 
 ## Before / after
 - Before (since b0285c0): a non-physical hit with no line on a mob targeting you, its hit on you within 0.8 s, counted as your damage shield's whoever cast the shield: same school, the game never says whose Thorns hit.

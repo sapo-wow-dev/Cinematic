@@ -3,7 +3,7 @@ Fix: My actions' second part (no sources, both destination flags false) was read
 Found by: in-game run q6b07 (2026-12-02, a warlock): 3 imp Firebolts left out; in game after the fix: qbeda, 22 of 22, none left out
 Code: Style/CombatTextStyle.lua: SendsYours (FilterSendsYours, FilterLists, FilterSendsPet read through it)
 Clients: both
-Base: HEAD
+Base: d000537^
 
 ## Before / after
 - Before: a filter part with sourceFlags nil read as "from anyone", pet included, whatever its destFlags. The saved My actions has one: sourceFlags nil, destFlags { MINE = false, MY_PET = false }, listing the miss events. So FilterSendsPet was true under My actions: rule 1b ran, your Corruption/Immolate ticks' lines went to the imp, and its Firebolts after them were left out (q6b07: 8.801, 11.180, 13.651).

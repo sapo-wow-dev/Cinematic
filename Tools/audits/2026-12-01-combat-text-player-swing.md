@@ -3,7 +3,7 @@ Fix: under My actions every line is one grey, so a spell's hit (yours or a stran
 Found by: audit 2026-12-01 (signals review), proven by run q6dce
 Code: Style/CombatTextStyle.lua: MatchLine, GiveLine, OnSwing, swingMark.ToLines, ResolveDeferred, OnLine, SWING_HOLD (TakeLine), OnSwing's lineless credit, Claim (claimByCast), OnHit's miss; PLAYER_SWING wiring
 Clients: both (PLAYER_SWING seen on Forever; a client without it: as before)
-Base: HEAD
+Base: dbc2bce^
 
 ## Before / after
 - Before: a stranger's spell landing just after your swing's line took it (newest line within 0.15 s), and your swing landing later found none: left out. A line went to the oldest hit waiting (Thorns 0.13 s old took a Moonfire tick's line in its instant, q6dce 5.520).

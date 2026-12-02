@@ -3,7 +3,7 @@ Fix: each ranged PLAYER_SWING (a wand's Shoot, Auto Shot) left a lineless swing'
 Found by: in-game run q7217 (a warlock's wand, 2026-12-01)
 Code: Style/CombatTextStyle.lua: OnSwing (swingType), the PLAYER_SWING wiring
 Clients: both
-Base: HEAD
+Base: db8718e^
 
 ## Before / after
 - Before: PLAYER_SWING fires for ranged shots too (swingType 2; q7217: a wand's Shoot), with no line in its frame: its line comes with the hit 0.2 s on. So each shot became a swing's line nobody's swing would claim; a stranger's swing on your target within 1.5 s took it, drawn as yours.

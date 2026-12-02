@@ -3,7 +3,7 @@ Fix: an ability of yours (Rake) landing in the same instant as your PLAYER_SWING
 Found by: in-game run q5436 (2026-12-01, 26.606)
 Code: Style/CombatTextStyle.lua: TakeLine
 Clients: both
-Base: HEAD
+Base: f9620e3^
 
 ## Before / after
 - Before: PLAYER_SWING, your Rake cast, one line and Rake's hit in one instant. The line, in a PLAYER_SWING's frame, went to the swing lines; Rake (an ability, not a swing) couldn't take it and was left out. The swing had missed (misses come with no line).

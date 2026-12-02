@@ -3,7 +3,7 @@ Fix: under My actions, a spell hit of yours with its line just after your pet's 
 Found by: audit 2026-12-01 (finding 8), seen in run q7217 (a warlock, 619.374)
 Code: Style/CombatTextStyle.lua: Mine (rule 1b), FilterSendsPet, SendsYours (petOnly)
 Clients: both
-Base: HEAD
+Base: 790a313^
 
 ## Before / after
 - Before: rule 1b (made for MSBT's filter, which sends your pet's lines in your colors) ran under every filter: your Corruption tick, its line in the instant your imp's Firebolt cast finished, was drawn as the imp's and used the imp's cast; the Firebolt landing 0.42 s later found no cast and was left out.
