@@ -544,9 +544,33 @@ end
 -- 0.19 less the offset's own 0.04). Started fresh, or after a pause, it's the
 -- zoom's end at once.
 local ZOOM_EASE = 0.15
+
+-- The driver (2026-12-02, the user: "more event based"): one update loop for
+-- the offset and the frames that follow you (two before, the poller and the
+-- follower, each reading the zoom and the offset every frame). While nothing
+-- moves it rests (Settled, below): each frame it only asks the zoom, which
+-- has no event; every POLL it looks again in full, for a pause or a change
+-- from outside; anything starting (an event, ApplyShoulderCam, the zoom, a
+-- followed frame moved) wakes it. Awake, it runs as the two loops did.
+-- offset: the Shoulder Cam's part on (the poller shown before); follow: the
+-- frames' part on (the follower shown before). ticking: inside an awake
+-- frame, when the zoom and the offset are read once (Zoom, OffsetSetting).
+local OFFSET_CVAR = "test_cameraOverShoulder"
+local drive = { offset = false, follow = false, resting = false, ticking = false, checking = false }
+local function Zoom()
+	if not drive.ticking then return GetCameraZoom and GetCameraZoom() or 8 end
+	if drive.zoomNow == nil then drive.zoomNow = GetCameraZoom and GetCameraZoom() or 8 end
+	return drive.zoomNow
+end
+local function OffsetSetting()
+	if not drive.ticking then return GetCVar(OFFSET_CVAR) end
+	if drive.offsetNow == nil then drive.offsetNow = GetCVar(OFFSET_CVAR) or false end
+	return drive.offsetNow or nil
+end
+
 local seenZoom, seenAt
 local function SeenZoom()
-	local target = GetCameraZoom and GetCameraZoom() or 8
+	local target = Zoom()
 	local now = GetTime()
 	if not seenZoom or now - seenAt > 0.5 then
 		seenZoom = target
@@ -658,6 +682,26 @@ local function SideFactor()
 	return 2 * p * p * (3 - 2 * p) - 1
 end
 
+-- Waking the driver: the glides' clocks as the poller left them, asked at the
+-- driver's last frame (drive.lastAt), so the first step after a rest is a
+-- frame's, not the rest's (up to POLL: a swap would jump a quarter of the
+-- way, a zoom three quarters) nor none (a zoom's first frame unmoved held
+-- the frames still for their REST_LOOK: the driver matrix, 2026-12-02).
+-- Paused all the way out, the poller didn't ask them either: left as they are.
+local function Freshen()
+	if paused and blend <= 0 then return end
+	local at = drive.lastAt or GetTime()
+	if sideAt then sideAt = at end
+	if seenAt then seenAt = at end
+	if blendAt or blend >= 1 then blendAt = at end
+end
+local function Wake()
+	if drive.resting then
+		drive.resting = false
+		Freshen()
+	end
+end
+
 -- You're moving the camera: a mouse button held on it, or camera input under
 -- YOURS_QUIET ago (Core.lua's PLAYER_HOLD).
 -- (Your camera always wins: the way back in after the quest cam slid the view
@@ -738,7 +782,10 @@ do -- (a glide still going as you log out or /reload)
 end
 
 local function Write(yours, cvar, value, quiet)
-	local now = GetCVar(cvar)
+	local now = cvar == OFFSET_CVAR and OffsetSetting() or GetCVar(cvar)
+	-- (The offset: read afresh after a write; drive.written, as the game
+	-- reads it back, for the driver resting to tell a change from outside.)
+	if cvar == OFFSET_CVAR then drive.offsetNow, drive.written = nil, now end
 	if now ~= nil and not Same(now, value) then
 		if yours[cvar] == nil then
 			yours[cvar] = now
@@ -750,6 +797,7 @@ local function Write(yours, cvar, value, quiet)
 			ns.Log("cvar", ("Shoulder Cam: %s %s -> %s"):format(cvar, now, value))
 		end
 		SetCVar(cvar, value)
+		if cvar == OFFSET_CVAR then drive.written = GetCVar(cvar) end
 	end
 end
 
@@ -2745,11 +2793,9 @@ do
 		ns.Guard(stand.SyncMenu)
 		ns.Guard(stand.SyncParty, 1)
 	end)
-	local clock = 0
-	ns.FeatureLoop(watcher, ns.Profiled("Shoulder Cam self select", function(_, elapsed)
-		clock = clock + elapsed
-		if clock < 0.25 then return end
-		clock = 0
+	-- (A look every quarter second, on a game timer since 2026-12-02: an
+	-- update loop counting time every frame before.)
+	ns.FeatureLoop(watcher, ns.Profiled("Shoulder Cam self select", function()
 		Sync()
 		stand.Tick()
 		stand.SyncMenu()
@@ -2759,7 +2805,7 @@ do
 			or (stand.frame and stand.frame:IsShown())
 			-- (Till a party frame set up is put back: off, the loop'd stop first.)
 			or stand.PartyArmed()
-	end)
+	end, 0.25)
 	-- (The run and test commands: what it's doing now.)
 	function ns.ShoulderFakeSelfState()
 		return { want = state.want, why = state.why, keys = state.keys, covered = state.rect ~= "", rect = state.rect,
@@ -3237,10 +3283,23 @@ end
 local poller = CreateFrame("Frame")
 poller:Hide()
 
+-- (The driver's frame: shown while its offset part or its frames' part is on.)
+local function DriveShown()
+	local on = drive.offset or drive.follow
+	if on then
+		if not poller:IsShown() then drive.resting = false end
+		poller:Show()
+	else
+		poller:Hide()
+	end
+end
+
 function ns.ApplyShoulderCam()
 	if not ns.db then
 		return
 	end
+	-- (Called from anywhere but the driver's own look while resting: a change, wake.)
+	if not drive.checking then Wake() end
 	local yours = ns.db.shoulderCamYours
 	if ShoulderOn() and not ns.db.shoulderCamNoticed then
 		AskNotice() -- (nothing written till it's answered)
@@ -3284,11 +3343,13 @@ function ns.ApplyShoulderCam()
 				SoftHold(yours, false)
 			end
 		end
-		poller:Show()
+		drive.offset = true
+		DriveShown()
 	else
 		CloseNow("Shoulder Cam off")
 		SyncGameEscape() -- (off: Escape the game's again)
-		poller:Hide()
+		drive.offset = false
+		DriveShown()
 		if yours then
 			-- (The soft target and outlines are protected in fights: a SetCVar
 			-- there is an ADDON_ACTION_BLOCKED. Kept in yours and given back as
@@ -3395,8 +3456,9 @@ local function DemoTick()
 end
 ns.SHOULDER_DEMO_SECONDS = DEMO_OUT_AT + DEMO_IN + 1
 
--- (Timed: 2026-11-28 profiler audit, untimed hot code.)
-ns.SetOnUpdate(poller, ns.Profiled("Shoulder Cam poller", function(_, elapsed)
+-- The offset's part of an awake frame of the driver (below, after the frames
+-- that follow you): the poller's every frame till 2026-12-02.
+local function OffsetStep(elapsed)
 	SyncGameEscape()
 	DemoTick()
 	TalkTick(elapsed)
@@ -3414,10 +3476,10 @@ ns.SetOnUpdate(poller, ns.Profiled("Shoulder Cam poller", function(_, elapsed)
 		return
 	end
 	local value = ShoulderValue(true)
-	if math.abs((tonumber(GetCVar("test_cameraOverShoulder")) or 0) - tonumber(value)) >= OFFSET_STEP then
-		Write(yours, "test_cameraOverShoulder", value)
+	if math.abs((tonumber(OffsetSetting()) or 0) - tonumber(value)) >= OFFSET_STEP then
+		Write(yours, OFFSET_CVAR, value)
 	end
-end))
+end
 
 -- The swap shoulders key: a button its key binding clicks, bound on the
 -- Shoulder Cam page or in the game's Key Bindings (Bindings.xml, since
@@ -3538,7 +3600,7 @@ function followRest.Hook(frame)
 end
 -- (What a full look goes by that can change from one frame to the next.)
 function followRest.Inputs()
-	return GetCameraZoom and GetCameraZoom() or 0, GetCVar("test_cameraOverShoulder"),
+	return Zoom(), OffsetSetting(),
 		UnitIsUnit and ns.Flag(UnitIsUnit("target", "player")) or false
 end
 function followRest.Note()
@@ -3709,7 +3771,7 @@ local function TargetShift()
 	local db = ns.db
 	if not (db and ShoulderOn() and db.shoulderCamFrames) then return 0 end
 	if YouAreTarget() then return 0 end
-	local yards = tonumber(GetCVar("test_cameraOverShoulder")) or 0
+	local yards = tonumber(OffsetSetting()) or 0
 	if yards == 0 then return 0 end
 	-- (A shift's push past the new offset is for the game's ease, which it
 	-- cancels: on screen you hardly move. Read as written, it slid the PRD a
@@ -3742,7 +3804,7 @@ end
 function ns.ShoulderYouShift()
 	local db = ns.db
 	if not (db and ShoulderOn()) or YouAreTarget() then return 0 end
-	local yards = tonumber(GetCVar("test_cameraOverShoulder")) or 0
+	local yards = tonumber(OffsetSetting()) or 0
 	if yards == 0 then return 0 end
 	if GetTime() < pushOver and steadyYards > 0 then
 		yards = yards < 0 and -steadyYards or steadyYards
@@ -3755,11 +3817,10 @@ function ns.ShoulderYouShift()
 end
 
 local CAST_BAR_NAMES ={ "PlayerCastingBarFrame", "CastingBarFrame", "GamepadPlayerCastingBarFrame" }
-local follower = CreateFrame("Frame")
-follower:Hide()
-ns.shoulderFollower = follower -- (its loop timed by /cine debug perf: Dev/PerfTest.lua)
--- (Timed: 2026-11-28 profiler audit, untimed hot code.)
-ns.SetOnUpdate(follower, ns.Profiled("Shoulder Cam follower", function(self, elapsed)
+-- The frames' part of the driver (below), a frame at a time: its own update
+-- loop till 2026-12-02. (Timed: 2026-11-28 profiler audit; a part of the
+-- driver's time since. /cine debug perf 9 times it alone: ns.ShoulderFollowStep.)
+local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	if EditModeOpen() then
 		followRest.steady = false
 		PutBack()
@@ -3782,7 +3843,7 @@ ns.SetOnUpdate(follower, ns.Profiled("Shoulder Cam follower", function(self, ela
 	local db = ns.db
 	local swapping = sideNow and math.abs(sideNow) < 1 and blend > 0
 	local over = db and ShoulderOn() and db.shoulderCamFrames
-		and ((tonumber(GetCVar("test_cameraOverShoulder")) or 0) ~= 0 or swapping) and 1 or 0
+		and ((tonumber(OffsetSetting()) or 0) ~= 0 or swapping) and 1 or 0
 	followLift.share = followLift.share + (over - followLift.share) * math.min(1, elapsed * FOLLOW_EASE)
 	if math.abs(over - followLift.share) < 0.01 then followLift.share = over end
 	local master = db and db.shoulderCamFramesHeight or 0
@@ -3862,14 +3923,120 @@ ns.SetOnUpdate(follower, ns.Profiled("Shoulder Cam follower", function(self, ela
 	-- (Back home and nothing more wanted: stop; not while one is still out.)
 	if target == 0 and followShift == 0 and followLift.share == 0 and followLift.align == 0 then
 		PutBack()
-		if not next(followed) then self:Hide() end
+		if not next(followed) then
+			drive.follow = false
+			DriveShown()
+		end
 	end
-end))
+end)
+ns.ShoulderFollowStep = FollowStep -- (Dev/PerfTest.lua's step 9)
 
 function UpdateFollow()
 	if ns.db and ShoulderOn() and ns.db.shoulderCamFrames or next(followed) then
-		follower:Show()
+		if not drive.follow then
+			drive.follow = true
+			DriveShown()
+		end
 	end
+end
+
+-- Settled: every part as the last awake frame left it would stay with no
+-- frame stepped, so the driver can rest. Anything easing, held, followed by
+-- the mouse or waiting on a clock keeps it awake.
+local SOFT_SETS = { aim.soft, aim.outline }
+local function SoftPending(yours)
+	if InCombatLockdown() then return false end -- (given back once the fight ends: PLAYER_REGEN_ENABLED wakes it)
+	for _, set in ipairs(SOFT_SETS) do
+		for cvar in pairs(set) do
+			if yours[cvar] ~= nil then return true end
+		end
+	end
+	return false
+end
+local function Settled()
+	if drive.offset then
+		if demo or ns.shoulderTestHold or (ns.DialogueUICameraOn and ns.DialogueUICameraOn()) then return false end
+		-- (The offset: all the way in or out, not waiting for you, no form swap or push.)
+		if blend ~= (paused and 0 or 1) or heldForYou or swapBy or boostUntil or GetTime() < pushOver then
+			return false
+		end
+		if not paused then
+			local side = ns.db.shoulderCamSide == "left" and -1 or 1
+			if sideNow ~= side or not seenZoom or math.abs(seenZoom - Zoom()) > 0.001 then return false end
+		end
+		-- (The talk turn: no window, no turn, nothing held, Escape the game's.)
+		-- (talk.on with the turn off stays till the next zone, TalkTick not
+		-- stepping it: nothing turns then.)
+		if (talk.on and TalkOn()) or talk.share > 0 or #closing.held > 0 or gameEsc.bound or gameEsc.coveredFor then
+			return false
+		end
+		-- (The turn to your target: all the way back, no click followed, the
+		-- soft target given back. A click kept with the turn off: nothing reads it.)
+		if aim.share > 0 or (aim.clickX and AimOn()) or aim.softHeld then return false end
+		if AimOn() and HasEnemy() and TurnHere() then return false end
+		local yours = ns.db.shoulderCamYours
+		if yours and SoftPending(yours) then return false end
+	end
+	if drive.follow then
+		-- (As the follower's own rest has it.)
+		if not followRest.steady or followRest.moved or swapBy or GetTime() < pushOver or (aim.clickX and AimOn())
+			or (sideNow and math.abs(sideNow) < 1 and blend > 0) or EditModeOpen() then
+			return false
+		end
+	end
+	return true
+end
+
+-- The full look while resting, every POLL: the Shoulder Cam applied as an
+-- awake frame's POLL does (a pause, a change from outside: the offset written
+-- as before), Escape's binding, then settled again or awake.
+local function RestLook()
+	drive.checking = true
+	if drive.offset then
+		Freshen()
+		ns.ApplyShoulderCam()
+		SyncGameEscape()
+	end
+	drive.checking = false
+	return Settled()
+end
+
+ns.SetOnUpdate(poller, ns.Profiled("Shoulder Cam driver", function(_, elapsed)
+	local now = GetTime()
+	if drive.resting then
+		-- (The frames' own rest: a full look REST_LOOK apart, or at once when
+		-- the game moved one, as before. The offset not as we wrote it (set
+		-- from outside, no event): an awake frame, the offset's part first, so
+		-- it's put back before they look.)
+		local zoom = GetCameraZoom and GetCameraZoom() or 8
+		local look = drive.follow and (followRest.moved or now >= followRest.nextLook)
+		if look and zoom == drive.zoom and not (drive.offset and GetCVar(OFFSET_CVAR) ~= drive.written) then
+			FollowStep(nil, elapsed)
+			look = not followRest.steady
+		end
+		if zoom == drive.zoom and not look then
+			waited = waited + elapsed
+			if waited >= POLL then
+				waited = 0
+				if not RestLook() then Wake() end
+			end
+			drive.lastAt = now
+			return
+		end
+		Wake() -- (zoomed, or the frames' look: an awake frame from this one)
+	end
+	drive.ticking, drive.zoomNow, drive.offsetNow = true, nil, nil
+	if drive.offset then OffsetStep(elapsed) end
+	if drive.follow then FollowStep(nil, elapsed) end
+	drive.ticking = false
+	if (drive.offset or drive.follow) and Settled() then
+		drive.resting, drive.zoom = true, GetCameraZoom and GetCameraZoom() or 8
+	end
+	drive.lastAt = now
+end))
+-- (How the driver is now, for /cine debug perf 12 and the offline tests.)
+function ns.ShoulderDriveState()
+	return { offset = drive.offset, follow = drive.follow, resting = drive.resting, shown = poller:IsShown() }
 end
 
 -- The game's floating combat text (Blizzard_CombatText, loaded when it's
@@ -4110,11 +4277,41 @@ end
 for _, event in ipairs(talk.close) do
 	if pcall(events.RegisterEvent, events, event) then TALK_EVENT[event] = "close" end
 end
-events:SetScript("OnEvent", function(_, event)
+-- (The driver woken by these, resting: a fight starting or ending (the turns'
+-- Show in rows, the soft target given back), and one of the settings it
+-- writes changed, by anyone. CVAR_UPDATE comes with our own writes on Forever
+-- (engine rule forever.cvar.cvar-update-on-change); from the console or the
+-- game, not known: the driver's look every POLL still catches those.)
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
+pcall(events.RegisterEvent, events, "CVAR_UPDATE")
+local WAKE_CVARS = {}
+for _, cvar in ipairs({ OFFSET_CVAR, "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement", talk.enable,
+	talk.yawCVar, talk.pitchCVar, aim.enable, aim.yawCVar, aim.pitchCVar, "cameraFov" }) do
+	WAKE_CVARS[cvar:lower()] = true
+end
+for _, set in ipairs({ aim.soft, aim.outline }) do
+	for cvar in pairs(set) do WAKE_CVARS[cvar:lower()] = true end
+end
+-- (Edit Mode opening: the frames go home at once, not at the next look.)
+local function HookEditMode()
+	local editMode = _G.EditModeManagerFrame
+	if editMode and editMode.HookScript and not drive.editHooked then
+		drive.editHooked = true
+		editMode:HookScript("OnShow", Wake)
+	end
+end
+events:SetScript("OnEvent", function(_, event, name)
 	if event == "PLAYER_LOGOUT" then
 		GiveBackForLogout()
 		return
 	end
+	if event == "CVAR_UPDATE" then
+		if type(name) == "string" and WAKE_CVARS[name:lower()] then Wake() end
+		return
+	end
+	Wake()
+	if event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then return end
 	if TALK_EVENT[event] == "open" then
 		local living, why = TalkingToLiving()
 		if not living then
@@ -4139,7 +4336,10 @@ events:SetScript("OnEvent", function(_, event)
 		if AimOn() then aim.Picked() end
 		ns.ApplyShoulderCam()
 	else
-		if event == "PLAYER_ENTERING_WORLD" then talk.on, talk.closedAt = false, nil end
+		if event == "PLAYER_ENTERING_WORLD" then
+			talk.on, talk.closedAt = false, nil
+			pcall(HookEditMode)
+		end
 		ns.ApplyShoulderCam()
 	end
 end)

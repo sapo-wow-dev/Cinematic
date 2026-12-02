@@ -89,7 +89,7 @@ Check(select(2, diagnostics:gsub("[^%w%.]SyncFeatureLoop%(", "")) == 1 and type(
 -- label made once, at load where its file makes it then, or in its file.
 local HOT = {
 	["Camera/CameraScripts.lua"] = { "Camera script watcher" },
-	["Camera/ShoulderCam.lua"] = { "Shoulder Cam poller", "Shoulder Cam follower" },
+	["Camera/ShoulderCam.lua"] = { "Shoulder Cam driver", "Shoulder Cam follower" }, -- (driver: the poller's and follower's loops as one, 2026-12-02)
 	["UI/CooldownStacks.lua"] = { "Cooldown stacks", "Cooldown stacks events" },
 	["Frames.lua"] = { "Cooldown keybinds", "Cooldown numbers", "Unit frame parts events", "Unit frame parts loop" },
 	["Style/RaidStyle.lua"] = { "Raid frame dress", "Raid health color" },

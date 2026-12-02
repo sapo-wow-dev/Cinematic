@@ -1,0 +1,265 @@
+-- The Shoulder Cam's update loop(s) through every change that moves it (the
+-- audit kit's matrix, Tools/offline/matrix.lua; fix card
+-- Tools/audits/2026-12-02-shoulder-driver.md):
+--   python -I Tools/offline/run.py Tools/offline/shoulderdrivematrix.lua [forever|retail] < /dev/null
+--   python -I Tools/audit.py diff Tools/offline/shoulderdrivematrix.lua forever --base 9348222
+-- The addon loaded offline; its Shoulder Cam loops (the poller and the
+-- follower before 2026-12-02, the one driver since) run each frame as the
+-- game would, while shown, at 60 frames a second. Settled over your
+-- shoulder for 2 s, then one change: none, a zoom, a shoulder swap, yourself
+-- targeted (a pause) and cleared, the offset set by someone else (with the
+-- game's CVAR_UPDATE, or with none), an NPC's window open and closed (the
+-- talk turn), an enemy targeted (the turn to it), Edit Mode opened; with
+-- Frames follow you on (a cast bar) or off. Each cell: the offset, the talk
+-- turn's and the target turn's strength and the cast bar's place across at
+-- set frames after the change (1, 2, 5, 15, 30, 60, 120, 240, 480). The
+-- driver resting must change none of them, but where nothing tells it: the
+-- offset set from outside with no event is caught at its next look (POLL,
+-- 0.2 s) rather than the next frame.
+-- Then (the driver only): what it reads and writes a second standing still.
+-- luacheck: push ignore 111 112 113 121 122 142 143
+local client = arg and arg[1] or "forever"
+local cvars, reads, formats = {}, 0, 0
+local clock, zoom, target = 1000, 8, nil
+local named, loopFrames = {}, {}
+local function Install(_, ns)
+	GetCVar = function(name) reads = reads + 1 return cvars[name] or "0" end
+	SetCVar = function(name, value) cvars[name] = tostring(value) end
+	GetTime = function() return clock end
+	GetCameraZoom = function() return zoom end
+	UnitExists = function(unit)
+		if unit == "target" then return target ~= nil end
+		return unit == "npc" or unit == "player"
+	end
+	UnitCanAttack = function() return target == "enemy" end
+	UnitIsUnit = function(a, b)
+		if target ~= "self" then return a == b end
+		return a == b or (a == "target" and b == "player") or (a == "player" and b == "target")
+	end
+	UnitIsDeadOrGhost = function() return false end
+	UnitIsDead = function() return false end
+	UnitGUID = function(unit) return unit == "npc" and "Creature-0-0-0-0-1234-0" or nil end
+	UnitOnTaxi = function() return false end
+	IsMounted = function() return false end
+	IsIndoors = function() return false end
+	GetShapeshiftFormID = function() return nil end
+	UnitCastingInfo = function() return nil end
+	GetUnitSpeed = function() return 0 end
+	IsMouseButtonDown = function() return false end
+	GetCursorPosition = function() return 960, 540 end
+	EditModeManagerFrame = nil
+	-- (Each Shoulder Cam loop and the frame it's on.)
+	setmetatable(ns, { __newindex = function(t, k, v)
+		if k == "Profiled" then
+			rawset(t, k, function(name, fn)
+				local wrapped = v(name, fn)
+				named[wrapped] = name
+				return wrapped
+			end)
+		elseif k == "SetOnUpdate" then
+			rawset(t, k, function(frame, fn, ...)
+				local name = fn and named[fn]
+				if name == "Shoulder Cam poller" or name == "Shoulder Cam follower" or name == "Shoulder Cam driver" then
+					local seen = false
+					for _, f in ipairs(loopFrames) do if f == frame then seen = true end end
+					if not seen then loopFrames[#loopFrames + 1] = frame end
+				end
+				return v(frame, fn, ...)
+			end)
+		else
+			rawset(t, k, v)
+		end
+	end })
+end
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
+-- luacheck: pop
+assert(#loopFrames > 0, "no Shoulder Cam loop found")
+local editOpen = false
+rawset(_G, "EditModeManagerFrame", { IsEditModeActive = function() return editOpen end,
+	IsShown = function() return editOpen end, IsVisible = function() return editOpen end,
+	HookScript = function(self, script, fn) self[script] = fn end })
+wow.Fire("PLAYER_ENTERING_WORLD")
+-- (Every Show in row on here: the Shoulder Cam's, the talk turn's and the target turn's.)
+ns.RowOnNow = function() return true end
+-- (No mouse on the camera, no camera input: the way back in doesn't wait for you.)
+ns.IsMouseOnCamera = function() return false end
+ns.GetLastCameraInput = function() return -1000 end
+
+-- A stand-in cast bar with real points (as shoulderfollowmatrix.lua's).
+local cast = { name = "PlayerCastingBarFrame", n = 0, pts = {} }
+function cast.GetName(self) return self.name end
+function cast.GetNumPoints(self) return self.n end
+function cast.GetPoint(self, i)
+	local p = i <= self.n and self.pts[i]
+	if p then return p[1], p[2], p[3], p[4], p[5] end
+end
+function cast.ClearAllPoints(self) self.n = 0 end
+function cast.SetPoint(self, point, to, toPoint, x, y)
+	self.n = self.n + 1
+	local p = self.pts[self.n] or {}
+	self.pts[self.n] = p
+	p[1], p[2], p[3], p[4], p[5] = point, to, toPoint, x or 0, y or 0
+end
+function cast.IsProtected() return false end
+function cast.IsShown() return true end
+function cast.IsVisible() return true end
+function cast.GetEffectiveScale() return 1 end
+function cast.GetCenter(self) return 960 + (self.pts[1] and self.pts[1][4] or 0), 300 end
+rawset(_G, "PlayerCastingBarFrame", cast)
+for _, name in ipairs({ "CastingBarFrame", "GamepadPlayerCastingBarFrame", "PersonalResourceDisplayFrame",
+	"CinematicPersonalResource", "SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame",
+	"CinematicRangeHint", "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer",
+	"BuffBarCooldownViewer", "SpellActivationOverlayFrame", "SpellActivationOverlayContainerFrame", "DaylightUIProcs",
+	"LossOfControlFrame", "GossipFrame", "QuestFrame" }) do
+	rawset(_G, name, false)
+end
+rawset(UIParent, "GetWidth", function() return 1920 end)
+rawset(UIParent, "GetHeight", function() return 1080 end)
+rawset(WorldFrame, "GetWidth", function() return 1920 end)
+rawset(WorldFrame, "GetHeight", function() return 1080 end)
+
+local function Tick()
+	clock = clock + 1 / 60
+	for _, frame in ipairs(loopFrames) do
+		local run = frame:IsShown() and frame:GetScript("OnUpdate")
+		if run then run(frame, 1 / 60) end
+	end
+end
+
+local db = ns.db
+local function Setup(follow)
+	clock, zoom, target, editOpen = clock + 100, 8, nil, false
+	for k in pairs(cvars) do cvars[k] = nil end
+	cvars.cameraFov, cvars.CameraKeepCharacterCentered = "90", "1"
+	db.shoulderCamNoticed, db.cameraModes, db.shoulderCam = true, true, true
+	db.shoulderCamAlways, db.shoulderCamSide, db.shoulderCamSwapTime = true, "right", 1.5
+	db.shoulderCamTalkTurn, db.shoulderCamTalkTurnAlways = true, true
+	db.shoulderCamTargetTurn, db.shoulderCamTargetTurnAlways = true, true
+	db.shoulderCamFrames, db.shoulderCamFollowCast, db.shoulderCamFramesHeight = follow, true, 0
+	db.shoulderCamFramesStrength, db.shoulderCamBackAfter = 1, 0
+	cast:ClearAllPoints()
+	cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	ns.ApplyShoulderCam()
+end
+
+local CHANGES = {
+	still = function() end,
+	zoom = function() zoom = 12 end,
+	swap = function() ns.ShoulderSwapButton:GetScript("OnClick")(ns.ShoulderSwapButton) end,
+	self = function()
+		target = "self"
+		wow.Fire("PLAYER_TARGET_CHANGED")
+	end,
+	outsideevent = function()
+		cvars.test_cameraOverShoulder = "0"
+		wow.Fire("CVAR_UPDATE", "test_cameraOverShoulder", "0")
+	end,
+	outsidesilent = function() cvars.test_cameraOverShoulder = "0" end,
+	talk = function() wow.Fire("GOSSIP_SHOW") end,
+	enemy = function()
+		target = "enemy"
+		wow.Fire("PLAYER_TARGET_CHANGED")
+	end,
+	editmode = function()
+		editOpen = true
+		local editMode = rawget(_G, "EditModeManagerFrame")
+		if editMode.OnShow then editMode.OnShow(editMode) end
+	end,
+}
+-- (Later on in the same cell: the window closed, yourself or the enemy cleared, Edit Mode closed.)
+local AFTER = {
+	self = { 120, function() target = nil wow.Fire("PLAYER_TARGET_CHANGED") end },
+	talk = { 120, function() wow.Fire("GOSSIP_CLOSED") end },
+	enemy = { 240, function() target = nil wow.Fire("PLAYER_TARGET_CHANGED") end },
+	editmode = { 60, function() editOpen = false end },
+}
+local SAMPLES = { [1] = true, [2] = true, [5] = true, [15] = true, [30] = true, [60] = true, [120] = true,
+	[240] = true, [480] = true }
+
+local function Num(name) return ("%.2f"):format(tonumber(cvars[name]) or 0) end
+local function Cell(c)
+	Setup(c.frames == "follow")
+	for _ = 1, 300 do Tick() end
+	CHANGES[c.change]()
+	local after = AFTER[c.change]
+	local out = {}
+	for i = 1, 480 do
+		if after and i == after[1] then after[2]() end
+		Tick()
+		if SAMPLES[i] then
+			out[#out + 1] = ("%d:%s/%s/%s/%.0f"):format(i, Num("test_cameraOverShoulder"),
+				Num("test_cameraTargetFocusInteractStrengthYaw"), Num("test_cameraTargetFocusEnemyStrengthYaw"),
+				cast.pts[1] and cast.pts[1][4] or 0)
+		end
+	end
+	return table.concat(out, " ")
+end
+
+local Matrix = dofile("Tools/offline/matrix.lua")
+Matrix.Run({
+	name = "shoulder-drive",
+	fixed = { client = client },
+	dims = { { "change", { "still", "zoom", "swap", "self", "outsideevent", "outsidesilent", "talk", "enemy",
+		"editmode" } }, { "frames", { "follow", "none" } } },
+	cell = Cell,
+	-- (Every cell as the two loops before 2026-12-02 gave it, read and found
+	-- right: the offset holds or glides, the turns glide in and back, the cast
+	-- bar slides with you and home in Edit Mode. But the offset set from
+	-- outside with no event and no frames following: put back within the
+	-- driver's look (POLL), not the next frame.)
+	pins = {
+		{ "change=still frames=follow", "1:1.50/0.00/0.00/-180 2:1.50/0.00/0.00/-180 5:1.50/0.00/0.00/-180 15:1.50/0.00/0.00/-180 30:1.50/0.00/0.00/-180 60:1.50/0.00/0.00/-180 120:1.50/0.00/0.00/-180 240:1.50/0.00/0.00/-180 480:1.50/0.00/0.00/-180" },
+		{ "change=still frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/0 120:1.50/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
+		{ "change=zoom frames=follow", "1:1.50/0.00/0.00/-178 2:1.50/0.00/0.00/-175 5:1.50/0.00/0.00/-164 15:1.50/0.00/0.00/-135 30:1.50/0.00/0.00/-123 60:1.50/0.00/0.00/-120 120:1.50/0.00/0.00/-120 240:1.50/0.00/0.00/-120 480:1.50/0.00/0.00/-120" },
+		{ "change=zoom frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/0 120:1.50/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
+		{ "change=swap frames=follow", "1:1.50/0.00/0.00/-180 2:1.50/0.00/0.00/-180 5:1.48/0.00/0.00/-179 15:1.28/0.00/0.00/-163 30:0.72/0.00/0.00/-106 60:-0.72/0.00/0.00/64 120:-1.50/0.00/0.00/180 240:-1.50/0.00/0.00/180 480:-1.50/0.00/0.00/180" },
+		{ "change=swap frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.48/0.00/0.00/0 15:1.28/0.00/0.00/0 30:0.72/0.00/0.00/0 60:-0.72/0.00/0.00/0 120:-1.50/0.00/0.00/0 240:-1.50/0.00/0.00/0 480:-1.50/0.00/0.00/0" },
+		{ "change=self frames=follow", "1:1.50/0.00/0.00/-144 2:1.50/0.00/0.00/-115 5:1.48/0.00/0.00/-59 15:1.27/0.00/0.00/-6 30:0.75/0.00/0.00/0 60:0.00/0.00/0.00/0 120:0.00/0.00/0.00/0 240:1.50/0.00/0.00/-180 480:1.50/0.00/0.00/-180" },
+		{ "change=self frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.48/0.00/0.00/0 15:1.27/0.00/0.00/0 30:0.75/0.00/0.00/0 60:0.00/0.00/0.00/0 120:0.00/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
+		{ "change=outsideevent frames=follow", "1:1.50/0.00/0.00/-180 2:1.50/0.00/0.00/-180 5:1.50/0.00/0.00/-180 15:1.50/0.00/0.00/-180 30:1.50/0.00/0.00/-180 60:1.50/0.00/0.00/-180 120:1.50/0.00/0.00/-180 240:1.50/0.00/0.00/-180 480:1.50/0.00/0.00/-180" },
+		{ "change=outsideevent frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/0 120:1.50/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
+		{ "change=outsidesilent frames=follow", "1:1.50/0.00/0.00/-180 2:1.50/0.00/0.00/-180 5:1.50/0.00/0.00/-180 15:1.50/0.00/0.00/-180 30:1.50/0.00/0.00/-180 60:1.50/0.00/0.00/-180 120:1.50/0.00/0.00/-180 240:1.50/0.00/0.00/-180 480:1.50/0.00/0.00/-180" },
+		{ "change=outsidesilent frames=none", "1:0.00/0.00/0.00/0 2:0.00/0.00/0.00/0 5:0.00/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/0 120:1.50/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
+		{ "change=talk frames=follow", "1:1.50/0.00/0.00/-180 2:1.50/0.00/0.00/-180 5:1.50/0.00/0.00/-180 15:1.50/0.02/0.00/-180 30:1.50/0.07/0.00/-180 60:1.50/0.26/0.00/-180 120:1.50/0.74/0.00/-180 240:1.50/0.32/0.00/-180 480:1.50/0.00/0.00/-180" },
+		{ "change=talk frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.02/0.00/0 30:1.50/0.07/0.00/0 60:1.50/0.26/0.00/0 120:1.50/0.74/0.00/0 240:1.50/0.32/0.00/0 480:1.50/0.00/0.00/0" },
+		{ "change=enemy frames=follow", "1:1.50/0.00/0.00/-180 2:1.50/0.00/0.00/-180 5:1.50/0.00/0.00/-180 15:1.50/0.00/0.01/-180 30:1.50/0.00/0.04/-180 60:1.50/0.00/0.13/-180 120:1.50/0.00/0.37/-180 240:1.50/0.00/0.50/-180 480:1.50/0.00/0.00/-180" },
+		{ "change=enemy frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.01/0 30:1.50/0.00/0.04/0 60:1.50/0.00/0.13/0 120:1.50/0.00/0.37/0 240:1.50/0.00/0.50/0 480:1.50/0.00/0.00/0" },
+		{ "change=editmode frames=follow", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/-36 120:1.50/0.00/0.00/-180 240:1.50/0.00/0.00/-180 480:1.50/0.00/0.00/-180" },
+		{ "change=editmode frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/0 120:1.50/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
+	},
+})
+
+-- What the driver asks a second standing still, settled over your shoulder
+-- (the poller asked ~12 settings and made ~5 strings a frame: 0.08 ms, runs
+-- q3bc7, qdb57). Only the driver: the old loops have none of this.
+if ns.ShoulderDriveState then
+	local format = string.format
+	-- luacheck: push ignore 122
+	string.format = function(...) formats = formats + 1 return format(...) end
+	-- luacheck: pop
+	for _, follow in ipairs({ true, false }) do
+		Setup(follow)
+		for _ = 1, 240 do Tick() end
+		reads, formats = 0, 0
+		local restFrames = 0
+		for _ = 1, 60 do
+			Tick()
+			if ns.ShoulderDriveState().resting then restFrames = restFrames + 1 end
+		end
+		local ok = restFrames >= 58 and reads <= 100
+		print(("%s shoulder-drive rest (frames follow %s): resting %d of 60 frames; %d setting reads and %d strings "
+			.. "in the second (5 full looks; every frame before: ~720 reads)"):format(ok and "PASS" or "FAIL",
+			follow and "on" or "off", restFrames, reads, formats))
+	end
+	-- luacheck: push ignore 122
+	string.format = format
+	-- luacheck: pop
+	-- (Off: no loop at all.)
+	db.shoulderCam, db.shoulderCamFrames = false, false
+	ns.ApplyShoulderCam()
+	for _ = 1, 120 do Tick() end
+	local state = ns.ShoulderDriveState()
+	print(("%s shoulder-drive off: the driver's frame hidden (%s)"):format(state.shown and "FAIL" or "PASS",
+		tostring(state.shown)))
+end

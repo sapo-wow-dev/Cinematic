@@ -15,7 +15,9 @@
 --   8 questlive   that focus held 10 s with the profiler on: whether the game
 --                 puts the tracker's alphas back itself (the walk's probe)
 --   9 shoulderfollow  the Shoulder Cam's Frames follow you loop, x 60 (with
---                 Shoulder Cam and Frames follow you on; its garbage per call)
+--                 Shoulder Cam and Frames follow you on; its garbage per call);
+--                 then its driver resting standing still, woken by a shoulder
+--                 swap (and swapped back)
 --  10 ringlook    the Cooldown Manager's drain ring look, x 60 (with a ring set
 --                 on a tracked buff)
 --  11 idleloops   the loops moved off the frame loop: asleep standing still
@@ -292,13 +294,44 @@ ns.TestKit.Define({
 		end },
 		-- (2026-11-30: ~7 KB a frame of garbage, its point reads: 273-692 KB/s.)
 		{ key = "shoulderfollow", title = "Shoulder Cam: Frames follow you", seconds = 3, run = function(r)
-			local follower = ns.shoulderFollower
-			local run = follower and follower:GetScript("OnUpdate")
+			-- (The frames' part of the Shoulder Cam driver since 2026-12-02: its own loop before.)
+			local run = ns.ShoulderFollowStep
 			if not run then return r:Skip("the follower is missing") end
 			if not (ns.Setting("shoulderCam") and ns.GetDB().shoulderCamFrames) then
 				return r:Skip("Shoulder Cam or its Frames follow you is off")
 			end
-			Bench(r, "shoulderfollow", "Shoulder Cam follower (Frames follow you)", function() run(follower, 1 / 60) end)
+			Bench(r, "shoulderfollow", "Shoulder Cam follower (Frames follow you)", function() run(nil, 1 / 60) end)
+			-- The driver (2026-12-02: the poller and the follower as one loop
+			-- that rests while nothing moves). Standing still it rests; a
+			-- shoulder swap wakes it at once and the offset glides across;
+			-- settled again, it rests. Swapped back after, to your side.
+			local State, swap = ns.ShoulderDriveState, ns.ShoulderSwapButton
+			if not (State and swap) then return r:Log("the Shoulder Cam driver is missing: rest not checked") end
+			local frames, resting = 0, 0
+			local watch = CreateFrame("Frame")
+			watch:SetScript("OnUpdate", function()
+				frames = frames + 1
+				if State().resting then resting = resting + 1 end
+			end)
+			r:Sleep(3)
+			watch:SetScript("OnUpdate", nil)
+			r:Verdict(frames > 0 and resting >= frames * 0.9, ("standing still the driver rests: %d of %d frames"):format(
+				resting, frames))
+			local before = GetCVar("test_cameraOverShoulder")
+			swap:Click()
+			r:Sleep(0.1)
+			local awake, moved = not State().resting, GetCVar("test_cameraOverShoulder") ~= before
+			r:Verdict(awake and moved, ("a shoulder swap wakes it: awake %s, the offset %s -> %s"):format(tostring(awake),
+				tostring(before), tostring(GetCVar("test_cameraOverShoulder"))))
+			local settled = Within(r, (tonumber(ns.GetDB().shoulderCamSwapTime) or 1.5) + 2, function()
+				return State().resting
+			end)
+			r:Verdict(settled, ("settled on the other shoulder it rests again (offset %s)"):format(
+				tostring(GetCVar("test_cameraOverShoulder"))))
+			swap:Click()
+			Within(r, (tonumber(ns.GetDB().shoulderCamSwapTime) or 1.5) + 2, function() return State().resting end)
+			r:Log(("back on your side: offset %s, resting %s"):format(tostring(GetCVar("test_cameraOverShoulder")),
+				tostring(State().resting)))
 		end },
 		-- (2026-11-30: 4.1 KB and 0.51 ms a look in a recording, ~4 a second.)
 		{ key = "ringlook", title = "Cooldown Manager drain ring look", seconds = 3, run = function(r)
