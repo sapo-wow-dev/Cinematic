@@ -1,10 +1,10 @@
 -- The replay bench held to the game's garbage (Lua 5.1, or Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/simgarbage.lua
 -- The druid's standing-still minute (Tools/sim/scenarios/calibrate-still-forever,
--- simcalstill q76ab) played with the dev copy's saved settings, set against
+-- simcalstill q5ee9) played with the dev copy's saved settings, set against
 -- the game's own rows for that state, kept here (the logs aren't in the repo):
--- /cine debug perf's garbage by row, collection paused (qdb57), and its icon
--- walk step (cdmwalk, q28c9). Each row the bench has matched within 2x a call
+-- /cine debug perf's garbage by row, collection paused (q7560), its icon walk
+-- step (cdmwalk, q28c9) and the four jobs split (partsplit, q844a). Each row the bench has matched within 2x a call
 -- must stay so: a bench change that breaks one fails here. Rows still off are
 -- listed with why (not checked). Tools/sim/garbage.lua does the comparing, so
 -- it's checked end to end too. With no saved settings on this PC: SKIP.
@@ -17,29 +17,38 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
 
--- The game's rows, qdb57 (2026-12-02 11:22, Forever, the level 28 druid in
--- Wetlands, standing still, CineMode, 89 fps): name, KB a second, calls a
--- frame, KB a call, parent.
+-- The game's rows, q7560 (2026-12-02 15:38, Forever, the level 29 druid in
+-- Wetlands, standing still, CineMode, 104 fps; it replaced qdb57, measured
+-- before that day's perf fixes): name, KB a second, calls a frame, KB a
+-- call, parent.
 local GAME = {
-	{ "Update tick", 43.95, 1.00, 0.496 },
-	{ "UpdateFrames", 24.35, 0.01, 24.352, "Update tick" },
-	{ "loop QuestGlow.lua:1274", 9.42, 0.07, 1.570 },
-	{ "UpdateTint", 7.05, 0.12, 0.646, "Update tick" },
-	{ "UpdateReadyOnly", 5.33, 0.12, 0.489, "Update tick" },
-	{ "Plate marks When check", 4.74, 0.02, 2.493 },
-	{ "Cooldown Missing pass", 4.47, 0.04, 1.147 },
-	{ "BuildManagedListStep", 4.27, 0.02, 1.940, "Update tick" },
+	{ "Update tick", 25.56, 1.00, 0.245 },
+	{ "loop QuestGlow.lua:1274", 9.42, 0.06, 1.568 },
+	{ "UpdateTint", 6.98, 0.11, 0.634, "Update tick" },
+	{ "UpdateFrames", 6.94, 0.01, 6.930, "Update tick" },
+	{ "Cooldown Missing pass", 5.66, 0.04, 1.451 },
+	{ "UpdateReadyOnly", 4.79, 0.11, 0.435, "Update tick" },
+	{ "BuildManagedListStep", 4.35, 0.02, 1.975, "Update tick" },
+	{ "frames pass: peeks and minimap reveal", 3.86, 0.01, 3.858, "Update tick" },
+	{ "minimap reveal: quest areas look", 3.74, 0.00, 37.344, "Update tick" },
+	{ "loop CooldownRing.lua:706", 3.27, 1.00, 0.031 },
 	{ "Drain ring watcher", 3.23, 0.04, 0.828, "loop CooldownRing.lua:706" },
-	{ "loop CooldownRing.lua:706", 3.17, 1.00, 0.036 },
-	{ "IsCameraOffHere", 3.10, 0.04, 1.000, "Update tick" },
-	{ "Enemies in yd fade", 2.61, 0.06, 0.466 },
-	{ "loop CooldownStacks.lua:216", 1.90, 1.00, 0.021 },
-	{ "Cooldown stacks", 1.84, 0.06, 0.375, "loop CooldownStacks.lua:216" },
-	{ "Camera director guard", 1.67, 1.00, 0.019 },
-	{ "Cooldown numbers", 1.43, 0.02, 0.750 },
+	{ "IsCameraOffHere", 3.08, 0.03, 0.991, "Update tick" },
+	{ "Server message watch", 2.12, 0.04, 0.544 },
+	{ "loop CooldownStacks.lua:216", 1.86, 1.00, 0.018 },
+	{ "Cooldown stacks", 1.80, 0.05, 0.375, "loop CooldownStacks.lua:216" },
+	{ "Camera director guard", 1.65, 1.00, 0.016 },
+	{ "Camera director", 1.60, 0.04, 0.409, "Camera director guard" },
+	{ "Cooldown numbers", 1.50, 0.02, 0.750 },
+	{ "Shoulder Cam self select", 1.49, 0.04, 0.382 },
+	{ "frames pass: mouse hover", 1.40, 0.01, 1.400, "Update tick" },
 }
 -- Held within 2x a call (the round that brought each: 2026-12-02).
 local HELD = {
+	["Update tick"] = "its parts' gaps closed",
+	["frames pass: peeks and minimap reveal"] = "your map and its quests recorded",
+	["minimap reveal: quest areas look"] = "your map and its quests recorded, a position a Vector2D as the game's",
+	["Shoulder Cam self select"] = "bench artifacts gone",
 	["loop QuestGlow.lua:1274"] = "the minimap tracking menu recorded",
 	["UpdateTint"] = "bench artifacts gone",
 	["IsCameraOffHere"] = "bench artifacts gone",
@@ -53,14 +62,12 @@ local HELD = {
 }
 -- Off, not checked, and why (Tools/sim notes: sim-bench-garbage.md).
 local OFF = {
-	["Update tick"] = "the sum of its parts' gaps below",
-	["UpdateFrames"] = "the minimap's quest-area look runs far less since 411a9c5 (the game's row is from before)",
-	["UpdateReadyOnly"] = "not known (one pass: game 0.19 KB, bench 0, q28c9)",
-	["Plate marks When check"] = "not known",
-	["Enemies in yd fade"] = "about a quarter of the game's since the bench's own timer garbage was left out; its one "
-		.. "full look matches the game's (split-near below): how often it looks, not known",
-	["Camera director guard"] = "about half the game's or under, moving with the addon code changed after qdb57 and with "
-		.. "the recording (the same with the committed bench); a fresh perf baseline would settle it",
+	["UpdateFrames"] = "about 0.4 of the game's; its mouse hover part about a quarter: not known",
+	["frames pass: mouse hover"] = "about a quarter of the game's: not known",
+	["UpdateReadyOnly"] = "each piece matches (split rows below), the whole pass a seventh: not known",
+	["Server message watch"] = "none on the bench: not known",
+	["Camera director guard"] = "just under half the game's: not known",
+	["Camera director"] = "just under half the game's: not known",
 }
 
 -- The dev copy's saved settings (as Tools/sim/garbage.lua finds them).
@@ -79,7 +86,7 @@ end
 
 local log = os.tmpname()
 local f = assert(io.open(log, "w"))
-f:write("11:22:29   standing still, garbage by row (collection paused, 10 s at 89 fps): 79.6 KB a second in the rows\n")
+f:write("15:38:14   standing still, garbage by row (collection paused, 10 s at 104 fps): 58.0 KB a second in the rows\n")
 for _, row in ipairs(GAME) do
 	f:write(("11:22:29     %s%s: %.2f KB a second, %.2f calls a frame, %.3f KB a call%s\n"):format(row[5] and "> " or "",
 		row[1], row[2], row[3], row[4], row[5] and (" (under " .. row[5] .. ")") or ""))

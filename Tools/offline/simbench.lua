@@ -802,6 +802,7 @@ do
 		"11:16:42     Update tick: 44.76 KB a second, 1.00 calls a frame, 0.512 KB a call\n",
 		"11:16:42       > UpdateFrames: 25.95 KB a second, 0.01 calls a frame, 25.923 KB a call (under Update tick)\n",
 		"11:16:42     loop QuestGlow.lua:1274: 9.43 KB a second, 0.07 calls a frame, 1.570 KB a call\n",
+		"11:16:42       > minimap reveal: quest areas look: 3.74 KB a second, 0.00 calls a frame, 37.344 KB a call (under Update tick)\n",
 		"11:16:42   cvar: UnitNameNPC = 1\n")
 	f:close()
 	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/garbage.lua idle --log "%s" --saved none 2>&1'):format(log))
@@ -810,6 +811,8 @@ do
 	os.remove(log)
 	Check("garbage.lua reads the game's rows and sets the bench's beside them",
 		out:find("44.76%s+[%d.]+%s+0.512") ~= nil and out:find("UpdateFrames (under Update tick)", 1, true) ~= nil
+		-- (A row whose name holds a colon read whole.)
+		and out:find("37%.344[^\n]*minimap reveal: quest areas look %(under Update tick%)") ~= nil
 		and out:find("rows within 2x a call", 1, true) ~= nil and out:find("77.1 with the profiler off", 1, true) ~= nil,
 		out:sub(1, 600))
 	Check("garbage.lua: the time block, the game's order and the bench's (not calibrated)",

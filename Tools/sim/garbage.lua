@@ -58,7 +58,11 @@ local function ReadLog(path)
 		elseif text:find("the profiler off: our garbage", 1, true) then
 			game.offKb = tonumber(text:match("our garbage ([%d.]+) KB"))
 		else
-			local row, rest = text:match("^%s+>?%s*(.-): (.+)$")
+			-- (The name up to the numbers: a part's name can hold a colon,
+			-- "minimap reveal: quest areas look".)
+			local row, rest = text:match("^%s+>?%s*(.-): ([%d.]+ KB a second.*)$")
+			if not row then row, rest = text:match("^%s+>?%s*(.-): ([%d.]+ ms a frame.*)$") end
+			if not row then rest = text:match("^%s+>?%s*.-: (.+)$") end
 			local parent = rest and rest:match("%(under (.-)%)$")
 			if block == "kb" and rest and rest:find("KB a call", 1, true) then
 				local kbs, perFrame, kbCall = rest:match("^([%d.]+) KB a second, ([%d.]+) calls a frame, ([%d.]+) KB a call")
