@@ -196,5 +196,81 @@ do
 	Check("a new line: pairs", Mine() == before + 1)
 end
 
+-- 11. The Combat Log's "What happened to me?" filter (2026-12-01, Forever:
+-- only Thorns showed): it sends no line for your hits. The rule (the user,
+-- 2026-12-01): only ever your own damage and heals, so hits still wait for
+-- lines (none counted as yours without one); the player is told once to
+-- click My actions, and at logout the saved filter is set to one that sends
+-- yours. Filter parts as Blizzard_CombatLog.lua and the saved file have them.
+do
+	local Sends = ns.CombatTextFilterSendsYours
+	local ME, PET = 17681, 12561
+	local function With(current, settings)
+		Blizzard_CombatLog_Filters = current -- luacheck: ignore 111
+		Blizzard_CombatLog_CurrentSettings = settings -- luacheck: ignore 111
+		now = now + 6
+	end
+	local function Running()
+		return (ns.CombatTextStateLine():match("running=(%a+)"))
+	end
+	local myActions = { name = "My actions", filters = {
+		{ eventList = { SWING_DAMAGE = true }, sourceFlags = { [ME] = true } },
+		{ eventList = { SWING_DAMAGE = true }, destFlags = { [ME] = false, [PET] = false } } } }
+	local whatHappened = { name = "What happened to me?", filters = {
+		{ eventList = { SWING_DAMAGE = true }, sourceFlags = { [32334] = false, [PET] = false, [ME] = false } },
+		{ eventList = { SWING_DAMAGE = true }, destFlags = { [ME] = true, [PET] = false } } } }
+	local msbt = { name = "MSBT combat", filters = {
+		{ eventList = { SWING_DAMAGE = true }, sourceFlags = { [ME] = true, [PET] = true } } } }
+	local all = { currentFilter = 1, filters = { myActions, whatHappened, msbt } }
+	Check("filter 11: Sends is on ns", type(Sends) == "function")
+	ns.db.styleGeneral, ns.db.combatTextStyle = true, true
+	local told, keptPrint = 0, ns.Print
+	ns.Print = function(text) if tostring(text):find("My actions", 1, true) then told = told + 1 end end
+	local keptLog = C_CombatLog
+	C_CombatLog = setmetatable({ AreFilteredEventsEnabled = function() return true end }, -- luacheck: ignore 111 121
+		{ __index = keptLog })
+	With(all, myActions)
+	Check("My actions: sends yours", Sends() == true)
+	Check("and the log runs for hits (they wait for lines)", Running() == "true", ns.CombatTextStateLine():match("running=%a+"))
+	all.currentFilter = 2
+	With(all, whatHappened)
+	Check("What happened to me?: sends none of yours", Sends() == false)
+	Check("and hits still wait for lines (never all counted)", Running() == "true", ns.CombatTextStateLine():match("running=%a+"))
+	all.currentFilter = 3
+	With(all, msbt)
+	Check("MSBT's: sends yours", Sends() == true)
+	-- (No current settings yet: the saved current filter.)
+	all.currentFilter = 2
+	With(all, nil)
+	Check("no current settings, saved What happened to me?: none", Sends() == false)
+	-- (A name's right-click "everything": a part with no flags at all.)
+	With(all, { filters = { {} }, isTemp = true })
+	Check("right-click Everything: sends yours", Sends() == true)
+	With(nil, nil)
+	Check("no Blizzard_CombatLog loaded: as before (sends)", Sends() == true)
+	Check("within 5 s the reading is kept", (function()
+		With(all, whatHappened)
+		local first = Sends()
+		Blizzard_CombatLog_CurrentSettings = myActions -- luacheck: ignore 111
+		now = now + 1
+		return first == false and Sends() == false
+	end)())
+	Check("the player told once to click My actions", told == 1, told)
+	-- (At logout: What happened to me? saved -> My actions; one that sends yours left alone.)
+	local Fix = ns.CombatTextFixFilterAtLogout
+	all.currentFilter = 2
+	With(all, whatHappened)
+	Check("at logout: What happened to me? set to My actions", Fix and Fix() == 1 and all.currentFilter == 1, all.currentFilter)
+	all.currentFilter = 3
+	Check("at logout: MSBT's left alone", Fix() == nil and all.currentFilter == 3, all.currentFilter)
+	ns.db.combatTextStyle = false
+	all.currentFilter = 2
+	Check("at logout, the page off: left alone", Fix() == nil and all.currentFilter == 2, all.currentFilter)
+	ns.db.combatTextStyle = true
+	ns.Print = keptPrint
+	With(nil, nil)
+	C_CombatLog = keptLog -- luacheck: ignore 111 121
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

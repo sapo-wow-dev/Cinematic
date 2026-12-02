@@ -720,12 +720,132 @@ local function Restricted()
 	return IsRestricted ~= nil and ns.Check.True(IsRestricted())
 end
 
+-- The Combat Log's filter must send a line for each hit and heal of yours:
+-- that line is how a hit is told to be yours (the rule: only ever your own
+-- damage and heals). Its "What happened to me?" filter (2026-12-01, Forever
+-- druid) sends lines only for what's done to you: every hit of yours waited
+-- for a line, none came, all were left out; only Thorns showed (a hit on you
+-- vouches for it, Off-class). A filter sends yours when one of its parts
+-- takes you as a source (or any source) and isn't kept to what lands on you
+-- or your pet. Blizzard_CombatLog.lua: Blizzard_CombatLog_CurrentSettings is
+-- the filter applied, a name's right-click menu included; filters[currentFilter]
+-- else. Read again every few seconds: the player can pick another.
+-- Never switched from here mid-session: an addon calling the game's filter
+-- code taints its combat log processor, every line erroring till a /reload
+-- (engine rule forever.combatlog.quick-button-call-taints). So the player is
+-- told once to click My actions, and at logout the saved filter is set to one
+-- that sends yours, loaded clean at the next login (MSBT Forever writes its
+-- own the same way, at logout).
+local FilterSendsYours, FilterLists
+do
+local function SendsYours(settings, event)
+	if type(settings) ~= "table" or type(settings.filters) ~= "table" then return nil end
+	local MINE = rawget(_G, "COMBATLOG_FILTER_MINE") or 17681
+	local PET = rawget(_G, "COMBATLOG_FILTER_MY_PET") or 12561
+	local me = UnitGUID("player")
+	me = Plain(me) and me or nil
+	for _, part in pairs(settings.filters) do
+		if type(part) == "table" then
+			local source, dest = part.sourceFlags, part.destFlags
+			local fromYou = type(source) ~= "table" or source[MINE] == true or (me and source[me] == true)
+			local onYouOnly = false
+			if type(dest) == "table" then
+				local any, other = false, false
+				for key, on in pairs(dest) do
+					if on == true then
+						any = true
+						if key ~= MINE and key ~= PET and key ~= me then other = true end
+					end
+				end
+				onYouOnly = any and not other
+			end
+			if fromYou and not onYouOnly
+				and (not event or type(part.eventList) ~= "table" or part.eventList[event] == true) then
+				return true
+			end
+		end
+	end
+	return false
+end
+local function SavedFilters()
+	local all = rawget(_G, "Blizzard_CombatLog_Filters")
+	if Plain(all) and type(all) == "table" and type(all.filters) == "table" then return all end
+end
+local yoursFilter = { at = -10, sends = true, told = false }
+FilterSendsYours = function(fresh)
+	local now = GetTime()
+	if not fresh and now - yoursFilter.at < 5 then return yoursFilter.sends end
+	yoursFilter.at = now
+	local ok, sends = pcall(function()
+		local settings = rawget(_G, "Blizzard_CombatLog_CurrentSettings")
+		if not (Plain(settings) and type(settings) == "table" and type(settings.filters) == "table") then
+			local all = SavedFilters()
+			settings = all and all.filters[all.currentFilter]
+		end
+		return SendsYours(settings)
+	end)
+	sends = not ok or sends ~= false
+	if sends ~= yoursFilter.sends then
+		ns.Log("combattext", sends and "the Combat Log's filter sends your hits again"
+			or "the Combat Log's filter sends no lines for your hits: your numbers can't show till it's My actions")
+	end
+	if not sends and not yoursFilter.told and ns.StyleOn and ns.StyleOn("combatTextStyle") then
+		yoursFilter.told = true
+		ns.Print(ns.L["Combat text: your Combat Log is on a filter that hides your own hits, so your numbers can't show. Click My actions above the Combat Log tab (or log out and back in: Cinematic sets it back at logout)."])
+	end
+	yoursFilter.sends = sends
+	return sends
+end
+ns.CombatTextFilterSendsYours = FilterSendsYours
+-- (Whether the filter as it stands sends your lines of this event: My actions
+-- has no DAMAGE_SHIELD (Thorns), checked in the saved file 2026-12-01. Read
+-- again every few seconds; no filter to read: yes, as before.)
+local listed = {}
+FilterLists = function(event)
+	local now = GetTime()
+	local seen = listed[event]
+	if seen and now - seen.at < 5 then return seen.yes end
+	local ok, yes = pcall(function()
+		local settings = rawget(_G, "Blizzard_CombatLog_CurrentSettings")
+		if not (Plain(settings) and type(settings) == "table" and type(settings.filters) == "table") then
+			local all = SavedFilters()
+			settings = all and all.filters[all.currentFilter]
+		end
+		return SendsYours(settings, event)
+	end)
+	yes = not ok or yes ~= false
+	listed[event] = { at = now, yes = yes }
+	return yes
+end
+ns.CombatTextFilterLists = FilterLists
+-- (At logout: the saved filter, if it sends none of yours, set to the first
+-- that does, My actions first. Read from disk at the next login.)
+local function FixFilterAtLogout()
+	if not (ns.StyleOn and ns.StyleOn("combatTextStyle")) then return end
+	local all = SavedFilters()
+	if not all or SendsYours(all.filters[all.currentFilter]) ~= false then return end
+	for i, filter in ipairs(all.filters) do
+		if SendsYours(filter) then
+			ns.Log("combattext", ("at logout: the Combat Log's filter set from %s to %s (%s): it sends your hits"):format(
+				tostring(all.currentFilter), i, tostring(filter.name)))
+			all.currentFilter = i
+			return i
+		end
+	end
+end
+ns.CombatTextFixFilterAtLogout = FixFilterAtLogout
+local filterAtLogout = CreateFrame("Frame")
+filterAtLogout:RegisterEvent("PLAYER_LOGOUT")
+filterAtLogout:SetScript("OnEvent", function() pcall(FixFilterAtLogout) end)
+end
+
 -- (Waiting for the first line is retail's only. On Forever every hit before
 -- it counted as yours: after a login or /reload, standing by someone else's
 -- fight showed their hits and heals (2026-11-19). Forever's lines come with
 -- your first action of the session, so its hits wait for them from the start.)
 local function LogRunning()
 	if not logListening or Restricted() then return false end
+	FilterSendsYours() -- (the player told once when it can't send yours)
 	if ns.isRetail and not logLines then return false end
 	if not (C_CombatLog and C_CombatLog.AreFilteredEventsEnabled) then return false end
 	local ok, on = pcall(C_CombatLog.AreFilteredEventsEnabled)
@@ -2294,7 +2414,8 @@ function ns.CombatNumbersToggle()
 		ns.combatTextBlocked and (", but held back: " .. ns.combatTextBlocked .. " is loaded") or "",
 		GAME_NUMBERS.active and "off" or "showing", db.hideWorldText and "hidden after a relog" or "showing",
 		tostring(GAME_FONT),
-		LogRunning() and "combat log lines" or (logListening and (logLines and "log off: all hits count"
+		not FilterSendsYours() and "the Combat Log's filter sends no lines for your hits: none can show"
+		or LogRunning() and "combat log lines" or (logListening and (logLines and "log off: all hits count"
 			or "no log lines have come: all hits count") or "no log on this client"),
 		whose.mine, whose.others)
 	ns.Print(text)
