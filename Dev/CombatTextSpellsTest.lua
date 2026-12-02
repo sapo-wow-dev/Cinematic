@@ -213,5 +213,115 @@ ns.TestKit.Define({
 			r:Shot("the Add list", { behind = pick })
 			if pick then pick:Hide() end
 		end },
+		-- (2026-12-01, Forever: with the Combat Log on "What happened to me?"
+		-- every hit of yours waited for a line that never came and was left
+		-- out; only Thorns showed. The rule (the user): only ever your own
+		-- damage and heals. So the player is told once to click My actions,
+		-- and at logout (a /reload too) the saved filter is set to one that
+		-- sends yours. Never switched from code mid-session: that taints the
+		-- game's combat log, run qeb3b.)
+		{ key = "filter", title = "Combat Log on \"What happened to me?\": told, set back at the reload", run = function(r)
+			local Sends = ns.CombatTextFilterSendsYours
+			local filters = rawget(_G, "Blizzard_CombatLog_Filters")
+			if not Sends then return r:Fail("ns.CombatTextFilterSendsYours missing (Style/CombatTextStyle.lua not loaded?)") end
+			if not (type(filters) == "table" and type(filters.filters) == "table") then
+				return r:Skip("the game's Combat Log isn't loaded (no filters)")
+			end
+			r:Set("styleGeneral", true)
+			r:Set("combatTextStyle", true)
+			r:Set("combatTextNumbers", true)
+			r:Set("combatTextDamageBy", "ours")
+			ns.RefreshCombatTextStyle()
+			local kept = filters.currentFilter
+			r:Log(("Combat Log filter now: %s (%s), sends yours %s"):format(tostring(kept),
+				tostring(filters.filters[kept] and filters.filters[kept].name), tostring(Sends(true))))
+			-- (Already on a filter that sends yours: nothing to check here, and
+			-- never asked to break it (run q326f asked, and was cut off).)
+			if Sends(true) ~= false then
+				return r:Skip("your Combat Log's filter already sends your hits: nothing to set back")
+			end
+			-- (The chat line, from the log: it may have come at login.)
+			local said = false
+			for _, line in ipairs(ns.db.log or CinematicDB.log or {}) do
+				if tostring(line):find("can't show till it's My actions", 1, true) then said = true end
+			end
+			r:Verdict(said, "the filter that hides your hits is noticed (logged; the chat line goes with it)")
+			r:Verdict(ns.CombatTextStateLine():match("running=(%a+)") == "true",
+				"hits still wait for lines: no one else's counted as yours")
+			r:WaitFor("Reload: Cinematic sets the Combat Log back to a filter with your hits as it saves.", {
+				check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "after", title = "after the reload: your filter, your hits", run = function(r)
+			local Sends = ns.CombatTextFilterSendsYours
+			local filters = rawget(_G, "Blizzard_CombatLog_Filters")
+			if not (Sends and type(filters) == "table" and type(filters.filters) == "table") then
+				return r:Skip("the game's Combat Log isn't loaded (no filters)")
+			end
+			local index = filters.currentFilter
+			local name = tostring(filters.filters[index] and filters.filters[index].name)
+			r:Verdict(Sends(true) == true, ("Combat Log filter after the reload: %s (%s), sends your hits"):format(tostring(index), name))
+			r:Set("styleGeneral", true)
+			r:Set("combatTextStyle", true)
+			r:Set("combatTextNumbers", true)
+			r:Set("combatTextDamageBy", "ours")
+			ns.RefreshCombatTextStyle()
+			state = state or {}
+			state.oldRecord = state.oldRecord or ns.combatTextRecord
+			local drawn, leftOut, first = 0, 0, nil
+			-- (Run qccaa, 2026-12-01: 4 of 9 left out alone under My actions, all
+			-- hits not of school 1, their lines 0.2-0.4 s off or late. So the
+			-- fight is recorded whole: each plate hit on your target with its
+			-- school and flag, each line with its color and order, each cast of
+			-- yours, and the page's own steps (waits, takes, LEFT OUT), timed.)
+			local tape, t0 = {}, GetTime()
+			local function Tape(text)
+				if #tape < 400 then tape[#tape + 1] = ("%.3f %s"):format(GetTime() - t0, text) end
+			end
+			local function S(v)
+				if issecretvalue and issecretvalue(v) then return "secret" end
+				if type(v) == "number" then return ("%.3f"):format(v) end
+				return tostring(v)
+			end
+			local spy = CreateFrame("Frame")
+			pcall(spy.RegisterEvent, spy, "COMBAT_LOG_MESSAGE")
+			pcall(spy.RegisterUnitEvent, spy, "UNIT_COMBAT", "target", "player")
+			pcall(spy.RegisterUnitEvent, spy, "UNIT_SPELLCAST_SUCCEEDED", "player")
+			pcall(spy.RegisterEvent, spy, "PLAYER_SWING") -- (your own swings only, per its docs: never seen on Forever yet)
+			spy:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
+				if event == "COMBAT_LOG_MESSAGE" then
+					Tape(("LOG line color %s,%s,%s order %s"):format(S(a2), S(a3), S(a4), S(a5)))
+				elseif event == "UNIT_COMBAT" then
+					Tape(("%s UNIT_COMBAT %s flag %s school %s"):format(a1 == "player" and "ON YOU" or "TARGET", S(a2), S(a3), S(a5)))
+				elseif event == "PLAYER_SWING" then
+					Tape(("PLAYER_SWING duration %s type %s"):format(S(a1), S(a2)))
+				else
+					local name = not (issecretvalue and issecretvalue(a3)) and C_Spell and C_Spell.GetSpellName
+						and C_Spell.GetSpellName(a3)
+					Tape(("CAST %s (%s)"):format(tostring(name), S(a3)))
+				end
+			end)
+			ns.combatTextRecord = function(text)
+				text = tostring(text)
+				if state.oldRecord then pcall(state.oldRecord, text) end
+				if text:find("^DRAWN ") then
+					drawn = drawn + 1 first = first or GetTime()
+					Tape("page: DRAWN")
+				elseif not text:find("^plate hit ") then
+					Tape("page: " .. text:sub(1, 140))
+				end
+				if text == "LEFT OUT" then leftOut = leftOut + 1 end
+			end
+			r:WaitFor("Hit a mob for about 10 seconds (swings and spells). Your numbers should show on it.", {
+				check = function() return first and GetTime() - first >= 10 and drawn >= 4 and "fought" end })
+			-- (Hits still waiting decided before counting: a Thorns hit waits up
+			-- to 0.8 s for the hit on you; run q2c57 stopped at its landing.)
+			r:Sleep(1.5)
+			ns.combatTextRecord = state.oldRecord
+			spy:UnregisterAllEvents()
+			r:Log(("the fight, timed from the ask (%d lines):"):format(#tape))
+			for _, line in ipairs(tape) do r:Log("  " .. line) end
+			r:Shot("your numbers after the reload")
+			r:Verdict(drawn >= 4 and leftOut == 0, ("your hits drawn: %d, left out: %d (alone: none should be)"):format(drawn, leftOut))
+		end },
 	},
 })

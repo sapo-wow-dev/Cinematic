@@ -19,12 +19,35 @@ return {
       pattern = "any frame of ours anchored to a StaticPopup (or any frame a secure cover sits on) and then moved or resized",
     },
     dont = "Don't anchor our frames to the game's popups: read where the popup is and anchor to UIParent at that spot.",
-    fix = "2026-11-30: box.Place reads the lowest popup's bottom and anchors the box to UIParent there, re-placed when that spot changes",
-    seen = { "2026-11-30" },
+    fix = "2026-11-30: box.Place reads the lowest popup's bottom and anchors the box to UIParent there, re-placed when that spot changes. 2026-12-01 (back x13, run qeb3b): the kit's big-button holder (Dev/TestKit.lua BigHolder, carrying the secure Reload button) was anchored TOP to the box's BOTTOM, a protected family again; it is now placed at the box's bottom against UIParent, moved out of fights only",
+    seen = { "2026-11-30", "2026-12-01" },
     example = [[13:29:42 x1  blocked  (CinematicDev)
   CinematicDev: Frame:SetSize() (in combat)
       [C]: in function 'SetSize'
       [CinematicDev/Frames.lua]:9768: in function 'Fit']],
+  },
+  {
+    id = "combat-log-quick-button-taint",
+    status = "fixed",
+    title = "A test switched the Combat Log's filter from addon code and tainted the game's combat log",
+    match = {
+      any = { "ClearEventFilters()", "AddEventFilter()", "GetCurrentEntryInfo()", "GetCurrentEventInfo()",
+        "Blizzard_CombatLogProcessor.lua:280" },
+    },
+    why = {
+      call = "Blizzard_CombatLog_QuickButton_OnClick(i) in Dev/CombatTextSpellsTest.lua's filter step",
+      caller = "the ctspells kit test, switching to \"What happened to me?\" and back",
+      path = "addon calls the quick button's function -> C_CombatLog.ApplyFilterSettings from tainted code -> ClearEventFilters / AddEventFilter forbidden -> the processor's state tainted -> every later line: GetCurrentEntryInfo forbidden, GenerateMessage 'sub' got nil (x600, run qeb3b, 2026-12-01), till /reload",
+      rule = "Combat Log filter functions called by an addon run its C_CombatLog filter calls tainted (engine rule)",
+      pattern = "any of our code calling Blizzard_CombatLog_* functions that apply filters",
+    },
+    dont = "Never call Blizzard_CombatLog_QuickButton_OnClick or other filter-applying Combat Log functions; read the filter tables, and ask the player to click.",
+    engine = { "forever.combatlog.quick-button-call-taints" },
+    fix = "2026-12-01: the step only reads the filter and asks the player to click \"What happened to me?\" (and back) when not on it",
+    seen = { "2026-12-01" },
+    example = [[15:42:04 forbidden x300  CinematicDev: GetCurrentEntryInfo() (out of combat)
+15:42:04 error x300  ...d_CombatLogProcessor/Blizzard_CombatLogProcessor.lua:280: bad argument #1 to 'sub' (string expected, got nil)
+15:42:18 forbidden x3  CinematicDev: ClearEventFilters() (out of combat)]],
   },
   {
     id = "recorder-secret-unit-key",

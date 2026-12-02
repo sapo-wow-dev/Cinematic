@@ -683,13 +683,22 @@ local function BigHolder()
 		self.t = self.t + dt
 		local a = 0.45 + 0.35 * math.sin(self.t * 4)
 		for _, glow in pairs(glows) do if glow:IsShown() then glow:SetAlpha(a) end end
-		-- (Under the box, wherever it sits: it moves down for a popup.)
+		-- (Under the box, wherever it sits: it moves down for a popup.) Placed
+		-- at the box's bottom, not anchored to it: this holder carries the
+		-- secure Reload button, so the box anchored in its family was locked
+		-- with it in a fight and each Fit blocked (ADDON_ACTION_BLOCKED
+		-- Frame:SetSize x13, run qeb3b, 2026-12-01). Moved out of fights only.
+		if InCombatLockdown() then return end
 		local box = ns.padTestBox
-		local want = box and box:IsShown() and box or nil
-		if self.anchor ~= want then
-			self.anchor = want
+		local bottom = box and box:IsShown() and box:GetBottom()
+		local y
+		if bottom then
+			y = math.floor(bottom * box:GetEffectiveScale() / self:GetEffectiveScale() + 0.5) - 18
+		end
+		if self.placedY ~= (y or false) then
+			self.placedY = y or false
 			self:ClearAllPoints()
-			if want then self:SetPoint("TOP", want, "BOTTOM", 0, -18) else self:SetPoint("TOP", UIParent, "TOP", 0, -300) end
+			if y then self:SetPoint("TOP", UIParent, "BOTTOM", 0, y) else self:SetPoint("TOP", UIParent, "TOP", 0, -300) end
 		end
 	end)
 	bigHolder:SetPoint("TOP", UIParent, "TOP", 0, -300)
