@@ -644,6 +644,18 @@ local function Wanted()
 	if not (ns.ModuleLoaded("cameras") and ns.Setting("cameraScenes") ~= false) then return false end
 	return ns.TriggerHasCamera("Campfire") or (ns.IsCozy ~= nil and ns.IsCozy()) or false
 end
+-- (Wanted only while there's something to look at: a campfire's or a tent's
+-- tooltip up (its OnShow wakes the loop), a fire found under the cursor, the
+-- button up or fading, a tent remembered, a rest under way, or the cozy
+-- camera on (the director wakes it as its scene changes). Otherwise it
+-- sleeps: the replay bench's fight minute had it run every frame, 106 a
+-- second, changing nothing, 2026-12-01.)
+local function Busy()
+	if alpha > 0 or cozy.on or foundX or tent or restOut or hoverSince or onFireSince then return true end
+	if ns.IsCozy and ns.IsCozy() then return true end
+	if ns.PlayingCameraKey and ns.PlayingCameraKey() == "cozy" then return true end
+	return LookAtTooltip() and (lastWasCampfire or lastWasTent) or false
+end
 -- (Its loop turned off for failing: the button put away and its state reset,
 -- so it starts afresh. It stayed up, frozen, taking clicks. Audit 2026-11-25.)
 local function Clear()
@@ -660,13 +672,31 @@ local function Clear()
 		ns.Signal("CAMPFIRE_LEFT")
 	end
 end
-ns.FeatureLoop(driver, ns.Profiled("Campfire sit button", OnUpdate), function()
+-- (Each look, then asleep once there's nothing left to look at: Busy.)
+local function Step(self, elapsed)
+	OnUpdate(self, elapsed)
+	if not Busy() then ns.WakeFeatureLoop(driver) end
+end
+ns.FeatureLoop(driver, ns.Profiled("Campfire sit button", Step), function()
 	if alpha > 0 or cozy.on then return true end
-	return Wanted()
+	return Wanted() and Busy()
 end, nil, Clear)
+-- (The loop asleep: woken to look, as a tooltip shows or the cozy camera starts.)
+function ns.WakeCampfireLoop()
+	ns.WakeFeatureLoop(driver)
+end
+-- (Whether anything wants the campfire watch at all: the perf kit test's.)
+function ns.CampfireWatchWanted()
+	return Wanted() and true or false
+end
 
 -- (Nothing wanting it: the tooltip isn't read. Audit 2026-11-25.)
-GameTooltip:HookScript("OnShow", function() if Wanted() then OnTooltipShow() end end)
+GameTooltip:HookScript("OnShow", function()
+	if Wanted() then
+		OnTooltipShow()
+		ns.WakeFeatureLoop(driver)
+	end
+end)
 
 -- Camp Benefits: sitting by a Welcoming Campfire for its minute gives it, or
 -- renews it if you have it already. As it arrives, or its end moves later,

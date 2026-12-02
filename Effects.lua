@@ -3249,8 +3249,15 @@ function ns.plates.NearUpdate(_, elapsed)
 		-- (Out of CineMode, or the row off: the plates go by the rest; the
 		-- row's own level already faded it. Nothing set from here.)
 		if next(p.nearPlates) then wipe(p.nearPlates) wipe(p.nearLevels) end
+		-- (Its frame hidden till the row's on in CineMode again: shown from
+		-- the plates' update (nearOff). Its events still come while hidden.
+		-- The replay bench's fight minute had it run every frame, 106 a
+		-- second, doing nothing, 2026-12-01.)
+		p.nearFrame:Hide()
+		p.nearOff = true
 		return
 	end
+	p.nearOff = nil
 	local now = GetTime()
 	if now >= p.nearAt then
 		p.nearAt = now + p.NEAR_EVERY
@@ -3266,6 +3273,7 @@ function ns.plates.NearUpdate(_, elapsed)
 			end
 		end
 	end
+	local fading = false
 	for unit, plate in pairs(p.nearPlates) do
 		local level, target = p.nearLevels[unit] or 0, p.nearInside[unit] and 1 or 0
 		if level ~= target then
@@ -3274,8 +3282,23 @@ function ns.plates.NearUpdate(_, elapsed)
 			if ns.Reachable(plate) and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)) == unit then
 				SetPlateAlphas(plate, PlateAlphas(unit, plate))
 			end
+			if level ~= target then fading = true end
 		end
 		if level <= 0 and target == 0 then p.nearPlates[unit] = nil end
+	end
+	-- (Nothing fading: asleep till the next look, NEAR_EVERY after the last,
+	-- rather than a frame each in between doing nothing: the replay bench's
+	-- fight minute, 106 a second with the row on. A plate crossing in or out
+	-- is seen at that look, as before.)
+	if not fading then
+		p.nearFrame:Hide()
+		if not p.nearTimer then
+			p.nearTimer = true
+			C_Timer.After(math.max(0, p.nearAt - now), function()
+				p.nearTimer = nil
+				p.nearFrame:Show()
+			end)
+		end
 	end
 end
 ns.plates.nearFrame = CreateFrame("Frame")
@@ -4949,6 +4972,13 @@ function ns.UpdatePlates(cinematic, elapsed)
 				rowTarget > level and ns.FadeInTime() or ns.FadeOutTime())
 			changed = true
 		end
+	end
+	-- (The Enemies in yd fade's loop: on as its row is on in CineMode. It
+	-- hides itself once off with nothing fading: NearUpdate.)
+	-- (Only after it hid for being off: between its looks it sleeps on a timer.)
+	if ns.plates.nearOff and platesActive and ns.db.handlePlates and (unitRowLevel.NearbyEnemies or 0) > 0 then
+		ns.plates.nearOff = nil
+		ns.plates.nearFrame:Show()
 	end
 	-- Kinds hidden in cinematic fights: held at 0 in combat, then let back up
 	-- at the fade-in speed, but only while plates are on their way in. Heading

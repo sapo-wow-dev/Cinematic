@@ -246,6 +246,18 @@ local function RunClient(client, toc)
 	reads = calls.reads
 	Asks(61)
 	Check("rings: read again within a minute with no event", calls.reads == reads + 1, calls.reads - reads)
+	-- The Enemies in yd fade's loop: asleep (its frame hidden) while its row's
+	-- off or out of CineMode, shown by the plates' update once it's on in
+	-- CineMode. It ran every frame doing nothing: the replay bench, 2026-12-01.
+	-- (Shown again from the plates' whole update: the replay bench checks that,
+	-- this world's plates can't run it.)
+	local near = ns.plates.nearFrame
+	local handled = ns.db.handlePlates
+	ns.db.handlePlates = false -- (its row off: the Nameplates page switched off)
+	near:Show()
+	ns.plates.NearUpdate(near, 0.1)
+	Check("yd fade: with its row off its loop hides itself", near:IsShown() == false, tostring(near:IsShown()))
+	ns.db.handlePlates = handled
 end
 
 RunClient("forever", "CinematicDev.toc")

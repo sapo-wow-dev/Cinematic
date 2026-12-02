@@ -101,6 +101,10 @@ local function RunClient(client)
 	Check("a result has avg, p95, worst and KB a call", results.listfull and results.listfull.avg
 		and results.listfull.p95 and results.listfull.worst and results.listfull.kbCall ~= nil)
 	Check("history kept every result (7)", #(CinematicDB.perfHistory or {}) == 7, #(CinematicDB.perfHistory or {}))
+	-- (The idle loops step: three loops' runs a second read off its own quiet profile.)
+	Check("idle loops: the three loops' rates read and judged",
+		Has(log, "standing still %d+ fps: camera script watcher [%d.]+ a second") ~= nil
+		and Has(log, "Enemies in yd fade: [%d.]+ runs a second") ~= nil, Has(log, "standing still"))
 	Check("the Profiler page's last recording left as it was", ns.lastProfile == sentinel)
 	Check("the test's profiles wrote no report to the log", CpuLines() == cpuBefore, CpuLines() - cpuBefore)
 	local live = results.questlive or {}

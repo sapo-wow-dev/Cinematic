@@ -25,6 +25,9 @@ local function Install()
 		"IsStealthed", "issecretvalue" }) do
 		_G[name] = No
 	end
+	-- (Where the cursor is, x and y as the game gives: a campfire's tooltip
+	-- notes it, for the fire under it.)
+	GetCursorPosition = function() return 500, 400 end -- luacheck: ignore 121
 end
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 local db = ns.db
@@ -84,6 +87,11 @@ do
 		i = i + 1
 	end
 end
+-- (The world tooltip as the game's: owned by the world, its first line the
+-- thing under the cursor.)
+local tipText = ""
+rawset(GameTooltip, "GetOwner", function() return nil end)
+rawset(_G, "GameTooltipTextLeft1", { GetText = function() return tipText end })
 local row = ns.TriggerRowIds("Campfire")[1]
 db.cameraRows[row .. ".always"] = true
 local button, listening = false, false
@@ -95,6 +103,11 @@ Matrix.Run({
 	name = "campfire-loop",
 	fixed = { client = client },
 	dims = {
+		-- (The world tooltip that shows: another's, or a campfire's. The loop
+		-- sleeps till one of a fire (or tent) shows: the replay bench's engine
+		-- map, 2026-12-01. First, so every "other" cell runs before a fire's is
+		-- noted: a noted fire keeps the loop on till you walk off, as in game.)
+		{ "tooltip", { "other", "campfire" } },
 		{ "cameras", { "on", "off" } },
 		{ "scene", { "on", "off" } },
 		{ "button", { "on", "off" } },
@@ -107,13 +120,20 @@ Matrix.Run({
 		button, listening = c.button == "on", c.listen == "yes"
 		ns.SyncFeatureLoops()
 		reads = 0
+		tipText = c.tooltip == "campfire" and "Campfire" or "Linen Cloth"
+		GameTooltip:Show()
 		GameTooltip._scripts.OnShow(GameTooltip)
-		return ("loop %s, tooltip %s"):format(driver._scripts.OnUpdate and "on" or "off", reads > 0 and "read" or "skipped")
+		local loop = driver._scripts.OnUpdate and "on" or "off"
+		GameTooltip:Hide()
+		return ("loop %s, tooltip %s"):format(loop, reads > 0 and "read" or "skipped")
 	end,
 	pins = {
 		{ "", "loop off, tooltip skipped" },
-		{ "cameras=on scene=on", "loop on, tooltip read" },
-		{ "button=on", "loop on, tooltip read" },
-		{ "listen=yes", "loop on, tooltip read" },
+		{ "cameras=on scene=on", "loop off, tooltip read" },
+		{ "button=on", "loop off, tooltip read" },
+		{ "listen=yes", "loop off, tooltip read" },
+		{ "cameras=on scene=on tooltip=campfire", "loop on, tooltip read" },
+		{ "button=on tooltip=campfire", "loop on, tooltip read" },
+		{ "listen=yes tooltip=campfire", "loop on, tooltip read" },
 	},
 })

@@ -3361,8 +3361,20 @@ local function WatcherWanted()
 	end
 	-- (Not a scene you stopped (stoppedFor): with Enable Cameras off nothing can
 	-- start again, so it waits; run 4 saw the loop run on its 2 s clear-out.)
-	return ns.Setting("cameraModes") ~= false or run ~= nil or zoomer.yours ~= nil or zoomer.release ~= nil
-		or zoomer.moving or (exitBox ~= nil and exitBox:IsShown())
+	local busy = run ~= nil or zoomer.yours ~= nil or zoomer.release ~= nil or zoomer.moving
+		or (exitBox ~= nil and exitBox:IsShown())
+	if busy then return true end
+	if ns.Setting("cameraModes") == false then return false end
+	-- (Nothing of a script playing: all there is to do is start one, and
+	-- that changes only with the camera director's decision. While the
+	-- director runs it wakes this as each comes (ns.WakeScriptWatcher), so
+	-- the loop sleeps between: the replay bench's fight minute had it run
+	-- every frame, 106 a second, changing nothing, 2026-12-01. With the
+	-- director off it works the trigger out each frame itself: on.)
+	if ns.DirectorRunning and ns.DirectorRunning() and zoomer.triggerSeen.gen == ns.directorGen then
+		return false
+	end
+	return true
 end
 -- (/cine debug gating: what keeps the watcher on, if anything.)
 function ns.CameraWatcherWhy()
@@ -3386,6 +3398,8 @@ ns.FeatureLoop(watcher, ns.Profiled("Camera script watcher", function(_, elapsed
 	if not afresh and not run and not zoomer.yours and not zoomer.release and not zoomer.moving
 		and not maxHeldTo and not (exitBox and exitBox:IsShown()) then
 		zoomer.seenYourZoom = ns.lastPlayerZoomAt
+		-- (Asleep till the director's next decision wakes it: WatcherWanted.)
+		ns.WakeFeatureLoop(watcher)
 		return
 	end
 	if run and run.trigger then
@@ -3546,6 +3560,11 @@ ns.FeatureLoop(watcher, ns.Profiled("Camera script watcher", function(_, elapsed
 		exitBox:Hide()
 	end
 end), WatcherWanted) -- (Audit 2026-11-25)
+-- (The camera director's new decision, or its starting or stopping: the
+-- watcher looks again. Director.lua calls this.)
+function ns.WakeScriptWatcher()
+	ns.WakeFeatureLoop(watcher)
+end
 
 -- The running script's Edge haze (0-1), or nil (Focus.lua asks).
 function ns.CameraScriptHaze()
@@ -3631,6 +3650,8 @@ function ns.PlayCameraScript(script)
 	if run then Finish("replaced") end
 	stoppedFor = nil
 	Start(script, nil, nil)
+	-- (The watcher may be asleep between decisions: it plays the script.)
+	ns.WakeScriptWatcher()
 	return true
 end
 

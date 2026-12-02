@@ -36,6 +36,7 @@ end
 function ns.DirectorSettingsChanged()
 	ns.directorGen = (ns.directorGen or 0) + 1
 	ns.WakeDirector("settings")
+	if ns.WakeScriptWatcher then ns.WakeScriptWatcher() end
 end
 
 local function Changed(key, value)
@@ -80,6 +81,11 @@ local function Decide(why, onTick)
 	local before = ns.scene.cam
 	ns.directorGen = ns.directorGen + 1
 	local scene = ns.DecideScene(ns.lastCinematic, GetTime(), ns.OnTaxi(), ns.IsPlayerActive())
+	-- (The camera script watcher sleeps between decisions: woken for this one.
+	-- The campfire's loop sleeps too: woken as the camera changes, for the
+	-- cozy camera's start.)
+	if ns.WakeScriptWatcher then ns.WakeScriptWatcher() end
+	if scene.cam ~= before and ns.WakeCampfireLoop then ns.WakeCampfireLoop() end
 	stats.decides = stats.decides + 1
 	seen.still = ns.stillSince or false -- (its own change isn't news)
 	-- (A new camera, or none: on the Why window's Recent tab, with what started it.)
@@ -181,6 +187,9 @@ function ns.SetDirectorRunning(on)
 	end
 	running = on
 	frame:SetScript("OnUpdate", on and OnUpdate or nil)
+	-- (With the director off the script watcher works the trigger out each
+	-- frame itself, so it's woken to run; on, it sleeps between decisions.)
+	if ns.WakeScriptWatcher then ns.WakeScriptWatcher() end
 end
 
 local WAKE_EVENTS = {

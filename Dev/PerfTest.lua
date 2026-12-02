@@ -156,6 +156,7 @@ ns.TestKit.Define({
 	about = "times the hot code in the state it needs, set up by the test: frames pass, combat list, plates, "
 		.. "quest walk (nothing to do but stand still)",
 	cineMode = true,
+	gamepad = false, -- (mouse and keyboard: the loops it times are those of the mouse UI)
 	settings = { "enabled", "fadeUI", "questRevealOnProgress", "questRevealOnlyThat", "handleQuests", "questRevealTime" },
 	context = function()
 		local client, build = Client()
@@ -303,5 +304,53 @@ ns.TestKit.Define({
 			if not any then return r:Skip("no ring set on a tracked buff (the Cooldown Manager's Buffs tab)") end
 			Bench(r, "ringlook", "drain ring look (ns.CooldownRingUpdate)", function() ns.CooldownRingUpdate() end)
 		end },
+		-- The loops moved off the frame loop (the replay bench's engine map,
+		-- 2026-12-01): standing still in CineMode, each runs in under half the
+		-- frames (each ran every frame before); and a campfire's tooltip
+		-- wakes the campfire watch. (Its camera script wake and plate fades:
+		-- Tools/offline/scriptwatchermatrix.lua, campfireloopmatrix.lua,
+		-- platedistance.lua, and the bench.)
+		{ key = "idleloops", title = "idle loops asleep: camera script watcher, campfire, enemies in yd", seconds = 6,
+			run = function(r)
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				local function Rates(seconds)
+					-- (Quiet, and the Profiler page's last recording left as it was: StopQuiet.)
+					local before = ns.lastProfile
+					ns.StartProfile(seconds + 5, true, false)
+					r:Sleep(seconds)
+					local summary = StopQuiet(before) or {}
+					local rates = {}
+					for _, row in ipairs(summary.sections or {}) do
+						rates[row.name] = (rates[row.name] or 0) + (row.calls or 0) * (summary.fps or 0)
+						for _, child in ipairs(row.children or {}) do
+							rates[child.name] = (rates[child.name] or 0) + (child.calls or 0) * (summary.fps or 0)
+						end
+					end
+					return rates, summary.fps or 0
+				end
+				local rates, fps = Rates(3)
+				r:Log(("standing still %.0f fps: camera script watcher %.1f a second, campfire %.1f, enemies in yd %.1f")
+					:format(fps, rates["Camera script watcher"] or 0, rates["Campfire sit button"] or 0,
+						rates["Enemies in yd fade"] or 0))
+				for _, name in ipairs({ "Camera script watcher", "Campfire sit button", "Enemies in yd fade" }) do
+					local rate = rates[name] or 0
+					r:Verdict(fps > 0 and rate < fps / 2, ("%s: %.1f runs a second, under half of %.0f frames"):format(name,
+						rate, fps))
+				end
+				-- (A campfire's tooltip, as the world's: the watch wakes for it.)
+				if not (ns.CampfireWatchWanted and ns.CampfireWatchWanted()) then
+					return r:Skip("the campfire watch isn't wanted here (its button off, no Campfire scene)")
+				end
+				GameTooltip:SetOwner(UIParent, "ANCHOR_CURSOR")
+				GameTooltip:SetText("Campfire")
+				GameTooltip:Show()
+				local woke = Rates(1)
+				GameTooltip:Hide()
+				local rate = woke["Campfire sit button"] or 0
+				r:Log(("campfire tooltip up a second: campfire watch %.1f runs a second (it rests again once the "
+					.. "cursor moves off where the tooltip showed)"):format(rate))
+				r:Verdict(rate > 0, ("a campfire's tooltip wakes the campfire watch (%.1f runs a second)"):format(rate))
+			end },
 	},
 })

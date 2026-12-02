@@ -54,6 +54,13 @@ Matrix.Run({
 		-- (zoomedOut last: on the old code its held zoom max outlives the cell.)
 		{ "script", { "none", "playing", "zoomedOut" } },
 		{ "cameras", { "on", "off" } },
+		-- (The camera director's latest decision: seen (a watcher frame has
+		-- looked at it) or new (decided since): asleep between decisions, the
+		-- replay bench's engine map, 2026-12-01.)
+		{ "decision", { "seen", "new" } },
+		-- (The director running (CineMode's orbit: Core.lua starts it) or not:
+		-- off, the watcher works the trigger out each frame itself.)
+		{ "director", { "on", "off" } },
 	},
 	cell = function(c)
 		ns.StopCameraScript()
@@ -85,7 +92,15 @@ Matrix.Run({
 		db.cameraModes = c.cameras == "on"
 		now = now + 2
 		ns.SyncFeatureLoops()
+		ns.SetDirectorRunning(c.director == "on")
+		ns.SyncFeatureLoops()
+		-- (Seen: one watcher frame looks at the decision. New: one comes after.)
+		local frame = watcher._scripts and watcher._scripts.OnUpdate
+		if frame then pcall(frame, watcher, 0.05) end
+		if c.decision == "new" then ns.DirectorSettingsChanged() end
+		ns.SyncFeatureLoops()
 		local on = watcher._scripts and watcher._scripts.OnUpdate ~= nil
+		ns.SetDirectorRunning(false)
 		ns.StopCameraScript()
 		return on and "loop on" or "loop off"
 	end,
@@ -93,5 +108,8 @@ Matrix.Run({
 		{ "", "loop on" },
 		{ "cameras=off script=none", "loop off" },
 		{ "cameras=off script=zoomedOut", "loop off" },
+		-- (Nothing playing and the director's decision seen: asleep till the
+		-- next one. "script=none" isn't asleep here: a scene's script starts.)
+		{ "cameras=on script=zoomedOut decision=seen director=on", "loop off" },
 	},
 })
