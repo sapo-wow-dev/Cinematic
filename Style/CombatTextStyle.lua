@@ -701,6 +701,10 @@ end
 local HOLD = 0.15
 local MELEE_HOLD = 1
 local LATE = 1.5 -- (the oldest waiting hit a late line may still take: a burst after a long frame)
+-- (A swing's line (PLAYER_SWING's) is kept longer: its swing landed 1.03 s
+-- after it on the plate, run q0add 2026-12-01; kept 1 s, it was gone and each
+-- later swing took the next one's line, the last left out.)
+local SWING_HOLD = 1.5
 local lines, owed, pending = {}, {}, {} -- times of lines; of hits on you; hits waiting
 local logListening, logTurnedOn
 -- (Whether a line has come at all this session. On retail (12.0.5, 2026-11-19)
@@ -977,7 +981,7 @@ end
 -- the swing's. Audit fix, Tools/audits/2026-12-01-combat-text-swing-line.md.)
 local function TakeLine(now, melee, via)
 	Fresh(lines, now, MELEE_HOLD)
-	Fresh(SWING_LINES, now, MELEE_HOLD)
+	Fresh(SWING_LINES, now, SWING_HOLD)
 	-- (A line in the hit's own instant is its, first: an extra swing (a proc's)
 	-- comes with its own line and no PLAYER_SWING; it took an older swing's,
 	-- and its own went to a Thorns hit, run q0add 15.738.)
@@ -1158,8 +1162,15 @@ function meter.Fighting(now)
 	return meter.at ~= nil and now - meter.at <= meter.FOR
 end
 
+local deferred, ResolveDeferred -- (below: lines of unknown kind waiting for their frame's end)
+local claimByCast -- (set while an ability's miss is claimed: yours by its cast, no line)
 local function Claim(plate, unit, amount, id, via, melee, tag, school)
 	local hit = { plate, unit, amount, melee = melee, id = id, via = via, tag = tag, school = school }
+	if claimByCast and LogRunning() then
+		Trace("a miss in the frame of your cast: your ability's, no line needed")
+		hit.at = claimAt or GetTime()
+		return Mine(hit)
+	end
 	-- (Your target as it landed: a pet's hit is checked a moment on, and a
 	-- target switched just after it (seen 2026-11-19) left an imp's out.)
 	local okTarget, onTarget = pcall(UnitIsUnit, unit, "target")
@@ -1250,9 +1261,120 @@ local function Claim(plate, unit, amount, id, via, melee, tag, school)
 end
 
 local Unclaimed -- (below: a hit no line came for, your pet's or someone else's)
+-- Which waiting hit a line goes to (its index; nil: none). A hit landed in
+-- the line's own instant first (a spell's line comes in its hit's instant),
+-- the first of them (Maul: its swings follow it); else, unless sameOnly, the
+-- newest of the last HOLD, else the oldest still waiting up to LATE (a late
+-- line after a long frame: a burst of them, each taking the next).
+-- (Audit 2026-12-01, Tools/audits/2026-12-01-combat-text-late-line.md and
+-- 2026-12-01-combat-text-player-swing.md: before, the oldest waiting hit
+-- first; a Thorns hit 0.13 s old took a Moonfire tick's line, run q6dce.)
+local function MatchLine(at, kind, sameOnly)
+	for i, hit in ipairs(pending) do
+		if hit.at == at and Fits(hit, kind) then return i end
+	end
+	if sameOnly then return nil end
+	local best, bestAt
+	for i, hit in ipairs(pending) do
+		if hit.at < at and at - hit.at <= HOLD and Fits(hit, kind) and (not bestAt or hit.at > bestAt) then
+			best, bestAt = i, hit.at
+		end
+	end
+	if best then return best end
+	for i, hit in ipairs(pending) do
+		if hit.at < at and at - hit.at <= LATE and Fits(hit, kind) then return i end
+	end
+end
+local function GiveLine(index, kind)
+	Trace("line for a waiting hit" .. (kind and (" (" .. kind .. ")") or ""))
+	local first = table.remove(pending, index)
+	Mine(first, kind)
+	while first.melee and pending[index] and pending[index].melee and pending[index].at == first.at
+		and pending[index][1] == first[1] do
+		Trace("and the swing with it")
+		Mine(table.remove(pending, index))
+	end
+end
+
+-- Your swings' lines by PLAYER_SWING (2026-12-01, run q6dce, Forever druid):
+-- it fires for each swing of yours in the frame of that swing's line, before
+-- or after it; the swing lands on the plate 0-0.8 s later. Under a filter
+-- with one color for all (My actions) that line is a swing's: only a swing
+-- may take it. So a line of an unknown kind no hit of its instant took waits
+-- for the end of its frame (deferred) before it goes to an older waiting hit:
+-- a PLAYER_SWING later in the frame makes it a swing's.
+local swingMark = { at = nil, n = 0 } -- (and swingMark.ToLines: a line of this frame made a swing's)
+deferred = {} -- (lines of unknown kind waiting for their frame's end: their times)
+function swingMark.ToLines(at)
+	for i = #lines, 1, -1 do
+		if lines[i] == at then
+			table.remove(lines, i)
+			SWING_LINES[#SWING_LINES + 1] = at
+			table.sort(SWING_LINES)
+			return true
+		end
+	end
+	return false
+end
+ResolveDeferred = function()
+	if not deferred[1] then return end
+	local list = deferred
+	deferred = {}
+	for _, at in ipairs(list) do
+		-- (Still waiting, not made a swing's or taken by a hit meanwhile.)
+		local still
+		for i = #lines, 1, -1 do
+			if lines[i] == at then still = i break end
+		end
+		if still then
+			local index = MatchLine(at, nil)
+			if index then
+				table.remove(lines, still)
+				GiveLine(index, nil)
+			end
+		end
+	end
+end
+local function OnSwing()
+	if lineColors.kinds then return end -- (its lines are told apart by color)
+	local now = GetTime()
+	if swingMark.at ~= now then swingMark.at, swingMark.n = now, 0 end
+	-- (Its line already came this frame and waits: a swing's now.)
+	if lineKindAt[now] == nil and swingMark.ToLines(now) then
+		Trace("PLAYER_SWING: this frame's line is a swing's")
+		local index = MatchLine(now, "swing")
+		if index then
+			table.remove(SWING_LINES, #SWING_LINES)
+			GiveLine(index, "swing")
+		end
+		return
+	end
+	swingMark.n = swingMark.n + 1
+	-- (No line in its frame: your swing all the same, a miss (run q408d,
+	-- 2026-12-01: PLAYER_SWING at 20.514 with no line, its DODGE on the plate
+	-- 0.76 s later left out). Its frame over with none come: a swing's line
+	-- of its own, which only a swing (or a swing's miss) takes.)
+	if swingMark.n == 1 then
+		C_Timer.After(0, function()
+			if swingMark.at ~= now or swingMark.n <= 0 then return end
+			for _ = 1, swingMark.n do
+				Trace("PLAYER_SWING with no line: your swing all the same (a miss?)")
+				SWING_LINES[#SWING_LINES + 1] = now
+			end
+			table.sort(SWING_LINES)
+			swingMark.n = 0
+		end)
+	end
+end
+
 local function OnLine(r, g, b)
 	local now = GetTime()
 	local kind = LineKind(r, g, b)
+	if kind == nil and not lineColors.kinds and swingMark.at == now and swingMark.n > 0 then
+		swingMark.n = swingMark.n - 1
+		kind = "swing"
+		Trace("line in a PLAYER_SWING's frame: a swing's")
+	end
 	local counts = ns.combatTextLineKinds
 	counts[kind or "unknown"] = counts[kind or "unknown"] + 1
 	-- (Not a hit's line at all: a kill's took the hit of a teammate before.)
@@ -1263,40 +1385,30 @@ local function OnLine(r, g, b)
 		table.remove(owed, 1)
 		return
 	end
-	-- (A line can come late, after a long frame, the lines of hits landed
-	-- before it in a burst (2026-12-01, Forever: 1.26 s after the first). The
-	-- waiting hits were dropped first, then the line waited: all lost (audit
-	-- fix, Tools/audits/2026-12-01-combat-text-late-line.md). Now a hit of the
-	-- last HOLD first (landed in the line's instant), else the oldest waiting
-	-- one up to LATE old; the rest wait for the frame loop as before, the next
-	-- line of a burst taking the next.)
+	ResolveDeferred()
 	while pending[1] and now - pending[1].at > LATE do Unclaimed(table.remove(pending, 1), now) end
-	local index
-	for i, hit in ipairs(pending) do
-		if now - hit.at <= HOLD and Fits(hit, kind) then index = i break end
-	end
-	if not index then
-		for i, hit in ipairs(pending) do
-			if Fits(hit, kind) then index = i break end
-		end
-	end
-	if index then
-		Trace("line for a waiting hit" .. (kind and (" (" .. kind .. ")") or ""))
-		local first = table.remove(pending, index)
-		Mine(first, kind)
-		while first.melee and pending[index] and pending[index].melee and pending[index].at == first.at
-			and pending[index][1] == first[1] do
-			Trace("and the swing with it")
-			Mine(table.remove(pending, index))
-		end
-		return
-	end
+	-- (A hit of its own instant now; a known kind (by color, or a swing's by
+	-- PLAYER_SWING) any that fits now; an unknown kind's older ones at the end
+	-- of the frame, below.)
+	local index = MatchLine(now, kind, kind == nil and not lineColors.kinds)
+	if index then return GiveLine(index, kind) end
 	Trace("line waits" .. (kind and (" (" .. kind .. ")") or ""))
 	if kind == "swing" then SWING_LINES[#SWING_LINES + 1] = now else lines[#lines + 1] = now end
 	NoteLineKind(now, kind)
+	if kind == nil and not lineColors.kinds then
+		local older = false
+		for _, hit in ipairs(pending) do
+			if hit.at < now then older = true break end
+		end
+		if older then
+			deferred[#deferred + 1] = now
+			C_Timer.After(0, ResolveDeferred)
+		end
+	end
 end
 -- (Tools/offline/linekinds.lua.)
-ns.CombatTextLines = { Kind = LineKind, EventKind = EventKind, Fits = Fits, OnLine = OnLine, TakeLine = TakeLine,
+ns.CombatTextLines = { Kind = LineKind, EventKind = EventKind, Fits = Fits, OnLine = OnLine, TakeLine = TakeLine, OnSwing = OnSwing,
+	ResolveDeferred = ResolveDeferred,
 	lines = lines, swingLines = SWING_LINES, pending = pending, owed = owed, colors = lineColors, kindAt = lineKindAt }
 
 -- A heal on you or your pet: its line isn't for a plate's hit. Heals alone:
@@ -1598,6 +1710,7 @@ local function ResolveGroup(now)
 end
 -- Hits held past HOLD with no line: your pet's, or someone else's.
 local function DropUnclaimed(now)
+	ResolveDeferred()
 	while pending[1] and now - pending[1].at > HOLD do
 		Unclaimed(table.remove(pending, 1), now)
 	end
@@ -2212,7 +2325,19 @@ local function OnHit(unit, action, flag, amount, school, spot)
 		if not spellId then return Show(swingId, "swing") end
 		if school ~= 1 then return Show(spellId, HitText(school)) end
 		return Physical(function(ability)
-			if ability then return Show(spellId, "ability") end
+			-- (A miss comes with no line under My actions (runs q408d, q02f0,
+			-- 2026-12-01: a swing's dodge, a proc's miss). One in the frame of a
+			-- cast of yours is that ability's, yours by the cast: it takes no
+			-- line (q02f0 16.971: Wound's miss took the swing's line and the
+			-- swing landing 0.43 s later was left out). A swing's miss takes
+			-- the credit its PLAYER_SWING left (OnSwing). Audit fix,
+			-- Tools/audits/2026-12-01-combat-text-player-swing.md.)
+			if ability then
+				claimByCast = true
+				Show(spellId, "ability")
+				claimByCast = nil
+				return
+			end
 			if TakeLongCast(GetTime()) then return Show(spellId, "spell") end
 			Show(swingId, "swing")
 		end)
@@ -2328,6 +2453,13 @@ driver:SetScript("OnEvent", ns.Profiled("Combat text plates", function(_, event,
 			end
 			if On() then OnLine(r, g, b) end
 		end))
+		-- (Your own swings: their lines are swings', OnSwing above.)
+		local swings = CreateFrame("Frame")
+		if ns.Check.RegisterEvent(swings, "PLAYER_SWING") then
+			swings:SetScript("OnEvent", ns.Profiled("Combat text swings", function()
+				if On() then OnSwing() end
+			end))
+		end
 		local own = CreateFrame("Frame")
 		pcall(own.RegisterUnitEvent, own, "UNIT_COMBAT", "player", "pet")
 		own:SetScript("OnEvent", ns.Profiled("Combat text own", function(_, _, who, action, _, _, school)

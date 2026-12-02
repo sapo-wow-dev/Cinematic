@@ -200,7 +200,8 @@ local SEQ = {
 local ORDER = {
 	"spellInstant", "swingInstant", "swingLead", "strangerSwing", "strangerSpell", "spellLateHitch",
 	"burstAfterHitch", "spellLateFrames", "strangerThenYoursHitch", "staleThenSwingThenStranger", "twoSwings",
-	"swingLeadSpellBetween", "strangerMissNoCast", "abilityDodged", "strangerDodge" }
+	"swingLeadSpellBetween", "swingMarkFirst", "swingMarkAfter", "strangerSpellOnSwingLine", "slowSwings",
+	"procMissThenSwing", "strangerMissNoCast", "abilityDodged", "swingDodgedNoLine", "strangerDodge" }
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -242,8 +243,14 @@ Matrix.Run({
 		{ "seq=staleThenSwingThenStranger", "mine=1 out=1 drawn=w" },
 		{ "seq=twoSwings", "mine=2 out=0 drawn=w,w" },
 		{ "seq=swingLeadSpellBetween", "mine=2 out=0 drawn=s,w" },
+		{ "seq=swingMarkFirst", "mine=1 out=0 drawn=w" },
+		{ "seq=swingMarkAfter", "mine=1 out=0 drawn=w" },
+		{ "seq=strangerSpellOnSwingLine", "mine=1 out=1 drawn=w" },
+		{ "seq=slowSwings", "mine=2 out=0 drawn=w,w" },
+		{ "seq=procMissThenSwing", "mine=2 out=0 drawn=s,w" },
 		{ "seq=strangerMissNoCast", "mine=0 out=1 drawn=none" },
 		{ "seq=abilityDodged", "mine=1 out=0 drawn=s" },
+		{ "seq=swingDodgedNoLine", "mine=1 out=0 drawn=w" },
 		{ "seq=strangerDodge", "mine=0 out=1 drawn=none" },
 	},
 })
