@@ -133,8 +133,11 @@ for _, name in ipairs(names) do
 	local cvarCount = 0
 	for _ in pairs(cvars) do cvarCount = cvarCount + 1 end
 	local frameMap, mapFrom = Bench.FrameMap(scenario, client)
+	-- (The copy the game ran, by the minute's addons: the dev copy's verbose
+	-- logging (ns.isDev) runs work the release copy doesn't, 2026-12-02.)
+	local toc = tostring(h.addons or ""):find("CinematicDev", 1, true) and "CinematicDev.toc" or "Cinematic.toc"
 	local bench = Bench.New({ client = client, fps = fps, saved = saved, cvars = cvars, frameMap = frameMap,
-		plateMap = scenario.plateMap })
+		plateMap = scenario.plateMap, toc = toc })
 	-- (The fight list's rows asked at the moment the game's were, a second
 	-- into the first fight: the same questions as Dev/SimCalibrateTest.lua's
 	-- FightRows, so where they differ shows.)

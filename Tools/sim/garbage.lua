@@ -20,7 +20,7 @@
 -- the order only (the game's order beside it).
 -- luacheck: push ignore 111 112 113
 local args = arg or {}
-local name, logPath, saved, settle, fps, top
+local name, logPath, saved, settle, fps, top, toc
 local i = 1
 while args[i] do
 	local a = args[i]
@@ -29,6 +29,7 @@ while args[i] do
 	elseif a == "--settle" then settle, i = tonumber(args[i + 1]), i + 1
 	elseif a == "--fps" then fps, i = tonumber(args[i + 1]), i + 1
 	elseif a == "--top" then top, i = tonumber(args[i + 1]), i + 1
+	elseif a == "--toc" then toc, i = args[i + 1], i + 1
 	else name = a end
 	i = i + 1
 end
@@ -125,10 +126,32 @@ else
 end
 local h = scenario.header or {}
 local client = h.client or "forever"
+-- (No log: the game's rows the calibration minute itself measured, right after
+-- it, doing the same (header.gameKb, Dev/SimCalibrateTest.lua): the same place
+-- and moment as the recording.)
+if not game and type(h.gameKb) == "table" and next(h.gameKb) then
+	local gfps = tonumber(h.gameKbFps) or tonumber(h.fps) or 60
+	game = { kb = {}, ms = {}, order = {}, fps = gfps,
+		kbHeader = ("the minute's own garbage by row (%s fps, in a fight at its end: %s)"):format(tostring(h.gameKbFps),
+			tostring(h.gameKbInFight)) }
+	for rowName, v in pairs(h.gameKb) do
+		local kbs, perFrame = tonumber(v[1]) or 0, tonumber(v[2]) or 0
+		game.kb[rowName] = { kbs = kbs, perFrame = perFrame,
+			kbCall = perFrame > 0 and kbs / (perFrame * gfps) or 0, parent = v[3] }
+		game.order[#game.order + 1] = rowName
+	end
+	table.sort(game.order, function(a, b) return game.kb[a].kbs > game.kb[b].kbs end)
+end
 fps = fps or math.floor((tonumber(h.fps) or (game and game.fps) or 60) + 0.5)
 local Bench = dofile("Tools/sim/bench.lua")
 local frameMap, mapFrom = Bench.FrameMap(scenario, client)
-local bench = Bench.New({ client = client, fps = fps, saved = saved, frameMap = frameMap, plateMap = scenario.plateMap })
+-- (The copy the game ran: the dev copy's verbose logging (ns.isDev) makes
+-- garbage the release's doesn't, a trace line every power tick after a
+-- cast: "Personal mana cost events" read 1.13 KB a call in the game's fight
+-- minute, 0.06 on the release copy, 2026-12-02. --toc overrides.)
+toc = toc or (tostring(h.addons or ""):find("CinematicDev", 1, true) and "CinematicDev.toc" or "Cinematic.toc")
+local bench = Bench.New({ client = client, fps = fps, saved = saved, frameMap = frameMap, plateMap = scenario.plateMap,
+	toc = toc })
 bench:Play(scenario, { settle = settle })
 local rows = bench:JobRows()
 local byName = {}
@@ -152,8 +175,8 @@ end
 
 local out = {}
 local function Say(fmt, ...) out[#out + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
-Say("== garbage by job: %s | %s | %.0f s at %d fps | saved settings: %s | frame map: %s", tostring(h.name or name),
-	client, bench:Seconds(), fps, saved or "NONE (a fresh install)", mapFrom)
+Say("== garbage by job: %s | %s | %s | %.0f s at %d fps | saved settings: %s | frame map: %s", tostring(h.name or name),
+	client, toc, bench:Seconds(), fps, saved or "NONE (a fresh install)", mapFrom)
 Say("the bench's state: quest log %d entries (%d tracked), auras %s, plates up at the end %d",
 	#(scenario.questLog or {}), (function()
 		local n = 0
