@@ -286,10 +286,34 @@ do
 	for _, o in ipairs(opts) do ids[#ids + 1] = o[1] end
 	local want = ns.isRetail and "hidden" or "inbar,hidden"
 	Check(table.concat(ids, ",") == want, "Spell name offers " .. want .. " with the icon in the bar: " .. table.concat(ids, ","))
-	Check(not HasWrite(ns.PlateQuickWrites("spellName", "inbar"), "castText", "y", 10)
-		and HasWrite(ns.PlateQuickWrites("spellName", "inbar"), "castText", "y", nil), "Spell name In bar moves nothing more then")
+	-- (In bar then measures again from where the name is (the bar's bottom already, 2026-12-02): nothing to
+	-- measure here, so nothing written; the old move not put back.)
+	local again = ns.PlateQuickWrites("spellName", "inbar")
+	local touches = false
+	for _, w in ipairs(again or {}) do if type(w[1]) == "table" and w[1].part == "castText" and w[1].field == "y" then touches = true end end
+	Check(not touches, "Spell name In bar with the icon in the bar: no move with nothing measured")
+	-- Spell icon away from In bar takes the name's drop back (the game's spot again).
+	all.parts.castText = { y = -2 }
+	Check(ns.PlateQuickState("spellName") == "inbar", "Spell name reads In bar with the icon in the bar and its drop: "
+		.. tostring(ns.PlateQuickState("spellName")))
+	Check(HasWrite(ns.PlateQuickWrites("spellIcon", "default"), "castText", "y", nil), "Spell icon Default takes the name's drop back")
+	all.parts.castText = nil
 	all.parts.castIcon, all.parts.cast, all.parts.health = nil, nil, nil
 	Check(ns.PlateQuickState("spellName") == "default", "Spell name back to Default with the icon back: " .. tostring(ns.PlateQuickState("spellName")))
+end
+
+-- 4a. The spell name in the cast bar sits on its bottom (the user 2026-12-02, two shots: on its middle it
+-- reached up over the health bar): letters shorter than the bar, their bottom on the bar's bottom; taller,
+-- their top on the bar's top, hanging out below. ns.PlateQuickSpellDrop(bar, letters): down from the middle.
+do
+	local Drop = ns.PlateQuickSpellDrop
+	Check(Drop ~= nil, "ns.PlateQuickSpellDrop is there")
+	if Drop then
+		Check(Drop(12, 8) == -2, "letters 8 in a bar of 12: down 2, their bottom on the bar's: " .. tostring(Drop(12, 8)))
+		Check(Drop(10, 14) == -2, "letters 14 in a bar of 10: down 2, their top on the bar's: " .. tostring(Drop(10, 14)))
+		Check(Drop(9, 9) == 0, "letters as tall as the bar: no move: " .. tostring(Drop(9, 9)))
+		Check(Drop(7.4, 5) == -1.2, "to the tenth: " .. tostring(Drop(7.4, 5)))
+	end
 end
 
 -- 4b. On retail the Spell icon and Spell name lists show, without In bar (Layout's, Forever only).

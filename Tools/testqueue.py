@@ -696,6 +696,21 @@ def main():
     if o.cmd == "errors":
         return 1 if sweep(o.session, o.client) else 0
     if o.cmd == "add":
+        # (A step's key in place of its number ran the whole test, 2026-12-02: "platematch spellbottom" ran all 13
+        # steps, 3 minutes. A key is turned into its number; any other word for a stepped test is refused.)
+        steps = ((scan() or {}).get(o.test) or {}).get("steps") or []
+        keys = [s.get("key") for s in steps]
+        fixed = []
+        for word in o.args:
+            if steps and word in keys:
+                fixed.append(str(keys.index(word) + 1))
+            elif steps and not (word.isdigit() or word in ("full", "steps")):
+                print("not a step of %s: %r. Its steps: %s" % (o.test, word,
+                      ", ".join("%d %s" % (i + 1, k) for i, k in enumerate(keys))))
+                return 1
+            else:
+                fixed.append(word)
+        o.args = fixed
         qid, n = add(QUEUE, o.test, " ".join(o.args), o.session, o.note, needs=o.needs,
                      client="" if o.client == "either" else o.client, zone=o.zone, cls=o.cls)
         print("queued %s: %s %s (%d in the queue). The user: /reload, then Run all." % (qid, o.test, " ".join(o.args), n))

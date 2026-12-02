@@ -2273,26 +2273,46 @@ ns.TestKit.Define({
 				end
 				local gap0 = Gap()
 				r:Log("  the game's gap between the health bar and the cast bar: " .. S(gap0))
-				-- The spell name in the bar (the icon the game's): moved up onto the bar's middle.
-				if Pick("spellName", "inbar") then
-					local tl, _, tb, tt = Box(cast.Text)
-					local cl, cr, cb, ct = Box(cast)
-					r:Log(("  spell name %s, cast bar %s, its y %s"):format(BoxText(cast.Text), BoxText(cast),
+				-- The spell name's letters (not its box), bottom and top, as Box gives them: by its JustifyV.
+				local function Letters()
+					local _, _, tb, tt = Box(cast.Text)
+					local okH, h = pcall(function() return cast.Text:GetStringHeight() * cast.Text:GetEffectiveScale() end)
+					if not (tb and okH and type(h) == "number") then return nil end
+					local v = cast.Text:GetJustifyV()
+					if v == "TOP" then return tt - h, tt elseif v == "BOTTOM" then return tb, tb + h end
+					return Mid(tb, tt) - h / 2, Mid(tb, tt) + h / 2
+				end
+				-- (The user 2026-12-02, two shots: on the bar's middle the name reached up over the health bar.)
+				-- On the bar's bottom: letters shorter than the bar, their bottom on its bottom; taller, their top on
+				-- its top. Either way never over the bar's top, so never up over the health bar.
+				local function OnBottom(what)
+					local lb, lt = Letters()
+					local _, _, cb, ct = Box(cast)
+					r:Log(("  %s: letters %s to %s, cast bar %s to %s, spell name y %s"):format(what, S(lb), S(lt), S(cb), S(ct),
 						S(db.plateLayoutData.all.parts.castText and db.plateLayoutData.all.parts.castText.y)))
-					Placed(tb and cb and math.abs(Mid(tb, tt) - Mid(cb, ct)) < 1.5 and tl >= cl - 0.5 and tl < cr,
-						"Spell name In bar: inside the cast bar, on its middle")
+					if not (lb and cb) then return false end
+					if lt - lb <= ct - cb then return math.abs(lb - cb) < 1 and lt <= ct + 0.5 end
+					return math.abs(lt - ct) < 1
+				end
+				-- The spell name in the bar (the icon the game's): moved up onto the bar's bottom.
+				if Pick("spellName", "inbar") then
+					local tl = Box(cast.Text)
+					local cl, cr = Box(cast)
+					r:Log(("  spell name %s, cast bar %s"):format(BoxText(cast.Text), BoxText(cast)))
+					Placed(tl and cl and tl >= cl - 0.5 and tl < cr and OnBottom("Spell name In bar"),
+						"Spell name In bar: inside the cast bar, on its bottom")
 					r:Shot("Quick: the spell name in the bar", { behind = panel })
 				end
-				-- Then the icon in the bar, as the user did: the name stays In bar (its own move taken back),
-				-- the icon in the bar's left end as tall as it, and no gap but the game's under the health bar.
+				-- Then the icon in the bar, as the user did: the name stays In bar (on the bar's bottom), the icon
+				-- in the bar's left end as tall as it, and no gap but the game's under the health bar.
 				if Pick("spellIcon", "inbar") then
 					local lay = db.plateLayoutData.all.parts
-					r:Verdict(ns.PlateQuickState("spellName") == "inbar" and not (lay.castText and lay.castText.y),
-						("Spell name still In bar, its move taken back: %s, y %s"):format(tostring(ns.PlateQuickState("spellName")),
+					r:Verdict(ns.PlateQuickState("spellName") == "inbar",
+						("Spell name still In bar: %s, y %s"):format(tostring(ns.PlateQuickState("spellName")),
 						S(lay.castText and lay.castText.y)))
 					local il, ir, ib, it = Box(cast.Icon)
 					local cl, cr, cb, ct = Box(cast)
-					local _, _, tb, tt = Box(cast.Text)
+					local _, _, tb = Box(cast.Text)
 					local gap = Gap()
 					r:Log(("  icon %s, cast bar %s, spell name %s; icon scale %s, cast bar y %s, health bar y %s; gap %s (the game's %s)"):format(
 						BoxText(cast.Icon), BoxText(cast), BoxText(cast.Text), S(lay.castIcon and lay.castIcon.scale),
@@ -2300,7 +2320,18 @@ ns.TestKit.Define({
 					Placed(il and cl and il >= cl - 0.5 and ir <= cr and math.abs(Mid(ib, it) - Mid(cb, ct)) < 1.5,
 						"Spell icon In bar: inside the cast bar's left end, on its middle")
 					Placed(it and ct and math.abs((it - ib) - (ct - cb)) < 1.5, "Spell icon In bar: as tall as the cast bar (within 1.5)")
-					Placed(tb and cb and math.abs(Mid(tb, tt) - Mid(cb, ct)) < 1.5, "the spell name in the bar too, on its middle")
+					Placed(tb and OnBottom("icon In bar"), "the spell name in the bar too, on its bottom")
+					-- Picked again: measured from where it is. (Run q2dba: the first pick again moved it -2.50 to
+					-- -2.80, 0.15 px on screen: Spell icon In bar works its move out from the game's heights, a pick
+					-- measures the preview. So the first may settle it by under half a pixel; after that, no move.)
+					local y0 = lay.castText and lay.castText.y
+					Pick("spellName", "inbar")
+					local y1 = lay.castText and lay.castText.y
+					Pick("spellName", "inbar")
+					local y2 = lay.castText and lay.castText.y
+					-- (Run q139a: -2.50, -2.80, -2.10, measured again each time; kept now when on the bottom already.)
+					Placed(y0 == y1 and y1 == y2 and OnBottom("Spell name In bar picked again twice"),
+						("Spell name In bar picked again twice: no move (y %s, %s, %s)"):format(S(y0), S(y1), S(y2)))
 					Placed(gap and gap0 and math.abs(gap - gap0) <= 1.5, ("no gap but the game's under the health bar: %s (the game's %s)"):format(
 						S(gap), S(gap0)))
 					local nameOpts = rowOf.spellName.prop.options
@@ -2454,6 +2485,20 @@ ns.TestKit.Define({
 							Placed(it and ct and math.abs((it - ib) - (ct - cb)) <= (ct - cb) * 0.15,
 								("Cast bar height %s: the icon as tall as the cast bar (%s, %s)"):format(value,
 								S(it and (it - ib) / k), S(ct and (ct - cb) / k)))
+							-- (The spell name kept on the bar's bottom at each height, the user 2026-12-02: its letters'
+							-- bottom on the bar's, or their top on its top when taller; never over the bar's top.)
+							local _, _, tb, tt = Box(cast.Text)
+							local okH, h = pcall(function() return cast.Text:GetStringHeight() * cast.Text:GetEffectiveScale() end)
+							if tb and okH and type(h) == "number" and cast.Text:GetAlpha() > 0 then
+								local v = cast.Text:GetJustifyV()
+								local lb = v == "TOP" and tt - h or v == "BOTTOM" and tb or Mid(tb, tt) - h / 2
+								local lt = lb + h
+								local fits = h <= ct - cb
+								Placed(fits and math.abs(lb - cb) < 1 and lt <= ct + 0.5 or not fits and math.abs(lt - ct) < 1,
+									("Cast bar height %s: the spell name on the bar's bottom (letters %s to %s, bar %s to %s, y %s)"):format(
+									value, S(lb), S(lt), S(cb), S(ct), S(db.plateLayoutData.all.parts.castText
+									and db.plateLayoutData.all.parts.castText.y)))
+							end
 						end
 						if SHARES[value] then
 							Placed(share and math.abs(share - SHARES[value]) <= 0.06,
@@ -3575,6 +3620,112 @@ ns.TestKit.Define({
 				local back = FontSize(copy.name)
 				r:Verdict(back and math.abs(back - base) < 0.1, ("100%% after the passes: the game's size %s (was %s)"):format(S(back), S(base)))
 			end
+		end },
+		-- 13. The spell name in the cast bar on its bottom (the user 2026-12-02, two shots: on the bar's middle it
+		-- reached up over the health bar). Its own short step (quickpage is 3 minutes; the user: only run what you
+		-- need). Run q2dba (quickpage) had it on the bottom in every case; its one fail, a pick again moving it
+		-- 0.15 px once (Spell icon In bar works the move out from the game's heights, a pick measures the preview).
+		{ key = "spellbottom", title = "Nameplate Quick: the spell name on the cast bar's bottom, both In bar ways, each height",
+			handsOff = true, run = function(r)
+			if not (ns.OpenOptions and ns.CreatePlateQuickPage) then return r:Skip(NoStyle()) end
+			if ns.noRealLayout then return r:Skip("no fonts to measure offline") end
+			local db = ns.GetDB()
+			r:Set("styleGeneral", true)
+			r:Set("handlePlateStyle", true)
+			r:Set("plateCastStyle", true)
+			r:Set("styleOverrides", true)
+			r:Set("plateLayout", false)
+			r:Set("plateLayoutData", {})
+			for _, key in ipairs({ "plateCastHeight", "plateCastIconSize", "plateCastTextSize", "plateCastIcon", "plateCastText" }) do
+				r:Set(key, ns.DEFAULTS[key])
+			end
+			if ns.PlateLayoutChanged then ns.PlateLayoutChanged() end
+			if ns.RefreshPlateCastStyle then ns.RefreshPlateCastStyle() end
+			pcall(ns.OpenOptions, "Nameplate Quick")
+			r:Sleep(1.5)
+			local page = ns.plateQuickPage
+			local holder = page and page.holder
+			local copy = holder and holder.gamePlate and holder.gamePlate.gameCopy
+			local cast = copy and copy.CastBarsContainer and copy.CastBarsContainer.castBar
+			if not (cast and cast.Text) then return r:Skip("no game plate with a cast bar on the Quick tab's preview") end
+			if not ns.PlatePreviewStates(holder).casting then holder.ToggleState("casting") end
+			local f = ns.Studio.frames.platequick
+			local rowOf = {}
+			for _, part in ipairs(f.parts) do
+				for _, group in ipairs(part.groups) do
+					for _, prop in ipairs(group.props) do
+						for _, sw in ipairs(ns.PLATE_QUICK_SWITCHES) do
+							if sw.label == prop.label then rowOf[sw.id] = { prop = prop, part = part } end
+						end
+					end
+				end
+			end
+			if not (rowOf.spellName and rowOf.spellIcon and rowOf.castHeight) then return r:Skip("no Spell name, Spell icon or Cast bar height row") end
+			local function Pick(id, value)
+				page.editor:Pick(rowOf[id].part.id)
+				r:Sleep(0.2)
+				ns.Studio.Set(f, rowOf[id].prop, false, value, rowOf[id].part)
+				r:Sleep(0.3)
+				page.Redraw()
+				r:Sleep(0.4)
+				local state = ns.PlateQuickState(id)
+				r:Verdict(state == value, ("%s: %s picked, reads %s"):format(id, value, tostring(state)))
+			end
+			local function Y()
+				local parts = db.plateLayoutData and db.plateLayoutData.all and db.plateLayoutData.all.parts
+				return parts and parts.castText and parts.castText.y
+			end
+			local function Box(region)
+				local ok, b, t = pcall(function()
+					local e = region:GetEffectiveScale()
+					return region:GetBottom() * e, region:GetTop() * e
+				end)
+				if ok and b then return b, t end
+			end
+			-- The letters (not the text's box), bottom and top on screen, by its JustifyV.
+			local function Letters()
+				local tb, tt = Box(cast.Text)
+				local okH, h = pcall(function() return cast.Text:GetStringHeight() * cast.Text:GetEffectiveScale() end)
+				if not (tb and okH and type(h) == "number") then return nil end
+				local v = cast.Text:GetJustifyV()
+				local lb = v == "TOP" and tt - h or v == "BOTTOM" and tb or (tb + tt) / 2 - h / 2
+				return lb, lb + h
+			end
+			-- Shorter than the bar: the letters' bottom on its bottom; taller: their top on its top. Never over its top.
+			local function OnBottom(what)
+				local lb, lt = Letters()
+				local cb, ct = Box(cast)
+				local ok = lb and cb and (lt - lb <= ct - cb and math.abs(lb - cb) < 1 and lt <= ct + 0.5
+					or lt - lb > ct - cb and math.abs(lt - ct) < 1)
+				r:Verdict(ok, ("%s: the spell name on the cast bar's bottom (letters %s to %s, bar %s to %s, y %s)"):format(
+					what, S(lb), S(lt), S(cb), S(ct), S(Y())))
+			end
+			Pick("castHeight", "game")
+			Pick("spellIcon", "default")
+			Pick("spellName", "default")
+			Pick("spellName", "inbar")
+			OnBottom("Spell name In bar")
+			r:Shot("Spell name In bar, on the bar's bottom", { behind = _G.SettingsPanel })
+			Pick("spellIcon", "inbar")
+			OnBottom("Spell icon In bar")
+			-- Picked again, twice: no move (runs q2dba and q139a, measured again each time: -2.50, -2.80, -2.10;
+			-- on the bottom already within half a unit, it's kept now).
+			local y0 = Y()
+			Pick("spellName", "inbar")
+			local y1 = Y()
+			Pick("spellName", "inbar")
+			local y2 = Y()
+			r:Verdict(y0 == y1 and y1 == y2, ("Spell name In bar picked again twice: no move (y %s, %s, %s)"):format(S(y0), S(y1), S(y2)))
+			OnBottom("Spell name In bar picked again")
+			for _, value in ipairs({ "half", "sevenEighths", "game" }) do
+				Pick("castHeight", value)
+				OnBottom("Cast bar height " .. value)
+			end
+			r:Shot("Spell icon In bar, the name on the bar's bottom", { behind = _G.SettingsPanel })
+			-- The icon out of the bar: the name's move taken back, the game's spot.
+			Pick("spellIcon", "default")
+			r:Verdict(Y() == nil and ns.PlateQuickState("spellName") == "default",
+				("Spell icon Default: the spell name the game's again (y %s, reads %s)"):format(S(Y()), tostring(ns.PlateQuickState("spellName"))))
 		end },
 	},
 })

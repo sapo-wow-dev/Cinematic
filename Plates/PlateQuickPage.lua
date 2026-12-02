@@ -80,16 +80,6 @@ local function At(region, where)
 	end)
 	if ok and type(value) == "number" then return value end
 end
--- How far to move a part (Layout's x or y, in the plate's own units) so its point lands on
--- another's: from where it is now (its own offset added). nil: nothing to read.
-local function MoveBy(partKey, field, region, from, target, to, pad)
-	local copy = Copy()
-	if not (copy and region and target) then return nil end
-	local a, b = At(region, from), At(target, to)
-	if not (a and b) then return nil end
-	local now = LayoutAt(partKey, field).get() or 0
-	return now + math.floor((b + (pad or 0) - a) / copy:GetEffectiveScale() + 0.5)
-end
 local function CastBar() local copy = Copy() return copy and Path(copy, "CastBarsContainer.castBar") end
 -- The game's gap between the debuffs and what they sit on (its Debuff padding setting), in the
 -- plate's units: 0 where it can't be read.
@@ -148,13 +138,6 @@ function MEASURE.debuffsGap()
 	if not to then return nil end
 	return over + DebuffPadding()
 end
--- (The spell name hangs on the spell icon, and the cast bar sits on the icon: a hang on the
--- cast bar is a loop Layout refuses (run qae0d's probe). Moved up into the bar instead, its
--- left kept by the icon.)
-function MEASURE.spellY()
-	local bar = CastBar()
-	return bar and MoveBy("castText", "y", bar.Text, "y", bar, "y")
-end
 -- (iconInScale, castDown and healthDown from the game's own heights for your nameplate style
 -- (NamePlateSetupOptions), times Cast Bars' Height and icon Size, as Cast bar height's shares are: measured off
 -- the preview and rounded to whole units, a 4 to 8 pixel bar came out a unit or two off as the preview's scale
@@ -168,6 +151,54 @@ local function GameHeights()
 	return cast * (tonumber(db.plateCastHeight) or 1), icon * (tonumber(db.plateCastIconSize) or 1)
 end
 local function Tenth(v) return math.floor(v * 10 + 0.5) / 10 end
+-- The spell name's letters on screen, bottom and top (not its box: the game may stretch that over
+-- the whole bar), lined up in the box as its JustifyV says. nil: not readable.
+local function Letters(text)
+	local ok, bottom, top = pcall(function()
+		local eff = text:GetEffectiveScale()
+		local h = text:GetStringHeight() * eff
+		local b, t = text:GetBottom() * eff, text:GetTop() * eff
+		local v = text:GetJustifyV()
+		if v == "TOP" then return t - h, t elseif v == "BOTTOM" then return b, b + h end
+		local mid = (b + t) / 2
+		return mid - h / 2, mid + h / 2
+	end)
+	if ok and type(bottom) == "number" and type(top) == "number" and top > bottom then return bottom, top end
+end
+-- The letters' height in the plate's units (nil: not readable).
+local function LettersHeight()
+	local copy, bar = Copy(), CastBar()
+	if not (copy and bar and bar.Text) then return nil end
+	local bottom, top = Letters(bar.Text)
+	return bottom and (top - bottom) / copy:GetEffectiveScale()
+end
+-- How far below the bar's middle the spell name's middle goes in the bar (the user 2026-12-02, two
+-- shots: on the bar's middle it reached up over the health bar): its letters' bottom on the bar's
+-- bottom; letters taller than the bar, their top on the bar's top instead, so they hang out below,
+-- never up over the health bar. In the plate's units, 0 or less.
+local function SpellDrop(barH, lettersH)
+	local drop = Tenth(math.abs(barH - lettersH) / 2)
+	return drop == 0 and 0 or -drop
+end
+ns.PlateQuickSpellDrop = SpellDrop
+-- (The spell name hangs on the spell icon, and the cast bar sits on the icon: a hang on the
+-- cast bar is a loop Layout refuses (run qae0d's probe). Moved up into the bar instead, its
+-- left kept by the icon: its middle onto the bar's, then down by SpellDrop. Measured again with
+-- the name in the bar already, the same move: no change.)
+function MEASURE.spellY()
+	local copy, bar = Copy(), CastBar()
+	if not (copy and bar and bar.Text) then return nil end
+	local bottom, top = Letters(bar.Text)
+	local barMid, barH = At(bar, "y"), Height(bar)
+	if not (bottom and barMid and barH) then return nil end
+	local k = copy:GetEffectiveScale()
+	local now = LayoutAt("castText", "y").get() or 0
+	local move = (barMid - (bottom + top) / 2) / k + SpellDrop(barH / k, (top - bottom) / k)
+	-- (On the bottom already, within half a unit on screen: kept. Measured again each pick, it moved by a
+	-- fraction of a pixel each time, run q139a: -2.50, -2.80, -2.10.)
+	if now ~= 0 and math.abs(move * k) < 0.5 then return now end
+	return Tenth(now + move)
+end
 -- Icon in bar: the spell icon as tall as the cast bar, and the cast bar moved down onto the
 -- icon's row (it sits on the icon's top: Blizzard_NamePlateCastingBar.lua), so the icon is
 -- inside its left end and the spell name, hung on the icon's right, inside it too. (The game
@@ -352,7 +383,8 @@ local SWITCHES = {
 				-- (The bar's height then over the name's at the game's size: no taller than the bar.)
 				text = math.min(text, (barH * new / now) / (textH / textNow))
 			end
-			writes[#writes + 1] = { "plateCastTextSize", text == 1 and 1 or Size(math.floor(text * 20) / 20) }
+			local textNew = text == 1 and 1 or Size(math.floor(text * 20) / 20)
+			writes[#writes + 1] = { "plateCastTextSize", textNew }
 			if ns.PlateQuickState("spellIcon") ~= "inbar" then
 				writes[#writes + 1] = { "plateCastIconSize", Size(math.floor(new * 20 + 0.5) / 20) }
 				return
@@ -366,6 +398,13 @@ local SWITCHES = {
 				castH = castH / now * new
 				writes[#writes + 1] = { scale, math.max(0.25, math.min(2, math.floor(castH / iconH * 100 + 0.5) / 100)) }
 				writes[#writes + 1] = { down, -Tenth(castH) }
+				-- (The spell name, in the bar with the icon, kept on the bar's bottom: SpellDrop for the new
+				-- bar and the name's new size.)
+				local lettersH = LettersHeight()
+				if lettersH and textNow > 0 and ns.PlateQuickState("spellName") ~= "hidden" then
+					local drop = SpellDrop(castH, lettersH * textNew / textNow)
+					writes[#writes + 1] = { LayoutAt("castText", "y"), drop ~= 0 and drop or nil }
+				end
 				return
 			end
 			local s, y = tonumber(scale.get()), tonumber(down.get())
@@ -391,8 +430,17 @@ local SWITCHES = {
 	-- (On both clients; In bar, Layout's, on Forever only: retail keeps Hidden, No spell icon's.)
 	{ id = "spellIcon", part = "cast", label = L["Spell icon"], default = "default",
 		tip = L["Where the spell's icon is: the game's spot, inside the cast bar's left end, or hidden."],
+		-- (In bar: the spell name, hung on the icon's middle, now the bar's, down by SpellDrop for the
+		-- bar's new height; nil, the game's middle, with nothing to read. Out of the bar again: that
+		-- move taken back, the name the game's.)
 		follow = function(writes, value)
-			if value == "inbar" then writes[#writes + 1] = { LayoutAt("castText", "y"), nil } end
+			if value == "inbar" and ns.PlateQuickState("spellName") ~= "hidden" then
+				local castH, lettersH = GameHeights(), LettersHeight()
+				local drop = castH and lettersH and SpellDrop(castH, lettersH)
+				writes[#writes + 1] = { LayoutAt("castText", "y"), drop ~= 0 and drop or nil }
+			elseif ns.PlateQuickState("spellIcon") == "inbar" then
+				writes[#writes + 1] = { LayoutAt("castText", "y"), nil }
+			end
 		end,
 		choices = {
 			{ "default", L["Default"], {} },
@@ -401,17 +449,13 @@ local SWITCHES = {
 				{ LayoutAt("health", "y"), MEASURE.healthDown, measured = true } } },
 			{ "hidden", L["Hidden"], { { "plateCastIcon", false } } },
 		} },
-	-- (With the icon in the bar the name is in it already: it reads In bar, Default isn't offered,
-	-- and In bar moves nothing more; its move on top put it over the bar, the user's earlier shot.)
+	-- (With the icon in the bar the name is in it already: it reads In bar and Default isn't offered.
+	-- In bar measures again from where it is, on the bar's bottom already: the same move.)
 	{ id = "spellName", part = "cast", label = L["Spell name"], default = "default",
 		tip = L["Where the spell's name is: the game's spot, inside the cast bar, or hidden."],
 		readAs = function(state)
 			if state == "default" and ns.PlateQuickState("spellIcon") == "inbar" then return "inbar" end
 			return state
-		end,
-		alias = function(value)
-			if value == "inbar" and ns.PlateQuickState("spellIcon") == "inbar" then return "default" end
-			return value
 		end,
 		offer = function(value)
 			return not (value == "default" and ns.PlateQuickState("spellIcon") == "inbar")
