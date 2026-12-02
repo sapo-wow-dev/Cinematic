@@ -971,6 +971,7 @@ ns.TestKit.Define({
 				rangeLookEdgeFlash = "q3a92 2026-12-02: rangeLookEdgeFlash",
 				rangeLookBreathe = "q3a92 2026-12-02: rangeLookBreathe",
 				rangeLookLean = "q3a92 2026-12-02: rangeLookLean",
+				rangeLookClickLine = "q0360 2026-12-02: its streak drawn just after the preview's click, alone, in place",
 			}
 			local checked = {}
 			for _, each in ipairs(ns.RANGE_LOOK_ORDER) do
@@ -989,6 +990,8 @@ ns.TestKit.Define({
 						rangeLookDim = { { rig.veil } }, rangeLookRippleMob = { rig.ringMob }, rangeLookEdgeWarm = { rig.warm },
 						rangeLookEdgeHaze = { { rig.haze } }, rangeLookLetterbox = { { rig.barTop, rig.barBottom } },
 						rangeLookEdgeTop = { { rig.topGlow } }, rangeLookEdgeFlash = { rig.flashEdges },
+						-- (Not a camera look: run qa509 only checked it was shown.)
+						rangeLookClickLine = { rig.clickDots },
 					}
 					local function Lit(list)
 						for _, t in pairs(list) do
@@ -998,7 +1001,8 @@ ns.TestKit.Define({
 					local own, other = false, {}
 					-- (3 steps out, then 0.3 s after coming into range: the out-of-range
 					-- looks show at the first, the ripples and flash at the second.)
-					for _, moment in ipairs({ 1.0, made.stage.walkIn + 0.3 }) do
+					-- (And just after the preview's click, for the click line's quick streak.)
+					for _, moment in ipairs({ (made.stage.clickAt or 0.3) + 0.15, 1.0, made.stage.walkIn + 0.3 }) do
 						made.stage:Seek(moment)
 						for name, sets in pairs(OWN) do
 							for _, set in ipairs(sets) do
@@ -1098,6 +1102,105 @@ ns.TestKit.Define({
 				("page off: the trail in the mark's color on the screen (%.2f, %.2f, %.2f; mark %.2f, %.2f, %.2f)"):format(
 					qr or -1, qg or -1, qb or -1, mr, mg, mb))
 			RL.Test(false)
+		end },
+		-- Click line (the user 2026-12-02): click a nameplate, a line from the click
+		-- to you for a moment. Not known on Forever: whether GLOBAL_MOUSE_DOWN
+		-- comes just before a click's target change, and whether "mouseover is
+		-- the target" reads true then (on retail it read false, rule
+		-- retail.target.tab-no-hook). Your one action: click a mob's nameplate.
+		{ key = "clickline", title = "Click line: click a nameplate, a line from the click to you",
+			proven = "qa509 2026-12-02: press 0.064 s before the change, drawn, 7 sprites, gone; facing readable", run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and RL.ClickState) then return r:Skip("no click line (Visions left out)") end
+			r:Set("handleRangeHint", true)
+			r:Set("rangeLookClickLine", true)
+			-- (Slowed to 2 s for the test, through its style page: a paced shot waits
+			-- 1.5 s first and would miss the 0.35 s it starts with.)
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("rangeLookClickSpeed", 2)
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+			local before = ns.rangeClickProbe
+			r:WaitFor("Click the nameplate of a mob 15-30 yards away (left click) to target it", {
+				check = function()
+					return ns.rangeClickProbe ~= before and UnitExists("target") and "targeted"
+				end,
+			})
+			local probe = ns.rangeClickProbe or {}
+			r:Log(("at the target change: last mouse press %s s before (%s), mouseover is the target %s, line drawn %s"):format(
+				tostring(probe.downAge), tostring(probe.button), tostring(probe.mouseover), tostring(probe.drawn)))
+			r:Verdict(probe.drawn == true, "a click on a nameplate draws the line")
+			r:Sleep(0.3)
+			local lit = 0
+			for _, t in ipairs(RL.frames.clickDots) do if t:IsVisible() and t:GetAlpha() > 0.3 then lit = lit + 1 end end
+			r:Verdict(lit >= 1, ("its streak on its way (%d sprites lit)"):format(lit))
+			local click = RL.ClickState()
+			r:Log(("your facing readable at the click: %s (it follows your turning only then)"):format(
+				tostring(click and click.facing ~= nil)))
+			r:Shot("the click line's streak on its way to you (slowed to 2 s)")
+			r:Sleep(1.6)
+			r:Verdict(RL.ClickState() == nil, "gone once its tail reaches you")
+		end },
+		-- Melee range (the user 2026-12-02): the spell list's Melee range asks your
+		-- first melee attack on your bars (not Auto Attack: it answers nothing,
+		-- rule retail.spellrange.plain-in-combat). Not known on Forever: whether
+		-- a melee attack answers in range or not, out of a fight and in one, and
+		-- in a form that isn't its own (a druid's Claw out of Cat Form). Your one
+		-- action: walk up to a mob and attack it.
+		{ key = "melee", title = "Melee range: your melee attack's answer, walking in and in a fight",
+			proven = "qa509 2026-12-02: Bash in Cat Form, 45 out / 2 in walking, 31 in in the fight, 0 secret", run = function(r)
+			local RH = ns.RangeHint
+			local _, _, melee = RH.Spells()
+			if not (melee and melee[1]) then
+				return r:Skip("no melee attack on your bars (a druid: put Claw on Cat Form's bar)")
+			end
+			local names = {}
+			for _, id in ipairs(melee) do
+				-- (Each with the range the game gives it: run qa509 had Growl among them.)
+				local info = C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id)
+				names[#names + 1] = ("%s (%d, range %s)"):format(C_Spell.GetSpellName and C_Spell.GetSpellName(id) or "?", id,
+					tostring(info and info.maxRange))
+			end
+			r:Log("melee attacks on your bars, first asked: " .. table.concat(names, ", "))
+			r:Set("handleRangeHint", true)
+			r:Set(ns.RangeHintSpellKey(), "melee")
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			r:Verdict(RH.Chosen() == melee[1], "Melee range picked: it asks " .. names[1])
+			local spell = melee[1]
+			-- Every answer, counted by when it came: walking in (no fight) and in a fight.
+			local tally = { calm = { yes = 0, no = 0, none = 0, secret = 0 }, fight = { yes = 0, no = 0, none = 0, secret = 0 } }
+			local function Sample()
+				if not UnitExists("target") then return end
+				local ok, v = pcall(C_Spell.IsSpellInRange, spell, "target")
+				local t = InCombatLockdown() and tally.fight or tally.calm
+				if not ok or v == nil then t.none = t.none + 1
+				elseif issecretvalue and issecretvalue(v) then t.secret = t.secret + 1
+				elseif v then t.yes = t.yes + 1 else t.no = t.no + 1 end
+			end
+			-- (After the click line's step: that mob's your target. Far, then in melee.)
+			r:WaitFor(UnitExists("target") and "Walk up to your target and attack it"
+				or "Target a mob, walk up to it and attack it", {
+				check = function()
+					Sample()
+					return InCombatLockdown() and UnitExists("target") and "fight"
+				end,
+			})
+			for _ = 1, 30 do
+				Sample()
+				r:Sleep(0.1)
+			end
+			local shape = GetShapeshiftFormID and GetShapeshiftFormID()
+			for when, t in pairs(tally) do
+				r:Log(("%s: in range %d, out %d, no answer %d, secret %d (form %s)"):format(when, t.yes, t.no, t.none, t.secret,
+					tostring(shape)))
+			end
+			r:Verdict(tally.calm.no > 0, "walking in: it answered out of range while you were far")
+			r:Verdict(tally.fight.yes + tally.calm.yes > 0, "in melee: it answered in range")
+			r:Verdict(tally.fight.secret == 0 and tally.fight.yes + tally.fight.no > 0,
+				"in a fight: plain answers, never secret")
+			local st = RH.State()
+			r:Log(("Range Vision now: out %s, why %s, spell %s"):format(tostring(st.out), tostring(st.why), tostring(st.spell)))
+			r:Shot("in melee with Melee range picked")
 		end },
 		{ key = "plateline", title = "a line from the target's nameplate to under you (probe)",
 			proven = "q5456 2026-12-02 (answered NO: only W5, both ends on the plate, joins; rule forever.plate.line-end-not-ours)",

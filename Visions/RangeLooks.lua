@@ -37,8 +37,8 @@ local CHOICES = {
 	{ tab = 3, key = "rangeLookEdge", default = "none", list = { "none", "warm", "haze", "letterbox", "top" } },
 	{ tab = 4, key = "rangeLookCamera", default = "none", list = { "none", "breathe", "lean" } },
 }
-local TICKS = { { tab = 1, key = "rangeLookRippleYou" }, { tab = 2, key = "rangeLookRippleMob" },
-	{ tab = 3, key = "rangeLookEdgeFlash" } }
+local TICKS = { { tab = 1, key = "rangeLookRippleYou" }, { tab = 1, key = "rangeLookClickLine" },
+	{ tab = 2, key = "rangeLookRippleMob" }, { tab = 3, key = "rangeLookEdgeFlash" } }
 -- Each look's name in the code, and the choice that is it ("trail": any trail).
 local LOOK_IS = {
 	rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookTrail = { "rangeLookYou", "trail" },
@@ -161,6 +161,12 @@ local STYLE = {
 	Letterbox = { { 0, 0, 0 }, { Height = 0.045, Feather = 0 } }, -- (Feather: px of soft edge inside each bar, 0 none)
 	Top = { nil, { Height = 0.08, Strength = 0.65 } },
 	Flash = { nil, { Depth = 0.15, Strength = 0.6, Length = 0.8 } },
+	-- (Click line, the user 2026-12-02: a click on a nameplate sends a quick
+	-- streak from the click to you, "a quickly animated line", not one held
+	-- there while you move. Shape: streak (Wind Guide's Streak sprite) or comet
+	-- (a glow with a tail of dots); Speed: seconds to reach you; Tail: its
+	-- length, a share of the way. Not "Line": rangeLookClickLine is its tick.)
+	Click = { nil, { Shape = "streak", Speed = 0.35, Tail = 0.35, Size = 1, InR = 0.43, InG = 0.82, InB = 0.47 } },
 	Breathe = { false, { Far = 1.5, Speed = 0 } }, -- (Speed: yards a second, 0 the game's own zoom speed)
 	Lean = { false, { Turn = 0.5, Tilt = 0.4 } },
 }
@@ -182,7 +188,7 @@ local STYLE_OF = {
 	rangeLookBrackets = "Brackets", rangeLookHang = "Hang", rangeLookUnderline = "Underline",
 	rangeLookNameWarm = "Name", rangeLookDim = "Dim", rangeLookEdgeWarm = "Warm", rangeLookEdgeHaze = "Haze",
 	rangeLookLetterbox = "Letterbox", rangeLookEdgeTop = "Top", rangeLookEdgeFlash = "Flash",
-	rangeLookBreathe = "Breathe", rangeLookLean = "Lean",
+	rangeLookBreathe = "Breathe", rangeLookLean = "Lean", rangeLookClickLine = "Click",
 }
 ns.RANGE_LOOK_STYLE_OF = STYLE_OF
 
@@ -345,6 +351,26 @@ local function MakeRig(spec)
 	rig.topGlow:SetPoint("TOPLEFT")
 	rig.topGlow:SetPoint("TOPRIGHT")
 	rig.topGlow:Hide()
+	-- The click line: dots (or dashes) from where you clicked to you, and a
+	-- ring at the click, on a layer over the whole screen (or the stage).
+	local clickLayer = CreateFrame("Frame", spec.live and "CinematicRangeClick" or nil, spec.edge)
+	clickLayer:SetAllPoints(spec.edge)
+	if spec.live then
+		clickLayer:SetFrameStrata("BACKGROUND")
+		clickLayer:SetFrameLevel(2)
+		if ns.AddOverlay then ns.AddOverlay(clickLayer) end
+	end
+	clickLayer:EnableMouse(false)
+	rig.clickLayer, rig.clickDots = clickLayer, {}
+	for i = 1, 12 do -- (the head, then its tail)
+		local t = clickLayer:CreateTexture(nil, "ARTWORK")
+		t:SetBlendMode("ADD")
+		t:SetAlpha(0)
+		rig.clickDots[i] = t
+	end
+	rig.clickRing = clickLayer:CreateTexture(nil, "OVERLAY")
+	rig.clickRing:SetTexture(ART .. "RangeMark_ring_bold")
+	rig.clickRing:SetAlpha(0)
 	return rig
 end
 
@@ -636,6 +662,116 @@ local function DrawEdges(rig, st, want, alpha, r, g, b)
 	end
 end
 
+-- The click line: a quick streak from where you clicked (rig.click: { x, y }
+-- in screen pixels, or { from = a frame } on a preview's stage; its age in
+-- seconds) to you, its head there in Speed seconds, its tail after it, then
+-- gone. In range: its In range color; out: its color (or the mark's).
+-- While it flies, the far end follows your turning (Wind Guide's way,
+-- Dev/WindGuide.lua's Target: a point's place across the screen from its
+-- angle to the way you face, by the camera's field of view): the click's
+-- angle worked out from where it was, then turned by how far you've turned
+-- since. Walking, or swinging the camera alone, can't be followed.
+local STREAK = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\WindGuide\\Streak"
+local GLOW = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\WindGuide\\Glow"
+local function Facing() -- (Wind Guide's: the way you face, nil when the game keeps it secret)
+	local ok, facing = pcall(GetPlayerFacing)
+	if not ok or type(facing) ~= "number" or (issecretvalue and issecretvalue(facing)) then return nil end
+	return facing
+end
+local function HalfFov() return math.rad(math.min(120, math.max(30, tonumber(GetCVar("cameraFov")) or 90)) / 2) end
+-- A point's angle to the way you face from its x across a screen width
+-- wide (positive: left), and back (Wind Guide's Target, both ways).
+local function TurnOfX(x, wide) return math.atan((wide / 2 - x) / (wide / 2) * math.tan(HalfFov())) end
+local function XOfTurn(turn, wide)
+	local half = HalfFov()
+	turn = math.max(-half * 1.4, math.min(half * 1.4, turn))
+	return wide / 2 - math.tan(turn) / math.tan(half) * wide / 2
+end
+local function ScreenOf(frame)
+	local x, y = frame:GetCenter()
+	if not x then return nil end
+	local scale = frame:GetEffectiveScale()
+	return x * scale, y * scale
+end
+local function DrawClick(rig, st, want, alpha, r, g, b)
+	local click = rig.click
+	local speed, tail = Num("Click", "Speed", 0.1, 2), Num("Click", "Tail", 0.05, 1)
+	local done = speed * (1 + tail) + 0.08
+	if not click or not want("rangeLookClickLine") or click.age >= done then
+		rig.click = nil
+		for _, t in ipairs(rig.clickDots) do t:SetAlpha(0) end
+		rig.clickRing:SetAlpha(0)
+		return
+	end
+	local layer = rig.clickLayer
+	local scale = layer:GetEffectiveScale()
+	local left, bottom = layer:GetLeft(), layer:GetBottom()
+	local x0, y0
+	if click.from then x0, y0 = ScreenOf(click.from) else x0, y0 = click.x, click.y end
+	local x1, y1 = ScreenOf(rig.you)
+	if not (x0 and x1 and left) then return end
+	x0, y0 = x0 / scale - left, y0 / scale - bottom
+	x1, y1 = x1 / scale - left, y1 / scale - bottom
+	-- (Your turning since the click: the far end slides as the world does.)
+	if click.facing then
+		local wide = layer:GetWidth()
+		local now = Facing()
+		if now and wide and wide > 0 then
+			click.turn = click.turn or TurnOfX(x0, wide)
+			local turned = (now - click.facing + math.pi) % (2 * math.pi) - math.pi
+			x0 = XOfTurn(click.turn - turned, wide)
+			click.nudged = turned
+		end
+	end
+	local a = alpha * Num("Click", "Alpha", 0, 1)
+	local inRange = st.target == 0
+	local cr, cg, cb
+	if inRange then
+		cr, cg, cb = Num("Click", "InR", 0, 1), Num("Click", "InG", 0, 1), Num("Click", "InB", 0, 1)
+	else
+		cr, cg, cb = LookColor("Click", r, g, b)
+	end
+	local dx, dy = x1 - x0, y1 - y0
+	local head = click.age / speed -- (how far along its head is: 0 at the click, 1 at you)
+	local shape, size = S("Click", "Shape"), Num("Click", "Size", 0.3, 3)
+	local angle = math.atan2 and math.atan2(dy, dx) or math.atan(dy, dx)
+	local count = #rig.clickDots
+	for i, t in ipairs(rig.clickDots) do
+		-- (Sprite 1 the head; the rest its tail, further back each, fainter.)
+		local back = (i - 1) / (count - 1) * tail
+		local f = head - back
+		if f >= 0 and f <= 1 then
+			local weight = 1 - (i - 1) / count
+			t:ClearAllPoints()
+			t:SetPoint("CENTER", layer, "BOTTOMLEFT", x0 + dx * f, y0 + dy * f)
+			if shape == "comet" then
+				t:SetTexture(i == 1 and GLOW or (ART .. "RangeMark_dot_normal"))
+				local dot = (i == 1 and 14 or (2.6 * DOT * weight + 3)) * size
+				t:SetSize(dot, dot)
+				if t.SetRotation then t:SetRotation(0) end
+			else
+				-- (Wind Guide's Streak, its head leading along the way.)
+				t:SetTexture(STREAK)
+				t:SetSize((i == 1 and 46 or 30) * size, (i == 1 and 14 or 10) * size * weight + 2)
+				if t.SetRotation then t:SetRotation(angle) end
+			end
+			t:SetVertexColor(cr, cg, cb)
+			t:SetAlpha(a * weight)
+		else
+			t:SetAlpha(0)
+		end
+	end
+	-- (A ring at the click, gone as the head leaves.)
+	local ring = rig.clickRing
+	local ringA = math.max(0, 1 - head * 2)
+	ring:ClearAllPoints()
+	ring:SetPoint("CENTER", layer, "BOTTOMLEFT", x0, y0)
+	local w = (20 + head * 30) * size
+	ring:SetSize(w, w)
+	ring:SetVertexColor(cr, cg, cb)
+	ring:SetAlpha(a * ringA)
+end
+
 -- The screen's rig: under Range Vision's mark, on the target's plate, the
 -- whole screen's edges.
 local rig = MakeRig({ you = _G.CinematicRangeHint or UIParent, plate = UIParent, edge = UIParent, live = true,
@@ -819,6 +955,8 @@ local function OnUpdate(_, elapsed)
 		plateLooks:Hide()
 	end
 	DrawEdges(rig, live, On, alpha, r, g, b)
+	if rig.click then rig.click.age = rig.click.age + elapsed end
+	DrawClick(rig, live, On, alpha, r, g, b)
 	Breathe(outNow and alpha > 0)
 	Lean(outNow and alpha > 0, elapsed)
 	-- (Nothing left to do: no target, everything gone, the camera back.)
@@ -832,7 +970,7 @@ local function OnUpdate(_, elapsed)
 		if On(name) then still = still + (live.kOf[id] or 0) end
 	end
 	if not demoAt and not UnitExists("target") and still == 0 and live.rippleYou == 0 and live.rippleMob == 0
-		and live.flash == 0 and not breathedOut and leanShare == 0 and not leanSaved then
+		and live.flash == 0 and not breathedOut and leanShare == 0 and not leanSaved and not rig.click then
 		plateLooks:Hide()
 		edge:Hide()
 		ns.SetOnUpdate(driver, nil)
@@ -855,12 +993,38 @@ function Wake()
 end
 ns.RangeLooksRefresh = Wake
 
+-- The click: where the mouse last went down (GLOBAL_MOUSE_DOWN), taken as
+-- the click on the nameplate when the target changes within CLICK_WINDOW of
+-- it. Tab, a gamepad or soft targeting: no press just before, no line. (Not
+-- "is the target the unit under the mouse": at the change it read false
+-- every time, rule retail.target.tab-no-hook.)
+local CLICK_WINDOW = 0.5
+local lastDown -- { t, x, y, button }
+ns.rangeClickProbe = {} -- (the kit test: what the last target change saw)
+local function TargetClicked()
+	local now = GetTime()
+	local fresh = lastDown and now - lastDown.t <= CLICK_WINDOW
+	local okM, over = pcall(UnitIsUnit, "mouseover", "target")
+	ns.rangeClickProbe = { downAge = lastDown and (now - lastDown.t) or false, button = lastDown and lastDown.button,
+		mouseover = okM and ns.Flag and ns.Flag(over) or false, drawn = false }
+	if not (fresh and UnitExists("target") and On("rangeLookClickLine")) then return end
+	rig.click = { x = lastDown.x, y = lastDown.y, age = 0, facing = Facing() }
+	ns.rangeClickProbe.drawn = true
+end
+
 local events = CreateFrame("Frame")
+pcall(events.RegisterEvent, events, "GLOBAL_MOUSE_DOWN")
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 events:SetScript("OnEvent", function(_, event, unit)
+	if event == "GLOBAL_MOUSE_DOWN" then
+		local x, y = GetCursorPosition()
+		lastDown = { t = GetTime(), x = x, y = y, button = unit }
+		return
+	end
+	if event == "PLAYER_TARGET_CHANGED" then TargetClicked() end
 	if (event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED")
 		and not (unit and UnitIsUnit and UnitIsUnit(unit, "target")) then
 		return
@@ -918,8 +1082,16 @@ function ns.RangeLookPreview(parent, width, look)
 	local function Want(name2) return name2 == look end
 	-- (Its own clock, the walk's place: moved by the frames, or by Seek.)
 	local clock = 0
+	local CLICK_AT = 0.3 -- (each walk in, its bar clicked this far in: the click line's preview)
 	local function Update(elapsed)
+		local before = clock % DEMO_TIME
 		clock = clock + elapsed
+		local now = clock % DEMO_TIME
+		if look == "rangeLookClickLine" and (now >= CLICK_AT and (before < CLICK_AT or now < before)) then
+			pr.click = { from = bar, age = now - CLICK_AT }
+		elseif pr.click then
+			pr.click.age = pr.click.age + elapsed
+		end
 		local steps = WalkSteps(clock % DEMO_TIME) or 0
 		st.target = steps
 		Advance(st, elapsed)
@@ -929,6 +1101,7 @@ function ns.RangeLookPreview(parent, width, look)
 		DrawYou(pr, st, Want, 1, r, g, b)
 		DrawPlate(pr, st, Want, 1, r, g, b, steps > 0)
 		DrawEdges(pr, st, Want, 1, r, g, b)
+		DrawClick(pr, st, Want, 1, r, g, b)
 	end
 	stage:SetScript("OnUpdate", function(_, elapsed) Update(elapsed) end)
 	function stage:Refresh() end -- (it reads the settings each frame)
@@ -937,13 +1110,18 @@ function ns.RangeLookPreview(parent, width, look)
 	-- at once, so fades and one-shots are where they'd be. (The kit test: two
 	-- moments a look, not 7 s of watching, the user 2026-12-02.)
 	function stage:Seek(t)
+		pr.click = nil
 		st = NewState()
 		st.maxSteps = 3
 		clock = math.max(0, t - 1.5)
 		st.wasIn = WalkSteps(clock) == 0
-		for _ = 1, 30 do Update(0.05) end
+		-- (Played up to t exactly: 30 steps from 0 ran on to 1.5 s whatever t
+		-- was, past the click line's half-second streak, run q4cd5.)
+		local steps = math.floor((t - clock) / 0.05 + 0.5)
+		for _ = 1, steps do Update(0.05) end
 	end
 	stage.walkIn = 4.2 -- (when the walk comes into range)
+	stage.clickAt = CLICK_AT
 	function stage:SetLook(new)
 		look = new
 		note:SetShown(look == "rangeLookBreathe" or look == "rangeLookLean")
@@ -966,7 +1144,11 @@ ns.RangeLooks = {
 		corners = rig.corners, hang = rig.hang, underline = rig.underline, veil = rig.veil, ringMob = rig.ringMob[1],
 		ringsMob = rig.ringMob, nameCopy = rig.nameCopy, edge = edge, warm = rig.warm, haze = rig.haze,
 		barTop = rig.barTop, barBottom = rig.barBottom, topGlow = rig.topGlow, flashEdges = rig.flashEdges,
-		featherTop = rig.featherTop, featherBottom = rig.featherBottom },
+		featherTop = rig.featherTop, featherBottom = rig.featherBottom, clickDots = rig.clickDots,
+		clickRing = rig.clickRing, clickLayer = rig.clickLayer },
+	-- (Offline and the kit test: a click at x, y (screen pixels) as the target changes.)
+	Click = function(x, y) rig.click = { x = x, y = y, age = 0, facing = Facing() } end,
+	ClickState = function() return rig.click end,
 	Wake = Wake,
 	On = On,
 	-- The Settings tab's Test: plays the walk in (DEMO), or stops it (Test()

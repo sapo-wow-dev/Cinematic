@@ -36,8 +36,10 @@ local SPELLS = {
 	[133] = { name = "Fireball", range = 35, harmful = true },
 	[1459] = { name = "Arcane Intellect", range = 30, harmful = false },
 	[6603] = { name = "Auto Attack", range = 0, harmful = true },
+	[1082] = { name = "Claw", range = 0, harmful = true },
+	[6795] = { name = "Growl", range = nil, harmful = true }, -- (no range given, as on a druid in run qa509)
 }
-local bars = { [1] = 116, [2] = 2136, [3] = 1459, [4] = 6603 }
+local bars = { [1] = 116, [2] = 2136, [3] = 1459, [4] = 6603, [6] = 6795, [7] = 1082 }
 local target = { exists = false, dead = false }
 local answer = {} -- spell id -> true, false or nil
 local asked = {}
@@ -168,7 +170,7 @@ local choices = ns.RangeHintChoices()
 Check(choices[1].value == "auto" and choices[1].text:find("Frostbolt"), "the list: Auto (Frostbolt) first")
 local ids = {}
 for i = 2, #choices do ids[#ids + 1] = choices[i].value end
-Check(table.concat(ids, ",") == "116,2136", "then the attacks with a range, longest first, no helpful, no melee ("
+Check(table.concat(ids, ",") == "melee,116,2136", "then Melee range, then the attacks with a range, longest first, no helpful ("
 	.. table.concat(ids, ",") .. ")")
 
 -- A spell put on your bars counts after the bars change.
@@ -279,6 +281,23 @@ Check(RH.State().out and RH.mark:GetAlpha() == 0, "CineMode on, its row says not
 rowSays = true
 Run(1.5)
 Check(RH.mark:GetAlpha() > 0, "CineMode on, its row says here: shown")
+
+-- Melee range (the user 2026-12-02): your first melee attack on your bars
+-- (Claw here), never Auto Attack (it answers nothing for range).
+local meleeChoices = ns.RangeHintChoices()
+local meleeText
+for _, c in ipairs(meleeChoices) do if c.value == "melee" then meleeText = c.text end end
+Check(meleeText ~= nil and meleeText:find("Claw", 1, true) ~= nil, "the list has Melee range (" .. tostring(meleeText) .. ")")
+Check(meleeChoices[2] and meleeChoices[2].value == "melee", "right after Auto")
+ns.db.rangeHintSpellMAGE = "melee"
+Check(RH.Chosen() == 1082, "Melee range picked: it asks Claw (" .. tostring(RH.Chosen()) .. ")")
+ns.db.rangeHintSpellMAGE = nil
+local _, _, melee = RH.Spells()
+local auto = false
+for _, id in ipairs(melee) do if id == 6603 then auto = true end end
+Check(not auto, "Auto Attack isn't a melee choice")
+Check(melee[1] == 1082, "a melee attack with a known range comes first, before one with none (Claw before Growl): "
+	.. tostring(melee[1]))
 
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))
 if failed > 0 then os.exit(1) end

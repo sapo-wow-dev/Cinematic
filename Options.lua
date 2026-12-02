@@ -17711,6 +17711,7 @@ local function CreateRangeHintPanel()
 		}
 		local TICK_TEXT = {
 			rangeLookRippleYou = { L["Ripple"], L["One ring at your feet as you come into range."] },
+			rangeLookClickLine = { L["Click line"], L["Click a nameplate: a dotted line from your click to you, for a moment."] },
 			rangeLookRippleMob = { L["Ripple"], L["One ring round the nameplate as you come into range."] },
 			rangeLookEdgeFlash = { L["One edge flash"], L["The screen's edges flash once as you come into range."] },
 		}

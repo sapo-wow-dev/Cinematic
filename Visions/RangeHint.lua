@@ -227,9 +227,16 @@ local function IsHarmful(id)
 	return ok and is == true
 end
 
+-- (Melee range, the user 2026-12-02: the melee attacks on your bars, in the
+-- order they sit, a range of 0 to 5. Not Auto Attack: the game answers nothing
+-- for its range (nil), rule retail.spellrange.plain-in-combat.)
+local meleeSpells, meleeKnown = {}, {}
+local AUTO_ATTACK = 6603
 local function Scan()
 	wipe(barSpells)
 	wipe(barYards)
+	wipe(meleeSpells)
+	wipe(meleeKnown)
 	scanned = true
 	if not GetActionInfo then return end
 	for slot = 1, 180 do
@@ -241,15 +248,29 @@ local function Scan()
 				and minRange > maxRange then
 				maxRange = minRange
 			end
-			if type(maxRange) == "number" and Plain(maxRange) and maxRange > 0 and IsHarmful(id) then
+			if type(maxRange) == "number" and Plain(maxRange) and maxRange > 5 and IsHarmful(id) then
 				barYards[id] = maxRange
 				barSpells[#barSpells + 1] = id
+			elseif id ~= AUTO_ATTACK and (maxRange == nil or (type(maxRange) == "number" and Plain(maxRange) and maxRange <= 5))
+				and IsHarmful(id) and not barYards[id] then
+				barYards[id] = 5
+				meleeSpells[#meleeSpells + 1] = id
+				-- (A range of 0 to 5 known first; one the game gives none for after:
+				-- Growl and Demoralizing Roar came in with no range on a druid, run qa509.)
+				meleeKnown[id] = maxRange ~= nil
 			end
 		end
 	end
 	table.sort(barSpells, function(a, b)
 		if barYards[a] ~= barYards[b] then return barYards[a] > barYards[b] end
 		return a < b
+	end)
+	-- (Melee: those with a known range first, each group in their bars' order.)
+	local order = {}
+	for i, id in ipairs(meleeSpells) do order[id] = i end
+	table.sort(meleeSpells, function(a, b)
+		if meleeKnown[a] ~= meleeKnown[b] then return meleeKnown[a] end
+		return order[a] < order[b]
 	end)
 end
 
@@ -259,6 +280,7 @@ local function ChosenSpell()
 	local picked = db and db[SpellKey()]
 	if type(picked) == "number" then return picked end
 	if not scanned then Scan() end
+	if picked == "melee" then return meleeSpells[1] end
 	return barSpells[1]
 end
 
@@ -278,6 +300,10 @@ function ns.RangeHintChoices()
 	local auto = barSpells[1]
 	local list = { { value = "auto", text = auto and L["Auto (%s)"]:format(SpellName(auto) or "?")
 		or L["Auto (no attack spell on your bars)"] } }
+	-- (Melee range: your first melee attack's reach, its name shown.)
+	local melee = meleeSpells[1]
+	list[#list + 1] = { value = "melee", text = melee and L["Melee range (%s)"]:format(SpellName(melee) or "?")
+		or L["Melee range (no melee attack on your bars)"] }
 	local seen = {}
 	for _, id in ipairs(barSpells) do
 		seen[id] = true
@@ -858,7 +884,7 @@ ns.RangeHint = {
 		ns.SetOnUpdate(frame, OnUpdate)
 	end,
 	Demoing = function() return GetTime() < demoUntil end,
-	Spells = function() Scan(); return barSpells, barYards end,
+	Spells = function() Scan(); return barSpells, barYards, meleeSpells end,
 	Chosen = ChosenSpell,
 	-- (Edit Mode's enter and exit, and its box: Dev/RangeHintTest.lua's editmode step.)
 	EditEnter = editHooks.enter, EditExit = editHooks.exit, Mover = editHooks.mover,

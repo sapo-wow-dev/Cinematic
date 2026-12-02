@@ -307,6 +307,71 @@ ns.db.rangeLookCamera, ns.db.rangeLookBreatheSpeed = "none", nil
 answer[116] = false
 Run(0.3)
 
+-- Click line (the user 2026-12-02): a mouse press, then the target changes
+-- within half a second: the line from the press to you, held, then gone. No
+-- press (Tab): no line. Its tick off: no line. Its own setting names apart
+-- from its tick's.
+Check(ns.DEFAULTS.rangeLookClickLine == false and ns.DEFAULTS.rangeLookClickShape == "streak"
+	and ns.DEFAULTS.rangeLookClickSpeed == 0.35, "Click line starts off; a streak, 0.35 s to you, its own settings apart from its tick")
+for _, t in ipairs(F.clickDots) do Track(t) end
+Track(F.clickRing)
+local function ClickDots() local n = 0 for _, t in ipairs(F.clickDots) do if A(t) > 0.3 then n = n + 1 end end return n end
+-- (The stand-ins' frames: places to measure from.)
+F.you.GetCenter = function() return 600, 200 end
+F.you.GetEffectiveScale = function() return 1 end
+F.clickLayer.GetEffectiveScale = function() return 1 end
+F.clickLayer.GetLeft = function() return 0 end
+F.clickLayer.GetBottom = function() return 0 end
+GetCursorPosition = function() return 900, 700 end -- luacheck: ignore 121
+ns.db.rangeLookClickLine = true
+local clock2 = 500
+GetTime = function() return clock2 end -- luacheck: ignore 121
+target.exists = false
+wow.Fire("PLAYER_TARGET_CHANGED")
+wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+clock2 = clock2 + 0.1
+target.exists = true
+wow.Fire("PLAYER_TARGET_CHANGED")
+Check(ns.rangeClickProbe.drawn == true, "a click, then the target: the line drawn ("
+	.. tostring(ns.rangeClickProbe.downAge) .. " s after the press)")
+-- (Its far end follows your turning, Wind Guide's way: you turn left, it slides right.)
+local facing = 1.0
+GetPlayerFacing = function() return facing end -- luacheck: ignore 121
+F.clickLayer.GetWidth = function() return 1920 end
+RL.Click(900, 700)
+local where = {}
+F.clickRing.SetPoint = function(_, _, _, _, x) where.x = x end
+Run(0.05)
+local before = where.x
+facing = 1.2
+Run(0.05)
+Check(before and where.x and where.x > before + 20, ("turning left: the far end slides right (%s to %s)"):format(
+	tostring(before), tostring(where.x)))
+Run(0.1)
+Check(ClickDots() >= 2, "a quick streak on its way (" .. ClickDots() .. " lit)")
+Run(0.6)
+Check(ClickDots() == 0 and RL.ClickState() == nil, "gone once its tail reaches you (0.35 s, tail 0.35)")
+-- Tab: no press just before.
+clock2 = clock2 + 5
+target.exists = false
+wow.Fire("PLAYER_TARGET_CHANGED")
+target.exists = true
+wow.Fire("PLAYER_TARGET_CHANGED")
+Check(not ns.rangeClickProbe.drawn and RL.ClickState() == nil, "Tab (no press just before): no line")
+-- Its tick off: a click draws nothing.
+ns.db.rangeLookClickLine = false
+wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+target.exists = false
+wow.Fire("PLAYER_TARGET_CHANGED")
+target.exists = true
+wow.Fire("PLAYER_TARGET_CHANGED")
+Check(RL.ClickState() == nil, "Click line off: no line")
+-- Range Look Style off doesn't turn the tick off (it's the look's switch, not a style).
+ns.db.rangeLookClickLine, ns.db.rangeHintStyle = true, false
+Check(RL.On("rangeLookClickLine"), "Range Look Style off: Click line's tick still on")
+ns.db.rangeLookClickLine, ns.db.rangeHintStyle = false, true
+target.exists = true
+
 -- The preview: the walk in on a stage, drawn by the same code, only its look.
 local stage = ns.RangeLookPreview and ns.RangeLookPreview(UIParent, 480, "rangeLookTrail")
 Check(stage ~= nil and stage.rig ~= nil, "a look's preview stage")
@@ -328,6 +393,18 @@ if ripple and ripple.Seek then
 	Check(A(ripple.rig.ringYou[1]) == 0, "Seek 1.0 (three steps out): no ripple yet")
 	ripple:Seek(ripple.walkIn + 0.3)
 	Check(A(ripple.rig.ringYou[1]) > 0.3, "Seek just in range: the ripple playing (" .. A(ripple.rig.ringYou[1]) .. ")")
+	-- (Run q4cd5: Seek ran on to 1.5 s whatever t was, past the click line's streak.)
+	local streak = ns.RangeLookPreview(UIParent, 480, "rangeLookClickLine")
+	for _, t in ipairs(streak.rig.clickDots) do Track(t) end
+	streak.rig.you.GetCenter = function() return 240, 40 end
+	streak.rig.you.GetEffectiveScale = function() return 1 end
+	streak.rig.clickLayer.GetEffectiveScale = function() return 1 end
+	streak.rig.clickLayer.GetLeft = function() return 0 end
+	streak.rig.clickLayer.GetBottom = function() return 0 end
+	streak:Seek(streak.clickAt + 0.15)
+	local lit = 0
+	for _, t in ipairs(streak.rig.clickDots) do if A(t) > 0.05 then lit = lit + 1 end end
+	Check(lit > 0, "Seek just after the preview's click: its streak on its way (" .. lit .. " lit)")
 else
 	Check(false, "the preview has Seek")
 end

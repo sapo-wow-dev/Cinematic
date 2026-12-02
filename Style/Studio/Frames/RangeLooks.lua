@@ -84,6 +84,19 @@ local LOOKS = {
 		R.Group("Motion", Fade("Trail")),
 	} },
 	{ "RippleYou", L["Ripple under you"], "rangeLookRippleYou", (Ripple("RippleYou")) },
+	{ "Click", L["Click line"], "rangeLookClickLine", {
+		Group("Look", Common("Click", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
+			R.Swatch(L["In range color"], { "rangeLookClickInR", "rangeLookClickInG", "rangeLookClickInB" },
+				{ tip = L["Its color when your target's already in range."] }),
+			R.Choice("rangeLookClickShape", L["Shape"], { { "streak", L["Streak"] }, { "comet", L["Comet"] } },
+				{ tip = L["A streak of wind, or a glow with a tail of dots."] }),
+			R.Slider("rangeLookClickSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big it is."] }),
+			R.Slider("rangeLookClickTail", L["Tail"], 5, 100, 5, "%", { scale = 100,
+				tip = L["How long its tail is, a share of the way."] })),
+		R.Group("Motion",
+			R.Slider("rangeLookClickSpeed", L["Speed"], 100, 2000, 50, "ms", { scale = 1000,
+				tip = L["How long it takes to reach you."] })),
+	} },
 	{ "Brackets", L["Lock-on brackets"], "rangeLookBrackets", {
 		Group("Look", Common("Brackets"),
 			R.Slider("rangeLookBracketsCorner", L["Corner"], 4, 30, 1, "px", { tip = L["How long each corner's arms are."] }),
@@ -182,10 +195,17 @@ for i, each in ipairs(LOOKS) do
 	ns.RANGE_LOOK_FRAMES[name] = "range:" .. id
 end
 -- (Its keys under Range Hint Style's switch: off, every look draws as it starts.)
+-- (Not the looks' own switches: the ticks and the tabs' lists. Click line's
+-- tick, rangeLookClickLine, starts like its style's keys.)
+local own = {}
+for _, t in ipairs(ns.RANGE_LOOK_TICKS or {}) do own[t.key] = true end
+for _, c in ipairs(ns.RANGE_LOOK_CHOICES or {}) do own[c.key] = true end
 local keys = {}
 for id in pairs(ns.RANGE_LOOK_STYLE) do
 	for key in pairs(ns.DEFAULTS) do
-		if key:sub(1, #("rangeLook" .. id)) == "rangeLook" .. id and key ~= "rangeLook" .. id then keys[#keys + 1] = key end
+		if key:sub(1, #("rangeLook" .. id)) == "rangeLook" .. id and key ~= "rangeLook" .. id and not own[key] then
+			keys[#keys + 1] = key
+		end
 	end
 end
 if ns.SetPageMaster then ns.SetPageMaster(keys, "rangeHintStyle") end
