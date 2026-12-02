@@ -3379,6 +3379,10 @@ do
 		wipe(rowsBy) wipe(namesBy) wipe(groupsBy)
 		ns.frameForceOn = nil
 		ns.frameForceStamp = (ns.frameForceStamp or 0) + 1 -- (SyncSwitches: frames picked up or let go)
+		-- (The frames pass at once, Core.lua: a key without a modifier waited for
+		-- its timer, one with a modifier only came at once from the modifier
+		-- held, which no longer counts. 2026-12-02.)
+		ns.framesWake = "frame key"
 		local force = ns.db and ns.db.frameForce
 		if not force or not next(force) then return end
 		local at = ns.db.frameForceAt or NONE
@@ -14466,7 +14470,13 @@ function ns.UpdateFrames(cinematic, elapsed)
 	wipe(tickTables.fading)
 	wipe(tickTables.chatButtons)
 	wipe(tickTables.prdRows)
-	tickTables.fadeOnly =not castLeft and not deathFade and not immersive and settled
+	tickTables.fadeOnly = not castLeft and not deathFade and not immersive and settled
+	-- (A CPU recording: why the steps after this pass can't be the in-between
+	-- ones, the first thing found: "frames pass not cheap: <why>", counted
+	-- by the tick, Core.lua, as each whole pass for a fade runs. 2026-12-02.)
+	tickTables.notCheap = ns.profiling and not tickTables.fadeOnly and (castLeft and "a cast at an enemy"
+		or deathFade and "the death fade" or immersive and "immersive" or ns.layoutFadeUntil and "a layout change"
+		or ns.previewRows and "a profile's preview" or partsBusy and "unit frame parts fading after the mouse") or nil
 	-- (The personal resource display switched off in the game: its rows
 	-- have nothing to fade, so they're left out, as they are, till it's back.)
 	local displayOff = not personalPower.displayOn
@@ -14729,6 +14739,13 @@ function ns.UpdateFrames(cinematic, elapsed)
 				or entry.manaSecret
 				or entry.frame == _G.ObjectiveTrackerFrame or ns.chatLinkBackdrop[entry.frame] then
 				tickTables.fadeOnly = false
+				if ns.profiling and not tickTables.notCheap then
+					tickTables.notCheap = ("%s: %s (%s)"):format(tostring(group), tostring(entry.name),
+						group == "chat" and backgroundMoving and "chat background fading" or entry.shrunk and "shrunk"
+						or entry.parkedFullSize and "parked" or LOOSE_PART_GROUPS[group] and "raid tile parts"
+						or entry.manaSecret and "faded under secret health or power"
+						or entry.frame == _G.ObjectiveTrackerFrame and "quest tracker" or "addon chat panel backdrop")
+				end
 			end
 			-- (A CPU recording: which frames keep the pass from settling, "frames
 			-- pass held by: <group>: <frame>", and which of them didn't move
@@ -14880,6 +14897,9 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- (Not settled, and every frame left fading can go on alone: the tick
 	-- may run ns.UpdateFadingFrames instead of the whole pass, Core.lua.)
 	ns.framesFadeOnly = not settled and tickTables.fadeOnly and #tickTables.fading > 0
+	-- (Profiling: why not, for the tick's count, Core.lua.)
+	ns.framesNotCheap = ns.profiling and not settled and not ns.framesFadeOnly
+		and (tickTables.notCheap or "nothing left fading, still not settled") or nil
 	if clock and not ns.framePassTimes then
 		-- (Profiling only: the parts, under the tick, named in its slow calls.)
 		-- (Time only: the pass's garbage is its own row's, UpdateFrames.)

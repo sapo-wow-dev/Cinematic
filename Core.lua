@@ -4614,8 +4614,11 @@ local function OnUpdate(_, elapsed)
 			end
 		end
 	end
+	-- (Not a modifier key held: nothing in the pass reads one, and a frame key
+	-- (Keybinds page) wakes it itself, ns.RefreshFrameForce. Held, it ran the
+	-- whole pass every other tick, 60 a minute in a fight, run q770a 2026-12-02.)
 	local same = ns.framesSettled and fadeOn == pass.fadeOn and fight == pass.fight and immersive == pass.immersive
-		and x == pass.x and y == pass.y and not IsModifierKeyDown() and not (ns.IsChatActive and ns.IsChatActive())
+		and x == pass.x and y == pass.y and not (ns.IsChatActive and ns.IsChatActive())
 	-- In CineMode too, out of fights: every CINE_IDLE_PASS seconds, or at once
 	-- when something the pass goes by changes (ns.framesWake: Frames.lua's
 	-- events, the reveals and peeks).
@@ -4645,7 +4648,7 @@ local function OnUpdate(_, elapsed)
 	-- due by its timer. Not immersive, where wait is nil: the whole pass as ever.)
 	local fadeOnly = ns.framesFadeOnly and not ns.framesSettled and wait and not woken and fadeOn == pass.fadeOn
 		and fight == pass.fight and immersive == pass.immersive and x == pass.x and y == pass.y
-		and not IsModifierKeyDown() and not (ns.IsChatActive and ns.IsChatActive())
+		and not (ns.IsChatActive and ns.IsChatActive())
 		and pass.sinceFull + pass.elapsed + elapsed < wait
 	if fadeOnly then
 		pass.sinceFull = pass.sinceFull + pass.elapsed + elapsed
@@ -4665,7 +4668,6 @@ local function OnUpdate(_, elapsed)
 			if not ns.framesSettled then why = "a frame still fading"
 			elseif fadeOn ~= pass.fadeOn or fight ~= pass.fight or immersive ~= pass.immersive then why = "CineMode, fight or immersive changed"
 			elseif x ~= pass.x or y ~= pass.y then why = "mouse moved"
-			elseif IsModifierKeyDown() then why = "modifier key down"
 			elseif ns.IsChatActive and ns.IsChatActive() then why = "typing in chat"
 			elseif woken then why = "woken: " .. (type(woken) == "string" and woken or "other")
 			elseif not wait then why = "fight or immersive (every other tick)"
@@ -4675,6 +4677,24 @@ local function OnUpdate(_, elapsed)
 				times.lastWhy = why -- (for the slowest pass's line)
 			end
 			if ns.profiling then ns.ProfileCount("frames pass ran: " .. why) end
+			-- (A frame still fading, and this a whole pass, not the in-between
+			-- steps (ns.UpdateFadingFrames): why. The last pass's reason (Frames.lua's
+			-- ns.framesNotCheap), or, the steps allowed, what stopped them here.)
+			if ns.profiling and not ns.framesSettled then
+				local stop = ns.framesNotCheap
+				if not stop then
+					stop = not ns.framesFadeOnly and "nothing left fading"
+						or not wait and "immersive or out of CineMode (no wait)"
+						or woken and "woken: " .. (type(woken) == "string" and woken or "other")
+						or (fadeOn ~= pass.fadeOn or fight ~= pass.fight or immersive ~= pass.immersive)
+							and "CineMode, fight or immersive changed"
+						or (x ~= pass.x or y ~= pass.y) and "mouse moved"
+						or ns.IsChatActive and ns.IsChatActive() and "typing in chat"
+						or "the whole pass due by its timer"
+					stop = "tick: " .. stop
+				end
+				ns.ProfileCount("frames pass not cheap: " .. stop)
+			end
 		end
 		ns.framesWake = nil
 		pass.skip = true

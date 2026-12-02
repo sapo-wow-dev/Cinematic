@@ -73,6 +73,33 @@ ns.UpdateFrames = function(...)
 	return whole(...)
 end
 bench:Play(scenario)
+-- (Profiling: each whole pass run for a frame still fading counted with why
+-- it wasn't the in-between steps, "frames pass not cheap: <why>", 2026-12-02.)
+local counts = bench.count.profileCounts or {}
+local fadingPasses, reasons, why = counts["frames pass ran: a frame still fading"] or 0, 0, {}
+for name, n in pairs(counts) do
+	local reason = name:match("^frames pass not cheap: (.*)$")
+	if reason then
+		reasons = reasons + n
+		why[#why + 1] = { reason = reason, n = n }
+	end
+end
+table.sort(why, function(a, b) return a.n > b.n end)
+Check("each whole pass for a frame still fading counted with why it wasn't cheap",
+	fadingPasses > 0 and reasons == fadingPasses, ("%d passes, %d reasons"):format(fadingPasses, reasons))
+for _, row in ipairs(why) do print(("  %5d  %s"):format(row.n, row.reason)) end
+-- (A modifier key held no longer runs the whole pass: nothing in it reads
+-- one; held, it ran every other tick, 60 a minute in a fight, run q770a. The
+-- recording has one held through its fades, 18 passes before.)
+local modifier = 0
+for name, n in pairs(counts) do
+	if name:find("modifier", 1, true) and name:find("^frames pass") then modifier = modifier + n end
+end
+Check("a modifier key held runs no whole pass", modifier == 0, modifier)
+-- (A frame key, Keybinds page, wakes the pass itself.)
+ns.framesWake = nil
+ns.RefreshFrameForce()
+Check("a frame key wakes the frames pass", ns.framesWake == "frame key", ns.framesWake)
 -- (The recording keeps the personal resource display up the whole minute: after
 -- it, its rows sent down and up again by their keys' state, Keybinds page,
 -- which leaves the pass free to fade them in between.)
