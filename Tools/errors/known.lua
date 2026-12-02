@@ -985,4 +985,26 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
 [Interface/AddOns/CinematicDev/UI/Speech.lua]:375: in function <Interface/AddOns/CinematicDev/UI/Speech.lua:357>]],
     source = "the game's console, 2026-11-25 12:43 (Forever, /cine debug gating run 4, step 2 hud)",
   },
+  {
+    id = "link-icon-anchor-fontstring",
+    status = "fixed",
+    title = "A Style palette anchored to a checkbox's text: GetFrameLevel on a font string (StylePages.lua:361)",
+    match = { all = { "StylePages.lua:", "attempt to call a nil value" }, any = { "GetFrameLevel", "StyleIcon" } },
+    why = {
+      call = "button:SetFrameLevel(anchor:GetFrameLevel()) in LinkIcon (Style/StylePages.lua), from ns.StyleIcon",
+      caller = "Range Look's palettes by each in-range tick (Options.lua Palette, its anchor cb.Text)",
+      path = "the Range Vision page built -> a palette per tick anchored to the tick's text -> a FontString has no GetFrameLevel -> attempt to call a nil value (x2, run q2b27, 2026-12-02)",
+      rule = "only frames have frame levels; regions (font strings, textures) don't",
+      pattern = "any helper taking an anchor and calling a frame-only method (GetFrameLevel, SetFrameLevel, GetFrameStrata) on it",
+    },
+    dont = "Don't call frame-only methods on an anchor that may be a region: take its frame (GetParent) when it has no GetFrameLevel.",
+    fix = "2026-12-02: LinkIcon takes the level from the anchor when it's a frame, else from the anchor's parent, else from the button's parent.",
+    seen = { "2026-12-02" },
+    example = [[AddOns/CinematicDev/Style/StylePages.lua:361: attempt to call a nil value
+[C]: in function 'GetFrameLevel'
+[CinematicDev/Style/StylePages.lua]:361: in function <CinematicDev/Style/StylePages.lua:357>
+[CinematicDev/Style/StylePages.lua]:389: in function 'StyleIcon'
+[CinematicDev/Options.lua]:17735: in function 'Palette']],
+    source = "the test queue's error scan, 2026-12-02 12:42 (Forever, run q2b27)",
+  },
 }

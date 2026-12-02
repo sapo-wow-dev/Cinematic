@@ -358,7 +358,11 @@ local function LinkIcon(parent, anchor, page, Tooltip, art, tip)
 	local button = CreateFrame("Button", nil, parent)
 	button:SetSize(20, 20)
 	button:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
-	button:SetFrameLevel(anchor:GetFrameLevel())
+	-- (The anchor may be a checkbox's text, a font string: no frame level of
+	-- its own, its frame's then. "attempt to call a nil value", Range Look's
+	-- palettes by each tick, run q2b27 2026-12-02.)
+	local leveled = anchor.GetFrameLevel and anchor or (anchor.GetParent and anchor:GetParent()) or parent
+	button:SetFrameLevel(leveled:GetFrameLevel())
 	button.searchSkip = true
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetAllPoints()
