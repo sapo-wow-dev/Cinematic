@@ -40,7 +40,9 @@ end
 local Key, Scale = ns.ShoulderModelKey, ns.ShoulderModelScale
 Check(Key ~= nil and Scale ~= nil, "ns.ShoulderModelKey and ns.ShoulderModelScale found")
 if not (Key and Scale) then return print("1 FAILED") end
-local function Settled() Key() now = now + 1 return Key() end
+-- (A form change comes with the game's UPDATE_SHAPESHIFT_FORM: your size is
+-- kept between events since 2026-12-02, so the test sends it as the game does.)
+local function Settled() wow.Fire("UPDATE_SHAPESHIFT_FORM") Key() now = now + 1 return Key() end
 
 ns.db.shoulderCamScales = {}
 form = 16
@@ -51,9 +53,11 @@ Check(scale == 1.78 and from == "built in, every race's",
 
 -- A calibrate run as the Orc: the Orc's, and the Tauren's too (same wolf).
 ns.db.shoulderCamScales["Orc-2-form16"] = 1.41
+ns.ApplyShoulderCam() -- (as a calibration does once it saves a size)
 scale, from = Scale()
 Check(scale == 1.41 and from == "measured here", ("the Orc's own run: %s (%s)"):format(scale, from))
 race = "Tauren"
+wow.Fire("PLAYER_ENTERING_WORLD") -- (another race: another character, logged in)
 Settled()
 scale, from = Scale()
 Check(scale == 1.41 and from:find("as Orc") ~= nil, ("a Tauren in Ghost Wolf goes by the Orc's run: %s (%s)"):format(scale, from))
@@ -62,6 +66,7 @@ Check(scale == 1.41 and from:find("as Orc") ~= nil, ("a Tauren in Ghost Wolf goe
 form = 1
 Settled()
 ns.db.shoulderCamScales["NightElf-2-form1"] = 1.99
+ns.ApplyShoulderCam() -- (as a calibration does once it saves a size)
 scale, from = Scale()
 Check(scale ~= 1.99, ("a Tauren's cat doesn't borrow the elf's saved cat: %s (%s)"):format(scale, from))
 

@@ -3488,6 +3488,7 @@ do
 			{ "General", "Interface\\Icons\\INV_Misc_Bag_07" },
 			{ "Fishing", "Interface\\Icons\\Trade_Fishing", section = "Helpers" },
 			{ "Hunter", "Interface\\Icons\\INV_Weapon_Bow_07", section = "Helpers" },
+			{ "Druid", "Interface\\Icons\\Ability_Druid_CatForm", section = "Helpers" }, -- (Druid.lua)
 			{ "Keyboard Map", "Interface\\Icons\\INV_Misc_Note_06", section = "Helpers" }, -- (KeyboardMap.lua)
 		} },
 		-- (Everything about other addons, listed after Interface. General:
@@ -10490,6 +10491,61 @@ local function CreateQualityPanel()
 		canvas:SetScript("OnShow", PageShown(Refresh, content))
 		canvas:Hide()
 		RegisterSubpage(canvas, "Hunter")
+	end
+
+	-- (Druid.lua. Druids only, gated fully: the user, 2026-12-02. Druid.lua
+	-- makes ns.IsDruidPlayer only where the class may be a druid.)
+	if ns.IsDruidPlayer and ns.IsDruidPlayer() and ns.DruidBarChoices and ns.DruidButtonChoices then
+		canvas, content = CreateScrollPage()
+		title = Label(content, "GameFontNormalLarge", L["Druid"])
+		title:SetPoint("TOPLEFT", 16, -16)
+		switch = PageSwitch(content, "handleDruid", L["Enable Page"],
+			L["Turns the Druid helpers on or off."], title, function()
+			if ns.RefreshDruidProwl then ns.RefreshDruidProwl() end
+		end)
+		stack = Stack(switch, "check")
+		stack:Add(Check(content, "druidCatProwl", L["Cat Form and Prowl on one key"],
+			L["One key for Cat Form, then Prowl."], function(value)
+				ns.GetDB().druidCatProwl = value
+				if ns.RefreshDruidProwl then ns.RefreshDruidProwl() end
+			end), "check")
+		-- (When Prowl goes, the user 2026-12-02: on letting go, or on the next
+		-- press, which never misses but always takes two.)
+		local function Remake() if ns.RefreshDruidProwl then ns.RefreshDruidProwl() end end
+		local when = Dropdown(content, "druidProwlWhen", {
+			{ value = "up", text = L["When you let go"] },
+			{ value = "next", text = L["On your next press"] },
+		}, 160, Remake)
+		if when then
+			when.inlineName = L["Prowl"]
+			stack:Add(when, "dropdown", 24)
+			Tooltip(when, L["When you let go: held a moment, one press; a quick tap needs a second press. On your next press: always two presses."])
+			ns.druidProwlWhenRow = when -- (Dev/DruidProwlTest.lua)
+		end
+		-- (An action bar slot's keys, borrowed on druids: the same keys on every
+		-- character, the user 2026-12-02. None till picked.)
+		local function Borrow() if ns.RefreshDruidProwl then ns.RefreshDruidProwl() end end
+		local bar = Dropdown(content, "druidProwlBar", ns.DruidBarChoices, 160, Borrow)
+		if bar then
+			bar.inlineName = L["Use the key of"]
+			stack:Add(bar, "dropdown", 24)
+			Tooltip(bar, L["On druids, this action bar slot's key does Cat Form, then Prowl. Your other characters keep it as it is."])
+			local slot = Dropdown(content, "druidProwlButton", ns.DruidButtonChoices, 160, Borrow)
+			if slot then
+				slot.inlineName = L["Slot"]
+				stack:Add(slot, "dropdown", 24)
+				GreyUnless(slot, function(db) return db.druidProwlBar ~= "" end)
+			end
+			ns.druidProwlBarRow, ns.druidProwlSlotRow = bar, slot -- (Dev/DruidProwlTest.lua)
+		end
+		-- (Or a key of its own, bound here only: no Bindings.xml row, which every class would see.)
+		local prowlKey = ns.lowHealthKit.CreateKeybindButton(content, ns.DRUID_PROWL_ACTION, 1)
+		prowlKey.inlineName = L["Or its own key"]
+		stack:Add(prowlKey, "dropdown", 24)
+		ns.druidProwlKeyRow = prowlKey -- (Dev/DruidProwlTest.lua)
+		canvas:SetScript("OnShow", PageShown(Refresh, content))
+		canvas:Hide()
+		RegisterSubpage(canvas, "Druid")
 	end
 
 	-- Addon Support: a section for each addon Cinematic has a rule of its own

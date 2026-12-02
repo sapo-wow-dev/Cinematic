@@ -102,6 +102,7 @@ Camera\ChatCamSubtitles.lua
 QoL\Campfire.lua
 QoL\Hunter.lua
 QoL\HunterAmmo.lua
+QoL\Druid.lua
 QoL\DragEquip.lua
 QoL\TalentLink.lua
 QoL\TalentCalc.lua
@@ -319,6 +320,7 @@ Dev\DetachedFadeTest.lua
 Dev\XpRelogTest.lua
 Dev\ListFoldTest.lua
 Dev\KitCheckTest.lua
+Dev\DruidProwlTest.lua
 Dev\SleepBagTest.lua
 Dev\SimEvents.lua
 Tools\sim\recorder\SimCore.lua

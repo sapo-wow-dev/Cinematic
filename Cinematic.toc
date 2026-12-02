@@ -105,6 +105,7 @@ Camera\ChatCamSubtitles.lua
 QoL\Campfire.lua
 QoL\Hunter.lua
 QoL\HunterAmmo.lua
+QoL\Druid.lua
 QoL\DragEquip.lua
 QoL\TalentLink.lua
 QoL\TalentCalc.lua

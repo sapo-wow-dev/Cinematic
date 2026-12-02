@@ -593,6 +593,7 @@ local SHELF_LINKS = {
 		tip = "Your keybinds drawn on a keyboard, to see what's free." },
 	{ page = "Fishing", label = "Fishing", group = "qol", tip = "Fish with one key, with louder splashes." },
 	{ page = "Hunter", label = "Hunter", group = "qol", tip = "Pet and ammo reminders for hunters." },
+	{ page = "Druid", label = "Druid", group = "qol", tip = "Cat Form and Prowl on one key." },
 }
 -- Each demo by key (the notice's name and line).
 local DEMO_BY_KEY = {}

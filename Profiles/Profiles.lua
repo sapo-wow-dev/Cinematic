@@ -272,7 +272,7 @@ local OFF_UNTIL_PICKED = {
 	"plateCastStyle", "bubblesStyle", "irStyle", "minimapStyle", "combatTextStyle",
 	"handleHealVision", "damageVision", "lowHealth", "questVision", "questTalk", "rollWindow", "teleportVision", "deathScreen",
 	"duelPlates", "emoteVision", "cards", "windGuide", "handleRangeHint",
-	"handleQuality", "handleFishing", "handleHunter",
+	"handleQuality", "handleFishing", "handleHunter", "handleDruid",
 	"cooldownManagerOn", "prdOn", "prdOnFights", -- (the game switches a profile turns on: ApplyProfileSwitches)
 }
 ns.OFF_UNTIL_PICKED = OFF_UNTIL_PICKED
@@ -524,6 +524,7 @@ local function SettingsChanged()
 	if ns.RefreshAhDressUp then ns.RefreshAhDressUp() end
 	if ns.RefreshHunterFill then ns.RefreshHunterFill() end
 	if ns.RefreshHunterPull then ns.RefreshHunterPull() end
+	if ns.RefreshDruidProwl then ns.RefreshDruidProwl() end
 	if ns.RefreshPanelStrips then ns.RefreshPanelStrips() end
 	-- (A profile with the Keyboard Map's page off: an open map closes, as its switch does.)
 	if ns.KeyboardMapClose and ns.KeyboardMapShown and ns.KeyboardMapShown() and not ns.PageOn("keyboardMap") then

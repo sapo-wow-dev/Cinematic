@@ -281,7 +281,8 @@ local WHEN = {
 	["Shoulder Cam"] = "An over-the-shoulder camera while you move",
 	-- (Quality of Life's and the Wheels'.)
 	["Fishing"] = "Helps while you fish",
-	["Hunter"] = "Hunter helpers: pets, ammo...", ["Keyboard Map"] = "Your key bindings on a keyboard; drag spells onto it to bind them",
+	["Hunter"] = "Hunter helpers: pets, ammo...", ["Druid"] = "Cat Form and Prowl on one key",
+["Keyboard Map"] = "Your key bindings on a keyboard; drag spells onto it to bind them",
 	["Master wheel"] = "Opens every wheel from one key", ["Your wheels"] = "Wheels you made",
 	["Camera wheel"] = "Starts a camera from a wheel", ["Menu wheel"] = "The game's menus on a wheel",
 	["Marker wheel"] = "Raid markers on a wheel", ["Ground marker wheel"] = "Ground markers on a wheel",

@@ -516,7 +516,30 @@ end
 -- slid in before the cat showed). That wait varies by session (0.03-0.10 s
 -- that day), so a share written up front can't fit it.)
 local SWAP_EARLY_OF = {} -- (form -> share, into it)
+-- Your size and the view's width, kept (the user, 2026-12-02: "sizes dont
+-- change like..ever..only really when shapeshifting and mounting and the
+-- random spell. this should be set on login and then we handle events for
+-- the rest"). Both were worked out ~9 times a second standing still, 0.03
+-- and 0.02 ms each (run q0c16). Worked out afresh after: a form or model
+-- change (UPDATE_SHAPESHIFT_FORM, UNIT_MODEL_CHANGED), a mount
+-- (PLAYER_MOUNT_DISPLAY_CHANGED), the view resized (WorldFrame's
+-- OnSizeChanged: the letterbox too), cameraFov changed (CVAR_UPDATE), and any
+-- ApplyShoulderCam but the driver's own look (a calibration saved or reset,
+-- a profile, the swap key, a zone). The driver's look every POLL compares
+-- your form, whether you're mounted and cameraFov with the kept ones, for an
+-- event missed. A size isn't kept while a form swap's under way (swapBy:
+-- asked each time then, as before).
+local sizes = {}
+function sizes.Forget() sizes.scale, sizes.view = nil, nil end
+function sizes.Recheck()
+	if sizes.scale then
+		local mounted = IsMounted and ns.Flag(IsMounted()) or false
+		if FormNow() ~= sizes.form or mounted ~= sizes.mounted then sizes.scale = nil end
+	end
+	if sizes.view and GetCVar("cameraFov") ~= sizes.fov then sizes.view = nil end
+end
 function ns.ShoulderModelScale()
+	if sizes.scale and not swapBy then return sizes.scale, sizes.from end
 	local _, form, foot, mount = ns.ShoulderModelKey()
 	local scale, from = ScaleOf(form, foot, mount)
 	if swapBy and not mount then
@@ -530,6 +553,10 @@ function ns.ShoulderModelScale()
 			local new = ScaleOf(coming, foot)
 			return 1 / ((1 - share) / scale + share / new), ("%s, %d%% of the way to the new model's"):format(from, share * 100)
 		end
+	end
+	if not swapBy then
+		sizes.scale, sizes.from, sizes.form = scale, from, shownForm
+		sizes.mounted = IsMounted and ns.Flag(IsMounted()) or false
 	end
 	return scale, from
 end
@@ -3298,8 +3325,14 @@ function ns.ApplyShoulderCam()
 	if not ns.db then
 		return
 	end
-	-- (Called from anywhere but the driver's own look while resting: a change, wake.)
-	if not drive.checking then Wake() end
+	-- (Called from anywhere but the driver's own look while resting: a change,
+	-- wake, and your size and the view's width afresh. The look: compared only.)
+	if drive.checking then
+		sizes.Recheck()
+	else
+		Wake()
+		sizes.Forget()
+	end
 	local yours = ns.db.shoulderCamYours
 	if ShoulderOn() and not ns.db.shoulderCamNoticed then
 		AskNotice() -- (nothing written till it's answered)
@@ -3806,11 +3839,22 @@ end
 -- screen. cameraFov is across a 16:9 screen; a wider or narrower one keeps its
 -- height (Run 3, Forever: a 2.39:1 ultrawide measured 0.73-0.77 of the plain
 -- 16:9 sum, which says 0.74).
+-- (Kept, sizes above: worked out afresh as the view's resized or cameraFov changes.)
 function ns.ShoulderViewWidth()
-	local fov = math.min(120, math.max(30, tonumber(GetCVar("cameraFov")) or 90))
+	if sizes.view then return sizes.view end
+	local fovText = GetCVar("cameraFov")
+	local fov = math.min(120, math.max(30, tonumber(fovText) or 90))
 	local aspect = WorldFrame:GetWidth() / math.max(1, WorldFrame:GetHeight())
-	return math.tan(math.rad(fov / 2)) * aspect / (16 / 9)
+	sizes.view, sizes.fov = math.tan(math.rad(fov / 2)) * aspect / (16 / 9), fovText
+	return sizes.view
 end
+-- (The view resized, the letterbox's bars too: the width afresh, and the
+-- offset and the frames follow from this frame, as when the poller looked
+-- every frame.)
+WorldFrame:HookScript("OnSizeChanged", function()
+	sizes.view = nil
+	Wake()
+end)
 
 local function TargetShift()
 	local db = ns.db
@@ -4085,6 +4129,60 @@ ns.SetOnUpdate(poller, ns.Profiled("Shoulder Cam driver", function(_, elapsed)
 	end
 	drive.lastAt = now
 end))
+-- The parts of the frames' look and of the driver's full look every POLL,
+-- each on its own, for /cine debug perf 9 to time (dev: which one costs).
+-- Asked standing still, settled: each leaves things as they were (the full
+-- look as the driver's own, quiet; the frames' look forced, as at REST_LOOK).
+function ns.ShoulderTimingParts()
+	local yours = ns.db and ns.db.shoulderCamYours
+	local function EachFollowed(fn) for frame, entry in pairs(followed) do fn(frame, entry) end end
+	-- (The turns' strengths only where ApplyShoulderCam writes them, their
+	-- turn on: off, timing one wrote it 0 and the next look gave it back,
+	-- run q0c16 2026-12-02.)
+	local talkOn, aimOn = yours and TalkOn() and true or false, yours and AimOn() and true or false
+	return {
+		-- (The timer's own cost, for reading the rest net of it.)
+		{ "nothing (the timer's own cost)", function() end },
+		-- (A third: the result's step, for the wholes PerfTest keeps.)
+		{ "look: all of it (FollowStep, a full look)", function()
+			followRest.nextLook = 0
+			FollowStep(nil, 1 / 60)
+		end, "shoulderlook" },
+		{ "look: where you are on screen (TargetShift)", TargetShift },
+		{ "look:   your model's size (ShoulderModelScale)", ns.ShoulderModelScale },
+		{ "look:   the view's width (ShoulderViewWidth)", ns.ShoulderViewWidth },
+		{ "look:   the zoom's glide (SeenZoom)", SeenZoom },
+		{ "look: the picked frames (PickFollows)", PickFollows },
+		{ "look: unpicked ones put back (PutBack)", function() PutBack(FOLLOWS) end },
+		{ "look: each frame still where put (StillAt)", function()
+			EachFollowed(function(frame, entry) StillAt(frame, entry.ours) end)
+		end },
+		{ "look: what each hangs on (Mover, worked out afresh)", function()
+			for frame in pairs(hangsSeen) do hangsSeen[frame] = nil end
+			for frame in pairs(moverSeen) do moverSeen[frame] = nil end
+			EachFollowed(function(frame) Mover(frame) end)
+		end },
+		{ "look: Edit Mode open? (EditModeOpen)", EditModeOpen },
+		{ "look: what it rests on (followRest.Note)", followRest.Note },
+		{ "check: all of it (ApplyShoulderCam, quiet)", function()
+			drive.checking = true
+			Freshen()
+			ns.ApplyShoulderCam()
+			drive.checking = false
+		end, "shouldercheck" },
+		{ "check: the pause (PauseReason)", PauseReason },
+		{ "check:   its Show in row (RowOnNow)", function() pcall(ns.RowOnNow, ROW_KEY, false, true) end },
+		{ "check: the offset (ShoulderValue)", function() ShoulderValue(true) end },
+		{ talkOn and "check: the talk turn's strengths (SetTalkShare)" or "check: the talk turn's strengths (off here: none)",
+			function() if talkOn then SetTalkShare(yours, talk.share) end end },
+		{ aimOn and "check: the target turn's strengths (SetAimShare)" or "check: the target turn's strengths (off here: none)",
+			function() if aimOn then SetAimShare(yours, aim.share) end end },
+		{ "check: Escape's binding (SyncGameEscape)", SyncGameEscape },
+		{ "check: settled? (Settled)", Settled },
+		{ "rest frame: the zoom (GetCameraZoom)", function() return GetCameraZoom() end, "shoulderzoom" },
+	}
+end
+
 -- (How the driver is now, for /cine debug perf 12 and the offline tests.)
 function ns.ShoulderDriveState()
 	return { offset = drive.offset, follow = drive.follow, resting = drive.resting, shown = poller:IsShown() }
@@ -4319,6 +4417,9 @@ pcall(events.RegisterEvent, events, "ZONE_CHANGED")
 -- (Into or out of a form: the game moves you at once, so the new offset goes
 -- in at once too, not at the next poll.)
 pcall(events.RegisterEvent, events, "UPDATE_SHAPESHIFT_FORM")
+-- (On or off a mount, or its look changed: your size afresh, sizes. The
+-- driver's look every POLL compares whether you're mounted too.)
+pcall(events.RegisterEvent, events, "PLAYER_MOUNT_DISPLAY_CHANGED")
 pcall(events.RegisterUnitEvent, events, "UNIT_MODEL_CHANGED", "player")
 -- (A window open with an NPC, or something to use: the talk turn.)
 local TALK_EVENT = {}
@@ -4358,7 +4459,10 @@ events:SetScript("OnEvent", function(_, event, name)
 		return
 	end
 	if event == "CVAR_UPDATE" then
-		if type(name) == "string" and WAKE_CVARS[name:lower()] then Wake() end
+		if type(name) == "string" and WAKE_CVARS[name:lower()] then
+			if name:lower() == "camerafov" then sizes.view = nil end
+			Wake()
+		end
 		return
 	end
 	Wake()

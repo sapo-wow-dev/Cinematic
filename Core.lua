@@ -407,6 +407,10 @@ local DEFAULTS = {
 	campfireReachGrow = true, -- (since 2026-11-16) ...that reach widens the longer the cursor stays on the fire (up to campfireReach + 0.3)
 	campfireNames = "campfire", -- ...what counts as one: words in its name, comma-separated (your game language's by default)
 	hunterRightClickShot = true, -- hunters on Classic Era: right-click on an enemy starts Auto Shot, in combat too (Hunter.lua)
+	druidCatProwl = true,     -- druids: one key, Cat Form on key down, Prowl on key up (Druid.lua)
+	druidProwlWhen = "up",    -- ...Prowl when you let go of the key ("up"), or on your next press of it ("next")
+	druidProwlBar = "",       -- ...an action bar whose slot's keys it borrows on druids ("": none; ACTIONBUTTON, MULTIACTIONBAR1BUTTON...)
+	druidProwlButton = 1,     -- ...that slot's number on the bar (1-12)
 	hunterAmmoSort = true,    -- hunters: after Clean Up Bags, the smallest ammo stack goes first, to be shot first (HunterAmmo.lua)
 	hunterQuiverFill = true,  -- hunters: a Fill button on arrows and bullets at vendors fills the quiver (HunterAmmo.lua)
 	-- Dragging something you can wear out of the bags opens the character window (DragEquip.lua). Off by
@@ -1772,6 +1776,7 @@ end
 -- of them as its page's switch leaves it.
 DEFAULTS.handleQuality = true -- Quality of life > General
 DEFAULTS.handleHunter = false
+DEFAULTS.handleDruid = false
 DEFAULTS.handleAddonSupport = true -- Addons > General (only built with one of its addons loaded)
 DEFAULTS.handleHealVision = true -- (read by ns.HealVisionHere; Quest Vision's switch is questVision)
 local PAGE_SWITCH = {}
@@ -1780,6 +1785,7 @@ for page, keys in pairs({
 		"centerPanels", "centerPanelsMiddle", "dragPanels", "chatCopyButton", "chatHistory", "chatHistoryTime", "loginZoom",
 		"reloadButton", "reloadKeepWindows", "addonListAll", "xpLeft", "hideCombatText", "hideErrorsInCombat", "hideErrorsOutOfCombat" },
 	handleHunter = { "hunterRightClickShot", "hunterAmmoSort", "hunterQuiverFill", "petUnhappyShow" },
+	handleDruid = { "druidCatProwl" },
 	handleAddonSupport = { "questieMoveIcons", "eqolMoveIcons" },
 	duelPlates = { "duelCC", "duelInstants", "duelInstantNames", "duelHideOthers" }, -- Duel Vision's page
 	-- The Cards page's rows (Cards.lua) and the time of day at login.

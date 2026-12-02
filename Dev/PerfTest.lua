@@ -310,16 +310,36 @@ ns.TestKit.Define({
 			-- settled again, it rests. Swapped back after, to your side.
 			local State, swap = ns.ShoulderDriveState, ns.ShoulderSwapButton
 			if not (State and swap) then return r:Log("the Shoulder Cam driver is missing: rest not checked") end
-			local frames, resting = 0, 0
-			local watch = CreateFrame("Frame")
-			watch:SetScript("OnUpdate", function()
-				frames = frames + 1
-				if State().resting then resting = resting + 1 end
+			-- (Better each round, run q0c16: the chat cam zoomed the camera back
+			-- out during the count, and the driver rightly woke for it (185 of
+			-- 296 resting). So the count waits for the zoom to hold still a
+			-- second first (8 s at most), and counts only frames the zoom held.)
+			local lastZoom, stillSince = nil, GetTime()
+			local calm = Within(r, 8, function()
+				local zoom = GetCameraZoom()
+				if zoom ~= lastZoom then lastZoom, stillSince = zoom, GetTime() end
+				return GetTime() - stillSince >= 1
 			end)
-			r:Sleep(3)
-			watch:SetScript("OnUpdate", nil)
-			r:Verdict(frames > 0 and resting >= frames * 0.9, ("standing still the driver rests: %d of %d frames"):format(
-				resting, frames))
+			if not calm then
+				r:Log(("the camera kept zooming for 8 s (zoom %.2f, held by %s): rest not counted"):format(GetCameraZoom(),
+					tostring(ns.CameraHolder and ns.CameraHolder("talk"))))
+			else
+				local frames, resting, zoomed, prev = 0, 0, 0, GetCameraZoom()
+				local watch = CreateFrame("Frame")
+				watch:SetScript("OnUpdate", function()
+					local zoom = GetCameraZoom()
+					if zoom ~= prev then
+						zoomed, prev = zoomed + 1, zoom
+					else
+						frames = frames + 1
+						if State().resting then resting = resting + 1 end
+					end
+				end)
+				r:Sleep(3)
+				watch:SetScript("OnUpdate", nil)
+				r:Verdict(frames > 0 and resting >= frames * 0.9, ("standing still the driver rests: %d of %d frames "
+					.. "the zoom held (%d more it moved on)"):format(resting, frames, zoomed))
+			end
 			local before = GetCVar("test_cameraOverShoulder")
 			swap:Click()
 			r:Sleep(0.1)
@@ -335,6 +355,70 @@ ns.TestKit.Define({
 			Within(r, (tonumber(ns.GetDB().shoulderCamSwapTime) or 1.5) + 2, function() return State().resting end)
 			r:Log(("back on your side: offset %s, resting %s"):format(tostring(GetCVar("test_cameraOverShoulder")),
 				tostring(State().resting)))
+			-- (2026-12-02: which part of the frames' look (4 a second) and of the
+			-- full look (5 a second) costs: each timed alone, one call a frame x
+			-- CALLS, standing still. Logged only, not kept as results.)
+			-- (Better each round, 2026-12-02: runs in other places at other frame
+			-- rates read as other costs a frame, so the place, the fps and each
+			-- whole's cost a second are logged; the wholes are kept as results,
+			-- for Tools/perf/analyze.py to compare run with run; and timing must
+			-- leave the Shoulder Cam as it was.)
+			local parts = ns.ShoulderTimingParts and ns.ShoulderTimingParts()
+			if not parts then return end
+			local fps = GetFramerate()
+			local offsetBefore = GetCVar("test_cameraOverShoulder")
+			-- (Your model, for the check after: a druid's form read again mid-run
+			-- changed the offset, not the timing, q0c16.)
+			local modelBefore = ns.ShoulderModelKey and ns.ShoulderModelKey()
+			r:Log(("Shoulder Cam's parts, standing still in %s at %.0f fps (avg / p50 / p95 ms a call, KB a call):")
+				:format(tostring(GetRealZoneText and GetRealZoneText() or "?"), fps))
+			local wholes = {}
+			for _, part in ipairs(parts) do
+				local times, kb = {}, 0
+				for _ = 1, CALLS do
+					collectgarbage("stop")
+					local m0, t0 = collectgarbage("count"), debugprofilestop()
+					local ok = pcall(part[2])
+					local t1, m1 = debugprofilestop(), collectgarbage("count")
+					collectgarbage("restart")
+					if not ok then break end
+					times[#times + 1] = t1 - t0
+					if m1 >= m0 then kb = kb + (m1 - m0) end
+					r:Sleep(0)
+				end
+				table.sort(times)
+				local n, sum = #times, 0
+				for _, t in ipairs(times) do sum = sum + t end
+				r:Log(("  %s: %.4f / %.4f / %.4f ms, %.2f KB%s"):format(part[1], n > 0 and sum / n or 0,
+					times[math.max(1, math.floor(n * 0.5))] or 0, times[math.max(1, math.floor(n * 0.95))] or 0,
+					n > 0 and kb / n or 0, n < CALLS and (" (errored after %d)"):format(n) or ""))
+				if part[3] and n > 0 then
+					local client, build = Client()
+					local result = { step = part[3], label = "Shoulder Cam " .. part[1], at = time(), client = client,
+						build = build, calls = n, avg = sum / n, p50 = times[math.max(1, math.floor(n * 0.5))],
+						p95 = times[math.max(1, math.floor(n * 0.95))], worst = times[n], kbCall = kb / n,
+						inCine = ns.lastCinematic and true or false, managed = #(ns.managed or {}), plates = 0, parts = {},
+						note = ("%.0f fps, %s"):format(fps, tostring(GetRealZoneText and GetRealZoneText() or "?")) }
+					Save(result)
+					wholes[part[3]] = result.avg
+				end
+			end
+			-- (A second's worth of each, whatever the frame rate: the frames' look
+			-- 4 times, the full look 5 times, the zoom every frame.)
+			local look, check, zoom = wholes.shoulderlook or 0, wholes.shouldercheck or 0, wholes.shoulderzoom or 0
+			r:Log(("  a second's worth: the frames' look %.3f ms (x4), the full look %.3f ms (x5), the zoom %.3f ms (x%.0f): "
+				.. "%.3f ms a second, %.4f ms a frame at %.0f fps"):format(look * 4, check * 5, zoom * fps, fps,
+				look * 4 + check * 5 + zoom * fps, (look * 4 + check * 5 + zoom * fps) / math.max(1, fps), fps))
+			local offsetAfter = GetCVar("test_cameraOverShoulder")
+			local modelAfter = ns.ShoulderModelKey and ns.ShoulderModelKey()
+			if modelAfter ~= modelBefore then
+				r:Log(("your model changed while timing (%s -> %s): the offset %s -> %s for it, not checked"):format(
+					tostring(modelBefore), tostring(modelAfter), tostring(offsetBefore), tostring(offsetAfter)))
+			else
+				r:Verdict(State().resting and offsetAfter == offsetBefore, ("timing left it as it was: resting %s, offset "
+					.. "%s -> %s (model %s)"):format(tostring(State().resting), tostring(offsetBefore), tostring(offsetAfter),
+					tostring(modelAfter)))
+			end
 		end },
 		-- (2026-11-30: 4.1 KB and 0.51 ms a look in a recording, ~4 a second.)
 		{ key = "ringlook", title = "Cooldown Manager drain ring look", seconds = 3, run = function(r)

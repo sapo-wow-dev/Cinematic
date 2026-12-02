@@ -45,6 +45,7 @@ ns.SIM_FRAME_ROOTS = {
 		"UIParent, ChatFrameToggleVoiceMuteButton",
 		"UIParent, CinematicPersonalPower",
 		"UIParent, CinematicPersonalResource",
+		"UIParent, CinematicRangeHint",
 		"UIParent, CompactRaidFrameManager",
 		"UIParent, DamageMeter",
 		"UIParent, DebuffFrame",
