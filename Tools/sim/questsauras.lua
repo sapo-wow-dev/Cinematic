@@ -82,11 +82,26 @@ return function(bench, Read, Partial)
 			return entry ~= nil and entry.isComplete == true
 		end),
 		IsOnQuest = Read("C_QuestLog.IsOnQuest", function(id) return ByID(id) ~= nil end),
-		-- (A list of tables, new each call, as the game's.)
+		-- (A list of tables, new each call, as the game's. Each count as the
+		-- recording last had it: "quest:<id>" facts, SimCore.lua LookQuests;
+		-- the start's snapshot before any.)
 		GetQuestObjectives = Read("C_QuestLog.GetQuestObjectives", function(id)
 			local entry = ByID(id)
 			local list = {}
-			for k, objective in ipairs(entry and entry.objectives or {}) do list[k] = Copy(objective) end
+			local now = bench.state.units["quest:" .. tostring(id)]
+			local counts = {}
+			if now and now.objectives ~= nil then
+				for count in tostring(now.objectives):gmatch("[^,]+") do counts[#counts + 1] = tonumber(count) end
+			end
+			for k, objective in ipairs(entry and entry.objectives or {}) do
+				local copy = Copy(objective)
+				if counts[k] then
+					copy.numFulfilled = counts[k]
+					local need = tonumber(objective.numRequired)
+					if need then copy.finished = counts[k] >= need end
+				end
+				list[k] = copy
+			end
 			return list
 		end, true),
 		GetQuestWatchType = Read("C_QuestLog.GetQuestWatchType", function(id)
@@ -116,6 +131,13 @@ return function(bench, Read, Partial)
 		GetQuestTagInfo = Read("C_QuestLog.GetQuestTagInfo", function() return nil end),
 	}
 	_G.C_QuestLog = Partial("C_QuestLog", Q)
+	-- (A quest's progress bar, where the client has one: the recording's percent.)
+	if data.HasFunction("GetQuestProgressBarPercent") then
+		_G.GetQuestProgressBarPercent = Read("GetQuestProgressBarPercent", function(id)
+			local now = bench.state.units["quest:" .. tostring(id)]
+			return now and tonumber(now.percent) or 0
+		end)
+	end
 	if Has("GetNumQuestWatches") then _G.GetNumQuestWatches = Q.GetNumQuestWatches end
 	-- (Nothing super tracked: not recorded.)
 	_G.C_SuperTrack = Partial("C_SuperTrack", {

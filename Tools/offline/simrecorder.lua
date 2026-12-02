@@ -132,6 +132,12 @@ SlashCmdList.SIMREC("start city in a fight")
 Check("refuses to start in a fight", CinematicRecorderDB.active == nil and Has(said, "not in a fight") ~= nil)
 fight = false
 
+-- (A quest log with one tracked quest, its count moving on mid-recording.)
+local questCount = 1
+C_QuestLog = { GetNumQuestLogEntries = function() return 1, 1 end,
+	GetInfo = function(i) return i == 1 and { questID = 101, title = "Wolves", isHeader = false } or nil end,
+	GetQuestObjectives = function(id) return id == 101 and { { numFulfilled = questCount, numRequired = 5 } } or {} end,
+	GetQuestWatchType = function() return 0 end }
 SlashCmdList.SIMREC("start city standing by the bank with Aldren1")
 Check("recording", CinematicRecorderDB.active == "city", said[#said])
 Check("every setting at the recorder's value", Get("nameplateShowFriendlyPlayers") == "1" and Get("SoftTargetInteract") == "3")
@@ -151,6 +157,8 @@ Check("on screen while recording: REC, its name, the time counting", ns.Recorder
 	and tostring(ns.Recorder.badgeText:GetText()):find("^REC  city %(forever%)  0:02$") ~= nil, ns.Recorder.badgeText:GetText())
 wow.Fire("CHAT_MSG_SAY", "hello Sapo", "Aldren1-Stormrage", "Common", "", "Aldren1", "", 0, 0, "", 0, 1, "Player-4395-01")
 SlashCmdList.SIMREC("mark Aldren1 waves")
+questCount = 2
+wow.Fire("QUEST_LOG_UPDATE")
 -- Something else switches a held setting: held again, noted.
 Set("nameplateShowFriendlyPlayers", "0")
 Check("a setting changed by something else is held again", Get("nameplateShowFriendlyPlayers") == "1")
@@ -195,6 +203,12 @@ local eventAt = hpAt and IndexOf({ select(hpAt, unpack(lines)) }, "\te\tUNIT_HEA
 Check("a unit's change written just before the event about it", hpAt ~= nil and eventAt == 2,
 	tostring(hpAt) .. " " .. tostring(eventAt))
 Check("a secret read kept as ?", Has(lines, "\ts\ttarget\thp\t%?$") ~= nil)
+local startAt = IndexOf(lines, "\ts\tquest:101\tobjectives\t1$")
+local movedAt = IndexOf(lines, "\ts\tquest:101\tobjectives\t2$")
+Check("a quest's progress: as it starts, then its count moving on written just before the quest log update",
+	startAt ~= nil and movedAt ~= nil and movedAt > startAt
+	and (lines[movedAt + 1] or ""):find("\te\tQUEST_LOG_UPDATE$") ~= nil, tostring(startAt) .. " " .. tostring(movedAt))
+C_QuestLog = nil
 Check("the mark", Has(lines, "\tm\tAldren1 waves$") ~= nil)
 Check("the cursor in whole pixels", Has(lines, "\ts\tcursor\txy\t512,300$") ~= nil)
 Check("you: zone and speed", Has(lines, "\ts\tplayer\tzone\tStormwind City$") ~= nil)

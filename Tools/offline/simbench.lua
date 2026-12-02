@@ -655,6 +655,15 @@ do
 		and C_QuestLog.GetQuestWatchType(102) == nil and C_QuestLog.GetLogIndexForQuestID(102) == 3
 		and C_QuestLog.GetQuestObjectives(101)[1].text == "Wolves slain: 1/5" and C_QuestLog.IsComplete(102) == true
 		and C_QuestLog.GetInfo(9) == nil, ("%s entries, %s quests"):format(tostring(entries), tostring(quests)))
+	-- (A quest's progress as the recording writes it: its counts move on.)
+	bench:Apply({ 0, "s", "quest:101", "objectives", 3 })
+	local moved = C_QuestLog.GetQuestObjectives(101)[1]
+	bench:Apply({ 0, "s", "quest:101", "objectives", "5" })
+	local done = C_QuestLog.GetQuestObjectives(101)[1]
+	Check("a quest's progress from the recording (\"quest:<id>\" objectives): its count moves on, finished at its need",
+		moved.numFulfilled == 3 and moved.finished == false and done.numFulfilled == 5 and done.finished == true,
+		("%s/%s"):format(tostring(moved.numFulfilled), tostring(done.numFulfilled)))
+	bench.state.units["quest:101"] = nil
 	local aura = C_UnitAuras.GetAuraDataByIndex("player", 1, "HELPFUL")
 	local name, _, _, _, _, ends = AuraUtil.FindAuraByName("Mark of the Wild", "player")
 	local seen = 0
@@ -726,6 +735,8 @@ do
 		icon and icon.cooldownID == 77 and icon:GetCooldownID() == 77 and icon:GetSpellID() == 8921
 		and icon:GetCooldownInfo().overrideSpellID == 8921 and select(1, icon:GetChildren()):GetObjectType() == "Cooldown"
 		and icon.auraInstanceID == 12 and icon.layoutIndex == 1 and icon.auraDataCached.applications == 2)
+	Check("an icon has the game's RefreshData (hookable for the flash on ready, as the game's)",
+		icon and type(icon.RefreshData) == "function")
 	Check("its bar's pool lists its active icons (itemFramePool:EnumerateActive)", (function()
 		local n, found = 0, nil
 		for item in viewer.itemFramePool:EnumerateActive() do n, found = n + 1, item end

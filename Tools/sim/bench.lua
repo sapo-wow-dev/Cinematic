@@ -1470,6 +1470,10 @@ local function GameFacts(f, info, M, data, unit)
 		rawset(f, "GetCooldownID", function(icon) return rawget(icon, "cooldownID") end)
 		rawset(f, "GetCooldownInfo", function(icon) return rawget(icon, "cooldownInfo") end)
 		rawset(f, "GetSpellID", function(icon) return rawget(icon, "_simSpell") end)
+		-- (Its RefreshData, the game's call as its cooldown or aura changes:
+		-- Cinematic hooks it (the flash on ready); a recording since 2026-12-02
+		-- replays the game's calls to it. Without one every icon was polled.)
+		rawset(f, "RefreshData", function() end)
 	end
 	for token in tostring(info.events or ""):gmatch("%S+") do
 		local event, units = token:match("^([^:]+):?(.*)$")

@@ -318,6 +318,46 @@ end
 -- One unit looked at now (the recorder, before an event about it is written).
 Core.LookUnit = LookUnit
 
+-- Each quest's progress, as "quest:<id>" facts: objectives, each objective's
+-- count (numFulfilled) joined "2,0,5"; percent, its progress bar's where the
+-- client has one. Written as they change, before a quest event (the bench's
+-- quest log moves on with them: Tools/sim/questsauras.lua). Cinematic's "Show
+-- just that quest" reveals a quest whose counts went up after a quest log
+-- update; with the start's snapshot alone the bench never saw one move on
+-- (the game's fight minute: 3.7 quest focus walks a second, none on the
+-- bench, qfa46, 2026-12-02).
+Core.QUEST_EVENTS = { QUEST_LOG_UPDATE = true, QUEST_WATCH_UPDATE = true, UNIT_QUEST_LOG_CHANGED = true }
+function Core.LookQuests()
+	local Q = C_QuestLog
+	if type(Q) ~= "table" or not (Q.GetNumQuestLogEntries and Q.GetInfo and Q.GetQuestObjectives) then return 0 end
+	local ok, n = pcall(Q.GetNumQuestLogEntries)
+	if not ok or type(n) ~= "number" or Secret(n) then return 0 end
+	local bytes = 0
+	for i = 1, math.min(n, 120) do
+		local okInfo, info = pcall(Q.GetInfo, i)
+		local id = okInfo and type(info) == "table" and not info.isHeader and info.questID
+		if type(id) == "number" and not Secret(id) then
+			local unit = "quest:" .. id
+			local was = seen[unit] or {}
+			seen[unit] = was
+			local okList, list = pcall(Q.GetQuestObjectives, id)
+			if okList and type(list) == "table" then
+				local counts = {}
+				for k, objective in ipairs(list) do
+					local count = type(objective) == "table" and objective.numFulfilled
+					counts[k] = (type(count) == "number" and not Secret(count)) and tostring(count) or "?"
+				end
+				bytes = bytes + Change(was, unit, "objectives", table.concat(counts, ","))
+			end
+			if GetQuestProgressBarPercent then
+				local okPct, pct = pcall(GetQuestProgressBarPercent, id)
+				if okPct and type(pct) == "number" then bytes = bytes + Change(was, unit, "percent", Text(pct)) end
+			end
+		end
+	end
+	return bytes
+end
+
 -- The cursor, in whole pixels ("x,y"): the bench's state.cursor.
 local cursorWas = {}
 function Core.LookCursor()
@@ -874,7 +914,11 @@ Core.HOOKED_FUNCTIONS = { "TakeTaxiNode", "SetItemRef", "JumpOrAscendStart", "Up
 -- (The game moving a mapped frame too, SetPoint and its kin: Cinematic's hooks
 -- on them (the Shoulder Cam follower's, 2026-12-02) never ran on the bench,
 -- which couldn't say how often the game moves what it follows.)
-Core.HOOKED_METHODS = { "SetAlpha", "AddMessage", "SetPoint", "ClearAllPoints", "SetAllPoints" }
+-- (RefreshData: a Cooldown Manager icon's, the game's call as its cooldown or
+-- aura changes; Cinematic hooks it for the flash on ready. Without it the
+-- bench's icons were unhookable and the flash polled every icon all the
+-- fight: CooldownFlash 96 a second on the bench against the game's 4, qfa46.)
+Core.HOOKED_METHODS = { "SetAlpha", "AddMessage", "SetPoint", "ClearAllPoints", "SetAllPoints", "RefreshData" }
 -- (SetStatusBarTexture too: half of Cinematic's "Unit frame game set" runs
 -- from the game's texture sets, missing on the bench, qb238.)
 Core.HOOKED_BAR_METHODS = { "SetValue", "SetMinMaxValues", "SetStatusBarColor", "SetStatusBarTexture" }
@@ -968,6 +1012,7 @@ local function StreamEvent(event, info, ...)
 	-- (A secret unit argument, retail in a fight: recorded as "?", not looked at.)
 	if not unit and Plain(first) and (event:find("^UNIT_") or event:find("^NAME_PLATE_UNIT_")) then unit = first end
 	if unit and event ~= "NAME_PLATE_UNIT_REMOVED" then Core.LookUnit(unit) end
+	if Core.QUEST_EVENTS[event] then Core.LookQuests() end
 	local parts = { Now(), "e", event }
 	for i = 1, select("#", ...) do parts[#parts + 1] = Encode((select(i, ...))) end
 	AddLine(table.concat(parts, "\t"))
@@ -1278,6 +1323,7 @@ function Core.StartStream(target, opts)
 	local okTop, topLevel = pcall(Core.TopLevel, stream.paths)
 	target.topLevel = okTop and topLevel or nil
 	Core.Snapshot()
+	pcall(Core.LookQuests) -- (each quest's progress as it starts)
 	Core.LookCursor()
 	return stream
 end
