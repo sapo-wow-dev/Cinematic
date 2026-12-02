@@ -255,6 +255,7 @@ local function RunMinute(command, fighting)
 end
 RunMinute("debug simcalfight", true)
 RunMinute("debug simcalcity", false)
+RunMinute("debug simcalstill", false)
 fight = false
 -- (The addon's own errors while it ran: none, or the counts are of a broken run.)
 local addonErrors = {}
@@ -267,9 +268,19 @@ local fightLog, cityLog = CinematicDB.simCalFightTestLog or {}, CinematicDB.simC
 Check("each test records its own place: the fight test the quest minute, the city test the city's",
 	Has(fightLog, "simcal quest|") ~= nil and Has(fightLog, "simcal city|") == nil
 	and Has(cityLog, "simcal city|") ~= nil and Has(cityLog, "simcal quest|") == nil)
+-- (The standing-still minute of a perf run: its own test and key, its Ready
+-- prompt saying who and where you are.)
+local stillLog = CinematicDB.simCalStillTestLog or {}
+Check("the standing-still test records its own minute (\"still\"), the city's left as it was",
+	Has(stillLog, "simcal still|") ~= nil and Has(stillLog, "simcal city|") == nil and Has(stillLog, "DONE: ") ~= nil
+	and CinematicDB.simCalibration and CinematicDB.simCalibration.still ~= nil
+	and CinematicDB.simCalibration.city ~= nil, Has(stillLog, "DONE: "))
+Check("its Ready prompt says who and where you are", Has(stillLog, "You are now: level ") ~= nil,
+	Has(stillLog, "You are now"))
 local log = {}
 for _, line in ipairs(fightLog) do log[#log + 1] = line end
 for _, line in ipairs(cityLog) do log[#log + 1] = line end
+for _, line in ipairs(stillLog) do log[#log + 1] = line end
 Check("both finished DONE", Has(fightLog, "DONE: ") ~= nil and Has(cityLog, "DONE: ") ~= nil,
 	tostring(Has(fightLog, "DONE: ")) .. " / " .. tostring(Has(cityLog, "DONE: ")))
 Check("the fight list's rows saved a second into the fight (rule, cine, fight, hold)",

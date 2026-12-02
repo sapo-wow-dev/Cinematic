@@ -1,4 +1,4 @@
--- /cine debug simcalfight and simcalcity: the replay bench's calibration
+-- /cine debug simcalfight, simcalcity and simcalstill: the replay bench's calibration
 -- (Tools/sim-plan.md part 5), one minute each, run where you are. Cinematic runs as you play it (CineMode left alone, your own
 -- settings), and for one minute at a time the game's events are recorded
 -- (the recorder's stream, Tools/sim/recorder/SimCore.lua) while Cinematic's
@@ -7,16 +7,18 @@
 -- Tools/sim/calibrate.lua compares its runs a second per job with the
 -- profiler's calls a second: where they differ, the bench is wrong and gets
 -- fixed before its engine map is used. simcalfight: a minute by mobs,
--- fighting a few; simcalcity: a minute standing still in a busy city.
--- Each minute is saved in CinematicDB.simCalibration["quest" or "city"] (the
--- lines, the frames, a header with the profiler's counts), the other's kept.
+-- fighting a few; simcalcity: a minute standing still in a busy city;
+-- simcalstill: a minute standing still on the character and at the spot of a
+-- perf run. Each minute is saved in CinematicDB.simCalibration["quest",
+-- "city" or "still"] (the lines, the frames, a header with the profiler's
+-- counts), the others kept.
 -- After a run:
 --   python -I Tools/sim/convert.py --calibration
 --   python -I Tools/offline/run.py Tools/sim/calibrate.lua
 -- CVAR_UPDATE and CONSOLE_MESSAGE are left out of the recording: with
 -- Cinematic on, most are its own writes, and the bench sends those itself
 -- when Cinematic writes in the replay. Into CinematicDB.simCalFightTestLog
--- and simCalCityTestLog.
+-- simCalCityTestLog and simCalStillTestLog.
 -- Dev copy only.
 local _, ns = ...
 
@@ -125,7 +127,7 @@ local function Calibrate(r, key, ask)
 	local offCodes = {}
 	local fightAt -- (the first fight's start, seconds into the stream)
 	local seconds = ns.simCalibrateSeconds or SECONDS
-	r:Prompt(ask, ("Recording and profiling: %d seconds"):format(seconds), seconds, nil, key == "city")
+	r:Prompt(ask, ("Recording and profiling: %d seconds"):format(seconds), seconds, nil, key ~= "quest")
 	Core.readCombatLog = false
 	local stream = Core.StartStream(target, { skip = { CVAR_UPDATE = true, CONSOLE_MESSAGE = true },
 		roots = roots, calls = true,
@@ -280,4 +282,34 @@ ns.TestKit.Define({
 	steps = Minute("a minute standing still in a busy city, recorded and profiled",
 		"In a busy city (players and NPCs around), out of a fight, then click Ready: stand still a minute.",
 		"city", "Hands off: stand still in the city"),
+})
+
+-- The standing-still minute of a perf run (/cine debug perf's idle step):
+-- the same character and spot, so the bench plays the state the perf run
+-- measured (Tools/sim/garbage.lua sets the two side by side). Its own test,
+-- saved as "still" (calibrate-still-<client>.lua), not the city's: queued as
+-- simcalcity it read as a city test, and ran on another character three
+-- times (qf3ba, q3ed2, qf25a, 2026-12-02). The Ready prompt says who and
+-- where you are, so a wrong spot shows before the minute.
+ns.TestKit.Define({
+	name = "simcalstill",
+	key = "simCalStillTest",
+	title = "Simulation calibration: standing still where the perf run was",
+	about = "a minute standing still on the character and at the spot of your last /cine debug perf run, recorded "
+		.. "and profiled together, for the replay bench",
+	needs = "the character and spot of the perf run it goes with (the queue's note says which), out of a fight",
+	cineMode = true,
+	gamepad = false, -- (as the other minutes')
+	files = FILES,
+	context = Context,
+	putBack = PutBack,
+	steps = { { key = "minute", title = "a minute standing still where the perf run was, recorded and profiled",
+		run = function(r)
+			local level = UnitLevel("player")
+			local class = UnitClass("player")
+			r:WaitFor(("On the character and at the spot of the perf run this goes with (the queue's note says which), "
+				.. "out of a fight, then click Ready: stand still a minute.\nYou are now: level %s %s in %s."):format(
+				tostring(level), tostring(class), tostring(GetRealZoneText() or "?")), { buttons = { "Ready" } })
+			Calibrate(r, "still", "Hands off: stand still")
+		end } },
 })
