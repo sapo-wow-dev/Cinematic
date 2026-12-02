@@ -124,7 +124,9 @@ local function Presses(r, text, fast)
 			if p.at <= c.at then by = ("press %d key %s"):format(n, p.down and "down" or "up") end
 		end
 		if c.spell == "Prowl" then prowls = prowls + 1 else cats = cats + 1 end
-		r:Log(("  cast %s at +%.3f s, after %s"):format(c.spell, c.at - first, by))
+		-- (Run qd5ee: the game says a cast went off ~0.1 s after the press that
+		-- made it, so "the last click before" can be a later half. Said as such.)
+		r:Log(("  cast %s reported at +%.3f s; last click before it: %s"):format(c.spell, c.at - first, by))
 	end
 	r:Verdict(cats == 1, "Cat Form cast once, never toggled back out: " .. cats)
 	if fast then
@@ -173,8 +175,13 @@ ns.TestKit.Define({
 			-- another class stops at its top and the tab is built only here.)
 			r:Verdict(ns.druidClassAtLoad == "DRUID", "the class known as the file loads: " .. tostring(ns.druidClassAtLoad))
 			local ownKey = GetBindingKey(ns.DRUID_PROWL_ACTION)
-			if ownKey then
-				r:Log("  you have its own key bound (" .. ownKey .. "): the button's made, the no-key check skipped")
+			-- (Run q8d90: you had picked Action Bar 3, Button 1 yourself, so the
+			-- button was rightly made already. The no-key check only without one.)
+			local slot = ns.DruidProwlSlot()
+			if ownKey or slot then
+				r:Log(("  you already have a key for it (own key %s, slot %s): the button's made, the no-key check skipped")
+					:format(tostring(ownKey), tostring(slot)))
+				r:Verdict(ns.DruidProwlButton ~= nil, "a key set: the button made")
 			else
 				r:Verdict(ns.DruidProwlButton == nil, "page on, no slot, no key: no button made yet")
 			end
@@ -274,7 +281,7 @@ ns.TestKit.Define({
 					return not InCat() and not Stealthed() and "caster form"
 				end })
 			end
-			local stealthed = Presses(r, ("Press %s really fast, the way it fails for you (one tap or a few), then stop"):format(
+			local stealthed = Presses(r, ("Double-tap %s really fast, then stop"):format(
 				keyName), true)
 			if not stealthed and InCat() then
 				local why = r:WaitFor(("Press %s once more"):format(keyName), { check = function()
