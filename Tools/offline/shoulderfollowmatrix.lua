@@ -49,6 +49,20 @@ wow.Fire("ADDON_LOADED", "Cinematic")
 wow.Fire("PLAYER_LOGIN")
 -- luacheck: pop
 assert(follow, "no Shoulder Cam follower given to ns.Profiled")
+-- (A hook on a frame's method runs after it, as in the game: the follower
+-- looks on its hooks since 2026-12-02, so the game moving a frame must call
+-- them here too. Hooks on the game's global functions stay off, as offline
+-- everywhere. Setters only here: the method's own returns aren't passed on.)
+rawset(_G, "hooksecurefunc", function(a, b, c)
+	if type(a) == "table" and type(b) == "string" and type(c) == "function" then
+		local orig = a[b]
+		if type(orig) ~= "function" then error("no method " .. b) end
+		a[b] = function(...)
+			orig(...)
+			c(...)
+		end
+	end
+end)
 ns.ShoulderCamUnlocked = function() return true end
 ns.FeatureYieldedTo = function() return false end
 -- (Shoulder Cam on, as for a player with it ticked; Edit Mode closed.)
@@ -221,4 +235,41 @@ do
 	print(("%s shoulder-follow rest: the camera back behind you, the cast bar starts back at once (%.1f to %.1f in 2 frames)")
 		:format(after > before + 1 and "PASS" or "FAIL", before, after))
 	ns.ShoulderModelScale = scale
+end
+
+-- Looking on hooks (2026-12-02): what each frame hangs on is kept from look
+-- to look. The PRD on a holder of the game's that isn't followed moves by
+-- itself; the game hangs that holder under the cast bar: the PRD now rides
+-- along with the bar, back on its own place, within a look (REST_LOOK, 0.25 s).
+-- Then the holder's taken off the bar again: the PRD moves by itself again.
+do
+	local db = ns.db
+	db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFramesHeight = true, true, 0
+	db.shoulderCamFollowPRD, db.shoulderCamFollowCast = true, true
+	cvars.test_cameraOverShoulder = "1.5"
+	local cast, prd = Fake("PlayerCastingBarFrame"), Fake("PersonalResourceDisplayFrame")
+	local holder = Fake("SomeGameHolder")
+	cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
+	holder:SetPoint("CENTER", UIParent, "CENTER", 0, -260)
+	prd:SetPoint("TOP", holder, "TOP", 0, 0)
+	local self = { Hide = function() end }
+	local function Run(ticks)
+		for _ = 1, ticks do
+			clock = clock + 1 / 60
+			follow(self, 1 / 60)
+		end
+	end
+	Run(300)
+	local alone = prd.pts[1][4]
+	holder:ClearAllPoints()
+	holder:SetPoint("TOP", cast, "BOTTOM", 0, -4)
+	Run(20) -- (a third of a second: a look at most REST_LOOK on)
+	local riding = prd.pts[1][4]
+	holder:ClearAllPoints()
+	holder:SetPoint("CENTER", UIParent, "CENTER", 0, -260)
+	Run(60)
+	local again = prd.pts[1][4]
+	print(("%s shoulder-follow chain: the PRD on a holder of the game's moves by itself (%.0f), rides along once the "
+		.. "holder's hung under the cast bar (%.0f, its own place), moves by itself again once it's off (%.0f)"):format(
+		(alone < -100 and math.abs(riding) < 1 and again < -100) and "PASS" or "FAIL", alone, riding, again))
 end

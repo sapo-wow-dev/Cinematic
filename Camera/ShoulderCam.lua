@@ -3619,11 +3619,29 @@ local followLift = { share = 0, align = 0 }
 -- SetAllPoints, hooked: ours aside, placing) wakes it on the next frame. It
 -- read every frame's anchors every frame for nothing standing still: 0.167
 -- ms a frame, a quarter of our time, run q335a 2026-12-02.
+-- Looking on hooks (the user, 2026-12-02: "Hooks-only look"): what each
+-- frame hangs on and whether it's still where it was put are kept from look
+-- to look, worked out again only for what a hook saw moved. They were
+-- ~0.2 of a look's 0.27 ms, 4 looks a second (run q240f). dirty: a followed
+-- frame moved by anyone since its last look (its points read again then);
+-- rewalk: a frame of a chain moved, the picks changed, a frame newly found
+-- or a fight started or ended (what hangs on what, worked out afresh). The
+-- hooks fired 0 times in 20 s standing still (run qa801).
 local followRest = { steady = false, moved = false, nextLook = 0, placing = false,
-	hooked = setmetatable({}, { __mode = "k" }), REST_LOOK = 0.25, marks = 0 }
-function followRest.MarkMoved()
+	hooked = setmetatable({}, { __mode = "k" }), REST_LOOK = 0.25, marks = 0,
+	dirty = setmetatable({}, { __mode = "k" }), rewalk = true, unhooked = setmetatable({}, { __mode = "k" }),
+	unhookedChain = false }
+function followRest.MarkMoved(frame)
 	followRest.marks = followRest.marks + 1
-	if not followRest.placing then followRest.moved = true end
+	if not followRest.placing then
+		followRest.moved, followRest.rewalk = true, true
+		if frame then followRest.dirty[frame] = true end
+	end
+end
+-- (A frame a followed one hangs on, moved: which one moves may change; the
+-- next look works it out. Not a wake: a look did that before, REST_LOOK on.)
+function followRest.MarkChain()
+	if not followRest.placing then followRest.rewalk = true end
 end
 -- (/cine debug perf 12: how often the hooks fired, ours and anyone's, and
 -- how many frames are hooked.)
@@ -3632,11 +3650,24 @@ function ns.ShoulderFollowMarks()
 	for _ in pairs(followRest.hooked) do hooked = hooked + 1 end
 	return followRest.marks, hooked
 end
-function followRest.Hook(frame)
-	if followRest.hooked[frame] then return end
-	followRest.hooked[frame] = true
-	for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetAllPoints" }) do
-		if type(frame[method]) == "function" then pcall(hooksecurefunc, frame, method, followRest.MarkMoved) end
+-- (Every way a frame's points are set or moved, where the client has it.)
+local MOVE_METHODS = { "SetPoint", "ClearAllPoints", "SetAllPoints", "ClearPoint", "AdjustPointsOffset",
+	"SetPointsOffset", "ClearPointsOffset" }
+-- (chain: a frame a followed one hangs on, not followed itself.)
+function followRest.Hook(frame, chain)
+	local was = followRest.hooked[frame]
+	if was == true or (was and chain) then return end
+	followRest.hooked[frame] = not chain or "chain"
+	local mark = chain and followRest.MarkChain or followRest.MarkMoved
+	local set = false
+	for _, method in ipairs(MOVE_METHODS) do
+		if type(frame[method]) == "function" and pcall(hooksecurefunc, frame, method, mark) and method == "SetPoint" then
+			set = true
+		end
+	end
+	-- (Its SetPoint not hooked: looked at in full every look, as before.)
+	if not set then
+		if chain then followRest.unhookedChain = true else followRest.unhooked[frame] = true end
 	end
 end
 -- (What a full look goes by that can change from one frame to the next.)
@@ -3712,15 +3743,29 @@ local function StillAt(frame, points)
 end
 
 -- The frames picked now (name -> its group's setting), from FOLLOW_GROUPS'.
-local FOLLOWS = {}
+-- (Picks not as the last look's: what hangs on what afresh, followRest.rewalk.)
+local FOLLOWS, followsWas = {}, {}
 local function PickFollows()
 	local db = ns.db
-	for name in pairs(FOLLOWS) do FOLLOWS[name] = nil end
+	local before = 0
+	for name in pairs(FOLLOWS) do
+		followsWas[name] = FOLLOWS[name]
+		FOLLOWS[name] = nil
+		before = before + 1
+	end
 	for _, group in ipairs(FOLLOW_GROUPS) do
 		if db and db[group.key] and (not group.gate or group.gate()) then
 			for _, name in ipairs(group.frames) do FOLLOWS[name] = group.key end
 		end
 	end
+	-- (The same picks: as many, each with the same key.)
+	local after = 0
+	for name, key in pairs(FOLLOWS) do
+		after = after + 1
+		if followsWas[name] ~= key then followRest.rewalk = true end
+	end
+	if after ~= before then followRest.rewalk = true end
+	for name in pairs(followsWas) do followsWas[name] = nil end
 end
 
 -- What a frame hangs on, up its chain of anchors (first points): "plate" if
@@ -3754,6 +3799,7 @@ local function HangsWalk(frame)
 		local name = NameOf(to)
 		if name:find("^NamePlate") or to.UnitFrame or to.namePlateUnitToken then return "plate" end
 		if FOLLOWS[name] and to ~= frame then return to end
+		followRest.Hook(to, true) -- (moved, what hangs on what's worked out again: looking on hooks)
 		at = to
 	end
 end
@@ -3937,9 +3983,13 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	if math.abs(over - followLift.share) < 0.01 then followLift.share = over end
 	local master = db and db.shoulderCamFramesHeight or 0
 	PickFollows()
-	-- (This look's picks: what hangs on what, and which move, afresh.)
-	for frame in pairs(hangsSeen) do hangsSeen[frame] = nil end
-	for frame in pairs(moverSeen) do moverSeen[frame] = nil end
+	-- (What hangs on what, and which move: kept from the last look unless a
+	-- hook saw a frame of theirs moved, or the picks changed: looking on hooks.)
+	if followRest.rewalk or followRest.unhookedChain then
+		followRest.rewalk = false
+		for frame in pairs(hangsSeen) do hangsSeen[frame] = nil end
+		for frame in pairs(moverSeen) do moverSeen[frame] = nil end
+	end
 	-- (No longer picked: back on its place.)
 	PutBack(FOLLOWS)
 	-- The cast bar's own place across (moved by itself, not riding on the
@@ -3969,7 +4019,11 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 			-- entry's own tables when it has one, a frame the game moves every
 			-- frame making no garbage. Not still where we put it is not the same
 			-- points: StillAt reads them as the old same-points check compared.)
-			if not (entry and StillAt(frame, entry.ours)) then
+			-- (Looking on hooks: a frame no hook saw moved since its last look is
+			-- still where it was; read again only once one did.)
+			local dirty = followRest.dirty[frame] or followRest.unhooked[frame]
+			followRest.dirty[frame] = nil
+			if not (entry and (not dirty or StillAt(frame, entry.ours))) then
 				local now = ReadPoints(frame, entry and entry.points)
 				if now and entry then
 					-- (Its last read back kept for Place to fill again.)
@@ -3979,6 +4033,8 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 					entry = { points = now, ours = now, shift = 0, lift = 0, homeX = CenterX(frame) }
 					followed[frame] = entry
 					followRest.Hook(frame)
+					-- (A frame newly found: it may be what another hangs on.)
+					followRest.rewalk = true
 				end
 			end
 			-- (Riding along with another, or on a plate: only its own height;
@@ -4466,7 +4522,12 @@ events:SetScript("OnEvent", function(_, event, name)
 		return
 	end
 	Wake()
-	if event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then return end
+	if event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then
+		-- (A frame's points can turn unreadable in a fight and back after:
+		-- what hangs on what, and which frames move, afresh at the next look.)
+		followRest.rewalk = true
+		return
+	end
 	if TALK_EVENT[event] == "open" then
 		local living, why = TalkingToLiving()
 		if not living then
