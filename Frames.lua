@@ -14718,10 +14718,14 @@ function ns.UpdateFrames(cinematic, elapsed)
 			-- there too, their rows' levels worked out again as they go
 			-- (personalPower.Levels): they kept the whole pass going through
 			-- every fight's fades, 4 of its 6.6 a second, /perf 2026-12-02.)
+			-- (The minimap too while full size: its icons, quest areas and shrink
+			-- at 0 go with each step (ns.SetEntryAlpha), and its redraw once shown
+			-- with the steps in between too. Shrunk or parked off the screen, the
+			-- whole pass. It held the pass through a fight's fades, 1.25 a
+			-- second, run qa085 2026-12-02.)
 			local group = entry.group
 			if group == "chat" and backgroundMoving
-				or entry.shrinkWhenFaded or entry.shrunk or entry.parkedFullSize
-				or entry.frame == Minimap or LOOSE_PART_GROUPS[group]
+				or entry.shrunk or entry.parkedFullSize or LOOSE_PART_GROUPS[group]
 				or entry.manaSecret
 				or entry.frame == _G.ObjectiveTrackerFrame or ns.chatLinkBackdrop[entry.frame] then
 				tickTables.fadeOnly = false
@@ -14936,6 +14940,8 @@ function ns.UpdateFadingFrames(elapsed)
 			rows = rows or personalPower.GROUPS[entry.group]
 			if entry.frame == personalPower.healthStandIn then
 				ns.SetPersonalPlateAlpha(entry.alpha)
+			elseif entry.frame == Minimap then
+				RedrawMinimapWhenShown()
 			end
 			if entry.alpha ~= entry.fadeTarget then
 				left = left + 1

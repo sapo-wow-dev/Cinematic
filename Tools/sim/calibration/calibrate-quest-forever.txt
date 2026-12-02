@@ -1,5 +1,5 @@
 == calibration: calibrate-quest-forever | forever | 60.3 s at 106 fps | profile Shoulder Cam | saved settings: C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\LORDZEPPELIN\SavedVariables\CinematicDev.lua
-game settings: 201 of yours (Config.wtf, config-cache.wtf), the rest the console's defaults
+game settings: 199 of yours (Config.wtf, config-cache.wtf), the rest the console's defaults
 CineMode: game 100% of frames, bench 100%; the game's off: never
 the game's calls with their caller not said (a secret stack; recorded: marked, replayed as the game's): F:UIParent, BuffBarCooldownViewer.27dc2e97620.Bar:SetMinMaxValues 1, F:UIParent, BuffBarCooldownViewer.27dc2e97620.Bar:SetValue 1, F:UIParent, GameTooltip.StatusBar:SetStatusBarColor 1310, F:UIParent, PersonalResourceDisplayFrame.PowerBar:SetMinMaxValues 2, F:UIParent, PersonalResourceDisplayFrame.PowerBar:SetValue 667, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.HealthBar:SetValue 40, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.PlayerFrameHealthBarAnimatedLoss:SetValue 812, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HitIndicator.HitText:SetAlpha 21, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ManaBarArea.ManaBar:SetValue 596, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar:SetMinMaxValues 8, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar:SetValue 64, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.ManaBar:SetValue 8, F:UIParent, TargetFrame.totFrame.HealthBar:SetMinMaxValues 4194, F:UIParent, TargetFrame.totFrame.HealthBar:SetValue 4215, F:UIParent, TargetFrame.totFrame.ManaBar:SetMinMaxValues 4194, F:UIParent, TargetFrame.totFrame.ManaBar:SetStatusBarColor 4194, F:UIParent, TargetFrame.totFrame.ManaBar:SetStatusBarTexture 4194, F:UIParent, TargetFrame.totFrame.ManaBar:SetValue 8386, UnitFramePortrait_Update 4194, shown 71
 names: 64 ok (within 10%), 77 off, 18 too few to weigh (under 0.5/s both), 92 with no profiler name (bench entries the game can't count)
@@ -137,7 +137,7 @@ fight list rows at 1.01 s (rule,cine,fight,hold): 95 of 266 differ
      35.43      52.18  OFF +47%     Feature loop gates
      50.08      33.93  OFF -32%     Chat line copies
      44.56      46.16  ok           NPCWindowOpen
-      0.00      41.46  BENCH ONLY   loop NodeSweep.lua:2975
+      0.00      41.46  BENCH ONLY   loop NodeSweep.lua:2988
       0.00      41.38  BENCH ONLY   loop ProfileModules.lua:1261
      35.11      36.93  ok           MenuWindowOpen
      36.77      33.35  ok           SetEntryAlpha
@@ -235,9 +235,9 @@ fight list rows at 1.01 s (rule,cine,fight,hold): 95 of 266 differ
       0.71       0.71  ok           Vitals: theme
       0.00       0.71  BENCH ONLY   loop LowHealth.lua:2203
       0.70       0.70  ok           Combat text: totem casts
+      0.45       0.65  OFF +44%     CVAR_UPDATE event
+      0.45       0.65  OFF +44%     Graphics+ event
       0.61       0.61  ok           Combat text own
-      0.45       0.61  OFF +37%     CVAR_UPDATE event
-      0.45       0.61  OFF +37%     Graphics+ event
       0.58       0.58  ok           UNIT_AURA (sleeping bag)
       0.00       0.56  BENCH ONLY   Combat text shields
       0.00       0.55  BENCH ONLY   Combat text swings
@@ -347,7 +347,7 @@ fight list rows at 1.01 s (rule,cine,fight,hold): 95 of 266 differ
                 75.89  frame: SetOnUpdate Plates/PlateParts.lua:172
                 57.21  frame: FeatureLoop Style/CombatTextStyle.lua:2015
                 54.01  frame: SetOnUpdate Plates/PlateParts.lua:2801
-                41.46  frame: SetOnUpdate UI/NodeSweep.lua:2975
+                41.46  frame: SetOnUpdate UI/NodeSweep.lua:2988
                 41.38  frame: SetOnUpdate Profiles/ProfileModules.lua:1261
                 33.93  frame: SetOnUpdate UI/Chat.lua:824
                 31.96  timer =(tail call):-1
@@ -371,7 +371,7 @@ fight list rows at 1.01 s (rule,cine,fight,hold): 95 of 266 differ
                  2.12  event UNIT_POWER_UPDATE: frame made at Frames.lua:8159
                  2.12  event UNIT_POWER_UPDATE: frame made at UI/PersonalResources.lua:90
                  1.89  timer Atmosphere/TeleportVision.lua:445
-                 1.79  event UNIT_FLAGS: HookOnUpdate Frames.lua:15829
+                 1.79  event UNIT_FLAGS: HookOnUpdate Frames.lua:15835
                  1.28  event UNIT_SPELLCAST_FAILED: frame made at Atmosphere/TeleportVision.lua:428
                  1.28  event UNIT_SPELLCAST_FAILED: frame made at Camera/Camera.lua:1022
                  1.28  event UNIT_SPELLCAST_FAILED: frame made at Camera/Camera.lua:415
@@ -399,24 +399,24 @@ fight list rows at 1.01 s (rule,cine,fight,hold): 95 of 266 differ
                  0.66  event UNIT_HEALTH: frame made at Frames.lua:14034
                  0.66  event UNIT_HEALTH: frame made at Frames.lua:8159
                  0.66  event UNIT_HEALTH: frame made at UI/PersonalResources.lua:90
+                 0.61  event CVAR_UPDATE: FeatureLoop Frames.lua:11399
+                 0.61  event CVAR_UPDATE: SetOnUpdate Plates/PlateParts.lua:1026
+                 0.61  event CVAR_UPDATE: frame made at Atmosphere/Music.lua:146
+                 0.61  event CVAR_UPDATE: frame made at Core.lua:3435
+                 0.61  event CVAR_UPDATE: frame made at Effects.lua:5914
+                 0.61  event CVAR_UPDATE: frame made at Frames.lua:10099
+                 0.61  event CVAR_UPDATE: frame made at Frames.lua:163
+                 0.61  event CVAR_UPDATE: frame made at Graphics.lua:286
+                 0.61  event CVAR_UPDATE: frame made at Options.lua:18161
+                 0.61  event CVAR_UPDATE: frame made at Options.lua:4340
+                 0.61  event CVAR_UPDATE: frame made at Plates/PlateLayout.lua:1068
+                 0.61  event CVAR_UPDATE: frame made at Profiles/Profiles.lua:401
+                 0.61  event CVAR_UPDATE: frame made at Style/UnitStyle.lua:2916
+                 0.61  event CVAR_UPDATE: frame made at Visions/DamageVision.lua:1263
                  0.61  event UNIT_COMBAT: frame made at Atmosphere/LowHealth.lua:2169
                  0.61  event UNIT_COMBAT: frame made at Camera/ShoulderCam.lua:3938
                  0.61  event UNIT_COMBAT: frame made at Style/CombatTextStyle.lua:2663
-                 0.58  event CVAR_UPDATE: FeatureLoop Frames.lua:11399
-                 0.58  event CVAR_UPDATE: SetOnUpdate Plates/PlateParts.lua:1026
-                 0.58  event CVAR_UPDATE: frame made at Atmosphere/Music.lua:146
-                 0.58  event CVAR_UPDATE: frame made at Core.lua:3435
-                 0.58  event CVAR_UPDATE: frame made at Effects.lua:5914
-                 0.58  event CVAR_UPDATE: frame made at Frames.lua:10099
-                 0.58  event CVAR_UPDATE: frame made at Frames.lua:163
-                 0.58  event CVAR_UPDATE: frame made at Graphics.lua:286
-                 0.58  event CVAR_UPDATE: frame made at Options.lua:18161
-                 0.58  event CVAR_UPDATE: frame made at Options.lua:4340
-                 0.58  event CVAR_UPDATE: frame made at Plates/PlateLayout.lua:1068
-                 0.58  event CVAR_UPDATE: frame made at Profiles/Profiles.lua:401
-                 0.58  event CVAR_UPDATE: frame made at Style/UnitStyle.lua:2916
-                 0.58  event CVAR_UPDATE: frame made at Visions/DamageVision.lua:1263
-                 0.58  timer Effects.lua:5922
+                 0.61  timer Effects.lua:5922
                  0.56  event GLOBAL_MOUSE_UP: CinematicShoulderEscapeButton
                  0.56  event GLOBAL_MOUSE_UP: FeatureLoop Camera/Camera.lua:1572
                  0.55  event GLOBAL_MOUSE_DOWN: FeatureLoop Camera/Camera.lua:1572

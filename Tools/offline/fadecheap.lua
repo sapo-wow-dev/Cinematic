@@ -39,7 +39,7 @@ local bench = Bench.New({ client = "forever", fps = 30, saved = saved, frameMap 
 local ns = bench.ns
 local ROWS = { prd = true, prdpower = true, prdmana = true }
 local UNITS = { PetFrame = true, TotemFrame = true, TargetFrameToT = true, FocusFrameToT = true }
-local cheap, wrong, seen, full = { prd = 0, units = 0 }, {}, 0, 0
+local cheap, wrong, seen, full = { prd = 0, units = 0, minimap = 0 }, {}, 0, 0
 local fading = ns.UpdateFadingFrames
 ns.UpdateFadingFrames = function(...)
 	local before = {}
@@ -54,6 +54,8 @@ ns.UpdateFadingFrames = function(...)
 			if entry.group == "prdpower" then level = entry.alpha end
 		elseif moved and UNITS[entry.name] then
 			cheap.units = cheap.units + 1
+		elseif moved and entry.frame == Minimap then
+			cheap.minimap = cheap.minimap + 1
 		end
 	end
 	if rowsMoved and ns.DescribePersonalPower then
@@ -74,16 +76,45 @@ bench:Play(scenario)
 -- (The recording keeps the personal resource display up the whole minute: after
 -- it, its rows sent down and up again by their keys' state, Keybinds page,
 -- which leaves the pass free to fade them in between.)
+-- (The minimap with them: down, where out of a fight it shrinks as it reaches
+-- 0 with its icons hidden, and up again, grown back with its icons.)
 local forced
 local forcedTarget, forceOn = ns.FrameForcedTarget, ns.frameForceOn
 ns.FrameForcedTarget = function(entry, target)
-	if forced and ROWS[entry.group] then return forced end
+	if forced and (ROWS[entry.group] or entry.frame == Minimap) then return forced end
 	return forcedTarget(entry, target)
 end
-for _, goal in ipairs({ 0, 1 }) do
-	forced, ns.frameForceOn, ns.framesWake = goal, true, "test"
-	for _ = 1, 90 do bench:Step(1 / 30) end
+local iconsHidden
+local setIcons = ns.SetMinimapIconsHidden
+ns.SetMinimapIconsHidden = function(hidden, ...)
+	iconsHidden = hidden
+	return setIcons(hidden, ...)
 end
+local function MinimapEntry()
+	for _, entry in ipairs(ns.managed) do if entry.frame == Minimap then return entry end end
+end
+-- (Twice: as your settings have it, then with nothing keeping it full size
+-- (the node sweep's setting does), so it shrinks.)
+local mapDown, shrinkDown, shrinkUp
+local keepFull = ns.KeepMinimapFullSize
+for round = 1, 2 do
+	if round == 2 then ns.KeepMinimapFullSize = function() return false end end
+	for _, goal in ipairs({ 0, 1 }) do
+		forced, ns.frameForceOn, ns.framesWake = goal, true, "test"
+		for _ = 1, 90 do bench:Step(1 / 30) end
+		local map = MinimapEntry()
+		if goal == 0 and map then
+			local down = { alpha = map.alpha, icons = iconsHidden,
+				shrunk = map.shrunk or (ns.KeepMinimapFullSize() and "kept full size") }
+			if round == 1 then mapDown = down else shrinkDown = down end
+		elseif round == 2 and map then
+			shrinkUp = { alpha = map.alpha, shrunk = map.shrunk, icons = iconsHidden }
+		end
+	end
+end
+ns.KeepMinimapFullSize = keepFull
+local mapUp = MinimapEntry()
+ns.SetMinimapIconsHidden = setIcons
 forced, ns.frameForceOn, ns.FrameForcedTarget = nil, forceOn, forcedTarget
 ns.UpdateFadingFrames, ns.UpdateFrames = fading, whole
 
@@ -95,6 +126,19 @@ Check("the personal resource rows fade on in between", cheap.prd > 0, cheap.prd 
 Check("unit frames with parts fade on in between", cheap.units > 0, cheap.units .. " steps")
 Check("the rows' levels match their frames after each step in between", seen > 0 and #wrong == 0,
 	seen .. " steps; " .. table.concat(wrong, "; ", 1, math.min(#wrong, 3)))
+Check("the minimap fades on in between", cheap.minimap > 0, cheap.minimap .. " steps")
+Check("the minimap down: at 0, shrunk out of a fight (or kept full size by its setting), its icons hidden",mapDown and mapDown.alpha == 0
+	and mapDown.shrunk and mapDown.icons == true, mapDown and ("alpha %s, shrunk %s, icons hidden %s"):format(
+	tostring(mapDown.alpha), tostring(mapDown.shrunk), tostring(mapDown.icons)) or "no minimap entry")
+Check("the minimap up again: at 1, its size back, its icons shown", mapUp and mapUp.alpha == 1 and not mapUp.shrunk
+	and iconsHidden == false, mapUp and ("alpha %s, shrunk %s, icons hidden %s"):format(tostring(mapUp.alpha),
+	tostring(mapUp.shrunk), tostring(iconsHidden)) or "no minimap entry")
+Check("nothing keeping it full size: down at 0 and shrunk", shrinkDown and shrinkDown.alpha == 0
+	and shrinkDown.shrunk == true and shrinkDown.icons == true, shrinkDown and ("alpha %s, shrunk %s"):format(
+	tostring(shrinkDown.alpha), tostring(shrinkDown.shrunk)))
+Check("nothing keeping it full size: up again at 1, grown back", shrinkUp and shrinkUp.alpha == 1
+	and not shrinkUp.shrunk and shrinkUp.icons == false, shrinkUp and ("alpha %s, shrunk %s"):format(
+	tostring(shrinkUp.alpha), tostring(shrinkUp.shrunk)))
 print(("(whole passes: %d in %.0f s)"):format(full, bench:Seconds()))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
