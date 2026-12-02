@@ -169,18 +169,25 @@ end
 ns.platePartsKept.LetGoOrphans = LetGoOrphans -- (Tools/offline/platekeeper.lua)
 function ns.platePartsKept.Tick(self)
 	local now = GetTime()
+	-- (Profiling: the sweep's and the poll's time apart, and how many parts
+	-- each goes over and puts back: /cine debug perf 12 in a city, 2026-12-02.)
+	local started = ns.profiling and debugprofilestop()
 	if now >= sweepAt then
 		sweepAt = now + SWEEP
 		LetGoOrphans()
 		for frame, wanted in pairs(held) do
+			if started then ns.ProfileCount("plate parts: held, by the sweep") end
 			if PutBack(frame, wanted) and not polled[frame] then
 				ns.ProfileCount("plate parts: put back by the sweep")
 			end
 		end
+		if started then ns.ProfileAdd("plate parts: the sweep", debugprofilestop() - started) end
 	else
 		for frame in pairs(polled) do
-			PutBack(frame, held[frame])
+			if PutBack(frame, held[frame]) and started then ns.ProfileCount("plate parts: put back by the poll") end
+			if started then ns.ProfileCount("plate parts: polled") end
 		end
+		if started then ns.ProfileAdd("plate parts: the poll", debugprofilestop() - started) end
 	end
 	if not next(held) then
 		self:Hide()
@@ -3469,6 +3476,12 @@ end
 -- own (settled: [plate] = true once it has).
 local goals = { opacity = {}, width = {}, height = {} }
 local settled = {}
+-- The When check's view of each plate: the rows that fit it as it last
+-- looked (sig[plate] = { kinds..., n = how many }), and a count of every
+-- refresh of the plate's mark from anywhere (stamp[plate]), so a refresh
+-- by an event between checks makes the next check refresh it again.
+-- (On ns: this file's main chunk is at Lua's 200 locals.)
+ns.plateMarkCheck = { sig = setmetatable({}, { __mode = "k" }), stamp = setmetatable({}, { __mode = "k" }) }
 local easer = CreateFrame("Frame")
 easer:Hide()
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
@@ -3540,6 +3553,8 @@ local function RefreshTargetArrow(plate)
 	if not plate or not ns.Reachable(plate) then
 		return
 	end
+	local stamp = ns.plateMarkCheck.stamp
+	stamp[plate] = (stamp[plate] or 0) + 1
 	local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
 	-- (None while the Style hub's Nameplates page is switched off.)
 	-- (Smart's rows, their own switch since 2026-11-17, under Default's.)
@@ -3715,11 +3730,49 @@ end
 local WHEN_CHECK = 0.5
 -- (Runs only while the marks are on: no loop at all otherwise.)
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+-- Whether the rows that fit a plate changed since the check last looked (or
+-- something else refreshed its mark since): sig and stamp, markCheck.
+function ns.plateMarkCheck.Changed(plate)
+	local markCheck = ns.plateMarkCheck
+	local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+	local sig = markCheck.sig[plate]
+	local changed = sig == nil or sig.stamp ~= markCheck.stamp[plate]
+	if not sig then
+		sig = {}
+		markCheck.sig[plate] = sig
+	end
+	local n, kind, at = 0, nil, nil -- luacheck: ignore 311 (kind: set by the first FittingRow)
+	repeat
+		kind, at = FittingRow(plate, unit, at and at + 1 or nil)
+		if kind then
+			n = n + 1
+			if sig[n] ~= kind then sig[n], changed = kind, true end
+		end
+	until not kind or not at
+	if sig.n ~= n then
+		for i = n + 1, sig.n or 0 do sig[i] = nil end
+		sig.n, changed = n, true
+	end
+	return changed
+end
 ns.FeatureLoop(CreateFrame("Frame"), ns.Profiled("Plate marks When check", function()
-	-- (The aggro rows too: an enemy joining a fight has no event of its own;
-	-- and the rows with a Distance: none for moving either.)
-	if (levels.TargetArrow or 0) > 0 and (UpdateWhen() or AggroRowsOn() or DistanceRowsOn()) then
+	if (levels.TargetArrow or 0) <= 0 then return end
+	-- (The When grid's rows changed: every plate. The aggro rows too: an enemy
+	-- joining a fight has no event of its own; and the rows with a Distance:
+	-- none for moving either. For those, only the plates whose fitting rows
+	-- changed: every plate's mark redone twice a second was 1.5 ms and 5 KB a
+	-- check with 40 plates in Stormwind, run q2b27 2026-12-02.)
+	if UpdateWhen() then
 		RefreshMarks()
+	elseif AggroRowsOn() or DistanceRowsOn() then
+		ns.shownMarkRows.at = nil -- (as RefreshMarks: rows looked at again)
+		local markCheck = ns.plateMarkCheck
+		for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+			if ns.Reachable(plate) and markCheck.Changed(plate) then
+				RefreshTargetArrow(plate)
+				markCheck.sig[plate].stamp = markCheck.stamp[plate]
+			end
+		end
 	end
 end), function()
 	return (levels.TargetArrow or 0) > 0

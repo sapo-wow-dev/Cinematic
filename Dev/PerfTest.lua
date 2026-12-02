@@ -23,6 +23,9 @@
 --  11 idleloops   the loops moved off the frame loop: asleep standing still
 --  12 idle        standing still 20 s in CineMode and 20 s out: our share of
 --                 the frame as the game's AddOns list counts it, and its parts
+--  13 cdmwalk     the Cooldown Manager's icon walk alone (all icons, shown
+--                 only), each icon's spell, one UpdateReadyOnly pass, one
+--                 drain ring look: KB a call each (for the replay bench)
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -416,9 +419,10 @@ ns.TestKit.Define({
 					local share = Share(game)
 					r:Log(("%s, standing still %.0f s at %.0f fps: the game's profiler, us %.3f ms a frame (%s of the "
 						.. "frame as the AddOns list counts it), all addons %.3f, the whole frame %.2f ms; measured "
-						.. "by us %.3f ms a frame, %.1f KB a second"):format(label, seconds, summary.fps or 0,
+						.. "by us %.3f ms a frame, %.1f KB a second; us %.1f ms a second"):format(label, seconds, summary.fps or 0,
 						game and game.addon or -1, share and ("%.1f%%"):format(share) or "?", game and game.overall or -1,
-						game and game.app or -1, summary.total or 0, summary.kb or 0))
+						game and game.app or -1, summary.total or 0, summary.kb or 0,
+						(game and game.addon or 0) * (summary.fps or 0)))
 					-- (What the game counts that no row shows: the profiler's own
 					-- wrapping (its calibrated cost a call x calls a frame) and the rest,
 					-- untimed. With the settings window's state: open, its pages' loops run.)
@@ -444,6 +448,30 @@ ns.TestKit.Define({
 								kb = child.kb or 0, parent = row.name }
 						end
 					end
+					-- (What kept the loops at the full pace, ns.Pace's "tick busy: <why>"
+					-- counts, a share of the frames each: in a city the tick ran its jobs
+					-- every other frame, run q6dba 2026-12-02.)
+					local busy = {}
+					for name, perFrame in pairs(summary.counts or {}) do
+						local why = name:match("^tick busy: (.+)$")
+						if why then busy[#busy + 1] = { why = why, share = perFrame } end
+					end
+					table.sort(busy, function(a, b) return a.share > b.share end)
+					local parts = {}
+					for i = 1, math.min(8, #busy) do
+						parts[#parts + 1] = ("%s %.0f%%"):format(busy[i].why, busy[i].share * 100)
+					end
+					r:Log(("  the pace busy (of the frames): %s"):format(#parts > 0 and table.concat(parts, ", ")
+						or "never (quiet all through)"))
+					-- (The plate keepers' counts a frame: how many they hold, poll and put back.)
+					local plates = {}
+					for name, perFrame in pairs(summary.counts or {}) do
+						if name:find("^plate keeper:") or name:find("^plate parts:") or name:find("^frames not settled:") then
+							plates[#plates + 1] = ("%s %.2f"):format(name, perFrame)
+						end
+					end
+					table.sort(plates)
+					if #plates > 0 then r:Log("  plate keepers and frames not settled, a frame: " .. table.concat(plates, "; ")) end
 					table.sort(rows, function(a, b) return a.ms > b.ms end)
 					for i = 1, math.min(25, #rows) do
 						local row = rows[i]
@@ -475,8 +503,10 @@ ns.TestKit.Define({
 					end)
 					r:Sleep(10)
 					reader:SetScript("OnUpdate", nil)
-					r:Log(("standing still, our profiler off: the game's profiler, us %.3f ms a frame (%d frames, 10 s)")
-						:format(frames > 0 and sum / frames or -1, frames))
+					-- (And ms a second: runs at other fps compare by it, not by ms a frame
+					-- alone (q2b27 at 38 fps, q0491 at 27, 2026-12-02).)
+					r:Log(("standing still, our profiler off: the game's profiler, us %.3f ms a frame, %.1f ms a second "
+						.. "(%d frames, 10 s, %.0f fps)"):format(frames > 0 and sum / frames or -1, sum / 10, frames, frames / 10))
 				end
 				-- (Our real garbage, the profiler off (its own rows' strings and
 				-- wrappers count in its KB a second): our memory's growth with the
@@ -540,6 +570,39 @@ ns.TestKit.Define({
 				if not (inGame and inShare) then return r:Skip("the game's profiler gave no figures (not on this client)") end
 				r:Verdict(true, ("standing still: %.1f%% of the frame, %.3f ms a frame (the game's profiler)"):format(inShare,
 					inGame.addon))
+			end },
+		-- The Cooldown Manager's icon walk and what goes over it, each alone, KB
+		-- a call (collection paused): for the replay bench, which walks the same
+		-- icons yet makes far less (UpdateReadyOnly 0.04 vs 0.49 KB a call,
+		-- Drain ring 0.06 vs 0.83, run qdb57; the sim session, 2026-12-02).
+		{ key = "cdmwalk", title = "Cooldown Manager icon walk and its users, KB a call", seconds = 8,
+			run = function(r)
+				if not (ns.EachCooldownIcon and ns.CooldownIconSpellOf) then return r:Skip("no Cooldown Manager walk") end
+				local icons = {}
+				ns.EachCooldownIcon(function(icon) icons[#icons + 1] = icon end, true)
+				r:Log(("icons walked (all): %d"):format(#icons))
+				if #icons == 0 then return r:Skip("no Cooldown Manager icons shown") end
+				local function Noop() end
+				Bench(r, "cdmwalk-all", "icon walk, all icons (ns.EachCooldownIcon(noop, true))", function()
+					ns.EachCooldownIcon(Noop, true)
+				end)
+				Bench(r, "cdmwalk-shown", "icon walk, all=false (ns.EachCooldownIcon(noop, false))", function()
+					ns.EachCooldownIcon(Noop, false)
+				end)
+				Bench(r, "cdmwalk-spell", "each icon's spell (ns.CooldownIconSpellOf: ItemSpell, its GetSpellID)",
+					function()
+						for i = 1, #icons do ns.CooldownIconSpellOf(icons[i]) end
+					end)
+				if ns.UpdateReadyOnly then
+					Bench(r, "cdmwalk-ready", "one UpdateReadyOnly pass (ns.UpdateReadyOnly(0.1))", function()
+						ns.UpdateReadyOnly(0.1)
+					end)
+				end
+				if ns.CooldownRingUpdate then
+					Bench(r, "cdmwalk-ring", "one Drain ring watcher look (ns.CooldownRingUpdate)", function()
+						ns.CooldownRingUpdate()
+					end)
+				end
 			end },
 	},
 })

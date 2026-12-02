@@ -117,7 +117,15 @@ while master and steps < 10 do
 	master, steps = ns.PageSwitchOf(master), steps + 1
 end
 local handled = ns.TooltipsHandled and ns.TooltipsHandled()
-Check(handled and not Step().quiet, "a tooltip shown, Tooltips page on: full pace for its checks")
+-- (Full pace only for TOOLTIP_HOLD after it shows: a tooltip left up under a
+-- still mouse in a city held it 48% of frames, run q2b27 2026-12-02.)
+ns.tooltipShownAt = now
+Check(handled and not Step().quiet, "a tooltip just shown, Tooltips page on: full pace for its checks")
+Step(1.1)
+Check(Step().quiet, "a tooltip left up past its hold, mouse still: quiet")
+ns.tooltipShownAt = now
+-- (A slow question while quiet: asked again within CINE, as a flight's start.)
+Check(not Step(0.11).quiet, "the tooltip shown again (a new unit under it): full pace again within 0.1 s")
 tooltipShown = false
 Check(Step().quiet, "the tooltip gone, Tooltips page on: quiet")
 ns.db.handleTooltips = false

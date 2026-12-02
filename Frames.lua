@@ -14461,6 +14461,10 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- (Every frame at its alpha, none fading: ns.framesSettled, so the tick
 	-- can run this pass less often, Core.lua.)
 	local settled = not ns.layoutFadeUntil and not ns.previewRows and not partsBusy
+	if ns.profiling and not settled then
+		ns.ProfileCount("frames not settled: " .. (ns.layoutFadeUntil and "layout fade" or ns.previewRows and "preview"
+			or "unit frame parts held after the mouse"))
+	end
 	if clock and partsBusy and ns.framePassTimes then
 		local unsettled = ns.framePassTimes.unsettled
 		unsettled["unit frame parts held after the mouse"] = (unsettled["unit frame parts held after the mouse"] or 0) + 1
@@ -14722,6 +14726,12 @@ function ns.UpdateFrames(cinematic, elapsed)
 			and entry.backgroundAlpha < 1
 		if entry.alpha ~= target or backgroundMoving then
 			settled = false
+			-- (Profiling: which frame kept the pass from settling, /cine debug perf 12.
+			-- In a city "frames fading" held the pace busy 25% of frames, run q2b27.)
+			if ns.profiling then
+				ns.ProfileCount("frames not settled: " .. tostring(entry.name or entry.group)
+					.. (backgroundMoving and " (its background)" or ""))
+			end
 			-- (Only frames whose fade is their alpha and nothing else can fade on
 			-- in the passes in between: not a chat window while its background
 			-- fades on its own, what shrinks, the minimap, unit frames' parts,

@@ -4240,8 +4240,17 @@ end
 -- A shown tooltip keeps the full pace only while the Tooltips page handles
 -- tooltips (ns.UpdateTooltip's checks, Effects.lua). Off, the default, the
 -- tick doesn't read it: a unit coming under the mouse wakes the pass anyway.
+-- Only for TOOLTIP_HOLD after it shows or gets its unit (ns.tooltipShownAt,
+-- Effects.lua): its checks catch the game's reuse then; after, a tooltip
+-- left up under a still mouse is quiet like the rest (its checks ten times
+-- a second; the mouse moving, a new mouseover or a fade bring the full pace
+-- back). Held the whole time it was up: in a city, with the cursor resting on
+-- an NPC, the tick ran its jobs every other frame, 48% of frames busy for a
+-- tooltip (run q2b27, 2026-12-02).
+idleTick.TOOLTIP_HOLD = 1
 function idleTick.TooltipHolds()
-	return ns.TooltipsHandled ~= nil and ns.TooltipsHandled() and Flag(GameTooltip:IsShown()) and true or false
+	return ns.TooltipsHandled ~= nil and ns.TooltipsHandled() and Flag(GameTooltip:IsShown())
+		and GetTime() - (ns.tooltipShownAt or -math.huge) < idleTick.TOOLTIP_HOLD or false
 end
 -- (Profiling only: the first of ns.Pace's reasons that holds.)
 function idleTick.BusyWhy(now, fight, cine, mouseMoved, unitParts)

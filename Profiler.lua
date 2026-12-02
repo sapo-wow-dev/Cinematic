@@ -502,7 +502,10 @@ local function Summary(lines)
 		startState = run.startState, endState = State(), worst = run.worst, spikes = run.spikes,
 		sinceLogin = run.sinceLogin,
 		overhead = run.overhead, overheadIn = run.overheadIn, sections = {}, total = 0, kb = 0, finished = time(),
-		deep = run.deep }
+		deep = run.deep, counts = {} }
+	-- (The counts a frame too, ns.ProfileCount: the perf test's idle step logs
+	-- what kept the tick busy from them.)
+	for name, n in pairs(counts) do summary.counts[name] = n / frames end
 	for _, name in ipairs(Sorted(sections)) do
 		local stat = sections[name]
 		local row = Row(name, stat)

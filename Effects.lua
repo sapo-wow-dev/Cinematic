@@ -768,21 +768,73 @@ ns.plates = { level = 1, off = false }
 local fadedPlates = {} -- [plate unit frame] = true while it has a cinematicAlpha
 local plateKeeper = CreateFrame("Frame")
 plateKeeper:Hide()
-ns.SetOnUpdate(plateKeeper, ns.Profiled("Plate keeper", function(self)
-	for frame in pairs(fadedPlates) do
-		local wanted = frame.cinematicAlpha
-		if wanted then
-			-- (A secret alpha can't be compared: set ours again.)
-			local alpha = frame:GetAlpha()
-			if (issecretvalue and issecretvalue(alpha)) or alpha ~= wanted then
-				if ns.plateWatch then
-					ns.plateWatch.PutBack(frame, alpha, wanted)
-				end
-				frame:SetAlpha(wanted)
-			end
-		else
-			fadedPlates[frame] = nil
+-- One plate's alpha put back to ours if the game moved it; false once it's
+-- no longer ours to hold (let go).
+function plateKeeper.Check(frame, profiling, byHook)
+	local wanted = frame.cinematicAlpha
+	if not wanted then return false end
+	if profiling and not byHook then ns.ProfileCount("plate keeper: plates checked") end
+	-- (A secret alpha can't be compared: set ours again.)
+	local alpha = frame:GetAlpha()
+	if (issecretvalue and issecretvalue(alpha)) or alpha ~= wanted then
+		-- (By the hook: at once; by the check in turn: up to a few frames late, a
+		-- plate the game moved where no hook sees, run q0491 2026-12-02.)
+		if profiling then
+			ns.ProfileCount((issecretvalue and issecretvalue(alpha)) and "plate keeper: set again (secret)"
+				or byHook and "plate keeper: put back at once (the game's call, hooked)"
+				or "plate keeper: put back late (found by the check in turn)")
 		end
+		if ns.plateWatch then
+			ns.plateWatch.PutBack(frame, alpha, wanted)
+		end
+		frame:SetAlpha(wanted)
+	end
+	return true
+end
+-- Where the game sets a plate's unit frame alpha in its own code (Blizzard's
+-- CompactUnitFrame.lua: the range fade in UpdateCenterStatusIcon, and the
+-- frame's setup): ours put back right after. In a fight every plate is still
+-- checked every frame; out of one, ROLL plates a frame in turn, a net for
+-- what no hook sees (40 plates every frame, 0.058 ms a frame, and the game
+-- moved none in 20 s standing in Stormwind, run q2b27 2026-12-02).
+plateKeeper.ROLL = 8
+ns.platesKeeper = plateKeeper -- (Tools/offline/platekeeperroll.lua)
+local function PlateSetByGame(frame)
+	if frame and fadedPlates[frame] then plateKeeper.Check(frame, ns.profiling, true) end
+end
+for _, name in ipairs({ "CompactUnitFrame_UpdateCenterStatusIcon", "DefaultCompactUnitFrameSetup",
+	"DefaultCompactMiniFrameSetup" }) do
+	if type(_G[name]) == "function" then hooksecurefunc(name, PlateSetByGame) end
+end
+if type(_G.CompactUnitFrameUtil) == "table" and type(_G.CompactUnitFrameUtil.ApplyConfig) == "function" then
+	hooksecurefunc(_G.CompactUnitFrameUtil, "ApplyConfig", PlateSetByGame)
+end
+ns.SetOnUpdate(plateKeeper, ns.Profiled("Plate keeper", function(self)
+	local profiling = ns.profiling -- (how many it holds, and how often the game moved one: /cine debug perf 12)
+	local pace = ns.Pace and ns.Pace()
+	if not pace or pace.fight then
+		self.cursor = nil
+		for frame in pairs(fadedPlates) do
+			if not plateKeeper.Check(frame, profiling) then fadedPlates[frame] = nil end
+		end
+	else
+		-- (A cursor let go meanwhile: from the start again; next() can't go on from a key not there.)
+		local frame = self.cursor
+		if frame ~= nil and not fadedPlates[frame] then frame = nil end
+		-- (Clearing the key just visited is allowed mid-traversal: next() goes on
+		-- from it. At the end, round to the start once, so every frame reads ROLL.)
+		local wrapped = false
+		for _ = 1, plateKeeper.ROLL do
+			frame = next(fadedPlates, frame)
+			if frame == nil then
+				if wrapped then break end
+				wrapped = true
+				frame = next(fadedPlates)
+				if frame == nil then break end
+			end
+			if not plateKeeper.Check(frame, profiling) then fadedPlates[frame] = nil end
+		end
+		self.cursor = frame ~= nil and fadedPlates[frame] and frame or nil
 	end
 	if not next(fadedPlates) then
 		self:Hide()
@@ -5648,6 +5700,7 @@ end
 -- Catches each new tooltip the moment it appears (a hidden tooltip shows
 -- again for the next thing you mouse over, so this runs every time).
 function ns.OnTooltipShow(self)
+	ns.tooltipShownAt = GetTime() -- (the tick's pace holds full a moment: Core.lua idleTick.TooltipHolds)
 	if showingAgain then
 		return
 	end
@@ -5668,6 +5721,7 @@ end
 -- before the unit was known, and took it for "everything else". Checked again
 -- here, still before it's drawn, rather than flashing until the next tick.
 function ns.OnTooltipSetUnit(self)
+	ns.tooltipShownAt = GetTime()
 	if showingAgain then
 		return
 	end
