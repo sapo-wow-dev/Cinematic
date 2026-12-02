@@ -101,7 +101,8 @@ for _, sw in ipairs(SW) do
 end
 
 -- 3. Each switch as a click makes it.
-local STARTS_ON = { castTarget = true, castShield = true }
+-- (Level box too, the user 2026-12-01: on by default, like the game's.)
+local STARTS_ON = { castTarget = true, castShield = true, levelBox = true }
 local function Snapshot()
 	local copy = {}
 	for k, v in pairs(db) do

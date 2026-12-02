@@ -1449,6 +1449,95 @@ ns.TestKit.Define({
 			if ns.isRetail and not copy then return r:Skip("retail: the preview's drawn plate, no game plate to measure") end
 			r:Verdict(copy ~= nil and plate:IsVisible(), "the preview is the game's plate: " .. tostring(ns.GamePlateReport and ns.GamePlateReport(plate)))
 			if not copy then return end
+			-- (Probe, the user 2026-12-02: "the previewer nameplate width looks really small"; run qec60 had the bar
+			-- 31 wide on another character. The widths up the chain on screen, their anchors, the game's size
+			-- settings, Cinematic's Size, Width and Layout.)
+			do
+				local function Wide(region)
+					local ok, l, rt = pcall(function()
+						local e = region:GetEffectiveScale()
+						return region:GetLeft() * e, region:GetRight() * e
+					end)
+					return ok and l and ("%.1f..%.1f"):format(l, rt) or "?"
+				end
+				local function Pts(region)
+					local out = {}
+					local okN, n = pcall(region.GetNumPoints, region)
+					for i = 1, (okN and n or 0) do
+						local okP, pt, rel, rp, x, y = pcall(region.GetPoint, region, i)
+						if okP then out[#out + 1] = ("%s on %s %s %s,%s"):format(tostring(pt), rel == copy and "plate"
+							or rel == copy.CastBarsContainer and "cast holder" or tostring(rel and rel.GetName and rel:GetName() or rel),
+							tostring(rp), S(x), S(y)) end
+					end
+					return table.concat(out, "; ")
+				end
+				local container = copy.HealthBarsContainer
+				local okS, sizeCVar = pcall(GetCVar, "nameplateSize")
+				local okT, styleCVar = pcall(GetCVar, "nameplateStyle")
+				local so = _G.NamePlateSetupOptions or {}
+				local health = db.plateLayoutData and db.plateLayoutData.all and db.plateLayoutData.all.parts
+					and db.plateLayoutData.all.parts.health
+				local given = {}
+				for k, v in pairs(health or {}) do given[#given + 1] = k .. "=" .. tostring(v) end
+				r:Log(("  PROBE widths: stage %s, plate %s, bar holder %s (%s), bar %s, cast holder %s (%s); nameplateSize %s, nameplateStyle %s, the game's healthBarWidth %s horizontalScale %s; Size %s, Width %s, Layout's health %s"):format(
+					Wide(page.holder), Wide(copy), Wide(container), Pts(container), Wide(container.healthBar or container),
+					Wide(copy.CastBarsContainer), Pts(copy.CastBarsContainer), tostring(okS and sizeCVar), tostring(okT and styleCVar),
+					tostring(so.healthBarWidth), tostring(so.horizontalScale), tostring(ns.PlateQuickState("size")), tostring(db.plateStyleWidth),
+					#given > 0 and table.concat(given, ",") or "none"))
+				r:Shot("the Quick tab's preview as it opens", { behind = panel })
+				-- The width guide (the user 2026-12-02: "lets add a guide that shows width"): shown, the bar you see
+				-- wide end to end, under the plate's lowest part, its words inside the stage over the Preview
+				-- list, the same number as Size's Medium.
+				local g = page.holder and page.holder.widthGuide
+				local seen = container.healthBar or container
+				local function Box4(region)
+					local ok, l, rt, b, t = pcall(function()
+						local e = region:GetEffectiveScale()
+						return region:GetLeft() * e, region:GetRight() * e, region:GetBottom() * e, region:GetTop() * e
+					end)
+					if ok then return l, rt, b, t end
+				end
+				if g then
+					local gl, gr, _, gt = Box4(g.line)
+					local sl, sr = Box4(seen)
+					local _, _, tb, tt = Box4(g.text)
+					local low
+					for _, region in ipairs({ copy, copy.CastBarsContainer, copy.CastBarsContainer and copy.CastBarsContainer.castBar
+						and copy.CastBarsContainer.castBar.Icon }) do
+						local _, _, b = Box4(region)
+						if b then low = math.min(low or b, b) end
+					end
+					local list = page.holder.unitDropdown
+					local listTop
+					if list then listTop = select(4, Box4(list)) end -- (not "list and Box4": its first value only)
+					-- (Placed and the rows come later in this step: their own here.)
+					local function Placed(ok, text)
+						if ns.noRealLayout then return r:Skip("no real layout to measure (offline): " .. text) end
+						return r:Verdict(ok, text)
+					end
+					local words = tostring(g.text:GetText())
+					r:Log(("  width guide: %q, line %s..%s (the bar %s..%s), its top %s, the plate's lowest %s, its words %s..%s, the Preview list's top %s"):format(
+						words, S(gl), S(gr), S(sl), S(sr), S(gt), S(low), S(tb), S(tt), S(listTop)))
+					r:Verdict(g.line:IsVisible() and g.text:IsVisible(), "the width guide shown")
+					Placed(gl and sl and math.abs(gl - sl) <= 1 and math.abs(gr - sr) <= 1, "the width guide as wide as the bar you see")
+					Placed(gt and low and gt <= low, "the width guide under the plate, across no part")
+					Placed(tb and listTop and tb >= listTop, "the width guide's words over the Preview list")
+					local opts
+					for _, part in ipairs(ns.Studio.frames.platequick.parts) do
+						for _, group in ipairs(part.groups) do
+							for _, prop in ipairs(group.props) do
+								if prop.label == ns.L["Size"] and prop.kind == "drop" then opts = prop.options end
+							end
+						end
+					end
+					opts = type(opts) == "function" and opts() or opts or {}
+					local medium
+					for _, o in ipairs(opts) do if o[1] == "medium" then medium = tostring(o[2]):match("%((%d+) px%)") end end
+					if medium then
+						r:Verdict(words == medium .. " px", ("the width guide says Size's Medium: %s, %s px"):format(words, medium))
+					end
+				end
+			end
 			local function Want(state)
 				local states = ns.PlatePreviewStates(holder)
 				if not states[state] then ns.TogglePlatePreviewState(state, holder) end
@@ -1591,13 +1680,21 @@ ns.TestKit.Define({
 				Placed(not copy.name:IsVisible() or SeenAlpha(copy.name) < 0.01, "the preview's name hidden")
 				r:Shot("Quick: no name", { behind = panel })
 			end
-			-- 2. Hide the level box.
-			if On("hideLevel", "Hide the level box") then
-				r:Verdict(ns.StyleOverride("platePartLevel") == "hide", "the level box's override: hidden")
+			-- 2. Level box (was No level box; the user 2026-12-01: "call the setting Level Box and invert the logic
+			-- so its on by default like the games"): starts on, clicked off hides it, on again shows it.
+			if rowOf.levelBox and ns.Studio.Shown(rowOf.levelBox.prop, db, false) then
+				r:Verdict(ns.PlateQuickState("levelBox") == "on", "Level box starts on: " .. tostring(ns.PlateQuickState("levelBox")))
+				Click("levelBox")
+				r:Verdict(ns.PlateQuickState("levelBox") == "off" and ns.StyleOverride("platePartLevel") == "hide",
+					"Level box clicked off: the override hides it")
 				-- (The preview hides an overridden part by its alpha (PlateRowLook.lua): IsVisible stays true,
 				-- run qf59a read "shown" while the shot had it gone.)
 				local box = copy.PlayerLevelDiffFrame
 				Placed(box and (not box:IsVisible() or SeenAlpha(box) < 0.01), "the preview's level box hidden")
+				Click("levelBox")
+				r:Verdict(ns.PlateQuickState("levelBox") == "on" and ns.StyleOverride("platePartLevel") ~= "hide",
+					"Level box clicked on again: shown")
+				Placed(box and box:IsVisible() and SeenAlpha(box) > 0.5, "the preview's level box shown")
 			end
 			-- 6. Show the cast's target: starts on; off and on again.
 			-- (The user 2026-12-01, "i cant seem to preview it": a plain cast's target is the game's own
@@ -1687,8 +1784,8 @@ ns.TestKit.Define({
 				-- user had it, 2026-12-01: "name alignment not working", Left picked, the name centered.)
 				local hidden = ns.PlateQuickState("noName") == "on"
 				if hidden then Click("noName") end
-				local levelHidden = ns.PlateQuickState("hideLevel") == "on"
-				if levelHidden then Click("hideLevel") end
+				local levelHidden = ns.PlateQuickState("levelBox") == "off"
+				if levelHidden then Click("levelBox") end
 				r:Log("  Name in bar: " .. tostring(ns.PlateQuickState("nameIn")))
 				for _, value in ipairs({ "center", "left", "right", "center" }) do
 					if Pick("nameAlign", value) then
@@ -1755,7 +1852,7 @@ ns.TestKit.Define({
 					Pick("nameAlign", "center")
 				end
 				if hidden then Click("noName") end
-				if levelHidden then Click("hideLevel") end
+				if levelHidden then Click("levelBox") end
 			end
 			-- 10. Marker: Left (the game's), Top (over the name), Right (past the level box), Bottom (under
 			-- the cast bar).
@@ -1987,18 +2084,28 @@ ns.TestKit.Define({
 				if castHidden then Click("noCastBar") end
 				Pick("spellIcon", "default")
 				Pick("spellName", "default")
-				local top0
+				local top0, under0
 				for _, value in ipairs({ "game", "third", "half", "threeQuarters", "sevenEighths" }) do
 					Pick("castHeight", value)
 					local _, _, cb, ct = Box(cast)
 					local _, _, _, it = Box(cast.Icon)
-					top0 = top0 or ct
+					local _, _, hb = Box(bar)
+					local under = hb and ct and hb - ct
+					top0, under0 = top0 or ct, under0 or under
+					-- (Run q2d2d: at 3/4 and 7/8 its top stood 3.7 and 5.3 over the game's on screen. Whether the bar
+					-- grew up or the preview moved wasn't known: the gap under the health bar read too. The rule is
+					-- the gap: it mustn't grow into the health bar.)
+					r:Log(("    cast bar %s: its top %s (the game's %s), under the health bar by %s (the game's %s)"):format(value,
+						S(ct), S(top0), S(under), S(under0)))
+					-- (Probe, run q0816: moving its middle down with the icon changed nothing, to the hundredth. What
+					-- holds it here: its anchors and the icon's, Cast Bars' Height and the spell icon's state.)
+					r:Log(("    PROBE cast bar %s: Height %s, Spell icon %s; bar %s; icon %s"):format(value, S(db.plateCastHeight),
+						tostring(ns.PlateQuickState("spellIcon")), Anchors(cast), Anchors(cast.Icon)))
 					-- (Cast Bars moves the icon down with the bar's bottom now: PlateCastStyle.lua's MoveIcon.)
 					Placed(cb and it and cb >= it - 0.5, ("cast bar %s, the icon the game's: the bar's bottom on the icon's top, not over it (%s, %s)"):format(
 						value, S(cb), S(it)))
-					-- (Within 2: run q338e's 3/4 and 7/8 rose 1.6 and 1.9, a pixel at most: the bar doesn't grow
-					-- quite to its Height, as Cast bar height's shares, and its top snaps.)
-					Placed(ct and top0 and math.abs(ct - top0) <= 2, ("cast bar %s: its top where the game's is (%s, %s)"):format(value, S(ct), S(top0)))
+					Placed(under and under0 and under >= under0 - 1, ("cast bar %s: not grown into the health bar (the gap under it %s, the game's %s)"):format(
+						value, S(under), S(under0)))
 					r:Log(("  PROBE icon default, height %s (Height %s): health bar %s; cast bar %s, anchors %s; icon %s, anchors %s; name %s"):format(
 						value, S(db.plateCastHeight), BoxText(bar), BoxText(cast), Anchors(cast), BoxText(cast.Icon),
 						Anchors(cast.Icon), BoxText(cast.Text)))

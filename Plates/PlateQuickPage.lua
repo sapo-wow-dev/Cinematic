@@ -187,12 +187,24 @@ function MEASURE.healthDown()
 end
 -- The game's health bar width on the preview's copy (its own units: what Width multiplies),
 -- where the client lets Width change. nil: not drawn yet.
+-- The bar you see (healthBar: Classic draws it inside a wider frame) in the plate's own units, and
+-- how much narrower it is than its frame, which Width sizes. nil: not drawn yet.
+local function SeenWidth()
+	local copy = Copy()
+	local frame = copy and copy.HealthBarsContainer
+	local seen = frame and (frame.healthBar or frame)
+	local ok, fw = pcall(function() return frame:GetWidth() end)
+	if not (ok and type(fw) == "number" and fw > 0) then return nil end
+	-- (The frame's own where the bar's can't be read.)
+	local okS, sw = pcall(function() return seen:GetWidth() end)
+	if not (okS and type(sw) == "number" and sw > 0) then sw = fw end
+	return sw, fw - sw, fw
+end
+-- The frame's width and that difference, where the client lets Width change (ns.plateSizes).
 local function BarWidth()
 	if not (ns.plateSizes or {}).width then return nil end
-	local copy = Copy()
-	local bar = copy and copy.HealthBarsContainer
-	local ok, w = pcall(function() return bar:GetWidth() end)
-	if ok and type(w) == "number" and w > 0 then return w end
+	local _, inset, frame = SeenWidth()
+	return frame, inset
 end
 -- A list's lines hanging a Layout part on another, a side of it, 2 apart.
 local function Hang(key, to, side)
@@ -268,9 +280,6 @@ local SWITCHES = {
 	{ id = "noName", part = "name", label = L["No name"],
 		tip = L["Hides the name on every plate."],
 		on = { { "styleOver_platePartName", "hide" } } },
-	{ id = "hideLevel", part = "name", forever = true, label = L["No level box"],
-		tip = L["Hides the level box on every plate."],
-		on = { { "styleOver_platePartLevel", "hide" } } },
 	-- (The user 2026-12-01: "a cast bar quick setting to match plate height ... 1/3 1/2 7/8 3/4".
 	-- Measured: the shares are of the health bar's height, so Cast Bars' Height is worked out.
 	-- Read back within 0.1: the bar sits on the icon Cast Bars sizes with it, so it doesn't grow
@@ -417,6 +426,13 @@ local SWITCHES = {
 			{ "above", L["Top"], Hang("crowd", "name", "above") },
 			{ "below", L["Bottom"], Hang("crowd", "cast", "below") },
 		} },
+	-- (On Parts, after Crowd control, its neighbor by default: the user 2026-12-01, "does level box make
+	-- sense is Name? feels like a part". Was No level box, on Name; then "call the setting Level Box and
+	-- invert the logic so its on by default like the games": On is the override's own default, Off hides.)
+	{ id = "levelBox", part = "parts", forever = true, label = L["Level box"],
+		tip = L["Shows the level box on every plate."],
+		on = { { "styleOver_platePartLevel", function() return Default("styleOver_platePartLevel") end } },
+		off = { { "styleOver_platePartLevel", "hide" } } },
 	-- (Was Compact plates: the user 2026-12-01, "compact seems odd, maybe a dropdown with some
 	-- different sizes?", the whole plate.)
 	{ id = "size", part = "size", label = L["Size"], default = "medium", -- (smallest first, the game's second)
@@ -666,10 +682,13 @@ for _, part in ipairs(PARTS) do
 				-- hard to show this change in the previewer ... just add the pixel width". Worked out as
 				-- the list opens, off the game's own bar on the preview's copy.)
 				local function options()
-					local list, width = {}, sw.id == "size" and BarWidth()
+					-- (The bar you see at each size, as the preview's width guide reads it: its frame times the
+					-- size, less what Classic's frame has round it.)
+					local list, width, inset = {}, nil, 0
+					if sw.id == "size" then width, inset = BarWidth() end
 					for _, choice in ipairs(sw.choices) do
 						local text = choice[2]
-						if width and choice.times then text = ("%s (%d px)"):format(text, math.floor(width * choice.times + 0.5)) end
+						if width and choice.times then text = ("%s (%d px)"):format(text, math.floor(width * choice.times - (inset or 0) + 0.5)) end
 						-- (offer: a choice left out while it means nothing, Spell name's Default with the icon in the bar.)
 						-- (A choice that moves a Layout part: Forever only, as Layout is.)
 						local layoutOnly = false
@@ -749,12 +768,63 @@ function ns.CreatePlateQuickPage(kit)
 	if ns.PlatePreviewStates and not ns.PlatePreviewStates(holder).casting and ns.TogglePlatePreviewState then
 		ns.TogglePlatePreviewState("casting", holder)
 	end
+	-- The width guide (the user 2026-12-02, "the previewer nameplate width looks really small", then "lets
+	-- add a guide that shows width"): the preview fits the plate to its stage, smaller than a real one, so
+	-- under the plate, never across it (as Layout's guides), a line the bar you see wide, a tick at each
+	-- end, and its width in the plate's own units under it, the number the Size list gives. White as
+	-- Layout's Unit guide, the page's own text size.
+	local guide = CreateFrame("Frame", nil, holder)
+	guide:SetAllPoints(holder)
+	guide:SetFrameLevel(holder:GetFrameLevel() + 30)
+	local guideLine, guideLeft, guideRight = guide:CreateTexture(nil, "OVERLAY"), guide:CreateTexture(nil, "OVERLAY"),
+		guide:CreateTexture(nil, "OVERLAY")
+	for _, t in ipairs({ guideLine, guideLeft, guideRight }) do t:SetColorTexture(1, 1, 1, 0.45) end
+	local guideText = guide:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	guideText:SetTextColor(1, 1, 1)
+	guideText.searchSkip = true
+	holder.widthGuide = { frame = guide, line = guideLine, text = guideText } -- (the tests read it)
+	local function PlaceGuide()
+		local copy = holder.gamePlate and holder.gamePlate.gameCopy
+		local frame = copy and copy.HealthBarsContainer
+		local seen = frame and (frame.healthBar or frame)
+		local width = SeenWidth()
+		local ok, lo, hi, low = pcall(function()
+			local e = seen:GetEffectiveScale()
+			local left, right = seen:GetLeft() * e, seen:GetRight() * e
+			-- (Under the lowest of the plate, its cast bars and the spell icon: never across a part.)
+			local bottom
+			for _, region in ipairs({ copy, copy.CastBarsContainer, copy.CastBarsContainer and copy.CastBarsContainer.castBar
+				and copy.CastBarsContainer.castBar.Icon }) do
+				local okB, b = pcall(function() return region:GetBottom() * region:GetEffectiveScale() end)
+				if okB and type(b) == "number" then bottom = math.min(bottom or b, b) end
+			end
+			return left, right, bottom
+		end)
+		local shown = ok and type(lo) == "number" and type(hi) == "number" and type(low) == "number" and width ~= nil
+		for _, piece in ipairs({ guideLine, guideLeft, guideRight, guideText }) do piece:SetShown(shown) end
+		if not shown then return end
+		local ge = guide:GetEffectiveScale()
+		local x, wide, y = lo / ge - guide:GetLeft(), (hi - lo) / ge, low / ge - guide:GetBottom() - 4
+		guideLine:ClearAllPoints()
+		guideLine:SetPoint("TOPLEFT", guide, "BOTTOMLEFT", x, y)
+		guideLine:SetSize(math.max(1, wide), 1)
+		guideLeft:ClearAllPoints()
+		guideLeft:SetPoint("TOPLEFT", guide, "BOTTOMLEFT", x, y + 2)
+		guideLeft:SetSize(1, 5)
+		guideRight:ClearAllPoints()
+		guideRight:SetPoint("TOPRIGHT", guide, "BOTTOMLEFT", x + wide, y + 2)
+		guideRight:SetSize(1, 5)
+		guideText:ClearAllPoints()
+		guideText:SetPoint("TOP", guideLine, "BOTTOM", 0, -2)
+		guideText:SetText(("%d px"):format(math.floor(width + 0.5)))
+	end
 	Redraw = function()
 		if not holder:IsVisible() then return end
 		holder.fitToHeight = true
 		-- (Its Refresh dresses the cast bar (PlateCopy.lua), then the layout goes on, as Layout's
 		-- preview: no StylePlateCast after it, which laid the cast bar out over the layout.)
 		ns.PlatePreviewFit(holder, preview:GetWidth() or WIDTH, preview:GetHeight() or 230, holder.plateLift or 38)
+		PlaceGuide()
 	end
 	holder.onStates = Redraw
 

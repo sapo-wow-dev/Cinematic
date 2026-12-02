@@ -747,7 +747,13 @@ local function SizeBar(bar, state, look)
 			end
 		end
 		if state.effects then WidenEffects(bar, state, 1, own and own.width) end
-		MoveIcon(bar, state, 0)
+		-- (Its icon sized on its own (Cast Bars' icon Size) and the bar on its top: down by what it grew, so
+		-- it grows down, not the bar up. SizeIcon's iconGain.)
+		local icon, hung = Part(bar, "Icon"), false
+		for _, p in ipairs(own and own.points or {}) do
+			if icon and p[2] == icon and p[1]:find("BOTTOM") then hung = true end
+		end
+		MoveIcon(bar, state, hung and -(state.iconGain or 0) or 0)
 		state.sized, state.sizedPoints, state.sizedWidth, state.sizedHeight, state.sizeWhy = false, nil, nil, nil, nil
 		return
 	end
@@ -765,6 +771,9 @@ local function SizeBar(bar, state, look)
 	local grow = own.height * (height - 1)
 	local mine = {}
 	local icon, onIcon = Part(bar, "Icon"), false
+	for _, p in ipairs(own.points) do
+		if icon and p[2] == icon and p[1]:find("BOTTOM") then onIcon = true end
+	end
 	for i, p in ipairs(own.points) do
 		local x, y = p[4], p[5]
 		if p[1]:find("LEFT") then
@@ -774,12 +783,20 @@ local function SizeBar(bar, state, look)
 		end
 		if p[1]:find("BOTTOM") then
 			-- (Hung on its own icon: the icon goes down instead, the bar's bottom with it.)
-			if icon and p[2] == icon then onIcon = true else y = y - grow end
+			if not (icon and p[2] == icon) then y = y - grow end
+		elseif onIcon and not p[1]:find("TOP") then
+			-- (Its middle held too (the game's LEFT and RIGHT on its holder): down by half, so it grows down
+			-- from its top, not up into the health bar too. Nameplate Quick's run q4d13: 3/4 and 7/8 went
+			-- 3.2 and 5.3 over the health bar's bottom.)
+			y = y - grow / 2
 		end
 		mine[i] = { p[1], p[2], p[3], x, y }
 	end
 	SetPoints(bar, mine)
-	MoveIcon(bar, state, onIcon and -grow or 0)
+	-- (Down by the bar's growth and its own: the bar sits on its top, and a taller icon (Cast Bars' icon
+	-- Size, which Nameplate Quick's Cast bar height grows with the bar) pushed the bar up into the health
+	-- bar, run q05ec: 3.2 and 5.3 over it at 3/4 and 7/8.)
+	MoveIcon(bar, state, onIcon and -(grow + (state.iconGain or 0)) or 0)
 	-- (What it'll read back, however it was sized: by its anchors too. Unrecorded when its anchors sized
 	-- it (the Classic cast bar, its top left and bottom right on its holder), the next pass took the grown
 	-- bar for the game's own and grew it again: 52.8 tall at 190%, Nameplate Quick's run qa29a.)

@@ -155,8 +155,9 @@ local done = Has(log, "DONE: ")
 -- Custom tag's room on the list rows, 2026-12-01. Shots: the Spell icon and Spell name lists'
 -- In bar shots are measured ones, not taken offline; +4 skips, +1 shot: the cast bar height probe
 -- with the icon the game's, 2026-12-01; +14 skips, +1 shot: the lists' boxes whole, Left picked off
--- the dropdown, the cast bar on its icon at each height, 2026-12-01.)
-Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 107 skip", 1, true) ~= nil,
+-- the dropdown, the cast bar on its icon at each height, 2026-12-01; +1: Level box shown again on the
+-- preview, 2026-12-01; +3: the width guide's place, 2026-12-02.)
+Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 111 skip", 1, true) ~= nil,
 	done or Has(log, "verdict FAIL") or Has(log, "STOPPED"))
 Check("no Lua error in the test", Has(log, "FAIL Lua error") == nil, Has(log, "FAIL Lua error"))
 Check("full: the proven steps run too", Has(log, "proven, left out") == nil and Has(log, "step 1 templates") ~= nil)
@@ -194,7 +195,8 @@ Check("the page: on, the preview and its picks tried; off, the off card", Count(
 	and Count(log, "verdict PASS page: page switch off: the off card shows") == 1
 	and Count(log, "verdict SKIP page: no real layout to measure") == 1)
 Check("a shot per sample, per state, the open dropdown, per page state, the compare and the layout",
-	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 25, shots)
+	-- (+1: the Quick tab's preview as it opens, its widths probed, 2026-12-02.)
+	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 26, shots)
 	-- (+16: the Quick tab's four sub-tabs, its switches on the preview (no name; name in the bar; the
 	-- icon in the bar; spell name hidden; the shield off and on; no cast bar; the marker on top; crowd
 	-- control on the left; Size Larger), your target's plate, and all off, 2026-12-01.)
