@@ -35,6 +35,10 @@
 --  18 missingspell  Missing on a spell: your DoT in the Essential or Utility
 --              bar; the page offers it (tip, not on the bar's row), then one
 --              fight: shown off the target, faded on it, back on a new one
+--  19 flashready  Flash on ready: a spell with a 2-60 s cooldown in the
+--              Essential or Utility bar set to flash; you cast it once; its
+--              flash starts as its cooldown ends, timed from the Cooldown
+--              Manager's refresh
 -- Its settings and CineMode are put back after (and at the next login if a
 -- /reload cuts it short). Offline: Tools/offline/cooldowngrid.lua. Into
 -- CinematicDB.cdmGridTestLog. Dev copy only.
@@ -428,6 +432,7 @@ ns.TestKit.Define({
 	title = "Cooldown Manager grid",
 	about = "the CDM page's grid: groups, cells, the bar's row, choices, editor, ticks, Look, nothing to do",
 	needs = "A warlock (Demon Skin, imp out, Corruption tracked) and two mobs or training dummies",
+	gamepad = false, -- (the page's grid is clicked with the mouse)
 	settings = KEYS,
 	context = function()
 		-- (A new run: nothing kept from the last one, whose groups were put back.)
@@ -1402,6 +1407,91 @@ ns.TestKit.Define({
 					("after the fight: %s %s"):format(tostring(SpellName(item.id)), on and "on the target, faded" or "not on one, shown"))
 			end
 			r:Shot("Missing spells after the fight", { behind = bars })
+		end },
+		-- Flash on ready, timed from the Cooldown Manager's own numbers
+		-- (Frames.lua, 2026-12-01: the icon's RefreshData hooked, its cooldown's
+		-- end timed; the 0.1 s look and the every-frame loop gone. Its own
+		-- ready call, TriggerAvailableAlert, runs only with a game alert set:
+		-- q4f7e). One cast of yours: a spell in the Essential or Utility bar
+		-- with a cooldown of 2 to 60 s, Flash set on for it by the test. Also
+		-- logs when the game's SPELL_UPDATE_COOLDOWN came (an engine rule's facts).
+		{ key = "flashready", title = "Flash on ready: timed from the Cooldown Manager's refresh", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight already: start out of one") end
+			if not (ns.PageOn("handleCooldowns") and ns.WakeCooldownFlash and ns.CooldownFlashUnhooked) then
+				return r:Skip("the Cooldown Manager page is off")
+			end
+			local GetCooldown = C_Spell and C_Spell.GetSpellCooldown
+			local function Seconds(id)
+				local ok, ms = pcall(GetSpellBaseCooldown, id)
+				return ok and type(ms) == "number" and ms / 1000 or nil
+			end
+			local pick
+			ns.EachCooldownIcon(function(icon, id, bar)
+				if pick or not ns.COOLDOWN_BAR_GROUPS[bar] or type(icon.RefreshData) ~= "function" then return end
+				local secs = Seconds(id)
+				if secs and secs >= 2 and secs <= 60 then pick = { icon = icon, id = id, base = ns.BaseSpell(id), secs = secs } end
+			end, true)
+			if not pick then
+				return r:Skip("no spell with a 2 to 60 second cooldown in your Essential or Utility bar")
+			end
+			local name = SpellName(pick.id)
+			r:Set("cooldownFlash", true)
+			r:Set("cooldownFlashReady", Copy(ns.db.cooldownFlashReady) or {})
+			ns.db.cooldownFlashReady[pick.base] = true
+			ns.WakeCooldownFlash()
+			r:Verdict(ns.CooldownFlashUnhooked() == 0, ("its icon hooked, none on the 0.1 s look (%d)"):format(
+				ns.CooldownFlashUnhooked()))
+			-- (The game's cooldown events from the moment it asks: put against the
+			-- cast after.)
+			local castAt, dueAt
+			local events = {}
+			local watch = CreateFrame("Frame")
+			watch:RegisterEvent("SPELL_UPDATE_COOLDOWN")
+			watch:SetScript("OnEvent", function(_, _, spellID)
+				events[#events + 1] = { at = GetTime(), spell = spellID }
+			end)
+			r:WaitFor(("Cast %s now (its cooldown is %.0f s), then wait"):format(tostring(name), pick.secs), {
+				check = function()
+					local ok, info = pcall(GetCooldown, pick.id)
+					local on = ok and type(info) == "table" and type(info.duration) == "number" and info.duration > 1.5
+					if on and not castAt then castAt = GetTime() end
+					return on
+				end })
+			castAt = castAt or GetTime()
+			-- (Its end as the game says it, to put the timed end against.)
+			local okInfo, info = pcall(GetCooldown, pick.id)
+			local gameEnd = okInfo and type(info) == "table" and type(info.startTime) == "number"
+				and info.startTime + info.duration or nil
+			-- (Its timed end as it last stood before the flash: a refresh after
+			-- the cast moves it (q1cb0: 9.82 s at first, then the game's 59.70).)
+			local flashAt
+			local firstDue
+			local stop = GetTime() + pick.secs + 4
+			while GetTime() < stop and not flashAt do
+				local due = ns.CooldownFlashDue and ns.CooldownFlashDue(pick.icon)
+				if due then
+					firstDue = firstDue or due
+					dueAt = due
+				end
+				if ns.CooldownIconFlashing(pick.icon) then flashAt = GetTime() end
+				r:Sleep(0.05)
+			end
+			if firstDue and dueAt and firstDue ~= dueAt then
+				r:Log(("its timed end moved by a later refresh: %.2f s, then %.2f s"):format(firstDue - castAt, dueAt - castAt))
+			end
+			watch:UnregisterAllEvents()
+			local said = {}
+			for _, e in ipairs(events) do said[#said + 1] = ("%.2f s (spell %s)"):format(e.at - castAt, tostring(e.spell)) end
+			r:Log(("%s cast at 0 s: SPELL_UPDATE_COOLDOWN at %s; its end timed at %s (the game's %s); flash at %s")
+				:format(tostring(name), #said > 0 and table.concat(said, ", ") or "none",
+					dueAt and ("%.2f s"):format(dueAt - castAt) or "never",
+					gameEnd and ("%.2f s"):format(gameEnd - castAt) or "?",
+					flashAt and ("%.2f s"):format(flashAt - castAt) or "never"))
+			r:Verdict(dueAt ~= nil and gameEnd ~= nil and math.abs(dueAt - gameEnd) < 0.05,
+				"its end timed from the Cooldown Manager's refresh, as the game's cooldown ends")
+			r:Verdict(flashAt ~= nil and dueAt ~= nil and math.abs(flashAt - dueAt) < 0.15,
+				("its flash started at that end (%s from it)"):format(flashAt and dueAt
+					and ("%.2f s"):format(flashAt - dueAt) or "no flash"))
 		end },
 	},
 })

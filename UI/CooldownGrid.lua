@@ -240,6 +240,8 @@ local function LookSet(what, kind, key, value, opts)
 	if what == "flash" then
 		if kind == "group" then GroupDefaults(key).flash = value and true or false
 		else db().cooldownFlashReady[key] = value end
+		-- (Its icons hooked for the Cooldown Manager's ready call at once: Frames.lua.)
+		if ns.WakeCooldownFlash then ns.WakeCooldownFlash() end
 	elseif what == "center" then
 		GroupDefaults(key).center = value -- (false kept: on until set)
 	elseif what == "stayUp" then

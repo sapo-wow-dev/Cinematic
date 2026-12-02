@@ -98,5 +98,84 @@ Check("Never icon faded (target 0)", probeNever and probeNever.target == 0,
 Check("Always icon left shown", probeAlways and probeAlways.target ~= 0,
 	probeAlways and tostring(probeAlways.target))
 
+-- Flash on ready, timed from the Cooldown Manager's own numbers (Frames.lua,
+-- 2026-12-01): an icon showing a spell with Flash on is hooked on its
+-- RefreshData (the Cooldown Manager's refresh as a cooldown starts or
+-- changes); its isOnActualCooldown, cooldownStartTime and cooldownDuration
+-- set one timer for its end, which starts the flash. Its own ready call
+-- isn't used: made only for spells with one of the game's alerts set.
+db.cooldownNeverShow[NEVER] = nil
+-- (A real post hook, as the game's: the stand-in's hooksecurefunc does nothing.
+-- And C_Timer.After kept, to fire by hand.)
+rawset(_G, "hooksecurefunc", function(object, name, post)
+	if type(object) == "string" then object, name, post = _G, object, name end
+	local old = object[name]
+	object[name] = function(...)
+		local results = { old(...) }
+		post(...)
+		return unpack(results)
+	end
+end)
+local timers = {}
+rawset(C_Timer, "After", function(secs, fn) timers[#timers + 1] = { at = now + secs, fn = fn } end)
+local function RunTimers()
+	local due = {}
+	for i = #timers, 1, -1 do
+		if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
+	end
+	for _, t in ipairs(due) do t.fn() end
+end
+-- (The Cooldown Manager's refresh: it sets these fields, as its item mixin does.)
+local function Refresh(icon, active, start, duration)
+	icon.isOnActualCooldown, icon.cooldownStartTime, icon.cooldownDuration = active, start, duration
+	icon:RefreshData()
+end
+for _, icon in ipairs({ always, never }) do
+	icon.RefreshData = function() end
+	icon.HasVisualDataSource_Charges = function() return false end
+end
+db.cooldownFlash = true
+db.cooldownFlashReady[ALWAYS] = true
+ns.WakeCooldownFlash() -- (as the page's Flash setter does)
+Check("flash: its icon hooked, none on the 0.1 s look", ns.CooldownFlashUnhooked() == 0, ns.CooldownFlashUnhooked())
+Refresh(always, true, now, 10)
+Check("flash: a cooldown started: its end timed", ns.CooldownFlashDue(always) == now + 10, ns.CooldownFlashDue(always))
+now = now + 5
+RunTimers()
+Check("flash: halfway, no flash yet", not ns.CooldownIconFlashing(always))
+now = now + 5.1
+RunTimers()
+Check("flash: at its end, its timer starts the flash", ns.CooldownIconFlashing(always) == true)
+now = now + 10 -- (that flash over)
+-- (The global cooldown alone: not its own cooldown, no timer.)
+Refresh(always, false, now, 1.5)
+Check("flash: the global cooldown alone times nothing", ns.CooldownFlashDue(always) == nil)
+-- (Reset before its end: flashed at once.)
+Refresh(always, true, now, 30)
+now = now + 3
+Refresh(always, false, 0, 0)
+Check("flash: its cooldown reset before its end: flashed at once", ns.CooldownIconFlashing(always) == true)
+now = now + 10
+-- (A spell without Flash on: hooked never, nothing.)
+Refresh(never, true, now, 5)
+now = now + 5.1
+RunTimers()
+Check("flash: a spell without Flash on doesn't flash", not ns.CooldownIconFlashing(never))
+-- (Flash turned off while timed: the timer fires, the hook (still there) does nothing.)
+Refresh(always, true, now, 5)
+db.cooldownFlashReady[ALWAYS] = nil
+now = now + 5.1
+RunTimers()
+Check("flash: Flash turned off: its timer does nothing", not ns.CooldownIconFlashing(always))
+db.cooldownFlashReady[ALWAYS] = true
+-- (A cooldown the game won't say: the 0.1 s look for that icon.)
+local secretValue = {}
+local isSecret = issecretvalue
+rawset(_G, "issecretvalue", function(v) return v == secretValue end)
+Refresh(always, secretValue, now, 5)
+Check("flash: a secret cooldown: that icon on the 0.1 s look", ns.CooldownFlashUnhooked() == 1, ns.CooldownFlashUnhooked())
+rawset(_G, "issecretvalue", isSecret)
+Refresh(always, false, 0, 0)
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

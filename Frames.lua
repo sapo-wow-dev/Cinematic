@@ -12481,7 +12481,16 @@ do
 		flash:Show()
 	end
 
+	-- (An icon whose own ready call is hooked (Ready, below) isn't looked at:
+	-- the Cooldown Manager says when it's ready.)
+	-- (One table: this file's main chunk is at Lua's 200 locals. icon: icon ->
+	-- true, its TriggerAvailableAlert hooked; bar: hooked icon -> its bar;
+	-- viewer: bar -> its Layout hooked; unhookable: icons with Flash on and no
+	-- such call, counted at the last walk; at: when that was.)
+	local ready = { icon = setmetatable({}, { __mode = "k" }), bar = setmetatable({}, { __mode = "k" }), viewer = {},
+		unhookable = 0, at = -math.huge }
 	local function Look(icon, id, bar)
+		if ready.icon[icon] and not ready.poll[icon] then return end
 		local group = ns.COOLDOWN_BAR_GROUPS[bar]
 		if not group then return end
 		if not ns.CooldownSpellFlash(id, group) then
@@ -12516,12 +12525,100 @@ do
 		return false
 	end
 
+	-- Ready, on a timer from the Cooldown Manager's own numbers. The game
+	-- sends no event as a cooldown ends (Blizzard_CooldownViewer/
+	-- CooldownViewer.lua, the comment by TriggerAvailableAlert); each icon
+	-- refreshes as one starts or changes (SPELL_UPDATE_COOLDOWN: its
+	-- RefreshData) and keeps it: isOnActualCooldown (not the GCD),
+	-- cooldownStartTime, cooldownDuration. Hooked on each icon showing a spell
+	-- with Flash on: its refresh read, one timer for its end, moved as it
+	-- changes; ended early (a reset), at once. Its own ready call isn't used:
+	-- the Cooldown Manager makes it only for a spell with one of its alerts
+	-- set (NeedsOnUpdateRegistration), none of Enrage's in cdmgrid q4f7e.
+	-- Looked at again as it fires (the icon may show another spell now, Flash
+	-- may be off): the hook can't be taken off. The 0.1 s look stays for icons
+	-- with no such refresh (another addon's), charges, and a cooldown the game
+	-- won't say (secret). (It looked every 0.1 s and ran every frame
+	-- meanwhile, flashing nothing: the replay bench's engine map, 2026-12-01.)
+	ready.due = setmetatable({}, { __mode = "k" }) -- icon -> its cooldown's end, timed
+	ready.poll = setmetatable({}, { __mode = "k" }) -- icon -> true: on the 0.1 s look
+	local watcher -- (the loop's frame: made below)
+	function ready.Ready(icon)
+		if not (ns.db and AnyFlash()) then return end
+		local group = ns.COOLDOWN_BAR_GROUPS[ready.bar[icon] or ""]
+		local id = ns.CooldownIconSpellOf and ns.CooldownIconSpellOf(icon)
+		if not (group and id and ns.CooldownSpellFlash(id, group)) then return end
+		if not (GroupHandled("cooldowns") and ns.PageOn("handleCooldowns") and ns.CooldownViewersShown()) then return end
+		flashUntil[icon], flashSpell[icon] = GetTime() + (ns.db.cooldownFlashTime or 3), id
+		ns.readyPace.due = true -- (its icon shown for it at once: UpdateReadyOnly)
+		if watcher then ns.WakeFeatureLoop(watcher) end
+	end
+	-- An icon refreshed: its cooldown's end timed, or the 0.1 s look for it.
+	function ready.Read(icon)
+		local okCharges, charges = pcall(function() return icon:HasVisualDataSource_Charges() end)
+		local active, start, duration = icon.isOnActualCooldown, icon.cooldownStartTime, icon.cooldownDuration
+		if (okCharges and charges) or Secret(active, start, duration) then
+			ready.poll[icon], ready.due[icon] = true, nil
+			if watcher then ns.WakeFeatureLoop(watcher) end
+			return
+		end
+		ready.poll[icon] = nil
+		if active == true and type(start) == "number" and type(duration) == "number" and duration > 1.5 then
+			local at = start + duration
+			if ready.due[icon] ~= at then
+				ready.due[icon] = at
+				C_Timer.After(math.max(0, at - GetTime()) + 0.01, function()
+					if ready.due[icon] == at then
+						ready.due[icon] = nil
+						ready.Ready(icon)
+					end
+				end)
+			end
+		elseif ready.due[icon] and GetTime() < ready.due[icon] then
+			-- (Off its cooldown before its end: reset, as the 0.1 s look saw.)
+			ready.due[icon] = nil
+			ready.Ready(icon)
+		end
+	end
+	function ready.Hook()
+		ready.at = GetTime()
+		ready.unhookable = 0
+		if not (ns.db and AnyFlash()) then return end
+		-- (The bars laid out again, icons added or handed another spell: walked again.)
+		for bar in pairs(ns.COOLDOWN_BAR_GROUPS) do
+			local viewer = _G[bar]
+			if not ready.viewer[bar] and type(viewer) == "table" and type(viewer.Layout) == "function" then
+				ready.viewer[bar] = true
+				hooksecurefunc(viewer, "Layout", function() ready.Hook() end)
+			end
+		end
+		EachCooldownIcon(function(icon, id, bar)
+			local group = ns.COOLDOWN_BAR_GROUPS[bar]
+			if not group then return end
+			if ready.icon[icon] then
+				ready.bar[icon] = bar
+				return
+			end
+			if not ns.CooldownSpellFlash(id, group) then return end
+			if type(icon.RefreshData) == "function" then
+				ready.icon[icon], ready.bar[icon] = true, bar
+				hooksecurefunc(icon, "RefreshData", ready.Read)
+				ready.Read(icon) -- (one under way already)
+			else
+				ready.unhookable = ready.unhookable + 1
+			end
+		end)
+	end
+
 	local anyDrawn = true -- (a flash drawn last frame: hidden once it's done)
 	local function Update()
 		local now = GetTime()
 		if now - checkedAt >= 0.1 and ns.db then
 			checkedAt = now
-			if AnyFlash() and GroupHandled("cooldowns") and ns.PageOn("handleCooldowns") and ns.CooldownViewersShown() then
+			-- (Only for icons with no ready call to hook: HookIcons counts them.)
+			if (ready.unhookable > 0 or next(ready.poll)) and AnyFlash() and GroupHandled("cooldowns")
+				and ns.PageOn("handleCooldowns")
+				and ns.CooldownViewersShown() then
 				passNow = now
 				EachCooldownIcon(Look)
 			else
@@ -12577,15 +12674,33 @@ do
 		return untilAt ~= nil and GetTime() < untilAt
 	end
 
-	local watcher = CreateFrame("Frame")
-	-- (Runs only while some icon's set to flash and the game's Cooldown
-	-- Manager shows, or a flash or the page's Test is still going: no loop at
-	-- all otherwise.)
+	watcher = CreateFrame("Frame")
+	-- (Runs only while a flash or the page's Test is going, or, for icons with
+	-- no ready call to hook, while one's set to flash and the Cooldown Manager
+	-- shows: no loop at all otherwise.)
 	ns.FeatureLoop(watcher, ns.Profiled("CooldownFlash", Update), function()
 		if anyDrawn or next(flashUntil) or GetTime() < testUntil then return true end
-		return ns.db and ns.PageOn("handleCooldowns") and AnyFlash() and ns.CooldownViewersShown() or false
+		-- (Icons hooked afresh now and then too: a profile switch or a smart
+		-- group's Flash turning on, no setter of ours to say so. A setting
+		-- changed on the page does at once: ns.WakeCooldownFlash.)
+		if ns.db and GetTime() - ready.at >= 5 then ready.Hook() end
+		return ns.db and (ready.unhookable > 0 or next(ready.poll) ~= nil) and ns.PageOn("handleCooldowns") and AnyFlash()
+			and ns.CooldownViewersShown() or false
 	end)
-	ns.WakeCooldownFlash = function() ns.WakeFeatureLoop(watcher) end
+	-- (The cdmgrid kit test's: how many icons are on the 0.1 s look, unhooked or
+	-- left to it; and an icon's timed end, nil for none.)
+	function ns.CooldownFlashUnhooked()
+		local n = ready.unhookable
+		for _ in pairs(ready.poll) do n = n + 1 end
+		return n
+	end
+	function ns.CooldownFlashDue(icon)
+		return ready.due[icon]
+	end
+	ns.WakeCooldownFlash = function()
+		ready.Hook()
+		ns.WakeFeatureLoop(watcher)
+	end
 end
 
 -- (For /cine debug cooldowns: what an icon shows and where it comes from,
