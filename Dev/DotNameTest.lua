@@ -228,6 +228,11 @@ ns.TestKit.Define({
 	gamepad = false,
 	files = { "Dev/DotNameTest.lua", "UI/NodeSweep.lua" },
 	settings = { "minimapNodesByCursor", "minimapDotNames", "minimapDotPing" },
+	finish = function()
+		-- (The corpse step's sweep, cut off: its hand-back and the paused reveals.)
+		ns.MapPinSweepDone = nil
+		if ns.CursorTestingOff then ns.CursorTestingOff() end
+	end,
 	steps = {
 		{ key = "lines", title = "two names on one tooltip: where the extra width comes from", run = function(r)
 			-- (Runs 3 and 6: the Silver Vein + Iron Deposit dot, both behind an
@@ -773,6 +778,156 @@ ns.TestKit.Define({
 			r:Verdict(sweepUp == 0, ("the cursor sweep never ran with the minimap shown (%d frames)"):format(sweepUp))
 			r:Verdict(look == 0, ("mouselook never flicked on (%d flips)"):format(look))
 			r:Verdict(#hitches == 0, ("no frame over %d ms (%d)"):format(HITCH * 1000, #hitches))
+		end },
+		{ key = "corpse", title = "a ghost: does the sweep hear your corpse's arrow as a dot", run = function(r)
+			-- (The user 2026-12-02: the minimap up on a corpse run, the game's
+			-- "Corpse" tooltip on its arrow. Forever's minimap names are secret,
+			-- so a secret line counts as a dot unless a known spot explains it
+			-- (cursor.Known: Questie, the map pin, group members; no corpse).
+			-- One whole sweep, as mappin's, then the points near your corpse.)
+			-- (Where you died: UnitPosition while dead, before releasing, as
+			-- DeathVision.lua saves it. Run qee14: the map's corpse marker gave
+			-- nothing right after the release.)
+			local function Plain(v) return type(v) == "number" and not (issecretvalue and issecretvalue(v)) end
+			local died
+			local function SaveDeath()
+				if ns.Flag(UnitIsDead("player")) and not ns.Flag(UnitIsGhost("player")) then
+					local n, w, _, instance = UnitPosition("player")
+					if Plain(n) and Plain(w) then died = { n = n, w = w, instance = instance } end
+				end
+			end
+			if not ns.Flag(UnitIsGhost("player")) then
+				r:WaitFor("Die and release your spirit, then stand with your corpse's arrow inside the minimap (not on its rim)",
+					{ check = function() SaveDeath() return ns.Flag(UnitIsGhost("player")) end })
+			end
+			local why = "?"
+			local function Corpse()
+				local n, w, _, instance = UnitPosition("player")
+				if died and Plain(n) and Plain(w) and instance == died.instance then
+					return { north = died.n - n, west = died.w - w, from = "saved at death" }
+				end
+				-- (Else the game's corpse marker, each part logged when it fails.)
+				local mapID = C_Map.GetBestMapForUnit("player")
+				local okBody, body = pcall(C_DeathInfo.GetCorpseMapPosition, mapID)
+				local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+				-- (Not "body and Get...": and keeps only the first of its returns.)
+				local there, here
+				if okBody and body then there = select(2, C_Map.GetWorldPosFromMapPos(mapID, body)) end
+				if pos then here = select(2, C_Map.GetWorldPosFromMapPos(mapID, pos)) end
+				why = ("died %s, map %s, corpse marker %s, you on the map %s, world corpse %s, world you %s"):format(
+					died and ("saved, instance " .. tostring(died.instance) .. " vs now " .. tostring(instance)) or "not seen",
+					tostring(mapID), okBody and tostring(body ~= nil) or ("error " .. tostring(body)), tostring(pos ~= nil),
+					tostring(there ~= nil), tostring(here ~= nil))
+				if not (there and here and Plain(there.x) and Plain(here.x)) then return nil end
+				-- (C_Map's world x is north, y west: MapPinSpot's sums.)
+				return { north = there.x - here.x, west = there.y - here.y, from = "the map's corpse marker" }
+			end
+			local spot
+			r:WaitFor("Hands off: reading where your corpse is", { handsOff = true, seconds = 10,
+				check = function() spot = Corpse() return spot end })
+			if not spot then return r:Fail("your corpse's place can't be read: " .. why) end
+			r:Log("corpse place from " .. spot.from)
+			local away = math.sqrt(spot.north ^ 2 + spot.west ^ 2)
+			local okRadius, radius = pcall(C_Minimap.GetViewRadius)
+			r:Log(("corpse %.1f yd north, %.1f yd west (%.0f yd away); the minimap shows %s yd"):format(spot.north,
+				spot.west, away, okRadius and tostring(radius) or "?"))
+			if okRadius and type(radius) == "number" and away > radius * 0.8 then
+				r:WaitFor("Walk toward your corpse till its arrow is inside the minimap, then stop", { check = function()
+					local now = Corpse()
+					return now and math.sqrt(now.north ^ 2 + now.west ^ 2) <= radius * 0.8
+				end })
+				spot = Corpse() or spot
+			end
+			-- (CineMode on and kept on: run qeb3b, the kit turned it back off
+			-- mid-step and the minimap was never faded.)
+			r.cineAllowed = true
+			if not (ns.IsCineModeOn and ns.IsCineModeOn()) and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				r:Log("CineMode turned ON by the test")
+			end
+			-- What keeps the minimap up as a ghost, as it is (reveals not
+			-- paused): 10 s watched, then each reason the game and our pass give.
+			-- (Run qeb3b: as a ghost no tracking was on, so Nearby Dots didn't sweep.)
+			r:Log(("tracking on (ore/herb/treasure): %s; Nearby Dots: %s"):format(
+				tostring(ns.IsGatheringTrackingOn and ns.IsGatheringTrackingOn()), tostring(ns.CursorSweepNoted())))
+			local started, peak, byDot, reasons = GetTime(), 0, nil, {}
+			r:WaitFor("Hands off: watching the minimap 10 s, mouse over the open world", { handsOff = true, seconds = 12,
+				check = function()
+					local now = GetTime()
+					if now - started > 2 then
+						peak = math.max(peak, Minimap:GetEffectiveAlpha())
+						local ok, up, by, _, kind = pcall(ns.MinimapRevealWhy, now)
+						if ok and up then
+							local key = ("%s (%s)"):format(tostring(by), tostring(kind))
+							reasons[key] = true
+							if tostring(by):find("dot") then byDot = key end
+						end
+					end
+					return now - started >= 10
+				end })
+			local list = {}
+			for key in pairs(reasons) do list[#list + 1] = key end
+			table.sort(list)
+			r:Log(("watched 10 s: peak alpha %.2f; reveals that held it up: %s"):format(peak,
+				#list > 0 and table.concat(list, ", ") or "none"))
+			local entry
+			for _, each in ipairs(ns.managed or {}) do
+				if each.frame == Minimap then entry = each end
+			end
+			if entry and ns.WhyLater then
+				local said
+				ns.WhyLater(entry, function(ok, status, out)
+					local parts = {}
+					for _, reason in ipairs(ok and out or {}) do
+						parts[#parts + 1] = ("[%s] %s"):format(tostring(reason.state), tostring(reason.text))
+					end
+					said = ("why Minimap: %s | %s"):format(ok and tostring(status) or ("error " .. tostring(status)),
+						#parts > 0 and table.concat(parts, "; ") or "no reasons")
+				end)
+				r:WaitFor("Hands off: reading why the minimap is up", { handsOff = true, seconds = 5,
+					check = function() return said end })
+				r:Log(tostring(said or "why Minimap: no answer in 5 s"))
+			end
+			r:Shot("the minimap as a ghost, your corpse on it", { behind = Minimap })
+			r:Verdict(byDot == nil, ("Nearby Dots didn't hold the minimap up as a ghost (by a dot: %s)"):format(tostring(byDot)))
+			local got
+			function ns.MapPinSweepDone(verdict, dots) ns.MapPinSweepDone = nil got = { verdict, dots } end
+			local ok, err = pcall(ns.CursorSweepTest, "mappin")
+			if not ok then
+				ns.MapPinSweepDone = nil
+				return r:Fail("sweep error: " .. tostring(err))
+			end
+			r:WaitFor("Hands off: rest the mouse over the open world, don't move", { handsOff = true, seconds = 60,
+				check = function() return got end })
+			local dots = got and got[2]
+			if not (dots and dots.reach) then
+				r.cineAllowed = nil
+				return r:Skip("the test's own sweep didn't run (so whether it would hear the corpse isn't known): "
+					.. tostring(got and got[1]))
+			end
+			spot = Corpse() or spot
+			local byName, near, nearest = {}, 0, nil
+			for _, point in ipairs(dots) do
+				local yards = math.sqrt((point.north - spot.north) ^ 2 + (point.west - spot.west) ^ 2)
+				if yards <= dots.reach then
+					byName[point.name] = (byName[point.name] or 0) + 1
+					near, nearest = near + 1, math.min(nearest or yards, yards)
+				end
+			end
+			local parts = {}
+			for name, count in pairs(byName) do parts[#parts + 1] = ("%s x%d"):format(name, count) end
+			table.sort(parts)
+			r:Log(("%s; %d points within %.0f yd of the corpse (nearest %s yd): %s"):format(tostring(got[1]), near,
+				dots.reach, nearest and ("%.1f"):format(nearest) or "-", #parts > 0 and table.concat(parts, ", ") or "none"))
+			r:Shot("the minimap with your corpse on it", { behind = Minimap })
+			local asDot = byName[ns.CURSOR_DOT_NAMES.dot] or 0
+			local asKnown = byName[ns.CURSOR_DOT_NAMES.known] or 0
+			r:Verdict(asDot == 0, ("your corpse isn't heard as a dot that brings the minimap up (%d points heard it as %q)"):format(
+				asDot, ns.CURSOR_DOT_NAMES.dot))
+			-- (The fix, 2026-12-02: ns.CorpseSpot among the known spots.)
+			r:Verdict(asKnown > 0, ("your corpse is heard as a known spot, left out (%d points; the corpse spot now %s)"):format(
+				asKnown, ns.CorpseSpot() and "read" or "NOT read"))
+			r.cineAllowed = nil
 		end },
 		{ key = "pingkinds", title = "Ping the dot it finds: which kinds of dot get the ping", run = function(r)
 			-- (2026-12-01: the box became ticks per kind. Made-up finds, no

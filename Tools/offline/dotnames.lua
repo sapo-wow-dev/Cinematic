@@ -174,6 +174,31 @@ pcall(cursor.Held, 3)
 Check("held, no name read (names off): not judged, kept", cursor.spot ~= nil)
 cursor.spot = nil
 
+-- Your corpse a known spot while dead or a ghost (ns.CorpseSpot, in
+-- cursor.Known): the sweep heard its arrow as a dot, run qbb1e 2026-12-02.
+local dead = true
+local realDead, realDeath, realMap = UnitIsDeadOrGhost, C_DeathInfo, C_Map
+UnitIsDeadOrGhost = function() return dead end
+C_DeathInfo = { GetCorpseMapPosition = function() return { x = 0.2, y = 0.3 } end }
+C_Map = {
+	GetBestMapForUnit = function() return 56 end,
+	GetPlayerMapPosition = function() return { x = 0.1, y = 0.1 } end,
+	-- (World x north, y west: the map position times 1000, continent 0.)
+	GetWorldPosFromMapPos = function(_, p) return 0, { x = p.x * 1000, y = p.y * 1000 } end,
+}
+local corpse = ns.CorpseSpot()
+Check("dead: the corpse is a known spot, from you", corpse and corpse.kind == "corpse"
+	and math.abs(corpse.north - 100) < 0.01 and math.abs(corpse.west - 200) < 0.01,
+	corpse and ("%s %.1f %.1f"):format(corpse.kind, corpse.north, corpse.west))
+dead = false
+Check("alive: no corpse spot", ns.CorpseSpot() == nil)
+dead = true
+C_DeathInfo = { GetCorpseMapPosition = function() return nil end }
+Check("dead, no corpse marker on this map: none", ns.CorpseSpot() == nil)
+C_DeathInfo = { GetCorpseMapPosition = function() error("no") end }
+Check("the marker errors: none, no error", ns.CorpseSpot() == nil)
+UnitIsDeadOrGhost, C_DeathInfo, C_Map = realDead, realDeath, realMap
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop

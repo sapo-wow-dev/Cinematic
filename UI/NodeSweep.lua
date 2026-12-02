@@ -687,6 +687,27 @@ function ns.MapPinSpot()
 	if not (Number(tx) and Number(ty) and Number(hx) and Number(hy)) then return nil end
 	return { north = tx - hx, west = ty - hy, kind = "map pin" }
 end
+-- Your corpse while you're dead or a ghost: the game's corpse marker, from
+-- you, like MapPinSpot. Its minimap arrow is a secret line like a node's: the
+-- sweep heard it as a dot (dotname step corpse, run qbb1e 2026-12-02), so it's
+-- a known spot, never a find.
+function ns.CorpseSpot()
+	if not ns.Flag(UnitIsDeadOrGhost("player")) then return nil end
+	if not (C_DeathInfo and C_DeathInfo.GetCorpseMapPosition and C_Map and C_Map.GetBestMapForUnit
+		and C_Map.GetPlayerMapPosition and C_Map.GetWorldPosFromMapPos) then return nil end
+	local mapID = C_Map.GetBestMapForUnit("player")
+	if type(mapID) ~= "number" or Secret(mapID) then return nil end
+	local okBody, body = pcall(C_DeathInfo.GetCorpseMapPosition, mapID)
+	local pos = C_Map.GetPlayerMapPosition(mapID, "player")
+	if not (okBody and body and pos) then return nil end
+	local okThere, continent, there = pcall(C_Map.GetWorldPosFromMapPos, mapID, body)
+	local okHere, hereContinent, here = pcall(C_Map.GetWorldPosFromMapPos, mapID, pos)
+	if not (okThere and okHere and there and here and continent == hereContinent) then return nil end
+	local tx, ty, hx, hy = there.x, there.y, here.x, here.y
+	local function Number(value) return type(value) == "number" and not Secret(value) end
+	if not (Number(tx) and Number(ty) and Number(hx) and Number(hy)) then return nil end
+	return { north = tx - hx, west = ty - hy, kind = "corpse" }
+end
 -- (A quest's area off the minimap has an arrow on its rim pointing to it,
 -- named like the quest, there the whole time (Track Quest POIs): a quest name
 -- heard only near the rim is that arrow, and counts as nothing. The area
@@ -1982,6 +2003,8 @@ function cursor.Known(half)
 		local pin = ns.MapPinSpot()
 		if pin then spots[#spots + 1] = pin end
 	end
+	local okCorpse, corpse = pcall(ns.CorpseSpot)
+	if okCorpse and corpse then spots[#spots + 1] = corpse end
 	local group = IsInRaid() and "raid" or "party"
 	for i = 1, IsInRaid() and 40 or 4 do
 		local unit = group .. i
