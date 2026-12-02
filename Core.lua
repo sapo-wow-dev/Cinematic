@@ -4286,13 +4286,29 @@ function ns.Pace()
 	local x, y = ns.CursorPosition()
 	local mouseMoved = x ~= pace.x or y ~= pace.y
 	pace.x, pace.y = x, y
-	pace.quiet = not (fight or now < idleTick.busyUntil or not ns.framesSettled or ns.framesFadeOnly
+	-- (The game's answers that change slower than a frame and have events
+	-- of their own (a flight, death, chat typing, a tooltip, Chat Cam's
+	-- immersive): asked again every CINE seconds while it's been quiet,
+	-- every frame otherwise. Fights, moving, the mouse, fades and wakes stay
+	-- every frame. Asked every frame standing still, they were most of the
+	-- pace's 0.03 ms a frame, run q335a 2026-12-02.)
+	-- (Only once the quick ones say nothing's going on: in a fight they're
+	-- never asked, as before.)
+	local busy = fight or now < idleTick.busyUntil or not ns.framesSettled or ns.framesFadeOnly
 		or (cine and ns.framesWake) or ns.previewRows or ns.layoutFadeUntil
 		or ns.fadeDemo or ns.effectsDemo or ns.plateDemo
-		or ns.playerMoving or ns.stopWhileGliding or ns.OnTaxi() or Flag(UnitIsDeadOrGhost("player"))
-		or IsModifierKeyDown() or (ns.IsChatActive and ns.IsChatActive()) or idleTick.TooltipHolds()
-		or (ns.ChatCamImmersive and ns.ChatCamImmersive())
-		or (mouseMoved and (cine or unitParts)))
+		or ns.playerMoving or ns.stopWhileGliding
+		or (mouseMoved and (cine or unitParts))
+	if not busy then
+		if not (pace.quiet and pace.slowAt and now - pace.slowAt < idleTick.CINE) then
+			pace.slowAt = now
+			pace.slowBusy = ns.OnTaxi() or Flag(UnitIsDeadOrGhost("player")) or IsModifierKeyDown()
+				or (ns.IsChatActive and ns.IsChatActive()) or idleTick.TooltipHolds()
+				or (ns.ChatCamImmersive and ns.ChatCamImmersive()) or false
+		end
+		busy = pace.slowBusy
+	end
+	pace.quiet = not busy
 	if not pace.quiet then
 		pace.wait = 0
 		-- (/cine debug cpu: what kept it busy, a frame's count each.)

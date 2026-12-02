@@ -662,7 +662,10 @@ Core.HOOKED_FUNCTIONS = { "TakeTaxiNode", "SetItemRef", "JumpOrAscendStart", "Up
 -- system: Cinematic's chat history and line copies run on them, 18 and 59 a
 -- second in the game's fight minute, next to none on the bench, qc9ec. The
 -- converter hides the text.)
-Core.HOOKED_METHODS = { "SetAlpha", "AddMessage" }
+-- (The game moving a mapped frame too, SetPoint and its kin: Cinematic's hooks
+-- on them (the Shoulder Cam follower's, 2026-12-02) never ran on the bench,
+-- which couldn't say how often the game moves what it follows.)
+Core.HOOKED_METHODS = { "SetAlpha", "AddMessage", "SetPoint", "ClearAllPoints", "SetAllPoints" }
 -- (SetStatusBarTexture too: half of Cinematic's "Unit frame game set" runs
 -- from the game's texture sets, missing on the bench, qb238.)
 Core.HOOKED_BAR_METHODS = { "SetValue", "SetMinMaxValues", "SetStatusBarColor", "SetStatusBarTexture" }

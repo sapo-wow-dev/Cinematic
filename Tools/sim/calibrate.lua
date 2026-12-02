@@ -166,7 +166,9 @@ for _, name in ipairs(names) do
 		-- (The bench's own entries for code with no profiler name, an OnUpdate,
 		-- handler or timer not inside a section: the game's profiler can't
 		-- count those, so they can't be weighed here.)
+		-- (And a hook of ours on a game call, the bench's "hook <method> <file>:<line>".)
 		local entry = jobName:find("^frame: ") or jobName:find("^event %u") or jobName:find("^timer ")
+			or jobName:find("^hook ")
 		if g < LOW and b < LOW then
 			verdict, low = "low", low + 1
 		elseif entry and not game[jobName] then

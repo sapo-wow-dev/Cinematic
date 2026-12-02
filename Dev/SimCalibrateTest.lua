@@ -25,6 +25,7 @@ local Core = ns.SimCore
 -- plays a fight that long before, so Cinematic's calm timer is where the
 -- game's was. The city minute after the questing one had it running.)
 local lastFightEnd
+local loadedAt = GetTime() -- (the login or /reload: this file loads with it)
 local fightWatch = CreateFrame("Frame")
 fightWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
 fightWatch:SetScript("OnEvent", function() lastFightEnd = GetTime() end)
@@ -99,6 +100,10 @@ local function Calibrate(r, key, ask)
 		subzone = tostring(GetSubZoneText() or ""), profile = tostring(ns.ActiveProfile and ns.ActiveProfile() or "?"),
 		addons = Addons(), calibration = "game", left_out = "CVAR_UPDATE, CONSOLE_MESSAGE",
 		sinceFight = lastFightEnd and ("%.1f"):format(GetTime() - lastFightEnd) or nil,
+		-- (Seconds since the login or /reload, for the bench to play the same
+		-- moment: the work a login starts later (the profiles' warm-up, 15 s
+		-- in) fell inside every replay, 2026-12-02.)
+		sinceLogin = ("%.1f"):format(GetTime() - loadedAt),
 		chatWindows = Core.ChatWindows() }
 	-- (The saved table is the stream's target: its frameMap lands there too.)
 	local target = { header = header, lines = {}, frames = {} }

@@ -91,6 +91,8 @@ local function Fake(name)
 	return f
 end
 
+local clock = 1000
+rawset(_G, "GetTime", function() return clock end)
 local function Cell(c)
 	local db = ns.db
 	db.shoulderCam, db.shoulderCamFrames = true, true
@@ -106,7 +108,10 @@ local function Cell(c)
 	off:SetPoint("TOP", main, "BOTTOM", 0, -4)
 	row:SetPoint("CENTER", UIParent, "CENTER", 0, -350)
 	local self = { Hide = function() end }
+	-- (The clock runs a frame a tick, as in game: the follower rests between
+	-- looks while steady, 2026-12-02, and would wait for ever on a still clock.)
 	local function Tick(i)
+		clock = clock + 1 / 60
 		-- (The game puts the row back on its own place every frame: moving.)
 		if c.game == "moving" then
 			row:ClearAllPoints()
@@ -171,3 +176,49 @@ Matrix.Run({
 		{ "game=moving camera=over height=20 then=all off", "PlayerCastingBar CENTER UI 0 -200, PersonalResourceDisplay CENTER UI -410 -250, SwingTimerMainHand CENTER UI 0 -300, SwingTimerOffHand TOP SwingTimerMainHandFrame 0 -4, EssentialRow CENTER UI 0 -350; garbage none" },
 	},
 })
+
+-- Resting while steady (2026-12-02): standing still with nothing easing, the
+-- follower looks in full only every quarter second (it read every frame's
+-- anchors every frame: 0.167 ms a frame, run q335a); the game moving a followed
+-- frame (its SetPoint, hooked) wakes it every frame it does; the camera's
+-- offset changing moves the frames from the next frame on. Full looks counted
+-- by ns.ShoulderModelScale, which a look over your shoulder asks once.
+do
+	local looks = 0
+	local scale = ns.ShoulderModelScale
+	ns.ShoulderModelScale = function(...) looks = looks + 1 return scale(...) end
+	local db = ns.db
+	db.shoulderCam, db.shoulderCamFrames, db.shoulderCamFramesHeight, db.shoulderCamFollowSwing = true, true, 0, true
+	cvars.test_cameraOverShoulder = "1.5"
+	local cast, row = Fake("PlayerCastingBarFrame"), Fake("EssentialCooldownViewer")
+	cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
+	row:SetPoint("CENTER", UIParent, "CENTER", 0, -350)
+	local self = { Hide = function() end }
+	local function Run(ticks, moving)
+		looks = 0
+		for i = 1, ticks do
+			clock = clock + 1 / 60
+			if moving then
+				row:ClearAllPoints()
+				row:SetPoint("CENTER", UIParent, "CENTER", i % 2 == 0 and 0 or 2, -350)
+			end
+			follow(self, 1 / 60)
+		end
+		return looks
+	end
+	Run(200) -- (settled over your shoulder)
+	local still = Run(600)
+	print(("%s shoulder-follow rest: standing still, %d full looks in 600 frames (a quarter second apart: about 40)")
+		:format(still <= 60 and "PASS" or "FAIL", still))
+	local moving = Run(600, true)
+	print(("%s shoulder-follow rest: the game moving a followed frame every frame, %d full looks in 600 frames (every frame)")
+		:format(moving >= 590 and "PASS" or "FAIL", moving))
+	Run(200)
+	local before = cast.pts[1][4]
+	cvars.test_cameraOverShoulder = "0"
+	Run(2)
+	local after = cast.pts[1][4]
+	print(("%s shoulder-follow rest: the camera back behind you, the cast bar starts back at once (%.1f to %.1f in 2 frames)")
+		:format(after > before + 1 and "PASS" or "FAIL", before, after))
+	ns.ShoulderModelScale = scale
+end

@@ -18,12 +18,15 @@
 --                 Shoulder Cam and Frames follow you on; its garbage per call)
 --  10 ringlook    the Cooldown Manager's drain ring look, x 60 (with a ring set
 --                 on a tracked buff)
+--  11 idleloops   the loops moved off the frame loop: asleep standing still
+--  12 idle        standing still 20 s in CineMode and 20 s out: our share of
+--                 the frame as the game's AddOns list counts it, and its parts
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
 -- run); Tools/perf/analyze.py compares each with the last on this client.
 -- Into CinematicDB.perfTestLog. Offline: Tools/offline/perftest.lua.
-local _, ns = ...
+local addonName, ns = ...
 
 local CALLS = 60
 local HISTORY_KEEP = 300
@@ -356,6 +359,84 @@ ns.TestKit.Define({
 				r:Log(("campfire tooltip up a second: campfire watch %.1f runs a second (it rests again once the "
 					.. "cursor moves off where the tooltip showed)"):format(rate))
 				r:Verdict(rate > 0, ("a campfire's tooltip wakes the campfire watch (%.1f runs a second)"):format(rate))
+			end },
+		-- Standing still, doing nothing: what the game's AddOns list shows for
+		-- us (its share: ours over the frame less the other addons, AddonList.lua
+		-- GetAddonMetricPercent) and what it's made of, in CineMode and out. A
+		-- plain recording, not a deep one (a deep one wraps every function and
+		-- reads several times high). (The user, 2026-12-02: "standing in the
+		-- open doing nothing and seeing a base 6% cpu"; other addons near 0.)
+		{ key = "idle", title = "standing still: our share of the frame and its parts, in CineMode and out",
+			seconds = 50,
+			run = function(r)
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				local function Share(game)
+					local rest = game and (game.app - game.overall + game.addon) or 0
+					return rest > 0 and game.addon * 100 / rest or nil
+				end
+				local function Measure(label, seconds)
+					local before = ns.lastProfile
+					ns.StartProfile(seconds + 5, true, false)
+					r:Sleep(seconds)
+					local summary = StopQuiet(before) or {}
+					local game = summary.game
+					local share = Share(game)
+					r:Log(("%s, standing still %.0f s at %.0f fps: the game's profiler, us %.3f ms a frame (%s of the "
+						.. "frame as the AddOns list counts it), all addons %.3f, the whole frame %.2f ms; measured "
+						.. "by us %.3f ms a frame, %.1f KB a second"):format(label, seconds, summary.fps or 0,
+						game and game.addon or -1, share and ("%.1f%%"):format(share) or "?", game and game.overall or -1,
+						game and game.app or -1, summary.total or 0, summary.kb or 0))
+					-- (Every row and its parts, the biggest first: what runs while nothing happens.)
+					local rows = {}
+					for _, row in ipairs(summary.sections or {}) do
+						rows[#rows + 1] = { name = row.name, ms = row.ms or 0, calls = row.calls or 0, kb = row.kb or 0 }
+						for _, child in ipairs(row.children or {}) do
+							rows[#rows + 1] = { name = "  > " .. child.name, ms = child.ms or 0, calls = child.calls or 0,
+								kb = child.kb or 0, parent = row.name }
+						end
+					end
+					table.sort(rows, function(a, b) return a.ms > b.ms end)
+					for i = 1, math.min(25, #rows) do
+						local row = rows[i]
+						r:Log(("  %s: %.4f ms a frame, %.2f calls a frame, %.1f KB a second%s"):format(row.name, row.ms,
+							row.calls, row.kb, row.parent and (" (under " .. row.parent .. ")") or ""))
+					end
+					return game, share
+				end
+				if InCombatLockdown() then return r:Skip("in a fight: standing still is measured out of one") end
+				local inGame, inShare = Measure(ns.lastCinematic and "in CineMode" or "out of CineMode (it was off)", 20)
+				-- (Our real garbage, the profiler off (its own rows' strings and
+				-- wrappers count in its KB a second): our memory's growth with the
+				-- collection paused for 10 s, the game's count for this addon.)
+				local update, get = _G.UpdateAddOnMemoryUsage, _G.GetAddOnMemoryUsage
+				if update and get then
+					collectgarbage("collect")
+					collectgarbage("stop")
+					update()
+					local kb0 = get(addonName)
+					r:Sleep(10)
+					update()
+					local kb1 = get(addonName)
+					collectgarbage("restart")
+					r:Log(("standing still, the profiler off: our garbage %.1f KB a second (%s, 10 s, collection paused)")
+						:format((kb1 - kb0) / 10, addonName))
+				end
+				local wasOn = ns.lastCinematic
+				if wasOn and Cinematic_ToggleCineMode then
+					Cinematic_ToggleCineMode()
+					Within(r, 4, function() return not ns.lastCinematic end)
+					r:Sleep(2) -- (its fade done)
+					Measure("out of CineMode", 20)
+					Cinematic_ToggleCineMode()
+					Within(r, 4, function() return ns.lastCinematic end)
+				end
+				-- (The AddOns list's Average: the whole session since the login or /reload.)
+				local session = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+					and C_AddOnProfiler.GetAddOnMetric(ns.ADDON_NAME or "CinematicDev", Enum.AddOnProfilerMetric.SessionAverageTime)
+				r:Log(("the AddOns list's Average (this session since login or /reload): %s ms a frame"):format(tostring(session)))
+				if not (inGame and inShare) then return r:Skip("the game's profiler gave no figures (not on this client)") end
+				r:Verdict(true, ("standing still: %.1f%% of the frame, %.3f ms a frame (the game's profiler)"):format(inShare,
+					inGame.addon))
 			end },
 	},
 })

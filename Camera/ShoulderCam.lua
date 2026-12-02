@@ -3517,6 +3517,37 @@ local followShift = 0      -- the slide now (UIParent units, + right), easing to
 -- (align: the PRD lined up with the cast bar, 0-1, eased: on while Frames
 -- follow you is, paused too: user, 2026-11-15, "it's switching back" on a mount.)
 local followLift = { share = 0, align = 0 }
+-- Resting while steady: with every frame at its place, nothing easing and the
+-- camera's offset, zoom and your target as the last full look saw them, the
+-- follower looks again only REST_LOOK apart (settings, your model's size). A
+-- followed frame moved by anyone (its SetPoint, ClearAllPoints or
+-- SetAllPoints, hooked: ours aside, placing) wakes it on the next frame. It
+-- read every frame's anchors every frame for nothing standing still: 0.167
+-- ms a frame, a quarter of our time, run q335a 2026-12-02.
+local followRest = { steady = false, moved = false, nextLook = 0, placing = false,
+	hooked = setmetatable({}, { __mode = "k" }), REST_LOOK = 0.25 }
+function followRest.MarkMoved()
+	if not followRest.placing then followRest.moved = true end
+end
+function followRest.Hook(frame)
+	if followRest.hooked[frame] then return end
+	followRest.hooked[frame] = true
+	for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetAllPoints" }) do
+		if type(frame[method]) == "function" then pcall(hooksecurefunc, frame, method, followRest.MarkMoved) end
+	end
+end
+-- (What a full look goes by that can change from one frame to the next.)
+function followRest.Inputs()
+	return GetCameraZoom and GetCameraZoom() or 0, GetCVar("test_cameraOverShoulder"),
+		UnitIsUnit and ns.Flag(UnitIsUnit("target", "player")) or false
+end
+function followRest.Note()
+	followRest.zoom, followRest.offset, followRest.self = followRest.Inputs()
+end
+function followRest.Same()
+	local zoom, offset, self = followRest.Inputs()
+	return zoom == followRest.zoom and offset == followRest.offset and self == followRest.self
+end
 
 local function EditModeOpen()
 	local editMode = _G.EditModeManagerFrame
@@ -3620,10 +3651,12 @@ local function Place(frame, entry, shift, lift)
 	if ns.Flag(frame:IsProtected()) and InCombatLockdown() then return false end
 	lift = lift or 0
 	local scale = UIParent:GetEffectiveScale() / math.max(0.01, frame:GetEffectiveScale())
+	followRest.placing = true -- (ours: not a move that wakes the follower)
 	frame:ClearAllPoints()
 	for _, p in ipairs(entry.points) do
 		frame:SetPoint(p[1], p[2] or UIParent, p[3], p[4] + shift * scale, p[5] + lift * scale)
 	end
+	followRest.placing = false
 	-- (Read back: what the game reports for them, to see when it moves them.
 	-- Into the last read back, not the game's points it may still share.)
 	local reuse = entry.ours ~= entry.points and entry.ours or entry.spare
@@ -3728,9 +3761,19 @@ ns.shoulderFollower = follower -- (its loop timed by /cine debug perf: Dev/PerfT
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
 ns.SetOnUpdate(follower, ns.Profiled("Shoulder Cam follower", function(self, elapsed)
 	if EditModeOpen() then
+		followRest.steady = false
 		PutBack()
 		return
 	end
+	-- (Resting: see followRest. Not while a form swap, the offset's push,
+	-- a turn to a clicked target or a shoulder swap is under way.)
+	if followRest.steady and not followRest.moved and GetTime() < followRest.nextLook and not swapBy
+		and GetTime() >= pushOver and not aim.clickX and not (sideNow and math.abs(sideNow) < 1 and blend > 0)
+		and followRest.Same() then
+		return
+	end
+	followRest.moved = false
+	local placed = false
 	local target = TargetShift()
 	followShift = followShift + (target - followShift) * math.min(1, elapsed * FOLLOW_EASE)
 	if math.abs(target - followShift) < 0.25 then followShift = target end
@@ -3782,6 +3825,7 @@ ns.SetOnUpdate(follower, ns.Profiled("Shoulder Cam follower", function(self, ela
 				elseif now then
 					entry = { points = now, ours = now, shift = 0, lift = 0, homeX = CenterX(frame) }
 					followed[frame] = entry
+					followRest.Hook(frame)
 				end
 			end
 			-- (Riding along with another, or on a plate: only its own height;
@@ -3797,13 +3841,23 @@ ns.SetOnUpdate(follower, ns.Profiled("Shoulder Cam follower", function(self, ela
 			-- every frame, a swing timer riding on another, 2026-11-30. PutBack
 			-- lets it go once it's no longer picked, or all stop.)
 			if entry and not mover and math.abs(lift) < 0.5 then
-				if not Home(entry) then Place(frame, entry, 0, 0) end
+				if not Home(entry) then Place(frame, entry, 0, 0) placed = true end
 				entry = nil
 			end
 			if entry and (math.abs(entry.shift - shift) >= 0.5 or math.abs((entry.lift or 0) - lift) >= 0.5) then
 				Place(frame, entry, shift, lift)
+				placed = true
 			end
 		end
+	end
+	-- (Steady: every frame at its place, nothing easing, the target where it
+	-- was last look. Rest till REST_LOOK, or till something changes.)
+	followRest.steady = not placed and target == followShift and followLift.share == over
+		and followLift.align == alignTo and followRest.target ~= nil and math.abs(target - followRest.target) < 0.01
+	followRest.target = target
+	if followRest.steady then
+		followRest.Note()
+		followRest.nextLook = GetTime() + followRest.REST_LOOK
 	end
 	-- (Back home and nothing more wanted: stop; not while one is still out.)
 	if target == 0 and followShift == 0 and followLift.share == 0 and followLift.align == 0 then

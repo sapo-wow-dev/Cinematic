@@ -872,6 +872,13 @@ local function KeepColor(bar, unit, redress)
 	local want = saved.want
 	if not want then
 		if not redress or (r > 0.95 and g > 0.95 and b > 0.95) or not ns.StyleOn("ufStyle") then return end
+		-- (The color looked at last time, since the last refresh: the same
+		-- answer, so nothing made. A table and a string each power tick,
+		-- about 3 a frame: 21 KB a second standing still, run q335a 2026-12-02.)
+		if saved.seenR == r and saved.seenG == g and saved.seenB == b and saved.seenAt == ns.unitStyleRefreshes then
+			return
+		end
+		saved.seenR, saved.seenG, saved.seenB, saved.seenAt = r, g, b, ns.unitStyleRefreshes
 		local c = { r, g, b }
 		if PowerOwnColor(unit, c) then return end
 		-- (Once per color: a frame this page leaves alone isn't dressed every tick.)
@@ -2894,6 +2901,8 @@ function ns.RefreshUnitStyle(again)
 	if not ns.db then return end
 	-- (Off with nothing of ours left on the frames: nothing to do. Audit 2026-11-25.)
 	local active = ns.StyleOn("ufStyle")
+	-- (Counted: the portrait hook's kept answers worked out again after one.)
+	ns.unitStyleRefreshes = (ns.unitStyleRefreshes or 0) + 1
 	if not (active or later.styled) then return end
 	if not again and not settling then
 		settling = true
@@ -2941,12 +2950,30 @@ watcher:SetScript("OnEvent", function(_, event, name)
 end)
 if hooksecurefunc and type(_G.UnitFramePortrait_Update) == "function" then
 	-- (Timed: the game's every portrait update. 2026-11-28 audit.)
+	-- (Nothing to do unless its look wants class icons or it has one of ours
+	-- to take off: the game calls this about once a frame, and working the
+	-- look out each time was 0.021 ms a frame standing still, run q335a
+	-- 2026-12-02. Whether each frame's look wants them: kept, worked out
+	-- again on a refresh (settings, a profile) and every second.)
+	local classWanted, classWantedAt = {}, -1
 	hooksecurefunc("UnitFramePortrait_Update", ns.Profiled("Unit portrait dress", function(frame)
 		local info = frame and frameInfo[frame]
-		if info then
-			local _, _, _, portrait = Parts(frame)
-			DressPortrait(portrait, ns.StyleOn("ufStyle") and View(info[1]) or nil, frame.unit)
+		if not info then return end
+		local now = GetTime()
+		if now - classWantedAt > 1 or classWanted.refresh ~= ns.unitStyleRefreshes then
+			wipe(classWanted)
+			classWantedAt, classWanted.refresh = now, ns.unitStyleRefreshes
 		end
+		local id = info[1]
+		local want = classWanted[id]
+		if want == nil then
+			want = ns.StyleOn("ufStyle") and View(id).ufPortrait == "class" or false
+			classWanted[id] = want
+		end
+		local _, _, _, portrait = Parts(frame)
+		local saved = portrait and own[portrait]
+		if not want and not (saved and saved.iconed) then return end
+		DressPortrait(portrait, ns.StyleOn("ufStyle") and View(id) or nil, frame.unit)
 	end))
 end
 

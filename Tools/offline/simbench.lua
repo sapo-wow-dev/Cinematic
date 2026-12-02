@@ -305,6 +305,44 @@ do
 		order[1] == "event" and order[2] == "line", table.concat(order, ","))
 end
 
+-- The engine map's new columns (2026-12-02): a frame's own reads per job, the
+-- garbage Cinematic made per job (the bench's own bookkeeping and stand-in
+-- answers left out), and a hook set off by the game's own call as a job of its
+-- own ("hook <method> <file>:<line>", via "game call <method>").
+print("== frame reads, garbage, hooks per job")
+do
+	local bench = Bench.New({ client = "forever", fps = 10,
+		frameMap = { TestFrame = { kind = "Frame", name = "TestFrame", shown = "true", rect = "0,0,100,20" } } })
+	local game = rawget(_G, "TestFrame")
+	local hooked = 0
+	hooksecurefunc(game, "SetPoint", function() hooked = hooked + 1 end)
+	local loop = CreateFrame("Frame")
+	loop:SetScript("OnUpdate", function()
+		for _ = 1, 5 do game:GetPoint(1) end -- (frame reads)
+		for _ = 1, 20 do game:SetAlpha(0.5) end -- (counted calls: the bench's own texts, not ours)
+		local t = {}
+		for i = 1, 1000 do t[i] = i end -- (ours: about 16 KB a run)
+		bench.testKept = t
+	end)
+	local stream = {}
+	for k = 1, 5 do stream[k] = { k * 0.1, "h", "F:TestFrame:SetPoint", "s:CENTER" } end
+	bench:Play({ header = { length = 1 }, stream = stream }, { plain = true })
+	local job, hookJob
+	for name, j in pairs(bench.jobs) do
+		if name:find("^frame: ") and j.frameReads > 0 then job = j end
+		if name:find("^hook SetPoint simbench%.lua:") then hookJob = j end
+	end
+	local runs = job and job.runs or 0
+	Check("a job's frame reads counted (5 a run)", job and job.frameReads == 5 * runs,
+		job and ("%d reads in %d runs"):format(job.frameReads, runs))
+	local perRun = job and runs > 0 and job.kb / runs or 0
+	Check("a job's garbage counted, the bench's own left out (a 1000-number table a run: 8 to 40 KB)",
+		perRun >= 8 and perRun <= 40, ("%.1f KB a run"):format(perRun))
+	Check("a hook set off by the game's own call: a job of its own, via the game call",
+		hookJob and hookJob.runs == 5 and (hookJob.via["game call SetPoint"] or 0) == 5 and hooked == 5,
+		hookJob and ("%d runs, via %s; hooked %d"):format(hookJob.runs, next(hookJob.via) or "?", hooked) or "no hook job")
+end
+
 -- A fight that ended before the recording (header.sinceFight): played before
 -- the counting starts, that long before it.
 print("== a fight before the recording")
@@ -514,9 +552,15 @@ end
 
 -- The same input, the same report.
 print("== determinism")
-local a = Play("forever", "Cinema", Synthetic.city({ length = 6 })):Report()
-local b = Play("forever", "Cinema", Synthetic.city({ length = 6 })):Report()
-Check("the same scenario twice: the same report", a == b)
+-- (Garbage left out: the second bench in one Lua finds the first's strings
+-- made and makes less; Tools/sim/compare.py plays each in a process of its own.)
+local benchA = Play("forever", "Cinema", Synthetic.city({ length = 6 }))
+benchA.hideGarbage = true
+local a = benchA:Report()
+local benchB = Play("forever", "Cinema", Synthetic.city({ length = 6 }))
+benchB.hideGarbage = true
+local b = benchB:Report()
+Check("the same scenario twice: the same report (garbage left out)", a == b)
 
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end

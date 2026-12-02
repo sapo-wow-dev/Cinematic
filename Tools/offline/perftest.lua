@@ -84,10 +84,13 @@ local function RunClient(client)
 	CinematicDB.perfResults, CinematicDB.perfHistory = nil, nil
 
 	ns.HandleSlash("debug perf")
-	Advance(90)
+	Advance(160) -- (the idle step stands still 20 s in CineMode and 20 s out)
 	local log = CinematicDB.perfTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)
+	-- (Standing still: our share as the game's AddOns list counts it, logged.)
+	Check("idle step: the share logged in CineMode", Has(log, "in CineMode, standing still 20 s") ~= nil,
+		Has(log, "standing still") or Has(log, "idle"))
 	Check("no FAIL verdict", not Has(log, "verdict FAIL"), Has(log, "verdict FAIL"))
 	local results = CinematicDB.perfResults or {}
 	for _, step in ipairs({ "frames", "listfull", "listkept", "plates", "friendrows", "questwalk", "questlive" }) do

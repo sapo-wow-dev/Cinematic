@@ -122,4 +122,22 @@ tooltipShown = false
 Check(Step().quiet, "the tooltip gone, Tooltips page on: quiet")
 ns.db.handleTooltips = false
 
+-- The slower answers (a flight, death, chat typing, a tooltip, Chat Cam)
+-- asked again only every CINE seconds while quiet, not every frame
+-- (2026-12-02: most of the pace's 0.03 ms a frame standing still); a flight
+-- starting still ends the quiet within CINE.
+Step(settle + 0.1)
+local asked = 0
+ns.OnTaxi = function() asked = asked + 1 return false end
+for _ = 1, 60 do Step(1 / 60) end -- (a second of frames, quiet)
+Check(asked <= 12, ("quiet: the slow answers asked %d times in 60 frames (every %.1f s: about 10)"):format(asked,
+	idle.CINE))
+ns.OnTaxi = function() return true end
+local busyAfter
+for i = 1, 12 do
+	if not Step(1 / 60).quiet then busyAfter = i break end
+end
+Check(busyAfter ~= nil, ("a flight starting: full pace within %s frames (CINE %.1f s)"):format(tostring(busyAfter), idle.CINE))
+ns.OnTaxi = function() return false end
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))
