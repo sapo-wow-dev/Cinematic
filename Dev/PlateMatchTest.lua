@@ -1381,7 +1381,7 @@ ns.TestKit.Define({
 		-- one. Nothing to do: hands off.
 		{ key = "quickpage", title = "Nameplate Style's Quick tab: every switch clicked and measured", handsOff = true,
 			-- (The icon check read IsVisible in that run; its alpha since, the shot showed it gone.)
-			proven = "platematch q6a55 (2026-12-01): 123 of 123, every switch on, measured, off, labels whole; each list value placed",
+			proven = "platematch q338e (2026-12-01): 194 of 196 (the cast bar top check since set to 2), every switch and list measured, off, every list box whole",
 			run = function(r)
 			if not (ns.OpenOptions and ns.CreatePlateQuickPage) then return r:Skip(NoStyle()) end
 			if InCombatLockdown() then
@@ -1599,50 +1599,6 @@ ns.TestKit.Define({
 				local box = copy.PlayerLevelDiffFrame
 				Placed(box and (not box:IsVisible() or SeenAlpha(box) < 0.01), "the preview's level box hidden")
 			end
-			-- 3. Spell name inside the cast bar: moved up (run qae0d: hung on the cast bar is a loop).
-			if On("spellIn", "Spell in bar") and cast and cast.Text then
-				local tl, _, tb, tt = Box(cast.Text)
-				local cl, cr, cb, ct = Box(cast)
-				r:Log(("  spell name %s, cast bar %s, its y %s"):format(BoxText(cast.Text), BoxText(cast),
-					S(db.plateLayoutData.all.parts.castText and db.plateLayoutData.all.parts.castText.y)))
-				Placed(tb and cb and math.abs(Mid(tb, tt) - Mid(cb, ct)) < 1.5 and tl >= cl - 0.5 and tl < cr,
-					"the spell name inside the cast bar, on its middle")
-				Probe("castText", "cast", cast.Text)
-			end
-			-- 3b. Icon in bar (the user 2026-12-01): the icon as tall as the cast bar, the bar moved down onto
-			-- the icon's row, so the icon is in its left end and the spell name, hung on the icon, in it too.
-			-- Spell in bar off for it (both move the name), on again after.
-			if rowOf.iconIn and cast and cast.Icon then
-				if ns.PlateQuickState("spellIn") == "on" then Click("spellIn") end
-				if On("iconIn", "Icon in bar") then
-					local il, ir, ib, it = Box(cast.Icon)
-					local cl, cr, cb, ct = Box(cast)
-					local _, _, tb, tt = Box(cast.Text)
-					local lay = db.plateLayoutData.all.parts
-					r:Log(("  icon %s, cast bar %s, spell name %s; icon scale %s, cast bar y %s"):format(BoxText(cast.Icon),
-						BoxText(cast), BoxText(cast.Text), S(lay.castIcon and lay.castIcon.scale), S(lay.cast and lay.cast.y)))
-					Placed(il and cl and il >= cl - 0.5 and ir <= cr and math.abs(Mid(ib, it) - Mid(cb, ct)) < 1.5,
-						"the icon inside the cast bar's left end, on its middle")
-					Placed(it and ct and math.abs((it - ib) - (ct - cb)) < 1.5, "the icon as tall as the cast bar (within 1.5)")
-					Placed(tb and cb and math.abs(Mid(tb, tt) - Mid(cb, ct)) < 1.5, "the spell name in the bar too, on its middle")
-					r:Shot("Quick: the spell icon in the cast bar", { behind = panel })
-				end
-				Click("spellIn")
-			end
-			-- 4. No spell icon (was Spell icon at bar height: the cast bar sits on the icon, run qae0d).
-			if On("noIcon", "No spell icon") and cast and cast.Icon then
-				r:Verdict(db.plateCastIcon == false, "Cast Bars' Icon off")
-				-- (Cast Bars hides it by its alpha (PlateCastStyle.lua's ShowPart): run q7562 read IsVisible.)
-				Placed(not cast.Icon:IsVisible() or cast.Icon:GetAlpha() == 0, "the preview's spell icon hidden")
-				r:Log("  the cast bar " .. BoxText(cast) .. " with the icon hidden")
-			end
-			-- 5. No spell name (Wide cast bar's place, 2026-12-01: it could never change). Cast Bars
-			-- hides parts by their alpha.
-			if On("noSpellName", "No spell name") and cast and cast.Text then
-				r:Verdict(db.plateCastText == false, "Cast Bars' spell name off")
-				Placed(not cast.Text:IsVisible() or cast.Text:GetAlpha() == 0, "the preview's spell name hidden")
-				r:Shot("Quick: spell name hidden, no spell icon", { behind = panel })
-			end
 			-- 6. Show the cast's target: starts on; off and on again.
 			-- (The user 2026-12-01, "i cant seem to preview it": a plain cast's target is the game's own
 			-- preview name (SimulateCast's default), shown only with Spell Target ticked in the game's
@@ -1705,10 +1661,102 @@ ns.TestKit.Define({
 				page.Redraw()
 				r:Sleep(0.3)
 				local state = ns.PlateQuickState(id)
+				-- (A measured choice (Cast bar height's shares) writes nothing offline: no plate to read.)
+				if ns.noRealLayout then
+					for _, sw in ipairs(SW) do
+						if sw.id == id then
+							for _, choice in ipairs(sw.choices or {}) do
+								if choice[1] == value and choice[3][1] and choice[3][1].measured then
+									r:Skip(("no plate to measure offline: %s %s reads %s"):format(id, value, tostring(state)))
+									return false
+								end
+							end
+						end
+					end
+				end
 				r:Verdict(state == value, ("%s: %s picked, reads %s"):format(id, value, tostring(state)))
 				return state == value
 			end
 			local nameBox = function() return Box(copy.name) end
+			-- 9b. Name alignment (the user 2026-12-01): Left, Center (the game's), Right; the name's own
+			-- alignment, kept through the game's next layout pass (it sets its own in UpdateAnchors).
+			if rowOf.nameAlign and ns.Studio.Shown(rowOf.nameAlign.prop, db, false) and copy.name then
+				local name = copy.name
+				r:Log("  the game's name alignment: " .. tostring(name:GetJustifyH()))
+				-- (No name off for these shots: run qf4b8's showed no name. The level box shown as the
+				-- user had it, 2026-12-01: "name alignment not working", Left picked, the name centered.)
+				local hidden = ns.PlateQuickState("noName") == "on"
+				if hidden then Click("noName") end
+				local levelHidden = ns.PlateQuickState("hideLevel") == "on"
+				if levelHidden then Click("hideLevel") end
+				r:Log("  Name in bar: " .. tostring(ns.PlateQuickState("nameIn")))
+				for _, value in ipairs({ "center", "left", "right", "center" }) do
+					if Pick("nameAlign", value) then
+						local want = ({ left = "LEFT", center = "CENTER", right = "RIGHT" })[value]
+						local nl, nr = Box(name)
+						local okW, sw = pcall(name.GetStringWidth, name)
+						local k = name:GetEffectiveScale()
+						r:Log(("  name %s: %s, its text %s wide, aligned %s"):format(value, BoxText(name),
+							S(okW and sw and sw * k), tostring(name:GetJustifyH())))
+						-- (Probe: what the name hangs on, whether it counts as a name-only plate here, the
+						-- copy's layout part, and any other text over the bar saying the same.)
+						local okO, only = pcall(function() return copy.IsShowOnlyName and copy:IsShowOnlyName() end)
+						local now = plate.layoutNow and plate.layoutNow.parts and plate.layoutNow.parts.name
+						local given = {}
+						for f, v in pairs(now or {}) do given[#given + 1] = f .. "=" .. tostring(v) end
+						local okT, text = pcall(name.GetText, name)
+						local others = {}
+						local function Look(frame, depth)
+							if depth > 6 then return end
+							for _, region in ipairs({ frame:GetRegions() }) do
+								if region ~= name and region.GetText and region:IsVisible() then
+									local okR, t = pcall(region.GetText, region)
+									if okR and okT and t and text and t == text then others[#others + 1] = BoxText(region) end
+								end
+							end
+							for _, kid in ipairs({ frame:GetChildren() }) do Look(kid, depth + 1) end
+						end
+						pcall(Look, page.holder, 0)
+						r:Log(("  PROBE name %s: anchors %s; name-only %s, centered by CineMode %s; layout part %s; other texts with its words: %s"):format(
+							value, Anchors(name), okO and tostring(only) or "?", tostring(ns.PlateNameCentred and ns.PlateNameCentred(name)),
+							#given > 0 and table.concat(given, ",") or "none", #others > 0 and table.concat(others, "; ") or "none"))
+						Placed(name:GetJustifyH() == want, ("the name aligned %s: %s"):format(want, tostring(name:GetJustifyH())))
+						if value ~= "center" then
+							pcall(copy.UpdateAnchors, copy)
+							r:Sleep(0.2)
+							Placed(name:GetJustifyH() == want, ("still %s after the game's own layout pass: %s"):format(want,
+								tostring(name:GetJustifyH())))
+							r:Log(("  wider than its text: %s"):format(tostring(nl and okW and sw and (nr - nl) > sw * k + 4)))
+							r:Shot("Quick: the name aligned " .. value, { behind = panel })
+						end
+					end
+				end
+				-- (As the user picks: the dropdown opened by its own click, Left picked off its list, then
+				-- two seconds for the preview's own passes; the user 2026-12-01 saw it stay centered.)
+				local each = rowOf.nameAlign
+				local drop = each.row and each.row.control
+				if drop and drop:GetScript("OnClick") then
+					editor:Pick(each.part.id)
+					r:Sleep(0.2)
+					drop:GetScript("OnClick")(drop, "LeftButton")
+					r:Sleep(0.3)
+					local list = _G.CinematicStudioList
+					local picked = list and list:IsShown() and list.onPick
+					if picked then
+						list.onPick("left")
+						list:Hide()
+					end
+					r:Sleep(2)
+					local nl = Box(name)
+					r:Log(("  picked off the list: %s; name %s, aligned %s, reads %s"):format(tostring(picked ~= nil and picked ~= false),
+						BoxText(name), tostring(name:GetJustifyH()), tostring(ns.PlateQuickState("nameAlign"))))
+					Placed(picked and name:GetJustifyH() == "LEFT" and nl, "Left picked off the dropdown: the name aligned left two seconds on")
+					r:Shot("Quick: Left picked off the dropdown", { behind = panel })
+					Pick("nameAlign", "center")
+				end
+				if hidden then Click("noName") end
+				if levelHidden then Click("hideLevel") end
+			end
 			-- 10. Marker: Left (the game's), Top (over the name), Right (past the level box), Bottom (under
 			-- the cast bar).
 			if rowOf.marker and ns.Studio.Shown(rowOf.marker.prop, db, false) then
@@ -1772,8 +1820,77 @@ ns.TestKit.Define({
 					end
 				end
 			end
-			-- 12. Size: Small, Medium (the game's), Large, Larger: the health bar's width (and height where the
-			-- client lets it change) and the cast bar's height grow in that order.
+			-- 11b. Spell name and Spell icon (the user 2026-12-01: lists of Default, In bar, Hidden, in place of
+			-- Spell in bar, Icon in bar, No spell icon and No spell name; Icon in bar had hidden Spell in bar
+			-- and left a gap between the health bar and the cast bar). The cast bar shown for the shots.
+			if rowOf.spellIcon and rowOf.spellName and cast and cast.Icon and cast.Text then
+				local castHidden = ns.PlateQuickState("noCastBar") == "on"
+				if castHidden then Click("noCastBar") end
+				Pick("spellIcon", "default")
+				Pick("spellName", "default")
+				local k = copy:GetEffectiveScale()
+				local function Gap()
+					local _, _, bb = Box(bar)
+					local _, _, _, ct = Box(cast)
+					return bb and ct and (bb - ct) / k
+				end
+				local gap0 = Gap()
+				r:Log("  the game's gap between the health bar and the cast bar: " .. S(gap0))
+				-- The spell name in the bar (the icon the game's): moved up onto the bar's middle.
+				if Pick("spellName", "inbar") then
+					local tl, _, tb, tt = Box(cast.Text)
+					local cl, cr, cb, ct = Box(cast)
+					r:Log(("  spell name %s, cast bar %s, its y %s"):format(BoxText(cast.Text), BoxText(cast),
+						S(db.plateLayoutData.all.parts.castText and db.plateLayoutData.all.parts.castText.y)))
+					Placed(tb and cb and math.abs(Mid(tb, tt) - Mid(cb, ct)) < 1.5 and tl >= cl - 0.5 and tl < cr,
+						"Spell name In bar: inside the cast bar, on its middle")
+					r:Shot("Quick: the spell name in the bar", { behind = panel })
+				end
+				-- Then the icon in the bar, as the user did: the name stays In bar (its own move taken back),
+				-- the icon in the bar's left end as tall as it, and no gap but the game's under the health bar.
+				if Pick("spellIcon", "inbar") then
+					local lay = db.plateLayoutData.all.parts
+					r:Verdict(ns.PlateQuickState("spellName") == "inbar" and not (lay.castText and lay.castText.y),
+						("Spell name still In bar, its move taken back: %s, y %s"):format(tostring(ns.PlateQuickState("spellName")),
+						S(lay.castText and lay.castText.y)))
+					local il, ir, ib, it = Box(cast.Icon)
+					local cl, cr, cb, ct = Box(cast)
+					local _, _, tb, tt = Box(cast.Text)
+					local gap = Gap()
+					r:Log(("  icon %s, cast bar %s, spell name %s; icon scale %s, cast bar y %s, health bar y %s; gap %s (the game's %s)"):format(
+						BoxText(cast.Icon), BoxText(cast), BoxText(cast.Text), S(lay.castIcon and lay.castIcon.scale),
+						S(lay.cast and lay.cast.y), S(lay.health and lay.health.y), S(gap), S(gap0)))
+					Placed(il and cl and il >= cl - 0.5 and ir <= cr and math.abs(Mid(ib, it) - Mid(cb, ct)) < 1.5,
+						"Spell icon In bar: inside the cast bar's left end, on its middle")
+					Placed(it and ct and math.abs((it - ib) - (ct - cb)) < 1.5, "Spell icon In bar: as tall as the cast bar (within 1.5)")
+					Placed(tb and cb and math.abs(Mid(tb, tt) - Mid(cb, ct)) < 1.5, "the spell name in the bar too, on its middle")
+					Placed(gap and gap0 and math.abs(gap - gap0) <= 1.5, ("no gap but the game's under the health bar: %s (the game's %s)"):format(
+						S(gap), S(gap0)))
+					local nameOpts = rowOf.spellName.prop.options
+					nameOpts = type(nameOpts) == "function" and nameOpts() or nameOpts or {}
+					local ids = {}
+					for _, o in ipairs(nameOpts) do ids[#ids + 1] = o[1] end
+					r:Verdict(table.concat(ids, ",") == "inbar,hidden", "Spell name offers In bar and Hidden then: " .. table.concat(ids, ","))
+					r:Shot("Quick: the spell icon and name in the bar", { behind = panel })
+				end
+				-- Hidden, each: Cast Bars' Icon and Spell name off (hidden by their alpha).
+				if Pick("spellIcon", "hidden") then
+					r:Verdict(db.plateCastIcon == false, "Spell icon Hidden: Cast Bars' Icon off")
+					Placed(not cast.Icon:IsVisible() or cast.Icon:GetAlpha() == 0, "the preview's spell icon hidden")
+				end
+				if Pick("spellName", "hidden") then
+					r:Verdict(db.plateCastText == false, "Spell name Hidden: Cast Bars' spell name off")
+					Placed(not cast.Text:IsVisible() or cast.Text:GetAlpha() == 0, "the preview's spell name hidden")
+					r:Shot("Quick: spell icon and name hidden", { behind = panel })
+				end
+				-- Back to both in the bar for Cast bar height below.
+				Pick("spellName", "default")
+				Pick("spellIcon", "inbar")
+				if castHidden then Click("noCastBar") end
+			end
+			-- 12. Size: Small, Medium (the game's), Large, Larger: the cast bar's height grows in that order;
+			-- the preview's health bar stays the game's (the user 2026-12-01: sized, the preview broke), each
+			-- choice's width in pixels in its name instead.
 			if rowOf.size then
 				local seen = {}
 				for _, value in ipairs({ "medium", "small", "large", "larger" }) do
@@ -1782,21 +1899,154 @@ ns.TestKit.Define({
 						local _, _, cb, ct = Box(cast)
 						-- (In the plate's own units: the preview fits a bigger plate to its stage, run qf62a.)
 						local k = copy:GetEffectiveScale()
-						seen[value] = { w = bl and (br - bl) / k, h = bt and (bt - bb) / k, c = ct and (ct - cb) / k }
-						if page.holder and page.holder.sizeSkipped then
-							r:Log("  the preview's copy not sized: " .. tostring(page.holder.sizeSkipped))
-						end
+						seen[value] = { w = bl and (br - bl) / k, h = bt and (bt - bb) / k, c = ct and (ct - cb) / k,
+							gap = bb and ct and (bb - ct) / k }
 						r:Log(("  size %s: health bar %s x %s, cast bar %s tall"):format(value, S(seen[value].w), S(seen[value].h), S(seen[value].c)))
+						-- (Probe, the user 2026-12-01 "the size changes of the previewer just kind of break": at
+						-- Larger the plate went to the stage's top and the cast bar far under it, runs qb763 and
+						-- qf4b8. Where each sits, the cast bar's anchors, the stage's shift and scale.)
+						local holder = page.holder
+						r:Log(("  PROBE size %s: bar %s; cast bar %s, anchors %s; cast bars' holder %s; plate %s; stage %s, shift %s, scale %s, lift %s"):format(
+							value, BoxText(bar), BoxText(cast), Anchors(cast), BoxText(copy.CastBarsContainer), BoxText(copy),
+							BoxText(holder), S(holder and holder.gameShift), S(holder and holder.gameScale), S(holder and holder.debuffLift)))
 					end
 				end
-				local function Grows(key)
-					local a, b, c, d = seen.small, seen.medium, seen.large, seen.larger
-					return a and b and c and d and a[key] and a[key] < b[key] - 0.3 and b[key] < c[key] - 0.3 and c[key] < d[key] - 0.3
+				-- (Size leaves the cast bar's height to Cast bar height, the user 2026-12-01.)
+				local castSame = seen.small and seen.larger and seen.small.c and math.abs(seen.small.c - seen.larger.c) < 0.5
+				Placed(castSame, "Size: the cast bar's height left as it is")
+				-- (Within 2%: read off screen pixels at the preview's scale, run qf4b8 208.3 to 207.0.)
+				local same = seen.small and seen.larger and seen.small.w and math.abs(seen.small.w - seen.larger.w) <= seen.small.w * 0.02
+				Placed(same, "Size: the preview's health bar the game's width at each step")
+				-- Each choice's name with its width in pixels, growing (where Width changes: ns.plateSizes).
+				local opts = rowOf.size.prop.options
+				opts = type(opts) == "function" and opts() or opts or {}
+				local texts, widths = {}, {}
+				for _, o in ipairs(opts) do
+					texts[#texts + 1] = tostring(o[2])
+					widths[#widths + 1] = tonumber(tostring(o[2]):match("%((%d+) px%)"))
 				end
-				Placed(Grows("c"), "Size: the cast bar taller at each step")
-				if (ns.plateSizes or {}).width then Placed(Grows("w"), "Size: the health bar wider at each step") end
-				if (ns.plateSizes or {}).height then Placed(Grows("h"), "Size: the health bar taller at each step") end
+				r:Log("  Size's choices: " .. table.concat(texts, ", "))
+				if (ns.plateSizes or {}).width then
+					local grows = #widths == 4
+					for i = 2, #widths do grows = grows and widths[i] and widths[i - 1] and widths[i] > widths[i - 1] end
+					r:Verdict(grows, "Size's choices name their widths, growing: " .. table.concat(texts, ", "))
+					local medium = widths[2]
+					r:Verdict(medium and seen.medium and seen.medium.w and math.abs(medium - seen.medium.w) <= seen.medium.w * 0.02,
+						("Medium's width (%s px) is the preview's bar (%s)"):format(tostring(medium), S(seen.medium and seen.medium.w)))
+				end
 				r:Shot("Quick: everything on, Size Larger", { behind = panel })
+			end
+			-- 13. Cast bar height (the user 2026-12-01): the game's, 1/3, 1/2, 3/4, 7/8 of the health bar's
+			-- height, measured; with Icon in bar on, the cast bar's gap under the health bar the same
+			-- at each (run q4c8f: Icon in bar's move counted again each time Cast Bars sized the bar).
+			if rowOf.castHeight and cast then
+				local SHARES = { game = false, third = 1 / 3, half = 1 / 2, threeQuarters = 3 / 4, sevenEighths = 7 / 8 }
+				r:Log("  Spell icon: " .. tostring(ns.PlateQuickState("spellIcon")))
+				local gaps, steady, firstGap = {}, true, nil
+				for _, value in ipairs({ "game", "third", "half", "threeQuarters", "sevenEighths", "game" }) do
+					local picked = Pick("castHeight", value)
+					-- (Probe, run qa493: 3/4 and 7/8 read Custom, and the gap grew by 4.6 after them.)
+					local again = {}
+					for _, w in ipairs(ns.PlateQuickWrites("castHeight", value) or {}) do again[#again + 1] = S(w[2]) end
+					r:Log(("  PROBE cast bar height %s: Height %s, measured again %s; cast bar %s, anchors %s; icon %s, anchors %s"):format(
+						value, S(db.plateCastHeight), table.concat(again, ","), BoxText(cast), Anchors(cast),
+						BoxText(cast.Icon), Anchors(cast.Icon)))
+					if picked then
+						local _, _, bb, bt = Box(bar)
+						local _, _, cb, ct = Box(cast)
+						local _, _, ib, it = Box(cast.Icon)
+						local k = copy:GetEffectiveScale()
+						local share = bt and ct and (ct - cb) / (bt - bb)
+						local gap = bb and ct and (bb - ct) / k
+						r:Log(("  cast bar height %s: cast bar %s tall, health bar %s, share %s, icon %s tall; Height %s; gap %s"):format(
+							value, S(ct and (ct - cb) / k), S(bt and (bt - bb) / k), S(share), S(it and (it - ib) / k),
+							S(db.plateCastHeight), S(gap)))
+						-- (Icon in bar on: its icon scaled with the bar, run q7279 had it stay 7.29 tall. Within
+						-- 15%: the bar doesn't grow quite in proportion, run q253b's 3/4 had 10.94 to 12.76.)
+						if ns.PlateQuickState("spellIcon") == "inbar" then
+							Placed(it and ct and math.abs((it - ib) - (ct - cb)) <= (ct - cb) * 0.15,
+								("Cast bar height %s: the icon as tall as the cast bar (%s, %s)"):format(value,
+								S(it and (it - ib) / k), S(ct and (ct - cb) / k)))
+						end
+						if SHARES[value] then
+							Placed(share and math.abs(share - SHARES[value]) <= 0.06,
+								("Cast bar height %s: the cast bar %s of the health bar"):format(value, S(share)))
+						end
+						gaps[#gaps + 1] = value .. " " .. S(gap)
+						firstGap = firstGap or gap
+						if not (gap and firstGap and math.abs(gap - firstGap) <= 1.5) then steady = false end
+					end
+				end
+				Placed(steady, "the cast bar's gap under the health bar the same at each height: " .. table.concat(gaps, ", "))
+			end
+			-- 13a. Probe (the user 2026-12-01, a shot: "cast bar height placement does not make the icon and
+			-- text look good"; Spell icon Default, the bar grown over the icon and the spell name). Each
+			-- height with the icon and name the game's: where the bar, icon and name sit, the bar's anchors.
+			if rowOf.castHeight and rowOf.spellIcon and cast and cast.Icon and cast.Text then
+				local castHidden = ns.PlateQuickState("noCastBar") == "on"
+				if castHidden then Click("noCastBar") end
+				Pick("spellIcon", "default")
+				Pick("spellName", "default")
+				local top0
+				for _, value in ipairs({ "game", "third", "half", "threeQuarters", "sevenEighths" }) do
+					Pick("castHeight", value)
+					local _, _, cb, ct = Box(cast)
+					local _, _, _, it = Box(cast.Icon)
+					top0 = top0 or ct
+					-- (Cast Bars moves the icon down with the bar's bottom now: PlateCastStyle.lua's MoveIcon.)
+					Placed(cb and it and cb >= it - 0.5, ("cast bar %s, the icon the game's: the bar's bottom on the icon's top, not over it (%s, %s)"):format(
+						value, S(cb), S(it)))
+					-- (Within 2: run q338e's 3/4 and 7/8 rose 1.6 and 1.9, a pixel at most: the bar doesn't grow
+					-- quite to its Height, as Cast bar height's shares, and its top snaps.)
+					Placed(ct and top0 and math.abs(ct - top0) <= 2, ("cast bar %s: its top where the game's is (%s, %s)"):format(value, S(ct), S(top0)))
+					r:Log(("  PROBE icon default, height %s (Height %s): health bar %s; cast bar %s, anchors %s; icon %s, anchors %s; name %s"):format(
+						value, S(db.plateCastHeight), BoxText(bar), BoxText(cast), Anchors(cast), BoxText(cast.Icon),
+						Anchors(cast.Icon), BoxText(cast.Text)))
+					if value == "sevenEighths" then r:Shot("Quick: cast bar 7/8, the icon the game's", { behind = panel }) end
+				end
+				Pick("castHeight", "game")
+				if castHidden then Click("noCastBar") end
+			end
+			-- 13b. A list reading Custom (the user 2026-12-01, a screenshot: "Custo" cut off past the reset x):
+			-- Cast bar height set by hand to no share; its tag shown whole, before the reset x, on the panel.
+			-- Every other list row: room for the tag after its dropdown.
+			if rowOf.castHeight and rowOf.castHeight.row then
+				local row = rowOf.castHeight.row
+				editor:Pick(rowOf.castHeight.part.id)
+				r:Sleep(0.2)
+				r:Set("plateCastHeight", 1.37)
+				if ns.Studio.Notify then ns.Studio.Notify() end
+				row:Update()
+				r:Sleep(0.3)
+				local text = row.control and row.control.text
+				local state = ns.PlateQuickState("castHeight")
+				local okT, cut = pcall(function() return text:IsTruncated() end)
+				r:Log(("  Custom in the list's box: state %s, its text %q, cut %s"):format(tostring(state),
+					tostring(text and text:GetText()), tostring(okT and cut)))
+				r:Verdict(state == "custom" and text and text:GetText() == ns.L["Custom"], "Cast bar height by hand: its box says Custom")
+				Placed(okT and not cut, "Cast bar height's Custom shown whole in its box")
+				r:Shot("Quick: Cast bar height reading Custom", { behind = panel })
+				r:Set("plateCastHeight", 1)
+				row:Update()
+				-- Every list's box shows its value whole (the user 2026-12-01: "Medium (20..." cut off), Size
+				-- at each of its values.
+				for _, sw in ipairs(SW) do
+					local each = sw.choices and rowOf[sw.id]
+					if each then
+						editor:Pick(each.part.id)
+						r:Sleep(0.2)
+					end
+					if each and each.row and each.row.control and each.row:IsShown() then
+						for _, choice in ipairs(sw.id == "size" and sw.choices or { false }) do
+							if choice then Pick("size", choice[1]) end
+							each.row:Update()
+							local text = each.row.control.text
+							local okC, cut = pcall(function() return text:IsTruncated() end)
+							Placed(okC and not cut, ("%s: its box shows %q whole"):format(sw.id, tostring(text:GetText())))
+						end
+					end
+				end
+				Pick("size", "medium")
 			end
 			-- Every switch on at once: no two undo each other (the lists left as picked).
 			local allOn = {}
@@ -1852,6 +2102,429 @@ ns.TestKit.Define({
 				Placed(cast.Text:GetAlpha() > 0 and cast.Icon:GetAlpha() > 0, "the spell name and icon back")
 			end
 			r:Shot("Quick tab, every switch off again", { behind = panel })
+		end },
+		-- Name alignment as the user does it (2026-12-01, twice: "name alignment not working", Left picked,
+		-- the name centered; step 9 picked it on its own settings and saw it move). Your settings as they
+		-- are, nothing forced on: the Quick tab opened fresh, Name in bar turned on if it's off, Left picked
+		-- off the real dropdown list, two seconds, then where the name's text is drawn against the bar's
+		-- left end, what Layout and the preview say, and the namealign log lines. Hands off.
+		{ key = "quickalign", title = "Name alignment Left as you pick it, on your own settings", handsOff = true, run = function(r)
+			if not (ns.OpenOptions and ns.CreatePlateQuickPage) then return r:Skip(NoStyle()) end
+			if InCombatLockdown() then
+				r:WaitFor("Leave the fight first.", { check = function() return not InCombatLockdown() and "out" end })
+			end
+			local db = ns.GetDB()
+			local function Copy(t)
+				if type(t) ~= "table" then return t end
+				local out = {}
+				for k, v in pairs(t) do out[k] = Copy(v) end
+				return out
+			end
+			-- (Set aside as they are, so the kit puts them back: nothing changed here.)
+			r:Set("plateLayoutData", Copy(db.plateLayoutData))
+			r:Set("plateLayout", db.plateLayout)
+			local function Say(key) return tostring(db[key]) end
+			r:Log(("  your switches: Style %s, Nameplate Style %s, Layout %s; Layout on: %s; Name in bar %s, Name alignment %s"):format(
+				Say("styleGeneral"), Say("handlePlateStyle"), Say("plateLayout"), tostring(ns.StyleOn("plateLayout")),
+				tostring(ns.PlateQuickState("nameIn")), tostring(ns.PlateQuickState("nameAlign"))))
+			local logFrom = #(db.log or {})
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			r:Sleep(0.5)
+			pcall(ns.OpenOptions, "Nameplate Quick")
+			local openedAt = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function()
+				local made = ns.plateQuickPage
+				if made and made.canvas:IsVisible() and made.holder and made.holder.gamePlate
+					and made.holder.gamePlate.gameCopy then return "up" end
+				if GetTime() - openedAt > 15 then return "timeout" end
+			end })
+			r:Sleep(1)
+			local page = ns.plateQuickPage
+			local panel = _G.SettingsPanel
+			local plate = page and page.holder and page.holder.gamePlate
+			local copy = plate and plate.gameCopy
+			if ns.isRetail and not copy then return r:Skip("retail: no game plate on the preview") end
+			r:Verdict(copy ~= nil, "the Quick tab's preview up with the game's plate")
+			if not copy then return end
+			-- (Probe, run qec60: the preview's bar 31 wide (892..923) where every run before had 122; your
+			-- screenshot on this character had it whole. Its anchors and the widths up the chain, the game's
+			-- size settings.)
+			do
+				local function W(region)
+					local ok, w = pcall(region.GetWidth, region)
+					return ok and w and ("%.1f"):format(w) or "?"
+				end
+				local function Pts(region)
+					local out = {}
+					local okN, n = pcall(region.GetNumPoints, region)
+					for i = 1, (okN and n or 0) do
+						local okP, pt, rel, rp, x, y = pcall(region.GetPoint, region, i)
+						if okP then out[#out + 1] = ("%s on %s %s %s,%s"):format(tostring(pt), tostring(rel == copy and "plate"
+							or rel == copy.CastBarsContainer and "cast holder" or rel and rel.GetName and rel:GetName() or rel),
+							tostring(rp), tostring(x), tostring(y)) end
+					end
+					return table.concat(out, "; ")
+				end
+				local okS, sizeCVar = pcall(GetCVar, "nameplateSize")
+				local okT, styleCVar = pcall(GetCVar, "nameplateStyle")
+				local so = _G.NamePlateSetupOptions or {}
+				r:Log(("  PROBE widths: plate %s, bar %s (%s), cast holder %s (%s); nameplateSize %s, nameplateStyle %s, setup healthBarWidth %s, horizontalScale %s"):format(
+					W(copy), W(copy.HealthBarsContainer), Pts(copy.HealthBarsContainer), W(copy.CastBarsContainer),
+					Pts(copy.CastBarsContainer), tostring(okS and sizeCVar), tostring(okT and styleCVar),
+					tostring(so.healthBarWidth or so.castBarWidth), tostring(so.horizontalScale)))
+			end
+			local f = ns.Studio.frames.platequick
+			local editor = page.editor
+			local rows = {}
+			for _, part in ipairs(f.parts) do
+				if part.id == "name" then
+					editor:Pick(part.id)
+					r:Sleep(0.3)
+					for _, group in ipairs(part.groups) do
+						for _, prop in ipairs(group.props) do rows[prop.label] = editor.body.rows[prop] end
+					end
+				end
+			end
+			local inRow, alignRow = rows[ns.L["Name in bar"]], rows[ns.L["Name alignment"]]
+			r:Verdict(inRow and alignRow and alignRow.control, "the Name in bar and Name alignment rows found")
+			if not (inRow and alignRow and alignRow.control) then return end
+			-- The debuffs with the name in the bar (the user 2026-12-01: "debuffs should sit nicely above the
+			-- bar"; they went down with the name twice). The preview's debuffs shown; Name in bar off, then
+			-- Layout's own Name in the bar preset on the preview, then Name in bar on as a click turns it on:
+			-- each time the debuffs' bottom on the health bar's top (within 1, and the game's padding).
+			local function BoxOf(region)
+				local ok, l, rt, b, t = pcall(function()
+					local e = region:GetEffectiveScale()
+					return region:GetLeft() * e, region:GetRight() * e, region:GetBottom() * e, region:GetTop() * e
+				end)
+				if ok then return l, rt, b, t end
+			end
+			-- The top of what's drawn of the bar: its frame, its border (the game's background) and the target
+			-- outline, shown or not (the user 2026-12-01: the debuffs covered the border on a targeted plate).
+			local function EdgeTop(c)
+				local bar = c and c.HealthBarsContainer
+				local _, _, _, top = BoxOf(bar)
+				local health = bar and bar.healthBar
+				for _, region in ipairs({ health and health.bgTexture, health and health.selectedBorder }) do
+					if region then
+						local _, _, _, t = BoxOf(region) -- (not "region and BoxOf": that keeps its first value only)
+						if t and top and t > top then top = t end
+					end
+				end
+				return top
+			end
+			local holder0 = page.holder
+			if ns.PlatePreviewStates and not ns.PlatePreviewStates(holder0).debuffs then ns.TogglePlatePreviewState("debuffs", holder0) end
+			local clickIn = inRow.control:GetScript("OnClick")
+			-- (Clicked till it reads off: a custom one, your old Name in bar's debuffs y -20 left, turns on first.)
+			for _ = 1, 2 do
+				if ns.PlateQuickState("nameIn") ~= "off" and clickIn then
+					clickIn(inRow.control, "LeftButton")
+					r:Sleep(1)
+				end
+			end
+			local laidOff = db.plateLayoutData and db.plateLayoutData.all and db.plateLayoutData.all.parts or {}
+			local leftOver = {}
+			for _, key in ipairs({ "name", "debuffs" }) do
+				for field, v in pairs(laidOff[key] or {}) do leftOver[#leftOver + 1] = key .. "." .. field .. "=" .. tostring(v) end
+			end
+			r:Log("  Name in bar off first: " .. tostring(ns.PlateQuickState("nameIn")) .. "; the name's and debuffs' layout left: "
+				.. (#leftOver > 0 and table.concat(leftOver, ", ") or "none"))
+			r:Verdict(ns.PlateQuickState("nameIn") == "off", "Name in bar reads off before the preset is measured")
+			local debuffs = copy.AurasFrame and copy.AurasFrame.DebuffListFrame
+			local okPad, pad = pcall(function()
+				return _G.CVarCallbackRegistry:GetCVarNumberOrDefault(_G.NamePlateConstants.DEBUFF_PADDING_CVAR)
+			end)
+			pad = okPad and tonumber(pad) or 0
+			local function DebuffsOnBar(what)
+				local _, _, db0 = BoxOf(debuffs)
+				local _, _, _, bt0 = BoxOf(copy.HealthBarsContainer)
+				local _, _, nb0, nt0 = BoxOf(copy.name)
+				local k = copy:GetEffectiveScale()
+				-- (Over the highest of the bar's border and the name's top: Classic's bar is thinner than the name.)
+				local edge0 = EdgeTop(copy) or bt0
+				local over = edge0 and math.max(edge0, nt0 or edge0)
+				local gap = db0 and over and (db0 - over) / k
+				r:Log(("  %s: debuffs' bottom %s, the bar's top %s, gap %s (the game's padding %s); the name %s..%s"):format(what,
+					tostring(db0 and math.floor(db0)), tostring(bt0 and math.floor(bt0)), tostring(gap and math.floor(gap * 10) / 10),
+					tostring(pad), tostring(nb0 and math.floor(nb0)), tostring(nt0 and math.floor(nt0))))
+				local Placed = ns.noRealLayout and function(_, text) return r:Skip("no real layout offline: " .. text) end
+					or function(ok, text) return r:Verdict(ok, text) end
+				Placed(gap and gap >= pad - 0.5 and gap <= pad + 3, what .. ": the debuffs sit just over the bar and the name, not in them")
+			end
+			if debuffs and ns.PlateLayoutPreset and ns.PlateLayoutApply then
+				local preset = { parts = {} }
+				ns.PlateLayoutPreset(preset, "namein", plate)
+				local py = preset.parts.debuffs and preset.parts.debuffs.y
+				r:Log(("  Layout's Name in the bar preset: name y %s, debuffs y %s"):format(tostring(preset.parts.name and preset.parts.name.y),
+					tostring(py)))
+				ns.PlateLayoutApply(plate, preset)
+				r:Sleep(0.5)
+				DebuffsOnBar("Layout's Name in the bar preset")
+				page.Redraw()
+				r:Sleep(0.5)
+			end
+			if clickIn and ns.PlateQuickState("nameIn") ~= "on" then
+				clickIn(inRow.control, "LeftButton")
+				r:Sleep(1)
+			end
+			r:Log("  Name in bar now " .. tostring(ns.PlateQuickState("nameIn")))
+			if debuffs then DebuffsOnBar("Name in bar") end
+			r:Shot("Name in bar with the debuffs over the bar", { behind = panel })
+			-- Left off the dropdown's own list.
+			local drop = alignRow.control
+			drop:GetScript("OnClick")(drop, "LeftButton")
+			r:Sleep(0.4)
+			local list = _G.CinematicStudioList
+			local opened = list and list:IsShown() and list.onPick
+			r:Verdict(opened and true or false, "the dropdown's list opened")
+			if opened then
+				list.onPick("left")
+				list:Hide()
+			end
+			r:Sleep(2)
+			local name, bar = copy.name, copy.HealthBarsContainer
+			local function Box(region)
+				local ok, l, rt, b, t, eff = pcall(function()
+					return region:GetLeft(), region:GetRight(), region:GetBottom(), region:GetTop(), region:GetEffectiveScale()
+				end)
+				if not (ok and l and rt and b and t) then return nil end
+				return l * eff, rt * eff, b * eff, t * eff
+			end
+			local nl, nr = Box(name)
+			local bl, br = Box(bar)
+			local justify = name:GetJustifyH()
+			local okW, sw = pcall(name.GetStringWidth, name)
+			sw = okW and sw and sw * name:GetEffectiveScale() or nil
+			-- (Where the text is drawn: the box's left for LEFT, its middle less half the text for CENTER.)
+			local drawn = nl and sw and (justify == "LEFT" and nl or justify == "RIGHT" and nr - sw or (nl + nr) / 2 - sw / 2)
+			local anchors = {}
+			for i = 1, (name:GetNumPoints() or 0) do
+				local okP, p, rel, rp, x, y = pcall(name.GetPoint, name, i)
+				if okP then anchors[#anchors + 1] = ("%s on %s %s %s,%s"):format(tostring(p), tostring(rel and rel.GetName and rel:GetName()
+					or (rel == bar and "health bar") or rel), tostring(rp), tostring(x), tostring(y)) end
+			end
+			local now = plate.layoutNow
+			local part = now and now.parts and now.parts.name
+			local given = {}
+			for k, v in pairs(part or {}) do given[#given + 1] = k .. "=" .. tostring(v) end
+			r:Log(("  after the pick: Name alignment reads %s; saved align %s; Layout on %s; the preview's layout %s, its name part %s"):format(
+				tostring(ns.PlateQuickState("nameAlign")), tostring(db.plateLayoutData and db.plateLayoutData.all
+				and db.plateLayoutData.all.parts and db.plateLayoutData.all.parts.name and db.plateLayoutData.all.parts.name.align),
+				tostring(ns.StyleOn("plateLayout")), now == nil and "nil" or now == false and "off" or "on",
+				#given > 0 and table.concat(given, ",") or "none"))
+			r:Log(("  the name: box %s..%s, text %s wide, aligned %s, drawn from %s; the bar %s..%s; anchors %s"):format(
+				tostring(nl and math.floor(nl)), tostring(nr and math.floor(nr)), tostring(sw and math.floor(sw)), tostring(justify),
+				tostring(drawn and math.floor(drawn)), tostring(bl and math.floor(bl)), tostring(br and math.floor(br)),
+				table.concat(anchors, "; ")))
+			for i = logFrom + 1, #(db.log or {}) do
+				local line = db.log[i]
+				if type(line) == "string" and line:find("namealign", 1, true) then r:Log("  log: " .. line) end
+			end
+			local Check = ns.noRealLayout and function(_, text) return r:Skip("no real layout offline: " .. text) end
+				or function(ok, text) return r:Verdict(ok, text) end
+			Check(drawn and bl and drawn - bl <= 8, ("the name drawn from the bar's left end: %s to the bar's %s"):format(
+				tostring(drawn and math.floor(drawn)), tostring(bl and math.floor(bl))))
+			r:Shot("Name alignment Left as you pick it", { behind = panel })
+			-- Then what a player does next, each followed by where the name is drawn (the user's preview went
+			-- back to centered; which of these does it isn't known): every other Nameplate Style tab and back,
+			-- the preview's state changed and back, five seconds, the settings closed and opened again.
+			local function Drawn()
+				local p2 = page.holder and page.holder.gamePlate
+				local c2 = p2 and p2.gameCopy
+				if not c2 then return nil, "no copy" end
+				local n2, b2 = c2.name, c2.HealthBarsContainer
+				local l2, r2 = Box(n2)
+				local bl2 = Box(b2)
+				local j2 = n2:GetJustifyH()
+				local okS, w2 = pcall(n2.GetStringWidth, n2)
+				w2 = okS and w2 and w2 * n2:GetEffectiveScale() or nil
+				local d2 = l2 and w2 and (j2 == "LEFT" and l2 or j2 == "RIGHT" and r2 - w2 or (l2 + r2) / 2 - w2 / 2)
+				return d2 and bl2 and d2 - bl2, ("aligned %s, drawn %s from the bar's left, copy %s"):format(tostring(j2),
+					tostring(d2 and bl2 and math.floor(d2 - bl2)), c2 == copy and "the same" or "a new one")
+			end
+			local function After(what)
+				r:Sleep(1)
+				local off, text = Drawn()
+				r:Log(("  after %s: %s"):format(what, text))
+				Check(off and off <= 8, "still drawn from the bar's left after " .. what)
+			end
+			local tabs = page.content.pageTabs and page.content.pageTabs.frames or {}
+			local quickTab
+			for _, tab in ipairs(tabs) do
+				local okT, label = pcall(function() return tab.text and tab.text:GetText() or tab:GetText() end)
+				if okT and label == ns.L["Quick"] then quickTab = tab end
+			end
+			-- (Not offline: the stand-in left on another tab made the next run's Nameplate Style page fail.)
+			for _, tab in ipairs(ns.noRealLayout and {} or tabs) do
+				local okT, label = pcall(function() return tab.text and tab.text:GetText() or tab:GetText() end)
+				if tab ~= quickTab and tab:GetScript("OnClick") and quickTab and quickTab:GetScript("OnClick") then
+					tab:GetScript("OnClick")(tab, "LeftButton")
+					r:Sleep(1)
+					quickTab:GetScript("OnClick")(quickTab, "LeftButton")
+					After("the " .. (okT and tostring(label) or "?") .. " tab and back")
+				end
+			end
+			local holder = page.holder
+			if ns.TogglePlatePreviewState and holder then
+				ns.TogglePlatePreviewState("debuffs", holder)
+				After("the preview's Debuffs state on")
+				ns.TogglePlatePreviewState("debuffs", holder)
+				After("the preview's Debuffs state off")
+			end
+			r:Sleep(4)
+			After("five seconds")
+			-- (Not offline: the stand-in's settings window, closed here, stayed closed for the next run's page.)
+			if panel and not ns.noRealLayout then
+				pcall(HideUIPanel, panel)
+				r:Sleep(1)
+				pcall(ns.OpenOptions, "Nameplate Quick")
+				r:Sleep(1.5)
+				After("the settings closed and opened again")
+			end
+			r:Shot("Name alignment Left after the tabs, the states and a reopen", { behind = _G.SettingsPanel })
+			-- Every one of the game's nameplate styles (the user 2026-12-01: still centered for them; Classic
+			-- hangs the name by its bottom middle alone, a box as wide as its text, and the steps above only
+			-- ever ran on the style they found). Each: the preview's copy laid out by it, Name in bar turned
+			-- off and on (measured for it), the debuffs on the bar's top, and Left, Center and Right picked off
+			-- the dropdown, where the text is drawn measured each time. Your style put back after.
+			local okStyle, yours = pcall(GetCVar, "nameplateStyle")
+			local STYLES = { [0] = "Modern", "Thin", "Block", "HealthFocus", "CastFocus", "Legacy", "Classic" }
+			page = ns.plateQuickPage
+			panel = _G.SettingsPanel
+			-- (In game only: offline nothing's placed to measure, and its 40 seconds of waits ran past the
+			-- offline run's time.)
+			for value = 0, ns.noRealLayout and -1 or 6 do
+				-- (Not in a fight: the game blocks the style's change there, run qb323's Classic never came.)
+				if InCombatLockdown() then
+					r:WaitFor("Leave the fight first: the next nameplate style can't be set in one.", {
+						check = function() return not InCombatLockdown() and "out" end })
+				end
+				pcall(SetCVar, "nameplateStyle", tostring(value))
+				r:Sleep(0.5)
+				local p3 = page.holder and page.holder.gamePlate
+				local c3 = p3 and p3.gameCopy
+				if c3 and c3.ApplyFrameOptions then
+					pcall(c3.ApplyFrameOptions, c3, _G.NamePlateSetupOptions, _G.NamePlateEnemyFrameOptions)
+				end
+				page.Redraw()
+				r:Sleep(0.8)
+				p3 = page.holder and page.holder.gamePlate
+				c3 = p3 and p3.gameCopy
+				local style = STYLES[value]
+				if not c3 then
+					r:Verdict(false, style .. ": the preview's copy up")
+				else
+					local anchorStyle = _G.NamePlateSetupOptions and _G.NamePlateSetupOptions.unitNameAnchorStyle
+					if clickIn and ns.PlateQuickState("nameIn") == "on" then clickIn(inRow.control, "LeftButton") r:Sleep(0.8) end
+					-- (Probe, run qc977: HealthFocus's debuffs 1.7 into the bar, the rest over it. Where each
+					-- sits before Name in bar and after, and what it wrote.)
+					local function Where(region)
+						local _, _, b, t = BoxOf(region)
+						return b and ("%.1f..%.1f"):format(b, t) or "?"
+					end
+					local dPre = c3.AurasFrame and c3.AurasFrame.DebuffListFrame
+					r:Log(("    PROBE %s before: name %s, bar %s, debuffs %s"):format(STYLES[value], Where(c3.name),
+						Where(c3.HealthBarsContainer), Where(dPre)))
+					if clickIn then clickIn(inRow.control, "LeftButton") r:Sleep(1) end
+					local laid = db.plateLayoutData and db.plateLayoutData.all and db.plateLayoutData.all.parts or {}
+					r:Log(("    PROBE %s after: name %s, bar %s, debuffs %s; wrote name y %s, debuffs y %s"):format(STYLES[value],
+						Where(c3.name), Where(c3.HealthBarsContainer), Where(dPre), tostring(laid.name and laid.name.y),
+						tostring(laid.debuffs and laid.debuffs.y)))
+					local n3, b3 = c3.name, c3.HealthBarsContainer
+					local d3 = c3.AurasFrame and c3.AurasFrame.DebuffListFrame
+					local _, _, db3 = BoxOf(d3)
+					local bl3, br3, _, bt3 = BoxOf(b3)
+					local _, _, _, nt3 = BoxOf(n3)
+					local k3 = c3:GetEffectiveScale()
+					local edge3 = EdgeTop(c3) or bt3
+					local over3 = edge3 and math.max(edge3, nt3 or edge3)
+					local gap3 = db3 and over3 and (db3 - over3) / k3
+					r:Log(("  %s (name hung %s): Name in bar %s; debuffs' gap over the bar %s"):format(style, tostring(anchorStyle),
+						tostring(ns.PlateQuickState("nameIn")), tostring(gap3 and math.floor(gap3 * 10) / 10)))
+					Check(gap3 and gap3 >= pad - 0.5 and gap3 <= pad + 3, style .. ": the debuffs just over the bar and the name, not in them")
+					for _, side in ipairs({ "left", "center", "right" }) do
+						-- (Opened, again if a click closed it: run qb323's Center was never picked, the list left
+						-- open by the pick before was closed by this click.)
+						local l3 = _G.CinematicStudioList
+						for _ = 1, 2 do
+							if not (l3 and l3:IsShown()) then
+								alignRow.control:GetScript("OnClick")(alignRow.control, "LeftButton")
+								r:Sleep(0.3)
+								l3 = _G.CinematicStudioList
+							end
+						end
+						if l3 and l3:IsShown() and l3.onPick then
+							l3.onPick(side)
+							l3:Hide()
+						end
+						r:Sleep(0.8)
+						local nl3, nr3 = BoxOf(n3)
+						local j3 = n3:GetJustifyH()
+						local okW3, w3 = pcall(n3.GetStringWidth, n3)
+						w3 = okW3 and w3 and w3 * n3:GetEffectiveScale() or nil
+						local from = nl3 and w3 and (j3 == "LEFT" and nl3 or j3 == "RIGHT" and nr3 - w3 or (nl3 + nr3) / 2 - w3 / 2)
+						local to = from and w3 and from + w3
+						local ok3
+						if side == "left" then ok3 = from and bl3 and from - bl3 <= 8
+						elseif side == "right" then ok3 = to and br3 and br3 - to <= 8
+						else ok3 = from and to and bl3 and math.abs((from + to) / 2 - (bl3 + br3) / 2) <= 3 end
+						r:Log(("    %s: reads %s, box %s..%s (the bar %s..%s), aligned %s, text drawn %s..%s"):format(side,
+							tostring(ns.PlateQuickState("nameAlign")), tostring(nl3 and math.floor(nl3)), tostring(nr3 and math.floor(nr3)),
+							tostring(bl3 and math.floor(bl3)), tostring(br3 and math.floor(br3)), tostring(j3),
+							tostring(from and math.floor(from)), tostring(to and math.floor(to))))
+						Check(ok3, ("%s: Name alignment %s, the text drawn there"):format(style, side))
+						-- (And inside the bar's ends: run qec60 passed a 59-wide name over a 31-wide bar.)
+						Check(from and to and bl3 and from >= bl3 - 1 and to <= br3 + 1, ("%s: the name inside the bar's ends (%s..%s, the bar %s..%s)"):format(
+							style, tostring(from and math.floor(from)), tostring(to and math.floor(to)), tostring(bl3 and math.floor(bl3)),
+							tostring(br3 and math.floor(br3))))
+						if side == "left" then r:Shot(style .. ": the name aligned left", { behind = panel }) end
+					end
+				end
+			end
+			if okStyle and yours then pcall(SetCVar, "nameplateStyle", yours) end
+			r:Sleep(0.5)
+			page.Redraw()
+			-- Your target's real plate, if you have one (nothing waited for): Name in bar on, the debuffs
+			-- over its border and name (the user's shot was a real, targeted plate).
+			local live = UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target")
+			local liveFrame = live and live.UnitFrame
+			if liveFrame and ns.PlateQuickState("nameIn") == "on" then
+				-- (The settings hidden first: run qe0c6's shot had them over the plate.)
+				if _G.SettingsPanel then pcall(HideUIPanel, _G.SettingsPanel) end
+				r:Sleep(1)
+				-- (Why a real plate's box can't be read, if it can't: run qe0c6 read nil for all four.)
+				local okR, why = pcall(function() local x = liveFrame.HealthBarsContainer:GetTop() return x * liveFrame:GetEffectiveScale() end)
+				r:Log("  your target's plate readable: " .. tostring(okR) .. ", " .. tostring(why))
+				local liveDebuffs = liveFrame.AurasFrame and liveFrame.AurasFrame.DebuffListFrame
+				local ldb
+				if liveDebuffs then ldb = select(3, BoxOf(liveDebuffs)) end
+				local _, _, _, lnt = BoxOf(liveFrame.name)
+				local edgeL = EdgeTop(liveFrame)
+				local overL = edgeL and math.max(edgeL, lnt or edgeL)
+				local okK, kL = pcall(liveFrame.GetEffectiveScale, liveFrame)
+				local gapL = ldb and overL and okK and (ldb - overL) / kL
+				r:Log(("  your target's plate: debuffs' bottom %s, the border's and name's top %s, gap %s, debuffs shown %s"):format(
+					tostring(ldb and math.floor(ldb)), tostring(overL and math.floor(overL)), tostring(gapL and math.floor(gapL * 10) / 10),
+					tostring(liveDebuffs and liveDebuffs:IsVisible())))
+				-- (A real plate can't be measured: "Can't measure restricted regions", run qb323. Its shot is
+				-- the check, looked at; and whether it has debuffs on it to show.)
+				local icons = 0
+				if liveDebuffs then
+					local okK2, kids = pcall(function() return { liveDebuffs:GetChildren() } end)
+					for _, kid in ipairs(okK2 and kids or {}) do
+						local okV, shown = pcall(kid.IsShown, kid)
+						if okV and shown == true then icons = icons + 1 end
+					end
+				end
+				r:Log(("  your target's plate: measurable %s, its debuff icons shown %d"):format(tostring(gapL ~= nil), icons))
+				if gapL then Check(gapL >= pad - 0.5, "your target's plate: the debuffs over its border and name") end
+				r:Shot("your target's plate with Name in bar (" .. icons .. " debuffs)", nil)
+				pcall(ns.OpenOptions, "Nameplate Quick")
+				r:Sleep(1)
+			else
+				r:Log("  no target with a plate: the real plate not checked (nothing waited for)")
+			end
 		end },
 	},
 })

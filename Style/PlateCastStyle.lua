@@ -689,10 +689,36 @@ local function WidenEffects(bar, state, ratio, own)
 	end
 end
 
+-- The spell icon moved by dy, its own anchors kept (the game's, or Layout's kept ones while Layout
+-- moves it: as the bar's, below), put back at 0. (The game's two-row cast area hangs the bar's
+-- bottom on the icon's top: a taller bar moves the icon, and the spell name hung on it, down with
+-- its bottom, not over them; the user 2026-12-01, the bar grown over the icon and name, run q5f17.)
+local function MoveIcon(bar, state, dy)
+	local icon = Part(bar, "Icon")
+	if not (Usable(icon) and icon.SetPoint) then return end
+	if math.abs(dy) < 0.001 then
+		if state.iconMoved and state.iconPoints then SetPoints(icon, state.iconPoints) end
+		state.iconMoved, state.iconPoints = nil, nil
+		return
+	end
+	local points = ns.PlateLayoutHeldAnchors and ns.PlateLayoutHeldAnchors(icon)
+	if not points then points = ReadPoints(icon) end
+	if points and not SamePoints(points, state.iconMoved) then state.iconPoints = points end
+	local own = state.iconPoints
+	if not own then return end
+	local mine = {}
+	for i, p in ipairs(own) do mine[i] = { p[1], p[2], p[3], p[4], p[5] + dy } end
+	SetPoints(icon, mine)
+	state.iconMoved = mine
+end
+
 local function SizeBar(bar, state, look)
 	local width, height = look.plateCastWidth or 1, look.plateCastHeight or 1
 	local wanted = math.abs(width - 1) > 0.001 or math.abs(height - 1) > 0.001
-	local points, why = ReadPoints(bar)
+	-- (Moved by Nameplate Style's Layout: the game's anchors it keeps, not the moved ones on the
+	-- bar, or its move counts twice each pass. PlateLayout.lua's ns.PlateLayoutHeldAnchors.)
+	local points, why = ns.PlateLayoutHeldAnchors and ns.PlateLayoutHeldAnchors(bar), nil
+	if not points then points, why = ReadPoints(bar) end
 	if not points and not state.sized then
 		HeightOnly(bar, state, height)
 		return
@@ -721,6 +747,7 @@ local function SizeBar(bar, state, look)
 			end
 		end
 		if state.effects then WidenEffects(bar, state, 1, own and own.width) end
+		MoveIcon(bar, state, 0)
 		state.sized, state.sizedPoints, state.sizedWidth, state.sizedHeight, state.sizeWhy = false, nil, nil, nil, nil
 		return
 	end
@@ -737,6 +764,7 @@ local function SizeBar(bar, state, look)
 	local dx = own.width * (1 - width) / 2
 	local grow = own.height * (height - 1)
 	local mine = {}
+	local icon, onIcon = Part(bar, "Icon"), false
 	for i, p in ipairs(own.points) do
 		local x, y = p[4], p[5]
 		if p[1]:find("LEFT") then
@@ -745,11 +773,13 @@ local function SizeBar(bar, state, look)
 			x = x - dx
 		end
 		if p[1]:find("BOTTOM") then
-			y = y - grow
+			-- (Hung on its own icon: the icon goes down instead, the bar's bottom with it.)
+			if icon and p[2] == icon then onIcon = true else y = y - grow end
 		end
 		mine[i] = { p[1], p[2], p[3], x, y }
 	end
 	SetPoints(bar, mine)
+	MoveIcon(bar, state, onIcon and -grow or 0)
 	state.sizedWidth, state.sizedHeight = nil, nil
 	if not (sides.LEFT and sides.RIGHT) then
 		state.sizedWidth = own.width * width

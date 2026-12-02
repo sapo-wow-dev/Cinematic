@@ -864,7 +864,39 @@ function ns.PlateLayoutPreset(layout, which, plate)
 			end
 		end
 		layout.parts.name = { y = dy }
-		layout.parts.debuffs = { y = dy }
+		-- (The debuffs hang on the name's top, so they came down with it, and given its move too they
+		-- went down twice, into the bar (the user 2026-12-01 on Nameplate Quick's Name in bar, the same
+		-- pair). Hung by one point instead, bottom left on the top left of the name or the bar, whichever
+		-- is higher with the name in the bar (Classic's bar is thinner than the name), the game's padding
+		-- apart. An offset moved them less than asked: the game anchors the row twice, run qc500.)
+		-- (Over the highest of the bar's top, its border (the game's background 3 over it, the target
+		-- outline 2 over that, shown or not) and the name's top where its move dy puts it: the user's shot
+		-- 2026-12-01, the debuffs on the bar's frame covered its border; run q3b0a's Classic name 0.4 over.)
+		local to, over = "health", 0
+		if copy then
+			local ok, toName, gap = pcall(function()
+				local bar, name = copy.HealthBarsContainer, copy.name
+				local health = bar.healthBar
+				local be = bar:GetEffectiveScale()
+				local barTop = bar:GetTop() * be
+				local edge = barTop
+				for _, region in ipairs({ health and health.bgTexture, health and health.selectedBorder }) do
+					local okT, top = pcall(function() return region:GetTop() * region:GetEffectiveScale() end)
+					if okT and type(top) == "number" and top > edge then edge = top end
+				end
+				local landed = name:GetTop() * name:GetEffectiveScale() + dy * copy:GetEffectiveScale()
+				local debuffs = copy.AurasFrame and copy.AurasFrame.DebuffListFrame
+				local de = debuffs and debuffs:GetEffectiveScale() or copy:GetEffectiveScale()
+				return landed >= edge, math.ceil((edge - barTop) / de - 0.001)
+			end)
+			if ok then
+				if toName then to = "name" else over = gap or 0 end
+			end
+		end
+		local okP, pad = pcall(function()
+			return _G.CVarCallbackRegistry:GetCVarNumberOrDefault(_G.NamePlateConstants.DEBUFF_PADDING_CVAR)
+		end)
+		layout.parts.debuffs = { to = to, side = "aboveleft", gap = over + (okP and tonumber(pad) or 0) }
 	end
 end
 

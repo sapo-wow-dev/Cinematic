@@ -95,6 +95,62 @@ function MEASURE.nameY()
 	local copy = Copy()
 	return copy and MoveBy("name", "y", copy.name, "y", copy.HealthBarsContainer, "y")
 end
+-- The game's gap between the debuffs and what they sit on (its Debuff padding setting), in the
+-- plate's units: 0 where it can't be read.
+local function DebuffPadding()
+	local ok, pad = pcall(function()
+		return _G.CVarCallbackRegistry:GetCVarNumberOrDefault(_G.NamePlateConstants.DEBUFF_PADDING_CVAR)
+	end)
+	return ok and type(pad) == "number" and pad or 0
+end
+-- (The user 2026-12-01: "why does name in bar move the debuffs in the bar too? debuffs should sit
+-- nicely above the bar": they hang on the name, and were given the name's move too, so they went
+-- down twice, into the bar. Hung over the name or the bar instead: MEASURE.debuffsOn, below.)
+-- A region's height on screen (nil: not readable).
+local function Height(region)
+	local ok, h, eff = pcall(function() return region:GetHeight(), region:GetEffectiveScale() end)
+	if ok and type(h) == "number" and h > 0 and type(eff) == "number" then return h * eff end
+end
+-- What the debuffs hang on with the name in the bar: the name or the health bar, whichever's top is
+-- higher once the name is in the bar (its middle on the bar's). Hung by one point, bottom left on its
+-- top left (Layout's "aboveleft"), the game's padding apart. (Run qc500: moved by an offset they
+-- went less far than asked in HealthFocus, 3 units 1.2 on screen where the name's 24 were 14.4: the
+-- game anchors the row twice, the bar's left middle and the name's top.)
+-- (Over the bar's border too: the game draws its background 3 over the bar's frame and the target
+-- outline 2 over that (Blizzard_NamePlateUnitFrame.lua, its SELECTED_BORDER_OFFSETS); on the frame's
+-- top they covered the border, the user's shot 2026-12-01 on a targeted plate. The outline counted
+-- shown or not, so targeting a plate can't put it under them.)
+local function DebuffsHang()
+	local copy = Copy()
+	local bar = copy and copy.HealthBarsContainer
+	local health = bar and bar.healthBar
+	if not (copy and bar) then return nil end
+	local barTop, nameTop, nameTo = At(bar, "top"), At(copy.name, "top"), MEASURE.nameY()
+	if not (barTop and nameTop and nameTo) then return nil end
+	local edge = barTop
+	for _, region in ipairs({ health and health.bgTexture, health and health.selectedBorder }) do
+		local top = region and At(region, "top")
+		if top and top > edge then edge = top end
+	end
+	-- (Where the name's top ends up, worked out from the very move Name in bar writes for it, whole
+	-- units: run q3b0a's Classic took the name's middle on the bar's, and its rounded move left its
+	-- top 0.4 over the bar's, the debuffs hung on the bar over it.)
+	local landed = nameTop + (nameTo - (LayoutAt("name", "y").get() or 0)) * copy.name:GetEffectiveScale()
+	if landed >= edge then return "name", 0 end
+	local debuffs = Path(copy, "AurasFrame.DebuffListFrame")
+	local okE, debEff = pcall(function() return debuffs:GetEffectiveScale() end)
+	debEff = okE and type(debEff) == "number" and debEff > 0 and debEff or copy:GetEffectiveScale()
+	return "health", math.ceil((edge - barTop) / debEff - 0.001)
+end
+function MEASURE.debuffsOn()
+	return (DebuffsHang())
+end
+-- The gap over what they hang on: the border's height over the bar, and the game's padding.
+function MEASURE.debuffsGap()
+	local to, over = DebuffsHang()
+	if not to then return nil end
+	return over + DebuffPadding()
+end
 -- (The spell name hangs on the spell icon, and the cast bar sits on the icon: a hang on the
 -- cast bar is a loop Layout refuses (run qae0d's probe). Moved up into the bar instead, its
 -- left kept by the icon.)
@@ -106,16 +162,12 @@ end
 -- icon's row (it sits on the icon's top: Blizzard_NamePlateCastingBar.lua), so the icon is
 -- inside its left end and the spell name, hung on the icon's right, inside it too. (The game
 -- does the same with its Block, Cast Focus and Classic styles: spellNameInsideCastBar.)
-local function Height(region)
-	local ok, h, eff = pcall(function() return region:GetHeight(), region:GetEffectiveScale() end)
-	if ok and type(h) == "number" and h > 0 and type(eff) == "number" then return h * eff end
-end
 function MEASURE.iconInScale()
 	local bar = CastBar()
 	local barH, iconH = Height(bar), Height(bar and bar.Icon)
 	if not (barH and iconH) then return nil end
 	local now = LayoutAt("castIcon", "scale").get() or 1
-	return math.max(0.25, math.min(2, math.floor(now * barH / iconH / 0.05 + 0.5) * 0.05))
+	return math.max(0.25, math.min(2, math.floor(now * barH / iconH * 100 + 0.5) / 100))
 end
 function MEASURE.castDown()
 	local copy, bar = Copy(), CastBar()
@@ -123,16 +175,52 @@ function MEASURE.castDown()
 	if not (copy and barH) then return nil end
 	return -math.floor(barH / copy:GetEffectiveScale() + 0.5)
 end
+-- How far the health bar comes down with the spell icon in the bar: the icon's row, as tall as
+-- the game's icon (its Layout scale taken out). The cast bar drops that far, its bottom from the
+-- icon's top to the row's bottom; the health bar sits on the cast area's top. (Run q769c: down
+-- by the bar's height, 7, the gap was 8.20 to the game's 2.73; at each cast bar height it
+-- wanted about 13 more or less the same.)
+function MEASURE.healthDown()
+	local copy, bar = Copy(), CastBar()
+	local iconH = Height(bar and bar.Icon)
+	if not (copy and iconH) then return nil end
+	local scale = tonumber(LayoutAt("castIcon", "scale").get()) or 1
+	if scale <= 0 then return nil end
+	return -math.floor(iconH / scale / copy:GetEffectiveScale() + 0.5)
+end
+-- The game's health bar width on the preview's copy (its own units: what Width multiplies),
+-- where the client lets Width change. nil: not drawn yet.
+local function BarWidth()
+	if not (ns.plateSizes or {}).width then return nil end
+	local copy = Copy()
+	local bar = copy and copy.HealthBarsContainer
+	local ok, w = pcall(function() return bar:GetWidth() end)
+	if ok and type(w) == "number" and w > 0 then return w end
+end
 -- A list's lines hanging a Layout part on another, a side of it, 2 apart.
 local function Hang(key, to, side)
 	return { { LayoutAt(key, "to"), to }, { LayoutAt(key, "side"), side }, { LayoutAt(key, "gap"), 2 } }
 end
 -- Size's steps: the bars' width and height (where the client lets them change: ns.plateSizes,
 -- Forever the width alone) and the cast bar's height, times the game's.
+-- (The cast bar's height left to Cast bar height, the user 2026-12-01: "Size leaves cast height".)
 local function SizeLines(times)
 	return { { "plateStyleWidth", times, when = function() return (ns.plateSizes or {}).width end },
-		{ "plateStyleHeight", times, when = function() return (ns.plateSizes or {}).height end },
-		{ "plateCastHeight", times } }
+		{ "plateStyleHeight", times, when = function() return (ns.plateSizes or {}).height end } }
+end
+-- Cast bar height's shares: Cast Bars' Height (times the game's cast bar) that makes the cast
+-- bar that share of the health bar's height, both read off the preview's copy. Clamped to
+-- Cast Bars' own slider (50% to 300%), to the hundredth.
+local function CastShare(share)
+	return function()
+		local copy, bar = Copy(), CastBar()
+		local health, cast = Height(copy and copy.HealthBarsContainer), Height(bar)
+		if not (health and cast) then return nil end
+		local now = tonumber((DB() or {}).plateCastHeight) or 1
+		local game = cast / now
+		if game <= 0 then return nil end
+		return math.max(0.5, math.min(3, math.floor(share * health / game * 100 + 0.5) / 100))
+	end
 end
 -- The switches. on / off: { target, value } each; a value may be a function (worked out
 -- as it's set: what's measured, or read). measured: On is any value of its own (it may
@@ -148,34 +236,115 @@ local SWITCHES = {
 	{ id = "nameIn", part = "name", layout = true, label = L["Name in bar"],
 		tip = L["Moves the name down into the health bar."],
 		on = { { LayoutAt("name", "y"), MEASURE.nameY, measured = true },
-			{ LayoutAt("debuffs", "y"), MEASURE.nameY, measured = true } } },
+			{ LayoutAt("debuffs", "to"), MEASURE.debuffsOn, measured = true },
+			{ LayoutAt("debuffs", "side"), "aboveleft" },
+			{ LayoutAt("debuffs", "gap"), MEASURE.debuffsGap, measured = true },
+			-- (No move of their own: the old Name in bar's debuffs y -20 stayed under the hang and put
+			-- them 20 down, run q3552.)
+			{ LayoutAt("debuffs", "y"), nil } } },
+	-- (The user 2026-12-01: "a left center right justified dropdown option for name". Layout's
+	-- name part's align; Center is the game's on Forever (its plates' setup options).)
+	-- (Each written: the game's own differs by its nameplate style, Modern and Block left, the others
+	-- center (Blizzard_NamePlateUnitFrame.lua). None written: it reads as the preview's name is.)
+	-- ("game": none written, the default (Reset, Off); not in the list, which shows what the
+	-- preview's name is then: shows.)
+	{ id = "nameAlign", part = "name", layout = true, label = L["Name alignment"], default = "game",
+		shows = function(state)
+			if state ~= "game" then return state end
+			local copy = Copy()
+			local ok, justify = pcall(function() return copy.name:GetJustifyH() end)
+			local GAME = { LEFT = "left", CENTER = "center", RIGHT = "right" }
+			return ok and GAME[justify] or state
+		end,
+		tip = L["Lines the name up with the left end, middle or right end of the health bar."],
+		choices = {
+			{ "game", L["Game's"], {}, hidden = true },
+			{ "left", L["Left"], { { LayoutAt("name", "align"), "left" } } },
+			{ "center", L["Center"], { { LayoutAt("name", "align"), "center" } } },
+			{ "right", L["Right"], { { LayoutAt("name", "align"), "right" } } },
+		} },
 	{ id = "noName", part = "name", label = L["No name"],
 		tip = L["Hides the name on every plate."],
 		on = { { "styleOver_platePartName", "hide" } } },
 	{ id = "hideLevel", part = "name", forever = true, label = L["No level box"],
 		tip = L["Hides the level box on every plate."],
 		on = { { "styleOver_platePartLevel", "hide" } } },
-	{ id = "spellIn", part = "cast", layout = true, label = L["Spell in bar"],
-		tip = L["Moves the spell's name up into the cast bar."],
-		on = { { LayoutAt("castText", "y"), MEASURE.spellY, measured = true } } },
-	{ id = "iconIn", part = "cast", layout = true, label = L["Icon in bar"],
-		tip = L["Puts the spell icon inside the cast bar's left end, as tall as the bar."],
-		on = { { LayoutAt("castIcon", "scale"), MEASURE.iconInScale, measured = true },
-			{ LayoutAt("cast", "y"), MEASURE.castDown, measured = true } } },
-	-- (Was Spell icon at bar height: the cast bar sits on the icon, so the icon can't go beside
-	-- it, and sized to the bar it was 4 pixels tall, run qae0d. Cast Bars' own Icon instead.)
-	{ id = "noIcon", part = "cast", label = L["No spell icon"],
-		tip = L["Hides the spell's icon by the cast bar."],
-		on = { { "plateCastIcon", false } } },
+	-- (The user 2026-12-01: "a cast bar quick setting to match plate height ... 1/3 1/2 7/8 3/4".
+	-- Measured: the shares are of the health bar's height, so Cast Bars' Height is worked out.
+	-- Read back within 0.1: the bar sits on the icon Cast Bars sizes with it, so it doesn't grow
+	-- in proportion and measures a little off again (run q7279: 1.69 then 1.63); 0.2 apart.)
+	-- (follow: with the spell icon in the bar, its size and the cast bar's move down were measured
+	-- on the bar as it was; scaled with the new height in the same writes, one Undo step. The
+	-- health bar's move is the icon row's, the same at every height (run q769c). The bar's height goes with Height, run qa493: 0.75 and 1.13 gave
+	-- 5.47 and 8.20 from 7.29.)
+	{ id = "castHeight", part = "cast", label = L["Cast bar height"], default = "game",
+		follow = function(writes)
+			if ns.PlateQuickState("spellIcon") ~= "inbar" then return end
+			local new
+			for _, w in ipairs(writes) do if w[1] == "plateCastHeight" then new = w[2] end end
+			new = tonumber(new or Default("plateCastHeight")) or 1
+			local now = tonumber((DB() or {}).plateCastHeight) or 1
+			if now <= 0 or math.abs(new - now) < 0.001 then return end
+			local scale, down = LayoutAt("castIcon", "scale"), LayoutAt("cast", "y")
+			local s, y = tonumber(scale.get()), tonumber(down.get())
+			if s then writes[#writes + 1] = { scale, math.max(0.25, math.min(2, math.floor(s * new / now * 100 + 0.5) / 100)) } end
+			if y then writes[#writes + 1] = { down, math.floor(y * new / now + 0.5) } end
+		end,
+		tip = L["How tall the cast bar is, as a share of the health bar's height."],
+		choices = {
+			{ "game", L["Game's"], {} },
+			{ "third", "1/3", { { "plateCastHeight", CastShare(1 / 3), measured = true, near = 0.1 } } },
+			{ "half", "1/2", { { "plateCastHeight", CastShare(1 / 2), measured = true, near = 0.1 } } },
+			{ "threeQuarters", "3/4", { { "plateCastHeight", CastShare(3 / 4), measured = true, near = 0.1 } } },
+			{ "sevenEighths", "7/8", { { "plateCastHeight", CastShare(7 / 8), measured = true, near = 0.1 } } },
+		} },
+	-- Spell icon and Spell name (the user 2026-12-01: "spell icon/spell name become dropdowns ...
+	-- default, in bar, hidden"; were Icon in bar, Spell in bar, No spell icon and No spell name).
+	-- The game's cast area is two rows: the cast bar, and under its left end the icon, the bar
+	-- sitting on the icon's top and the spell name hung on the icon's right (Blizzard_NamePlate-
+	-- CastingBar.lua, Blizzard_NamePlateUnitFrame.lua's castBarHeight + castIconHeight). In bar:
+	-- the icon as tall as the bar and the bar moved down onto its row; the health bar (and all
+	-- that hangs on it) down as far, or the bar's old row stayed an empty gap (the user's shot).
+	-- The spell name, hung on the icon, is in the bar then too: its own move up taken back.
+	-- (On both clients; In bar, Layout's, on Forever only: retail keeps Hidden, No spell icon's.)
+	{ id = "spellIcon", part = "cast", label = L["Spell icon"], default = "default",
+		tip = L["Where the spell's icon is: the game's spot, inside the cast bar's left end, or hidden."],
+		follow = function(writes, value)
+			if value == "inbar" then writes[#writes + 1] = { LayoutAt("castText", "y"), nil } end
+		end,
+		choices = {
+			{ "default", L["Default"], {} },
+			{ "inbar", L["In bar"], { { LayoutAt("castIcon", "scale"), MEASURE.iconInScale, measured = true },
+				{ LayoutAt("cast", "y"), MEASURE.castDown, measured = true },
+				{ LayoutAt("health", "y"), MEASURE.healthDown, measured = true } } },
+			{ "hidden", L["Hidden"], { { "plateCastIcon", false } } },
+		} },
+	-- (With the icon in the bar the name is in it already: it reads In bar, Default isn't offered,
+	-- and In bar moves nothing more; its move on top put it over the bar, the user's earlier shot.)
+	{ id = "spellName", part = "cast", label = L["Spell name"], default = "default",
+		tip = L["Where the spell's name is: the game's spot, inside the cast bar, or hidden."],
+		readAs = function(state)
+			if state == "default" and ns.PlateQuickState("spellIcon") == "inbar" then return "inbar" end
+			return state
+		end,
+		alias = function(value)
+			if value == "inbar" and ns.PlateQuickState("spellIcon") == "inbar" then return "default" end
+			return value
+		end,
+		offer = function(value)
+			return not (value == "default" and ns.PlateQuickState("spellIcon") == "inbar")
+		end,
+		choices = {
+			{ "default", L["Default"], {} },
+			{ "inbar", L["In bar"], { { LayoutAt("castText", "y"), MEASURE.spellY, measured = true } } },
+			{ "hidden", L["Hidden"], { { "plateCastText", false } } },
+		} },
 	-- (Wide cast bar, gone 2026-12-01: the game's cast bar is the health bar's width already, so
 	-- its On and Off wrote the same and it could never change, the user "i cant turn it off or on".
 	-- No cast bar and No spell name in its place, the user's.)
 	{ id = "noCastBar", part = "cast", label = L["No cast bar"],
 		tip = L["Hides the cast bar on every plate."],
 		on = { { "styleOver_platePartCastBar", "hide" } } },
-	{ id = "noSpellName", part = "cast", label = L["No spell name"],
-		tip = L["Hides the spell's name on the cast bar."],
-		on = { { "plateCastText", false } } },
 	{ id = "castTarget", part = "cast", label = L["Cast's target"],
 		tip = L["Shows who the spell is cast at."],
 		on = { { "plateCastTarget", true } }, off = { { "plateCastTarget", false } } },
@@ -216,10 +385,10 @@ local SWITCHES = {
 	{ id = "size", part = "size", label = L["Size"], default = "medium", -- (smallest first, the game's second)
 		tip = L["How big the plates' bars are."],
 		choices = {
-			{ "small", L["Small"], SizeLines(0.8) },
-			{ "medium", L["Medium"], {} },
-			{ "large", L["Large"], SizeLines(1.2) },
-			{ "larger", L["Larger"], SizeLines(1.4) },
+			{ "small", L["Small"], SizeLines(0.8), times = 0.8 },
+			{ "medium", L["Medium"], {}, times = 1 },
+			{ "large", L["Large"], SizeLines(1.2), times = 1.2 },
+			{ "larger", L["Larger"], SizeLines(1.4), times = 1.4 },
 		} },
 }
 ns.PLATE_QUICK_SWITCHES = SWITCHES -- (the tests and the offline check read them)
@@ -277,17 +446,24 @@ end
 
 -- (A list's measured line: what it measures now, within 2 (its sides told apart); with no
 -- plate to read, any value of its own.)
-local function NearMeasure(target, value)
+local function NearMeasure(target, value, near)
 	local now = Get(target)
 	local wanted = Value(value)
 	if wanted ~= nil then
 		local a = now == nil and Default(target) or now
-		return type(a) == "number" and math.abs(a - wanted) <= 2
+		return type(a) == "number" and math.abs(a - wanted) <= (near or 2)
 	end
 	return now ~= nil and not Same(now, Default(target))
 end
 -- A list's value now, or "custom".
+local ChoiceStateRaw
 local function ChoiceState(sw)
+	local state = ChoiceStateRaw(sw)
+	-- (readAs: a list whose value another settles, Spell name's with the icon in the bar.)
+	if sw.readAs then state = sw.readAs(state) end
+	return state
+end
+ChoiceStateRaw = function(sw)
 	local targets = Targets(sw)
 	for _, choice in ipairs(sw.choices) do
 		local all = true
@@ -295,7 +471,7 @@ local function ChoiceState(sw)
 			local line = ChoiceLine(choice, target)
 			local ok
 			if not line then ok = Same(Get(target), Default(target))
-			elseif line.measured then ok = NearMeasure(target, line[2])
+			elseif line.measured then ok = NearMeasure(target, line[2], line.near)
 			else ok = Same(Get(target), Value(line[2])) end
 			if not ok then all = false break end
 		end
@@ -321,6 +497,8 @@ end
 
 -- What a list writes for a value: its lines, every other target back to its default.
 local function ChoiceWrites(sw, value)
+	local asked = value
+	if sw.alias then value = sw.alias(value) end
 	local picked
 	for _, choice in ipairs(sw.choices) do if choice[1] == value then picked = choice end end
 	if not picked then return {} end
@@ -334,7 +512,11 @@ local function ChoiceWrites(sw, value)
 			writes[#writes + 1] = { target, Default(target) }
 		end
 	end
-	if sw.layout and #Lines(picked[3]) > 0 then writes[#writes + 1] = { "plateLayout", true } end
+	-- (Layout's switch on with a choice that moves a Layout part: it does nothing while it's off.)
+	local moves = false
+	for _, line in ipairs(Lines(picked[3])) do if type(line[1]) == "table" and line[1].layout then moves = true end end
+	if moves then writes[#writes + 1] = { "plateLayout", true } end
+	if sw.follow then sw.follow(writes, asked) end
 	return writes
 end
 -- What a switch writes, turned on or off ({ target, value } each, for Studio.Apply); a
@@ -366,10 +548,15 @@ local function ChoiceField(sw)
 	local field = { default = DefaultOf(sw), noHover = true }
 	function field.get()
 		local state = ChoiceState(sw)
-		return state == "custom" and DefaultOf(sw) or state
+		state = state == "custom" and DefaultOf(sw) or state
+		if sw.shows then state = sw.shows(state) end
+		return state
 	end
 	function field.follows() return ChoiceState(sw) == DefaultOf(sw) end
-	function field.writes(value) return ChoiceWrites(sw, value == nil and DefaultOf(sw) or value) end
+	function field.writes(value)
+		local writes = ChoiceWrites(sw, value == nil and DefaultOf(sw) or value)
+		return writes
+	end
 	function field.set(value)
 		for _, w in ipairs(field.writes(value)) do ns.StyleKeyPut(w[1], w[2]) end
 	end
@@ -429,7 +616,7 @@ local PARTS = {
 	{ id = "cast", label = L["Cast bar"],
 		tip = L["These change the Cast Bars tab, the Layout tab's All plates and the Style hub's Overrides."] },
 	{ id = "parts", label = L["Parts"], tip = L["These change the Layout tab's All plates and the Style hub's Overrides."] },
-	{ id = "size", label = L["Size"], tip = L["This changes the bars' size, as Default's Width and Height and Cast Bars' Height do."] },
+	{ id = "size", label = L["Size"], tip = L["This changes the bars' size, as Default's Width and Height do."] },
 }
 local parts = {}
 for _, part in ipairs(PARTS) do
@@ -438,8 +625,24 @@ for _, part in ipairs(PARTS) do
 		if sw.part == part.id then
 			local opts = { tip = sw.tip, shown = Shown(sw), tag = Tag(sw) }
 			if sw.choices then
-				local options = {}
-				for _, choice in ipairs(sw.choices) do options[#options + 1] = { choice[1], choice[2] } end
+				-- (Size's: each one's health bar width in pixels after its name, the user 2026-12-01: "its
+				-- hard to show this change in the previewer ... just add the pixel width". Worked out as
+				-- the list opens, off the game's own bar on the preview's copy.)
+				local function options()
+					local list, width = {}, sw.id == "size" and BarWidth()
+					for _, choice in ipairs(sw.choices) do
+						local text = choice[2]
+						if width and choice.times then text = ("%s (%d px)"):format(text, math.floor(width * choice.times + 0.5)) end
+						-- (offer: a choice left out while it means nothing, Spell name's Default with the icon in the bar.)
+						-- (A choice that moves a Layout part: Forever only, as Layout is.)
+						local layoutOnly = false
+						for _, line in ipairs(choice[3]) do if type(line[1]) == "table" and line[1].layout then layoutOnly = true end end
+						if (not sw.offer or sw.offer(choice[1])) and not (layoutOnly and ns.isRetail) and not choice.hidden then
+							list[#list + 1] = { choice[1], text }
+						end
+					end
+					return list
+				end
 				props[#props + 1] = R.Drop(FieldOf(sw), sw.label, options, opts)
 			else
 				props[#props + 1] = R.Switch(FieldOf(sw), sw.label, opts)

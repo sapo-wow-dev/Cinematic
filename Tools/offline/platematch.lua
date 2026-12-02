@@ -149,8 +149,14 @@ local done = Has(log, "DONE: ")
 -- (16 skips: the preview's 11, and the layout steps' 5 measured ones (offline places nothing, no fight).)
 -- (+1: the editor beside the preview, not measured offline, 2026-11-25; +1: no player's class icon up
 -- offline, layoutlive's Class icon check, 2026-12-01; +23: the Quick tab's measured places, 2026-12-01
--- (crowd control's sides hang now, no longer measured: read back offline too).)
-Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 41 skip", 1, true) ~= nil,
+-- (crowd control's sides hang now, no longer measured: read back offline too); +6: the name's
+-- alignment, each value placed and kept through the game's pass, 2026-12-01; +5: Cast bar height's
+-- 4 measured shares and its gap check, +2 its icon-as-tall checks on the game's, 2026-12-01; +6: the
+-- Custom tag's room on the list rows, 2026-12-01. Shots: the Spell icon and Spell name lists'
+-- In bar shots are measured ones, not taken offline; +4 skips, +1 shot: the cast bar height probe
+-- with the icon the game's, 2026-12-01; +14 skips, +1 shot: the lists' boxes whole, Left picked off
+-- the dropdown, the cast bar on its icon at each height, 2026-12-01.)
+Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 85 skip", 1, true) ~= nil,
 	done or Has(log, "verdict FAIL") or Has(log, "STOPPED"))
 Check("no Lua error in the test", Has(log, "FAIL Lua error") == nil, Has(log, "FAIL Lua error"))
 Check("full: the proven steps run too", Has(log, "proven, left out") == nil and Has(log, "step 1 templates") ~= nil)
@@ -188,7 +194,7 @@ Check("the page: on, the preview and its picks tried; off, the off card", Count(
 	and Count(log, "verdict PASS page: page switch off: the off card shows") == 1
 	and Count(log, "verdict SKIP page: no real layout to measure") == 1)
 Check("a shot per sample, per state, the open dropdown, per page state, the compare and the layout",
-	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 16, shots)
+	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 24, shots)
 	-- (+16: the Quick tab's four sub-tabs, its switches on the preview (no name; name in the bar; the
 	-- icon in the bar; spell name hidden; the shield off and on; no cast bar; the marker on top; crowd
 	-- control on the left; Size Larger), your target's plate, and all off, 2026-12-01.)
@@ -222,15 +228,18 @@ done = Has(log, "DONE: ")
 Check("plain: finished, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil, done or Has(log, "verdict FAIL"))
 -- (The page's step only: the three layout steps proven, runs q57bf, q2431 and (with the Class icon
 -- part, 2026-12-01) q6829.)
--- (+ the Quick tab's step, 2026-12-01, proven in run q7562: of nine.)
-Check("plain: the page's step only, of nine", Has(log, "start: /cine debug platematch, .*1 of 9 step") ~= nil
+-- (+ the Quick tab's step, 2026-12-01, proven in run q7562: of nine. + Name alignment as you pick it,
+-- 2026-12-01, new, so run too: 2 of 10.)
+Check("plain: the page's step and the new one, of ten", Has(log, "start: /cine debug platematch, .*2 of 10 step") ~= nil
 	and Has(log, "step %d stylepage") ~= nil and Has(log, "step %d quickpage") == nil and Has(log, "step %d preview") == nil,
 	Has(log, "start:"))
 Check("plain: each unit with its debuffs and crowd control, no state loop", Count(log, "verdict PASS stylepage: page state %a+:") == 0
 	and Count(log, "verdict SKIP stylepage: %a+: places not read") == 4, Count(log, "places not read"))
 Check("plain: the theme pointed at checked (new on the previewer)", Has(log, "verdict PASS stylepage: a theme pointed at") ~= nil)
--- (Opened once: Nameplate Style. The Layout and Quick tabs' steps are proven, left out.)
-Check("plain: the off pass, the state loop and Customize left out", #opened - openedBefore == 1
+-- (Opened twice: Nameplate Style, and Nameplate Quick for the new step. The Layout and Quick tabs'
+-- steps are proven, left out.)
+-- (3: and Nameplate Quick again after your target's plate is shot, the settings hidden for it.)
+Check("plain: the off pass, the state loop and Customize left out", #opened - openedBefore == 3
 	and Has(log, "verdict PASS stylepage: page switch off") == nil and Has(log, "verdict PASS stylepage: Customize opens") == nil
 	-- (2026-11-25 Style Studio: 2 proven lines, was 3; the Customize button is gone, its proven check with it.
 	-- OK'd by the user.)

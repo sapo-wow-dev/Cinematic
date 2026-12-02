@@ -42,7 +42,8 @@ Check(table.concat(PARTS, ",") == "Name,Cast bar,Parts,Size", "its sub-tabs: " .
 local SW = ns.PLATE_QUICK_SWITCHES
 -- (15 since 2026-12-01: Wide cast bar out, No cast bar and No spell name in; Gray if locked now
 -- Can't interrupt; No name and Icon in bar in; Marker on left, Crowd on top and Compact plates now
--- the Marker, Crowd control and Size lists.)
+-- the Marker, Crowd control and Size lists; then the Name alignment and Cast bar height lists;
+-- Spell in bar, Icon in bar, No spell icon and No spell name now the Spell icon and Spell name lists.)
 Check(SW and #SW == 15, "fifteen switches and lists: " .. tostring(SW and #SW))
 
 -- Each switch's row (its prop and part) by its label.
@@ -241,6 +242,81 @@ for _, sw in ipairs(SW) do
 			Check(prop.tag(db, false) == nil, sw.id .. ": no tag after Reset")
 		end
 		db.plateLayout = beforeKeys.plateLayout
+	end
+end
+
+-- 4. Spell icon In bar (the user 2026-12-01: Icon in bar hid Spell in bar, and left a gap): its In
+-- bar moves the health bar down with the cast bar and takes the spell name's own move back; the
+-- Spell name list then reads In bar, doesn't offer Default, and its In bar writes no move.
+-- (Measured: set here as the moves would be, as nothing is measured offline.)
+do
+	local SWBY = {}
+	for _, sw in ipairs(SW) do SWBY[sw.id] = sw end
+	local nameProp = RowOf(SWBY.spellName)
+	local all = ns.PlateLayoutGet("all", true)
+	local function HasWrite(writes, part, field, value)
+		for _, w in ipairs(writes or {}) do
+			if type(w[1]) == "table" and w[1].part == part and w[1].field == field and w[2] == value then return true end
+		end
+		return false
+	end
+	all.parts.castText = { y = 10 }
+	Check(ns.PlateQuickState("spellName") == "inbar", "Spell name reads In bar with its move: " .. tostring(ns.PlateQuickState("spellName")))
+	Check(HasWrite(ns.PlateQuickWrites("spellIcon", "inbar"), "castText", "y", nil), "Spell icon In bar takes the spell name's move back")
+	local cast
+	for _, choice in ipairs(SWBY.spellIcon.choices) do if choice[1] == "inbar" then cast = choice[3] end end
+	local fields = {}
+	for _, line in ipairs(cast or {}) do if type(line[1]) == "table" then fields[#fields + 1] = line[1].part .. "." .. line[1].field end end
+	table.sort(fields)
+	Check(table.concat(fields, ",") == "cast.y,castIcon.scale,health.y", "Spell icon In bar moves the icon, the cast bar and the health bar: "
+		.. table.concat(fields, ","))
+	all.parts.castText = nil
+	all.parts.castIcon, all.parts.cast, all.parts.health = { scale = 0.55 }, { y = -7 }, { y = -7 }
+	Check(ns.PlateQuickState("spellIcon") == "inbar", "Spell icon reads In bar with its moves: " .. tostring(ns.PlateQuickState("spellIcon")))
+	Check(ns.PlateQuickState("spellName") == "inbar", "Spell name reads In bar with the icon in the bar: "
+		.. tostring(ns.PlateQuickState("spellName")))
+	local opts = nameProp and nameProp.options
+	opts = type(opts) == "function" and opts() or opts or {}
+	local ids = {}
+	for _, o in ipairs(opts) do ids[#ids + 1] = o[1] end
+	local want = ns.isRetail and "hidden" or "inbar,hidden"
+	Check(table.concat(ids, ",") == want, "Spell name offers " .. want .. " with the icon in the bar: " .. table.concat(ids, ","))
+	Check(not HasWrite(ns.PlateQuickWrites("spellName", "inbar"), "castText", "y", 10)
+		and HasWrite(ns.PlateQuickWrites("spellName", "inbar"), "castText", "y", nil), "Spell name In bar moves nothing more then")
+	all.parts.castIcon, all.parts.cast, all.parts.health = nil, nil, nil
+	Check(ns.PlateQuickState("spellName") == "default", "Spell name back to Default with the icon back: " .. tostring(ns.PlateQuickState("spellName")))
+end
+
+-- 4b. On retail the Spell icon and Spell name lists show, without In bar (Layout's, Forever only).
+do
+	for _, sw in ipairs(SW) do
+		if sw.id == "spellIcon" or sw.id == "spellName" then
+			local prop = RowOf(sw)
+			local opts = prop and prop.options
+			opts = type(opts) == "function" and opts() or opts or {}
+			local ids = {}
+			for _, o in ipairs(opts) do ids[#ids + 1] = o[1] end
+			local want = ns.isRetail and "default,hidden" or "default,inbar,hidden"
+			Check(table.concat(ids, ",") == want, sw.id .. " offers " .. want .. ": " .. table.concat(ids, ","))
+		end
+	end
+end
+
+-- 5. Size's choices name the health bar's width in pixels where Width changes (ns.plateSizes),
+-- the game's bar on the preview's copy times each size; else the plain names.
+do
+	local sizeProp
+	for _, sw in ipairs(SW) do if sw.id == "size" then sizeProp = RowOf(sw) end end
+	local opts = sizeProp and sizeProp.options
+	opts = type(opts) == "function" and opts() or opts or {}
+	local texts = {}
+	for _, o in ipairs(opts) do texts[#texts + 1] = tostring(o[2]) end
+	local joined = table.concat(texts, ", ")
+	if (ns.plateSizes or {}).width and ns.plateQuickPage and ns.plateQuickPage.holder
+		and ns.plateQuickPage.holder.gamePlate and ns.plateQuickPage.holder.gamePlate.gameCopy then
+		Check(joined:find("Small %(%d+ px%)") and joined:find("Larger %(%d+ px%)"), "Size's choices with their widths: " .. joined)
+	else
+		Check(not joined:find("px"), "Size's choices plain where there's no width to give: " .. joined)
 	end
 end
 

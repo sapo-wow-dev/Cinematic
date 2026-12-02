@@ -74,6 +74,9 @@ local SIDES = {
 	above = { "BOTTOM", "TOP", 0, 1, "Above" }, below = { "TOP", "BOTTOM", 0, -1, "Below" },
 	inleft = { "LEFT", "LEFT", 1, 0, "Inside left" }, inright = { "RIGHT", "RIGHT", -1, 0, "Inside right" },
 	center = { "CENTER", "CENTER", 0, 0, "On its center" },
+	-- (Above, its left ends lined up: Nameplate Quick's Name in bar hangs the debuffs so, as the game
+	-- lines them up. Not in the page's list of sides below.)
+	aboveleft = { "BOTTOMLEFT", "TOPLEFT", 0, 1, "Above, left ends lined up" },
 }
 ns.PLATE_LAYOUT_SIDES = { "right", "left", "above", "below", "inleft", "inright", "center" }
 ns.PLATE_LAYOUT_SIDE_INFO = SIDES
@@ -163,13 +166,16 @@ local function PartMoves(p)
 		and true or false
 end
 ns.PlateLayoutPartMoves = PartMoves
+-- The name's alignment (its part's align: Nameplate Quick's Name alignment), nil the game's.
+local NAME_ALIGN = { left = "LEFT", center = "CENTER", right = "RIGHT" }
 -- Whether a layout changes anything.
 local function LayoutMoves(layout)
 	if type(layout) ~= "table" then return false end
 	if layout.center == "balanced" then return true end
 	if layout.center == "custom" and (Num(layout.cx, 0) ~= 0 or Num(layout.cy, 0) ~= 0) then return true end
-	for _, p in pairs(type(layout.parts) == "table" and layout.parts or {}) do
+	for key, p in pairs(type(layout.parts) == "table" and layout.parts or {}) do
 		if PartMoves(p) then return true end
+		if key == "name" and type(p) == "table" and NAME_ALIGN[p.align] then return true end
 	end
 	return false
 end
@@ -301,6 +307,19 @@ local function Watch(frame, plate)
 		end)
 	end
 	return t
+end
+
+-- The game's anchors on a frame Layout has moved, as { point, relative, relativePoint, x, y }
+-- (nil: not moved, so the anchors on it are the game's). Cast Bars sizes the cast bar from
+-- these: read off the bar they'd hold Layout's move, and Layout, hearing Cast Bars set them,
+-- would take them as the game's and move them again, each pass (run q4c8f: Icon in bar's
+-- -7 became -70, -140, -210 as Size changed the cast bar's height).
+function ns.PlateLayoutHeldAnchors(frame)
+	local t = frame and track[frame]
+	if not (t and t.held and t.anchors and #t.anchors > 0) then return nil end
+	local out = {}
+	for i, a in ipairs(t.anchors) do out[i] = { a[1], a[2], a[3], a[4], a[5] } end
+	return out
 end
 
 -- ---------------------------------------------------------------------------
@@ -471,6 +490,10 @@ local function Place(frame, t, dx, dy, scale, hang)
 		.. hang[4] .. "," .. hang[5]) or "")
 	if t.applied == key then return end
 	if not hang and not (t.anchors and #t.anchors > 0) then return end -- (nothing of the game's to move yet)
+	-- (Held from here till put back: ns.PlateLayoutHeldAnchors. Before the first SetPoint, and kept
+	-- through another's ClearAllPoints, which clears applied: run q7279, Cast Bars sizing the bar
+	-- in that gap read Layout's move as the game's, the gap under the bar 1.8 off.)
+	t.held = true
 	local base = t.scale or 1
 	local ok, err = pcall(function()
 		busy = true
@@ -508,7 +531,7 @@ local function PutBack(frame, t)
 	end)
 	busy = false
 	if not ok then Fail("putting a part back", err) end
-	t.applied, t.appliedScale = nil, 1
+	t.applied, t.appliedScale, t.held = nil, 1, nil
 end
 
 -- The frame a part is hung on: another part's, or the unit frame ("plate").
@@ -619,6 +642,62 @@ local function Loops(frame, target, unitFrame, depth, seen)
 		end
 	end
 	return false
+end
+
+-- The name aligned as its part says (nil: the game's, put back). The game sets its own in
+-- each layout pass (UpdateAnchors: Blizzard_NamePlateUnitFrame.lua), so this runs after each.
+-- A plate showing its name alone keeps it centered over itself (PlateParts' CentreName, and
+-- the game's own then). [name text] = the game's alignment.
+local aligned = setmetatable({}, { __mode = "k" })
+-- A name hung by one middle point (the game's Classic style: its BOTTOM on the bar's TOP) is a
+-- box as wide as its text, so its alignment moves nothing: stretched across what it hangs on,
+-- the same side points left and right, while it's aligned; put back after. (The user 2026-12-01,
+-- twice: "name alignment not working". The test's style hung it by both sides; Classic doesn't.)
+local spanned = setmetatable({}, { __mode = "k" })
+local function SpanName(name, on)
+	if on then
+		local points = ReadAnchors(name)
+		if not (points and #points == 1) then return end
+		local p = points[1]
+		local point, rel, relPoint = p[1], p[2], p[3]
+		if type(point) ~= "string" or type(relPoint) ~= "string" or point:find("LEFT") or point:find("RIGHT") then return end
+		local function Side(at, side) return at == "CENTER" and side or at .. side end
+		spanned[name] = points
+		busy = true
+		pcall(function()
+			name:ClearAllPoints()
+			name:SetPoint(Side(point, "LEFT"), rel, Side(relPoint, "LEFT"), 0, p[5])
+			name:SetPoint(Side(point, "RIGHT"), rel, Side(relPoint, "RIGHT"), 0, p[5])
+		end)
+		busy = false
+	elseif spanned[name] then
+		local points = spanned[name]
+		spanned[name] = nil
+		busy = true
+		pcall(function()
+			name:ClearAllPoints()
+			for _, p in ipairs(points) do name:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+		end)
+		busy = false
+	end
+end
+local function AlignName(unitFrame, align)
+	local name = unitFrame.name
+	if not (name and name.SetJustifyH and name.GetJustifyH) then return end
+	local want = NAME_ALIGN[align]
+	if want then
+		local okOnly, only = pcall(function() return unitFrame.IsShowOnlyName and unitFrame:IsShowOnlyName() end)
+		if (okOnly and only == true) or (ns.PlateNameCentred and ns.PlateNameCentred(name)) then want = nil end
+	end
+	SpanName(name, want ~= nil)
+	if want then
+		local now = name:GetJustifyH()
+		if aligned[name] == nil then aligned[name] = now or "CENTER" end
+		if now ~= want then pcall(name.SetJustifyH, name, want) end
+	elseif aligned[name] ~= nil then
+		if not (ns.PlateNameCentred and ns.PlateNameCentred(name)) then pcall(name.SetJustifyH, name, aligned[name]) end
+		aligned[name] = nil
+	end
 end
 
 local layoutHooked = setmetatable({}, { __mode = "k" })
@@ -774,6 +853,7 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 			end
 		end
 	end
+	AlignName(unitFrame, layout and parts.name and parts.name.align or nil)
 end
 ApplyPlate = function(plate) ns.Guard(ApplyPlateLayout, plate) end
 -- Whether Cinematic hides a plate's level box (PlateParts.lua's ApplyPlate,

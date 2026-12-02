@@ -1131,8 +1131,6 @@ function ns.PlatePreviewFit(holder, width, height, lift)
 	holder.gameShift, holder.gameScale, holder.gameLift = nil, scale, lift
 	holder:Refresh()
 	if not copy then return end
-	-- The page's Width and Height on the copy, as real plates have them.
-	holder.sizeSkipped = ns.SizePlateCopy and ns.SizePlateCopy(copy) or nil
 	-- The layout, when the Layout page is on (Forever): the sample unit's kind's.
 	local layout = false
 	if holder.layoutOverride ~= nil then

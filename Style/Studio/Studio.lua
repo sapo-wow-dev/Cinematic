@@ -251,7 +251,10 @@ local function MakeRow(body, entry)
 	end
 	-- (prop.tag(db, variant): a short word after the control, nil for none: Nameplate Quick's
 	-- "Custom", a switch whose settings were changed on another tab. PlateQuickPage.lua.)
-	if prop.tag and control then
+	-- (A list's tag in its own box, in the tag's color, not after it: after a 200-wide list it ran
+	-- past the reset x and off the panel, and the list narrowed for it cut "Medium (207 px)", the
+	-- user 2026-12-01 on Nameplate Quick.)
+	if prop.tag and control and kind ~= "drop" then
 		row.tag = C.Text(row, "GameFontNormalSmall", C.AMBER)
 		row.tag:SetPoint("LEFT", control, "RIGHT", 8, 0)
 	end
@@ -286,6 +289,14 @@ local function MakeRow(body, entry)
 			local word = prop.tag(db, Variant())
 			self.tag:SetText(word or "")
 			self.tag:SetShown(word ~= nil)
+		elseif prop.tag and kind == "drop" and self.control.text then
+			local word = prop.tag(db, Variant())
+			if word then
+				self.control.text:SetText(word)
+				self.control.text:SetTextColor(C.AMBER[1], C.AMBER[2], C.AMBER[3])
+			else
+				self.control.text:SetTextColor(0.85, 0.85, 0.85) -- (the box's own, C.Button's Paint)
+			end
 		end
 		local on = prop.free or not f.switch or ns.StyleOn(f.switch, db)
 		if on and prop.test then on = prop.test(db, Variant()) and true or false end
