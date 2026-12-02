@@ -805,7 +805,9 @@ function ns.ApplyHealVisionFrames()
 	sinceScan = RESCAN_EVERY
 	Scan()
 	UpdateAll()
-	-- (Its loop on or off at once: the page's switch, CineMode's start.)
+	-- (Its loop on or off at once: the page's switch, CineMode's start. With
+	-- nothing found, its once-a-second look in a group: below.)
+	if ns.HealVisionIdleLook and not next(members) then ns.HealVisionIdleLook() end
 	if ns.WakeHealVisionLoop then ns.WakeHealVisionLoop() end
 	if ns.ApplyHealVisionPlates then ns.ApplyHealVisionPlates() end -- (the plates go by the same settings: below)
 end
@@ -824,7 +826,8 @@ local applyPending = false
 local watcher = CreateFrame("Frame")
 for _, event in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_CONNECTION", "UNIT_IN_RANGE_UPDATE",
 	"UNIT_AURA", "PLAYER_SPECIALIZATION_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
-	"PLAYER_TARGET_CHANGED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do -- (dying, releasing, back: its rule may read dead)
+	"PLAYER_TARGET_CHANGED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", -- (dying, releasing, back: its rule may read dead)
+	"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do -- (a fight starting or ending: In combat, its rule's combat)
 	pcall(watcher.RegisterEvent, watcher, event) -- (not every client has every event)
 end
 watcher:SetScript("OnEvent", function(_, event, unit)
@@ -834,6 +837,16 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 		for _, frame in ipairs(byUnit[unit]) do Update(frame) end
 	elseif event == "PLAYER_TARGET_CHANGED" then
 		UpdateAll()
+	elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+		-- (At once, in a group: In combat comes on with the fight, not at the
+		-- next rescan up to 5 s in. Solo there's nothing to find. The Calm
+		-- Timer after it: again as it runs out (and as it's cut short: OnCalmEnd).)
+		if IsInGroup() then ns.ApplyHealVisionFrames() end
+		if event == "PLAYER_REGEN_ENABLED" and ns.db then
+			C_Timer.After((ns.db.calmTime or 0) + 0.1, function()
+				if IsInGroup() and not InCombatLockdown() then ns.ApplyHealVisionFrames() end
+			end)
+		end
 	else
 		-- (After the game has set its frames up for the new group, or place:
 		-- the Vision grid may say otherwise there. Once for a burst: joining
@@ -847,6 +860,12 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 		end
 	end
 end)
+-- (The Calm Timer cut short, back to full health: its Vision goes as it ends.)
+if ns.OnCalmEnd then
+	ns.OnCalmEnd(function()
+		C_Timer.After(0, function() if IsInGroup() then ns.ApplyHealVisionFrames() end end)
+	end)
+end
 -- A Heal Vision row ticked, with its page on (ns.HealVisionAny reads only
 -- the rows and its rule: with the page off it kept this loop going every
 -- frame, 2026-11-20).
@@ -856,33 +875,55 @@ end
 -- (Runs only while a Heal Vision is on or still has frames: no loop at all
 -- otherwise.)
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
--- (No member to fade and nothing to put back: asleep between rescans, every
--- RESCAN_EVERY, which is when a Vision coming on (a fight, a rule) was found
--- before too; group and place changes still rescan at once, by event. Solo
--- with a row ticked it ran every frame doing nothing: the replay bench's
--- engine map, 2026-12-01.)
-local idle = { sleeping = false }
+-- No member to fade and nothing to put back: the loop asleep. Solo, nothing
+-- at all (no member frames; joining a group rescans by event). In a group,
+-- the cheap question every WANT_EVERY: is a Vision wanted here now? Scanned
+-- as the answer changes (a rule's fact with no event of its own: an enemy
+-- near, night, weather), and every RESCAN_EVERY while it's wanted with no
+-- member found, as before. A fight starting or ending and the Calm Timer's
+-- end rescan at once (events below). (Solo with a row ticked it ran every
+-- frame doing nothing, then a rescan every 5 s: the replay bench's engine
+-- map, 2026-12-01.)
+local WANT_EVERY = 1 -- seconds
+local idle = { sleeping = false, timer = false, wanted = nil, scannedAt = -math.huge }
+local function IdleLook()
+	idle.timer = false
+	if next(members) or next(touched) or not VisionWanted() or not IsInGroup() then return end
+	local want = Wanted("healVision") and true or false
+	if want ~= idle.wanted or (want and GetTime() - idle.scannedAt >= RESCAN_EVERY) then
+		idle.wanted, idle.scannedAt = want, GetTime()
+		Scan()
+		UpdateAll()
+		if next(members) or next(touched) then
+			idle.sleeping = false
+			ns.WakeFeatureLoop(watcher)
+			return
+		end
+	end
+	idle.timer = true
+	C_Timer.After(WANT_EVERY, IdleLook)
+end
+-- (After a group or place change, or a setting: the look starts again, in a group.)
+function ns.HealVisionIdleLook()
+	idle.sleeping = false
+	if not idle.timer and IsInGroup() then
+		idle.timer = true
+		C_Timer.After(WANT_EVERY, IdleLook)
+	end
+end
 ns.WakeHealVisionLoop = ns.FeatureLoop(watcher, ns.Profiled("Heal Vision loop", function(_, elapsed)
 	if not next(members) and not next(touched) and not VisionWanted() then
 		return
 	end
 	if not next(members) and not next(touched) then
-		sinceScan = sinceScan + elapsed
-		if sinceScan >= RESCAN_EVERY then
-			sinceScan = 0
-			Scan()
-			UpdateAll()
-		end
-		if not next(members) and not next(touched) and not idle.sleeping then
+		if not idle.sleeping then
 			idle.sleeping = true
+			idle.wanted = Wanted("healVision") and true or false
 			ns.WakeFeatureLoop(watcher)
-			C_Timer.After(math.max(0.1, RESCAN_EVERY - sinceScan), function()
-				idle.sleeping = false
-				sinceScan = RESCAN_EVERY -- (scans as it wakes)
-				ns.WakeFeatureLoop(watcher)
-			end)
+			ns.HealVisionIdleLook()
+			idle.sleeping = true -- (HealVisionIdleLook clears it for the events' wakes)
 		end
-		if not next(members) then return end
+		return
 	end
 	-- The mouse over the frames: everyone fades in (as fast as CineMode's
 	-- frames), and out again once it's gone.

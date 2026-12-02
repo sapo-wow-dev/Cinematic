@@ -67,8 +67,30 @@ if heal then
 	Check("Heal Vision: page on again: loop at once", heal._scripts.OnUpdate ~= nil)
 	-- (No member to fade: after a frame it sleeps till its next rescan, on a
 	-- timer; it ran every frame doing nothing, the replay bench 2026-12-01.)
+	-- (Its timers caught: solo none, in a group the once-a-second look.)
+	local timers = {}
+	local after = C_Timer.After
+	rawset(C_Timer, "After", function(secs, fn) timers[#timers + 1] = { secs = secs, fn = fn } end)
+	local inGroup = false
+	local isInGroup = IsInGroup
+	rawset(_G, "IsInGroup", function() return inGroup end)
 	pcall(heal._scripts.OnUpdate, heal, 0.05)
-	Check("Heal Vision: no members after a frame: asleep (no loop) till its rescan", not Running())
+	Check("Heal Vision: no members after a frame: asleep (no loop)", not Running())
+	Check("Heal Vision: solo, asleep with no timer at all (no rescan)", #timers == 0, #timers)
+	inGroup = true
+	ns.ApplyHealVisionFrames() -- (as a group change does)
+	Check("Heal Vision: in a group with nothing found, its once-a-second look starts",
+		#timers == 1 and timers[1].secs == 1, timers[1] and timers[1].secs)
+	-- (A fight starting, in a group: rescanned at once.)
+	local applied = 0
+	local apply = ns.ApplyHealVisionFrames
+	ns.ApplyHealVisionFrames = function(...) applied = applied + 1 return apply(...) end
+	heal:GetScript("OnEvent")(heal, "PLAYER_REGEN_DISABLED")
+	Check("Heal Vision: a fight starting in a group rescans at once", applied == 1, applied)
+	ns.ApplyHealVisionFrames = apply
+	inGroup = false
+	rawset(_G, "IsInGroup", isInGroup)
+	rawset(C_Timer, "After", after)
 	-- (With its rule, the rows don't decide: no rule and no row, nothing.)
 	local rules, rule = db.frameRules, db.frameRules and db.frameRules.healVision
 	db.healVisionInWorld = false
