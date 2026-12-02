@@ -40,7 +40,7 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	-- (Your buffs and who cast them: a damage shield of yours, someone else's, or none.)
 	C_Spell = C_Spell or {}
 	local spellNames = { [467] = "Thorns", [1075] = "Thorns", [7294] = "Retribution Aura", [324] = "Lightning Shield",
-		[2947] = "Fire Shield", [1292573] = "Wound", [12294] = "Mortal Strike" }
+		[2947] = "Fire Shield", [1292573] = "Wound", [12294] = "Mortal Strike", [1822] = "Rake" }
 	local baseName = C_Spell.GetSpellName
 	C_Spell.GetSpellName = function(id) return spellNames[id] or (baseName and baseName(id)) end
 	C_UnitAuras = C_UnitAuras or {}
@@ -216,6 +216,10 @@ local SEQ = {
 		Frames(0.5)
 		mobOnYou = true Thorns() Frames(0.3) OnYou()
 	end,
+	-- run q5436 26.606: PLAYER_SWING, your Rake cast, one line and Rake's hit in
+	-- one instant (the swing missed: no line), the swing's MISS on the plate
+	-- 1 s later: both yours.
+	abilityInSwingFrame = function() PlayerSwing() Cast(1822) Line() Swing() Frames(1) Miss("MISS") end,
 	slowSwings = function()
 		PlayerSwing() Line() Frames(0.96) PlayerSwing() Line() Frames(0.1) Swing() Frames(0.4) Swing()
 	end,
@@ -225,7 +229,8 @@ local ORDER = { "spellInstant", "swingInstant", "swingLead", "strangerSwing", "s
 	"swingLeadSpellBetween", "thorns", "thornsNoHitOnYou", "thornsMobNotOnYou", "thornsTickSwingFrame", "swingMarkFirst",
 	"swingMarkAfter", "strangerSpellOnSwingLine", "thornsInPhysicalInstant", "thornsAfterLineInInstant", "slowSwings",
 	"thornsSlowHitOnYou", "procMissThenSwing", "strangerMissNoCast", "abilityDodged",
-	"swingDodgedNoLine", "strangerDodge", "thornsNotYours", "thornsNoShieldOnYou", "thornsCastInFight" }
+	"swingDodgedNoLine", "strangerDodge", "thornsNotYours", "thornsNoShieldOnYou", "thornsCastInFight",
+	"abilityInSwingFrame" }
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -291,6 +296,7 @@ Matrix.Run({
 		{ "seq=thornsNotYours", "mine=0 out=1 drawn=none" },
 		{ "seq=thornsNoShieldOnYou", "mine=0 out=1 drawn=none" },
 		{ "seq=thornsCastInFight", "mine=1 out=0 drawn=s" },
+		{ "seq=abilityInSwingFrame", "mine=2 out=0 drawn=s,w" },
 		{ "seq=strangerDodge", "mine=0 out=1 drawn=none" },
 	},
 })

@@ -36,7 +36,7 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	-- (Your buffs and who cast them: a damage shield of yours, someone else's, or none.)
 	C_Spell = C_Spell or {}
 	local spellNames = { [467] = "Thorns", [1075] = "Thorns", [7294] = "Retribution Aura", [324] = "Lightning Shield",
-		[2947] = "Fire Shield", [1292573] = "Wound", [12294] = "Mortal Strike" }
+		[2947] = "Fire Shield", [1292573] = "Wound", [12294] = "Mortal Strike", [1822] = "Rake" }
 	local baseName = C_Spell.GetSpellName
 	C_Spell.GetSpellName = function(id) return spellNames[id] or (baseName and baseName(id)) end
 	C_UnitAuras = C_UnitAuras or {}
@@ -124,7 +124,11 @@ Blizzard_CombatLog_Filters = { currentFilter = 1, filters = { { name = "My actio
 local whose = ns.combatTextWhose
 local L = ns.CombatTextLines
 
-local FIGHTS = { "q6dce", "q0add", "q02f0", "q408d", "q2c57" }
+local FIGHTS = { "q6dce", "q0add", "q02f0", "q408d", "q2c57", "q5436" }
+-- (Hits nothing can prove yours, so left out by the rule (only ever your own),
+-- each named: q5436 28.031, a RESIST on your target with no cast of yours in
+-- its frame and no line (misses come with none).)
+local EXCUSED = { q5436 = 1 }
 local fails = 0
 for _, name in ipairs(FIGHTS) do
 	ns.db.styleGeneral, ns.db.combatTextStyle, ns.db.combatTextNumbers = true, true, true
@@ -185,14 +189,15 @@ for _, name in ipairs(FIGHTS) do
 	local drawn, out = whose.mine - mine, whose.others - others
 	local late = 0
 	for _, at in ipairs(lost) do if tonumber(at) > cut then late = late + 1 end end
-	out = out - late
-	onTarget = onTarget - late
+	out = out - late - (EXCUSED[name] or 0)
+	onTarget = onTarget - late - (EXCUSED[name] or 0)
 	local unjudged = late
 	local ok = out == 0 and drawn == onTarget
 	if not ok then fails = fails + 1 end
 	print(("%s %s: %d hits on your target, %d drawn as yours, %d left out%s%s"):format(ok and "PASS" or "FAIL", name,
 		onTarget, drawn, out, out > 0 and (" (at " .. table.concat(lost, ", ") .. " s)") or "",
-		unjudged > 0 and ("; %d still waiting when the recording ended, not judged"):format(unjudged) or ""))
+		(unjudged > 0 and ("; %d still waiting when the recording ended, not judged"):format(unjudged) or "")
+		.. (EXCUSED[name] and ("; %d nothing can prove yours, left out by the rule"):format(EXCUSED[name]) or "")))
 end
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

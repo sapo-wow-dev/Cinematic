@@ -988,6 +988,13 @@ local function TakeLine(now, melee, via)
 	-- (Lines of unknown kind only: with a filter that colors kinds apart, a
 	-- spell's line is never a swing's, linekinds.lua 4.)
 	if melee and not lineColors.kinds and lines[1] and lines[#lines] == now then return table.remove(lines) end
+	-- (An ability of yours (its cast in its frame) landing in a PLAYER_SWING's
+	-- instant whose one line was made a swing's: the line is the ability's (a
+	-- miss comes with none, so that swing missed), and the swing keeps it as
+	-- its credit, PLAYER_SWING proving the swing yours. Run q5436 26.606,
+	-- 2026-12-01: Rake left out. Audit fix,
+	-- Tools/audits/2026-12-01-combat-text-ability-swing-frame.md.)
+	if melee and via == "ability" and not lineColors.kinds and SWING_LINES[#SWING_LINES] == now then return now end
 	if melee and SwingVia(via) and SWING_LINES[1] then
 		return table.remove(SWING_LINES, 1)
 	end
