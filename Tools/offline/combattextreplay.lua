@@ -145,7 +145,7 @@ Blizzard_CombatLog_Filters = { currentFilter = 1, filters = { { name = "My actio
 local whose = ns.combatTextWhose
 local L = ns.CombatTextLines
 
-local FIGHTS = { "q6dce", "q0add", "q02f0", "q408d", "q2c57", "q5436", "q5e22", "q7217", "q6b07", "qbeda" }
+local FIGHTS = { "q6dce", "q0add", "q02f0", "q408d", "q2c57", "q5436", "q5e22", "q7217", "q6b07", "qbeda", "qe230" }
 -- (Hits nothing can prove yours, so left out by the rule (only ever your own),
 -- each named: q5436 28.031, a RESIST on your target with no cast of yours in
 -- its frame and no line (misses come with none).)
@@ -162,6 +162,7 @@ local SETUP = {
 	q7217 = { class = "WARLOCK", pet = true, auras = { { name = "Blood Pact", sourceUnit = "pet" }, { name = "Might of Stormwind" } } },
 	q6b07 = { class = "WARLOCK", pet = true, auras = { { name = "Blood Pact", sourceUnit = "pet" }, { name = "Demon Skin", sourceUnit = "player" },
 		{ name = "Mark of the Wild" }, { name = "Might of Stormwind" } } },
+	qe230 = { class = "HUNTER", auras = { { name = "Aspect of the Monkey", sourceUnit = "player" } } },
 	qbeda = { class = "WARLOCK", pet = true, auras = { { name = "Demon Skin", sourceUnit = "player" }, { name = "Mark of the Wild" },
 		{ name = "Might of Stormwind" } } },
 }
