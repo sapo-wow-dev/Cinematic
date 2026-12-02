@@ -26,6 +26,9 @@
 --  13 cdmwalk     the Cooldown Manager's icon walk alone (all icons, shown
 --                 only), each icon's spell, one UpdateReadyOnly pass, one
 --                 drain ring look: KB a call each (for the replay bench)
+--  14 partsplit   the game's timer, GetNamePlates, Enemies in yd fade's look,
+--                 the Plate marks When check, rule facts afresh, UpdateReadyOnly's
+--                 pieces, and BuildManagedListStep part by part: KB a call each
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -686,6 +689,73 @@ ns.TestKit.Define({
 					Bench(r, "cdmwalk-ring", "one Drain ring watcher look (ns.CooldownRingUpdate)", function()
 						ns.CooldownRingUpdate()
 					end)
+				end
+			end },
+		-- Four jobs the replay bench makes less garbage for than the game
+		-- (qdb57, KB a call: UpdateReadyOnly 0.489 vs 0.095, Plate marks When
+		-- check 2.49 vs 0.32, BuildManagedListStep 1.94 vs 0.97, Enemies in yd
+		-- fade 0.47 vs 0.13): their pieces, each alone, ms and KB a call
+		-- (collection paused). The sim session, 2026-12-02.
+		{ key = "partsplit", title = "four jobs split into pieces, KB a call (for the replay bench)", seconds = 15,
+			run = function(r)
+				local function Noop() end
+				Bench(r, "split-timer", "the game's timer: C_Timer.After(60, f), f made once", function()
+					C_Timer.After(60, Noop)
+				end)
+				Bench(r, "split-plates", "C_NamePlate.GetNamePlates()", function() C_NamePlate.GetNamePlates() end)
+				if ns.plates and ns.plates.NearUpdate then
+					Bench(r, "split-near", "Enemies in yd fade: one full look (ns.plates.NearUpdate, nearAt 0)", function()
+						ns.plates.NearUpdate(nil, 0.01)
+					end, { before = function() ns.plates.nearAt = 0 end })
+				end
+				if ns.plateMarkCheck and ns.plateMarkCheck.WhenTick then
+					Bench(r, "split-marks", "Plate marks When check, one call (ns.plateMarkCheck.WhenTick)", function()
+						ns.plateMarkCheck.WhenTick()
+					end)
+				end
+				if ns.RefreshRuleFacts and ns.RuleFactsNow then
+					Bench(r, "split-facts", "rule facts worked out afresh (ns.RefreshRuleFacts, then ns.RuleFactsNow)",
+						function()
+							ns.RefreshRuleFacts()
+							ns.RuleFactsNow()
+						end)
+				end
+				for _, name in ipairs({ "CooldownViewersShown", "CenterCooldownIcons" }) do
+					if ns[name] then Bench(r, "split-" .. name, "UpdateReadyOnly's ns." .. name .. "()", function() ns[name]() end) end
+				end
+				if ns.SlideCooldownIcons then
+					Bench(r, "split-SlideCooldownIcons", "UpdateReadyOnly's ns.SlideCooldownIcons(0.1)", function()
+						ns.SlideCooldownIcons(0.1)
+					end)
+				end
+				-- BuildManagedListStep: one whole round from its start, KB a part.
+				if ns.BuildManagedListStep and ns.BuildManagedListPart then
+					local guard = 0
+					repeat guard = guard + 1 until ns.BuildManagedListStep() or guard > 200 -- (to a round's start)
+					local kbByPart, msByPart, order = {}, {}, {}
+					guard = 0
+					local done
+					repeat
+						guard = guard + 1
+						collectgarbage("stop")
+						local m0, t0 = collectgarbage("count"), debugprofilestop()
+						done = ns.BuildManagedListStep()
+						local t1, m1 = debugprofilestop(), collectgarbage("count")
+						collectgarbage("restart")
+						local part = tostring(ns.BuildManagedListPart() or "?")
+						if not kbByPart[part] then order[#order + 1] = part end
+						kbByPart[part] = (kbByPart[part] or 0) + math.max(0, m1 - m0)
+						msByPart[part] = (msByPart[part] or 0) + (t1 - t0)
+						r:Sleep(0)
+					until done or guard > 200
+					local total = 0
+					for _, part in ipairs(order) do
+						total = total + kbByPart[part]
+						r:Log(("  BuildManagedListStep part %s: %.3f KB, %.3f ms (one round)"):format(part, kbByPart[part],
+							msByPart[part]))
+					end
+					r:Log(("BuildManagedListStep, one round of %d steps: %.3f KB in all"):format(guard, total))
+					r:Verdict(done == true, ("BuildManagedListStep round weighed (%d steps)"):format(guard))
 				end
 			end },
 	},

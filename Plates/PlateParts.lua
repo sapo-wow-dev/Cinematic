@@ -3814,7 +3814,8 @@ function ns.plateMarkCheck.Changed(plate)
 	end
 	return changed
 end
-ns.FeatureLoop(CreateFrame("Frame"), ns.Profiled("Plate marks When check", function()
+-- (On ns too, Dev/PerfTest.lua step 14 weighs one call.)
+function ns.plateMarkCheck.WhenTick()
 	if (levels.TargetArrow or 0) <= 0 then return end
 	-- (The When grid's rows changed: every plate. The aggro rows too: an enemy
 	-- joining a fight has no event of its own; and the rows with a Distance:
@@ -3833,6 +3834,9 @@ ns.FeatureLoop(CreateFrame("Frame"), ns.Profiled("Plate marks When check", funct
 			end
 		end
 	end
+end
+ns.FeatureLoop(CreateFrame("Frame"), ns.Profiled("Plate marks When check", function()
+	ns.plateMarkCheck.WhenTick()
 end), function()
 	return (levels.TargetArrow or 0) > 0
 end, WHEN_CHECK)

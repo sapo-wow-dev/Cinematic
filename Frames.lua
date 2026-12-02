@@ -1897,6 +1897,8 @@ do
 	local StepOnce
 	-- (Profiling: a step over 5 ms is counted by its part, so a slow one's
 	-- named; the profile only had the scan's worst, 61 ms, 2026-11-21.)
+	-- (The part the last step ran: Dev/PerfTest.lua step 14 weighs each.)
+	function ns.BuildManagedListPart() return part end
 	function ns.BuildManagedListStep()
 		if not ns.profiling then return StepOnce() end
 		local started = debugprofilestop()

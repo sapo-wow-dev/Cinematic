@@ -103,7 +103,13 @@ local function RunClient(client)
 		part and part.name)
 	Check("a result has avg, p95, worst and KB a call", results.listfull and results.listfull.avg
 		and results.listfull.p95 and results.listfull.worst and results.listfull.kbCall ~= nil)
-	Check("history kept every result (7)", #(CinematicDB.perfHistory or {}) == 7, #(CinematicDB.perfHistory or {}))
+	-- (Those seven steps' results: later steps save their own too, step 14's eight.)
+	local seven, kept = { frames = true, listfull = true, listkept = true, plates = true, friendrows = true,
+		questwalk = true, questlive = true }, 0
+	for _, result in ipairs(CinematicDB.perfHistory or {}) do
+		if seven[result.step] then kept = kept + 1 end
+	end
+	Check("history kept every result (7)", kept == 7, kept)
 	-- (The idle loops step: three loops' runs a second read off its own quiet profile.)
 	Check("idle loops: the three loops' rates read and judged",
 		Has(log, "standing still %d+ fps: camera script watcher [%d.]+ a second") ~= nil
