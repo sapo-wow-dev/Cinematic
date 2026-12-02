@@ -197,11 +197,12 @@ local SEQ = {
 		PlayerSwing() Line() Frames(0.96) PlayerSwing() Line() Frames(0.1) Swing() Frames(0.4) Swing()
 	end,
 }
-local ORDER = {
-	"spellInstant", "swingInstant", "swingLead", "strangerSwing", "strangerSpell", "spellLateHitch",
+local ORDER = { "spellInstant", "swingInstant", "swingLead", "strangerSwing", "strangerSpell", "spellLateHitch",
 	"burstAfterHitch", "spellLateFrames", "strangerThenYoursHitch", "staleThenSwingThenStranger", "twoSwings",
-	"swingLeadSpellBetween", "swingMarkFirst", "swingMarkAfter", "strangerSpellOnSwingLine", "slowSwings",
-	"procMissThenSwing", "strangerMissNoCast", "abilityDodged", "swingDodgedNoLine", "strangerDodge" }
+	"swingLeadSpellBetween", "thorns", "thornsNoHitOnYou", "thornsMobNotOnYou", "thornsTickSwingFrame", "swingMarkFirst",
+	"swingMarkAfter", "strangerSpellOnSwingLine", "thornsInPhysicalInstant", "thornsAfterLineInInstant", "slowSwings",
+	"thornsSlowHitOnYou", "procMissThenSwing", "strangerMissNoCast", "abilityDodged",
+	"swingDodgedNoLine", "strangerDodge" }
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -243,10 +244,17 @@ Matrix.Run({
 		{ "seq=staleThenSwingThenStranger", "mine=1 out=1 drawn=w" },
 		{ "seq=twoSwings", "mine=2 out=0 drawn=w,w" },
 		{ "seq=swingLeadSpellBetween", "mine=2 out=0 drawn=s,w" },
+		{ "seq=thorns", "mine=1 out=0 drawn=s" },
+		{ "seq=thornsNoHitOnYou", "mine=0 out=1 drawn=none" },
+		{ "seq=thornsMobNotOnYou", "mine=0 out=1 drawn=none" },
+		{ "seq=thornsTickSwingFrame", "mine=3 out=0 drawn=s,s,w" },
 		{ "seq=swingMarkFirst", "mine=1 out=0 drawn=w" },
 		{ "seq=swingMarkAfter", "mine=1 out=0 drawn=w" },
 		{ "seq=strangerSpellOnSwingLine", "mine=1 out=1 drawn=w" },
+		{ "seq=thornsInPhysicalInstant", "mine=2 out=0 drawn=w,s" },
+		{ "seq=thornsAfterLineInInstant", "mine=2 out=0 drawn=w,s" },
 		{ "seq=slowSwings", "mine=2 out=0 drawn=w,w" },
+		{ "seq=thornsSlowHitOnYou", "mine=1 out=0 drawn=s" },
 		{ "seq=procMissThenSwing", "mine=2 out=0 drawn=s,w" },
 		{ "seq=strangerMissNoCast", "mine=0 out=1 drawn=none" },
 		{ "seq=abilityDodged", "mine=1 out=0 drawn=s" },

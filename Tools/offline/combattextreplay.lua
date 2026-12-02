@@ -1,0 +1,181 @@
+-- Combat Text Style: the recorded fights replayed (offline, Lua 5.1):
+--   python -I Tools/offline/run.py Tools/offline/combattextreplay.lua [forever|retail] < /dev/null
+-- Each fight of Tools/offline/fixtures/combattext-fights/ (from ctspells step
+-- 5's recordings, 2026-12-01, Forever druid level 27, solo, the Combat Log on
+-- My actions, nobody else near): every event as the game sent it, in its
+-- order and on its frame (casts of yours, hits and misses on your target,
+-- hits on you, the log's lines, PLAYER_SWING), through the page's own code.
+-- Alone, every hit on your target is yours: each fight must draw every one
+-- and leave none out (the user, 2026-12-01: "this cant keep failing"; the
+-- in-game runs found one case at a time, these replay all of them at once).
+-- A new recording goes in the folder and its name in FIGHTS.
+local client = arg and arg[1] or "forever"
+local now = 1000
+local base = 0
+local mobOnYou = false -- (the mob targets you: a damage shield of yours answers its swing)
+local timers = {}
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(stub)
+	-- luacheck: push ignore 111 112 113 121 122
+	GetTime = function() return now end
+	issecretvalue = function() return false end
+	C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + (seconds or 0), fn = fn } end
+	C_CombatLog = { AreFilteredEventsEnabled = function() return true end, SetFilteredEventsEnabled = function() end }
+	UnitClass = function() return "Someone", "SOMEONE" end -- (a class not in off.CLASS: every school its)
+	UnitGUID = function(unit) if unit == "target" or unit == "nameplate1" then return "Creature-1" end end
+	UnitCanAttack = function(_, unit) return unit == "target" or unit == "nameplate1" end
+	UnitIsUnit = function(a, b)
+		if a == b then return true end
+		if a == "nameplate1target" and b == "player" then return mobOnYou end
+		return (a == "nameplate1" and b == "target") or (a == "target" and b == "nameplate1")
+	end
+	UnitExists = function(unit) return unit == "target" or unit == "nameplate1" end
+	IsInGroup, IsInRaid = function() return false end, function() return false end
+	InCombatLockdown = function() return false end
+	local plate = stub.CreateFrame("Frame", nil, UIParent)
+	C_NamePlate = C_NamePlate or {}
+	C_NamePlate.GetNamePlateForUnit = function(unit) if unit == "nameplate1" then return plate end end
+	C_NamePlate.GetNamePlates = function() return { plate } end
+	local methods = stub.Methods
+	methods.RegisterUnitEvent = function(self, event, ...)
+		self._events[event] = true
+		self._units = self._units or {}
+		self._units[event] = { ... }
+	end
+	-- luacheck: pop
+end)
+
+local function Send(event, unit, ...)
+	for _, frame in ipairs(wow.frames) do
+		local handler = frame._events[event] and frame._scripts.OnEvent
+		local units = frame._units and frame._units[event]
+		local wants = not units
+		for _, each in ipairs(units or {}) do if each == unit then wants = true end end
+		if handler and wants then
+			local ok, err = pcall(handler, frame, event, unit, ...)
+			if not ok then print("event error: " .. tostring(err)) end
+		end
+	end
+end
+-- Frames: time moves a frame at a time, due timers run, then the page's
+-- holder's OnUpdate (its loop drops hits held past their wait there; the
+-- holder is the frame on WorldFrame, CombatTextStyle.lua).
+local FRAME = 0.02
+local holders
+local function Holders()
+	if holders then return holders end
+	holders = {}
+	for _, frame in ipairs(wow.frames) do
+		if frame._parent == WorldFrame then holders[#holders + 1] = frame end
+	end
+	return holders
+end
+local function Frames(seconds)
+	local stop = now + seconds
+	repeat
+		now = now + FRAME
+		local due, left = {}, {}
+		for _, timer in ipairs(timers) do
+			if timer.at <= now then due[#due + 1] = timer else left[#left + 1] = timer end
+		end
+		timers = left
+		for _, timer in ipairs(due) do pcall(timer.fn) end
+		for _, frame in ipairs(Holders()) do
+			local update = frame._scripts and frame._scripts.OnUpdate
+			if update then pcall(update, frame, FRAME) end
+		end
+	until now >= stop - 1e-9
+end
+-- One frame of a given length (the replay lands each event's frame exactly).
+local function Step(dt)
+	now = now + dt
+	local due, left = {}, {}
+	for _, timer in ipairs(timers) do
+		if timer.at <= now then due[#due + 1] = timer else left[#left + 1] = timer end
+	end
+	timers = left
+	for _, timer in ipairs(due) do pcall(timer.fn) end
+	for _, frame in ipairs(Holders()) do
+		local update = frame._scripts and frame._scripts.OnUpdate
+		if update then pcall(update, frame, dt) end
+	end
+end
+Frames(5) -- (what login left waiting)
+local function Line(r, g, b, order) wow.Fire("COMBAT_LOG_MESSAGE", "|Ky1|k", r, g, b, order) end
+Line(0.7, 0.7, 0.7, 0) -- (on retail hits count as no-log till a first line comes)
+Frames(2)
+-- (The Combat Log's My actions, as the user's saved file has it 2026-12-01.)
+Blizzard_CombatLog_Filters = { currentFilter = 1, filters = { { name = "My actions", filters = { -- luacheck: ignore 111
+	{ sourceFlags = { [17681] = true }, eventList = { SWING_DAMAGE = true, SPELL_DAMAGE = true, RANGE_DAMAGE = true,
+		SPELL_PERIODIC_DAMAGE = true, SPELL_HEAL = true, SPELL_PERIODIC_HEAL = true, PARTY_KILL = true } },
+} } } }
+local whose = ns.combatTextWhose
+local L = ns.CombatTextLines
+
+local FIGHTS = { "q6dce", "q0add", "q02f0", "q408d", "q2c57" }
+local fails = 0
+for _, name in ipairs(FIGHTS) do
+	ns.db.styleGeneral, ns.db.combatTextStyle, ns.db.combatTextNumbers = true, true, true
+	ns.db.combatTextDamageBy = "ours"
+	ns.combatTextBlocked = nil
+	Frames(3)
+	wipe(L.lines) wipe(L.swingLines) wipe(L.pending) wipe(L.owed)
+	mobOnYou = true -- (solo: the mob you fight targets you)
+	local mine, others, onTarget = whose.mine, whose.others, 0
+	-- (A recording cut right after a hit (q2c57 stopped at a Thorns hit, the
+	-- hit on you proving it came after): a hit still waiting when it ends,
+	-- left out only after its last event, isn't judged.)
+	local last = 0
+	for row in io.lines("Tools/offline/fixtures/combattext-fights/" .. name .. ".txt") do
+		last = math.max(last, tonumber(row:match("^([%d%.]+)")) or 0)
+	end
+	local cut = last
+	local lost = {}
+	local show = os.getenv("REPLAY_TRACE") == name
+	ns.combatTextRecord = function(text)
+		if show and not tostring(text):find("^%d") then print(("  %.3f page: %s"):format(now - base, tostring(text):sub(1, 110))) end
+		if text == "LEFT OUT" or tostring(text):find("LEFT OUT", 1, true) then lost[#lost + 1] = ("%.3f"):format(now - base) end
+	end
+	base = now
+	for row in io.lines("Tools/offline/fixtures/combattext-fights/" .. name .. ".txt") do
+		local t, rest = row:match("^([%d%.]+) (.+)$")
+		t = tonumber(t)
+		-- (Frames up to this event's own frame; events of one instant share it.)
+		if base + t > now + 1e-6 then
+			while base + t - now > FRAME + 1e-6 do Step(FRAME) end
+			Step(base + t - now)
+		end
+		if show then print(("  %.3f %s"):format(t, rest)) end
+		local id = rest:match("^CAST .- %(([%d%.]+)%)$")
+		local who, action, flag, school = rest:match("^(%u[%u ]-) UNIT_COMBAT (%u+) flag (%S*) school ([%d%.]+)$")
+		local r, g, b, order = rest:match("^LOG line color ([%d%.]+),([%d%.]+),([%d%.]+) order ([%d%.]+)$")
+		if id then
+			Send("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-" .. id, math.floor(tonumber(id)))
+		elseif who == "TARGET" then
+			onTarget = onTarget + 1
+			Send("UNIT_COMBAT", "nameplate1", action, flag, 100, math.floor(tonumber(school)))
+		elseif who == "ON YOU" then
+			Send("UNIT_COMBAT", "player", action, flag, 50, math.floor(tonumber(school)))
+		elseif r then
+			Line(tonumber(r), tonumber(g), tonumber(b), math.floor(tonumber(order)))
+		elseif rest:find("^PLAYER_SWING") then
+			wow.Fire("PLAYER_SWING", 1, 0)
+		end
+	end
+	Frames(2)
+	ns.combatTextRecord = nil
+	Frames(2)
+	-- (The unjudged ones: drawn or left out, they don't count either way.)
+	local drawn, out = whose.mine - mine, whose.others - others
+	local late = 0
+	for _, at in ipairs(lost) do if tonumber(at) > cut then late = late + 1 end end
+	out = out - late
+	onTarget = onTarget - late
+	local unjudged = late
+	local ok = out == 0 and drawn == onTarget
+	if not ok then fails = fails + 1 end
+	print(("%s %s: %d hits on your target, %d drawn as yours, %d left out%s%s"):format(ok and "PASS" or "FAIL", name,
+		onTarget, drawn, out, out > 0 and (" (at " .. table.concat(lost, ", ") .. " s)") or "",
+		unjudged > 0 and ("; %d still waiting when the recording ended, not judged"):format(unjudged) or ""))
+end
+print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
+if fails > 0 then os.exit(1) end

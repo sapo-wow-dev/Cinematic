@@ -1131,6 +1131,31 @@ local off = {
 	youHit = {},   -- times of hits on you, each good for one shield hit
 	wand = {},     -- times of your wand's shots, each good for one hit
 }
+-- Your own damage shield (Thorns), with no line (2026-12-01, run q6dce,
+-- Forever druid): the Combat Log's My actions sends no DAMAGE_SHIELD line, so
+-- Thorns (Nature, your own school) waited for one, was left out, and took
+-- other hits' lines while it waited. Its plate hit came 0.2-0.33 s BEFORE the
+-- mob's swing showed on you (UNIT_COMBAT on the player), every time. So, only
+-- while the filter sends no shield lines: a non-physical hit of yours with no
+-- line, on a mob targeting you, waits up to WAIT for a physical hit on you
+-- landing from BEFORE ahead of it to WAIT after; one there: yours. Else as
+-- before (your pet's or totem's, or left out). Audit fix,
+-- Tools/audits/2026-12-01-combat-text-thorns.md.
+-- (WAIT 0.8, as off.WINDOW: runs q6dce, q0add, q02f0 had the hit on you
+-- 0.33-0.50 s after its Thorns; at 0.5 one at +0.50 was left out.)
+local shield = { WAIT = 0.8, BEFORE = 0.1, pending = {}, physicalDue = 0 }
+-- (A hit that may be your damage shield's: non-physical, no word, on a mob
+-- targeting you, the filter sending no shield lines. It takes a line only
+-- after the physical hits of its frame have had theirs: those are claimed a
+-- frame later (Physical, below), and a Thorns hit in Rake's instant took
+-- Rake's line, Rake left out (run q0add 9.779); another took an extra
+-- swing's on landing (15.738).)
+function shield.Candidate(hit)
+	if hit.melee or not hit.onYou or hit.via == "heal" or CT.Kind(hit.id) == "heal" then return false end
+	local node = NODE[hit.id]
+	if node and node.word then return false end
+	return LogRunning() and not FilterLists("DAMAGE_SHIELD")
+end
 -- Whether your class can deal this school (a mixed school: any part of it).
 function off.Fits(school)
 	if not school or school == 1 then return true end
@@ -1178,11 +1203,15 @@ local function Claim(plate, unit, amount, id, via, melee, tag, school)
 	-- (Its mob, for StillThere and In a group's marks.)
 	local okGuid, guid = pcall(UnitGUID, unit)
 	hit.guid = okGuid and Plain(guid) and guid or nil
+	-- (Whether its mob targets you: a damage shield of yours answers its swing.)
+	if not melee then
+		local okYou, onYou = pcall(UnitIsUnit, unit .. "target", "player")
+		hit.onYou = okYou and Plain(onYou) and onYou and true or nil
+	end
 	-- (Off-class, a damage's: waits for the hits on you and your own lines.)
 	if school and not melee and CT.Kind(id) ~= "heal" and not off.Fits(school) then
 		local now = claimAt or GetTime()
-		local okYou, onYou = pcall(UnitIsUnit, unit .. "target", "player")
-		hit.at, hit.onYou = now, okYou and Plain(onYou) and onYou and true or nil
+		hit.at = now
 		if ns.combatTextRecord then
 			Trace(("hit %s school %d off-class (on you: %s) waits"):format(tostring(unit), school, tostring(hit.onYou)))
 		end
@@ -1249,6 +1278,20 @@ local function Claim(plate, unit, amount, id, via, melee, tag, school)
 		Trace(("hit %s (swing) goes with the swing before it"):format(TraceUnit(unit, color, crit)))
 		return Mine(hit)
 	end
+	-- (A possible damage shield's hit: its frame's physical hits take their
+	-- lines first; a line of the last HOLD is decided at the frame's end.)
+	if shield.Candidate(hit) then
+		Fresh(lines, now, MELEE_HOLD)
+		if lines[1] and now - lines[#lines] <= HOLD then
+			deferred[#deferred + 1] = lines[#lines]
+			C_Timer.After(0, ResolveDeferred)
+		end
+		Trace(("hit %s waits (a damage shield's? lines after physical hits)"):format(TraceUnit(unit, color, crit)))
+		hit.at = now
+		pending[#pending + 1] = hit
+		ns.WakeFeatureLoop(holder)
+		return
+	end
 	local took = TakeLine(now, melee, via)
 	if took then
 		Trace(("hit %s%s took a waiting line"):format(TraceUnit(unit, color, crit), melee and " (swing)" or ""))
@@ -1269,20 +1312,23 @@ local Unclaimed -- (below: a hit no line came for, your pet's or someone else's)
 -- (Audit 2026-12-01, Tools/audits/2026-12-01-combat-text-late-line.md and
 -- 2026-12-01-combat-text-player-swing.md: before, the oldest waiting hit
 -- first; a Thorns hit 0.13 s old took a Moonfire tick's line, run q6dce.)
-local function MatchLine(at, kind, sameOnly)
+local function MatchLine(at, kind, sameOnly, avoidShield)
 	for i, hit in ipairs(pending) do
-		if hit.at == at and Fits(hit, kind) then return i end
+		if hit.at == at and Fits(hit, kind) and not (avoidShield and shield.Candidate(hit)) then return i end
 	end
 	if sameOnly then return nil end
 	local best, bestAt
 	for i, hit in ipairs(pending) do
-		if hit.at < at and at - hit.at <= HOLD and Fits(hit, kind) and (not bestAt or hit.at > bestAt) then
+		if hit.at < at and at - hit.at <= HOLD and Fits(hit, kind) and not (avoidShield and shield.Candidate(hit))
+			and (not bestAt or hit.at > bestAt) then
 			best, bestAt = i, hit.at
 		end
 	end
 	if best then return best end
 	for i, hit in ipairs(pending) do
-		if hit.at < at and at - hit.at <= LATE and Fits(hit, kind) then return i end
+		if hit.at < at and at - hit.at <= LATE and Fits(hit, kind) and not (avoidShield and shield.Candidate(hit)) then
+			return i
+		end
 	end
 end
 local function GiveLine(index, kind)
@@ -1318,6 +1364,8 @@ function swingMark.ToLines(at)
 end
 ResolveDeferred = function()
 	if not deferred[1] then return end
+	-- (A physical hit of that frame still to be claimed: it goes first.)
+	if shield.physicalDue > 0 then return C_Timer.After(0, ResolveDeferred) end
 	local list = deferred
 	deferred = {}
 	for _, at in ipairs(list) do
@@ -1390,7 +1438,7 @@ local function OnLine(r, g, b)
 	-- (A hit of its own instant now; a known kind (by color, or a swing's by
 	-- PLAYER_SWING) any that fits now; an unknown kind's older ones at the end
 	-- of the frame, below.)
-	local index = MatchLine(now, kind, kind == nil and not lineColors.kinds)
+	local index = MatchLine(now, kind, kind == nil and not lineColors.kinds, true)
 	if index then return GiveLine(index, kind) end
 	Trace("line waits" .. (kind and (" (" .. kind .. ")") or ""))
 	if kind == "swing" then SWING_LINES[#SWING_LINES + 1] = now else lines[#lines + 1] = now end
@@ -1398,7 +1446,7 @@ local function OnLine(r, g, b)
 	if kind == nil and not lineColors.kinds then
 		local older = false
 		for _, hit in ipairs(pending) do
-			if hit.at < now then older = true break end
+			if hit.at < now or shield.Candidate(hit) then older = true break end
 		end
 		if older then
 			deferred[#deferred + 1] = now
@@ -1709,11 +1757,41 @@ local function ResolveGroup(now)
 	end
 end
 -- Hits held past HOLD with no line: your pet's, or someone else's.
+-- (A hit that may be your damage shield's: see shield, above.)
+function shield.Resolve(now)
+	local i = 1
+	while shield.pending[i] do
+		local hit = shield.pending[i]
+		local you
+		for j, t in ipairs(off.youHit) do
+			if t >= hit.at - shield.BEFORE and t <= hit.at + shield.WAIT then you = j break end
+		end
+		if you then
+			local t = table.remove(off.youHit, you)
+			table.remove(shield.pending, i)
+			Trace(("SHIELD, YOURS: a hit on you %+.2f s, no line (the filter sends none)"):format(t - hit.at))
+			hit.school = nil -- (a shield's hit came from no cast: it mustn't take one of yours)
+			Mine(hit)
+		elseif now - hit.at > shield.WAIT then
+			table.remove(shield.pending, i)
+			Unclaimed(hit, now)
+		else
+			i = i + 1
+		end
+	end
+end
 local function DropUnclaimed(now)
 	ResolveDeferred()
 	while pending[1] and now - pending[1].at > HOLD do
-		Unclaimed(table.remove(pending, 1), now)
+		local hit = table.remove(pending, 1)
+		if shield.Candidate(hit) then
+			Trace("no line: waits for a hit on you (your damage shield?)")
+			shield.pending[#shield.pending + 1] = hit
+		else
+			Unclaimed(hit, now)
+		end
 	end
+	if shield.pending[1] then shield.Resolve(now) end
 	-- (Your own schools' hits first, then the off-class ones: leftovers.)
 	if group.pending[1] then ResolveGroup(now) end
 	if off.pending[1] then
@@ -1829,7 +1907,7 @@ end)
 ns.FeatureLoop(holder, function(...)
 	DropUnclaimed(GetTime())
 	Step(...)
-end, function() return #live > 0 or #pending > 0 or #off.pending > 0 or #group.pending > 0 end)
+end, function() return #live > 0 or #pending > 0 or #off.pending > 0 or #group.pending > 0 or #shield.pending > 0 end)
 
 -- Hits -------------------------------------------------------------------------
 local function InGroup()
@@ -2197,7 +2275,9 @@ end
 local function Physical(then_)
 	local held = claimAt
 	local at = held or GetTime()
+	shield.physicalDue = shield.physicalDue + 1
 	C_Timer.After(0, function()
+		shield.physicalDue = math.max(0, shield.physicalDue - 1)
 		local was = claimAt
 		-- (Timed as it landed, not a frame on: its own instant's line is its,
 		-- run q0add 15.738, audit card 2026-12-01-combat-text-swing-line.md.)
