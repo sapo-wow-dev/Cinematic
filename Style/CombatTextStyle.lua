@@ -1459,8 +1459,14 @@ ResolveDeferred = function()
 		end
 	end
 end
-local function OnSwing()
+local function OnSwing(swingType)
 	if lineColors.kinds then return end -- (its lines are told apart by color)
+	-- (A ranged one (swingType 2: a wand's Shoot, Auto Shot): its line comes
+	-- with its hit, 0.2 s on (run q7217, a warlock's wand), not in its frame,
+	-- so it marks no line and leaves no swing's line of its own: each wand
+	-- shot left one, which a stranger's swing on your target could take.
+	-- Audit fix, Tools/audits/2026-12-01-combat-text-ranged-swing.md.)
+	if Plain(swingType) and swingType == 2 then return end
 	local now = GetTime()
 	if swingMark.at ~= now then swingMark.at, swingMark.n = now, 0 end
 	-- (Its line already came this frame and waits: a swing's now.)
@@ -2612,8 +2618,8 @@ driver:SetScript("OnEvent", ns.Profiled("Combat text plates", function(_, event,
 		-- (Your own swings: their lines are swings', OnSwing above.)
 		local swings = CreateFrame("Frame")
 		if ns.Check.RegisterEvent(swings, "PLAYER_SWING") then
-			swings:SetScript("OnEvent", ns.Profiled("Combat text swings", function()
-				if On() then OnSwing() end
+			swings:SetScript("OnEvent", ns.Profiled("Combat text swings", function(_, _, _, swingType)
+				if On() then OnSwing(swingType) end
 			end))
 		end
 		-- (Whose damage shield is on you: shield.Look, above.)

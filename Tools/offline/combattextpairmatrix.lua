@@ -119,6 +119,7 @@ local function Spell() Send("UNIT_COMBAT", "nameplate1", "WOUND", "", 120, 64) e
 local function Thorns() Send("UNIT_COMBAT", "nameplate1", "WOUND", "", 9, 8) end
 local function OnYou() Send("UNIT_COMBAT", "player", "WOUND", "", 50, 1) end
 local function PlayerSwing() wow.Fire("PLAYER_SWING", 1, 0) end
+local function RangedSwing() wow.Fire("PLAYER_SWING", 1.3, 2) end
 local function PetCast(spell) Send("UNIT_SPELLCAST_SUCCEEDED", "pet", "pet-" .. spell, spell) end
 local function Fire() Send("UNIT_COMBAT", "nameplate1", "WOUND", "", 30, 4) end
 local function Shadow() Send("UNIT_COMBAT", "nameplate1", "WOUND", "", 20, 32) end
@@ -231,6 +232,9 @@ local SEQ = {
 	-- 0.4 s later (no line: My actions sends none for your pet). The tick is
 	-- yours, the Firebolt your pet's: both drawn.
 	petCastThenYourTick = function() petOut = true PetCast(3110) Shadow() Line() Frames(0.42) Fire() end,
+	-- run q7217 613.781: your wand's Shoot (a ranged PLAYER_SWING), its hit
+	-- and line 0.2 s on; then a stranger's swing on your target: not yours.
+	wandThenStrangerSwing = function() RangedSwing() Frames(0.22) Spell() Line() Frames(0.3) Swing() end,
 	slowSwings = function()
 		PlayerSwing() Line() Frames(0.96) PlayerSwing() Line() Frames(0.1) Swing() Frames(0.4) Swing()
 	end,
@@ -241,7 +245,7 @@ local ORDER = { "spellInstant", "swingInstant", "swingLead", "strangerSwing", "s
 	"swingMarkAfter", "strangerSpellOnSwingLine", "thornsInPhysicalInstant", "thornsAfterLineInInstant", "slowSwings",
 	"thornsSlowHitOnYou", "procMissThenSwing", "strangerMissNoCast", "abilityDodged",
 	"swingDodgedNoLine", "strangerDodge", "thornsNotYours", "thornsNoShieldOnYou", "thornsCastInFight",
-	"abilityInSwingFrame", "petCastThenYourTick" }
+	"abilityInSwingFrame", "petCastThenYourTick", "wandThenStrangerSwing" }
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -311,6 +315,7 @@ Matrix.Run({
 		{ "seq=thornsCastInFight", "mine=1 out=0 drawn=s" },
 		{ "seq=abilityInSwingFrame", "mine=2 out=0 drawn=s,w" },
 		{ "seq=petCastThenYourTick", "mine=1 out=0 drawn=s,s" },
+		{ "seq=wandThenStrangerSwing", "mine=1 out=1 drawn=s" },
 		{ "seq=strangerDodge", "mine=0 out=1 drawn=none" },
 	},
 })
