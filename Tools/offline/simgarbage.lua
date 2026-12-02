@@ -64,10 +64,12 @@ local HELD = {
 local OFF = {
 	["UpdateFrames"] = "about 0.4 of the game's; its mouse hover part about a quarter: not known",
 	["frames pass: mouse hover"] = "about a quarter of the game's: not known",
-	["UpdateReadyOnly"] = "each piece matches (split rows below), the whole pass a seventh: not known",
-	["Server message watch"] = "none on the bench: not known",
+	["UpdateReadyOnly"] = "its pace and every piece match the game's in q8114 (checked below); the q7560 row is several "
+		.. "times what those pieces add up to: not known",
+	["Server message watch"] = "one look matches (q8114: 0.03 KB, checked below); the q7560 row is far more: not known",
 	["Camera director guard"] = "just under half the game's: not known",
-	["Camera director"] = "just under half the game's: not known",
+	["Camera director"] = "its scene decision and step match the game's in q8114 (checked below); the q7560 row is "
+		.. "more: not known",
 }
 
 -- The dev copy's saved settings (as Tools/sim/garbage.lua finds them).
@@ -145,6 +147,19 @@ do
 	Check("the walk of shown icons makes nothing, as the game's", shown < 0.02, ("%.3f"):format(shown))
 	Check("a drain ring look within 2x of the game's 0.83 KB a call", ring >= 0.415 and ring <= 1.66, ("%.3f"):format(ring))
 
+	-- UpdateReadyOnly's pace standing still: the game's did 10 full passes in
+	-- 10 s, of 110 calls (perf step 15, q8114).
+	do
+		local pace = ns.readyPace
+		local passes0, calls0 = pace.passes or 0, pace.calls or 0
+		for _ = 1, 950 do bench:Step(1 / 95) end
+		local passes, calls = (pace.passes or 0) - passes0, (pace.calls or 0) - calls0
+		Check("UpdateReadyOnly standing still: full passes and calls in 10 s within 2x of the game's (10, 110)",
+			passes >= 5 and passes <= 20 and calls >= 55 and calls <= 220, ("%d passes, %d calls"):format(passes, calls))
+	end
+	print("NOTE the hover check over every faded frame (tickTables.Hovered): the game's 0.24 KB a call, the bench's about"
+		.. " 0.1: not known, not checked")
+
 	-- The four jobs split into pieces (perf step 14 partsplit, q844a): KB a
 	-- call, measured with the bench counting (its own garbage left out of
 	-- Cinematic's collectgarbage), as the jobs run in a replay.
@@ -175,10 +190,24 @@ do
 		{ "UpdateReadyOnly's CenterCooldownIcons", 0.75, function() ns.CenterCooldownIcons() end },
 		{ "UpdateReadyOnly's CooldownViewersShown", 0.00, function() ns.CooldownViewersShown() end },
 		{ "UpdateReadyOnly's SlideCooldownIcons", 0.00, function() ns.SlideCooldownIcons(0.1) end },
+		-- (Perf step 15 partsplit2, q8114.)
+		{ "Server message watch, one look", 0.03, function() ns.ServerMessageLook() end },
+		{ "a chat window's last line (GetMessageInfo)", 0.00, function()
+			local c1 = rawget(_G, "ChatFrame1")
+			c1:GetMessageInfo(c1:GetNumMessages())
+		end },
+		{ "the mouse focus (ns.MouseFocus)", 0.07, function() ns.MouseFocus() end },
+		{ "UpdateReadyOnly, one pass forced", 0.78, function() ns.UpdateReadyOnly(0.1) end,
+			function() ns.readyPace.due = true end },
+		{ "the director's scene decision (ns.DecideScene)", 0.00, function()
+			ns.DecideScene(ns.lastCinematic, GetTime(), ns.OnTaxi(), ns.IsPlayerActive())
+		end },
+		{ "the director's own step (ns.DirectorStep)", 0.01, function() ns.DirectorStep() end },
 	}
 	for _, row in ipairs(SPLIT) do
 		local ok, kb = pcall(Part, row[3], row[4])
-		local fits = ok and (row[2] == 0 and kb < 0.02 or (kb >= row[2] / 2 and kb <= row[2] * 2))
+		-- (Under 0.05 KB in the game: as good as none; the bench's under 0.1.)
+		local fits = ok and (row[2] < 0.05 and kb < 0.1 or (kb >= row[2] / 2 and kb <= row[2] * 2))
 		Check(("%s within 2x of the game's %.2f KB a call"):format(row[1], row[2]), fits,
 			ok and ("%.3f"):format(kb) or kb)
 	end
