@@ -3694,26 +3694,63 @@ end
 -- a nameplate (it follows you already), another picked one (it rides
 -- along when that one moves: never moved twice), else nil (the screen, or a
 -- frame that stays put, as Forever's PRD on EssentialCooldownViewer: Run 1).
-local function Hangs(frame)
+-- (A frame's name, kept: it never changes. A look read each anchor's and
+-- each followed frame's name every time, 18 a look: the lookbench,
+-- 2026-12-02. One that can't be read plainly is asked again next time.)
+local frameNames = setmetatable({}, { __mode = "k" })
+local function NameOf(frame)
+	local name = frameNames[frame]
+	if name then return name end
+	local ok, got = pcall(frame.GetName, frame)
+	if ok and type(got) == "string" and not (issecretvalue and issecretvalue(got)) then
+		frameNames[frame] = got
+		return got
+	end
+	return ""
+end
+-- (What each frame hangs on, worked out once a look: a chained frame's
+-- anchors were walked up to three times, once for itself and again as the
+-- one another rides on. Emptied as each look starts, FollowStep.)
+local hangsSeen = {}
+local NOTHING = {} -- (hangsSeen's "hangs on nothing of ours")
+local function HangsWalk(frame)
 	local at = frame
 	for _ = 1, 8 do
 		local ok, _, to = pcall(at.GetPoint, at, 1)
 		if not ok or type(to) ~= "table" or to == UIParent then return nil end
-		local okName, name = pcall(to.GetName, to)
-		name = okName and type(name) == "string" and name or ""
+		local name = NameOf(to)
 		if name:find("^NamePlate") or to.UnitFrame or to.namePlateUnitToken then return "plate" end
 		if FOLLOWS[name] and to ~= frame then return to end
 		at = to
 	end
 end
+local function Hangs(frame)
+	local seen = hangsSeen[frame]
+	if seen == nil then
+		seen = HangsWalk(frame) or NOTHING
+		hangsSeen[frame] = seen
+	end
+	if seen == NOTHING then return nil end
+	return seen
+end
 
 -- Whether this frame is the one to move: not on a plate, and not riding
 -- along with another of ours that moves.
+-- (Kept for the look too, with hangsSeen: the cast bar's asked twice.)
+local moverSeen = {}
 local function Mover(frame)
+	local seen = moverSeen[frame]
+	if seen ~= nil then return seen end
 	local hangs = Hangs(frame)
-	if hangs == "plate" then return false end
-	if hangs then return not (Hangs(hangs) ~= "plate" and HasPoints(hangs)) end
-	return true
+	if hangs == "plate" then
+		seen = false
+	elseif hangs then
+		seen = not (Hangs(hangs) ~= "plate" and HasPoints(hangs))
+	else
+		seen = true
+	end
+	moverSeen[frame] = seen
+	return seen
 end
 
 -- (shift across, lift up, in UI units. False: not moved, a protected frame in a fight.)
@@ -3757,7 +3794,7 @@ end
 -- fight) is kept, to go back once it can.
 local function PutBack(keep)
 	for frame, entry in pairs(followed) do
-		if not (keep and keep[frame:GetName() or ""])
+		if not (keep and keep[NameOf(frame)])
 			and (Home(entry) or Place(frame, entry, 0, 0)) then
 			followed[frame] = nil
 		end
@@ -3856,6 +3893,9 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	if math.abs(over - followLift.share) < 0.01 then followLift.share = over end
 	local master = db and db.shoulderCamFramesHeight or 0
 	PickFollows()
+	-- (This look's picks: what hangs on what, and which move, afresh.)
+	for frame in pairs(hangsSeen) do hangsSeen[frame] = nil end
+	for frame in pairs(moverSeen) do moverSeen[frame] = nil end
 	-- (No longer picked: back on its place.)
 	PutBack(FOLLOWS)
 	-- The cast bar's own place across (moved by itself, not riding on the
@@ -4019,7 +4059,10 @@ ns.SetOnUpdate(poller, ns.Profiled("Shoulder Cam driver", function(_, elapsed)
 		local zoom = GetCameraZoom and GetCameraZoom() or 8
 		local look = drive.follow and (followRest.moved or now >= followRest.nextLook)
 		if look and zoom == drive.zoom and not (drive.offset and GetCVar(OFFSET_CVAR) ~= drive.written) then
+			-- (The zoom and the offset read once for the look, as in an awake frame.)
+			drive.ticking, drive.zoomNow, drive.offsetNow = true, zoom, nil
 			FollowStep(nil, elapsed)
+			drive.ticking = false
 			look = not followRest.steady
 		end
 		if zoom == drive.zoom and not look then
