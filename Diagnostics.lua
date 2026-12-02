@@ -403,6 +403,17 @@ local setLoops = setmetatable({}, { __mode = "k" }) -- frame -> { wrapped, state
 -- the screen with none. Audit 2026-11-25.)
 local loopLabels = {}
 function ns.LoopsSet() return loopLabels end
+-- A loop's function timed by the profiler: as it's named (ns.Profiled), or
+-- else by where it was set, "loop File.lua:line". Unnamed loops counted in
+-- the profiler's "not timed": 0.64 of Cinematic's 1.475 ms a frame in the
+-- city minute, 2026-12-01 (Tools/perf/analyze.py). Costs one check a call
+-- while not profiling.
+local function ProfiledLoop(fn, label)
+	if ns.Profiled and not (ns.IsProfiledWrapper and ns.IsProfiledWrapper(fn)) then
+		return ns.Profiled("loop " .. label, fn)
+	end
+	return fn
+end
 function ns.SetOnUpdate(frame, fn, clear)
 	if not fn then
 		setLoops[frame] = nil
@@ -413,7 +424,7 @@ function ns.SetOnUpdate(frame, fn, clear)
 	local state = { dead = false, windowStart = 0, inWindow = 0, clear = clear }
 	local label = LoopLabel()
 	loopLabels[label] = loopLabels[label] or clear ~= nil
-	local wrapped = Protect(fn, false, label, state)
+	local wrapped = Protect(ProfiledLoop(fn, label), false, label, state)
 	setLoops[frame] = { wrapped = wrapped, state = state }
 	frame:SetScript("OnUpdate", wrapped)
 end
@@ -486,7 +497,7 @@ function ns.FeatureLoop(frame, fn, wanted, every, clear)
 	local state = { dead = false, windowStart = 0, inWindow = 0, clear = clear }
 	local label = LoopLabel()
 	loopLabels[label] = loopLabels[label] or clear ~= nil
-	local loop = { frame = frame, run = Protect(fn, false, label, state), state = state, wanted = wanted, on = nil,
+	local loop = { frame = frame, run = Protect(ProfiledLoop(fn, label), false, label, state), state = state, wanted = wanted, on = nil,
 		every = every }
 	if every then
 		loop.tick = function()

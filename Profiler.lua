@@ -192,6 +192,11 @@ local function FinishSection(name, started, memory, pausedMs, pausedKb, before, 
 end
 
 local wrappers = setmetatable({}, { __mode = "k" }) -- the functions ns.Profiled made
+-- (Whether fn is one of those: Diagnostics.lua names a loop set without one
+-- by where it was set, ns.ProfiledLoop.)
+function ns.IsProfiledWrapper(fn)
+	return wrappers[fn] == true
+end
 -- (Diagnostics.lua loads before this file: its once-a-second check of every
 -- feature loop's want is timed here, wrapped below once ns.Profiled exists.)
 
