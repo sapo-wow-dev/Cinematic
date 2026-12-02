@@ -3781,6 +3781,9 @@ local tickTables = {
 	-- (chatButtons: the chat buttons' frames this pass, for their columns'
 	-- alpha in the passes in between too.)
 	chatButtons = {},
+	-- (prdRows: the personal resource rows' frames this pass, so the passes in
+	-- between work out the rows' levels from all of them, not just the fading.)
+	prdRows = {},
 	hovered = {}, triggered = {}, pinged = {}, mouseRows = {}, mouseGroups = {}, events = {},
 	combatShown = {}, placeLists = {}, auraOnly = {}, cooldownBarUp = {},
 	partsHovered = {}, partsHeldUntil = {}, deathKept = {}, groupsUp = {},
@@ -11999,6 +12002,39 @@ do
 		end
 	end
 
+	-- One of the rows' frames into the rows' levels (each pass starts them at
+	-- 1): the frames pass, and the passes in between, ns.UpdateFadingFrames.
+	-- (The health row's lowest: on Forever both the display frame and the health
+	-- stand-in are in it, and they part ways with secret health in a fight
+	-- (the frame on the game's curve, the stand-in up while health
+	-- changes). The last one's alone let the power bars go with the frame
+	-- faded, and they vanished with it: a player's report, 2026-11-22,
+	-- /cine debug prdkill run 4.)
+	function personalPower.Levels(entry)
+		if entry.group == "prd" then
+			personalPower.health = math.min(personalPower.health, entry.alpha or 1)
+		elseif entry.group == "prdpower" then
+			personalPower.level = entry.alpha
+			-- (Faded out under a secret share: the bars take the game's curve.)
+			personalPower.secret = entry.standInSecret and entry.alpha == 0 and not ns.layoutFadeUntil
+				and not ns.previewRows and entry.standInSecret or nil
+		elseif entry.group == "prdmana" then
+			personalPower.mana = entry.alpha
+		end
+	end
+
+	-- After the rows' levels: the power bars and the mana bar follow them.
+	-- (Display off: its bars let go once, then nothing.)
+	function personalPower.AfterFade(displayOff)
+		if personalPower.standIn and (not displayOff or next(held)) then
+			personalPower.Apply()
+		end
+		if ns.FadePersonalMana and (not displayOff or not personalPower.manaLetGo) then
+			ns.FadePersonalMana(personalPower.health, personalPower.mana)
+		end
+		personalPower.manaLetGo = displayOff or nil
+	end
+
 	-- For /cine debug plates: the two rows' fades and the power bars found.
 	function ns.DescribePersonalPower()
 		if not personalPower.standIn then
@@ -14429,7 +14465,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- changes as it goes: a cast at an enemy's, the death fade's.)
 	wipe(tickTables.fading)
 	wipe(tickTables.chatButtons)
-	tickTables.fadeOnly = not castLeft and not deathFade and not immersive and settled
+	wipe(tickTables.prdRows)
+	tickTables.fadeOnly =not castLeft and not deathFade and not immersive and settled
 	-- (The personal resource display switched off in the game: its rows
 	-- have nothing to fade, so they're left out, as they are, till it's back.)
 	local displayOff = not personalPower.displayOn
@@ -14676,12 +14713,15 @@ function ns.UpdateFrames(cinematic, elapsed)
 			-- with them there: all chat was left out, and each peek for a
 			-- message ran the whole pass every other frame for its fade, 93
 			-- passes in 20 s in a busy city, /cine debug framepass 2026-11-15.)
+			-- (The personal resource rows and their stand-ins, the bar art's
+			-- stand-in, unit frames with parts and the target of target fade on
+			-- there too, their rows' levels worked out again as they go
+			-- (personalPower.Levels): they kept the whole pass going through
+			-- every fight's fades, 4 of its 6.6 a second, /perf 2026-12-02.)
 			local group = entry.group
 			if group == "chat" and backgroundMoving
 				or entry.shrinkWhenFaded or entry.shrunk or entry.parkedFullSize
-				or entry.frame == Minimap or entry.frame == artStandIn or entry.frame == personalPower.healthStandIn
-				or LOOSE_PART_GROUPS[group] or personalPower.GROUPS[group] or group == "prd"
-				or ns.UNIT_PART_FRAME_NAMES[entry.name] or NEVER_NESTED[entry.name] and group ~= "chat"
+				or entry.frame == Minimap or LOOSE_PART_GROUPS[group]
 				or entry.manaSecret
 				or entry.frame == _G.ObjectiveTrackerFrame or ns.chatLinkBackdrop[entry.frame] then
 				tickTables.fadeOnly = false
@@ -14815,32 +14855,14 @@ function ns.UpdateFrames(cinematic, elapsed)
 		if entry.frame == personalPower.healthStandIn then
 			ns.SetPersonalPlateAlpha(entry.alpha)
 		end
-		-- (The row's lowest: on Forever both the display frame and the health
-		-- stand-in are in it, and they part ways with secret health in a fight
-		-- (the frame on the game's curve, the stand-in up while health
-		-- changes). The last one's alone let the power bars go with the frame
-		-- faded, and they vanished with it: a player's report, 2026-11-22,
-		-- /cine debug prdkill run 4.)
-		if entry.group == "prd" then
-			personalPower.health = math.min(personalPower.health, entry.alpha or 1)
-		elseif entry.group == "prdpower" then
-			personalPower.level = entry.alpha
-			-- (Faded out under a secret share: the bars take the game's curve.)
-			personalPower.secret = entry.standInSecret and entry.alpha == 0 and not ns.layoutFadeUntil
-				and not ns.previewRows and entry.standInSecret or nil
-		elseif entry.group == "prdmana" then
-			personalPower.mana = entry.alpha
+		-- (The personal resource rows' levels: personalPower.Levels.)
+		if personalPower.GROUPS[entry.group] then
+			personalPower.Levels(entry)
+			tickTables.prdRows[#tickTables.prdRows + 1] = entry
 		end
 	end
 	local tick4 = clock and clock()
-	-- (Display off: its bars let go once, then nothing.)
-	if personalPower.standIn and (not displayOff or next(personalPower.held)) then
-		personalPower.Apply()
-	end
-	if ns.FadePersonalMana and (not displayOff or not personalPower.manaLetGo) then
-		ns.FadePersonalMana(personalPower.health, personalPower.mana)
-	end
-	personalPower.manaLetGo = displayOff or nil
+	personalPower.AfterFade(displayOff)
 	-- A chat window's button column (inside the window on Classic clients)
 	-- draws a strip of the window's dark background: it comes and goes with
 	-- the chat buttons, so a window peeking for a message has no empty strip.
@@ -14904,13 +14926,17 @@ end
 -- whole pass, still every quarter second at most.
 function ns.UpdateFadingFrames(elapsed)
 	local fading = tickTables.fading
-	local left, buttons = 0, false
+	local left, buttons, rows = 0, false, false
 	for i = 1, #fading do
 		local entry = fading[i]
 		fading[i] = nil
 		if not entry.removed and entry.alpha ~= entry.fadeTarget then
 			if entry.group == "chat" and NEVER_NESTED[entry.name] then buttons = true end
 			ns.SetEntryAlpha(entry, ns.Approach(entry.alpha, entry.fadeTarget, elapsed, entry.fadeDuration))
+			rows = rows or personalPower.GROUPS[entry.group]
+			if entry.frame == personalPower.healthStandIn then
+				ns.SetPersonalPlateAlpha(entry.alpha)
+			end
 			if entry.alpha ~= entry.fadeTarget then
 				left = left + 1
 				fading[left] = entry
@@ -14925,6 +14951,15 @@ function ns.UpdateFadingFrames(elapsed)
 			local column = _G[name]
 			if column and not IsForbidden(column) then ns.FadeRelative(column, alpha or 1) end
 		end
+	end
+	-- (A personal resource row fading: the rows' levels from all their frames
+	-- again, and the power and mana bars after them, as the whole pass does.)
+	if rows then
+		personalPower.health, personalPower.level, personalPower.mana = 1, 1, 1
+		for _, entry in ipairs(tickTables.prdRows) do
+			if not entry.removed then personalPower.Levels(entry) end
+		end
+		personalPower.AfterFade(not personalPower.displayOn)
 	end
 	if left == 0 then
 		ns.framesSettled = true
