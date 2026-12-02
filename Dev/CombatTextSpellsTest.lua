@@ -282,22 +282,39 @@ ns.TestKit.Define({
 				if type(v) == "number" then return ("%.3f"):format(v) end
 				return tostring(v)
 			end
+			-- (What the fight starts with: a pet out, and the damage shields on you
+			-- with who cast them (the page counts only yours or your pet's).)
+			local okPet, pet = pcall(UnitExists, "pet")
+			local shieldsOn = {}
+			pcall(function()
+				for i = 1, 40 do
+					local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+					if not aura then break end
+					if not (issecretvalue and issecretvalue(aura.name)) then
+						shieldsOn[#shieldsOn + 1] = ("%s (%s, from %s)"):format(tostring(aura.name), tostring(aura.spellId),
+							tostring(aura.sourceUnit))
+					end
+				end
+			end)
+			r:Log(("class %s, pet out %s; your buffs: %s"):format(select(2, UnitClass("player")), tostring(okPet and pet),
+				#shieldsOn > 0 and table.concat(shieldsOn, ", ") or "none"))
 			local spy = CreateFrame("Frame")
 			pcall(spy.RegisterEvent, spy, "COMBAT_LOG_MESSAGE")
-			pcall(spy.RegisterUnitEvent, spy, "UNIT_COMBAT", "target", "player")
-			pcall(spy.RegisterUnitEvent, spy, "UNIT_SPELLCAST_SUCCEEDED", "player")
+			pcall(spy.RegisterUnitEvent, spy, "UNIT_COMBAT", "target", "player", "pet")
+			pcall(spy.RegisterUnitEvent, spy, "UNIT_SPELLCAST_SUCCEEDED", "player", "pet")
 			pcall(spy.RegisterEvent, spy, "PLAYER_SWING") -- (your own swings only, per its docs: never seen on Forever yet)
 			spy:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
 				if event == "COMBAT_LOG_MESSAGE" then
 					Tape(("LOG line color %s,%s,%s order %s"):format(S(a2), S(a3), S(a4), S(a5)))
 				elseif event == "UNIT_COMBAT" then
-					Tape(("%s UNIT_COMBAT %s flag %s school %s"):format(a1 == "player" and "ON YOU" or "TARGET", S(a2), S(a3), S(a5)))
+					Tape(("%s UNIT_COMBAT %s flag %s school %s"):format(a1 == "player" and "ON YOU" or a1 == "pet" and "ON PET"
+						or "TARGET", S(a2), S(a3), S(a5)))
 				elseif event == "PLAYER_SWING" then
 					Tape(("PLAYER_SWING duration %s type %s"):format(S(a1), S(a2)))
 				else
 					local name = not (issecretvalue and issecretvalue(a3)) and C_Spell and C_Spell.GetSpellName
 						and C_Spell.GetSpellName(a3)
-					Tape(("CAST %s (%s)"):format(tostring(name), S(a3)))
+					Tape(("%sCAST %s (%s)"):format(a1 == "pet" and "PET " or "", tostring(name), S(a3)))
 				end
 			end)
 			ns.combatTextRecord = function(text)

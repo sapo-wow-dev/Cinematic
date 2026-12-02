@@ -14,6 +14,8 @@ local now = 1000
 local base = 0
 local mobOnYou = false -- (the mob targets you: a damage shield of yours answers its swing)
 local fighting = false -- (InCombatLockdown)
+local petOut = false -- (a pet out: a fight with your pet's casts in it)
+local myClass = "DRUID"
 local myAuras = {} -- (your buffs: { name, sourceUnit })
 local timers = {}
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(stub)
@@ -22,7 +24,19 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	issecretvalue = function() return false end
 	C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + (seconds or 0), fn = fn } end
 	C_CombatLog = { AreFilteredEventsEnabled = function() return true end, SetFilteredEventsEnabled = function() end }
-	UnitClass = function() return "Someone", "SOMEONE" end -- (a class not in off.CLASS: every school its)
+	UnitClass = function() return myClass, myClass end -- (each fight's own: SETUP below)
+	-- (WoW's bit library, for the class's schools (small masks: 0-127).)
+	bit = bit or {
+		band = function(a, b)
+			local r, p = 0, 1
+			for _ = 1, 31 do
+				if a % 2 == 1 and b % 2 == 1 then r = r + p end
+				a, b, p = math.floor(a / 2), math.floor(b / 2), p * 2
+			end
+			return r
+		end,
+		bnot = function(a) return 4294967295 - a end,
+	}
 	UnitGUID = function(unit) if unit == "target" or unit == "nameplate1" then return "Creature-1" end end
 	UnitCanAttack = function(_, unit) return unit == "target" or unit == "nameplate1" end
 	UnitIsUnit = function(a, b)
@@ -30,8 +44,9 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 		if a == "nameplate1target" and b == "player" then return mobOnYou end
 		return (a == "nameplate1" and b == "target") or (a == "target" and b == "nameplate1")
 	end
-	UnitExists = function(unit) return unit == "target" or unit == "nameplate1" end
+	UnitExists = function(unit) return unit == "target" or unit == "nameplate1" or (unit == "pet" and petOut) end
 	IsInGroup, IsInRaid = function() return false end, function() return false end
+	UnitIsTapDenied = function() return false end -- (your own mob, solo)
 	InCombatLockdown = function() return fighting end
 	-- (Your buffs and who cast them: a damage shield of yours, someone else's, or none.)
 	C_Spell = C_Spell or {}
@@ -124,11 +139,22 @@ Blizzard_CombatLog_Filters = { currentFilter = 1, filters = { { name = "My actio
 local whose = ns.combatTextWhose
 local L = ns.CombatTextLines
 
-local FIGHTS = { "q6dce", "q0add", "q02f0", "q408d", "q2c57", "q5436" }
+local FIGHTS = { "q6dce", "q0add", "q02f0", "q408d", "q2c57", "q5436", "q5e22" } -- (q7217 waits for the wand rule)
 -- (Hits nothing can prove yours, so left out by the rule (only ever your own),
 -- each named: q5436 28.031, a RESIST on your target with no cast of yours in
 -- its frame and no line (misses come with none).)
-local EXCUSED = { q5436 = 1 }
+-- q7217 (a warlock, level 13): 5 Nature hits on your target every 2 s, each
+-- 0.3 s before a hit on you (a damage shield's pattern); a warlock deals no
+-- Nature and had no damage shield of its own (Blood Pact, Might of Stormwind
+-- from no one in the group): not yours by the rule.
+local EXCUSED = { q5436 = 1, q7217 = 5 }
+-- (Each fight's class and the buffs on you as it started, from its log: the
+-- druid's own Thorns (q5e22 cast it in the fight), the warlock's Blood Pact
+-- from its imp and Might of Stormwind from no one in the group.)
+local SETUP = {
+	q7217 = { class = "WARLOCK", auras = { { name = "Blood Pact", sourceUnit = "pet" }, { name = "Might of Stormwind" } } },
+}
+local DEFAULT = { class = "DRUID", auras = { { name = "Thorns", sourceUnit = "player" } } }
 local fails = 0
 for _, name in ipairs(FIGHTS) do
 	ns.db.styleGeneral, ns.db.combatTextStyle, ns.db.combatTextNumbers = true, true, true
@@ -137,9 +163,11 @@ for _, name in ipairs(FIGHTS) do
 	Frames(3)
 	wipe(L.lines) wipe(L.swingLines) wipe(L.pending) wipe(L.owed)
 	mobOnYou = true -- (solo: the mob you fight targets you)
-	-- (Your own Thorns on you as the fight starts: every recorded fight had it.)
+	-- (The fight's class and buffs as it started: SETUP.)
 	fighting = false
-	myAuras = { { name = "Thorns", sourceUnit = "player" } }
+	local setup = SETUP[name] or DEFAULT
+	myClass, myAuras = setup.class, setup.auras
+	ns.CombatTextOff.mask = nil
 	Send("UNIT_AURA", "player")
 	local mine, others, onTarget = whose.mine, whose.others, 0
 	-- (A recording cut right after a hit (q2c57 stopped at a Thorns hit, the
@@ -150,9 +178,14 @@ for _, name in ipairs(FIGHTS) do
 		last = math.max(last, tonumber(row:match("^([%d%.]+)")) or 0)
 	end
 	local cut = last
-	local lost = {}
+	local lost, petDrawn = {}, 0
 	local show = os.getenv("REPLAY_TRACE") == name
+	petOut = false
+	for row in io.lines("Tools/offline/fixtures/combattext-fights/" .. name .. ".txt") do
+		if row:find("PET CAST ", 1, true) then petOut = true break end
+	end
 	ns.combatTextRecord = function(text)
+		if tostring(text):find("^PET'S") or tostring(text):find("^TOTEM'S") then petDrawn = petDrawn + 1 end
 		if show and not tostring(text):find("^%d") then print(("  %.3f page: %s"):format(now - base, tostring(text):sub(1, 110))) end
 		if text == "LEFT OUT" or tostring(text):find("LEFT OUT", 1, true) then lost[#lost + 1] = ("%.3f"):format(now - base) end
 	end
@@ -167,13 +200,18 @@ for _, name in ipairs(FIGHTS) do
 		end
 		if show then print(("  %.3f %s"):format(t, rest)) end
 		local id = rest:match("^CAST .- %(([%d%.]+)%)$")
+		local petId = rest:match("^PET CAST .- %(([%d%.]+)%)$")
 		local who, action, flag, school = rest:match("^(%u[%u ]-) UNIT_COMBAT (%u+) flag (%S*) school ([%d%.]+)$")
 		local r, g, b, order = rest:match("^LOG line color ([%d%.]+),([%d%.]+),([%d%.]+) order ([%d%.]+)$")
-		if id then
+		if petId then
+			Send("UNIT_SPELLCAST_SUCCEEDED", "pet", "pet-" .. petId, math.floor(tonumber(petId)))
+		elseif id then
 			Send("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-" .. id, math.floor(tonumber(id)))
 		elseif who == "TARGET" then
 			onTarget = onTarget + 1
 			Send("UNIT_COMBAT", "nameplate1", action, flag, 100, math.floor(tonumber(school)))
+		elseif who == "ON PET" then
+			Send("UNIT_COMBAT", "pet", action, flag, 50, math.floor(tonumber(school)))
 		elseif who == "ON YOU" then
 			Send("UNIT_COMBAT", "player", action, flag, 50, math.floor(tonumber(school)))
 		elseif r then
@@ -186,7 +224,7 @@ for _, name in ipairs(FIGHTS) do
 	ns.combatTextRecord = nil
 	Frames(2)
 	-- (The unjudged ones: drawn or left out, they don't count either way.)
-	local drawn, out = whose.mine - mine, whose.others - others
+	local drawn, out = whose.mine - mine + petDrawn, whose.others - others
 	local late = 0
 	for _, at in ipairs(lost) do if tonumber(at) > cut then late = late + 1 end end
 	out = out - late - (EXCUSED[name] or 0)

@@ -18,6 +18,7 @@ local client = arg and arg[1] or "forever"
 local now = 1000
 local mobOnYou = false -- (the mob targets you: a damage shield of yours answers its swing)
 local fighting = false -- (InCombatLockdown)
+local petOut = false -- (an imp out)
 local myAuras = {} -- (your buffs: { name, sourceUnit })
 local timers = {}
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(stub)
@@ -34,13 +35,15 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 		if a == "nameplate1target" and b == "player" then return mobOnYou end
 		return (a == "nameplate1" and b == "target") or (a == "target" and b == "nameplate1")
 	end
-	UnitExists = function(unit) return unit == "target" or unit == "nameplate1" end
+	UnitExists = function(unit) return unit == "target" or unit == "nameplate1" or (unit == "pet" and petOut) end
 	IsInGroup, IsInRaid = function() return false end, function() return false end
+	UnitIsTapDenied = function() return false end -- (your own mob, solo)
 	InCombatLockdown = function() return fighting end
 	-- (Your buffs and who cast them: a damage shield of yours, someone else's, or none.)
 	C_Spell = C_Spell or {}
 	local spellNames = { [467] = "Thorns", [1075] = "Thorns", [7294] = "Retribution Aura", [324] = "Lightning Shield",
-		[2947] = "Fire Shield", [1292573] = "Wound", [12294] = "Mortal Strike", [1822] = "Rake" }
+		[2947] = "Fire Shield", [1292573] = "Wound", [12294] = "Mortal Strike", [1822] = "Rake",
+		[3110] = "Firebolt", [5019] = "Shoot" }
 	local baseName = C_Spell.GetSpellName
 	C_Spell.GetSpellName = function(id) return spellNames[id] or (baseName and baseName(id)) end
 	C_UnitAuras = C_UnitAuras or {}
@@ -116,6 +119,9 @@ local function Spell() Send("UNIT_COMBAT", "nameplate1", "WOUND", "", 120, 64) e
 local function Thorns() Send("UNIT_COMBAT", "nameplate1", "WOUND", "", 9, 8) end
 local function OnYou() Send("UNIT_COMBAT", "player", "WOUND", "", 50, 1) end
 local function PlayerSwing() wow.Fire("PLAYER_SWING", 1, 0) end
+local function PetCast(spell) Send("UNIT_SPELLCAST_SUCCEEDED", "pet", "pet-" .. spell, spell) end
+local function Fire() Send("UNIT_COMBAT", "nameplate1", "WOUND", "", 30, 4) end
+local function Shadow() Send("UNIT_COMBAT", "nameplate1", "WOUND", "", 20, 32) end
 local function Cast(spell) Send("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-" .. spell, spell) end
 local function Miss(action) Send("UNIT_COMBAT", "nameplate1", action, "", 0, 1) end
 
@@ -220,6 +226,11 @@ local SEQ = {
 	-- one instant (the swing missed: no line), the swing's MISS on the plate
 	-- 1 s later: both yours.
 	abilityInSwingFrame = function() PlayerSwing() Cast(1822) Line() Swing() Frames(1) Miss("MISS") end,
+	-- run q7217 619.374 (a warlock): the imp's Firebolt cast finishing, your
+	-- Corruption tick with its line in that instant, the Firebolt landing
+	-- 0.4 s later (no line: My actions sends none for your pet). The tick is
+	-- yours, the Firebolt your pet's: both drawn.
+	petCastThenYourTick = function() petOut = true PetCast(3110) Shadow() Line() Frames(0.42) Fire() end,
 	slowSwings = function()
 		PlayerSwing() Line() Frames(0.96) PlayerSwing() Line() Frames(0.1) Swing() Frames(0.4) Swing()
 	end,
@@ -230,7 +241,7 @@ local ORDER = { "spellInstant", "swingInstant", "swingLead", "strangerSwing", "s
 	"swingMarkAfter", "strangerSpellOnSwingLine", "thornsInPhysicalInstant", "thornsAfterLineInInstant", "slowSwings",
 	"thornsSlowHitOnYou", "procMissThenSwing", "strangerMissNoCast", "abilityDodged",
 	"swingDodgedNoLine", "strangerDodge", "thornsNotYours", "thornsNoShieldOnYou", "thornsCastInFight",
-	"abilityInSwingFrame" }
+	"abilityInSwingFrame", "petCastThenYourTick" }
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -243,7 +254,7 @@ Matrix.Run({
 		ns.combatTextBlocked = nil
 		Frames(3) -- (the last cell's held hits and lines gone)
 		wipe(L.lines) wipe(L.swingLines) wipe(L.pending) wipe(L.owed)
-		mobOnYou, fighting = false, false
+		mobOnYou, fighting, petOut = false, false, false
 		-- (Your buffs, read as out of a fight: your own Thorns, unless the cell says.)
 		local AURAS = { thornsNotYours = { { name = "Thorns", sourceUnit = "party1" } }, thornsNoShieldOnYou = {},
 			thornsCastInFight = {} }
@@ -252,7 +263,9 @@ Matrix.Run({
 		local mine, others = whose.mine, whose.others
 		-- (What was drawn, in order: w a white swing, s anything else.)
 		local drawn = {}
+		local show = os.getenv("MATRIX_TRACE") == c.seq
 		ns.combatTextRecord = function(text)
+			if show and not tostring(text):find("^%d") then print("  trace: " .. tostring(text):sub(1, 120)) end
 			local r, g, b = tostring(text):match("^DRAWN .- color=([%d%.]+),([%d%.]+),([%d%.]+)")
 			if r then drawn[#drawn + 1] = (r == "1.00" and g == "1.00" and b == "1.00") and "w" or "s" end
 		end
@@ -297,6 +310,7 @@ Matrix.Run({
 		{ "seq=thornsNoShieldOnYou", "mine=0 out=1 drawn=none" },
 		{ "seq=thornsCastInFight", "mine=1 out=0 drawn=s" },
 		{ "seq=abilityInSwingFrame", "mine=2 out=0 drawn=s,w" },
+		{ "seq=petCastThenYourTick", "mine=1 out=0 drawn=s,s" },
 		{ "seq=strangerDodge", "mine=0 out=1 drawn=none" },
 	},
 })

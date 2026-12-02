@@ -741,9 +741,9 @@ end
 -- told once to click My actions, and at logout the saved filter is set to one
 -- that sends yours, loaded clean at the next login (MSBT Forever writes its
 -- own the same way, at logout).
-local FilterSendsYours, FilterLists
+local FilterSendsYours, FilterLists, FilterSendsPet
 do
-local function SendsYours(settings, event)
+local function SendsYours(settings, event, petOnly)
 	if type(settings) ~= "table" or type(settings.filters) ~= "table" then return nil end
 	local MINE = rawget(_G, "COMBATLOG_FILTER_MINE") or 17681
 	local PET = rawget(_G, "COMBATLOG_FILTER_MY_PET") or 12561
@@ -753,6 +753,7 @@ local function SendsYours(settings, event)
 		if type(part) == "table" then
 			local source, dest = part.sourceFlags, part.destFlags
 			local fromYou = type(source) ~= "table" or source[MINE] == true or (me and source[me] == true)
+			if petOnly then fromYou = type(source) ~= "table" or source[PET] == true end
 			local onYouOnly = false
 			if type(dest) == "table" then
 				local any, other = false, false
@@ -823,6 +824,25 @@ FilterLists = function(event)
 	return yes
 end
 ns.CombatTextFilterLists = FilterLists
+-- (Whether the filter sends your pet's lines: My actions doesn't, MSBT's does
+-- (sourceFlags 12561). Read again every few seconds, as above.)
+FilterSendsPet = function()
+	local now = GetTime()
+	local seen = listed["pet"]
+	if seen and now - seen.at < 5 then return seen.yes end
+	local ok, yes = pcall(function()
+		local settings = rawget(_G, "Blizzard_CombatLog_CurrentSettings")
+		if not (Plain(settings) and type(settings) == "table" and type(settings.filters) == "table") then
+			local all = SavedFilters()
+			settings = all and all.filters[all.currentFilter]
+		end
+		return SendsYours(settings, nil, true)
+	end)
+	yes = not ok or yes ~= false
+	listed["pet"] = { at = now, yes = yes }
+	return yes
+end
+ns.CombatTextFilterSendsPet = FilterSendsPet
 -- (At logout: the saved filter, if it sends none of yours, set to the first
 -- that does, My actions first. Read from disk at the next login.)
 local function FixFilterAtLogout()
@@ -1080,8 +1100,13 @@ local function Mine(hit, lineKind)
 	-- yours. /cine debug linecolors run 2: each landed 0.13-0.39 s after the
 	-- imp's cast finished, with no cast of yours waiting for its school. So a
 	-- spell hit with no cast of yours for it, just after your pet's cast, and
-	-- not a tick's line (your DoTs), is your pet's.)
-	if not hit.melee and hit.school and lineKind ~= "tick" and lineKind ~= "heal" and CT.Kind(hit.id) ~= "heal"
+	-- not a tick's line (your DoTs), is your pet's. Only under a filter that
+	-- sends your pet's lines: under My actions (none) a Corruption tick with
+	-- its line just after an imp's Firebolt cast was drawn as the imp's, and
+	-- the Firebolt landing 0.4 s later, its cast taken, was left out (run
+	-- q7217 619.374, 2026-12-01; audit finding 8, card
+	-- Tools/audits/2026-12-01-combat-text-pet-line.md).)
+	if FilterSendsPet() and not hit.melee and hit.school and lineKind ~= "tick" and lineKind ~= "heal" and CT.Kind(hit.id) ~= "heal"
 		and not PeekCast(hit.school, hit.at or GetTime()) and PetCastJustDone(hit.at or GetTime()) then
 		if ns.combatTextRecord then Trace("PET'S: a line came, but no cast of yours waits for it and your pet's just finished") end
 		if ns.CombatTextBy and ns.CombatTextBy("pet") ~= "ours" then return end
@@ -1206,6 +1231,7 @@ function shield.OnAura()
 	if not InCombatLockdown() then return shield.Look() end
 	if shield.castAt == GetTime() then shield.mine = true end
 end
+ns.CombatTextOff = off -- (Tools/offline/combattextreplay.lua: each recorded fight's class)
 -- Whether your class can deal this school (a mixed school: any part of it).
 function off.Fits(school)
 	if not school or school == 1 then return true end
