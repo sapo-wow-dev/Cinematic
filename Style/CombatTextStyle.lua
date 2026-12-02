@@ -700,6 +700,7 @@ end
 --   game shows.
 local HOLD = 0.15
 local MELEE_HOLD = 1
+local LATE = 1.5 -- (the oldest waiting hit a late line may still take: a burst after a long frame)
 local lines, owed, pending = {}, {}, {} -- times of lines; of hits on you; hits waiting
 local logListening, logTurnedOn
 -- (Whether a line has come at all this session. On retail (12.0.5, 2026-11-19)
@@ -1251,11 +1252,22 @@ local function OnLine(r, g, b)
 		table.remove(owed, 1)
 		return
 	end
-	while pending[1] and now - pending[1].at > HOLD do Unclaimed(table.remove(pending, 1), now) end
-	-- (The first waiting hit this kind of line fits.)
+	-- (A line can come late, after a long frame, the lines of hits landed
+	-- before it in a burst (2026-12-01, Forever: 1.26 s after the first). The
+	-- waiting hits were dropped first, then the line waited: all lost (audit
+	-- fix, Tools/audits/2026-12-01-combat-text-late-line.md). Now a hit of the
+	-- last HOLD first (landed in the line's instant), else the oldest waiting
+	-- one up to LATE old; the rest wait for the frame loop as before, the next
+	-- line of a burst taking the next.)
+	while pending[1] and now - pending[1].at > LATE do Unclaimed(table.remove(pending, 1), now) end
 	local index
 	for i, hit in ipairs(pending) do
-		if Fits(hit, kind) then index = i break end
+		if now - hit.at <= HOLD and Fits(hit, kind) then index = i break end
+	end
+	if not index then
+		for i, hit in ipairs(pending) do
+			if Fits(hit, kind) then index = i break end
+		end
 	end
 	if index then
 		Trace("line for a waiting hit" .. (kind and (" (" .. kind .. ")") or ""))
