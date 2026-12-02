@@ -767,6 +767,26 @@ do
 	bench.scenario = nil
 end
 
+-- UIParent's children padded up to the game's total from the recording's
+-- list (Cinematic's frame scan walks them): names already there left out,
+-- each with its shown state, children and regions.
+print("== UIParent's children up to the game's")
+do
+	local bench = Bench.New({ client = "forever", fps = 10 })
+	local have = #rawget(UIParent, "_children")
+	local made = bench:PadTopLevel({ topLevel = { total = have + 2, frames = {
+		{ name = "UIParent", kind = "Frame" }, -- (there already: left out)
+		{ name = "SimTopFrame", kind = "Frame", shown = false, kids = 3, regions = 2 },
+		{ kind = "Texture", shown = true, kids = 0, regions = 1 },
+		{ name = "SimTopNotNeeded", kind = "Frame" }, -- (the total reached before it)
+	} } })
+	local top = rawget(_G, "SimTopFrame")
+	Check("padded to the game's total: a named one with its shown state, children and regions; one there left out",
+		made == 2 and #rawget(UIParent, "_children") == have + 2 and top and not top:IsShown()
+		and select("#", top:GetChildren()) == 3 and select("#", top:GetRegions()) == 2
+		and rawget(_G, "SimTopNotNeeded") == nil, ("%d made, %d children"):format(made, #rawget(UIParent, "_children")))
+end
+
 -- Tools/sim/garbage.lua: the bench's rows set against a game log's (the perf
 -- idle step's "garbage by row" and ms a frame), "loop <file>:<line>" found.
 print("== garbage.lua against a game log")

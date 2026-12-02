@@ -657,6 +657,39 @@ function Core.MapFrames(roots, shortcutDepth)
 	end
 	return map, paths
 end
+-- UIParent's children: total, how many it has in all (Cinematic's own among
+-- them), and frames, the ones the map doesn't have, each { name (nil
+-- unnamed), kind, shown, kids, regions }. The bench pads UIParent's children
+-- up to the total from them, so a walk of UIParent's children (Cinematic's
+-- frame scan, twice a round) is as long as the game's. With the map's frames
+-- alone it was a quarter: 2.2 KB a round against the game's 8.6 (perf step
+-- 14 partsplit, q844a, 2026-12-02).
+function Core.TopLevel(paths)
+	local out = { total = 0, frames = {} }
+	if not (UIParent and UIParent.GetChildren) then return out end
+	local ok, kids = pcall(function() return { UIParent:GetChildren() } end)
+	if not ok then return out end
+	out.total = #kids
+	for _, kid in ipairs(kids) do
+		if not (paths and paths[kid]) and not Secret(kid) then
+			local entry = {}
+			local function Get(method)
+				local fn = kid[method]
+				if type(fn) ~= "function" then return nil end
+				local okGet, value = pcall(fn, kid)
+				if okGet and not Secret(value) then return value end
+			end
+			local name = Get("GetName")
+			entry.name = Plain(name) and name or nil
+			entry.kind = Get("GetObjectType")
+			entry.shown = Get("IsShown") and true or false
+			entry.kids = Get("GetNumChildren") or 0
+			entry.regions = Get("GetNumRegions") or 0
+			out.frames[#out.frames + 1] = entry
+		end
+	end
+	return out
+end
 Core.COOLDOWN_VIEWERS = { EssentialCooldownViewer = true, UtilityCooldownViewer = true, BuffIconCooldownViewer = true,
 	BuffBarCooldownViewer = true }
 
@@ -1241,6 +1274,9 @@ function Core.StartStream(target, opts)
 	-- (The Cooldown Manager's icons' spells: their cooldowns and costs.)
 	local okSpells, spells = pcall(Core.Spells, stream.map)
 	target.spells = okSpells and spells or nil
+	-- (UIParent's other children: the bench's stand-ins for them.)
+	local okTop, topLevel = pcall(Core.TopLevel, stream.paths)
+	target.topLevel = okTop and topLevel or nil
 	Core.Snapshot()
 	Core.LookCursor()
 	return stream

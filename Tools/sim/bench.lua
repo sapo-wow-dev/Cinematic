@@ -846,10 +846,20 @@ function Bench:Install()
 			if bench.counting then Add(count.timersMade, (every and "ticker " or "timer ") .. t.made) end
 			return t
 		end
+		-- (The game's C_Timer is C (its API docs): the stand-in's timer, its
+		-- closures and the caller lookup are the bench's garbage, not the
+		-- caller's. Counted as Cinematic's, Enemies in yd fade read 1.35 KB a
+		-- call against the game's 0.47, its C_Timer.After every look, 2026-12-02.)
+		local function Quiet(fn)
+			return function(...)
+				if not bench.counting then return fn(...) end
+				return Own(collectgarbage("count"), clock(), fn(...))
+			end
+		end
 		_G.C_Timer = {
-			After = function(delay, fn) Timer(delay, fn) end,
-			NewTimer = function(delay, fn) return Timer(delay, fn) end,
-			NewTicker = function(every, fn, times) return Timer(every, fn, every, times) end,
+			After = Quiet(function(delay, fn) Timer(delay, fn) end),
+			NewTimer = Quiet(function(delay, fn) return Timer(delay, fn) end),
+			NewTicker = Quiet(function(every, fn, times) return Timer(every, fn, every, times) end),
 		}
 
 		-- Game settings: a store over the console's defaults (Tools/engine/api/<client>-cvars.txt),
@@ -1992,9 +2002,47 @@ end
 
 -- Logs in (a profile picked, as a player's first choice), settles, then
 -- plays the scenario counting everything.
+-- UIParent's children up to the game's total (scenario.topLevel, SimCore.lua
+-- Core.TopLevel), from the ones the recording listed that the map doesn't
+-- have: each a bare frame of its kind with its name (one already there left
+-- out), shown or not, with as many bare children and regions as it had.
+-- After Cinematic has loaded, so its own frames (in the game's total) count.
+-- Cinematic's frame scan walks UIParent's children twice a round: with the
+-- map's alone it was a quarter of the game's garbage (q844a, 2026-12-02).
+function Bench:PadTopLevel(scenario)
+	local top = type(scenario) == "table" and scenario.topLevel
+	local total = type(top) == "table" and tonumber(top.total)
+	local parent, M = rawget(_G, "UIParent"), self.methods
+	if not (total and type(parent) == "table" and M) then return 0 end
+	local made = 0
+	local OBJECTS = { Texture = true, FontString = true, Line = true, MaskTexture = true }
+	for _, entry in ipairs(top.frames or {}) do
+		if #rawget(parent, "_children") >= total then break end
+		local name = type(entry.name) == "string" and entry.name or nil
+		if not (name and rawget(_G, name) ~= nil) then
+			local kind = type(entry.kind) == "string" and not OBJECTS[entry.kind] and entry.kind or "Frame"
+			local f = CreateFrame(kind, name, parent)
+			rawset(f, "_gamePath", "top:" .. (name or "unnamed"))
+			if entry.shown == false then rawset(f, "_shown", false) end
+			for _ = 1, math.min(tonumber(entry.kids) or 0, 200) do CreateFrame("Frame", nil, f) end
+			for _ = 1, math.min(tonumber(entry.regions) or 0, 200) do
+				-- (A region, not a child: the stand-in lists a new texture among
+				-- its parent's children too.)
+				local region = M.CreateTexture(f)
+				local kids = rawget(f, "_children")
+				if kids[#kids] == region then kids[#kids] = nil end
+			end
+			made = made + 1
+		end
+	end
+	self.paddedTopLevel = made
+	return made
+end
+
 function Bench:Play(scenario, opts)
 	opts = opts or {}
 	self.scenario = scenario
+	self:PadTopLevel(scenario)
 	local ns = self.ns
 	-- (With the player's saved settings, their own setup stands: no profile picked.)
 	if ns.SetProfile and not (self.saved and not opts.profile) then ns.SetProfile(opts.profile or ns.DEFAULT_PROFILE) end

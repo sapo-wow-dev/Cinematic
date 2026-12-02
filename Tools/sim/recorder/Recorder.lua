@@ -192,6 +192,7 @@ local function Start(name, note)
 	CinematicRecorderDB.recordings[name].auras = r.auras
 	CinematicRecorderDB.recordings[name].mapFacts = r.mapFacts
 	CinematicRecorderDB.recordings[name].spells = r.spells
+	CinematicRecorderDB.recordings[name].topLevel = r.topLevel
 	h.frameRoots = ("%d of %d found"):format(#roots, #(ns.SIM_FRAME_ROOTS and ns.SIM_FRAME_ROOTS[r.client] or {}))
 	h.chatWindows = Core.ChatWindows() -- (the bench's GetChatWindowInfo)
 	badgeShown = -1

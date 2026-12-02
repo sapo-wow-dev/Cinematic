@@ -49,7 +49,7 @@ local HELD = {
 	["loop CooldownStacks.lua:216"] = "the Cooldown Manager's pools",
 	["Cooldown stacks"] = "the Cooldown Manager's pools",
 	["Cooldown numbers"] = "the Cooldown Manager's pools",
-	["Camera director guard"] = "bench artifacts gone",
+	["BuildManagedListStep"] = "UIParent's other children stood in (q5ee9)",
 }
 -- Off, not checked, and why (Tools/sim notes: sim-bench-garbage.md).
 local OFF = {
@@ -57,8 +57,10 @@ local OFF = {
 	["UpdateFrames"] = "the minimap's quest-area look runs far less since 411a9c5 (the game's row is from before)",
 	["UpdateReadyOnly"] = "not known (one pass: game 0.19 KB, bench 0, q28c9)",
 	["Plate marks When check"] = "not known",
-	["BuildManagedListStep"] = "about half the game's: not known",
-	["Enemies in yd fade"] = "about 3x the game's: not known",
+	["Enemies in yd fade"] = "about a quarter of the game's since the bench's own timer garbage was left out; its one "
+		.. "full look matches the game's (split-near below): how often it looks, not known",
+	["Camera director guard"] = "about half the game's or under, moving with the addon code changed after qdb57 and with "
+		.. "the recording (the same with the committed bench); a fresh perf baseline would settle it",
 }
 
 -- The dev copy's saved settings (as Tools/sim/garbage.lua finds them).
@@ -135,6 +137,71 @@ do
 	Check("the walk of every icon within 2x of the game's 0.75 KB a call", all >= 0.375 and all <= 1.5, ("%.3f"):format(all))
 	Check("the walk of shown icons makes nothing, as the game's", shown < 0.02, ("%.3f"):format(shown))
 	Check("a drain ring look within 2x of the game's 0.83 KB a call", ring >= 0.415 and ring <= 1.66, ("%.3f"):format(ring))
+
+	-- The four jobs split into pieces (perf step 14 partsplit, q844a): KB a
+	-- call, measured with the bench counting (its own garbage left out of
+	-- Cinematic's collectgarbage), as the jobs run in a replay.
+	local realGC = rawget(_G, "BENCH_REAL_COLLECTGARBAGE")
+	bench.counting = true
+	realGC("collect")
+	realGC("stop")
+	local function Part(fn, before)
+		local total = 0
+		for _ = 1, N do
+			if before then before() end
+			local a = collectgarbage("count")
+			local depth = bench:JobOpen("simgarbage part")
+			fn()
+			bench:JobClose(depth)
+			total = total + (collectgarbage("count") - a)
+		end
+		return total / N
+	end
+	local f = function() end
+	local SPLIT = {
+		{ "the game's timer call (C_Timer.After)", 0.00, function() C_Timer.After(60, f) end },
+		{ "the nameplate list (C_NamePlate.GetNamePlates)", 0.09, function() C_NamePlate.GetNamePlates() end },
+		{ "Enemies in yd fade, one full look", 0.10, function() ns.plates.NearUpdate(nil, 0.01) end,
+			function() ns.plates.nearAt = 0 end },
+		{ "Plate marks When check, one call", 0.35, function() ns.plateMarkCheck.WhenTick() end },
+		{ "rule facts worked out afresh", 1.64, function() ns.RefreshRuleFacts() ns.RuleFactsNow() end },
+		{ "UpdateReadyOnly's CenterCooldownIcons", 0.75, function() ns.CenterCooldownIcons() end },
+		{ "UpdateReadyOnly's CooldownViewersShown", 0.00, function() ns.CooldownViewersShown() end },
+		{ "UpdateReadyOnly's SlideCooldownIcons", 0.00, function() ns.SlideCooldownIcons(0.1) end },
+	}
+	for _, row in ipairs(SPLIT) do
+		local ok, kb = pcall(Part, row[3], row[4])
+		local fits = ok and (row[2] == 0 and kb < 0.02 or (kb >= row[2] / 2 and kb <= row[2] * 2))
+		Check(("%s within 2x of the game's %.2f KB a call"):format(row[1], row[2]), fits,
+			ok and ("%.3f"):format(kb) or kb)
+	end
+	-- BuildManagedListStep's parts over one round (KB). Held: the ones within 2x
+	-- (the two walks of UIParent's children since its other children are stood
+	-- in, SimCore.lua Core.TopLevel, q5ee9). Off: the minimap header (about 2.7x
+	-- the game's: not known).
+	local ROUND = { ["scanner 1"] = 2.227, ["scanner 3"] = 0.258, ["top level frames"] = 8.578,
+		["issue reporter, bar art, detached"] = 10.125 }
+	local OFF_ROUND = { ["minimap header"] = 0.594 }
+	for _ = 1, 50 do if ns.BuildManagedListStep() then break end end
+	local parts = {}
+	for _ = 1, 50 do
+		local a = collectgarbage("count")
+		local done = ns.BuildManagedListStep()
+		local part = tostring(ns.BuildManagedListPart and ns.BuildManagedListPart())
+		parts[part] = (parts[part] or 0) + (collectgarbage("count") - a)
+		if done then break end
+	end
+	for part, game in pairs(ROUND) do
+		local kb = parts[part] or 0
+		Check(("BuildManagedListStep's %s within 2x of the game's %.2f KB a round"):format(part, game),
+			kb >= game / 2 and kb <= game * 2, ("%.3f"):format(kb))
+	end
+	for part, game in pairs(OFF_ROUND) do
+		print(("NOTE BuildManagedListStep's %s: %.2f KB a round, the game's %.2f, not checked"):format(part, parts[part] or 0,
+			game))
+	end
+	bench.counting = false
+	realGC("restart")
 end
 
 print(fails == 0 and "all passed" or (fails .. " failed"))

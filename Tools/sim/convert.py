@@ -115,9 +115,10 @@ def load_db(path, root="CinematicRecorderDB", key="recordings"):
         auras = listed(to_py(rec["auras"])) if rec["auras"] is not None else None
         map_facts = listed(to_py(rec["mapFacts"])) if rec["mapFacts"] is not None else None
         spells = listed(to_py(rec["spells"])) if rec["spells"] is not None else None
+        top_level = listed(to_py(rec["topLevel"])) if rec["topLevel"] is not None else None
         out[str(name)] = {"header": header, "lines": lines, "frames": frames, "frameMap": frame_map,
                           "plateMap": plate_map, "questLog": quest_log, "auras": auras, "mapFacts": map_facts,
-                          "spells": spells}
+                          "spells": spells, "topLevel": top_level}
     return out
 
 
@@ -388,6 +389,14 @@ def convert(name, rec):
         scenario["spells"] = {int(k): v for k, v in rec["spells"].items() if isinstance(v, dict)}
         icons = sum(1 for info in frame_map.values() if isinstance(info, dict) and info.get("cooldownID") is not None)
         notes.append("Cooldown Manager: %d icons, %d spells" % (icons, len(scenario["spells"])))
+    # (UIParent's children: its total and the ones the map doesn't have. Frame names only.)
+    top = rec.get("topLevel")
+    if isinstance(top, dict):
+        frames_list = top.get("frames") if isinstance(top.get("frames"), list) else []
+        scenario["topLevel"] = {"total": top.get("total") or 0,
+                                "frames": [hide(f) for f in frames_list if isinstance(f, dict)]}
+        notes.append("UIParent: %s children, %d not in the map" % (scenario["topLevel"]["total"],
+                                                                     len(scenario["topLevel"]["frames"])))
     return scenario, notes
 
 
@@ -442,6 +451,12 @@ def render(scenario):
         out.append("\t},")
     if scenario.get("mapFacts") is not None:
         out.append("\tmapFacts = %s," % lua_value(scenario["mapFacts"]))
+    if scenario.get("topLevel") is not None:
+        top = scenario["topLevel"]
+        out.append("\ttopLevel = { total = %s, frames = {" % lua_value(top["total"]))
+        for entry in top["frames"]:
+            out.append("\t\t%s," % lua_value(entry))
+        out.append("\t} },")
     if scenario.get("spells") is not None:
         out.append("\tspells = {")
         for spell in sorted(scenario["spells"]):
@@ -591,6 +606,8 @@ def selftest():
     ["objectives"] = { { ["text"] = "Wolves slain: 1/5", ["finished"] = false } } } },
 ["auras"] = { ["player"] = { { ["name"] = "Mark of the Wild", ["spellId"] = 1126, ["isHelpful"] = true, ["expiresIn"] = 100.5 } },
   ["target"] = {} },
+["topLevel"] = { ["total"] = 3, ["frames"] = { { ["name"] = "WorldMapFrame", ["kind"] = "Frame", ["shown"] = false,
+  ["kids"] = 4, ["regions"] = 2 }, { ["kind"] = "Frame", ["shown"] = true, ["kids"] = 0, ["regions"] = 1 } } },
 ["spells"] = { [8921] = { ["name"] = "Moonfire", ["cooldown"] = { ["duration"] = 0, ["isEnabled"] = true },
   ["costs"] = { { ["type"] = 0, ["cost"] = 30 } } } },
 ["mapFacts"] = { ["mapID"] = 1437, ["x"] = 0.5, ["y"] = 0.25, ["world00"] = { 100, 200 }, ["viewRadius"] = 150,
@@ -631,6 +648,8 @@ def selftest():
                      '["target"] = {  },',
                      'mapFacts = { ["mapID"] = 1437, ["questsOnMap"] = { { ["questID"] = 101, ["x"] = 0.4, ["y"] = 0.3 } }',
                      '["world00"] = { 100, 200 }',
+                     'topLevel = { total = 3, frames = {',
+                     '{ ["kids"] = 4, ["kind"] = "Frame", ["name"] = "WorldMapFrame", ["regions"] = 2, ["shown"] = false },',
                      '[8921] = { ["cooldown"] = { ["duration"] = 0, ["isEnabled"] = true }, ["costs"] = { { ["cost"] = 30'):
             if want not in text:
                 problems.append("missing %s" % want)
