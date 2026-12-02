@@ -185,6 +185,9 @@ local function LayoutMoves(layout)
 		if key == "name" and type(p) == "table" and NAME_ALIGN[p.align] then return true end
 		if DebuffAlign(key, p) then return true end
 		if key == "name" and type(p) == "table" and p.inbar then return true end
+		if key == "name" and type(p) == "table" and tonumber(p.width) and p.width < 1 then return true end
+		-- (Crowd control in the middle of the debuffs: its icons re-placed, AuraLook below.)
+		if key == "crowd" and type(p) == "table" and p.center == true then return true end
 	end
 	return false
 end
@@ -669,25 +672,72 @@ local aligned = setmetatable({}, { __mode = "k" })
 -- the same side points left and right, while it's aligned; put back after. (The user 2026-12-01,
 -- twice: "name alignment not working". The test's style hung it by both sides; Classic doesn't.)
 local spanned = setmetatable({}, { __mode = "k" })
-local function SpanName(name, on)
+-- (What it set last, to tell its own anchors from the game's: the next pass spans again from the game's,
+-- not from its own, a width's cut not taken twice.)
+local spanSet = setmetatable({}, { __mode = "k" })
+local function SamePoints(a, b)
+	if not (a and b) or #a ~= #b then return false end
+	for i, p in ipairs(a) do
+		local q = b[i]
+		if p[1] ~= q[1] or p[2] ~= q[2] or p[3] ~= q[3] or math.abs(p[4] - q[4]) > 0.01 or math.abs(p[5] - q[5]) > 0.01 then
+			return false
+		end
+	end
+	return true
+end
+-- cutL, cutR: how far in from the bar's left and right ends (a name width under the whole bar, by its
+-- alignment: NameCut, below); with neither, a name hung by both sides is left as it is.
+local function SpanName(name, on, cutL, cutR)
 	if on then
-		local points = ReadAnchors(name)
-		if not (points and #points == 1) then return end
+		local now = ReadAnchors(name)
+		if not now then return end
+		local points = now
+		if spanSet[name] and spanned[name] and SamePoints(now, spanSet[name]) then points = spanned[name] end
+		local cut = (cutL or 0) > 0 or (cutR or 0) > 0
+		if #points ~= 1 and not cut then
+			-- (Hung by both sides, no width now: the game's back if it was cut before.)
+			if spanned[name] and points == spanned[name] then return SpanName(name, false) end
+			return
+		end
 		local p = points[1]
 		local point, rel, relPoint = p[1], p[2], p[3]
+		if type(point) ~= "string" or type(relPoint) ~= "string" then return end
 		-- (Across the bar you see: Classic's container is wider than its bar, run qde5d.)
 		if type(rel) == "table" and rel.healthBar then rel = rel.healthBar end
-		if type(point) ~= "string" or type(relPoint) ~= "string" or point:find("LEFT") or point:find("RIGHT") then return end
-		local function Side(at, side) return at == "CENTER" and side or at .. side end
-		spanned[name] = points
+		-- (Its height from its first point; its sides' own insets kept where they're on that bar (Name in bar's
+		-- 4 in), else none.)
+		local function Upright(at) return (at:gsub("LEFT", ""):gsub("RIGHT", "")) end
+		local v, rv = Upright(point), Upright(relPoint)
+		if #points == 1 and (point:find("LEFT") or point:find("RIGHT")) and not cut then return end
+		local baseL, baseR = 0, 0
+		for _, each in ipairs(points) do
+			local eachRel = each[2]
+			if type(eachRel) == "table" and eachRel.healthBar then eachRel = eachRel.healthBar end
+			if eachRel == rel and each[1]:find("LEFT") then baseL = each[4] end
+			if eachRel == rel and each[1]:find("RIGHT") then baseR = each[4] end
+		end
+		local function Side(at, side) return (at == "" or at == "CENTER") and side or at .. side end
+		-- (The insets it has already count toward the cut: the width is a share of the whole bar. Run q213b: Name in
+		-- bar's 4 each side on top of the cut, 90% came out 86%.)
+		local total = (cutL or 0) + (cutR or 0)
+		if total > 0 then
+			local keep = math.max(0, total - (baseL - baseR)) / total
+			cutL, cutR = (cutL or 0) * keep, (cutR or 0) * keep
+		end
+		if points == now then spanned[name] = now end
+		local set = {
+			{ Side(v, "LEFT"), rel, Side(rv, "LEFT"), baseL + (cutL or 0), p[5] },
+			{ Side(v, "RIGHT"), rel, Side(rv, "RIGHT"), baseR - (cutR or 0), p[5] },
+		}
 		busy = true
 		pcall(function()
 			name:ClearAllPoints()
-			name:SetPoint(Side(point, "LEFT"), rel, Side(relPoint, "LEFT"), 0, p[5])
-			name:SetPoint(Side(point, "RIGHT"), rel, Side(relPoint, "RIGHT"), 0, p[5])
+			for _, each in ipairs(set) do name:SetPoint(each[1], each[2], each[3], each[4], each[5]) end
 		end)
 		busy = false
+		spanSet[name] = ReadAnchors(name)
 	elseif spanned[name] then
+		spanSet[name] = nil
 		local points = spanned[name]
 		spanned[name] = nil
 		busy = true
@@ -698,15 +748,39 @@ local function SpanName(name, on)
 		busy = false
 	end
 end
-local function AlignName(unitFrame, align, spanToo)
+-- The bar you see, its width in the plate's own units, from the game's numbers (a real plate's can't be
+-- measured: "Can't measure restricted regions", run qb323): the plate's size, its cast bars' inset each
+-- side, Classic's frame round its bar; times Cinematic's Width on that plate (PlateParts.lua).
+local function SeenBarWidth(plate)
+	local ok, w = pcall(C_NamePlate.GetNamePlateSize)
+	local so = _G.NamePlateSetupOptions
+	if not (ok and type(w) == "number" and w > 0 and so) then return nil end
+	local bar = (w - 2 * (tonumber(so.insetWidth) or 0)) * (ns.PlateWidthNow and ns.PlateWidthNow(plate) or 1)
+	if so.useClassicHealthBar then bar = bar - (3.5 + 20.75) * (tonumber(so.horizontalScale) or 1) end
+	return bar > 0 and bar or nil
+end
+ns.PlateSeenBarWidth = SeenBarWidth -- (the tests check it against the preview's)
+-- A name width (a share of the bar, the Quick tab's Name width) as how far in from each end: all off
+-- the right for Left, off the left for Right, half each for Center or the game's.
+local function NameCut(plate, align, width)
+	width = tonumber(width)
+	if not (width and width > 0 and width < 1) then return 0, 0 end
+	local bar = SeenBarWidth(plate)
+	if not bar then return 0, 0 end
+	local cut = bar * (1 - width)
+	if align == "left" then return 0, cut elseif align == "right" then return cut, 0 end
+	return cut / 2, cut / 2
+end
+local function AlignName(unitFrame, align, spanToo, width, plate)
 	local name = unitFrame.name
 	if not (name and name.SetJustifyH and name.GetJustifyH) then return end
 	local want = NAME_ALIGN[align]
-	if want then
-		local okOnly, only = pcall(function() return unitFrame.IsShowOnlyName and unitFrame:IsShowOnlyName() end)
-		if (okOnly and only == true) or (ns.PlateNameCentred and ns.PlateNameCentred(name)) then want = nil end
-	end
-	SpanName(name, want ~= nil or spanToo == true)
+	local cutL, cutR = NameCut(plate, align, width)
+	-- (A plate that shows only the name: none of it, nor stretched for the debuffs, which it doesn't show.)
+	local okOnly, only = pcall(function() return unitFrame.IsShowOnlyName and unitFrame:IsShowOnlyName() end)
+	if okOnly and only == true then want, cutL, cutR, spanToo = nil, 0, 0, false end
+	if (want or cutL > 0 or cutR > 0) and ns.PlateNameCentred and ns.PlateNameCentred(name) then want, cutL, cutR = nil, 0, 0 end
+	SpanName(name, want ~= nil or spanToo == true or cutL > 0 or cutR > 0, cutL, cutR)
 	if want then
 		local now = name:GetJustifyH()
 		if aligned[name] == nil then aligned[name] = now or "CENTER" end
@@ -805,6 +879,8 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 	if plate.gameCopy then
 		CopyClassIcon(plate, unitFrame, layout and type(layout.parts) == "table" and layout.parts.classIcon or nil)
 	end
+	-- (The aura icons' looks: every plate and copy, layout or not. Below: HookAuras.)
+	if ns.PlateHookAuras then ns.PlateHookAuras(plate, unitFrame) end
 	if not layout and not layoutHooked[unitFrame] and not noLevel then return end
 	HookLayout(plate, unitFrame)
 	local parts = layout and type(layout.parts) == "table" and layout.parts or {}
@@ -857,8 +933,19 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 				-- (The bar you see, healthBar: Classic draws it inside its container, the frame around it; on the
 				-- container's ends the name ran past the bar into the level box, the user's shot 2026-12-01.)
 				local container = unitFrame.HealthBarsContainer
-				local inBar = layout and part.key == "name" and p and p.inbar and container and (container.healthBar or container)
-				if inBar and Seed(frame, part.path, unitFrame, t) then
+				-- (Not on a plate that shows only the name, the game's for friendly players (no bar to be in): the
+				-- user 2026-12-02, "name in bar should only affect nameplates not names". The name left the game's,
+				-- as Name alignment and width leave it (AlignName).)
+				local nameOnly = false
+				if part.key == "name" then
+					local okOnly, only = pcall(function() return unitFrame.IsShowOnlyName and unitFrame:IsShowOnlyName() end)
+					nameOnly = okOnly and only == true
+				end
+				local inBar = layout and part.key == "name" and p and p.inbar and not nameOnly and container
+					and (container.healthBar or container)
+				if nameOnly and p and p.inbar then
+					PutBack(frame, t)
+				elseif inBar and Seed(frame, part.path, unitFrame, t) then
 					local key = "inbar," .. Num(p.x, 0) .. "," .. Num(p.y, 0)
 					if t.applied ~= key then
 						local x, y = Num(p.x, 0), Num(p.y, 0)
@@ -909,7 +996,8 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 	end
 	-- (The name stretched across the bar for the debuffs too when they line up by it otherwise than
 	-- left: Classic's is as wide as its text, so they'd line up with that.)
-	AlignName(unitFrame, layout and parts.name and parts.name.align or nil, layout and DebuffAlign("debuffs", parts.debuffs) and true)
+	AlignName(unitFrame, layout and parts.name and parts.name.align or nil, layout and DebuffAlign("debuffs", parts.debuffs) and true,
+		layout and parts.name and parts.name.width or nil, plate)
 end
 ApplyPlate = function(plate) ns.Guard(ApplyPlateLayout, plate) end
 -- Whether Cinematic hides a plate's level box (PlateParts.lua's ApplyPlate,
@@ -927,6 +1015,158 @@ function ns.PlateLayoutApply(plate, layout, rootOff)
 	local ok, err = pcall(ApplyPlateLayout, plate, layout or false, rootOff)
 	if not ok then Fail("preview", err) end
 end
+
+-- ---------------------------------------------------------------------------
+-- The aura icons' looks, after each time the game lays its lists out (RefreshList), on every plate and
+-- the previews' copies: Nameplate Quick's Debuff numbers (the user 2026-12-02, "an option to hide
+-- debuff/cc numbers": each icon's countdown and stack count) and its Crowd control Center ("make it bigger
+-- and push the other debuffs to the side ... like xxXxx where the capital x is the crowd control": the
+-- debuffs and crowd control one row, centered where the debuff row is, half the debuffs, crowd control at
+-- 140%, the rest). Anchors only: a real plate can't be measured.
+if ns.DEFAULTS then ns.DEFAULTS.plateAuraNumbers = true end -- (none in some offline harnesses: nil reads as shown)
+local CROWD_CENTER_SCALE, AURA_GAP = 1.4, 2
+local function AuraNumbersShown()
+	local db = ns.db
+	if not (db and ns.StyleOn and ns.StyleOn("handlePlateStyle")) then return true end
+	return db.plateAuraNumbers ~= false
+end
+-- (Crowd control Center: Layout's crowd part's center, so with Layout on (Forever).)
+local function CrowdCentered(plate, unitFrame)
+	local layout
+	if plate and plate.gameCopy then
+		layout = plate.layoutNow
+	elseif Active() and ns.PlateLayoutFor then
+		layout = ns.PlateLayoutFor(ns.PlateLayoutKindOf(unitFrame.unit))
+	end
+	local p = type(layout) == "table" and type(layout.parts) == "table" and layout.parts.crowd
+	return type(p) == "table" and p.center == true
+end
+local function ShownIcons(list)
+	local out = {}
+	if not (list and list.GetChildren) then return out end
+	local okK, kids = pcall(function() return { list:GetChildren() } end)
+	for _, kid in ipairs(okK and kids or {}) do
+		local okS, shown = pcall(kid.IsShown, kid)
+		if okS and shown == true and kid.Icon then out[#out + 1] = kid end
+	end
+	table.sort(out, function(a, b) return (a.layoutIndex or 0) < (b.layoutIndex or 0) end)
+	return out
+end
+local centered = setmetatable({}, { __mode = "k" }) -- [auras] = its icons re-placed by us
+-- (Bigger, the icon's insides only: its picture, mask, border, swipe and count drawn out past the icon's
+-- own frame, which keeps the game's size and scale. The game's lists measure those frames (LayoutFrame's
+-- GetExtents) when they lay out on showing, and run q213b's fight, with the icons' SetScale ours, logged
+-- "Can't measure restricted regions" from that layout, tainted by us: a frame's scale isn't ours to set.)
+local grown = setmetatable({}, { __mode = "k" }) -- [icon] = how far its insides reach past it
+local function Inside(kid, fn)
+	pcall(fn, kid.Icon)
+	pcall(fn, kid.Cooldown)
+	pcall(fn, kid.CountFrame)
+	local okR, regions = pcall(function() return { kid:GetRegions() } end)
+	for _, region in ipairs(okR and regions or {}) do
+		if region ~= kid.Icon then pcall(fn, region) end
+	end
+end
+local function Grow(kid, by)
+	if (grown[kid] or 0) == by then return end
+	grown[kid] = by > 0 and by or nil
+	Inside(kid, function(region)
+		if not region then return end
+		-- (The border the game draws 6 x 5 round the icon: UI-HUD-CoolDownManager-IconOverlay, the
+		-- template's one texture with anchors of its own.)
+		local okA, atlas = pcall(region.GetAtlas, region)
+		local overlay = okA and atlas == "UI-HUD-CoolDownManager-IconOverlay"
+		local x, y = overlay and 6 or 0, overlay and 5 or 0
+		region:ClearAllPoints()
+		region:SetPoint("TOPLEFT", kid, "TOPLEFT", -x - by, y + by)
+		region:SetPoint("BOTTOMRIGHT", kid, "BOTTOMRIGHT", x + by, -y - by)
+	end)
+end
+local function AuraLook(plate, unitFrame)
+	local auras = unitFrame and unitFrame.AurasFrame
+	if not auras then return end
+	local debuffs, crowd = auras.DebuffListFrame, auras.CrowdControlListFrame
+	local debuffIcons, crowdIcons = ShownIcons(debuffs), ShownIcons(crowd)
+	-- (The game's pool hands an icon to any list: one grown as crowd control back to its size elsewhere.)
+	local crowdNow = {}
+	for _, kid in ipairs(crowdIcons) do crowdNow[kid] = true end
+	for _, list in ipairs({ debuffIcons, ShownIcons(auras.BuffListFrame) }) do
+		for _, kid in ipairs(list) do if grown[kid] and not crowdNow[kid] then Grow(kid, 0) end end
+	end
+	-- The numbers: hidden on each icon shown; the game's own SetAura puts them back at its next refresh.
+	if not AuraNumbersShown() then
+		for _, list in ipairs({ debuffIcons, crowdIcons }) do
+			for _, kid in ipairs(list) do
+				if kid.Cooldown and kid.Cooldown.SetHideCountdownNumbers then pcall(kid.Cooldown.SetHideCountdownNumbers, kid.Cooldown, true) end
+				local count = kid.CountFrame and kid.CountFrame.Count
+				if count then pcall(count.Hide, count) end
+			end
+		end
+	end
+	-- Crowd control in the middle of the debuffs, bigger.
+	local okD, debuffsUp = pcall(function() return debuffs and debuffs:IsShown() end)
+	if CrowdCentered(plate, unitFrame) and #crowdIcons > 0 and okD and debuffsUp == true then
+		local base = tonumber(auras.auraItemScale) or 1
+		local item = 25 -- (the game's icon, NamePlateConstants.AURA_ITEM_HEIGHT, in the icon's units)
+		local by = item * (CROWD_CENTER_SCALE - 1) / 2 -- (each side, the icon's units)
+		local half = math.floor(#debuffIcons / 2)
+		local row = {}
+		for i = 1, half do row[#row + 1] = { debuffIcons[i], 0 } end
+		for _, kid in ipairs(crowdIcons) do row[#row + 1] = { kid, by } end
+		for i = half + 1, #debuffIcons do row[#row + 1] = { debuffIcons[i], 0 } end
+		-- (In the icons' units (the game's scale, base, on every one): each as wide as it's drawn, a gap between.)
+		local gap = AURA_GAP / base
+		local total = -gap
+		for _, each in ipairs(row) do total = total + item + 2 * each[2] + gap end
+		local x = -total / 2
+		for _, each in ipairs(row) do
+			local kid, out = each[1], each[2]
+			Grow(kid, out)
+			pcall(function()
+				kid:ClearAllPoints()
+				-- (The frame in from what's drawn by its grown edge; bottoms level with the debuffs'.)
+				kid:SetPoint("BOTTOMLEFT", debuffs, "BOTTOM", x + out, out)
+			end)
+			x = x + item + 2 * out + gap
+		end
+		centered[auras] = true
+	else
+		for _, kid in ipairs(crowdIcons) do if grown[kid] then Grow(kid, 0) end end
+		if centered[auras] then
+			-- (Back to the game's places: its own next refresh on a plate (laying a real plate's list out from
+			-- here would measure it tainted, as above); the previews' copies at once.)
+			centered[auras] = nil
+			if plate and plate.gameCopy then
+				for _, list in ipairs({ debuffs, crowd }) do
+					if list and list.Layout then pcall(list.Layout, list) end
+				end
+			end
+		end
+	end
+end
+-- [auras] = { plate, unitFrame }: its list refreshes hooked once, the plate it's on now.
+local auraHooked = setmetatable({}, { __mode = "k" })
+local function HookAuras(plate, unitFrame)
+	local auras = unitFrame and unitFrame.AurasFrame
+	if not (auras and type(auras.RefreshList) == "function") then return end
+	local known = auraHooked[auras]
+	if known then
+		known.plate, known.unitFrame = plate, unitFrame
+		return
+	end
+	known = { plate = plate, unitFrame = unitFrame }
+	auraHooked[auras] = known
+	hooksecurefunc(auras, "RefreshList", function() ns.Guard(AuraLook, known.plate, known.unitFrame) end)
+end
+ns.PlateHookAuras = function(plate, unitFrame)
+	HookAuras(plate, unitFrame)
+	ns.Guard(AuraLook, plate, unitFrame)
+end
+-- (Every plate's auras again: a setting changed. Nameplate Quick's page refresh.)
+function ns.RefreshPlateAuraLooks()
+	for _, known in pairs(auraHooked) do ns.Guard(AuraLook, known.plate, known.unitFrame) end
+end
+ns.PlateAuraLook = AuraLook
 
 -- What a part hangs on, as the game (or the layout) has it: a part's key,
 -- "plate", or nil when it can't be told.
@@ -1071,8 +1311,10 @@ events:RegisterEvent("CVAR_UPDATE")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:SetScript("OnEvent", function(_, event, name)
 	if event == "NAME_PLATE_UNIT_ADDED" then
-		if not Active() then return end
 		local plate = C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(name)
+		-- (Its aura icons' looks with the layout off too: Debuff numbers is Nameplate Style's.)
+		if plate and plate.UnitFrame then HookAuras(plate, plate.UnitFrame) end
+		if not Active() then return end
 		if plate then ApplyPlate(plate) end
 	elseif event == "CVAR_UPDATE" then
 		-- (The plate style or size: the game lays plates out anew; the recipe and

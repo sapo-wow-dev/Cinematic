@@ -443,6 +443,36 @@ local ALPHABETS = { "roman", "russian", "korean", "simplifiedchinese", "traditio
 local ALPHABET_FILES = { russian = "Fonts\\FRIZQT___CYR.TTF", korean = "Fonts\\2002.TTF",
 	simplifiedchinese = "Fonts\\ARKai_T.ttf", traditionalchinese = "Fonts\\blei00d.TTF" }
 local families, familyCount = {}, 0
+-- Read back off a name, our own sized font isn't the game's: the user 2026-12-02, Name size 80% "after combat
+-- it got smaller and then after a reset it stayed small" (each pass took the last one's 80% for the game's
+-- size and sized it again). [our family] = true; [a name] = what was on it as we first sized it, { object,
+-- file, size, flags, set = the size we put on }, kept while ours is on it. (Per name, not per family: names of
+-- other sizes share one; run q328a read the game's object's own 9 for a name the game had at 17.5.)
+-- (On ns, not locals: this file's main chunk is at Lua's 200 locals.)
+ns.plateFamilyBase = setmetatable({}, { __mode = "k" })
+ns.plateNameOwn = setmetatable({}, { __mode = "k" })
+-- Whether what's on a name now is ours: one of our families, or the size we last set by hand.
+function ns.PlateNameOursOn(name)
+	local own = ns.plateNameOwn[name]
+	if not own then return false end
+	local object = name.GetFontObject and name:GetFontObject()
+	if object and ns.plateFamilyBase[object] then return true end
+	local _, size = name:GetFont()
+	return own.set ~= nil and size ~= nil and math.abs(size - own.set) < 0.05
+end
+-- The game's own font for a plate's name: Nameplate Style's Look keeps what it found (PlateRowLook.lua's
+-- ns.PlateNameBefore), else what was on it before ours, else what's on it.
+function ns.PlateNameOwnFont(name)
+	local before = ns.PlateNameBefore and ns.PlateNameBefore(name)
+	if before and before.file and before.size then
+		return before.object, before.file, before.size, before.flags
+	end
+	local own = ns.plateNameOwn[name]
+	if own and ns.PlateNameOursOn(name) then return own.object, own.file, own.size, own.flags end
+	local object = name.GetFontObject and name:GetFontObject()
+	local file, size, flags = name:GetFont()
+	return object, file, size, flags
+end
 
 -- object: the game's font object for the name (its other alphabets' fonts);
 -- file, size: its roman font as it is; scale: times that size.
@@ -474,6 +504,7 @@ local function NameFamily(object, file, size, scale, flags)
 		local ok, made = pcall(CreateFontFamily, "CinematicPlateName" .. familyCount, members)
 		family = ok and made or false
 		families[key] = family
+		if family then ns.plateFamilyBase[family] = true end -- (ours: SetNameFont keeps each name's own under it)
 	end
 	return family or nil
 end
@@ -485,9 +516,23 @@ ns.PlateNameFamily = NameFamily
 -- file: ours would show its names as boxes.)
 local ROMAN = not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLocale and GetLocale() or ""]
 local function SetNameFont(text, object, file, size, scale, flags)
+	-- (What's on it as we first size it, kept while ours stays on: ns.PlateNameOwnFont.)
+	if not ns.PlateNameOursOn(text) then
+		local okO, nowObject = pcall(function() return text.GetFontObject and text:GetFontObject() end)
+		local okF, nowFile, nowSize, nowFlags = pcall(text.GetFont, text)
+		ns.plateNameOwn[text] = { object = okO and nowObject or nil, file = okF and nowFile or nil,
+			size = okF and nowSize or nil, flags = okF and nowFlags or nil }
+	end
+	ns.plateNameOwn[text].set = size * scale
 	local family = NameFamily(object, file, size, scale, flags)
 	if family then
 		text:SetFontObject(family)
+		-- (A size set on the name itself wins over its object: once a name's own font was put back by size
+		-- (PlateRowLook.lua's NameBack), our family left it at 17.5 for 80%, run q6bb8. Read back, set too.)
+		local okF, _, nowSize = pcall(text.GetFont, text)
+		if not (okF and nowSize and math.abs(nowSize - size * scale) < 0.05) then
+			pcall(text.SetFont, text, file, size * scale, flags or "")
+		end
 	else
 		if not ROMAN and object and object.GetFont then
 			local own = object:GetFont()
@@ -837,8 +882,8 @@ local function DrawName(text, name, unit)
 	end
 	if text.dirty then
 		text.dirty = nil
-		local object = name.GetFontObject and name:GetFontObject()
-		local file, size, flags = name:GetFont()
+		-- (The game's, not a size of ours on it: ns.PlateNameOwnFont.)
+		local object, file, size, flags = ns.PlateNameOwnFont(name)
 		if not file then
 			object = _G.SystemFont_NamePlate or _G.GameFontNormal
 			file, size, flags = object:GetFont()
@@ -3085,8 +3130,10 @@ end
 -- Which plate sizes each client takes: retail both; WoW Forever the width
 -- (its cast bar container held in, as retail's: tested 2026-11-13 with
 -- /cine debug platewidth, the whole bar narrowed, the name cut to fit),
--- not the height (untried); Classic Era neither (untried).
-ns.plateSizes = { width = ns.isRetail or not ns.isClassicEra, height = ns.isRetail }
+-- and since 2026-12-02 the height (the user: "size could use width and
+-- height?"; the same health bar container SetHeight as retail's, platematch
+-- step 9's Height check on your target's plate); Classic Era neither (untried).
+ns.plateSizes = { width = ns.isRetail or not ns.isClassicEra, height = ns.isRetail or not ns.isClassicEra }
 
 -- Whether Default's row changes every other plate from the game's
 -- look: shown, with a mark, an Also color or an opacity.
@@ -3349,6 +3396,18 @@ end
 -- unit frame, plate } while ours is on; nows.width/height[plate] = ours on
 -- it now (nil: its own).
 local ownSizes, nows = {}, { width = {}, height = {} }
+-- The name's opacity on every plate (Nameplate Quick's Name list: Shown, 75%, 50%, 25%; Hidden is the
+-- Style override's), with Nameplate Style on; 1 for none.
+if ns.DEFAULTS then ns.DEFAULTS.plateNameAlpha = 1 end -- (none in some offline harnesses: nil reads as 1)
+function ns.PlateNameAlpha()
+	local db = ns.db
+	if not (db and ns.StyleOn and ns.StyleOn("handlePlateStyle")) then return 1 end
+	local alpha = tonumber(db.plateNameAlpha) or 1
+	return math.max(0, math.min(1, alpha))
+end
+-- (A plate's bar width now, times its own: 1 for none. Layout's name width works out its share of the bar
+-- by it: a real plate's bar can't be measured, "Can't measure restricted regions". PlateLayout.lua.)
+function ns.PlateWidthNow(plate) return plate and nows.width[plate] or 1 end
 local function Number(ok, value)
 	return ok and type(value) == "number" and Known(value) and value or nil
 end
@@ -4398,6 +4457,10 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 		overs[part] = ns.StyleOverride("platePart" .. part) or false
 		anyOver = anyOver or overs[part] ~= false
 	end
+	-- (The name's opacity (Nameplate Quick's Name), as an override: these loops run while it's under 100%
+	-- or the name hasn't faded back up from it yet.)
+	local nameAlpha = ns.PlateNameAlpha()
+	anyOver = anyOver or nameAlpha < 1 or (levels.Name ~= nil and levels.Name > 0 and levels.Name < 1)
 	local pageOff = not ns.db.handlePlates
 	local arrow = pageOff and ns.PlateIconWanted("TargetArrow", cinematic) and 1 or 0
 	local idle = pageOff and not anyOver and kindParts.idle and levels.TargetArrow == arrow
@@ -4407,6 +4470,7 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 		-- (The Style hub's Overrides tab over the row, in CineMode or out of it.)
 		local over = overs[part]
 		if over then target = over == "show" and 1 or 0 end
+		if part == "Name" then target = target * nameAlpha end
 		local level = levels[part]
 		if level == nil then
 			levels[part] = target -- logging in: no fade
@@ -4429,6 +4493,7 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 				local target = (not active or ns.PlateRowWanted("Part" .. kind .. part)) and 1 or 0
 				local over = overs[part] -- (read once above. Audit 2026-11-25)
 				if over then target = over == "show" and 1 or 0 end
+				if part == "Name" then target = target * nameAlpha end
 				local level = mine[part] or levels[part] or target
 				if level ~= target then
 					level = ns.Approach(level, target, elapsed, target > level and ns.FadeInTime() or ns.FadeOutTime())

@@ -806,9 +806,9 @@ local SHOW_IN_TABS = {
 	plates = {
 		{ "Show", "Nameplates", "CineMode hides nameplates: pick which show, and when." },
 		{ "Icons", "Plate Icons", "Icons beside players' health bars on their nameplates." },
+		-- (One switch each for the looks players ask for most, first (the user, 2026-12-02: "i think I want
+		-- quick first in the tab now"; second since 2026-12-01): PlateQuickPage.lua.)
 		{ "Default", "Nameplate Style", "How the nameplates look, before Smart's rows." },
-		-- (One switch each for the looks players ask for most, second (the user, 2026-12-01):
-		-- PlateQuickPage.lua.)
 		{ "Quick", "Nameplate Quick", "Common nameplate looks in one click." },
 		-- (Where each plate part sits: PlateLayoutPage.lua, right after Default (the user, 2026-11-25).
 		-- WoW Forever only for now.)

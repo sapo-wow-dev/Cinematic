@@ -142,7 +142,8 @@ end
 ns.LookPanelOpen = function() return nil end
 ns.noRealLayout = true -- (as the kit's other offline checks: the stand-in places every frame alike)
 ns.HandleSlash("debug platematch full") -- (every step, proven or not: what each still does)
-Advance(400) -- (19 states shot on two previews, paced)
+Advance(600) -- (19 states shot on two previews, paced; 600 since the Quick step's name width, opacity, numbers and
+-- crowd control checks, 2026-12-02: 400 ran out in step 10)
 
 local log = CinematicDB.plateMatchTestLog
 local done = Has(log, "DONE: ")
@@ -156,8 +157,17 @@ local done = Has(log, "DONE: ")
 -- In bar shots are measured ones, not taken offline; +4 skips, +1 shot: the cast bar height probe
 -- with the icon the game's, 2026-12-01; +14 skips, +1 shot: the lists' boxes whole, Left picked off
 -- the dropdown, the cast bar on its icon at each height, 2026-12-01; +1: Level box shown again on the
--- preview, 2026-12-01; +3: the width guide's place, 2026-12-02.)
-Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 111 skip", 1, true) ~= nil,
+-- preview, 2026-12-01; +3: the width guide's place, 2026-12-02; +25: the name width's shares and long name,
+-- the name opacity's alphas, the debuff numbers and crowd control center, measured in game only, 2026-12-02;
+-- +11: Size now Width and Height, the height guide's place, the real plate's heights, crowd control's frame
+-- the game's size, measured in game only, 2026-12-02; +4: the height guide's words in the stage, Name in bar
+-- on a name-only plate and back, and step 11's cast watched frame by frame, in game only, 2026-12-02; +8: the
+-- Buffs list's sides and Hidden on Buffs, Debuffs and Marker, measured in game only, 2026-12-02; +1: the height
+-- guide's line inside the stage (left of the plate since run q3dc5), in game only, 2026-12-02; +8: the Name size
+-- list's picks and the preview's font at each, in game only, 2026-12-02; +3: Name size not smaller pass after
+-- pass (our 80% on the name read back as the game's size, 80% after passes, 100% after), in game only, 2026-12-02;
+-- -10: Name size's checks moved to their own step 12, skipped whole offline (+1), 2026-12-02.)
+Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 162 skip", 1, true) ~= nil,
 	done or Has(log, "verdict FAIL") or Has(log, "STOPPED"))
 Check("no Lua error in the test", Has(log, "FAIL Lua error") == nil, Has(log, "FAIL Lua error"))
 Check("full: the proven steps run too", Has(log, "proven, left out") == nil and Has(log, "step 1 templates") ~= nil)
@@ -176,8 +186,9 @@ local combat, style = 0, 0
 for _, page in ipairs(opened) do
 	if page == "Combat Text Style" then combat = combat + 1 elseif page == "Nameplate Style" then style = style + 1 end
 end
--- (Nameplate Style 3: and once more by the Quick step's look at every Nameplate tab's guides, 2026-12-02.)
-Check("Combat Text Style and Nameplate Style opened, each with its switch on and off", combat == 2 and style == 3,
+-- (Nameplate Style 3: and once more by the Quick step's look at every Nameplate tab's guides, 2026-12-02;
+-- 4: and once more for the Preview list's picks kept across the tabs, 2026-12-02.)
+Check("Combat Text Style and Nameplate Style opened, each with its switch on and off", combat == 2 and style == 4,
 	combat .. ", " .. style)
 Check("Nameplate Style: one big game plate, its lists, every unit and state on it",
 	Has(log, "verdict PASS stylepage: one game plate, as big as the stage allows") ~= nil -- (was "drawn bigger": 2026-11-25)
@@ -197,8 +208,11 @@ Check("the page: on, the preview and its picks tried; off, the off card", Count(
 	and Count(log, "verdict SKIP page: no real layout to measure") == 1)
 Check("a shot per sample, per state, the open dropdown, per page state, the compare and the layout",
 	-- (+1: the Quick tab's preview as it opens, its widths probed, 2026-12-02; +4: each Nameplate tab's
-	-- guides, 2026-12-02.)
-	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 30, shots)
+	-- guides, 2026-12-02; +4: a long name at 60%, the name at 50%, the numbers off, crowd control in the middle,
+	-- and -1: the no name shot, gone with No name, 2026-12-02; +1: Height 150%, 2026-12-02; +1: Quick's
+	-- Preview picks kept on Nameplate Style, 2026-12-02; +2: buffs on top and hidden, 2026-12-02; (Name size 80%'s
+	-- shot in step 12 since, not taken offline), 2026-12-02.)
+	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 37, shots)
 	-- (+16: the Quick tab's four sub-tabs, its switches on the preview (no name; name in the bar; the
 	-- icon in the bar; spell name hidden; the shield off and on; no cast bar; the marker on top; crowd
 	-- control on the left; Size Larger), your target's plate, and all off, 2026-12-01.)
@@ -233,8 +247,9 @@ Check("plain: finished, nothing failed", done ~= nil and done:find(" 0 fail", 1,
 -- (The page's step only: the three layout steps proven, runs q57bf, q2431 and (with the Class icon
 -- part, 2026-12-01) q6829.)
 -- (+ the Quick tab's step, 2026-12-01, proven in run q7562: of nine. + Name alignment as you pick it,
--- 2026-12-01, new, so run too: 2 of 10.)
-Check("plain: the page's step and the new one, of ten", Has(log, "start: /cine debug platematch, .*2 of 10 step") ~= nil
+-- 2026-12-01, new, so run too: 2 of 10. + the Quick preview's cast frame by frame, 2026-12-02, new: 3 of 11.
+-- + Name size alone, 2026-12-02, new: 4 of 12.)
+Check("plain: the page's step and the new ones, of twelve", Has(log, "start: /cine debug platematch, .*4 of 12 step") ~= nil
 	and Has(log, "step %d stylepage") ~= nil and Has(log, "step %d quickpage") == nil and Has(log, "step %d preview") == nil,
 	Has(log, "start:"))
 Check("plain: each unit with its debuffs and crowd control, no state loop", Count(log, "verdict PASS stylepage: page state %a+:") == 0

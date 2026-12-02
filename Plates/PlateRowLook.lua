@@ -213,16 +213,18 @@ local function Signature(look)
 		tostring(look.outline), tostring(look.shadow), tostring(look.level), gradient, shadowAt }, "|")
 end
 
+-- (What a name had before the Look: PlateParts.lua's ns.PlateNameOwnFont reads it.)
+function ns.PlateNameBefore(name) return name and nameBefore[name] end
 -- The game's name on the plate: its own font back.
 local function NameBack(name)
 	local before = nameBefore[name]
 	if not before then return end
 	nameBefore[name] = nil
-	if before.object then
-		pcall(name.SetFontObject, name, before.object)
-	elseif before.file then
-		pcall(name.SetFont, name, before.file, before.size, before.flags)
-	end
+	-- (Its object for its other alphabets, then its font and size as they were on top of it: the game sets
+	-- a plate name's size over its object's, and the object alone put it back at 9 where the game had 17.5,
+	-- run q0036; the user 2026-12-02, Name size "after a reset it stayed small".)
+	if before.object then pcall(name.SetFontObject, name, before.object) end
+	if before.file and before.size then pcall(name.SetFont, name, before.file, before.size, before.flags or "") end
 	pcall(name.SetShadowOffset, name, before.sx or 0, before.sy or 0)
 	pcall(function() name:SetText(name:GetText()) end)
 end
@@ -238,10 +240,14 @@ local function NameLook(name, look)
 		return
 	end
 	if not nameBefore[name] then
+		local object = name.GetFontObject and name:GetFontObject()
 		local file, size, flags = name:GetFont()
+		-- (A font of ours on it already (Name Style's pass, PlateParts.lua): the game's it was made from. Taken
+		-- as the game's, Name size went smaller each pass and Reset kept it small, the user 2026-12-02.)
+		local base = ns.PlateNameOursOn and ns.PlateNameOursOn(name) and ns.plateNameOwn[name]
+		if base then object, file, size, flags = base.object, base.file, base.size, base.flags end
 		local sx, sy = name:GetShadowOffset()
-		nameBefore[name] = { object = name.GetFontObject and name:GetFontObject(), file = file, size = size,
-			flags = flags, sx = sx, sy = sy }
+		nameBefore[name] = { object = object, file = file, size = size, flags = flags, sx = sx, sy = sy }
 	end
 	local before = nameBefore[name]
 	-- (Our font only where its letters show: a font family keeps the game's
@@ -345,11 +351,36 @@ local SAMPLES = {
 	{ "Friendly player", "Aldren", nil, nil, nil, kindKey = "friendlyPlayers", class = "PALADIN", plateKind = "friendly player" },
 	{ "Player", kindKey = "friendlyPlayers" },
 }
-local sampleNow = 1
 -- The game plate's states shown (PlateCopy.lua), picked on the second row of
 -- pills: each preview's own (2026-11-25: the Layout tab's picks showed on the
 -- Default tab's preview), a new one starting from the last one used.
 local statesNow = { casting = true }
+-- What you picked in a Preview list (the unit, the states), every Nameplate tab's: a tab's preview takes
+-- them up as it shows (the user 2026-12-02: "going from one tab to another does not keep any preview
+-- values i selected from the dropdown"). A page's own picks (Layout turning on the debuffs to place them,
+-- its unit for one kind's layout) stay that preview's: 2026-11-25, the Layout tab's showed on Default's.
+local shared = { states = { casting = true }, sample = 1, version = 0 }
+local function Share(holder)
+	local copy = {}
+	for key, on in pairs(holder.states or {}) do copy[key] = on end
+	shared.states = copy
+	if not holder.hideUnits then shared.sample = holder.sample end
+	shared.version = shared.version + 1
+	holder.pickVersion = shared.version
+end
+-- (Gives whether it changed anything.)
+local function Adopt(holder)
+	if holder.pickVersion == shared.version then return false end
+	holder.pickVersion = shared.version
+	-- (In place: the page may hold its table, ns.PlatePreviewStates.)
+	local states = holder.states or {}
+	for key in pairs(states) do states[key] = nil end
+	for key, on in pairs(shared.states) do states[key] = on end
+	holder.states = states
+	if not holder.hideUnits then holder.sample = shared.sample end
+	return true
+end
+ns.PlatePreviewShared = function() return shared end -- (the tests read it)
 local function StatesOf(holder)
 	if holder and holder.states then
 		statesNow = holder.states -- (the last one used: ns.PlatePreviewStates() with none given)
@@ -640,8 +671,9 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 	-- (Its own picks, from the last preview's: 2026-11-25, one page's picks no longer
 	-- reach another's preview.)
 	holder.states = {}
-	for key, on in pairs(statesNow) do holder.states[key] = on end
-	holder.sample = sampleNow
+	for key, on in pairs(shared.states) do holder.states[key] = on end
+	holder.sample = shared.sample
+	holder.pickVersion = shared.version
 	holder:SetSize(width, 112)
 	if holder.SetClipsChildren then holder:SetClipsChildren(true) end
 	-- (Its plate sized here (1.6): not grown to fill the preview, only its zoom's - and +.)
@@ -705,19 +737,27 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 	-- State (the user, 2026-11-23: the two rows of pills were ugly to see);
 	-- the pills only where the client has no dropdown template.)
 	local function PickSample(i)
-		sampleNow, holder.sample = i, i
+		holder.sample = i
 		holder:Refresh()
 	end
 	-- (holder.onStates: its page drawn again instead, Nameplate Style's, which
 	-- places the plate by what it shows.)
+	-- (Only the Preview lists' ticks come here: every tab's after, Share.)
 	local function StatesChanged()
+		Share(holder)
 		if holder.onStates then holder.onStates() else holder:Refresh() end
+	end
+	-- (A unit picked off the list or a pill: every tab's too. holder.PickSample, a page's own, isn't.)
+	local function PickedSample(i)
+		PickSample(i)
+		Share(holder)
 	end
 	local function ToggleState(key)
 		PickState(key, holder)
 		StatesChanged()
 	end
-	holder.PickSample, holder.ToggleState = PickSample, ToggleState
+	-- (PickFromList and ToggleState: what the Preview list's clicks do, shared; PickSample: a page's own.)
+	holder.PickSample, holder.ToggleState, holder.PickFromList = PickSample, ToggleState, PickedSample
 	local ROW_H = 28
 	local okUnit, unitDrop = ns.MenuDropdown(holder)
 	if not (okUnit and unitDrop and unitDrop.SetupMenu) then unitDrop = nil end
@@ -751,7 +791,7 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 			if oneList and not holder.hideUnits then ns.MenuTitle(root, L["Unit"]) end
 			for i, sample in ipairs(holder.hideUnits and {} or SAMPLES) do
 				root:CreateRadio(L[sample[1]], function() return holder.sample == i end, function()
-					PickSample(i)
+					PickedSample(i)
 					return oneList and MenuResponse and MenuResponse.Refresh or nil -- (kept open: a state next)
 				end)
 			end
@@ -800,7 +840,7 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 	else
 		-- (No dropdown on this client: the unit pills, as before.)
 		for i, sample in ipairs(SAMPLES) do
-			local pill = Pill(holder, L[sample[1]], function() PickSample(i) end)
+			local pill = Pill(holder, L[sample[1]], function() PickedSample(i) end)
 			if i == 1 then
 				pill:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 6, 6)
 			else
@@ -936,9 +976,14 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 				self.overHidden = self.overHidden or {}
 				for _, part in ipairs(ns.PLATE_PARTS) do
 					local hide = ns.StyleOverride("platePart" .. part) == "hide"
+					-- (The name's opacity as on your plates: Nameplate Quick's Name list, PlateParts.lua.)
+					local alpha = part == "Name" and ns.PlateNameAlpha and ns.PlateNameAlpha() or 1
 					for _, frame in ipairs(ns.PlatePartFrames(unitFrame, part)) do
 						if hide then
 							frame:SetAlpha(0)
+							self.overHidden[frame] = true
+						elseif alpha < 1 then
+							frame:SetAlpha(alpha)
 							self.overHidden[frame] = true
 						elseif self.overHidden[frame] then
 							frame:SetAlpha(1)
@@ -1066,7 +1111,11 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 			mark:SetAlpha(ns.TargetMarkSetting("Opacity", kind) or 1)
 		end
 	end
-	holder:SetScript("OnShow", function(self) self:Refresh() end)
+	-- (Shown again, another tab's Preview list picks taken up first.)
+	holder:SetScript("OnShow", function(self)
+		if Adopt(self) and self.onStates then return self.onStates() end
+		self:Refresh()
+	end)
 	-- (For a page drawing over the plate, Combat Text Style's numbers: the
 	-- plate, and the unit picked under it, "Hostile", "Friendly"...)
 	-- (holder.plate: the one shown, set again by each Refresh; drawnPlate and
@@ -1128,6 +1177,16 @@ function ns.PlateSeenWidth(copy)
 	if not (okS and type(sw) == "number" and sw > 0) then sw = fw end
 	return sw, fw - sw, fw
 end
+-- (The same for its height: the bar you see, and its frame's, which Height sizes.)
+function ns.PlateSeenHeight(copy)
+	local frame = copy and copy.HealthBarsContainer
+	local seen = frame and (frame.healthBar or frame)
+	local ok, fh = pcall(function() return frame:GetHeight() end)
+	if not (ok and type(fh) == "number" and fh > 0) then return nil end
+	local okS, sh = pcall(function() return seen:GetHeight() end)
+	if not (okS and type(sh) == "number" and sh > 0) then sh = fh end
+	return sh, fh - sh, fh
+end
 
 -- The Nameplate tabs' guides, one set on every tab's preview (the user 2026-12-02: "lets standardize the
 -- guide ... they all should have the button and it should show the lines / width"): a Guides button over
@@ -1155,18 +1214,22 @@ local function MakeGuides(holder)
 	g.over:SetFrameLevel(holder:GetFrameLevel() + 30)
 	g.down, g.across = g.behind:CreateTexture(nil, "ARTWORK"), g.behind:CreateTexture(nil, "ARTWORK")
 	g.line, g.left, g.right = g.over:CreateTexture(nil, "OVERLAY"), g.over:CreateTexture(nil, "OVERLAY"), g.over:CreateTexture(nil, "OVERLAY")
-	for _, t in ipairs({ g.down, g.across, g.line, g.left, g.right }) do t:SetColorTexture(1, 1, 1, 0.45) end
+	-- (The height's: up the bar's right, the user 2026-12-02 "maybe also a guide for height".)
+	g.tall, g.top, g.bottom = g.over:CreateTexture(nil, "OVERLAY"), g.over:CreateTexture(nil, "OVERLAY"), g.over:CreateTexture(nil, "OVERLAY")
+	for _, t in ipairs({ g.down, g.across, g.line, g.left, g.right, g.tall, g.top, g.bottom }) do t:SetColorTexture(1, 1, 1, 0.45) end
 	-- (The page's own text size, as Layout's: "the unit line is so small no one would know what it is".)
 	g.name = g.over:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	g.name:SetText(ns.L["Unit's middle"])
 	g.name.searchSkip = true
 	g.text = g.over:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	g.text.searchSkip = true
+	g.tallText = g.over:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	g.tallText.searchSkip = true
 	if not holder.ownGuides and ns.Studio and ns.Studio.C then
 		g.button = ns.Studio.C.Button(g.over, ns.L["Guides"])
 		g.button:SetScript("OnClick", function() ns.PlateGuidesSet(not ns.plateGuidesOn) end)
 		if ns.Studio.C.Tip then
-			ns.Studio.C.Tip(g.button, ns.L["Lines behind the plate where the game anchors it on its unit, and the width of its health bar under it."])
+			ns.Studio.C.Tip(g.button, ns.L["Lines behind the plate where the game anchors it on its unit, and its health bar's width under it and height beside it."])
 		end
 	end
 	holder.guides = g
@@ -1190,7 +1253,7 @@ PlaceGuides = function(holder)
 		g.button:Paint(ns.plateGuidesOn and "on" or nil)
 		g.button:SetShown(copy ~= nil)
 	end
-	local pieces = { g.down, g.across, g.name, g.line, g.left, g.right, g.text }
+	local pieces = { g.down, g.across, g.name, g.line, g.left, g.right, g.text, g.tall, g.top, g.bottom, g.tallText }
 	local function Off() for _, piece in ipairs(pieces) do piece:Hide() end end
 	if not (ns.plateGuidesOn and copy and game:IsShown()) then return Off() end
 	-- A frame's rect in the guides' units.
@@ -1231,6 +1294,46 @@ PlaceGuides = function(holder)
 	for _, region in ipairs({ copy, castBars, castBars and castBars.castBar and castBars.castBar.Icon }) do
 		local _, _, b = Rect(region)
 		if b then low = math.min(low or b, b) end
+	end
+	-- The height: left of everything on the plate's left, the bar you see tall, its words left of it. (Was past
+	-- the level box on the right: there the line sat on the box's edge, the user 2026-12-02 "the height guide
+	-- needs to be moved a bit out of the way"; moved past it, it fell off the stage's edge, run q3dc5.)
+	local height = ns.PlateSeenHeight(copy)
+	local sb, st
+	if seen then sb, st = select(3, Rect(seen)) end
+	local castBar = castBars and castBars.castBar
+	local auras = copy.AurasFrame
+	local left
+	for _, region in ipairs({ copy, frame, castBars, castBar and castBar.Icon, copy.RaidTargetFrame,
+		auras and auras.BuffListFrame, auras and auras.CrowdControlListFrame }) do
+		local okV, shown = pcall(function() return region and region:IsVisible() end)
+		if okV and shown then
+			local l = Rect(region)
+			if l then left = math.min(left or l, l) end
+		end
+	end
+	local tallOn = height ~= nil and sb ~= nil and st ~= nil and left ~= nil
+	for _, piece in ipairs({ g.tall, g.top, g.bottom, g.tallText }) do piece:SetShown(tallOn) end
+	if tallOn then
+		local x = math.max(2, left - 8)
+		g.tall:ClearAllPoints()
+		g.tall:SetPoint("BOTTOMLEFT", g.over, "BOTTOMLEFT", x, sb)
+		g.tall:SetSize(1, math.max(1, st - sb))
+		g.top:ClearAllPoints()
+		g.top:SetPoint("TOPLEFT", g.over, "BOTTOMLEFT", x - 2, st)
+		g.top:SetSize(5, 1)
+		g.bottom:ClearAllPoints()
+		g.bottom:SetPoint("BOTTOMLEFT", g.over, "BOTTOMLEFT", x - 2, sb)
+		g.bottom:SetSize(5, 1)
+		g.tallText:SetText(("%d px"):format(math.floor(height + 0.5)))
+		g.tallText:ClearAllPoints()
+		-- (Left of the line where it fits in the stage; else over the line's top, kept inside.)
+		local wide = g.tallText:GetStringWidth() or 0
+		if x - 5 - wide >= 4 then
+			g.tallText:SetPoint("RIGHT", g.over, "BOTTOMLEFT", x - 5, (sb + st) / 2)
+		else
+			g.tallText:SetPoint("BOTTOMLEFT", g.over, "BOTTOMLEFT", math.max(4, x - wide / 2), st + 3)
+		end
 	end
 	local widthOn = width ~= nil and sl ~= nil and sr ~= nil and low ~= nil
 	for _, piece in ipairs({ g.line, g.left, g.right, g.text }) do piece:SetShown(widthOn) end

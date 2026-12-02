@@ -32,8 +32,9 @@ local styleTabs = {}
 for _, name in ipairs(names) do
 	if ns.PageHub and ns.PageHub(name) == "Style" then styleTabs[#styleTabs + 1] = name end
 end
-Check(styleTabs[1] == "Nameplate Style" and styleTabs[2] == "Nameplate Quick",
-	"Quick second in Nameplate Style's tabs: " .. table.concat(styleTabs, ", "))
+-- (First since 2026-12-02, the user: "i think I want quick first in the tab now"; second before.)
+Check(styleTabs[1] == "Nameplate Quick" and styleTabs[2] == "Nameplate Style",
+	"Quick first in Nameplate Style's tabs: " .. table.concat(styleTabs, ", "))
 Check(f.pageCanvas ~= nil, "the Quick page built with the editor")
 Check(ns.plateQuickPage ~= nil and ns.plateQuickPage.holder ~= nil, "the Quick page's preview made")
 local PARTS = {}
@@ -44,8 +45,10 @@ local SW = ns.PLATE_QUICK_SWITCHES
 -- Can't interrupt; No name and Icon in bar in; Marker on left, Crowd on top and Compact plates now
 -- the Marker, Crowd control and Size lists; then the Name alignment and Cast bar height lists;
 -- Spell in bar, Icon in bar, No spell icon and No spell name now the Spell icon and Spell name lists.)
--- (16: the Debuffs list, 2026-12-01.)
-Check(SW and #SW == 16, "sixteen switches and lists: " .. tostring(SW and #SW))
+-- (16: the Debuffs list, 2026-12-01. 18: No name now the Name opacity list, and the Name width list and
+-- Debuff numbers switch new, 2026-12-02. 19: Size now the Width and Height lists, 2026-12-02. Still 19: Debuffs
+-- only now the Buffs list, 2026-12-02. 20: the Name size list, 2026-12-02.)
+Check(SW and #SW == 20, "twenty switches and lists: " .. tostring(SW and #SW))
 
 -- Each switch's row (its prop and part) by its label.
 local function RowOf(sw)
@@ -102,7 +105,7 @@ end
 
 -- 3. Each switch as a click makes it.
 -- (Level box too, the user 2026-12-01: on by default, like the game's.)
-local STARTS_ON = { castTarget = true, castShield = true, levelBox = true }
+local STARTS_ON = { castTarget = true, castShield = true, levelBox = true, auraNumbers = true }
 local function Snapshot()
 	local copy = {}
 	for k, v in pairs(db) do
@@ -304,21 +307,22 @@ do
 	end
 end
 
--- 5. Size's choices name the health bar's width in pixels where Width changes (ns.plateSizes),
--- the game's bar on the preview's copy times each size; else the plain names.
-do
-	local sizeProp
-	for _, sw in ipairs(SW) do if sw.id == "size" then sizeProp = RowOf(sw) end end
-	local opts = sizeProp and sizeProp.options
+-- 5. Width's and Height's choices name the health bar's pixels where the client lets them change
+-- (ns.plateSizes), the game's bar on the preview's copy times each; else the plain names.
+for _, id in ipairs({ "width", "height" }) do
+	local prop
+	for _, sw in ipairs(SW) do if sw.id == id then prop = RowOf(sw) end end
+	local opts = prop and prop.options
 	opts = type(opts) == "function" and opts() or opts or {}
 	local texts = {}
 	for _, o in ipairs(opts) do texts[#texts + 1] = tostring(o[2]) end
 	local joined = table.concat(texts, ", ")
-	if (ns.plateSizes or {}).width and ns.plateQuickPage and ns.plateQuickPage.holder
+	if (ns.plateSizes or {})[id] and ns.plateQuickPage and ns.plateQuickPage.holder
 		and ns.plateQuickPage.holder.gamePlate and ns.plateQuickPage.holder.gamePlate.gameCopy then
-		Check(joined:find("Small %(%d+ px%)") and joined:find("Larger %(%d+ px%)"), "Size's choices with their widths: " .. joined)
+		Check(joined:find("^%d+%% %(%d+ px%)") and (joined:find("140%% %(%d+ px%)$") or joined:find("150%% %(%d+ px%)$")),
+			id .. "'s choices with their pixels: " .. joined)
 	else
-		Check(not joined:find("px"), "Size's choices plain where there's no width to give: " .. joined)
+		Check(not joined:find("px"), id .. "'s choices plain where there's no size to give: " .. joined)
 	end
 end
 

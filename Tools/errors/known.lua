@@ -99,6 +99,34 @@ return {
       [CinematicDev/Dev/TestKit.lua]:1021: in function <CinematicDev/Dev/TestKit.lua:1021>]],
   },
   {
+    id = "plate-aura-icons-scaled-measure",
+    status = "fixed",
+    title = "Can't measure restricted regions in a plate aura list's layout on showing, tainted by Nameplate Quick's Crowd control Center (PlateLayout.lua AuraLook)",
+    match = {
+      -- (The deverror line has no stack: the message and our taint alone.)
+      all = { "Can't measure restricted regions", "Frame:GetScaledRect()", "Lua Taint: Cinematic" },
+    },
+    why = {
+      call = "AuraLook: kid:SetScale(1.4) on the plate's crowd control icons (and the debuffs' at the game's scale), kid:ClearAllPoints/SetPoint, and list:Layout() from our code to put them back",
+      caller = "the RefreshList hook (hooksecurefunc on each plate's AurasFrame) and ns.RefreshPlateAuraLooks (Nameplate Quick's page refresh), new 2026-12-02, not committed",
+      path = "OnNamePlateAdded -> NamePlateBase SetUnit -> OnUnitSet -> AurasFrame UpdateShownState -> list SetShown -> BaseLayoutMixin:OnShow -> GridLayout Layout -> ResizeLayout -> GetExtents -> GetScaledRect on an icon that still had our scale (only RefreshList sets it again; a pooled plate's new unit shows the list first). Plus our own list:Layout() on real plates when Center went off (step 9's x7)",
+      rule = "A real plate's regions can't be measured by tainted code (engine rule: plates restricted, in and out of fights); a frame's scale set by addon code leaves the game's own later measuring of it tainted",
+      pattern = "any SetScale (or our own Layout call) on a frame inside a game LayoutFrame on a nameplate; the game measures its children when it lays them out",
+    },
+    dont = "Don't SetScale the game's aura icons or call a real plate's list Layout from addon code: grow what's drawn inside the icon (its textures, cooldown and count frames re-anchored past its edges) and leave the frame the game's size.",
+    fix = "2026-12-02, same session, before any commit: Grow re-anchors the icon's insides 5 out each side (140%), no SetScale; the put-back leaves real plates to the game's next refresh (copies still laid out at once). Not proven yet: platematch 8 counts every error in a 10 s fight; whether our SetPoint on the icons alone is let through is not known.",
+    seen = { "2026-12-02" },
+    example = [[Lua Error: Frame:GetScaledRect(): Action[FrameMeasurement] failed because[Can't measure restricted regions]: attempted from: Frame:GetScaledRect().
+Lua Taint: CinematicDev
+[C]: in function 'GetScaledRect'
+[Interface/AddOns/Blizzard_SharedXMLBase/FrameUtil.lua]:216: in function 'GetUnscaledFrameRect'
+[Interface/AddOns/Blizzard_SharedXML/LayoutFrame.lua]:456: in function <Interface/AddOns/Blizzard_SharedXML/LayoutFrame.lua:455>
+[Interface/AddOns/Blizzard_SharedXML/LayoutFrame.lua]:508: in function 'Layout'
+[Interface/AddOns/Blizzard_SharedXML/LayoutFrame.lua]:575: in function 'Layout'
+[Interface/AddOns/Blizzard_SharedXML/LayoutFrame.lua]:14: in function <Interface/AddOns/Blizzard_SharedXML/LayoutFrame.lua:12>]],
+    source = "test queue q213b, platematch step 8 layoutfight, Forever, 2026-12-02 09:07:44 (and 09:19:49 in the game's console)",
+  },
+  {
     id = "minimap-ping-callback-forbidden",
     status = "fixed",
     title = "Forbidden at load: Frames.lua registered MINIMAP_PING with RegisterEventCallback",

@@ -155,11 +155,27 @@ function MEASURE.spellY()
 	local bar = CastBar()
 	return bar and MoveBy("castText", "y", bar.Text, "y", bar, "y")
 end
+-- (iconInScale, castDown and healthDown from the game's own heights for your nameplate style
+-- (NamePlateSetupOptions), times Cast Bars' Height and icon Size, as Cast bar height's shares are: measured off
+-- the preview and rounded to whole units, a 4 to 8 pixel bar came out a unit or two off as the preview's scale
+-- changed, and the cast bar's gap under the health bar grew with each Cast bar height, 1.08 to 3.25, run
+-- qf932 (q2060: 1.82). The measuring kept for a client without them.)
+local function GameHeights()
+	local so = _G.NamePlateSetupOptions
+	local cast, icon = so and tonumber(so.castBarHeight), so and tonumber(so.castIconHeight)
+	if not (cast and cast > 0 and icon and icon > 0) then return nil end
+	local db = DB() or {}
+	return cast * (tonumber(db.plateCastHeight) or 1), icon * (tonumber(db.plateCastIconSize) or 1)
+end
+local function Tenth(v) return math.floor(v * 10 + 0.5) / 10 end
 -- Icon in bar: the spell icon as tall as the cast bar, and the cast bar moved down onto the
 -- icon's row (it sits on the icon's top: Blizzard_NamePlateCastingBar.lua), so the icon is
 -- inside its left end and the spell name, hung on the icon's right, inside it too. (The game
 -- does the same with its Block, Cast Focus and Classic styles: spellNameInsideCastBar.)
 function MEASURE.iconInScale()
+	-- (The game's heights first, as castDown below: the icon as tall as the bar.)
+	local castH, iconH0 = GameHeights()
+	if castH and iconH0 then return math.max(0.25, math.min(2, math.floor(castH / iconH0 * 100 + 0.5) / 100)) end
 	local bar = CastBar()
 	local barH, iconH = Height(bar), Height(bar and bar.Icon)
 	if not (barH and iconH) then return nil end
@@ -167,6 +183,8 @@ function MEASURE.iconInScale()
 	return math.max(0.25, math.min(2, math.floor(now * barH / iconH * 100 + 0.5) / 100))
 end
 function MEASURE.castDown()
+	local castH = GameHeights()
+	if castH then return -Tenth(castH) end
 	local copy, bar = Copy(), CastBar()
 	local barH = Height(bar)
 	if not (copy and barH) then return nil end
@@ -178,6 +196,8 @@ end
 -- by the bar's height, 7, the gap was 8.20 to the game's 2.73; at each cast bar height it
 -- wanted about 13 more or less the same.)
 function MEASURE.healthDown()
+	local _, iconH0 = GameHeights()
+	if iconH0 then return -Tenth(iconH0) end
 	local copy, bar = Copy(), CastBar()
 	local iconH = Height(bar and bar.Icon)
 	if not (copy and iconH) then return nil end
@@ -197,12 +217,11 @@ end
 local function Hang(key, to, side)
 	return { { LayoutAt(key, "to"), to }, { LayoutAt(key, "side"), side }, { LayoutAt(key, "gap"), 2 } }
 end
--- Size's steps: the bars' width and height (where the client lets them change: ns.plateSizes,
--- Forever the width alone) and the cast bar's height, times the game's.
--- (The cast bar's height left to Cast bar height, the user 2026-12-01: "Size leaves cast height".)
-local function SizeLines(times)
-	return { { "plateStyleWidth", times, when = function() return (ns.plateSizes or {}).width end },
-		{ "plateStyleHeight", times, when = function() return (ns.plateSizes or {}).height end } }
+-- (The bar's height and how much shorter the bar you see is than its frame, as BarWidth.)
+local function BarHeight()
+	if not ((ns.plateSizes or {}).height and ns.PlateSeenHeight) then return nil end
+	local _, inset, frame = ns.PlateSeenHeight(Copy())
+	return frame, inset
 end
 -- Cast bar height's shares: Cast Bars' Height (times the game's cast bar) that makes the cast
 -- bar that share of the health bar's height, both read off the preview's copy. Clamped to
@@ -264,9 +283,39 @@ local SWITCHES = {
 			{ "center", L["Center"], { { LayoutAt("name", "align"), "center" } } },
 			{ "right", L["Right"], { { LayoutAt("name", "align"), "right" } } },
 		} },
-	{ id = "noName", part = "name", label = L["No name"],
-		tip = L["Hides the name on every plate."],
-		on = { { "styleOver_platePartName", "hide" } } },
+	-- (The user 2026-12-02: "more options for names like max size of nameplate width. so if you want to set it to
+	-- like 80% of the width you can and it will ellipse if its too long". Layout's name part's width: the name's
+	-- box that share of the bar you see, at its alignment's end; the game cuts a longer name with "...".)
+	{ id = "nameWidth", part = "name", layout = true, label = L["Name width"], default = "full",
+		tip = L["How much of the health bar the name may take; a longer name is cut short."],
+		choices = {
+			{ "full", "100%", {} },
+			{ "p90", "90%", { { LayoutAt("name", "width"), 0.9 } } },
+			{ "p80", "80%", { { LayoutAt("name", "width"), 0.8 } } },
+			{ "p70", "70%", { { LayoutAt("name", "width"), 0.7 } } },
+			{ "p60", "60%", { { LayoutAt("name", "width"), 0.6 } } },
+		} },
+	-- (The user 2026-12-02: "a setting for name size? it can feel kind of big in the bar". The Default tab's
+	-- name Size (the Default row's Look, othersMarkLookTextSize): one setting, both places.)
+	{ id = "nameSize", part = "name", label = L["Name size"], default = "s100",
+		tip = L["How big the name is on every plate, next to its usual size."],
+		choices = {
+			{ "s100", "100%", {} },
+			{ "s90", "90%", { { "othersMarkLookTextSize", 0.9 } } },
+			{ "s80", "80%", { { "othersMarkLookTextSize", 0.8 } } },
+			{ "s70", "70%", { { "othersMarkLookTextSize", 0.7 } } },
+		} },
+	-- (Was No name; the user 2026-12-02: "opacity would be good too. could combine that with no name". Hidden is
+	-- No name's override; the rest the name's opacity on every plate, PlateParts.lua's ns.PlateNameAlpha.)
+	{ id = "nameOpacity", part = "name", label = L["Name opacity"], default = "shown",
+		tip = L["How see-through the name is on every plate, or hidden."],
+		choices = {
+			{ "shown", L["Shown"], {} },
+			{ "a75", "75%", { { "plateNameAlpha", 0.75 } } },
+			{ "a50", "50%", { { "plateNameAlpha", 0.5 } } },
+			{ "a25", "25%", { { "plateNameAlpha", 0.25 } } },
+			{ "hidden", L["Hidden"], { { "styleOver_platePartName", "hide" } } },
+		} },
 	-- (The user 2026-12-01: "a cast bar quick setting to match plate height ... 1/3 1/2 7/8 3/4".
 	-- Measured: the shares are of the health bar's height, so Cast Bars' Height is worked out.
 	-- Read back within 0.1: the bar sits on the icon Cast Bars sizes with it, so it doesn't grow
@@ -309,6 +358,16 @@ local SWITCHES = {
 				return
 			end
 			local scale, down = LayoutAt("castIcon", "scale"), LayoutAt("cast", "y")
+			-- (From the game's heights for the new height, not the last ones times new over now: rounded each
+			-- time, that built on every pick before it, the gap under the health bar 1.08 to 3.25 over
+			-- game, 1/3, 1/2, 3/4, 7/8, run qf932. The icon as tall as the bar, the bar down its own height.)
+			local castH, iconH = GameHeights()
+			if castH and iconH then
+				castH = castH / now * new
+				writes[#writes + 1] = { scale, math.max(0.25, math.min(2, math.floor(castH / iconH * 100 + 0.5) / 100)) }
+				writes[#writes + 1] = { down, -Tenth(castH) }
+				return
+			end
 			local s, y = tonumber(scale.get()), tonumber(down.get())
 			if s then writes[#writes + 1] = { scale, math.max(0.25, math.min(2, math.floor(s * new / now * 100 + 0.5) / 100)) } end
 			if y then writes[#writes + 1] = { down, math.floor(y * new / now + 0.5) } end
@@ -379,18 +438,34 @@ local SWITCHES = {
 	{ id = "castShield", part = "cast", label = L["Can't interrupt"],
 		tip = L["Shows a shield on casts you can't interrupt."],
 		on = { { "plateCastShield", true } }, off = { { "plateCastShield", false } } },
-	{ id = "debuffsOnly", part = "parts", label = L["Debuffs only"],
-		tip = L["Hides buffs on the plates, so only debuffs show."],
-		on = { { "styleOver_platePartBuffs", "hide" } } },
+	-- (Was the Debuffs only switch, its Hidden now: the user 2026-12-02, "we should also add buffs to the quick
+	-- parts page ... as well as add a dropdown option to hide". Its sides as Crowd control's; not a Layout list,
+	-- so Left and Hidden stay on retail, where Layout isn't.)
+	{ id = "buffs", part = "parts", label = L["Buffs"], default = "left",
+		tip = L["Which side of the plate its buffs sit on, or hidden."],
+		choices = {
+			{ "left", L["Left"], {} },
+			{ "above", L["Top"], Hang("buffs", "name", "above") },
+			{ "right", L["Right"], Hang("buffs", "level", "right") },
+			{ "below", L["Bottom"], Hang("buffs", "cast", "below") },
+			{ "hidden", L["Hidden"], { { "styleOver_platePartBuffs", "hide" } } },
+		} },
+	-- (The user 2026-12-02: "an option to hide debuff/cc numbers": one switch for both numbers, the countdown and
+	-- the stack count, on by default as the game's. PlateLayout.lua's AuraLook.)
+	{ id = "auraNumbers", part = "parts", label = L["Debuff numbers"],
+		tip = L["Shows the seconds left and the stack count on debuffs and crowd control."],
+		on = { { "plateAuraNumbers", true } }, off = { { "plateAuraNumbers", false } } },
 	-- (The user 2026-12-01: "a quick option to put debuffs in the center left or right". Layout's debuffs
 	-- part's align: over the bar's left end (the game's), its middle or its right end, at the height
 	-- the game or Name in bar gives them (PlateLayout.lua's DebuffAlign).)
 	{ id = "debuffSide", part = "parts", layout = true, label = L["Debuffs"], default = "left",
-		tip = L["Lines the debuffs up with the left end, middle or right end of the health bar."],
+		tip = L["Lines the debuffs up with the left end, middle or right end of the health bar, or hides them."],
 		choices = {
 			{ "left", L["Left"], {} },
 			{ "center", L["Center"], { { LayoutAt("debuffs", "align"), "center" } } },
 			{ "right", L["Right"], { { LayoutAt("debuffs", "align"), "right" } } },
+			-- (Hidden: the Style hub's override, the user 2026-12-02.)
+			{ "hidden", L["Hidden"], { { "styleOver_platePartDebuffs", "hide" } } },
 		} },
 	-- (Marker and Crowd control: lists of sides, the game's first, the user 2026-12-01 ("Marker on
 	-- left is dumb", "crowd should have same dropdown default right"). The marker hangs on a part
@@ -398,12 +473,13 @@ local SWITCHES = {
 	-- too (Left of the health bar). Run qf62a: Layout's loop check had read every hang on the
 	-- preview as a loop, so crowd control was moved by measure and drifted; fixed there.)
 	{ id = "marker", part = "parts", layout = true, label = L["Marker"],
-		tip = L["Which side of the plate the raid marker sits on."],
+		tip = L["Which side of the plate the raid marker sits on, or hidden."],
 		choices = {
 			{ "left", L["Left"], {} },
 			{ "above", L["Top"], Hang("marker", "name", "above") },
 			{ "right", L["Right"], Hang("marker", "level", "right") },
 			{ "below", L["Bottom"], Hang("marker", "cast", "below") },
+			{ "hidden", L["Hidden"], { { "styleOver_platePartRaidMarker", "hide" } } },
 		} },
 	{ id = "crowd", part = "parts", layout = true, label = L["Crowd control"],
 		tip = L["Which side of the plate crowd control sits on."],
@@ -412,6 +488,10 @@ local SWITCHES = {
 			{ "left", L["Left"], Hang("crowd", "health", "left") },
 			{ "above", L["Top"], Hang("crowd", "name", "above") },
 			{ "below", L["Bottom"], Hang("crowd", "cast", "below") },
+			-- (The user 2026-12-02: "a crowd control center make it bigger and push the other debuffs to the side
+			-- ... like xxXxx": in the middle of the debuff row at 140%, half the debuffs each side. PlateLayout.lua's
+			-- AuraLook. The game shows crowd control on enemy NPCs' plates only.)
+			{ "center", L["Center"], { { LayoutAt("crowd", "center"), true } } },
 		} },
 	-- (On Parts, after Crowd control, its neighbor by default: the user 2026-12-01, "does level box make
 	-- sense is Name? feels like a part". Was No level box, on Name; then "call the setting Level Box and
@@ -421,14 +501,25 @@ local SWITCHES = {
 		on = { { "styleOver_platePartLevel", function() return Default("styleOver_platePartLevel") end } },
 		off = { { "styleOver_platePartLevel", "hide" } } },
 	-- (Was Compact plates: the user 2026-12-01, "compact seems odd, maybe a dropdown with some
-	-- different sizes?", the whole plate.)
-	{ id = "size", part = "size", label = L["Size"], default = "medium", -- (smallest first, the game's second)
-		tip = L["How big the plates' bars are."],
+	-- different sizes?", the whole plate. Then one Size list, both ways; since 2026-12-02 ("size could use
+	-- width and height?") Width and Height, Default's own two, each with the bar's pixels.)
+	{ id = "width", part = "size", label = L["Width"], default = "p100", measure = "width",
+		tip = L["How wide the plates' bars are."],
+		client = function() return (ns.plateSizes or {}).width and true or false end,
 		choices = {
-			{ "small", L["Small"], SizeLines(0.8), times = 0.8 },
-			{ "medium", L["Medium"], {}, times = 1 },
-			{ "large", L["Large"], SizeLines(1.2), times = 1.2 },
-			{ "larger", L["Larger"], SizeLines(1.4), times = 1.4 },
+			{ "p80", "80%", { { "plateStyleWidth", 0.8 } }, times = 0.8 },
+			{ "p100", "100%", {}, times = 1 },
+			{ "p120", "120%", { { "plateStyleWidth", 1.2 } }, times = 1.2 },
+			{ "p140", "140%", { { "plateStyleWidth", 1.4 } }, times = 1.4 },
+		} },
+	{ id = "height", part = "size", label = L["Height"], default = "p100", measure = "height",
+		tip = L["How tall the plates' bars are."],
+		client = function() return (ns.plateSizes or {}).height and true or false end,
+		choices = {
+			{ "p75", "75%", { { "plateStyleHeight", 0.75 } }, times = 0.75 },
+			{ "p100", "100%", {}, times = 1 },
+			{ "p125", "125%", { { "plateStyleHeight", 1.25 } }, times = 1.25 },
+			{ "p150", "150%", { { "plateStyleHeight", 1.5 } }, times = 1.5 },
 		} },
 }
 ns.PLATE_QUICK_SWITCHES = SWITCHES -- (the tests and the offline check read them)
@@ -642,11 +733,34 @@ end
 local function Shown(sw)
 	return function()
 		if (sw.layout or sw.forever) and ns.isRetail then return false end
+		-- (client: where this client lets it change, Width and Height: ns.plateSizes.)
+		if sw.client and not sw.client() then return false end
 		return true
 	end
 end
+-- (Where the game's own nameplate options already hide that part, the row says so (the user 2026-12-02:
+-- "take a look at the nameplate options blizzard has and maybe making sure ours dont overlap"; a tab of ours
+-- setting the game's options declined: the rule against mirroring them). Each: the game's setting, its flag
+-- (Blizzard_NamePlateConstants.lua, Enum.NamePlate*): unticked, the part's off whatever ours says.)
+local GAME_OFF = {
+	spellName = { "nameplateCastBarDisplay", "NamePlateCastBarDisplay", "SpellName" },
+	spellIcon = { "nameplateCastBarDisplay", "NamePlateCastBarDisplay", "SpellIcon" },
+	castTarget = { "nameplateCastBarDisplay", "NamePlateCastBarDisplay", "SpellTarget" },
+	buffs = { "nameplateEnemyNpcAuraDisplay", "NamePlateEnemyNpcAuraDisplay", "Buffs" },
+	crowd = { "nameplateEnemyNpcAuraDisplay", "NamePlateEnemyNpcAuraDisplay", "CrowdControl" },
+}
+local function GameOff(id)
+	local flag = GAME_OFF[id]
+	if not flag then return false end
+	local ok, on = pcall(function()
+		return _G.CVarCallbackRegistry:GetCVarBitfieldIndex(flag[1], Enum[flag[2]][flag[3]])
+	end)
+	return ok and on == false
+end
+ns.PlateQuickGameOff = GameOff -- (the tests read it)
 local function Tag(sw)
 	return function()
+		if GameOff(sw.id) then return L["Game: off"] end
 		if StateOf(sw) == "custom" then return L["Custom"] end
 	end
 end
@@ -672,7 +786,8 @@ for _, part in ipairs(PARTS) do
 					-- (The bar you see at each size, as the preview's width guide reads it: its frame times the
 					-- size, less what Classic's frame has round it.)
 					local list, width, inset = {}, nil, 0
-					if sw.id == "size" then width, inset = BarWidth() end
+					if sw.measure == "width" then width, inset = BarWidth()
+					elseif sw.measure == "height" then width, inset = BarHeight() end
 					for _, choice in ipairs(sw.choices) do
 						local text = choice[2]
 						if width and choice.times then text = ("%s (%d px)"):format(text, math.floor(width * choice.times - (inset or 0) + 0.5)) end
@@ -706,6 +821,8 @@ ns.StyleFrame("platequick", {
 		if ns.RefreshPlateCastStyle then ns.RefreshPlateCastStyle() end
 		if ns.RefreshPlateHealthStyle then ns.RefreshPlateHealthStyle() end
 		if ns.RefreshTargetArrows then ns.RefreshTargetArrows() end
+		-- (The aura icons' numbers and crowd control's place on every plate, PlateLayout.lua.)
+		if ns.RefreshPlateAuraLooks then ns.RefreshPlateAuraLooks() end
 		local page = ns.plateQuickPage
 		if page and page.Redraw then page.Redraw() end
 	end,
