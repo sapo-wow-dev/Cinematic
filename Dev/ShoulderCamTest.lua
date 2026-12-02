@@ -8461,6 +8461,179 @@ local function KitPetClick(r)
 end
 
 local KIT_NEEDS = "what the word's run says: most want the Shoulder Cam on, out of a fight, on foot (its box says)"
+-- formhold: your form read held while you stay in it. Run q0c16 (2026-12-02,
+-- a druid in Cat Form, perf step 9): at a shoulder swap the game's form read
+-- went to none with no model change ("no model event in 0.4 s, going by form
+-- nil"), so the Shoulder Cam sized you as your caster form (offset 1.70, not
+-- 0.92) for about 6 s; meanwhile Cat Form casts failed with "You are in
+-- shapeshift form". Why: not known. This watches it: in your form, standing
+-- still, every change of the form reads, the form's buff, Prowl, the
+-- Shoulder Cam's form and size, the offset, Cat Form casts, Cinematic's Prowl
+-- button and the game's error lines, through what q0c16 did then (a swap and
+-- back, the part timings).
+local FORM_BUFFS = { [1] = 768, [16] = 2645, [5] = 5487, [8] = 9634 } -- (form id -> its buff: cat, ghost wolf, bear, dire bear)
+local function KitFormHold(r)
+	local function FormId()
+		local ok, id = pcall(GetShapeshiftFormID)
+		return ok and id or nil
+	end
+	-- (Already in it: no box. Else the one ask.)
+	local inForm = (FormId() ~= nil and FORM_BUFFS[FormId()] ~= nil)
+		or r:WaitFor("Shift into Cat Form (or Ghost Wolf), out of a fight, and stand still.", {
+			check = function() return FormId() ~= nil and FORM_BUFFS[FormId()] ~= nil end })
+	if not inForm then return r:Skip("not in Cat Form or Ghost Wolf") end
+	local form = FormId()
+	local buff = FORM_BUFFS[form]
+	-- (The fix for q0c16's loss, 2026-12-02: a form read lost with the form's
+	-- buff on keeps your size. It goes by the game naming that buff plainly;
+	-- if it doesn't here, the fix does nothing: checked first.)
+	if ns.ShoulderFormBuffOn then
+		r:Verdict(ns.ShoulderFormBuffOn(form) == true, ("the Shoulder Cam reads your form's buff plainly (form %s, buff %s): %s")
+			:format(Text(form), Text(buff), tostring(ns.ShoulderFormBuffOn(form))))
+	end
+	local function Buffed()
+		local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, buff)
+		return ok and aura ~= nil
+	end
+	local function Prowling()
+		local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, 5215)
+		return ok and aura ~= nil
+	end
+	-- (The reads without the offset: run q6235's swap glide wrote a line a
+	-- frame and filled the log; the offset's logged with each line, and its
+	-- glides summed up apart.)
+	local function Reads()
+		local okIndex, index = pcall(GetShapeshiftForm)
+		local key = ns.ShoulderModelKey and ns.ShoulderModelKey() or "?"
+		local scale = ns.ShoulderModelScale and ns.ShoulderModelScale() or 0
+		return ("form id %s, form index %s, buff %s, prowl %s | Shoulder Cam %s, size %.2f"):format(
+			Text(FormId()), okIndex and Text(index) or "?", tostring(Buffed()), tostring(Prowling()), Text(key), scale or 0)
+	end
+	local function State() return ("%s, offset %s"):format(Reads(), Text(GetCVar("test_cameraOverShoulder"))) end
+	local start, last = GetTime(), nil
+	local lost, keyLost, lines, offsetSteps = 0, 0, 0, 0
+	local missingSince, modelSince, counted, misreads = nil, nil, false, 0
+	local casts, clicks = 0, 0 -- (in the key window: whether the presses were tried)
+	local lastOffset = GetCVar("test_cameraOverShoulder")
+	local function Line(text)
+		lines = lines + 1
+		if lines <= 120 then r:Log(("  +%.2f s %s"):format(GetTime() - start, text)) end
+	end
+	local watch = CreateFrame("Frame")
+	watch:SetScript("OnUpdate", function()
+		local now = Reads()
+		if now ~= last then
+			last = now
+			Line(State())
+		end
+		local offset = GetCVar("test_cameraOverShoulder")
+		if offset ~= lastOffset then offsetSteps, lastOffset = offsetSteps + 1, offset end
+		-- (A misread: no form read while the form's buff is on, past 0.3 s with
+		-- no model change. A real leave reads none ~0.13 s before the buff
+		-- goes and the model changes by 0.16 s: run qbd4c.)
+		if FormId() == nil and Buffed() then
+			missingSince = missingSince or GetTime()
+			if not counted and GetTime() - missingSince > 0.3 and not modelSince then
+				counted = true
+				misreads = misreads + 1
+				Line(("MISREAD: no form read for %.2f s with the form's buff on and no model change | %s"):format(
+					GetTime() - missingSince, State()))
+			end
+		else
+			missingSince, modelSince, counted = nil, nil, false
+		end
+		if FormId() ~= form and Buffed() then lost = lost + 1 end
+		local key = ns.ShoulderModelKey and ns.ShoulderModelKey() or ""
+		if Buffed() and not tostring(key):find("form" .. form .. "$") and not tostring(key):find("^mount") then
+			keyLost = keyLost + 1
+		end
+	end)
+	for _, event in ipairs({ "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "UI_ERROR_MESSAGE" }) do
+		pcall(watch.RegisterEvent, watch, event)
+	end
+	for _, event in ipairs({ "UNIT_MODEL_CHANGED", "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED",
+		"UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET" }) do
+		pcall(watch.RegisterUnitEvent, watch, event, "player")
+	end
+	watch:SetScript("OnEvent", function(_, event, ...)
+		local args = { ... }
+		local what = ""
+		if event:find("^UNIT_SPELLCAST") then
+			if r.formHoldKeys and event == "UNIT_SPELLCAST_SENT" then casts = casts + 1 end
+			local spell = select(event == "UNIT_SPELLCAST_SENT" and 4 or 3, ...)
+			local okName, name = pcall(function() return C_Spell and C_Spell.GetSpellName(spell) or GetSpellInfo(spell) end)
+			what = (" %s (%s)"):format(okName and Text(name) or "?", Text(spell))
+		elseif event == "UI_ERROR_MESSAGE" then
+			what = " " .. Text(args[2])
+		elseif event == "UNIT_MODEL_CHANGED" and missingSince then
+			modelSince = GetTime()
+		end
+		Line(("event %s%s | %s"):format(event, what, State()))
+	end)
+	-- (Cinematic's Prowl button, QoL/Druid.lua: a click logged.)
+	local prowlButton = _G.CinematicDruidProwlButton
+	if prowlButton and not prowlButton.cinematicFormHoldHooked then
+		prowlButton.cinematicFormHoldHooked = true
+		prowlButton:HookScript("PreClick", function(_, button, down)
+			if r.formHoldWatching then Line(("Cinematic's Prowl button clicked (%s, down %s)"):format(Text(button), Text(down))) end
+			if r.formHoldKeys then clicks = clicks + 1 end
+		end)
+	end
+	r.formHoldWatching = true
+	Line("start: " .. State())
+	r:Sleep(3)
+	-- (What run q0c16 did when it went: a shoulder swap and back, then the part timings.)
+	local swap = ns.ShoulderSwapButton
+	if swap then
+		Line("shoulder swap")
+		swap:Click()
+		r:Sleep(3)
+		Line("shoulder swap back")
+		swap:Click()
+		r:Sleep(3)
+	end
+	if ns.ShoulderTimingParts then
+		Line("the part timings, each once")
+		for _, part in ipairs(ns.ShoulderTimingParts()) do pcall(part[2]) end
+	end
+	r:Sleep(3)
+	Line(("after the swaps: %d offset steps so far | %s"):format(offsetSteps, State()))
+	-- (Run q0c16 had Cat Form cast, and failing "You are in shapeshift form",
+	-- while the read was off: what Cinematic's druid Prowl key does if the
+	-- game says no form in Cat Form ([noform:3] !Cat Form). So that key, by
+	-- its own binding: run qbd4c asked for "your Cat Form key", which took
+	-- you out and in, real changes all.)
+	local slot = ns.DruidProwlSlot and ns.DruidProwlSlot()
+	local key = (slot and GetBindingKey(slot)) or GetBindingKey("CLICK CinematicDruidProwlButton:LeftButton")
+	Line(("the druid Prowl key: %s (slot %s)"):format(Text(key), Text(slot)))
+	r:Prompt(key and ("Staying in Cat Form, press %s (Cinematic's druid Prowl key) 3 or 4 times in the next 10 seconds."):format(key)
+		or "Staying in Cat Form, press the key you use for Prowl 3 or 4 times in the next 10 seconds.", nil, 10)
+	Line("your key presses: 10 s")
+	r.formHoldKeys = true
+	r:Sleep(10)
+	r.formHoldKeys = nil
+	r:Sleep(2)
+	r.formHoldWatching = nil
+	watch:SetScript("OnUpdate", nil)
+	watch:UnregisterAllEvents()
+	watch:SetScript("OnEvent", nil)
+	r:Log(("%d change lines (%s logged), %d offset steps"):format(lines, lines > 120 and "the first 120" or "all",
+		offsetSteps))
+	-- (Judged whether or not you left the form on the way: a real leave and
+	-- its way back aren't misreads. lost and keyLost count those moments too,
+	-- so they're logged, not judged.)
+	r:Log(("frames the form read differed with the buff on: %d; frames the Shoulder Cam's form differed: %d (real "
+		.. "changes included)"):format(lost, keyLost))
+	-- (A pass that can't fail is no pass: run q10ba's 10 s saw no press, cast
+	-- or click at all, and passed. With none seen in the window, it's said.)
+	if casts == 0 and clicks == 0 then
+		return r:Skip(("no cast and no click of Cinematic's Prowl button seen while it asked for the key: the presses "
+			.. "weren't tried (misreads %d)"):format(misreads))
+	end
+	r:Verdict(misreads == 0, ("no misread of your form (no form read past 0.3 s with its buff on and no model change): "
+		.. "%d (casts seen %d, Prowl button clicks %d)"):format(misreads, casts, clicks))
+end
+
 local kitDef = ns.TestKit and ns.TestKit.Define({
 	name = "shoulder",
 	key = "shoulderTest",
@@ -8535,6 +8708,8 @@ local kitDef = ns.TestKit and ns.TestKit.Define({
 			say = "Walk where the box says (two timed walks).", run = function(r) KitMode(r, "walls") end },
 		{ key = "forms", title = "the view's bump as you shift form",
 			say = "Shift in and out of your form when the box says.", run = function(r) KitMode(r, "forms") end },
+		{ key = "formhold", title = "your form read held while you stay in it (Cat Form, Ghost Wolf): run q0c16's loss",
+			say = "Shift into Cat Form (or Ghost Wolf) when the box says, then stand still.", run = KitFormHold },
 		{ key = "shift", title = "one shift timing measured (shift [n|move])",
 			say = "Shift into your form and back out when the box says.", run = function(r) KitMode(r, "shift") end },
 		{ key = "map", title = "what a camera setting does (map still|talk|ramp|back|walk|enemy|soft|switch)",

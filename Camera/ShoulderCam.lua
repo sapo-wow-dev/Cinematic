@@ -387,18 +387,50 @@ local function Swapped(was)
 	boostFrom, boostUntil = lastYards, GetTime() + (knobs and knobs.boostFor or SWAP_PUSH_FOR)
 	pushOver = boostUntil + 0.1
 end
+-- A form read that's wrong: run q0c16 (2026-12-02, a druid in Cat Form) read
+-- no form at a shoulder swap with no model change, the Cat Form buff still
+-- on (Cat Form casts failing "You are in shapeshift form" meanwhile), and
+-- after SWAP_WAIT the Shoulder Cam sized you as your caster form for ~6 s.
+-- Every real change since came with the model's change within 0.2 s (runs
+-- qbd4c, q10ba). So past SWAP_WAIT with no model change, while the form you
+-- were in still has its buff on, your size stays that form's ("held") till
+-- the read comes back or the buff goes. Only forms whose buff is known, and
+-- only when the game's answer names that buff plainly; else as before.
+local FORM_BUFF = { [1] = 768, [5] = 5487, [8] = 9634, [16] = 2645 } -- (cat, bear, dire bear, Ghost Wolf)
+local formHeld -- (the read held as wrong: the form id it said)
+local function FormBuffOn(form)
+	local spell = form and FORM_BUFF[form]
+	if not (spell and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return false end
+	local ok, on = pcall(function()
+		local aura = C_UnitAuras.GetPlayerAuraBySpellID(spell)
+		return type(aura) == "table" and aura.spellId == spell
+	end)
+	return ok and on == true
+end
+ns.ShoulderFormBuffOn = FormBuffOn -- (Dev/ShoulderCamTest.lua's formhold: the buff read plainly in game)
 local function ModelForm()
 	local form = FormNow()
 	if not shownKnown then shownKnown, shownForm = true, form end
 	if form == shownForm then
 		swapBy = nil
+		if formHeld ~= nil then
+			ns.Log("shoulder", ("form: the read's back to form %s (held %s)"):format(tostring(form), tostring(formHeld)))
+			formHeld = nil
+		end
 	else
+		-- (Held: the read still wrong, the buff still on.)
+		if not swapBy and formHeld == (form or false) and FormBuffOn(shownForm) then return shownForm end
 		if not swapBy then
+			formHeld = nil
 			local knobs = ns.shoulderSwap
 			local lead = knobs and shownForm == nil and knobs.lead or nil
 			swapBy, swapLed = GetTime() + (lead or SWAP_WAIT), lead ~= nil
 			ns.Log("shoulder", ("form: %s -> %s, waiting for %s"):format(tostring(shownForm), tostring(form),
 				lead and ("%.2f s"):format(lead) or "the model"))
+		elseif GetTime() >= swapBy and not swapLed and FormBuffOn(shownForm) then
+			formHeld, swapBy = form or false, nil
+			ns.Log("shoulder", ("form: read as %s but no model change in %.1f s and form %s's buff still on: "
+				.. "your size kept as form %s's"):format(tostring(form), SWAP_WAIT, tostring(shownForm), tostring(shownForm)))
 		elseif GetTime() >= swapBy then
 			ns.Log("shoulder", swapLed and ("form: going by form %s now"):format(tostring(form))
 				or ("form: no model event in %.1f s, going by form %s"):format(SWAP_WAIT, tostring(form)))
@@ -411,7 +443,7 @@ local function ModelForm()
 end
 local function ModelSwapped()
 	local was, now = shownForm, FormNow()
-	shownKnown, shownForm, swapBy = true, now, nil
+	shownKnown, shownForm, swapBy, formHeld = true, now, nil, nil -- (the model changed: the read's true, no hold)
 	if was ~= now then Swapped(was) end
 	ns.Log("shoulder", ("model changed: form %s (was %s)"):format(tostring(shownForm), tostring(was)))
 end

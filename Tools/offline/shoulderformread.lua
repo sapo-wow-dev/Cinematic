@@ -63,4 +63,38 @@ local kb = collectgarbage("count") - before
 collectgarbage("restart")
 Check(kb < 10, ("1000 reads in a form made %.2f KB (the game's profiler had ~0.06 KB a read: a new function each)"):format(kb))
 
+-- A wrong form read (2026-12-02, run q0c16): no form read while still in Cat
+-- Form, its buff on, no model change. Past the model's wait the size stays
+-- the cat's; the read back clears it; a real leave (the buff gone) goes on
+-- foot; a model change goes by the read; an aura answer that can't be read
+-- plainly goes as before.
+local buffs = {}
+local auraErrors = false
+rawset(_G, "C_UnitAuras", { GetPlayerAuraBySpellID = function(spell)
+	if auraErrors then error("secret") end
+	return buffs[spell] and { spellId = spell } or nil
+end })
+form, buffs[768] = 1, true
+Check(Settled() == "NightElf-2-form1", "in cat form, its buff on: " .. tostring(Key()))
+form = nil -- (the read lost, the buff still on)
+Check(Settled() == "NightElf-2-form1", "the read lost with Cat Form's buff on, no model change: still the cat's: " .. tostring(Key()))
+now = now + 5
+Check(Key() == "NightElf-2-form1", "still the cat's 5 s on, the buff still on: " .. tostring(Key()))
+form = 1
+Check(Settled() == "NightElf-2-form1", "the read back: the cat's: " .. tostring(Key()))
+form, buffs[768] = nil, nil -- (a real leave: the buff gone)
+Check(Settled() == "NightElf-2", "out of Cat Form for real, the buff gone: on foot: " .. tostring(Key()))
+form, buffs[768] = 1, true
+Settled()
+form = nil
+Settled()
+wow.Fire("UNIT_MODEL_CHANGED", "player")
+Check(Key() == "NightElf-2", "held, then the model changed: the read goes (on foot): " .. tostring(Key()))
+form = 1
+Settled()
+auraErrors = true
+form = nil
+Check(Settled() == "NightElf-2", "the buff can't be read plainly: as before, on foot after the model's wait: " .. tostring(Key()))
+auraErrors = false
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))
