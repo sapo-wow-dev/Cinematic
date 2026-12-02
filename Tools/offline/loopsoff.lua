@@ -65,6 +65,10 @@ if heal then
 	db.handleHealVision = true
 	ns.ApplyHealVisionFrames()
 	Check("Heal Vision: page on again: loop at once", heal._scripts.OnUpdate ~= nil)
+	-- (No member to fade: after a frame it sleeps till its next rescan, on a
+	-- timer; it ran every frame doing nothing, the replay bench 2026-12-01.)
+	pcall(heal._scripts.OnUpdate, heal, 0.05)
+	Check("Heal Vision: no members after a frame: asleep (no loop) till its rescan", not Running())
 	-- (With its rule, the rows don't decide: no rule and no row, nothing.)
 	local rules, rule = db.frameRules, db.frameRules and db.frameRules.healVision
 	db.healVisionInWorld = false

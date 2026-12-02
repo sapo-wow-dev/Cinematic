@@ -310,7 +310,8 @@ ns.TestKit.Define({
 		-- wakes the campfire watch. (Its camera script wake and plate fades:
 		-- Tools/offline/scriptwatchermatrix.lua, campfireloopmatrix.lua,
 		-- platedistance.lua, and the bench.)
-		{ key = "idleloops", title = "idle loops asleep: camera script watcher, campfire, enemies in yd", seconds = 6,
+		{ key = "idleloops", title = "idle loops asleep: camera script watcher, campfire, enemies in yd, heal vision",
+			seconds = 6,
 			run = function(r)
 				if not ns.lastCinematic then return r:Skip("CineMode not on") end
 				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
@@ -330,10 +331,14 @@ ns.TestKit.Define({
 					return rates, summary.fps or 0
 				end
 				local rates, fps = Rates(3)
-				r:Log(("standing still %.0f fps: camera script watcher %.1f a second, campfire %.1f, enemies in yd %.1f")
-					:format(fps, rates["Camera script watcher"] or 0, rates["Campfire sit button"] or 0,
-						rates["Enemies in yd fade"] or 0))
-				for _, name in ipairs({ "Camera script watcher", "Campfire sit button", "Enemies in yd fade" }) do
+				r:Log(("standing still %.0f fps: camera script watcher %.1f a second, campfire %.1f, enemies in yd %.1f, "
+					.. "heal vision %.1f"):format(fps, rates["Camera script watcher"] or 0, rates["Campfire sit button"] or 0,
+						rates["Enemies in yd fade"] or 0, rates["Heal Vision loop"] or 0))
+				-- (Heal Vision's: solo, no member frame to fade; in a group it
+				-- runs every frame for the mouse over its frames.)
+				local loops = { "Camera script watcher", "Campfire sit button", "Enemies in yd fade" }
+				if not IsInGroup() then loops[#loops + 1] = "Heal Vision loop" end
+				for _, name in ipairs(loops) do
 					local rate = rates[name] or 0
 					r:Verdict(fps > 0 and rate < fps / 2, ("%s: %.1f runs a second, under half of %.0f frames"):format(name,
 						rate, fps))

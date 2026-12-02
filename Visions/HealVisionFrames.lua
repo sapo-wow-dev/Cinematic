@@ -856,9 +856,33 @@ end
 -- (Runs only while a Heal Vision is on or still has frames: no loop at all
 -- otherwise.)
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+-- (No member to fade and nothing to put back: asleep between rescans, every
+-- RESCAN_EVERY, which is when a Vision coming on (a fight, a rule) was found
+-- before too; group and place changes still rescan at once, by event. Solo
+-- with a row ticked it ran every frame doing nothing: the replay bench's
+-- engine map, 2026-12-01.)
+local idle = { sleeping = false }
 ns.WakeHealVisionLoop = ns.FeatureLoop(watcher, ns.Profiled("Heal Vision loop", function(_, elapsed)
 	if not next(members) and not next(touched) and not VisionWanted() then
 		return
+	end
+	if not next(members) and not next(touched) then
+		sinceScan = sinceScan + elapsed
+		if sinceScan >= RESCAN_EVERY then
+			sinceScan = 0
+			Scan()
+			UpdateAll()
+		end
+		if not next(members) and not next(touched) and not idle.sleeping then
+			idle.sleeping = true
+			ns.WakeFeatureLoop(watcher)
+			C_Timer.After(math.max(0.1, RESCAN_EVERY - sinceScan), function()
+				idle.sleeping = false
+				sinceScan = RESCAN_EVERY -- (scans as it wakes)
+				ns.WakeFeatureLoop(watcher)
+			end)
+		end
+		if not next(members) then return end
 	end
 	-- The mouse over the frames: everyone fades in (as fast as CineMode's
 	-- frames), and out again once it's gone.
@@ -899,7 +923,7 @@ ns.WakeHealVisionLoop = ns.FeatureLoop(watcher, ns.Profiled("Heal Vision loop", 
 	end
 	UpdateAll()
 end), function()
-	return next(members) ~= nil or next(touched) ~= nil or VisionWanted()
+	return next(members) ~= nil or next(touched) ~= nil or (VisionWanted() and not idle.sleeping)
 end)
 
 -- /cine debug healwatch [seconds]: logs every frame, for a while, each raid
