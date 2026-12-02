@@ -1,4 +1,4 @@
--- /cine debug rangehint: Range Hint (UI/RangeHint.lua), a mark under your
+-- /cine debug rangehint: Range Hint (Visions/RangeHint.lua), a mark under your
 -- character while your target is out of your spell's range. One real action:
 -- pull a mob (target it and start a fight). The test first opens the Range
 -- Hint icon's two tabs (Show, Settings: shown, nothing over them, a shot
@@ -6,7 +6,7 @@
 -- mark moved, right-click back); then, in the fight, reads the game's own range answer for the spell
 -- it picked (plain or secret, in a fight: untested on Forever before this),
 -- makes the mark show and hide with a stand-in answer, and shoots it.
-local _, ns = ...
+local ADDON_NAME, ns = ...
 if not ns.TestKit then return end
 
 local function Plain(value) return not (issecretvalue and issecretvalue(value)) end
@@ -41,21 +41,19 @@ local function State(r, label)
 end
 
 ns.TestKit.Define({
-	name = "rangehint", key = "rangeHintTest", title = "Range Hint",
-	about = "A mark under your character while your target is out of your spell's range (UI/RangeHint.lua)",
-	settings = { "handleRangeHint", "showInRange" },
+	name = "rangehint", key = "rangeHintTest", title = "Range Vision",
+	about = "A mark under your character while your target is out of your spell's range (Visions/RangeHint.lua)",
+	settings = { "handleRangeHint", "visionsAll" },
 	needs = "a mob to fight nearby",
 	steps = {
-		{ key = "page", title = "the Range Hint icon's Show and Settings tabs", proven = "qeb71 2026-11-25 5/5",
-			run = function(r)
-			r:Verdict(ns.DEFAULTS.showInRange == false, "off by default (its icon's switch)")
-			r:Set("showInRange", true)
+		-- Range Vision's page (a Vision since 2026-12-02, the user): off by
+		-- default, its Vision tab (switch, Show in, spell, looks) and its Look tab.
+		{ key = "page", title = "Range Vision's Vision and Look tabs", proven = "qf8d1 2026-12-02 5/5", run = function(r)
+			r:Verdict(ns.DEFAULTS.handleRangeHint == false, "off by default (its one switch)")
+			r:Verdict(ns.PageSwitchOf and ns.PageSwitchOf("handleRangeHint") == "visionsAll", "under Enable Visions")
 			r:Set("handleRangeHint", true)
-			r:Set("showInRange", true)
-			Page(r, "HUD:rangehint", "Range Hint > Show")
-			-- (The Settings tab: its Spell dropdown, the only control past the switch.)
-			pcall(ns.OpenOptions, "Range hint")
-			r:Sleep(0.5)
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
 			local dropdown
 			local panel = _G.SettingsPanel
 			if panel then
@@ -71,11 +69,8 @@ ns.TestKit.Define({
 				end
 				Find(panel, 0)
 			end
-			Page(r, "Range hint", "Range Hint > Settings", { ["Spell dropdown"] = dropdown })
-			local choices = ns.RangeHintChoices()
-			r:Log(("spell list (%d):"):format(#choices))
-			for i = 1, math.min(#choices, 12) do r:Log("    " .. tostring(choices[i].text)) end
-			r:Verdict(#choices >= 2, "the list has Auto and at least one attack from your bars")
+			Page(r, "Range Vision", "Range Vision > Vision", { ["Spell dropdown"] = dropdown })
+			if ns.CreateRangeHintStylePanel then Page(r, "Range Hint Style", "Range Vision > Look") end
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 		end },
 		-- Edit Mode, hands off: our own enter and exit (the real Edit Mode opened
@@ -90,7 +85,6 @@ ns.TestKit.Define({
 			RH.EditEnter()
 			r:Verdict(not (RH.Mover() and RH.Mover():IsShown()), "page off: no Edit Mode box")
 			RH.EditExit()
-			r:Set("showInRange", true)
 			r:Set("handleRangeHint", true)
 			RH.EditEnter()
 			r:Sleep(1)
@@ -197,7 +191,6 @@ ns.TestKit.Define({
 			if not ns.CreateRangeHintStylePanel then return r:Skip("no Range Hint Style page in this build") end
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
-			r:Set("showInRange", true)
 			r:Set("handleRangeHint", true)
 			-- (This page's own controls only, those in the scrolled view: run
 			-- q84e2 walked the whole window, the hub's icons scrolled out of
@@ -261,7 +254,7 @@ ns.TestKit.Define({
 			r:Shot("Range Hint Style, page off", { behind = _G.SettingsPanel })
 			r:Set("rangeHintStyle", true)
 			-- The Range Hint icon's own Style tab opens the same page.
-			ok = pcall(ns.OpenOptions, "Range hint")
+			ok = pcall(ns.OpenOptions, "Range Vision")
 			r:Sleep(0.5)
 			r:Verdict(ok and #ns.ShowInTabs("range") == 3, "the Range Hint icon has its Style tab")
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
@@ -271,7 +264,6 @@ ns.TestKit.Define({
 			local RH = ns.RangeHint
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
-			r:Set("showInRange", true)
 			r:Set("handleRangeHint", true)
 			-- (At its first spot: run q84e2's shots had it at a spot saved from
 			-- an older default, 0.3, behind the personal bars.)
@@ -317,14 +309,13 @@ ns.TestKit.Define({
 		-- (the user, 2026-11-25): no watching on a new target, no Test, no
 		-- Edit Mode box, no Shoulder Cam follow; one switch turns it on.
 		-- Hands off.
-		{ key = "offgate", title = "off by default; nothing runs while it's off",
-			proven = "q97a5 2026-11-25 9/9", run = function(r)
+		{ key = "offgate", title = "off by default; nothing runs while it's off", proven = "qf8d1 2026-12-02 9/9", run = function(r)
 			local RH = ns.RangeHint
-			r:Verdict(ns.DEFAULTS.showInRange == false and ns.DEFAULTS.handleRangeHint == true,
-				"off to start with: its icon's switch off, the page under it on (one switch turns it on)")
+			r:Verdict(ns.DEFAULTS.handleRangeHint == false,
+				"off to start with: Range Vision's one switch")
 			-- (No built-in profile turns it on: Tools/offline/rangehint.lua reads
 			-- every profile's settings, check.lua's profile-settings files.)
-			r:Set("showInRange", false)
+			r:Set("handleRangeHint", false)
 			r:Verdict(not ns.RangeHintOn(), "its switch off: off")
 			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 			r:Sleep(0.3)
@@ -346,7 +337,7 @@ ns.TestKit.Define({
 				local home = (tonumber(ns.db.rangeHintX) or ns.DEFAULTS.rangeHintX) * UIParent:GetWidth()
 				r:Verdict(x and math.abs(x * scale - home) < 2, "off: Shoulder Cam doesn't slide it")
 			end
-			r:Set("showInRange", true)
+			r:Set("handleRangeHint", true)
 			r:Verdict(ns.RangeHintOn(), "its one switch on: on")
 			RH.Demo(2)
 			r:Sleep(1)
@@ -358,7 +349,6 @@ ns.TestKit.Define({
 			local RH = ns.RangeHint
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
-			r:Set("showInRange", true)
 			r:Set("handleRangeHint", true)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
@@ -427,7 +417,6 @@ ns.TestKit.Define({
 				return r:Skip(("Shoulder Cam not over your shoulder now (on %s, frames %s, shift %.0f)"):format(
 					tostring(ns.db.shoulderCam), tostring(ns.db.shoulderCamFrames), shift))
 			end
-			r:Set("showInRange", true)
 			r:Set("handleRangeHint", true)
 			r:Set("shoulderCamFollowRangeHint", true)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
@@ -457,7 +446,6 @@ ns.TestKit.Define({
 		{ key = "shoulderheight", title = "Follow HUD heights reach ±300, and +250 lifts the mark",
 			proven = "q3202 2026-11-25 (span 600 read as 0..600; lifted 250)", run = function(r)
 			local RH = ns.RangeHint
-			r:Set("showInRange", true)
 			r:Set("handleRangeHint", true)
 			local ok = pcall(ns.OpenOptions, "Shoulder Cam")
 			r:Sleep(1)
@@ -498,97 +486,45 @@ ns.TestKit.Define({
 			r:Shot("Range Hint lifted +250 over the shoulder")
 			RH.Demo(0)
 		end },
-		-- Its Interface hub icon in the Info band, not Combat (the user,
-		-- 2026-11-25). Hands off.
-		{ key = "infoband", title = "Range Hint's icon is in the Interface hub's Info band",
-			proven = "q3202 2026-11-25 2/2", run = function(r)
-			local ok = pcall(ns.OpenOptions, "HUD:rangehint")
-			r:Sleep(1)
-			r:Verdict(ok, "Range Hint opened")
-			local band
-			for _, entry in ipairs(ns.HubOverview and ns.HubOverview("UI Manager") or {}) do
-				if entry.name == "HUD:rangehint" then band = entry.band end
-			end
-			r:Verdict(band == "Info", "in the Info band: " .. tostring(band))
-			r:Shot("Interface hub, Range Hint in Info", { behind = _G.SettingsPanel })
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
-		end },
-		-- Dev copy only (the user, 2026-11-25): its icons carry the red X, and
-		-- the Style hub's Info band isn't led by it (shut, a band shows only
-		-- its first icon: Range Hint Style fronted Info, red X and all, the
-		-- user's screenshot). Hands off.
-		{ key = "devonly", title = "dev only: red X on its icons; the Style hub's Info band led by its own first page",
-			proven = "q1425 2026-11-25 5/5", run = function(r)
+		-- Range Vision's icons: the Visions hub's Combat band, red X (dev copy
+		-- only), and its look in the Style hub's Visions band, Combat; nothing
+		-- left in the Interface hub. Hands off.
+		{ key = "hubs", title = "Range Vision in the Visions hub, its look in the Style hub's Visions band",
+			proven = "qf8d1 2026-12-02 7/7", run = function(r)
 			r:Verdict(ns.isDev, "(the dev copy)")
-			local ok = pcall(ns.OpenOptions, "HUD:rangehint")
+			local ok = pcall(ns.OpenOptions, "Range Vision")
 			r:Sleep(1)
-			r:Verdict(ok, "Range Hint opened")
-			local hud
+			r:Verdict(ok, "Range Vision opened")
+			local vision
+			for _, entry in ipairs(ns.HubOverview and ns.HubOverview("Visions") or {}) do
+				if entry.name == "Range Vision" then vision = entry end
+			end
+			r:Verdict(vision ~= nil and vision.band == "Combat", "in the Visions hub's Combat band: "
+				.. tostring(vision and vision.band))
+			r:Verdict(vision and vision.dev, "its icon has the red X (dev copy only)")
+			r:Shot("Visions hub: Range Vision", { behind = _G.SettingsPanel })
+			local inInterface = false
 			for _, entry in ipairs(ns.HubOverview and ns.HubOverview("UI Manager") or {}) do
-				if entry.name == "HUD:rangehint" then hud = entry end
+				if tostring(entry.name):find("rangehint") or tostring(entry.name):find("Range") then inInterface = true end
 			end
-			r:Verdict(hud and hud.dev, "its Interface icon has the red X")
-			r:Shot("Interface hub: Range Hint with its red X", { behind = _G.SettingsPanel })
-			pcall(ns.OpenOptions, "Style General")
-			r:Sleep(1)
-			-- (The hub's icons left to right: Range Hint Style after every other
-			-- Info page, so never the one a shut Info band shows.)
-			local at, rangeDev = {}, nil
-			for i, entry in ipairs(ns.HubOverview and ns.HubOverview("Style") or {}) do
-				at[entry.name] = i
-				if entry.name == "Range Hint Style" then rangeDev = entry.dev end
-			end
-			r:Verdict(rangeDev, "Range Hint Style has the red X")
-			local behind = at["Range Hint Style"]
-			local others = { "Bubble Style", "Tooltip Style", "Minimap Style" }
-			local ahead = true
-			for _, name in ipairs(others) do
-				if not (behind and at[name] and at[name] < behind) then ahead = false end
-			end
-			r:Log(("Style hub order: Bubble %s, Tooltip %s, Minimap %s, Range Hint %s"):format(tostring(at[others[1]]),
-				tostring(at[others[2]]), tostring(at[others[3]]), tostring(behind)))
-			r:Verdict(ahead, "Range Hint Style comes after the other Info pages: it never leads the Info band")
-			r:Shot("Style hub, Info band shut", { behind = _G.SettingsPanel })
-			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
-		end },
-		-- The Show tab (the HUD's Range Hint section): a palette by its switch
-		-- opening Range Hint Style (the user, 2026-11-25), and no sound left
-		-- anywhere (removed the same day). Hands off.
-		{ key = "showlink", title = "Show tab's Style palette opens Range Hint Style; no sound",
-			proven = "q946a 2026-11-25 5/5", run = function(r)
-			if not ns.CreateRangeHintStylePanel then return r:Skip("no Range Hint Style page in this build") end
-			r:Set("showInRange", true)
-			r:Set("handleRangeHint", true)
-			local ok = pcall(ns.OpenOptions, "HUD:rangehint")
-			r:Sleep(1)
-			r:Verdict(ok, "Range Hint > Show opened")
-			local palette
-			local function Walk(frame, depth)
-				if palette or depth > 16 then return end
-				for _, child in ipairs({ frame:GetChildren() }) do
-					if child.linkKind == "style" and child:IsVisible() then palette = child return end
-					Walk(child, depth + 1)
-				end
-			end
-			if _G.SettingsPanel then Walk(_G.SettingsPanel, 0) end
-			r:Verdict(palette ~= nil, "a Style palette shows on the Show tab")
-			if palette then
-				local hits = r:Overlaps(palette, _G.SettingsPanel)
-				r:Verdict(#hits == 0, "nothing over it" .. (#hits > 0 and (": " .. table.concat(hits, "; ")) or ""))
-				r:Shot("Range Hint > Show with its Style palette", { behind = _G.SettingsPanel })
-				palette:Click()
+			r:Verdict(not inInterface, "nothing of it left in the Interface hub")
+			if ns.CreateRangeHintStylePanel then
+				pcall(ns.OpenOptions, "Style General")
 				r:Sleep(1)
-				r:Verdict(ns.rangeHintStyleContent and ns.rangeHintStyleContent:IsVisible(),
-					"clicking it opens Range Hint Style")
+				local look
+				for _, entry in ipairs(ns.HubOverview and ns.HubOverview("Style") or {}) do
+					if entry.name == "Range Hint Style" then look = entry end
+				end
+				r:Verdict(look ~= nil and look.band == "Visions", "its look in the Style hub's Visions band: "
+					.. tostring(look and look.band))
+				r:Shot("Style hub: Range Vision's look", { behind = _G.SettingsPanel })
 			end
-			r:Verdict(ns.RangeHintCue == nil and ns.DEFAULTS.rangeHintSound == nil, "no sound left in Range Hint")
+			r:Verdict(ns.RangeHintCue == nil and ns.DEFAULTS.rangeHintSound == nil, "no sound left in it")
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 		end },
 		{ key = "fight", title = "pull a mob (your one action)", proven = "qeb71 2026-11-25 7/7 (Forever: 30/30 plain in a fight)",
 			run = function(r)
-			r:Set("showInRange", true)
 			r:Set("handleRangeHint", true)
-			r:Set("showInRange", true)
 			r:WaitFor("Target a mob and start a fight with it", {
 				check = function() return UnitExists("target") and InCombatLockdown() end,
 			})
@@ -632,11 +568,652 @@ ns.TestKit.Define({
 			r:Sleep(0.3)
 			State(r, "the game's answer again")
 		end },
+		-- Probe (2026-12-02, Discord "Range indicator" ask: a dotted trail
+		-- from the target to you). Plate positions can't be READ (rule
+		-- all.plate.position-unreadable) but our own regions can be ANCHORED
+		-- to plate pieces (forever.plate.name-restricted). Does a Line with
+		-- its start anchored to the target's plate and its end under you
+		-- draw on screen, follow the plate, and take a dotted texture?
+		-- Run 2 tries five ways to place the end (see below). One action:
+		-- target a mob.
+		-- The looks (Visions/RangeLooks.lua, Tools/range-looks-plan.md): the
+		-- Settings tab's four look tabs (each tick clear of the rest, a shot
+		-- each), then on a targeted mob (your one action) each group of looks
+		-- on with stand-in steps 3 of 3, 1 of 3, then in range (the ripples
+		-- and flash), a shot each. The camera group logs the zoom and the
+		-- game's focus strengths, and puts them back.
+		{ key = "rangelooks", title = "the looks: menu tabs, then each group on a mob", run = function(r)
+			local RL, RH = ns.RangeLooks, ns.RangeHint
+			if not (RL and RH and ns.RANGE_LOOK_CHOICES) then return r:Fail("Visions/RangeLooks.lua not loaded") end
+			-- (One look per tab since 2026-12-02: each tab's list a setting, the
+			-- in-range ticks theirs. Use: a look picked (or a tick on), through
+			-- r:Set so it's put back; AllOff: every list None, every tick off.)
+			local LIST_OF = {
+				rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookTrail = { "rangeLookYou", "trail:dots" },
+				rangeLookBrackets = { "rangeLookPlate", "brackets" }, rangeLookHang = { "rangeLookPlate", "dots" },
+				rangeLookUnderline = { "rangeLookPlate", "underline" }, rangeLookNameWarm = { "rangeLookPlate", "name" },
+				rangeLookDim = { "rangeLookPlate", "dim" }, rangeLookEdgeWarm = { "rangeLookEdge", "warm" },
+				rangeLookEdgeHaze = { "rangeLookEdge", "haze" }, rangeLookLetterbox = { "rangeLookEdge", "letterbox" },
+				rangeLookEdgeTop = { "rangeLookEdge", "top" }, rangeLookBreathe = { "rangeLookCamera", "breathe" },
+				rangeLookLean = { "rangeLookCamera", "lean" },
+			}
+			local function Use(key, value)
+				local list = LIST_OF[key]
+				if list then r:Set(list[1], value or list[2]) else r:Set(key, value == nil and true or value) end
+			end
+			local function AllOff()
+				for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+				for _, t in ipairs(ns.RANGE_LOOK_TICKS) do r:Set(t.key, false) end
+			end
+			r:Set("handleRangeHint", true)
+			AllOff()
+			Use("rangeLookMark")
+			for i = 1, 4 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
+			-- The menu: each look tab, its ticks clear of everything else.
+			-- (Reworked 2026-12-02 after the user's five points: new intro, a Test
+			-- button on each tab, Move it in Edit Mode on Under you, the trail's
+			-- Shape on its own row, Ripple labels.)
+			-- (One list per tab since 2026-12-02.)
+			if not r:Proven("q6def 2026-12-02: 4 tabs of lists clear (3/3, 3/3, 3/3, 2/2), Test buttons, Stop then Test") then
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			local panel = _G.SettingsPanel or UIParent
+			local tabs = ns.rangeLookTabs
+			r:Verdict(tabs ~= nil, "the Settings tab has its look tabs")
+			if tabs then
+				local names = { "Under you", "Nameplate", "Screen edge", "Camera" }
+				for i, host in ipairs(tabs.hosts) do
+					host.openSection()
+					r:Sleep(0.4)
+					local ticks, clear = 0, 0
+					for _, child in ipairs({ host:GetChildren() }) do
+						if (child.settingKey or child == (ns.rangeLookTests or {})[i]) and child:IsVisible() then
+							ticks = ticks + 1
+							local hits = r:Overlaps(child, panel)
+							if #hits == 0 then clear = clear + 1 else
+								r:Log(("  %s over: %s"):format(child.settingKey, table.concat(hits, ", ")))
+							end
+						end
+					end
+					r:Verdict(ticks > 0 and ticks == clear, ("%s tab: %d of %d controls clear"):format(names[i], clear, ticks))
+					local test = ns.rangeLookTests and ns.rangeLookTests[i]
+					r:Verdict(test ~= nil and test:IsVisible() and test:GetText() == "Test", names[i] .. " tab: its Test button")
+					r:Shot("Range Hint > Settings > " .. names[i], { behind = panel })
+				end
+				tabs.hosts[1].openSection()
+				-- The Under you tab's Test, clicked as you click it: Stop while it
+				-- plays, Test again by itself at its end.
+				local test = ns.rangeLookTests and ns.rangeLookTests[1]
+				if test then
+					Use("rangeLookTrail")
+					Use("rangeLookRippleYou")
+					test:Click()
+					r:Sleep(0.3)
+					r:Verdict(test:GetText() == "Stop", "Test reads Stop while it plays (" .. tostring(test:GetText()) .. ")")
+					r:Shot("Test playing with Settings open: three steps out", { behind = panel })
+					r:Sleep(7)
+					r:Verdict(test:GetText() == "Test", "Test back by itself at the end (" .. tostring(test:GetText()) .. ")")
+					Use("rangeLookMark")
+					Use("rangeLookRippleYou", false)
+				end
+			end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+			r:Sleep(0.5)
+			end
+
+			-- One look under you at a time (the user, 2026-12-02): Under you's list,
+			-- set as you set it, the chevron and the trail never both on.
+			if not r:Proven("q6def 2026-12-02: one list, trail picked drops the chevron and back (3/3)") then
+				pcall(ns.OpenOptions, "Range Vision")
+				r:Sleep(0.8)
+				local tabs = ns.rangeLookTabs
+				if tabs then tabs.hosts[1].openSection() end
+				r:Sleep(0.3)
+				local list
+				for _, child in ipairs(tabs and { tabs.hosts[1]:GetChildren() } or {}) do
+					if child.rangeLookChoice == "rangeLookYou" then list = child end
+				end
+				r:Verdict(list ~= nil and list:IsVisible(), "Under you: one list (Out of range), no Trail tick or Shape row")
+				Use("rangeLookTrail", "trail:chevrons")
+				if ns.RefreshOptions then pcall(ns.RefreshOptions) end
+				r:Sleep(0.3)
+				r:Verdict(RL.On("rangeLookTrail") and not RL.On("rangeLookMark"), "the trail picked: the chevron off")
+				r:Shot("Under you: Trail of chevrons picked", { behind = _G.SettingsPanel })
+				Use("rangeLookMark")
+				r:Verdict(RL.On("rangeLookMark") and not RL.On("rangeLookTrail"), "the chevron picked: the trail off")
+				if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+				r:Sleep(0.5)
+			end
+
+			-- Test with CineMode ON, out of a fight: Range Hint's Show in has it in
+			-- fights only to start with, so its row is down; Test must bring it up
+			-- while it plays (Frames.lua's fade asks ns.RangeHintTesting) and let
+			-- it go after. (The user, 2026-12-02: a Test checked with CineMode off
+			-- only is a bad test.)
+			-- (Range Vision's own row since 2026-12-02: the mark hidden by ns.RangeVisionHere, not CineMode's fade.)
+			-- (The trail under you now replaces the chevron.)
+			if not r:Proven("q43e7 2026-12-02: row down first (0.00, Always unticked for it), 1.00 in Test, 3 marks, 0.00 after") then
+				r.cineAllowed = true
+				Use("rangeLookTrail")
+				Use("rangeLookRippleYou")
+				if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+					_G.Cinematic_ToggleCineMode()
+					r:Log("CineMode turned ON by the test")
+				end
+				r:Sleep(2.5)
+				local you = RL.frames.you
+				local function Up()
+					return ns.RangeVisionHere() and you:IsVisible() and you:GetEffectiveAlpha() or 0
+				end
+				local function Pips()
+					local n = 0
+					for _, t in ipairs(RL.frames.pips) do if t:IsVisible() and t:GetAlpha() > 0.5 then n = n + 1 end end
+					return n
+				end
+				-- (Run q6def: in Stormwind its row already said "here" before the
+				-- Test (1.00), so the check proved nothing and passed anyway. Its
+				-- row's ticks logged, and every place tick of it taken off for the
+				-- check (put back after), so the row is down to start with.)
+				local ROW = ns.RANGE_VISION_ROW
+				local function RowSays()
+					local ok, here = pcall(ns.RowOnNow, ROW, nil, true)
+					return ok and here and true or false
+				end
+				local ticked = {}
+				local LISTS = { "worldShow", "cityShow", "instanceShow", "bgShow", "groupShow", "quietShow", "camShow",
+					"calmShow", "enemyShow", "friendlyShow" }
+				for _, list in ipairs(LISTS) do
+					if type(ns.db[list]) == "table" and ns.db[list][ROW] then ticked[#ticked + 1] = list end
+				end
+				r:Log(("its row before: says here %s, Always %s, ticked in: %s, target %s"):format(tostring(RowSays()),
+					tostring(ns.db.rangeVisionAlways), #ticked > 0 and table.concat(ticked, ", ") or "none",
+					tostring(UnitExists("target"))))
+				if RowSays() then
+					r:Set("rangeVisionAlways", false)
+					for _, list in ipairs(ticked) do
+						local copy = {}
+						for k, v in pairs(ns.db[list]) do copy[k] = v end
+						copy[ROW] = nil
+						r:Set(list, copy)
+					end
+					r:Sleep(0.6)
+					r:Log("its row after taking its place ticks off: says here " .. tostring(RowSays()))
+				end
+				local before = Up()
+				r:Log(("CineMode %s, in a fight %s, Range Vision's mark before the Test: %.2f"):format(
+					tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(InCombatLockdown()), before))
+				r:Verdict(before < 0.1 or InCombatLockdown(), ("before the Test: its row down, nothing under you (%.2f)"):format(before))
+				RL.Test(true)
+				r:Sleep(1.2)
+				local during, pips = Up(), Pips()
+				r:Verdict(during > 0.5, ("CineMode on: Test brings the row up (%.2f, was %.2f)"):format(during, before))
+				r:Verdict(pips >= 2, "CineMode on: the trail shows under you (" .. pips .. " marks)")
+				r:Shot("CineMode on, Test playing: chevron and trail under you")
+				r:Sleep(7)
+				local after = Up()
+				r:Verdict(not RL.Testing() and (InCombatLockdown() or after < 0.1),
+					("after the Test: the row back as Show in has it (%.2f)"):format(after))
+				if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+					_G.Cinematic_ToggleCineMode()
+					r:Log("CineMode turned off again by the test")
+				end
+				r.cineAllowed = nil
+				Use("rangeLookMark")
+				Use("rangeLookRippleYou", false)
+			end
+
+			-- (Every look on a mob and the camera: seen right by run qdac2. A full
+			-- run checks them again.)
+			if r:Proven("qdac2 2026-12-02: every look group on a mob, the camera breathes and leans") then return end
+			r:WaitFor("Target a mob in front of you (don't attack). Enemy nameplates on.", {
+				check = function()
+					return UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target") ~= nil and "ok"
+				end,
+			})
+			local groups = {
+				-- (proven: seen right in that run's shots; a plain run leaves it out, full runs it.)
+				-- (One look per tab since 2026-12-02: each group one per tab, plus its in-range tick.)
+				{ "under you", { "rangeLookTrail", "rangeLookRippleYou" },
+					proven = "q8eba 2026-12-02: dot trail and ripple under you" },
+				{ "trail as chevrons", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:chevrons") end,
+					proven = "qdac2 2026-12-02: three chevrons pointing up, one at 1 step" },
+				{ "trail as an arc", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:arc") end,
+					proven = "qdac2 2026-12-02: three dots in an arc, one at 1 step" },
+				{ "nameplate: brackets, ripple", { "rangeLookBrackets", "rangeLookRippleMob" },
+					proven = "qad1f 2026-12-02: all four on the plate" },
+				{ "nameplate: hanging dots", { "rangeLookHang" }, proven = "qad1f 2026-12-02: all four on the plate" },
+				{ "nameplate: dotted underline", { "rangeLookUnderline" }, proven = "qad1f 2026-12-02: all four on the plate" },
+				{ "nameplate: name warms", { "rangeLookNameWarm" }, proven = "qad1f 2026-12-02: veil and the name's copy" },
+				{ "nameplate: dim", { "rangeLookDim" }, proven = "qad1f 2026-12-02: veil and the name's copy" },
+				{ "edge: warm, flash", { "rangeLookEdgeWarm", "rangeLookEdgeFlash" },
+					proven = "q8eba 2026-12-02: warm edge, flash, hidden when off" },
+				{ "edge: focus pull", { "rangeLookEdgeHaze" }, proven = "q8eba 2026-12-02: haze 0.80 / 0.27 / 0" },
+				{ "edge: letterbox", { "rangeLookLetterbox" }, proven = "q8eba 2026-12-02: bars 162 / 54 px, top glow" },
+				{ "edge: top", { "rangeLookEdgeTop" }, proven = "q8eba 2026-12-02: bars 162 / 54 px, top glow" },
+			}
+			-- (Run qa5fa: orange screen edges showed in shots where no edge
+			-- look was on, and the letterbox bars never showed: each shot now
+			-- logs what our layers really are, and CineMode's state.)
+			local F = RL.frames
+			local function Layers(label)
+				local function A(t) return t and t:IsVisible() and ("%.2f"):format(t:GetAlpha()) or "hidden" end
+				r:Fields(label .. " layers", {
+					edgeVisible = function() return F.edge:IsVisible() end,
+					edgeAlpha = function() return F.edge:GetEffectiveAlpha() end,
+					warmTop = function() return A(F.warm.TOP) end, flashTop = function() return A(F.flashEdges.TOP) end,
+					haze = function() return A(F.haze) end, topGlow = function() return A(F.topGlow) end,
+					barTop = function() return A(F.barTop) end,
+					barHeight = function() return F.barTop:GetHeight() end,
+					hintAlpha = function() return _G.CinematicRangeHint:GetEffectiveAlpha() end,
+					cineMode = function() return ns.IsCineModeOn() end,
+				})
+			end
+			RL.SlowOneShots(5) -- (a paced shot waits 1.5 s: the ripples and flash last 4-4.5 s here)
+			for _, group in ipairs(groups) do
+				if not (group.proven and r:Proven(group.proven)) then
+				AllOff()
+				if group[3] then group[3]() end
+				for _, key in ipairs(group[2]) do
+					-- (A trail's shape set by the group's own first step: kept.)
+					if not (key == "rangeLookTrail" and group[3]) then Use(key) end
+				end
+				ns.RangeLooksRefresh()
+				r:Prompt("Hands off: " .. group[1], nil, 8, nil, true)
+				RH.FakeSteps(3, 3)
+				RH.Fake(false)
+				r:Sleep(1)
+				local st = RL.State()
+				r:Fields(group[1] .. ", 3 of 3", {
+					k = function() return st.k end, hung = function() return st.hung end,
+					plate = function() return st.plateShown end, edge = function() return st.edgeShown end,
+					placeError = function() return st.placeError end,
+				})
+				Layers(group[1] .. ", 3 of 3")
+				local pipLine = {}
+				for i, t in ipairs(F.pips) do
+					local okP, x, y = pcall(function() local _, _, _, px, py = t:GetPoint(1) return px, py end)
+					pipLine[#pipLine + 1] = ("%d: %s a=%.2f size=%.0fx%.0f at %s,%s"):format(i, t:IsVisible() and "shown" or "hidden",
+						t:GetAlpha(), t:GetWidth(), t:GetHeight(), okP and tostring(x and math.floor(x)) or "?",
+						okP and tostring(y and math.floor(y)) or "?")
+				end
+				r:Log("  pips: " .. table.concat(pipLine, "; "))
+				r:Shot(group[1] .. ": 3 steps out")
+				RH.FakeSteps(1, 3)
+				r:Sleep(0.8)
+				Layers(group[1] .. ", 1 of 3")
+				r:Shot(group[1] .. ": 1 step out")
+				RH.Fake(true)
+				r:Sleep(0.25)
+				Layers(group[1] .. ", coming into range")
+				r:Shot(group[1] .. ": coming into range")
+				r:Sleep(3)
+				RH.Fake(nil)
+				RH.FakeSteps(nil)
+				end
+			end
+			RL.SlowOneShots(1)
+			-- The camera: breathes and leans, logged and put back.
+			AllOff()
+			Use("rangeLookBreathe")
+			ns.RangeLooksRefresh()
+			local function Cam(label)
+				r:Fields(label, {
+					zoom = function() return GetCameraZoom and GetCameraZoom() end,
+					focus = function() return GetCVar("test_cameraTargetFocusEnemyEnable") end,
+					yaw = function() return GetCVar("test_cameraTargetFocusEnemyStrengthYaw") end,
+					pitch = function() return GetCVar("test_cameraTargetFocusEnemyStrengthPitch") end,
+					inCombat = function() return InCombatLockdown() end,
+				})
+			end
+			-- (Run q8eba: you were at the most zoom, 15, so breathing out had
+			-- nowhere to go. In 4 first, so the step out and back shows; your
+			-- zoom put back at the end.)
+			local startZoom = GetCameraZoom and GetCameraZoom()
+			if startZoom and startZoom > 9 and CameraZoomIn then
+				CameraZoomIn(4)
+				r:Sleep(1.5)
+			end
+			Cam("camera before")
+			local zBefore = GetCameraZoom and GetCameraZoom()
+			r:Prompt("Hands off: the camera breathes and leans", nil, 10, nil, true)
+			RH.FakeSteps(2, 2)
+			RH.Fake(false)
+			r:Sleep(2)
+			Cam("camera out of range")
+			local zOut = GetCameraZoom and GetCameraZoom()
+			r:Shot("camera: out of range (eased back, turned)")
+			RH.Fake(true)
+			r:Sleep(2)
+			Cam("camera in range")
+			local zIn = GetCameraZoom and GetCameraZoom()
+			r:Shot("camera: in range")
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
+			AllOff()
+			Use("rangeLookMark")
+			ns.RangeLooksRefresh()
+			r:Sleep(1)
+			Cam("camera after (your settings back)")
+			local after = RL.State()
+			r:Verdict(not after.breathedOut and after.leanShare == 0, "the camera's back: no zoom step held, no lean")
+			if zBefore and zOut and zIn then
+				r:Verdict(zOut > zBefore + 1, ("breathes: eased back out of range (%.1f to %.1f)"):format(zBefore, zOut))
+				r:Verdict(math.abs(zIn - zBefore) < 0.3, ("breathes: back to the same zoom in range (%.1f, was %.1f)"):format(zIn, zBefore))
+			end
+			-- (Your zoom as it was before the test's step in.)
+			local nowZoom = GetCameraZoom and GetCameraZoom()
+			if startZoom and nowZoom and startZoom > nowZoom + 0.1 and CameraZoomOut then
+				CameraZoomOut(startZoom - nowZoom)
+			end
+		end },
+		-- Range Look Style (Tools/range-looks-style-plan.md, the user 2026-12-02):
+		-- every look's own style page. Each palette on Range Vision's tabs opens
+		-- it on the right look; the picker, the preview and the editor clear of
+		-- everything; each look's page with a shot of its preview; a setting
+		-- changed shows on the real screen; the page off puts every look back.
+		-- Hands off.
+		{ key = "lookstyles", title = "Range Look Style: each look's own page, from its palette", run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and ns.OpenRangeLookStyle and ns.RANGE_LOOK_ORDER) then
+				return r:Skip("no Range Look Style (Style or Visions left out)")
+			end
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("handleRangeHint", true)
+			-- The palettes: each tab's list (a look picked there) and each tick.
+			local PICK = { rangeLookYou = { "trail:arc", "rangeLookTrail" }, rangeLookPlate = { "brackets", "rangeLookBrackets" },
+				rangeLookEdge = { "haze", "rangeLookEdgeHaze" }, rangeLookCamera = { "lean", "rangeLookLean" },
+				rangeLookRippleYou = { nil, "rangeLookRippleYou" }, rangeLookRippleMob = { nil, "rangeLookRippleMob" },
+				rangeLookEdgeFlash = { nil, "rangeLookEdgeFlash" } }
+			for key, want in pairs(r:Proven("q3a92 2026-12-02: all 7 palettes clear, each opens its look") and {} or PICK) do
+				if want[1] then r:Set(key, want[1]) end
+				pcall(ns.OpenOptions, "Range Vision")
+				r:Sleep(0.6)
+				local tabs = ns.rangeLookTabs
+				local tab = (ns.RANGE_LOOK_CHOICES and (function()
+					for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do if c.key == key then return c.tab end end
+					for _, t in ipairs(ns.RANGE_LOOK_TICKS) do if t.key == key then return t.tab end end
+				end)()) or 1
+				if tabs then tabs.hosts[tab].openSection() end
+				r:Sleep(0.3)
+				local icon = ns.rangeLookPalettes and ns.rangeLookPalettes[key]
+				if not (icon and icon:IsVisible()) then
+					r:Fail(key .. ": no palette shown")
+				else
+					local hits = r:Overlaps(icon, _G.SettingsPanel or UIParent)
+					r:Verdict(#hits == 0, key .. ": its palette clear" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+					icon:Click()
+					r:Sleep(0.8)
+					local page = ns.rangeHintStyleContent
+					r:Verdict(ns.rangeLookPicked == want[2] and page and page:IsVisible(),
+						("%s's palette opens Range Look Style on %s (picked %s, page shown %s)"):format(key, want[2],
+						tostring(ns.rangeLookPicked), tostring(page and page:IsVisible())))
+				end
+			end
+			-- Each look's page: its preview drawing its look and nothing else, the
+			-- editor under it, a shot. (Fast since 2026-12-02, the user: "this
+			-- test takes a while". Two moments of the walk in jumped to, 3 steps
+			-- out and just in range, not 7 s watched; each look proven once by a
+			-- clean run, left out after: PROVEN_LOOKS, a full run checks all.)
+			local PROVEN_LOOKS = { -- (q3a92 2026-12-02: 91/91, each look drawn alone, clear, in place picked again)
+				rangeLookTrail = "q3a92 2026-12-02: rangeLookTrail",
+				rangeLookRippleYou = "q3a92 2026-12-02: rangeLookRippleYou",
+				rangeLookBrackets = "q3a92 2026-12-02: rangeLookBrackets",
+				rangeLookHang = "q3a92 2026-12-02: rangeLookHang",
+				rangeLookUnderline = "q3a92 2026-12-02: rangeLookUnderline",
+				rangeLookNameWarm = "q3a92 2026-12-02: rangeLookNameWarm",
+				rangeLookDim = "q3a92 2026-12-02: rangeLookDim",
+				rangeLookRippleMob = "q3a92 2026-12-02: rangeLookRippleMob",
+				rangeLookEdgeWarm = "q3a92 2026-12-02: rangeLookEdgeWarm",
+				rangeLookEdgeHaze = "q3a92 2026-12-02: rangeLookEdgeHaze",
+				rangeLookLetterbox = "q3a92 2026-12-02: rangeLookLetterbox",
+				rangeLookEdgeTop = "q3a92 2026-12-02: rangeLookEdgeTop",
+				rangeLookEdgeFlash = "q3a92 2026-12-02: rangeLookEdgeFlash",
+				rangeLookBreathe = "q3a92 2026-12-02: rangeLookBreathe",
+				rangeLookLean = "q3a92 2026-12-02: rangeLookLean",
+			}
+			local checked = {}
+			for _, each in ipairs(ns.RANGE_LOOK_ORDER) do
+				if not (PROVEN_LOOKS[each[1]] and r:Proven(PROVEN_LOOKS[each[1]])) then
+				ns.OpenRangeLookStyle(each[1])
+				r:Sleep(0.6)
+				local made = ns.rangeLookMade and ns.rangeLookMade(each[1])
+				local ok = made and made.stage:IsVisible() and made.editor.holder:IsVisible()
+				r:Verdict(ok, each[2] .. ": its preview and settings shown")
+				if made and made.stage.rig and made.stage.Seek then
+					checked[#checked + 1] = { each, made }
+					local rig = made.stage.rig
+					local OWN = {
+						rangeLookTrail = { rig.pips }, rangeLookRippleYou = { rig.ringYou }, rangeLookBrackets = { rig.corners },
+						rangeLookHang = { rig.hang }, rangeLookUnderline = { { rig.underline } }, rangeLookNameWarm = { { rig.nameCopy } },
+						rangeLookDim = { { rig.veil } }, rangeLookRippleMob = { rig.ringMob }, rangeLookEdgeWarm = { rig.warm },
+						rangeLookEdgeHaze = { { rig.haze } }, rangeLookLetterbox = { { rig.barTop, rig.barBottom } },
+						rangeLookEdgeTop = { { rig.topGlow } }, rangeLookEdgeFlash = { rig.flashEdges },
+					}
+					local function Lit(list)
+						for _, t in pairs(list) do
+							if t:IsShown() and t:GetAlpha() > 0.05 and (t.IsVisible == nil or t:IsVisible()) then return true end
+						end
+					end
+					local own, other = false, {}
+					-- (3 steps out, then 0.3 s after coming into range: the out-of-range
+					-- looks show at the first, the ripples and flash at the second.)
+					for _, moment in ipairs({ 1.0, made.stage.walkIn + 0.3 }) do
+						made.stage:Seek(moment)
+						for name, sets in pairs(OWN) do
+							for _, set in ipairs(sets) do
+								if Lit(set) then
+									if name == each[1] then own = true else other[name] = true end
+								end
+							end
+						end
+					end
+					local others = {}
+					for name in pairs(other) do others[#others + 1] = name end
+					if OWN[each[1]] then
+						r:Verdict(own, each[2] .. ": its preview draws it during the walk in")
+						r:Verdict(#others == 0, each[2] .. ": its preview draws nothing else"
+							.. (#others > 0 and (": " .. table.concat(others, ", ")) or ""))
+					else
+						r:Log(each[2] .. ": a camera look, its preview says to use Test (lit others: "
+							.. (#others > 0 and table.concat(others, ", ") or "none") .. ")")
+					end
+					local hits = r:Overlaps(made.stage, _G.SettingsPanel or UIParent)
+					r:Verdict(#hits == 0, each[2] .. ": its preview clear" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+				end
+				r:Shot("Range Look Style: " .. each[2], { behind = _G.SettingsPanel })
+				end
+			end
+			-- (Still in place a while after: run qa675's flash page was shown,
+			-- then lost its place and went empty. Each checked look picked again
+			-- after every other one's page has been opened.)
+			for _, pair in ipairs(checked) do
+				local each, made = pair[1], pair[2]
+				ns.OpenRangeLookStyle(each[1])
+				r:Sleep(0.2)
+				local left = made.stage:GetLeft()
+				r:Verdict(made.stage:IsVisible() and left ~= nil and made.editor.holder:IsVisible(),
+					each[2] .. ": still shown and in place, picked again later (left " .. tostring(left) .. ")")
+			end
+			ns.OpenRangeLookStyle("chevron")
+			r:Sleep(0.8)
+			r:Verdict(ns.rangeLookPicked == "chevron" and ns.rangeHintStylePreview and ns.rangeHintStylePreview:IsVisible(),
+				"Chevron and name: the chevron's own page as before")
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+			r:Sleep(0.5)
+			-- A setting changed shows on the real screen: the trail in its own color.
+			r:Set("rangeLookYou", "trail:dots")
+			r:Set("rangeLookTrailOwn", true)
+			r:Set("rangeLookTrailR", 0.2)
+			r:Set("rangeLookTrailG", 0.6)
+			r:Set("rangeLookTrailB", 1)
+			RL.Test(true)
+			r:Sleep(1.2)
+			local pip = RL.frames.pips[1]
+			local pr, pg, pb = pip:GetVertexColor()
+			r:Verdict(pip:IsVisible() and pip:GetAlpha() > 0.3, ("the trail's first mark showing (alpha %.2f)"):format(pip:GetAlpha()))
+			r:Verdict(math.abs((pr or 0) - 0.2) < 0.02 and math.abs((pb or 0) - 1) < 0.02,
+				("the trail in its own color on the screen (%.2f, %.2f, %.2f)"):format(pr or -1, pg or -1, pb or -1))
+			r:Shot("the trail in its own blue, on the screen")
+			RL.Test(false)
+			r:Sleep(0.5)
+			-- Letterbox's Feather on the real screen: a soft edge inside each bar.
+			r:Set("rangeLookEdge", "letterbox")
+			r:Set("rangeLookLetterboxFeather", 30)
+			RL.Test(true)
+			r:Sleep(1.2)
+			r:Verdict(RL.frames.featherTop:IsVisible() and RL.frames.featherBottom:IsVisible(),
+				"Letterbox with Feather 30: a soft edge inside each bar on the screen")
+			r:Shot("the letterbox bars with a 30 px feather")
+			RL.Test(false)
+			r:Set("rangeLookEdge", "none")
+			-- Camera breathes' Speed: the game's zoom speed held while it moves
+			-- (it needs a target: the camera only breathes at one).
+			if UnitExists("target") then
+				r:Set("rangeLookCamera", "breathe")
+				r:Set("rangeLookBreatheSpeed", 4)
+				local yours = GetCVar("cameraZoomSpeed")
+				RL.Test(true)
+				r:Sleep(0.6)
+				r:Log(("zoom speed while it breathes: %s (yours %s)"):format(tostring(GetCVar("cameraZoomSpeed")), tostring(yours)))
+				r:Verdict(tonumber(GetCVar("cameraZoomSpeed")) == 4, "Camera breathes at Speed 4: the zoom speed 4 while it moves")
+				r:Sleep(7)
+				r:Verdict(GetCVar("cameraZoomSpeed") == yours, "after: your zoom speed back (" .. tostring(GetCVar("cameraZoomSpeed")) .. ")")
+				r:Set("rangeLookCamera", "none")
+			else
+				r:Log("Camera breathes' Speed: no target, so the camera doesn't breathe; checked offline only")
+			end
+			-- The page off: every look as it starts.
+			r:Set("rangeHintStyle", false)
+			r:Verdict(ns.RangeLookStyle("Trail", "Own") == false, "Range Look Style off: the trail's own color not used")
+			-- (On the screen too: the trail back in the mark's color.)
+			r:Set("rangeLookYou", "trail:dots")
+			RL.Test(true)
+			r:Sleep(1.2)
+			-- (Three values: an and/or would keep only the first, lua-multireturn-traps.)
+			local mr, mg, mb = 0.94, 0.54, 0.31
+			if ns.RangeHintMarkColor then mr, mg, mb = ns.RangeHintMarkColor() end
+			local qr, qg, qb = RL.frames.pips[1]:GetVertexColor()
+			r:Verdict(math.abs((qr or 0) - mr) < 0.02 and math.abs((qb or 0) - mb) < 0.02,
+				("page off: the trail in the mark's color on the screen (%.2f, %.2f, %.2f; mark %.2f, %.2f, %.2f)"):format(
+					qr or -1, qg or -1, qb or -1, mr, mg, mb))
+			RL.Test(false)
+		end },
+		{ key = "plateline", title = "a line from the target's nameplate to under you (probe)",
+			proven = "q5456 2026-12-02 (answered NO: only W5, both ends on the plate, joins; rule forever.plate.line-end-not-ours)",
+			run = function(r)
+			r:WaitFor("Target a mob 15-30 yards in front of you (don't attack). Enemy nameplates on.", {
+				check = function()
+					return UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target") ~= nil and "ok"
+				end,
+			})
+			local plate = C_NamePlate.GetNamePlateForUnit("target")
+			local uf = plate and plate.UnitFrame
+			r:Fields("target plate", {
+				shown = function() return plate:IsShown() end,
+				visible = function() return plate:IsVisible() end,
+				forbidden = function() return plate.IsForbidden and plate:IsForbidden() end,
+				unitFrame = function() return uf ~= nil end,
+				anchoringRestricted = function() return plate.IsAnchoringRestricted and plate:IsAnchoringRestricted() end,
+				inCombat = function() return InCombatLockdown() end,
+			})
+			local holder = _G.CinematicPlateLineHolder or CreateFrame("Frame", "CinematicPlateLineHolder", UIParent)
+			holder:SetAllPoints(UIParent)
+			holder:SetFrameStrata("BACKGROUND")
+			holder:Show()
+			local feet = _G.CinematicPlateLineFeet or CreateFrame("Frame", "CinematicPlateLineFeet", UIParent)
+			feet:SetSize(1, 1)
+			feet:ClearAllPoints()
+			feet:SetPoint("CENTER", UIParent, "CENTER", 0, -UIParent:GetHeight() * 0.12)
+			feet:Show()
+			if not holder.CreateLine then return r:Fail("no CreateLine on this client") end
+
+			-- Run 1 (qb780): a start on the plate works, but then an end on our
+			-- own frame errors "Not allowed to depend on" (rule
+			-- forever.plate.line-end-not-ours). Run 2: every other end we could
+			-- use, each its own line and color, A/B in one go.
+			local DOT = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\RangeMark_dot_normal"
+			local low = -UIParent:GetHeight() * 0.12
+			local me = C_NamePlate.GetNamePlateForUnit("player")
+			r:Fields("your own plate (personal bars)", {
+				exists = function() return me ~= nil end,
+				forbidden = function() return me and me.IsForbidden and me:IsForbidden() end,
+				shown = function() return me and me:IsShown() end,
+				nameplateShowSelf = function() return GetCVar("nameplateShowSelf") end,
+				prdOn = function() return ns.db.prdOn end,
+			})
+			local ways = {
+				{ id = "W1", what = "end on UIParent", color = { 0.94, 0.54, 0.31 }, dotted = true,
+					end_ = function(l) l:SetEndPoint("CENTER", UIParent, 0, low) end },
+				{ id = "W2", what = "end on WorldFrame", color = { 0.35, 0.6, 1 },
+					end_ = function(l) l:SetEndPoint("CENTER", WorldFrame, 30, low) end },
+				{ id = "W3", what = "end on your own plate (personal bars)", color = { 0.4, 1, 0.4 }, dotted = true,
+					end_ = function(l)
+						if not me then error("no plate for player") end
+						l:SetEndPoint("TOP", me, 0, 0)
+					end },
+				{ id = "W4", what = "end on our frame FIRST, then start on the plate", color = { 1, 0.3, 0.8 }, endFirst = true,
+					end_ = function(l) l:SetEndPoint("CENTER", feet, -30, 0) end },
+				{ id = "W5", what = "both ends on the target plate (a short line under it: lines draw at all?)",
+					color = { 1, 1, 1 },
+					end_ = function(l) l:SetEndPoint("BOTTOMRIGHT", plate, 0, -20) end },
+			}
+			local lines, worked = {}, {}
+			for _, w in ipairs(ways) do
+				local l = holder:CreateLine(nil, "ARTWORK")
+				l:SetThickness(w.dotted and 10 or 3)
+				if w.dotted then
+					r:Probe(w.id .. " SetTexture(dot, REPEAT)", function() return l:SetTexture(DOT, "REPEAT", "REPEAT") end)
+					l:SetTexCoord(0, 12, 0, 1)
+					l:SetVertexColor(w.color[1], w.color[2], w.color[3], 0.95)
+				else
+					l:SetColorTexture(w.color[1], w.color[2], w.color[3], 0.9)
+				end
+				local okS, okE
+				if w.endFirst then
+					okE = r:Probe(w.id .. " end: " .. w.what, w.end_, l)
+					okS = r:Probe(w.id .. " start on plate.UnitFrame", function() l:SetStartPoint("BOTTOM", uf or plate, 0, 0) end)
+				else
+					okS = r:Probe(w.id .. " start on plate.UnitFrame", function() l:SetStartPoint("BOTTOM", uf or plate, 0, 0) end)
+					okE = r:Probe(w.id .. " end: " .. w.what, w.end_, l)
+				end
+				lines[w.id] = l
+				if okS and okE then worked[#worked + 1] = w.id end
+				r:Log(("%s (%s): start %s, end %s"):format(w.id, w.what, tostring(okS), tostring(okE)))
+			end
+			r:Sleep(0.5)
+			for _, w in ipairs(ways) do
+				local l = lines[w.id]
+				r:Fields(w.id .. " reads", {
+					visible = function() return l:IsVisible() end,
+					width = function() return l:GetWidth() end,
+					left = function() return l:GetLeft() end,
+					restricted = function() return l.IsAnchoringRestricted and l:IsAnchoringRestricted() end,
+				})
+			end
+			r:Log("ways with both ends set: " .. (#worked > 0 and table.concat(worked, ", ") or "none"))
+			r:Verdict(#worked > 0, "some way joins the plate to a point under you: " .. table.concat(worked, ", "))
+			r:Prompt("Hands off: the lines are up (orange dotted W1, blue W2, green dotted W3, pink W4, white W5)",
+				nil, 6, nil, true)
+			r:Shot("the lines: orange dotted W1, blue W2, green dotted W3, pink W4, white W5")
+			r:Sleep(4)
+			r:Shot("4 s later: do they still meet the plate?")
+			r:Log("by eye: which lines show, and do they run from the plate to under you")
+			holder:Hide()
+			feet:Hide()
+		end },
 	},
 	finish = function()
 		if ns.RangeHint then
 			ns.RangeHint.Fake(nil)
+			if ns.RangeHint.FakeSteps then ns.RangeHint.FakeSteps(nil) end
+			if ns.RangeLooks then ns.RangeLooks.SlowOneShots(1) end
+			if ns.RangeLooksRefresh then C_Timer.After(0.1, ns.RangeLooksRefresh) end
 			if ns.RangeHint.Mover() and ns.RangeHint.Mover():IsShown() then ns.RangeHint.EditExit() end
+		end
+		-- (the plateline probe's frames, if a stop cut it short)
+		for _, name in ipairs({ "CinematicPlateLineHolder", "CinematicPlateLineFeet" }) do
+			if _G[name] then _G[name]:Hide() end
 		end
 	end,
 })

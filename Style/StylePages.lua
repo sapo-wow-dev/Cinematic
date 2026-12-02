@@ -794,12 +794,6 @@ local SHOW_IN_TABS = {
 		{ "Show", "HUD:swingtimer", "CineMode hides your swing timer: pick when it shows." },
 		{ "Settings", "Swing timer", "Which of the game's swing timer bars show." },
 	},
-	-- (Range Hint: its own icon after Swing Timer's, 2026-11-25. UI/RangeHint.lua.)
-	range = {
-		{ "Show", "HUD:rangehint", "CineMode hides the range hint: pick when it shows." },
-		{ "Settings", "Range hint", "Which spell's range it checks." },
-		{ "Style", "Range Hint Style", "How the mark looks, comes and goes." }, -- (RangeHintStyle.lua)
-	},
 	-- (The Nameplates hub's two icons, 2026-11-16: Nameplates (the Nameplates
 	-- page's grids but Names, then its icons and looks) and Names (that page's
 	-- Names grid, then Name Style).)
@@ -857,6 +851,16 @@ function ns.ShowInTabs(key)
 		end
 	end
 	return list
+end
+-- Range Vision's two tabs (a Vision's, 2026-12-02; Range Hint's three Interface
+-- tabs till then): Vision (its page: switch, Show in, spell, looks) and Look
+-- (Range Hint Style, its mark's look).
+function ns.RangeVisionTabs()
+	local L = ns.L
+	return {
+		{ L["Vision"], "Range Vision", L["Turning it on, when it shows, its spell and its looks."] },
+		{ L["Look"], "Range Hint Style", L["How the mark looks, comes and goes."] },
+	}
 end
 -- A page's place in its icon's tabs (what ns.PageTabs takes as picked).
 function ns.ShowInIndex(key, page)

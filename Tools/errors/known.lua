@@ -993,6 +993,25 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
 
   -- Chat --------------------------------------------------------------------
   {
+    id = "slash-leftout-unnamed-call",
+    status = "fixed",
+    title = "A slash command of a left-out part errors \"attempt to call a nil value\" (no field named) instead of saying it isn't loaded",
+    match = { all = { "Slash.lua:", "attempt to call a nil value" } },
+    why = {
+      call = "ns.ToggleDamageReport(...) (Slash.lua's /cine report) with Visions left out: the function isn't there",
+      caller = "HandleSlash's left-out guard, LeftOutField (Slash.lua)",
+      path = "Forever's message named no field (\"attempt to call a nil value\"), so the guard's field match found nothing and the error was raised as a real one",
+      rule = "Lua 5.1 doesn't always name what it tried to call: \"field 'X'\", \"field '?'\" or nothing at all",
+      pattern = "any check that reads the field name out of a Lua error message",
+    },
+    dont = "Don't rely on the error text naming the field: back it with what the code itself saw (the ns names the command read and found nothing).",
+    fix = "2026-12-02: LeftOutField takes an unnamed call of nothing as left out when the command read an ns name ns hasn't (nsMisses). Tools/offline/auditsettings.lua check 2: both ways.",
+    seen = { "2026-12-02" },
+    example = [[Interface/AddOns/CinematicDev/Slash.lua:448: attempt to call a nil value
+[CinematicDev/Slash.lua]:2253: in function 'ToggleDamageReport'
+[CinematicDev/Slash.lua]:448: in function <CinematicDev/Slash.lua:323>]],
+  },
+  {
     id = "speech-edges-ipairs-nil",
     status = "fixed",
     title = "The lines from behind you: arithmetic on a nil chat window edge (Speech.lua:351) while ChatFrame1 has no place yet",

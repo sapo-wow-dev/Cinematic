@@ -1,0 +1,376 @@
+-- Range Hint's looks (Visions/RangeLooks.lua, Tools/range-looks-plan.md), offline
+-- (Lua 5.1 via run.py):
+--   python -I Tools/offline/run.py Tools/offline/rangelooks.lua [forever|retail]
+-- Steps from your bars (each attack at least as long as your spell that
+-- doesn't reach), each look shown out of range and gone in range, the
+-- one-shots (ripples, edge flash) on coming into range, the nameplate looks
+-- only with a plate, each tab's switch, the chevron's tick, the camera put
+-- back. PASS or FAIL lines.
+-- luacheck: push ignore 111 112 113 121 122 143
+package.path = "Tools/offline/?.lua;" .. package.path
+local client = arg and arg[1] or "forever"
+local wow = dofile("Tools/offline/wow.lua")
+wow.Install(client)
+local ns = {}
+for line in io.lines("CinematicDev.toc") do
+	line = line:gsub("\r", "")
+	if line ~= "" and not line:find("^#") then
+		local chunk = loadfile((line:gsub("\\", "/")))
+		if chunk then
+			local ok, err = pcall(chunk, "CinematicDev", ns)
+			if not ok then wow.Warn(line .. ": " .. tostring(err)) end
+		end
+	end
+end
+wow.Fire("ADDON_LOADED", "CinematicDev")
+wow.Fire("PLAYER_LOGIN")
+
+local SPELLS = {
+	[116] = { name = "Frostbolt", range = 30 }, [133] = { name = "Fireball", range = 35 },
+	[2136] = { name = "Fire Blast", range = 20 },
+}
+local bars = { [1] = 116, [2] = 133, [3] = 2136 }
+local target = { exists = false }
+local answer = {}
+GetActionInfo = function(slot) if bars[slot] then return "spell", bars[slot] end end
+C_Spell = C_Spell or {}
+C_Spell.GetSpellInfo = function(id)
+	local spell = SPELLS[id]
+	if spell then return { name = spell.name, maxRange = spell.range, minRange = 0 } end
+end
+C_Spell.GetSpellName = function(id) return SPELLS[id] and SPELLS[id].name end
+C_Spell.IsSpellHarmful = function(id) return SPELLS[id] ~= nil end
+C_Spell.IsSpellHelpful = function() return false end
+C_Spell.IsSpellInRange = function(id, unit)
+	if unit == "target" and target.exists then return answer[id] end
+end
+UnitExists = function(unit) return unit == "target" and target.exists or unit == "player" end
+UnitIsDeadOrGhost = function() return false end
+UnitClass = function() return "Mage", "MAGE" end
+UnitIsUnit = function(a, b) return a == b end
+-- The target's plate (a frame with a bar and a name), or none.
+local plate = CreateFrame("Frame")
+plate.UnitFrame = CreateFrame("Frame", nil, plate)
+plate.UnitFrame.healthBar = CreateFrame("Frame", nil, plate.UnitFrame)
+plate.UnitFrame.name = plate.UnitFrame:CreateFontString()
+plate.UnitFrame.name.GetText = function() return "Gnarlpine Warrior" end
+local hasPlate = true
+C_NamePlate = { GetNamePlateForUnit = function(unit) return unit == "target" and target.exists and hasPlate and plate or nil end }
+local zoom = 0
+CameraZoomOut = function(v) zoom = zoom + v end
+CameraZoomIn = function(v) zoom = zoom - v end
+GetCameraZoom = function() return 10 + zoom end
+local cvars = { test_cameraTargetFocusEnemyEnable = "0", test_cameraTargetFocusEnemyStrengthYaw = "0.7",
+	test_cameraTargetFocusEnemyStrengthPitch = "0.3" }
+GetCVar = function(name) return cvars[name] end
+SetCVar = function(name, value) cvars[name] = tostring(value) end
+-- luacheck: pop
+
+local failed = 0
+local function Check(ok, text)
+	print((ok and "PASS " or "FAIL ") .. client .. ": " .. text)
+	if not ok then failed = failed + 1 end
+end
+
+local RL, RH = ns.RangeLooks, ns.RangeHint
+Check(RL and RH and ns.RangeLooksRefresh, "the file loaded")
+if not RL then os.exit(1) end
+-- (The stand-in frames keep no alpha: these do, for the checks.)
+local function Track(object)
+	object.SetAlpha = function(self, a) self._a = a end
+	object.GetAlpha = function(self) return self._a or 1 end
+end
+local F = RL.frames
+for _, list in ipairs({ F.pips, F.corners, F.hang }) do for _, t in ipairs(list) do Track(t) end end
+for _, set in ipairs({ F.warm, F.flashEdges }) do for _, t in pairs(set) do Track(t) end end
+for _, t in ipairs({ F.ringYou, F.underline, F.veil, F.ringMob, F.nameCopy, F.haze, F.barTop, F.barBottom,
+	F.topGlow, RH.mark }) do Track(t) end
+local function A(t) return t._a or 0 end
+local function Count(list) local n = 0 for _, t in ipairs(list) do if A(t) > 0.5 then n = n + 1 end end return n end
+
+-- Defaults: one look at a time per tab (the user, 2026-12-02): today's chevron
+-- under you, nothing else; the in-range ticks off.
+local Set = ns.RangeLookSet
+Check(ns.DEFAULTS.rangeLookYou == "chevron" and ns.DEFAULTS.rangeLookPlate == "none"
+	and ns.DEFAULTS.rangeLookEdge == "none" and ns.DEFAULTS.rangeLookCamera == "none", "starts: the chevron, nothing else")
+Check(ns.DEFAULTS.rangeLookRippleYou == false and ns.DEFAULTS.rangeLookRippleMob == false
+	and ns.DEFAULTS.rangeLookEdgeFlash == false, "starts: no ripple, no flash")
+Check(ns.DEFAULTS.rangeLookTrailShape == nil and ns.DEFAULTS.rangeLookTrail == nil, "no Trail tick or Shape left")
+
+local function Run(seconds)
+	local t = 0
+	while t < seconds do
+		local fn = RH.frame:GetScript("OnUpdate")
+		if fn then fn(RH.frame, 0.05) end
+		local looks = RL.driver:GetScript("OnUpdate")
+		if looks then looks(RL.driver, 0.05) end
+		t = t + 0.05
+	end
+end
+local function Target(exists)
+	target.exists = exists
+	wow.Fire("PLAYER_TARGET_CHANGED")
+end
+
+ns.db.handleRangeHint, ns.db.handleFrames = true, true
+ns.db.rangeHintSpellMAGE = 116 -- (Frostbolt 30: Fireball 35 counts too, Fire Blast 20 doesn't)
+RH.frame:Show()
+ns.db.rangeLookYou, ns.db.rangeLookPlate, ns.db.rangeLookEdge = "trail:dots", "brackets", "warm"
+ns.db.rangeLookRippleYou, ns.db.rangeLookRippleMob, ns.db.rangeLookEdgeFlash = true, true, true
+ns.RangeLooksRefresh()
+
+-- One per tab: picking one turns the tab's other off.
+Check(RL.On("rangeLookTrail") and not RL.On("rangeLookMark"), "Under you: the trail picked, so no chevron")
+Check(RL.On("rangeLookBrackets") and not RL.On("rangeLookHang") and not RL.On("rangeLookDim"),
+	"Nameplate: brackets picked, the others off")
+Check(RL.On("rangeLookEdgeWarm") and not RL.On("rangeLookEdgeHaze"), "Screen edge: warm picked, the others off")
+Set("rangeLookHang", true)
+Check(ns.db.rangeLookPlate == "dots" and not RL.On("rangeLookBrackets"), "picking hanging dots drops the brackets")
+Set("rangeLookBrackets", true)
+
+-- (Run qad1f: the looks stopped before Range Hint's first check of a new
+-- target. A target, then one frame of the looks first: still watching.)
+answer[133], answer[116], answer[2136] = false, false, false
+target.exists = true
+wow.Fire("PLAYER_TARGET_CHANGED")
+local first = RL.driver:GetScript("OnUpdate")
+if first then first(RL.driver, 0.05) end
+Check(RL.State().watching, "a new target: the looks keep watching before Range Hint's first check")
+target.exists = false
+wow.Fire("PLAYER_TARGET_CHANGED")
+Run(0.5)
+
+-- Two steps out: Fireball and Frostbolt both short.
+answer[133], answer[116], answer[2136] = false, false, false
+Target(true)
+Run(1.5)
+local s = RH.State()
+Check(s.steps == 2 and s.stepsMax == 2, ("two steps out (%s of %s)"):format(tostring(s.steps), tostring(s.stepsMax)))
+Check(Count(F.pips) == 2, "trail: two marks (" .. Count(F.pips) .. ")")
+Check(A(RH.mark) == 0, "the chevron hidden: the trail is Under you's one look")
+Check(A(F.corners[1]) > 0.5 and Count(F.hang) == 0 and A(F.underline) == 0 and A(F.veil) == 0,
+	"the plate: brackets only")
+Check(F.warm.TOP:IsShown() and A(F.haze) == 0 and not F.topGlow:IsShown() and A(F.barTop) == 0,
+	"the edges: the warm edge only (gradients shown, not faded: rule forever.texture.gradient-keeps-alpha)")
+Check(RL.State().hung, "hung on the target's plate")
+-- Each other choice on its own, two steps out.
+for _, each in ipairs({
+	{ "rangeLookHang", function() return Count(F.hang) == 2 and A(F.corners[1]) == 0 end, "hanging dots: two, no brackets" },
+	{ "rangeLookUnderline", function() return A(F.underline) > 0.5 and Count(F.hang) == 0 end, "dotted underline alone" },
+	{ "rangeLookDim", function() return A(F.veil) > 0.3 and A(F.underline) == 0 end, "dim veil alone" },
+	{ "rangeLookNameWarm", function() return A(F.nameCopy) > 0.5 and A(F.veil) == 0 end, "the name's copy alone" },
+	{ "rangeLookEdgeHaze", function() return A(F.haze) > 0.3 and not F.warm.TOP:IsShown() end, "focus pull alone" },
+	{ "rangeLookLetterbox", function() return A(F.barTop) > 0.5 and A(F.haze) == 0 end, "letterbox alone" },
+	{ "rangeLookEdgeTop", function() return F.topGlow:IsShown() and A(F.barTop) == 0 end, "top edge alone" },
+}) do
+	Set(each[1], true)
+	Run(0.6)
+	Check(each[2](), each[3])
+end
+Set("rangeLookBrackets", true)
+Set("rangeLookEdgeWarm", true)
+for shape, check in pairs({ chevrons = 2, arc = 2 }) do
+	Set("rangeLookTrail", true, shape)
+	Run(0.3)
+	Check(ns.db.rangeLookYou == "trail:" .. shape and Count(F.pips) == check, "trail as " .. shape .. ": two marks")
+end
+Set("rangeLookTrail", true, "dots")
+
+-- One step: Fireball reaches, Frostbolt doesn't.
+answer[133] = true
+Run(1)
+s = RH.State()
+Check(s.steps == 1, "one step out (" .. tostring(s.steps) .. ")")
+Check(Count(F.pips) == 1, "trail: one mark")
+
+-- In range: everything goes, the one-shots fire.
+answer[116] = true
+Run(0.15)
+local st = RL.State()
+Check(st.rippleYou > 0 and st.rippleMob > 0 and st.flash > 0, "coming into range: ripples and the edge flash fire")
+Run(1.5)
+Check(Count(F.pips) == 0 and A(F.corners[1]) == 0, "in range: trail and brackets gone")
+Check(not F.warm.TOP:IsShown(), "in range: the warm edge hidden")
+Check(A(F.ringYou) == 0 and not F.flashEdges.TOP:IsShown(), "the one-shots are over")
+
+-- The chevron picked again: back, the trail gone.
+answer[116], answer[133] = false, false
+Set("rangeLookMark", true)
+Run(1.5)
+Check(RH.State().out and A(RH.mark) > 0.5 and Count(F.pips) == 0, "chevron picked: the mark back, no trail")
+Set("rangeLookMark", false)
+Run(1)
+Check(ns.db.rangeLookYou == "none" and A(RH.mark) == 0, "None under you: no mark")
+Set("rangeLookTrail", true, "dots")
+
+-- A tab off: everything on it off.
+ns.db["tabOn:Range Hint/looks:2"] = false
+Run(0.5)
+Check(not F.plate:IsShown(), "Nameplate tab off: nothing on the plate")
+ns.db["tabOn:Range Hint/looks:2"] = nil
+Run(0.5)
+Check(F.plate:IsShown(), "Nameplate tab on again: back")
+
+-- No plate: the nameplate looks skip, the rest go on.
+hasPlate = false
+ns.RangeLooksRefresh()
+Run(0.5)
+Check(not F.plate:IsShown() and Count(F.pips) == 2, "no plate: nameplate looks skip, the trail stays")
+hasPlate = true
+
+-- The camera, one at a time: breathes out a step out of range, back in
+-- range; then leans and puts your settings back.
+ns.db.rangeLookYou, ns.db.rangeLookPlate, ns.db.rangeLookEdge = "none", "none", "none"
+ns.db.rangeLookRippleYou, ns.db.rangeLookRippleMob, ns.db.rangeLookEdgeFlash = false, false, false
+Set("rangeLookBreathe", true)
+Check(not RL.On("rangeLookLean"), "Camera: breathes picked, so no lean")
+ns.RangeLooksRefresh()
+Run(1.5)
+Check(zoom > 0, "breathes: eased back (" .. zoom .. ")")
+answer[116] = true
+Run(1.5)
+Check(zoom == 0, "in range: the camera back in (" .. zoom .. ")")
+answer[116] = false
+Set("rangeLookLean", true)
+Run(1.5)
+Check(zoom == 0 and cvars.test_cameraTargetFocusEnemyEnable == "1"
+	and tonumber(cvars.test_cameraTargetFocusEnemyStrengthYaw) > 0.4,
+	"leans: the game's enemy focus up, no breathing (" .. tostring(cvars.test_cameraTargetFocusEnemyStrengthYaw) .. ")")
+answer[116] = true
+Run(1.5)
+Check(tonumber(cvars.test_cameraTargetFocusEnemyStrengthYaw) == 0, "in range: the lean eased off")
+Set("rangeLookLean", false)
+Run(0.5)
+Check(cvars.test_cameraTargetFocusEnemyEnable == "0" and cvars.test_cameraTargetFocusEnemyStrengthYaw == "0.7"
+	and cvars.test_cameraTargetFocusEnemyStrengthPitch == "0.3", "lean off: your settings back")
+
+-- Each look's own style (Range Look Style, Tools/range-looks-style-plan.md):
+-- a setting changed changes its look; its defaults are today's.
+Check(ns.DEFAULTS.rangeLookTrailMost == 4 and ns.DEFAULTS.rangeLookTrailSpacing == 18
+	and ns.DEFAULTS.rangeLookBracketsCorner == 12 and ns.DEFAULTS.rangeLookDimDark == 0.55
+	and ns.DEFAULTS.rangeLookTrailOwn == false and ns.DEFAULTS.rangeLookLetterboxOwn == true,
+	"each look's style starts as today's look")
+answer[116], answer[133] = false, false
+ns.db.rangeLookYou, ns.db.rangeLookPlate, ns.db.rangeLookEdge, ns.db.rangeLookCamera = "trail:dots", "brackets", "none", "none"
+ns.RangeLooksRefresh()
+-- (Style's pages work with Enable Style and the page on, as every Style page.)
+ns.db.styleGeneral, ns.db.rangeHintStyle = true, true
+Run(1.5)
+Check(Count(F.pips) == 2, "two steps out, Most marks 4: two marks")
+ns.db.rangeLookTrailMost = 1
+Run(0.3)
+Check(Count(F.pips) == 1, "Most marks 1: one mark")
+ns.db.rangeLookTrailMost = nil
+local vr, vg, vb
+F.pips[1].SetVertexColor = function(_, r2, g2, b2) vr, vg, vb = r2, g2, b2 end
+ns.db.rangeLookTrailOwn, ns.db.rangeLookTrailR, ns.db.rangeLookTrailG, ns.db.rangeLookTrailB = true, 0.1, 0.2, 0.3
+Run(0.3)
+Check(vr == 0.1 and vg == 0.2 and vb == 0.3, "its own color: " .. tostring(vr) .. "," .. tostring(vg) .. "," .. tostring(vb))
+ns.db.rangeLookTrailOwn = nil
+local cornerW
+F.corners[1].SetSize = function(_, w) cornerW = w end
+ns.db.rangeLookBracketsCorner = 20
+Run(0.3)
+Check(cornerW == 20, "brackets' Corner 20: arms 20 long (" .. tostring(cornerW) .. ")")
+ns.db.rangeLookBracketsCorner = nil
+-- Range Hint Style's switch off: every look's style back to its start.
+ns.db.rangeHintStyle = false
+ns.db.rangeLookTrailMost = 1
+Run(0.3)
+Check(ns.RangeLookStyle("Trail", "Most") == 4, "Range Hint Style off: its settings read as they start ("
+	.. tostring(ns.RangeLookStyle("Trail", "Most")) .. ")")
+ns.db.rangeHintStyle, ns.db.rangeLookTrailMost = true, nil
+
+-- Letterbox's Feather: a soft edge inside each bar; 0 (as it starts) none.
+Check(ns.DEFAULTS.rangeLookLetterboxFeather == 0 and ns.DEFAULTS.rangeLookBreatheSpeed == 0,
+	"Feather and Speed start at none and the game's")
+ns.db.rangeLookEdge = "letterbox"
+ns.RangeLooksRefresh()
+Run(0.6)
+Check(A(F.barTop) > 0.5 and not F.featherTop:IsShown(), "letterbox, Feather 0: hard bars, no feather")
+ns.db.rangeLookLetterboxFeather = 20
+Run(0.3)
+Check(F.featherTop:IsShown() and F.featherBottom:IsShown(), "Feather 20: a soft edge inside each bar")
+ns.db.rangeLookLetterboxFeather, ns.db.rangeLookEdge = nil, "none"
+-- Camera breathes' Speed: the game's zoom speed held at it while it moves.
+ns.db.rangeLookCamera, ns.db.rangeLookBreatheSpeed = "breathe", 5
+cvars.cameraZoomSpeed = "20"
+answer[116], answer[133] = false, false
+ns.RangeLooksRefresh()
+Run(0.5)
+Check(zoom > 0 and tonumber(cvars.cameraZoomSpeed) == 5, "breathes at Speed 5: the zoom speed 5 while it moves ("
+	.. tostring(cvars.cameraZoomSpeed) .. ")")
+answer[116] = true
+Run(0.5)
+Check(zoom == 0, "back in range: back to your zoom")
+ns.db.rangeLookCamera, ns.db.rangeLookBreatheSpeed = "none", nil
+answer[116] = false
+Run(0.3)
+
+-- The preview: the walk in on a stage, drawn by the same code, only its look.
+local stage = ns.RangeLookPreview and ns.RangeLookPreview(UIParent, 480, "rangeLookTrail")
+Check(stage ~= nil and stage.rig ~= nil, "a look's preview stage")
+if stage then
+	for _, t in ipairs(stage.rig.pips) do Track(t) end
+	for _, t in ipairs(stage.rig.corners) do Track(t) end
+	local fn = stage:GetScript("OnUpdate")
+	for _ = 1, 20 do fn(stage, 0.05) end
+	local on = 0
+	for _, t in ipairs(stage.rig.pips) do if A(t) > 0.5 then on = on + 1 end end
+	Check(on == 3 and A(stage.rig.corners[1]) == 0, "preview of the trail: three marks at three steps, nothing else ("
+		.. on .. ")")
+end
+-- Seek: a moment of the walk in drawn at once (the kit test's two moments).
+local ripple = ns.RangeLookPreview and ns.RangeLookPreview(UIParent, 480, "rangeLookRippleYou")
+if ripple and ripple.Seek then
+	for _, t in ipairs(ripple.rig.ringYou) do Track(t) end
+	ripple:Seek(1.0)
+	Check(A(ripple.rig.ringYou[1]) == 0, "Seek 1.0 (three steps out): no ripple yet")
+	ripple:Seek(ripple.walkIn + 0.3)
+	Check(A(ripple.rig.ringYou[1]) > 0.3, "Seek just in range: the ripple playing (" .. A(ripple.rig.ringYou[1]) .. ")")
+else
+	Check(false, "the preview has Seek")
+end
+
+-- No target: it stops.
+Target(false)
+Run(1)
+Check(not RL.State().watching, "no target: nothing runs")
+-- The Settings tab's Test: a walk in with no target (3, 2, 1 steps, then in
+-- range: the ripple), Stop while it plays, done by itself.
+local clock = 0
+GetTime = function() return clock end -- luacheck: ignore 121
+local function Tick(seconds)
+	local t = 0
+	while t < seconds do
+		clock = clock + 0.05
+		local fn = RL.driver:GetScript("OnUpdate")
+		if fn then fn(RL.driver, 0.05) end
+		t = t + 0.05
+	end
+end
+ns.db.rangeLookYou, ns.db.rangeLookPlate, ns.db.rangeLookEdge, ns.db.rangeLookCamera = "trail:dots", "none", "none", "none"
+ns.db.rangeLookRippleYou = true
+ns.RangeLooksRefresh()
+RL.Test()
+Check(RL.Testing(), "Test: playing (its button reads Stop)")
+Tick(1.2)
+Check(Count(F.pips) == 3, "Test, no target: three steps out, three marks (" .. Count(F.pips) .. ")")
+Tick(2.8)
+Check(Count(F.pips) == 1, "Test: one step out, one mark (" .. Count(F.pips) .. ")")
+Tick(0.6)
+Check(RL.State().rippleYou > 0, "Test: in range, the ripple")
+Tick(3)
+Check(not RL.Testing() and Count(F.pips) == 0, "Test: over by itself, nothing left")
+RL.Test()
+Tick(0.5)
+RL.Test()
+Check(not RL.Testing(), "Test clicked again: stopped")
+
+-- Range Hint off: the looks off too.
+ns.db.rangeLookYou = "trail:dots"
+ns.db.handleRangeHint = false
+Check(not RL.On("rangeLookTrail"), "Range Hint off: every look off")
+
+print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))
+if failed > 0 then os.exit(1) end

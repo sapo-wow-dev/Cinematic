@@ -585,7 +585,7 @@ ns.PROFILE_MODULES = {
 				"prdStyle", "tooltipStyle", "handlePlateStyle", "plateNameStyle", "plateCastStyle", "bubblesStyle",
 				"irStyle", "minimapStyle", "combatTextStyle", "handleHealVision", "damageVision", "lowHealth", "questVision",
 				"questTalk", "rollWindow", "teleportVision", "deathScreen", "duelPlates", "emoteVision", "cards",
-				"windGuide", "handleQuality", "handleFishing", "handleHunter",
+				"windGuide", "handleRangeHint", "handleQuality", "handleFishing", "handleHunter", "handleDruid",
 				-- (Its Cooldown Manager page off too: the game's as it is, the user 2026-11-22.)
 				"handleCooldowns" }) do
 				if ns.DEFAULTS[key] ~= nil and ns.DEFAULTS[key] ~= false then set(key, false) end

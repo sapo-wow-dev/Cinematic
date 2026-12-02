@@ -3257,8 +3257,8 @@ do
 				["HUD:hud"] = false, ["HUD:units"] = "Combat", ["HUD:prd"] = "Combat", ["HUD:party"] = "Combat", ["HUD:bars"] = "Combat",
 				-- (Timers, the rows once called Trackers: in Info since 2026-11-18, user.)
 				["HUD:buffs"] = "Combat", ["HUD:combat"] = "Info", ["HUD:cdm"] = "Combat",
-				-- (Range Hint: in Info since 2026-11-25, the user.)
-				["HUD:swingtimer"] = "Combat", ["HUD:rangehint"] = "Info", Gamepad = "Combat",
+				-- (Range Hint: in Info 2026-11-25 till it became Range Vision, a Vision, 2026-12-02.)
+				["HUD:swingtimer"] = "Combat", Gamepad = "Combat",
 				Nameplates = "Nameplates", ["Nameplate Names"] = "Nameplates" },
 			colors = {
 			["Combat"] = { 0.35, 0.6, 0.9 }, Nameplates = { 0.85, 0.55, 0.25 }, Info = { 0.45, 0.75, 0.45 },
@@ -3267,7 +3267,7 @@ do
 			Tooltips = { 0.35, 0.6, 0.9 }, ["Map & Quests"] = { 0.35, 0.6, 0.9 },
 			["Buffs & Debuffs"] = { 0.35, 0.6, 0.9 }, Timers = { 0.35, 0.6, 0.9 }, ["Menus & Info"] = { 0.35, 0.6, 0.9 },
 			["Combat Text"] = { 0.35, 0.6, 0.9 }, ["Cooldown Manager"] = { 0.35, 0.6, 0.9 },
-			["Swing Timer"] = { 0.35, 0.6, 0.9 }, ["Range Hint"] = { 0.35, 0.6, 0.9 }, Gamepad = { 0.35, 0.6, 0.9 },
+			["Swing Timer"] = { 0.35, 0.6, 0.9 }, Gamepad = { 0.35, 0.6, 0.9 },
 		}, pages = {
 			-- (A standard: your faction's battle banner.)
 			{ "Standard Frames", function()
@@ -3313,9 +3313,6 @@ do
 				tabOf = "HUD:cdm" },
 			{ "Swing timer", "Interface\\Icons\\INV_Sword_04", label = "Swing Timer", section = "Swing Timer",
 				tabOf = "HUD:swingtimer" },
-			-- (Range Hint, after Swing Timer: the user, 2026-11-25. UI/RangeHint.lua.)
-			{ "Range hint", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Range Hint", section = "Range Hint",
-				tabOf = "HUD:rangehint", dev = true }, -- (dev copy only since 2026-11-25, the user)
 		} },
 		-- (Cameras: what everyone has; Dev: the dev copy's own, to the right)
 		-- (master: Enable Cameras; its pages with no switch of their own show Off with it)
@@ -3424,11 +3421,6 @@ do
 			-- (Its own page since 2026-11-23: the square minimap, then Interface Recolor's ring rows. MinimapStyle.lua.)
 			{ "Minimap Style", "Interface\\Icons\\INV_Misc_Map02", label = "Minimap", section = "Interface",
 				sub = "Info" },
-			-- (Range Hint's mark, 2026-11-25: Style/RangeHintStyle.lua; also the Range Hint icon's Style tab.
-			-- Here, in the Info list: placed among Combat's it split Combat in two bands drawn over
-			-- each other, icons outside their boxes. The user's screenshot, 2026-11-25.)
-			{ "Range Hint Style", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Range Hint",
-				section = "Interface", sub = "Info", dev = true }, -- (Info, as its Interface icon: the user, 2026-11-25)
 			-- (Visions: the look they share (VisionsStyle.lua), in no group, then each Vision's in its Visions hub group.)
 			-- (The Visions hub's General icon, not Style General's gear: 2026-11-19.)
 			{ "Visions Style", "Interface\\Icons\\INV_Misc_Book_11", label = "All Visions", section = "Visions" },
@@ -3436,6 +3428,10 @@ do
 				sub = "Combat" },
 			{ "Vitals Style", "Interface\\Icons\\Spell_Shadow_LifeDrain02", label = "Vitals", section = "Visions",
 				sub = "Combat" },
+			-- (Range Vision's look, Style/RangeHintStyle.lua: Range Vision's Look tab. Right after
+			-- Vitals, in Combat's run: placed apart it split the band, 2026-11-25.)
+			{ "Range Hint Style", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Range", section = "Visions",
+				sub = "Combat", dev = true },
 			{ "Quest Talk Style", "Interface\\Icons\\INV_Scroll_02", label = "Quest", section = "Visions", sub = "World" },
 			{ "Quest Item Style", "Interface\\Icons\\INV_Misc_Key_03", section = "Visions", sub = "World",
 				tabOf = "Quest Talk Style" },
@@ -3463,6 +3459,8 @@ do
 			-- (tabOf: no icon of its own, a folder tab on that page's (ns.PageTabs))
 			{ "Damage Vision", "Interface\\Icons\\Ability_Warrior_Rampage", section = "Combat" }, -- (DamageVision.lua)
 			{ "Vitals Vision", "Interface\\Icons\\Spell_Shadow_LifeDrain02", section = "Combat" },
+			-- (Range Vision: Range Hint, a Vision since 2026-12-02, the user. Dev copy only.)
+			{ "Range Vision", "Interface\\Icons\\INV_Misc_Spyglass_03", section = "Combat", dev = true },
 			{ "Quest Vision", "Interface\\Icons\\INV_Misc_Head_Dragon_01", section = "World" },
 			{ "Roll Vision", "Interface\\Icons\\INV_Misc_Dice_01", section = "World" },
 			{ "Duel Vision", "Interface\\Icons\\Ability_DualWield", section = "World" },
@@ -9432,10 +9430,6 @@ local function CreateCombatPanel()
 			tabs = "cdm", icon = "Interface\\Icons\\Spell_Nature_TimeStop" },
 		{ keys = { "swingtimer" }, label = "Swing Timer", section = "Swing Timer", before = "Swing timer",
 			tabs = "swing", icon = "Interface\\Icons\\INV_Sword_04" },
-		-- (dev: dev copy only since 2026-11-25, the user: a red X on its icon; the
-		-- player copy has no UI/RangeHint.lua, so no row, so no icon.)
-		{ keys = { "rangehint" }, label = "Range Hint", section = "Range Hint", before = "Range hint",
-			tabs = "range", icon = "Interface\\Icons\\INV_Misc_Spyglass_03", dev = true },
 		{ keys = { "interface" }, label = "Menus & Info", section = "Menus & Info", last = true,
 			icon = "Interface\\Icons\\INV_Misc_Bag_07" },
 		{ keys = { "other" }, label = "Other Frames in CineMode", section = "What Shows", before = "Standard Frames" },
@@ -9856,9 +9850,7 @@ local function CreateCombatPanel()
 		-- label or the page.)
 		-- (Each section's frames' Style page, a palette by its heading: ns.StyleIcon.)
 		local SECTION_STYLES = { units = "Unit Style", prd = "Personal Style", playercast = "Player Cast Style",
-			bars = "Action Style", raid = "Raid Style",
-			-- (Range Hint's Show tab: a palette to its look, the user 2026-11-25.)
-			rangehint = "Range Hint Style" }
+			bars = "Action Style", raid = "Raid Style" }
 		local function Section(page, heading, tab, link)
 			local sectionRows = {}
 			for _, item in ipairs(ns.COMBAT_SHOW) do
@@ -10065,7 +10057,7 @@ local function CreateCombatPanel()
 			-- (Your cast bar: a sub-tab of Unit Frames' Show in too, its look the Cast Style tab's, 2026-11-16.)
 			{ "playercast", L["Your cast bar"], L["Cast bar"] },
 			{ "bars", L["Action bars"] }, { "buffs", L["Buffs and debuffs"] }, { "combat", L["Timers"] },
-			{ "cdm", L["Cooldown Manager"] }, { "swingtimer", L["Swing timer"] }, { "rangehint", L["Range hint"] },
+			{ "cdm", L["Cooldown Manager"] }, { "swingtimer", L["Swing timer"] },
 			-- (The chat window's row: the Chat icon's Show in tab.)
 			{ "chat", L["Chat window"] },
 			{ "interface", L["Info and menus"] }, { "minimap", L["Minimap"] }, { "quests", L["Quest tracker"] },
@@ -10088,7 +10080,6 @@ local function CreateCombatPanel()
 			combat = L["CineMode hides timers and meters: pick which show, and when."],
 			cdm = L["CineMode hides the Cooldown Manager: pick which bars show, and when."],
 			swingtimer = L["CineMode hides your swing timer: pick when it shows."],
-			rangehint = L["CineMode hides the range hint: pick when it shows."],
 			chat = L["CineMode hides the chat window: pick when it shows."],
 			interface = L["CineMode hides info frames and menus: pick which show, and when."],
 			minimap = L["CineMode hides the minimap: pick which parts show, and when."],
@@ -10163,7 +10154,7 @@ local function CreateCombatPanel()
 		-- wrapping. Made the first time the HUD icon shows, the hub's icons all in.
 		local LIST_TABS = { ["HUD:units"] = "units", ["HUD:prd"] = "prd", ["HUD:party"] = "party", ["HUD:bars"] = "bars",
 			["HUD:chat"] = "chat", ["HUD:minimap"] = "minimap", ["HUD:quests"] = "quests", ["HUD:buffs"] = "buffs",
-			["HUD:combat"] = "timers", ["HUD:cdm"] = "cdm", ["HUD:swingtimer"] = "swing", ["HUD:rangehint"] = "range",
+			["HUD:combat"] = "timers", ["HUD:cdm"] = "cdm", ["HUD:swingtimer"] = "swing",
 			["Mouseover groups"] = "mouse", ["Nameplates"] = "plates",
 			["Nameplate Names"] = "names" }
 		-- (What each icon is for, under its name: its Show in tab's tip, else these.)
@@ -17579,24 +17570,40 @@ local function CreateSwingPanel()
 	RegisterSubpage(canvas, L["Swing timer"], L["Swing Timer"])
 end
 
--- Sub-page: Range Hint (UI/RangeHint.lua): a mark under your character while
+-- Sub-page: Range Hint (Visions/RangeHint.lua): a mark under your character while
 -- your target is out of reach of a spell, per class. Its spot: Edit Mode.
 local function CreateRangeHintPanel()
 	local canvas, content = CreateScrollPage()
 
-	local title = Label(content, "GameFontNormalLarge", L["Range Hint"])
-	local tabs = ns.PageTabs(content, ns.ShowInTabs("range"), ns.ShowInIndex("range", "Range hint"))
+	local title = Label(content, "GameFontNormalLarge", L["Range Vision"])
+	-- (A Vision's two tabs, as Damage Vision's: this page, then its look.)
+	local tabs = ns.PageTabs(content, ns.RangeVisionTabs(), 1)
 	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
 
 	local subtitle = PageIntro(content, title,
-		L["A small mark under your character while your target is out of your spell's range."])
+		L["Shows how far your target is while it's out of your spell's range. Pick the looks below, any mix."])
 
+	local function Woken()
+		if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+		if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+	end
 	local handleCheck = PageSwitch(content, "handleRangeHint", L["Enable Page"],
-		L["Turns the range hint on or off."], subtitle, function()
-			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
-		end)
+		L["Turns Range Vision on or off."], subtitle, Woken)
 
-	local hosts, _, TabsShown = ns.PageTabsBelow(content, handleCheck, {
+	-- Where: its own Show in row, a Vision's (Damage Vision's way), In combat
+	-- ticked to start with. Out of CineMode it shows wherever it's on.
+	local showHeader = Header(content, L["Show in"], handleCheck, -18)
+	showHeader:SetPoint("TOPLEFT", handleCheck, "BOTTOMLEFT", 2, -18)
+	local showRow = ns.ShowTable(content, showHeader, {
+		opts = { anyFight = true }, underHeader = true,
+		{ key = ns.RANGE_VISION_ROW, label = L["Range Vision"], alwaysKey = "rangeVisionAlways",
+			alwaysOn = function() return ns.GetDB().rangeVisionAlways end,
+			setAlways = function(value) ns.GetDB().rangeVisionAlways = value Woken() end,
+			alwaysTip = L["Shows wherever your target is out of range, so the other columns don't matter."],
+			apply = Woken },
+	}, L["Range Vision"])
+
+	local hosts, _, TabsShown = ns.PageTabsBelow(content, showRow or showHeader, {
 		{ L["Settings"], L["Which spell's range it checks."] },
 	}, "Range hint/page", nil, nil, nil, nil, true)
 	local settings = hosts[1]
@@ -17613,16 +17620,193 @@ local function CreateRangeHintPanel()
 		Tooltip(spell, L["The mark shows while your target is out of this spell's range. Auto uses the longest-range attack on your bars."])
 		GreyUnless(spell, function(db) return db.handleRangeHint end)
 	end
-	local where = Label(settings, "GameFontDisableSmall", L["Move it in Edit Mode."])
-	where:SetPoint("TOPLEFT", spell or spellLabel, "BOTTOMLEFT", 0, -10)
 	-- (A sound as it came up: built 2026-11-25, removed the same day, the user.)
+	-- (Move it in Edit Mode: on the Under you tab, the only looks it moves.
+	-- With the looks left out, here.)
+	if not ns.RANGE_LOOKS then
+		local where = Label(settings, "GameFontDisableSmall", L["Move it in Edit Mode."])
+		where:SetPoint("TOPLEFT", spell or spellLabel, "BOTTOMLEFT", 0, -10)
+	end
+
+	-- The looks (Visions/RangeLooks.lua, Tools/range-looks-plan.md): folder tabs by
+	-- where they show, each tab a switch, a tick per look, any mix at once
+	-- (the user, 2026-12-02: build them all, keep what lands).
+	if ns.RANGE_LOOKS then
+		local function Changed()
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+		end
+		-- (One look at a time in each place, the user 2026-12-02: each tab's
+		-- out-of-range look one list; the one that plays as you come into range
+		-- a tick of its own.)
+		local CHOICE_TEXT = {
+			none = L["None"], chevron = L["Chevron and name"], ["trail:dots"] = L["Trail of dots"],
+			["trail:chevrons"] = L["Trail of chevrons"], ["trail:arc"] = L["Arc of dots"],
+			brackets = L["Lock-on brackets"], dots = L["Hanging dots"], underline = L["Dotted underline"],
+			name = L["Name warms up"], dim = L["Dim the nameplate"],
+			warm = L["Warm edge"], haze = L["Focus pull"], letterbox = L["Letterbox squeeze"], top = L["Top edge"],
+			breathe = L["Camera breathes"], lean = L["Camera leans"],
+		}
+		local CHOICE_TIPS = {
+			L["What shows under you while your target is out of range. Gone in range."],
+			L["What shows on your target's nameplate while it's out of range."],
+			L["What shows round the screen's edges while your target is out of range."],
+			L["What the camera does while your target is out of range. Back in range."],
+		}
+		local TICK_TEXT = {
+			rangeLookRippleYou = { L["Ripple"], L["One ring at your feet as you come into range."] },
+			rangeLookRippleMob = { L["Ripple"], L["One ring round the nameplate as you come into range."] },
+			rangeLookEdgeFlash = { L["One edge flash"], L["The screen's edges flash once as you come into range."] },
+		}
+		local lookTabs = {
+			{ L["Under you"], L["Looks under your character."] },
+			{ L["Nameplate"], L["Looks on your target's nameplate."] },
+			{ L["Screen edge"], L["Looks round the edges of the screen."] },
+			{ L["Camera"], L["The camera shows how far you are."] },
+		}
+		local lookHosts = {}
+		local ShowLook
+		local panel, buttons, show, base = ns.FolderTabs(settings, lookTabs, function(i)
+			for j, host in ipairs(lookHosts) do host:SetShown(i == j) end
+			ShowLook(i)
+			FitContentHeight(content)
+		end)
+		ShowLook = show
+		base:SetPoint("TOPLEFT", spell or spellLabel, "BOTTOMLEFT", 0, -(ns.FOLDER_TAB_HEIGHT + 22))
+		panel:SetPoint("TOPLEFT", base)
+		panel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
+		panel:SetHeight(1)
+		ns.rangeLookTabs = { base = base, buttons = buttons, hosts = lookHosts } -- (the kit test's overlap check)
+		for i = 1, #lookTabs do
+			local host = CreateFrame("Frame", nil, settings)
+			host:SetSize(1, 1)
+			host:SetPoint("TOPLEFT", base, "TOPLEFT", 0, -14)
+			host.searchAlways = true
+			host.openSection = function()
+				for j, other in ipairs(lookHosts) do other:SetShown(i == j) end
+				ShowLook(i)
+			end
+			host:SetShown(i == 1)
+			lookHosts[i] = host
+			ns.TabContainer(buttons[i], host, ("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i))
+		end
+		-- Each look's style: a palette by its list (the look picked there) and by
+		-- each in-range tick, opening Range Look Style on that look (the user,
+		-- 2026-12-02: "each setting gets its own style page with an easy link").
+		-- None picked: greyed. With Style left out: hidden (no page).
+		local LOOK_OF = { chevron = "chevron", brackets = "rangeLookBrackets", dots = "rangeLookHang",
+			underline = "rangeLookUnderline", name = "rangeLookNameWarm", dim = "rangeLookDim",
+			warm = "rangeLookEdgeWarm", haze = "rangeLookEdgeHaze", letterbox = "rangeLookLetterbox",
+			top = "rangeLookEdgeTop", breathe = "rangeLookBreathe", lean = "rangeLookLean" }
+		local function LookOf(value)
+			value = tostring(value)
+			if value:sub(1, 6) == "trail:" then return "rangeLookTrail" end
+			return LOOK_OF[value]
+		end
+		ns.rangeLookPalettes = {} -- (the kit test: [setting key] = its palette)
+		local function Palette(host, anchor, key, lookFor)
+			if not (ns.StyleIcon and ns.OpenRangeLookStyle) then return nil end
+			local icon = ns.StyleIcon(host, anchor, function()
+				ns.rangeLookWanted = lookFor()
+				if ns.rangeLookPick then ns.rangeLookPick(ns.rangeLookWanted) end
+				return "Range Hint Style"
+			end, Tooltip)
+			Tooltip(icon, L["Opens this look's style."])
+			icon.Refresh = function(self)
+				local look = lookFor()
+				self:SetEnabled(look ~= nil)
+				self:SetAlpha(look and 1 or 0.35)
+			end
+			icon:SetScript("OnShow", function(self) self:Refresh() end)
+			controls[#controls + 1] = icon
+			ns.rangeLookPalettes[key] = icon
+			return icon
+		end
+		local last = {}
+		for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do
+			local host = lookHosts[c.tab]
+			local label = Label(host, "GameFontHighlight", L["Out of range"])
+			label:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+			local list = {}
+			for _, value in ipairs(c.list) do list[#list + 1] = { value = value, text = CHOICE_TEXT[value] or value } end
+			local drop = Dropdown(host, c.key, list, 200, function()
+				Changed()
+				Refresh()
+			end)
+			if drop then
+				drop:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -6)
+				Tooltip(drop, CHOICE_TIPS[c.tab])
+				drop.rangeLookChoice = c.key -- (the kit test: the list it finds)
+				Palette(host, drop, c.key, function()
+					local db = ns.GetDB()
+					local value = db and db[c.key]
+					if value == nil then value = ns.DEFAULTS[c.key] end
+					return LookOf(value)
+				end)
+			end
+			last[c.tab] = { frame = drop or label, x = 0, gap = -10 }
+		end
+		for _, t in ipairs(ns.RANGE_LOOK_TICKS) do
+			local host = lookHosts[t.tab]
+			local text = TICK_TEXT[t.key] or { t.key }
+			local cb = Check(host, t.key, text[1], text[2], function(value)
+				KeyPut(t.key, value)
+				Changed()
+			end)
+			local prev = last[t.tab]
+			cb:SetPoint("TOPLEFT", prev and prev.frame or host, prev and "BOTTOMLEFT" or "TOPLEFT",
+				prev and prev.x or 0, prev and prev.gap or 0)
+			last[t.tab] = { frame = cb, x = 0, gap = -2 }
+			-- (Hung on the tick, then put after its words: a FontString has no frame
+			-- level, and StyleIcon asks its anchor for one, the user's error 2026-12-02.)
+			local icon = Palette(host, cb, t.key, function() return t.key end)
+			local words = cb.Text or cb.text
+			if icon and words then
+				icon:ClearAllPoints()
+				icon:SetPoint("LEFT", words, "RIGHT", 6, 0)
+			end
+		end
+		-- Each tab's foot: Test (a walk in on your screen now: three steps out,
+		-- two, one, then in range), and on Under you where to move it.
+		local WALK = L["Plays a walk in to your target: three steps out, two, one, then in range."]
+		local TEST_TIPS = { WALK, WALK .. " " .. L["Needs a target with a nameplate."], WALK,
+			WALK .. " " .. L["Needs a target."] }
+		ns.rangeLookTests = {} -- (the kit test's overlap check and click)
+		for i, host in ipairs(lookHosts) do
+			local prev = last[i]
+			local test = ns.PanelButton(host)
+			test:SetSize(100, 22)
+			test:SetText(L["Test"])
+			test:SetPoint("TOPLEFT", prev and prev.frame or host, prev and "BOTTOMLEFT" or "TOPLEFT",
+				prev and prev.x or 0, prev and (prev.gap - 10) or 0)
+			Tooltip(test, TEST_TIPS[i])
+			-- (Test / Stop: Stop while the walk in plays, back to Test by itself at
+			-- its end, running-button rule.)
+			test:SetScript("OnClick", function()
+				if ns.RangeLooks then ns.RangeLooks.Test() end
+			end)
+			test:SetScript("OnUpdate", function(self)
+				local running = ns.RangeLooks and ns.RangeLooks.Testing() or false
+				if running ~= self.running then
+					self.running = running
+					self:SetText(running and L["Stop"] or L["Test"])
+				end
+			end)
+			GreyUnless(test, function(db) return db.handleRangeHint end)
+			ns.rangeLookTests[i] = test
+			if i == 1 then
+				local where = Label(host, "GameFontDisableSmall", L["Move it in Edit Mode."])
+				where:SetPoint("LEFT", test, "RIGHT", 12, 0)
+			end
+		end
+	end
 
 	canvas:SetScript("OnShow", PageShown(function()
 		Refresh()
 		TabsShown()
 	end, content))
 	canvas:Hide()
-	RegisterSubpage(canvas, L["Range hint"], L["Range Hint"])
+	RegisterSubpage(canvas, "Range Vision", L["Range Vision"])
 end
 
 -- Sub-page: the Cooldown Manager (the game's, or Forever Enhanced Cooldown Manager).
@@ -20790,7 +20974,6 @@ do
 	local HEADINGS = {
 		{ "units", L["Unit frames"] }, { "prd", L["Personal Resource Display"] }, { "bars", L["Action bars"] },
 		{ "combat", L["Timers"] }, { "cdm", L["Cooldown Manager"] }, { "swingtimer", L["Swing timer"] },
-		{ "rangehint", L["Range hint"] },
 		{ "interface", L["Info and menus"] }, { "minimap", L["Minimap"] },
 		{ "party", L["Party frames (not raid-style)"] }, { "raid", L["Raid frames"] },
 		{ "rsparty", L["Party frames (raid-style)"] }, { false, L["Other"] },
@@ -23191,7 +23374,7 @@ ns.OnLanguage(function()
 		CreateSwingPanel()
 		Lap("CreateSwingPanel")
 	end
-	-- (Dev copy only, UI/RangeHint.lua: the player copy hasn't it.)
+	-- (Dev copy only, Visions/RangeHint.lua: the player copy hasn't it.)
 	if ns.RangeHintChoices then
 		CreateRangeHintPanel()
 		Lap("CreateRangeHintPanel")
@@ -23327,7 +23510,7 @@ ns.OnLanguage(function()
 		ns.CreateActionBarStylePanel(ns.lowHealthKit)
 		Lap("CreateActionBarStylePanel")
 	end
-	if ns.CreateRangeHintStylePanel then -- (RangeHintStyle.lua)
+	if ns.CreateRangeHintStylePanel and ns.ModuleLoaded("visions") then -- (RangeHintStyle.lua: Range Vision's look)
 		ns.CreateRangeHintStylePanel(ns.lowHealthKit)
 		Lap("CreateRangeHintStylePanel")
 	end

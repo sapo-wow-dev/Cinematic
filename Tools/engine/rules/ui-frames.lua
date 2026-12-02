@@ -1,5 +1,19 @@
 -- Frames, fonts, textures, CVars, minimap, chat frames, tooltips, Edit Mode, Settings, gamepad, files and /reload, Lua 5.1 traps, which client is which.
 return {
+  {
+    id = "forever.texture.gradient-keeps-alpha",
+    area = "textures",
+    clients = { "forever" },
+    api = { "Texture:SetGradient", "Texture:SetAlpha", "Texture:GetAlpha", "CreateColor" },
+    when = "always",
+    rule = "A texture given SetGradient(orientation, CreateColor(r,g,b,a), CreateColor(r,g,b,0)) ignores SetAlpha afterwards: SetAlpha(0.6) and SetAlpha(0) every frame both read back GetAlpha 1.00, and the gradient stayed on screen at full strength. Textures with a plain SetColorTexture or a file in the same frame took SetAlpha fine (0.80, 0.27, 0.00 read back).",
+    works = { "the strength in the gradient's own colors' alpha", "Hide() for none" },
+    fails = { "texture:SetAlpha(x) after SetGradient" },
+    status = "tested",
+    tested = "2026-12-02",
+    proof = "/cine debug rangehint step looks, queue qad1f (Forever 71139): warmTop and flashTop read 1.00 with their looks off, haze 0.80/0.27/0.00 as set",
+    source = "test log testQueue_qad1f",
+  },
   -- Lua 5.1 language traps -------------------------------------------------
   {
     id = "all.lua.local-cap-200",

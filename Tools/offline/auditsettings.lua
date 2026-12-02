@@ -82,6 +82,11 @@ if LeftOut then
 	-- (Lua 5.1 names some calls' field "?": /cine doftest with Atmosphere left out, release review 2026-11-22.)
 	Check(client .. ": 2 an unnamed missing call: a left-out part's",
 		LeftOut("Slash.lua:1129: attempt to call field '?' (a nil value)"))
+	-- (Forever, loadparts run q5273: /cine report with Visions left out, no field named.)
+	Check(client .. ": 2 a call of nothing after an ns name it hasn't: a left-out part's",
+		LeftOut("Slash.lua:448: attempt to call a nil value", { ToggleDamageReport = true }))
+	Check(client .. ": 2 a call of nothing, ns read for nothing missing: a real bug",
+		not LeftOut("Slash.lua:448: attempt to call a nil value", {}))
 end
 
 -- 3: /cine debug hover with an entry not faded yet (no alpha).

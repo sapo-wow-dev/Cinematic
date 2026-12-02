@@ -2224,7 +2224,13 @@ local function LeftOutField(err, misses)
 	-- doftest with Atmosphere left out said nothing). Not known: a left-out
 	-- part's, as before the audit; a named one only when ns lacks it.)
 	local how, field = err:match("attempt to (%a+) field '([%w_?]+)' %(a nil value%)")
-	if field == nil then return false end
+	-- (Forever, 2026-12-02: /cine report with Visions left out said "attempt to
+	-- call a nil value", no field named at all, and was shown as an error,
+	-- loadparts run q5273. A call of nothing, unnamed, is a left-out part's when
+	-- the command did read a name ns hasn't: ns.ToggleDamageReport here.)
+	if field == nil then
+		return err:find("attempt to call a nil value", 1, true) ~= nil and misses ~= nil and next(misses) ~= nil
+	end
 	if field == "?" then return true end
 	if rawget(ns, field) ~= nil then return false end
 	if how == "index" then return misses ~= nil and misses[field] == true end

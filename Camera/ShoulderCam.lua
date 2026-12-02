@@ -3544,7 +3544,7 @@ local FOLLOW_GROUPS = {
 	-- chained one under the other, so the first slides the rest.)
 	{ key = "shoulderCamFollowSwing", frames = { "SwingTimerMainHandFrame", "SwingTimerOffHandFrame",
 		"SwingTimerRangedFrame" } },
-	-- (Range Hint's mark under you, UI/RangeHint.lua: the user, 2026-11-25.)
+	-- (Range Hint's mark under you, Visions/RangeHint.lua: the user, 2026-11-25.)
 	-- (gate: only with Range Hint on; off, it's left where it is.)
 	{ key = "shoulderCamFollowRangeHint", frames = { "CinematicRangeHint" },
 		gate = function() return ns.RangeHintOn and ns.RangeHintOn() end },
@@ -4638,7 +4638,7 @@ function ns.CreateShoulderCamPanel(kit)
 		shoulderCamFollowCast = L["Cast bar"],
 		shoulderCamFollowPRD = L["Personal Resource Display"],
 		shoulderCamFollowSwing = L["Swing timers"],
-		shoulderCamFollowRangeHint = L["Range hint"],
+		shoulderCamFollowRangeHint = L["Range Vision"],
 		shoulderCamFollowEssential = L["Cooldowns: essential"],
 		shoulderCamFollowUtility = L["Cooldowns: utility"],
 		shoulderCamFollowBuffIcons = L["Tracked buffs: icons"],
@@ -4663,7 +4663,9 @@ function ns.CreateShoulderCamPanel(kit)
 	-- hub's Text on You page now. Retail keeps the row, untested there.)
 	local function RowShown(key)
 		-- (Range Hint: dev copy only since 2026-11-25, the user.)
-		if key == "shoulderCamFollowRangeHint" then return ns.isDev and true or false end
+		if key == "shoulderCamFollowRangeHint" then -- (Range Vision: a Vision, only with Visions loaded)
+			return ns.isDev and (not ns.ModuleLoaded or ns.ModuleLoaded("visions")) and true or false
+		end
 		return ns.isRetail or key ~= "shoulderCamFollowCombatText"
 	end
 	ns.ShoulderFollowRowShown = RowShown -- (Tools/offline/selftextpage.lua)

@@ -47,7 +47,7 @@ local L = ns.L
 
 local PARTS = { "visions", "cameras", "style", "atmosphere" }
 local VISION_PAGES = { "handleHealVision", "questVision", "rollWindow", "duelPlates", "damageVision", "emoteVision",
-	"cards", "lowHealth", "teleportVision", "deathScreen" }
+	"cards", "lowHealth", "teleportVision", "deathScreen", ns.isDev and "handleRangeHint" or nil }
 -- (C9: the Style page keys that had no master in the switch tree. The
 -- finding's targetArrowStyle and questTalkStyle are values, not switches:
 -- Quest Talk's is questTalkStyled, the card says; Text on You's joined them.)

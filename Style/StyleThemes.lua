@@ -110,7 +110,7 @@ end
 -- theme leaves them as the profile has them.)
 local SWITCHES = { "ufStyle", "rfStyle", "prdStyle", "tooltipStyle", "bubblesStyle", "abStyle", "plateCastStyle",
 	"questTalkStyled", "questItemStyle", "rollStyle" }
--- (Range Hint's: dev copy only, its settings there alone, UI/RangeHint.lua.)
+-- (Range Hint's: dev copy only, its settings there alone, Visions/RangeHint.lua.)
 if ns.DEFAULTS.rangeHintColorBy ~= nil then SWITCHES[#SWITCHES + 1] = "rangeHintStyle" end
 
 -- A table and every table in it, copied (a theme of yours is made from one of ours).
@@ -168,7 +168,7 @@ local function Theme(info)
 	Panels(s, info.panel, info.panelAlpha)
 	Casts(s, info.cast, info.channel, info.locked, info.stop)
 	Line(s, info.lineSize, info.line)
-	-- (Range Hint's mark, UI/RangeHint.lua, 2026-11-25: in the theme's cast
+	-- (Range Hint's mark, Visions/RangeHint.lua, 2026-11-25: in the theme's cast
 	-- color, its words in the theme's font, a shade lighter.)
 	local mark = info.cast or (info.menu and info.menu.accent)
 	-- (Dev copy only: the player copy has no Range Hint settings.)

@@ -1,4 +1,4 @@
--- Range Hint (UI/RangeHint.lua), offline (Lua 5.1 via run.py):
+-- Range Hint (Visions/RangeHint.lua), offline (Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/rangehint.lua
 -- Off by default. On: no target, a dead target or no attack spell on your
 -- bars shows nothing; a target out of the spell's range fades the mark in
@@ -71,10 +71,10 @@ local RH = ns.RangeHint
 Check(RH and ns.RangeHintChoices and ns.RangeHintRefresh, "the file loaded")
 if not RH then print("FAIL stopping: no ns.RangeHint"); os.exit(1) end
 local frame = RH.frame
-Check(_G.CinematicRangeHint == frame, "its frame is CinematicRangeHint (the HUD row's)")
-Check(ns.DEFAULTS.showInRange == false and ns.DEFAULTS.handleRangeHint == true,
+Check(_G.CinematicRangeHint == frame, "its frame is CinematicRangeHint")
+Check(ns.DEFAULTS.showInRange == nil and ns.DEFAULTS.handleRangeHint == false,
 	"off by default: its icon's switch off, its page under it on (one switch turns it on)")
-Check(ns.db.showInRange == false and not ns.RangeHintOn(), "a fresh profile: off")
+Check(not ns.RangeHintOn(), "a fresh profile: off")
 -- No built-in profile turns it on: none writes its switches (check.lua's
 -- snapshot of every built-in profile's settings, both clients), so each
 -- has the defaults: off.
@@ -199,11 +199,11 @@ Run(1)
 s = RH.State()
 Check(not s.out and s.why == "off" and s.alpha == 0, "the page turned off: gone")
 Check(not s.watching, "turned off with no refresh called: it stops watching by itself")
-ns.db.showInRange = false
+ns.db.visionsAll = false
 ns.db.handleRangeHint = true
 Run(1)
-Check(not RH.State().out, "the Show in switch off (its parent): gone too")
-ns.db.showInRange = true
+Check(not RH.State().out, "Enable Visions off (its parent): gone too")
+ns.db.visionsAll = true
 
 -- No target: it stops watching.
 Target(false)
@@ -246,15 +246,39 @@ s = RH.State()
 Check(not mover:IsShown(), "leaving Edit Mode hides the box")
 Check(not s.out and s.alpha == 0, "and the sample mark (no target)")
 
--- Wiring: the HUD row, its section and the Interface hub's icon.
+-- Wiring: a Vision since 2026-12-02 (Range Vision): no HUD row, its own
+-- Show in row (In combat ticked), under Enable Visions, two tabs.
 local row
 for _, item in ipairs(ns.COMBAT_SHOW or {}) do if item.key == "rangehint" then row = item end end
-Check(row and row.page == "rangehint" and row.default == true, "the HUD row rangehint, in its own section, In combat ticked")
-Check(ns.SHOW_IN_SWITCH.rangehint == "showInRange", "its Show in switch")
--- (Style: with its page, Style/RangeHintStyle.lua, only.)
-local tabsWanted = ns.CreateRangeHintStylePanel and 3 or 2
-Check(ns.ShowInTabs and #ns.ShowInTabs("range") == tabsWanted, "its icon's tabs: Show, Settings"
-	.. (tabsWanted == 3 and ", Style" or ""))
+Check(row == nil and ns.SHOW_IN_SWITCH.rangehint == nil, "no HUD row any more (a Vision's own row instead)")
+Check(ns.RANGE_VISION_ROW == "range:vision" and ns.LIST_DEFAULTS.combatShow["range:vision"] == true
+	and ns.CINE_SHOW_SETTING["range:vision"] == "rangeVisionAlways", "its own Show in row, In combat ticked")
+Check(ns.PageSwitchOf and ns.PageSwitchOf("handleRangeHint") == "visionsAll", "its switch under Enable Visions ("
+	.. tostring(ns.PageSwitchOf and ns.PageSwitchOf("handleRangeHint")) .. ")")
+local tabs = ns.RangeVisionTabs and ns.RangeVisionTabs() or {}
+Check(#tabs == 2 and tabs[1][2] == "Range Vision" and tabs[2][2] == "Range Hint Style", "its tabs: Vision, Look")
+-- Its row decides where: out of CineMode anywhere; in CineMode as Show in says.
+ns.db.handleRangeHint = true
+answer[116] = false
+Target(true)
+local cineOn = false
+-- (The stand-in's frames keep no alpha: this one does, for the checks.)
+RH.mark.SetAlpha = function(self, a) self._a = a end
+RH.mark.GetAlpha = function(self) return self._a or 1 end
+ns.IsCineModeOn = function() return cineOn end
+-- (Its row is asked a few times a second, by the game's clock: one that moves here.)
+local clock = 100
+GetTime = function() clock = clock + 0.05 return clock end -- luacheck: ignore 121
+local rowSays = false
+ns.RowOnNow = function(key) return key == "range:vision" and rowSays end
+Run(1.5)
+Check(RH.State().out and RH.mark:GetAlpha() > 0, "CineMode off: it shows wherever it's on")
+cineOn = true
+Run(1.5)
+Check(RH.State().out and RH.mark:GetAlpha() == 0, "CineMode on, its row says not here: hidden")
+rowSays = true
+Run(1.5)
+Check(RH.mark:GetAlpha() > 0, "CineMode on, its row says here: shown")
 
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))
 if failed > 0 then os.exit(1) end

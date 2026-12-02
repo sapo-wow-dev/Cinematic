@@ -17,18 +17,42 @@
 -- answer, no spell) shows nothing. Never yards: the game gives addons no real
 -- distance to an enemy.
 local ADDON_NAME, ns = ...
+-- (Range Vision since 2026-12-02, the user: "it has some graphics that some
+-- normal users might not want loaded in". A Vision: only with Visions > General's
+-- Load Visions on; left out, nothing of it loads, Modules.lua.)
+ns.Module("visions", function() -- (the rest of this file: only with Visions loaded)
 local L = ns.L
 local ART = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\"
 
 local DEFAULTS = ns.DEFAULTS
 -- Off to start with, in every profile: nobody gets it till they turn it on
--- (the user, 2026-11-25). The icon's own switch (showInRange, its "Turn on
--- Range Hint" card) off; its page switch under it on, so that one switch
--- turns it on. (Frames.lua's SHOW_IN_SWITCHES loop gave showInRange true,
--- loaded first.) Nothing of it runs while it's off: ns.RangeHintOn.
-DEFAULTS.showInRange = false
-DEFAULTS.handleRangeHint = true
+-- (the user, 2026-11-25). One switch, the Vision's (handleRangeHint: Range
+-- Vision's Enable Page, under Visions' own). Nothing of it runs while it's
+-- off: ns.RangeHintOn.
+DEFAULTS.handleRangeHint = false
 function ns.RangeHintOn() return ns.Setting("handleRangeHint") and true or false end
+
+-- Where: its own Show in row (as Damage Vision's: a Vision's, not a HUD row),
+-- In combat ticked to start with, as its HUD row had. Out of CineMode it
+-- shows wherever it's on; a Test or Edit Mode shows it anywhere.
+local ROW_KEY = "range:vision"
+ns.RANGE_VISION_ROW = ROW_KEY
+ns.CINE_SHOW_SETTING[ROW_KEY] = "rangeVisionAlways"
+ns.LIST_DEFAULTS.combatShow[ROW_KEY] = true
+DEFAULTS.rangeVisionAlways = false
+local hereAt, hereNow = -1, true
+local Testing -- (below: a Test or Edit Mode running)
+function ns.RangeVisionHere()
+	if Testing and Testing() then return true end
+	if not (ns.IsCineModeOn and ns.IsCineModeOn()) then return true end
+	local now = GetTime()
+	if now - hereAt >= 0.25 then -- (asked a few times a second, not each frame)
+		hereAt = now
+		local ok, here = pcall(ns.RowOnNow, ROW_KEY, nil, true)
+		hereNow = ok and here and true or false
+	end
+	return hereNow
+end
 -- (0.19 up: the highest spot clear of the personal resource bars and the
 -- swing timer under them, measured by /cine debug rangehint, run q85c2
 -- 2026-11-25. 0.3 sat on the bars, the spell's name hidden (qeb71); 0.25 on
@@ -528,7 +552,8 @@ end
 -- ---------------------------------------------------------------------------
 -- When it shows.
 -- ---------------------------------------------------------------------------
-local state = { out = false, spell = nil, reaches = nil, why = "off" }
+local state = { out = false, spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0 }
+local Steps -- (below Motion: the looks' step count)
 local wanted, editing = 0, false
 local reachForTest -- (the kit test's stand-in for the game's answer: true, false or "nil")
 
@@ -613,7 +638,54 @@ local function Motion(elapsed)
 	if alpha == 1 and shownSince and (mode == "always" or (mode == "start" and now - shownSince < 3)) then
 		pulse = 0.7 + 0.3 * (0.5 + 0.5 * math.cos((now - shownSince) * 2 * math.pi / 1.6))
 	end
-	mark:SetAlpha(alpha * (tonumber(look.rangeHintAlpha) or 1) * pulse)
+	-- (The Settings tab's Under you > Chevron and name tick: off, the mark
+	-- stays hidden while the other looks (Visions/RangeLooks.lua) run.)
+	local db = ns.db
+	-- (The chevron is one of Under you's choices: another picked, or none, it's hidden.)
+	local markOff = not editing and db and ns.RangeLookOn and not ns.RangeLookOn("rangeLookMark")
+	-- (Its Show in row says not here: hidden, as CineMode's fade did for its HUD row.)
+	if not ns.RangeVisionHere() then markOff = true end
+	mark:SetAlpha(markOff and 0 or alpha * (tonumber(look.rangeHintAlpha) or 1) * pulse)
+end
+
+-- How many steps you are from range, for the looks (Visions/RangeLooks.lua,
+-- Tools/range-looks-plan.md): every attack on your bars that reaches at least
+-- as far as your spell, asked in turn; steps = how many don't reach the
+-- target (0 = your spell reaches), stepsMax = how many could answer. Capped
+-- at MAX_STEPS. Stand-in answers (Fake) give 0 in range, else FakeSteps or 1.
+local MAX_STEPS = 4
+local stepsForTest
+function Steps(spell, reaches)
+	if not spell or reaches == nil then return 0, 0 end
+	if reachForTest ~= nil and reachForTest ~= "nil" then
+		if reaches then return 0, stepsForTest and stepsForTest[2] or 1 end
+		return stepsForTest and stepsForTest[1] or 1, stepsForTest and stepsForTest[2] or 1
+	end
+	if reaches then
+		-- (In range: how many there'd be, for a look that fills in as you go.)
+		if not scanned then Scan() end
+		local count = 0
+		local mine = barYards[spell] or 0
+		for _, id in ipairs(barSpells) do
+			if (barYards[id] or 0) >= mine then count = count + 1 end
+		end
+		return 0, math.min(MAX_STEPS, math.max(1, count))
+	end
+	if not scanned then Scan() end
+	local mine = barYards[spell]
+	if not mine then return 1, 1 end -- (a spell not on your bars: just it)
+	local out, asked = 0, 0
+	for _, id in ipairs(barSpells) do
+		if (barYards[id] or 0) >= mine then
+			local reach = ns.SpellReachesUnit and ns.SpellReachesUnit(id, "target")
+			if reach ~= nil then
+				asked = asked + 1
+				if reach == false then out = out + 1 end
+			end
+		end
+	end
+	if out == 0 then out = 1 end -- (your spell said no: at least one step)
+	return math.min(MAX_STEPS, out), math.min(MAX_STEPS, math.max(asked, out))
 end
 
 -- (While it's up, laid out again every REDRAW_EVERY: a look changed from any
@@ -638,6 +710,7 @@ local function OnUpdate(_, elapsed)
 				tostring(SpellName(spell) or spell)))
 		end
 		state.out, state.why, state.spell, state.reaches = out, why, spell, reaches
+		state.steps, state.stepsMax = Steps(spell, reaches)
 		if out and (changed or redrawIn <= 0) then
 			Redraw()
 			redrawIn = REDRAW_EVERY
@@ -666,6 +739,8 @@ function Wake()
 	checkIn = 0
 	-- (Never frame:Show() here: CineMode's fade owns the frame itself.)
 	ns.SetOnUpdate(frame, OnUpdate)
+	-- (The looks read this state: woken with it, Visions/RangeLooks.lua.)
+	if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 end
 ns.RangeHintRefresh = Wake
 
@@ -765,10 +840,13 @@ ns.RangeHint = {
 	frame = frame, mark = mark, label = label,
 	State = function()
 		return { out = state.out, why = state.why, spell = state.spell, reaches = state.reaches,
+			steps = state.steps, stepsMax = state.stepsMax,
 			alpha = alpha, name = label:GetText(), watching = frame:GetScript("OnUpdate") ~= nil }
 	end,
 	Evaluate = Evaluate,
 	Fake = function(answer) reachForTest = answer; Wake() end,
+	-- (The looks' stand-in steps with Fake(false): { steps, stepsMax }; nil = 1 of 1.)
+	FakeSteps = function(steps, max) stepsForTest = steps and { steps, max or steps } or nil; checkIn = 0 end,
 	-- (Too close's stand-in: true, false; nil = the game's.)
 	FakeNear = function(near) nearForTest = near; Wake() end,
 	parts = parts, Redraw = Redraw,
@@ -785,3 +863,8 @@ ns.RangeHint = {
 	-- (Edit Mode's enter and exit, and its box: Dev/RangeHintTest.lua's editmode step.)
 	EditEnter = editHooks.enter, EditExit = editHooks.exit, Mover = editHooks.mover,
 }
+
+Testing = function()
+	return editing or GetTime() < demoUntil or (ns.RangeLooks and ns.RangeLooks.Testing()) or false
+end
+end) -- (ns.Module "visions")

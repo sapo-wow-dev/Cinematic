@@ -30,8 +30,12 @@ local PARTS = {
 	{ part = "visions", label = "Visions", general = "Visions General", box = "loadVisionsBox",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "cardSleepBagOn", why = "visions", row = "visions:loaded",
 		pages = { "Heal Vision", "Damage Vision", "Quest Vision", "Roll Vision", "Duel Vision", "Emote Vision",
-			"Card Vision", "Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style" },
-		frames = { "CinematicQuestItemButton", "CinematicQuestTalkClearTarget" }, switch = "visionsAll", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks" },
+			"Card Vision", "Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style",
+			-- (Range Vision and its look: the dev copy's, 2026-12-02. Checked again for it: no proven mark.)
+			ns.isDev and "Range Vision" or nil, ns.isDev and "Range Hint Style" or nil },
+		frames = { "CinematicQuestItemButton", "CinematicQuestTalkClearTarget", ns.isDev and "CinematicRangeHint" or nil,
+			ns.isDev and "CinematicRangeEdge" or nil }, switch = "visionsAll",
+		proven = "loadparts runs 1-5, 2026-11-21/22; Range Vision qf6e7 2026-12-02 (29/29)" },
 	{ part = "cameras", label = "Cameras", general = "Cameras", box = "loadCamerasBox",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "walkCine", why = "cameras", row = "cameras:loaded",
 		pages = { "Scenes", "Triggers", "Camera Scripts", "My Shots", "Shoulder Cam", "Camera Settings" },
@@ -436,6 +440,14 @@ ns.TestKit.Define({
 			-- The menu as you'd open it: each part's General page, its Load box
 			-- showing, no off card over it (Camera > General showed "General is
 			-- off" and hid its box, 2026-11-22: the run before never opened it).
+			-- (Out of a fight first: in one the game holds Cinematic's pages till it
+			-- ends and the menu opened on the game's own Controls, run q2197:
+			-- the 8 seconds of play had pulled a mob.)
+			if InCombatLockdown() then
+				r:WaitFor("Waiting for the fight to end (the menu can't open in one)", { handsOff = true,
+					check = function() return not InCombatLockdown() and "out" end })
+				r:Sleep(1)
+			end
 			for _, p in ipairs(Active(r)) do
 				ns.OpenOptions(p.general)
 				r:Sleep(1)

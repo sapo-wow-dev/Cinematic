@@ -3,7 +3,7 @@
 -- Tools/audits/2026-11-25-range-hint-row.md):
 --   python -I Tools/offline/run.py Tools/offline/rangehintrowsmatrix.lua [forever|retail] [player|dev] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/rangehintrowsmatrix.lua forever player --base <ref>
--- Range Hint is dev only (UI/RangeHint.lua only in CinematicDev.toc; the
+-- Range Hint is dev only (Visions/RangeHint.lua only in CinematicDev.toc; the
 -- user, 2026-11-25). The copy is loaded by its .toc (one copy per run: the
 -- dev copy makes the CinematicRangeHint frame). Each cell: one place a row
 -- can be listed, and whether the "rangehint" row is in it:

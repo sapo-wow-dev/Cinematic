@@ -37,7 +37,8 @@ Check(not toc:find("RangeHint"), "Cinematic.toc loads no Range Hint file")
 local dev = {}
 for line in io.lines("CinematicDev.toc") do dev[#dev + 1] = line:gsub("\r", "") end
 dev = table.concat(dev, "\n")
-Check(dev:find("UI\\RangeHint.lua", 1, true) ~= nil, "CinematicDev.toc still loads it (the dev copy)")
+Check(dev:find("Visions\\RangeHint.lua", 1, true) ~= nil and dev:find("Visions\\RangeLooks.lua", 1, true) ~= nil,
+	"CinematicDev.toc still loads it (the dev copy, Visions/ since it became Range Vision)")
 Check(not ns.isDev, "(the player copy)")
 Check(ns.RangeHint == nil and ns.RangeHintOn == nil and ns.RangeHintChoices == nil, "no Range Hint code")
 -- (rawget: the stand-in answers every unknown global with a stub; the game, nil.)
@@ -64,7 +65,8 @@ local pkg = {}
 for line in io.lines(".pkgmeta") do pkg[#pkg + 1] = line:gsub("\r", "") end
 pkg = table.concat(pkg, "\n")
 local missing = {}
-for _, path in ipairs({ "UI/RangeHint.lua", "Style/RangeHintStyle.lua", "Textures/RangeMark_pill.tga" }) do
+for _, path in ipairs({ "Visions/RangeHint.lua", "Visions/RangeLooks.lua", "Style/RangeHintStyle.lua",
+	"Textures/RangeMark_pill.tga" }) do
 	if not pkg:find("- " .. path, 1, true) then missing[#missing + 1] = path end
 end
 for _, shape in ipairs({ "chevron", "double", "dot", "ring", "bracket", "arrow" }) do

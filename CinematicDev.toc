@@ -88,7 +88,8 @@ UI\CooldownBoth.lua
 UI\CooldownMissing.lua
 UI\CooldownRules.lua
 UI\CooldownGrid.lua
-UI\RangeHint.lua
+Visions\RangeHint.lua
+Visions\RangeLooks.lua
 Visions\HealVisionFrames.lua
 UI\Chat.lua
 UI\ChatCopy.lua
@@ -234,6 +235,7 @@ Style\Studio\Frames\Tooltips.lua
 Style\Studio\Frames\GeneralBand.lua
 Style\Studio\Frames\CombatBand.lua
 Style\Studio\Frames\FloatingText.lua
+Style\Studio\Frames\RangeLooks.lua
 Style\Studio\Frames\Nameplates.lua
 Plates\PlateQuickPage.lua
 Style\Studio\Frames\Names.lua

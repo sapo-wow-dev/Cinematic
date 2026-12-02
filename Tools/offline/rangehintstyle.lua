@@ -1,4 +1,4 @@
--- Range Hint Style (Style/RangeHintStyle.lua, the look in UI/RangeHint.lua),
+-- Range Hint Style (Style/RangeHintStyle.lua, the look in Visions/RangeHint.lua),
 -- offline (Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/rangehintstyle.lua [forever|retail]
 -- Every option draws what it says on the mark: shapes and their weights,
@@ -428,7 +428,7 @@ local game = ns.StyleThemeByKey and ns.StyleThemeByKey("game")
 Check(game and game.settings.rangeHintR == nil, "The game's theme leaves the mark as it is")
 
 -- Wiring.
-Check(ns.ShowInTabs and #ns.ShowInTabs("range") == 3, "the Range Hint icon's tabs: Show, Settings, Style")
+Check(ns.RangeVisionTabs and #ns.RangeVisionTabs() == 2, "Range Vision's tabs: Vision, Look (this page)")
 Check(ns.SHARED_STYLE.rangeHintFont ~= nil, "its font can follow General's")
 
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))

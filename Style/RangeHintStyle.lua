@@ -1,9 +1,9 @@
 -- The Style hub's Range Hint page (Range Hint Style, 2026-11-25): how the mark
 -- under your character looks while your target is out of your spell's range
--- (UI/RangeHint.lua). Which spell, and when it shows: the Interface hub's
+-- (Visions/RangeHint.lua). Which spell, and when it shows: the Interface hub's
 -- Range Hint icon (its Show and Settings tabs; this page is its Style tab).
 -- Plan: Tools/range-hint-style-plan.md. The look's defaults live in
--- UI/RangeHint.lua, so the mark draws with Style left out. Page off: the
+-- Visions/RangeHint.lua, so the mark draws with Style left out. Page off: the
 -- mark's first look (ns.StyleLook). Its look: the Style Studio's editor
 -- (frame "range", Style/Studio/Frames/FloatingText.lua, 2026-11-25); its old
 -- folder tabs' switches still read (ns.RangeStyleTabOn): one left off says so
@@ -104,14 +104,25 @@ local function MakePreview(parent, width)
 end
 ns.MakeRangeHintStylePreview = MakePreview
 
+-- Range Look Style opened with a look picked (its palette on Range Vision's
+-- tabs): "chevron" or a look's name (rangeLookTrail, rangeLookRippleYou ...).
+function ns.OpenRangeLookStyle(look)
+	ns.rangeLookWanted = look or "chevron"
+	if ns.rangeLookPick and ns.PageMade and ns.PageMade("Range Hint Style") then ns.rangeLookPick(ns.rangeLookWanted) end
+	if ns.OpenOptions then ns.OpenOptions("Range Hint Style") end
+end
+
 function ns.CreateRangeHintStylePanel(kit)
 	local L = ns.L
 	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Range Hint Style"])
-	local tabs = ns.PageTabs(content, ns.ShowInTabs("range"), ns.ShowInIndex("range", "Range Hint Style"))
+	-- (Range Look Style since 2026-12-02, the user: every look's own style on
+	-- this page, picked here as a card's on Card Style; the chevron's is the
+	-- first, Chevron and name. The page id stays Range Hint Style.)
+	local title = kit.Label(content, "GameFontNormalLarge", L["Range Look Style"])
+	local tabs = ns.PageTabs(content, ns.RangeVisionTabs(), 2) -- (Range Vision's Look tab)
 	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
 	local intro = kit.PageIntro(content, title,
-		L["How the mark under your character looks while your target is out of range. Pick the spell on the Range Hint icon's Settings tab."])
+		L["How each of Range Vision's looks looks. Pick one below, or open it from its palette on Range Vision's tabs."])
 	local preview
 	local function Changed()
 		if ns.RangeHintRefresh then ns.RangeHintRefresh() end
@@ -120,6 +131,25 @@ function ns.CreateRangeHintStylePanel(kit)
 	local switch = kit.PageSwitch(content, "rangeHintStyle", L["Enable Page"],
 		L["Turns this page's look on or off. Off: the mark's first look."], intro, Changed)
 	local stack = kit.Stack(switch, "check")
+
+	-- The look picker: every look, the chevron first (Visions/RangeLooks.lua's,
+	-- Style/Studio/Frames/RangeLooks.lua's editors).
+	local picked = "chevron"
+	local Pick
+	local pickRow = CreateFrame("Frame", nil, content)
+	pickRow:SetSize(480, 52)
+	local pickLabel = kit.Label(pickRow, "GameFontHighlight", L["Look"])
+	pickLabel:SetPoint("TOPLEFT", pickRow, "TOPLEFT", 0, 0)
+	local LIST = { { value = "chevron", text = L["Chevron and name"] } }
+	for _, each in ipairs(ns.RANGE_LOOK_ORDER or {}) do LIST[#LIST + 1] = { value = each[1], text = each[2] } end
+	local picker = kit.Dropdown(pickRow, { get = function() return picked end, set = function(v) Pick(v) end }, LIST, 260)
+	if picker then
+		picker:SetPoint("TOPLEFT", pickLabel, "BOTTOMLEFT", 0, -6)
+		kit.Tooltip(picker, L["The look whose style this page shows."])
+		-- (The way back: Range Vision's page, where the looks are picked.)
+		if ns.SettingsIcon then ns.SettingsIcon(pickRow, picker, "Range Vision", kit.Tooltip) end
+	end
+	stack:Add(pickRow, "label")
 
 	preview = MakePreview(content, 480)
 	stack:Add(preview, "label")
@@ -133,6 +163,47 @@ function ns.CreateRangeHintStylePanel(kit)
 	-- 2026-11-25, the user.)
 	local host = ns.StyleEditorPage(kit, content, stack, "range", { preview = preview, canvas = canvas })
 
+	-- Every other look: its own preview (the walk in, drawn by the looks' own
+	-- code) and its own editor, in the chevron's place, made the first time
+	-- it's picked.
+	local made = {}
+	local function Made(look)
+		if made[look] then return made[look] end
+		local frameId = ns.RANGE_LOOK_FRAMES and ns.RANGE_LOOK_FRAMES[look]
+		if not (frameId and ns.RangeLookPreview) then return nil end
+		local box = CreateFrame("Frame", nil, content)
+		box:SetSize(480, 1)
+		-- (Under the Look picker, always shown: hung on the chevron's preview,
+		-- hidden while another look's picked, the box lost its place when the
+		-- page laid its hidden items out again (One edge flash's page empty,
+		-- "no place yet", run qa675).)
+		box:SetPoint("TOPLEFT", pickRow, "BOTTOMLEFT", 0, -8)
+		local stage = ns.RangeLookPreview(box, 480, look)
+		stage:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+		kit.AddControl(stage)
+		local editor = ns.StyleEditorPage(kit, box, nil, frameId, { free = true, canvas = canvas, preview = stage })
+		editor.holder:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -10)
+		made[look] = { box = box, stage = stage, editor = editor }
+		return made[look]
+	end
+	function Pick(look)
+		picked = look or "chevron"
+		local chevron = picked == "chevron"
+		preview:SetShown(chevron)
+		host.holder:SetShown(chevron)
+		for name, each in pairs(made) do each.box:SetShown(name == picked) end
+		if not chevron then
+			local each = Made(picked)
+			if each then each.box:Show() else picked = "chevron" Pick("chevron") return end
+		end
+		ns.rangeLookPicked = picked
+		if picker and picker.Refresh then picker:Refresh() end
+		if kit.FitContentHeight then kit.FitContentHeight(content) end
+	end
+	-- Opens this page with a look picked (its palette on Range Vision's tabs).
+	ns.rangeLookPick = Pick
+	ns.rangeLookMade = function(look) return made[look] end
+
 	-- (For the tests: a part picked (the old folder tabs' order: Mark, Text,
 	-- Background, Motion), and the preview.)
 	local PARTS = { "mark", "text", "back", "motion" }
@@ -144,8 +215,13 @@ function ns.CreateRangeHintStylePanel(kit)
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		kit.Refresh()
 		preview:Refresh()
+		if ns.rangeLookWanted then -- (opened from a look's palette)
+			local look = ns.rangeLookWanted
+			ns.rangeLookWanted = nil
+			Pick(look)
+		end
 	end, content))
 	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Range Hint Style", L["Range Hint Style"])
+	kit.RegisterSubpage(canvas, "Range Hint Style", L["Range Look Style"])
 end
 end) -- (ns.Module "style")

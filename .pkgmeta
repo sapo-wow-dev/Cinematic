@@ -14,7 +14,9 @@ ignore:
   - Dev
   - Textures/WindGuide
   # (Range Hint: dev copy only since 2026-11-25, the user: CinematicDev.toc loads it)
-  - UI/RangeHint.lua
+  - Visions/RangeHint.lua
+  - Visions/RangeLooks.lua
+  - Style/Studio/Frames/RangeLooks.lua
   - Style/RangeHintStyle.lua
   - Textures/RangeMark_pill.tga
   - Textures/RangeMark_chevron_thin.tga

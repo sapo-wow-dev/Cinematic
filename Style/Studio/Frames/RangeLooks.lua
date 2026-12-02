@@ -1,0 +1,192 @@
+-- Range Vision's looks in the Style Studio (Tools/range-looks-style-plan.md,
+-- the user 2026-12-02: "each setting gets its own style page"): one editor
+-- frame per look ("range:<id>"), its own settings, shown on Range Look Style
+-- (the Style hub's Range Hint Style page, its look picked there) and in the
+-- Studio's rail after Range Vision. Defaults and drawing: Visions/RangeLooks.lua
+-- (ns.RANGE_LOOK_STYLE); with Style left out the looks draw as they start.
+-- Dev copy only (CinematicDev.toc), as Range Vision.
+local _, ns = ...
+ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
+if not ns.RANGE_LOOK_STYLE then return end -- (Visions left out: no Range Vision)
+local L = ns.L
+local Studio = ns.Studio
+local R = Studio.R
+
+local function V(db, key)
+	local value = db[key]
+	if value == nil then value = ns.DEFAULTS[key] end
+	return value
+end
+local function Refresh()
+	if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+	if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+end
+local function Shown() return (not ns.ModuleLoaded or ns.ModuleLoaded("visions")) and ns.RangeLooks ~= nil end
+local function Test() if ns.RangeLooks then ns.RangeLooks.Test(true) end end
+local function Testing() return ns.RangeLooks and ns.RangeLooks.Testing() or false end
+local function Stop() if ns.RangeLooks then ns.RangeLooks.Test(false) end end
+
+-- A group from rows and lists of rows (Common's three), in order.
+local function Group(recipe, ...)
+	local props = {}
+	for i = 1, select("#", ...) do
+		local each = select(i, ...)
+		if type(each) == "table" and each.kind == nil and each[1] then
+			for _, prop in ipairs(each) do props[#props + 1] = prop end
+		elseif each then
+			props[#props + 1] = each
+		end
+	end
+	return R.Group(recipe, unpack(props))
+end
+-- Every look's own: its color (or the mark's), opacity (a list: Group spreads it).
+local function Common(id, colorLabel, ownTip)
+	local p = "rangeLook" .. id
+	return {
+		R.Switch(p .. "Own", colorLabel or L["Own color"],
+			{ tip = ownTip or L["Its own color; off, it takes the mark's color."] }),
+		R.Swatch(L["Color"], { p .. "R", p .. "G", p .. "B" }, { tip = L["Its own color."],
+			test = function(db) return V(db, p .. "Own") end }),
+		R.Slider(p .. "Alpha", L["Opacity"], 10, 100, 5, "%", { scale = 100, tip = L["How solid it is."] }),
+	}
+end
+local function Fade(id, tip)
+	return R.Slider("rangeLook" .. id .. "Fade", L["Fade"], 0, 1500, 50, "ms", { scale = 1000,
+		tip = tip or L["How long it takes to come and go, a step at a time."] })
+end
+local function Length(id)
+	return R.Slider("rangeLook" .. id .. "Length", L["Length"], 300, 2500, 50, "ms", { scale = 1000,
+		tip = L["How long it plays."] })
+end
+local RING_LINES = { { "thin", L["Thin"] }, { "normal", L["Normal"] }, { "bold", L["Bold"] } }
+local function Ripple(id, where)
+	local p = "rangeLook" .. id
+	return {
+		Group("Look", Common(id),
+			R.Slider(p .. "Size", L["Size"], 60, 400, 10, "px", { tip = L["How wide it grows."] }),
+			R.Choice(p .. "Line", L["Line"], RING_LINES, { tip = L["How thick its ring is."] }),
+			R.Slider(p .. "Rings", L["Rings"], 1, 2, 1, nil, { tip = L["One ring, or two one after the other."] })),
+		R.Group("Motion", Length(id)),
+	}, where
+end
+
+-- id, label, the look's name (its list entry or tick), its groups.
+local LOOKS = {
+	{ "Trail", L["Trail"], "rangeLookTrail", {
+		Group("Look", Common("Trail"),
+			R.Slider("rangeLookTrailSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big its marks are."] }),
+			R.Slider("rangeLookTrailMost", L["Most marks"], 1, 4, 1, nil, { tip = L["The most marks it shows, one per step."] })),
+		R.Group("Place",
+			R.Slider("rangeLookTrailRise", L["Rise"], 0, 80, 1, "px", { tip = L["How far up its first mark sits."] }),
+			R.Slider("rangeLookTrailSpacing", L["Spacing"], 4, 40, 1, "px", { tip = L["Space between its marks."] }),
+			R.Slider("rangeLookTrailArcWidth", L["Arc width"], 20, 160, 5, "px", { tip = L["How wide the arc of dots is."],
+				test = function(db) return V(db, "rangeLookYou") == "trail:arc" end })),
+		R.Group("Motion", Fade("Trail")),
+	} },
+	{ "RippleYou", L["Ripple under you"], "rangeLookRippleYou", (Ripple("RippleYou")) },
+	{ "Brackets", L["Lock-on brackets"], "rangeLookBrackets", {
+		Group("Look", Common("Brackets"),
+			R.Slider("rangeLookBracketsCorner", L["Corner"], 4, 30, 1, "px", { tip = L["How long each corner's arms are."] }),
+			R.Slider("rangeLookBracketsThick", L["Thickness"], 1, 6, 1, "px", { tip = L["How thick the corners are."] }),
+			R.Switch("rangeLookBracketsShut", L["Flash as they shut"], { tip = L["They flash once as you come into range."] })),
+		R.Group("Place",
+			R.Slider("rangeLookBracketsGap", L["Gap per step"], 0, 20, 1, "px", { tip = L["How much further apart each step out puts them."] })),
+		R.Group("Motion", Fade("Brackets")),
+	} },
+	{ "Hang", L["Hanging dots"], "rangeLookHang", {
+		Group("Look", Common("Hang"),
+			R.Slider("rangeLookHangSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big its dots are."] }),
+			R.Slider("rangeLookHangMost", L["Most dots"], 1, 4, 1, nil, { tip = L["The most dots it shows, one per step."] })),
+		R.Group("Place",
+			R.Slider("rangeLookHangSpacing", L["Spacing"], 4, 30, 1, "px", { tip = L["Space between its dots."] })),
+		R.Group("Motion", Fade("Hang")),
+	} },
+	{ "Underline", L["Dotted underline"], "rangeLookUnderline", {
+		Group("Look", Common("Underline"),
+			R.Slider("rangeLookUnderlineThick", L["Thickness"], 4, 24, 1, "px", { tip = L["How tall its dots are."] }),
+			R.Slider("rangeLookUnderlineDots", L["Dots"], 4, 24, 1, nil, { tip = L["How many dots across the bar."] })),
+		R.Group("Place",
+			R.Slider("rangeLookUnderlineGap", L["Gap"], 0, 12, 1, "px", { tip = L["Space between the bar and the line."] })),
+		R.Group("Motion", Fade("Underline")),
+	} },
+	{ "Name", L["Name warms up"], "rangeLookNameWarm", {
+		Group("Look", Common("Name", L["Own near color"], L["Its own color in range; off, the mark's."]),
+			R.Swatch(L["Far color"], { "rangeLookNameFarR", "rangeLookNameFarG", "rangeLookNameFarB" },
+				{ tip = L["The name's color while you're far."] })),
+		R.Group("Motion", Fade("Name")),
+	} },
+	{ "Dim", L["Dim the nameplate"], "rangeLookDim", {
+		Group("Look", Common("Dim", L["Own color"], L["The veil's own color; off, the mark's."]),
+			R.Slider("rangeLookDimDark", L["Darkness"], 10, 100, 5, "%", { scale = 100, tip = L["How dark the veil is."] })),
+		R.Group("Motion", Fade("Dim")),
+	} },
+	{ "RippleMob", L["Ripple on the nameplate"], "rangeLookRippleMob", (Ripple("RippleMob")) },
+	{ "Warm", L["Warm edge"], "rangeLookEdgeWarm", {
+		Group("Look", Common("Warm"),
+			R.Slider("rangeLookWarmStrength", L["Strength"], 10, 100, 5, "%", { scale = 100, tip = L["How strong the glow is."] }),
+			R.Slider("rangeLookWarmDepth", L["Depth"], 2, 20, 1, "%", { scale = 100, tip = L["How far in it reaches, far out."] }),
+			R.Choice("rangeLookWarmSides", L["Sides"], { { "all", L["All"] }, { "tb", L["Top and bottom"] },
+				{ "lr", L["Left and right"] } }, { tip = L["Which edges glow."] })),
+		R.Group("Motion", Fade("Warm")),
+	} },
+	{ "Haze", L["Focus pull"], "rangeLookEdgeHaze", {
+		Group("Look", Common("Haze", L["Own tint"], L["The mist's own tint; off, the mark's color."]),
+			R.Slider("rangeLookHazeStrength", L["Strength"], 10, 100, 5, "%", { scale = 100, tip = L["How thick the mist is."] })),
+		R.Group("Motion", Fade("Haze")),
+	} },
+	{ "Letterbox", L["Letterbox squeeze"], "rangeLookLetterbox", {
+		Group("Look", Common("Letterbox", L["Own color"], L["The bars' own color; off, the mark's."]),
+			R.Slider("rangeLookLetterboxHeight", L["Height per step"], 1, 10, 0.5, "%", { scale = 100,
+				tip = L["How far in each bar comes per step."] }),
+			R.Slider("rangeLookLetterboxFeather", L["Feather"], 0, 60, 2, "px", {
+				tip = L["A soft edge inside each bar; 0 is a hard edge."] })),
+		R.Group("Motion", Fade("Letterbox")),
+	} },
+	{ "Top", L["Top edge"], "rangeLookEdgeTop", {
+		Group("Look", Common("Top"),
+			R.Slider("rangeLookTopStrength", L["Strength"], 10, 100, 5, "%", { scale = 100, tip = L["How strong the glow is."] }),
+			R.Slider("rangeLookTopHeight", L["Height"], 2, 20, 1, "%", { scale = 100, tip = L["How far down it reaches, far out."] })),
+		R.Group("Motion", Fade("Top")),
+	} },
+	{ "Flash", L["One edge flash"], "rangeLookEdgeFlash", {
+		Group("Look", Common("Flash"),
+			R.Slider("rangeLookFlashStrength", L["Strength"], 10, 100, 5, "%", { scale = 100, tip = L["How bright the flash is."] }),
+			R.Slider("rangeLookFlashDepth", L["Depth"], 5, 30, 1, "%", { scale = 100, tip = L["How far in it reaches."] })),
+		R.Group("Motion", Length("Flash")),
+	} },
+	{ "Breathe", L["Camera breathes"], "rangeLookBreathe", {
+		R.Group("Motion",
+			R.Slider("rangeLookBreatheFar", L["How far"], 0.5, 5, 0.5, nil, { tip = L["How far back the camera eases, in yards."] }),
+			R.Slider("rangeLookBreatheSpeed", L["Speed"], 0, 20, 1, nil, {
+				tip = L["Yards a second it moves; 0 is the game's own zoom speed."] })),
+	} },
+	{ "Lean", L["Camera leans"], "rangeLookLean", {
+		R.Group("Motion",
+			R.Slider("rangeLookLeanTurn", L["Turn"], 10, 100, 5, "%", { scale = 100, tip = L["How far it turns toward your target."] }),
+			R.Slider("rangeLookLeanTilt", L["Tilt"], 0, 100, 5, "%", { scale = 100, tip = L["How far it tilts toward your target."] }),
+			Fade("Lean", L["How long it takes to turn and come back."])),
+	} },
+}
+ns.RANGE_LOOK_FRAMES = {} -- [the look's name] = its Studio frame id (Range Look Style's picker)
+ns.RANGE_LOOK_ORDER = {} -- { name, label } in the picker's order
+for i, each in ipairs(LOOKS) do
+	ns.RANGE_LOOK_ORDER[#ns.RANGE_LOOK_ORDER + 1] = { each[3], each[2] }
+	local id, label, name, groups = each[1], each[2], each[3], each[4]
+	ns.StyleFrame("range:" .. id, {
+		label = label, band = "Visions", sub = "Combat", subRank = 3 + i / 100, page = "Range Hint Style",
+		switch = "rangeHintStyle", shown = Shown, refresh = Refresh,
+		preview = function(parent, width) return ns.RangeLookPreview and ns.RangeLookPreview(parent, width, name) end,
+		test = Test, testing = Testing, stop = Stop,
+		parts = { { id = "look", label = L["Look"], groups = groups } },
+	})
+	ns.RANGE_LOOK_FRAMES[name] = "range:" .. id
+end
+-- (Its keys under Range Hint Style's switch: off, every look draws as it starts.)
+local keys = {}
+for id in pairs(ns.RANGE_LOOK_STYLE) do
+	for key in pairs(ns.DEFAULTS) do
+		if key:sub(1, #("rangeLook" .. id)) == "rangeLook" .. id and key ~= "rangeLook" .. id then keys[#keys + 1] = key end
+	end
+end
+if ns.SetPageMaster then ns.SetPageMaster(keys, "rangeHintStyle") end
+end) -- (ns.Module "style")

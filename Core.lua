@@ -539,7 +539,7 @@ local DEFAULTS = {
 	shoulderCamFollowBuffIcons = true,  -- ...its tracked buffs: icons
 	shoulderCamFollowBuffBars = true,   -- ...and bars
 	shoulderCamFollowSwing = true,      -- ...the swing timers
-	shoulderCamFollowRangeHint = true,  -- ...Range Hint's mark (UI/RangeHint.lua)
+	shoulderCamFollowRangeHint = true,  -- ...Range Hint's mark (Visions/RangeHint.lua)
 	shoulderCamFollowSpellAlerts = true, -- ...the game's proc alerts round the middle (SpellActivationOverlayFrame)
 	shoulderCamFollowLossOfControl = true, -- ...the game's loss of control alert (LossOfControlFrame)
 	shoulderCamFollowCombatText = true, -- ...the game's floating combat text about you (each message as it's placed)
@@ -1794,7 +1794,8 @@ for page, keys in pairs({
 	-- as Enable Style is (the user, 2026-11-25: it was a cascade that wrote the
 	-- pages' switches, so one ticked back by hand or a profile ran with it off).
 	visionsAll = { "handleHealVision", "damageVision", "lowHealth", "questVision", "rollWindow", "duelPlates",
-		"deathScreen", "teleportVision", "emoteVision", "cards", "windGuide" },
+		"deathScreen", "teleportVision", "emoteVision", "cards", "windGuide",
+		"handleRangeHint" }, -- (Range Vision, 2026-12-02: Visions/RangeHint.lua)
 	visualEffects = { "letterboxPage", "tintPage", "weatherPage", "graphicsPlus", "musicInCinematic" }, -- (the Atmosphere hub's pages' switches)
 	-- Style > General's Enable Style: the Style hub's pages' switches.
 	styleGeneral = { "ufStyle", "rfStyle", "abStyle", "prdStyle", "tooltipStyle", "handlePlateStyle", "plateNameStyle",
@@ -1885,7 +1886,7 @@ local LEFT_OUT = {}
 ns.LEFT_OUT_SWITCHES = LEFT_OUT
 ns.ModuleLeftOut("visions", function()
 	for _, key in ipairs({ "handleHealVision", "questVision", "rollWindow", "duelPlates", "damageVision",
-		"emoteVision", "cards", "lowHealth", "teleportVision", "deathScreen", "visionsAll" }) do -- (Enable Visions too: Audit 2026-11-25)
+		"emoteVision", "cards", "lowHealth", "teleportVision", "deathScreen", "handleRangeHint", "visionsAll" }) do -- (Enable Visions too: Audit 2026-11-25)
 		LEFT_OUT[key] = true
 	end
 end)

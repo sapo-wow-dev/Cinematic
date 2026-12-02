@@ -1,4 +1,4 @@
-"""Range Hint's marks (UI/RangeHint.lua, Style/RangeHintStyle.lua): each shape
+"""Range Hint's marks (Visions/RangeHint.lua, Style/RangeHintStyle.lua): each shape
 as a white, anti-aliased TGA (tinted in game), at three line weights, plus a
 soft glow copy of each drawn behind it.
   RangeMark_<shape>_<weight>.tga  shape: chevron, double, dot, ring, bracket,

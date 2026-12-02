@@ -1,0 +1,992 @@
+-- Cinematic: Range Hint's looks. Every way of showing how far your target is
+-- that we're trying, to keep what lands (the user, 2026-12-02: "build a bunch
+-- of different options and see which ones land"; Tools/range-looks-plan.md).
+-- Dev copy only, as Range Hint itself.
+--
+-- Its settings: the Range Hint icon's Settings tab, folder tabs by where the
+-- look shows, each tab a switch ("tabOn:Range Hint/looks:<n>"), a tick per
+-- look: Under you (today's chevron, a trail, a ripple), Nameplate (brackets,
+-- the name warming up, hanging dots, a dotted underline, a dim veil, a
+-- ripple), Screen edge (warm edge, focus pull, letterbox squeeze, top edge,
+-- one flash) and Camera (it breathes, it leans).
+--
+-- What it reads: Range Hint's state (Visions/RangeHint.lua), ten times a second:
+-- out of range or not, and steps, how many of your bar attacks at least as
+-- long as your spell don't reach yet (0 = in range). Never yards: the game
+-- gives addons none.
+--
+-- The nameplate looks hang only on the target's own plate: anything anchored
+-- to a plate may only depend on that plate (rule
+-- forever.plate.line-end-not-ours), so nothing joins it to you. No plate or a
+-- locked one: they don't show.
+local ADDON_NAME, ns = ...
+ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
+local ART = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\"
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+
+local DEFAULTS = ns.DEFAULTS
+-- One look at a time in each place (the user, 2026-12-02: "you should only be
+-- able to have one icon at a time"): each tab's out-of-range look is one
+-- choice, a list; what plays once as you come into range (a ripple, the
+-- flash) is a tick of its own, since it never shares the screen with the
+-- rest. Today's chevron to start with, nothing else (nobody's screen changes).
+local CHOICES = {
+	{ tab = 1, key = "rangeLookYou", default = "chevron", list = { "none", "chevron", "trail:dots", "trail:chevrons",
+		"trail:arc" } },
+	{ tab = 2, key = "rangeLookPlate", default = "none", list = { "none", "brackets", "dots", "underline", "name", "dim" } },
+	{ tab = 3, key = "rangeLookEdge", default = "none", list = { "none", "warm", "haze", "letterbox", "top" } },
+	{ tab = 4, key = "rangeLookCamera", default = "none", list = { "none", "breathe", "lean" } },
+}
+local TICKS = { { tab = 1, key = "rangeLookRippleYou" }, { tab = 2, key = "rangeLookRippleMob" },
+	{ tab = 3, key = "rangeLookEdgeFlash" } }
+-- Each look's name in the code, and the choice that is it ("trail": any trail).
+local LOOK_IS = {
+	rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookTrail = { "rangeLookYou", "trail" },
+	rangeLookBrackets = { "rangeLookPlate", "brackets" }, rangeLookHang = { "rangeLookPlate", "dots" },
+	rangeLookUnderline = { "rangeLookPlate", "underline" }, rangeLookNameWarm = { "rangeLookPlate", "name" },
+	rangeLookDim = { "rangeLookPlate", "dim" },
+	rangeLookEdgeWarm = { "rangeLookEdge", "warm" }, rangeLookEdgeHaze = { "rangeLookEdge", "haze" },
+	rangeLookLetterbox = { "rangeLookEdge", "letterbox" }, rangeLookEdgeTop = { "rangeLookEdge", "top" },
+	rangeLookBreathe = { "rangeLookCamera", "breathe" }, rangeLookLean = { "rangeLookCamera", "lean" },
+}
+local TAB_OF = {}
+for _, c in ipairs(CHOICES) do
+	DEFAULTS[c.key] = c.default
+	TAB_OF[c.key] = c.tab
+end
+for _, t in ipairs(TICKS) do
+	DEFAULTS[t.key] = false
+	TAB_OF[t.key] = t.tab
+end
+for look, is in pairs(LOOK_IS) do TAB_OF[look] = TAB_OF[is[1]] end
+ns.RANGE_LOOK_CHOICES, ns.RANGE_LOOK_TICKS = CHOICES, TICKS
+-- (Every look's name, for the tests and the driver's "anything on" check.)
+local LOOKS = {}
+for look in pairs(LOOK_IS) do LOOKS[#LOOKS + 1] = look end
+for _, t in ipairs(TICKS) do LOOKS[#LOOKS + 1] = t.key end
+table.sort(LOOKS)
+ns.RANGE_LOOKS = LOOKS
+ns.RANGE_LOOK_TABS = "Range Hint/looks"
+
+local function Choice(key)
+	local db = ns.db
+	local value = db and db[key]
+	if value == nil then value = DEFAULTS[key] end
+	return value
+end
+-- The trail's shape, from its choice: dots, chevrons, arc.
+local function TrailShape()
+	local value = tostring(Choice("rangeLookYou"))
+	return value:match("^trail:(%a+)$") or "dots"
+end
+
+-- A look's on: Range Vision on, its tab on, its choice picked (or its tick on).
+local function On(key)
+	if not (ns.RangeHintOn and ns.RangeHintOn()) then return false end
+	local db = ns.db
+	if not db then return false end
+	local tab = TAB_OF[key]
+	if not tab or db[("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, tab)] == false then return false end
+	local is = LOOK_IS[key]
+	if is then
+		local value = tostring(Choice(is[1]))
+		if is[2] == "trail" then return value:sub(1, 6) == "trail:" end
+		return value == is[2]
+	end
+	return Choice(key) and true or false
+end
+ns.RangeLookOn = On
+
+-- Turns one look on or off as its tab's list or tick would (the tests).
+-- On: its choice picked (a trail: its shape kept, or dots). Off: that
+-- choice back to none, only if it's the one picked.
+function ns.RangeLookSet(key, on, shape)
+	local db = ns.GetDB and ns.GetDB() or ns.db
+	local is = LOOK_IS[key]
+	if not is then
+		db[key] = on and true or false
+		return key, db[key]
+	end
+	local want = is[2] == "trail" and ("trail:" .. (shape or TrailShape())) or is[2]
+	if on then
+		db[is[1]] = want
+	elseif On(key) or Choice(is[1]) == want then
+		db[is[1]] = "none"
+	end
+	return is[1], db[is[1]]
+end
+
+local function Ease(now, want, elapsed, time)
+	if now == want then return now end
+	local step = elapsed / time
+	if want > now then return math.min(want, now + step) end
+	return math.max(want, now - step)
+end
+
+local function Color()
+	local st = ns.RangeHint and ns.RangeHint.State()
+	if ns.RangeHintMarkColor then return ns.RangeHintMarkColor(st and st.spell) end
+	return 0.94, 0.54, 0.31
+end
+
+-- Where the looks show: as Range Vision's own mark does (its Show in row,
+-- Visions/RangeHint.lua's ns.RangeVisionHere), and only with the screen's UI up.
+local function Shown()
+	local f = _G.CinematicRangeHint
+	if not f or not f:IsVisible() then return 0 end
+	return ns.RangeVisionHere and not ns.RangeVisionHere() and 0 or 1
+end
+
+-- ---------------------------------------------------------------------------
+-- Each look's own style (Range Look Style, Tools/range-looks-style-plan.md,
+-- the user 2026-12-02: "each setting gets its own style page"). Every look:
+-- its own color or the mark's (Own off: the mark's, as before), Opacity,
+-- Fade (seconds to come and go); then its own. The defaults are today's
+-- look, here, so the looks draw as before with Style left out; with Style,
+-- they read through Range Hint Style's switch (ns.RangeHintLook: its page
+-- off, these defaults).
+-- ---------------------------------------------------------------------------
+local STYLE = {
+	-- id = { own color to start with (r, g, b) or nil: the mark's; fields }
+	Trail = { nil, { Size = 1, Spacing = 18, Most = 4, Rise = 30, ArcWidth = 80 } },
+	RippleYou = { nil, { Size = 200, Line = "bold", Length = 0.9, Rings = 1 } },
+	RippleMob = { nil, { Size = 200, Line = "bold", Length = 0.9, Rings = 1 } },
+	Brackets = { nil, { Corner = 12, Thick = 2, Gap = 9, Shut = true } },
+	Hang = { nil, { Size = 1, Spacing = 14, Most = 4 } },
+	Underline = { nil, { Thick = 12, Dots = 10, Gap = 3 } },
+	Name = { nil, { FarR = 0.62, FarG = 0.72, FarB = 0.88 } },
+	Dim = { { 0, 0, 0 }, { Dark = 0.55 } },
+	Warm = { nil, { Depth = 0.07, Strength = 0.6, Sides = "all" } },
+	Haze = { { 0.92, 0.88, 0.97 }, { Strength = 0.8 } },
+	Letterbox = { { 0, 0, 0 }, { Height = 0.045, Feather = 0 } }, -- (Feather: px of soft edge inside each bar, 0 none)
+	Top = { nil, { Height = 0.08, Strength = 0.65 } },
+	Flash = { nil, { Depth = 0.15, Strength = 0.6, Length = 0.8 } },
+	Breathe = { false, { Far = 1.5, Speed = 0 } }, -- (Speed: yards a second, 0 the game's own zoom speed)
+	Lean = { false, { Turn = 0.5, Tilt = 0.4 } },
+}
+ns.RANGE_LOOK_STYLE = STYLE
+for id, def in pairs(STYLE) do
+	local p = "rangeLook" .. id
+	if def[1] ~= false then -- (the camera's two have no color or opacity)
+		DEFAULTS[p .. "Own"] = def[1] ~= nil
+		local c = def[1] or { 0.94, 0.54, 0.31 }
+		DEFAULTS[p .. "R"], DEFAULTS[p .. "G"], DEFAULTS[p .. "B"] = c[1], c[2], c[3]
+		DEFAULTS[p .. "Alpha"] = 1
+	end
+	DEFAULTS[p .. "Fade"] = id == "Lean" and 0.8 or 0.2
+	for field, value in pairs(def[2]) do DEFAULTS[p .. field] = value end
+end
+-- Which style a look's name uses (its list's entry, its tick).
+local STYLE_OF = {
+	rangeLookTrail = "Trail", rangeLookRippleYou = "RippleYou", rangeLookRippleMob = "RippleMob",
+	rangeLookBrackets = "Brackets", rangeLookHang = "Hang", rangeLookUnderline = "Underline",
+	rangeLookNameWarm = "Name", rangeLookDim = "Dim", rangeLookEdgeWarm = "Warm", rangeLookEdgeHaze = "Haze",
+	rangeLookLetterbox = "Letterbox", rangeLookEdgeTop = "Top", rangeLookEdgeFlash = "Flash",
+	rangeLookBreathe = "Breathe", rangeLookLean = "Lean",
+}
+ns.RANGE_LOOK_STYLE_OF = STYLE_OF
+
+-- A look's setting now: Range Hint Style's (its page on), else the default.
+local function S(id, field)
+	local key = "rangeLook" .. id .. field
+	local look = ns.RangeHintLook
+	local value = look and look[key]
+	if value == nil then value = DEFAULTS[key] end
+	return value
+end
+ns.RangeLookStyle = S
+-- A look's color: its own, or the mark's (r, g, b).
+local function LookColor(id, r, g, b)
+	if S(id, "Own") then return S(id, "R") or r, S(id, "G") or g, S(id, "B") or b end
+	return r, g, b
+end
+local function Num(id, field, low, high)
+	local value = tonumber(S(id, field)) or tonumber(DEFAULTS["rangeLook" .. id .. field]) or 0
+	if low and value < low then value = low end
+	if high and value > high then value = high end
+	return value
+end
+
+-- ---------------------------------------------------------------------------
+-- The state the looks draw from, one for the screen and one per preview:
+-- steps (eased per look, by its own Fade), the most there are, and what's
+-- left of each one-shot.
+-- ---------------------------------------------------------------------------
+local RIPPLE_TIME, FLASH_TIME = 0.9, 0.8 -- (their Lengths to start with)
+local oneShotScale = 1 -- (the kit test slows the ripples and flash so a paced shot catches them)
+local function NewState()
+	return { target = 0, kOf = {}, maxSteps = 1, wasIn = nil, rippleYou = 0, rippleMob = 0, flash = 0,
+		rippleYouLen = RIPPLE_TIME, rippleMobLen = RIPPLE_TIME, flashLen = FLASH_TIME }
+end
+local live = NewState()
+local function K(st, id) return st.kOf[id] or 0 end
+local function Advance(st, elapsed)
+	for id in pairs(STYLE) do
+		st.kOf[id] = Ease(st.kOf[id] or 0, st.target, elapsed, math.max(0.01, Num(id, "Fade")))
+	end
+	st.rippleYou = math.max(0, st.rippleYou - elapsed)
+	st.rippleMob = math.max(0, st.rippleMob - elapsed)
+	st.flash = math.max(0, st.flash - elapsed)
+end
+-- Coming into range: the one-shots, each its own Length.
+local function Arrive(st)
+	st.rippleYouLen = Num("RippleYou", "Length", 0.2) * oneShotScale
+	st.rippleMobLen = Num("RippleMob", "Length", 0.2) * oneShotScale
+	st.flashLen = Num("Flash", "Length", 0.2) * oneShotScale
+	st.rippleYou, st.rippleMob, st.flash = st.rippleYouLen, st.rippleMobLen, st.flashLen
+end
+-- (The RangeMark textures are 64 px with the shape a small share of it: an
+-- 11 px dot drew about 3 px, run qa5fa. Sizes here are the texture's.)
+local DOT = 3
+local RING = { thin = "RangeMark_ring_thin", normal = "RangeMark_ring_normal", bold = "RangeMark_ring_bold" }
+
+-- ---------------------------------------------------------------------------
+-- A rig: every look's frames, drawn on the screen (the live one) or on a
+-- preview's stage (Range Look Style), by the same code (preview-match rule).
+-- spec: { you = parent under you, plate = parent of the plate holder, edge =
+-- parent of the edge layer, height = function: the edge layer's height,
+-- live = true for the screen's }.
+-- ---------------------------------------------------------------------------
+local EDGE_POINTS = {
+	TOP = { "TOPLEFT", "TOPRIGHT" }, BOTTOM = { "BOTTOMLEFT", "BOTTOMRIGHT" },
+	LEFT = { "TOPLEFT", "BOTTOMLEFT" }, RIGHT = { "TOPRIGHT", "BOTTOMRIGHT" },
+}
+local function MakeRig(spec)
+	local rig = { live = spec.live, height = spec.height }
+	-- Under you: the trail and the ripple.
+	local you = CreateFrame("Frame", nil, spec.you)
+	you:SetSize(1, 1)
+	you:SetPoint("CENTER", spec.you, "CENTER", 0, 0)
+	rig.you, rig.pips = you, {}
+	for i = 1, 4 do
+		local t = you:CreateTexture(nil, "ARTWORK")
+		t:SetAlpha(0)
+		rig.pips[i] = t
+	end
+	rig.ringYou = {}
+	for i = 1, 2 do
+		local t = you:CreateTexture(nil, "ARTWORK")
+		t:SetPoint("CENTER", you, "CENTER", 0, -6)
+		t:SetAlpha(0)
+		rig.ringYou[i] = t
+	end
+	-- On the target's nameplate: one holder over its bar, the looks round it.
+	local plate = CreateFrame("Frame", spec.live and "CinematicRangePlateLooks" or nil, spec.plate)
+	plate:SetSize(1, 1)
+	if spec.live then plate:SetFrameStrata("LOW") end
+	plate:Hide()
+	rig.plate = plate
+	local function Tex(layer, sub)
+		local t = plate:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
+		t:SetAlpha(0)
+		return t
+	end
+	rig.corners = {}
+	for i = 1, 8 do
+		rig.corners[i] = Tex()
+		rig.corners[i]:SetTexture(WHITE)
+	end
+	rig.hang = {}
+	for i = 1, 4 do
+		rig.hang[i] = Tex()
+		rig.hang[i]:SetTexture(ART .. "RangeMark_dot_normal")
+	end
+	rig.underline = Tex()
+	rig.veil = Tex("OVERLAY", 7)
+	rig.veil:SetTexture(WHITE)
+	rig.ringMob = {}
+	for i = 1, 2 do rig.ringMob[i] = Tex() end
+	rig.nameCopy = plate:CreateFontString(nil, "OVERLAY")
+	rig.nameCopy:SetAlpha(0)
+	-- The edges: one layer (the screen's: over the world, under the UI; it
+	-- stays when CineMode hides the UI, ns.AddOverlay).
+	local edge = CreateFrame("Frame", spec.live and "CinematicRangeEdge" or nil, spec.edge)
+	edge:SetAllPoints(spec.edge)
+	if spec.live then
+		edge:SetFrameStrata("BACKGROUND")
+		edge:SetFrameLevel(1)
+	end
+	edge:EnableMouse(false)
+	edge:Hide()
+	if spec.live and ns.AddOverlay then ns.AddOverlay(edge) end
+	rig.edge = edge
+	local function Edges(layer)
+		local set = {}
+		for i, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+			local t = edge:CreateTexture(nil, layer, nil, i)
+			for _, point in ipairs(EDGE_POINTS[side]) do t:SetPoint(point, edge, point) end
+			t:Hide()
+			set[side] = t
+		end
+		return set
+	end
+	rig.warm, rig.flashEdges = Edges("ARTWORK"), Edges("OVERLAY")
+	rig.haze = edge:CreateTexture(nil, "BACKGROUND")
+	rig.haze:SetAllPoints()
+	rig.haze:SetTexture(ART .. "Focus")
+	rig.haze:SetAlpha(0)
+	rig.barTop = edge:CreateTexture(nil, "BORDER")
+	rig.barTop:SetPoint("TOPLEFT")
+	rig.barTop:SetPoint("TOPRIGHT")
+	rig.barBottom = edge:CreateTexture(nil, "BORDER")
+	rig.barBottom:SetPoint("BOTTOMLEFT")
+	rig.barBottom:SetPoint("BOTTOMRIGHT")
+	-- (Each bar's soft inner edge, Letterbox's Feather: a gradient from the
+	-- bar's color, its strength in its colors, rule forever.texture.gradient-keeps-alpha.)
+	rig.featherTop = edge:CreateTexture(nil, "BORDER", nil, 1)
+	rig.featherTop:SetPoint("TOPLEFT", rig.barTop, "BOTTOMLEFT")
+	rig.featherTop:SetPoint("TOPRIGHT", rig.barTop, "BOTTOMRIGHT")
+	rig.featherTop:Hide()
+	rig.featherBottom = edge:CreateTexture(nil, "BORDER", nil, 1)
+	rig.featherBottom:SetPoint("BOTTOMLEFT", rig.barBottom, "TOPLEFT")
+	rig.featherBottom:SetPoint("BOTTOMRIGHT", rig.barBottom, "TOPRIGHT")
+	rig.featherBottom:Hide()
+	rig.topGlow = edge:CreateTexture(nil, "ARTWORK", nil, 5)
+	rig.topGlow:SetPoint("TOPLEFT")
+	rig.topGlow:SetPoint("TOPRIGHT")
+	rig.topGlow:Hide()
+	return rig
+end
+
+-- The plate holder's pieces placed on it (only on it: anything hung on a plate
+-- may only depend on that plate, rule forever.plate.line-end-not-ours), and
+-- the name copy's sides on the name's. bar: the plate's bar (or the preview's).
+local function PlacePlate(rig, bar, name)
+	local plate = rig.plate
+	plate:ClearAllPoints()
+	plate:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+	plate:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+	for i = 1, 8 do rig.corners[i]:ClearAllPoints() end
+	for _, t in ipairs(rig.hang) do t:ClearAllPoints() end
+	rig.underline:ClearAllPoints()
+	rig.underline:SetTexture(ART .. "RangeMark_dot_normal", "REPEAT", "REPEAT")
+	rig.veil:ClearAllPoints()
+	rig.veil:SetPoint("TOPLEFT", plate, "TOPLEFT", -3, 18)
+	rig.veil:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", 3, -3)
+	for _, t in ipairs(rig.ringMob) do
+		t:ClearAllPoints()
+		t:SetPoint("CENTER", plate, "CENTER", 0, 0)
+	end
+	rig.nameCopy:ClearAllPoints()
+	-- (Its sides on the name's, one line: cut short where the game's is,
+	-- run qa5fa: unbounded it showed the whole name over "Young Wetlands Croc...".)
+	if name then
+		rig.nameCopy:SetPoint("LEFT", name, "LEFT", 0, 0)
+		rig.nameCopy:SetPoint("RIGHT", name, "RIGHT", 0, 0)
+		rig.nameCopy:SetWordWrap(false)
+		pcall(function() rig.nameCopy:SetJustifyH(name:GetJustifyH() or "CENTER") end)
+	end
+	rig.nameOf = name
+end
+
+-- A ripple's rings: grow to its Size over its Length, one ring or two.
+local function DrawRipple(rings, left, length, id, start, alpha, r, g, b, flat)
+	local count = Num(id, "Rings", 1, 2)
+	local line = RING[S(id, "Line")] or RING.bold
+	for i, t in ipairs(rings) do
+		local delay = (i - 1) * 0.25 * length
+		local p = left > 0 and (1 - (left + delay) / length) or 1
+		if i <= count and left > 0 and p >= 0 and p < 1 then
+			t:SetTexture(ART .. line)
+			local w = start + p * Num(id, "Size", 20)
+			t:SetSize(w, w * flat)
+			t:SetVertexColor(r, g, b)
+			t:SetAlpha((1 - p) * alpha * Num(id, "Alpha", 0, 1))
+		else
+			t:SetAlpha(0)
+		end
+	end
+end
+
+-- Under you. want(name): whether that look draws.
+local function DrawYou(rig, st, want, alpha, r, g, b)
+	local trail = want("rangeLookTrail")
+	local shape = TrailShape()
+	local k = K(st, "Trail")
+	local tr, tg, tb = LookColor("Trail", r, g, b)
+	local size, spacing, rise = Num("Trail", "Size", 0.3, 3), Num("Trail", "Spacing", 4), Num("Trail", "Rise", 0)
+	local most, arc = Num("Trail", "Most", 1, 4), Num("Trail", "ArcWidth", 10)
+	local opacity = Num("Trail", "Alpha", 0, 1)
+	for i, t in ipairs(rig.pips) do
+		-- (Pip i shows while more than i-1 steps are left: the far ones first go.)
+		local a = trail and i <= most and math.max(0, math.min(1, k - (i - 1))) or 0
+		if a > 0 then
+			t:ClearAllPoints()
+			if shape == "chevrons" then
+				t:SetTexture(ART .. "RangeMark_chevron_normal")
+				t:SetTexCoord(0, 1, 1, 0) -- (pointing up, ahead: the mark's points down at you, run q8eba)
+				t:SetSize(36 * size, 36 * size)
+				t:SetPoint("CENTER", rig.you, "CENTER", 0, rise + (i - 1) * spacing)
+			elseif shape == "arc" then
+				t:SetTexture(ART .. "RangeMark_dot_normal")
+				t:SetTexCoord(0, 1, 0, 1)
+				t:SetSize(12 * DOT * size, 8 * DOT * size)
+				local angle = math.rad(90 + ((i - 1) - 1.5) * 22)
+				t:SetPoint("CENTER", rig.you, "CENTER", math.cos(angle) * arc, math.sin(angle) * 26 + rise * 0.2)
+			else
+				t:SetTexture(ART .. "RangeMark_dot_normal")
+				t:SetTexCoord(0, 1, 0, 1)
+				local dot = (10 - (i - 1) * 1.5) * DOT * size
+				t:SetSize(dot, dot)
+				t:SetPoint("CENTER", rig.you, "CENTER", 0, rise + (i - 1) * spacing)
+			end
+			t:SetVertexColor(tr, tg, tb)
+		end
+		t:SetAlpha(a * alpha * opacity * (1 - (i - 1) * 0.12))
+	end
+	if st.rippleYou > 0 and want("rangeLookRippleYou") then
+		local rr, rg, rb = LookColor("RippleYou", r, g, b)
+		DrawRipple(rig.ringYou, st.rippleYou, st.rippleYouLen, "RippleYou", 40, alpha, rr, rg, rb, 0.32)
+	else
+		for _, t in ipairs(rig.ringYou) do t:SetAlpha(0) end
+	end
+end
+
+local function PlaceCorners(rig, gap)
+	local L, thick = Num("Brackets", "Corner", 4), Num("Brackets", "Thick", 1)
+	local spots = { { "TOPLEFT", -1, 1 }, { "TOPRIGHT", 1, 1 }, { "BOTTOMLEFT", -1, -1 }, { "BOTTOMRIGHT", 1, -1 } }
+	for i, spot in ipairs(spots) do
+		local point, sx, sy = spot[1], spot[2], spot[3]
+		local x, y = sx * (6 + gap), sy * (4 + gap * 0.6)
+		local h, v = rig.corners[i * 2 - 1], rig.corners[i * 2]
+		h:ClearAllPoints()
+		h:SetSize(L, thick)
+		h:SetPoint(point, rig.plate, point, x, y)
+		v:ClearAllPoints()
+		v:SetSize(thick, L)
+		v:SetPoint(point, rig.plate, point, x, y)
+	end
+end
+
+-- On the target's nameplate (the rig's holder already placed on it).
+local function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
+	-- Brackets: wide apart far, a step in per spell that reaches; shut and
+	-- gone in range (they flash as they close, if Shut is on).
+	local bracketA = 0
+	local kb = K(st, "Brackets")
+	if want("rangeLookBrackets") then
+		bracketA = outNow and 1 or (S("Brackets", "Shut") and math.max(0, st.flash / math.max(0.01, st.flashLen)) or 0)
+		if not outNow and kb > 0.01 then bracketA = math.max(bracketA, math.min(1, kb)) end
+		PlaceCorners(rig, kb * Num("Brackets", "Gap", 0))
+	end
+	local cr, cg, cb = LookColor("Brackets", r, g, b)
+	for _, t in ipairs(rig.corners) do
+		t:SetVertexColor(cr, cg, cb)
+		t:SetAlpha(bracketA * alpha * 0.95 * Num("Brackets", "Alpha", 0, 1))
+	end
+	-- Hanging dots: one per step left, the lowest goes first.
+	local hangOn, kh = want("rangeLookHang"), K(st, "Hang")
+	local hr, hg, hb = LookColor("Hang", r, g, b)
+	local hsize, hspace, hmost = Num("Hang", "Size", 0.3, 3), Num("Hang", "Spacing", 4), Num("Hang", "Most", 1, 4)
+	for i, t in ipairs(rig.hang) do
+		local a = hangOn and i <= hmost and math.max(0, math.min(1, kh - (i - 1))) or 0
+		local size = (7 - (i - 1)) * DOT * hsize
+		t:ClearAllPoints()
+		t:SetPoint("CENTER", rig.plate, "BOTTOM", 0, -12 - (i - 1) * hspace)
+		t:SetSize(size, size)
+		t:SetVertexColor(hr, hg, hb)
+		t:SetAlpha(a * alpha * (0.95 - (i - 1) * 0.12) * Num("Hang", "Alpha", 0, 1))
+	end
+	-- Dotted underline: while out of range.
+	local ur, ug, ub = LookColor("Underline", r, g, b)
+	local gap = Num("Underline", "Gap", 0)
+	rig.underline:ClearAllPoints()
+	rig.underline:SetPoint("TOPLEFT", rig.plate, "BOTTOMLEFT", 0, -gap)
+	rig.underline:SetPoint("TOPRIGHT", rig.plate, "BOTTOMRIGHT", 0, -gap)
+	rig.underline:SetHeight(Num("Underline", "Thick", 2))
+	rig.underline:SetTexCoord(0, Num("Underline", "Dots", 2), 0, 1)
+	rig.underline:SetVertexColor(ur, ug, ub)
+	rig.underline:SetAlpha(want("rangeLookUnderline") and math.min(1, K(st, "Underline")) * alpha * 0.9
+		* Num("Underline", "Alpha", 0, 1) or 0)
+	-- Dim: a dark veil over the plate while out of range.
+	local dr, dg, db = LookColor("Dim", 0, 0, 0)
+	rig.veil:SetVertexColor(dr, dg, db)
+	rig.veil:SetAlpha(want("rangeLookDim") and math.min(1, K(st, "Dim")) * alpha * Num("Dim", "Dark", 0, 1)
+		* Num("Dim", "Alpha", 0, 1) or 0)
+	-- Ripple: rings round the bar as you come into range.
+	if st.rippleMob > 0 and want("rangeLookRippleMob") then
+		local rr, rg, rb = LookColor("RippleMob", r, g, b)
+		DrawRipple(rig.ringMob, st.rippleMob, st.rippleMobLen, "RippleMob", 80, alpha, rr, rg, rb, 0.3)
+	else
+		for _, t in ipairs(rig.ringMob) do t:SetAlpha(0) end
+	end
+	-- The name warms up: our own copy laid over the name, its font and words
+	-- (rule forever.plate.name-restricted: both readable), its color from far
+	-- (cool) to near (the look's) as you close in. Color only, never size.
+	local name = rig.nameOf
+	if want("rangeLookNameWarm") and name then
+		local ok = pcall(function()
+			local font, size, flags = name:GetFont()
+			if font then rig.nameCopy:SetFont(font, size, flags) end
+			rig.nameCopy:SetText(name:GetText() or "")
+		end)
+		local nr, ng, nb = LookColor("Name", r, g, b)
+		local fr, fg, fb = Num("Name", "FarR", 0, 1), Num("Name", "FarG", 0, 1), Num("Name", "FarB", 0, 1)
+		local t = st.maxSteps > 0 and math.min(1, K(st, "Name") / st.maxSteps) or 0
+		rig.nameCopy:SetTextColor(nr + (fr - nr) * t, ng + (fg - ng) * t, nb + (fb - nb) * t)
+		rig.nameCopy:SetAlpha(ok and alpha * Num("Name", "Alpha", 0, 1) or 0)
+	else
+		rig.nameCopy:SetAlpha(0)
+	end
+end
+
+-- (A texture given a gradient keeps its alpha at 1 on Forever: SetAlpha(0)
+-- and SetAlpha(0.6) after SetGradient both read back 1.00 and the edges
+-- stayed on screen, run qad1f; rule forever.texture.gradient-keeps-alpha.
+-- So the strength goes into the gradient's own colors, and nothing shown
+-- is hidden, never faded to 0.)
+local function Gradient(t, vertical, r, g, b, a, fromStart)
+	local strong = CreateColor and CreateColor(r, g, b, a)
+	local none = CreateColor and CreateColor(r, g, b, 0)
+	t:SetTexture(WHITE)
+	if strong and t.SetGradient then
+		-- (SetGradient(orientation, from, to): VERTICAL runs bottom to top,
+		-- HORIZONTAL left to right.)
+		if fromStart then
+			t:SetGradient(vertical and "VERTICAL" or "HORIZONTAL", strong, none)
+		else
+			t:SetGradient(vertical and "VERTICAL" or "HORIZONTAL", none, strong)
+		end
+	elseif t.SetGradientAlpha then
+		if fromStart then
+			t:SetGradientAlpha(vertical and "VERTICAL" or "HORIZONTAL", r, g, b, a, r, g, b, 0)
+		else
+			t:SetGradientAlpha(vertical and "VERTICAL" or "HORIZONTAL", r, g, b, 0, r, g, b, a)
+		end
+	end
+end
+local function GradientShown(t, vertical, r, g, b, a, fromStart)
+	if a <= 0.005 then
+		t:Hide()
+		return
+	end
+	Gradient(t, vertical, r, g, b, a, fromStart)
+	t:Show()
+end
+local function HideAll(set)
+	for _, t in pairs(set) do t:Hide() end
+end
+-- sides: "all", "tb" (top and bottom), "lr" (left and right).
+local function ColorEdges(set, depth, r, g, b, a, sides)
+	for side, t in pairs(set) do
+		local vertical = side == "TOP" or side == "BOTTOM"
+		local on = sides == nil or sides == "all" or (sides == "tb" and vertical) or (sides == "lr" and not vertical)
+		if vertical then t:SetHeight(math.max(1, depth)) else t:SetWidth(math.max(1, depth)) end
+		-- (Strong at the screen's side: the bottom edge's start is its bottom,
+		-- the top edge's its top; left's its left.)
+		GradientShown(t, vertical, r, g, b, on and a or 0, side == "BOTTOM" or side == "LEFT")
+	end
+end
+
+local function DrawEdges(rig, st, want, alpha, r, g, b)
+	local h = rig.height() or 768
+	local any = want("rangeLookEdgeWarm") or want("rangeLookEdgeHaze") or want("rangeLookLetterbox")
+		or want("rangeLookEdgeTop") or (st.flash > 0 and want("rangeLookEdgeFlash"))
+	if not any then
+		rig.edge:Hide()
+		return
+	end
+	rig.edge:Show()
+	local function Share(id) return st.maxSteps > 0 and math.min(1, K(st, id) / st.maxSteps) or 0 end
+	if want("rangeLookEdgeWarm") then
+		local wr, wg, wb = LookColor("Warm", r, g, b)
+		ColorEdges(rig.warm, h * (0.02 + Num("Warm", "Depth", 0) * Share("Warm")), wr, wg, wb,
+			math.min(1, K(st, "Warm")) * alpha * Num("Warm", "Strength", 0, 1) * Num("Warm", "Alpha", 0, 1), S("Warm", "Sides"))
+	else
+		HideAll(rig.warm)
+	end
+	local zr, zg, zb = LookColor("Haze", r, g, b)
+	rig.haze:SetVertexColor(zr, zg, zb)
+	rig.haze:SetAlpha(want("rangeLookEdgeHaze") and Share("Haze") * alpha * Num("Haze", "Strength", 0, 1)
+		* Num("Haze", "Alpha", 0, 1) or 0)
+	local bar = want("rangeLookLetterbox") and h * Num("Letterbox", "Height", 0) * K(st, "Letterbox") or 0
+	local lr, lg, lb = LookColor("Letterbox", 0, 0, 0)
+	local barAlpha = bar > 0.5 and alpha * Num("Letterbox", "Alpha", 0, 1) or 0
+	for _, t in ipairs({ rig.barTop, rig.barBottom }) do
+		t:SetColorTexture(lr, lg, lb, 1)
+		t:SetHeight(math.max(0.01, bar))
+		t:SetAlpha(barAlpha)
+	end
+	-- Its feather: a soft edge inside each bar, as deep as Feather (no deeper
+	-- than the bar's own height times two), strong at the bar, gone inward.
+	local feather = barAlpha > 0 and math.min(Num("Letterbox", "Feather", 0), bar * 2) or 0
+	if feather > 0.5 then
+		rig.featherTop:SetHeight(feather)
+		rig.featherBottom:SetHeight(feather)
+		GradientShown(rig.featherTop, true, lr, lg, lb, barAlpha, false)
+		GradientShown(rig.featherBottom, true, lr, lg, lb, barAlpha, true)
+	else
+		rig.featherTop:Hide()
+		rig.featherBottom:Hide()
+	end
+	if want("rangeLookEdgeTop") and K(st, "Top") > 0.01 then
+		local pr, pg, pb = LookColor("Top", r, g, b)
+		rig.topGlow:SetHeight(h * (0.05 + Num("Top", "Height", 0) * Share("Top")))
+		GradientShown(rig.topGlow, true, pr, pg, pb, math.min(1, K(st, "Top")) * alpha * Num("Top", "Strength", 0, 1)
+			* Num("Top", "Alpha", 0, 1), false)
+	else
+		rig.topGlow:Hide()
+	end
+	if st.flash > 0 and want("rangeLookEdgeFlash") then
+		local fr, fg, fb = LookColor("Flash", r, g, b)
+		ColorEdges(rig.flashEdges, h * Num("Flash", "Depth", 0), fr, fg, fb,
+			(st.flash / math.max(0.01, st.flashLen)) * alpha * Num("Flash", "Strength", 0, 1) * Num("Flash", "Alpha", 0, 1))
+	else
+		HideAll(rig.flashEdges)
+	end
+end
+
+-- The screen's rig: under Range Vision's mark, on the target's plate, the
+-- whole screen's edges.
+local rig = MakeRig({ you = _G.CinematicRangeHint or UIParent, plate = UIParent, edge = UIParent, live = true,
+	height = function() return UIParent:GetHeight() end })
+local you, pips, plateLooks, edge = rig.you, rig.pips, rig.plate, rig.edge
+
+local plateOf -- (the plate the holder hangs on now)
+local placeError -- (the last anchoring error, for the test)
+local function BarOf(plate)
+	local uf = plate and plate.UnitFrame
+	if not uf then return nil end
+	return uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar) or uf.name or uf
+end
+-- Hangs the screen's holder on the target's plate; false with none (or locked).
+local function Hang()
+	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
+	-- (Reachable: not forbidden, and not refusing our code in a fight, known
+	-- error region-refuses-tainted-code.)
+	if not plate or not (ns.Reachable and ns.Reachable(plate)) then
+		plateOf = nil
+		return false
+	end
+	if plate == plateOf then return true end
+	local bar = BarOf(plate)
+	if not bar then return false end
+	local ok, err = pcall(PlacePlate, rig, bar, plate.UnitFrame and plate.UnitFrame.name)
+	if not ok then
+		placeError = tostring(err)
+		ns.Log("range", "looks: can't hang on the plate: " .. placeError)
+		plateOf = nil
+		return false
+	end
+	plateOf = plate
+	return true
+end
+
+-- ---------------------------------------------------------------------------
+-- The camera: breathes (eases back while out of range, back to your zoom in
+-- range) and leans (the game's enemy focus turn, eased up while out of
+-- range, down in range; as Shoulder Cam's Turn to your target, skipped while
+-- that's on). In a fight: untested.
+-- ---------------------------------------------------------------------------
+local breathedOut = false -- (the zoom you had before it eased back, or false)
+-- (Back to the zoom you had, not a fixed step in: run qa5fa, at the most
+-- zoom the step out did nothing and the step in brought it 1.5 closer, 15.2
+-- to 13.5.)
+local function Zoom()
+	local ok, zoom = pcall(GetCameraZoom)
+	return ok and type(zoom) == "number" and zoom or nil
+end
+-- Its Speed: the game's zoom speed (cameraZoomSpeed) held at it while the
+-- camera moves (Core's ns.SetHeldSpeed: yours noted, given back after), then
+-- let go a moment after it gets there. 0: the game's own speed, nothing held.
+local BREATHE_WHO, ZOOM_SPEED = "range:breathe", "cameraZoomSpeed"
+local breatheHold -- (the latest hold's token: an older one's timer lets nothing go)
+local function BreatheSpeed(distance)
+	local speed = Num("Breathe", "Speed", 0, 50)
+	if speed <= 0 or not (ns.SetHeldSpeed and ns.ReleaseSpeed) then return end
+	ns.SetHeldSpeed(BREATHE_WHO, ZOOM_SPEED, speed)
+	local token = {}
+	breatheHold = token
+	C_Timer.After(distance / speed + 0.4, function()
+		if breatheHold == token then
+			breatheHold = nil
+			ns.ReleaseSpeed(BREATHE_WHO, ZOOM_SPEED)
+		end
+	end)
+end
+local function Breathe(outNow)
+	local want = outNow and On("rangeLookBreathe") and UnitExists("target")
+	if want and not breathedOut then
+		breathedOut = Zoom() or 0
+		local far = Num("Breathe", "Far", 0.2, 10)
+		BreatheSpeed(far)
+		if CameraZoomOut then pcall(CameraZoomOut, far) end
+	elseif not want and breathedOut then
+		local now = Zoom()
+		local back = now and math.max(0, now - breathedOut) or Num("Breathe", "Far", 0.2, 10)
+		if back > 0.05 then
+			BreatheSpeed(back)
+			if CameraZoomIn then pcall(CameraZoomIn, back) end
+		end
+		breathedOut = false
+	end
+end
+
+local LEAN = { enable = "test_cameraTargetFocusEnemyEnable", yaw = "test_cameraTargetFocusEnemyStrengthYaw",
+	pitch = "test_cameraTargetFocusEnemyStrengthPitch" }
+local leanShare, leanSaved = 0, nil
+local function Lean(outNow, elapsed)
+	local mine = On("rangeLookLean") and not (ns.db and ns.db.shoulderCamTargetTurn)
+	if mine and not leanSaved then
+		leanSaved = { GetCVar(LEAN.enable), GetCVar(LEAN.yaw), GetCVar(LEAN.pitch) }
+		pcall(SetCVar, LEAN.enable, "1")
+	end
+	if not leanSaved then return end
+	local want = (mine and outNow and UnitExists("target")) and 1 or 0
+	local before = leanShare
+	local fade = math.max(0.05, Num("Lean", "Fade"))
+	leanShare = Ease(leanShare, want, elapsed, want > leanShare and fade or fade * 0.75)
+	if leanShare ~= before or not mine then
+		-- (Written only when it moves a step of 0.02: each write of a test_
+		-- setting prints a console line, 131 in run q8eba's ease.)
+		local eased = leanShare * leanShare * (3 - 2 * leanShare)
+		local yaw = ("%.2f"):format(math.floor(eased * Num("Lean", "Turn", 0, 1) / 0.02 + 0.5) * 0.02)
+		local pitch = ("%.2f"):format(math.floor(eased * Num("Lean", "Tilt", 0, 1) / 0.02 + 0.5) * 0.02)
+		if yaw ~= LEAN.lastYaw then pcall(SetCVar, LEAN.yaw, yaw) LEAN.lastYaw = yaw end
+		if pitch ~= LEAN.lastPitch then pcall(SetCVar, LEAN.pitch, pitch) LEAN.lastPitch = pitch end
+	end
+	if not mine and leanShare == 0 then
+		-- (Off: yours back.)
+		pcall(SetCVar, LEAN.enable, leanSaved[1] or "0")
+		pcall(SetCVar, LEAN.yaw, leanSaved[2] or "0.5")
+		pcall(SetCVar, LEAN.pitch, leanSaved[3] or "0.4")
+		leanSaved, LEAN.lastYaw, LEAN.lastPitch = nil, nil, nil
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Each frame, while a look is on and there's a target (or something's still
+-- going away).
+-- ---------------------------------------------------------------------------
+local driver = CreateFrame("Frame")
+local Wake
+local function AnyOn()
+	for _, look in ipairs(LOOKS) do
+		if look ~= "rangeLookMark" and On(look) then return true end
+	end
+	return false
+end
+
+-- The Settings tab's Test: a walk in, as stand-in steps over time, no target
+-- needed (the nameplate looks still want one: they hang on its plate). Each
+-- entry: steps, seconds. (Tools/range-looks-plan.md, the user 2026-12-02.)
+local DEMO = { { 3, 1.6 }, { 2, 1.3 }, { 1, 1.3 }, { 0, 2.6 } }
+local DEMO_TIME = 6.8
+local function WalkSteps(t)
+	for _, stage in ipairs(DEMO) do
+		if t < stage[2] then return stage[1] end
+		t = t - stage[2]
+	end
+	return nil
+end
+local demoAt -- (GetTime() it started, or nil)
+local function DemoSteps()
+	if not demoAt then return nil end
+	local steps = WalkSteps(GetTime() - demoAt)
+	if steps == nil then demoAt = nil end -- (over)
+	return steps
+end
+
+local function OnUpdate(_, elapsed)
+	local st = ns.RangeHint and ns.RangeHint.State() or {}
+	local hasTarget = UnitExists("target") and st.why ~= "no target" and st.why ~= "off"
+	local steps = (hasTarget and st.out and st.why ~= "too close") and (st.steps or 1) or 0
+	if hasTarget and (st.stepsMax or 0) > 0 then live.maxSteps = st.stepsMax end
+	local demo = DemoSteps()
+	if demo then
+		hasTarget, steps, live.maxSteps = true, demo, 3
+		st = { reaches = demo == 0 }
+	end
+	live.target = steps
+	Advance(live, elapsed)
+	local isIn = hasTarget and st.reaches == true or nil
+	if hasTarget and st.reaches ~= nil then
+		if isIn and live.wasIn == false then Arrive(live) end
+		live.wasIn = isIn and true or false
+	elseif not hasTarget then
+		live.wasIn = nil
+	end
+	local r, g, b = Color()
+	local alpha = demo and 1 or Shown()
+	local outNow = steps > 0
+	DrawYou(rig, live, On, alpha, r, g, b)
+	local plateWanted = On("rangeLookBrackets") or On("rangeLookNameWarm") or On("rangeLookHang")
+		or On("rangeLookUnderline") or On("rangeLookDim") or (live.rippleMob > 0 and On("rangeLookRippleMob"))
+	if plateWanted and UnitExists("target") and Hang() then
+		plateLooks:Show()
+		DrawPlate(rig, live, On, alpha, r, g, b, outNow)
+	else
+		plateLooks:Hide()
+	end
+	DrawEdges(rig, live, On, alpha, r, g, b)
+	Breathe(outNow and alpha > 0)
+	Lean(outNow and alpha > 0, elapsed)
+	-- (Nothing left to do: no target, everything gone, the camera back.)
+	-- (Only with no target at all: just after a new one, Range Hint's state can
+	-- still say "no target" for a frame, and stopping then left the first
+	-- look group dark, run qad1f.)
+	-- (Only the looks that are on: an unused one's slow Fade (the lean's) kept
+	-- it running a second longer for nothing.)
+	local still = 0
+	for name, id in pairs(STYLE_OF) do
+		if On(name) then still = still + (live.kOf[id] or 0) end
+	end
+	if not demoAt and not UnitExists("target") and still == 0 and live.rippleYou == 0 and live.rippleMob == 0
+		and live.flash == 0 and not breathedOut and leanShare == 0 and not leanSaved then
+		plateLooks:Hide()
+		edge:Hide()
+		ns.SetOnUpdate(driver, nil)
+	end
+end
+
+function Wake()
+	if not AnyOn() and not breathedOut and not leanSaved then
+		ns.SetOnUpdate(driver, nil)
+		plateLooks:Hide()
+		edge:Hide()
+		for _, t in ipairs(pips) do t:SetAlpha(0) end
+		for _, t in ipairs(rig.ringYou) do t:SetAlpha(0) end
+		wipe(live.kOf)
+		live.wasIn = nil
+		return
+	end
+	plateOf = nil -- (hung again: a new target's plate)
+	ns.SetOnUpdate(driver, OnUpdate)
+end
+ns.RangeLooksRefresh = Wake
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_TARGET_CHANGED")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+events:SetScript("OnEvent", function(_, event, unit)
+	if (event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED")
+		and not (unit and UnitIsUnit and UnitIsUnit(unit, "target")) then
+		return
+	end
+	Wake()
+end)
+
+-- ---------------------------------------------------------------------------
+-- A look's preview (Range Look Style): a small stage with you, a target's
+-- nameplate and the screen's edges, playing the walk in over and over (3, 2,
+-- 1 steps out, then in range) with that look, drawn by the rig code above.
+-- look: the look's name (rangeLookTrail, rangeLookRippleYou ...). The camera's
+-- two can't be shown on a stage: it says so (their Test plays on your camera).
+-- ---------------------------------------------------------------------------
+function ns.RangeLookPreview(parent, width, look)
+	local L = ns.L
+	local stage = CreateFrame("Frame", nil, parent)
+	stage:SetSize(width, 170)
+	stage:SetClipsChildren(true)
+	if ns.StyleScene then ns.StyleScene(stage, 0.6) end
+	local caption = stage:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	caption:SetText(L["Preview"])
+	caption:SetPoint("TOPLEFT", 6, -5)
+	caption.searchSkip = true
+	-- You: a figure low in the middle; the target: a nameplate up and right.
+	local figure = stage:CreateTexture(nil, "ARTWORK")
+	figure:SetColorTexture(0.24, 0.28, 0.33, 1)
+	figure:SetSize(14, 34)
+	figure:SetPoint("BOTTOM", stage, "BOTTOM", 0, 42)
+	local feet = CreateFrame("Frame", nil, stage)
+	feet:SetSize(1, 1)
+	feet:SetPoint("CENTER", figure, "BOTTOM", 0, -16)
+	local bar = CreateFrame("Frame", nil, stage)
+	bar:SetSize(96, 7)
+	bar:SetPoint("TOP", stage, "TOP", 70, -48)
+	local fill = bar:CreateTexture(nil, "ARTWORK")
+	fill:SetAllPoints()
+	fill:SetColorTexture(0.77, 0.16, 0.16, 1)
+	local name = stage:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	name:SetText(L["Gnarlpine Warrior"])
+	name:SetPoint("BOTTOM", bar, "TOP", 0, 3)
+	local mob = stage:CreateTexture(nil, "ARTWORK")
+	mob:SetColorTexture(0.48, 0.35, 0.27, 1)
+	mob:SetSize(10, 22)
+	mob:SetPoint("TOP", bar, "BOTTOM", 0, -40)
+	local pr = MakeRig({ you = feet, plate = stage, edge = stage, height = function() return stage:GetHeight() end })
+	PlacePlate(pr, bar, name)
+	pr.plate:Show()
+	local note = stage:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	note:SetPoint("CENTER", stage, "CENTER", 0, 10)
+	note:SetText(L["Plays on your own camera: use Test."])
+	note:SetShown(look == "rangeLookBreathe" or look == "rangeLookLean")
+	local st = NewState()
+	st.maxSteps = 3
+	local function Want(name2) return name2 == look end
+	-- (Its own clock, the walk's place: moved by the frames, or by Seek.)
+	local clock = 0
+	local function Update(elapsed)
+		clock = clock + elapsed
+		local steps = WalkSteps(clock % DEMO_TIME) or 0
+		st.target = steps
+		Advance(st, elapsed)
+		if steps == 0 and st.wasIn == false then Arrive(st) end
+		st.wasIn = steps == 0
+		local r, g, b = Color()
+		DrawYou(pr, st, Want, 1, r, g, b)
+		DrawPlate(pr, st, Want, 1, r, g, b, steps > 0)
+		DrawEdges(pr, st, Want, 1, r, g, b)
+	end
+	stage:SetScript("OnUpdate", function(_, elapsed) Update(elapsed) end)
+	function stage:Refresh() end -- (it reads the settings each frame)
+	-- Jumps the walk to t seconds in (0 to 6.8: three steps out from 0, in
+	-- range from 4.2), drawn as it would be then: the 1.5 s before it played
+	-- at once, so fades and one-shots are where they'd be. (The kit test: two
+	-- moments a look, not 7 s of watching, the user 2026-12-02.)
+	function stage:Seek(t)
+		st = NewState()
+		st.maxSteps = 3
+		clock = math.max(0, t - 1.5)
+		st.wasIn = WalkSteps(clock) == 0
+		for _ = 1, 30 do Update(0.05) end
+	end
+	stage.walkIn = 4.2 -- (when the walk comes into range)
+	function stage:SetLook(new)
+		look = new
+		note:SetShown(look == "rangeLookBreathe" or look == "rangeLookLean")
+	end
+	stage.rig = pr
+	return stage
+end
+
+-- For the kit test (Dev/RangeHintTest.lua) and the offline check.
+ns.RangeLooks = {
+	State = function()
+		local still = 0
+		for _, v in pairs(live.kOf) do still = math.max(still, v) end
+		return { k = still, kOf = live.kOf, maxSteps = live.maxSteps, wasIn = live.wasIn, rippleYou = live.rippleYou,
+			rippleMob = live.rippleMob, flash = live.flash, plateShown = plateLooks:IsShown(), edgeShown = edge:IsShown(),
+			hung = plateOf ~= nil, placeError = placeError, breathedOut = breathedOut, leanShare = leanShare,
+			watching = driver:GetScript("OnUpdate") ~= nil }
+	end,
+	frames = { you = you, pips = pips, ringYou = rig.ringYou[1], ringsYou = rig.ringYou, plate = plateLooks,
+		corners = rig.corners, hang = rig.hang, underline = rig.underline, veil = rig.veil, ringMob = rig.ringMob[1],
+		ringsMob = rig.ringMob, nameCopy = rig.nameCopy, edge = edge, warm = rig.warm, haze = rig.haze,
+		barTop = rig.barTop, barBottom = rig.barBottom, topGlow = rig.topGlow, flashEdges = rig.flashEdges,
+		featherTop = rig.featherTop, featherBottom = rig.featherBottom },
+	Wake = Wake,
+	On = On,
+	-- The Settings tab's Test: plays the walk in (DEMO), or stops it (Test()
+	-- again or Test(false)); Testing() says whether it runs (its button reads Stop).
+	Test = function(on)
+		if on == nil then on = not demoAt end
+		if on then
+			demoAt, live.wasIn = GetTime(), false
+			ns.SetOnUpdate(driver, OnUpdate)
+			-- (The chevron too, as it shows out of range: Range Hint's own demo.)
+			if ns.RangeHint and ns.RangeHint.Demo then ns.RangeHint.Demo(4.2) end
+		else
+			demoAt = nil
+			if ns.RangeHint and ns.RangeHint.Demo then ns.RangeHint.Demo(0) end
+		end
+	end,
+	Testing = function() return demoAt ~= nil and DemoSteps() ~= nil end,
+	-- (The kit test: the ripples and flash this many times longer.)
+	SlowOneShots = function(scale) oneShotScale = scale or 1 end,
+	driver = driver,
+}
+
+end) -- (ns.Module "visions")

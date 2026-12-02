@@ -76,7 +76,7 @@ local function RangeTest()
 		if preview.TestCycle and preview:IsVisible() then preview.TestCycle() end
 	end
 	-- (And the real mark on your screen, as your target out of range: its own
-	-- Show after and Hide after, UI/RangeHint.lua's Demo.)
+	-- Show after and Hide after, Visions/RangeHint.lua's Demo.)
 	if ns.RangeHint and ns.RangeHint.Demo then ns.RangeHint.Demo(seconds) end
 end
 -- (Running: the real mark's demo; Stop ends it.)
@@ -84,7 +84,7 @@ local function RangeTesting() return ns.RangeHint and ns.RangeHint.Demoing and n
 local function RangeStop() if ns.RangeHint and ns.RangeHint.Demo then ns.RangeHint.Demo(0) end end
 
 -- Its old folder tabs (Mark, Text, Background, Motion) are its parts; each tab's
--- switch ("tabOn:Range Hint Style/look:<n>", UI/RangeHint.lua's ns.RangeStyleTabOn)
+-- switch ("tabOn:Range Hint Style/look:<n>", Visions/RangeHint.lua's ns.RangeStyleTabOn)
 -- stays, as its part's first row, its keys under it (a tab is a container):
 -- off, what's on it greys and reads its default.
 local RANGE_PART_TAB = { mark = 1, text = 2, back = 3, motion = 4 }
@@ -134,7 +134,9 @@ local function ShapeTile(value, text, tip)
 end
 
 RangeTabs(ns.StyleFrame("range", {
-	label = L["Range Hint"], band = "Interface", sub = "Combat", subRank = 2, page = "Range Hint Style",
+	label = L["Range Vision"], band = "Visions", sub = "Combat", subRank = 2, page = "Range Hint Style",
+	-- (A Vision since 2026-12-02: only with Visions loaded, Visions/RangeHint.lua.)
+	shown = function() return (not ns.ModuleLoaded or ns.ModuleLoaded("visions")) and ns.RangeHintMakeParts ~= nil end,
 	switch = "rangeHintStyle",
 	refresh = function()
 		if ns.RangeHintRefresh then ns.RangeHintRefresh() end

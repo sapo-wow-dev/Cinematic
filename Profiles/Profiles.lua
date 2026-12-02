@@ -271,7 +271,7 @@ local OFF_UNTIL_PICKED = {
 	"styleGeneral", "ufStyle", "rfStyle", "abStyle", "prdStyle", "tooltipStyle", "handlePlateStyle", "plateNameStyle",
 	"plateCastStyle", "bubblesStyle", "irStyle", "minimapStyle", "combatTextStyle",
 	"handleHealVision", "damageVision", "lowHealth", "questVision", "questTalk", "rollWindow", "teleportVision", "deathScreen",
-	"duelPlates", "emoteVision", "cards", "windGuide",
+	"duelPlates", "emoteVision", "cards", "windGuide", "handleRangeHint",
 	"handleQuality", "handleFishing", "handleHunter",
 	"cooldownManagerOn", "prdOn", "prdOnFights", -- (the game switches a profile turns on: ApplyProfileSwitches)
 }

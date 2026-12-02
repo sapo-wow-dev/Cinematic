@@ -37,7 +37,9 @@ local SPECS = {
 		allowed = { "from @Visions/CombatSoundRules.lua" },
 		pages = { "Heal Vision", "Damage Vision", "Quest Vision", "Roll Vision", "Duel Vision", "Emote Vision",
 			"Card Vision", "Card Styles", "Damage Vision Look", "Quest Talk Style", "Quest Item Style", "Roll Style",
-			"Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style" },
+			"Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style",
+			-- (Range Vision and its look: the dev copy's, 2026-12-02.)
+			"Range Vision", "Range Hint Style" },
 		general = "Visions General", box = "Load Visions", ask = "Visions",
 		setting = { "cardSleepBagOn", false },
 		why = { tab = "visions", row = "visions:loaded" },
