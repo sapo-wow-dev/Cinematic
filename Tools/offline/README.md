@@ -69,8 +69,12 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
   Every step runs on Forever and retail, the A/B finds the settings that change what's sent and no others, everything
   is put back and Cinematic resumed; a third run has RegisterAllEvents blocked and checks the fallback (way B); a
   fourth is a plain run (proven steps left out) with a stand-in AFK camera writing a setting, which the probe names.
-- `simcalibrate.lua`: the calibration tests (Dev/SimCalibrateTest.lua, `/cine debug simcalfight` and
-  `simcalcity`, one place each) on the stand-in: both minutes recorded with the profiler's counts, Cinematic's own
+- `simgarbage.lua`: the replay bench held to the game's garbage: the druid's standing-still minute
+  (calibrate-still-forever) played with the dev copy's saved settings through Tools/sim/garbage.lua, against the
+  game's rows kept in the test (perf qdb57 and its icon walk step, q28c9): each row brought within 2x a call stays
+  so; the rows still off are listed with why. SKIP with no saved settings on the PC.
+- `simcalibrate.lua`: the calibration tests (Dev/SimCalibrateTest.lua, `/cine debug simcalfight`,
+  `simcalcity` and `simcalstill`, one place each) on the stand-in: the minutes recorded with the profiler's counts, Cinematic's own
   settings writes left out, then Tools/sim/convert.py --calibration and Tools/sim/calibrate.lua comparing them on
   the bench (5-second minutes, ns.simCalibrateSeconds).
 - `simrecorder.lua`: the recorder (Tools/sim/recorder, `/simrec`) end to end on the stand-in: a recording with its

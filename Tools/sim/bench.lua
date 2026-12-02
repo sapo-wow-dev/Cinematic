@@ -1580,7 +1580,19 @@ function Bench:MakeGameFrames(M)
 	for _, path in ipairs(paths) do Make(path) end
 	-- The Cooldown Manager bars' pools: each bar's active icons as the
 	-- recording's pool listed them (activeIn), walked as the game's
-	-- itemFramePool:EnumerateActive (pairs over its active set: no garbage).
+	-- itemFramePool:EnumerateActive. The game's is its secure pool behind a
+	-- proxy (CreateFramePool = CreateSecureFramePool): each walk of a pool
+	-- makes a new iterator closure and the proxy's call state, 0.75 KB a walk
+	-- of the four bars, measured (perf step 13 cdmwalk, q28c9, 2026-12-02;
+	-- the same walk without the pools, 0). Made here as a closure and a
+	-- small table a walk, so a walk of a pool costs its caller about as much.
+	local function Enumerate(pool)
+		local state = { pool.activeObjects, false, false, false }
+		local function Iterator(_, key)
+			return next(state[1], key)
+		end
+		return Iterator, nil, nil
+	end
 	local pools = {}
 	for _, path in ipairs(paths) do
 		local bar = map[path].activeIn
@@ -1590,8 +1602,7 @@ function Bench:MakeGameFrames(M)
 		end
 	end
 	for bar, set in pairs(pools) do
-		rawset(made[bar], "itemFramePool", { activeObjects = set,
-			EnumerateActive = function(pool) return pairs(pool.activeObjects) end })
+		rawset(made[bar], "itemFramePool", { activeObjects = set, EnumerateActive = Enumerate })
 	end
 	-- The shortcut fields ("healthbar=<path>|portrait=<path>"): set on the
 	-- stand-in as the game set them, so Cinematic finds the parts as it does

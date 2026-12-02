@@ -731,6 +731,14 @@ do
 		for item in viewer.itemFramePool:EnumerateActive() do n, found = n + 1, item end
 		return n == 1 and found == icon
 	end)())
+	do
+		-- (The game's secure pool proxy: 0.75 KB a walk of four bars, q28c9.)
+		local before = collectgarbage("count")
+		for _ in viewer.itemFramePool:EnumerateActive() do end
+		local made = collectgarbage("count") - before
+		Check("a walk of a bar's pool costs its caller about the game's (0.1 to 0.4 KB)", made > 0.1 and made < 0.4,
+			("%.3f KB"):format(made))
+	end
 	bench.scenario = { spells = { [8921] = { name = "Moonfire", baseCooldown = 6000, usable = true, noPower = false,
 		cooldown = { startIn = -2, duration = 6, isEnabled = true }, costs = { { type = 0, cost = 30 } } } } }
 	bench.start = 500
