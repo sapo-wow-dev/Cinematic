@@ -91,10 +91,6 @@ local function MoveBy(partKey, field, region, from, target, to, pad)
 	return now + math.floor((b + (pad or 0) - a) / copy:GetEffectiveScale() + 0.5)
 end
 local function CastBar() local copy = Copy() return copy and Path(copy, "CastBarsContainer.castBar") end
-function MEASURE.nameY()
-	local copy = Copy()
-	return copy and MoveBy("name", "y", copy.name, "y", copy.HealthBarsContainer, "y")
-end
 -- The game's gap between the debuffs and what they sit on (its Debuff padding setting), in the
 -- plate's units: 0 where it can't be read.
 local function DebuffPadding()
@@ -122,25 +118,26 @@ end
 -- shown or not, so targeting a plate can't put it under them.)
 local function DebuffsHang()
 	local copy = Copy()
-	local bar = copy and copy.HealthBarsContainer
-	local health = bar and bar.healthBar
+	local container = copy and copy.HealthBarsContainer
+	local health = container and container.healthBar
+	-- (The bar you see, the debuffs hung on it: Classic's container is wider, run q3fd5.)
+	local bar = health or container
 	if not (copy and bar) then return nil end
-	local barTop, nameTop, nameTo = At(bar, "top"), At(copy.name, "top"), MEASURE.nameY()
-	if not (barTop and nameTop and nameTo) then return nil end
+	local barTop, barMid, nameH = At(bar, "top"), At(bar, "y"), Height(copy.name)
+	if not (barTop and barMid and nameH) then return nil end
 	local edge = barTop
 	for _, region in ipairs({ health and health.bgTexture, health and health.selectedBorder }) do
 		local top = region and At(region, "top")
 		if top and top > edge then edge = top end
 	end
-	-- (Where the name's top ends up, worked out from the very move Name in bar writes for it, whole
-	-- units: run q3b0a's Classic took the name's middle on the bar's, and its rounded move left its
-	-- top 0.4 over the bar's, the debuffs hung on the bar over it.)
-	local landed = nameTop + (nameTo - (LayoutAt("name", "y").get() or 0)) * copy.name:GetEffectiveScale()
+	-- (Where the name's top ends up: Name in bar has the game center it on the bar (Layout's name
+	-- inbar), its middle on the bar's. Classic's name is taller than its bar.)
+	local landed = barMid + nameH / 2
 	if landed >= edge then return "name", 0 end
 	local debuffs = Path(copy, "AurasFrame.DebuffListFrame")
 	local okE, debEff = pcall(function() return debuffs:GetEffectiveScale() end)
 	debEff = okE and type(debEff) == "number" and debEff > 0 and debEff or copy:GetEffectiveScale()
-	return "health", math.ceil((edge - barTop) / debEff - 0.001)
+	return "healthBar", math.ceil((edge - barTop) / debEff - 0.001)
 end
 function MEASURE.debuffsOn()
 	return (DebuffsHang())
@@ -213,13 +210,14 @@ end
 -- Cast Bars' own slider (50% to 300%), to the hundredth.
 local function CastShare(share)
 	return function()
-		local copy, bar = Copy(), CastBar()
-		local health, cast = Height(copy and copy.HealthBarsContainer), Height(bar)
-		if not (health and cast) then return nil end
-		local now = tonumber((DB() or {}).plateCastHeight) or 1
-		local game = cast / now
-		if game <= 0 then return nil end
-		return math.max(0.5, math.min(3, math.floor(share * health / game * 100 + 0.5) / 100))
+		-- (From the game's own heights for your nameplate style (NamePlateSetupOptions, Blizzard_NamePlates.lua),
+		-- not measured off the preview: there the cast bar doesn't follow its Height in proportion, and in
+		-- Thin it stopped near 4.2, so 1/3, 1/2, 3/4 came out out of order, run q2a6c.)
+		local so = _G.NamePlateSetupOptions
+		local health, cast = so and tonumber(so.healthBarHeight), so and tonumber(so.castBarHeight)
+		if not (health and cast and cast > 0) then return nil end
+		-- (From 25%, not Cast Bars' slider's 50%: in Thin, 1/3 and 1/2 both came to 0.5, run qdd5e.)
+		return math.max(0.25, math.min(3, math.floor(share * health / cast * 100 + 0.5) / 100))
 	end
 end
 -- The switches. on / off: { target, value } each; a value may be a function (worked out
@@ -235,7 +233,11 @@ local SWITCHES = {
 	-- says it whole.)
 	{ id = "nameIn", part = "name", layout = true, label = L["Name in bar"],
 		tip = L["Moves the name down into the health bar."],
-		on = { { LayoutAt("name", "y"), MEASURE.nameY, measured = true },
+		-- (The game's own way into the bar, Layout's name inbar: its left and right on the bar's, centered
+		-- top to bottom by the game on every plate. Was a move down measured on the preview: low on a
+		-- real plate, drawn at another size, the user 2026-12-01. That move cleared.)
+		on = { { LayoutAt("name", "inbar"), true },
+			{ LayoutAt("name", "y"), nil },
 			{ LayoutAt("debuffs", "to"), MEASURE.debuffsOn, measured = true },
 			{ LayoutAt("debuffs", "side"), "aboveleft" },
 			{ LayoutAt("debuffs", "gap"), MEASURE.debuffsGap, measured = true },
@@ -278,13 +280,38 @@ local SWITCHES = {
 	-- health bar's move is the icon row's, the same at every height (run q769c). The bar's height goes with Height, run qa493: 0.75 and 1.13 gave
 	-- 5.47 and 8.20 from 7.29.)
 	{ id = "castHeight", part = "cast", label = L["Cast bar height"], default = "game",
+		-- (And the spell name and icon with it, the user 2026-12-01: "the icon and text should probably
+		-- scale with it ... make sure it doesnt get too big and go beyond the bar": the name (Cast Bars'
+		-- Size) by the same share, never taller than the bar; the icon on its own row under the bar (Cast
+		-- Bars' icon Size) by the same share, in the bar as tall as the bar (below). Cast Bars' own
+		-- sliders' range, 50% to 300%.)
 		follow = function(writes)
-			if ns.PlateQuickState("spellIcon") ~= "inbar" then return end
 			local new
 			for _, w in ipairs(writes) do if w[1] == "plateCastHeight" then new = w[2] end end
 			new = tonumber(new or Default("plateCastHeight")) or 1
 			local now = tonumber((DB() or {}).plateCastHeight) or 1
 			if now <= 0 or math.abs(new - now) < 0.001 then return end
+			local function Size(v) return math.max(0.25, math.min(3, v)) end
+			local bar = CastBar()
+			-- (The letters' own height, not the text's box: the game stretches that over the whole bar, run
+			-- q3fd5 read it the bar's every time.)
+			local barH = Height(bar)
+			local okT, textH = pcall(function() return bar.Text:GetStringHeight() * bar.Text:GetEffectiveScale() end)
+			textH = okT and type(textH) == "number" and textH > 0 and textH or nil
+			local textNow = tonumber((DB() or {}).plateCastTextSize) or 1
+			local text = new
+			if math.abs(new - 1) < 0.001 then
+				-- (The game's height: the game's sizes, not worked out.)
+				text = 1
+			elseif barH and textH and textNow > 0 then
+				-- (The bar's height then over the name's at the game's size: no taller than the bar.)
+				text = math.min(text, (barH * new / now) / (textH / textNow))
+			end
+			writes[#writes + 1] = { "plateCastTextSize", text == 1 and 1 or Size(math.floor(text * 20) / 20) }
+			if ns.PlateQuickState("spellIcon") ~= "inbar" then
+				writes[#writes + 1] = { "plateCastIconSize", Size(math.floor(new * 20 + 0.5) / 20) }
+				return
+			end
 			local scale, down = LayoutAt("castIcon", "scale"), LayoutAt("cast", "y")
 			local s, y = tonumber(scale.get()), tonumber(down.get())
 			if s then writes[#writes + 1] = { scale, math.max(0.25, math.min(2, math.floor(s * new / now * 100 + 0.5) / 100)) } end
@@ -359,6 +386,16 @@ local SWITCHES = {
 	{ id = "debuffsOnly", part = "parts", label = L["Debuffs only"],
 		tip = L["Hides buffs on the plates, so only debuffs show."],
 		on = { { "styleOver_platePartBuffs", "hide" } } },
+	-- (The user 2026-12-01: "a quick option to put debuffs in the center left or right". Layout's debuffs
+	-- part's align: over the bar's left end (the game's), its middle or its right end, at the height
+	-- the game or Name in bar gives them (PlateLayout.lua's DebuffAlign).)
+	{ id = "debuffSide", part = "parts", layout = true, label = L["Debuffs"], default = "left",
+		tip = L["Lines the debuffs up with the left end, middle or right end of the health bar."],
+		choices = {
+			{ "left", L["Left"], {} },
+			{ "center", L["Center"], { { LayoutAt("debuffs", "align"), "center" } } },
+			{ "right", L["Right"], { { LayoutAt("debuffs", "align"), "right" } } },
+		} },
 	-- (Marker and Crowd control: lists of sides, the game's first, the user 2026-12-01 ("Marker on
 	-- left is dumb", "crowd should have same dropdown default right"). The marker hangs on a part
 	-- (Top over the name, Right past the level box, Bottom under the cast bar); crowd control

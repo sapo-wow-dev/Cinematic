@@ -780,13 +780,14 @@ local function SizeBar(bar, state, look)
 	end
 	SetPoints(bar, mine)
 	MoveIcon(bar, state, onIcon and -grow or 0)
-	state.sizedWidth, state.sizedHeight = nil, nil
+	-- (What it'll read back, however it was sized: by its anchors too. Unrecorded when its anchors sized
+	-- it (the Classic cast bar, its top left and bottom right on its holder), the next pass took the grown
+	-- bar for the game's own and grew it again: 52.8 tall at 190%, Nameplate Quick's run qa29a.)
+	state.sizedWidth, state.sizedHeight = own.width * width, own.height * height
 	if not (sides.LEFT and sides.RIGHT) then
-		state.sizedWidth = own.width * width
 		pcall(bar.SetWidth, bar, state.sizedWidth)
 	end
 	if not (sides.TOP and sides.BOTTOM) then
-		state.sizedHeight = own.height * height
 		pcall(bar.SetHeight, bar, state.sizedHeight)
 	end
 	WidenEffects(bar, state, width, own.width)

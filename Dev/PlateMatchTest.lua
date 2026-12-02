@@ -2186,6 +2186,15 @@ ns.TestKit.Define({
 				end
 			end
 			local inRow, alignRow = rows[ns.L["Name in bar"]], rows[ns.L["Name alignment"]]
+			-- (The Debuffs list's row, on Parts: the user 2026-12-01, "debuffs in the center left or right".)
+			local sideRow, sidePart
+			for _, part in ipairs(f.parts) do
+				for _, group in ipairs(part.groups) do
+					for _, prop in ipairs(group.props) do
+						if prop.label == ns.L["Debuffs"] and prop.kind == "drop" then sideRow, sidePart = prop, part end
+					end
+				end
+			end
 			r:Verdict(inRow and alignRow and alignRow.control, "the Name in bar and Name alignment rows found")
 			if not (inRow and alignRow and alignRow.control) then return end
 			-- The debuffs with the name in the bar (the user 2026-12-01: "debuffs should sit nicely above the
@@ -2283,7 +2292,8 @@ ns.TestKit.Define({
 				list:Hide()
 			end
 			r:Sleep(2)
-			local name, bar = copy.name, copy.HealthBarsContainer
+			-- (The bar you see: Classic draws it inside a wider container, run qde5d passed a name over its end.)
+			local name, bar = copy.name, copy.HealthBarsContainer.healthBar or copy.HealthBarsContainer
 			local function Box(region)
 				local ok, l, rt, b, t, eff = pcall(function()
 					return region:GetLeft(), region:GetRight(), region:GetBottom(), region:GetTop(), region:GetEffectiveScale()
@@ -2333,7 +2343,7 @@ ns.TestKit.Define({
 				local p2 = page.holder and page.holder.gamePlate
 				local c2 = p2 and p2.gameCopy
 				if not c2 then return nil, "no copy" end
-				local n2, b2 = c2.name, c2.HealthBarsContainer
+				local n2, b2 = c2.name, c2.HealthBarsContainer.healthBar or c2.HealthBarsContainer
 				local l2, r2 = Box(n2)
 				local bl2 = Box(b2)
 				local j2 = n2:GetJustifyH()
@@ -2431,7 +2441,7 @@ ns.TestKit.Define({
 					r:Log(("    PROBE %s after: name %s, bar %s, debuffs %s; wrote name y %s, debuffs y %s"):format(STYLES[value],
 						Where(c3.name), Where(c3.HealthBarsContainer), Where(dPre), tostring(laid.name and laid.name.y),
 						tostring(laid.debuffs and laid.debuffs.y)))
-					local n3, b3 = c3.name, c3.HealthBarsContainer
+					local n3, b3 = c3.name, c3.HealthBarsContainer.healthBar or c3.HealthBarsContainer
 					local d3 = c3.AurasFrame and c3.AurasFrame.DebuffListFrame
 					local _, _, db3 = BoxOf(d3)
 					local bl3, br3, _, bt3 = BoxOf(b3)
@@ -2480,11 +2490,173 @@ ns.TestKit.Define({
 							tostring(br3 and math.floor(br3))))
 						if side == "left" then r:Shot(style .. ": the name aligned left", { behind = panel }) end
 					end
+					-- The Debuffs list: Left, Center, Right picked off its dropdown, the icons' ends measured against
+					-- the bar; Name in bar on, and in Classic off too (the game's own anchor then).
+					if sideRow and sidePart then
+						local function Icons()
+							local lo, hi
+							local okK, kids = pcall(function() return { d3:GetChildren() } end)
+							for _, kid in ipairs(okK and kids or {}) do
+								if kid:IsShown() then
+									local kl, kr = BoxOf(kid)
+									if kl then lo = math.min(lo or kl, kl) hi = math.max(hi or kr, kr) end
+								end
+							end
+							return lo, hi
+						end
+						local function Sides(when)
+							editor:Pick(sidePart.id)
+							r:Sleep(0.3)
+							local row = editor.body.rows[sideRow]
+							for _, side in ipairs({ "left", "center", "right" }) do
+								local l4 = _G.CinematicStudioList
+								for _ = 1, 2 do
+									if not (l4 and l4:IsShown()) and row and row.control then
+										row.control:GetScript("OnClick")(row.control, "LeftButton")
+										r:Sleep(0.3)
+										l4 = _G.CinematicStudioList
+									end
+								end
+								if l4 and l4:IsShown() and l4.onPick then
+									l4.onPick(side)
+									l4:Hide()
+								end
+								r:Sleep(0.8)
+								local lo, hi = Icons()
+								local bl4, br4 = BoxOf(c3.HealthBarsContainer.healthBar or c3.HealthBarsContainer)
+								local _, _, db4 = BoxOf(d3)
+								local _, _, _, bt4 = BoxOf(c3.HealthBarsContainer)
+								local ok4
+								if side == "left" then ok4 = lo and bl4 and math.abs(lo - bl4) <= 3
+								elseif side == "right" then ok4 = hi and br4 and math.abs(hi - br4) <= 3
+								else ok4 = lo and hi and bl4 and math.abs((lo + hi) / 2 - (bl4 + br4) / 2) <= 3 end
+								r:Log(("    debuffs %s, %s: reads %s, icons %s..%s (the bar %s..%s), their bottom %s, the bar's top %s"):format(
+									side, when, tostring(ns.PlateQuickState("debuffSide")), tostring(lo and math.floor(lo)), tostring(hi and math.floor(hi)),
+									tostring(bl4 and math.floor(bl4)), tostring(br4 and math.floor(br4)), tostring(db4 and math.floor(db4)),
+									tostring(bt4 and math.floor(bt4))))
+								Check(ok4, ("%s, %s: Debuffs %s, the icons there"):format(style, when, side))
+								if side == "center" then r:Shot(("%s, %s: debuffs centered"):format(style, when), { behind = panel }) end
+							end
+							editor:Pick("name")
+							r:Sleep(0.3)
+						end
+						Sides("Name in bar on")
+						if style == "Classic" and clickIn then
+							clickIn(inRow.control, "LeftButton")
+							r:Sleep(1)
+							r:Log("    Name in bar now " .. tostring(ns.PlateQuickState("nameIn")))
+							Sides("Name in bar off")
+							clickIn(inRow.control, "LeftButton")
+							r:Sleep(1)
+						end
+					end
 				end
 			end
 			if okStyle and yours then pcall(SetCVar, "nameplateStyle", yours) end
 			r:Sleep(0.5)
 			page.Redraw()
+			-- Cast bar height with the spell name and icon following (the user 2026-12-01: "the icon and text
+			-- should probably scale with it ... make sure it doesnt get too big and go beyond the bar"): each
+			-- height picked off its dropdown, the name never taller than the bar and growing with it, the icon
+			-- (the game's, its own row) by the same share.
+			do
+				local heightRow, heightPart
+				for _, part in ipairs(f.parts) do
+					for _, group in ipairs(part.groups) do
+						for _, prop in ipairs(group.props) do
+							if prop.label == ns.L["Cast bar height"] then heightRow, heightPart = prop, part end
+						end
+					end
+				end
+				local p5 = page.holder and page.holder.gamePlate
+				local c5 = p5 and p5.gameCopy
+				local cast5 = c5 and c5.CastBarsContainer and c5.CastBarsContainer.castBar
+				if heightRow and heightPart and cast5 and cast5.Text and cast5.Icon then
+					-- (Set aside so the kit puts them back: run q3fd5 left your spell name's Size at 0.9. The two
+					-- Sizes from the game's, as they were before Cast bar height wrote them: that run's left.)
+					r:Log(("    Cast Bars before: Height %s, name Size %s, icon Size %s"):format(tostring(db.plateCastHeight),
+						tostring(db.plateCastTextSize), tostring(db.plateCastIconSize)))
+					r:Set("plateCastHeight", 1)
+					db.plateCastTextSize, db.plateCastIconSize = 1, 1
+					r:Set("plateCastTextSize", 1)
+					r:Set("plateCastIconSize", 1)
+					if ns.RefreshPlateCastStyle then ns.RefreshPlateCastStyle() end
+					page.Redraw()
+					r:Sleep(0.5)
+					editor:Pick(heightPart.id)
+					r:Sleep(0.3)
+					local row = editor.body.rows[heightRow]
+					local before, gameBar
+					for _, value in ipairs({ "game", "third", "half", "threeQuarters", "sevenEighths", "game" }) do
+						local l5 = _G.CinematicStudioList
+						for _ = 1, 2 do
+							if not (l5 and l5:IsShown()) and row and row.control then
+								row.control:GetScript("OnClick")(row.control, "LeftButton")
+								r:Sleep(0.3)
+								l5 = _G.CinematicStudioList
+							end
+						end
+						if l5 and l5:IsShown() and l5.onPick then
+							l5.onPick(value)
+							l5:Hide()
+						end
+						r:Sleep(1)
+						local _, _, cb5, ct5 = BoxOf(cast5)
+						local _, _, ib5, it5 = BoxOf(cast5.Icon)
+						-- (The letters' own height: the text's box is stretched over the bar, run q3fd5.)
+						local okT5, textH = pcall(function() return cast5.Text:GetStringHeight() * cast5.Text:GetEffectiveScale() end)
+						textH = okT5 and type(textH) == "number" and textH or nil
+						local barH, iconH = ct5 and ct5 - cb5, it5 and it5 - ib5
+						r:Log(("    cast bar height %s: Height %s, name Size %s, icon Size %s; the bar %s tall, the name %s, the icon %s"):format(
+							value, tostring(db.plateCastHeight), tostring(db.plateCastTextSize), tostring(db.plateCastIconSize),
+							tostring(barH and math.floor(barH * 10) / 10), tostring(textH and math.floor(textH * 10) / 10),
+							tostring(iconH and math.floor(iconH * 10) / 10)))
+						-- (Probe, run q2a6c: in Thin the bar stopped near 4.2 and the shares came out of order. Its anchors
+						-- and the icon's, and the game's own heights.)
+						local function Pts(region)
+							local out = {}
+							local okN, n = pcall(region.GetNumPoints, region)
+							for i = 1, (okN and n or 0) do
+								local okP, pt, rel, rp, x, y = pcall(region.GetPoint, region, i)
+								if okP then out[#out + 1] = ("%s on %s %s %.1f,%.1f"):format(tostring(pt), rel == cast5.Icon and "icon"
+									or rel == c5.CastBarsContainer and "holder" or tostring(rel and rel.GetName and rel:GetName() or rel), tostring(rp),
+									tonumber(x) or 0, tonumber(y) or 0) end
+							end
+							return table.concat(out, "; ")
+						end
+						local so5 = _G.NamePlateSetupOptions or {}
+						r:Log(("    PROBE %s: bar anchors %s; icon anchors %s; the game's health %s, cast %s, icon %s"):format(value, Pts(cast5),
+							Pts(cast5.Icon), tostring(so5.healthBarHeight), tostring(so5.castBarHeight), tostring(so5.castIconHeight)))
+						Check(barH and textH and textH <= barH + 0.5, ("Cast bar height %s: the spell name no taller than the bar"):format(value))
+						if value == "game" then
+							Check(db.plateCastTextSize == 1 and db.plateCastIconSize == 1, "Cast bar height game's: the spell name's and icon's sizes back to the game's")
+						end
+						-- (Compared only when the bar changed: two shares can come to the same height.)
+						if before and value ~= "game" and barH and before.bar and math.abs(barH - before.bar) > 0.3 then
+							Check(textH and before.text and (barH > before.bar) == (textH >= before.text - 0.1),
+								("Cast bar height %s: the spell name grows and shrinks with the bar"):format(value))
+						end
+						if before and value ~= "game" and before.value ~= "game" then
+							Check(barH and before.bar and barH > before.bar + 0.2, ("Cast bar height %s: the bar taller than at %s (%s, %s)"):format(
+								value, before.value, tostring(barH and math.floor(barH * 10) / 10), tostring(before.bar and math.floor(before.bar * 10) / 10)))
+						end
+						-- (Its height what Height says, the game's times it: run qa29a's bar grew to 52.8 at 1.9, each pass
+						-- taking the grown bar for the game's, and the checks before passed it.)
+						if value == "game" and not gameBar then gameBar = barH end
+						if value ~= "game" and gameBar and barH then
+							local want = gameBar * (tonumber(db.plateCastHeight) or 1)
+							Check(math.abs(barH - want) <= want * 0.15, ("Cast bar height %s: the bar %s tall, Height %s wants %s"):format(value,
+								tostring(math.floor(barH * 10) / 10), tostring(db.plateCastHeight), tostring(math.floor(want * 10) / 10)))
+						end
+						Check(ns.PlateQuickState("castHeight") == value, ("Cast bar height %s picked, reads %s"):format(value,
+							tostring(ns.PlateQuickState("castHeight"))))
+						before = { bar = barH, text = textH, value = value }
+						if value == "sevenEighths" then r:Shot("Cast bar height 7/8: the spell name and icon with it", { behind = panel }) end
+					end
+					editor:Pick("name")
+					r:Sleep(0.3)
+				end
+			end
 			-- Your target's real plate, if you have one (nothing waited for): Name in bar on, the debuffs
 			-- over its border and name (the user's shot was a real, targeted plate).
 			local live = UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target")

@@ -77,6 +77,7 @@ local SIDES = {
 	-- (Above, its left ends lined up: Nameplate Quick's Name in bar hangs the debuffs so, as the game
 	-- lines them up. Not in the page's list of sides below.)
 	aboveleft = { "BOTTOMLEFT", "TOPLEFT", 0, 1, "Above, left ends lined up" },
+	aboveright = { "BOTTOMRIGHT", "TOPRIGHT", 0, 1, "Above, right ends lined up" },
 }
 ns.PLATE_LAYOUT_SIDES = { "right", "left", "above", "below", "inleft", "inright", "center" }
 ns.PLATE_LAYOUT_SIDE_INFO = SIDES
@@ -168,6 +169,12 @@ end
 ns.PlateLayoutPartMoves = PartMoves
 -- The name's alignment (its part's align: Nameplate Quick's Name alignment), nil the game's.
 local NAME_ALIGN = { left = "LEFT", center = "CENTER", right = "RIGHT" }
+-- The debuffs' row lined up with the bar's left end (the game's), its middle or its right end (their
+-- part's align: Nameplate Quick's Debuffs list): the side they hang by, over what they hang on.
+local DEBUFF_SIDES = { left = "aboveleft", center = "above", right = "aboveright" }
+local function DebuffAlign(key, p)
+	return key == "debuffs" and type(p) == "table" and p.align ~= nil and p.align ~= "left" and DEBUFF_SIDES[p.align] or nil
+end
 -- Whether a layout changes anything.
 local function LayoutMoves(layout)
 	if type(layout) ~= "table" then return false end
@@ -176,6 +183,8 @@ local function LayoutMoves(layout)
 	for key, p in pairs(type(layout.parts) == "table" and layout.parts or {}) do
 		if PartMoves(p) then return true end
 		if key == "name" and type(p) == "table" and NAME_ALIGN[p.align] then return true end
+		if DebuffAlign(key, p) then return true end
+		if key == "name" and type(p) == "table" and p.inbar then return true end
 	end
 	return false
 end
@@ -537,6 +546,12 @@ end
 -- The frame a part is hung on: another part's, or the unit frame ("plate").
 local function HangTarget(unitFrame, to)
 	if to == "plate" then return unitFrame end
+	-- (The bar you see, not a part of the page's own: Classic draws it inside a wider container, and
+	-- Nameplate Quick's debuffs hung on that lined up past its ends, run q3fd5.)
+	if to == "healthBar" then
+		local container = unitFrame.HealthBarsContainer
+		return container and (container.healthBar or container) or nil
+	end
 	local part = PART_BY_KEY[to]
 	return part and not part.noTarget and Field(unitFrame, part.path) or nil
 end
@@ -660,6 +675,8 @@ local function SpanName(name, on)
 		if not (points and #points == 1) then return end
 		local p = points[1]
 		local point, rel, relPoint = p[1], p[2], p[3]
+		-- (Across the bar you see: Classic's container is wider than its bar, run qde5d.)
+		if type(rel) == "table" and rel.healthBar then rel = rel.healthBar end
 		if type(point) ~= "string" or type(relPoint) ~= "string" or point:find("LEFT") or point:find("RIGHT") then return end
 		local function Side(at, side) return at == "CENTER" and side or at .. side end
 		spanned[name] = points
@@ -681,7 +698,7 @@ local function SpanName(name, on)
 		busy = false
 	end
 end
-local function AlignName(unitFrame, align)
+local function AlignName(unitFrame, align, spanToo)
 	local name = unitFrame.name
 	if not (name and name.SetJustifyH and name.GetJustifyH) then return end
 	local want = NAME_ALIGN[align]
@@ -689,7 +706,7 @@ local function AlignName(unitFrame, align)
 		local okOnly, only = pcall(function() return unitFrame.IsShowOnlyName and unitFrame:IsShowOnlyName() end)
 		if (okOnly and only == true) or (ns.PlateNameCentred and ns.PlateNameCentred(name)) then want = nil end
 	end
-	SpanName(name, want ~= nil)
+	SpanName(name, want ~= nil or spanToo == true)
 	if want then
 		local now = name:GetJustifyH()
 		if aligned[name] == nil then aligned[name] = now or "CENTER" end
@@ -832,7 +849,30 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 				-- it with no level box, right of the bar (UpdateControlAnchors), not beside
 				-- a box that's only see-through. Audit 2026-11-25.)
 				local besideBar = noLevel and part.key == "crowd" and not (p and p.to)
-				if not ((layout and PartMoves(p)) or besideBar) then
+				local debuffSide = layout and DebuffAlign(part.key, p)
+				-- (The name inside the bar as the game puts it in its own styles that have it there (Modern,
+				-- Block: Blizzard_NamePlateUnitFrame.lua), its left and right on the bar's, 4 in: centered top
+				-- to bottom by the game on every plate. The user 2026-12-01: moved down by an amount measured
+				-- on the preview, it sat low on a real plate, drawn at another size.)
+				-- (The bar you see, healthBar: Classic draws it inside its container, the frame around it; on the
+				-- container's ends the name ran past the bar into the level box, the user's shot 2026-12-01.)
+				local container = unitFrame.HealthBarsContainer
+				local inBar = layout and part.key == "name" and p and p.inbar and container and (container.healthBar or container)
+				if inBar and Seed(frame, part.path, unitFrame, t) then
+					local key = "inbar," .. Num(p.x, 0) .. "," .. Num(p.y, 0)
+					if t.applied ~= key then
+						local x, y = Num(p.x, 0), Num(p.y, 0)
+						t.held = true
+						busy = true
+						pcall(function()
+							frame:ClearAllPoints()
+							frame:SetPoint("LEFT", inBar, "LEFT", 4 + x, y)
+							frame:SetPoint("RIGHT", inBar, "RIGHT", -4 + x, y)
+						end)
+						busy = false
+						t.applied = key
+					end
+				elseif not ((layout and (PartMoves(p) or debuffSide)) or besideBar) then
 					PutBack(frame, t)
 				elseif Seed(frame, part.path, unitFrame, t) then
 					local scale = part.scale and math.max(0.25, Num(p and p.scale, 1)) or 1
@@ -840,11 +880,25 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 					if besideBar and unitFrame.HealthBarsContainer then
 						hang = { "LEFT", unitFrame.HealthBarsContainer, "RIGHT", 5, 0 }
 					elseif part.hang and p.to then
-						local side = SIDES[p.side or "right"] or SIDES.right
+						local sideKey = p.side or "right"
+						-- (Hung over something, Name in bar's: lined up as the Debuffs list says.)
+						if debuffSide and (sideKey == "aboveleft" or sideKey == "above" or sideKey == "aboveright") then
+							sideKey = debuffSide
+						end
+						local side = SIDES[sideKey] or SIDES.right
 						local target = HangTarget(unitFrame, p.to)
 						if target and not Loops(frame, target, unitFrame) then
 							local gap = Num(p.gap, 0)
 							hang = { side[1], target, side[2], side[3] * gap, side[4] * gap }
+						end
+					elseif debuffSide then
+						-- (Where the game puts them, only lined up otherwise: by the game's own bottom anchor, on the
+						-- name's top or (the name in the bar, Modern and Block) the bar's, its height kept; one point.)
+						for _, each in ipairs(t.anchors or {}) do
+							if each[1] == "BOTTOM" and type(each[2]) == "table" then
+								local side = SIDES[debuffSide]
+								hang = { side[1], each[2], side[2], 0, Num(each[5], 0) }
+							end
 						end
 					end
 					local R = ns.PLATE_LAYOUT_RANGE
@@ -853,7 +907,9 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 			end
 		end
 	end
-	AlignName(unitFrame, layout and parts.name and parts.name.align or nil)
+	-- (The name stretched across the bar for the debuffs too when they line up by it otherwise than
+	-- left: Classic's is as wide as its text, so they'd line up with that.)
+	AlignName(unitFrame, layout and parts.name and parts.name.align or nil, layout and DebuffAlign("debuffs", parts.debuffs) and true)
 end
 ApplyPlate = function(plate) ns.Guard(ApplyPlateLayout, plate) end
 -- Whether Cinematic hides a plate's level box (PlateParts.lua's ApplyPlate,

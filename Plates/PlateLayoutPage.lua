@@ -852,18 +852,10 @@ function ns.PlateLayoutPreset(layout, which, plate)
 		layout.center = "balanced"
 	elseif which == "namein" then
 		local copy = plate and plate.gameCopy
-		local dy = -18
-		if copy then
-			local ok, nameY, barY = pcall(function()
-				local _, ny = copy.name:GetCenter()
-				local _, by = copy.HealthBarsContainer:GetCenter()
-				return ny, by
-			end)
-			if ok and type(nameY) == "number" and type(barY) == "number" then
-				dy = math.floor((barY - nameY) * copy.name:GetEffectiveScale() / copy:GetEffectiveScale() + 0.5)
-			end
-		end
-		layout.parts.name = { y = dy }
+		-- (The game's own way into the bar (Layout's name inbar): its left and right on the bar's, centered
+		-- top to bottom by the game on every plate. Was a move down measured on the preview: low on a real
+		-- plate, drawn at another size, the user 2026-12-01.)
+		layout.parts.name = { inbar = true }
 		-- (The debuffs hang on the name's top, so they came down with it, and given its move too they
 		-- went down twice, into the bar (the user 2026-12-01 on Nameplate Quick's Name in bar, the same
 		-- pair). Hung by one point instead, bottom left on the top left of the name or the bar, whichever
@@ -875,8 +867,9 @@ function ns.PlateLayoutPreset(layout, which, plate)
 		local to, over = "health", 0
 		if copy then
 			local ok, toName, gap = pcall(function()
-				local bar, name = copy.HealthBarsContainer, copy.name
-				local health = bar.healthBar
+				-- (The bar you see: Classic's container is wider, run q3fd5.)
+				local health = copy.HealthBarsContainer.healthBar
+				local bar, name = health or copy.HealthBarsContainer, copy.name
 				local be = bar:GetEffectiveScale()
 				local barTop = bar:GetTop() * be
 				local edge = barTop
@@ -884,13 +877,14 @@ function ns.PlateLayoutPreset(layout, which, plate)
 					local okT, top = pcall(function() return region:GetTop() * region:GetEffectiveScale() end)
 					if okT and type(top) == "number" and top > edge then edge = top end
 				end
-				local landed = name:GetTop() * name:GetEffectiveScale() + dy * copy:GetEffectiveScale()
+				local _, barMid = bar:GetCenter()
+				local landed = barMid * be + name:GetHeight() * name:GetEffectiveScale() / 2
 				local debuffs = copy.AurasFrame and copy.AurasFrame.DebuffListFrame
 				local de = debuffs and debuffs:GetEffectiveScale() or copy:GetEffectiveScale()
 				return landed >= edge, math.ceil((edge - barTop) / de - 0.001)
 			end)
 			if ok then
-				if toName then to = "name" else over = gap or 0 end
+				if toName then to = "name" else to, over = "healthBar", gap or 0 end
 			end
 		end
 		local okP, pad = pcall(function()

@@ -44,7 +44,8 @@ local SW = ns.PLATE_QUICK_SWITCHES
 -- Can't interrupt; No name and Icon in bar in; Marker on left, Crowd on top and Compact plates now
 -- the Marker, Crowd control and Size lists; then the Name alignment and Cast bar height lists;
 -- Spell in bar, Icon in bar, No spell icon and No spell name now the Spell icon and Spell name lists.)
-Check(SW and #SW == 15, "fifteen switches and lists: " .. tostring(SW and #SW))
+-- (16: the Debuffs list, 2026-12-01.)
+Check(SW and #SW == 16, "sixteen switches and lists: " .. tostring(SW and #SW))
 
 -- Each switch's row (its prop and part) by its label.
 local function RowOf(sw)
