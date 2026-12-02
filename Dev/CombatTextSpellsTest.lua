@@ -323,5 +323,64 @@ ns.TestKit.Define({
 			r:Shot("your numbers after the reload")
 			r:Verdict(drawn >= 4 and leftOut == 0, ("your hits drawn: %d, left out: %d (alone: none should be)"):format(drawn, leftOut))
 		end },
+		-- (2026-12-01 probe: a damage shield on you that isn't yours (another
+		-- druid's Thorns on a druid) shows as yours under My actions. Known:
+		-- out of a fight GetAuraDataByIndex reads sourceUnit plain ("player"
+		-- for your own: engine rule in ui-frames.lua); in a fight the aura APIs
+		-- error (memory forever-fight-aura-apis). Not known: whether it still
+		-- reads in the instant the fight starts (PLAYER_REGEN_DISABLED), the
+		-- last look the fix would take, and how your own Thorns reads.)
+		{ key = "shieldaura", title = "your damage shield's caster: readable before and as a fight starts?", run = function(r)
+			local SHIELDS = { Thorns = true, ["Retribution Aura"] = true, ["Lightning Shield"] = true }
+			local function Secret(v) return issecretvalue and issecretvalue(v) end
+			local function S(v) return Secret(v) and "<secret>" or tostring(v) end
+			-- (Every buff on you that's a damage shield: name, id, caster, or the error.)
+			local function Read(label, quiet)
+				local found, parts = nil, {}
+				local ok, err = pcall(function()
+					for i = 1, 40 do
+						local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+						if not aura then break end
+						local name = aura.name
+						if Secret(name) then
+							parts[#parts + 1] = ("%d: name <secret>"):format(i)
+						elseif SHIELDS[name] then
+							parts[#parts + 1] = ("%d: %s id %s sourceUnit %s fromPlayerOrPet %s"):format(i, name, S(aura.spellId),
+								S(aura.sourceUnit), S(aura.isFromPlayerOrPlayerPet))
+							found = found or aura
+						end
+					end
+				end)
+				if quiet then return ok, found end
+				r:Log(("%s: combat %s lockdown %s | %s"):format(label, tostring(UnitAffectingCombat("player")),
+					tostring(InCombatLockdown()), ok and (#parts > 0 and table.concat(parts, "; ") or "no damage shield on you")
+					or ("ERROR " .. tostring(err))))
+				return ok, found
+			end
+			local okOut, mine = Read("out of a fight")
+			if not (okOut and mine) then
+				r:WaitFor("Cast Thorns on yourself (or your damage shield).", { check = function()
+					local okNow, aura = Read("waiting", true)
+					return okNow and aura and "on"
+				end })
+				okOut, mine = Read("out of a fight")
+			end
+			r:Verdict(okOut and mine and not Secret(mine.sourceUnit) and mine.sourceUnit == "player",
+				"out of a fight: your damage shield reads as cast by you (sourceUnit player)")
+			-- (The instant the fight starts, and a moment into it.)
+			local atStart
+			local watch = CreateFrame("Frame")
+			watch:RegisterEvent("PLAYER_REGEN_DISABLED")
+			watch:SetScript("OnEvent", function()
+				watch:UnregisterAllEvents()
+				local okS, aura = Read("PLAYER_REGEN_DISABLED (the fight starting)")
+				atStart = { ok = okS, aura = aura }
+			end)
+			r:WaitFor("Attack a mob.", { check = function() return atStart and "fighting" end })
+			r:Sleep(2)
+			Read("2 s into the fight")
+			r:Verdict(atStart.ok and atStart.aura and not Secret(atStart.aura.sourceUnit),
+				"as the fight starts (PLAYER_REGEN_DISABLED): your damage shield's caster still readable")
+		end },
 	},
 })

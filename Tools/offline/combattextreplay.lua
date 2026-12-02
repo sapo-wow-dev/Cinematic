@@ -13,6 +13,8 @@ local client = arg and arg[1] or "forever"
 local now = 1000
 local base = 0
 local mobOnYou = false -- (the mob targets you: a damage shield of yours answers its swing)
+local fighting = false -- (InCombatLockdown)
+local myAuras = {} -- (your buffs: { name, sourceUnit })
 local timers = {}
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(stub)
 	-- luacheck: push ignore 111 112 113 121 122
@@ -30,7 +32,18 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	end
 	UnitExists = function(unit) return unit == "target" or unit == "nameplate1" end
 	IsInGroup, IsInRaid = function() return false end, function() return false end
-	InCombatLockdown = function() return false end
+	InCombatLockdown = function() return fighting end
+	-- (Your buffs and who cast them: a damage shield of yours, someone else's, or none.)
+	C_Spell = C_Spell or {}
+	local spellNames = { [467] = "Thorns", [1075] = "Thorns", [7294] = "Retribution Aura", [324] = "Lightning Shield",
+		[2947] = "Fire Shield", [1292573] = "Wound", [12294] = "Mortal Strike" }
+	local baseName = C_Spell.GetSpellName
+	C_Spell.GetSpellName = function(id) return spellNames[id] or (baseName and baseName(id)) end
+	C_UnitAuras = C_UnitAuras or {}
+	C_UnitAuras.GetAuraDataByIndex = function(unit, i)
+		if unit ~= "player" or fighting then return nil end
+		return myAuras[i]
+	end
 	local plate = stub.CreateFrame("Frame", nil, UIParent)
 	C_NamePlate = C_NamePlate or {}
 	C_NamePlate.GetNamePlateForUnit = function(unit) if unit == "nameplate1" then return plate end end
@@ -120,6 +133,10 @@ for _, name in ipairs(FIGHTS) do
 	Frames(3)
 	wipe(L.lines) wipe(L.swingLines) wipe(L.pending) wipe(L.owed)
 	mobOnYou = true -- (solo: the mob you fight targets you)
+	-- (Your own Thorns on you as the fight starts: every recorded fight had it.)
+	fighting = false
+	myAuras = { { name = "Thorns", sourceUnit = "player" } }
+	Send("UNIT_AURA", "player")
 	local mine, others, onTarget = whose.mine, whose.others, 0
 	-- (A recording cut right after a hit (q2c57 stopped at a Thorns hit, the
 	-- hit on you proving it came after): a hit still waiting when it ends,

@@ -17,6 +17,8 @@
 local client = arg and arg[1] or "forever"
 local now = 1000
 local mobOnYou = false -- (the mob targets you: a damage shield of yours answers its swing)
+local fighting = false -- (InCombatLockdown)
+local myAuras = {} -- (your buffs: { name, sourceUnit })
 local timers = {}
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(stub)
 	-- luacheck: push ignore 111 112 113 121 122
@@ -34,7 +36,18 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 	end
 	UnitExists = function(unit) return unit == "target" or unit == "nameplate1" end
 	IsInGroup, IsInRaid = function() return false end, function() return false end
-	InCombatLockdown = function() return false end
+	InCombatLockdown = function() return fighting end
+	-- (Your buffs and who cast them: a damage shield of yours, someone else's, or none.)
+	C_Spell = C_Spell or {}
+	local spellNames = { [467] = "Thorns", [1075] = "Thorns", [7294] = "Retribution Aura", [324] = "Lightning Shield",
+		[2947] = "Fire Shield", [1292573] = "Wound", [12294] = "Mortal Strike" }
+	local baseName = C_Spell.GetSpellName
+	C_Spell.GetSpellName = function(id) return spellNames[id] or (baseName and baseName(id)) end
+	C_UnitAuras = C_UnitAuras or {}
+	C_UnitAuras.GetAuraDataByIndex = function(unit, i)
+		if unit ~= "player" or fighting then return nil end
+		return myAuras[i]
+	end
 	local plate = stub.CreateFrame("Frame", nil, UIParent)
 	C_NamePlate = C_NamePlate or {}
 	C_NamePlate.GetNamePlateForUnit = function(unit) if unit == "nameplate1" then return plate end end
@@ -193,6 +206,16 @@ local SEQ = {
 	swingDodgedNoLine = function() PlayerSwing() Frames(0.76) Miss("DODGE") end,
 	-- A stranger's swing dodged, no PLAYER_SWING of yours: not yours.
 	strangerDodge = function() Miss("DODGE") end,
+	-- (Whose Thorns is on you, 2026-12-01: only yours counts. Another druid's
+	-- on you (a druid), none on you, and yours recast in the fight.)
+	thornsNotYours = function() mobOnYou = true Thorns() Frames(0.3) OnYou() end,
+	thornsNoShieldOnYou = function() mobOnYou = true Thorns() Frames(0.3) OnYou() end,
+	thornsCastInFight = function()
+		fighting = true
+		Cast(1075) Send("UNIT_AURA", "player")
+		Frames(0.5)
+		mobOnYou = true Thorns() Frames(0.3) OnYou()
+	end,
 	slowSwings = function()
 		PlayerSwing() Line() Frames(0.96) PlayerSwing() Line() Frames(0.1) Swing() Frames(0.4) Swing()
 	end,
@@ -202,7 +225,7 @@ local ORDER = { "spellInstant", "swingInstant", "swingLead", "strangerSwing", "s
 	"swingLeadSpellBetween", "thorns", "thornsNoHitOnYou", "thornsMobNotOnYou", "thornsTickSwingFrame", "swingMarkFirst",
 	"swingMarkAfter", "strangerSpellOnSwingLine", "thornsInPhysicalInstant", "thornsAfterLineInInstant", "slowSwings",
 	"thornsSlowHitOnYou", "procMissThenSwing", "strangerMissNoCast", "abilityDodged",
-	"swingDodgedNoLine", "strangerDodge" }
+	"swingDodgedNoLine", "strangerDodge", "thornsNotYours", "thornsNoShieldOnYou", "thornsCastInFight" }
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -215,7 +238,12 @@ Matrix.Run({
 		ns.combatTextBlocked = nil
 		Frames(3) -- (the last cell's held hits and lines gone)
 		wipe(L.lines) wipe(L.swingLines) wipe(L.pending) wipe(L.owed)
-		mobOnYou = false
+		mobOnYou, fighting = false, false
+		-- (Your buffs, read as out of a fight: your own Thorns, unless the cell says.)
+		local AURAS = { thornsNotYours = { { name = "Thorns", sourceUnit = "party1" } }, thornsNoShieldOnYou = {},
+			thornsCastInFight = {} }
+		myAuras = AURAS[c.seq] or { { name = "Thorns", sourceUnit = "player" } }
+		Send("UNIT_AURA", "player")
 		local mine, others = whose.mine, whose.others
 		-- (What was drawn, in order: w a white swing, s anything else.)
 		local drawn = {}
@@ -225,6 +253,7 @@ Matrix.Run({
 		end
 		SEQ[c.seq]()
 		Frames(2)
+		fighting = false
 		ns.combatTextRecord = nil
 		return ("mine=%d out=%d drawn=%s"):format(whose.mine - mine, whose.others - others,
 			#drawn > 0 and table.concat(drawn, ",") or "none")
@@ -259,6 +288,9 @@ Matrix.Run({
 		{ "seq=strangerMissNoCast", "mine=0 out=1 drawn=none" },
 		{ "seq=abilityDodged", "mine=1 out=0 drawn=s" },
 		{ "seq=swingDodgedNoLine", "mine=1 out=0 drawn=w" },
+		{ "seq=thornsNotYours", "mine=0 out=1 drawn=none" },
+		{ "seq=thornsNoShieldOnYou", "mine=0 out=1 drawn=none" },
+		{ "seq=thornsCastInFight", "mine=1 out=0 drawn=s" },
 		{ "seq=strangerDodge", "mine=0 out=1 drawn=none" },
 	},
 })

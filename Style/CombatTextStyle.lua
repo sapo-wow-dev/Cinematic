@@ -1151,10 +1151,53 @@ local shield = { WAIT = 0.8, BEFORE = 0.1, pending = {}, physicalDue = 0 }
 -- Rake's line, Rake left out (run q0add 9.779); another took an extra
 -- swing's on landing (15.738).)
 function shield.Candidate(hit)
+	if not shield.mine then return false end
 	if hit.melee or not hit.onYou or hit.via == "heal" or CT.Kind(hit.id) == "heal" then return false end
 	local node = NODE[hit.id]
 	if node and node.word then return false end
 	return LogRunning() and not FilterLists("DAMAGE_SHIELD")
+end
+-- (Whose damage shield is on you: only yours (or your pet's: an imp's Fire
+-- Shield) counts. Another druid's Thorns on a druid looked like yours, same
+-- school, no line (2026-12-01). Who cast a buff on you reads plain out of a
+-- fight and still in PLAYER_REGEN_DISABLED, not once the fight's locked down
+-- (run q2b30, engine rule forever.auras.caster-readable-at-fight-start): the
+-- last look before a fight holds through it. A damage shield of yours cast
+-- in the fight (q02f0 recast Thorns) changes your buffs in its cast's
+-- instant when it's on you: yours from then on. Audit fix,
+-- Tools/audits/2026-12-01-combat-text-thorns-caster.md.)
+shield.SPELLS = { 467, 7294, 324, 2947 } -- (Thorns, Retribution Aura, Lightning Shield, Fire Shield: their names, any rank)
+function shield.Names()
+	if shield.names then return shield.names end
+	local names = {}
+	for _, id in ipairs(shield.SPELLS) do
+		local ok, name = pcall(C_Spell.GetSpellName, id)
+		if ok and Plain(name) and type(name) == "string" then names[name] = true end
+	end
+	shield.names = names
+	return names
+end
+function shield.Look()
+	if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return end
+	local ok, mine = pcall(function()
+		local names, yours = shield.Names(), false
+		for i = 1, 40 do
+			local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+			if not aura then break end
+			local name, from = aura.name, aura.sourceUnit
+			if Plain(name) and names[name] and Plain(from) and (from == "player" or from == "pet") then yours = true end
+		end
+		return yours
+	end)
+	if ok then shield.mine = mine end
+end
+function shield.OnCast(spell)
+	local ok, name = pcall(C_Spell.GetSpellName, spell)
+	if ok and Plain(name) and shield.Names()[name] then shield.castAt = GetTime() end
+end
+function shield.OnAura()
+	if not InCombatLockdown() then return shield.Look() end
+	if shield.castAt == GetTime() then shield.mine = true end
 end
 -- Whether your class can deal this school (a mixed school: any part of it).
 function off.Fits(school)
@@ -2540,6 +2583,18 @@ driver:SetScript("OnEvent", ns.Profiled("Combat text plates", function(_, event,
 				if On() then OnSwing() end
 			end))
 		end
+		-- (Whose damage shield is on you: shield.Look, above.)
+		local shieldWatch = CreateFrame("Frame")
+		pcall(shieldWatch.RegisterUnitEvent, shieldWatch, "UNIT_AURA", "player")
+		pcall(shieldWatch.RegisterUnitEvent, shieldWatch, "UNIT_SPELLCAST_SUCCEEDED", "player")
+		pcall(shieldWatch.RegisterEvent, shieldWatch, "PLAYER_REGEN_DISABLED")
+		shieldWatch:SetScript("OnEvent", ns.Profiled("Combat text shields", function(_, what, _, _, spell)
+			if not On() then return end
+			if what == "UNIT_SPELLCAST_SUCCEEDED" then return shield.OnCast(spell) end
+			if what == "PLAYER_REGEN_DISABLED" then return shield.Look() end
+			shield.OnAura()
+		end))
+		shield.Look()
 		local own = CreateFrame("Frame")
 		pcall(own.RegisterUnitEvent, own, "UNIT_COMBAT", "player", "pet")
 		own:SetScript("OnEvent", ns.Profiled("Combat text own", function(_, _, who, action, _, _, school)
