@@ -1276,11 +1276,15 @@ local function WatchServerMessages()
 	local watcher = CreateFrame("Frame")
 	-- (Runs only while server messages peek: no loop at all otherwise. Off,
 	-- where chat's up to is forgotten, so turning it on peeks at nothing old.)
-	ns.FeatureLoop(watcher, ns.Profiled("Server message watch", function()
+	-- (On ns too: Dev/PerfTest.lua step 15 weighs one look.)
+	function ns.ServerMessageLook()
 		local peekOn = ns.db.chatPeek and ns.PageOn("handleChat") and IsPeekTypeOn("server")
 		for chatFrame, watch in pairs(serverWatch) do
 			CheckServerLines(chatFrame, watch, peekOn)
 		end
+	end
+	ns.FeatureLoop(watcher, ns.Profiled("Server message watch", function()
+		ns.ServerMessageLook()
 	end), function()
 		local on = ns.db and ns.db.chatPeek and ns.PageOn("handleChat") and IsPeekTypeOn("server") and true or false
 		if not on then

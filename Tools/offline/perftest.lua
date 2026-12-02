@@ -84,7 +84,7 @@ local function RunClient(client)
 	CinematicDB.perfResults, CinematicDB.perfHistory = nil, nil
 
 	ns.HandleSlash("debug perf")
-	Advance(160) -- (the idle step stands still 20 s in CineMode and 20 s out)
+	Advance(300) -- (the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
 	local log = CinematicDB.perfTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)

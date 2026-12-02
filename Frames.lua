@@ -12335,6 +12335,8 @@ end
 local viewersUp, viewersAskedAt = true, -math.huge
 local readyCenteredAt = -math.huge
 function UpdateReadyOnly(elapsed, now)
+	-- (Counted for Dev/PerfTest.lua step 15: calls, and full walks below.)
+	ns.readyPace.calls = (ns.readyPace.calls or 0) + 1
 	if not GroupHandled("cooldowns") or not ns.PageOn("handleCooldowns") then
 		return
 	end
@@ -12369,7 +12371,9 @@ function UpdateReadyOnly(elapsed, now)
 		for _, group in pairs(ns.COOLDOWN_BUFF_GROUPS) do
 			any = any or ns.CooldownGroupSettings(group) ~= "always"
 		end
+		pace.passes = (pace.passes or 0) + 1
 		if any then
+			pace.walks = (pace.walks or 0) + 1
 			passNow, passInCombat = now, InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
 			EachCooldownIcon(ReadyTarget)
 		end
@@ -14019,6 +14023,7 @@ function tickTables.Hovered(entry, focus)
 	end
 	return ns.IsEntryHovered(entry) and true or false
 end
+ns.FrameEntryHovered = tickTables.Hovered -- (Dev/PerfTest.lua step 15 weighs one round)
 
 -- In CineMode, out of fights, with every frame settled, the frames' pass runs
 -- only a few times a second (Core.lua); these bring it on at once, as what it

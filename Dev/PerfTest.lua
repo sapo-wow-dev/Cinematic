@@ -29,6 +29,9 @@
 --  14 partsplit   the game's timer, GetNamePlates, Enemies in yd fade's look,
 --                 the Plate marks When check, rule facts afresh, UpdateReadyOnly's
 --                 pieces, and BuildManagedListStep part by part: KB a call each
+--  15 partsplit2  the server message watch, mouse hover over every frame,
+--                 UpdateReadyOnly's passes in 10 s and a forced one, the camera
+--                 director's scene and step: KB a call each (for the replay bench)
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -756,6 +759,72 @@ ns.TestKit.Define({
 					end
 					r:Log(("BuildManagedListStep, one round of %d steps: %.3f KB in all"):format(guard, total))
 					r:Verdict(done == true, ("BuildManagedListStep round weighed (%d steps)"):format(guard))
+				end
+			end },
+		-- The four the replay bench is still off on (baseline q7560, KB a call
+		-- game vs bench: Server message watch 0.544 vs 0, frames pass: mouse
+		-- hover 1.40 vs 0.36, UpdateReadyOnly 0.435 vs 0.06, Camera director
+		-- 0.409 vs 0.19): their pieces, ms and KB a call. The sim session, 2026-12-02.
+		{ key = "partsplit2", title = "four more jobs split into pieces, KB a call (for the replay bench)", seconds = 25,
+			run = function(r)
+				-- (1) Server message watch.
+				local counts = {}
+				for i = 1, (NUM_CHAT_WINDOWS or 10) do
+					local chat = _G["ChatFrame" .. i]
+					if chat and chat.GetNumMessages then
+						counts[#counts + 1] = ("%d=%s"):format(i, tostring(tonumber(chat:GetNumMessages()) or "?"))
+					end
+				end
+				r:Log("chat windows' GetNumMessages: " .. table.concat(counts, ", "))
+				local chatOne = _G.ChatFrame1
+				local counted = chatOne and chatOne.GetNumMessages and tonumber(chatOne:GetNumMessages()) ~= nil
+				if not counted then r:Log("server message look: skipped, the chat gives no message count (offline stand-in)") end
+				if ns.ServerMessageLook and counted then
+					Bench(r, "split2-serverlook", "Server message watch, one look (ns.ServerMessageLook)", function()
+						ns.ServerMessageLook()
+					end)
+				end
+				local chat1 = _G.ChatFrame1
+				local lines = chat1 and chat1.GetNumMessages and tonumber(chat1:GetNumMessages()) or 0
+				if chat1 and chat1.GetMessageInfo and lines > 0 then
+					Bench(r, "split2-msginfo", "ChatFrame1:GetMessageInfo(its last line) alone", function()
+						chat1:GetMessageInfo(lines)
+					end)
+				end
+				-- (2) Mouse hover.
+				if ns.MouseFocus then
+					Bench(r, "split2-focus", "ns.MouseFocus() (GetMouseFoci) alone", function() ns.MouseFocus() end)
+				end
+				if ns.FrameEntryHovered then
+					r:Log(("managed entries: %d"):format(#(ns.managed or {})))
+					Bench(r, "split2-hovered", "tickTables.Hovered over every managed entry once", function()
+						local focus = ns.MouseFocus and ns.MouseFocus()
+						for _, entry in ipairs(ns.managed or {}) do ns.FrameEntryHovered(entry, focus) end
+					end)
+				end
+				-- (3) UpdateReadyOnly: how often a call does a pass and a full walk, standing still.
+				local pace = ns.readyPace
+				if pace then
+					pace.calls, pace.passes, pace.walks = 0, 0, 0
+					r:Sleep(10)
+					r:Log(("UpdateReadyOnly over 10 s standing still: %d calls, %d passes, %d full icon walks"):format(
+						pace.calls or 0, pace.passes or 0, pace.walks or 0))
+					if ns.UpdateReadyOnly then
+						Bench(r, "split2-readyforced", "UpdateReadyOnly, a pass forced (ns.readyPace.due = true)", function()
+							ns.UpdateReadyOnly(0.1)
+						end, { before = function() pace.due = true end })
+					end
+				end
+				-- (4) Camera director.
+				if ns.DecideScene then
+					Bench(r, "split2-decide", "ns.DecideScene once (as the director asks it)", function()
+						ns.DecideScene(ns.lastCinematic, GetTime(), ns.OnTaxi(), ns.IsPlayerActive())
+					end)
+				end
+				if ns.DirectorStep then
+					Bench(r, "split2-director", "the director's own step once (ns.DirectorStep)", function()
+						ns.DirectorStep()
+					end)
 				end
 			end },
 	},
