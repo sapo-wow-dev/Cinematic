@@ -19,6 +19,13 @@
 -- luacheck: push ignore 111 112 113 121 122 142 143 212 431
 local Bench = {}
 Bench.__index = Bench
+-- (The real collector and clock, kept: Cinematic is given a collectgarbage
+-- whose "count" leaves out the bench's own garbage (Install), so the parts
+-- its code weighs itself (the frames pass's, ns.ProfileAdd) are its alone.)
+-- (Kept in a global too: this file loaded again in the same Lua would take
+-- the wrapper for the real one.)
+local collectgarbage, clock = rawget(_G, "BENCH_REAL_COLLECTGARBAGE") or collectgarbage, os.clock
+rawset(_G, "BENCH_REAL_COLLECTGARBAGE", collectgarbage)
 
 -- The behaviours that follow an engine rule (id), and the ones that are
 -- assumptions for now (no rule says, or it's unknown), with what settles them.
@@ -45,11 +52,19 @@ local ASSUMPTIONS = {
 	"a setting written in a fight with a new value: blocked as the same value is (rule forever.cvar.secure-flag "
 		.. "ran same-value writes only)",
 	"Edit Mode: two preset layouts (Modern, Classic), the first active, none saved, 5 a type at most",
-	"the quest log empty (recordings don't hold it): quest features see no quests",
-	"no auras on anyone (recordings don't hold them): aura features (campfire, Visions on buffs) see none",
+	"the quest log, auras (you, target, focus, pet) and your map (place, its quests, the minimap's radius) as the "
+		.. "recording took them at its start, unchanged after, you not moving on it (Tools/sim/questsauras.lua); a "
+		.. "recording from before 2026-12-02 has none: no quests, no auras, no map",
+	"a unit's cursor (SetUnitCursorTexture) as its snapshots read it; an older recording's: none",
+	"the action bars, spells and cooldowns not recorded (GetActionInfo and kin answered by the stub, listed as "
+		.. "asked)",
+	"garbage: the stand-in's own answers and plumbing are the bench's (the game's are C); a table the game "
+		.. "makes new each call is the caller's (questsauras.lua, GetNamePlates, GetMouseFoci); any other the game "
+		.. "makes that the stand-in doesn't is missing",
+	"time: os.clock on the bench, a ranking; a game call's own cost (C in the game) left out",
 	"a game yes/no question the bench doesn't model (Is*, Has*, UnitIs*, Can*): no",
 	"stand-in values: every frame not in the game's frame map at 0,0 100x20 (GetRect), the minimap at zoom 0 of "
-		.. "5, no tracking types, your realm \"Realm\"",
+		.. "5, the tracking menu the recording's (none in one from before 2026-12-02), your realm \"Realm\"",
 	"the game's own frames: stand-ins from the frame map (the recording's, else the last calibration's), "
 		.. "running none of the game's code; what that code did to them comes from the recording (shown changes, "
 		.. "status bar values and colors, alpha, the global functions Cinematic hooks), so a recording without "
@@ -104,6 +119,8 @@ local function Add(t, key, n)
 	t[key] = (t[key] or 0) + (n or 1)
 end
 
+local function ByIndex(a, b) return a._simIndex < b._simIndex end
+
 local function Top(t, n)
 	local list = {}
 	for k, v in pairs(t) do list[#list + 1] = { k, v } end
@@ -143,6 +160,9 @@ function Bench.New(opts)
 	-- (The bench's own garbage while counting (its counts, Changes' texts):
 	-- taken off each job's, which is Cinematic's alone. KB, a running total.)
 	self.benchKb = 0
+	-- (Its own time likewise, os.clock seconds: its counting, and the
+	-- stand-in answering, which in the game is the client's C code.)
+	self.benchCpu = 0
 	-- Jobs (the engine map): every run of a profiled section (ns.Profiled's
 	-- name) and of each entry the bench makes (a frame's OnUpdate, an event's
 	-- handler, a timer), with the game calls made in it and whether they
@@ -194,8 +214,11 @@ end
 local function Job(self, name)
 	local job = self.jobs[name]
 	if not job then
-		job = { runs = 0, useful = 0, calls = 0, changes = 0, reads = 0, frameReads = 0, kb = 0, via = {}, frames = 0,
-			lastFrame = -1, eventsBefore = {} }
+		-- (kbAll, cpuAll: with its parts', as the game's profiler gives a row;
+		-- kb, cpu: its own. cpu in seconds of os.clock, the bench's own
+		-- counting left out: a share, not the game's milliseconds.)
+		job = { runs = 0, useful = 0, calls = 0, changes = 0, reads = 0, frameReads = 0, kb = 0, kbAll = 0, cpu = 0,
+			cpuAll = 0, via = {}, frames = 0, lastFrame = -1, eventsBefore = {} }
 		self.jobs[name] = job
 	end
 	return job
@@ -206,11 +229,15 @@ end
 -- run straight from an entry is a job of its own; one run inside another
 -- section is part of that one.)
 function Bench:JobOpen(name, via)
-	local kb0 = collectgarbage("count")
+	local kb0, c0 = collectgarbage("count"), clock()
 	local stack = Stack(self)
 	local depth = #stack
 	local below = stack[depth]
-	local run = { name = name, changed = false, via = via or (below and below.via) or "?", entry = via ~= nil }
+	-- (Every field made here: one set after the memory was read grew the
+	-- table past its first size, 0.156 KB a run counted as the job's own:
+	-- every frame loop read 12 KB a second it never made, 2026-12-02.)
+	local run = { name = name, changed = false, via = via or (below and below.via) or "?", entry = via ~= nil,
+		parent = false, child = false, kb0 = 0, bench0 = 0, childKb = 0, c0 = 0, cpu0 = 0, childCpu = 0 }
 	-- (An entry is never a part: a handler set off by a job's own SetCVar is
 	-- its event's job, though its changes count for the job too.)
 	if below and not run.entry then
@@ -223,25 +250,35 @@ function Bench:JobOpen(name, via)
 	run.kb0 = collectgarbage("count")
 	self.benchKb = self.benchKb + (run.kb0 - kb0)
 	run.bench0, run.childKb = self.benchKb, 0
+	run.c0 = clock()
+	self.benchCpu = self.benchCpu + (run.c0 - c0)
+	run.cpu0 = self.benchCpu
 	return depth
 end
 
 -- Closes every job above depth, each counted as one run.
 function Bench:JobClose(depth)
-	local kbNow = collectgarbage("count")
+	local kbNow, cNow = collectgarbage("count"), clock()
 	local stack = Stack(self)
 	for k = #stack, depth + 1, -1 do
 		local run = stack[k]
 		stack[k] = nil
 		-- (Cinematic's garbage in it: all made while it was open, less the
 		-- bench's own and its parts' (their own rows); its whole given up to
-		-- the one below, as a part's.)
+		-- the one below, as a part's. Its time likewise.)
 		local whole = math.max(0, (kbNow - (run.kb0 or kbNow)) - (self.benchKb - (run.bench0 or self.benchKb)))
+		local wholeCpu = math.max(0, (cNow - (run.c0 or cNow)) - (self.benchCpu - (run.cpu0 or self.benchCpu)))
 		local below = stack[k - 1]
-		if below then below.childKb = (below.childKb or 0) + whole end
+		if below then
+			below.childKb = (below.childKb or 0) + whole
+			below.childCpu = (below.childCpu or 0) + wholeCpu
+		end
 		if self.counting then
 			local job = Job(self, run.name)
 			job.kb = job.kb + math.max(0, whole - (run.childKb or 0))
+			job.kbAll = job.kbAll + whole
+			job.cpu = job.cpu + math.max(0, wholeCpu - (run.childCpu or 0))
+			job.cpuAll = job.cpuAll + wholeCpu
 			job.runs = job.runs + 1
 			job.via[run.via] = (job.via[run.via] or 0) + 1
 			job.entry = run.entry
@@ -275,6 +312,7 @@ function Bench:JobClose(depth)
 	end
 	-- (Its own counting: the bench's, not the jobs below's.)
 	self.benchKb = self.benchKb + (collectgarbage("count") - kbNow)
+	self.benchCpu = self.benchCpu + (clock() - cNow)
 end
 
 -- A call into the game made now: counted on the job running, and a change
@@ -315,20 +353,30 @@ function Bench:JobFrameRead(name)
 	local stack = Stack(self)
 	local top = stack[#stack]
 	if not top then return end
-	local kb0 = collectgarbage("count")
+	local kb0, c0 = collectgarbage("count"), clock()
 	Add(self.count.frameReads, name)
 	local job = Job(self, top.name)
 	job.frameReads = job.frameReads + 1
 	self.benchKb = self.benchKb + (collectgarbage("count") - kb0)
+	self.benchCpu = self.benchCpu + (clock() - c0)
 end
 
--- One run of a part timed by the code itself (ns.ProfileAdd): counted under
--- its name, set off as the job running it was; no change of its own known.
-function Bench:JobCount(name)
+-- One run of a part timed by the code itself (ns.ProfileAdd(name, ms, kb)):
+-- counted under its name, set off as the job running it was; no change of
+-- its own known. Its garbage the code's own measure where it gives one (the
+-- frames pass's parts: collectgarbage("count") around each, the bench's own
+-- left out, Install), else none; it stays in its job's too, as in the game.
+function Bench:JobCount(name, kb)
+	local kb0, c0 = collectgarbage("count"), clock()
 	local stack = Stack(self)
 	local top = stack[#stack]
 	local job = Job(self, name)
 	local via = top and top.via or "?"
+	if type(kb) == "number" and kb > 0 then
+		job.kb = job.kb + kb
+		job.kbAll = job.kbAll + kb
+		job.codeKb = true
+	end
 	job.runs = job.runs + 1
 	job.via[via] = (job.via[via] or 0) + 1
 	if job.lastFrame ~= self.count.frames then
@@ -339,6 +387,8 @@ function Bench:JobCount(name)
 		job.parents = job.parents or {}
 		job.parents[top.name] = (job.parents[top.name] or 0) + 1
 	end
+	self.benchKb = self.benchKb + (collectgarbage("count") - kb0)
+	self.benchCpu = self.benchCpu + (clock() - c0)
 end
 
 function Bench:JobRead()
@@ -410,21 +460,36 @@ function Bench:Install()
 	local sorted = {} -- (cached sorted lists, dropped on a change)
 	self.byEvent, self.allEvents, self.onUpdates, self.sorted = byEvent, allEvents, onUpdates, sorted
 
-	-- (A modelled game function's own garbage answering is the bench's too.)
-	local function Own(kb0, ...)
+	-- (A modelled game function's own garbage answering is the bench's too,
+	-- and its time: the game answers in its C code.)
+	local function Own(kb0, c0, ...)
 		bench.benchKb = bench.benchKb + (collectgarbage("count") - kb0)
+		bench.benchCpu = bench.benchCpu + (clock() - c0)
 		return ...
 	end
-	local function Read(name, fn)
+	-- (Its time only: a fresh table the game hands back is the caller's
+	-- garbage, as in the game.)
+	local function OwnTime(c0, ...)
+		bench.benchCpu = bench.benchCpu + (clock() - c0)
+		return ...
+	end
+	bench.Own, bench.OwnTime = Own, OwnTime
+	-- fresh: the game's answer is a new table each call (C_QuestLog.GetInfo,
+	-- C_NamePlate.GetNamePlates, an aura's data): the stand-in's copy, made
+	-- the same, counted as the caller's garbage. The bench took every answer
+	-- as its own, and Cinematic's garbage from them never showed (2026-12-02).
+	local function Read(name, fn, fresh)
 		return function(...)
 			if not bench.counting then return fn(...) end
-			local kb0 = collectgarbage("count")
+			local kb0, c0 = collectgarbage("count"), clock()
 			Add(count.reads, name)
 			bench:JobRead()
 			bench.benchKb = bench.benchKb + (collectgarbage("count") - kb0)
-			return Own(collectgarbage("count"), fn(...))
+			if fresh then return OwnTime(c0, fn(...)) end
+			return Own(collectgarbage("count"), c0, fn(...))
 		end
 	end
+	bench.Read = Read
 	-- A game table modelled in part: the rest answered by the stand-in's
 	-- stub, and listed as asked, not modelled ("C_EditMode.ConvertStringToLayoutInfo").
 	local function Partial(name, t)
@@ -678,35 +743,52 @@ function Bench:Install()
 			return x >= r[1] + (left or 0) and x <= r[1] + r[3] + (right or 0)
 				and y >= r[2] + (bottom or 0) and y <= r[2] + r[4] + (top or 0)
 		end
+		-- A texture's file and atlas, kept: the stand-in's GetTexture said nil
+		-- and its GetAtlas was the stub, so what SetUnitCursorTexture puts on
+		-- a texture (the quest giver look, Visions/QuestGlow.lua) never read
+		-- back. SetTexture(nil) clears both; a file set drops the atlas.
+		M.SetTexture = function(f, file)
+			rawset(f, "_texture", file)
+			rawset(f, "_atlas", nil)
+		end
+		M.GetTexture = function(f) return rawget(f, "_texture") end
+		M.SetAtlas = function(f, atlas)
+			rawset(f, "_atlas", atlas)
+			rawset(f, "_texture", nil)
+		end
+		M.GetAtlas = function(f) return rawget(f, "_atlas") end
 		-- Calls into the game, counted while playing. (Not the game's own,
 		-- replayed from the recording: bench.gameCall.)
+		-- (The stand-in's own work doing it is the bench's: the game's is C.)
 		for _, name in ipairs(COUNTED_METHODS) do
 			local was = rawget(M, name)
 			M[name] = function(f, ...)
-				if bench.counting and not bench.gameCall then
-					local kb0 = collectgarbage("count")
-					Add(count.calls, name)
-					bench:JobCall(Changes(f, name, ...))
-					bench.benchKb = bench.benchKb + (collectgarbage("count") - kb0)
+				if not bench.counting or bench.gameCall then
+					if was then return was(f, ...) end
+					return
 				end
-				if was then return was(f, ...) end
+				local kb0, c0 = collectgarbage("count"), clock()
+				Add(count.calls, name)
+				bench:JobCall(Changes(f, name, ...))
+				bench.benchKb = bench.benchKb + (collectgarbage("count") - kb0)
+				bench.benchCpu = bench.benchCpu + (clock() - c0)
+				if was then return Own(collectgarbage("count"), clock(), was(f, ...)) end
 			end
 		end
+		bench.wrappedMethods = {}
+		for _, name in ipairs(COUNTED_METHODS) do bench.wrappedMethods[name] = true end
 		-- A frame's own reads, counted per job (Bench:JobFrameRead).
 		-- (The stand-in's own garbage answering (its tables for GetChildren,
 		-- GetRegions, points...) is the bench's: the game's answers make none
 		-- of Cinematic's. Plate parts keeper read 10x the game's garbage.)
-		local function Own(kb0, ...)
-			bench.benchKb = bench.benchKb + (collectgarbage("count") - kb0)
-			return ...
-		end
 		for _, name in ipairs(FRAME_READS) do
 			local was = rawget(M, name)
 			if was then
+				bench.wrappedMethods[name] = true
 				M[name] = function(f, ...)
 					if not bench.counting then return was(f, ...) end
 					bench:JobFrameRead(name)
-					return Own(collectgarbage("count"), was(f, ...))
+					return Own(collectgarbage("count"), clock(), was(f, ...))
 				end
 			end
 		end
@@ -743,27 +825,11 @@ function Bench:Install()
 			for name, values in pairs(data.docs.enums) do enum[name] = values end
 			rawset(_G, "Enum", enum)
 		end
-		-- Auras: none on anyone (recordings don't hold them; listed as an
-		-- assumption). The stub answered an aura read with a table, read as
-		-- "found": the cozy campfire camera started, calibration 2026-12-01.
-		local function None(name)
-			return setmetatable({}, { __index = function(_, key)
-				if bench.counting then Add(count.asked, name .. "." .. tostring(key)) end
-				return function() return nil end
-			end })
-		end
-		_G.C_UnitAuras = None("C_UnitAuras")
-		_G.AuraUtil = None("AuraUtil")
-		for _, fname in ipairs({ "UnitAura", "UnitBuff", "UnitDebuff" }) do
-			_G[fname] = Read(fname, function() return nil end)
-		end
+		-- The quest log, auras and unit cursors: the recording's
+		-- (Tools/sim/questsauras.lua); none in an older one.
+		dofile("Tools/sim/questsauras.lua")(bench, Read, Partial)
 		-- In the world (a replay is always after login).
 		_G.IsLoggedIn = function() return true end
-		-- The quest log: empty (recordings don't hold it; listed as an assumption).
-		_G.C_QuestLog = Partial("C_QuestLog", {
-			GetNumQuestLogEntries = Read("C_QuestLog.GetNumQuestLogEntries", function() return 0 end),
-			GetInfo = Read("C_QuestLog.GetInfo", function() return nil end),
-		})
 		_G.GetTime = function() return bench.now end
 		_G.GetTimePreciseSec = function() return bench.now end
 		_G.debugprofilestop = function() return bench.now * 1000 end
@@ -1058,8 +1124,12 @@ function Bench:Install()
 		-- Plain values where the stand-in had none (a stub can't be compared or counted).
 		M.GetZoom = function() return 0 end
 		M.GetZoomLevels = function() return 5 end
-		_G.C_Minimap = Partial("C_Minimap", { GetNumTrackingTypes = function() return 0 end,
-			GetTrackingInfo = function() return nil end })
+		-- (The recording's tracking menu and view radius, Tools/sim/questsauras.lua;
+		-- none recorded, none.)
+		_G.C_Minimap = Partial("C_Minimap", {
+			GetNumTrackingTypes = Read("C_Minimap.GetNumTrackingTypes", function() return bench.TrackingTypes() end),
+			GetTrackingInfo = Read("C_Minimap.GetTrackingInfo", function(i) return bench.TrackingInfo(i) end, true),
+			GetViewRadius = Read("C_Minimap.GetViewRadius", function() return bench.MapViewRadius() end) })
 		_G.Constants = Partial("Constants", { EditModeConsts = { EditModeMaxLayoutsPerType = 5 } })
 
 		-- Edit Mode, as far as profiles read it (an assumption: no rule).
@@ -1086,12 +1156,13 @@ function Bench:Install()
 				end
 				return nil
 			end),
+			-- (A new list each call, as the game's: the caller's garbage.)
 			GetNamePlates = Read("C_NamePlate.GetNamePlates", function()
 				local list = {}
 				for _, plate in pairs(bench.plates) do list[#list + 1] = plate end
-				table.sort(list, function(a, b) return a._simIndex < b._simIndex end)
+				table.sort(list, ByIndex)
 				return list
-			end),
+			end, true),
 		})
 
 		-- hooksecurefunc for real: a hook runs after the function or method
@@ -1114,15 +1185,28 @@ function Bench:Install()
 			local h = byName[name]
 			if not h then
 				h = { orig = target[name], posts = {}, labels = {}, name = name }
+				-- (The function hooked: Cinematic's own (a file of the addon's),
+				-- or the game's, a stand-in's or the bench's.)
+				local info = type(h.orig) == "function" and debug.getinfo(h.orig, "S")
+				h.cine = info and info.what == "Lua" and not tostring(info.source):find("Tools[/\\]") or false
 				byName[name] = h
 				rawset(target, name, function(...)
-					local n, results = 0, {}
+					local n, results = 0, nil
+					-- (The original and the hook's own list of its answers: the
+					-- bench's, as the game's is C; Cinematic's own function
+					-- hooked, its garbage stays its own. The list counted as
+					-- the caller's 2.6 KB a run of the plate parts keeper.)
+					local kb0, c0 = bench.counting and not h.cine and collectgarbage("count"), clock()
 					if h.orig ~= nil then
 						results = { h.orig(...) }
 						n = table.maxn(results)
 					end
+					if kb0 then
+						bench.benchKb = bench.benchKb + (collectgarbage("count") - kb0)
+						bench.benchCpu = bench.benchCpu + (clock() - c0)
+					end
 					for _, fn in ipairs(h.posts) do bench:RunPost(h, fn, nil, ...) end
-					return unpack(results, 1, n)
+					if results then return unpack(results, 1, n) end
 				end)
 			end
 			table.insert(h.posts, post)
@@ -1152,7 +1236,7 @@ function Bench:Install()
 			return bench:GameFrame(focus)
 		end
 		_G.GetMouseFocus = Read("GetMouseFocus", Focus)
-		_G.GetMouseFoci = Read("GetMouseFoci", function() return { Focus() } end)
+		_G.GetMouseFoci = Read("GetMouseFoci", function() return { Focus() } end, true)
 
 		-- The chat windows' message filters: run by each window registered
 		-- for the event, as the game's chat handler does (Bench:Apply).
@@ -1202,6 +1286,29 @@ function Bench:Install()
 		if type(rawget(_G, "ChatBubbleFont")) ~= "table" then
 			rawset(_G, "ChatBubbleFont", setmetatable({ GetFont = function() return "font", 13, "" end },
 				{ __index = function() return function() end end }))
+		end
+		-- Every other stand-in frame method's own work is the bench's too (its
+		-- garbage and time): the game does it in C. Creating a frame or a
+		-- region stays the caller's (the game makes a table for it too).
+		for name, fn in pairs(M) do
+			if type(fn) == "function" and not bench.wrappedMethods[name] and not name:find("^Create") then
+				M[name] = function(f, ...)
+					if not bench.counting then return fn(f, ...) end
+					return Own(collectgarbage("count"), clock(), fn(f, ...))
+				end
+			end
+		end
+		-- Cinematic's collectgarbage: "count" without the bench's own garbage
+		-- while counting, so what its code weighs itself (the frames pass's
+		-- parts, ns.ProfileAdd's KB) is its own, as in the game. A collection
+		-- asked for while counting does nothing: the bench's paused collector
+		-- is how each job's garbage is read.
+		_G.collectgarbage = function(opt, ...)
+			if bench.counting then
+				if opt == "count" then return collectgarbage("count") - bench.benchKb end
+				if opt == nil or opt == "collect" or opt == "stop" or opt == "restart" or opt == "step" then return 0 end
+			end
+			return collectgarbage(opt, ...)
 		end
 	end
 
@@ -1253,8 +1360,9 @@ function Bench:Install()
 		end
 		bench:JobClose(depth)
 	end
-	ns.ProfileAdd = function(name)
-		if bench.counting then bench:JobCount(tostring(name)) end
+	-- (ns.ProfileAdd(name, ms, kb, start): kb the code's own measure.)
+	ns.ProfileAdd = function(name, _, kb)
+		if bench.counting then bench:JobCount(tostring(name), kb) end
 	end
 	-- (The profiler's counts, "frames pass ran: <why>"...: kept for the
 	-- calibration to set against the game's.)
@@ -2008,7 +2116,10 @@ function Bench:EngineMap()
 	-- (frame reads: a frame's own getters, GetPoint and the like; KB/s: the
 	-- garbage Cinematic made in it, its parts' apart, the bench's own left out.)
 	local totalKb = 0
-	for _, job in pairs(self.jobs) do totalKb = totalKb + (job.kb or 0) end
+	-- (A part the code weighs itself, codeKb, is in its job's too: not added twice.)
+	for _, job in pairs(self.jobs) do
+		if not job.codeKb then totalKb = totalKb + (job.kb or 0) end
+	end
 	-- (self.hideGarbage: left out, "-": two benches in one Lua differ in it,
 	-- the second finding the first's strings made; one process each agree.)
 	Say("   garbage: %s KB a second in all%s", self.hideGarbage and "-" or ("%.1f"):format(totalKb / seconds),
@@ -2092,6 +2203,35 @@ function Bench:EngineMap()
 		end
 	end
 	return out
+end
+
+-- Every job as the game's profiler gives a row: its garbage and time with its
+-- parts' (kbAll, cpuAll), runs a frame, and its share of the bench's time.
+-- Sorted by garbage. Time is os.clock on the bench (Lua on the stand-in, the
+-- bench's own counting and the stand-in's answers left out): not the game's
+-- milliseconds, a ranking. { name, kbs, kbCall, perFrame, ms, share, parent, codeKb }.
+function Bench:JobRows()
+	local seconds, frames = self:Seconds(), math.max(self.count.frames, 1)
+	local total = 0
+	for _, job in pairs(self.jobs) do
+		-- (The bench's entries only: every other job runs inside one.)
+		if job.runs > 0 and job.entry then total = total + job.cpuAll end
+	end
+	local rows = {}
+	for name, job in pairs(self.jobs) do
+		if job.runs > 0 then
+			local parent
+			for p in pairs(job.parents or {}) do parent = parent and (parent .. ", " .. p) or p end
+			rows[#rows + 1] = { name = name, kbs = job.kbAll / seconds, kbCall = job.kbAll / job.runs,
+				perFrame = job.runs / frames, ms = job.cpuAll / frames * 1000,
+				share = total > 0 and job.cpuAll / total or 0, parent = parent, codeKb = job.codeKb, runs = job.runs }
+		end
+	end
+	table.sort(rows, function(a, b)
+		if a.kbs ~= b.kbs then return a.kbs > b.kbs end
+		return a.name < b.name
+	end)
+	return rows
 end
 
 -- Seconds played while counting (each frame's own length added up).
@@ -2201,6 +2341,20 @@ function Bench:Report()
 	if #errors == 0 then Say("  none") end
 	for _, e in ipairs(errors) do Say("  x%d %s", e[2], e[1]) end
 	for reason, n in pairs(c.stops) do Say("  Cinematic stopped itself x%d: %s", n, reason) end
+	-- (As the game's "garbage by row" (/cine debug perf, collection paused):
+	-- each with its parts'. Tools/sim/garbage.lua sets them against a game
+	-- log. Last, after the errors: Tools/sim/compare.py reads the engine map
+	-- up to them.)
+	if not self.hideGarbage then
+		Say("-- garbage and time by job, each with its parts' (top 25; time: the bench's os.clock, a ranking, NOT"
+			.. " calibrated to the game's ms)")
+		Say("   %8s %9s %8s %9s %6s  %s", "KB/s", "KB/call", "calls/fr", "bench ms", "time%", "job")
+		for k, row in ipairs(self:JobRows()) do
+			if k > 25 then break end
+			Say("   %8.2f %9.3f %8.2f %9.4f %5.1f%%  %s%s%s", row.kbs, row.kbCall, row.perFrame, row.ms, row.share * 100,
+				row.name, row.parent and (" (under " .. row.parent .. ")") or "", row.codeKb and " [its code's measure]" or "")
+		end
+	end
 	return table.concat(out, "\n")
 end
 

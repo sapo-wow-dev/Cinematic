@@ -239,7 +239,25 @@ local READS = {
 	{ "controlled", "UnitPlayerControlled" },
 	{ "canattack", function(unit) return UnitCanAttack("player", unit) end },
 	{ "classification", "UnitClassification" }, { "tapdenied", "UnitIsTapDenied" },
+	-- (Its cursor, the quest giver look: Visions/QuestGlow.lua reads it from
+	-- every NPC plate, and the bench, with none, never did that work: 9.4 KB
+	-- a second of the game's garbage standing still, q3bc7.)
+	{ "cursorAtlas", function(unit) return Core.UnitCursor(unit, "atlas") end },
+	{ "cursorFile", function(unit) return Core.UnitCursor(unit, "file") end },
 }
+-- What SetUnitCursorTexture puts on a texture for a unit: its atlas or its
+-- file (which), nil with no cursor.
+local cursorProbe
+function Core.UnitCursor(unit, which)
+	if not SetUnitCursorTexture then return nil end
+	if not cursorProbe then cursorProbe = CreateFrame("Frame"):CreateTexture() end
+	cursorProbe:SetTexture(nil)
+	if not SetUnitCursorTexture(cursorProbe, unit, nil, true) then return nil end
+	if which == "atlas" then
+		return cursorProbe.GetAtlas and cursorProbe:GetAtlas() or nil
+	end
+	return cursorProbe:GetTexture()
+end
 -- You (unit "player"), the bench's player fields.
 local YOU = {
 	{ "speed", function() return GetUnitSpeed and math.floor(GetUnitSpeed("player") * 10 + 0.5) / 10 end },
@@ -898,6 +916,148 @@ streamTicker:SetScript("OnUpdate", function(_, elapsed)
 	if s.opts.frame then s.opts.frame(s, GetTime() - s.started) end
 end)
 
+-- The quest log and auras at a stream's start --------------------------------
+-- What the replay bench answers the quest log and aura questions from
+-- (Tools/sim/questsauras.lua): before, its quest log was empty and nobody had
+-- auras, and the quest features' work never ran offline (the player standing
+-- still in game had 24 tracked quests, q3bc7, 2026-12-02). Taken once, at
+-- the start: changes during a recording aren't written. Plain values only
+-- (a table field left out), a secret one "?".
+local function Plainly(t)
+	local out = {}
+	for k, v in pairs(t) do
+		local kind = type(v)
+		if Plain(k) and (kind == "number" or kind == "string" or kind == "boolean") then
+			out[k] = Secret(v) and "?" or v
+		end
+	end
+	return out
+end
+local QUEST_LOG_MAX, AURAS_MAX = 120, 40
+
+-- Each entry of the quest log as C_QuestLog.GetInfo has it, a quest's own
+-- with its watch type (watchType, nil untracked) and objectives.
+function Core.QuestLog()
+	local log = {}
+	local Q = C_QuestLog
+	if type(Q) ~= "table" or not Q.GetNumQuestLogEntries or not Q.GetInfo then return log end
+	local ok, n = pcall(Q.GetNumQuestLogEntries)
+	if not ok or type(n) ~= "number" or Secret(n) then return log end
+	for i = 1, math.min(n, QUEST_LOG_MAX) do
+		local okInfo, info = pcall(Q.GetInfo, i)
+		if okInfo and type(info) == "table" and not Secret(info) then
+			local entry = Plainly(info)
+			local id = entry.questID
+			if type(id) == "number" and not entry.isHeader then
+				if Q.GetQuestWatchType then
+					local okWatch, watch = pcall(Q.GetQuestWatchType, id)
+					if okWatch and watch ~= nil then entry.watchType = Secret(watch) and "?" or watch end
+				end
+				if Q.GetQuestObjectives then
+					local okList, list = pcall(Q.GetQuestObjectives, id)
+					if okList and type(list) == "table" and not Secret(list) then
+						entry.objectives = {}
+						for k, objective in ipairs(list) do
+							if type(objective) == "table" then entry.objectives[k] = Plainly(objective) end
+						end
+					end
+				end
+			end
+			log[#log + 1] = entry
+		end
+	end
+	return log
+end
+
+-- The auras on each unit as C_UnitAuras.GetAuraDataByIndex has them, helpful
+-- then harmful, each with isHelpful / isHarmful and expiresIn (seconds left
+-- now; the bench puts the end on its own clock). { [unit] = { aura, ... } }.
+function Core.Auras(units)
+	local out = {}
+	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+	if not get then return out end
+	for _, unit in ipairs(units) do
+		if UnitExists(unit) then
+			local list = {}
+			for _, filter in ipairs({ "HELPFUL", "HARMFUL" }) do
+				for i = 1, AURAS_MAX do
+					local ok, aura = pcall(get, unit, i, filter)
+					if not ok or type(aura) ~= "table" or Secret(aura) then break end
+					local entry = Plainly(aura)
+					entry.isHelpful, entry.isHarmful = filter == "HELPFUL", filter == "HARMFUL"
+					local ends = aura.expirationTime
+					if type(ends) == "number" and not Secret(ends) and ends > 0 then
+						entry.expiresIn = math.floor((ends - GetTime()) * 10 + 0.5) / 10
+					end
+					entry.expirationTime = nil
+					list[#list + 1] = entry
+				end
+			end
+			out[unit] = list
+		end
+	end
+	return out
+end
+Core.AURA_UNITS = { "player", "target", "focus", "pet" }
+
+-- Where you are on the map, for the bench's C_Map: the map, your place on it,
+-- the world place of three of its corners (map 0,0, 1,0 and 0,1: the bench
+-- works out any other point from them), its info, the minimap's view radius
+-- and the quests on it (C_QuestLog.GetQuestsOnMap). The minimap's quest-area
+-- look reads these: ~21 KB of the game's tables a look standing still, none
+-- on the bench without them (run qdb57, 2026-12-02).
+function Core.MapFacts()
+	local facts = {}
+	if not (C_Map and C_Map.GetBestMapForUnit) then return facts end
+	local okMap, mapID = pcall(C_Map.GetBestMapForUnit, "player")
+	if not okMap or type(mapID) ~= "number" or Secret(mapID) then return facts end
+	facts.mapID = mapID
+	local okPos, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
+	if okPos and type(pos) == "table" and type(pos.x) == "number" and not Secret(pos.x) then
+		facts.x, facts.y = pos.x, pos.y
+	end
+	if C_Map.GetWorldPosFromMapPos and CreateVector2D then
+		for _, corner in ipairs({ { "00", 0, 0 }, { "10", 1, 0 }, { "01", 0, 1 } }) do
+			local ok, continent, world = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(corner[2], corner[3]))
+			if ok and type(world) == "table" and type(world.x) == "number" and not Secret(world.x) then
+				facts["world" .. corner[1]] = { world.x, world.y }
+				facts.continentID = Secret(continent) and "?" or continent
+			end
+		end
+	end
+	if C_Map.GetMapInfo then
+		local ok, info = pcall(C_Map.GetMapInfo, mapID)
+		if ok and type(info) == "table" and not Secret(info) then facts.mapInfo = Plainly(info) end
+	end
+	if C_Minimap and C_Minimap.GetViewRadius then
+		local ok, radius = pcall(C_Minimap.GetViewRadius)
+		if ok and type(radius) == "number" and not Secret(radius) then facts.viewRadius = radius end
+	end
+	-- (The minimap's tracking menu, each entry as GetTrackingInfo gives it:
+	-- the quest giver look reads it for its low-level entry, a new table an
+	-- entry in the game, ~1.6 KB a look standing still, qdb57.)
+	if C_Minimap and C_Minimap.GetNumTrackingTypes and C_Minimap.GetTrackingInfo then
+		local ok, n = pcall(C_Minimap.GetNumTrackingTypes)
+		if ok and type(n) == "number" and not Secret(n) then
+			facts.tracking = {}
+			for i = 1, math.min(n, 60) do
+				local okInfo, info = pcall(C_Minimap.GetTrackingInfo, i)
+				facts.tracking[i] = okInfo and type(info) == "table" and not Secret(info) and Plainly(info) or {}
+			end
+		end
+	end
+	if C_QuestLog and C_QuestLog.GetQuestsOnMap then
+		local ok, quests = pcall(C_QuestLog.GetQuestsOnMap, mapID)
+		if ok and type(quests) == "table" and not Secret(quests) then
+			facts.questsOnMap = {}
+			for i, quest in ipairs(quests) do
+				if type(quest) == "table" then facts.questsOnMap[i] = Plainly(quest) end
+			end
+		end
+	end
+	return facts
+end
+
 -- Starts recording into target ({ lines = {}, frames = {} }, kept by the
 -- caller: a saved table, so a /reload keeps what's there). opts: every
 -- (snapshot seconds, 0.2), skip ({ [event] = true } left out), before(event,
@@ -923,6 +1083,13 @@ function Core.StartStream(target, opts)
 		end
 	end
 	if stream.opts.calls then HookFunctions() end
+	-- (The quest log and auras as they are now: target.questLog, target.auras.)
+	local okLog, log = pcall(Core.QuestLog)
+	target.questLog = okLog and log or nil
+	local okAuras, auras = pcall(Core.Auras, Core.AURA_UNITS)
+	target.auras = okAuras and auras or nil
+	local okMap, mapFacts = pcall(Core.MapFacts)
+	target.mapFacts = okMap and mapFacts or nil
 	Core.Snapshot()
 	Core.LookCursor()
 	return stream

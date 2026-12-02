@@ -72,6 +72,16 @@ def to_py(value):
     return value
 
 
+def listed(value):
+    """A dict keyed 1..n (a Lua list) as a list, nested ones too."""
+    if isinstance(value, dict):
+        value = {k: listed(v) for k, v in value.items()}
+        keys = list(value)
+        if keys and all(isinstance(k, int) for k in keys) and sorted(keys) == list(range(1, len(keys) + 1)):
+            return [value[k] for k in range(1, len(keys) + 1)]
+    return value
+
+
 def calibration_files():
     """(client, path) for each client's dev copy saved file (the calibration test's)."""
     out = []
@@ -100,8 +110,12 @@ def load_db(path, root="CinematicRecorderDB", key="recordings"):
         frame_map = to_py(rec["frameMap"]) if rec["frameMap"] is not None else {}
         # (A nameplate's parts, the template the bench builds each plate from.)
         plate_map = to_py(rec["plateMap"]) if rec["plateMap"] is not None else {}
+        # (The quest log and auras at the start: older recordings have none.)
+        quest_log = listed(to_py(rec["questLog"])) if rec["questLog"] is not None else None
+        auras = listed(to_py(rec["auras"])) if rec["auras"] is not None else None
+        map_facts = listed(to_py(rec["mapFacts"])) if rec["mapFacts"] is not None else None
         out[str(name)] = {"header": header, "lines": lines, "frames": frames, "frameMap": frame_map,
-                          "plateMap": plate_map}
+                          "plateMap": plate_map, "questLog": quest_log, "auras": auras, "mapFacts": map_facts}
     return out
 
 
@@ -340,8 +354,34 @@ def convert(name, rec):
     plate_map = {}
     for path, info in (rec.get("plateMap") or {}).items():
         plate_map[str(path)] = {str(k): (h.text(v) if isinstance(v, str) else v) for k, v in info.items()}
-    return {"header": header, "frames": rec["frames"], "stream": parsed, "frameMap": frame_map,
-            "plateMap": plate_map}, notes
+
+    def hide(value):
+        # (The quest log's and auras' text hidden as an event's is: GUIDs, names.)
+        if isinstance(value, dict):
+            return {str(k): hide(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [hide(v) for v in value]
+        if isinstance(value, str) and value != "?":
+            return h.guid(value) if GUID.match(value) else h.text(value)
+        return value
+    scenario = {"header": header, "frames": rec["frames"], "stream": parsed, "frameMap": frame_map,
+                "plateMap": plate_map}
+    if rec.get("questLog") is not None:
+        scenario["questLog"] = hide(rec["questLog"]) if isinstance(rec["questLog"], list) else []
+        tracked = sum(1 for e in scenario["questLog"] if isinstance(e, dict) and e.get("watchType") is not None
+                      and not e.get("isHeader"))
+        notes.append("quest log: %d entries, %d tracked" % (len(scenario["questLog"]), tracked))
+    if rec.get("auras") is not None:
+        auras = rec["auras"] if isinstance(rec["auras"], dict) else {}
+        scenario["auras"] = {str(unit): hide(v) if isinstance(v, list) else [] for unit, v in auras.items()}
+        notes.append("auras: " + (", ".join("%s %d" % (u, len(v)) for u, v in sorted(scenario["auras"].items()))
+                                  or "none"))
+    if isinstance(rec.get("mapFacts"), dict):
+        scenario["mapFacts"] = hide(rec["mapFacts"])
+        on_map = scenario["mapFacts"].get("questsOnMap")
+        notes.append("map %s, %d quests on it" % (scenario["mapFacts"].get("mapID", "?"),
+                                                  len(on_map) if isinstance(on_map, list) else 0))
+    return scenario, notes
 
 
 def lua_value(value):
@@ -382,6 +422,19 @@ def render(scenario):
     for path in sorted(scenario.get("plateMap") or {}):
         out.append("\t\t[%s] = %s," % (lua_value(path), lua_value(scenario["plateMap"][path])))
     out.append("\t},")
+    # (The quest log and auras at the start: Tools/sim/questsauras.lua.)
+    if scenario.get("questLog") is not None:
+        out.append("\tquestLog = {")
+        for entry in scenario["questLog"]:
+            out.append("\t\t%s," % lua_value(entry))
+        out.append("\t},")
+    if scenario.get("auras") is not None:
+        out.append("\tauras = {")
+        for unit in sorted(scenario["auras"]):
+            out.append("\t\t[%s] = %s," % (lua_value(unit), lua_value(scenario["auras"][unit])))
+        out.append("\t},")
+    if scenario.get("mapFacts") is not None:
+        out.append("\tmapFacts = %s," % lua_value(scenario["mapFacts"]))
     out.append("\tstream = {")
     for entry in scenario["stream"]:
         # (A nil in an entry stays in its place: the cursor's field slot, an
@@ -521,6 +574,13 @@ def selftest():
 ["frameMap"] = { ["PlayerFrame"] = { ["kind"] = "Button", ["name"] = "PlayerFrame", ["root"] = "true", ["shown"] = "true",
   ["rect"] = "10.0,600.0,232.0,100.0", ["events"] = "UNIT_HEALTH:player" } },
 ["plateMap"] = { ["UnitFrame.healthBar"] = { ["kind"] = "StatusBar", ["parent"] = "UnitFrame", ["path"] = "UnitFrame.healthBar" } },
+["questLog"] = { { ["title"] = "Wetlands", ["isHeader"] = true },
+  { ["title"] = "A quest for Aldren", ["questID"] = 101, ["isHeader"] = false, ["watchType"] = 0,
+    ["objectives"] = { { ["text"] = "Wolves slain: 1/5", ["finished"] = false } } } },
+["auras"] = { ["player"] = { { ["name"] = "Mark of the Wild", ["spellId"] = 1126, ["isHelpful"] = true, ["expiresIn"] = 100.5 } },
+  ["target"] = {} },
+["mapFacts"] = { ["mapID"] = 1437, ["x"] = 0.5, ["y"] = 0.25, ["world00"] = { 100, 200 }, ["viewRadius"] = 150,
+  ["questsOnMap"] = { { ["questID"] = 101, ["x"] = 0.4, ["y"] = 0.3 } } },
 },
 ["t2"] = { ["header"] = { ["name"] = "t2", ["flags"] = "other addons loaded" }, ["lines"] = {}, ["frames"] = {} },
 },
@@ -549,7 +609,14 @@ def selftest():
                      '"UNIT_AURA", "player", { ["addedAuras"] = { { ["isHelpful"] = true, ["sourceGUID"] = "Player-0-',
                      '["spellId"] = 1459 } }, ["isFullUpdate"] = false }',
                      '["PlayerFrame"] = { ["events"] = "UNIT_HEALTH:player"',
-                     '"exists", true', '"zone"] = "Stormwind City"', '"note"] = "with Player1"'):
+                     '"exists", true', '"zone"] = "Stormwind City"', '"note"] = "with Player1"',
+                     '"A quest for Player1"', '["questID"] = 101', '["watchType"] = 0',
+                     '["objectives"] = { { ["finished"] = false, ["text"] = "Wolves slain: 1/5" } }',
+                     '{ ["isHeader"] = true, ["title"] = "Wetlands" },',
+                     '["player"] = { { ["expiresIn"] = 100.5, ["isHelpful"] = true, ["name"] = "Mark of the Wild"',
+                     '["target"] = {  },',
+                     'mapFacts = { ["mapID"] = 1437, ["questsOnMap"] = { { ["questID"] = 101, ["x"] = 0.4, ["y"] = 0.3 } }',
+                     '["world00"] = { 100, 200 }'):
             if want not in text:
                 problems.append("missing %s" % want)
         lua = lua51.LuaRuntime(unpack_returned_tuples=True)

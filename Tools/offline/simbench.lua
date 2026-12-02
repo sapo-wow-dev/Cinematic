@@ -550,6 +550,191 @@ do
 	bench.chatLinesRecorded = false
 end
 
+-- Garbage and time as the game's would count them (2026-12-02): the bench's
+-- own bookkeeping, the stand-in's answers and its hooks' plumbing aren't
+-- Cinematic's; a table the game hands back new each call is; Cinematic's own
+-- collectgarbage("count") sees its garbage alone; the quest log, auras and a
+-- unit's cursor answered from the recording.
+print("== garbage and time as the game counts them; quest log, auras, cursors")
+do
+	local bench = Bench.New({ client = "forever", fps = 10,
+		frameMap = { TestFrame2 = { kind = "Frame", name = "TestFrame2", shown = "true", rect = "0,0,100,20" } } })
+	local game = rawget(_G, "TestFrame2")
+	hooksecurefunc(game, "SetPoint", function() end)
+	local measured = {}
+	local kept = {} -- (what each loop made, held so it's garbage the loop made, not freed)
+	bench.testHeld = kept
+	local loops = {}
+	local function Loop(name, fn)
+		local f = CreateFrame("Frame", name, UIParent)
+		f:SetScript("OnUpdate", fn)
+		loops[#loops + 1] = f
+	end
+	Loop("SimEmptyLoop", function() end)
+	-- (Its own count around the bench's counted calls and a hooked call: none of it Cinematic's.)
+	Loop("SimOwnCount", function()
+		local a = collectgarbage("count")
+		for i = 1, 20 do game:SetAlpha(i / 20) end
+		game:SetPoint("CENTER")
+		measured.calls = collectgarbage("count") - a
+		a = collectgarbage("count")
+		local t = {}
+		for i = 1, 1000 do t[i] = i end
+		kept[1] = t
+		measured.table = collectgarbage("count") - a
+	end)
+	Loop("SimHookedCall", function() game:SetPoint("CENTER") end)
+	Loop("SimPlateList", function() kept[2] = C_NamePlate.GetNamePlates() end)
+	Loop("SimCVarRead", function() kept[3] = GetCVar("nameplateShowFriends") end)
+	Loop("SimPart", function() bench.ns.ProfileAdd("Sim part", 0, 5) end)
+	Loop("SimBusy", function()
+		local x = 0
+		for i = 1, 300000 do x = x + i end
+		kept[4] = x
+	end)
+	bench:PlateAdded("nameplate1")
+	bench:PlateAdded("nameplate2")
+	bench:Play({ header = { length = 2 }, stream = {} })
+	for _, f in ipairs(loops) do f:SetScript("OnUpdate", nil) end
+	local function Row(name)
+		for jobName, job in pairs(bench.jobs) do
+			if jobName:find(name, 1, true) and jobName:find("^frame: ") then return job end
+		end
+	end
+	local function PerRun(name)
+		local job = Row(name)
+		return job and job.runs > 0 and job.kbAll / job.runs or -1
+	end
+	Check("an every-frame loop making nothing: no garbage (the bench's own job record grew 0.156 KB a run)",
+		PerRun("SimEmptyLoop") >= 0 and PerRun("SimEmptyLoop") < 0.01, ("%.3f KB a run"):format(PerRun("SimEmptyLoop")))
+	Check("Cinematic's collectgarbage(\"count\") leaves out the bench's counting and the hook's plumbing",
+		measured.calls ~= nil and measured.calls < 0.05 and measured.table >= 8,
+		("%.3f KB around the calls, %.1f around its table"):format(measured.calls or -1, measured.table or -1))
+	Check("a hooked method called by Cinematic: the hook's list of answers isn't Cinematic's garbage",
+		PerRun("SimHookedCall") >= 0 and PerRun("SimHookedCall") < 0.05, ("%.3f KB a run"):format(PerRun("SimHookedCall")))
+	Check("a list the game makes new each call (GetNamePlates) counts as the caller's garbage; a setting's read doesn't",
+		PerRun("SimPlateList") > 0.02 and PerRun("SimCVarRead") >= 0 and PerRun("SimCVarRead") < 0.01,
+		("%.3f, %.3f KB a run"):format(PerRun("SimPlateList"), PerRun("SimCVarRead")))
+	local part = bench.jobs["Sim part"]
+	Check("a part the code weighs itself (ns.ProfileAdd's KB) is its row's, not added twice to the total",
+		part and part.codeKb and math.abs(part.kb / part.runs - 5) < 1e-6 and (function()
+			local lines = table.concat(bench:EngineMap(), "\n")
+			return lines:find("garbage: ", 1, true) ~= nil
+		end)(), part and part.kb)
+	local busy, empty = Row("SimBusy"), Row("SimEmptyLoop")
+	Check("time per job: a busy loop takes more of the bench's time than an empty one",
+		busy and empty and busy.cpuAll > empty.cpuAll * 10 and busy.cpuAll > 0, busy and ("%.4f s against %.4f"):format(
+		busy.cpuAll, empty and empty.cpuAll or -1))
+	local rows = bench:JobRows()
+	Check("rows by garbage, each with KB a call, calls a frame and a time share",
+		#rows > 0 and rows[1].kbs >= rows[#rows].kbs and rows[1].kbCall ~= nil and rows[1].perFrame ~= nil
+		and rows[1].share ~= nil)
+	Check("the report lists garbage and time by job", bench:Report():find("-- garbage and time by job", 1, true) ~= nil)
+	bench:PlateRemoved("nameplate1")
+	bench:PlateRemoved("nameplate2")
+	-- The quest log and auras from the recording.
+	bench.scenario = {
+		questLog = {
+			{ title = "Wetlands", isHeader = true },
+			{ title = "Wolves", questID = 101, isHeader = false, isComplete = false, watchType = 0,
+				objectives = { { text = "Wolves slain: 1/5", finished = false, numFulfilled = 1, numRequired = 5 } } },
+			{ title = "Bears", questID = 102, isHeader = false, isComplete = true },
+		},
+		auras = { player = {
+			{ name = "Mark of the Wild", spellId = 1126, isHelpful = true, isHarmful = false, expiresIn = 100,
+				sourceUnit = "player", auraInstanceID = 7 },
+			{ name = "Weakened Soul", spellId = 6788, isHelpful = false, isHarmful = true, auraInstanceID = 8 },
+		} },
+	}
+	bench.start = 1000
+	local entries, quests = C_QuestLog.GetNumQuestLogEntries()
+	local info = C_QuestLog.GetInfo(2)
+	Check("the quest log: its entries, a quest's info (a new table each call), its watch and objectives",
+		entries == 3 and quests == 2 and info and info.title == "Wolves" and info.questLogIndex == 2
+		and C_QuestLog.GetInfo(2) ~= info and C_QuestLog.GetNumQuestWatches() == 1 and C_QuestLog.GetQuestWatchType(101) == 0
+		and C_QuestLog.GetQuestWatchType(102) == nil and C_QuestLog.GetLogIndexForQuestID(102) == 3
+		and C_QuestLog.GetQuestObjectives(101)[1].text == "Wolves slain: 1/5" and C_QuestLog.IsComplete(102) == true
+		and C_QuestLog.GetInfo(9) == nil, ("%s entries, %s quests"):format(tostring(entries), tostring(quests)))
+	local aura = C_UnitAuras.GetAuraDataByIndex("player", 1, "HELPFUL")
+	local name, _, _, _, _, ends = AuraUtil.FindAuraByName("Mark of the Wild", "player")
+	local seen = 0
+	AuraUtil.ForEachAura("player", "HARMFUL", nil, function(data) seen = seen + (data.spellId == 6788 and 1 or 0) end, true)
+	Check("auras: by index and filter, by name, by spell, each loop's data; end time on the bench's clock",
+		aura and aura.name == "Mark of the Wild" and aura.expirationTime == 1100
+		and C_UnitAuras.GetAuraDataByIndex("player", 2, "HELPFUL") == nil
+		and C_UnitAuras.GetAuraDataByIndex("player", 1, "HARMFUL").spellId == 6788 and name == "Mark of the Wild"
+		and ends == 1100 and C_UnitAuras.GetPlayerAuraBySpellID(1126) ~= nil and UnitBuff("player", 1) == "Mark of the Wild"
+		and seen == 1 and C_UnitAuras.GetAuraDataByIndex("target", 1) == nil, aura and aura.expirationTime)
+	-- The map: your place, a world position from the three corners, its quests,
+	-- each position a new Vector2D as the game's (the caller's garbage).
+	bench.scenario = { mapFacts = { mapID = 1437, x = 0.5, y = 0.25, continentID = 0, viewRadius = 150,
+		world00 = { 1000, 2000 }, world10 = { 1000, 1000 }, world01 = { 0, 2000 },
+		questsOnMap = { { questID = 101, x = 0.4, y = 0.3 } },
+		tracking = { { name = "Find Herbs", active = true }, { name = "Low Level Quests", active = false } } } }
+	local first = C_Minimap.GetTrackingInfo(1)
+	Check("the minimap's tracking menu as recorded, each entry a new table",
+		C_Minimap.GetNumTrackingTypes() == 2 and first and first.name == "Find Herbs" and first ~= C_Minimap.GetTrackingInfo(1)
+		and C_Minimap.GetTrackingInfo(3) == nil)
+	local pos = C_Map.GetPlayerMapPosition(C_Map.GetBestMapForUnit("player"), "player")
+	local continent, world = C_Map.GetWorldPosFromMapPos(1437, pos)
+	local onMap = C_QuestLog.GetQuestsOnMap(1437)
+	Check("the map: your place, a world position worked out from the corners, its quests, the view radius",
+		pos and pos.x == 0.5 and pos.y == 0.25 and type(pos.GetXY) == "function" and continent == 0 and world
+		and world.x == 750 and world.y == 1500 and #onMap == 1 and onMap[1].questID == 101
+		and C_QuestLog.GetQuestsOnMap(1438)[1] == nil and C_Minimap.GetViewRadius() == 150
+		and C_Map.GetBestMapForUnit("target") == nil, world and ("%s,%s"):format(world.x, world.y))
+	do
+		local before = collectgarbage("count")
+		local v = CreateVector2D(1, 2)
+		local made = collectgarbage("count") - before
+		Check("a Vector2D made as the game's (its 16 methods copied in): about 2.5 KB", made > 1 and made < 4 and v.x == 1,
+			("%.2f KB"):format(made))
+	end
+	bench.scenario = nil
+	Check("no map recorded: no map, no tracking menu", C_Map.GetBestMapForUnit("player") == nil
+		and C_Minimap.GetViewRadius() == nil and C_Minimap.GetNumTrackingTypes() == 0)
+	bench.state.units.nameplate5 = { exists = true, cursorAtlas = "Cursor Crosshair_Quest_64" }
+	bench.state.units.nameplate6 = { exists = true }
+	local probe = CreateFrame("Frame"):CreateTexture()
+	local has = SetUnitCursorTexture(probe, "nameplate5")
+	local atlas = probe:GetAtlas()
+	probe:SetTexture(nil)
+	local none = SetUnitCursorTexture(probe, "nameplate6")
+	Check("a unit's cursor as recorded put on the texture (the quest giver look); none, none",
+		has == true and atlas == "Cursor Crosshair_Quest_64" and none == false and probe:GetAtlas() == nil
+		and probe:GetTexture() == nil, tostring(atlas))
+	bench.scenario = nil
+end
+
+-- Tools/sim/garbage.lua: the bench's rows set against a game log's (the perf
+-- idle step's "garbage by row" and ms a frame), "loop <file>:<line>" found.
+print("== garbage.lua against a game log")
+do
+	local log = os.tmpname()
+	local f = assert(io.open(log, "w"))
+	f:write("# forever testQueue_qtestLog\n",
+		"11:16:12   in CineMode, standing still 20 s at 88 fps: the game's profiler, us 0.656 ms a frame\n",
+		"11:16:12     Update tick: 0.1138 ms a frame, 1.00 calls a frame, 37.6 KB a second\n",
+		"11:16:12       > UpdateFrames: 0.0281 ms a frame, 0.01 calls a frame, 19.8 KB a second (under Update tick)\n",
+		"11:16:32   standing still, the profiler off: our garbage 77.1 KB a second (CinematicDev, 10 s, collection paused)\n",
+		"11:16:42   standing still, garbage by row (collection paused, 10 s at 87 fps): 79.5 KB a second in the rows\n",
+		"11:16:42     Update tick: 44.76 KB a second, 1.00 calls a frame, 0.512 KB a call\n",
+		"11:16:42       > UpdateFrames: 25.95 KB a second, 0.01 calls a frame, 25.923 KB a call (under Update tick)\n",
+		"11:16:42     loop QuestGlow.lua:1274: 9.43 KB a second, 0.07 calls a frame, 1.570 KB a call\n",
+		"11:16:42   cvar: UnitNameNPC = 1\n")
+	f:close()
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/garbage.lua idle --log "%s" --saved none 2>&1'):format(log))
+	local out = pipe:read("*a")
+	pipe:close()
+	os.remove(log)
+	Check("garbage.lua reads the game's rows and sets the bench's beside them",
+		out:find("44.76%s+[%d.]+%s+0.512") ~= nil and out:find("UpdateFrames (under Update tick)", 1, true) ~= nil
+		and out:find("rows within 2x a call", 1, true) ~= nil and out:find("77.1 with the profiler off", 1, true) ~= nil,
+		out:sub(1, 600))
+	Check("garbage.lua: the time block, the game's order and the bench's (not calibrated)",
+		out:find("0.1138%s+1%s+[%d.]+") ~= nil, out:match("%-%- time[^\n]*"))
+end
+
 -- The same input, the same report.
 print("== determinism")
 -- (Garbage left out: the second bench in one Lua finds the first's strings

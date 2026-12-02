@@ -1,0 +1,362 @@
+-- The replay bench's quest log, auras, map and unit cursors, from a recording
+-- (Tools/sim/bench.lua installs it). The recorder (SimCore.lua) takes the
+-- quest log, each tracked quest's objectives, the auras on you, your
+-- target, focus and pet, and your map (place, its quests) when a recording
+-- starts (scenario.questLog, scenario.auras, scenario.mapFacts), and a unit's cursor (the quest giver look,
+-- SetUnitCursorTexture) with its other facts. Read as the game answers
+-- them: a new table each call where the game makes one (GetInfo, an aura's
+-- data, the objectives), so Cinematic's garbage from them counts as in the
+-- game. A recording without them: an empty quest log, no auras, no cursor
+-- (as before).
+--
+-- Before 2026-12-02 the bench's quest log was always empty and nobody had
+-- auras: the player standing still in game had 24 tracked quests, and the
+-- quest features' work (and garbage) never ran offline.
+-- luacheck: push ignore 111 112 113 212 431
+return function(bench, Read, Partial)
+	local data, count = bench.data, bench.count
+	local function Add(t, key)
+		t[key] = (t[key] or 0) + 1
+	end
+	local function Has(name)
+		return data.HasFunction(name) ~= false
+	end
+	local function Scenario()
+		return bench.scenario or {}
+	end
+	local function Value(v)
+		if v == "?" then return bench.SECRET end
+		return v
+	end
+	local function Copy(t)
+		local out = {}
+		for k, v in pairs(t) do
+			if type(v) ~= "table" then out[k] = Value(v) end
+		end
+		return out
+	end
+
+	-- The quest log ------------------------------------------------------------
+	local function Log()
+		local log = Scenario().questLog
+		return type(log) == "table" and log or {}
+	end
+	local function ByID(id)
+		for i, entry in ipairs(Log()) do
+			if entry.questID == id and not entry.isHeader then return entry, i end
+		end
+	end
+	-- (Every field the game's QuestInfo has, as GetInfo gives it: a recorded
+	-- entry has the client's own.)
+	local function Info(i)
+		local entry = Log()[i]
+		if not entry then return nil end
+		local info = Copy(entry)
+		info.objectives, info.watchType = nil, nil
+		info.questLogIndex = i
+		return info
+	end
+	local Q = {
+		GetNumQuestLogEntries = Read("C_QuestLog.GetNumQuestLogEntries", function()
+			local quests = 0
+			for _, entry in ipairs(Log()) do
+				if not entry.isHeader then quests = quests + 1 end
+			end
+			return #Log(), quests
+		end),
+		GetInfo = Read("C_QuestLog.GetInfo", Info, true),
+		GetQuestIDForLogIndex = Read("C_QuestLog.GetQuestIDForLogIndex", function(i)
+			local entry = Log()[i]
+			return entry and not entry.isHeader and entry.questID or nil
+		end),
+		GetLogIndexForQuestID = Read("C_QuestLog.GetLogIndexForQuestID", function(id)
+			local _, i = ByID(id)
+			return i
+		end),
+		GetTitleForQuestID = Read("C_QuestLog.GetTitleForQuestID", function(id)
+			local entry = ByID(id)
+			return entry and entry.title or nil
+		end),
+		IsComplete = Read("C_QuestLog.IsComplete", function(id)
+			local entry = ByID(id)
+			return entry ~= nil and entry.isComplete == true
+		end),
+		IsOnQuest = Read("C_QuestLog.IsOnQuest", function(id) return ByID(id) ~= nil end),
+		-- (A list of tables, new each call, as the game's.)
+		GetQuestObjectives = Read("C_QuestLog.GetQuestObjectives", function(id)
+			local entry = ByID(id)
+			local list = {}
+			for k, objective in ipairs(entry and entry.objectives or {}) do list[k] = Copy(objective) end
+			return list
+		end, true),
+		GetQuestWatchType = Read("C_QuestLog.GetQuestWatchType", function(id)
+			local entry = ByID(id)
+			return entry and entry.watchType or nil
+		end),
+		GetNumQuestWatches = Read("C_QuestLog.GetNumQuestWatches", function()
+			local n = 0
+			for _, entry in ipairs(Log()) do
+				if not entry.isHeader and entry.watchType ~= nil then n = n + 1 end
+			end
+			return n
+		end),
+		-- (The quests on your map as recorded (mapFacts), new tables each call;
+		-- another map's, none.)
+		GetQuestsOnMap = Read("C_QuestLog.GetQuestsOnMap", function(mapID)
+			local facts = Scenario().mapFacts
+			local list = {}
+			if type(facts) == "table" and facts.mapID == mapID then
+				for k, quest in ipairs(facts.questsOnMap or {}) do list[k] = Copy(quest) end
+			end
+			return list
+		end, true),
+		-- (Not recorded: no unit tied to a quest.)
+		UnitIsRelatedToActiveQuest = Read("C_QuestLog.UnitIsRelatedToActiveQuest", function() return false end),
+		IsQuestFlaggedCompleted = Read("C_QuestLog.IsQuestFlaggedCompleted", function() return false end),
+		GetQuestTagInfo = Read("C_QuestLog.GetQuestTagInfo", function() return nil end),
+	}
+	_G.C_QuestLog = Partial("C_QuestLog", Q)
+	if Has("GetNumQuestWatches") then _G.GetNumQuestWatches = Q.GetNumQuestWatches end
+	-- (Nothing super tracked: not recorded.)
+	_G.C_SuperTrack = Partial("C_SuperTrack", {
+		GetSuperTrackedQuestID = Read("C_SuperTrack.GetSuperTrackedQuestID", function() return 0 end),
+		IsSuperTrackingUserWaypoint = Read("C_SuperTrack.IsSuperTrackingUserWaypoint", function() return false end),
+	})
+
+	-- The map ------------------------------------------------------------------
+	-- Your map and place on it as recorded (scenario.mapFacts, SimCore.lua
+	-- Core.MapFacts); a recording without: no map (nil), as where the game
+	-- has none. A position comes back as the game's does, a Vector2D: a new
+	-- table with the mixin's 16 methods copied in (CreateFromMixins), about
+	-- 2.5 KB of the caller's garbage each, as the game's (the API docs:
+	-- vector2(Vector2DMixin)).
+	local VECTOR = {}
+	for _, method in ipairs({ "OnLoad", "IsEqualTo", "GetXY", "SetXY", "ScaleBy", "DivideBy", "Add", "Subtract", "Cross",
+		"Dot", "IsZero", "GetLengthSquared", "GetLength", "Normalize", "RotateDirection", "Clone" }) do
+		VECTOR[method] = function() end
+	end
+	VECTOR.OnLoad = function(v, x, y) v.x, v.y = x, y end
+	VECTOR.SetXY = VECTOR.OnLoad
+	VECTOR.GetXY = function(v) return v.x, v.y end
+	local function Vector(x, y)
+		local v = {}
+		for name, fn in pairs(VECTOR) do v[name] = fn end
+		v:OnLoad(x, y)
+		return v
+	end
+	VECTOR.Clone = function(v) return Vector(v.x, v.y) end
+	-- (The game's CreateVector2D is its Lua: Cinematic's garbage when it calls it.)
+	if type(rawget(_G, "CreateVector2D")) ~= "function" then rawset(_G, "CreateVector2D", Vector) end
+	local function Facts()
+		local facts = Scenario().mapFacts
+		return type(facts) == "table" and facts or nil
+	end
+	-- (Any point from the three corners recorded: the world's place is linear in the map's.)
+	local function World(facts, mx, my)
+		local a, b, c = facts.world00, facts.world10, facts.world01
+		if type(a) ~= "table" or type(b) ~= "table" or type(c) ~= "table" then return nil end
+		return a[1] + (b[1] - a[1]) * mx + (c[1] - a[1]) * my, a[2] + (b[2] - a[2]) * mx + (c[2] - a[2]) * my
+	end
+	_G.C_Map = Partial("C_Map", {
+		GetBestMapForUnit = Read("C_Map.GetBestMapForUnit", function(unit)
+			local facts = Facts()
+			return facts and unit == "player" and facts.mapID or nil
+		end),
+		GetPlayerMapPosition = Read("C_Map.GetPlayerMapPosition", function(mapID, unit)
+			local facts = Facts()
+			if not (facts and facts.mapID == mapID and unit == "player" and facts.x) then return nil end
+			return Vector(facts.x, facts.y)
+		end, true),
+		GetWorldPosFromMapPos = Read("C_Map.GetWorldPosFromMapPos", function(mapID, pos)
+			local facts = Facts()
+			if not (facts and facts.mapID == mapID and type(pos) == "table") then return nil end
+			local x, y = World(facts, tonumber(pos.x) or 0, tonumber(pos.y) or 0)
+			if not x then return nil end
+			return facts.continentID, Vector(x, y)
+		end, true),
+		GetMapInfo = Read("C_Map.GetMapInfo", function(mapID)
+			local facts = Facts()
+			if not (facts and facts.mapID == mapID and type(facts.mapInfo) == "table") then return nil end
+			return Copy(facts.mapInfo)
+		end, true),
+	})
+	-- (The minimap's view radius and tracking menu, for bench.lua's
+	-- C_Minimap: each entry a new table, as the game's; none recorded, none.)
+	function bench.MapViewRadius()
+		local facts = Facts()
+		return facts and facts.viewRadius or nil
+	end
+	function bench.TrackingTypes()
+		local facts = Facts()
+		return facts and type(facts.tracking) == "table" and #facts.tracking or 0
+	end
+	function bench.TrackingInfo(i)
+		local facts = Facts()
+		local entry = facts and type(facts.tracking) == "table" and facts.tracking[i]
+		return entry and Copy(entry) or nil
+	end
+
+	-- Auras --------------------------------------------------------------------
+	-- (Each unit's as recorded at the start; one with none recorded, none.
+	-- expiresIn: seconds left when the recording started, its end time put
+	-- on the bench's clock.)
+	local function List(unit)
+		local auras = Scenario().auras
+		local list = type(auras) == "table" and type(unit) == "string" and auras[unit]
+		if not list then return {} end
+		if unit ~= "player" then
+			local u = bench.state.units[unit]
+			if not (u and u.exists) then return {} end
+		end
+		return list
+	end
+	local function Match(aura, filter)
+		filter = type(filter) == "string" and filter:upper() or "HELPFUL"
+		local harmful = filter:find("HARMFUL", 1, true) ~= nil
+		if harmful and not aura.isHarmful then return false end
+		if not harmful and aura.isHarmful then return false end
+		if filter:find("PLAYER", 1, true) and aura.sourceUnit ~= "player" then return false end
+		return true
+	end
+	local function Data(aura)
+		local out = Copy(aura)
+		out.expiresIn = nil
+		local left = tonumber(aura.expiresIn)
+		out.expirationTime = left and left > 0 and (bench.start or bench.now) + left or 0
+		return out
+	end
+	local function Nth(unit, index, filter)
+		local n = 0
+		for _, aura in ipairs(List(unit)) do
+			if Match(aura, filter) then
+				n = n + 1
+				if n == index then return aura end
+			end
+		end
+	end
+	local function Find(unit, test)
+		for _, aura in ipairs(List(unit)) do
+			if test(aura) then return aura end
+		end
+	end
+	-- (UnitAura's values from an aura: name, icon, count, dispel type,
+	-- duration, end time, source, stealable, show personal, spell id...)
+	local function Values(aura)
+		if not aura then return nil end
+		local d = Data(aura)
+		return d.name, d.icon, d.applications or 0, d.dispelName, d.duration or 0, d.expirationTime, d.sourceUnit,
+			d.isStealable or false, d.nameplateShowPersonal or false, d.spellId, d.canApplyAura or false,
+			d.isBossAura or false, d.isFromPlayerOrPlayerPet or false, d.nameplateShowAll or false, d.timeMod or 1
+	end
+	local auras = {
+		GetAuraDataByIndex = Read("C_UnitAuras.GetAuraDataByIndex", function(unit, index, filter)
+			local aura = Nth(unit, index, filter)
+			return aura and Data(aura) or nil
+		end, true),
+		GetBuffDataByIndex = Read("C_UnitAuras.GetBuffDataByIndex", function(unit, index, filter)
+			local aura = Nth(unit, index, "HELPFUL" .. (filter and ("|" .. filter) or ""))
+			return aura and Data(aura) or nil
+		end, true),
+		GetDebuffDataByIndex = Read("C_UnitAuras.GetDebuffDataByIndex", function(unit, index, filter)
+			local aura = Nth(unit, index, "HARMFUL" .. (filter and ("|" .. filter) or ""))
+			return aura and Data(aura) or nil
+		end, true),
+		GetAuraDataBySpellName = Read("C_UnitAuras.GetAuraDataBySpellName", function(unit, name, filter)
+			local aura = Find(unit, function(a) return a.name == name and Match(a, filter) end)
+			return aura and Data(aura) or nil
+		end, true),
+		GetPlayerAuraBySpellID = Read("C_UnitAuras.GetPlayerAuraBySpellID", function(id)
+			local aura = Find("player", function(a) return a.spellId == id end)
+			return aura and Data(aura) or nil
+		end, true),
+		GetAuraDataByAuraInstanceID = Read("C_UnitAuras.GetAuraDataByAuraInstanceID", function(unit, id)
+			local aura = Find(unit, function(a) return a.auraInstanceID == id end)
+			return aura and Data(aura) or nil
+		end, true),
+		-- (Slots: the aura's place in its unit's list.)
+		GetAuraSlots = Read("C_UnitAuras.GetAuraSlots", function(unit, filter)
+			local slots = {}
+			for i, aura in ipairs(List(unit)) do
+				if Match(aura, filter) then slots[#slots + 1] = i end
+			end
+			return nil, unpack(slots)
+		end),
+		GetAuraDataBySlot = Read("C_UnitAuras.GetAuraDataBySlot", function(unit, slot)
+			local aura = List(unit)[slot]
+			return aura and Data(aura) or nil
+		end, true),
+		GetUnitAuras = Read("C_UnitAuras.GetUnitAuras", function(unit, filter)
+			local list = {}
+			for _, aura in ipairs(List(unit)) do
+				if Match(aura, filter) then list[#list + 1] = Data(aura) end
+			end
+			return list
+		end, true),
+		GetUnitAuraInstanceIDs = Read("C_UnitAuras.GetUnitAuraInstanceIDs", function(unit, filter)
+			local list = {}
+			for _, aura in ipairs(List(unit)) do
+				if Match(aura, filter) then list[#list + 1] = aura.auraInstanceID end
+			end
+			return list
+		end, true),
+		IsAuraFilteredOutByInstanceID = Read("C_UnitAuras.IsAuraFilteredOutByInstanceID", function(unit, id, filter)
+			local aura = Find(unit, function(a) return a.auraInstanceID == id end)
+			return not (aura and Match(aura, filter))
+		end),
+	}
+	-- (Any other: nothing, counted as asked. The stub answered a table, read
+	-- as "found": the cozy campfire camera started, calibration 2026-12-01.)
+	local function NoneFor(name, t)
+		return setmetatable(t, { __index = function(_, key)
+			if bench.counting then Add(count.asked, name .. "." .. tostring(key)) end
+			return function() return nil end
+		end })
+	end
+	_G.C_UnitAuras = NoneFor("C_UnitAuras", auras)
+	_G.UnitAura = Read("UnitAura", function(unit, index, filter) return Values(Nth(unit, index, filter)) end)
+	_G.UnitBuff = Read("UnitBuff", function(unit, index, filter)
+		return Values(Nth(unit, index, "HELPFUL" .. (filter and ("|" .. filter) or "")))
+	end)
+	_G.UnitDebuff = Read("UnitDebuff", function(unit, index, filter)
+		return Values(Nth(unit, index, "HARMFUL" .. (filter and ("|" .. filter) or "")))
+	end)
+	-- (The game's AuraUtil is Lua: its loops are the caller's work, each
+	-- aura's data a new table, as C_UnitAuras gives it.)
+	_G.AuraUtil = NoneFor("AuraUtil", {
+		FindAuraByName = function(name, unit, filter)
+			local aura = Find(unit, function(a) return a.name == name and Match(a, filter) end)
+			return Values(aura)
+		end,
+		ForEachAura = function(unit, filter, maxCount, func, usePackedAura)
+			local n = 0
+			for _, aura in ipairs(List(unit)) do
+				if Match(aura, filter) then
+					n = n + 1
+					if maxCount and n > maxCount then return end
+					local stop
+					if usePackedAura then stop = func(Data(aura)) else stop = func(Values(aura)) end
+					if stop then return end
+				end
+			end
+		end,
+	})
+
+	-- A unit's cursor (SetUnitCursorTexture): the atlas or file the recording
+	-- read for it (cursorAtlas, cursorFile) put on the texture; none, no
+	-- cursor. (The quest giver look, Visions/QuestGlow.lua, reads it from
+	-- every NPC plate.)
+	if Has("SetUnitCursorTexture") then
+		_G.SetUnitCursorTexture = Read("SetUnitCursorTexture", function(texture, unit)
+			local u = type(unit) == "string" and (unit == "player" and bench.state.player or bench.state.units[unit])
+			if type(texture) ~= "table" then return false end
+			local atlas, file = u and Value(u.cursorAtlas), u and Value(u.cursorFile)
+			if atlas == "nil" then atlas = nil end
+			if file == "nil" then file = nil end
+			-- (Put there as the game's C code does: not Cinematic's call.)
+			rawset(texture, "_atlas", atlas)
+			rawset(texture, "_texture", atlas == nil and file or nil)
+			return atlas ~= nil or file ~= nil
+		end)
+	end
+end
+-- luacheck: pop

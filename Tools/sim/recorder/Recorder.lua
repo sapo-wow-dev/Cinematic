@@ -187,6 +187,10 @@ local function Start(name, note)
 	r.stream = Core.StartStream(r, { every = CinematicRecorderDB.every or SNAPSHOT_EVERY, before = Before,
 		after = After, frame = Frame, roots = roots, calls = true })
 	CinematicRecorderDB.recordings[name].frameMap = r.frameMap -- (the same table: its events filled in at the stop)
+	-- (The quest log and auras at the start: the bench's, Tools/sim/questsauras.lua.)
+	CinematicRecorderDB.recordings[name].questLog = r.questLog
+	CinematicRecorderDB.recordings[name].auras = r.auras
+	CinematicRecorderDB.recordings[name].mapFacts = r.mapFacts
 	h.frameRoots = ("%d of %d found"):format(#roots, #(ns.SIM_FRAME_ROOTS and ns.SIM_FRAME_ROOTS[r.client] or {}))
 	h.chatWindows = Core.ChatWindows() -- (the bench's GetChatWindowInfo)
 	badgeShown = -1
