@@ -44,7 +44,10 @@ import testscan  # noqa: E402
 
 HEAD = ("-- The test queue's list (Tools/testqueue.py writes it, Dev/TestQueue.lua runs it). Not kept in git.\n"
         "local _, ns = ...\nns.TestQueueList = {\n")
-FIELDS = ("id", "test", "args", "session", "note", "needs", "client", "added")
+# (zone, class: where the run must be, checked by the game: the zone's name as
+# GetRealZoneText says it, the class token as UnitClass's second value;
+# empty = anywhere. The user, 2026-12-02: "it should be in the title".)
+FIELDS = ("id", "test", "args", "session", "note", "needs", "client", "added", "zone", "class")
 CLIENTS = ("forever", "retail")
 ENTRY = re.compile(r"^\s*\{(.*)\},\s*$")
 FIELD = re.compile(r'(\w+) = "((?:[^"\\]|\\.)*)"')
@@ -169,7 +172,7 @@ def requeue_command(entry):
     if entry.get("args"):
         parts.append(entry["args"])
     parts.append("--session %s" % lua_str(entry.get("session", "")))
-    for key in ("note", "needs", "client"):
+    for key in ("note", "needs", "client", "zone", "class"):
         if entry.get(key):
             parts.append("--%s %s" % (key, lua_str(entry[key])))
     return " ".join(parts)
@@ -210,7 +213,7 @@ def good(result):
     return result.startswith(("DONE", "RAN")) and " fail=0 " in result
 
 
-def add(path, test, args, session, note, known=None, needs="", catalog=None, client=""):
+def add(path, test, args, session, note, known=None, needs="", catalog=None, client="", zone="", cls=""):
     known = kit_tests() if known is None else known
     if test not in known:
         raise SystemExit("testqueue: %r is neither a kit test (ns.TestKit.Define in Dev/*.lua) nor an older one "
@@ -224,7 +227,7 @@ def add(path, test, args, session, note, known=None, needs="", catalog=None, cli
                 break
         entries.append({"id": new, "test": test, "args": args, "session": session, "note": note, "needs": needs,
                         "client": client,
-                        "added": time.strftime("%Y-%m-%d %H:%M")})
+                        "added": time.strftime("%Y-%m-%d %H:%M"), "zone": zone, "class": cls.upper()})
         write(path, entries, catalog)
     return new, len(entries)
 
@@ -673,6 +676,8 @@ def main():
     a.add_argument("--note", default="")
     a.add_argument("--needs", default="")
     a.add_argument("--client", default="", choices=["", "either", "forever", "retail", "both"])
+    a.add_argument("--zone", default="", help="the zone the run must be in, as the game names it (Stormwind City)")
+    a.add_argument("--class", dest="cls", default="", help="the class it must be run on (mage, druid...)")
     w = sub.add_parser("wait")
     w.add_argument("id")
     w.add_argument("--timeout", type=float, default=240)
@@ -692,7 +697,7 @@ def main():
         return 1 if sweep(o.session, o.client) else 0
     if o.cmd == "add":
         qid, n = add(QUEUE, o.test, " ".join(o.args), o.session, o.note, needs=o.needs,
-                     client="" if o.client == "either" else o.client)
+                     client="" if o.client == "either" else o.client, zone=o.zone, cls=o.cls)
         print("queued %s: %s %s (%d in the queue). The user: /reload, then Run all." % (qid, o.test, " ".join(o.args), n))
         print("then: python -I Tools/testqueue.py wait %s   (in the background)" % qid)
         return 0

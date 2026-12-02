@@ -78,6 +78,35 @@ local function ForHere(entry)
 end
 Q.ForHere = ForHere
 
+-- Where an entry must run (its zone and class, Tools/testqueue.py --zone and
+-- --class; none: anywhere): the words for its title, and whether you're
+-- there now. A Run all runs only the ones for where you are; the rest wait,
+-- named. (The user, 2026-12-02: "im testing a lot and get confused where you
+-- need me", "it should be in the title": the place was the small grey
+-- second line, and one Run all held a Stormwind run and a Wetlands one.)
+function Q.Place(entry)
+	local zone, class = entry and entry.zone or "", entry and entry.class or ""
+	if zone == "" and class == "" then return nil, true end
+	local words = {}
+	if zone ~= "" then words[#words + 1] = zone:upper() end
+	if class ~= "" then words[#words + 1] = class:lower() end
+	local here = true
+	if zone ~= "" then
+		local now = (GetRealZoneText and GetRealZoneText()) or ""
+		local sub = (GetZoneText and GetZoneText()) or ""
+		here = now:lower() == zone:lower() or sub:lower() == zone:lower()
+	end
+	if here and class ~= "" then
+		local _, token = UnitClass("player")
+		here = tostring(token or ""):upper() == class:upper()
+	end
+	return table.concat(words, ", "), here
+end
+function Q.HereFor(entry)
+	local _, here = Q.Place(entry)
+	return here
+end
+
 local function DoneIds()
 	CinematicDB.testQueueDone = CinematicDB.testQueueDone or {}
 	return CinematicDB.testQueueDone
@@ -236,7 +265,9 @@ local function Title(entry)
 		extra = (" (step%s %s)"):format(steps:find(",") and "s" or "", steps)
 	elseif args ~= "" then extra = " (" .. args .. ")" end
 	local old = not def and Kit.OldTest and Kit.OldTest(entry.test)
+	local place = Q.Place(entry)
 	return (def and def.title or entry.test) .. extra .. (old and " (older test)" or "")
+		.. (place and (" · |cffffd040" .. place .. "|r") or "")
 end
 
 local function Short(name)
@@ -380,7 +411,8 @@ function Q.Finish(how)
 	if tracker and tracker:IsShown() then Q.UpdateTracker() end
 	local left = #Q.Pending()
 	local sub = "Reload to save the results for the sessions" .. (state.endReload and (" and " .. state.endReload) or "")
-		.. "." .. (left > 0 and (" %d left for later."):format(left) or "")
+		.. "." .. (Q.awayWords and (" " .. Q.awayWords .. ".")
+			or left > 0 and (" %d left for later."):format(left) or "")
 	Box(("Test queue %s: %d of %d run, %d with a FAIL."):format(how, ran, total, fails), sub,
 		fails > 0 and 1 or 0.3, fails > 0 and 0.4 or 1, 0.3)
 	EndButtons(sub)
@@ -912,9 +944,24 @@ function Q.Start(list)
 		return
 	end
 	local merged
-	list, merged = Q.Merge(Q.Order(list or Q.Pending()))
+	-- (Only the ones for where you are: the rest wait for their place, named.)
+	local here, away = {}, {}
+	for _, entry in ipairs(list or Q.Pending()) do
+		if Q.HereFor(entry) then here[#here + 1] = entry else away[#away + 1] = entry end
+	end
+	Q.awayWords = nil
+	if #away > 0 then
+		local places, seen = {}, {}
+		for _, entry in ipairs(away) do
+			local place = Q.Place(entry)
+			if place and not seen[place] then seen[place] = true places[#places + 1] = place end
+		end
+		Q.awayWords = ("%d wait%s for: %s"):format(#away, #away == 1 and "s" or "", table.concat(places, "; "))
+		Note("not here: " .. Q.awayWords)
+	end
+	list, merged = Q.Merge(Q.Order(here))
 	if #list == 0 then
-		ns.Print("test queue: nothing to run.")
+		ns.Print("test queue: nothing to run here." .. (Q.awayWords and (" " .. Q.awayWords) or ""))
 		return
 	end
 	local ids = {}
@@ -945,6 +992,7 @@ local PILL = {
 	unknown = { "Unknown", 0.6, 0.6, 0.6 },
 	older = { "Older test", 0.55, 0.7, 1 },
 	elsewhere = { "Other client", 0.75, 0.55, 1 },
+	away = { "Go there first", 1, 0.82, 0.25 }, -- (its zone or class isn't yours now: Q.Place)
 }
 local panel, open
 local model = { items = {}, checked = {}, offset = 0 }
@@ -1092,6 +1140,7 @@ local function ShowRow(row, item)
 	if item.entry and (item.entry.note or "") ~= "" then parts[#parts + 1] = "|cff6e6e6e" .. item.entry.note .. "|r" end
 	row.detail:SetText(table.concat(parts, "  |cff4a4a4a-|r  "))
 	local pill = PILL[kind]
+	if item.entry and not Q.HereFor(item.entry) then pill = PILL.away end
 	row.pill.text:SetText(pill[1])
 	row.pill.text:SetTextColor(pill[2], pill[3], pill[4])
 	row.pill.back:SetColorTexture(pill[2], pill[3], pill[4], 0.16)
@@ -1554,6 +1603,10 @@ function Q.UpdateTracker()
 	f.foot:SetText(state.ended and ("Reload to save the results for the sessions%s (the button above your screen).")
 		:format(state.endReload and (" and " .. state.endReload) or "")
 		or "Your turn shows here and on the box, with a sound. Drag to move.")
+	-- (The tests left for another place, named: Q.Start.)
+	if Q.awayWords then
+		f.foot:SetText(f.foot:GetText() .. "\n|cffffd040Not run here: " .. Q.awayWords .. "|r")
+	end
 	f:SetHeight(-y + 8 + (f.foot:GetStringHeight() or 14) + 14)
 	Q.trackerLines, Q.trackerChip = lines, chip[1]
 end

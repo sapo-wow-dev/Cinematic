@@ -647,6 +647,40 @@ local function RunClient(client)
 	Check("not last in queue: no fold", Q.FoldReload("x") == false)
 	CinematicDB.testQueueRun = nil
 	ns.TestQueueList = {}
+
+	-- A place (zone, class: testqueue.py --zone --class): in the title, and a
+	-- Run all runs only the ones for where you are, naming the rest (the user,
+	-- 2026-12-02: "it should be in the title").
+	GetRealZoneText = function() return "Stormwind City" end
+	GetZoneText = function() return "Stormwind City" end
+	UnitClass = function() return "Mage", "MAGE" end
+	local storm = { id = "pz1", test = "kitcheck", args = "1", session = "S", zone = "Stormwind City", class = "MAGE" }
+	local wet = { id = "pz2", test = "kitcheck", args = "1", session = "S", zone = "Wetlands", class = "DRUID" }
+	local druidHere = { id = "pz3", test = "kitcheck", args = "1", session = "S", zone = "Stormwind City", class = "DRUID" }
+	local place, atPlace = Q.Place(storm)
+	Check("place: the zone in capitals, the class", place == "STORMWIND CITY, mage" and atPlace == true, place)
+	Check("place: not here in another zone", select(2, Q.Place(wet)) == false)
+	Check("place: not here on another class", select(2, Q.Place(druidHere)) == false)
+	Check("place: none set, anywhere", Q.Place({ test = "kitcheck" }) == nil and select(2, Q.Place({ test = "kitcheck" })))
+	ns.TestQueueList = { wet, storm, druidHere }
+	Q.Start()
+	local placeIds = CinematicDB.testQueueRun and CinematicDB.testQueueRun.ids or {}
+	Check("Run all: only the test for where you are", #placeIds == 1 and placeIds[1] == "pz1", table.concat(placeIds, ","))
+	Check("Run all: the rest named", (Q.awayWords or ""):find("2 wait for: WETLANDS, druid; STORMWIND CITY, druid", 1, true)
+		~= nil, Q.awayWords)
+	Advance(20)
+	CinematicDB.testQueueRun = nil
+	CinematicDB.testQueueDone = {}
+	ns.TestQueueList = { wet }
+	local printed
+	local print0 = ns.Print
+	ns.Print = function(text) printed = text end
+	Q.Start()
+	ns.Print = print0
+	Check("nothing here: nothing runs, and it says where", CinematicDB.testQueueRun == nil
+		and (printed or ""):find("1 waits for: WETLANDS, druid", 1, true) ~= nil, printed)
+	ns.TestQueueList = {}
+	Q.awayWords = nil
 end
 
 RunClient("forever")
