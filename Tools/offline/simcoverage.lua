@@ -30,6 +30,7 @@ local EXPECTED = "C:Hide under hidden P=; C:Show under hidden P=; P:Show=G+ C+ P
 	.. "C:SetShown(true)=G+ C+; P:Hide=G- C- P-; P:SetShown(true)=G+ C+ P+; C:IsVisible=true; P:Hide, C:IsVisible=G- C- P- false"
 -- The game's answer (the "simhere scripts|" line of /cine debug simhere): run
 -- q9fd9, Forever 1.60.1 (71139), 2026-12-02. Children first, the frame last.
+-- Retail 12.1.7 (71263) answered the same (qc00e, 2026-12-03).
 local GAME = "C:Hide under hidden P=; C:Show under hidden P=; P:Show=G+ C+ P+; P:Show again=; C:Hide=G- C-; "
 	.. "C:SetShown(true)=G+ C+; P:Hide=G- C- P-; P:SetShown(true)=G+ C+ P+; C:IsVisible=true; P:Hide, C:IsVisible=G- C- P- false"
 
