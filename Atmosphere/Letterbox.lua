@@ -218,6 +218,10 @@ function ns.UpdateLetterbox(cinematic, elapsed)
 	-- (The world between the bars in a fight: the bars held till it ends.)
 	if Squeezed() and InCombatLockdown() then
 		world.wanted, world.elapsed = cinematic and true or false, elapsed or 0
+		-- (Held, not moving: Core.lua's idleTick.RestMoving. Left up, a fight that
+		-- began mid-slide read as the bars moving the whole fight. The fight's end
+		-- marks them dirty again, the watch above. Audit 2026-12-03, F3.)
+		ns.letterboxMoving, ns.letterboxDirty = false, false
 		return
 	end
 	-- (Chat Cam's Ultra immersive bars only with the Letterbox page and Visual
