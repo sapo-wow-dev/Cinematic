@@ -1069,8 +1069,9 @@ ns.TestKit.Define({
 					end, { before = function() ns.plates.nearAt = 0 end })
 				end
 				if ns.plateMarkCheck and ns.plateMarkCheck.WhenTick then
+					-- (The whole check, its walk's steps too: since 2026-12-03 spread 8 plates a frame.)
 					Bench(r, "split-marks", "Plate marks When check, one call (ns.plateMarkCheck.WhenTick)", function()
-						ns.plateMarkCheck.WhenTick()
+						(ns.plateMarkCheck.WhenTickAll or ns.plateMarkCheck.WhenTick)()
 					end)
 				end
 				if ns.RefreshRuleFacts and ns.RuleFactsNow then
@@ -1525,11 +1526,12 @@ ns.TestKit.Define({
 				-- 3b: the marks When check.
 				local mark = ns.plateMarkCheck
 				if mark and mark.WhenTick then
-					local old = Bench(r, "marksold", "marks When check, old (every plate)", function() mark.WhenTick() end,
+					local Whole = mark.WhenTickAll or mark.WhenTick -- (its walk's steps too)
+					local old = Bench(r, "marksold", "marks When check, old (every plate)", function() Whole() end,
 						{ before = function() ns.perfOld = { markAggro = true } end })
 					ns.perfOld = nil
 					local new = Bench(r, "marksnew", "marks When check, plates that can't attack you left",
-						function() mark.WhenTick() end)
+						function() Whole() end)
 					if old and new then
 						r:Log(("ANSWER 3b marks When check: %.3f ms a call (old %.3f), 2 a second"):format(new.avg, old.avg))
 					end
@@ -1546,6 +1548,125 @@ ns.TestKit.Define({
 							new.avg, new.kbCall, old.avg, old.kbCall, ns.readyPace.centered or 0))
 					end
 				end
+			end },
+		-- The nameplate fixes of 2026-12-03 (ledger 35a-d), each against its old
+		-- code (ns.perfOld), standing still in CineMode in a city: a the
+		-- target/mouseover fade's tick, every plate vs the fading ones; b the
+		-- Enemies in yd look, friends' kinds asked vs skipped; c the marks When
+		-- check's worst frame, every plate in one vs 8 a frame; d the calm
+		-- plates roll, every 0.5 s vs 2 s.
+		{ key = "platefix", title = "the 12-03 nameplate fixes: fade tick, Enemies in yd, marks walk, calm roll, "
+			.. "each against its old code", seconds = 40, handsOff = true,
+			say = "Stand still in CineMode in a city with many nameplates; the test does the rest (about 30 s). Hands off.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				local p = ns.plates
+				-- (Run q4501 had 0 plates up in Stormwind: the character's plate
+				-- settings. Friendly NPC and all plates turned on for the step,
+				-- put back at its end; Forever has no nameplateShowFriends. Run
+				-- q652f: those three already on, 3 plates up: players' plates too.)
+				local PLATE_CVARS = { "nameplateShowAll", "nameplateShowFriendlyNPCs", "nameplateShowEnemies",
+					"nameplateShowFriendlyPlayers", "nameplateShowEnemyPlayers" }
+				local cvarsWere, cvarLine = {}, {}
+				for _, name in ipairs(PLATE_CVARS) do
+					cvarsWere[name] = GetCVar(name)
+					cvarLine[#cvarLine + 1] = ("%s %s"):format(name, tostring(cvarsWere[name]))
+				end
+				r:Log("plate settings before: " .. table.concat(cvarLine, ", "))
+				local function Plates() return C_NamePlate and #C_NamePlate.GetNamePlates() or 0 end
+				if Plates() < 10 then
+					-- (Run qe9fb's screenshot: a Stormwind crowd, no plates. In CineMode
+					-- Cinematic holds friendly player plates off unless the Friends row is
+					-- ticked for the open world (a76686ae): the row ticked Always for the
+					-- run (the kit puts it back), the game's settings on too.)
+					r:Set("plateAlwaysFriends", true)
+					for _, name in ipairs(PLATE_CVARS) do
+						if cvarsWere[name] ~= nil then pcall(SetCVar, name, "1") end
+					end
+					Within(r, 6, function() return Plates() >= 10 end)
+					local after = {}
+					for _, name in ipairs(PLATE_CVARS) do after[#after + 1] = ("%s %s"):format(name, tostring(GetCVar(name))) end
+					r:Log("plate settings after: " .. table.concat(after, ", "))
+				end
+				local function PutBack()
+					for name, was in pairs(cvarsWere) do
+						if GetCVar(name) ~= was then pcall(SetCVar, name, was) end
+					end
+				end
+				local note = ("plates %d"):format(Plates())
+				r:Log(("platefix: %s, slow checks %s, target %s"):format(note, tostring(ns.SlowChecks and ns.SlowChecks()),
+					tostring(UnitName("target"))))
+				if Plates() < 5 then
+					PutBack()
+					return r:Skip(("only %d plates up with them turned on: a busier spot"):format(Plates()))
+				end
+				-- a: one fade tick's plate work, old (every plate) and new (the fading ones).
+				if p and p.MarkFading and p.RefreshFading and ns.RefreshAllPlates then
+					local old = Bench(r, "fadeold", "fade tick, old (every plate)", function() ns.RefreshAllPlates() end,
+						{ note = note })
+					local fading = 0
+					local new = Bench(r, "fadenew", "fade tick, the fading plates only", function()
+						p.MarkFading()
+						p.RefreshFading()
+						for _ in pairs(p.fading) do fading = fading + 1 end
+						wipe(p.fading)
+					end, { note = note })
+					if old and new then
+						r:Log(("ANSWER a fade tick (%s): %.3f ms a tick (old %.3f), %.1f plates fading a tick"):format(note,
+							new.avg, old.avg, fading / new.calls))
+					end
+				end
+				-- b: one Enemies in yd look (its row off: it returns at once; near plates 0 says so).
+				if p and p.NearUpdate then
+					local function Look() p.NearUpdate(nil, 0.01) end
+					local old = Bench(r, "nearold", "Enemies in yd look, old (every plate's kind)", Look,
+						{ note = note, before = function() p.nearAt = 0 ns.perfOld = { nearAll = true } end })
+					ns.perfOld = nil
+					local new = Bench(r, "nearnew", "Enemies in yd look, friends skipped", Look,
+						{ note = note, before = function() p.nearAt = 0 end })
+					if old and new then
+						local near = 0
+						for _ in pairs(p.nearPlates or {}) do near = near + 1 end
+						r:Log(("ANSWER b Enemies in yd look (%s): %.3f ms a look (old %.3f); near plates %d"):format(note,
+							new.avg, old.avg, near))
+					end
+				end
+				-- c: the marks When check's first frame (old: the whole walk in it).
+				local mark = ns.plateMarkCheck
+				if mark and mark.WhenTick and mark.WalkStep then
+					local old = Bench(r, "walkold", "marks When check's frame, old (every plate in one)",
+						function() mark.WhenTick() end, { note = note, before = function() ns.perfOld = { markWalk = true } end })
+					ns.perfOld = nil
+					local new = Bench(r, "walknew", "marks When check's frame, 8 plates", function() mark.WhenTick() end,
+						{ note = note })
+					r:Sleep(0.5)
+					if old and new then
+						r:Log(("ANSWER c marks When check's frame (%s): %.3f ms avg, %.3f p95 (old %.3f avg, %.3f p95); "
+							.. "walk started %s"):format(note, new.avg, new.p95, old.avg, old.p95, tostring(mark.walkAt ~= nil)))
+					end
+				end
+				-- d: the calm plates roll, 6 s each way.
+				if p and p.StartRoll and p.FilteredWait then
+					local function Rolls(old)
+						local start, rolls = p.StartRoll, 0
+						p.StartRoll = function(...) rolls = rolls + 1 return start(...) end
+						ns.perfOld = old
+						r:Sleep(6)
+						ns.perfOld, p.StartRoll = nil, start
+						return rolls / 6
+					end
+					local oldRolls = Rolls({ plateRefreshEvery = true })
+					local newRolls = Rolls(nil)
+					r:Log(("ANSWER d calm plates roll (%s): %.2f a second (old %.2f), wait %.1f s"):format(note, newRolls,
+						oldRolls, p.FilteredWait()))
+					if oldRolls > 0.8 and ns.SlowChecks and ns.SlowChecks() then
+						r:Verdict(newRolls < oldRolls, ("calm plates roll slowed: %.2f a second (old %.2f)"):format(newRolls,
+							oldRolls))
+					end
+				end
+				PutBack()
+				r:Log("plate settings put back")
 			end },
 		-- What the game's frame costs with Cinematic out of it, against as is:
 		-- run qfb78 (2026-12-02) put us at 1.5-2.5 ms of a 36-44 ms frame in

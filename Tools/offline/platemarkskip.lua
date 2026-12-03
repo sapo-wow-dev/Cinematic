@@ -104,7 +104,7 @@ local function Run(old)
 	for s, step in ipairs(STEPS) do
 		step()
 		now = now + 0.5
-		local ok, err = pcall(markCheck.WhenTick)
+		local ok, err = pcall(markCheck.WhenTickAll or markCheck.WhenTick) -- (the whole walk, its steps too)
 		if not ok then shown[s] = "error: " .. tostring(err) end
 		shown[s] = shown[s] or {}
 		sigs[s], cans[s] = {}, {}
@@ -166,5 +166,73 @@ if distanceRow then
 else
 	Check(false, "a Distance row id found")
 end
+
+-- The walk spread over frames (WALK_STEP plates a frame) and the target,
+-- mouseover and focus plates asked once a step, not once a plate and row
+-- (/perf 2026-12-03: 0.9-2.7 ms in one frame twice a second, 40 plates).
+-- 40 enemies, half taking aggro: the same rows on every plate once the walk
+-- ends as all in one frame (ns.perfOld.markWalk); never more than WALK_STEP
+-- plates worked out a frame; far fewer plate lookups.
+db.markOrder = "target,mouseover,focus,aggro,tapped"
+local function Crowd(old)
+	plates = {}
+	for i = 1, 40 do
+		local unit = "nameplate" .. i
+		local plate = CreateFrame("Frame")
+		plate.namePlateUnitToken = unit
+		plate.UnitFrame = CreateFrame("Frame", nil, plate)
+		plate.UnitFrame.unit = unit
+		plates[i] = plate
+		units[unit] = { can = true, aggro = false, tapped = false }
+	end
+	ns.perfOld = old and { markWalk = true } or nil
+	markCheck.levels.TargetArrow = 1
+	markCheck.WhenTickAll() -- (every plate's rows once)
+	for i = 1, 40, 2 do units["nameplate" .. i].aggro = true end
+	now = now + 0.5
+	local lookups, perFrame = 0, 0
+	local forUnit, changed = C_NamePlate.GetNamePlateForUnit, markCheck.Changed
+	-- luacheck: push ignore 122
+	C_NamePlate.GetNamePlateForUnit = function(unit) lookups = lookups + 1 return forUnit(unit) end
+	-- luacheck: pop
+	markCheck.Changed = function(plate) perFrame = perFrame + 1 return changed(plate) end
+	markCheck.WhenTick()
+	local frames, worst = 1, perFrame
+	while markCheck.walk do
+		now = now + 0.016
+		perFrame = 0
+		markCheck.WalkStep()
+		frames = frames + 1
+		worst = math.max(worst, perFrame)
+	end
+	-- luacheck: push ignore 122
+	C_NamePlate.GetNamePlateForUnit, markCheck.Changed = forUnit, changed
+	-- luacheck: pop
+	local sigs = {}
+	for i = 1, 40 do sigs[i] = Sig(plates[i]) end
+	ns.perfOld = nil
+	return sigs, worst, frames, lookups
+end
+local oldSigs40, oldWorst, _, oldLookups = Crowd(true)
+local newSigs40, newWorst, newFrames, newLookups = Crowd(false)
+local walkDiffer, aggroSeen = {}, 0
+for i = 1, 40 do
+	if newSigs40[i] ~= oldSigs40[i] then walkDiffer[#walkDiffer + 1] = ("plate %d: %s, old %s"):format(i, newSigs40[i], oldSigs40[i]) end
+	if newSigs40[i]:find("aggro") then aggroSeen = aggroSeen + 1 end
+end
+Check(aggroSeen == 20, ("spread walk: the 20 plates taking aggro have the aggro row (%d)"):format(aggroSeen))
+Check(#walkDiffer == 0, "spread walk: the same rows on every plate as all in one frame: "
+	.. table.concat(walkDiffer, "; ", 1, math.min(#walkDiffer, 4)))
+Check(oldWorst == 40 and newWorst <= markCheck.WALK_STEP, ("spread walk: at most %d plates a frame (%d, old %d in one)")
+	:format(markCheck.WALK_STEP, newWorst, oldWorst))
+Check(newFrames <= 6, ("spread walk: done within a few frames (%d)"):format(newFrames))
+Check(newLookups <= oldLookups, ("spread walk: no more plate lookups (%d, old %d)"):format(newLookups, oldLookups))
+-- (Every plate at once (the When rows changed; here the old code's switch
+-- forcing that branch) while a walk is under way: the walk dropped.)
+markCheck.walk = { plates[1] }
+ns.perfOld = { markCheck = true }
+markCheck.WhenTick()
+ns.perfOld = nil
+Check(markCheck.walk == nil, "every plate at once mid-walk: the old walk dropped")
 
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

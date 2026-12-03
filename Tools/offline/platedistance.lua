@@ -215,6 +215,48 @@ local function RunClient(client, toc)
 	Check("past 20 yd: gone after the Fade out time", gone == 0, ("%.2f"):format(gone))
 	ns.plates.nearFrame:GetScript("OnEvent")(ns.plates.nearFrame, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
 	Check("a plate's unit leaving forgets its level", ns.plates.nearLevels.nameplate1 == nil)
+
+	-- A city's look: 30 friendly plates and the enemy. Friendly ones are left
+	-- after one question (PlateKind can't make them a kind this row takes);
+	-- your own plate asked once a look; the same plates found inside as the
+	-- old code's (ns.perfOld.nearAll). /perf 2026-12-03: ~1100 questions a
+	-- second among a city's friendly plates.
+	local crowd, asked = { plate }, { kind = 0, own = 0 }
+	for i = 2, 31 do crowd[i] = { namePlateUnitToken = "nameplate" .. i, UnitFrame = { unit = "nameplate" .. i } } end
+	C_NamePlate.GetNamePlates = function() return crowd end
+	local forUnit = C_NamePlate.GetNamePlateForUnit
+	C_NamePlate.GetNamePlateForUnit = function(unit)
+		if unit == "player" then asked.own = asked.own + 1 end
+		return forUnit and forUnit(unit)
+	end
+	UnitIsFriend = function(_, unit) return unit ~= "nameplate1" end
+	UnitPlayerControlled = function() asked.kind = asked.kind + 1 return false end
+	units.nameplate1 = { yards = 15, enemy = true }
+	local function Look(old)
+		ns.perfOld = ns.perfOld or {}
+		ns.perfOld.nearAll = old or nil
+		asked.kind, asked.own = 0, 0
+		now = now + 1 -- (a new pass: the yards' answers are kept within one)
+		ns.plates.nearAt = 0
+		ns.plates.nearYards = 20
+		ns.plates.NearUpdate(ns.plates.nearFrame, 0.05)
+		local inside = {}
+		for unit in pairs(ns.plates.nearInside) do inside[#inside + 1] = unit end
+		table.sort(inside)
+		return table.concat(inside, ","), asked.kind, asked.own
+	end
+	local oldInside, oldKind = Look(true)
+	local newInside, newKind, newOwn = Look(false)
+	ns.perfOld.nearAll = nil
+	Check("crowd: the same plates inside as the old code", newInside == oldInside and newInside == "nameplate1",
+		("old %s, new %s"):format(oldInside, newInside))
+	Check("crowd: friendly plates not worked out (kinds asked)", newKind <= 1 and oldKind >= 30,
+		("old %d, new %d"):format(oldKind, newKind))
+	Check("crowd: your own plate asked once a look (was once a plate)", newOwn <= 1, ("%d for 31 plates"):format(newOwn))
+	C_NamePlate.GetNamePlates = function() return { plate } end
+	C_NamePlate.GetNamePlateForUnit = forUnit
+	UnitIsFriend = function() return false end
+	UnitPlayerControlled = function() return false end
 	ns.Reachable = reachable
 	ns.plates.nearYards = nil
 

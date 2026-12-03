@@ -697,6 +697,9 @@ watcher:SetScript("OnEvent", function()
 	barTexts = nil
 	doneTexts = nil
 	killNames = nil
+	-- (The plates' names from these answers: their timed refresh within
+	-- 0.5 s, as before it slowed to 2 s out of fights. Effects.lua.)
+	if ns.plates and ns.plates.RefreshSoon then ns.plates.RefreshSoon() end
 end)
 
 -- A unit token now on someone else: its kept answer goes (see tokenAnswers).

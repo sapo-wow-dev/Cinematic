@@ -241,7 +241,9 @@ do
 		{ "the nameplate list (C_NamePlate.GetNamePlates)", 0.09, function() C_NamePlate.GetNamePlates() end },
 		{ "Enemies in yd fade, one full look", 0.10, function() ns.plates.NearUpdate(nil, 0.01) end,
 			function() ns.plates.nearAt = 0 end },
-		{ "Plate marks When check, one call", 0.35, function() ns.plateMarkCheck.WhenTick() end },
+		{ "Plate marks When check, one call", 0.35, function()
+			(ns.plateMarkCheck.WhenTickAll or ns.plateMarkCheck.WhenTick)() -- (its walk's steps too)
+		end },
 		{ "rule facts worked out afresh", 1.64, function() ns.RefreshRuleFacts() ns.RuleFactsNow() end },
 		-- (These two were 0.75 and 0.78 in the game: the pool walk's closure,
 		-- gone since 2026-12-03, GetNextActive.)

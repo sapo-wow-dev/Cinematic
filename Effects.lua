@@ -3429,9 +3429,21 @@ function ns.plates.NearUpdate(_, elapsed)
 		p.nearAt = now + p.NEAR_EVERY
 		wipe(p.nearInside)
 		if C_NamePlate and C_NamePlate.GetNamePlates then
+			-- (Your own plate asked once a look, not once a plate; a unit the
+			-- game plainly calls friendly left before its kind: PlateKind gives
+			-- it Friends, FriendlyMinions or FriendlyNPCs, never a kind this
+			-- row takes. Five game questions a plate five times a second, ~1100
+			-- a second among a city's friendly plates, /perf 2026-12-03.)
+			local own = PersonalPlate()
 			for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
 				local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-				local kind = unit and plate ~= PersonalPlate() and PlateKind(unit)
+				local kind
+				if unit and plate ~= own then
+					local okFriend, friend = pcall(UnitIsFriend, "player", unit)
+					if not (okFriend and Known(friend) and friend == true) or (ns.perfOld and ns.perfOld.nearAll) then
+						kind = PlateKind(unit)
+					end
+				end
 				if kind and InUnitRow("NearbyEnemies", unit, kind) then
 					p.nearInside[unit] = true
 					p.nearPlates[unit] = plate
@@ -3460,12 +3472,13 @@ function ns.plates.NearUpdate(_, elapsed)
 		p.nearFrame:Hide()
 		if not p.nearTimer then
 			p.nearTimer = true
-			C_Timer.After(math.max(0, p.nearAt - now), function()
-				p.nearTimer = nil
-				p.nearFrame:Show()
-			end)
+			C_Timer.After(math.max(0, p.nearAt - now), p.NearWake) -- (made once: no closure a sleep)
 		end
 	end
+end
+function ns.plates.NearWake()
+	ns.plates.nearTimer = nil
+	ns.plates.nearFrame:Show()
 end
 ns.plates.nearFrame = CreateFrame("Frame")
 ns.plates.nearFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
@@ -4991,20 +5004,35 @@ plateChangeWatcher:SetScript("OnEvent", function()
 	platesDirty = true
 end)
 
+-- (The timer's wait: every FILTERED_REFRESH in a fight, its Calm Timer, with
+-- settings open or a preview; else ns.plates.SETTLED_SLOW (2 s), with the
+-- other in-case checks (ns.SlowChecks): every plate redone twice a second
+-- for nothing in a calm city, /perf 2026-12-03. ns.perfOld.plateRefreshEvery:
+-- 0.5 s always, as before. On ns.plates: this file is at Lua's 200 locals.)
+function ns.plates.FilteredWait()
+	if ns.perfOld and ns.perfOld.plateRefreshEvery then return FILTERED_REFRESH end
+	return ns.SlowChecks() and ns.plates.SETTLED_SLOW or FILTERED_REFRESH
+end
 local function FilteredInputsChanged(now)
 	local key = (platesActive and 1 or 0) + (InCombatLockdown() and 2 or 0) + (ns.InGroup() and 4 or 0)
 		+ (InPvPFight() and 8 or 0)
 	if platesDirty or key ~= filteredKey or placeSuffix ~= filteredPlace then
 		platesDirty, filteredKey, filteredPlace = false, key, placeSuffix
-		filteredRefreshAt = now + FILTERED_REFRESH
+		filteredRefreshAt = now + ns.plates.FilteredWait()
 		return true
 	end
 	-- (Just the timer: spread over frames, ns.plates.StartRoll.)
 	if now >= filteredRefreshAt then
-		filteredRefreshAt = now + FILTERED_REFRESH
+		filteredRefreshAt = now + ns.plates.FilteredWait()
 		return "timer"
 	end
 	return false
+end
+-- Something with no event of the plates' own changed (your quest log: Quest
+-- Vision's mob names): the timed refresh within FILTERED_REFRESH, as before
+-- the slower wait, never sooner.
+function ns.plates.RefreshSoon()
+	filteredRefreshAt = math.min(filteredRefreshAt, GetTime() + FILTERED_REFRESH)
 end
 
 -- The Nameplates page's master switch off (handlePlates): every plate back to
@@ -5152,6 +5180,34 @@ function ns.plates.WakeFor(event, unit)
 		or plate == hover.plate or hover.leaving[plate] ~= nil or duels.shown[plate] ~= nil
 end
 
+-- The plates a target or mouseover fade is on: your target's, the ones it
+-- left, the one held down for Your Target, the one under the mouse and the
+-- ones it left. Marked before the fades move and after (a plate whose fade
+-- just ended is in the first only), so a step where only these moved
+-- refreshes them alone: every plate again on each frame of a 1.5 s fade was
+-- 40 plates' work 30-50 times per target or mouseover change in a city
+-- (/perf 2026-12-03). (A kept set, wiped after each pass: nothing made.)
+ns.plates.fading = {}
+function ns.plates.MarkFading()
+	local set, hover = ns.plates.fading, ns.plates.hover
+	if targetFade.plate then set[targetFade.plate] = true end
+	if targetHidden.plate then set[targetHidden.plate] = true end
+	for plate in pairs(leavingTargets) do set[plate] = true end
+	if hover.plate then set[hover.plate] = true end
+	for plate in pairs(hover.leaving) do set[plate] = true end
+end
+-- Those plates' alphas again (a plate given back to the game since: skipped,
+-- its next unit's add sets it).
+function ns.plates.RefreshFading()
+	for plate in pairs(ns.plates.fading) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		if unit and ns.Reachable(plate) then
+			SetPlateAlphas(plate, PlateAlphas(unit, plate))
+		end
+	end
+end
+ns.plates.RefreshFading = ns.Profiled("Plates fading refresh", ns.plates.RefreshFading)
+
 function ns.UpdatePlates(cinematic, elapsed)
 	if not ns.db.handlePlates then
 		if not platesReleased then
@@ -5272,7 +5328,12 @@ function ns.UpdatePlates(cinematic, elapsed)
 	end
 
 	local target = hide and 0 or 1
-	local changed = UpdateTargetFade(elapsed)
+	-- (fadeMoved: only the target and mouseover fades, their own plates
+	-- refreshed below; changed: what every plate follows.
+	-- ns.perfOld.plateFadeAll: every plate on any fade, as before.)
+	ns.plates.MarkFading()
+	local fadeMoved = UpdateTargetFade(elapsed)
+	local changed = fadeMoved and ns.perfOld ~= nil and ns.perfOld.plateFadeAll == true
 	local immersiveTarget = ns.ChatCamImmersive and ns.ChatCamImmersive() and 1 or 0
 	if immersiveLevel ~= immersiveTarget then
 		immersiveLevel = ns.Approach(immersiveLevel, immersiveTarget, elapsed,
@@ -5384,9 +5445,16 @@ function ns.UpdatePlates(cinematic, elapsed)
 	if changed or filtered ~= platesWereFiltered or inputs == true then
 		ns.plates.roll = nil
 		RefreshAllPlates()
-	elseif inputs == "timer" and not ns.plates.roll then
-		ns.plates.StartRoll()
+	else
+		if fadeMoved then
+			ns.plates.MarkFading()
+			ns.plates.RefreshFading()
+		end
+		if inputs == "timer" and not ns.plates.roll then
+			ns.plates.StartRoll()
+		end
 	end
+	wipe(ns.plates.fading)
 	local rolling = ns.plates.RollStep()
 	platesWereFiltered = filtered
 	if ns.UpdatePlateParts(platesActive, elapsed, cinematic) then changed = true end
@@ -5399,7 +5467,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 	-- (Nothing moving: the next passes outside CineMode may be skipped.)
 	local caps = 0
 	for _ in pairs(combatCap) do caps = caps + 1 end
-	local still = not changed and caps == capsHeld and next(leavingTargets) == nil
+	local still = not changed and not fadeMoved and caps == capsHeld and next(leavingTargets) == nil
 		and next(pendingPlateRows) == nil
 	ns.plates.quiet = still and not rolling
 	ns.plates.rollOnly = still and rolling and cinematic

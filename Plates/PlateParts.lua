@@ -3905,26 +3905,62 @@ function ns.plateMarkCheck.WhenTick()
 	-- check with 40 plates in Stormwind, run q2b27 2026-12-02.)
 	-- (ns.perfOld.markCheck: as before f772b3c, every plate each check:
 	-- Dev/PerfTest.lua's turn step weighs it against today's.)
+	local markCheck = ns.plateMarkCheck
 	if UpdateWhen() or (ns.perfOld and ns.perfOld.markCheck and (AggroRowsOn() or DistanceRowsOn())) then
+		markCheck.walk = nil -- (every plate now: a walk under way has nothing left to do)
 		RefreshMarks()
 	elseif AggroRowsOn() or DistanceRowsOn() then
 		ns.shownMarkRows.at = nil -- (as RefreshMarks: rows looked at again)
-		local markCheck = ns.plateMarkCheck
 		-- (With no Distance row, only the aggro and tapped rows can change here,
 		-- and neither fits a unit that can't attack you: those plates are left,
 		-- unless their last rows had one (it stopped being an enemy). Every
 		-- plate's rows worked out was most of the check in a city, ~40 friendly
 		-- plates, /perf 2026-12-03. ns.perfOld.markAggro: every plate, as before.)
-		local skipFriends = not DistanceRowsOn() and not (ns.perfOld and ns.perfOld.markAggro)
-		for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
-			if ns.Reachable(plate) and not (skipFriends and markCheck.PlainlyFriend(plate))
-				and markCheck.Changed(plate) then
-				RefreshTargetArrow(plate)
-				markCheck.sig[plate].stamp = markCheck.stamp[plate]
-			end
-		end
+		markCheck.skipFriends = not DistanceRowsOn() and not (ns.perfOld and ns.perfOld.markAggro)
+		-- (The plates walked WALK_STEP a frame, not all in one: 0.9-2.7 ms in
+		-- one frame twice a second with 40 plates, /perf 2026-12-03. A row
+		-- changing shows a few frames later, well inside the half second.
+		-- ns.perfOld.markWalk: all in one frame, as before.)
+		markCheck.walk, markCheck.walkAt = C_NamePlate.GetNamePlates(), 0
+		if markCheck.WalkStep() then markCheck.walker:Show() end
 	end
 end
+-- One frame's share of the walk: whether any plates are left.
+ns.plateMarkCheck.WALK_STEP = 8
+function ns.plateMarkCheck.WalkStep()
+	local markCheck = ns.plateMarkCheck
+	local list = markCheck.walk
+	if not list then return false end
+	local from = markCheck.walkAt
+	local to = (ns.perfOld and ns.perfOld.markWalk) and #list or math.min(#list, from + markCheck.WALK_STEP)
+	for i = from + 1, to do
+		local plate = list[i]
+		-- (A plate let go since the walk began: no unit, nothing to mark. One
+		-- given another unit: worked out for the one it has now.)
+		if ns.Reachable(plate) and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
+			and not (markCheck.skipFriends and markCheck.PlainlyFriend(plate)) and markCheck.Changed(plate) then
+			RefreshTargetArrow(plate)
+			markCheck.sig[plate].stamp = markCheck.stamp[plate]
+		end
+	end
+	if to >= #list then
+		markCheck.walk = nil
+		return false
+	end
+	markCheck.walkAt = to
+	return true
+end
+-- (Tests and benches: one check and every step of its walk at once, the
+-- whole check's work as before the walk was spread.)
+function ns.plateMarkCheck.WhenTickAll()
+	ns.plateMarkCheck.WhenTick()
+	while ns.plateMarkCheck.WalkStep() do end
+end
+ns.plateMarkCheck.walker = CreateFrame("Frame")
+ns.plateMarkCheck.walker:Hide()
+ns.SetOnUpdate(ns.plateMarkCheck.walker, ns.Profiled("Plate marks When check step", function(self)
+	if not ns.plateMarkCheck.WalkStep() then self:Hide() end
+end))
 ns.FeatureLoop(CreateFrame("Frame"), ns.Profiled("Plate marks When check", function()
 	ns.plateMarkCheck.WhenTick()
 end), function()
