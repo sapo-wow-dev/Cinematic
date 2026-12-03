@@ -291,6 +291,12 @@ function env.Regions()
 	local function Add(name, region, look)
 		list[#list + 1] = { name = name, region = region, look = look }
 		env.names[region] = name
+		-- (A two-layer piece: its gold rim too, over it, ns.RangeArtPair.)
+		local rim = rawget(region, "rim")
+		if rim then
+			list[#list + 1] = { name = name .. "Rim", region = rim, look = look }
+			env.names[rim] = name .. "Rim"
+		end
 	end
 	Add("you", F.you, "frame")
 	Add("plateHolder", F.plate, "frame")

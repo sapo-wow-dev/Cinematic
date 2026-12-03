@@ -6379,6 +6379,29 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeClickRingV1 = true
 end
 
+-- Range Vision's mark is 150% by default since 2026-12-03 (its two-layer art
+-- was lost at 24 px, run q57bb). A saved 100%, the old default, goes to 150%
+-- (the user: "Yes, add it"); any other size saved stays. In the settings and
+-- the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangehintstyle.lua hands in pretend ones.)
+function ns.RangeMarkScaleUp(db)
+	local function Up(store)
+		if type(store) == "table" and tonumber(store.rangeHintScale) == 1 then store.rangeHintScale = 1.5 end
+	end
+	Up(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Up(saved)
+			if type(saved) == "table" then Up(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeMarkScaleV1 then return end
+	if not ns.newInstall then ns.RangeMarkScaleUp(ns.db) end
+	ns.db.rangeMarkScaleV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

@@ -261,9 +261,37 @@ ns.TestKit.Define({
 			r:Verdict(ok and #ns.ShowInTabs("range") == 3, "the Range Hint icon has its Style tab")
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 		end },
-		{ key = "looks", title = "every look on the real mark (Test demo)",
-			proven = "qe5d8 2026-11-25 13/13 (ten looks checked by eye)", run = function(r)
+		-- (Proven qe5d8 2026-11-25 with the old flat art; the two-layer art,
+		-- 2026-12-03, Media/make_range_art.py, needs it again: each shape's gold
+		-- rim over its tinted core, and every new file loading on this client.)
+		{ key = "looks", title = "every look on the real mark (Test demo)", run = function(r)
 			local RH = ns.RangeHint
+			-- Every RangeArt file loads here. A/B: a file that isn't there, read
+			-- the same way, so the log says what a missing file looks like.
+			local probe = UIParent:CreateTexture(nil, "BACKGROUND")
+			probe:Hide()
+			local base = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\"
+			local function Load(path)
+				probe:SetTexture(nil)
+				local ok, set = pcall(probe.SetTexture, probe, path)
+				return ok, set, probe:GetTexture()
+			end
+			local okM, setM, gotM = Load(base .. "RangeArt_nothing_here")
+			r:Log(("a missing file: SetTexture ok %s, gives %s, GetTexture %s"):format(tostring(okM), tostring(setM), tostring(gotM)))
+			local pieces = { "pill", "bead", "corner_thin", "corner_normal", "corner_bold" }
+			for _, shape in ipairs({ "chevron", "double", "dot", "ring", "bracket", "arrow" }) do
+				for _, weight in ipairs({ "thin", "normal", "bold" }) do pieces[#pieces + 1] = shape .. "_" .. weight end
+			end
+			local bad, count = {}, 0
+			for _, piece in ipairs(pieces) do
+				for _, layer in ipairs({ "_core", "_rim" }) do
+					local ok, set, got = Load(base .. "RangeArt_" .. piece .. layer)
+					count = count + 1
+					if not ok or set == false or got == nil then bad[#bad + 1] = piece .. layer end
+				end
+			end
+			r:Verdict(#bad == 0, ("every RangeArt file loads (%d, %d not: %s)"):format(count, #bad, table.concat(bad, ", ")))
+			probe:SetTexture(nil)
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
 			r:Set("handleRangeHint", true)
@@ -286,8 +314,30 @@ ns.TestKit.Define({
 					tostring(p.text:GetText()), w or 0, h or 0, RH.mark and RH.mark:GetAlpha() or -1))
 				r:Verdict(RH.State().why == "test" and (not p.shape:IsShown() or tex ~= nil),
 					label .. ": up, its art loaded")
-				r:Shot("Range Hint: " .. label)
+				-- (Its gold rim: over a drawn shape, shown with it, never tinted;
+				-- none over the spell's icon.)
+				local rim = p.shape.rim
+				local rimTex = rim and rim:IsShown() and rim:GetTexture()
+				local rr, rg, rb
+				if rim then rr, rg, rb = rim:GetVertexColor() end
+				local icon = (changes.rangeHintShape or ns.RangeHintLook.rangeHintShape) == "icon"
+				r:Log(("  rim %s, alpha %.2f (shape %.2f), color %.2f %.2f %.2f"):format(tostring(rimTex),
+					rim and rim:GetAlpha() or -1, p.shape:GetAlpha(), rr or -1, rg or -1, rb or -1))
+				if p.shape:IsShown() then
+					if icon then
+						r:Verdict(not rimTex, label .. ": no rim over the spell's icon")
+					else
+						r:Verdict(rimTex ~= nil and math.abs(rim:GetAlpha() - p.shape:GetAlpha()) < 0.01
+							and rr and rr > 0.99 and rg > 0.99 and rb > 0.99, label .. ": its gold rim on, untinted")
+					end
+				end
+				r:Shot("Range Hint: " .. label, { behind = { RH.frame }, pad = 30, color = { 0.30, 0.36, 0.26, 1 } })
 			end
+			-- (The one-time update, 2026-12-03: a saved 100% now 150%, the mark 36 px.)
+			r:Log(("mark size saved: %s, update done: %s"):format(tostring(ns.db.rangeHintScale),
+				tostring(ns.db.rangeMarkScaleV1)))
+			r:Verdict(ns.db.rangeMarkScaleV1 == true and tonumber(ns.RangeHintLook.rangeHintScale) ~= 1,
+				"the mark size update ran: no saved 100% left (" .. tostring(ns.RangeHintLook.rangeHintScale) .. ")")
 			Show("chevron (first look)", {})
 			Show("double, bold, glow", { rangeHintShape = "double", rangeHintWeight = "bold", rangeHintGlow = 0.7 })
 			Show("dot, thin", { rangeHintShape = "dot", rangeHintWeight = "thin", rangeHintGlow = 0 })
@@ -1100,9 +1150,9 @@ ns.TestKit.Define({
 				Use("rangeLookRippleYou", false)
 			end
 
-			-- (Every look on a mob and the camera: seen right by run qdac2. A full
-			-- run checks them again.)
-			if r:Proven("qdac2 2026-12-02: every look group on a mob, the camera breathes and leans") then return end
+			-- (Every look on a mob and the camera: seen right by run qdac2. The
+			-- two-layer art, 2026-12-03, put the groups with art back: trail,
+			-- ripples, brackets, hanging dots, underline, and the click ring.)
 			r:WaitFor("Target a mob in front of you (don't attack). Enemy nameplates on.", {
 				check = function()
 					return UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target") ~= nil and "ok"
@@ -1111,16 +1161,12 @@ ns.TestKit.Define({
 			local groups = {
 				-- (proven: seen right in that run's shots; a plain run leaves it out, full runs it.)
 				-- (One look per tab since 2026-12-02: each group one per tab, plus its in-range tick.)
-				{ "under you", { "rangeLookTrail", "rangeLookRippleYou" },
-					proven = "q8eba 2026-12-02: dot trail and ripple under you" },
-				{ "trail as chevrons", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:chevrons") end,
-					proven = "qdac2 2026-12-02: three chevrons pointing up, one at 1 step" },
-				{ "trail as an arc", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:arc") end,
-					proven = "qdac2 2026-12-02: three dots in an arc, one at 1 step" },
-				{ "nameplate: brackets, ripple", { "rangeLookBrackets", "rangeLookRippleMob" },
-					proven = "qad1f 2026-12-02: all four on the plate" },
-				{ "nameplate: hanging dots", { "rangeLookHang" }, proven = "qad1f 2026-12-02: all four on the plate" },
-				{ "nameplate: dotted underline", { "rangeLookUnderline" }, proven = "qad1f 2026-12-02: all four on the plate" },
+				{ "under you", { "rangeLookTrail", "rangeLookRippleYou" } },
+				{ "trail as chevrons", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:chevrons") end },
+				{ "trail as an arc", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:arc") end },
+				{ "nameplate: brackets, ripple", { "rangeLookBrackets", "rangeLookRippleMob" } },
+				{ "nameplate: hanging dots", { "rangeLookHang" } },
+				{ "nameplate: dotted underline", { "rangeLookUnderline" } },
 				{ "nameplate: name warms", { "rangeLookNameWarm" }, proven = "qad1f 2026-12-02: veil and the name's copy" },
 				{ "nameplate: dim", { "rangeLookDim" }, proven = "qad1f 2026-12-02: veil and the name's copy" },
 				{ "edge: warm, flash", { "rangeLookEdgeWarm", "rangeLookEdgeFlash" },
@@ -1145,6 +1191,30 @@ ns.TestKit.Define({
 					hintAlpha = function() return _G.CinematicRangeHint:GetEffectiveAlpha() end,
 					cineMode = function() return ns.IsCineModeOn() end,
 				})
+			end
+			-- (The two-layer pieces on screen: each gold rim shown with its core,
+			-- the same alpha, never tinted. Logs how many were lit.)
+			local function Rims(label)
+				local lit, wrong = 0, {}
+				local function Check(name, t)
+					if not (t and t.rim and t:IsVisible() and t:GetAlpha() > 0.02) then return end
+					lit = lit + 1
+					local rim = t.rim
+					local cr, cg, cb = rim:GetVertexColor()
+					if not rim:IsVisible() or not rim:GetTexture() or math.abs(rim:GetAlpha() - t:GetAlpha()) > 0.01
+						or cr < 0.99 or cg < 0.99 or cb < 0.99 then
+						wrong[#wrong + 1] = ("%s (rim %s a=%.2f core a=%.2f)"):format(name, tostring(rim:GetTexture()),
+							rim:GetAlpha(), t:GetAlpha())
+					end
+				end
+				for _, list in ipairs({ { "pip", F.pips }, { "ringYou", F.ringsYou }, { "corner", F.corners },
+					{ "hang", F.hang }, { "ringMob", F.ringsMob } }) do
+					for i, t in ipairs(list[2]) do Check(list[1] .. i, t) end
+				end
+				Check("underline", F.underline)
+				Check("clickRing", F.clickRing)
+				r:Verdict(#wrong == 0, ("%s: %d piece(s) lit, each with its gold rim%s"):format(label, lit,
+					#wrong > 0 and (": wrong " .. table.concat(wrong, "; ")) or ""))
 			end
 			RL.SlowOneShots(5) -- (a paced shot waits 1.5 s: the ripples and flash last 4-4.5 s here)
 			for _, group in ipairs(groups) do
@@ -1175,6 +1245,7 @@ ns.TestKit.Define({
 						okP and tostring(y and math.floor(y)) or "?")
 				end
 				r:Log("  pips: " .. table.concat(pipLine, "; "))
+				Rims(group[1] .. ", 3 of 3")
 				r:Shot(group[1] .. ": 3 steps out")
 				RH.FakeSteps(1, 3)
 				r:Sleep(0.8)
@@ -1183,6 +1254,7 @@ ns.TestKit.Define({
 				RH.Fake(true)
 				r:Sleep(0.25)
 				Layers(group[1] .. ", coming into range")
+				Rims(group[1] .. ", coming into range")
 				r:Shot(group[1] .. ": coming into range")
 				r:Sleep(3)
 				RH.Fake(nil)
@@ -1190,6 +1262,24 @@ ns.TestKit.Define({
 				end
 			end
 			RL.SlowOneShots(1)
+			-- The click ring's new art: the Click tab's own Test (a pretend click
+			-- up and right of you, never at the plate), slowed so a shot catches it.
+			AllOff()
+			r:Set("rangeLookClickRing", true)
+			r:Set("rangeLookClickSpeed", 2)
+			ns.RangeLooksRefresh()
+			r:Sleep(1.6) -- (past the last shot's pacing, so the next one is taken at once)
+			r:Verdict(RL.ClickTest() == true, "click ring: the Click tab's Test drew")
+			r:Sleep(0.2)
+			Rims("click ring")
+			r:Shot("click ring: just after the click")
+			-- (The camera: proven by run qdac2; a full run checks it again.)
+			if r:Proven("qdac2 2026-12-02: the camera breathes and leans") then
+				AllOff()
+				Use("rangeLookMark")
+				ns.RangeLooksRefresh()
+				return
+			end
 			-- The camera: breathes and leans, logged and put back.
 			AllOff()
 			Use("rangeLookBreathe")
@@ -1606,7 +1696,7 @@ ns.TestKit.Define({
 			-- own frame errors "Not allowed to depend on" (rule
 			-- forever.plate.line-end-not-ours). Run 2: every other end we could
 			-- use, each its own line and color, A/B in one go.
-			local DOT = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\RangeMark_dot_normal"
+			local DOT = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\RangeArt_dot_normal_core"
 			local low = -UIParent:GetHeight() * 0.12
 			local me = C_NamePlate.GetNamePlateForUnit("player")
 			r:Fields("your own plate (personal bars)", {

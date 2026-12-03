@@ -65,15 +65,18 @@ local pkg = {}
 for line in io.lines(".pkgmeta") do pkg[#pkg + 1] = line:gsub("\r", "") end
 pkg = table.concat(pkg, "\n")
 local missing = {}
-for _, path in ipairs({ "Visions/RangeHint.lua", "Visions/RangeLooks.lua", "Style/RangeHintStyle.lua",
-	"Textures/RangeMark_pill.tga" }) do
-	if not pkg:find("- " .. path, 1, true) then missing[#missing + 1] = path end
-end
+local function Need(path) if not pkg:find("- " .. path, 1, true) then missing[#missing + 1] = path end end
+for _, path in ipairs({ "Visions/RangeHint.lua", "Visions/RangeLooks.lua", "Style/RangeHintStyle.lua" }) do Need(path) end
+-- (The two-layer art, Media/make_range_art.py: each piece's core and rim.)
+local pieces = { "pill", "bead" }
 for _, shape in ipairs({ "chevron", "double", "dot", "ring", "bracket", "arrow" }) do
-	for _, kind in ipairs({ "thin", "normal", "bold", "glow" }) do
-		local path = ("Textures/RangeMark_%s_%s.tga"):format(shape, kind)
-		if not pkg:find("- " .. path, 1, true) then missing[#missing + 1] = path end
-	end
+	for _, weight in ipairs({ "thin", "normal", "bold" }) do pieces[#pieces + 1] = shape .. "_" .. weight end
+	Need(("Textures/RangeArt_%s_glow.tga"):format(shape))
+end
+for _, weight in ipairs({ "thin", "normal", "bold" }) do pieces[#pieces + 1] = "corner_" .. weight end
+for _, piece in ipairs(pieces) do
+	Need(("Textures/RangeArt_%s_core.tga"):format(piece))
+	Need(("Textures/RangeArt_%s_rim.tga"):format(piece))
 end
 Check(#missing == 0, ".pkgmeta leaves every Range Hint file out of the package" ..
 	(#missing > 0 and (": missing " .. table.concat(missing, ", ")) or ""))

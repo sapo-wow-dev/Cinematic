@@ -101,7 +101,7 @@ local LOOKS = {
 	{ "Brackets", L["Lock-on brackets"], "rangeLookBrackets", {
 		Group("Look", Common("Brackets"),
 			R.Slider("rangeLookBracketsCorner", L["Corner"], 4, 30, 1, "px", { tip = L["How long each corner's arms are."] }),
-			R.Slider("rangeLookBracketsThick", L["Thickness"], 1, 6, 1, "px", { tip = L["How thick the corners are."] }),
+			R.Slider("rangeLookBracketsThick", L["Thickness"], 1, 6, 1, nil, { tip = L["How thick the corners are."] }),
 			R.Switch("rangeLookBracketsShut", L["Flash as they shut"], { tip = L["They flash once as you come into range."] })),
 		R.Group("Place",
 			R.Slider("rangeLookBracketsGap", L["Gap per step"], 0, 20, 1, "px", { tip = L["How much further apart each step out puts them."] })),

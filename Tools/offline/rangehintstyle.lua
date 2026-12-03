@@ -72,9 +72,15 @@ Check(ns.CreateRangeHintStylePanel ~= nil, "the Style page's builder loaded (Sty
 if not (RH and ns.RangeHintDraw) then print("FAIL stopping"); os.exit(1) end
 
 -- Records what the drawing sets on each part (the stand-in's setters keep nothing).
+-- A part with a gold rim (ns.RangeArtPair) keeps its pair's methods: the
+-- recorders go under them (core<Method>), and the rim is recorded too (rec.rim).
+local PAIRED = { "SetAlpha", "SetTexture", "SetTexCoord", "Show", "Hide", "SetShown" }
 local function Record(object)
 	local rec = { shown = true }
+	local pair = object.rim and {}
+	if pair then for _, m in ipairs(PAIRED) do pair[m] = object[m] end end
 	object._rec = rec
+	object.SetAlpha = function(_, a) rec.alpha = a end
 	object.SetTexture = function(_, v) rec.texture = v end
 	object.SetVertexColor = function(_, r, g, b, a) rec.color = { r, g, b, a } end
 	object.SetDesaturated = function(_, v) rec.desat = v end
@@ -95,6 +101,15 @@ local function Record(object)
 	object.GetText = function() return rec.text end
 	object.AddMaskTexture = function() rec.masked = true end
 	object.RemoveMaskTexture = function() rec.masked = false end
+	if pair then
+		for _, m in ipairs(PAIRED) do
+			if object[m] ~= pair[m] then -- (only the ones recorded: the rest keep their core methods)
+				object["core" .. m] = object[m]
+				object[m] = pair[m]
+			end
+		end
+		rec.rim = Record(object.rim)
+	end
 	return rec
 end
 local p = RH.parts
@@ -124,14 +139,19 @@ end
 -- The defaults: the first look, the chevron alone.
 Reset(true)
 local w, h = Draw()
-Check(shape.texture and shape.texture:find("RangeMark_chevron_normal$"), "default: the chevron, normal line (" .. tostring(shape.texture) .. ")")
-Check(shape.size and shape.size[1] == 24, "default: 24 px")
+Check(shape.texture and shape.texture:find("RangeArt_chevron_normal_core$"), "default: the chevron, normal line (" .. tostring(shape.texture) .. ")")
+-- (Two layers, the user 2026-12-03: the core tinted, the gold rim over it in its own colors.)
+Check(shape.rim and shape.rim.texture and shape.rim.texture:find("RangeArt_chevron_normal_rim$") and shape.rim.shown
+	and shape.rim.color == nil, "default: the chevron's gold rim over it, shown, never tinted ("
+	.. tostring(shape.rim and shape.rim.texture) .. ")")
+-- (36 px, 150%, since 2026-12-03: at 24 the two-layer art was lost, run q57bb.)
+Check(shape.size and shape.size[1] == 36, "default: 36 px (150%)")
 Check(Near(shape.color[1], 0.94) and Near(shape.color[2], 0.54) and Near(shape.color[3], 0.31), "default: the soft orange")
 Check(not glow.shown, "default: no glow")
 Check(not text.shown, "default: no words, the chevron alone (" .. tostring(text.text) .. ")")
 Check(ns.RangeHintLook.rangeHintText == "none", "default: Shows reads None")
 Check(not backs[1].shown and not edges[1].shown, "default: nothing behind it, no border")
-Check(w == 24 and h == 24, ("default: the frame fits the chevron alone (%s x %s)"):format(tostring(w), tostring(h)))
+Check(w == 36 and h == 36, ("default: the frame fits the chevron alone (%s x %s)"):format(tostring(w), tostring(h)))
 -- Spell name picked: the words' own defaults.
 Reset()
 w, h = Draw()
@@ -140,24 +160,27 @@ Check(Near(text.textColor[1], 0.95) and Near(text.textColor[2], 0.72), "default:
 Check(text.shadow and text.shadow[1] == 1 and text.shadow[2] == -1, "default: a shadow under the words")
 Check(text.font and text.font[3] == "", "default: no outline")
 local TH = math.ceil(p.text:GetStringHeight() or 0) -- (the stand-in's text height)
-Check(w == 50 and h == 24 + TH, ("Spell name: the frame fits the mark over the words (%s x %s)"):format(tostring(w), tostring(h)))
+Check(w == 50 and h == 36 + TH,("Spell name: the frame fits the mark over the words (%s x %s)"):format(tostring(w), tostring(h)))
 
 -- Shapes and weights.
 for _, s in ipairs({ "double", "dot", "ring", "bracket", "arrow" }) do
 	Set("rangeHintShape", s)
-	Check(shape.texture and shape.texture:find("RangeMark_" .. s .. "_normal$") and shape.shown, "shape " .. s)
+	Check(shape.texture and shape.texture:find("RangeArt_" .. s .. "_normal_core$") and shape.shown
+		and shape.rim.texture and shape.rim.texture:find("RangeArt_" .. s .. "_normal_rim$") and shape.rim.shown,
+		"shape " .. s .. ", its core and rim")
 end
 Set("rangeHintShape", "chevron")
 Set("rangeHintWeight", "bold")
-Check(shape.texture:find("_bold$"), "Line: bold")
+Check(shape.texture:find("_bold_core$") and shape.rim.texture:find("_bold_rim$"), "Line: bold")
 Set("rangeHintWeight", "thin")
-Check(shape.texture:find("_thin$"), "Line: thin")
+Check(shape.texture:find("_thin_core$") and shape.rim.texture:find("_thin_rim$"), "Line: thin")
 Reset()
 Set("rangeHintShape", "none")
-Check(not shape.shown and text.shown, "None: just the words")
+Check(not shape.shown and not shape.rim.shown and text.shown, "None: just the words (no rim left behind)")
 Reset()
 Set("rangeHintShape", "icon")
 Check(shape.texture == "frostbolt-icon" and shape.desat == true, "Spell icon: the spell's own icon, greyed to take the color")
+Check(shape.rim.texture == nil, "Spell icon: no gold rim over it (" .. tostring(shape.rim.texture) .. ")")
 Set("rangeHintIconTint", false)
 Check(shape.desat == false and shape.color[1] == 1, "Spell icon untinted: its own colors")
 Set("rangeHintIconRound", true)
@@ -186,8 +209,8 @@ else
 end
 Reset()
 Set("rangeHintGlow", 0.6)
-Check(glow.shown and glow.texture:find("RangeMark_chevron_glow$") and Near(glow.color[4], 0.6)
-	and Near(glow.size[1], 40), "Glow: the chevron's glow, 60%, drawn 1/0.6 as big")
+Check(glow.shown and glow.texture:find("RangeArt_chevron_glow$") and Near(glow.color[4], 0.6)
+	and Near(glow.size[1], 60), "Glow: the chevron's glow, 60%, drawn 1/0.6 as big")
 Reset()
 
 -- The words.
@@ -220,7 +243,7 @@ Set("rangeHintSide", "left")
 local tp = text.points and text.points[1]
 Check(tp and tp[1] == "LEFT", "Side left: the words on the left")
 w, h = Draw()
-Check(w == 24 + 50 and h == 24, ("side by side: the frame as wide as both (%s x %s)"):format(w, h))
+Check(w == 36 + 50 and h == 36,("side by side: the frame as wide as both (%s x %s)"):format(w, h))
 Set("rangeHintSide", "above")
 tp = text.points and text.points[1]
 Check(tp and tp[1] == "TOP", "Side over: the words on top")
@@ -228,15 +251,18 @@ Reset()
 
 -- The background.
 Set("rangeHintBack", "pill")
-Check(backs[1].shown and backs[2].shown and backs[3].shown and backs[1].texture:find("RangeMark_pill$"),
+Check(backs[1].shown and backs[2].shown and backs[3].shown and backs[1].texture:find("RangeArt_pill_core$"),
 	"Soft pill: its two round ends and middle")
 Check(Near(backs[2].color[4], 0.5), "at 50%")
+Check(backs[2].rim.texture and backs[2].rim.texture:find("RangeArt_pill_rim$") and backs[2].rim.shown
+	and Near(backs[2].rim.color[4], 0.8), "Soft pill: its gold edge, a little stronger than the glass (80%)")
 w, h = Draw()
-Check(w == 50 + 12 and h == 24 + TH + 12, "padding 6 round it")
+Check(w == 50 + 12 and h == 36 + TH + 12,"padding 6 round it")
 Set("rangeHintBorder", "thin")
 Check(not edges[1].shown, "a pill keeps its round edge: no line")
 Set("rangeHintBack", "panel")
 Check(backs[1].shown and not backs[2].shown and edges[1].shown and edges[1].color[1] == 0, "Panel with a thin dark line")
+Check(backs[1].rim.texture == nil and not backs[2].rim.shown, "Panel: no pill edge left behind")
 Set("rangeHintBorder", "mark")
 Check(Near(edges[1].color[1], 0.94), "a line in the mark's color")
 Reset()
@@ -442,6 +468,19 @@ Check(game and game.settings.rangeHintR == nil, "The game's theme leaves the mar
 -- Wiring.
 Check(ns.RangeVisionTabs and #ns.RangeVisionTabs() == 2, "Range Vision's tabs: Vision, Look (this page)")
 Check(ns.SHARED_STYLE.rangeHintFont ~= nil, "its font can follow General's")
+
+-- The one-time update (2026-12-03): a saved 100%, the old default, to the new
+-- 150%, in the settings and every saved profile copy; any other size stays.
+Check(ns.RangeMarkScaleUp ~= nil, "the mark size update is there (Migrations.lua)")
+if ns.RangeMarkScaleUp then
+	local old = { rangeHintScale = 1, profiles = { A = { rangeHintScale = 1 }, B = { rangeHintScale = 2 }, C = {} },
+		profileResetPoints = { A = { settings = { rangeHintScale = 1 } } } }
+	ns.RangeMarkScaleUp(old)
+	Check(old.rangeHintScale == 1.5 and old.profiles.A.rangeHintScale == 1.5
+		and old.profileResetPoints.A.settings.rangeHintScale == 1.5, "a saved 100%: 150% now, profiles too")
+	Check(old.profiles.B.rangeHintScale == 2 and old.profiles.C.rangeHintScale == nil,
+		"a size picked stays; none saved, left alone (the new default)")
+end
 
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))
 if failed > 0 then os.exit(1) end

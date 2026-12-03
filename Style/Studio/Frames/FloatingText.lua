@@ -55,7 +55,7 @@ end
 -- =====================================================================================
 -- Range Hint
 -- =====================================================================================
-local RANGE_ART = "Interface\\AddOns\\" .. (ADDON_NAME or "Cinematic") .. "\\Textures\\RangeMark_"
+local RANGE_ART = "Interface\\AddOns\\" .. (ADDON_NAME or "Cinematic") .. "\\Textures\\RangeArt_"
 local function Shape(test) return function(db) return test(db.rangeHintShape or "chevron") end end
 local Marked = Shape(function(s) return s ~= "none" end)
 local Lined = Shape(function(s) return s ~= "none" and s ~= "icon" end)
@@ -129,7 +129,7 @@ if not ns.isRetail then
 end
 local function ShapeTile(value, text, tip)
 	local entry = { value = value, text = text, tip = tip }
-	if value ~= "icon" and value ~= "none" then entry.texture = RANGE_ART .. value .. "_normal" end
+	if value ~= "icon" and value ~= "none" then entry.texture = RANGE_ART .. value .. "_normal_core" end
 	return entry
 end
 

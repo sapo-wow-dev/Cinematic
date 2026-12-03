@@ -1,0 +1,324 @@
+"""Range Vision's two-layer art (Visions/RangeHint.lua, Visions/RangeLooks.lua),
+made to sit beside the game's own: each piece is a gold metal rim, kept in its
+own colors, over a core drawn in white and tinted in game (the look's color).
+Our own, made from scratch here; only the gold's colors were matched by eye to
+the game's (its minimap arrows and gold rings).
+
+  RangeArt_<shape>_<weight>_rim.tga   the metal: dark outline, rounded gold
+  RangeArt_<shape>_<weight>_core.tga  lit from the top left, a bright glint
+                                      in the rim layer (so it stays white)
+     shape: chevron, double, dot, ring, bracket, arrow
+     weight: thin, normal, bold
+  RangeArt_<shape>_glow.tga           a soft halo, the shape at 0.6 of it
+  RangeArt_pill_rim/core.tga          the mark's background, a dark glass pill
+  RangeArt_corner_<weight>_rim/core   a bracket's corner (top left; flipped)
+  RangeArt_bead_rim/core.tga          the underline's tile (REPEAT, 32 x 32)
+
+128 x 128, the shape where the old RangeMark art had it (same share of the
+texture: sizes in the code still hold).
+Usage: python Media/make_range_art.py Textures"""
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "."
+N = 128
+SS = 4  # supersampling
+
+# The game's gold, darkest to brightest (matched by eye, see the header).
+GOLD = np.array([
+    (0.00, (22, 11, 6)),
+    (0.18, (74, 50, 18)),
+    (0.38, (138, 100, 30)),
+    (0.58, (196, 152, 44)),
+    (0.78, (236, 198, 78)),
+    (1.00, (255, 246, 190)),
+], dtype=object)
+OUTLINE = np.array((16, 8, 4), float)
+LIGHT = np.array((-0.55, -0.65, 0.52))  # (x right, y down, z out): from the top left
+LIGHT = LIGHT / np.linalg.norm(LIGHT)
+
+# Each weight: the whole stroke's half width and its rim's share, at 128 px.
+WEIGHTS = {"thin": (6.5, 3.2), "normal": (9.5, 4.4), "bold": (12.5, 5.6)}
+
+# Shapes, on the old 64 px grid (x2 here): polylines, or ("disc", r) / ("circle", r).
+SHAPES = {
+    "chevron": [[(8, 20), (32, 44), (56, 20)]],
+    "double": [[(12, 12), (32, 30), (52, 12)], [(12, 32), (32, 50), (52, 32)]],
+    "dot": ("disc", 10.0),
+    "ring": ("circle", 18.0),
+    "bracket": [[(22, 12), (12, 12), (12, 52), (22, 52)], [(42, 12), (52, 12), (52, 52), (42, 52)]],
+    "arrow": [[(32, 54), (32, 14)], [(16, 30), (32, 14), (48, 30)]],
+}
+
+
+SHARP = True  # polylines as mitred polygons (the game's arrows are cut, not rounded)
+
+
+def grid(w, h):
+    ys, xs = np.mgrid[0:h * SS, 0:w * SS]
+    return (xs + 0.5) / SS, (ys + 0.5) / SS
+
+
+def seg_dist(px, py, a, b):
+    ax, ay = a
+    bx, by = b
+    vx, vy = bx - ax, by - ay
+    t = np.clip(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy), 0, 1)
+    return np.hypot(px - (ax + t * vx), py - (ay + t * vy))
+
+
+def offset_polygon(points, half):
+    """An open polyline as a filled polygon: sharp (mitred) corners, square ends."""
+    pts = np.array(points, float)
+    left, right = [], []
+    for i, p in enumerate(pts):
+        if i == 0:
+            d = pts[1] - p
+            n = np.array((-d[1], d[0])) / np.linalg.norm(d)
+            off = n * half
+        elif i == len(pts) - 1:
+            d = p - pts[i - 1]
+            n = np.array((-d[1], d[0])) / np.linalg.norm(d)
+            off = n * half
+        else:
+            d1 = (p - pts[i - 1]) / np.linalg.norm(p - pts[i - 1])
+            d2 = (pts[i + 1] - p) / np.linalg.norm(pts[i + 1] - p)
+            n1 = np.array((-d1[1], d1[0]))
+            n2 = np.array((-d2[1], d2[0]))
+            m = n1 + n2
+            m = m / np.linalg.norm(m)
+            off = m * half / max(0.3, float(np.dot(m, n1)))
+        left.append(p + off)
+        right.append(p - off)
+    return left + right[::-1]
+
+
+def poly_depth(polys, w, h):
+    """Inside distance (texture px, negative outside) of filled polygons."""
+    from PIL import ImageDraw
+    img = Image.new("L", (w * SS, h * SS), 0)
+    d = ImageDraw.Draw(img)
+    for poly in polys:
+        d.polygon([(x * SS, y * SS) for x, y in poly], fill=255)
+    mask = np.asarray(img) > 127
+    inside = ndimage.distance_transform_edt(mask) / SS
+    outside = ndimage.distance_transform_edt(~mask) / SS
+    return np.where(mask, inside - 0.5 / SS, -outside + 0.5 / SS)
+
+
+def depth_of(shape, half, w=N, h=N, scale=2.0):
+    """How far inside the shape's outer edge each (supersampled) point is,
+    texture pixels; negative outside."""
+    px, py = grid(w, h)
+    spec = SHAPES[shape] if isinstance(shape, str) else shape
+    if isinstance(spec, tuple):
+        kind, r = spec
+        d = np.hypot(px - w / 2, py - h / 2)
+        if kind == "disc":
+            return r * scale * half / WEIGHTS["normal"][0] - d
+        return half - np.abs(d - r * scale)
+    if spec is SHAPES["arrow"]:
+        # (The arrow: a shaft and a solid head, as the game's map arrows.)
+        polys = [offset_polygon([(32 * scale, 54 * scale), (32 * scale, 24 * scale)], half),
+                 [(32 * scale, 10 * scale - half * 0.4), (32 * scale + 15 * scale + half, 32 * scale),
+                  (32 * scale - 15 * scale - half, 32 * scale)]]
+        return poly_depth(polys, w, h)
+    if SHARP:
+        polys = [offset_polygon([(x * scale, y * scale) for x, y in line], half) for line in spec]
+        return poly_depth(polys, w, h)
+    d = np.full(px.shape, 1e9)
+    for line in spec:
+        for i in range(len(line) - 1):
+            a = (line[i][0] * scale, line[i][1] * scale)
+            b = (line[i + 1][0] * scale, line[i + 1][1] * scale)
+            d = np.minimum(d, seg_dist(px, py, a, b))
+    return half - d
+
+
+def smooth(t):
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def gold(v):
+    v = np.clip(v, 0, 1)
+    out = np.zeros(v.shape + (3,))
+    stops = [s for s, _ in GOLD]
+    cols = [np.array(c, float) for _, c in GOLD]
+    for i in range(len(stops) - 1):
+        lo, hi = stops[i], stops[i + 1]
+        m = (v >= lo) & (v <= hi)
+        t = ((v - lo) / (hi - lo))[m][:, None]
+        out[m] = cols[i] * (1 - t) + cols[i + 1] * t
+    return out
+
+
+def normals(height):
+    gy, gx = np.gradient(height)
+    n = np.dstack((-gx, -gy, np.ones_like(height)))
+    return n / np.linalg.norm(n, axis=2, keepdims=True)
+
+
+def shrink(rgba, w, h):
+    """Supersampled float RGBA (premultiplied) down to the texture, straight alpha."""
+    a = rgba[..., 3:4]
+    pre = np.concatenate((rgba[..., :3] * a, a), axis=2)
+    small = pre.reshape(h, SS, w, SS, 4).mean(axis=(1, 3))
+    alpha = small[..., 3:4]
+    rgb = np.where(alpha > 1e-4, small[..., :3] / np.maximum(alpha, 1e-4), 0)
+    out = np.concatenate((rgb, alpha * 255), axis=2)
+    return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8), "RGBA")
+
+
+def layers(depth, rim_w, px_per=1.0, glint_on=True):
+    """depth: inside distance (texture px); rim_w: the rim's width. Gives the
+    rim layer and the core layer, supersampled float RGBA."""
+    aa = 0.5 / px_per
+    inside = smooth(depth / (2 * aa) + 0.5)
+    t = np.clip(depth / rim_w, 0, 1)  # 0 at the outer edge, 1 where the core starts
+    # The rim: a rounded bead, lit from the top left.
+    height = smooth(np.minimum(t, 1 - t) * 3.2) * rim_w * 0.45 * SS
+    n = normals(height)
+    lit = np.clip((n * LIGHT).sum(axis=2), -1, 1)
+    spec = np.clip((n * np.array((-0.25, -0.35, 0.9)) / np.linalg.norm((-0.25, -0.35, 0.9))).sum(axis=2), 0, 1) ** 28
+    tone = 0.08 + 0.70 * (lit * 0.5 + 0.5) ** 1.6 + 0.10 * smooth(np.minimum(t, 1 - t) * 3)
+    rgb = gold(tone) + spec[..., None] * 90
+    # The dark outline at the outer edge and the thin dark line next to the core.
+    outline = 1 - smooth((depth - 0.6) / 1.0)
+    seam = np.exp(-((depth - rim_w) / 0.7) ** 2) * 0.75
+    rgb = rgb * (1 - outline[..., None]) + OUTLINE * outline[..., None]
+    rgb = rgb * (1 - seam[..., None]) + OUTLINE * seam[..., None]
+    core_cover = smooth((depth - rim_w) / 0.9 + 0.5)
+    rim_a = inside * (1 - core_cover)
+    # The core: a smooth dome, brighter top left; its glint goes in the rim layer.
+    cd = np.clip(depth - rim_w, 0, None)
+    reach = max(1.0, float(cd.max()))
+    dome = np.sqrt(np.clip(cd / reach, 0, 1)) * reach * 0.9 * SS
+    cn = normals(dome)
+    clit = np.clip((cn * LIGHT).sum(axis=2), -1, 1)
+    px, py = grid(depth.shape[1] // SS, depth.shape[0] // SS)
+    top = smooth(1 - py / (depth.shape[0] / SS))  # (lit from above: dark toward the bottom)
+    grey = 0.38 + 0.34 * (clit * 0.5 + 0.5) + 0.30 * top + 0.10 * np.clip(cd / reach, 0, 1)
+    grey = grey * (1 - 0.45 * np.exp(-cd / 1.3))  # (a soft shadow under the rim)
+    core = np.dstack((grey, grey, grey, smooth((depth - rim_w + 0.6) / 1.0) * inside))
+    core[..., :3] = np.clip(core[..., :3], 0, 1) * 255
+    glint = np.clip((cn * np.array((-0.35, -0.45, 0.82)) / np.linalg.norm((-0.35, -0.45, 0.82))).sum(axis=2), 0, 1) ** 40
+    glint = glint * core_cover * inside * (0.85 if glint_on else 0)
+    rim = np.dstack((rgb, rim_a))
+    # (The glint: white, over the core, in the untinted layer.)
+    total = rim_a + glint * (1 - rim_a)
+    mixed = np.where(total[..., None] > 1e-4,
+                     (rgb * rim_a[..., None] + 255 * glint[..., None] * (1 - rim_a[..., None]))
+                     / np.maximum(total[..., None], 1e-4), rgb)
+    # A soft shadow under the piece, down and right (it reads on a bright world).
+    sh = ndimage.shift(inside, (1.2 * SS, 1.2 * SS), order=1, mode="constant")
+    sh = ndimage.gaussian_filter(sh, 1.2 * SS) * 0.55 * (1 - inside)
+    all_a = total + sh * (1 - total)
+    mixed = np.where(all_a[..., None] > 1e-4, (mixed * total[..., None]) / np.maximum(all_a[..., None], 1e-4), 0)
+    rim = np.dstack((mixed, all_a))
+    return rim, core
+
+
+def save(img, name):
+    img.save(os.path.join(OUT, name + ".tga"), compression="tga_rle")
+
+
+# Each glow's halo: (how much wider than the bold line, the wide blur's strength,
+# the near blur's). The double's is narrower and fainter: at full strength it
+# filled the gap between its two chevrons and read as one blob (run q57bb).
+GLOW_SPREAD = {"double": (1.0, 1.05, 0.25)}
+
+
+def glow(shape):
+    grow, wide, near = GLOW_SPREAD.get(shape, (4.0, 1.7, 0.6))
+    half = WEIGHTS["bold"][0] + grow
+    fit = 0.6
+    big = depth_of(shape, half)
+    a = smooth(big / 1.0 + 0.5)
+    a = a.reshape(N, SS, N, SS).mean(axis=(1, 3))
+    img = Image.fromarray((a * 255).astype(np.uint8), "L")
+    inner = round(N * fit)
+    small = img.resize((inner, inner), Image.LANCZOS)
+    canvas = Image.new("L", (N, N), 0)
+    canvas.paste(small, ((N - inner) // 2, (N - inner) // 2))
+    arr = np.asarray(canvas, float) / 255
+    soft = ndimage.gaussian_filter(arr, 7) * wide + ndimage.gaussian_filter(arr, 2.5) * near
+    soft = np.clip(soft, 0, 1)
+    out = np.dstack((np.full((N, N), 255.0), np.full((N, N), 255.0), np.full((N, N), 255.0), soft * 255))
+    return Image.fromarray(out.astype(np.uint8), "RGBA")
+
+
+def rounded_rect(w, h, r, inset):
+    px, py = grid(w, h)
+    cx = np.clip(px, r + inset, w - r - inset)
+    cy = np.clip(py, r + inset, h - r - inset)
+    return r - np.hypot(px - cx, py - cy)
+
+
+def pill():
+    """The mark's background: dark glass in a thin gold edge, cut in three in
+    game (its round ends and a stretched middle). 64 x 32, as the old pill."""
+    w, h = 64, 32
+    depth = rounded_rect(w, h, 15, 1)
+    rim, core = layers(depth, 2.4, glint_on=False)
+    # (The glass: dark, lighter at its top edge; tinted black at the Opacity set.)
+    px, py = grid(w, h)
+    sheen = 0.70 + 0.30 * smooth(1 - (py - 2) / (h * 0.6))
+    core[..., 0:3] = (sheen * 255)[..., None]
+    return shrink(rim, w, h), shrink(core, w, h)
+
+
+def corner(weight):
+    """A bracket's corner, top left (flipped by texture coords for the others):
+    two arms 0..1 of the texture, the stroke in from the edges. 32 x 32."""
+    w = h = 32
+    half, rim_w = {"thin": (2.6, 1.5), "normal": (3.6, 1.9), "bold": (4.8, 2.3)}[weight]
+    m = half + 0.5
+    spec = [[(w - 3, m), (m, m), (m, h - 3)]]
+    depth = depth_of(spec, half, w, h, scale=1.0)
+    rim, core = layers(depth, rim_w)
+    return shrink(rim, w, h), shrink(core, w, h)
+
+
+def bead():
+    """The underline's tile: one gold-edged bead in a square, 32 x 32, REPEAT
+    (the Dots setting is how many fit along the bar; Thickness its height)."""
+    w, h = 32, 32
+    px, py = grid(w, h)
+    depth = 6.5 - seg_dist(px, py, (11, 16), (21, 16))
+    rim, core = layers(depth, 2.4)
+    return shrink(rim, w, h), shrink(core, w, h)
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    count = 0
+    for shape in SHAPES:
+        for weight, (half, rim_w) in WEIGHTS.items():
+            depth = depth_of(shape, half)
+            if shape == "dot":
+                rim_w = rim_w * (half / WEIGHTS["normal"][0]) * 1.1
+            rim, core = layers(depth, rim_w)
+            save(shrink(rim, N, N), f"RangeArt_{shape}_{weight}_rim")
+            save(shrink(core, N, N), f"RangeArt_{shape}_{weight}_core")
+            count += 2
+        save(glow(shape), f"RangeArt_{shape}_glow")
+        count += 1
+    for name, (r, c) in (("pill", pill()), ("bead", bead())):
+        save(r, f"RangeArt_{name}_rim")
+        save(c, f"RangeArt_{name}_core")
+        count += 2
+    for weight in WEIGHTS:
+        r, c = corner(weight)
+        save(r, f"RangeArt_corner_{weight}_rim")
+        save(c, f"RangeArt_corner_{weight}_core")
+        count += 2
+    print(f"made {count} textures in {OUT}")
+
+
+if __name__ == "__main__":
+    main()

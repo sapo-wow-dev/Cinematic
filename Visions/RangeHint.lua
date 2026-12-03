@@ -82,7 +82,9 @@ local CHECK_EVERY = 0.1 -- seconds between range checks
 DEFAULTS.rangeHintStyle = true
 -- Mark (tab 1)
 DEFAULTS.rangeHintShape = "chevron" -- chevron, double, dot, ring, bracket, arrow, icon (the spell's), none
-DEFAULTS.rangeHintScale = 1
+-- (1.5: 36 px. At 24 the two-layer art's rim and shading were lost on a big
+-- screen, run q57bb; the user 2026-12-03: "Yes, do both".)
+DEFAULTS.rangeHintScale = 1.5
 DEFAULTS.rangeHintWeight = "normal" -- thin, normal, bold (line shapes)
 DEFAULTS.rangeHintColorBy = "custom" -- custom, theme, class, school
 DEFAULTS.rangeHintR, DEFAULTS.rangeHintG, DEFAULTS.rangeHintB = 0.94, 0.54, 0.31
@@ -355,7 +357,7 @@ ns.RangeHintSpellKey = SpellKey
 -- can't drift): parts made once on a holder, then laid out from the look.
 -- ---------------------------------------------------------------------------
 local BASE = 24 -- the mark's size at 100%, pixels
-local GLOW_FIT = 0.6 -- the shape's share of its glow texture (Media/make_range_marks.py)
+local GLOW_FIT = 0.6 -- the shape's share of its glow texture (Media/make_range_art.py)
 local ROUND_MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 -- Fonts in a language with letters of its own keep the game's (ours are Latin only).
@@ -364,11 +366,11 @@ local ROMAN = not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLo
 function ns.RangeHintMakeParts(holder)
 	local p = { holder = holder }
 	p.back = {}
-	for i = 1, 3 do p.back[i] = holder:CreateTexture(nil, "BACKGROUND") end
+	for i = 1, 3 do p.back[i] = ns.RangeArtPair(holder:CreateTexture(nil, "BACKGROUND")) end
 	p.edges = {}
 	for i = 1, 4 do p.edges[i] = holder:CreateTexture(nil, "BORDER") end
 	p.glow = holder:CreateTexture(nil, "BORDER", nil, 1)
-	p.shape = holder:CreateTexture(nil, "ARTWORK")
+	p.shape = ns.RangeArtPair(holder:CreateTexture(nil, "ARTWORK"))
 	p.text = holder:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	p.baseFont = { p.text:GetFont() }
 	return p
@@ -410,7 +412,58 @@ local function Words(spell, why, name)
 	return name
 end
 
--- A mark texture's path (RangeMark_<shape>_<weight>), joined once and kept.
+-- ---------------------------------------------------------------------------
+-- Range Vision's two-layer art (Media/make_range_art.py, the user 2026-12-03:
+-- "so good that people think it's part of the base game"): a core drawn
+-- white and tinted the look's color, and over it a gold rim kept in its own
+-- colors. ns.RangeArtPath("chevron_normal") gives the core's path (joined
+-- once, kept); ns.RangeArtPair(t) gives a texture its rim, one sublevel up on
+-- its own points, that follows its texture, alpha, coords and shown (a
+-- texture with no rim, the spell's icon or WHITE, leaves the rim empty).
+-- (No closure or string per call: the methods are shared, the rim's path a
+-- lookup, RIM_OF.)
+-- ---------------------------------------------------------------------------
+local RIM_OF, artPaths = {}, {}
+local function ArtPath(name)
+	local path = artPaths[name]
+	if not path then
+		path = ART .. "RangeArt_" .. name .. "_core"
+		RIM_OF[path] = ART .. "RangeArt_" .. name .. "_rim"
+		artPaths[name] = path
+	end
+	return path
+end
+ns.RangeArtPath = ArtPath
+local function PairSetAlpha(self, a) self.coreSetAlpha(self, a); self.rim:SetAlpha(a) end
+local function PairSetTexture(self, path, ...)
+	self.coreSetTexture(self, path, ...)
+	local rim = path and RIM_OF[path]
+	if rim ~= self.rimPath then
+		self.rimPath = rim
+		self.rim:SetTexture(rim, ...)
+	end
+end
+local function PairSetTexCoord(self, ...) self.coreSetTexCoord(self, ...); self.rim:SetTexCoord(...) end
+local function PairShow(self) self.coreShow(self); self.rim:Show() end
+local function PairHide(self) self.coreHide(self); self.rim:Hide() end
+local function PairSetShown(self, shown) self.coreSetShown(self, shown); self.rim:SetShown(shown) end
+function ns.RangeArtPair(t)
+	if t.rim then return t end
+	local layer, sub = t:GetDrawLayer()
+	local rim = t:GetParent():CreateTexture(nil, layer or "ARTWORK", nil, math.min(7, (tonumber(sub) or 0) + 1))
+	rim:SetAllPoints(t)
+	t.rim = rim
+	t.coreSetAlpha, t.coreSetTexture, t.coreSetTexCoord = t.SetAlpha, t.SetTexture, t.SetTexCoord
+	t.coreShow, t.coreHide, t.coreSetShown = t.Show, t.Hide, t.SetShown
+	t.SetAlpha, t.SetTexture, t.SetTexCoord = PairSetAlpha, PairSetTexture, PairSetTexCoord
+	t.Show, t.Hide, t.SetShown = PairShow, PairHide, PairSetShown
+	rim:SetAlpha(t:GetAlpha() or 1)
+	rim:SetShown(t:IsShown())
+	return t
+end
+
+-- A mark texture's path: its core (RangeArt_<shape>_<weight>_core), or its
+-- glow (RangeArt_<shape>_glow, no rim), joined once and kept.
 local markPaths = {}
 local function MarkPath(shape, weight)
 	local byWeight = markPaths[shape]
@@ -420,7 +473,11 @@ local function MarkPath(shape, weight)
 	end
 	local path = byWeight[weight]
 	if not path then
-		path = ART .. "RangeMark_" .. tostring(shape) .. "_" .. tostring(weight)
+		if weight == "glow" then
+			path = ART .. "RangeArt_" .. tostring(shape) .. "_glow"
+		else
+			path = ArtPath(tostring(shape) .. "_" .. tostring(weight))
+		end
 		byWeight[weight] = path
 	end
 	return path
@@ -549,9 +606,12 @@ function ns.RangeHintDraw(p, info)
 	if back == "pill" then
 		local capW = math.min(H / 2, W / 2)
 		local left, mid, right = p.back[1], p.back[2], p.back[3]
+		local pill = ArtPath("pill")
 		for i, t in ipairs(p.back) do
-			t:SetTexture(ART .. "RangeMark_pill")
+			t:SetTexture(pill)
 			t:SetVertexColor(0, 0, 0, alphaBack)
+			-- (Its gold edge a little stronger than the glass, never past full.)
+			t.rim:SetVertexColor(1, 1, 1, math.min(1, alphaBack * 1.6))
 			t:SetTexCoord(i == 1 and 0 or i == 2 and 0.49 or 0.51, i == 1 and 0.5 or i == 2 and 0.51 or 1, 0, 1)
 			t:Show()
 		end

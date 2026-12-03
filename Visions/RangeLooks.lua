@@ -297,14 +297,17 @@ local function Arrive(st)
 	st.flashLen = Num("Flash", "Length", 0.2) * oneShotScale
 	st.rippleYou, st.rippleMob, st.flash = st.rippleYouLen, st.rippleMobLen, st.flashLen
 end
--- (The RangeMark textures are 64 px with the shape a small share of it: an
--- 11 px dot drew about 3 px, run qa5fa. Sizes here are the texture's.)
+-- (The mark textures have the shape a small share of them: an 11 px dot drew
+-- about 3 px, run qa5fa. Sizes here are the texture's. Two layers each, a
+-- tinted core and a gold rim: ns.RangeArtPath / ns.RangeArtPair, RangeHint.lua.)
 local DOT = 3
 -- (Texture paths whole, kept: joined at each draw, each was a new string
 -- once the old one was collected.)
-local RING = { thin = ART .. "RangeMark_ring_thin", normal = ART .. "RangeMark_ring_normal",
-	bold = ART .. "RangeMark_ring_bold" }
-local TEX_DOT, TEX_CHEVRON = ART .. "RangeMark_dot_normal", ART .. "RangeMark_chevron_normal"
+local Art, Pair = ns.RangeArtPath, ns.RangeArtPair
+local RING = { thin = Art("ring_thin"), normal = Art("ring_normal"), bold = Art("ring_bold") }
+local TEX_DOT, TEX_CHEVRON = Art("dot_normal"), Art("chevron_normal")
+local TEX_BEAD = Art("bead")
+local CORNER = { thin = Art("corner_thin"), normal = Art("corner_normal"), bold = Art("corner_bold") }
 
 -- ---------------------------------------------------------------------------
 -- A rig: every look's frames, drawn on the screen (the live one) or on a
@@ -325,13 +328,13 @@ local function MakeRig(spec)
 	you:SetPoint("CENTER", spec.you, "CENTER", 0, 0)
 	rig.you, rig.pips = you, {}
 	for i = 1, 4 do
-		local t = you:CreateTexture(nil, "ARTWORK")
+		local t = Pair(you:CreateTexture(nil, "ARTWORK"))
 		t:SetAlpha(0)
 		rig.pips[i] = t
 	end
 	rig.ringYou = {}
 	for i = 1, 2 do
-		local t = you:CreateTexture(nil, "ARTWORK")
+		local t = Pair(you:CreateTexture(nil, "ARTWORK"))
 		t:SetPoint("CENTER", you, "CENTER", 0, -6)
 		t:SetAlpha(0)
 		rig.ringYou[i] = t
@@ -342,26 +345,28 @@ local function MakeRig(spec)
 	if spec.live then plate:SetFrameStrata("LOW") end
 	plate:Hide()
 	rig.plate = plate
-	local function Tex(layer, sub)
+	local function Tex(layer, sub, paired)
 		local t = plate:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
+		if paired then Pair(t) end
 		t:SetAlpha(0)
 		return t
 	end
+	-- (A corner each, its two arms one piece of art: TOPLEFT's, flipped for the rest.)
 	rig.corners = {}
-	for i = 1, 8 do
-		rig.corners[i] = Tex()
-		rig.corners[i]:SetTexture(WHITE)
+	for i = 1, 4 do
+		rig.corners[i] = Tex(nil, nil, true)
+		rig.corners[i]:SetTexture(CORNER.thin)
 	end
 	rig.hang = {}
 	for i = 1, 4 do
-		rig.hang[i] = Tex()
-		rig.hang[i]:SetTexture(ART .. "RangeMark_dot_normal")
+		rig.hang[i] = Tex(nil, nil, true)
+		rig.hang[i]:SetTexture(TEX_DOT)
 	end
-	rig.underline = Tex()
+	rig.underline = Tex(nil, nil, true)
 	rig.veil = Tex("OVERLAY", 7)
 	rig.veil:SetTexture(WHITE)
 	rig.ringMob = {}
-	for i = 1, 2 do rig.ringMob[i] = Tex() end
+	for i = 1, 2 do rig.ringMob[i] = Tex(nil, nil, true) end
 	rig.nameCopy = plate:CreateFontString(nil, "OVERLAY")
 	rig.nameCopy:SetAlpha(0)
 	-- The edges: one layer (the screen's: over the world, under the UI; it
@@ -432,8 +437,8 @@ local function MakeRig(spec)
 		t:SetAlpha(0)
 		rig.clickDots[i] = t
 	end
-	rig.clickRing = clickLayer:CreateTexture(nil, "OVERLAY")
-	rig.clickRing:SetTexture(ART .. "RangeMark_ring_bold")
+	rig.clickRing = Pair(clickLayer:CreateTexture(nil, "OVERLAY"))
+	rig.clickRing:SetTexture(RING.bold)
 	rig.clickRing:SetAlpha(0)
 	return rig
 end
@@ -446,10 +451,10 @@ local function PlacePlate(rig, bar, name)
 	plate:ClearAllPoints()
 	plate:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
 	plate:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
-	for i = 1, 8 do rig.corners[i]:ClearAllPoints() end
+	for i = 1, 4 do rig.corners[i]:ClearAllPoints() end
 	for _, t in ipairs(rig.hang) do t:ClearAllPoints() end
 	rig.underline:ClearAllPoints()
-	rig.underline:SetTexture(ART .. "RangeMark_dot_normal", "REPEAT", "REPEAT")
+	rig.underline:SetTexture(TEX_BEAD, "REPEAT", "REPEAT")
 	rig.veil:ClearAllPoints()
 	rig.veil:SetPoint("TOPLEFT", plate, "TOPLEFT", -3, 18)
 	rig.veil:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", 3, -3)
@@ -542,20 +547,28 @@ local function DrawYou(rig, st, want, alpha, r, g, b)
 	end
 end
 
-local CORNER_SPOTS = { { "TOPLEFT", -1, 1 }, { "TOPRIGHT", 1, 1 }, { "BOTTOMLEFT", -1, -1 }, { "BOTTOMRIGHT", 1, -1 } }
+-- (Each corner: its spot, then its texture coords, TOPLEFT's art flipped.)
+local CORNER_SPOTS = {
+	{ "TOPLEFT", -1, 1, 0, 1, 0, 1 }, { "TOPRIGHT", 1, 1, 1, 0, 0, 1 },
+	{ "BOTTOMLEFT", -1, -1, 0, 1, 1, 0 }, { "BOTTOMRIGHT", 1, -1, 1, 0, 1, 0 },
+}
 local function PlaceCorners(rig, gap)
 	local L, thick = Num("Brackets", "Corner", 4), Num("Brackets", "Thick", 1)
+	-- (Thickness picks the art's line: 1-2 thin, 3-4 normal, 5-6 bold; Corner its size.)
+	local art = thick <= 2 and CORNER.thin or thick <= 4 and CORNER.normal or CORNER.bold
 	for i, spot in ipairs(CORNER_SPOTS) do
 		local point, sx, sy = spot[1], spot[2], spot[3]
 		local x, y = sx * (6 + gap), sy * (4 + gap * 0.6)
-		local h, v = rig.corners[i * 2 - 1], rig.corners[i * 2]
-		h:ClearAllPoints()
-		h:SetSize(L, thick)
-		h:SetPoint(point, rig.plate, point, x, y)
-		v:ClearAllPoints()
-		v:SetSize(thick, L)
-		v:SetPoint(point, rig.plate, point, x, y)
+		local t = rig.corners[i]
+		if rig.cornerArt ~= art then -- (only when it changes: this runs every frame the brackets move)
+			t:SetTexture(art)
+			t:SetTexCoord(spot[4], spot[5], spot[6], spot[7])
+		end
+		t:ClearAllPoints()
+		t:SetSize(L, L)
+		t:SetPoint(point, rig.plate, point, x, y)
 	end
+	rig.cornerArt = art
 end
 
 -- The name's copy: its font and words, set only when they change (no
@@ -900,7 +913,7 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 			t:ClearAllPoints()
 			t:SetPoint("CENTER", layer, "BOTTOMLEFT", x0 + dx * f, y0 + dy * f)
 			if shape == "comet" then
-				t:SetTexture(i == 1 and GLOW or (ART .. "RangeMark_dot_normal"))
+				t:SetTexture(i == 1 and GLOW or TEX_DOT)
 				local dot = (i == 1 and 14 or (2.6 * DOT * weight + 3)) * size
 				t:SetSize(dot, dot)
 				if t.SetRotation then t:SetRotation(0) end
