@@ -765,7 +765,26 @@ ns.plates = { level = 1, off = false }
 -- combat), so while a plate is faded or hidden, its alpha is put back to ours
 -- every frame. At full alpha the game is left to do as it likes. (Not by
 -- hooking the plate's SetAlpha: that breaks the game's own calls to it.)
-local fadedPlates = {} -- [plate unit frame] = true while it has a cinematicAlpha
+-- (A list in the order they faded, so the keeper's turn goes the same way
+-- each time: walked by next(), which plates it reached in a frame hung on
+-- the frames' addresses, and the replay bench's same play twice differed.)
+local fadedPlates = {} -- [plate unit frame] = its place in fadedList while it has a cinematicAlpha
+local fadedList = {}
+local function AddFaded(frame)
+	if fadedPlates[frame] then return end
+	fadedList[#fadedList + 1] = frame
+	fadedPlates[frame] = #fadedList
+end
+-- (The last one takes its place: only plates after it in the list move.)
+local function RemoveFadedAt(i)
+	local n = #fadedList
+	fadedPlates[fadedList[i]] = nil
+	if i < n then
+		local last = fadedList[n]
+		fadedList[i], fadedPlates[last] = last, i
+	end
+	fadedList[n] = nil
+end
 local plateKeeper = CreateFrame("Frame")
 plateKeeper:Hide()
 -- One plate's alpha put back to ours if the game moved it; false once it's
@@ -818,29 +837,31 @@ ns.SetOnUpdate(plateKeeper, ns.Profiled("Plate keeper", function(self)
 	-- hooks: Dev/PerfTest.lua's turn step weighs it against today's.)
 	if not pace or pace.fight or (ns.perfOld and ns.perfOld.plateKeeper) then
 		self.cursor = nil
-		for frame in pairs(fadedPlates) do
-			if not plateKeeper.Check(frame, profiling) then fadedPlates[frame] = nil end
+		-- (From the end: one let go takes the last's place, already checked.)
+		for i = #fadedList, 1, -1 do
+			if not plateKeeper.Check(fadedList[i], profiling) then RemoveFadedAt(i) end
 		end
 	else
-		-- (A cursor let go meanwhile: from the start again; next() can't go on from a key not there.)
-		local frame = self.cursor
-		if frame ~= nil and not fadedPlates[frame] then frame = nil end
-		-- (Clearing the key just visited is allowed mid-traversal: next() goes on
-		-- from it. At the end, round to the start once, so every frame reads ROLL.)
+		-- (cursor: the place in the list to check next. One let go takes the
+		-- last's place, which is checked next. At the end, round to the start
+		-- once, so every frame reads ROLL.)
+		local i = self.cursor or 1
 		local wrapped = false
 		for _ = 1, plateKeeper.ROLL do
-			frame = next(fadedPlates, frame)
-			if frame == nil then
-				if wrapped then break end
+			if i > #fadedList then
+				if wrapped or #fadedList == 0 then break end
 				wrapped = true
-				frame = next(fadedPlates)
-				if frame == nil then break end
+				i = 1
 			end
-			if not plateKeeper.Check(frame, profiling) then fadedPlates[frame] = nil end
+			if plateKeeper.Check(fadedList[i], profiling) then
+				i = i + 1
+			else
+				RemoveFadedAt(i)
+			end
 		end
-		self.cursor = frame ~= nil and fadedPlates[frame] and frame or nil
+		self.cursor = i
 	end
-	if not next(fadedPlates) then
+	if #fadedList == 0 then
 		self:Hide()
 	end
 end))
@@ -1157,7 +1178,7 @@ function ns.SetPlateAlpha(plate, alpha, bodyAlpha)
 		frame.cinematicAlpha = alpha < 1 and alpha or nil
 		frame.cinematicBodyAlpha = bodyAlpha ~= nil and bodyAlpha < alpha and bodyAlpha or nil
 		if frame.cinematicAlpha then
-			fadedPlates[frame] = true
+			AddFaded(frame)
 			plateKeeper:Show()
 		end
 		frame:SetAlpha(alpha)

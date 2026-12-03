@@ -42,14 +42,14 @@ if not keeper then os.exit(1) end
 local Tick = keeper:GetScript("OnUpdate")
 
 -- 40 plates, each with a unit frame counting its alpha reads.
-local plates, reads = {}, 0
+local plates, reads, readOrder = {}, 0, {}
 for i = 1, 40 do
 	local plate = wow.CreateFrame("Frame", nil, UIParent)
 	local unitFrame = wow.CreateFrame("Frame", nil, plate)
 	-- (The stand-in keeps no alpha: this one does, and counts its reads.)
 	local alpha = 1
 	unitFrame.SetAlpha = function(_, value) alpha = value end
-	unitFrame.GetAlpha = function() reads = reads + 1 return alpha end
+	unitFrame.GetAlpha = function() reads = reads + 1 readOrder[#readOrder + 1] = i return alpha end
 	plate.UnitFrame = unitFrame
 	plates[i] = plate
 	ns.SetPlateAlpha(plate, 0)
@@ -67,9 +67,14 @@ ns.Pace = function() return { fight = fight, quiet = not fight, wait = 0 } end
 
 local before = AllAt(0)
 reads = 0
+readOrder = {}
 Tick(keeper, 0.02)
 Check("40 plates faded", before == 40, before)
 Check("out of a fight: one frame reads 8 plates", reads == 8, reads .. " reads")
+-- (In the order they faded, not the table's hash order: the replay bench's
+-- same play twice read a different count, 2026-12-02.)
+Check("out of a fight: the first frame reads plates 1 to 8, in the order they faded",
+	table.concat(readOrder, ",") == "1,2,3,4,5,6,7,8", table.concat(readOrder, ","))
 for _ = 1, 4 do Tick(keeper, 0.02) end
 Check("out of a fight: all 40 read in 5 frames", reads == 40, reads .. " reads")
 

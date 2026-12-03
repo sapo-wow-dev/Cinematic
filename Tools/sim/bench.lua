@@ -143,8 +143,31 @@ local FRAME_READS = { "GetPoint", "GetNumPoints", "GetCenter", "GetRect", "GetLe
 	"GetTextColor", "GetText", "GetFont", "GetValue", "GetMinMaxValues", "GetTexture", "GetAtlas",
 	"IsIgnoringParentAlpha", "IsForbidden", "GetFrameLevel", "GetFrameStrata" }
 
+-- The globals as they were before the first bench in this Lua: each bench
+-- after it starts from them, as the game's /reload starts from none of the
+-- last session's. A bench before left its named frames in _G (GameMenuFrame,
+-- the plates, Cinematic's own), and the next one's addon found those: their
+-- methods counted for the bench before, not this one (determinism check,
+-- 2026-12-02: MenuWindowOpen's reads 50 then 0, InCombatLockdown asked less).
+local pristine
+local function FreshGlobals()
+	if not pristine then
+		pristine = { meta = getmetatable(_G), values = {} }
+		for k, v in pairs(_G) do pristine.values[k] = v end
+		return
+	end
+	local extra = {}
+	for k in pairs(_G) do
+		if pristine.values[k] == nil then extra[#extra + 1] = k end
+	end
+	for _, k in ipairs(extra) do rawset(_G, k, nil) end
+	for k, v in pairs(pristine.values) do rawset(_G, k, v) end
+	setmetatable(_G, pristine.meta)
+end
+
 function Bench.New(opts)
 	opts = opts or {}
+	FreshGlobals()
 	local self = setmetatable({}, Bench)
 	self.client = opts.client or "forever"
 	self.toc = opts.toc or "Cinematic.toc"

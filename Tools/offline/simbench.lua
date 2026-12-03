@@ -925,7 +925,21 @@ local a = benchA:Report()
 local benchB = Play("forever", "Cinema", Synthetic.city({ length = 6 }))
 benchB.hideGarbage = true
 local b = benchB:Report()
-Check("the same scenario twice: the same report (garbage left out)", a == b)
+-- (On a difference: the first lines that differ, A's then B's, so a fail
+-- names what carried over without a run of its own.)
+local differ
+if a ~= b then
+	local la, lb, out = {}, {}, {}
+	for l in (a .. "\n"):gmatch("(.-)\n") do la[#la + 1] = l end
+	for l in (b .. "\n"):gmatch("(.-)\n") do lb[#lb + 1] = l end
+	for i = 1, math.max(#la, #lb) do
+		if la[i] ~= lb[i] and #out < 6 then
+			out[#out + 1] = (tostring(la[i]):gsub("^%s+", "")) .. " | " .. (tostring(lb[i]):gsub("^%s+", ""))
+		end
+	end
+	differ = table.concat(out, " ;; ")
+end
+Check("the same scenario twice: the same report (garbage left out)", a == b, differ)
 
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end
