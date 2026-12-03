@@ -4437,8 +4437,8 @@ function idleTick.Note(now, cinematic, fight, wakeEvent)
 	-- (The tick's second half at once after a hard wake: its fades start there.)
 	if hard and idleTick.rest then idleTick.rest.hard = true end
 	if cinematic ~= idleTick.cine or fight ~= idleTick.fight or (cinematic and hard) then
-		-- (busyHard: only a hard wake, CineMode and the fight as they were. ns.Pace
-		-- lets that hold go once nothing it could have started is moving.)
+		-- (busyHard: only a hard wake, CineMode and the fight as they were: for
+		-- /cine debug perf settlecheck's log. Every hold lets go alike, SettleDone.)
 		idleTick.busyHard = cinematic == idleTick.cine and fight == idleTick.fight
 		idleTick.cine, idleTick.fight = cinematic, fight
 		idleTick.busyUntil, idleTick.busyAt = now + idleTick.Settle(), now
@@ -4452,10 +4452,15 @@ end
 -- of them, fading or not: 29% of frames in the 12-03 10:24 open world run,
 -- mostly target changes. The grace lets the second half run once (the
 -- frame after the wake's tick) and mark what it started. CineMode or a fight
--- changing keeps the whole hold. (ns.perfOld.settle: as before.)
+-- changing, and an effect wanted on or off, let go the same way since
+-- 2026-12-03 (Tools/audits/2026-12-03-settle-hold-whole.md): each of their
+-- fades raises its flag within a frame (the frames pass runs before Note;
+-- the second half the next frame, its tint, letterbox, music and plates
+-- asked at once on CineMode or the fight changing). They held the whole
+-- fade time + 0.5 s, fading or not. (ns.perfOld.settle: as before 7bd34667.)
 idleTick.SETTLE_GRACE = 0.2
 function idleTick.SettleDone(now)
-	if not idleTick.busyHard or now - (idleTick.busyAt or now) < idleTick.SETTLE_GRACE
+	if now - (idleTick.busyAt or now) < idleTick.SETTLE_GRACE
 		or not ns.framesSettled or ns.framesFadeOnly or (ns.perfOld and ns.perfOld.settle) then
 		return false
 	end
@@ -4483,7 +4488,8 @@ function idleTick.NoteEffects(now, wanted)
 	for _, key in ipairs(GRID_EFFECTS) do
 		if was[key] ~= wanted[key] then
 			was[key] = wanted[key]
-			idleTick.busyUntil = now + idleTick.Settle()
+			-- (busyAt: its own grace, not the last change's, SettleDone.)
+			idleTick.busyUntil, idleTick.busyAt = now + idleTick.Settle(), now
 		end
 	end
 end

@@ -137,11 +137,9 @@ Matrix.Run({
 		-- moves, full again while something does.)
 		{ "code=new time=mid now=none", "quiet" },
 		{ "code=new time=mid now=plates", "full" },
-		-- (CineMode coming on: its whole hold kept, till fix 2.)
-		{ "code=new change=cine time=mid", "full" },
-		-- (An effect wanted on or off: no grace of its own, its hold let go
-		-- at once with nothing moving (the last hard wake's grace long over).)
-		{ "code=new change=effect time=early now=none", "quiet" },
-		{ "code=new change=effect time=early now=plates", "full" },
+		-- (CineMode coming on and an effect wanted on or off: the same as a
+		-- hard wake's since 2026-12-03, settle-hold-whole.md; an effect has a
+		-- grace of its own. Before: CineMode's held whole, an effect's let go
+		-- at once with nothing moving.)
 	},
 })

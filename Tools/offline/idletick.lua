@@ -79,8 +79,13 @@ SettleParts()
 
 Wake(nil) -- (CineMode came on: the full pace for the fades)
 Check(not Step().quiet, "CineMode just came on: full pace")
+ns.framesSettled = false -- (its frames fading out)
 Step(settle - 0.3)
-Check(not Step().quiet, "CineMode came on, nothing moving yet: still the whole hold (not a hard wake's)")
+Check(not Step().quiet, "CineMode came on, its frames fading: full pace")
+ns.framesSettled = true
+-- (Let go like a hard wake's once nothing moves, 2026-12-03: it held the
+-- whole fade time + 0.5 s. Tools/audits/2026-12-03-settle-hold-whole.md.)
+Check(Step().quiet, "CineMode came on, nothing moving any more: quiet before the hold's end")
 Step(0.5)
 Check(Step().quiet, ("after %.1f s settled: quiet (slow tick)"):format(settle))
 
@@ -133,13 +138,7 @@ Check(Step().quiet, "...then quiet")
 -- the full pace for it: ns.Pace reads RestMoving only through the hold, so it
 -- stepped 10 times a second. Since 2026-12-03 (Tools/audits/2026-12-03-settle-
 -- hold-end.md, idleTick.Held) a hold let go comes back while one moves before
--- its end. OPEN: what's right, failing today, not counted (each becomes a
--- Check with its fix, on the user's OK).
-local open = 0
-local function Open(ok, text)
-	print((ok and "PASS " or "OPEN ") .. text)
-	if not ok then open = open + 1 end
-end
+-- its end.
 local function LateFade(event, part, at, Up, Down)
 	Step(settle + 0.1)
 	assert(idle.RestMoving() == nil, part .. ": nothing moving before the wake")
@@ -183,9 +182,9 @@ letGo, full = LateFade("PLAYER_TARGET_CHANGED", "plates", 0.5,
 	function() ns.plates.quiet = false end, function() ns.plates.quiet = true end)
 Check(not letGo and full, "old code: a target's plate fading 0.5 s after at full pace (the whole hold)")
 ns.perfOld = nil
--- A hard wake within CineMode's whole hold makes it a hard wake's: the
--- whole hold the comments promise isn't kept (idleTick.Note sets busyHard
--- from the latest change only).
+-- A hard wake within CineMode's hold: every hold lets go alike since
+-- 2026-12-03 (settle-hold-whole.md), so nothing to keep whole. (It was OPEN
+-- here: busyHard from the latest change only broke the whole hold promised.)
 Step(settle + 0.1)
 idle.Note(now, false, false, nil)
 Step(settle + 0.1)
@@ -194,8 +193,7 @@ idle.Note(now, true, false, nil) -- (CineMode came on)
 Step(0.05)
 Wake("UNIT_SPELLCAST_STOP") -- (a cast ending a moment after)
 Step(grace)
-Open(not Step().quiet, "CineMode came on, a cast ended 0.06 s after, nothing flagged moving at 0.3 s: still CineMode's "
-	.. "whole hold")
+Check(Step().quiet, "CineMode came on, a cast ended 0.06 s after, nothing moving at 0.3 s: quiet (every hold alike)")
 Step(settle + 0.1)
 
 -- Walking: quiet for the tick, every CINE seconds (not OFF out of CineMode);
@@ -391,5 +389,4 @@ ns.perfOld = { rest = true }
 Check(Second() == 30, "ns.perfOld.rest (the bench's old code): every tick, as before")
 ns.perfOld = nil
 
-if open > 0 then print(open .. " OPEN (the settle hold's audit: right but failing today, not counted)") end
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))
