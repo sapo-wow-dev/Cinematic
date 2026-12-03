@@ -498,10 +498,12 @@ ns.TestKit.Define({
 			run = function(r)
 			local RH, RL = ns.RangeHint, ns.RangeLooks
 			if not (RH and RL and RL.frames) then return r:Fail("Visions/RangeLooks.lua not loaded") end
-			r:Verdict(ns.DEFAULTS.rangeHintX == 0.5 and ns.DEFAULTS.rangeHintY == 0.33,
-				("its first spot: the middle, 0.33 up (%s, %s)"):format(tostring(ns.DEFAULTS.rangeHintX),
+			-- (0.40 since the user's shot, 2026-12-02: at 0.33 it sat on the cast bar.)
+			r:Verdict(ns.DEFAULTS.rangeHintX == 0.5 and ns.DEFAULTS.rangeHintY == 0.40,
+				("its first spot: the middle, 0.40 up (%s, %s)"):format(tostring(ns.DEFAULTS.rangeHintX),
 				tostring(ns.DEFAULTS.rangeHintY)))
-			r:Verdict(ns.db.rangeHintSpotYouV1 == true, "the once-only move of the old first spot has run")
+			r:Verdict(ns.db.rangeHintSpotYouV2 == true and ns.db.rangeHintY ~= 0.33 and ns.db.rangeHintY ~= 0.19,
+				("the once-only move of an old first spot has run (saved %s)"):format(tostring(ns.db.rangeHintY)))
 			r:Log(("your saved spot: %s, %s; UIParent %.0f x %.0f, its scale %.3f; Layouts' 330 (under your feet) = %.3f up")
 				:format(tostring(ns.db.rangeHintX), tostring(ns.db.rangeHintY), UIParent:GetWidth(), UIParent:GetHeight(),
 				UIParent:GetEffectiveScale(), 330 / UIParent:GetHeight()))
@@ -537,8 +539,25 @@ ns.TestKit.Define({
 				local want = 0.5 + shift / UIParent:GetWidth()
 				r:Log(("%s: the looks' middle %s, %s; Shoulder Cam's slide %.0f (%.3f across)"):format(label,
 					x and ("%.3f"):format(x) or "?", y and ("%.3f"):format(y) or "?", shift, want))
-				r:Verdict(x and math.abs(x - want) < 0.01 and math.abs(y - 0.33) < 0.01,
+				r:Verdict(x and math.abs(x - want) < 0.01 and math.abs(y - ns.DEFAULTS.rangeHintY) < 0.01,
 					label .. ": the looks sit on your spot, across where you are")
+				-- Clear of the cast bar (the user's shot, 2026-12-02: at 0.33 the
+				-- chevron sat on it): its place read shown or not (it shows only
+				-- while you cast), against Range Vision's whole frame.
+				local bar = _G.PlayerCastingBarFrame or _G.CastingBarFrame
+				local function Edges(f)
+					local ok, l, rt, t, b = pcall(function() return f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom() end)
+					if not (ok and Plain(l) and Plain(t) and l and t) then return nil end
+					local s = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+					return l * s, rt * s, t * s, b * s
+				end
+				local bl, br, bt, bb = Edges(bar)
+				local ml, mr, mt, mb = Edges(RH.frame)
+				r:Log(("%s: cast bar %s (shown %s) left %s right %s top %s bottom %s; Range Vision left %s right %s top %s bottom %s")
+					:format(label, bar and (bar:GetName() or "?") or "none", tostring(bar and bar:IsShown()), tostring(bl),
+					tostring(br), tostring(bt), tostring(bb), tostring(ml), tostring(mr), tostring(mt), tostring(mb)))
+				r:Verdict(bt and mb and (mb >= bt or mr <= bl or ml >= br),
+					("%s: clear of the cast bar (its bottom %.0f, the bar's top %.0f)"):format(label, mb or -1, bt or -1))
 				r:Shot(label .. ": trail and ripple under you, at your feet?")
 				r:Sleep(6)
 			end
@@ -555,6 +574,16 @@ ns.TestKit.Define({
 			-- Over your shoulder.
 			r:Set("shoulderCam", true)
 			r:Set("shoulderCamAlways", true) -- (on wherever you stand: its Show in row can't pause it)
+			-- (Always counts only while its row has no rule: yours, "(not indoors
+			-- and not mounted) or instance", held it off on a mount, run q6663.
+			-- The rule lifted for the step, put back after.)
+			if type(ns.db.frameRules) == "table" and ns.db.frameRules["shoulder:cam"] then
+				local rules = {}
+				for k, v in pairs(ns.db.frameRules) do rules[k] = v end
+				r:Log("Shoulder Cam's row rule lifted for the step: " .. tostring(rules["shoulder:cam"]))
+				rules["shoulder:cam"] = nil
+				r:Set("frameRules", rules)
+			end
 			r:Set("shoulderCamNoticed", true)
 			r:Set("outsideCineCameras", true)
 			r:Set("shoulderCamFrames", true)
@@ -566,7 +595,9 @@ ns.TestKit.Define({
 			end })
 			local shift = ns.ShoulderYouShift and ns.ShoulderYouShift() or 0
 			if math.abs(shift) <= 5 then
-				r:Fail(("the camera didn't go over your shoulder in 8 s (slide %.0f)"):format(shift))
+				local okWhy, debug = pcall(ns.GetShoulderCamDebug)
+				r:Fail(("the camera didn't go over your shoulder in 8 s (slide %.0f, paused: %s)"):format(shift,
+					okWhy and type(debug) == "table" and tostring(debug.paused) or "?"))
 			else
 				r:Sleep(1.5) -- (the frames ease over in ~0.3 s)
 				Look("Shoulder Cam over your shoulder")

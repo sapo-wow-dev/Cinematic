@@ -56,11 +56,12 @@ end
 -- (Its first spot is where you stand, in and out of Shoulder Cam (the user,
 -- 2026-12-02: "the default location for under you effects should be right
 -- where the player is"); over your shoulder, Frames follow you slides it
--- across with you. 0.33 up: just over the personal resource bars, which sit
--- just under your feet at a normal zoom (Profiles/Layouts.lua's 330; at 0.3
--- the mark sat on them, run qeb71). Before: 0.19, under the bars and the swing
--- timer (run q85c2), low under you even lifted +100 over the shoulder.)
-DEFAULTS.rangeHintX, DEFAULTS.rangeHintY = 0.5, 0.33
+-- across with you. 0.40 up: over the cast bar (at 0.33 it sat on it, the
+-- user's shot 2026-12-02: "clashes with the cast bar"), which sits on the
+-- personal resource bars just under your feet (Profiles/Layouts.lua's 330;
+-- at 0.3 the mark sat on those, run qeb71). Before: 0.19, under the bars and
+-- the swing timer (run q85c2), low under you even lifted +100 over the shoulder.)
+DEFAULTS.rangeHintX, DEFAULTS.rangeHintY = 0.5, 0.40
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE",
 	"WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER" }
 for _, class in ipairs(CLASSES) do

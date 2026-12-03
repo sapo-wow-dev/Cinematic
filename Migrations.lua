@@ -6302,14 +6302,17 @@ STEPS[#STEPS + 1] = function()
 end
 
 -- Range Vision's Under you spot (rangeHintX/Y) starts where you stand since
--- 2026-12-02 (0.5, 0.33; Visions/RangeHint.lua). A spot saved at the old
--- first one (0.5, 0.19: Edit Mode's right-click saved it) moves there too: in
--- the settings and the saved profile copies. A spot of your own stays. Once.
+-- 2026-12-02 (0.5, 0.40, over the cast bar; Visions/RangeHint.lua). A spot
+-- saved at an old first one (0.5, 0.19, or 0.33 for a day, on the cast bar:
+-- Edit Mode's right-click saved it, and V1 of this step moved 0.19 to 0.33)
+-- moves there too: in the settings and the saved profile copies. A spot of
+-- your own stays. Once.
 -- (db: the saved settings; Tools/offline/rangehint.lua hands in pretend ones.)
 function ns.RangeHintSpotToYou(db)
 	local function Move(store)
-		if type(store) == "table" and store.rangeHintX == 0.5 and store.rangeHintY == 0.19 then
-			store.rangeHintY = 0.33
+		if type(store) == "table" and store.rangeHintX == 0.5
+			and (store.rangeHintY == 0.19 or store.rangeHintY == 0.33) then
+			store.rangeHintY = 0.40
 		end
 	end
 	Move(db)
@@ -6321,9 +6324,10 @@ function ns.RangeHintSpotToYou(db)
 	end
 end
 STEPS[#STEPS + 1] = function()
-	if ns.db.rangeHintSpotYouV1 then return end
+	if ns.db.rangeHintSpotYouV2 then return end
 	if not ns.newInstall then ns.RangeHintSpotToYou(ns.db) end
-	ns.db.rangeHintSpotYouV1 = true
+	ns.db.rangeHintSpotYouV1 = nil
+	ns.db.rangeHintSpotYouV2 = true
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the

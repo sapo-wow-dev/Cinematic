@@ -243,17 +243,18 @@ mover:GetScript("OnClick")(mover, "RightButton")
 Check(ns.db.rangeHintX == ns.DEFAULTS.rangeHintX and ns.db.rangeHintY == ns.DEFAULTS.rangeHintY,
 	"right-click puts it back to its first spot")
 -- Its first spot where you stand (the user, 2026-12-02): the middle across,
--- 0.33 up, not 0.19 under the bars; a spot saved at the old first one moves
--- there once (Migrations.lua), one of your own stays.
-Check(ns.DEFAULTS.rangeHintX == 0.5 and ns.DEFAULTS.rangeHintY == 0.33, ("its first spot is where you stand (%s, %s)"):format(
+-- 0.40 up, over the cast bar (0.33 sat on it, the user 2026-12-02), not 0.19
+-- under the bars; a spot saved at an old first one (0.19, 0.33) moves there
+-- once (Migrations.lua), one of your own stays.
+Check(ns.DEFAULTS.rangeHintX == 0.5 and ns.DEFAULTS.rangeHintY == 0.40, ("its first spot is where you stand (%s, %s)"):format(
 	tostring(ns.DEFAULTS.rangeHintX), tostring(ns.DEFAULTS.rangeHintY)))
 do
-	local old = { rangeHintX = 0.5, rangeHintY = 0.19,
+	local old = { rangeHintX = 0.5, rangeHintY = 0.33,
 		profiles = { A = { rangeHintX = 0.5, rangeHintY = 0.19 }, B = { rangeHintX = 0.3, rangeHintY = 0.19 } },
-		profileResetPoints = { A = { settings = { rangeHintX = 0.5, rangeHintY = 0.19 } } } }
+		profileResetPoints = { A = { settings = { rangeHintX = 0.5, rangeHintY = 0.33 } } } }
 	ns.RangeHintSpotToYou(old)
-	Check(old.rangeHintY == 0.33 and old.profiles.A.rangeHintY == 0.33
-		and old.profileResetPoints.A.settings.rangeHintY == 0.33, "the old first spot saved moves to where you stand")
+	Check(old.rangeHintY == 0.40 and old.profiles.A.rangeHintY == 0.40
+		and old.profileResetPoints.A.settings.rangeHintY == 0.40, "an old first spot saved (0.19, 0.33) moves over the cast bar")
 	Check(old.profiles.B.rangeHintX == 0.3 and old.profiles.B.rangeHintY == 0.19, "a spot of your own stays")
 end
 RH.EditExit()
