@@ -1241,6 +1241,29 @@ ns.TestKit.Define({
 				local tp2 = Window("turning, Cinematic paused (again)", { turn = "right", before = function() Pause(true) end,
 					settle = 2, after = function() Pause(false) end })
 				Pause(false)
+				-- (Turning, profiled: each row's garbage and time, the plate layout loop's above all:
+				-- 180 KB a second in qfb78, and the replay bench doesn't lay plates out as the game does.)
+				if not InCombatLockdown() and ns.StartProfile and not (ns.IsProfiling and ns.IsProfiling()) then
+					local before = ns.lastProfile
+					ns.StartProfile(10, true, false)
+					Window("turning, profiled (its own cost in: not compared)", { turn = "left", settle = 1 })
+					local summary = StopQuiet(before) or {}
+					local rows = {}
+					for _, row in ipairs(summary.sections or {}) do
+						rows[#rows + 1] = row
+						for _, child in ipairs(row.children or {}) do
+							rows[#rows + 1] = { name = "  > " .. child.name, ms = child.ms, calls = child.calls, kb = child.kb }
+						end
+					end
+					table.sort(rows, function(a, b) return (a.kb or 0) > (b.kb or 0) end)
+					r:Log(("turning, profiled: %.3f ms a frame in the rows, %.1f KB a second; by garbage:"):format(
+						summary.total or 0, summary.kb or 0))
+					for i = 1, math.min(12, #rows) do
+						local row = rows[i]
+						r:Log(("  %s: %.1f KB a second, %.4f ms a frame, %.2f calls a frame"):format(row.name, row.kb or 0,
+							row.ms or 0, row.calls or 0))
+					end
+				end
 				if not (a1 and p1 and a2 and a3 and p2 and t1 and tp1 and t2 and tp2) then
 					return r:Skip("a fight cut the windows short")
 				end

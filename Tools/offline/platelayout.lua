@@ -360,6 +360,31 @@ Flush()
 Check("game's UpdateAnchors: still +10", Near(L(ufA.PlayerLevelDiffFrame), game.level[1] + 10),
 	L(ufA.PlayerLevelDiffFrame) - game.level[1])
 Check("game's UpdateAnchors: crowd control still follows", Near(L(ufA.AurasFrame.CrowdControlListFrame), game.crowd[1] + 10))
+-- The game laying the plate out over and over (a plate given a unit each time it comes, turning in a crowd):
+-- the anchors kept are filled again, not made anew (run qfb78: the layout loop 180 KB a second turning), and
+-- the places stay right.
+do
+	local function Made(uf)
+		collectgarbage("collect")
+		collectgarbage("stop")
+		local kb0 = collectgarbage("count")
+		for _ = 1, 50 do uf:UpdateAnchors() end
+		local kb = collectgarbage("count") - kb0
+		collectgarbage("restart")
+		return kb
+	end
+	-- (The stand-in's own layout makes tables too: a plate Layout never touched, the same 50 passes.)
+	local bare = Made(MakePlate(true, 900).UnitFrame)
+	local kb = Made(ufA)
+	Flush()
+	Check("game's UpdateAnchors x50: still +10", Near(L(ufA.PlayerLevelDiffFrame), game.level[1] + 10),
+		L(ufA.PlayerLevelDiffFrame) - game.level[1])
+	-- (Ours beyond the stand-in's: the hooks and Layout's own pass after each. 13 KB a pass before the reuse
+	-- and the aura look's and shown parts' skips, 2026-12-02.)
+	local ours = (kb - bare) / 50
+	Check("game's UpdateAnchors x50: Layout's share of the garbage, KB a pass", ours < 3,
+		("%.2f KB a pass (all %.1f KB, the stand-in's own %.1f)"):format(ours, kb, bare))
+end
 
 -- 4. Name moved: the debuffs (on the name) follow; again after a re-layout -----
 Set({ parts = { name = { y = 6 } } })

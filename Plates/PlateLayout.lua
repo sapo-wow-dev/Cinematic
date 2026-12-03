@@ -268,8 +268,9 @@ local function Readable(value)
 	return not (issecretvalue and issecretvalue(value))
 end
 
--- A SetPoint's arguments as { point, rel, relPoint, x, y } (rel nil: the parent).
-local function Anchor(frame, point, a, b, c, d)
+-- A SetPoint's arguments as { point, rel, relPoint, x, y } (rel nil: the parent); into: a table to fill
+-- instead of a new one.
+local function Anchor(frame, point, into, a, b, c, d)
 	if type(point) ~= "string" then return nil end
 	local rel, relPoint, x, y
 	if type(a) == "number" then
@@ -281,6 +282,10 @@ local function Anchor(frame, point, a, b, c, d)
 		if type(rel) == "string" then rel = _G[rel] end
 	end
 	if rel == nil and frame.GetParent then rel = frame:GetParent() end
+	if into then
+		into[1], into[2], into[3], into[4], into[5] = point, rel, relPoint, Num(x, 0), Num(y, 0)
+		return into
+	end
 	return { point, rel, relPoint, Num(x, 0), Num(y, 0) }
 end
 
@@ -301,23 +306,41 @@ local function Watch(frame, plate)
 	end
 	t = { anchors = nil, plate = plate }
 	track[frame] = t
+	-- (The game lays a plate out again each time it gives it a unit, ClearAllPoints and SetPoint on every
+	-- part: the anchors' tables are kept and filled again (own.spare) rather than made each time. Turning
+	-- in Stormwind, plates coming and going 35-72 a second, the layout loop made 180 KB a second, run qfb78.)
 	hooksecurefunc(frame, "ClearAllPoints", function(self)
 		if busy then return end
 		local own = track[self]
-		own.anchors, own.applied = {}, nil
+		local list = own.anchors
+		if list then
+			own.spare = own.spare or {}
+			for i = #list, 1, -1 do
+				own.spare[#own.spare + 1] = list[i]
+				list[i] = nil
+			end
+		else
+			own.anchors = {}
+		end
+		own.applied = nil
 		Dirty(own.plate)
 	end)
 	hooksecurefunc(frame, "SetPoint", function(self, point, ...)
 		if busy then return end
 		local own = track[self]
-		local anchor = Anchor(self, point, ...)
-		if not anchor then return end
 		own.anchors = own.anchors or {}
-		local replaced = false
-		for i, each in ipairs(own.anchors) do
-			if each[1] == point then own.anchors[i], replaced = anchor, true end
+		local list = own.anchors
+		local at
+		for i, each in ipairs(list) do
+			if each[1] == point then at = i end
 		end
-		if not replaced then own.anchors[#own.anchors + 1] = anchor end
+		local into = at and list[at] or (own.spare and table.remove(own.spare))
+		local anchor = Anchor(self, point, into, ...)
+		if not anchor then
+			if into and not at then own.spare[#own.spare + 1] = into end
+			return
+		end
+		if not at then list[#list + 1] = anchor end
 		own.applied = nil
 		Dirty(own.plate)
 	end)
@@ -896,10 +919,15 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 	local parts = layout and type(layout.parts) == "table" and layout.parts or {}
 	local rootX, rootY = 0, 0
 	if layout and not rootOff then
-		local shown = ShownParts(plate, unitFrame, layout)
-		if noLevel then
-			shown = shown or {}
-			shown.noLevel = true
+		-- (What's shown counts only for Balanced (ns.PlateLayoutShift): worked out, and its showing
+		-- watched, only then; a table and the aura rows' children read on every apply before.)
+		local shown
+		if layout.center == "balanced" then
+			shown = ShownParts(plate, unitFrame, layout)
+			if noLevel then
+				shown = shown or {}
+				shown.noLevel = true
+			end
 		end
 		rootX, rootY = ns.PlateLayoutShift(layout, shown)
 	end
@@ -1105,6 +1133,13 @@ end
 local function AuraLook(plate, unitFrame)
 	local auras = unitFrame and unitFrame.AurasFrame
 	if not auras then return end
+	-- (Nothing to do: the numbers shown, crowd control not centered here, and nothing of ours left on any icon or
+	-- row. Before anything is made: the icon lists below were made on every plate laid out and every aura
+	-- refresh, Debuff numbers and Crowd control Center at their defaults too; turning in Stormwind the layout
+	-- loop made 180 KB a second, run qfb78 2026-12-02.)
+	if AuraNumbersShown() and not centered[auras] and next(grown) == nil and not CrowdCentered(plate, unitFrame) then
+		return
+	end
 	local debuffs, crowd = auras.DebuffListFrame, auras.CrowdControlListFrame
 	local debuffIcons, crowdIcons = ShownIcons(debuffs), ShownIcons(crowd)
 	-- (The game's pool hands an icon to any list: one grown as crowd control back to its size elsewhere.)
