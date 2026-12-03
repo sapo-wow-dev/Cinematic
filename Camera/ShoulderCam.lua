@@ -26,7 +26,7 @@
 --
 -- It's a held setting, not a camera: it doesn't move the view, so it doesn't
 -- claim the camera lock. It goes to 0 (paused) where its Show in row's off
--- (indoors, in an instance or mounted to start with: ROW_KEY's rule) and while one of Cinematic's cameras that frame you
+-- (indoors outside an instance to start with: ROW_KEY's rule) and while one of Cinematic's cameras that frame you
 -- runs, unless its tick on the Cameras tab allows it (shoulderCamAllow<Cam>,
 -- ALLOW_OF below: all off to start with): the standing-still ones (cozy,
 -- vista, fish, AFK, teleport), the flight camera and its fly-bys, the death
@@ -74,7 +74,11 @@ local POLL = 0.2 -- seconds between checks for a pause (mounting, a camera start
 -- into the rule once (MovePauseBoxes).
 local ROW_KEY = "shoulder:cam"
 ns.CINE_SHOW_SETTING[ROW_KEY] = "shoulderCamAlways"
-ns.RULE_DEFAULTS[ROW_KEY] = "(not indoors and not mounted) or instance" -- (since 2026-11-17, user: on in instances too)
+-- (Since 2026-12-03, user: on mounts too, "not indoors or instance"; it was
+-- "(not indoors and not mounted) or instance" from 2026-11-17. A row's default
+-- is saved into the settings as they load (Core.lua), so players who had the
+-- old one keep it till they reset; no update moves them.)
+ns.RULE_DEFAULTS[ROW_KEY] = "not indoors or instance"
 local function MovePauseBoxes(db)
 	if db.shoulderPauseMoved then return end
 	db.shoulderPauseMoved = true
