@@ -630,6 +630,14 @@ function Bench:Install()
 			frameIndex = frameIndex + 1
 			rawset(frame, "_simIndex", frameIndex)
 			rawset(frame, "_simMade", Caller())
+			-- (The game's plate template, made by Cinematic for its own copy of a
+			-- plate: its parts from the recording's plate, the game's layout
+			-- methods. Without them the copy never built, and PlateLayout.lua made
+			-- a new one on each measure: 6601 frames in the turning minute.)
+			local template = select(4, ...)
+			if type(template) == "string" and template:find("NamePlateUnitFrameTemplate", 1, true) then
+				if bench:BuildPlate(frame, nil, "UnitFrame") then bench:GivePlateMethods(frame) end
+			end
 			return frame
 		end
 		-- Scripts: OnUpdate frames tracked.
@@ -789,6 +797,56 @@ function Bench:Install()
 			rawset(f, "_texture", nil)
 		end
 		M.GetAtlas = function(f) return rawget(f, "_atlas") end
+		-- A frame's points, kept as the game keeps them (the stand-in had none:
+		-- GetNumPoints 0 always, so Cinematic's copy of a plate never counted as
+		-- laid out and its anchor reads never read). SetPoint's short forms filled
+		-- in as the game does: no relative frame = the parent, no relative point
+		-- = the same point. A point set again replaces its own.
+		local function Points(f)
+			local list = rawget(f, "_simPoints")
+			if not list then
+				list = {}
+				rawset(f, "_simPoints", list)
+			end
+			return list
+		end
+		M.SetPoint = function(f, point, a, b, c, d)
+			local rel, relPoint, x, y
+			if type(a) == "number" or a == nil then
+				rel, relPoint, x, y = rawget(f, "_parent"), point, a or 0, b or 0
+			elseif type(b) == "number" or b == nil then
+				rel, relPoint, x, y = a, point, b or 0, c or 0
+			else
+				rel, relPoint, x, y = a, b, c or 0, d or 0
+			end
+			if type(rel) == "string" then rel = _G[rel] end
+			local list = Points(f)
+			local at
+			for i = 1, #list do if list[i][1] == point then at = list[i] break end end
+			if not at then
+				at = {}
+				list[#list + 1] = at
+			end
+			at[1], at[2], at[3], at[4], at[5] = point, rel, relPoint, x, y
+		end
+		M.ClearAllPoints = function(f)
+			local list = rawget(f, "_simPoints")
+			if list then for i = #list, 1, -1 do list[i] = nil end end
+		end
+		M.SetAllPoints = function(f, rel)
+			M.ClearAllPoints(f)
+			M.SetPoint(f, "TOPLEFT", rel or rawget(f, "_parent"), "TOPLEFT", 0, 0)
+			M.SetPoint(f, "BOTTOMRIGHT", rel or rawget(f, "_parent"), "BOTTOMRIGHT", 0, 0)
+		end
+		M.GetNumPoints = function(f)
+			local list = rawget(f, "_simPoints")
+			return list and #list or 0
+		end
+		M.GetPoint = function(f, i)
+			local list = rawget(f, "_simPoints")
+			local at = list and list[i or 1]
+			if at then return at[1], at[2], at[3], at[4], at[5] end
+		end
 		-- Calls into the game, counted while playing. (Not the game's own,
 		-- replayed from the recording: bench.gameCall.)
 		-- (The stand-in's own work doing it is the bench's: the game's is C.)
@@ -1182,6 +1240,25 @@ function Bench:Install()
 		_G.EditModePresetLayoutManager = Partial("EditModePresetLayoutManager", {
 			GetCopyOfPresetLayouts = function() return { { layoutName = "Modern" }, { layoutName = "Classic" } } end,
 		})
+		-- The game's plate setup options (Blizzard_NamePlateFrameOptions.lua, Forever
+		-- 71139), filled as the game starts. Without them Cinematic's game-plate copy
+		-- was never ready, and PlateLayout.lua's MeasurePlate made a new plate on each
+		-- call: 6601 in the 41 s turning minute, till GetChildren overflowed.
+		if bench.client ~= "retail" then
+			_G.NamePlateSetupOptions = {
+				castBarBorderHeight = 16, castBarBorderWidth = 128, castBarFontHeight = 12, castBarHeight = 16,
+				castBarShieldHeight = 12, castBarShieldWidth = 10, castBarToHealthBarSpacing = 2, castIconHeight = 12,
+				castIconWidth = 12, classificationScale = 1.0, healthBarBorderHeight = 16, healthBarBorderWidth = 128,
+				healthBarFontHeight = 16, healthBarHeight = 20, healthBarToNameAboveSpacing = 2,
+				healthTextInsideBarWhenNameAboveHealthBar = false, hideIconWhenNotInterruptible = true,
+				horizontalScale = 1.0, insetWidth = 12, nameJustificationWhenAboveHealthBar = "LEFT",
+				levelFontHeight = 10, levelIconHeight = 15, levelIconWidth = 15, showLevel = false,
+				spellNameInsideCastBar = false, useOutlinedFontWhenAboveHealthBar = false, useClassicCastBar = false,
+				-- (The level box's, set by the driver: Blizzard_NamePlates.lua, LEVEL_INDICATOR_WIDTH
+				-- and the level indicator's height, both 28, times the classification scale, 1 here.)
+				useClassicHealthBar = false, verticalScale = 1.0, playerLevelDiffWidth = 28, playerLevelDiffHeight = 28,
+			}
+		end
 		_G.C_NamePlate = Partial("C_NamePlate", {
 			-- (Any unit token, as the game's: "target" gives your target's
 			-- plate, the one showing the same unit (its GUID). By nameplateN
@@ -1526,9 +1603,37 @@ end
 -- MapPlate: "." the plate, "UnitFrame.healthBar" a part): each plate built
 -- alike, parent keys and shortcut fields set, events for its own token. With
 -- no template, the bare plate and unit frame as before.
-function Bench:BuildPlate(plate, unit)
-	local template, M = self.opts.plateMap, self.methods
-	if type(template) ~= "table" or not next(template) or not M then return false end
+-- (root: only that part's subtree, built on plate as its root: the game's
+-- NamePlateUnitFrameTemplate is the template's "UnitFrame".)
+function Bench:BuildPlate(plate, unit, root)
+	local full, M = self.opts.plateMap, self.methods
+	if type(full) ~= "table" or not next(full) or not M then return false end
+	local template = full
+	if root then
+		template = {}
+		local function Strip(rel)
+			if rel == root then return "." end
+			local rest = type(rel) == "string" and rel:sub(1, #root + 1) == root .. "." and rel:sub(#root + 2)
+			return rest or nil
+		end
+		for rel, info in pairs(full) do
+			local own = Strip(rel)
+			if own then
+				local copy = {}
+				for k, v in pairs(info) do copy[k] = v end
+				copy.parent = info.parent and Strip(info.parent) or nil
+				local keys = {}
+				for pair in tostring(info.keys or ""):gmatch("[^|]+") do
+					local key, target = pair:match("^([^=]+)=(.+)$")
+					local to = target and Strip(target)
+					if to then keys[#keys + 1] = key .. "=" .. to end
+				end
+				copy.keys = table.concat(keys, "|")
+				template[own] = copy
+			end
+		end
+		if not template["."] then return false end
+	end
 	local paths = {}
 	for rel in pairs(template) do
 		if rel ~= "." then paths[#paths + 1] = rel end
@@ -1759,31 +1864,41 @@ local function PlateParts(unitFrame)
 	Put(rawget(unitFrame, "overAbsorbGlow") or (bar and rawget(bar, "overAbsorbGlow")))
 	return list, cb and rawget(cb, "castBar")
 end
+-- The unit frame's own layout methods (the game's mixin's), given a stand-in
+-- once; hooked by Cinematic like the game's. Called inside a game call (the
+-- pass), their calls are the game's; called by Cinematic (ApplyFrameOptions on
+-- its own copy of a plate), the game's Lua runs in Cinematic's call, so ours.
+function Bench:GivePlateMethods(unitFrame)
+	if rawget(unitFrame, "UpdateAnchors") ~= nil then return end
+	local bench = self
+	local function Call(obj, name, ...)
+		if bench.gameCall then return bench:GameMethod(obj, name, ...) end
+		local fn = obj[name]
+		if type(fn) == "function" then return fn(obj, ...) end
+	end
+	rawset(unitFrame, "UpdateAnchors", function(uf)
+		local parts, castBar = PlateParts(uf)
+		for i = 1, #parts do
+			local part = parts[i]
+			Call(part, "ClearAllPoints")
+			for _, point in ipairs(PASS_POINTS) do Call(part, "SetPoint", point, uf, point, 0, 0) end
+			if i == 1 and castBar then Call(castBar, "ApplyStyleAndAnchoring") end
+		end
+	end)
+	rawset(unitFrame, "UpdateControlAnchors", function() end)
+	rawset(unitFrame, "ApplyFrameOptions", function(uf) Call(uf, "UpdateAnchors") end)
+	local castBar = select(2, PlateParts(unitFrame))
+	if castBar and rawget(castBar, "ApplyStyleAndAnchoring") == nil then
+		rawset(castBar, "ApplyStyleAndAnchoring", function() end)
+	end
+	local auras = rawget(unitFrame, "AurasFrame")
+	if auras and rawget(auras, "RefreshList") == nil then rawset(auras, "RefreshList", function() end) end
+end
+
 function Bench:PlateLayoutPass(plate)
 	local unitFrame = rawget(plate, "UnitFrame")
 	if not unitFrame then return end
-	-- (The game's methods, given the stand-in once; hooked by Cinematic like the game's.)
-	if rawget(unitFrame, "UpdateAnchors") == nil then
-		local bench = self
-		rawset(unitFrame, "UpdateAnchors", function(uf)
-			local parts, castBar = PlateParts(uf)
-			for i = 1, #parts do
-				local part = parts[i]
-				if part then
-					bench:GameMethod(part, "ClearAllPoints")
-					for _, point in ipairs(PASS_POINTS) do bench:GameMethod(part, "SetPoint", point, uf, point, 0, 0) end
-				end
-				if i == 1 and castBar then bench:GameMethod(castBar, "ApplyStyleAndAnchoring") end
-			end
-		end)
-		rawset(unitFrame, "UpdateControlAnchors", function() end)
-		local castBar = select(2, PlateParts(unitFrame))
-		if castBar and rawget(castBar, "ApplyStyleAndAnchoring") == nil then
-			rawset(castBar, "ApplyStyleAndAnchoring", function() end)
-		end
-		local auras = rawget(unitFrame, "AurasFrame")
-		if auras and rawget(auras, "RefreshList") == nil then rawset(auras, "RefreshList", function() end) end
-	end
+	self:GivePlateMethods(unitFrame)
 	if self.counting then Add(self.count.gameCalls, "plate layout pass (SetUnit)") end
 	self:GameMethod(unitFrame, "UpdateAnchors")
 	local auras = rawget(unitFrame, "AurasFrame")
@@ -2721,9 +2836,16 @@ function Bench:Report()
 			end
 		end
 		local scale, benchMs = Bench.LuaScale()
-		Say("   us, estimated: %.3f ms a frame (our Lua %.3f at the game's speed: the bench's x%.2f, its probe %.2f ms"
-			.. " here, %.2f in the game; and the calls' and reads' own)", us, lua * 1000 * (scale or 0) / math.max(c.frames, 1),
-			scale or 0, benchMs or 0, tonumber(self.callCost and self.callCost.luaProbeMs) or 0)
+		-- (Timed, so it differs run to run: left out with the garbage when two plays
+		-- are set side by side (simbench's determinism check failed on it).)
+		if self.hideGarbage then
+			Say("   us, estimated: - (timed: left out)")
+		else
+			Say("   us, estimated: %.3f ms a frame (our Lua %.3f at the game's speed: the bench's x%.2f, its probe %.2f ms"
+				.. " here, %.2f in the game; and the calls' and reads' own)", us,
+				lua * 1000 * (scale or 0) / math.max(c.frames, 1), scale or 0, benchMs or 0,
+				tonumber(self.callCost and self.callCost.luaProbeMs) or 0)
+		end
 	else
 		Say("-- the game's work for our calls: not measured yet (Tools/sim/callcost.lua; /cine debug simcalturn)")
 	end

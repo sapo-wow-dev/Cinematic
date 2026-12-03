@@ -17,10 +17,26 @@
 -- LUA_PROBE (LUA_PROBE_N); the bench's own run of the same text gives its
 -- Lua time in the game's ms (Bench.LuaScale).
 -- Not measured yet: measured = nil, and every tool says so instead of a number.
+-- (Run q38ed: the costs among 40 plates, 200 probes, 8 half-second pairs a kind,
+-- about 34 fps. Only SetPoint's frame cost stood out of the frame's own spread.)
 return {
-	measured = nil,
-	luaProbeMs = nil,
-	calls = {},
+	measured = "q38ed 2026-12-02 Forever 71139, Stormwind Trade District, 40 plates",
+	luaProbeMs = 29.9039,
+	luaProbeN = 20000,
+	calls = {
+		SetFont = { direct = 0.00140, under = 0.00272 },
+		SetFontObject = { direct = 0.00057, under = 0.00587 },
+		SetText = { direct = 0.00099, under = 0.00458 },
+		SetPoint = { direct = 0.00102, frame = 0.00398 },
+		ClearAllPoints = { direct = 0.00048, under = 0.00262 },
+		Show = { direct = 0.00049, under = 0.00379 },
+		Hide = { direct = 0.00049, under = 0.00379 },
+		SetAlpha = { direct = 0.00056, under = 0.00328 },
+		SetVertexColor = { direct = 0.00060, under = 0.00824 },
+		SetSize = { direct = 0.00064, under = 0.00345 },
+		SetTexture = { direct = 0.00154, under = 0.00454 },
+	},
+	reads = { game = { direct = 0.00043, under = 0.00177 }, frame = { direct = 0.00070, under = 0.00220 } },
 	-- (A call kind measured under another's name: SetShown is a Show or a Hide.)
 	alias = { SetShown = "Show" },
 }

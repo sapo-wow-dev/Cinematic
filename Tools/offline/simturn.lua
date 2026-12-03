@@ -117,6 +117,30 @@ do
 	b.counting = false
 	local job
 	for name, j in pairs(b.jobs) do if name:find("^hook ClearAllPoints simturn%.lua") then job = j end end
+	-- A frame's points kept as the game keeps them (short forms filled in, one
+	-- point set again replacing its own), and the game's plate template built
+	-- from the recording's plate, laid out by its ApplyFrameOptions. (Without
+	-- them Cinematic's copy of a plate never built and PlateLayout.lua made a new
+	-- plate on each measure, 6601 in the turning minute, GetChildren overflowing.)
+	local f = CreateFrame("Frame", nil, UIParent)
+	f:SetPoint("TOP", 0, 5)
+	f:SetPoint("TOP", UIParent, "BOTTOM", 1, 2)
+	f:SetPoint("LEFT", UIParent, 3, 4)
+	local p1, r1, rp1, x1, y1 = f:GetPoint(1)
+	local p2, r2, rp2 = f:GetPoint(2)
+	Check("a frame's points kept: replaced by point, short forms filled in", f:GetNumPoints() == 2 and p1 == "TOP"
+		and r1 == UIParent and rp1 == "BOTTOM" and x1 == 1 and y1 == 2 and p2 == "LEFT" and r2 == UIParent
+		and rp2 == "LEFT", ("%s points, %s %s %s"):format(f:GetNumPoints(), tostring(p1), tostring(rp1), tostring(rp2)))
+	f:ClearAllPoints()
+	Check("ClearAllPoints empties them", f:GetNumPoints() == 0)
+	local tb = Bench.New({ client = "forever", fps = 30,
+		plateMap = dofile("Tools/sim/scenarios/calibrate-city-forever.lua").plateMap })
+	tb:Play({ header = { name = "template" }, stream = { { 0, "s", "player", "exists", true } } }, {})
+	local copy = CreateFrame("Button", nil, UIParent, "NamePlateUnitFrameTemplate")
+	copy:ApplyFrameOptions(NamePlateSetupOptions, {})
+	Check("the game's plate template built from the recording's plate and laid out by ApplyFrameOptions",
+		rawget(copy, "name") and rawget(copy, "HealthBarsContainer") and copy.HealthBarsContainer:GetNumPoints() > 0
+		and type(NamePlateSetupOptions) == "table" and NamePlateSetupOptions.healthBarHeight == 20)
 	Check("a plate gone is given to the next unit (the game's pool), its unit changed", b.plates.nameplate99 == plate
 		and plate.UnitFrame.unit == "nameplate99" and plate.namePlateUnitToken == "nameplate99")
 	Check("the pass runs a hook on a part as ours, its own ClearAllPoints the game's (not counted as ours)", ran == 1
@@ -177,9 +201,24 @@ elseif not savedFile then
 	print("SKIP the turning minute: no dev copy saved settings on this PC")
 else
 	-- Held within 2x a frame (the round that brought each).
-	local HELD = {}
+	local R1 = "q38ed, 2026-12-02: the plates' layout pass, the game's plate options and template, points kept"
+	-- (Only rows with room: the bench's ms move about 30% run to run, and most rows
+	-- sit at 1.8x to 2.3x the game's, so a row near 2x flips.)
+	local HELD = {
+		["loop PlateLayout.lua:1337"] = R1 .. " (was x6.3: a new game plate made on each measure)",
+		["Plate wake"] = R1, ["Enemies in yd fade"] = R1,
+	}
 	-- Off, not checked, and why.
-	local OFF = {}
+	local WHY_HIGH = "the bench about 2x heavy across the rows (us x2.2); why not known: the stand-in's own method "
+		.. "lookups (about 950 a frame) are 0.3 ms of it, the rest not found"
+	local OFF = {
+		["Plate parts events"] = WHY_HIGH, ["Plate marks When check"] = WHY_HIGH, ["Raid frame dress"] = WHY_HIGH,
+		["Update tick"] = WHY_HIGH, ["UpdatePlates"] = WHY_HIGH, ["UpdateFrames"] = WHY_HIGH,
+		["Plates refresh step"] = WHY_HIGH, ["Core events"] = WHY_HIGH, ["Camera director guard"] = WHY_HIGH,
+		["Shoulder Cam driver"] = WHY_HIGH,
+		["frames pass: targets"] = "a profiled part of Raid frame dress the bench gives no time",
+		["frames pass: applying"] = "a profiled part of Raid frame dress the bench gives no time",
+	}
 	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/frametime.lua calibrate-turn-forever --saved "%s" 2>&1')
 		:format(savedFile))
 	local out = pipe:read("*a")

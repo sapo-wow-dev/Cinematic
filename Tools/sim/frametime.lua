@@ -168,6 +168,13 @@ Say("us, estimated: %.3f ms a frame (our Lua %.3f, the calls' and reads' own the
 		end)()) or "")
 Say("the game's work for our calls: %.3f ms a second, %.4f ms a frame", work.total,
 	work.total * seconds / math.max(bench.count.frames, 1))
+-- (The play's errors: a row that errors on the stand-in counts wrong, and Cinematic's
+-- safety may stop it for the rest. Unsaid, a stop on the turning minute went unseen.)
+local errs = {}
+for text, n in pairs(bench.count.errors or {}) do errs[#errs + 1] = { text = text, n = n } end
+table.sort(errs, function(a, b) return a.n > b.n end)
+Say("errors on the bench: %s", #errs == 0 and "none" or tostring(#errs) .. " kind(s)")
+for i = 1, math.min(#errs, 8) do Say("  x%d %s", errs[i].n, errs[i].text) end
 if not game then
 	Say("game: none (%s)", tostring(why))
 else
