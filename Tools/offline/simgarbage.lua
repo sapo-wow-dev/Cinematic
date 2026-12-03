@@ -310,6 +310,28 @@ do
 	end
 end
 
+-- The flash on ready (simcalfight q219d, 2026-12-02, the level 30 druid in
+-- Hillsbrad, spells with real cooldowns used; Tools/sim/scenarios/
+-- calibrate-flash-forever): each Cooldown Manager icon's cooldown recorded
+-- with each of the game's refreshes (fb4de35). Held: CooldownFlash runs
+-- within 10% of the game's pace (calibrate.lua's "ok"). Before, recorded
+-- once at the start, the bench never timed a flash (0 against 9.9 a second).
+do
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-flash-forever --saved "%s" 2>&1')
+		:format(saved))
+	pipe:read("*a")
+	pipe:close()
+	local file = io.open("Tools/sim/calibration/calibrate-flash-forever.txt")
+	local text = file and file:read("*a") or ""
+	if file then file:close() end
+	local game, bench, verdict = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-CooldownFlash\n")
+	Check("the flash on ready runs at the game's pace (CooldownFlash, runs a second within 10%)", verdict == "ok",
+		("%s vs the game's %s"):format(tostring(bench), tostring(game)))
+	local keeper = text:match("\n%s*[%d.]+%s+([%d.]+)%s+plate keeper: plates checked")
+	print(("NOTE the flash minute: the plate keeper checked %s faded plates a second on the bench, the game's 237.6: "
+		.. "two plates up at most, the bench faded none: not known, not checked"):format(tostring(keeper)))
+end
+
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop
