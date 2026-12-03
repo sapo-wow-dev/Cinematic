@@ -187,6 +187,33 @@ for _, client in ipairs({ "forever", "retail" }) do
 			and #(poolBench.count.errors and (function() local n = {} for k in pairs(poolBench.count.errors) do
 				if tostring(k):find("faded pool", 1, true) then n[#n + 1] = k end end return n end)() or {}) == 0,
 			tostring(poolBench.fadedPool))
+		-- Each stays held until a plate up takes it as recorded ("platePool"
+		-- took, a moment after the add): q77f9's keeper ran on 58% of frames in
+		-- game; held all minute it ran every frame (+73%), handed to the next
+		-- plate up at once it barely ran (-89%).
+		local reuseBench = Bench.New({ client = client, fps = 20 })
+		local frame2
+		local realFaded = reuseBench.FadedPool
+		reuseBench.FadedPool = function(self, stream)
+			local made = realFaded(self, stream)
+			frame2 = self.fadedPoolPlates and self.fadedPoolPlates[2]
+			return made
+		end
+		reuseBench:Play({ header = {}, stream = {
+			{ 0, "s", "platePool", "faded", 2 }, { 0, "s", "platePool", "alphas", "0|0" },
+			{ 1, "s", "nameplate1", "exists", true }, { 1, "e", "NAME_PLATE_UNIT_ADDED", "nameplate1" },
+			{ 1.02, "s", "platePool", "took", "nameplate1:2" },
+			{ 1.5, "s", "nameplate2", "exists", true }, { 1.5, "e", "NAME_PLATE_UNIT_ADDED", "nameplate2" },
+			{ 2, "s", "player", "speed", 0 },
+		} }, { settle = 0.1 })
+		local left = reuseBench.fadedPoolPlates or {}
+		local reuseKeeper = reuseBench.ns.platesKeeper
+		Check("a plate up takes the faded frame the recording says (the 2nd); another plate up a new one, the "
+			.. "1st still held faded with the keeper on it", frame2 ~= nil and reuseBench.plates.nameplate1 == frame2
+			and left[2] == nil and left[1] ~= nil and reuseBench.plates.nameplate2 ~= nil
+			and reuseBench.plates.nameplate2 ~= left[1] and reuseKeeper and reuseKeeper:IsShown(),
+			("nameplate1 took it %s, 1st held %s"):format(tostring(frame2 ~= nil and reuseBench.plates.nameplate1 == frame2),
+			tostring(left[1] ~= nil)))
 		Check("a plate up at the recording's start: added after its start facts, up from the start; one added "
 			.. "already not twice", upAt ~= nil and upAt < 0.2 and added == 2 and startBench.stream[3][3] == "NAME_PLATE_UNIT_ADDED",
 			("%s, %d added"):format(tostring(upAt), added))
@@ -852,6 +879,15 @@ do
 		bench.state.player.combat = wasFight
 		Check("Cinematic's 30 yd ring finds your spell and answers from the recorded range (in a fight)",
 			near == true and far == false, ("%s %s"):format(tostring(near), tostring(far)))
+		-- The game's range checks per spell, where the client has them (Forever):
+		-- a real function (RangeHint reads it with rawget), or RangeHint polled
+		-- every frame on the bench (RangeHint.lua:1113 73/s on q77f9, 0 in game).
+		local hasChecks = bench.data.HasFunction("C_Spell.EnableSpellRangeCheck") ~= false
+		local enable = rawget(C_Spell, "EnableSpellRangeCheck")
+		if enable then enable(5176, true) end
+		Check("the game's range checks switched on per spell, where the client has them (RangeHint's event mode)",
+			not hasChecks or (type(enable) == "function" and bench.rangeChecks and bench.rangeChecks[5176] == true),
+			("has %s, %s"):format(tostring(hasChecks), type(enable)))
 		bench.state.units.nameplate7, bench.state.units.nameplate8 = nil, nil
 	end
 	local walked = {}

@@ -104,7 +104,10 @@ listener:SetScript("OnEvent", function(_, event, ...)
 		end
 	elseif event == "NAME_PLATE_UNIT_ADDED" then
 		local unit = ...
-		if Plain(unit) then plateTokens[unit] = true end
+		if Plain(unit) then
+			plateTokens[unit] = true
+			if next(Core.poolFrames) then Core.PoolTook(unit) end
+		end
 	elseif event == "NAME_PLATE_UNIT_REMOVED" then
 		local unit = ...
 		if Plain(unit) then plateTokens[unit] = nil end
@@ -1529,7 +1532,36 @@ end
 -- one every frame in a fight (Effects.lua fadedPlates): the game's held about
 -- 8 a frame with 5 plates up at most (qff5e), its pool filled by the play
 -- before the minute; the bench's started empty. One walk of every frame, once.
+-- Each one's place in alphas kept (Core.poolFrames) for Core.PoolTook.
+Core.poolFrames = {}
+-- A plate up took one of those frames from the game's pool: "platePool" took
+-- "nameplate3:2" (the 2nd in alphas), so the bench hands that plate the same
+-- frame then. The game's pool is a secure stack no addon can list
+-- (Blizzard_SharedXMLBase/Pools.lua), so its order can't be recorded; this
+-- is when each came out (q77f9: the keeper ran on 58% of frames in game,
+-- held until a plate took them). The plate's frame is there once the game's
+-- handler ran (Blizzard_NamePlates.lua OnNamePlateAdded): if ours ran first,
+-- asked again next frame.
+function Core.PoolTook(unit, again)
+	if not (stream and next(Core.poolFrames)) then return end
+	local frame
+	if C_NamePlate and C_NamePlate.GetNamePlateForUnit then
+		local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit)
+		if ok and type(plate) == "table" then
+			local okFrame, unitFrame = pcall(rawget, plate, "UnitFrame")
+			frame = okFrame and unitFrame or nil
+		end
+	end
+	local k = frame and Core.poolFrames[frame]
+	if k then
+		Core.poolFrames[frame] = nil
+		AddLine(table.concat({ Now(), "s", "platePool", "took", unit .. ":" .. k }, "\t"))
+	elseif not frame and not again and C_Timer then
+		C_Timer.After(0, function() Core.PoolTook(unit, true) end)
+	end
+end
 function Core.LookPlatePool()
+	Core.poolFrames = {}
 	if not (stream and EnumerateFrames) then return end
 	local active = {}
 	if C_NamePlate and C_NamePlate.GetNamePlates then
@@ -1551,6 +1583,7 @@ function Core.LookPlatePool()
 		local ok, alpha = pcall(rawget, frame, "cinematicAlpha")
 		if ok and type(alpha) == "number" and not Secret(alpha) and not active[frame] then
 			alphas[#alphas + 1] = tostring(math.floor(alpha * 100 + 0.5) / 100)
+			Core.poolFrames[frame] = #alphas
 		end
 		local okNext, nextFrame = pcall(EnumerateFrames, frame)
 		frame = okNext and nextFrame or nil

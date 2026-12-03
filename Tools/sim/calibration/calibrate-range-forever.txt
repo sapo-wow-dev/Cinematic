@@ -2,7 +2,7 @@
 game settings: 209 of yours (Config.wtf, config-cache.wtf), the rest the console's defaults
 CineMode: game 100% of frames, bench 100%; the game's off: never
 the game's calls with their caller not said (a secret stack; recorded: marked, replayed as the game's): F:UIParent, BuffIconCooldownViewer.259ead29310:RefreshData 2, F:UIParent, BuffIconCooldownViewer.259ead29310:SetPoint 1, F:UIParent, DebuffFrame.AuraContainer:ClearAllPoints 2, F:UIParent, DebuffFrame.AuraContainer:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor1.Duration:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor1.Duration:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor1.Icon:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor1.Icon:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor1:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor1:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor2.Duration:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor2.Duration:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor2.Icon:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor2.Icon:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor2:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor2:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor3.Duration:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor3.Duration:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor3.Icon:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor3.Icon:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor3:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor3:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor4.Duration:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor4.Duration:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor4.Icon:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor4.Icon:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor4:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor4:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor5.Duration:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor5.Duration:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor5.Icon:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor5.Icon:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor5:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor5:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor6.Duration:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor6.Duration:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor6.Icon:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor6.Icon:SetPoint 2, F:UIParent, DebuffFrame.privateAuraAnchor6:ClearAllPoints 2, F:UIParent, DebuffFrame.privateAuraAnchor6:SetPoint 2, F:UIParent, GameTooltip.StatusBar:SetStatusBarColor 573, F:UIParent, PersonalResourceDisplayFrame.PowerBar:SetMinMaxValues 1, F:UIParent, PersonalResourceDisplayFrame.PowerBar:SetValue 624, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.HealthBar:SetValue 22, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.PlayerFrameHealthBarAnimatedLoss:SetValue 408, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HitIndicator.HitText:SetAlpha 14, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ManaBarArea.ManaBar.FullPowerFrame:SetAlpha 6, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ManaBarArea.ManaBar:SetValue 542, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar:SetMinMaxValues 8, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar:SetValue 55, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.ManaBar:SetValue 8, F:UIParent, TargetFrame.spellbar:ClearAllPoints 23, F:UIParent, TargetFrame.spellbar:SetPoint 23, F:UIParent, TargetFrame.totFrame.HealthBar:SetMinMaxValues 3259, F:UIParent, TargetFrame.totFrame.HealthBar:SetValue 3271, F:UIParent, TargetFrame.totFrame.ManaBar:SetMinMaxValues 3259, F:UIParent, TargetFrame.totFrame.ManaBar:SetStatusBarColor 3259, F:UIParent, TargetFrame.totFrame.ManaBar:SetStatusBarTexture 3259, F:UIParent, TargetFrame.totFrame.ManaBar:SetValue 6515, UnitFramePortrait_Update 3259, shown 57
-names: 87 ok (within 10%), 53 off, 27 too few to weigh (under 0.5/s both), 96 with no profiler name (bench entries the game can't count)
+names: 88 ok (within 10%), 52 off, 27 too few to weigh (under 0.5/s both), 98 with no profiler name (bench entries the game can't count)
 the game's frames: 2015 stand-ins (the recording's); the game's calls replayed: 49118 (recorded; 28467 of them caller not said, replayed as the game's); frames not in the map: 13
 bench errors: 0
 fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
@@ -103,7 +103,7 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
     276.80     250.89  ok           IsEntryHovered
     240.98     231.20  ok           ReapplyIfChanged
     174.57     174.51  ok           Unit power keep
-    169.43     135.79  OFF -20%     GetPlaceType
+    169.43     135.76  OFF -20%     GetPlaceType
     111.68     111.65  ok           Unit frame game set
     110.85     111.55  ok           ActiveEvent
      82.43      82.41  ok           Camera director guard
@@ -120,7 +120,6 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
       0.00      82.41  BENCH ONLY   loop Effects.lua:833
       0.00      82.41  BENCH ONLY   loop Options.lua:3210
       0.00      82.41  BENCH ONLY   loop ShoulderCam.lua:4226
-      0.00      72.98  BENCH ONLY   loop RangeHint.lua:1113
      50.27      61.62  OFF +23%     SetEntryAlpha
      59.14      59.20  ok           Target colors
       0.00      59.20  BENCH ONLY   loop PlateParts.lua:2874
@@ -168,7 +167,6 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
       2.54       5.98  OFF +136%    loop QuestCam.lua:1100
       5.47       5.47  ok           loop QuestGlow.lua:1274
       4.82       4.82  ok           Cooldown stacks
-      2.24       4.69  OFF +110%    loop RangeLooks.lua:1216
       4.28       4.28  ok           Drain ring watcher
       4.01       3.33  OFF -17%     UpdateFadingFrames
       3.88       3.99  ok           Cooldown Missing pass
@@ -198,6 +196,7 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
       2.62       2.62  ok           Cast bar fade hook
       2.49       2.49  ok           Health/power events
       2.44       2.49  ok           loop TooltipParts.lua:843
+      2.24       2.40  ok           loop RangeLooks.lua:1216
       2.19       2.22  ok           BuildManagedListStep
       2.02       2.02  ok           Heal Vision frame alpha hook
       1.97       2.01  ok           Cooldown numbers
@@ -207,18 +206,19 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
       1.87       1.91  ok           Plate parts events
       1.86       1.89  ok           Card moments events
       1.87       1.87  ok           Mana Vision events
+      0.00       1.86  BENCH ONLY   loop RangeHint.lua:949
       1.82       1.04  OFF -43%     CooldownFlash
       1.81       0.00  GAME ONLY    loop RangeHint.lua:947
       1.51       1.51  ok           loop TeleportVision.lua:421
-      1.46       1.29  OFF -11%     combat list: added frames
-      1.46       1.29  OFF -11%     combat list: fight target and cast
-      1.46       1.29  OFF -11%     combat list: fight ticks and rule facts
-      1.46       1.29  OFF -11%     combat list: place lists
-      1.46       1.29  OFF -11%     combat list: rows other
-      1.46       1.29  OFF -11%     combat list: rows' fight hold
-      1.46       1.29  OFF -11%     combat list: rows' rules
-      1.46       1.29  OFF -11%     combat list: rows' ticks
-      1.46       1.29  OFF -11%     combat list: spellbook bars
+      1.46       1.31  OFF -10%     combat list: added frames
+      1.46       1.31  OFF -10%     combat list: fight target and cast
+      1.46       1.31  OFF -10%     combat list: fight ticks and rule facts
+      1.46       1.31  OFF -10%     combat list: place lists
+      1.46       1.31  OFF -10%     combat list: rows other
+      1.46       1.31  OFF -10%     combat list: rows' fight hold
+      1.46       1.31  OFF -10%     combat list: rows' rules
+      1.46       1.31  OFF -10%     combat list: rows' ticks
+      1.46       1.31  OFF -10%     combat list: spellbook bars
       1.31       0.00  GAME ONLY    loop Frames.lua:7272
       1.29       1.29  ok           Cast bar hook
       0.00       1.04  BENCH ONLY   loop Frames.lua:12717
@@ -244,9 +244,9 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
      70.14     173.67  plate keeper: plates checked
      71.87      63.99  SetAlpha on faded frames
      55.96      55.99  tick busy: fight
-     27.53      27.12  slow checks off: in a fight
+     27.53      26.70  slow checks off: in a fight
      22.34      22.34  tick busy: settling: PLAYER_TARGET_CHANGED
-     16.24      16.41  slow checks off: Calm Timer
+     16.24      16.31  slow checks off: Calm Timer
       3.30       2.60  slow checks on
       2.14       0.00  plate keeper: put back late (found by the check in turn)
       1.73       1.52  frames pass ran: a frame still fading
@@ -429,8 +429,7 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
                 82.41  frame: frame made at Camera/Director.lua:19
                 82.41  frame: frame made at Core.lua:4090
                 82.41  frame: frame made at Dev/DotNameTest.lua:41
-                82.41  frame: frame made at Tools/sim/recorder/SimCore.lua:1113
-                72.98  frame: SetOnUpdate Visions/RangeHint.lua:1113
+                82.41  frame: frame made at Tools/sim/recorder/SimCore.lua:1219
                 59.20  frame: SetOnUpdate Plates/PlateParts.lua:2874
                 55.82  hook SetStatusBarColor UnitStyle.lua:2763
                 55.82  hook SetStatusBarTexture UnitStyle.lua:2736
@@ -439,7 +438,7 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
                 55.49  hook SetValue Unit health color
                 54.17  hook UnitFramePortrait_Update Unit portrait dress
                 54.02  frame: FeatureLoop Style/CombatTextStyle.lua:2015
-                38.42  timer =(tail call):-1
+                41.29  timer =(tail call):-1
                 19.16  frame: SetOnUpdate Plates/PlateParts.lua:1097
                 17.42  frame: FeatureLoop Camera/CameraScripts.lua:3392
                 16.04  hook AddMessage ErrorWindow.lua:312
@@ -451,7 +450,6 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
                  5.98  frame: SetOnUpdate Camera/QuestCam.lua:1100
                  5.47  frame: SetOnUpdate Visions/QuestGlow.lua:1274
                  5.34  event DAMAGE_METER_COMBAT_SESSION_UPDATED: frame made at Visions/DamageVision.lua:1263
-                 4.69  frame: SetOnUpdate Visions/RangeLooks.lua:1216
                  4.51  timer Effects.lua:3374
                  3.81  timer Style/UnitStyle.lua:2631
                  3.78  frame: SetOnUpdate Frames.lua:7773
@@ -459,11 +457,14 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
                  2.57  event UNIT_HAPPINESS: frame made at Frames.lua:9343
                  2.49  frame: SetOnUpdate UI/TooltipParts.lua:843
                  2.45  event UNIT_SPELLCAST_FAILED: HookOnUpdate Frames.lua:608
+                 2.40  frame: SetOnUpdate Visions/RangeLooks.lua:1216
                  2.22  event UNIT_HEALTH: FeatureLoop Visions/HealVisionFrames.lua:914
+                 2.14  event SPELL_RANGE_CHECK_UPDATE: frame made at Visions/RangeHint.lua:1071
                  2.12  event UNIT_FLAGS: HookOnUpdate Frames.lua:15874
                  2.02  hook CompactUnitFrame_UpdateHealthColor Raid frame dress
                  1.99  hook CreateFrame FrameGuess.lua:45
                  1.94  hook ClearAllPoints PlateLayout.lua:312
+                 1.86  frame: SetOnUpdate Visions/RangeHint.lua:949
                  1.77  event UNIT_POWER_UPDATE: frame made at Atmosphere/ManaVision.lua:282
                  1.77  event UNIT_POWER_UPDATE: frame made at Frames.lua:14035
                  1.77  event UNIT_POWER_UPDATE: frame made at Frames.lua:8155
@@ -481,7 +482,7 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
                  1.23  event UNIT_SPELLCAST_FAILED: frame made at Frames.lua:5411
                  1.23  event UNIT_SPELLCAST_FAILED: frame made at Frames.lua:5873
                  1.23  event UNIT_SPELLCAST_FAILED: frame made at Style/PersonalManaCost.lua:226
-                 1.23  event UNIT_SPELLCAST_FAILED: frame made at Tools/sim/calibrate.lua:139
+                 1.23  event UNIT_SPELLCAST_FAILED: frame made at Tools/sim/calibrate.lua:131
                  1.04  frame: FeatureLoop Frames.lua:12717
                  1.01  hook CompactUnitFrame_UpdateAll Heal Vision frame alpha hook
                  1.01  hook CompactUnitFrame_UpdateAll Raid frame dress
@@ -489,7 +490,7 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
                  0.98  event UNIT_COMBAT: frame made at Style/CombatTextStyle.lua:2561
                  0.98  timer Style/CombatTextStyle.lua:2622
                  0.96  event UNIT_COMBAT: frame made at Style/CombatTextStyle.lua:2539
-                 0.94  timer Tools/sim/calibrate.lua:149
+                 0.94  timer Tools/sim/calibrate.lua:141
                  0.93  event CURSOR_CHANGED: frame made at QoL/DragEquip.lua:102
                  0.93  event GLOBAL_MOUSE_DOWN: FeatureLoop Camera/Camera.lua:1572
                  0.93  event GLOBAL_MOUSE_DOWN: frame made at Camera/Camera.lua:712
@@ -503,6 +504,7 @@ fight list rows at 5.07 s (rule,cine,fight,hold): 93 of 265 differ
                  0.90  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:14035
                  0.90  hook RefreshList PlateLayout.lua:1227
                  0.80  event UNIT_HEALTH: frame made at Visions/CardMoments.lua:1327
+                 0.78  event UNIT_HEALTH: frame made at Visions/RangeHint.lua:1016
                  0.68  hook CompactUnitFrame_UpdateCenterStatusIcon Effects.lua:821
                  0.68  hook CompactUnitFrame_UpdateCenterStatusIcon Heal Vision frame alpha hook
                  0.65  hook SetAlpha Frames.lua:1493

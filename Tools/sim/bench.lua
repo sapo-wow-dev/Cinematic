@@ -2002,15 +2002,19 @@ function Bench:Fire(event, ...)
 end
 
 -- A nameplate comes or goes: its frame made first, as the game does.
-function Bench:PlateAdded(unit)
+function Bench:PlateAdded(unit, poolTake)
 	local u = self.state.units[unit] or {}
 	self.state.units[unit] = u
 	u.exists = true
 	local plate = self.plates[unit]
+	-- (The game's faded pool frame this plate took, as recorded: "platePool"
+	-- took, Bench:FadedPool.)
+	local taken = not plate and poolTake and self.fadedPoolPlates and self.fadedPoolPlates[poolTake]
+	if taken then self.fadedPoolPlates[poolTake] = nil end
 	-- (A plate gone is kept and given to the next unit, as the game's pool does:
 	-- Cinematic's hooks on it stay, and the game's layout pass runs through them.)
-	if not plate and self.platePool and #self.platePool > 0 then
-		plate = table.remove(self.platePool)
+	if taken or (not plate and self.platePool and #self.platePool > 0) then
+		plate = taken or table.remove(self.platePool)
 		plate.namePlateUnitToken = unit
 		plate.UnitFrame.unit = unit
 		for _, f in ipairs(rawget(plate, "_simParts") or {}) do
@@ -2056,6 +2060,13 @@ end
 -- the minute left them in the game's pool. Its plate keeper checks each one
 -- every frame in a fight: about 8 a frame in qff5e's game, 5 plates up at
 -- most; the bench's pool started empty. Before counting starts.
+-- Each stays held until a plate up takes it as the recording says ("platePool"
+-- took "nameplate3:2": that plate's add took the 2nd, SimCore.lua
+-- Core.PoolTook): the game's pool is a stack (Pools.lua PopInactiveObject)
+-- holding frames no addon can list, so when one comes back out can't be
+-- worked out. Put in the bench's own pool instead, the next plate up took
+-- each at once: the keeper ran 5.04/s against the game's 47.73 on q77f9;
+-- kept out of it with nothing to take them, it ran every frame (82.41/s).
 function Bench:FadedPool(stream)
 	local alphas
 	for _, entry in ipairs(stream) do
@@ -2065,9 +2076,25 @@ function Bench:FadedPool(stream)
 		end
 	end
 	if alphas == nil then return 0 end
-	local made = 0
+	-- (Each "took" marks the add of its plate before it: the recorder can see
+	-- the frame only once the game's handler gave it, a moment after.)
+	for i, entry in ipairs(stream) do
+		if entry[2] == "s" and entry[3] == "platePool" and entry[4] == "took" then
+			local unit, k = tostring(entry[5]):match("^(.+):(%d+)$")
+			for j = i, 1, -1 do
+				local e = stream[j]
+				if e[2] == "e" and e[3] == "NAME_PLATE_UNIT_ADDED" and e[4] == unit then
+					if entry[1] - e[1] <= 0.5 then e.poolTake = tonumber(k) end
+					break
+				end
+			end
+		end
+	end
+	self.fadedPoolPlates = {}
+	local made, k = 0, 0
 	for text in tostring(alphas):gmatch("[^|]+") do
 		local alpha = tonumber(text)
+		k = k + 1
 		if alpha and alpha < 1 then
 			local plate = CreateFrame("Frame", nil, WorldFrame)
 			if not self:BuildPlate(plate, nil) or not rawget(plate, "UnitFrame") then
@@ -2077,6 +2104,7 @@ function Bench:FadedPool(stream)
 			if not ok then Add(self.count.errors, ("faded pool plate: %s"):format(tostring(err):sub(1, 140))) end
 			plate:Hide()
 			plate.UnitFrame:Hide()
+			self.fadedPoolPlates[k] = plate
 			made = made + 1
 		end
 	end
@@ -2122,7 +2150,7 @@ function Bench:Apply(entry)
 	elseif kind == "e" then
 		local event = entry[3]
 		if event == "NAME_PLATE_UNIT_ADDED" then
-			self:PlateAdded(entry[4])
+			self:PlateAdded(entry[4], entry.poolTake)
 		elseif event == "NAME_PLATE_UNIT_REMOVED" then
 			self:PlateRemoved(entry[4])
 		else

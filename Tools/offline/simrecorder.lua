@@ -64,7 +64,10 @@ local fight = false
 InCombatLockdown = function() return fight end
 local plates, targetHp = 0, 100
 -- (Each plate's unit frame at 0.354 alpha, faded: written to 0.01.)
+-- (plateFor: a plate given its own frame, as a test step sets it.)
+local plateFor = {}
 C_NamePlate = { GetNamePlateForUnit = function(unit)
+	if plateFor[unit] then return plateFor[unit] end
 	local n = tonumber((unit or ""):match("^nameplate(%d+)$") or "")
 	if n and n <= plates then return { UnitFrame = { GetAlpha = function() return 0.354 end } } end
 end }
@@ -186,6 +189,15 @@ wow.Fire("CHAT_MSG_SAY", "hello Sapo", "Aldren1-Stormrage", "Common", "", "Aldre
 SlashCmdList.SIMREC("mark Aldren1 waves")
 questCount = 2
 wow.Fire("QUEST_LOG_UPDATE")
+-- (Plates up taking released frames from the game's pool: nameplate9 the 2nd
+-- faded one, given before our handler; nameplate10 the 1st, given only a
+-- moment after the event, as when the game's handler runs after ours.)
+plateFor.nameplate9 = { UnitFrame = allFrames[4] }
+wow.Fire("NAME_PLATE_UNIT_ADDED", "nameplate9")
+plateFor.nameplate10 = {}
+wow.Fire("NAME_PLATE_UNIT_ADDED", "nameplate10")
+plateFor.nameplate10.UnitFrame = allFrames[2]
+Run(0.1)
 -- (A Cooldown Manager icon refreshed: its cooldown written, its start from now.)
 ns.SimCore.IconCooldown({ isOnActualCooldown = true, cooldownStartTime = GetTime() - 2, cooldownDuration = 8 },
 	"EssentialCooldownViewer.abc")
@@ -250,6 +262,9 @@ Check("a plate's alpha as shown, to 0.01 (which plates were faded); you with no 
 Check("the game's released plate frames Cinematic still holds faded, at the start: how many, their alphas "
 	.. "(an up plate's left out)", Has(lines, "^0%.000\ts\tplatePool\tfaded\t2$") ~= nil
 	and Has(lines, "^0%.000\ts\tplatePool\talphas\t0|0%.35$") ~= nil, Has(lines, "platePool"))
+Check("a plate up that took one of those frames: which one, at once or a moment after the event (the game's "
+	.. "handler first or ours)", Has(lines, "\ts\tplatePool\ttook\tnameplate9:2$") ~= nil
+	and Has(lines, "\ts\tplatePool\ttook\tnameplate10:1$") ~= nil, Has(lines, "\ttook\t"))
 local wrath = rec.spells and rec.spells[5176]
 Check("your bars' spells kept with their slots, ranges and kind; each unit's range answers for them; interact "
 	.. "distances out of fights only (never asked in one)", wrath and wrath.slots == "1" and wrath.maxRange == 30

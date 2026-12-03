@@ -438,6 +438,18 @@ return function(bench, Read, Partial)
 			return u._inRangeMap[id]
 		end),
 	}
+	-- The game's range checks switched on and off per spell (a client that
+	-- has it: Forever; RangeHint's event mode, RangeHint.lua eventMode, reads
+	-- it with rawget). The answers come as the recorded
+	-- SPELL_RANGE_CHECK_UPDATE events; the bench keeps which spells are on.
+	-- (Missing before 2026-12-03, RangeHint polled every frame on the bench:
+	-- RangeHint.lua:1113 73/s on q77f9, 0 in the game.)
+	if Has("C_Spell.EnableSpellRangeCheck") then
+		spellAPI.EnableSpellRangeCheck = Read("C_Spell.EnableSpellRangeCheck", function(spell, enable)
+			bench.rangeChecks = bench.rangeChecks or {}
+			bench.rangeChecks[spell] = enable and true or nil
+		end)
+	end
 	-- A unit's interact distances, recorded out of fights (nil in one, as
 	-- Cinematic never asks then: the game blocks it on plate tokens).
 	_G.CheckInteractDistance = Read("CheckInteractDistance", function(unit, index)

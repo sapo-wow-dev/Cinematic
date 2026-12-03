@@ -379,6 +379,37 @@ do
 	Check("Enemies in yd fade runs within 25% of the game's pace with the recorded range answers",
 		game and bench and game > 0 and math.abs(bench - game) / game <= 0.25,
 		("%s vs the game's %s"):format(tostring(bench), tostring(game)))
+	-- (RangeHint on the game's range checks, C_Spell.EnableSpellRangeCheck on
+	-- the bench since 2026-12-03: without it, it polled every frame, its
+	-- :1113 loop 72.98/s bench-only and the :947 one never ran.)
+	-- (Its loops added up: a loop is named by its line, which moves as
+	-- RangeHint.lua is edited after the recording, 947 to 949 the same day.)
+	local hintGame, hintBench = 0, 0
+	for g, b in text:gmatch("\n%s*([%d.]+)%s+([%d.]+)%s+[^\n]-loop RangeHint%.lua:%d+") do
+		hintGame, hintBench = hintGame + tonumber(g), hintBench + tonumber(b)
+	end
+	Check("RangeHint runs on the game's range checks, as in the game: its loops at the game's pace (within 25%), "
+		.. "no per-frame polling", hintGame > 0 and math.abs(hintBench - hintGame) / hintGame <= 0.25,
+		("%.2f vs the game's %.2f"):format(hintBench, hintGame))
+end
+
+-- The Forever minute with the pool's frames taken (q7b26, 2026-12-03 06:23, a
+-- fight by mobs; Tools/sim/scenarios/calibrate-took-forever): the 3 faded
+-- frames at the start went to plates at 1.7, 48.9 and 49.0 s ("platePool"
+-- took), handed over the same on the bench. Held: the plate keeper within 10%
+-- of the game's pace (82.13/s game, 89.16 bench). Off, not checked:
+-- RangeHint's loop (2.70/s game, 0.12 bench), not known why.
+do
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-took-forever --saved "%s" 2>&1')
+		:format(saved))
+	pipe:read("*a")
+	pipe:close()
+	local file = io.open("Tools/sim/calibration/calibrate-took-forever.txt")
+	local text = file and file:read("*a") or ""
+	if file then file:close() end
+	local game, bench, verdict = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-Plate keeper\n")
+	Check("the plate keeper runs at the game's pace with the pool's frames taken when the game took them (within 10%)",
+		verdict == "ok", ("%s vs the game's %s"):format(tostring(bench), tostring(game)))
 end
 
 -- The retail minute (simhere, 2026-12-03 05:24, Silvermoon, the level 90
