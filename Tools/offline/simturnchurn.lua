@@ -24,7 +24,9 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
 
-local SCENARIO = "Tools/sim/scenarios/calibrate-turn-forever.lua"
+-- (`simturnchurn.lua walkturn` plays the walking and turning minute instead: /cine debug simcalturn's walk step,
+-- calibrate-walkturn-forever.lua, the same fixes held while you auto-run along a street.)
+local SCENARIO = ("Tools/sim/scenarios/calibrate-%s-forever.lua"):format(arg and arg[1] or "turn")
 local SAVED = "C:/Program Files (x86)/World of Warcraft/_forever_/WTF/Account/LORDZEPPELIN/SavedVariables/CinematicDev.lua"
 local function Exists(path)
 	local f = io.open(path, "r")
@@ -129,6 +131,16 @@ do
 		debug.setupvalue(ns.UpdatePlates, k, Counting) -- (the cell the old body's own recursion shares)
 	end
 end
+-- (Frames a plate was given a unit in: the row looks' flush is one a frame, so its timers are held to these, not
+-- to plates: 0.73 a plate walking, few plates a frame, with one a frame as wanted.)
+local framesWithAdd, lastAddFrame = 0, nil
+local addWatch = CreateFrame("Frame")
+addWatch:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+addWatch:SetScript("OnEvent", function()
+	if bench.counting and bench.count.frames ~= lastAddFrame then
+		framesWithAdd, lastAddFrame = framesWithAdd + 1, bench.count.frames
+	end
+end)
 bench:Play(scenario, { profile = nil, plain = false })
 
 local frames, seconds = math.max(bench.count.frames, 1), bench:Seconds()
@@ -157,7 +169,7 @@ print(("played %.0f s, %d frames, %d plates given a unit"):format(seconds, frame
 -- Plate layout: a plate seen before isn't laid out by the added event (the game's pass has, or the flush
 -- will), and the event makes nothing for it. (A plate's first sight hooks it: ~64 KB once, both versions.)
 Check("plate layout: the added event lays out no plate seen before (old: every one, 604 here)",
-	added.again > 100 and added.laidOut == 0, ("%d of %d"):format(added.laidOut, added.again))
+	added.again > 50 and added.laidOut == 0, ("%d of %d"):format(added.laidOut, added.again)) -- (84 walking)
 Check("plate layout: the added event makes under 0.2 KB for a plate seen before (old 4.3)",
 	added.again > 0 and added.againKb / added.again < 0.2, ("%.3f KB a call"):format(added.againKb / math.max(added.again, 1)))
 local flush = Jobs("^loop PlateLayout%.lua")
@@ -187,6 +199,13 @@ local dress = Jobs("^Raid frame dress$")
 Check("raid frame dress: under 1.5 reads a call (old 3.4: two switches and the name, every plate)",
 	dress.runs > 0 and dress.reads / dress.runs < 1.5, ("%.2f a call, %d calls"):format(dress.reads /
 	math.max(dress.runs, 1), dress.runs))
+-- The game's CompactUnitFrame_UpdateName (every mouseover and soft target change) redoes only the name of a
+-- frame already dressed (RaidStyle.lua's DressName): it was a whole Dress, ~33 a second on the party frame
+-- walking past NPCs (2026-12-03, the walking and turning minute).
+local dressName = Jobs("^Raid frame name$")
+Check("raid frame dress: under 20 reads a second in whole dresses (old 331 walking, 192 turning; fixed 4, 5)",
+	dressName.runs > 0 and dress.reads / seconds < 20, ("%.0f a second; the name alone %d calls, %.0f reads a second")
+	:format(dress.reads / seconds, dressName.runs, dressName.reads / seconds))
 
 -- Raid markers: only the plates given a unit.
 local markers = Jobs("^timer Effects%.lua")
@@ -195,8 +214,9 @@ Check("raid markers: under 200 reads a second in Effects' timers (old ~1600: eve
 
 -- Timers a plate.
 local rowLook = Made("PlateRowLook%.lua")
-Check("row looks: under 0.7 timers a plate given a unit (old 1: one each)", plateAdds > 0 and rowLook / plateAdds < 0.7,
-	("%d timers, %d plates"):format(rowLook, plateAdds))
+Check("row looks: one timer a frame with a plate given a unit at most (old 1 a plate)", plateAdds > 0
+	and rowLook <= framesWithAdd and (framesWithAdd == plateAdds or rowLook < plateAdds),
+	("%d timers, %d frames with a plate added, %d plates"):format(rowLook, framesWithAdd, plateAdds))
 local combatText = Made("CombatTextStyle%.lua")
 Check("combat text: no timer for a plate going with no number on it (old ~600)", combatText < 20,
 	("%d timers"):format(combatText))

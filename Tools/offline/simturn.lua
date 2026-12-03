@@ -266,7 +266,7 @@ else
 		["Update tick"] = R3 .. " (x1.00 to x1.13)", ["UpdatePlates"] = R3 .. " (x0.88 to x1.05)",
 		["UpdateFrames"] = R3 .. " (x1.05 to x1.11)", ["Plate marks When check"] = R3 .. " (x0.78 to x0.89)",
 		["Plates refresh step"] = R3 .. " (x0.99 to x1.16)", ["Core events"] = R3 .. " (x0.68 to x0.78)",
-		["Raid frame dress"] = R3 .. " (x1.33 to x1.42)", ["Camera director guard"] = R3 .. " (x0.87 to x1.21)",
+		["Camera director guard"] = R3 .. " (x0.87 to x1.21)",
 		["Shoulder Cam driver"] = R3 .. " (x0.95 to x1.03)", ["Camera director"] = R3 .. " (x0.70 to x0.88)",
 	}
 	-- Off, not checked, and why (the same 3 runs).
@@ -275,6 +275,8 @@ else
 		["Plate parts events"] = "within 2x but near the high edge (x1.63 to x1.67)",
 		["Enemies in yd fade"] = "x0.48, ok, x0.48 (bench 0.0136 to 0.0155 ms against the game's 0.0283)",
 		["Plate keeper"] = "x0.35, x0.38, ok (bench 0.0103 to 0.0171 ms against the game's 0.0292)",
+		["Raid frame dress"] = "x0.03 to x0.11 since the name hook redoes only the name (RaidStyle.lua's DressName, 2026-12-03): "
+			.. "the minute's game rows are the old code's; held again (x1.33 to x1.42 before) once it's recorded anew",
 		["Plate wake"] = "not among frametime.lua's 20 rows on q79b7",
 		["frames pass: targets"] = "a profiled part of Raid frame dress the bench gives no time",
 		["frames pass: applying"] = "a profiled part of Raid frame dress the bench gives no time",

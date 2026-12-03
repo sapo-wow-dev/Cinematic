@@ -206,6 +206,24 @@ local function GarbageByRow(r, key, header, ask)
 	r:Verdict(#rows > 0, ("%s: garbage by row logged (%d rows, %.1f KB a second)"):format(key, #rows, summary.kb or 0))
 end
 
+-- The nameplate settings as the minute starts, and Cinematic's friendly player plates rule (Effects.lua's
+-- FRIEND_PLAYER_CVARS: in CineMode their plates are on only where a row can show them). A minute in Stormwind with
+-- 100 players around held 5 to 11 plates (q6fe3, q1fca, 2026-12-03) and nothing said why. "-": the client hasn't
+-- the setting.
+local PLATE_SETTINGS = { "nameplateShowAll", "nameplateShowEnemies", "nameplateShowEnemyPlayers", "nameplateShowFriends",
+	"nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs", "nameplateShowOnlyNameForFriendlyPlayerUnits",
+	"nameplateMaxDistance" }
+local function PlateSettings()
+	local list = {}
+	for _, name in ipairs(PLATE_SETTINGS) do
+		local ok, value = pcall(GetCVar, name)
+		list[#list + 1] = name .. "=" .. ((ok and value ~= nil) and tostring(value) or "-")
+	end
+	local rule = ns.plates and ns.plates.FRIEND_PLAYER_CVARS
+	list[#list + 1] = "friendly player plates rule " .. (rule == nil and "none" or (rule.active and "on" or "off"))
+	return table.concat(list, ", ")
+end
+
 -- One minute: the stream and the profiler together.
 local function Calibrate(r, key, ask)
 	if ns.IsProfiling and ns.IsProfiling() then
@@ -221,7 +239,8 @@ local function Calibrate(r, key, ask)
 		-- moment: the work a login starts later (the profiles' warm-up, 15 s
 		-- in) fell inside every replay, 2026-12-02.)
 		sinceLogin = ("%.1f"):format(GetTime() - loadedAt),
-		chatWindows = Core.ChatWindows() }
+		chatWindows = Core.ChatWindows(), plateSettings = PlateSettings() }
+	r:Log(("simcal %s plate settings|%s"):format(key, header.plateSettings))
 	-- (The saved table is the stream's target: its frameMap lands there too.)
 	local target = { header = header, lines = {}, frames = {} }
 	local minutes, why = ns.SimCalibrationMinutes()
@@ -745,7 +764,8 @@ end
 
 -- The profiled turning window after the minute (the stream off): the game's
 -- rows into the minute's header.
-local function TurningRows(r, header)
+local function TurningRows(r, header, profiled)
+	profiled = profiled or TURN.profiled
 	local before = ns.lastProfile
 	local frames, ours = {}, {}
 	local meter = CreateFrame("Frame")
@@ -756,8 +776,8 @@ local function TurningRows(r, header)
 	end)
 	plateCount.n, plateCount.on = 0, true
 	local started = GetTime()
-	ns.StartProfile(TURN.profiled + 15, true, false)
-	r:Sleep(TURN.profiled)
+	ns.StartProfile(profiled + 15, true, false)
+	r:Sleep(profiled)
 	local log, print = ns.Log, ns.Print
 	ns.Log = function(category, ...) if category ~= "cpu" then return log(category, ...) end end
 	ns.Print = function() end
@@ -798,8 +818,49 @@ local function TurningRows(r, header)
 	r:Verdict(#list > 0, ("turning profiled: %d rows kept in the minute's header"):format(#list))
 end
 
+-- The walking and turning minute (2026-12-03, the user: "do we have a simulation for moving and spinning the
+-- camera in a city?": the turn minute stands still, city-walk-forever doesn't turn). An addon can't walk you
+-- (MoveForwardStart is only the game's key bindings' and move pad's), so you press auto-run and the step starts
+-- when you move; then the camera turns as in the turn minute. Shorter than it (a street's long enough at run
+-- speed: ~7 yards a second). Saved as "walkturn" (calibrate-walkturn-<client>.lua), the turn minute left as it
+-- is. What it held is sampled twice a second (moving, yards covered, plates up) into its header, so a stop
+-- against a wall shows.
+local WALK = { seconds = 30, garbage = 10, profiled = 10, every = 0.5 }
+local walk = {}
+local function WalkSample()
+	local s = walk.samples
+	if not s then return end
+	s.n = s.n + 1
+	local okMoving, moving = pcall(IsPlayerMoving)
+	if okMoving and moving then s.moving = s.moving + 1 end
+	if IsResting and IsResting() then s.resting = s.resting + 1 end
+	if IsMounted and IsMounted() then s.mounted = s.mounted + 1 end
+	local up = PlatesUp()
+	s.plates, s.platesMax = s.plates + up, math.max(s.platesMax, up)
+	local okPos, y, x = pcall(UnitPosition, "player")
+	if okPos and type(y) == "number" and type(x) == "number" then
+		if s.y then
+			local step = math.sqrt((y - s.y) ^ 2 + (x - s.x) ^ 2)
+			s.yards = s.yards + step
+			if step < 0.5 then s.stalled = s.stalled + 1 end
+		end
+		s.y, s.x = y, x
+	else
+		s.noPosition = true
+	end
+end
+local function WalkWatch(on)
+	if walk.ticker then walk.ticker:Cancel() end
+	walk.ticker = nil
+	if on then
+		walk.samples = { n = 0, moving = 0, resting = 0, mounted = 0, plates = 0, platesMax = 0, yards = 0, stalled = 0 }
+		walk.ticker = C_Timer.NewTicker(WALK.every, WalkSample)
+	end
+end
+
 local function TurnPutBack()
 	Turner(false)
+	WalkWatch(false)
 	driver:Hide()
 	drive.block, drive.prev = nil, nil
 	if drive.active then
@@ -808,8 +869,10 @@ local function TurnPutBack()
 	end
 	collectgarbage("restart")
 	plateCount.on = false
-	if ns.simCalibrateSecondsTurn then
-		ns.simCalibrateSeconds, ns.simCalibrateSecondsTurn = ns.simCalibrateSecondsTurn.was, nil
+	local held = ns.simCalibrateSecondsTurn
+	if held then
+		ns.simCalibrateSeconds, ns.simCalibrateSecondsTurn = held.was, nil
+		if held.walk then ns.simCalibrateGarbageSeconds = held.garbage end
 	end
 	return PutBack() .. "; camera stopped, probes away"
 end
@@ -823,7 +886,8 @@ ns.TestKit.Define({
 		.. "recorded and profiled while the test turns the camera in short bursts, for the replay bench",
 	-- (Any busy spot: the test counts the plates itself. Pinned to Stormwind in the queue, 2026-12-03, the user: "this
 	-- test requiring stormwind is bad".)
-	needs = "a busy spot with 20+ nameplates up (any city), out of a fight",
+	needs = "a busy spot with 20+ nameplates up (any city), out of a fight; the walk step: a city street, your plate "
+		.. "settings as you play, you press auto-run",
 	cineMode = true,
 	gamepad = false, -- (as the other minutes')
 	files = FILES,
@@ -890,6 +954,82 @@ ns.TestKit.Define({
 				local need = ns.simCalTurnPlates or TURN.plates
 				r:Verdict(rate >= need, ("plates came or went %.1f a second while turning (a crowd's: %d+)"):format(rate,
 					need))
+			end },
+		{ key = "walk", title = ("walking and turning: you auto-run along a street, the test turns the camera; a %d s "
+			.. "minute recorded and profiled, then %d s profiled"):format(WALK.seconds, WALK.profiled),
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: walking and turning is measured out of one") end
+				r:WaitFor(("Face down a long street among nameplates (any city), out of a fight, then PRESS auto-run: "
+					.. "the test starts when you move. Hands off the camera then, about %d s: the test turns it itself in "
+					.. "short bursts (%.1f s, then %.1f s still). Walking pace is fine (a short street); steer with the "
+					.. "turn keys if a wall comes. Recorded as you play: your nameplate settings as they are.\n"
+					.. "Plates up now: %d."):format(WALK.seconds + WALK.garbage + WALK.profiled, TURN.burst, TURN.pause,
+					PlatesUp()), { check = function()
+					return IsPlayerMoving() and "moving"
+				end })
+				r:Log(("simcal walk place|%s|%s|plates up %d|fps %.0f"):format(tostring(GetRealZoneText() or "?"),
+					tostring(GetSubZoneText() or ""), PlatesUp(), tonumber(GetFramerate()) or 0))
+				local was, wasGarbage = ns.simCalibrateSeconds, ns.simCalibrateGarbageSeconds
+				ns.simCalibrateSecondsTurn = { was = was, garbage = wasGarbage, walk = true }
+				ns.simCalibrateSeconds = was or WALK.seconds
+				ns.simCalibrateGarbageSeconds = wasGarbage or WALK.garbage
+				plateCount.n, plateCount.on = 0, true
+				local started = GetTime()
+				WalkWatch(true)
+				Turner(true)
+				-- (No pcall: its Sleeps can't yield through one. The put back stops the camera and the sampler.)
+				Calibrate(r, "walkturn", "Hands off: auto-running, the test turns the camera in short bursts")
+				plateCount.on = false
+				local rate = plateCount.n / math.max(0.1, GetTime() - started)
+				ns.simCalibrateSeconds, ns.simCalibrateSecondsTurn = was, nil
+				ns.simCalibrateGarbageSeconds = wasGarbage
+				local minutes = ns.SimCalibrationMinutes()
+				local header = minutes and minutes.walkturn and minutes.walkturn.header
+				if not header then
+					Turner(false)
+					WalkWatch(false)
+					return r:Fail("walk: nothing saved")
+				end
+				if tostring(header.cineOff or ""):find("error", 1, true) then
+					r:Fail(("walk: CineMode was off for an error (%s): the minute isn't the game's usual"):format(
+						tostring(header.cineOff)))
+				end
+				r:Prompt("Hands off: auto-running, the test turns the camera in short bursts", "turning, profiled",
+					WALK.profiled, nil, true)
+				TurningRows(r, header, WALK.profiled)
+				Turner(false)
+				WalkWatch(false)
+				-- (What the walk held, the minute and the profiled window both: the samples are stopped now.)
+				local s = walk.samples
+				local n = math.max(1, s.n)
+				local tags = {}
+				if s.resting / n > 0.5 then tags[#tags + 1] = "city" end
+				if s.platesMax >= 20 then tags[#tags + 1] = "crowd" end
+				if s.moving / n > 0.3 then tags[#tags + 1] = "moving" end
+				if s.mounted / n > 0.5 then tags[#tags + 1] = "mounted" end
+				tags[#tags + 1] = "turning"
+				header.situation = table.concat(tags, ",")
+				header.turning = ("bursts of %.1f s at %.2f, %.1f s still between, left then right, while auto-running; "
+					.. "%d bursts"):format(TURN.burst, TURN.speed, TURN.pause, turning.bursts)
+				header.walking = ("moving %d%% of samples, %.0f yards (%.1f a second), stalled %d%% (under 0.5 yd a "
+					.. "sample)%s"):format(100 * s.moving / n, s.yards, s.yards / math.max(0.1, GetTime() - started),
+					100 * s.stalled / n, s.noPosition and ", no position (UnitPosition)" or "")
+				header.platesUp = ("%.1f avg, %d max"):format(s.plates / n, s.platesMax)
+				header.plateEvents = ("%.1f"):format(rate)
+				local costs = turnCosts or CinematicDB.simCalCosts
+				if costs then header.callCosts = costs end
+				r:Log(("simcal walk|situation %s|%s|plates %s, came or went %.1f a second|%d bursts"):format(
+					header.situation, header.walking, header.platesUp, rate, turning.bursts))
+				-- (Moving most of the minute: a run into a wall at once is turning standing still, the turn minute's.)
+				r:Verdict(s.moving / n >= 0.7 and s.stalled / n < 0.3, ("walking: moving %d%% of the minute, stalled %d%%"
+					.. " (70%%+ and under 30%% wanted: a long street)"):format(100 * s.moving / n, 100 * s.stalled / n))
+				-- (Logged, not a verdict: the minute is as you play. In CineMode friendly players' plates are on
+				-- only where a row shows them, so 100 players around gave 5 to 11 plates, q1fca; the settings
+				-- say which. The user, 2026-12-03: record it as played.)
+				header.plateSettingsEnd = PlateSettings()
+				r:Log(("simcal walk plates|came or went %.1f a second (a crowd's: %d+)|%s|at the end: %s"):format(rate,
+					ns.simCalTurnPlates or TURN.plates, header.platesUp, header.plateSettingsEnd))
+				r:WaitFor("Done: STOP auto-run.", { check = function() return not IsPlayerMoving() and "stopped" end })
 			end },
 	},
 })

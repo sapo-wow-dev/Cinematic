@@ -1528,20 +1528,38 @@ ns.TestKit.Define({
 			end
 			if ns.RangeStyleOpenTab then ns.RangeStyleOpenTab(1) end
 			r:Sleep(0.3)
-			local previewShape = ns.rangeHintStylePreview and ns.rangeHintStylePreview.parts.shape
-			local markRows = Rows()
-			local markTex = previewShape and previewShape:GetTexture()
-			r:Verdict(markRows.rangeHintShape and markRows.rangeHintWeight and not markRows.rangeHintIconTint
-				and tostring(markTex):find("RangeArt"), ("Mark: Shape and Line shown, no Icon rows, preview our art (%s)"):format(
-				tostring(markTex)))
+			-- (Run q8343: the preview's shape read nil both times, and Mark's rows
+			-- failed with no word of which. The state logged in full: the rows
+			-- seen, the preview drawn or not (cineShown), the shape and its holder.)
+			local preview = ns.rangeHintStylePreview
+			local previewShape = preview and preview.parts and preview.parts.shape
+			local function State(label)
+				local rows = Rows()
+				local keys = {}
+				for key in pairs(rows) do keys[#keys + 1] = key end
+				table.sort(keys)
+				local all = 0
+				for _ in pairs(host and host.body and host.body.rows or {}) do all = all + 1 end
+				local tex = previewShape and previewShape:GetTexture()
+				r:Log(("%s: picked %s, rows %d made, shown: %s; preview shown %s, drawn %s, shape shown %s, texture %s, holder alpha %.2f, host part %s"):format(
+					label, tostring(ns.rangeLookPicked), all, table.concat(keys, " "), tostring(preview and preview:IsVisible()),
+					tostring(preview and preview.cineShown), tostring(previewShape and previewShape:IsShown()), tostring(tex),
+					preview and preview.holder and preview.holder:GetAlpha() or -1, tostring(host and host.partId)))
+				return rows, tex
+			end
+			local markRows, markTex = State("Mark")
+			r:Verdict(markRows.rangeHintShape and markRows.rangeHintWeight and not markRows.rangeHintIconTint,
+				"Mark: Shape and Line shown, no Icon rows")
+			r:Verdict(markTex ~= nil and tostring(markTex):find("RangeArt") ~= nil,
+				("Mark: the preview draws our art (%s)"):format(tostring(markTex)))
 			ns.OpenRangeLookStyle("spell")
 			r:Sleep(0.8)
-			local spellRows = Rows()
-			local spellTex = previewShape and previewShape:GetTexture()
-			r:Verdict(ns.rangeLookPicked == "spell" and ns.rangeHintStylePreview:IsVisible() and not spellRows.rangeHintShape
-				and not spellRows.rangeHintWeight and spellRows.rangeHintIconTint and spellRows.rangeHintIconRound
-				and not tostring(spellTex):find("RangeArt"),
-				("Spell icon: its page, the Icon rows, no Shape or Line, preview the spell's icon (%s)"):format(tostring(spellTex)))
+			local spellRows, spellTex = State("Spell icon")
+			r:Verdict(ns.rangeLookPicked == "spell" and preview:IsVisible() and not spellRows.rangeHintShape
+				and not spellRows.rangeHintWeight and spellRows.rangeHintIconTint and spellRows.rangeHintIconRound,
+				"Spell icon: its page, the Icon rows, no Shape or Line")
+			r:Verdict(spellTex ~= nil and not tostring(spellTex):find("RangeArt"),
+				("Spell icon: the preview draws the spell's icon (%s)"):format(tostring(spellTex)))
 			r:Shot("Range Look Style on Spell icon")
 			ns.OpenRangeLookStyle("chevron")
 			r:Sleep(0.5)

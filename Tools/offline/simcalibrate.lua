@@ -185,8 +185,13 @@ local t = 0
 -- again to resize it: the stack names Interface/AddOns/CinematicDev/.)
 local OwnShow = loadstring("local frame = ... frame:Show()", "@UI/TooltipParts.lua")
 local cShowAt -- (the city minute: the game shows a hidden frame from C, then Cinematic calls Show on it)
+-- (simcalturn's walk step: you auto-run, 3 yards a second along y while walking.)
+local walking, walkY = false, 0
+IsPlayerMoving = function() return walking end
+UnitPosition = function(unit) if unit == "player" then return walkY, 0, 0, 0 end end
 local function World(dt)
 	t = t + dt
+	if walking then walkY = walkY + 3 * dt end
 	if cShowAt and t >= cShowAt then
 		cShowAt = nil
 		rawset(PlayerFrame.Content, "_shown", true)
@@ -269,13 +274,14 @@ local function Click(button) button:GetScript("OnClick")(button, "LeftButton") e
 ns.simCalibrateSeconds = 5 -- (short minutes: the logic is the same, the run stays under a minute)
 ns.simCalibrateGarbageSeconds = 3 -- (the garbage by row window after each minute, short too)
 -- (Two tests, one place each: the fight minute, then the city's.)
-local function RunMinute(command, fighting)
+local function RunMinute(command, fighting, onTick)
 	ns.HandleSlash(command)
 	local clicked = false
 	for _ = 1, 3000 do
 		Advance(0.5)
 		local run = ns.TestKit.Running()
 		if not run then break end
+		if onTick then onTick(run) end
 		local buttons = run.buttons or {}
 		if not clicked and buttons.Ready then
 			clicked = true
@@ -303,7 +309,16 @@ MoveViewRightStart = function() turnCalls, turningNow = turnCalls + 1, "right" e
 MoveViewLeftStop = function() if turningNow == "left" then turningNow = nil end end
 MoveViewRightStop = function() if turningNow == "right" then turningNow = nil end end
 ns.simCalTurnPlates = 1
-RunMinute("debug simcalturn", false)
+-- (The walk step: you press auto-run at its prompt, and stop at its last one, after its result line.)
+local walkStarted, walkStopped = false, false
+RunMinute("debug simcalturn", false, function(run)
+	if not (run.step and run.step.key == "walk") then return end
+	if not walkStarted then
+		walkStarted, walking = true, true
+	elseif walking and Has(CinematicDB.simCalTurnTestLog or {}, "simcal walk|") then
+		walking, walkStopped = false, true
+	end
+end)
 ns.simCalTurnPlates = nil
 fight = false
 -- (simhere: anywhere, a new minute each run, the three newest kept; four
@@ -455,6 +470,39 @@ do
 		tostring(h.turning)))
 	Check("simcalturn: the minute's length put back as it was", ns.simCalibrateSeconds == 5
 		and ns.simCalibrateSecondsTurn == nil, tostring(ns.simCalibrateSeconds))
+	-- (The walk step: started on your auto-run, saved as "walkturn" with what it held, the camera turned and
+	-- stopped, the garbage window's length put back, and it waited for you to stop.)
+	local walk = cal.walkturn
+	local w = walk and walk.header or {}
+	Check("simcalturn walk: started when you moved (its wait woke on moving)", walkStarted
+		and Has(turnLog, "got it after [%d.]+ s: \"moving\"") ~= nil, Has(turnLog, "got it after [%d.]+ s: \"m"))
+	Check("simcalturn walk: the minute saved as \"walkturn\", recorded (lines, frames)", walk and #walk.lines > 10
+		and #walk.frames > 20, walk and (#walk.lines .. " lines, " .. #walk.frames .. " frames"))
+	Check("simcalturn walk: its situation moving and turning, the yards walked in its header",
+		(w.situation or ""):find("moving", 1, true) and (w.situation or ""):find("turning", 1, true)
+		and (tonumber((w.walking or ""):match("(%d+) yards")) or 0) > 10, tostring(w.situation) .. "; " .. tostring(w.walking))
+	Check("simcalturn walk: the profiled rows and the costs in its header", type(w.gameMs) == "table"
+		and next(w.gameMs) ~= nil and type(w.callCosts) == "table" and (w.turning or ""):find("auto%-running") ~= nil)
+	Check("simcalturn walk: the moving verdict passed, the plates logged (not a verdict: the minute as you play)",
+		Has(turnLog, "verdict PASS walk: walking: moving") ~= nil and Has(turnLog, "simcal walk plates|came or went") ~= nil
+		and not Has(turnLog, "verdict %u+ walk: plates"), Has(turnLog, "simcal walk plates|"))
+	-- (Every minute says its nameplate settings and the friendly player plates rule; the walk's at its end too.)
+	local settingsOk = true
+	for key, minute in pairs(cal) do
+		local s = type(minute) == "table" and minute.header and minute.header.plateSettings
+		if type(key) == "string" and #(minute.lines or {}) > 0 and not (s and s:find("nameplateShowFriendlyPlayers=", 1, true)
+			and s:find("friendly player plates rule ", 1, true)) then
+			settingsOk = false
+			print("  no plate settings in " .. key)
+		end
+	end
+	Check("every minute saved its nameplate settings and the friendly player plates rule; the walk's at its end too",
+		settingsOk and (w.plateSettingsEnd or ""):find("nameplateShowAll=", 1, true) ~= nil
+		and Has(turnLog, "simcal walkturn plate settings|") ~= nil, w.plateSettings)
+	Check("simcalturn walk: waited for you to stop auto-run, the camera stopped", walkStopped
+		and Has(turnLog, "got it after [%d.]+ s: \"stopped\"") ~= nil and turningNow == nil, tostring(walkStopped))
+	Check("simcalturn walk: the garbage window's length put back", ns.simCalibrateGarbageSeconds == 3,
+		tostring(ns.simCalibrateGarbageSeconds))
 end
 -- (simhere: the scripts probe and the frames it maps logged, a new "here-"
 -- minute saved with what it held (situation, turning from half way), the

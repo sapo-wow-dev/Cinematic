@@ -92,7 +92,7 @@ local HOT = {
 	["Camera/ShoulderCam.lua"] = { "Shoulder Cam driver", "Shoulder Cam follower" }, -- (driver: the poller's and follower's loops as one, 2026-12-02)
 	["UI/CooldownStacks.lua"] = { "Cooldown stacks", "Cooldown stacks events" },
 	["Frames.lua"] = { "Cooldown keybinds", "Cooldown numbers", "Unit frame parts events", "Unit frame parts loop" },
-	["Style/RaidStyle.lua"] = { "Raid frame dress", "Raid health color" },
+	["Style/RaidStyle.lua"] = { "Raid frame dress", "Raid health color", "Raid frame name" },
 	["Plates/PlateParts.lua"] = { "Plate parts easer", "Plate marks When check", "Plate parts mouseover watch",
 		"Plate parts events" },
 	["Core.lua"] = { "Camera speed watch" },

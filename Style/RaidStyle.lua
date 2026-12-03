@@ -313,13 +313,30 @@ end
 
 -- (Timed, every path: the game's hooks below and each refresh's members.
 -- 2026-11-28 profiler audit.)
+-- The game's CompactUnitFrame_UpdateName sets only the name (shown, text, color), on every mouseover and soft
+-- target change: ~33 a second on the party frame walking past NPCs (the walking and turning minute, 2026-12-03),
+-- each a whole Dress. Only the name again then, once the frame's been dressed whole; its first sight and the
+-- put back as both switches go off still the whole Dress.
+local function DressName(frame)
+	if dressing or not frame then return end
+	local id = memberOf[frame]
+	if id == false then return end
+	local active = ns.StyleOn("rfStyle")
+	if id == nil or not dressed[frame] or not (active or ns.StyleOn("irStyle")) then return Dress(frame) end
+	if not ns.Reachable(frame) then return end
+	dressing = true
+	ns.UnitStyleDressName(frame.name, active and View(id) or nil, frame.displayedUnit or frame.unit)
+	dressing = false
+end
 Dress = ns.Profiled("Raid frame dress", Dress)
+DressName = ns.Profiled("Raid frame name", DressName)
 -- The game sets a frame up, recolors its health and writes its name as
 -- members come and go: ours again after it.
 for _, name in ipairs({ "DefaultCompactUnitFrameSetup", "DefaultCompactMiniFrameSetup", "CompactUnitFrame_UpdateAll",
-	"CompactUnitFrame_UpdateHealthColor", "CompactUnitFrame_UpdateName" }) do
+	"CompactUnitFrame_UpdateHealthColor" }) do
 	if type(_G[name]) == "function" then hooksecurefunc(name, Dress) end
 end
+if type(_G.CompactUnitFrame_UpdateName) == "function" then hooksecurefunc("CompactUnitFrame_UpdateName", DressName) end
 local watcher = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_LOGIN", "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_ENABLED" }) do
 	watcher:RegisterEvent(event)
