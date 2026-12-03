@@ -1789,6 +1789,9 @@ function Kit.Define(def)
 	assert(def.name and def.key and def.steps, "TestKit.Define needs name, key and steps")
 	def.title = def.title or def.name
 	-- (The queue's picker shows what the gamepad gate will ask for.)
+	-- (ownNeeds: the test's needs without the gamepad part, which the queue
+	-- counts only while the gamepad UI is the other way, Q.Needs.)
+	if def.ownNeeds == nil then def.ownNeeds = def.needs or false end
 	if def.gamepad ~= nil then
 		local pad = def.gamepad and "Gamepad UI on" or "Gamepad UI off"
 		def.needs = def.needs and (pad .. "; " .. def.needs) or pad

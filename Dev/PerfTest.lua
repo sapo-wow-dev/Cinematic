@@ -503,7 +503,9 @@ ns.TestKit.Define({
 			r:Set("fadeUI", true)
 			local on = Within(r, 8, function() return ns.lastCinematic end)
 			if not on then
-				r:WaitFor("Stand still a moment: CineMode comes on", {
+				-- (handsOff: nothing to do but wait; the scan counted it an ask and
+				-- the queue flagged every perf run Needs you, 2026-12-03.)
+				r:WaitFor("Stand still a moment: CineMode comes on", { handsOff = true,
 					check = function() return ns.lastCinematic end })
 				on = ns.lastCinematic
 			end

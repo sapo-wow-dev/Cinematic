@@ -127,6 +127,45 @@ local function RunClient(client)
 	Check("a test that asks: Needs you, with its words", needsRow and Q.Needs("cdmgrid") == "you"
 		and select(2, Q.Needs("cdmgrid")):find('asks: "Right-click one of your tracked buffs off" +1 more', 1, true) ~= nil,
 		select(2, Q.Needs("cdmgrid")))
+	-- What you DO, first and bright (the user, 2026-12-03: the Tab-target ask
+	-- was grey, last and cut off: "i had no idea that i needed to do that").
+	Check("the act: the first ask, whole, \"Your turn:\" dropped, more counted",
+		select(3, Q.Needs("cdmgrid")) == "Right-click one of your tracked buffs off (+1 more)", select(3, Q.Needs("cdmgrid")))
+	local realGrid = ns.TestQueueCatalog.cdmgrid
+	ns.TestQueueCatalog.cdmgrid = { asks = 1, reloads = 0, first = "Your turn: Tab-target a few mobs for 15 s." }
+	Check("the act: \"Your turn:\" dropped", select(3, Q.Needs("cdmgrid")) == "Tab-target a few mobs for 15 s.",
+		select(3, Q.Needs("cdmgrid")))
+	ns.TestQueueCatalog.cdmgrid = realGrid
+	local gridRow
+	for _, row in ipairs(rows) do if row.item and row.item.name == "cdmgrid" then gridRow = row end end
+	if not gridRow then
+		-- (Not on the first page: scrolled to it.)
+		for i, item in ipairs(Q.model.items) do if item.name == "cdmgrid" then Q.model.offset = i - 1 end end
+		Q.Refresh()
+		gridRow = rows[1]
+	end
+	Check("the row: YOU: and the act lead line 2, the orange edge shown",
+		(Txt(gridRow.detail) or ""):find("^|cffff9a2eYOU: Right%-click one of your tracked buffs off") ~= nil
+			and gridRow.mark:IsShown(), Txt(gridRow.detail))
+	Q.model.offset = 0
+	Q.Refresh()
+	Check("a Hands off row: no orange edge", Txt(rows[2].pill.text) == "Hands off" and not rows[2].mark:IsShown(),
+		Txt(rows[2].pill.text))
+	-- The gamepad gate counts only while the UI is the other way (2026-12-03:
+	-- "Gamepad UI off" made three hands-off perf runs Needs you, the UI off).
+	local oldInput, pad = _G.InputUtil, false
+	_G.InputUtil = { IsGamepadUIEnabled = function() return pad end }
+	-- (kitcheck borrowed as a gated test: a new Define would sit in the list after.)
+	local kc = Kit.Has("kitcheck")
+	kc.gamepad = false
+	Check("gamepad: off already, wanted off: hands off", Q.Needs("kitcheck") == "off", select(2, Q.Needs("kitcheck")))
+	pad = true
+	local padKind, padWords, padAct = Q.Needs("kitcheck")
+	Check("gamepad: on, wanted off: Needs you, the act says turn it off",
+		padKind == "you" and padAct == "Turn off the gamepad UI" and padWords:find("Turn off the gamepad UI", 1, true) ~= nil,
+		tostring(padKind) .. " | " .. tostring(padWords) .. " | " .. tostring(padAct))
+	kc.gamepad = nil
+	_G.InputUtil = oldInput
 	-- Per step (2026-11-25): only the steps a run takes count. kitcheck's step 4
 	-- asks here (a pretend catalog); a run of steps 1 2 is hands off.
 	local realCat = ns.TestQueueCatalog.kitcheck

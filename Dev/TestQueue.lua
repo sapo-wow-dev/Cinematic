@@ -141,21 +141,43 @@ function Q.Needs(name, entry)
 	end
 	if not def then return "unknown", "Not a kit test" end
 	local cat = type(ns.TestQueueCatalog) == "table" and ns.TestQueueCatalog[name]
-	local where = (entry and entry.needs ~= "" and entry.needs) or def.needs
+	local own = def.ownNeeds
+	if own == nil then own = def.needs end
+	local where = (entry and (entry.needs or "") ~= "" and entry.needs) or own or nil
+	if where == "" then where = nil end
+	-- What you'll DO, for the row's first words (the user, 2026-12-03: "needs
+	-- to be way more obvious", the Tab-target ask was at the end of a grey
+	-- line, cut off). The gamepad gate asks only while the UI is the other
+	-- way: off already, "Gamepad UI off" flagged three hands-off runs.
+	local acts = {}
+	if def.gamepad ~= nil and Kit.GamepadUI and Kit.GamepadUI() ~= (def.gamepad and true or false) then
+		acts[#acts + 1] = ("turn %s the gamepad UI"):format(def.gamepad and "on" or "off")
+	end
 	local parts = {}
-	if where and where ~= "" then parts[#parts + 1] = tostring(where) end
+	if where then parts[#parts + 1] = tostring(where) end
 	if cat then
 		local asks, reloads, first, which = Q.RunAsks(name, entry, cat)
 		if asks > 0 then
 			first = tostring(first or "")
+			local said = first:gsub("^[Yy]our turn[%.:!]?%s*", "")
+			acts[#acts + 1] = (said ~= "" and said or "the test asks you something")
+				.. (asks > 1 and (" (+%d more)"):format(asks - 1) or "")
 			if #first > 70 then first = first:sub(1, 68) .. "..." end
 			parts[#parts + 1] = (first ~= "" and ("asks: \"%s\""):format(first) or "asks you something")
 				.. (asks > 1 and (" +%d more"):format(asks - 1) or "")
 				.. (which and (" (%s)"):format(which) or "")
 		end
-		if reloads > 0 then parts[#parts + 1] = reloads > 1 and ("%d Reload clicks"):format(reloads) or "a Reload click" end
+		if reloads > 0 then
+			parts[#parts + 1] = reloads > 1 and ("%d Reload clicks"):format(reloads) or "a Reload click"
+			acts[#acts + 1] = reloads > 1 and ("click Reload %d times"):format(reloads) or "click Reload"
+		end
 	end
-	if #parts > 0 then return "you", table.concat(parts, "; ") end
+	if #acts > 0 and acts[1] ~= "" then acts[1] = acts[1]:sub(1, 1):upper() .. acts[1]:sub(2) end
+	local act = #acts > 0 and table.concat(acts, "; then ") or nil
+	if #parts > 0 or act then
+		if act and acts[1]:find("^Turn %a+ the gamepad UI") then table.insert(parts, 1, acts[1]) end
+		return "you", table.concat(parts, "; "), act, where
+	end
 	if not cat then return "unknown", "Not scanned yet (testqueue.py catalog)" end
 	return "off", "Nothing to do"
 end
@@ -546,11 +568,14 @@ function Q.Next()
 		return Q.Next()
 	end
 	state.current = id
-	local kind, words = Q.Needs(entry.test, entry)
+	local kind, words, act, where = Q.Needs(entry.test, entry)
 	Box(("%s\n%s"):format(Where(state, entry), Title(entry)),
 		-- (Unknown said as unknown, not "Needs you": the 10:31 run, no catalog.)
+		-- (Needs you: what you'll do first, 2026-12-03.)
 		("%s. From %s%s. Starting..."):format(kind == "off" and "Hands off: nothing to do"
-			or kind == "you" and ("Needs you: " .. words) or ("Not known if it needs you (" .. words .. ")"),
+			or kind == "you" and ("YOU'LL NEED TO: " .. (act or ("be " .. tostring(where or words)))
+				.. (act and where and ("; be: " .. where) or ""))
+			or ("Not known if it needs you (" .. words .. ")"),
 			SessionOf(entry), entry.note and entry.note ~= "" and (" (" .. entry.note .. ")") or ""),
 		kind == "off" and 0.4 or 1, kind == "off" and 1 or 0.82, kind == "off" and 0.55 or 0)
 	Kit.ShowButtons({ { label = "Stop queue", fn = function() Q.Stop() end } })
@@ -1108,6 +1133,12 @@ local function MakeRow(i)
 	row.line:SetPoint("BOTTOMLEFT", 10, 0)
 	row.line:SetPoint("BOTTOMRIGHT", -4, 0)
 	row.line:SetHeight(1)
+	-- (A Needs you row's orange edge: seen without reading.)
+	row.mark = Fill(row, "BORDER", 1, 0.6, 0.18, 1)
+	row.mark:SetPoint("TOPLEFT", 2, -3)
+	row.mark:SetPoint("BOTTOMLEFT", 2, 3)
+	row.mark:SetWidth(3)
+	row.mark:Hide()
 	row.check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
 	row.check:SetSize(24, 24)
 	row.check:SetPoint("LEFT", row, "LEFT", 10, 0)
@@ -1144,7 +1175,8 @@ local function MakeRow(i)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(Title(item.entry or { test = item.name }), 1, 1, 1)
 		if def and def.about then GameTooltip:AddLine(def.about, 0.8, 0.8, 0.8, true) end
-		local _, words = Q.Needs(item.name, item.entry)
+		local _, words, act = Q.Needs(item.name, item.entry)
+		if act then GameTooltip:AddLine("YOU: " .. act, 1, 0.6, 0.18, true) end
 		GameTooltip:AddLine(words, 1, 0.82, 0, true)
 		GameTooltip:AddLine("/cine debug " .. item.name .. (item.entry and (item.entry.args or "") ~= "" and (" " .. item.entry.args) or ""),
 			0.5, 0.5, 0.5)
@@ -1158,6 +1190,7 @@ local function ShowRow(row, item)
 	row.item = item
 	if not item then row:Hide() return end
 	row:Show()
+	row.mark:Hide()
 	if item.kind == "elsewhere" then
 		-- (Queued for the other client: shown, not checkable here.)
 		row:Show()
@@ -1194,18 +1227,26 @@ local function ShowRow(row, item)
 	row:EnableMouse(true)
 	row.check:SetChecked(model.checked[Key(item)] and true or false)
 	row.title:SetText(Title(item.entry or { test = item.name }))
-	local kind, words = Q.Needs(item.name, item.entry)
+	local kind, words, act, where = Q.Needs(item.name, item.entry)
 	local def = Kit.Has(item.name)
 	if kind == "off" and def then words = ("Nothing to do, %d step%s"):format(#def.steps, #def.steps == 1 and "" or "s") end
 	if kind == "older" then
 		local old = Kit.OldTest(item.name)
 		words = words .. (old and old.file and ("  |cff5a5a5a" .. old.file .. "|r") or "")
 	end
-	-- (Line 2: whose, what it needs, the session's note.)
+	-- (Line 2: what YOU do first, bright, then where to be, whose, the note.
+	-- The user, 2026-12-03: the Tab-target ask sat after "from ... - Gamepad
+	-- UI off; asks:", grey-gold and cut off: "i had no idea".)
 	local parts = {}
-	if item.entry then parts[#parts + 1] = "|cffc8c8c8from " .. Short(item.entry.session) .. "|r" end	parts[#parts + 1] = (kind == "you" and "|cffe6b85a" or "|cff8c8c8c") .. words .. "|r"
+	if kind == "you" then
+		if act then parts[#parts + 1] = "|cffff9a2eYOU: " .. act .. "|r" end
+		if where then parts[#parts + 1] = (act and "|cffe6b85abe: " or "|cffff9a2eBE: ") .. where .. "|r" end
+	end
+	if item.entry then parts[#parts + 1] = "|cff9a9a9afrom " .. Short(item.entry.session) .. "|r" end
+	if kind ~= "you" then parts[#parts + 1] = "|cff8c8c8c" .. words .. "|r" end
 	if item.entry and (item.entry.note or "") ~= "" then parts[#parts + 1] = "|cff6e6e6e" .. item.entry.note .. "|r" end
 	row.detail:SetText(table.concat(parts, "  |cff4a4a4a-|r  "))
+	row.mark:SetShown(kind == "you")
 	local pill = PILL[kind]
 	if item.entry and not Q.HereFor(item.entry) then pill = PILL.away end
 	row.pill.text:SetText(pill[1])
@@ -1417,6 +1458,7 @@ function Q.Open(sound)
 	open = true
 	if sound and PlaySound then pcall(PlaySound, type(SOUNDKIT) == "table" and SOUNDKIT.READY_CHECK or 8960) end
 	Q.buttons, Q.rows, Q.model = panel.buttons, panel.rows, model
+	Q.Refresh = Refresh -- (the offline check scrolls to a row)
 	return panel.buttons
 end
 Q.Offer = Q.Open
@@ -1624,8 +1666,9 @@ function Q.UpdateTracker()
 				detail = ("step %d/%d %s"):format(running.stepNumber or 0, #running.def.steps, tostring(running.step.key))
 					.. (running.mode == "you" and "  |cffffa733your turn|r" or "  |cff7ab8ffhands off|r")
 			else
-				local need, needWords = Q.Needs(entry.test, entry)
-				detail = need == "off" and "|cff5fbf6ehands off|r" or need == "you" and ("|cffe6b85aneeds you:|r " .. needWords)
+				local need, needWords, needAct = Q.Needs(entry.test, entry)
+				detail = need == "off" and "|cff5fbf6ehands off|r" or need == "you" and (needAct and ("|cffff9a2eYOU: " .. needAct .. "|r")
+					or ("|cffe6b85aneeds you:|r " .. needWords))
 					or needWords
 			end
 			row.detail:SetText(("|cff9a9a9a%s|r  %s"):format(Short(entry.session), detail or ""))

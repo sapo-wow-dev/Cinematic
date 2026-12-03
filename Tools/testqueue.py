@@ -237,6 +237,21 @@ def pin_problem(test_needs, zone, cls, why=""):
             "its own state), or say why with --pin-why \"...\"" % (", ".join("%s %r" % b for b in bad), test_needs))
 
 
+HANDS_OFF_NEEDS = re.compile(r"\b(stand(ing)? still|in cine ?mode|cine ?mode on|out of (a )?(fight|combat)|hands off"
+                             r"|anywhere|somewhere quiet|the mouse)\b|[,;.:()\s]|\b(and|then|be|keep|it|a|for|moment|while)\b", re.I)
+
+
+def needs_problem(needs):
+    """Why a --needs is refused, or "" when fine. Any --needs shows the run as Needs you, so one that says only what
+    the queue or the test does anyway (stand still, CineMode on, out of a fight) is refused. (2026-12-03: passtimer's
+    "stand still in CineMode, out of a fight" made a hands-off run Needs you; the user: "fix passtimer's needs too".)"""
+    if not (needs or "").strip() or HANDS_OFF_NEEDS.sub("", needs).strip():
+        return ""
+    return ("%r is hands off: the queue waits out a fight and the test turns CineMode on itself, and any --needs makes "
+            "the run Needs you. Drop --needs (put it in --note), or name what the player must do or where to be."
+            % needs)
+
+
 def tidy(entries):
     """Each entry's client from its --needs when it named none; an older, not yet run entry of the same session,
     test, args and client is replaced by the newest (2026-12-03: four "simcalfight" of one session waited in the
@@ -703,6 +718,16 @@ def _selftest(fails, sweep):
         kept, gone = tidy(old)
         check("tidy: an old entry's client from --needs, then the same as the newer one: replaced",
               [e["id"] for e in kept] == ["qb"] and gone == {"qa": "qb"}, (kept, gone))
+        check("needs: only hands-off words refused; a place, an action or none is fine",
+              needs_problem("stand still in CineMode, out of a fight") != ""
+              and needs_problem("Stand still somewhere quiet; hands off the mouse") != ""
+              and needs_problem("Stand still a moment in CineMode, out of a fight") != ""
+              and needs_problem("WoW Forever, out of a fight") == "" and needs_problem("be near a mob") == ""
+              and needs_problem("") == ""
+              and needs_problem("a training dummy or a mob near you (you start the fight)") == ""
+              and needs_problem("a city with many plates up (Stormwind), out of a fight") == ""
+              and needs_problem("Gamepad UI off") == "",
+              needs_problem("stand still in CineMode, out of a fight"))
         turn = "a busy spot with 20+ nameplates up (any city), out of a fight"
         check("pin: a zone or class the test's needs don't name is refused; named, or with a why, is fine",
               "--zone 'Stormwind City'" in pin_problem(turn, "Stormwind City", "")
@@ -808,6 +833,10 @@ def main():
         why = pin_problem(info.get("needs", ""), o.zone, o.cls, o.pin_why)
         if why:
             print("testqueue: not queued, a needless place pin: " + why)
+            return 1
+        why = needs_problem(o.needs)
+        if why:
+            print("testqueue: not queued, a hands-off --needs: " + why)
             return 1
         fixed, bad = step_words(info.get("steps") or [], o.args)
         if bad:
