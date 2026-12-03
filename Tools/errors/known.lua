@@ -639,6 +639,26 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
 
   -- Calls and drawing ----------------------------------------------------------
   {
+    id = "range-click-test-plate-center",
+    status = "fixed",
+    title = "Can't measure restricted regions: Range Vision's Click tab Test read the target's nameplate's center",
+    match = {
+      all = { "Can't measure restricted regions", "GetCenter()", "RangeLooks.lua" },
+    },
+    why = {
+      call = "plate:GetCenter() on C_NamePlate.GetNamePlateForUnit(\"target\") (Visions/RangeLooks.lua ClickTest)",
+      caller = "the Click tab's Test button on the Range Vision page (dev copy), clicked by the kit test's sections step",
+      path = "Test OnClick -> ns.RangeLooks.ClickTest -> the target's nameplate shown -> GetCenter to start the pretend click there (x2; the Test drew nothing)",
+      rule = "engine rule forever.plate.region-restricted: any region under a nameplate, the plate itself too, can't be measured",
+      pattern = "a measuring read (GetCenter, GetPoint, GetRect, GetLeft, GetScaledRect...) on a nameplate or anything parented to one",
+    },
+    dont = "Don't read where a nameplate is to place something of ours: anchor to it, or use a spot of our own on UIParent.",
+    fix = "2026-12-03: the Test plays its click at a fixed spot up and to the right of you (UIParent), never the plate.",
+    seen = { "2026-12-03" },
+    example = [[Lua Error: NamePlate2:GetCenter(): Action[FrameMeasurement] failed because[Can't measure restricted regions]: attempted from: NamePlate2:GetCenter(). | Lua Taint: CinematicDev | [C]: ? | [C]: in function 'GetCenter' | [CinematicDev/Visions/RangeLooks.lua]:1502: in function 'ClickTest']],
+    source = "test queue q9c83, rangehint step 13 sections, Forever, 2026-12-03 06:53:33",
+  },
+  {
     id = "timer-game-function-callback",
     status = "fixed",
     title = "C_Timer.After refuses a game function as its callback (Forever)",

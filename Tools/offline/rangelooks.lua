@@ -52,7 +52,8 @@ C_Spell.IsSpellInRange = function(id, unit)
 	if unit == "target" and target.exists then return answer[id] end
 end
 UnitExists = function(unit) return unit == "target" and target.exists or unit == "player" end
-UnitIsDeadOrGhost = function() return false end
+UnitIsDeadOrGhost = function(unit) return unit == "target" and target.dead == true end
+UnitCanAttack = function(_, unit) return not (unit == "target" and target.friend == true) end
 UnitClass = function() return "Mage", "MAGE" end
 UnitIsUnit = function(a, b) return a == b end
 -- The target's plate (a frame with a bar and a name), or none.
@@ -372,6 +373,110 @@ wow.Fire("PLAYER_TARGET_CHANGED")
 target.exists = true
 wow.Fire("PLAYER_TARGET_CHANGED")
 Check(not ns.rangeClickProbe.drawn and RL.ClickState() == nil, "Tab (no press just before): no line")
+-- Only a live target you can attack (the user, 2026-12-03: "click line is
+-- working on dead targets"): a dead mob's plate clicked, or a friend, no line.
+for _, case in ipairs({ { "dead", "a dead mob clicked", "target dead" },
+	{ "friend", "a friend clicked", "not an enemy" } }) do
+	clock2 = clock2 + 5
+	target.exists = false
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+	clock2 = clock2 + 0.1
+	target.exists, target[case[1]] = true, true
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	Check(not ns.rangeClickProbe.drawn and RL.ClickState() == nil and ns.rangeClickProbe.whyNot == case[3],
+		("%s: no line (%s)"):format(case[2], tostring(ns.rangeClickProbe.whyNot)))
+	target[case[1]] = nil
+end
+-- And the live enemy clicked again: drawn (the gate let go).
+clock2 = clock2 + 5
+target.exists = false
+wow.Fire("PLAYER_TARGET_CHANGED")
+wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+clock2 = clock2 + 0.1
+target.exists = true
+wow.Fire("PLAYER_TARGET_CHANGED")
+Check(ns.rangeClickProbe.drawn == true and ns.rangeClickProbe.whyNot == false, "a live enemy clicked again: the line drawn")
+Run(1.5)
+-- Its own tab (the fifth, 2026-12-03): that tab off, no line; its Test draws
+-- one pretend click, only with the tick and tab on.
+local CLICK_TAB = ("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5)
+ns.db[CLICK_TAB] = false
+Check(not RL.On("rangeLookClickLine"), "Click line tab off: the look off")
+clock2 = clock2 + 5
+target.exists = false
+wow.Fire("PLAYER_TARGET_CHANGED")
+wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+clock2 = clock2 + 0.1
+target.exists = true
+wow.Fire("PLAYER_TARGET_CHANGED")
+Check(RL.ClickState() == nil, "Click line tab off: a click draws no line")
+Check(RL.ClickTest() == false and RL.ClickState() == nil, "Click line tab off: its Test draws nothing")
+ns.db[CLICK_TAB] = nil
+Check(RL.On("rangeLookClickLine"), "Click line tab on again: the look on")
+-- (Its Test never measures the target's nameplate: the game refuses it,
+-- rule forever.plate.region-restricted, run q9c83. A plate that throws as
+-- the game's does, up for the target.)
+local restricted = CreateFrame("Frame")
+local function Refuse() error("Can't measure restricted regions") end
+restricted.GetCenter, restricted.GetPoint, restricted.GetRect, restricted.GetLeft = Refuse, Refuse, Refuse, Refuse
+restricted.IsVisible = function() return true end
+local keptPlateFor = C_NamePlate and C_NamePlate.GetNamePlateForUnit
+C_NamePlate = C_NamePlate or {} -- luacheck: ignore 121
+C_NamePlate.GetNamePlateForUnit = function(unit) if unit == "target" then return restricted end end -- luacheck: ignore 122
+local okTest, drew = pcall(RL.ClickTest)
+C_NamePlate.GetNamePlateForUnit = keptPlateFor -- luacheck: ignore 122
+Check(okTest and drew == true and RL.ClickState() ~= nil, "its Test: one pretend click drawn, the plate never measured ("
+	.. tostring(okTest and drew or drew) .. ")")
+Run(1.5)
+Check(RL.ClickState() == nil, "the Test's line gone by itself")
+-- Click ring and Line, two ticks (the user, 2026-12-03: "some people just
+-- wanting a click but not maybe a line"): each alone, both off.
+local function ClickNow()
+	clock2 = clock2 + 5
+	target.exists = false
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+	clock2 = clock2 + 0.1
+	target.exists = true
+	wow.Fire("PLAYER_TARGET_CHANGED")
+end
+ns.db.rangeLookClickLine, ns.db.rangeLookClickRing = false, true
+if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+ClickNow()
+Check(ns.rangeClickProbe.drawn == true, "Click ring alone: a click is taken")
+Run(0.05)
+Check(A(F.clickRing) > 0.1 and ClickDots() == 0, ("Click ring alone: the ring, no line (ring %.2f, %d dots)"):format(
+	A(F.clickRing), ClickDots()))
+Run(1.5)
+Check(RL.ClickState() == nil and A(F.clickRing) == 0, "Click ring alone: gone by itself")
+ns.db.rangeLookClickLine, ns.db.rangeLookClickRing = true, false
+if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+ClickNow()
+Run(0.1)
+Check(A(F.clickRing) == 0 and ClickDots() >= 1, ("Line alone: the line, no ring (ring %.2f, %d dots)"):format(
+	A(F.clickRing), ClickDots()))
+Run(1.5)
+ns.db.rangeLookClickLine, ns.db.rangeLookClickRing = false, false
+if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+ClickNow()
+-- (Both off: the mouse and the target change aren't even listened to.)
+local heard = RL.State().listening or {}
+Check(not heard.GLOBAL_MOUSE_DOWN and not heard.PLAYER_TARGET_CHANGED and RL.ClickState() == nil,
+	"both off: not listening for clicks, nothing drawn")
+Check(RL.ClickTest() == false, "both off: the Test draws nothing")
+ns.db.rangeLookClickLine, ns.db.rangeLookClickRing = nil, nil
+-- Click line on before the split: the ring on too, once (Migrations.lua).
+do
+	local old = { rangeLookClickLine = true, profiles = { A = { rangeLookClickLine = true },
+		B = { rangeLookClickLine = true, rangeLookClickRing = false }, C = { rangeLookClickLine = false } },
+		profileResetPoints = { A = { settings = { rangeLookClickLine = true } } } }
+	ns.RangeClickRingFromLine(old)
+	Check(old.rangeLookClickRing == true and old.profiles.A.rangeLookClickRing == true
+		and old.profileResetPoints.A.settings.rangeLookClickRing == true, "Click line on before: the ring on too")
+	Check(old.profiles.B.rangeLookClickRing == false and old.profiles.C.rangeLookClickRing == nil,
+		"a ring turned off stays off; the line off, the ring left alone")
+end
 -- Its tick off: a click draws nothing.
 ns.db.rangeLookClickLine = false
 wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
@@ -464,13 +569,14 @@ ns.db.handleRangeHint = false
 Check(not RL.On("rangeLookTrail"), "Range Hint off: every look off")
 
 -- The page: each tick under its section's heading (the user, 2026-12-03),
--- headings not inner tabs. Under you: Coming into range (Ripple), then On
--- click (Click line); Nameplate, Screen edge: Coming into range; Camera none.
+-- headings not inner tabs. Under you, Nameplate, Screen edge: Coming into
+-- range; Camera none; Click line its own fifth tab (the user, 2026-12-03:
+-- "its kind of both nameplate and under you"), its tick alone, no heading.
 -- Hung in order: the list, the heading, its tick.
 do
 	local heads = ns.rangeLookHeadings or {}
-	local WANT = { { into = "Coming into range", click = "On click" }, { into = "Coming into range" },
-		{ into = "Coming into range" }, {} }
+	local WANT = { { into = "Coming into range" }, { into = "Coming into range" },
+		{ into = "Coming into range" }, {}, {} }
 	local function AnchorOf(region) return region and anchorOf[region] or nil end
 	local tickOf = {}
 	for _, host in ipairs(ns.rangeLookTabs and ns.rangeLookTabs.hosts or {}) do
@@ -478,7 +584,17 @@ do
 			if rawget(child, "settingKey") then tickOf[child.settingKey] = child end
 		end
 	end
-	for i = 1, 4 do
+	local hosts = ns.rangeLookTabs and ns.rangeLookTabs.hosts or {}
+	Check(#hosts == 5 and ns.RANGE_LOOK_TAB_COUNT == 5, ("five look tabs (%d)"):format(#hosts))
+	-- (Click: its ring, then its line, two ticks, 2026-12-03.)
+	local ringTick, lineTick = tickOf.rangeLookClickRing, tickOf.rangeLookClickLine
+	Check(hosts[5] and ringTick and ringTick:GetParent() == hosts[5] and anchorOf[ringTick] == hosts[5],
+		"Click tab: Click ring first, at the top of its own tab")
+	Check(lineTick and lineTick:GetParent() == hosts[5] and anchorOf[lineTick] == ringTick, "Click tab: Line under it")
+	Check(ns.rangeLookTabs.buttons[5] and ns.rangeLookTabs.buttons[5]:GetText() == "Click",
+		"the tab reads Click (" .. tostring(ns.rangeLookTabs.buttons[5] and ns.rangeLookTabs.buttons[5]:GetText()) .. ")")
+	Check(ns.rangeLookTests and ns.rangeLookTests[5] ~= nil, "Click tab: its Test button")
+	for i = 1, 5 do
 		local count, want = 0, 0
 		for _ in pairs(heads[i] or {}) do count = count + 1 end
 		for section, words in pairs(WANT[i]) do
@@ -493,8 +609,6 @@ do
 		end
 		Check(count == want, ("tab %d: %d section headings (want %d)"):format(i, count, want))
 	end
-	Check(heads[1] and heads[1].click and AnchorOf(heads[1].click) == tickOf.rangeLookRippleYou,
-		"Under you: On click under Coming into range's Ripple")
 	local list
 	for _, child in ipairs({ ns.rangeLookTabs.hosts[1]:GetChildren() }) do
 		if rawget(child, "rangeLookChoice") then list = child end

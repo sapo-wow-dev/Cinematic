@@ -645,19 +645,30 @@ end
 -- range (works with no target, and with Range Hint off: to see the look).
 local demoUntil = 0
 
+-- Why your target isn't one Range Vision works on, or nil when it is: only a
+-- live target you can attack (the user, 2026-12-03: "it should only be alive
+-- and attackable"). Every part of Range Vision asks this, the mark (Evaluate)
+-- and the looks' click line (Visions/RangeLooks.lua). (Only an enemy: a
+-- friend never, even when the spell would answer for it, e.g. one that also
+-- heals. A secret answer leaves it to the spell's.)
+local function TargetWhyNot()
+	if not UnitExists("target") then return "no target" end
+	local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost("target")
+	if Plain(dead) and dead then return "target dead" end
+	if UnitCanAttack then
+		local foe = UnitCanAttack("player", "target")
+		if Plain(foe) and not foe then return "not an enemy" end
+	end
+	return nil
+end
+ns.RangeTargetWhyNot = TargetWhyNot
+
 -- Whether the mark should be up now, and why (for the log and the test).
 local function Evaluate()
 	if GetTime() < demoUntil then return true, "test", ChosenSpell(), false end
 	if not ns.Setting("handleRangeHint") then return false, "off", nil, nil end
-	if not UnitExists("target") then return false, "no target", nil, nil end
-	local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost("target")
-	if Plain(dead) and dead then return false, "target dead", nil, nil end
-	-- (Only an enemy: a friend never, even when the spell would answer for it,
-	-- e.g. one that also heals. A secret answer leaves it to the spell's.)
-	if UnitCanAttack then
-		local foe = UnitCanAttack("player", "target")
-		if Plain(foe) and not foe then return false, "not an enemy", nil, nil end
-	end
+	local whyNot = TargetWhyNot()
+	if whyNot then return false, whyNot, nil, nil end
 	local spell = ChosenSpell()
 	if not spell then return false, "no spell", nil, nil end
 	local reaches

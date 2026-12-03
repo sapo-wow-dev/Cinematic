@@ -84,7 +84,8 @@ local LOOKS = {
 		R.Group("Motion", Fade("Trail")),
 	} },
 	{ "RippleYou", L["Ripple under you"], "rangeLookRippleYou", (Ripple("RippleYou")) },
-	{ "Click", L["Click line"], "rangeLookClickLine", {
+	-- (Click: its ring and its line, two ticks since 2026-12-03, one style.)
+	{ "Click", L["Click"], "rangeLookClickLine", {
 		Group("Look", Common("Click", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
 			R.Swatch(L["In range color"], { "rangeLookClickInR", "rangeLookClickInG", "rangeLookClickInB" },
 				{ tip = L["Its color when your target's already in range."] }),

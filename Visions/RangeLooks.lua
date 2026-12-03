@@ -38,11 +38,17 @@ local CHOICES = {
 	{ tab = 4, key = "rangeLookCamera", default = "none", list = { "none", "breathe", "lean" } },
 }
 -- Each tick's section on its tab, a heading over it (the user, 2026-12-03):
--- "into", Coming into range (plays once as you cross); "click", On click
--- (the click line: a click on a plate, not the range).
+-- "into", Coming into range (plays once as you cross). The click: a tab of
+-- its own, the fifth, Click (the user, 2026-12-03: "its kind of both
+-- nameplate and under you"; it was Under you's On click heading for a day),
+-- in two ticks, the ring where you clicked and the line to you ("some people
+-- just wanting a click but not maybe a line"), one style page for both
+-- (style: the look whose page it opens). No headings.
 local TICKS = { { tab = 1, key = "rangeLookRippleYou", section = "into" },
-	{ tab = 1, key = "rangeLookClickLine", section = "click" },
-	{ tab = 2, key = "rangeLookRippleMob", section = "into" }, { tab = 3, key = "rangeLookEdgeFlash", section = "into" } }
+	{ tab = 2, key = "rangeLookRippleMob", section = "into" }, { tab = 3, key = "rangeLookEdgeFlash", section = "into" },
+	{ tab = 5, key = "rangeLookClickRing", style = "rangeLookClickLine" }, { tab = 5, key = "rangeLookClickLine" } }
+local TAB_COUNT = 5 -- Under you, Nameplate, Screen edge, Camera, Click
+ns.RANGE_LOOK_TAB_COUNT = TAB_COUNT
 -- Each look's name in the code, and the choice that is it ("trail": any trail).
 local LOOK_IS = {
 	rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookTrail = { "rangeLookYou", "trail" },
@@ -86,7 +92,7 @@ end
 
 -- (Each tab's switch key, built once: it was a format at every ask.)
 local TAB_KEY = {}
-for tab = 1, 4 do TAB_KEY[tab] = ("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, tab) end
+for tab = 1, TAB_COUNT do TAB_KEY[tab] = ("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, tab) end
 
 -- A look's on: Range Vision on, its tab on, its choice picked (or its tick on).
 local function On(key)
@@ -840,8 +846,11 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 	local click = rig.click
 	if not click and not rig.clickLit then return end -- (nothing flying, nothing left to clear)
 	local speed, tail = Num("Click", "Speed", 0.1, 2), Num("Click", "Tail", 0.05, 1)
-	local done = speed * (1 + tail) + 0.08
-	if not click or not want("rangeLookClickLine") or click.age >= done then
+	-- (Two ticks, 2026-12-03: the ring at the click, gone as the line's head
+	-- is halfway; the line, gone once its tail reaches you. Either alone.)
+	local wantRing, wantLine = want("rangeLookClickRing"), want("rangeLookClickLine")
+	local done = math.max(wantLine and speed * (1 + tail) + 0.08 or 0, wantRing and speed * 0.5 + 0.08 or 0)
+	if not click or not (wantRing or wantLine) or click.age >= done then
 		rig.click = nil
 		rig.clickLit = false
 		for _, t in ipairs(rig.clickDots) do t:SetAlpha(0) end
@@ -886,7 +895,7 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 		-- (Sprite 1 the head; the rest its tail, further back each, fainter.)
 		local back = (i - 1) / (count - 1) * tail
 		local f = head - back
-		if f >= 0 and f <= 1 then
+		if wantLine and f >= 0 and f <= 1 then
 			local weight = 1 - (i - 1) / count
 			t:ClearAllPoints()
 			t:SetPoint("CENTER", layer, "BOTTOMLEFT", x0 + dx * f, y0 + dy * f)
@@ -907,9 +916,9 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 			t:SetAlpha(0)
 		end
 	end
-	-- (A ring at the click, gone as the head leaves.)
+	-- (A ring at the click, gone as the head leaves; its tick off, none.)
 	local ring = rig.clickRing
-	local ringA = math.max(0, 1 - head * 2)
+	local ringA = wantRing and math.max(0, 1 - head * 2) or 0
 	ring:ClearAllPoints()
 	ring:SetPoint("CENTER", layer, "BOTTOMLEFT", x0, y0)
 	local w = (20 + head * 30) * size
@@ -1288,7 +1297,14 @@ local function TargetClicked()
 	local okM, over = pcall(UnitIsUnit, "mouseover", "target")
 	ns.rangeClickProbe = { downAge = lastDown and (now - lastDown.t) or false, button = lastDown and lastDown.button,
 		mouseover = okM and ns.Flag and ns.Flag(over) or false, drawn = false }
-	if not (fresh and UnitExists("target") and On("rangeLookClickLine")) then return end
+	-- (Only a live target you can attack, as the mark: a dead mob's plate or a
+	-- friend clicked, no line. The user, 2026-12-03: "click line is working on
+	-- dead targets".)
+	local whyNot = ns.RangeTargetWhyNot and ns.RangeTargetWhyNot()
+	ns.rangeClickProbe.whyNot = whyNot or false
+	if not (fresh and not whyNot and UnitExists("target") and (On("rangeLookClickLine") or On("rangeLookClickRing"))) then
+		return
+	end
 	Rig().click = { x = lastDown.x, y = lastDown.y, age = 0, facing = Facing() }
 	ns.rangeClickProbe.drawn = true
 	Kick()
@@ -1310,7 +1326,7 @@ local function Hear(event, on)
 	end
 end
 function Listen()
-	local click = active.rangeLookClickLine == true
+	local click = active.rangeLookClickLine == true or active.rangeLookClickRing == true
 	Hear("GLOBAL_MOUSE_DOWN", click)
 	Hear("PLAYER_TARGET_CHANGED", click)
 	Hear("NAME_PLATE_UNIT_ADDED", plateActive)
@@ -1384,7 +1400,10 @@ function ns.RangeLookPreview(parent, width, look)
 	note:SetShown(look == "rangeLookBreathe" or look == "rangeLookLean")
 	local st = NewState()
 	st.maxSteps = 3
-	local function Want(name2) return name2 == look end
+	-- (The Click style's preview: its ring and its line, both.)
+	local function Want(name2)
+		return name2 == look or (look == "rangeLookClickLine" and name2 == "rangeLookClickRing")
+	end
 	-- (Its own clock, the walk's place: moved by the frames, or by Seek.)
 	local clock = 0
 	local CLICK_AT = 0.3 -- (each walk in, its bar clicked this far in: the click line's preview)
@@ -1470,6 +1489,20 @@ ns.RangeLooks = {
 		Kick()
 	end,
 	ClickState = function() return rig and rig.click end,
+	-- The Click tab's Test: one pretend click up and to the right of you,
+	-- then its ring and line as a real click draws them. Its ticks and tab
+	-- still decide (as each tab's Test plays only what's picked). Gives
+	-- whether it drew. (Never where the target's plate is: a nameplate can't
+	-- be measured, rule forever.plate.region-restricted; it did, run q9c83,
+	-- Tools/errors/known.lua range-click-test-plate-center.)
+	ClickTest = function()
+		if not (On("rangeLookClickLine") or On("rangeLookClickRing")) then return false end
+		local scale = UIParent:GetEffectiveScale()
+		local x, y = UIParent:GetWidth() * 0.62 * scale, UIParent:GetHeight() * 0.62 * scale
+		Rig().click = { x = x, y = y, age = 0, facing = Facing() }
+		Kick()
+		return true
+	end,
 	Rig = function() return rig end,
 	-- (The perf test and the offline checks: one frame of the live looks, and the active set.)
 	Draw = function(elapsed) return Draw(elapsed or 0.01) end,

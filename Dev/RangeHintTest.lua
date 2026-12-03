@@ -763,22 +763,35 @@ ns.TestKit.Define({
 		-- and flash), a shot each. The camera group logs the zoom and the
 		-- game's focus strengths, and puts them back.
 		-- Each tick under its section's heading (the user, 2026-12-03; headings,
-		-- not inner tabs): Under you Coming into range (Ripple) then On click
-		-- (Click line); Nameplate and Screen edge Coming into range; Camera none.
-		-- Each heading shown, under the list and over its tick, clear, a shot a tab.
-		{ key = "sections", title = "Range Vision's look tabs: section headings over the ticks", handsOff = true,
-			run = function(r)
-			if not (ns.RANGE_LOOK_TICKS and ns.OpenOptions) then return r:Fail("Visions/RangeLooks.lua not loaded") end
+		-- not inner tabs): Under you, Nameplate and Screen edge Coming into range;
+		-- Camera none. Click its own fifth tab (the user, 2026-12-03), Click ring
+		-- and Line its two ticks, no heading; its Test plays one click. Each heading
+		-- shown, under the list and over its tick, clear; the five tab buttons
+		-- clear of each other; a shot a tab.
+		{ key = "sections", title = "Range Vision's look tabs: section headings, the Click tab and its Test",
+			handsOff = true, run = function(r)
+			if not (ns.RANGE_LOOK_TICKS and ns.OpenOptions and ns.RangeLooks) then
+				return r:Fail("Visions/RangeLooks.lua not loaded")
+			end
 			r:Set("handleRangeHint", true)
-			for i = 1, 4 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
+			r:Set("rangeLookClickLine", true)
+			r:Set("rangeLookClickRing", true)
+			for i = 1, 5 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 			pcall(ns.OpenOptions, "Range Vision")
 			r:Sleep(0.8)
 			local panel = _G.SettingsPanel or UIParent
 			local tabs, heads = ns.rangeLookTabs, ns.rangeLookHeadings or {}
-			r:Verdict(tabs ~= nil, "the Range Vision page has its look tabs")
-			local WANT = { { into = "Coming into range", click = "On click" }, { into = "Coming into range" },
-				{ into = "Coming into range" }, {} }
-			local names = { "Under you", "Nameplate", "Screen edge", "Camera" }
+			r:Verdict(tabs ~= nil and #tabs.hosts == 5, ("the Range Vision page has five look tabs (%d)"):format(
+				tabs and #tabs.hosts or 0))
+			for i, button in ipairs(tabs and tabs.buttons or {}) do
+				local hits = r:Overlaps(button, panel)
+				r:Verdict(button:IsVisible() and #hits == 0, ("tab button %d (%s) shown, clear (over: %s)"):format(i,
+					tostring(button.GetText and button:GetText()), table.concat(hits, ", ")))
+			end
+			local WANT = { { into = "Coming into range" }, { into = "Coming into range" },
+				{ into = "Coming into range" }, {}, {} }
+			local names = { "Under you", "Nameplate", "Screen edge", "Camera", "Click" }
 			local function Below(a, b) -- a's top under b's bottom (screen y grows up)
 				local top, bottom = a and a:GetTop(), b and b:GetBottom()
 				return top ~= nil and bottom ~= nil and top <= bottom + 0.5
@@ -807,9 +820,52 @@ ns.TestKit.Define({
 						tostring(h and h:GetText()), table.concat(hits, ", ")))
 				end
 				r:Verdict(count == wantCount, ("%s: %d section headings (want %d)"):format(names[i], count, wantCount))
-				if i == 1 then
-					r:Verdict(Below(heads[1] and heads[1].click, heads[1] and heads[1].into),
-						"Under you: On click under Coming into range")
+				if i == 5 then
+					-- (Click: Click ring, then Line, two ticks, the user 2026-12-03.)
+					local ring, line = tickOf.rangeLookClickRing, tickOf.rangeLookClickLine
+					local test = ns.rangeLookTests and ns.rangeLookTests[5]
+					local hits = {}
+					for _, each in ipairs({ ring or false, line or false }) do
+						for _, hit in ipairs(each and r:Overlaps(each, panel) or {}) do hits[#hits + 1] = hit end
+					end
+					r:Verdict(ring ~= nil and line ~= nil and ring:IsVisible() and line:IsVisible() and Below(line, ring)
+						and #hits == 0 and not tickOf.rangeLookRippleYou,
+						("Click: Click ring, then Line, alone on its own tab, clear (over: %s)"):format(table.concat(hits, ", ")))
+					local button = tabs.buttons[5]
+					r:Verdict(button and button:GetText() == "Click", "the tab reads Click: "
+						.. tostring(button and button:GetText()))
+					r:Verdict(tabs.hosts[1] and not tabs.hosts[1]:IsVisible(), "Click: not on Under you any more")
+					r:Verdict(test ~= nil and test:IsVisible() and Below(test, line), "Click: its Test under the ticks")
+					if test then
+						-- (Its pretend click never measures a plate, run q9c83: any error
+						-- here is the kit's to show.)
+						-- (The ring read just after the click: it fades as the line's head
+						-- goes, gone halfway; at 0.15 s it read 0.10, run q1548. The line
+						-- a moment later, on its way.)
+						test:Click()
+						r:Sleep(0.04)
+						local ringA = ns.RangeLooks.frames.clickRing:GetAlpha()
+						r:Sleep(0.11)
+						local lit = 0
+						for _, t in ipairs(ns.RangeLooks.frames.clickDots) do
+							if t:IsVisible() and t:GetAlpha() > 0.3 then lit = lit + 1 end
+						end
+						r:Verdict(ns.RangeLooks.ClickState() ~= nil and lit >= 1 and ringA > 0.3,
+							("Click Test: the ring and the line drawn (%d sprites lit, ring %.2f)"):format(lit, ringA))
+						r:Sleep(1.2)
+						r:Set("rangeLookClickLine", false)
+						if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+						test:Click()
+						r:Sleep(0.04)
+						ringA = ns.RangeLooks.frames.clickRing:GetAlpha()
+						r:Sleep(0.11)
+						lit = 0
+						for _, t in ipairs(ns.RangeLooks.frames.clickDots) do
+							if t:IsVisible() and t:GetAlpha() > 0.3 then lit = lit + 1 end
+						end
+						r:Verdict(lit == 0 and ringA > 0.3, ("Line off: the Test draws the ring alone (%d sprites, ring %.2f)"):format(
+							lit, ringA))
+					end
 				end
 				r:Shot("Range Vision > " .. names[i] .. ": section headings", { behind = panel })
 			end
@@ -841,7 +897,7 @@ ns.TestKit.Define({
 			r:Set("handleRangeHint", true)
 			AllOff()
 			Use("rangeLookMark")
-			for i = 1, 4 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
+			for i = 1, ns.RANGE_LOOK_TAB_COUNT or 5 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
 			-- The menu: each look tab, its ticks clear of everything else.
 			-- (Reworked 2026-12-02 after the user's five points: new intro, a Test
 			-- button on each tab, Move it in Edit Mode on Under you, the trail's
@@ -855,7 +911,7 @@ ns.TestKit.Define({
 			local tabs = ns.rangeLookTabs
 			r:Verdict(tabs ~= nil, "the Settings tab has its look tabs")
 			if tabs then
-				local names = { "Under you", "Nameplate", "Screen edge", "Camera" }
+				local names = { "Under you", "Nameplate", "Screen edge", "Camera", "Click" }
 				for i, host in ipairs(tabs.hosts) do
 					host.openSection()
 					r:Sleep(0.4)
@@ -1374,6 +1430,33 @@ ns.TestKit.Define({
 			r:Shot("the click line's streak on its way to you (slowed to 2 s)")
 			r:Sleep(1.6)
 			r:Verdict(RL.ClickState() == nil, "gone once its tail reaches you")
+		end },
+		-- Click line on a dead mob (the user 2026-12-03: "click line is working on
+		-- dead targets ... it should only be alive and attackable"): clicking a
+		-- corpse draws no line, as the mark shows nothing for it. Your one action:
+		-- click a dead mob (its body) to target it.
+		{ key = "clickdead", title = "Click line: clicking a dead mob draws no line", run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and RL.ClickState and ns.RangeTargetWhyNot) then return r:Skip("no click line (Visions left out)") end
+			r:Set("handleRangeHint", true)
+			r:Set("rangeLookClickLine", true)
+			r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5), true)
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+			local before = ns.rangeClickProbe
+			r:WaitFor("Click a dead mob (its body) to target it", {
+				check = function()
+					return ns.rangeClickProbe ~= before and UnitExists("target") and UnitIsDeadOrGhost("target") and "targeted"
+				end,
+			})
+			local probe = ns.rangeClickProbe or {}
+			r:Log(("at the target change: last mouse press %s s before, whyNot %s, line drawn %s"):format(
+				tostring(probe.downAge), tostring(probe.whyNot), tostring(probe.drawn)))
+			r:Verdict(probe.whyNot == "target dead", "the dead mob is turned away: " .. tostring(probe.whyNot))
+			r:Verdict(probe.drawn == false and RL.ClickState() == nil, "no click line for a dead mob")
+			r:Sleep(0.3) -- (the mark's own check, ten times a second)
+			local st = ns.RangeHint and ns.RangeHint.State and ns.RangeHint.State() or {}
+			r:Verdict(not st.out and st.why == "target dead", "and no mark: " .. tostring(st.why))
+			r:Shot("a dead mob clicked: no click line, no mark")
 		end },
 		-- Melee range (the user 2026-12-02): the spell list's Melee range asks your
 		-- first melee attack on your bars (not Auto Attack: it answers nothing,

@@ -6354,6 +6354,31 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeHintTextNoneV1 = true
 end
 
+-- Range Vision's click look is two ticks since 2026-12-03, Click ring and
+-- Line (the user: "some people just wanting a click but not maybe a line").
+-- Click line on before (the ring and the line): the ring on too, so nobody's
+-- screen changes. In the settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangelooks.lua hands in pretend ones.)
+function ns.RangeClickRingFromLine(db)
+	local function Copy(store)
+		if type(store) == "table" and store.rangeLookClickLine == true and store.rangeLookClickRing == nil then
+			store.rangeLookClickRing = true
+		end
+	end
+	Copy(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Copy(saved)
+			if type(saved) == "table" then Copy(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeClickRingV1 then return end
+	if not ns.newInstall then ns.RangeClickRingFromLine(ns.db) end
+	ns.db.rangeClickRingV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

@@ -17711,7 +17711,8 @@ local function CreateRangeHintPanel()
 		}
 		local TICK_TEXT = {
 			rangeLookRippleYou = { L["Ripple"], L["One ring at your feet as you come into range."] },
-			rangeLookClickLine = { L["Click line"], L["Click a nameplate: a dotted line from your click to you, for a moment."] },
+			rangeLookClickRing = { L["Click ring"], L["Click a nameplate: a ring where you clicked, for a moment."] },
+			rangeLookClickLine = { L["Line"], L["Click a nameplate: a dotted line from your click to you, for a moment."] },
 			rangeLookRippleMob = { L["Ripple"], L["One ring round the nameplate as you come into range."] },
 			rangeLookEdgeFlash = { L["One edge flash"], L["The screen's edges flash once as you come into range."] },
 		}
@@ -17720,6 +17721,10 @@ local function CreateRangeHintPanel()
 			{ L["Nameplate"], L["Looks on your target's nameplate."] },
 			{ L["Screen edge"], L["Looks round the edges of the screen."] },
 			{ L["Camera"], L["The camera shows how far you are."] },
+			-- (Its own tab, the user 2026-12-03: it runs from the nameplate to you.
+			-- Click, its ring and its line two ticks: "some people just wanting a
+			-- click but not maybe a line".)
+			{ L["Click"], L["Looks as you click a nameplate."] },
 		}
 		local lookHosts = {}
 		local ShowLook
@@ -17804,9 +17809,10 @@ local function CreateRangeHintPanel()
 			last[c.tab] = { frame = drop or label, x = 0, gap = -10 }
 		end
 		-- Each tick under its section's heading, as Out of range over the list
-		-- (the user, 2026-12-03): Coming into range (plays once as you cross),
-		-- On click (the click line). Headings, not inner tabs: one tick each.
-		local SECTION_TEXT = { into = L["Coming into range"], click = L["On click"] }
+		-- (the user, 2026-12-03): Coming into range (plays once as you cross).
+		-- Headings, not inner tabs: one tick each. (The click line: its own
+		-- tab since, no heading; On click was its heading for a day.)
+		local SECTION_TEXT = { into = L["Coming into range"] }
 		local sectionOf = {}
 		ns.rangeLookHeadings = {} -- (the kit test: [tab][section] = its heading)
 		for _, t in ipairs(ns.RANGE_LOOK_TICKS) do
@@ -17832,7 +17838,7 @@ local function CreateRangeHintPanel()
 			last[t.tab] = { frame = cb, x = 0, gap = -2 }
 			-- (Hung on the tick, then put after its words: a FontString has no frame
 			-- level, and StyleIcon asks its anchor for one, the user's error 2026-12-02.)
-			local icon = Palette(host, cb, t.key, function() return t.key end)
+			local icon = Palette(host, cb, t.key, function() return t.style or t.key end)
 			local words = cb.Text or cb.text
 			if icon and words then
 				icon:ClearAllPoints()
@@ -17843,10 +17849,12 @@ local function CreateRangeHintPanel()
 		-- two, one, then in range), and on Under you where to move it.
 		local WALK = L["Plays a walk in to your target: three steps out, two, one, then in range."]
 		local TEST_TIPS = { WALK, WALK .. " " .. L["Needs a target with a nameplate."], WALK,
-			WALK .. " " .. L["Needs a target."] }
+			WALK .. " " .. L["Needs a target."],
+			L["Plays one click, up and to the right of you."] }
 		ns.rangeLookTests = {} -- (the kit test's overlap check and click)
 		for i, host in ipairs(lookHosts) do
 			local prev = last[i]
+			local clickTab = i == #lookTabs -- (Click's Test: one pretend click, not the walk in)
 			local test = ns.PanelButton(host)
 			test:SetSize(100, 22)
 			test:SetText(L["Test"])
@@ -17854,12 +17862,14 @@ local function CreateRangeHintPanel()
 				prev and prev.x or 0, prev and (prev.gap - 10) or 0)
 			Tooltip(test, TEST_TIPS[i])
 			-- (Test / Stop: Stop while the walk in plays, back to Test by itself at
-			-- its end, running-button rule.)
+			-- its end, running-button rule. Click line's: Test, the line half a
+			-- second, nothing to stop.)
 			test:SetScript("OnClick", function()
-				if ns.RangeLooks then ns.RangeLooks.Test() end
+				if not ns.RangeLooks then return end
+				if clickTab then ns.RangeLooks.ClickTest() else ns.RangeLooks.Test() end
 			end)
 			test:SetScript("OnUpdate", function(self)
-				local running = ns.RangeLooks and ns.RangeLooks.Testing() or false
+				local running = not clickTab and ns.RangeLooks and ns.RangeLooks.Testing() or false
 				if running ~= self.running then
 					self.running = running
 					self:SetText(running and L["Stop"] or L["Test"])
