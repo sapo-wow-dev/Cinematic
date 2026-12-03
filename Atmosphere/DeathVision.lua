@@ -220,11 +220,17 @@ local function CorpseRunLevel()
 		corpse.walked, corpse.fakeX, corpse.fakeAt = nil, nil, nil
 	end
 	corpse.level = nil
-	-- (The death camera on here, by its own code or as its script.)
+	-- (By its Allow outside CineMode tick too, ns.Setting, as every Vision. Audit 2026-11-25)
+	if not (ghost and db.enabled and ns.Setting("deathScreen")) then
+		return nil
+	end
+	-- (The death camera on here, by its own code or as its script. Asked only
+	-- as a ghost: alive it was asked every 0.25 s for nothing, ~1 KB a time.
+	-- /perf garbage 2026-12-03; ns.perfOld.deathAsk: asked first, as before.)
+	if ns.perfOld and ns.perfOld.deathAsk then ns.IsCameraOffHere("death") end
 	local deathCamOn = not ns.IsCameraOffHere("death")
 		or (ns.CameraRowsScripted ~= nil and ns.CameraRowsScripted("death") and not ns.CameraOffBesidesRows("death"))
-	-- (By its Allow outside CineMode tick too, ns.Setting, as every Vision. Audit 2026-11-25)
-	if not (ghost and db.enabled and ns.Setting("deathScreen") and deathCamOn) then
+	if not deathCamOn then
 		return nil
 	end
 	local wave = WaveLevel(GetTime())

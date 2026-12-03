@@ -5580,16 +5580,29 @@ local function TooltipHasUnit(tooltip)
 	return ok and (type(unit) == "string" or (issecretvalue and issecretvalue(unit))) or false
 end
 
+-- (No closures: each made one a call, every tick while a tooltip shows,
+-- ~3-5 KB/s; /perf garbage 2026-12-03. ns.perfOld.tooltipName: as before.)
 local function TooltipName()
-	local ok, text = pcall(function() return GameTooltipTextLeft1 and GameTooltipTextLeft1:GetText() end)
+	if ns.perfOld and ns.perfOld.tooltipName then
+		local ok, text = pcall(function() return GameTooltipTextLeft1 and GameTooltipTextLeft1:GetText() end)
+		return ok and text or nil
+	end
+	local line = GameTooltipTextLeft1
+	if not line then return nil end
+	local ok, text = pcall(line.GetText, line)
 	return ok and text or nil
 end
 
 -- A name that can't be compared (secret) counts as the same thing.
 local function SameName(a, b)
-	local ok, same = pcall(function() return a == b end)
-	return not ok or same
+	if ns.perfOld and ns.perfOld.tooltipName then
+		local ok, same = pcall(function() return a == b end)
+		return not ok or same
+	end
+	if issecretvalue and (issecretvalue(a) or issecretvalue(b)) then return true end
+	return a == b
 end
+ns.tooltipNameRead = { Name = TooltipName, Same = SameName } -- (the bench and the offline check)
 
 -- The titles of the quests in your log. (Kept until the log changes: read
 -- for every tooltip, and each quest's GetInfo is a big new table.)

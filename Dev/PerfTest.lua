@@ -1303,6 +1303,117 @@ ns.TestKit.Define({
 					end)
 				end
 			end },
+		-- The garbage cut (/perf garbage, 2026-12-03): each fixed maker timed
+		-- with its old code (ns.perfOld.<name>) and its new, one after the
+		-- other in this run, ms and KB a call; plus counts the fixes go by.
+		-- Hands off, standing anywhere (a target and nameplates make more of
+		-- it run).
+		{ key = "garbage", title = "garbage cut: each fixed maker, old code and new, KB a call", seconds = 60,
+			handsOff = true, run = function(r)
+				local results = {}
+				-- Times fn with ns.perfOld = { [flag] = true } and then without.
+				local function OldNew(name, label, flag, fn, before)
+					local old = Bench(r, "garbage-" .. name .. "-old", label .. ", old", fn, {
+						before = function(i)
+							ns.perfOld = { [flag] = true }
+							if before then before(i) end
+						end })
+					ns.perfOld = nil
+					local new = Bench(r, "garbage-" .. name, label, fn, { before = before })
+					ns.perfOld = nil
+					if old and new then
+						results[#results + 1] = { name = name, old = old, new = new }
+						r:Log(("  %s: %.3f -> %.3f KB a call, %.3f -> %.3f ms a call"):format(name, old.kbCall,
+							new.kbCall, old.avg, new.avg))
+					end
+					return old, new
+				end
+				-- (1) Camera rows' scene groups, the second's check due each call.
+				if ns.SceneGroupState and ns.SceneGroupsAged then
+					OldNew("scenegroups", "camera rows' scene groups, the second's check (ns.SceneGroupState)",
+						"sceneGroups", function() ns.SceneGroupState() end, function() ns.SceneGroupsAged() end)
+					OldNew("cameraoff", "ns.IsCameraOffHere(\"death\"), the second's check due", "sceneGroups",
+						function() ns.IsCameraOffHere("death") end, function() ns.SceneGroupsAged() end)
+				end
+				-- (2) The tint redrawn at its levels now.
+				if ns.ApplyTintNow then
+					OldNew("tint", "the tint redrawn (ApplyTint, ns.ApplyTintNow)", "tint", function() ns.ApplyTintNow() end)
+				end
+				-- (3) A whole quest givers look.
+				if ns.QuestGiverLookOnce then
+					local low = ns.questGiverLow
+					r:Log(("quest givers: learned low-level givers %d"):format((function()
+						local n = 0
+						for _ in pairs(ns.db.lowLevelGivers or {}) do n = n + 1 end
+						return n
+					end)()))
+					OldNew("questlook", "one whole quest givers look (ns.QuestGiverLookOnce)", "questLook",
+						function() ns.QuestGiverLookOnce() end)
+					if low and low.Shown and low.ShownKept then
+						local okLive, live = pcall(low.Shown)
+						r:Verdict(okLive and live == low.ShownKept(), ("low-level quests shown: kept %s, read now %s"):format(
+							tostring(low.ShownKept()), tostring(live)))
+					end
+				end
+				-- (4) The ready pass after a cast of a spell on no icon (Auto Attack's
+				-- cooldown event): old, every kept cooldown forgotten.
+				local kept = ns.cooldownKept
+				if kept and ns.UpdateReadyOnly and ns.readyPace then
+					OldNew("readycast", "UpdateReadyOnly after a SPELL_UPDATE_COOLDOWN of another spell", "cooldownForget",
+						function() ns.UpdateReadyOnly(0.1) end, function()
+							kept.Forget(nil, "SPELL_UPDATE_COOLDOWN", 6603, nil, nil)
+							ns.readyPace.due = true
+						end)
+					local count = 0
+					for _ in pairs(kept.at) do count = count + 1 end
+					local named = 0
+					for _, name in pairs(kept.name) do if name then named = named + 1 end end
+					r:Log(("cooldowns kept: %d, %d with a name"):format(count, named))
+				end
+				-- (5) Enemies in yd's rings read again (as after a bar or form event).
+				local ringsOf = ns.YardsRings and ns.YardsRings()
+				if ringsOf and ns.UnitWithinYards then
+					local unit = UnitExists("target") and "target" or "player"
+					OldNew("rings", "a ring ask after a bar event (ns.UnitWithinYards, " .. unit .. ", 30 yd)", "rings",
+						function() ns.UnitWithinYards(unit, 30) end, function() ringsOf.dirty = true end)
+					local count = ns.ringCount
+					r:Log(("rings: %d reads, %d changed the rings"):format(count and count.reads or -1,
+						count and count.changes or -1))
+					-- (And over 5 s as it plays: how often the events read them again.)
+					local before = count and count.reads or 0
+					r:Sleep(5)
+					r:Log(("rings: %d reads in 5 s of play"):format((count and count.reads or 0) - before))
+				end
+				-- (6) Unit frames dressed again (all six).
+				if ns.RefreshUnitStyle then
+					OldNew("unitdress", "every unit frame dressed (ns.RefreshUnitStyle)", "unitDress",
+						function() ns.RefreshUnitStyle() end)
+				end
+				-- (7) The tooltip's name read and compared.
+				local tip = ns.tooltipNameRead
+				if tip then
+					OldNew("tooltipname", "the tooltip's name read and compared", "tooltipName", function()
+						tip.Same(tip.Name(), "x")
+					end)
+				end
+				-- (8) The frame guesser's new addons, ours left out now. (The frames
+				-- list's kept child lists measured no gain, qb0e7: reverted.)
+				if ns.NewAddons then
+					ns.perfOld = { ownAddons = true }
+					local oldList = table.concat(ns.NewAddons(), ", ")
+					ns.perfOld = nil
+					local newList = table.concat(ns.NewAddons(), ", ")
+					r:Log(("frame guesser, addons still looked for: old [%s], now [%s]"):format(oldList, newList))
+					r:Verdict(not newList:find("Cinematic", 1, true), "none of ours looked for")
+				end
+				local saved = 0
+				for _, row in ipairs(results) do
+					r:Verdict(row.new.kbCall <= row.old.kbCall + 0.01, ("%s: %.3f -> %.3f KB a call"):format(row.name,
+						row.old.kbCall, row.new.kbCall))
+					saved = saved + (row.old.kbCall - row.new.kbCall)
+				end
+				r:Log(("garbage cut: %.2f KB a call less over %d makers (each at its own rate)"):format(saved, #results))
+			end },
 		-- Turning the camera standing still (the user, 2026-12-02: turning in
 		-- Stormwind "really laggy", "a lot more jittery now" since the day's
 		-- performance changes). Short bursts, the test turning (no long turning:

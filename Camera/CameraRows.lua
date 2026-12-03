@@ -802,9 +802,44 @@ end
 -- until then, for SyncSceneGroup after an edit.
 local groupState = { valid = false, at = -1, version = 0, sig = false, lead = {}, members = {}, hidden = {},
 	groupOf = {} }
+-- ("scene:" .. key, made once a key: the second's check below makes no strings.)
+local SCENE_KEY = setmetatable({}, { __index = function(t, key)
+	local value = "scene:" .. key
+	t[key] = value
+	return value
+end })
+-- (Each trigger's scene setting as the last rebuild read it, and how many
+-- triggers there were: the second's check compares these, no tables. It
+-- rebuilt everything each second, ~3 KB, all thrown away when nothing had
+-- changed: "IsCameraOffHere" ~3 KB/s, /perf garbage 2026-12-03.
+-- ns.perfOld.sceneGroups: rebuilt each second as before.)
+local keptScene, keptCount = {}, -1
+local function ScenesAsKept(rows)
+	if #TRIGGERS ~= keptCount then return false end
+	for _, trigger in ipairs(TRIGGERS) do
+		local value = rows[SCENE_KEY[trigger.key]]
+		if value == nil then value = false end
+		if keptScene[trigger.key] ~= value then return false end
+	end
+	return true
+end
+local function KeepScenes(rows)
+	wipe(keptScene)
+	for _, trigger in ipairs(TRIGGERS) do
+		local value = rows[SCENE_KEY[trigger.key]]
+		if value == nil then value = false end
+		keptScene[trigger.key] = value
+	end
+	keptCount = #TRIGGERS
+end
 local function GroupState()
 	local rows, now = Rows(), GetTime()
 	if groupState.valid and groupState.rows == rows and now - groupState.at < 1 then return groupState end
+	if groupState.valid and groupState.rows == rows and ns.db and not (ns.perfOld and ns.perfOld.sceneGroups)
+		and ScenesAsKept(rows) then
+		groupState.at = now
+		return groupState
+	end
 	groupState.valid, groupState.rows, groupState.at = true, rows, now
 	if not ns.db then return groupState end
 	FixScenes(rows)
@@ -841,6 +876,7 @@ local function GroupState()
 	for first, list in pairs(members) do sig[#sig + 1] = first .. "=" .. table.concat(list, ",") end
 	table.sort(sig)
 	sig = table.concat(sig, ";")
+	KeepScenes(rows) -- (after FixScenes: what it set counts as read)
 	if sig ~= groupState.sig then
 		groupState.sig, groupState.version = sig, groupState.version + 1
 		groupState.lead, groupState.members, groupState.hidden, groupState.groupOf = lead, members, hidden, groupOf
@@ -848,6 +884,8 @@ local function GroupState()
 	return groupState
 end
 ns.SceneGroupState = GroupState
+-- (The bench and the offline check: the second's check due now.)
+function ns.SceneGroupsAged() groupState.at = -1 end
 function ns.InvalidateSceneGroups() groupState.valid = false end
 
 -- A trigger's lead: the one whose rows it goes by (itself, out of a group).

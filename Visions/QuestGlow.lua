@@ -1075,10 +1075,20 @@ do
 	-- all count as before.
 	local low = {}
 
+	-- (The GUID's first and sixth fields by one match: strsplit made all seven
+	-- strings, each look's plate. /perf garbage 2026-12-03; ns.perfOld.questLook:
+	-- strsplit as before.)
+	local GUID_KIND_ID = "^([^%-]*)%-[^%-]*%-[^%-]*%-[^%-]*%-[^%-]*%-([^%-]*)"
 	function low.NpcID(unit)
 		local ok, guid = pcall(UnitGUID, unit)
 		if not (ok and Known(guid) and type(guid) == "string") then return nil end
-		local kind, _, _, _, _, id = strsplit("-", guid)
+		local kind, id
+		if ns.perfOld and ns.perfOld.questLook then
+			local _
+			kind, _, _, _, _, id = strsplit("-", guid)
+		else
+			kind, id = guid:match(GUID_KIND_ID)
+		end
 		if kind ~= "Creature" and kind ~= "Vehicle" then return nil end
 		return tonumber(id)
 	end
@@ -1136,15 +1146,15 @@ do
 	-- Whether the game shows low-level quests now (its minimap tracking menu),
 	-- and how that was read, for /cine debug questmob. (Each client names the
 	-- entry; the game's own label for it first, then the English one.)
+	local function LowMatches(name, label)
+		if type(name) ~= "string" or not Known(name) then return false end
+		if label and name == label then return true end
+		local lower = name:lower()
+		return lower:find("low level", 1, true) ~= nil or lower:find("low-level", 1, true) ~= nil
+			or lower:find("trivial", 1, true) ~= nil
+	end
 	function low.Shown()
 		local label = _G.MINIMAP_TRACKING_TRIVIAL_QUESTS
-		local function Matches(name)
-			if type(name) ~= "string" or not Known(name) then return false end
-			if label and name == label then return true end
-			local lower = name:lower()
-			return lower:find("low level", 1, true) ~= nil or lower:find("low-level", 1, true) ~= nil
-				or lower:find("trivial", 1, true) ~= nil
-		end
 		local api = C_Minimap and C_Minimap.GetNumTrackingTypes and C_Minimap
 			or (_G.GetNumTrackingTypes and { GetNumTrackingTypes = _G.GetNumTrackingTypes,
 				GetTrackingInfo = _G.GetTrackingInfo })
@@ -1153,12 +1163,32 @@ do
 			local first, _, active = api.GetTrackingInfo(i)
 			local name = first
 			if type(first) == "table" then name, active = first.name, first.active end
-			if Matches(name) then
+			if LowMatches(name, label) then
 				return active == true, ("tracking menu: %s %s"):format(tostring(name), active and "on" or "off")
 			end
 		end
 		return false, "no low-level entry in the tracking menu"
 	end
+	-- low.Shown's answer kept for the look (it read the tracking menu each
+	-- look, a game table an entry: ~9 KB/s in a city; /perf garbage
+	-- 2026-12-03). Read again when the menu changes or you enter the world;
+	-- /cine debug questmob reads it live. ns.perfOld.questLook: read each look.
+	low.kept = { valid = false, shown = false }
+	function low.ShownKept()
+		local kept = low.kept
+		if ns.perfOld and ns.perfOld.questLook then
+			return select(2, pcall(low.Shown)) == true
+		end
+		if not kept.valid then
+			kept.valid, kept.shown = true, select(2, pcall(low.Shown)) == true
+		end
+		return kept.shown
+	end
+	low.menuWatch = CreateFrame("Frame")
+	for _, event in ipairs({ "MINIMAP_UPDATE_TRACKING", "PLAYER_ENTERING_WORLD" }) do
+		pcall(low.menuWatch.RegisterEvent, low.menuWatch, event)
+	end
+	low.menuWatch:SetScript("OnEvent", function() low.kept.valid = false end)
 
 	-- For /cine debug questmob: the tracking menu's entries, the low-level
 	-- read, and whether unit is kept as a low-level giver.
@@ -1213,7 +1243,7 @@ do
 		return ok and kind or nil
 	end
 
-	local look = { at = -math.huge, seenAt = -math.huge, names = nil }
+	local look = { at = -math.huge, seenAt = -math.huge, names = nil, list = {} } -- (list: what names was joined from)
 
 	function ns.QuestGiversPossible()
 		return SetUnitCursorTexture ~= nil
@@ -1255,7 +1285,7 @@ do
 			wipe(scan.found)
 			local kept = db.lowLevelGivers
 			scan.kept = kept
-			scan.lowShown = kept and next(kept) ~= nil and select(2, pcall(low.Shown)) == true
+			scan.lowShown = kept and next(kept) ~= nil and low.ShownKept()
 			-- (Use Questie DB ticked and Questie readable: only NPCs it shows a
 			-- "!" or "?" for count, so its own low-level setting decides, no
 			-- talking first. nil: not used, the learned list alone.)
@@ -1269,12 +1299,26 @@ do
 		scan.i = last + 1
 		return last >= 40
 	end
+	local Finish
 	local stepper = CreateFrame("Frame")
 	stepper:Hide()
 	ns.SetOnUpdate(stepper, function(self)
 		local ok, done = pcall(ScanStep)
 		if ok and not done then return end
 		self:Hide()
+		Finish(ok)
+	end)
+	-- (The bench and the offline check: one whole look now, every step in a
+	-- row; its names and whether it found any. low: the learned list's reads.)
+	function ns.QuestGiverLookOnce()
+		scan.i = 0
+		local ok, done
+		repeat ok, done = pcall(ScanStep) until not ok or done
+		Finish(ok)
+		return look.names, look.seenAt
+	end
+	ns.questGiverLow = low
+	function Finish(ok)
 		scan.i, scan.kept, scan.questie = 0, nil, nil
 		local names = scan.found
 		if ok and #names > 0 then
@@ -1282,11 +1326,23 @@ do
 			local now = GetTime()
 			local up = now - look.seenAt < HOLD
 			look.seenAt = now
-			look.names = table.concat(names, ", ")
+			-- (Joined again only when the names changed: the same givers found
+			-- each second made the same text each second.)
+			local same = look.names ~= nil and #names == #look.list and not (ns.perfOld and ns.perfOld.questLook)
+			if same then
+				for i = 1, #names do
+					if names[i] ~= look.list[i] then same = false break end
+				end
+			end
+			if not same then
+				look.names = table.concat(names, ", ")
+				wipe(look.list)
+				for i = 1, #names do look.list[i] = names[i] end
+			end
 			-- (Newly found: the frames' pass at once, to bring the minimap up.)
 			if not up then ns.framesWake = "quest giver plate" end
 		end
-	end)
+	end
 
 	-- (Asked last by the frames' pass (NodeSweep.lua's ns.IsMinimapRevealed): the look below runs only while
 	-- the pass has asked lately, so the same gates as ever decide whether it's wanted.)

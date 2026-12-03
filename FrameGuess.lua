@@ -943,10 +943,17 @@ local SETTLE_LOOKS = 45
 
 -- The loaded addons the background still looks for: not supported, not this
 -- one, not yet given their looks.
+-- (Our own: the release and dev copies and the dev helpers. CinematicCalibration,
+-- loaded only by a calibration test, was "new" every dev session: the
+-- session's named-frame walk, ~44 KB/s for its first minute; /perf garbage
+-- 2026-12-03. ns.perfOld.ownAddons: looked at as before.)
+local OWN_FOLDERS = { Cinematic = true, CinematicDev = true, CinematicCalibration = true, CinematicRecorder = true }
 function ns.NewAddons()
 	local new, looks = {}, ns.db.smartFindLooks
+	local skipOwn = not (ns.perfOld and ns.perfOld.ownAddons)
 	for _, folder in ipairs(LoadedFolders()) do
-		if folder ~= ADDON_NAME and (looks[folder] or 0) < SETTLE_LOOKS and not ns.IsSupportedAddon(folder) then
+		if folder ~= ADDON_NAME and not (skipOwn and OWN_FOLDERS[folder]) and (looks[folder] or 0) < SETTLE_LOOKS
+			and not ns.IsSupportedAddon(folder) then
 			new[#new + 1] = folder
 		end
 	end

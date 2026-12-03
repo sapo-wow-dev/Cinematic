@@ -4969,38 +4969,79 @@ do
 		local RING_KEEP, RING_LOOK_EVERY, SHORT_YARDS, LONG_YARDS = 0.2, 60, 11, 28
 		local rings = { harmful = {}, helpful = {} } -- { yards, id } each, by yards
 		local ringsAt, kept, keptAt = -math.huge, {}, -math.huge
-		local function Spells()
-			local ids, seen = {}, {}
-			local function Add(id)
-				if type(id) == "number" and not (issecretvalue and issecretvalue(id)) and not seen[id] then
-					seen[id] = true
-					ids[#ids + 1] = id
-				end
+		-- (The spell list, its seen set and the taken yards: kept and wiped each
+		-- read, not made anew; the plates' rings orders (Ordered) kept while a
+		-- read finds the same rings. Each bar or form event read it all again
+		-- and dropped every order: Enemies in yd fade ~13 KB/s in a fight;
+		-- /perf garbage 2026-12-03. ns.perfOld.rings: orders dropped each read
+		-- and answers' tables made anew, as before.)
+		local spellIds, spellSeen = {}, {}
+		local taken = { harmful = {}, helpful = {} }
+		local ringsVersion = 0
+		-- (Reads and the ones that changed the rings, for the bench. Not on
+		-- rings: /cine debug plates range walks its keys.)
+		local ringCount = { reads = 0, changes = 0 }
+		ns.ringCount = ringCount
+		local function AddSpell(id)
+			if type(id) == "number" and not (issecretvalue and issecretvalue(id)) and not spellSeen[id] then
+				spellSeen[id] = true
+				spellIds[#spellIds + 1] = id
 			end
-			pcall(function()
-				if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines then
-					local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
-					for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
-						local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
-						if info then
-							for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
-								local item = C_SpellBook.GetSpellBookItemInfo(i, bank)
-								if item and not item.isPassive then Add(item.spellID or item.actionID) end
-							end
+		end
+		local function ReadSpellBook()
+			if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines then
+				local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+				for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+					local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+					if info then
+						for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+							local item = C_SpellBook.GetSpellBookItemInfo(i, bank)
+							if item and not item.isPassive then AddSpell(item.spellID or item.actionID) end
 						end
 					end
 				end
-			end)
+			end
+		end
+		local function Spells()
+			wipe(spellIds)
+			wipe(spellSeen)
+			pcall(ReadSpellBook)
 			for slot = 1, 180 do
 				local ok, kind, id = pcall(GetActionInfo, slot)
-				if ok and kind == "spell" then Add(id) end
+				if ok and kind == "spell" then AddSpell(id) end
 			end
-			return ids
+			return spellIds
+		end
+		local function ByYards(a, b) return a.yards < b.yards end
+		-- (A read's rings, as yards and spell ids in read order, before they're
+		-- made into rings: made only when they differ from the kept ones.)
+		local freshYards = { harmful = {}, helpful = {} }
+		local freshIds = { harmful = {}, helpful = {} }
+		local function SameRings(key)
+			local was, yards, ids = rings[key], freshYards[key], freshIds[key]
+			if #was ~= #yards then return false end
+			-- (Kept rings are by yards; the read's listed in read order: each
+			-- yards is taken once a key, so the yards alone pair them up.)
+			for i = 1, #was do
+				local found = false
+				for j = 1, #yards do
+					if yards[j] == was[i].yards then
+						if ids[j] ~= was[i].id then return false end
+						found = true
+						break
+					end
+				end
+				if not found then return false end
+			end
+			return true
 		end
 		local function FindRings()
-			wipe(rings.harmful)
-			wipe(rings.helpful)
-			local taken = { harmful = {}, helpful = {} }
+			ringCount.reads = ringCount.reads + 1
+			for key in pairs(freshYards) do
+				wipe(freshYards[key])
+				wipe(freshIds[key])
+				wipe(taken[key])
+			end
 			for _, id in ipairs(Spells()) do
 				local minRange, maxRange
 				if C_Spell and C_Spell.GetSpellInfo then
@@ -5016,14 +5057,24 @@ do
 						local ok, is = pcall(test, id)
 						if ok and is == true and not taken[key][maxRange] then
 							taken[key][maxRange] = true
-							local list = rings[key]
-							list[#list + 1] = { yards = maxRange, id = id }
+							local yards, ids = freshYards[key], freshIds[key]
+							yards[#yards + 1], ids[#ids + 1] = maxRange, id
 						end
 					end
 				end
 			end
-			table.sort(rings.harmful, function(a, b) return a.yards < b.yards end)
-			table.sort(rings.helpful, function(a, b) return a.yards < b.yards end)
+			-- (The same rings as kept: kept, and the plates' orders with them.)
+			if not (ns.perfOld and ns.perfOld.rings) and SameRings("harmful") and SameRings("helpful") then
+				return
+			end
+			ringCount.changes = ringCount.changes + 1
+			ringsVersion = ringsVersion + 1
+			for key, yards in pairs(freshYards) do
+				local list, ids = rings[key], freshIds[key]
+				wipe(list)
+				for i = 1, #yards do list[i] = { yards = yards[i], id = ids[i] } end
+				table.sort(list, ByYards)
+			end
 		end
 		-- (Your spells, bars, form or talents changed: read again at the next ask.
 		-- pcall: an event a client hasn't got is left out.)
@@ -5075,7 +5126,7 @@ do
 		-- ([key][fight][yards] = Candidates: no strings made per plate.)
 		local ordered, orderedAt = {}, -math.huge
 		local function Ordered(yards, key, fight)
-			if ringsAt ~= orderedAt then wipe(ordered) orderedAt = ringsAt end
+			if ringsVersion ~= orderedAt then wipe(ordered) orderedAt = ringsVersion end
 			local byKey = ordered[key] or {}
 			ordered[key] = byKey
 			local byFight = byKey[fight] or {}
@@ -5087,11 +5138,24 @@ do
 			end
 			return list
 		end
+		-- (Each unit's answers kept in its own table, wiped when stale rather
+		-- than dropped: a new one per plate per pass before. keptFor[unit]: the
+		-- keptAt its answers are from.)
+		local keptFor = {}
 		local function Ask(unit, ring)
 			local now = GetTime()
-			if now - keptAt > RING_KEEP then wipe(kept) keptAt = now end
+			if now - keptAt > RING_KEEP then
+				if ns.perfOld and ns.perfOld.rings then wipe(kept) end
+				keptAt = now
+			end
 			local forUnit = kept[unit]
-			if not forUnit then forUnit = {} kept[unit] = forUnit end
+			if not forUnit then
+				forUnit = {}
+				kept[unit] = forUnit
+			elseif keptFor[unit] ~= keptAt then
+				wipe(forUnit)
+			end
+			keptFor[unit] = keptAt
 			local answer = forUnit[ring]
 			if answer == nil then
 				if ring.index and InCombatLockdown() then
@@ -10349,11 +10413,43 @@ end
 local SpellCooldown
 do
 local NOT_KNOWN = false
-local keptStart, keptDuration, keptAt = {}, {}, {}
-local function Forget()
+local keptStart, keptDuration, keptAt, keptName = {}, {}, {}, {}
+local function ForgetAll()
 	wipe(keptStart)
 	wipe(keptDuration)
 	wipe(keptAt)
+	wipe(keptName)
+end
+-- The spell's name (any rank's: Forever's icons may show another rank than
+-- the one cast), or nil when unreadable.
+local function NameOf(id)
+	if not (C_Spell and C_Spell.GetSpellName) then return nil end
+	local ok, name = pcall(C_Spell.GetSpellName, id)
+	if ok and type(name) == "string" and not Secret(name) then return name end
+	return nil
+end
+-- (SPELL_UPDATE_COOLDOWN for one spell forgets only that spell's kept
+-- answers, by name: every one forgotten made each icon ask again on the
+-- ready pass after each cast, a game table an icon: UpdateReadyOnly 7.6-31
+-- KB/s; /perf garbage 2026-12-03. All forgotten as before: no spell (all
+-- cooldowns changed), a shared cooldown category, an unreadable name,
+-- every other event, and ns.perfOld.cooldownForget. The GCD alone isn't
+-- read as a cooldown (Recharging), so the other spells' GCD needs no forget.)
+local function Forget(_, event, spellID, baseSpellID, category)
+	if event ~= "SPELL_UPDATE_COOLDOWN" or type(spellID) ~= "number" or category ~= nil
+		or (ns.perfOld and ns.perfOld.cooldownForget) then
+		ForgetAll()
+		return
+	end
+	local name = NameOf(spellID)
+	if not name then
+		ForgetAll()
+		return
+	end
+	keptAt[spellID], keptAt[baseSpellID or spellID] = nil, nil
+	for id, keptAs in pairs(keptName) do
+		if keptAs == name then keptAt[id] = nil end
+	end
 end
 local forgetter = CreateFrame("Frame")
 for _, event in ipairs({ "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "PLAYER_REGEN_DISABLED",
@@ -10361,6 +10457,7 @@ for _, event in ipairs({ "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "PLAYE
 	pcall(forgetter.RegisterEvent, forgetter, event)
 end
 forgetter:SetScript("OnEvent", Forget)
+ns.cooldownKept = { Forget = Forget, at = keptAt, name = keptName } -- (the offline check's handle)
 local function AskCooldown(id)
 	local ok, start, duration
 	if C_Spell and C_Spell.GetSpellCooldown then
@@ -10389,6 +10486,7 @@ function SpellCooldown(id)
 	end
 	local start, duration = AskCooldown(id)
 	keptAt[id], keptStart[id], keptDuration[id] = now, start or NOT_KNOWN, duration
+	if keptName[id] == nil then keptName[id] = NameOf(id) or false end
 	return start, duration
 end
 end

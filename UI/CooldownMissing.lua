@@ -183,8 +183,12 @@ local function NamesOnYou(names, fighting)
 		if who == "other" or (who == "player" and not fighting) then return true end
 	end
 	for _, name in ipairs(names) do
-		for _, alt in ipairs(ns.CooldownBuffAlternatives(name) or {}) do
-			if readNames[alt] then return true end
+		-- (No alternatives: nothing to walk, no empty table made each pass.)
+		local alternatives = ns.CooldownBuffAlternatives(name)
+		if alternatives then
+			for _, alt in ipairs(alternatives) do
+				if readNames[alt] then return true end
+			end
 		end
 	end
 	return false

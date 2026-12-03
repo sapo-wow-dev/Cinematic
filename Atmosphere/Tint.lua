@@ -408,6 +408,15 @@ local function Look()
 	return ns.DEFAULTS
 end
 
+-- No tint: one table, read only (ZoneTint made a new {1,1,1} each call, on
+-- every tint pass; /perf garbage 2026-12-03). The options page's getters
+-- hand out copies (ns.GetZoneTintInfo, ns.GetAreaTintInfo).
+local NO_TINT = { 1, 1, 1 }
+local function Fresh(color)
+	if ns.perfOld and ns.perfOld.tint then return { 1, 1, 1 } end
+	return color
+end
+
 -- The zone tint for a zone: your override if you set one, else the built-in
 -- mood. Returns the colour, a label and whether it's your override.
 local function ZoneTint(zoneName)
@@ -416,7 +425,7 @@ local function ZoneTint(zoneName)
 	if type(override) == "table" then
 		return override, L["Custom color"], true
 	elseif override == "none" then
-		return { 1, 1, 1 }, L["No tint"], true
+		return Fresh(NO_TINT), L["No tint"], true
 	elseif override and ZONE_MOODS[override] then
 		return ZONE_MOODS[override][1], ZONE_MOODS[override][2], true
 	end
@@ -425,7 +434,7 @@ local function ZoneTint(zoneName)
 	if mood then
 		return mood[1], mood[2], false
 	end
-	return { 1, 1, 1 }, L["No tint"], false
+	return Fresh(NO_TINT), L["No tint"], false
 end
 
 -- A zone's strength for the Zone presets: its own if set, else the main one.
@@ -529,7 +538,7 @@ local function BlendZoneColor(elapsed, instant)
 			zonePhase = "in" -- turned back before the old mood had gone
 		end
 		if zonePhase == "out" then
-			if SameColor(zoneGoal, { 1, 1, 1 }) then
+			if SameColor(zoneGoal, NO_TINT) then
 				zoneMix = 0 -- an untinted zone: nothing to fade out
 			end
 			zoneMix = Approach(zoneMix, 0, elapsed, db.zoneFadeTime)
@@ -591,19 +600,31 @@ local function PhaseStrength(name)
 	return look.timePhaseStrength and look.timePhaseStrength[name] or DEFAULT_PHASE_STRENGTH[name] or 1
 end
 
-local function AppliedPhaseColor(name)
+-- (out: filled and handed back, for the tint's own pass; else a new table.)
+local function AppliedPhaseColor(name, out)
 	local color, strength = PhaseColor(name), PhaseStrength(name)
-	return {
-		1 - (1 - color[1]) * strength,
-		1 - (1 - color[2]) * strength,
-		1 - (1 - color[3]) * strength,
-	}
+	out = out or {}
+	out[1] = 1 - (1 - color[1]) * strength
+	out[2] = 1 - (1 - color[2]) * strength
+	out[3] = 1 - (1 - color[3]) * strength
+	return out
+end
+
+-- The tint pass's own tables, filled each redraw (ApplyTint made ~1 KB of
+-- tables and a closure a redraw, ~2.5 redraws a second with Drift on:
+-- /perf garbage 2026-12-03). Nothing keeps them: SetGradient copies the
+-- numbers, ns.tintDrawn too. ns.perfOld.tint: new ones each time, as before.
+local tintScratch = { time = {}, phaseA = {}, phaseB = {}, top = {}, low = {}, high = {}, weather = {},
+	innBottom = {}, innTop = {} }
+local function Scratch(name)
+	if ns.perfOld and ns.perfOld.tint then return {} end
+	return tintScratch[name]
 end
 
 -- The tint colour for the current time, the phase's name, and the time.
 -- A previewed hour (/cine tinttest, or the Tint tab), else the clock.
 -- Time-of-day strength blends the colour toward no change.
-local function TimeOfDayColor()
+local function TimeOfDayColor(own)
 	local hour, minute
 	if daySweep then
 		local _, minutes = DaySweepNow()
@@ -614,12 +635,15 @@ local function TimeOfDayColor()
 		hour, minute = GetClockTime()
 	end
 	local now = hour * 60 + minute
-	local color, phase = { 1, 1, 1 }, TIME_OF_DAY[1][3]
+	-- (own: the tint pass's, its scratch tables filled; else new ones.)
+	local color, phase = own and Scratch("time") or {}, TIME_OF_DAY[1][3]
+	color[1], color[2], color[3] = 1, 1, 1
 	for i = 1, #TIME_OF_DAY - 1 do
 		local from, to = TIME_OF_DAY[i], TIME_OF_DAY[i + 1]
 		if now >= from[1] and now < to[1] then
 			local t = (now - from[1]) / (to[1] - from[1])
-			local fromColor, toColor = AppliedPhaseColor(from[3]), AppliedPhaseColor(to[3])
+			local fromColor = AppliedPhaseColor(from[3], own and Scratch("phaseA") or nil)
+			local toColor = AppliedPhaseColor(to[3], own and Scratch("phaseB") or nil)
 			for c = 1, 3 do
 				color[c] = fromColor[c] + (toColor[c] - fromColor[c]) * t
 			end
@@ -723,6 +747,21 @@ end
 
 local CLASSIC_BOOST = 1.4 -- the tint's strength with Classic boost on (classic clients)
 
+-- A tint colour graded by its strength (the boost in it) into out (r, g, b,
+-- alpha 1). ADD: the colour scaled; else Multiply: blended from white (no
+-- change) toward the tint colour. (Was a closure made each redraw.)
+local function GradeTint(out, color, mode, strength, boost)
+	for c = 1, 3 do
+		if mode == "ADD" then
+			out[c] = math.min(1, color[c] * strength * boost)
+		else
+			out[c] = math.max(0, 1 - (1 - color[c]) * strength * boost)
+		end
+	end
+	out[4] = 1
+	return out
+end
+
 local function ApplyTint(level, vignetteLevel, weatherLevel)
 	local preset = PresetOf(shownPreset)
 	local isZone = preset.key == "zone" or preset.key == "zonetime"
@@ -736,39 +775,30 @@ local function ApplyTint(level, vignetteLevel, weatherLevel)
 		-- Classic's brighter, more saturated world shows the same tint less:
 		-- the boost pushes it past the colour, each channel kept in range.
 		local boost = not ns.isRetail and db.tintClassicBoost and CLASSIC_BOOST or 1
-		local function grade(color)
-			local out = { 1, 1, 1, 1 }
-			for c = 1, 3 do
-				if preset.mode == "ADD" then
-					out[c] = math.min(1, color[c] * strength * boost)
-				else
-					-- Multiply: blend from white (no change) toward the tint colour.
-					out[c] = math.max(0, 1 - (1 - color[c]) * strength * boost)
-				end
-			end
-			return out
-		end
 		local top, bottom
 		if preset.key == "custom" then
 			local look = Look()
-			top = { look.tintCustomR, look.tintCustomG, look.tintCustomB }
+			top = Scratch("top")
+			top[1], top[2], top[3] = look.tintCustomR, look.tintCustomG, look.tintCustomB
 			bottom = top
 		elseif preset.key == "timeofday" then
-			top = TimeOfDayColor()
+			top = TimeOfDayColor(true)
 			bottom = top
 		elseif preset.key == "zone" then
 			top = zoneColor
 			bottom = top
 		elseif preset.key == "zonetime" then
-			local time = TimeOfDayColor()
-			top = { zoneColor[1] * time[1], zoneColor[2] * time[2], zoneColor[3] * time[3] }
+			local time = TimeOfDayColor(true)
+			top = Scratch("top")
+			top[1], top[2], top[3] = zoneColor[1] * time[1], zoneColor[2] * time[2], zoneColor[3] * time[3]
 			bottom = top
 		else
 			top = preset.top or preset.color
 			bottom = preset.bottom or preset.color
 		end
 		tintTexture:SetBlendMode(preset.mode)
-		local low, high = grade(bottom), grade(top)
+		local low = GradeTint(Scratch("low"), bottom, preset.mode, strength, boost)
+		local high = GradeTint(Scratch("high"), top, preset.mode, strength, boost)
 		SetGradient(tintTexture, "VERTICAL", low, high)
 		tintTexture:Show()
 		-- (What it drew, for the welcome window's demos' test: Dev/ShelfTest.lua.
@@ -796,7 +826,8 @@ local function ApplyTint(level, vignetteLevel, weatherLevel)
 		-- glow's hue without dimming it.
 		local zone = HereTint()
 		local peak = math.max(zone[1], zone[2], zone[3], 0.01)
-		local bottom, top = { 0, 0, 0, 1 }, { 0, 0, 0, 1 }
+		local bottom, top = Scratch("innBottom"), Scratch("innTop")
+		bottom[4], top[4] = 1, 1
 		for c = 1, 3 do
 			local shade = (zone[c] / peak) ^ INN_ZONE_WEIGHT * glow
 			bottom[c], top[c] = INN_GLOW_BOTTOM[c] * shade, INN_GLOW_TOP[c] * shade
@@ -807,7 +838,8 @@ local function ApplyTint(level, vignetteLevel, weatherLevel)
 		innGlowTexture:Hide()
 	end
 
-	local weather = { 1, 1, 1, 1 }
+	local weather = Scratch("weather")
+	weather[4] = 1
 	for c = 1, 3 do
 		weather[c] = 1 - (1 - weatherColor[c]) * weatherLevel
 	end
@@ -832,6 +864,12 @@ local function ApplyTint(level, vignetteLevel, weatherLevel)
 	drawn.wr, drawn.wg, drawn.wb = weather[1], weather[2], weather[3]
 
 	tintFrame:SetShown(level > 0 or vignetteLevel > 0 or weatherLevel > 0 or glow > 0)
+end
+
+-- (The bench and the offline check: a redraw at the levels drawn now, the
+-- picture unchanged.)
+function ns.ApplyTintNow()
+	ApplyTint(tintLevel, layerLevel.vignette, layerLevel.weather)
 end
 
 -- The washes off, whatever else went wrong (they aren't the tint frame's own
@@ -1385,6 +1423,7 @@ ns.GetZoneTintInfo = function(zoneName)
 	db = db or ns.GetDB()
 	zoneName = zoneName or GetRealZoneText() or ""
 	local color, label, isOverride = ZoneTint(zoneName)
+	if color == NO_TINT then color = { 1, 1, 1 } end -- (the shared one stays the pass's)
 	return zoneName, label, isOverride, color
 end
 -- Built-in moods for the override menu: { key, label, color } in order.
@@ -1431,6 +1470,7 @@ ns.GetAreaTintInfo = function()
 		return nil
 	end
 	local color, label, own = HereTint()
+	if color == NO_TINT then color = { 1, 1, 1 } end -- (the shared one stays the pass's)
 	local strength, default, ownStrength = HereStrength()
 	return area, own and label or L["same as the zone"], own, color, strength, default, ownStrength
 end
@@ -1520,6 +1560,7 @@ ns.GetTintPictureColors = function(key)
 		top = TimeOfDayColor()
 	elseif key == "zone" then
 		top = HereTint()
+		if top == NO_TINT then top = { 1, 1, 1 } end -- (the shared one stays the pass's)
 	elseif key == "zonetime" then
 		local zone, time = HereTint(), TimeOfDayColor()
 		top = { zone[1] * time[1], zone[2] * time[2], zone[3] * time[3] }

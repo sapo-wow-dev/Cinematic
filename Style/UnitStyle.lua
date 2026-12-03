@@ -100,9 +100,25 @@ local FRAMES = {
 }
 
 -- The game's frames an entry covers, now.
+-- (A named entry's list kept and refilled: a new one each dress before, the
+-- target of target's ~5 a second in fights; /perf garbage 2026-12-03. A
+-- dress inside a dress of the same entry gets a new one, so the outer walk's
+-- list isn't refilled under it. ns.perfOld.unitDress: always a new one.)
+-- (dressKept: the dress's kept tables, one local (this file's function is
+-- at its 200): lists/busy (GameFrames), tints (PowerTint), art (FrameArt),
+-- bars (DressFrame).)
+local dressKept = { lists = {}, busy = {}, tints = {}, art = setmetatable({}, { __mode = "k" }),
+	bars = setmetatable({}, { __mode = "k" }) }
 local function GameFrames(info)
 	if type(info[3]) == "function" then return info[3]() end
-	local list = {}
+	local busy = dressKept.busy
+	local list = dressKept.lists[info]
+	if not list or busy[info] or (ns.perfOld and ns.perfOld.unitDress) then
+		list = {}
+		if not busy[info] then dressKept.lists[info] = list end
+	else
+		wipe(list)
+	end
 	for _, name in ipairs(info[3]) do
 		if _G[name] then list[#list + 1] = _G[name] end
 	end
@@ -506,17 +522,30 @@ ns.UnitStyleHealthMix = HealthMix
 -- Mana's the blue of that art, not the table's darker one; unknown or secret
 -- in a fight, mana's too, as anything beats a white bar.
 local MANA_BLUE = { 0, 0.55, 1 }
+-- (Read by a file-level function under pcall, into a table kept per unit:
+-- a closure and a color table a dress before; /perf garbage 2026-12-03. The
+-- table's read at once (DressBar copies it), not kept by the caller.
+-- ns.perfOld.unitDress: a new table each time.)
+function dressKept.TintRead(unit)
+	local _, token, r, g, b = UnitPowerType(unit)
+	if not Readable(token) or token == "MANA" then return nil end
+	local colors = _G.PowerBarColor
+	local info = colors and colors[token]
+	if info and Readable(info.r) then return info.r, info.g, info.b end
+	if Readable(r) then return r, g, b end
+	return nil
+end
 local function PowerTint(unit)
 	if not Readable(unit) then return MANA_BLUE end
-	local ok, tint = pcall(function()
-		local _, token, r, g, b = UnitPowerType(unit)
-		if not Readable(token) or token == "MANA" then return end
-		local colors = _G.PowerBarColor
-		local info = colors and colors[token]
-		if info and Readable(info.r) then return { info.r, info.g, info.b } end
-		if Readable(r) then return { r, g, b } end
-	end)
-	return ok and tint or MANA_BLUE
+	local ok, r, g, b = pcall(dressKept.TintRead, unit)
+	if not (ok and r) then return MANA_BLUE end
+	local tint = dressKept.tints[unit]
+	if not tint or (ns.perfOld and ns.perfOld.unitDress) then
+		tint = {}
+		dressKept.tints[unit] = tint
+	end
+	tint[1], tint[2], tint[3] = r, g, b
+	return tint
 end
 
 -- Whether a color the game put on a unit's power bar is that power's own
@@ -1114,16 +1143,31 @@ end
 -- the portrait ring and the name box (the names as Frames.lua's Art lists them).
 -- Nothing's touched with no theme, and what was tinted goes back.
 local tinted = setmetatable({}, { __mode = "k" })
+-- (Filled into a list kept per frame, the candidates added one by one: a
+-- list and a 7-slot table each call before, twice a dress; /perf garbage
+-- 2026-12-03. Walked at once by both callers, never kept by them.
+-- ns.perfOld.unitDress: a new list each call.)
+function dressKept.AddArt(list, art)
+	if art and art.SetVertexColor and art.SetDesaturated then list[#list + 1] = art end
+end
 local function FrameArt(frame)
-	local list = {}
+	local list = dressKept.art[frame]
+	if not list or (ns.perfOld and ns.perfOld.unitDress) then
+		list = {}
+		dressKept.art[frame] = list
+	else
+		wipe(list)
+	end
+	local AddArt = dressKept.AddArt
 	local name = frame.GetName and frame:GetName()
 	local holder = frame.PlayerFrameContainer or frame.TargetFrameContainer
-	for _, art in ipairs({ holder and holder.FrameTexture or false, holder and holder.AlternatePowerFrameTexture or false,
-		holder and holder.VehicleFrameTexture or false, holder and holder.BossPortraitFrameTexture or false,
-		frame.FrameTexture or false, name and _G[name .. "Texture"] or false,
-		name and _G[name .. "TextureFrameTexture"] or false }) do
-		if art and art.SetVertexColor and art.SetDesaturated then list[#list + 1] = art end
-	end
+	AddArt(list, holder and holder.FrameTexture or false)
+	AddArt(list, holder and holder.AlternatePowerFrameTexture or false)
+	AddArt(list, holder and holder.VehicleFrameTexture or false)
+	AddArt(list, holder and holder.BossPortraitFrameTexture or false)
+	AddArt(list, frame.FrameTexture or false)
+	AddArt(list, name and _G[name .. "Texture"] or false)
+	AddArt(list, name and _G[name .. "TextureFrameTexture"] or false)
 	return list
 end
 
@@ -2671,7 +2715,10 @@ local function DressFrame(info)
 	-- Audit 2026-11-25: every target change dressed every frame, page off.)
 	if active then later.styled = true elseif not later.styled then return end
 	local view = active and View(info[1]) or nil
-	for _, frame in ipairs(GameFrames(info)) do
+	local outerBusy = dressKept.busy[info]
+	local frames = GameFrames(info)
+	dressKept.busy[info] = true
+	for _, frame in ipairs(frames) do
 		frameInfo[frame] = info
 		if ns.Reachable(frame) then
 			local unit = frame.unit
@@ -2721,7 +2768,13 @@ local function DressFrame(info)
 			-- (One's taken off before the other's measured from the game's own sizes.)
 			local fit = health and power and portrait and view and view.ufShape ~= "game" and view.ufShape ~= "none"
 				and ns.UnitThemeLayout() ~= "slab"
-			local bars = { health, power }
+			-- (One list per frame, refilled: FitBars reads it at once, keeps none.)
+			local bars = dressKept.bars[frame]
+			if not bars or (ns.perfOld and ns.perfOld.unitDress) then
+				bars = {}
+				dressKept.bars[frame] = bars
+			end
+			bars[1], bars[2], bars[3] = health, power, nil
 			local extra = frame == _G.PlayerFrame and _G.AlternatePowerBar
 			if extra and health and power then bars[3] = extra end
 			local ok, err = true, nil
@@ -2809,6 +2862,7 @@ local function DressFrame(info)
 			end
 		end
 	end
+	dressKept.busy[info] = outerBusy
 end
 
 function Dress(info)
