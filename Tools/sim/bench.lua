@@ -2728,45 +2728,63 @@ end
 -- luaProbeFitMs where it has one (fitted on a recording's own profiled rows:
 -- the probe ms a run that makes the bench's us the game's, frametime.lua's
 -- "fits" line), else the game's own run of the probe (luaProbeMs). nil when
--- neither is there. Timed once a process (about 0.8 s). Gives the scale, the
--- bench's probe ms a run, and how ("fitted" or "probe").
+-- neither is there. The bench's probe ms: the mean of its timings so far
+-- (Bench.TimeLuaProbe, about 0.8 s each; timed once here if none yet).
+-- Gives the scale, the bench's probe ms a run, and how ("fitted" or "probe").
+-- (frametime.lua times it before the play and after: once after only, a
+-- play whose Lua ran 1.6x slow with other work on the PC came out x2.05
+-- the game's on q38ed's minute, x1.13 and x1.34 the other runs, 2026-12-03.)
 -- (The probe's own game ms made every row about 2x heavy: the game ran it
 -- 30.36 ms, the fit came to 14.3 to 16.5 on the same minute, q79b7. The
 -- probe stays as the bench's pace: with other sessions busy the bench's Lua
 -- a frame swung 1.29 to 1.99 ms over 3 runs and its probe 15.25 to 23.25
 -- with it, the scaled us 2.86 to 3.25. A second probe making nothing was
 -- tried: the game ran it x2.4 to x2.6, further off. Taken out.)
-local luaBenchMs
+local luaProbeTimes = {}
+-- One timing of the bench's probe, its ms a run (nil if the probe can't be
+-- read), kept for LuaScale's mean.
+function Bench.TimeLuaProbe()
+	local f = io.open("Tools/sim/recorder/SimCore.lua", "rb")
+	if not f then return nil end
+	local src = f:read("*a")
+	f:close()
+	local text = src:match("Core%.LUA_PROBE = %[==%[\r?\n(.-)%]==%]")
+	local n = tonumber(src:match("Core%.LUA_PROBE_N = (%d+)"))
+	local fn = text and n and loadstring(text)
+	if not fn then return nil end
+	-- (The fastest of the runs in 0.8 s, as the game's is the fastest of 7:
+	-- other work on the PC only ever slows a run, and the bench's mean
+	-- swung 18 to 31 ms run to run with other sessions busy.)
+	collectgarbage("collect")
+	local best, t0 = math.huge, clock()
+	repeat
+		collectgarbage("stop")
+		local a = clock()
+		fn(n * 4) -- (four runs' worth at once: os.clock ticks a millisecond)
+		best = math.min(best, clock() - a)
+		collectgarbage("restart")
+		collectgarbage("collect")
+	until clock() - t0 >= 0.8
+	local ms = best * 1000 / 4
+	luaProbeTimes[#luaProbeTimes + 1] = ms
+	return ms
+end
+-- The probe's timings so far, ms each (a copy).
+function Bench.LuaProbeTimes()
+	local copy = {}
+	for i, ms in ipairs(luaProbeTimes) do copy[i] = ms end
+	return copy
+end
 function Bench.LuaScale(cost)
 	cost = cost or Bench.CallCost()
 	local fitted = cost and tonumber(cost.luaProbeFitMs)
 	local gameMs = fitted or (cost and tonumber(cost.luaProbeMs))
 	if not gameMs then return nil end
-	if not luaBenchMs then
-		local f = io.open("Tools/sim/recorder/SimCore.lua", "rb")
-		if not f then return nil end
-		local src = f:read("*a")
-		f:close()
-		local text = src:match("Core%.LUA_PROBE = %[==%[\r?\n(.-)%]==%]")
-		local n = tonumber(src:match("Core%.LUA_PROBE_N = (%d+)"))
-		local fn = text and n and loadstring(text)
-		if not fn then return nil end
-		-- (The fastest of the runs in 0.6 s, as the game's is the fastest of 7:
-		-- other work on the PC only ever slows a run, and the bench's mean
-		-- swung 18 to 31 ms run to run with other sessions busy.)
-		collectgarbage("collect")
-		local best, t0 = math.huge, clock()
-		repeat
-			collectgarbage("stop")
-			local a = clock()
-			fn(n * 4) -- (four runs' worth at once: os.clock ticks a millisecond)
-			best = math.min(best, clock() - a)
-			collectgarbage("restart")
-			collectgarbage("collect")
-		until clock() - t0 >= 0.8
-		luaBenchMs = best * 1000 / 4
-	end
-	return gameMs / luaBenchMs, luaBenchMs, fitted and "fitted" or "probe"
+	if #luaProbeTimes == 0 and not Bench.TimeLuaProbe() then return nil end
+	local sum = 0
+	for _, ms in ipairs(luaProbeTimes) do sum = sum + ms end
+	local benchMs = sum / #luaProbeTimes
+	return gameMs / benchMs, benchMs, fitted and "fitted" or "probe"
 end
 
 -- The stand-in's own Lua a call leaves in the job's time, in os.clock seconds

@@ -114,7 +114,11 @@ local Bench = dofile("Tools/sim/bench.lua")
 local frameMap = Bench.FrameMap(scenario, client)
 local bench = Bench.New({ client = client, fps = math.floor((tonumber(h.fps) or 60) + 0.5), saved = saved,
 	frameMap = frameMap, plateMap = scenario.plateMap })
+-- (The bench's Lua pace timed before the play and after, their mean the
+-- scale's: a pace that changes during the play moves it too. Bench.LuaScale.)
+Bench.TimeLuaProbe()
 bench:Play(scenario, {})
+Bench.TimeLuaProbe()
 local rows = bench:JobRows()
 local byName = {}
 for _, row in ipairs(rows) do byName[row.name] = row end
@@ -155,6 +159,11 @@ if how == "fitted" then
 else
 	Say("lua: the game's %.2f ms a probe run, the bench's %.2f: the bench's Lua time x%.3f", tonumber(cost and
 		cost.luaProbeMs) or 0, benchProbe or 0, scale or 0)
+end
+do
+	local times = Bench.LuaProbeTimes()
+	Say("  (the bench's probe, the mean of its runs before the play and after: %.2f and %.2f ms)", times[1] or 0,
+		times[2] or 0)
 end
 do
 	local leak = bench:StandInLeak()

@@ -63,6 +63,15 @@ do
 		s3 and s2 and Near(s3, s2 / 2) and ms3 == ms2 and how3 == "fitted" and how2 == "probe",
 		("x%s against x%s, %s/%s"):format(tostring(s3), tostring(s2), tostring(how3), tostring(how2)))
 	Check("no Lua speed with neither measure", Bench.LuaScale({ luaProbeFitMs = "?", calls = {} }) == nil)
+	-- The bench's pace: the mean of its probe timings (frametime.lua times it
+	-- before the play and after).
+	Bench.TimeLuaProbe()
+	local times = Bench.LuaProbeTimes()
+	local _, msMean = Bench.LuaScale({ luaProbeMs = 10, calls = {} })
+	local sum = 0
+	for _, ms in ipairs(times) do sum = sum + ms end
+	Check("the bench's probe ms is the mean of its timings so far (Bench.TimeLuaProbe)", #times >= 2 and msMean
+		and Near(msMean, sum / #times), ("%s timings, %s ms"):format(#times, tostring(msMean)))
 end
 bench.callCost = { calls = {} }
 Check("no ms with the costs not measured", bench:EstimateMs(job) == nil)
