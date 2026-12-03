@@ -2220,6 +2220,36 @@ function Bench:Play(scenario, opts)
 		return a.i < b.i
 	end)
 	for i, s in ipairs(stream) do stream[i] = s.entry end
+	-- (A plate up when the recording started: its unit's facts at the start,
+	-- no NAME_PLATE_UNIT_ADDED (the game sent that before), only its removal
+	-- later. Added right after its start facts, as the game had it up: the
+	-- flash minute's first plate came to the bench 13.8 s late, q219d.)
+	do
+		local first = stream[1] and stream[1][1]
+		local added, startUp = {}, {}
+		for _, entry in ipairs(stream) do
+			if entry[1] ~= first then break end
+			if entry[2] == "e" and entry[3] == "NAME_PLATE_UNIT_ADDED" then added[entry[4]] = true end
+		end
+		-- (After its last start fact: its GUID, reaction and the rest first.)
+		local last = {}
+		for i, entry in ipairs(stream) do
+			if entry[1] ~= first then break end
+			local unit = entry[3]
+			if entry[2] == "s" and type(unit) == "string" and unit:find("^nameplate%d+$") and not added[unit] then
+				if entry[4] == "exists" then startUp[unit] = entry[5] == true end
+				last[unit] = i
+			end
+		end
+		local at = {}
+		for unit, i in pairs(last) do
+			if startUp[unit] then at[#at + 1] = { i = i, unit = unit } end
+		end
+		table.sort(at, function(a, b) return a.i > b.i end)
+		for _, put in ipairs(at) do
+			table.insert(stream, put.i + 1, { first, "e", "NAME_PLATE_UNIT_ADDED", put.unit })
+		end
+	end
 	-- (A chat event's window lines come just before it in a recording, at the
 	-- same time: the game's chat window handles the event, its filters (and
 	-- Cinematic's lines-only peek, noting where the window is up to) then

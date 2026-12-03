@@ -63,6 +63,11 @@ C_CVar = { GetCVar = Get, SetCVar = Set }
 local fight = false
 InCombatLockdown = function() return fight end
 local plates, targetHp = 0, 100
+-- (Each plate's unit frame at 0.354 alpha, faded: written to 0.01.)
+C_NamePlate = { GetNamePlateForUnit = function(unit)
+	local n = tonumber((unit or ""):match("^nameplate(%d+)$") or "")
+	if n and n <= plates then return { UnitFrame = { GetAlpha = function() return 0.354 end } } end
+end }
 UnitExists = function(unit)
 	if unit == "player" or unit == "target" then return true end
 	local n = tonumber((unit or ""):match("^nameplate(%d+)$") or "")
@@ -217,6 +222,9 @@ Check("an icon's refresh: whether it's a real cooldown, its start from now (the 
 	and Has(lines, "\ts\tframe:EssentialCooldownViewer%.abc\ticon_cooldownStartIn\t%-2$") ~= nil
 	and Has(lines, "\ts\tframe:EssentialCooldownViewer%.abc\ticon_cooldownDuration\t8$") ~= nil,
 	Has(lines, "icon_cooldownStartIn"))
+Check("a plate's alpha as shown, to 0.01 (which plates were faded); you with no personal plate, nil",
+	Has(lines, "\ts\tnameplate1\tplateAlpha\t0%.35$") ~= nil and Has(lines, "\ts\tplayer\tplateAlpha\tnil$") ~= nil,
+	Has(lines, "\ts\tnameplate%d\tplateAlpha"))
 Check("the mark", Has(lines, "\tm\tAldren1 waves$") ~= nil)
 Check("the cursor in whole pixels", Has(lines, "\ts\tcursor\txy\t512,300$") ~= nil)
 Check("you: zone and speed", Has(lines, "\ts\tplayer\tzone\tStormwind City$") ~= nil)

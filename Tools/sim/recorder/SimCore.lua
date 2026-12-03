@@ -244,7 +244,20 @@ local READS = {
 	-- a second of the game's garbage standing still, q3bc7.)
 	{ "cursorAtlas", function(unit) return Core.UnitCursor(unit, "atlas") end },
 	{ "cursorFile", function(unit) return Core.UnitCursor(unit, "file") end },
+	-- (Its plate's alpha as shown, to 0.01: which plates the game had faded,
+	-- Cinematic's or the game's own fade; for "player", the personal plate's,
+	-- nil with none. q219d's game kept faded plates every frame while the
+	-- bench faded none, and nothing recorded said which.)
+	{ "plateAlpha", function(unit) return Core.PlateAlpha(unit) end },
 }
+function Core.PlateAlpha(unit)
+	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+	local frame = plate and plate.UnitFrame
+	if not (frame and frame.GetAlpha) then return nil end
+	local alpha = frame:GetAlpha()
+	if Secret(alpha) or type(alpha) ~= "number" then return alpha end
+	return math.floor(alpha * 100 + 0.5) / 100
+end
 -- What SetUnitCursorTexture puts on a texture for a unit: its atlas or its
 -- file (which), nil with no cursor.
 local cursorProbe

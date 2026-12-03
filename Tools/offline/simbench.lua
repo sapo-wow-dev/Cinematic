@@ -153,6 +153,31 @@ for _, client in ipairs({ "forever", "retail" }) do
 	bench:Apply({ 0, "e", "NAME_PLATE_UNIT_REMOVED", "nameplate3" })
 	Check("a plate gone", C_NamePlate.GetNamePlateForUnit("nameplate3") == nil and not UnitExists("nameplate3"))
 	Check("the report says what game data is missing", bench:Report():find("console settings: ", 1, true) ~= nil)
+	do
+		-- A plate up when the recording started (its facts at the start, no
+		-- added event, only its removal): up from the start on the bench.
+		local startBench = Bench.New({ client = client, fps = 20 })
+		local upAt
+		local step = startBench.Step
+		startBench.Step = function(self, dt)
+			step(self, dt)
+			if not upAt and self.stream and C_NamePlate.GetNamePlateForUnit("nameplate4") then
+				upAt = self.now - self.start
+			end
+		end
+		startBench:Play({ header = {}, stream = {
+			{ 0, "s", "nameplate4", "exists", true }, { 0, "s", "nameplate4", "canattack", true },
+			{ 0, "s", "nameplate5", "exists", true }, { 0, "e", "NAME_PLATE_UNIT_ADDED", "nameplate5" },
+			{ 2, "e", "NAME_PLATE_UNIT_REMOVED", "nameplate4" },
+		} }, { settle = 0.1 })
+		local added = 0
+		for _, entry in ipairs(startBench.stream) do
+			if entry[2] == "e" and entry[3] == "NAME_PLATE_UNIT_ADDED" then added = added + 1 end
+		end
+		Check("a plate up at the recording's start: added after its start facts, up from the start; one added "
+			.. "already not twice", upAt ~= nil and upAt < 0.2 and added == 2 and startBench.stream[3][3] == "NAME_PLATE_UNIT_ADDED",
+			("%s, %d added"):format(tostring(upAt), added))
+	end
 	-- The engine map, on three frames of known behaviour: one changing every
 	-- frame, one setting the same value every frame, one changing only after
 	-- an event (its own frame loop otherwise idle).
