@@ -436,7 +436,7 @@ fight list rows at 5.48 s (rule,cine,fight,hold): 93 of 265 differ
                 56.92  frame: frame made at Camera/Director.lua:19
                 56.92  frame: frame made at Core.lua:4090
                 56.92  frame: frame made at Dev/DotNameTest.lua:41
-                56.92  frame: frame made at Tools/sim/recorder/SimCore.lua:1016
+                56.92  frame: frame made at Tools/sim/recorder/SimCore.lua:1113
                 45.32  frame: SetOnUpdate Visions/RangeHint.lua:1113
                 41.37  frame: SetOnUpdate Plates/PlateParts.lua:2874
                 38.34  timer =(tail call):-1

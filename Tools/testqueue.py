@@ -213,6 +213,31 @@ def good(result):
     return result.startswith(("DONE", "RAN")) and " fail=0 " in result
 
 
+def client_from_needs(needs):
+    """The client a --needs text names ("WoW Forever, out of a fight"), or "" for none or both.
+    (2026-12-03: three Forever-only runs said so only in --needs, client either, and sat in the retail queue.)"""
+    forever = re.search(r"\bforever\b", needs or "", re.I) is not None
+    retail = re.search(r"\bretail\b", needs or "", re.I) is not None
+    return "forever" if forever and not retail else "retail" if retail and not forever else ""
+
+
+def tidy(entries):
+    """Each entry's client from its --needs when it named none; an older, not yet run entry of the same session,
+    test, args and client is replaced by the newest (2026-12-03: four "simcalfight" of one session waited in the
+    retail queue, each superseding the last). Returns (entries, {replaced id: replacing id})."""
+    for e in entries:
+        if e.get("client", "") in ("", "either"):
+            e["client"] = client_from_needs(e.get("needs", ""))
+    newest, replaced = {}, {}
+    for e in entries:
+        key = (e.get("session", ""), e.get("test", ""), e.get("args", ""), e.get("client", ""))
+        if key in newest:
+            replaced[newest[key]["id"]] = e["id"]
+        newest[key] = e
+    keep = [e for e in entries if e.get("id") not in replaced]
+    return keep, replaced
+
+
 def add(path, test, args, session, note, known=None, needs="", catalog=None, client="", zone="", cls=""):
     known = kit_tests() if known is None else known
     if test not in known:
@@ -228,7 +253,10 @@ def add(path, test, args, session, note, known=None, needs="", catalog=None, cli
         entries.append({"id": new, "test": test, "args": args, "session": session, "note": note, "needs": needs,
                         "client": client,
                         "added": time.strftime("%Y-%m-%d %H:%M"), "zone": zone, "class": cls.upper()})
+        entries, replaced = tidy(entries)
         write(path, entries, catalog)
+    for old in sorted(replaced):
+        print("replaced %s (same session, test and steps, not run yet) with %s" % (old, replaced[old]))
     return new, len(entries)
 
 
@@ -435,6 +463,10 @@ def wait(path, qid, timeout_min, keep, poll=5.0, found=results, catalog=None, re
                 # (The session offers a Requeue button; the user, 2026-11-23: "sometimes i just mess it up".)
                 print("requeue: %s" % requeue_command(entry))
             return 0 if clean else 1
+        if not got and entry is not None and not any(e.get("id") == qid for e in read(path)):
+            # (Replaced by a newer run of the same test, or removed: its wait ends instead of sitting 10 h.)
+            print("testqueue: %s was taken off the queue before it ran (replaced or removed); nothing to wait for" % qid)
+            return 3
         if time.time() > stop:
             print("testqueue: %s still owed by %s after %d min (the game saves on /reload; is it still queued?)" % (
                 qid, " and ".join(left), timeout_min))
@@ -612,6 +644,33 @@ def _selftest(fails, sweep):
               and "[in kitcheck step 5/7 shots]" in text and "(no test or step said)" not in text, text)
         check("errorlog: no test log, nothing read", errorlog.report([], game, show=lambda s: None) == 0)
         check("either: any one client is enough", owed({"client": ""}, {"retail": clean}) == [])
+        # The retail queue (2026-12-03): Forever-only runs said so only in --needs; one session's reruns piled up.
+        tq = os.path.join(tmp, "TidyList.lua")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            p1, _ = add(tq, "kitcheck", "9", "quick-tab", "", known, needs="WoW Forever, out of a fight", catalog=cat)
+            p2, _ = add(tq, "kitcheck", "", "Retail run", "", known, needs="on retail, a mount", catalog=cat)
+            p3, _ = add(tq, "kitcheck", "", "Both named", "", known, needs="Forever or retail", catalog=cat)
+            s1, _ = add(tq, "hoverplate", "", "Sim bench", "first", known, catalog=cat)
+            s2, _ = add(tq, "hoverplate", "", "Sim bench", "second", known, catalog=cat)
+            s3, n = add(tq, "hoverplate", "2", "Sim bench", "other steps", known, catalog=cat)
+        byid = {e["id"]: e for e in read(tq)}
+        check("tidy: --needs naming one client sets it; both or none stays either",
+              byid[p1]["client"] == "forever" and byid[p2]["client"] == "retail" and byid[p3]["client"] == "", byid)
+        check("tidy: the newest of one session's same test and steps replaces the older; other steps kept",
+              s1 not in byid and byid[s2]["note"] == "second" and s3 in byid and n == 5
+              and ("replaced %s" % s1) in out.getvalue(), (list(byid), out.getvalue()))
+        old = [{"id": "qa", "test": "t", "args": "", "session": "S", "needs": "WoW Forever", "client": ""},
+               {"id": "qb", "test": "t", "args": "", "session": "S", "needs": "", "client": "forever"}]
+        kept, gone = tidy(old)
+        check("tidy: an old entry's client from --needs, then the same as the newer one: replaced",
+              [e["id"] for e in kept] == ["qb"] and gone == {"qa": "qb"}, (kept, gone))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = wait(tq, s2, 1, False, poll=0.01, catalog=cat,
+                        found=lambda: (remove(tq, ids=(s2,), catalog=cat), {})[1])
+        check("wait: an entry taken off before it ran ends the wait (exit 3), no 10 h sit",
+              code == 3 and "taken off the queue" in out.getvalue(), (code, out.getvalue()))
         check("namescale is a kit test now, no older ones left (2026-11-29)",
               "namescale" in kit_tests() and not old_tests())
         check("remove by session", remove(path, session="Other session", catalog=cat) == 1 and read(path) == [])
@@ -721,7 +780,10 @@ def main():
     if o.cmd == "catalog":
         with Lock(QUEUE):
             entries, cat = read(QUEUE), scan()
+            entries, replaced = tidy(entries)
             write(QUEUE, entries, cat)
+        for old in sorted(replaced):
+            print("replaced %s (same session, test and steps, not run yet) with %s" % (old, replaced[old]))
         quiet = sorted(n for n, c in cat.items() if not c["asks"] and not c["reloads"] and not c["needs"])
         print("catalog: %d kit tests, %d hands off: %s" % (len(cat), len(quiet), ", ".join(quiet)))
         return 0
