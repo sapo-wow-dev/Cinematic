@@ -235,10 +235,50 @@ loadWatch:SetScript("OnUpdate", function()
 	end
 	bucket.frames = bucket.frames + 1
 	local metric = ns.ProfileGameMetric
-	bucket.ms = bucket.ms + math.max(0, metric and metric("addon", "LastTime") or 0)
+	local ms = math.max(0, metric and metric("addon", "LastTime") or 0)
+	bucket.ms = bucket.ms + ms
 	local kb = collectgarbage("count")
-	if kb >= loadLine.kbLast then bucket.kb = bucket.kb + kb - loadLine.kbLast else bucket.collections = bucket.collections + 1 end
+	local made = kb - loadLine.kbLast
+	if made >= 0 then bucket.kb = bucket.kb + made else bucket.collections = bucket.collections + 1 end
 	loadLine.kbLast = kb
+	-- (Each frame of ours over 15 ms, the first 40: when, how long, what it made.)
+	if ms > 15 then
+		local slow = loadLine.slow or {}
+		loadLine.slow = slow
+		if #slow < 40 then slow[#slow + 1] = ("%.2f s %.1f ms %.0f KB"):format(since, ms, math.max(0, made)) end
+	end
+end)
+-- The login, deep-profiled: from PLAYER_LOGIN to 4 s after the loading
+-- screen goes (the game's busiest seconds of ours: q4c34 26.5 ms a frame
+-- over the first second in the world, q0df8 12.5; the bench's own load
+-- only ~30 ms, so it's the game's side of our calls). Only when a queued
+-- perf run with the turn step is waiting (it starts right after the
+-- /reload): every ns function timed, the turn step logs it.
+local loginProfile = CreateFrame("Frame")
+ns.perfLoginProfile = loginProfile -- (Tools/offline/perftest.lua)
+loginProfile:RegisterEvent("PLAYER_LOGIN")
+loginProfile:RegisterEvent("LOADING_SCREEN_DISABLED")
+loginProfile:SetScript("OnEvent", function(self, event)
+	if event == "PLAYER_LOGIN" then
+		local done = type(CinematicDB) == "table" and CinematicDB.testQueueDone or {}
+		local wanted
+		for _, entry in ipairs(type(ns.TestQueueList) == "table" and ns.TestQueueList or {}) do
+			if entry.test == "perf" and not done[entry.id] and (" " .. tostring(entry.args) .. " "):find(" 18 ", 1, true) then
+				wanted = entry.id
+			end
+		end
+		if wanted and ns.StartProfile and ns.StartProfile(60, true, true) then
+			loadLine.loginProfile = { id = wanted, startedAt = SinceLoad() }
+		else
+			self:UnregisterAllEvents()
+		end
+	elseif loadLine.loginProfile and not loadLine.loginProfile.stopAt then
+		loadLine.loginProfile.stopAt = SinceLoad() + 4
+		self:UnregisterAllEvents()
+		C_Timer.After(4, function()
+			loadLine.loginProfile.summary = StopQuiet(ns.lastProfile) or false
+		end)
+	end
 end)
 -- The minute after load, logged a line a second (those measured so far).
 local function LogLoadLine(r)
@@ -256,6 +296,7 @@ local function LogLoadLine(r)
 				table.concat(top, ", ")))
 		end
 	end
+	r:Log("  our frames over 15 ms after load: " .. (loadLine.slow and table.concat(loadLine.slow, "; ") or "none"))
 end
 -- The Profiles page's choices worked out after login (Profiles.lua's warm,
 -- ns.partWarm): its own work, and the seconds it ran in the minute's lines
@@ -1152,6 +1193,23 @@ ns.TestKit.Define({
 			handsOff = true,
 			run = function(r)
 				if InCombatLockdown() then return r:Skip("in a fight: turning is measured out of one") end
+				-- (The login's deep profile, started for this run: its end waited for, then logged.)
+				local login = loadLine.loginProfile
+				if login then
+					local waited = 0
+					while login.summary == nil and waited < 15 do
+						r:Sleep(0.5)
+						waited = waited + 0.5
+					end
+					r:Log(("the login, deep-profiled for run %s: from %.1f s after load to %s"):format(login.id,
+						login.startedAt, login.stopAt and ("%.1f s"):format(login.stopAt) or "the loading screen never went"))
+					if login.summary then
+						LogProfile(r, "the login, deep-profiled", login.summary)
+					else
+						r:Log("the login's profile: none saved")
+					end
+					loadLine.loginProfile = nil
+				end
 				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
 				if not ns.lastCinematic then return r:Skip("CineMode not on") end
 				local SPEED, SETTLE, MEASURE = 0.75, 0.8, 2.5

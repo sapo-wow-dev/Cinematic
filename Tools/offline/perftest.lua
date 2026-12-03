@@ -67,6 +67,13 @@ local function RunClient(client)
 	ns.OnBlankSlate = function() return false end
 	ns.WarmPartValues()
 	ns.OnBlankSlate = blank
+	-- (The login deep-profiled for a queued perf run with the turn step: the
+	-- login's events again, a queue entry waiting.)
+	ns.TestQueueList = { { id = "qbench", test = "perf", args = "1 18" } }
+	local login = ns.perfLoginProfile
+	login:GetScript("OnEvent")(login, "PLAYER_LOGIN")
+	login:GetScript("OnEvent")(login, "LOADING_SCREEN_DISABLED")
+	Advance(5) -- (its 4 s over before the run, as the queued run's step 18 alone waits)
 	Screenshot = function() end
 	ns.PadTestBox = function() end
 	ns.PadTestBoxHide = function() end
@@ -196,6 +203,10 @@ local function RunClient(client)
 	-- setup, its garbage rows, and the minute after load a line a second.)
 	Check("turn step: a profiled window's most garbage said",
 		Has(log, "most garbage %(KB a second%): ") ~= nil, Has(log, "most garbage"))
+	Check("turn step: the login deep-profiled for the queued run, logged",
+		Has(log, "the login, deep%-profiled for run qbench: from [%d.]+ s after load to [%d.]+ s") ~= nil
+		and Has(log, "the login, deep%-profiled: [%d.]+ ms a frame") ~= nil, Has(log, "the login"))
+	Check("turn step: our slow frames after load listed", Has(log, "our frames over 15 ms after load: ") ~= nil)
 	Check("turn step: the choices' warm said, done",
 		Has(log, "the choices' warm: started [%d.]+ s after load, done at") ~= nil, Has(log, "choices' warm"))
 	Check("turn step: the choices' warm's own work judged",
