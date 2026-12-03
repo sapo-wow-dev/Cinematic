@@ -484,6 +484,17 @@ ns.ShoulderMountNow = MountNow
 -- Mounts measured so far, mount ID -> factor (built from players' shared
 -- calibrations; none yet).
 local MEASURED_MOUNTS = {}
+-- A mount's two sides aren't the same size: the game moves a mount's rider
+-- far less to the right (+) than to the left. Retail, six mounts: +1 moved
+-- only 0.2-0.45 of a Dwarf's (retail.overshoulder.mounted-sides); Forever, a
+-- player's Felsteed sat right behind them over the right shoulder while the
+-- left one worked (forever.overshoulder.mounted-sides, 2026-12-02). So a
+-- mount's size is per side: measured (a Calibrate run on the mount saves
+-- mount<ID>-right and mount<ID>-left), else for the right side this estimate
+-- (the middle of retail's 0.2-0.45), else as before. The left side stays the
+-- rider's on-foot one till measured: it worked as it was.
+-- (On ns, not a local: this file's chunk is at Lua's 200 locals.)
+ns.SHOULDER_MOUNT_SIDE_ESTIMATE = { right = 0.33 }
 
 function ns.ShoulderModelKey()
 	local _, race = UnitRace("player")
@@ -494,12 +505,19 @@ function ns.ShoulderModelKey()
 	return form and ("%s-form%d"):format(foot, form) or foot, form, foot
 end
 -- The size factor for a form (nil: on foot) or a mount, and where it's from.
-local function ScaleOf(form, foot, mount)
+-- side ("left" or "right", nil: either): a mount's sides differ, above.
+local function ScaleOf(form, foot, mount, side)
 	local scales = ns.db and ns.db.shoulderCamScales
 	if mount then
+		local sided = side and scales and scales[("mount%d-%s"):format(mount, side)]
+		if type(sided) == "number" and sided > 0.05 then return sided, ("measured here, %s side"):format(side) end
 		local saved = scales and scales[("mount%d"):format(mount)]
 		if type(saved) == "number" and saved > 0.2 then return saved, "measured here" end
 		if MEASURED_MOUNTS[mount] then return MEASURED_MOUNTS[mount], "built in" end
+		local estimate = side and ns.SHOULDER_MOUNT_SIDE_ESTIMATE[side]
+		if estimate then
+			return estimate, ("estimated for a mount's %s side: mount not measured"):format(side)
+		end
 		-- (Not measured: the rider's on-foot one, as before mounts had keys.)
 		local scale, from = ScaleOf(nil, foot)
 		return scale, ("%s: mount not measured"):format(from)
@@ -565,6 +583,7 @@ local SWAP_EARLY_OF = {} -- (form -> share, into it)
 -- your form, whether you're mounted and cameraFov with the kept ones, for an
 -- event missed. A size isn't kept while a form swap's under way (swapBy:
 -- asked each time then, as before).
+-- (Kept per side, sizes.scale[side or "any"]: a mount's sides differ.)
 local sizes = {}
 function sizes.Forget() sizes.scale, sizes.view = nil, nil end
 function sizes.Recheck()
@@ -574,10 +593,12 @@ function sizes.Recheck()
 	end
 	if sizes.view and GetCVar("cameraFov") ~= sizes.fov then sizes.view = nil end
 end
-function ns.ShoulderModelScale()
-	if sizes.scale and not swapBy then return sizes.scale, sizes.from end
+function ns.ShoulderModelScale(side)
+	local slot = side or "any"
+	local kept = sizes.scale and sizes.scale[slot]
+	if kept and not swapBy then return kept[1], kept[2] end
 	local _, form, foot, mount = ns.ShoulderModelKey()
-	local scale, from = ScaleOf(form, foot, mount)
+	local scale, from = ScaleOf(form, foot, mount, side)
 	if swapBy and not mount then
 		local knobs = ns.shoulderSwap
 		local coming = FormNow()
@@ -591,11 +612,15 @@ function ns.ShoulderModelScale()
 		end
 	end
 	if not swapBy then
-		sizes.scale, sizes.from, sizes.form = scale, from, shownForm
+		sizes.scale = sizes.scale or {}
+		sizes.scale[slot] = { scale, from }
+		sizes.form = shownForm
 		sizes.mounted = IsMounted and ns.Flag(IsMounted()) or false
 	end
 	return scale, from
 end
+-- The side an offset is on (+ right, - left), for its size.
+function sizes.SideOf(yards) return (tonumber(yards) or 0) < 0 and "left" or "right" end
 
 -- The camera's distance as it is on screen. GetCameraZoom gives where a zoom
 -- is going, at once, and the game glides the camera there (the zoomcurve run,
@@ -661,9 +686,9 @@ function ns.ShoulderSpotAt(distance)
 	return near + (far - near) * k * k * (3 - 2 * k)
 end
 
-local function SpotYards()
+local function SpotYards(side)
 	local distance = SeenZoom()
-	local scale = ns.ShoulderModelScale()
+	local scale = ns.ShoulderModelScale(side)
 	local view = distance * ns.ShoulderViewWidth()
 	local yards = math.min(ns.ShoulderSpotAt(distance) * view, (ns.db.shoulderCamSpot or 0.2) * SPOT_HOLD) / scale
 	local k = math.min(1, math.max(0, (distance - SPOT_EASE_FROM) / (SPOT_EASE_TO - SPOT_EASE_FROM)))
@@ -800,7 +825,10 @@ local function ShoulderValue(again)
 	if k <= 0 then
 		return "0"
 	end
-	return ("%.2f"):format(SpotYards() * k * SideFactor())
+	-- (Each side by its own size, a mount's differ: crossing over in a swap,
+	-- the side the offset's on now, so it passes 0 with no jump.)
+	local s = SideFactor()
+	return ("%.2f"):format(SpotYards(s < 0 and "left" or "right") * k * s)
 end
 
 -- Glides (the offset, and quiet ones: the talk and target turns' strengths)
@@ -3957,7 +3985,7 @@ local function TargetShift()
 	-- still small at 15, "prdcheck", Forever, 2026-11-13.)
 	local distance = math.max(FOLLOW_MIN_ZOOM, SeenZoom())
 	local half = UIParent:GetWidth() / 2
-	local shift = -yards * ns.ShoulderModelScale() / (distance * ns.ShoulderViewWidth()) * half
+	local shift = -yards * ns.ShoulderModelScale(sizes.SideOf(yards)) / (distance * ns.ShoulderViewWidth()) * half
 		* (db.shoulderCamFramesStrength or 1)
 	-- (Turned toward a target you clicked: the other way by a share of the click's x, aim above.)
 	local nowX = aim.clickX and AimOn() and db.shoulderCamTargetFollow ~= false and aim.NowX()
@@ -3981,7 +4009,7 @@ function ns.ShoulderYouShift()
 		yards = yards < 0 and -steadyYards or steadyYards
 	end
 	local distance = math.max(FOLLOW_MIN_ZOOM, SeenZoom())
-	local shift = -yards * ns.ShoulderModelScale() / (distance * ns.ShoulderViewWidth()) * (UIParent:GetWidth() / 2)
+	local shift = -yards * ns.ShoulderModelScale(sizes.SideOf(yards)) / (distance * ns.ShoulderViewWidth()) * (UIParent:GetWidth() / 2)
 		* (db.shoulderCamFramesStrength or 1)
 	local most = UIParent:GetWidth() * FOLLOW_MAX
 	return math.max(-most, math.min(most, shift))
@@ -4421,7 +4449,9 @@ function ns.GetShoulderCamDebug()
 		spotNow = db and ns.ShoulderSpotAt(GetCameraZoom and GetCameraZoom() or 8),
 		backAfter = db and db.shoulderCamBackAfter,
 		backIn = backIn.from and math.max(0, (tonumber(db and db.shoulderCamBackAfter) or 0) - (GetTime() - backIn.from)) or nil,
-		scale = (ns.ShoulderModelScale()), scaleFrom = select(2, ns.ShoulderModelScale()),
+		-- (Your side's: a mount's sides differ.)
+		scale = (ns.ShoulderModelScale(db and db.shoulderCamSide == "left" and "left" or "right")),
+		scaleFrom = select(2, ns.ShoulderModelScale(db and db.shoulderCamSide == "left" and "left" or "right")),
 		follow = db and db.shoulderCamFrames, followShift = followShift, followTarget = TargetShift(),
 		followLift = followLift.share, followHeight = db and db.shoulderCamFramesHeight,
 		youTarget = YouAreTarget(),

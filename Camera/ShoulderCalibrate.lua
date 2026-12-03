@@ -142,6 +142,32 @@ local function PutBackHeld(held)
 	if held.reduce then SetCVar(REDUCE, held.reduce) end
 end
 
+-- The middle of a list of readings, how far apart they are, and how many.
+local SIDE_LEAST = 3 -- readings a mount's side needs (each zoom gives two)
+local function Middle(readings)
+	local list = {}
+	for _, factor in ipairs(readings or {}) do list[#list + 1] = factor end
+	if #list == 0 then return nil, nil, 0 end
+	table.sort(list)
+	local middle = #list % 2 == 1 and list[(#list + 1) / 2] or (list[#list / 2] + list[#list / 2 + 1]) / 2
+	return middle, list[#list] - list[1], #list
+end
+-- A mount's two sizes for people: "Right 0.31 / Left 1.02".
+local function SidesText(sides)
+	local parts = {}
+	if sides.right then parts[#parts + 1] = ("%s %.2f"):format(L["Right"], sides.right.factor) end
+	if sides.left then parts[#parts + 1] = ("%s %.2f"):format(L["Left"], sides.left.factor) end
+	return table.concat(parts, " / ")
+end
+ns.ShoulderSidesText = SidesText
+-- (The table's short one: "R 0.31  L 1.02".)
+local function ShortSides(sides)
+	local parts = {}
+	if sides.right then parts[#parts + 1] = ("%s %.2f"):format(L["R"], sides.right.factor) end
+	if sides.left then parts[#parts + 1] = ("%s %.2f"):format(L["L"], sides.left.factor) end
+	return table.concat(parts, "  ")
+end
+
 local function Finish(why)
 	stepper:Hide()
 	if not run then return end
@@ -168,6 +194,50 @@ local function Finish(why)
 	local list = {}
 	for _, factor in ipairs(done.readings) do list[#list + 1] = factor end
 	table.sort(list)
+	-- (On a mount: each side on its own, its sides differ (ShoulderCam.lua,
+	-- MOUNT_SIDE_ESTIMATE): one middle of both was never good, so never used.)
+	if done.rider then
+		local sides, both, shownSides = {}, true, {}
+		for _, side in ipairs({ "right", "left" }) do
+			local middle, spread, count = Middle(done.sides[side])
+			if middle then
+				local good = count >= SIDE_LEAST and spread <= SPREAD
+				sides[side] = { factor = tonumber(("%.2f"):format(middle)), spread = tonumber(("%.3f"):format(spread)),
+					readings = count, good = good }
+				shownSides[#shownSides + 1] = ("%s %.2f (%s, spread %.3f, %d)"):format(side, middle,
+					good and "good" or "redo", spread, count)
+			end
+			both = both and sides[side] ~= nil and sides[side].good
+		end
+		if not (sides.right or sides.left) then
+			Log(("%s: no readings"):format(done.key))
+			ns.PadTestBox(L["Calibration: not enough readings"], L["Try again somewhere open and flat."], 1, 0.3, 0.3)
+			C_Timer.After(10, function() if not run then ns.PadTestBoxHide() end end)
+			Changed()
+			return
+		end
+		local db = ns.db
+		db.shoulderCalibrations = db.shoulderCalibrations or {}
+		db.shoulderCamScales = db.shoulderCamScales or {}
+		local first = sides.right or sides.left
+		db.shoulderCalibrations[done.key] = { factor = first.factor, spread = first.spread, readings = #list, good = both,
+			sides = sides, client = ns.CLIENT, when = date("%Y-%m-%d %H:%M"), zoom = ("%.1f"):format(done.held.zoom),
+			rider = done.rider }
+		-- (Each side used once it's good; the whole mount's old one dropped.)
+		db.shoulderCamScales[done.key] = nil
+		for side, c in pairs(sides) do
+			db.shoulderCamScales[("%s-%s"):format(done.key, side)] = c.good and c.factor or nil
+		end
+		if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+		Log(("%s: %s"):format(done.key, table.concat(shownSides, ", ")))
+		ns.PadTestBox(("%s: %s"):format(ns.ShoulderKeyName(done.key), SidesText(sides)),
+			both and L["Saved, and in use now. Share it from the Calibrate tab."]
+				or L["One side's readings disagree: try again somewhere open and flat."],
+			both and 0.3 or 1, both and 1 or 0.3, 0.3)
+		C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
+		Changed()
+		return
+	end
 	if #list < 6 then
 		Log(("%s: only %d readings"):format(done.key, #list))
 		ns.PadTestBox(L["Calibration: not enough readings"], L["Try again somewhere open and flat."], 1, 0.3, 0.3)
@@ -274,7 +344,11 @@ ns.SetOnUpdate(stepper, function(_, elapsed)
 		local shift = run.baseline and x - run.baseline
 		local want = WorkedOut(step[1])
 		local factor = shift and math.abs(want) > 0.001 and shift / want or nil
-		if factor then run.readings[#run.readings + 1] = factor end
+		if factor then
+			run.readings[#run.readings + 1] = factor
+			local side = run.sides[step[1] < 0 and "left" or "right"]
+			side[#side + 1] = factor
+		end
 		Log(("step %d: offset %.2f zoom %.2f: bubble x %.3f, real/worked-out %s"):format(run.at, step[1], Zoom(), x,
 			factor and ("%.2f"):format(factor) or "?"))
 		run.at = run.at + 1
@@ -318,7 +392,7 @@ local function Start()
 	end
 	local key, _, foot, mount = "?", nil, nil, nil
 	if ns.ShoulderModelKey then key, _, foot, mount = ns.ShoulderModelKey() end
-	run = { key = key, rider = mount and foot or nil, steps = steps, at = 1, readings = {},
+	run = { key = key, rider = mount and foot or nil, steps = steps, at = 1, readings = {}, sides = { left = {}, right = {} },
 		held = { offset = GetCVar(SHOULDER), centered = GetCVar(CENTERED), zoom = Zoom(),
 			bubbles = GetCVar("chatBubbles"), reduce = GetCVar(REDUCE) } }
 	local saved = {}
@@ -391,7 +465,16 @@ function ns.ShoulderCalibrationLine()
 	local parts = {}
 	for _, key in ipairs(keys) do
 		local c = list[key]
-		if type(c) == "table" and c.factor then
+		-- (A mount measured per side: mount<ID>-right=... and mount<ID>-left=...)
+		if type(c) == "table" and type(c.sides) == "table" then
+			for _, side in ipairs({ "right", "left" }) do
+				local s = c.sides[side]
+				if type(s) == "table" and s.factor then
+					parts[#parts + 1] = ("%s-%s=%.2f/%.3f/%d%s%s"):format(key, side, s.factor, s.spread or 0, s.readings or 0,
+						s.good and "" or "/redo", type(c.rider) == "string" and ("/" .. c.rider) or "")
+				end
+			end
+		elseif type(c) == "table" and c.factor then
 			parts[#parts + 1] = ("%s=%.2f/%.3f/%d%s%s"):format(key, c.factor, c.spread or 0, c.readings or 0,
 				c.good and "" or "/redo", type(c.rider) == "string" and ("/" .. c.rider) or "")
 		end
@@ -406,7 +489,10 @@ end
 function ns.ShoulderCalibrationReset(key)
 	local db = ns.db
 	if db.shoulderCalibrations then db.shoulderCalibrations[key] = nil end
-	if db.shoulderCamScales then db.shoulderCamScales[key] = nil end
+	if db.shoulderCamScales then
+		db.shoulderCamScales[key] = nil
+		db.shoulderCamScales[key .. "-right"], db.shoulderCamScales[key .. "-left"] = nil, nil -- (a mount's sides)
+	end
 	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
 	Log(("%s reset"):format(key))
 	Changed()
@@ -447,9 +533,10 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	stack:Header(host, L["Your measurements"])
 	-- (A table: who, form, size, how sure, when, and a Reset each. Columns'
 	-- x from the row's left.)
-	local COLS = { who = 0, what = 150, size = 270, sure = 320, when = 390, reset = 470 }
+	-- (Size wide enough for a mount's two sides: "R 0.31  L 1.02".)
+	local COLS = { who = 0, what = 140, size = 250, sure = 340, when = 410, reset = 480 }
 	local head = CreateFrame("Frame", nil, host)
-	head:SetSize(530, 16)
+	head:SetSize(540, 16)
 	stack:Add(head, "label")
 	local function HeadText(text, x)
 		local label = head:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -476,7 +563,7 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	local function Row(i)
 		if rows[i] then return rows[i] end
 		local row = CreateFrame("Frame", nil, host)
-		row:SetSize(530, 22)
+		row:SetSize(540, 22)
 		row:SetPoint("TOPLEFT", i == 1 and head or rows[i - 1], "BOTTOMLEFT", 0, i == 1 and -4 or 0)
 		-- (Every other row a faint band, for the eye along it.)
 		if i % 2 == 0 then
@@ -503,7 +590,10 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	local function Refresh()
 		local key = ns.ShoulderModelKey and ns.ShoulderModelKey() or "?"
 		local scale, from = 1, "?"
-		if ns.ShoulderModelScale then scale, from = ns.ShoulderModelScale() end
+		-- (Your side's: a mount's sides differ.)
+		if ns.ShoulderModelScale then
+			scale, from = ns.ShoulderModelScale(ns.db and ns.db.shoulderCamSide == "left" and "left" or "right")
+		end
 		now:SetText((L["You now: |cffffffff%s|r, size |cffffffff%.2f|r |cff9d9d9d(%s)|r"]):format(
 			ns.ShoulderKeyName(key), scale, tostring(from)))
 		go:SetText(run and L["Stop"] or L["Calibrate"])
@@ -518,8 +608,12 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 			row.reset.key = k
 			row.who:SetText((KeyParts(k)))
 			row.what:SetText(select(2, KeyParts(k)))
-			row.size:SetText(("%.2f"):format(c.factor or 0))
-			row.sure:SetText(c.good and ("|cff60e060%s|r"):format(L["Good"]) or ("|cffff8040%s|r"):format(L["Not used"]))
+			row.size:SetText(type(c.sides) == "table" and ShortSides(c.sides) or ("%.2f"):format(c.factor or 0))
+			-- (A mount per side: a good side's used even when the other isn't.)
+			local some = type(c.sides) == "table" and ((c.sides.right and c.sides.right.good) or (c.sides.left and c.sides.left.good))
+			row.sure:SetText(c.good and ("|cff60e060%s|r"):format(L["Good"])
+				or some and ("|cffffd040%s|r"):format(L["One side"])
+				or ("|cffff8040%s|r"):format(L["Not used"]))
 			row.when:SetText(tostring(c.when or ""):match("^%S+") or "")
 			row:Show()
 		end

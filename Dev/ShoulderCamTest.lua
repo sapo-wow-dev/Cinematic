@@ -8885,6 +8885,132 @@ if ns.TestKit then
 			ask = "Shift into TRAVEL FORM on open flat DRY ground and stay on the ground (clear your target with Esc)." }) })
 end
 
+-- (The fix it pins: a mount's right side by its own size, ShoulderCam.lua's
+-- ScaleOf; offline, Tools/offline/shouldermountsides.lua. Here: where you
+-- really sit on a mount, both sides, read off the bubble.)
+-- shouldermount: a player (Discord, 2026-12-02) set the Shoulder Cam's Show in
+-- rule to "not indoors" (no "not mounted", no "instance") and still sat right
+-- behind their mount. With that rule a mount isn't a pause, so the offset
+-- should be written; whether you're really off to the side is read off your
+-- chat bubble (as the sweeps do), on foot and then on the mount, both sides.
+-- Mounts nobody measured go by your on-foot size (ScaleOf), and the game
+-- moves a mount far less to one side than the other on retail
+-- (retail.overshoulder.mounted-sides): the readings say how far that goes here.
+if ns.TestKit then
+	local function ShoulderNow()
+		local d = ns.GetShoulderCamDebug and ns.GetShoulderCamDebug() or {}
+		-- (Centered or Reduce unexpected movement at 1 cancel the offset:
+		-- forever.overshoulder.centering-cancels; read on the mount too.)
+		return d, ("paused %s, offset %s, centered %s, reduce %s, side %s, spot %s, key %s, size %.2f (%s), zoom %.1f, mounted %s, indoors %s"):format(
+			Text(d.paused), Text(d.shoulder), Text(d.centered), Text(GetCVar("CameraReduceUnexpectedMovement")),
+			Text(d.side), Text(d.spot), Text(d.model), tonumber(d.scale) or 0,
+			Text(d.scaleFrom), GetCameraZoom() or 0, tostring(IsMounted and ns.Flag(IsMounted()) or false),
+			tostring(IsIndoors and ns.Flag(IsIndoors()) or false))
+	end
+	-- Your bubble's x (-1 to 1 from the middle) after a click says the line,
+	-- or nil and why. tag: so a line said again is a new bubble.
+	local function BubbleX(r, label, tag)
+		local ok, err = r:Click(("CLICK Say: it says one line in /say so your spot on screen can be read (%s). Stand still, hands off the camera.")
+			:format(label), function() SendLine(tag) end, "Say")
+		if not ok then return nil, "the line wasn't said: " .. Text(err) end
+		r:Sleep(1.5) -- (the offset eased over long since; the bubble up and still)
+		return BubbleSpot()
+	end
+	local function Reading(r, label, tag)
+		local x, why = BubbleX(r, label, tag)
+		local d, line = ShoulderNow()
+		local offset = tonumber(d.shoulder) or 0
+		local worked = WorkedOut(offset) * (tonumber(d.scale) or 1)
+		r:Log(("%s: bubble x %s | worked out %.3f | %s"):format(label, x and ("%.3f"):format(x) or Text(why), worked, line))
+		return x, d
+	end
+	local function SideFlipped(r)
+		local side = ns.db.shoulderCamSide == "left" and "right" or "left"
+		r:Set("shoulderCamSide", side)
+		if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+		r:Sleep(1)
+		return side
+	end
+	ns.TestKit.Define({ name = "shouldermount", key = "shoulderMountTest", title = "Shoulder Cam on a mount",
+		about = "with the rule \"not indoors\" (a player's), the camera over your shoulder on a mount too: read off your chat bubble",
+		needs = "outdoors on flat open ground, on foot, out of a fight, a ground mount to ride, somewhere quiet (it says lines in /say)",
+		gamepad = false, cvars = FORM_CAL_CVARS,
+		settings = { "shoulderCam", "shoulderCamAlways", "shoulderCamSide", "frameRules" },
+		context = function() return select(2, ShoulderNow()) end,
+		steps = {
+			{ key = "foot", title = "the player's rule set, your spot on foot", run = function(r)
+				local rules = {}
+				for k, v in pairs(ns.db.frameRules or {}) do rules[k] = v end
+				rules["shoulder:cam"] = "not indoors"
+				r:Set("frameRules", rules)
+				r:Set("shoulderCamAlways", false)
+				r:Set("shoulderCam", true)
+				SetCVar("chatBubbles", "1")
+				if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+				-- (Not in an instance: the game locks chat bubbles to addons there,
+				-- and a garrison is one. Run q581a, retail 2026-12-03, in Frostwall:
+				-- "no bubble of yours up" at every reading, so nothing was measured.)
+				local function Ready()
+					return not (IsMounted and ns.Flag(IsMounted())) and not (IsIndoors and ns.Flag(IsIndoors()))
+						and not (IsInInstance and ns.Flag(IsInInstance()))
+				end
+				if not Ready() then
+					r:WaitFor("Go OUTSIDE your garrison or any instance, outdoors on open flat ground, on foot.", { check = Ready })
+				end
+				r:Sleep(math.max(0, tonumber(ns.db.shoulderCamBackAfter) or 0) + 1)
+				r.foot = {}
+				local x, d = Reading(r, "on foot, " .. Text(ns.db.shoulderCamSide), "a")
+				r.foot[ns.db.shoulderCamSide] = x
+				r:Verdict(d.paused == "no", "on foot it's not paused: " .. Text(d.paused))
+				r:Require(x ~= nil, "your spot on foot read off the bubble (the mount's is checked against it)")
+				r:Shot("on foot")
+			end },
+			{ key = "mounted", title = "on your mount: not paused, and off to the side, both sides", run = function(r)
+				local function Mounted() return IsMounted and ns.Flag(IsMounted()) or false end
+				if not Mounted() then
+					r:WaitFor("MOUNT UP on a ground mount and stay on the ground, don't turn the camera.", { check = Mounted })
+				end
+				r:Sleep(4) -- (the mount-up and its size in)
+				local spot = tonumber(ns.db.shoulderCamSpot) or 0.2
+				-- (The fix, 2026-12-02: a mount's sides have their own size, the
+				-- right one measured or estimated, the left the rider's till measured.)
+				local rScale, rFrom = ns.ShoulderModelScale("right")
+				local lScale, lFrom = ns.ShoulderModelScale("left")
+				r:Log(("sizes on the mount: right %.2f (%s), left %.2f (%s)"):format(rScale, Text(rFrom), lScale, Text(lFrom)))
+				r:Verdict(tostring(rFrom):find("right side") ~= nil,
+					("the mount's right side goes by its own size, measured or estimated: %.2f (%s)"):format(rScale, Text(rFrom)))
+				local firstSide = ns.db.shoulderCamSide
+				local x, d = Reading(r, "mounted, " .. Text(firstSide), "b")
+				r:Verdict(d.paused == "no", "on the mount it's not paused (the rule has no \"not mounted\"): " .. Text(d.paused))
+				r:Verdict(tonumber(d.shoulder) ~= nil and math.abs(tonumber(d.shoulder)) > 0.05,
+					"an offset is written on the mount: " .. Text(d.shoulder))
+				r:Shot("mounted " .. Text(firstSide))
+				-- (Against your spot on foot, not the slider's: on a wide screen
+				-- the cap holds 20% nearer the middle, ~12% at zoom 9 on 3440x1440,
+				-- q581a's worked out.)
+				local foot = r.foot and r.foot[firstSide]
+				local ratio = x and foot and math.abs(foot) > 0.01 and math.abs(x) / math.abs(foot)
+				r:Verdict(ratio and ratio >= 0.6 and ratio <= 1.6,
+					("on the mount you sit off to the %s about as on foot: %s%% of the way to the edge, on foot %s%% (x%s; spot %.0f%%)")
+					:format(Text(firstSide), x and ("%.1f"):format(math.abs(x) * 100) or "?",
+					foot and ("%.1f"):format(math.abs(foot) * 100) or "?", ratio and ("%.2f"):format(ratio) or "?", spot * 100))
+				local other = SideFlipped(r)
+				local x2 = Reading(r, "mounted, " .. other, "c")
+				r:Shot("mounted " .. other)
+				-- (The left side's not part of this fix: the rider's on-foot size,
+				-- as before. Logged with how far it is from your on-foot spot: the
+				-- q581a shots had a War Wolf's left at about twice it.)
+				local ratio2 = x2 and foot and math.abs(foot) > 0.01 and math.abs(x2) / math.abs(foot)
+				r:Log(("on the mount, %s side: %s%% of the way to the edge, x%s your on-foot spot (not judged: its size is as before)")
+					:format(other, x2 and ("%.1f"):format(math.abs(x2) * 100) or "?", ratio2 and ("%.2f"):format(ratio2) or "?"))
+				local mount = ns.ShoulderMountNow and ns.ShoulderMountNow()
+				r:Log(("mount %s, measured here %s"):format(Text(mount),
+					Text(mount and ns.db.shoulderCamScales and ns.db.shoulderCamScales[("mount%d"):format(mount)])))
+			end },
+		},
+	})
+end
+
 -- Your tooltip on the self-target stand-in (CinematicShoulderSelfButton,
 -- Keep the shoulder when selecting yourself): it sits over your player
 -- frame, and with no OnEnter of its own your portrait showed no tooltip (the

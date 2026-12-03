@@ -359,6 +359,17 @@ return {
     source = "Tools/shoulder-test-plan.md",
   },
   {
+    id = "forever.overshoulder.mounted-sides",
+    area = "actioncam",
+    clients = { "forever" },
+    api = { "test_cameraOverShoulder" },
+    when = "mounted",
+    rule = "Mounted, the right side (+) barely moves you as on retail: a Felsteed (mount 17) with the offset held at 1.19-1.67 sat right behind the rider, while the left side (-) put the camera well over the left shoulder. How much each side moves on Forever is not measured.",
+    status = "tested",
+    tested = "2026-12-02",
+    proof = "a player's /cine log (offset 1.67 / 1.19 written while mounted, no centering CVar changed) their word that it stayed behind with CombatMode off too, and their video with Left shoulder ticked",
+  },
+  {
     id = "forever.overshoulder.self-target-centers",
     area = "actioncam",
     clients = { "forever" },
