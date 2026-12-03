@@ -880,6 +880,90 @@ ns.SetCooldownCell("spell", CORRUPTION, g1.id, nil)
 Check("a DoT leaves an aura on the target", ns.CooldownSpellAura(CORRUPTION) == "target", ns.CooldownSpellAura(CORRUPTION))
 Check("a spell with none: nothing", ns.CooldownSpellAura(5) == nil, ns.CooldownSpellAura(5))
 
+-- The ready pass's loops (2026-12-03): the alphas set again between passes
+-- only while one is on its way, the icons slid only while one is, and Close
+-- the gaps' bars placed again only when an icon's target changed (or a
+-- second went by). 100 ticks at 30 a second in a fight, Corruption faded by a
+-- cell at tick 10 and back at tick 60, three icons in a centered bar: every
+-- icon's alpha and place each tick the same as the old code's
+-- (ns.perfOld.ready: the loops every tick, as before), with fewer SetAlpha
+-- calls and placings.
+do
+	local center = ns.COOLDOWN_CENTER_BARS and ns.COOLDOWN_CENTER_BARS.EssentialCooldownViewer
+	db.cooldownGroupDefaults[center or "essential"] = { center = true }
+	-- (The stand-in's Edit Mode reads as on: off, or nothing is placed.)
+	local editMode = _G.EditModeManagerFrame
+	_G.EditModeManagerFrame = { IsEditModeActive = function() return false end }
+	local function Placed(id, i)
+		local icon = Icon(id)
+		icon.layoutIndex = i
+		local pt = { "TOPLEFT", viewer, "TOPLEFT", (i - 1) * 40, 0 }
+		icon.GetNumPoints = function() return 1 end
+		icon.IsProtected = function() return false end -- (movable in a fight)
+		icon.GetPoint = function() return pt[1], pt[2], pt[3], pt[4], pt[5] end
+		icon.SetPoint = function(_, p, rel, rp, x, y) pt = { p, rel, rp, x, y } end
+		icon.alphaSets, icon.alpha = 0, 1
+		icon.SetAlpha = function(self, a) self.alphaSets, self.alpha = self.alphaSets + 1, a end
+		icon.GetAlpha = function(self) return self.alpha end
+		return icon
+	end
+	local function Run(old)
+		local icons = { Placed(CORRUPTION, 1), Placed(AGONY, 2), Placed(IMMOLATE, 3) }
+		viewer.itemFramePool = { EnumerateActive = function()
+			local i = 0
+			return function() i = i + 1 return icons[i] end
+		end }
+		viewer.GetChildren = function() return icons[1], icons[2], icons[3] end
+		db.cooldownAlwaysShow[CORRUPTION], db.cooldownAlwaysShow[AGONY], db.cooldownAlwaysShow[IMMOLATE] = true, true, true
+		ns.SetCooldownCell("spell", CORRUPTION, g1.id, nil)
+		ns.perfOld = old and { ready = true } or nil
+		Be("dungeon", true) -- (g1's place: its Never cell fits)
+		local pace = ns.readyPace
+		pace.due, pace.moving, pace.slide, pace.lastTargets = true, nil, nil, nil
+		for _ = 1, 60 do now = now + 1 / 30 pcall(ns.UpdateReadyOnly, 1 / 30) end -- (settled first)
+		for _, icon in ipairs(icons) do icon.alphaSets = 0 end
+		local centered, rows, err = pace.centered or 0, {}, nil
+		for k = 1, 100 do
+			if k == 10 then ns.SetCooldownCell("spell", CORRUPTION, g1.id, "never") ns.CooldownRuleFactsStale() pace.due = true end
+			if k == 60 then ns.SetCooldownCell("spell", CORRUPTION, g1.id, nil) ns.CooldownRuleFactsStale() pace.due = true end
+			now = now + 1 / 30
+			local ok, e = pcall(ns.UpdateReadyOnly, 1 / 30)
+			if not ok then err = err or e end
+			local row = {}
+			for _, icon in ipairs(icons) do
+				local _, _, _, x, y = icon:GetPoint()
+				row[#row + 1] = ("%.4f@%.3f,%.3f"):format(icon:GetAlpha(), x, y)
+			end
+			rows[k] = table.concat(row, " ")
+		end
+		local sets = 0
+		for _, icon in ipairs(icons) do sets = sets + icon.alphaSets end
+		ns.SetCooldownCell("spell", CORRUPTION, g1.id, nil)
+		ns.perfOld = nil
+		return rows, sets, (pace.centered or 0) - centered, err
+	end
+	local oldRows, oldSets, oldCentered, oldErr = Run(true)
+	local newRows, newSets, newCentered, newErr = Run(false)
+	local differ, moved, slid = {}, false, false
+	local function Places(row) return (row:gsub("[%d.]+@", "")) end
+	for k = 1, 100 do
+		if newRows[k] ~= oldRows[k] then differ[#differ + 1] = ("tick %d: %s | old %s"):format(k, newRows[k], oldRows[k]) end
+		if k > 1 and newRows[k] ~= newRows[k - 1] then moved = true end
+		if k > 1 and Places(newRows[k]) ~= Places(newRows[k - 1]) then slid = true end
+	end
+	Check("ready loops: the faded icon's gap closed, the others slid", slid)
+	Check("ready loops: no error", not oldErr and not newErr, tostring(newErr or oldErr))
+	Check("ready loops: the icons fade and move over the 100 ticks", moved)
+	Check("ready loops: every icon's alpha and place each tick as the old code's", #differ == 0,
+		table.concat(differ, "; ", 1, math.min(#differ, 2)))
+	Check("ready loops: fewer SetAlpha calls", newSets < oldSets, ("%d, old %d"):format(newSets, oldSets))
+	Check("ready loops: Close the gaps placed only when a target changed (or a second went by)",
+		newCentered < oldCentered, ("%d placings, old %d"):format(newCentered, oldCentered))
+	db.cooldownAlwaysShow[IMMOLATE] = nil
+	db.cooldownGroupDefaults[center or "essential"] = nil
+	_G.EditModeManagerFrame = editMode
+end
+
 -- The update: numbered lines into scenes, done exactly (audit, 2026-11-22):
 -- each spell decides in every place as its old lines did.
 local function Lines()

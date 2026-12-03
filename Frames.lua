@@ -11773,6 +11773,11 @@ do
 			shownIn.OnShowHook = shownIn.OnShowHook or ns.Profiled("Cooldown buff icon shown (hook)",
 				function() ns.CenterCooldownIcons() end)
 			icon:HookScript("OnShow", shownIn.OnShowHook)
+			-- (And hidden: its gap closed at the next ready pass, as when every
+			-- pass placed the bars (before 2026-12-03). Not at once: a whole bar
+			-- hiding would place it again for each icon.)
+			shownIn.OnHideHook = shownIn.OnHideHook or function() ns.readyPace.recenter = true end
+			icon:HookScript("OnHide", shownIn.OnHideHook)
 		end
 		if group and ns.CooldownGroupCentered(group) and ReadSlot(icon) then
 			local place = icon.layoutIndex
@@ -11831,10 +11836,14 @@ do
 		for icon in pairs(goal) do
 			if not wanted[icon] then goal[icon] = nil end
 		end
+		-- (New goals: slid from the next tick, UpdateReadyOnly.)
+		if next(goal) then ns.readyPace.slide = true end
 	end
 
-	-- Each frame: the icons on their way.
+	-- Each frame while one's on its way (UpdateReadyOnly's pace.slide): the
+	-- icons on their way; whether any is still off its goal.
 	function ns.SlideCooldownIcons(elapsed)
+		local moving = false
 		for icon, at in pairs(goal) do
 			local was = putAt[icon]
 			local slot = ReadSlot(icon)
@@ -11853,8 +11862,10 @@ do
 					if math.abs(at[1] - x) < 0.5 and math.abs(at[2] - y) < 0.5 then x, y = at[1], at[2] end
 					Put(icon, x, y)
 				end
+				if x ~= at[1] or y ~= at[2] then moving = true end
 			end
 		end
+		return moving
 	end
 
 	function ns.UncenterCooldownIcons()
@@ -12416,6 +12427,8 @@ local readyCenteredAt = -math.huge
 function UpdateReadyOnly(elapsed, now)
 	-- (Counted for Dev/PerfTest.lua step 15: calls, and full walks below.)
 	ns.readyPace.calls = (ns.readyPace.calls or 0) + 1
+	local wasMoving = ns.readyPace.moving
+	ns.readyPace.moving = false -- (set again below while something moves)
 	if not GroupHandled("cooldowns") or not ns.PageOn("handleCooldowns") then
 		return
 	end
@@ -12435,11 +12448,22 @@ function UpdateReadyOnly(elapsed, now)
 	-- once, ns.readyPace.due.)
 	local pace = ns.readyPace
 	local fight = (InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))) and true or false
+	-- (ns.perfOld.ready: the loops every call as before 2026-12-03, for the
+	-- old-vs-new test (Tools/offline/cooldowngrid.lua) and /cine debug perf.)
+	local old = ns.perfOld and ns.perfOld.ready
+	local passRan = false
 	-- (Once a second while the "in case" checks may slow, ns.SlowChecks.)
 	if pace.due or fight ~= pace.fight
 		or now - readyCheckedAt >= (fight and 0.1 or (ns.SlowChecks() and 1 or 0.3)) then
+		passRan = true
 		pace.due, pace.fight = nil, fight
 		readyCheckedAt = now
+		-- (Last pass's targets, to tell whether this one changed any: Close the
+		-- gaps places the bars again only then, below. On pace: no new locals.)
+		local last = pace.lastTargets
+		if not last then last = {} pace.lastTargets = last end
+		wipe(last)
+		for icon, target in pairs(readyTargets) do last[icon] = target end
 		wipe(readyTargets)
 		local db = ns.db
 		local any = next(db.cooldownReadyOnly) or next(db.cooldownRechargeOnly) or next(db.cooldownProcOnly)
@@ -12457,29 +12481,57 @@ function UpdateReadyOnly(elapsed, now)
 			EachCooldownIcon(ReadyTarget)
 		end
 		-- (Centered bars: placed again as the game lays a bar out, its own
-		-- hook. With no spell or bar on a mode of its own, no icon comes or
-		-- goes by our fade, so only once a second, in case.)
-		if any or now - readyCenteredAt >= 1 then
-			readyCenteredAt = now
+		-- hook, or a tracked buff shows or hides, theirs. With no spell or bar
+		-- on a mode of its own, no icon comes or goes by our fade, so only
+		-- once a second, in case. With one, only when a target changed: every
+		-- pass placed every bar again, 10 a second in fights, mostly where
+		-- they were. /perf 2026-12-03.)
+		local changed = old
+		if any and not changed then
+			for icon, target in pairs(readyTargets) do
+				if last[icon] ~= target then changed = true break end
+			end
+			if not changed then
+				for icon in pairs(last) do
+					if readyTargets[icon] == nil then changed = true break end
+				end
+			end
+		end
+		if (any and (changed or pace.recenter)) or now - readyCenteredAt >= 1 then
+			readyCenteredAt, pace.recenter = now, nil
+			pace.centered = (pace.centered or 0) + 1 -- (counted for the tests and /cine debug perf)
 			ns.CenterCooldownIcons()
 		end
-	end
-	ns.SlideCooldownIcons(elapsed)
-	for icon, target in pairs(readyTargets) do
-		if target < 1 and not readyAlpha[icon] then
-			readyAlpha[icon] = 1
+		for icon, target in pairs(readyTargets) do
+			if target < 1 and not readyAlpha[icon] then
+				readyAlpha[icon] = 1
+			end
 		end
 	end
-	-- (Re-applied while faded, in case the game sets it; back to full, and
+	-- (Slid only while one is on its way, or an alpha it waits on moves:
+	-- ns.CenterCooldownIcons sets pace.slide as it gives goals.)
+	if old or pace.slide or wasMoving then
+		pace.slide = ns.SlideCooldownIcons(elapsed)
+	end
+	-- (Re-applied at each pass while faded, in case the game sets it; between
+	-- passes only while one is on its way to its target. Back to full, and
 	-- unticked or reused for another spell, it's left alone again.)
-	for icon, alpha in pairs(readyAlpha) do
-		local target = readyTargets[icon] or 1
-		alpha = ns.Approach(alpha, target, elapsed, target > alpha and READY_FADE_IN or READY_FADE_OUT)
-		if not IsForbidden(icon) then
-			icon:SetAlpha(alpha)
+	local moving = false
+	if old or passRan or wasMoving then
+		for icon, alpha in pairs(readyAlpha) do
+			local target = readyTargets[icon] or 1
+			if old or passRan or alpha ~= target then
+				alpha = ns.Approach(alpha, target, elapsed, target > alpha and READY_FADE_IN or READY_FADE_OUT)
+				if not IsForbidden(icon) then
+					icon:SetAlpha(alpha)
+				end
+				readyAlpha[icon] = alpha < 1 and alpha or nil
+			end
+			if alpha ~= target and alpha < 1 then moving = true end
 		end
-		readyAlpha[icon] = alpha < 1 and alpha or nil
 	end
+	-- (Core.lua's idleTick.RestMoving: every tick while this moves.)
+	pace.moving = moving or (pace.slide and true) or false
 end
 end
 -- (Not wrapped in ns.Profiled: Core.lua's Step already times it under this
