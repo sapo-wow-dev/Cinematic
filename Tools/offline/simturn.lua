@@ -55,6 +55,14 @@ do
 		.. "no other probe in SimCore.lua, none read from the costs", s1 and s2 and Near(s1, s2) and ms2 and ms2 > 0
 		and not io.open("Tools/sim/recorder/SimCore.lua", "rb"):read("*a"):find("LUA_PROBE_PLAIN", 1, true),
 		("x%s, x%s"):format(tostring(s1), tostring(s2)))
+	-- The fitted probe ms (callcost.lua luaProbeFitMs) in the game's run's place:
+	-- the bench's probe still sets the pace.
+	local s3, ms3, how3 = Bench.LuaScale({ luaProbeMs = 10, luaProbeFitMs = 5, calls = {} })
+	local _, _, how2 = Bench.LuaScale({ luaProbeMs = 10, calls = {} })
+	Check("a fitted probe ms (luaProbeFitMs) is used in the game's run's place, over the bench's same probe run",
+		s3 and s2 and Near(s3, s2 / 2) and ms3 == ms2 and how3 == "fitted" and how2 == "probe",
+		("x%s against x%s, %s/%s"):format(tostring(s3), tostring(s2), tostring(how3), tostring(how2)))
+	Check("no Lua speed with neither measure", Bench.LuaScale({ luaProbeFitMs = "?", calls = {} }) == nil)
 end
 bench.callCost = { calls = {} }
 Check("no ms with the costs not measured", bench:EstimateMs(job) == nil)
@@ -246,31 +254,23 @@ elseif not scenarioFile then
 elseif not savedFile then
 	print("SKIP the turning minute: no dev copy saved settings on this PC")
 else
-	-- Held within 2x a frame (the round that brought each).
-	-- (Only rows within 2x in every bench run: the bench's ms move run to run with
-	-- its probe's own swing, so a row near 2x flips.)
-	local R2 = "q79b7, 2026-12-03: the stand-in's own Lua a call taken off, one plate kept for the layout measure; "
-		.. "within 2x in all 3 bench runs"
+	-- Held within 2x a frame: the rows with room in all 3 bench runs with the
+	-- fitted probe ms (callcost.lua luaProbeFitMs 16.39), 2026-12-03 (each's range).
+	local R3 = "the fitted Lua speed, 2026-12-03"
 	local HELD = {
-		["loop PlateLayout.lua:1350"] = R2 .. " and 4 more (x0.79 to x1.54)",
+		["Update tick"] = R3 .. " (x1.00 to x1.13)", ["UpdatePlates"] = R3 .. " (x0.88 to x1.05)",
+		["UpdateFrames"] = R3 .. " (x1.05 to x1.11)", ["Plate marks When check"] = R3 .. " (x0.78 to x0.89)",
+		["Plates refresh step"] = R3 .. " (x0.99 to x1.16)", ["Core events"] = R3 .. " (x0.68 to x0.78)",
+		["Raid frame dress"] = R3 .. " (x1.33 to x1.42)", ["Camera director guard"] = R3 .. " (x0.87 to x1.21)",
+		["Shoulder Cam driver"] = R3 .. " (x0.95 to x1.03)", ["Camera director"] = R3 .. " (x0.70 to x0.88)",
 	}
-	-- Off, not checked, and why (q79b7's 3 bench runs: us x1.28 to x1.96 the game's;
-	-- the bench's own probe run swung 13.25 to 20 ms with other sessions busy, and the
-	-- scale moves with it. Not known: why the game ran both Lua probes 2 to 2.5x the
-	-- bench's while the rows ran 1.3 to 2x.)
-	local WHY_OVER = "over 2x in at least one of q79b7's 3 bench runs (Lua scale from the first probe, the stand-in's own Lua "
-		.. "a call taken off)"
-	local WHY_NEAR = "within 2x in q79b7's 3 bench runs but near it"
-	local WHY_UNHELD = "not held within 2x in all of q79b7's 3 bench runs"
+	-- Off, not checked, and why (the same 3 runs).
 	local OFF = {
-		-- (Held in q38ed's round; in q79b7's 3 bench runs then 4 more of simturn's:)
-		["Enemies in yd fade"] = "x0.80 to x0.92, then x0.42 once in 4 runs (bench 0.0119 ms against the game's 0.0283)",
-		["Shoulder Cam driver"] = "x1.23 to x1.54, then x2.11, x2.05, ok, x2.03 in 4 runs",
-		["Plate marks When check"] = WHY_NEAR .. " (up to x1.76)", ["Core events"] = WHY_NEAR .. " (up to x1.79)",
-		["Update tick"] = WHY_OVER, ["Raid frame dress"] = WHY_OVER, ["Plate parts events"] = WHY_OVER,
-		["Camera director guard"] = WHY_OVER,
-		["Plate wake"] = WHY_UNHELD, ["UpdatePlates"] = WHY_UNHELD, ["UpdateFrames"] = WHY_UNHELD,
-		["Plates refresh step"] = WHY_UNHELD,
+		["loop PlateLayout.lua:1350"] = "within 2x but near the low edge (x0.51 to x0.69)",
+		["Plate parts events"] = "within 2x but near the high edge (x1.63 to x1.67)",
+		["Enemies in yd fade"] = "x0.48, ok, x0.48 (bench 0.0136 to 0.0155 ms against the game's 0.0283)",
+		["Plate keeper"] = "x0.35, x0.38, ok (bench 0.0103 to 0.0171 ms against the game's 0.0292)",
+		["Plate wake"] = "not among frametime.lua's 20 rows on q79b7",
 		["frames pass: targets"] = "a profiled part of Raid frame dress the bench gives no time",
 		["frames pass: applying"] = "a profiled part of Raid frame dress the bench gives no time",
 	}
@@ -295,6 +295,24 @@ else
 	Check("the bench's plates come and go as the game's did turning (within 2x)", benchPlates and gamePlates
 		and tonumber(benchPlates) >= tonumber(gamePlates) / 2 and tonumber(benchPlates) <= tonumber(gamePlates) * 2,
 		out:match("plates came or went:[^\n]*"))
+	-- us as a whole, on the minute it was fitted on (x0.93 to x1.03 in 3 runs) and on
+	-- q38ed's, not fitted on (x1.10 to x1.29, run on the code of 2026-12-03).
+	Check("us within 2x of the game's own on the minute the Lua speed was fitted on (q79b7)",
+		out:find("\nus, estimated:[^\n]*%(its own measure%), ok") ~= nil, out:match("us, estimated:[^\n]*"))
+	Check("frametime.lua says the probe ms that would fit, with the fitted one in use",
+		out:find("\nfits: luaProbeFitMs [%d.]+") and out:find("the probe fitted at", 1, true), out:match("fits:[^\n]*"))
+	local older = io.open("Tools/sim/scenarios/calibrate-turn-q38ed-forever.lua", "r")
+	if older then
+		older:close()
+		local p = io.popen(('python -I Tools/offline/run.py Tools/sim/frametime.lua calibrate-turn-q38ed-forever '
+			.. '--saved "%s" 2>&1'):format(savedFile))
+		local out2 = p:read("*a")
+		p:close()
+		Check("us within 2x of the game's own on a turning minute the speed wasn't fitted on (q38ed, 2026-12-02)",
+			out2:find("\nus, estimated:[^\n]*%(its own measure%), ok") ~= nil, out2:match("us, estimated:[^\n]*"))
+	else
+		Check("q38ed's turning minute is here (Tools/sim/scenarios/calibrate-turn-q38ed-forever.lua)", false)
+	end
 	print(out)
 end
 

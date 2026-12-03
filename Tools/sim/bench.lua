@@ -2723,17 +2723,24 @@ function Bench.KindCost(cost, kind)
 	if not cost then return nil end
 	return cost.calls[kind] or (cost.alias and cost.alias[kind] and cost.calls[cost.alias[kind]]) or nil
 end
--- The game's ms for the bench's one: the same Lua (SimCore.lua's probe)
--- timed here against the game's run of it (callcost.lua luaProbeMs). nil
--- when the game's isn't measured. Timed once a process (about 0.8 s). Gives
--- the scale and the bench's ms a run.
--- (A second probe making nothing was tried, q79b7 2026-12-03: the game ran it
--- x2.4 to x2.6 the bench's, further off than this one's x1.9, so the table
--- this one makes a turn isn't why rows came out heavy. Taken out again.)
+-- The game's ms for the bench's one: the Lua speed probe (SimCore.lua's
+-- LUA_PROBE) timed here, the game's ms over it. The game's ms: callcost.lua's
+-- luaProbeFitMs where it has one (fitted on a recording's own profiled rows:
+-- the probe ms a run that makes the bench's us the game's, frametime.lua's
+-- "fits" line), else the game's own run of the probe (luaProbeMs). nil when
+-- neither is there. Timed once a process (about 0.8 s). Gives the scale, the
+-- bench's probe ms a run, and how ("fitted" or "probe").
+-- (The probe's own game ms made every row about 2x heavy: the game ran it
+-- 30.36 ms, the fit came to 14.3 to 16.5 on the same minute, q79b7. The
+-- probe stays as the bench's pace: with other sessions busy the bench's Lua
+-- a frame swung 1.29 to 1.99 ms over 3 runs and its probe 15.25 to 23.25
+-- with it, the scaled us 2.86 to 3.25. A second probe making nothing was
+-- tried: the game ran it x2.4 to x2.6, further off. Taken out.)
 local luaBenchMs
 function Bench.LuaScale(cost)
 	cost = cost or Bench.CallCost()
-	local gameMs = cost and tonumber(cost.luaProbeMs)
+	local fitted = cost and tonumber(cost.luaProbeFitMs)
+	local gameMs = fitted or (cost and tonumber(cost.luaProbeMs))
 	if not gameMs then return nil end
 	if not luaBenchMs then
 		local f = io.open("Tools/sim/recorder/SimCore.lua", "rb")
@@ -2759,7 +2766,7 @@ function Bench.LuaScale(cost)
 		until clock() - t0 >= 0.8
 		luaBenchMs = best * 1000 / 4
 	end
-	return gameMs / luaBenchMs, luaBenchMs
+	return gameMs / luaBenchMs, luaBenchMs, fitted and "fitted" or "probe"
 end
 
 -- The stand-in's own Lua a call leaves in the job's time, in os.clock seconds
@@ -3013,16 +3020,17 @@ function Bench:Report()
 				lua = lua + job.cpuAll
 			end
 		end
-		local scale, benchMs = Bench.LuaScale()
+		local scale, benchMs, how = Bench.LuaScale()
 		-- (Timed, so it differs run to run: left out with the garbage when two plays
 		-- are set side by side (simbench's determinism check failed on it).)
 		if self.hideGarbage then
 			Say("   us, estimated: - (timed: left out)")
 		else
 			Say("   us, estimated: %.3f ms a frame (our Lua %.3f at the game's speed: the bench's x%.2f, its probe %.2f ms"
-				.. " here, %.2f in the game; and the calls' and reads' own)", us,
+				.. " here, %.2f %s; and the calls' and reads' own)", us,
 				lua * 1000 * (scale or 0) / math.max(c.frames, 1), scale or 0, benchMs or 0,
-				tonumber(self.callCost and self.callCost.luaProbeMs) or 0)
+				tonumber(self.callCost and (self.callCost.luaProbeFitMs or self.callCost.luaProbeMs)) or 0,
+				how == "fitted" and "fitted on a recording's rows" or "in the game")
 		end
 	else
 		Say("-- the game's work for our calls: not measured yet (Tools/sim/callcost.lua; /cine debug simcalturn)")

@@ -60,6 +60,7 @@ KNOWN = {
     "calibrate-quest-forever": "fight,moving",
     "calibrate-still-forever": "still",
     "calibrate-turn-forever": "city,crowd,still,turning",
+    "calibrate-turn-q38ed-forever": "city,crowd,still,turning",
     "calibrate-pool-forever": "fight,moving",
     "calibrate-city-retail": "city,crowd,still",
     "calibrate-quest-retail": "fight,moving",

@@ -141,15 +141,21 @@ local out = {}
 local function Say(fmt, ...) out[#out + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
 local seconds = bench:Seconds()
 local cost = Bench.CallCost()
-local scale, benchProbe = Bench.LuaScale(cost)
+local scale, benchProbe, how = Bench.LuaScale(cost)
 local plates = ((bench.count.events.NAME_PLATE_UNIT_ADDED or 0) + (bench.count.events.NAME_PLATE_UNIT_REMOVED or 0))
 	/ math.max(seconds, 1e-6)
 Say("== frame time: %s | %s | %.0f s, %d frames | saved settings: %s", tostring(h.name or name), client, seconds,
 	bench.count.frames, saved or "NONE (a fresh install)")
 Say("costs: %s", cost and cost.measured and ("Tools/sim/callcost.lua, " .. tostring(cost.measured))
 	or "NOT MEASURED (Tools/sim/callcost.lua; /cine debug simcalturn): no ms to give")
-Say("lua: the game's %.2f ms a probe run, the bench's %.2f: the bench's Lua time x%.3f", tonumber(cost and
-	cost.luaProbeMs) or 0, benchProbe or 0, scale or 0)
+if how == "fitted" then
+	Say("lua: the probe fitted at %.2f ms a run (callcost.lua luaProbeFitMs: %s; the game's own run %.2f), the "
+		.. "bench's %.2f: the bench's Lua time x%.3f", cost.luaProbeFitMs, tostring(cost.luaProbeFitFrom),
+		tonumber(cost.luaProbeMs) or 0, benchProbe or 0, scale or 0)
+else
+	Say("lua: the game's %.2f ms a probe run, the bench's %.2f: the bench's Lua time x%.3f", tonumber(cost and
+		cost.luaProbeMs) or 0, benchProbe or 0, scale or 0)
+end
 do
 	local leak = bench:StandInLeak()
 	Say("the stand-in's own Lua a call, taken off the jobs: %.3f us a call, %.3f a game read, %.3f a frame read",
@@ -174,6 +180,17 @@ Say("us, estimated: %.3f ms a frame (our Lua %.3f, the calls' and reads' own the
 			local r = us / math.max(game.us, 1e-6)
 			return (r >= 0.5 and r <= 2) and "ok" or ("x%.2f"):format(r)
 		end)()) or "")
+-- The probe ms that makes the bench's us the game's: the game's us less the
+-- calls' and reads' own, over the bench's Lua a frame, times the bench's
+-- probe run (callcost.lua luaProbeFitMs is fitted from this line, the middle
+-- of a few runs).
+if game and game.us and scale and benchProbe and lua > 0 then
+	local rawMs = lua * 1000 / math.max(bench.count.frames, 1)
+	local rest = us - rawMs * scale
+	local fit = (game.us - rest) / rawMs
+	Say("fits: luaProbeFitMs %.2f would give the game's us (the bench's Lua time x%.3f; bench Lua %.4f ms a frame, "
+		.. "the calls' and reads' own %.4f, the bench's probe %.2f ms)", fit * benchProbe, fit, rawMs, rest, benchProbe)
+end
 Say("the game's work for our calls: %.3f ms a second, %.4f ms a frame", work.total,
 	work.total * seconds / math.max(bench.count.frames, 1))
 -- (The play's errors: a row that errors on the stand-in counts wrong, and Cinematic's
