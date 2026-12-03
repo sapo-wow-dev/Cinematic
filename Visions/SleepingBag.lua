@@ -6,7 +6,9 @@
 -- each stack, the next one's third filling up as its minute goes (at 1/3, a
 -- third full). A new stack makes it flash. At 3/3 it says Fully rested and
 -- Well-Rested's time left, and stays up while you lie there (2026-12-01:
--- it faded 5 s after 3/3, so lying down full showed nothing); getting up
+-- it faded 5 s after 3/3, so lying down full showed nothing). Lying down
+-- already full, its bar counts the minute till Well-Rested's time refreshes
+-- (2026-12-03: it sat full, nothing moving); getting up
 -- (Resting gone) fades it. With no
 -- letterbox up: just inside the top of the screen. Its font and color are
 -- its row's look (the Style tab), its Show in row says where it may show.
@@ -168,6 +170,10 @@ end
 local state = { inBag = false, stacks = 0 }
 local lastRise -- when the stacks last went up (the next one's due STACK_TIME on, if Resting doesn't say)
 local fullAt   -- when 3/3 was first seen in this stay in the bag
+-- (Lying down already at 3/3, to refresh Well-Rested's time: the bar counts
+-- that stay's first minute, till the buff's end moves on. 2026-12-03: it sat
+-- full the whole stay, "Fully rested (18 m)", no timer moving.)
+local refreshWait -- true from lying down full till Well-Rested's end jumps
 local pulseAt     -- when a new stack last made the bar flash
 local logged      -- the last line logged (only changes logged)
 
@@ -185,6 +191,16 @@ local function Read()
 	if inBag and not state.inBag then
 		fullAt = nil -- (a new stay in the bag)
 		lastRise = now
+		refreshWait = stacks >= MAX
+	elseif refreshWait and (not inBag or stacks < MAX) then
+		refreshWait = nil
+	end
+	-- (The refresh: its end later than before. When it comes is logged, the
+	-- game doesn't say ahead.)
+	if refreshWait and ends and state.ends and ends > state.ends + 2 then
+		refreshWait = nil
+		pulseAt = now
+		ns.Log("sleepbag", ("Well-Rested refreshed %.1f s after lying down"):format(now - (lastRise or now)))
 	end
 	if stacks > state.stacks and state.inBag ~= nil then
 		lastRise = now
@@ -373,6 +389,10 @@ local function Line()
 	local _, ends = Now()
 	local fullText = ends and ends > now and ("%s (%s)"):format(L["Fully rested"], Left(ends - now))
 		or L["Fully rested"]
+	if full and refreshWait and not test and lastRise then
+		-- (One part, the minute till the refresh; full only as it comes.)
+		return fullText, math.min(0.98, (now - lastRise) / STACK_TIME), 1
+	end
 	return full and fullText or ("%s %d/%d"):format(WellRestedName(), stacks, MAX),
 		math.min(1, (stacks + coming) / MAX), MAX
 end
@@ -380,8 +400,10 @@ end
 -- The words and the bar now, side by side around the middle.
 local GAP = 0.6   -- the room between the words and the bar, times the words' size
 local BAR_W = 7   -- the bar's length, times the words' size
+local drawn = { share = 0, parts = MAX } -- (the last drawn bar, for SleepBagState)
 local function Draw()
 	local words, share, parts = Line()
+	drawn.share, drawn.parts = share, parts
 	local now = GetTime()
 	label:SetText(words)
 	local barW, barH = math.floor(size * BAR_W + 0.5), math.max(3, math.floor(size * 0.3 + 0.5))
@@ -527,7 +549,7 @@ function ns.SleepBagState()
 	return { inBag = state.inBag, stacks = state.stacks, unread = state.unread, fullAt = fullAt,
 		savedID = ns.db and ns.db.sleepBagRestingID, learning = learn ~= nil, shown = frame:IsShown(),
 		alpha = frame:GetAlpha(), wanted = wanted, allowed = allowed, why = why, text = label:GetText(),
-		frame = frame }
+		frame = frame, share = drawn.share, parts = drawn.parts, refreshWait = refreshWait == true }
 end
 
 -- Camp Benefits' minute by the fire: watched every half second from the

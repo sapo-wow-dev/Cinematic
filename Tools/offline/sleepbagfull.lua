@@ -19,12 +19,25 @@ local db = ns.db
 db.enabled, db.visions, db.cards, db.cardSleepBagOn = true, true, true, true
 db.sleepBagRestingID = RESTING
 
+-- (Its handler is wrapped by ns.Profiled: the file is looked for in the
+-- wrapper's functions too, else another addon frame was taken and nothing
+-- read the bag.)
+local function FromBag(fn, depth)
+	if debug.getinfo(fn, "S").source:find("SleepingBag", 1, true) then return true end
+	if depth > 2 then return false end
+	for i = 1, 20 do
+		local name, value = debug.getupvalue(fn, i)
+		if not name then break end
+		if type(value) == "function" and FromBag(value, depth + 1) then return true end
+	end
+	return false
+end
 local watcher
 for _, frame in ipairs(wow.frames) do
-	if frame._events.UNIT_AURA and frame._events.UNIT_SPELLCAST_SUCCEEDED and frame._scripts.OnEvent then
-		local info = debug.getinfo(frame._scripts.OnEvent, "S")
+	if frame._events.UNIT_AURA and frame._events.UNIT_SPELLCAST_SUCCEEDED and frame._scripts.OnEvent
+		and FromBag(frame._scripts.OnEvent, 0) then
 		watcher = frame
-		if info.source:find("SleepingBag", 1, true) then break end
+		break
 	end
 end
 assert(watcher, "no sleeping bag watcher")
@@ -54,13 +67,32 @@ local s = ns.SleepBagState()
 Check(s.inBag == true and s.stacks == 3, ("lying down full: in bag %s, stacks %s"):format(tostring(s.inBag), tostring(s.stacks)))
 Check(s.allowed, "the row may show: " .. tostring(s.allowed) .. (s.why and (" (" .. s.why .. ")") or ""))
 local last = 0
-for _, at in ipairs({ 2, 10, 60, 300 }) do
+local function At(at)
 	Run(at - last)
 	last = at
 	s = ns.SleepBagState()
 	Check(s.shown and s.wanted,
 		("%d s into the stay at 3/3: shown %s, alpha %.2f, text %q"):format(at, tostring(s.shown), s.alpha, tostring(s.text)))
 end
+-- (2026-12-03: lying down full to refresh it, the bar sat full, no timer
+-- moving. Now one part, counting the minute till the refresh.)
+At(2)
+At(30)
+Check(s.refreshWait and s.parts == 1 and s.share > 0.45 and s.share < 0.55,
+	("30 s in, waiting for the refresh: one part, half full: wait %s, parts %s, share %.2f"):format(
+		tostring(s.refreshWait), tostring(s.parts), s.share))
+At(59)
+Check(s.share > 0.95 and s.share < 1, ("59 s in: nearly full, not full: share %.2f"):format(s.share))
+At(70)
+Check(s.share == 0.98, ("no refresh yet at 70 s: held short of full: share %.2f"):format(s.share))
+-- The refresh: Well-Rested's end two hours on.
+auras[WELL_RESTED] = { applications = 3, duration = 7200, expirationTime = now + 7200 }
+Aura()
+At(71)
+Check(not s.refreshWait and s.share == 1 and s.parts == 3,
+	("refreshed: the bar full in three parts: wait %s, parts %s, share %.2f"):format(
+		tostring(s.refreshWait), tostring(s.parts), s.share))
+At(300)
 Check(type(s.text) == "string" and s.text:find("Fully rested (", 1, true) ~= nil,
 	"it says Fully rested and the time left: " .. tostring(s.text))
 
