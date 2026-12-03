@@ -230,7 +230,7 @@ ns.TestKit.Define({
 	settings = { "minimapNodesByCursor", "minimapDotNames", "minimapDotPing" },
 	finish = function()
 		-- (The corpse step's sweep, cut off: its hand-back and the paused reveals.)
-		ns.MapPinSweepDone = nil
+		ns.MapPinSweepDone, ns.dotQuestProbe = nil, nil
 		if ns.CursorTestingOff then ns.CursorTestingOff() end
 	end,
 	steps = {
@@ -927,6 +927,205 @@ ns.TestKit.Define({
 			-- (The fix, 2026-12-02: ns.CorpseSpot among the known spots.)
 			r:Verdict(asKnown > 0, ("your corpse is heard as a known spot, left out (%d points; the corpse spot now %s)"):format(
 				asKnown, ns.CorpseSpot() and "read" or "NOT read"))
+			r.cineAllowed = nil
+		end },
+		{ key = "questarea", title = "a quest of yours on the minimap: heard as your quest, not a node, no ping", run = function(r)
+			-- (The user 2026-12-03: Ping the dot it finds pinged a quest
+			-- objective as ore. A dot no ore name fits counted as the kind you
+			-- track; now NodeSweep.lua cursor.QuestDot matches its width to your
+			-- quests' titles, with and without their objectives.)
+			-- A quest of yours on the minimap: the nearest, by the game's own
+			-- quest spots (the middle of its area, or where it's handed in).
+			local function Near()
+				local mapID = C_Map.GetBestMapForUnit("player")
+				local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+				if not pos then return nil, "no place on the map" end
+				local _, here = C_Map.GetWorldPosFromMapPos(mapID, pos)
+				local okR, radius = pcall(C_Minimap.GetViewRadius)
+				local quests = C_QuestLog.GetQuestsOnMap and C_QuestLog.GetQuestsOnMap(mapID)
+				if not (here and okR and type(radius) == "number" and type(quests) == "table") then return nil, "no quests here" end
+				local best, bestYards
+				for _, quest in ipairs(quests) do
+					local spot = CreateVector2D(quest.x, quest.y)
+					local _, there = C_Map.GetWorldPosFromMapPos(mapID, spot)
+					if there then
+						local yards = math.sqrt((here.x - there.x) ^ 2 + (here.y - there.y) ^ 2)
+						if not bestYards or yards < bestYards then best, bestYards = quest.questID, yards end
+					end
+				end
+				if best and bestYards <= radius + 25 then -- (an area reaches past its middle: NodeSweep.lua QUEST_AREA_REACH)
+					return ("%s (%.0f yd, view %.0f yd)"):format(tostring(C_QuestLog.GetTitleForQuestID(best)), bestYards, radius)
+				end
+				return nil, best and ("nearest quest %.0f yd away, view %.0f yd"):format(bestYards, radius) or "no quests on this map"
+			end
+			local quest = Near()
+			if not quest then
+				quest = r:WaitFor("Walk into one of your quest areas (the blue shape on the minimap), then stop", {
+					check = function() return (Near()) end })
+			end
+			r:Log("quest on the minimap: " .. tostring(quest))
+			r:Log(("tracking on (ore/herb/treasure): %s"):format(tostring(ns.IsGatheringTrackingOn and ns.IsGatheringTrackingOn())))
+			-- Your quests as the sweep sizes them.
+			local widths = ns.DotQuestWidths()
+			local parts = {}
+			for i, each in ipairs(widths) do
+				if i <= 12 then parts[#parts + 1] = ("%s %.1f"):format(each.title, each.w) end
+			end
+			r:Log(("quest widths (%d): %s"):format(#widths, table.concat(parts, "; ")))
+			r:Verdict(#widths > 0, "your quests are sized for the sweep: " .. #widths)
+			r.cineAllowed = true
+			DotsRow(r, true)
+			r:Set("minimapDotPing", "ore,herb,treasure,unknown")
+			if not (ns.IsCineModeOn and ns.IsCineModeOn()) and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				r:Log("CineMode turned ON by the test")
+			end
+			-- Each way: names on (as you play) and off. A whole sweep, every
+			-- point's names; each width heard once drawn line by line.
+			if not ns.dotPingHooked then
+				ns.dotPingHooked, ns.dotPingCalls = true, 0
+				hooksecurefunc(Minimap, "PingLocation", function() ns.dotPingCalls = ns.dotPingCalls + 1 end)
+			end
+			local QUEST, DOT = ns.CURSOR_DOT_NAMES.quest, ns.CURSOR_DOT_NAMES.dot
+			for _, names in ipairs({ true, false }) do
+				r:Set("minimapDotNames", names)
+				ns.dotQuestProbe = {}
+				-- (Run q02c2: 0.6 s after Run all a mouse button was still down,
+				-- "can't now: you're turning the camera", and the step skipped.
+				-- A "can't now" is tried again after a second, 5 tries.)
+				local got
+				for try = 1, 5 do
+					got = nil
+					function ns.MapPinSweepDone(verdict, dots) ns.MapPinSweepDone = nil got = { verdict, dots } end
+					local ok, err = pcall(ns.CursorSweepTest, "mappin")
+					if not ok then
+						ns.MapPinSweepDone, ns.dotQuestProbe = nil, nil
+						return r:Fail("sweep error: " .. tostring(err))
+					end
+					r:WaitFor("Hands off: rest the mouse over the open world, don't move", { handsOff = true, seconds = 60,
+						check = function() return got end })
+					if got and got[2] and got[2].reach then break end
+					r:Log(("try %d: %s"):format(try, tostring(got and got[1])))
+					if not tostring(got and got[1]):find("can't now") then break end
+					r:Sleep(1)
+				end
+				local dots = got and got[2]
+				for _, line in ipairs(ns.dotQuestProbe) do r:Log("  drawn: " .. line) end
+				-- (Run qb175: the area measured 1184.6 wide, two rows, and no
+				-- text tried fit. Each way of writing your quests, the nearest
+				-- to each width heard: which one the game draws.)
+				for _, w in ipairs(names and ns.dotQuestProbe.widths or {}) do
+					local tries = {}
+					local function Try(form, text)
+						local tw = ns.DotNameSize(text)
+						if tw then tries[#tries + 1] = { gap = math.abs(tw - w), arrowGap = math.abs(tw + 120 - w), form = form, text = text, w = tw } end
+					end
+					for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+						local info = C_QuestLog.GetInfo(i)
+						if info and not info.isHeader and info.title then
+							Try("title", info.title)
+							for _, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
+								local raw = tostring(o.text)
+								local bare = raw:gsub(":%s*%d+%s*/%s*%d+%s*$", "")
+								local count = ("%s/%s"):format(tostring(o.numFulfilled), tostring(o.numRequired))
+								for form, line in pairs({ ["- raw"] = "- " .. raw, raw = raw, ["- n/m name"] = "- " .. count .. " " .. bare,
+									["n/m name"] = count .. " " .. bare, ["  - raw"] = "  - " .. raw, ["- name: n/m"] = "- " .. bare .. ": " .. count,
+									[" - n/m name"] = " - " .. count .. " " .. bare }) do
+									Try("title + " .. form, info.title .. "\n" .. line)
+									Try(form .. " alone", line)
+								end
+							end
+						end
+					end
+					table.sort(tries, function(a, b) return math.min(a.gap, a.arrowGap) < math.min(b.gap, b.arrowGap) end)
+					for i = 1, math.min(6, #tries) do
+						local t = tries[i]
+						r:Log(("  near %.1f: %s %.1f (gap %.2f, with arrow %.2f): %q"):format(w, t.form, t.w, t.gap, t.arrowGap, t.text))
+					end
+					local _, one = ns.DotNameSize("Ag")
+					local _, two = ns.DotNameSize("Ag\nAg")
+					r:Log(("  heights: one row %s, two rows %s"):format(tostring(one), tostring(two)))
+				end
+				ns.dotQuestProbe = nil
+				if not (dots and dots.reach) then
+					r.cineAllowed = nil
+					return r:Skip("the test's own sweep didn't run: " .. tostring(got and got[1]))
+				end
+				local byName = {}
+				for _, point in ipairs(dots) do byName[point.name] = (byName[point.name] or 0) + 1 end
+				parts = {}
+				for name, count in pairs(byName) do parts[#parts + 1] = ("%s x%d"):format(name, count) end
+				table.sort(parts)
+				r:Log(("names %s: %s; blobs hidden %s"):format(names and "on" or "off",
+					#parts > 0 and table.concat(parts, ", ") or "nothing heard", tostring(ns.minimapBlobsHidden)))
+				local AREA = ns.CURSOR_DOT_NAMES.area
+				local left = (byName[QUEST] or 0) + (byName[AREA] or 0)
+				r:Verdict(left > 0 and (byName[DOT] or 0) < left, ("names %s: your quest's area left out (%d by its width, %d as an area; %d still %q)"):format(
+					names and "on" or "off", byName[QUEST] or 0, byName[AREA] or 0, byName[DOT] or 0, DOT))
+				-- (Run qb4f6 found the area's text: title + "- " + its own objective.)
+				r:Verdict((byName[QUEST] or 0) > 0, ("names %s: your quest's area matched by its width (%d points)"):format(
+					names and "on" or "off", byName[QUEST] or 0))
+			end
+			-- As you play: names on, the minimap faded, 15 s watched. No ping
+			-- and no reveal by a dot, unless a real node is named near.
+			r:Set("minimapDotNames", true)
+			-- (Run qb175: the minimap stayed up the whole 15 s, "waits: the
+			-- minimap is up", so no sweep ran and the no-ping verdict proved
+			-- nothing. Faded first, 30 s at most; a sweep has to have run.)
+			-- (Run qb4f6: it never faded, stuck 3.5 min till Skip step:
+			-- seconds is only the countdown shown. Now the check ends it at 30 s,
+			-- and every other reveal is off for this part, as the feature step
+			-- has it: in a quest's area Quest areas would hold it up.)
+			for _, key in ipairs({ "minimapRevealTurnIns", "minimapRevealAreas", "minimapRevealIcons",
+				"minimapRevealMapPin", "minimapQuestGivers", "minimapQuestie", "minimapRevealOnPing", "minimapIndoors",
+				"minimapKeepQuest", "minimapKeepOre", "minimapKeepHerbs", "minimapKeepTreasure", "minimapKeepHumanoids",
+				"minimapKeepFish", "minimapKeepBeasts", "minimapKeepDemons", "minimapKeepUndead", "minimapKeepDragonkin",
+				"minimapKeepElementals", "minimapKeepGiants", "minimapKeepHidden" }) do
+				if ns.db[key] then r:Set(key, false) end
+			end
+			if (ns.db.minimapKeepZones or "") ~= "" then r:Set("minimapKeepZones", "") end
+			local waitStart, waitLogged = GetTime(), -math.huge
+			local faded = r:WaitFor("Hands off: waiting for the minimap to fade (30 s at most)", { handsOff = true, seconds = 30,
+				check = function()
+					local now = GetTime()
+					if Minimap:GetEffectiveAlpha() < 0.05 then return "faded" end
+					if now - waitLogged >= 5 then
+						waitLogged = now
+						local okWhy, up, by, _, kind = pcall(ns.MinimapRevealWhy, now)
+						r:Log(("%.0f s: alpha %.2f, up %s by %s (%s), sweep: %s"):format(now - waitStart, Minimap:GetEffectiveAlpha(),
+							okWhy and tostring(up) or "error", tostring(by), tostring(kind),
+							tostring(ns.CursorSweepNoted and ns.CursorSweepNoted())))
+					end
+					if now - waitStart >= 30 then return "timeout" end
+				end })
+			faded = faded == "faded"
+			r:Log(("minimap faded %s; sweep: %s"):format(tostring(faded), tostring(ns.CursorSweepNoted and ns.CursorSweepNoted())))
+			ns.dotNameLast = nil
+			local calls, started, byDot, swept = ns.dotPingCalls, GetTime(), nil, false
+			r:WaitFor("Hands off: watching the minimap 15 s, mouse over the open world", { handsOff = true, seconds = 17,
+				check = function()
+					local now = GetTime()
+					local okWhy, up, by, _, kind = pcall(ns.MinimapRevealWhy, now)
+					if okWhy and up and tostring(by):find("dot") then byDot = ("%s (%s)"):format(tostring(by), tostring(kind)) end
+					local noted = tostring(ns.CursorSweepNoted and ns.CursorSweepNoted())
+					if noted:find("^swept") then swept = noted end
+					return now - started >= 15
+				end })
+			local pings = ns.dotPingCalls - calls
+			local named = ns.dotNameLast and ns.dotNameLast.label
+			r:Log(("15 s: pings %d, held up by a dot %s, named %s; sweep: %s"):format(pings, tostring(byDot), tostring(named),
+				tostring(ns.CursorSweepNoted and ns.CursorSweepNoted())))
+			r:Shot("the minimap in your quest's area", { behind = Minimap })
+			r:Log("a live sweep ran: " .. tostring(swept))
+			if named then
+				r:Log("a real node was named near (" .. tostring(named) .. "): the no-ping verdict is left out")
+			elseif not swept then
+				r:Skip("no live sweep ran in the 15 s (minimap faded " .. tostring(faded) .. "): no-ping not proven")
+			else
+				r:Verdict(pings == 0 and byDot == nil, ("no ping and no reveal by a dot in your quest's area (pings %d, by %s)"):format(
+					pings, tostring(byDot)))
+			end
+			if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },
 		{ key = "pingkinds", title = "Ping the dot it finds: which kinds of dot get the ping", run = function(r)

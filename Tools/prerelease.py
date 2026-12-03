@@ -175,6 +175,7 @@ OFFLINE_TESTS = [
     ("addon test: steps that showed nothing skipped, frames never made can't pass", "Tools/offline/addontestsmarts.lua"),
     ("test kit (/cine debug kitcheck): steps, undo, stop, login put back", "Tools/offline/testkit.lua"),
     ("Dot names: Name it / Reveal ticks, gather-only, unknown dots, learned names", "Tools/offline/dotnames.lua"),
+    ("Nearby Dots: a quest of yours on the minimap isn't a node (no ore ping)", "Tools/offline/dotquest.lua"),
     ("old tests on the kit's logs (Dev/TestKitWrap.lua): context, run before kept, totals", "Tools/offline/testkitwrap.lua"),
     ("test queue (Dev/TestQueue.lua): offer, Run all, results apart, Stop queue, reload pickup, cut-off", "Tools/offline/testqueue.lua"),
     ("a part the Show-in rows let go comes back at the alpha it was given (theme's name strip)", "Tools/offline/parthold.lua"),

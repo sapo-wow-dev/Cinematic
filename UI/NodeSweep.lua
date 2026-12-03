@@ -71,12 +71,18 @@ end
 -- Group members' names and your quests (title -> done), read again once
 -- something changed.
 local groupNames, questTitles = {}, {}
+-- (Each quest's id by its title, where the log gives one: its objectives for
+-- cursor.QuestWidths. questLogReads counts the reads, so what's worked out
+-- from the log is worked out again only after a new one.)
+local questIDs, questLogReads = {}, 0
 local listsChanged = true
 local function Plain(value)
 	return type(value) == "string" and not Secret(value) and value or nil
 end
 
 local function ReadQuestLog()
+	questLogReads = questLogReads + 1
+	wipe(questIDs)
 	if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo then
 		local ok, count = pcall(C_QuestLog.GetNumQuestLogEntries)
 		for i = 1, ok and type(count) == "number" and count or 0 do
@@ -84,6 +90,7 @@ local function ReadQuestLog()
 			if okInfo and type(info) == "table" and not info.isHeader and Plain(info.title) then
 				local done = C_QuestLog.IsComplete and info.questID and C_QuestLog.IsComplete(info.questID)
 				questTitles[info.title] = done == true
+				if type(info.questID) == "number" and not Secret(info.questID) then questIDs[info.title] = info.questID end
 			end
 		end
 	elseif GetNumQuestLogEntries and GetQuestLogTitle then
@@ -290,11 +297,13 @@ local cursor = {}
 cursor.DOT = "a dot on the minimap"
 -- (A secret dot on a spot known not to be a node: cursor.Known.)
 cursor.KNOWN = "a known dot (quest giver, town icon, your group or the map pin)"
+-- (A secret dot whose width is one of your quests': cursor.QuestDot.)
+cursor.QUEST = "a quest of yours (its area or where it's handed in)"
 -- Minimap units around a grid point a dot answers from (12 measured), and
 -- a little more for where the known spot's dot really sits.
 cursor.KNOWN_REACH = 15
--- (The names those two get, for /cine debug mappin's verdicts.)
-ns.CURSOR_DOT_NAMES = { dot = cursor.DOT, known = cursor.KNOWN }
+-- (The names those get, for /cine debug mappin's verdicts.)
+ns.CURSOR_DOT_NAMES = { dot = cursor.DOT, known = cursor.KNOWN, quest = cursor.QUEST }
 -- Where it looks: Nearby Dots' Show in row (Minimap page: Combat and
 -- Location), Open world ticked to start with (not in cities, instances or
 -- BGs, as its old Except in had it).
@@ -435,6 +444,7 @@ local function Probe(step, found, stop, radius, cx, cy)
 		-- (Secret lines at this point that a known spot explains: a quest
 		-- giver, town icon or group member within a dot's reach, cursor.Known.)
 		local explained = cursor.s and cursor.known and cursor.KnownNear(dx, dy) or 0
+		local asked, pointResult, pointHow, pointQuest -- (the dot's measure, once a point)
 		for _, line in ipairs(lines) do
 			local text, color = line.leftText, line.leftColor
 			-- (Forever since its 2026-11-12 patch: every minimap name is secret,
@@ -452,10 +462,35 @@ local function Probe(step, found, stop, radius, cx, cy)
 					-- heard: one your filters leave out isn't a node, and the
 					-- sweep goes on past it.)
 					local s = cursor.s
-					if s and ns.db and ns.db.minimapDotNames then
-						s.named = true
-						local ok, result, how = pcall(cursor.NameDot)
-						if not ok then result, how = nil, "error " .. tostring(result) end
+					local names = s and ns.db and ns.db.minimapDotNames
+					-- (Once a point: its other secret lines are the same tooltip,
+					-- the same measure.)
+					if not asked then
+						asked = true
+						if names then
+							s.named = true
+							local ok
+							ok, pointResult, pointHow = pcall(cursor.NameDot)
+							if not ok then pointResult, pointHow = nil, "error " .. tostring(pointResult) end
+						end
+						-- (A dot no ore or herb name fits: one of your quests? Then
+						-- not a node, names or not: cursor.QuestDot.)
+						if s and (pointResult or not names) then
+							local okQuest, quest, w = pcall(cursor.QuestDot, pointResult)
+							pointQuest = okQuest and quest or nil
+							-- (No quest's width: heard far around, an area. Not in a
+							-- pcall: it waits frames, cursor.AreaDot.)
+							if okQuest and not quest and w and cursor.AreaDot(dx, dy, w) then
+								pointQuest = cursor.AREA
+							end
+						end
+					end
+					local result, how, quest = pointResult, pointHow, pointQuest
+					if quest then
+						text = quest == cursor.AREA and cursor.AREA or cursor.QUEST
+						s.quests = (s.quests or 0) + 1
+						s.questTitle = quest
+					elseif names then
 						local reveal, label = cursor.Judge(result)
 						if reveal then
 							s.dotLabel, s.dotHow, s.dotResult = label, how, result
@@ -2375,6 +2410,169 @@ function cursor.Judge(result)
 end
 ns.DotJudge = function(result) return cursor.Judge(result) end
 
+-- A quest of yours heard as a dot: its area (the blue shape) or where it's
+-- handed in. Their names are secret like every minimap name, but your quests'
+-- titles aren't, so each is drawn in the hidden tooltip the same way and its
+-- width matched (the user 2026-12-03: an ore ping on a quest objective; a
+-- dot no name fits counted as the kind you track). An area's tooltip is one
+-- line in two rows: its title, then its own objective (cursor.QuestLines);
+-- where it's handed in, the title alone. Both are tried.
+-- Worked out once per quest log read (and font), only once a dot no node
+-- name fits is heard: a list of { width, title } (kept, reused).
+local questWidths, questWidthsFor = {}, nil
+-- The objectives as the minimap writes them: a list of lines, "- " and the
+-- log's own text ("- 0/10 Daggerspine Shorehunter slain": Forever's log text
+-- already starts with the count; matched to the pixel, run qb4f6
+-- 2026-12-03). A log that writes "Kobold Laborer slain: 0/12" (the count
+-- after) is turned round. Each of a quest's areas shows its title and ONE
+-- objective, its own (two areas of Stormwind Ho!, one per objective, same
+-- run). (Kept list, reused: QuestWidths only.)
+local questLineList = {}
+function cursor.QuestLines(id)
+	wipe(questLineList)
+	if not (C_QuestLog and C_QuestLog.GetQuestObjectives) then return questLineList end
+	local ok, objectives = pcall(C_QuestLog.GetQuestObjectives, id)
+	if not ok or type(objectives) ~= "table" then return questLineList end
+	for _, objective in ipairs(objectives) do
+		local text = type(objective) == "table" and Plain(objective.text)
+		if text and text ~= "" then
+			local name, count = text:match("^(.-):%s*(%d+%s*/%s*%d+)%s*$")
+			if name and not text:match("^%d+%s*/%s*%d+") then text = count .. " " .. name end
+			questLineList[#questLineList + 1] = "- " .. text
+		end
+	end
+	return questLineList
+end
+function cursor.QuestWidths()
+	if listsChanged then ReadLists() end
+	local key = questLogReads .. "@" .. tostring(sizedFor)
+	if questWidthsFor == key then return questWidths end
+	wipe(questWidths)
+	local function Add(text, title)
+		local w = NameSize(text)
+		if w then questWidths[#questWidths + 1] = { w = w, title = title } end
+	end
+	for title in pairs(questTitles) do
+		Add(title, title)
+		local id = questIDs[title]
+		if id then
+			for _, line in ipairs(cursor.QuestLines(id)) do Add(title .. "\n" .. line, title) end
+		end
+	end
+	-- (After the sizes: NameSize may have just started over for a new font.)
+	questWidthsFor = questLogReads .. "@" .. tostring(sizedFor)
+	return questWidths
+end
+-- Whether a secret dot is a quest of yours: its title then, else nil.
+-- result: NameDot's (nil when Show ore and herb names by the minimap is off:
+-- the dot's width is measured here then). A dot an ore or herb name fits
+-- isn't asked. (Only for a dot no node name fits: one tooltip drawn, a
+-- compare per quest.)
+function cursor.QuestDot(result)
+	if result and not result.many and #(result.fits or {}) > 0 then return nil end
+	local w = result and result.w
+	if not w then w = NameMeasure(function(t) t:SetMinimapMouseover() end) end
+	if not w then return nil end
+	local fit, arrow = cursor.NAME_FIT, cursor.NAME_SIZE
+	local match
+	for _, quest in ipairs(cursor.QuestWidths()) do
+		local tw = quest.w
+		if math.abs(tw - w) <= fit or math.abs(tw + arrow - w) <= fit then match = quest.title break end
+	end
+	-- (/cine debug dotname questarea: each width heard once, how it's drawn.)
+	local probe = ns.dotQuestProbe
+	if probe and not probe[w] and #probe < 8 then
+		probe[w] = true
+		local ok, lines = pcall(ns.DotTipLines)
+		probe[#probe + 1] = ("%s: %s"):format(match and ("quest " .. match) or "no quest fits",
+			ok and tostring(lines) or ("error " .. tostring(lines)))
+		probe.widths = probe.widths or {}
+		probe.widths[#probe.widths + 1] = w
+	end
+	return match, w
+end
+
+-- An area on the minimap, not a node: the same tooltip heard well past
+-- where a dot answers. A node's dot answers ~12 minimap units around it
+-- (measured 2026-11-10); a quest's area (the blue shape) answers all over it
+-- (run qb175 2026-12-03: one tooltip at 61 of the grid's points, its width
+-- no quest text tried fit, so the width match alone can't be trusted).
+-- Four points AREA_STEP away, each way: the same width at two of them is an
+-- area. (In the sweep's job only: each point is a frame, Listen; not in a
+-- pcall, which can't wait across frames in Lua 5.1. Only for a dot no node
+-- name and no quest fits: four more frames at such a find.)
+cursor.AREA = "an area on the minimap (a quest's, not a node)"
+ns.CURSOR_DOT_NAMES.area = cursor.AREA
+cursor.AREA_STEP = 28 -- (past a dot's 12 units and its known reach, KNOWN_REACH 15)
+function cursor.AreaDot(dx, dy, w)
+	local s = cursor.s
+	if not (s and w and s.width) then return false end
+	local half, d, same = s.width / 2, cursor.AREA_STEP, 0
+	-- (A width already found an area this sweep: the rest of that area costs
+	-- no more frames. Inside a big one ~60 points hear it.)
+	s.areaWidths = s.areaWidths or {}
+	for _, aw in ipairs(s.areaWidths) do
+		if math.abs(aw - w) <= cursor.NAME_FIT then return true end
+	end
+	for i = 1, 4 do
+		local ox = dx + (i == 1 and d or i == 2 and -d or 0)
+		local oy = dy + (i == 3 and d or i == 4 and -d or 0)
+		if ox * ox + oy * oy <= half * half then
+			local lines = Listen(ox, oy)
+			local first = lines and lines[1]
+			if first and Secret(first.leftText) then
+				local w2 = NameMeasure(function(t) t:SetMinimapMouseover() end)
+				if w2 and math.abs(w2 - w) <= cursor.NAME_FIT then
+					same = same + 1
+					if same >= 2 then
+						s.areaWidths[#s.areaWidths + 1] = w
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+ns.DotQuest = function(result) return cursor.QuestDot(result) end
+-- (Tools/offline/dotquest.lua: the lines, and the log read again.)
+ns.DotQuestLines = function(id) return table.concat(cursor.QuestLines(id), "|") end
+ns.DotQuestReset = function() listsChanged = true end
+ns.DotQuestWidths = function() return cursor.QuestWidths() end
+-- (/cine debug dotname quest: the dot under the pointer now, line by line,
+-- as our hidden tooltip draws it: how many lines, each one's width and
+-- whether its text is secret. Test only.)
+function ns.DotTipLines()
+	-- (NameMeasure's steps, read before the hide.)
+	local t = NameTip()
+	t:SetOwner(UIParent, "ANCHOR_NONE")
+	t:ClearAllPoints()
+	t:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", -50, -50)
+	if not pcall(t.SetMinimapMouseover, t) then return "SetMinimapMouseover failed" end
+	local header, first = _G.GameTooltipHeaderText, _G.CinematicDotNameMeasureTextLeft1
+	local font, _, flags = header:GetFont()
+	if first and font and not Secret(font) then first:SetFont(font, cursor.NAME_SIZE, flags) end
+	t:Show()
+	t:SetAlpha(0)
+	local w, h = t:GetWidth(), t:GetHeight()
+	local count = t:NumLines()
+	local parts = { ("width %s, height %s, lines %s"):format(Secret(w) and "secret" or tostring(w),
+		Secret(h) and "secret" or tostring(h), Secret(count) and "secret" or tostring(count)) }
+	for i = 1, math.min(not Secret(count) and tonumber(count) or 0, 8) do
+		local line = _G["CinematicDotNameMeasureTextLeft" .. i]
+		if line then
+			local okW, lw = pcall(line.GetStringWidth, line)
+			local text = line:GetText()
+			local _, size = line:GetFont()
+			parts[#parts + 1] = ("line %d: width %s, font size %s, text %s"):format(i,
+				okW and not Secret(lw) and ("%.2f"):format(lw) or "secret", Secret(size) and "secret" or tostring(size),
+				Secret(text) and "SECRET" or ("%q"):format(tostring(text)))
+		end
+	end
+	t:Hide()
+	return table.concat(parts, "; ")
+end
+
 -- Learn names from gathering (always, with Show ore and herb names by the minimap on: no box of its
 -- own since the settings audit, 2026-11-30): looting by a dot no name
 -- fitted, its loot names it. An herb's node has its herb's name; an ore's
@@ -2660,8 +2858,9 @@ local function CursorSweep(all)
 			if IsNode(name) then any = true end
 		end
 		if not any then
-			cursor.Note(s.skipped and ("swept: %d dot(s) your filters leave out (%s), no other node"):format(s.skipped,
+			cursor.Note((s.skipped and ("swept: %d dot(s) your filters leave out (%s), no other node"):format(s.skipped,
 				tostring(s.skipHow)) or "swept, no node on the minimap")
+				.. (s.quests and (", left out a quest of yours (%s)"):format(tostring(s.questTitle)) or ""))
 			if s.skipped then ns.dotNameLast = { skipped = s.skipped, how = s.skipHow, at = GetTime() } end
 		end
 	end
