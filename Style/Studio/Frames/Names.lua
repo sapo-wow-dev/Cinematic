@@ -103,6 +103,7 @@ local NAME_COLOR_PARTS = {
 	ServiceNPCs = { Friendly = true }, FriendlyNPCs = { Friendly = true },
 	NeutralNPCs = { Neutral = true }, HostileNPCs = { Hostile = true },
 	FriendlyMinions = { Friendly = true }, GroupMinions = { Friendly = true }, EnemyMinions = { Hostile = true },
+	RecentAllies = { class = true, Friends = true },
 }
 for _, each in ipairs(ns.NAME_ROWS) do
 	if each.service then NAME_COLOR_PARTS[each.key] = { Friendly = true } end

@@ -383,7 +383,14 @@ end
 -- heads (read off a screenshot: the game's colour for them on plates is a
 -- far darker pure blue); green, its own, while they're PvP flagged, as
 -- there too.
-local FRIEND_COLOURS = { blue = { 0.4, 0.4, 1 }, white = { 1, 1, 1 } }
+-- (ally: the game's own light blue for recent allies' names, its
+-- RECENT_ALLY_FONT_COLOR, read 0.325, 0.788, 1 on Forever: probe q9349. The
+-- Name Style page's Recent allies row, NameRowLook.lua. No local for it:
+-- this file's main chunk is at Lua's 200.)
+local FRIEND_COLOURS = { blue = { 0.4, 0.4, 1 }, white = { 1, 1, 1 }, ally = { 0.325, 0.788, 1 } }
+if type(_G.RECENT_ALLY_FONT_COLOR) == "table" and _G.RECENT_ALLY_FONT_COLOR.r then
+	FRIEND_COLOURS.ally = { _G.RECENT_ALLY_FONT_COLOR.r, _G.RECENT_ALLY_FONT_COLOR.g, _G.RECENT_ALLY_FONT_COLOR.b }
+end
 ns.PLATE_FRIEND_COLOURS = FRIEND_COLOURS -- (the Name Style page's preview)
 
 -- (An NPC's reaction in a color of the row's own, where it has one: Hostile,

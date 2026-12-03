@@ -10,6 +10,10 @@ local L = ns.L
 -- Most differences are handled by checking whether an API or frame exists;
 -- this is for the few that differ by design (data files, retail-only options).
 ns.isRetail = WOW_PROJECT_ID ~= nil and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+-- Recent allies (WoW Forever's Recent Allies list, 2026-12-03): Name Style's
+-- and the Names grid's Recent allies rows. Not on retail (no rows: hidden,
+-- not greyed). Here, before Effects.lua and NameRowLook.lua both list them.
+ns.RECENT_ALLIES_ON = not ns.isRetail and C_RecentAllies ~= nil and C_RecentAllies.IsRecentAllyByGUID ~= nil
 -- Classic Era (game 11509) rather than WoW Forever (16001): isRetail lumps
 -- them, this tells them apart where the names differ. (The line sits between
 -- those two numbers: Forever's is below 20000, so that's no test.)
@@ -313,6 +317,7 @@ local DEFAULTS = {
 	nameKeepFriends = false,
 	nameKeepGroupMembers = false, -- (on plates only: the game has no setting for them)
 	nameKeepGroupMinions = false,
+	nameKeepRecentAllies = false, -- (Recent allies, WoW Forever: on plates only, Always ticked below)
 	nameKeepFriendlyMinions = false,
 	nameKeepEnemies = false,
 	nameKeepEnemyMinions = false,
@@ -2032,7 +2037,7 @@ for _, part in ipairs(ns.PLATE_ICONS_ALWAYS) do
 end
 -- Names likewise (the groups are in Effects): kept up in fights, and in each place.
 for _, key in ipairs({ "Self", "HostileNPCs", "NeutralNPCs", "FriendlyNPCs", "ServiceNPCs", "Critters", "Friends",
-	"GroupMembers", "GroupMinions", "FriendlyMinions", "Enemies", "EnemyMinions", "Guild", "AllNames" }) do
+	"GroupMembers", "GroupMinions", "RecentAllies", "FriendlyMinions", "Enemies", "EnemyMinions", "Guild", "AllNames" }) do
 	DEFAULTS["nameCombat" .. key], DEFAULTS["nameCombatPvP" .. key] = false, false
 	for _, suffix in ipairs(ns.PLATE_PLACES) do
 		DEFAULTS["nameIn" .. suffix .. key] = false
@@ -2087,7 +2092,7 @@ for _, kind in ipairs(ns.PLATE_KINDS) do
 	DEFAULTS["plateAlways" .. kind] = false
 end
 for _, key in ipairs({ "Self", "HostileNPCs", "NeutralNPCs", "FriendlyNPCs", "ServiceNPCs", "Critters", "Friends",
-	"GroupMembers", "GroupMinions", "FriendlyMinions", "Enemies", "EnemyMinions", "Guild", "AllNames" }) do
+	"GroupMembers", "GroupMinions", "RecentAllies", "FriendlyMinions", "Enemies", "EnemyMinions", "Guild", "AllNames" }) do
 	DEFAULTS["nameGroup" .. key] = false
 	DEFAULTS["nameAlways" .. key] = false
 end
@@ -2098,6 +2103,9 @@ DEFAULTS.nameAlwaysAllNames = true
 DEFAULTS.nameAlwaysServiceNPCs = true
 -- The players you're grouped with: their names up always, on their plates.
 DEFAULTS.nameAlwaysGroupMembers = true
+-- Recent allies (WoW Forever's list): their names up always, on their plates,
+-- in the game's light blue for them (Name Style's row). 2026-12-03.
+DEFAULTS.nameAlwaysRecentAllies = true
 -- Both grids' Target dropdown: the row stays up out of fights while you have
 -- an enemy targeted (plateTargetEnemy<row>, nameTargetEnemy<row>), or anything
 -- else (...Friendly), as the Standard Frames page's Target columns. Off for

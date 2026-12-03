@@ -11958,7 +11958,8 @@ local function CreatePlatesPanel()
 		end
 		-- Each group's rows in its section (which: players, npcs, service, extras).
 		local GROUP_SECTION = { Self = "players", Friends = "players", FriendlyMinions = "players",
-			GroupMembers = "players", GroupMinions = "players", Enemies = "players", EnemyMinions = "players",
+			GroupMembers = "players", GroupMinions = "players", RecentAllies = "players", Enemies = "players",
+			EnemyMinions = "players",
 			HostileNPCs = "npcs", NeutralNPCs = "npcs", Critters = "npcs",
 			-- (Friendly NPCs with Service NPCs on the Friendly NPCs tab, 2026-11-16.)
 			FriendlyNPCs = "service", ServiceNPCs = "service", Guild = "extras" }
@@ -12249,6 +12250,7 @@ local function CreateNameStylePanel()
 		ServiceNPCs = { Friendly = true }, FriendlyNPCs = { Friendly = true },
 		NeutralNPCs = { Neutral = true }, HostileNPCs = { Hostile = true },
 		FriendlyMinions = { Friendly = true }, GroupMinions = { Friendly = true }, EnemyMinions = { Hostile = true },
+		RecentAllies = { class = true, Friends = true },
 	}
 	-- (Each kind of service NPC's row: as Service NPCs'.)
 	for _, each in ipairs(ns.NAME_ROWS) do
@@ -12320,6 +12322,7 @@ local function CreateNameStylePanel()
 		FriendlyMinions = { name = L["Wolf"], kind = "npc", reaction = 5 },
 		GroupMinions = { name = L["Felhunter"], kind = "npc", reaction = 5 },
 		EnemyMinions = { name = L["Water Elemental"], kind = "npc", reaction = 2 },
+		RecentAllies = { name = "Aerin", kind = "player", reaction = 5, class = "PALADIN" },
 	}
 	-- (Each kind of service NPC: a name with a title of that kind.)
 	local SERVICE_SAMPLES = { Vendor = { "Thomas Miller", "Bread Merchant" }, Repair = { "Brother Kristoff", "Repair Vendor" },
@@ -12510,6 +12513,8 @@ local function CreateNameStylePanel()
 		{ "ServiceNPCs", 0.2, 0.52 }, { "FriendlyNPCs", 0.82, 0.5 }, { "NeutralNPCs", 0.3, 0.82 },
 		{ "HostileNPCs", 0.7, 0.82 },
 	}
+	-- (A recent ally, WoW Forever: under Friendly players, between the NPCs below.)
+	if ns.RECENT_ALLIES_ON then SPOTS[#SPOTS + 1] = { "RecentAllies", 0.5, 0.92 } end
 	scene = CreateFrame("Frame", nil, content)
 	scene:SetSize(SCENE_W, SCENE_H)
 	stack:Add(scene, "label")
@@ -12640,12 +12645,14 @@ local function CreateNameStylePanel()
 		end
 		local WORDS = { blue = L["Blue"], class = L["Class colors"], white = L["White"], react = L["Hostile's color"],
 			game = L["The game's"], custom = L["Custom"], black = L["Black"], none = L["None"], soft = L["Soft glow"],
-			band = L["Band"], name = L["Name's"], grey = L["Gray"], gold = L["Gold"] }
+			band = L["Band"], name = L["Name's"], grey = L["Gray"], gold = L["Gold"], ally = L["Recent ally blue"] }
 		return WORDS[value] or tostring(value)
 	end
 	local function RowSource(row, setting)
 		local db = ns.GetDB() or {}
 		local own = db[ns.NameLookKey(row, setting)]
+		-- (A row's own default counts as its own: Recent allies' light blue.)
+		if own == nil and row ~= "all" then own = ns.NameRowDefault(ns.NameLookKey(row, setting)) end
 		own = own ~= nil and own ~= "inherit"
 		local parent, short
 		-- (From the nearest row up that sets it (2026-11-16: rows inherit along
@@ -12697,6 +12704,7 @@ local function CreateNameStylePanel()
 		end
 		local function Own(setting)
 			local value = ns.GetDB()[ns.NameLookKey(row, setting)]
+			if value == nil then value = RowDefault(ns.NameLookKey(row, setting)) end
 			return value ~= nil and value ~= "inherit" and value or nil
 		end
 		-- (A color's setting from one of its keys: GlowR -> Glow, OutlineR -> OutlineColor.)
@@ -12906,10 +12914,16 @@ local function CreateNameStylePanel()
 					return mode ~= "one" and mode ~= false
 				end)
 				if not parts or parts.Friends then
-					reacting.Segments(L["Friendly players"], "Friends", {
+					local friendChoices = {
 						{ "blue", L["Blue"], L["Blue, like the game's names over their heads."] },
 						{ "class", L["Class colors"], L["Their class's color; also turns on the game's class colors for nameplates."] },
-						{ "white", L["White"] }, { "custom", L["Custom"] } })
+						{ "white", L["White"] }, { "custom", L["Custom"] } }
+					-- (The Recent allies row: the game's light blue for them, first.)
+					if row == "RecentAllies" then
+						table.insert(friendChoices, 1, { "ally", L["Recent ally blue"],
+							L["The light blue the game shows recent allies' names in over their heads."] })
+					end
+					reacting.Segments(L["Friendly players"], "Friends", friendChoices)
 					reacting.Fold(function() return ns.NameLookValue(row, "Friends") == "custom" end)
 						.Chips(L["Friendly players"] .. " " .. L["color"], { "FriendsR", "FriendsG", "FriendsB" })
 				end

@@ -43,6 +43,18 @@ ns.NAME_ROWS = {
 	{ key = "ServiceOther", label = L["Other titles"], parent = "ServiceNPCs", service = "Other" },
 	{ key = "ServiceQuest", label = L["Quest givers"], parent = "ServiceNPCs", service = "Quest" },
 }
+-- Recent allies (WoW Forever's Recent Allies list, 2026-12-03): the game's
+-- names over heads show them in a light blue; ours, up instead in CineMode,
+-- do too by this row. Not on retail (no row: hidden, not greyed: Core.lua's
+-- ns.RECENT_ALLIES_ON).
+if ns.RECENT_ALLIES_ON then
+	for i, row in ipairs(ns.NAME_ROWS) do
+		if row.key == "GroupMinions" then
+			table.insert(ns.NAME_ROWS, i + 1, { key = "RecentAllies", label = L["Recent allies"], parent = "Friends" })
+			break
+		end
+	end
+end
 local ROW_PARENT, ROW_LABEL = {}, {}
 for _, row in ipairs(ns.NAME_ROWS) do ROW_PARENT[row.key] = row.parent end
 for _, row in ipairs(ns.NAME_ROWS) do
@@ -114,6 +126,12 @@ for _, row in ipairs(ns.NAME_ROWS) do
 			for i, part in ipairs({ "R", "G", "B" }) do ROW_DEFAULTS["nameLook" .. row.key .. base .. part] = color[i] end
 		end
 	end
+end
+-- (Recent allies' own, not "inherit": the game's light blue whatever the
+-- rows above say (class colors on Friendly players or Default don't cover
+-- them, as they don't the game's). Default and Reset bring it back.)
+if ns.RECENT_ALLIES_ON then
+	ROW_DEFAULTS.nameLookRecentAlliesColour, ROW_DEFAULTS.nameLookRecentAlliesFriends = true, "ally"
 end
 function ns.NameRowDefault(key) return ROW_DEFAULTS[key] end
 -- (A row's settings' keys, for its page's RecordKey.)
@@ -234,13 +252,92 @@ local KIND_ROW = {
 	EnemyNPCs = "HostileNPCs", NeutralNPCs = "NeutralNPCs", EnemyMinor = "HostileNPCs", NeutralMinor = "NeutralNPCs",
 	FriendlyNPCs = "FriendlyNPCs",
 }
-local rowOf = setmetatable({}, { __mode = "k" }) -- [unit frame] = { unit, row }
+local rowOf = setmetatable({}, { __mode = "k" }) -- [unit frame] = { unit, row, friend }
+
+-- Recent allies: whether a unit is on your Recent Allies list, kept by GUID
+-- ([guid] = true/false, wiped as the list changes: plate passes never ask the
+-- game twice). nil: the game won't say (a secret GUID), not kept.
+-- (ns: the Names grid's row asks it too, Effects.lua.)
+local allyOf, allyCount = {}, 0
+function ns.IsRecentAlly(unit)
+	if not ns.RECENT_ALLIES_ON then return false end
+	local okGuid, guid = pcall(UnitGUID, unit)
+	if not (okGuid and Known(guid) and type(guid) == "string") then return nil end
+	local kept = allyOf[guid]
+	if kept ~= nil then return kept end
+	-- (ns.recentAllyStandIn: the in-game test's one ally, { guid, location },
+	-- in place of the list. Ours, not C_RecentAllies' calls swapped: that
+	-- would taint the game's own table for the session. Dev/NamesTest.lua.)
+	local standIn = ns.recentAllyStandIn
+	local ok, yes
+	if standIn then ok, yes = true, guid == standIn.guid else ok, yes = pcall(C_RecentAllies.IsRecentAllyByGUID, guid) end
+	if not ok or not Known(yes) then return nil end
+	yes = yes and true or false
+	-- (Every player seen in a session: started afresh past 500.)
+	if allyCount >= 500 then wipe(allyOf) allyCount = 0 end
+	allyOf[guid], allyCount = yes, allyCount + 1
+	return yes
+end
+-- Whether an online ally is in your zone (their currentLocation, as
+-- GetRealZoneText words it; hidden (nil) counts as here): the Names grid's
+-- Recent allies row turns friendly player plates on only then (Effects.lua's
+-- FriendWants). Worked out again only after the list, an ally or your zone
+-- changed (GetRecentAllies builds a table per ally), not per pass.
+local alliesHere, hereStale = 0, true
+function ns.RecentAllyHere()
+	if not ns.RECENT_ALLIES_ON then return false end
+	if hereStale then
+		hereStale = false
+		alliesHere = 0
+		local zone = GetRealZoneText and GetRealZoneText()
+		local standIn = ns.recentAllyStandIn
+		local ok, list
+		if standIn then
+			ok, list = true, { { stateData = { isOnline = true, currentLocation = standIn.location } } }
+		else
+			ok, list = pcall(C_RecentAllies.GetRecentAllies)
+		end
+		if ok and type(list) == "table" then
+			for _, ally in ipairs(list) do
+				local state = type(ally) == "table" and ally.stateData
+				local online = state and state.isOnline
+				local at = state and state.currentLocation
+				if Known(online) and online and Known(at) and (at == nil or at == zone) then
+					alliesHere = alliesHere + 1
+				end
+			end
+		end
+	end
+	return alliesHere > 0
+end
+function ns.RecentAlliesCount() return alliesHere end -- (the test's log)
+
+-- No row edited: only a friendly player that's an ally is sorted (Recent
+-- allies), every other name "all" as before. friend: a friendly player's
+-- answer, which a group change can turn. keep: false while the game won't say.
+local function AllyRow(unit)
+	local kind = ns.PlateKind and ns.PlateKind(unit)
+	if not kind then return "all", false, false end
+	if kind ~= "Friends" then return "all", true, false end
+	if Ask(UnitPlayerOrPetInParty, unit) or Ask(UnitPlayerOrPetInRaid, unit) then return "all", true, true end
+	local ally = ns.IsRecentAlly(unit)
+	if ally == nil then return "all", false, true end
+	return ally and "RecentAllies" or "all", true, true
+end
+
 local function KindRow(plate, unit)
 	local kind = ns.PlateKind and ns.PlateKind(unit)
 	if not kind then return "all" end
 	if (kind == "Friends" or kind == "FriendlyMinions") and not Ask(UnitIsUnit, unit, "pet")
 		and (Ask(UnitPlayerOrPetInParty, unit) or Ask(UnitPlayerOrPetInRaid, unit)) then
 		return kind == "Friends" and "GroupMembers" or "GroupMinions"
+	end
+	-- (After the group's: an ally in your group is a group member. A secret
+	-- GUID: Friendly players', not kept (unsure), asked again next time.)
+	if kind == "Friends" and ns.RECENT_ALLIES_ON then
+		local ally = ns.IsRecentAlly(unit)
+		if ally then return "RecentAllies" end
+		if ally == nil then return "Friends", true end
 	end
 	if (kind == "FriendlyNPCs" or kind == "NeutralNPCs" or kind == "NeutralMinor") and ns.PlateServiceMatch then
 		local ok, match = pcall(ns.PlateServiceMatch, plate, unit)
@@ -253,20 +350,35 @@ local function KindRow(plate, unit)
 	return KIND_ROW[kind] or "all"
 end
 -- (Your target: on top of its kind's row, "Target:<row>" (NameLookValue).)
+-- (Second value: unsure, not to be kept.)
 local function Sort(plate, unit)
 	if Ask(UnitIsUnit, unit, "target") then
-		local under = KindRow(plate, unit)
-		return under ~= "all" and "Target:" .. under or "Target"
+		local under, unsure = KindRow(plate, unit)
+		return under ~= "all" and "Target:" .. under or "Target", unsure
 	end
 	return KindRow(plate, unit)
 end
 function ns.NameRowOf(unitFrame, unit)
-	if not ns.NameRowsOwn() or not unit then return "all" end
+	if not unit then return "all" end
+	local own = ns.NameRowsOwn()
+	if not own and not ns.RECENT_ALLIES_ON then return "all" end
 	local kept = rowOf[unitFrame]
 	if kept and kept.unit == unit then return kept.row end
-	local row = Sort(unitFrame and unitFrame:GetParent(), unit)
-	-- (Not kept while the game won't say: asked again next time.)
-	if row ~= "all" then rowOf[unitFrame] = { unit = unit, row = row } end
+	local row, keep, friend
+	if own then
+		local unsure
+		row, unsure = Sort(unitFrame and unitFrame:GetParent(), unit)
+		-- (Not kept while the game won't say: asked again next time.)
+		keep, friend = row ~= "all" and not unsure, true
+	else
+		row, keep, friend = AllyRow(unit)
+	end
+	if keep and unitFrame then
+		-- (The plate's table filled again, not a new one each time.)
+		kept = kept or {}
+		kept.unit, kept.row, kept.friend = unit, row, friend
+		rowOf[unitFrame] = kept
+	end
 	return row
 end
 local watcher = CreateFrame("Frame")
@@ -274,7 +386,30 @@ for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "GROUP_ROSTER_UPDATE", "NAME_P
 	"NAME_PLATE_UNIT_REMOVED" }) do
 	watcher:RegisterEvent(event)
 end
+-- (The Recent Allies list's: a list change sorts names again; an ally's
+-- state or your zone, only whether one's here.)
+local LIST_EVENTS = { RECENT_ALLIES_CACHE_UPDATE = true, RECENT_ALLIES_DATA_READY = true }
+local HERE_EVENTS = { RECENT_ALLY_DATA_UPDATED = true, ZONE_CHANGED_NEW_AREA = true, PLAYER_ENTERING_WORLD = true }
+if ns.RECENT_ALLIES_ON then
+	for _, list in ipairs({ LIST_EVENTS, HERE_EVENTS }) do
+		for event in pairs(list) do pcall(watcher.RegisterEvent, watcher, event) end
+	end
+end
+-- The list changed (and the test's stand-in ally, Dev/NamesTest.lua): every
+-- answer asked again, names drawn anew.
+function ns.RecentAlliesChanged()
+	wipe(allyOf)
+	allyCount, hereStale = 0, true
+	if not next(rowOf) then return end
+	wipe(rowOf)
+	if ns.RefreshPlateNameStyle then ns.RefreshPlateNameStyle() end
+end
 watcher:SetScript("OnEvent", function(_, event, unit)
+	if HERE_EVENTS[event] then
+		hereStale = true
+		return
+	end
+	if LIST_EVENTS[event] then return ns.RecentAlliesChanged() end
 	if not next(rowOf) then return end
 	-- (A plate coming or going: only its own row asked again, its name drawn
 	-- anew. Every plate's, each of the ~100 a second turning in a crowd, was
@@ -291,6 +426,17 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 			end
 		end
 		return
+	end
+	-- (No row edited, only allies sorted: your target changes nothing, and a
+	-- group change only friendly players' rows. Before, with none kept, this
+	-- never ran: no names restyled at each target change for allies' sake.)
+	if not ns.NameRowsOwn() then
+		if event == "PLAYER_TARGET_CHANGED" then return end
+		local friend = false
+		for _, kept in pairs(rowOf) do
+			if kept.friend then friend = true break end
+		end
+		if not friend then return end
 	end
 	wipe(rowOf)
 	-- (Our names drawn again, in their new rows' looks.)

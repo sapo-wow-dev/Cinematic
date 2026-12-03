@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-03", page = "Name Style", client = "forever", title = "Recent allies in light blue",
+		text = "In CineMode, players on your Recent Allies list keep the game's light blue names over their heads, " ..
+			"and their names stay up. Change it on Name Style's Recent allies row." },
 	-- (forever: most of its switches move plate parts, which Nameplate Layout does on WoW Forever only.)
 	{ date = "2026-12-01", page = "Nameplate Quick", client = "forever", title = "Quick nameplate settings",
 		text = "Nameplate Style has a new Quick tab: one switch each for common looks, like the name inside the " ..

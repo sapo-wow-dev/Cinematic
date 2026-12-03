@@ -69,10 +69,23 @@ on retail they're left out of NAME_ROWS / NAME_GROUPS (hidden, not greyed).
 
 ## Not known
 
-- Whether currentLocation updates as an ally moves (an event, or only on asking:
-  TryRequestRecentAlliesData). Step 4 logs it; if it goes stale, re-ask on zone change.
+- Whether currentLocation updates live as an ally moves (an event, or only on asking:
+  TryRequestRecentAlliesData). Seen: Calmetwe read "Wetlands" at 14:45 (qf29f) and
+  "Dun Morogh" at 14:50 (q6c48), with /reloads between, so it changes across a
+  reload; within a step no ally moved and no RECENT_ALLY_DATA_UPDATED came (0 events).
+  If it goes stale, re-ask on zone change.
 - Whether IsRecentAllyByGUID answers for plates in fights (secret GUIDs).
 - Whether the game's names use RECENT_ALLY_FONT_COLOR exactly (by its name).
+
+## Built (2026-12-03)
+
+As above, with these changes: no Nameplates-grid unit row (unitRowLevel) for it (that shows
+whole plates); the Names row's level waits for ns.RecentAllyHere instead. FriendPlayersHere
+unchanged (out of CineMode / in instances our names aren't on plates). The test's ally is
+ns.recentAllyStandIn (never C_RecentAllies swapped: taint). The gate ns.RECENT_ALLIES_ON is in
+Core.lua (Effects.lua loads before NameRowLook.lua). In game recentallies 4 q6c48 7/7: frame
+time camera still 12.6 ms elsewhere vs 12.2 ms here (5 plates, Wetlands). Duel Vision (on by
+default) holds friendly player plates in CineMode once on, so the gate saves little for most.
 
 ## Performance
 

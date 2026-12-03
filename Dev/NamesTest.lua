@@ -435,6 +435,263 @@ local function AlliesColors(r)
 	r:Pass("colors read")
 end
 
+-- 4 showin (the feature, built 2026-12-03, Tools/recent-allies-plan.md):
+-- CineMode on, a friendly player plate near you made an ally for the test
+-- (ns.recentAllyStandIn in place of the list, NameRowLook.lua: never the
+-- game's C_RecentAllies calls swapped, which would taint its table for the
+-- session; put back after). Checks: friendly player plates come on for the Recent allies
+-- row only while the "ally" is online in your zone (every other row's want
+-- held off for it); our name on the ally's plate reads #53c9ff, other
+-- players' don't; the Names grid's Recent allies row (Always) brings that
+-- name up and no other (ticked vs unticked, Friendly players' names off for
+-- it); the frame time, camera still, with the ally here vs elsewhere (the
+-- plates' cost). Logs whether the real list's locations change over the step
+-- (RECENT_ALLY_DATA_UPDATED events, their locations before and after).
+local allyStub -- (the real FriendRowWanted, while the stand-in ally is up)
+local function AllyStubOff()
+	if not allyStub then return false end
+	ns.recentAllyStandIn = nil
+	ns.plates.FriendRowWanted = allyStub.wanted
+	ns.EmoteWantsPlates = allyStub.emote
+	allyStub = nil
+	if ns.RecentAlliesChanged then ns.RecentAlliesChanged() end
+	if ns.plates.friendWants then ns.plates.friendWants.at = -math.huge end
+	return true
+end
+local ALLY_HEX = "53c9ff"
+local function TextHex(text)
+	local r, g, b = text:GetTextColor()
+	if issecretvalue and (issecretvalue(r) or issecretvalue(g)) then return "secret" end
+	return ("%02x%02x%02x"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+end
+-- (Friendly players' plates up now, not you, not your group: { plate, unit, guid, name }.)
+local function FriendlyPlayerPlates()
+	local out = {}
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		local okGuid, guid = pcall(UnitGUID, unit or "")
+		if okGuid and type(guid) == "string" and not (issecretvalue and issecretvalue(guid)) and guid:find("^Player%-")
+			and AllyAsk(UnitIsUnit, unit, "player") ~= "true" and AllyAsk(UnitIsFriend, "player", unit) == "true"
+			and AllyAsk(UnitInParty, unit) ~= "true" and AllyAsk(UnitInRaid, unit) ~= "true" then
+			out[#out + 1] = { plate = plate, unit = unit, guid = guid, name = AllyAsk(UnitName, unit) }
+		end
+	end
+	return out
+end
+-- (A player's plate again by GUID: plates come and go, a token can be
+-- someone else's 2 s later. Run qf29f read "all" off a stale nameplate12.)
+local function Fresh(each)
+	for _, now in ipairs(FriendlyPlayerPlates()) do
+		if now.guid == each.guid then each.plate, each.unit = now.plate, now.unit return true end
+	end
+	return false
+end
+-- (Our name on a plate: its color and how far it shows.)
+local function NameRead(each)
+	if not Fresh(each) then return "gone", 0 end
+	local text = ns.PlateNameText and ns.PlateNameText(each.plate)
+	if not text then return "none", 0 end
+	-- (No GetEffectiveAlpha on a FontString on Forever, run qe43b: its own alpha times its owner's.)
+	local owner = text:GetParent()
+	local alpha = text:GetAlpha() * (owner and owner.GetEffectiveAlpha and owner:GetEffectiveAlpha() or 1)
+	return TextHex(text), text:IsVisible() and alpha or 0
+end
+-- (Frame time over a few seconds, camera still: average ms.)
+local function FrameMs(r, seconds)
+	local frames, total, last = 0, 0, debugprofilestop()
+	local meter = CreateFrame("Frame")
+	meter:SetScript("OnUpdate", function()
+		local now = debugprofilestop()
+		frames, total, last = frames + 1, total + (now - last), now
+	end)
+	r:Sleep(seconds)
+	meter:SetScript("OnUpdate", nil)
+	return frames > 0 and total / frames or 0, frames
+end
+
+local function AlliesShowIn(r)
+	local api = C_RecentAllies
+	if not (api and api.IsRecentAllyByGUID and api.GetRecentAllies) or not ns.RECENT_ALLIES_ON then
+		return r:Skip("no Recent allies rows on this client")
+	end
+	if InCombatLockdown() then return r:Skip("in a fight: plate settings can't change") end
+	-- (Does the real list's location follow an ally? Its events over the step, and the locations before and after.)
+	local events, eventFrame = 0, CreateFrame("Frame")
+	pcall(eventFrame.RegisterEvent, eventFrame, "RECENT_ALLY_DATA_UPDATED")
+	pcall(eventFrame.RegisterEvent, eventFrame, "RECENT_ALLIES_CACHE_UPDATE")
+	eventFrame:SetScript("OnEvent", function() events = events + 1 end)
+	local function Locations()
+		local ok, list = pcall(api.GetRecentAllies)
+		local parts = {}
+		for i, ally in ipairs(ok and type(list) == "table" and list or {}) do
+			if i > 8 then break end
+			local c, s = ally.characterData or {}, ally.stateData or {}
+			parts[#parts + 1] = ("%s=%s"):format(tostring(c.name or c.fullName), tostring(s.currentLocation))
+		end
+		return #parts > 0 and table.concat(parts, ", ") or "none"
+	end
+	local before = Locations()
+	r:Log("real list, locations at the start: " .. before)
+	-- CineMode on (put back by the kit's putBack).
+	r.cineAllowed = true
+	r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() or false)
+	if ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then
+		pcall(Cinematic_ToggleCineMode)
+		r:Log("CineMode turned ON by the test")
+	end
+	r:Sleep(1.5)
+	-- The stand-in: one ally (no one yet), its zone as the step says.
+	local zone = GetRealZoneText()
+	local stub = { guid = "Player-0-00000000", location = "Nowhere Test Zone" }
+	allyStub = { wanted = ns.plates.FriendRowWanted, emote = ns.EmoteWantsPlates }
+	ns.recentAllyStandIn = stub
+	-- (Emote Vision's plate cards held them on all through run qe43b, so the
+	-- hold verdicts proved nothing: its want off for the step too.)
+	if ns.EmoteWantsPlates then ns.EmoteWantsPlates = function() return false end end
+	-- (Duel Vision, on by default, keeps the hold once anything turned it on
+	-- (Effects.lua: duels.on in CineMode), run qf29f: off for the step, the
+	-- kit puts it back.)
+	r:Log(("Duel Vision (duelPlates) %s: off for the step"):format(tostring(ns.db.duelPlates)))
+	if ns.db.duelPlates then r:Set("duelPlates", false) end
+	-- (Every other row's want off: only Recent allies' can turn friendly player plates on here.)
+	local Wanted = allyStub.wanted
+	ns.plates.FriendRowWanted = function(rows, ...)
+		if rows == ns.plates.FRIEND_ROWS.allies then return Wanted(rows, ...) end
+		return false
+	end
+	local function Apply(what)
+		ns.RecentAlliesChanged()
+		ns.plates.friendWants.at = -math.huge
+		if ns.plates.seen then ns.plates.seen.at = nil end
+		r:Sleep(2)
+		local set = ns.plates.FRIEND_PLAYER_CVARS
+		local held = set and set.active and true or false
+		-- (What else can hold them, outside the rows: Emote Vision's cards, Heal
+		-- Vision, a friendly player targeted, a duel. Logged; with one on, the
+		-- hold can't tell, and the verdict goes by Recent allies' own want.)
+		local w = ns.plates.friendWants
+		local heal = ns.HealVisionPlatesOn and ns.HealVisionPlatesOn() or false
+		local target = AllyAsk(UnitIsPlayer, "target") == "true" and AllyAsk(UnitIsFriend, "player", "target") == "true"
+		local others = (w.plateCards or heal or target) and true or false
+		r:Log(("%s: ally here %s (%s), Recent allies row wants %s, friendly player plates held %s, setting %s, " ..
+			"%d friendly player plates up; others holding: cards %s, Heal Vision %s, friendly target %s")
+			:format(what, tostring(ns.RecentAllyHere()), tostring(ns.RecentAlliesCount()), tostring(w.allies), tostring(held),
+			tostring(GetCVar("nameplateShowFriendlyPlayers")), #FriendlyPlayerPlates(), tostring(w.plateCards),
+			tostring(heal), tostring(target)))
+		if others then
+			r:Log("  (something else holds them: this verdict goes by the Recent allies row's own want, not the hold)")
+			return (w.allies and ns.RecentAllyHere()) and true or false
+		end
+		return held
+	end
+	r:Log(("CineMode %s, plates forced here %s, zone %q, Always %s"):format(tostring(ns.IsCineModeOn and ns.IsCineModeOn()),
+		tostring(ns.PlatesForcedHere and ns.PlatesForcedHere(ns.IsCineModeOn and ns.IsCineModeOn())), zone,
+		tostring(ns.db.nameAlwaysRecentAllies)))
+	local elsewhere = Apply("ally online elsewhere")
+	r:Verdict(not elsewhere, "the ally elsewhere: no friendly player plates held for the Recent allies row")
+	local msElsewhere, framesElsewhere = FrameMs(r, 4)
+	stub.location = zone
+	local here = Apply("ally online in your zone")
+	r:Verdict(here, "the ally in your zone: friendly player plates held on for the Recent allies row")
+	local msHere, framesHere = FrameMs(r, 4)
+	r:Log(("frame time, camera still: ally elsewhere %.2f ms (%d frames), ally here %.2f ms (%d frames), %d friendly player plates up")
+		:format(msElsewhere, framesElsewhere, msHere, framesHere, #FriendlyPlayerPlates()))
+	stub.location = "Offline"
+	local offline = Apply("ally reads Offline")
+	r:Verdict(not offline, "an ally whose location reads Offline: no plates held")
+	stub.location = zone
+	Apply("ally back in your zone")
+	-- A friendly player near you made the ally.
+	local players = FriendlyPlayerPlates()
+	if #players == 0 then
+		r:WaitFor("Stand near a friendly player (not in your group), out of a fight. Hands off", { handsOff = true, seconds = 30,
+			check = function() return #FriendlyPlayerPlates() > 0 or nil end })
+		players = FriendlyPlayerPlates()
+	end
+	if #players == 0 then
+		AllyStubOff()
+		eventFrame:UnregisterAllEvents()
+		r.cineAllowed = nil
+		return r:Skip("no friendly player plate near: the name's color and Show in untested")
+	end
+	-- (The nearest one: least likely to walk out of plate range in the step.)
+	local ally, nearest = players[1], math.huge
+	for _, each in ipairs(players) do
+		local ok, d = pcall(UnitDistanceSquared, each.unit)
+		if ok and type(d) == "number" and not (issecretvalue and issecretvalue(d)) and d < nearest then
+			ally, nearest = each, d
+		end
+	end
+	for i, each in ipairs(players) do
+		if each == ally then table.remove(players, i) table.insert(players, 1, ally) break end
+	end
+	stub.guid = ally.guid
+	r:Log(("the stand-in ally: %s (%s), %d other friendly players up"):format(ally.name, ally.unit, #players - 1))
+	-- (Friendly players' names off for the step, so only a row for allies can bring the name up.)
+	for _, key in ipairs({ "nameAlwaysFriends", "nameKeepFriends", "nameInCitiesFriends", "nameGroupFriends",
+		"nameTargetFriendlyFriends", "nameTargetEnemyFriends" }) do
+		if ns.db[key] then r:Set(key, false) end
+	end
+	local rules = ns.db.frameRules
+	if rules and rules[ns.NameRuleKey("Friends")] then
+		r:Log("Friendly players' Names row has a rule: " .. tostring(rules[ns.NameRuleKey("Friends")]))
+	end
+	r:Set("nameAlwaysRecentAllies", true)
+	ns.RecentAlliesChanged()
+	if ns.RefreshPlateNameStyle then ns.RefreshPlateNameStyle() end
+	r:Sleep(2)
+	Fresh(ally)
+	r:Log(("the ally's plate: %s, kind %s, ally by GUID %s, name row %s, %.0f yd"):format(ally.unit,
+		AllyAsk(ns.PlateKind, ally.unit), AllyAsk(ns.IsRecentAlly, ally.unit),
+		AllyAsk(ns.NameRowOf, ally.plate.UnitFrame, ally.unit), math.sqrt(nearest < math.huge and nearest or 0)))
+	local hex, shown = NameRead(ally)
+	local othersBlue, othersOn = 0, 0
+	for i = 2, math.min(#players, 12) do
+		local otherHex, otherShown = NameRead(players[i])
+		if otherHex == ALLY_HEX then othersBlue = othersBlue + 1 end
+		if otherShown > 0.5 then othersOn = othersOn + 1 end
+		r:Log(("other %s: name %s, shown %.2f"):format(players[i].name, otherHex, otherShown))
+	end
+	r:Log(("the ally's name: %s, shown %.2f"):format(hex, shown))
+	r:Shot("the stand-in ally's name in light blue", { behind = ns.PlateNameText(ally.plate) or ally.plate })
+	r:Verdict(hex == ALLY_HEX, ("our name on the ally's plate reads #%s (want #%s)"):format(hex, ALLY_HEX))
+	r:Verdict(othersBlue == 0, ("other friendly players' names not light blue: %d of %d are"):format(othersBlue,
+		math.max(0, math.min(#players, 12) - 1)))
+	-- Show in: unticked, the ally's name goes (as the others'); ticked, back.
+	r:Set("nameAlwaysRecentAllies", false)
+	r:Sleep(2)
+	local _, shownOff = NameRead(ally)
+	local othersOff = 0
+	for i = 2, math.min(#players, 12) do
+		local _, otherShown = NameRead(players[i])
+		if otherShown > 0.5 then othersOff = othersOff + 1 end
+	end
+	-- (Waits for the fade in, not a fixed 2 s: run q51b5 read 0.14 at 2 s, still
+	-- fading. Logged against Fade in time.)
+	r:Set("nameAlwaysRecentAllies", true)
+	local fadeIn = ns.FadeInTime and ns.FadeInTime() or 1
+	local ticked, shownOn = GetTime(), 0
+	r:WaitFor("Hands off: the ally's name fading back in", { handsOff = true, seconds = fadeIn + 6, check = function()
+		local _, now = NameRead(ally)
+		shownOn = now
+		if now > 0.95 or GetTime() - ticked > fadeIn + 6 then return true end
+	end })
+	r:Log(("Show in: Always unticked, the ally's name shown %.2f (others up %d); ticked again %.2f after %.1f s " ..
+		"(Fade in time %.1f s) (others up %d before)"):format(shownOff, othersOff, shownOn, GetTime() - ticked, fadeIn, othersOn))
+	r:Verdict(shownOn > 0.5 and shownOff < 0.5, ("the Recent allies row brings the ally's name up: %.2f ticked, %.2f unticked")
+		:format(shownOn, shownOff))
+	r:Verdict(othersOn == othersOff, ("no other name comes up with it: %d others up ticked, %d unticked"):format(othersOn, othersOff))
+	AllyStubOff()
+	r:Sleep(1)
+	local after = Locations()
+	r:Log(("real list, locations at the end: %s; %d list events in the step; changed: %s"):format(after, events,
+		tostring(after ~= before)))
+	eventFrame:UnregisterAllEvents()
+	-- (CineMode off again, as the kit keeps it; the kit's putBack sets it as it was at the end.)
+	if ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+	r.cineAllowed = nil
+end
+
 ns.TestKit.Define({
 	name = "recentallies",
 	key = "recentAlliesTest",
@@ -442,10 +699,26 @@ ns.TestKit.Define({
 	about = "can Name Style tell a recent ally's plate: the API's answers, its cost, the plates up now",
 	needs = "WoW Forever, out of a fight",
 	gamepad = false,
-	files = { "Plates/NameRowLook.lua", "Plates/PlateParts.lua" },
+	settings = { "duelPlates", "nameAlwaysRecentAllies", "nameAlwaysFriends", "nameKeepFriends", "nameInCitiesFriends",
+		"nameGroupFriends", "nameTargetFriendlyFriends", "nameTargetEnemyFriends" },
+	cvars = { "nameplateShowFriendlyPlayers", "nameplateShowFriends" },
+	files = { "Plates/NameRowLook.lua", "Plates/PlateParts.lua", "Effects.lua" },
+	-- (The stand-in ally's calls back, and CineMode as it was.)
+	putBack = function(extra)
+		local said = {}
+		if AllyStubOff() then said[#said + 1] = "the Recent allies calls back" end
+		if extra.cineWas ~= nil and ns.IsCineModeOn and Cinematic_ToggleCineMode
+			and (ns.IsCineModeOn() and true or false) ~= (extra.cineWas == true) then
+			pcall(Cinematic_ToggleCineMode)
+			said[#said + 1] = "CineMode as it was"
+		end
+		return table.concat(said, ", ")
+	end,
 	steps = {
 		{ key = "api", title = "the Recent allies list and its answers", handsOff = true, run = AlliesApi },
 		{ key = "plates", title = "player plates up now", handsOff = true, run = AlliesPlates },
 		{ key = "colors", title = "the game's color table: any for allies' names", handsOff = true, run = AlliesColors },
+		{ key = "showin", title = "a stand-in ally near you: light blue name, Show in, plates only with the ally here",
+			handsOff = true, seconds = 40, run = AlliesShowIn },
 	},
 })

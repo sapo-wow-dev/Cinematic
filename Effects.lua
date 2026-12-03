@@ -88,10 +88,26 @@ ns.NAME_GROUPS = {
 	-- the Target tab (mouse), not with the kinds.
 	{ key = "YourMouseover", label = L["Mouseover names"], plate = true, plateOnly = true, mouse = true, cvars = {} },
 }
+-- Recent allies (WoW Forever, 2026-12-03): the players on your Recent Allies
+-- list, their names alone kept on their plates whatever Friendly players
+-- says (on by default: Always). No game setting (plateOnly). Friendly player
+-- plates come on for it only while an online ally is in your zone
+-- (ns.RecentAllyHere: FriendWants). Not on retail (NameRowLook.lua's gate).
+if ns.RECENT_ALLIES_ON then
+	for i, group in ipairs(ns.NAME_GROUPS) do
+		if group.key == "GroupMinions" then
+			table.insert(ns.NAME_GROUPS, i + 1, { key = "RecentAllies", label = L["Recent allies"], indent = true,
+				plate = true, plateOnly = true, unitRow = true, cvars = {}, ofKind = "Friends",
+				tip = L[" The players on your Recent allies list: their names on their nameplates in CineMode."] })
+			break
+		end
+	end
+end
 ns.OnLanguage(function() ns.TranslateFields(ns.NAME_GROUPS, "label") end)
--- (The Names rows for your group's units: see PlateAlphas. On ns: this file's
--- main chunk is at Lua's 200 locals.)
-ns.GROUP_NAME_ROWS = { "GroupMembers", "GroupMinions" }
+-- (The Names rows for particular units: your group's, recent allies'. See
+-- PlateAlphas. On ns: this file's main chunk is at Lua's 200 locals.)
+ns.UNIT_NAME_ROWS = { "GroupMembers", "GroupMinions" }
+if ns.RECENT_ALLIES_ON then ns.UNIT_NAME_ROWS[3] = "RecentAllies" end
 
 local CVAR_SETS = {}
 for _, group in ipairs(ns.NAME_GROUPS) do
@@ -145,8 +161,8 @@ do
 		YourMouseover = TAB .. "NamesTarget", Target = TAB .. "NamesTarget", HostileNPCs = TAB .. "Names",
 		NeutralNPCs = TAB .. "Names", Critters = TAB .. "Names", FriendlyNPCs = TAB .. "NamesService",
 		ServiceNPCs = TAB .. "NamesService", InteractiveNPCs = TAB .. "NamesService" }
-	for _, key in ipairs({ "Self", "Friends", "FriendlyMinions", "GroupMembers", "GroupMinions", "Enemies",
-		"EnemyMinions" }) do
+	for _, key in ipairs({ "Self", "Friends", "FriendlyMinions", "GroupMembers", "GroupMinions", "RecentAllies",
+		"Enemies", "EnemyMinions" }) do
 		nameTab[key] = TAB .. "NamesPlayers"
 	end
 	-- Whether a Nameplates row's tab (row: a plates row's key) is off.
@@ -1506,6 +1522,10 @@ local function InUnitRow(row, unit, kind)
 	if row == "NearbyEnemies" then
 		return (kind == "EnemyNPCs" or kind == "Enemies") and ns.UnitWithinYards ~= nil
 			and ns.UnitWithinYards(unit, ns.plates.nearYards or ns.NEAR_YARDS) == true
+	end
+	-- (A friendly player on your Recent Allies list: kept per GUID, NameRowLook.lua.)
+	if row == "RecentAllies" then
+		return kind == "Friends" and ns.IsRecentAlly(unit) == true
 	end
 	local wanted = row == "GroupMembers" and "Friends" or "FriendlyMinions"
 	if kind ~= wanted or (row == "GroupMinions" and Ask(UnitIsUnit, unit, "pet")) then
@@ -3164,7 +3184,7 @@ function PlateAlphas(unit, plate, besidesHeal)
 		local kind = PlateKind(unit)
 		name = kind and nameLevel[KIND_NAME_GROUP[kind]] or 0
 		-- (The Names grid's Group members rows: your party or raid's players, and their minions.)
-		for _, row in ipairs(ns.GROUP_NAME_ROWS) do
+		for _, row in ipairs(ns.UNIT_NAME_ROWS) do
 			local group = nameLevel[row] or 0
 			if group > name and InUnitRow(row, unit, kind) then
 				name = group
@@ -3891,7 +3911,7 @@ end
 ns.plates.NAME_ROW_LABELS = { Friends = "Friendly players", FriendlyMinions = "Friendly players' minions",
 	GroupMembers = "Group members", GroupMinions = "Group members' minions", Enemies = "Enemy players",
 	EnemyMinions = "Enemy players' minions", HostileNPCs = "Hostile NPCs", NeutralNPCs = "Neutral NPCs",
-	FriendlyNPCs = "Friendly NPCs", ServiceNPCs = "Service NPCs", YourTarget = "Target" }
+	FriendlyNPCs = "Friendly NPCs", ServiceNPCs = "Service NPCs", YourTarget = "Target", RecentAllies = "Recent allies" }
 
 -- The Why window's rows under Nameplates: each nameplate showing now (and
 -- your target's, hidden or not), with what holds it up, as PlateAlphas works
@@ -4008,7 +4028,7 @@ function ns.PlateItemsWhy()
 					if group and (nameLevel[group] or 0) > 0.05 then
 						Add("on", L["Names: the %s row keeps its name on its plate"]:format(L[nameLabels[group] or group]))
 					end
-					for _, row in ipairs(ns.GROUP_NAME_ROWS) do
+					for _, row in ipairs(ns.UNIT_NAME_ROWS) do
 						if (nameLevel[row] or 0) > 0.05 and kind and InUnitRow(row, unit, kind) then
 							Add("on", L["Names: the %s row keeps its name on its plate"]:format(L[nameLabels[row]]))
 						end
@@ -4654,7 +4674,7 @@ end
 -- fight: with it, as you target a friend, their bars come on).
 ns.plates.FRIEND_ROWS = { body = { "Friends", "GroupMembers" },
 	minions = { "FriendlyMinions", "GroupMinions", "MyPet" }, target = { "YourTarget" },
-	players = { "Friends" }, group = { "GroupMembers" } }
+	players = { "Friends" }, group = { "GroupMembers" }, allies = { "RecentAllies" } }
 ns.plates.friendWants = { at = -math.huge, body = true, minions = true, target = true, shownBody = true,
 	shownMinions = true, players = true, groupRows = true, shownPlayers = true }
 -- Every FRIEND_ROWS row's ticked Nameplates ("plate") and Names ("name")
@@ -4765,6 +4785,7 @@ function ns.plates.FriendWants(suffix)
 		wants.targetNames = Wanted(rows.target, true, suffix, ticked)
 		wants.players = Wanted(rows.players, true, suffix, ticked)
 		wants.groupRows = Wanted(rows.group, true, suffix, ticked)
+		wants.allies = ns.RECENT_ALLIES_ON and Wanted(rows.allies, true, suffix, ticked) or false
 		-- (Emote Vision's Nameplates tab: a stranger's buff names its caster,
 		-- and a guildie, ally or achiever is seen, only through a unit, a
 		-- plate for most.)
@@ -4784,8 +4805,12 @@ function ns.plates.FriendWants(suffix)
 	wants.shownBody = wants.shownBody or healVision
 	wants.shownMinions = wants.shownMinions or healVision
 	-- (Your group's rows only while you're in one; their bars need the plates.)
+	-- (Recent allies' row only while an online ally is in your zone: else no
+	-- plates for it, a city crowd's costliest. A kept answer, NameRowLook.lua.
+	-- CineMode's hold only: out of it, or in dungeons and raids, our names
+	-- aren't on plates, FriendPlayersHere.)
 	wants.shownPlayers = wants.players or (wants.groupRows and IsInGroup()) or (playerTarget and true)
-		or wants.plateCards or healVision or false
+		or wants.plateCards or healVision or (wants.allies and ns.RecentAllyHere()) or false
 	-- (A kit test's crowd plate setup, Dev/TestKit.lua: every friendly plate
 	-- whole, so runs on any character measure the same plates.)
 	if ns.plates.testCrowd then wants.shownBody, wants.shownMinions, wants.shownPlayers = true, true, true end
@@ -4918,7 +4943,7 @@ local function SideShown(side)
 		return true -- (quest mobs are on either side)
 	end
 	if side == PLATE_SIDES.Friendly then
-		if (nameLevel.GroupMembers or 0) > 0 or (nameLevel.GroupMinions or 0) > 0 then
+		if (nameLevel.GroupMembers or 0) > 0 or (nameLevel.GroupMinions or 0) > 0 or (nameLevel.RecentAllies or 0) > 0 then
 			return true
 		end
 		for _, level in pairs(unitRowLevel) do
@@ -5330,8 +5355,10 @@ function ns.UpdatePlates(cinematic, elapsed)
 	for _, group in ipairs(ns.NAME_GROUPS) do
 		if group.plate then
 			for _, key in ipairs(group.keys) do
+				-- (A unit row only while it has anyone: your group, or an online
+				-- recent ally in your zone, ns.RecentAllyHere: a kept answer.)
 				local nameTarget = platesForced and NameKeptHere(key, inCombat)
-					and (not group.unitRow or ns.InGroup()) and 1 or 0
+					and (not group.unitRow or (key == "RecentAllies" and ns.RecentAllyHere() or ns.InGroup())) and 1 or 0
 				local level = nameLevel[key]
 				if level == nil then
 					nameLevel[key] = nameTarget
