@@ -633,14 +633,6 @@ local function Costs(r)
 	table.sort(runs)
 	local luaMs = runs[1]
 	r:Log(("simcal lua probe|%.3f ms a run (n %d; runs %.3f to %.3f)"):format(luaMs, Core.LUA_PROBE_N, runs[1], runs[7]))
-	-- (And the plain one, making nothing: the bench's speed ratio for most of
-	-- Cinematic's work, SimCore.lua LUA_PROBE_PLAIN.)
-	local plain = {}
-	for i = 1, 7 do plain[i] = Core.LuaProbe(true) end
-	table.sort(plain)
-	local plainMs = plain[1]
-	r:Log(("simcal lua probe plain|%.3f ms a run (n %d; runs %.3f to %.3f)"):format(plainMs, Core.LUA_PROBE_PLAIN_N,
-		plain[1], plain[7]))
 	-- (No pcall around it: a step's Sleep can't yield through one. An error
 	-- ends the step, and the test's put back (TurnPutBack) stops the driver,
 	-- restarts the collector and puts the probes away.)
@@ -666,8 +658,7 @@ local function Costs(r)
 			m.frame = m.frame - (partner.frame or 0)
 		end
 	end
-	local costs = { luaProbeMs = luaMs, luaProbeN = Core.LUA_PROBE_N, luaProbePlainMs = plainMs,
-		luaProbePlainN = Core.LUA_PROBE_PLAIN_N, probes = #probes, plates = up,
+	local costs = { luaProbeMs = luaMs, luaProbeN = Core.LUA_PROBE_N, probes = #probes, plates = up,
 		fps = ("%.0f"):format(tonumber(GetFramerate()) or 0), calls = {}, reads = {} }
 	for _, kind in ipairs(KINDS) do
 		local m = results[kind.key]

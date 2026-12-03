@@ -1066,6 +1066,13 @@ function Bench:Install()
 			end)
 		end
 		_G.UnitGUID = Field("UnitGUID", "guid", nil)
+		-- (A unit's raid marker: none unless the recording says (no
+		-- recording writes markers yet; the plates' RaidTargetFrame is hidden
+		-- in their template). The stub answered one for every unit, and
+		-- Effects.lua's KeepRaidMarker made a kept marker on every plate:
+		-- "Plates refresh step" read 1.89 KB a call against the game's 0.057,
+		-- here-1203-0524, 2026-12-03.)
+		_G.GetRaidTargetIndex = Field("GetRaidTargetIndex", "raidTarget", nil)
 		-- (You always have a name in the game: "You", as the converter names
 		-- you, when the recording has none (a synthetic one). And a realm, as
 		-- text: the stub answered a table and a chat filter's "name-realm" errored.)
@@ -2689,30 +2696,24 @@ function Bench.KindCost(cost, kind)
 	return cost.calls[kind] or (cost.alias and cost.alias[kind] and cost.calls[cost.alias[kind]]) or nil
 end
 -- The game's ms for the bench's one: the same Lua (SimCore.lua's probe)
--- timed here against the game's run of it. The plain probe (LUA_PROBE_PLAIN,
--- callcost.lua luaProbePlainMs) where the game has measured it, else the first
--- (LUA_PROBE, luaProbeMs). nil when the game's isn't measured. Timed once a
--- process (about 0.8 s). Gives the scale, the bench's ms a run, and which
--- probe ("plain" or "mixed").
--- (The first probe makes a table every turn and a string every 16th: in the
--- game it ran x1.84 the bench's, while Cinematic's own code, making little,
--- ran faster in the game than that (q38ed, SimCore.lua's note): every row
--- came out about 2x heavy.)
-local luaBenchMs = {}
+-- timed here against the game's run of it (callcost.lua luaProbeMs). nil
+-- when the game's isn't measured. Timed once a process (about 0.8 s). Gives
+-- the scale and the bench's ms a run.
+-- (A second probe making nothing was tried, q79b7 2026-12-03: the game ran it
+-- x2.4 to x2.6 the bench's, further off than this one's x1.9, so the table
+-- this one makes a turn isn't why rows came out heavy. Taken out again.)
+local luaBenchMs
 function Bench.LuaScale(cost)
 	cost = cost or Bench.CallCost()
-	local plainMs = cost and tonumber(cost.luaProbePlainMs)
-	local gameMs = plainMs or (cost and tonumber(cost.luaProbeMs))
+	local gameMs = cost and tonumber(cost.luaProbeMs)
 	if not gameMs then return nil end
-	local which = plainMs and "plain" or "mixed"
-	if not luaBenchMs[which] then
+	if not luaBenchMs then
 		local f = io.open("Tools/sim/recorder/SimCore.lua", "rb")
 		if not f then return nil end
 		local src = f:read("*a")
 		f:close()
-		local name = plainMs and "LUA_PROBE_PLAIN" or "LUA_PROBE"
-		local text = src:match("Core%." .. name .. " = %[==%[\r?\n(.-)%]==%]")
-		local n = tonumber(src:match("Core%." .. name .. "_N = (%d+)"))
+		local text = src:match("Core%.LUA_PROBE = %[==%[\r?\n(.-)%]==%]")
+		local n = tonumber(src:match("Core%.LUA_PROBE_N = (%d+)"))
 		local fn = text and n and loadstring(text)
 		if not fn then return nil end
 		-- (The fastest of the runs in 0.6 s, as the game's is the fastest of 7:
@@ -2728,9 +2729,9 @@ function Bench.LuaScale(cost)
 			collectgarbage("restart")
 			collectgarbage("collect")
 		until clock() - t0 >= 0.8
-		luaBenchMs[which] = best * 1000 / 4
+		luaBenchMs = best * 1000 / 4
 	end
-	return gameMs / luaBenchMs[which], luaBenchMs[which], which
+	return gameMs / luaBenchMs, luaBenchMs
 end
 
 -- The stand-in's own Lua a call leaves in the job's time, in os.clock seconds

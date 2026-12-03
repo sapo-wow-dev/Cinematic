@@ -16,30 +16,28 @@
 -- luaProbeMs: the game's ms for one run of Tools/sim/recorder/SimCore.lua's
 -- LUA_PROBE (LUA_PROBE_N); the bench's own run of the same text gives its
 -- Lua time in the game's ms (Bench.LuaScale).
--- luaProbePlainMs: the same for LUA_PROBE_PLAIN (LUA_PROBE_PLAIN_N), Lua making
--- nothing: used in its place once measured (the first probe's ratio, x1.84 in
--- q38ed, made every row about 2x heavy: SimCore.lua's note).
 -- Not measured yet: measured = nil, and every tool says so instead of a number.
--- (Run q38ed: the costs among 40 plates, 200 probes, 8 half-second pairs a kind,
--- about 34 fps. Only SetPoint's frame cost stood out of the frame's own spread.)
+-- (Run q79b7: the costs among 40 plates, 200 probes, 8 half-second pairs a kind,
+-- about 44 fps. SetPoint's and SetAlpha's frame costs stood out of the frame's
+-- own spread. q38ed before it gave the first probe 29.90 ms, close to this 30.36.)
 return {
-	measured = "q38ed 2026-12-02 Forever 71139, Stormwind Trade District, 40 plates",
-	luaProbeMs = 29.9039,
+	measured = "q79b7 2026-12-03 Forever 71139, Stormwind Trade District, 40 plates",
+	luaProbeMs = 30.364,
 	luaProbeN = 20000,
 	calls = {
-		SetFont = { direct = 0.00140, under = 0.00272 },
-		SetFontObject = { direct = 0.00057, under = 0.00587 },
-		SetText = { direct = 0.00099, under = 0.00458 },
-		SetPoint = { direct = 0.00102, frame = 0.00398 },
-		ClearAllPoints = { direct = 0.00048, under = 0.00262 },
-		Show = { direct = 0.00049, under = 0.00379 },
-		Hide = { direct = 0.00049, under = 0.00379 },
-		SetAlpha = { direct = 0.00056, under = 0.00328 },
-		SetVertexColor = { direct = 0.00060, under = 0.00824 },
-		SetSize = { direct = 0.00064, under = 0.00345 },
-		SetTexture = { direct = 0.00154, under = 0.00454 },
+		SetFont = { direct = 0.00134, under = 0.00280 },
+		SetFontObject = { direct = 0.00048, under = 0.00503 },
+		SetText = { direct = 0.00078, under = 0.00406 },
+		SetPoint = { direct = 0.00076, frame = 0.00418 },
+		ClearAllPoints = { direct = 0.00032, under = 0.00564 },
+		Show = { direct = 0.00036, under = 0.00408 },
+		Hide = { direct = 0.00036, under = 0.00408 },
+		SetAlpha = { direct = 0.00045, frame = 0.00503 },
+		SetVertexColor = { direct = 0.00039, under = 0.00535 },
+		SetSize = { direct = 0.00044, under = 0.00359 },
+		SetTexture = { direct = 0.00124, under = 0.00441 },
 	},
-	reads = { game = { direct = 0.00043, under = 0.00177 }, frame = { direct = 0.00070, under = 0.00220 } },
+	reads = { game = { direct = 0.00038, under = 0.00682 }, frame = { direct = 0.00054, under = 0.00680 } },
 	-- (A call kind measured under another's name: SetShown is a Show or a Hide.)
 	alias = { SetShown = "Show" },
 }

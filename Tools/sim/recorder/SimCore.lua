@@ -1213,10 +1213,17 @@ local function ShownCheck(frame)
 	if not ok or Secret(shown) then return end
 	local text = shown and "true" or "false"
 	if s.shown[path] == text then return end
-	s.shown[path] = text
 	-- (Caller not said: written still, counted. Show and Hide twice are the
 	-- same as once, so a replay of Cinematic's own is harmless here.)
+	-- (Cinematic's own: not noted either, so the next look (the 0.2 s one)
+	-- writes it as the game's. Noted, a change the game made from its C code
+	-- just before our call was lost: GameTooltip's show was noted under a
+	-- call taken for ours (which one, not known; TooltipParts.lua's CutLines
+	-- shows it again to resize it, one candidate), and
+	-- here-1203-0524 had 6 "GameTooltip hidden" lines and no "shown":
+	-- UpdateTooltip 0 KB on the bench, 0.31 a call in the game, 2026-12-03.)
 	if Caller(s, "shown") == "own" then return end
+	s.shown[path] = text
 	AddLine(table.concat({ Now(), "s", "frame:" .. path, "shown", text }, "\t"))
 end
 -- A Cooldown Manager icon's cooldown as the game's refresh left it, before
@@ -1599,49 +1606,16 @@ return s + acc
 ]==]
 Core.LUA_PROBE_N = 20000 -- (one run's size)
 
--- The plain probe: Lua that makes nothing (fields read through tables, a
--- local function and a method called, upvalues, sums and tests, an ipairs
--- walk), as most of Cinematic's work a frame is. (q38ed: the probe above ran
--- x1.84 slower in the game than on the bench, but Cinematic's own 146k
--- instructions a frame ran faster in the game than that: at the probe's game
--- rate they'd take 2.49 ms, the game's whole was 2.42. The bench takes this
--- one's ratio where the game has measured it: callcost.lua luaProbePlainMs.)
-Core.LUA_PROBE_PLAIN = [==[
-local n = ...
-local abs, floor, type = math.abs, math.floor, type
-local part = { x = 1, shown = true }
-local st = { alpha = 1, shown = true, kind = "plate", parts = { a = part, b = { x = 2 } } }
-local list = { st, st, st, st, st, st, st, st }
-local obj = { x = 1, y = 2 }
-function obj.Get(self) return self.x + self.y end
-local function Want(s, unit)
-	if not s.shown then return false end
-	if s.kind ~= "plate" then return false end
-	return unit > 0
-end
-local sum = 0
-for i = 1, n do
-	local s = list[(i % 8) + 1]
-	if Want(s, i) then sum = sum + s.parts.a.x end
-	sum = sum + obj:Get() + abs(s.alpha - 0.5)
-	if s.parts.b.x == 2 and type(s.kind) == "string" then sum = sum + 1 end
-	for k, v in ipairs(list) do
-		if k > 4 then break end
-		if v.shown then sum = sum + 1 end
-	end
-	sum = floor(sum % 1000000)
-end
-return sum
-]==]
-Core.LUA_PROBE_PLAIN_N = 20000
+-- (A second probe making nothing was tried, q79b7 2026-12-03: the game ran
+-- it x2.4 to x2.6 the bench's, further off than this one's x1.9, so the
+-- table this one makes a turn isn't why the bench's rows came out heavy.)
 
--- One run of the probe (plain: the plain one): its milliseconds (the
--- collector paused around it).
-function Core.LuaProbe(plain)
-	local fn = loadstring(plain and Core.LUA_PROBE_PLAIN or Core.LUA_PROBE)
+-- One run of the probe: its milliseconds (the collector paused around it).
+function Core.LuaProbe()
+	local fn = loadstring(Core.LUA_PROBE)
 	collectgarbage("stop")
 	local t0 = debugprofilestop()
-	fn(plain and Core.LUA_PROBE_PLAIN_N or Core.LUA_PROBE_N)
+	fn(Core.LUA_PROBE_N)
 	local ms = debugprofilestop() - t0
 	collectgarbage("restart")
 	return ms
