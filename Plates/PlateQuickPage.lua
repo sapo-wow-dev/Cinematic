@@ -808,8 +808,143 @@ local function Tag(sw)
 		if StateOf(sw) == "custom" then return L["Custom"] end
 	end
 end
+-- Themes (the user 2026-12-03: "a tab in quick for themes ... the game's and then mine, if they edit one it
+-- would say edited", as Vitals themes): a theme is a value for each switch, by its choice, not its numbers,
+-- so what's measured fits each player's plate style. Left out: the switch's default (how it starts). raw:
+-- settings written as they are, first; keep: switches it leaves to raw (none of ours use them yet).
+-- db.plateQuickTheme is the one picked; edited while any shown switch differs from it.
+ns.DEFAULTS.plateQuickTheme = "game"
+local THEMES = {
+	{ key = "game", name = L["The game's"], tip = L["Every quick setting as the game has it."], values = {} },
+	-- (The user's own Quick settings, 2026-12-03, Forever: read off their saved settings.)
+	{ key = "cinematic", name = "Cinematic", tip = L["The look Cinematic's author plays with."],
+		-- (Cast bar height 3/4: the user's 1.63 read threeQuarters on their plate, run qff67 (health 16.25, cast 7.5).)
+		values = { castHeight = "threeQuarters", nameIn = true, nameWidth = "p80", nameSize = "s80", spellIcon = "inbar", spellName = "inbar",
+			castTarget = true, castTimer = false, castShield = true, auraNumbers = false, debuffSide = "center",
+			crowd = "center", levelBox = false } },
+}
+ns.PLATE_QUICK_THEMES = THEMES -- (the tests read them)
+-- (In this order, not the tabs': Size and the name's size first, the name measured after them; the spell
+-- icon before Cast bar height, whose follow then scales the icon in the bar.)
+local THEME_ORDER = { "width", "height", "nameSize", "nameOpacity", "nameAlign", "nameWidth", "nameIn", "noCastBar",
+	"spellIcon", "spellName", "castHeight", "castTarget", "castTimer", "castShield", "buffs", "auraNumbers", "debuffSide",
+	"marker", "crowd", "levelBox" }
+local byId = {}
+for _, sw in ipairs(SWITCHES) do byId[sw.id] = sw end
+local function ThemeByKey(key)
+	for _, theme in ipairs(THEMES) do if theme.key == key then return theme end end
+end
+-- A switch as a theme has it: true/false, a list's value; nil: its default.
+local function Wanted(theme, sw)
+	local v = theme.values[sw.id]
+	if sw.choices then
+		if v == nil then return DefaultOf(sw) end
+		return v
+	end
+	if v == nil then
+		-- (Its default: on where every on value is the default, as the field's Starts.)
+		v = true
+		for _, line in ipairs(OnList(sw)) do
+			if line.measured or not Same(Value(line[2]), Default(line[1])) then v = false end
+		end
+	end
+	return v and true or false
+end
+-- A switch this client has and that a theme sets: Layout's not on retail, nor a choice that moves a Layout part.
+local function ThemeShown(sw, want)
+	if (sw.layout or sw.forever) and ns.isRetail then return false end
+	if sw.client and not sw.client() then return false end
+	if sw.choices and ns.isRetail then
+		for _, choice in ipairs(sw.choices) do
+			if choice[1] == want then
+				for _, line in ipairs(choice[3]) do if type(line[1]) == "table" and line[1].layout then return false end end
+			end
+		end
+	end
+	return true
+end
+local function SwitchMatches(sw, want)
+	if sw.choices then return ChoiceState(sw) == want end
+	return StateOf(sw) == (want and "on" or "off")
+end
+-- Whether the settings are as a theme has them (every shown switch, its raw settings); not: the first that
+-- differs (a switch's id or a raw setting's key), for the tests.
+local function ThemeMatches(theme)
+	for _, line in ipairs(theme.raw or {}) do
+		local now = Get(line[1])
+		if now == nil then now = Default(line[1]) end
+		if not Same(now, line[2]) then return false, line[1] end
+	end
+	for _, id in ipairs(THEME_ORDER) do
+		local sw = byId[id]
+		local want = Wanted(theme, sw)
+		if not (theme.keep and theme.keep[id]) and ThemeShown(sw, want) and not SwitchMatches(sw, want) then
+			return false, id
+		end
+	end
+	return true
+end
+-- The theme shown: the one picked while it matches; else the first that matches (a Reset page back to the
+-- game's reads The game's); else the one picked, edited.
+local function ThemeNow()
+	local db = DB()
+	local picked = ThemeByKey(db and db.plateQuickTheme) or THEMES[1]
+	if ThemeMatches(picked) then return picked, false end
+	for _, theme in ipairs(THEMES) do
+		if theme ~= picked and ThemeMatches(theme) then return theme, false end
+	end
+	return picked, true
+end
+-- The theme shown, whether it's edited, and (edited) the first setting that differs from it.
+ns.PlateQuickThemeNow = function()
+	local theme, edited = ThemeNow()
+	local off
+	if edited then off = select(2, ThemeMatches(theme)) end
+	return theme.key, edited, off
+end
+-- What picking a theme writes, for Studio.Apply (one Undo step). Each switch's writes made at once, so
+-- the next one measures the plate as this one left it (the preview drawn again between), then every
+-- setting put back as it was: Apply writes them all again and keeps what they were for Undo.
+-- (A switch already as the theme has it: left, not measured again.)
+local function ThemeWrites(key)
+	local theme = ThemeByKey(key) or THEMES[1]
+	local all, was, order = {}, {}, {}
+	local function Write(target, value)
+		if was[target] == nil then
+			was[target] = { Get(target) }
+			order[#order + 1] = target
+		end
+		ns.StyleKeyPut(target, value)
+		all[#all + 1] = { target, value }
+	end
+	for _, line in ipairs(theme.raw or {}) do Write(line[1], line[2]) end
+	local page = ns.plateQuickPage
+	for _, id in ipairs(THEME_ORDER) do
+		local sw = byId[id]
+		local want = Wanted(theme, sw)
+		if not (theme.keep and theme.keep[id]) and ThemeShown(sw, want) and not SwitchMatches(sw, want) then
+			local writes = sw.choices and ChoiceWrites(sw, want) or WritesOf(sw, want)
+			for _, w in ipairs(writes) do Write(w[1], w[2]) end
+			if #writes > 0 and page and page.Redraw then page.Redraw() end
+		end
+	end
+	for i = #order, 1, -1 do ns.StyleKeyPut(order[i], was[order[i]][1]) end
+	all[#all + 1] = { "plateQuickTheme", theme.key }
+	return all
+end
+ns.PlateQuickThemeWrites = ThemeWrites
+-- The Theme list as the editor's field: the theme shown; writes(key) its writes (nil: The game's).
+-- noReset on its row: Reset and the Changed count leave it, the switches are what changed.
+local themeField = { default = "game", noHover = true }
+function themeField.get() return (ThemeNow()).key end
+function themeField.writes(value) return ThemeWrites(value or "game") end
+function themeField.set(value)
+	for _, w in ipairs(ThemeWrites(value or "game")) do ns.StyleKeyPut(w[1], w[2]) end
+end
+
 -- The sub-tabs, each with where its switches write (its heading's tooltip, as Default's).
 local PARTS = {
+	{ id = "themes", label = L["Themes"], tip = L["A whole look in one pick. Change any setting and it says edited."] },
 	{ id = "name", label = L["Name"], tip = L["These change the Layout tab's All plates and the Style hub's Overrides."] },
 	{ id = "cast", label = L["Cast bar"],
 		tip = L["These change the Cast Bars tab, the Layout tab's All plates and the Style hub's Overrides."] },
@@ -819,6 +954,27 @@ local PARTS = {
 local parts = {}
 for _, part in ipairs(PARTS) do
 	local props = {}
+	if part.id == "themes" then
+		-- (The theme, edited after its name in the tag's color; Reset theme beside while it's edited, as
+		-- Vitals' Reset. Picking the one shown again puts it back too.)
+		local EDITED = L["%s (edited)"]
+		props[#props + 1] = R.Drop(themeField, L["Theme"], function()
+			local list = {}
+			for _, theme in ipairs(THEMES) do list[#list + 1] = { theme.key, theme.name, theme.tip } end
+			return list
+		end, { tip = L["A whole look for the Quick settings: the game's, or Cinematic's."], noReset = true,
+			tag = function()
+				local theme, edited = ThemeNow()
+				if edited then return EDITED:format(theme.name) end
+			end })
+		props[#props + 1] = R.Button(L["Reset theme"], function()
+			local theme = ThemeNow()
+			Studio.Apply(Studio.frames.platequick, L["Reset theme"] .. ": " .. theme.name, { { themeField, theme.key } })
+		end, { tip = L["Undoes your changes to this theme."], shown = function()
+			local _, edited = ThemeNow()
+			return edited
+		end })
+	end
 	for _, sw in ipairs(SWITCHES) do
 		if sw.part == part.id then
 			local opts = { tip = sw.tip, shown = Shown(sw), tag = Tag(sw) }

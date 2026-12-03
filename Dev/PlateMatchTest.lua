@@ -2745,6 +2745,180 @@ ns.TestKit.Define({
 			pcall(ns.OpenOptions, "Nameplate Quick")
 			r:Sleep(1)
 		end },
+		-- Quick's Themes tab (the user 2026-12-03): first of the sub-tabs; your own settings read Cinematic,
+		-- not edited (the theme was made from them); The game's picked puts every switch to its default, not
+		-- edited; Cinematic picked, every switch as it says (the measured ones on the game's plate) and not
+		-- edited; one switch changed reads "Cinematic (edited)" with Reset theme shown, which puts it back.
+		-- Everything it touches set aside first: the kit puts your settings back.
+		{ key = "quickthemes", title = "Quick's Themes tab: The game's and Cinematic picked, edited, Reset theme", handsOff = true,
+			run = function(r)
+			if not (ns.OpenOptions and ns.CreatePlateQuickPage and ns.PlateQuickThemeNow) then return r:Skip(NoStyle()) end
+			if InCombatLockdown() then
+				r:WaitFor("Leave the fight first.", { check = function() return not InCombatLockdown() and "out" end })
+			end
+			local db = ns.GetDB()
+			local SW = ns.PLATE_QUICK_SWITCHES
+			local function Copy(t)
+				if type(t) ~= "table" then return t end
+				local out = {}
+				for k, v in pairs(t) do out[k] = Copy(v) end
+				return out
+			end
+			-- (Set aside as they are: every setting a switch or a theme writes.)
+			r:Set("plateLayoutData", Copy(db.plateLayoutData))
+			for _, key in ipairs({ "plateLayout", "plateQuickTheme", "plateCastHeight", "plateCastIconSize", "plateCastTextSize" }) do
+				r:Set(key, db[key])
+			end
+			for _, sw in ipairs(SW) do
+				local lines = {}
+				for _, line in ipairs(sw.on or {}) do lines[#lines + 1] = line end
+				for _, line in ipairs(sw.retailOn or {}) do lines[#lines + 1] = line end
+				for _, choice in ipairs(sw.choices or {}) do for _, line in ipairs(choice[3]) do lines[#lines + 1] = line end end
+				for _, line in ipairs(lines) do if type(line[1]) == "string" then r:Set(line[1], db[line[1]]) end end
+			end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			r:Sleep(0.5)
+			pcall(ns.OpenOptions, "Nameplate Quick")
+			local openedAt = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function()
+				local made = ns.plateQuickPage
+				if made and made.canvas:IsVisible() and made.holder and made.holder.gamePlate
+					and made.holder.gamePlate.gameCopy then return "up" end
+				if GetTime() - openedAt > 15 then return "timeout" end
+			end })
+			r:Sleep(1)
+			local page = ns.plateQuickPage
+			local panel = _G.SettingsPanel
+			local copy = page and page.holder and page.holder.gamePlate and page.holder.gamePlate.gameCopy
+			if ns.isRetail and not copy then return r:Skip("retail: no game plate on the preview") end
+			r:Verdict(copy ~= nil, "the Quick tab's preview up with the game's plate")
+			if not copy then return end
+			local f = ns.Studio.frames.platequick
+			local editor = page.editor
+			r:Verdict(f.parts[1] and f.parts[1].id == "themes", "Themes first of the sub-tabs: " .. tostring(f.parts[1] and f.parts[1].label))
+			local themesPart, themeProp, resetProp = f.parts[1], nil, nil
+			for _, group in ipairs(themesPart.groups) do
+				for _, prop in ipairs(group.props) do
+					if prop.kind == "drop" then themeProp = prop elseif prop.kind == "button" then resetProp = prop end
+				end
+			end
+			local function States()
+				local out = {}
+				for _, sw in ipairs(SW) do out[#out + 1] = sw.id .. "=" .. tostring(ns.PlateQuickState(sw.id)) end
+				return table.concat(out, " ")
+			end
+			local function Theme()
+				local key, edited = ns.PlateQuickThemeNow()
+				return key, edited
+			end
+			-- 1. Your own settings: Cinematic, not edited (where they're the ones it was made from: cast bar height 1.63).
+			local yourHeight = db.plateCastHeight
+			local yourParts = db.plateLayoutData and db.plateLayoutData.all and db.plateLayoutData.all.parts or {}
+			local yourCast = ("height %s, text %s, icon size %s, icon scale %s, cast y %s, health y %s"):format(S(db.plateCastHeight),
+				S(db.plateCastTextSize), S(db.plateCastIconSize), S(yourParts.castIcon and yourParts.castIcon.scale),
+				S(yourParts.cast and yourParts.cast.y), S(yourParts.health and yourParts.health.y))
+			local key, edited = Theme()
+			r:Log(("  your settings: theme %s, edited %s, saved pick %s, cast bar height %s"):format(tostring(key), tostring(edited),
+				tostring(db.plateQuickTheme), S(db.plateCastHeight)))
+			r:Log("  your switches: " .. States())
+			if type(db.plateCastHeight) == "number" and math.abs(db.plateCastHeight - 1.63) < 0.001 then
+				r:Verdict(key == "cinematic" and not edited, ("your own settings read Cinematic, not edited: %s, edited %s"):format(
+					tostring(key), tostring(edited)))
+			else
+				r:Log("  (not the profile Cinematic was made from: your cast bar height isn't 1.63, nothing to compare)")
+			end
+			editor:Pick("themes")
+			r:Sleep(0.4)
+			local themeRow = editor.body.rows[themeProp]
+			r:Verdict(themeRow ~= nil and themeRow:IsVisible() and themeRow.control:IsVisible(), "the Theme list shown on the Themes tab")
+			if themeRow and themeRow.control then
+				local okO, hits = pcall(r.Overlaps, r, themeRow.control, panel)
+				r:Verdict(okO and #hits == 0, "the Theme list covers nothing: " .. (okO and table.concat(hits, ", ") or tostring(hits)))
+			end
+			local function Shown()
+				return themeRow and themeRow.control and themeRow.control.text and themeRow.control.text:GetText() or "?"
+			end
+			local function Pick(value)
+				ns.Studio.Set(f, themeProp, false, value, themesPart)
+				r:Sleep(0.4)
+				page.Redraw()
+				r:Sleep(0.3)
+			end
+			-- 2. The game's.
+			Pick("game")
+			key, edited = Theme()
+			r:Verdict(key == "game" and not edited and db.plateQuickTheme == "game", ("The game's picked: %s, edited %s"):format(tostring(key), tostring(edited)))
+			for _, sw in ipairs(SW) do
+				if sw.choices and not ((sw.layout or sw.forever) and ns.isRetail) and not (sw.client and not sw.client()) then
+					local want = sw.default or sw.choices[1][1]
+					r:Verdict(ns.PlateQuickState(sw.id) == want, ("The game's: %s reads %s"):format(sw.id, tostring(ns.PlateQuickState(sw.id))))
+				end
+			end
+			r:Log("  The game's: " .. States())
+			r:Shot("Quick > Themes: The game's picked", { behind = panel })
+			-- 3. Cinematic: every switch as it says, the measured ones too.
+			Pick("cinematic")
+			key, edited = Theme()
+			r:Log("  Cinematic: " .. States())
+			r:Verdict(key == "cinematic" and not edited, ("Cinematic picked, not edited: %s, edited %s"):format(tostring(key), tostring(edited)))
+			local cinematic
+			for _, theme in ipairs(ns.PLATE_QUICK_THEMES) do if theme.key == "cinematic" then cinematic = theme end end
+			for id, value in pairs(cinematic and cinematic.values or {}) do
+				local sw
+				for _, each in ipairs(SW) do if each.id == id then sw = each end end
+				if sw and not ((sw.layout or sw.forever) and ns.isRetail) then
+					local want = sw.choices and value or (value and "on" or "off")
+					r:Verdict(ns.PlateQuickState(id) == want, ("Cinematic: %s reads %s (wants %s)"):format(id, tostring(ns.PlateQuickState(id)), want))
+				end
+			end
+			-- (Cast bar height 3/4 since run qff67, not 1.63 as it is: on your own plate it gives the same numbers as
+			-- your own settings; the cast bar's sizes and moves logged beside yours.)
+			local function CastNumbers()
+				local parts = db.plateLayoutData and db.plateLayoutData.all and db.plateLayoutData.all.parts or {}
+				return ("height %s, text %s, icon size %s, icon scale %s, cast y %s, health y %s"):format(S(db.plateCastHeight),
+					S(db.plateCastTextSize), S(db.plateCastIconSize), S(parts.castIcon and parts.castIcon.scale),
+					S(parts.cast and parts.cast.y), S(parts.health and parts.health.y))
+			end
+			r:Log("  Cinematic's cast bar: " .. CastNumbers())
+			r:Log("  yours:                " .. yourCast)
+			if yourHeight and math.abs(yourHeight - 1.63) < 0.001 then
+				r:Verdict(type(db.plateCastHeight) == "number" and math.abs(db.plateCastHeight - yourHeight) < 0.02,
+					("Cinematic's 3/4 is your cast bar height on your plate: %s (yours %s)"):format(S(db.plateCastHeight), S(yourHeight)))
+			end
+			r:Verdict(Shown() == "Cinematic", "the list says Cinematic: " .. Shown())
+			r:Shot("Quick > Themes: Cinematic picked, the preview in its look", { behind = panel })
+			-- 4. Edited: Cast timer turned on.
+			local timer = ns.PlateQuickWrites("castTimer", true)
+			ns.Studio.Apply(f, "test: Cast timer on", { { timer[1][1], timer[1][2] } })
+			r:Sleep(0.4)
+			key, edited = Theme()
+			r:Verdict(key == "cinematic" and edited, ("Cast timer on: Cinematic edited: %s, edited %s"):format(tostring(key), tostring(edited)))
+			local resetRow = editor.body.rows[resetProp]
+			r:Verdict(Shown() == ns.L["%s (edited)"]:format("Cinematic"), "the list says Cinematic (edited): " .. Shown())
+			r:Verdict(resetRow ~= nil and resetRow:IsVisible(), "Reset theme shown while edited")
+			r:Shot("Quick > Themes: Cinematic (edited), Reset theme shown", { behind = panel })
+			if resetRow and resetRow.control then
+				local onClick = resetRow.control:GetScript("OnClick")
+				if onClick then onClick(resetRow.control, "LeftButton") end
+				r:Sleep(0.4)
+			end
+			-- (Run qd4eb: edited read true 0.4 s after Reset theme, with the timer off and Reset theme's row hidden.
+			-- Read every 0.1 s for 2 s, each with the first setting that differs, to see what flips and when.)
+			local reads, from = {}, GetTime()
+			for _ = 1, 20 do
+				local k, e, off = ns.PlateQuickThemeNow()
+				reads[#reads + 1] = ("%.1f %s%s"):format(GetTime() - from, tostring(k), e and (" edited by " .. tostring(off)) or "")
+				r:Sleep(0.1)
+			end
+			r:Log("  after Reset theme: " .. table.concat(reads, "; "))
+			r:Log("  after Reset theme, switches: " .. States())
+			local off
+			key, edited, off = ns.PlateQuickThemeNow()
+			r:Verdict(key == "cinematic" and not edited and ns.PlateQuickState("castTimer") == "off",
+				("Reset theme: Cinematic again, Cast timer off: %s, edited %s (by %s), timer %s"):format(tostring(key), tostring(edited),
+				tostring(off), tostring(ns.PlateQuickState("castTimer"))))
+			r:Verdict(not (resetRow and resetRow:IsVisible()), "Reset theme hidden again")
+		end },
 		-- Name alignment as the user does it (2026-12-01, twice: "name alignment not working", Left picked,
 		-- the name centered; step 9 picked it on its own settings and saw it move). Your settings as they
 		-- are, nothing forced on: the Quick tab opened fresh, Name in bar turned on if it's off, Left picked

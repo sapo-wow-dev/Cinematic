@@ -43,7 +43,8 @@ Check(f.pageCanvas ~= nil, "the Quick page built with the editor")
 Check(ns.plateQuickPage ~= nil and ns.plateQuickPage.holder ~= nil, "the Quick page's preview made")
 local PARTS = {}
 for _, part in ipairs(f.parts) do PARTS[#PARTS + 1] = part.label end
-Check(table.concat(PARTS, ",") == "Name,Cast bar,Parts,Size", "its sub-tabs: " .. table.concat(PARTS, ","))
+-- (Themes first since 2026-12-03, the user: "First, before Name".)
+Check(table.concat(PARTS, ",") == "Themes,Name,Cast bar,Parts,Size", "its sub-tabs: " .. table.concat(PARTS, ","))
 local SW = ns.PLATE_QUICK_SWITCHES
 -- (15 since 2026-12-01: Wide cast bar out, No cast bar and No spell name in; Gray if locked now
 -- Can't interrupt; No name and Icon in bar in; Marker on left, Crowd on top and Compact plates now
@@ -351,6 +352,135 @@ for _, id in ipairs({ "width", "height" }) do
 			id .. "'s choices with their pixels: " .. joined)
 	else
 		Check(not joined:find("px"), id .. "'s choices plain where there's no size to give: " .. joined)
+	end
+end
+
+-- 6. Themes (the user 2026-12-03): the Themes tab first, its Theme list (The game's, Cinematic); a pick
+-- writes each switch's choice as one Undo step and reads not edited; a setting changed after reads
+-- "<name> (edited)", Reset theme shows and puts it back; the game's again puts every switch back.
+-- (Measured choices need the game's plate: a theme of plain choices is added here to pick; Cinematic's
+-- plain ones are checked, its measured ones in the game test.)
+do
+	local L = ns.L
+	local THEMES = ns.PLATE_QUICK_THEMES
+	local SWBY = {}
+	for _, sw in ipairs(SW) do SWBY[sw.id] = sw end
+	local themesPart, themeProp, resetProp
+	for _, part in ipairs(f.parts) do
+		if part.id == "themes" then
+			themesPart = part
+			for _, group in ipairs(part.groups) do
+				for _, prop in ipairs(group.props) do
+					if prop.kind == "drop" then themeProp = prop elseif prop.kind == "button" then resetProp = prop end
+				end
+			end
+		end
+	end
+	Check(themeProp ~= nil and themeProp.noReset == true, "the Themes tab has its Theme list, left by Reset")
+	Check(resetProp ~= nil, "the Themes tab has Reset theme")
+	local names = {}
+	for _, theme in ipairs(THEMES or {}) do names[#names + 1] = theme.key end
+	Check(table.concat(names, ",") == "game,cinematic", "the themes: The game's, then Cinematic: " .. table.concat(names, ","))
+	-- Every theme's values name a switch and one of its choices; every switch in the apply order once.
+	for _, theme in ipairs(THEMES or {}) do
+		for id, value in pairs(theme.values) do
+			local sw = SWBY[id]
+			Check(sw ~= nil, theme.key .. ": " .. id .. " is a switch")
+			if sw and sw.choices then
+				local found = false
+				for _, choice in ipairs(sw.choices) do if choice[1] == value then found = true end end
+				Check(found, ("%s: %s's %s is one of its choices"):format(theme.key, id, tostring(value)))
+			elseif sw then
+				Check(type(value) == "boolean", ("%s: %s is on or off"):format(theme.key, id))
+			end
+		end
+	end
+	if themeProp and resetProp and themesPart then
+		local function Reads() return ns.PlateQuickThemeNow() end
+		local key, edited = Reads()
+		Check(key == "game" and not edited, ("starts on The game's, not edited: %s %s"):format(tostring(key), tostring(edited)))
+		Check(themeProp.tag(db, false) == nil and not resetProp.shown(db, false), "no edited tag, no Reset theme to start")
+		-- A plain theme to pick (removed after).
+		local test = { key = "test", name = "Test", raw = { { "plateCastHeight", 1.2 } }, keep = { castHeight = true },
+			values = { nameWidth = "p70", nameSize = "s90", castTimer = true, castShield = false, auraNumbers = false,
+				buffs = "hidden", width = "p120" } }
+		THEMES[#THEMES + 1] = test
+		local beforeKeys, beforeLayout = Snapshot(), LayoutText()
+		local steps = #Studio.hist
+		Studio.Set(f, themeProp, false, "test", themesPart)
+		Check(#Studio.hist == steps + 1, "a theme pick is one Undo step")
+		Check(db.plateQuickTheme == "test", "the pick is saved: " .. tostring(db.plateQuickTheme))
+		Check(Same(db.plateCastHeight, 1.2), "its raw setting written: " .. tostring(db.plateCastHeight))
+		for id, value in pairs(test.values) do
+			local sw = SWBY[id]
+			local shown = not (sw.client and not sw.client()) and not ((sw.layout or sw.forever) and ns.isRetail)
+			if shown then
+				local want = sw.choices and value or (value and "on" or "off")
+				Check(ns.PlateQuickState(id) == want, ("picked: %s reads %s (wants %s)"):format(id, tostring(ns.PlateQuickState(id)), want))
+			end
+		end
+		key, edited = Reads()
+		Check(key == "test" and not edited, ("reads Test, not edited: %s %s"):format(tostring(key), tostring(edited)))
+		Check(themeProp.key.get() == "test", "its list shows Test")
+		-- Edited: one setting changed by hand.
+		ns.StyleKeyPut("plateCastTimer", false)
+		key, edited = Reads()
+		Check(key == "test" and edited, "a change after reads edited")
+		Check(themeProp.tag(db, false) == L["%s (edited)"]:format("Test"), "its tag: " .. tostring(themeProp.tag(db, false)))
+		Check(resetProp.shown(db, false) == true, "Reset theme shows while edited")
+		resetProp.run()
+		key, edited = Reads()
+		Check(key == "test" and not edited and ns.PlateQuickState("castTimer") == "on", "Reset theme puts it back")
+		-- Undo twice: before the pick, every setting as it was.
+		Studio.Undo()
+		Studio.Undo()
+		local undone = true
+		for k, v in pairs(beforeKeys) do
+			if k ~= "layoutText" and type(v) ~= "table" and not Same(db[k], v) then
+				undone = false
+				print(("  %s after Undo: %s (was %s)"):format(k, tostring(db[k]), tostring(v)))
+			end
+		end
+		for k, v in pairs(db) do
+			if type(v) ~= "table" and beforeKeys[k] == nil and v ~= nil then
+				undone = false
+				print(("  %s after Undo: %s (was nil)"):format(k, tostring(v)))
+			end
+		end
+		Check(undone and LayoutText() == beforeLayout, "Undo puts every setting back (" .. LayoutText() .. ")")
+		key, edited = Reads()
+		Check(key == "game" and not edited, ("back on The game's: %s %s"):format(tostring(key), tostring(edited)))
+		-- The game's from a theme: every switch its default again.
+		Studio.Set(f, themeProp, false, "test", themesPart)
+		Studio.Set(f, themeProp, false, "game", themesPart)
+		key, edited = Reads()
+		Check(key == "game" and not edited and db.plateQuickTheme == "game", "The game's picked after Test: not edited")
+		for id in pairs(test.values) do
+			local sw = SWBY[id]
+			local want = sw.choices and (sw.default or sw.choices[1][1]) or (STARTS_ON[id] and "on" or "off")
+			Check(ns.PlateQuickState(id) == want, ("The game's: %s reads %s (wants %s)"):format(id, tostring(ns.PlateQuickState(id)), want))
+		end
+		-- Edited, then every switch back by hand to the game's: reads The game's, not edited.
+		Studio.Set(f, themeProp, false, "test", themesPart)
+		for _, w in ipairs(ns.PlateQuickThemeWrites("game")) do
+			if w[1] ~= "plateQuickTheme" then ns.StyleKeyPut(w[1], w[2]) end
+		end
+		key, edited = Reads()
+		Check(key == "game" and not edited, ("the game's settings with Test picked read The game's: %s %s"):format(tostring(key), tostring(edited)))
+		table.remove(THEMES)
+		db.plateQuickTheme = "game"
+		-- Cinematic: its plain choices and its raw cast bar height (measured ones need the game's plate).
+		Studio.Set(f, themeProp, false, "cinematic", themesPart)
+		for id, want in pairs({ nameWidth = "p80", nameSize = "s80", castTarget = "on", castTimer = "off", castShield = "on",
+			auraNumbers = "off", debuffSide = "center", crowd = "center", levelBox = "off" }) do
+			local sw = SWBY[id]
+			if not ((sw.layout or sw.forever) and ns.isRetail) then
+				Check(ns.PlateQuickState(id) == want, ("Cinematic: %s reads %s (wants %s)"):format(id, tostring(ns.PlateQuickState(id)), want))
+			end
+		end
+		Check(db.plateQuickTheme == "cinematic", "Cinematic saved as picked")
+		Studio.Undo()
+		Check(db.plateQuickTheme == "game", "Cinematic undone")
 	end
 end
 
