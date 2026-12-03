@@ -94,6 +94,35 @@ do
 	Check("the game's work a second: calls a second x the frame cost (direct where none)", Near(work.total, sum),
 		("%s vs %s"):format(work.total, sum))
 	local _ = saved
+	-- The game's layout pass on a plate given a unit (SetUnit -> UpdateAnchors:
+	-- ClearAllPoints and SetPoint on its parts, the auras' RefreshList), on a
+	-- plate kept from one gone as the game's pool does: Cinematic's hooks on it
+	-- run as ours, the pass's own calls the game's. (Without it PlateLayout.lua's
+	-- loop never ran on the bench; 0.20 ms a frame turning in game, qfb78.)
+	Check("the game's layout pass ran on every plate added", (b.count.gameCalls["plate layout pass (SetUnit)"] or 0)
+		== (b.count.events.NAME_PLATE_UNIT_ADDED or 0) and (b.count.events.NAME_PLATE_UNIT_ADDED or 0) > 0,
+		("%s passes, %s added"):format(tostring(b.count.gameCalls["plate layout pass (SetUnit)"]),
+		tostring(b.count.events.NAME_PLATE_UNIT_ADDED)))
+	local unit = next(b.plates)
+	local plate = b.plates[unit]
+	b:PlateRemoved(unit)
+	local ran, ours = 0, b.count.calls.ClearAllPoints or 0
+	local alpha = b.count.calls.SetAlpha or 0
+	hooksecurefunc(plate.UnitFrame.name, "ClearAllPoints", function(self)
+		ran = ran + 1
+		self:SetAlpha(0.5)
+	end)
+	b.counting = true
+	b:PlateAdded("nameplate99")
+	b.counting = false
+	local job
+	for name, j in pairs(b.jobs) do if name:find("^hook ClearAllPoints simturn%.lua") then job = j end end
+	Check("a plate gone is given to the next unit (the game's pool), its unit changed", b.plates.nameplate99 == plate
+		and plate.UnitFrame.unit == "nameplate99" and plate.namePlateUnitToken == "nameplate99")
+	Check("the pass runs a hook on a part as ours, its own ClearAllPoints the game's (not counted as ours)", ran == 1
+		and (b.count.calls.ClearAllPoints or 0) == ours and (b.count.calls.SetAlpha or 0) == alpha + 1
+		and job and job.callsAll.SetAlpha == 1, ("ran %d, ours %s -> %s, hook job %s"):format(ran, ours,
+		tostring(b.count.calls.ClearAllPoints), tostring(job and job.callsAll.SetAlpha)))
 end
 
 -- compare.py's line: the game's work before and after, the kinds that moved.

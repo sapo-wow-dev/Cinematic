@@ -1558,6 +1558,9 @@ function Bench:BuildPlate(plate, unit)
 		GameFacts(f, info, M, self.data, unit)
 		made[rel] = f
 	end
+	local parts = {}
+	for _, f in pairs(made) do parts[#parts + 1] = f end
+	rawset(plate, "_simParts", parts)
 	for _, rel in ipairs(paths) do
 		local f = made[rel]
 		for pair in tostring(template[rel].keys or ""):gmatch("[^|]+") do
@@ -1729,6 +1732,68 @@ function Bench:GameCall(target, ...)
 	end
 end
 
+-- The game's layout pass on a plate given a unit (Blizzard_NamePlateBase.lua
+-- SetUnit -> ApplyFrameOptions -> the unit frame's ApplyFrameOptions ->
+-- UpdateAnchors: ClearAllPoints and SetPoint on every part, the cast bar's
+-- ApplyStyleAndAnchoring; then OnUnitSet, its auras' full refresh: RefreshList
+-- on each of the three rows). Not in the recording (the game's own Lua, no
+-- event): the bench's stand-in plates never made it, so Plates/PlateLayout.lua's
+-- loop, woken by those calls, never ran on the bench (0.20 ms a frame and 180
+-- KB a second turning in Stormwind in game, run qfb78).
+-- (Two points a part, as the game's: left and right edges.)
+local PASS_POINTS = { "BOTTOMLEFT", "BOTTOMRIGHT" }
+local function PlateParts(unitFrame)
+	local hb = rawget(unitFrame, "HealthBarsContainer")
+	local bar = hb and rawget(hb, "healthBar")
+	local cb = rawget(unitFrame, "CastBarsContainer")
+	-- (Only the parts the plate has: a list with holes has no length to walk.)
+	local list = {}
+	local function Put(f) if f then list[#list + 1] = f end end
+	Put(cb)
+	Put(hb)
+	Put(bar)
+	Put(rawget(unitFrame, "name"))
+	if bar then
+		for _, key in ipairs({ "TextString", "LeftText", "RightText", "bgTexture" }) do Put(rawget(bar, key)) end
+	end
+	Put(rawget(unitFrame, "overAbsorbGlow") or (bar and rawget(bar, "overAbsorbGlow")))
+	return list, cb and rawget(cb, "castBar")
+end
+function Bench:PlateLayoutPass(plate)
+	local unitFrame = rawget(plate, "UnitFrame")
+	if not unitFrame then return end
+	-- (The game's methods, given the stand-in once; hooked by Cinematic like the game's.)
+	if rawget(unitFrame, "UpdateAnchors") == nil then
+		local bench = self
+		rawset(unitFrame, "UpdateAnchors", function(uf)
+			local parts, castBar = PlateParts(uf)
+			for i = 1, #parts do
+				local part = parts[i]
+				if part then
+					bench:GameMethod(part, "ClearAllPoints")
+					for _, point in ipairs(PASS_POINTS) do bench:GameMethod(part, "SetPoint", point, uf, point, 0, 0) end
+				end
+				if i == 1 and castBar then bench:GameMethod(castBar, "ApplyStyleAndAnchoring") end
+			end
+		end)
+		rawset(unitFrame, "UpdateControlAnchors", function() end)
+		local castBar = select(2, PlateParts(unitFrame))
+		if castBar and rawget(castBar, "ApplyStyleAndAnchoring") == nil then
+			rawset(castBar, "ApplyStyleAndAnchoring", function() end)
+		end
+		local auras = rawget(unitFrame, "AurasFrame")
+		if auras and rawget(auras, "RefreshList") == nil then rawset(auras, "RefreshList", function() end) end
+	end
+	if self.counting then Add(self.count.gameCalls, "plate layout pass (SetUnit)") end
+	self:GameMethod(unitFrame, "UpdateAnchors")
+	local auras = rawget(unitFrame, "AurasFrame")
+	if auras then
+		for _, key in ipairs({ "DebuffListFrame", "BuffListFrame", "CrowdControlListFrame" }) do
+			self:GameMethod(auras, "RefreshList", rawget(auras, key))
+		end
+	end
+end
+
 -- Frames in the order they were made.
 local function Sorted(set)
 	local list = {}
@@ -1793,6 +1858,18 @@ function Bench:PlateAdded(unit)
 	self.state.units[unit] = u
 	u.exists = true
 	local plate = self.plates[unit]
+	-- (A plate gone is kept and given to the next unit, as the game's pool does:
+	-- Cinematic's hooks on it stay, and the game's layout pass runs through them.)
+	if not plate and self.platePool and #self.platePool > 0 then
+		plate = table.remove(self.platePool)
+		plate.namePlateUnitToken = unit
+		plate.UnitFrame.unit = unit
+		for _, f in ipairs(rawget(plate, "_simParts") or {}) do
+			local was = rawget(f, "unit")
+			if type(was) == "string" and was:find("^nameplate%d+$") then rawset(f, "unit", unit) end
+		end
+		self.plates[unit] = plate
+	end
 	if not plate then
 		plate = CreateFrame("Frame", nil, WorldFrame)
 		-- (Built from the recording's plate template where it has one.)
@@ -1808,12 +1885,18 @@ function Bench:PlateAdded(unit)
 		self.plates[unit] = plate
 	end
 	plate:Show()
+	-- (The game's driver lays it out in its own handler, before Cinematic's.)
+	self:PlateLayoutPass(plate)
 	self:Fire("NAME_PLATE_UNIT_ADDED", unit)
 end
 function Bench:PlateRemoved(unit)
 	self:Fire("NAME_PLATE_UNIT_REMOVED", unit)
 	local plate = self.plates[unit]
-	if plate then plate:Hide() end
+	if plate then
+		plate:Hide()
+		self.platePool = self.platePool or {}
+		self.platePool[#self.platePool + 1] = plate
+	end
 	self.plates[unit] = nil
 	if self.state.units[unit] then self.state.units[unit].exists = false end
 end
@@ -1926,12 +2009,18 @@ function Bench:ChatFilters(event, ...)
 end
 
 -- One of the game's own method calls on an object: its original as the
--- game's (not counted as Cinematic's), then Cinematic's hooks on it.
+-- game's (not counted as Cinematic's), then Cinematic's hooks on it. Nests
+-- (the plate layout pass's calls inside its UpdateAnchors): the outer call
+-- stays the game's after an inner one's hooks ran; its errors counted.
 function Bench:GameMethod(obj, name, ...)
 	local h = self.hooks[obj] and self.hooks[obj][name]
 	local orig = h and h.orig or obj[name]
+	local was = self.gameCall
 	self.gameCall = true
-	if type(orig) == "function" then pcall(orig, obj, ...) end
+	if type(orig) == "function" then
+		local ok, err = pcall(orig, obj, ...)
+		if not ok then Add(self.count.errors, ("game call %s: %s"):format(name, tostring(err):sub(1, 140))) end
+	end
 	self.gameCall = false
 	if h then
 		local via = "game call " .. name
@@ -1940,6 +2029,7 @@ function Bench:GameMethod(obj, name, ...)
 			if not ok then Add(self.count.errors, ("hook %s: %s"):format(name, tostring(err):sub(1, 140))) end
 		end
 	end
+	self.gameCall = was
 end
 
 -- One frame: the scenario's entries due (the game's events at the frame's
