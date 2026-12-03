@@ -174,6 +174,19 @@ for _, client in ipairs({ "forever", "retail" }) do
 		for _, entry in ipairs(startBench.stream) do
 			if entry[2] == "e" and entry[3] == "NAME_PLATE_UNIT_ADDED" then added = added + 1 end
 		end
+		-- The game's released plate frames Cinematic still held faded at the
+		-- start: as many hidden plates faded on the bench, its keeper on them.
+		local poolBench = Bench.New({ client = client, fps = 20 })
+		poolBench:Play({ header = {}, stream = {
+			{ 0, "s", "platePool", "faded", 3 }, { 0, "s", "platePool", "alphas", "0|0.35|1" },
+			{ 1, "s", "player", "speed", 0 },
+		} }, { settle = 0.1 })
+		local keeper = poolBench.ns.platesKeeper
+		Check("the game's faded released plates: as many hidden plates faded on the bench (a 1 isn't faded), "
+			.. "the plate keeper running on them", poolBench.fadedPool == 2 and keeper and keeper:IsShown()
+			and #(poolBench.count.errors and (function() local n = {} for k in pairs(poolBench.count.errors) do
+				if tostring(k):find("faded pool", 1, true) then n[#n + 1] = k end end return n end)() or {}) == 0,
+			tostring(poolBench.fadedPool))
 		Check("a plate up at the recording's start: added after its start facts, up from the start; one added "
 			.. "already not twice", upAt ~= nil and upAt < 0.2 and added == 2 and startBench.stream[3][3] == "NAME_PLATE_UNIT_ADDED",
 			("%s, %d added"):format(tostring(upAt), added))

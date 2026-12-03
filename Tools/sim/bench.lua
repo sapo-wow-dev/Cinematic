@@ -2016,6 +2016,40 @@ function Bench:PlateRemoved(unit)
 	if self.state.units[unit] then self.state.units[unit].exists = false end
 end
 
+-- The game's released plate unit frames Cinematic still held faded as the
+-- recording started ("platePool" alphas, SimCore.lua Core.LookPlatePool): as
+-- many hidden plates faded through Cinematic's own call, as the play before
+-- the minute left them in the game's pool. Its plate keeper checks each one
+-- every frame in a fight: about 8 a frame in qff5e's game, 5 plates up at
+-- most; the bench's pool started empty. Before counting starts.
+function Bench:FadedPool(stream)
+	local alphas
+	for _, entry in ipairs(stream) do
+		if entry[2] == "s" and entry[3] == "platePool" and entry[4] == "alphas" then
+			alphas = entry[5]
+			break
+		end
+	end
+	if alphas == nil then return 0 end
+	local made = 0
+	for text in tostring(alphas):gmatch("[^|]+") do
+		local alpha = tonumber(text)
+		if alpha and alpha < 1 then
+			local plate = CreateFrame("Frame", nil, WorldFrame)
+			if not self:BuildPlate(plate, nil) or not rawget(plate, "UnitFrame") then
+				plate.UnitFrame = CreateFrame("Button", nil, plate)
+			end
+			local ok, err = pcall(self.ns.SetPlateAlpha, plate, alpha)
+			if not ok then Add(self.count.errors, ("faded pool plate: %s"):format(tostring(err):sub(1, 140))) end
+			plate:Hide()
+			plate.UnitFrame:Hide()
+			made = made + 1
+		end
+	end
+	self.fadedPool = made
+	return made
+end
+
 -- One scenario entry: { t, "e", event, args... } or { t, "s", unit, field, value }.
 function Bench:Apply(entry)
 	local kind = entry[2]
@@ -2365,6 +2399,7 @@ function Bench:Play(scenario, opts)
 			table.insert(stream, put.i + 1, { first, "e", "NAME_PLATE_UNIT_ADDED", put.unit })
 		end
 	end
+	self:FadedPool(stream)
 	-- (A chat event's window lines come just before it in a recording, at the
 	-- same time: the game's chat window handles the event, its filters (and
 	-- Cinematic's lines-only peek, noting where the window is up to) then

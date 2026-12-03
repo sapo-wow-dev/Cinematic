@@ -68,6 +68,15 @@ C_NamePlate = { GetNamePlateForUnit = function(unit)
 	local n = tonumber((unit or ""):match("^nameplate(%d+)$") or "")
 	if n and n <= plates then return { UnitFrame = { GetAlpha = function() return 0.354 end } } end
 end }
+-- (Every frame: an up plate's unit frame Cinematic fades, two released ones it
+-- still holds faded, one plain frame.)
+local upFrame = { cinematicAlpha = 0.5 }
+C_NamePlate.GetNamePlates = function() return { { UnitFrame = upFrame } } end
+local allFrames = { upFrame, { cinematicAlpha = 0 }, {}, { cinematicAlpha = 0.354 } }
+EnumerateFrames = function(after)
+	if after == nil then return allFrames[1] end
+	for i, f in ipairs(allFrames) do if f == after then return allFrames[i + 1] end end
+end
 UnitExists = function(unit)
 	if unit == "player" or unit == "target" then return true end
 	local n = tonumber((unit or ""):match("^nameplate(%d+)$") or "")
@@ -225,6 +234,9 @@ Check("an icon's refresh: whether it's a real cooldown, its start from now (the 
 Check("a plate's alpha as shown, to 0.01 (which plates were faded); you with no personal plate, nil",
 	Has(lines, "\ts\tnameplate1\tplateAlpha\t0%.35$") ~= nil and Has(lines, "\ts\tplayer\tplateAlpha\tnil$") ~= nil,
 	Has(lines, "\ts\tnameplate%d\tplateAlpha"))
+Check("the game's released plate frames Cinematic still holds faded, at the start: how many, their alphas "
+	.. "(an up plate's left out)", Has(lines, "^0%.000\ts\tplatePool\tfaded\t2$") ~= nil
+	and Has(lines, "^0%.000\ts\tplatePool\talphas\t0|0%.35$") ~= nil, Has(lines, "platePool"))
 Check("the mark", Has(lines, "\tm\tAldren1 waves$") ~= nil)
 Check("the cursor in whole pixels", Has(lines, "\ts\tcursor\txy\t512,300$") ~= nil)
 Check("you: zone and speed", Has(lines, "\ts\tplayer\tzone\tStormwind City$") ~= nil)

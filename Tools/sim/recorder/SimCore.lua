@@ -1371,9 +1371,47 @@ function Core.StartStream(target, opts)
 	local okTop, topLevel = pcall(Core.TopLevel, stream.paths)
 	target.topLevel = okTop and topLevel or nil
 	Core.Snapshot()
+	pcall(Core.LookPlatePool)
 	pcall(Core.LookQuests) -- (each quest's progress as it starts)
 	Core.LookCursor()
 	return stream
+end
+
+-- The game's plate unit frames let go of (released to its pool as a plate
+-- goes: Blizzard_NamePlates.lua OnNamePlateRemoved) that Cinematic still holds
+-- faded (their cinematicAlpha), as "platePool" facts at the start: faded, how
+-- many; alphas, theirs joined "0|0.35". Cinematic's plate keeper checks each
+-- one every frame in a fight (Effects.lua fadedPlates): the game's held about
+-- 8 a frame with 5 plates up at most (qff5e), its pool filled by the play
+-- before the minute; the bench's started empty. One walk of every frame, once.
+function Core.LookPlatePool()
+	if not (stream and EnumerateFrames) then return end
+	local active = {}
+	if C_NamePlate and C_NamePlate.GetNamePlates then
+		local ok, list = pcall(C_NamePlate.GetNamePlates)
+		for _, plate in ipairs(ok and type(list) == "table" and list or {}) do
+			local okFrame, frame = pcall(rawget, plate, "UnitFrame")
+			if okFrame and frame then active[frame] = true end
+		end
+	end
+	local alphas = {}
+	-- (Ends at a frame seen before or past FRAMES_MAX: a stand-in whose
+	-- EnumerateFrames gives the same stub each call never ended, hanging the
+	-- offline calibration test.)
+	local FRAMES_MAX, walked, seen = 200000, 0, {}
+	local okFirst, frame = pcall(EnumerateFrames)
+	frame = okFirst and frame or nil
+	while type(frame) == "table" and not seen[frame] and walked < FRAMES_MAX do
+		seen[frame], walked = true, walked + 1
+		local ok, alpha = pcall(rawget, frame, "cinematicAlpha")
+		if ok and type(alpha) == "number" and not Secret(alpha) and not active[frame] then
+			alphas[#alphas + 1] = tostring(math.floor(alpha * 100 + 0.5) / 100)
+		end
+		local okNext, nextFrame = pcall(EnumerateFrames, frame)
+		frame = okNext and nextFrame or nil
+	end
+	AddLine(table.concat({ Now(), "s", "platePool", "faded", tostring(#alphas) }, "\t"))
+	AddLine(table.concat({ Now(), "s", "platePool", "alphas", #alphas > 0 and table.concat(alphas, "|") or "nil" }, "\t"))
 end
 
 function Core.StreamMark(text)
