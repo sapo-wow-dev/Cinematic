@@ -912,6 +912,7 @@ local function AddFrame(frame, group)
 		shrinkWhenFaded = frame == Minimap,
 	}
 	ns.managed[#ns.managed + 1] = entry
+	ns.managedVersion = (ns.managedVersion or 0) + 1 -- (the hover probe's lists made again: ns.HoverProbe)
 	-- (Cast bars too, so their row alone decides: see castBars. And what's on
 	-- the minimap's header (minimapzone, minimapclock...), so it can go while
 	-- the map stays.)
@@ -1228,6 +1229,7 @@ local function RemoveFrame(frame)
 				ns.UnparkFullSize(entry)
 			end
 			table.remove(ns.managed, i)
+			ns.managedVersion = (ns.managedVersion or 0) + 1 -- (the hover probe's lists: ns.HoverProbe)
 			entry.removed = true -- (for script hooks still holding it: see HookPartyScripts)
 			-- (Its parts that ignored its alpha follow it again.)
 			ns.NoteEntryAlpha(entry, nil)
@@ -14225,9 +14227,232 @@ end
 -- tick, 17 times a second, for nothing (2026-11-11 recording). The answers
 -- are kept as the pass's own (entry.hoverWas, tickTables.hoverMouse), so a
 -- pass straight after doesn't ask again. true: something changed.
-function ns.HoverProbe()
-	if not ns.db.mouseover then return false end -- (the mouse brings nothing up)
-	if ns.whyPicking then return true end -- (Inspect picking frames: as before)
+--
+-- Most moves change little: the probe asked every faded frame each time,
+-- ~0.65 ms a call (Forever, 170 faded, 2026-12-03). Now, from what each
+-- frame's answer goes by (tickTables.ProbeKind, keep in step with
+-- ns.IsEntryHovered):
+--   focus: only the frame under the mouse (MouseFocus) and its parents. The
+--     same frame under it as at the last probe: its answer stands, not asked.
+--   bars: the same with a frame under the mouse; over the world, its empty
+--     slots (where the cursor is): ns.slotBoxes' box first, as
+--     ns.IsOverEmptySlot's own.
+--   spot, rect, buffs, chat, tracker: where the cursor is. Each keeps a box
+--     on the screen around all that can count (tickTables.MeasureBox): the
+--     cursor outside it and the frame not hovered last time, still not
+--     hovered, no game call. Measured again BOX_AGE seconds on, or at once
+--     on what moves them (your auras, the UI's scale, Edit Mode, the quest
+--     list, a loading screen: tickTables.probe.boxGen). Not trusted while
+--     Shoulder Cam's Frames follow you moves frames, in Edit Mode, or where a
+--     rect can't be read (secret, forbidden): asked as before.
+--   never: a raid or party frame's part (PART_GROUPS): never hovered itself.
+-- The lists are made again as frames come or go (ns.managedVersion) and
+-- every second (a frame shrunk, an addon's frame by rect). A change found
+-- ends the walk: the pass that follows asks every frame afresh
+-- (tickTables.hoverMouse let go). ns.perfOld.hover: as before (the bench).
+tickTables.probe = { builtAt = -math.huge, boxGen = 0, boxes = setmetatable({}, { __mode = "k" }), focusList = {},
+	posList = {} }
+tickTables.BOX_AGE = 0.5 -- (seconds a box is kept with nothing moving it)
+function tickTables.ProbeKind(entry)
+	local group = entry.group
+	if PART_GROUPS[group] then return "never" end
+	if entry.shrinkWhenFaded or entry.shrunk or entry.parkedFullSize then return "spot" end
+	if next(ns.HOVER_BY_RECT) and entry.name and ns.HOVER_BY_RECT[entry.name] then return "rect" end
+	if group == "buffs" then return "buffs" end
+	if group == "chat" then return "chat" end
+	if group == "quests" and entry.frame == _G.ObjectiveTrackerFrame then return "tracker" end
+	if group == "bars" or group == "sidebars" then return "bars" end
+	return "focus"
+end
+ns.HoverProbeKind = tickTables.ProbeKind -- (Dev/PerfTest.lua's hoverprobe step splits by it)
+function ns.hoverProbeState() return tickTables.probe end -- (its counts: the bench, Tools/offline/hoverbox.lua)
+-- What moves the boxes, each a new measure.
+do
+	local watch = CreateFrame("Frame")
+	for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "EDIT_MODE_LAYOUTS_UPDATED",
+		"PLAYER_ENTERING_WORLD", "QUEST_WATCH_LIST_CHANGED", "QUEST_LOG_UPDATE", "UPDATE_CHAT_WINDOWS" }) do
+		pcall(watch.RegisterEvent, watch, event)
+	end
+	pcall(watch.RegisterUnitEvent, watch, "UNIT_AURA", "player")
+	watch:SetScript("OnEvent", function() tickTables.probe.boxGen = tickTables.probe.boxGen + 1 end)
+end
+-- One region's rect into a box, pad (its own units) around it, in screen
+-- pixels as GetCursorPosition. A rect that can't be read: the box isn't
+-- trusted (box.bad). No rect (not laid out): nothing to hover there.
+function tickTables.BoxAdd(box, region, pad)
+	if box.bad or not region or not region.GetRect then return end
+	if IsForbidden(region) then box.bad = true return end
+	local ok, left, bottom, width, height = pcall(region.GetRect, region)
+	if not ok then box.bad = true return end
+	if left == nil then return end
+	local okScale, scale = pcall(region.GetEffectiveScale, region)
+	if not okScale or scale == nil or (issecretvalue and (issecretvalue(left) or issecretvalue(bottom)
+		or issecretvalue(width) or issecretvalue(height) or issecretvalue(scale))) or scale <= 0 then
+		box.bad = true
+		return
+	end
+	local l, r = (left - pad) * scale - 1, (left + width + pad) * scale + 1
+	local b, t = (bottom - pad) * scale - 1, (bottom + height + pad) * scale + 1
+	if not box.left or l < box.left then box.left = l end
+	if not box.right or r > box.right then box.right = r end
+	if not box.bottom or b < box.bottom then box.bottom = b end
+	if not box.top or t > box.top then box.top = t end
+end
+-- The buffs' icons (IsNearIcon's walk): every shown one, mouse-enabled or not.
+function tickTables.IconShown(child)
+	return not IsForbidden(child) and ns.Flag(child:IsVisible())
+end
+function tickTables.BoxIcons(box, depth, pad, ...)
+	for i = 1, select("#", ...) do
+		local child = select(i, ...)
+		-- (An icon that errors doesn't count, as in IsNearIcon.)
+		local ok, shown = pcall(tickTables.IconShown, child)
+		if ok and shown then
+			tickTables.BoxAdd(box, child, pad)
+			if depth > 1 then tickTables.BoxIcons(box, depth - 1, pad, child:GetChildren()) end
+		end
+	end
+end
+function tickTables.MeasureBox(entry, kind, box, now)
+	local probe = tickTables.probe
+	box = box or {}
+	probe.boxes[entry] = box
+	box.at, box.gen, box.bad = now, probe.boxGen, nil
+	box.left, box.right, box.bottom, box.top = nil, nil, nil, nil
+	local frame = entry.frame
+	if kind == "rect" then
+		tickTables.BoxAdd(box, frame, 0)
+	elseif kind == "chat" then
+		-- (Its rect and its scroll parts', shown or not: one shown later is in.)
+		tickTables.BoxAdd(box, frame, 0)
+		local name = entry.name
+		for _, key in ipairs(ns.CHAT_SCROLL_PARTS) do
+			tickTables.BoxAdd(box, frame[key] or (name and _G[name .. key]), 0)
+		end
+	elseif kind == "tracker" then
+		-- (Its sections' rects, as IsEntryHovered's 4 around each.)
+		for i = 1, select("#", frame:GetChildren()) do
+			local child = select(i, frame:GetChildren())
+			if child ~= frame.NineSlice and not IsForbidden(child) then tickTables.BoxAdd(box, child, 4) end
+		end
+	elseif kind == "buffs" then
+		local pad = math.max(ns.db.buffHoverPadX or 20, ns.db.buffHoverPadY or 20)
+		tickTables.BoxIcons(box, BUFF_HOVER_DEPTH, pad, frame:GetChildren())
+	end
+	if probe.counts then probe.counts.measured = probe.counts.measured + 1 end
+	return box
+end
+-- The cursor (x, y) outside all that can make this entry hovered: true. false:
+-- inside, or not known (ask the frame).
+function tickTables.OutsideBox(entry, kind, x, y, now, trust)
+	if kind == "bars" then
+		local box = ns.slotBoxes[entry.frame]
+		if not (box and box.left and now - box.at < 2) then return false end
+		local reach = (entry.row and ns.hoverReach[entry.row] or 0) * (box.scale or 1)
+		return x < box.left - reach or x > box.right + reach or y < box.bottom - reach or y > box.top + reach
+	elseif kind == "spot" then
+		local rect, scale = entry.savedRect, entry.savedEffectiveScale
+		if not ((entry.shrunk or entry.parkedFullSize) and rect and rect[1] and scale and scale > 0) then return false end
+		x, y = x / scale, y / scale
+		return x < rect[1] or x > rect[1] + rect[3] or y < rect[2] or y > rect[2] + rect[4]
+	end
+	if not trust then return false end
+	local probe = tickTables.probe
+	local box = probe.boxes[entry]
+	if not box or box.gen ~= probe.boxGen or now - box.at >= tickTables.BOX_AGE then
+		box = tickTables.MeasureBox(entry, kind, box, now)
+	end
+	if box.bad then return false end
+	if not box.left then return true end -- (nothing there to hover)
+	return x < box.left or x > box.right or y < box.bottom or y > box.top
+end
+function tickTables.ProbeLists(now)
+	local probe = tickTables.probe
+	-- (And a stand-in changed, ns.hoverStandInVersion: the same frame under the
+	-- mouse may now count for another.)
+	if probe.version == ns.managedVersion and probe.managed == ns.managed and now - probe.builtAt < 1
+		and probe.underTest == ns.minimapUnderTest and probe.standIns == ns.hoverStandInVersion then
+		return probe
+	end
+	-- (Only the second gone by: the kept focus answers stand unless a frame's
+	-- kind changed. They were let go every second, 70 frames asked again, run q9305.)
+	local same = probe.version == ns.managedVersion and probe.managed == ns.managed
+		and probe.underTest == ns.minimapUnderTest and probe.standIns == ns.hoverStandInVersion
+	probe.version, probe.managed, probe.builtAt, probe.underTest = ns.managedVersion, ns.managed, now, ns.minimapUnderTest
+	probe.standIns = ns.hoverStandInVersion
+	wipe(probe.focusList)
+	wipe(probe.posList)
+	for _, entry in ipairs(ns.managed) do
+		entry.row = entry.row or ns.HoverRowFor(entry)
+		local kind = tickTables.ProbeKind(entry)
+		if kind ~= entry.probeKind then same = false end
+		entry.probeKind = kind
+		if kind == "focus" then
+			probe.focusList[#probe.focusList + 1] = entry
+		elseif kind ~= "never" then
+			probe.posList[#probe.posList + 1] = entry
+		end
+	end
+	if not same then probe.focus = probe end -- (none yet: every frame asked)
+	return probe
+end
+-- (Mouse moves stood in by Dev/PerfTest.lua and Tools/offline/hoverbox.lua
+-- set probe.counts: entries asked, answered by a box, left as they were.)
+function tickTables.ProbeNew()
+	local now, focus, Hovered = GetTime(), MouseFocus(), tickTables.Hovered
+	local probe = tickTables.ProbeLists(now)
+	local counts = probe.counts
+	local focusMoved = focus ~= probe.focus
+	if focusMoved then
+		for _, entry in ipairs(probe.focusList) do
+			local over = Hovered(entry, focus)
+			if counts then counts.asked = counts.asked + 1 end
+			local was = entry.hoverWas or false
+			entry.hoverWas = over
+			if over ~= was then
+				tickTables.hoverMouse.at = -math.huge -- (the pass asks every frame afresh)
+				return true
+			end
+		end
+		probe.focus = focus
+	elseif counts then
+		counts.kept = counts.kept + #probe.focusList
+	end
+	local x, y = ns.CursorPosition()
+	local trust = not (ns.FramesFollowing and ns.FramesFollowing()) and not (ns.EditModeActive and ns.EditModeActive())
+	-- (Trusted again after frames moved: every box measured afresh.)
+	if trust and not probe.trusted then probe.boxGen = probe.boxGen + 1 end
+	probe.trusted = trust
+	for _, entry in ipairs(probe.posList) do
+		local kind = entry.probeKind
+		-- (A bar with a frame under the mouse: its answer goes by that frame alone.)
+		if kind ~= "bars" or focus == nil or focusMoved then
+			local over
+			if not entry.hoverWas and (kind ~= "bars" or focus == nil)
+				and tickTables.OutsideBox(entry, kind, x, y, now, trust) then
+				over = false
+				if counts then counts.boxed = counts.boxed + 1 end
+			else
+				over = Hovered(entry, focus)
+				if counts then counts.asked = counts.asked + 1 end
+			end
+			if over ~= (entry.hoverWas or false) then
+				entry.hoverWas = over
+				probe.focus = probe -- (the rest not asked: all of them next time)
+				tickTables.hoverMouse.at = -math.huge
+				return true
+			end
+			entry.hoverWas = over
+		elseif counts then
+			counts.kept = counts.kept + 1
+		end
+	end
+	local mouse = tickTables.hoverMouse
+	mouse.x, mouse.y, mouse.focus, mouse.at = x, y, focus, now
+	return false
+end
+-- (As before 2026-12-03: every faded frame asked each probe.)
+function tickTables.ProbeOld()
 	local changed = false
 	local focus, Hovered = MouseFocus(), tickTables.Hovered
 	for _, entry in ipairs(ns.managed) do
@@ -14239,8 +14464,14 @@ function ns.HoverProbe()
 	local mouse = tickTables.hoverMouse
 	mouse.x, mouse.y = ns.CursorPosition()
 	mouse.focus, mouse.at = MouseFocus(), GetTime()
-	if ns.framePassTimes then ns.framePassTimes.probes = (ns.framePassTimes.probes or 0) + 1 end
 	return changed
+end
+function ns.HoverProbe()
+	if not ns.db.mouseover then return false end -- (the mouse brings nothing up)
+	if ns.whyPicking then return true end -- (Inspect picking frames: as before)
+	if ns.framePassTimes then ns.framePassTimes.probes = (ns.framePassTimes.probes or 0) + 1 end
+	if ns.perfOld and ns.perfOld.hover then return tickTables.ProbeOld() end
+	return tickTables.ProbeNew()
 end
 ns.ProfileName(ns.HoverProbe, "HoverProbe")
 
@@ -14410,6 +14641,9 @@ function ns.UpdateFrames(cinematic, elapsed)
 			and now - mouse.at < 0.6
 		if not still then
 			mouse.x, mouse.y, mouse.focus, mouse.at = x, y, focus, now
+			-- (Every frame asked below with this frame under the mouse: the
+			-- probe's focus answers stand for it, ns.HoverProbe.)
+			tickTables.probe.focus = focus
 		end
 		for _, entry in ipairs(ns.managed) do
 			entry.row = entry.row or ns.HoverRowFor(entry)

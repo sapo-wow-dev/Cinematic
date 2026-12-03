@@ -70,6 +70,11 @@
 --                 (ms, KB, asks), then the mouse walking onto a faded frame,
 --                 old (ns.perfOld.hover) and new twice: ticks, cursor reads,
 --                 probes and passes a second, our ms a frame, the hover's delay
+--  hoverprobe     the mouse's hover path in CineMode, the cursor stood in:
+--                 the old probe split by kind, the probe x 60 old and new
+--                 (ms, KB, asks), then the mouse walking onto a faded frame,
+--                 old (ns.perfOld.hover) and new twice: ticks, cursor reads,
+--                 probes and passes a second, our ms a frame, the hover's delay
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -2248,9 +2253,248 @@ ns.TestKit.Define({
 						.. "pace: %d late"):format(hardLate))
 				end
 			end },
+		-- The mouse's hover path in CineMode, 2026-12-03 (Frames.lua ns.HoverProbe,
+		-- Core.lua ns.Pace and framesPass.MouseProbe), each against its old code
+		-- (ns.perfOld.hover). The test can't move the real cursor: the cursor
+		-- (ns.CursorPosition) and the frame under it (ns.MouseFocus) are stood in,
+		-- walking a path over the world and onto a faded frame. a The old probe
+		-- split by what each frame's answer goes by (ms a round, each kind), over
+		-- the world and over the faded frame. b The probe alone x 60, old and new,
+		-- the cursor moving a little each call (ms and KB a call; the new one's
+		-- asks, boxes and kept answers). c Windows of the mouse walking, old and
+		-- new: ticks a second (on the world part too), cursor reads a second,
+		-- probes and frames passes a second, our ms a frame, and how long after
+		-- the cursor reached the faded frame its hover was seen (at most 0.06 s
+		-- and a frame, as before). (Game calls that go by the real cursor
+		-- (IsMouseOver: chat, buffs, the tracker) still see where it rests.)
+		{ key = "hoverprobe", title = "the mouse's hover path in CineMode, against its old code (cursor stood in)",
+			seconds = 50, handsOff = true, say = "Stand still in CineMode, hands off the mouse; about 45 s.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				if not (ns.hoverProbeState and ns.CursorReads and ns.HoverProbeKind) then
+					return r:Skip("the new probe isn't loaded (/reload)")
+				end
+				r:Set("mouseover", true)
+				-- The faded frame: a bar (or any) faded, shown, with a rect, hovered
+				-- with itself under the mouse.
+				local target
+				for _, entry in ipairs(ns.managed) do
+					local kind = ns.HoverProbeKind(entry)
+					local frame = entry.frame
+					if (kind == "bars" or kind == "focus") and (entry.alpha or 1) < 0.5 and not entry.removed
+						and ns.Flag(frame:IsVisible()) then
+						local ok, left, bottom, width, height = pcall(frame.GetRect, frame)
+						local scale = frame:GetEffectiveScale()
+						if ok and left and not (issecretvalue and (issecretvalue(left) or issecretvalue(scale)))
+							and width > 8 and height > 8 then
+							if not target or (kind == "bars" and target.kind ~= "bars") then
+								target = { entry = entry, kind = kind, left = left * scale, right = (left + width) * scale,
+									bottom = bottom * scale, top = (bottom + height) * scale }
+							end
+						end
+					end
+				end
+				if not target then return r:Skip("no faded frame with a rect on the screen (CineMode's fade not done?)") end
+				r:Log(("faded frames %d (managed %d); the target: %s (%s), %.0f..%.0f x %.0f..%.0f px"):format(
+					ns.FadedEntryCount and ns.FadedEntryCount() or -1, #ns.managed, tostring(target.entry.name),
+					target.kind, target.left, target.right, target.bottom, target.top))
+				-- (What turns the boxes off: run q9305 measured none in 60 calls.)
+				r:Log(("boxes trusted: Frames follow you moving %s, Edit Mode %s, Shoulder Cam frames option %s"):format(
+					tostring(ns.FramesFollowing and ns.FramesFollowing()), tostring(ns.EditModeActive and ns.EditModeActive()),
+					tostring(ns.db.shoulderCamFrames)))
+				-- The stand-ins: the cursor at (sx, sy), the target under it when inside.
+				local realCursor, realFocus = ns.CursorPosition, ns.MouseFocus
+				local stub = { x = 5, y = 5, at = -1, reads = 0 }
+				local function Inside(x, y) return x >= target.left and x <= target.right and y >= target.bottom and y <= target.top end
+				ns.CursorPosition = function()
+					local now = GetTime()
+					if now ~= stub.at then stub.at, stub.reads = now, stub.reads + 1 end
+					return stub.x, stub.y
+				end
+				ns.MouseFocus = function() return Inside(stub.x, stub.y) and target.entry.frame or nil end
+				ns.perfHoverStubs = function()
+					ns.CursorPosition, ns.MouseFocus, ns.perfHoverStubs = realCursor, realFocus, nil
+				end
+				local width = (UIParent:GetWidth() or 1000) * UIParent:GetEffectiveScale()
+				local height = (UIParent:GetHeight() or 700) * UIParent:GetEffectiveScale()
+				-- (A world spot: high in the middle, away from the target.)
+				local wx, wy = width * 0.5, height * 0.62
+				if Inside(wx, wy) then wy = height * 0.4 end
+				local tx, ty = (target.left + target.right) / 2, (target.bottom + target.top) / 2
+				-- a: the old probe's parts, a round over every frame by kind.
+				local kinds = {}
+				local function Split(label)
+					wipe(kinds)
+					local rounds = 0
+					for _ = 1, 20 do
+						local focus = ns.MouseFocus()
+						for _, entry in ipairs(ns.managed) do
+							local kind = ns.HoverProbeKind(entry)
+							local t0 = debugprofilestop()
+							ns.FrameEntryHovered(entry, focus)
+							local k = kinds[kind] or { ms = 0, n = 0 }
+							kinds[kind] = k
+							k.ms, k.n = k.ms + debugprofilestop() - t0, k.n + 1
+						end
+						rounds = rounds + 1
+						r:Sleep(0)
+					end
+					local parts = {}
+					for kind, k in pairs(kinds) do
+						parts[#parts + 1] = ("%s %d frames %.3f ms"):format(kind, k.n / rounds, k.ms / rounds)
+					end
+					table.sort(parts)
+					r:Log(("a the old probe's round by kind, %s: %s"):format(label, table.concat(parts, ", ")))
+				end
+				stub.x, stub.y = wx, wy
+				Split("over the world")
+				stub.x, stub.y = tx, ty
+				Split("over the faded frame")
+				-- b: the probe alone, old and new, the cursor moving a few px a call.
+				local function ProbeBench(label, x, y, old)
+					local counts = { asked = 0, boxed = 0, kept = 0, measured = 0 }
+					local state = ns.hoverProbeState()
+					state.counts = not old and counts or nil
+					local result = Bench(r, "hover-" .. label:gsub("[^%w]+", "-"), "HoverProbe " .. label, function()
+						ns.HoverProbe()
+					end, { before = function(i)
+						ns.perfOld = old and { hover = true } or nil
+						stub.x, stub.y = x + (i % 5), y + (i % 3)
+					end })
+					ns.perfOld, state.counts = nil, nil
+					if result and not old then
+						r:Log(("    new: a call asks %.1f frames, %.1f answered by a box, %.1f left as they were; %d boxes "
+							.. "measured in %d calls"):format(counts.asked / result.calls, counts.boxed / result.calls,
+							counts.kept / result.calls, counts.measured, result.calls))
+						result.asked, result.boxed = counts.asked / result.calls, counts.boxed / result.calls
+					end
+					return result
+				end
+				local worldOld = ProbeBench("over the world, old", wx, wy, true)
+				local worldNew = ProbeBench("over the world, new", wx, wy, false)
+				local overOld = ProbeBench("over the faded frame, old", tx, ty, true)
+				local overNew = ProbeBench("over the faded frame, new", tx, ty, false)
+				-- c: the mouse walking: world 1.5 s, onto the target by 2.5 s, about on
+				-- it to 3 s, off to the world till 4 s. The faded frame let fade first.
+				local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+					and Enum.AddOnProfilerMetric.LastTime
+				local function Path(t)
+					if t < 1.5 then return width * (0.1 + 0.3 * t / 1.5), wy end
+					if t < 2.5 then
+						local k = t - 1.5
+						return width * 0.4 + (tx - width * 0.4) * k, wy + (ty - wy) * k
+					end
+					if t < 3 then return tx + (t * 400 % 7) - 3, ty + (t * 300 % 5) - 2 end
+					return tx + (wx - tx) * (t - 3), ty + (wy - ty) * (t - 3)
+				end
+				local function FadedOut()
+					return Within(r, 6, function() return (target.entry.alpha or 1) < 0.05 and not target.entry.hoverWas end)
+				end
+				local function Window(label, old)
+					stub.x, stub.y = wx, wy
+					r:Sleep(0.3)
+					local faded = FadedOut()
+					local ticks, worldTicks, passes, probes, sum, frames = 0, 0, 0, 0, 0, 0
+					local wanted, update, probe = ns.FramesPassWanted, ns.UpdateFrames, ns.HoverProbe
+					local startAt, enterAt, seenAt, fadeAt = GetTime(), nil, nil, nil
+					local alpha0 = target.entry.alpha or 0
+					ns.FramesPassWanted = function(...)
+						ticks = ticks + 1
+						if GetTime() - startAt < 1.5 then worldTicks = worldTicks + 1 end
+						return wanted(...)
+					end
+					ns.UpdateFrames = function(...) passes = passes + 1 return update(...) end
+					ns.HoverProbe = function(...) probes = probes + 1 return probe(...) end
+					local reads0 = stub.reads -- (a frame's first ask: a GetCursorPosition read, as the real one)
+					local reader = CreateFrame("Frame")
+					reader:SetScript("OnUpdate", function()
+						local t = GetTime() - startAt
+						stub.x, stub.y = Path(math.min(t, 4))
+						if not enterAt and Inside(stub.x, stub.y) then enterAt = GetTime() end
+						if enterAt and not seenAt and target.entry.hoverWas then seenAt = GetTime() end
+						if enterAt and not fadeAt and (target.entry.alpha or 0) > alpha0 + 0.001 then fadeAt = GetTime() end
+						if metric then
+							local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
+							if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+								sum, frames = sum + value, frames + 1
+							end
+						end
+					end)
+					ns.perfOld = old
+					r:Sleep(4)
+					ns.perfOld = nil
+					reader:SetScript("OnUpdate", nil)
+					ns.FramesPassWanted, ns.UpdateFrames, ns.HoverProbe = wanted, update, probe
+					local result = { label = label, ticks = ticks / 4, worldTicks = worldTicks / 1.5,
+						reads = (stub.reads - reads0) / 4,
+						passes = passes / 4, probes = probes / 4, ms = frames > 0 and sum / frames or nil,
+						fps = GetFramerate(), faded = faded and true or false,
+						seen = enterAt and seenAt and seenAt - enterAt or nil, fade = enterAt and fadeAt and fadeAt - enterAt or nil }
+					r:Log(("c %s: %.1f ticks a second (over the world %.1f), %.1f cursor reads a second, "
+						.. "%.1f probes and %.1f frames passes a second, us %s ms a frame at %.0f fps; on the frame: hover seen "
+						.. "%s s, fading in %s s after (faded first %s)"):format(label, result.ticks, result.worldTicks,
+						result.reads, result.probes, result.passes,
+						result.ms and ("%.3f"):format(result.ms) or "?", result.fps,
+						result.seen and ("%.3f"):format(result.seen) or "never", result.fade and ("%.3f"):format(result.fade) or "never",
+						tostring(result.faded)))
+					return result
+				end
+				local windows = {}
+				for round = 1, 2 do
+					windows[#windows + 1] = Window(("old %d"):format(round), { hover = true })
+					windows[#windows + 1] = Window(("new %d"):format(round), nil)
+				end
+				ns.perfHoverStubs()
+				local function Mean(from, key)
+					local total, n = 0, 0
+					for i = from, #windows, 2 do
+						if windows[i][key] then total, n = total + windows[i][key], n + 1 end
+					end
+					return n > 0 and total / n or nil
+				end
+				local old = { ticks = Mean(1, "ticks"), worldTicks = Mean(1, "worldTicks"), reads = Mean(1, "reads"),
+					ms = Mean(1, "ms"), probes = Mean(1, "probes"), passes = Mean(1, "passes"), seen = Mean(1, "seen") }
+				local new = { ticks = Mean(2, "ticks"), worldTicks = Mean(2, "worldTicks"), reads = Mean(2, "reads"),
+					ms = Mean(2, "ms"), probes = Mean(2, "probes"), passes = Mean(2, "passes"), seen = Mean(2, "seen") }
+				local client, build = Client()
+				Save({ step = "hoverprobe", label = "the mouse's hover path in CineMode", at = time(), client = client,
+					build = build, windows = windows, probe = { worldOld = worldOld and worldOld.avg,
+					worldNew = worldNew and worldNew.avg, overOld = overOld and overOld.avg, overNew = overNew and overNew.avg } })
+				local function Ms(v) return v and ("%.3f"):format(v) or "?" end
+				r:Log(("ANSWER b the probe a call: over the world %s ms (old %s), over the faded frame %s ms (old %s)"):format(
+					Ms(worldNew and worldNew.avg), Ms(worldOld and worldOld.avg), Ms(overNew and overNew.avg),
+					Ms(overOld and overOld.avg)))
+				r:Log(("ANSWER c the mouse walking: %.1f ticks a second (old %.1f), over the world %.1f (old %.1f), %.1f "
+					.. "cursor reads a second (old %.1f), %.1f probes (old %.1f), %.1f frames passes (old %.1f), %s ms a frame "
+					.. "(old %s); hover seen %s s after reaching the frame (old %s)"):format(new.ticks or 0, old.ticks or 0,
+					new.worldTicks or 0, old.worldTicks or 0, new.reads or 0, old.reads or 0, new.probes or 0, old.probes or 0,
+					new.passes or 0, old.passes or 0, Ms(new.ms), Ms(old.ms), Ms(new.seen), Ms(old.seen)))
+				-- (The tick not running (offline, no frames, a coarse clock): nothing to judge.)
+				if (old.ticks or 0) > 0 then
+					if worldOld and worldNew then
+						r:Verdict(worldNew.avg < worldOld.avg, ("the probe over the world cheaper: %.3f ms (old %.3f)"):format(
+							worldNew.avg, worldOld.avg))
+						-- (Over the world most frames go by where the cursor is: a box answers them.
+						-- Run q9305: none did, 79 asked a call.)
+						r:Verdict((worldNew.boxed or 0) > (worldNew.asked or 0), ("over the world, boxes answer more frames than "
+							.. "are asked: %.1f boxed, %.1f asked a call"):format(worldNew.boxed or 0, worldNew.asked or 0))
+					end
+					r:Verdict((new.worldTicks or 99) < (old.worldTicks or 0) * 0.7, ("fewer ticks moving over the world: %.1f "
+						.. "a second (old %.1f)"):format(new.worldTicks or 0, old.worldTicks or 0))
+					r:Verdict((new.reads or 99) < (old.reads or 0) * 0.7, ("fewer cursor reads: %.1f a second (old %.1f)")
+						:format(new.reads or 0, old.reads or 0))
+					for _, w in ipairs(windows) do
+						local fps = w.fps and w.fps > 0 and w.fps or 30
+						r:Verdict(w.seen ~= nil and w.seen <= 0.06 + 1.5 / fps, ("%s: the hover seen %s s after reaching the "
+							.. "frame (0.06 s and a frame at most)"):format(w.label, w.seen and ("%.3f"):format(w.seen) or "never"))
+					end
+				end
+			end },
 	},
 	putBack = function()
 		ns.perfOld = nil
+		if ns.perfHoverStubs then ns.perfHoverStubs() end -- (the hoverprobe step cut short: the real cursor back)
 		if ns.settleCheckSnoozed and ns.Unsnooze then -- (the settlecheck step cut short with CineMode off)
 			ns.settleCheckSnoozed = nil
 			ns.Unsnooze()

@@ -2477,15 +2477,19 @@ end
 ns.OncePerFrame = OncePerFrame
 -- The cursor's place, read once a frame for everything that asks (the tick,
 -- the hover checks, the cameras...): GetCursorPosition's two values.
+-- (reads: the game's GetCursorPosition calls so far, for Dev/PerfTest.lua's
+-- hoverprobe step: ns.CursorReads.)
 do
-	local cursor = { at = -1, x = 0, y = 0 }
+	local cursor = { at = -1, x = 0, y = 0, reads = 0 }
 	function ns.CursorPosition()
 		local now = GetTime()
 		if now ~= cursor.at then
 			cursor.at, cursor.x, cursor.y = now, GetCursorPosition()
+			cursor.reads = cursor.reads + 1
 		end
 		return cursor.x, cursor.y
 	end
+	function ns.CursorReads() return cursor.reads end
 end
 
 -- Talking to an NPC: their windows, plus quest givers, gossip and the flight
@@ -4233,6 +4237,25 @@ local framesPass = { elapsed = 0, sinceFull = 0, fightWait = 0.125, fightSettled
 local IDLE_PASS = 0.5 -- (seconds: the frames pass out of CineMode, all settled)
 local CINE_IDLE_PASS = 0.25 -- (seconds: in CineMode, out of fights, all settled and nothing changed)
 local CINE_SLOW_PASS = 1 -- (seconds: the same, and the Calm Timer over with the settings closed, ns.SlowChecks)
+-- The mouse moved (ns.Pace's read, every idleTick.MOUSE_EVERY seconds): with
+-- the frames faded at the last pass, the hover probe at once (Frames.lua's
+-- ns.HoverProbe: on or off a faded frame?). true: the tick must run now, for
+-- the frames pass (something changed, the probe errored, or nothing to probe:
+-- out of CineMode with unit frame parts hidden, the pass decides as before).
+-- false: the move counts as where the pass last was (pass.x, pass.y), and the
+-- tick keeps its quiet pace. It held the full pace the whole move before.
+function framesPass.MouseProbe(p)
+	local pass = framesPass
+	local fadeOn = ns.lastCinematic or ns.previewRows ~= nil or ns.layoutFadeUntil ~= nil or ns.fadeDemo == true
+	if not (fadeOn and pass.fadeOn and pass.x and ns.HoverProbe) then return true end
+	if p.x == pass.x and p.y == pass.y then return false end
+	pass.probedAt = p.readAt
+	if Step(ns.HoverProbe) == false then
+		pass.x, pass.y = p.x, p.y
+		return false
+	end
+	return true
+end
 
 -- The idle tick: with nothing moving (every frame settled, no fight, camera,
 -- move, fade or effect under way, the mouse and keys still), the tick runs
@@ -4267,6 +4290,13 @@ function idleTick.TooltipHolds()
 	return ns.TooltipsHandled ~= nil and ns.TooltipsHandled() and Flag(GameTooltip:IsShown())
 		and ((ns.perfOld and ns.perfOld.tooltip) or GetTime() - (ns.tooltipShownAt or -math.huge) < idleTick.TOOLTIP_HOLD)
 		or false
+end
+-- (The mouse read every MOUSE_EVERY seconds while it can bring a frame up:
+-- ns.Pace. A tooltip shown with the Tooltips page on: the mouse moving keeps
+-- the full pace for its checks.)
+idleTick.MOUSE_EVERY = 0.06
+function idleTick.TooltipUp()
+	return ns.TooltipsHandled ~= nil and ns.TooltipsHandled() and Flag(GameTooltip:IsShown()) or false
 end
 -- (Profiling only: the first of ns.Pace's reasons that holds.)
 function idleTick.BusyWhy(now, fight, cine, mouseMoved, unitParts)
@@ -4308,11 +4338,27 @@ function ns.Pace()
 	end
 	local cine = ns.lastCinematic
 	-- (The mouse moving: in CineMode it may come onto a faded frame; out of it
-	-- it matters over unit frames with parts hidden. The full pace while it moves.)
+	-- it matters over unit frames with parts hidden. Read only then, every
+	-- MOUSE_EVERY seconds: the hover probe's own pace, so a frame under the
+	-- mouse still starts fading in within it. A move found brings the tick's
+	-- probe at once (the tick, Core.lua's OnUpdate: framesPass.MouseProbe), not
+	-- the full pace: the tick ran ~33 times a second for a probe that answers
+	-- at most ~16, and read the cursor every frame out of CineMode for nothing.
+	-- pace.x, pace.y: the last read (nil when not read). ns.perfOld.hover: every
+	-- frame and the full pace, as before.)
 	local unitParts = ns.AnyUnitPartHidden and ns.AnyUnitPartHidden() or false
-	local x, y = ns.CursorPosition()
-	local mouseMoved = x ~= pace.x or y ~= pace.y
-	pace.x, pace.y = x, y
+	local hoverOld = ns.perfOld and ns.perfOld.hover
+	local watch = cine or unitParts or ns.previewRows or ns.layoutFadeUntil or ns.fadeDemo
+	local mouseMoved = false
+	if hoverOld or (watch and now - (pace.readAt or -math.huge) >= idleTick.MOUSE_EVERY) then
+		pace.readAt = now
+		local x, y = ns.CursorPosition()
+		mouseMoved = x ~= pace.x or y ~= pace.y
+		pace.x, pace.y = x, y
+	elseif not watch then
+		pace.x, pace.y, pace.readAt = nil, nil, nil
+	end
+	pace.mouseMoved = mouseMoved and (cine or unitParts) and true or false
 	-- (The game's answers that change slower than a frame and have events
 	-- of their own (a flight, death, chat typing, a tooltip, Chat Cam's
 	-- immersive): asked again every CINE seconds while it's been quiet,
@@ -4348,7 +4394,10 @@ function ns.Pace()
 		or (cine and ns.framesWake) or ns.previewRows or ns.layoutFadeUntil
 		or ns.fadeDemo or ns.effectsDemo or ns.plateDemo
 		or walkOld
-		or (mouseMoved and (cine or unitParts))
+		-- (The mouse moving keeps the full pace only as before (ns.perfOld.hover)
+		-- or under a shown tooltip the Tooltips page handles: its checks ran at
+		-- the full pace while the mouse moved, kept.)
+		or (pace.mouseMoved and (hoverOld or idleTick.TooltipUp()))
 	if not busy then
 		-- (ns.perfOld.pace: asked every frame as before 9348222, Dev/PerfTest.lua's turn step.)
 		if not (pace.quiet and pace.slowAt and now - pace.slowAt < idleTick.CINE) or (ns.perfOld and ns.perfOld.pace) then
@@ -4681,7 +4730,10 @@ local function OnUpdate(_, elapsed)
 	-- in is the one thing that can't wait. Nothing moving otherwise: a longer
 	-- wait, ns.Pace above.)
 	local p = ns.Pace()
-	if not p.fightStarted and (accumulated < TICK or accumulated < idleTick.Wait(p)) then
+	-- (The mouse moved (ns.Pace's read): the hover probe now, and the tick only
+	-- when it found something to do, framesPass.MouseProbe.)
+	local mouseTick = p.mouseMoved and not (ns.perfOld and ns.perfOld.hover) and framesPass.MouseProbe(p)
+	if not p.fightStarted and not mouseTick and (accumulated < TICK or accumulated < idleTick.Wait(p)) then
 		return
 	end
 	elapsed, accumulated = accumulated, 0
@@ -4764,11 +4816,16 @@ local function OnUpdate(_, elapsed)
 	-- (The welcome window's Fading UI demo: the frames as in CineMode, ShowMe.lua.)
 	local fadeOn = cinematic or ns.previewRows ~= nil or ns.layoutFadeUntil ~= nil or ns.fadeDemo == true
 	local fight = InCombatLockdown() or Flag(UnitAffectingCombat("player"))
-	local x, y = ns.CursorPosition()
 	-- (Out of CineMode the mouse only matters over a unit frame with parts
-	-- hidden, Unit Frames page: they come up under it.)
-	if not fadeOn and not (ns.AnyUnitPartHidden and ns.AnyUnitPartHidden()) then
-		x, y = 0, 0
+	-- hidden, Unit Frames page: they come up under it. Where it matters, ns.Pace's
+	-- last read, every MOUSE_EVERY seconds (read here only when it had none:
+	-- CineMode just starting); otherwise not read at all. ns.perfOld.hover: read
+	-- every tick, as before.)
+	local hoverOld = ns.perfOld and ns.perfOld.hover
+	local x, y = 0, 0
+	if fadeOn or (ns.AnyUnitPartHidden and ns.AnyUnitPartHidden()) then
+		x, y = p.x, p.y
+		if hoverOld or x == nil then x, y = ns.CursorPosition() end
 	end
 	-- Out of CineMode (the Subtle profile's normal UI) with every frame
 	-- settled, nearly every frame is just up as usual: the pass then runs
@@ -4780,7 +4837,11 @@ local function OnUpdate(_, elapsed)
 	-- when it's now on or off a faded frame, ns.HoverProbe (Frames.lua), asked
 	-- every 0.06 seconds at most (the pass's old pace for a moving mouse).
 	-- Otherwise it counts as where it was. (An error in it: the pass, as before.)
-	if fadeOn and pass.fadeOn and pass.x and (x ~= pass.x or y ~= pass.y) and ns.HoverProbe then
+	-- (Now asked as ns.Pace reads the move, framesPass.MouseProbe, before the
+	-- tick: here only as before, ns.perfOld.hover, or when that read found no
+	-- pass to compare with yet.)
+	if fadeOn and pass.fadeOn and pass.x and (x ~= pass.x or y ~= pass.y) and ns.HoverProbe
+		and (hoverOld or pass.probedAt ~= p.readAt) then
 		local now = GetTime()
 		if now - (pass.probedAt or 0) < 0.06 then
 			x, y = pass.x, pass.y -- (asked again next tick)

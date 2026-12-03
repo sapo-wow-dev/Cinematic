@@ -389,4 +389,86 @@ ns.perfOld = { rest = true }
 Check(Second() == 30, "ns.perfOld.rest (the bench's old code): every tick, as before")
 ns.perfOld = nil
 
+-- The mouse (2026-12-03): ns.Pace reads the cursor only while it can bring
+-- something up (CineMode, a unit frame part hidden, a preview or demo), every
+-- idleTick.MOUSE_EVERY seconds (the hover probe's own pace), and a move no
+-- longer holds the full pace: the tick runs for it only when the probe says
+-- something changed (Core.lua's framesPass.MouseProbe). It read the cursor
+-- every frame, and held the tick at ~33 a second for a probe answering ~16.
+-- ns.perfOld.hover: as before. A second at 80 fps, the mouse moving every
+-- frame: the reads, frames busy, and the ticks as Core.lua's OnUpdate runs
+-- them (probeSays: what the probe answers each move).
+local mouse = { x = 100, y = 100, reads = 0 }
+ns.CursorPosition = function() mouse.reads = mouse.reads + 1 return mouse.x, mouse.y end
+local function MouseSecond(moving, probeSays)
+	mouse.reads = 0
+	local busy, ticks, acc, moved = 0, 0, 0, 0
+	local firstMove
+	for frame = 1, 80 do
+		now = now + 1 / 80
+		acc = acc + 1 / 80
+		if moving then mouse.x = mouse.x + 1 end
+		local p = ns.Pace()
+		if not p.quiet then busy = busy + 1 end
+		if p.mouseMoved then
+			moved = moved + 1
+			firstMove = firstMove or frame
+		end
+		local mouseTick = p.mouseMoved and not (ns.perfOld and ns.perfOld.hover) and probeSays
+		if p.fightStarted or mouseTick or (acc >= 0.03 and acc >= math.max(0.03, p.wait)) then
+			ticks, acc = ticks + 1, 0
+		end
+	end
+	return { reads = mouse.reads, busy = busy, ticks = ticks, moved = moved, firstMove = firstMove }
+end
+ns.lastCinematic = true
+Step(settle + 0.1)
+local s = MouseSecond(false)
+Check(s.busy == 0 and s.reads <= 18, ("CineMode, the mouse still: quiet, %d reads a second (every %.2f s)")
+	:format(s.reads, idle.MOUSE_EVERY))
+s = MouseSecond(true, false)
+Check(s.reads <= 18 and s.reads >= 14, ("CineMode, the mouse moving: %d cursor reads a second (old: every frame, 80)")
+	:format(s.reads))
+Check(s.busy == 0 and s.ticks <= 11, ("CineMode, moving over nothing (the probe: no change): quiet, %d ticks a second "
+	.. "(old ~33)"):format(s.ticks))
+Check(s.moved >= 14, ("...the probe asked at each read: %d moves a second seen"):format(s.moved))
+s = MouseSecond(true, true)
+Check(s.ticks >= 14 and s.ticks <= 30, ("CineMode, moving over faded frames (the probe: changed each time): %d ticks a "
+	.. "second, one each read"):format(s.ticks))
+-- (A move seen within MOUSE_EVERY and a frame: the hover's delay as before.)
+Step(1)
+mouse.x = mouse.x + 5
+local seenAfter
+for frame = 1, 10 do
+	if ns.Pace().mouseMoved then seenAfter = frame break end
+	now = now + 1 / 80
+end
+Check(seenAfter and (seenAfter - 1) / 80 <= idle.MOUSE_EVERY + 1 / 80, ("a move seen %s s after it (at most %.2f s "
+	.. "and a frame)"):format(seenAfter and ("%.3f"):format((seenAfter - 1) / 80) or "never", idle.MOUSE_EVERY))
+ns.perfOld = { hover = true }
+s = MouseSecond(true, false)
+Check(s.reads >= 79 and s.busy >= 79, ("ns.perfOld.hover (the bench's old code): %d reads, %d frames busy a second, "
+	.. "as before"):format(s.reads, s.busy))
+ns.perfOld = nil
+-- A tooltip shown with the Tooltips page on: a moving mouse keeps the full
+-- pace for its checks, as before.
+ns.db.handleTooltips, tooltipShown, ns.tooltipShownAt = true, true, now - 5
+s = MouseSecond(true, false)
+Check(not ns.TooltipsHandled() or s.busy >= 10, ("a tooltip up (Tooltips page on), the mouse moving: busy at each "
+	.. "read (%d frames)"):format(s.busy))
+ns.db.handleTooltips, tooltipShown = false, false
+-- Out of CineMode, no unit frame part hidden: never read.
+ns.lastCinematic = false
+Step(settle + 0.1)
+s = MouseSecond(true, false)
+Check(s.reads == 0 and s.busy == 0, ("out of CineMode, nothing hidden, the mouse moving: %d cursor reads, %d frames "
+	.. "busy (none)"):format(s.reads, s.busy))
+-- With a unit frame part hidden: read at the probe's pace, each move a tick.
+ns.AnyUnitPartHidden = function() return true end
+s = MouseSecond(true, true)
+Check(s.reads <= 18 and s.reads >= 14 and s.ticks >= 14, ("out of CineMode, a unit frame part hidden: %d reads, %d "
+	.. "ticks a second (each move a tick: the pass decides)"):format(s.reads, s.ticks))
+ns.AnyUnitPartHidden = function() return false end
+ns.lastCinematic = true
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

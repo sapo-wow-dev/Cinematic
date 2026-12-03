@@ -1676,9 +1676,12 @@ do
 				piece:SetFrameLevel(frame:GetFrameLevel() + 50)
 				piece:SetToplevel(not ns.shoulderSelfHoldFront)
 				piece:Show()
+				-- (A change: the hover probe asks every frame again, Frames.lua.)
+				if ns.hoverStandIn[piece] ~= frame then ns.hoverStandInVersion = (ns.hoverStandInVersion or 0) + 1 end
 				ns.hoverStandIn[piece] = frame
 			else
 				piece:Hide()
+				if ns.hoverStandIn[piece] ~= nil then ns.hoverStandInVersion = (ns.hoverStandInVersion or 0) + 1 end
 				ns.hoverStandIn[piece] = nil
 			end
 		end
@@ -4149,6 +4152,11 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	end
 end)
 ns.ShoulderFollowStep = FollowStep -- (Dev/PerfTest.lua's step 9)
+-- (Frames moved by Frames follow you now: the hover probe's boxes can't be
+-- trusted while they are, Frames.lua's ns.HoverProbe. Resting at their
+-- spots (followRest.steady): they stay put, the boxes hold. Run q9305: held
+-- while resting too, no box was used.)
+function ns.FramesFollowing() return next(followed) ~= nil and not followRest.steady end
 
 function UpdateFollow()
 	if ns.db and ShoulderOn() and ns.db.shoulderCamFrames or next(followed) then

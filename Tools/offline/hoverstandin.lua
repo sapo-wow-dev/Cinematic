@@ -35,6 +35,8 @@ local entry = { frame = faded, group = "unitframes" }
 
 local db = ns.db
 db.mouseover = true
+-- (The frame faded: the probe skips everything with nothing faded, ns.FadedEntryCount.)
+ns.FadedEntryCount = function() return 1 end
 local managed = ns.managed
 ns.managed = { entry }
 local function Over(onFrame)
@@ -45,16 +47,36 @@ local function Over(onFrame)
 	return entry.hoverWas
 end
 
+-- (A stand-in set as Shoulder Cam sets one: its version moved, so the probe
+-- asks again with the same frame under the mouse.)
+local function StandIn(piece, frame)
+	ns.hoverStandIn[piece] = frame
+	ns.hoverStandInVersion = (ns.hoverStandInVersion or 0) + 1
+end
 Check("mouse on the frame's own child: hovered", Over(child) == true)
 Check("mouse on another frame: not hovered", Over(other) == false)
-ns.hoverStandIn[standIn] = faded
+StandIn(standIn, faded)
 Check("mouse on its stand-in: hovered", Over(standIn) == true)
-ns.hoverStandIn[standIn] = nil
+StandIn(standIn, nil)
 Check("stand-in let go: not hovered", Over(standIn) == false)
 -- (A stand-in pointing back at itself through a parent never loops.)
-ns.hoverStandIn[standIn] = standIn
+StandIn(standIn, standIn)
 Check("a stand-in loop: answers, not hovered", Over(standIn) == false)
-ns.hoverStandIn[standIn] = nil
+StandIn(standIn, nil)
+-- (The same frame under the mouse, nothing changed: its answer stands, not
+-- asked again (the probe's focus list, 2026-12-03).)
+local asked = 0
+local isVisible = faded.IsVisible
+faded.IsVisible = function() asked = asked + 1 return true end
+Over(child)
+now = now + 0.1
+ns.HoverProbe() -- (no change now: the frame under the mouse kept; a change leaves it to the pass)
+local before = asked
+now = now + 0.1
+ns.HoverProbe()
+Check("the same frame under the mouse: not asked again", asked == before and entry.hoverWas == true,
+	("%d asks, hovered %s"):format(asked - before, tostring(entry.hoverWas)))
+faded.IsVisible = isVisible
 ns.managed = managed
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
