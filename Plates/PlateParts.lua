@@ -4699,6 +4699,10 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 	elseif coloursLevel ~= colours then
 		levels.KindColors = ns.Approach(coloursLevel, colours, elapsed,
 			colours > coloursLevel and ns.FadeInTime() or ns.FadeOutTime())
+		-- (Fading: the plates' pass keeps running for it (Effects.lua's plates.quiet),
+		-- as for the parts above. It stopped part way, the pass resting on a quiet
+		-- frame. Audit 2026-12-03, F4.)
+		changed = true
 	end
 	if coloursLevel ~= levels.KindColors and not iconsChanged then
 		RefreshMarks()
