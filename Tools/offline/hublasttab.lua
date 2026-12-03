@@ -14,6 +14,17 @@ end
 
 local function Saved() return ns.db.hubLastTab and ns.db.hubLastTab["Card Vision"] end
 
+-- (Before any page is made (made when first needed since 2026-12-03): Quick's tab is known already.)
+do
+	local icon
+	for _, each in ipairs(ns.HubIcons and ns.HubIcons("Style") or {}) do
+		if each.name == "Nameplate Style" then icon = each.frame end
+	end
+	local tab = icon and ns.LastHubTab(icon)
+	Check(tab and tab.english == "Nameplate Quick", "no page made yet: the Nameplates line opens Quick ("
+		.. tostring(tab and tab.english) .. ")")
+end
+
 ns.db.hubLastTab = { ["Card Vision"] = "Card Settings" }
 wow.Fire("PLAYER_ENTERING_WORLD", false, true) -- (a /reload)
 Check(Saved() == "Card Settings", "a /reload keeps the tab last open (" .. tostring(Saved()) .. ")")
@@ -47,6 +58,28 @@ Open("Trigger Priority")
 Check(Last("Triggers") == "Trigger Priority", "Triggers' Priority tab is saved (" .. tostring(Last("Triggers")) .. ")")
 Open("Trigger Settings")
 Check(Last("Triggers") == nil, "Trigger Settings isn't saved: the list next time (" .. tostring(Last("Triggers")) .. ")")
+
+-- Style > Nameplates (its icon, its left list line: ns.LastHubTab) opens Quick, its first tab, with
+-- nothing saved (the user 2026-12-03: "when i open it from the nav panel it takes me to default").
+-- Default picked is kept: opens Default next time, not Quick again.
+local plateIcon
+for _, each in ipairs(ns.HubIcons and ns.HubIcons("Style") or {}) do
+	if each.name == "Nameplate Style" then plateIcon = each.frame end
+end
+Check(plateIcon ~= nil, "the Style hub has the Nameplate Style icon")
+if plateIcon then
+	local function Opens() local tab = ns.LastHubTab(plateIcon) return tab and tab.english end
+	ns.db.hubLastTab = {}
+	Check(Opens() == "Nameplate Quick", "nothing saved: the Nameplates line opens Quick (" .. tostring(Opens()) .. ")")
+	Open("Nameplate Style")
+	Check(Opens() == "Nameplate Style", "Default picked: it opens Default next time (" .. tostring(Opens()) .. ")")
+	if not ns.isRetail then -- (no Layout page on retail yet: PlateLayoutPage.lua)
+		Open("Nameplate Layout")
+		Check(Opens() == "Nameplate Layout", "Layout picked: it opens Layout next time (" .. tostring(Opens()) .. ")")
+	end
+	Open("Nameplate Quick")
+	Check(Opens() == "Nameplate Quick", "Quick picked: it opens Quick next time (" .. tostring(Opens()) .. ")")
+end
 
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 if failed > 0 then os.exit(1) end

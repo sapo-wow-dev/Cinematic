@@ -3823,5 +3823,44 @@ ns.TestKit.Define({
 			db.plateLayoutData = saved
 			ns.PlateLayoutChanged()
 		end },
+		-- (The user 2026-12-03: "when i open it from the nav panel it takes me to default". Style >
+		-- Interface > Nameplates > Nameplates in the left list, as a click opens it: Quick, its first tab,
+		-- with no tab saved; Default once you've picked it. Your saved tab put back after.)
+		{ key = "navline", title = "Style > Nameplates in the left list opens Quick, Default once picked", handsOff = true,
+			run = function(r)
+			if not (ns.OpenOptions and ns.SettingsPageCanvas and ns.HubTileShowing) then return r:Skip(NoStyle()) end
+			local db = ns.GetDB()
+			r:Set("styleGeneral", true)
+			db.hubLastTab = db.hubLastTab or {}
+			local saved = db.hubLastTab["Nameplate Style"]
+			r:Log("  your saved Nameplates tab: " .. S(saved))
+			local LINE = "Style/Interface/Nameplates/Nameplate Style"
+			local function Showing()
+				for _, name in ipairs({ "Nameplate Quick", "Nameplate Style", "Nameplate Layout", "Cast Bar Style" }) do
+					local canvas = ns.SettingsPageCanvas(name)
+					local shown = canvas and ns.HubTileShowing(canvas)
+					if shown and canvas:IsVisible() then return shown end
+				end
+			end
+			local function FromLine(wanted, text)
+				if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+				r:Sleep(0.5)
+				pcall(ns.OpenOptions, LINE)
+				local openedAt = GetTime()
+				r:WaitFor(nil, { handsOff = true, check = function()
+					if Showing() == wanted then return "up" end
+					if GetTime() - openedAt > 5 then return "timeout" end
+				end })
+				r:Verdict(Showing() == wanted, text .. " (" .. S(Showing()) .. ")")
+				r:Shot(text, nil)
+			end
+			db.hubLastTab["Nameplate Style"] = nil
+			FromLine("Nameplate Quick", "no tab saved: the left list's Nameplates line opens Quick")
+			pcall(ns.OpenOptions, "Nameplate Style")
+			r:Sleep(0.5)
+			r:Verdict(db.hubLastTab["Nameplate Style"] == "Nameplate Style", "Default picked is saved (" .. S(db.hubLastTab["Nameplate Style"]) .. ")")
+			FromLine("Nameplate Style", "Default picked: the line opens Default again")
+			db.hubLastTab["Nameplate Style"] = saved
+		end },
 	},
 })

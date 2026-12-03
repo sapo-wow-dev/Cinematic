@@ -3925,7 +3925,9 @@ do
 			db.hubLastTab = db.hubLastTab or {}
 			-- (forget: one event's or trigger's own page, its pick held only in
 			-- memory: the icon's list page next time instead, 2026-11-20.)
-			db.hubLastTab[Lit(tile).english] = tile ~= Lit(tile) and not tile.forget and tile.english or nil
+			-- (The icon's own page saved too, 2026-12-03: an icon whose first tab isn't its own page
+			-- (Nameplate Style's Quick) would open that one again after you'd picked its own.)
+			db.hubLastTab[Lit(tile).english] = not tile.forget and tile.english or nil
 		end
 		-- (A collapsed hub's bands open and close by the page picked: laid out again.)
 		if hub.collapse then Layout(hub) end
@@ -3952,11 +3954,20 @@ do
 	end
 
 	-- The tab last open under an icon (db.hubLastTab, Select), or the icon's
-	-- own; a saved tab no longer under it (renamed, moved) ignored.
+	-- first tab; a saved tab no longer under it (renamed, moved) ignored.
+	-- (First tab: its Show in list's (icon.showIn, ns.ShowInTabs) first under it, the user
+	-- 2026-12-03: Style > Nameplates in the left list opened Default, Quick is first. Else
+	-- the icon's own page. Only on a click, no saved tab: one small list then.)
 	function ns.LastHubTab(icon)
 		local saved = ns.db and ns.db.hubLastTab and ns.db.hubLastTab[icon.english]
 		local tab = saved and byName[saved]
-		if tab and tab ~= icon and Lit(tab) == icon then return tab end
+		if tab and Lit(tab) == icon then return tab end
+		if icon.showIn and ns.ShowInTabs then
+			for _, each in ipairs(ns.ShowInTabs(icon.showIn)) do
+				local first = byName[each[2]]
+				if first and Lit(first) == icon then return first end
+			end
+		end
 		return icon
 	end
 
