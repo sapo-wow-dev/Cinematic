@@ -354,12 +354,14 @@ function Q.Position(state)
 	return at, total, tries
 end
 
+-- The entry's queue id said too, "Queue 1/1, try 2 - q705f - Session: ..."
+-- (the user, 2026-12-03: a session said "run q705f" and the box never named it).
 local function Where(state, entry)
 	local name = tostring(entry and SessionOf(entry) or "?")
 	if #name > 34 then name = name:sub(1, 32) .. "..." end
 	local at, total, tries = Q.Position(state)
-	return ("Queue %d/%d%s - Session: %s%s|r"):format(at, total, tries > 1 and (", try " .. tries) or "",
-		SESSION_COLOR, name)
+	return ("Queue %d/%d%s - %s - Session: %s%s|r"):format(at, total, tries > 1 and (", try " .. tries) or "",
+		tostring(entry and entry.id or "?"), SESSION_COLOR, name)
 end
 
 -- While a queue runs: the kit's Stop queue button, and every kit box starts
