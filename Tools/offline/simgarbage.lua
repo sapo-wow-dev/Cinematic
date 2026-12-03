@@ -360,6 +360,27 @@ do
 		("%s vs the game's %s"):format(tostring(benchChecked), tostring(gameChecked)))
 end
 
+-- The Forever range minute (q77f9, 2026-12-03 06:05, a fight by mobs, plates
+-- crossing 30 yards; Tools/sim/scenarios/calibrate-range-forever): each
+-- plate's range ring answers recorded (inRange, interactN) and the spellbook
+-- and bars carried (79fe588), so ns.UnitWithinYards answers as in the game.
+-- Held: Enemies in yd fade runs within 25% of the game's pace (12.48/s game,
+-- 10.26/s bench; was -54% on the pool minute with no range answers).
+do
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-range-forever --saved "%s" 2>&1')
+		:format(saved))
+	pipe:read("*a")
+	pipe:close()
+	local file = io.open("Tools/sim/calibration/calibrate-range-forever.txt")
+	local text = file and file:read("*a") or ""
+	if file then file:close() end
+	local game, bench = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+%S+[^\n]-Enemies in yd fade\n")
+	game, bench = tonumber(game), tonumber(bench)
+	Check("Enemies in yd fade runs within 25% of the game's pace with the recorded range answers",
+		game and bench and game > 0 and math.abs(bench - game) / game <= 0.25,
+		("%s vs the game's %s"):format(tostring(bench), tostring(game)))
+end
+
 -- The retail minute (simhere, 2026-12-03 05:24, Silvermoon, the level 90
 -- shaman mounted, 22 plates up, the camera turning from 30 s; Tools/sim/
 -- scenarios/calibrate-here-1203-0524-retail): the game's own rows in its
