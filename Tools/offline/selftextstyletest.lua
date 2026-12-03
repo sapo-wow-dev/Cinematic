@@ -47,6 +47,15 @@ ct.GetAlpha = function(self) return self._alpha end
 _G.CombatText = ct
 local text = ct:CreateFontString()
 text.GetTextColor = function() return 1, 0.1, 0.1 end
+-- (As the game draws, Blizzard_CombatText: its OnEvent calls AddMessage, which
+-- sets a line's words, then its color. Audit 2026-12-03: this stand-in set the
+-- line's words with no AddMessage, which the game never does.)
+local drawing = false
+ct.AddMessage = function(_, message) text:SetText(message) end
+ct:SetScript("OnEvent", function(self, event)
+	if event == "COMBAT_TEXT_UPDATE" and drawing then self:AddMessage("+120", nil, 0.1, 1, 0.1) end
+end)
+ct:RegisterEvent("COMBAT_TEXT_UPDATE")
 -- luacheck: pop
 
 local function Tick(seconds)
@@ -72,8 +81,9 @@ local function Has(want)
 end
 -- The game's own message: its event, its text drawn.
 local function Message()
+	drawing = true
 	wow.Fire("COMBAT_TEXT_UPDATE", "HEAL")
-	text:SetText("+120")
+	drawing = false
 	Tick(0.3)
 end
 -- (The kit, not the old start function; Slash.lua's old branch catches the
@@ -101,6 +111,9 @@ Check("no time limit: still waiting", box:find("HEAL YOURSELF ONCE", 1, true) ~=
 Message()
 Tick(4)
 Check("verdict 3: the real one copied", Has("verdict PASS real: 1 copied, 1 shown, the game's hidden true") ~= nil)
+Check("verdict 3: named by its event, in the game's color",
+	Has("hooked true, with no event 0, color game 0.10 1.00 0.10 ours 0.10 1.00 0.10 (tap true)") ~= nil,
+	Has("verdict") and Has("real:"))
 Tick(3)
 Check("verdict 4: the game's back", Has("verdict PASS games:") ~= nil)
 local done = Has("DONE: ")

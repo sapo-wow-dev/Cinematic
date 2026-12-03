@@ -6,12 +6,11 @@
 -- How (proved by /cine debug selftext, Forever 2026-11-20): the game keeps
 -- deciding what shows and its words. Its CombatText frame is hidden (alpha
 -- 0; with its own setting off it draws nothing, so there'd be nothing to
--- copy) and each message it puts on one of its texts (SetText) is copied
--- into a text of ours: the words are secret, but SetText takes them. The
--- event of the same instant (COMBAT_TEXT_UPDATE, its kind plain) says what
--- it is, for each kind's look; a message with none (Low Mana, Low Health)
--- is told by what else happened then. Its color: the game's (read off its
--- text, plain), or the kind's own.
+-- copy) and each message it draws (its AddMessage) is copied into a text of
+-- ours: the words are secret, but SetText takes them. The event its OnEvent
+-- drew it for (COMBAT_TEXT_UPDATE's kind, plain; UNIT_HEALTH for Low Health...)
+-- says what it is, for each kind's look. Its color: the game's (as it gave
+-- it, plain), or the kind's own. (Audit 2026-12-03.)
 --
 -- Where: your spot on the screen. With Follow the Shoulder Cam on and the
 -- camera over your shoulder, across by where it puts you
@@ -111,6 +110,7 @@ for group, kinds in pairs({
 	shield = { "ABSORB_ADDED", "HEAL_ABSORB", "HEAL_CRIT_ABSORB", "PERIODIC_HEAL_ABSORB" },
 	power = { "ENERGIZE", "PERIODIC_ENERGIZE", "RUNE" },
 	combo = { "COMBO_POINTS" },
+	low = { "HEALTH_LOW", "MANA_LOW" },
 	aura = { "SPELL_AURA_START", "SPELL_AURA_END", "SPELL_AURA_START_HARMFUL", "SPELL_AURA_END_HARMFUL" },
 	alert = { "SPELL_ACTIVE", "SPELL_CAST" },
 	combat = { "ENTERING_COMBAT", "LEAVING_COMBAT" },
@@ -288,6 +288,9 @@ local function Show(board, words, group, crit, r, g, b)
 	local db = DB()
 	-- (Merge repeats: the same kind, not a crit, just shown: that one counts
 	-- it, "x3". The words can't be added up (secret), so it shows the latest.)
+	-- (And the same color: one kind has several, a power gain's is its power's
+	-- (mana blue, rage red). "+20 Mana x2" took the rage text's red, audit
+	-- 2026-12-03, Tools/audits/2026-12-03-self-text-merge-color.md.)
 	if db.selfTextMerge ~= false and not crit then
 		local now = GetTime()
 		-- (ns.selfTextMergeWindow: the fight test's own, a run only: real hits
@@ -295,7 +298,8 @@ local function Show(board, words, group, crit, r, g, b)
 		local window = ns.selfTextMergeWindow or MERGE_WINDOW
 		for index = #board.live, 1, -1 do
 			local text = board.live[index]
-			if text.group == group and not text.crit and text.born and now - text.born <= window then
+			if text.group == group and not text.crit and text.born and now - text.born <= window
+				and text.r == r and text.g == g and text.b == b then
 				local count = (text.count or 1) + 1
 				local ok = pcall(text.SetFormattedText, text, "%s x%d", words, count)
 				if ok then
@@ -331,6 +335,7 @@ local function Show(board, words, group, crit, r, g, b)
 	-- (A board not drawn yet: where you are now, so its first text picks the right side.)
 	if board.youX == nil and board.you then board.youX = board.you() or 0 end
 	text.group, text.crit, text.side = group, crit, SideOf(group, board.youX or 0)
+	text.r, text.g, text.b = r, g, b
 	text.born, text.push, text.words, text.count, text.middle = GetTime(), 0, words, 1, nil
 	text.sticky = crit and db.selfTextSticky and true or false
 	text.line = size * GAP
@@ -345,6 +350,7 @@ local function Show(board, words, group, crit, r, g, b)
 	if not board.preview then
 		stats.shown = stats.shown + 1
 		stats.fight.shown = stats.fight.shown + 1
+		stats.lastShown = text -- (its color for /cine debug selftextstyle's step 3)
 		Sound(group)
 	end
 	return text
@@ -432,46 +438,54 @@ function ns.SelfTextNewBoard(previewLayer, anchor, scale, you, lift)
 end
 
 -- Copying the game's -----------------------------------------------------------
--- Each message the game draws, waiting a frame for its event and color:
--- { at, words, region, kind, with }.
+-- The game draws each message with its CombatText's AddMessage (Blizzard_CombatText:
+-- CombatTextMixin:AddMessage; older, the global CombatText_AddMessage), called
+-- from its OnEvent. Our hook on AddMessage keeps the words and color as given
+-- (the words secret or not); our hook on its OnEvent (after the game's) gives
+-- the event that drew it: the kind is the game's own, whatever order the
+-- frames get an event in. Shown a frame later, in the order drawn.
+-- (Audit 2026-12-03, Tools/audits/2026-12-03-self-text-copy.md: the kind
+-- matched by time from our own COMBAT_TEXT_UPDATE swapped two messages of one
+-- frame when ours got the event first; a line the game made after our hook on
+-- its lines wasn't copied till the next refresh, up to 2 s; two messages of
+-- one frame showed newest first.)
+-- Each: { at, words, r, g, b, kind }.
 local waiting = {}
-local context = {} -- { at, what }: your power's type, your health, a fight starting or ending
+local open -- the message AddMessage just gave, till its OnEvent names it
+local comboAt = -1 -- when your combo points last changed (UNIT_POWER_UPDATE COMBO_POINTS)
 
-local function Classify(message)
-	-- (A kind that came before its text sits in the context: given to it here.)
-	if not message.kind then
-		for _, ctx in ipairs(context) do
-			local early = ctx.what:match("^kind:(.+)$")
-			if early and math.abs(ctx.at - message.at) <= SAME then
-				message.kind = early
-				break
-			end
-		end
+-- The kind the game's OnEvent drew for (its messageType, CombatText.lua).
+local EVENT_KIND = { UNIT_HEALTH = "HEALTH_LOW", PLAYER_REGEN_DISABLED = "ENTERING_COMBAT",
+	PLAYER_REGEN_ENABLED = "LEAVING_COMBAT", RUNE_POWER_UPDATE = "RUNE" }
+local function KindOf(event, arg1, arg2)
+	if event == "COMBAT_TEXT_UPDATE" then
+		if Secret(arg1) or type(arg1) ~= "string" then return nil end
+		return arg1
+	elseif event == "UNIT_POWER_UPDATE" then
+		return (not Secret(arg2) and arg2 == "COMBO_POINTS") and "COMBO_POINTS" or "MANA_LOW"
 	end
-	local kind = message.kind
-	if kind then
-		stats.kinds[kind] = (stats.kinds[kind] or 0) + 1
-		local group = KIND[kind] or "other"
-		-- (Combo points come as ENERGIZE: told by your power's type then.)
-		if group == "power" and message.with and message.with.COMBO_POINTS then group = "combo" end
-		return group, kind:find("_CRIT$") ~= nil
-	end
-	stats.noEvent = stats.noEvent + 1
-	local with = message.with or {}
-	if with.fight then return "combat", false end
-	if with.health or with.power then return "low", false end
-	return "other", false
+	return EVENT_KIND[event]
 end
 
--- A kind's color: its own, or the game's (off its text; nil: its usual).
-local function ColorOf(group, region)
+local function Classify(message)
+	local kind = message.kind
+	if not kind then
+		stats.noEvent = stats.noEvent + 1
+		return "other", false
+	end
+	stats.kinds[kind] = (stats.kinds[kind] or 0) + 1
+	local group = KIND[kind] or "other"
+	-- (Combo points come as ENERGIZE: told by your combo points changing in that instant.)
+	if group == "power" and math.abs(comboAt - message.at) <= SAME then group = "combo" end
+	return group, kind:find("_CRIT$") ~= nil
+end
+
+-- A kind's color: its own, or the game's (as it drew it; nil: its usual).
+local function ColorOf(group, r, g, b)
 	if Part(group, "Color") == "custom" then
 		return Part(group, "R") or 1, Part(group, "G") or 1, Part(group, "B") or 1
 	end
-	if region then
-		local ok, r, g, b = pcall(region.GetTextColor, region)
-		if ok and not (Secret(r) or Secret(g) or Secret(b)) and type(r) == "number" then return r, g, b end
-	end
+	if r ~= nil and not (Secret(r) or Secret(g) or Secret(b)) and type(r) == "number" then return r, g, b end
 	local own = BY_ID[group].color
 	return own[1], own[2], own[3]
 end
@@ -487,32 +501,25 @@ local function Drop()
 	stats.fight.dropped = stats.fight.dropped + 1
 end
 
+-- (Oldest first: in the order the game drew them.)
 local function Settle()
 	local now = GetTime()
-	for index = #waiting, 1, -1 do
+	local index = 1
+	while waiting[index] do
 		local message = waiting[index]
 		if now > message.at then
 			table.remove(waiting, index)
-			-- (What else came in its instant.)
-			message.with = {}
-			for _, ctx in ipairs(context) do
-				if math.abs(ctx.at - message.at) <= SAME then message.with[ctx.what] = true end
-			end
+			-- (Drawn outside its OnEvent, no event named it: as it is.)
+			if message == open then open = nil end
 			local group, crit = Classify(message)
-			if not Shows(group) or By() ~= "ours" then
+			if not Shows(group) or By() ~= "ours" or message.words == nil then
 				Drop()
 			else
-				local words = message.words
-				if words == nil then
-					local ok, got = pcall(message.region.GetText, message.region)
-					words = ok and got or nil
-				end
-				if words ~= nil then Show(screen, words, group, crit, ColorOf(group, message.region)) else Drop() end
+				Show(screen, message.words, group, crit, ColorOf(group, message.r, message.g, message.b))
 			end
+		else
+			index = index + 1
 		end
-	end
-	for index = #context, 1, -1 do
-		if now - context[index].at > 1 then table.remove(context, index) end
 	end
 end
 local settler = CreateFrame("Frame")
@@ -522,28 +529,36 @@ ns.SetOnUpdate(settler, function(self)
 	if #waiting == 0 then self:Hide() end
 end)
 
-local hooked = {}
-local function Copied(region, words)
+local function Drawn(words, r, g, b)
 	if By() == "game" then return end
 	stats.copied = stats.copied + 1
 	stats.fight.copied = stats.fight.copied + 1
-	waiting[#waiting + 1] = { at = GetTime(), words = words, region = region }
+	open = { at = GetTime(), words = words, r = r, g = g, b = b }
+	waiting[#waiting + 1] = open
 	settler:Show()
 end
-local function HookTexts()
-	local frame = _G.CombatText
-	if type(frame) ~= "table" or not frame.GetRegions then return 0 end
-	local count = 0
-	for _, region in ipairs({ frame:GetRegions() }) do
-		if region.GetObjectType and region:GetObjectType() == "FontString" then
-			count = count + 1
-			if not hooked[region] then
-				hooked[region] = true
-				hooksecurefunc(region, "SetText", Copied)
-			end
-		end
+local function DrewFor(_, event, arg1, arg2)
+	if open then
+		open.kind = KindOf(event, arg1, arg2)
+		open = nil
 	end
-	return count
+end
+-- (Hooked once, when the game's CombatText is there: it loads on demand.)
+local hookedGame = false
+local function HookGame()
+	if hookedGame then return true end
+	local frame = _G.CombatText
+	if type(frame) ~= "table" or not frame.HookScript then return false end
+	if type(frame.AddMessage) == "function" then
+		hooksecurefunc(frame, "AddMessage", function(_, words, _, r, g, b) Drawn(words, r, g, b) end)
+	elseif type(_G.CombatText_AddMessage) == "function" then
+		hooksecurefunc("CombatText_AddMessage", function(words, _, r, g, b) Drawn(words, r, g, b) end)
+	else
+		return false
+	end
+	frame:HookScript("OnEvent", DrewFor)
+	hookedGame = true
+	return true
 end
 
 -- The game's frame hidden while ours draw (or none): alpha 0, put back as
@@ -575,38 +590,18 @@ local function HideGame(want)
 end
 
 local watcher = CreateFrame("Frame")
-local function Mark(what)
-	context[#context + 1] = { at = GetTime(), what = what }
-end
 watcher:SetScript("OnEvent", function(_, event, ...)
 	if event == "ADDON_LOADED" or event == "PLAYER_ENTERING_WORLD" then
 		ns.Guard(ns.RefreshSelfTextStyle)
 		return
 	end
 	if By() == "game" then return end
-	if event == "COMBAT_TEXT_UPDATE" then
-		local kind = ...
-		if Secret(kind) or type(kind) ~= "string" then return end
-		-- (The game's handler ran first: its text is waiting, from this instant.)
-		local now = GetTime()
-		for index = #waiting, 1, -1 do
-			local message = waiting[index]
-			if not message.kind and math.abs(message.at - now) <= SAME then
-				message.kind = kind
-				return
-			end
-		end
-		-- (None yet: the text comes after; kept as context for it.)
-		Mark("kind:" .. kind)
-	elseif event == "UNIT_POWER_UPDATE" then
+	if event == "UNIT_POWER_UPDATE" then
 		local _, power = ...
-		Mark(not Secret(power) and power == "COMBO_POINTS" and "COMBO_POINTS" or "power")
-	elseif event == "UNIT_HEALTH" then
-		Mark("health")
-	else -- PLAYER_REGEN_DISABLED / ENABLED
+		if not Secret(power) and power == "COMBO_POINTS" then comboAt = GetTime() end
+	elseif event == "PLAYER_REGEN_DISABLED" then
 		-- (A new fight: its own counts, for the page's Last fight chip.)
-		if event == "PLAYER_REGEN_DISABLED" then stats.fight = { copied = 0, shown = 0, dropped = 0 } end
-		Mark("fight")
+		stats.fight = { copied = 0, shown = 0, dropped = 0 }
 	end
 end)
 watcher:RegisterEvent("ADDON_LOADED")
@@ -641,24 +636,19 @@ function ns.RefreshSelfTextStyle()
 	local active = by ~= "game"
 	held.active = active -- (Audit 2026-11-25: its loop's gate)
 	ns.ApplyCVarSet(GAME_TEXT_ON, by == "ours")
-	if active then HookTexts() end
+	if active then HookGame() end
 	HideGame(active)
 	if active then
-		watcher:RegisterEvent("COMBAT_TEXT_UPDATE")
 		watcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
-		watcher:RegisterUnitEvent("UNIT_HEALTH", "player")
 		watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
-		watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 	else
-		watcher:UnregisterEvent("COMBAT_TEXT_UPDATE")
 		watcher:UnregisterEvent("UNIT_POWER_UPDATE")
-		watcher:UnregisterEvent("UNIT_HEALTH")
 		watcher:UnregisterEvent("PLAYER_REGEN_DISABLED")
-		watcher:UnregisterEvent("PLAYER_REGEN_ENABLED")
 	end
 	if by ~= "ours" then
 		Clear(screen)
 		wipe(waiting)
+		open = nil
 	end
 end
 
@@ -668,7 +658,7 @@ end
 function ns.SelfTextSample(words, group, crit, board)
 	group = BY_ID[group] and group or "other"
 	if not Shows(group) then return nil end
-	return Show(board or screen, words, group, crit, ColorOf(group, nil))
+	return Show(board or screen, words, group, crit, ColorOf(group))
 end
 -- The game's own look, as it'd draw it (the preview's The game's): its
 -- middle, its font and color, no look of ours.
@@ -688,7 +678,7 @@ end
 -- For the page and tests: how it stands.
 function ns.SelfTextState()
 	return {
-		on = On(), by = By(), hidden = hidden.on, hooked = HookTexts(), live = #screen.live, waiting = #waiting,
+		on = On(), by = By(), hidden = hidden.on, hooked = HookGame(), live = #screen.live, waiting = #waiting,
 		spot = screen.youX or 0, stats = stats, rowOn = RowOn(),
 	}
 end

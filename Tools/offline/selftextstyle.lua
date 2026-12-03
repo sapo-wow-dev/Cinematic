@@ -50,6 +50,26 @@ for i = 1, 3 do
 	game[i] = fs
 end
 _G.CombatTextFont = { GetFont = function() return "Fonts\\FRIZQT__.TTF", 127291, "FILTER" end }
+-- (As the game draws, Blizzard_CombatText: its OnEvent works out the message
+-- for the event and calls AddMessage, which sets a line's words, then its
+-- color. Audit 2026-12-03: this stand-in set a line's words with no
+-- AddMessage, which the game never does.)
+local current -- the message the game draws: { words, color, draw = its event, or "any" }
+ct.AddMessage = function(_, message, _, r, g, b)
+	local region = game[1]
+	region:SetText(message)
+	region:SetTextColor(r, g, b)
+end
+ct:SetScript("OnEvent", function(self, event)
+	if current and (current.draw == event or current.draw == "any") then
+		local message = current
+		current = nil
+		self:AddMessage(message.words, nil, message.color[1], message.color[2], message.color[3])
+	end
+end)
+for _, event in ipairs({ "COMBAT_TEXT_UPDATE", "UNIT_POWER_UPDATE", "UNIT_HEALTH", "PLAYER_REGEN_DISABLED" }) do
+	ct:RegisterEvent(event)
+end
 
 -- Ours, recorded.
 local layer = _G.CinematicSelfText
@@ -99,15 +119,23 @@ local function Live()
 	return list
 end
 local function Newest() return lastSet end
--- A message as the game draws it: the event first (its handler runs before
--- ours), then its text, colored. kindAfter: the event after the text.
-local function Message(kind, words, color, extra, kindAfter)
-	local region = game[1]
+-- A message as the game draws it: its COMBAT_TEXT_UPDATE (kind), or with
+-- none the event extra() sends (Low Mana on your power, +Combat on the fight
+-- starting). gameFirst: the game's frame gets the event before ours (else
+-- after: every frame of ours was made before it).
+local function Send(gameFirst, event, ...)
+	if gameFirst then ct:GetScript("OnEvent")(ct, event, ...) end
+	for _, frame in ipairs(wow.frames) do
+		local handler = frame ~= ct and frame._events[event] and frame._scripts.OnEvent
+		if handler then pcall(handler, frame, event, ...) end
+	end
+	if not gameFirst then ct:GetScript("OnEvent")(ct, event, ...) end
+end
+local function Message(kind, words, color, extra, gameFirst)
+	current = { words = words, color = color, draw = kind and "COMBAT_TEXT_UPDATE" or "any" }
 	if extra then extra() end
-	if kind and not kindAfter then wow.Fire("COMBAT_TEXT_UPDATE", kind) end
-	region:SetTextColor(color[1], color[2], color[3])
-	region:SetText(words)
-	if kind and kindAfter then wow.Fire("COMBAT_TEXT_UPDATE", kind) end
+	if kind then Send(gameFirst, "COMBAT_TEXT_UPDATE", kind) end
+	current = nil
 	Frame(0.04)
 end
 
@@ -118,7 +146,7 @@ ns.RefreshSelfTextStyle()
 local state = ns.SelfTextState()
 Check("page on: on", state.on == true and state.by == "ours")
 Check("the game's frame hidden", ct._alpha == 0, ct._alpha)
-Check("its texts hooked", state.hooked == 3, state.hooked)
+Check("its drawing hooked", state.hooked == true, state.hooked)
 ct:SetAlpha(1)
 Check("kept hidden if the game sets it", ct._alpha == 0, ct._alpha)
 
@@ -164,11 +192,11 @@ db.selfText_combatR, db.selfText_combatG, db.selfText_combatB = 0, 1, 1
 Message(nil, S("+Combat"), { 1, 1, 1 }, function() wow.Fire("PLAYER_REGEN_DISABLED") end)
 Check("+Combat as combat", Newest().color[1] == 0 and Newest().color[2] == 1, table.concat(Newest().color, " "))
 
--- 5. The kind after its text: still found.
+-- 5. The game's frame getting the event before ours: still its kind.
 db.selfText_healColor = "custom"
 db.selfText_healR, db.selfText_healG, db.selfText_healB = 0.5, 0.5, 0
 Message("HEAL", S("+120 [Sapo]"), { 0.1, 1, 0.1 }, nil, true)
-Check("kind after the text", Newest().color[1] == 0.5, table.concat(Newest().color, " "))
+Check("the game's frame first: its kind", Newest().color[1] == 0.5, table.concat(Newest().color, " "))
 
 -- 6. The spot: the Shoulder Cam's slide, eased; Free side away from the middle; Over you.
 shift = -400

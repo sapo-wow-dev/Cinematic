@@ -55,6 +55,18 @@ ct.SetAlpha = function(self, a) self._alpha = a end
 ct.GetAlpha = function(self) return self._alpha or 1 end
 _G.CombatText = ct
 local gameText = ct:CreateFontString()
+-- (As the game draws, Blizzard_CombatText: its OnEvent calls AddMessage, which
+-- sets a line's words, then its color. Audit 2026-12-03: this stand-in set the
+-- line's words with no AddMessage, which the game never does.)
+local hitWords
+ct.AddMessage = function(_, message, _, r, g, b)
+	gameText:SetText(message)
+	gameText:SetTextColor(r, g, b)
+end
+ct:SetScript("OnEvent", function(self, event)
+	if event == "COMBAT_TEXT_UPDATE" and hitWords then self:AddMessage(hitWords, nil, 1, 0.1, 0.1) end
+end)
+ct:RegisterEvent("COMBAT_TEXT_UPDATE")
 -- luacheck: pop
 
 local fails = 0
@@ -81,10 +93,11 @@ end
 local function Has(want)
 	for _, line in ipairs(CinematicDB.selfTextMergeTestLog or {}) do if line:find(want, 1, true) then return line end end
 end
--- A hit on you, as the game draws it: its event, then its secret words.
+-- A hit on you, as the game draws it: its event, its secret words.
 local function Hit(words)
+	hitWords = S(words)
 	wow.Fire("COMBAT_TEXT_UPDATE", "DAMAGE")
-	gameText:SetText(S(words))
+	hitWords = nil
 end
 
 local db = ns.db

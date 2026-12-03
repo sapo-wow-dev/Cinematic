@@ -19,13 +19,23 @@
 local _, ns = ...
 
 local KEYS = { "styleGeneral", "selfTextStyle", "selfTextBy", "selfTextSide", "selfTextMotion", "selfText_damageColor",
-	"selfText_damageR", "selfText_damageG", "selfText_damageB", "selfTextFollow" }
+	"selfText_damageR", "selfText_damageG", "selfText_damageB", "selfTextFollow", "selfText_healColor" }
+
+-- (Step 3: the game's last drawn message's color, as it gave it to its
+-- AddMessage, to hold ours against. Audit 2026-12-03: mana gains showed red.)
+local lastGame
+local function TapGame()
+	local frame = _G.CombatText
+	if lastGame ~= nil or type(frame) ~= "table" or type(frame.AddMessage) ~= "function" then return lastGame ~= nil end
+	lastGame = false
+	hooksecurefunc(frame, "AddMessage", function(_, _, _, r, g, b) lastGame = { r, g, b } end)
+	return true
+end
 local SAMPLES = { { "-26", "damage" }, { "+120", "heal" }, { "Dodge", "miss" }, { "-74", "damage", true },
 	{ "<2 Combo Points>", "combo" }, { "Mana Low", "low" } }
 
 local errors, errorsAt, firstError = 0, 0, nil
 local logHooked = false
-local kept -- (your own damage color, for step 3)
 
 local function Counts()
 	local state = ns.SelfTextState()
@@ -36,8 +46,8 @@ local function StateLine(state)
 	for kind, n in pairs(state.stats.kinds) do kinds[#kinds + 1] = kind .. "=" .. n end
 	table.sort(kinds)
 	local frame = _G.CombatText
-	return ("by %s hidden %s (game's alpha %s) hooked %d live %d spot %.0f | kinds %s"):format(tostring(state.by),
-		tostring(state.hidden), type(frame) == "table" and tostring(frame:GetAlpha()) or "-", state.hooked, state.live,
+	return ("by %s hidden %s (game's alpha %s) hooked %s live %d spot %.0f | kinds %s"):format(tostring(state.by),
+		tostring(state.hidden), type(frame) == "table" and tostring(frame:GetAlpha()) or "-", tostring(state.hooked), state.live,
 		state.spot or 0, #kinds > 0 and table.concat(kinds, " ") or "none")
 end
 local function Set(r, values)
@@ -92,7 +102,6 @@ ns.TestKit.Define({
 			end)
 		end
 		errorsAt, firstError = errors, nil
-		kept = ns.db.selfText_damageColor
 		r:Set("styleGeneral", true)
 		r:Set("selfTextStyle", true)
 		r:Set("selfTextFollow", true)
@@ -110,18 +119,31 @@ ns.TestKit.Define({
 				selfText_damageR = 1, selfText_damageG = 0.3, selfText_damageB = 1 }, "2 looks")
 		end },
 		{ key = "real", title = "the game's own text copied", run = function(r)
+			-- (The game's colors, to hold ours against them.)
 			Set(r, { selfTextBy = "ours", selfTextSide = "free", selfTextMotion = "up",
-				selfText_damageColor = kept or "game" })
-			r:Log(StateLine(select(2, Counts())))
+				selfText_damageColor = "game", selfText_healColor = "game" })
+			local tapped = TapGame()
+			local startState = select(2, Counts())
+			r:Log(StateLine(startState))
 			local before = Counts()
+			local noEventBefore = startState.stats.noEvent
 			r:WaitFor("HEAL YOURSELF ONCE (or take one hit).",
 				{ check = function() return Counts().shown > before.shown end })
 			r:Sleep(0.4)
 			local now, state = Counts()
 			r:Shot("3 real")
-			Verdict(r, now.copied > before.copied and state.hidden,
-				("%d copied, %d shown, the game's hidden %s"):format(now.copied - before.copied, now.shown - before.shown,
-					tostring(state.hidden)))
+			-- (Each copy named by the event the game drew it for: none without one;
+			-- the newest of ours in the color the game gave its own.)
+			local text = state.stats.lastShown
+			local game = lastGame or nil
+			local function C(c) return c and ("%.2f %.2f %.2f"):format(c[1] or -1, c[2] or -1, c[3] or -1) or "-" end
+			local same = game and text and text.r == game[1] and text.g == game[2] and text.b == game[3]
+			local noEvent = state.stats.noEvent - noEventBefore
+			Verdict(r, now.copied > before.copied and state.hidden and state.hooked == true and noEvent == 0 and same,
+				("%d copied, %d shown, the game's hidden %s, hooked %s, with no event %d, color game %s ours %s (tap %s)")
+					:format(now.copied - before.copied, now.shown - before.shown, tostring(state.hidden),
+						tostring(state.hooked), noEvent, C(game), text and C({ text.r, text.g, text.b }) or "-",
+						tostring(tapped)))
 		end },
 		{ key = "games", title = "the game's own text back", handsOff = true, run = function(r)
 			Set(r, { selfTextBy = "game" })
