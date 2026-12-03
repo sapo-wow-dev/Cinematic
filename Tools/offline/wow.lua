@@ -7,6 +7,23 @@
 
 local M = {}
 
+-- strsplit(sep, text[, limit]): the pieces of text between any of sep's
+-- characters, the last piece holding the rest once limit is reached.
+local find, sub = string.find, string.sub
+local function SplitFrom(text, set, plain, from, left)
+	if left == 1 then return sub(text, from) end
+	local at, stop = find(text, set, from, plain)
+	if not at then return sub(text, from) end
+	return sub(text, from, at - 1), SplitFrom(text, set, plain, stop + 1, left and left - 1)
+end
+function M.Split(sep, text, limit)
+	text = tostring(text)
+	local plain = #sep == 1
+	-- (Several characters: any one of them, as a set; interned after the first call.)
+	local set = plain and sep or ("[" .. sep:gsub("[%]%%%^%-]", "%%%0") .. "]")
+	return SplitFrom(text, set, plain, 1, tonumber(limit) and limit > 0 and limit or nil)
+end
+
 -- The do-anything stub: indexing or calling it gives it back, arithmetic
 -- gives 0, joining gives "".
 local Stub = {}
@@ -309,11 +326,11 @@ function M.Install(client)
 		hooksecurefunc = function() end,
 		issecretvalue = nil,
 		tinsert = table.insert, tremove = table.remove, wipe = function(t) for k in pairs(t) do t[k] = nil end return t end,
-		strsplit = function(sep, text)
-			local parts = {}
-			for part in (text .. sep):gmatch("(.-)" .. sep:gsub("%p", "%%%0")) do parts[#parts + 1] = part end
-			return unpack(parts)
-		end,
+		-- (As the game's, in C: each character of sep splits, limit pieces at
+		-- most, and no garbage past the pieces. A table, a pattern and a
+		-- joined copy a call before: PlateGuild.lua's NpcID splits a GUID for
+		-- every plate, 0.2 KB a call the game never makes, 2026-12-03.)
+		strsplit = M.Split,
 		strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end,
 		strjoin = function(sep, ...) return table.concat({ ... }, sep) end,
 		strlower = string.lower, strupper = string.upper, strfind = string.find, strsub = string.sub,

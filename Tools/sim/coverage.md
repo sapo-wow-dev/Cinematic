@@ -75,6 +75,21 @@ Each line: the hook (where we set it), why it never runs, and what would fix it.
 8. **Code never reached** (`unset` lines, ~470): hooks in features the
    recordings' settings leave off or addons not loaded (Support/), set only
    when a page opens. `--toc CinematicDev.toc` and saved settings reach more.
+9. **The game's widget sets** (retail, 2026-12-03): `ns.IsHuntingPrey`
+   (UI/Tracking.lua, Keep open while hunting prey) walks
+   `C_UIWidgetManager.GetAllWidgetsBySetID` once a second. No recording
+   writes the sets or `Enum.UIWidgetVisualizationType`, so the bench's answer
+   is none. here-1203-0524's "frames pass: death and minimap" is 5.07 KB a call
+   in the game and 0 on the bench. Whether the widget walk is what makes it
+   is not known: a game run that times that part on its own would show it.
+10. **GameTooltip shown, in recordings before 2026-12-03**: the recorder noted
+   a show under a call it took for Cinematic's own and didn't write it (fixed
+   in SimCore.lua's ShownCheck, held by simcalibrate). here-1203-0524 has 6
+   "hidden" lines and no "shown" one, so UpdateTooltip and the tooltip fade
+   never run on the bench. A new simhere recording fixes it.
+11. **NPC titles** (`C_TooltipInfo.GetUnit`, Plates/PlateGuild.lua): the
+   stub answers no title. That may be part of "Plates refresh step"'s gap
+   (the bench is at a third of the game's), but this isn't known.
 
 ## What the bench still can't count
 

@@ -155,8 +155,17 @@ C_AddOns = { GetNumAddOns = function() return 1 end, GetAddOnInfo = function() r
 ns.PadTestBox = function() end
 ns.PadTestBoxHide = function() end
 local t = 0
+-- (A Show from Cinematic's own file, as its tooltip code shows GameTooltip
+-- again to resize it: the stack names Interface/AddOns/CinematicDev/.)
+local OwnShow = loadstring("local frame = ... frame:Show()", "@UI/TooltipParts.lua")
+local cShowAt -- (the city minute: the game shows a hidden frame from C, then Cinematic calls Show on it)
 local function World(dt)
 	t = t + dt
+	if cShowAt and t >= cShowAt then
+		cShowAt = nil
+		rawset(PlayerFrame.Content, "_shown", true)
+		OwnShow(PlayerFrame.Content)
+	end
 	if math.floor(t * 2) ~= math.floor((t - dt) * 2) then -- (twice a second: a plate comes or goes)
 		if plates < 5 then
 			plates = plates + 1
@@ -247,6 +256,7 @@ local function RunMinute(command, fighting)
 			fight = fighting
 			wow.Fire(fighting and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
 			Click(buttons.Ready)
+			if command == "debug simcalcity" then cShowAt = t + 1 end
 		end
 	end
 	if fight then
@@ -362,6 +372,10 @@ Check("the first nameplate's parts saved as the plate template (relative paths, 
 end)(), cal.quest and cal.quest.plateMap and cal.quest.plateMap["."] and cal.quest.plateMap["."].keys)
 Check("a frame shown or hidden with no Show or Hide call still written (the snapshot looks)",
 	cal.quest and Has(cal.quest.lines, "\ts\tframe:PlayerFrame%.Content\tshown\tfalse") ~= nil)
+-- (here-1203-0524, 2026-12-03: GameTooltip's show was noted under a call
+-- taken for Cinematic's and never written; the bench never showed it.)
+Check("a frame the game showed from C, then Cinematic's own Show on it: still written as the game's",
+	cal.city and Has(cal.city.lines, "\ts\tframe:PlayerFrame%.Content\tshown\ttrue") ~= nil)
 Check("the game's chat window lines written (AddMessage)", cal.quest
 	and Has(cal.quest.lines, "\t[hu]\tF:TargetFrame:AddMessage\ts:Mob loots") ~= nil)
 Check("an event's table argument written as JSON (UNIT_AURA's updateInfo)", cal.quest

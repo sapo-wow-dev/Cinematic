@@ -360,6 +360,112 @@ do
 		("%s vs the game's %s"):format(tostring(benchChecked), tostring(gameChecked)))
 end
 
+-- The retail minute (simhere, 2026-12-03 05:24, Silvermoon, the level 90
+-- shaman mounted, 22 plates up, the camera turning from 30 s; Tools/sim/
+-- scenarios/calibrate-here-1203-0524-retail): the game's own rows in its
+-- header, played with retail's saved settings (garbage.lua picks the
+-- recording's client's since this round: Forever's jumpWatchOn = false had
+-- the JumpWatch loop never run). Held: each row within 2x a call. Off:
+-- listed with why. SKIP without retail's dev copy settings on this PC.
+do
+	local retailSaved
+	local list2 = io.popen('dir /b /s "C:\\Program Files (x86)\\World of Warcraft\\_retail_\\WTF\\Account\\CinematicDev.lua" 2>nul')
+	for line in (list2 and list2:lines() or function() end) do
+		line = line:gsub("\r", "")
+		if line:find("\\Account\\[^\\]+\\SavedVariables\\CinematicDev%.lua$") then retailSaved = line end
+	end
+	if list2 then list2:close() end
+	if not retailSaved then
+		print("SKIP the retail minute: no retail dev copy saved settings on this PC")
+	else
+		-- (The round that brought each: 2026-12-03, "here-1203-0524".)
+		local HERE_HELD = {
+			["loop JumpWatch.lua:238"] = "retail's saved settings played (was NO RUN)",
+			["UpdatePlates"] = "no raid marker on every unit, strsplit without garbage (was x8.6)",
+			["Core events"] = "no raid marker on every unit, strsplit without garbage (was x8.8)",
+			["Plate parts events"] = "retail's saved settings played (was x3.8)",
+			["Cooldown Missing pass"] = "retail's saved settings played (was x4.0)",
+			["Plate wake"] = "retail's saved settings played (was x2.3)",
+			["UpdateReadyOnly"] = "as recorded", ["UpdateTint"] = "as recorded",
+			["BuildManagedListStep"] = "as recorded", ["Combat text plates"] = "as recorded",
+			["IsCameraOffHere"] = "as recorded", ["loop CooldownStacks.lua:216"] = "as recorded",
+			["Cooldown stacks"] = "as recorded", ["Camera director guard"] = "as recorded",
+			["Camera director"] = "as recorded", ["Cooldown numbers"] = "as recorded",
+			["ns.DecideScene"] = "as recorded", ["UpdateCVars"] = "as recorded",
+			["frames pass: mouse hover"] = "as recorded",
+		}
+		local HERE_OFF = {
+			["Update tick"] = "about half the game's: its parts below (death and minimap, UpdateTooltip)",
+			["UpdateFrames"] = "most of the game's is its death and minimap part (below)",
+			["frames pass: death and minimap"] = "the game's 5 KB a call: the prey hunt check (UI/Tracking.lua "
+				.. "ns.IsHuntingPrey, Keep open while hunting on) walks the game's widget sets once a second; no "
+				.. "recording writes them, the bench's answer is none: not known that it's that",
+			["UpdateTooltip"] = "GameTooltip never shown on the bench: the recorder noted its show without "
+				.. "writing it (a Show it took for Cinematic's own, fixed in SimCore.lua's ShownCheck); a new simhere "
+				.. "recording has it",
+			["Plates refresh step"] = "a third of the game's (was 33x): the rest not known; NPC titles "
+				.. "(C_TooltipInfo.GetUnit, PlateGuild.lua) aren't played",
+			["Plate marks When check"] = "about a third of the game's: not known",
+			["Raid frame dress"] = "about a third of the game's: not known",
+			["ActiveEvent"] = "its pace twice the game's, a quarter a call: not known",
+			["Camera script watcher"] = "about a third of the game's: not known",
+			["frames pass: after"] = "a twentieth of the game's: not known",
+			["loop TooltipParts.lua:843"] = "the tooltip's fade: GameTooltip never shown (UpdateTooltip, above)",
+		}
+		local pipe = io.popen('python -I Tools/offline/run.py Tools/sim/garbage.lua calibrate-here-1203-0524-retail 2>&1')
+		local out = pipe:read("*a")
+		pipe:close()
+		local rows = {}
+		for line in out:gmatch("[^\n]+") do
+			local gameKb, benchKb, verdict, name = line:match(
+				"^%s*[%d.]+%s+[%d.]+%s+([%d.]+)%s+([%d.]+)%s+[%d.]+%s+[%d.]+%s+(%S+)%s+(.-)%s*$")
+			if verdict then
+				rows[(name:gsub(" %(under .-%)$", ""))] = { verdict = verdict, game = tonumber(gameKb),
+					bench = tonumber(benchKb) }
+			end
+		end
+		Check("the retail minute: played with retail's saved settings",
+			out:find("saved settings: [^\n]*\\_retail_\\") ~= nil, out:match("== garbage by job[^\n]*"))
+		for name, why in pairs(HERE_HELD) do
+			local row = rows[name]
+			Check(("the retail minute: %s within 2x a call of the game's (%s)"):format(name, why),
+				row and row.verdict == "ok", row and row.verdict)
+		end
+		-- (Off, but never again over the game's: the stub's raid marker on
+		-- every plate made it 33x.)
+		local roll = rows["Plates refresh step"]
+		Check("the retail minute: Plates refresh step no more than 2x the game's a call (was 33x: a raid marker on "
+			.. "every unit)", roll and roll.bench <= roll.game * 2, roll and ("%.3f vs %.3f"):format(roll.bench, roll.game))
+		for name, why in pairs(HERE_OFF) do
+			local row = rows[name]
+			print(("NOTE the retail minute: %s: %s, not checked: %s"):format(name, row and row.verdict or "?", why))
+		end
+	end
+end
+
+-- The stand-in's strsplit: the game's pieces (each character of sep splits,
+-- the limit's last piece holds the rest) and no garbage past them.
+do
+	local Split = dofile("Tools/offline/wow.lua").Split
+	local function Pieces(...)
+		local n, t = select("#", ...), { ... }
+		return n .. ":" .. table.concat(t, "|", 1, n)
+	end
+	Check("strsplit: a GUID's pieces", Pieces(Split("-", "Creature-0-1-2-3-12345-00")) == "7:Creature|0|1|2|3|12345|00")
+	Check("strsplit: an empty last piece", Pieces(Split("-", "a-")) == "2:a|")
+	Check("strsplit: any of sep's characters", Pieces(Split(" ,", "a b,c")) == "3:a|b|c")
+	Check("strsplit: the limit's last piece holds the rest", Pieces(Split("-", "a-b-c", 2)) == "2:a|b-c")
+	local guid = "Creature-0-1-2-3-12345-00"
+	Split("-", guid)
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local a = collectgarbage("count")
+	for _ = 1, 100 do Split("-", guid) end
+	local kb = (collectgarbage("count") - a) / 100
+	collectgarbage("restart")
+	Check("strsplit: a GUID split again makes no garbage (its pieces already strings)", kb < 0.01, ("%.4f KB"):format(kb))
+end
+
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop

@@ -87,9 +87,14 @@ local function ReadLog(path)
 	return game
 end
 
--- The dev copy's saved file on Forever (as Tools/sim/calibrate.lua finds it).
-local function SavedFile()
-	local list = io.popen('dir /b /s "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\WTF\\Account\\CinematicDev.lua" 2>nul')
+-- The dev copy's saved file on the recording's client (as
+-- Tools/sim/calibrate.lua finds it). (Forever's for every client till
+-- 2026-12-03: a retail minute played Forever's jumpWatchOn = false, and the
+-- game's 17.7 KB/s "loop JumpWatch.lua:238" row ran 0 on the bench.)
+local FOLDERS = { forever = "_forever_", retail = "_retail_", classic_era = "_classic_era_" }
+local function SavedFile(client)
+	local list = io.popen(('dir /b /s "C:\\Program Files (x86)\\World of Warcraft\\%s\\WTF\\Account\\CinematicDev.lua" 2>nul')
+		:format(FOLDERS[client] or FOLDERS.forever))
 	local found
 	for line in (list and list:lines() or function() end) do
 		line = line:gsub("\r", "")
@@ -107,8 +112,6 @@ if logPath then
 		os.exit(1)
 	end
 end
--- (--saved none: a fresh install, as the offline test plays it.)
-if saved == "none" then saved = nil else saved = saved or SavedFile() end
 local path = name:find("%.lua$") and name or ("Tools/sim/scenarios/" .. name .. ".lua")
 local scenario
 local file = io.open(path, "r")
@@ -126,6 +129,8 @@ else
 end
 local h = scenario.header or {}
 local client = h.client or "forever"
+-- (--saved none: a fresh install, as the offline test plays it.)
+if saved == "none" then saved = nil else saved = saved or SavedFile(client) end
 -- (No log: the game's rows the calibration minute itself measured, right after
 -- it, doing the same (header.gameKb, Dev/SimCalibrateTest.lua): the same place
 -- and moment as the recording.)
