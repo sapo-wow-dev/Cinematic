@@ -32,6 +32,8 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", arg and arg[1], func
 	-- (You and the quest's spot at the same place: it's on the minimap.)
 	C_Map.GetWorldPosFromMapPos = function() return 0, { x = 500, y = 500 } end
 	UnitOnTaxi = function() return false end
+	-- (Your place in yards; nil as in an instance, the start.)
+	UnitPosition = function() if HERE then return HERE[1], HERE[2] end end
 	C_Minimap = C_Minimap or {}
 	C_Minimap.GetViewRadius = function() return 200 end
 	CreateVector2D = CreateVector2D or function(x, y)
@@ -93,6 +95,40 @@ Play(2)
 ns.db.minimapRevealAreas = true
 Play(2)
 Check("a Reveal box changed: fresh looks", looks >= 1, looks .. " looks")
+
+-- Moving in a few yards (a fight, 2026-12-03 /perf: 23 KB a look every 1.5 s,
+-- 11.6 KB a second): looked at again only 20 yards from where it last
+-- looked, or by the 10 s look; moving farther, at once (on the 1.5 s pace);
+-- your place unreadable (an instance), every 1.5 s as before.
+-- luacheck: push ignore 111 112 113
+HERE = { 100, 100 }
+ns.playerMoving = false
+Play(3)
+looks = 0
+ns.playerMoving = true
+for i = 1, 300 do
+	HERE = { 100 + 5 * math.sin(i / 7), 100 + 5 * math.cos(i / 5) } -- (circling within 10 yards)
+	now = now + 0.1
+	ns.IsMinimapRevealed(now)
+end
+Check("moving 30 s within 10 yards: a look each 10 s, not each 1.5 s", looks >= 2 and looks <= 4, looks .. " looks")
+looks = 0
+HERE = { 130, 100 }
+Play(2)
+Check("moving 30 yards off: a look at once", looks == 1, looks .. " looks in 2 s")
+looks = 0
+ns.playerMoving = false
+Play(3)
+Check("stopping after moving near: one more look", looks == 1, looks .. " looks")
+HERE = nil
+looks = 0
+ns.playerMoving = true
+Play(6)
+ns.playerMoving = false
+Check("moving where your place can't be read: a look each 1.5 s, as before", looks >= 3 and looks <= 5,
+	looks .. " looks")
+Play(3)
+-- luacheck: pop
 
 questUp = false
 wow.Fire("QUEST_LOG_UPDATE")

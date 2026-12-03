@@ -1318,11 +1318,14 @@ local function Claim(plate, unit, amount, id, via, melee, tag, school)
 		local now = claimAt or GetTime()
 		if meter.Fighting(now) then return Show() end
 		-- (Its update may come later this frame.)
-		return C_Timer.After(0, function()
+		local function Later()
 			if meter.Fighting(now) then return Show() end
 			ns.combatTextWhose.others = ns.combatTextWhose.others + 1
 			if ns.combatTextRecord then Trace(("hit %s: you weren't dealing damage (no meter update): left out"):format(tostring(unit))) end
-		end)
+		end
+		-- (Timed while recording: it runs on the game's timer, outside our
+		-- tick. 2026-12-03 /perf.)
+		return C_Timer.After(0, ns.profiling and ns.Profiled("Combat text: hit after its frame (timer)", Later) or Later)
 	end
 	local now = claimAt or GetTime()
 	if group.On() then
@@ -1368,7 +1371,10 @@ local function Claim(plate, unit, amount, id, via, melee, tag, school)
 		Fresh(lines, now, MELEE_HOLD)
 		if lines[1] and now - lines[#lines] <= HOLD then
 			deferred[#deferred + 1] = lines[#lines]
-			C_Timer.After(0, ResolveDeferred)
+			-- (Timed, made once: it runs on the game's timer. 2026-12-03 /perf.)
+			shield.ResolveTimed = shield.ResolveTimed or ns.Profiled("Combat text: lines decided (timer)",
+				function() ResolveDeferred() end)
+			C_Timer.After(0, shield.ResolveTimed)
 		end
 		Trace(("hit %s waits (a damage shield's? lines after physical hits)"):format(TraceUnit(unit, color, crit)))
 		hit.at = now
@@ -1540,7 +1546,9 @@ local function OnLine(r, g, b)
 		end
 		if older then
 			deferred[#deferred + 1] = now
-			C_Timer.After(0, ResolveDeferred)
+			shield.ResolveTimed = shield.ResolveTimed or ns.Profiled("Combat text: lines decided (timer)",
+				function() ResolveDeferred() end)
+			C_Timer.After(0, shield.ResolveTimed)
 		end
 	end
 end

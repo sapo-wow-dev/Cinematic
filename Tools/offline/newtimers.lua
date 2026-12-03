@@ -104,6 +104,37 @@ local HOT = {
 	["FadeDetached.lua"] = { "Detached part SetAlpha hook", "Detached part SetAlphaFromBoolean hook",
 		"SetIgnoreParentAlpha hook" },
 }
+-- 2026-12-03 /perf: hooks the game sets off outside our tick, untimed (0.39 ms
+-- a frame no timer named; the game's frames over 5 ms 109, ours 12).
+local HOOKS_1203 = {
+	["Frames.lua"] = { "Cooldown icon placed by the game (hook)", "Cooldown buff icon shown (hook)",
+		"Cooldown bar laid out (hook)", "Cooldown flash: bar laid out (hook)", "Cooldown flash: icon refreshed (hook)",
+		"Cooldown no-buff: tooltip set (hook)", "Cooldown no-buff: icon art or swipe set (hook)",
+		"Unit frame part kept hidden (hook)", "Unit frame part given alpha (hook)", "Unit frame auras drawn (hook)",
+		"Unit frame parts hidden again (hook)", "Unit cast bar event hook" },
+	["Style/UnitStyle.lua"] = { "Unit art kept clear (hook)", "Unit text lifted (hook)", "Unit name strip tint (hook)",
+		"Unit art kept pale (hook)", "Unit power color hook" },
+	["Plates/PlateLayout.lua"] = { "Plate auras refreshed (hook)" },
+	["Style/CombatTextStyle.lua"] = { "Combat text: hit after its frame (timer)" },
+}
+for path, labels in pairs(HOOKS_1203) do HOT[path] = HOT[path] or {} for _, l in ipairs(labels) do table.insert(HOT[path], l) end end
+-- ("Combat text: lines decided (timer)": made once at either of its two
+-- places, so written twice.)
+Check(select(2, Read("Style/CombatTextStyle.lua"):gsub('ns%.Profiled%("Combat text: lines decided %(timer%)"', "")) == 2,
+	"timer: Combat text: lines decided (timer), at its two places, one wrapper (shield.ResolveTimed)")
+-- (ns.Guard without a table and closure where xpcall passes arguments on,
+-- the game's; offline (plain Lua 5.1) the old way, and both run fn(...).)
+do
+	local got
+	ns.Guard(function(a, b, c) got = tostring(a) .. tostring(b) .. tostring(c) end, 1, nil, 3)
+	Check(got == "1nil3", "ns.Guard runs fn with its arguments, a nil among them (" .. tostring(got) .. ")")
+	Check(Read("Diagnostics.lua"):find("xpcall(fn, LoopHandler, ...)", 1, true) ~= nil,
+		"ns.Guard passes arguments through xpcall where the game's takes them")
+end
+-- (The profiler counts frames the game's figure says are mostly untimed.)
+Check(Read("Profiler.lua"):find('counts["not timed: frames with over 1 ms"]', 1, true) ~= nil
+	and Read("Profiler.lua"):find("not timed in one frame", 1, true) ~= nil,
+	"profiler: frames with untimed time counted, the worst said")
 local allLabels = {}
 for line in io.lines("Cinematic.toc") do
 	line = line:gsub("\r", "")

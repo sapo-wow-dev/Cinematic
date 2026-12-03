@@ -1224,7 +1224,9 @@ local function HookAuras(plate, unitFrame)
 	end
 	known = { plate = plate, unitFrame = unitFrame }
 	auraHooked[auras] = known
-	hooksecurefunc(auras, "RefreshList", function() ns.Guard(AuraLook, known.plate, known.unitFrame) end)
+	-- (Timed: the game refreshes a plate's auras outside our tick. 2026-12-03 /perf.)
+	hooksecurefunc(auras, "RefreshList", ns.Profiled("Plate auras refreshed (hook)",
+		function() ns.Guard(AuraLook, known.plate, known.unitFrame) end))
 end
 ns.PlateHookAuras = function(plate, unitFrame)
 	HookAuras(plate, unitFrame)

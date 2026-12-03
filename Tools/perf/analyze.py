@@ -1140,7 +1140,8 @@ def bench_report(runs):
         out.append("| %s | %s | %.3f | %.3f | %.3f | %.2f | %.2f | %s | %s | %s |" % (
             client, now.get("label", step), now.get("avg", 0), now.get("p50", 0), now.get("p95", 0),
             now.get("worst", 0), now.get("kbCall", 0),
-            "%.3f (%s)" % (prev["avg"], stamp(prev.get("at"))) if prev else "-", change, median))
+            "%.3f (%s)" % (prev["avg"], stamp(prev.get("at"))) if prev and prev.get("avg") is not None
+            else "-", change, median))
     for client, now in lives:
         out.append("")
         out.append("Quest walk held 10 s (%s, %s): %.0f passes (%.0f settled), the tracker walked %s and skipped %s; "

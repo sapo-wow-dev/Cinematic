@@ -575,8 +575,20 @@ end
 
 -- fn(...) protected, for one-off setup steps (login): an error is logged and
 -- reported, and the steps after it still run.
+-- (The game's xpcall passes arguments on (its own FunctionUtil.lua does
+-- xpcall(script, handler, frame, ...)): no table and closure a call then.
+-- Plain Lua 5.1's doesn't (the offline tests): the old way there. Guard runs
+-- on hooks as often as every plate's aura refresh. 2026-12-03 /perf.)
+local xpcallArgs = select(2, xpcall(function(a) return a end, function() end, true)) == true
 function ns.Guard(fn, ...)
 	if not fn then return end
+	if xpcallArgs then
+		local ok, err = xpcall(fn, LoopHandler, ...)
+		if not ok then
+			pcall(ns.ReportError, err, loopStack, true)
+		end
+		return
+	end
 	local args, n = { ... }, select("#", ...)
 	local ok, err = xpcall(function() return fn(unpack(args, 1, n)) end, LoopHandler)
 	if not ok then

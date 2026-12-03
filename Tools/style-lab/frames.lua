@@ -645,10 +645,13 @@ function F.Install(wow)
 	_G.hooksecurefunc = function(a, b, c)
 		if type(a) ~= "table" or not rawget(a, "_kind") then return end
 		local old = a[b]
+		-- (Its returns passed on without a table: the game's hooks make no
+		-- garbage, so a test weighing a hook's garbage weighs ours alone.
+		-- Six returns, more than any hooked method gives. 2026-12-03.)
 		rawset(a, b, function(...)
-			local r = { old(...) }
+			local r1, r2, r3, r4, r5, r6 = old(...)
 			c(...)
-			return unpack(r)
+			return r1, r2, r3, r4, r5, r6
 		end)
 	end
 	_G.CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a or 1 } end

@@ -3330,19 +3330,33 @@ do
 	end
 	events:SetScript("OnEvent", function() questLook.dirty = true end)
 end
+-- Moving, looked at again only once you're MOVE yards from where it last
+-- looked: in a fight you move all the time in a few yards, and each look was
+-- 23 KB (11.6 KB a second, the 12-03 fight run). Where your place can't be
+-- read (an instance, a secret one), as before: every 1.5 s while moving.
+questLook.MOVE = 20
 function questLook.Due(now)
 	local db = ns.db
 	local moving = ns.playerMoving or ns.stopWhileGliding or ns.Flag(ns.OnTaxi())
-	if moving then questLook.dirty = true end -- (and once more after you stop)
+	local near = false
+	if moving then
+		local n, w = Here()
+		local ln, lw = questLook.n, questLook.w
+		near = n ~= nil and ln ~= nil and (n - ln) ^ 2 + (w - lw) ^ 2 < questLook.MOVE ^ 2
+		questLook.stirred = true
+	elseif questLook.stirred then
+		questLook.stirred, questLook.dirty = nil, true -- (once more after you stop)
+	end
 	local boxes = db and ((db.minimapRevealAreas and "a" or "") .. (db.minimapRevealTurnIns and "t" or "")) or ""
 	if boxes ~= questLook.boxes then questLook.boxes, questLook.dirty = boxes, true end
 	if now - questLook.at < SWEEP_EVERY then return false end
-	return moving or questLook.dirty or now - questLook.at >= QUEST_LOOK_STILL
+	return (moving and not near) or questLook.dirty or now - questLook.at >= QUEST_LOOK_STILL
 end
 ns.questLook = questLook -- (Tools/offline/questlookidle.lua)
 local function QuestReveals(now, reveal)
 	if reveal and questLook.Due(now) then
 		questLook.at, questLook.dirty = now, false
+		questLook.n, questLook.w = Here() -- (where it looked: see questLook.MOVE)
 		local kb = ns.profiling and collectgarbage("count")
 		local ok, wanted, why = pcall(QuestsOnMinimap)
 		if kb then ns.ProfileAdd("minimap reveal: quest areas look", 0, collectgarbage("count") - kb) end

@@ -26,7 +26,29 @@ local function Changed(text)
 	for name, where in tostring(text):gmatch("\nCHANGED ([^\n]-): ([^\n]+)") do list[name] = where end
 	return list
 end
+-- Rows that walked the Cooldown Manager's pools with EnumerateActive, a new
+-- closure a walk on Forever: since 2026-12-03 Frames.lua's EachCooldownIcon
+-- walks them by GetNextActive, nothing made, so the minutes' game figures
+-- (recorded before) hold the old walk. Their check: well under the game's
+-- (under half a call). Once a minute is recorded on the new walk, this
+-- fails ("ok"): move the row back to the held ones.
+local WALK_FIXED = {
+	["Cooldown Missing pass"] = true,
+	["Drain ring watcher"] = true,
+	["loop CooldownRing.lua:706"] = true,
+	["UpdateReadyOnly"] = true,
+}
+local function WalkFixed(name, verdict)
+	local x = tonumber(tostring(verdict):match("^x([%d.]+)$"))
+	Check(("%s well under the game's figure from before the pool walk fix (GetNextActive, 2026-12-03; recorded again: "
+		.. "move it back to held)"):format(name), x ~= nil and x < 0.5, verdict)
+end
 local function Weigh(name, verdict, ok, detail, where)
+	local bare = name:gsub("^the fight: ", ""):gsub(" within 2x.*$", ""):gsub(" runs within 2x.*$", "")
+	if WALK_FIXED[bare] and verdict ~= "CHANGED" then
+		if name:find("within 2x a call", 1, true) then WalkFixed(name:gsub(" within 2x.*$", ""), verdict) else Check(name, ok, detail) end
+		return
+	end
 	if verdict == "CHANGED" then
 		print(("SKIP %s: its code changed since the minute's game loaded it (%s), not weighed: record the minute "
 			.. "again on this code"):format(name, tostring(where or "?")))
@@ -156,9 +178,30 @@ do
 	local all = KB(function() ns.EachCooldownIcon(noop, true) end)
 	local shown = KB(function() ns.EachCooldownIcon(noop, false) end)
 	local ring = KB(function() ns.CooldownRingUpdate() end)
-	Check("the walk of every icon within 2x of the game's 0.75 KB a call", all >= 0.375 and all <= 1.5, ("%.3f"):format(all))
+	-- (The pools' own EnumerateActive, as the game's: a walk of the four
+	-- within 2x of its 0.75 KB. Ours walks them by GetNextActive since
+	-- 2026-12-03: nothing made, the same icons.)
+	local viaEnum, seenEnum, seenNext = 0, {}, {}
+	for _, entry in ipairs(ns.managed) do
+		local pool = entry.frame and rawget(entry.frame, "itemFramePool")
+		if type(pool) == "table" and pool.EnumerateActive then
+			viaEnum = viaEnum + KB(function() for _ in pool:EnumerateActive() do end end)
+			for part in pool:EnumerateActive() do seenEnum[part] = true end
+		end
+	end
+	ns.EachCooldownIcon(function(icon) seenNext[icon] = true end, true)
+	local missed = 0
+	for part in pairs(seenEnum) do if not seenNext[part] then missed = missed + 1 end end
+	Check("the game's pool walk (EnumerateActive) of the four bars within 2x of its 0.75 KB", viaEnum >= 0.375
+		and viaEnum <= 1.5, ("%.3f"):format(viaEnum))
+	Check("the walk of every icon makes nothing (GetNextActive, 2026-12-03)", all < 0.02, ("%.3f"):format(all))
+	Check("the walk of every icon visits every pool icon", next(seenEnum) ~= nil and missed == 0,
+		("%d missed"):format(missed))
 	Check("the walk of shown icons makes nothing, as the game's", shown < 0.02, ("%.3f"):format(shown))
-	Check("a drain ring look within 2x of the game's 0.83 KB a call", ring >= 0.415 and ring <= 1.66, ("%.3f"):format(ring))
+	-- (The game's 0.83 KB a look was nearly all the pool walk's closure: under
+	-- 0.2 since the walk fix, 2026-12-03.)
+	Check("a drain ring look under 0.2 KB a call (the game's 0.83 before the pool walk fix)", ring < 0.2,
+		("%.3f"):format(ring))
 
 	-- UpdateReadyOnly's pace standing still: the game's did 10 full passes in
 	-- 10 s, of 110 calls (perf step 15, q8114).
@@ -200,7 +243,9 @@ do
 			function() ns.plates.nearAt = 0 end },
 		{ "Plate marks When check, one call", 0.35, function() ns.plateMarkCheck.WhenTick() end },
 		{ "rule facts worked out afresh", 1.64, function() ns.RefreshRuleFacts() ns.RuleFactsNow() end },
-		{ "UpdateReadyOnly's CenterCooldownIcons", 0.75, function() ns.CenterCooldownIcons() end },
+		-- (These two were 0.75 and 0.78 in the game: the pool walk's closure,
+		-- gone since 2026-12-03, GetNextActive.)
+		{ "UpdateReadyOnly's CenterCooldownIcons", 0.00, function() ns.CenterCooldownIcons() end },
 		{ "UpdateReadyOnly's CooldownViewersShown", 0.00, function() ns.CooldownViewersShown() end },
 		{ "UpdateReadyOnly's SlideCooldownIcons", 0.00, function() ns.SlideCooldownIcons(0.1) end },
 		-- (Perf step 15 partsplit2, q8114.)
@@ -210,7 +255,7 @@ do
 			c1:GetMessageInfo(c1:GetNumMessages())
 		end },
 		{ "the mouse focus (ns.MouseFocus)", 0.07, function() ns.MouseFocus() end },
-		{ "UpdateReadyOnly, one pass forced", 0.78, function() ns.UpdateReadyOnly(0.1) end,
+		{ "UpdateReadyOnly, one pass forced", 0.00, function() ns.UpdateReadyOnly(0.1) end,
 			function() ns.readyPace.due = true end },
 		{ "the director's scene decision (ns.DecideScene)", 0.00, function()
 			ns.DecideScene(ns.lastCinematic, GetTime(), ns.OnTaxi(), ns.IsPlayerActive())

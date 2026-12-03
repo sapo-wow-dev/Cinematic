@@ -522,17 +522,21 @@ end
 -- Whether a color the game put on a unit's power bar is that power's own
 -- (Classic Era's blue mana, a vehicle's...). Else it's not one to follow:
 -- on Forever a mage's buff (more max mana) turns the target's mana bar green.
+-- (Its compare a file-level function under pcall, not a closure a call: the
+-- power bar's color hook asks it on each of the game's sets, the
+-- target of target's every frame. 2026-12-03 /perf.)
+local function PowerOwnCompare(unit, c)
+	local _, token, altR, altG, altB = UnitPowerType(unit)
+	local colors = _G.PowerBarColor
+	local info = Readable(token) and colors and colors[token]
+	local r, g, b
+	if info and Readable(info.r) then r, g, b = info.r, info.g, info.b
+	elseif Readable(altR) then r, g, b = altR, altG, altB end
+	return r and math.abs(r - c[1]) < 0.02 and math.abs(g - c[2]) < 0.02 and math.abs(b - c[3]) < 0.02
+end
 local function PowerOwnColor(unit, c)
 	if not (c and Readable(unit)) then return false end
-	local ok, same = pcall(function()
-		local _, token, altR, altG, altB = UnitPowerType(unit)
-		local colors = _G.PowerBarColor
-		local info = Readable(token) and colors and colors[token]
-		local r, g, b
-		if info and Readable(info.r) then r, g, b = info.r, info.g, info.b
-		elseif Readable(altR) then r, g, b = altR, altG, altB end
-		return r and math.abs(r - c[1]) < 0.02 and math.abs(g - c[2]) < 0.02 and math.abs(b - c[3]) < 0.02
-	end)
+	local ok, same = pcall(PowerOwnCompare, unit, c)
 	return ok and same or false
 end
 
@@ -1162,6 +1166,9 @@ local function KeepClear(texture)
 	texture:SetAlpha(0)
 	keeping = false
 end
+-- (Timed: the game's every set on a cleared texture runs it, outside our
+-- tick. Untimed hooks were 0.39 ms a frame, 2026-12-03 /perf.)
+KeepClear = ns.Profiled("Unit art kept clear (hook)", KeepClear)
 local keepHooked = setmetatable({}, { __mode = "k" })
 -- (For the dev copy's side-by-side test: whether we hold a region clear.)
 function ns.UnitStyleHeld(region) return region ~= nil and kept[region] == true end
@@ -1202,6 +1209,7 @@ local function KeepTint(strip, r, g, b, a)
 		tinting = false
 	end
 end
+KeepTint = ns.Profiled("Unit name strip tint (hook)", KeepTint)
 local tintHooked = setmetatable({}, { __mode = "k" })
 local function NameStrip(frame)
 	local content = frame.TargetFrameContent
@@ -1635,6 +1643,7 @@ local function KeepPale(texture)
 	texture:SetVertexColor(1, 1, 1)
 	paling = false
 end
+KeepPale = ns.Profiled("Unit art kept pale (hook)", KeepPale)
 local forecastHooked = setmetatable({}, { __mode = "k" })
 local function PaleOf(texture, on)
 	if not (texture.SetVertexColor and texture.SetDesaturated) then return end
@@ -1686,6 +1695,7 @@ local function Lift(text, r, g, b)
 	text:SetVertexColor(x, y, z) -- (one and the same on WoW Forever)
 	lifting = false
 end
+Lift = ns.Profiled("Unit text lifted (hook)", Lift)
 local function LiftGrey(text)
 	if not liftHooked[text] then
 		liftHooked[text] = true
@@ -2760,11 +2770,16 @@ local function DressFrame(info)
 						if dressing or not saved then return end
 						if type(fill) == "string" or type(fill) == "number" then saved.atlas, saved.file = fill, nil end
 					end)
-					hooksecurefunc(power, "SetStatusBarColor", function(_, r, g, b)
+					-- (Timed: the game's color sets, the target of target's every
+					-- frame, ran it untimed. 2026-12-03 /perf.)
+					hooksecurefunc(power, "SetStatusBarColor", ns.Profiled("Unit power color hook", function(_, r, g, b)
 						if dressing then return end
 						local saved = own[power]
 						if saved and Readable(r) then
-							saved.color = { r, g, b }
+							-- (Filled in place: nothing keeps the old one. A new
+							-- table each game set was ~13 KB a second, 2026-12-03.)
+							local c = saved.color
+							if c then c[1], c[2], c[3] = r, g, b else saved.color = { r, g, b } end
 							if Readable(g) and Readable(b) and not (r > 0.95 and g > 0.95 and b > 0.95) and not PowerOwnColor(frame.unit, saved.color) then
 								ns.Log("style", ("power bar: game set %.2f %.2f %.2f, not the unit's power color"):format(r, g, b))
 								-- (Not its power's color, a green mana bar: ours at once.)
@@ -2773,10 +2788,13 @@ local function DressFrame(info)
 							end
 						end
 						later.GameSet(power, info, frame)
-					end)
+					end))
 					-- (And whatever else turns it: checked as the power changes.)
+					-- (Its redress made once, not a closure each power change:
+					-- ~11 KB a second in a fight, 2026-12-03 /perf.)
+					local function Redress() Dress(info) end
 					local Kept = ns.Profiled("Unit power keep", function()
-						KeepColor(power, frame.unit, function() Dress(info) end)
+						KeepColor(power, frame.unit, Redress)
 					end)
 					-- (Nothing of ours to keep once the page is off and put back:
 					-- out first, before the profiler's wrap. Audit 2026-11-25.)

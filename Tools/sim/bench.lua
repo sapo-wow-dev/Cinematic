@@ -2035,6 +2035,11 @@ function Bench:MakeGameFrames(M)
 		end
 		return Iterator, nil, nil
 	end
+	-- (Its GetNextActive as the game's: the proxy's plain call to
+	-- securecallfunction(next, ...), nothing made.)
+	local function GetNextActive(pool, current)
+		return next(pool.activeObjects, current)
+	end
 	local pools = {}
 	for _, path in ipairs(paths) do
 		local bar = map[path].activeIn
@@ -2044,7 +2049,8 @@ function Bench:MakeGameFrames(M)
 		end
 	end
 	for bar, set in pairs(pools) do
-		rawset(made[bar], "itemFramePool", { activeObjects = set, EnumerateActive = Enumerate })
+		rawset(made[bar], "itemFramePool", { activeObjects = set, EnumerateActive = Enumerate,
+			GetNextActive = GetNextActive })
 	end
 	-- The shortcut fields ("healthbar=<path>|portrait=<path>"): set on the
 	-- stand-in as the game set them, so Cinematic finds the parts as it does

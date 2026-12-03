@@ -144,7 +144,7 @@ local function Reset()
 end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
-Matrix.Run({
+local cells = Matrix.Run({
 	name = "tot-redress",
 	fixed = { client = client },
 	dims = {
@@ -219,3 +219,58 @@ Matrix.Run({
 		return list
 	end)(),
 })
+
+-- Garbage of the power bar's hooks (2026-12-03 /perf): the game setting the
+-- bar's color, its own power's (the hook keeps it, asks whether it's the
+-- power's color) and the bar's value changing (the keep check), 1000 each,
+-- the game look on (the bar dressed, nothing of ours on it). Was a new color
+-- table and a compare closure each color set, a redress closure each value
+-- change: ~0.1 KB a set, ~0.05 a change (Unit power keep 11 KB a second,
+-- the hook ~13, in a fight). Now next to nothing.
+do
+	local gfails = 0
+	local function GCheck(name, ok, detail)
+		if not ok then gfails = gfails + 1 end
+		print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+	end
+	Reset()
+	ns.ApplyStyleTheme("game", true)
+	db.ufStyle, db.styleGeneral = true, true
+	local up, steps = ns.PageSwitchOf and ns.PageSwitchOf("ufStyle"), 0
+	while up and steps < 10 do db[up], up, steps = true, ns.PageSwitchOf(up), steps + 1 end
+	db.ufHealthColor = "game"
+	ns.RefreshUnitStyle()
+	now = now + 3
+	RunTimers()
+	power:SetStatusBarColor(0, 0, 1)
+	now = now + 3
+	RunTimers()
+	local function KB(fn)
+		collectgarbage("collect")
+		collectgarbage("stop")
+		local a = collectgarbage("count")
+		for _ = 1, 1000 do fn() end
+		local kb = collectgarbage("count") - a
+		collectgarbage("restart")
+		timers = {}
+		return kb
+	end
+	-- (The stand-in's own share, a bar with no hooks of ours, taken off; and
+	-- the game's timers as the game's (a closure handed in is the caller's,
+	-- the timer itself the game's).)
+	local plain = CreateFrame("StatusBar")
+	plain:SetStatusBarTexture(MANA_FILL)
+	local After = C_Timer.After
+	-- luacheck: push ignore 122
+	C_Timer.After = function() end
+	local sets = KB(function() power:SetStatusBarColor(0, 0, 1) end) - KB(function() plain:SetStatusBarColor(0, 0, 1) end)
+	local changes = KB(function() power:SetValue(5) end) - KB(function() plain:SetValue(5) end)
+	C_Timer.After = After
+	-- luacheck: pop
+	GCheck("power bar: 1000 of the game's color sets (its power's own) make under 30 KB", sets < 30,
+		("%.1f KB"):format(sets))
+	GCheck("power bar: 1000 value changes (the keep check) make under 10 KB", changes < 10, ("%.1f KB"):format(changes))
+	db.ufStyle = false
+	ns.RefreshUnitStyle()
+	if gfails > 0 or (cells and (cells.fails or 0) > 0) then os.exit(1) end
+end

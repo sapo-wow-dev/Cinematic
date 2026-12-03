@@ -445,6 +445,7 @@ local function BuildReport()
 		if #spikes > 0 then
 			Add("game's profiler, this addon's frames: %s", table.concat(spikes, ", "))
 		end
+		Add("not timed in one frame (the game's figure less ours): the worst %.2f ms", run.worstGap)
 	elseif GameMetric("addon", "RecentAverageTime") then
 		Add("game's profiler (its recent average): this addon %.3f ms a frame; all addons %.3f; the whole frame %.2f",
 			GameMetric("addon", "RecentAverageTime"), GameMetric("overall", "RecentAverageTime") or 0,
@@ -585,7 +586,7 @@ function ns.StartProfile(seconds, quiet, deep)
 	end
 	run = {
 		frames = 0, elapsed = 0, frameMs = 0, worst = 0, spikes = { [1] = 0, [5] = 0, [16] = 0 },
-		game = { addon = 0, overall = 0, app = 0 }, gameFrames = 0, gameSpikes = {},
+		game = { addon = 0, overall = 0, app = 0 }, gameFrames = 0, gameSpikes = {}, worstGap = 0,
 		startState = State(), quiet = quiet, deep = deep,
 		kids = {}, slow = {}, startedAt = GetTime(), sinceLogin = GetTime() - loadedAt,
 	}
@@ -640,6 +641,26 @@ ns.SetOnUpdate(watcher, function(_, elapsed)
 	-- The game's figures for the frame before.
 	local addon = GameMetric("addon", "LastTime")
 	if addon then
+		-- (What no timer of ours covers in that frame: the game's figure less
+		-- our measured work. Which of our windows the game's frame lines up
+		-- with isn't known, so the bigger of this one and the last: a frame
+		-- counted untimed only if neither covers it. The 12-03 run: the game
+		-- saw 109 frames over 5 ms, our timers 12; 0.39 ms a frame untimed.)
+		local covered = math.max(ms, run.prevMs or 0)
+		local gap = addon - covered
+		run.prevMs = ms
+		if gap > 1 then
+			counts["not timed: frames with over 1 ms"] = (counts["not timed: frames with over 1 ms"] or 0) + 1
+			if gap > 3 then
+				counts["not timed: frames with over 3 ms"] = (counts["not timed: frames with over 3 ms"] or 0) + 1
+			end
+			if gap > run.worstGap then run.worstGap = gap end
+		end
+		if addon > 5 then
+			local why = covered > 5 and "game's frame over 5 ms: ours over 5 too"
+				or gap > 2.5 and "game's frame over 5 ms: half or more not timed" or "game's frame over 5 ms: ours a part"
+			counts[why] = (counts[why] or 0) + 1
+		end
 		run.gameFrames = run.gameFrames + 1
 		for _, kind in ipairs(GAME_KINDS) do
 			run.game[kind] = run.game[kind] + (GameMetric(kind, "LastTime") or 0)

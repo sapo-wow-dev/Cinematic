@@ -11047,7 +11047,19 @@ function EachCooldownIcon(visit, all)
 		if COOLDOWN_VIEWERS[name] or ns.COOLDOWN_BUFF_GROUPS[name] then
 			visitingBar = name
 			local pool = all and frame.itemFramePool
-			if type(pool) == "table" and type(pool.EnumerateActive) == "function" then
+			-- (One by one with GetNextActive: on Forever the pool is the game's
+			-- secure one behind a proxy, whose EnumerateActive makes a new
+			-- iterator closure every walk, 0.75 KB a walk of the four bars at
+			-- each ready pass (perf step 13 cdmwalk); GetNextActive is the
+			-- proxy's plain call, nothing made. Nothing we visit takes an icon
+			-- from the pool or gives one back, so the walk's next holds.)
+			if type(pool) == "table" and type(pool.GetNextActive) == "function" then
+				local part = pool:GetNextActive(nil)
+				while part ~= nil do
+					Item(part, "item")
+					part = pool:GetNextActive(part)
+				end
+			elseif type(pool) == "table" and type(pool.EnumerateActive) == "function" then
 				for part in pool:EnumerateActive() do Item(part, "item") end
 			else
 				EachCooldownPart(frame, 3, Item, all)
@@ -11563,6 +11575,9 @@ do
 		putAt[icon] = nil
 		if at and goal[icon] then Put(icon, at[1], at[2]) end
 	end
+	-- (Timed: the game's every SetPoint on a centered icon runs it, outside
+	-- our tick. Untimed hooks were 0.39 ms a frame, 2026-12-03 /perf.)
+	GameSetPoint = ns.Profiled("Cooldown icon placed by the game (hook)", GameSetPoint)
 
 	-- The game's place for an icon, or nil. (Before its hook, read while it's
 	-- not been put here.)
@@ -11696,7 +11711,10 @@ do
 		-- to a pass later where its gap was.)
 		if ns.COOLDOWN_BUFF_GROUPS[bar] and not shownIn.hooked[icon] and type(icon.HookScript) == "function" then
 			shownIn.hooked[icon] = true
-			icon:HookScript("OnShow", function() ns.CenterCooldownIcons() end)
+			-- (One timed function for every icon, not a closure each.)
+			shownIn.OnShowHook = shownIn.OnShowHook or ns.Profiled("Cooldown buff icon shown (hook)",
+				function() ns.CenterCooldownIcons() end)
+			icon:HookScript("OnShow", shownIn.OnShowHook)
 		end
 		if group and ns.CooldownGroupCentered(group) and ReadSlot(icon) then
 			local place = icon.layoutIndex
@@ -11717,6 +11735,7 @@ do
 		ns.CenterCooldownIcons()
 		relaying = false
 	end
+	LaidOut = ns.Profiled("Cooldown bar laid out (hook)", LaidOut)
 
 	local function HookBars()
 		for name in pairs(ns.COOLDOWN_CENTER_BARS) do
@@ -12251,6 +12270,7 @@ do
 			local owner = self:GetOwner()
 			if owner and hooked[owner] then FixTooltip(owner) end
 		end
+		Again = ns.Profiled("Cooldown no-buff: tooltip set (hook)", Again)
 		for _, name in ipairs(TOOLTIP_SETTERS) do
 			if type(tip[name]) == "function" then hooksecurefunc(tip, name, Again) end
 		end
@@ -12271,6 +12291,7 @@ do
 			local id = ItemSpell(icon) or iconSpell[icon]
 			if id and ns.CooldownNoBuffOn(id, groupOfIcon[icon]) then Apply(icon, id) end
 		end
+		Again = ns.Profiled("Cooldown no-buff: icon art or swipe set (hook)", Again)
 		local art, swipe = icon.Icon, icon.Cooldown
 		if type(art) == "table" and type(art.SetTexture) == "function" then
 			hooksecurefunc(art, "SetTexture", Again)
@@ -12591,7 +12612,8 @@ do
 	end
 	-- An icon refreshed: its cooldown's end timed, or the 0.1 s look for it.
 	function ready.Read(icon)
-		local okCharges, charges = pcall(function() return icon:HasVisualDataSource_Charges() end)
+		-- (The method itself under pcall, not a closure each refresh.)
+		local okCharges, charges = pcall(icon.HasVisualDataSource_Charges, icon)
 		local active, start, duration = icon.isOnActualCooldown, icon.cooldownStartTime, icon.cooldownDuration
 		if (okCharges and charges) or Secret(active, start, duration) then
 			ready.poll[icon], ready.due[icon] = true, nil
@@ -12625,7 +12647,9 @@ do
 			local viewer = _G[bar]
 			if not ready.viewer[bar] and type(viewer) == "table" and type(viewer.Layout) == "function" then
 				ready.viewer[bar] = true
-				hooksecurefunc(viewer, "Layout", function() ready.Hook() end)
+				ready.OnLayout = ready.OnLayout or ns.Profiled("Cooldown flash: bar laid out (hook)",
+					function() ready.Hook() end)
+				hooksecurefunc(viewer, "Layout", ready.OnLayout)
 			end
 		end
 		EachCooldownIcon(function(icon, id, bar)
@@ -12638,7 +12662,9 @@ do
 			if not ns.CooldownSpellFlash(id, group) then return end
 			if type(icon.RefreshData) == "function" then
 				ready.icon[icon], ready.bar[icon] = true, bar
-				hooksecurefunc(icon, "RefreshData", ready.Read)
+				ready.OnRefresh = ready.OnRefresh or ns.Profiled("Cooldown flash: icon refreshed (hook)",
+					function(self) ready.Read(self) end)
+				hooksecurefunc(icon, "RefreshData", ready.OnRefresh)
 				ready.Read(icon) -- (one under way already)
 			else
 				ready.unhookable = ready.unhookable + 1
@@ -16192,6 +16218,9 @@ do
 			setting = false
 		end
 	end
+	-- (Timed: the game's every set on a hidden part runs it, outside our
+	-- tick. Untimed hooks were 0.39 ms a frame, 2026-12-03 /perf.)
+	KeepHidden = ns.Profiled("Unit frame part kept hidden (hook)", KeepHidden)
 
 	-- (An alpha the part's given while held (Style giving back a strip it had
 	-- cleared, the game fading a glow) is the one it goes back to once let
@@ -16206,6 +16235,7 @@ do
 		end
 		KeepHidden(region)
 	end
+	FRAMES.GivenAlpha = ns.Profiled("Unit frame part given alpha (hook)", FRAMES.GivenAlpha)
 	local function SetHidden(region, hide)
 		if hide and not hidden[region] then
 			-- (WoW Forever can keep a cast bar's alpha secret: full put back then.)
@@ -16640,6 +16670,7 @@ do
 			end
 		end
 	end
+	AurasDrawn = ns.Profiled("Unit frame auras drawn (hook)", AurasDrawn)
 	for _, name in ipairs({ "TargetFrame", "FocusFrame" }) do
 		local frame = _G[name]
 		if frame and type(frame.UpdateAuras) == "function" then
@@ -16657,6 +16688,7 @@ do
 			KeepHidden(region)
 		end
 	end
+	Rehide = ns.Profiled("Unit frame parts hidden again (hook)", Rehide)
 	for _, name in ipairs({ "PlayerFrame_UpdateLevel", "PlayerFrame_ToPlayerArt", "PlayerFrame_ToVehicleArt",
 		"TargetFrame_CheckLevel" }) do
 		if type(_G[name]) == "function" then
@@ -16695,6 +16727,7 @@ do
 			bar:Hide()
 		end
 	end
+	BarEvent = ns.Profiled("Unit cast bar event hook", BarEvent)
 	local function BarFade(group)
 		local bar = group:GetParent()
 		if hidden[bar] and not bar.isInEditMode then
