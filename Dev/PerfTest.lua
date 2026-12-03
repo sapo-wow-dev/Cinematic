@@ -1029,6 +1029,19 @@ ns.TestKit.Define({
 					tostring(ns.RangeHintOn and ns.RangeHintOn()), tostring(UnitExists("target")),
 					C_NamePlate and #C_NamePlate.GetNamePlates() or 0, GetFramerate(),
 					tostring(ns.TooltipsHandled and ns.TooltipsHandled())))
+				-- (What decides how many plates are up, by character: run 7c0d2c09 (druid 31) had 40, qdffd and
+				-- qbab2 (mage 6, "a big crowd", the user) 5, and the step logged no plate settings to tell why.)
+				local plateCVars, players, npcs = {}, 0, 0
+				for _, name in ipairs({ "nameplateShowFriends", "nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs",
+					"nameplateShowEnemies", "nameplateShowAll", "nameplateMaxDistance", "nameplateShowOnlyNames" }) do
+					plateCVars[#plateCVars + 1] = ("%s %s"):format(name, tostring(GetCVar(name)))
+				end
+				for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates() or {}) do
+					local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+					if unit and UnitIsPlayer(unit) then players = players + 1 elseif unit then npcs = npcs + 1 end
+				end
+				r:Log(("plate settings now: %s; plates up: %d players, %d NPCs"):format(table.concat(plateCVars, ", "),
+					players, npcs))
 				local way = "left"
 				local results = {}
 				local function Window(label, old, opts)
