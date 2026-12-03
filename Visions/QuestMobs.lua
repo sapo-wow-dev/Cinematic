@@ -400,8 +400,11 @@ local function Read(unit)
 	return FromKillLog(unit)
 end
 
--- Whether a unit counts for a quest objective you haven't finished.
-function ns.IsQuestMob(unit)
+-- Whether a unit counts for a quest objective you haven't finished. fresh:
+-- read its lines now, not a kept answer (and keep the new one). The tooltip's
+-- No wait for list asks that: a kept no showed a quest mob's tooltip waiting
+-- while its own lines said quest mob (log 2026-11-25, 10 times; user 2026-12-03).
+function ns.IsQuestMob(unit, fresh)
 	if not unit then
 		return false
 	end
@@ -423,7 +426,7 @@ function ns.IsQuestMob(unit)
 		if held and type(unit) == "string" and (TOKEN_EVENT_UNITS[unit] or unit:find("^nameplate%d+$")) then
 			hold = held.quest and math.huge or (held.noes or 0) >= 2 and RECHECK_SETTLED or RECHECK_NO
 		end
-		if held and (held.at >= settleAt or now < settleAt) and now - held.at < hold then
+		if not fresh and held and (held.at >= settleAt or now < settleAt) and now - held.at < hold then
 			return held.quest
 		end
 		held = held or {}
@@ -454,7 +457,7 @@ function ns.IsQuestMob(unit)
 	local answer = answers[guid]
 	-- (A no read twice holds longer: its tooltip was there by then.)
 	local recheck = answer and (answer.noes or 0) >= 2 and RECHECK_SETTLED or RECHECK_NO
-	if answer and (answer.at >= settleAt or now < settleAt) and (answer.quest or now - answer.at < recheck) then
+	if not fresh and answer and (answer.at >= settleAt or now < settleAt) and (answer.quest or now - answer.at < recheck) then
 		return answer.quest
 	end
 	answer = answer or {}
@@ -1043,8 +1046,14 @@ do
 end
 
 -- For /cine debug plates: what the target's quest lines say.
+-- (spent: done by a quest item's use, by GUID or name: a no whatever the lines say.)
 function ns.DescribeQuestMob(unit)
-	return ("quest mob=%s (tooltip=%s)"):format(tostring(ns.IsQuestMob(unit)), tostring(FromTooltip(unit)))
+	local okGuid, guid = pcall(UnitGUID, unit)
+	local name = NameOf(unit)
+	local byGuid = okGuid and type(guid) == "string" and Known(guid) and spent[guid]
+	local byName = name and spentNames[name] and GetTime() < spentNames[name]
+	return ("quest mob=%s (tooltip=%s, spent %s)"):format(tostring(ns.IsQuestMob(unit)), tostring(FromTooltip(unit)),
+		byGuid and ("by GUID, quest " .. tostring(byGuid)) or byName and "by name" or "no")
 end
 
 -- For /cine debug questmob: what the tooltip says, and the kill objectives in the log (Classic).

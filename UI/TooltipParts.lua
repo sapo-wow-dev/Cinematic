@@ -984,7 +984,8 @@ end
 -- objective mobs (tooltipNoWaitQuest): a unit you still need for a quest.
 local function QuestUnit(unit)
 	-- (Questie's too: it knows the mobs that drop a quest's items.)
-	return (ns.IsQuestMob ~= nil and ns.IsQuestMob(unit))
+	-- (Read afresh: asked once per new unit, and a kept no can be stale. 2026-12-03)
+	return (ns.IsQuestMob ~= nil and ns.IsQuestMob(unit, true))
 		or (ns.QuestieObjectiveMob ~= nil and ns.AddonUp("Questie") and ns.QuestieObjectiveMob(unit)) or false
 end
 -- Whether two unit tokens are the same unit: false when it can't be read.

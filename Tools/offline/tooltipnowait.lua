@@ -41,6 +41,7 @@ C_NamePlate.GetNamePlates = function()
 end
 InCombatLockdown = function() return true end
 -- luacheck: pop
+local RealIsQuestMob = ns.IsQuestMob -- (case 11 asks the real one)
 ns.IsQuestMob = function(unit) return quest[unit] == true end
 ns.AddonUp = function() return false end
 
@@ -110,5 +111,40 @@ Case("10 After column at 0 (no wait anyway): no", function()
 	db.tooltipFullAfter = 0
 	quest.mouseover = true
 end, false)
+
+-- 11: the real quest check. A mob read twice with no quest line keeps that
+-- no 30 s; its lines then say "1/10 slain" and the tooltip shows it. Old: the
+-- kept no, the tooltip waited (log 2026-11-25: "quest mob=false (tooltip=true)"
+-- 10 times; Torn Fin Tidehunter, user 2026-12-03). Now: read afresh, skips.
+do
+	local clock, lines = 100, {}
+	-- luacheck: push ignore 111 112 113 121 122
+	GetTime = function() return clock end
+	UnitGUID = function(unit) return unit == "mouseover" and "Creature-0-1-2-3-4-555" or nil end
+	UnitName = function(unit) return unit == "mouseover" and "Torn Fin Tidehunter" or nil end
+	UnitIsPlayer = function() return false end
+	UnitIsDead = function() return false end
+	UnitCanAttack = function() return true end
+	C_TooltipInfo = { GetUnit = function() return { lines = lines } end }
+	-- luacheck: pop
+	ns.IsQuestMob = RealIsQuestMob
+	local first = RealIsQuestMob("mouseover")
+	clock = clock + 3
+	local second = RealIsQuestMob("mouseover")
+	lines[1] = { leftText = "Torn Fin Tidehunter" }
+	lines[2] = { leftText = " - 1/10 Torn Fin Tidehunter slain" }
+	clock = clock + 3
+	local kept = RealIsQuestMob("mouseover")
+	Check("11a setup: two no reads, then the kept no (the old answer the tooltip got)",
+		first == false and second == false and kept == false,
+		("%s %s %s"):format(tostring(first), tostring(second), tostring(kept)))
+	Case("11b a kept no, the lines now say quest mob: skips by a fresh read", function()
+		world.unit = "mouseover"
+	end, true, "tooltip")
+	Check("11c the fresh read kept: the plates' answer is right now too", RealIsQuestMob("mouseover") == true)
+	local okText, text = pcall(ns.DescribeQuestMob, "mouseover")
+	Check("11d the dev log line says spent or not", okText and tostring(text):find("spent no", 1, true) ~= nil,
+		tostring(text))
+end
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

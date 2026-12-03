@@ -14,6 +14,7 @@ Tests: Tools/offline/tooltipnowait.lua, /cine debug tooltipnowait (Dev/TooltipNo
 | Q5 | Which route answers yes in a fight: mouseover, target, plate? | forever | open | run 2 |
 | Q6 | In a fight, does the tooltip refill keep the After look? | forever | YES: held 3 s, full tooltip in the shot | run 2 |
 | Q7 | The reported case | forever | the mob itself, in a fight, CineMode on (user). Not reproduced in run 3 with the same | run 3 |
+| Q8 | Why a no when the lines say quest mob? | forever | the log (2026-11-25, 10 lines, in and out of fights) said `quest mob=false (tooltip=true)`: a held no, since Read() can't say no when FromTooltip says yes. Kept no (30 s) or spent mark: not known which. Fix 2026-12-03: the tooltip check reads afresh; the log line now names spent | log, offline case 11 |
 
 ## Plan tree
 Q5 any route yes -> done (run 2 = confirm). All no: Q2 GUID readable -> remember answers by GUID before the
