@@ -8,8 +8,27 @@
 -- their frames after every such step. (They held the whole pass going through
 -- every fight's fades, 4 of its 6.6 a second, /perf 2026-12-02.)
 -- (Its own process: a replayed bench shares state with any other in it.)
+-- Since 2026-12-03 the quest tracker and a cast at an enemy's fades go on in
+-- between too, and in a fight the whole pass waits fightSettledWait with only
+-- fades left: the tracker moves in the steps, no whole pass "not cheap" for
+-- it, and Show just that quest draws the same as the old code's at each whole
+-- pass (the old code run first in a process of its own: argument "old", which
+-- sets ns.perfOld and prints its passes); a cast's fade reaches its target as
+-- the cast ends, and an interrupt runs a whole pass at once.
 -- Says PASS or FAIL per check.
 local Bench = dofile("Tools/sim/bench.lua")
+local OLD = arg and arg[1] == "old"
+local oldSigs, oldPasses = {}, 0
+if not OLD then
+	-- (The old code's run first, alone: one bench in memory at a time.)
+	local lua = os.getenv("CINE_LUA")
+	local pipe = lua and io.popen(lua .. " Tools/offline/fadecheap.lua old")
+	for line in (pipe and pipe:lines() or function() end) do
+		local at, sig = line:match("^SIG ([%d.]+) (.*)$")
+		if at then oldSigs[at], oldPasses = sig, oldPasses + 1 end
+	end
+	if pipe then pipe:close() end
+end
 
 local fails = 0
 local function Check(name, ok, detail)
@@ -37,7 +56,16 @@ local frameMap = Bench.FrameMap(scenario, "forever")
 local bench = Bench.New({ client = "forever", fps = 30, saved = saved, frameMap = frameMap,
 	plateMap = scenario.plateMap })
 local ns = bench.ns
+if OLD then ns.perfOld = { cheap = true, fightWait = true } end
 local ROWS = { prd = true, prdpower = true, prdmana = true }
+-- (Show just that quest's drawing at each whole pass, by the bench's time;
+-- the tracker's steps in between.)
+local sigs, trackerSteps = {}, 0
+local function Tracker()
+	for _, entry in ipairs(ns.managed) do
+		if entry.frame == _G.ObjectiveTrackerFrame and entry.group == "quests" then return entry end
+	end
+end
 local UNITS = { PetFrame = true, TotemFrame = true, TargetFrameToT = true, FocusFrameToT = true }
 local cheap, wrong, seen, full = { prd = 0, units = 0, minimap = 0 }, {}, 0, 0
 local fading = ns.UpdateFadingFrames
@@ -56,6 +84,8 @@ ns.UpdateFadingFrames = function(...)
 			cheap.units = cheap.units + 1
 		elseif moved and entry.frame == Minimap then
 			cheap.minimap = cheap.minimap + 1
+		elseif moved and entry.frame == _G.ObjectiveTrackerFrame then
+			trackerSteps = trackerSteps + 1
 		end
 	end
 	if rowsMoved and ns.DescribePersonalPower then
@@ -70,7 +100,14 @@ end
 local whole = ns.UpdateFrames
 ns.UpdateFrames = function(...)
 	full = full + 1
-	return whole(...)
+	local r = whole(...)
+	local tracker = Tracker()
+	if tracker and ns.QuestFocusDrawn then
+		-- (The tracker's alpha apart: the steps can put its fade a step's
+		-- time either side of the old code's at a pass; compared within 0.05.)
+		sigs[("%.3f"):format(bench.now)] = ("%.3f %s"):format(tracker.alpha, ns.QuestFocusDrawn())
+	end
+	return r
 end
 bench:Play(scenario)
 -- (Profiling: each whole pass run for a frame still fading counted with why
@@ -108,7 +145,9 @@ Check("a frame key wakes the frames pass", ns.framesWake == "frame key", ns.fram
 local forced
 local forcedTarget, forceOn = ns.FrameForcedTarget, ns.frameForceOn
 ns.FrameForcedTarget = function(entry, target)
-	if forced and (ROWS[entry.group] or entry.frame == Minimap) then return forced end
+	if forced and (ROWS[entry.group] or entry.frame == Minimap or entry.frame == _G.ObjectiveTrackerFrame) then
+		return forced
+	end
 	return forcedTarget(entry, target)
 end
 local iconsHidden
@@ -141,9 +180,74 @@ for round = 1, 2 do
 end
 ns.KeepMinimapFullSize = keepFull
 local mapUp = MinimapEntry()
+-- (As it was now: the steps below go on with its own target, faded.)
+mapUp = mapUp and { alpha = mapUp.alpha, shrunk = mapUp.shrunk }
 ns.SetMinimapIconsHidden = setIcons
 forced, ns.frameForceOn, ns.FrameForcedTarget = nil, forceOn, forcedTarget
 ns.UpdateFadingFrames, ns.UpdateFrames = fading, whole
+if OLD then
+	for at, sig in pairs(sigs) do print(("SIG %s %s"):format(at, sig)) end
+	os.exit(0)
+end
+-- (A whole pass "not cheap" for the quest tracker: none now.)
+local trackerHeld = 0
+for name, n in pairs(bench.count.profileCounts or {}) do
+	if name:find("^frames pass not cheap: .*quest tracker") then trackerHeld = trackerHeld + n end
+end
+-- (Show just that quest at each whole pass both ran: the same.)
+local matched, differ = 0, {}
+for at, sig in pairs(sigs) do
+	local old = oldSigs[at]
+	if old then
+		local alpha, drawn = sig:match("^([%d.]+) (.*)$")
+		local oldAlpha, oldDrawn = old:match("^([%d.]+) (.*)$")
+		if drawn == oldDrawn and math.abs(tonumber(alpha) - tonumber(oldAlpha)) <= 0.05 then
+			matched = matched + 1
+		else
+			differ[#differ + 1] = at .. ": " .. sig .. " | old " .. old
+		end
+	end
+end
+table.sort(differ)
+-- (A cast at an enemy's fade, out of a fight: paced by the cast's end in the
+-- steps. An entry of the bench's, faded by hand on the steps alone.)
+local castEntry
+for _, entry in ipairs(ns.managed) do
+	if entry.frame and not ROWS[entry.group] and entry.frame ~= Minimap and entry.group ~= "quests"
+		and entry.group ~= "chat" and not entry.shrunk then
+		castEntry = entry
+		break
+	end
+end
+local castOk, castWhy = castEntry ~= nil, "no entry"
+if castEntry then
+	local list = ns.FadingFramesList()
+	for i = #list, 1, -1 do list[i] = nil end
+	ns.SetEntryAlpha(castEntry, 0.2)
+	local t0, dt = bench.now, 1 / 30
+	castEntry.fadeTarget, castEntry.fadeDuration, castEntry.fadeCastEnd = 1, 99, t0 + 1
+	list[1] = castEntry
+	local early, late
+	for _ = 1, 45 do
+		bench.now = bench.now + dt
+		ns.UpdateFadingFrames(dt)
+		local t = bench.now - t0
+		if castEntry.alpha >= 1 and t < 1 - 2 * dt then early = early or t end
+		if castEntry.alpha < 1 and t >= 1 then late = late or t end
+	end
+	castOk = not early and not late and castEntry.alpha == 1
+	castWhy = ("full at the cast's end: early %s, late %s, alpha %.3f"):format(tostring(early), tostring(late),
+		castEntry.alpha)
+	castEntry.fadeCastEnd = nil
+end
+-- (An interrupt: a whole pass at once, not the steps.)
+ns.framesSettled, ns.framesFadeOnly, ns.framesWake = false, true, nil
+local before = full
+ns.UpdateFrames = function(...) full = full + 1 return whole(...) end
+bench:Fire("UNIT_SPELLCAST_INTERRUPTED", "player")
+local woke = ns.framesWake
+for _ = 1, 2 do bench:Step(1 / 30) end
+ns.UpdateFrames = whole
 
 local errors = {}
 for e, n in pairs(bench.count.errors) do errors[#errors + 1] = n .. "x " .. e end
@@ -166,6 +270,14 @@ Check("nothing keeping it full size: down at 0 and shrunk", shrinkDown and shrin
 Check("nothing keeping it full size: up again at 1, grown back", shrinkUp and shrinkUp.alpha == 1
 	and not shrinkUp.shrunk and shrinkUp.icons == false, shrinkUp and ("alpha %s, shrunk %s"):format(
 	tostring(shrinkUp.alpha), tostring(shrinkUp.shrunk)))
+Check("the quest tracker fades on in between", trackerSteps > 0, trackerSteps .. " steps")
+Check("no whole pass held 'not cheap' by the quest tracker", trackerHeld == 0, trackerHeld)
+Check("Show just that quest: the same drawing as the old code at each whole pass both ran",
+	matched >= 5 and #differ == 0, ("%d matched of %d (old run: %d passes); %s"):format(matched, oldPasses, oldPasses,
+	table.concat(differ, "; ", 1, math.min(#differ, 3))))
+Check("a cast at an enemy's fade in the steps: full as the cast ends", castOk, castWhy)
+Check("an interrupt wakes the frames and runs a whole pass at once", woke ~= nil and full > before,
+	("wake %s, whole passes %d"):format(tostring(woke), full - before))
 print(("(whole passes: %d in %.0f s)"):format(full, bench:Seconds()))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

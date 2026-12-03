@@ -8383,6 +8383,15 @@ do
 		pcall(focus.watch.RegisterEvent, focus.watch, event)
 	end
 	focus.watch:SetScript("OnEvent", function() focus.walkUntil = GetTime() + focus.WALK_AFTER end)
+	-- (What Show just that quest draws now, as text: Tools/offline/fadecheap.lua
+	-- compares it pass by pass with the old code's.)
+	function ns.QuestFocusDrawn()
+		local keys = {}
+		for key in pairs(focus.quests) do keys[#keys + 1] = tostring(key) end
+		table.sort(keys)
+		return ("on=%s others=%.2f timers=%s quests=%s"):format(tostring(focus.on), focus.othersAlpha or -1,
+			tostring(focus.timers ~= nil), table.concat(keys, ","))
+	end
 	local SCENARIO = "scenario"
 	local function IsScenarioSection(section)
 		return section == _G.ScenarioObjectiveTracker or type(section.StageBlock) == "table"
@@ -14620,11 +14629,17 @@ function ns.UpdateFrames(cinematic, elapsed)
 	wipe(tickTables.fading)
 	wipe(tickTables.chatButtons)
 	wipe(tickTables.prdRows)
-	tickTables.fadeOnly = not castLeft and not deathFade and not immersive and settled
+	-- (A cast at an enemy's fades too, since 2026-12-03: each keeps the cast's
+	-- end (entry.fadeCastEnd) and the steps pace it by that, ending with the
+	-- cast as the whole pass did. They held the whole pass every tick through
+	-- each cast out of a fight. An interrupt or stop wakes a whole pass.)
+	-- (ns.perfOld.cheap: as before, for Tools/offline/fadecheap.lua's old-vs-new.)
+	local oldCheap = ns.perfOld and ns.perfOld.cheap
+	tickTables.fadeOnly = not (oldCheap and castLeft) and not deathFade and not immersive and settled
 	-- (A CPU recording: why the steps after this pass can't be the in-between
 	-- ones, the first thing found: "frames pass not cheap: <why>", counted
 	-- by the tick, Core.lua, as each whole pass for a fade runs. 2026-12-02.)
-	tickTables.notCheap = ns.profiling and not tickTables.fadeOnly and (castLeft and "a cast at an enemy"
+	tickTables.notCheap = ns.profiling and not tickTables.fadeOnly and (oldCheap and castLeft and "a cast at an enemy"
 		or deathFade and "the death fade" or immersive and "immersive" or ns.layoutFadeUntil and "a layout change"
 		or ns.previewRows and "a profile's preview" or partsBusy and "unit frame parts fading after the mouse") or nil
 	-- (The personal resource display switched off in the game: its rows
@@ -14824,8 +14839,12 @@ function ns.UpdateFrames(cinematic, elapsed)
 					tostring(ns.previewRows ~= nil), tostring(triggered[row]), tostring(target)))
 			end
 			local questKb = clock and collectgarbage("count") -- (its garbage apart, inside "applying")
-			ns.QuestFocusTick(entry, shownAnyway or not ns.db.questRevealOnlyThat, elapsed,
-				trackerTimerUp and not shownAnyway and (not triggered[row] or (questReveal and ns.db.questRevealOnlyThat)))
+			-- (Kept on the entry for the steps between passes: the tracker
+			-- fades there too, ns.UpdateFadingFrames, with its focus after.)
+			entry.qfShowAll = (shownAnyway or not ns.db.questRevealOnlyThat) and true or false
+			entry.qfTimerOnly = (trackerTimerUp and not shownAnyway
+				and (not triggered[row] or (questReveal and ns.db.questRevealOnlyThat))) and true or false
+			ns.QuestFocusTick(entry, entry.qfShowAll, elapsed, entry.qfTimerOnly)
 			if questKb and not ns.framePassTimes then
 				ns.ProfileAdd("frames pass: quest tracker focus", 0, collectgarbage("count") - questKb)
 			end
@@ -14897,7 +14916,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 			if group == "chat" and backgroundMoving
 				or entry.shrunk or entry.parkedFullSize or LOOSE_PART_GROUPS[group]
 				or entry.manaSecret
-				or entry.frame == _G.ObjectiveTrackerFrame or ns.chatLinkBackdrop[entry.frame] then
+				or (oldCheap and entry.frame == _G.ObjectiveTrackerFrame) or ns.chatLinkBackdrop[entry.frame] then
 				tickTables.fadeOnly = false
 				if ns.profiling and not tickTables.notCheap then
 					tickTables.notCheap = ("%s: %s (%s)"):format(tostring(group), tostring(entry.name),
@@ -14957,10 +14976,12 @@ function ns.UpdateFrames(cinematic, elapsed)
 		-- once fully revealed, leave the frame alone.
 		elseif entry.alpha ~= target or target == 0 or entry.shrunk then
 			local duration
+			entry.fadeCastEnd = nil
 			if target > entry.alpha then
 				if castLeft and listShown and not hovered[row] then
 					-- (The time for a whole fade at the pace that ends with the cast.)
 					duration = castLeft > 0 and castLeft / (1 - entry.alpha) or ns.db.combatFadeInTime
+					if castLeft > 0 then entry.fadeCastEnd = now + castLeft end -- (the steps between: UpdateFadingFrames)
 				elseif hovered[row] and ns.IsChatRow(row) then
 					duration = ns.CHAT_HOVER_FADE_IN
 				else
@@ -15147,6 +15168,8 @@ end
 -- faded: a buff peek fading out was 80 passes of every frame, /cine debug
 -- framepass 2026-11-11.) Whatever changes meanwhile counts at the next
 -- whole pass, still every quarter second at most.
+-- (The frames the steps fade on, for Tools/offline/fadecheap.lua.)
+function ns.FadingFramesList() return tickTables.fading end
 function ns.UpdateFadingFrames(elapsed)
 	local fading = tickTables.fading
 	local left, buttons, rows = 0, false, false
@@ -15155,12 +15178,23 @@ function ns.UpdateFadingFrames(elapsed)
 		fading[i] = nil
 		if not entry.removed and entry.alpha ~= entry.fadeTarget then
 			if entry.group == "chat" and NEVER_NESTED[entry.name] then buttons = true end
+			-- (A fade paced by a cast at an enemy: what's left of the cast, as
+			-- the whole pass works it out each time; just after, its own time.)
+			local castEnd = entry.fadeCastEnd
+			if castEnd and entry.fadeTarget > entry.alpha then
+				local castLeft = castEnd - GetTime()
+				entry.fadeDuration = castLeft > 0 and castLeft / (1 - entry.alpha) or ns.db.combatFadeInTime
+			end
 			ns.SetEntryAlpha(entry, ns.Approach(entry.alpha, entry.fadeTarget, elapsed, entry.fadeDuration))
 			rows = rows or personalPower.GROUPS[entry.group]
 			if entry.frame == personalPower.healthStandIn then
 				ns.SetPersonalPlateAlpha(entry.alpha)
 			elseif entry.frame == Minimap then
 				RedrawMinimapWhenShown()
+			elseif entry.qfShowAll ~= nil and entry.frame == _G.ObjectiveTrackerFrame and entry.group == "quests" then
+				-- (Show just that quest: its focus with the tracker's alpha, as
+				-- the whole pass does. Kept out of the steps before 2026-12-03.)
+				ns.QuestFocusTick(entry, entry.qfShowAll, elapsed, entry.qfTimerOnly)
 			end
 			if entry.alpha ~= entry.fadeTarget then
 				left = left + 1

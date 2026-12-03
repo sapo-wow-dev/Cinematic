@@ -4730,7 +4730,12 @@ local function OnUpdate(_, elapsed)
 	-- pass at once. The timer is for what has no event: your target's range,
 	-- its plate going off screen. It ran 8 times a second, about a fifth of
 	-- our time in a fight, 2026-11-21.)
-	local wait = not immersive and (not fadeOn and IDLE_PASS or (fight and (ns.framesSettled and fight == pass.fight
+	-- (And with only fades left, each going on alone between passes
+	-- (ns.framesFadeOnly): the steps carry them, so the whole pass waits
+	-- fightSettledWait too, not fightWait: ~2 fewer 2 ms passes a second in
+	-- fights. Asked 2026-12-03; ns.perfOld.fightWait: as before.)
+	local wait = not immersive and (not fadeOn and IDLE_PASS or (fight and ((ns.framesSettled
+		or (ns.framesFadeOnly and not (ns.perfOld and ns.perfOld.fightWait))) and fight == pass.fight
 		and pass.fightSettledWait or pass.fightWait)
 		or (ns.SlowChecks() and CINE_SLOW_PASS or CINE_IDLE_PASS))) or nil
 	-- (Out of CineMode nothing it goes by needs the pass at once: kept to its
