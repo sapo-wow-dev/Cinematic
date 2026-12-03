@@ -284,8 +284,9 @@ local function RunClient(client)
 	Check("the test's row has Requeue", run and run.buttons and run.buttons.Requeue ~= nil)
 	Click(run.buttons.Requeue)
 	Check("Requeue: no result line, not done", Result("rq1") == nil and not CinematicDB.testQueueDone.rq1, Result("rq1"))
-	Check("Requeue: box says so and what's next", box:find("requeued: it runs again at the end.", 1, true) ~= nil
-		and box:find("Next: Test kit check (step 1)", 1, true) ~= nil, box)
+	Check("Requeue: box says so and what's next", box:find("requeued: it starts over from its first step", 1, true) ~= nil
+		and box:find("At the end of the queue. Next: Test kit check (step 1)", 1, true) ~= nil, box)
+	Check("Requeue: counted in tests, not runs", box:find("Queue 1/2 (", 1, true) ~= nil, box)
 	Check("Requeue: its log says the run doesn't count", Has(CinematicDB[run.def.key .. "Log"], "REQUEUED by you") ~= nil)
 	Advance(200)
 	local orderN, orderR
@@ -297,6 +298,29 @@ local function RunClient(client)
 		and (Result("rq1") or ""):find("result=DONE", 1, true) ~= nil, Result("rq1"))
 	Check("Requeue: end counts each test once", box:find("Test queue done: 2 of 2 run", 1, true) ~= nil, box)
 	Check("Requeue: nothing left", #Q.Pending() == 0 and CinematicDB.testQueueRun == nil and Kit.queueRequeue == nil)
+
+	-- Requeue on the queue's last test, part way in (the user, 2026-12-02: simhere
+	-- 5/5 at step 2/2, "it stops and will show up again next reload"): it starts
+	-- again now, from its first step, the whole test as queued.
+	ns.TestQueueList = { { id = "rq3", test = "kitcheck", args = "", session = "S" } }
+	Q.Start()
+	Advance(4)
+	run = Kit.Running()
+	while run and (run.stepNumber or 0) < 2 do Advance(0.5) end
+	Check("Requeue last: requeued part way in", run and (run.stepNumber or 0) >= 2, run and run.stepNumber)
+	Click(run.buttons.Requeue)
+	Check("Requeue last: the box says the whole test starts over", box:find("starts over from its first step (all", 1, true)
+		~= nil and box:find("Starting it over in a moment", 1, true) ~= nil, box)
+	Advance(7) -- (the requeue box's 3 s, then the start box's 3 s)
+	local again = Kit.Running()
+	Check("Requeue last: still one test, its second try (not \"Queue 2/2\")", box:find("Queue 1/1, try 2 (", 1, true) ~= nil, box)
+	Check("Requeue last: it starts again now, not at the next reload", again ~= nil and again ~= run
+		and again.def.name == "kitcheck", box)
+	Check("Requeue last: the whole test, from its first step", again and again.steps and again.steps[1]
+		and again.steps[1].number == 1 and #again.steps == #run.steps, again and again.steps and #again.steps)
+	Advance(200)
+	Check("Requeue last: then it ends with a result", (Result("rq3") or ""):find("result=DONE", 1, true) ~= nil, Result("rq3"))
+	Check("Requeue last: nothing left", #Q.Pending() == 0 and CinematicDB.testQueueRun == nil, box)
 
 	-- A test's Reload button: the queue goes on after the reload.
 	ns.TestQueueList = { { id = "qe", test = "kitcheck", args = "", session = "S" }, { id = "qf", test = "kitcheck", args = "1", session = "S" } }

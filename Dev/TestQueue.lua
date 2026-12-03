@@ -332,10 +332,28 @@ local live
 -- "Queue 2/3 (Name scaling calibration)": where the queue is and whose test
 -- it is (the user, 2026-11-23: "see also the session name ... so i can tell
 -- what we are testing"). A long name cut to fit the box.
+-- (Counted in tests, not runs: a requeued test is in ids twice. Five Requeues
+-- of simhere read "Queue 5/5" as five tests, the user, 2026-12-02; now it's
+-- "Queue 1/1, try 5".)
+function Q.Position(state)
+	local seen, at, total, tries = {}, 0, 0, 0
+	local id = state.ids[state.index or 0]
+	for i, each in ipairs(state.ids) do
+		if not seen[each] then
+			seen[each] = true
+			total = total + 1
+			if i <= (state.index or 0) then at = at + 1 end
+		end
+		if each == id and i <= (state.index or 0) then tries = tries + 1 end
+	end
+	return at, total, tries
+end
+
 local function Where(state, entry)
 	local name = tostring(entry and SessionOf(entry) or "?")
 	if #name > 34 then name = name:sub(1, 32) .. "..." end
-	return ("Queue %d/%d (%s)"):format(state.index or 0, #state.ids, name)
+	local at, total, tries = Q.Position(state)
+	return ("Queue %d/%d%s (%s)"):format(at, total, tries > 1 and (", try " .. tries) or "", name)
 end
 
 -- While a queue runs: the kit's Stop queue button, and every kit box starts
@@ -818,9 +836,15 @@ function Q.Requeue(run)
 		Kit.Finish(run, false)
 	end
 	local nextEntry = ById(state.ids[(state.index or 0) + 1])
-	Box(("%s - %s requeued: it runs again at the end."):format(Where(state, entry), Title(entry)),
-		nextEntry and nextEntry ~= entry and ("Next: %s, from %s. Starting in a moment..."):format(Title(nextEntry),
-			tostring(nextEntry.session or "?")) or "Running it again in a moment...", 1, 0.82, 0)
+	-- (The whole test again, as queued: its settings put back by the stop, then
+	-- every step from the first. A quick hands-off first step lands you on the
+	-- same YOUR TURN step at once, which read as "just that one step".)
+	local steps = run and run.steps and #run.steps
+	local again = ("it starts over from its first step%s, your settings as before it"):format(
+		steps and steps > 1 and (" (all %d)"):format(steps) or "")
+	Box(("%s - %s requeued: %s."):format(Where(state, entry), Title(entry), again),
+		nextEntry and nextEntry ~= entry and ("At the end of the queue. Next: %s, from %s. Starting in a moment...")
+			:format(Title(nextEntry), tostring(nextEntry.session or "?")) or "Starting it over in a moment...", 1, 0.82, 0)
 	Kit.ShowButtons({ { label = "Stop queue", fn = function() Q.Stop() end } })
 	C_Timer.After(GAP, Q.Next)
 end
