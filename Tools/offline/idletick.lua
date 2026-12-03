@@ -148,4 +148,79 @@ end
 Check(busyAfter ~= nil, ("a flight starting: full pace within %s frames (CINE %.1f s)"):format(tostring(busyAfter), idle.CINE))
 ns.OnTaxi = function() return false end
 
+-- The tick's second half (effects, tint, letterbox, CVars, music, plates,
+-- ready icons, tooltip, taxi) has its own pace since 2026-12-03: ~0.53 ms a
+-- run, it ran with every busy tick, 28 a second walking with nothing of its
+-- own moving (/perf). Walking (the tick at full pace), nothing of its own
+-- moving: 10 runs a second; one of its parts moving, a hard wake's tick,
+-- plates woken, CineMode changing or a fight: every tick.
+Check(idle.RestDue and idle.rest, "idleTick.RestDue found")
+ns.lastCinematic = true
+-- (Each part's own state settled, as its last run leaves it.)
+for _ = 1, 3 do
+	pcall(ns.UpdateTint, false, 1, false, false)
+	pcall(ns.UpdateLetterbox, false, 1)
+end
+ns.plates.quiet, ns.plates.rollOnly, ns.plates.seen.at = true, false, now
+ns.musicPace.busy, ns.readyPace.moving, ns.taxiBusy = false, false, false
+Check(idle.RestMoving() == nil, "nothing of its own moving once each part ran: " .. tostring(idle.RestMoving()))
+idle.restFight = false
+local function Second(fight, each)
+	local runs, longest = 0, 0
+	for _ = 1, 30 do
+		now = now + 1 / 30
+		if each then each() end
+		local due, elapsed = idle.RestDue(now, fight or false, true, 1 / 30)
+		if due then
+			runs = runs + 1
+			longest = math.max(longest, elapsed)
+		end
+	end
+	return runs, longest
+end
+local runs, longest = Second()
+Check(runs >= 9 and runs <= 11, ("walking, nothing moving: %d runs a second (10)"):format(runs))
+Check(longest > 0.09 and longest <= idle.MAX_STEP, ("its elapsed the time held: %.3f s (0.1, MAX_STEP %.2f at most)")
+	:format(longest, idle.MAX_STEP))
+ns.tintPace.busy = true
+Check(Second() == 30, "a tint blend: every tick")
+ns.tintPace.busy = false
+ns.plates.quiet = false
+Check(Second() == 30, "plates fading (not quiet): every tick")
+ns.plates.quiet = true
+ns.plates.rollOnly, ns.plates.quiet = true, false
+local roll = Second()
+Check(roll >= 9 and roll <= 11, ("plates only rolling their timed refresh: %d a second (10)"):format(roll))
+ns.plates.rollOnly, ns.plates.quiet = false, true
+ns.letterboxMoving = true
+Check(Second() == 30, "the letterbox moving: every tick")
+ns.letterboxMoving = false
+ns.musicPace.busy = true
+Check(Second() == 30, "a music fade: every tick")
+ns.musicPace.busy = false
+ns.readyPace.moving = true
+Check(Second() == 30, "a ready icon fading or sliding: every tick")
+ns.readyPace.moving = false
+Check(Second(true) == 30, "a fight: every tick")
+local afterFight = idle.RestDue(now + 0.001, false, true, 0.001)
+Check(afterFight, "the fight's end: at once")
+now = now + 0.01
+idle.Note(now, true, false, "PLAYER_TARGET_CHANGED")
+Check(idle.RestDue(now, false, true, 0.01), "a target wake (a hard wake): at once")
+Check(not idle.RestDue(now + 0.01, false, true, 0.01), "...then its 0.1 s again")
+idle.Note(now + 0.02, true, false, "chat message")
+Check(not idle.RestDue(now + 0.02, false, true, 0.01), "a soft wake (a chat line): not at once")
+ns.plates.seen.at = nil
+Check(idle.RestDue(now + 0.03, false, true, 0.01), "plates woken (an event for them): at once")
+ns.plates.seen.at = now
+Check(idle.RestDue(now + 0.04, false, false, 0.01), "CineMode changing: at once")
+ns.lastCinematic = false
+Check(not idle.RestDue(now + 0.05, false, false, 0.01), "...then its 0.1 s again")
+ns.plateDemo = true
+Check(idle.RestDue(now + 0.06, false, false, 0.01), "a demo: every tick")
+ns.plateDemo = nil
+ns.perfOld = { rest = true }
+Check(Second() == 30, "ns.perfOld.rest (the bench's old code): every tick, as before")
+ns.perfOld = nil
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

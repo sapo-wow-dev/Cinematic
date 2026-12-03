@@ -4397,6 +4397,8 @@ idleTick.HARD_WAKE = { PLAYER_TARGET_CHANGED = true, PLAYER_FOCUS_CHANGED = true
 	["fade demo"] = true, ["mouseover demo"] = true }
 function idleTick.Note(now, cinematic, fight, wakeEvent)
 	local hard = wakeEvent and idleTick.HARD_WAKE[wakeEvent]
+	-- (The tick's second half at once after a hard wake: its fades start there.)
+	if hard and idleTick.rest then idleTick.rest.hard = true end
 	if cinematic ~= idleTick.cine or fight ~= idleTick.fight or (cinematic and hard) then
 		idleTick.cine, idleTick.fight = cinematic, fight
 		idleTick.busyUntil = now + idleTick.Settle()
@@ -4419,6 +4421,58 @@ end
 function idleTick.Step(elapsed, frameElapsed)
 	return math.min(elapsed, math.max(idleTick.MAX_STEP, frameElapsed))
 end
+-- The tick's second half (tickRest: the effects, letterbox, tint, CVars,
+-- music, plates, ready icons, tooltip, taxi) has a pace of its own: ~0.53 ms
+-- a run, and it ran with every busy tick, 28 a second walking with none of
+-- its own fades moving (/perf 2026-12-03). Every tick while it matters
+-- (RestWhy: a fight, CineMode changing, a hard wake, plates woken, a tooltip
+-- hold, a demo or preview, or one of its own parts still moving); else every
+-- CINE seconds, its held time capped at MAX_STEP. Test: Tools/offline/idletick.lua.
+-- (held: seconds since it last ran; hard: a hard wake since; ranAt: GetTime.)
+idleTick.rest = { held = 0, ranAt = -math.huge, hard = false }
+-- What of its own is still moving (or nil): each part's flag, set as it runs.
+function idleTick.RestMoving()
+	local plates = ns.plates
+	if plates and plates.quiet == false and not plates.rollOnly then return "plates" end
+	if ns.tintPace and (ns.tintPace.busy or (ns.tintPace.Hot and ns.tintPace.Hot())) then return "tint" end
+	if ns.letterboxMoving or ns.letterboxDirty then return "letterbox" end
+	if ns.musicPace and ns.musicPace.busy then return "music" end
+	if ns.readyPace and ns.readyPace.moving then return "ready icons" end
+	if ns.taxiBusy then return "flight" end
+	return nil
+end
+-- Why it runs this tick (nil: it may wait). fight: in one now.
+function idleTick.RestWhy(fight, cinematic)
+	local rest = idleTick.rest
+	if fight then return "fight" end
+	if fight ~= idleTick.restFight then return "fight changed" end
+	if cinematic ~= ns.lastCinematic then return "CineMode changed" end
+	if rest.hard then return "hard wake" end
+	if ns.plates and ns.plates.seen and ns.plates.seen.at == nil then return "plates woken" end
+	if idleTick.TooltipHolds() then return "tooltip hold" end
+	if ns.previewRows or ns.layoutFadeUntil or ns.fadeDemo or ns.effectsDemo or ns.plateDemo
+		or (ns.atmoPreview and ns.atmoPreview.kind) then
+		return "demo or preview"
+	end
+	return idleTick.RestMoving()
+end
+-- Whether the second half runs now; the elapsed time to give it if so.
+-- (restElapsed: this tick's step, idleTick.Step's.)
+function idleTick.RestDue(now, fight, cinematic, restElapsed)
+	local rest = idleTick.rest
+	rest.held = rest.held + restElapsed
+	local why = idleTick.RestWhy(fight, cinematic)
+	-- (A hundredth under CINE: ticks a frame apart land a hair either side of it.)
+	if not why and now - rest.ranAt < idleTick.CINE - 0.01 and not (ns.perfOld and ns.perfOld.rest) then
+		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest: waited") end
+		return false
+	end
+	if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest ran: " .. (why or "its 0.1 s")) end
+	local elapsed = math.min(rest.held, math.max(idleTick.MAX_STEP, restElapsed))
+	rest.held, rest.ranAt, rest.hard = 0, now, false
+	idleTick.restFight = fight
+	return true, elapsed
+end
 -- (idleTick.wake: the next tick at once, set by the CineMode key's snooze and turning it on or off.)
 
 local function OnUpdate(_, elapsed)
@@ -4429,8 +4483,14 @@ local function OnUpdate(_, elapsed)
 	end
 	local frameElapsed = elapsed -- (this frame's own, for idleTick.Step)
 	accumulated = accumulated + elapsed
+	local restNow, restElapsed
 	if tickRest.cinematic ~= nil then
-		local cinematic, restElapsed = tickRest.cinematic, tickRest.elapsed
+		local fightNow = (InCombatLockdown() or Flag(UnitAffectingCombat("player"))) and true or false
+		restNow, restElapsed = idleTick.RestDue(GetTime(), fightNow, tickRest.cinematic, tickRest.elapsed)
+		if not restNow then tickRest.cinematic = nil end
+	end
+	if tickRest.cinematic ~= nil then
+		local cinematic = tickRest.cinematic
 		tickRest.cinematic = nil
 		-- The letterbox, tint, vignette and weather each show except where their grid row says. One
 		-- kept out of fights waits out the Calm Timer after one before fading back in.

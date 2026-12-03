@@ -230,8 +230,10 @@ function ns.UpdateLetterbox(cinematic, elapsed)
 	local squeeze = ns.db.letterboxWorld and 1 or 0
 	if letterboxProgress == target and immersiveProgress == grow and (world.p or 0) == squeeze
 		and not ns.letterboxDirty then
+		ns.letterboxMoving = false -- (Core.lua's idleTick.RestMoving: at its target)
 		return
 	end
+	ns.letterboxMoving = true -- (moving, or drawn again: one more look next tick)
 	ns.letterboxDirty = false
 	local look = ns.LetterboxLook()
 	bars.target = target

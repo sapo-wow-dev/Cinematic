@@ -5599,8 +5599,10 @@ function ns.UpdateTaxi()
 	-- still held: nothing below has anything to do. Most ticks, for everyone.)
 	if not onTaxi and not flightSince and not travelRecenter and now >= recenterUntil
 		and not ns.RECENTER_CVARS.active and not ns.FLIGHT_CVARS.active then
+		ns.taxiBusy = false -- (Core.lua's idleTick.RestMoving: nothing of a flight to run)
 		return
 	end
+	ns.taxiBusy = true
 	if onTaxi and not flightSince then
 		-- Already in the air after a /reload: the camera carries on, no takeoff swing.
 		-- (Login sets wasOnTaxi, so the takeoff branch above doesn't run.)

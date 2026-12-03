@@ -1154,6 +1154,12 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	layerLevel.inn = FadeLevel(layerLevel.inn, innWant, elapsed)
 	ApplyTint(tintLevel, layerLevel.vignette, layerLevel.weather)
 end
+-- (Core.lua's idleTick.RestMoving: something here wants every tick, a redraw
+-- marked, the day sweep, the death screen or a preview. pace.busy: a fade.)
+function ns.tintPace.Hot()
+	return tintDirty or (daySweep and true) or (ns.DeathScreenBusy ~= nil and ns.DeathScreenBusy() and true)
+		or Previewing() or ns.atmoPreview.kind ~= nil or false
+end
 
 -- Entry points for Core.lua and the options page
 -- The old single Custom color, where it was picked (the main look or a

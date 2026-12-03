@@ -42,7 +42,12 @@
 --                 screen's looks, Range Hint's layout, motion, state copy and
 --                 ask: ms and KB a call; then 10 s standing still with an enemy
 --                 targeted: what ran each second (needs an enemy targeted)
---  18 floor       the frame (step 16's figures) with Cinematic paused, plate
+--  18 tickpace    the 2026-12-03 fixes, each against its old code (ns.perfOld):
+--                 the tick's second half's runs and ms a second with the tick
+--                 busy, the quest tracker's fade in the steps (whole passes),
+--                 the plate keeper's sweep, the marks When check, the ready
+--                 icons between passes (ms a call)
+--  19 floor       the frame (step 16's figures) with Cinematic paused, plate
 --                 layout off, Range Vision off and CineMode off, each beside
 --                 as is: standing still, and two short turning pairs
 -- Every timing is one call a frame (a frame's caches start fresh, as in
@@ -1403,6 +1408,144 @@ ns.TestKit.Define({
 				r:Verdict(s.eventMode and perFrameSeen <= 2 and looksSeen <= 10,
 					("standing still: nothing each frame (Range Hint's motion seen %d of 50, the looks %d of 50)"):format(
 					perFrameSeen, looksSeen))
+			end },
+		-- The /perf fixes of 2026-12-03, each against its old code (ns.perfOld),
+		-- standing still in CineMode, hands off: 1 the tick's second half's own
+		-- pace (walking stood in for by ns.playerMoving: the tick at full pace),
+		-- its runs and ms a second; 2 the quest tracker fading on in the steps
+		-- (sent down and up by the frames' key hook), whole passes vs steps; 3a
+		-- the plate keeper's sweep, ms a call; 3b the marks When check, ms a
+		-- call; 4 the ready icons' pass between passes, ms a call.
+		{ key = "tickpace", title = "the 12-03 fixes: tick's second half, tracker steps, plate keeper, marks check, "
+			.. "ready icons, each against its old code", seconds = 40, handsOff = true,
+			say = "Stand still in CineMode; the test does the rest (about 30 s). Hands off.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				local REST = { "UpdateTint", "UpdateLetterbox", "UpdateCVars", "UpdateReadyOnly", "WarmCombatShown",
+					"UpdateMusic", "UpdatePlates", "UpdateTooltip", "UpdateTaxi" }
+				-- 1: the second half's runs and its time, 3 s each way, the tick held busy.
+				local function RestWindow(old)
+					local kept, ms, runs = {}, 0, 0
+					for _, name in ipairs(REST) do
+						local fn = ns[name]
+						kept[name] = fn
+						if fn then
+							ns[name] = function(...)
+								local t0 = debugprofilestop()
+								local a, b, c = fn(...)
+								ms = ms + debugprofilestop() - t0
+								return a, b, c
+							end
+						end
+					end
+					local due = ns.idleTick.RestDue
+					ns.idleTick.RestDue = function(...)
+						local go, e = due(...)
+						if go then runs = runs + 1 end
+						return go, e
+					end
+					ns.perfOld = old
+					local moving = ns.playerMoving
+					ns.playerMoving = true
+					r:Sleep(3)
+					ns.playerMoving = moving
+					ns.perfOld = nil
+					ns.idleTick.RestDue = due
+					for name, fn in pairs(kept) do ns[name] = fn end
+					return runs / 3, ms / 3
+				end
+				if ns.idleTick and ns.idleTick.RestDue then
+					local oldRuns, oldMs = RestWindow({ rest = true })
+					local newRuns, newMs = RestWindow(nil)
+					r:Log(("ANSWER 1 tick's second half, the tick busy (walking stood in), nothing of its own moving: "
+						.. "%.1f runs and %.3f ms a second (old %.1f runs, %.3f ms): %.3f ms a frame saved at %.0f fps"):format(
+						newRuns, newMs, oldRuns, oldMs, (oldMs - newMs) / math.max(1, GetFramerate()), GetFramerate()))
+					-- (The tick not running (offline, no frames): nothing to judge.)
+					if oldRuns > 0 then
+						r:Verdict(newRuns <= 12 and oldRuns >= 20, ("the second half paced: %.1f runs a second (old %.1f)")
+							:format(newRuns, oldRuns))
+					end
+				else
+					r:Log("1: idleTick.RestDue missing: skipped")
+				end
+				-- 2: the quest tracker down and up, whole passes against steps.
+				local entry = TrackerEntry()
+				if entry and ns.FrameForcedTarget and ns.UpdateFadingFrames then
+					local function TrackerWindow(old)
+						local forcedTarget, forceOn = ns.FrameForcedTarget, ns.frameForceOn
+						local whole, steps, updateFrames, fading = 0, 0, ns.UpdateFrames, ns.UpdateFadingFrames
+						ns.UpdateFrames = function(...) whole = whole + 1 return updateFrames(...) end
+						ns.UpdateFadingFrames = function(...) steps = steps + 1 return fading(...) end
+						ns.perfOld = old
+						local goal
+						ns.FrameForcedTarget = function(e, target)
+							if goal and e == entry then return goal end
+							return forcedTarget(e, target)
+						end
+						for _, g in ipairs({ 0, 1 }) do
+							goal, ns.frameForceOn, ns.framesWake = g, true, "perf test"
+							r:Sleep(2.5)
+						end
+						goal = nil
+						ns.FrameForcedTarget, ns.frameForceOn, ns.framesWake = forcedTarget, forceOn, "perf test"
+						ns.UpdateFrames, ns.UpdateFadingFrames, ns.perfOld = updateFrames, fading, nil
+						r:Sleep(1)
+						return whole, steps
+					end
+					local oldWhole, oldSteps = TrackerWindow({ cheap = true })
+					local newWhole, newSteps = TrackerWindow(nil)
+					r:Log(("ANSWER 2 the quest tracker down and up (5 s): %d whole passes, %d steps (old %d whole, %d steps)")
+						:format(newWhole, newSteps, oldWhole, oldSteps))
+					if oldWhole > 0 then
+						r:Verdict(newWhole < oldWhole, ("tracker fades in the steps: %d whole passes (old %d)"):format(newWhole,
+							oldWhole))
+					end
+				else
+					r:Log("2: no quest tracker managed here: skipped")
+				end
+				-- 3a: the plate keeper's sweep.
+				local kept = ns.platePartsKept
+				if kept and kept.LetGoOrphans then
+					local held = 0
+					for _ in pairs(kept.held) do held = held + 1 end
+					local note = ("plates %d, parts held %d"):format(C_NamePlate and #C_NamePlate.GetNamePlates() or 0, held)
+					local old = Bench(r, "keeperold", "plate keeper sweep, old (the whole walk every sweep)",
+						function() kept.LetGoOrphans(GetTime()) end, { note = note,
+							before = function() ns.perfOld = { keeper = true } end })
+					ns.perfOld = nil
+					-- (The old calls just did the whole walk: the next is 10 s off, these are the cheap sweep.)
+					local new = Bench(r, "keepernew", "plate keeper sweep, by unit frame", function()
+						kept.LetGoOrphans(GetTime()) end, { note = note })
+					if old and new then
+						r:Log(("ANSWER 3a plate keeper sweep (%s): %.3f ms a call (old %.3f), 2 a second"):format(note,
+							new.avg, old.avg))
+					end
+				end
+				-- 3b: the marks When check.
+				local mark = ns.plateMarkCheck
+				if mark and mark.WhenTick then
+					local old = Bench(r, "marksold", "marks When check, old (every plate)", function() mark.WhenTick() end,
+						{ before = function() ns.perfOld = { markAggro = true } end })
+					ns.perfOld = nil
+					local new = Bench(r, "marksnew", "marks When check, plates that can't attack you left",
+						function() mark.WhenTick() end)
+					if old and new then
+						r:Log(("ANSWER 3b marks When check: %.3f ms a call (old %.3f), 2 a second"):format(new.avg, old.avg))
+					end
+				end
+				-- 4: the ready icons between passes.
+				if ns.UpdateReadyOnly then
+					local old = Bench(r, "readyold", "ready icons, old (the loops every call)",
+						function() ns.UpdateReadyOnly(1 / 60) end, { before = function() ns.perfOld = { ready = true } end })
+					ns.perfOld = nil
+					local new = Bench(r, "readynew", "ready icons, the loops only while one moves",
+						function() ns.UpdateReadyOnly(1 / 60) end)
+					if old and new then
+						r:Log(("ANSWER 4 ready icons: %.3f ms and %.2f KB a call (old %.3f, %.2f KB); placed %d times"):format(
+							new.avg, new.kbCall, old.avg, old.kbCall, ns.readyPace.centered or 0))
+					end
+				end
 			end },
 		-- What the game's frame costs with Cinematic out of it, against as is:
 		-- run qfb78 (2026-12-02) put us at 1.5-2.5 ms of a 36-44 ms frame in
