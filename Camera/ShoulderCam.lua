@@ -490,11 +490,13 @@ local MEASURED_MOUNTS = {}
 -- player's Felsteed sat right behind them over the right shoulder while the
 -- left one worked (forever.overshoulder.mounted-sides, 2026-12-02). So a
 -- mount's size is per side: measured (a Calibrate run on the mount saves
--- mount<ID>-right and mount<ID>-left), else for the right side this estimate
--- (the middle of retail's 0.2-0.45), else as before. The left side stays the
--- rider's on-foot one till measured: it worked as it was.
+-- mount<ID>-right and mount<ID>-left), else these estimates. Read off the
+-- bubble, run q3713 (retail 2026-12-03, Vicious War Wolf): right about 0.21,
+-- left about 2.1; the 0.33 first tried put you at 0.65 of your spot on the
+-- right, and the rider's own size (0.96) at 2.2 of it on the left. Retail's
+-- six mounts before: right 0.2-0.45, left 2.1-4.8. So right 0.25, left 2.
 -- (On ns, not a local: this file's chunk is at Lua's 200 locals.)
-ns.SHOULDER_MOUNT_SIDE_ESTIMATE = { right = 0.33 }
+ns.SHOULDER_MOUNT_SIDE_ESTIMATE = { right = 0.25, left = 2 }
 
 function ns.ShoulderModelKey()
 	local _, race = UnitRace("player")

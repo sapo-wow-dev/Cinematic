@@ -8885,9 +8885,14 @@ if ns.TestKit then
 			ask = "Shift into TRAVEL FORM on open flat DRY ground and stay on the ground (clear your target with Esc)." }) })
 end
 
--- (The fix it pins: a mount's right side by its own size, ShoulderCam.lua's
--- ScaleOf; offline, Tools/offline/shouldermountsides.lua. Here: where you
--- really sit on a mount, both sides, read off the bubble.)
+-- (The fix it pins: a mount's sides by their own sizes, ShoulderCam.lua's
+-- ScaleOf and MOUNT_SIDE_ESTIMATE, and the Calibrate run saving each side;
+-- offline, Tools/offline/shouldermountsides.lua. Here: where you really sit
+-- on a mount, both sides on one bubble, with the estimates and then with the
+-- sizes a Calibrate run measured. Clicks: Say, Calibrate, Say (2026-12-03,
+-- the user: "can this test be better automated"; it was a click per reading
+-- and one on foot, and the on-foot reading matched its worked-out 0.094 to
+-- 0.095, so it's dropped). Mounting: yours, or a Summon click (a probe).)
 -- shouldermount: a player (Discord, 2026-12-02) set the Shoulder Cam's Show in
 -- rule to "not indoors" (no "not mounted", no "instance") and still sat right
 -- behind their mount. With that rule a mount isn't a pause, so the offset
@@ -8916,29 +8921,51 @@ if ns.TestKit then
 		r:Sleep(1.5) -- (the offset eased over long since; the bubble up and still)
 		return BubbleSpot()
 	end
-	local function Reading(r, label, tag)
-		local x, why = BubbleX(r, label, tag)
-		local d, line = ShoulderNow()
-		local offset = tonumber(d.shoulder) or 0
-		local worked = WorkedOut(offset) * (tonumber(d.scale) or 1)
-		r:Log(("%s: bubble x %s | worked out %.3f | %s"):format(label, x and ("%.3f"):format(x) or Text(why), worked, line))
-		return x, d
+	-- Where the Shoulder Cam means you to sit now (-1 to 1): the offset written
+	-- times the size it went by for that side, as a share of the screen. A
+	-- size that's right puts the bubble there.
+	local function Meant()
+		local offset = tonumber(GetCVar(SHOULDER)) or 0
+		return WorkedOut(offset) * ns.ShoulderModelScale(offset < 0 and "left" or "right"), offset
 	end
-	local function SideFlipped(r)
-		local side = ns.db.shoulderCamSide == "left" and "right" or "left"
-		r:Set("shoulderCamSide", side)
-		if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+	-- Both sides on one bubble (one click): right, then the left at once
+	-- (swap time 0: the game's own 0.3 s ease), then right again. Each
+	-- reading: the bubble against Meant. Returns { right = ratio, left = ratio }.
+	local function BothSides(r, label, tag)
+		local function SetSide(side)
+			r:Set("shoulderCamSide", side)
+			if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+		end
+		SetSide("right")
 		r:Sleep(1)
-		return side
+		local ratios = {}
+		local x, why = BubbleX(r, label .. ", both sides", tag)
+		for _, side in ipairs({ "right", "left" }) do
+			if side == "left" then
+				SetSide("left")
+				r:Sleep(1)
+				x, why = BubbleSpot()
+			end
+			local meant, offset = Meant()
+			local ratio = x and math.abs(meant) > 0.005 and math.abs(x) / math.abs(meant) or nil
+			ratios[side] = ratio
+			r:Log(("%s, %s: bubble x %s, meant %.3f (offset %.2f, size %.2f %s): x%s"):format(label, side,
+				x and ("%.3f"):format(x) or Text(why), meant, offset, ns.ShoulderModelScale(side),
+				Text(select(2, ns.ShoulderModelScale(side))), ratio and ("%.2f"):format(ratio) or "?"))
+			r:Shot(("%s %s"):format(label, side))
+		end
+		SetSide("right")
+		return ratios
 	end
 	ns.TestKit.Define({ name = "shouldermount", key = "shoulderMountTest", title = "Shoulder Cam on a mount",
-		about = "with the rule \"not indoors\" (a player's), the camera over your shoulder on a mount too: read off your chat bubble",
-		needs = "outdoors on flat open ground, on foot, out of a fight, a ground mount to ride, somewhere quiet (it says lines in /say)",
+		about = "on a mount, each side by its own size (estimated, then a Calibrate run): where you sit read off your chat bubble",
+		needs = "outdoors (not a garrison or instance), flat open ground, out of a fight, a ground mount, somewhere quiet (it says lines in /say)",
 		gamepad = false, cvars = FORM_CAL_CVARS,
-		settings = { "shoulderCam", "shoulderCamAlways", "shoulderCamSide", "frameRules" },
+		settings = { "shoulderCam", "shoulderCamAlways", "shoulderCamSide", "frameRules", "shoulderCamSwapTime",
+			"shoulderCamScales", "shoulderCalibrations" },
 		context = function() return select(2, ShoulderNow()) end,
 		steps = {
-			{ key = "foot", title = "the player's rule set, your spot on foot", run = function(r)
+			{ key = "setup", title = "the player's rule set; outdoors, not in an instance", run = function(r)
 				local rules = {}
 				for k, v in pairs(ns.db.frameRules or {}) do rules[k] = v end
 				rules["shoulder:cam"] = "not indoors"
@@ -8950,62 +8977,111 @@ if ns.TestKit then
 				-- (Not in an instance: the game locks chat bubbles to addons there,
 				-- and a garrison is one. Run q581a, retail 2026-12-03, in Frostwall:
 				-- "no bubble of yours up" at every reading, so nothing was measured.)
+				-- (Swaps at once, so both sides fit on one bubble; the sizes as
+				-- copies, so a Calibrate run here is put back after.)
+				r:Set("shoulderCamSwapTime", 0)
+				local scales, cals = {}, {}
+				for k, v in pairs(ns.db.shoulderCamScales or {}) do scales[k] = v end
+				for k, v in pairs(ns.db.shoulderCalibrations or {}) do cals[k] = v end
+				r:Set("shoulderCamScales", scales)
+				r:Set("shoulderCalibrations", cals)
 				local function Ready()
-					return not (IsMounted and ns.Flag(IsMounted())) and not (IsIndoors and ns.Flag(IsIndoors()))
-						and not (IsInInstance and ns.Flag(IsInInstance()))
+					return not (IsIndoors and ns.Flag(IsIndoors())) and not (IsInInstance and ns.Flag(IsInInstance()))
+						and not UnitExists("target")
 				end
 				if not Ready() then
-					r:WaitFor("Go OUTSIDE your garrison or any instance, outdoors on open flat ground, on foot.", { check = Ready })
+					r:WaitFor("Go OUTSIDE your garrison or any instance, outdoors on open flat ground; clear your target (Esc).",
+						{ check = Ready })
 				end
-				r:Sleep(math.max(0, tonumber(ns.db.shoulderCamBackAfter) or 0) + 1)
-				r.foot = {}
-				local x, d = Reading(r, "on foot, " .. Text(ns.db.shoulderCamSide), "a")
-				r.foot[ns.db.shoulderCamSide] = x
-				r:Verdict(d.paused == "no", "on foot it's not paused: " .. Text(d.paused))
-				r:Require(x ~= nil, "your spot on foot read off the bubble (the mount's is checked against it)")
-				r:Shot("on foot")
+				r:Pass("outdoors, not in an instance, nothing targeted")
 			end },
-			{ key = "mounted", title = "on your mount: not paused, and off to the side, both sides", run = function(r)
+			-- (Mounting: yours, or the Summon button: whether an addon may summon
+			-- a mount from a click is probed here, C_MountJournal.SummonByID(0),
+			-- a random favorite. Not known before this run.)
+			{ key = "mount", title = "on a ground mount (yours, or the Summon button: a probe)", run = function(r)
 				local function Mounted() return IsMounted and ns.Flag(IsMounted()) or false end
 				if not Mounted() then
-					r:WaitFor("MOUNT UP on a ground mount and stay on the ground, don't turn the camera.", { check = Mounted })
+					r:WaitFor("MOUNT UP on a ground mount and stay on the ground (or click Summon: a random favorite).", {
+						check = Mounted,
+						buttons = { { label = "Summon", click = function()
+							r.summonClicked = true
+							r:Probe("C_MountJournal.SummonByID(0) from a click", function()
+								return C_MountJournal.SummonByID(0)
+							end)
+						end } } })
+				end
+				if r.summonClicked then
+					r:Log(("summon probe: clicked, mounted %s"):format(tostring(Mounted())))
+				end
+				r:Require(Mounted(), "on a mount")
+				if IsFlying and ns.Flag(IsFlying()) then
+					r:WaitFor("LAND: stay on the ground.", { check = function() return not ns.Flag(IsFlying()) end })
 				end
 				r:Sleep(4) -- (the mount-up and its size in)
-				local spot = tonumber(ns.db.shoulderCamSpot) or 0.2
-				-- (The fix, 2026-12-02: a mount's sides have their own size, the
-				-- right one measured or estimated, the left the rider's till measured.)
-				local rScale, rFrom = ns.ShoulderModelScale("right")
-				local lScale, lFrom = ns.ShoulderModelScale("left")
-				r:Log(("sizes on the mount: right %.2f (%s), left %.2f (%s)"):format(rScale, Text(rFrom), lScale, Text(lFrom)))
-				r:Verdict(tostring(rFrom):find("right side") ~= nil,
-					("the mount's right side goes by its own size, measured or estimated: %.2f (%s)"):format(rScale, Text(rFrom)))
-				local firstSide = ns.db.shoulderCamSide
-				local x, d = Reading(r, "mounted, " .. Text(firstSide), "b")
-				r:Verdict(d.paused == "no", "on the mount it's not paused (the rule has no \"not mounted\"): " .. Text(d.paused))
-				r:Verdict(tonumber(d.shoulder) ~= nil and math.abs(tonumber(d.shoulder)) > 0.05,
-					"an offset is written on the mount: " .. Text(d.shoulder))
-				r:Shot("mounted " .. Text(firstSide))
-				-- (Against your spot on foot, not the slider's: on a wide screen
-				-- the cap holds 20% nearer the middle, ~12% at zoom 9 on 3440x1440,
-				-- q581a's worked out.)
-				local foot = r.foot and r.foot[firstSide]
-				local ratio = x and foot and math.abs(foot) > 0.01 and math.abs(x) / math.abs(foot)
-				r:Verdict(ratio and ratio >= 0.6 and ratio <= 1.6,
-					("on the mount you sit off to the %s about as on foot: %s%% of the way to the edge, on foot %s%% (x%s; spot %.0f%%)")
-					:format(Text(firstSide), x and ("%.1f"):format(math.abs(x) * 100) or "?",
-					foot and ("%.1f"):format(math.abs(foot) * 100) or "?", ratio and ("%.2f"):format(ratio) or "?", spot * 100))
-				local other = SideFlipped(r)
-				local x2 = Reading(r, "mounted, " .. other, "c")
-				r:Shot("mounted " .. other)
-				-- (The left side's not part of this fix: the rider's on-foot size,
-				-- as before. Logged with how far it is from your on-foot spot: the
-				-- q581a shots had a War Wolf's left at about twice it.)
-				local ratio2 = x2 and foot and math.abs(foot) > 0.01 and math.abs(x2) / math.abs(foot)
-				r:Log(("on the mount, %s side: %s%% of the way to the edge, x%s your on-foot spot (not judged: its size is as before)")
-					:format(other, x2 and ("%.1f"):format(math.abs(x2) * 100) or "?", ratio2 and ("%.2f"):format(ratio2) or "?"))
 				local mount = ns.ShoulderMountNow and ns.ShoulderMountNow()
-				r:Log(("mount %s, measured here %s"):format(Text(mount),
-					Text(mount and ns.db.shoulderCamScales and ns.db.shoulderCamScales[("mount%d"):format(mount)])))
+				r.mount = mount
+				r:Require(mount ~= nil, "the mount read: " .. Text(mount))
+				-- (Its own measurements off for the run (the copies put back after):
+				-- the estimates first.)
+				local key = ("mount%d"):format(mount)
+				for _, k in ipairs({ key, key .. "-right", key .. "-left" }) do ns.db.shoulderCamScales[k] = nil end
+				ns.db.shoulderCalibrations[key] = nil
+				if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+				r:Sleep(1)
+				local d = ShoulderNow()
+				r:Verdict(d.paused == "no", "on the mount it's not paused (the rule has no \"not mounted\"): " .. Text(d.paused))
+			end },
+			-- (The estimates, 2026-12-03: right 0.25, left 2, from q3713's War
+			-- Wolf. Another mount may differ: judged loosely, 0.6 to 1.6.)
+			{ key = "estimates", title = "with the estimated sizes: where you sit, both sides (one click)", run = function(r)
+				for _, side in ipairs({ "right", "left" }) do
+					local scale, from = ns.ShoulderModelScale(side)
+					r:Verdict(tostring(from):find("estimated") ~= nil and scale == ns.SHOULDER_MOUNT_SIDE_ESTIMATE[side],
+						("%s side by its estimate: %.2f (%s)"):format(side, scale, Text(from)))
+				end
+				local ratios = BothSides(r, "estimated", "e")
+				for _, side in ipairs({ "right", "left" }) do
+					local ratio = ratios[side]
+					r:Verdict(ratio and ratio >= 0.6 and ratio <= 1.6,
+						("estimated, %s: you sit x%s of where it means you to (0.6 to 1.6)"):format(side,
+						ratio and ("%.2f"):format(ratio) or "?"))
+				end
+			end },
+			-- (The Calibrate tab's run on the mount, saving each side: the code of
+			-- 2026-12-02, not run in game before this.)
+			{ key = "calibrate", title = "the Calibrate run on the mount: each side saved and used (one click)", run = function(r)
+				local why = ns.ShoulderCalibrateCantStart and ns.ShoulderCalibrateCantStart()
+				if why then r:WaitFor(("Can't calibrate yet: %s"):format(why), { check = function()
+					return not ns.ShoulderCalibrateCantStart() end }) end
+				local ok, err = r:Click("CLICK Calibrate: it says lines in /say. Stand still about 10 s, hands off the camera.",
+					function() ns.ShoulderCalibrateStart() end, "Calibrate")
+				if not ok then return r:Fail("didn't start: " .. Text(err)) end
+				r:Sleep(0.5)
+				r:Require(ns.ShoulderCalibrateRunning(), "the run started")
+				r:WaitFor(nil, { check = function() return not ns.ShoulderCalibrateRunning() end })
+				local key = ("mount%d"):format(r.mount)
+				local c = ns.db.shoulderCalibrations[key]
+				r:Require(c and type(c.sides) == "table", "saved per side for " .. key)
+				for _, side in ipairs({ "right", "left" }) do
+					local s = c.sides[side]
+					r:Log(("calibrated %s: %s"):format(side, s and ("%.2f, spread %.3f, %d readings, %s"):format(s.factor,
+						s.spread or 0, s.readings or 0, s.good and "good" or "redo") or "none"))
+					r:Verdict(s and s.good, ("the %s side's readings agree"):format(side))
+					local scale, from = ns.ShoulderModelScale(side)
+					r:Verdict(not (s and s.good) or (math.abs(scale - s.factor) < 0.005 and from == ("measured here, %s side"):format(side)),
+						("the %s side goes by it now: %.2f (%s)"):format(side, scale, Text(from)))
+				end
+				r:Log(("share line: %s"):format(Text(ns.ShoulderCalibrationLine and ns.ShoulderCalibrationLine())))
+			end },
+			{ key = "measured", title = "with the measured sizes: where you sit, both sides (one click)", run = function(r)
+				r:Sleep(1.5) -- (back in after the run)
+				local ratios = BothSides(r, "measured", "m")
+				for _, side in ipairs({ "right", "left" }) do
+					local ratio = ratios[side]
+					r:Verdict(ratio and ratio >= 0.8 and ratio <= 1.25,
+						("measured, %s: you sit x%s of where it means you to (0.8 to 1.25)"):format(side,
+						ratio and ("%.2f"):format(ratio) or "?"))
+				end
 			end },
 		},
 	})

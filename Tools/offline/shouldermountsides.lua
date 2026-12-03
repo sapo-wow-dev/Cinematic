@@ -123,7 +123,8 @@ local footLeft, footLeftShift = Side("left")
 Check(footRight > 0.5 and math.abs(footRight + footLeft) < 0.02,
 	("on foot the offset's the same each side: right %.2f, left %.2f"):format(footRight, footLeft))
 
--- On the mount, not measured: the right side by the estimate, the left as before.
+-- On the mount, not measured: each side by its estimate (right 0.25, left 2:
+-- run q3713's War Wolf and retail's six mounts).
 Side("right")
 Mount(true)
 Check(ns.ShoulderModelKey() == "mount17", "on the mount the key is the mount's: " .. tostring(ns.ShoulderModelKey()))
@@ -131,7 +132,8 @@ local rScale, rFrom = ns.ShoulderModelScale("right")
 local lScale, lFrom = ns.ShoulderModelScale("left")
 Check(rScale == ns.SHOULDER_MOUNT_SIDE_ESTIMATE.right and tostring(rFrom):find("estimated") ~= nil,
 	("a mount not measured, right side: the estimate %.2f (%s)"):format(rScale, tostring(rFrom)))
-Check(lScale == footScale, ("a mount not measured, left side: the rider's on-foot %.2f, as before (%s)"):format(lScale, tostring(lFrom)))
+Check(rScale == 0.25 and lScale == 2 and lScale == ns.SHOULDER_MOUNT_SIDE_ESTIMATE.left and tostring(lFrom):find("estimated") ~= nil,
+	("the estimates are q3713's: right %.2f, left %.2f (%s)"):format(rScale, lScale, tostring(lFrom)))
 local mountRight, mountRightShift = Offset(), ns.ShoulderYouShift()
 local want = footRight * footScale / rScale
 Check(math.abs(mountRight - want) < 0.03,
@@ -142,9 +144,10 @@ Check(math.abs(mountRightShift - footRightShift) < 1,
 	mountRightShift, footRightShift))
 biggest = 0
 local mountLeft, mountLeftShift = Side("left")
-Check(math.abs(mountLeft - footLeft) < 0.02 and math.abs(mountLeftShift - footLeftShift) < 1,
-	("on the mount the left side's as on foot: offset %.2f (on foot %.2f), you at %.1f (%.1f)"):format(
-	mountLeft, footLeft, mountLeftShift, footLeftShift))
+local wantLeft = footLeft * footScale / lScale
+Check(math.abs(mountLeft - wantLeft) < 0.03 and math.abs(mountLeftShift - footLeftShift) < 1,
+	("on the mount the left side's offset shrinks by its size, you where you are on foot: offset %.2f (%.2f), you at %.1f (%.1f)")
+	:format(mountLeft, wantLeft, mountLeftShift, footLeftShift))
 -- (The swap across: no jump at the middle, where the side's size changes.)
 Check(biggest < 0.25, ("swapping sides on the mount glides, no jump: biggest step a frame %.3f"):format(biggest))
 
@@ -155,7 +158,8 @@ rScale, rFrom = ns.ShoulderModelScale("right")
 Check(rScale == 0.25 and rFrom == "measured here, right side", ("the right side measured: %.2f (%s)"):format(rScale, rFrom))
 Check(math.abs(Offset() - footRight * footScale / 0.25) < 0.03,
 	("its offset by the measured size: %.2f"):format(Offset()))
-Check(ns.ShoulderModelScale("left") == footScale, "the left side not measured stays the rider's: " .. ns.ShoulderModelScale("left"))
+Check(ns.ShoulderModelScale("left") == ns.SHOULDER_MOUNT_SIDE_ESTIMATE.left,
+	"the left side not measured stays its estimate: " .. ns.ShoulderModelScale("left"))
 
 -- The Calibrate tab: its line names each side, its Reset takes both off.
 db.shoulderCalibrations.mount17 = { factor = 0.25, spread = 0.02, readings = 8, good = false, rider = "Orc-2",

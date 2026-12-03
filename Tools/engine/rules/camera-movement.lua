@@ -352,7 +352,7 @@ return {
     clients = { "retail" },
     api = { "test_cameraOverShoulder" },
     when = "mounted",
-    rule = "Mounted, the two sides differ by about 10 times: -1 slides a few times the on-foot amount (Amani War Bear 2.3, Arboreal Gulper 2.1, Black War Raptor 2.7, Gargantuan Grrloc 3.2-3.8, Ashes of Al'ar 4.6, Frost Wyrm 4.8 at -2), +1 only 0.2-0.45. On foot both sides are even. No mount's factor can be known without measuring it.",
+    rule = "Mounted, the two sides differ by about 10 times: -1 slides a few times the on-foot amount (Amani War Bear 2.3, Arboreal Gulper 2.1, Black War Raptor 2.7, Gargantuan Grrloc 3.2-3.8, Ashes of Al'ar 4.6, Frost Wyrm 4.8 at -2), +1 only 0.2-0.45. On foot both sides are even. No mount's factor can be known without measuring it. Vicious War Wolf (mount 423, Orc female rider 0.96), read off the bubble at zoom 11.7: right side about 0.21, left about 2.1 (run q3713, 2026-12-03).",
     status = "tested",
     tested = "2026-11-13",
     proof = "/cine debug shoulder mounts (Orc, twice, recording)",
