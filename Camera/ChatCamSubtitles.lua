@@ -5,6 +5,7 @@
 -- line stays up as long as speech from behind you would (ns.SpeechLife); a
 -- new one takes its place.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Camera/ChatCamSubtitles.lua")
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 

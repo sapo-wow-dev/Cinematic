@@ -10,6 +10,7 @@
 -- one there last session's, and starts a new one.
 
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("Visions/Recap.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 local DEFAULTS = ns.DEFAULTS

@@ -18,6 +18,7 @@
 -- nothing; a druid makes the button only once the page is on and there's a
 -- key for it (a slot picked or its own key bound).
 local _, ns = ...
+local CreateFrame = ns.TimedFile("QoL/Druid.lua")
 
 local _, classAtLoad = UnitClass("player")
 if type(classAtLoad) == "string" and classAtLoad ~= "DRUID" then

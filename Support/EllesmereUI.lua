@@ -12,6 +12,7 @@
 -- have an Addon Conflicts row against Cinematic's. What the addon kit finds
 -- different with it loaded is declared near the end (ns.AddonKitExpect).
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("Support/EllesmereUI.lua")
 local L = ns.L
 
 -- A frame by its Unlock Mode entry, which hands it out: most of its parts'

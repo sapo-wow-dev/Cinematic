@@ -15,6 +15,7 @@
 -- they do. Everything goes back to the game's own when the page says so.
 
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("Style/InterfaceRecolor.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 
@@ -521,7 +522,7 @@ local function DressMicro(color)
 			local function Sync() SyncMicro(button) end
 			button:HookScript("OnMouseDown", Sync)
 			button:HookScript("OnMouseUp", Sync)
-			button:HookScript("OnShow", Sync)
+			ns.TimedHookScript("Style/InterfaceRecolor.lua", button, "OnShow", Sync)
 			for _, method in ipairs({ "Enable", "Disable", "SetEnabled", "SetButtonState", "SetNormalAtlas",
 				"SetPushedAtlas", "SetDisabledAtlas", "SetHighlightAtlas" }) do
 				if button[method] then hooksecurefunc(button, method, Sync) end

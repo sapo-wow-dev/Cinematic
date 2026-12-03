@@ -7,6 +7,7 @@
 -- the first. The game's icon going off clears them (that stays readable),
 -- and out of fights, when its aura can be read, the aura's own count wins.
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("UI/CooldownStacks.lua")
 
 -- Stacking spells, by the spell ID you cast. max: the most stacks; lasts:
 -- seconds from the first stack (later casts don't refresh it); icons: the

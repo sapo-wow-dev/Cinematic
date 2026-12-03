@@ -1,6 +1,7 @@
 -- Cinematic: camera rotation. The orbit (flights and standing still), camera
 -- input detection, the takeoff swing, flight timing and settling before landing.
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Camera/Camera.lua")
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 
@@ -595,7 +596,7 @@ do
 		if bar and bar.HookScript and not hookedBars[bar] then
 			hookedBars[bar] = true
 			bar:HookScript("OnEvent", ns.Profiled("Cast bar hook", UpdateCastBar))
-			bar:HookScript("OnShow", UpdateCastBar)
+			ns.TimedHookScript("Camera/Camera.lua", bar, "OnShow", UpdateCastBar)
 		end
 	end
 	local castBarWatcher = CreateFrame("Frame")
@@ -951,7 +952,7 @@ do
 	local objectAt, objectX, objectY = -math.huge, 0, 0
 	-- (Not the bobber: its tooltip while you fish, or just after as you loot
 	-- it. That spot kept right-click from casting there again for 30 sec.)
-	GameTooltip:HookScript("OnShow", function(self)
+	ns.TimedHookScript("Camera/Camera.lua", GameTooltip, "OnShow", function(self)
 		local owner = self:GetOwner()
 		if (owner == nil or owner == UIParent or owner == WorldFrame) and not FishingChannel()
 			and GetTime() - channelEndedAt > 3 then

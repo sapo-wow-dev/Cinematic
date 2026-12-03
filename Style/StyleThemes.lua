@@ -9,6 +9,7 @@
 -- every theme from this list: run it after changing one.
 
 local ADDON_NAME, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Style/StyleThemes.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 

@@ -17,6 +17,7 @@
 -- CardsPage.lua pages edit them.)
 
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Visions/Cards.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 local DEFAULTS = ns.DEFAULTS

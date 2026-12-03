@@ -9,6 +9,7 @@
 -- the UI Manager's Unit Frames page (Frames.lua).
 
 local ADDON_NAME, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Style/UnitStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 

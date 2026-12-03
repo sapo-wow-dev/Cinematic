@@ -5,6 +5,7 @@
 -- there do nothing (ns.RestoreMusicVolume forgets your volume, as with the
 -- Audio page off).
 local ADDON_NAME, ns = ...
+local CreateFrame, hooksecurefunc = ns.TimedFile("Atmosphere/Music.lua")
 ns.Module("atmosphere", function() -- (the rest of this file: only with Atmosphere loaded, Modules.lua)
 local L = ns.L
 

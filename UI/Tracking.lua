@@ -2,6 +2,7 @@
 -- creature tracking is active (Keep open, Minimap page's Tracking dropdown:
 -- minimapKeep<kind>), or a prey hunt (minimapKeepPrey).
 local _, ns = ...
+local CreateFrame = ns.TimedFile("UI/Tracking.lua")
 
 -- Gathering and creature tracking. There's no API for what appears on the
 -- minimap, but the active tracking spell can be found, so the minimap can stay

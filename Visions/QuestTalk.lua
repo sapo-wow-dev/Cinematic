@@ -27,6 +27,7 @@
 -- doesn't let addons hold keys back in one), and only keys that do
 -- something here: the rest go through to the game as usual.
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Visions/QuestTalk.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 
@@ -2905,13 +2906,13 @@ local function HookWindows()
 			hooksecurefunc(frame, "SetPoint", Moved)
 			hooksecurefunc(frame, "SetAlpha", AlphaSet)
 			-- (Parked as it shows, so it doesn't flash up for a frame first.)
-			frame:HookScript("OnShow", function(self)
+			ns.TimedHookScript("Visions/QuestTalk.lua", frame, "OnShow", function(self)
 				-- (See-through since before it showed: not our parking, so another addon's.)
 				if not parked[self] and (Plain(self:GetAlpha()) or 1) < 0.05 then competed[self] = true end
 				if ns.db and Setting("questTalk") and not gameWindow and not Competing(self) then Park(self) end
 				ns.LogDetail("questtalk", ("%s shown%s"):format(name, parked[self] and ", parked" or ""))
 			end)
-			frame:HookScript("OnHide", function(self)
+			ns.TimedHookScript("Visions/QuestTalk.lua", frame, "OnHide", function(self)
 				competed[self] = nil
 				ns.LogDetail("questtalk", name .. " hidden")
 				if Shown() then ScheduleClose() end

@@ -9,6 +9,7 @@
 -- a fire, for the cozy camera. (The settings: the campfire card's, on the
 -- Emote Vision page.)
 local ADDON_NAME, ns = ...
+local _, _, C_Timer = ns.TimedFile("QoL/Campfire.lua")
 
 -- Whether the fire button shows: the campfire card on (CineMode or not) and
 -- its Fire button at the cursor ticked (EmoteVision.lua, loaded after this).
@@ -698,7 +699,7 @@ function ns.CampfireWatchWanted()
 end
 
 -- (Nothing wanting it: the tooltip isn't read. Audit 2026-11-25.)
-GameTooltip:HookScript("OnShow", function()
+ns.TimedHookScript("QoL/Campfire.lua", GameTooltip, "OnShow", function()
 	if Wanted() then
 		OnTooltipShow()
 		ns.WakeFeatureLoop(driver)

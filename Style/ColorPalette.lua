@@ -1,4 +1,5 @@
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Style/ColorPalette.lua")
 
 -- The named color palette (a Look panel's color rows, rows.Chips): families
 -- of five shades, light to dark, each with a name of its own, and the quick

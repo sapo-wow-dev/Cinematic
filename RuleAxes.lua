@@ -9,6 +9,7 @@
 -- for the axes a rule names (and only the values named, where the lookup
 -- costs: aura, mount).
 local _, ns = ...
+local CreateFrame = ns.TimedFile("RuleAxes.lua")
 local L = ns.L
 
 -- Each axis: read(set, wanted, prev) puts the values true now into set

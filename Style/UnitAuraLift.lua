@@ -13,6 +13,7 @@
 --     hung on another aura of the frame (the start of each row).
 -- Called from UnitStyle.lua each time it lays out a frame's plate.
 local _, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Style/UnitAuraLift.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local GAP = 1 -- (room between the plate's top and the row, in the frame's units)

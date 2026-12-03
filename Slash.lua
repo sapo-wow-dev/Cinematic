@@ -1,5 +1,6 @@
 -- Cinematic: the /cine slash commands.
 local ADDON_NAME, ns = ...
+local CreateFrame = ns.TimedFile("Slash.lua")
 local L = ns.L
 
 -- What the commands print goes in the log too (/cine log), so troubleshooting

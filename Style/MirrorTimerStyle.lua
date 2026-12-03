@@ -7,6 +7,7 @@
 -- its words), not by name, so a client that names them otherwise still works.
 
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Style/MirrorTimerStyle.lua")
 -- (The Breath Bar page's switch under the Standard Frames page's, whichever
 -- parts load: the switch tree's shape is the same either way. Audit 2026-11-25)
 ns.SetPageMaster({ "breathBar" }, "handleFrames")
@@ -143,7 +144,7 @@ local hooked = {}
 local function Hook(timer)
 	if hooked[timer] then return end
 	hooked[timer] = true
-	timer:HookScript("OnShow", function(self)
+	ns.TimedHookScript("Style/MirrorTimerStyle.lua", timer, "OnShow", function(self)
 		ns.Guard(function()
 			local db = Settings()
 			if db and db.mirrorHide then

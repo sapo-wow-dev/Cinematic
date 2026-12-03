@@ -11,6 +11,7 @@
 -- there: the game checks that a few times a second, so a very quick
 -- right-click on a new enemy can still be a melee one.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("QoL/Hunter.lua")
 
 if not ns.isClassicEra then
 	return

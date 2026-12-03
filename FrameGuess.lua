@@ -9,6 +9,7 @@
 -- Unnamed frames have no global to ask about: whose each is comes from where
 -- it was made (below) or from the fields written on it.
 local ADDON_NAME, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("FrameGuess.lua")
 
 -- Who made each frame put straight on UIParent: the first addon on the call
 -- stack that isn't the game's (Blizzard_), or "game". Frames made before this

@@ -11,6 +11,7 @@
 -- list. Its own frames are hooked; the game's frames it sets (the chat
 -- frames, the quest tracker, the micro menu) are followed.
 local ADDON_NAME, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Support/DaylightUI.lua")
 local L = ns.L
 
 -- Advanced Frames rows: one frame each. (from: the row that held it with

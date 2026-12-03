@@ -4,6 +4,7 @@
 -- box to copy from is as close as it gets (chatCopyButton, Quality of life).
 -- Chat history at the end of the file: lines kept across a reload or logout.
 local ADDON_NAME, ns = ...
+local _, _, C_Timer = ns.TimedFile("UI/ChatCopy.lua")
 local L = ns.L
 
 local BUTTON_SIZE = 16

@@ -7,6 +7,7 @@
 -- both versions on has no pick yet.
 
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Conflicts.lua")
 local L = ns.L
 
 local NONE = {}

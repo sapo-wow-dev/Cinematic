@@ -7,6 +7,7 @@
 -- and text boxes; HD's accent (a tick, a slider's filled part) is gold.
 
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Skin.lua")
 
 local skinned = setmetatable({}, { __mode = "k" }) -- (thing -> its function putting it in a look)
 local applied -- (the look they're in)

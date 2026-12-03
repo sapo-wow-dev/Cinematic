@@ -8,6 +8,7 @@
 -- fading, its unit frames' range and fader fading): they're its own frames,
 -- so they're hooked.
 local _, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Support/ElvUI.lua")
 local L = ns.L
 
 -- Its detached power bar: a row of its own on the Health & Resources page

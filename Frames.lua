@@ -160,7 +160,7 @@ do
 		local value = GetCVar and GetCVar("nameplateShowSelf")
 		personalPower.displayOn = value == nil or (issecretvalue and issecretvalue(value)) or value ~= "0"
 	end
-	local watch = CreateFrame("Frame")
+	local watch = ns.TimedFrame("Frames.lua")
 	watch:RegisterEvent("PLAYER_LOGIN")
 	watch:RegisterEvent("CVAR_UPDATE")
 	watch:SetScript("OnEvent", function(_, event, name)
@@ -679,9 +679,9 @@ end)
 
 local function HookOwnAlpha(entry)
 	if alphaHooked[entry.frame] == nil then
-		hooksecurefunc(entry.frame, "SetAlpha", OnOwnSetAlpha)
+		ns.TimedHook("Frames.lua", entry.frame, "SetAlpha", OnOwnSetAlpha)
 		if type(entry.frame.SetAlphaFromBoolean) == "function" then
-			hooksecurefunc(entry.frame, "SetAlphaFromBoolean", ns.OnOwnBoolAlpha)
+			ns.TimedHook("Frames.lua", entry.frame, "SetAlphaFromBoolean", ns.OnOwnBoolAlpha)
 		end
 	end
 	alphaHooked[entry.frame] = entry
@@ -1003,7 +1003,7 @@ ns.RecomputeNesting = RecomputeNesting -- (for ns.RefreshDetached, above it)
 -- A chat window docked or pulled out moves its tab in or out of the dock bar.
 for _, fname in ipairs({ "FCF_DockFrame", "FCF_UnDockFrame" }) do
 	if type(_G[fname]) == "function" then
-		hooksecurefunc(fname, function() ns.Guard(RecomputeNesting) end)
+		ns.TimedHook("Frames.lua", fname, function() ns.Guard(RecomputeNesting) end)
 	end
 end
 
@@ -1138,7 +1138,7 @@ function ns.UnparkShrunk(entry)
 	-- tried again as the fight ends, or it stayed out there. Audit 2026-11-23.)
 	if not pcall(entry.frame.GetPoint, entry.frame, 1) then
 		entry.savedPoints = points
-		local waiter = CreateFrame("Frame")
+		local waiter = ns.TimedFrame("Frames.lua")
 		waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
 		waiter:SetScript("OnEvent", function(self)
 			self:UnregisterAllEvents()
@@ -1206,7 +1206,7 @@ local function RemoveFrame(frame)
 			end
 			if entry.shrunk and ns.ScaleBlocked(frame) then
 				local scale = entry.savedScale or 1
-				local waiter = CreateFrame("Frame")
+				local waiter = ns.TimedFrame("Frames.lua")
 				waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
 				waiter:SetScript("OnEvent", function(self)
 					self:UnregisterAllEvents()
@@ -1221,7 +1221,7 @@ local function RemoveFrame(frame)
 				-- it ends, as a shrunk one. It had no waiter, and its saved
 				-- spot goes with the entry: off the screen till a reload.
 				-- Audit 2026-11-22.)
-				local waiter = CreateFrame("Frame")
+				local waiter = ns.TimedFrame("Frames.lua")
 				waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
 				waiter:SetScript("OnEvent", function(self)
 					self:UnregisterAllEvents()
@@ -1494,7 +1494,7 @@ local function AddBarArt(region, border)
 	if not artStandIn then
 		artStandIn = CreateFrame("Frame", nil, UIParent)
 		artStandIn:SetAllPoints(bar or region)
-		hooksecurefunc(artStandIn, "SetAlpha", function(_, alpha)
+		ns.TimedHook("Frames.lua", artStandIn, "SetAlpha", function(_, alpha)
 			for _, art in ipairs(barArt) do
 				art.region:SetAlpha(art.border and barArtSeen.off and 0 or alpha)
 				-- (Its parts another addon detached follow it: the gryphons, FadeDetached.lua.)
@@ -1557,7 +1557,7 @@ do
 		if not headerStandIn then
 			headerStandIn = CreateFrame("Frame", nil, UIParent)
 			headerStandIn:SetAllPoints(over or region)
-			hooksecurefunc(headerStandIn, "SetAlpha", function(_, alpha)
+			ns.TimedHook("Frames.lua", headerStandIn, "SetAlpha", function(_, alpha)
 				for _, art in ipairs(headerArt) do
 					if not ns.headerArtLeftAlone[art] then art:SetAlpha(alpha) end
 				end
@@ -1595,11 +1595,11 @@ do
 		local anim = button.fadeOut
 		if iconFadeTurn[button] or type(anim) ~= "table" or type(anim.Play) ~= "function" then return end
 		iconFadeTurn[button] = 0
-		hooksecurefunc(anim, "Stop", function() iconFadeTurn[button] = iconFadeTurn[button] + 1 end)
-		hooksecurefunc(anim, "Play", function(self)
+		ns.TimedHook("Frames.lua", anim, "Stop", function() iconFadeTurn[button] = iconFadeTurn[button] + 1 end)
+		ns.TimedHook("Frames.lua", anim, "Play", function(self)
 			self:Stop()
 			local turn = iconFadeTurn[button]
-			C_Timer.After(1.2, function()
+			ns.TimedAfter("Frames.lua", 1.2, function()
 				if iconFadeTurn[button] == turn and button.showOnMouseover then button:SetAlpha(0) end
 			end)
 		end)
@@ -2064,7 +2064,7 @@ local function RedrawMinimapWhenShown()
 		return
 	end
 	Minimap:SetZoom(other)
-	C_Timer.After(0, function()
+	ns.TimedAfter("Frames.lua", 0, function()
 		if Minimap:GetZoom() == other then -- (unless you zoomed meanwhile)
 			Minimap:SetZoom(zoom)
 		end
@@ -2202,7 +2202,7 @@ function ns.UpdateEntryClicks(entry, alpha)
 end
 
 -- (PLAYER_REGEN_DISABLED comes just before the lockdown: still free to change.)
-local fightWatch = CreateFrame("Frame")
+local fightWatch = ns.TimedFrame("Frames.lua")
 fightWatch:RegisterEvent("PLAYER_REGEN_DISABLED")
 pcall(fightWatch.RegisterEvent, fightWatch, "EDIT_MODE_LAYOUTS_UPDATED")
 fightWatch:SetScript("OnEvent", function(_, event)
@@ -3641,7 +3641,7 @@ do
 		end
 		if moved then SaveBindings(GetCurrentBindingSet()) end
 	end
-	local login = CreateFrame("Frame")
+	local login = ns.TimedFrame("Frames.lua")
 	login:RegisterEvent("PLAYER_LOGIN")
 	login:SetScript("OnEvent", function() ns.Guard(MoveRowKeys) end)
 	-- Deleting one: its keys unbound (out of combat), its frames back to their rows.
@@ -4059,7 +4059,7 @@ for _, prop in ipairs(ns.UNIT_PROPS) do -- (phase 3's: hoverelite and the rest)
 end
 ns.hoverState.isField = {}
 for _, field in ipairs(ns.hoverState.fields) do ns.hoverState.isField[field] = true end
-ns.hoverState.watch = CreateFrame("Frame")
+ns.hoverState.watch = ns.TimedFrame("Frames.lua")
 ns.hoverState.watch:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 ns.hoverState.watch:SetScript("OnEvent", function() ns.hoverState.at, ns.hoverState.read = nil, false end)
 -- (Read only while a rule names a mouse word, ns.hoverState.used, set by
@@ -4209,7 +4209,7 @@ for _, words in ipairs(ns.STATE_WORDS) do
 end
 -- (The gamepad in use, as the game last said: GAME_PAD_ACTIVE_CHANGED. Till
 -- it says, a gamepad switched on counts.)
-ns.gamePadState = CreateFrame("Frame")
+ns.gamePadState = ns.TimedFrame("Frames.lua")
 pcall(ns.gamePadState.RegisterEvent, ns.gamePadState, "GAME_PAD_ACTIVE_CHANGED")
 ns.gamePadState:SetScript("OnEvent", function(self, _, active) self.active = active and true or false end)
 -- (On ns, not a local: this main chunk is at its 200.)
@@ -4618,7 +4618,7 @@ do
 	-- was last measured for the same target (so not near doesn't turn true
 	-- the moment a fight starts); a new target in one: false.
 	local targetSerial = 0
-	local targetWatch = CreateFrame("Frame")
+	local targetWatch = ns.TimedFrame("Frames.lua")
 	targetWatch:RegisterEvent("PLAYER_TARGET_CHANGED")
 	targetWatch:SetScript("OnEvent", function() targetSerial = targetSerial + 1 end)
 	local nearKept, nearKeptFor = {}, {}
@@ -5078,7 +5078,7 @@ do
 		end
 		-- (Your spells, bars, form or talents changed: read again at the next ask.
 		-- pcall: an event a client hasn't got is left out.)
-		rings.watch = CreateFrame("Frame")
+		rings.watch = ns.TimedFrame("Frames.lua")
 		for _, event in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "ACTIONBAR_SLOT_CHANGED",
 			"ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "UPDATE_SHAPESHIFT_FORM", "PLAYER_TALENT_UPDATE",
 			"ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "PLAYER_ENTERING_WORLD" }) do
@@ -5378,7 +5378,7 @@ do
 	end
 	function ns.WatchAggroRange()
 		if not aggroWatch then
-			aggroWatch = CreateFrame("Frame")
+			aggroWatch = ns.TimedFrame("Frames.lua")
 		end
 		if aggroWatch:GetScript("OnUpdate") then
 			ns.SetOnUpdate(aggroWatch, nil)
@@ -5503,7 +5503,7 @@ do
 	-- none, a distance, the room indoors, waits this long.)
 	local FACTS_SLOW_HOLD = 0.5
 	do
-		local factsWatch = CreateFrame("Frame")
+		local factsWatch = ns.TimedFrame("Frames.lua")
 		for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "PLAYER_MOUNT_DISPLAY_CHANGED", "ZONE_CHANGED",
 			"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS", "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE",
 			"PLAYER_FLAGS_CHANGED", "UNIT_FACTION", "ENCOUNTER_START", "ENCOUNTER_END",
@@ -5529,7 +5529,7 @@ do
 	-- named it. A field no rule names: false, not asked (ns.factsUsed).
 	-- PLAYER_ENTERING_WORLD for each (the game's answers at login and after a
 	-- loading screen). (All on ns: this main chunk is at its 200 locals.)
-	ns.eventFacts = { list = {}, byEvent = {}, watch = CreateFrame("Frame"), settle = 0.5 }
+	ns.eventFacts = { list = {}, byEvent = {}, watch = ns.TimedFrame("Frames.lua"), settle = 0.5 }
 	function ns.AddEventFact(entry)
 		local ef = ns.eventFacts
 		entry.fresh, entry.settleTill = false, -math.huge
@@ -5991,7 +5991,7 @@ do
 		if ns.castDebug then ns.Print("hostile cast: " .. text) end
 	end
 
-	local watcher = CreateFrame("Frame")
+	local watcher = ns.TimedFrame("Frames.lua")
 	watcher:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
 	watcher:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
 	watcher:RegisterUnitEvent("UNIT_SPELLCAST_DELAYED", "player")
@@ -6401,7 +6401,7 @@ local lastFallDamageAt = -math.huge
 -- long that takes).
 local resurrectRecovering = false
 do
-	local resurrectWatcher = CreateFrame("Frame")
+	local resurrectWatcher = ns.TimedFrame("Frames.lua")
 	resurrectWatcher:RegisterEvent("PLAYER_ALIVE") -- (also as you release to a ghost)
 	resurrectWatcher:RegisterEvent("PLAYER_UNGHOST")
 	resurrectWatcher:SetScript("OnEvent", function()
@@ -6802,7 +6802,7 @@ end
 -- change), noting the count; with peek, one more than before starts a
 -- fight's debuff peek.
 function ns.CheckDebuffIcons(peek)
-	C_Timer.After(0, function()
+	ns.TimedAfter("Frames.lua", 0, function()
 		local icons = ns.DebuffIconCount()
 		if peek and icons and ns.debuffIcons and icons > ns.debuffIcons then
 			ns.StartDebuffPeek()
@@ -6832,7 +6832,7 @@ function ns.AuraSay(text)
 	end
 end
 do
-	local castLogger = CreateFrame("Frame")
+	local castLogger = ns.TimedFrame("Frames.lua")
 	castLogger:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 	castLogger:RegisterEvent("PLAYER_ENTERING_WORLD")
 	castLogger:SetScript("OnEvent", function(_, event, _, _, spellID)
@@ -6939,7 +6939,7 @@ local function AnyAuraHold(updateInfo, found)
 end
 
 do
-	local auraWatcher = CreateFrame("Frame")
+	local auraWatcher = ns.TimedFrame("Frames.lua")
 	auraWatcher:RegisterUnitEvent("UNIT_AURA", "player")
 	auraWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 	auraWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -6948,8 +6948,8 @@ do
 		-- the auras may still be secret in the first moment after it).
 		if event == "PLAYER_REGEN_ENABLED" then
 			if debuffHeld then
-				C_Timer.After(0.5, ns.RecheckDebuffHold)
-				C_Timer.After(2, ns.RecheckDebuffHold)
+				ns.TimedAfter("Frames.lua", 0.5, ns.RecheckDebuffHold)
+				ns.TimedAfter("Frames.lua", 2, ns.RecheckDebuffHold)
 			end
 			return
 		end
@@ -6959,7 +6959,7 @@ do
 		-- isReloadingUi.)
 		if event == "PLAYER_ENTERING_WORLD" then
 			if isLogin or updateInfo then
-				C_Timer.After(0, function()
+				ns.TimedAfter("Frames.lua", 0, function()
 					if ns.db and ns.db.debuffPeekUntilGone and PeekAllowed(true) and HasDebuff() then
 						debuffHeld = true
 					end
@@ -7039,7 +7039,7 @@ do
 				ns.AuraSay("probe stopped: " .. ((issecretvalue and issecretvalue(problem)) and "secret error" or tostring(problem)))
 			end
 			if InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) then
-				C_Timer.After(0.5, ns.BuffProbeLater)
+				ns.TimedAfter("Frames.lua", 0.5, ns.BuffProbeLater)
 			end
 		end
 		if inFight then
@@ -7101,7 +7101,7 @@ end
 -- frame draws it).
 do
 	local lastLeft = {} -- slot -> ms left at the last look (nil: none)
-	local enchantWatcher = CreateFrame("Frame")
+	local enchantWatcher = ns.TimedFrame("Frames.lua")
 	enchantWatcher:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
 	pcall(enchantWatcher.RegisterEvent, enchantWatcher, "WEAPON_ENCHANT_CHANGED")
 	enchantWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -7292,7 +7292,7 @@ function ns.SettleAddedBuff(fits, oldEnds, total, taken, holdLeft, castIcon)
 	local warn = tonumber(_G.BUFF_WARNING_TIME) or 31
 	local settle = ns.buffSettle
 	if not settle then
-		settle = { frame = CreateFrame("Frame") }
+		settle = { frame = ns.TimedFrame("Frames.lua") }
 		ns.buffSettle = settle
 	end
 	-- (One still being watched: dropped, its buff left unmarked. The new
@@ -7398,7 +7398,7 @@ function ns.SettleAddedBuff(fits, oldEnds, total, taken, holdLeft, castIcon)
 	end)
 end
 function ns.CheckNewBuffIcons(peek, castIcon, updated, swapped)
-	C_Timer.After(0, function()
+	ns.TimedAfter("Frames.lua", 0, function()
 		local addedTail -- (one new buff: how many sit above it, when the timers placed it)
 		local castAdded = false -- (one new buff, taken as your cast's: castIcon)
 		local addFits, addTaken, oldEnds -- (one new buff the timers fit in more than one place)
@@ -8273,7 +8273,7 @@ do
 end
 
 do
-	local vitalsWatcher = CreateFrame("Frame")
+	local vitalsWatcher = ns.TimedFrame("Frames.lua")
 	vitalsWatcher:RegisterUnitEvent("UNIT_HEALTH", "player")
 	vitalsWatcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 	vitalsWatcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
@@ -8378,7 +8378,7 @@ ns.IsPlayerRecovering = IsPlayerRecovering
 -- health falls back on its health events, as for the player.
 do
 	local lastPetHealthChange = -math.huge
-	local petWatcher = CreateFrame("Frame")
+	local petWatcher = ns.TimedFrame("Frames.lua")
 	petWatcher:RegisterUnitEvent("UNIT_HEALTH", "pet")
 	petWatcher:SetScript("OnEvent", function() lastPetHealthChange = GetTime() end)
 	function ns.IsPetRecovering()
@@ -8421,7 +8421,7 @@ do
 	local QUEST_REVEAL_EVENTS = { QUEST_ACCEPTED = "questRevealOnAccept", QUEST_WATCH_UPDATE = "questRevealOnProgress" }
 	local QUEST_REVEAL_CALM = { questRevealOnAccept = "questAcceptCalm", questRevealOnProgress = "questProgressCalm",
 		questRevealOnScenario = "questScenarioCalm" }
-	local questWatcher = CreateFrame("Frame")
+	local questWatcher = ns.TimedFrame("Frames.lua")
 	for event in pairs(QUEST_REVEAL_EVENTS) do
 		pcall(questWatcher.RegisterEvent, questWatcher, event)
 	end
@@ -8444,7 +8444,7 @@ do
 		WALK_AFTER = 2, WALK_EVERY = 1 }
 	-- (Quest log and watch changes redraw the tracker's blocks: walk it again
 	-- for a moment after one.)
-	focus.watch = CreateFrame("Frame")
+	focus.watch = ns.TimedFrame("Frames.lua")
 	for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "QUEST_WATCH_UPDATE", "QUEST_REMOVED",
 		"QUEST_TURNED_IN", "QUEST_ACCEPTED", "SUPER_TRACKING_CHANGED", "ZONE_CHANGED_NEW_AREA", "SCENARIO_UPDATE",
 		"SCENARIO_CRITERIA_UPDATE" }) do
@@ -9268,7 +9268,7 @@ do
 			and C_QuestLog and C_QuestLog.GetQuestObjectives
 		local acceptedID = event == "QUEST_ACCEPTED" and AcceptedQuestID(quest, second)
 		if acceptedID and ns.db and ns.db.questRevealOnAccept then
-			C_Timer.After(ACCEPT_TRACK_WAIT, function()
+			ns.TimedAfter("Frames.lua", ACCEPT_TRACK_WAIT, function()
 				if AcceptedTracked(acceptedID) ~= false then
 					Reveal("questRevealOnAccept", acceptedID)
 				end
@@ -9358,12 +9358,12 @@ do
 				end
 			end
 		end
-		local logWatcher = CreateFrame("Frame")
+		local logWatcher = ns.TimedFrame("Frames.lua")
 		logWatcher:RegisterEvent("QUEST_LOG_UPDATE")
 		logWatcher:SetScript("OnEvent", function()
 			if not pending then
 				pending = true
-				C_Timer.After(0.2, Scan)
+				ns.TimedAfter("Frames.lua", 0.2, Scan)
 			end
 		end)
 	end
@@ -9406,7 +9406,7 @@ do
 			end
 			lastSum, lastName = sum, name
 		end
-		local scenarioWatcher = CreateFrame("Frame")
+		local scenarioWatcher = ns.TimedFrame("Frames.lua")
 		for _, event in ipairs({ "SCENARIO_UPDATE", "SCENARIO_CRITERIA_UPDATE", "CRITERIA_COMPLETE",
 			"PLAYER_ENTERING_WORLD" }) do
 			pcall(scenarioWatcher.RegisterEvent, scenarioWatcher, event)
@@ -9414,7 +9414,7 @@ do
 		scenarioWatcher:SetScript("OnEvent", function()
 			if not scenarioPending then
 				scenarioPending = true
-				C_Timer.After(0.2, ScanScenario)
+				ns.TimedAfter("Frames.lua", 0.2, ScanScenario)
 			end
 		end)
 	end
@@ -9441,7 +9441,7 @@ do
 			end
 		end
 	end
-	local durabilityWatcher = CreateFrame("Frame")
+	local durabilityWatcher = ns.TimedFrame("Frames.lua")
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_INVENTORY_DURABILITY", "UNIT_INVENTORY_CHANGED" }) do
 		pcall(durabilityWatcher.RegisterEvent, durabilityWatcher, event)
 	end
@@ -9477,9 +9477,9 @@ do
 	end
 	local icon = _G.PetFrameHappiness
 	if icon and icon.UpdateHappiness then
-		hooksecurefunc(icon, "UpdateHappiness", Check)
+		ns.TimedHook("Frames.lua", icon, "UpdateHappiness", Check)
 	end
-	local petWatcher = CreateFrame("Frame")
+	local petWatcher = ns.TimedFrame("Frames.lua")
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "UNIT_PET", "UNIT_HAPPINESS", "PET_UI_UPDATE" }) do
 		pcall(petWatcher.RegisterEvent, petWatcher, event)
 	end
@@ -9548,7 +9548,7 @@ do
 			ns.Print(("%s: minimap up for %.1f sec"):format(how, pingRevealUntil - GetTime()))
 		end
 	end
-	local pingWatcher = CreateFrame("Frame")
+	local pingWatcher = ns.TimedFrame("Frames.lua")
 	local function OnPing(unit)
 		local ok, mine = pcall(UnitIsUnit, unit or "player", "player")
 		local okName, name = pcall(tostring, unit)
@@ -9571,7 +9571,7 @@ do
 	-- pings through Minimap:PingLocation. NodeSweep.lua's pings go through it
 	-- too and are told apart the same way.)
 	if Minimap and Minimap.PingLocation then
-		hooksecurefunc(Minimap, "PingLocation", function()
+		ns.TimedHook("Frames.lua", Minimap, "PingLocation", function()
 			Reveal("your ping", true)
 		end)
 	end
@@ -9603,7 +9603,7 @@ end
 local rosterRevealUntil = 0
 do
 	local groupSize = GetNumGroupMembers and GetNumGroupMembers() or 0
-	local rosterRevealWatcher = CreateFrame("Frame")
+	local rosterRevealWatcher = ns.TimedFrame("Frames.lua")
 	rosterRevealWatcher:RegisterEvent("GROUP_ROSTER_UPDATE")
 	rosterRevealWatcher:SetScript("OnEvent", function()
 		local size = GetNumGroupMembers()
@@ -9768,7 +9768,7 @@ local function CheckPendingPress()
 		ns.framesWake = "gamepad press" -- (the frames' pass at once: Core.lua)
 	end
 end
-local padWatcher = CreateFrame("Frame")
+local padWatcher = ns.TimedFrame("Frames.lua")
 ns.padEventOK = pcall(padWatcher.RegisterEvent, padWatcher, "GAME_PAD_BUTTON_DOWN")
 padWatcher:SetScript("OnEvent", function(_, _, button)
 	OnPadButton(button, "event")
@@ -9898,7 +9898,7 @@ end
 function ns.PadTestBox(text, sub, r, g, b)
 	local box = ns.padTestBox
 	if not box then
-		box = CreateFrame("Frame")
+		box = ns.TimedFrame("Frames.lua")
 		-- (Ours, not the addon's: an addon setting a field on it made the
 		-- addon test count it NOT COVERED, ElvUI's run q9ef0.)
 		if ns.LeaveAloneFrame then ns.LeaveAloneFrame(box) end
@@ -10102,7 +10102,7 @@ function ns.PadTest(only)
 			ns.PadTestBox("Test done. You can let go.", result .. "  (details in chat; say \"check log\")",
 				passed and 0.3 or 1, passed and 1 or 0.35, passed and 0.3 or 0.35)
 			local run = ns.padTestRun
-			C_Timer.After(12, function() ns.PadTestBoxHide(run) end)
+			ns.TimedAfter("Frames.lua", 12, function() ns.PadTestBoxHide(run) end)
 			return
 		end
 		if index ~= at then
@@ -10166,14 +10166,14 @@ function ns.PadTest(only)
 		end
 		if expected and ns.HoldTime("chatPeekTime") ~= expected then r.chatWrong = r.chatWrong + 1 end
 	end
-	ns.padTestTicker = C_Timer.NewTicker(0.1, function()
+	ns.padTestTicker = ns.TimedTicker("Frames.lua", 0.1, function()
 		local ok, err = pcall(Tick)
 		if not ok then
 			PadTestEnd(ns.padTestChat)
 			Say("gamepad test error: " .. tostring(err))
 			pcall(ns.PadTestBox, "Test stopped by an error", "say \"check log\"", 1, 0.35, 0.35)
 			local run = ns.padTestRun
-			C_Timer.After(12, function() ns.PadTestBoxHide(run) end)
+			ns.TimedAfter("Frames.lua", 12, function() ns.PadTestBoxHide(run) end)
 		end
 	end)
 end
@@ -10231,17 +10231,17 @@ local function SyncPadWatcher()
 		wipe(padHeld)
 	end
 end
-local padModeWatch = CreateFrame("Frame")
+local padModeWatch = ns.TimedFrame("Frames.lua")
 padModeWatch:RegisterEvent("PLAYER_LOGIN")
 padModeWatch:RegisterEvent("CVAR_UPDATE")
 padModeWatch:SetScript("OnEvent", function(_, event, name)
 	if event == "PLAYER_LOGIN" then
 		local bar = _G.GamepadMainActionBarFrame
 		if type(bar) == "table" and bar.HookScript then
-			bar:HookScript("OnShow", SyncPadWatcher)
-			bar:HookScript("OnHide", SyncPadWatcher)
+			ns.TimedHookScript("Frames.lua", bar, "OnShow", SyncPadWatcher)
+			ns.TimedHookScript("Frames.lua", bar, "OnHide", SyncPadWatcher)
 		end
-		C_Timer.NewTicker(1, function() SyncPadWatcher() end)
+		ns.TimedTicker("Frames.lua", 1, function() SyncPadWatcher() end)
 	elseif not (type(name) == "string" and name:lower() == "gamepadenable") then
 		return
 	end
@@ -10309,7 +10309,7 @@ local INFO_SPELL_FIELDS = { "overrideSpellID", "spellID" }
 -- their overrides change.)
 local INFO_HOLD = 0.5
 local infoSpell, infoAt = {}, {} -- [cooldownID] = spell ID (false: none), when read
-local infoForgetter = CreateFrame("Frame")
+local infoForgetter = ns.TimedFrame("Frames.lua")
 for _, event in ipairs({ "SPELLS_CHANGED", "PLAYER_TALENT_UPDATE", "PLAYER_ENTERING_WORLD",
 	"COOLDOWN_VIEWER_SPELL_OVERRIDE_UPDATED", "COOLDOWN_VIEWER_DATA_LOADED" }) do
 	pcall(infoForgetter.RegisterEvent, infoForgetter, event)
@@ -10455,7 +10455,7 @@ local function Forget(_, event, spellID, baseSpellID, category)
 		if keptAs == name then keptAt[id] = nil end
 	end
 end
-local forgetter = CreateFrame("Frame")
+local forgetter = ns.TimedFrame("Frames.lua")
 for _, event in ipairs({ "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "PLAYER_REGEN_DISABLED",
 	"PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_TALENT_UPDATE" }) do
 	pcall(forgetter.RegisterEvent, forgetter, event)
@@ -10631,7 +10631,7 @@ do
 		local name = GetName(id)
 		return type(name) == "string" and not Secret(name) and aliasByName[name] or nil
 	end
-	local castWatcher = CreateFrame("Frame")
+	local castWatcher = ns.TimedFrame("Frames.lua")
 	castWatcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 	pcall(castWatcher.RegisterEvent, castWatcher, "BAG_UPDATE_COOLDOWN")
 	castWatcher:SetScript("OnEvent", function(_, event, _, _, spellID)
@@ -10656,7 +10656,7 @@ end
 -- asked, then the icon's own glow frame. Not knowing: faded.
 do
 	local glowing = {} -- spell ID -> true while its glow is up
-	local glowWatcher = CreateFrame("Frame")
+	local glowWatcher = ns.TimedFrame("Frames.lua")
 	glowWatcher:RegisterEvent("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW")
 	glowWatcher:RegisterEvent("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE")
 	glowWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -10971,7 +10971,7 @@ end
 -- spells, form or talents change.)
 do
 	local keptCosts, keptAt = {}, {}
-	local forgetter = CreateFrame("Frame")
+	local forgetter = ns.TimedFrame("Frames.lua")
 	for _, event in ipairs({ "SPELLS_CHANGED", "UPDATE_SHAPESHIFT_FORM", "PLAYER_TALENT_UPDATE",
 		"PLAYER_ENTERING_WORLD" }) do
 		pcall(forgetter.RegisterEvent, forgetter, event)
@@ -11079,7 +11079,7 @@ do
 
 	-- (Asked a few times a second for each icon: kept until your spells or talents change.)
 	local picks = {} -- spell ID -> its pick, or false for none
-	local watcher = CreateFrame("Frame")
+	local watcher = ns.TimedFrame("Frames.lua")
 	for _, event in ipairs({ "SPELLS_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED",
 		"PLAYER_SPECIALIZATION_CHANGED" }) do
 		pcall(watcher.RegisterEvent, watcher, event)
@@ -11108,7 +11108,7 @@ do
 		known[spellID], known[base] = true, true
 		wipe(picks)
 	end
-	local totems = CreateFrame("Frame")
+	local totems = ns.TimedFrame("Frames.lua")
 	pcall(totems.RegisterEvent, totems, "PLAYER_TOTEM_UPDATE")
 	pcall(totems.RegisterEvent, totems, "PLAYER_ENTERING_WORLD") -- (ones already down at a /reload)
 	totems:SetScript("OnEvent", function(_, event, slot)
@@ -11372,7 +11372,7 @@ do
 	local keyOf = {} -- spell ID -> its key text
 	local labels = setmetatable({}, { __mode = "k" }) -- icon -> its key's font string
 	local dirty = true
-	local watcher = CreateFrame("Frame")
+	local watcher = ns.TimedFrame("Frames.lua")
 
 	-- The plain number a call gives, or nil.
 	local function Number(func, ...)
@@ -11510,7 +11510,7 @@ do
 	local function Hook(cooldown)
 		if gameHides[cooldown] ~= nil then return end
 		gameHides[cooldown] = false
-		hooksecurefunc(cooldown, "SetHideCountdownNumbers", function(self, hide)
+		ns.TimedHook("Frames.lua", cooldown, "SetHideCountdownNumbers", function(self, hide)
 			if applying then return end
 			gameHides[self] = hide and true or false
 			local want = wants[self]
@@ -11761,7 +11761,7 @@ do
 			if not putAt[icon] then ReadPoint(icon) end
 			if slotOf[icon] and type(icon.SetPoint) == "function" then
 				watched[icon] = true
-				hooksecurefunc(icon, "SetPoint", GameSetPoint)
+				ns.TimedHook("Frames.lua", icon, "SetPoint", GameSetPoint)
 			end
 		end
 		return slotOf[icon]
@@ -11889,12 +11889,12 @@ do
 			-- (One timed function for every icon, not a closure each.)
 			shownIn.OnShowHook = shownIn.OnShowHook or ns.Profiled("Cooldown buff icon shown (hook)",
 				function() ns.CenterCooldownIcons() end)
-			icon:HookScript("OnShow", shownIn.OnShowHook)
+			ns.TimedHookScript("Frames.lua", icon, "OnShow", shownIn.OnShowHook)
 			-- (And hidden: its gap closed at the next ready pass, as when every
 			-- pass placed the bars (before 2026-12-03). Not at once: a whole bar
 			-- hiding would place it again for each icon.)
 			shownIn.OnHideHook = shownIn.OnHideHook or function() ns.readyPace.recenter = true end
-			icon:HookScript("OnHide", shownIn.OnHideHook)
+			ns.TimedHookScript("Frames.lua", icon, "OnHide", shownIn.OnHideHook)
 		end
 		if group and ns.CooldownGroupCentered(group) and ReadSlot(icon) then
 			local place = icon.layoutIndex
@@ -11922,7 +11922,7 @@ do
 			local viewer = _G[name]
 			if not hooked[name] and type(viewer) == "table" and type(viewer.Layout) == "function" then
 				hooked[name] = true
-				hooksecurefunc(viewer, "Layout", LaidOut)
+				ns.TimedHook("Frames.lua", viewer, "Layout", LaidOut)
 			end
 		end
 	end
@@ -12458,7 +12458,7 @@ do
 		end
 		Again = ns.Profiled("Cooldown no-buff: tooltip set (hook)", Again)
 		for _, name in ipairs(TOOLTIP_SETTERS) do
-			if type(tip[name]) == "function" then hooksecurefunc(tip, name, Again) end
+			if type(tip[name]) == "function" then ns.TimedHook("Frames.lua", tip, name, Again) end
 		end
 	end
 
@@ -12480,11 +12480,11 @@ do
 		Again = ns.Profiled("Cooldown no-buff: icon art or swipe set (hook)", Again)
 		local art, swipe = icon.Icon, icon.Cooldown
 		if type(art) == "table" and type(art.SetTexture) == "function" then
-			hooksecurefunc(art, "SetTexture", Again)
+			ns.TimedHook("Frames.lua", art, "SetTexture", Again)
 		end
 		if type(swipe) == "table" then
 			for _, name in ipairs(SETTERS) do
-				if type(swipe[name]) == "function" then hooksecurefunc(swipe, name, Again) end
+				if type(swipe[name]) == "function" then ns.TimedHook("Frames.lua", swipe, name, Again) end
 			end
 		end
 	end
@@ -12852,7 +12852,7 @@ do
 			local at = start + duration
 			if ready.due[icon] ~= at then
 				ready.due[icon] = at
-				C_Timer.After(math.max(0, at - GetTime()) + 0.01, function()
+				ns.TimedAfter("Frames.lua", math.max(0, at - GetTime()) + 0.01, function()
 					if ready.due[icon] == at then
 						ready.due[icon] = nil
 						ready.Ready(icon)
@@ -12876,7 +12876,7 @@ do
 				ready.viewer[bar] = true
 				ready.OnLayout = ready.OnLayout or ns.Profiled("Cooldown flash: bar laid out (hook)",
 					function() ready.Hook() end)
-				hooksecurefunc(viewer, "Layout", ready.OnLayout)
+				ns.TimedHook("Frames.lua", viewer, "Layout", ready.OnLayout)
 			end
 		end
 		EachCooldownIcon(function(icon, id, bar)
@@ -12891,7 +12891,7 @@ do
 				ready.icon[icon], ready.bar[icon] = true, bar
 				ready.OnRefresh = ready.OnRefresh or ns.Profiled("Cooldown flash: icon refreshed (hook)",
 					function(self) ready.Read(self) end)
-				hooksecurefunc(icon, "RefreshData", ready.OnRefresh)
+				ns.TimedHook("Frames.lua", icon, "RefreshData", ready.OnRefresh)
 				ready.Read(icon) -- (one under way already)
 			else
 				ready.unhookable = ready.unhookable + 1
@@ -12963,7 +12963,7 @@ do
 		return untilAt ~= nil and GetTime() < untilAt
 	end
 
-	watcher = CreateFrame("Frame")
+	watcher = ns.TimedFrame("Frames.lua")
 	-- (Runs only while a flash or the page's Test is going, or, for icons with
 	-- no ready call to hook, while one's set to flash and the Cooldown Manager
 	-- shows: no loop at all otherwise.)
@@ -13838,7 +13838,7 @@ do
 	if not ns.isRetail then
 		-- (No combat log for the swings themselves: registering for it gets the
 		-- addon blocked on Forever.)
-		local watcher = CreateFrame("Frame")
+		local watcher = ns.TimedFrame("Frames.lua")
 		watcher:RegisterEvent("PLAYER_ENTER_COMBAT") -- (auto-attack on)
 		watcher:RegisterEvent("PLAYER_LEAVE_COMBAT")
 		watcher:RegisterEvent("START_AUTOREPEAT_SPELL")
@@ -14050,10 +14050,10 @@ do
 					order.applying = false
 				end
 			end
-			for _, bar in ipairs(bars) do hooksecurefunc(bar, "SetPoint", OnMoved) end
+			for _, bar in ipairs(bars) do ns.TimedHook("Frames.lua", bar, "SetPoint", OnMoved) end
 			-- (/cine debug swing: the game clearing a bar's anchors, logged.)
 			for _, bar in ipairs(bars) do
-				hooksecurefunc(bar, "ClearAllPoints", function(frame)
+				ns.TimedHook("Frames.lua", bar, "ClearAllPoints", function(frame)
 					if ns.swingDebug and not order.moving then
 						ns.Log("swing", ("%s ClearAllPoints by the game | %s"):format(frame:GetName() or "?",
 							ns.Stack(4, 2, 0):gsub("\n", " < ")))
@@ -14062,8 +14062,8 @@ do
 			end
 			-- (A bar coming or going: the order is done again.)
 			for _, bar in ipairs(bars) do
-				bar:HookScript("OnShow", function() order.Redo() end)
-				bar:HookScript("OnHide", function() order.Redo() end)
+				ns.TimedHookScript("Frames.lua", bar, "OnShow", function() order.Redo() end)
+				ns.TimedHookScript("Frames.lua", bar, "OnHide", function() order.Redo() end)
 			end
 		end
 		-- First the game's own places (all cleared before any is set: they anchor to each other).
@@ -14375,7 +14375,7 @@ ns.HoverProbeKind = tickTables.ProbeKind -- (Dev/PerfTest.lua's hoverprobe step 
 function ns.hoverProbeState() return tickTables.probe end -- (its counts: the bench, Tools/offline/hoverbox.lua)
 -- What moves the boxes, each a new measure.
 do
-	local watch = CreateFrame("Frame")
+	local watch = ns.TimedFrame("Frames.lua")
 	for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "EDIT_MODE_LAYOUTS_UPDATED",
 		"PLAYER_ENTERING_WORLD", "QUEST_WATCH_LIST_CHANGED", "QUEST_LOG_UPDATE", "UPDATE_CHAT_WINDOWS" }) do
 		pcall(watch.RegisterEvent, watch, event)
@@ -16158,7 +16158,7 @@ do
 	-- list to add (ns.NoteFoundFrame); from /cine add mode, they're faded.
 	function ns.ToggleAddMode(toList)
 		if not addMode then
-			addMode = C_Timer.NewTicker(ADD_MODE_CHECK, CheckUnderMouse)
+			addMode = ns.TimedTicker("Frames.lua", ADD_MODE_CHECK, CheckUnderMouse)
 			ns.addModeToList = toList and true or nil
 			if toList then
 				ns.Print(L["Hover Find: hover over the frames you want, then click Stop to put them on the Find frames " ..
@@ -16525,7 +16525,7 @@ do
 		return ns.RowOnNow and ns.RowOnNow(group) and true or false
 	end
 	do
-		local groupWatch = CreateFrame("Frame")
+		local groupWatch = ns.TimedFrame("Frames.lua")
 		groupWatch:RegisterEvent("GROUP_ROSTER_UPDATE")
 		groupWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
 		groupWatch:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -16561,7 +16561,7 @@ do
 				-- raid-style frames are: each switch has the game rebuild
 				-- them, a frame of 30 ms, for nothing when solo.)
 				standIn.cvarSet = set
-				hooksecurefunc(standIn, "SetAlpha", auraStandIns.Apply)
+				ns.TimedHook("Frames.lua", standIn, "SetAlpha", auraStandIns.Apply)
 				auraStandIns[group] = standIn
 			end
 			if auraStandIns[group] then
@@ -16635,12 +16635,12 @@ do
 	end
 	ns.AddScanner(ScanPartyFrames)
 
-	local rosterWatcher = CreateFrame("Frame")
+	local rosterWatcher = ns.TimedFrame("Frames.lua")
 	rosterWatcher:RegisterEvent("GROUP_ROSTER_UPDATE")
 	rosterWatcher:RegisterEvent("UNIT_PET") -- (a pet's frame comes and goes)
 	rosterWatcher:SetScript("OnEvent", function()
 		-- (After the game has set its frames up for the new group.)
-		C_Timer.After(0.5, function()
+		ns.TimedAfter("Frames.lua", 0.5, function()
 			if ns.db then
 				ScanRaidFrames()
 				RecomputeNesting()
@@ -16935,24 +16935,24 @@ do
 			hidden[region] = not (issecretvalue and issecretvalue(alpha)) and alpha or 1
 			if not hooked[region] then
 				hooked[region] = true
-				hooksecurefunc(region, "SetAlpha", FRAMES.GivenAlpha)
+				ns.TimedHook("Frames.lua", region, "SetAlpha", FRAMES.GivenAlpha)
 				-- (WoW Forever's frames also set it this way, which SetAlpha's hook misses.)
 				if type(region.SetAlphaFromBoolean) == "function" then
-					hooksecurefunc(region, "SetAlphaFromBoolean", KeepHidden)
+					ns.TimedHook("Frames.lua", region, "SetAlphaFromBoolean", KeepHidden)
 				end
 				-- (A texture's colour carries its alpha: the game colouring the
 				-- target's name strip by its faction shows it again, tested.)
 				if type(region.SetVertexColor) == "function" then
-					hooksecurefunc(region, "SetVertexColor", KeepHidden)
+					ns.TimedHook("Frames.lua", region, "SetVertexColor", KeepHidden)
 				end
 				-- (And a text's colour, for the hit numbers; and, textures and
 				-- texts only, shown again, for the glows the game shows in a fight.)
 				if type(region.SetTextColor) == "function" then
-					hooksecurefunc(region, "SetTextColor", KeepHidden)
+					ns.TimedHook("Frames.lua", region, "SetTextColor", KeepHidden)
 				end
 				if not (region.IsObjectType and region:IsObjectType("Frame")) then
-					hooksecurefunc(region, "Show", KeepHidden)
-					hooksecurefunc(region, "SetShown", KeepHidden)
+					ns.TimedHook("Frames.lua", region, "Show", KeepHidden)
+					ns.TimedHook("Frames.lua", region, "SetShown", KeepHidden)
 				end
 			end
 			-- (A part that changes (a rule, or columns over an unticked Always)
@@ -17257,7 +17257,7 @@ do
 	function ns.UnitThemeArtMade()
 		if FRAMES.themeMadeSoon then return end
 		FRAMES.themeMadeSoon = true
-		C_Timer.After(0, function()
+		ns.TimedAfter("Frames.lua", 0, function()
 			FRAMES.themeMadeSoon = nil
 			ns.ApplyUnitFrameParts()
 		end)
@@ -17366,11 +17366,11 @@ do
 	for _, name in ipairs({ "TargetFrame", "FocusFrame" }) do
 		local frame = _G[name]
 		if frame and type(frame.UpdateAuras) == "function" then
-			hooksecurefunc(frame, "UpdateAuras", AurasDrawn)
+			ns.TimedHook("Frames.lua", frame, "UpdateAuras", AurasDrawn)
 		end
 	end
 	if type(_G.TargetFrame_UpdateAuras) == "function" then
-		hooksecurefunc("TargetFrame_UpdateAuras", AurasDrawn)
+		ns.TimedHook("Frames.lua", "TargetFrame_UpdateAuras", AurasDrawn)
 	end
 
 	-- The game redrawing a frame's level or art (logging in, a level-up, a
@@ -17384,13 +17384,13 @@ do
 	for _, name in ipairs({ "PlayerFrame_UpdateLevel", "PlayerFrame_ToPlayerArt", "PlayerFrame_ToVehicleArt",
 		"TargetFrame_CheckLevel" }) do
 		if type(_G[name]) == "function" then
-			hooksecurefunc(name, Rehide)
+			ns.TimedHook("Frames.lua", name, Rehide)
 		end
 	end
 	for _, name in ipairs({ "TargetFrame", "FocusFrame" }) do
 		local frame = _G[name]
 		if frame and type(frame.CheckLevel) == "function" then
-			hooksecurefunc(frame, "CheckLevel", Rehide)
+			ns.TimedHook("Frames.lua", frame, "CheckLevel", Rehide)
 		end
 	end
 
@@ -17448,7 +17448,7 @@ do
 	end
 	end)()
 
-	local watcher = CreateFrame("Frame")
+	local watcher = ns.TimedFrame("Frames.lua")
 	watcher:RegisterEvent("PLAYER_LOGIN")
 	-- (Again once the world is up: the player frame's parts may not be there,
 	-- or be drawn again, by then. And once after the game's own updates.)
@@ -17465,7 +17465,7 @@ do
 	watcher:SetScript("OnEvent", ns.Profiled("Unit frame parts events", function(_, event)
 		ns.ApplyUnitFrameParts()
 		if event == "PLAYER_ENTERING_WORLD" then
-			C_Timer.After(0, ns.ApplyUnitFrameParts)
+			ns.TimedAfter("Frames.lua", 0, ns.ApplyUnitFrameParts)
 		end
 	end))
 	-- Parts shown by more than Always (FRAMES.dynamic, as last applied):
@@ -17543,12 +17543,12 @@ do
 		end
 	end
 
-	local watcher = CreateFrame("Frame")
+	local watcher = ns.TimedFrame("Frames.lua")
 	watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 	watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 	watcher:SetScript("OnEvent", function()
 		PinAll()
-		C_Timer.After(1, PinAll) -- (bars some addons and Edit Mode build a moment later)
+		ns.TimedAfter("Frames.lua", 1, PinAll) -- (bars some addons and Edit Mode build a moment later)
 	end)
 end
 
@@ -17595,9 +17595,9 @@ do
 						if Hidden(kind[3]) then
 							if not setting[text] then
 								setting[text] = kind[3]
-								hooksecurefunc(text, "SetVertexColor", Fix)
+								ns.TimedHook("Frames.lua", text, "SetVertexColor", Fix)
 								if text.SetTextColor then
-									hooksecurefunc(text, "SetTextColor", Fix)
+									ns.TimedHook("Frames.lua", text, "SetTextColor", Fix)
 								end
 							end
 							text:SetAlpha(0)
@@ -17612,10 +17612,10 @@ do
 		end
 	end
 
-	local watcher = CreateFrame("Frame")
+	local watcher = ns.TimedFrame("Frames.lua")
 	watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 	watcher:SetScript("OnEvent", function()
 		ns.ApplyHideKeybinds()
-		C_Timer.After(1, ns.ApplyHideKeybinds) -- (bars built a moment later)
+		ns.TimedAfter("Frames.lua", 1, ns.ApplyHideKeybinds) -- (bars built a moment later)
 	end)
 end

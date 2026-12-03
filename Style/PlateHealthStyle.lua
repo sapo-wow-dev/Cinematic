@@ -9,6 +9,7 @@
 -- plates are reused. Plates the game keeps from addons are skipped.
 
 local _, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Style/PlateHealthStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 ns.DEFAULTS.stylePlate = "game" -- the game's nameplate Style: "game" (left alone) or its number, 0 up

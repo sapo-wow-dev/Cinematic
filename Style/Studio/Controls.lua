@@ -5,6 +5,7 @@
 --   Custom's swatch), Switch, Drop (a long list, with a Find box), Button.
 -- And the property row every setting sits in: source mark, label, control, reset.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Style/Studio/Controls.lua")
 ns.Module("style", function()
 local L = ns.L
 local Studio = ns.Studio

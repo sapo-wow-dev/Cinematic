@@ -5,6 +5,7 @@
 -- XP and the level's total get the rest after them. Off: the game's words alone.
 
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("QoL/XpLeft.lua")
 local L = ns.L
 
 -- (Where each client keeps the XP bar's words: retail's manager and its holders,
@@ -132,7 +133,7 @@ local function OnTooltip(tip)
 end
 if GameTooltip then
 	hooksecurefunc(GameTooltip, "Show", function(tip) pcall(OnTooltip, tip) end)
-	GameTooltip:HookScript("OnHide", function() added = false end)
+	ns.TimedHookScript("QoL/XpLeft.lua", GameTooltip, "OnHide", function() added = false end)
 	pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function() added = false end)
 end
 

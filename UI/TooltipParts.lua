@@ -11,6 +11,7 @@
 -- again. Unreadable (secret) lines are kept, and a tooltip whose lines can't
 -- all be read is left as it is.
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("UI/TooltipParts.lua")
 
 -- Hovered long enough (tooltipFullAfter): the After column's parts, until
 -- the tooltip hides or moves on to another unit.
@@ -1480,7 +1481,7 @@ function ns.HookTooltipParts()
 	elseif GameTooltip:HasScript("OnTooltipSetUnit") then
 		-- (Classic: the game fills a mouseover unit's tooltip itself, past the
 		-- Lua SetUnit, so only this script hears it.)
-		GameTooltip:HookScript("OnTooltipSetUnit", OnUnitTooltip)
+		ns.TimedHookScript("UI/TooltipParts.lua", GameTooltip, "OnTooltipSetUnit", OnUnitTooltip)
 	else
 		hooksecurefunc(GameTooltip, "SetUnit", OnUnitTooltip)
 	end
@@ -1549,7 +1550,7 @@ function ns.HookTooltipParts()
 	for _, bar in ipairs({ GameTooltipStatusBar or false, GameTooltip.StatusBar or false }) do
 		if bar and bar ~= bars[1] then
 			bars[#bars + 1] = bar
-			bar:HookScript("OnShow", HideBar)
+			ns.TimedHookScript("UI/TooltipParts.lua", bar, "OnShow", HideBar)
 		end
 	end
 end

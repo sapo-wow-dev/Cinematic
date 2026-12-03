@@ -7,6 +7,7 @@
 -- Everything goes back to the game's own when the page or a row says so.
 
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("Style/XpBarStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local DEFAULTS = ns.DEFAULTS

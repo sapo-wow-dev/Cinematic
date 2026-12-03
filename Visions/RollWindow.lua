@@ -11,6 +11,7 @@
 -- shows): the server tells the whole group everyone's choice and number.
 -- Clients without it get nothing here (the options hide).
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Visions/RollWindow.lua")
 -- (Whether this client can have it: as the files load, for the vision wheel's slots.)
 local History = C_LootHistory
 ns.hasRollWindow = History and History.GetSortedInfoForDrop and History.GetSortedDropsForEncounter and true or nil
@@ -1304,7 +1305,7 @@ local function HookRollFrames()
 		end
 		if not hooked[frame] then
 			hooked[frame] = true
-			frame:HookScript("OnShow", function() frameShown = true end)
+			ns.TimedHookScript("Visions/RollWindow.lua", frame, "OnShow", function() frameShown = true end)
 		end
 	end
 end

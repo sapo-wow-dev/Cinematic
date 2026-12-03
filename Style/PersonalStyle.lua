@@ -8,6 +8,7 @@
 -- clients); /cine debug plates lists them.
 
 local _, ns = ...
+local CreateFrame, hooksecurefunc = ns.TimedFile("Style/PersonalStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 

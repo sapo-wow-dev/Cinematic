@@ -10,6 +10,7 @@
 -- drains, and stop once it's back at rest.
 
 local ADDON_NAME, ns = ...
+local CreateFrame = ns.TimedFile("UI/PersonalResources.lua")
 local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS

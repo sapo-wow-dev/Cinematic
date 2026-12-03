@@ -10,6 +10,7 @@
 -- alt still hears the story. Only where the game has talking heads (not
 -- Classic Era).
 local _, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Visions/TalkingHeads.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 
 local function Secret(value)

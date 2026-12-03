@@ -15,6 +15,7 @@
 -- old copy back), so switching to one offers a reload (madeNow).
 
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Profiles/Layouts.lua")
 local L = ns.L
 
 ns.LAYOUT_NAME = "Retail Inspired"

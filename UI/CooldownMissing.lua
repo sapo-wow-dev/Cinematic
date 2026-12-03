@@ -10,6 +10,7 @@
 -- Hidden again once it's no longer Missing. Probed by /cine debug cdmgrid
 -- missing (Tools/tests/cdm-missing-buff.md).
 local _, ns = ...
+local CreateFrame = ns.TimedFile("UI/CooldownMissing.lua")
 
 local hooked = setmetatable({}, { __mode = "k" }) -- icon -> true once its SetShown is hooked
 local shownHere = setmetatable({}, { __mode = "k" }) -- icon -> true while shown here, not by the game

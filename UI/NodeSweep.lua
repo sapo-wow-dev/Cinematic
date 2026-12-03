@@ -1,6 +1,7 @@
 -- Cinematic minimap sweep: what's on the minimap, for its Reveal boxes
 -- (Minimap page: nearby ore, herbs and treasure, quests, other icons).
 local ADDON_NAME, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("UI/NodeSweep.lua")
 
 -- The game doesn't tell addons where the tracking dots are, but it answers a
 -- pretend mouse on the minimap (Minimap:UpdateMouseoverAtPoint, in screen
@@ -3191,7 +3192,7 @@ do
 		end)
 	end
 	if GameTooltip then
-		GameTooltip:HookScript("OnShow", function(tip)
+		ns.TimedHookScript("UI/NodeSweep.lua", GameTooltip, "OnShow", function(tip)
 			if not Quiet() then return end
 			local owner = tip:GetOwner()
 			if owner ~= nil and (InMinimap(owner) or (owner == UIParent and ns.Flag(Minimap:IsMouseOver()))) then

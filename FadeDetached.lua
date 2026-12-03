@@ -17,6 +17,7 @@
 -- fade's own parts) are left alone: marked as they're set, by the call stack.
 -- Loads early (after FrameGuess.lua) so that's all of them.
 local ADDON_NAME, ns = ...
+local _, hooksecurefunc = ns.TimedFile("FadeDetached.lua")
 
 -- (Depth 4: the survey, /cine debug loose, found loose parts at depths 1-3
 -- only. A walk of every faded frame at depth 6 took 37 ms on Forever, 84 ms

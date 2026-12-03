@@ -11,6 +11,7 @@
 -- Where: its Show in row (Always ticked to start with: everywhere).
 -- /cine debug skyride logs what the game says while you fly.
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Camera/SkyrideCam.lua")
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 

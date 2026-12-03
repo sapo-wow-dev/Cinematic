@@ -15,6 +15,7 @@
 -- Not in a fight: undocked when one starts (dress-ups then open the usual
 -- Dressing Room), docked again after. /cine debug ahdress tests it.
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("QoL/AhDressUp.lua")
 
 if ns.isRetail then
 	return

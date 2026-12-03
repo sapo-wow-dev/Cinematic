@@ -26,6 +26,7 @@
 -- nextId, preview (the preview window's place). A row's camera value for a
 -- script is "script:<id>".
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Camera/CameraScripts.lua")
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 

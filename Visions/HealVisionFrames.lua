@@ -20,6 +20,7 @@
 -- frame's alpha (your target's outline) are skipped, and so is anything
 -- CineMode is fading right now (a row unticked), so nothing fights.
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Visions/HealVisionFrames.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 
 local RESCAN_EVERY = 5   -- seconds between finding each member's parts again

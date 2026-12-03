@@ -8,6 +8,7 @@
 -- not secure, and their alpha is the game's to fade, so their text's is ours.
 
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("Visions/ZoneCard.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local DEFAULTS = ns.DEFAULTS
 
@@ -251,7 +252,7 @@ if FadingFrame_Show then
 	hooksecurefunc("FadingFrame_Show", Showing)
 else
 	for _, frame in ipairs({ ZoneTextFrame, SubZoneTextFrame }) do
-		frame:HookScript("OnShow", Showing)
+		ns.TimedHookScript("Visions/ZoneCard.lua", frame, "OnShow", Showing)
 	end
 end
 

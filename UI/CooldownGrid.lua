@@ -14,6 +14,7 @@
 -- Enabled(), Changed() (after a change: the page lists again and fits),
 -- KeyGet(key), KeyPut(key, value) }.
 local ADDON_NAME, ns = ...
+local _, _, C_Timer = ns.TimedFile("UI/CooldownGrid.lua")
 local L = ns.L
 
 -- (Missing on a spell, 2026-11-25: while its aura's off you or your target, a
@@ -615,7 +616,7 @@ end
 -- The catalog is read once (a few hundred calls, on the page's first list)
 -- and again only after the game's data loads or a spec change.
 local catalog -- spell ID -> true; nil = read it again
-local catalogWatch = CreateFrame("Frame")
+local catalogWatch = ns.TimedFrame("UI/CooldownGrid.lua")
 for _, event in ipairs({ "COOLDOWN_VIEWER_DATA_LOADED", "COOLDOWN_VIEWER_TABLE_HOTFIXED",
 	"PLAYER_SPECIALIZATION_CHANGED", "PLAYER_ENTERING_WORLD" }) do
 	pcall(catalogWatch.RegisterEvent, catalogWatch, event)
@@ -1060,7 +1061,7 @@ function ns.CooldownGrid(parent, opts)
 	end)
 	grid.banner = banner
 	-- (Back to live as the page hides, and when a real fight starts.)
-	grid:HookScript("OnHide", function()
+	ns.TimedHookScript("UI/CooldownGrid.lua", grid, "OnHide", function()
 		previewMenu:Hide()
 		if ns.cdmPreview then ns.SetCooldownPreview(nil) end
 	end)

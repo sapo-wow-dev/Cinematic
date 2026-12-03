@@ -17,6 +17,7 @@
 -- The claimed frames still fade with their row as their support file adds
 -- them (ns.AddFoundFrame): a link only adds what the part does on the page.
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("UI/FrameLinks.lua")
 local L = ns.L
 
 -- The game frame groups and their parts. (Labels are English keys, read

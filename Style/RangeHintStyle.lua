@@ -9,6 +9,7 @@
 -- folder tabs' switches still read (ns.RangeStyleTabOn): one left off says so
 -- on the editor's status line, with Turn on.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Style/RangeHintStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 -- Its text's font, outline and shadow can follow General's (StylePages.lua's

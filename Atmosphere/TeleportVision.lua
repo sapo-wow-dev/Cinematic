@@ -8,6 +8,7 @@
 -- theme's glow), or one of your own. Its page is at the bottom.
 
 local ADDON_NAME, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Atmosphere/TeleportVision.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 
@@ -392,7 +393,7 @@ local function UpdateTooltip()
 	end
 end
 -- (A tooltip that comes up meanwhile shows at full: faded straight away.)
-GameTooltip:HookScript("OnShow", function() if tooltipFaded then UpdateTooltip() end end)
+ns.TimedHookScript("Atmosphere/TeleportVision.lua", GameTooltip, "OnShow", function() if tooltipFaded then UpdateTooltip() end end)
 local hookedBars = {}
 -- (Set each frame while it lasts: the bar's own events alone come too seldom
 -- for a smooth fade. It runs on till both are back.)

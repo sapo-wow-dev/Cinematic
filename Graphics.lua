@@ -12,6 +12,7 @@
 -- they're looked at again, the menu's new value noted and ours put back. The
 -- settings are the machine's, not a profile's (see Profiles.lua).
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("Graphics.lua")
 
 -- min and menu: the least and the most the game's Graphics menu sets (tested
 -- on WoW Forever with /cine debug cvars); max: as far as the slider goes (from

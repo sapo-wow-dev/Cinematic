@@ -8,6 +8,7 @@
 -- rest unnamed). Not bosses = Overall less the bosses, player by player.
 
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Visions/DamageReport.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 

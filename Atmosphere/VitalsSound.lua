@@ -7,6 +7,7 @@
 -- soundtest vitals all walks through the lot.
 
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("Atmosphere/VitalsSound.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 

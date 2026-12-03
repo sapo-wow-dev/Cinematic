@@ -4,6 +4,7 @@
 -- to touch protected frames like action bars even during combat lockdown.
 
 local ADDON_NAME, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Core.lua")
 local L = ns.L
 
 -- Retail (the main game) rather than a Classic client such as WoW Forever.
@@ -4154,6 +4155,8 @@ do -- (timed for /cine debug loops, like the loops set with ns.SetOnUpdate)
 		orbit(self, elapsed)
 		ns.LoopAuditAdd("Core.lua orbit camera", debugprofilestop() - started)
 	end
+	-- (Timed as "Orbit camera (every frame)" inside: left as it is, as above.)
+	if ns.timedWrappers then ns.timedWrappers[OnOrbitUpdate] = true end
 end
 ns.OrbitOnUpdate = OnOrbitUpdate -- (Director.lua wakes the orbit with it)
 

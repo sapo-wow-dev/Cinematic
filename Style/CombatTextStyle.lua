@@ -23,6 +23,7 @@
 -- all of it, XP too (the blank font, Core.lua, from the next game start).
 
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Style/CombatTextStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local DEFAULTS = ns.DEFAULTS

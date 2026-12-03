@@ -1,4 +1,5 @@
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("QoL/Reload.lua")
 local L = ns.L
 
 -- Reloading the UI (Quality of life > General). A Reload button on the
@@ -428,7 +429,7 @@ button:RegisterEvent("DISPLAY_SIZE_CHANGED")
 -- (Audit 2026-11-25: a key bound or a fight over: looked at then, not every half second.)
 button:RegisterEvent("UPDATE_BINDINGS")
 button:RegisterEvent("PLAYER_REGEN_ENABLED")
-button:SetScript("OnEvent", function(_, event, _, isReload)
+ns.TimedSetScript("QoL/Reload.lua", button, "OnEvent", function(_, event, _, isReload)
 	if event == "UPDATE_BINDINGS" or event == "PLAYER_REGEN_ENABLED" then
 		Update()
 		return

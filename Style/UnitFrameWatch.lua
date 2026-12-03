@@ -14,6 +14,7 @@
 -- what happened in the fight; chat says so once per session.
 -- (The dev copy's /cine debug ufdrift records much more, every region.)
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Style/UnitFrameWatch.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local FRAMES = { "PlayerFrame", "TargetFrame", "FocusFrame" }

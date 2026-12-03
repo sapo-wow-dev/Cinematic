@@ -21,6 +21,7 @@
 -- Costs nothing until a layout changes something: no hooks before that.
 
 local _, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Plates/PlateLayout.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 -- The parts: key, the field on the plate's unit frame, its name, a tooltip;
@@ -943,8 +944,8 @@ local function ShownParts(plate, unitFrame, layout)
 			shown[key] = up
 			if frame and part.frame and not showHooked[frame] and frame.HookScript then
 				showHooked[frame] = true
-				frame:HookScript("OnShow", function() Dirty(plate) end)
-				frame:HookScript("OnHide", function() Dirty(plate) end)
+				ns.TimedHookScript("Plates/PlateLayout.lua", frame, "OnShow", function() Dirty(plate) end)
+				ns.TimedHookScript("Plates/PlateLayout.lua", frame, "OnHide", function() Dirty(plate) end)
 			end
 		end
 	end

@@ -5,6 +5,7 @@
 -- click one; clicking the middle, Escape or the key again puts it away.
 -- Picking the camera that's running stops it (like pressing its key again).
 local ADDON_NAME, ns = ...
+local CreateFrame = ns.TimedFile("Camera/CameraWheel.lua")
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 

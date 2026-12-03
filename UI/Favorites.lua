@@ -14,6 +14,7 @@
 -- spot, 2026-11-20.)
 -- Tests: /cine debug favorites, /cine debug favstars (dev copy).
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("UI/Favorites.lua")
 local L = ns.L
 
 local starArt -- ("atlas" or "texture": which star this client draws)

@@ -22,6 +22,7 @@
 -- forever.plate.line-end-not-ours), so nothing joins it to you. No plate or a
 -- locked one: they don't show.
 local ADDON_NAME, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Visions/RangeLooks.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local ART = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -861,8 +862,8 @@ local function Rig()
 	-- (The looks show only with the mark's frame shown, Shown(): drawn again
 	-- as CineMode shows or hides it, not asked each frame.)
 	if mark then
-		mark:HookScript("OnShow", function() if Kick then Kick() end end)
-		mark:HookScript("OnHide", function() if Kick then Kick() end end)
+		ns.TimedHookScript("Visions/RangeLooks.lua", mark, "OnShow", function() if Kick then Kick() end end)
+		ns.TimedHookScript("Visions/RangeLooks.lua", mark, "OnHide", function() if Kick then Kick() end end)
 	end
 	return rig
 end

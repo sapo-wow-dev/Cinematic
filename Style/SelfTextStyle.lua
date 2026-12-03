@@ -29,6 +29,7 @@
 -- Page off, or its Show in row off here: the game's text as it was.
 
 local _, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Style/SelfTextStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 local DEFAULTS = ns.DEFAULTS

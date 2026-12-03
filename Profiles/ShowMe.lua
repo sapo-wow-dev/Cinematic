@@ -19,6 +19,7 @@
 -- their own (below), not one of Cinematic's cameras: those need their own
 -- moment (standing still a while, a campfire), and Cinematic switched on.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Profiles/ShowMe.lua")
 local L = ns.L
 
 local ALL_EFFECTS = { letterbox = true, tint = true, vignette = true, weather = true }

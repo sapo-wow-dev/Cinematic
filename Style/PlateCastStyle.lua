@@ -15,6 +15,7 @@
 -- the top, drawn by the same code as the real ones.
 
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Style/PlateCastStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 

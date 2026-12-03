@@ -19,6 +19,7 @@
 -- "worldmarker" actions), and opening, picking and closing run as secure
 -- snippets, as in the menu wheel.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("QoL/MarkerWheel.lua")
 local L = ns.L
 
 local ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"

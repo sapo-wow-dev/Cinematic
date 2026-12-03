@@ -1,0 +1,75 @@
+# Untimed hot/some handler sites accepted as they are (Tools/perf/untimed.py --check).
+# One a line: file | kind | target | handler start. Rewrite with --known.
+Atmosphere/Letterbox.lua | callback | EventRegistry "CinematicFrame.CinematicStarting" | function()
+Atmosphere/TeleportVision.lua | event | bar | UpdateCastBar
+Camera/ShoulderCalibrate.lua | script | OnShow | Refresh
+Camera/ShoulderCam.lua | event | aim.offWaiter | function(self)
+Camera/ShoulderCam.lua | script | OnHide | TipAway
+Camera/ShoulderCam.lua | script | OnHide | function()
+Camera/ShoulderCam.lua | script | OnHide | function(self)
+Camera/ShoulderCam.lua | script | OnShow | Wake
+Camera/ShoulderCam.lua | script | OnSizeChanged | function()
+Conflicts.lua | script | OnHide | function()
+Conflicts.lua | script | OnShow | function(self)
+Core.lua | callback | events "EditMode.Enter" | function()
+Core.lua | callback | events "EditMode.Exit" | function()
+Diagnostics.lua | script | OnSizeChanged | function(_, width) box:SetWidth(width) e
+FrameGuess.lua | script | OnPlay | OnFadePlay
+Frames.lua | script | OnPlay | BarFade
+Options.lua | OnUpdate | ns.pageRunWatch OnUpdate | function(self)
+Options.lua | OnUpdate | test OnUpdate | function(self)
+Options.lua | event | cvarWatch | function(_, _, name)
+Options.lua | event | fightOpened | function(self)
+Options.lua | event | foldWatch | function(self)
+Options.lua | event | openAfterFight | function(self)
+Options.lua | event | optionWatch | function(_, _, name)
+Options.lua | event | pickAfterFight | function(self)
+Options.lua | event | watch | function()
+Options.lua | event | watch | function(_, _, key)
+Profiler.lua | event | watcher | function(_, event)
+Profiles/Welcome.lua | event | row | function() C_Timer.After(0.1, Recheck) e
+QoL/AddonListAll.lua | script | OnShow | Shown
+QoL/CenterPanels.lua | script | OnHide | Closed
+QoL/CenterPanels.lua | script | OnSizeChanged | function()
+QoL/IconBrowser.lua | script | OnValueChanged | function(_, value) ScrollTo(value) end
+QoL/MarkerWheel.lua | script | OnShow | function()
+QoL/MenuWheel.lua | script | OnHide | function()
+QoL/MenuWheel.lua | script | OnShow | function()
+QoL/Reload.lua | event | cover | function(self, event)
+QoL/TalentCalc.lua | script | OnHide | RememberTalentsRect
+QoL/TalentCalc.lua | script | OnHide | function()
+QoL/TalentCalc.lua | script | OnShow | function()
+QoL/TalentCalc.lua | script | OnShow | function(self)
+QoL/TalentCalc.lua | script | OnSizeChanged | function()
+QoL/TalentLink.lua | script | OnHide | function()
+QoL/TalentLink.lua | script | OnShow | ShowBackButton
+QoL/TalentLink.lua | script | OnShow | function()
+Skin.lua | script | OnDisable | function() bg:SetAlpha(0.5) end
+Skin.lua | script | OnEnable | function()
+Skin.lua | script | OnShow | Place
+Skin.lua | script | OnShow | Snap
+Skin.lua | script | OnShow | function() ns.ApplyMenuSkin() end
+Skin.lua | script | OnShow | function(self) FitBar(self) end
+Style/CombatTextSpells.lua | script | OnShow | function() Focus(name) end
+Style/PersonalMana.lua | callback | EventRegistry "EditMode.Enter" | PlaceCastBar
+Style/PersonalMana.lua | callback | EventRegistry "EditMode.Exit" | function() C_Timer.After(0, PlaceCastBar
+Style/SelfTextStyle.lua | event | frame | DrewFor
+Support/Spoken.lua | callback | Spoken event | Relabel
+UI/ChatCopy.lua | script | OnHide | function() PlayWindowSound("IG_CHARACTER
+UI/ChatCopy.lua | script | OnShow | function() PlayWindowSound("IG_CHARACTER
+UI/ChatCopy.lua | script | OnSizeChanged | function(_, width) box:SetWidth(width) e
+UI/Favorites.lua | OnUpdate | self OnUpdate | function()
+UI/Favorites.lua | script | OnShow | PaintStar
+UI/Find.lua | script | OnArrowPressed | function(_, key)
+UI/Find.lua | script | OnHide | function() window.index = nil end
+UI/Find.lua | script | OnValueChanged | function(_, value)
+UI/FrameLinks.lua | script | OnHide | function()
+UI/HideUI.lua | script | OnShow | Restore
+UI/WhyPanel.lua | script | OnHide | function() window:StopMovingOrSizing() e
+Visions/CombatSoundRules.lua | script | OnValueChanged | function(_, value) onChange(value) end
+Visions/DamageVision.lua | script | OnFinished | function()
+Visions/EmoteVision.lua | event | button | function(self)
+Visions/EmoteVision.lua | script | OnValueChanged | function(_, value)
+Visions/QuestGlow.lua | event | watch | function(_, event, arg1, arg2)
+Visions/RollWindow.lua | script | OnFinished | function() Close() end
+Visions/RollWindow.lua | script | OnFinished | function(self)

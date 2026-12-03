@@ -29,6 +29,7 @@
 -- Protected windows can't be moved in a fight: those wait for it to end, and
 -- can't be dragged then.
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("QoL/CenterPanels.lua")
 
 -- The game's window slots, left to right.
 local AREAS = { "left", "center", "right", "doublewide" }
@@ -993,10 +994,10 @@ if GetUIPanel then
 		hooksecurefunc("UpdateContainerFrameAnchors", Placed)
 	end
 	if ContainerFrameCombinedBags then
-		ContainerFrameCombinedBags:HookScript("OnShow", Placed)
+		ns.TimedHookScript("QoL/CenterPanels.lua", ContainerFrameCombinedBags, "OnShow", Placed)
 	end
 	if LootFrame then
-		LootFrame:HookScript("OnShow", Placed)
+		ns.TimedHookScript("QoL/CenterPanels.lua", LootFrame, "OnShow", Placed)
 		-- (the game places it after showing it)
 		if LootFrame.Open then
 			hooksecurefunc(LootFrame, "Open", Placed)
@@ -1006,7 +1007,7 @@ if GetUIPanel then
 		end
 	end
 	if GroupLootContainer then
-		GroupLootContainer:HookScript("OnShow", Placed)
+		ns.TimedHookScript("QoL/CenterPanels.lua", GroupLootContainer, "OnShow", Placed)
 	end
 	local events = CreateFrame("Frame")
 	events:RegisterEvent("PLAYER_REGEN_ENABLED")

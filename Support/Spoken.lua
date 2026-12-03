@@ -15,6 +15,7 @@
 -- the bubble's top right corner: it reads the open quest (Spoken Quests'
 -- /spqread) or, while a line plays, skips it.
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("Support/Spoken.lua")
 local L = ns.L
 
 for _, known in ipairs({

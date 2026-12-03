@@ -16,6 +16,7 @@
 -- Not by spell: any tracked buff can have one (the user, 2026-11-23: "lets not
 -- filter it by spells for now").
 local ADDON_NAME, ns = ...
+local CreateFrame = ns.TimedFile("UI/CooldownRing.lua")
 
 local ART = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\"
 local STYLES = { pips = 8, smooth = 24 } -- ring styles: their segment counts

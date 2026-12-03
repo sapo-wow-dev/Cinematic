@@ -1,4 +1,5 @@
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Camera/Director.lua") -- luacheck: ignore 211
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 
 -- The camera director: the one place that works out the scene the cameras

@@ -23,6 +23,7 @@ local clock = debugprofilestop
 -- (When this UI session loaded: a recording started soon after a /reload or
 -- login reads high from its builds; the analyzer warns, from sinceLogin.)
 local loadedAt = GetTime()
+ns.profilerLoadedAt = loadedAt -- (the perf test's untimed step: login builds left out)
 local function Memory()
 	return collectgarbage("count")
 end
@@ -191,7 +192,9 @@ local function FinishSection(name, started, memory, pausedMs, pausedKb, before, 
 	return ...
 end
 
-local wrappers = setmetatable({}, { __mode = "k" }) -- the functions ns.Profiled made
+-- The functions ns.Profiled made, and ns.TimedFile's (Modules.lua, which makes
+-- the set: it loads first).
+local wrappers = ns.timedWrappers or setmetatable({}, { __mode = "k" })
 -- (Whether fn is one of those: Diagnostics.lua names a loop set without one
 -- by where it was set, ns.ProfiledLoop.)
 function ns.IsProfiledWrapper(fn)
@@ -207,30 +210,37 @@ end
 -- (2026-11-28 audit B2). Its error goes on unchanged (the message; the stack
 -- below the wrapper isn't in a game error's trace then). Not in a coroutine:
 -- pcall can't be yielded across in Lua 5.1 (the frame's end clears it there).
+-- fn(...) timed as `name`, while profiling: the wrappers' body (ns.Profiled's,
+-- and ns.TimedFile's, Modules.lua, whose names are made as they run).
+local function Run(name, fn, ...)
+	-- (A label run again inside itself, a hook it sets off calling it: in
+	-- its time already, not a part of its own, nor its time twice in its
+	-- row. "Unit power keep" listed itself, 2026-11-28 audit.)
+	if open[name] then
+		return fn(...)
+	end
+	open[name] = true
+	local parentName = current
+	local thread = coroutine.running()
+	local pause = thread and ns.pageBuildPause or noPause
+	wrappedCalls = wrappedCalls + 1
+	if parentName == nil and not thread then
+		current = name
+		return FinishSection(name, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, pcall(fn, ...))
+	end
+	if parentName == nil then
+		current = name
+	end
+	return Finish(name, parentName == nil, parentName, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, fn(...))
+end
+ns.ProfileRun = Run
+
 function ns.Profiled(name, fn)
 	local wrapped = function(...)
 		if not ns.profiling then
 			return fn(...)
 		end
-		-- (A label run again inside itself, a hook it sets off calling it: in
-		-- its time already, not a part of its own, nor its time twice in its
-		-- row. "Unit power keep" listed itself, 2026-11-28 audit.)
-		if open[name] then
-			return fn(...)
-		end
-		open[name] = true
-		local parentName = current
-		local thread = coroutine.running()
-		local pause = thread and ns.pageBuildPause or noPause
-		wrappedCalls = wrappedCalls + 1
-		if parentName == nil and not thread then
-			current = name
-			return FinishSection(name, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, pcall(fn, ...))
-		end
-		if parentName == nil then
-			current = name
-		end
-		return Finish(name, parentName == nil, parentName, clock(), Memory(), pause.ms, pause.kb, wrappedCalls, fn(...))
+		return Run(name, fn, ...)
 	end
 	wrappers[wrapped] = true
 	return wrapped
@@ -246,7 +256,7 @@ end
 -- coroutine, FrameGuess.lua.)
 local DEEP_SKIP = { SweepMinimap = true, FindFoundFrames = true, FindNamedFrames = true, Profiled = true, ProfileMark = true, ProfileStep = true, ProfileName = true, ProfileAdd = true,
 	ProfileCount = true, StartProfile = true, StopProfile = true, IsProfiling = true, ProfileGameMetric = true,
-	ProfileTimeLeft = true, ShowProfileTimer = true,
+	ProfileTimeLeft = true, ShowProfileTimer = true, ProfileRun = true, TimedFile = true, IsProfiledWrapper = true,
 	Print = true, Log = true, LogDetail = true, Verbose = true, Flag = true, Approach = true, GetDB = true }
 local deepOriginals = {} -- [key] = the function before it was wrapped
 local deepWrapped = {}   -- [key] = its wrapper

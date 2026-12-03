@@ -15,6 +15,7 @@
 -- own functions, which take secrets.
 
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("Style/PersonalMana.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local display = _G.PersonalResourceDisplayFrame
@@ -261,8 +262,8 @@ local function Make()
 	-- (Your class resource coming and going: under it or not.)
 	local pieces = display.ClassFrameContainer
 	if pieces and pieces.HookScript then
-		pieces:HookScript("OnShow", function() if shown then Place() C_Timer.After(0, PlaceCastBar) end end)
-		pieces:HookScript("OnHide", function() if shown then Place() C_Timer.After(0, PlaceCastBar) end end)
+		ns.TimedHookScript("Style/PersonalMana.lua", pieces, "OnShow", function() if shown then Place() C_Timer.After(0, PlaceCastBar) end end)
+		ns.TimedHookScript("Style/PersonalMana.lua", pieces, "OnHide", function() if shown then Place() C_Timer.After(0, PlaceCastBar) end end)
 	end
 	return bar
 end

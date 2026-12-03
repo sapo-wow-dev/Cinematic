@@ -15,6 +15,7 @@
 -- at the game's own volume.
 
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("Visions/CombatSoundRules.lua")
 -- (Up to the volume guard below, loaded with Visions left out too, Modules.lua:
 -- the settings, and the sound player Vitals Vision plays through. The rest,
 -- the fights' and cards' rules and the page, only with Visions loaded.)

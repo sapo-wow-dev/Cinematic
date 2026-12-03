@@ -7,6 +7,7 @@
 -- of them; a missing check means there's nothing to check there (no secret
 -- values, no forbidden plates), never an error.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Checks.lua")
 
 local Check = {}
 ns.Check = Check

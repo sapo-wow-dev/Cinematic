@@ -9,6 +9,7 @@
 -- Forever only for now: no page on retail (hide-unclickable).
 
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Plates/PlateLayoutPage.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 

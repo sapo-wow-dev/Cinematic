@@ -38,6 +38,7 @@
 -- offset follows those. A flight's mount scales the offset as a mount does,
 -- not measured yet: the "cams" sim session.)
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Camera/ShoulderCam.lua")
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 
@@ -1195,7 +1196,7 @@ gameEsc:RegisterEvent("PLAYER_REGEN_ENABLED")
 -- ns.ShoulderTalkKeep. The window's still open, faded out, so the game
 -- opens nothing new, and the close came after: user, 2026-11-15.)
 pcall(gameEsc.RegisterEvent, gameEsc, "GLOBAL_MOUSE_UP")
-gameEsc:SetScript("OnEvent", function(self, event, button)
+ns.TimedSetScript("Camera/ShoulderCam.lua", gameEsc, "OnEvent", function(self, event, button)
 	if event == "PLAYER_LOGIN" then
 		-- (On key down or up as the game's action buttons are, not both: it'd go twice.)
 		self:RegisterForClicks(GetCVarBool("ActionButtonUseKeyDown") and "AnyDown" or "AnyUp")
@@ -1366,7 +1367,7 @@ local function Cover(target, frame, label, close, quick)
 			gameEsc.HeldClose(self.frame, self.label, self.close, self.quick)
 		end)
 		-- (Gone with the button: never left over a closed window, taking clicks.)
-		cover:SetScript("OnUpdate", function(self)
+		ns.TimedSetScript("Camera/ShoulderCam.lua", cover, "OnUpdate", function(self)
 			if not self.target:IsVisible() then self:Hide() end
 		end)
 		cover.target = target

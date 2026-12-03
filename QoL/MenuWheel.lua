@@ -12,6 +12,7 @@
 -- (the only code that may show or click secure frames then), and the ring is
 -- laid out before the fight. Our own code only draws: names, glow, fade.
 local ADDON_NAME, ns = ...
+local CreateFrame = ns.TimedFile("QoL/MenuWheel.lua")
 local L = ns.L
 
 -- Each button the game might have (in the bar's order, for a client whose

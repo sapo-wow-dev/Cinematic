@@ -19,6 +19,173 @@
 -- /reload either way. Tools/offline/modules.lua checks both ways.
 local _, ns = ...
 
+-- Every event, script, hook and ticker a file sets, timed by the profiler
+-- (Profiler.lua) under a name that says where it is, so none of it lands in
+-- the analyzer's "(not timed)" (2026-12-03: 0.07-2.0 ms a frame of the
+-- game's figure no timer named). A file opens with
+--   local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Frames.lua")
+-- (only the ones it uses) and the game's own are used as they were, except:
+--   CreateFrame("Frame") with no template: the frame's OnEvent is timed as
+--     "<file> <EVENT>", each event its own row; OnUpdate, OnShow, OnHide,
+--     OnSizeChanged, OnValueChanged, OnAttributeChanged as "<file> <script>"
+--     (SetScript and HookScript both). Other kinds and templates untouched.
+--   hooksecurefunc: the hook timed as "<file> hook <function>".
+--   C_Timer.NewTicker: "<file> ticker"; After and NewTimer: "<file> timer",
+--     wrapped only while recording (no closure otherwise).
+-- A handler that is timed already (ns.Profiled, ns.SetOnUpdate's loops) is
+-- left as it is, under its own name. While not recording, a timed handler
+-- costs one more function call and a check, as ns.Profiled's do.
+-- Here, not in Profiler.lua: the first file, so every file can use it as it
+-- loads. The timing itself is ns.ProfileRun (Profiler.lua), only reached
+-- while recording.
+do
+	-- (Every function made to be timed, ns.Profiled's too: weak keys.)
+	local timedWrappers = setmetatable({}, { __mode = "k" })
+	ns.timedWrappers = timedWrappers
+	-- ([wrapper] = the handler it times: a plain frame's GetScript hands back
+	-- the handler that was set, so code comparing GetScript with its own
+	-- function works as before. Run q82ba, 2026-12-03: a step re-wrapping the
+	-- director whenever GetScript ~= its own froze the game; the check found
+	-- ns.WakeOrbit's the same.)
+	local originals = setmetatable({}, { __mode = "k" })
+	local TIMED_SCRIPTS = { OnEvent = true, OnUpdate = true, OnShow = true, OnHide = true, OnSizeChanged = true,
+		OnValueChanged = true, OnAttributeChanged = true }
+
+	local function Timed(name, fn)
+		local wrapped = function(...)
+			if not ns.profiling then return fn(...) end
+			return ns.ProfileRun(name, fn, ...)
+		end
+		timedWrappers[wrapped], originals[wrapped] = true, fn
+		return wrapped
+	end
+	-- (An OnEvent: a row for each event, its name made once.)
+	local function TimedEvents(prefix, fn)
+		local names = {}
+		local wrapped = function(self, event, ...)
+			if not ns.profiling then return fn(self, event, ...) end
+			local key = event == nil and false or event
+			local name = names[key]
+			if not name then
+				name = prefix .. " " .. (type(event) == "string" and event or "(called)")
+				names[key] = name
+			end
+			return ns.ProfileRun(name, fn, self, event, ...)
+		end
+		timedWrappers[wrapped], originals[wrapped] = true, fn
+		return wrapped
+	end
+
+	-- The game's methods, whatever the frame's kind keeps them in.
+	local function Method(frame, key)
+		local meta = getmetatable(frame)
+		local index = meta and meta.__index
+		if type(index) == "table" then return index[key] end
+		if type(index) == "function" then return index(frame, key) end
+	end
+
+	function ns.TimedFile(file)
+		-- [script] = { [fn] = its timed wrapper }: one wrapper per handler,
+		-- however often it's set (loops set and cleared each fight). Weak both
+		-- ways: a handler made fresh each time goes with its wrapper.
+		local caches = {}
+		local function Wrap(script, fn)
+			if type(fn) ~= "function" or timedWrappers[fn] then return fn end
+			local cache = caches[script]
+			if not cache then
+				cache = setmetatable({}, { __mode = "kv" })
+				caches[script] = cache
+			end
+			local wrapped = cache[fn]
+			if not wrapped then
+				wrapped = script == "OnEvent" and TimedEvents(file, fn) or Timed(file .. " " .. script, fn)
+				cache[fn] = wrapped
+			end
+			return wrapped
+		end
+		local function SetScript(self, script, fn, ...)
+			if fn and TIMED_SCRIPTS[script] then fn = Wrap(script, fn) end
+			return Method(self, "SetScript")(self, script, fn, ...)
+		end
+		local function HookScript(self, script, fn, ...)
+			if fn and TIMED_SCRIPTS[script] then fn = Wrap(script, fn) end
+			return Method(self, "HookScript")(self, script, fn, ...)
+		end
+		local function GetScript(self, script, ...)
+			local fn = Method(self, "GetScript")(self, script, ...)
+			return originals[fn] or fn
+		end
+		local function TimedCreateFrame(kind, name, parent, template, ...)
+			local frame = CreateFrame(kind, name, parent, template, ...)
+			-- (Plain frames only: a template's frame may be the game's secure
+			-- kind, where a field of ours could taint it.)
+			if template == nil and type(kind) == "string" and kind:lower() == "frame" and type(frame) == "table" then
+				frame.SetScript, frame.HookScript, frame.GetScript = SetScript, HookScript, GetScript
+			end
+			return frame
+		end
+		local function TimedHook(a, b, c)
+			if c ~= nil then -- (hooksecurefunc(table, "name", fn))
+				return hooksecurefunc(a, b, type(c) == "function" and not timedWrappers[c]
+					and Timed(file .. " hook " .. tostring(b), c) or c)
+			end
+			return hooksecurefunc(a, type(b) == "function" and not timedWrappers[b]
+				and Timed(file .. " hook " .. tostring(a), b) or b)
+		end
+		-- (C_Timer's own looked up at each call: offline tests replace them.)
+		local timer = setmetatable({
+			After = function(seconds, fn)
+				if ns.profiling then fn = Wrap("timer", fn) end
+				return C_Timer.After(seconds, fn)
+			end,
+			NewTimer = function(seconds, fn, ...)
+				if ns.profiling then fn = Wrap("timer", fn) end
+				return C_Timer.NewTimer(seconds, fn, ...)
+			end,
+			NewTicker = function(seconds, fn, ...)
+				return C_Timer.NewTicker(seconds, Wrap("ticker", fn), ...)
+			end,
+		}, { __index = function(_, key) return C_Timer[key] end })
+		return TimedCreateFrame, TimedHook, timer
+	end
+
+	-- The same, one call at a time, for a file with no room for three more
+	-- locals (Lua's 200 a file: Frames.lua, PlateParts.lua):
+	--   ns.TimedFrame("Frames.lua")              CreateFrame("Frame"), timed
+	--   ns.TimedHook("Frames.lua", ...)          hooksecurefunc(...), timed
+	--   ns.TimedTicker("Frames.lua", s, fn, n)   C_Timer.NewTicker, timed
+	--   ns.TimedAfter("Frames.lua", s, fn)       C_Timer.After, timed while recording
+	local perFile = {}
+	local function For(file)
+		local kit = perFile[file]
+		if not kit then
+			local frame, hook, timer = ns.TimedFile(file)
+			kit = { frame = frame, hook = hook, timer = timer }
+			perFile[file] = kit
+		end
+		return kit
+	end
+	function ns.TimedFrame(file, name, parent) return For(file).frame("Frame", name, parent) end
+	function ns.TimedHook(file, ...) return For(file).hook(...) end
+	function ns.TimedTicker(file, ...) return For(file).timer.NewTicker(...) end
+	function ns.TimedAfter(file, ...) return For(file).timer.After(...) end
+	-- frame:HookScript(script, fn) or SetScript on a frame that isn't one of
+	-- ns.TimedFile's (the game's own: GameTooltip, a plate, a bar's alert),
+	-- timed as "<file> <frame's name> <script>" (the name read once, here).
+	local function Label(file, frame, script)
+		local name = frame.GetName and frame:GetName()
+		return file .. " " .. (type(name) == "string" and (name .. " ") or "") .. script
+	end
+	function ns.TimedHookScript(file, frame, script, fn, ...)
+		if type(fn) == "function" and not timedWrappers[fn] then fn = Timed(Label(file, frame, script), fn) end
+		return frame:HookScript(script, fn, ...)
+	end
+	function ns.TimedSetScript(file, frame, script, fn, ...)
+		if type(fn) == "function" and not timedWrappers[fn] then fn = Timed(Label(file, frame, script), fn) end
+		return frame:SetScript(script, fn, ...)
+	end
+end
+
 -- name -> the CinematicDB key that leaves it out (false)
 local PARTS = { visions = "loadVisions", cameras = "loadCameras", style = "loadStyle", atmosphere = "loadAtmosphere" }
 ns.MODULE_KEYS = PARTS

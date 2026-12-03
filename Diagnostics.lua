@@ -10,6 +10,7 @@
 -- game back as it was (see ns.Suspend in Core.lua). This file loads first so
 -- its error handler also sees errors while the other files load.
 local ADDON_NAME, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Diagnostics.lua")
 
 local LOG_MAX = 500
 local VERBOSE_LOG_MAX = 5000 -- lines kept with verbose logging (ns.Verbose)
@@ -425,6 +426,8 @@ function ns.SetOnUpdate(frame, fn, clear)
 	local label = LoopLabel()
 	loopLabels[label] = loopLabels[label] or clear ~= nil
 	local wrapped = Protect(ProfiledLoop(fn, label), false, label, state)
+	-- (Timed already: ns.TimedFile's frames leave it as it is. Modules.lua.)
+	if ns.timedWrappers then ns.timedWrappers[wrapped] = true end
 	setLoops[frame] = { wrapped = wrapped, state = state }
 	frame:SetScript("OnUpdate", wrapped)
 end
@@ -499,6 +502,7 @@ function ns.FeatureLoop(frame, fn, wanted, every, clear)
 	loopLabels[label] = loopLabels[label] or clear ~= nil
 	local loop = { frame = frame, run = Protect(ProfiledLoop(fn, label), false, label, state), state = state, wanted = wanted, on = nil,
 		every = every }
+	if ns.timedWrappers then ns.timedWrappers[loop.run] = true end
 	if every then
 		loop.tick = function()
 			local now = GetTime()
@@ -506,6 +510,8 @@ function ns.FeatureLoop(frame, fn, wanted, every, clear)
 			loop.lastAt = now
 			loop.run(frame, elapsed)
 		end
+		-- (loop.run times it: a file's ns.TimedFile ticker leaves it as it is.)
+		if ns.timedWrappers then ns.timedWrappers[loop.tick] = true end
 	end
 	featureLoops[#featureLoops + 1] = loop
 	featureLoops[frame] = loop
@@ -573,8 +579,13 @@ end
 
 -- frame:HookScript("OnUpdate", fn), protected. (A hook can't be removed: a
 -- failing one just stops doing anything.)
+-- Timed as "loop File.lua:line (hook)", as ns.SetOnUpdate's are (they were
+-- untimed, 2026-12-03).
 function ns.HookOnUpdate(frame, fn)
-	frame:HookScript("OnUpdate", Protect(fn, true, LoopLabel() .. " (hook)"))
+	local label = LoopLabel() .. " (hook)"
+	local wrapped = Protect(ProfiledLoop(fn, label), true, label)
+	if ns.timedWrappers then ns.timedWrappers[wrapped] = true end
+	frame:HookScript("OnUpdate", wrapped)
 end
 
 -- fn(...) protected, for one-off setup steps (login): an error is logged and

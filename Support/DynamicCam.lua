@@ -25,6 +25,7 @@
 -- we never set the whole UI's alpha, so nothing fights. Its hooks on the
 -- tooltip and quest windows don't touch ours.
 local _, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Support/DynamicCam.lua")
 local L = ns.L
 
 local LABEL = "DynamicCam"

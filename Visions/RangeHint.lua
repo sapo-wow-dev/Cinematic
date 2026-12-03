@@ -17,6 +17,7 @@
 -- answer, no spell) shows nothing. Never yards: the game gives addons no real
 -- distance to an enemy.
 local ADDON_NAME, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Visions/RangeHint.lua")
 -- (Range Vision since 2026-12-02, the user: "it has some graphics that some
 -- normal users might not want loaded in". A Vision: only with Visions > General's
 -- Load Visions on; left out, nothing of it loads, Modules.lua.)

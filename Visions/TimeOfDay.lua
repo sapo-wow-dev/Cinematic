@@ -5,6 +5,7 @@
 -- clock comes from the tint's (its Local time or game time, a previewed hour):
 -- ns.TintParts, loaded either way.
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Visions/TimeOfDay.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 local T = ns.TintParts
@@ -205,7 +206,7 @@ function ns.ShowTimeOfDayTitle(showTime, recap)
 			timeTitle.text:SetText("")
 			timeTitle.recap:SetText("")
 		end
-		ZoneTextFrame:HookScript("OnHide", Clear)
+		ns.TimedHookScript("Visions/TimeOfDay.lua", ZoneTextFrame, "OnHide", Clear)
 		-- Never in a fight: the Last time line goes as one starts.
 		timeTitle:RegisterEvent("PLAYER_REGEN_DISABLED")
 		timeTitle:SetScript("OnEvent", function() timeTitle.recap:SetText("") end)

@@ -16,6 +16,7 @@
 -- out of sight.
 
 local _, ns = ...
+local CreateFrame = ns.TimedFile("UI/WhyPanel.lua")
 local L = ns.L
 local why = ns.why
 

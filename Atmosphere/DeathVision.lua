@@ -5,6 +5,7 @@
 -- tint calls in only while it's here (ns.CreateDeathScreen, ns.UpdateDeathVision,
 -- ns.DeathScreenBusy).
 local ADDON_NAME, ns = ...
+local _, _, C_Timer = ns.TimedFile("Atmosphere/DeathVision.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 local T = ns.TintParts -- (the tint's own helpers: Tint.lua)

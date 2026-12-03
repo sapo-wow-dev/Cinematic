@@ -7,6 +7,7 @@
 -- "travel-cards" in all three too, "story-cards" the rest in Cinema).
 
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("Visions/CardMoments.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 local DEFAULTS = ns.DEFAULTS

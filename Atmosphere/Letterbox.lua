@@ -5,6 +5,7 @@
 -- How bars are drawn (ns.MakeLetterboxBars, ns.DrawLetterbox, ns.LetterboxLook)
 -- stays in Effects.lua: Combat Vision and the Style previews draw them too.
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Atmosphere/Letterbox.lua")
 ns.Module("atmosphere", function() -- (the rest of this file: only with Atmosphere loaded, Modules.lua)
 local L = ns.L
 

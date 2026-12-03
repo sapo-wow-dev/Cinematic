@@ -8,6 +8,7 @@
 -- stack is dropped on the smallest: it fills that one up (or they swap, when
 -- it's full), so the smaller count ends up first. Again until nothing changes.
 local _, ns = ...
+local CreateFrame, hooksecurefunc = ns.TimedFile("QoL/HunterAmmo.lua")
 
 -- (WoW Forever only: no hooks or watchers on retail.)
 if ns.isRetail then

@@ -14,6 +14,7 @@
 -- are copies on a holder of our own. Nothing to copy from (no drawn quest):
 -- no stand-in, and the reveal ends.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("UI/QuestStandIn.lua")
 
 -- Rebuilt only when something it's drawn from changed: its quests, where it
 -- goes (below), the tracker's scale, the model block's place on the screen,

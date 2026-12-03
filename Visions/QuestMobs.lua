@@ -6,6 +6,7 @@
 -- not yet done. Where the lines can't be read, C_QuestLog.UnitIsRelatedToActiveQuest
 -- (which can't tell a finished objective). Unreadable (secret) counts as no.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Visions/QuestMobs.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 
 -- Answers by GUID: true/false and when they were read. A yes holds until the

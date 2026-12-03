@@ -5,6 +5,7 @@
 -- action buttons (Action Bar Style's) or square / round of its own. Page off: the ring keeps its defaults (ns.StyleLook). Its settings'
 -- defaults live in UI/CooldownRing.lua, so the ring works with Style left out.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Style/CdmStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local SAMPLE_ICON = "Interface\\Icons\\Spell_Holy_PowerWordShield"

@@ -52,6 +52,7 @@
 -- conversation carries on from it, until you've walked ZOOM_OUT_DISTANCE off
 -- or it stops some other way. Nobody near, or you left (Escape, Goodbye): over.
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Camera/QuestCam.lua")
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 
 local CLOSE_GRACE = 3 -- seconds held after the window closes (going from gossip to a quest closes one window before opening the next)

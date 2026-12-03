@@ -20,6 +20,7 @@
 -- Lore Forever has a recording for the page, and presses Lore Forever's own
 -- button: it plays what the quest giver says, or stops it.
 local _, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Support/LoreForever.lua")
 local L = ns.L
 
 for _, known in ipairs({

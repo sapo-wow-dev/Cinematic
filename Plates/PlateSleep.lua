@@ -16,6 +16,7 @@
 -- its events), never on your target's, focus's, mouseover's, soft target's or
 -- your own plate, nor with a nameplate addon drawing the plates.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Plates/PlateSleep.lua")
 
 ns.plateSleep = {
 	-- "off": nothing sleeps. "ours": only Cinematic's work skipped. "hide":

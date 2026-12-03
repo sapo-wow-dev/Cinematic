@@ -12,6 +12,7 @@
 -- back) and its scroll. A fight stops it. Closed sections stay closed.
 
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Style/PageShots.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local OPEN_WAIT, TAB_WAIT, SCROLL_WAIT, AFTER_SHOT = 1.0, 0.6, 0.5, 0.8 -- (seconds; shots 1 s+ apart, files named by the second)

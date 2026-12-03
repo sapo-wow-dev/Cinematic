@@ -7,6 +7,7 @@
 -- (Options.lua).
 
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Style/QuestItemStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 

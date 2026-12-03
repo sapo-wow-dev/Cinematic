@@ -16,6 +16,7 @@
 -- the game says of each stack's time; /cine debug sleepbag says all of it now.
 
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("Visions/SleepingBag.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 

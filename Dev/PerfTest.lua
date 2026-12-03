@@ -2599,6 +2599,111 @@ ns.TestKit.Define({
 						fade.badSpans))
 				end
 			end },
+		-- The profiler's "(not timed)", 2026-12-03 (Modules.lua ns.TimedFile: a
+		-- file's plain frames' events and scripts, hooks and timers timed as
+		-- "<file> <EVENT>", "<file> hook <name>", "<file> timer"...). 30 s after
+		-- the UI loaded (login builds left out), a normal recording standing still
+		-- 30 s, then 30 s of a fight you start: each with the game's figure, ours,
+		-- what's left not timed, its frames over 1 and 3 ms, and the top rows the
+		-- new labels name (sections, and parts under older ones).
+		{ key = "untimed", title = "what the profiler's \"(not timed)\" is: standing still, then in a fight",
+			seconds = 75,
+			say = "Stand still out of a fight, hands off about 30 s; then start a fight (a training dummy or any mob) "
+				.. "and leave it to auto attack.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first (the fight comes last)") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not ns.TimedFile then return r:Skip("ns.TimedFile isn't loaded (/reload)") end
+				local since = GetTime() - (ns.profilerLoadedAt or 0)
+				if since < 30 then
+					r:Prompt("Hands off: waiting for the UI's first 30 s to pass (its builds left out).", nil, 30 - since, nil, true)
+					r:Sleep(30 - since)
+				end
+				-- (A new label: "<file>.lua " then the event, script, hook or timer.
+				-- ns.ProfiledLoop's are "loop File.lua:line", older ones plain words.)
+				local function New(name)
+					return name:find("^[%w_/]+%.lua ") ~= nil
+				end
+				local function Window(label, seconds)
+					local before = ns.lastProfile
+					ns.StartProfile(seconds + 10, true)
+					r:Sleep(seconds)
+					local p = StopQuiet(before) or {}
+					local game = p.game and p.game.addon
+					local frames = math.max(1, (p.fps or 0) * (p.seconds or 0))
+					local counts = p.counts or {}
+					local result = { label = label, seconds = p.seconds, fps = p.fps, ours = p.total, game = game,
+						untimed = game and p.total and game - p.total, overhead = p.overhead,
+						over1 = counts["not timed: frames with over 1 ms"], over3 = counts["not timed: frames with over 3 ms"],
+						fight = InCombatLockdown(), rows = {} }
+					-- (Every row a new label names: a section, or a part under an older one.)
+					local newMs = 0
+					for _, row in ipairs(p.sections or {}) do
+						-- (An old label under a new one: a wrapper of timed code taken as untimed.
+						-- Run qbe98: the Update tick under "Core.lua OnUpdate".)
+						if row.name == "Update tick" then result.tickSection = true end
+						if New(row.name) then
+							for _, child in ipairs(row.children or {}) do
+								if not New(child.name) and child.ms > row.ms * 0.5 and row.ms > 0.01 then
+									result.wrapsOld = (result.wrapsOld and (result.wrapsOld .. ", ") or "")
+										.. row.name .. " > " .. child.name
+								end
+							end
+						end
+						if New(row.name) then
+							result.rows[#result.rows + 1] = { name = row.name, ms = row.ms, calls = row.calls, worst = row.worst }
+							newMs = newMs + row.ms
+						else
+							for _, child in ipairs(row.children or {}) do
+								if New(child.name) then
+									result.rows[#result.rows + 1] = { name = child.name, under = row.name, ms = child.ms,
+										calls = child.calls, worst = child.worst }
+								end
+							end
+						end
+					end
+					table.sort(result.rows, function(a, b) return a.ms > b.ms end)
+					result.newMs = newMs
+					local function Ms(v) return v and ("%.3f"):format(v) or "?" end
+					r:Log(("%s: the game %s ms a frame, ours %s, not timed %s (frames over 1 ms %s a frame, over 3 ms %s), "
+						.. "%.0f fps, %d frames; the new labels' sections %s ms a frame"):format(label, Ms(game), Ms(p.total),
+						Ms(result.untimed), Ms(result.over1), Ms(result.over3), p.fps or 0, frames, Ms(newMs)))
+					for i, row in ipairs(result.rows) do
+						if i > 20 then break end
+						r:Log(("  %s: %s ms a frame, %.2f calls a frame, worst %.2f ms%s"):format(row.name, Ms(row.ms),
+							row.calls or 0, row.worst or 0, row.under and (" (under " .. row.under .. ")") or ""))
+					end
+					return result
+				end
+				r:Prompt("Hands off: standing still, recorded 30 s.", nil, 30, nil, true)
+				local still = Window("a standing still", 30)
+				r:Prompt("Your turn. Start a fight (a training dummy or any mob), then hands off: auto attack keeps it going.")
+				local fight
+				if Within(r, 300, InCombatLockdown) then
+					r:Prompt("Hands off: the fight recorded 30 s.", nil, 33, nil, true)
+					r:Sleep(2) -- (its fade in done)
+					fight = Window("b in a fight", 30)
+				else
+					r:Log("no fight started in 5 minutes: the fight window left out")
+				end
+				local client, build = Client()
+				Save({ step = "untimed", label = "what (not timed) is", at = time(), client = client, build = build,
+					still = still, fight = fight })
+				for _, w in ipairs({ still, fight }) do
+					r:Log(("ANSWER %s: not timed %s ms a frame (the game %s, ours %s); the new labels %s ms a frame"):format(
+						w.label, w.untimed and ("%.3f"):format(w.untimed) or "?", w.game and ("%.3f"):format(w.game) or "?",
+						w.ours and ("%.3f"):format(w.ours) or "?", ("%.3f"):format(w.newMs or 0)))
+				end
+				r:Verdict(#still.rows > 0, ("the new labels name rows standing still: %d"):format(#still.rows))
+				for _, w in ipairs({ still, fight }) do
+					r:Verdict(w.tickSection == true, ("%s: \"Update tick\" a section of its own"):format(w.label))
+					r:Verdict(w.wrapsOld == nil, ("%s: no new label holding an old one's time (%s)"):format(w.label,
+						w.wrapsOld or "none"))
+				end
+				if fight then
+					r:Verdict(#fight.rows > 0, ("the new labels name rows in a fight: %d"):format(#fight.rows))
+				end
+			end },
 		-- The mouse's hover path in CineMode, 2026-12-03 (Frames.lua ns.HoverProbe,
 		-- Core.lua ns.Pace and framesPass.MouseProbe), each against its old code
 		-- (ns.perfOld.hover). The test can't move the real cursor: the cursor

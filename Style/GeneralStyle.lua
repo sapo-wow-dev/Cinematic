@@ -5,6 +5,7 @@
 -- font, outline: StylePages.lua's ns.StyleLook).
 
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Style/GeneralStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 

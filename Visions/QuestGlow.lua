@@ -9,6 +9,7 @@
 -- related to a quest you're on, or its name is in an objective you haven't
 -- finished. Unreadable (secret) counts as no.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Visions/QuestGlow.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 
 local SOFT = "softinteract"

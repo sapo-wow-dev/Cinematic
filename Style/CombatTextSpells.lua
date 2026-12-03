@@ -18,6 +18,7 @@
 -- container: off, every spell its school's look (CT.SpellsOn).
 
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Style/CombatTextSpells.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 local CT = ns.CombatTexts

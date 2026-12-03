@@ -8,6 +8,7 @@
 -- takes over as you die. This is Vitals Vision: its page is at the bottom.
 
 local ADDON_NAME, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Atmosphere/LowHealth.lua")
 -- (Its tabs' switches, each under the Vision's (the Style tab's and the
 -- Vision tab's Health), whichever parts load: the switch tree's shape the
 -- same. Data only. Audit 2026-11-25)

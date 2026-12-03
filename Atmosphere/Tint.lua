@@ -934,7 +934,7 @@ function ns.HookMapDim()
 	local map = _G.WorldMapFrame
 	if ns.mapDim.hooked or not map then return end
 	ns.mapDim.hooked = true
-	map:HookScript("OnShow", function() ns.Guard(ns.UpdateMapDim) end)
+	ns.TimedHookScript("Atmosphere/Tint.lua", map, "OnShow", function() ns.Guard(ns.UpdateMapDim) end)
 	ns.UpdateMapDim()
 end
 

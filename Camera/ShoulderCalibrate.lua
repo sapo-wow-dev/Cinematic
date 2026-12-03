@@ -23,6 +23,7 @@
 -- (Moved here from the dev copy's ShoulderCamTest.lua, 2026-11-14; its
 -- /cine debug shoulder calibrate runs this.)
 local ADDON_NAME, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Camera/ShoulderCalibrate.lua")
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 

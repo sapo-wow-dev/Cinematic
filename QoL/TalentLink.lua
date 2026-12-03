@@ -4,6 +4,7 @@
 -- page; WoW Forever only). Not in a fight (addons can't open or close these
 -- windows then without risk of blame).
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("QoL/TalentLink.lua")
 
 if ns.isRetail then
 	return

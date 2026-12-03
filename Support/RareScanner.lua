@@ -9,6 +9,7 @@
 -- events keep its button either way. Its button only comes up out of fights
 -- (it's a secure button), so hiding it is too.
 local _, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Support/RareScanner.lua")
 local L = ns.L
 
 table.insert(ns.ADDON_FRAMES, {

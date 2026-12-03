@@ -8,6 +8,7 @@
 -- while they talk to see it follow. All of it goes in the log (/reload to
 -- save it); the first reading of each line is printed too.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("UI/SpeakerWatch.lua")
 
 local EVENTS = { "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_PARTY" }
 local FOLLOW = 6     -- seconds each line is followed

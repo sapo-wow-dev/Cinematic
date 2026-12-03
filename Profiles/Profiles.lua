@@ -17,6 +17,7 @@
 -- times, the log, game settings it's holding).
 
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Profiles/Profiles.lua")
 local L = ns.L
 
 local GLOBAL_KEYS = {

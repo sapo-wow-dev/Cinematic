@@ -10,6 +10,7 @@
 -- by alpha, not removed: it comes back as soon as the page says so.
 
 local ADDON_NAME, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Style/ActionBarStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 
@@ -374,8 +375,8 @@ local function HookProcs()
 		SetCastFx(button, part.glowOn) -- (the alert's made the first time it shows)
 		if alert and alert.HookScript and not part.alertHooked then
 			part.alertHooked = true
-			alert:HookScript("OnShow", function() SyncGlow(button, part) end)
-			alert:HookScript("OnHide", function() SyncGlow(button, part) end)
+			ns.TimedHookScript("Style/ActionBarStyle.lua", alert, "OnShow", function() SyncGlow(button, part) end)
+			ns.TimedHookScript("Style/ActionBarStyle.lua", alert, "OnHide", function() SyncGlow(button, part) end)
 		end
 		SyncGlow(button, part)
 	end
@@ -452,8 +453,8 @@ local function RoundGlow(button, part, round)
 		HookProcs()
 		local cast = button.SpellCastAnimFrame
 		if cast and cast.HookScript then
-			cast:HookScript("OnShow", Sync)
-			cast:HookScript("OnHide", Sync)
+			ns.TimedHookScript("Style/ActionBarStyle.lua", cast, "OnShow", Sync)
+			ns.TimedHookScript("Style/ActionBarStyle.lua", cast, "OnHide", Sync)
 		end
 		if button.SetChecked then hooksecurefunc(button, "SetChecked", Sync) end
 		if button.SetButtonState then hooksecurefunc(button, "SetButtonState", Sync) end
@@ -950,7 +951,7 @@ function ns.RefreshCooldownShape()
 		if type(viewer) == "table" then
 			local function Again() C_Timer.After(0, ns.RefreshCooldownShape) end
 			if type(viewer.RefreshLayout) == "function" then hooksecurefunc(viewer, "RefreshLayout", Again) end
-			if viewer.HookScript then viewer:HookScript("OnShow", Again) end
+			if viewer.HookScript then ns.TimedHookScript("Style/ActionBarStyle.lua", viewer, "OnShow", Again) end
 		end
 	end
 end

@@ -8,6 +8,7 @@
 -- or a row says so. (When the bars show: the Swing timer page, Frames.lua.)
 
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("Style/SwingTimerStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local DEFAULTS = ns.DEFAULTS

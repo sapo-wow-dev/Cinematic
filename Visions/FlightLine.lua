@@ -10,6 +10,7 @@
 -- (read from the cursor, so nothing takes the mouse's clicks there).
 
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("Visions/FlightLine.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 

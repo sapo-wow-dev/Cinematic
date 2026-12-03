@@ -120,7 +120,7 @@ end
 -- (The file's main chunk is at Lua's 200 locals: the keeper's own are in a
 -- do block.)
 local held, polled = {}, {}
-local keeper = CreateFrame("Frame")
+local keeper = ns.TimedFrame("Plates/PlateParts.lua")
 keeper:Hide()
 -- (For Tools/offline/platekeeper.lua.)
 -- (heldOn: [part frame] = the unit frame it was faded on, Fade's 4th
@@ -1086,7 +1086,7 @@ end
 -- it on two plates, namesize run q59b5, while not following the plate's
 -- growth at all. So it's measured: its scale set to 1, read, and set to give
 -- the UI's.)
-ns.plateNameCounter = { STILL = 1, frame = CreateFrame("Frame") }
+ns.plateNameCounter = { STILL = 1, frame = ns.TimedFrame("Plates/PlateParts.lua") }
 -- Whether our text should ignore its plate's scale now.
 function ns.plateNameCounter.Wanted(text)
 	if ns.plateNameNoCounter then return false end
@@ -1470,7 +1470,7 @@ do
 			and NameStyle(nil, "Friends") == "class" and true or false
 		ns.ApplyCVarSet(CLASS_NAMES_SET, want)
 	end
-	local holder = CreateFrame("Frame")
+	local holder = ns.TimedFrame("Plates/PlateParts.lua")
 	holder:RegisterEvent("PLAYER_ENTERING_WORLD")
 	holder:RegisterEvent("PLAYER_REGEN_ENABLED")
 	holder:SetScript("OnEvent", function() HoldClassNames() end)
@@ -1716,7 +1716,7 @@ local function QuestIcon(plate)
 	icon.texture:SetAllPoints()
 	ns.SetQuestMark(icon.texture)
 	-- (Hidden mid-glide: put on its spot, so a reused plate's mark never glides from the last unit's.)
-	icon:SetScript("OnHide", function(self)
+	ns.TimedSetScript("Plates/PlateParts.lua", icon, "OnHide", function(self)
 		if self.glideX and type(self.x) == "number" then
 			self.glideX, self.glideY = nil, nil
 			ns.SetOnUpdate(self, nil)
@@ -2215,7 +2215,7 @@ function ns.FindEQoLMark(plate)
 		if okAtlas and Known(atlas) and atlas == "QuestNormal" and rawget(region, "progress") then
 			if not region.cineHooked then
 				region.cineHooked = true
-				hooksecurefunc(region, "SetPoint", function(self, ...)
+				ns.TimedHook("Plates/PlateParts.lua", region, "SetPoint", function(self, ...)
 					if self.cinePinning then
 						return
 					end
@@ -2311,7 +2311,7 @@ end
 
 -- A new plate: Questie puts its icon on as it comes, so looked for a frame on.
 function ns.FindQuestieIconSoon(plate)
-	C_Timer.After(0, function()
+	ns.TimedAfter("Plates/PlateParts.lua", 0, function()
 		if FindQuestieIcon(plate) then
 			RefreshQuestIcon(plate)
 		end
@@ -2817,7 +2817,7 @@ do
 			return
 		end
 		hooked[region] = true
-		hooksecurefunc(region, setter, function(self, r, g, b)
+		ns.TimedHook("Plates/PlateParts.lua", region, setter, function(self, r, g, b)
 			local first = saved[self]
 			if painting or not first or not tints[first[6]] then
 				return
@@ -2834,7 +2834,7 @@ do
 		if region:GetObjectType() == "FontString" then
 			for _, other in ipairs({ "SetVertexColor", "SetFontObject", "SetFont" }) do
 				if region[other] then
-					hooksecurefunc(region, other, function(self)
+					ns.TimedHook("Plates/PlateParts.lua", region, other, function(self)
 						local first = saved[self]
 						if not painting and first and tints[first[6]] then
 							done[self] = nil
@@ -3606,7 +3606,7 @@ local settled = {}
 -- (On ns: this file's main chunk is at Lua's 200 locals.)
 ns.plateMarkCheck = { sig = setmetatable({}, { __mode = "k" }), stamp = setmetatable({}, { __mode = "k" }) }
 ns.plateMarkCheck.levels = levels -- (for Tools/offline/platemarkskip.lua: the parts' levels)
-local easer = CreateFrame("Frame")
+local easer = ns.TimedFrame("Plates/PlateParts.lua")
 easer:Hide()
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
 ns.SetOnUpdate(easer, ns.Profiled("Plate parts easer", function(self, elapsed)
@@ -3669,7 +3669,7 @@ end
 -- The mouse leaving a unit has no event: while a plate has the mouseover
 -- mark, looked at now and then to see it's still the mouse's.
 local MOUSEOVER_CHECK = 0.1
-local mouseoverWatch = CreateFrame("Frame")
+local mouseoverWatch = ns.TimedFrame("Plates/PlateParts.lua")
 mouseoverWatch:Hide()
 
 -- Shows or hides a plate's mark and colors as the rows that fit it say.
@@ -3956,12 +3956,12 @@ function ns.plateMarkCheck.WhenTickAll()
 	ns.plateMarkCheck.WhenTick()
 	while ns.plateMarkCheck.WalkStep() do end
 end
-ns.plateMarkCheck.walker = CreateFrame("Frame")
+ns.plateMarkCheck.walker = ns.TimedFrame("Plates/PlateParts.lua")
 ns.plateMarkCheck.walker:Hide()
 ns.SetOnUpdate(ns.plateMarkCheck.walker, ns.Profiled("Plate marks When check step", function(self)
 	if not ns.plateMarkCheck.WalkStep() then self:Hide() end
 end))
-ns.FeatureLoop(CreateFrame("Frame"), ns.Profiled("Plate marks When check", function()
+ns.FeatureLoop(ns.TimedFrame("Plates/PlateParts.lua"), ns.Profiled("Plate marks When check", function()
 	ns.plateMarkCheck.WhenTick()
 end), function()
 	return (levels.TargetArrow or 0) > 0
@@ -4033,7 +4033,7 @@ end
 -- unit's), and its class and role icons. One whose player changes sides (a
 -- duel starting) swaps icon rows; roles are read again when the group changes.
 local SELF_UNITS = { player = true, target = true, focus = true, mouseover = true }
-local watcher = CreateFrame("Frame")
+local watcher = ns.TimedFrame("Plates/PlateParts.lua")
 watcher:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 watcher:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 watcher:RegisterEvent("UNIT_FACTION")
@@ -4151,7 +4151,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		end
 		-- (EnhanceQoL makes its "!" as the plate comes, after us or before.)
 		if ns.eqolMarks and ns.Setting("eqolMoveIcons") ~= false then
-			C_Timer.After(0, function()
+			ns.TimedAfter("Plates/PlateParts.lua", 0, function()
 				if ns.FindEQoLMark(plate) then RefreshQuestIcon(plate) end
 			end)
 		end
@@ -4281,7 +4281,7 @@ end
 -- sides, a name read late).
 -- Only plates showing nothing but the name (a target's filling in has its
 -- own crossfade).
-local farWatch = CreateFrame("Frame")
+local farWatch = ns.TimedFrame("Plates/PlateParts.lua")
 farWatch:Hide()
 local farCheckAt = 0
 ns.SetOnUpdate(farWatch, ns.Profiled("Plate names", function(self, elapsed)
@@ -4432,7 +4432,7 @@ end
 -- (UNIT_HEALTH comes for every unit). UNIT_HEALTH_FREQUENT only on clients
 -- that still have it.
 do
-	local healthWatch = CreateFrame("Frame")
+	local healthWatch = ns.TimedFrame("Plates/PlateParts.lua")
 	local watching = false
 	function Fill.Watch()
 		if watching then return end
@@ -4465,7 +4465,7 @@ local namesTicker
 local namesLast = {}
 -- (And every frame, your target's name colors, logged as they change: a
 -- flash of the wrong color lasts a frame or so, under the ticker's 0.1 s.)
-local namesColours = CreateFrame("Frame")
+local namesColours = ns.TimedFrame("Plates/PlateParts.lua")
 namesColours:Hide()
 ns.SetOnUpdate(namesColours, function()
 	local function Colour(region)
@@ -4560,7 +4560,7 @@ function ns.ToggleNamesDebug()
 		return false
 	end
 	namesColours:Show()
-	namesTicker = C_Timer.NewTicker(0.1, function()
+	namesTicker = ns.TimedTicker("Plates/PlateParts.lua", 0.1, function()
 		-- (A target with no plate at all says so.)
 		local targetLine = UnitExists("target") and not C_NamePlate.GetNamePlateForUnit("target")
 			and ("target: no plate (row %s)"):format(tostring(ns.TargetNameRow("target"))) or nil

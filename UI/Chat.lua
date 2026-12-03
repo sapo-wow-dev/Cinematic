@@ -1,6 +1,7 @@
 -- Cinematic: chat. Which new messages briefly show the chat window (by message
 -- type and by channel), and typing detection.
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("UI/Chat.lua")
 local L = ns.L
 
 function ns.IsChatActive()

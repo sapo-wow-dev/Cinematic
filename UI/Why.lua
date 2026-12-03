@@ -5,6 +5,7 @@
 -- columns behind it are worked out here again, as GetCombatShownFrames has them.
 
 local ADDON_NAME, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("UI/Why.lua")
 local L = ns.L
 
 local NONE = {}

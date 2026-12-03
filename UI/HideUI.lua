@@ -6,6 +6,7 @@
 -- size and scale, then go back when UIParent shows again (by this key,
 -- Blizzard's own, or anything else).
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("UI/HideUI.lua")
 local L = ns.L
 
 local overlays = {}  -- frame -> { parent, strata, level }

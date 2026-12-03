@@ -15,6 +15,7 @@
 -- quest item button steps aside for an item it has a button for
 -- (ns.QuestieItemButton).
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("Support/Questie.lua")
 local L = ns.L
 
 -- Advanced Frames page (no columns: it follows the Quest tracker row).
@@ -137,7 +138,7 @@ ns.WhenAddonLoads("Questie", function()
 			if made and ns.SnapLateFrames then
 				ns.SnapLateFrames()
 				local shown = false
-				base:HookScript("OnShow", function()
+				ns.TimedHookScript("Support/Questie.lua", base, "OnShow", function()
 					if shown then return end
 					shown = true
 					ns.SnapLateFrames()

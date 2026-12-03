@@ -12,6 +12,7 @@
 -- another addon made square or skins itself is left be.
 
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("Style/MinimapStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local DEFAULTS = ns.DEFAULTS
@@ -284,8 +285,8 @@ local function WatchZoneArt(art, button)
 	local frame, cluster = type(button) == "table" and button or art:GetParent(), _G.MinimapCluster
 	for _ = 1, 4 do
 		if type(frame) ~= "table" or frame == cluster or frame == UIParent or not frame.HookScript then break end
-		frame:HookScript("OnShow", Later)
-		frame:HookScript("OnHide", Later)
+		ns.TimedHookScript("Style/MinimapStyle.lua", frame, "OnShow", Later)
+		ns.TimedHookScript("Style/MinimapStyle.lua", frame, "OnHide", Later)
 		frame = frame:GetParent()
 	end
 end
@@ -562,7 +563,7 @@ function ns.RefreshMinimapStyle()
 		shade:SetPoint("CENTER")
 		shade:SetTexture(ns.THEME_MINIMAP_SHADE)
 		ns.ThemeNoSnap(shade)
-		map:HookScript("OnSizeChanged", SizeShade)
+		ns.TimedHookScript("Style/MinimapStyle.lua", map, "OnSizeChanged", SizeShade)
 	end
 	if shade then
 		shade:SetShown(shaded)

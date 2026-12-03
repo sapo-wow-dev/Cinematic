@@ -10,6 +10,7 @@
 -- tooltip), so the old and new styles don't mix.
 
 local ADDON_NAME, ns = ...
+local CreateFrame = ns.TimedFile("Profiles/Welcome.lua")
 local L = ns.L
 
 -- (A card per level, 3 to a 560 wide window; each one more, 120 wider.)

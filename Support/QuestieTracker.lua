@@ -25,6 +25,7 @@
 -- moved (or put back) when the fight's over. Every read is guarded: an
 -- unknown shape counts as nothing.
 local _, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("Support/QuestieTracker.lua")
 
 local LINES = 250 -- (its pool)
 local QUEST_GAP = 6 -- between quests moved up (its units)

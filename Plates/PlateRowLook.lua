@@ -12,6 +12,7 @@
 -- PlateParts' own names and ApplyPlate read the name and level here.
 
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Plates/PlateRowLook.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 -- The settings, by their part of a key, and what each holds while it's the

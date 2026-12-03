@@ -20,6 +20,7 @@
 -- Forever only: retail's combat log sends no lines (rule
 -- retail.combatlog.restricted), so its column is hidden there.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("UI/CooldownTicks.lua")
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local DEFAULT_GAP = 3

@@ -9,6 +9,7 @@
 -- (named after the wheel using it). A wheel's slots only change out of a
 -- fight: one edited in a fight changes as it ends.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("QoL/CustomWheels.lua")
 local L = ns.L
 
 local MAX = 8 -- wheels (Bindings.xml has a key for each)

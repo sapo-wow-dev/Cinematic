@@ -2,6 +2,7 @@
 -- place, as the page's grid says), and how they look (the Style hub's Chat
 -- bubbles page: their back, font, outline and text size).
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("UI/Bubbles.lua")
 
 -- Where the bubbles show is the game's own two settings, written as you
 -- enter each place: chatBubbles (say, yell, NPC speech) and chatBubblesParty.
@@ -777,7 +778,7 @@ local function HookBubbles()
 				hooked[bubble] = true
 				ns.HookOnUpdate(bubble, function() Lift(inside) end)
 				-- (Gone or reused: our copy goes too, and the game's comes back.)
-				bubble:HookScript("OnHide", function()
+				ns.TimedHookScript("UI/Bubbles.lua", bubble, "OnHide", function()
 					local state = lifted[inside]
 					if state and state.hidden then
 						state.hidden = nil

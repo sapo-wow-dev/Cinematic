@@ -1,6 +1,7 @@
 -- Cinematic: effects that follow cinematic mode. Hidden names, music,
 -- nameplates, world tooltips and the letterbox bars.
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Effects.lua")
 local L = ns.L
 
 ns.letterboxDirty = false

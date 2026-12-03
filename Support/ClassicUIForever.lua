@@ -12,6 +12,7 @@
 -- ClassicUI's own fade for it (read off the holder, as the last bar alpha
 -- times its fade).
 local _, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Support/ClassicUIForever.lua")
 
 local BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight",
 	"MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar" }

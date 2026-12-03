@@ -12,6 +12,7 @@
 -- in its tree above it, and a talent with an arrow into it needs the one the
 -- arrow comes from at full rank.
 local ADDON_NAME, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("QoL/TalentCalc.lua")
 
 if ns.isRetail then
 	return

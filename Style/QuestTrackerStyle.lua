@@ -13,6 +13,7 @@
 -- quest item buttons (secure) are left alone.
 
 local ADDON_NAME, ns = ...
+local _, hooksecurefunc, C_Timer = ns.TimedFile("Style/QuestTrackerStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local DEFAULTS = ns.DEFAULTS

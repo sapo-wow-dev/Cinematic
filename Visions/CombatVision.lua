@@ -6,6 +6,7 @@
 -- the screen's edges, an icon. (Sounds: CombatSoundRules.lua.)
 
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Visions/CombatVision.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 local DEFAULTS = ns.DEFAULTS
@@ -942,7 +943,7 @@ local function ClickButton()
 	-- (PLAYER_REGEN_DISABLED comes just before the lockdown: still free to hide.)
 	button:RegisterEvent("PLAYER_REGEN_DISABLED")
 	button:RegisterEvent("PLAYER_REGEN_ENABLED")
-	button:SetScript("OnEvent", function(self, event)
+	ns.TimedSetScript("Visions/CombatVision.lua", button, "OnEvent", function(self, event)
 		if event == "PLAYER_REGEN_DISABLED" or not self.cue then self:Hide() end
 	end)
 	button:Hide()

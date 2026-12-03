@@ -11,6 +11,7 @@
 -- db.styleDemoRestore meanwhile, so a /reload mid-demo puts yours back at login.
 
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Style/StyleDemos.lua")
 ns.Module("style", function() -- (only with Style loaded, Modules.lua)
 
 -- The themes a demo shows, in turn; yours left out (nothing to see).

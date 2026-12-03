@@ -16,6 +16,7 @@
 -- extra windows (a chat window shown again in a window of its own) fade with
 -- the Chat window row the same way, linked to the window they show.
 local _, ns = ...
+local _, hooksecurefunc = ns.TimedFile("Support/Glass.lua")
 local L = ns.L
 
 -- Advanced Frames page (no columns: it follows the Chat page).

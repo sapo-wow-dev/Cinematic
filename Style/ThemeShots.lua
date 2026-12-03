@@ -11,6 +11,7 @@
 -- the next login if a reload cuts it short (db.themeShotsKept, themeShotsCVars).
 
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("Style/ThemeShots.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local SETTLE, AFTER = 1.8, 0.7 -- (seconds: a card plays in; the shot's written)

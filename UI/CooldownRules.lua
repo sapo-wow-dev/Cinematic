@@ -13,6 +13,7 @@
 -- spell ID ->) and cooldownGroupCells (bar ->): { [group id] = mode }.
 -- (Frames.lua's ns.CooldownSpellMode and the rest ask ns.CooldownRuleMode.)
 local _, ns = ...
+local CreateFrame = ns.TimedFile("UI/CooldownRules.lua")
 local L = ns.L
 
 -- The places, each moment in exactly one (Spot below), and the combats.

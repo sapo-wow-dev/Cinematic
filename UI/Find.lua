@@ -10,6 +10,7 @@
 -- (a page or a switch before a note; What's new last). Tools/offline/findrank.lua
 -- checks where a long list of searches lands.
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("UI/Find.lua")
 local L = ns.L
 
 -- Names that say nothing alone: a page's title gets its section's before

@@ -10,6 +10,7 @@
 -- border). Its pages are at the bottom.
 
 local _, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("Visions/EmoteVision.lua")
 -- (Its Nameplates tab off with Emote Vision, whichever parts load: the switch
 -- tree's shape the same. Audit 2026-11-25)
 ns.SetPageMaster({ "emoteVisionPlates" }, "emoteVision")

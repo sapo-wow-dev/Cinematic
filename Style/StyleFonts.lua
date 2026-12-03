@@ -4,6 +4,7 @@
 -- numbers were the first to pick one, so they load with Visions left out
 -- (Modules.lua): every Style page's font dropdown uses them.
 local ADDON_NAME, ns = ...
+local _, _, C_Timer = ns.TimedFile("Style/StyleFonts.lua")
 local L = ns.L
 
 -- The fonts text can take (game: the action buttons' own).

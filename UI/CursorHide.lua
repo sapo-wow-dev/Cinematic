@@ -29,6 +29,7 @@
 -- /cine debug cursor: its state. The Cinema profile has it on in cameras
 -- (ProfileModules.lua's cursor-hide).
 local ADDON_NAME, ns = ...
+local CreateFrame = ns.TimedFile("UI/CursorHide.lua")
 local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS

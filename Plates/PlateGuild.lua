@@ -7,6 +7,7 @@
 -- (<Innkeeper>) wherever its name shows, as over heads. Drawn like the name
 -- above it: its font, colour, shadow and size.
 local _, ns = ...
+local CreateFrame = ns.TimedFile("Plates/PlateGuild.lua")
 local L = ns.L
 
 local lines = {} -- [plate] = guild text

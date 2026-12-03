@@ -23,6 +23,7 @@
 -- for it reads 0 if the game counts it, and nothing changes.)
 
 local _, ns = ...
+local _, _, C_Timer = ns.TimedFile("Style/PersonalManaCost.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 
 local display = _G.PersonalResourceDisplayFrame

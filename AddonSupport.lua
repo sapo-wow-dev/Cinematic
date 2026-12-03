@@ -3,6 +3,7 @@
 -- not) and any setup code, which only runs once that addon has loaded. So an
 -- addon that isn't loaded costs nothing beyond its rows.
 local ADDON_NAME, ns = ...
+local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("AddonSupport.lua")
 local L = ns.L
 
 -- Other addons' frames faded out of the box, listed on the Advanced Frames page.

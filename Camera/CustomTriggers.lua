@@ -31,6 +31,7 @@
 -- A state still true after its episode ended doesn't start another until
 -- it's been false (unless its "rearm" is off).
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("Camera/CustomTriggers.lua")
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 

@@ -6,6 +6,7 @@
 -- wearing it, the window closes again. Not in a fight (the window can't be
 -- opened by addons then without risk of blame, and most gear can't be changed).
 local _, ns = ...
+local CreateFrame, _, C_Timer = ns.TimedFile("QoL/DragEquip.lua")
 
 -- Worn in bag slots, not on the character window.
 local NOT_ON_CHARACTER = {
