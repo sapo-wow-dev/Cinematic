@@ -1163,15 +1163,22 @@ local function CrowdCentered(plate, unitFrame)
 	local p = type(layout) == "table" and type(layout.parts) == "table" and layout.parts.crowd
 	return type(p) == "table" and p.center == true
 end
-local function ShownIcons(list)
-	local out = {}
-	if not (list and list.GetChildren) then return out end
-	local okK, kids = pcall(function() return { list:GetChildren() } end)
-	for _, kid in ipairs(okK and kids or {}) do
+-- The icons of a list shown, into out (reused, emptied first), by the game's order only when asked (the
+-- crowd control row's half split): ShownIcons(out, list). Nothing made a call: the children taken as
+-- pcall's returns (a tail call back in), not a { list:GetChildren() } closure; no comparator. The aura hook
+-- made 1.4 KB a refresh, 44% of Cinematic's garbage turning in Stormwind, run 7c0d2c09 2026-12-03.
+local function ShownIcons(out, list, ok, ...)
+	if list then
+		for i = #out, 1, -1 do out[i] = nil end
+		if not list.GetChildren then return out end
+		return ShownIcons(out, nil, pcall(list.GetChildren, list))
+	end
+	if not ok then return out end
+	for i = 1, select("#", ...) do
+		local kid = select(i, ...)
 		local okS, shown = pcall(kid.IsShown, kid)
 		if okS and shown == true and kid.Icon then out[#out + 1] = kid end
 	end
-	table.sort(out, function(a, b) return (a.layoutIndex or 0) < (b.layoutIndex or 0) end)
 	return out
 end
 local centered = setmetatable({}, { __mode = "k" }) -- [auras] = its icons re-placed by us
@@ -1204,6 +1211,8 @@ local function Grow(kid, by)
 		region:SetPoint("BOTTOMRIGHT", kid, "BOTTOMRIGHT", x + by, -y - by)
 	end)
 end
+-- (AuraLook's lists, reused every call: on ns, this chunk is at Lua's 200-local cap.)
+ns.plateAuraWork = { debuffs = {}, crowd = {}, buffs = {}, crowdNow = {} }
 local function AuraLook(plate, unitFrame)
 	local auras = unitFrame and unitFrame.AurasFrame
 	if not auras then return end
@@ -1211,64 +1220,94 @@ local function AuraLook(plate, unitFrame)
 	-- row. Before anything is made: the icon lists below were made on every plate laid out and every aura
 	-- refresh, Debuff numbers and Crowd control Center at their defaults too; turning in Stormwind the layout
 	-- loop made 180 KB a second, run qfb78 2026-12-02.)
-	if AuraNumbersShown() and not centered[auras] and next(grown) == nil and not CrowdCentered(plate, unitFrame) then
+	local numbersShown, crowdCentered = AuraNumbersShown(), CrowdCentered(plate, unitFrame)
+	if numbersShown and not centered[auras] and next(grown) == nil and not crowdCentered then
 		return
 	end
+	local work = ns.plateAuraWork
 	local debuffs, crowd = auras.DebuffListFrame, auras.CrowdControlListFrame
-	local debuffIcons, crowdIcons = ShownIcons(debuffs), ShownIcons(crowd)
+	local debuffIcons, crowdIcons = ShownIcons(work.debuffs, debuffs), ShownIcons(work.crowd, crowd)
 	-- (The game's pool hands an icon to any list: one grown as crowd control back to its size elsewhere.)
-	local crowdNow = {}
-	for _, kid in ipairs(crowdIcons) do crowdNow[kid] = true end
-	for _, list in ipairs({ debuffIcons, ShownIcons(auras.BuffListFrame) }) do
-		for _, kid in ipairs(list) do if grown[kid] and not crowdNow[kid] then Grow(kid, 0) end end
+	if next(grown) ~= nil then
+		local crowdNow = work.crowdNow
+		for kid in pairs(crowdNow) do crowdNow[kid] = nil end
+		for i = 1, #crowdIcons do crowdNow[crowdIcons[i]] = true end
+		for i = 1, #debuffIcons do
+			local kid = debuffIcons[i]
+			if grown[kid] and not crowdNow[kid] then Grow(kid, 0) end
+		end
+		local buffIcons = ShownIcons(work.buffs, auras.BuffListFrame)
+		for i = 1, #buffIcons do
+			local kid = buffIcons[i]
+			if grown[kid] and not crowdNow[kid] then Grow(kid, 0) end
+		end
+		for kid in pairs(crowdNow) do crowdNow[kid] = nil end
 	end
-	-- The numbers: hidden on each icon shown; the game's own SetAura puts them back at its next refresh.
-	if not AuraNumbersShown() then
-		for _, list in ipairs({ debuffIcons, crowdIcons }) do
-			for _, kid in ipairs(list) do
-				if kid.Cooldown and kid.Cooldown.SetHideCountdownNumbers then pcall(kid.Cooldown.SetHideCountdownNumbers, kid.Cooldown, true) end
-				local count = kid.CountFrame and kid.CountFrame.Count
-				if count then pcall(count.Hide, count) end
-			end
+	-- The numbers: hidden on each icon shown; the game's own SetAura puts them back at its next refresh (so
+	-- every refresh, not only an icon's aura changing: C calls, nothing made).
+	if not numbersShown then
+		for i = 1, #debuffIcons + #crowdIcons do
+			local kid = debuffIcons[i] or crowdIcons[i - #debuffIcons]
+			if kid.Cooldown and kid.Cooldown.SetHideCountdownNumbers then pcall(kid.Cooldown.SetHideCountdownNumbers, kid.Cooldown, true) end
+			local count = kid.CountFrame and kid.CountFrame.Count
+			if count then pcall(count.Hide, count) end
 		end
 	end
 	-- Crowd control in the middle of the debuffs, bigger.
-	local okD, debuffsUp = pcall(function() return debuffs and debuffs:IsShown() end)
-	if CrowdCentered(plate, unitFrame) and #crowdIcons > 0 and okD and debuffsUp == true then
+	local okD, debuffsUp = false, nil
+	if crowdCentered and #crowdIcons > 0 and debuffs and debuffs.IsShown then okD, debuffsUp = pcall(debuffs.IsShown, debuffs) end
+	if okD and debuffsUp == true then
+		-- (In the game's order, layoutIndex: both lists sorted in place, by insertion, no comparator made.)
+		for pass = 1, 2 do
+			local list = pass == 1 and debuffIcons or crowdIcons
+			for i = 2, #list do
+				local kid = list[i]
+				local at, j = kid.layoutIndex or 0, i - 1
+				while j > 0 and (list[j].layoutIndex or 0) > at do
+					list[j + 1] = list[j]
+					j = j - 1
+				end
+				list[j + 1] = kid
+			end
+		end
 		local base = tonumber(auras.auraItemScale) or 1
 		local item = 25 -- (the game's icon, NamePlateConstants.AURA_ITEM_HEIGHT, in the icon's units)
 		local by = item * (CROWD_CENTER_SCALE - 1) / 2 -- (each side, the icon's units)
-		local half = math.floor(#debuffIcons / 2)
-		local row = {}
-		for i = 1, half do row[#row + 1] = { debuffIcons[i], 0 } end
-		for _, kid in ipairs(crowdIcons) do row[#row + 1] = { kid, by } end
-		for i = half + 1, #debuffIcons do row[#row + 1] = { debuffIcons[i], 0 } end
-		-- (In the icons' units (the game's scale, base, on every one): each as wide as it's drawn, a gap between.)
+		local nD, nC = #debuffIcons, #crowdIcons
+		local half = math.floor(nD / 2)
+		-- (One row, half the debuffs, the crowd control grown by by, the rest. In the icons' units (the game's
+		-- scale, base, on every one): each as wide as it's drawn, a gap between.)
 		local gap = AURA_GAP / base
-		local total = -gap
-		for _, each in ipairs(row) do total = total + item + 2 * each[2] + gap end
-		local x = -total / 2
-		for _, each in ipairs(row) do
-			local kid, out = each[1], each[2]
+		local x = -((nD + nC) * (item + gap) - gap + nC * 2 * by) / 2
+		for i = 1, nD + nC do
+			local kid, out
+			if i <= half then
+				kid, out = debuffIcons[i], 0
+			elseif i <= half + nC then
+				kid, out = crowdIcons[i - half], by
+			else
+				kid, out = debuffIcons[i - nC], 0
+			end
 			Grow(kid, out)
-			pcall(function()
-				kid:ClearAllPoints()
-				-- (The frame in from what's drawn by its grown edge; bottoms level with the debuffs'.)
-				kid:SetPoint("BOTTOMLEFT", debuffs, "BOTTOM", x + out, out)
-			end)
+			-- (The frame in from what's drawn by its grown edge; bottoms level with the debuffs'.)
+			if pcall(kid.ClearAllPoints, kid) then
+				pcall(kid.SetPoint, kid, "BOTTOMLEFT", debuffs, "BOTTOM", x + out, out)
+			end
 			x = x + item + 2 * out + gap
 		end
 		centered[auras] = true
 	else
-		for _, kid in ipairs(crowdIcons) do if grown[kid] then Grow(kid, 0) end end
+		for i = 1, #crowdIcons do
+			local kid = crowdIcons[i]
+			if grown[kid] then Grow(kid, 0) end
+		end
 		if centered[auras] then
 			-- (Back to the game's places: its own next refresh on a plate (laying a real plate's list out from
 			-- here would measure it tainted, as above); the previews' copies at once.)
 			centered[auras] = nil
 			if plate and plate.gameCopy then
-				for _, list in ipairs({ debuffs, crowd }) do
-					if list and list.Layout then pcall(list.Layout, list) end
-				end
+				if debuffs and debuffs.Layout then pcall(debuffs.Layout, debuffs) end
+				if crowd and crowd.Layout then pcall(crowd.Layout, crowd) end
 			end
 		end
 	end

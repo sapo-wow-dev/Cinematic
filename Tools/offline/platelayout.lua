@@ -748,5 +748,84 @@ do
 	ns.MakeGamePlate, ns.GamePlateReady = Make, Ready
 end
 
+-- The aura icons' looks (AuraLook, after each RefreshList): Debuff numbers hidden on every shown debuff and
+-- crowd control icon, Crowd control Center's one row in the game's order (layoutIndex), crowd control grown,
+-- back on turning it off, nothing touched with both at their defaults, and nothing made a call (it made
+-- 1.4 KB a refresh turning in Stormwind, run 7c0d2c09 2026-12-03).
+do
+	local Look = ns.PlateAuraLook
+	local uf = New(nil)
+	uf.AurasFrame = New(uf)
+	local auras = uf.AurasFrame
+	auras.DebuffListFrame, auras.BuffListFrame, auras.CrowdControlListFrame = New(auras), New(auras), New(auras)
+	local laidOut = 0
+	for _, list in ipairs({ auras.DebuffListFrame, auras.CrowdControlListFrame }) do
+		function list:Layout() laidOut = laidOut + 1 end
+	end
+	local function Icon(list, index, shown)
+		local kid = New(list)
+		kid.layoutIndex, kid.shown = index, shown
+		kid.Icon, kid.Cooldown, kid.CountFrame = New(kid), New(kid), New(kid)
+		kid.CountFrame.Count = New(kid.CountFrame)
+		function kid.Cooldown:SetHideCountdownNumbers(on) self.hideNumbers = on end
+		return kid
+	end
+	-- (The pool's order isn't the game's: 3, 1, hidden, 2.)
+	local d3, d1 = Icon(auras.DebuffListFrame, 3, true), Icon(auras.DebuffListFrame, 1, true)
+	local hidden, d2 = Icon(auras.DebuffListFrame, 4, false), Icon(auras.DebuffListFrame, 2, true)
+	local cc, buff = Icon(auras.CrowdControlListFrame, 1, true), Icon(auras.BuffListFrame, 1, true)
+	local plate = { gameCopy = true, layoutNow = { parts = { crowd = { center = true } } } }
+	local db = ns.db
+	local wasStyle, wasNumbers = db.handlePlateStyle, db.plateAuraNumbers
+	db.handlePlateStyle, db.plateAuraNumbers = true, false
+	Look(plate, uf)
+	local function Hidden(kid) return kid.Cooldown.hideNumbers == true and kid.CountFrame.Count.shown == false end
+	Check("aura numbers hidden: on every debuff and crowd control icon shown", Hidden(d1) and Hidden(d2) and Hidden(d3)
+		and Hidden(cc))
+	Check("aura numbers hidden: not on a hidden icon nor a buff", not Hidden(hidden) and not Hidden(buff))
+	-- (25 an icon, a gap of 2, crowd control 5 out each side: 4 * 27 - 2 + 10 = 116 wide, from -58.)
+	local function X(kid)
+		local p = kid.points[1]
+		return p and p[1] == "BOTTOMLEFT" and p[2] == auras.DebuffListFrame and p[3] == "BOTTOM" and p[4], p and p[5]
+	end
+	local x1, x2, x3, xc, yc = X(d1), X(d2), X(d3), X(cc), select(2, X(cc))
+	Check("crowd control center: one row in the game's order, crowd control after half the debuffs",
+		Near(x1, -58) and Near(xc, -26) and Near(yc, 5) and Near(x2, 6) and Near(x3, 33),
+		("%s %s %s %s"):format(tostring(x1), tostring(xc), tostring(x2), tostring(x3)))
+	local p = cc.Icon.points[1]
+	Check("crowd control center: the crowd control icon's insides grown 5 each side", p and p[1] == "TOPLEFT"
+		and Near(p[4], -5) and Near(p[5], 5))
+	-- Nothing made: a refresh as the game's, the numbers put back first by its SetAura.
+	-- (The stand-in's anchoring makes tables of its own: off while measured.)
+	local function Quiet() end
+	for _, kid in ipairs({ d1, d2, d3, cc }) do
+		kid.Cooldown.hideNumbers, kid.CountFrame.Count.shown = false, true
+		kid.ClearAllPoints, kid.SetPoint = Quiet, Quiet
+	end
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local k0 = collectgarbage("count")
+	for _ = 1, 100 do Look(plate, uf) end
+	local kb = (collectgarbage("count") - k0) / 100
+	collectgarbage("restart")
+	for _, kid in ipairs({ d1, d2, d3, cc }) do kid.ClearAllPoints, kid.SetPoint = nil, nil end
+	Check("aura look: nothing made a refresh, numbers hidden and crowd control centered", kb < 0.01,
+		("%.3f KB a call"):format(kb))
+	Check("aura look: the numbers hidden again on the next refresh", Hidden(d1) and Hidden(cc))
+	-- Crowd control Center off: grown back, the preview's lists laid out by the game's at once.
+	plate.layoutNow.parts.crowd.center = false
+	Look(plate, uf)
+	p = cc.Icon.points[1]
+	Check("crowd control center off: crowd control back to its size, the copy's lists laid out", p and Near(p[4], 0)
+		and laidOut == 2, laidOut)
+	-- Both at their defaults: nothing touched.
+	db.plateAuraNumbers = nil
+	for _, kid in ipairs({ d1, cc }) do kid.Cooldown.hideNumbers, kid.CountFrame.Count.shown = false, true end
+	Look(plate, uf)
+	Check("aura numbers shown, crowd control not centered: nothing touched", not Hidden(d1) and not Hidden(cc)
+		and laidOut == 2)
+	db.handlePlateStyle, db.plateAuraNumbers = wasStyle, wasNumbers
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

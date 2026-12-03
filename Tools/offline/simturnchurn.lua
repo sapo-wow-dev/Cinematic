@@ -83,6 +83,20 @@ if layoutEvents then
 		if plate then added.seen[plate] = true end
 	end
 end
+-- (The aura hook's AuraLook alone, through ns.Guard: the bench's Lua 5.1 has no xpcall arguments, so its Guard
+-- makes a table and a closure a call (0.19 KB) that the game's doesn't.)
+local auraLook = { calls = 0, kb = 0 }
+local Guard, Look = ns.Guard, ns.PlateAuraLook
+ns.Guard = function(fn, ...)
+	if fn ~= Look or not bench.counting then return Guard(fn, ...) end
+	collectgarbage("stop")
+	local k0 = collectgarbage("count")
+	local ok, err = pcall(fn, ...)
+	if not ok then print("  error: " .. tostring(err)) end
+	auraLook.kb = auraLook.kb + collectgarbage("count") - k0
+	collectgarbage("restart")
+	auraLook.calls = auraLook.calls + 1
+end
 bench:Play(scenario, { profile = nil, plain = false })
 
 local frames, seconds = math.max(bench.count.frames, 1), bench:Seconds()
@@ -117,6 +131,15 @@ Check("plate layout: the added event makes under 0.2 KB for a plate seen before 
 local flush = Jobs("^loop PlateLayout%.lua")
 Check("plate layout: the flush makes under 25 KB a second (old 74, fixed ~7)", flush.kb / seconds < 25,
 	("%.1f KB/s"):format(flush.kb / seconds))
+
+-- The aura hook (PlateLayout.lua's AuraLook after each RefreshList): with Debuff numbers hidden (the saved
+-- settings) it made three icon lists, a closure and a comparator each, and two loop lists every refresh:
+-- 1.36 KB a call in the hook's row with the bench's Guard (1.09 without), 1.4 in game (run 7c0d2c09).
+local auraHook = Jobs("^Plate auras refreshed %(hook%)$")
+Check("plate aura hook: AuraLook makes under 0.1 KB a call (old 1.09, fixed 0)",
+	auraHook.runs > 100 and auraLook.calls > 100 and auraLook.kb / auraLook.calls < 0.1,
+	("%.3f KB a call alone, %d calls; the hook's row %.3f KB a call, %d calls"):format(auraLook.kb /
+	math.max(auraLook.calls, 1), auraLook.calls, auraHook.kb / math.max(auraHook.runs, 1), auraHook.runs))
 
 -- The mouse on a new unit.
 local passes = Jobs("^UpdateFrames$")
