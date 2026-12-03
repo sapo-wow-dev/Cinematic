@@ -221,6 +221,22 @@ def client_from_needs(needs):
     return "forever" if forever and not retail else "retail" if retail and not forever else ""
 
 
+def pin_problem(test_needs, zone, cls, why=""):
+    """Why a --zone/--class pin is refused, or "" when fine. A pin holds the run back everywhere else, so it must be
+    the test's own need (its code's needs names the zone or class) or come with --pin-why. (2026-12-03: simcalturn
+    counts its own 20+ plates, yet a session pinned it to Stormwind City and mage; the user: "this test requiring
+    stormwind is bad". A run that checks its own state needs no place, test-queue memory.)"""
+    if why.strip():
+        return ""
+    words = (test_needs or "").lower()
+    bad = [(flag, value) for flag, value in (("--zone", zone), ("--class", cls))
+           if value and value.lower() not in words]
+    if not bad:
+        return ""
+    return ("%s: the test's own needs (%r) don't name it, so the run doesn't need it. Drop the pin (the test checks "
+            "its own state), or say why with --pin-why \"...\"" % (", ".join("%s %r" % b for b in bad), test_needs))
+
+
 def tidy(entries):
     """Each entry's client from its --needs when it named none; an older, not yet run entry of the same session,
     test, args and client is replaced by the newest (2026-12-03: four "simcalfight" of one session waited in the
@@ -665,6 +681,14 @@ def _selftest(fails, sweep):
         kept, gone = tidy(old)
         check("tidy: an old entry's client from --needs, then the same as the newer one: replaced",
               [e["id"] for e in kept] == ["qb"] and gone == {"qa": "qb"}, (kept, gone))
+        turn = "a busy spot with 20+ nameplates up (any city), out of a fight"
+        check("pin: a zone or class the test's needs don't name is refused; named, or with a why, is fine",
+              "--zone 'Stormwind City'" in pin_problem(turn, "Stormwind City", "")
+              and "--class 'mage'" in pin_problem(turn, "", "mage") and pin_problem(turn, "", "") == ""
+              and pin_problem("Stormwind City, out of a fight", "Stormwind City", "") == ""
+              and pin_problem("a mage with Blink", "", "MAGE") == ""
+              and pin_problem(turn, "Stormwind City", "mage", why="matches run q1234 there") == "",
+              pin_problem(turn, "Stormwind City", "mage"))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = wait(tq, s2, 1, False, poll=0.01, catalog=cat,
@@ -737,6 +761,7 @@ def main():
     a.add_argument("--client", default="", choices=["", "either", "forever", "retail", "both"])
     a.add_argument("--zone", default="", help="the zone the run must be in, as the game names it (Stormwind City)")
     a.add_argument("--class", dest="cls", default="", help="the class it must be run on (mage, druid...)")
+    a.add_argument("--pin-why", default="", help="why a --zone/--class the test's own needs don't name is needed")
     w = sub.add_parser("wait")
     w.add_argument("id")
     w.add_argument("--timeout", type=float, default=240)
@@ -757,7 +782,12 @@ def main():
     if o.cmd == "add":
         # (A step's key in place of its number ran the whole test, 2026-12-02: "platematch spellbottom" ran all 13
         # steps, 3 minutes. A key is turned into its number; any other word for a stepped test is refused.)
-        steps = ((scan() or {}).get(o.test) or {}).get("steps") or []
+        info = (scan() or {}).get(o.test) or {}
+        why = pin_problem(info.get("needs", ""), o.zone, o.cls, o.pin_why)
+        if why:
+            print("testqueue: not queued, a needless place pin: " + why)
+            return 1
+        steps = info.get("steps") or []
         keys = [s.get("key") for s in steps]
         fixed = []
         for word in o.args:

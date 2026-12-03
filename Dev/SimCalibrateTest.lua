@@ -767,7 +767,9 @@ ns.TestKit.Define({
 	title = "Simulation calibration: turning in a crowd, and what our calls cost the game",
 	about = "what each of our calls into the game costs it (probes on the plates, standing still), then a minute "
 		.. "recorded and profiled while the test turns the camera in short bursts, for the replay bench",
-	needs = "Stormwind (or a busy city) with 20+ nameplates up, out of a fight",
+	-- (Any busy spot: the test counts the plates itself. Pinned to Stormwind in the queue, 2026-12-03, the user: "this
+	-- test requiring stormwind is bad".)
+	needs = "a busy spot with 20+ nameplates up (any city), out of a fight",
 	cineMode = true,
 	gamepad = false, -- (as the other minutes')
 	files = FILES,
@@ -776,7 +778,7 @@ ns.TestKit.Define({
 	steps = {
 		{ key = "costs", title = "what our calls cost the game: each alone on probes on the plates, standing still",
 			run = function(r)
-				r:WaitFor(("Among 20+ nameplates (a busy spot in Stormwind), out of a fight, then click Ready: hands off "
+				r:WaitFor(("Among 20+ nameplates (a busy spot, any city), out of a fight, then click Ready: hands off "
 					.. "about 3 minutes. First about 2 minutes standing still (small test texts and squares flicker on the "
 					.. "plates), then the test turns the camera itself in short bursts (2.5 s, then 1.5 s still).\n"
 					.. "Plates up now: %d."):format(PlatesUp()), { buttons = { "Ready" } })
@@ -784,7 +786,7 @@ ns.TestKit.Define({
 				-- on anyway. Run q6f36 went on with 6 up after 20 s, 18 Ready clicks unanswered.)
 				local need = ns.simCalTurnPlates or TURN.plates
 				while PlatesUp() < need do
-					r:WaitFor(("Only %d nameplates up: this needs %d+. Move to a busier spot (the Trade District's "
+					r:WaitFor(("Only %d nameplates up: this needs %d+. Move to a busier spot (a city's "
 						.. "bank or auction house), then click Ready."):format(PlatesUp(), need), { buttons = { "Ready" } })
 				end
 				r:Log(("simcal turn place|%s|%s|plates up %d|fps %.0f"):format(tostring(GetRealZoneText() or "?"),
