@@ -144,6 +144,13 @@ local function LookAtTooltip()
 				break
 			end
 		end
+		-- (A unit's tooltip is never a fire: fires are objects. A player named
+		-- "Deny Campfire" brought up the campfire card, 2026-12-03. Read as the
+		-- line first shows, so it holds while the tooltip fades after the
+		-- mouseover is gone.)
+		if lastWasCampfire and ns.Flag(UnitExists("mouseover")) then
+			lastWasCampfire = false
+		end
 		lastWasTent = false
 		for _, name in ipairs(TENT_NAMES) do
 			if lower:find(name, 1, true) then
@@ -588,7 +595,7 @@ local function OnTooltipShow()
 	if lastWasTent then
 		SawTent("tooltip")
 	end
-	if lastWasCampfire and not ns.Flag(UnitExists("mouseover")) then
+	if lastWasCampfire then -- (never a unit's: LookAtTooltip)
 		foundX, foundY = CursorPosition()
 		sinceLook = LOOK_EVERY -- (look now)
 	end

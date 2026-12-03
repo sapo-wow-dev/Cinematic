@@ -99,7 +99,7 @@ ns.CampfireButtonOn = function() return button end
 ns.listeners.CAMPFIRE_REST = { { fn = function() end, wanted = function() return listening end } }
 
 local Matrix = dofile("Tools/offline/matrix.lua")
-Matrix.Run({
+local cells = Matrix.Run({
 	name = "campfire-loop",
 	fixed = { client = client },
 	dims = {
@@ -137,3 +137,39 @@ Matrix.Run({
 		{ "listen=yes tooltip=campfire", "loop on, tooltip read" },
 	},
 })
+
+-- A unit's tooltip whose name has "campfire" in it is no fire (a player named
+-- "Deny Campfire" brought up the campfire card, 2026-12-03): not even after
+-- the mouseover goes as the tooltip fades. A fire's tooltip (no unit) still is.
+local function Upvalue(fn, want)
+	local i = 1
+	while true do
+		local name, value = debug.getupvalue(fn, i)
+		if not name then return nil end
+		if name == want then return value end
+		i = i + 1
+	end
+end
+local fails = cells.fails or 0
+local function Check(label, text, unit, want)
+	_G.UnitExists = function(which) return unit and which == "mouseover" end
+	tipText = text
+	GameTooltip:Show()
+	GameTooltip._scripts.OnShow(GameTooltip)
+	local got = Upvalue(hook, "lastWasCampfire") and true or false
+	-- (Looked at again with the mouseover gone, the line unchanged: a fading tooltip.)
+	_G.UnitExists = function() return false end
+	GameTooltip._scripts.OnShow(GameTooltip)
+	local after = Upvalue(hook, "lastWasCampfire") and true or false
+	GameTooltip:Hide()
+	local ok = got == want and after == want
+	if not ok then fails = fails + 1 end
+	print(("%s campfire-unit | %s: fire %s, fading %s (want %s)"):format(ok and "PASS" or "FAIL", label,
+		tostring(got), tostring(after), tostring(want)))
+end
+button = true
+ns.SyncFeatureLoops()
+Check("player named Deny Campfire", "Deny Campfire", true, false)
+Check("Campfire object", "Campfire", false, true)
+Check("Basic Campfire object", "Basic Campfire", false, true)
+if fails > 0 then error(("campfire matrix: %d failed"):format(fails)) end
