@@ -886,6 +886,9 @@ do
 		belowCount = belowCount + (now and 1 or -1)
 		if belowCount == 0 or (now and belowCount == 1) then ns.RefreshDetached() end
 	end
+	-- (How many managed frames are faded below full now: ns.HoverProbe asks
+	-- it first, nothing faded, the mouse brings nothing up. Inert plan 2026-12-03.)
+	function ns.FadedEntryCount() return belowCount end
 end
 
 -- Whether a page's switch is on, for its extras (Keep open, reveals, peeks...).
@@ -11585,9 +11588,17 @@ do
 		applying = false
 	end
 
+	-- (Any row's numbers not "untouched": else every icon is left as the game
+	-- sets it, and there's nothing to do. Kept, ns.SettingsGate. Inert plan
+	-- 2026-12-03: the loop ran over every icon twice a second for nothing.)
+	local function Touched(value) return value ~= "untouched" end
+	local NumbersTouched = ns.SettingsGate(function() return ns.CooldownRowAny("numbers", Touched) end)
+	local function Wanted()
+		return ns.db and ns.PageOn("handleCooldowns") and NumbersTouched() or false
+	end
 	local function Update()
 		if not ns.db then return end
-		if not ns.PageOn("handleCooldowns") then
+		if not Wanted() then
 			if active then
 				active = false
 				Release()
@@ -11600,19 +11611,20 @@ do
 		EachCooldownIcon(Apply, true)
 	end
 
-	local watcher = CreateFrame("Frame")
-	-- (Runs while the page is on, or the game's own still need putting back,
-	-- twice a second on a game timer: nothing otherwise.)
+	local watcher = ns.TimedFrame("Frames.lua")
+	-- (Runs while a row changes the numbers with the page on, or the game's
+	-- own still need putting back, twice a second on a game timer: nothing otherwise.)
 	-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
 	ns.FeatureLoop(watcher, ns.Profiled("Cooldown numbers", function()
 		Update()
 	end), function()
-		return active or (ns.db and ns.PageOn("handleCooldowns")) and true or false
+		return active or Wanted() and true or false
 	end, 0.5)
 	watcher:RegisterEvent("CVAR_UPDATE")
 	-- (On the next frame; only for its own setting: a camera script's speed
 	-- writes, 20 a second, had it going over every icon each time.)
 	watcher:SetScript("OnEvent", function(_, _, name)
+		if not (active or Wanted()) then return end
 		if type(name) == "string" and name:lower() == "countdownforcooldowns" then ns.RunFeatureLoopSoon(watcher) end
 	end)
 	ns.ApplyCooldownNumbers = Update
@@ -12298,9 +12310,12 @@ end
 -- no longer handled are let go, and switched back on they're picked up and
 -- fade from now. Looked at each frame.
 local switchesWere = {}
+-- (The two lists, made once: a new table every pass was garbage. Inert plan
+-- 2026-12-03. On tickTables: this file is at Lua's 200 locals.)
+tickTables.switchLists = { ns.HANDLE_SWITCHES, ns.SHOW_IN_SWITCHES }
 local function SyncSwitches()
 	local changed, turnedOn = false, false
-	for _, list in ipairs({ ns.HANDLE_SWITCHES, ns.SHOW_IN_SWITCHES }) do
+	for _, list in ipairs(tickTables.switchLists) do
 		for _, key in ipairs(list) do
 			local on = ns.db[key] ~= false and (list ~= ns.HANDLE_SWITCHES or ns.db[key]) and true or false
 			if switchesWere[key] ~= nil and switchesWere[key] ~= on then
@@ -12347,17 +12362,124 @@ local function SyncSwitches()
 	if not GroupHandled("prd") then
 		ns.SetPersonalPlateAlpha(1) -- (Forever's: your own nameplate)
 	end
-	if turnedOn then
+	-- (Resting, no row able to fade a frame: none picked up, ns.FramesPassWanted
+	-- below picks them all up as it wakes.)
+	if turnedOn and not ns.framesResting then
 		ns.BuildManagedList()
 	end
 end
 ns.SyncSwitches = SyncSwitches
 
+-- On but unchanged costs nothing (the user, 2026-12-03; Tools/inert-plan.md):
+-- with no row able to fade a frame (every row of every page that fades
+-- frames Always, no rule over it), the frames' pass, the frame scan and the
+-- pass's wake events rest, and every frame is let go once, its own alpha
+-- back, as with the HUD's switch off. ns.AnyRowFades: that answer, kept
+-- (ns.SettingsGate, Core.lua). The rest that fades without a row (Ultra
+-- immersive, the death fade, a frame's key, unit frame parts hidden, a
+-- profile's preview or layout fade, the welcome window's demo) wakes it as it
+-- comes, asked by the tick (Core.lua) from what it has already.
+do
+	-- (Kept, made once: the rows' frames and groups that are up whatever
+	-- happens, each for gamepad mode off [1] and on [2].)
+	local up = { { frames = {}, groups = {} }, { frames = {}, groups = {} } }
+	local function Covered(set, entry, ownParty)
+		local name = entry.name
+		if name and ns.CHAT_PART_ROW[name] then
+			return set.frames[name] and set.groups.chat or false
+		end
+		if name and set.frames[name] then return true end
+		return set.groups[ownParty and entry.rspGroup or entry.group] or false
+	end
+	-- (Whether any row could fade a frame. When unsure: yes.)
+	local function RowsCouldFade()
+		local db = ns.db
+		if not db then return true end
+		if not ns.AnyFramePageOn() then return false end
+		-- (Added frames: no Always of their own, Advanced Frames page.)
+		if db.handleAddonFrames and next(db.extraFrames or NO_DEFAULTS) then return true end
+		-- (The Swing timer page's unused bars, faded in CineMode and out.)
+		if ns.PageOn("handleSwing") and (db.swingHideOffHand or db.swingSmartShow) then return true end
+		for _, set in ipairs(up) do
+			wipe(set.frames)
+			wipe(set.groups)
+		end
+		for _, item in ipairs(ns.COMBAT_SHOW) do
+			-- (A row of a section that's off fades nothing: its frames aren't handled.)
+			local handled = item.groups == nil
+			for _, group in ipairs(item.groups or NO_DEFAULTS) do
+				if GroupHandled(group) then handled = true end
+			end
+			if handled then
+				if not ns.AlwaysTickOn(item.key) then return true end
+				for mode, set in ipairs(up) do
+					if not (mode == 1 and item.gamepadOnly) and not (mode == 2 and item.notGamepad) then
+						for _, name in ipairs(item.frames or NO_DEFAULTS) do set.frames[name] = true end
+						for _, group in ipairs(item.groups or NO_DEFAULTS) do set.groups[group] = true end
+					end
+				end
+			end
+		end
+		-- (Every frame found so far up by a row, in gamepad mode and out: one
+		-- with no row, or a row that's off now, would fade in CineMode.)
+		local ownParty = db.raidStylePartySame == false
+		for _, entry in ipairs(ns.managed) do
+			local follows = followsRow[entry.frame]
+			if follows and ownParty and entry.rspGroup then follows = ns.RAID_STYLE_PARTY[follows] or follows end
+			for _, set in ipairs(up) do
+				if not Covered(set, entry, ownParty) or (follows and not set.groups[follows]) then return true end
+			end
+		end
+		return false
+	end
+	-- (An error in it: yes, as before. The gate's own says no.)
+	local AnyRowFades, AnyRowFadesAgain = ns.SettingsGate(function()
+		local ok, fades = pcall(RowsCouldFade)
+		return not ok or fades
+	end)
+	ns.AnyRowFades, ns.AnyRowFadesAgain = AnyRowFades, AnyRowFadesAgain
+	-- (Resting, the switches are still looked at as the settings change: the
+	-- Cooldown Manager page's tabs start and stop its rings there.)
+	local SwitchesSynced = ns.SettingsGate(function() SyncSwitches() return true end)
+	ns.framesResting = false
+	ns.framesRests = 0 -- (times it rested: the offline matrix)
+	-- (immersive: Chat Cam's Ultra immersive now, from the tick. Every check a
+	-- field or a kept answer: asked every tick.)
+	function ns.FramesPassWanted(immersive)
+		if AnyRowFades() or immersive or ns.frameForceOn or ns.layoutFadeUntil or ns.previewRows or ns.fadeDemo
+			or not ns.framesSettled or (ns.scene and ns.scene.dead) or ns.whyPicking
+			or (ns.AnyUnitPartHidden and ns.AnyUnitPartHidden()) then
+			if ns.framesResting then
+				ns.framesResting = false
+				if ns.FramesWakeEvents then ns.FramesWakeEvents(true) end
+				ns.framesWake = "rows" -- (a whole pass at once)
+				ns.BuildManagedList()
+			end
+			return true
+		end
+		-- (Put back once: every frame let go, as the HUD's switch off does. And
+		-- again for any a scan or a switch picked up meanwhile.)
+		if not ns.framesResting or ns.managed[1] then
+			if not ns.framesResting then
+				ns.framesResting = true
+				ns.framesRests = ns.framesRests + 1
+				if ns.FramesWakeEvents then ns.FramesWakeEvents(false) end
+			end
+			for i = #ns.managed, 1, -1 do
+				RemoveFrame(ns.managed[i].frame)
+			end
+			ns.SetPersonalPlateAlpha(1) -- (Forever's: your own nameplate)
+		end
+		SwitchesSynced()
+		return false
+	end
+end
+
 -- (The icons' check asked for at once: UpdateReadyOnly below. On ns: this
 -- file is near Lua's 200 locals.)
 ns.readyPace = { due = true }
 ns.Guard(function()
-	local watch = CreateFrame("Frame")
+	local watch = ns.TimedFrame("Frames.lua")
 	for _, event in ipairs({ "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW",
 		"SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
 		pcall(watch.RegisterEvent, watch, event)
@@ -14427,8 +14549,8 @@ ns.FrameEntryHovered = tickTables.Hovered -- (Dev/PerfTest.lua step 15 weighs on
 -- group, the place, the mouse on a unit. (ns.framesWake; the reveals and
 -- peeks set it too.)
 do
-	local wake = CreateFrame("Frame")
-	for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "SPELL_UPDATE_COOLDOWN",
+	local wake = ns.TimedFrame("Frames.lua")
+	wake.events = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "SPELL_UPDATE_COOLDOWN",
 		"GROUP_ROSTER_UPDATE", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA",
 		"UPDATE_MOUSEOVER_UNIT", "PLAYER_UPDATE_RESTING", "UPDATE_SHAPESHIFT_FORM", "PLAYER_MOUNT_DISPLAY_CHANGED",
 		"MINIMAP_PING", "QUEST_LOG_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
@@ -14439,14 +14561,21 @@ do
 		-- One a client lacks is skipped, pcall below.)
 		"MINIMAP_UPDATE_TRACKING", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "WORLD_STATE_TIMER_START",
 		"WORLD_STATE_TIMER_STOP", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_CONTROL_LOST",
-		"PLAYER_CONTROL_GAINED" }) do
-		pcall(wake.RegisterEvent, wake, event)
-	end
-	for _, event in ipairs({ "UNIT_AURA", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_DISPLAYPOWER",
+		"PLAYER_CONTROL_GAINED" }
+	wake.unitEvents = { "UNIT_AURA", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_DISPLAYPOWER",
 		"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
-		"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_SUCCEEDED" }) do
-		pcall(wake.RegisterUnitEvent, wake, event, "player", "pet")
+		"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_SUCCEEDED" }
+	-- (Off while the frames rest, no row able to fade one: ns.FramesPassWanted.
+	-- A fight's end, below, is kept: the Calm Timer counts from it.)
+	function ns.FramesWakeEvents(on)
+		for _, event in ipairs(wake.events) do
+			if on then pcall(wake.RegisterEvent, wake, event) else wake:UnregisterEvent(event) end
+		end
+		for _, event in ipairs(wake.unitEvents) do
+			if on then pcall(wake.RegisterUnitEvent, wake, event, "player", "pet") else wake:UnregisterEvent(event) end
+		end
 	end
+	ns.FramesWakeEvents(true)
 	-- (The event's name: /cine debug framepass says what woke it.)
 	-- (In a fight these come many times a second, and the pass ran for each:
 	-- 14 a second, a third of all our time in a fight, 2026-11-11. There
@@ -14722,6 +14851,9 @@ end
 function ns.HoverProbe()
 	if not ns.db.mouseover then return false end -- (the mouse brings nothing up)
 	if ns.whyPicking then return true end -- (Inspect picking frames: as before)
+	-- (Nothing faded and no unit frame part hidden: the mouse brings nothing up
+	-- either. A count kept as each fades, ns.FadedEntryCount. Inert plan 2026-12-03.)
+	if ns.FadedEntryCount() == 0 and not (ns.AnyUnitPartHidden and ns.AnyUnitPartHidden()) then return false end
 	if ns.framePassTimes then ns.framePassTimes.probes = (ns.framePassTimes.probes or 0) + 1 end
 	if ns.perfOld and ns.perfOld.hover then return tickTables.ProbeOld() end
 	return tickTables.ProbeNew()

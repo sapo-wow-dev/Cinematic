@@ -148,11 +148,39 @@ local function Walk(frame, depth, seen)
 	for _, kid in ipairs(okKids and kids or {}) do Walk(kid, depth + 1, seen) end
 end
 
-local function Refresh()
+-- On but unchanged costs nothing (Tools/inert-plan.md, the user 2026-12-03):
+-- with no theme ring (theme "game", or the page off) and nothing of ours on
+-- the meter, no walk, no ticker, no event. Kept (ns.SettingsGate).
+local Live, LiveAgain = ns.SettingsGate(function()
+	return ns.StyleOn("irStyle") and ns.ThemeRing() ~= nil
+end)
+local function Dressed() return next(bars) ~= nil or next(texts) ~= nil end
+local ticker, Refresh
+local function Tick()
+	if not (plan.path or plan.font) then return end
+	for _, frame in pairs(windows) do
+		local okVisible, visible = pcall(frame.IsVisible, frame)
+		if okVisible and visible then
+			Refresh()
+			return
+		end
+	end
+end
+
+function Refresh()
 	if not ns.db then return end
+	-- (Nothing to put on and nothing to put back: no walk. 2026-12-03.)
+	if not Live() and not Dressed() then
+		if ticker then -- (its look each second goes with it)
+			ticker:Cancel()
+			ticker = nil
+			plan.path, plan.atlas, plan.font = nil, nil, nil
+		end
+		return
+	end
 	local look = ns.StyleLook("irStyle")
 	-- (Not over another addon's own look for it with its Addon Conflicts row on Theirs.)
-	local on = ns.StyleOn("irStyle") and ns.ThemeRing() ~= nil and not ns.ConflictStandsAside("style:damageMeter")
+	local on = Live() and not ns.ConflictStandsAside("style:damageMeter")
 	plan.path, plan.atlas = nil, nil
 	if on and look.dmBars ~= false then plan.path, plan.atlas = ns.StyleTexturePath(ns.db.styleTexture) end
 	plan.font = on and ROMAN and look.dmFont ~= false and ns.StyleFontFile and ns.StyleFontFile(ns.db.styleFont) or nil
@@ -170,33 +198,54 @@ local function Refresh()
 	if not plan.font then
 		for text in pairs(texts) do DressText(text) end
 	end
+	-- New rows as the list grows: a look each second while a window's up,
+	-- only while the page has something to do (2026-12-03: it ticked forever).
+	local want = plan.path ~= nil or plan.font ~= nil
+	if want and not ticker then
+		ticker = C_Timer.NewTicker(1, Tick)
+	elseif not want and ticker then
+		ticker:Cancel()
+		ticker = nil
+	end
 	return list
 end
 
 -- (Many calls in one frame make one pass; InterfaceRecolor.lua's refresh calls it.)
 local pending = false
-function ns.RefreshDamageMeterStyle()
+local function Pass()
+	pending = false
+	Refresh()
+end
+local function Soon()
 	if pending then return end
 	pending = true
-	C_Timer.After(0, function()
-		pending = false
-		Refresh()
-	end)
+	C_Timer.After(0, Pass)
 end
-
--- New rows as the list grows: a look each second while a window's up and the
--- page has something to do.
-local ticker
-local function Tick()
-	if not (plan.path or plan.font) then return end
-	for _, frame in pairs(windows) do
-		local okVisible, visible = pcall(frame.IsVisible, frame)
-		if okVisible and visible then
-			Refresh()
-			return
-		end
+local watcher = CreateFrame("Frame")
+local watching = true
+local function Watch(on)
+	if on == watching then return end
+	watching = on
+	if on then
+		watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+		watcher:RegisterEvent("ADDON_LOADED")
+	else
+		watcher:UnregisterAllEvents()
 	end
 end
+-- (After a setting changes: asked afresh.)
+function ns.RefreshDamageMeterStyle()
+	if not ns.db then return end
+	LiveAgain()
+	Watch(Live() or Dressed())
+	Soon()
+end
+ns.Listen("SETTINGS_CHANGED", function()
+	if ns.db and (Live() or Dressed()) then
+		Watch(true)
+		Soon()
+	end
+end)
 
 -- For /cine debug meterstyle.
 function ns.ReportDamageMeterStyle()
@@ -216,13 +265,13 @@ function ns.ReportDamageMeterStyle()
 	ns.Print("Damage meter's parts written to the log.")
 end
 
-local watcher = CreateFrame("Frame")
+-- (The meter's windows, made as its addon loads: looked for again then, and
+-- at each loading screen; only while the page has something to do or put back.)
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 watcher:RegisterEvent("ADDON_LOADED")
-watcher:SetScript("OnEvent", function(_, event)
-	if event == "PLAYER_ENTERING_WORLD" and not ticker then
-		ticker = C_Timer.NewTicker(1, Tick)
-	end
-	if ns.db then ns.RefreshDamageMeterStyle() end
+watcher:SetScript("OnEvent", function()
+	if not ns.db then return end
+	if not (Live() or Dressed()) then return Watch(false) end
+	Soon()
 end)
 end) -- (ns.Module "style")

@@ -50,6 +50,10 @@
 --  19 floor       the frame (step 16's figures) with Cinematic paused, plate
 --                 layout off, Range Vision off and CineMode off, each beside
 --                 as is: standing still, and two short turning pairs
+--  20 inert       Style off, then on with every page on and every look at
+--                 its default (the game's), then off: our ms a frame and
+--                 garbage standing still, each; on must cost what off does
+--                 (Tools/inert-plan.md, Tools/sim/inert.py offline)
 --  21 walkpace    the update tick walking (stood in) and with a target
 --                 change a second, each against its old code (ns.perfOld.walk,
 --                 .settle): ticks a second and our ms a frame; then UpdateCVars,
@@ -2038,6 +2042,120 @@ ns.TestKit.Define({
 					("Cinematic running again (%s) and CineMode on after (%s)"):format(tostring(not ns.IsSuspended()),
 					tostring(back)))
 			end },
+		-- On but unchanged costs nothing (the user, 2026-12-03: "if I have styling on but everything
+		-- defaulted to game, that should have no effect on performance"; Tools/inert-plan.md). Style
+		-- off, then Style on with every page on and every look at its default (theme "game"), then off
+		-- again: the game's profiler for us (ours off, ms a frame) and our garbage (collection paused),
+		-- 10 s each, standing still. Offline, Tools/sim/inert.py proves the hooks and events; this is
+		-- the game's own figure for the same.
+		{ key = "inert", title = "Style on with everything at the game's look, against Style off",
+			seconds = 100, say = "Standing still about a minute and a half. Hands off.", handsOff = true,
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight") end
+				if ns.ModuleLoaded and not ns.ModuleLoaded("style") then return r:Skip("Style isn't loaded") end
+				local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+					and Enum.AddOnProfilerMetric.LastTime
+				local update, get = _G.UpdateAddOnMemoryUsage, _G.GetAddOnMemoryUsage
+				local function Window(label)
+					r:Sleep(3) -- (the change's own work settled)
+					local sum, frames = 0, 0
+					local reader = CreateFrame("Frame")
+					if metric then
+						reader:SetScript("OnUpdate", function()
+							local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
+							if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+								sum, frames = sum + value, frames + 1
+							end
+						end)
+					end
+					r:Sleep(10)
+					reader:SetScript("OnUpdate", nil)
+					local kb
+					if update and get then
+						collectgarbage("collect")
+						collectgarbage("stop")
+						update()
+						local kb0 = get(addonName)
+						r:Sleep(10)
+						update()
+						kb = (get(addonName) - kb0) / 10
+						collectgarbage("restart")
+					end
+					local ms = frames > 0 and sum / frames or nil
+					r:Log(("%s: us %s ms a frame (the game's profiler, %d frames), garbage %s KB a second"):format(label,
+						ms and ("%.3f"):format(ms) or "?", frames, kb and ("%.1f"):format(kb) or "?"))
+					return { label = label, ms = ms, kb = kb }
+				end
+				-- (Every Style page's and tab's switch: its chain of switches reaches Enable Style.)
+				local switches, isSwitch = {}, {}
+				for key in pairs(ns.DEFAULTS) do
+					local up = ns.PageSwitchOf(key)
+					if up then isSwitch[up] = true end
+				end
+				for key, value in pairs(ns.DEFAULTS) do
+					local up, steps, under = ns.PageSwitchOf(key), 0, false
+					while up and steps < 10 do
+						if up == "styleGeneral" then under = true break end
+						up, steps = ns.PageSwitchOf(up), steps + 1
+					end
+					if under and type(value) == "boolean" and (isSwitch[key] or ns.PageSwitchOf(key) == "styleGeneral") then
+						switches[#switches + 1] = key
+					end
+				end
+				local function Refresh()
+					if ns.BumpSettings then ns.BumpSettings() end
+					if ns.RefreshAllStyles then pcall(ns.RefreshAllStyles) end
+				end
+				r:Set("styleGeneral", false)
+				Refresh()
+				local off1 = Window("Style off")
+				-- (Every look at its default, the game's: the theme's keys as a snapshot lists them.)
+				local looks = 0
+				for key in pairs(ns.StyleSnapshot and ns.StyleSnapshot() or {}) do
+					if key ~= "styleGeneral" and ns.DEFAULTS[key] ~= nil and ns.db[key] ~= ns.DEFAULTS[key] then
+						r:Set(key, ns.DEFAULTS[key])
+						looks = looks + 1
+					end
+				end
+				-- (And the looks whose default isn't the game's set to it: the user's case is
+				-- "everything defaulted to game". The same as Tools/sim/inert.lua's. Run
+				-- q0ea1, 2026-12-03: without these, combat text and Text on You stayed ours.)
+				local GAME = { styleTheme = "game", nameTheme = "game", plateTheme = "game", combatTextDamageBy = "game",
+					combatTextHealBy = "game", combatTextPetBy = "game", selfTextBy = "game" }
+				for key, value in pairs(GAME) do
+					if ns.DEFAULTS[key] ~= nil then r:Set(key, value) end
+				end
+				for _, key in ipairs(switches) do r:Set(key, true) end
+				r:Set("styleGeneral", true)
+				Refresh()
+				r:Log(("Style on: %d page and tab switches on, %d looks set back to their defaults"):format(#switches, looks))
+				local on = Window("Style on, everything at the game's look")
+				-- (What runs, by our own rows: a profiled 10 s, apart from the windows
+				-- above so its wrapping isn't in their figures. Run q0ea1 failed with
+				-- nothing to say why.)
+				local function Profiled(label)
+					if not ns.StartProfile or (ns.IsProfiling and ns.IsProfiling()) then return end
+					local before = ns.lastProfile
+					ns.StartProfile(15, true, false)
+					r:Sleep(10)
+					LogProfile(r, label, StopQuiet(before))
+				end
+				Profiled("Style on, profiled")
+				r:Set("styleGeneral", false)
+				Refresh()
+				local off2 = Window("Style off (again)")
+				Profiled("Style off, profiled")
+				local client, build = Client()
+				Save({ step = "inert", label = "Style on at the game's look vs off", at = time(), client = client,
+					build = build, windows = { off1, on, off2 } })
+				if not (off1.ms and on.ms and off2.ms) then return r:Skip("the game's profiler gave no figures") end
+				local offMs, offKb = (off1.ms + off2.ms) / 2, ((off1.kb or 0) + (off2.kb or 0)) / 2
+				local spread = math.abs(off1.ms - off2.ms)
+				local okMs = on.ms <= offMs + math.max(0.02, spread, offMs * 0.1)
+				local okKb = (on.kb or 0) <= offKb + math.max(1, math.abs((off1.kb or 0) - (off2.kb or 0)))
+				r:Verdict(okMs and okKb, ("Style on at the game's look costs what off does: %.3f vs %.3f ms a frame (off's "
+					.. "spread %.3f), %.1f vs %.1f KB a second"):format(on.ms, offMs, spread, on.kb or 0, offKb))
+			end },
 		-- The update tick's pace, 2026-12-03 (Core.lua ns.Pace), each against its
 		-- old code (ns.perfOld): a walking (stood in) no longer holds the full
 		-- pace, 10 ticks a second not ~33; b a hard wake (your target changing,
@@ -3522,6 +3640,9 @@ ns.TestKit.Define({
 			ns.settleCheckSnoozed = nil
 			ns.Unsnooze()
 		end
+		-- (The inert step's Style settings are back by now (the kit puts settings back first): drawn so.)
+		if ns.BumpSettings then ns.BumpSettings() end
+		if ns.RefreshAllStyles then pcall(ns.RefreshAllStyles) end
 		-- (Step 18 cut short while it had us paused: running again.)
 		if turn.paused and ns.IsSuspended and ns.IsSuspended() then
 			turn.paused = nil

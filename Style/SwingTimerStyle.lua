@@ -88,23 +88,45 @@ local function SetBar(bar, path, atlas)
 	if fill and Plain(r, "number") then fill:SetVertexColor(r, g, b, a) end
 end
 
+-- (info.fonted: ours on it. Words never fonted are left as the game has
+-- them: no SetFontObject of their own put on again at each pass. 2026-12-03.)
 local function SetFont(info, file)
 	local text, fontObject, oldFile, size, flags = info[1], info[2], info[3], info[4], info[5]
 	if file and size then
+		info.fonted = true
 		text:SetFont(file, size, flags or "")
-	elseif fontObject then
+		return
+	end
+	if not info.fonted then return end
+	info.fonted = nil
+	if fontObject then
 		text:SetFontObject(fontObject)
 	elseif oldFile and size then
 		text:SetFont(oldFile, size, flags or "")
 	end
 end
 
+-- On but unchanged costs nothing (Tools/inert-plan.md, the user 2026-12-03):
+-- with no theme ring (theme "game", or the page off) and nothing of ours on
+-- the bars, no pass, no hook, no event. Kept (ns.SettingsGate).
+local Live, LiveAgain = ns.SettingsGate(function()
+	return ns.StyleOn("irStyle") and ns.ThemeRing() ~= nil
+end)
+local dressed = false -- (the last pass put a look of ours on: the next with none puts it back, once)
+local pending = false
+local Soon -- (below)
+local function OnShown()
+	if dressed or Live() then Soon() end
+end
+
 local counts = { bars = 0, texts = 0 }
 local hooked = {}
 local function Refresh()
 	if ns.isRetail or not ns.db then return end
+	local on = Live()
+	if not on and not dressed then return end
+	dressed = on
 	local look = ns.StyleLook("irStyle")
-	local on = ns.StyleOn("irStyle") and ns.ThemeRing() ~= nil
 	local path, atlas
 	if on and look.swBars ~= false then path, atlas = ns.StyleTexturePath(ns.db.styleTexture) end
 	local font = on and ROMAN and look.swFont ~= false and ns.StyleFontFile and ns.StyleFontFile(ns.db.styleFont) or nil
@@ -113,9 +135,9 @@ local function Refresh()
 		local frame = _G[name]
 		if type(frame) == "table" and frame.GetObjectType then
 			-- (The game may build or reset its parts as it shows: dressed again then.)
-			if not hooked[frame] and frame.HookScript then
+			if on and not hooked[frame] and frame.HookScript then
 				hooked[frame] = true
-				frame:HookScript("OnShow", function() ns.RefreshSwingTimerStyle() end)
+				ns.TimedHookScript("Style/SwingTimerStyle.lua", frame, "OnShow", OnShown)
 			end
 			local found = Parts(frame)
 			if found then
@@ -133,14 +155,20 @@ local function Refresh()
 end
 
 -- (Many calls in one frame make one pass; InterfaceRecolor.lua's refresh calls it.)
-local pending = false
-function ns.RefreshSwingTimerStyle()
+local function Pass()
+	pending = false
+	Refresh()
+end
+function Soon()
 	if pending or ns.isRetail then return end
 	pending = true
-	C_Timer.After(0, function()
-		pending = false
-		Refresh()
-	end)
+	C_Timer.After(0, Pass)
+end
+-- After a setting changes: asked afresh.
+function ns.RefreshSwingTimerStyle()
+	if ns.isRetail or not ns.db then return end
+	LiveAgain()
+	Soon()
 end
 
 -- For /cine debug recolor.
@@ -155,12 +183,35 @@ function ns.ReportSwingTimerStyle()
 		#present > 0 and table.concat(present, ", ") or "none"))
 end
 
+-- (Each loading screen: only while a look is wanted or on. Nothing then:
+-- its event goes, till a setting's refresh or a settings change wants it.)
 if not ns.isRetail then
 	local watcher = CreateFrame("Frame")
 	watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+	local entered = false
+	local function Watch()
+		if dressed or Live() then watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+		else watcher:UnregisterEvent("PLAYER_ENTERING_WORLD") end
+	end
 	watcher:SetScript("OnEvent", function()
-		ns.RefreshSwingTimerStyle()
-		C_Timer.After(1, ns.RefreshSwingTimerStyle)
+		entered = true
+		if not ns.db then return end
+		if dressed or Live() then
+			Soon()
+			C_Timer.After(1, Soon)
+		end
+		Watch()
+	end)
+	local refresh = ns.RefreshSwingTimerStyle
+	function ns.RefreshSwingTimerStyle()
+		refresh()
+		if entered and ns.db then Watch() end
+	end
+	ns.Listen("SETTINGS_CHANGED", function()
+		if entered and ns.db and (dressed or Live()) then
+			Watch()
+			Soon()
+		end
 	end)
 end
 end) -- (ns.Module "style")

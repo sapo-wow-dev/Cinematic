@@ -68,6 +68,8 @@ if ns.UnitAuraLift then
 	-- (The hook wraps the game's method: its post call holds Apply.)
 	local wrapped = target.UpdateAuras
 	local post = wrapped and Up(wrapped, "post")
+	-- (In the profiler's timed wrapper, ns.TimedFile: the real one is its fn.)
+	if post and ns.timedWrappers and ns.timedWrappers[post] then post = Up(post, "fn") end
 	liftReady = post and Count(post, "Apply", liftWork) or false
 end
 
@@ -137,6 +139,11 @@ Matrix.Run({
 	pins = {
 		{ "", "work=0" },
 		{ "page=on", "work=3" },
+		-- (Expectation changed, OK'd by the user 2026-12-03: on but unchanged = off,
+		-- Tools/inert-plan.md. With no plate up and the looks the game's, the auras'
+		-- and the tooltip's hooks do nothing: both were work=3.)
+		{ "page=on what=auras", "work=0" },
+		{ "page=on what=tooltip", "work=0" },
 		{ "page=neverDressed what=auras", "n/a" },
 		{ "page=neverDressed what=minimap", "n/a" },
 	},

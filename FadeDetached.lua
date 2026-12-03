@@ -261,6 +261,7 @@ function ns.SyncDetached(root, owner)
 		-- (Gone down: its parts looked over once, as the budget allows; ones
 		-- detached later come by the hook.)
 		info.down = true
+		walkCount.down = (walkCount.down or 0) + 1
 		queue[#queue + 1] = root
 		-- (Timed as the walker's: run here, inline, it was in its caller's row,
 		-- SetEntryAlpha. 2026-11-28 audit.)
@@ -269,6 +270,7 @@ function ns.SyncDetached(root, owner)
 		local drain = walker.timedDrain or Drain
 		drain()
 	elseif alpha >= 1 then
+		if info.down then walkCount.down = walkCount.down - 1 end
 		info.down = false
 	end
 	for _, region in ipairs(info.list) do Apply(region) end
@@ -279,7 +281,17 @@ end
 local function OnIgnore(region, on)
 	if busy or type(region) ~= "table" or (issecretvalue and issecretvalue(on)) then return end
 	if on then
-		local who = Caller()
+		-- (Nothing of ours faded and the frames resting, no row able to fade
+		-- one (Frames.lua's ns.FramesPassWanted): no root to take it into, so
+		-- who did it isn't read: the stack was read on every call of every
+		-- widget's, ours and the game's. Unknown, it counts as not ours.
+		-- Inert plan 2026-12-03.)
+		local who
+		if ns.framesResting and (walkCount.down or 0) <= 0 then
+			by[region], ours[region], seenOn[region] = nil, nil, true
+			return
+		end
+		who = Caller()
 		by[region] = who
 		ours[region] = who == ADDON_NAME or nil
 		seenOn[region] = not ours[region] or nil

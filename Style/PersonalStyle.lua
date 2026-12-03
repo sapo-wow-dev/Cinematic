@@ -45,6 +45,40 @@ local function Look()
 	return ns.StyleLook("prdStyle")
 end
 
+-- On but at the game's look costs what off does (the user, 2026-12-03: "if I
+-- have styling on but everything defaulted to game, that should have no
+-- effect on performance"; Tools/inert-plan.md). Live(): whether anything the
+-- page sets on the game's bars isn't the game's; kept (Core.lua's
+-- ns.SettingsGate). While it's no the page is as off: no look, no hooks set.
+-- (Our mana bar's own height, 0.65 of the power bar's, is the bar's: not asked.)
+-- Fix card Tools/audits/2026-12-03-inert-unit-styles.md.
+local SCALES = { "prdHealthHeight", "prdPowerHeight", "prdHealthWidth", "prdPowerWidth", "prdManaWidth", "prdPiecesScale" }
+local function LookChanged()
+	if not ns.StyleOn("prdStyle") then return false end
+	local look = Look()
+	if look.prdTexture ~= "game" or look.prdBorder ~= "game" or look.prdHealthColor ~= "game"
+		or look.prdManaColor == "custom" then return true end
+	for _, key in ipairs({ "prdGradient", "prdPowerGradient" }) do
+		if look[key] == "on" or look[key] == "shade" then return true end
+	end
+	for _, key in ipairs(SCALES) do
+		if (tonumber(look[key]) or 1) ~= 1 then return true end
+		if look[key .. "Unit"] == "px" and (tonumber(look[key .. "Px"]) or 0) > 0 then return true end
+	end
+	return false
+end
+local Live, LiveAgain
+if ns.SettingsGate then
+	Live, LiveAgain = ns.SettingsGate(LookChanged)
+else
+	Live, LiveAgain = LookChanged, function() end
+end
+ns.PersonalStyleLive = Live -- (for the offline matrix)
+-- (The page's look while it's on and not the game's; else nil, as off.)
+local function LiveLook()
+	return ns.StyleOn("prdStyle") and Live() and Look() or nil
+end
+
 -- The class's color (yours).
 local function ClassColor()
 	local _, class = UnitClass("player")
@@ -514,7 +548,22 @@ local function Fades(look)
 end
 
 local healthHooked, powerHooked = false, false
-local Apply
+local greyed = false -- (the power bar's game fill greyed by us, for our color)
+local appliedLive = false -- (whether the last Apply had a look of the page's)
+local loader, loaderHearing = nil, false -- (below: its power and spec events, while appliedLive)
+local Apply -- (below)
+-- (A settings bump (a profile, a theme, the settings window shut) that turns
+-- the page's look on or back to the game's: dressed or put back.)
+if ns.Listen then
+	ns.Listen("SETTINGS_CHANGED", function()
+		if ns.db and (LiveLook() ~= nil) ~= appliedLive and Apply then Apply() end
+	end)
+end
+-- (The game's last color, kept in place: a new table on each of its sets was garbage.)
+local function KeepColor(list, bar, r, g, b)
+	local c = list[bar]
+	if c then c[1], c[2], c[3] = r, g, b else list[bar] = { r, g, b } end
+end
 
 -- Every part again (the page's settings changing, the bars set up again).
 function Apply()
@@ -524,7 +573,19 @@ function Apply()
 	if ns.UpdatePersonalMana then ns.UpdatePersonalMana(true) end
 	-- (Its cost and the mana after it, on the bars as they are now: PersonalManaCost.lua.)
 	if ns.UpdateManaCost then ns.UpdateManaCost() end
-	local look = ns.StyleOn("prdStyle") and Look() or nil
+	-- (At the game's look: as off, nothing of the page's written. 2026-12-03.)
+	local look = LiveLook()
+	appliedLive = look ~= nil
+	if loader and appliedLive ~= loaderHearing then
+		loaderHearing = appliedLive
+		if appliedLive then
+			loader:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
+			loader:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
+		else
+			loader:UnregisterEvent("UNIT_DISPLAYPOWER")
+			loader:UnregisterEvent("PLAYER_SPECIALIZATION_CHANGED")
+		end
+	end
 	local mana = ns.PersonalManaBar and ns.PersonalManaBar()
 	if not look and not next(own) and not mana then return end
 	local r, g, b
@@ -536,8 +597,13 @@ function Apply()
 	Shade(health, healthFade, r and { r, g, b } or nil)
 	Shade(power, powerFade, pr and { pr, pg, pb } or nil)
 	-- (The game's mana fill is blue in its art: grey under our color, so it takes it.)
+	-- (Written only to grey it for our color, or to put that back: at the game's
+	-- look the game's fill is left be. 2026-12-03.)
 	local powerFill = power and power:GetStatusBarTexture()
-	if powerFill and powerFill.SetDesaturated and not textured[power] then powerFill:SetDesaturated(pr ~= nil) end
+	if powerFill and powerFill.SetDesaturated and not textured[power] and (pr ~= nil or greyed) then
+		powerFill:SetDesaturated(pr ~= nil)
+		greyed = pr ~= nil
+	end
 	-- (Their widths, the health bar's first: the power bar may hang off it.)
 	local grown = {}
 	SizeWidth(holder, look, "prdHealthWidth", grown)
@@ -555,13 +621,18 @@ function Apply()
 	end
 	-- The game sets the health bar's color, and the power bar's fill as your
 	-- power changes (a druid's form): ours again after it.
+	-- (Set the first time the page has a look of its own, not at the game's.
+	-- Each then out first unless the page is live or has its color or fade on
+	-- the bar to keep. 2026-12-03.)
+	if not look then return end
 	if health and not healthHooked and health.SetStatusBarColor then
 		healthHooked = true
 		hooksecurefunc(health, "SetStatusBarColor", function(self, r, g, b)
 			if dressing then return end
+			local now = LiveLook()
+			if not (now or colored[self]) then return end
 			-- (The game's own, kept to put back.)
-			if Plain(r) and Plain(g) and Plain(b) then gameColor[self] = { r, g, b } end
-			local now = ns.StyleOn("prdStyle") and Look()
+			if Plain(r) and Plain(g) and Plain(b) then KeepColor(gameColor, self, r, g, b) end
 			if not now then return end
 			local cr, cg, cb = HealthColor(now)
 			dressing = true
@@ -574,12 +645,14 @@ function Apply()
 	if power and not powerHooked and power.SetStatusBarColor then
 		hooksecurefunc(power, "SetStatusBarColor", function(self, cr, cg, cb)
 			if dressing then return end
+			local now = LiveLook()
+			if not (now or colored[self] or shaded[self]) then return end
 			if Plain(cr) and Plain(cg) and Plain(cb) then
-				gameColor[self], secretColor[self] = { cr, cg, cb }, nil
+				KeepColor(gameColor, self, cr, cg, cb)
+				secretColor[self] = nil
 			else
-				secretColor[self] = { cr, cg, cb } -- (Forever's secret: only handed back, as DressBar keeps it)
+				KeepColor(secretColor, self, cr, cg, cb) -- (Forever's secret: only handed back, as DressBar keeps it)
 			end
-			local now = ns.StyleOn("prdStyle") and Look()
 			local mr, mg, mb = PowerColor(now)
 			dressing = true
 			-- (Marked as ours, so turning the page off puts the game's back:
@@ -605,7 +678,7 @@ function Apply()
 				and not (issecretvalue and issecretvalue(fill)) then
 				saved.atlas, saved.file = fill, nil
 			end
-			local now = ns.StyleOn("prdStyle") and Look()
+			local now = LiveLook()
 			if not now then return end
 			if ns.StyleTexturePath(now.prdTexture) then
 				dressing = true
@@ -614,7 +687,10 @@ function Apply()
 			elseif PowerColor(now) then
 				-- (Our color on the game's new fill: grey under it, as Apply does.)
 				local newFill = self:GetStatusBarTexture()
-				if newFill and newFill.SetDesaturated then newFill:SetDesaturated(true) end
+				if newFill and newFill.SetDesaturated then
+					newFill:SetDesaturated(true)
+					greyed = true
+				end
 			end
 		end)
 	end
@@ -656,10 +732,11 @@ function ns.PersonalStyleSpots()
 	return out
 end
 
-local loader = CreateFrame("Frame")
+-- (Login always; your power or spec changing only while the page has a look
+-- of its own: at the game's they dressed nothing. Our mana bar and Mana text
+-- hear those themselves. 2026-12-03.)
+loader = CreateFrame("Frame")
 loader:RegisterEvent("PLAYER_LOGIN")
-loader:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
-loader:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
 loader:SetScript("OnEvent", function() Apply() end)
 
 -- The page's preview: your health and power bars and class resource,
@@ -787,6 +864,7 @@ function ns.CreatePersonalStylePanel(kit)
 
 	local preview -- (below: drawn again as each setting changes)
 	local function Changed()
+		LiveAgain() -- (a row written: asked again, Core.lua's ns.SettingsGate)
 		Apply() -- (the mana bar too)
 		if preview then preview:Refresh() end
 	end

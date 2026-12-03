@@ -140,9 +140,10 @@ end
 -- where health was missing, on Forever. The theme's is a dark shade of it.)
 local THEME_SHADE = 0.22
 local tinted = setmetatable({}, { __mode = "k" }) -- texture -> the game's tint, while we've tinted it
-local function TintOf(texture, view)
+local function TintOf(texture, view, recolor)
 	if not (texture and texture.SetVertexColor) then return end
-	local theme = not (view and view.ufGroundColor == "custom") and ns.RecolorOf and ns.RecolorOf("irRaidGround")
+	-- (recolor: Interface Recolor has a ring to give; else not asked, nothing made.)
+	local theme = recolor and not (view and view.ufGroundColor == "custom") and ns.RecolorOf and ns.RecolorOf("irRaidGround")
 	local r, g, b
 	if view and view.ufGroundColor == "custom" then
 		r, g, b = view.ufGroundR or 1, view.ufGroundG or 1, view.ufGroundB or 1
@@ -176,11 +177,59 @@ local dressed = setmetatable({}, { __mode = "k" })
 -- nameplates too (their unit frames are compact ones): ~7 a frame turning in a crowd, each asking both
 -- switches and the frame's name before finding it isn't ours. Asked first now. (The turning bench, 2026-12-03.)
 local memberOf = setmetatable({}, { __mode = "k" })
+
+-- On but at the game's look costs what off does (the user, 2026-12-03: "if I
+-- have styling on but everything defaulted to game, that should have no
+-- effect on performance"; Tools/inert-plan.md). Live(): whether a group's look
+-- isn't the game's (this page on), or Interface Recolor has a theme's ring to
+-- lay on these frames; kept (Core.lua's ns.SettingsGate). While it's no and
+-- nothing of ours is left on a frame, the page rests: the game's hooks are
+-- out on their first line (set only once it's first live), its events not
+-- listened to. Fix card Tools/audits/2026-12-03-inert-unit-styles.md.
+local rfChanged, recolorOn, byHealthAny = false, false, false
+local function ViewChanged(view)
+	if view.ufTexture ~= "game" or view.ufBorder ~= "game" or view.ufHealthColor ~= "game" then return true end
+	local grad = view.ufGradient
+	if grad == "on" or grad == "shade" then return true end
+	if view.ufNameColor ~= "game" or view.ufFont ~= "game" or (tonumber(view.ufOutline) or 0) > 0 then return true end
+	if (tonumber(view.ufNameSize) or 1) ~= 1 then return true end
+	if view.ufShadow ~= nil and view.ufShadow ~= "game" then return true end
+	return (tonumber(view.ufGround) or 1) ~= 1 or view.ufGroundColor == "custom"
+end
+local function AnyChanged()
+	rfChanged, byHealthAny = false, false
+	recolorOn = (ns.StyleOn("irStyle") and ns.ThemeRing()) and true or false
+	if ns.StyleOn("rfStyle") then
+		-- (A theme's veil over the fill: DressThemeVeil, with the page's look on.)
+		local theme = ns.ActiveStyleTheme and ns.ActiveStyleTheme()
+		rfChanged = (theme and theme.panel) and true or false
+		for _, group in ipairs(GROUPS) do
+			local view = View(group[1])
+			if view.ufHealthColor == "health" then byHealthAny = true end
+			if ViewChanged(view) then rfChanged = true end
+		end
+	end
+	return rfChanged or recolorOn
+end
+local Live, LiveAgain
+if ns.SettingsGate then
+	Live, LiveAgain = ns.SettingsGate(AnyChanged)
+else
+	Live, LiveAgain = AnyChanged, function() end
+end
+local resting = true -- (nothing to do: not live, nothing of ours on a frame)
+local function AnyOn()
+	return (ns.StyleOn("rfStyle") or ns.StyleOn("irStyle")) and Live()
+end
+ns.RaidStyleLive = Live -- (for the offline matrix)
+function ns.RaidStyleResting() return resting end
+local recolored = setmetatable({}, { __mode = "k" }) -- frame -> true, while Recolor's tint may be on its borders
+
 local function Dress(frame)
-	if dressing or not frame then return end
+	if resting or dressing or not frame then return end
 	local id = memberOf[frame]
 	if id == false then return end
-	local any = ns.StyleOn("rfStyle") or ns.StyleOn("irStyle")
+	local any = AnyOn()
 	if not (any or dressed[frame]) then return end
 	if not ns.Reachable(frame) then return end
 	if id == nil then
@@ -189,8 +238,14 @@ local function Dress(frame)
 	end
 	if not id then return end
 	dressed[frame] = any or nil -- (Audit 2026-11-25)
-	local active = ns.StyleOn("rfStyle")
+	-- (The page's look only when it isn't the game's: at the game's, as off,
+	-- nothing of its written, Recolor's alone. 2026-12-03.)
+	local active = any and rfChanged and ns.StyleOn("rfStyle")
 	local view = active and View(id) or nil
+	-- (Recolor's colors asked only with a ring to give, or to put one back.)
+	local recolor = any and recolorOn
+	local reborder = recolor or recolored[frame]
+	recolored[frame] = recolor or nil
 	local unit = frame.displayedUnit or frame.unit
 	dressing = true
 	-- (Our border's pieces are made out of fights only: these frames are the
@@ -204,7 +259,7 @@ local function Dress(frame)
 			r, g, b = view.ufHealthR, view.ufHealthG, view.ufHealthB
 		else
 			-- (Interface Recolor's Health bars row: where this page says the game's.)
-			local theme = ns.RecolorOf and ns.RecolorOf("irRaidHealth")
+			local theme = recolor and ns.RecolorOf and ns.RecolorOf("irRaidHealth")
 			if theme then r, g, b = theme[1], theme[2], theme[3] end
 		end
 		-- (By health draws its own fade, over the curve's color: ByHealth.)
@@ -216,15 +271,21 @@ local function Dress(frame)
 		if not valueHooked[health] then
 			valueHooked[health] = true
 			-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
-			hooksecurefunc(health, "SetValue", ns.Profiled("Raid health color", function(self)
-				if dressing or not ns.StyleOn("rfStyle") then return end
-				local id = GroupOf(frame)
+			local Timed = ns.Profiled("Raid health color", function(self)
+				if not ns.StyleOn("rfStyle") then return end
+				local id = memberOf[frame]
 				local now = id and View(id)
 				if not (now and now.ufHealthColor == "health") then return end
 				dressing = true
 				ns.UnitStyleByHealth(self, now, frame.displayedUnit or frame.unit, ns.UnitStyleFade(now))
 				dressing = false
-			end))
+			end)
+			-- (Out first unless a group's look is by health: kept by Live, above,
+			-- not the frame's name and look read on every member's health change.)
+			hooksecurefunc(health, "SetValue", function(self)
+				if dressing or resting or not byHealthAny then return end
+				Timed(self)
+			end)
 		end
 		-- (A new fill comes back on the bar's usual layer, over the role icon: the
 		-- game keeps it lower down.)
@@ -240,9 +301,9 @@ local function Dress(frame)
 	for _, field in ipairs(BORDERS) do
 		SetAlphaOf(frame[field], ours and 0 or 1)
 		-- (The game's, in the theme's color: Interface Recolor's Frame color row.)
-		if ns.RecolorTexture and frame[field] then ns.RecolorTexture(frame[field], "irRaidFrame") end
+		if reborder and ns.RecolorTexture and frame[field] then ns.RecolorTexture(frame[field], "irRaidFrame") end
 	end
-	TintOf(frame.background, view)
+	TintOf(frame.background, view, recolor)
 	SetAlphaOf(frame.background, view and tonumber(view.ufGround) or 1)
 	dressing = false
 end
@@ -307,9 +368,21 @@ function ns.ReportRaidRecolor()
 	ns.Print("Raid frame recolor written to the log.")
 end
 
+local Watch, HookGame -- (below)
 function ns.RefreshRaidStyle()
 	if not ns.db then return end
+	-- (Resting and still nothing to do: no frame walked. 2026-12-03.)
+	local any = AnyOn()
+	if not any and resting then return end
+	resting = false
+	HookGame()
+	Watch(true)
 	for _, frame in ipairs(Members()) do Dress(frame) end
+	-- (Put back: from now on the hooks are out first and the events unheard.)
+	if not any and next(dressed) == nil then
+		resting = true
+		Watch(false)
+	end
 end
 
 -- (Timed, every path: the game's hooks below and each refresh's members.
@@ -319,12 +392,12 @@ end
 -- each a whole Dress. Only the name again then, once the frame's been dressed whole; its first sight and the
 -- put back as both switches go off still the whole Dress.
 local function DressName(frame)
-	if dressing or not frame then return end
+	if resting or dressing or not frame then return end
 	local id = memberOf[frame]
 	if id == false then return end
-	local active = ns.StyleOn("rfStyle")
-	if id == nil or not dressed[frame] or not (active or ns.StyleOn("irStyle")) then return Dress(frame) end
+	if id == nil or not dressed[frame] or not AnyOn() then return Dress(frame) end
 	if not ns.Reachable(frame) then return end
+	local active = rfChanged and ns.StyleOn("rfStyle")
 	dressing = true
 	ns.UnitStyleDressName(frame.name, active and View(id) or nil, frame.displayedUnit or frame.unit)
 	dressing = false
@@ -333,14 +406,38 @@ Dress = ns.Profiled("Raid frame dress", Dress)
 DressName = ns.Profiled("Raid frame name", DressName)
 -- The game sets a frame up, recolors its health and writes its name as
 -- members come and go: ours again after it.
-for _, name in ipairs({ "DefaultCompactUnitFrameSetup", "DefaultCompactMiniFrameSetup", "CompactUnitFrame_UpdateAll",
-	"CompactUnitFrame_UpdateHealthColor" }) do
-	if type(_G[name]) == "function" then hooksecurefunc(name, Dress) end
+-- (Set the first time the page is live, not at load; out first while it
+-- rests, before the profiler's wrap. The game runs these for nameplates too.)
+local gameHooked = false
+function HookGame()
+	if gameHooked then return end
+	gameHooked = true
+	local function DressHook(frame) if not resting then Dress(frame) end end
+	local function NameHook(frame) if not resting then DressName(frame) end end
+	for _, name in ipairs({ "DefaultCompactUnitFrameSetup", "DefaultCompactMiniFrameSetup", "CompactUnitFrame_UpdateAll",
+		"CompactUnitFrame_UpdateHealthColor" }) do
+		if type(_G[name]) == "function" then hooksecurefunc(name, DressHook) end
+	end
+	if type(_G.CompactUnitFrame_UpdateName) == "function" then hooksecurefunc("CompactUnitFrame_UpdateName", NameHook) end
 end
-if type(_G.CompactUnitFrame_UpdateName) == "function" then hooksecurefunc("CompactUnitFrame_UpdateName", DressName) end
+-- (Login always: the first look. The group's changes and a fight's end only
+-- while live or something's ours to put back.)
 local watcher = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_LOGIN", "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_ENABLED" }) do
-	watcher:RegisterEvent(event)
+watcher:RegisterEvent("PLAYER_LOGIN")
+local watching = false
+function Watch(on)
+	if on == watching then return end
+	watching = on
+	for _, event in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_ENABLED" }) do
+		if on then watcher:RegisterEvent(event) else watcher:UnregisterEvent(event) end
+	end
+end
+-- (A settings bump (a profile, a theme, the settings window shut): dressed or
+-- put back if that changed whether anything's ours.)
+if ns.Listen then
+	ns.Listen("SETTINGS_CHANGED", function()
+		if ns.db and (AnyOn() and true or false) == resting then ns.RefreshRaidStyle() end
+	end)
 end
 watcher:SetScript("OnEvent", function()
 	ns.RefreshRaidStyle()
@@ -482,6 +579,7 @@ function ns.CreateRaidStylePanel(kit)
 	local editing
 	local preview
 	local function Changed()
+		LiveAgain() -- (a row written: asked again, Core.lua's ns.SettingsGate)
 		ns.RefreshRaidStyle()
 		if preview then preview:Refresh(editing) end
 	end

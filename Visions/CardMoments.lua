@@ -392,11 +392,26 @@ end
 -- and the event's own call after is the same place again, skipped. A
 -- quest's progress line the same way, above. Red lines are errors: not
 -- either.)
+-- (A card's row ticked as its settings say, whatever CineMode and other
+-- addons say now: ns.CardOn's settings alone, so a kept answer (ns.SettingsGate)
+-- can't miss one coming on. For the gates below: on but nothing ticked, its
+-- hooks and events cost nothing (the user, 2026-12-03, Tools/inert-plan.md);
+-- ns.CardOn still decides each card.)
+local function Ticked(id)
+	local event = ns.CARD_BY_ID and ns.CARD_BY_ID[id]
+	if not (event and ns.PageSetting("cards") and ns.PageSetting(event.on)) then return false end
+	if ns.CardPartOff and ns.CardPartOff(id, "settings") then return false end
+	return not event.needs or Ticked(event.needs)
+end
+ns.CardTicked = Ticked -- (for tests)
+local LinesWanted = ns.SettingsGate(function() return Ticked("questProgress") or Ticked("discover") end)
 if UIErrorsFrame and UIErrorsFrame.AddMessage then
 	-- (kind: the game's own lines carry it, UIErrorsMixin:TryDisplayMessage;
 	-- one written straight here, as the quest map's, doesn't.)
 	hooksecurefunc(UIErrorsFrame, "AddMessage", function(frame, text, _, g, _, _, kind)
-		if not ns.db then return end
+		-- (Quest progress and Discovered both off: nothing read. A kept answer.)
+		-- (ns.db first: a kept answer from before the settings load would stay.)
+		if not ns.db or not LinesWanted() then return end
 		if not (Plain(g) and g < 0.5) and QuestLine(text, MessageKind(kind)) then
 			if frame.Clear then pcall(frame.Clear, frame) end
 			return
@@ -1329,27 +1344,61 @@ local watcher = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "ZONE_CHANGED_NEW_AREA",
 	"UI_INFO_MESSAGE", "CHAT_MSG_SYSTEM", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "PLAYER_UPDATE_RESTING",
 	"ACHIEVEMENT_EARNED", "NEW_MOUNT_ADDED", "NEW_PET_ADDED", "SKILL_LINES_CHANGED", "QUEST_COMPLETE",
-	"QUEST_TURNED_IN", "ENCOUNTER_END", "PLAYER_DEAD", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
-	"NAME_PLATE_UNIT_ADDED", "START_TIMER", "PVP_MATCH_ACTIVE", "UPDATE_BATTLEFIELD_STATUS", "PVP_MATCH_COMPLETE",
+	"QUEST_TURNED_IN", "ENCOUNTER_END", "PLAYER_DEAD",
+	"START_TIMER", "PVP_MATCH_ACTIVE", "UPDATE_BATTLEFIELD_STATUS", "PVP_MATCH_COMPLETE",
 	"PLAYER_PVP_KILLS_CHANGED", "CHAT_MSG_COMBAT_FACTION_CHANGE", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED",
 	"PLAYER_ALIVE", "PLAYER_UNGHOST", "CRITERIA_EARNED" }) do
 	pcall(watcher.RegisterEvent, watcher, event) -- (each client that has it)
 end
--- (Not on clients with secret values: there addons may not register the
--- combat log, and asking is a forbidden action. PvP kills come from
--- PLAYER_PVP_KILLS_CHANGED there.)
-if not issecretvalue then
-	pcall(watcher.RegisterEvent, watcher, "COMBAT_LOG_EVENT_UNFILTERED")
+-- The busy ones only while their card is ticked (Ticked, above; kept answers
+-- worked out again as the settings change): the combat log for Kill streak,
+-- the mouse, plates and target for Rare spotted, your target's health for
+-- Rare felled (and a world boss's Boss defeated). Off, about 33 a second in a
+-- city and every combat log line ran here for nothing (the user, 2026-12-03,
+-- Tools/inert-plan.md).
+local StreakWanted = ns.SettingsGate(function() return Ticked("streak") end)
+local RareWanted = ns.SettingsGate(function() return Ticked("rare") end)
+local WatchWanted = ns.SettingsGate(function() return Ticked("felled") or Ticked("bossDown") end)
+local listening = {}
+local function ListenIf(on, event, unit)
+	on = on and true or false
+	if (listening[event] or false) == on then return end
+	listening[event] = on
+	if not on then
+		pcall(watcher.UnregisterEvent, watcher, event)
+	elseif unit then
+		pcall(watcher.RegisterUnitEvent, watcher, event, unit)
+	else
+		pcall(watcher.RegisterEvent, watcher, event)
+	end
 end
--- (Your rare target dying: Rare felled.)
-for _, event in ipairs({ "UNIT_HEALTH", "UNIT_FLAGS" }) do
-	pcall(watcher.RegisterUnitEvent, watcher, event, "target")
+local function SyncCardEvents()
+	-- (Not before the settings load: a kept "no" would stay till the next
+	-- change. Again at PLAYER_ENTERING_WORLD.)
+	if not ns.db then return end
+	local rare, watch = RareWanted(), WatchWanted()
+	-- (Not on clients with secret values: there addons may not register the
+	-- combat log, and asking is a forbidden action. PvP kills come from
+	-- PLAYER_PVP_KILLS_CHANGED there.)
+	if not issecretvalue then ListenIf(StreakWanted(), "COMBAT_LOG_EVENT_UNFILTERED") end
+	ListenIf(rare, "UPDATE_MOUSEOVER_UNIT")
+	ListenIf(rare, "NAME_PLATE_UNIT_ADDED")
+	ListenIf(rare or watch, "PLAYER_TARGET_CHANGED")
+	-- (Your rare target dying: Rare felled.)
+	ListenIf(watch, "UNIT_HEALTH", "target")
+	ListenIf(watch, "UNIT_FLAGS", "target")
+	if not watch then watched = nil end
 end
+SyncCardEvents()
+ns.Listen("SETTINGS_CHANGED", SyncCardEvents)
+-- (For tests: whether an event is listened to now.)
+function ns.CardMomentsListening(event) return listening[event] or false end
 local loginAt = 0
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
 watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, event, ...)
 	if not ns.db then return end
 	if event == "PLAYER_ENTERING_WORLD" then
+		SyncCardEvents() -- (the settings loaded by now)
 		local login, reload = ...
 		if login or reload then
 			loginAt, calmAfter = GetTime(), GetTime() + 15
@@ -1430,7 +1479,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, even
 		TargetDied()
 	elseif event == "PLAYER_TARGET_CHANGED" then
 		Spot("target")
-		Watch()
+		if WatchWanted() then Watch() end
 	elseif event == "UPDATE_MOUSEOVER_UNIT" then
 		Spot("mouseover")
 	elseif event == "NAME_PLATE_UNIT_ADDED" then

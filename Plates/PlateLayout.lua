@@ -453,6 +453,9 @@ local function MeasurePlate()
 	return plate
 end
 local function Recipe()
+	-- (Plate CVars unheard: changed since the recipe was read, read again. ns.plateLayoutWatch.Fresh.)
+	local watch = ns.plateLayoutWatch
+	if watch and not watch.on and watch.Fresh then watch.Fresh() end
 	if recipe then return recipe end
 	local plate = MeasurePlate()
 	if not plate then return nil end
@@ -1214,6 +1217,7 @@ local function Grow(kid, by)
 end
 -- (AuraLook's lists, reused every call: on ns, this chunk is at Lua's 200-local cap.)
 ns.plateAuraWork = { debuffs = {}, crowd = {}, buffs = {}, crowdNow = {} }
+ns.plateLayoutWatch = { on = false } -- (below, with the events: Rewatch, Fresh)
 local function AuraLook(plate, unitFrame)
 	local auras = unitFrame and unitFrame.AurasFrame
 	if not auras then return end
@@ -1313,6 +1317,17 @@ local function AuraLook(plate, unitFrame)
 		end
 	end
 end
+-- (On but unchanged costs nothing, the user 2026-12-03; Core.lua's ns.SettingsGate: a plate's list
+-- refreshes hooked only while Debuff numbers is off or a layout in use centers crowd control, the
+-- previews' copies always. Before: every plate's, with Style off too. Kept on ns.plateAuraWork: this
+-- chunk is at Lua's 200-local cap.)
+-- (No Core.lua: some offline tests load this file alone. Then asked each time.)
+ns.plateAuraWork.numbersOff, ns.plateAuraWork.numbersAgain = (ns.SettingsGate or function(compute)
+	return compute, function() end
+end)(function() return not AuraNumbersShown() end)
+function ns.plateAuraWork.Wanted()
+	return ns.plateAuraWork.numbersOff() or (Active() and anyCrowdCenter) or false
+end
 -- [auras] = { plate, unitFrame }: its list refreshes hooked once, the plate it's on now.
 local auraHooked = setmetatable({}, { __mode = "k" })
 local function HookAuras(plate, unitFrame)
@@ -1323,6 +1338,7 @@ local function HookAuras(plate, unitFrame)
 		known.plate, known.unitFrame = plate, unitFrame
 		return
 	end
+	if not (plate and plate.gameCopy) and not ns.plateAuraWork.Wanted() then return end
 	known = { plate = plate, unitFrame = unitFrame }
 	auraHooked[auras] = known
 	-- (Timed: the game refreshes a plate's auras outside our tick. 2026-12-03 /perf.)
@@ -1331,12 +1347,26 @@ local function HookAuras(plate, unitFrame)
 end
 ns.PlateHookAuras = function(plate, unitFrame)
 	HookAuras(plate, unitFrame)
+	-- (Neither hooked nor wanted: nothing of ours on its icons, nothing to do.)
+	local auras = unitFrame and unitFrame.AurasFrame
+	if auras and not auraHooked[auras] and not centered[auras] and next(grown) == nil and not (plate and plate.gameCopy)
+		and not ns.plateAuraWork.Wanted() then return end
 	ns.Guard(AuraLook, plate, unitFrame)
 end
--- (Every plate's auras again: a setting changed. Nameplate Quick's page refresh.)
+-- (Every plate's auras again: a setting changed. Nameplate Quick's page refresh, and a profile loaded,
+-- a theme picked or the settings closed. Wanted now: the plates up hooked first.)
 function ns.RefreshPlateAuraLooks()
+	ns.plateAuraWork.numbersAgain()
+	if ns.plateAuraWork.Wanted() and C_NamePlate and C_NamePlate.GetNamePlates then
+		local ok, plates = pcall(C_NamePlate.GetNamePlates)
+		for _, plate in ipairs(ok and type(plates) == "table" and plates or {}) do
+			if plate.UnitFrame then HookAuras(plate, plate.UnitFrame) end
+		end
+	end
 	for _, known in pairs(auraHooked) do ns.Guard(AuraLook, known.plate, known.unitFrame) end
+	if ns.plateLayoutWatch.Rewatch then ns.plateLayoutWatch.Rewatch() end
 end
+if ns.Listen then ns.Listen("SETTINGS_CHANGED", function() ns.RefreshPlateAuraLooks() end) end
 ns.PlateAuraLook = AuraLook
 
 -- What a part hangs on, as the game (or the layout) has it: a part's key,
@@ -1380,6 +1410,7 @@ end
 -- layout on and no center shift: { parts = { [key] = { left, right } } }.
 -- (Cached per layout until it changes.)
 Extents = function(layout, noLevel)
+	if not ns.plateLayoutWatch.on then ns.plateLayoutWatch.Fresh() end -- (plate CVars unheard: see Recipe)
 	local byLevel = extentsCache[layout]
 	local cached = byLevel and byLevel[noLevel and "noLevel" or "level"]
 	if cached and cached.version == version then return cached end
@@ -1475,13 +1506,48 @@ function ns.PlateLayoutChanged()
 		-- (The class icon, ours: placed again whatever the layout, its spot back with it off.)
 		if ns.PlacePlateIcons then ns.PlacePlateIcons(plate) end
 	end)
+	ns.plateLayoutWatch.Rewatch()
 end
 
+-- (On but unchanged costs nothing, the user 2026-12-03: plates added, plate CVars and loading screens
+-- heard only while a layout moves something (Active) or the aura icons' look is wanted; asked again
+-- as the layout changes (ns.PlateLayoutChanged), the aura settings refresh and settings bumps. While
+-- not heard, a plate style or size changed is caught as the previews next read the recipe (Fresh).
+-- On ns: this chunk is at Lua's 200-local cap.)
 local events = CreateFrame("Frame")
-events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
-events:RegisterEvent("CVAR_UPDATE")
-events:RegisterEvent("PLAYER_ENTERING_WORLD")
-events:SetScript("OnEvent", function(_, event, name)
+events:RegisterEvent("PLAYER_LOGIN")
+local WATCHED = { "NAME_PLATE_UNIT_ADDED", "CVAR_UPDATE", "PLAYER_ENTERING_WORLD" }
+-- (The plate CVars the recipe was read under, while unheard: changed, the recipe and measures go.)
+function ns.plateLayoutWatch.Fresh()
+	local watch = ns.plateLayoutWatch
+	if watch.on then return end
+	local okS, style = pcall(GetCVar, "nameplateStyle")
+	local okZ, size = pcall(GetCVar, "nameplateSize")
+	style, size = okS and style or nil, okZ and size or nil
+	if style == watch.style and size == watch.size then return end
+	watch.style, watch.size = style, size
+	if recipe or measurePlate then
+		recipe, measurePlate = nil, nil
+		version = version + 1
+	end
+end
+function ns.plateLayoutWatch.Rewatch()
+	local watch = ns.plateLayoutWatch
+	local want = (Active() or ns.plateAuraWork.Wanted()) and true or false
+	if want == watch.on then return end
+	if want then watch.Fresh() end -- (what was missed while unheard)
+	watch.on = want
+	for _, event in ipairs(WATCHED) do
+		pcall(want and events.RegisterEvent or events.UnregisterEvent, events, event)
+	end
+end
+events:SetScript("OnEvent", function(self, event, name)
+	if event == "PLAYER_LOGIN" then
+		self:UnregisterEvent(event)
+		active = nil
+		ns.plateLayoutWatch.Rewatch()
+		return
+	end
 	if event == "NAME_PLATE_UNIT_ADDED" then
 		local plate = C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(name)
 		-- (Its aura icons' looks with the layout off too: Debuff numbers is Nameplate Style's.)

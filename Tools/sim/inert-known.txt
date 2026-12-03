@@ -1,0 +1,18 @@
+# Leftovers of "on but unchanged = off" already looked at (Tools/sim/inert.py,
+# Tools/inert-plan.md). A line: hub, kind, a piece of the item (2+ spaces or
+# tabs between); '#' a note. A row matching one is listed as KNOWN, not a
+# FAIL. Each with its why; add one only with that why.
+
+# Chat bubbles' look runs while a bubble's up: Bubbles Style's default isn't
+# the game's look (decision 2026-12-03: defaults stay as they are).
+style  LOOP  Bubbles.lua:
+
+# Each second, returns at once unless the settings moved (ns.settingsStamp).
+*  TIMER  CustomTriggers.lua:
+
+# Low health's flash hold: one CVar read a second. A return there broke
+# vitalsflash (it sets settings by hand), so kept (Atmosphere helper, 2026-12-03).
+*  TIMER  LowHealth.lua:
+
+# The time of day, every 15 s: for the zone and day cards, cheap.
+*  TIMER  TimeOfDay.lua:

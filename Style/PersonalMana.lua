@@ -350,7 +350,9 @@ end
 -- Shown or not (the Style page's settings changing, your spec or form
 -- changing). dressing: the Style page's own call, which dresses it next;
 -- else a bar just made is dressed here.
+local Hear -- (below: the power events heard only while the bar's ticked)
 local function Update(dressing)
+	if Hear then Hear() end
 	local want = Wanted()
 	local made = bar
 	if want and not Make() then want = false end
@@ -417,8 +419,25 @@ watcher:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
 watcher:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
 watcher:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
 watcher:RegisterUnitEvent("UNIT_MAXPOWER", "player")
-watcher:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
-watcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+-- (Every mana tick and cast: only while the bar's ticked (prdMana, off to
+-- start with, and its row on), for when you last used mana. Off, they read
+-- mana for a bar that can't come up. 2026-12-03, Tools/inert-plan.md.)
+local hearing = false
+function Hear()
+	local want = ns.db and ns.db.prdMana and ns.PersonalResourcesOn(nil, "prdmana") and true or false
+	if want == hearing then return end
+	hearing = want
+	if want then
+		lastMana = nil -- (unheard till now: no drop to tell from it)
+		watcher:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
+		watcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+	else
+		watcher:UnregisterEvent("UNIT_POWER_FREQUENT")
+		watcher:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+	end
+end
+ns.PersonalManaHearing = function() return hearing end -- (for the offline matrix)
+if ns.Listen then ns.Listen("SETTINGS_CHANGED", function() if ns.db then Update() end end) end
 -- (A cast that costs mana, for when mana itself is secret.)
 local function CostsMana(spellID)
 	local getCost = C_Spell and C_Spell.GetSpellPowerCost

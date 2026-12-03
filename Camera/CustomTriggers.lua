@@ -1041,8 +1041,21 @@ end
 -- reset with nothing else asking for the rows.)
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("PLAYER_LOGIN")
+-- (Each second only when the settings moved (ns.BumpSettings: a profile
+-- loaded or reset, a page, a test): with none, the same work for the same
+-- answer, 0.8 KB/s on the replay bench's city minute, Tools/sim/inert.py,
+-- 2026-12-03. The Triggers page's own edits sync at once, as before.)
+local syncedAt = -1
 loader:SetScript("OnEvent", function()
 	ns.SyncCustomTriggers()
-	if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(1, ns.SyncCustomTriggers) end
+	syncedAt = ns.settingsStamp or -1
+	if C_Timer and C_Timer.NewTicker then
+		C_Timer.NewTicker(1, function()
+			local stamp = ns.settingsStamp
+			if stamp ~= nil and stamp == syncedAt then return end
+			syncedAt = stamp or -1
+			ns.SyncCustomTriggers()
+		end)
+	end
 end)
 end) -- (ns.Module "cameras")

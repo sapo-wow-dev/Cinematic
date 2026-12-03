@@ -36,6 +36,46 @@ local function Look()
 	return ns.StyleLook("tooltipStyle")
 end
 
+-- On but unchanged costs nothing (Tools/inert-plan.md, the user 2026-12-03):
+-- every look the game's (the page's defaults on theme "game"), no hook, no
+-- write to the game's tooltips, fonts or bar. Whether anything is changed,
+-- and whether the health bar is (BarDressed), kept (ns.SettingsGate).
+-- (The game's bar is 8 high: GameTooltip.xml's StatusBar, <Size y="8"/>,
+-- read in the game's own UI code for Forever, 2026-12-03. So Height 8, the
+-- default, is the game's.)
+local GAME_BAR_HEIGHT = 8
+local function EdgeMovesBar(look)
+	local kind = ns.StyleBorder(look, "tooltipEdge")
+	return kind == "line" or kind == "colored"
+end
+local function BarDressed(look)
+	if (look.tooltipBar or "under") ~= "under" then return true end
+	local height = tonumber(look.tooltipBarHeight)
+	if height and height ~= GAME_BAR_HEIGHT then return true end
+	if ns.StyleTexturePath and ns.StyleTexturePath(look.tooltipBarTexture, true) then return true end
+	if look.tooltipBarColor == "custom" or (look.tooltipGradient or "off") ~= "off" then return true end
+	if (tonumber(look.tooltipBarGround) or 0) > 0 then return true end
+	-- (A panel with a line or a shape moves the bar clear of it: ns.TooltipBarSpot.)
+	return EdgeMovesBar(look) or look.tooltipBack == "custom" or look.tooltipBack == "dark"
+end
+local function Dressed(look)
+	if look.tooltipBack == "custom" or look.tooltipBack == "dark" then return true end
+	if (tonumber(look.tooltipAlpha) or 1) ~= 1 then return true end
+	if (look.tooltipEdge or "game") ~= "game" then return true end
+	if (look.tooltipFont or "game") ~= "game" or (tonumber(look.tooltipTextSize) or 1) ~= 1
+		or (tonumber(look.tooltipOutline) or 0) ~= 0 then return true end
+	local shadow = look.tooltipShadow
+	if shadow == "on" or shadow == "none" or shadow == "soft" then return true end
+	if look.tooltipNames == "class" then return true end
+	return BarDressed(look)
+end
+local Live, LiveAgain = ns.SettingsGate(function()
+	return ns.StyleOn("tooltipStyle") and Dressed(Look())
+end)
+local BarLive, BarLiveAgain = ns.SettingsGate(function()
+	return ns.StyleOn("tooltipStyle") and BarDressed(Look())
+end)
+
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local DARK = { 0.03, 0.03, 0.04 }
 
@@ -228,16 +268,20 @@ local barLook, barBusy
 -- (And its gradient, from the color it has (ours, else the game's for the
 -- unit, as set or read; secret: flat), the way the page says. 2026-11-19.)
 local function Known(v) return type(v) == "number" and not (issecretvalue and issecretvalue(v)) end
+-- (barColorOn: a color or gradient of ours. Neither, and none left on the
+-- bar: the game's set costs one look. Its color in three locals, not a
+-- table a set. 2026-12-03.)
+local barColorOn = false
 local function BarColor(bar, r, g, b)
-	if barBusy then return end
+	if barBusy or not (barColorOn or bar.cineShaded) then return end
 	local look = barLook
 	barBusy = true
-	local c
+	local cr, cg, cb
 	if look and look.tooltipBarColor == "custom" then
-		c = { look.tooltipBarR or 0, look.tooltipBarG or 0.83, look.tooltipBarB or 0 }
-		bar:SetStatusBarColor(c[1], c[2], c[3])
+		cr, cg, cb = look.tooltipBarR or 0, look.tooltipBarG or 0.83, look.tooltipBarB or 0
+		bar:SetStatusBarColor(cr, cg, cb)
 	elseif Known(r) and Known(g) and Known(b) then
-		c = { r, g, b }
+		cr, cg, cb = r, g, b
 	end
 	local fade = look and ns.UnitStyleFade and ns.UnitStyleFade(look, "tooltip", "tooltipGradDir")
 	local fill = bar:GetStatusBarTexture()
@@ -245,8 +289,8 @@ local function BarColor(bar, r, g, b)
 	-- whatever color it gives the unit, read or not: the whole-bar layer
 	-- needs none.)
 	if fade and fill then
-		if look.tooltipBarColor == "custom" and c then
-			ns.UnitStyleSetFade(fill, c[1], c[2], c[3], fade)
+		if look.tooltipBarColor == "custom" and cr then
+			ns.UnitStyleSetFade(fill, cr, cg, cb, fade)
 		else
 			ns.UnitStyleFadeOnly(fill, fade)
 		end
@@ -258,15 +302,24 @@ local function BarColor(bar, r, g, b)
 	end
 	barBusy = false
 end
+-- (barWorn: the bar has a look of ours on it now; put back once, then left be.)
+local barWorn = false
 local function DressBar(bar, tooltip, look)
-	if not bar or (not look and not barOwn) then return end
+	if not bar or (not look and not barWorn) then return end
+	barWorn = look ~= nil
 	if not bar.cineGround then
 		bar.cineGround = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
 		bar.cineGround:SetAllPoints()
-		hooksecurefunc(bar, "SetStatusBarColor", BarColor)
 	end
 	bar.cineGround:SetColorTexture(0, 0, 0, look and tonumber(look.tooltipBarGround) or 0)
 	barLook = look
+	barColorOn = look ~= nil and (look.tooltipBarColor == "custom" or (look.tooltipGradient or "off") ~= "off")
+	-- (The game sets its color for each unit: hooked only once a color or
+	-- gradient of ours wants it put on again. A hook can't be taken off: it rests.)
+	if barColorOn and not bar.cineColorHooked then
+		bar.cineColorHooked = true
+		hooksecurefunc(bar, "SetStatusBarColor", BarColor)
+	end
 	BarColor(bar)
 	if not barOwn then
 		local texture = bar:GetStatusBarTexture()
@@ -347,6 +400,7 @@ end
 
 -- The name line of a unit's tooltip in its class or reaction color.
 local function ColorName(tooltip)
+	if not Live() then return end
 	local look = Look()
 	if not (ns.StyleOn("tooltipStyle") and look.tooltipNames == "class") then return end
 	local ok, _, unit = pcall(tooltip.GetUnit, tooltip)
@@ -360,7 +414,8 @@ local function ColorName(tooltip)
 end
 
 local function Apply(tooltip)
-	local active = ns.StyleOn("tooltipStyle")
+	-- (Page on with every look the game's: as off. 2026-12-03.)
+	local active = Live()
 	-- (This tooltip not dressed since its last put-back: nothing to do.
 	-- Audit 2026-11-25: any skin or faded piece made, the preview's too, ran it all.)
 	if not active and not worn[tooltip] then return end
@@ -369,28 +424,45 @@ local function Apply(tooltip)
 end
 
 -- Every tooltip again, and the fonts and bar (the page's settings changing).
+-- (dressed: a look of ours put on by the last pass. Every look the game's
+-- and nothing to put back: nothing to do, no hook made. 2026-12-03.)
+local hooked, dressed = false, false
+local Hook -- (below)
+-- (Also after a profile loaded, a theme picked, the settings window closed,
+-- and at login: each a settings write, its kept answers asked afresh.)
 function ns.RefreshTooltipStyle()
-	local look = ns.StyleOn("tooltipStyle") and Look() or nil
+	LiveAgain()
+	BarLiveAgain()
+	local live = Live()
+	if not live and not dressed then return end
+	if live and not hooked then Hook() end
+	dressed = live
+	local look = live and Look() or nil
 	DressFonts(look)
 	if GameTooltip then
 		local bar = _G.GameTooltipStatusBar or GameTooltip.StatusBar
-		DressBar(bar, GameTooltip, look)
-		if bar and bar.cineGround then ns.DressBarShape(bar, bar.cineGround, not look) end
+		local barLook = look and BarLive() and look or nil
+		DressBar(bar, GameTooltip, barLook)
+		if bar and bar.cineGround then ns.DressBarShape(bar, bar.cineGround, not barLook) end
 	end
 	for _, name in ipairs(TOOLTIPS) do
 		local tooltip = _G[name]
 		if tooltip and tooltip.NineSlice then Apply(tooltip) end
 	end
 end
+-- (A profile loaded, a theme picked, the settings window closed.)
+local loggedIn = false
+ns.Listen("SETTINGS_CHANGED", function()
+	if loggedIn then ns.RefreshTooltipStyle() end
+end)
 
-local hooked = false
-local function Hook()
+function Hook()
 	if hooked then return end
 	hooked = true
 	for _, name in ipairs(TOOLTIPS) do
 		local tooltip = _G[name]
 		if tooltip and tooltip.HookScript then
-			tooltip:HookScript("OnShow", Apply)
+			ns.TimedHookScript("Style/TooltipStyle.lua", tooltip, "OnShow", Apply)
 		end
 	end
 	-- (The game sets a tooltip's colors again as it fills it.)
@@ -410,12 +482,17 @@ local function Hook()
 			ColorName(tooltip)
 		end)
 	end
-	ns.RefreshTooltipStyle()
 end
 
+-- (At login only once a look isn't the game's; else at the first refresh
+-- that wants it.)
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("PLAYER_LOGIN")
-loader:SetScript("OnEvent", function() Hook() end)
+loader:SetScript("OnEvent", function(self)
+	self:UnregisterAllEvents()
+	loggedIn = true
+	ns.RefreshTooltipStyle()
+end)
 
 -- The page's preview: an enemy's tooltip with its health bar, and an epic
 -- item's, dressed by the same code (and in the same font objects).

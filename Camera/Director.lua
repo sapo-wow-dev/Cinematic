@@ -30,12 +30,15 @@ ns.directorStats = stats
 -- frame's, for the orbit).
 function ns.WakeDirector(why)
 	wake = wake or why or "?"
+	-- (Asleep, Enable Cameras off: asked whether it's wanted again, a kept answer.)
+	if ns.SyncDirector and not ns.DirectorLive() then ns.SyncDirector() end
 end
 -- A scene or trigger setting changed (ns.CameraRowsChanged): what's kept per
 -- decision (ns.ActiveEvent, ns.PerDecision's) is worked out afresh as next
 -- asked, and the scene on the next step.
 function ns.DirectorSettingsChanged()
 	ns.directorGen = (ns.directorGen or 0) + 1
+	if ns.AnyCameraWantedAgain then ns.AnyCameraWantedAgain() end -- (Enable Cameras may have changed too)
 	ns.WakeDirector("settings")
 	if ns.WakeScriptWatcher then ns.WakeScriptWatcher() end
 end
@@ -109,6 +112,11 @@ local function Decide(why, onTick)
 			ns.Print(("director: %s -> %s (%s)"):format(tostring(before), tostring(scene.cam), why))
 		end
 	end
+	-- (Awake for something started by hand, now over, with nothing picked:
+	-- asleep again. A kept answer first: picked, nothing more is asked.)
+	if ns.AnyCameraWanted and not ns.AnyCameraWanted() and ns.DirectorLive() and not ns.DirectorStartedByHand() then
+		ns.SyncDirector()
+	end
 	return scene
 end
 
@@ -180,10 +188,118 @@ local function OnUpdate(_, elapsed)
 end
 -- (Timed: the every-frame look before a step. 2026-11-28 profiler audit.)
 OnUpdate = ns.Profiled("Camera director guard", OnUpdate)
--- (A plain flag: asked several times a frame.)
-local running = false
+-- On but unchanged costs nothing (the user, 2026-12-03; Tools/inert-plan.md):
+-- with Enable Cameras off (or the Cameras hub above it), no camera, scene,
+-- trigger or script of ours can start (ns.CameraOffBesidesRows,
+-- ns.TriggerRowNow, the script watcher all say so), so nothing reads the
+-- scene: the director sleeps, its frame and wake events off. Its last
+-- decision is made with the cameras off, so what it left (ns.activeCam) is
+-- what it'd keep deciding. ns.AnyCameraWanted: that answer, kept
+-- (ns.SettingsGate, Core.lua); every setting it goes by is a switch.
+-- (When unsure: wanted.)
+-- Enable Cameras on with nothing under it picked is off too (the user's "on
+-- but nothing picked = off"): every trigger's rows (Scenes and Triggers
+-- pages, your own triggers too) ticked off or set to no camera, no music
+-- and no CineMode (ns.TriggerAnyRow); every camera the director decides
+-- (death, flight, walk, run, AFK, cozy, vista, fish, tele, quest, chat) goes
+-- by those rows (ns.CameraRowsOff, ns.ActiveEvent), and a script plays only
+-- from a row or by hand. The Shoulder Cam, the Skyriding Cam and the login
+-- zoom count as picked (the director's scene isn't proven unused by them).
+-- Started by hand (a key, the camera wheel, a Test button, a script played
+-- by hand) or sitting down: woken for it, ns.DirectorStartedByHand below.
+local function CamerasPicked()
+	if ns.PageOn ~= nil and not ns.PageOn("cameraModes") then return false end
+	local db = ns.db
+	if not db or not ns.CAMERA_TRIGGERS or not ns.TriggerAnyRow or not ns.PageOn then return true end
+	if ns.Setting("shoulderCam") or ns.Setting("loginZoom") or (ns.isRetail and ns.Setting("skyrideCam")) then
+		return true
+	end
+	for _, trigger in ipairs(ns.CAMERA_TRIGGERS) do
+		local key = trigger.key
+		if ns.TriggerAnyRow(key) or ns.TriggerAnyRow(key, "music") or ns.TriggerAnyRow(key, "cine") then
+			return true
+		end
+	end
+	return false
+end
+local AnyCameraWanted, AnyCameraWantedAgain = ns.SettingsGate(function()
+	-- (An error in it: wanted.)
+	local ok, picked = pcall(CamerasPicked)
+	return not ok or picked
+end)
+ns.AnyCameraWanted, ns.AnyCameraWantedAgain = AnyCameraWanted, AnyCameraWantedAgain
+-- What keeps it awake with nothing picked: a camera started by hand (its key
+-- or the camera wheel: ns.manualCam; the death test), a camera's Test
+-- button, a script playing, or an emote (sitting, a seat...): the scene's
+-- bookkeeping ends it as you move or turn (ns.IsSitting: the campfire card,
+-- the rules' "sitting"). Asked only as it may sleep or wake, not each frame.
+function ns.DirectorStartedByHand()
+	return ns.manualCam ~= nil or GetTime() < (ns.deathTestUntil or 0) or ns.cameraTesting or ns.testTravel ~= nil
+		or (ns.PlayingCameraScript ~= nil and ns.PlayingCameraScript() ~= nil)
+		or (ns.EmoteEventNow ~= nil and ns.EmoteEventNow() ~= nil)
+end
+-- (Plain flags: asked several times a frame. running: the addon's, Core.lua;
+-- live: running and wanted, the frame and its events on.)
+local running, live = false, false
+-- (Running: on, deciding while awake; its answers kept per decision either
+-- way, asleep ones held till it wakes or a setting changes. Live: awake.)
 function ns.DirectorRunning()
 	return running
+end
+function ns.DirectorLive()
+	return live
+end
+local WAKE_EVENTS, UNIT_WAKE_EVENTS
+-- (Asleep but running: dying and coming back are still decided, a frame
+-- later (the game's own handlers first), for what reads ns.scene.dead (the
+-- frames' pass, Frames.lua). Rare events: no cost.)
+local ASLEEP_EVENTS = { PLAYER_DEAD = true, PLAYER_ALIVE = true, PLAYER_UNGHOST = true }
+local function SetLive(on)
+	if on == live then return end
+	live = on
+	-- (Going to sleep: one last decision, with nothing picked now. The
+	-- standing-still timer then starts afresh as it wakes: one kept while
+	-- asleep would start the AFK camera at once.)
+	if not on and running then
+		Decide("asleep", false)
+		ns.stillSince = nil
+	end
+	frame:SetScript("OnUpdate", on and OnUpdate or nil)
+	for _, event in ipairs(WAKE_EVENTS) do
+		if on or (running and ASLEEP_EVENTS[event]) then pcall(frame.RegisterEvent, frame, event)
+		else frame:UnregisterEvent(event) end
+	end
+	for _, event in ipairs(UNIT_WAKE_EVENTS) do
+		if on then pcall(frame.RegisterUnitEvent, frame, event, "player") else frame:UnregisterEvent(event) end
+	end
+	-- (With the director off the script watcher works the trigger out each
+	-- frame itself, so it's woken to run; on, it sleeps between decisions.)
+	if ns.WakeScriptWatcher then ns.WakeScriptWatcher() end
+end
+-- (Asked again as the settings change: ns.BumpSettings, a scene or trigger
+-- row (ns.DirectorSettingsChanged), a wake from elsewhere while asleep.)
+local HookHandStarts
+function ns.SyncDirector()
+	SetLive(running and (AnyCameraWanted() or ns.DirectorStartedByHand()))
+	-- (Asleep with Enable Cameras on: a start by hand can come. Off, none
+	-- starts anything: no hooks.)
+	if running and not live and ns.PageOn and ns.PageOn("cameraModes") then HookHandStarts() end
+end
+-- (Started by hand with nothing picked: Core.lua's key and wheel start, a
+-- Test button, a script played: woken at once. Hooked the first time it
+-- sleeps with Enable Cameras on (all loaded by then), never otherwise.)
+local handHooked = false
+HookHandStarts = function()
+	if handHooked then return end
+	handHooked = true
+	local function Sync() ns.SyncDirector() end
+	if Cinematic_StartCam then hooksecurefunc("Cinematic_StartCam", Sync) end
+	if ns.CameraTestStart then hooksecurefunc(ns, "CameraTestStart", Sync) end
+	if ns.PlayCameraScript then hooksecurefunc(ns, "PlayCameraScript", Sync) end
+end
+-- (An emote, sitting or a seat noted while asleep: Camera.lua.)
+function ns.DirectorNoteEmote()
+	if running and not live then ns.SyncDirector() end
 end
 function ns.SetDirectorRunning(on)
 	on = on and true or false
@@ -191,32 +307,44 @@ function ns.SetDirectorRunning(on)
 		-- (Counted from here for /cine debug director, not from loading in.)
 		stats.decides, stats.wakes, stats.ticks, stats.tickChanges, stats.since = 0, 0, 0, 0, GetTime()
 	end
+	local was = running
 	running = on
-	frame:SetScript("OnUpdate", on and OnUpdate or nil)
-	-- (With the director off the script watcher works the trigger out each
-	-- frame itself, so it's woken to run; on, it sleeps between decisions.)
-	if ns.WakeScriptWatcher then ns.WakeScriptWatcher() end
+	ns.SyncDirector()
+	-- (Asleep either way: only the asleep events change.)
+	if not live and was ~= on then
+		for event in pairs(ASLEEP_EVENTS) do
+			if on then pcall(frame.RegisterEvent, frame, event) else frame:UnregisterEvent(event) end
+		end
+	end
 end
+-- (A settings change: the answers kept per decision afresh too, asleep or not.)
+ns.Listen("SETTINGS_CHANGED", function()
+	ns.directorGen = ns.directorGen + 1
+	ns.SyncDirector()
+end)
 
-local WAKE_EVENTS = {
+WAKE_EVENTS = {
 	"PLAYER_FLAGS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
 	"PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
 	"PLAYER_CAMPING", "PLAYER_QUITING", "LOGOUT_CANCEL",
 	"PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "LOADING_SCREEN_DISABLED",
 	"PLAYER_MOUNT_DISPLAY_CHANGED",
 }
-local UNIT_WAKE_EVENTS = {
+UNIT_WAKE_EVENTS = {
 	"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START",
 	"UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_AURA",
 }
-for _, event in ipairs(WAKE_EVENTS) do
-	pcall(frame.RegisterEvent, frame, event)
-end
-for _, event in ipairs(UNIT_WAKE_EVENTS) do
-	pcall(frame.RegisterUnitEvent, frame, event, "player")
+-- (Registered while it runs and is wanted: SetLive above. Asleep, the
+-- asleep events' decision a frame later: one function, no closure.)
+local function AsleepDecide()
+	if running and not live then Decide("asleep", false) end
 end
 frame:SetScript("OnEvent", function(_, event)
-	ns.WakeDirector(event)
+	if live then
+		ns.WakeDirector(event)
+	elseif C_Timer and C_Timer.After then
+		C_Timer.After(0, AsleepDecide)
+	end
 end)
 
 -- Worked out once per decision (once a frame while it isn't running):

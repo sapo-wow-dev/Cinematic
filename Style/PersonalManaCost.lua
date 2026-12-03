@@ -104,7 +104,9 @@ end
 
 -- Shown again: the cast starting or ending, your mana or its bars changing,
 -- the page's settings. (The mana after the cast: PersonalManaText.lua.)
+local Sync -- (below: its events heard only while Mana text is on)
 local function Update()
+	if Sync then Sync() end
 	if ns.UpdateManaAfter then ns.UpdateManaAfter(casting and not paid and cost or nil, ManaBars()) end
 end
 ns.UpdateManaCost = Update
@@ -128,7 +130,7 @@ end
 local function SetPaid()
 	paid = true
 	if castSpell then AtStart()[castSpell] = true end
-	Trace("PAID (seen paying at its start): " .. Shown(castSpell))
+	if ns.LogDetailOn and ns.LogDetailOn() then Trace("PAID (seen paying at its start): " .. Shown(castSpell)) end
 end
 
 local function CheckPaid()
@@ -165,14 +167,17 @@ local function Start(castGUID, spellID)
 	if learned then paid = true end
 	CheckPaid()
 	traceUntil = now + 2
-	local seen = {}
-	for _, change in ipairs(changes) do
-		seen[#seen + 1] = ("%.3fs ago from %s"):format(now - change.at, Shown(change.before))
+	-- (The trace's line built only when it'll be logged: every cast made it, 2026-12-03.)
+	if ns.LogDetailOn and ns.LogDetailOn() then
+		local seen = {}
+		for _, change in ipairs(changes) do
+			seen[#seen + 1] = ("%.3fs ago from %s"):format(now - change.at, Shown(change.before))
+		end
+		Trace(("START %s guid %s: cost %s, mana now %s, last event mana %s, changes [%s], start mana %s%s, learned %s, stopped %s, paid %s")
+			:format(Shown(castSpell), Shown(castGUID), Shown(cost), Shown(UnitPower("player", MANA)), Shown(lastMana),
+				table.concat(seen, "; "), Shown(startMana), early and " (taken before)" or "", tostring(learned),
+				stoppedAt and ("%.3fs ago"):format(now - stoppedAt) or "never", tostring(paid)))
 	end
-	Trace(("START %s guid %s: cost %s, mana now %s, last event mana %s, changes [%s], start mana %s%s, learned %s, stopped %s, paid %s")
-		:format(Shown(castSpell), Shown(castGUID), Shown(cost), Shown(UnitPower("player", MANA)), Shown(lastMana),
-			table.concat(seen, "; "), Shown(startMana), early and " (taken before)" or "", tostring(learned),
-			stoppedAt and ("%.3fs ago"):format(now - stoppedAt) or "never", tostring(paid)))
 	Update()
 	-- (What's on each mana bar besides its fill, an addon's or the game's, by name.)
 	if ns.LogDetailOn and ns.LogDetailOn() then
@@ -224,16 +229,31 @@ function ns.DescribeManaCost()
 		learned, last)
 end
 
+-- (Its events only while Mana text is on (manaAfterCast, off to start with):
+-- with it off they read every cast and mana tick for numbers nothing shows.
+-- A loading screen always, to look again. 2026-12-03, Tools/inert-plan.md.)
 local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
-watcher:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
-watcher:RegisterUnitEvent("UNIT_SPELLCAST_STOP", "player")
-watcher:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
-watcher:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
-watcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-watcher:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
-watcher:RegisterUnitEvent("UNIT_MAXPOWER", "player")
-watcher:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
+local CAST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
+	"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_DISPLAYPOWER", "UNIT_MAXPOWER", "UNIT_POWER_FREQUENT" }
+local hearing = false
+function Sync()
+	local db = ns.db
+	local want = db and db.manaAfterCast and (not ns.PersonalResourcesOn or ns.PersonalResourcesOn(db, "prdmana")) and true
+		or false
+	if want == hearing then return end
+	hearing = want
+	for _, event in ipairs(CAST_EVENTS) do
+		if want then watcher:RegisterUnitEvent(event, "player") else watcher:UnregisterEvent(event) end
+	end
+	if not want then
+		-- (Unheard from now: nothing kept that would go stale.)
+		casting, cost, paid, startMana, castSpell, lastMana, stoppedAt = nil, nil, nil, nil, nil, nil, nil
+		wipe(changes)
+	end
+end
+ns.ManaCostHearing = function() return hearing end -- (for the offline matrix)
+if ns.Listen then ns.Listen("SETTINGS_CHANGED", function() if ns.db then Update() end end) end
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
 watcher:SetScript("OnEvent", ns.Profiled("Personal mana cost events", function(_, event, _, arg2, spellID)
 	-- (The trace lines built only when they'll be logged: built first, every

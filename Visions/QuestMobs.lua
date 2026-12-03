@@ -37,6 +37,47 @@ local spentNames = {} -- [name] = until (time): the same, by name, for SPENT_NAM
 local SPENT_NAME_TIME = 60
 local lastSpent -- (for /cine debug questmob: the last one, { guid, name })
 
+-- The events that keep these answers right (the quest log, unit tokens, your
+-- casts, loot) are listened to only once something asks (ns.IsQuestMob,
+-- ns.IsPassiveQuestMob, ns.QuestLogItems: a Quest Vision tick, a plate row's
+-- quest mobs, the tooltips' No wait for list...), every kept answer dropped
+-- then, as none was kept right meanwhile. They stop as the settings may have
+-- changed (ns.BumpSettings: a profile, the settings window shut), and start
+-- again at the next ask. Nothing asking, no event at all: Quest Vision off,
+-- or on with nothing ticked, costs what it left out does (the user,
+-- 2026-12-03, Tools/inert-plan.md). Each ask: one field read.
+-- (sets: { frame, events = { ... }, unit = "player" or nil }, added as each is
+-- made below; Forget: drops every kept answer, set below; Busy: a cast still
+-- waiting to show progress, kept listening for.)
+local listen = { on = false, sets = {}, Forget = nil, Busy = nil }
+local function Listen(on)
+	if on == listen.on then return end
+	listen.on = on
+	for _, set in ipairs(listen.sets) do
+		for _, event in ipairs(set.events) do
+			if not on then
+				pcall(set.frame.UnregisterEvent, set.frame, event)
+			elseif set.unit then
+				pcall(set.frame.RegisterUnitEvent, set.frame, event, set.unit)
+			else
+				pcall(set.frame.RegisterEvent, set.frame, event) -- (not every client has every event)
+			end
+		end
+	end
+	if on then
+		if listen.Forget then listen.Forget() end
+		if ns.ForgetQuestLogItems then ns.ForgetQuestLogItems() end
+	end
+end
+ns.Listen("SETTINGS_CHANGED", function()
+	if listen.Busy and listen.Busy() then return end
+	Listen(false)
+end)
+-- (For tests: whether its events are listened to now.)
+function ns.QuestMobsListening()
+	return listen.on
+end
+
 local function Known(value)
 	return not (issecretvalue and issecretvalue(value))
 end
@@ -350,7 +391,7 @@ end
 -- loot window, kept for the NPC IDs it came from.
 local looter = CreateFrame("Frame")
 if not ns.isRetail and GetLootSourceInfo then
-	looter:RegisterEvent("LOOT_OPENED")
+	listen.sets[#listen.sets + 1] = { frame = looter, events = { "LOOT_OPENED" } } -- (Listen)
 end
 looter:SetScript("OnEvent", function()
 	KillNames()
@@ -409,6 +450,7 @@ function ns.IsQuestMob(unit, fresh)
 	if not unit then
 		return false
 	end
+	if not listen.on then Listen(true) end -- (its events from the first ask: see Listen)
 	-- (Asked every time, not kept: a mob killed with others in the fight
 	-- doesn't always change the quest log, and its yes would keep its plate up.)
 	local okDead, dead = pcall(UnitIsDead, unit)
@@ -547,6 +589,7 @@ function ns.QuestLogItems(say)
 	if say then
 		return ReadQuestLogItems(say) -- (/cine debug questitem: read afresh, step by step)
 	end
+	if not listen.on then Listen(true) end -- (its events from the first ask: see Listen)
 	local now = GetTime()
 	if not keptItems or now - keptAt >= KEEP_ITEMS then
 		keptItems, keptAt = ReadQuestLogItems(), now
@@ -555,11 +598,9 @@ function ns.QuestLogItems(say)
 end
 do
 	local forgetter = CreateFrame("Frame")
-	for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN",
-		"QUEST_WATCH_LIST_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED",
-		"PLAYER_REGEN_ENABLED" }) do
-		pcall(forgetter.RegisterEvent, forgetter, event)
-	end
+	listen.sets[#listen.sets + 1] = { frame = forgetter, events = { "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED",
+		"QUEST_TURNED_IN", "QUEST_WATCH_LIST_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD",
+		"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" } } -- (Listen)
 	forgetter:SetScript("OnEvent", ns.ForgetQuestLogItems)
 end
 
@@ -632,8 +673,12 @@ local function CheckPending()
 end
 
 local castWatcher = CreateFrame("Frame")
-castWatcher:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
-castWatcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+-- (Only while listening, Listen: with nothing asking, every cast after a
+-- bag or quest change read the whole quest log again for nothing.)
+listen.sets[#listen.sets + 1] = { frame = castWatcher, events = { "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED" },
+	unit = "player" }
+-- (A cast still waiting to show progress: listened to till it's settled.)
+function listen.Busy() return #pending > 0 or aimed ~= nil end
 castWatcher:SetScript("OnEvent", function(_, event, _, a, b, c)
 	if event == "UNIT_SPELLCAST_SENT" then
 		-- (No quest in your log with an item to use: no NPC can be spent, so
@@ -682,22 +727,25 @@ end)
 -- The quest log changed (progress made, a quest taken or handed in): every
 -- answer is read again.
 local watcher = CreateFrame("Frame")
-for _, event in ipairs({ "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "QUEST_ACCEPTED", "QUEST_REMOVED",
-	"QUEST_TURNED_IN", "PLAYER_ENTERING_WORLD" }) do
-	pcall(watcher.RegisterEvent, watcher, event)
+listen.sets[#listen.sets + 1] = { frame = watcher, events = { "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED",
+	"QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "PLAYER_ENTERING_WORLD" } } -- (Listen)
+-- (Every kept answer dropped: the log changed, or listening starts after
+-- none was kept right, Listen.)
+function listen.Forget()
+	itemQuests = nil
+	wipe(answers)
+	wipe(tokenAnswers)
+	wipe(passiveAnswers)
+	barTexts = nil
+	doneTexts = nil
+	killNames = nil
 end
 watcher:SetScript("OnEvent", function()
 	if #pending > 0 then
 		CheckPending()
 	end
-	itemQuests = nil
-	wipe(answers)
-	wipe(tokenAnswers)
-	wipe(passiveAnswers)
+	listen.Forget()
 	settleAt = GetTime() + SETTLE
-	barTexts = nil
-	doneTexts = nil
-	killNames = nil
 	-- (The plates' names from these answers: their timed refresh within
 	-- 0.5 s, as before it slowed to 2 s out of fights. Effects.lua.)
 	if ns.plates and ns.plates.RefreshSoon then ns.plates.RefreshSoon() end
@@ -711,8 +759,10 @@ local TOKEN_EVENTS = {
 	PLAYER_SOFT_ENEMY_CHANGED = "softenemy", PLAYER_SOFT_FRIEND_CHANGED = "softfriend",
 	PLAYER_SOFT_INTERACT_CHANGED = "softinteract",
 }
-for event in pairs(TOKEN_EVENTS) do
-	pcall(tokenWatcher.RegisterEvent, tokenWatcher, event)
+do
+	local events = {}
+	for event in pairs(TOKEN_EVENTS) do events[#events + 1] = event end
+	listen.sets[#listen.sets + 1] = { frame = tokenWatcher, events = events } -- (Listen)
 end
 tokenWatcher:SetScript("OnEvent", function(_, event, unit)
 	local token = TOKEN_EVENTS[event]
@@ -909,6 +959,7 @@ function ns.IsPassiveQuestMob(unit)
 	if not (unit and IsFriendly(unit)) then
 		return false
 	end
+	if not listen.on then Listen(true) end -- (its answers dropped as the log changes: see Listen)
 	local ok, guid = pcall(UnitGUID, unit)
 	guid = ok and type(guid) == "string" and Known(guid) and guid or nil
 	local now = GetTime()
@@ -1026,7 +1077,10 @@ end
 
 local TARGET_EVERY = 0.5
 local targetWatcher = CreateFrame("Frame")
-targetWatcher:RegisterEvent("PLAYER_TARGET_CHANGED")
+-- (A target change listened to only while its loop runs, as asked below:
+-- with the icon off, every target change ran it for nothing. 2026-12-03,
+-- Tools/inert-plan.md.)
+targetWatcher.listening = false
 targetWatcher:SetScript("OnEvent", ns.RefreshTargetQuestIcon)
 -- (Runs only while the target's quest icon is on, or still shows: no loop
 -- at all otherwise.)
@@ -1037,7 +1091,17 @@ ns.FeatureLoop(targetWatcher, function()
 		ns.RefreshTargetQuestIcon()
 	end
 end, function()
-	return ns.QuestVisionSetting("targetQuestIcon") or (targetIcon and targetIcon:IsShown()) and true or false
+	local want = ns.QuestVisionSetting("targetQuestIcon") or (targetIcon and targetIcon:IsShown()) and true or false
+	want = want and true or false
+	if want ~= targetWatcher.listening then
+		targetWatcher.listening = want
+		if want then
+			targetWatcher:RegisterEvent("PLAYER_TARGET_CHANGED")
+		else
+			targetWatcher:UnregisterEvent("PLAYER_TARGET_CHANGED")
+		end
+	end
+	return want
 end, TARGET_EVERY)
 -- (Its page, CineMode or the tick changing (Options.lua, ns.RefreshOutsideCine
 -- call this): the loop asked again at once. Audit 2026-11-25.)

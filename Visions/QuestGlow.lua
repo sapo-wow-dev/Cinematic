@@ -710,29 +710,38 @@ ns.FeatureLoop(ticker, function()
 		UpdateIconHold()
 	end
 end, function()
-	return (ns.db and ns.QuestVisionSetting("questObjectGlow")) or CVARS.active or glow:IsShown()
+	local want = (ns.db and ns.QuestVisionSetting("questObjectGlow")) or CVARS.active or glow:IsShown()
 		or next(hiddenIcons) ~= nil
 		-- (Hide object icons, its own switch, goes by this loop too.)
 		or (ns.db and ns.QuestVisionSetting("hideObjectIcons")) or ICON_CVARS.active
+	want = want and true or false
+	-- (A new plate or soft target listened to only while this loop runs: they
+	-- came about 33 a second in a city for nothing with the glow off, each one
+	-- asking this loop's question again. 2026-12-03, Tools/inert-plan.md.)
+	if want ~= ticker.listening then
+		ticker.listening = want
+		for _, event in ipairs({ "PLAYER_SOFT_INTERACT_CHANGED", "NAME_PLATE_UNIT_ADDED" }) do
+			if want then pcall(ticker.RegisterEvent, ticker, event) else pcall(ticker.UnregisterEvent, ticker, event) end
+		end
+	end
+	return want
 end, CHECK_EVERY)
+-- At once: the game has just shown the icon on the new plate (its own
+-- handler runs first), and soft targeting can hop between several
+-- corpses a second, each hop a flash if left to the next frame.
+ticker:SetScript("OnEvent", function()
+	if Wanted() or CVARS.active then
+		Update()
+	end
+	ns.RunFeatureLoopSoon(ticker) -- (and looked at again on the next frame)
+end)
 
 local watcher = CreateFrame("Frame")
 for _, event in ipairs({ "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "QUEST_ACCEPTED", "QUEST_REMOVED",
-	"QUEST_TURNED_IN", "PLAYER_ENTERING_WORLD", "PLAYER_SOFT_INTERACT_CHANGED", "NAME_PLATE_UNIT_ADDED",
-	"ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS" }) do
+	"QUEST_TURNED_IN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS" }) do
 	pcall(watcher.RegisterEvent, watcher, event)
 end
-watcher:SetScript("OnEvent", function(_, event)
-	if event == "PLAYER_SOFT_INTERACT_CHANGED" or event == "NAME_PLATE_UNIT_ADDED" then
-		-- At once: the game has just shown the icon on the new plate (its own
-		-- handler runs first), and soft targeting can hop between several
-		-- corpses a second, each hop a flash if left to the next frame.
-		if Wanted() or CVARS.active then
-			Update()
-		end
-		ns.RunFeatureLoopSoon(ticker) -- (and looked at again on the next frame)
-		return
-	end
+watcher:SetScript("OnEvent", function()
 	wipe(answers)
 	objectives = nil
 	needed = nil
@@ -1140,6 +1149,10 @@ do
 	low.events:RegisterEvent("GOSSIP_SHOW")
 	low.events:RegisterEvent("QUEST_GREETING")
 	low.events:SetScript("OnEvent", function(_, event)
+		-- (Learnt only for the quest givers' reveal (ns.QuestGiversRevealed's
+		-- settings): off, no NPC's offers read. 2026-12-03, Tools/inert-plan.md.)
+		local db = ns.db
+		if not (db and db.handleMinimap ~= false and db.minimapQuestGivers == true) then return end
 		local ok, err = pcall(low.Learn, event)
 		if not ok then ns.Log("questgivers", "learning low-level givers failed: " .. tostring(err)) end
 	end)

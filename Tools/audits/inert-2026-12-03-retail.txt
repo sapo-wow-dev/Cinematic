@@ -1,0 +1,1896 @@
+== style, calibrate-city-retail, retail: off against left out
+   jobs in all: 0.1163 -> 0.1727 ms a frame (bench clock, a ranking), 9.54 -> 11.99 KB a second
+FAIL style calibrate-city-retail off: 103 events, 18 hooks, 22 jobs, 3 reads, 1 timer
+  CombatTextStyle.lua (19)
+    EVENT COMBAT_LOG_MESSAGE  CombatTextStyle.lua:2635  x1
+    EVENT GROUP_ROSTER_UPDATE  CombatTextStyle.lua:2018  x1
+    EVENT NAME_PLATE_UNIT_ADDED  CombatTextStyle.lua:2555  x1
+    EVENT NAME_PLATE_UNIT_REMOVED  CombatTextStyle.lua:2556  x1
+    EVENT PLAYER_LOGIN  CombatTextStyle.lua:2557  x1
+    EVENT PLAYER_LOGOUT  CombatTextStyle.lua:1973  x1
+    EVENT PLAYER_LOGOUT  CombatTextStyle.lua:870  x1
+    EVENT PLAYER_REGEN_DISABLED  CombatTextStyle.lua:2663  x1
+    EVENT UNIT_AURA  CombatTextStyle.lua:2661  x1
+    EVENT UNIT_COMBAT  CombatTextStyle.lua:2549  x40
+    EVENT UNIT_COMBAT  CombatTextStyle.lua:2570  x1
+    EVENT UNIT_COMBAT  CombatTextStyle.lua:2672  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  CombatTextStyle.lua:2177  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  CombatTextStyle.lua:2177  x1
+    EVENT UNIT_SPELLCAST_START  CombatTextStyle.lua:2177  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  CombatTextStyle.lua:1606  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  CombatTextStyle.lua:1723  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  CombatTextStyle.lua:2177  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  CombatTextStyle.lua:2662  x1
+  UnitStyle.lua (11)
+    EVENT CVAR_UPDATE  UnitStyle.lua:2947  x1
+    EVENT EDIT_MODE_LAYOUTS_UPDATED  UnitStyle.lua:2947  x1
+    EVENT GROUP_ROSTER_UPDATE  UnitStyle.lua:2947  x1
+    EVENT PLAYER_ENTERING_WORLD  UnitStyle.lua:2949  x1
+    EVENT PLAYER_FOCUS_CHANGED  UnitStyle.lua:2947  x1
+    EVENT PLAYER_LOGIN  UnitStyle.lua:2947  x1
+    EVENT PLAYER_REGEN_ENABLED  UnitStyle.lua:2947  x1
+    EVENT PLAYER_TARGET_CHANGED  UnitStyle.lua:2947  x1
+    EVENT UNIT_DISPLAYPOWER  UnitStyle.lua:2947  x1
+    EVENT UNIT_FACTION  UnitStyle.lua:2947  x1
+    EVENT UNIT_PET  UnitStyle.lua:2947  x1
+  UnitFrameWatch.lua (10)
+    EVENT PLAYER_ENTERING_WORLD  UnitFrameWatch.lua:236  x1
+    EVENT PLAYER_FOCUS_CHANGED  UnitFrameWatch.lua:236  x1
+    EVENT PLAYER_REGEN_DISABLED  UnitFrameWatch.lua:236  x1
+    EVENT PLAYER_REGEN_ENABLED  UnitFrameWatch.lua:236  x1
+    EVENT PLAYER_TARGET_CHANGED  UnitFrameWatch.lua:236  x1
+    EVENT UNIT_CLASSIFICATION_CHANGED  UnitFrameWatch.lua:236  x1
+    EVENT UNIT_DISPLAYPOWER  UnitFrameWatch.lua:236  x1
+    EVENT UNIT_ENTERED_VEHICLE  UnitFrameWatch.lua:236  x1
+    EVENT UNIT_EXITED_VEHICLE  UnitFrameWatch.lua:236  x1
+    EVENT UNIT_LEVEL  UnitFrameWatch.lua:236  x1
+  PersonalManaCost.lua (9)
+    EVENT PLAYER_ENTERING_WORLD  PersonalManaCost.lua:227  x1
+    EVENT UNIT_DISPLAYPOWER  PersonalManaCost.lua:233  x1
+    EVENT UNIT_MAXPOWER  PersonalManaCost.lua:234  x1
+    EVENT UNIT_POWER_FREQUENT  PersonalManaCost.lua:235  x1
+    EVENT UNIT_SPELLCAST_FAILED  PersonalManaCost.lua:230  x1
+    EVENT UNIT_SPELLCAST_INTERRUPTED  PersonalManaCost.lua:231  x1
+    EVENT UNIT_SPELLCAST_START  PersonalManaCost.lua:228  x1
+    EVENT UNIT_SPELLCAST_STOP  PersonalManaCost.lua:229  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  PersonalManaCost.lua:232  x1
+  PersonalMana.lua (7)
+    EVENT PLAYER_ENTERING_WORLD  PersonalMana.lua:414  x1
+    EVENT PLAYER_SPECIALIZATION_CHANGED  PersonalMana.lua:415  x1
+    EVENT UNIT_DISPLAYPOWER  PersonalMana.lua:417  x1
+    EVENT UNIT_MAXPOWER  PersonalMana.lua:418  x1
+    EVENT UNIT_POWER_FREQUENT  PersonalMana.lua:419  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  PersonalMana.lua:420  x1
+    EVENT UPDATE_SHAPESHIFT_FORM  PersonalMana.lua:416  x1
+  QuestTrackerStyle.lua (7)
+    EVENT PLAYER_ENTERING_WORLD  QuestTrackerStyle.lua:449  x1
+    EVENT QUEST_LOG_UPDATE  QuestTrackerStyle.lua:449  x1
+    EVENT QUEST_WATCH_LIST_CHANGED  QuestTrackerStyle.lua:449  x1
+    EVENT SUPER_TRACKING_CHANGED  QuestTrackerStyle.lua:449  x1
+    HOOK  QuestTrackerStyle.lua:415 on ObjectiveTracker_Update  x1
+    HOOK  QuestTrackerStyle.lua:415 on QuestWatch_Update  x1
+    HOOK  QuestTrackerStyle.lua:415 on WatchFrame_Update  x1
+  XpBarStyle.lua (6)
+    EVENT PLAYER_ENTERING_WORLD  XpBarStyle.lua:323  x1
+    EVENT PLAYER_LEVEL_UP  XpBarStyle.lua:327  x1
+    EVENT PLAYER_UPDATE_RESTING  XpBarStyle.lua:327  x1
+    EVENT PLAYER_XP_UPDATE  XpBarStyle.lua:327  x1
+    EVENT UPDATE_EXHAUSTION  XpBarStyle.lua:327  x1
+    EVENT UPDATE_FACTION  XpBarStyle.lua:327  x1
+  PlateCastStyle.lua (5)
+    EVENT ADDON_LOADED  PlateCastStyle.lua:1562  x1
+    EVENT ARENA_OPPONENT_UPDATE  PlateCastStyle.lua:1562  x1
+    EVENT INSTANCE_ENCOUNTER_ENGAGE_UNIT  PlateCastStyle.lua:1562  x1
+    EVENT NAME_PLATE_UNIT_ADDED  PlateCastStyle.lua:1562  x1
+    EVENT PLAYER_ENTERING_WORLD  PlateCastStyle.lua:1562  x1
+  Raid frame dress (5)
+    HOOK  Raid frame dress on CompactUnitFrame_UpdateAll  x1
+    HOOK  Raid frame dress on CompactUnitFrame_UpdateHealthColor  x1
+    HOOK  Raid frame dress on DefaultCompactMiniFrameSetup  x1
+    HOOK  Raid frame dress on DefaultCompactUnitFrameSetup  x1
+    JOB   Raid frame dress  +0.0006 ms/frame  +0.00 KB/s  +0.25 runs/frame
+  Skin.lua (4)
+    HOOK  Skin.lua:457 on Disable  x31
+    HOOK  Skin.lua:457 on Enable  x31
+    HOOK  Skin.lua:457 on SetChecked  x31
+    HOOK  Skin.lua:457 on SetEnabled  x31
+  (game reads) (3)
+    READ  C_NamePlate.GetNamePlateForUnit  +12.3 a second
+    READ  InCombatLockdown  +8.4 a second
+    READ  UnitGUID  +2.6 a second
+  DamageMeterStyle.lua (3)
+    EVENT ADDON_LOADED  DamageMeterStyle.lua:220  x1
+    EVENT PLAYER_ENTERING_WORLD  DamageMeterStyle.lua:219  x1
+    TIMER DamageMeterStyle.lua:223 every 1 s  x1
+  PersonalStyle.lua (3)
+    EVENT PLAYER_LOGIN  PersonalStyle.lua:659  x1
+    EVENT PLAYER_SPECIALIZATION_CHANGED  PersonalStyle.lua:661  x1
+    EVENT UNIT_DISPLAYPOWER  PersonalStyle.lua:660  x1
+  PlateHealthStyle.lua (3)
+    EVENT NAME_PLATE_UNIT_ADDED  PlateHealthStyle.lua:465  x1
+    EVENT PLAYER_ENTERING_WORLD  PlateHealthStyle.lua:467  x1
+    EVENT PLAYER_REGEN_ENABLED  PlateHealthStyle.lua:468  x1
+  PlateLayout.lua (3)
+    EVENT CVAR_UPDATE  PlateLayout.lua:1481  x1
+    EVENT NAME_PLATE_UNIT_ADDED  PlateLayout.lua:1480  x1
+    EVENT PLAYER_ENTERING_WORLD  PlateLayout.lua:1482  x1
+  RaidStyle.lua (3)
+    EVENT GROUP_ROSTER_UPDATE  RaidStyle.lua:342  x1
+    EVENT PLAYER_LOGIN  RaidStyle.lua:342  x1
+    EVENT PLAYER_REGEN_ENABLED  RaidStyle.lua:342  x1
+  SelfTextStyle.lua (3)
+    EVENT ADDON_LOADED  SelfTextStyle.lua:607  x1
+    EVENT PLAYER_ENTERING_WORLD  SelfTextStyle.lua:608  x1
+    EVENT PLAYER_LOGOUT  SelfTextStyle.lua:627  x1
+  TooltipStyle.lua (3)
+    EVENT PLAYER_LOGIN  TooltipStyle.lua:416  x1
+    HOOK  TooltipStyle.lua:398 on GameTooltip_SetBackdropStyle  x1
+    HOOK  TooltipStyle.lua:398 on SharedTooltip_SetBackdropStyle  x1
+  ActionBarStyle.lua (2)
+    EVENT PLAYER_ENTERING_WORLD  ActionBarStyle.lua:1046  x1
+    EVENT PLAYER_REGEN_ENABLED  ActionBarStyle.lua:1047  x1
+  Checks.lua (2)
+    EVENT DAMAGE_METER_COMBAT_SESSION_UPDATED  Checks.lua:170  x1
+    EVENT PLAYER_SWING  Checks.lua:170  x1
+  InterfaceRecolor.lua (2)
+    EVENT ADDON_LOADED  InterfaceRecolor.lua:643  x1
+    EVENT PLAYER_ENTERING_WORLD  InterfaceRecolor.lua:642  x1
+  MirrorTimerStyle.lua (2)
+    EVENT MIRROR_TIMER_START  MirrorTimerStyle.lua:193  x1
+    EVENT PLAYER_LOGIN  MirrorTimerStyle.lua:192  x1
+  Plate auras refreshed (hook) (2)
+    HOOK  Plate auras refreshed (hook) on RefreshList  x30
+    JOB   Plate auras refreshed (hook)  +0.0000 ms/frame  +0.74 KB/s  +0.05 runs/frame
+  PlateRowLook.lua (2)
+    EVENT NAME_PLATE_UNIT_ADDED  PlateRowLook.lua:332  x1
+    EVENT NAME_PLATE_UNIT_REMOVED  PlateRowLook.lua:331  x1
+  Raid frame name (2)
+    HOOK  Raid frame name on CompactUnitFrame_UpdateName  x1
+    JOB   Raid frame name  +0.0000 ms/frame  +0.00 KB/s  +0.14 runs/frame
+  StyleDemos.lua (2)
+    EVENT PLAYER_LOGIN  StyleDemos.lua:190  x1
+    EVENT PLAYER_REGEN_ENABLED  StyleDemos.lua:191  x1
+  StylePages.lua (2)
+    HOOK  StylePages.lua:600 on FlipPageSwitch  x1
+    HOOK  StylePages.lua:600 on PaintPageSwitches  x1
+  Combat text plates (1)
+    JOB   Combat text plates  +0.0003 ms/frame  +0.00 KB/s  +0.05 runs/frame
+  Feature loop gates (1)
+    JOB   Feature loop gates  +0.0013 ms/frame  +0.00 KB/s  +0.08 runs/frame
+  MinimapStyle.lua (1)
+    EVENT PLAYER_ENTERING_WORLD  MinimapStyle.lua:574  x1
+  Personal mana cost events (1)
+    JOB   Personal mana cost events  +0.0000 ms/frame  +0.00 KB/s  +0.01 runs/frame
+  Personal mana events (1)
+    JOB   Personal mana events  +0.0000 ms/frame  +0.00 KB/s  +0.01 runs/frame
+  ThemeShots.lua (1)
+    EVENT PLAYER_LOGIN  ThemeShots.lua:442  x1
+  Unit portrait dress (1)
+    HOOK  Unit portrait dress on UnitFramePortrait_Update  x1
+  event NAME_PLATE_UNIT_ADDED: frame made at Plates/PlateLayout.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Plates/PlateLayout.lua:1479  +0.0000 ms/frame  +0.92 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Plates/PlateRowLook.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Plates/PlateRowLook.lua:330  +0.0000 ms/frame  +0.05 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Style/CombatTextStyle.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Style/CombatTextStyle.lua:2554  +0.0003 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Style/PlateCastStyle.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Style/PlateCastStyle.lua:1559  +0.0006 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Style/PlateHealthStyle.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Style/PlateHealthStyle.lua:464  +0.0003 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_REMOVED: frame made at Plates/PlateRowLook.lua (1)
+    JOB   event NAME_PLATE_UNIT_REMOVED: frame made at Plates/PlateRowLook.lua:330  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  event NAME_PLATE_UNIT_REMOVED: frame made at Style/CombatTextStyle.lua (1)
+    JOB   event NAME_PLATE_UNIT_REMOVED: frame made at Style/CombatTextStyle.lua:2554  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  event UNIT_POWER_FREQUENT: frame made at Style/PersonalMana.lua (1)
+    JOB   event UNIT_POWER_FREQUENT: frame made at Style/PersonalMana.lua:413  +0.0000 ms/frame  +0.00 KB/s  +0.01 runs/frame
+  event UNIT_POWER_FREQUENT: frame made at Style/PersonalManaCost.lua (1)
+    JOB   event UNIT_POWER_FREQUENT: frame made at Style/PersonalManaCost.lua:226  +0.0000 ms/frame  +0.00 KB/s  +0.01 runs/frame
+  hook CompactUnitFrame_UpdateAll Raid frame dress (1)
+    JOB   hook CompactUnitFrame_UpdateAll Raid frame dress  +0.0003 ms/frame  +0.00 KB/s  +0.06 runs/frame
+  hook CompactUnitFrame_UpdateHealthColor Raid frame dress (1)
+    JOB   hook CompactUnitFrame_UpdateHealthColor Raid frame dress  +0.0003 ms/frame  +0.00 KB/s  +0.04 runs/frame
+  hook CompactUnitFrame_UpdateName Raid frame name (1)
+    JOB   hook CompactUnitFrame_UpdateName Raid frame name  +0.0000 ms/frame  +0.00 KB/s  +0.14 runs/frame
+  hook RefreshList Plate auras refreshed (hook) (1)
+    JOB   hook RefreshList Plate auras refreshed (hook)  +0.0000 ms/frame  +0.74 KB/s  +0.05 runs/frame
+  hook SharedTooltip_SetBackdropStyle TooltipStyle.lua (1)
+    JOB   hook SharedTooltip_SetBackdropStyle TooltipStyle.lua:398  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  timer Style/DamageMeterStyle.lua (1)
+    JOB   timer Style/DamageMeterStyle.lua:223  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+
+== style, calibrate-city-retail, retail: inert against left out
+   jobs in all: 0.1163 -> 0.2083 ms a frame (bench clock, a ranking), 9.54 -> 13.79 KB a second
+   saved: 35 switches on
+FAIL style calibrate-city-retail inert: 105 events, 32 hooks, 30 jobs, 5 reads, 2 timers
+  CombatTextStyle.lua (20)
+    EVENT COMBAT_LOG_MESSAGE  CombatTextStyle.lua:2635  x1
+    EVENT GROUP_ROSTER_UPDATE  CombatTextStyle.lua:2018  x1
+    EVENT NAME_PLATE_UNIT_ADDED  CombatTextStyle.lua:2555  x1
+    EVENT NAME_PLATE_UNIT_REMOVED  CombatTextStyle.lua:2556  x1
+    EVENT PLAYER_LOGIN  CombatTextStyle.lua:2557  x1
+    EVENT PLAYER_LOGOUT  CombatTextStyle.lua:1973  x1
+    EVENT PLAYER_LOGOUT  CombatTextStyle.lua:870  x1
+    EVENT PLAYER_REGEN_DISABLED  CombatTextStyle.lua:2663  x1
+    EVENT UNIT_AURA  CombatTextStyle.lua:2661  x1
+    EVENT UNIT_COMBAT  CombatTextStyle.lua:2549  x40
+    EVENT UNIT_COMBAT  CombatTextStyle.lua:2570  x1
+    EVENT UNIT_COMBAT  CombatTextStyle.lua:2672  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  CombatTextStyle.lua:2177  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  CombatTextStyle.lua:2177  x1
+    EVENT UNIT_SPELLCAST_START  CombatTextStyle.lua:2177  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  CombatTextStyle.lua:1606  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  CombatTextStyle.lua:1723  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  CombatTextStyle.lua:2177  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  CombatTextStyle.lua:2662  x1
+    TIMER CombatTextStyle.lua:2678 every 2 s  x1
+  UnitStyle.lua (17)
+    EVENT CVAR_UPDATE  UnitStyle.lua:2947  x1
+    EVENT EDIT_MODE_LAYOUTS_UPDATED  UnitStyle.lua:2947  x1
+    EVENT GROUP_ROSTER_UPDATE  UnitStyle.lua:2947  x1
+    EVENT PLAYER_ENTERING_WORLD  UnitStyle.lua:2949  x1
+    EVENT PLAYER_FOCUS_CHANGED  UnitStyle.lua:2947  x1
+    EVENT PLAYER_LOGIN  UnitStyle.lua:2947  x1
+    EVENT PLAYER_REGEN_ENABLED  UnitStyle.lua:2947  x1
+    EVENT PLAYER_TARGET_CHANGED  UnitStyle.lua:2947  x1
+    EVENT UNIT_DISPLAYPOWER  UnitStyle.lua:2947  x1
+    EVENT UNIT_FACTION  UnitStyle.lua:2947  x1
+    EVENT UNIT_PET  UnitStyle.lua:2947  x1
+    HOOK  UnitStyle.lua:2746 on SetStatusBarTexture  x20
+    HOOK  UnitStyle.lua:2750 on SetStatusBarColor  x9
+    HOOK  UnitStyle.lua:2768 on SetStatusBarTexture  x10
+    HOOK  UnitStyle.lua:2801 on SetMinMaxValues  x10
+    HOOK  UnitStyle.lua:2801 on SetValue  x10
+    HOOK  UnitStyle.lua:2801 on SetVertexColor  x10
+  UnitFrameWatch.lua (10)
+    EVENT PLAYER_ENTERING_WORLD  UnitFrameWatch.lua:236  x1
+    EVENT PLAYER_FOCUS_CHANGED  UnitFrameWatch.lua:236  x1
+    EVENT PLAYER_REGEN_DISABLED  UnitFrameWatch.lua:236  x1
+    EVENT PLAYER_REGEN_ENABLED  UnitFrameWatch.lua:236  x1
+    EVENT PLAYER_TARGET_CHANGED  UnitFrameWatch.lua:236  x1
+    EVENT UNIT_CLASSIFICATION_CHANGED  UnitFrameWatch.lua:236  x1
+    EVENT UNIT_DISPLAYPOWER  UnitFrameWatch.lua:236  x1
+    EVENT UNIT_ENTERED_VEHICLE  UnitFrameWatch.lua:236  x1
+    EVENT UNIT_EXITED_VEHICLE  UnitFrameWatch.lua:236  x1
+    EVENT UNIT_LEVEL  UnitFrameWatch.lua:236  x1
+  PersonalManaCost.lua (9)
+    EVENT PLAYER_ENTERING_WORLD  PersonalManaCost.lua:227  x1
+    EVENT UNIT_DISPLAYPOWER  PersonalManaCost.lua:233  x1
+    EVENT UNIT_MAXPOWER  PersonalManaCost.lua:234  x1
+    EVENT UNIT_POWER_FREQUENT  PersonalManaCost.lua:235  x1
+    EVENT UNIT_SPELLCAST_FAILED  PersonalManaCost.lua:230  x1
+    EVENT UNIT_SPELLCAST_INTERRUPTED  PersonalManaCost.lua:231  x1
+    EVENT UNIT_SPELLCAST_START  PersonalManaCost.lua:228  x1
+    EVENT UNIT_SPELLCAST_STOP  PersonalManaCost.lua:229  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  PersonalManaCost.lua:232  x1
+  PersonalMana.lua (7)
+    EVENT PLAYER_ENTERING_WORLD  PersonalMana.lua:414  x1
+    EVENT PLAYER_SPECIALIZATION_CHANGED  PersonalMana.lua:415  x1
+    EVENT UNIT_DISPLAYPOWER  PersonalMana.lua:417  x1
+    EVENT UNIT_MAXPOWER  PersonalMana.lua:418  x1
+    EVENT UNIT_POWER_FREQUENT  PersonalMana.lua:419  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  PersonalMana.lua:420  x1
+    EVENT UPDATE_SHAPESHIFT_FORM  PersonalMana.lua:416  x1
+  PlateCastStyle.lua (7)
+    EVENT ADDON_LOADED  PlateCastStyle.lua:1562  x1
+    EVENT ARENA_OPPONENT_UPDATE  PlateCastStyle.lua:1562  x1
+    EVENT INSTANCE_ENCOUNTER_ENGAGE_UNIT  PlateCastStyle.lua:1562  x1
+    EVENT NAME_PLATE_UNIT_ADDED  PlateCastStyle.lua:1562  x1
+    EVENT PLAYER_ENTERING_WORLD  PlateCastStyle.lua:1562  x1
+    HOOK  PlateCastStyle.lua:1424 on SetStatusBarTexture  x30
+    HOOK  PlateCastStyle.lua:1436 on SetStatusBarColor  x30
+  QuestTrackerStyle.lua (7)
+    EVENT PLAYER_ENTERING_WORLD  QuestTrackerStyle.lua:449  x1
+    EVENT QUEST_LOG_UPDATE  QuestTrackerStyle.lua:449  x1
+    EVENT QUEST_WATCH_LIST_CHANGED  QuestTrackerStyle.lua:449  x1
+    EVENT SUPER_TRACKING_CHANGED  QuestTrackerStyle.lua:449  x1
+    HOOK  QuestTrackerStyle.lua:415 on ObjectiveTracker_Update  x1
+    HOOK  QuestTrackerStyle.lua:415 on QuestWatch_Update  x1
+    HOOK  QuestTrackerStyle.lua:415 on WatchFrame_Update  x1
+  PersonalStyle.lua (6)
+    EVENT PLAYER_LOGIN  PersonalStyle.lua:659  x1
+    EVENT PLAYER_SPECIALIZATION_CHANGED  PersonalStyle.lua:661  x1
+    EVENT UNIT_DISPLAYPOWER  PersonalStyle.lua:660  x1
+    HOOK  PersonalStyle.lua:559 on SetStatusBarColor  x1
+    HOOK  PersonalStyle.lua:574 on SetStatusBarColor  x1
+    HOOK  PersonalStyle.lua:596 on SetStatusBarTexture  x1
+  XpBarStyle.lua (6)
+    EVENT PLAYER_ENTERING_WORLD  XpBarStyle.lua:323  x1
+    EVENT PLAYER_LEVEL_UP  XpBarStyle.lua:327  x1
+    EVENT PLAYER_UPDATE_RESTING  XpBarStyle.lua:327  x1
+    EVENT PLAYER_XP_UPDATE  XpBarStyle.lua:327  x1
+    EVENT UPDATE_EXHAUSTION  XpBarStyle.lua:327  x1
+    EVENT UPDATE_FACTION  XpBarStyle.lua:327  x1
+  (game reads) (5)
+    READ  C_NamePlate.GetNamePlateForUnit  +12.3 a second
+    READ  InCombatLockdown  +10.1 a second
+    READ  UnitGUID  +4.0 a second
+    READ  UnitIsTapDenied  +1.4 a second
+    READ  UnitReaction  +1.4 a second
+  Raid frame dress (5)
+    HOOK  Raid frame dress on CompactUnitFrame_UpdateAll  x1
+    HOOK  Raid frame dress on CompactUnitFrame_UpdateHealthColor  x1
+    HOOK  Raid frame dress on DefaultCompactMiniFrameSetup  x1
+    HOOK  Raid frame dress on DefaultCompactUnitFrameSetup  x1
+    JOB   Raid frame dress  +0.0003 ms/frame  +0.04 KB/s  +0.11 runs/frame
+  SelfTextStyle.lua (5)
+    EVENT ADDON_LOADED  SelfTextStyle.lua:607  x1
+    EVENT PLAYER_ENTERING_WORLD  SelfTextStyle.lua:608  x1
+    EVENT PLAYER_LOGOUT  SelfTextStyle.lua:627  x1
+    EVENT PLAYER_REGEN_DISABLED  SelfTextStyle.lua:643  x1
+    EVENT UNIT_POWER_UPDATE  SelfTextStyle.lua:642  x1
+  Skin.lua (4)
+    HOOK  Skin.lua:457 on Disable  x31
+    HOOK  Skin.lua:457 on Enable  x31
+    HOOK  Skin.lua:457 on SetChecked  x31
+    HOOK  Skin.lua:457 on SetEnabled  x31
+  DamageMeterStyle.lua (3)
+    EVENT ADDON_LOADED  DamageMeterStyle.lua:220  x1
+    EVENT PLAYER_ENTERING_WORLD  DamageMeterStyle.lua:219  x1
+    TIMER DamageMeterStyle.lua:223 every 1 s  x1
+  PlateHealthStyle.lua (3)
+    EVENT NAME_PLATE_UNIT_ADDED  PlateHealthStyle.lua:465  x1
+    EVENT PLAYER_ENTERING_WORLD  PlateHealthStyle.lua:467  x1
+    EVENT PLAYER_REGEN_ENABLED  PlateHealthStyle.lua:468  x1
+  PlateLayout.lua (3)
+    EVENT CVAR_UPDATE  PlateLayout.lua:1481  x1
+    EVENT NAME_PLATE_UNIT_ADDED  PlateLayout.lua:1480  x1
+    EVENT PLAYER_ENTERING_WORLD  PlateLayout.lua:1482  x1
+  RaidStyle.lua (3)
+    EVENT GROUP_ROSTER_UPDATE  RaidStyle.lua:342  x1
+    EVENT PLAYER_LOGIN  RaidStyle.lua:342  x1
+    EVENT PLAYER_REGEN_ENABLED  RaidStyle.lua:342  x1
+  TooltipStyle.lua (3)
+    EVENT PLAYER_LOGIN  TooltipStyle.lua:416  x1
+    HOOK  TooltipStyle.lua:398 on GameTooltip_SetBackdropStyle  x1
+    HOOK  TooltipStyle.lua:398 on SharedTooltip_SetBackdropStyle  x1
+  ActionBarStyle.lua (2)
+    EVENT PLAYER_ENTERING_WORLD  ActionBarStyle.lua:1046  x1
+    EVENT PLAYER_REGEN_ENABLED  ActionBarStyle.lua:1047  x1
+  Checks.lua (2)
+    EVENT DAMAGE_METER_COMBAT_SESSION_UPDATED  Checks.lua:170  x1
+    EVENT PLAYER_SWING  Checks.lua:170  x1
+  InterfaceRecolor.lua (2)
+    EVENT ADDON_LOADED  InterfaceRecolor.lua:643  x1
+    EVENT PLAYER_ENTERING_WORLD  InterfaceRecolor.lua:642  x1
+  MirrorTimerStyle.lua (2)
+    EVENT MIRROR_TIMER_START  MirrorTimerStyle.lua:193  x1
+    EVENT PLAYER_LOGIN  MirrorTimerStyle.lua:192  x1
+  Plate auras refreshed (hook) (2)
+    HOOK  Plate auras refreshed (hook) on RefreshList  x30
+    JOB   Plate auras refreshed (hook)  +0.0010 ms/frame  +0.74 KB/s  +0.05 runs/frame
+  PlateRowLook.lua (2)
+    EVENT NAME_PLATE_UNIT_ADDED  PlateRowLook.lua:332  x1
+    EVENT NAME_PLATE_UNIT_REMOVED  PlateRowLook.lua:331  x1
+  Raid frame name (2)
+    HOOK  Raid frame name on CompactUnitFrame_UpdateName  x1
+    JOB   Raid frame name  +0.0003 ms/frame  +0.04 KB/s  +0.14 runs/frame
+  StyleDemos.lua (2)
+    EVENT PLAYER_LOGIN  StyleDemos.lua:190  x1
+    EVENT PLAYER_REGEN_ENABLED  StyleDemos.lua:191  x1
+  StylePages.lua (2)
+    HOOK  StylePages.lua:600 on FlipPageSwitch  x1
+    HOOK  StylePages.lua:600 on PaintPageSwitches  x1
+  Chat filter (1)
+    JOB   Chat filter  +0.0000 ms/frame  +0.05 KB/s  +0.00 runs/frame
+  Combat text plates (1)
+    JOB   Combat text plates  +0.0003 ms/frame  +0.00 KB/s  +0.05 runs/frame
+  Feature loop gates (1)
+    JOB   Feature loop gates  +0.0009 ms/frame  +0.00 KB/s  +0.08 runs/frame
+  MinimapStyle.lua (1)
+    EVENT PLAYER_ENTERING_WORLD  MinimapStyle.lua:574  x1
+  Personal mana cost events (1)
+    JOB   Personal mana cost events  +0.0000 ms/frame  +0.00 KB/s  +0.01 runs/frame
+  Personal mana events (1)
+    JOB   Personal mana events  +0.0000 ms/frame  +0.00 KB/s  +0.01 runs/frame
+  Raid health color (1)
+    HOOK  Raid health color on SetValue  x6
+  ThemeShots.lua (1)
+    EVENT PLAYER_LOGIN  ThemeShots.lua:442  x1
+  Unit health color (1)
+    HOOK  Unit health color on SetValue  x9
+  Unit portrait dress (1)
+    HOOK  Unit portrait dress on UnitFramePortrait_Update  x1
+  Unit power color hook (1)
+    HOOK  Unit power color hook on SetStatusBarColor  x10
+  Unit power keep (1)
+    JOB   Unit power keep  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Plates/PlateLayout.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Plates/PlateLayout.lua:1479  +0.0003 ms/frame  +0.92 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Plates/PlateRowLook.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Plates/PlateRowLook.lua:330  +0.0006 ms/frame  +0.05 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Style/CombatTextStyle.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Style/CombatTextStyle.lua:2554  +0.0003 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Style/PlateCastStyle.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Style/PlateCastStyle.lua:1559  +0.0038 ms/frame  +0.58 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Style/PlateHealthStyle.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Style/PlateHealthStyle.lua:464  +0.0003 ms/frame  +1.02 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_REMOVED: frame made at Plates/PlateRowLook.lua (1)
+    JOB   event NAME_PLATE_UNIT_REMOVED: frame made at Plates/PlateRowLook.lua:330  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  event NAME_PLATE_UNIT_REMOVED: frame made at Style/CombatTextStyle.lua (1)
+    JOB   event NAME_PLATE_UNIT_REMOVED: frame made at Style/CombatTextStyle.lua:2554  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  event UNIT_POWER_FREQUENT: frame made at Style/PersonalMana.lua (1)
+    JOB   event UNIT_POWER_FREQUENT: frame made at Style/PersonalMana.lua:413  +0.0000 ms/frame  +0.00 KB/s  +0.01 runs/frame
+  event UNIT_POWER_FREQUENT: frame made at Style/PersonalManaCost.lua (1)
+    JOB   event UNIT_POWER_FREQUENT: frame made at Style/PersonalManaCost.lua:226  +0.0000 ms/frame  +0.00 KB/s  +0.01 runs/frame
+  event UNIT_POWER_UPDATE: frame made at Style/SelfTextStyle.lua (1)
+    JOB   event UNIT_POWER_UPDATE: frame made at Style/SelfTextStyle.lua:592  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  hook CompactUnitFrame_UpdateAll Raid frame dress (1)
+    JOB   hook CompactUnitFrame_UpdateAll Raid frame dress  +0.0006 ms/frame  +0.00 KB/s  +0.06 runs/frame
+  hook CompactUnitFrame_UpdateHealthColor Raid frame dress (1)
+    JOB   hook CompactUnitFrame_UpdateHealthColor Raid frame dress  +0.0000 ms/frame  +0.00 KB/s  +0.04 runs/frame
+  hook CompactUnitFrame_UpdateName Raid frame name (1)
+    JOB   hook CompactUnitFrame_UpdateName Raid frame name  +0.0003 ms/frame  +0.04 KB/s  +0.14 runs/frame
+  hook CreateFrame FrameGuess.lua (1)
+    JOB   hook CreateFrame FrameGuess.lua:45  +-0.0003 ms/frame  +0.03 KB/s  +0.00 runs/frame
+  hook RefreshList Plate auras refreshed (hook) (1)
+    JOB   hook RefreshList Plate auras refreshed (hook)  +0.0010 ms/frame  +0.74 KB/s  +0.05 runs/frame
+  hook SetValue UnitStyle.lua (1)
+    JOB   hook SetValue UnitStyle.lua:2801  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  hook SharedTooltip_SetBackdropStyle TooltipStyle.lua (1)
+    JOB   hook SharedTooltip_SetBackdropStyle TooltipStyle.lua:398  +0.0000 ms/frame  +0.01 KB/s  +0.00 runs/frame
+  loop CombatTextStyle.lua (1)
+    JOB   loop CombatTextStyle.lua:2678  +0.0013 ms/frame  +0.00 KB/s  +0.01 runs/frame
+  loop SelfTextStyle.lua (1)
+    JOB   loop SelfTextStyle.lua:614  +0.0000 ms/frame  +0.00 KB/s  +0.01 runs/frame
+  timer Style/CombatTextStyle.lua (1)
+    JOB   timer Style/CombatTextStyle.lua:2678  +0.0013 ms/frame  +0.00 KB/s  +0.01 runs/frame
+  timer Style/DamageMeterStyle.lua (1)
+    JOB   timer Style/DamageMeterStyle.lua:223  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+
+== visions, calibrate-city-retail, retail: off against left out
+   jobs in all: 0.1579 -> 0.1603 ms a frame (bench clock, a ranking), 11.83 -> 11.99 KB a second
+FAIL visions calibrate-city-retail off: 212 events, 11 hooks, 25 jobs, 6 reads, 2 timers
+  CardMoments.lua (33)
+    EVENT ACHIEVEMENT_EARNED  CardMoments.lua:1335  x1
+    EVENT CHAT_MSG_COMBAT_FACTION_CHANGE  CardMoments.lua:1335  x1
+    EVENT CHAT_MSG_SYSTEM  CardMoments.lua:1335  x1
+    EVENT CRITERIA_EARNED  CardMoments.lua:1335  x1
+    EVENT ENCOUNTER_END  CardMoments.lua:1335  x1
+    EVENT MAJOR_FACTION_RENOWN_LEVEL_CHANGED  CardMoments.lua:1335  x1
+    EVENT NAME_PLATE_UNIT_ADDED  CardMoments.lua:1335  x1
+    EVENT NEW_MOUNT_ADDED  CardMoments.lua:1335  x1
+    EVENT NEW_PET_ADDED  CardMoments.lua:1335  x1
+    EVENT PLAYER_ALIVE  CardMoments.lua:1335  x1
+    EVENT PLAYER_CONTROL_GAINED  CardMoments.lua:1335  x1
+    EVENT PLAYER_CONTROL_LOST  CardMoments.lua:1335  x1
+    EVENT PLAYER_DEAD  CardMoments.lua:1335  x1
+    EVENT PLAYER_ENTERING_WORLD  CardMoments.lua:1335  x1
+    EVENT PLAYER_LEVEL_UP  CardMoments.lua:1335  x1
+    EVENT PLAYER_PVP_KILLS_CHANGED  CardMoments.lua:1335  x1
+    EVENT PLAYER_TARGET_CHANGED  CardMoments.lua:1335  x1
+    EVENT PLAYER_UNGHOST  CardMoments.lua:1335  x1
+    EVENT PLAYER_UPDATE_RESTING  CardMoments.lua:1335  x1
+    EVENT PVP_MATCH_ACTIVE  CardMoments.lua:1335  x1
+    EVENT PVP_MATCH_COMPLETE  CardMoments.lua:1335  x1
+    EVENT QUEST_COMPLETE  CardMoments.lua:1335  x1
+    EVENT QUEST_TURNED_IN  CardMoments.lua:1335  x1
+    EVENT SKILL_LINES_CHANGED  CardMoments.lua:1335  x1
+    EVENT START_TIMER  CardMoments.lua:1335  x1
+    EVENT UI_INFO_MESSAGE  CardMoments.lua:1335  x1
+    EVENT UNIT_FLAGS  CardMoments.lua:1345  x1
+    EVENT UNIT_HEALTH  CardMoments.lua:1345  x1
+    EVENT UPDATE_BATTLEFIELD_STATUS  CardMoments.lua:1335  x1
+    EVENT UPDATE_MOUSEOVER_UNIT  CardMoments.lua:1335  x1
+    EVENT ZONE_CHANGED_NEW_AREA  CardMoments.lua:1335  x1
+    HOOK  CardMoments.lua:397 on AddMessage  x1
+    HOOK  CardMoments.lua:674 on TakeTaxiNode  x1
+  QuestMobs.lua (26)
+    EVENT BAG_UPDATE_DELAYED  QuestMobs.lua:560  x1
+    EVENT NAME_PLATE_UNIT_ADDED  QuestMobs.lua:711  x1
+    EVENT NAME_PLATE_UNIT_REMOVED  QuestMobs.lua:711  x1
+    EVENT PLAYER_ENTERING_WORLD  QuestMobs.lua:560  x1
+    EVENT PLAYER_ENTERING_WORLD  QuestMobs.lua:686  x1
+    EVENT PLAYER_FOCUS_CHANGED  QuestMobs.lua:711  x1
+    EVENT PLAYER_REGEN_DISABLED  QuestMobs.lua:560  x1
+    EVENT PLAYER_REGEN_ENABLED  QuestMobs.lua:560  x1
+    EVENT PLAYER_SOFT_ENEMY_CHANGED  QuestMobs.lua:711  x1
+    EVENT PLAYER_SOFT_FRIEND_CHANGED  QuestMobs.lua:711  x1
+    EVENT PLAYER_SOFT_INTERACT_CHANGED  QuestMobs.lua:711  x1
+    EVENT PLAYER_TARGET_CHANGED  QuestMobs.lua:1025  x1
+    EVENT PLAYER_TARGET_CHANGED  QuestMobs.lua:711  x1
+    EVENT QUEST_ACCEPTED  QuestMobs.lua:560  x1
+    EVENT QUEST_ACCEPTED  QuestMobs.lua:686  x1
+    EVENT QUEST_LOG_UPDATE  QuestMobs.lua:560  x1
+    EVENT QUEST_LOG_UPDATE  QuestMobs.lua:686  x1
+    EVENT QUEST_REMOVED  QuestMobs.lua:560  x1
+    EVENT QUEST_REMOVED  QuestMobs.lua:686  x1
+    EVENT QUEST_TURNED_IN  QuestMobs.lua:560  x1
+    EVENT QUEST_TURNED_IN  QuestMobs.lua:686  x1
+    EVENT QUEST_WATCH_LIST_CHANGED  QuestMobs.lua:560  x1
+    EVENT UNIT_QUEST_LOG_CHANGED  QuestMobs.lua:686  x1
+    EVENT UNIT_SPELLCAST_SENT  QuestMobs.lua:634  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  QuestMobs.lua:635  x1
+    EVENT UPDATE_MOUSEOVER_UNIT  QuestMobs.lua:711  x1
+  EmoteVision.lua (25)
+    EVENT CHAT_MSG_ACHIEVEMENT  EmoteVision.lua:2740  x1
+    EVENT CHAT_MSG_GUILD_ACHIEVEMENT  EmoteVision.lua:2740  x1
+    EVENT CHAT_MSG_TEXT_EMOTE  EmoteVision.lua:2740  x1
+    EVENT CONFIRM_SUMMON  EmoteVision.lua:2740  x1
+    EVENT ENCOUNTER_END  EmoteVision.lua:2740  x1
+    EVENT GROUP_ROSTER_UPDATE  EmoteVision.lua:2740  x1
+    EVENT LOADING_SCREEN_DISABLED  EmoteVision.lua:2740  x1
+    EVENT LOADING_SCREEN_ENABLED  EmoteVision.lua:2740  x1
+    EVENT NAME_PLATE_UNIT_ADDED  EmoteVision.lua:2740  x1
+    EVENT NAME_PLATE_UNIT_REMOVED  EmoteVision.lua:2740  x1
+    EVENT PLAYER_ALIVE  EmoteVision.lua:2740  x1
+    EVENT PLAYER_DEAD  EmoteVision.lua:2740  x1
+    EVENT PLAYER_ENTERING_WORLD  EmoteVision.lua:2740  x1
+    EVENT PLAYER_LEVEL_UP  EmoteVision.lua:2740  x1
+    EVENT PLAYER_REGEN_ENABLED  EmoteVision.lua:2740  x1
+    EVENT PLAYER_STOPPED_MOVING  EmoteVision.lua:2740  x1
+    EVENT PLAYER_TARGET_CHANGED  EmoteVision.lua:2740  x1
+    EVENT PLAYER_UNGHOST  EmoteVision.lua:2740  x1
+    EVENT RESURRECT_REQUEST  EmoteVision.lua:2740  x1
+    EVENT TRADE_SHOW  EmoteVision.lua:2740  x1
+    EVENT UI_INFO_MESSAGE  EmoteVision.lua:2740  x1
+    EVENT UNIT_AURA  EmoteVision.lua:2742  x1
+    EVENT UNIT_LEVEL  EmoteVision.lua:2740  x1
+    EVENT UNIT_TARGET  EmoteVision.lua:2740  x1
+    EVENT UPDATE_MOUSEOVER_UNIT  EmoteVision.lua:2740  x1
+  LowHealth.lua (19)
+    EVENT ACTIVE_TALENT_GROUP_CHANGED  LowHealth.lua:2220  x1
+    EVENT CHARACTER_POINTS_CHANGED  LowHealth.lua:2220  x1
+    EVENT PLAYER_ALIVE  LowHealth.lua:2217  x1
+    EVENT PLAYER_DEAD  LowHealth.lua:2217  x1
+    EVENT PLAYER_ENTERING_WORLD  LowHealth.lua:2217  x1
+    EVENT PLAYER_LEVEL_UP  LowHealth.lua:2220  x1
+    EVENT PLAYER_LOGIN  LowHealth.lua:2170  x1
+    EVENT PLAYER_LOGOUT  LowHealth.lua:1590  x1
+    EVENT PLAYER_REGEN_DISABLED  LowHealth.lua:2217  x1
+    EVENT PLAYER_REGEN_ENABLED  LowHealth.lua:2217  x1
+    EVENT PLAYER_SPECIALIZATION_CHANGED  LowHealth.lua:2220  x1
+    EVENT PLAYER_TALENT_UPDATE  LowHealth.lua:2220  x1
+    EVENT PLAYER_UNGHOST  LowHealth.lua:2217  x1
+    EVENT TRAIT_CONFIG_LIST_UPDATED  LowHealth.lua:2220  x1
+    EVENT TRAIT_CONFIG_UPDATED  LowHealth.lua:2220  x1
+    EVENT UNIT_COMBAT  LowHealth.lua:2214  x1
+    EVENT UNIT_HEALTH  LowHealth.lua:2212  x1
+    EVENT UNIT_MAXHEALTH  LowHealth.lua:2213  x1
+    TIMER LowHealth.lua:2206 every 1 s  x1
+  HealVisionFrames.lua (16)
+    EVENT GROUP_ROSTER_UPDATE  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_ALIVE  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_DEAD  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_ENTERING_WORLD  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_REGEN_DISABLED  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_REGEN_ENABLED  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_ROLES_ASSIGNED  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_SPECIALIZATION_CHANGED  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_TARGET_CHANGED  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_UNGHOST  HealVisionFrames.lua:831  x1
+    EVENT UNIT_AURA  HealVisionFrames.lua:831  x1
+    EVENT UNIT_CONNECTION  HealVisionFrames.lua:831  x1
+    EVENT UNIT_HEALTH  HealVisionFrames.lua:831  x1
+    EVENT UNIT_IN_RANGE_UPDATE  HealVisionFrames.lua:831  x1
+    EVENT UNIT_MAXHEALTH  HealVisionFrames.lua:831  x1
+    EVENT ZONE_CHANGED_NEW_AREA  HealVisionFrames.lua:831  x1
+  QuestItemButton.lua (16)
+    EVENT BAG_UPDATE_COOLDOWN  QuestItemButton.lua:597  x1
+    EVENT BAG_UPDATE_DELAYED  QuestItemButton.lua:597  x1
+    EVENT PLAYER_ENTERING_WORLD  QuestItemButton.lua:597  x1
+    EVENT PLAYER_LOGIN  QuestItemButton.lua:597  x1
+    EVENT PLAYER_REGEN_ENABLED  QuestItemButton.lua:597  x1
+    EVENT QUEST_ACCEPTED  QuestItemButton.lua:597  x1
+    EVENT QUEST_LOG_UPDATE  QuestItemButton.lua:597  x1
+    EVENT QUEST_REMOVED  QuestItemButton.lua:597  x1
+    EVENT QUEST_TURNED_IN  QuestItemButton.lua:597  x1
+    EVENT QUEST_WATCH_LIST_CHANGED  QuestItemButton.lua:597  x1
+    EVENT SPELLS_CHANGED  QuestItemButton.lua:597  x1
+    EVENT UNIT_SPELLCAST_SENT  QuestItemButton.lua:599  x1
+    EVENT UPDATE_BINDINGS  QuestItemButton.lua:597  x1
+    EVENT UPDATE_EXTRA_ACTIONBAR  QuestItemButton.lua:597  x1
+    EVENT ZONE_CHANGED  QuestItemButton.lua:597  x1
+    EVENT ZONE_CHANGED_NEW_AREA  QuestItemButton.lua:597  x1
+  QuestGlow.lua (13)
+    EVENT GOSSIP_SHOW  QuestGlow.lua:1129  x1
+    EVENT NAME_PLATE_UNIT_ADDED  QuestGlow.lua:722  x1
+    EVENT PLAYER_ENTERING_WORLD  QuestGlow.lua:722  x1
+    EVENT PLAYER_SOFT_INTERACT_CHANGED  QuestGlow.lua:722  x1
+    EVENT QUEST_ACCEPTED  QuestGlow.lua:722  x1
+    EVENT QUEST_GREETING  QuestGlow.lua:1130  x1
+    EVENT QUEST_LOG_UPDATE  QuestGlow.lua:722  x1
+    EVENT QUEST_REMOVED  QuestGlow.lua:722  x1
+    EVENT QUEST_TURNED_IN  QuestGlow.lua:722  x1
+    EVENT UNIT_QUEST_LOG_CHANGED  QuestGlow.lua:722  x1
+    EVENT ZONE_CHANGED  QuestGlow.lua:722  x1
+    EVENT ZONE_CHANGED_INDOORS  QuestGlow.lua:722  x1
+    EVENT ZONE_CHANGED_NEW_AREA  QuestGlow.lua:722  x1
+  QuestTalk.lua (13)
+    EVENT GOSSIP_CLOSED  QuestTalk.lua:2868  x1
+    EVENT GOSSIP_SHOW  QuestTalk.lua:2867  x1
+    EVENT NAME_PLATE_UNIT_ADDED  QuestTalk.lua:2871  x1
+    EVENT NAME_PLATE_UNIT_REMOVED  QuestTalk.lua:2872  x1
+    EVENT PLAYER_LOGIN  QuestTalk.lua:249  x1
+    EVENT PLAYER_REGEN_DISABLED  QuestTalk.lua:2869  x1
+    EVENT PLAYER_REGEN_ENABLED  QuestTalk.lua:2870  x1
+    EVENT QUEST_COMPLETE  QuestTalk.lua:2867  x1
+    EVENT QUEST_DETAIL  QuestTalk.lua:2867  x1
+    EVENT QUEST_FINISHED  QuestTalk.lua:2868  x1
+    EVENT QUEST_GREETING  QuestTalk.lua:2867  x1
+    EVENT QUEST_PROGRESS  QuestTalk.lua:2867  x1
+    HOOK  QuestTalk.lua:2922 on UpdateUIPanelPositions  x1
+  DamageVision.lua (12)
+    EVENT ADDON_RESTRICTION_STATE_CHANGED  DamageVision.lua:1291  x1
+    EVENT CHALLENGE_MODE_COMPLETED  DamageVision.lua:1291  x1
+    EVENT CVAR_UPDATE  DamageVision.lua:1291  x1
+    EVENT DAMAGE_METER_COMBAT_SESSION_UPDATED  DamageVision.lua:1291  x1
+    EVENT DAMAGE_METER_RESET  DamageVision.lua:1291  x1
+    EVENT ENCOUNTER_END  DamageVision.lua:1291  x1
+    EVENT ENCOUNTER_START  DamageVision.lua:1291  x1
+    EVENT LFG_COMPLETION_REWARD  DamageVision.lua:1291  x1
+    EVENT PLAYER_ENTERING_WORLD  DamageVision.lua:1291  x1
+    EVENT PLAYER_LOGIN  DamageVision.lua:1264  x1
+    EVENT PLAYER_REGEN_DISABLED  DamageVision.lua:1291  x1
+    EVENT PLAYER_REGEN_ENABLED  DamageVision.lua:1291  x1
+  ManaVision.lua (10)
+    EVENT PLAYER_ALIVE  ManaVision.lua:323  x1
+    EVENT PLAYER_DEAD  ManaVision.lua:323  x1
+    EVENT PLAYER_ENTERING_WORLD  ManaVision.lua:323  x1
+    EVENT PLAYER_LOGIN  ManaVision.lua:283  x1
+    EVENT PLAYER_REGEN_DISABLED  ManaVision.lua:323  x1
+    EVENT PLAYER_REGEN_ENABLED  ManaVision.lua:323  x1
+    EVENT PLAYER_UNGHOST  ManaVision.lua:323  x1
+    EVENT UNIT_DISPLAYPOWER  ManaVision.lua:320  x1
+    EVENT UNIT_MAXPOWER  ManaVision.lua:319  x1
+    EVENT UNIT_POWER_UPDATE  ManaVision.lua:318  x1
+  Recap.lua (7)
+    EVENT ENCOUNTER_END  Recap.lua:271  x1
+    EVENT PLAYER_DEAD  Recap.lua:271  x1
+    EVENT PLAYER_LEVEL_UP  Recap.lua:271  x1
+    EVENT PLAYER_LOGOUT  Recap.lua:271  x1
+    EVENT PLAYER_MONEY  Recap.lua:271  x1
+    EVENT QUEST_TURNED_IN  Recap.lua:271  x1
+    EVENT ZONE_CHANGED_NEW_AREA  Recap.lua:271  x1
+  (game reads) (6)
+    READ  GetCVar  +1.0 a second
+    READ  GetCVarBool  +2.0 a second
+    READ  GetGameTime  +0.1 a second
+    READ  InCombatLockdown  +1.4 a second
+    READ  UnitAffectingCombat  +1.4 a second
+    READ  UnitIsDeadOrGhost  +2.5 a second
+  CombatVision.lua (6)
+    EVENT ENCOUNTER_END  CombatVision.lua:1353  x1
+    EVENT ENCOUNTER_START  CombatVision.lua:1353  x1
+    EVENT PLAYER_ENTERING_WORLD  CombatVision.lua:1350  x1
+    EVENT PLAYER_REGEN_DISABLED  CombatVision.lua:1348  x1
+    EVENT PLAYER_REGEN_ENABLED  CombatVision.lua:1349  x1
+    EVENT PLAYER_TARGET_CHANGED  CombatVision.lua:1351  x1
+  TeleportVision.lua (6)
+    EVENT PLAYER_LOGIN  TeleportVision.lua:429  x1
+    EVENT UNIT_SPELLCAST_FAILED  TeleportVision.lua:432  x1
+    EVENT UNIT_SPELLCAST_INTERRUPTED  TeleportVision.lua:432  x1
+    EVENT UNIT_SPELLCAST_START  TeleportVision.lua:432  x1
+    EVENT UNIT_SPELLCAST_STOP  TeleportVision.lua:432  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  TeleportVision.lua:432  x1
+  RollWindow.lua (5)
+    EVENT LOOT_HISTORY_CLEAR_HISTORY  RollWindow.lua:1699  x1
+    EVENT LOOT_HISTORY_UPDATE_DROP  RollWindow.lua:1699  x1
+    EVENT LOOT_HISTORY_UPDATE_ENCOUNTER  RollWindow.lua:1699  x1
+    EVENT PLAYER_ENTERING_WORLD  RollWindow.lua:2079  x1
+    EVENT START_LOOT_ROLL  RollWindow.lua:1699  x1
+  Heal Vision frame alpha hook (4)
+    HOOK  Heal Vision frame alpha hook on CompactUnitFrame_UpdateAll  x1
+    HOOK  Heal Vision frame alpha hook on CompactUnitFrame_UpdateCenterStatusIcon  x1
+    HOOK  Heal Vision frame alpha hook on CompactUnitFrame_UpdateInRange  x1
+    JOB   Heal Vision frame alpha hook  +0.0003 ms/frame  +0.00 KB/s  +0.10 runs/frame
+  Skin.lua (4)
+    HOOK  Skin.lua:457 on Disable  x26
+    HOOK  Skin.lua:457 on Enable  x26
+    HOOK  Skin.lua:457 on SetChecked  x26
+    HOOK  Skin.lua:457 on SetEnabled  x26
+  SleepingBag.lua (4)
+    EVENT PLAYER_ENTERING_WORLD  SleepingBag.lua:614  x1
+    EVENT PLAYER_REGEN_ENABLED  SleepingBag.lua:615  x1
+    EVENT UNIT_AURA  SleepingBag.lua:612  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  SleepingBag.lua:613  x1
+  DamageReport.lua (3)
+    EVENT ADDON_RESTRICTION_STATE_CHANGED  DamageReport.lua:502  x1
+    EVENT DAMAGE_METER_RESET  DamageReport.lua:502  x1
+    EVENT PLAYER_REGEN_ENABLED  DamageReport.lua:502  x1
+  Card moments events (1)
+    JOB   Card moments events  +0.0000 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  Cards.lua (1)
+    EVENT PLAYER_REGEN_ENABLED  Cards.lua:697  x1
+  Feature loop gates (1)
+    JOB   Feature loop gates  +0.0016 ms/frame  +0.00 KB/s  +0.22 runs/frame
+  FlightLine.lua (1)
+    EVENT PLAYER_ENTERING_WORLD  FlightLine.lua:172  x1
+  IsCameraOffHere (1)
+    JOB   IsCameraOffHere  +-0.0007 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  Mana Vision events (1)
+    JOB   Mana Vision events  +0.0003 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  Time of day check (1)
+    JOB   Time of day check  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  TimeOfDay.lua (1)
+    TIMER TimeOfDay.lua:271 every 15 s  x1
+  ZoneCard.lua (1)
+    HOOK  ZoneCard.lua:235 on FadingFrame_Show  x1
+  event NAME_PLATE_UNIT_ADDED: frame made at Visions/CardMoments.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Visions/CardMoments.lua:1327  +0.0000 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Visions/EmoteVision.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Visions/EmoteVision.lua:2733  +0.0000 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestGlow.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestGlow.lua:718  +0.0006 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestMobs.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestMobs.lua:703  +0.0000 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestTalk.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestTalk.lua:2866  +0.0000 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_REMOVED: frame made at Visions/EmoteVision.lua (1)
+    JOB   event NAME_PLATE_UNIT_REMOVED: frame made at Visions/EmoteVision.lua:2733  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  event NAME_PLATE_UNIT_REMOVED: frame made at Visions/QuestMobs.lua (1)
+    JOB   event NAME_PLATE_UNIT_REMOVED: frame made at Visions/QuestMobs.lua:703  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  event NAME_PLATE_UNIT_REMOVED: frame made at Visions/QuestTalk.lua (1)
+    JOB   event NAME_PLATE_UNIT_REMOVED: frame made at Visions/QuestTalk.lua:2866  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  event PLAYER_SOFT_INTERACT_CHANGED: frame made at Visions/QuestGlow.lua (1)
+    JOB   event PLAYER_SOFT_INTERACT_CHANGED: frame made at Visions/QuestGlow.lua:718  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event PLAYER_SOFT_INTERACT_CHANGED: frame made at Visions/QuestMobs.lua (1)
+    JOB   event PLAYER_SOFT_INTERACT_CHANGED: frame made at Visions/QuestMobs.lua:703  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event UNIT_POWER_UPDATE: frame made at Atmosphere/ManaVision.lua (1)
+    JOB   event UNIT_POWER_UPDATE: frame made at Atmosphere/ManaVision.lua:282  +0.0003 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/CardMoments.lua (1)
+    JOB   event UPDATE_MOUSEOVER_UNIT: frame made at Visions/CardMoments.lua:1327  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/EmoteVision.lua (1)
+    JOB   event UPDATE_MOUSEOVER_UNIT: frame made at Visions/EmoteVision.lua:2733  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/QuestMobs.lua (1)
+    JOB   event UPDATE_MOUSEOVER_UNIT: frame made at Visions/QuestMobs.lua:703  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  hook CompactUnitFrame_UpdateAll Heal Vision frame alpha hook (1)
+    JOB   hook CompactUnitFrame_UpdateAll Heal Vision frame alpha hook  +0.0003 ms/frame  +0.00 KB/s  +0.06 runs/frame
+  hook CompactUnitFrame_UpdateCenterStatusIcon Heal Vision frame alpha hook (1)
+    JOB   hook CompactUnitFrame_UpdateCenterStatusIcon Heal Vision frame alpha hook  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  hook CompactUnitFrame_UpdateInRange Heal Vision frame alpha hook (1)
+    JOB   hook CompactUnitFrame_UpdateInRange Heal Vision frame alpha hook  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  timer Atmosphere/LowHealth.lua (1)
+    JOB   timer Atmosphere/LowHealth.lua:2206  +0.0003 ms/frame  +0.24 KB/s  +0.02 runs/frame
+  timer Visions/TimeOfDay.lua (1)
+    JOB   timer Visions/TimeOfDay.lua:271  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+
+== visions, calibrate-city-retail, retail: inert against left out
+   jobs in all: 0.1579 -> 0.1683 ms a frame (bench clock, a ranking), 11.83 -> 18.01 KB a second
+   saved: 28 switches on, 71 ticks off
+FAIL visions calibrate-city-retail inert: 232 events, 11 hooks, 44 jobs, 3 loops, 21 reads, 3 timers
+  HealVisionFrames.lua (37)
+    EVENT GROUP_ROSTER_UPDATE  HealVisionFrames.lua:1398  x1
+    EVENT GROUP_ROSTER_UPDATE  HealVisionFrames.lua:831  x1
+    EVENT NAME_PLATE_UNIT_ADDED  HealVisionFrames.lua:1398  x1
+    EVENT NAME_PLATE_UNIT_REMOVED  HealVisionFrames.lua:1398  x1
+    EVENT PLAYER_ALIVE  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_DEAD  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_ENTERING_WORLD  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_REGEN_DISABLED  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_REGEN_ENABLED  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_ROLES_ASSIGNED  HealVisionFrames.lua:1398  x1
+    EVENT PLAYER_ROLES_ASSIGNED  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_SPECIALIZATION_CHANGED  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_TARGET_CHANGED  HealVisionFrames.lua:1398  x1
+    EVENT PLAYER_TARGET_CHANGED  HealVisionFrames.lua:831  x1
+    EVENT PLAYER_UNGHOST  HealVisionFrames.lua:831  x1
+    EVENT UNIT_AURA  HealVisionFrames.lua:831  x1
+    EVENT UNIT_CONNECTION  HealVisionFrames.lua:831  x1
+    EVENT UNIT_FLAGS  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_HEALTH  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_HEALTH  HealVisionFrames.lua:831  x1
+    EVENT UNIT_IN_RANGE_UPDATE  HealVisionFrames.lua:831  x1
+    EVENT UNIT_MAXHEALTH  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_MAXHEALTH  HealVisionFrames.lua:831  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_SPELLCAST_DELAYED  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_SPELLCAST_EMPOWER_START  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_SPELLCAST_EMPOWER_STOP  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_SPELLCAST_FAILED  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_SPELLCAST_INTERRUPTED  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_SPELLCAST_START  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_SPELLCAST_STOP  HealVisionFrames.lua:1398  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  HealVisionFrames.lua:1398  x1
+    EVENT UPDATE_MOUSEOVER_UNIT  HealVisionFrames.lua:1398  x1
+    EVENT ZONE_CHANGED_NEW_AREA  HealVisionFrames.lua:831  x1
+    LOOP  HealVisionFrames.lua:1456  53.5% of frames
+    TIMER HealVisionFrames.lua:1404 every 0.5 s  x1
+  CardMoments.lua (33)
+    EVENT ACHIEVEMENT_EARNED  CardMoments.lua:1335  x1
+    EVENT CHAT_MSG_COMBAT_FACTION_CHANGE  CardMoments.lua:1335  x1
+    EVENT CHAT_MSG_SYSTEM  CardMoments.lua:1335  x1
+    EVENT CRITERIA_EARNED  CardMoments.lua:1335  x1
+    EVENT ENCOUNTER_END  CardMoments.lua:1335  x1
+    EVENT MAJOR_FACTION_RENOWN_LEVEL_CHANGED  CardMoments.lua:1335  x1
+    EVENT NAME_PLATE_UNIT_ADDED  CardMoments.lua:1335  x1
+    EVENT NEW_MOUNT_ADDED  CardMoments.lua:1335  x1
+    EVENT NEW_PET_ADDED  CardMoments.lua:1335  x1
+    EVENT PLAYER_ALIVE  CardMoments.lua:1335  x1
+    EVENT PLAYER_CONTROL_GAINED  CardMoments.lua:1335  x1
+    EVENT PLAYER_CONTROL_LOST  CardMoments.lua:1335  x1
+    EVENT PLAYER_DEAD  CardMoments.lua:1335  x1
+    EVENT PLAYER_ENTERING_WORLD  CardMoments.lua:1335  x1
+    EVENT PLAYER_LEVEL_UP  CardMoments.lua:1335  x1
+    EVENT PLAYER_PVP_KILLS_CHANGED  CardMoments.lua:1335  x1
+    EVENT PLAYER_TARGET_CHANGED  CardMoments.lua:1335  x1
+    EVENT PLAYER_UNGHOST  CardMoments.lua:1335  x1
+    EVENT PLAYER_UPDATE_RESTING  CardMoments.lua:1335  x1
+    EVENT PVP_MATCH_ACTIVE  CardMoments.lua:1335  x1
+    EVENT PVP_MATCH_COMPLETE  CardMoments.lua:1335  x1
+    EVENT QUEST_COMPLETE  CardMoments.lua:1335  x1
+    EVENT QUEST_TURNED_IN  CardMoments.lua:1335  x1
+    EVENT SKILL_LINES_CHANGED  CardMoments.lua:1335  x1
+    EVENT START_TIMER  CardMoments.lua:1335  x1
+    EVENT UI_INFO_MESSAGE  CardMoments.lua:1335  x1
+    EVENT UNIT_FLAGS  CardMoments.lua:1345  x1
+    EVENT UNIT_HEALTH  CardMoments.lua:1345  x1
+    EVENT UPDATE_BATTLEFIELD_STATUS  CardMoments.lua:1335  x1
+    EVENT UPDATE_MOUSEOVER_UNIT  CardMoments.lua:1335  x1
+    EVENT ZONE_CHANGED_NEW_AREA  CardMoments.lua:1335  x1
+    HOOK  CardMoments.lua:397 on AddMessage  x1
+    HOOK  CardMoments.lua:674 on TakeTaxiNode  x1
+  QuestMobs.lua (26)
+    EVENT BAG_UPDATE_DELAYED  QuestMobs.lua:560  x1
+    EVENT NAME_PLATE_UNIT_ADDED  QuestMobs.lua:711  x1
+    EVENT NAME_PLATE_UNIT_REMOVED  QuestMobs.lua:711  x1
+    EVENT PLAYER_ENTERING_WORLD  QuestMobs.lua:560  x1
+    EVENT PLAYER_ENTERING_WORLD  QuestMobs.lua:686  x1
+    EVENT PLAYER_FOCUS_CHANGED  QuestMobs.lua:711  x1
+    EVENT PLAYER_REGEN_DISABLED  QuestMobs.lua:560  x1
+    EVENT PLAYER_REGEN_ENABLED  QuestMobs.lua:560  x1
+    EVENT PLAYER_SOFT_ENEMY_CHANGED  QuestMobs.lua:711  x1
+    EVENT PLAYER_SOFT_FRIEND_CHANGED  QuestMobs.lua:711  x1
+    EVENT PLAYER_SOFT_INTERACT_CHANGED  QuestMobs.lua:711  x1
+    EVENT PLAYER_TARGET_CHANGED  QuestMobs.lua:1025  x1
+    EVENT PLAYER_TARGET_CHANGED  QuestMobs.lua:711  x1
+    EVENT QUEST_ACCEPTED  QuestMobs.lua:560  x1
+    EVENT QUEST_ACCEPTED  QuestMobs.lua:686  x1
+    EVENT QUEST_LOG_UPDATE  QuestMobs.lua:560  x1
+    EVENT QUEST_LOG_UPDATE  QuestMobs.lua:686  x1
+    EVENT QUEST_REMOVED  QuestMobs.lua:560  x1
+    EVENT QUEST_REMOVED  QuestMobs.lua:686  x1
+    EVENT QUEST_TURNED_IN  QuestMobs.lua:560  x1
+    EVENT QUEST_TURNED_IN  QuestMobs.lua:686  x1
+    EVENT QUEST_WATCH_LIST_CHANGED  QuestMobs.lua:560  x1
+    EVENT UNIT_QUEST_LOG_CHANGED  QuestMobs.lua:686  x1
+    EVENT UNIT_SPELLCAST_SENT  QuestMobs.lua:634  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  QuestMobs.lua:635  x1
+    EVENT UPDATE_MOUSEOVER_UNIT  QuestMobs.lua:711  x1
+  EmoteVision.lua (25)
+    EVENT CHAT_MSG_ACHIEVEMENT  EmoteVision.lua:2740  x1
+    EVENT CHAT_MSG_GUILD_ACHIEVEMENT  EmoteVision.lua:2740  x1
+    EVENT CHAT_MSG_TEXT_EMOTE  EmoteVision.lua:2740  x1
+    EVENT CONFIRM_SUMMON  EmoteVision.lua:2740  x1
+    EVENT ENCOUNTER_END  EmoteVision.lua:2740  x1
+    EVENT GROUP_ROSTER_UPDATE  EmoteVision.lua:2740  x1
+    EVENT LOADING_SCREEN_DISABLED  EmoteVision.lua:2740  x1
+    EVENT LOADING_SCREEN_ENABLED  EmoteVision.lua:2740  x1
+    EVENT NAME_PLATE_UNIT_ADDED  EmoteVision.lua:2740  x1
+    EVENT NAME_PLATE_UNIT_REMOVED  EmoteVision.lua:2740  x1
+    EVENT PLAYER_ALIVE  EmoteVision.lua:2740  x1
+    EVENT PLAYER_DEAD  EmoteVision.lua:2740  x1
+    EVENT PLAYER_ENTERING_WORLD  EmoteVision.lua:2740  x1
+    EVENT PLAYER_LEVEL_UP  EmoteVision.lua:2740  x1
+    EVENT PLAYER_REGEN_ENABLED  EmoteVision.lua:2740  x1
+    EVENT PLAYER_STOPPED_MOVING  EmoteVision.lua:2740  x1
+    EVENT PLAYER_TARGET_CHANGED  EmoteVision.lua:2740  x1
+    EVENT PLAYER_UNGHOST  EmoteVision.lua:2740  x1
+    EVENT RESURRECT_REQUEST  EmoteVision.lua:2740  x1
+    EVENT TRADE_SHOW  EmoteVision.lua:2740  x1
+    EVENT UI_INFO_MESSAGE  EmoteVision.lua:2740  x1
+    EVENT UNIT_AURA  EmoteVision.lua:2742  x1
+    EVENT UNIT_LEVEL  EmoteVision.lua:2740  x1
+    EVENT UNIT_TARGET  EmoteVision.lua:2740  x1
+    EVENT UPDATE_MOUSEOVER_UNIT  EmoteVision.lua:2740  x1
+  (game reads) (21)
+    READ  C_NamePlate.GetNamePlateForUnit  +26.8 a second
+    READ  C_NamePlate.GetNamePlates  +4.1 a second
+    READ  C_QuestLog.UnitIsRelatedToActiveQuest  +2.0 a second
+    READ  C_TooltipInfo.GetUnit  +2.0 a second
+    READ  GetCVar  +1.0 a second
+    READ  GetCVarBool  +2.0 a second
+    READ  GetGameTime  +0.1 a second
+    READ  InCombatLockdown  +52.7 a second
+    READ  UnitAffectingCombat  +22.9 a second
+    READ  UnitCanAttack  +2.0 a second
+    READ  UnitExists  +1.4 a second
+    READ  UnitGUID  +56.3 a second
+    READ  UnitInParty  +26.9 a second
+    READ  UnitInRaid  +26.9 a second
+    READ  UnitIsDeadOrGhost  +33.0 a second
+    READ  UnitIsFriend  +26.8 a second
+    READ  UnitIsPlayer  +28.8 a second
+    READ  UnitIsUnit  +55.6 a second
+    READ  UnitOnTaxi  +0.8 a second
+    READ  UnitPlayerControlled  +26.8 a second
+    READ  UnitPowerMax  +3.8 a second
+  LowHealth.lua (19)
+    EVENT ACTIVE_TALENT_GROUP_CHANGED  LowHealth.lua:2220  x1
+    EVENT CHARACTER_POINTS_CHANGED  LowHealth.lua:2220  x1
+    EVENT PLAYER_ALIVE  LowHealth.lua:2217  x1
+    EVENT PLAYER_DEAD  LowHealth.lua:2217  x1
+    EVENT PLAYER_ENTERING_WORLD  LowHealth.lua:2217  x1
+    EVENT PLAYER_LEVEL_UP  LowHealth.lua:2220  x1
+    EVENT PLAYER_LOGIN  LowHealth.lua:2170  x1
+    EVENT PLAYER_LOGOUT  LowHealth.lua:1590  x1
+    EVENT PLAYER_REGEN_DISABLED  LowHealth.lua:2217  x1
+    EVENT PLAYER_REGEN_ENABLED  LowHealth.lua:2217  x1
+    EVENT PLAYER_SPECIALIZATION_CHANGED  LowHealth.lua:2220  x1
+    EVENT PLAYER_TALENT_UPDATE  LowHealth.lua:2220  x1
+    EVENT PLAYER_UNGHOST  LowHealth.lua:2217  x1
+    EVENT TRAIT_CONFIG_LIST_UPDATED  LowHealth.lua:2220  x1
+    EVENT TRAIT_CONFIG_UPDATED  LowHealth.lua:2220  x1
+    EVENT UNIT_COMBAT  LowHealth.lua:2214  x1
+    EVENT UNIT_HEALTH  LowHealth.lua:2212  x1
+    EVENT UNIT_MAXHEALTH  LowHealth.lua:2213  x1
+    TIMER LowHealth.lua:2206 every 1 s  x1
+  QuestItemButton.lua (16)
+    EVENT BAG_UPDATE_COOLDOWN  QuestItemButton.lua:597  x1
+    EVENT BAG_UPDATE_DELAYED  QuestItemButton.lua:597  x1
+    EVENT PLAYER_ENTERING_WORLD  QuestItemButton.lua:597  x1
+    EVENT PLAYER_LOGIN  QuestItemButton.lua:597  x1
+    EVENT PLAYER_REGEN_ENABLED  QuestItemButton.lua:597  x1
+    EVENT QUEST_ACCEPTED  QuestItemButton.lua:597  x1
+    EVENT QUEST_LOG_UPDATE  QuestItemButton.lua:597  x1
+    EVENT QUEST_REMOVED  QuestItemButton.lua:597  x1
+    EVENT QUEST_TURNED_IN  QuestItemButton.lua:597  x1
+    EVENT QUEST_WATCH_LIST_CHANGED  QuestItemButton.lua:597  x1
+    EVENT SPELLS_CHANGED  QuestItemButton.lua:597  x1
+    EVENT UNIT_SPELLCAST_SENT  QuestItemButton.lua:599  x1
+    EVENT UPDATE_BINDINGS  QuestItemButton.lua:597  x1
+    EVENT UPDATE_EXTRA_ACTIONBAR  QuestItemButton.lua:597  x1
+    EVENT ZONE_CHANGED  QuestItemButton.lua:597  x1
+    EVENT ZONE_CHANGED_NEW_AREA  QuestItemButton.lua:597  x1
+  QuestGlow.lua (13)
+    EVENT GOSSIP_SHOW  QuestGlow.lua:1129  x1
+    EVENT NAME_PLATE_UNIT_ADDED  QuestGlow.lua:722  x1
+    EVENT PLAYER_ENTERING_WORLD  QuestGlow.lua:722  x1
+    EVENT PLAYER_SOFT_INTERACT_CHANGED  QuestGlow.lua:722  x1
+    EVENT QUEST_ACCEPTED  QuestGlow.lua:722  x1
+    EVENT QUEST_GREETING  QuestGlow.lua:1130  x1
+    EVENT QUEST_LOG_UPDATE  QuestGlow.lua:722  x1
+    EVENT QUEST_REMOVED  QuestGlow.lua:722  x1
+    EVENT QUEST_TURNED_IN  QuestGlow.lua:722  x1
+    EVENT UNIT_QUEST_LOG_CHANGED  QuestGlow.lua:722  x1
+    EVENT ZONE_CHANGED  QuestGlow.lua:722  x1
+    EVENT ZONE_CHANGED_INDOORS  QuestGlow.lua:722  x1
+    EVENT ZONE_CHANGED_NEW_AREA  QuestGlow.lua:722  x1
+  QuestTalk.lua (13)
+    EVENT GOSSIP_CLOSED  QuestTalk.lua:2868  x1
+    EVENT GOSSIP_SHOW  QuestTalk.lua:2867  x1
+    EVENT NAME_PLATE_UNIT_ADDED  QuestTalk.lua:2871  x1
+    EVENT NAME_PLATE_UNIT_REMOVED  QuestTalk.lua:2872  x1
+    EVENT PLAYER_LOGIN  QuestTalk.lua:249  x1
+    EVENT PLAYER_REGEN_DISABLED  QuestTalk.lua:2869  x1
+    EVENT PLAYER_REGEN_ENABLED  QuestTalk.lua:2870  x1
+    EVENT QUEST_COMPLETE  QuestTalk.lua:2867  x1
+    EVENT QUEST_DETAIL  QuestTalk.lua:2867  x1
+    EVENT QUEST_FINISHED  QuestTalk.lua:2868  x1
+    EVENT QUEST_GREETING  QuestTalk.lua:2867  x1
+    EVENT QUEST_PROGRESS  QuestTalk.lua:2867  x1
+    HOOK  QuestTalk.lua:2922 on UpdateUIPanelPositions  x1
+  DamageVision.lua (12)
+    EVENT ADDON_RESTRICTION_STATE_CHANGED  DamageVision.lua:1291  x1
+    EVENT CHALLENGE_MODE_COMPLETED  DamageVision.lua:1291  x1
+    EVENT CVAR_UPDATE  DamageVision.lua:1291  x1
+    EVENT DAMAGE_METER_COMBAT_SESSION_UPDATED  DamageVision.lua:1291  x1
+    EVENT DAMAGE_METER_RESET  DamageVision.lua:1291  x1
+    EVENT ENCOUNTER_END  DamageVision.lua:1291  x1
+    EVENT ENCOUNTER_START  DamageVision.lua:1291  x1
+    EVENT LFG_COMPLETION_REWARD  DamageVision.lua:1291  x1
+    EVENT PLAYER_ENTERING_WORLD  DamageVision.lua:1291  x1
+    EVENT PLAYER_LOGIN  DamageVision.lua:1264  x1
+    EVENT PLAYER_REGEN_DISABLED  DamageVision.lua:1291  x1
+    EVENT PLAYER_REGEN_ENABLED  DamageVision.lua:1291  x1
+  ManaVision.lua (11)
+    EVENT PLAYER_ALIVE  ManaVision.lua:323  x1
+    EVENT PLAYER_DEAD  ManaVision.lua:323  x1
+    EVENT PLAYER_ENTERING_WORLD  ManaVision.lua:323  x1
+    EVENT PLAYER_LOGIN  ManaVision.lua:283  x1
+    EVENT PLAYER_REGEN_DISABLED  ManaVision.lua:323  x1
+    EVENT PLAYER_REGEN_ENABLED  ManaVision.lua:323  x1
+    EVENT PLAYER_UNGHOST  ManaVision.lua:323  x1
+    EVENT UNIT_DISPLAYPOWER  ManaVision.lua:320  x1
+    EVENT UNIT_MAXPOWER  ManaVision.lua:319  x1
+    EVENT UNIT_POWER_UPDATE  ManaVision.lua:318  x1
+    LOOP  ManaVision.lua:309  100.0% of frames
+  Recap.lua (7)
+    EVENT ENCOUNTER_END  Recap.lua:271  x1
+    EVENT PLAYER_DEAD  Recap.lua:271  x1
+    EVENT PLAYER_LEVEL_UP  Recap.lua:271  x1
+    EVENT PLAYER_LOGOUT  Recap.lua:271  x1
+    EVENT PLAYER_MONEY  Recap.lua:271  x1
+    EVENT QUEST_TURNED_IN  Recap.lua:271  x1
+    EVENT ZONE_CHANGED_NEW_AREA  Recap.lua:271  x1
+  TeleportVision.lua (7)
+    EVENT PLAYER_LOGIN  TeleportVision.lua:429  x1
+    EVENT UNIT_SPELLCAST_FAILED  TeleportVision.lua:432  x1
+    EVENT UNIT_SPELLCAST_INTERRUPTED  TeleportVision.lua:432  x1
+    EVENT UNIT_SPELLCAST_START  TeleportVision.lua:432  x1
+    EVENT UNIT_SPELLCAST_STOP  TeleportVision.lua:432  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  TeleportVision.lua:432  x1
+    LOOP  TeleportVision.lua:329  100.0% of frames
+  CombatVision.lua (6)
+    EVENT ENCOUNTER_END  CombatVision.lua:1353  x1
+    EVENT ENCOUNTER_START  CombatVision.lua:1353  x1
+    EVENT PLAYER_ENTERING_WORLD  CombatVision.lua:1350  x1
+    EVENT PLAYER_REGEN_DISABLED  CombatVision.lua:1348  x1
+    EVENT PLAYER_REGEN_ENABLED  CombatVision.lua:1349  x1
+    EVENT PLAYER_TARGET_CHANGED  CombatVision.lua:1351  x1
+  RollWindow.lua (5)
+    EVENT LOOT_HISTORY_CLEAR_HISTORY  RollWindow.lua:1699  x1
+    EVENT LOOT_HISTORY_UPDATE_DROP  RollWindow.lua:1699  x1
+    EVENT LOOT_HISTORY_UPDATE_ENCOUNTER  RollWindow.lua:1699  x1
+    EVENT PLAYER_ENTERING_WORLD  RollWindow.lua:2079  x1
+    EVENT START_LOOT_ROLL  RollWindow.lua:1699  x1
+  Heal Vision frame alpha hook (4)
+    HOOK  Heal Vision frame alpha hook on CompactUnitFrame_UpdateAll  x1
+    HOOK  Heal Vision frame alpha hook on CompactUnitFrame_UpdateCenterStatusIcon  x1
+    HOOK  Heal Vision frame alpha hook on CompactUnitFrame_UpdateInRange  x1
+    JOB   Heal Vision frame alpha hook  +0.0000 ms/frame  +0.00 KB/s  +0.10 runs/frame
+  Skin.lua (4)
+    HOOK  Skin.lua:457 on Disable  x26
+    HOOK  Skin.lua:457 on Enable  x26
+    HOOK  Skin.lua:457 on SetChecked  x26
+    HOOK  Skin.lua:457 on SetEnabled  x26
+  SleepingBag.lua (4)
+    EVENT PLAYER_ENTERING_WORLD  SleepingBag.lua:614  x1
+    EVENT PLAYER_REGEN_ENABLED  SleepingBag.lua:615  x1
+    EVENT UNIT_AURA  SleepingBag.lua:612  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  SleepingBag.lua:613  x1
+  DamageReport.lua (3)
+    EVENT ADDON_RESTRICTION_STATE_CHANGED  DamageReport.lua:502  x1
+    EVENT DAMAGE_METER_RESET  DamageReport.lua:502  x1
+    EVENT PLAYER_REGEN_ENABLED  DamageReport.lua:502  x1
+  TimeOfDay.lua (2)
+    EVENT PLAYER_REGEN_DISABLED  TimeOfDay.lua:210  x1
+    TIMER TimeOfDay.lua:271 every 15 s  x1
+  ActiveEvent (1)
+    JOB   ActiveEvent  +0.0010 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  Card moments events (1)
+    JOB   Card moments events  +0.0000 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  Cards.lua (1)
+    EVENT PLAYER_REGEN_ENABLED  Cards.lua:697  x1
+  Chat filter (1)
+    JOB   Chat filter  +0.0000 ms/frame  +0.05 KB/s  +0.00 runs/frame
+  Feature loop gates (1)
+    JOB   Feature loop gates  +0.0003 ms/frame  +0.00 KB/s  +0.22 runs/frame
+  FlightLine.lua (1)
+    EVENT PLAYER_ENTERING_WORLD  FlightLine.lua:172  x1
+  GetPlaceType (1)
+    JOB   GetPlaceType  +0.0000 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  Heal Vision plates tick (1)
+    JOB   Heal Vision plates tick  +0.0045 ms/frame  +2.14 KB/s  +0.04 runs/frame
+  IsCameraOffHere (1)
+    JOB   IsCameraOffHere  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  Mana Vision (1)
+    JOB   Mana Vision  +0.0032 ms/frame  +0.00 KB/s  +1.00 runs/frame
+  Mana Vision events (1)
+    JOB   Mana Vision events  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  Time of day check (1)
+    JOB   Time of day check  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  Update tick (1)
+    JOB   Update tick  +-0.0048 ms/frame  +0.02 KB/s  +0.00 runs/frame
+  ZoneCard.lua (1)
+    HOOK  ZoneCard.lua:235 on FadingFrame_Show  x1
+  event NAME_PLATE_UNIT_ADDED: frame made at Visions/CardMoments.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Visions/CardMoments.lua:1327  +0.0000 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Visions/EmoteVision.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Visions/EmoteVision.lua:2733  +0.0000 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Visions/HealVisionFrames.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Visions/HealVisionFrames.lua:1346  +0.0016 ms/frame  +0.21 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestGlow.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestGlow.lua:718  +0.0010 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestMobs.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestMobs.lua:703  +0.0000 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestTalk.lua (1)
+    JOB   event NAME_PLATE_UNIT_ADDED: frame made at Visions/QuestTalk.lua:2866  +0.0000 ms/frame  +0.00 KB/s  +0.03 runs/frame
+  event NAME_PLATE_UNIT_REMOVED: frame made at Visions/EmoteVision.lua (1)
+    JOB   event NAME_PLATE_UNIT_REMOVED: frame made at Visions/EmoteVision.lua:2733  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  event NAME_PLATE_UNIT_REMOVED: frame made at Visions/HealVisionFrames.lua (1)
+    JOB   event NAME_PLATE_UNIT_REMOVED: frame made at Visions/HealVisionFrames.lua:1346  +0.0003 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  event NAME_PLATE_UNIT_REMOVED: frame made at Visions/QuestMobs.lua (1)
+    JOB   event NAME_PLATE_UNIT_REMOVED: frame made at Visions/QuestMobs.lua:703  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  event NAME_PLATE_UNIT_REMOVED: frame made at Visions/QuestTalk.lua (1)
+    JOB   event NAME_PLATE_UNIT_REMOVED: frame made at Visions/QuestTalk.lua:2866  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  event PLAYER_SOFT_INTERACT_CHANGED: frame made at Visions/QuestGlow.lua (1)
+    JOB   event PLAYER_SOFT_INTERACT_CHANGED: frame made at Visions/QuestGlow.lua:718  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event PLAYER_SOFT_INTERACT_CHANGED: frame made at Visions/QuestMobs.lua (1)
+    JOB   event PLAYER_SOFT_INTERACT_CHANGED: frame made at Visions/QuestMobs.lua:703  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event UNIT_POWER_UPDATE: frame made at Atmosphere/ManaVision.lua (1)
+    JOB   event UNIT_POWER_UPDATE: frame made at Atmosphere/ManaVision.lua:282  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/CardMoments.lua (1)
+    JOB   event UPDATE_MOUSEOVER_UNIT: frame made at Visions/CardMoments.lua:1327  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/EmoteVision.lua (1)
+    JOB   event UPDATE_MOUSEOVER_UNIT: frame made at Visions/EmoteVision.lua:2733  +0.0000 ms/frame  +0.01 KB/s  +0.00 runs/frame
+  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/HealVisionFrames.lua (1)
+    JOB   event UPDATE_MOUSEOVER_UNIT: frame made at Visions/HealVisionFrames.lua:1346  +0.0000 ms/frame  +0.07 KB/s  +0.00 runs/frame
+  event UPDATE_MOUSEOVER_UNIT: frame made at Visions/QuestMobs.lua (1)
+    JOB   event UPDATE_MOUSEOVER_UNIT: frame made at Visions/QuestMobs.lua:703  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  frame: FeatureLoop Atmosphere/ManaVision.lua (1)
+    JOB   frame: FeatureLoop Atmosphere/ManaVision.lua:309  +0.0038 ms/frame  +0.00 KB/s  +1.00 runs/frame
+  frame: FeatureLoop Atmosphere/TeleportVision.lua (1)
+    JOB   frame: FeatureLoop Atmosphere/TeleportVision.lua:329  +0.0010 ms/frame  +0.00 KB/s  +1.00 runs/frame
+  frame: SetOnUpdate Visions/HealVisionFrames.lua (1)
+    JOB   frame: SetOnUpdate Visions/HealVisionFrames.lua:1456  +0.0006 ms/frame  +0.00 KB/s  +0.54 runs/frame
+  frame: frame made at Core.lua (1)
+    JOB   frame: frame made at Core.lua:4090  +-0.0048 ms/frame  +0.02 KB/s  +0.00 runs/frame
+  hook CompactUnitFrame_UpdateAll Heal Vision frame alpha hook (1)
+    JOB   hook CompactUnitFrame_UpdateAll Heal Vision frame alpha hook  +0.0000 ms/frame  +0.00 KB/s  +0.06 runs/frame
+  hook CompactUnitFrame_UpdateCenterStatusIcon Heal Vision frame alpha hook (1)
+    JOB   hook CompactUnitFrame_UpdateCenterStatusIcon Heal Vision frame alpha hook  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  hook CompactUnitFrame_UpdateInRange Heal Vision frame alpha hook (1)
+    JOB   hook CompactUnitFrame_UpdateInRange Heal Vision frame alpha hook  +0.0000 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  hook CreateFrame FrameGuess.lua (1)
+    JOB   hook CreateFrame FrameGuess.lua:45  +0.0000 ms/frame  +0.04 KB/s  +0.00 runs/frame
+  loop HealVisionFrames.lua (1)
+    JOB   loop HealVisionFrames.lua:1456  +0.0003 ms/frame  +0.00 KB/s  +0.54 runs/frame
+  loop ManaVision.lua (1)
+    JOB   loop ManaVision.lua:309  +0.0032 ms/frame  +0.00 KB/s  +1.00 runs/frame
+  loop TeleportVision.lua (1)
+    JOB   loop TeleportVision.lua:329  +0.0006 ms/frame  +0.00 KB/s  +1.00 runs/frame
+  timer Atmosphere/LowHealth.lua (1)
+    JOB   timer Atmosphere/LowHealth.lua:2206  +0.0000 ms/frame  +0.24 KB/s  +0.02 runs/frame
+  timer MinimapButton.lua (1)
+    JOB   timer MinimapButton.lua:374  +0.0016 ms/frame  +1.33 KB/s  +0.00 runs/frame
+  timer Visions/HealVisionFrames.lua (1)
+    JOB   timer Visions/HealVisionFrames.lua:1404  +0.0045 ms/frame  +2.14 KB/s  +0.04 runs/frame
+  timer Visions/TimeOfDay.lua (1)
+    JOB   timer Visions/TimeOfDay.lua:271  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+
+== atmosphere, calibrate-city-retail, retail: off against left out
+   jobs in all: 0.1790 -> 0.1507 ms a frame (bench clock, a ranking), 11.99 -> 11.99 KB a second
+FAIL atmosphere calibrate-city-retail off: 4 events, 7 hooks, 2 jobs, 5 reads
+  (game reads) (5)
+    READ  C_PlayerInfo.GetGlidingInfo  +0.9 a second
+    READ  GetCVar  +1.4 a second
+    READ  GetUnitSpeed  +0.9 a second
+    READ  InCombatLockdown  +3.6 a second
+    READ  UnitAffectingCombat  +3.6 a second
+  Graphics.lua (4)
+    EVENT CVAR_UPDATE  Graphics.lua:327  x1
+    EVENT PLAYER_LOGIN  Graphics.lua:325  x1
+    EVENT PLAYER_REGEN_ENABLED  Graphics.lua:326  x1
+    HOOK  Graphics.lua:306 on SetCVar  x2
+  Skin.lua (4)
+    HOOK  Skin.lua:457 on Disable  x9
+    HOOK  Skin.lua:457 on Enable  x9
+    HOOK  Skin.lua:457 on SetChecked  x9
+    HOOK  Skin.lua:457 on SetEnabled  x9
+  Music.lua (3)
+    EVENT CVAR_UPDATE  Music.lua:147  x1
+    HOOK  Music.lua:100 on SetCVar  x1
+    HOOK  Music.lua:580 on SetCVar  x1
+  ActiveEvent (1)
+    JOB   ActiveEvent  +-0.0016 ms/frame  +0.00 KB/s  +0.10 runs/frame
+  Feature loop gates (1)
+    JOB   Feature loop gates  +0.0000 ms/frame  +0.00 KB/s  +0.06 runs/frame
+
+== atmosphere, calibrate-city-retail, retail: inert against left out
+   jobs in all: 0.1790 -> 0.1781 ms a frame (bench clock, a ranking), 11.99 -> 14.59 KB a second
+   saved: 11 switches on, 28 ticks off
+FAIL atmosphere calibrate-city-retail inert: 4 events, 7 hooks, 7 jobs, 6 reads
+  (game reads) (6)
+    READ  C_PlayerInfo.GetGlidingInfo  +0.9 a second
+    READ  GetCVar  +1.4 a second
+    READ  GetUnitSpeed  +0.9 a second
+    READ  InCombatLockdown  +14.3 a second
+    READ  UnitAffectingCombat  +13.0 a second
+    READ  UnitExists  +1.0 a second
+  Graphics.lua (4)
+    EVENT CVAR_UPDATE  Graphics.lua:327  x1
+    EVENT PLAYER_LOGIN  Graphics.lua:325  x1
+    EVENT PLAYER_REGEN_ENABLED  Graphics.lua:326  x1
+    HOOK  Graphics.lua:306 on SetCVar  x2
+  Skin.lua (4)
+    HOOK  Skin.lua:457 on Disable  x9
+    HOOK  Skin.lua:457 on Enable  x9
+    HOOK  Skin.lua:457 on SetChecked  x9
+    HOOK  Skin.lua:457 on SetEnabled  x9
+  Music.lua (3)
+    EVENT CVAR_UPDATE  Music.lua:147  x1
+    HOOK  Music.lua:100 on SetCVar  x1
+    HOOK  Music.lua:580 on SetCVar  x1
+  ActiveEvent (1)
+    JOB   ActiveEvent  +-0.0025 ms/frame  +0.00 KB/s  +0.10 runs/frame
+  Chat filter (1)
+    JOB   Chat filter  +0.0000 ms/frame  +0.05 KB/s  +0.00 runs/frame
+  Feature loop gates (1)
+    JOB   Feature loop gates  +-0.0003 ms/frame  +0.00 KB/s  +0.06 runs/frame
+  GetPlaceType (1)
+    JOB   GetPlaceType  +-0.0010 ms/frame  +0.00 KB/s  +0.02 runs/frame
+  Update tick (1)
+    JOB   Update tick  +0.0020 ms/frame  +1.26 KB/s  +0.00 runs/frame
+  frame: frame made at Core.lua (1)
+    JOB   frame: frame made at Core.lua:4090  +0.0032 ms/frame  +1.26 KB/s  +0.00 runs/frame
+  hook CreateFrame FrameGuess.lua (1)
+    JOB   hook CreateFrame FrameGuess.lua:45  +0.0000 ms/frame  +0.04 KB/s  +0.00 runs/frame
+
+== cameras, calibrate-city-retail, retail: off against left out
+   jobs in all: 0.0906 -> 0.1553 ms a frame (bench clock, a ranking), 11.12 -> 11.99 KB a second
+FAIL cameras calibrate-city-retail off: 172 events, 85 hooks, 19 jobs, 1 loop, 13 reads, 1 timer
+  Camera.lua (62)
+    EVENT CHAT_MSG_TEXT_EMOTE  Camera.lua:1646  x1
+    EVENT GET_ITEM_INFO_RECEIVED  Camera.lua:321  x1
+    EVENT GLOBAL_MOUSE_DOWN  Camera.lua:1497  x1
+    EVENT GLOBAL_MOUSE_DOWN  Camera.lua:713  x1
+    EVENT GLOBAL_MOUSE_UP  Camera.lua:1498  x1
+    EVENT LOADING_SCREEN_ENABLED  Camera.lua:342  x1
+    EVENT LOGOUT_CANCEL  Camera.lua:2139  x1
+    EVENT LOOT_OPENED  Camera.lua:1098  x1
+    EVENT PLAYER_CAMPING  Camera.lua:2139  x1
+    EVENT PLAYER_ENTERING_WORLD  Camera.lua:1989  x1
+    EVENT PLAYER_ENTERING_WORLD  Camera.lua:2139  x1
+    EVENT PLAYER_ENTERING_WORLD  Camera.lua:936  x1
+    EVENT PLAYER_EQUIPMENT_CHANGED  Camera.lua:937  x1
+    EVENT PLAYER_LEAVING_WORLD  Camera.lua:343  x1
+    EVENT PLAYER_LOGIN  Camera.lua:320  x1
+    EVENT PLAYER_LOGIN  Camera.lua:602  x1
+    EVENT PLAYER_LOGIN  Camera.lua:894  x1
+    EVENT PLAYER_LOGOUT  Camera.lua:673  x1
+    EVENT PLAYER_QUITING  Camera.lua:2139  x1
+    EVENT PLAYER_REGEN_DISABLED  Camera.lua:895  x1
+    EVENT PLAYER_REGEN_ENABLED  Camera.lua:1131  x1
+    EVENT PLAYER_SOFT_INTERACT_CHANGED  Camera.lua:832  x1
+    EVENT PLAYER_STOPPED_MOVING  Camera.lua:1499  x1
+    EVENT UI_ERROR_MESSAGE  Camera.lua:1023  x1
+    EVENT UI_ERROR_MESSAGE  Camera.lua:1500  x1
+    EVENT UNIT_AURA  Camera.lua:1988  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  Camera.lua:1025  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  Camera.lua:553  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  Camera.lua:604  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  Camera.lua:674  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  Camera.lua:1026  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  Camera.lua:605  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  Camera.lua:675  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  Camera.lua:896  x1
+    EVENT UNIT_SPELLCAST_FAILED  Camera.lua:1024  x1
+    EVENT UNIT_SPELLCAST_FAILED  Camera.lua:419  x1
+    EVENT UNIT_SPELLCAST_INTERRUPTED  Camera.lua:418  x1
+    EVENT UNIT_SPELLCAST_START  Camera.lua:416  x1
+    EVENT UNIT_SPELLCAST_START  Camera.lua:603  x1
+    EVENT UNIT_SPELLCAST_STOP  Camera.lua:417  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  Camera.lua:420  x1
+    HOOK  Camera.lua:1403 on CameraZoomIn  x1
+    HOOK  Camera.lua:1403 on CameraZoomOut  x1
+    HOOK  Camera.lua:1608 on DoEmote  x1
+    HOOK  Camera.lua:1664 on SitStandOrDescendStart  x1
+    HOOK  Camera.lua:1672 on JumpOrAscendStart  x1
+    HOOK  Camera.lua:1693 on MoveViewDownStart  x1
+    HOOK  Camera.lua:1693 on MoveViewLeftStart  x1
+    HOOK  Camera.lua:1693 on MoveViewRightStart  x1
+    HOOK  Camera.lua:1693 on MoveViewUpStart  x1
+    HOOK  Camera.lua:1693 on ResetView  x1
+    HOOK  Camera.lua:1693 on SetView  x1
+    HOOK  Camera.lua:1698 on CameraOrSelectOrMoveStart  x1
+    HOOK  Camera.lua:1698 on TurnOrActionStart  x1
+    HOOK  Camera.lua:1703 on CameraOrSelectOrMoveStop  x1
+    HOOK  Camera.lua:1703 on TurnOrActionStop  x1
+    HOOK  Camera.lua:1719 on TurnLeftStart  x1
+    HOOK  Camera.lua:1719 on TurnLeftStop  x1
+    HOOK  Camera.lua:1724 on TurnRightStart  x1
+    HOOK  Camera.lua:1724 on TurnRightStop  x1
+    HOOK  Camera.lua:2025 on ToggleSheath  x1
+    HOOK  Camera.lua:5363 on TakeTaxiNode  x1
+  ShoulderCam.lua (57)
+    EVENT ADDON_LOADED  ShoulderCam.lua:4441  x1
+    EVENT AUCTION_HOUSE_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT AUCTION_HOUSE_SHOW  ShoulderCam.lua:4561  x1
+    EVENT BANKFRAME_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT BANKFRAME_OPENED  ShoulderCam.lua:4561  x1
+    EVENT CVAR_UPDATE  ShoulderCam.lua:4573  x1
+    EVENT GLOBAL_MOUSE_DOWN  ShoulderCam.lua:3084  x1
+    EVENT GLOBAL_MOUSE_UP  ShoulderCam.lua:1197  x1
+    EVENT GOSSIP_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT GOSSIP_SHOW  ShoulderCam.lua:4561  x1
+    EVENT GUILDBANKFRAME_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT GUILDBANKFRAME_OPENED  ShoulderCam.lua:4561  x1
+    EVENT MAIL_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT MAIL_SHOW  ShoulderCam.lua:4561  x1
+    EVENT MERCHANT_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT MERCHANT_SHOW  ShoulderCam.lua:4561  x1
+    EVENT PLAYER_ENTERING_WORLD  ShoulderCam.lua:4442  x1
+    EVENT PLAYER_ENTERING_WORLD  ShoulderCam.lua:4545  x1
+    EVENT PLAYER_INTERACTION_MANAGER_FRAME_HIDE  ShoulderCam.lua:4564  x1
+    EVENT PLAYER_INTERACTION_MANAGER_FRAME_SHOW  ShoulderCam.lua:4561  x1
+    EVENT PLAYER_LOGIN  ShoulderCam.lua:1192  x1
+    EVENT PLAYER_LOGIN  ShoulderCam.lua:2867  x1
+    EVENT PLAYER_LOGOUT  ShoulderCam.lua:4546  x1
+    EVENT PLAYER_LOGOUT  ShoulderCam.lua:877  x1
+    EVENT PLAYER_MOUNT_DISPLAY_CHANGED  ShoulderCam.lua:4556  x1
+    EVENT PLAYER_MOUNT_DISPLAY_CHANGED  ShoulderCam.lua:485  x1
+    EVENT PLAYER_REGEN_DISABLED  ShoulderCam.lua:4572  x1
+    EVENT PLAYER_REGEN_ENABLED  ShoulderCam.lua:1193  x1
+    EVENT PLAYER_REGEN_ENABLED  ShoulderCam.lua:2868  x1
+    EVENT PLAYER_REGEN_ENABLED  ShoulderCam.lua:4571  x1
+    EVENT PLAYER_TARGET_CHANGED  ShoulderCam.lua:2870  x1
+    EVENT PLAYER_TARGET_CHANGED  ShoulderCam.lua:4547  x1
+    EVENT QUEST_COMPLETE  ShoulderCam.lua:4561  x1
+    EVENT QUEST_DETAIL  ShoulderCam.lua:4561  x1
+    EVENT QUEST_FINISHED  ShoulderCam.lua:4564  x1
+    EVENT QUEST_GREETING  ShoulderCam.lua:4561  x1
+    EVENT QUEST_PROGRESS  ShoulderCam.lua:4561  x1
+    EVENT TAXIMAP_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT TAXIMAP_OPENED  ShoulderCam.lua:4561  x1
+    EVENT TRAINER_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT TRAINER_SHOW  ShoulderCam.lua:4561  x1
+    EVENT UNIT_COMBAT  ShoulderCam.lua:4443  x1
+    EVENT UNIT_MODEL_CHANGED  ShoulderCam.lua:4557  x1
+    EVENT UPDATE_BINDINGS  ShoulderCam.lua:2869  x1
+    EVENT UPDATE_SHAPESHIFT_FORM  ShoulderCam.lua:4553  x1
+    EVENT ZONE_CHANGED  ShoulderCam.lua:4550  x1
+    EVENT ZONE_CHANGED_INDOORS  ShoulderCam.lua:4549  x1
+    HOOK  ShoulderCam.lua:3094 on TargetLastEnemy  x1
+    HOOK  ShoulderCam.lua:3094 on TargetLastTarget  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearest  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearestEnemy  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearestEnemyPlayer  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearestFriend  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearestPartyMember  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearestRaidMember  x1
+    HOOK  ShoulderCam.lua:3094 on TargetUnit  x1
+    HOOK  ShoulderCam.lua:4487 on ResetTestCvars  x1
+  QuestCam.lua (36)
+    EVENT CINEMATIC_START  QuestCam.lua:1536  x1
+    EVENT CINEMATIC_STOP  QuestCam.lua:1536  x1
+    EVENT GLOBAL_MOUSE_DOWN  QuestCam.lua:1119  x1
+    EVENT GOSSIP_CLOSED  QuestCam.lua:1533  x1
+    EVENT GOSSIP_SHOW  QuestCam.lua:1530  x1
+    EVENT PLAYER_LOGOUT  QuestCam.lua:1533  x1
+    EVENT PLAYER_REGEN_DISABLED  QuestCam.lua:1533  x1
+    EVENT PLAY_MOVIE  QuestCam.lua:1536  x1
+    EVENT QUEST_COMPLETE  QuestCam.lua:1530  x1
+    EVENT QUEST_DETAIL  QuestCam.lua:1530  x1
+    EVENT QUEST_FINISHED  QuestCam.lua:1533  x1
+    EVENT QUEST_GREETING  QuestCam.lua:1530  x1
+    EVENT QUEST_PROGRESS  QuestCam.lua:1530  x1
+    EVENT STOP_MOVIE  QuestCam.lua:1536  x1
+    EVENT UPDATE_MOUSEOVER_UNIT  QuestCam.lua:1082  x1
+    HOOK  QuestCam.lua:1162 on AcceptQuest  x1
+    HOOK  QuestCam.lua:1162 on AcknowledgeAutoAcceptQuest  x1
+    HOOK  QuestCam.lua:1162 on CompleteQuest  x1
+    HOOK  QuestCam.lua:1162 on GetQuestReward  x1
+    HOOK  QuestCam.lua:1162 on SelectActiveQuest  x1
+    HOOK  QuestCam.lua:1162 on SelectAvailableQuest  x1
+    HOOK  QuestCam.lua:1162 on SelectGossipActiveQuest  x1
+    HOOK  QuestCam.lua:1162 on SelectGossipAvailableQuest  x1
+    HOOK  QuestCam.lua:1162 on SelectGossipOption  x1
+    HOOK  QuestCam.lua:1546 on CameraZoomIn  x1
+    HOOK  QuestCam.lua:1546 on CameraZoomOut  x1
+    HOOK  QuestCam.lua:1546 on MoveViewDownStart  x1
+    HOOK  QuestCam.lua:1546 on MoveViewDownStop  x1
+    HOOK  QuestCam.lua:1546 on MoveViewLeftStart  x1
+    HOOK  QuestCam.lua:1546 on MoveViewLeftStop  x1
+    HOOK  QuestCam.lua:1546 on MoveViewRightStart  x1
+    HOOK  QuestCam.lua:1546 on MoveViewRightStop  x1
+    HOOK  QuestCam.lua:1546 on MoveViewUpStart  x1
+    HOOK  QuestCam.lua:1546 on MoveViewUpStop  x1
+    HOOK  QuestCam.lua:1546 on ResetView  x1
+    HOOK  QuestCam.lua:1546 on SetView  x1
+  ChatCam.lua (27)
+    EVENT CHAT_MSG_MONSTER_PARTY  ChatCam.lua:1710  x1
+    EVENT CHAT_MSG_MONSTER_SAY  ChatCam.lua:1710  x1
+    EVENT CHAT_MSG_MONSTER_YELL  ChatCam.lua:1710  x1
+    EVENT GOSSIP_CLOSED  ChatCam.lua:1715  x1
+    EVENT GOSSIP_SHOW  ChatCam.lua:1715  x1
+    EVENT PLAYER_ENTERING_WORLD  ChatCam.lua:1715  x1
+    EVENT PLAYER_LOGIN  ChatCam.lua:1511  x1
+    EVENT PLAYER_LOGIN  ChatCam.lua:1812  x1
+    EVENT PLAYER_STARTED_MOVING  ChatCam.lua:1715  x1
+    EVENT PLAYER_STOPPED_MOVING  ChatCam.lua:1715  x1
+    EVENT QUEST_COMPLETE  ChatCam.lua:1715  x1
+    EVENT QUEST_DETAIL  ChatCam.lua:1715  x1
+    EVENT QUEST_FINISHED  ChatCam.lua:1715  x1
+    EVENT QUEST_GREETING  ChatCam.lua:1715  x1
+    EVENT QUEST_PROGRESS  ChatCam.lua:1715  x1
+    HOOK  ChatCam.lua:1724 on CameraZoomIn  x1
+    HOOK  ChatCam.lua:1724 on CameraZoomOut  x1
+    HOOK  ChatCam.lua:1724 on MoveViewDownStart  x1
+    HOOK  ChatCam.lua:1724 on MoveViewDownStop  x1
+    HOOK  ChatCam.lua:1724 on MoveViewLeftStart  x1
+    HOOK  ChatCam.lua:1724 on MoveViewLeftStop  x1
+    HOOK  ChatCam.lua:1724 on MoveViewRightStart  x1
+    HOOK  ChatCam.lua:1724 on MoveViewRightStop  x1
+    HOOK  ChatCam.lua:1724 on MoveViewUpStart  x1
+    HOOK  ChatCam.lua:1724 on MoveViewUpStop  x1
+    HOOK  ChatCam.lua:1724 on ResetView  x1
+    HOOK  ChatCam.lua:1724 on SetView  x1
+  CameraScripts.lua (22)
+    EVENT CHAT_MSG_MONSTER_PARTY  CameraScripts.lua:2999  x1
+    EVENT CHAT_MSG_MONSTER_SAY  CameraScripts.lua:2999  x1
+    EVENT CHAT_MSG_MONSTER_YELL  CameraScripts.lua:2999  x1
+    EVENT GOSSIP_CLOSED  CameraScripts.lua:2999  x1
+    EVENT GOSSIP_SHOW  CameraScripts.lua:2999  x1
+    EVENT LOADING_SCREEN_DISABLED  CameraScripts.lua:3003  x1
+    EVENT LOADING_SCREEN_ENABLED  CameraScripts.lua:3003  x1
+    EVENT PLAYER_ENTERING_WORLD  CameraScripts.lua:2999  x1
+    EVENT PLAYER_LEAVING_WORLD  CameraScripts.lua:3003  x1
+    EVENT PLAYER_LOGIN  CameraScripts.lua:3573  x1
+    EVENT PLAYER_LOGOUT  CameraScripts.lua:3574  x1
+    EVENT PLAYER_STARTED_MOVING  CameraScripts.lua:2999  x1
+    EVENT PLAYER_STOPPED_MOVING  CameraScripts.lua:2999  x1
+    EVENT QUEST_COMPLETE  CameraScripts.lua:2999  x1
+    EVENT QUEST_DETAIL  CameraScripts.lua:2999  x1
+    EVENT QUEST_FINISHED  CameraScripts.lua:2999  x1
+    EVENT QUEST_GREETING  CameraScripts.lua:2999  x1
+    EVENT QUEST_PROGRESS  CameraScripts.lua:2999  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  CameraScripts.lua:2990  x1
+    EVENT UNIT_SPELLCAST_INTERRUPTED  CameraScripts.lua:2990  x1
+    EVENT UNIT_SPELLCAST_STOP  CameraScripts.lua:2990  x1
+    HOOK  CameraScripts.lua:1218 on RegisterCameraTrigger  x1
+  Director.lua (21)
+    EVENT LOADING_SCREEN_DISABLED  Director.lua:207  x1
+    EVENT LOGOUT_CANCEL  Director.lua:207  x1
+    EVENT PLAYER_ALIVE  Director.lua:207  x1
+    EVENT PLAYER_CAMPING  Director.lua:207  x1
+    EVENT PLAYER_CONTROL_GAINED  Director.lua:207  x1
+    EVENT PLAYER_CONTROL_LOST  Director.lua:207  x1
+    EVENT PLAYER_DEAD  Director.lua:207  x1
+    EVENT PLAYER_FLAGS_CHANGED  Director.lua:207  x1
+    EVENT PLAYER_MOUNT_DISPLAY_CHANGED  Director.lua:207  x1
+    EVENT PLAYER_QUITING  Director.lua:207  x1
+    EVENT PLAYER_REGEN_DISABLED  Director.lua:207  x1
+    EVENT PLAYER_REGEN_ENABLED  Director.lua:207  x1
+    EVENT PLAYER_UNGHOST  Director.lua:207  x1
+    EVENT UNIT_AURA  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_INTERRUPTED  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_START  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_STOP  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  Director.lua:210  x1
+    LOOP  Director.lua:19  100.0% of frames
+  SkyrideCam.lua (18)
+    EVENT PLAYER_LOGIN  SkyrideCam.lua:1049  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  SkyrideCam.lua:237  x1
+    HOOK  SkyrideCam.lua:465 on PitchDownStart  x1
+    HOOK  SkyrideCam.lua:465 on PitchDownStop  x1
+    HOOK  SkyrideCam.lua:465 on PitchUpStart  x1
+    HOOK  SkyrideCam.lua:465 on PitchUpStop  x1
+    HOOK  SkyrideCam.lua:794 on AscendStop  x1
+    HOOK  SkyrideCam.lua:794 on DescendStop  x1
+    HOOK  SkyrideCam.lua:794 on JumpOrAscendStart  x1
+    HOOK  SkyrideCam.lua:794 on MoveBackwardStart  x1
+    HOOK  SkyrideCam.lua:794 on MoveBackwardStop  x1
+    HOOK  SkyrideCam.lua:794 on MoveForwardStart  x1
+    HOOK  SkyrideCam.lua:794 on MoveForwardStop  x1
+    HOOK  SkyrideCam.lua:794 on PitchDownStart  x1
+    HOOK  SkyrideCam.lua:794 on PitchDownStop  x1
+    HOOK  SkyrideCam.lua:794 on PitchUpStart  x1
+    HOOK  SkyrideCam.lua:794 on PitchUpStop  x1
+    HOOK  SkyrideCam.lua:794 on SitStandOrDescendStart  x1
+  (game reads) (13)
+    READ  C_PlayerInfo.GetGlidingInfo  +5.2 a second
+    READ  GetCVarBool  +50.3 a second
+    READ  GetCursorPosition  +0.1 a second
+    READ  GetMouseFoci  +0.1 a second
+    READ  GetPlayerFacing  +4.3 a second
+    READ  InCombatLockdown  +19.0 a second
+    READ  IsMouseButtonDown  +0.7 a second
+    READ  IsMouselooking  +107.4 a second
+    READ  UnitAffectingCombat  +19.0 a second
+    READ  UnitCastingInfo  +4.3 a second
+    READ  UnitChannelInfo  +4.3 a second
+    READ  UnitIsDeadOrGhost  +7.5 a second
+    READ  UnitOnTaxi  +2.7 a second
+  MultiQuestFix.lua (7)
+    EVENT GOSSIP_SHOW  MultiQuestFix.lua:211  x1
+    EVENT PLAYER_LOGIN  MultiQuestFix.lua:211  x1
+    EVENT PLAYER_LOGOUT  MultiQuestFix.lua:211  x1
+    EVENT PLAYER_REGEN_DISABLED  MultiQuestFix.lua:211  x1
+    EVENT QUEST_DETAIL  MultiQuestFix.lua:211  x1
+    EVENT QUEST_FINISHED  MultiQuestFix.lua:211  x1
+    EVENT QUEST_GREETING  MultiQuestFix.lua:211  x1
+  Skin.lua (4)
+    HOOK  Skin.lua:457 on Disable  x11
+    HOOK  Skin.lua:457 on Enable  x11
+    HOOK  Skin.lua:457 on SetChecked  x11
+    HOOK  Skin.lua:457 on SetEnabled  x11
+  ChatCamSubtitles.lua (2)
+    EVENT CHAT_MSG_SAY  ChatCamSubtitles.lua:132  x1
+    EVENT CHAT_MSG_YELL  ChatCamSubtitles.lua:133  x1
+  CustomTriggers.lua (2)
+    EVENT PLAYER_LOGIN  CustomTriggers.lua:1042  x1
+    TIMER CustomTriggers.lua:1045 every 1 s  x1
+  ActiveEvent (1)
+    JOB   ActiveEvent  +0.0029 ms/frame  +0.00 KB/s  +0.47 runs/frame
+  Camera director (1)
+    JOB   Camera director  +0.0150 ms/frame  +0.02 KB/s  +0.12 runs/frame
+  Camera director guard (1)
+    JOB   Camera director guard  +0.0236 ms/frame  +0.02 KB/s  +1.00 runs/frame
+  Feature loop gates (1)
+    JOB   Feature loop gates  +0.0000 ms/frame  +-0.00 KB/s  +0.22 runs/frame
+  MenuWindowOpen (1)
+    JOB   MenuWindowOpen  +0.0042 ms/frame  +0.01 KB/s  +0.15 runs/frame
+  NPCWindowOpen (1)
+    JOB   NPCWindowOpen  +0.0016 ms/frame  +0.00 KB/s  +0.23 runs/frame
+  ZoomGuard.lua (1)
+    EVENT PLAYER_LOGOUT  ZoomGuard.lua:252  x1
+  event GLOBAL_MOUSE_DOWN: FeatureLoop Camera/Camera.lua (1)
+    JOB   event GLOBAL_MOUSE_DOWN: FeatureLoop Camera/Camera.lua:1572  +0.0003 ms/frame  +0.01 KB/s  +0.00 runs/frame
+  event GLOBAL_MOUSE_DOWN: frame made at Camera/Camera.lua (1)
+    JOB   event GLOBAL_MOUSE_DOWN: frame made at Camera/Camera.lua:712  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event GLOBAL_MOUSE_DOWN: frame made at Camera/QuestCam.lua (1)
+    JOB   event GLOBAL_MOUSE_DOWN: frame made at Camera/QuestCam.lua:1118  +0.0000 ms/frame  +0.01 KB/s  +0.00 runs/frame
+  event GLOBAL_MOUSE_DOWN: frame made at Camera/ShoulderCam.lua (1)
+    JOB   event GLOBAL_MOUSE_DOWN: frame made at Camera/ShoulderCam.lua:3083  +0.0000 ms/frame  +0.01 KB/s  +0.00 runs/frame
+  event GLOBAL_MOUSE_UP (1)
+    JOB   event GLOBAL_MOUSE_UP: CinematicShoulderEscapeButton  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event GLOBAL_MOUSE_UP: FeatureLoop Camera/Camera.lua (1)
+    JOB   event GLOBAL_MOUSE_UP: FeatureLoop Camera/Camera.lua:1572  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event PLAYER_SOFT_INTERACT_CHANGED: frame made at Camera/Camera.lua (1)
+    JOB   event PLAYER_SOFT_INTERACT_CHANGED: frame made at Camera/Camera.lua:831  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event UPDATE_MOUSEOVER_UNIT: SetOnUpdate Camera/QuestCam.lua (1)
+    JOB   event UPDATE_MOUSEOVER_UNIT: SetOnUpdate Camera/QuestCam.lua:1100  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  frame: frame made at Camera/Director.lua (1)
+    JOB   frame: frame made at Camera/Director.lua:19  +0.0236 ms/frame  +0.02 KB/s  +1.00 runs/frame
+  hook TurnOrActionStart Camera.lua (1)
+    JOB   hook TurnOrActionStart Camera.lua:1698  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  hook TurnOrActionStop Camera.lua (1)
+    JOB   hook TurnOrActionStop Camera.lua:1703  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  ns.DecideScene (1)
+    JOB   ns.DecideScene  +0.0105 ms/frame  +0.02 KB/s  +0.08 runs/frame
+  timer Camera/CustomTriggers.lua (1)
+    JOB   timer Camera/CustomTriggers.lua:1045  +0.0003 ms/frame  +0.76 KB/s  +0.02 runs/frame
+
+== cameras, calibrate-city-retail, retail: inert against left out
+   jobs in all: 0.0906 -> 0.1927 ms a frame (bench clock, a ranking), 11.12 -> 24.49 KB a second
+   saved: 20 switches on, 26 ticks off
+FAIL cameras calibrate-city-retail inert: 172 events, 85 hooks, 36 jobs, 4 loops, 18 reads, 1 timer
+  Camera.lua (62)
+    EVENT CHAT_MSG_TEXT_EMOTE  Camera.lua:1646  x1
+    EVENT GET_ITEM_INFO_RECEIVED  Camera.lua:321  x1
+    EVENT GLOBAL_MOUSE_DOWN  Camera.lua:1497  x1
+    EVENT GLOBAL_MOUSE_DOWN  Camera.lua:713  x1
+    EVENT GLOBAL_MOUSE_UP  Camera.lua:1498  x1
+    EVENT LOADING_SCREEN_ENABLED  Camera.lua:342  x1
+    EVENT LOGOUT_CANCEL  Camera.lua:2139  x1
+    EVENT LOOT_OPENED  Camera.lua:1098  x1
+    EVENT PLAYER_CAMPING  Camera.lua:2139  x1
+    EVENT PLAYER_ENTERING_WORLD  Camera.lua:1989  x1
+    EVENT PLAYER_ENTERING_WORLD  Camera.lua:2139  x1
+    EVENT PLAYER_ENTERING_WORLD  Camera.lua:936  x1
+    EVENT PLAYER_EQUIPMENT_CHANGED  Camera.lua:937  x1
+    EVENT PLAYER_LEAVING_WORLD  Camera.lua:343  x1
+    EVENT PLAYER_LOGIN  Camera.lua:320  x1
+    EVENT PLAYER_LOGIN  Camera.lua:602  x1
+    EVENT PLAYER_LOGIN  Camera.lua:894  x1
+    EVENT PLAYER_LOGOUT  Camera.lua:673  x1
+    EVENT PLAYER_QUITING  Camera.lua:2139  x1
+    EVENT PLAYER_REGEN_DISABLED  Camera.lua:895  x1
+    EVENT PLAYER_REGEN_ENABLED  Camera.lua:1131  x1
+    EVENT PLAYER_SOFT_INTERACT_CHANGED  Camera.lua:832  x1
+    EVENT PLAYER_STOPPED_MOVING  Camera.lua:1499  x1
+    EVENT UI_ERROR_MESSAGE  Camera.lua:1023  x1
+    EVENT UI_ERROR_MESSAGE  Camera.lua:1500  x1
+    EVENT UNIT_AURA  Camera.lua:1988  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  Camera.lua:1025  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  Camera.lua:553  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  Camera.lua:604  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  Camera.lua:674  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  Camera.lua:1026  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  Camera.lua:605  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  Camera.lua:675  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  Camera.lua:896  x1
+    EVENT UNIT_SPELLCAST_FAILED  Camera.lua:1024  x1
+    EVENT UNIT_SPELLCAST_FAILED  Camera.lua:419  x1
+    EVENT UNIT_SPELLCAST_INTERRUPTED  Camera.lua:418  x1
+    EVENT UNIT_SPELLCAST_START  Camera.lua:416  x1
+    EVENT UNIT_SPELLCAST_START  Camera.lua:603  x1
+    EVENT UNIT_SPELLCAST_STOP  Camera.lua:417  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  Camera.lua:420  x1
+    HOOK  Camera.lua:1403 on CameraZoomIn  x1
+    HOOK  Camera.lua:1403 on CameraZoomOut  x1
+    HOOK  Camera.lua:1608 on DoEmote  x1
+    HOOK  Camera.lua:1664 on SitStandOrDescendStart  x1
+    HOOK  Camera.lua:1672 on JumpOrAscendStart  x1
+    HOOK  Camera.lua:1693 on MoveViewDownStart  x1
+    HOOK  Camera.lua:1693 on MoveViewLeftStart  x1
+    HOOK  Camera.lua:1693 on MoveViewRightStart  x1
+    HOOK  Camera.lua:1693 on MoveViewUpStart  x1
+    HOOK  Camera.lua:1693 on ResetView  x1
+    HOOK  Camera.lua:1693 on SetView  x1
+    HOOK  Camera.lua:1698 on CameraOrSelectOrMoveStart  x1
+    HOOK  Camera.lua:1698 on TurnOrActionStart  x1
+    HOOK  Camera.lua:1703 on CameraOrSelectOrMoveStop  x1
+    HOOK  Camera.lua:1703 on TurnOrActionStop  x1
+    HOOK  Camera.lua:1719 on TurnLeftStart  x1
+    HOOK  Camera.lua:1719 on TurnLeftStop  x1
+    HOOK  Camera.lua:1724 on TurnRightStart  x1
+    HOOK  Camera.lua:1724 on TurnRightStop  x1
+    HOOK  Camera.lua:2025 on ToggleSheath  x1
+    HOOK  Camera.lua:5363 on TakeTaxiNode  x1
+  ShoulderCam.lua (58)
+    EVENT ADDON_LOADED  ShoulderCam.lua:4441  x1
+    EVENT AUCTION_HOUSE_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT AUCTION_HOUSE_SHOW  ShoulderCam.lua:4561  x1
+    EVENT BANKFRAME_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT BANKFRAME_OPENED  ShoulderCam.lua:4561  x1
+    EVENT CVAR_UPDATE  ShoulderCam.lua:4573  x1
+    EVENT GLOBAL_MOUSE_DOWN  ShoulderCam.lua:3084  x1
+    EVENT GLOBAL_MOUSE_UP  ShoulderCam.lua:1197  x1
+    EVENT GOSSIP_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT GOSSIP_SHOW  ShoulderCam.lua:4561  x1
+    EVENT GUILDBANKFRAME_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT GUILDBANKFRAME_OPENED  ShoulderCam.lua:4561  x1
+    EVENT MAIL_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT MAIL_SHOW  ShoulderCam.lua:4561  x1
+    EVENT MERCHANT_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT MERCHANT_SHOW  ShoulderCam.lua:4561  x1
+    EVENT PLAYER_ENTERING_WORLD  ShoulderCam.lua:4442  x1
+    EVENT PLAYER_ENTERING_WORLD  ShoulderCam.lua:4545  x1
+    EVENT PLAYER_INTERACTION_MANAGER_FRAME_HIDE  ShoulderCam.lua:4564  x1
+    EVENT PLAYER_INTERACTION_MANAGER_FRAME_SHOW  ShoulderCam.lua:4561  x1
+    EVENT PLAYER_LOGIN  ShoulderCam.lua:1192  x1
+    EVENT PLAYER_LOGIN  ShoulderCam.lua:2867  x1
+    EVENT PLAYER_LOGOUT  ShoulderCam.lua:4546  x1
+    EVENT PLAYER_LOGOUT  ShoulderCam.lua:877  x1
+    EVENT PLAYER_MOUNT_DISPLAY_CHANGED  ShoulderCam.lua:4556  x1
+    EVENT PLAYER_MOUNT_DISPLAY_CHANGED  ShoulderCam.lua:485  x1
+    EVENT PLAYER_REGEN_DISABLED  ShoulderCam.lua:4572  x1
+    EVENT PLAYER_REGEN_ENABLED  ShoulderCam.lua:1193  x1
+    EVENT PLAYER_REGEN_ENABLED  ShoulderCam.lua:2868  x1
+    EVENT PLAYER_REGEN_ENABLED  ShoulderCam.lua:4571  x1
+    EVENT PLAYER_TARGET_CHANGED  ShoulderCam.lua:2870  x1
+    EVENT PLAYER_TARGET_CHANGED  ShoulderCam.lua:4547  x1
+    EVENT QUEST_COMPLETE  ShoulderCam.lua:4561  x1
+    EVENT QUEST_DETAIL  ShoulderCam.lua:4561  x1
+    EVENT QUEST_FINISHED  ShoulderCam.lua:4564  x1
+    EVENT QUEST_GREETING  ShoulderCam.lua:4561  x1
+    EVENT QUEST_PROGRESS  ShoulderCam.lua:4561  x1
+    EVENT TAXIMAP_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT TAXIMAP_OPENED  ShoulderCam.lua:4561  x1
+    EVENT TRAINER_CLOSED  ShoulderCam.lua:4564  x1
+    EVENT TRAINER_SHOW  ShoulderCam.lua:4561  x1
+    EVENT UNIT_COMBAT  ShoulderCam.lua:4443  x1
+    EVENT UNIT_MODEL_CHANGED  ShoulderCam.lua:4557  x1
+    EVENT UPDATE_BINDINGS  ShoulderCam.lua:2869  x1
+    EVENT UPDATE_SHAPESHIFT_FORM  ShoulderCam.lua:4553  x1
+    EVENT ZONE_CHANGED  ShoulderCam.lua:4550  x1
+    EVENT ZONE_CHANGED_INDOORS  ShoulderCam.lua:4549  x1
+    HOOK  ShoulderCam.lua:3094 on TargetLastEnemy  x1
+    HOOK  ShoulderCam.lua:3094 on TargetLastTarget  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearest  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearestEnemy  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearestEnemyPlayer  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearestFriend  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearestPartyMember  x1
+    HOOK  ShoulderCam.lua:3094 on TargetNearestRaidMember  x1
+    HOOK  ShoulderCam.lua:3094 on TargetUnit  x1
+    HOOK  ShoulderCam.lua:4487 on ResetTestCvars  x1
+    LOOP  ShoulderCam.lua:4226  100.0% of frames
+  QuestCam.lua (37)
+    EVENT CINEMATIC_START  QuestCam.lua:1536  x1
+    EVENT CINEMATIC_STOP  QuestCam.lua:1536  x1
+    EVENT GLOBAL_MOUSE_DOWN  QuestCam.lua:1119  x1
+    EVENT GOSSIP_CLOSED  QuestCam.lua:1533  x1
+    EVENT GOSSIP_SHOW  QuestCam.lua:1530  x1
+    EVENT PLAYER_LOGOUT  QuestCam.lua:1533  x1
+    EVENT PLAYER_REGEN_DISABLED  QuestCam.lua:1533  x1
+    EVENT PLAY_MOVIE  QuestCam.lua:1536  x1
+    EVENT QUEST_COMPLETE  QuestCam.lua:1530  x1
+    EVENT QUEST_DETAIL  QuestCam.lua:1530  x1
+    EVENT QUEST_FINISHED  QuestCam.lua:1533  x1
+    EVENT QUEST_GREETING  QuestCam.lua:1530  x1
+    EVENT QUEST_PROGRESS  QuestCam.lua:1530  x1
+    EVENT STOP_MOVIE  QuestCam.lua:1536  x1
+    EVENT UPDATE_MOUSEOVER_UNIT  QuestCam.lua:1082  x1
+    HOOK  QuestCam.lua:1162 on AcceptQuest  x1
+    HOOK  QuestCam.lua:1162 on AcknowledgeAutoAcceptQuest  x1
+    HOOK  QuestCam.lua:1162 on CompleteQuest  x1
+    HOOK  QuestCam.lua:1162 on GetQuestReward  x1
+    HOOK  QuestCam.lua:1162 on SelectActiveQuest  x1
+    HOOK  QuestCam.lua:1162 on SelectAvailableQuest  x1
+    HOOK  QuestCam.lua:1162 on SelectGossipActiveQuest  x1
+    HOOK  QuestCam.lua:1162 on SelectGossipAvailableQuest  x1
+    HOOK  QuestCam.lua:1162 on SelectGossipOption  x1
+    HOOK  QuestCam.lua:1546 on CameraZoomIn  x1
+    HOOK  QuestCam.lua:1546 on CameraZoomOut  x1
+    HOOK  QuestCam.lua:1546 on MoveViewDownStart  x1
+    HOOK  QuestCam.lua:1546 on MoveViewDownStop  x1
+    HOOK  QuestCam.lua:1546 on MoveViewLeftStart  x1
+    HOOK  QuestCam.lua:1546 on MoveViewLeftStop  x1
+    HOOK  QuestCam.lua:1546 on MoveViewRightStart  x1
+    HOOK  QuestCam.lua:1546 on MoveViewRightStop  x1
+    HOOK  QuestCam.lua:1546 on MoveViewUpStart  x1
+    HOOK  QuestCam.lua:1546 on MoveViewUpStop  x1
+    HOOK  QuestCam.lua:1546 on ResetView  x1
+    HOOK  QuestCam.lua:1546 on SetView  x1
+    LOOP  QuestCam.lua:1100  21.6% of frames
+  ChatCam.lua (27)
+    EVENT CHAT_MSG_MONSTER_PARTY  ChatCam.lua:1710  x1
+    EVENT CHAT_MSG_MONSTER_SAY  ChatCam.lua:1710  x1
+    EVENT CHAT_MSG_MONSTER_YELL  ChatCam.lua:1710  x1
+    EVENT GOSSIP_CLOSED  ChatCam.lua:1715  x1
+    EVENT GOSSIP_SHOW  ChatCam.lua:1715  x1
+    EVENT PLAYER_ENTERING_WORLD  ChatCam.lua:1715  x1
+    EVENT PLAYER_LOGIN  ChatCam.lua:1511  x1
+    EVENT PLAYER_LOGIN  ChatCam.lua:1812  x1
+    EVENT PLAYER_STARTED_MOVING  ChatCam.lua:1715  x1
+    EVENT PLAYER_STOPPED_MOVING  ChatCam.lua:1715  x1
+    EVENT QUEST_COMPLETE  ChatCam.lua:1715  x1
+    EVENT QUEST_DETAIL  ChatCam.lua:1715  x1
+    EVENT QUEST_FINISHED  ChatCam.lua:1715  x1
+    EVENT QUEST_GREETING  ChatCam.lua:1715  x1
+    EVENT QUEST_PROGRESS  ChatCam.lua:1715  x1
+    HOOK  ChatCam.lua:1724 on CameraZoomIn  x1
+    HOOK  ChatCam.lua:1724 on CameraZoomOut  x1
+    HOOK  ChatCam.lua:1724 on MoveViewDownStart  x1
+    HOOK  ChatCam.lua:1724 on MoveViewDownStop  x1
+    HOOK  ChatCam.lua:1724 on MoveViewLeftStart  x1
+    HOOK  ChatCam.lua:1724 on MoveViewLeftStop  x1
+    HOOK  ChatCam.lua:1724 on MoveViewRightStart  x1
+    HOOK  ChatCam.lua:1724 on MoveViewRightStop  x1
+    HOOK  ChatCam.lua:1724 on MoveViewUpStart  x1
+    HOOK  ChatCam.lua:1724 on MoveViewUpStop  x1
+    HOOK  ChatCam.lua:1724 on ResetView  x1
+    HOOK  ChatCam.lua:1724 on SetView  x1
+  CameraScripts.lua (23)
+    EVENT CHAT_MSG_MONSTER_PARTY  CameraScripts.lua:2999  x1
+    EVENT CHAT_MSG_MONSTER_SAY  CameraScripts.lua:2999  x1
+    EVENT CHAT_MSG_MONSTER_YELL  CameraScripts.lua:2999  x1
+    EVENT GOSSIP_CLOSED  CameraScripts.lua:2999  x1
+    EVENT GOSSIP_SHOW  CameraScripts.lua:2999  x1
+    EVENT LOADING_SCREEN_DISABLED  CameraScripts.lua:3003  x1
+    EVENT LOADING_SCREEN_ENABLED  CameraScripts.lua:3003  x1
+    EVENT PLAYER_ENTERING_WORLD  CameraScripts.lua:2999  x1
+    EVENT PLAYER_LEAVING_WORLD  CameraScripts.lua:3003  x1
+    EVENT PLAYER_LOGIN  CameraScripts.lua:3573  x1
+    EVENT PLAYER_LOGOUT  CameraScripts.lua:3574  x1
+    EVENT PLAYER_STARTED_MOVING  CameraScripts.lua:2999  x1
+    EVENT PLAYER_STOPPED_MOVING  CameraScripts.lua:2999  x1
+    EVENT QUEST_COMPLETE  CameraScripts.lua:2999  x1
+    EVENT QUEST_DETAIL  CameraScripts.lua:2999  x1
+    EVENT QUEST_FINISHED  CameraScripts.lua:2999  x1
+    EVENT QUEST_GREETING  CameraScripts.lua:2999  x1
+    EVENT QUEST_PROGRESS  CameraScripts.lua:2999  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  CameraScripts.lua:2990  x1
+    EVENT UNIT_SPELLCAST_INTERRUPTED  CameraScripts.lua:2990  x1
+    EVENT UNIT_SPELLCAST_STOP  CameraScripts.lua:2990  x1
+    HOOK  CameraScripts.lua:1218 on RegisterCameraTrigger  x1
+    LOOP  CameraScripts.lua:3392  16.5% of frames
+  Director.lua (21)
+    EVENT LOADING_SCREEN_DISABLED  Director.lua:207  x1
+    EVENT LOGOUT_CANCEL  Director.lua:207  x1
+    EVENT PLAYER_ALIVE  Director.lua:207  x1
+    EVENT PLAYER_CAMPING  Director.lua:207  x1
+    EVENT PLAYER_CONTROL_GAINED  Director.lua:207  x1
+    EVENT PLAYER_CONTROL_LOST  Director.lua:207  x1
+    EVENT PLAYER_DEAD  Director.lua:207  x1
+    EVENT PLAYER_FLAGS_CHANGED  Director.lua:207  x1
+    EVENT PLAYER_MOUNT_DISPLAY_CHANGED  Director.lua:207  x1
+    EVENT PLAYER_QUITING  Director.lua:207  x1
+    EVENT PLAYER_REGEN_DISABLED  Director.lua:207  x1
+    EVENT PLAYER_REGEN_ENABLED  Director.lua:207  x1
+    EVENT PLAYER_UNGHOST  Director.lua:207  x1
+    EVENT UNIT_AURA  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_START  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_CHANNEL_STOP  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_INTERRUPTED  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_START  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_STOP  Director.lua:210  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  Director.lua:210  x1
+    LOOP  Director.lua:19  100.0% of frames
+  (game reads) (18)
+    READ  C_PlayerInfo.GetGlidingInfo  +14.1 a second
+    READ  GetCVar  +3.9 a second
+    READ  GetCVarBool  +50.3 a second
+    READ  GetCameraZoom  +51.6 a second
+    READ  GetCursorPosition  +11.4 a second
+    READ  GetMouseFoci  +0.1 a second
+    READ  GetPlayerFacing  +4.3 a second
+    READ  InCombatLockdown  +33.4 a second
+    READ  IsMouseButtonDown  +0.7 a second
+    READ  IsMouselooking  +107.4 a second
+    READ  UnitAffectingCombat  +35.7 a second
+    READ  UnitCastingInfo  +4.3 a second
+    READ  UnitChannelInfo  +4.3 a second
+    READ  UnitExists  +12.3 a second
+    READ  UnitGUID  +0.2 a second
+    READ  UnitIsDeadOrGhost  +7.5 a second
+    READ  UnitIsUnit  +7.7 a second
+    READ  UnitOnTaxi  +3.4 a second
+  SkyrideCam.lua (18)
+    EVENT PLAYER_LOGIN  SkyrideCam.lua:1049  x1
+    EVENT UNIT_SPELLCAST_SUCCEEDED  SkyrideCam.lua:237  x1
+    HOOK  SkyrideCam.lua:465 on PitchDownStart  x1
+    HOOK  SkyrideCam.lua:465 on PitchDownStop  x1
+    HOOK  SkyrideCam.lua:465 on PitchUpStart  x1
+    HOOK  SkyrideCam.lua:465 on PitchUpStop  x1
+    HOOK  SkyrideCam.lua:794 on AscendStop  x1
+    HOOK  SkyrideCam.lua:794 on DescendStop  x1
+    HOOK  SkyrideCam.lua:794 on JumpOrAscendStart  x1
+    HOOK  SkyrideCam.lua:794 on MoveBackwardStart  x1
+    HOOK  SkyrideCam.lua:794 on MoveBackwardStop  x1
+    HOOK  SkyrideCam.lua:794 on MoveForwardStart  x1
+    HOOK  SkyrideCam.lua:794 on MoveForwardStop  x1
+    HOOK  SkyrideCam.lua:794 on PitchDownStart  x1
+    HOOK  SkyrideCam.lua:794 on PitchDownStop  x1
+    HOOK  SkyrideCam.lua:794 on PitchUpStart  x1
+    HOOK  SkyrideCam.lua:794 on PitchUpStop  x1
+    HOOK  SkyrideCam.lua:794 on SitStandOrDescendStart  x1
+  MultiQuestFix.lua (7)
+    EVENT GOSSIP_SHOW  MultiQuestFix.lua:211  x1
+    EVENT PLAYER_LOGIN  MultiQuestFix.lua:211  x1
+    EVENT PLAYER_LOGOUT  MultiQuestFix.lua:211  x1
+    EVENT PLAYER_REGEN_DISABLED  MultiQuestFix.lua:211  x1
+    EVENT QUEST_DETAIL  MultiQuestFix.lua:211  x1
+    EVENT QUEST_FINISHED  MultiQuestFix.lua:211  x1
+    EVENT QUEST_GREETING  MultiQuestFix.lua:211  x1
+  Skin.lua (4)
+    HOOK  Skin.lua:457 on Disable  x11
+    HOOK  Skin.lua:457 on Enable  x11
+    HOOK  Skin.lua:457 on SetChecked  x11
+    HOOK  Skin.lua:457 on SetEnabled  x11
+  ChatCamSubtitles.lua (2)
+    EVENT CHAT_MSG_SAY  ChatCamSubtitles.lua:132  x1
+    EVENT CHAT_MSG_YELL  ChatCamSubtitles.lua:133  x1
+  CustomTriggers.lua (2)
+    EVENT PLAYER_LOGIN  CustomTriggers.lua:1042  x1
+    TIMER CustomTriggers.lua:1045 every 1 s  x1
+  ActiveEvent (1)
+    JOB   ActiveEvent  +0.0010 ms/frame  +0.00 KB/s  +0.58 runs/frame
+  Camera director (1)
+    JOB   Camera director  +0.0125 ms/frame  +0.01 KB/s  +0.12 runs/frame
+  Camera director guard (1)
+    JOB   Camera director guard  +0.0211 ms/frame  +0.01 KB/s  +1.00 runs/frame
+  Camera script watcher (1)
+    JOB   Camera script watcher  +0.0051 ms/frame  +0.68 KB/s  +0.17 runs/frame
+  Chat filter (1)
+    JOB   Chat filter  +0.0000 ms/frame  +0.05 KB/s  +0.00 runs/frame
+  Feature loop gates (1)
+    JOB   Feature loop gates  +0.0019 ms/frame  +1.40 KB/s  +0.30 runs/frame
+  GetPlaceType (1)
+    JOB   GetPlaceType  +0.0003 ms/frame  +0.00 KB/s  +0.06 runs/frame
+  Health/power events (1)
+    JOB   Health/power events  +0.0000 ms/frame  +0.02 KB/s  +0.00 runs/frame
+  IsCameraOffHere (1)
+    JOB   IsCameraOffHere  +0.0042 ms/frame  +2.44 KB/s  +0.00 runs/frame
+  MenuWindowOpen (1)
+    JOB   MenuWindowOpen  +0.0048 ms/frame  +0.01 KB/s  +0.32 runs/frame
+  NPCWindowOpen (1)
+    JOB   NPCWindowOpen  +0.0010 ms/frame  +0.00 KB/s  +0.40 runs/frame
+  Shoulder Cam driver (1)
+    JOB   Shoulder Cam driver  +0.0067 ms/frame  +0.01 KB/s  +1.00 runs/frame
+  Shoulder Cam follower (1)
+    JOB   Shoulder Cam follower  +0.0054 ms/frame  +0.01 KB/s  +0.07 runs/frame
+  Update tick (1)
+    JOB   Update tick  +0.0029 ms/frame  +2.44 KB/s  +0.00 runs/frame
+  ZoomGuard.lua (1)
+    EVENT PLAYER_LOGOUT  ZoomGuard.lua:252  x1
+  event GLOBAL_MOUSE_DOWN: FeatureLoop Camera/Camera.lua (1)
+    JOB   event GLOBAL_MOUSE_DOWN: FeatureLoop Camera/Camera.lua:1572  +0.0000 ms/frame  +0.01 KB/s  +0.00 runs/frame
+  event GLOBAL_MOUSE_DOWN: frame made at Camera/Camera.lua (1)
+    JOB   event GLOBAL_MOUSE_DOWN: frame made at Camera/Camera.lua:712  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event GLOBAL_MOUSE_DOWN: frame made at Camera/QuestCam.lua (1)
+    JOB   event GLOBAL_MOUSE_DOWN: frame made at Camera/QuestCam.lua:1118  +0.0000 ms/frame  +0.01 KB/s  +0.00 runs/frame
+  event GLOBAL_MOUSE_DOWN: frame made at Camera/ShoulderCam.lua (1)
+    JOB   event GLOBAL_MOUSE_DOWN: frame made at Camera/ShoulderCam.lua:3083  +0.0000 ms/frame  +0.01 KB/s  +0.00 runs/frame
+  event GLOBAL_MOUSE_UP (1)
+    JOB   event GLOBAL_MOUSE_UP: CinematicShoulderEscapeButton  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event GLOBAL_MOUSE_UP: FeatureLoop Camera/Camera.lua (1)
+    JOB   event GLOBAL_MOUSE_UP: FeatureLoop Camera/Camera.lua:1572  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event PLAYER_SOFT_INTERACT_CHANGED: frame made at Camera/Camera.lua (1)
+    JOB   event PLAYER_SOFT_INTERACT_CHANGED: frame made at Camera/Camera.lua:831  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  event UNIT_POWER_UPDATE: frame made at Frames.lua (1)
+    JOB   event UNIT_POWER_UPDATE: frame made at Frames.lua:8208  +-0.0003 ms/frame  +0.02 KB/s  +0.00 runs/frame
+  event UPDATE_MOUSEOVER_UNIT: SetOnUpdate Camera/QuestCam.lua (1)
+    JOB   event UPDATE_MOUSEOVER_UNIT: SetOnUpdate Camera/QuestCam.lua:1100  +0.0006 ms/frame  +0.18 KB/s  +0.00 runs/frame
+  frame: FeatureLoop Camera/CameraScripts.lua (1)
+    JOB   frame: FeatureLoop Camera/CameraScripts.lua:3392  +0.0057 ms/frame  +0.68 KB/s  +0.17 runs/frame
+  frame: SetOnUpdate Camera/QuestCam.lua (1)
+    JOB   frame: SetOnUpdate Camera/QuestCam.lua:1100  +0.0006 ms/frame  +0.00 KB/s  +0.22 runs/frame
+  frame: SetOnUpdate Camera/ShoulderCam.lua (1)
+    JOB   frame: SetOnUpdate Camera/ShoulderCam.lua:4226  +0.0070 ms/frame  +0.01 KB/s  +1.00 runs/frame
+  frame: frame made at Camera/Director.lua (1)
+    JOB   frame: frame made at Camera/Director.lua:19  +0.0211 ms/frame  +0.01 KB/s  +1.00 runs/frame
+  frame: frame made at Core.lua (1)
+    JOB   frame: frame made at Core.lua:4090  +0.0019 ms/frame  +2.44 KB/s  +0.00 runs/frame
+  hook CreateFrame FrameGuess.lua (1)
+    JOB   hook CreateFrame FrameGuess.lua:45  +-0.0003 ms/frame  +0.04 KB/s  +0.00 runs/frame
+  hook TurnOrActionStart Camera.lua (1)
+    JOB   hook TurnOrActionStart Camera.lua:1698  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  hook TurnOrActionStop Camera.lua (1)
+    JOB   hook TurnOrActionStop Camera.lua:1703  +0.0000 ms/frame  +0.00 KB/s  +0.00 runs/frame
+  loop CameraScripts.lua (1)
+    JOB   loop CameraScripts.lua:3392  +0.0054 ms/frame  +0.68 KB/s  +0.17 runs/frame
+  loop QuestCam.lua (1)
+    JOB   loop QuestCam.lua:1100  +0.0003 ms/frame  +0.00 KB/s  +0.22 runs/frame
+  loop ShoulderCam.lua (1)
+    JOB   loop ShoulderCam.lua:4226  +0.0067 ms/frame  +0.01 KB/s  +1.00 runs/frame
+  ns.DecideScene (1)
+    JOB   ns.DecideScene  +0.0061 ms/frame  +0.01 KB/s  +0.08 runs/frame
+  timer Camera/CustomTriggers.lua (1)
+    JOB   timer Camera/CustomTriggers.lua:1045  +0.0003 ms/frame  +0.82 KB/s  +0.02 runs/frame
+

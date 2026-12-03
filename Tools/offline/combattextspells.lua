@@ -57,6 +57,7 @@ local CT, M = ns.CombatTexts, ns.CombatTextSpellMatch
 Check("the pieces are on ns", type(CT) == "table" and type(M) == "table" and type(CT.AddSpell) == "function"
 	and type(M.TakeTick) == "function")
 ns.db.styleGeneral, ns.db.combatTextStyle, ns.db.combatTextNumbers = true, true, true
+ns.BumpSettings() -- (settings set by hand: the page's kept "live" answer asks again, as the menu's change would)
 
 local function Cast(spell, secs)
 	if secs then

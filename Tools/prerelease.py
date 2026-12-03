@@ -693,6 +693,13 @@ def main():
                         judge_compile))
         jobs.append(Job("TOCs", [PY, "-I", "Tools/check-toc.py"], lambda ok, out: (ok, last_line(out))))
         jobs.append(Job("locals to spare (Lua's 200 cap)", [PY, "-I", "Tools/local-room.py"], judge_room))
+        # (On but unchanged = off, Tools/inert-plan.md: each hub's pages on with
+        # nothing picked cost what the part left out does; leftovers already
+        # looked at are in Tools/sim/inert-known.txt, a new one fails.)
+        for client, scene in (("forever", "calibrate-city-forever"), ("retail", "calibrate-city-retail")):
+            jobs.append(Job("on but unchanged costs nothing, %s (Tools/sim/inert.py)" % client,
+                            [PY, "-I", "Tools/sim/inert.py", "--hub", "style,visions,atmosphere,cameras",
+                             "--scenario", scene, "--client", client, "--case", "off", "--gate"], judge_test))
         jobs.append(Job("offline check (profiles, ids)", lua + ["Tools/offline/check.lua"], judge_check))
         for client in CLIENTS:
             jobs.append(Job("offline sweep, %s" % client, lua + ["Tools/offline/sweep.lua", client], judge_sweep))

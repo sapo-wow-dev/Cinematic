@@ -293,11 +293,22 @@ local function EachShell(frame, depth, visit, seen)
 	end
 end
 
--- A group's color now, or nil: the game's.
-local function ColorOf(group)
-	local ring = ns.StyleOn("irStyle") and ns.ThemeRing()
-	if not ring or ns.StyleLook("irStyle")[group.key] == false then return nil end
-	return { Brighter(ring) }
+-- On but unchanged costs nothing (Tools/inert-plan.md, the user 2026-12-03):
+-- with no theme ring (theme "game", or the page off) and nothing tinted, no
+-- pass, no hook, no event. Kept (ns.SettingsGate).
+local Live, LiveAgain = ns.SettingsGate(function()
+	return ns.StyleOn("irStyle") and ns.ThemeRing() ~= nil
+end)
+-- A row's color now (key: its setting), or nil: the game's. (One table,
+-- filled again each ask, not one made a call: raid frames ask it on each
+-- update. Read it, don't keep it. 2026-12-03.)
+local ringColor = {}
+local function ColorOf(key)
+	if not Live() then return nil end
+	local ring = ns.ThemeRing()
+	if not ring or ns.StyleLook("irStyle")[key] == false then return nil end
+	ringColor[1], ringColor[2], ringColor[3] = Brighter(ring)
+	return ringColor
 end
 
 -- The bar's end caps as a statue's metal, not painted in the theme's color (which
@@ -415,7 +426,7 @@ local function Watch(frame, group)
 	if not hook then return end
 	watched[frame] = group
 	hook(frame, "OnShow", function(self)
-		local color = ColorOf(group)
+		local color = ColorOf(group.key) -- (no theme ring now: one number compared)
 		if color then DressFrame(self, group, color, true) end
 	end)
 end
@@ -554,7 +565,7 @@ local function DressRaidTitles(color)
 end
 
 local function RefreshGroup(group)
-	local color = ColorOf(group)
+	local color = ColorOf(group.key)
 	if not color then
 		for texture, info in pairs(tinted) do
 			if info.group == group.key then
@@ -575,7 +586,9 @@ local function RefreshGroup(group)
 	for _, frame in ipairs(frames) do
 		local kind = frame.GetObjectType and Kind(frame)
 		if kind then
-			if kind ~= "Texture" then Watch(frame, group) end
+			-- (Watched only once it's tinted: no hook on the game's windows
+			-- while there's no theme. 2026-12-03.)
+			if color and kind ~= "Texture" then Watch(frame, group) end
 			if color and Shown(frame) then count = count + DressFrame(frame, group, color) end
 		end
 	end
@@ -583,7 +596,13 @@ local function RefreshGroup(group)
 	if group.key == "irMicro" then DressMicro(color) end
 	if group.key == "irRaidFrame" then DressRaidTitles(color) end
 end
+-- (dressed: the last pass tinted with a theme's color; the next with none
+-- puts it back, once. Neither: no pass. 2026-12-03.)
+local dressed = false
 local function Refresh()
+	local live = Live()
+	if not live and not dressed and next(tinted) == nil then return end
+	dressed = live
 	for _, group in ipairs(GROUPS) do RefreshGroup(group) end
 end
 
@@ -596,7 +615,7 @@ function ns.RecolorLike(frame, key)
 	if not frame then return end
 	for _, group in ipairs(GROUPS) do
 		if group.key == key then
-			DressFrame(frame, group, ColorOf(group), true)
+			DressFrame(frame, group, ColorOf(group.key), true)
 			return
 		end
 	end
@@ -605,13 +624,13 @@ end
 -- A row's color now (the theme's, brightened for the game's art), or nil: the
 -- page or the row is off, or there's no theme. For other files' parts (RaidStyle.lua).
 function ns.RecolorOf(key)
-	return ColorOf({ key = key })
+	return ColorOf(key)
 end
 -- One texture of the game's in a row's color, or back to its own (as the row's
 -- frames are): the raid members' borders, which come and go with the group.
 function ns.RecolorTexture(texture, key)
 	if not texture or not ns.Reachable(texture) then return end
-	local color = ColorOf({ key = key })
+	local color = ColorOf(key)
 	if color or tinted[texture] then Tint(texture, color, key) end
 end
 -- Only the raid frames' boxes and titles again: a group's box is made when the
@@ -623,34 +642,70 @@ function ns.RefreshRaidRecolor()
 end
 -- (Many calls in one frame (a profile switch, a theme pick) make one pass.)
 local pending = false
-function ns.RefreshInterfaceRecolor()
+local Sync -- (below)
+local function Pass()
+	pending = false
+	local started = debugprofilestop()
+	Refresh()
+	if ns.RefreshSwingTimerStyle then ns.RefreshSwingTimerStyle() end
+	if ns.RefreshXpBarStyle then ns.RefreshXpBarStyle() end
+	if ns.RefreshDamageMeterStyle then ns.RefreshDamageMeterStyle() end
+	if ns.RefreshRaidStyle then ns.RefreshRaidStyle() end
+	local took = debugprofilestop() - started
+	if took > 10 then ns.Log("style", ("recolor pass: %.0f ms"):format(took)) end
+	if not dressed then Sync() end -- (put back: its events go)
+end
+local function Soon()
 	if pending then return end
 	pending = true
-	C_Timer.After(0, function()
-		pending = false
-		local started = debugprofilestop()
-		Refresh()
-		if ns.RefreshSwingTimerStyle then ns.RefreshSwingTimerStyle() end
-		if ns.RefreshXpBarStyle then ns.RefreshXpBarStyle() end
-		if ns.RefreshDamageMeterStyle then ns.RefreshDamageMeterStyle() end
-		if ns.RefreshRaidStyle then ns.RefreshRaidStyle() end
-		local took = debugprofilestop() - started
-		if took > 10 then ns.Log("style", ("recolor pass: %.0f ms"):format(took)) end
-	end)
+	C_Timer.After(0, Pass) -- (one function, not a closure a call)
 end
 
+-- (Its events only while a theme ring is wanted or something is tinted; the
+-- loading screen's too while the Overrides tab's bar art is hidden. Neither:
+-- none, till a setting's refresh or a settings change wants them. 2026-12-03:
+-- every addon loading ran the whole pass, page off too.)
 local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 watcher:RegisterEvent("ADDON_LOADED") -- (the big windows, each its own Blizzard addon)
+local entered = false
+local BarArtWanted -- (below)
+local function Wanted() return dressed or Live() or next(tinted) ~= nil end
+function Sync()
+	if not entered then return end
+	local want = Wanted()
+	if want or BarArtWanted() then watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+	else watcher:UnregisterEvent("PLAYER_ENTERING_WORLD") end
+	if want then watcher:RegisterEvent("ADDON_LOADED") else watcher:UnregisterEvent("ADDON_LOADED") end
+end
 watcher:SetScript("OnEvent", function(_, event)
+	if not ns.db then return end
 	if event == "PLAYER_ENTERING_WORLD" then
-		ns.ApplyBarArtOverride()
-		ns.RefreshInterfaceRecolor()
-		C_Timer.After(1, ns.RefreshInterfaceRecolor)
+		entered = true
+		if BarArtWanted() then ns.ApplyBarArtOverride() end
+		if Wanted() then
+			Soon()
+			C_Timer.After(1, Soon)
+		end
+		Sync()
 		return
 	end
 	-- (Out of the way of the loading addon: next frame.)
-	if ns.db then C_Timer.After(0, ns.RefreshInterfaceRecolor) end
+	if Wanted() then Soon() end
+end)
+-- After a setting changes (a page, a profile, a theme): asked afresh. (Many
+-- calls in one frame (a profile switch, a theme pick) make one pass.)
+function ns.RefreshInterfaceRecolor()
+	if not ns.db then return end
+	LiveAgain()
+	Sync()
+	Soon()
+end
+ns.Listen("SETTINGS_CHANGED", function()
+	if entered and ns.db then
+		Sync()
+		if Wanted() then Soon() end
+	end
 end)
 
 -- The Overrides tab's Action bar art row (styleOver_barArt): Hide takes the bar's
@@ -663,10 +718,15 @@ local function KeepArtHidden(art)
 	art:SetAlpha(0)
 	busy = false
 end
-function ns.ApplyBarArtOverride()
+-- (Whether the bar art is hidden now or wants hiding: its loading screen look.)
+local function HideBarArt()
 	local over = ns.StyleOverride and ns.StyleOverride("barArt")
 	-- (Round action buttons take the gryphons away too, unless it says Show: ActionBarStyle.lua.)
-	local hide = over == "hide" or (over ~= "show" and ns.ActionBarsRound and ns.ActionBarsRound())
+	return over == "hide" or (over ~= "show" and ns.ActionBarsRound and ns.ActionBarsRound()) or false
+end
+function BarArtWanted() return next(artHidden) ~= nil or HideBarArt() end
+function ns.ApplyBarArtOverride()
+	local hide = HideBarArt()
 	for _, art in ipairs(BarArt()) do
 		if hide then
 			if not artHooked[art] then
@@ -683,6 +743,7 @@ function ns.ApplyBarArtOverride()
 		-- 6.13, go with it: FadeDetached.lua.)
 		if ns.SyncDetached then ns.SyncDetached(art, ns.barArtStandIn) end
 	end
+	if hide then Sync() end -- (its loading screen's look on)
 end
 
 -- For /cine debug recolor: how much each group tinted, and what this client has.

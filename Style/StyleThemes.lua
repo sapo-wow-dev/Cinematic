@@ -1214,6 +1214,7 @@ local function Base() return ns.ResetBase and ns.ResetBase() or ns.DEFAULTS end
 
 -- Everything back on after a pick.
 local function ShowTheme()
+	if ns.BumpSettings then ns.BumpSettings() end -- (a pick changes settings: every ns.SettingsGate asks again)
 	-- (Each step's time in the log when the whole is slow: a pick's hitch.)
 	local started = debugprofilestop()
 	local marks = {}

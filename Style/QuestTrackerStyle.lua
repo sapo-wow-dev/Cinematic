@@ -322,8 +322,8 @@ local found -- (for /cine debug questtracker: what the last pass found)
 local function Each(frame, depth, visit, seen)
 	if type(frame) ~= "table" or seen[frame] or not frame.GetObjectType then return end
 	seen[frame] = true
-	local okForbidden, forbidden = pcall(function() return not ns.Reachable(frame) end)
-	if okForbidden and forbidden then return end
+	local okReach, reachable = pcall(ns.Reachable, frame) -- (no closure a frame: 2026-12-03)
+	if okReach and not reachable then return end
 	visit(frame)
 	if depth >= DEPTH or not frame.GetChildren then return end
 	local okKids, kids = pcall(function() return { frame:GetChildren() } end)
@@ -337,58 +337,92 @@ local function HeaderArt(frame)
 	if type(art) == "table" and art.GetObjectType and art:GetObjectType() == "Texture" then return art end
 end
 
+-- On but unchanged costs nothing (Tools/inert-plan.md, the user 2026-12-03):
+-- with no theme ring (theme "game", or the page off) and nothing of ours on
+-- the tracker, no walk, no hook, no event. Kept (ns.SettingsGate).
+local Live, LiveAgain = ns.SettingsGate(function()
+	return ns.StyleOn("irStyle") and ns.ThemeRing() ~= nil
+end)
+-- (dressed: the last pass put a look of ours on. The next pass with none puts
+-- it back, once; after that, nothing to do.)
+local dressed = false
+
+-- One part of the tracker, as the pass's plan says. (One function for every
+-- pass, its plan an upvalue, and the parts' lists read with no table: the
+-- walk made two closures and two tables a frame, 2026-12-03.)
+local walkPlan
+local function TintButtons(...)
+	local plan = walkPlan
+	for i = 1, select("#", ...) do
+		local region = select(i, ...)
+		if region:GetObjectType() == "Texture" then
+			found.buttons = found.buttons + 1
+			Tint(region, plan and plan.buttons and plan.ring or nil)
+		end
+	end
+end
+local function DressWords(headerText, ...)
+	local plan = walkPlan
+	for i = 1, select("#", ...) do
+		local region = select(i, ...)
+		if region:GetObjectType() == "FontString" then
+			found.words = found.words + 1
+			-- (The theme's font on the headers only: at a quest name's size the narrow and
+			-- bold ones crowd their letters, and the game's reads best.)
+			SetFontOf(region, region == headerText and plan and plan.font or nil)
+			SetShadowOf(region, plan ~= nil)
+		end
+	end
+end
+local function WordsOf(frame, headerText) return DressWords(headerText, frame:GetRegions()) end
+local function Visit(frame)
+	local plan = walkPlan
+	local kind = frame:GetObjectType()
+	if kind == "StatusBar" then
+		found.bars = found.bars + 1
+		SetBarOf(frame, plan and plan.texture or nil)
+		return
+	end
+	local art = HeaderArt(frame)
+	if art then
+		found.headers = found.headers + 1
+		DressHeader(frame, art, plan and plan.headers or false)
+		TintButtons(frame.MinimizeButton:GetRegions())
+	end
+	-- (A quest's name: retail's and Forever's block HeaderText.)
+	local title = frame.HeaderText
+	if type(title) == "table" and title.GetObjectType and title:GetObjectType() == "FontString" then
+		found.titles = found.titles + 1
+		if accent then MarkTitle(title) end
+		Rewrite(title)
+	end
+	-- (A header's words: the game's gold too.)
+	if art and accent and type(frame.Text) == "table" and frame.Text.GetObjectType
+		and frame.Text:GetObjectType() == "FontString" then
+		MarkTitle(frame.Text)
+		Accent(frame.Text)
+	end
+	pcall(WordsOf, frame, art and frame.Text)
+end
+
+local seenWalk = {}
 local function Restyle()
-	local plan = Plan()
+	local plan = Live() and Plan() or nil
+	-- (Nothing of ours on it and nothing to put on: no pass. 2026-12-03: it
+	-- walked the tracker on every redraw with the page off too.)
+	if not plan and not dressed then return end
+	dressed = plan ~= nil
 	-- (Other addons' trackers in the game's place: Support/QuestieTracker.lua.)
 	if ns.RestyleQuestieTracker then ns.RestyleQuestieTracker(plan) end
 	local tracker = Tracker()
 	if type(tracker) ~= "table" then return end
 	accent = plan and plan.accent or nil
 	found = { headers = 0, titles = 0, words = 0, bars = 0, buttons = 0 }
-	Each(tracker, 0, function(frame)
-		local kind = frame:GetObjectType()
-		if kind == "StatusBar" then
-			found.bars = found.bars + 1
-			SetBarOf(frame, plan and plan.texture or nil)
-			return
-		end
-		local art = HeaderArt(frame)
-		if art then
-			found.headers = found.headers + 1
-			DressHeader(frame, art, plan and plan.headers or false)
-			local button = frame.MinimizeButton
-			for _, region in ipairs({ button:GetRegions() }) do
-				if region:GetObjectType() == "Texture" then
-					found.buttons = found.buttons + 1
-					Tint(region, plan and plan.buttons and plan.ring or nil)
-				end
-			end
-		end
-		-- (A quest's name: retail's and Forever's block HeaderText.)
-		local title = frame.HeaderText
-		if type(title) == "table" and title.GetObjectType and title:GetObjectType() == "FontString" then
-			found.titles = found.titles + 1
-			if accent then MarkTitle(title) end
-			Rewrite(title)
-		end
-		-- (A header's words: the game's gold too.)
-		if art and accent and type(frame.Text) == "table" and frame.Text.GetObjectType
-			and frame.Text:GetObjectType() == "FontString" then
-			MarkTitle(frame.Text)
-			Accent(frame.Text)
-		end
-		local headerText = art and frame.Text
-		local okRegions, regions = pcall(function() return { frame:GetRegions() } end)
-		for _, region in ipairs(okRegions and regions or {}) do
-			if region:GetObjectType() == "FontString" then
-				found.words = found.words + 1
-				-- (The theme's font on the headers only: at a quest name's size the narrow and
-				-- bold ones crowd their letters, and the game's reads best.)
-				SetFontOf(region, region == headerText and plan and plan.font or nil)
-				SetShadowOf(region, plan ~= nil)
-			end
-		end
-	end, {})
+	walkPlan = plan
+	wipe(seenWalk) -- (and after: a pass that errored left its own)
+	Each(tracker, 0, Visit, seenWalk)
+	walkPlan = nil
+	wipe(seenWalk)
 	-- (Off: the names' color back to the game's on its next update; set it now too.)
 	if not accent then
 		for text in pairs(titles) do
@@ -399,7 +433,8 @@ local function Restyle()
 			end
 			if text.GetText and text:GetText() then text:SetTextColor(0.75, 0.61, 0) end
 		end
-		titles, originals = {}, {}
+		wipe(titles)
+		wipe(originals)
 	end
 end
 
@@ -412,19 +447,23 @@ ns.QuestTrackerKit = {
 }
 
 -- Coalesced: many updates in one frame (a quest log change) restyle once.
+-- (Nothing to do, page off or theme "game" and nothing to put back: no
+-- timer either. One function for every timer, not a closure each.)
 local pending = false
-local function Soon()
-	if pending then return end
-	pending = true
-	C_Timer.After(0, function()
-		pending = false
-		local started = debugprofilestop()
-		Restyle()
-		local took = debugprofilestop() - started
-		if took > 10 then ns.Log("style", ("quest tracker pass: %.0f ms"):format(took)) end
-	end)
+local watching, Sync -- (below)
+local function Pass()
+	pending = false
+	local started = debugprofilestop()
+	Restyle()
+	local took = debugprofilestop() - started
+	if took > 10 then ns.Log("style", ("quest tracker pass: %.0f ms"):format(took)) end
+	if watching and not dressed then Sync() end -- (put back: its events go)
 end
-ns.RefreshQuestTrackerStyle = Soon -- (a profile switch calls it more than once: one pass)
+local function Soon()
+	if pending or not (dressed or Live()) then return end
+	pending = true
+	C_Timer.After(0, Pass)
+end
 
 -- After the game redraws the tracker: whichever of its update functions this
 -- client has.
@@ -441,22 +480,52 @@ local function HookUpdates()
 	for _, name in ipairs({ "ObjectiveTracker_Update", "QuestWatch_Update", "WatchFrame_Update" }) do
 		if type(_G[name]) == "function" then hooksecurefunc(name, Soon) end
 	end
-	if type(tracker) == "table" and tracker.HookScript then tracker:HookScript("OnShow", Soon) end
+	if type(tracker) == "table" and tracker.HookScript then ns.TimedHookScript("Style/QuestTrackerStyle.lua", tracker, "OnShow", Soon) end
 end
 
+-- (Its events only while a theme ring is wanted or a look of ours is on:
+-- Sync. The first loading screen decides.)
 local watcher = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED",
-	"SUPER_TRACKING_CHANGED" }) do
-	pcall(watcher.RegisterEvent, watcher, event)
+local WATCH = { "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED" }
+-- (watching, declared above: nil, not set yet)
+watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+function Sync()
+	local want = dressed or Live()
+	if want then HookUpdates() end
+	if want == watching then return end
+	watching = want
+	for _, event in ipairs(WATCH) do
+		if want then pcall(watcher.RegisterEvent, watcher, event) else pcall(watcher.UnregisterEvent, watcher, event) end
+	end
 end
+local entered = false
 watcher:SetScript("OnEvent", function(_, event)
 	if event == "PLAYER_ENTERING_WORLD" then
-		HookUpdates()
-		Restyle()
-		C_Timer.After(1, Restyle) -- (sections the tracker builds a moment later)
+		entered = true
+		if dressed or Live() then
+			HookUpdates()
+			Restyle()
+			C_Timer.After(1, Restyle) -- (sections the tracker builds a moment later)
+		end
+		watching = nil -- (only PLAYER_ENTERING_WORLD's so far: Sync sets them all as wanted)
+		Sync()
 		return
 	end
-	if ns.StyleOn("irStyle") or next(fonts) or next(panels) then Soon() end
+	Soon()
+end)
+-- After a setting changes (a page, a profile, a theme): asked afresh. (A
+-- profile switch calls it more than once: one pass.)
+function ns.RefreshQuestTrackerStyle()
+	if not ns.db then return end
+	LiveAgain()
+	if entered then Sync() end
+	Soon()
+end
+ns.Listen("SETTINGS_CHANGED", function()
+	if entered then
+		Sync()
+		Soon()
+	end
 end)
 
 -- For /cine debug questtracker: what this client's tracker has, and our state.

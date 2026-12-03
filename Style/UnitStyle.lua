@@ -1708,7 +1708,12 @@ local function PaleOf(texture, on)
 		texture:SetVertexColor(was[1], was[2], was[3])
 	end
 end
+-- (Nothing written on a frame never softened: at the game's look the game's
+-- alpha stands, 2026-12-03.)
+local softened = setmetatable({}, { __mode = "k" })
 local function SoftenForecast(frame, health, on)
+	if not on and not softened[frame] then return end
+	softened[frame] = on or nil
 	for _, piece in ipairs({ frame.myHealPredictionBar or false, frame.otherHealPredictionBar or false,
 		health and health.MyHealPredictionBar or false, health and health.OtherHealPredictionBar or false }) do
 		if piece and piece.SetAlpha then
@@ -2657,6 +2662,54 @@ local hooked = setmetatable({}, { __mode = "k" })
 local Dress
 local HEALTH_GREEN = { 0, 0.8, 0 }
 
+-- On but at the game's look costs what off does (the user, 2026-12-03: "if I
+-- have styling on but everything defaulted to game, that should have no
+-- effect on performance"; Tools/inert-plan.md). Live(): whether any frame's
+-- look, or the style theme's ring, mana or layout, isn't the game's; kept
+-- (Core.lua's ns.SettingsGate), so a hook or event asks one number. While
+-- it's no, the page is treated as off: nothing dressed, no hooks set, the
+-- watcher's events not listened to. Fix card Tools/audits/2026-12-03-inert-unit-styles.md.
+-- (Filled with it: each frame whose own look isn't the game's, each by health.)
+-- (One table: the file's chunk is at Lua's 200 locals.)
+local inert = { changed = {}, byHealth = {}, themeOn = false }
+function inert.ViewChanged(view)
+	if view.ufTexture ~= "game" or view.ufBorder ~= "game" or view.ufHealthColor ~= "game" then return true end
+	local grad, powerGrad = view.ufGradient, view.ufPowerGradient
+	if grad == "on" or grad == "shade" or powerGrad == "on" or powerGrad == "shade" then return true end
+	if view.ufNameColor ~= "game" or view.ufFont ~= "game" or (tonumber(view.ufOutline) or 0) > 0 then return true end
+	if (tonumber(view.ufNameSize) or 1) ~= 1 then return true end
+	if view.ufShadow ~= nil and view.ufShadow ~= "game" then return true end
+	if view.ufNameCut ~= "game" or view.ufPortrait ~= "game" or view.ufShape ~= "game" then return true end
+	local back = view.ufNameBack
+	return back ~= "auto" and back ~= "game"
+end
+function inert.AnyChanged()
+	wipe(inert.changed)
+	wipe(inert.byHealth)
+	inert.themeOn = false
+	if not ns.StyleOn("ufStyle") then return false end
+	inert.themeOn = (ns.ThemeRing() or ns.ThemeMana() or ns.UnitThemeLayout()) and true or false
+	local any = inert.themeOn
+	for _, info in ipairs(FRAMES) do
+		local id = info[1]
+		local view = View(id)
+		if view.ufHealthColor == "health" then inert.byHealth[id] = true end
+		if inert.ViewChanged(view) then
+			inert.changed[id] = true
+			any = true
+		end
+	end
+	return any
+end
+if ns.SettingsGate then
+	inert.Live, inert.LiveAgain = ns.SettingsGate(inert.AnyChanged)
+else
+	inert.Live, inert.LiveAgain = inert.AnyChanged, function() end
+end
+-- (inert.Live, not a local: the chunk is at Lua's 200 locals; 2026-12-03 a
+-- local here put it over and the file didn't load in game.)
+ns.UnitStyleLive = inert.Live -- (for the offline matrix and /cine debug: the kept answer)
+
 -- A game set on a bar with nothing of ours on it (the game's fill, color and
 -- border there): its frame dressed once a moment later, not at once. The
 -- target of target's frame sets its power bar's fill and color again every
@@ -2697,7 +2750,7 @@ function later.SameUnit(frame)
 end
 -- (The game's set on a bar: ours at once, or the plain bar's frame a moment later.)
 function later.GameSet(bar, info, frame)
-	if dressing then return end
+	if dressing or not later.styled then return end
 	if later.Plain(bar) and later.SameUnit(frame) then later.Dress(info) else Dress(info) end
 end
 -- (Timed: the game's sets on our bars, each hook's own cost. 2026-11-28 audit.)
@@ -2710,12 +2763,16 @@ local frameInfo = setmetatable({}, { __mode = "k" })
 
 -- One frame (id) as the page says, every game frame it covers.
 local function DressFrame(info)
-	local active = ns.StyleOn("ufStyle")
+	-- (On with every look the game's: as off. Live, above.)
+	local active = ns.StyleOn("ufStyle") and inert.Live()
 	-- (Off and nothing dressed since it was last put back, RefreshUnitStyle's
 	-- settling pass: nothing to do, and no hooks till the page is first on.
 	-- Audit 2026-11-25: every target change dressed every frame, page off.)
 	if active then later.styled = true elseif not later.styled then return end
 	local view = active and View(info[1]) or nil
+	-- (The bar numbers' font and size: only on a frame whose own look, or the
+	-- theme, isn't the game's. At the game's look the game's numbers stand.)
+	local textView = (inert.changed[info[1]] or inert.themeOn) and view or nil
 	local outerBusy = dressKept.busy[info]
 	local frames = GameFrames(info)
 	dressKept.busy[info] = true
@@ -2751,9 +2808,9 @@ local function DressFrame(info)
 			-- (The player's second power, Elemental's mana say: drawn under the first.)
 			local second = frame == _G.PlayerFrame and _G.AlternatePowerBar or nil
 			DressBar(second, view, mana and mana[1], mana and mana[2], mana and mana[3], MANA_BLUE, health)
-			DressBarText(health, view)
-			DressBarText(power, view)
-			DressBarText(second, view)
+			DressBarText(health, textView)
+			DressBarText(power, textView)
+			DressBarText(second, textView)
 			DressName(text, view, unit)
 			DressNameBack(frame, view)
 			FitName(text, view)
@@ -2794,40 +2851,52 @@ local function DressFrame(info)
 			-- (The game sets these again as the unit changes: ours after it.)
 			if not hooked[frame] then
 				hooked[frame] = true
+				-- (Each hook out on its first line once the page rests (off, or back at
+				-- the game's look, put back): later.styled. Hooks can't be taken off.)
+				local function GameSet(self) if later.styled then later.GameSet(self, info, frame) end end
 				local second = frame == _G.PlayerFrame and _G.AlternatePowerBar
 				for _, bar in ipairs({ health or false, power or false, second or false }) do
 					if bar and bar.SetStatusBarTexture then
-						hooksecurefunc(bar, "SetStatusBarTexture", function(self) later.GameSet(self, info, frame) end)
+						hooksecurefunc(bar, "SetStatusBarTexture", GameSet)
 					end
 				end
 				if health and health.SetStatusBarColor then
-					hooksecurefunc(health, "SetStatusBarColor", function(self) later.GameSet(self, info, frame) end)
+					hooksecurefunc(health, "SetStatusBarColor", GameSet)
 				end
 				-- (By health: its color again as its health changes.)
 				-- (Timed: every health change of every dressed frame. 2026-11-28 audit.)
+				-- (Out first unless this frame's look is by health: kept by Live, above,
+				-- not its look read on each change.)
+				local id = info[1]
 				if health and health.SetValue then
-					hooksecurefunc(health, "SetValue", ns.Profiled("Unit health color", function(self)
-						if dressing or not ns.StyleOn("ufStyle") then return end
-						local now = View(info[1])
+					local Timed = ns.Profiled("Unit health color", function(self)
+						if not ns.StyleOn("ufStyle") then return end
+						local now = View(id)
 						if now.ufHealthColor ~= "health" then return end
 						dressing = true
 						ByHealth(self, now, frame.unit, Fade(now))
 						dressing = false
-					end))
+					end)
+					hooksecurefunc(health, "SetValue", function(self)
+						if dressing or not later.styled or not inert.byHealth[id] then return end
+						Timed(self)
+					end)
 				end
 				-- (A power bar's fill and color change with the unit's power: the
 				-- game's newest is what's ours to tint and to put back. It sets
 				-- the color after the fill, so that's ours to follow too.)
+				-- (Resting, out first: its record is dropped as the page rests, Forget
+				-- below, and read again from the bar as it's next dressed.)
 				if power and power.SetStatusBarColor then
 					hooksecurefunc(power, "SetStatusBarTexture", function(_, fill)
+						if dressing or not later.styled then return end
 						local saved = own[power]
-						if dressing or not saved then return end
+						if not saved then return end
 						if type(fill) == "string" or type(fill) == "number" then saved.atlas, saved.file = fill, nil end
 					end)
 					-- (Timed: the game's color sets, the target of target's every
 					-- frame, ran it untimed. 2026-12-03 /perf.)
-					hooksecurefunc(power, "SetStatusBarColor", ns.Profiled("Unit power color hook", function(_, r, g, b)
-						if dressing then return end
+					local PowerColor = ns.Profiled("Unit power color hook", function(_, r, g, b)
 						local saved = own[power]
 						if saved and Readable(r) then
 							-- (Filled in place: nothing keeps the old one. A new
@@ -2842,7 +2911,11 @@ local function DressFrame(info)
 							end
 						end
 						later.GameSet(power, info, frame)
-					end))
+					end)
+					hooksecurefunc(power, "SetStatusBarColor", function(self, r, g, b)
+						if dressing or not later.styled then return end
+						PowerColor(self, r, g, b)
+					end)
 					-- (And whatever else turns it: checked as the power changes.)
 					-- (Its redress made once, not a closure each power change:
 					-- ~11 KB a second in a fight, 2026-12-03 /perf.)
@@ -2970,10 +3043,22 @@ local function Settle()
 	settling = false
 	if ns.RefreshUnitStyle then ns.RefreshUnitStyle(true) end
 end
+-- (Resting: the bars' records of the game's fill and color dropped, as the
+-- hooks that kept them current are out while it rests; read again from the
+-- bar as it's next dressed. Only those with nothing of ours left on them.)
+function inert.Forget()
+	for object, saved in pairs(own) do
+		if object.GetStatusBarTexture and not (saved.ours or saved.colored or saved.shaded) then own[object] = nil end
+	end
+end
+-- (inert.Watch, inert.HookPortrait: below.)
 function ns.RefreshUnitStyle(again)
 	if not ns.db then return end
-	-- (Off with nothing of ours left on the frames: nothing to do. Audit 2026-11-25.)
-	local active = ns.StyleOn("ufStyle")
+	-- (Off, or on with every look the game's (Live, asked first so its kept
+	-- flags follow the switch too), with nothing of ours left on the frames:
+	-- nothing to do. Audit 2026-11-25; on at the game's look, 2026-12-03.)
+	local live = inert.Live()
+	local active = ns.StyleOn("ufStyle") and live
 	-- (Counted: the portrait hook's kept answers worked out again after one.)
 	ns.unitStyleRefreshes = (ns.unitStyleRefreshes or 0) + 1
 	if not (active or later.styled) then return end
@@ -2992,16 +3077,43 @@ function ns.RefreshUnitStyle(again)
 	-- (Off: put back now, and again by the settling pass: nothing of ours is
 	-- left after it, so from then on the frames are left be. Audit 2026-11-25.)
 	-- (Not in a fight: what can't move in one is put back at its end, still to do.)
-	if again and not active and not InCombatLockdown() then later.styled = nil end
+	-- (Resting from then on: the hooks out first, the events not listened to,
+	-- the portrait hook's lookup empty, 2026-12-03.)
+	if again and not active and not InCombatLockdown() then
+		later.styled = nil
+		wipe(frameInfo)
+		inert.Forget()
+	end
+	if later.styled then inert.HookPortrait() end
+	inert.Watch(later.styled)
 end
 
+-- (Login and a loading screen always: the first dress. The rest only while
+-- something's ours on the frames: listened to at the game's look, they were
+-- a refresh each target change and CVar write that found nothing to do.)
 local watcher = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UNIT_PET",
-	"UNIT_DISPLAYPOWER", "UNIT_FACTION", "GROUP_ROSTER_UPDATE", "EDIT_MODE_LAYOUTS_UPDATED", "CVAR_UPDATE",
-	"PLAYER_REGEN_ENABLED" }) do -- (a fight's end: what couldn't move during it, moved)
-	pcall(watcher.RegisterEvent, watcher, event)
-end
+pcall(watcher.RegisterEvent, watcher, "PLAYER_LOGIN")
 pcall(watcher.RegisterEvent, watcher, "PLAYER_ENTERING_WORLD")
+inert.EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UNIT_PET",
+	"UNIT_DISPLAYPOWER", "UNIT_FACTION", "GROUP_ROSTER_UPDATE", "EDIT_MODE_LAYOUTS_UPDATED", "CVAR_UPDATE",
+	"PLAYER_REGEN_ENABLED" } -- (a fight's end: what couldn't move during it, moved)
+inert.watching = false
+function inert.Watch(on)
+	on = on and true or false
+	if on == inert.watching then return end
+	inert.watching = on
+	for _, event in ipairs(inert.EVENTS) do
+		if on then pcall(watcher.RegisterEvent, watcher, event) else pcall(watcher.UnregisterEvent, watcher, event) end
+	end
+end
+-- (A settings bump (a profile, a theme, the settings window shut): dressed or
+-- put back if that changed whether anything's ours.)
+if ns.Listen then
+	ns.Listen("SETTINGS_CHANGED", function()
+		if not ns.db then return end
+		if (ns.StyleOn("ufStyle") and inert.Live() or false) ~= (later.styled and true or false) then ns.RefreshUnitStyle() end
+	end)
+end
 -- (A unit's faction, pet or power changing: only the units these frames show.
 -- Those events come for every unit, nameplates' and raid members' too, and a
 -- refresh dresses every frame.)
@@ -3016,12 +3128,18 @@ watcher:SetScript("OnEvent", function(_, event, name)
 	-- (After a reload the game places the player frame's parts again after our first
 	-- pass: the portrait and name came out off until something (a target) dressed
 	-- them again. So twice more, once it's settled.)
-	if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+	-- (Only with something of ours on them: at the game's look there's nothing to place.)
+	if (event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD") and later.styled then
 		C_Timer.After(0.5, ns.RefreshUnitStyle)
 		C_Timer.After(2, ns.RefreshUnitStyle)
 	end
 end)
-if hooksecurefunc and type(_G.UnitFramePortrait_Update) == "function" then
+-- (Set the first time something of ours goes on the frames, not at load: the
+-- game calls it about once a frame. 2026-12-03.)
+function inert.HookPortrait()
+	if inert.portraitHooked then return end
+	inert.portraitHooked = true
+	if not (hooksecurefunc and type(_G.UnitFramePortrait_Update) == "function") then return end
 	-- (Timed: the game's every portrait update. 2026-11-28 audit.)
 	-- (Nothing to do unless its look wants class icons or it has one of ours
 	-- to take off: the game calls this about once a frame, and working the
@@ -3049,6 +3167,7 @@ if hooksecurefunc and type(_G.UnitFramePortrait_Update) == "function" then
 		DressPortrait(portrait, ns.StyleOn("ufStyle") and View(id) or nil, frame.unit)
 	end))
 end
+ns.UnitStyleResting = function() return not later.styled end -- (for the offline matrix)
 
 -- The preview: the five frames as small mock-ups, each dressed by its own
 -- look (a frame clicked opens its tab: onPick(id)).
@@ -3612,15 +3731,22 @@ local function LayoutStage(stage, units, holder)
 	stage:SetScale(fit)
 end
 
-local PREVIEW_UNITS = {}
-for _, info in ipairs(FRAMES) do
-	PREVIEW_UNITS[#PREVIEW_UNITS + 1] = { id = info[1], key = info[1] }
-	if info[1] == "TOT" then PREVIEW_UNITS[#PREVIEW_UNITS + 1] = { id = "TOT", key = "FOCUSTOT" } end
-end
+-- (The preview's and page's own, in one table, each list made in a function
+-- of its own: the chunk is at Lua's 200 locals, and a for loop at this level
+-- takes five while it runs. 2026-12-03: over it, the file didn't load.)
+local preview = { UNITS = {}, TAB_NAMES = {}, LAYOUT_SLACK = 1.5 }
+;(function()
+	local units = preview.UNITS
+	for _, info in ipairs(FRAMES) do
+		units[#units + 1] = { id = info[1], key = info[1] }
+		if info[1] == "TOT" then units[#units + 1] = { id = "TOT", key = "FOCUSTOT" } end
+		preview.TAB_NAMES[info[1]] = info[2]
+	end
+end)()
 
 -- One unit frame's mock-up, as the preview makes each (its id's look, key's sample):
 -- the Unit Frames preview's, and the Cast Bars pages' frame over their cast bar.
-local function NewUnit(stage, id, key, onPick)
+function preview.NewUnit(stage, id, key, onPick)
 	local sample = SAMPLES[key]
 	local unit = CreateFrame("Button", nil, stage)
 	unit.key = key
@@ -3725,7 +3851,7 @@ local function NewUnit(stage, id, key, onPick)
 end
 
 -- One mock-up dressed as its frame's look says (editing: the frame whose tab is open, marked).
-local function DressUnit(unit, stage, editing)
+function preview.DressUnit(unit, stage, editing)
 		local view, sample = View(unit.id), unit.sample
 		unit.mark:SetShown(editing == unit.id)
 		-- (The bars: the look's fill, else the game's look.)
@@ -4046,8 +4172,8 @@ function ns.MakeUnitStylePreview(parent, width, onPick)
 	stage:SetPoint("CENTER")
 	holder.stage = stage -- (the Style demos' board cuts the preview to it: StyleDemos.lua)
 	local samples = {}
-	for _, entry in ipairs(PREVIEW_UNITS) do
-		local unit = NewUnit(stage, entry.id, entry.key, onPick)
+	for _, entry in ipairs(preview.UNITS) do
+		local unit = preview.NewUnit(stage, entry.id, entry.key, onPick)
 		samples[#samples + 1] = unit
 	end
 	-- (Each mock-up by its frame's id: the Preview Match test reads them, Dev/PreviewMatchUnits.lua.)
@@ -4068,7 +4194,7 @@ function ns.MakeUnitStylePreview(parent, width, onPick)
 	function holder:Refresh(editing)
 		ns.StyleScene(self, 0.55, 0.85)
 		for _, unit in ipairs(samples) do
-			DressUnit(unit, stage, editing)
+			preview.DressUnit(unit, stage, editing)
 		end
 		LayoutStage(stage, self.units, self)
 	end
@@ -4092,7 +4218,7 @@ function ns.MakeUnitFrameSample(parent, id, key, withToT)
 	local stage = CreateFrame("Frame", nil, holder)
 	stage:SetPoint("TOPLEFT")
 	stage:SetSize(1, 1)
-	local unit = NewUnit(stage, id, key or id)
+	local unit = preview.NewUnit(stage, id, key or id)
 	unit:EnableMouse(false)
 	unit.peers = { [unit.key] = unit, TARGET = unit }
 	unit.alone = true -- (CopyLook: the game's own size, against a cast bar the game's size)
@@ -4100,7 +4226,7 @@ function ns.MakeUnitFrameSample(parent, id, key, withToT)
 	-- (Its target of target, hung off it as the game hangs it: the target's.)
 	local tot
 	if withToT then
-		tot = NewUnit(stage, "TOT", "TOT")
+		tot = preview.NewUnit(stage, "TOT", "TOT")
 		tot:EnableMouse(false)
 		tot.alone = true
 		tot.peers = unit.peers
@@ -4108,11 +4234,11 @@ function ns.MakeUnitFrameSample(parent, id, key, withToT)
 		holder.tot = tot
 	end
 	function holder:Refresh()
-		DressUnit(unit, stage)
+		preview.DressUnit(unit, stage)
 		unit:ClearAllPoints()
 		unit:SetPoint("TOPLEFT", stage, "TOPLEFT", 0, 0)
 		if tot then
-			DressUnit(tot, stage)
+			preview.DressUnit(tot, stage)
 			HangDrawn(unit.peers)
 		end
 		if ns.WrapUnitAuras then ns.WrapUnitAuras(unit, tot) end
@@ -4139,8 +4265,6 @@ function ns.MakeUnitFrameSample(parent, id, key, withToT)
 end
 
 -- The page itself.
-local TAB_NAMES = {}
-for _, info in ipairs(FRAMES) do TAB_NAMES[info[1]] = info[2] end
 
 function ns.CreateUnitStylePanel(kit)
 	local canvas, content = kit.CreateScrollPage()
@@ -4157,6 +4281,7 @@ function ns.CreateUnitStylePanel(kit)
 
 	local preview -- (below: drawn again as each setting changes)
 	local function Changed()
+		inert.LiveAgain() -- (a row written: asked again, Core.lua's ns.SettingsGate)
 		ns.RefreshUnitStyle()
 		if preview then preview:Refresh(editing) end
 	end
@@ -4400,12 +4525,17 @@ function ns.CreateUnitStylePanel(kit)
 	end
 
 	stack:Header(content, L["Frames"])
-	local ids = { false }
-	for _, info in ipairs(FRAMES) do ids[#ids + 1] = info[1] end
+	-- (Each frame's tab name from FRAMES itself: the file's preview table
+	-- (its TAB_NAMES) is shadowed here by the panel's preview frame, above.)
+	local ids, tabNames = { false }, {}
+	for _, info in ipairs(FRAMES) do
+		ids[#ids + 1] = info[1]
+		tabNames[info[1]] = info[2]
+	end
 	local pops = {}
 	for _, id in ipairs(ids) do
 		id = id or nil
-		local label = id and L[TAB_NAMES[id]] or L["Default"]
+		local label = id and L[tabNames[id]] or L["Default"]
 		local name = stack:Add(kit.Label(content, "GameFontHighlight", label), "label")
 		name:SetSize(130, 26)
 		name:SetJustifyV("MIDDLE")
@@ -4524,7 +4654,6 @@ end
 -- off: the portrait's middle above (+) or below (-) the rows' middle, the rows
 -- being the name strip (when it shows) down to the last bar that shows.
 -- moved: the portrait's middle from where it was at the frame's first fit.
-local LAYOUT_SLACK = 1.5
 function ns.UnitLayoutMeasure(frame, bars, strip, portrait, middle)
 	local frameTop = frame:GetTop()
 	local portraitTop, portraitBottom = portrait:GetTop(), portrait:GetBottom()
@@ -4544,7 +4673,8 @@ function ns.UnitLayoutMeasure(frame, bars, strip, portrait, middle)
 	local portraitMiddle = (portraitTop + portraitBottom) / 2
 	local result = { off = portraitMiddle - (rowsTop + rowsBottom) / 2, rows = rows }
 	if Readable(middle) then result.moved = (portraitMiddle - frameTop) - middle end
-	result.bad = math.abs(result.off) > LAYOUT_SLACK or (result.moved ~= nil and math.abs(result.moved) > LAYOUT_SLACK)
+	result.bad = math.abs(result.off) > preview.LAYOUT_SLACK
+		or (result.moved ~= nil and math.abs(result.moved) > preview.LAYOUT_SLACK)
 	return result
 end
 

@@ -3366,6 +3366,12 @@ local function WatcherWanted()
 		or (exitBox ~= nil and exitBox:IsShown())
 	if busy then return true end
 	if ns.Setting("cameraModes") == false then return false end
+	-- (Enable Cameras on with nothing under it picked (every row no camera,
+	-- music or CineMode; ns.AnyCameraWanted, a kept answer): no row can start
+	-- a script, so it waits too; one played by hand is busy above. The
+	-- director asleep for it, this ran 12 times a second for nothing, 0.6 KB/s
+	-- on the replay bench's city minute, Tools/sim/inert.py, 2026-12-03.)
+	if ns.AnyCameraWanted and not ns.AnyCameraWanted() then return false end
 	-- (Nothing of a script playing: all there is to do is start one, and
 	-- that changes only with the camera director's decision. While the
 	-- director runs it wakes this as each comes (ns.WakeScriptWatcher), so

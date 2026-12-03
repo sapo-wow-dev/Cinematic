@@ -180,6 +180,15 @@ local function On()
 end
 local function By() return On() and (DB().selfTextBy or "ours") or "game" end
 ns.SelfTextBy = By
+-- Whether its settings draw anything of ours (or none) at all, its Show in
+-- row aside (that one changes with where you are: the loop below asks it).
+-- Kept (ns.SettingsGate, Tools/inert-plan.md): with the page off, or the
+-- game's text, no loop, no event, nothing written. (Asked only once the
+-- settings are in: ns.db.)
+local Live, LiveAgain = ns.SettingsGate(function()
+	return ns.StyleOn("selfTextStyle") and ns.db["tabOn:Self Text Style/page:1"] ~= false
+		and (DB().selfTextBy or "ours") ~= "game"
+end)
 
 -- What's going on, for the page's chips, /cine debug and the tests. fight:
 -- this fight's (or the last one's), from its start.
@@ -531,7 +540,7 @@ ns.SetOnUpdate(settler, function(self)
 end)
 
 local function Drawn(words, r, g, b)
-	if By() == "game" then return end
+	if not Live() or By() == "game" then return end -- (Live first: one number, after it went back to the game's)
 	stats.copied = stats.copied + 1
 	stats.fight.copied = stats.fight.copied + 1
 	open = { at = GetTime(), words = words, r = r, g = g, b = b }
@@ -590,10 +599,20 @@ local function HideGame(want)
 	end
 end
 
+local held = { active = false } -- (what it holds: its loop's gate, Audit 2026-11-25)
+local Refresh, Watch -- (below)
 local watcher = CreateFrame("Frame")
 watcher:SetScript("OnEvent", function(_, event, ...)
 	if event == "ADDON_LOADED" or event == "PLAYER_ENTERING_WORLD" then
-		ns.Guard(ns.RefreshSelfTextStyle)
+		-- (The game's CombatText to hook, an addon turning its text off: only
+		-- while ours draw or something is held. Not: these go, till a refresh
+		-- that wants them (Watch).)
+		if not ns.db then return end
+		if held.active or Live() then
+			ns.Guard(Refresh)
+		elseif event == "PLAYER_ENTERING_WORLD" then
+			Watch(false)
+		end
 		return
 	end
 	if By() == "game" then return end
@@ -607,14 +626,30 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 end)
 watcher:RegisterEvent("ADDON_LOADED")
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+local watching = true
+function Watch(on)
+	if on == watching then return end
+	watching = on
+	if on then
+		watcher:RegisterEvent("ADDON_LOADED")
+		watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+	else
+		watcher:UnregisterEvent("ADDON_LOADED")
+		watcher:UnregisterEvent("PLAYER_ENTERING_WORLD")
+	end
+end
 
 -- (Settings changed elsewhere, a profile, Style's own switch, its Show in
--- row: caught up within two seconds.) (Only while the page is on, or what it
--- holds isn't let go yet: put back, it stops. Audit 2026-11-25: it ran forever.)
-local held = { active = false }
+-- row: caught up within two seconds.) (Only while its settings draw ours or
+-- none, or what it holds isn't let go yet: put back, it stops. Audit
+-- 2026-11-25: it ran forever; 2026-12-03: and with the game's text picked.)
 ns.FeatureLoop(CreateFrame("Frame"), function() ns.RefreshSelfTextStyle() end, function()
-	return held.active or ns.StyleOn("selfTextStyle")
+	return held.active or (ns.db ~= nil and Live())
 end, 2)
+-- (A profile loaded, a theme picked, the settings window closed.)
+ns.Listen("SETTINGS_CHANGED", function()
+	if ns.db and (held.active or Live()) then ns.Guard(Refresh) end
+end)
 
 -- The game's floating combat text kept on while ours copies it: with it off
 -- the game draws nothing to copy (/cine debug selftext, step off), and an
@@ -628,7 +663,7 @@ local letGo = CreateFrame("Frame")
 letGo:RegisterEvent("PLAYER_LOGOUT")
 letGo:SetScript("OnEvent", function() pcall(ns.ApplyCVarSet, GAME_TEXT_ON, false) end)
 
-function ns.RefreshSelfTextStyle()
+function Refresh()
 	-- (Stopped for the session, ns.Suspend: its game settings were let go,
 	-- so none written again till /cine resume, which runs this. Release
 	-- review 2026-11-22: this every-2-s refresh undid the stop.)
@@ -636,6 +671,7 @@ function ns.RefreshSelfTextStyle()
 	local by = By()
 	local active = by ~= "game"
 	held.active = active -- (Audit 2026-11-25: its loop's gate)
+	Watch(active or Live())
 	ns.ApplyCVarSet(GAME_TEXT_ON, by == "ours")
 	if active then HookGame() end
 	HideGame(active)
@@ -651,6 +687,11 @@ function ns.RefreshSelfTextStyle()
 		wipe(waiting)
 		open = nil
 	end
+end
+-- After a setting changes (its page, a profile, a test): asked afresh.
+function ns.RefreshSelfTextStyle()
+	LiveAgain()
+	Refresh()
 end
 
 -- A sample, as a message of that kind would show: on the screen, or on a

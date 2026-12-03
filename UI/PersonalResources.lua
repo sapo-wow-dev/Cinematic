@@ -89,15 +89,41 @@ local lastChange = { health = -math.huge, power = -math.huge, mana = -math.huge 
 local waiting
 
 local watcher = CreateFrame("Frame")
+-- (Your health and power only while the page's on, for its player frames or
+-- the PRD's rows: off, every hit and tick of your power was heard for
+-- nothing. Looked at again as the settings change (ns.BumpSettings: the
+-- settings window shut, a profile) and as a fight starts or ends. Back on,
+-- what changed meanwhile wasn't seen: at rest till the next change.
+-- 2026-12-03, Tools/inert-plan.md.)
+local unitEventsOn = false
+local function SyncUnitEvents()
+	local db = ns.db
+	local on = db ~= nil and (ns.PersonalResourcesOn(db, "player") or ns.PersonalResourcesOn(db, "prd")) or false
+	if on == unitEventsOn then return end
+	unitEventsOn = on
+	if on then
+		watcher:RegisterUnitEvent("UNIT_HEALTH", "player")
+		watcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
+		watcher:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player") -- (a druid's form: a power of its own)
+	else
+		watcher:UnregisterEvent("UNIT_HEALTH")
+		watcher:UnregisterEvent("UNIT_POWER_UPDATE")
+		watcher:UnregisterEvent("UNIT_DISPLAYPOWER")
+	end
+end
+unitEventsOn = true
 watcher:RegisterUnitEvent("UNIT_HEALTH", "player")
 watcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
-watcher:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player") -- (a druid's form: a power of its own)
+watcher:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
 watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+watcher:RegisterEvent("PLAYER_LOGIN")
+ns.Listen("SETTINGS_CHANGED", SyncUnitEvents)
 watcher:SetScript("OnEvent", function(_, event, _, powerToken)
 	-- (Each fight looks afresh, on the first check in it.)
-	if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+	if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_LOGIN" then
 		waiting = nil
+		SyncUnitEvents()
 		return
 	end
 	local kind = event == "UNIT_HEALTH" and "health" or "power"

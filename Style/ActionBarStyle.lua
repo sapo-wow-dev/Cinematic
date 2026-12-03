@@ -653,9 +653,19 @@ local function SetPageArrows()
 		end
 	end
 end
-local function SetDividers()
+-- (Nothing to hide and none hidden: no walk, no hook. Hooked only once it
+-- hides them; after that, the game's layout passes cost a look while none
+-- is hidden. 2026-12-03: hooked at the first refresh, page off too.)
+local SetDividers
+local dividersOn = false
+local function DividersAgain()
+	if dividersOn then C_Timer.After(0, SetDividers) end
+end
+function SetDividers()
 	local over = ns.StyleOverride and ns.StyleOverride("barDividers")
-	local hide = over == "hide" or (over ~= "show" and roundNow)
+	local hide = over == "hide" or (over ~= "show" and roundNow) or false
+	if not hide and not dividersOn and next(dividerHidden) == nil then return end
+	dividersOn = hide
 	for _, name in ipairs(DIVIDER_BARS) do
 		local bar = _G[name]
 		if type(bar) == "table" and bar.GetChildren then
@@ -677,12 +687,12 @@ local function SetDividers()
 		end
 	end
 	-- (The game lays them out again as the bar changes: hidden again after it.)
-	if dividerBarsHooked then return end
+	if dividerBarsHooked or not hide then return end
 	dividerBarsHooked = true
 	for _, name in ipairs(DIVIDER_BARS) do
 		local bar = _G[name]
 		if type(bar) == "table" and type(bar.UpdateDividers) == "function" then
-			hooksecurefunc(bar, "UpdateDividers", function() C_Timer.After(0, SetDividers) end)
+			hooksecurefunc(bar, "UpdateDividers", DividersAgain)
 		end
 	end
 end

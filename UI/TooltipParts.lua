@@ -884,7 +884,7 @@ local function ShowLater(tooltip)
 		for bar in pairs(hiddenBars) do
 			bar:Show()
 		end
-		hiddenBars = {}
+		wipe(hiddenBars) -- (emptied, not a new table each time. 2026-12-03)
 	end
 	for _, bar in ipairs(bars) do
 		HideBar(bar)
@@ -962,8 +962,29 @@ local function Reveal(tooltip)
 	end)
 end
 
+-- Whether any part's After column differs from its On first hover one: with
+-- none, showing in full changes nothing, so no countdown (a game timer for
+-- each new tooltip). Read once per settings change (ns.SettingsGate).
+-- 2026-12-03, Tools/inert-plan.md.
+local FIRST_KEY, LATER_KEY = {}, {}
+for i, part in ipairs(ns.TOOLTIP_PARTS) do
+	FIRST_KEY[i], LATER_KEY[i] = "tooltipShow" .. part .. "First", "tooltipShow" .. part .. "Later"
+end
+local ColumnsDiffer = ns.SettingsGate(function()
+	local db = ns.db
+	for i = 1, #FIRST_KEY do
+		if (not db[FIRST_KEY[i]]) ~= (not db[LATER_KEY[i]]) then return true end
+	end
+	return false
+end)
+
 -- The countdown to showing in full, from each new tooltip or unit.
-local fullTimer
+local fullTimer, countdownTip
+-- (One function, not a closure made for each tooltip.)
+local function CountdownDone()
+	fullTimer = nil
+	Reveal(countdownTip)
+end
 local function StartCountdown(tooltip)
 	if fullTimer then
 		fullTimer:Cancel()
@@ -972,11 +993,9 @@ local function StartCountdown(tooltip)
 	-- (Page switched off: the After column changes nothing, so no countdown.)
 	local db = ns.db
 	local after = PageOn(db) and db.tooltipFullAfter or 0 -- (Audit 2026-11-25)
-	if after > 0 then
-		fullTimer = C_Timer.NewTimer(after, function()
-			fullTimer = nil
-			Reveal(tooltip)
-		end)
+	if after > 0 and ColumnsDiffer() then
+		countdownTip = tooltip
+		fullTimer = C_Timer.NewTimer(after, CountdownDone)
 	end
 end
 
@@ -1107,13 +1126,41 @@ local function StartsAgain(tooltip)
 		fullTimer = nil
 	end
 	revealed, linesCut, shownName, noWait = false, false, nil, false
-	hiddenBars = {}
+	-- (Emptied, not a new table for each new tooltip: it made one with the
+	-- page off too. 2026-12-03, Tools/inert-plan.md.)
+	if next(hiddenBars) ~= nil then wipe(hiddenBars) end
 	return true
+end
+
+-- The page off with nothing of ours left on the tooltip: every hook returns
+-- on its first line (the page's switch read: 3 lookups with it off, the
+-- default). It cost a table and a dozen game reads for each tooltip shown.
+-- Turned off with something of ours still on it, the hooks carry on as
+-- before till it hides, and that's put back then (Rest).
+-- 2026-12-03, Tools/inert-plan.md.
+local resting = true
+local function Idle()
+	if PageOn(ns.db) then
+		resting = false
+		return false
+	end
+	return resting
+end
+local function Rest(tooltip)
+	if fullTimer then
+		fullTimer:Cancel()
+		fullTimer = nil
+	end
+	pendingCut = nil
+	revealed, linesCut, unitLinesCut, shownName, noWait = false, false, false, nil, false
+	UpdateBorder(tooltip) -- (the border back, as the next show did)
+	if next(hiddenBars) ~= nil then wipe(hiddenBars) end
+	resting = true
 end
 
 -- A new unit in the tooltip (its name changed) starts again, taken out.
 local function OnUnitTooltip(tooltip)
-	if tooltip ~= GameTooltip then
+	if tooltip ~= GameTooltip or Idle() then
 		return
 	end
 	StartsAgain(tooltip)
@@ -1470,6 +1517,7 @@ function ns.HookTooltipParts()
 		deferCuts = true
 		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, OnUnitTooltip)
 		TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes or "ALL", function(tooltip, data)
+			if Idle() then return end
 			if not (data and data.type == Enum.TooltipDataType.Unit) then
 				if tooltip == GameTooltip then
 					pendingCut = nil -- (filled with something else since)
@@ -1492,7 +1540,7 @@ function ns.HookTooltipParts()
 	-- Forever): lines added under our emptied last line (Questie's quest
 	-- lines) sat under a blank gap until this pass took it out.
 	hooksecurefunc(GameTooltip, "Show", function(tooltip)
-		if cutting or RunPendingCut(tooltip) or refilling or not AnyLineCut()
+		if Idle() or cutting or RunPendingCut(tooltip) or refilling or not AnyLineCut()
 			or not ((linesCut and unitLinesCut) or TooltipUnit(tooltip) or FrameUnit(tooltip)) then
 			return
 		end
@@ -1500,8 +1548,8 @@ function ns.HookTooltipParts()
 		pcall(CutLines, tooltip)
 		cutting = false
 	end)
-	GameTooltip:HookScript("OnShow", function(tooltip)
-		if refilling then
+	ns.TimedHookScript("UI/TooltipParts.lua", GameTooltip, "OnShow", function(tooltip)
+		if refilling or (Idle() and not listParts) then
 			return
 		end
 		-- (A unit's lines are cut before it shows: linesCut stays as it is.
@@ -1529,19 +1577,23 @@ function ns.HookTooltipParts()
 			C_Timer.After(0.3, function() ListParts(tooltip) end)
 		end
 	end)
-	GameTooltip:HookScript("OnHide", function(tooltip)
+	ns.TimedHookScript("UI/TooltipParts.lua", GameTooltip, "OnHide", function(tooltip)
 		-- (Cleared on the next show, unless that's the game setting it again.
 		-- A countdown that ends while it's hidden reveals nothing.)
+		if Idle() then return end
 		pendingHide, hiddenOwner = true, Owner(tooltip)
 		pendingCut = nil
 		hiddenAt, hiddenAlpha = GetTime(), Alpha(GameTooltip) or (fade and fade.set) or 1
 		StopFade(true)
 		FreeRows()
 		unitFillCount = nil
+		-- (The page off since it showed: what's ours put back, then at rest.)
+		if not PageOn(ns.db) then Rest(tooltip) end
 	end)
 	-- (And as it's emptied for its next lines, without hiding in between.)
 	if GameTooltip:HasScript("OnTooltipCleared") then
-		GameTooltip:HookScript("OnTooltipCleared", function()
+		ns.TimedHookScript("UI/TooltipParts.lua", GameTooltip, "OnTooltipCleared", function()
+			if Idle() then return end
 			FreeRows()
 			unitFillCount = nil -- (the next unit fill sets it)
 		end)

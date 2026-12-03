@@ -88,6 +88,8 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "cvar=game loop=off" },
-		{ "off=none", "cvar=ours loop=on" },
+		-- (Expectation changed, OK'd by the user 2026-12-03: on but unchanged = off,
+		-- Tools/inert-plan.md. The loop was loop=on.)
+		{ "off=none", "cvar=ours loop=off" },
 	},
 })

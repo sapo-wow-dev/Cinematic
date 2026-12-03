@@ -117,7 +117,9 @@ Matrix.Run({
 	pins = {
 		-- (The sample is the page's preview's: drawn with the page off too.)
 		{ "page=on", "by=ours hidden=yes cvar=ours sample=big loop=on" },
-		{ "page=on tabOff=general", "by=game hidden=no cvar=game sample=big loop=on" },
+		-- (Expectation changed, OK'd by the user 2026-12-03: on but unchanged = off,
+		-- Tools/inert-plan.md. Its General tab off: was loop=on.)
+		{ "page=on tabOff=general", "by=game hidden=no cvar=game sample=big loop=off" },
 		{ "page=on tabOff=look", "by=ours hidden=yes cvar=ours sample=base loop=on" },
 		{ "page=on tabOff=kinds", "by=ours hidden=yes cvar=ours sample=big+damage loop=on" },
 		{ "page=off", "by=game hidden=no cvar=game sample=big loop=off" },

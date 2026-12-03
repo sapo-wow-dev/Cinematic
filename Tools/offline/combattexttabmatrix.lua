@@ -82,7 +82,9 @@ Matrix.Run({
 	pins = {
 		{ "", "numbers=off cvar=game font=game loop=off" },
 		{ "page=on tab=on", "numbers=on cvar=ours font=blank loop=on" },
-		-- (The page on: its refresh runs, to catch the tab coming back on; it holds nothing.)
-		{ "page=on tab=off", "numbers=off cvar=game font=game loop=on" },
+		-- (Expectation changed, OK'd by the user 2026-12-03: on but unchanged = off,
+		-- Tools/inert-plan.md. The page on with its tab off was loop=on, its refresh
+		-- running to catch the tab coming back on.)
+		{ "page=on tab=off", "numbers=off cvar=game font=game loop=off" },
 	},
 })

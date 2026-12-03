@@ -29,7 +29,17 @@ local function Ticks(n)
 		wow.Fire("UNIT_POWER_FREQUENT", "player", "MANA")
 	end
 end
+-- (Mana text on, as a player using it has it: its cast events are heard only
+-- then (PersonalManaCost.lua's Sync: manaAfterCast, and the Personal Resources
+-- row on, under the frames page's switch handleFrames), off by default since
+-- on but unchanged = off, Tools/inert-plan.md. Settings are cached
+-- (ns.SettingsGate): bumped after setting them by hand.)
+ns.db.manaAfterCast, ns.db.personalResources, ns.db.prdKeepUp = true, true, true
+ns.db.handleFrames, ns.db.showInPrd, ns.db.showInUnits = true, true, true
+ns.BumpSettings()
+Check(not ns.ManaCostHearing or ns.ManaCostHearing(), "setup: Mana text on, its cast events heard")
 ns.db.logDetail, ns.db.verboseLog = false, false
+ns.BumpSettings()
 Ticks(10)
 collectgarbage("collect")
 collectgarbage("stop")

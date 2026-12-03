@@ -590,19 +590,38 @@ function ns.RefreshQuestItemButton()
 end
 
 local watcher = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED",
+watcher:RegisterEvent("PLAYER_LOGIN") -- (once: the button's clicks set up)
+-- (The rest only while the button's switched on or still shows (Listening,
+-- below, as its loop is asked): with it off, every cast read the quest log
+-- for its items and every bag and quest event ran here for nothing. The
+-- quest log's kept list (QuestMobs.lua) keeps itself right while it's used.
+-- The user, 2026-12-03: a page on with nothing ticked costs what it off
+-- does, Tools/inert-plan.md.)
+local LISTEN_EVENTS = { "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED",
 	"QUEST_REMOVED", "QUEST_TURNED_IN", "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "ZONE_CHANGED",
 	"ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED", "UPDATE_EXTRA_ACTIONBAR", "UPDATE_BINDINGS",
-	"SPELLS_CHANGED", "QUEST_WATCH_LIST_CHANGED" }) do
-	pcall(watcher.RegisterEvent, watcher, event)
+	"SPELLS_CHANGED", "QUEST_WATCH_LIST_CHANGED" }
+watcher.listening = false
+local function Listening(on)
+	if on == watcher.listening then return end
+	watcher.listening = on
+	for _, event in ipairs(LISTEN_EVENTS) do
+		if on then pcall(watcher.RegisterEvent, watcher, event) else pcall(watcher.UnregisterEvent, watcher, event) end
+	end
+	if on then
+		pcall(watcher.RegisterUnitEvent, watcher, "UNIT_SPELLCAST_SENT", "player")
+		ForgetGone() -- (quests handed in meanwhile: their saved objectives go, as PLAYER_ENTERING_WORLD's would)
+	else
+		pcall(watcher.UnregisterEvent, watcher, "UNIT_SPELLCAST_SENT")
+	end
 end
-pcall(watcher.RegisterUnitEvent, watcher, "UNIT_SPELLCAST_SENT", "player")
 watcher:SetScript("OnEvent", function(self, event, _, _, _, spellID)
 	if event == "UNIT_SPELLCAST_SENT" then
 		-- (unit, target name, castGUID, spellID): sent, before the count moves
 		ItemCast(spellID)
 		return
 	end
+	if event == "PLAYER_LOGIN" then self:UnregisterEvent("PLAYER_LOGIN") end
 	-- (Read afresh after any of these, whichever frame hears it first: QuestMobs.lua.)
 	-- (Not for a cooldown or key change: the list doesn't hang on them.)
 	if ns.ForgetQuestLogItems and event ~= "BAG_UPDATE_COOLDOWN" and event ~= "UPDATE_BINDINGS" then
@@ -615,35 +634,33 @@ watcher:SetScript("OnEvent", function(self, event, _, _, _, spellID)
 	elseif event == "QUEST_REMOVED" or event == "QUEST_TURNED_IN" or event == "PLAYER_ENTERING_WORLD" then
 		ForgetGone()
 	end
-	-- (On the next frame, once for a burst: the quest log and bags send
-	-- several at a time, and each refresh reads the log again.)
-	self.at = 0
 	-- (The button's refresh asked for only while it can show or still shows: with
 	-- Quest Vision off, every bag and quest event in a town woke the loop for
-	-- nothing (run 5 of the in-game gating test: x66). The reads above stay: the
-	-- plates and tooltips use them with it off too. Audit 2026-11-25.)
+	-- nothing (run 5 of the in-game gating test: x66). Audit 2026-11-25.)
+	-- (On the next frame, once for a burst: the quest log and bags send
+	-- several at a time, and each refresh reads the log again.)
 	if ns.db and (ns.QuestVisionSetting("questItemButton") or button:IsShown()) then
 		self.anyway = true
-		ns.WakeFeatureLoop(self)
+		ns.RunFeatureLoopSoon(self)
 	end
 end)
-watcher.at = 0
 -- (Runs only while the button's switched on, still shows, or an event asked
--- for one refresh: no loop at all otherwise.)
+-- for one refresh: no loop at all otherwise. Every CHECK_EVERY on a game
+-- timer, an event's refresh brought forward to the next frame
+-- (ns.RunFeatureLoopSoon): it was an update loop looking at the clock every
+-- frame, 2026-12-03.)
 ns.FeatureLoop(watcher, function(self)
-	local now = GetTime()
-	if now >= self.at then
-		self.at = now + CHECK_EVERY
-		if self.anyway or ns.db and (ns.QuestVisionSetting("questItemButton") or button:IsShown()) then
-			ns.RefreshQuestItemButton()
-		end
-		self.anyway = false
+	if self.anyway or ns.db and (ns.QuestVisionSetting("questItemButton") or button:IsShown()) then
+		ns.RefreshQuestItemButton()
 	end
+	self.anyway = false
 -- (By the tick as its page leaves it (Quest Vision, Allow outside CineMode),
 -- not the raw tick: off, it refreshed every 2 s for nothing. Audit 2026-11-25.)
 end, function()
-	return watcher.anyway or ns.db and ns.QuestVisionSetting("questItemButton") or button:IsShown() and true or false
-end)
+	local on = ns.db and ns.QuestVisionSetting("questItemButton") or button:IsShown()
+	Listening(on and true or false) -- (its events too: Listening)
+	return watcher.anyway or on and true or false
+end, CHECK_EVERY)
 -- (Its page, CineMode or the tick changing (Options.lua, ns.RefreshOutsideCine
 -- call this): the loop asked again at once. Audit 2026-11-25.)
 do
@@ -657,8 +674,9 @@ end
 for _, name in ipairs({ "ExtraActionBarFrame", "ZoneAbilityFrame" }) do
 	local frame = _G[name]
 	if frame and frame.HookScript then
-		frame:HookScript("OnShow", function() ns.RefreshQuestItemButton() end)
-		frame:HookScript("OnHide", function() ns.RefreshQuestItemButton() end)
+		-- (Only while the button's on or shows: watcher.listening, Listening.)
+		ns.TimedHookScript("Visions/QuestItemButton.lua", frame, "OnShow", function() if watcher.listening then ns.RefreshQuestItemButton() end end)
+		ns.TimedHookScript("Visions/QuestItemButton.lua", frame, "OnHide", function() if watcher.listening then ns.RefreshQuestItemButton() end end)
 	end
 end
 

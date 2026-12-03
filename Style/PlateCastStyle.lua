@@ -67,6 +67,9 @@ setmetatable(FILLS, { __index = function(_, value)
 	local path, atlas = ns.StyleTexturePath(value)
 	if path and not atlas then return path end
 end })
+-- (The game's own: none, as a plain false, so the most common read never calls the lookup above.
+-- Read FILLS[x] as a yes or no, never against nil. Inert audit 2026-12-03.)
+rawset(FILLS, "game", false)
 local OUTLINE_LEVEL = { none = 0, thin = 1, thick = 2 }
 -- The game's art on the bar our border and ground stand in for (not every
 -- client has each), and the parts with a tickbox of their own.
@@ -254,7 +257,7 @@ local FRAME_IDS = { PLAYER = true, TARGET = true }
 ns.CastSwitchFor, ns.CastActive = SwitchFor, Active
 function ns.CastFillOurs(fill)
 	if ns.IsGeneralStyle and ns.IsGeneralStyle(fill) then fill = ns.GeneralStyleValue("plateCastFill") end
-	return FILLS[fill] ~= nil
+	return FILLS[fill] and true or false
 end
 local function FrameLooked(id, db)
 	db = db or ns.db
@@ -929,6 +932,13 @@ local function Apply(bar, look, sample, sized)
 	local state = State(bar)
 	local ours = FILLS[look.plateCastFill]
 	if ours then
+		-- (The game's fill as it is before ours first goes on: the hooks below keep it only while ours
+		-- is on, so one turned on again after resting at the game's look still has its own to put back.)
+		if not (state.filled or sample) then
+			local fill = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
+			local atlas = fill and fill.GetAtlas and fill:GetAtlas()
+			if atlas and Known(atlas) then state.ownFill = atlas end
+		end
 		busy = true
 		pcall(bar.SetStatusBarTexture, bar, ours)
 		busy = false
@@ -949,7 +959,7 @@ local function Apply(bar, look, sample, sized)
 	local ground = (ours and look.plateCastBack > 0) and Ground(bar, state) or state.ground
 	if ground then
 		ground:SetAlpha(look.plateCastBack)
-		ground:SetShown(ours ~= nil and look.plateCastBack > 0)
+		ground:SetShown((ours and look.plateCastBack > 0) and true or false)
 	end
 	ShowPart(state, Part(bar, "Background"), not ours)
 	local border, size, br, bg, bb = ns.StyleBorder(look, "plateCastBorder")
@@ -1371,10 +1381,52 @@ function ns.UnitCastPinReport()
 	return lines
 end
 
+-- On but unchanged costs nothing (the user, 2026-12-03: "if I have styling on but everything defaulted
+-- to game, that should have no effect on performance"; Core.lua's ns.SettingsGate, Tools/inert-plan.md).
+-- Whether a kind of bar's look changes anything Apply would put on it: its page and tab on, and a fill,
+-- border, part, font, size, timer or look-like of its own, not the game's. Kept per kind, asked again
+-- only once the settings may have changed. Not changing anything: no bar hooked, no event heard, and a
+-- bar styled before put back at the game's look once (Restyle), its hooks then returning first.
+local PART_TICKS = { "plateCastSpark", "plateCastIcon", "plateCastShield", "plateCastImportant", "plateCastTarget",
+	"plateCastText" }
+local function NotOne(value)
+	return math.abs((tonumber(value) or 1) - 1) > 0.001
+end
+local function Changes(id)
+	local db = ns.db
+	if not (db and Active(id, db)) then return false end
+	if GameAs(id, db) or FrameLooked(id, db) then return true end
+	local look = Look(id)
+	if FILLS[look.plateCastFill] then return true end
+	if ns.StyleBorder(look, "plateCastBorder") ~= "game" then return true end
+	for _, key in ipairs(PART_TICKS) do
+		if look[key] == false then return true end
+	end
+	-- (As SetFont reads them: SetFontOnly, ns.SetTextShadow, ns.SetTextColorOf.)
+	if look.plateCastFont ~= "game" or look.plateCastOutline ~= "game" or NotOne(look.plateCastTextSize) then return true end
+	local shadow = look.plateCastShadow
+	if shadow == "on" or shadow == "none" or shadow == "soft" then return true end
+	if look.plateCastTextColor == "custom" or look.plateCastTimer then return true end
+	if NotOne(look.plateCastIconSize) then return true end
+	local sized = SizedAs(id, db)
+	if sized == true then return NotOne(look.plateCastWidth) or NotOne(look.plateCastHeight) end
+	if type(sized) == "table" then return sized.px ~= nil or NotOne(sized.scale) end
+	return false
+end
+local liveAsk, liveAgain = {}, {}
+for _, info in ipairs(BARS) do
+	local id = info[1]
+	liveAsk[id], liveAgain[id] = ns.SettingsGate(function() return Changes(id) end)
+end
+local function Live(id)
+	return liveAsk[id or "PLATE"]()
+end
+ns.PlateCastLive = Live -- (the offline matrix, Tools/offline/inertplatestylematrix.lua)
+
 local function Restyle(bar)
 	local id = barIds[bar] or "PLATE"
 	local state = states[bar]
-	local active = Active(id)
+	local active = Live(id)
 	if not active and not (state and state.on) then
 		return
 	end
@@ -1422,27 +1474,33 @@ local function Hook(bar, id)
 	bar:HookScript("OnShow", onEvent)
 	ns.HookOnUpdate(bar, onUpdate)
 	-- (The game's own fill and color kept, for turning ours off again.)
+	-- (Resting at the game's look, state.on false: nothing of ours to keep up, first line out. Apply
+	-- keeps the game's fill as ours first goes on.)
 	pcall(hooksecurefunc, bar, "SetStatusBarTexture", function(self, texture)
-		if busy then
+		local state = states[self]
+		if busy or not (state and state.on) then
 			return
 		end
-		local state = State(self)
 		local fill = self:GetStatusBarTexture()
 		local atlas = fill and fill.GetAtlas and fill:GetAtlas()
 		state.ownFill = (Known(atlas) and atlas) or (Known(texture) and texture) or state.ownFill
-		if state.on then
-			Restyle(self)
-		end
+		Restyle(self)
 	end)
 	pcall(hooksecurefunc, bar, "SetStatusBarColor", function(self, r, g, b, a)
-		if busy then
+		local state = states[self]
+		if busy or not (state and state.on) then
 			return
 		end
-		local state = State(self)
+		-- (Kept in one table per bar, filled in place: a new one each color the game set was garbage.)
 		if Known(r) and Known(g) and Known(b) and Known(a) then
-			state.ownColor = { r, g, b, a or 1 }
+			local own = state.ownColor
+			if not own then
+				own = {}
+				state.ownColor = own
+			end
+			own[1], own[2], own[3], own[4] = r, g, b, a or 1
 		end
-		if state.on and state.filled then
+		if state.filled then
 			Paint(self, state, Look(barIds[self] or "PLATE"))
 		end
 	end)
@@ -1470,7 +1528,7 @@ local function StylePlate(plate)
 	if not bar then
 		return
 	end
-	if Active("PLATE") then
+	if Live("PLATE") then
 		Hook(bar, "PLATE")
 	end
 	if hooked[bar] then
@@ -1528,7 +1586,7 @@ local function StyleGame(id)
 			return
 		end
 		seen[bar] = true
-		if Active(id) then
+		if Live(id) then
 			Hook(bar, id)
 		end
 		if hooked[bar] then
@@ -1537,11 +1595,41 @@ local function StyleGame(id)
 	end)
 end
 
--- Every bar again (a change on the page).
+-- (The bosses' and arena's frames come as they're needed: looked for again
+-- then.) Heard only while a kind's look changes something (Live): the
+-- plates' added for the nameplates', a loading screen for any other kind's,
+-- the bosses' and arena's own for theirs. Nothing changed: none registered.
+local watcher = CreateFrame("Frame")
+local watching = {} -- [event] = registered now
+local anyLive = false
+local function Watch(event, on)
+	on = on and true or false
+	if (watching[event] or false) == on then return end
+	watching[event] = on
+	pcall(on and watcher.RegisterEvent or watcher.UnregisterEvent, watcher, event)
+end
+local function Rewatch()
+	local plates = Live("PLATE")
+	local boss = Live("BOSS")
+	local frames = boss or Live("PLAYER") or Live("TARGET")
+	anyLive = plates or frames
+	Watch("NAME_PLATE_UNIT_ADDED", plates)
+	Watch("PLAYER_ENTERING_WORLD", frames)
+	for _, event in ipairs({ "ADDON_LOADED", "INSTANCE_ENCOUNTER_ENGAGE_UNIT", "ARENA_OPPONENT_UPDATE" }) do
+		Watch(event, boss)
+	end
+end
+-- (Logging in: the settings are there now. Once.)
+watcher:RegisterEvent("PLAYER_LOGIN")
+
+-- Every bar again (a change on the page): each kind asked again first (a
+-- refresh runs after a setting's written), heard or not by it.
 function ns.RefreshPlateCastStyle()
 	if not ns.db then
 		return
 	end
+	for _, again in pairs(liveAgain) do again() end
+	Rewatch()
 	for id in pairs(GAME_BARS) do
 		StyleGame(id)
 	end
@@ -1553,17 +1641,25 @@ function ns.RefreshPlateCastStyle()
 	end
 end
 
-ns.plateSleep.OnWake(function(plate) if ns.db then StylePlate(plate) end end)
+-- (A profile loaded, a theme picked, the settings closed: on now, or on
+-- before (each bar put back at the game's look once), every bar again.)
+ns.Listen("SETTINGS_CHANGED", function()
+	if not ns.db then return end
+	local was = anyLive
+	Rewatch()
+	if was or anyLive then ns.RefreshPlateCastStyle() end
+end)
 
--- (The bosses' and arena's frames come as they're needed: looked for again
--- then.)
-local watcher = CreateFrame("Frame")
-for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "PLAYER_ENTERING_WORLD", "ADDON_LOADED",
-	"INSTANCE_ENCOUNTER_ENGAGE_UNIT", "ARENA_OPPONENT_UPDATE" }) do
-	pcall(watcher.RegisterEvent, watcher, event)
-end
-watcher:SetScript("OnEvent", function(_, event, unit)
+ns.plateSleep.OnWake(function(plate) if ns.db and Live("PLATE") then StylePlate(plate) end end)
+
+watcher:SetScript("OnEvent", function(self, event, unit)
 	if not ns.db then
+		return
+	end
+	if event == "PLAYER_LOGIN" then
+		self:UnregisterEvent(event)
+		for _, again in pairs(liveAgain) do again() end
+		Rewatch()
 		return
 	end
 	if event == "NAME_PLATE_UNIT_ADDED" then
@@ -2529,7 +2625,7 @@ local function BuildCastPage(kit, spec)
 		local function Filled(db)
 			local fill = ns.StyleKeyGet(Field("plateCastFill"))
 			if ns.IsGeneralStyle(fill) then fill = ns.GeneralStyleValue("plateCastFill") end
-			return Editable(db) and FILLS[fill] ~= nil
+			return Editable(db) and FILLS[fill] and true or false
 		end
 		local hidden = { Add = function(_, control)
 			control:Hide()

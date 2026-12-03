@@ -269,36 +269,58 @@ local function SetBar(bar, on)
 		end
 		if bar.SetValue then hooksecurefunc(bar, "SetValue", Follow) end
 		if bar.SetMinMaxValues then hooksecurefunc(bar, "SetMinMaxValues", Follow) end
-		if bar.HookScript then bar:HookScript("OnSizeChanged", Follow) end
+		if bar.HookScript then ns.TimedHookScript("Style/XpBarStyle.lua", bar, "OnSizeChanged", Follow) end
 	end
 	ColorBar(bar)
 end
 
+-- (info.fonted: ours on it. Words never fonted are left as the game has
+-- them: no SetFontObject of their own put on again at each pass. 2026-12-03.)
 local function SetFont(info, file)
 	local text, fontObject, oldFile, size, flags = info[1], info[2], info[3], info[4], info[5]
 	if file and size then
+		info.fonted = true
 		text:SetFont(file, size, flags or "")
-	elseif fontObject then
+		return
+	end
+	if not info.fonted then return end
+	info.fonted = nil
+	if fontObject then
 		text:SetFontObject(fontObject)
 	elseif oldFile and size then
 		text:SetFont(oldFile, size, flags or "")
 	end
 end
 
+-- On but unchanged costs nothing (Tools/inert-plan.md, the user 2026-12-03):
+-- with no theme ring (theme "game", or the page off) and nothing of ours on
+-- the bars, no pass, no hook, no event. Kept (ns.SettingsGate).
+local Live, LiveAgain = ns.SettingsGate(function()
+	return ns.StyleOn("irStyle") and ns.ThemeRing() ~= nil
+end)
+local dressed = false -- (the last pass put a look of ours on: the next with none puts it back, once)
+local pending = false
+local Soon, Sync -- (below)
+local function OnShown()
+	if dressed or Live() then Soon() end
+end
+
 local hooked = {}
 local function Refresh()
 	if not ns.db then return end
+	local on = Live()
+	if not on and not dressed then return end
+	dressed = on
 	local look = ns.StyleLook("irStyle")
-	local on = ns.StyleOn("irStyle") and ns.ThemeRing() ~= nil
 	local tint = on and look.xpBars ~= false
 	local font = on and ROMAN and look.xpFont ~= false and ns.StyleFontFile and ns.StyleFontFile(ns.db.styleFont) or nil
 	for _, name in ipairs(FRAMES) do
 		local frame = _G[name]
 		if type(frame) == "table" and frame.GetObjectType then
 			-- (The game may build or reset its parts as it shows: dressed again then.)
-			if not hooked[frame] and frame.HookScript then
+			if on and not hooked[frame] and frame.HookScript then
 				hooked[frame] = true
-				frame:HookScript("OnShow", function() ns.RefreshXpBarStyle() end)
+				ns.TimedHookScript("Style/XpBarStyle.lua", frame, "OnShow", OnShown)
 			end
 			local found = Parts(frame)
 			if found then
@@ -307,33 +329,67 @@ local function Refresh()
 			end
 		end
 	end
+	Sync()
 end
 
 -- (Many calls in one frame make one pass; InterfaceRecolor.lua's refresh calls it.)
-local pending = false
-function ns.RefreshXpBarStyle()
+local function Pass()
+	pending = false
+	Refresh()
+end
+function Soon()
 	if pending then return end
 	pending = true
-	C_Timer.After(0, function()
-		pending = false
-		Refresh()
-	end)
+	C_Timer.After(0, Pass)
 end
 
+-- (Its loading screen look while a look is wanted or on; the bars' color
+-- events only while a bar has ours.)
 local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
--- (Rested or not, a reputation's standing: its color again.)
-for _, event in ipairs({ "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING", "PLAYER_XP_UPDATE", "UPDATE_FACTION",
-	"PLAYER_LEVEL_UP" }) do
-	pcall(watcher.RegisterEvent, watcher, event)
+local COLOR_EVENTS = { "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING", "PLAYER_XP_UPDATE", "UPDATE_FACTION",
+	"PLAYER_LEVEL_UP" }
+local entered, colorWatch = false, false
+function Sync()
+	if not entered then return end
+	if dressed or Live() then
+		watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+	else
+		watcher:UnregisterEvent("PLAYER_ENTERING_WORLD")
+	end
+	-- (Rested or not, a reputation's standing: its color again.)
+	local want = next(own) ~= nil
+	if want == colorWatch then return end
+	colorWatch = want
+	for _, event in ipairs(COLOR_EVENTS) do
+		if want then pcall(watcher.RegisterEvent, watcher, event) else pcall(watcher.UnregisterEvent, watcher, event) end
+	end
 end
 watcher:SetScript("OnEvent", function(_, event)
 	if event ~= "PLAYER_ENTERING_WORLD" then
 		for bar in pairs(own) do ColorBar(bar) end
 		return
 	end
-	ns.RefreshXpBarStyle()
-	C_Timer.After(1, ns.RefreshXpBarStyle) -- (bars some clients build a moment later)
+	entered = true
+	if not ns.db then return end
+	if dressed or Live() then
+		Soon()
+		C_Timer.After(1, Soon) -- (bars some clients build a moment later)
+	end
+	Sync()
+end)
+-- After a setting changes: asked afresh.
+function ns.RefreshXpBarStyle()
+	if not ns.db then return end
+	LiveAgain()
+	Sync()
+	Soon()
+end
+ns.Listen("SETTINGS_CHANGED", function()
+	if entered and ns.db then
+		Sync()
+		Soon()
+	end
 end)
 
 -- For /cine debug xpbar: each bar found, its kind and colors, to the log.

@@ -462,6 +462,7 @@ do
 		if event == "UNIT_SPELLCAST_START" then
 			pretending = false
 			emoteEvent = depart
+			if ns.DirectorNoteEmote then ns.DirectorNoteEmote() end -- (asleep: woken for it, Director.lua)
 			if ns.EndLogoutEvent then ns.EndLogoutEvent() end -- (casting calls a logout off)
 			castCamera = ns.IsDepartEvent()
 			local okName, spellName = pcall(function()
@@ -556,6 +557,7 @@ do
 		if IsFishingSpell(spellID) then
 			emoteEvent = "Fishing"
 			ns.lastEmote = { token = "FISHING", via = "cast", at = GetTime() }
+			if ns.DirectorNoteEmote then ns.DirectorNoteEmote() end -- (asleep: woken for it, Director.lua)
 		end
 	end)
 
@@ -1428,10 +1430,15 @@ end
 
 function ns.HookCameraInput()
 	-- Seats: note world tooltip names, watch right-clicks and the snap.
-	GameTooltip:HookScript("OnShow", function(self)
+	-- (With the cameras off too: a seat sits you down (ns.IsSitting), for the
+	-- campfire card and the rules' "sitting". No closure per tooltip: the
+	-- method itself under pcall. Inert plan 2026-12-03.)
+	ns.TimedHookScript("Camera/Camera.lua", GameTooltip, "OnShow", function(self)
 		local owner = self:GetOwner()
 		if owner == nil or owner == UIParent or owner == WorldFrame then
-			local ok, text = pcall(function() return GameTooltipTextLeft1 and GameTooltipTextLeft1:GetText() end)
+			local left = GameTooltipTextLeft1
+			local ok, text = false, nil
+			if left then ok, text = pcall(left.GetText, left) end
 			if ok and type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
 				lastWorldName, lastWorldNameAt = text, GetTime()
 			end
@@ -1468,6 +1475,7 @@ function ns.HookCameraInput()
 		SeatResult("sat down (" .. how .. ")")
 		emoteEvent = "Chair" -- the latest choice wins
 		ns.lastEmote = { token = "CHAIR", via = how .. " on " .. tostring(lastWorldName), at = GetTime() }
+		if ns.DirectorNoteEmote then ns.DirectorNoteEmote() end -- (asleep: woken for it, Director.lua)
 	end
 	-- The world tooltip still up and naming the seat: the mouse is on it now.
 	-- (The tooltip options fade it with its alpha, so it stays shown.)
@@ -1505,12 +1513,17 @@ function ns.HookCameraInput()
 	for _, key in ipairs({ "ERR_USE_TOO_FAR", "ERR_TOO_FAR_TO_INTERACT", "ERR_OUT_OF_RANGE" }) do
 		if type(_G[key]) == "string" then TOO_FAR[_G[key]] = true end
 	end
+	-- (The last right-click's steps, for /cine debug emote: one table, filled
+	-- afresh each click, not a new one. Inert plan 2026-12-03.)
+	local seatClick = {}
 	seatWatcher:SetScript("OnEvent", function(_, event, button, message)
+		-- (Watched with the cameras off too: a seat sits you down, ns.IsSitting,
+		-- read by the campfire card and the rules' "sitting".)
 		local now = GetTime()
 		if event == "GLOBAL_MOUSE_DOWN" then
 			if button == "RightButton" then
-				local d = { name = lastWorldName, nameAge = now - lastWorldNameAt,
-					seat = IsSeatName(lastWorldName), at = now }
+				local d = wipe(seatClick)
+				d.name, d.nameAge, d.seat, d.at = lastWorldName, now - lastWorldNameAt, IsSeatName(lastWorldName), now
 				ns.seatDebug = d
 				seatDownAt, seatDownName = -math.huge, nil
 				if now - lastWorldNameAt > SEAT.CLICK_WINDOW or not d.seat then
@@ -1603,6 +1616,7 @@ function ns.HookCameraInput()
 		local event = EMOTE_EVENTS[token:upper()]
 		if event or emoteEvent ~= "Fishing" then -- (a /wave doesn't end fishing)
 			emoteEvent = event
+			if event and ns.DirectorNoteEmote then ns.DirectorNoteEmote() end -- (asleep: woken for it, Director.lua)
 		end
 	end
 	if DoEmote then
@@ -1666,6 +1680,7 @@ function ns.HookCameraInput()
 			if not IsFlying or not IsFlying() then
 				-- The sit key toggles (from a /stare, it sits you down).
 				emoteEvent = (emoteEvent == nil or emoteEvent == "Stare" or emoteEvent == "Fishing") and "Sit" or nil
+				if emoteEvent and ns.DirectorNoteEmote then ns.DirectorNoteEmote() end -- (asleep: woken for it)
 			end
 		end)
 	end

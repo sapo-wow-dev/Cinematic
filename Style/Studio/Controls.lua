@@ -401,10 +401,16 @@ local function ListFrame()
 	list:SetScript("OnHide", function()
 		if list.onHover then list.onHover(nil) end
 		list.anchor = nil
+		pcall(list.UnregisterEvent, list, "GLOBAL_MOUSE_DOWN") -- (only while open: 2026-12-03)
 	end)
 	-- (A click anywhere but on the list or its button closes it: the user, 2026-11-25,
-	-- "clicking again doesnt close it, going to a new tab still shows it".)
-	pcall(list.RegisterEvent, list, "GLOBAL_MOUSE_DOWN")
+	-- "clicking again doesnt close it, going to a new tab still shows it". Heard
+	-- only while it's open: every click in the game reached it, the Studio long
+	-- closed, 2026-12-03.)
+	list:SetScript("OnShow", function()
+		pcall(list.RegisterEvent, list, "GLOBAL_MOUSE_DOWN")
+	end)
+	if list:IsShown() then pcall(list.RegisterEvent, list, "GLOBAL_MOUSE_DOWN") end
 	-- (And gone the moment its button is out of sight, whatever hid it: its window, its
 	-- tab, its page. Checked only while it's open.)
 	list:SetScript("OnUpdate", function(self)

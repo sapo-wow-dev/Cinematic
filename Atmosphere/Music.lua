@@ -750,8 +750,31 @@ end
 -- the last, a level part way, the death song or /cine debug music keep it at
 -- every tick. On ns: this file's main chunk is at Lua's 200 locals.)
 ns.musicPace = { elapsed = 0, every = 0.2, run = ns.UpdateMusic }
+-- (On but unchanged costs nothing, Tools/inert-plan.md. Nothing of the music
+-- on its way or held (no music of ours, no death song, your music not muted,
+-- ducked, paused or overridden, no volume of ours written): pace.Still.)
+function ns.musicPace.Still()
+	return not ns.music.managing and not deathSong.file and not deathSong.playing and combatMusic.level >= 1
+		and not combatMusic.ducking and not combatMusic.musicOff and not combatMusic.managedOff
+		and not combatMusic.override and not combatMusic.rested and not musicWritten and not ns.musicDebug
+end
+-- (The Audio page on with nothing in it that can act while no camera runs:
+-- its Show in row on everywhere (Always, no rule: an empty row stops your
+-- music everywhere, so it isn't "nothing") and Pause when moving on off.
+-- Kept by ns.SettingsGate, Core.lua: asked again after a settings change.)
+ns.musicPace.Plain = ns.SettingsGate(function()
+	local db = ns.db
+	local always = db.musicAlways
+	if always == nil then always = ns.IsCineShowOn("music") end
+	return ns.PageSetting("musicInCinematic") and not db.musicPauseWhenMoving and always
+		and not (ns.RuleTest and ns.RuleTest("music")) and true or false
+end)
 function ns.UpdateMusic(cinematic, elapsed)
 	local pace = ns.musicPace
+	-- (The Audio page off and nothing of the music held: nothing here can do
+	-- anything, so nothing is read. Its volume isn't kept as yours meanwhile:
+	-- with the page off it's forgotten at login, ns.RestoreMusicVolume.)
+	if not pace.busy and pace.Still() and ns.musicKeep.Idle() then return end
 	local fight = (InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))) and true or false
 	local cam = (ns.CameraMode and ns.CameraMode()) or (ns.QuestCamActive and ns.QuestCamActive() and "quest") or false
 	pace.elapsed = pace.elapsed + elapsed
@@ -763,6 +786,20 @@ function ns.UpdateMusic(cinematic, elapsed)
 	-- a fade starting now would jump by it.)
 	pace.elapsed = 0
 	pace.cinematic, pace.fight, pace.cam = cinematic, fight, cam
+	-- (The page on with nothing in it to act (pace.Plain), no camera running
+	-- or just ended, nothing held: what the whole pass would do, without the
+	-- Show in row's facts. The fight noted for the Calm Timer, your volume
+	-- kept as yours (the game's, while nothing of ours touches it).)
+	if not cam and musicCam == nil and not musicCamPending and pace.Still() and pace.Plain() then
+		if fight then combatMusic.lastFightAt = GetTime() end
+		combatMusic.movingPaused = false
+		local volume = ns.db.savedCVars.Sound_MusicVolume == nil and tonumber(GetCVar("Sound_MusicVolume"))
+		if volume and ns.musicKeep.Ok(volume, "music left alone", true) then
+			ns.db.musicVolume = volume
+		end
+		pace.busy = false
+		return
+	end
 	local written = musicWritten
 	pace.run(cinematic, elapsed)
 	pace.busy = musicWritten ~= written or (ns.music.level > 0 and ns.music.level < 1 and ns.music.managing)

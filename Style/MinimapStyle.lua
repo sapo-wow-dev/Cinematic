@@ -533,9 +533,24 @@ function ns.MinimapPartsState()
 		zone = Alpha(zone), dial = Alpha(cluster and cluster.DielFrame), zoneInside = okAt and at == map }
 end
 
+-- On but unchanged costs nothing (Tools/inert-plan.md, the user 2026-12-03):
+-- every look the game's (no theme ring, round, its own border, size 1, nothing
+-- hidden), no pass at each loading screen. Kept (ns.SettingsGate).
+local Live, LiveAgain = ns.SettingsGate(function()
+	if not ns.StyleOn("minimapStyle") then return false end
+	if ns.ThemeRing() then return true end
+	local look = Look()
+	local border = look.mmBorderColor
+	return look.mmSquare == true or (border ~= nil and border ~= "theme") or (tonumber(look.mmScale) or 1) ~= 1
+		or look.mmHideZoom == true or look.mmHideZoneBar == true or look.mmHideDial == true
+		or look.mmHeaderInside == true
+end)
+local styled = false -- (the last pass was with a look of ours: the next puts it back)
 function ns.RefreshMinimapStyle()
 	local map = _G.Minimap
 	if type(map) ~= "table" or not map.GetWidth then return end
+	LiveAgain()
+	styled = Live()
 	local look, pageOn, others = Look(), ns.StyleOn("minimapStyle"), OthersSkinIt()
 	local mine = pageOn and not others
 	local squared = mine and not ns.isRetail and look.mmSquare == true and map.SetMaskTexture ~= nil
@@ -573,11 +588,14 @@ end
 
 local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+local function Again() ns.RefreshMinimapStyle() end
 watcher:SetScript("OnEvent", function()
+	-- (Every look the game's and none on: nothing to do. 2026-12-03.)
+	if not ns.db or not (styled or Live()) then return end
 	ns.RefreshMinimapStyle()
 	-- (Other addons' minimap shape and buttons, made a moment later.)
-	C_Timer.After(1, function() ns.RefreshMinimapStyle() end)
-	C_Timer.After(5, function() ns.RefreshMinimapStyle() end)
+	C_Timer.After(1, Again)
+	C_Timer.After(5, Again)
 end)
 
 -- For /cine debug minimapstyle: what this client's minimap has, and our state.

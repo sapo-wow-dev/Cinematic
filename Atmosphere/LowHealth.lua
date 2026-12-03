@@ -1814,9 +1814,37 @@ end
 local function Wake()
 	if driver then driver:Show() end
 end
+-- (On but unchanged costs nothing, Tools/inert-plan.md: your health's events
+-- (health, most health, hits, a fight's edges) listened to only while the
+-- edges can show: the Health tab's page and tab on, Screen edges ticked and
+-- its Show in row on somewhere. Kept by ns.SettingsGate (Core.lua), asked
+-- again after a settings change; synced as you enter the world (all of them
+-- from login till then), on a settings change and from the pages' refresh
+-- below. On ns, not locals: this file's main chunk is near Lua's 200.)
+ns.vitalsGate = { unitOn = true, UNIT = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_COMBAT" },
+	FIGHT = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" } }
+ns.vitalsGate.Live, ns.vitalsGate.LiveAgain = ns.SettingsGate(function()
+	return ns.PageSetting(ns.VITALS_HEALTH_TAB) and db.lowHealthEdges
+		and (not ns.RowOnAnywhere or ns.RowOnAnywhere(ROW_KEY, db.lowHealthAlways)) and true or false
+end)
+function ns.vitalsGate.Sync()
+	local gate = ns.vitalsGate
+	local want = gate.Live()
+	if want == gate.unitOn or not gate.frame then return end
+	gate.unitOn = want
+	for _, event in ipairs(gate.UNIT) do
+		if want then gate.frame:RegisterUnitEvent(event, "player") else gate.frame:UnregisterEvent(event) end
+	end
+	for _, event in ipairs(gate.FIGHT) do
+		if want then gate.frame:RegisterEvent(event) else gate.frame:UnregisterEvent(event) end
+	end
+end
+ns.Listen("SETTINGS_CHANGED", function() ns.vitalsGate.Sync() end)
 ns.RefreshLowHealth = function()
 	wipe(secretCurves) -- (their points follow the start and full settings)
 	if screen then screen.shown = nil end -- (set up again: the look may have changed)
+	ns.vitalsGate.LiveAgain()
+	ns.vitalsGate.Sync()
 	HoldGameFlash()
 	Wake()
 	if ns.RefreshManaVision then ns.RefreshManaVision() end -- (low mana: the same pages)
@@ -2186,7 +2214,9 @@ events:SetScript("OnEvent", function(_, event, _, action, _, amount)
 		if Secret(max) or type(max) ~= "number" or max <= 0 then return end
 		if action == "HEAL" then
 			if healthGuess then healthGuess = math.min(1, healthGuess + amount / max) end
-			if ns.Setting(ns.VITALS_HEALTH_TAB) or test or glimpse or (screen and screen.wasShown) then Wake() end -- (as below, Audit 2026-11-25)
+			if (ns.Setting(ns.VITALS_HEALTH_TAB) and db.lowHealthEdges) or test or glimpse or (screen and screen.wasShown) then
+				Wake() -- (as below, Audit 2026-11-25)
+			end
 			return
 		end
 		if healthGuess then healthGuess = math.max(0, healthGuess - amount / max) end
@@ -2194,6 +2224,12 @@ events:SetScript("OnEvent", function(_, event, _, action, _, amount)
 		woundHit = woundHit or amount / max >= db.lowHealthFlashHit
 	elseif event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then
 		lostAdding = 0 -- (Hits adding up to: again each fight)
+	elseif event == "PLAYER_ENTERING_WORLD" then
+		-- (Your health's events kept only while the edges can show: above.
+		-- Asked afresh: a loading screen's rare, and an answer kept from
+		-- before login would be from no settings.)
+		ns.vitalsGate.LiveAgain()
+		ns.vitalsGate.Sync()
 	elseif event == "PLAYER_LOGIN" then
 		db = ns.GetDB()
 		-- (The dev copy: the theme editor's edits, over the themes.)
@@ -2213,6 +2249,7 @@ events:SetScript("OnEvent", function(_, event, _, action, _, amount)
 		events:RegisterUnitEvent("UNIT_HEALTH", "player")
 		events:RegisterUnitEvent("UNIT_MAXHEALTH", "player")
 		events:RegisterUnitEvent("UNIT_COMBAT", "player")
+		ns.vitalsGate.frame, ns.vitalsGate.unitOn = events, true -- (synced as you enter the world: above)
 		for _, other in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_DEAD",
 			"PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD" }) do
 			events:RegisterEvent(other)
@@ -2232,7 +2269,10 @@ events:SetScript("OnEvent", function(_, event, _, action, _, amount)
 	-- secret health it sleeps with them shown, so turned off by something that
 	-- doesn't call ns.RefreshLowHealth they stayed, the game's flash hidden,
 	-- till it was wanted again. Settled, wasShown is false: hits rest it again.)
-	if event == "PLAYER_LOGIN" or ns.Setting(ns.VITALS_HEALTH_TAB) or test or glimpse or (screen and screen.wasShown) then
+	-- (And Screen edges ticked: off, nothing of the Health tab draws. 2026-12-03,
+	-- Tools/inert-plan.md.)
+	if event == "PLAYER_LOGIN" or (ns.Setting(ns.VITALS_HEALTH_TAB) and db.lowHealthEdges) or test or glimpse
+		or (screen and screen.wasShown) then
 		Wake()
 	end
 end)

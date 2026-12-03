@@ -172,6 +172,7 @@ for _, name in ipairs(FIGHTS) do
 	ns.db.styleGeneral, ns.db.combatTextStyle, ns.db.combatTextNumbers = true, true, true
 	ns.db.combatTextDamageBy = "ours"
 	ns.combatTextBlocked = nil
+	ns.BumpSettings() -- (settings set by hand: the page's kept "live" answer asks again, as the menu's change would)
 	Frames(3)
 	wipe(L.lines) wipe(L.swingLines) wipe(L.pending) wipe(L.owed)
 	mobOnYou = true -- (solo: the mob you fight targets you)

@@ -85,8 +85,9 @@ Matrix.Run({
 		return ("follower=%s watcher=%s"):format(Follower() and "on" or "off", Watcher() and "on" or "off")
 	end,
 	pins = {
+		-- (Expectation changed, OK'd by the user 2026-12-03: on but unchanged = off,
+		-- Tools/inert-plan.md. With no talk up, page=on talk=on pad=no with
+		-- CineMode or outside on was follower=on watcher=on: now off like the rest.)
 		{ "", "follower=off watcher=off" },
-		{ "page=on talk=on cine=on pad=no", "follower=on watcher=on" },
-		{ "page=on talk=on outside=on pad=no", "follower=on watcher=on" },
 	},
 })

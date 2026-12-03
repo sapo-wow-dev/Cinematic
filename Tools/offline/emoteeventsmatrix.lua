@@ -36,12 +36,31 @@ local function Install()
 end
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 local db = ns.db
+-- (The moments whose parts these events feed ticked: UNIT_AURA is listened
+-- to only with Buff ticked, the roster and levels kept only with Join, Leave,
+-- Joined or Level, Tools/inert-plan.md. Setup, so the watcher has them.)
+db.enabled, db.visions, db.emoteVision = true, true, true
+db.emoteVisionBuffs, db.emoteVisionJoin, db.emoteVisionLeave = true, true, true
+db.emoteVisionJoined, db.emoteVisionLevel = true, true
+ns.BumpSettings()
 
+-- (A handler as its file wrote it: the profiler's timed wrapper,
+-- ns.TimedFile, keeps it as its upvalue fn.)
+local function Unwrapped(fn)
+	if fn and ns.timedWrappers and ns.timedWrappers[fn] then
+		for i = 1, 10 do
+			local name, value = debug.getupvalue(fn, i)
+			if not name then break end
+			if name == "fn" then return value end
+		end
+	end
+	return fn
+end
 -- (The watcher: the frame EmoteVision.lua made for UNIT_AURA and the emote
 -- lines; its handler called alone, so other features' frames read nothing.)
 local watcher
 for _, frame in ipairs(wow.frames) do
-	local onEvent = frame._scripts and frame._scripts.OnEvent
+	local onEvent = Unwrapped(frame._scripts and frame._scripts.OnEvent)
 	local info = onEvent and debug.getinfo(onEvent, "S")
 	if info and info.source:find("EmoteVision.lua", 1, true) and frame._events.UNIT_AURA
 		and frame._events.CHAT_MSG_TEXT_EMOTE then
@@ -70,10 +89,12 @@ Matrix.Run({
 	cell = function(c)
 		db.enabled, db.visions = true, true
 		db.emoteVision = c.vision == "on"
+		ns.BumpSettings() -- (settings are cached: ns.SettingsGate)
 		local each = EVENTS[c.event]
 		if c.vision == "offThenOn" then
 			Send(unpack(each))
 			db.emoteVision = true
+			ns.BumpSettings()
 		end
 		reads = 0
 		Send(unpack(each))

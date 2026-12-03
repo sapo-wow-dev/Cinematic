@@ -99,8 +99,73 @@ local function PageOn()
 	return ns.StyleOn("combatTextStyle") and ns.db[GENERAL_TAB] ~= false
 end
 
+-- On but unchanged costs nothing (Tools/inert-plan.md, the user 2026-12-03):
+-- our numbers listen only while a row of Who draws the numbers is ours (your
+-- pet's "group": ours alone), and the game's numbers are held only while a
+-- row isn't the game's. Every row the game's: no event, no loop, no setting
+-- of the game's written (the player's own stand, decision 2026-12-03). Both
+-- kept answers (ns.SettingsGate): one number compared per hit.
+-- (All in one table, gate: the file's main chunk is at Lua's 200 locals.)
+local gate = { BY_KEYS = { "combatTextDamageBy", "combatTextHealBy", "combatTextPetBy" },
+	wiring = {}, wired = true, fresh = {}, loggedIn = false }
+function gate.OursAny()
+	local keys = gate.BY_KEYS
+	for i = 1, #keys do
+		local by = Value(keys[i])
+		if by ~= "game" and by ~= "none" then return true end
+	end
+	return false
+end
+function gate.AllGame()
+	local keys = gate.BY_KEYS
+	for i = 1, #keys do
+		if Value(keys[i]) ~= "game" then return false end
+	end
+	return true
+end
+gate.Live, gate.LiveAgain = ns.SettingsGate(function()
+	return PageOn() and ns.db.combatTextNumbers and gate.OursAny()
+end)
+gate.Holds, gate.HoldsAgain = ns.SettingsGate(function()
+	return PageOn() and not gate.AllGame()
+end)
+
 local function On()
-	return PageOn() and ns.db.combatTextNumbers and not ns.combatTextBlocked and true or false
+	return gate.Live() and not ns.combatTextBlocked
+end
+
+-- The events our numbers hear, registered only while On(): each
+-- { frame, event, unit, unit2 } as it was first registered (what the client
+-- has learned then). Wire(false) takes them all off, Wire(true) back.
+-- (fresh: what a part kept from before it went off, let go as it comes back
+-- on: hits reach it only while on, so starting clean, as before.)
+function gate.Wiring(frame, event, unit, unit2)
+	gate.wiring[#gate.wiring + 1] = { frame, event, unit, unit2 }
+end
+function gate.Wire(on)
+	if on == gate.wired then return end
+	gate.wired = on
+	if on then
+		for i = 1, #gate.fresh do gate.fresh[i]() end
+	end
+	local wiring = gate.wiring
+	for i = 1, #wiring do
+		local each = wiring[i]
+		local frame = each[1]
+		if not on then
+			-- (The log stays till its first line: whether this client sends
+			-- lines is learned once, off or on, or the first hits after ours
+			-- come on were judged by the meter alone (combattextpairmatrix
+			-- retail spellInstant). One line, then it goes too.)
+			if frame ~= gate.logFrame or gate.logLearned then
+				pcall(frame.UnregisterEvent, frame, each[2])
+			end
+		elseif each[3] then
+			pcall(frame.RegisterUnitEvent, frame, each[2], each[3], each[4])
+		else
+			pcall(frame.RegisterEvent, frame, each[2])
+		end
+	end
 end
 
 -- The game's world text CVars, read as a number starts (a CVar changed: at
@@ -1265,6 +1330,7 @@ end
 local meter = { FOR = 2, at = nil, frame = CreateFrame("Frame") }
 if ns.isRetail and ns.Check.RegisterEvent(meter.frame, "DAMAGE_METER_COMBAT_SESSION_UPDATED") then
 	meter.listening = true
+	gate.Wiring(meter.frame, "DAMAGE_METER_COMBAT_SESSION_UPDATED")
 	meter.frame:SetScript("OnEvent", function() meter.at = GetTime() end)
 end
 function meter.Fighting(now)
@@ -1604,7 +1670,9 @@ local function NotePetCast(spell)
 	end
 end
 local petWatch = CreateFrame("Frame")
-pcall(petWatch.RegisterUnitEvent, petWatch, "UNIT_SPELLCAST_SUCCEEDED", "pet")
+if pcall(petWatch.RegisterUnitEvent, petWatch, "UNIT_SPELLCAST_SUCCEEDED", "pet") then
+	gate.Wiring(petWatch, "UNIT_SPELLCAST_SUCCEEDED", "pet")
+end
 petWatch:SetScript("OnEvent", function(_, _, _, _, spell) NotePetCast(spell) end)
 -- (Tools/offline/linekinds.lua: a pet cast as the event would note it.)
 ns.CombatTextLines.NotePetCast = NotePetCast
@@ -1721,7 +1789,9 @@ function totem.Take(guid, at, now)
 	return false
 end
 if ns.Check.Api("UnitIsOwnerOrControllerOfUnit") then
-	pcall(totem.frame.RegisterEvent, totem.frame, "UNIT_SPELLCAST_SUCCEEDED") -- (every unit's: the totem's plate)
+	if pcall(totem.frame.RegisterEvent, totem.frame, "UNIT_SPELLCAST_SUCCEEDED") then -- (every unit's: the totem's plate)
+		gate.Wiring(totem.frame, "UNIT_SPELLCAST_SUCCEEDED")
+	end
 	totem.frame:SetScript("OnEvent", ns.Profiled("Combat text: totem casts", function(_, _, unit) totem.OnCast(unit) end))
 end
 function totem.Hit(hit, now)
@@ -1991,17 +2061,29 @@ local function By(kind)
 end
 ns.CombatTextBy = By
 
--- After a setting changes (the page), and every two seconds.
-function ns.RefreshCombatTextStyle()
+-- Every two seconds while a game setting is held or wanted held (below).
+-- (Every row the game's, or the page off: none held, the player's own stand.
+-- Decision 2026-12-03, Tools/audits/2026-12-03-inert-combat-text.md: before,
+-- "the game's" on every row wrote the game's numbers on over the player's
+-- own off. A row of ours or none still holds the rest as before.)
+function gate.Refresh()
 	-- (Stopped for the session, ns.Suspend: its game settings were let go,
 	-- so none written again till /cine resume, which runs this. Release
 	-- review 2026-11-22: this every-2-s refresh undid the stop.)
 	if ns.IsSuspended and ns.IsSuspended() then return end
-	local on = PageOn()
+	local hold = gate.Holds()
 	for kind, sets in pairs(GAME_SETS) do
 		local by = By(kind)
-		ns.ApplyCVarSet(sets.off, on and by ~= "game")
-		ns.ApplyCVarSet(sets.on, on and by == "game")
+		ns.ApplyCVarSet(sets.off, hold and by ~= "game")
+		ns.ApplyCVarSet(sets.on, hold and by == "game")
+	end
+	if gate.loggedIn then
+		gate.Wire(On())
+		local groupWatch = gate.groupWatch
+		if groupWatch and groupWatch:IsEventRegistered("GROUP_ROSTER_UPDATE") ~= hold then
+			if hold then groupWatch:RegisterEvent("GROUP_ROSTER_UPDATE")
+			else groupWatch:UnregisterEvent("GROUP_ROSTER_UPDATE") end
+		end
 	end
 	KeepLog()
 	TraceFlush()
@@ -2012,11 +2094,22 @@ function ns.RefreshCombatTextStyle()
 		wipe(group.pending)
 	end
 end
+-- After a setting changes (the page, a profile, a test): asked afresh.
+function ns.RefreshCombatTextStyle()
+	gate.LiveAgain()
+	gate.HoldsAgain()
+	gate.Refresh()
+end
+-- (A profile loaded, a theme picked, the settings window closed.)
+ns.Listen("SETTINGS_CHANGED", function()
+	if gate.loggedIn then gate.Refresh() end
+end)
 
 -- (Your pet's "group": joining or leaving one switches the game's pet
--- numbers at once, not at the next two-second refresh.)
+-- numbers at once, not at the next two-second refresh. Only while game
+-- settings are held: Refresh.)
 local groupWatch = CreateFrame("Frame")
-groupWatch:RegisterEvent("GROUP_ROSTER_UPDATE")
+gate.groupWatch = groupWatch
 groupWatch:SetScript("OnEvent", function()
 	if Value(BY_KEY.pet) == "group" then ns.RefreshCombatTextStyle() end
 end)
@@ -2175,7 +2268,7 @@ end
 local castWatch = CreateFrame("Frame")
 for _, event in ipairs({ "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START",
 	"UNIT_SPELLCAST_CHANNEL_STOP" }) do
-	pcall(castWatch.RegisterUnitEvent, castWatch, event, "player")
+	if pcall(castWatch.RegisterUnitEvent, castWatch, event, "player") then gate.Wiring(castWatch, event, "player") end
 end
 local function OnCastEvent(_, event, _, _, spell)
 	if not (Plain(spell) and spell) then return end
@@ -2224,6 +2317,10 @@ local function OnCastEvent(_, event, _, _, spell)
 	end
 end
 castWatch:SetScript("OnEvent", OnCastEvent)
+gate.fresh[#gate.fresh + 1] = function()
+	wipe(casts) wipe(castStarts)
+	channel = nil
+end
 -- Whether a school's hit could be this spell's: none of its hits learned
 -- yet, or this school its most.
 local function SchoolFits(spell, school)
@@ -2549,6 +2646,7 @@ local function Listen(unit)
 	frame:SetScript("OnEvent", ns.Profiled("Combat text: your hits", function(_, _, ...) OnHit(...) end))
 	if pcall(frame.RegisterUnitEvent, frame, "UNIT_COMBAT", unit) then
 		listeners[unit] = frame
+		gate.Wiring(frame, "UNIT_COMBAT", unit)
 	end
 end
 
@@ -2556,6 +2654,8 @@ local driver = CreateFrame("Frame")
 driver:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 driver:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 driver:RegisterEvent("PLAYER_LOGIN")
+gate.Wiring(driver, "NAME_PLATE_UNIT_ADDED")
+gate.Wiring(driver, "NAME_PLATE_UNIT_REMOVED")
 driver:SetScript("OnEvent", ns.Profiled("Combat text plates", function(_, event, unit)
 	if event == "PLAYER_LOGIN" then
 		-- Forever Combat Text draws the same numbers: ours step aside.
@@ -2569,6 +2669,7 @@ driver:SetScript("OnEvent", ns.Profiled("Combat text plates", function(_, event,
 		-- drawn there, unless the plate had it after all.
 		local onTarget = CreateFrame("Frame")
 		if pcall(onTarget.RegisterUnitEvent, onTarget, "UNIT_COMBAT", "target") then
+			gate.Wiring(onTarget, "UNIT_COMBAT", "target")
 			-- (No plate at all, a critter's: drawn where a dying mob's last hit
 			-- goes, above the screen's middle; the game says nowhere else.)
 			local noPlate = CreateFrame("Frame", nil, holder)
@@ -2634,6 +2735,10 @@ driver:SetScript("OnEvent", ns.Profiled("Combat text plates", function(_, event,
 		-- Whose hit: the log's lines, and the hits on you and your pet that own theirs.
 		local log = CreateFrame("Frame")
 		logListening = pcall(log.RegisterEvent, log, "COMBAT_LOG_MESSAGE")
+		if logListening then
+			gate.Wiring(log, "COMBAT_LOG_MESSAGE")
+			gate.logFrame = log
+		end
 		log:SetScript("OnEvent", ns.Profiled("Combat text log", function(_, _, _, r, g, b, order)
 			-- (Old lines the log sends again as its window refills, "Oldest"
 			-- order: not hits of now. /cine debug linecolors run 3, 2026-11-21:
@@ -2646,47 +2751,71 @@ driver:SetScript("OnEvent", ns.Profiled("Combat text plates", function(_, event,
 			end
 			if not logLines then
 				logLines = true
+				gate.logLearned = true
 				ns.Log("combattext", "first combat log line: hits are matched to lines from now on")
+				if not gate.wired then pcall(log.UnregisterEvent, log, "COMBAT_LOG_MESSAGE") end -- (learned: resting, it goes)
 			end
 			if On() then OnLine(r, g, b) end
 		end))
 		-- (Your own swings: their lines are swings', OnSwing above.)
 		local swings = CreateFrame("Frame")
 		if ns.Check.RegisterEvent(swings, "PLAYER_SWING") then
+			gate.Wiring(swings, "PLAYER_SWING")
 			swings:SetScript("OnEvent", ns.Profiled("Combat text swings", function(_, _, _, swingType)
 				if On() then OnSwing(swingType) end
 			end))
 		end
 		-- (Whose damage shield is on you: shield.Look, above.)
 		local shieldWatch = CreateFrame("Frame")
-		pcall(shieldWatch.RegisterUnitEvent, shieldWatch, "UNIT_AURA", "player")
-		pcall(shieldWatch.RegisterUnitEvent, shieldWatch, "UNIT_SPELLCAST_SUCCEEDED", "player")
-		pcall(shieldWatch.RegisterEvent, shieldWatch, "PLAYER_REGEN_DISABLED")
+		if pcall(shieldWatch.RegisterUnitEvent, shieldWatch, "UNIT_AURA", "player") then
+			gate.Wiring(shieldWatch, "UNIT_AURA", "player")
+		end
+		if pcall(shieldWatch.RegisterUnitEvent, shieldWatch, "UNIT_SPELLCAST_SUCCEEDED", "player") then
+			gate.Wiring(shieldWatch, "UNIT_SPELLCAST_SUCCEEDED", "player")
+		end
+		if pcall(shieldWatch.RegisterEvent, shieldWatch, "PLAYER_REGEN_DISABLED") then
+			gate.Wiring(shieldWatch, "PLAYER_REGEN_DISABLED")
+		end
 		shieldWatch:SetScript("OnEvent", ns.Profiled("Combat text shields", function(_, what, _, _, spell)
 			if not On() then return end
 			if what == "UNIT_SPELLCAST_SUCCEEDED" then return shield.OnCast(spell) end
 			if what == "PLAYER_REGEN_DISABLED" then return shield.Look() end
 			shield.OnAura()
 		end))
-		shield.Look()
+		if On() then shield.Look() end
+		gate.fresh[#gate.fresh + 1] = shield.Look -- (its look again as ours come back on)
 		local own = CreateFrame("Frame")
-		pcall(own.RegisterUnitEvent, own, "UNIT_COMBAT", "player", "pet")
+		if pcall(own.RegisterUnitEvent, own, "UNIT_COMBAT", "player", "pet") then
+			gate.Wiring(own, "UNIT_COMBAT", "player", "pet")
+		end
 		own:SetScript("OnEvent", ns.Profiled("Combat text own", function(_, _, who, action, _, _, school)
 			if On() then OnOwnHit(who, action, school) end
 		end))
-		-- (Only while the page is on, or a game setting it holds isn't let go
-		-- yet: put back, it stops. Audit 2026-11-25: it ran forever.)
+		-- (Only while a row isn't the game's (a game setting wanted held), or
+		-- one it holds isn't let go yet: put back, it stops. Audit 2026-11-25:
+		-- it ran forever; 2026-12-03: and with every row the game's.)
+		-- (Through ns.RefreshCombatTextStyle, as before: its kept answers asked
+		-- again each 2 s only while it runs, never with every row the game's.)
 		ns.FeatureLoop(CreateFrame("Frame"), function() ns.RefreshCombatTextStyle() end, function()
-			if ns.StyleOn("combatTextStyle") then return true end
+			if gate.Holds() then return true end
 			for _, sets in pairs(GAME_SETS) do
 				if sets.off.active or sets.on.active then return true end
 			end
 			return false
 		end, 2)
+		gate.loggedIn = true
+		driver:UnregisterEvent("PLAYER_LOGIN") -- (once)
 		ns.RefreshCombatTextStyle()
 		return
 	end
 	if not Plain(unit) then return end
+	-- (No number up and none waiting for its plate: nothing to move or let go,
+	-- so no mob or plate read. Every plate coming and going read both, about
+	-- 7 KB/s at 40 plates. 2026-12-03.)
+	if #live == 0 and next(goneWait) == nil then
+		if event == "NAME_PLATE_UNIT_ADDED" then Listen(unit) end
+		return
+	end
 	-- A plate going isn't always its mob gone: as a fight starts the game takes
 	-- every plate away and brings it back in the same instant, and a pull's
 	-- Immolate crit, drawn on its plate, was moved above the screen's middle

@@ -430,6 +430,7 @@ local function PutBack(def)
 			n = n + 1
 		end
 		said[#said + 1] = n .. " setting(s) put back"
+		if ns.BumpSettings then ns.BumpSettings() end
 	end
 	if def.putBack then
 		local ok, text = pcall(def.putBack, undo.extra or {})
@@ -546,6 +547,7 @@ function Run:Set(key, value)
 		undo.settings[key] = was == nil and NIL or was
 	end
 	ns.db[key] = value
+	if ns.BumpSettings then ns.BumpSettings() end -- (every ns.SettingsGate asks again: Core.lua)
 	Say(self, ("  set %s = %s"):format(key, Shown(value)))
 end
 

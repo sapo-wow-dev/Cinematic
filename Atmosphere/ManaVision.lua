@@ -240,8 +240,31 @@ local function Update()
 	screen.frame:Show()
 end
 
+-- (On but unchanged costs nothing, Tools/inert-plan.md: its loop and your
+-- mana's events only while it can show: the Mana tab's page and tab on and
+-- its Show in row on somewhere (an empty row shows nowhere). Kept by
+-- ns.SettingsGate (Core.lua), asked again after a settings change; the
+-- events synced as you enter the world (all of them from login till then),
+-- on a settings change and from the pages' refresh below.)
+local gate = { unitOn = true, UNIT = { "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" } }
+gate.Live, gate.LiveAgain = ns.SettingsGate(function()
+	return ns.PageSetting(TAB) and (not ns.RowOnAnywhere or ns.RowOnAnywhere(ROW_KEY, db.lowManaAlways)) and true
+		or false
+end)
+function gate.Sync()
+	local want = gate.Live()
+	if want == gate.unitOn or not gate.frame then return end
+	gate.unitOn = want
+	for _, event in ipairs(gate.UNIT) do
+		if want then gate.frame:RegisterUnitEvent(event, "player") else gate.frame:UnregisterEvent(event) end
+	end
+end
+ns.Listen("SETTINGS_CHANGED", function() gate.Sync() end)
+
 -- Settings changed (the pages): painted again, checked again.
 function ns.RefreshManaVision()
+	gate.LiveAgain()
+	gate.Sync()
 	if not screen then return end
 	wipe(curves) -- (their points follow Starts and Full)
 	rowReadAt = -1
@@ -313,15 +336,23 @@ events:SetScript("OnEvent", ns.Profiled("Mana Vision events", function(_, event,
 			Update()
 		end), function()
 			if test or shownMode then return true end
-			return ns.Setting(TAB) and HasMana() and true or false
+			-- (And its Show in row on somewhere: empty, it shows nowhere, so no
+			-- loop. A kept answer: gate, above.)
+			return ns.Setting(TAB) and gate.Live() and HasMana() and true or false
 		end, nil, Clear)
 		events:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 		events:RegisterUnitEvent("UNIT_MAXPOWER", "player")
 		events:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
+		gate.frame, gate.unitOn = events, true -- (synced as you enter the world: below)
 		for _, other in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_DEAD",
 			"PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD" }) do
 			events:RegisterEvent(other)
 		end
+	elseif event == "PLAYER_ENTERING_WORLD" then
+		-- (Asked afresh: rare, and an answer kept from before login would be
+		-- from no settings.)
+		gate.LiveAgain()
+		gate.Sync()
 	end
 	Update()
 	-- (A form or spec giving mana, a new zone: its checks on or off at once.)

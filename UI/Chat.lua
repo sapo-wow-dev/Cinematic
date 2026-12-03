@@ -1177,6 +1177,32 @@ end
 -- For the offline checks.
 ns.ChatShowsChannel = ShowsChannel
 
+-- Whether a peek can show nothing: true only with the chat window's row, its
+-- tabs', buttons' and background's at Always with no rule (up all through
+-- CineMode: nothing to bring up), no Mouseover group brought up by a chat
+-- message with a member that can fade, and Show speech from behind you off
+-- (it shows lines while chat is hidden with the UI too). Worked out once per
+-- settings change (ns.SettingsGate): the filter runs on every chat line. (An
+-- error in it: false, peeks as before.) 2026-12-03, Tools/inert-plan.md.
+local ChatStaysUp = ns.SettingsGate(function()
+	local db = ns.db
+	if db.chatSpeechBehind then return false end
+	if not ns.AlwaysTickOn("chat") or not ns.AlwaysTickOn("chatbackground") then return false end
+	for _, key in ipairs(ns.CHAT_PART_ROWS or {}) do
+		if not ns.AlwaysTickOn(key) then return false end
+	end
+	if ns.PageOn("mouseover") and ns.GetHoverGroups then
+		for _, group in ipairs(ns.GetHoverGroups() or {}) do
+			if not group.off and type(group.triggers) == "table" and group.triggers.chat then
+				for _, member in ipairs(group.members or {}) do
+					if not ns.AlwaysTickOn(member) then return false end
+				end
+			end
+		end
+	end
+	return true
+end)
+
 -- Message filters run once per chat window that gets the message, which tells
 -- us which window to reveal (a channel's line: every window, see ShowsChannel).
 -- Never filters anything out.
@@ -1184,8 +1210,8 @@ local function ChatPeekFilter(chatFrame, event, text, author, _, channelString, 
 		channelBaseName, _, _, guid)
 	-- (WIM runs the filters with its own table, not a chat window: nothing to peek.)
 	if type(chatFrame) ~= "table" or not chatFrame.IsShown then return false end
-	if not ns.db.chatPeek or not ns.PageOn("handleChat") then
-		if BUBBLE_SPEECH[event] then SpeechTrace("\"Show chat when a message arrives\" or the Chat page is off") end
+	if not ns.db.chatPeek or not ns.PageOn("handleChat") or ChatStaysUp() then
+		if BUBBLE_SPEECH[event] then SpeechTrace("\"Show chat when a message arrives\" or the Chat page is off, or chat is up at Always") end
 		return false
 	end
 	-- (A window without the channel never draws the line, yours included.)
@@ -1291,7 +1317,8 @@ local function WatchServerMessages()
 	ns.FeatureLoop(watcher, ns.Profiled("Server message watch", function()
 		ns.ServerMessageLook()
 	end), function()
-		local on = ns.db and ns.db.chatPeek and ns.PageOn("handleChat") and IsPeekTypeOn("server") and true or false
+		local on = ns.db and ns.db.chatPeek and ns.PageOn("handleChat") and not ChatStaysUp() and IsPeekTypeOn("server")
+			and true or false
 		if not on then
 			for _, watch in pairs(serverWatch) do watch.newest, watch.server = nil, nil end
 		end
@@ -1404,8 +1431,9 @@ do
 
 	local function PlateOwner(owner)
 		if type(owner) ~= "table" then return false, "no owner" end
-		local okF, forbidden = pcall(function() return not ns.Reachable(owner) end)
-		if okF and forbidden == true then return true, "forbidden" end
+		-- (Straight through pcall, not a closure made for each tooltip. 2026-12-03.)
+		local okF, reachable = pcall(ns.Reachable, owner)
+		if okF and not reachable then return true, "forbidden" end
 		local frame = owner
 		for _ = 1, 3 do
 			local name = NameOf(frame)
@@ -1472,7 +1500,11 @@ do
 	end
 
 	hooksecurefunc(GameTooltip, "Show", function(tooltip)
-		if rebuilding or not ns.db then
+		-- (Neither hint taken out: nothing to do, not even the lines read.
+		-- Two lookups, on every tooltip shown. 2026-12-03, Tools/inert-plan.md.)
+		local db = ns.db
+		if rebuilding or not db
+				or (db.plateHideTipHint == false and not (db.chatHideTabHint and ns.PageOn("handleChat"))) then
 			return
 		end
 		rebuilding = true

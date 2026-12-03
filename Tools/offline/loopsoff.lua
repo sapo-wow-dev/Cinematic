@@ -11,7 +11,11 @@
 -- casting or on a flight path, so it's quiet enough to build.)
 local tickers = {}
 -- luacheck: push ignore 122
-local ns, wow = dofile("Tools/offline/load.lua")("forever", arg and arg[1], function()
+-- (Forever only. A client name as the first argument, as run.py's usual
+-- line gives, is no .toc: dropped.)
+local tocArg = arg and arg[1]
+if tocArg == "forever" or tocArg == "retail" then tocArg = nil end
+local ns, wow = dofile("Tools/offline/load.lua")("forever", tocArg, function()
 	for _, name in ipairs({ "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer", "PartyMemberFrame1",
 		"PartyMemberFrame2", "PartyMemberFrame3", "PartyMemberFrame4" }) do
 		rawset(_G, name, false)
@@ -34,29 +38,40 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
 
--- A frame by the events only it listens to.
-local function FrameWith(...)
-	local want = { ... }
-	for _, frame in ipairs(wow.frames) do
-		local all = true
-		for _, event in ipairs(want) do
-			if not frame._events[event] then all = false break end
+-- Heal Vision's member-frame loop. (A row ticked first: its events are
+-- listened to only with a row ticked or frames held, Tools/inert-plan.md;
+-- the member events (UNIT_IN_RANGE_UPDATE...) only with members, so it's
+-- found by its group events and its file, not by those.)
+ns.db.healVisionInWorld = true
+ns.db.handleHealVision = true
+ns.BumpSettings()
+local function Unwrapped(fn) -- (the profiler's timed wrapper, ns.TimedFile, keeps it as fn)
+	if fn and ns.timedWrappers and ns.timedWrappers[fn] then
+		for i = 1, 10 do
+			local name, value = debug.getupvalue(fn, i)
+			if not name then break end
+			if name == "fn" then return value end
 		end
-		if all then return frame end
+	end
+	return fn
+end
+local heal
+for _, frame in ipairs(wow.frames) do
+	local onEvent = Unwrapped(frame._scripts and frame._scripts.OnEvent)
+	local info = onEvent and debug.getinfo(onEvent, "S")
+	if info and info.source:find("HealVisionFrames.lua", 1, true) and frame._events.PLAYER_ROLES_ASSIGNED
+		and frame._events.PLAYER_REGEN_DISABLED and not frame._events.NAME_PLATE_UNIT_ADDED then
+		heal = frame
 	end
 end
-
--- Heal Vision's member-frame loop.
-local heal = FrameWith("PLAYER_ROLES_ASSIGNED", "UNIT_IN_RANGE_UPDATE", "UNIT_CONNECTION")
-Check("Heal Vision's watcher found", heal ~= nil)
+Check("Heal Vision's watcher found (a row ticked)", heal ~= nil)
 if heal then
 	local db = ns.db
 	local function Running()
+		ns.BumpSettings() -- (settings are cached: ns.SettingsGate)
 		ns.SyncFeatureLoops()
 		return heal._scripts.OnUpdate ~= nil
 	end
-	db.healVisionInWorld = true
-	db.handleHealVision = true
 	Check("Heal Vision: row ticked, page on: loop runs", Running())
 	db.handleHealVision = false
 	Check("Heal Vision: row ticked, page off: no loop", not Running())

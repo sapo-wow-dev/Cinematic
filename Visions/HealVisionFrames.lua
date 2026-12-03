@@ -310,9 +310,17 @@ end
 -- miss: the game's alpha won there between our updates, a flicker. Followed
 -- where the game sets it instead: its range, and on WoW Forever its centre
 -- status icon too, after the range (seen with /cine debug healwatch).)
-for _, name in ipairs({ "CompactUnitFrame_UpdateInRange", "CompactUnitFrame_UpdateCenterStatusIcon",
-	"CompactUnitFrame_UpdateAll" }) do
-	if type(_G[name]) == "function" then hooksecurefunc(name, Reassert) end
+-- (Set the first time a member is faded, Scan: never with Heal Vision off,
+-- or on with nothing to fade, where they ran on every group frame update
+-- for nothing (the user, 2026-12-03, Tools/inert-plan.md).)
+local unitFrameHooks = false
+local function HookUnitFrameUpdates()
+	if unitFrameHooks then return end
+	unitFrameHooks = true
+	for _, name in ipairs({ "CompactUnitFrame_UpdateInRange", "CompactUnitFrame_UpdateCenterStatusIcon",
+		"CompactUnitFrame_UpdateAll" }) do
+		if type(_G[name]) == "function" then hooksecurefunc(name, Reassert) end
+	end
 end
 
 -- The plain party frames' parts: the game setting one's alpha (a texture's
@@ -448,6 +456,8 @@ local function Hovered()
 	return false
 end
 
+-- (Its events on or off as members come and go: set below, with the events.)
+local SyncEvents
 -- Every party and raid member's frame now up (pets too), with its parts.
 local function Scan()
 	local found, foundTitles = {}, {}
@@ -516,6 +526,8 @@ local function Scan()
 		byUnit[member.unit] = byUnit[member.unit] or {}
 		table.insert(byUnit[member.unit], frame)
 	end
+	if next(members) then HookUnitFrameUpdates() end
+	if SyncEvents then SyncEvents() end
 end
 
 -- Whether a member is in range, for the parts' dimming: a boolean (maybe
@@ -804,7 +816,7 @@ end
 -- After a setting changes (Options.lua's Heal Vision page).
 function ns.ApplyHealVisionFrames()
 	sinceScan = RESCAN_EVERY
-	Scan()
+	Scan() -- (its events on or off too: SyncEvents)
 	UpdateAll()
 	-- (Its loop on or off at once: the page's switch, CineMode's start. With
 	-- nothing found, its once-a-second look in a group: below.)
@@ -825,11 +837,22 @@ end
 
 local applyPending = false
 local watcher = CreateFrame("Frame")
-for _, event in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_CONNECTION", "UNIT_IN_RANGE_UPDATE",
-	"UNIT_AURA", "PLAYER_SPECIALIZATION_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
+-- (Listened to only while they can matter (the user, 2026-12-03: a page on
+-- with nothing picked costs what it off does, Tools/inert-plan.md): the
+-- members' own while there are members (UNIT_HEALTH and UNIT_AURA come for
+-- every unit near), the rest while a Heal Vision row is ticked or it still
+-- holds frames. SyncEvents, below.)
+local UNIT_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_CONNECTION", "UNIT_IN_RANGE_UPDATE", "UNIT_AURA" }
+local GROUP_EVENTS = { "PLAYER_SPECIALIZATION_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED",
+	"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
 	"PLAYER_TARGET_CHANGED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", -- (dying, releasing, back: its rule may read dead)
-	"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do -- (a fight starting or ending: In combat, its rule's combat)
-	pcall(watcher.RegisterEvent, watcher, event) -- (not every client has every event)
+	"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" } -- (a fight starting or ending: In combat, its rule's combat)
+local listening = { unit = false, group = false }
+local function ListenTo(list, on)
+	for _, event in ipairs(list) do
+		-- (not every client has every event)
+		if on then pcall(watcher.RegisterEvent, watcher, event) else pcall(watcher.UnregisterEvent, watcher, event) end
+	end
 end
 watcher:SetScript("OnEvent", function(_, event, unit)
 	if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" or event == "UNIT_CONNECTION"
@@ -864,6 +887,7 @@ end)
 -- (The Calm Timer cut short, back to full health: its Vision goes as it ends.)
 if ns.OnCalmEnd then
 	ns.OnCalmEnd(function()
+		if not listening.group then return end -- (nothing ticked, nothing held: no timer made)
 		C_Timer.After(0, function() if IsInGroup() then ns.ApplyHealVisionFrames() end end)
 	end)
 end
@@ -872,6 +896,31 @@ end
 -- frame, 2026-11-20).
 local function VisionWanted()
 	return ns.Setting("handleHealVision") and ns.HealVisionAny() and true or false
+end
+-- (Its events on or off: after each Scan, a setting (ApplyHealVisionFrames,
+-- a profile or the settings window shut), and the feature loops' look each
+-- second (CineMode starting or ending changes VisionWanted). wanted: VisionWanted's
+-- answer, when the caller has it.)
+function SyncEvents(wanted)
+	local held = next(members) ~= nil
+	if held ~= listening.unit then
+		listening.unit = held
+		ListenTo(UNIT_EVENTS, held)
+	end
+	local group = held or next(touched) ~= nil
+	if not group then
+		if wanted == nil then wanted = VisionWanted() end
+		group = wanted
+	end
+	if group ~= listening.group then
+		listening.group = group
+		ListenTo(GROUP_EVENTS, group)
+	end
+end
+ns.Listen("SETTINGS_CHANGED", function() SyncEvents() end)
+-- (For tests: which of its event sets are listened to now.)
+function ns.HealVisionListening()
+	return listening.unit, listening.group
 end
 -- (Runs only while a Heal Vision is on or still has frames: no loop at all
 -- otherwise.)
@@ -965,7 +1014,13 @@ ns.WakeHealVisionLoop = ns.FeatureLoop(watcher, ns.Profiled("Heal Vision loop", 
 	end
 	UpdateAll()
 end), function()
-	return next(members) ~= nil or next(touched) ~= nil or (VisionWanted() and not idle.sleeping)
+	if next(members) ~= nil or next(touched) ~= nil then
+		SyncEvents(nil)
+		return true
+	end
+	local wanted = VisionWanted()
+	SyncEvents(wanted)
+	return wanted and not idle.sleeping
 end)
 
 -- /cine debug healwatch [seconds]: logs every frame, for a while, each raid
@@ -1155,28 +1210,49 @@ end
 -- The layers to fade on a plate, by part: [layer] = its part; how many each
 -- part has; and, keptToo, the Don't fade parts' layers as well, in kept
 -- ([layer] = true: given CineMode's level, not the curve).
-local function PlateLayersOf(unitFrame, keptToo)
-	if not ns.PlatePartFrames then return nil end
-	local found, byPart, kept = {}, {}, {}
-	local keeping = false
-	local function Add(layer, part)
-		if Reachable(layer) and not found[layer] then
-			found[layer] = part
-			if keeping then
-				kept[layer] = true
-			else
-				byPart[part] = (byPart[part] or 0) + 1
-			end
+-- (Made garbage-free, 2026-12-03: its lists are each plate's own, emptied and
+-- filled again (plateScratch), and no closure or {...} a call. It runs for
+-- every friendly player's plate on each health change and twice a second:
+-- 664 KB/s on the replay bench in a WoW Forever city, Tools/inert-plan.md.
+-- A list in use (rec.busy: a plate updated again from inside its own update)
+-- isn't reused: a fresh one then, as before.)
+local plateScratch = {} -- [nameplate unit] = { wanted = [layer] = part, byPart = [part] = n, kept = [layer] = true }
+local adding = { found = nil, byPart = nil, kept = nil, keeping = false }
+local function Add(layer, part)
+	if Reachable(layer) and not adding.found[layer] then
+		adding.found[layer] = part
+		if adding.keeping then
+			adding.kept[layer] = true
+		else
+			adding.byPart[part] = (adding.byPart[part] or 0) + 1
 		end
 	end
+end
+local function AddEach(part, ...)
+	for i = 1, select("#", ...) do Add((select(i, ...)), part) end
+end
+local function PlateLayersOf(unitFrame, keptToo, unit)
+	if not ns.PlatePartFrames then return nil end
+	local rec = plateScratch[unit]
+	if not rec or rec.busy then
+		rec = { wanted = {}, byPart = {}, kept = {} }
+		if not plateScratch[unit] then plateScratch[unit] = rec end
+	else
+		wipe(rec.wanted)
+		wipe(rec.byPart)
+		wipe(rec.kept)
+	end
+	adding.found, adding.byPart, adding.kept = rec.wanted, rec.byPart, rec.kept
+	-- (KeptPart's answer, asked once a plate, not once a part.)
+	local namesOnly = PlatesShow() == "names"
 	for _, part in ipairs(ns.HEAL_PLATE_PARTS) do
-		keeping = KeptPart(part)
+		local keeping = namesOnly and part ~= "Name"
+		adding.keeping = keeping
 		if part == "Icons" then
 			if (keptToo or not keeping) and ns.PlateIconFrames and unitFrame.GetParent then
 				local class, role = ns.PlateIconFrames(unitFrame:GetParent())
-				for _, icon in ipairs({ class or false, role or false }) do
-					if icon and icon.texture then Add(icon.texture, part) end
-				end
+				if class and class.texture then Add(class.texture, part) end
+				if role and role.texture then Add(role.texture, part) end
 			end
 		elseif keptToo or not keeping then
 			for _, frame in ipairs(ns.PlatePartFrames(unitFrame, part)) do
@@ -1188,15 +1264,16 @@ local function PlateLayersOf(unitFrame, keptToo)
 				if part == "CastBar" then
 					Add(frame, part)
 				elseif frame.IsObjectType and frame:IsObjectType("Frame") then
-					for _, region in ipairs({ frame:GetRegions() }) do Add(region, part) end
-					for _, child in ipairs({ frame:GetChildren() }) do Add(child, part) end
+					AddEach(part, frame:GetRegions())
+					AddEach(part, frame:GetChildren())
 				else
 					Add(frame, part)
 				end
 			end
 		end
 	end
-	return found, byPart, kept
+	adding.found, adding.byPart, adding.kept = nil, nil, nil
+	return rec.wanted, rec.byPart, rec.kept, rec
 end
 
 -- The level the Nameplates page gives a plate Heal Vision holds up (Effects.lua's
@@ -1290,20 +1367,27 @@ end
 local function UpdatePlate(unit)
 	local unitFrame = PlateFrame(unit)
 	local kind = unitFrame and PlatesOn() and PlateKindOf(unit)
-	local wanted, byPart, kept
+	local wanted, byPart, kept, rec
 	local level = KeptLevel(unit)
-	if kind then wanted, byPart, kept = PlateLayersOf(unitFrame, level ~= nil) end
+	if kind then wanted, byPart, kept, rec = PlateLayersOf(unitFrame, level ~= nil, unit) end
 	ReleasePlate(unit, wanted)
 	plateParts[unit] = byPart
 	local wasHeld = plateSeen[unit] ~= nil
-	plateSeen[unit] = wanted and { wanted = wanted, kept = kept or {} } or nil
+	-- (rec: { wanted, kept, ... }, this plate's own, kept for the next update.)
+	plateSeen[unit] = wanted and rec or nil
+	-- (In use till this update ends: an update of it from inside, below, gets
+	-- fresh lists rather than emptying these mid-walk.)
+	if rec then rec.busy = true end
 	-- (Held or let go: the Plate parts grid's levels on it again, full while
 	-- held. PlateParts.lua's ApplyPlate.)
 	if (plateSeen[unit] ~= nil) ~= wasHeld and ns.ApplyPlateNow and C_NamePlate.GetNamePlateForUnit then
 		local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit)
 		if ok and plate then pcall(ns.ApplyPlateNow, plate) end
 	end
-	if not (wanted and next(wanted)) then return end
+	if not (wanted and next(wanted)) then
+		if rec then rec.busy = nil end
+		return
+	end
 	local dead = UnitIsDeadOrGhost and Plain(UnitIsDeadOrGhost(unit)) == true
 	if not dead and IsTarget(unit) then kind = TargetOf(kind) end
 	if unit == hoverUnit then kind = HoverOf(kind) end
@@ -1333,6 +1417,7 @@ local function UpdatePlate(unit)
 		end
 		if not pcall(layer.SetAlpha, layer, alpha) then pcall(layer.SetAlpha, layer, own) end
 	end
+	rec.busy = nil
 end
 
 -- (Effects.lua's PlateAlpha, each pass on a plate this holds up: faded again
@@ -1366,6 +1451,7 @@ local CAST_ENDS = { UNIT_SPELLCAST_STOP = true, UNIT_SPELLCAST_FAILED = true, UN
 	UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_CHANNEL_STOP = true, UNIT_SPELLCAST_EMPOWER_STOP = true }
 local CAST_END_HOLD = 1 -- seconds
 local castEnding = {}
+local castAgain = {} -- [nameplate unit] = a function updating its plate (a cast's next-frame look)
 local castHolder = CreateFrame("Frame")
 castHolder:Hide()
 
@@ -1438,7 +1524,13 @@ plateWatch:SetScript("OnEvent", function(_, event, unit)
 	elseif type(unit) == "string" and not Secret(unit) and unit:find("^nameplate") then
 		UpdatePlate(unit)
 		if CAST_EVENTS[event] then
-			C_Timer.After(0, function() UpdatePlate(unit) end)
+			-- (One function a plate unit, made once: not a closure per cast.)
+			local again = castAgain[unit]
+			if not again then
+				again = function() UpdatePlate(unit) end
+				castAgain[unit] = again
+			end
+			C_Timer.After(0, again)
 		end
 		if CAST_ENDS[event] and plateLayers[unit] then
 			castEnding[unit] = GetTime() + CAST_END_HOLD

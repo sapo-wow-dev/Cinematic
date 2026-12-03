@@ -39,12 +39,14 @@ local function AllOn()
 	ns.db.styleGeneral, ns.db.combatTextStyle, ns.db.combatTextNumbers = true, true, true
 	ns.db[TAB] = nil
 	ns.combatTextBlocked = nil
+	ns.BumpSettings() -- (settings set by hand: the page's kept "live" answer asks again, as the menu's change would)
 end
 local function TurnOff(by)
 	if by == "page" then ns.db.combatTextStyle = false
 	elseif by == "tab" then ns.db[TAB] = false
 	elseif by == "numbers" then ns.db.combatTextNumbers = false
 	elseif by == "blocked" then ns.combatTextBlocked = "ForeverCombatText" end
+	ns.BumpSettings()
 end
 local function Cast()
 	M.OnCast(nil, "UNIT_SPELLCAST_START", "player", "guid", 686)

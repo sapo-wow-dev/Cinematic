@@ -159,6 +159,9 @@ end
 -- Every timer made so far, as the settings say now. (One turned back on
 -- shows with the next breath, fatigue or Feign Death.)
 function ns.ApplyMirrorTimers()
+	-- (Parked: the game's own look, and nothing of ours is on a timer after a
+	-- reload, so nothing to put back: no hooks, no writes. 2026-12-03, Tools/inert-plan.md.)
+	if ns.BREATH_PARKED then return end
 	local db = Settings()
 	if not db then return end
 	Each(function(timer)
@@ -189,11 +192,16 @@ function ns.ReportMirrorTimers()
 	end
 end
 
+-- (Not listened to while parked: each breath bar was a closure and a pass
+-- writing the game's own look back on it. 2026-12-03.)
 local events = CreateFrame("Frame")
-events:RegisterEvent("PLAYER_LOGIN")
-events:RegisterEvent("MIRROR_TIMER_START")
+local function Apply() ns.Guard(ns.ApplyMirrorTimers) end
+if not ns.BREATH_PARKED then
+	events:RegisterEvent("PLAYER_LOGIN")
+	events:RegisterEvent("MIRROR_TIMER_START")
+end
 events:SetScript("OnEvent", function()
 	-- (A moment later: retail makes the timer as it handles the same event.)
-	C_Timer.After(0, function() ns.Guard(ns.ApplyMirrorTimers) end)
+	C_Timer.After(0, Apply)
 end)
 end) -- (ns.Module "style")

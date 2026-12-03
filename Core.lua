@@ -2609,6 +2609,46 @@ function ns.Signal(name, ...)
 	end
 end
 
+-- On but unchanged costs nothing (the user, 2026-12-03: "if I have styling on
+-- but everything defaulted to game, that should have no effect on
+-- performance. I want this mentality applied everywhere"; Tools/inert-plan.md,
+-- checked by Tools/sim/inert.py). A feature asks "is anything of mine changed
+-- from the game's?" before it hooks, listens or loops, and the answer is kept:
+-- ns.SettingsGate(compute) gives a function answering compute()'s yes or no,
+-- worked out again only once the settings may have changed. That is: a bump
+-- (ns.BumpSettings: a profile loaded or reset, a theme picked, a test's
+-- settings), or our settings window or Style Studio open (anything can change
+-- there, so asked each time: rare) and once more as it closes. Otherwise one
+-- number compared: nothing made, no setting read.
+ns.settingsStamp = 0
+function ns.BumpSettings()
+	ns.settingsStamp = ns.settingsStamp + 1
+	ns.Signal("SETTINGS_CHANGED")
+end
+local function SettingsOpen()
+	local canvases = ns.shownSettingsCanvases
+	if canvases and next(canvases) ~= nil then return true end
+	return ns.StudioOpen and ns.StudioOpen() or false
+end
+-- (Second return: a function that makes it ask again at its next call, for a
+-- feature's own refresh that only runs after its settings were written
+-- (a page's row, a slash command, an offline test setting ns.db by hand).
+-- Never from an event's or frame's path: that's the cost this saves.)
+function ns.SettingsGate(compute)
+	local stamp, value, open = -1, false, false
+	local function Ask()
+		local nowOpen = SettingsOpen()
+		if stamp ~= ns.settingsStamp or nowOpen or open then
+			open = nowOpen
+			stamp = ns.settingsStamp
+			local ok, got = pcall(compute)
+			value = ok and got and true or false
+		end
+		return value
+	end
+	return Ask, function() stamp = -1 end
+end
+
 -- How long things take to fade out: always the Fade out time. (After a fight,
 -- the Calm Timer keeps things up first; there's no slower fade on top.)
 -- (ns.testFadeTime, set only while the addon test's rows run, stands in for
@@ -4805,6 +4845,12 @@ local function OnUpdate(_, elapsed)
 	-- Some frames (like the damage meter) are created on demand, so keep looking.
 	local starting = GetTime() < startSnapUntil
 	sinceScan = sinceScan + elapsed
+	-- (On but unchanged: no row able to fade a frame and nothing else fading
+	-- one, the frames rest, let go once: no scan, no pass. ns.FramesPassWanted,
+	-- Frames.lua, wakes them. An error in it: as before. Inert plan 2026-12-03.)
+	local framesRest = ns.FramesPassWanted ~= nil
+		and Step(ns.FramesPassWanted, ns.ChatCamImmersive and ns.ChatCamImmersive() or false) == false
+	if framesRest then framesPass.scanning = false end
 	-- (Logging in, all at once, so the frames are found quickly. Then a piece
 	-- of the scan a tick, ns.BuildManagedListStep, so no one frame takes it all.)
 	if framesPass.scanning and not starting then
@@ -4816,7 +4862,7 @@ local function OnUpdate(_, elapsed)
 		-- find would be faded, so no scan. One more round as the last one goes
 		-- off, so what it had is let go.)
 		local wanted = not ns.AnyFramePageOn or ns.AnyFramePageOn()
-		if wanted or framesPass.scanWanted ~= false then
+		if (wanted or framesPass.scanWanted ~= false) and not framesRest then
 			if starting or not ns.BuildManagedListStep then
 				Step(ns.BuildManagedList)
 			else
@@ -4962,7 +5008,12 @@ local function OnUpdate(_, elapsed)
 		and fight == pass.fight and immersive == pass.immersive and x == pass.x and y == pass.y
 		and not (ns.IsChatActive and ns.IsChatActive())
 		and pass.sinceFull + pass.elapsed + elapsed < wait
-	if fadeOnly then
+	-- (Resting, above: nothing to fade. Waking, the pass runs at once, its
+	-- state from before the rest not the same as now.)
+	if framesRest then
+		pass.elapsed, pass.sinceFull, pass.fadeOn = 0, 0, nil
+		ns.framesWake, pass.wakeAt = nil, nil
+	elseif fadeOnly then
 		pass.sinceFull = pass.sinceFull + pass.elapsed + elapsed
 		Step(ns.UpdateFadingFrames, pass.elapsed + elapsed)
 		pass.elapsed = 0

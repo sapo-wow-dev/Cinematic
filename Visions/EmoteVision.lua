@@ -2530,6 +2530,9 @@ end
 local SPOTTED_TRIES = 5
 local function Spotted(unit, tries)
 	if loading or Fighting() then return end
+	-- (Guild and Ally both off: no unit read at all. Two settings read.)
+	local db = DB()
+	if not (db[MOMENT.Guild.on] or (MOMENT.Ally and db[MOMENT.Ally.on])) then return end
 	local guid, kind = Known(unit)
 	if not guid or not DB()[MOMENT[kind].on] then return end
 	local now = GetTime()
@@ -2587,6 +2590,8 @@ end
 -- (Your target changed: watch them, twice a second, while it's a player.)
 local function GazeTargetChanged()
 	gaze = nil
+	-- (Eyes off and no look being timed: nothing read. 2026-12-03.)
+	if not gazeTicker and not DB()[MOMENT.Eyes.on] then return end
 	WatchGaze()
 	-- (By GUID, not UnitIsPlayer: that can say false for players on Forever.)
 	local target = Plain(UnitGUID("target"))
@@ -2608,8 +2613,11 @@ function nameLink.StalkHere()
 	return ok and here
 end
 function nameLink.Stalking(unit, event)
-	if type(unit) ~= "string" or not unit:find("^nameplate%d+$") or not MOMENT.Stalked then return end
+	if type(unit) ~= "string" or not MOMENT.Stalked then return end
 	local stalk = nameLink.stalk
+	-- (Its tick off and no one timed: nothing read. 2026-12-03.)
+	if not DB()[MOMENT.Stalked.on] and next(stalk) == nil then return end
+	if not unit:find("^nameplate%d+$") then return end
 	local guid = Plain(UnitGUID(unit))
 	if not guid then return end
 	if event == "NAME_PLATE_UNIT_REMOVED" then stalk[guid] = nil return end
@@ -2735,17 +2743,76 @@ local watcher = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "RESURRECT_REQUEST", "PLAYER_DEAD",
 	"PLAYER_ALIVE", "PLAYER_UNGHOST", "CHAT_MSG_TEXT_EMOTE", "PLAYER_STOPPED_MOVING", "CONFIRM_SUMMON",
 	"TRADE_SHOW", "UI_INFO_MESSAGE", "GROUP_ROSTER_UPDATE", "UNIT_LEVEL", "ENCOUNTER_END", "LOADING_SCREEN_ENABLED",
-	"LOADING_SCREEN_DISABLED", "CHAT_MSG_ACHIEVEMENT", "CHAT_MSG_GUILD_ACHIEVEMENT", "PLAYER_LEVEL_UP",
-	"NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED", "UNIT_TARGET",
-	"NAME_PLATE_UNIT_REMOVED" }) do
+	"LOADING_SCREEN_DISABLED", "CHAT_MSG_ACHIEVEMENT", "CHAT_MSG_GUILD_ACHIEVEMENT", "PLAYER_LEVEL_UP" }) do
 	pcall(watcher.RegisterEvent, watcher, event)
 end
-pcall(watcher.RegisterUnitEvent, watcher, "UNIT_AURA", "player")
+-- Each part only for its own moment's tick (the user, 2026-12-03: the page
+-- on with nothing ticked costs what it off does, Tools/inert-plan.md): your
+-- buffs (UNIT_AURA, and their scans after fights) for Buff; the group's
+-- roster for Join, Leave and Joined, its levels for Level; plates, the
+-- mouse and your target for Guild and Ally (Spotted), Eyes and Stalked.
+-- The busy events are listened to only then (NameLinkSync, as the settings
+-- change and at each PLAYER_ENTERING_WORLD), and what a part keeps is let go
+-- as its tick goes, learnt again quietly as it's back. (On nameLink, not
+-- locals: this file is at Lua's cap of 200.)
+function nameLink.Ticked(id)
+	local moment = MOMENT[id]
+	return moment and DB()[moment.on] and true or false
+end
+nameLink.listening = {}
+function nameLink.ListenIf(on, event, unit)
+	local listening = nameLink.listening
+	if (listening[event] or false) == on then return end
+	listening[event] = on
+	if not on then
+		pcall(watcher.UnregisterEvent, watcher, event)
+	elseif unit then
+		pcall(watcher.RegisterUnitEvent, watcher, event, unit)
+	else
+		pcall(watcher.RegisterEvent, watcher, event)
+	end
+end
+function nameLink.Sync()
+	if not ns.db then return end -- (again at PLAYER_ENTERING_WORLD, the settings loaded)
+	local page = ns.PageSetting("emoteVision") and true or false
+	local T = nameLink.Ticked
+	local spot = page and (T("Guild") or T("Ally"))
+	local eyes, stalk, buff = page and T("Eyes"), page and T("Stalked"), page and T("Buff")
+	nameLink.ListenIf(spot or stalk, "NAME_PLATE_UNIT_ADDED")
+	nameLink.ListenIf(stalk, "NAME_PLATE_UNIT_REMOVED")
+	nameLink.ListenIf(stalk, "UNIT_TARGET")
+	nameLink.ListenIf(spot, "UPDATE_MOUSEOVER_UNIT")
+	nameLink.ListenIf(spot or eyes, "PLAYER_TARGET_CHANGED")
+	nameLink.ListenIf(buff, "UNIT_AURA", "player")
+	-- (Let go, so a tick back later learns afresh rather than comparing with
+	-- long ago: a buff, a join or a level from then isn't a moment now.)
+	if not buff then seenAuras = nil wipe(ends) end
+	if not (page and (T("Join") or T("Leave") or T("Joined"))) then roster = nil end
+	if not (page and T("Level")) then wipe(levels) end
+	if not stalk then wipe(nameLink.stalk) end
+end
+ns.Listen("SETTINGS_CHANGED", nameLink.Sync)
+nameLink.Sync() -- (now, if the settings are in: else at PLAYER_ENTERING_WORLD)
+-- (Learnt again, quietly: each part only with its moment ticked. aurasOnly:
+-- after a fight, the buffs alone, as before.)
+function nameLink.Relearn(aurasOnly)
+	local T = nameLink.Ticked
+	if T("Buff") then
+		ScanOld(true)
+		LearnEnds()
+	end
+	if aurasOnly then return end
+	if T("Level") then LearnLevels() end
+	if T("Join") or T("Leave") or T("Joined") then RosterChanged(true) end
+end
+-- (For tests: whether an event is listened to now.)
+function ns.EmoteVisionListening(event) return nameLink.listening[event] or false end
 watcher:SetScript("OnEvent", function(_, event, ...)
 	-- (Emote Vision off, or held to CineMode out of it: only the cheap state
 	-- kept (loading, dead, the setup once), and the queue's next look, for
 	-- the campfire cards that come anyway. No auras, roster or levels read:
 	-- learnt again, quietly, as it's back on. Audit 2026-11-25.)
+	if event == "PLAYER_ENTERING_WORLD" then nameLink.Sync() end
 	if not ns.Setting("emoteVision") then
 		if event == "LOADING_SCREEN_ENABLED" then
 			loading = true
@@ -2771,13 +2838,10 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 	end
 	if nameLink.wasOff then
 		nameLink.wasOff = nil
-		ScanOld(true)
-		LearnEnds()
-		LearnLevels()
-		RosterChanged(true)
+		nameLink.Relearn()
 	end
 	if event == "UNIT_AURA" then
-		AurasChanged(select(2, ...))
+		if nameLink.Ticked("Buff") then AurasChanged(select(2, ...)) end
 	elseif event == "UNIT_TARGET" or event == "NAME_PLATE_UNIT_REMOVED" then
 		nameLink.Stalking(Plain((...)), event)
 	elseif event == "CHAT_MSG_TEXT_EMOTE" then
@@ -2803,10 +2867,13 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 			FireFor("Trade", with.name, with.guid, L["traded with you"], { class = with.class })
 		end
 	elseif event == "UNIT_LEVEL" then
-		LevelChanged(...)
+		if nameLink.Ticked("Level") then LevelChanged(...) end
 	elseif event == "GROUP_ROSTER_UPDATE" then
-		LearnLevels()
-		RosterChanged(loading)
+		-- (Each only for its moments: Level's levels, the joins' and leaves' roster.)
+		if nameLink.Ticked("Level") then LearnLevels() end
+		if nameLink.Ticked("Join") or nameLink.Ticked("Leave") or nameLink.Ticked("Joined") then
+			RosterChanged(loading)
+		end
 	elseif event == "ENCOUNTER_END" then
 		local encounterID, encounterName, _, _, success = ...
 		EncounterEnded(encounterID, encounterName, success)
@@ -2836,16 +2903,12 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 	elseif event == "PLAYER_STOPPED_MOVING" then
 		C_Timer.After(0.2, Next) -- (once ns.playerMoving has caught up)
 	elseif event == "PLAYER_REGEN_ENABLED" then
-		ScanOld(true)
-		LearnEnds()
+		nameLink.Relearn(true) -- (the buffs, with Buff ticked)
 		C_Timer.After(1, Next)
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		SetUpOnce()
 		dead = ns.Flag(UnitIsDeadOrGhost("player")) and true or false
-		ScanOld(true)
-		LearnEnds()
-		LearnLevels()
-		RosterChanged(true)
+		nameLink.Relearn()
 	end
 end)
 

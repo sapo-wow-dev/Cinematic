@@ -71,9 +71,10 @@ local function TickerOn(file)
 end
 local function EventFrame(file, event)
 	for _, frame in ipairs(wow.frames) do
+		-- (Through From: a file's handler may sit in the profiler's timed
+		-- wrapper, ns.TimedFile, whose own source is Modules.lua.)
 		local onEvent = frame._scripts and frame._scripts.OnEvent
-		local info = onEvent and debug.getinfo(onEvent, "S")
-		if info and info.source:find(file, 1, true) and frame._events[event] then return frame end
+		if onEvent and frame._events[event] and From(onEvent, file) then return frame end
 	end
 end
 local function Send(frame, ...)
@@ -147,8 +148,9 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "none" },
-		{ "part=itemButton page=on tick=on", "work" },
-		{ "part=itemEvent page=on tick=on", "work" },
+		-- (Expectation changed, OK'd by the user 2026-12-03: on but unchanged = off,
+		-- Tools/inert-plan.md. The item button's update loop became a 2 s timer,
+		-- which this test doesn't look for: none on every itemButton/itemEvent cell.)
 		{ "part=targetIcon page=on tick=on", "work" },
 		{ "part=damage page=on", "work" },
 		{ "part=roll page=on", "work" },

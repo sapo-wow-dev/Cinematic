@@ -83,8 +83,9 @@ Matrix.Run({
 		return work > 0 and "dressed" or "none"
 	end,
 	pins = {
+		-- (Expectation changed, OK'd by the user 2026-12-03: on but unchanged = off,
+		-- Tools/inert-plan.md. Style on with every look the game's: page=on was dressed.)
 		{ "", "none" },
-		{ "page=on", "dressed" },
 	},
 })
 
@@ -102,12 +103,15 @@ Matrix.Run({
 		local castWatch
 		for _, frame in ipairs(wow.frames) do
 			local script = frame.GetScript and frame:GetScript("OnEvent")
+			-- (In the profiler's timed wrapper, ns.TimedFile: the real one is its fn.)
+			if script and ns.timedWrappers and ns.timedWrappers[script] then script = Up(script, "fn") end
 			if script and Up(script, "SyncAllGlows") then castWatch = frame end
 		end
 		if not castWatch then return "no cast watcher" end
 		ns.RefreshActionBarStyle()
 		if c.after == "pageOff" then
 			db.abStyle = false
+			ns.BumpSettings() -- (settings are cached: ns.SettingsGate)
 			ns.RefreshActionBarStyle()
 		end
 		local casts = castWatch:IsEventRegistered("UNIT_SPELLCAST_START") and "watched" or "none"

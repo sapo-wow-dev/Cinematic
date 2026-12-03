@@ -90,6 +90,7 @@ Matrix.Run({
 			end
 		end
 		db.cameraModes = c.cameras == "on"
+		ns.BumpSettings() -- (set by hand: the kept "a camera wanted" answer asks again, as the menu's change would)
 		now = now + 2
 		ns.SyncFeatureLoops()
 		ns.SetDirectorRunning(c.director == "on")

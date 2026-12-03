@@ -1861,7 +1861,12 @@ ns.shownSettingsCanvases = {}
 function ns.WatchSettingsCanvas(canvas)
 	local shown = ns.shownSettingsCanvases
 	canvas:HookScript("OnShow", function(self) shown[self] = true end)
-	canvas:HookScript("OnHide", function(self) shown[self] = nil end)
+	canvas:HookScript("OnHide", function(self)
+		shown[self] = nil
+		-- (Closed: every ns.SettingsGate asks again, Core.lua. One asked only
+		-- while it was shut would keep its answer from before.)
+		if not next(shown) and ns.BumpSettings then ns.BumpSettings() end
+	end)
 	-- (Not one with no parent yet: not in the settings window, and left
 	-- shown it would count as open till first shown and hidden there.)
 	if canvas:GetParent() and canvas:IsVisible() then shown[canvas] = true end

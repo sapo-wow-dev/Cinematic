@@ -132,8 +132,15 @@ function ns.UnitAuraLift(frame, plate)
 		-- (Auras come and go, and Buffs On Top flips: the row again after the game's layout.)
 		-- (Nothing lifted and Unit Frames Style off: nothing to do.
 		-- Audit 2026-11-25: it ran on every aura change once a shape had been used.)
+		-- (Nothing lifted and no plate of ours up (the shape back at the game's, or
+		-- the page off): Apply would find a lift of 0 with nothing to move, so out
+		-- first. It ran on every aura change with the page on at the game's look.
+		-- 2026-12-03, Tools/audits/2026-12-03-inert-unit-styles.md.)
 		hooksecurefunc(frame, "UpdateAuras", function(self)
-			if (lifts[self] or 0) == 0 and not ns.StyleOn("ufStyle") then return end
+			if (lifts[self] or 0) == 0 then
+				local up = plates[self]
+				if not (up and up:IsShown()) then return end
+			end
 			Apply(self)
 		end)
 	end

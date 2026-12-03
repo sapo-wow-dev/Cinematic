@@ -631,6 +631,31 @@ local camMove = { alpha = 1, at = 0 }
 local function CameraMoving()
 	return GetTime() - camMove.at < MOVE_SETTLE
 end
+-- (One look at the camera: the follower's every frame, and a talk's opening
+-- event and open. The follower runs only while ours show (on but no talk
+-- costs nothing, Tools/inert-plan.md), so a facing from longer ago than
+-- camMove.gap isn't turned into a turn rate. Fields, not locals: this
+-- file's main chunk is at Lua's 200 locals.)
+camMove.gap = 0.5
+function camMove.Track(now)
+	if (ns.QuestCamMoving and ns.QuestCamMoving()) or (ns.IsMouseOnCamera and ns.IsMouseOnCamera()) then
+		camMove.at = now
+	end
+	local ok, facing = pcall(GetPlayerFacing)
+	facing = ok and Plain(facing)
+	local elapsed = now - (camMove.facingAt or now)
+	if type(facing) == "number" and camMove.facing and elapsed > 0 and elapsed <= camMove.gap then
+		local delta = math.abs(facing - camMove.facing)
+		if delta > math.pi then
+			delta = 2 * math.pi - delta -- crossed north
+		end
+		if delta / elapsed > TURN_RATE then
+			camMove.at = now
+		end
+	end
+	camMove.facing = type(facing) == "number" and facing or nil
+	camMove.facingAt = now
+end
 
 -- Opposite clicked: which half of the screen to keep clear ("left" or
 -- "right"): the half you clicked them on; with no click, where the quest cam
@@ -2360,8 +2385,27 @@ function Show(keepPage)
 	end
 end
 
+-- (Plates coming and going matter only while a talk of ours is up
+-- (Replace, below): listened to only then, not about 33 a second in a city
+-- with no talk open. Its handler is set with the other events.)
+-- (Its "on" a field, and PlateWatch one: this file's main chunk is at Lua's
+-- 200 locals.)
+local plateWatch = CreateFrame("Frame")
+plateWatch.on = false
+function plateWatch.Watch(on)
+	if on == plateWatch.on then return end
+	plateWatch.on = on
+	if on then
+		plateWatch:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+		plateWatch:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+	else
+		plateWatch:UnregisterAllEvents()
+	end
+end
+
 local function Hide(why)
 	ns.LogDetail("questtalk", ("ours gone, the game's windows back (%s)"):format(why or "?"))
+	plateWatch.Watch(false)
 	NoteBubble() -- (a shop window opening from it goes there: ns.ShopSpot)
 	if bubble then
 		-- (Faded out, then hidden: the follower loop.)
@@ -2609,6 +2653,10 @@ local function Open(kind)
 	end
 	talk.kind = kind
 	ns.WakeQuestTalkLoops() -- (its loops on at once, Audit 2026-11-25)
+	-- (The camera looked at now: the follower only runs while ours show, so
+	-- Place's "moving?" has this and the opening event's look to go on.)
+	camMove.Track(GetTime())
+	plateWatch.Watch(true)
 	-- (Whether "npc" is there to go: some talks never have it, see Ending.)
 	talk.hadNpc = ns.Flag(UnitExists("npc"))
 	-- Anything going wrong: the game's window, so the conversation can go on.
@@ -2663,8 +2711,12 @@ local unseen, hiddenFor, stray = 0, 0, 0
 -- still show: no loop at all otherwise.)
 -- (By its setting as this file reads it: the page, Allow outside CineMode
 -- and gamepad mode too, not the raw tick. Audit 2026-11-25.)
+-- (Only while ours are up, fading out, or the game's windows still parked:
+-- the page on with no talk open costs what it off does (the user,
+-- 2026-12-03, Tools/inert-plan.md). A talk opening wakes them, Open.)
 local function QuestTalkLoopWanted()
-	return Setting("questTalk") or talk.kind ~= nil or fade.closing
+	return talk.kind ~= nil or fade.closing or (bubble ~= nil and bubble:IsShown() and true)
+		or next(parked) ~= nil
 end
 ns.FeatureLoop(watcher, function(_, elapsed)
 	local step = elapsed -- (every WATCH_EVERY, on a game timer)
@@ -2710,22 +2762,7 @@ local MOVE_DIM = 0.35
 local FADE_OUT, FADE_IN = 0.15, 0.3 -- seconds, all the way
 local follower = CreateFrame("Frame")
 ns.FeatureLoop(follower, function(_, elapsed)
-	local now = GetTime()
-	if (ns.QuestCamMoving and ns.QuestCamMoving()) or (ns.IsMouseOnCamera and ns.IsMouseOnCamera()) then
-		camMove.at = now
-	end
-	local ok, facing = pcall(GetPlayerFacing)
-	facing = ok and Plain(facing)
-	if type(facing) == "number" and camMove.facing and elapsed > 0 then
-		local delta = math.abs(facing - camMove.facing)
-		if delta > math.pi then
-			delta = 2 * math.pi - delta -- crossed north
-		end
-		if delta / elapsed > TURN_RATE then
-			camMove.at = now
-		end
-	end
-	camMove.facing = type(facing) == "number" and facing or nil
+	camMove.Track(GetTime())
 	if not (bubble and panel) then
 		return
 	end
@@ -2869,15 +2906,20 @@ for event in pairs(OPENS) do events:RegisterEvent(event) end
 for event in pairs(CLOSES) do events:RegisterEvent(event) end
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
-events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
-events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+-- (Their plate gone, or handed to someone else: over them again, or the
+-- middle. Listened to only while a talk is up, plateWatch.Watch.)
+plateWatch:SetScript("OnEvent", function(_, event)
+	if Shown() and bubble then
+		Replace(event)
+	end
+end)
 events:SetScript("OnEvent", function(_, event)
-	if event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
-		-- (Their plate gone, or handed to someone else: over them again, or the middle.)
-		if Shown() and bubble then
-			Replace(event)
-		end
-	elseif OPENS[event] then
+	if OPENS[event] then
+		-- (Quest talk off: nothing to open, and no timer made for it. Open
+		-- asks again a frame later.)
+		if not (ns.db and Setting("questTalk")) then return end
+		-- (The camera looked at now, for Place's "moving?" at the open.)
+		camMove.Track(GetTime())
 		-- (A frame later: the game's windows have shown and set themselves up.)
 		-- Only while the game's window is really open (it may not open at all).
 		C_Timer.After(0, function()

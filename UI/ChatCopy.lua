@@ -556,6 +556,26 @@ local function Restore(chatFrame, lines)
 	end
 end
 
+-- Each chat window's AddMessage hooked the first time Keep chat history is on
+-- (at login, or as it's turned on: the settings changing, ns.BumpSettings).
+-- Off, as it starts (players), nothing is hooked: no call on any chat line.
+-- (Hooks can't be taken off: turned off later, SaveLine's own check.)
+-- 2026-12-03, Tools/inert-plan.md.
+local historyHooked = false
+local function HookHistory()
+	if historyHooked or not ns.Setting("chatHistory") then return end
+	historyHooked = true
+	for index = 1, NUM_CHAT_WINDOWS or 10 do
+		local chatFrame = _G["ChatFrame" .. index]
+		if chatFrame and index ~= 2 then -- (2: the combat log, all noise)
+			hooksecurefunc(chatFrame, "AddMessage", ns.Profiled("Chat history", function(_, text, r, g, b, id)
+				SaveLine(index, text, r, g, b, id)
+			end))
+		end
+	end
+end
+ns.Listen("SETTINGS_CHANGED", HookHistory)
+
 local historyLoader = CreateFrame("Frame")
 historyLoader:RegisterEvent("PLAYER_LOGIN")
 historyLoader:SetScript("OnEvent", function()
@@ -574,12 +594,10 @@ historyLoader:SetScript("OnEvent", function()
 				history[index] = FreshLines(history[index])
 				ns.Guard(Restore, chatFrame, history[index])
 			end
-			-- (After restoring, so those lines aren't saved twice.)
-			hooksecurefunc(chatFrame, "AddMessage", ns.Profiled("Chat history", function(_, text, r, g, b, id)
-				SaveLine(index, text, r, g, b, id)
-			end))
 		end
 	end
+	-- (After restoring, so those lines aren't saved twice.)
+	HookHistory()
 end)
 
 -- /cine debug chathistory

@@ -338,7 +338,11 @@ ns.FeatureLoop(driver, function()
 	if not frame then Create() end
 	Update()
 end, function()
-	return test ~= nil or (frame ~= nil and frame:IsShown()) or (ns.GetDB() and ns.Setting("teleportVision")) and true or false
+	if test ~= nil or (frame ~= nil and frame:IsShown()) then return true end
+	-- (On but no cast: no loop. It ran every frame with the page on, a cast
+	-- or not. Woken by the cast's events, below. Tools/inert-plan.md.)
+	local cast = ns.GetDB() and Cast()
+	return cast and (not cast.done or GetTime() - cast.doneAt < GONE_TIME + CANCEL_TIME) and true or false
 end, nil, Clear)
 
 -- Your cast bar and the tooltip faded out over the cast's first CAST_FADE
@@ -432,18 +436,40 @@ for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SP
 	"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do
 	barWatcher:RegisterUnitEvent(event, "player")
 end
+-- (Next frame, after Camera.lua has noted the cast or its end: the portal's
+-- loop asked again (it runs only with a cast to show), and the fader shown
+-- when asked for. Made once, not a closure each cast.)
+local soon = { fader = false }
+function soon.Run()
+	ns.WakeFeatureLoop(driver)
+	if soon.fader then
+		soon.fader = false
+		castFader:Show()
+	end
+end
 barWatcher:SetScript("OnEvent", function()
+	-- (On but unchanged costs nothing, Tools/inert-plan.md: the page off, or
+	-- neither the cast bar nor the tooltip to fade, with nothing faded now:
+	-- the bars aren't hooked and no fader runs. Off: nothing at all.)
+	local db = ns.GetDB()
+	local on = db and ns.Setting("teleportVision")
+	if not ((on and (db.teleportVisionHideCast or db.teleportVisionFadeTooltip))
+		or castFader:IsShown() or tooltipFaded) then
+		if on then C_Timer.After(0, soon.Run) end
+		return
+	end
 	for _, name in ipairs(CAST_BARS) do
 		local bar = _G[name]
 		if bar and bar.HookScript and not hookedBars[bar] then
 			hookedBars[bar] = true
 			bar:HookScript("OnEvent", UpdateCastBar)
-			bar:HookScript("OnShow", UpdateCastBar)
+			ns.TimedHookScript("Atmosphere/TeleportVision.lua", bar, "OnShow", UpdateCastBar)
 		end
 	end
 	-- (After Camera.lua has noted the cast, or its end: next frame. One more
 	-- run puts back what was faded, on a cancel too.)
-	C_Timer.After(0, function() castFader:Show() end)
+	soon.fader = true
+	C_Timer.After(0, soon.Run)
 end)
 
 -- The page's test: a pretend cast of TEST_TIME seconds (again: stop).

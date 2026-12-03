@@ -1019,8 +1019,9 @@ function ns.BadWeatherIntensity()
 end
 
 -- The weather colour to show here: no change with the option off, indoors,
--- or in clear or unknown weather.
-local function WeatherTargetColor()
+-- or in clear or unknown weather. (Written into target, weatherTarget: a new
+-- table each second made garbage, with the weather off too. 2026-12-03.)
+local function WeatherTargetColor(target)
 	local kind, intensity
 	local strength = db.weatherTintStrength or 0
 	if db.weatherTint and ns.EffectPreviewing("weather") then
@@ -1037,7 +1038,6 @@ local function WeatherTargetColor()
 	end
 	local color = kind and ns.WeatherColor(kind)
 	local amount = color and intensity * strength or 0
-	local target = { 1, 1, 1 }
 	for c = 1, 3 do
 		target[c] = color and 1 - (1 - color[c]) * amount or 1
 	end
@@ -1049,7 +1049,7 @@ local function UpdateWeather(elapsed)
 	local now = GetTime()
 	if now - weatherCheckedAt >= WEATHER_CHECK then
 		weatherCheckedAt = now
-		weatherTarget = WeatherTargetColor()
+		WeatherTargetColor(weatherTarget)
 	end
 	local changed = false
 	for c = 1, 3 do
@@ -1108,6 +1108,33 @@ end
 -- drew last time, or anything marked to redraw,
 -- keeps it at every tick. On ns: no more locals for this file's main chunk.)
 ns.tintPace = { elapsed = 0, every = 0.2 }
+-- (On but unchanged costs nothing, Tools/inert-plan.md: a layer whose settings
+-- draw nothing isn't wanted, so with none drawing the colour's inputs (the
+-- zone's preset and mood, the weather, the clock) aren't read, 5 times a
+-- second. The tint: a preset other than None somewhere with a strength over
+-- 0 (the main one or a zone's own), or the world map's dim (it goes with the
+-- tint's level). The vignette: its strength. Weather: its strength. The inn
+-- glow: its amount, or a tint for it to soften. Previews as before. Worked
+-- out again only after a settings change: ns.SettingsGate, Core.lua.)
+ns.tintPace.draws = {}
+ns.tintPace.Live, ns.tintPace.LiveAgain = ns.SettingsGate(function()
+	local d = ns.tintPace.draws
+	d.tint, d.vignette, d.weather, d.inn = true, true, true, true -- (a failed look: all of it, as before)
+	local look = Look()
+	local preset = look.tintPreset ~= "none"
+	for _, key in pairs(look.zonePresets or {}) do
+		if key ~= "none" then preset = true end
+	end
+	local strength = (db.tintStrength or 0) > 0
+	for _, own in pairs(look.zoneTintStrength or {}) do
+		if type(own) == "number" and own > 0 then strength = true end
+	end
+	d.tint = (preset and strength) or (db.mapDim or 0) > 0
+	d.vignette = db.vignette and ns.VignetteAlpha(db.vignetteStrength) > 0 or false
+	d.weather = db.weatherTint and (db.weatherTintStrength or 0) > 0 or false
+	d.inn = db.innGlow and ((db.innGlowAmount or 0) > 0 or d.tint) or false
+	return d.tint or d.vignette or d.weather or d.inn
+end)
 local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	local pace = ns.tintPace
 	pace.elapsed = pace.elapsed + elapsed
@@ -1130,14 +1157,18 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	-- the zone's mood; not a redraw (the drift's 0.25 s, the clock's): Core.lua's
 	-- idleTick.RestFading, the tick's full pace for it. Audit 2026-12-03, F1.)
 	pace.fading = false
-	if not ns.mapDim.hooked then ns.HookMapDim() end
+	-- (The map's OnShow hooked once its dim is first set: none for nothing.)
+	if not ns.mapDim.hooked and (db.mapDim or 0) > 0 then ns.HookMapDim() end
 	if ns.UpdateDeathVision then ns.UpdateDeathVision(elapsed) end -- (DeathVision.lua)
-	local target = TintWanted(cinematic) and 1 or 0
+	pace.Live() -- (what draws: pace.draws, above)
+	local draws = pace.draws
+	local target = TintWanted(cinematic and draws.tint) and 1 or 0
 	-- (A Visual Effects page preview: its effect wanted now, CineMode or not.)
-	local vignetteWant = (TintWanted(vignetteOn) or preview.kind == "vignette") and 1 or 0
-	local weatherWant = (TintWanted(weatherOn) or preview.kind == "weather") and 1 or 0
+	local vignetteWant = (TintWanted(vignetteOn and draws.vignette) or preview.kind == "vignette") and 1 or 0
+	local weatherWant = (TintWanted(weatherOn and draws.weather) or preview.kind == "weather") and 1 or 0
 	-- (Its own Show in row since 2026-11-23, effect:inn: Core's effectWanted.)
-	local innWant = (TintWanted(ns.effectWanted and ns.effectWanted.inn) or preview.kind == "inn") and 1 or 0
+	local innWant = (TintWanted(ns.effectWanted and ns.effectWanted.inn and draws.inn) or preview.kind == "inn")
+		and 1 or 0
 	-- (None of them wanted or showing, nothing to redraw: the colour's
 	-- inputs (the preset swap, an inn, the weather, the zone's mood) aren't
 	-- looked at. Picked up again as one's wanted: its checks are due by then.)

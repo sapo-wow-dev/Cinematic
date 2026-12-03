@@ -1274,8 +1274,22 @@ local function CardBeforePull(unit, tick)
 end
 
 -- Near: the plates looked at twice a second, only out of a fight in an instance.
+-- Its update loop runs only in an instance with Near ticked and the boss card's
+-- row ticked (as the settings say, a kept answer: ns.SettingsGate); it ran every
+-- frame in any instance, the page off too (the user, 2026-12-03,
+-- Tools/inert-plan.md). ns.CardOn still decides each look.
 local nearLook = CreateFrame("Frame")
 nearLook:Hide()
+nearLook.inside = false
+nearLook.Wanted = ns.SettingsGate(function()
+	local db = ns.db
+	return db and db.combatBossNear and ns.CardTicked and ns.CardTicked("boss") and true or false
+end)
+function nearLook.Sync()
+	-- (ns.db first: a kept "no" from before the settings load would stay.)
+	nearLook:SetShown(nearLook.inside and ns.db ~= nil and nearLook.Wanted())
+end
+ns.Listen("SETTINGS_CHANGED", nearLook.Sync)
 local nearWait = 0
 ns.SetOnUpdate(nearLook, function(_, elapsed)
 	nearWait = nearWait - elapsed
@@ -1299,7 +1313,8 @@ end)
 local function EnteredWorld()
 	local _, _, _, _, _, _, _, instanceID = GetInstanceInfo()
 	local inside = InsideInstance()
-	nearLook:SetShown(inside)
+	nearLook.inside = inside and true or false
+	nearLook.Sync()
 	if not inside then
 		bossRun.leftAt = bossRun.leftAt or GetTime()
 		return

@@ -6327,7 +6327,22 @@ do
 	ns.notchWatch:RegisterEvent("DISPLAY_SIZE_CHANGED")
 	ns.notchWatch:RegisterEvent("UI_SCALE_CHANGED")
 	ns.notchWatch:RegisterEvent("CVAR_UPDATE")
-	ns.notchWatch:SetScript("OnEvent", function()
+	pcall(ns.notchWatch.RegisterEvent, ns.notchWatch, "NOTCHED_DISPLAY_MODE_CHANGED") -- (whichever client has it)
+	ns.notchWatch:SetScript("OnEvent", function(_, event, name)
+		-- (A setting written: only the UI's scale or the notch's own move the
+		-- covers, and only one shown needs fitting now: a hidden one is fitted
+		-- as it shows (ns.FitWorldCover on OnShow). Every CVar write in the
+		-- game came here, ~20 a second while a camera script runs, each a refit
+		-- and a timer. Inert plan 2026-12-03.)
+		if event == "CVAR_UPDATE" then
+			local key = type(name) == "string" and not (issecretvalue and issecretvalue(name)) and name:lower() or ""
+			if not (key:find("scale", 1, true) or key:find("notch", 1, true)) then return end
+			local shown = false
+			for frame in pairs(ns.worldCovers) do
+				if frame:IsShown() then shown = true break end
+			end
+			if not shown then return end
+		end
 		ns.RefitWorldCovers()
 		-- (Again a frame later: the game moves UIParent after these events.)
 		C_Timer.After(0, ns.RefitWorldCovers)

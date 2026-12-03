@@ -364,7 +364,23 @@ function ns.CreateDeathScreen()
 	CreateDeathScreen()
 end
 function ns.UpdateDeathVision(elapsed)
-	UpdateDeathScreen(elapsed)
+	-- (Its page off (or the whole addon), nothing of it showing and no Test:
+	-- the screen has nothing to do, so your body's whereabouts aren't read
+	-- 5 times a second. What it kept of a death is let go, once, as being
+	-- alive again does: turned on while a ghost, it starts from the map's
+	-- corpse marker. Tools/inert-plan.md. The banner is the Death card's,
+	-- Cards page: as before.)
+	-- (ns.PageSetting: the page, not Allow outside CineMode, so a ghost run
+	-- out of CineMode keeps where your body lies.)
+	if deathLevel ~= 0 or deathCreep ~= 0 or ns.deathVisionTest or (db and db.enabled and ns.PageSetting("deathScreen")) then
+		corpse.resting = nil
+		UpdateDeathScreen(elapsed)
+	elseif not corpse.resting then
+		corpse.resting = true
+		corpse.x, corpse.start, corpse.waited, corpse.waveEnd, corpse.waveSeen = nil, nil, nil, nil, nil
+		corpse.walked, corpse.fakeX, corpse.fakeAt, corpse.level, corpse.ghost = nil, nil, nil, nil, nil
+		corpse.checkedAt = 0
+	end
 	UpdateDeathBanner()
 end
 -- (Showing or fading: the tint doesn't skip its tick.)

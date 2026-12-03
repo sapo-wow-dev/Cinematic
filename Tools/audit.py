@@ -254,7 +254,14 @@ def compare(base, new, changes, loose=False, pin_fails=()):
         if len(keys) > 6:
             lines.append("      ... %d more" % (len(keys) - 6))
     names = {name for name, _ in new}
+    # (A row naming a client is that client's: on the other's run its cells
+    # aren't there to change. 2026-12-03, inert-misc-styles: swing, Forever
+    # only, failed every retail run as "no cell changed".)
+    clients = {m for _, key in new for m in re.findall(r"client=(\w+)", key)}
     for c in changes:
+        named = re.findall(r"client=(\w+)", c["cell"])
+        if named and clients and not set(named) & clients:
+            continue
         if c["matrix"] in names and not c["hit"]:
             soft = loose or c.get("loose")
             word = "NOTE" if soft else "FAIL"

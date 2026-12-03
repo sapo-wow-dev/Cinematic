@@ -1217,9 +1217,13 @@ end
 -- The Studio window --------------------------------------------------------------------
 local W, H, RAIL, INSP = 960, 640, 170, 330
 local studio
+-- (Open: ns.SettingsGate asks each time, Core.lua.)
+function ns.StudioOpen() return studio ~= nil and studio:IsShown() and true or false end
 local function BuildStudio()
 	local win = CreateFrame("Frame", "CinematicStyleStudio", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 	studio = win
+	-- (Settings change in it: shut, every ns.SettingsGate asks again, Core.lua.)
+	win:HookScript("OnHide", function() if ns.BumpSettings then ns.BumpSettings() end end)
 	win:SetSize(W, H)
 	win:SetPoint("CENTER")
 	win:SetFrameStrata("DIALOG")

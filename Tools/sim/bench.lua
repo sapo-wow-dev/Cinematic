@@ -778,6 +778,13 @@ function Bench:Install()
 			byEvent[event][f] = filter or true
 			f._events[event] = filter or true
 			sorted[event] = nil
+			-- (Where it was asked for, for Tools/sim/inert.lua: who keeps an event.)
+			local at = rawget(f, "_simRegAt")
+			if not at then
+				at = {}
+				rawset(f, "_simRegAt", at)
+			end
+			at[event] = Caller()
 		end
 		M.RegisterEvent = function(f, event) Register(f, event) end
 		M.RegisterUnitEvent = function(f, event, ...)

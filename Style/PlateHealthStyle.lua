@@ -407,11 +407,73 @@ function ns.StylePlateBar(plate, look, theme)
 	TryPlate(plate)
 end
 
+-- On but unchanged costs nothing (the user, 2026-12-03: "if I have styling on but everything defaulted
+-- to game, that should have no effect on performance"; Core.lua's ns.SettingsGate, Tools/inert-plan.md).
+-- Whether any plate's bar gets a look of ours from the settings: the plate theme's (or General's)
+-- texture, border, shape or ground, or a kind's Fade. Kept, asked again only once the settings may have
+-- changed. Not: no plate added nor woken heard (a row's own Look still comes, PlateRowLook.lua's
+-- ns.SetPlateBarOverride), and every bar styled before put back once.
+local FADE_KINDS = { "enemyPlayers", "friendlyPlayers", "hostileNpcs", "neutralNpcs", "friendlyNpcs", "tapped" }
+local Live, LiveAgain = ns.SettingsGate(function()
+	if not ns.db then return false end
+	local texture, kind = ns.PlateThemeBar()
+	if texture or kind ~= "game" then return true end
+	local shape, ground = ns.PlateThemeExtras()
+	if shape or ground then return true end
+	if ns.PlateKindFade then
+		for _, each in ipairs(ns.PLATE_UNIT_KINDS or FADE_KINDS) do
+			if ns.PlateKindFade(nil, each) then return true end
+		end
+	end
+	return false
+end)
+ns.PlateHealthLive = Live -- (the offline matrix, Tools/offline/inertplatestylematrix.lua)
+
+-- (Plates added, heard only while Live; a loading screen and a fight's end only while the game's
+-- nameplate Style is held or was: HoldPlateStyle.)
+local watcher = CreateFrame("Frame")
+local watching = {}
+local function Watch(event, on)
+	on = on and true or false
+	if (watching[event] or false) == on then return end
+	watching[event] = on
+	pcall(on and watcher.RegisterEvent or watcher.UnregisterEvent, watcher, event)
+end
+local anyLive = false
+local function Rewatch()
+	anyLive = Live()
+	Watch("NAME_PLATE_UNIT_ADDED", anyLive)
+	local db = ns.db
+	local hold = (db and db.styleGeneral and db.stylePlate ~= "game") or STYLE_SET.active
+	Watch("PLAYER_ENTERING_WORLD", hold)
+	Watch("PLAYER_REGEN_ENABLED", hold)
+end
+
 function ns.RefreshPlateHealthStyle()
 	HoldPlateStyle()
+	LiveAgain()
+	Rewatch()
 	if not (ns.db and C_NamePlate and C_NamePlate.GetNamePlates) then return end
-	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do TryPlate(plate) end
+	if anyLive then
+		for _, plate in ipairs(C_NamePlate.GetNamePlates()) do TryPlate(plate) end
+		return
+	end
+	-- (Nothing of the settings': every bar styled before, shown or kept by the game for later, put
+	-- back once, a row's own Look kept. Nothing styled: nothing to walk.)
+	for bar, state in pairs(states) do
+		pcall(Dress, bar)
+		pcall(Gradient, bar, state)
+		pcall(Full, bar, state, state.unit)
+	end
 end
+
+-- (A profile loaded, a theme picked, the settings closed: on now, or on before, every plate again.)
+ns.Listen("SETTINGS_CHANGED", function()
+	if not ns.db then return end
+	local was = anyLive
+	Rewatch()
+	if was or anyLive then ns.RefreshPlateHealthStyle() end
+end)
 
 -- Why a plate is as it is, for the log.
 local function WhyPlate(plate)
@@ -462,14 +524,20 @@ function ns.ReportPlateHealthStyle(quiet)
 	if not quiet then ns.Print(line) end
 end
 
-local watcher = CreateFrame("Frame")
-watcher:RegisterEvent("NAME_PLATE_UNIT_ADDED")
--- (A held setting can't change in a fight: tried again as one ends.)
-watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
-watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
-watcher:SetScript("OnEvent", function(_, event, unit)
+-- (A held setting can't change in a fight: tried again as one ends. Logging in: the settings are
+-- there now, what's heard worked out once.)
+watcher:RegisterEvent("PLAYER_LOGIN")
+watcher:SetScript("OnEvent", function(self, event, unit)
+	if event == "PLAYER_LOGIN" then
+		self:UnregisterEvent(event)
+		LiveAgain()
+		HoldPlateStyle()
+		Rewatch()
+		return
+	end
 	if event ~= "NAME_PLATE_UNIT_ADDED" then
 		HoldPlateStyle()
+		Rewatch() -- (let go: no longer heard)
 		return
 	end
 	if not (ns.db and C_NamePlate and C_NamePlate.GetNamePlateForUnit) then return end
@@ -477,5 +545,5 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 	-- (Showing nothing: dressed as it wakes. PlateSleep.lua.)
 	if not ns.PlateAsleep(plate) then TryPlate(plate) end
 end)
-ns.plateSleep.OnWake(function(plate) if ns.db then TryPlate(plate) end end)
+ns.plateSleep.OnWake(function(plate) if ns.db and Live() then TryPlate(plate) end end)
 end) -- (ns.Module "style")

@@ -1013,14 +1013,30 @@ local ticker = CreateFrame("Frame")
 -- (Audit 2026-11-25: with the switch it's under turned off, it runs once more
 -- to put the game's bubble settings back, then stops.)
 local wasOn = false
+-- Whether any kind's row can change where it is (not Always, or a rule):
+-- with every row shown everywhere, the game's settings are written as you
+-- enter a place or a fight starts or ends (ns.ApplyBubbles) and the second's
+-- look finds nothing new. Read once per settings change (ns.SettingsGate).
+-- It read both settings and saved them every second, with nothing set.
+-- 2026-12-03, Tools/inert-plan.md.
+local RowsVary = ns.SettingsGate(function()
+	local db = ns.db
+	for kind, row in pairs(BUBBLE_ROWS) do
+		if not db["bubbles" .. kind .. "Always"] or (ns.RuleTest and ns.RuleTest(row)) then return true end
+	end
+	return false
+end)
 ns.FeatureLoop(ticker, function()
 	if BubblesOn(ns.db) then
 		ApplyCVars(ns.db)
+		wasOn = true -- (written: put back as the page goes off)
 	elseif wasOn then
 		ns.ApplyBubbles()
 	end
 end, function()
-	return BubblesOn(ns.db) or wasOn
+	local on = BubblesOn(ns.db)
+	-- (On and not yet written, or off with ours still to put back: once.)
+	return on and (RowsVary() or not wasOn) or (not on and wasOn)
 end, 1)
 
 -- The settings changing (on the page, a profile, a reset) or a new place.

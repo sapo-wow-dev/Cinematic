@@ -1078,10 +1078,20 @@ end
 -- says better where they stand than the click. (The game's nameplates can't
 -- be measured: this is all there is.) Only runs while the mouse is on a unit.
 local pass = {}
+-- (Whether the quest camera or Quest talk could be on at all, by their
+-- switches only: a kept answer (ns.SettingsGate, Core.lua), asked first by
+-- the mouse's watches below. Off, no trigger row plays (ns.TriggerRowNow) and
+-- no Quest talk. When unsure: yes. Inert plan 2026-12-03.)
+local ClicksMayMatter = ns.SettingsGate(function()
+	local db = ns.db
+	if not db then return true end
+	return (db.enabled and ns.PageOn("cameraScenes")) or (ns.PageOn("questVision") and ns.PageOn("questTalk"))
+end)
 local passWatcher = CreateFrame("Frame")
 passWatcher:Hide()
 passWatcher:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 passWatcher:SetScript("OnEvent", function(self)
+	if not ClicksMayMatter() then return end
 	-- (Only for the quest camera or its script, or Quest talk's Opposite clicked
 	-- (ns.ClickedX): else no watch every frame on a unit. Audit 2026-11-25.)
 	if not (TalkWanted("Quest") or TalkWanted("QuestGossip")
@@ -1119,6 +1129,7 @@ local lastClick = { at = -math.huge }
 local clickWatcher = CreateFrame("Frame")
 clickWatcher:RegisterEvent("GLOBAL_MOUSE_DOWN")
 clickWatcher:SetScript("OnEvent", function()
+	if not ClicksMayMatter() then return end -- (as the pass's watch above)
 	local focus = ns.MouseFocus()
 	if focus ~= nil and focus ~= WorldFrame then
 		return
@@ -1129,6 +1140,20 @@ clickWatcher:SetScript("OnEvent", function()
 	lastClick.guid = on and pass.guid or nil
 	lastClick.min, lastClick.max = on and pass.min or nil, on and pass.max or nil
 end)
+-- (Both watches heard only while they could matter: asked again as the
+-- settings change (ns.BumpSettings). Registered to start with, as before.)
+local function SyncClickWatches()
+	if ClicksMayMatter() then
+		passWatcher:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
+		clickWatcher:RegisterEvent("GLOBAL_MOUSE_DOWN")
+	else
+		passWatcher:UnregisterEvent("UPDATE_MOUSEOVER_UNIT")
+		passWatcher:Hide()
+		pass.guid = nil
+		clickWatcher:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+	end
+end
+ns.Listen("SETTINGS_CHANGED", SyncClickWatches)
 
 -- Where across the screen the NPC you're talking to stands, from the click
 -- that opened it: the middle of the mouse's pass over them, else the click
