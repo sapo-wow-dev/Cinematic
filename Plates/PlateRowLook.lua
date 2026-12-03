@@ -224,9 +224,20 @@ local function NameBack(name)
 	-- a plate name's size over its object's, and the object alone put it back at 9 where the game had 17.5,
 	-- run q0036; the user 2026-12-02, Name size "after a reset it stayed small".)
 	if before.object then pcall(name.SetFontObject, name, before.object) end
-	if before.file and before.size then pcall(name.SetFont, name, before.file, before.size, before.flags or "") end
+	-- (ns.perfOld.nameFont: one or the other as before c0d28d6, Dev/PerfTest.lua step 18 weighs it.)
+	if before.file and before.size and not (ns.perfOld and ns.perfOld.nameFont and before.object) then
+		pcall(name.SetFont, name, before.file, before.size, before.flags or "")
+	end
 	pcall(name.SetShadowOffset, name, before.sx or 0, before.sy or 0)
 	pcall(function() name:SetText(name:GetText()) end)
+end
+-- A plate gone or given another unit: the game sets its own font on the name as it sets the unit, so only
+-- what was kept is let go and the shadow (not part of that) put back.
+local function NameForget(name)
+	local before = nameBefore[name]
+	if not before then return end
+	nameBefore[name] = nil
+	pcall(name.SetShadowOffset, name, before.sx or 0, before.sy or 0)
 end
 
 -- (Russian, Korean and Chinese letters: only the game's fonts have them.)
@@ -325,8 +336,13 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 	if applied[plate] then
 		applied[plate] = nil
 		if ns.SetPlateBarOverride then ns.SetPlateBarOverride(plate, nil) end
+		-- (Gone or come with a unit, the game puts its own font back on the name itself as it sets the unit
+		-- (Blizzard_NamePlateBase.lua SetUnit -> ApplyFrameOptions: SetFontObject, SetTextHeight): only what
+		-- was kept is forgotten, and the shadow put back. NameBack here set the font twice more and the text
+		-- again on every plate coming and going since c0d28d6: turning in Stormwind, us 2.07-2.42 ms a frame
+		-- vs 1.73 without those calls, run q66e0 2026-12-02.)
 		local unitFrame = plate.UnitFrame
-		pcall(NameBack, unitFrame and unitFrame.name)
+		pcall(NameForget, unitFrame and unitFrame.name)
 	end
 	-- (Come with a unit: its row's look, as the marks' pass finds it.)
 	if event == "NAME_PLATE_UNIT_ADDED" and ns.RefreshPlateLook and ns.PlateLooksOn() then

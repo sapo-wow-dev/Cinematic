@@ -40,6 +40,9 @@ local function RunClient(client)
 			for i = #due, 1, -1 do due[i].fn() end
 			-- (The frames pass in the game calls the quest walk every pass.)
 			if ns.QuestFocusTick then ns.QuestFocusTick() end
+			-- (Step 16's meter, a frame each step while it measures.)
+			local meter = ns.perfTurnMeter
+			if meter and meter:IsShown() and meter:GetScript("OnUpdate") then meter:GetScript("OnUpdate")(meter, 0.05) end
 		end
 	end
 	Screenshot = function() end
@@ -47,6 +50,15 @@ local function RunClient(client)
 	ns.PadTestBoxHide = function() end
 	ns.IsCineModeOn = function() return true end
 	ns.lastCinematic = true
+	-- (The CineMode key: no tick runs here to take it, so it flips at once.)
+	Cinematic_ToggleCineMode = function() ns.lastCinematic = not ns.lastCinematic end
+	-- (Nor after a resume, which in the game brings CineMode back on its next tick.)
+	local resume = ns.Resume
+	ns.Resume = function(...)
+		local back = resume(...)
+		ns.lastCinematic = true
+		return back
+	end
 
 	-- Stand-ins: the frames pass (one timed part), the tracker and its walk.
 	local passes, walks = 0, 0
@@ -83,8 +95,9 @@ local function RunClient(client)
 	local cpuBefore = CpuLines()
 	CinematicDB.perfResults, CinematicDB.perfHistory = nil, nil
 
+	local shoulderWas = ns.db.shoulderCam
 	ns.HandleSlash("debug perf")
-	Advance(300) -- (the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
+	Advance(480) -- (the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
 	local log = CinematicDB.perfTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)
@@ -122,6 +135,19 @@ local function RunClient(client)
 	Check("live step: the answer given", Has(log, "ANSWER: in .* walks %(of .* passes%) the game never put") ~= nil,
 		Has(log, "ANSWER"))
 	Check("no profiler left running", not (ns.IsProfiling and ns.IsProfiling()))
+	-- (Step 16, turning: each window logged, the comparison given, the day's
+	-- changes back as they are and the camera stopped after.)
+	Check("turn step: a window measured as is", Has(log, "turning, as is: %d+ frames") ~= nil, Has(log, "turning"))
+	Check("turn step: the changes turned back measured", Has(log, "turning, the day's changes turned back: ") ~= nil)
+	Check("turn step: the answer given", Has(log, "ANSWER: turning, frame p95") ~= nil, Has(log, "ANSWER: turning"))
+	Check("turn step: the day's changes as they are after (ns.perfOld nil)", ns.perfOld == nil, tostring(ns.perfOld))
+	-- (Step 18, the frame without us: paused and back, the answer given.)
+	Check("floor step: a window with Cinematic paused", Has(log, "still, Cinematic paused: %d+ frames") ~= nil,
+		Has(log, "Cinematic paused"))
+	Check("floor step: the answer given", Has(log, "ANSWER: still, frame [%d.]+ ms as is vs") ~= nil, Has(log, "ANSWER: still"))
+	Check("floor step: Cinematic running again after", not ns.IsSuspended())
+	Check("turn step: Shoulder Cam set back as it was", ns.db.shoulderCam == shoulderWas,
+		("%s, was %s"):format(tostring(ns.db.shoulderCam), tostring(shoulderWas)))
 end
 
 RunClient("forever")

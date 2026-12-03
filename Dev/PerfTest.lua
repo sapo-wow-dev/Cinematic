@@ -32,10 +32,19 @@
 --  15 partsplit2  the server message watch, mouse hover over every frame,
 --                 UpdateReadyOnly's passes in 10 s and a forced one, the camera
 --                 director's scene and step: KB a call each (for the replay bench)
+--  16 turn        the camera turned by the test in short bursts, standing
+--                 still: frame times (worst, p95, over 16/33/50 ms), our ms a
+--                 frame each frame (the game's profiler), garbage, plates come
+--                 and gone, CVar writes; then the same with each of the day's
+--                 performance changes turned back (ns.perfOld), with Shoulder
+--                 Cam off, and once profiled (rows, busy reasons, counts)
 --  17 rangesplit  Range Vision: each look's draw alone (a preview's), the
 --                 screen's looks, Range Hint's layout, motion, state copy and
 --                 ask: ms and KB a call; then 10 s standing still with an enemy
 --                 targeted: what ran each second (needs an enemy targeted)
+--  18 floor       the frame (step 16's figures) with Cinematic paused, plate
+--                 layout off, Range Vision off and CineMode off, each beside
+--                 as is: standing still, and two short turning pairs
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -158,6 +167,106 @@ local function Bench(r, step, label, fn, opts)
 	Save(result)
 	r:Pass(("%s timed (%.3f ms a call)"):format(label, result.avg))
 	return result
+end
+
+-- Turning (step 16): figures a frame while a window measures. The meter
+-- reads the game's profiler for us each frame (LastTime: this frame's) and
+-- every SetCVar by name (hooked once, counted only while measuring).
+local turn = { meter = CreateFrame("Frame"), cvars = {}, hooked = false }
+turn.meter:Hide()
+ns.perfTurnMeter = turn.meter -- (Tools/offline/perftest.lua steps its frames)
+local function TurnHook()
+	if turn.hooked then return end
+	turn.hooked = true
+	local function Count(name)
+		local m = turn.m
+		if m and type(name) == "string" then
+			m.cvarWrites = m.cvarWrites + 1
+			turn.cvars[name] = (turn.cvars[name] or 0) + 1
+		end
+	end
+	hooksecurefunc("SetCVar", Count)
+	if C_CVar and C_CVar.SetCVar then hooksecurefunc(C_CVar, "SetCVar", Count) end
+	local plates = CreateFrame("Frame")
+	plates:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+	plates:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+	plates:SetScript("OnEvent", function()
+		local m = turn.m
+		if m then m.plateEvents = m.plateEvents + 1 end
+	end)
+end
+turn.meter:SetScript("OnUpdate", function(_, elapsed)
+	local m = turn.m
+	if not m then return end
+	local n = m.n + 1
+	m.n = n
+	m.frame[n] = elapsed * 1000
+	local metric = ns.ProfileGameMetric
+	m.ours[n] = metric and metric("addon", "LastTime") or -1
+	m.all[n] = metric and metric("overall", "LastTime") or -1
+	local kb = collectgarbage("count")
+	if kb >= m.kbLast then m.kbMade = m.kbMade + kb - m.kbLast else m.collections = m.collections + 1 end
+	m.kbLast = kb
+	if ns.ShoulderDriveResting and ns.ShoulderDriveResting() then m.resting = m.resting + 1 end
+end)
+local function TurnStart()
+	TurnHook()
+	for k in pairs(turn.cvars) do turn.cvars[k] = nil end
+	turn.m = { n = 0, frame = {}, ours = {}, all = {}, kbLast = collectgarbage("count"), kbMade = 0, collections = 0,
+		resting = 0, plateEvents = 0, cvarWrites = 0, at = GetTime() }
+	turn.meter:Show()
+end
+local function Pct(list, share)
+	local sorted = {}
+	for i = 1, #list do sorted[i] = list[i] end
+	table.sort(sorted)
+	return sorted[math.max(1, math.ceil(#sorted * share))] or 0
+end
+-- The window's figures: logged, and handed back for the comparison lines.
+local function TurnStop(r, label)
+	turn.meter:Hide()
+	local m = turn.m
+	turn.m = nil
+	if not m or m.n == 0 then
+		r:Log(label .. ": nothing measured")
+		return nil
+	end
+	local seconds = math.max(0.1, GetTime() - m.at)
+	local sum, over16, over33, over50, oursSum, allSum, oursOver2, oursIn33 = 0, 0, 0, 0, 0, 0, 0, 0
+	for i = 1, m.n do
+		local ms = m.frame[i]
+		sum, oursSum, allSum = sum + ms, oursSum + math.max(0, m.ours[i]), allSum + math.max(0, m.all[i])
+		if ms > 16.7 then over16 = over16 + 1 end
+		if ms > 33.4 then over33 = over33 + 1 oursIn33 = oursIn33 + math.max(0, m.ours[i]) end
+		if ms > 50 then over50 = over50 + 1 end
+		if m.ours[i] > 2 then oursOver2 = oursOver2 + 1 end
+	end
+	local f = {
+		label = label, frames = m.n, fps = m.n / seconds, avg = sum / m.n, p95 = Pct(m.frame, 0.95),
+		worst = Pct(m.frame, 1), over16 = over16, over33 = over33, over50 = over50,
+		ours = oursSum / m.n, oursP95 = Pct(m.ours, 0.95), oursWorst = Pct(m.ours, 1), oursOver2 = oursOver2,
+		all = allSum / m.n, kbs = m.kbMade / seconds, collections = m.collections,
+		resting = m.resting / m.n, plates = m.plateEvents / seconds, cvars = m.cvarWrites / seconds,
+	}
+	local cvars = {}
+	for name, count in pairs(turn.cvars) do cvars[#cvars + 1] = ("%s %d"):format(name, count) end
+	table.sort(cvars)
+	r:Log(("%s: %d frames, %.0f fps; frame %.1f ms average, p95 %.1f, worst %.1f; over 16 ms %d, over 33 %d, over 50 %d"
+		.. "; us %.3f ms a frame (p95 %.2f, worst %.2f, %d frames over 2 ms; %.2f ms a frame in the frames over 33),"
+		.. " all addons %.3f; Lua memory made %.0f KB a second (every addon), %d collection steps seen; Shoulder Cam driver resting %.0f%%"
+		.. " of frames; plates come or gone %.1f a second; CVar writes %.1f a second%s"):format(label, f.frames, f.fps,
+		f.avg, f.p95, f.worst, over16, over33, over50, f.ours, f.oursP95, f.oursWorst, oursOver2,
+		over33 > 0 and oursIn33 / over33 or 0, f.all, f.kbs, f.collections, f.resting * 100, f.plates, f.cvars,
+		#cvars > 0 and (" (" .. table.concat(cvars, ", ") .. ")") or ""))
+	return f
+end
+-- The camera turning (MoveViewLeftStart/Right at a share of its yaw speed),
+-- or stopped.
+local function TurnCamera(way, speed)
+	pcall(MoveViewLeftStop)
+	pcall(MoveViewRightStop)
+	turn.turning = way
+	if way == "left" then pcall(MoveViewLeftStart, speed) elseif way == "right" then pcall(MoveViewRightStart, speed) end
 end
 
 local function TrackerEntry()
@@ -831,6 +940,115 @@ ns.TestKit.Define({
 					end)
 				end
 			end },
+		-- Turning the camera standing still (the user, 2026-12-02: turning in
+		-- Stormwind "really laggy", "a lot more jittery now" since the day's
+		-- performance changes). Short bursts, the test turning (no long turning:
+		-- a few seconds each, way and back). Each burst measured with our
+		-- profiler off, then the same with the day's changes turned back
+		-- (ns.perfOld: the plate keeper, the marks check, the tooltip hold, the
+		-- pace's slower questions, Shoulder Cam's resting), with Shoulder Cam
+		-- off, and once profiled for its rows.
+		{ key = "turn", title = "turning the camera: frame times, and with each of the day's changes turned back",
+			seconds = 45, say = "The test turns the camera by itself in short bursts (about 25 s in all). Hands off.",
+			handsOff = true,
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: turning is measured out of one") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				local SPEED, SETTLE, MEASURE = 0.75, 0.8, 2.5
+				local shoulderOn = ns.db and ns.db.shoulderCam and true or false
+				r:Log(("Shoulder Cam %s (Frames follow you %s), Range Vision %s (target %s), plates up %d, fps %.0f, "
+					.. "Tooltips page %s"):format(tostring(shoulderOn), tostring(ns.db and ns.db.shoulderCamFrames),
+					tostring(ns.RangeHintOn and ns.RangeHintOn()), tostring(UnitExists("target")),
+					C_NamePlate and #C_NamePlate.GetNamePlates() or 0, GetFramerate(),
+					tostring(ns.TooltipsHandled and ns.TooltipsHandled())))
+				local way = "left"
+				local results = {}
+				local function Window(label, old, opts)
+					opts = opts or {}
+					if InCombatLockdown() then return nil end
+					ns.perfOld = old
+					if opts.before then opts.before() end
+					if not opts.still then
+						TurnCamera(way, SPEED)
+						way = way == "left" and "right" or "left"
+					end
+					r:Sleep(opts.settle or SETTLE)
+					local before = ns.lastProfile
+					if opts.profiled then ns.StartProfile(MEASURE + 5, true, false) end
+					TurnStart()
+					r:Sleep(MEASURE)
+					local f = TurnStop(r, label)
+					local summary = opts.profiled and StopQuiet(before)
+					TurnCamera(nil)
+					ns.perfOld = nil
+					if opts.after then opts.after() end
+					if f then results[#results + 1] = f end
+					r:Sleep(0.6) -- (the turn's ease out)
+					return f, summary
+				end
+				local ALL = { plateKeeper = true, markCheck = true, tooltip = true, pace = true, shoulder = true }
+				local base = Window("still (control)", nil, { still = true })
+				local turning = Window("turning, as is", nil)
+				local allBack = Window("turning, the day's changes turned back", ALL)
+				local again = Window("turning, as is (again)", nil)
+				Window("turning, plate keeper as before (every plate every frame, no hooks)", { plateKeeper = true })
+				Window("turning, Shoulder Cam never resting (as before)", { shoulder = true })
+				Window("turning, marks check, tooltip hold, pace questions as before",
+					{ markCheck = true, tooltip = true, pace = true })
+				if shoulderOn then
+					Window("turning, Shoulder Cam off", nil, { settle = 1.6, before = function()
+						r:Set("shoulderCam", false)
+						ns.ApplyShoulderCam()
+					end, after = function()
+						ns.db.shoulderCam = true
+						ns.ApplyShoulderCam()
+					end })
+				end
+				-- (Profiled: its rows, what kept the pace busy, the keepers' counts.)
+				local _, summary = Window("turning, profiled (its own cost in: not compared)", nil, { profiled = true })
+				if summary then
+					local rows = {}
+					for _, row in ipairs(summary.sections or {}) do
+						rows[#rows + 1] = row
+						for _, child in ipairs(row.children or {}) do
+							rows[#rows + 1] = { name = "  > " .. child.name, ms = child.ms, calls = child.calls,
+								worst = child.worst, kb = child.kb }
+						end
+					end
+					table.sort(rows, function(a, b) return (a.ms or 0) > (b.ms or 0) end)
+					r:Log(("turning, profiled: %.3f ms a frame in the rows at %.0f fps, %.1f KB a second"):format(
+						summary.total or 0, summary.fps or 0, summary.kb or 0))
+					for i = 1, math.min(20, #rows) do
+						local row = rows[i]
+						r:Log(("  %s: %.4f ms a frame, %.2f calls a frame, worst %.2f ms, %.1f KB a second"):format(row.name,
+							row.ms or 0, row.calls or 0, row.worst or 0, row.kb or 0))
+					end
+					table.sort(rows, function(a, b) return (a.worst or 0) > (b.worst or 0) end)
+					local worst = {}
+					for i = 1, math.min(8, #rows) do worst[i] = ("%s %.2f"):format(rows[i].name, rows[i].worst or 0) end
+					r:Log("  worst single calls (ms): " .. table.concat(worst, "; "))
+					local counts = {}
+					for name, perFrame in pairs(summary.counts or {}) do
+						if name:find("^tick busy:") or name:find("^plate keeper:") or name:find("^plate parts:")
+							or name:find("^slow checks") then
+							counts[#counts + 1] = ("%s %.2f"):format(name, perFrame)
+						end
+					end
+					table.sort(counts)
+					r:Log("  counts a frame: " .. (#counts > 0 and table.concat(counts, "; ") or "none"))
+				end
+				if not (base and turning and allBack and again) then return r:Skip("a fight cut the windows short") end
+				-- (The answer: today's code against the day's changes turned back, both
+				-- "as is" windows against it so drift shows.)
+				r:Log(("ANSWER: turning, frame p95 %.1f / %.1f ms as is vs %.1f turned back (still %.1f); us %.3f / %.3f ms a "
+					.. "frame vs %.3f, our worst %.2f / %.2f vs %.2f"):format(turning.p95, again.p95, allBack.p95, base.p95,
+					turning.ours, again.ours, allBack.ours, turning.oursWorst, again.oursWorst, allBack.oursWorst))
+				local client, build = Client()
+				Save({ step = "turn", label = "turning the camera", at = time(), client = client, build = build,
+					windows = results, plates = C_NamePlate and #C_NamePlate.GetNamePlates() or 0 })
+				r:Verdict(#results >= 4, ("turning measured in %d windows"):format(#results))
+			end },
 		-- Range Vision's cost, look by look (the user, 2026-12-02: before, its
 		-- looks' loop was 0.053 ms and 110.7 KB a second standing still, run
 		-- q800f). Each look's draw alone on a Range Look Style preview stage
@@ -924,5 +1142,144 @@ ns.TestKit.Define({
 					("standing still: nothing each frame (Range Hint's motion seen %d of 50, the looks %d of 50)"):format(
 					perFrameSeen, looksSeen))
 			end },
+		-- What the game's frame costs with Cinematic out of it, against as is:
+		-- run qfb78 (2026-12-02) put us at 1.5-2.5 ms of a 36-44 ms frame in
+		-- Stormwind, the day's changes turned back no better, yet the frame
+		-- rate standing still there went 38 -> 27 -> 28 fps over the day. Work
+		-- the game does for our calls (layout after SetPoint, drawing) isn't in
+		-- our ms: only a frame with us paused shows it. Mostly standing still
+		-- (no turning needed for the frame rate), two short turning pairs.
+		{ key = "floor", title = "the frame with Cinematic paused, plate layout off, Range Vision off, CineMode off",
+			seconds = 75, say = "Standing still, then two short camera turns by the test. Hands off.", handsOff = true,
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				local MEASURE, results = 3, {}
+				local paused = false
+				local function Pause(on)
+					if on == paused or not ns.Suspend then return end
+					ns.suspendQuiet = true
+					if on then ns.Suspend("perf test: the frame without us") else ns.Resume() end
+					ns.suspendQuiet = nil
+					paused, turn.paused = on, on
+					-- (Resumed: CineMode back on the next tick, then its fade done before measuring.)
+					if not on then
+						Within(r, 4, function() return ns.lastCinematic end)
+						r:Sleep(2)
+					end
+				end
+				local function Window(label, opts)
+					opts = opts or {}
+					if InCombatLockdown() then return nil end
+					if opts.before then opts.before() end
+					if opts.turn then TurnCamera(opts.turn, 0.75) end
+					r:Sleep(opts.settle or 2)
+					TurnStart()
+					r:Sleep(opts.turn and 2.5 or MEASURE)
+					local f = TurnStop(r, label)
+					TurnCamera(nil)
+					if opts.after then opts.after() end
+					if f then results[#results + 1] = f end
+					r:Sleep(opts.turn and 0.6 or 0)
+					return f
+				end
+				-- (Measured where you stand, no plate count asked for: run q5c28 waited for 20 plates with
+				-- "def more than 20 people" around (the user) and 5 plates up; players have plates only with
+				-- the friendly plate settings on, which Cinematic itself sets. Logged, so runs compare.)
+				local cvars = {}
+				for _, name in ipairs({ "nameplateShowFriends", "nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs",
+					"nameplateShowEnemies", "nameplateShowAll", "nameplateMaxDistance" }) do
+					cvars[#cvars + 1] = ("%s %s"):format(name, tostring(GetCVar(name)))
+				end
+				r:Log("plate settings now: " .. table.concat(cvars, ", "))
+				local plateLayoutWas = ns.db.plateLayout
+				local rangeWas = ns.db.handleRangeHint
+				r:Log(("plate layout (Nameplate Style's) %s, Range Vision %s, plates up %d"):format(tostring(plateLayoutWas),
+					tostring(rangeWas), C_NamePlate and #C_NamePlate.GetNamePlates() or 0))
+				local a1 = Window("still, as is", { settle = 1 })
+				local p1 = Window("still, Cinematic paused", { before = function() Pause(true) end, settle = 2.5,
+					after = function() Pause(false) end })
+				local a2 = Window("still, as is (again)", { settle = 2.5 })
+				if plateLayoutWas then
+					Window("still, plate layout off", { before = function()
+						r:Set("plateLayout", false)
+						if ns.PlateLayoutChanged then ns.PlateLayoutChanged() end
+					end, after = function()
+						ns.db.plateLayout = plateLayoutWas
+						if ns.PlateLayoutChanged then ns.PlateLayoutChanged() end
+					end })
+				end
+				if rangeWas then
+					Window("still, Range Vision off", { before = function()
+						r:Set("handleRangeHint", false)
+						if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+					end, after = function()
+						ns.db.handleRangeHint = rangeWas
+						if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+					end })
+				end
+				if Cinematic_ToggleCineMode then
+					Window("still, CineMode off", { before = function() Cinematic_ToggleCineMode() end, settle = 2.5,
+						after = function()
+							-- (Back on only once it was seen off: a toggle the tick hasn't taken yet isn't toggled twice.)
+							local off = Within(r, 4, function() return not ns.lastCinematic end)
+							r:Log(("  CineMode seen off: %s"):format(tostring(off)))
+							if off then Cinematic_ToggleCineMode() end
+						end })
+				end
+				local a3 = Window("still, as is (third)", { settle = 2.5 })
+				local p2 = Window("still, Cinematic paused (again)", { before = function() Pause(true) end, settle = 2.5,
+					after = function() Pause(false) end })
+				local t1 = Window("turning, as is", { turn = "left", settle = 2 })
+				local tp1 = Window("turning, Cinematic paused", { turn = "right", before = function() Pause(true) end,
+					settle = 2, after = function() Pause(false) end })
+				-- (The replay bench, city walk: c0d28d6 put the plate names' font on twice, 0 -> 12 SetFont a
+				-- second, every plate coming and going. As before it, turning.)
+				Window("turning, plate names' font set once (as before c0d28d6)", { turn = "right", settle = 2,
+					before = function() ns.perfOld = { nameFont = true } end, after = function() ns.perfOld = nil end })
+				local t2 = Window("turning, as is (again)", { turn = "left", settle = 2 })
+				local tp2 = Window("turning, Cinematic paused (again)", { turn = "right", before = function() Pause(true) end,
+					settle = 2, after = function() Pause(false) end })
+				Pause(false)
+				if not (a1 and p1 and a2 and a3 and p2 and t1 and tp1 and t2 and tp2) then
+					return r:Skip("a fight cut the windows short")
+				end
+				local function Avg(list, key)
+					local sum = 0
+					for _, f in ipairs(list) do sum = sum + f[key] end
+					return sum / #list
+				end
+				r:Log(("ANSWER: still, frame %.1f ms as is vs %.1f paused (fps %.0f vs %.0f); turning %.1f vs %.1f (p95 %.1f vs "
+					.. "%.1f, over 33 ms %.0f vs %.0f a window); our own ms as is %.2f still, %.2f turning"):format(
+					Avg({ a1, a2, a3 }, "avg"), Avg({ p1, p2 }, "avg"), Avg({ a1, a2, a3 }, "fps"), Avg({ p1, p2 }, "fps"),
+					Avg({ t1, t2 }, "avg"), Avg({ tp1, tp2 }, "avg"), Avg({ t1, t2 }, "p95"), Avg({ tp1, tp2 }, "p95"),
+					Avg({ t1, t2 }, "over33"), Avg({ tp1, tp2 }, "over33"), Avg({ a1, a2, a3 }, "ours"), Avg({ t1, t2 }, "ours")))
+				local client, build = Client()
+				Save({ step = "floor", label = "the frame without us", at = time(), client = client, build = build,
+					windows = results })
+				local back = Within(r, 4, function() return ns.lastCinematic end)
+				r:Verdict(not ns.IsSuspended() and back and true or false,
+					("Cinematic running again (%s) and CineMode on after (%s)"):format(tostring(not ns.IsSuspended()),
+					tostring(back)))
+			end },
 	},
+	putBack = function()
+		ns.perfOld = nil
+		-- (Step 18 cut short while it had us paused: running again.)
+		if turn.paused and ns.IsSuspended and ns.IsSuspended() then
+			turn.paused = nil
+			ns.suspendQuiet = true
+			ns.Resume()
+			ns.suspendQuiet = nil
+		end
+		turn.meter:Hide()
+		turn.m = nil
+		if turn.turning then
+			TurnCamera(nil)
+			return "turning stopped"
+		end
+		pcall(MoveViewLeftStop)
+		pcall(MoveViewRightStop)
+		return "nothing to put back"
+	end,
 })

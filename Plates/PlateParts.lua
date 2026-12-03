@@ -530,7 +530,8 @@ local function SetNameFont(text, object, file, size, scale, flags)
 		-- (A size set on the name itself wins over its object: once a name's own font was put back by size
 		-- (PlateRowLook.lua's NameBack), our family left it at 17.5 for 80%, run q6bb8. Read back, set too.)
 		local okF, _, nowSize = pcall(text.GetFont, text)
-		if not (okF and nowSize and math.abs(nowSize - size * scale) < 0.05) then
+		-- (ns.perfOld.nameFont: not read back, as before c0d28d6: Dev/PerfTest.lua step 18 weighs it.)
+		if not (okF and nowSize and math.abs(nowSize - size * scale) < 0.05) and not (ns.perfOld and ns.perfOld.nameFont) then
 			pcall(text.SetFont, text, file, size * scale, flags or "")
 		end
 	else
@@ -3824,7 +3825,9 @@ function ns.plateMarkCheck.WhenTick()
 	-- none for moving either. For those, only the plates whose fitting rows
 	-- changed: every plate's mark redone twice a second was 1.5 ms and 5 KB a
 	-- check with 40 plates in Stormwind, run q2b27 2026-12-02.)
-	if UpdateWhen() then
+	-- (ns.perfOld.markCheck: as before f772b3c, every plate each check:
+	-- Dev/PerfTest.lua's turn step weighs it against today's.)
+	if UpdateWhen() or (ns.perfOld and ns.perfOld.markCheck and (AggroRowsOn() or DistanceRowsOn())) then
 		RefreshMarks()
 	elseif AggroRowsOn() or DistanceRowsOn() then
 		ns.shownMarkRows.at = nil -- (as RefreshMarks: rows looked at again)

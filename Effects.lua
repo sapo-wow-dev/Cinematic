@@ -800,7 +800,9 @@ end
 plateKeeper.ROLL = 8
 ns.platesKeeper = plateKeeper -- (Tools/offline/platekeeperroll.lua)
 local function PlateSetByGame(frame)
-	if frame and fadedPlates[frame] then plateKeeper.Check(frame, ns.profiling, true) end
+	if frame and fadedPlates[frame] and not (ns.perfOld and ns.perfOld.plateKeeper) then
+		plateKeeper.Check(frame, ns.profiling, true)
+	end
 end
 for _, name in ipairs({ "CompactUnitFrame_UpdateCenterStatusIcon", "DefaultCompactUnitFrameSetup",
 	"DefaultCompactMiniFrameSetup" }) do
@@ -812,7 +814,9 @@ end
 ns.SetOnUpdate(plateKeeper, ns.Profiled("Plate keeper", function(self)
 	local profiling = ns.profiling -- (how many it holds, and how often the game moved one: /cine debug perf 12)
 	local pace = ns.Pace and ns.Pace()
-	if not pace or pace.fight then
+	-- (ns.perfOld.plateKeeper: as before f772b3c, every plate every frame, no
+	-- hooks: Dev/PerfTest.lua's turn step weighs it against today's.)
+	if not pace or pace.fight or (ns.perfOld and ns.perfOld.plateKeeper) then
 		self.cursor = nil
 		for frame in pairs(fadedPlates) do
 			if not plateKeeper.Check(frame, profiling) then fadedPlates[frame] = nil end

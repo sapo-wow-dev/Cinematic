@@ -3997,9 +3997,10 @@ local FollowStep = ns.Profiled("Shoulder Cam follower", function(_, elapsed)
 	-- a turn to a clicked target or a shoulder swap is under way.)
 	if followRest.steady and not followRest.moved and GetTime() < followRest.nextLook and not swapBy
 		and GetTime() >= pushOver and not aim.clickX and not (sideNow and math.abs(sideNow) < 1 and blend > 0)
-		and followRest.Same() then
+		and followRest.Same() and not (ns.perfOld and ns.perfOld.shoulder) then
 		return
 	end
+	if ns.perfOld and ns.perfOld.shoulder then followRest.rewalk = true end -- (what hangs on what afresh, as before 47020a0)
 	followRest.moved = false
 	local placed = false
 	local target = TargetShift()
@@ -4134,6 +4135,9 @@ local function SoftPending(yours)
 	return false
 end
 local function Settled()
+	-- (ns.perfOld.shoulder: never resting, every frame a full one as before
+	-- 9348222 and 1928aa6: Dev/PerfTest.lua's turn step weighs it against today's.)
+	if ns.perfOld and ns.perfOld.shoulder then return false end
 	if drive.offset then
 		if demo or ns.shoulderTestHold or (ns.DialogueUICameraOn and ns.DialogueUICameraOn()) then return false end
 		-- (The offset: all the way in or out, not waiting for you, no form swap or push.)
@@ -4275,6 +4279,8 @@ end
 function ns.ShoulderDriveState()
 	return { offset = drive.offset, follow = drive.follow, resting = drive.resting, shown = poller:IsShown() }
 end
+-- (Resting this frame, no table made: /cine debug perf 16 reads it each frame.)
+function ns.ShoulderDriveResting() return drive.resting and poller:IsShown() end
 
 -- The game's floating combat text (Blizzard_CombatText, loaded when it's
 -- turned on): each message is a text on its CombatText frame that the game

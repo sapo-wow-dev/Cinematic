@@ -4257,7 +4257,8 @@ end
 idleTick.TOOLTIP_HOLD = 1
 function idleTick.TooltipHolds()
 	return ns.TooltipsHandled ~= nil and ns.TooltipsHandled() and Flag(GameTooltip:IsShown())
-		and GetTime() - (ns.tooltipShownAt or -math.huge) < idleTick.TOOLTIP_HOLD or false
+		and ((ns.perfOld and ns.perfOld.tooltip) or GetTime() - (ns.tooltipShownAt or -math.huge) < idleTick.TOOLTIP_HOLD)
+		or false
 end
 -- (Profiling only: the first of ns.Pace's reasons that holds.)
 function idleTick.BusyWhy(now, fight, cine, mouseMoved, unitParts)
@@ -4316,7 +4317,8 @@ function ns.Pace()
 		or ns.playerMoving or ns.stopWhileGliding
 		or (mouseMoved and (cine or unitParts))
 	if not busy then
-		if not (pace.quiet and pace.slowAt and now - pace.slowAt < idleTick.CINE) then
+		-- (ns.perfOld.pace: asked every frame as before 9348222, Dev/PerfTest.lua's turn step.)
+		if not (pace.quiet and pace.slowAt and now - pace.slowAt < idleTick.CINE) or (ns.perfOld and ns.perfOld.pace) then
 			pace.slowAt = now
 			pace.slowBusy = ns.OnTaxi() or Flag(UnitIsDeadOrGhost("player")) or IsModifierKeyDown()
 				or (ns.IsChatActive and ns.IsChatActive()) or idleTick.TooltipHolds()
