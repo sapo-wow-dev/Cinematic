@@ -1542,12 +1542,18 @@ local function Pick(def, arg)
 	local wanted, steps, left = {}, {}, {}
 	local full = (arg or ""):find("full") ~= nil
 	-- (Whole words only: an addon kit run's "Bartender4" isn't step 4.)
+	-- (A step's key picks it too, "perf tickpace": a number moves when a
+	-- session adds a step before it; run q7d17 2026-12-03 asked for 18 and
+	-- got another step. A word that's no step's key is left to the test.)
+	local keys = {}
+	for _, step in ipairs(def.steps) do if step.key then keys[step.key] = true end end
 	for word in (arg or ""):gmatch("%S+") do
-		if word:match("^%d+$") then wanted[tonumber(word)] = true end
+		if word:match("^%d+$") then wanted[tonumber(word)] = true
+		elseif keys[word] then wanted[word] = true end
 	end
 	for i, step in ipairs(def.steps) do
 		if next(wanted) then
-			if wanted[i] then steps[#steps + 1] = { step = step, number = i } end
+			if wanted[i] or wanted[step.key] then steps[#steps + 1] = { step = step, number = i } end
 		elseif step.proven and not full then
 			left[#left + 1] = ("%s (%s)"):format(step.key, step.proven)
 		else

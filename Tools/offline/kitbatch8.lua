@@ -139,6 +139,14 @@ end
 local plan = Kit.StepPlan("taintopen", "3 4 11 12")
 Check("taintopen 3 4 11 12: reload + ours, reload + fight", plan and #plan == 4 and plan[2].key == "ours"
 	and plan[4].key == "fight", plan and #plan)
+-- A step's key picks it too (a number moves when a step is added before it:
+-- run q7d17 2026-12-03 asked perf for 18 and got "turn"); other words left alone.
+local perfPlan = Kit.StepPlan("perf", "tickpace")
+Check("perf tickpace: that step only, by its key", perfPlan and #perfPlan == 1 and perfPlan[1].key == "tickpace",
+	perfPlan and #perfPlan)
+local mixed = Kit.StepPlan("taintopen", "ours 11 Bartender4")
+Check("taintopen ours 11 Bartender4: the key and the number, the addon word left", mixed and #mixed == 2
+	and mixed[1].key == "ours" and mixed[2].number == 11, mixed and #mixed)
 
 for _, warning in ipairs(wow.warnings) do
 	if warning:find("Dev/", 1, true) then Check("load: " .. warning, false) end
