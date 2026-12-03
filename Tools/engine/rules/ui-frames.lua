@@ -728,6 +728,19 @@ return {
 
   -- Minimap ----------------------------------------------------------------
   {
+    id = "forever.minimap.target-filter-marks-soft-target",
+    area = "minimap",
+    clients = { "forever" },
+    api = { "Enum.MinimapTrackingFilter.Target", "C_Minimap.GetTrackingFilter", "C_Minimap.SetTracking", "softenemy", "minimapTrackingShowAll" },
+    when = "always",
+    rule = "The minimap's tracking list has a \"Target\" entry (filterID 16384, index 21 of 24 on a level 30 druid) that is ON while the game's menu never lists it (CONDITIONAL_FILTERS, not OPTIONAL: listed only with CVar minimapTrackingShowAll=1) and its Uncheck all turns it back on. It marks your soft enemy target on the minimap with a gold-and-red mark even with no hard target. GetDefaultTrackingValue(Target) says false though it's on. C_Minimap.SetTracking(index, false/true) from an addon, out of combat, turns it off and on (active reads back). Focus Target (32768) is off and filtered out. With the filter off the mark is gone while the same soft target is held; on again, it is back (run q4589). The soft enemy target itself drops and comes back every 1-2 s at an arc/range edge with nothing done (a SetTracking call and a screenshot don't cause it).",
+    works = { "C_Minimap.SetTracking(<Target index>, false) out of combat" },
+    status = "tested",
+    tested = "2026-12-03",
+    proof = "/cine debug minimaptarget runs qf0e1 and q4589 2026-12-03 (Forever 71139): soft-only Venom Web Spider, mark in WoWScrnShot_120326_102028; soft-only Starving Dire Wolf held, no mark with the filter off (WoWScrnShot_120326_103800), mark with it on (WoWScrnShot_120326_103803); hold A (nothing done) lost the soft target too",
+    source = "Blizzard_Minimap/Camelot/MinimapConstants.lua, Mainline/Minimap.lua:620,743; ledger Tools/tests/minimap-target.md",
+  },
+  {
     id = "forever.minimap.addon-buttons-by-taint",
     area = "minimap",
     clients = { "forever" },
