@@ -123,10 +123,19 @@ local held, polled = {}, {}
 local keeper = CreateFrame("Frame")
 keeper:Hide()
 -- (For Tools/offline/platekeeper.lua.)
-ns.platePartsKept = { held = held, polled = polled, keeper = keeper }
+-- (heldOn: [part frame] = the unit frame it was faded on, Fade's 4th
+-- argument; the sweep lets go parts whose unit frame isn't on a plate now.)
+ns.platePartsKept = { held = held, polled = polled, keeper = keeper, heldOn = {} }
 do
 local SWEEP = 0.5
-local sweepAt = 0
+-- (The whole walk, every plate's every part's fields, only every FULL_WALK
+-- seconds as a backstop (a part's frame swapped on its unit frame, a part
+-- faded with no unit frame named): ~0.86 ms a sweep at 40 plates, /perf
+-- 2026-12-03. Between, each held part's unit frame looked up among the plates.)
+local FULL_WALK = 10
+ns.platePartsKept.FULL_WALK = FULL_WALK
+local sweepAt, fullAt = 0, 0
+local onPlate = {}
 local function PutBack(frame, wanted)
 	-- (A secret alpha can't be compared: set ours again.)
 	local alpha = frame:GetAlpha()
@@ -145,9 +154,32 @@ end
 -- and a fresh table each 0.5 s before, 2026-12-02.)
 local up = {}
 local function MarkUp(frame) up[frame] = true end
-local function LetGoOrphans()
+local function LetGoOrphans(now)
 	local ok, plates = pcall(C_NamePlate.GetNamePlates)
 	if not ok or type(plates) ~= "table" then return end
+	local fade, heldOn = ns.platePartsKept.Fade, ns.platePartsKept.heldOn
+	now = now or GetTime()
+	-- (ns.perfOld.keeper: the whole walk every sweep, as before, for the bench.)
+	local full = now >= fullAt or (ns.perfOld and ns.perfOld.keeper)
+	if not full then
+		for _, plate in ipairs(plates) do
+			local unitFrame = plate.UnitFrame
+			if unitFrame then onPlate[unitFrame] = true end
+		end
+		for frame in pairs(held) do
+			local unitFrame = heldOn[frame]
+			if unitFrame == nil then
+				full = true -- (no unit frame named: the whole walk finds it)
+			elseif not onPlate[unitFrame] then
+				fade(frame, 1)
+				ns.ProfileCount("plate parts: let go, no plate")
+			end
+		end
+		wipe(onPlate)
+		if not full then return end
+	end
+	fullAt = now + FULL_WALK
+	if ns.profiling then ns.ProfileCount("plate parts: the whole walk") end
 	wipe(up)
 	for _, plate in ipairs(plates) do
 		local unitFrame = plate.UnitFrame
@@ -157,7 +189,6 @@ local function LetGoOrphans()
 			end
 		end
 	end
-	local fade = ns.platePartsKept.Fade
 	for frame in pairs(held) do
 		if not up[frame] then
 			fade(frame, 1)
@@ -174,7 +205,7 @@ function ns.platePartsKept.Tick(self)
 	local started = ns.profiling and debugprofilestop()
 	if now >= sweepAt then
 		sweepAt = now + SWEEP
-		LetGoOrphans()
+		LetGoOrphans(now)
 		for frame, wanted in pairs(held) do
 			if started then ns.ProfileCount("plate parts: held, by the sweep") end
 			if PutBack(frame, wanted) and not polled[frame] then
@@ -236,7 +267,9 @@ end
 -- solid white when let go at 1). [part frame] = alpha.
 local own = {}
 
-local function Fade(frame, alpha, poll)
+-- (unitFrame: the one it's a part of, for the keeper's sweep; nil: found by
+-- its whole walk, every FULL_WALK seconds.)
+local function Fade(frame, alpha, poll, unitFrame)
 	if alpha < 1 then
 		if not held[frame] then
 			local base = frame:GetAlpha()
@@ -244,9 +277,11 @@ local function Fade(frame, alpha, poll)
 		end
 		held[frame] = alpha * own[frame]
 		polled[frame] = poll or nil
+		ns.platePartsKept.heldOn[frame] = unitFrame
 		frame:SetAlpha(held[frame])
 	elseif held[frame] then
 		held[frame], polled[frame] = nil, nil -- (let go: back to the game's own, then the game's again)
+		ns.platePartsKept.heldOn[frame] = nil
 		local base = own[frame] or 1
 		frame:SetAlpha(base)
 		own[frame] = nil
@@ -1370,9 +1405,12 @@ local function ApplyPlate(plate, personal)
 		-- going on it, HealVisionFrames.lua's PlateLayersOf; let go of here
 		-- without touching its alpha, or the keeper put ours back over it.)
 		if healHeld and part == "CastBar" then
-			EachPartFrame(unitFrame, part, function(frame) held[frame], own[frame], polled[frame] = nil, nil, nil end)
+			EachPartFrame(unitFrame, part, function(frame)
+				held[frame], own[frame], polled[frame] = nil, nil, nil
+				ns.platePartsKept.heldOn[frame] = nil
+			end)
 		else
-			EachPartFrame(unitFrame, part, Fade, level, ns.platePartsKept.Polled(unitFrame, part))
+			EachPartFrame(unitFrame, part, Fade, level, ns.platePartsKept.Polled(unitFrame, part), unitFrame)
 		end
 	end
 	-- (A level box faded away: the layout moves crowd control in beside the bar,
@@ -3567,6 +3605,7 @@ local settled = {}
 -- by an event between checks makes the next check refresh it again.
 -- (On ns: this file's main chunk is at Lua's 200 locals.)
 ns.plateMarkCheck = { sig = setmetatable({}, { __mode = "k" }), stamp = setmetatable({}, { __mode = "k" }) }
+ns.plateMarkCheck.levels = levels -- (for Tools/offline/platemarkskip.lua: the parts' levels)
 local easer = CreateFrame("Frame")
 easer:Hide()
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
@@ -3841,6 +3880,21 @@ function ns.plateMarkCheck.Changed(plate)
 	end
 	return changed
 end
+-- Whether a plate's unit plainly can't attack you (the game says no, not
+-- secret) and its last rows had no aggro or tapped row: the When check
+-- leaves it while only those rows can change. Test: Tools/offline/platemarkskip.lua.
+function ns.plateMarkCheck.PlainlyFriend(plate)
+	local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+	if unit == nil then return false end
+	local ok, can = pcall(UnitCanAttack, "player", unit)
+	if not ok or not Known(can) or can ~= false then return false end
+	local sig = ns.plateMarkCheck.sig[plate]
+	for i = 1, sig and sig.n or 0 do
+		local base = ns.MarkRowBase(sig[i])
+		if AGGRO_ROWS[base] or base == "tapped" then return false end
+	end
+	return true
+end
 -- (On ns too, Dev/PerfTest.lua step 14 weighs one call.)
 function ns.plateMarkCheck.WhenTick()
 	if (levels.TargetArrow or 0) <= 0 then return end
@@ -3856,8 +3910,15 @@ function ns.plateMarkCheck.WhenTick()
 	elseif AggroRowsOn() or DistanceRowsOn() then
 		ns.shownMarkRows.at = nil -- (as RefreshMarks: rows looked at again)
 		local markCheck = ns.plateMarkCheck
+		-- (With no Distance row, only the aggro and tapped rows can change here,
+		-- and neither fits a unit that can't attack you: those plates are left,
+		-- unless their last rows had one (it stopped being an enemy). Every
+		-- plate's rows worked out was most of the check in a city, ~40 friendly
+		-- plates, /perf 2026-12-03. ns.perfOld.markAggro: every plate, as before.)
+		local skipFriends = not DistanceRowsOn() and not (ns.perfOld and ns.perfOld.markAggro)
 		for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
-			if ns.Reachable(plate) and markCheck.Changed(plate) then
+			if ns.Reachable(plate) and not (skipFriends and markCheck.PlainlyFriend(plate))
+				and markCheck.Changed(plate) then
 				RefreshTargetArrow(plate)
 				markCheck.sig[plate].stamp = markCheck.stamp[plate]
 			end

@@ -138,4 +138,75 @@ Tick()
 Check(walked == 60, ("15 plates, a frame between sweeps: %d parts looked at (the 60 threat glows, was every held one: %d)")
 	:format(walked, Count(kept.held)))
 
+-- The sweep's let-go by unit frame (2026-12-03): each held part remembers the
+-- unit frame it was faded on (Fade's 4th argument); the half-second sweep lets
+-- go a part whose unit frame isn't on a plate now, and walks every plate's
+-- every part only every FULL_WALK seconds (~0.86 ms a sweep at 40 plates).
+for frame in pairs(kept.held) do kept.Fade(frame, 1) end
+for i = #shown, 1, -1 do shown[i] = nil end
+local function FadeOn(u, level)
+	for _, part in ipairs(ns.PLATE_PARTS) do
+		for _, frame in ipairs(ns.PlatePartFrames(u, part)) do
+			kept.Fade(frame, level, kept.Polled(u, part), u)
+		end
+	end
+end
+local walks, letGo = 0, 0
+ns.profiling = true
+local count = ns.ProfileCount
+ns.ProfileCount = function(name)
+	if name == "plate parts: the whole walk" then walks = walks + 1 end
+	if name == "plate parts: let go, no plate" then letGo = letGo + 1 end
+end
+local function Sweep() now = now + 0.5 Tick() end
+local a, b = UnitFrame(true), UnitFrame(false)
+FadeOn(a, 0.4)
+FadeOn(b, 0.4)
+Check(kept.heldOn[a.HealthBarsContainer] == a and kept.heldOn[b.castBar] == b, "each held part knows its unit frame")
+now = now + kept.FULL_WALK + 1
+Sweep() -- (a whole walk: its time)
+walks = 0
+for _ = 1, 19 do Sweep() end
+Check(walks <= 1, ("a whole walk every %d s: %d in 9.5 s of sweeps (was every sweep: 19)"):format(kept.FULL_WALK, walks))
+-- A plate removed and its unit frame reused for another plate before the sweep:
+-- still on a plate, its parts kept (its new unit's ApplyPlate fades them).
+Gone(a)
+shown[#shown + 1] = { UnitFrame = a }
+Sweep()
+Check(kept.held[a.HealthBarsContainer] ~= nil, "a removed plate's unit frame reused: its parts kept")
+-- Removed and not reused: let go at the next sweep, not at the whole walk.
+letGo = 0
+Gone(a)
+Sweep()
+Check(kept.held[a.HealthBarsContainer] == nil and kept.held[a.name] == nil and letGo > 0,
+	("a removed plate's parts let go at the next sweep (%d let go)"):format(letGo))
+Check(a.HealthBarsContainer.a == 1, "...back at the game's own alpha")
+Check(kept.held[b.HealthBarsContainer] ~= nil, "the other plate's parts kept")
+-- A part's frame swapped on a unit frame still up: the whole walk lets the old one go.
+local old = b.HealthBarsContainer
+b.HealthBarsContainer = Part()
+Sweep()
+local keptAtSweep = kept.held[old] ~= nil
+local gone
+for i = 1, 2 * kept.FULL_WALK + 1 do
+	Sweep()
+	if kept.held[old] == nil then gone = i * 0.5 break end
+end
+Check(keptAtSweep and gone ~= nil and gone <= kept.FULL_WALK + 0.5,
+	("a part frame swapped on its unit frame: let go by the whole walk, %s s later"):format(tostring(gone)))
+Check(kept.held[b.castBar] ~= nil, "...its other parts kept")
+-- A part faded with no unit frame named: the whole walk at the next sweep.
+local loose = Part()
+b.WidgetContainer = loose
+kept.Fade(loose, 0.5)
+walks = 0
+Sweep()
+Check(walks == 1, "a part faded with no unit frame: the whole walk at the next sweep")
+-- The old code (ns.perfOld.keeper): the whole walk every sweep.
+kept.Fade(loose, 1)
+ns.perfOld, walks = { keeper = true }, 0
+for _ = 1, 4 do Sweep() end
+Check(walks == 4, ("ns.perfOld.keeper: the whole walk every sweep (%d of 4)"):format(walks))
+ns.perfOld, ns.profiling, ns.ProfileCount = nil, nil, count
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))
