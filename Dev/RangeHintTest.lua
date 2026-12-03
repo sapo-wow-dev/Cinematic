@@ -690,6 +690,61 @@ ns.TestKit.Define({
 			r:Sleep(0.3)
 			State(r, "the game's answer again")
 		end },
+		-- Only an enemy (2026-12-02, 8dbb607): a friendly target gets no mark,
+		-- no range check, no watch and no per-frame work, even with a spell
+		-- that answers for it (a heal). You are the friend: one click on the
+		-- kit's Target yourself button, then hands off.
+		{ key = "friend", title = "a friendly target (you): nothing runs, even with a heal picked",
+			proven = "qd1e6 2026-12-02 8/8 (Forever mage: Arcane Intellect answered true for you)", run = function(r)
+			local RH = ns.RangeHint
+			r:Set("handleRangeHint", true)
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			r:WaitFor("Click Target yourself", {
+				buttons = { { kind = "targetself" } },
+				check = function() return UnitExists("target") and UnitIsUnit("target", "player") end,
+			})
+			local okA, foe = pcall(UnitCanAttack, "player", "target")
+			r:Log(("the game: can attack you %s (plain %s)"):format(tostring(okA and foe), tostring(Plain(foe))))
+			local function Quiet(label)
+				local before = RH.stats.checks
+				r:Prompt("Hands off: " .. label, nil, 3, nil, true)
+				r:Sleep(3)
+				local st = RH.State()
+				r:Log(("%s: why %s, checks on %d, slow watch %s, per frame %s, checks in 3 s %d"):format(label,
+					tostring(st.why), st.checksOn or -1, tostring(st.slowWatch), tostring(st.perFrame),
+					RH.stats.checks - before))
+				r:Verdict(st.why == "not an enemy", label .. ": not an enemy (" .. tostring(st.why) .. ")")
+				r:Verdict(not st.out and RH.mark:GetAlpha() == 0, label .. ": no mark")
+				r:Verdict((st.checksOn or 0) == 0 and not st.slowWatch and not st.perFrame,
+					label .. ": no range check on, no watch, nothing each frame")
+				r:Verdict(RH.stats.checks - before == 0, label .. ": not checked again while you stand there")
+			end
+			r:Log("spell: " .. tostring(RH.Chosen()))
+			Quiet("your attack spell")
+			-- A heal on your bars that answers for you (the case the check is for).
+			local heal
+			if C_Spell and C_Spell.IsSpellHelpful and C_Spell.IsSpellInRange then
+				for slot = 1, 180 do
+					local kind, id = GetActionInfo(slot)
+					if kind == "spell" and id then
+						local okH, helpful = pcall(C_Spell.IsSpellHelpful, id)
+						local okR, answer = pcall(C_Spell.IsSpellInRange, id, "target")
+						if okH and helpful == true and okR and Plain(answer) and answer ~= nil then heal = id break end
+					end
+				end
+			end
+			if not heal then
+				r:Skip("no heal on your bars that answers for you")
+			else
+				local _, class = UnitClass("player")
+				r:Log(("heal: %s (%s), its answer for you %s"):format(heal, tostring(C_Spell.GetSpellName(heal)),
+					tostring(C_Spell.IsSpellInRange(heal, "target"))))
+				r:Set("rangeHintSpell" .. (class or "WARRIOR"), heal)
+				if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+				Quiet("a heal picked")
+			end
+			r:Shot("Range Vision, you targeted")
+		end },
 		-- Probe (2026-12-02, Discord "Range indicator" ask: a dotted trail
 		-- from the target to you). Plate positions can't be READ (rule
 		-- all.plate.position-unreadable) but our own regions can be ANCHORED
