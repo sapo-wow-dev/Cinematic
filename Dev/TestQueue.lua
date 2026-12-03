@@ -329,9 +329,13 @@ local function State() return CinematicDB.testQueueRun end
 -- "Wrapping up...", which then never wrapped up. The user, 2026-11-25.)
 local live
 
--- "Queue 2/3 (Name scaling calibration)": where the queue is and whose test
--- it is (the user, 2026-11-23: "see also the session name ... so i can tell
--- what we are testing"). A long name cut to fit the box.
+-- "Queue 2/3 - Session: Name scaling calibration": where the queue is and
+-- whose test it is (the user, 2026-11-23: "see also the session name ... so i
+-- can tell what we are testing"). Said as "Session:", in its own color, on its
+-- own line above the test (the user, 2026-12-02: "(Replay bench coverage
+-- gaps)" in brackets read as part of the test's title; "make it more
+-- obvious"). A long name cut to fit the box.
+local SESSION_COLOR = "|cff7fd4ff"
 -- (Counted in tests, not runs: a requeued test is in ids twice. Five Requeues
 -- of simhere read "Queue 5/5" as five tests, the user, 2026-12-02; now it's
 -- "Queue 1/1, try 5".)
@@ -353,7 +357,8 @@ local function Where(state, entry)
 	local name = tostring(entry and SessionOf(entry) or "?")
 	if #name > 34 then name = name:sub(1, 32) .. "..." end
 	local at, total, tries = Q.Position(state)
-	return ("Queue %d/%d%s (%s)"):format(at, total, tries > 1 and (", try " .. tries) or "", name)
+	return ("Queue %d/%d%s - Session: %s%s|r"):format(at, total, tries > 1 and (", try " .. tries) or "",
+		SESSION_COLOR, name)
 end
 
 -- While a queue runs: the kit's Stop queue button, and every kit box starts
@@ -364,7 +369,7 @@ local function Hook(on)
 	Kit.queueRequeue = on and function(run) Q.Requeue(run) end or nil
 	Kit.boxPrefix = on and function()
 		local state = State()
-		if state and state.index and state.index > 0 then return Where(state, ById(state.ids[state.index])) .. " - " end
+		if state and state.index and state.index > 0 then return Where(state, ById(state.ids[state.index])) .. "\n" end
 	end or nil
 end
 
@@ -463,7 +468,7 @@ end
 function Q.WaitFight(state, entry)
 	state.waitingFight = entry.id
 	Note(("waiting for the fight to end before id=%s (%d/%d)"):format(entry.id, state.index, #state.ids))
-	Box(("%s - %s"):format(Where(state, entry), Title(entry)),
+	Box(("%s\n%s"):format(Where(state, entry), Title(entry)),
 		"Waiting for your fight to end: it starts as soon as you're out of combat.", 1, 0.6, 0.3)
 	Q.buttons = Kit.ShowButtons({ { label = "Start anyway", big = true, fn = function() FightOver(true) end },
 		{ label = "Stop queue", fn = function() Q.Stop() end } })
@@ -497,7 +502,7 @@ function Q.WaitReload(state, entry, parts)
 	state.index = state.index - 1 -- (Next takes the same one again)
 	state.reloadFor, state.reloadedFor = entry.id, entry.id
 	Note(("reload first for id=%s: %s wanted but not loaded"):format(entry.id, table.concat(parts, ", ")))
-	Box(("%s - %s"):format(where, Title(entry)),
+	Box(("%s\n%s"):format(where, Title(entry)),
 		("Click Reload first: %s, left out by an earlier test, load again at the reload. The queue goes on after it.")
 			:format(PartNames(parts)), 1, 0.82, 0)
 	Q.buttons = Kit.ShowButtons({ { kind = "reload" }, { label = "Stop queue", fn = function() Q.Stop() end } })
@@ -536,7 +541,7 @@ function Q.Next()
 	end
 	state.current = id
 	local kind, words = Q.Needs(entry.test, entry)
-	Box(("%s - %s"):format(Where(state, entry), Title(entry)),
+	Box(("%s\n%s"):format(Where(state, entry), Title(entry)),
 		-- (Unknown said as unknown, not "Needs you": the 10:31 run, no catalog.)
 		("%s. From %s%s. Starting..."):format(kind == "off" and "Hands off: nothing to do"
 			or kind == "you" and ("Needs you: " .. words) or ("Not known if it needs you (" .. words .. ")"),
@@ -748,7 +753,7 @@ end
 function Q.StartOld(state, entry)
 	state.current, state.old = entry.id, true
 	local _, words = Q.Needs(entry.test, entry)
-	Box(("%s - %s"):format(Where(state, entry), Title(entry)),
+	Box(("%s\n%s"):format(Where(state, entry), Title(entry)),
 		("Older test: %s. From %s%s. Starting..."):format(words, entry.session or "?",
 			entry.note and entry.note ~= "" and (" (" .. entry.note .. ")") or ""), 0.55, 0.7, 1)
 	Kit.ShowButtons({ { label = "Stop queue", fn = function() Q.Stop() end } })
@@ -791,7 +796,7 @@ function Q.OldDone()
 	local pass, fail = OldResult(entry, "done")
 	if fail > 0 then state.failed = state.failed or {}; state.failed[entry.id] = true end
 	local nextEntry = ById(state.ids[(state.index or 0) + 1])
-	Box(("%s - %s done: %d PASS, %d FAIL lines."):format(Where(state, entry), Title(entry), pass, fail),
+	Box(("%s\n%s done: %d PASS, %d FAIL lines."):format(Where(state, entry), Title(entry), pass, fail),
 		nextEntry and ("Next: %s, from %s. Starting in a moment..."):format(Title(nextEntry), tostring(nextEntry.session or "?"))
 			or "That was the last one. Wrapping up...",
 		fail > 0 and 1 or 0.3, fail > 0 and 0.4 or 1, 0.3)
@@ -842,7 +847,7 @@ function Q.Requeue(run)
 	local steps = run and run.steps and #run.steps
 	local again = ("it starts over from its first step%s, your settings as before it"):format(
 		steps and steps > 1 and (" (all %d)"):format(steps) or "")
-	Box(("%s - %s requeued: %s."):format(Where(state, entry), Title(entry), again),
+	Box(("%s\n%s requeued: %s."):format(Where(state, entry), Title(entry), again),
 		nextEntry and nextEntry ~= entry and ("At the end of the queue. Next: %s, from %s. Starting in a moment...")
 			:format(Title(nextEntry), tostring(nextEntry.session or "?")) or "Starting it over in a moment...", 1, 0.82, 0)
 	Kit.ShowButtons({ { label = "Stop queue", fn = function() Q.Stop() end } })
@@ -865,7 +870,7 @@ Kit.onFinish = function(run, done, summary)
 	if state.stopped then return end
 	-- (Between tests: this one's result and what comes next, never "/reload".)
 	local nextEntry = ById(state.ids[(state.index or 0) + 1])
-	Box(("%s - %s %s: %d pass, %d fail, %d skip."):format(Where(state, entry), Title(entry),
+	Box(("%s\n%s %s: %d pass, %d fail, %d skip."):format(Where(state, entry), Title(entry),
 		done and "done" or "stopped", run.pass, run.fail, run.skip),
 		nextEntry and ("Next: %s, from %s (%s). Starting in a moment..."):format(Title(nextEntry), tostring(nextEntry.session or "?"),
 			({ off = "hands off", you = "needs you" })[Q.Needs(nextEntry.test, nextEntry)] or "not known if it needs you")

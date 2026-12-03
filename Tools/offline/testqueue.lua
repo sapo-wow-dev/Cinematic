@@ -200,9 +200,13 @@ local function RunClient(client)
 	end
 	Click(Q.buttons["Run checked"])
 	Check("Run checked closes the picker", not Q.IsOpen())
-	Check("first test's name on the box", box:find("Queue 1/3 (Session one) - Test kit check", 1, true) ~= nil, box)
+	-- (The session said as "Session:", in its color, on its own line above the
+	-- test: in brackets it read as part of the test's title. The user, 2026-12-02.)
+	local HEAD1 = "Queue 1/3 - Session: |cff7fd4ffSession one|r\n"
+	Check("first test's box: the session on its own labeled line, then the test", box:find(HEAD1 .. "Test kit check", 1, true) ~= nil, box)
+	Check("no session in brackets any more", box:find("(Session one)", 1, true) == nil, box)
 	Advance(4)
-	Check("the test's own box says where the queue is", box:find("Queue 1/3 %(Session one%) %- Test kit check, step") ~= nil, box)
+	Check("the test's own box says where the queue is", box:find(HEAD1 .. "Test kit check, step", 1, true) ~= nil, box)
 	Check("the box opens with HANDS OFF on a step the test does", box:find("^|cff7ab8ffHANDS OFF|r") ~= nil, box)
 	Check("the panel is up: the queue, HANDS OFF, the test running",
 		Q.tracker and Q.tracker:IsShown() and Q.trackerChip == "HANDS OFF", tostring(Q.trackerChip))
@@ -222,7 +226,7 @@ local function RunClient(client)
 	local reloadMid, between
 	for i, text in ipairs(boxes) do
 		if text:find("check log", 1, true) or (text:find("reload", 1, true) and i < #boxes) then reloadMid = reloadMid or text end
-		if text:find("Queue 1/3 %(Session one%) %- Test kit check done: %d+ pass") and text:find("Next: nosuchtest, from Session two", 1, true) then between = text end
+		if text:find("Queue 1/3 %- Session: |cff7fd4ffSession one|r\nTest kit check done: %d+ pass") and text:find("Next: nosuchtest, from Session two", 1, true) then between = text end
 	end
 	Check("no box says /reload or check log before the end", reloadMid == nil, reloadMid)
 	Check("between tests: the result and what's next", between ~= nil, between)
@@ -286,7 +290,7 @@ local function RunClient(client)
 	Check("Requeue: no result line, not done", Result("rq1") == nil and not CinematicDB.testQueueDone.rq1, Result("rq1"))
 	Check("Requeue: box says so and what's next", box:find("requeued: it starts over from its first step", 1, true) ~= nil
 		and box:find("At the end of the queue. Next: Test kit check (step 1)", 1, true) ~= nil, box)
-	Check("Requeue: counted in tests, not runs", box:find("Queue 1/2 (", 1, true) ~= nil, box)
+	Check("Requeue: counted in tests, not runs", box:find("Queue 1/2 - ", 1, true) ~= nil, box)
 	Check("Requeue: its log says the run doesn't count", Has(CinematicDB[run.def.key .. "Log"], "REQUEUED by you") ~= nil)
 	Advance(200)
 	local orderN, orderR
@@ -313,7 +317,7 @@ local function RunClient(client)
 		~= nil and box:find("Starting it over in a moment", 1, true) ~= nil, box)
 	Advance(7) -- (the requeue box's 3 s, then the start box's 3 s)
 	local again = Kit.Running()
-	Check("Requeue last: still one test, its second try (not \"Queue 2/2\")", box:find("Queue 1/1, try 2 (", 1, true) ~= nil, box)
+	Check("Requeue last: still one test, its second try (not \"Queue 2/2\")", box:find("Queue 1/1, try 2 - ", 1, true) ~= nil, box)
 	Check("Requeue last: it starts again now, not at the next reload", again ~= nil and again ~= run
 		and again.def.name == "kitcheck", box)
 	Check("Requeue last: the whole test, from its first step", again and again.steps and again.steps[1]
@@ -439,7 +443,7 @@ local function RunClient(client)
 	end
 	ns.TestQueueList = { { id = "qo", test = "fakeold", args = "", session = "Old one" }, { id = "qk", test = "kitcheck", args = "1", session = "S", needs = "Anywhere" } }
 	Q.Start() -- (qk's needs: both Needs you, so the queued order stays, Q.Order)
-	Check("older test: told on the box first", box:find("Queue 1/2 (Old one) - fakeold (older test)", 1, true) ~= nil
+	Check("older test: told on the box first", box:find("Queue 1/2 - Session: |cff7fd4ffOld one|r\nfakeold (older test)", 1, true) ~= nil
 		and box:find("click Done when its box says it's finished", 1, true) ~= nil, box)
 	Advance(4)
 	Check("older test: its command run, the strip up", oldRuns == 1 and Q.strip ~= nil
@@ -512,7 +516,7 @@ local function RunClient(client)
 	ns.TestQueueList = { { id = "fa", test = "kitcheck", args = "1", session = "Fighter" }, { id = "fb", test = "kitcheck", args = "1", session = "Fighter" } }
 	Q.Start()
 	Check("in a fight: the box says it waits", box:find("Waiting for your fight to end", 1, true) ~= nil
-		and box:find("Queue 1/2 (Fighter)", 1, true) ~= nil, box)
+		and box:find("Queue 1/2 - Session: |cff7fd4ffFighter|r", 1, true) ~= nil, box)
 	Advance(20)
 	Check("in a fight: nothing starts", Result("fa") == nil and Has(CinematicDB.testQueueLog, "start id=fa") == nil)
 	fight = false
