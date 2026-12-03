@@ -290,7 +290,7 @@ def convert(name, rec):
                     value = h.name(value, unit_kind_now.get(unit))
                 else:
                     value = h.text(value)
-            elif isinstance(value, str) and field in ("zone", "subzone", "cast", "chan"):
+            elif isinstance(value, str) and field in ("zone", "subzone", "cast", "chan", "tipLine2"):
                 value = h.text(value)
             parsed.append((t, "s", unit, field, value))
         elif kind in ("e", "c"):

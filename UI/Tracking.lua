@@ -248,9 +248,10 @@ function ns.HasPreyHunts()
 	return ns.isRetail and ((C_QuestLog and C_QuestLog.GetActivePreyQuest) ~= nil or next((PreyWidgetTypes())) ~= nil)
 end
 
--- Called from Frames.lua's frame update: hunting prey right now.
-function ns.IsHuntingPrey(now)
-	if now - preyCheckedAt >= PREY_CHECK_INTERVAL then
+-- Called from Frames.lua's frame update: hunting prey right now. force: look
+-- now, whatever the 1 s pace says (the simhere test's per-part timing).
+function ns.IsHuntingPrey(now, force)
+	if force or now - preyCheckedAt >= PREY_CHECK_INTERVAL then
 		preyCheckedAt = now
 		huntingPrey = ActivePreyQuest() ~= nil or ShownPreyWidget() ~= nil
 	end

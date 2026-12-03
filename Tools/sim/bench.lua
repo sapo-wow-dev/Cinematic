@@ -1218,13 +1218,36 @@ function Bench:Install()
 			end
 			return nil
 		end)
-		-- (A unit's raid marker: none unless the recording says (no
-		-- recording writes markers yet; the plates' RaidTargetFrame is hidden
-		-- in their template). The stub answered one for every unit, and
+		-- (A unit's raid marker: the recording's raidTarget (SimCore.lua
+		-- READS, recordings from 2026-12-03 on), none in an older one. The
+		-- stub answered one for every unit, and
 		-- Effects.lua's KeepRaidMarker made a kept marker on every plate:
 		-- "Plates refresh step" read 1.89 KB a call against the game's 0.057,
 		-- here-1203-0524, 2026-12-03.)
 		_G.GetRaidTargetIndex = Field("GetRaidTargetIndex", "raidTarget", nil)
+		-- (A unit's tooltip: its name and the recording's line 2, tipLine2
+		-- (SimCore.lua TipLine2: "" none, nil no tooltip data), a new table
+		-- each call as the game's. Plates/PlateGuild.lua NPCTitle reads an
+		-- NPC's title from it. An older recording has none: no data, as the
+		-- stub's empty answer was.)
+		-- (Not on a client whose docs say it has none: Classic Era reads the
+		-- title off a tooltip of its own.)
+		-- (The game's LEVEL string, enUS as the recordings are: NPCTitle drops a
+		-- "Level 90" line by it. Without it every untitled NPC read as titled
+		-- "<Level 90>" and the service kinds were worked out for it on each
+		-- plate refresh: "Plates refresh step" 0.271 KB a call against the
+		-- game's under 0.096, here-1203-0629.)
+		if rawget(_G, "LEVEL") == nil then rawset(_G, "LEVEL", "Level") end
+		if data.HasNamespace("C_TooltipInfo") ~= false then
+			_G.C_TooltipInfo = Partial("C_TooltipInfo", { GetUnit = Read("C_TooltipInfo.GetUnit", function(unit)
+				local u = unit ~= "player" and Unit(unit) or nil
+				local line2 = u and u.exists and u.tipLine2 or nil
+				if line2 == nil then return nil end
+				local lines = { { leftText = Value(u.name) } }
+				if line2 ~= "" then lines[2] = { leftText = Value(line2) } end
+				return { lines = lines, guid = Value(u.guid) }
+			end, true) })
+		end
 		-- (You always have a name in the game: "You", as the converter names
 		-- you, when the recording has none (a synthetic one). And a realm, as
 		-- text: the stub answered a table and a chat filter's "name-realm" errored.)
@@ -1416,6 +1439,76 @@ function Bench:Install()
 		-- Plain values where the stand-in had none (a stub can't be compared or counted).
 		M.GetZoom = function() return 0 end
 		M.GetZoomLevels = function() return 5 end
+		-- The game's widget sets and the prey quest: the recording's "widgets"
+		-- facts (Tools/sim/recorder/SimCore.lua LookWidgets), each set's
+		-- widgets a new table each call (fresh), as the game's
+		-- GetAllWidgetsBySetID gives them. An older recording has none: no
+		-- sets, no prey quest (as the stub answered). UI/Tracking.lua's prey
+		-- check walks them once a second, inside the frames pass's "death and
+		-- minimap" part: 5.07 KB a call in the game, 0 on the bench before,
+		-- here-1203-0524. (The prey types into Enum: Bench:WidgetEnum.)
+		local widgetParsed = {}
+		local function WidgetSet(call)
+			local w = Unit("widgets")
+			local text = w and w[call]
+			if text == "?" then return SECRET end
+			if type(text) ~= "string" then return nil end
+			local parsed = widgetParsed[text]
+			if not parsed then
+				parsed = { id = tonumber(text:match("^(%-?%d+):")), list = {} }
+				for entry in (text:match(":(.*)$") or ""):gmatch("[^,]+") do
+					local id, kind, shown = entry:match("^([^/]*)/([^/]*)/?(.*)$")
+					parsed.list[#parsed.list + 1] = { id = tonumber(id), kind = kind == "?" and SECRET or tonumber(kind),
+						shown = shown == "?" and SECRET or tonumber(shown) }
+				end
+				widgetParsed[text] = parsed
+			end
+			return parsed
+		end
+		local widgets = {}
+		for _, call in ipairs({ "GetTopCenterWidgetSetID", "GetPowerBarWidgetSetID", "GetBelowMinimapWidgetSetID",
+			"GetObjectiveTrackerWidgetSetID" }) do
+			widgets[call] = Read("C_UIWidgetManager." .. call, function()
+				local set = WidgetSet(call)
+				if set == SECRET then return SECRET end
+				return set and set.id or nil
+			end)
+		end
+		local function FindSet(setID)
+			for call in pairs(widgets) do
+				local set = WidgetSet(call)
+				if type(set) == "table" and set.id == setID then return set end
+			end
+		end
+		widgets.GetAllWidgetsBySetID = Read("C_UIWidgetManager.GetAllWidgetsBySetID", function(setID)
+			local set, out = FindSet(setID), {}
+			for i, w in ipairs(set and set.list or out) do
+				out[i] = { widgetID = w.id, widgetSetID = setID, widgetType = w.kind }
+			end
+			return out
+		end, true)
+		-- (A prey type's own info call, GetPreyHuntProgressWidgetVisualizationInfo:
+		-- its shownState as recorded. Made for each name the recording's
+		-- preyTypes gives, Bench:WidgetEnum.)
+		bench.widgetInfo = function(widgetID)
+			for call in pairs(widgets) do
+				local set = WidgetSet(call)
+				for _, w in ipairs(type(set) == "table" and set.list or {}) do
+					if w.id == widgetID and w.shown ~= nil then return { shownState = w.shown } end
+				end
+			end
+			return nil
+		end
+		_G.C_UIWidgetManager = Partial("C_UIWidgetManager", widgets)
+		bench.widgetManager = widgets
+		-- (C_QuestLog is questsauras.lua's, set up above.)
+		if type(rawget(_G, "C_QuestLog")) == "table" then
+			rawset(_G.C_QuestLog, "GetActivePreyQuest", Read("C_QuestLog.GetActivePreyQuest", function()
+				local w = Unit("widgets")
+				return w and Value(w.preyQuest) or nil
+			end))
+		end
+
 		-- (The recording's tracking menu and view radius, Tools/sim/questsauras.lua;
 		-- none recorded, none.)
 		_G.C_Minimap = Partial("C_Minimap", {
@@ -2550,10 +2643,52 @@ function Bench:PadTopLevel(scenario)
 	return made
 end
 
+-- The prey widget types the recording's "widgets" preyTypes fact names
+-- ("PreyHuntProgress=31,..."), put into Enum.UIWidgetVisualizationType before
+-- the replay starts (UI/Tracking.lua reads them once, at its first prey
+-- check, which comes in the settle before the stream's first fact), with
+-- each type's info call on the bench's C_UIWidgetManager. Retail has no API
+-- docs here, so its Enum was the stub, with no prey types: the prey check
+-- stopped at once. Gives the number of types put in.
+function Bench:WidgetEnum(scenario)
+	local text
+	for _, entry in ipairs(scenario.stream or {}) do
+		if entry[2] == "s" and entry[3] == "widgets" and entry[4] == "preyTypes" then
+			text = entry[5]
+			break
+		end
+	end
+	if type(text) ~= "string" or text == "" or not self.widgetManager then return 0 end
+	local enum = rawget(_G, "Enum")
+	if type(enum) ~= "table" or enum == self.wow.Stub then
+		-- (Any other Enum table still the stub, as before.)
+		local stub = self.wow.Stub
+		enum = setmetatable({}, { __index = function() return stub end })
+		rawset(_G, "Enum", enum)
+	end
+	local kinds = rawget(enum, "UIWidgetVisualizationType")
+	if type(kinds) ~= "table" then
+		kinds = {}
+		rawset(enum, "UIWidgetVisualizationType", kinds)
+	end
+	if type(rawget(enum, "WidgetShownState")) ~= "table" then
+		rawset(enum, "WidgetShownState", { Hidden = 0, Shown = 1 })
+	end
+	local n = 0
+	for name, value in text:gmatch("([%w_]+)=(%-?%d+)") do
+		kinds[name] = tonumber(value)
+		self.widgetManager["Get" .. name .. "WidgetVisualizationInfo"] = self.Read("C_UIWidgetManager.Get" .. name
+			.. "WidgetVisualizationInfo", self.widgetInfo, true)
+		n = n + 1
+	end
+	return n
+end
+
 function Bench:Play(scenario, opts)
 	opts = opts or {}
 	self.scenario = scenario
 	self:PadTopLevel(scenario)
+	self:WidgetEnum(scenario)
 	local ns = self.ns
 	-- (With the player's saved settings, their own setup stands: no profile picked.)
 	if ns.SetProfile and not (self.saved and not opts.profile) then ns.SetProfile(opts.profile or ns.DEFAULT_PROFILE) end

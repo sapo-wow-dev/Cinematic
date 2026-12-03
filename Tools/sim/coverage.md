@@ -75,21 +75,34 @@ Each line: the hook (where we set it), why it never runs, and what would fix it.
 8. **Code never reached** (`unset` lines, ~470): hooks in features the
    recordings' settings leave off or addons not loaded (Support/), set only
    when a page opens. `--toc CinematicDev.toc` and saved settings reach more.
-9. **The game's widget sets** (retail, 2026-12-03): `ns.IsHuntingPrey`
-   (UI/Tracking.lua, Keep open while hunting prey) walks
-   `C_UIWidgetManager.GetAllWidgetsBySetID` once a second. No recording
-   writes the sets or `Enum.UIWidgetVisualizationType`, so the bench's answer
-   is none. here-1203-0524's "frames pass: death and minimap" is 5.07 KB a call
-   in the game and 0 on the bench. Whether the widget walk is what makes it
-   is not known: a game run that times that part on its own would show it.
+9. **Widget sets, raid markers and NPC titles in recordings before
+   2026-12-03 06:00**: from then on, the recorder writes them:
+   - each unit's `raidTarget` and `tipLine2` (its tooltip's line 2, once per GUID)
+   - once a second, the four widget sets UI/Tracking.lua walks, the prey
+     quest and the prey widget types (`"widgets"` facts, SimCore.lua LookWidgets)
+
+   The bench plays them (`GetRaidTargetIndex`, `C_TooltipInfo.GetUnit`,
+   `C_UIWidgetManager`, `Bench:WidgetEnum`). An older recording has none of
+   them: no marks, no titles, no sets. On here-1203-0524 that leaves "frames
+   pass: death and minimap" at 0 on the bench, against the game's 5.07 KB a
+   call.
+   - q4ba5 timed that part call by call: all of it is the prey hunt check's
+     walk of 58 widgets, 19.4 KB a forced call, once a second.
+   - On here-1203-0629, which has the sets, the bench makes 7.00 KB a call
+     against the game's 6.63 (held by simgarbage).
 10. **GameTooltip shown, in recordings before 2026-12-03**: the recorder noted
    a show under a call it took for Cinematic's own and didn't write it (fixed
    in SimCore.lua's ShownCheck, held by simcalibrate). here-1203-0524 has 6
    "hidden" lines and no "shown" one, so UpdateTooltip and the tooltip fade
-   never run on the bench. A new simhere recording fixes it.
-11. **NPC titles** (`C_TooltipInfo.GetUnit`, Plates/PlateGuild.lua): the
-   stub answers no title. That may be part of "Plates refresh step"'s gap
-   (the bench is at a third of the game's), but this isn't known.
+   never run on the bench there. On here-1203-0629: 0.152 against the game's
+   0.265 a call (held).
+11. **Plates refresh step on here-1203-0524**: a third of the game's. That
+   recording has no NPC titles, and the titled NPCs' service kinds are part of
+   the step: 0.021 KB a call there, 0.031 on here-1203-0629, which has titles.
+   - The bench's `LEVEL` was nil until 2026-12-03, so every untitled NPC read
+     "<Level 90>" (0.271 a call).
+   - here-1203-0629's header kept only the game's top 30 rows, so its own game
+     number is known only as under 0.096. simhere keeps every row from now on.
 
 ## What the bench still can't count
 

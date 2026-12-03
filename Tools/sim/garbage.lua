@@ -21,6 +21,7 @@
 -- luacheck: push ignore 111 112 113
 local args = arg or {}
 local name, logPath, saved, settle, fps, top, toc
+local wantRows = {}
 local i = 1
 while args[i] do
 	local a = args[i]
@@ -30,6 +31,9 @@ while args[i] do
 	elseif a == "--fps" then fps, i = tonumber(args[i + 1]), i + 1
 	elseif a == "--top" then top, i = tonumber(args[i + 1]), i + 1
 	elseif a == "--toc" then toc, i = args[i + 1], i + 1
+	-- (--row <name>: that bench row said on its own line at the end, whether
+	-- the game's list has it or not: "-- row <name>: <KB> KB a call, ...".)
+	elseif a == "--row" then wantRows[#wantRows + 1], i = args[i + 1], i + 1
 	else name = a end
 	i = i + 1
 end
@@ -266,6 +270,14 @@ else
 		if k > top then break end
 		Say("%8.2f %9.3f %8.2f %9.4f %5.1f%%  %s%s", row.kbs, row.kbCall, row.perFrame, row.ms, row.share * 100, row.name,
 			row.parent and (" (under " .. row.parent .. ")") or "")
+	end
+end
+for _, wanted in ipairs(wantRows) do
+	local row = byName[wanted]
+	if row then
+		Say("-- row %s: %.4f KB a call, %.2f KB/s, %.2f calls a frame (bench)", wanted, row.kbCall, row.kbs, row.perFrame)
+	else
+		Say("-- row %s: none (never ran on the bench)", wanted)
 	end
 end
 print(table.concat(out, "\n"))

@@ -131,11 +131,16 @@ local function GarbageByRow(r, key, header, ask)
 	table.sort(rows, function(a, b) return a.kb > b.kb end)
 	r:Log(("%s, garbage by row (collection paused, %d s at %.0f fps): %.1f KB a second in the rows"):format(key, seconds,
 		summary.fps or 0, summary.kb or 0))
-	for i = 1, math.min(30, #rows) do
+	-- (The top 30 logged; every row kept in the header. Kept to 30 too, a
+	-- row under the 30th, Plates refresh step on here-1203-0629, was known
+	-- only as "under 0.56 KB a second" and the bench's couldn't be weighed.)
+	for i = 1, #rows do
 		local row = rows[i]
-		local perCall = row.calls > 0 and (summary.fps or 0) > 0 and row.kb / (row.calls * summary.fps) or 0
-		r:Log(("  %s%s: %.2f KB a second, %.2f calls a frame, %.3f KB a call%s"):format(row.parent and "> " or "", row.name,
-			row.kb, row.calls, perCall, row.parent and (" (under " .. row.parent .. ")") or ""))
+		if i <= 30 then
+			local perCall = row.calls > 0 and (summary.fps or 0) > 0 and row.kb / (row.calls * summary.fps) or 0
+			r:Log(("  %s%s: %.2f KB a second, %.2f calls a frame, %.3f KB a call%s"):format(row.parent and "> " or "",
+				row.name, row.kb, row.calls, perCall, row.parent and (" (under " .. row.parent .. ")") or ""))
+		end
 		kept[row.name] = { ("%.3f"):format(row.kb), ("%.3f"):format(row.calls), row.parent }
 	end
 	header.gameKb = kept
@@ -958,9 +963,102 @@ local function TrimHere(r)
 	end
 end
 
+-- The frames pass's "death and minimap" part (Frames.lua, from its ev3 mark
+-- to tick3) taken apart: each call in it, once a frame for PARTS.frames
+-- frames with the collector paused, its KB and ms a call. The bench's row was
+-- 0 KB against the game's 5.07 a call (here-1203-0524) and which call makes
+-- it wasn't known. ns.IsHuntingPrey looks once a second: "forced" looks every
+-- call (its widget walk's own cost), "paced" as the pass asks. ChatCamImmersive
+-- and IsMinimapKeptInZone are kept for the frame (ns.OncePerFrame): the first
+-- call a frame does the work, whoever makes it. The settings that let the
+-- pass reach each part logged with them (its "or" stops at the first yes).
+local PARTS = { frames = 90 }
+local function PartList()
+	local function Sets()
+		local manager = C_UIWidgetManager
+		local n = 0
+		for _, call in ipairs(Core.WIDGET_SETS or {}) do
+			local okSet, setID = pcall(manager and manager[call] or function() end)
+			if okSet and type(setID) == "number" then
+				local ok, list = pcall(manager.GetAllWidgetsBySetID, setID)
+				n = n + (ok and type(list) == "table" and #list or 0)
+			end
+		end
+		return n
+	end
+	return {
+		{ "DeathCinematicWanted", function() return ns.DeathCinematicWanted and ns.DeathCinematicWanted() end },
+		{ "ChatCamImmersive (once a frame)", function() return ns.ChatCamImmersive and ns.ChatCamImmersive() end },
+		{ "EditModeActive", function() return ns.EditModeActive and ns.EditModeActive() end },
+		{ "IsIndoors", function() return IsIndoors and ns.Flag(IsIndoors()) end },
+		{ "HasTrackedQuest", function() return ns.HasTrackedQuest and ns.HasTrackedQuest() end },
+		{ "IsHuntingPrey forced", function() return ns.IsHuntingPrey and ns.IsHuntingPrey(GetTime(), true) end },
+		{ "IsHuntingPrey paced", function() return ns.IsHuntingPrey and ns.IsHuntingPrey(GetTime()) end },
+		{ "IsMinimapKeptInZone (once a frame)", function() return ns.IsMinimapKeptInZone and ns.IsMinimapKeptInZone() end },
+		{ "AlwaysTickOn minimap", function() return ns.AlwaysTickOn and ns.AlwaysTickOn("minimap") end },
+		{ "AlwaysTickOn waypoint", function() return ns.AlwaysTickOn and ns.AlwaysTickOn("waypoint") end },
+		{ "GetAllWidgetsBySetID, the 4 sets (game call)", Sets },
+		{ "GetActivePreyQuest (game call)", function()
+			return C_QuestLog and C_QuestLog.GetActivePreyQuest and C_QuestLog.GetActivePreyQuest()
+		end },
+	}
+end
+local partsDriver = CreateFrame("Frame")
+partsDriver:Hide()
+partsDriver:SetScript("OnUpdate", function()
+	local p = PARTS.run
+	if not p or p.frames >= PARTS.frames then return end
+	p.frames = p.frames + 1
+	for _, part in ipairs(p.list) do
+		local kb0, t0 = collectgarbage("count"), debugprofilestop()
+		local ok, answer = pcall(part[2])
+		local ms, kb = debugprofilestop() - t0, collectgarbage("count") - kb0
+		local m = p.results[part[1]]
+		m.kb, m.ms, m.calls = m.kb + kb, m.ms + ms, m.calls + 1
+		m.answer = ok and tostring(answer) or ("error " .. tostring(answer):sub(1, 80))
+	end
+end)
+
+local function DeathMinimapParts(r)
+	local list, results = PartList(), {}
+	for _, part in ipairs(list) do results[part[1]] = { kb = 0, ms = 0, calls = 0 } end
+	PARTS.run = { list = list, results = results, frames = 0 }
+	collectgarbage("collect")
+	collectgarbage("stop")
+	partsDriver:Show()
+	r:Sleep(PARTS.frames / 30 + 0.5)
+	local waited = 0
+	while PARTS.run.frames < PARTS.frames and waited < 10 do
+		r:Sleep(0.5)
+		waited = waited + 0.5
+	end
+	partsDriver:Hide()
+	collectgarbage("restart")
+	local frames = PARTS.run.frames
+	PARTS.run = nil
+	local db = ns.db or {}
+	r:Log(("simhere parts settings|minimapIndoors %s|minimapKeepQuest %s (for %s min)|minimapKeepPrey %s|minimapKeepZones "
+		.. "%s|deathKeepGroups %s|HasPreyHunts %s|frames %d"):format(tostring(db.minimapIndoors),
+		tostring(db.minimapKeepQuest), tostring(db.minimapKeepQuestFor), tostring(db.minimapKeepPrey),
+		tostring(db.minimapKeepZones), tostring(db.deathKeepGroups ~= nil), tostring(ns.HasPreyHunts and ns.HasPreyHunts()),
+		frames))
+	local logged = 0
+	for _, part in ipairs(list) do
+		local m = results[part[1]]
+		if m.calls > 0 then
+			logged = logged + 1
+			r:Log(("simhere part|%s|%.3f KB a call|%.4f ms a call|%d calls|answer %s"):format(part[1], m.kb / m.calls,
+				m.ms / m.calls, m.calls, m.answer))
+		end
+	end
+	r:Verdict(logged == #list, ("death and minimap: %d of %d parts timed over %d frames"):format(logged, #list, frames))
+end
+
 local function HerePutBack()
 	hereWatch:Hide()
 	here.on, here.token = false, nil
+	partsDriver:Hide()
+	PARTS.run = nil
 	return TurnPutBack()
 end
 
@@ -970,7 +1068,8 @@ ns.TestKit.Define({
 	title = "Simulation recording: here, whatever is going on",
 	about = "a minute of whatever is going on where you are, recorded and profiled together for the replay bench "
 		.. "(the first half as you stand, the second with the test turning the camera in short bursts), saved as a "
-		.. "new minute; first what the game runs as frames come into view and go",
+		.. "new minute; first what the game runs as frames come into view and go, last the frames pass's death and "
+		.. "minimap part's calls timed one by one",
 	needs = "nothing: anywhere, any character (the queue's note says which situation is wanted)",
 	cineMode = true,
 	gamepad = false, -- (as the other minutes')
@@ -1034,5 +1133,7 @@ ns.TestKit.Define({
 					header.platesUp, header.plateEvents, header.turning))
 				r:Verdict(true, ("saved as %s (%s): python -I Tools/sim/convert.py --calibration"):format(key, tags))
 			end },
+		{ key = "parts", title = "the frames pass's death and minimap part taken apart: each call's KB and ms, as you are",
+			seconds = 5, run = DeathMinimapParts },
 	},
 })

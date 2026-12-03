@@ -258,7 +258,40 @@ local READS = {
 	{ "inRange", function(unit) return Core.UnitInRange(unit) end },
 	{ "interact2", function(unit) return Core.UnitInteract(unit, 2) end },
 	{ "interact4", function(unit) return Core.UnitInteract(unit, 4) end },
+	-- (Its raid marker, 1-8, nil with none: Effects.lua's KeepRaidMarker
+	-- builds a kept marker on a marked plate. The bench, with none written,
+	-- had to assume no unit was marked, here-1203-0524.)
+	{ "raidTarget", "GetRaidTargetIndex" },
+	-- (Its tooltip's second line, an NPC's title as Plates/PlateGuild.lua
+	-- NPCTitle reads it: read once per GUID, Core.TipLine2. The bench's
+	-- C_TooltipInfo was a stub: no NPC had a title.)
+	{ "tipLine2", function(unit) return Core.TipLine2(unit) end },
 }
+-- A unit's tooltip line 2 (C_TooltipInfo.GetUnit's lines[2].leftText), read
+-- once per GUID (a table each read, and a title doesn't change): "" with no
+-- second line, nil with no tooltip data or for players and the units players
+-- control (NPCTitle never asks for theirs; a pet's line 2 is its owner's
+-- name). Tabs and line breaks made spaces (the stream's line is tab-split).
+local tipLines = {}
+function Core.TipLine2(unit)
+	if not (C_TooltipInfo and C_TooltipInfo.GetUnit) then return nil end
+	local okPlayer, player = pcall(UnitIsPlayer, unit)
+	local okControlled, controlled = pcall(UnitPlayerControlled, unit)
+	if not okPlayer or Secret(player) or player or not okControlled or Secret(controlled) or controlled then return nil end
+	local guid = UnitGUID(unit)
+	if not Plain(guid) or guid == nil then return nil end
+	local kept = tipLines[guid]
+	if kept ~= nil then return kept end
+	local ok, data = pcall(C_TooltipInfo.GetUnit, unit)
+	if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return nil end -- (not ready: asked again)
+	local line = data.lines[2]
+	local text = type(line) == "table" and line.leftText or nil
+	if Secret(text) then return text end -- (written "?", asked again)
+	text = type(text) == "string" and text:gsub("[\t\r\n]", " ") or ""
+	tipLines[guid] = text
+	return text
+end
+
 function Core.PlateAlpha(unit)
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
 	local frame = plate and plate.UnitFrame
@@ -339,6 +372,74 @@ local function LookUnit(unit)
 end
 -- One unit looked at now (the recorder, before an event about it is written).
 Core.LookUnit = LookUnit
+
+-- The game's widget sets as UI/Tracking.lua's prey check walks them (its
+-- WIDGET_SETS), as "widgets" facts, looked at once a second (that check's
+-- pace): each set's field (named after its call) "<setID>:<widgetID>/<type>
+-- [/<shown>],..." ("?" a secret; shown, the widget's shownState, only for a
+-- prey type's widget, from its own info call); preyQuest,
+-- C_QuestLog.GetActivePreyQuest's answer; preyTypes,
+-- Enum.UIWidgetVisualizationType's entries whose names say Prey,
+-- "Name=31,...". The bench's C_UIWidgetManager was its stub: the frames
+-- pass's death and minimap part made no garbage on the bench, 5.07 KB a call
+-- in the game (here-1203-0524).
+Core.WIDGET_SETS = { "GetTopCenterWidgetSetID", "GetPowerBarWidgetSetID", "GetBelowMinimapWidgetSetID",
+	"GetObjectiveTrackerWidgetSetID" }
+local widgetsWas, widgetsAt = {}, -10
+local function PreyTypes()
+	local kinds = Enum and Enum.UIWidgetVisualizationType
+	local out, names = {}, {}
+	if type(kinds) ~= "table" then return out, "" end
+	for name, value in pairs(kinds) do
+		if type(name) == "string" and name:lower():find("prey") then
+			out[value] = name
+			names[#names + 1] = name .. "=" .. tostring(value)
+		end
+	end
+	table.sort(names)
+	return out, table.concat(names, ",")
+end
+function Core.LookWidgets(force)
+	local now = GetTime()
+	if not force and now - widgetsAt < 1 then return 0 end
+	widgetsAt = now
+	local manager = C_UIWidgetManager
+	if type(manager) ~= "table" or not manager.GetAllWidgetsBySetID then return 0 end
+	local prey, names = PreyTypes()
+	local bytes = Change(widgetsWas, "widgets", "preyTypes", names)
+	local okQuest, quest = Call(C_QuestLog and C_QuestLog.GetActivePreyQuest)
+	bytes = bytes + Change(widgetsWas, "widgets", "preyQuest", okQuest and Text(quest) or "!")
+	for _, setCall in ipairs(Core.WIDGET_SETS) do
+		local okSet, setID = Call(manager[setCall])
+		local text
+		if not okSet then
+			text = "!"
+		elseif Secret(setID) then
+			text = "?"
+		elseif type(setID) ~= "number" then
+			text = "nil"
+		else
+			local list = {}
+			local ok, widgets = pcall(manager.GetAllWidgetsBySetID, setID)
+			for _, widget in ipairs(ok and type(widgets) == "table" and widgets or {}) do
+				local id, kind = widget.widgetID, widget.widgetType
+				local entry = Text(id) .. "/" .. Text(kind)
+				local typeName = not Secret(kind) and prey[kind]
+				local info = typeName and manager["Get" .. typeName .. "WidgetVisualizationInfo"]
+				if info then
+					local okInfo, got = pcall(info, id)
+					local state = okInfo and type(got) == "table" and got.shownState
+					entry = entry .. "/" .. (Secret(state) and "?" or state == nil and "nil" or tostring(state))
+				end
+				list[#list + 1] = entry
+			end
+			text = tostring(setID) .. ":" .. table.concat(list, ",")
+		end
+		bytes = bytes + Change(widgetsWas, "widgets", setCall, text)
+	end
+	if window then window.bytes = window.bytes + bytes end
+	return bytes
+end
 
 -- Each quest's progress, as "quest:<id>" facts: objectives, each objective's
 -- count (numFulfilled) joined "2,0,5"; percent, its progress bar's where the
@@ -449,6 +550,8 @@ end
 function Core.ForgetSnapshots()
 	wipe(seen)
 	wipe(cursorWas)
+	wipe(widgetsWas)
+	widgetsAt = -10
 end
 
 -- The game's frames ------------------------------------------------------------
@@ -1297,6 +1400,7 @@ streamTicker:SetScript("OnUpdate", function(_, elapsed)
 	if s.since >= (s.opts.every or 0.2) then
 		s.since = 0
 		Core.Snapshot()
+		pcall(Core.LookWidgets) -- (once a second)
 		-- (Each mapped frame's shown state looked at too: the game shows some
 		-- from its C code, no Show call for the hook, GameTooltip over a unit:
 		-- the city minute's "tooltip shown" ticks were 12 a second in the
@@ -1521,6 +1625,7 @@ function Core.StartStream(target, opts)
 	Core.Snapshot()
 	pcall(Core.LookPlatePool)
 	pcall(Core.LookQuests) -- (each quest's progress as it starts)
+	pcall(Core.LookWidgets, true) -- (the widget sets as they start)
 	Core.LookCursor()
 	return stream
 end

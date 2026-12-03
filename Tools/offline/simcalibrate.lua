@@ -287,7 +287,15 @@ CinematicDB.simCalibration = CinematicDB.simCalibration or {}
 for _, key in ipairs({ "here-0101-0000", "here-0101-0001", "here-0101-0002" }) do
 	CinematicDB.simCalibration[key] = { header = { name = key }, lines = {}, frames = {} }
 end
+-- (Whether the collector was left stopped: Lua 5.1 can't say, so its stops
+-- and restarts are watched while simhere runs.)
+local realCollect, collectorStopped = collectgarbage, false
+collectgarbage = function(option, ...)
+	if option == "stop" then collectorStopped = true elseif option == "restart" then collectorStopped = false end
+	return realCollect(option, ...)
+end
 RunMinute("debug simhere", false)
+collectgarbage = realCollect
 fight = false
 -- (The addon's own errors while it ran: none, or the counts are of a broken run.)
 local addonErrors = {}
@@ -444,11 +452,31 @@ do
 		and keys[#keys] ~= "here-0101-0002" and #newest.lines > 10 and (h.situation or ""):find("turning") ~= nil
 		and (h.turning or ""):find("^from ") ~= nil and (h.phases or "") ~= "", ("%s: %s; %s"):format(
 		tostring(keys[#keys]), tostring(h.situation), tostring(h.turning)))
+	-- (Every garbage row in the header, not the logged top 30 only: keyed by
+	-- name, so two rows of one name under different parents are one.)
+	local keptRows = 0
+	for _ in pairs(h.gameKb or {}) do keptRows = keptRows + 1 end
+	local loggedRows = tonumber((Has(hereLog, "garbage by row logged %(%d+ rows") or ""):match("logged %((%d+) rows"))
+	Check("simhere: every garbage row kept in the header (past the 30 logged)", loggedRows ~= nil and loggedRows > 30
+		and keptRows > 30 and keptRows <= loggedRows,
+		("%d kept, %s counted"):format(keptRows, tostring(loggedRows)))
 	Check("simhere: the three newest here-minutes kept, the oldest dropped", #keys == 3 and keys[1] == "here-0101-0001",
 		table.concat(keys, ", "))
 	Check("simhere: the camera turned and stopped after", turnCalls > turnCallsBeforeHere and turningNow == nil,
 		("%d starts, now %s"):format(turnCalls - turnCallsBeforeHere, tostring(turningNow)))
 	Check("simhere: the minute's length put back", ns.simCalibrateSeconds == 5, tostring(ns.simCalibrateSeconds))
+	-- (Its last step: the frames pass's death and minimap part, call by call,
+	-- the prey check forced, the settings that reach each; the collector
+	-- running again after.)
+	local parts = 0
+	for _, line in ipairs(hereLog) do
+		if line:find("simhere part|", 1, true) and line:find(" KB a call|", 1, true) then parts = parts + 1 end
+	end
+	Check("simhere: the death and minimap part's calls timed one by one, the prey check forced, the settings logged",
+		parts == 12 and Has(hereLog, "simhere part|IsHuntingPrey forced|") ~= nil
+		and Has(hereLog, "simhere part|GetAllWidgetsBySetID, the 4 sets %(game call%)|") ~= nil
+		and Has(hereLog, "simhere parts settings|minimapIndoors ") ~= nil and not collectorStopped,
+		("%d parts; %s"):format(parts, tostring(Has(hereLog, "simhere part|"))))
 end
 
 -- Saved as the game would, converted, compared on the bench.

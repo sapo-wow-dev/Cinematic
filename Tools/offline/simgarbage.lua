@@ -461,14 +461,14 @@ do
 		local HERE_OFF = {
 			["Update tick"] = "about half the game's: its parts below (death and minimap, UpdateTooltip)",
 			["UpdateFrames"] = "most of the game's is its death and minimap part (below)",
-			["frames pass: death and minimap"] = "the game's 5 KB a call: the prey hunt check (UI/Tracking.lua "
-				.. "ns.IsHuntingPrey, Keep open while hunting on) walks the game's widget sets once a second; no "
-				.. "recording writes them, the bench's answer is none: not known that it's that",
+			["frames pass: death and minimap"] = "this recording has no widget sets: the prey hunt check's walk "
+				.. "of them (UI/Tracking.lua ns.IsHuntingPrey) is all of it, 19.4 KB a forced call in the game "
+				.. "(q4ba5); held on the here-1203-0629 minute below",
 			["UpdateTooltip"] = "GameTooltip never shown on the bench: the recorder noted its show without "
-				.. "writing it (a Show it took for Cinematic's own, fixed in SimCore.lua's ShownCheck); a new simhere "
-				.. "recording has it",
-			["Plates refresh step"] = "a third of the game's (was 33x): the rest not known; NPC titles "
-				.. "(C_TooltipInfo.GetUnit, PlateGuild.lua) aren't played",
+				.. "writing it (fixed in SimCore.lua's ShownCheck); held on the here-1203-0629 minute below",
+			["Plates refresh step"] = "a third of the game's (was 33x): this recording has no NPC titles, and "
+				.. "titled NPCs' service kinds are part of it (0.021 KB a call here, 0.031 on here-1203-0629, which "
+				.. "has them)",
 			["Plate marks When check"] = "about a third of the game's: not known",
 			["Raid frame dress"] = "about a third of the game's: not known",
 			["ActiveEvent"] = "its pace twice the game's, a quarter a call: not known",
@@ -506,6 +506,57 @@ do
 			print(("NOTE the retail minute: %s: %s, not checked: %s"):format(name, row and row.verdict or "?", why))
 		end
 	end
+end
+
+-- The second Silvermoon minute (simhere q4ba5, 2026-12-03 06:29, the same
+-- place and character, 24 plates up, turning from 30 s;
+-- scenarios/calibrate-here-1203-0629-retail): the first with each unit's
+-- raid marker, NPCs' tooltip line 2 and the game's widget sets recorded
+-- (SimCore.lua READS, LookWidgets). Held: each row within 2x a call, the
+-- three the first minute couldn't answer among them.
+if dofile("Tools/sim/saved.lua")("retail") then
+	local HERE2_HELD = {
+		["frames pass: death and minimap"] = "the widget sets played: the prey hunt check walks 58 widgets once "
+			.. "a second (q4ba5's parts step: 19.4 KB a forced call, the rest of the part 0); was 0 on the bench",
+		["UpdateFrames"] = "its death and minimap part played",
+		["Update tick"] = "its death and minimap part and UpdateTooltip played",
+		["UpdateTooltip"] = "GameTooltip's shows recorded (ShownCheck)",
+		["loop JumpWatch.lua:238"] = "as on the first minute", ["UpdateReadyOnly"] = "as recorded",
+		["UpdateTint"] = "as recorded", ["UpdatePlates"] = "with NPC titles, LEVEL the game's",
+		["BuildManagedListStep"] = "as recorded", ["IsCameraOffHere"] = "as recorded",
+		["Combat text plates"] = "as recorded", ["Cooldown numbers"] = "as recorded",
+		["Cooldown Missing pass"] = "as recorded", ["Plate wake"] = "as recorded",
+		["Plate parts events"] = "as recorded",
+	}
+	local pipe = io.popen('python -I Tools/offline/run.py Tools/sim/garbage.lua calibrate-here-1203-0629-retail '
+		.. '--row "Plates refresh step" 2>&1')
+	local out = pipe:read("*a")
+	pipe:close()
+	local rows = {}
+	for line in out:gmatch("[^\n]+") do
+		local gameKb, benchKb, verdict, name = line:match(
+			"^%s*[%d.]+%s+[%d.]+%s+([%d.]+)%s+([%d.]+)%s+[%d.]+%s+[%d.]+%s+(%S+)%s+(.-)%s*$")
+		if verdict then
+			rows[(name:gsub(" %(under .-%)$", ""))] = { verdict = verdict, game = tonumber(gameKb),
+				bench = tonumber(benchKb) }
+		end
+	end
+	for name, why in pairs(HERE2_HELD) do
+		local row = rows[name]
+		Weigh(("the second retail minute: %s within 2x a call of the game's (%s)"):format(name, why),
+			row and row.verdict, row and row.verdict == "ok", row and row.verdict, Changed(out)[name])
+	end
+	-- (Plates refresh step: under the minute's 30th garbage row, 0.56 KB a
+	-- second, the only rows its header kept then; at the profiler's 5.84
+	-- calls a second, under 0.096 KB a call (the first minute's game: 0.057).
+	-- The bench's no more than that ceiling. Before LEVEL was the game's,
+	-- every untitled NPC read "<Level 90>": 0.271.)
+	local roll = tonumber(out:match("%-%- row Plates refresh step: ([%d.]+) KB a call"))
+	Weigh("the second retail minute: Plates refresh step under the game's ceiling, 0.096 KB a call (was 0.271: "
+		.. "no LEVEL, every NPC titled \"<Level 90>\")", roll and "ok", roll ~= nil and roll <= 0.096,
+		roll and ("%.4f KB a call"):format(roll), Changed(out)["Plates refresh step"])
+else
+	print("SKIP the second retail minute: no retail dev copy saved settings on this PC")
 end
 
 -- The saved settings per client, one lookup (Tools/sim/saved.lua): every

@@ -167,7 +167,27 @@ local questCount = 1
 C_QuestLog = { GetNumQuestLogEntries = function() return 1, 1 end,
 	GetInfo = function(i) return i == 1 and { questID = 101, title = "Wolves", isHeader = false } or nil end,
 	GetQuestObjectives = function(id) return id == 101 and { { numFulfilled = questCount, numRequired = 5 } } or {} end,
-	GetQuestWatchType = function() return 0 end }
+	GetQuestWatchType = function() return 0 end,
+	GetActivePreyQuest = function() return nil end }
+-- (The target marked with a skull (8); its tooltip's line 2 a title, read
+-- once per GUID; one widget set with a prey widget shown and another widget.)
+GetRaidTargetIndex = function(unit) return unit == "target" and 8 or nil end
+UnitPlayerControlled = function() return false end
+local tipReads = 0
+C_TooltipInfo = { GetUnit = function(unit)
+	if unit ~= "target" then return nil end
+	tipReads = tipReads + 1
+	return { lines = { { leftText = "Training Dummy" }, { leftText = "Dummy\tKeeper" } } }
+end }
+rawset(_G, "Enum", { UIWidgetVisualizationType = { IconAndText = 0, PreyHuntProgress = 31 },
+	WidgetShownState = { Hidden = 0, Shown = 1 } })
+C_UIWidgetManager = { GetTopCenterWidgetSetID = function() return 1 end,
+	GetPowerBarWidgetSetID = function() return nil end,
+	GetAllWidgetsBySetID = function(setID)
+		if setID ~= 1 then return {} end
+		return { { widgetID = 5001, widgetType = 31 }, { widgetID = 5002, widgetType = 0 } }
+	end,
+	GetPreyHuntProgressWidgetVisualizationInfo = function(id) return id == 5001 and { shownState = 1 } or nil end }
 SlashCmdList.SIMREC("start city standing by the bank with Aldren1")
 Check("recording", CinematicRecorderDB.active == "city", said[#said])
 Check("every setting at the recorder's value", Get("nameplateShowFriendlyPlayers") == "1" and Get("SoftTargetInteract") == "3")
@@ -256,6 +276,18 @@ Check("a quest's progress: as it starts, then its count moving on written just b
 	startAt ~= nil and movedAt ~= nil and movedAt > startAt
 	and (lines[movedAt + 1] or ""):find("\te\tQUEST_LOG_UPDATE$") ~= nil, tostring(startAt) .. " " .. tostring(movedAt))
 C_QuestLog = nil
+Check("a unit's raid marker; no marker, nil", Has(lines, "\ts\ttarget\traidTarget\t8$") ~= nil
+	and Has(lines, "\ts\tnameplate1\traidTarget\tnil$") ~= nil, Has(lines, "raidTarget"))
+Check("an NPC's tooltip line 2, its tab made a space, read once for its GUID; none asked for players",
+	Has(lines, "\ts\ttarget\ttipLine2\tDummy Keeper$") ~= nil and tipReads == 1
+	and Has(lines, "\ts\tnameplate1\ttipLine2\tnil$") ~= nil, ("%s; %d reads"):format(tostring(Has(lines, "tipLine2")),
+	tipReads))
+Check("the widget sets (a prey widget's shown state with it), the prey quest and the prey types",
+	Has(lines, "\ts\twidgets\tGetTopCenterWidgetSetID\t1:5001/31/1,5002/0$") ~= nil
+	and Has(lines, "\ts\twidgets\tGetPowerBarWidgetSetID\tnil$") ~= nil
+	and Has(lines, "\ts\twidgets\tpreyQuest\tnil$") ~= nil
+	and Has(lines, "\ts\twidgets\tpreyTypes\tPreyHuntProgress=31$") ~= nil, Has(lines, "\ts\twidgets\t"))
+C_UIWidgetManager, C_TooltipInfo, GetRaidTargetIndex = nil, nil, nil
 Check("an icon's refresh: whether it's a real cooldown, its start from now (the bench's clock isn't the game's), "
 	.. "its length", Has(lines, "\ts\tframe:EssentialCooldownViewer%.abc\ticon_isOnActualCooldown\ttrue$") ~= nil
 	and Has(lines, "\ts\tframe:EssentialCooldownViewer%.abc\ticon_cooldownStartIn\t%-2$") ~= nil
@@ -350,6 +382,25 @@ Check("the bench got its plate events", (bench.count.events.NAME_PLATE_UNIT_ADDE
 	bench.count.events.NAME_PLATE_UNIT_ADDED)
 Check("the bench's report doesn't say synthetic", not bench:Report():find("SYNTHETIC", 1, true))
 Check("the report has the engine map", bench:Report():find("-- engine map:", 1, true) ~= nil)
+-- (The bench answers from the recording: the marker, the title, the widget
+-- sets, the prey check through them.)
+local tip = C_TooltipInfo.GetUnit("target")
+local set = C_UIWidgetManager.GetAllWidgetsBySetID(C_UIWidgetManager.GetTopCenterWidgetSetID())
+Check("the bench: the target's raid marker, its title, the widget set (a new table each call), hunting prey",
+	GetRaidTargetIndex("target") == 8 and GetRaidTargetIndex("nameplate1") == nil
+	and tip and tip.lines[2] and tip.lines[2].leftText == "Dummy Keeper"
+	and #set == 2 and set[1].widgetType == 31 and set ~= C_UIWidgetManager.GetAllWidgetsBySetID(1)
+	and C_UIWidgetManager.GetPreyHuntProgressWidgetVisualizationInfo(5001).shownState == 1
+	and bench.ns.IsHuntingPrey(bench.now, true) == true,
+	("marker %s, title %s, %d widgets, prey %s"):format(tostring(GetRaidTargetIndex("target")),
+	tostring(tip and tip.lines[2] and tip.lines[2].leftText), #set, tostring(bench.ns.IsHuntingPrey(bench.now, true))))
+-- (A client with no API docs here (retail): Enum the stub, the prey types
+-- put in from the recording, the rest of Enum still the stub.)
+rawset(_G, "Enum", bench.wow.Stub)
+local put = bench:WidgetEnum(scenario)
+Check("the bench: with Enum the stub, the recording's prey types put in, the rest still the stub", put == 1
+	and Enum.UIWidgetVisualizationType.PreyHuntProgress == 31 and Enum.WidgetShownState.Hidden == 0
+	and Enum.PlayerInteractionType == bench.wow.Stub, put)
 -- Tools/sim/report.lua over it: a report per profile.
 local reportOut = outDir .. "/baselines"
 local reportSaid = io.popen(('python -I Tools/offline/run.py Tools/sim/report.lua --dir "%s" --out "%s" --profiles Balanced,Subtle city-forever 2>&1')
