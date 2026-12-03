@@ -118,10 +118,15 @@ end
 -- section.
 local function PartsOf(profile, section)
 	local out = {}
+	-- (KB a call: the row's KB a second over its calls a second. 2026-12-03,
+	-- the frames pass's parts: ms and KB each.)
+	local fps = profile and profile.fps or 0
 	for _, row in ipairs(profile and profile.sections or {}) do
 		if row.name == section then
 			for _, child in ipairs(row.children or {}) do
-				out[#out + 1] = { name = child.name, average = child.average, worst = child.worst, calls = child.calls }
+				local perSecond = (child.calls or 0) * fps
+				out[#out + 1] = { name = child.name, average = child.average, worst = child.worst, calls = child.calls,
+					kbCall = perSecond > 0 and (child.kb or 0) / perSecond or nil }
 			end
 		end
 	end
@@ -187,12 +192,13 @@ local function Bench(r, step, label, fn, opts)
 		managed = #(ns.managed or {}), plates = C_NamePlate and C_NamePlate.GetNamePlates
 			and #C_NamePlate.GetNamePlates() or 0, parts = {},
 	}
-	for i = 1, math.min(#parts, 12) do result.parts[i] = parts[i] end
+	for i = 1, math.min(#parts, opts.partsKept or 12) do result.parts[i] = parts[i] end
 	r:Log(("%s: %.3f ms a call (p50 %.3f, p95 %.3f, worst %.2f), %.2f KB a call, %d calls%s"):format(label,
 		result.avg, result.p50, result.p95, result.worst, result.kbCall, n,
 		gcs > 0 and (", %d with a collection step (their memory left out)"):format(gcs) or ""))
 	for _, part in ipairs(result.parts) do
-		r:Log(("    %s: %.3f ms a call, worst %.2f"):format(part.name, part.average or 0, part.worst or 0))
+		r:Log(("    %s: %.3f ms a call, worst %.2f%s"):format(part.name, part.average or 0, part.worst or 0,
+			part.kbCall and (", %.2f KB a call"):format(part.kbCall) or ""))
 	end
 	Save(result)
 	r:Pass(("%s timed (%.3f ms a call)"):format(label, result.avg))
@@ -521,8 +527,86 @@ ns.TestKit.Define({
 		end },
 		{ key = "frames", title = "frames pass", seconds = 3, run = function(r)
 			if not ns.lastCinematic then return r:Skip("CineMode not on") end
-			Bench(r, "frames", "frames pass (ns.UpdateFrames)", function() ns.UpdateFrames(true, 1 / 60) end,
-				{ parts = true })
+			-- (Every part, its ms and KB a call: 2026-12-03 /perf, the whole
+			-- pass's cost found part by part before it's cut.)
+			local parted = Bench(r, "frames", "frames pass (ns.UpdateFrames)", function() ns.UpdateFrames(true, 1 / 60) end,
+				{ parts = true, partsKept = 24 })
+			-- (And bare, the profiler off: its parts read the clock ~7 times an
+			-- entry, ~1,200 times a pass. The real cost is this one.)
+			local bare = Bench(r, "framesbare", "frames pass, profiler off (ns.UpdateFrames)",
+				function() ns.UpdateFrames(true, 1 / 60) end)
+			if parted and bare then
+				local named = 0
+				for _, part in ipairs(parted.parts) do
+					if not part.name:find("^frames pass: applying: ") and part.name ~= "GetCombatShownFrames"
+						and part.name:find("^frames pass: ") then
+						named = named + (part.average or 0)
+					end
+				end
+				r:Log(("  ANSWER: a pass %.3f ms bare, %.3f timed (the timers' own %.3f); parts named %.3f of the "
+					.. "timed, %.3f unnamed; %.2f KB a call"):format(bare.avg, parted.avg, parted.avg - bare.avg, named,
+					parted.avg - named, bare.kbCall))
+			end
+			-- (As in play: settled passes come a second apart, past the 0.6 s the
+			-- mouse's answers are kept, so each asks every frame afresh. A pass
+			-- a frame kept them: the bench's hover read 0.07 ms, play's ~0.6.)
+			if ns.ForgetHoverAnswers then
+				local forget = { parts = true, partsKept = 24, before = ns.ForgetHoverAnswers }
+				local fresh = Bench(r, "framesfresh", "frames pass, hover asked afresh (as a second apart)",
+					function() ns.UpdateFrames(true, 1 / 60) end, forget)
+				local freshBare = Bench(r, "framesfreshbare", "frames pass, hover asked afresh, profiler off",
+					function() ns.UpdateFrames(true, 1 / 60) end, { before = ns.ForgetHoverAnswers })
+				if fresh and freshBare and bare then
+					r:Log(("  ANSWER: hover asked afresh %.3f ms a pass bare (kept: %.3f), %.2f KB a call"):format(
+						freshBare.avg, bare.avg, freshBare.kbCall))
+				end
+			end
+			-- (The dirty set, 2026-12-03: the old code, every frame each pass
+			-- (ns.perfOld.frames), against the new, bare, in this same run; and
+			-- the new code's passes: whole or not, frames left standing.)
+			local d = ns.framesDirty
+			if d then
+				local f0, p0, l0, why0 = d.full, d.partial, d.left, {}
+				for key, n in pairs(d.why or {}) do why0[key] = n end
+				local new = Bench(r, "framesdirtynew", "frames pass, dirty set (new), profiler off",
+					function() ns.UpdateFrames(true, 1 / 60) end)
+				local full, partial, left = d.full - f0, d.partial - p0, d.left - l0
+				local whys = {}
+				for key, n in pairs(d.why or {}) do
+					if n > (why0[key] or 0) then whys[#whys + 1] = ("%s %d"):format(key, n - (why0[key] or 0)) end
+				end
+				table.sort(whys)
+				r:Log("  whole passes, why: " .. (#whys > 0 and table.concat(whys, ", ") or "none"))
+				local hadOld = ns.perfOld
+				ns.perfOld = hadOld or {}
+				local was = ns.perfOld.frames
+				ns.perfOld.frames = true
+				local old = Bench(r, "framesdirtyold", "frames pass, every frame (old), profiler off",
+					function() ns.UpdateFrames(true, 1 / 60) end)
+				local oldFresh = ns.ForgetHoverAnswers and Bench(r, "framesdirtyoldfresh",
+					"frames pass, every frame (old), hover asked afresh, profiler off",
+					function() ns.UpdateFrames(true, 1 / 60) end, { before = ns.ForgetHoverAnswers })
+				ns.perfOld.frames = was
+				ns.perfOld = hadOld -- (nil as it was: the turn step checks)
+				local newFresh = ns.ForgetHoverAnswers and Bench(r, "framesdirtynewfresh",
+					"frames pass, dirty set (new), hover asked afresh, profiler off",
+					function() ns.UpdateFrames(true, 1 / 60) end, { before = ns.ForgetHoverAnswers })
+				if new and old then
+					r:Log(("  ANSWER: dirty set: %.3f -> %.3f ms a pass (worst %.2f -> %.2f), %.2f -> %.2f KB; hover "
+						.. "afresh %s -> %s ms; passes whole %d, not %d, frames left standing %.0f a pass not whole "
+						.. "(of %d)"):format(old.avg, new.avg, old.worst, new.worst, old.kbCall, new.kbCall,
+						oldFresh and ("%.3f"):format(oldFresh.avg) or "-", newFresh and ("%.3f"):format(newFresh.avg) or "-",
+						full, partial, partial > 0 and left / partial or 0, #(ns.managed or {})))
+					-- (No pass reached the frames' walk at all, resting with no row
+					-- fading (ns.FramesPassWanted): nothing to judge, said.)
+					if full + partial == 0 then
+						r:Log("  the dirty set: no pass reached the frames' walk (resting, no row fades?)")
+					else
+						r:Verdict(partial > 0 and left > 0, ("the dirty set left frames standing: %d passes not "
+							.. "whole of %d"):format(partial, full + partial))
+					end
+				end
+			end
 		end },
 		{ key = "listfull", title = "combat list, worked out afresh", seconds = 3, run = function(r)
 			if not ns.CombatShownFrames then return r:Skip("ns.CombatShownFrames missing") end

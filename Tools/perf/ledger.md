@@ -417,6 +417,36 @@ inventory of what has no wake (rule words, holds and peeks, group checks): in th
 fix (events, deadline wakes, narrow polls, a longer timer) waits for the user's OK.
 
 
+2026-12-03 frames pass measured bare (bench perf frames, run q8e44, Forever, Stormwind, CineMode, 170
+managed, 40 plates, 29 fps, settled): the profiler's own part timers (~7 clock reads a frame, the
+ReapplyIfChanged wrap) cost 0.97 ms of a timed 2.50 ms pass: bare 1.535 ms, 0.34 KB a call. With the
+mouse's answers let go before each pass, as a pass a second apart has them (kept 0.6 s; calm passes
+come ~1 s apart): bare 2.134 ms, 0.36 KB (timed 2.725: hover 0.66, applying 0.84 of which kept faded
+0.43, targets 0.68, rest of setup 0.11, peeks 0.11, combat list 0.09, after 0.09; targets 0.01 KB).
+So in play a calm pass is ~2.1 ms real, not 2.9; ~0.6 ms of it the hover asked afresh; its garbage
+~0.35 KB, not 10 (the recordings' KB is mostly the profiler's own count strings and fading passes).
+Plan (/perf dig, 4 agents, waits for the user's OK): hover answers kept across calm passes; a dirty
+set (target chain only for rows whose inputs changed, ~40 frames always walked); part timers made
+cheap; chat background fading in the cheap step.
+
+2026-12-03 fix 36 (the user OK'd 2 and 3 of the frames pass plan above). (a) The frames pass's dirty
+set (Frames.lua tickTables.DirtyWalk): a frame's target worked out only where a row it goes by
+(hovered, triggered, auraOnly, pinged) moved since the last pass; every frame on a move of 28 inputs
+not kept by row, the combat list's answers, the odd states (death, immersive, Edit Mode, layout,
+preview, frame key, Inspect, debug lines) and every 2 s; always walked: own frames, swing, chat,
+buffs, tracker, minimap, unit parts, anything fading; one left standing faded still put back and its
+clicks seen to. Old code ns.perfOld.frames. Test framesdirty.lua (new): two recorded minutes + 30 s
+seeded mouse, alpha behind our back, fights, targets; the same alphas old and new after every pass
+and step (1029/1029, 526/526), ~88 of 168 frames left standing on 161 of 218 passes; a broken hover
+diff fails it (421/1027 the same). (b) Part timers: one clock read a part, not ~7 a frame;
+ReapplyIfChanged unwrapped. Bench run qc59c (Forever, Wetlands, CineMode, 170 managed, 94 fps, same
+run): a pass 1.635 -> 1.460 ms bare (worst 2.79 -> 2.24), 0.14 -> 0.10 KB; hover asked afresh 2.174
+-> 1.969 ms; 59 of 60 passes not whole, 92 of 170 frames left standing. Timers' own 0.97 (q8e44,
+Stormwind) -> 0.23 ms a pass. Saved ~0.18-0.2 ms a pass (11%), under the ~0.4-0.6 expected: a frame
+left standing saved ~1.9 us; ~78 frames still walked and the setup (~0.6 ms; hover asked afresh
+~0.8) stay. Leads: narrow the always-walked list (chat, minimap groups whole); hover answers kept
+across calm passes (the hover probe session's area); a quest areas look landed in a bench pass at 37 KB.
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's

@@ -160,10 +160,26 @@ local function RunClient(client)
 		Check("result saved: " .. step, results[step] ~= nil and results[step].client == client,
 			results[step] and results[step].label)
 	end
-	Check("the frames pass timed one a frame, 60 times", passes == 60 and (results.frames or {}).calls == 60, passes)
+	-- (Four times since 2026-12-03: with its parts, then bare, the profiler
+	-- off; then both again with the mouse's answers let go before each pass.)
+	-- (And the dirty set's four: new and old, hover kept and afresh.)
+	local all60 = true
+	for _, key in ipairs({ "frames", "framesbare", "framesfresh", "framesfreshbare", "framesdirtynew", "framesdirtyold",
+		"framesdirtyoldfresh", "framesdirtynewfresh" }) do
+		if (results[key] or {}).calls ~= 60 then all60 = false end
+	end
+	Check("the frames pass timed one a frame, 60 times, in each of its 8 benches", passes == 480 and all60, passes)
+	Check("the hover-afresh answer line", Has(log, "ANSWER: hover asked afresh") ~= nil, Has(log, "afresh"))
+	Check("the dirty set: why passes were whole, logged", Has(log, "whole passes, why: ") ~= nil,
+		Has(log, "whole passes, why: "))
+	Check("the dirty set's answer line: old against new, frames left standing",
+		Has(log, "ANSWER: dirty set: .- ms a pass") ~= nil, Has(log, "dirty set"))
 	local part = results.frames and results.frames.parts and results.frames.parts[1]
 	Check("its part read back from the profiler (frames pass: targets)", part and part.name == "frames pass: targets",
 		part and part.name)
+	Check("its parts with their KB a call", part and part.kbCall ~= nil, part and tostring(part.kbCall))
+	Check("the frames step's answer line: bare against timed", Has(log, "a pass .- ms bare, .- timed") ~= nil,
+		Has(log, "ms bare"))
 	Check("a result has avg, p95, worst and KB a call", results.listfull and results.listfull.avg
 		and results.listfull.p95 and results.listfull.worst and results.listfull.kbCall ~= nil)
 	-- (Those seven steps' results: later steps save their own too, step 14's eight.)

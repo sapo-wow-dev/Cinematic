@@ -463,7 +463,9 @@ local function ReapplyIfChanged(entry)
 		ApplyAlpha(entry)
 	end
 end
-ReapplyIfChanged = ns.Profiled("ReapplyIfChanged", ReapplyIfChanged)
+-- (Not wrapped for the profiler since 2026-12-03: called for ~150 faded
+-- frames a pass, its wrapper made "applying" read ~0.3 ms high; the pass's
+-- "kept faded" part times it.)
 
 -- Puts the values (a frame's children, say) into list, clearing what's past
 -- them, and gives their count: one kept table, not a new one each time.
@@ -14104,6 +14106,9 @@ end
 
 -- Where the mouse was when the hover checks last ran (see below).
 tickTables.hoverMouse = { at = -math.huge }
+-- (The bench, Dev/PerfTest.lua: the next pass asks every frame afresh, as
+-- a pass a second apart does in play. /perf 2026-12-03.)
+function ns.ForgetHoverAnswers() tickTables.hoverMouse.at = -math.huge end
 -- With the mouse over the 3D world (no frame has it), the only faded frames
 -- ns.IsEntryHovered can say yes for: a shrunk or parked one (its saved
 -- spot), the buffs (near an icon), the quest tracker (its lines), an action
@@ -14474,6 +14479,145 @@ function ns.HoverProbe()
 	return tickTables.ProbeNew()
 end
 ns.ProfileName(ns.HoverProbe, "HoverProbe")
+
+-- The dirty set (/perf 2026-12-03, the user: "Build 2"): a pass works each
+-- frame's target out only where something it goes by moved since the last
+-- pass. The rest stand: at their target last time, nothing they go by moved,
+-- their target is the same. A whole walk when an input not kept by row moved
+-- (tickTables.InputsMoved: a fight, the chat, the timers kept up, the
+-- settings...), the combat list's answers moved, something odd is on (death,
+-- immersive, Edit Mode, a layout change, a preview, a frame key, Inspect, the
+-- debug lines), and every DIRTY_FULL_EVERY seconds whatever (a setting
+-- changed by /run, say). By row: hovered, triggered, auraOnly, pinged moved
+-- (tickTables.DiffRows). Always walked: the frames whose target goes by more
+-- than their row (tickTables.WalkAlways: your own frames, the swing bars,
+-- chat, the buff frames, the tracker, the minimap, unit frames with parts...)
+-- and any not at its target. A frame left standing faded is still put back
+-- if the game changed its alpha, and its clicks seen to, as each pass did.
+-- ns.perfOld.frames: every frame each pass, as before (the bench and
+-- Tools/offline/framesdirty.lua's old-vs-new: the same alphas every pass).
+-- (On tickTables: this file is at Lua's 200 locals.)
+tickTables.DIRTY_FULL_EVERY = 2 -- (seconds)
+tickTables.dirty = { was = {}, rows = {}, walk = {}, fullAt = -math.huge, listWas = {},
+	hovered = {}, triggered = {}, auraOnly = {}, pinged = {} }
+-- (Counts for the bench and the offline test: passes whole or not, frames walked or left.)
+ns.framesDirty = { full = 0, partial = 0, walked = 0, left = 0, why = {} }
+-- (Why a pass walked every frame, for a CPU recording's counts: the inputs
+-- in InputsMoved's order.)
+tickTables.DIRTY_INPUTS = { "CineMode", "a fight", "own party rows", "the personal resource display", "a chat peek",
+	"typing", "the chat input box", "an unread whisper", "minimap always", "waypoint always", "keep minimap open",
+	"a quest timer", "a tracker timer", "durability", "pet unhappy", "the flash test", "a buff peek", "debuffs only",
+	"a debuff peek", "a buff peek's time", "a new buff unknown", "a new weapon enchant", "after a fight",
+	"the Calm Timer", "the settings", "the frames found", "the frames walked", "the profile" }
+-- (Whether any of the pass's inputs not kept by row moved since the last
+-- pass. Each kept, all of them every pass.)
+function tickTables.InputsMoved(...)
+	local was, moved = tickTables.dirty.was, nil
+	for i = 1, select("#", ...) do
+		local value = (select(i, ...))
+		if was[i] ~= value then
+			was[i] = value
+			moved = moved or i
+		end
+	end
+	return moved
+end
+-- (The rows whose answer moved, into changed; was kept as cur is now.)
+function tickTables.DiffRows(changed, cur, was)
+	for key, value in pairs(cur) do
+		if was[key] ~= value then changed[key] = true end
+	end
+	for key, value in pairs(was) do
+		if cur[key] ~= value then changed[key] = true end
+	end
+	wipe(was)
+	for key, value in pairs(cur) do was[key] = value end
+end
+-- (The combat list's answers moved: its keys are frames' names and rows'
+-- group keys, so any move walks every frame. Its copy kept.)
+function tickTables.ListMoved(list)
+	local was, moved = tickTables.dirty.listWas, false
+	list = list or NO_DEFAULTS
+	for key, value in pairs(list) do
+		if was[key] ~= value then moved = true break end
+	end
+	if not moved then
+		for key, value in pairs(was) do
+			if list[key] ~= value then moved = true break end
+		end
+	end
+	if moved then
+		wipe(was)
+		for key, value in pairs(list) do was[key] = value end
+	end
+	return moved
+end
+tickTables.WALK_GROUPS = { chat = true, swing = true, quests = true, questtimer = true, minimap = true }
+tickTables.WALK_NAMES = { BuffFrame = true, TemporaryEnchantFrame = true, DebuffFrame = true,
+	GeneralDockManager = true }
+-- (A frame whose target goes by more than its row's answers, or which the
+-- pass does more for than set its alpha: walked every pass.)
+function tickTables.WalkAlways(entry)
+	-- (What can't change, kept on the entry.)
+	if entry.walkFixed == nil then
+		local name, group = entry.name, entry.group
+		entry.walkFixed = tickTables.WALK_GROUPS[group] or LOOSE_PART_GROUPS[group] or personalPower.GROUPS[group]
+			or entry.shrinkWhenFaded or entry.frame == Minimap or entry.frame == _G.ObjectiveTrackerFrame
+			or (name and (PORTRAIT_FRAMES[name] or ns.PET_FRAMES[name] or tickTables.WALK_NAMES[name]
+				or ns.UNIT_PART_FRAME_NAMES[name] or ns.COOLDOWN_BAR_GROUPS[name] or ns.CHAT_PART_ROW[name]))
+			and true or false
+	end
+	if entry.walkFixed then return true end
+	local frame = entry.frame
+	return entry.ownAlpha or entry.backgroundAlpha or entry.shrunk or entry.parkedFullSize or entry.fadeCastEnd
+		or entry.manaSecret or entry.standInSecret or entry.curveDrawn
+		or frame == artStandIn or frame == personalPower.standIn or frame == personalPower.healthStandIn
+		or followsRow[frame] or ns.chatPeekUntil[frame] or ns.chatLinkRole[frame] or ns.chatLinkBackdrop[frame]
+		or ns.chatPanelOwner[frame]
+end
+-- (The frames this pass walks: every one (whole: why, or nil) or those that
+-- can't stand. One left standing faded: put back if changed, its clicks seen
+-- to, as the walk's own "kept faded" does.)
+function tickTables.DirtyWalk(entries, whole, now, ownPartyRows)
+	local d, counts = tickTables.dirty, ns.framesDirty
+	if not whole and (now - d.fullAt >= tickTables.DIRTY_FULL_EVERY or now < d.fullAt) then whole = "its time" end
+	if whole then
+		d.fullAt = now
+		counts.full, counts.walked = counts.full + 1, counts.walked + #entries
+		counts.why[whole] = (counts.why[whole] or 0) + 1 -- (a handful of fixed names)
+		if ns.profiling then ns.ProfileCount("frames pass dirty: every frame: " .. whole) end
+		return entries
+	end
+	counts.partial = counts.partial + 1
+	local walk, rows = wipe(d.walk), d.rows
+	for _, entry in ipairs(entries) do
+		local stood = entry.dirtyTarget
+		if stood == nil or entry.alpha ~= stood or rows[(ownPartyRows and entry.rspGroup) or entry.row]
+			or (entry.row and rows[entry.row]) or tickTables.WalkAlways(entry) then
+			walk[#walk + 1] = entry
+		elseif stood == 0 then
+			ReapplyIfChanged(entry)
+			ns.UpdateEntryClicks(entry, 0)
+		end
+	end
+	counts.walked, counts.left = counts.walked + #walk, counts.left + #entries - #walk
+	if ns.profiling then ns.ProfileCount("frames pass dirty: some frames", 1) end
+	return walk
+end
+-- (Why this pass walks every frame, or nil. All four asked every pass, in
+-- the call's order, so each keeps its copy.)
+function tickTables.DirtyWhy(cinematic, odd, listMoved, input)
+	if ns.perfOld and ns.perfOld.frames then return "the old code" end
+	if not cinematic then return "out of CineMode" end
+	if odd or ns.layoutFadeUntil or ns.previewRows or ns.frameForceOn or ns.fadeDemo then
+		return "death, immersive, Edit Mode, a layout change, a preview or a frame key"
+	end
+	if ns.whyLook or ns.whyPicking or ns.mmRec or ns.padDebug or ns.auraDebug or ns.framePassTimes then
+		return "a debug look"
+	end
+	if listMoved then return "the combat list" end
+	if input then return tickTables.DIRTY_INPUTS[input] or "?" end
+end
 
 function ns.UpdateFrames(cinematic, elapsed)
 	-- (/cine debug framepass: where a pass's time goes, ns.framePassTimes.
@@ -14895,8 +15039,26 @@ function ns.UpdateFrames(cinematic, elapsed)
 		w.displayOff, w.chatPage, w.typing = displayOff, chatPage, typing
 		ns.whyTick = w
 	end
+	-- (The dirty set: the frames whose target can't stand, or all of them,
+	-- tickTables.DirtyWalk above. The rows' copies and the inputs' kept every
+	-- pass, whole or not.)
+	wipe(tickTables.dirty.rows)
+	tickTables.DiffRows(tickTables.dirty.rows, hovered, tickTables.dirty.hovered)
+	tickTables.DiffRows(tickTables.dirty.rows, triggered, tickTables.dirty.triggered)
+	tickTables.DiffRows(tickTables.dirty.rows, auraOnly, tickTables.dirty.auraOnly)
+	tickTables.DiffRows(tickTables.dirty.rows, pinged, tickTables.dirty.pinged)
+	entries = tickTables.DirtyWalk(entries, tickTables.DirtyWhy(cinematic, deathFade or immersive or editingLayout,
+		tickTables.ListMoved(combatShown), tickTables.InputsMoved(cinematic, fighting, ownPartyRows, displayOff,
+			dockPeek, typingWindows, activeEditBox, whisperUnread, minimapAlways, waypointAlways, keepIndoors,
+			questTimerUp, trackerTimerUp, durabilityUp, petUnhappyUp, flashTestUp, events.aura, debuffsOnly,
+			debuffPeekOn, buffPeekUntil > now, ns.newBuffUnknown, ns.newBuffEnchant, portraitAllowed, calm,
+			ns.settingsStamp, ns.managedVersion, #entries, ns.db)), now, ownPartyRows)
+	-- (Each frame's parts timed from the last one's end: one clock read a
+	-- part, not one more at each start. /perf 2026-12-03: the timers cost
+	-- 0.97 ms of a 2.5 ms pass, run q8e44.)
+	if clock then tickTables.passTimes.mark = clock() end
 	for _, entry in ipairs(entries) do
-		local entryStart = clock and clock()
+		local entryStart = clock and tickTables.passTimes.mark
 		if entry.ownAlpha then
 			SyncOwnAlpha(entry)
 		end
@@ -15106,6 +15268,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 			end
 			entry.profTarget = target
 		end
+		-- (Its target, for the dirty set: it stands while nothing it goes by moves.)
+		entry.dirtyTarget = target
 		-- (/cine debug framepass: a frame whose target keeps flipping between
 		-- passes, which keeps the pass from settling.)
 		if clock and ns.framePassTimes then
@@ -15192,8 +15356,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 			-- opening Edit Mode, every frame.
 			ns.SetEntryAlpha(entry, 1)
 			if clock then
-				local t = tickTables.passTimes
-				t.aFade = t.aFade + clock() - t.mark
+				local t, mark = tickTables.passTimes, clock()
+				t.aFade, t.mark = t.aFade + mark - t.mark, mark
 			end
 		elseif target == 0 and entry.alpha == 0 and not entry.shrinkWhenFaded
 			and not LOOSE_PART_GROUPS[entry.group] and entry.frame ~= artStandIn then
@@ -15205,8 +15369,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 			-- (Each tick: after a fight, and in and out of Edit Mode, nothing else calls it.)
 			ns.UpdateEntryClicks(entry, 0)
 			if clock then
-				local t = tickTables.passTimes
-				t.aKept = t.aKept + clock() - t.mark
+				local t, mark = tickTables.passTimes, clock()
+				t.aKept, t.mark = t.aKept + mark - t.mark, mark
 			end
 		-- Keep re-applying 0 while hidden in case Blizzard code resets the alpha;
 		-- once fully revealed, leave the frame alone.
@@ -15239,11 +15403,10 @@ function ns.UpdateFrames(cinematic, elapsed)
 				entry.fadeTarget, entry.fadeDuration = target, duration
 			end
 			if clock then
-				local t = tickTables.passTimes
-				t.aFade = t.aFade + clock() - t.mark
+				local t, mark = tickTables.passTimes, clock()
+				t.aFade, t.mark = t.aFade + mark - t.mark, mark
 			end
 		end
-		if clock then tickTables.passTimes.mark = clock() end
 		-- (Secret health: the game sets a faded-out health bar's alpha from it.
 		-- curveDrawn: so ApplyAlpha between passes draws the curve again.)
 		if entry.manaSecret and target == 0 and entry.alpha == 0
@@ -15324,8 +15487,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 			tickTables.prdRows[#tickTables.prdRows + 1] = entry
 		end
 		if clock then
-			local t = tickTables.passTimes
-			t.aRows = t.aRows + clock() - t.mark
+			local t, mark = tickTables.passTimes, clock()
+			t.aRows, t.mark = t.aRows + mark - t.mark, mark
 		end
 	end
 	local tick4 = clock and clock()
@@ -15366,6 +15529,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 		ns.ProfileAdd("frames pass: groups", t.ev2 - t.ev1, t.ev2Kb - t.ev1Kb, t.ev1)
 		ns.ProfileAdd("frames pass: unit frame parts", t.ev3 - t.ev2, t.ev3Kb - t.ev2Kb, t.ev2)
 		ns.ProfileAdd("frames pass: death and minimap", tick3 - t.ev3, t.kb3 - t.ev3Kb, t.ev3)
+		-- (Applying's KB holds the targets' too: measured apart 0.00-0.01 KB a
+		-- pass, run q8e44, and not read since, two memory reads a frame.)
 		ns.ProfileAdd("frames pass: targets", targetTime)
 		ns.ProfileAdd("frames pass: applying", tick4 - tick3 - targetTime, t.kb4 - t.kb3)
 		ns.ProfileAdd("frames pass: applying: kept faded (put back, clicks)", t.aKept)
