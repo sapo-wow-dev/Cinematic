@@ -2153,13 +2153,14 @@ ns.TestKit.Define({
 				r:Verdict(math.max(cost.outside.kbCall, cost.early.kbCall, cost.late.kbCall, cost.settle.kbCall,
 					cost.rest.kbCall) < 0.01, "no garbage a call")
 				-- b: every hold watched, a frame at a time.
-				local holds, current = {}, nil
+				local holds, current, watched = {}, nil, 0
 				local watch = CreateFrame("Frame")
 				local function Close()
 					if current then holds[#holds + 1] = current end
 					current = nil
 				end
 				watch:SetScript("OnUpdate", function()
+					watched = watched + 1
 					local now = GetTime()
 					if idle.busyAt and (not current or idle.busyAt ~= current.at) and now - idle.busyAt < 0.5 then
 						Close()
@@ -2181,7 +2182,9 @@ ns.TestKit.Define({
 							h.order[#h.order + 1] = what
 						end
 					end
-					if h.hard and not h.goneAt and idle.busyUntil <= now then h.goneAt = since end
+					-- (Held: the hold kept now, let go while nothing moves; before it, busyUntil cut to now.)
+					local heldNow = idle.Held and idle.Held(now) or (not idle.Held and now < idle.busyUntil)
+					if h.hard and not h.goneAt and not heldNow then h.goneAt = since end
 					-- (A CineMode or fight hold: when SettleDone would let it go, its other checks.)
 					if not h.hard and not h.goneAt and since >= idle.SETTLE_GRACE and not rest and not frames then
 						h.goneAt = since
@@ -2236,9 +2239,12 @@ ns.TestKit.Define({
 				r:Log(("ANSWER b holds: %d hard (%d with a part of the second half moving at the quiet pace after it let go), %d whole "
 					.. "(CineMode or fight; %d with one moving after SettleDone would let go, at the quiet pace)"):format(hardHolds, hardLate,
 					cineHolds, cineLate))
-				r:Verdict(hardHolds > 0, ("hard holds seen: %d (target changes)"):format(hardHolds))
-				r:Verdict(hardLate == 0, ("no hard hold let go before a fade of the second half stepping at the quiet pace: "
-					.. "%d late"):format(hardLate))
+				-- (No frames ran (offline): nothing to judge, as walkpace.)
+				if watched > 0 then
+					r:Verdict(hardHolds > 0, ("hard holds seen: %d (target changes)"):format(hardHolds))
+					r:Verdict(hardLate == 0, ("no hard hold let go before a fade of the second half stepping at the quiet "
+						.. "pace: %d late"):format(hardLate))
+				end
 			end },
 	},
 	putBack = function()

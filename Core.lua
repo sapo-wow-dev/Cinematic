@@ -4271,7 +4271,7 @@ end
 -- (Profiling only: the first of ns.Pace's reasons that holds.)
 function idleTick.BusyWhy(now, fight, cine, mouseMoved, unitParts)
 	if fight and ns.perfOld and ns.perfOld.fight then return "fight" end
-	if now < idleTick.busyUntil then return "settling: " .. tostring(idleTick.busyWhy) end
+	if idleTick.Held(now) then return "settling: " .. tostring(idleTick.busyWhy) end
 	if not ns.framesSettled then return "frames fading" end
 	if ns.framesFadeOnly then return "frames fade-only" end
 	if cine and ns.framesWake then return "wake: " .. tostring(ns.framesWake) end
@@ -4341,11 +4341,10 @@ function ns.Pace()
 	-- CINE, in CineMode or out. pace.fight: the camera director and the plate
 	-- keeper keep their fight pace. ns.perfOld.fight: as before.)
 	local fightOld = fight and ns.perfOld and ns.perfOld.fight
-	if now < idleTick.busyUntil and idleTick.SettleDone(now) then
-		idleTick.busyUntil = now -- (the hard wake's hold let go: nothing moving)
-		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick settle let go early") end
-	end
-	local busy = fightOld or pace.fightStarted or now < idleTick.busyUntil or not ns.framesSettled or ns.framesFadeOnly
+	-- (The hold: idleTick.Held, let go while nothing it covers moves, back
+	-- if something starts before its end.)
+	local held = idleTick.Held(now)
+	local busy = fightOld or pace.fightStarted or held or not ns.framesSettled or ns.framesFadeOnly
 		or (cine and ns.framesWake) or ns.previewRows or ns.layoutFadeUntil
 		or ns.fadeDemo or ns.effectsDemo or ns.plateDemo
 		or walkOld
@@ -4461,6 +4460,21 @@ function idleTick.SettleDone(now)
 		return false
 	end
 	return idleTick.RestMoving() == nil
+end
+-- Whether a hold keeps the full pace now: till its end (busyUntil), but not
+-- while SettleDone says nothing moves. Let go, it comes back if something
+-- starts moving before the end: a fade starting a moment after the change
+-- (your target's plate coming up, a zone's tint seen at its 0.2 s look)
+-- stepped 10 times a second once 7bd34667 ended the hold early for good
+-- (audit 2026-12-03, Tools/audits/2026-12-03-settle-hold-end.md). Never
+-- longer than the old whole hold. Each frame of a hold: SettleDone, ~9 us.
+function idleTick.Held(now)
+	if now >= idleTick.busyUntil then return false end
+	if idleTick.SettleDone(now) then
+		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick settle let go early") end
+		return false
+	end
+	return true
 end
 ns.idleTick = idleTick -- (tests: Tools/offline/idletick.lua)
 -- After the effects are asked: one wanted on or off now starts the full pace too.
