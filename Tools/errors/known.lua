@@ -1094,4 +1094,26 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
 [CinematicDev/Options.lua]:17735: in function 'Palette']],
     source = "the test queue's error scan, 2026-12-02 12:42 (Forever, run q2b27)",
   },
+  {
+    id = "unit-style-tab-names-shadowed",
+    status = "fixed",
+    title = "Unit Style's Frames rows: preview.TAB_NAMES on the panel's preview frame (UnitStyle.lua:4533)",
+    match = { all = { "UnitStyle.lua:", "attempt to index a nil value" }, any = { "CreateUnitStylePanel" } },
+    why = {
+      call = "L[preview.TAB_NAMES[id]] in ns.CreateUnitStylePanel's Frames rows (Style/UnitStyle.lua, uncommitted work)",
+      caller = "Options.lua building the Style panels at login (Locales.lua's queued builders)",
+      path = "login -> Options builds the panels -> CreateUnitStylePanel -> its own `local preview` (the preview frame, line 4282) shadows the file's preview table -> .TAB_NAMES is nil -> indexed (x2, runs q8666 and q7e89, 2026-12-03)",
+      rule = "a local named like a file-level table hides it for the rest of the function",
+      pattern = "reading the file-level preview table (UNITS, TAB_NAMES) inside CreateUnitStylePanel, below its local preview",
+    },
+    dont = "Don't read the file's preview table inside CreateUnitStylePanel: its local preview is the frame. Take what you need from FRAMES (or before the local).",
+    fix = "2026-12-03: the Frames rows take each tab's name from FRAMES as they list the ids.",
+    seen = { "2026-12-03" },
+    example = [[AddOns/CinematicDev/Style/UnitStyle.lua:4533: attempt to index a nil value
+[C]: ?
+[CinematicDev/Style/UnitStyle.lua]:4533: in function 'CreateUnitStylePanel'
+[CinematicDev/Options.lua]:23864: in function 'fn'
+[CinematicDev/Locales/Locales.lua]:76: in function <CinematicDev/Locales/Locales.lua:59>]],
+    source = "the test queue's error scan, 2026-12-03 16:49 and 17:09 (Forever, runs q8666, q7e89)",
+  },
 }
