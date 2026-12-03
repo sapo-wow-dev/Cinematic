@@ -646,5 +646,39 @@ Check("health bar down again once the plate shows its bar", Near(B(ufA.name), ga
 ns.PlateLayoutNameOnly(plateA, nil)
 Set({ parts = {} })
 
+-- The measuring plate is one plate, kept: while the game's options aren't filled
+-- yet it's asked again, and once its build failed it's given up on. (The replay
+-- bench, with no options, saw a new one made on each measure: 6601 in 41 s.)
+do
+	local Make, Ready = ns.MakeGamePlate, ns.GamePlateReady
+	local made, ready, fail = 0, false, false
+	ns.MakeGamePlate = function(parent)
+		made = made + 1
+		return Make(parent)
+	end
+	ns.GamePlateReady = function(plate)
+		if fail then
+			plate.failed = true
+			return false
+		end
+		if not ready then return false end
+		return Ready(plate)
+	end
+	assert(loadfile("Plates/PlateLayout.lua"))("Cinematic", ns)
+	for _ = 1, 5 do ns.PlateLayoutRecipe() end
+	Check("measuring, the game's options not filled yet: one plate made, asked again", made == 1
+		and ns.PlateLayoutRecipe() == nil, made)
+	ready = true
+	Check("measuring, the options filled: that same plate built and read", ns.PlateLayoutRecipe() ~= nil and made == 1,
+		made)
+	made, ready, fail = 0, false, true
+	assert(loadfile("Plates/PlateLayout.lua"))("Cinematic", ns)
+	for _ = 1, 5 do ns.PlateLayoutRecipe() end
+	fail = false
+	Check("measuring, its build failed: one plate made, never a new one", made == 1 and ns.PlateLayoutRecipe() == nil,
+		made)
+	ns.MakeGamePlate, ns.GamePlateReady = Make, Ready
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

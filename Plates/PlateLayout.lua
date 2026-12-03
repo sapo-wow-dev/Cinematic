@@ -382,7 +382,7 @@ local KNOWN_PATHS = {
 	"AurasFrame.DebuffListFrame", "AurasFrame.BuffListFrame", "AurasFrame.CrowdControlListFrame", "SoftTargetFrame",
 	"WidgetContainer",
 }
-local recipe, measurePlate
+local recipe, measurePlate, measureWaiting
 local function ReadAnchors(frame, pathOf)
 	local okN, count = pcall(frame.GetNumPoints, frame)
 	if not (okN and type(count) == "number" and Readable(count)) then return nil end
@@ -402,8 +402,21 @@ end
 local function MeasurePlate()
 	if measurePlate then return measurePlate.gameCopy and measurePlate or nil end
 	if not ns.MakeGamePlate then return nil end
-	local plate = ns.MakeGamePlate(UIParent)
-	if not (plate and ns.GamePlateReady(plate)) then return nil end
+	-- (One plate, kept: asked again while the game's options aren't filled yet,
+	-- given up on once its build failed (plate.failed, for good as
+	-- GamePlateReady says). A new one each call piled up: 6601 in 41 s on the
+	-- replay bench, which had no options.)
+	local plate = measureWaiting or ns.MakeGamePlate(UIParent)
+	if not plate then return nil end
+	if not ns.GamePlateReady(plate) then
+		if plate.failed then
+			measurePlate, measureWaiting = plate, nil
+		else
+			measureWaiting = plate
+		end
+		return nil
+	end
+	measureWaiting = nil
 	measurePlate = plate
 	plate:SetPoint("CENTER", UIParent, "BOTTOMLEFT", -2000, -2000) -- (off the screen: measured, never seen)
 	plate:SetAlpha(0)
