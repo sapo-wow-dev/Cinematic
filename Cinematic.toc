@@ -90,6 +90,7 @@ UI\QuestStandIn.lua
 UI\CooldownStacks.lua
 UI\CooldownRing.lua
 UI\CooldownBoth.lua
+UI\CooldownTicks.lua
 UI\CooldownMissing.lua
 UI\CooldownRules.lua
 UI\CooldownGrid.lua

@@ -11195,6 +11195,8 @@ do
 			return "off" -- (UI/CooldownRing.lua: set per row, none to start)
 		elseif what == "ringAmount" then
 			return true -- (the amount in the ring's middle, shown to start)
+		elseif what == "ticks" then
+			return false -- (UI/CooldownTicks.lua: tick pips, off to start)
 		end
 	end
 	ns.CooldownRowBase = Base

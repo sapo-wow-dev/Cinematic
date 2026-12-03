@@ -203,9 +203,21 @@ local LOOK = {
 		Text = function(value) return (value == nil or value == "off" or value == false) and L["Off"] or L["On"] end },
 	ringAmount = { label = L["Amount"], tip = L["What's left in the middle of the ring: the amount your shield can still absorb, or its charges."],
 		values = { true, false }, Text = ShowHide },
+	-- (UI/CooldownTicks.lua, 2026-12-03: pips for a DoT's or HoT's ticks left,
+	-- the number = time to its next tick. A spell row's cell only on spells
+	-- whose text says "over N sec", ns.CooldownTicksFits. Not on retail: no
+	-- combat log lines there to tell your ticks apart.)
+	ticks = { label = L["Ticks"], tip = L["Pips for the ticks left on your damage or heal over time, and the time to the next tick."],
+		values = { true, false }, Text = OnOff },
 }
-local LOOK_COLUMNS = { essential = { "numbers", "keybinds", "notBuff", "flash" }, utility = { "numbers", "keybinds", "notBuff", "flash" },
-	buffs = { "numbers", "ring", "ringAmount" }, bars = { "numbers" } }
+local LOOK_COLUMNS = { essential = { "numbers", "keybinds", "notBuff", "flash", "ticks" },
+	utility = { "numbers", "keybinds", "notBuff", "flash", "ticks" },
+	buffs = { "numbers", "ring", "ringAmount", "ticks" }, bars = { "numbers", "ticks" } }
+if ns.isRetail then
+	for _, columns in pairs(LOOK_COLUMNS) do
+		if columns[#columns] == "ticks" then columns[#columns] = nil end
+	end
+end
 local BAR_EXTRAS = { essential = { "center", "stayUp" }, utility = { "center", "stayUp" }, buffs = { "center", "stacks" } }
 local RECHARGE = { essential = "cooldown", utility = "cooldownUtility" }
 ns.COOLDOWN_LOOK = LOOK
@@ -260,6 +272,7 @@ local function LookSet(what, kind, key, value, opts)
 	if ns.ApplyCooldownKeybinds then ns.ApplyCooldownKeybinds() end
 	if (what == "ring" or what == "ringAmount") and ns.ApplyCooldownRing then ns.ApplyCooldownRing() end
 	if what == "notBuff" and ns.ApplyCooldownBoth then ns.ApplyCooldownBoth() end
+	if what == "ticks" and ns.ApplyCooldownTicks then ns.ApplyCooldownTicks() end
 end
 -- A look's choices for a row, in order (a bar's numbers with the base first when it's none of them).
 local function LookValues(what, kind)
@@ -2613,7 +2626,10 @@ function ns.CooldownGrid(parent, opts)
 				-- show: its Shows hidden. 2026-11-25.)
 				local noOwn = not isBar and col.look == "notBuff" and type(key) == "number"
 					and ns.CooldownOwnCooldown and not ns.CooldownOwnCooldown(key)
-				cell:SetShown(not noRing and not noOwn)
+				-- (Ticks only on a spell whose text says "over N sec": a DoT or HoT.)
+				local noTicks = not isBar and col.look == "ticks"
+					and not (ns.CooldownTicksFits and ns.CooldownTicksFits(key))
+				cell:SetShown(not noRing and not noOwn and not noTicks)
 			end
 			for j = n + 1, #row.cells do row.cells[j]:Hide() end
 			y = y - rowH

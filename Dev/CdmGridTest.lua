@@ -581,7 +581,8 @@ ns.TestKit.Define({
 			Click(grid.lookSwitch)
 			r:Sleep(0.3)
 			local cols = grid.Columns()
-			r:Verdict(#cols == 4 and cols[1].look == "numbers" and grid.extraParts.center and grid.extraParts.center.box:IsVisible(),
+			-- (5 since Ticks, 2026-12-03, UI/CooldownTicks.lua; 4 on retail.)
+			r:Verdict(#cols == (ns.isRetail and 4 or 5) and cols[1].look == "numbers" and grid.extraParts.center and grid.extraParts.center.box:IsVisible(),
 				("%d look columns, the bar's own looks under %s"):format(#cols,
 				tostring(grid.extraParts.center and grid.extraParts.center.box:IsVisible())))
 			r:Shot("Look", { behind = panel })

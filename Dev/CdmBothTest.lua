@@ -330,6 +330,9 @@ local function Reads(r, label)
 	end
 end
 
+-- The ticks step's recorder (its events and icon watch), stopped by putBack.
+local tickWatch
+
 ns.TestKit.Define({
 	name = "cdmboth",
 	key = "cdmBothTest",
@@ -338,10 +341,11 @@ ns.TestKit.Define({
 	needs = "A spell with a cooldown (8 s+) and a DoT in your Essential or Utility bars, and a mob to fight",
 	cvars = { "countdownForCooldowns" },
 	-- (Its feature's files: the kit's error inspection says whose each error is.)
-	files = { "UI/CooldownBoth.lua", "Style/CdmStyle.lua", "UI/CooldownGrid.lua", "Dev/CdmBothTest.lua" },
+	files = { "UI/CooldownBoth.lua", "UI/CooldownTicks.lua", "Style/CdmStyle.lua", "UI/CooldownGrid.lua", "Dev/CdmBothTest.lua" },
 	settings = { "cdmStyle", "cdmBothLook", "cdmBothPips", "cooldownRowSettings" },
 	putBack = function(extra)
 		driver:Hide()
+		if tickWatch then tickWatch:UnregisterAllEvents() tickWatch:SetScript("OnUpdate", nil) end
 		ns.cooldownBothStandIn = nil
 		C_Timer.After(0, function() if ns.ApplyCooldownBoth then ns.ApplyCooldownBoth() end end)
 		if state and state.stand then state.stand.frame:Hide() end
@@ -517,6 +521,425 @@ ns.TestKit.Define({
 			r:Log(("the game's DoT kept on the icon (no swap): %s"):format(
 				tostring(not ns.CooldownNoBuffOn(state.dot, "essential"))))
 			ns.cooldownBothStandIn = nil
+		end },
+		-- (2026-12-03 probe for tick pips, Tools/dot-ticks-plan.md: pips = a
+		-- DoT's or HoT's ticks left, the number = time to its next tick.
+		-- Known from the combattext fight tapes (Tools/offline/fixtures/
+		-- combattext-fights): each DoT tick is a target hit with a line of
+		-- yours in the same instant; Moonfire, Corruption, Immolate and
+		-- Serpent Sting tick 3 s apart, Bane of Agony 2 s, the first tick one
+		-- period after the cast; two Shadow DoTs told apart by their phase.
+		-- Not known: what a recast does to the tick clock and the count, the
+		-- last tick against the aura's end, haste, a HoT's ticks, the CDM
+		-- icon's fields. A HoT on you out of a fight reads plain: the clean
+		-- case; the DoT in the fight checks it with secret reads.)
+		{ key = "ticks", title = "DoT and HoT ticks: timing, a recast, the end", run = function(r)
+			local tape, t0 = {}, GetTime()
+			local function S(v)
+				if Secret(v) then return "secret" end
+				if type(v) == "number" then return ("%.3f"):format(v) end
+				return tostring(v)
+			end
+			local function Tape(text)
+				if #tape < 900 then tape[#tape + 1] = ("%.3f %s"):format(GetTime() - t0, text) end
+			end
+			local function Haste(label)
+				local okS, spell = pcall(rawget(_G, "UnitSpellHaste"), "player")
+				local okH, haste = pcall(rawget(_G, "GetHaste"))
+				local okM, melee = pcall(rawget(_G, "GetMeleeHaste"))
+				Tape(("HASTE %s: UnitSpellHaste %s, GetHaste %s, GetMeleeHaste %s, combat %s"):format(label,
+					okS and S(spell) or "error", okH and S(haste) or "error", okM and S(melee) or "error",
+					tostring(InCombatLockdown())))
+			end
+			-- Your own timed auras on a unit, read plain (out of a fight), each
+			-- with what a recast would carry over. In a fight they error: once.
+			local auraErr = {}
+			local function Mine(unit, filter, quiet)
+				local found = {}
+				local ok, err = pcall(function()
+					for i = 1, 40 do
+						local a = C_UnitAuras.GetAuraDataByIndex(unit, i, filter)
+						if not a then break end
+						if not Secret(a.sourceUnit) and a.sourceUnit == "player" and not Secret(a.duration)
+							and a.duration > 0 and a.duration < 60 then
+							found[#found + 1] = a
+							if not quiet then
+								local okC, carry = pcall(C_UnitAuras.GetRefreshCarryOverDuration, unit, a.auraInstanceID, a.spellId)
+								Tape(("AURA %s %s %s id %s inst %s duration %s ends in %s timeMod %s carry-over %s"):format(unit,
+									filter, tostring(a.name), S(a.spellId), S(a.auraInstanceID), S(a.duration),
+									S(a.expirationTime - GetTime()), S(a.timeMod), okC and S(carry) or "error"))
+							end
+						end
+					end
+				end)
+				if not ok and not auraErr[unit] then
+					auraErr[unit] = true
+					Tape(("AURA %s read errors (%s)"):format(unit, tostring(err)))
+				end
+				return found
+			end
+			-- Every Cooldown Manager icon: its aura on/off, its times (plain or
+			-- secret), a new aura id while on (a recast, when plain).
+			local icons, iconOn, recast, casts = {}, {}, {}, {}
+			local endAt, inFight, wasFight, hot, hotGone, said = nil, false, false, nil, false, {}
+			-- (Run q07e0: "your DoT" and "your heal over time" were taken as
+			-- Rake in Cat Form and Regrowth, cast once each, and the fight's end
+			-- ended the test. Now the spells are named from their descriptions,
+			-- a recast is two casts within the spell's length, and only the
+			-- DoT running out after a recast ends it.)
+			local descs, lastCast, hotSeen, dotId, targetAt = {}, {}, false, nil, nil
+			local function Fields(icon)
+				local cached = icon.auraDataCached
+				return ("start %s length %s ends %s"):format(S(icon.cooldownStartTime), S(icon.cooldownDuration),
+					type(cached) == "table" and S(cached.expirationTime) or "none")
+			end
+			local function Watch()
+				ns.EachCooldownIcon(function(icon, id, bar)
+					if Secret(id) then return end
+					if not said[id] then
+						said[id] = true
+						local okD, text = pcall(C_Spell.GetSpellDescription, id)
+						if okD and type(text) == "string" and not Secret(text) then descs[id] = text end
+						Tape(("SPELL %s %d in %s: %s"):format(SpellName(id), id, bar,
+							okD and type(text) == "string" and not Secret(text) and text:gsub("\n", " ") or "no text"))
+					end
+					local on = type(icon.auraInstanceID) ~= "nil"
+					local was = icons[icon]
+					if was == nil or on ~= was.on then
+						if was ~= nil or on then
+							Tape(("ICON %s %s (%s) aura %s, unit %s, %s"):format(SpellName(id), on and "ON" or "OFF", bar,
+								S(icon.auraInstanceID), (function()
+									local okU, u = pcall(icon.GetAuraDataUnit, icon)
+									return okU and S(u) or "?"
+								end)(), Fields(icon)))
+						end
+						-- (A DoT in the fight only: the HoT's own icon, if tracked, ends nothing.)
+						-- (The asked DoT only, and not at a target change: run q6700
+						-- ended on Regrowth's icon, then Moonfire's went off as the
+						-- target changed.)
+						if not on and id == dotId and recast[id] and wasFight and not endAt
+							and (targetAt or 0) < GetTime() - 0.2 then
+							endAt = GetTime() + 3
+						end
+						icons[icon] = { on = on, aura = not Secret(icon.auraInstanceID) and icon.auraInstanceID or nil }
+					elseif on and not Secret(icon.auraInstanceID) and icon.auraInstanceID ~= was.aura then
+						Tape(("ICON %s new aura id %s (was %s), %s"):format(SpellName(id), S(icon.auraInstanceID),
+							S(was.aura), Fields(icon)))
+						was.aura = icon.auraInstanceID
+					end
+					iconOn[id] = on or nil
+				end, true)
+			end
+			tickWatch = tickWatch or CreateFrame("Frame")
+			local w = tickWatch
+			for _, event in ipairs({ "COMBAT_LOG_MESSAGE", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+				"PLAYER_TARGET_CHANGED" }) do
+				pcall(w.RegisterEvent, w, event)
+			end
+			pcall(w.RegisterUnitEvent, w, "UNIT_COMBAT", "target", "player")
+			pcall(w.RegisterUnitEvent, w, "UNIT_SPELLCAST_SUCCEEDED", "player")
+			pcall(w.RegisterUnitEvent, w, "UNIT_AURA", "player", "target")
+			w:SetScript("OnEvent", function(_, event, a1, a2, a3, _, a5)
+				if event == "COMBAT_LOG_MESSAGE" then
+					Tape("LOG line")
+				elseif event == "UNIT_COMBAT" then
+					Tape(("%s UNIT_COMBAT %s flag %s school %s"):format(a1 == "player" and "ON YOU" or "TARGET", S(a2),
+						S(a3), S(a5)))
+				elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+					local id = a3
+					Tape(("CAST %s (%s)%s"):format(Secret(id) and "?" or SpellName(id), S(id),
+						not Secret(id) and iconOn[id] and " while its icon is on: a recast" or ""))
+					if not Secret(id) then
+						local length = tonumber((descs[id] or ""):match(" over (%d+) sec"))
+						if iconOn[id] or (length and lastCast[id] and GetTime() - lastCast[id] < length) then
+							recast[id] = recast[id] or GetTime()
+							Tape(("RECAST %s, %.3f s after the last"):format(SpellName(id), GetTime() - (lastCast[id] or 0)))
+						end
+						lastCast[id] = GetTime()
+						casts[id] = (casts[id] or 0) + 1
+						-- (Its icon's times and your auras a moment after.)
+						C_Timer.After(0.15, function()
+							if tickWatch ~= w or not w:GetScript("OnUpdate") then return end
+							ns.EachCooldownIcon(function(icon, iid)
+								if not Secret(iid) and iid == id then Tape(("  after the cast: %s icon %s"):format(SpellName(id), Fields(icon))) end
+							end, true)
+							if not InCombatLockdown() then
+								Mine("player", "HELPFUL")
+								Mine("target", "HARMFUL")
+							end
+						end)
+					end
+				elseif event == "UNIT_AURA" then
+					local info = a2
+					local parts = {}
+					if type(info) == "table" then
+						if Secret(info.isFullUpdate) then parts[#parts + 1] = "full secret"
+						elseif info.isFullUpdate then parts[#parts + 1] = "full" end
+						for _, k in ipairs({ "addedAuras", "updatedAuraInstanceIDs", "removedAuraInstanceIDs" }) do
+							if type(info[k]) ~= "nil" then parts[#parts + 1] = k end
+						end
+					end
+					Tape(("UNIT_AURA %s %s"):format(S(a1), #parts > 0 and table.concat(parts, " ") or "-"))
+				elseif event == "PLAYER_REGEN_DISABLED" then
+					inFight, wasFight = true, true
+					Tape("FIGHT starts")
+					Haste("fight start")
+				elseif event == "PLAYER_REGEN_ENABLED" then
+					inFight = false
+					Tape("FIGHT ends")
+				else
+					targetAt = GetTime()
+					Tape("TARGET changed")
+				end
+			end)
+			local since, hasteAt = 0, GetTime()
+			w:SetScript("OnUpdate", function(_, elapsed)
+				since = since + elapsed
+				if since < 0.05 then return end
+				since = 0
+				Watch()
+				if inFight and GetTime() - hasteAt > 5 then hasteAt = GetTime() Haste("in the fight") end
+				-- (The asked HoT on you, out of a fight: seen on, then gone.)
+				if not inFight and hot and not hotGone then
+					local still = false
+					for _, a in ipairs(Mine("player", "HELPFUL", true)) do if a.name == hot then still = true end end
+					if still and not hotSeen then hotSeen = true Tape("HOT on: " .. hot) end
+					if hotSeen and not still then hotGone = true Tape("HOT ended: " .. hot) end
+				end
+			end)
+			Haste("before")
+			Mine("player", "HELPFUL")
+			Watch()
+			-- The spells to ask for, by their descriptions: a DoT ("damage over
+			-- N sec"), a HoT ("Heals the target for X over N sec" first: run
+			-- q07e0 already timed Regrowth, a direct heal plus a HoT).
+			local dot, dotLen, hotId
+			for id, text in pairs(descs) do
+				local n = tonumber(text:match("damage over (%d+) sec"))
+				if n and (not dotLen or n < dotLen) then dot, dotLen = id, n end
+				if text:find("^Heals the target for [%d,]+ over %d+ sec") then hotId = id end
+			end
+			if not hotId then
+				for id, text in pairs(descs) do
+					if text:find("^Heals .- over %d+ sec") then hotId = id end
+				end
+			end
+			r:Log(("asked for: DoT %s (%s s), HoT %s"):format(dot and SpellName(dot) or "none", tostring(dotLen),
+				hotId and SpellName(hotId) or "none"))
+			if not dot then return r:Skip("no DoT in the Cooldown Manager's bars (a spell whose text says damage over N sec)") end
+			-- (The HoT part is done: run q6700 timed Rejuvenation and a Regrowth
+			-- recast (rule forever.ticks.recast-restarts). Only the DoT's recast
+			-- and end are asked now: one thing to do. Its heals still taped.)
+			dotId = dot
+			r:WaitFor(("Pull a mob that lives 25 s+. Stay in caster form and keep it targeted: %s it, %s it again " ..
+				"about 4 s later, then just watch it run out (no Cat Form, no other target). If the mob dies first, do " ..
+				"it on another. The test ends by itself."):format(SpellName(dot), SpellName(dot)), {
+				check = function()
+					if endAt and GetTime() >= endAt then return "the DoT's icon went off after a recast" end
+					local again = recast[dot]
+					if again and wasFight and lastCast[dot] and GetTime() > lastCast[dot] + dotLen + 3 then
+						return "the DoT ran its length after a recast"
+					end
+					if GetTime() - t0 > 300 then return "5 minutes" end
+				end,
+			})
+			w:UnregisterAllEvents()
+			w:SetScript("OnUpdate", nil)
+			Haste("after")
+			r:Log(("the tape (%d lines, seconds from the ask):"):format(#tape))
+			for _, line in ipairs(tape) do r:Log("  " .. line) end
+			-- Ticks: a hit with a line of yours in the same instant.
+			local heals, dots, lines = 0, 0, {}
+			for _, line in ipairs(tape) do
+				local t = tonumber(line:match("^([%d%.]+) LOG line"))
+				if t then lines[#lines + 1] = t end
+			end
+			local function Lined(t)
+				for _, l in ipairs(lines) do if math.abs(l - t) < 0.01 then return true end end
+			end
+			for _, line in ipairs(tape) do
+				local t, who, action, school = line:match("^([%d%.]+) (%u[%u ]-) UNIT_COMBAT (%u+) flag .- school ([%d%.]+)")
+				t = tonumber(t)
+				if t and Lined(t) then
+					if who == "ON YOU" and action == "HEAL" then heals = heals + 1 end
+					if who == "TARGET" and action == "WOUND" and tonumber(school) ~= 1 then dots = dots + 1 end
+				end
+			end
+			local recasts = {}
+			for id in pairs(recast) do recasts[#recasts + 1] = SpellName(id) end
+			r:Log(("heals on you with a line: %d"):format(heals))
+			-- (Same target from the recast to the end: run q6700's icon went off
+			-- at a target change, not at the DoT's end.)
+			r:Verdict(recast[dot] ~= nil and (targetAt or 0) < recast[dot], ("the target kept from the recast on " ..
+				"(last change %s, recast %s)"):format(S(targetAt and targetAt - t0), S(recast[dot] and recast[dot] - t0)))
+			r:Verdict(dots >= 3, ("hits on your target with a line, not physical (spells and ticks): %d"):format(dots))
+			r:Verdict(recast[dot] ~= nil and (casts[dot] or 0) >= 2, ("%s cast %d time(s), recast while it ran %s"):format(
+				SpellName(dot), casts[dot] or 0, tostring(recast[dot] ~= nil)))
+			r:Log("recasts: " .. (#recasts > 0 and table.concat(recasts, ", ") or "none"))
+			r:Log("why it ended: endAt " .. tostring(endAt and "set" or "not set") .. ", fought " .. tostring(wasFight))
+		end },
+		-- The built Ticks (UI/CooldownTicks.lua, 2026-12-03): the grid's Look
+		-- column on the page, then pips and the next-tick number on your DoT's
+		-- real icon in a fight. Offline: Tools/offline/cdmticks.lua (the three
+		-- probe runs' ticks replayed).
+		{ key = "ticksbuilt", title = "Ticks built: the Look column, then pips and the next-tick number in a fight", run = function(r)
+			if ns.isRetail then return r:Skip("retail: no Ticks (no combat log lines)") end
+			if not ns.CooldownTicksClock then
+				return r:Fail("UI/CooldownTicks.lua didn't load: a new file in the .toc, restart the game")
+			end
+			-- Your DoT's icon: a spell whose text says damage over N sec.
+			local dot, dotIcon, dotBar, group
+			ns.EachCooldownIcon(function(icon, id, bar)
+				if dot or Secret(id) then return end
+				local g = ns.COOLDOWN_BAR_GROUPS[bar] or ns.COOLDOWN_BUFF_GROUPS[bar]
+				local okD, text = pcall(C_Spell.GetSpellDescription, id)
+				if g and ns.CooldownTicksFits(id) and okD and type(text) == "string" and text:find("damage", 1, true) then
+					dot, dotIcon, dotBar, group = id, icon, bar, g
+				end
+			end, true)
+			if not dot then return r:Skip("no DoT in the Cooldown Manager (a spell whose text says damage over N sec)") end
+			r:Log(("DoT: %s %d in %s (%s)"):format(SpellName(dot), dot, dotBar, group))
+			local function Copy(t)
+				if type(t) ~= "table" then return t end
+				local c = {}
+				for k, v in pairs(t) do c[k] = Copy(v) end
+				return c
+			end
+			-- (Every row's Ticks cleared for the test, put back after: qb31b found
+			-- Corruption's already On from play, and failed "Off to start".)
+			local rows = Copy(ns.db.cooldownRowSettings) or {}
+			for _, each in pairs(rows) do if type(each) == "table" then each.ticks = nil end end
+			r:Set("cooldownRowSettings", rows)
+			if ns.ApplyCooldownTicks then ns.ApplyCooldownTicks() end
+			-- 1 The page: its tab's Look view has a Ticks column, the DoT's row
+			-- a Ticks cell (Off to start), turned On there.
+			if InCombatLockdown() then
+				r:WaitFor("Leave the fight first: the page opens out of a fight.", { handsOff = true,
+					check = function() return not InCombatLockdown() and "out" end })
+			end
+			local okOpen, err = pcall(ns.OpenOptionsAt, "Cooldown Manager")
+			r:Sleep(0.4)
+			pcall(ns.CdmShowSpells, group)
+			r:Sleep(0.3)
+			local grid, _, panel = nil, nil, nil
+			if ns.CdmPageGrid then grid, _, panel = ns.CdmPageGrid() end
+			if not (okOpen and grid and grid:IsVisible()) then
+				return r:Fail("the Cooldown Manager page's grid isn't shown: " .. tostring(err))
+			end
+			local look = grid.lookSwitch and grid.lookSwitch:GetScript("OnClick")
+			if look then look(grid.lookSwitch, "LeftButton") end
+			r:Sleep(0.3)
+			local column
+			for j, col in ipairs(grid.Columns()) do if col.look == "ticks" then column = j end end
+			r:Verdict(column ~= nil, ("the Look view has a Ticks column (column %s)"):format(tostring(column)))
+			local cell, row
+			for _, each in ipairs(grid.rows) do if each.key == dot then row = each end end
+			if row then
+				for _, c in ipairs(row.cells or {}) do if c.col and c.col.look == "ticks" then cell = c end end
+			end
+			r:Verdict(cell and cell:IsVisible(), ("%s's row has a Ticks cell"):format(SpellName(dot)))
+			r:Verdict(ns.CooldownRowSetting("ticks", dot, group) == false, "Off to start")
+			local hits = r:Overlaps(grid, panel)
+			r:Verdict(#hits == 0, "the grid with its new column overlaps nothing: " .. (#hits > 0 and table.concat(hits, "; ") or "clear"))
+			-- (Set as the cell does: the grid's own setter.)
+			ns.CooldownLookSet("ticks", "spell", dot, true, {})
+			if grid.Changed then pcall(grid.Changed) end
+			r:Sleep(0.3)
+			r:Verdict(ns.CooldownRowSetting("ticks", dot, group) == true, "turned On on its row")
+			r:Shot("the Look view with Ticks", { behind = panel })
+			pcall(HideUIPanel, SettingsPanel)
+			-- 2 The fight.
+			local stats = ns.CooldownTicksStats
+			local before = { ticks = stats.ticks, errors = stats.errors, casts = stats.casts }
+			-- (The audit, 2026-12-03: with no DoT or HoT of yours up, only the
+			-- cast is listened to; the hits, lines and pass start at the cast.)
+			local frame = ns.CooldownTicksFrame
+			local function Hits() return frame and frame:IsEventRegistered("UNIT_COMBAT") or false end
+			if next(ns.cooldownTickClocks) == nil then
+				r:Verdict(not ns.CooldownTicksRunning() and not Hits()
+					and frame:IsEventRegistered("UNIT_SPELLCAST_SUCCEEDED"),
+					("before the cast, nothing up: no pass, no hits listened to, the cast is (running %s, hits %s)")
+					:format(tostring(ns.CooldownTicksRunning()), tostring(Hits())))
+			else
+				r:Log("a clock already up before the cast: the idle check left out")
+			end
+			local t0wait = GetTime()
+			local got = r:WaitFor(("Pull a mob that lives 15 s+ and %s it (keep it targeted). The test watches " ..
+				"by itself."):format(SpellName(dot)), {
+				check = function()
+					local d = ns.CooldownTicksOf(dotIcon)
+					if InCombatLockdown() and stats.casts > before.casts and d and d.holder:IsShown() then return "drawn" end
+					-- (A DoT cast of yours 4 s ago, nothing drawn: stop and say why,
+					-- no Skip needed. q0f4d: three mobs, nothing.)
+					if stats.castAt and stats.castAt > t0wait and GetTime() - stats.castAt > 4 then return "nothing drawn" end
+				end,
+			})
+			if got ~= "drawn" then
+				r:Log(("last DoT/HoT cast: %s, ticked %s, clocks started %d, running %s"):format(SpellName(stats.castSpell),
+					tostring(stats.castTicked), stats.casts - before.casts, tostring(ns.CooldownTicksRunning())))
+				r:Log("the walk: " .. ns.CooldownTicksWhy(stats.castSpell))
+				r:Log("the DoT's own: " .. ns.CooldownTicksWhy(ns.BaseSpell and ns.BaseSpell(dot) or dot))
+				r:Verdict(false, "drawn after your cast")
+				return
+			end
+			r:Verdict(ns.CooldownTicksRunning() and Hits(), ("at the cast: the pass running, the hits listened to (%s, %s)")
+				:format(tostring(ns.CooldownTicksRunning()), tostring(Hits())))
+			local samples, lits, bad, hidden, shownN = {}, {}, {}, 0, 0
+			local t0 = GetTime()
+			for i = 1, 32 do
+				local d = ns.CooldownTicksOf(dotIcon)
+				local shown = d and d.holder:IsShown()
+				local lit = 0
+				if d then for p = 1, d.count do if d.pips[p]:GetAlpha() == 1 then lit = lit + 1 end end end
+				local text = d and d.text:GetText()
+				local fs = dotIcon.Cooldown and dotIcon.Cooldown.GetCountdownFontString
+					and select(2, pcall(dotIcon.Cooldown.GetCountdownFontString, dotIcon.Cooldown))
+				local okA, alpha = pcall(function() return fs and fs:GetAlpha() end)
+				if shown then
+					shownN = shownN + 1
+					lits[#lits + 1] = lit
+					local n = tonumber(text)
+					if not n or n < 0 or n > 3.1 then bad[#bad + 1] = tostring(text) end
+					if okA and not Secret(alpha) and alpha == 0 then hidden = hidden + 1 end
+				end
+				samples[#samples + 1] = ("%.2f %s %d/%s %s"):format(GetTime() - t0, shown and "shown" or "hidden", lit,
+					tostring(d and d.count), tostring(text))
+				if i == 3 then r:Shot("ticks in the fight, early", { behind = _G[dotBar] }) end
+				if i == 16 then r:Shot("ticks in the fight, after a tick", { behind = _G[dotBar] }) end
+				r:Sleep(0.25)
+			end
+			r:Log("samples (seconds, drawn, lit/pips, number): " .. table.concat(samples, " | "))
+			local dropped = false
+			for i = 2, #lits do if lits[i] < lits[i - 1] then dropped = true end end
+			r:Verdict(shownN >= 20, ("drawn on the DoT's icon in %d of %d samples"):format(shownN, #samples))
+			r:Verdict(dropped, "the lit pips went down as it ticked: " .. table.concat(lits, ","))
+			r:Verdict(#bad == 0, "the number always 0.0-3.0: " .. (#bad > 0 and table.concat(bad, ", ") or "yes"))
+			r:Verdict(hidden == shownN and shownN > 0, ("the game's countdown hidden meanwhile: %d of %d"):format(hidden, shownN))
+			r:Verdict(stats.ticks > before.ticks, ("its ticks seen with their lines: %d"):format(stats.ticks - before.ticks))
+			r:Verdict(stats.errors == before.errors, ("no errors drawing (last: %s)"):format(tostring(stats.lastError)))
+			-- (Its last clock over, 2 s on: all stopped again. Waits by itself,
+			-- up to 30 s; a recast meanwhile restarts it.)
+			local waited = 0
+			while ns.CooldownTicksRunning() and waited < 30 do
+				r:Sleep(0.5)
+				waited = waited + 0.5
+			end
+			-- (What's left, if any: qb31b's only said "true".)
+			local left = {}
+			for who, byWho in pairs(ns.cooldownTickClocks) do
+				for spell, rec in pairs(byWho) do
+					left[#left + 1] = ("%s on %s, cast %.1f s ago, %d ticks of %.2f s"):format(SpellName(spell),
+						tostring(who):sub(1, 12), GetTime() - rec.start, rec.ticks, rec.gap)
+				end
+			end
+			r:Verdict(not ns.CooldownTicksRunning() and not Hits(), ("its clock over: the pass stopped, the hits no longer " ..
+				"listened to, after %.1f s more (clocks left: %s)"):format(waited, #left > 0 and table.concat(left, "; ") or "none"))
+			local okL, lines = pcall(C_CombatLog.AreFilteredEventsEnabled)
+			r:Log(("combat log lines on: %s; gaps saved: %s"):format(tostring(okL and lines), (function()
+				local parts = {}
+				for spell, gap in pairs(ns.db.cdmTickGaps or {}) do parts[#parts + 1] = SpellName(spell) .. " " .. gap end
+				return #parts > 0 and table.concat(parts, ", ") or "none (3 s held)"
+			end)()))
 		end },
 	},
 })

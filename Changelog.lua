@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-03", page = "Cooldown Manager", client = "forever", title = "Tick pips for DoTs and HoTs",
+		text = "Your damage and heal over time spells on the Cooldown Manager can show a pip for each tick left " ..
+			"and the seconds to the next tick. Turn on Ticks in the Look view of the spell's row." },
 	{ date = "2026-12-03", page = "Name Style", client = "forever", title = "Recent allies in light blue",
 		text = "In CineMode, players on your Recent Allies list keep the game's light blue names over their heads, " ..
 			"and their names stay up. Change it on Name Style's Recent allies row." },
