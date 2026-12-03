@@ -4304,6 +4304,7 @@ function idleTick.BusyWhy(now, fight, cine, mouseMoved, unitParts)
 	if idleTick.Held(now) then return "settling: " .. tostring(idleTick.busyWhy) end
 	if not ns.framesSettled then return "frames fading" end
 	if ns.framesFadeOnly then return "frames fade-only" end
+	if idleTick.restFading then return "fading: " .. tostring(idleTick.restFading) end
 	if cine and ns.framesWake then return "wake: " .. tostring(ns.framesWake) end
 	if ns.playerMoving or ns.stopWhileGliding then return "moving" end
 	if ns.OnTaxi() then return "flight" end
@@ -4398,6 +4399,9 @@ function ns.Pace()
 		-- or under a shown tooltip the Tooltips page handles: its checks ran at
 		-- the full pace while the mouse moved, kept.)
 		or (pace.mouseMoved and (hoverOld or idleTick.TooltipUp()))
+		-- (A fade of the tick's second half, no hold needed: idleTick.RestFading,
+		-- kept at its last run. Audit 2026-12-03, F1.)
+		or idleTick.restFading
 	if not busy then
 		-- (ns.perfOld.pace: asked every frame as before 9348222, Dev/PerfTest.lua's turn step.)
 		if not (pace.quiet and pace.slowAt and now - pace.slowAt < idleTick.CINE) or (ns.perfOld and ns.perfOld.pace) then
@@ -4567,6 +4571,30 @@ function idleTick.RestMoving()
 	if ns.taxiBusy then return "flight" end
 	return nil
 end
+-- What of its own is fading where you see it (or nil): RestMoving's fades,
+-- not its redraws (the tint's drift and clock, the letterbox marked dirty,
+-- the plates' timed roll) or the flight. ns.Pace keeps the full pace for it,
+-- so it steps every frame: with no hold under way (a plate added, a ready
+-- icon in a fight, the death screen after you revive, the tint's inn or
+-- weather, music for a camera, any of them out of CineMode) it stepped once
+-- per quiet wait, 0.1 s or 1 s. Asked once a second-half run (NoteRest),
+-- the pace reads the answer kept: ~7 us a call, 0.66 ms a second asked
+-- every frame (q8666). Audit 2026-12-03, F1; Tools/offline/restpacematrix.lua.
+function idleTick.RestFading()
+	local plates = ns.plates
+	if plates and plates.quiet == false and not plates.rollOnly then return "plates" end
+	if ns.tintPace and ns.tintPace.fading then return "tint" end
+	if ns.DeathScreenBusy and ns.DeathScreenBusy() then return "death screen" end
+	if ns.letterboxMoving then return "letterbox" end
+	if ns.musicPace and ns.musicPace.busy then return "music" end
+	if ns.readyPace and ns.readyPace.moving then return "ready icons" end
+	return nil
+end
+-- (After the second half ran: its answer for ns.Pace till the next run.
+-- ns.perfOld.restPace: not read, as before.)
+function idleTick.NoteRest()
+	idleTick.restFading = not (ns.perfOld and ns.perfOld.restPace) and idleTick.RestFading() or nil
+end
 -- Why it runs this tick (nil: it may wait). fight: in one now.
 function idleTick.RestWhy(fight, cinematic)
 	local rest = idleTick.rest
@@ -4719,6 +4747,7 @@ local function OnUpdate(_, elapsed)
 		Step(ns.UpdatePlates, ns.PlatesCinematic(cinematic), restElapsed) -- (Allow outside CineMode's Nameplates)
 		Step(ns.UpdateTooltip)
 		Step(ns.UpdateTaxi)
+		Step(idleTick.NoteRest) -- (what of it is fading: ns.Pace's full pace for it)
 		if not ns.IsSuspended() then
 			local changed = cinematic ~= ns.lastCinematic
 			ns.lastCinematic = cinematic

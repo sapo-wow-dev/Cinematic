@@ -1126,6 +1126,10 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	-- a fade starting now would jump by it.)
 	pace.elapsed = 0
 	pace.tint, pace.vignette, pace.weather, pace.busy = cinematic, vignetteOn, weatherOn, false
+	-- (pace.fading: a blend under way, a level, the preset swap, inn, weather or
+	-- the zone's mood; not a redraw (the drift's 0.25 s, the clock's): Core.lua's
+	-- idleTick.RestFading, the tick's full pace for it. Audit 2026-12-03, F1.)
+	pace.fading = false
 	if not ns.mapDim.hooked then ns.HookMapDim() end
 	if ns.UpdateDeathVision then ns.UpdateDeathVision(elapsed) end -- (DeathVision.lua)
 	local target = TintWanted(cinematic) and 1 or 0
@@ -1143,13 +1147,13 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 		return
 	end
 	if UpdatePresetSwap(elapsed) then
-		tintDirty = true
+		tintDirty, pace.fading = true, true
 	end
 	if UpdateInnGlow(elapsed) then
-		tintDirty = true
+		tintDirty, pace.fading = true, true
 	end
 	if UpdateWeather(elapsed) then
-		tintDirty = true
+		tintDirty, pace.fading = true, true
 	end
 	-- The time-of-day colour drifts with the clock, so refresh it now and then.
 	local now = GetTime()
@@ -1177,7 +1181,7 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	-- Zone moods blend across borders; while hidden the colour just jumps.
 	if preset == "zone" or preset == "zonetime" then
 		if BlendZoneColor(elapsed, tintLevel == 0) then
-			tintDirty = true
+			tintDirty, pace.fading = true, true
 		end
 	end
 	if tintLevel == target and layerLevel.vignette == vignetteWant and layerLevel.weather == weatherWant
@@ -1190,6 +1194,10 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	layerLevel.vignette = FadeLevel(layerLevel.vignette, vignetteWant, elapsed)
 	layerLevel.weather = FadeLevel(layerLevel.weather, weatherWant, elapsed)
 	layerLevel.inn = FadeLevel(layerLevel.inn, innWant, elapsed)
+	if tintLevel ~= target or layerLevel.vignette ~= vignetteWant or layerLevel.weather ~= weatherWant
+		or layerLevel.inn ~= innWant then
+		pace.fading = true
+	end
 	ApplyTint(tintLevel, layerLevel.vignette, layerLevel.weather)
 end
 -- (Core.lua's idleTick.RestMoving: something here wants every tick, a redraw

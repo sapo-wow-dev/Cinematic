@@ -2448,6 +2448,157 @@ ns.TestKit.Define({
 						.. "pace: %d late"):format(hardLate))
 				end
 			end },
+		-- The second-half fades' audit, 2026-12-03 (Tools/offline/restpacematrix.lua):
+		-- ns.Pace reads idleTick.RestMoving only through a hold, so a fade of the
+		-- tick's second half no hold covers steps once per quiet wait. Every
+		-- frame of the step, each part's flag (RestMoving's, one at a time: the
+		-- first that holds) and the pace: frames up, frames up with the pace
+		-- quiet (what the candidate fix, the pace busy while RestMoving, would
+		-- turn to full), spans (up without a break: the longest, a stuck flag
+		-- shows as one long span), and the second half's runs in a quiet span
+		-- (idleTick.rest.ranAt): the gap between them (the step a fade takes).
+		-- Walking near mobs or NPCs (plates coming and going, your target),
+		-- then hands off with CineMode off 6 s and on again. And RestMoving's cost.
+		{ key = "restpace", title = "the tick's second half: its fades with the tick quiet (no hold), and stuck flags",
+			seconds = 50, say = "In CineMode near a few mobs or NPCs, out of a fight; about 45 s.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				local idle = ns.idleTick
+				if not (idle and idle.RestMoving and idle.rest and ns.Pace) then
+					return r:Skip("the second half's pace isn't loaded (/reload)")
+				end
+				-- a: RestMoving's cost, us a call (median of CALLS, one a frame), less an empty call.
+				local function Median(fn)
+					local times = {}
+					for i = 1, CALLS do
+						local t0 = debugprofilestop()
+						fn()
+						times[i] = (debugprofilestop() - t0) * 1000
+						r:Sleep(0)
+					end
+					table.sort(times)
+					return times[math.floor(#times / 2) + 1]
+				end
+				local empty = Median(function() end)
+				local restUs = Median(idle.RestMoving) - empty
+				-- (The fix, F1: idleTick.NoteRest once a second-half run, RestFading in it.)
+				local noteUs = idle.NoteRest and (Median(idle.NoteRest) - empty) or nil
+				r:Log(("ANSWER a idleTick.RestMoving: %.2f us a call (median, less the empty call %.2f); NoteRest %s us")
+					:format(restUs, empty, noteUs and ("%.2f"):format(noteUs) or "(old code)"))
+				-- b: every frame watched. (fading: idleTick.RestFading's frames, new code:
+				-- with the tick quiet, and spans of them with more than 2 quiet frames,
+				-- a frame or two of lag as NoteRest runs after the second half.)
+				local parts, frames, quietFrames, upQuiet = {}, 0, 0, 0
+				local fade = { frames = 0, quiet = 0, spans = 0, badSpans = 0, run = 0, names = {} }
+				local span -- { what, at, quiet frames, runs, last run at, longest gap }
+				local function Part(what)
+					local p = parts[what]
+					if not p then
+						p = { frames = 0, quiet = 0, spans = 0, longest = 0, gaps = 0, gapMax = 0, gapSum = 0 }
+						parts[what] = p
+					end
+					return p
+				end
+				local function EndSpan(now)
+					if not span then return end
+					local p = Part(span.what)
+					p.longest = math.max(p.longest, now - span.at)
+					span = nil
+				end
+				local watch = CreateFrame("Frame")
+				watch:SetScript("OnUpdate", function()
+					local now = GetTime()
+					frames = frames + 1
+					local p = ns.Pace()
+					local quiet = p.quiet
+					if quiet then quietFrames = quietFrames + 1 end
+					local fading = idle.RestFading and idle.RestFading()
+					if fading then
+						if fade.run == 0 then fade.spans, fade.quietRun = fade.spans + 1, 0 end
+						fade.frames, fade.run = fade.frames + 1, fade.run + 1
+						if quiet then
+							fade.quiet, fade.quietRun = fade.quiet + 1, fade.quietRun + 1
+							if fade.quietRun == 3 then
+								fade.badSpans = fade.badSpans + 1
+								fade.names[fading] = (fade.names[fading] or 0) + 1
+							end
+						end
+					else
+						fade.run = 0
+					end
+					local what = idle.RestMoving()
+					if what == "tint" and not (ns.tintPace and ns.tintPace.busy) then what = "tint redraw" end
+					if span and span.what ~= what then EndSpan(now) end
+					if not what then return end
+					local part = Part(what)
+					part.frames = part.frames + 1
+					if not span then
+						span = { what = what, at = now, ranAt = idle.rest.ranAt }
+						part.spans = part.spans + 1
+					end
+					if quiet then
+						part.quiet = part.quiet + 1
+						upQuiet = upQuiet + 1
+						-- (A second-half run while quiet: the gap since the last one, the fade's step.)
+						if idle.rest.ranAt ~= span.ranAt then
+							local gap = idle.rest.ranAt - span.ranAt
+							if span.ranAt > 0 and gap < 2 then
+								part.gaps, part.gapSum = part.gaps + 1, part.gapSum + gap
+								part.gapMax = math.max(part.gapMax, gap)
+							end
+							span.ranAt = idle.rest.ranAt
+						end
+					else
+						span.ranAt = idle.rest.ranAt
+					end
+				end)
+				r:Prompt("Your turn: walk about near mobs or NPCs (their nameplates coming and going), Tab-target one or two, "
+					.. "for 20 s.", nil, 20)
+				r:Sleep(20)
+				r:Prompt("Hands off: the step turns CineMode off for 6 s, then on again.", nil, 20, nil, true)
+				r:Sleep(1)
+				if ns.Snooze and ns.Unsnooze then
+					ns.settleCheckSnoozed = true -- (putBack turns CineMode on again if the step is cut short)
+					ns.Snooze(math.huge)
+					r:Sleep(6)
+					ns.Unsnooze()
+					ns.settleCheckSnoozed = nil
+					local back = Within(r, 15, function() return ns.lastCinematic end)
+					r:Log("CineMode back on: " .. tostring(back and true or false))
+					r:Sleep(4)
+				end
+				watch:SetScript("OnUpdate", nil)
+				EndSpan(GetTime())
+				local names = {}
+				for what in pairs(parts) do names[#names + 1] = what end
+				table.sort(names)
+				for _, what in ipairs(names) do
+					local p = parts[what]
+					r:Log(("part %s: up %d frames, %d of them with the tick quiet; %d spans, longest %.2f s; second-half runs "
+						.. "while quiet %d, gap avg %.3f s, max %.3f s"):format(what, p.frames, p.quiet, p.spans, p.longest,
+						p.gaps, p.gaps > 0 and p.gapSum / p.gaps or 0, p.gapMax))
+				end
+				local client, build = Client()
+				Save({ step = "restpace", label = "second-half fades with the tick quiet", at = time(), client = client,
+					build = build, restUs = restUs, frames = frames, quietFrames = quietFrames, upQuiet = upQuiet, parts = parts })
+				r:Log(("ANSWER b %d frames, %d quiet; a part of the second half moving on %d quiet frames (%.1f%% of all: what "
+					.. "the candidate turns to full pace); RestMoving each frame would cost %.3f ms a second at %d fps")
+					:format(frames, quietFrames, upQuiet, frames > 0 and upQuiet * 100 / frames or 0,
+					restUs * GetFramerate() / 1000, GetFramerate()))
+				r:Verdict(frames > 0, ("frames watched: %d"):format(frames))
+				if idle.RestFading then
+					local bad = {}
+					for what, n in pairs(fade.names) do bad[#bad + 1] = what .. " x" .. n end
+					table.sort(bad)
+					r:Log(("ANSWER c (new code) fading: %d frames in %d spans (%.1f%% of all frames, now at full pace), %d of "
+						.. "them quiet; spans quiet 3 frames or more: %d (%s)"):format(fade.frames, fade.spans,
+						frames > 0 and fade.frames * 100 / frames or 0, fade.quiet, fade.badSpans,
+						#bad > 0 and table.concat(bad, ", ") or "none"))
+					r:Verdict(fade.badSpans == 0, ("no fade of the second half stepping at the quiet pace: %d spans"):format(
+						fade.badSpans))
+				end
+			end },
 		-- The mouse's hover path in CineMode, 2026-12-03 (Frames.lua ns.HoverProbe,
 		-- Core.lua ns.Pace and framesPass.MouseProbe), each against its old code
 		-- (ns.perfOld.hover). The test can't move the real cursor: the cursor
