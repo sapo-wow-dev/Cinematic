@@ -420,6 +420,23 @@ those 7 read a different alpha each pass is not known yet (the game, or our own 
 inventory of what has no wake (rule words, holds and peeks, group checks): in the session's report; the
 fix (events, deadline wakes, narrow polls, a longer timer) waits for the user's OK.
 
+2026-12-03 18:20 frames pass safety timer replaced (bench perf passtimer, Forever, Wetlands, level 31
+druid, solo, CineMode, slow checks on; old = ns.perfOld.passTimer, old and new windows taken in turn
+twice). Built: each held state gives its end time (ns.WakeFramesAt, Core.lua: Calm Timer, peeks,
+holds, reveals, cooldowns, minimap sweeps, chat scroll, resource bar rest), more events (tracking,
+quest watch, world timers, death, control), and ns.FramesWatch every 0.25 s compares only the facts
+the rules use (factsUsed, camera, taxi, group checks) and puts back a faded frame the game reset
+(framesResetWatch) without a pass. The safety timer is 5 s in CineMode (old 0.25-1 s), 2 s out of
+it (old 0.5). Rounds: q5cbd standing still 1.10 -> 0.40 whole passes a second, walking 1.00 -> 0.38;
+q665d standing still only 0.94 -> 0.75: the minimap quest look renewed its hold at every pass and
+each pass booked a wake at the hold's end, 3 s on, 0.30 a second; q5703 still 0.30 a second from
+another reveal's hold (not known which; fixed for all: NodeSweep.lua cursor.HoldEnd books it only
+when no reveal held it that pass); qc3e4 standing still 1.00 -> 0.25 (windows 0.38, 0.12), walking
+1.17 -> 0.50, the 5 s timer itself 0.00 a second; every faded frame still faded. Our ms a frame
+about the same (standing 0.340 vs 0.382, walking 1.152 vs 1.125, noisy windows); FramesWatch 0.0032
+ms a frame. Offline: Tools/offline/passwake.lua (each watched fact wakes the pass), questlookidle.lua
+(no hold-end wake while held). The 7 reset alphas' cause is still not known (no outside SetAlpha
+caller seen in 10 s).
 
 2026-12-03 frames pass measured bare (bench perf frames, run q8e44, Forever, Stormwind, CineMode, 170
 managed, 40 plates, 29 fps, settled): the profiler's own part timers (~7 clock reads a frame, the

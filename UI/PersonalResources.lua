@@ -115,7 +115,10 @@ watcher:SetScript("OnEvent", function(_, event, _, powerToken)
 end)
 
 local function RestedNow(kind, now)
-	return now - lastChange[kind] >= REST_WINDOW
+	local rested = now - lastChange[kind] >= REST_WINDOW
+	-- (Not yet: the frames' pass again as it comes to rest, Core.lua's ns.WakeFramesAt.)
+	if not rested and ns.WakeFramesAt then ns.WakeFramesAt(lastChange[kind] + REST_WINDOW, "end: resource bar rest") end
+	return rested
 end
 
 -- A row (the PRD's prd, prdpower, prdmana) to hold back from the fight now:

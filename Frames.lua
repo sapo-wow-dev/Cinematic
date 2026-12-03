@@ -457,9 +457,20 @@ local function ApplyAlpha(entry)
 end
 
 -- A faded frame's alpha put back if something (Blizzard code, say) changed it.
+-- (One found changed is watched after, ns.framesResetWatch: Frames.lua's
+-- ns.FramesWatch looks at just those between passes, now the pass's timer is
+-- long. Run q0083 found 7 put back at every timer pass, 2026-12-03.)
+ns.framesResetWatch = setmetatable({}, { __mode = "k" })
 local function ReapplyIfChanged(entry)
 	local alpha = entry.frame:GetAlpha()
 	if (issecretvalue and issecretvalue(alpha)) or math.abs(alpha - (entry.applied or -1)) > ALPHA_SLACK then
+		if not (issecretvalue and issecretvalue(alpha)) then ns.framesResetWatch[entry] = true end
+		-- (Profiling: a faded frame the game had put back, found by a pass that
+		-- came by its timer alone: Core.lua's ns.framesPassWhy.)
+		if ns.profiling and ns.framesPassWhy == "its timer" then
+			ns.framesTimerReapplied = true
+			ns.ProfileCount("frames pass timer: game alpha put back: " .. tostring(entry.name or entry.group))
+		end
 		ApplyAlpha(entry)
 	end
 end
@@ -6050,6 +6061,11 @@ do
 
 	function ns.HostileCastLeft(now)
 		if not ns.db.fadeInOnHostileCast then return nil end
+		-- (Its ends: the frames' pass again then, Core.lua's ns.WakeFramesAt.)
+		if ns.WakeFramesAt then
+			ns.WakeFramesAt(holdUntil, "end: hostile cast")
+			if endsAt > 0 then ns.WakeFramesAt(endsAt + 0.5, "end: hostile cast") end
+		end
 		if endsAt > now then return endsAt - now end
 		-- (A moment past its end before the events come in counts as just after.)
 		if holdUntil > now or (endsAt > 0 and now < endsAt + 0.5) then return 0 end
@@ -8364,6 +8380,7 @@ local function IsPlayerRecovering()
 		or (countPower and (IsSecretValue(power) or IsSecretValue(maxPower))) then
 		local now = GetTime()
 		local window = now - lastCastAt < CAST_PAUSE + TICK_WINDOW and RECOVERY_WINDOW or TICK_WINDOW
+		if ns.WakeFramesAt then ns.WakeFramesAt(lastVitalsChange + window, "end: recovering") end -- (its end: the frames' pass again)
 		return now - lastVitalsChange < window
 	end
 	if maxHealth > 0 and health < maxHealth then
@@ -8387,6 +8404,7 @@ do
 		end
 		local health, maxHealth = UnitHealth("pet"), UnitHealthMax("pet")
 		if IsSecretValue(health) or IsSecretValue(maxHealth) then
+			if ns.WakeFramesAt then ns.WakeFramesAt(lastPetHealthChange + TICK_WINDOW, "end: pet recovering") end
 			return GetTime() - lastPetHealthChange < TICK_WINDOW
 		end
 		return maxHealth > 0 and health < maxHealth
@@ -10557,7 +10575,10 @@ end
 -- Whether a cooldown in a bar is recharging: group "essential" (with
 -- Enhanced Cooldown Manager's bars) or "utility".
 local function AnyCooldownRecharging(now, group)
+	-- (A recharge found: the frames' pass again as it ends, Core.lua's
+	-- ns.WakeFramesAt, then looked at afresh: another may still recharge.)
 	if now - cooldownCheckedAt < 0.25 then
+		if cooldownRecharging[group] then tickTables.WakeAt(tickTables.cooldownEnds[group], "end: cooldown") end
 		return cooldownRecharging[group] or false
 	end
 	cooldownCheckedAt = now
@@ -10576,10 +10597,14 @@ local function AnyCooldownRecharging(now, group)
 				start, duration = SwipeTimes(part)
 				if start and ns.SwipeIsBuff(part, duration) then start = nil end
 			end
-			if start and Recharging(start, duration, now) then found = true end
+			if start and Recharging(start, duration, now) then
+				found = true
+				tickTables.cooldownEnds[bar] = start + duration + 0.05
+			end
 		end)
 		cooldownRecharging[bar] = found or nil
 	end)
+	if cooldownRecharging[group] then tickTables.WakeAt(tickTables.cooldownEnds[group], "end: cooldown") end
 	return cooldownRecharging[group] or false
 end
 
@@ -12942,6 +12967,7 @@ do
 	local TEST_LEAD = 0.4 -- (sec the bars have to come up before it flashes)
 	local testUntil = 0
 	function ns.CooldownFlashTesting(now)
+		if now < testUntil and ns.WakeFramesAt then ns.WakeFramesAt(testUntil, "end: flash test") end -- (its end: the frames' pass again)
 		return now < testUntil
 	end
 	local function StartTest()
@@ -12954,6 +12980,7 @@ do
 	end
 	function ns.TestCooldownFlash()
 		testUntil = GetTime() + TEST_LEAD + (ns.db.cooldownFlashTime or 3) + 0.5
+		ns.framesWake = "cooldown flash test" -- (the bars up for it at once)
 		if ns.WakeCooldownFlash then ns.WakeCooldownFlash() end
 		C_Timer.After(TEST_LEAD, StartTest)
 	end
@@ -13951,6 +13978,8 @@ do
 			end
 			local previous = lastValue[name]
 			lastValue[name] = value
+			-- (Its fade-out time: the frames' pass again then, Core.lua's ns.WakeFramesAt.)
+			tickTables.WakeAt(usedAt[weapon] + ns.db.swingHideAfter + 0.05, "end: swing bar")
 			return DebugSwing(name, GetTime() - usedAt[weapon] > ns.db.swingHideAfter,
 				("bar %s -> %s"):format(tostring(previous), tostring(value)))
 		end
@@ -13962,6 +13991,7 @@ do
 			usedAt[weapon] = GetTime()
 			return DebugSwing(name, false, "no bar to read; switched on, in range " .. tostring(inRange))
 		end
+		tickTables.WakeAt(usedAt[weapon] + Speed(weapon) + ns.db.swingHideAfter + 0.05, "end: swing bar")
 		return DebugSwing(name, GetTime() - usedAt[weapon] > Speed(weapon) + ns.db.swingHideAfter,
 			"no bar to read; switched on " .. tostring(inUse[weapon]) .. ", in range " .. tostring(inRange))
 	end
@@ -14206,6 +14236,115 @@ do
 	end
 end
 
+-- Profiling only, at the end of each whole pass: did a pass that came by its
+-- timer alone (Core.lua's ns.framesPassWhy "its timer") change anything? Counts
+-- "frames pass timer: changed a frame" / "... game alpha only" / "... nothing",
+-- and each rule word that moved since the last whole pass ("frames pass timer:
+-- word moved: <word>"), so each thing the timer catches can get its own event or
+-- watch (2026-12-03). The words' copy: one kept table, walked while profiling.
+tickTables.timerFacts = {}
+function tickTables.TimerProbe()
+	local byTimer = ns.framesPassWhy == "its timer"
+	local before, facts = tickTables.timerFacts, ns.sharedFacts
+	if facts then
+		for word, value in pairs(facts) do
+			if byTimer and before[word] ~= nil and before[word] ~= value then
+				ns.ProfileCount("frames pass timer: word moved: " .. tostring(word))
+			end
+			before[word] = value
+		end
+	end
+	if byTimer then
+		ns.ProfileCount("frames pass timer: " .. (tickTables.timerChanged and "changed a frame"
+			or ns.framesTimerReapplied and "game alpha only" or "nothing"))
+	end
+	tickTables.timerChanged, ns.framesTimerReapplied, ns.framesPassWhy = nil, nil, nil
+end
+
+-- The watch (Core.lua's tick, every framesPass.WATCH seconds out of fights;
+-- not with ns.perfOld.passTimer): what the frames pass's safety timer was
+-- there for, now its timer is long (2026-12-03). Each look wakes the pass
+-- only on a change (ns.framesWake "watch: <what>"):
+--   the rule words some rule names (ns.factsUsed) and the camera and taxi
+--   words row ticks read, as ns.RuleFacts works them out (held FACTS_HOLD,
+--   so a working out at most every 0.1 s, 0.5 s with slow checks): range,
+--   near, swimming, moving, stealth, the time of day and the rest;
+--   the frame groups' own checks with no event of ours: a spellbook window,
+--   a tracked quest, the quest timer, an unread whisper, a durability alert,
+--   an unhappy pet;
+--   falling (the fall damage check's sample, Frames.lua's UNIT_HEALTH; the
+--   pass took it before);
+--   the faded frames whose alpha was found changed (ns.framesResetWatch):
+--   put back here at once, no pass.
+-- Its cost: a facts working out where none was due anyway, a dozen reads,
+-- nothing made (kept tables; a word's name joined only on a change).
+tickTables.watchSeen, tickTables.watchGroup, tickTables.cooldownEnds = {}, {}, {}
+-- (Core.lua's ns.WakeFramesAt, where it's loaded: the pass again at t.)
+function tickTables.WakeAt(t, why)
+	if ns.WakeFramesAt then ns.WakeFramesAt(t, why) end
+end
+tickTables.WATCH_SKIP = { combat = true, nocombat = true, calm = true, entering = true, leaving = true,
+	tipenemy = true, tipfriendly = true, tipgather = true, tipquest = true, tipother = true, target = true,
+	enemy = true, friendly = true, always = true, never = true }
+tickTables.WATCH_GROUP = {
+	{ "spellbook", function() return ns.SpellbookOpen() end },
+	{ "tracked quest", function() return ns.HasTrackedQuest() end },
+	{ "quest timer", function() return HasQuestTimer() end },
+	{ "whisper", function() return ns.HasUnreadWhisper ~= nil and ns.HasUnreadWhisper() end },
+	{ "durability", function() return ns.HasDurabilityAlert() end },
+	{ "pet happiness", function() return ns.IsPetUnhappy() end },
+	-- (Keep minimap open indoors, Minimap page: no event for every doorway.)
+	{ "indoors", function() return IsIndoors ~= nil and ns.Flag(IsIndoors()) end },
+	{ "edit mode", function() return ns.EditModeActive ~= nil and ns.EditModeActive() end },
+	{ "hunting prey", function() return ns.IsHuntingPrey ~= nil and ns.IsHuntingPrey(GetTime()) end },
+}
+function tickTables.WatchWord(word, value)
+	local seen = tickTables.watchSeen
+	local was = seen[word]
+	seen[word] = value
+	return was ~= nil and was ~= value
+end
+function ns.FramesWatch()
+	local now = GetTime()
+	if ns.Flag(IsFalling()) then lastFallingAt = now end
+	-- (Faded frames found changed before: put back if changed again; let go
+	-- once not faded or no longer managed.)
+	for entry in pairs(ns.framesResetWatch) do
+		if entry.removed or entry.ownAlpha or entry.alpha ~= 0 or entry.applied ~= 0 then
+			ns.framesResetWatch[entry] = nil
+		else
+			ReapplyIfChanged(entry)
+		end
+	end
+	local wake
+	local Word = tickTables.WatchWord
+	local fighting = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
+	local facts = ns.RuleFacts(fighting or ns.InCalm())
+	local skip = tickTables.WATCH_SKIP
+	for word in pairs(ns.factsUsed) do
+		if not skip[word] and Word(word, facts[word]) then wake = wake or word end
+	end
+	if Word("camera", facts.camera) then wake = wake or "camera" end
+	for _, cam in ipairs(ns.RULE_CAMERAS) do
+		if Word(cam[1], facts[cam[1]]) then wake = wake or cam[1] end
+	end
+	if Word("taxi", facts.taxi) then wake = wake or "taxi" end
+	if Word("axisSig", facts.axisSig) then wake = wake or "zone, aura or other value word" end
+	local group = tickTables.watchGroup
+	for _, check in ipairs(tickTables.WATCH_GROUP) do
+		local ok, value = pcall(check[2])
+		value = ok and value and true or false
+		if group[check[1]] ~= nil and group[check[1]] ~= value then wake = wake or check[1] end
+		group[check[1]] = value
+	end
+	if wake then
+		ns.framesWake = ns.framesWake or ("watch: " .. wake)
+		if ns.profiling then ns.ProfileCount("frames watch woke the pass: " .. wake) end
+	end
+	return wake
+end
+ns.ProfileName(ns.FramesWatch, "FramesWatch")
+
 -- Where the mouse was when the hover checks last ran (see below).
 tickTables.hoverMouse = { at = -math.huge }
 -- (The bench, Dev/PerfTest.lua: the next pass asks every frame afresh, as
@@ -14293,7 +14432,14 @@ do
 		"GROUP_ROSTER_UPDATE", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA",
 		"UPDATE_MOUSEOVER_UNIT", "PLAYER_UPDATE_RESTING", "UPDATE_SHAPESHIFT_FORM", "PLAYER_MOUNT_DISPLAY_CHANGED",
 		"MINIMAP_PING", "QUEST_LOG_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
-		"UNIT_PET", "PET_BAR_UPDATE" }) do
+		"UNIT_PET", "PET_BAR_UPDATE",
+		-- (Rare ones the pass goes by that only its safety timer caught, now it's
+		-- long, 2026-12-03: the minimap's tracking and its kept quests, the retail
+		-- tracker's timer, dying and coming back, a flight path's start and end.
+		-- One a client lacks is skipped, pcall below.)
+		"MINIMAP_UPDATE_TRACKING", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "WORLD_STATE_TIMER_START",
+		"WORLD_STATE_TIMER_STOP", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_CONTROL_LOST",
+		"PLAYER_CONTROL_GAINED" }) do
 		pcall(wake.RegisterEvent, wake, event)
 	end
 	for _, event in ipairs({ "UNIT_AURA", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_DISPLAYPOWER",
@@ -14780,6 +14926,28 @@ function ns.UpdateFrames(cinematic, elapsed)
 		ns.chatTypingUntil = now + ns.HoldTime("chatPeekTime")
 	end
 	local typing = ns.chatTypingUntil > now
+	-- (The end times this pass goes by: the pass again as each runs out, not at
+	-- its safety timer, Core.lua's ns.WakeFramesAt. Past ones are let be. The
+	-- rest as they're read below: the mouse's hold, chat peeks, the cooldowns,
+	-- the hostile cast, the swing bars, recovering, the minimap's sweeps.)
+	-- (No local for it: this function is near Lua's local limit.)
+	tickTables.WakeAt(math.max(lastCombatAt, lastFallDamageAt) + ns.db.calmTime, "end: calm")
+	tickTables.WakeAt(ns.chatTypingUntil, "end: typing")
+	tickTables.WakeAt(buffPeekUntil, "end: buff peek")
+	tickTables.WakeAt(ns.debuffPeekUntil, "end: debuff peek")
+	tickTables.WakeAt(questRevealUntil, "end: quest reveal")
+	tickTables.WakeAt(padRevealUntil, "end: gamepad reveal")
+	tickTables.WakeAt(pingRevealUntil, "end: ping reveal")
+	tickTables.WakeAt(rosterRevealUntil, "end: roster reveal")
+	if (ns.db.minimapKeepQuestFor or 0) > 0 then -- (Keep open's quest time, Minimap page)
+		tickTables.WakeAt(ns.questActivityAt + ns.db.minimapKeepQuestFor * 60, "end: kept quest")
+	end
+	if GetQuestTimers and not ns.isRetail then -- (a quest timer's end, Classic clients)
+		for i = 1, select("#", GetQuestTimers()) do
+			local left = select(i, GetQuestTimers())
+			if type(left) == "number" then tickTables.WakeAt(now + left + 0.5, "end: quest timer") end
+		end
+	end
 	-- (The Chat page's extras: none while its switch is off. The chat window
 	-- then fades as its Standard Frames row says, the input box still up to type.)
 	local chatPage = ns.PageOn("handleChat")
@@ -14918,6 +15086,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		for row, untilTime in pairs(hoverHeldUntil) do
 			if untilTime > now then
 				hovered[row] = true
+				tickTables.WakeAt(untilTime, "end: mouse hold") -- (its end: the pass again)
 			end
 		end
 		-- (Only groups a hovered row is in directly: groups sharing a row don't chain.)
@@ -15181,6 +15350,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 			-- (An addon's tabs or buttons linked in their place: FrameLinks.lua.)
 			or (dockPeek and (ns.chatLinkRole[entry.frame] == "tabs" and ns.db.chatPeekTabs
 				or ns.chatLinkRole[entry.frame] == "buttons" and ns.db.chatPeekButtons))
+		-- (A peek's end: the frames' pass again then, Core.lua's ns.WakeFramesAt.)
+		if (ns.chatPeekUntil[entry.frame] or 0) > now then tickTables.WakeAt(ns.chatPeekUntil[entry.frame], "end: chat peek") end
 		entry.row = entry.row or ns.HoverRowFor(entry)
 		-- (Its own row's group is its row too: see ns.RAID_STYLE_PARTY.)
 		local ownRow = ownPartyRows and entry.rspGroup
@@ -15368,6 +15539,13 @@ function ns.UpdateFrames(cinematic, elapsed)
 				else
 					ns.ProfileCount("frames pass down: " .. tostring(entry.group))
 				end
+				-- (A pass by its timer alone that changed this frame's target: what
+				-- the timer caught, tickTables.TimerProbe.)
+				if ns.framesPassWhy == "its timer" then
+					tickTables.timerChanged = true
+					ns.ProfileCount("frames pass timer changed: " .. tostring(entry.group) .. " "
+						.. (target > 0 and "up" or "down"))
+				end
 			end
 			entry.profTarget = target
 		end
@@ -15545,6 +15723,9 @@ function ns.UpdateFrames(cinematic, elapsed)
 				-- ticks: as the Chat background row's say. Hovered, typed in,
 				-- brought up by its group: always.)
 				local peeking = (ns.chatPeekUntil[ns.chatPanelOwner[entry.frame] or entry.frame] or 0) > now
+				if peeking then
+					tickTables.WakeAt(ns.chatPeekUntil[ns.chatPanelOwner[entry.frame] or entry.frame], "end: chat peek")
+				end
 				entry.backgroundAlpha = ns.Approach(entry.backgroundAlpha or 1,
 					(cinematic and not hovered[row] and not typingShown and not tracking
 						and (peeking or fightingShown)
@@ -15607,6 +15788,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		end
 	end
 	ns.framesSettled = settled
+	if ns.profiling then tickTables.TimerProbe() end
 	-- (Not settled, and every frame left fading can go on alone: the tick
 	-- may run ns.UpdateFadingFrames instead of the whole pass, Core.lua.)
 	ns.framesFadeOnly = not settled and tickTables.fadeOnly and #tickTables.fading > 0

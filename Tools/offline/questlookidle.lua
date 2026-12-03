@@ -64,12 +64,25 @@ local function Play(seconds)
 	return allUp
 end
 
+-- (The hold's end booked as a wake for the frames' pass, Core.lua's
+-- ns.WakeFramesAt: counted by its label. Held at every pass, a wake at its
+-- end ran a pass every 3 s that renewed it, runs q665d and q5703.)
+local holdWakes = 0
+local WakeFramesAt = ns.WakeFramesAt
+ns.WakeFramesAt = function(t, why)
+	if why == "end: minimap hold" then holdWakes = holdWakes + 1 end
+	return WakeFramesAt(t, why)
+end
 ns.playerMoving = false
 looks = 0
-local up = Play(30)
+Play(1)
+holdWakes = 0
+local up = Play(29)
 Check("standing still 30 s: a look at the start and one each 10 s, not each 1.5 s", looks >= 3 and looks <= 4,
 	looks .. " looks")
 Check("standing still: the quest area holds the minimap up on every frame", up)
+Check("standing still, held: no wake at the hold's end (it's renewed at every pass)", holdWakes == 0,
+	holdWakes .. " booked")
 
 looks = 0
 ns.playerMoving = true
@@ -132,7 +145,10 @@ Play(3)
 
 questUp = false
 wow.Fire("QUEST_LOG_UPDATE")
+holdWakes = 0
 Play(2)
+Check("the quest gone: the hold's end booked as a wake (the pass comes to let it go)", holdWakes >= 1,
+	holdWakes .. " booked")
 local stillUp = ns.IsMinimapRevealed(now)
 Play(40)
 Check("the quest gone: the minimap's let go after its hold", not ns.IsMinimapRevealed(now),

@@ -1607,6 +1607,8 @@ local function Sweep()
 		names[#names + 1] = ("%s (%s%s%s)"):format(name, kind,
 			QUEST_KINDS[kind] and OnlyAtRim(entry) and ", at the rim" or "", wanted and ", reveals" or "")
 		if wanted then
+			-- (A hold starting: the frames' pass at once, Core.lua.)
+			if GetTime() - seenAt >= HOLD then ns.framesWake = "minimap sweep found" end
 			seenAt = GetTime()
 			wantedNames[#wantedNames + 1] = name
 		end
@@ -2869,6 +2871,8 @@ local function CursorSweep(all)
 	for name, entry in pairs(found) do
 		names[#names + 1] = ("%s (%s)"):format(name, ns.NodeKind(name))
 		if IsNode(name) and not all then
+			-- (A hold starting: the frames' pass at once, Core.lua.)
+			if GetTime() - seenAt >= HOLD then ns.framesWake = "minimap sweep found" end
 			seenAt = GetTime()
 			revealedBy, cursor.revealKind = name, "map"
 			cursor.Keep(name, entry.list)
@@ -2914,11 +2918,23 @@ function ns.DotNameUnasked(now)
 	if cursor.askedAt ~= now and shownTip and shownTip:IsShown() then shownTip:Hide() end
 end
 
+-- (The hold's end, a wake for the frames' pass (Core.lua's ns.WakeFramesAt),
+-- only when no reveal renewed it at this pass: one that did is asked again
+-- at every pass and renews it again, so its end never comes while it holds.
+-- A wake at it ran a pass every 3 s, 0.30 a second standing still, runs
+-- q665d and q5703, 2026-12-03.)
+function cursor.HoldEnd(now)
+	if ns.WakeFramesAt and seenAt < now then ns.WakeFramesAt(seenAt + HOLD, "end: minimap hold") end
+end
+
 function cursor.Reveal(now)
 	if cursor.Held(now) then
 		seenAt = now
 		cursor.Note("holding the minimap up for " .. tostring(cursor.spot and cursor.spot.name))
 		cursor.ShowName(cursor.spot)
+		-- (Held by where you stand: looked at again every half second, the
+		-- frames' pass's old pace here. Core.lua's ns.WakeFramesAt.)
+		if ns.WakeFramesAt then ns.WakeFramesAt(now + 0.5, "end: minimap spot held") end
 		return true
 	end
 	cursor.ShowName(nil)
@@ -2929,6 +2945,11 @@ function cursor.Reveal(now)
 			sweptAt = now
 			StartCursorSweep(false)
 		end
+	end
+	-- (The next sweep and the hold's end: the frames' pass again then.)
+	if ns.WakeFramesAt then
+		ns.WakeFramesAt(sweptAt + cursor.EVERY, "end: minimap cursor sweep due")
+		cursor.HoldEnd(now)
 	end
 	return now - seenAt < HOLD
 end
@@ -3376,6 +3397,19 @@ local function QuestReveals(now, reveal)
 	elseif not reveal then
 		questLook.found, questLook.dirty = nil, true -- (a fresh look once it's wanted again)
 	end
+	-- (The next look (questLook.Due: every SWEEP_EVERY while moving, QUEST_LOOK_STILL
+	-- standing) and the hold's end: the frames' pass again then, Core.lua's ns.WakeFramesAt.)
+	if reveal and ns.WakeFramesAt then
+		local moving = ns.playerMoving or ns.stopWhileGliding or ns.Flag(ns.OnTaxi())
+		ns.WakeFramesAt(questLook.at + (moving and SWEEP_EVERY or QUEST_LOOK_STILL), "end: minimap quest look due")
+		-- (Held by the last look's answer, renewed at every pass above: it ends
+		-- only after a look that finds none, whose own wake is just above. A
+		-- wake at its end here ran a pass every 3 s that renewed it again, 0.30
+		-- a second, run q665d. Any reveal that held it this pass (a quest
+		-- giver too: still 0.30 a second, run q5703) is asked again at the
+		-- next pass, so no wake at its end: cursor.HoldEnd.)
+		cursor.HoldEnd(now)
+	end
 	return reveal and now - seenAt < HOLD or false
 end
 
@@ -3476,6 +3510,15 @@ function ns.IsMinimapRevealed(now)
 		sweptAt = now
 		sweepJob = coroutine.create(Sweep)
 		sweepDriver:Show()
+	end
+	-- (The frames' pass starts the sweeps and reads the hold: it comes again
+	-- for the next sweep and the hold's end, Core.lua's ns.WakeFramesAt, not
+	-- only at its safety timer. 2026-12-03.)
+	if ns.WakeFramesAt then
+		if (Minimap:GetEffectiveAlpha() < 0.99 or now - seenAt < HOLD) then
+			ns.WakeFramesAt(sweptAt + SWEEP_EVERY, "end: minimap sweep due")
+		end
+		cursor.HoldEnd(now)
 	end
 	return now - seenAt < HOLD
 end

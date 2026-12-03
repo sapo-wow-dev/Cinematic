@@ -61,15 +61,12 @@
 --     otherloops  every update loop outside the update tick, standing still,
 --                 walking (stood in) and in a fight you start: each one's ms a
 --                 frame, runs a second, KB a second, every frame or not
---  passtimer      the frames pass's safety timer, profiled standing still 30 s
---                 and walking (stood in) 15 s: its passes a second, how many
---                 changed a frame (which), only put a game-changed alpha back,
---                 or did nothing; the rule words that moved by one
---  hoverprobe     the mouse's hover path in CineMode, the cursor stood in:
---                 the old probe split by kind, the probe x 60 old and new
---                 (ms, KB, asks), then the mouse walking onto a faded frame,
---                 old (ns.perfOld.hover) and new twice: ticks, cursor reads,
---                 probes and passes a second, our ms a frame, the hover's delay
+--  passtimer      the frames pass's safety timer: the faded frames whose alpha
+--                 keeps changing (who calls SetAlpha); old (ns.perfOld.passTimer)
+--                 against new standing still and walking (passes a second, our
+--                 ms a frame); the new code profiled (why each pass ran, what
+--                 its timer passes changed, what the watch woke it for); every
+--                 faded frame still faded at the end
 --  hoverprobe     the mouse's hover path in CineMode, the cursor stood in:
 --                 the old probe split by kind, the probe x 60 old and new
 --                 (ms, KB, asks), then the mouse walking onto a faded frame,
@@ -2598,6 +2595,195 @@ ns.TestKit.Define({
 					r:Verdict(fade.badSpans == 0, ("no fade of the second half stepping at the quiet pace: %d spans"):format(
 						fade.badSpans))
 				end
+			end },
+		-- The frames pass's safety timer (Core.lua CINE_IDLE_PASS / CINE_SLOW_PASS),
+		-- 2026-12-03: what a pass that came by its timer alone ever changes
+		-- (Frames.lua tickTables.TimerProbe; run q0083: nothing but 7 faded
+		-- frames' alpha put back), then the long timer with its wakes against
+		-- the old one. Hands off; Window: one profiled window's counts.
+		{ key = "passtimer", title = "the frames pass's timer: old against new, what its passes change, the reset alphas",
+			seconds = 75, handsOff = true,
+			say = "Stand still in CineMode, out of a fight; the test does the rest (about 70 s). Hands off.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				if not (ns.StartProfile and ns.UpdateFrames) then return r:Skip("no profiler") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a profiler recording is already running") end
+				local function Window(label, seconds, walk)
+					local moving, autoRunning = ns.playerMoving, ns.IsAutoRunning
+					if walk then
+						-- (ns.IsAutoRunning clears a stood-in walk within a frame: stubbed, as walkpace's.)
+						ns.IsAutoRunning = function() return false end
+						ns.playerMoving = true
+					end
+					local slowAt = ns.SlowChecks and ns.SlowChecks()
+					local before = ns.lastProfile
+					ns.StartProfile(seconds + 5, true, false)
+					r:Sleep(seconds)
+					local profile = StopQuiet(before)
+					if walk then ns.IsAutoRunning, ns.playerMoving = autoRunning, moving end
+					local frames = (profile and profile.fps or 0) * (profile and profile.seconds or 0)
+					local secs = profile and profile.seconds or seconds
+					local ran, timer, lines = {}, {}, {}
+					for _, line in ipairs(profile and profile.lines or {}) do
+						-- (Its total, "(N in all)": a rare count reads 0.000 a frame.)
+						local name, n, all = line:match("^count (.+): ([%d.]+) a frame %((%d+) in all%)")
+						n = tonumber(all) or (tonumber(n) and tonumber(n) * frames)
+						if name and n then
+							local perSecond = n / math.max(1, secs)
+							if name:find("^frames pass ran: ") then ran[name:sub(18)] = perSecond end
+							if name:find("^frames pass timer") or name:find("^frames watch") then
+								timer[name] = perSecond
+								lines[#lines + 1] = name
+							end
+						end
+					end
+					table.sort(lines, function(a, b) return timer[a] > timer[b] end)
+					local total = 0
+					for _, n in pairs(ran) do total = total + n end
+					r:Log(("%s (%.0f s, %.0f fps, slow checks %s at the start, %s at the end): %.2f whole passes a second, "
+						.. "%.2f by its timer"):format(label, secs, profile and profile.fps or 0, tostring(slowAt),
+						tostring(ns.SlowChecks and ns.SlowChecks()), total, ran["its timer"] or 0))
+					for why, n in pairs(ran) do r:Log(("  ran: %s: %.2f a second"):format(why, n)) end
+					-- (The rows this change touches: the watch, the pass, the tick.)
+					local ROWS = { FramesWatch = true, UpdateFrames = true, ["Update tick"] = true, HoverProbe = true }
+					for _, row in ipairs(profile and profile.sections or {}) do
+						if ROWS[row.name] then
+							r:Log(("  row %s: %.4f ms a frame, %.3f calls a frame, %.2f KB a second"):format(row.name,
+								row.ms or 0, row.calls or 0, row.kb or 0))
+						end
+						for _, child in ipairs(row.children or {}) do
+							if ROWS[child.name] or child.name:find("FramesWatch", 1, true) or child.name:find("UpdateFrames", 1, true) then
+								r:Log(("  row %s > %s: %.4f ms a frame, %.3f calls a frame, %.2f KB a second"):format(row.name,
+									child.name, child.ms or 0, child.calls or 0, child.kb or 0))
+							end
+						end
+					end
+					for _, name in ipairs(lines) do
+						r:Log(("  %s: %.3f a second (%.0f in all)"):format(name, timer[name], timer[name] * secs))
+					end
+					return { label = label, seconds = secs, passes = total, timerPasses = ran["its timer"] or 0,
+						changed = timer["frames pass timer: changed a frame"] or 0,
+						alphaOnly = timer["frames pass timer: game alpha only"] or 0,
+						nothing = timer["frames pass timer: nothing"] or 0, counts = timer }
+				end
+				-- a: the faded frames whose alpha keeps changing (run q0083: raidready
+				-- and CompactPartyFrameMember1/5's Name, AggroHighlight and
+				-- SelectionHighlight, at every timer pass, solo): what they are, and
+				-- who calls SetAlpha on them, 10 s, hooked (a hook stays: a flag lets it go).
+				local watched, names = {}, {}
+				for _, entry in ipairs(ns.managed) do
+					local name = tostring(entry.name or "")
+					if ns.framesResetWatch and ns.framesResetWatch[entry] or name == "raidready"
+						or name:find("^CompactPartyFrameMember%d") then
+						watched[#watched + 1] = entry
+					end
+				end
+				local probe = { on = true, callers = {}, calls = 0 }
+				for i, entry in ipairs(watched) do
+					if i > 12 then break end
+					local frame = entry.frame
+					r:Log(("reset probe: %s (%s): shown %s, visible %s, alpha read %s, ours %s (applied %s), own alpha %s, "
+						.. "in the watch %s"):format(tostring(entry.name), tostring(entry.group), tostring(frame:IsShown()),
+						tostring(frame:IsVisible()), tostring(frame:GetAlpha()), tostring(entry.alpha), tostring(entry.applied),
+						tostring(entry.ownAlpha), tostring(ns.framesResetWatch and ns.framesResetWatch[entry] or false)))
+					if not names[frame] then
+						names[frame] = tostring(entry.name)
+						hooksecurefunc(frame, "SetAlpha", function(_, alpha)
+							if not probe.on or entry.settingAlpha then return end
+							probe.calls = probe.calls + 1
+							local at = (debugstack(3, 1, 0) or "?"):gsub("%s+$", "")
+							local key = names[frame] .. " to " .. tostring(alpha) .. " by " .. at
+							probe.callers[key] = (probe.callers[key] or 0) + 1
+						end)
+					end
+				end
+				r:Sleep(10)
+				probe.on = false
+				r:Log(("reset probe: %d frames watched, %d SetAlpha calls not ours in 10 s"):format(#watched, probe.calls))
+				for key, n in pairs(probe.callers) do r:Log(("  %d x %s"):format(n, key)) end
+				-- b: the pace, old (ns.perfOld.passTimer: 0.25 / 1 s) against new (5 s
+				-- and the wakes), standing still and walking: whole passes a second,
+				-- our ms a frame (the game's profiler).
+				local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+					and Enum.AddOnProfilerMetric.LastTime
+				local function Pace(label, old, walk, seconds)
+					local moving, autoRunning = ns.playerMoving, ns.IsAutoRunning
+					if walk then
+						ns.IsAutoRunning = function() return false end
+						ns.playerMoving = true
+					end
+					ns.perfOld = old
+					r:Sleep(1)
+					local passes, sum, frames = 0, 0, 0
+					local update = ns.UpdateFrames
+					ns.UpdateFrames = function(...) passes = passes + 1 return update(...) end
+					local reader = CreateFrame("Frame")
+					reader:SetScript("OnUpdate", function()
+						if not metric then return end
+						local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
+						if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+							sum, frames = sum + value, frames + 1
+						end
+					end)
+					r:Sleep(seconds)
+					reader:SetScript("OnUpdate", nil)
+					ns.UpdateFrames, ns.perfOld = update, nil
+					if walk then ns.IsAutoRunning, ns.playerMoving = autoRunning, moving end
+					local result = { label = label, passes = passes / seconds, ms = frames > 0 and sum / frames or nil }
+					r:Log(("pace %s: %.2f whole passes a second, us %s ms a frame"):format(label, result.passes,
+						result.ms and ("%.3f"):format(result.ms) or "?"))
+					return result
+				end
+				-- (Old and new taken in turn, twice each, and averaged: run q5cbd's one
+				-- window each read standing still new 0.540 ms against old 0.311 with
+				-- fewer passes, walking the other way: one window is noise-prone.)
+				local function Both(label, walk, seconds)
+					local olds, news = {}, {}
+					for round = 1, 2 do
+						olds[round] = Pace(("%s, old timer %d"):format(label, round), { passTimer = true }, walk, seconds)
+						news[round] = Pace(("%s, new %d"):format(label, round), nil, walk, seconds)
+					end
+					local function Avg(list)
+						local passes, ms, n = 0, 0, 0
+						for _, w in ipairs(list) do
+							passes = passes + w.passes
+							if w.ms then ms, n = ms + w.ms, n + 1 end
+						end
+						return { passes = passes / #list, ms = n > 0 and ms / n or nil }
+					end
+					return Avg(olds), Avg(news)
+				end
+				local pace = {}
+				pace.stillOld, pace.stillNew = Both("standing still", false, 8)
+				pace.walkOld, pace.walkNew = Both("walking (stood in)", true, 6)
+				-- c: the new code profiled standing still: why each whole pass ran,
+				-- what its timer passes changed, what the watch woke it for.
+				local still = Window("standing still, new, profiled", 20, false)
+				-- d: every faded frame still faded (none left up by the longer timer).
+				local up = {}
+				for _, entry in ipairs(ns.managed) do
+					local alpha = entry.frame:GetAlpha()
+					if entry.alpha == 0 and entry.applied == 0 and not entry.ownAlpha
+						and not (issecretvalue and issecretvalue(alpha)) and alpha > 0.05 and entry.frame:IsVisible() then
+						up[#up + 1] = ("%s %.2f"):format(tostring(entry.name or entry.group), alpha)
+					end
+				end
+				local client, build = Client()
+				Save({ step = "passtimer", label = "frames pass timer: old against new", at = time(), client = client,
+					build = build, still = still, pace = pace, resetCalls = probe.calls })
+				local function Ms(v) return v and ("%.3f"):format(v) or "?" end
+				r:Log(("ANSWER standing still: %.2f whole passes a second (old %.2f), us %s ms a frame (old %s); walking "
+					.. "%.2f (old %.2f), %s ms (old %s)"):format(pace.stillNew.passes, pace.stillOld.passes, Ms(pace.stillNew.ms),
+					Ms(pace.stillOld.ms), pace.walkNew.passes, pace.walkOld.passes, Ms(pace.walkNew.ms), Ms(pace.walkOld.ms)))
+				r:Log(("ANSWER the new timer's passes: %.2f a second, changed a frame %.3f, game alpha only %.3f, nothing %.3f"):format(
+					still.timerPasses, still.changed, still.alphaOnly, still.nothing))
+				if pace.stillOld.passes >= 0.8 then
+					r:Verdict(pace.stillNew.passes <= 0.4, ("standing still, fewer whole passes: %.2f a second (old %.2f)"):format(
+						pace.stillNew.passes, pace.stillOld.passes))
+				end
+				r:Verdict(#up == 0, ("every faded frame still faded at the end (%d up: %s)"):format(#up,
+					table.concat(up, ", ", 1, math.min(#up, 8))))
 			end },
 		-- The profiler's "(not timed)", 2026-12-03 (Modules.lua ns.TimedFile: a
 		-- file's plain frames' events and scripts, hooks and timers timed as

@@ -937,6 +937,10 @@ function ns.HoldScrolledChat(now)
 			if not (issecretvalue and issecretvalue(atBottom)) and atBottom == false then
 				if (ns.chatPeekUntil[chatFrame] or 0) <= now then ns.framesWake = "chat scrolled up" end
 				ns.chatPeekUntil[chatFrame] = now + ns.HoldTime("chatPeekTime")
+				-- (Still scrolled up? Looked at again in half a second, the pass's
+				-- old pace, so the peek time counts from the scroll back down:
+				-- Core.lua's ns.WakeFramesAt.)
+				if ns.WakeFramesAt then ns.WakeFramesAt(now + 0.5, "end: chat scrolled up") end
 			end
 		end
 	end
@@ -1314,6 +1318,8 @@ if FCF_StartAlertFlash and FCF_StopAlertFlash then
 	end)
 	-- (Also called for any tab you click, flashing or not.)
 	hooksecurefunc("FCF_StopAlertFlash", function(chatFrame)
+		-- (Read: what it kept up lets go now, not at the frames' safety timer.)
+		if unreadWhispers[chatFrame] then ns.framesWake = "whisper read" end
 		unreadWhispers[chatFrame] = nil
 	end)
 end

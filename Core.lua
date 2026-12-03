@@ -4240,6 +4240,27 @@ local framesPass = { elapsed = 0, sinceFull = 0, fightWait = 0.125, fightSettled
 local IDLE_PASS = 0.5 -- (seconds: the frames pass out of CineMode, all settled)
 local CINE_IDLE_PASS = 0.25 -- (seconds: in CineMode, out of fights, all settled and nothing changed)
 local CINE_SLOW_PASS = 1 -- (seconds: the same, and the Calm Timer over with the settings closed, ns.SlowChecks)
+-- (The three above: the timer as it was, ns.perfOld.passTimer. Now each thing
+-- it was there for wakes the pass itself (2026-12-03, Tools/perf/ledger.md:
+-- run q0083 had every timer pass change no frame's target and no rule word):
+-- the events (Frames.lua's wake), a known end time (ns.WakeFramesAt: a hold,
+-- a peek, the Calm Timer, a minimap sweep due), and the watch (Frames.lua's
+-- ns.FramesWatch, every WATCH seconds out of fights: the rule words in use
+-- and the frame groups' own checks, waking the pass only on a change). The
+-- timer stays a long safety net: SAFE in CineMode, OFF_SAFE out of it, where
+-- a wake brings the pass no sooner than OFF_WOKEN after the last (the old
+-- IDLE_PASS: as before for what changes). Fights as they were.)
+framesPass.SAFE, framesPass.OFF_SAFE, framesPass.OFF_WOKEN, framesPass.WATCH = 5, 2, 0.5, 0.25
+framesPass.watchAt = 0
+-- The pass again at t (GetTime seconds) at the latest: the soonest asked is
+-- kept, and each whole pass starts it afresh (what it reads asks again).
+-- why: a fixed name ("end: calm"), what woke it as /cine debug framepass and a
+-- CPU recording say (no string made).
+function ns.WakeFramesAt(t, why)
+	if t and t > GetTime() and (framesPass.wakeAt == nil or t < framesPass.wakeAt) then
+		framesPass.wakeAt, framesPass.wakeWhy = t, why
+	end
+end
 -- The mouse moved (ns.Pace's read, every idleTick.MOUSE_EVERY seconds): with
 -- the frames faded at the last pass, the hover probe at once (Frames.lua's
 -- ns.HoverProbe: on or off a faded frame?). true: the tick must run now, for
@@ -4910,13 +4931,29 @@ local function OnUpdate(_, elapsed)
 	-- (ns.framesFadeOnly): the steps carry them, so the whole pass waits
 	-- fightSettledWait too, not fightWait: ~2 fewer 2 ms passes a second in
 	-- fights. Asked 2026-12-03; ns.perfOld.fightWait: as before.)
-	local wait = not immersive and (not fadeOn and IDLE_PASS or (fight and ((ns.framesSettled
+	-- (The safety timer: framesPass.SAFE / OFF_SAFE, what it was there for
+	-- waking the pass itself, above framesPass.SAFE; ns.perfOld.passTimer, as
+	-- before. A known end time due, or the watch's look due: here.)
+	local passOld = ns.perfOld and ns.perfOld.passTimer
+	if not passOld then
+		local now = GetTime()
+		if pass.wakeAt and now >= pass.wakeAt then
+			pass.wakeAt = nil
+			ns.framesWake = ns.framesWake or pass.wakeWhy or "end: other"
+		end
+		if not fight and now >= pass.watchAt and ns.FramesWatch then
+			pass.watchAt = now + pass.WATCH
+			Step(ns.FramesWatch, fadeOn)
+		end
+	end
+	local wait = not immersive and (not fadeOn and (passOld and IDLE_PASS or pass.OFF_SAFE) or (fight and ((ns.framesSettled
 		or (ns.framesFadeOnly and not (ns.perfOld and ns.perfOld.fightWait))) and fight == pass.fight
 		and pass.fightSettledWait or pass.fightWait)
-		or (ns.SlowChecks() and CINE_SLOW_PASS or CINE_IDLE_PASS))) or nil
+		or (passOld and (ns.SlowChecks() and CINE_SLOW_PASS or CINE_IDLE_PASS) or pass.SAFE))) or nil
 	-- (Out of CineMode nothing it goes by needs the pass at once: kept to its
-	-- IDLE_PASS whatever comes, as before.)
-	local woken = fadeOn and ns.framesWake
+	-- IDLE_PASS whatever comes, as before. Now a wake there brings it once that
+	-- long has gone by since the last (OFF_WOKEN, the old IDLE_PASS), not at once.)
+	local woken = (fadeOn or (not passOld and pass.elapsed + elapsed >= pass.OFF_WOKEN)) and ns.framesWake
 	local idle = same and wait and not woken and pass.elapsed + elapsed < wait
 	-- (Only frames still fading, every one able to go on alone, and nothing
 	-- else changed: just those, ns.UpdateFadingFrames, till the whole pass is
@@ -4952,6 +4989,9 @@ local function OnUpdate(_, elapsed)
 				times.lastWhy = why -- (for the slowest pass's line)
 			end
 			if ns.profiling then ns.ProfileCount("frames pass ran: " .. why) end
+			-- (Profiling: the pass knows it came by its timer, to count whether it
+			-- changed anything then, Frames.lua's timerProbe.)
+			ns.framesPassWhy = ns.profiling and why or nil
 			-- (A frame still fading, and this a whole pass, not the in-between
 			-- steps (ns.UpdateFadingFrames): why. The last pass's reason (Frames.lua's
 			-- ns.framesNotCheap), or, the steps allowed, what stopped them here.)
@@ -4972,6 +5012,7 @@ local function OnUpdate(_, elapsed)
 			end
 		end
 		ns.framesWake = nil
+		pass.wakeAt = nil -- (the pass asks again for what it still waits on: ns.WakeFramesAt)
 		pass.skip = true
 		pass.fadeOn, pass.fight, pass.immersive, pass.x, pass.y = fadeOn, fight, immersive, x, y
 		Step(ns.UpdateFrames, fadeOn, idleTick.Step(elapsed + pass.elapsed, frameElapsed))
