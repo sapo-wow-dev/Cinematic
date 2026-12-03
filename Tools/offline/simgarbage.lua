@@ -329,7 +329,32 @@ do
 		("%s vs the game's %s"):format(tostring(bench), tostring(game)))
 	local keeper = text:match("\n%s*[%d.]+%s+([%d.]+)%s+plate keeper: plates checked")
 	print(("NOTE the flash minute: the plate keeper checked %s faded plates a second on the bench, the game's 237.6: "
-		.. "two plates up at most, the bench faded none: not known, not checked"):format(tostring(keeper)))
+		.. "q219d was recorded before the game's faded plate pool was (checked on the pool minute below), "
+		.. "not checked"):format(tostring(keeper)))
+end
+
+-- The game's faded plate pool (simcalfight qe972, 2026-12-02, the level 30
+-- druid in Hillsbrad; Tools/sim/scenarios/calibrate-pool-forever): 5 released
+-- plate frames Cinematic still held faded at the start, copied to the bench
+-- (c74a81d). Held: the plate keeper runs at the game's pace (within 10%) and
+-- checks within 1.5x of the game's plates a second (231.5). Before, the bench's
+-- pool started empty and its keeper barely ran.
+do
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/calibrate.lua calibrate-pool-forever --saved "%s" 2>&1')
+		:format(saved))
+	pipe:read("*a")
+	pipe:close()
+	local file = io.open("Tools/sim/calibration/calibrate-pool-forever.txt")
+	local text = file and file:read("*a") or ""
+	if file then file:close() end
+	local game, bench, verdict = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-Plate keeper\n")
+	Check("the plate keeper runs at the game's pace with the game's faded plate pool (within 10%)", verdict == "ok",
+		("%s vs the game's %s"):format(tostring(bench), tostring(game)))
+	local gameChecked, benchChecked = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+plate keeper: plates checked")
+	gameChecked, benchChecked = tonumber(gameChecked), tonumber(benchChecked)
+	Check("the plate keeper checks within 1.5x of the game's plates a second",
+		gameChecked and benchChecked and benchChecked >= gameChecked / 1.5 and benchChecked <= gameChecked * 1.5,
+		("%s vs the game's %s"):format(tostring(benchChecked), tostring(gameChecked)))
 end
 
 print(fails == 0 and "all passed" or (fails .. " failed"))
