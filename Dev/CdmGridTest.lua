@@ -1493,5 +1493,61 @@ ns.TestKit.Define({
 				("its flash started at that end (%s from it)"):format(flashAt and dueAt
 					and ("%.2f s"):format(flashAt - dueAt) or "no flash"))
 		end },
+		-- Another class's spell saved on the page (2026-12-03, the user's shot: a
+		-- shaman's Water Shield under Other on a warlock): no row for it on this
+		-- character, its setting kept. Also logs what's saved now that isn't
+		-- yours, and where (which table held Water Shield wasn't known).
+		{ key = "notyours", proven = "cdmgrid q6aee (2026-12-03, Forever): PASS 4/4, Water Shield 408510 saved in cooldownRowSettings + cooldownBuffMode; other classes' spells no rows, settings kept, shot", title ="Another class's spells: no rows under Other, their settings kept", seconds = 3, run = function(r)
+			if not ns.CooldownSpellIsYours then return r:Fail("no ns.CooldownSpellIsYours") end
+			if InCombatLockdown() then return r:Skip("in a fight: leave it first") end
+			local GetName = (C_Spell and C_Spell.GetSpellName) or function(id) return (GetSpellInfo(id)) end
+			local function Name(id)
+				local ok, name = pcall(GetName, id)
+				return ok and type(name) == "string" and name or nil
+			end
+			ns.CooldownCatalogReset()
+			-- What's saved now that isn't this character's, and in which table.
+			local foreign = {}
+			for _, key in ipairs(KEYS) do
+				for id in pairs(type(ns.db[key]) == "table" and ns.db[key] or {}) do
+					if type(id) == "number" and not ns.CooldownSpellIsYours(id) then
+						foreign[#foreign + 1] = ("%s %d in %s"):format(tostring(Name(id)), id, key)
+					end
+				end
+			end
+			r:Log("saved, not yours: " .. (#foreign > 0 and table.concat(foreign, "; ") or "none"))
+			-- (Your own: the run's spell, from your bars.)
+			if not test.group then test.spell, test.group, test.name = PickSpell() end
+			if test.spell then
+				r:Verdict(ns.CooldownSpellIsYours(test.spell), ("your %s %d counts as yours"):format(tostring(test.name), test.spell))
+			end
+			-- Another class's spell and buff: the first of these this client has and you haven't.
+			local spell, buff
+			for _, id in ipairs({ 24398, 324, 1126, 1243, 1459, 19740, 687, 168 }) do
+				if Name(id) and not ns.CooldownSpellIsYours(id) then
+					if not spell then spell = id elseif not buff then buff = id end
+				end
+			end
+			if not (spell and buff) then return r:Skip("no two other-class spells on this client to try") end
+			r:Set("cooldownRowSettings", Copy(ns.db.cooldownRowSettings) or {})
+			r:Set("cooldownBuffMode", Copy(ns.db.cooldownBuffMode) or {})
+			ns.db.cooldownRowSettings[spell] = { numbers = "hide" }
+			ns.db.cooldownBuffMode[buff] = "always"
+			local grid, panel = OpenPage(r)
+			if not grid then return end
+			for _, each in ipairs({ { "other", spell }, { "otherbuffs", buff } }) do
+				pcall(ns.CdmShowSpells, each[1])
+				r:Sleep(0.3)
+				local _, _, _, tabs = Grid()
+				local tab = tabs and tabs[each[1] == "other" and 5 or 6]
+				r:Verdict(RowOf(grid, each[2]) == nil, ("%s %d: no row (its tab %s)"):format(tostring(Name(each[2])), each[2],
+					tab and (tab:IsShown() and "shown" or "hidden") or "?"))
+			end
+			r:Verdict(type(ns.db.cooldownRowSettings[spell]) == "table" and ns.db.cooldownBuffMode[buff] == "always",
+				"their settings still saved")
+			pcall(ns.CdmShowSpells, "other")
+			r:Sleep(0.3)
+			r:Shot("Other: no other class's rows", { behind = panel })
+		end },
 	},
 })

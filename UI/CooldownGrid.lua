@@ -593,6 +593,77 @@ function ns.CooldownKeysToBase()
 	return moved
 end
 
+-- Whether a spell or buff saved on the page is this character's (2026-12-03):
+-- the settings are one set for every character, so a shaman's Water Shield
+-- had a row under Other on a warlock. Yours = in your class's Cooldown
+-- Manager catalog (learned or not: GetCooldownViewerCategorySet's
+-- allowUnlearned), or a spell you know. Only the page's Other and Other
+-- buffs tabs ask; the settings stay kept for the character they're for.
+-- The catalog is read once (a few hundred calls, on the page's first list)
+-- and again only after the game's data loads or a spec change.
+local catalog -- spell ID -> true; nil = read it again
+local catalogWatch = CreateFrame("Frame")
+for _, event in ipairs({ "COOLDOWN_VIEWER_DATA_LOADED", "COOLDOWN_VIEWER_TABLE_HOTFIXED",
+	"PLAYER_SPECIALIZATION_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+	pcall(catalogWatch.RegisterEvent, catalogWatch, event)
+end
+catalogWatch:SetScript("OnEvent", function() catalog = nil end)
+local function IsSecret(value) return issecretvalue and issecretvalue(value) or false end
+local CATALOG_FIELDS = { "spellID", "overrideSpellID", "overrideTooltipSpellID" }
+-- (nil when the catalog can't be read now: no API, data not loaded, secret.)
+local function Catalog()
+	if catalog then return catalog end
+	local CV, cats = C_CooldownViewer, Enum and Enum.CooldownViewerCategory
+	if not (CV and CV.GetCooldownViewerCategorySet and CV.GetCooldownViewerCooldownInfo and type(cats) == "table") then return nil end
+	local found, any = {}, false
+	local function Add(id)
+		if type(id) == "number" and not IsSecret(id) and id > 0 then
+			found[id] = true
+			if ns.BaseSpell then
+				local ok, base = pcall(ns.BaseSpell, id)
+				if ok and type(base) == "number" then found[base] = true end
+			end
+		end
+	end
+	for _, cat in pairs(cats) do
+		local okSet, set = pcall(CV.GetCooldownViewerCategorySet, cat, true)
+		if okSet and type(set) == "table" and not IsSecret(set) then
+			for _, cooldownID in ipairs(set) do
+				local ok, info = pcall(CV.GetCooldownViewerCooldownInfo, cooldownID)
+				if ok and type(info) == "table" and not IsSecret(info) then
+					any = true
+					for _, field in ipairs(CATALOG_FIELDS) do Add(info[field]) end
+					local linked = info.linkedSpellIDs
+					if type(linked) == "table" and not IsSecret(linked) then
+						for _, id in ipairs(linked) do Add(id) end
+					end
+				end
+			end
+		end
+	end
+	-- (Nothing read: the game's data isn't in yet; not kept, tried next list.)
+	if any then catalog = found end
+	return any and found or nil
+end
+local KnownSpell = C_SpellBook and C_SpellBook.IsSpellKnownOrInSpellBook
+function ns.CooldownSpellIsYours(id)
+	if type(id) ~= "number" then return false end
+	local set = Catalog()
+	-- (No catalog to go by: every row shown, as before.)
+	if not set or set[id] then return true end
+	if IsPlayerSpell then
+		local ok, has = pcall(IsPlayerSpell, id)
+		if ok and has == true then return true end
+	end
+	if KnownSpell then
+		local ok, has = pcall(KnownSpell, id)
+		if ok and has == true then return true end
+	end
+	return false
+end
+-- (For the test and the offline check: forget the catalog.)
+function ns.CooldownCatalogReset() catalog = nil end
+
 -- ---------------------------------------------------------------------------
 
 function ns.CooldownGrid(parent, opts)

@@ -743,6 +743,19 @@ do
 			if id == SHIELD then return "Surrounds you with lightning. 3 charges." end
 			return "Increases your armor by 50."
 		end }, { __index = spellApi })
+		-- Another class's spell saved (a shaman's Water Shield on a warlock,
+		-- 2026-12-03): not in your class's catalog, not known, no row; your own
+		-- gone spell (in the catalog, learned or not) still has one.
+		local WATER = 24398
+		db.cooldownRowSettings[WATER] = { numbers = "hide" }
+		local viewerApi, playerSpell, oldEnum = C_CooldownViewer, IsPlayerSpell, rawget(_G, "Enum")
+		Enum = { CooldownViewerCategory = { Essential = 0, TrackedBuff = 2 } } -- luacheck: ignore 121
+		local CATALOG = { [1] = IMMOLATE, [2] = SHIELD, [3] = PWS, [4] = ARMOR, [5] = CORRUPTION }
+		C_CooldownViewer = { -- luacheck: ignore 121
+			GetCooldownViewerCategorySet = function(cat) return cat == 0 and { 1, 2, 3, 4, 5 } or {} end,
+			GetCooldownViewerCooldownInfo = function(id) return { spellID = CATALOG[id], linkedSpellIDs = {} } end }
+		IsPlayerSpell = function() return false end -- luacheck: ignore 121
+		ns.CooldownCatalogReset()
 		ns.CdmShowSpells("buffs")
 		local grid2, _, _, tabs = ns.CdmPageGrid()
 		local otherTab = tabs and tabs[5]
@@ -752,6 +765,19 @@ do
 		for _, row in ipairs(grid2.rows) do if row.key ~= nil then inOther[row.key] = true end end
 		Check("Other: the gone spell, not the tracked buff", grid2.state.tab == "other" and inOther[CORRUPTION]
 			and not inOther[SHIELD], grid2.state.tab)
+		Check("Other: no row for another class's spell, its setting kept", not inOther[WATER]
+			and type(db.cooldownRowSettings[WATER]) == "table")
+		-- (No catalog to go by: every saved row shown, as before.)
+		C_CooldownViewer = {} -- luacheck: ignore 121
+		ns.CooldownCatalogReset()
+		ns.CdmShowSpells("other")
+		local noCatalog = {}
+		for _, row in ipairs(grid2.rows) do if row.key ~= nil then noCatalog[row.key] = true end end
+		Check("no catalog: every saved spell listed", noCatalog[WATER] and noCatalog[CORRUPTION])
+		C_CooldownViewer, IsPlayerSpell = viewerApi, playerSpell -- luacheck: ignore 121
+		rawset(_G, "Enum", oldEnum)
+		ns.CooldownCatalogReset()
+		db.cooldownRowSettings[WATER] = nil
 		db.cooldownRowSettings[CORRUPTION] = nil
 		ns.CdmShowSpells("buffs")
 		local left = {}

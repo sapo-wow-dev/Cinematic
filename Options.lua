@@ -18451,9 +18451,13 @@ local function CreateCooldownPanel()
 			local tables = {}
 			for _, own in ipairs(set[3]) do tables[#tables + 1] = own end
 			for _, own in ipairs(set[4] or {}) do tables[#tables + 1] = own end
+			-- (Only this character's: the settings are every character's, so a
+			-- shaman's Water Shield had a row on a warlock, 2026-12-03.)
+			local Yours = ns.CooldownSpellIsYours or function() return true end
 			for _, own in ipairs(tables) do
 				for id in pairs(type(own) == "table" and own or {}) do
-					if type(id) == "number" and not seen[id] and not (both[own] and (listed.spell[id] or listed.buff[id])) then
+					if type(id) == "number" and not seen[id] and not (both[own] and (listed.spell[id] or listed.buff[id]))
+						and Yours(id) then
 						seen[id] = true
 						missing[#missing + 1] = id
 					end
