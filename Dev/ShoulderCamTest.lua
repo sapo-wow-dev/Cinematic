@@ -8785,37 +8785,38 @@ if kitDef then
 	kitDef.stepOf.sizes = kitDef.stepOf.swingsize
 end
 
--- Ghost Wolf's size, measured: the player copy's Calibrate run (Camera/
--- ShoulderCalibrate.lua) in form 16, then the Shoulder Cam going by it.
--- Its number goes in MEASURED_SCALES as "form16" (one wolf, every race).
-if ns.TestKit then ns.TestKit.Define({
-	name = "ghostwolfcal",
-	key = "ghostWolfCalTest",
-	title = "Ghost Wolf calibration",
-	about = "the Shoulder Cam's size for Ghost Wolf: a Calibrate run in the form, saved and in use",
-	needs = "a shaman with Ghost Wolf, outdoors on open flat ground, out of combat, somewhere quiet (it says lines in /say)",
-	cvars = { "test_cameraOverShoulder", "CameraKeepCharacterCentered", "chatBubbles", "cameraFov" },
-	context = function()
-		local key = ns.ShoulderModelKey and ns.ShoulderModelKey() or "?"
-		local scale, from = 0, "?"
-		if ns.ShoulderModelScale then scale, from = ns.ShoulderModelScale() end
-		return ("key %s, size %.2f (%s), zoom %.1f"):format(tostring(key), scale or 0, tostring(from), GetCameraZoom() or 0)
-	end,
-	steps = {
-		{ key = "form", title = "in Ghost Wolf", run = function(r)
-			local function InWolf()
-				local _, form = ns.ShoulderModelKey()
-				return form == 16
+-- A form's size, measured: the player copy's Calibrate run (Camera/
+-- ShoulderCalibrate.lua) in that form, then the Shoulder Cam going by it.
+-- Its number goes in MEASURED_SCALES: Ghost Wolf (16) as "form16" (one wolf,
+-- every race), Travel Form (3) as "<Race>-form3" (druid forms per race).
+-- (Gamepad off: the Calibrate button is clicked with the mouse.)
+-- (Each Define written out with its name: Tools/kit-names.py and the queue
+-- find a test by TestKit.Define({ name = ...)
+local FORM_CAL_CVARS = { "test_cameraOverShoulder", "CameraKeepCharacterCentered", "chatBubbles", "cameraFov" }
+local function FormCalContext()
+	local key = ns.ShoulderModelKey and ns.ShoulderModelKey() or "?"
+	local scale, from = 0, "?"
+	if ns.ShoulderModelScale then scale, from = ns.ShoulderModelScale() end
+	return ("key %s, size %.2f (%s), zoom %.1f"):format(tostring(key), scale or 0, tostring(from), GetCameraZoom() or 0)
+end
+local function FormCalSteps(spec)
+	local form, shown = spec.form, spec.formName
+	return {
+		{ key = "form", title = "in " .. shown, run = function(r)
+			local function InForm()
+				local _, now = ns.ShoulderModelKey()
+				return now == form
 			end
-			if not InWolf() then
-				r:WaitFor("Shift into GHOST WOLF on open flat ground (clear your target with Esc).", { check = InWolf })
+			if not InForm() then
+				r:WaitFor(spec.ask, { check = InForm })
 			end
 			r:Sleep(1) -- (the model in: ModelForm's wait)
 			local key = ns.ShoulderModelKey()
 			local scale, from = ns.ShoulderModelScale()
 			r.wolf = { key = key, before = scale }
-			r:Log(("before: key %s, size %.2f (%s)"):format(tostring(key), scale, tostring(from)))
-			r:Verdict(tostring(key):find("%-form16$") ~= nil, "the key is Ghost Wolf's: " .. tostring(key))
+			r:Log(("before: key %s, size %.2f (%s), form read %s"):format(tostring(key), scale, tostring(from),
+				tostring(GetShapeshiftFormID and GetShapeshiftFormID())))
+			r:Verdict(tostring(key):find("%-form" .. form .. "$") ~= nil, ("the key is %s's: %s"):format(shown, tostring(key)))
 		end },
 		{ key = "calibrate", title = "the Calibrate run", run = function(r)
 			local function Why() return ns.ShoulderCalibrateCantStart() end
@@ -8863,10 +8864,26 @@ if ns.TestKit then ns.TestKit.Define({
 			local scale, from = ns.ShoulderModelScale()
 			r:Verdict(not c.good or (math.abs(scale - c.factor) < 0.005 and from == "measured here"),
 				("the Shoulder Cam goes by it now: %.2f (%s)"):format(scale, tostring(from)))
-			r:Shot("ghost wolf after calibrate")
+			r:Shot(shown:lower() .. " after calibrate")
 		end },
-	},
-}) end
+	}
+end
+if ns.TestKit then
+	ns.TestKit.Define({ name = "ghostwolfcal", key = "ghostWolfCalTest", title = "Ghost Wolf calibration",
+		about = "the Shoulder Cam's size for Ghost Wolf: a Calibrate run in the form, saved and in use",
+		needs = "a shaman with Ghost Wolf, outdoors on open flat ground, out of combat, somewhere quiet (it says lines in /say)",
+		gamepad = false, cvars = FORM_CAL_CVARS, context = FormCalContext,
+		steps = FormCalSteps({ form = 16, formName = "Ghost Wolf",
+			ask = "Shift into GHOST WOLF on open flat ground (clear your target with Esc)." }) })
+	-- (Travel Form, 3: on the ground, standing; not measured for any race yet,
+	-- so it went by the race's on-foot size, 2026-12-02.)
+	ns.TestKit.Define({ name = "travelformcal", key = "travelFormCalTest", title = "Travel Form calibration",
+		about = "the Shoulder Cam's size for Travel Form: a Calibrate run in the form, saved and in use",
+		needs = "a druid with Travel Form, outdoors on open flat dry ground, out of combat, somewhere quiet (it says lines in /say)",
+		gamepad = false, cvars = FORM_CAL_CVARS, context = FormCalContext,
+		steps = FormCalSteps({ form = 3, formName = "Travel Form",
+			ask = "Shift into TRAVEL FORM on open flat DRY ground and stay on the ground (clear your target with Esc)." }) })
+end
 
 -- Your tooltip on the self-target stand-in (CinematicShoulderSelfButton,
 -- Keep the shoulder when selecting yourself): it sits over your player

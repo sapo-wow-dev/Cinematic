@@ -301,6 +301,10 @@ local MEASURED_SCALES = { ["Dwarf-2"] = 1, ["Dwarf-3"] = 0.82, ["Skyborne-2"] = 
 	-- (Form 4: 2.32 in five runs, 2.29 at 8 yards and 2.35 at 12, just over
 	-- the spread a run calls good; one run said 2.20, the odd one out.)
 	["NightElf-form4"] = 2.32,
+	-- (Travel Form, on the ground: a Night Elf female's calibrate run (kit test
+	-- travelformcal, q11f1, Forever 2026-12-02), 8 readings at 10 yards,
+	-- spread 0.009. Before it, Travel Form went by the on-foot size.)
+	["NightElf-form3"] = 1.36,
 	-- (Ghost Wolf, every race's (ONE_MODEL_FORMS): a Dwarf shaman's calibrate
 	-- run, 2026-11-24, 1.76-1.80 at 8 and 12 yards, spread 0.036.)
 	["form16"] = 1.78 }
