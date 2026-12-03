@@ -1921,9 +1921,183 @@ ns.TestKit.Define({
 						.. "(old %.1f)"):format(wakeNew.ticks, wakeOld.ticks))
 				end
 			end },
+		-- The settle hold's audit, 2026-12-03 (Core.lua idleTick.SettleDone, 7bd34667):
+		-- a its cost, us a call, each x60 one a frame, collection paused: ns.Pace
+		-- outside a hold, in a hard wake's hold before its grace, after it with
+		-- nothing moving (new, and old: ns.perfOld.settle), SettleDone and
+		-- RestMoving alone, an empty call (the timer's own). b every hold watched
+		-- while you change targets (a hard wake each), then CineMode off and on
+		-- (the step's own snooze): when each part's moving flag goes up after the
+		-- wake, when the hold lets go (or, a CineMode hold, would by SettleDone),
+		-- and any part of the tick's second half moving after that (a late fade:
+		-- the tick no longer at full pace for it).
+		{ key = "settlecheck", title = "the settle hold: its cost a frame, and fades starting after it lets go",
+			seconds = 50, say = "Stand still in CineMode near a few mobs or NPCs; about 50 s. Hands off till asked.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				local idle = ns.idleTick
+				if not (idle and idle.SettleDone and idle.RestMoving and ns.Pace) then
+					return r:Skip("the settle hold isn't loaded (/reload)")
+				end
+				local P = ns.Pace()
+				local kept = { until_ = idle.busyUntil, at = idle.busyAt, hard = idle.busyHard, why = idle.busyWhy }
+				r:Log(("before: frames settled %s, fade-only %s, RestMoving %s, profiling %s"):format(
+					tostring(ns.framesSettled), tostring(ns.framesFadeOnly), tostring(idle.RestMoving()),
+					tostring(ns.profiling)))
+				-- a: each case x60, one a frame; before() sets the hold, the pace's
+				-- frame answer dropped (P.at) so it works it out again.
+				local function Time(label, fn, before)
+					local times, kb = {}, 0
+					for i = 1, CALLS do
+						if before then before() end
+						collectgarbage("stop")
+						local m0, t0 = collectgarbage("count"), debugprofilestop()
+						fn()
+						local t1, m1 = debugprofilestop(), collectgarbage("count")
+						collectgarbage("restart")
+						times[i] = (t1 - t0) * 1000
+						if m1 > m0 then kb = kb + m1 - m0 end
+						r:Sleep(0)
+					end
+					table.sort(times)
+					local sum = 0
+					for _, us in ipairs(times) do sum = sum + us end
+					local result = { label = label, avg = sum / #times, median = times[math.floor(#times / 2) + 1],
+						min = times[1], kbCall = kb / #times }
+					r:Log(("%s: %.2f us avg, %.2f median, %.2f min, %.3f KB a call"):format(label, result.avg, result.median,
+						result.min, result.kbCall))
+					return result
+				end
+				local function NoHold() P.at = -1 idle.busyUntil = 0 end
+				local function HoldEarly()
+					P.at = -1
+					local now = GetTime()
+					idle.busyUntil, idle.busyAt, idle.busyHard = now + 2, now, true
+				end
+				local function HoldLate()
+					P.at = -1
+					local now = GetTime()
+					idle.busyUntil, idle.busyAt, idle.busyHard = now + 2, now - 0.3, true
+				end
+				local cost = {}
+				cost.empty = Time("empty call (the timer's own)", function() end, HoldLate)
+				cost.outside = Time("ns.Pace, no hold", ns.Pace, NoHold)
+				cost.early = Time("ns.Pace, a hard hold before its grace", ns.Pace, HoldEarly)
+				cost.late = Time("ns.Pace, a hard hold after its grace, nothing moving (let go)", ns.Pace, HoldLate)
+				ns.perfOld = { settle = true }
+				cost.old = Time("ns.Pace, the same, old code (ns.perfOld.settle: held)", ns.Pace, HoldLate)
+				ns.perfOld = nil
+				cost.settle = Time("idleTick.SettleDone alone, after its grace", function() idle.SettleDone(GetTime()) end,
+					HoldLate)
+				cost.rest = Time("idleTick.RestMoving alone", idle.RestMoving, nil)
+				idle.busyUntil, idle.busyAt, idle.busyHard, idle.busyWhy = kept.until_, kept.at, kept.hard, kept.why
+				P.at = -1
+				local moving = idle.RestMoving()
+				r:Log(("ANSWER a cost, us a call less the empty call: no hold %.2f, before the grace %.2f, after it "
+					.. "%.2f (old %.2f), SettleDone %.2f, RestMoving %.2f; garbage %.3f KB a call at most; RestMoving %s")
+					:format(cost.outside.median - cost.empty.median, cost.early.median - cost.empty.median,
+					cost.late.median - cost.empty.median, cost.old.median - cost.empty.median,
+					cost.settle.median - cost.empty.median, cost.rest.median - cost.empty.median,
+					math.max(cost.outside.kbCall, cost.early.kbCall, cost.late.kbCall, cost.settle.kbCall, cost.rest.kbCall),
+					tostring(moving)))
+				r:Verdict(math.max(cost.outside.kbCall, cost.early.kbCall, cost.late.kbCall, cost.settle.kbCall,
+					cost.rest.kbCall) < 0.01, "no garbage a call")
+				-- b: every hold watched, a frame at a time.
+				local holds, current = {}, nil
+				local watch = CreateFrame("Frame")
+				local function Close()
+					if current then holds[#holds + 1] = current end
+					current = nil
+				end
+				watch:SetScript("OnUpdate", function()
+					local now = GetTime()
+					if idle.busyAt and (not current or idle.busyAt ~= current.at) and now - idle.busyAt < 0.5 then
+						Close()
+						current = { at = idle.busyAt, why = tostring(idle.busyWhy), hard = idle.busyHard and true or false,
+							endAt = idle.busyAt + idle.Settle(), first = {}, order = {}, late = {}, lateOrder = {} }
+					end
+					local h = current
+					if not h then return end
+					if now > h.endAt then return Close() end
+					local since = now - h.at
+					local rest = idle.RestMoving()
+					-- (The tint's Hot alone (a redraw marked, its time-of-day or drift
+					-- refresh), not a blend: named apart, qa630 counted them as fades.)
+					if rest == "tint" and not (ns.tintPace and ns.tintPace.busy) then rest = "tint redraw" end
+					local frames = (not ns.framesSettled and "frames") or (ns.framesFadeOnly and "frames fade-only") or nil
+					for _, what in ipairs({ rest or false, frames or false }) do
+						if what and not h.first[what] then
+							h.first[what] = since
+							h.order[#h.order + 1] = what
+						end
+					end
+					if h.hard and not h.goneAt and idle.busyUntil <= now then h.goneAt = since end
+					-- (A CineMode or fight hold: when SettleDone would let it go, its other checks.)
+					if not h.hard and not h.goneAt and since >= idle.SETTLE_GRACE and not rest and not frames then
+						h.goneAt = since
+					end
+					if h.goneAt and rest and since > h.goneAt and not h.late[rest] then
+						local p = ns.Pace()
+						h.late[rest] = ("+%.2f s (pace %s)"):format(since, p.quiet and "quiet" or "full")
+						-- (Quiet: stepping 10 a second, the harm. Full: something else kept it smooth.)
+						if p.quiet and rest ~= "tint redraw" then h.quietLate = (h.quietLate or 0) + 1 end
+						h.lateOrder[#h.lateOrder + 1] = rest
+					end
+				end)
+				r:Prompt("Your turn: Tab-target (and Esc) a few mobs or NPCs, about once a second, for 15 s.", nil, 15)
+				r:Sleep(15)
+				r:Prompt("Hands off: the step turns CineMode off, then on again.", nil, 12, nil, true)
+				r:Sleep(1)
+				if ns.Snooze and ns.Unsnooze then
+					ns.settleCheckSnoozed = true -- (putBack turns CineMode on again if the step is cut short)
+					ns.Snooze(math.huge)
+					r:Sleep(5)
+					ns.Unsnooze()
+					ns.settleCheckSnoozed = nil
+					-- (CineMode comes back after its idle wait, not at once: qa630's 5 s
+					-- saw only the hold of it going off.)
+					local back = Within(r, 15, function() return ns.lastCinematic end)
+					r:Log("CineMode back on: " .. tostring(back and true or false))
+					r:Sleep(4)
+				end
+				watch:SetScript("OnUpdate", nil)
+				Close()
+				local hardLate, hardHolds, cineLate, cineHolds = 0, 0, 0, 0
+				for i, h in ipairs(holds) do
+					if i > 40 then r:Log(("... %d more holds"):format(#holds - 40)) break end
+					local ups = {}
+					for _, what in ipairs(h.order) do ups[#ups + 1] = ("%s +%.2f s"):format(what, h.first[what]) end
+					local late = {}
+					for _, what in ipairs(h.lateOrder) do late[#late + 1] = what .. " " .. h.late[what] end
+					r:Log(("hold %d %s (%s): up %s; %s %s; late: %s"):format(i, h.why, h.hard and "hard" or "whole",
+						#ups > 0 and table.concat(ups, ", ") or "nothing", h.hard and "let go" or "SettleDone would let go",
+						h.goneAt and ("+%.2f s"):format(h.goneAt) or "never", #late > 0 and table.concat(late, ", ") or "none"))
+					if h.hard then
+						hardHolds = hardHolds + 1
+						if (h.quietLate or 0) > 0 then hardLate = hardLate + 1 end
+					else
+						cineHolds = cineHolds + 1
+						if (h.quietLate or 0) > 0 then cineLate = cineLate + 1 end
+					end
+				end
+				local client, build = Client()
+				Save({ step = "settlecheck", label = "settle hold cost and late fades", at = time(), client = client,
+					build = build, cost = cost, holds = holds })
+				r:Log(("ANSWER b holds: %d hard (%d with a part of the second half moving at the quiet pace after it let go), %d whole "
+					.. "(CineMode or fight; %d with one moving after SettleDone would let go, at the quiet pace)"):format(hardHolds, hardLate,
+					cineHolds, cineLate))
+				r:Verdict(hardHolds > 0, ("hard holds seen: %d (target changes)"):format(hardHolds))
+				r:Verdict(hardLate == 0, ("no hard hold let go before a fade of the second half stepping at the quiet pace: "
+					.. "%d late"):format(hardLate))
+			end },
 	},
 	putBack = function()
 		ns.perfOld = nil
+		if ns.settleCheckSnoozed and ns.Unsnooze then -- (the settlecheck step cut short with CineMode off)
+			ns.settleCheckSnoozed = nil
+			ns.Unsnooze()
+		end
 		-- (Step 18 cut short while it had us paused: running again.)
 		if turn.paused and ns.IsSuspended and ns.IsSuspended() then
 			turn.paused = nil

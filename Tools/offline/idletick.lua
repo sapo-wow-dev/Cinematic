@@ -126,6 +126,75 @@ ns.perfOld = nil
 Step(0.5)
 Check(Step().quiet, "...then quiet")
 
+-- The settle hold's audit (2026-12-03; in game: /cine debug perf settlecheck, run qa630):
+-- a fade of the tick's second half starting after the hold let go, but
+-- within the old hold (fade time + 0.5 s after the wake). Nothing else keeps
+-- the full pace for it: ns.Pace reads RestMoving only through SettleDone, so
+-- it steps 10 times a second. OPEN: what's right, failing today, not counted
+-- (each becomes a Check with its fix, on the user's OK).
+local open = 0
+local function Open(ok, text)
+	print((ok and "PASS " or "OPEN ") .. text)
+	if not ok then open = open + 1 end
+end
+local function LateFade(event, part, at, Up, Down)
+	Step(settle + 0.1)
+	assert(idle.RestMoving() == nil, part .. ": nothing moving before the wake")
+	Wake(event)
+	Step(grace)
+	local letGo = Step().quiet
+	Step(at - grace - 0.05)
+	Up()
+	local full = not Step(0.02).quiet -- (read now: ns.Pace hands back the same table each frame)
+	Down()
+	Step(settle)
+	return letGo, full
+end
+local letGo, full = LateFade("PLAYER_TARGET_CHANGED", "plates", 0.5,
+	function() ns.plates.quiet = false end, function() ns.plates.quiet = true end)
+Check(letGo, "a target change, nothing moving at its grace: let go (7bd34667)")
+Open(full, "...its plate's fade starting 0.5 s after (the plate added a moment later): full pace (old: full)")
+-- (A new place's bars, 0.5 s after ZONE_CHANGED_NEW_AREA or on the game's
+-- Discovered line, and the letterbox key: effectWanted.letterbox changes, and
+-- NoteEffects holds again, the bars moving at once in that same run. Kept.)
+letGo, full = LateFade("ZONE_CHANGED_NEW_AREA", "letterbox", 1, function()
+	local wanted = {}
+	for key, value in pairs(idle.effects) do wanted[key] = value end
+	wanted.letterbox = not idle.effects.letterbox
+	idle.NoteEffects(now, wanted)
+	ns.letterboxMoving = true
+end, function() ns.letterboxMoving = false end)
+Check(letGo and full, "a new place's bars 1 s after the zone change (its letterbox wanted changing): full pace")
+-- (The zone's tint: no zone event marks it, it looks every tintPace.every
+-- while idle, so it may see the new zone after the grace.)
+letGo, full = LateFade("ZONE_CHANGED", "tint", 0.3,
+	function() ns.tintPace.busy = true end, function() ns.tintPace.busy = false end)
+Open(letGo and full, ("a zone change: its tint blend seen 0.3 s after (it looks every %.1f s): full pace (old: full)")
+	:format(ns.tintPace.every or -1))
+letGo, full = LateFade("PLAYER_MOUNT_DISPLAY_CHANGED", "music", 0.6,
+	function() ns.musicPace.busy = true end, function() ns.musicPace.busy = false end)
+Open(letGo and full, "a mount: music fading in 0.6 s after (a camera of ours starting on it): full pace (old: full)")
+-- (The old code, ns.perfOld.settle: the whole hold, so those late fades at full pace.)
+ns.perfOld = { settle = true }
+letGo, full = LateFade("PLAYER_TARGET_CHANGED", "plates", 0.5,
+	function() ns.plates.quiet = false end, function() ns.plates.quiet = true end)
+Check(not letGo and full, "old code: a target's plate fading 0.5 s after at full pace (the whole hold)")
+ns.perfOld = nil
+-- A hard wake within CineMode's whole hold makes it a hard wake's: the
+-- whole hold the comments promise isn't kept (idleTick.Note sets busyHard
+-- from the latest change only).
+Step(settle + 0.1)
+idle.Note(now, false, false, nil)
+Step(settle + 0.1)
+now = now + 0.01
+idle.Note(now, true, false, nil) -- (CineMode came on)
+Step(0.05)
+Wake("UNIT_SPELLCAST_STOP") -- (a cast ending a moment after)
+Step(grace)
+Open(not Step().quiet, "CineMode came on, a cast ended 0.06 s after, nothing flagged moving at 0.3 s: still CineMode's "
+	.. "whole hold")
+Step(settle + 0.1)
+
 -- Walking: quiet for the tick, every CINE seconds (not OFF out of CineMode);
 -- pace.moving for the camera director. It held the full pace the whole
 -- walk, 72% of frames in a city run (2026-12-03).
@@ -279,4 +348,5 @@ ns.perfOld = { rest = true }
 Check(Second() == 30, "ns.perfOld.rest (the bench's old code): every tick, as before")
 ns.perfOld = nil
 
+if open > 0 then print(open .. " OPEN (the settle hold's audit: right but failing today, not counted)") end
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))
