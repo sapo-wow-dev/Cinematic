@@ -790,7 +790,7 @@ ns.TestKit.Define({
 				r:Set("rangeLookYou", "trail:dots")
 				r:Set("rangeLookPlate", "brackets")
 				r:Set("rangeLookEdge", "warm")
-				r:Set("rangeLookRippleMob", true)
+				r:Set("rangeLookRippleYou", true)
 				r:Set("rangeLookEdgeFlash", true)
 				ns.RangeLooksRefresh()
 				RH.FakeSteps(3, 3)
@@ -802,11 +802,11 @@ ns.TestKit.Define({
 				for _, t in ipairs(RL.frames.pips) do if t:IsVisible() and t:GetAlpha() > 0.05 then lit = lit + 1 end end
 				r:Log(("looks on a friend: gate foe %s, why %s, out %s, eased %.2f, plate %s, hung %s, ripple %.2f, flash %.2f, trail lit %d"):format(
 					tostring(hint.foe), tostring(hint.why), tostring(hint.out), st.k or -1, tostring(st.plateShown),
-					tostring(st.hung), st.rippleMob or -1, st.flash or -1, lit))
+					tostring(st.hung), st.rippleYou or -1, st.flash or -1, lit))
 				r:Verdict(hint.foe == false and hint.why == "not an enemy", "the master gate: not a foe (" .. tostring(hint.why) .. ")")
 				r:Verdict(not st.plateShown, "no nameplate look (brackets) on the friend")
 				r:Verdict((st.k or 0) == 0 and lit == 0, "no trail under you")
-				r:Verdict((st.rippleMob or 0) == 0 and (st.flash or 0) == 0, "no ripple, no edge flash")
+				r:Verdict((st.rippleYou or 0) == 0 and (st.flash or 0) == 0, "no ripple, no edge flash")
 				r:Shot("a friend targeted, every look on, 3 steps out: nothing of Range Vision")
 				RH.Fake(nil)
 				RH.FakeSteps(nil)
@@ -991,14 +991,28 @@ ns.TestKit.Define({
 		{ key = "rangelooks", title = "the looks: menu tabs, then each group on a mob", run = function(r)
 			local RL, RH = ns.RangeLooks, ns.RangeHint
 			if not (RL and RH and ns.RANGE_LOOK_CHOICES) then return r:Fail("Visions/RangeLooks.lua not loaded") end
+			-- (The user, 2026-12-03: "keep the corner option and remove the rest":
+			-- the Nameplate list None or Lock-on brackets, no nameplate ripple tick,
+			-- no style page for the removed looks.)
+			do
+				local plateList, left = "?", {}
+				for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do
+					if c.key == "rangeLookPlate" then plateList = table.concat(c.list, ",") end
+				end
+				for _, t in ipairs(ns.RANGE_LOOK_TICKS) do if t.tab == 2 then left[#left + 1] = t.key end end
+				local GONE = { rangeLookHang = true, rangeLookUnderline = true, rangeLookNameWarm = true, rangeLookDim = true,
+					rangeLookRippleMob = true }
+				for _, each in ipairs(ns.RANGE_LOOK_ORDER or {}) do if GONE[each[1]] then left[#left + 1] = each[1] end end
+				r:Verdict(plateList == "none,brackets" and #left == 0, ("the Nameplate tab: None or Lock-on brackets only (%s%s)"):format(
+					plateList, #left > 0 and ("; still there: " .. table.concat(left, ", ")) or ""))
+			end
 			-- (One look per tab since 2026-12-02: each tab's list a setting, the
 			-- in-range ticks theirs. Use: a look picked (or a tick on), through
 			-- r:Set so it's put back; AllOff: every list None, every tick off.)
 			local LIST_OF = {
 				rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookTrail = { "rangeLookYou", "trail:dots" },
-				rangeLookBrackets = { "rangeLookPlate", "brackets" }, rangeLookHang = { "rangeLookPlate", "dots" },
-				rangeLookUnderline = { "rangeLookPlate", "underline" }, rangeLookNameWarm = { "rangeLookPlate", "name" },
-				rangeLookDim = { "rangeLookPlate", "dim" }, rangeLookEdgeWarm = { "rangeLookEdge", "warm" },
+				rangeLookBrackets = { "rangeLookPlate", "brackets" },
+				rangeLookEdgeWarm = { "rangeLookEdge", "warm" },
 				rangeLookEdgeHaze = { "rangeLookEdge", "haze" }, rangeLookLetterbox = { "rangeLookEdge", "letterbox" },
 				rangeLookEdgeTop = { "rangeLookEdge", "top" }, rangeLookBreathe = { "rangeLookCamera", "breathe" },
 				rangeLookLean = { "rangeLookCamera", "lean" },
@@ -1180,14 +1194,12 @@ ns.TestKit.Define({
 			local groups = {
 				-- (proven: seen right in that run's shots; a plain run leaves it out, full runs it.)
 				-- (One look per tab since 2026-12-02: each group one per tab, plus its in-range tick.)
-				{ "under you", { "rangeLookTrail", "rangeLookRippleYou" } },
-				{ "trail as chevrons", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:chevrons") end },
-				{ "trail as an arc", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:arc") end },
-				{ "nameplate: brackets, ripple", { "rangeLookBrackets", "rangeLookRippleMob" } },
-				{ "nameplate: hanging dots", { "rangeLookHang" } },
-				{ "nameplate: dotted underline", { "rangeLookUnderline" } },
-				{ "nameplate: name warms", { "rangeLookNameWarm" }, proven = "qad1f 2026-12-02: veil and the name's copy" },
-				{ "nameplate: dim", { "rangeLookDim" }, proven = "qad1f 2026-12-02: veil and the name's copy" },
+				{ "under you", { "rangeLookTrail", "rangeLookRippleYou" }, proven = "qa927 2026-12-03: trail, ripple, rims" },
+				{ "trail as chevrons", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:chevrons") end, proven = "qa927 2026-12-03: three chevrons, rims" },
+				{ "trail as an arc", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:arc") end, proven = "qa927 2026-12-03: three dots in an arc, rims" },
+				-- (The nameplate: Lock-on brackets only since 2026-12-03, the user: "keep the
+				-- corner option and remove the rest". Its dots, underline, name, dim and ripple: gone.)
+				{ "nameplate: brackets", { "rangeLookBrackets" }, proven = "qf9a3 2026-12-03: only the 8 corner pieces on the plate" },
 				{ "edge: warm, flash", { "rangeLookEdgeWarm", "rangeLookEdgeFlash" },
 					proven = "q8eba 2026-12-02: warm edge, flash, hidden when off" },
 				{ "edge: focus pull", { "rangeLookEdgeHaze" }, proven = "q8eba 2026-12-02: haze 0.80 / 0.27 / 0" },
@@ -1226,11 +1238,9 @@ ns.TestKit.Define({
 							rim:GetAlpha(), t:GetAlpha())
 					end
 				end
-				for _, list in ipairs({ { "pip", F.pips }, { "ringYou", F.ringsYou }, { "corner", F.corners },
-					{ "hang", F.hang }, { "ringMob", F.ringsMob } }) do
+				for _, list in ipairs({ { "pip", F.pips }, { "ringYou", F.ringsYou }, { "corner", F.corners } }) do
 					for i, t in ipairs(list[2]) do Check(list[1] .. i, t) end
 				end
-				Check("underline", F.underline)
 				Check("clickRing", F.clickRing)
 				r:Verdict(#wrong == 0, ("%s: %d piece(s) lit, each with its gold rim%s"):format(label, lit,
 					#wrong > 0 and (": wrong " .. table.concat(wrong, "; ")) or ""))
@@ -1265,6 +1275,20 @@ ns.TestKit.Define({
 				end
 				r:Log("  pips: " .. table.concat(pipLine, "; "))
 				Rims(group[1] .. ", 3 of 3")
+				-- (The nameplate's other looks removed 2026-12-03: on the real
+				-- plate, only the four corners (and their rims) are drawn.)
+				if group[2][1] == "rangeLookBrackets" then
+					local lit, other = 0, 0
+					for _, region in ipairs({ F.plate:GetRegions() }) do
+						if region:IsVisible() and region:GetAlpha() > 0.02 then
+							local corner = false
+							for _, c in ipairs(F.corners) do if region == c or region == c.rim then corner = true end end
+							if corner then lit = lit + 1 else other = other + 1 end
+						end
+					end
+					r:Verdict(st.plateShown and lit == 8 and other == 0,
+						("the plate: only the brackets (%d corner pieces lit, %d other)"):format(lit, other))
+				end
 				r:Shot(group[1] .. ": 3 steps out")
 				RH.FakeSteps(1, 3)
 				r:Sleep(0.8)
@@ -1370,7 +1394,7 @@ ns.TestKit.Define({
 			-- The palettes: each tab's list (a look picked there) and each tick.
 			local PICK = { rangeLookYou = { "trail:arc", "rangeLookTrail" }, rangeLookPlate = { "brackets", "rangeLookBrackets" },
 				rangeLookEdge = { "haze", "rangeLookEdgeHaze" }, rangeLookCamera = { "lean", "rangeLookLean" },
-				rangeLookRippleYou = { nil, "rangeLookRippleYou" }, rangeLookRippleMob = { nil, "rangeLookRippleMob" },
+				rangeLookRippleYou = { nil, "rangeLookRippleYou" },
 				rangeLookEdgeFlash = { nil, "rangeLookEdgeFlash" } }
 			for key, want in pairs(r:Proven("q3a92 2026-12-02: all 7 palettes clear, each opens its look") and {} or PICK) do
 				if want[1] then r:Set(key, want[1]) end
@@ -1406,11 +1430,6 @@ ns.TestKit.Define({
 				rangeLookTrail = "q3a92 2026-12-02: rangeLookTrail",
 				rangeLookRippleYou = "q3a92 2026-12-02: rangeLookRippleYou",
 				rangeLookBrackets = "q3a92 2026-12-02: rangeLookBrackets",
-				rangeLookHang = "q3a92 2026-12-02: rangeLookHang",
-				rangeLookUnderline = "q3a92 2026-12-02: rangeLookUnderline",
-				rangeLookNameWarm = "q3a92 2026-12-02: rangeLookNameWarm",
-				rangeLookDim = "q3a92 2026-12-02: rangeLookDim",
-				rangeLookRippleMob = "q3a92 2026-12-02: rangeLookRippleMob",
 				rangeLookEdgeWarm = "q3a92 2026-12-02: rangeLookEdgeWarm",
 				rangeLookEdgeHaze = "q3a92 2026-12-02: rangeLookEdgeHaze",
 				rangeLookLetterbox = "q3a92 2026-12-02: rangeLookLetterbox",
@@ -1433,8 +1452,7 @@ ns.TestKit.Define({
 					local rig = made.stage.rig
 					local OWN = {
 						rangeLookTrail = { rig.pips }, rangeLookRippleYou = { rig.ringYou }, rangeLookBrackets = { rig.corners },
-						rangeLookHang = { rig.hang }, rangeLookUnderline = { { rig.underline } }, rangeLookNameWarm = { { rig.nameCopy } },
-						rangeLookDim = { { rig.veil } }, rangeLookRippleMob = { rig.ringMob }, rangeLookEdgeWarm = { rig.warm },
+						rangeLookEdgeWarm = { rig.warm },
 						rangeLookEdgeHaze = { { rig.haze } }, rangeLookLetterbox = { { rig.barTop, rig.barBottom } },
 						rangeLookEdgeTop = { { rig.topGlow } }, rangeLookEdgeFlash = { rig.flashEdges },
 						-- (Not a camera look: run qa509 only checked it was shown.)

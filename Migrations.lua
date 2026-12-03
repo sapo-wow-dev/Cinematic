@@ -6459,6 +6459,34 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeClickRingStyleV1 = true
 end
 
+-- Range Vision's Nameplate tab keeps only Lock-on brackets since 2026-12-03
+-- (the user: "D is the only nameplate feature I like ... keep the corner
+-- option and remove the rest"): hanging dots, dotted underline, name warms
+-- up, dim the nameplate and the nameplate's ripple are gone. A saved pick of
+-- one of the four: brackets (a nameplate look stays on); the ripple's tick:
+-- cleared. In the settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangelooks.lua hands in pretend ones.)
+local GONE_PLATE_LOOKS = { dots = true, underline = true, name = true, dim = true }
+function ns.RangePlateLooksTrim(db)
+	local function Trim(store)
+		if type(store) ~= "table" then return end
+		if GONE_PLATE_LOOKS[store.rangeLookPlate] then store.rangeLookPlate = "brackets" end
+		store.rangeLookRippleMob = nil
+	end
+	Trim(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Trim(saved)
+			if type(saved) == "table" then Trim(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangePlateLooksTrimV1 then return end
+	if not ns.newInstall then ns.RangePlateLooksTrim(ns.db) end
+	ns.db.rangePlateLooksTrimV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

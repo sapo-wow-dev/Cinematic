@@ -305,11 +305,6 @@ function env.Regions()
 	for i, t in ipairs(F.pips) do Add("pip" .. i, t, "rangeLookTrail") end
 	for i, t in ipairs(F.ringsYou) do Add("ringYou" .. i, t, "rangeLookRippleYou") end
 	for i, t in ipairs(F.corners) do Add("corner" .. i, t, "rangeLookBrackets") end
-	for i, t in ipairs(F.hang) do Add("hang" .. i, t, "rangeLookHang") end
-	Add("underline", F.underline, "rangeLookUnderline")
-	Add("veil", F.veil, "rangeLookDim")
-	for i, t in ipairs(F.ringsMob) do Add("ringMob" .. i, t, "rangeLookRippleMob") end
-	Add("nameCopy", F.nameCopy, "rangeLookNameWarm")
 	for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do Add("warm" .. side, F.warm[side], "rangeLookEdgeWarm") end
 	Add("haze", F.haze, "rangeLookEdgeHaze")
 	Add("barTop", F.barTop, "rangeLookLetterbox")
@@ -346,7 +341,7 @@ end
 function env.Only(...)
 	local db = ns.db
 	db.rangeLookYou, db.rangeLookPlate, db.rangeLookEdge, db.rangeLookCamera = "none", "none", "none", "none"
-	db.rangeLookRippleYou, db.rangeLookRippleMob, db.rangeLookEdgeFlash, db.rangeLookClickLine = false, false, false, false
+	db.rangeLookRippleYou, db.rangeLookEdgeFlash, db.rangeLookClickLine = false, false, false
 	db.rangeLookClickRing = false
 	for _, name in ipairs({ ... }) do
 		local look, shape = name:match("^([^:]+):?(.*)$")

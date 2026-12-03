@@ -205,7 +205,7 @@ Check(Ids(env.checksOn) == "116", "back to the chevron: Fireball's check off (" 
 
 -- Each look's draw: no garbage, and only its own frames touched.
 local LOOKS = { "rangeLookTrail:dots", "rangeLookTrail:chevrons", "rangeLookTrail:arc", "rangeLookBrackets",
-	"rangeLookHang", "rangeLookUnderline", "rangeLookNameWarm", "rangeLookDim", "rangeLookEdgeWarm", "rangeLookEdgeHaze",
+	"rangeLookEdgeWarm", "rangeLookEdgeHaze",
 	"rangeLookLetterbox", "rangeLookEdgeTop", "rangeLookBreathe", "rangeLookLean" }
 local regions = env.Regions()
 local function Touched()

@@ -1350,8 +1350,7 @@ ns.TestKit.Define({
 				stage:SetScript("OnUpdate", nil) -- (stepped here only)
 				local LOOKS = {
 					{ "rangeLookTrail", 1.65 }, { "rangeLookRippleYou", 4.3 }, { "rangeLookBrackets", 1.65 },
-					{ "rangeLookHang", 1.65 }, { "rangeLookUnderline", 1.65 }, { "rangeLookNameWarm", 1.65 },
-					{ "rangeLookDim", 1.65 }, { "rangeLookRippleMob", 4.3 }, { "rangeLookEdgeWarm", 1.65 },
+					{ "rangeLookEdgeWarm", 1.65 },
 					{ "rangeLookEdgeHaze", 1.65 }, { "rangeLookLetterbox", 1.65 }, { "rangeLookEdgeTop", 1.65 },
 					{ "rangeLookEdgeFlash", 4.3 }, { "rangeLookClickLine", 0.45 },
 				}

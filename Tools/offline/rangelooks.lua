@@ -90,9 +90,9 @@ local function Track(object)
 	object.GetAlpha = function(self) return self._a or 1 end
 end
 local F = RL.frames
-for _, list in ipairs({ F.pips, F.corners, F.hang }) do for _, t in ipairs(list) do Track(t) end end
+for _, list in ipairs({ F.pips, F.corners }) do for _, t in ipairs(list) do Track(t) end end
 for _, set in ipairs({ F.warm, F.flashEdges }) do for _, t in pairs(set) do Track(t) end end
-for _, t in ipairs({ F.ringYou, F.underline, F.veil, F.ringMob, F.nameCopy, F.haze, F.barTop, F.barBottom,
+for _, t in ipairs({ F.ringYou, F.haze, F.barTop, F.barBottom,
 	F.topGlow, RH.mark }) do Track(t) end
 local function A(t) return t._a or 0 end
 local function Count(list) local n = 0 for _, t in ipairs(list) do if A(t) > 0.5 then n = n + 1 end end return n end
@@ -102,8 +102,25 @@ local function Count(list) local n = 0 for _, t in ipairs(list) do if A(t) > 0.5
 local Set = ns.RangeLookSet
 Check(ns.DEFAULTS.rangeLookYou == "chevron" and ns.DEFAULTS.rangeLookPlate == "none"
 	and ns.DEFAULTS.rangeLookEdge == "none" and ns.DEFAULTS.rangeLookCamera == "none", "starts: the chevron, nothing else")
-Check(ns.DEFAULTS.rangeLookRippleYou == false and ns.DEFAULTS.rangeLookRippleMob == false
-	and ns.DEFAULTS.rangeLookEdgeFlash == false, "starts: no ripple, no flash")
+Check(ns.DEFAULTS.rangeLookRippleYou == false and ns.DEFAULTS.rangeLookEdgeFlash == false, "starts: no ripple, no flash")
+-- (The user, 2026-12-03: "keep the corner option and remove the rest": the
+-- Nameplate tab is None or Lock-on brackets, no ripple tick, no styles left.)
+do
+	local plateList, gone = nil, {}
+	for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do
+		if c.key == "rangeLookPlate" then plateList = table.concat(c.list, ",") end
+	end
+	for _, t in ipairs(ns.RANGE_LOOK_TICKS) do if t.tab == 2 then gone[#gone + 1] = t.key end end
+	for _, look in ipairs({ "rangeLookHang", "rangeLookUnderline", "rangeLookNameWarm", "rangeLookDim",
+		"rangeLookRippleMob" }) do
+		if ns.RangeLookTab(look) or ns.RANGE_LOOK_STYLE_OF[look] then gone[#gone + 1] = look end
+	end
+	for _, id in ipairs({ "Hang", "Underline", "Name", "Dim", "RippleMob" }) do
+		if ns.RANGE_LOOK_STYLE[id] or ns.DEFAULTS["rangeLook" .. id .. "Fade"] ~= nil then gone[#gone + 1] = id end
+	end
+	Check(plateList == "none,brackets" and #gone == 0, ("Nameplate: only None and Lock-on brackets (%s; left: %s)"):format(
+		tostring(plateList), #gone > 0 and table.concat(gone, ", ") or "none"))
+end
 Check(ns.DEFAULTS.rangeLookTrailShape == nil and ns.DEFAULTS.rangeLookTrail == nil, "no Trail tick or Shape left")
 
 local function Run(seconds)
@@ -126,16 +143,15 @@ ns.db.handleRangeHint, ns.db.handleFrames = true, true
 ns.db.rangeHintSpellMAGE = 116 -- (Frostbolt 30: Fireball 35 counts too, Fire Blast 20 doesn't)
 RH.frame:Show()
 ns.db.rangeLookYou, ns.db.rangeLookPlate, ns.db.rangeLookEdge = "trail:dots", "brackets", "warm"
-ns.db.rangeLookRippleYou, ns.db.rangeLookRippleMob, ns.db.rangeLookEdgeFlash = true, true, true
+ns.db.rangeLookRippleYou, ns.db.rangeLookEdgeFlash = true, true
 ns.RangeLooksRefresh()
 
 -- One per tab: picking one turns the tab's other off.
 Check(RL.On("rangeLookTrail") and not RL.On("rangeLookMark"), "Under you: the trail picked, so no chevron")
-Check(RL.On("rangeLookBrackets") and not RL.On("rangeLookHang") and not RL.On("rangeLookDim"),
-	"Nameplate: brackets picked, the others off")
+Check(RL.On("rangeLookBrackets"), "Nameplate: brackets picked")
 Check(RL.On("rangeLookEdgeWarm") and not RL.On("rangeLookEdgeHaze"), "Screen edge: warm picked, the others off")
-Set("rangeLookHang", true)
-Check(ns.db.rangeLookPlate == "dots" and not RL.On("rangeLookBrackets"), "picking hanging dots drops the brackets")
+Set("rangeLookBrackets", false)
+Check(ns.db.rangeLookPlate == "none" and not RL.On("rangeLookBrackets"), "brackets off: the Nameplate tab on None")
 Set("rangeLookBrackets", true)
 
 -- (Run qad1f: the looks stopped before Range Hint's first check of a new
@@ -164,17 +180,12 @@ local s = RH.State()
 Check(s.steps == 2 and s.stepsMax == 2, ("two steps out (%s of %s)"):format(tostring(s.steps), tostring(s.stepsMax)))
 Check(Count(F.pips) == 2, "trail: two marks (" .. Count(F.pips) .. ")")
 Check(A(RH.mark) == 0, "the chevron hidden: the trail is Under you's one look")
-Check(A(F.corners[1]) > 0.5 and Count(F.hang) == 0 and A(F.underline) == 0 and A(F.veil) == 0,
-	"the plate: brackets only")
+Check(A(F.corners[1]) > 0.5, "the plate: brackets")
 Check(F.warm.TOP:IsShown() and A(F.haze) == 0 and not F.topGlow:IsShown() and A(F.barTop) == 0,
 	"the edges: the warm edge only (gradients shown, not faded: rule forever.texture.gradient-keeps-alpha)")
 Check(RL.State().hung, "hung on the target's plate")
 -- Each other choice on its own, two steps out.
 for _, each in ipairs({
-	{ "rangeLookHang", function() return Count(F.hang) == 2 and A(F.corners[1]) == 0 end, "hanging dots: two, no brackets" },
-	{ "rangeLookUnderline", function() return A(F.underline) > 0.5 and Count(F.hang) == 0 end, "dotted underline alone" },
-	{ "rangeLookDim", function() return A(F.veil) > 0.3 and A(F.underline) == 0 end, "dim veil alone" },
-	{ "rangeLookNameWarm", function() return A(F.nameCopy) > 0.5 and A(F.veil) == 0 end, "the name's copy alone" },
 	{ "rangeLookEdgeHaze", function() return A(F.haze) > 0.3 and not F.warm.TOP:IsShown() end, "focus pull alone" },
 	{ "rangeLookLetterbox", function() return A(F.barTop) > 0.5 and A(F.haze) == 0 end, "letterbox alone" },
 	{ "rangeLookEdgeTop", function() return F.topGlow:IsShown() and A(F.barTop) == 0 end, "top edge alone" },
@@ -203,7 +214,7 @@ Check(Count(F.pips) == 1, "trail: one mark")
 answer[116] = true
 Run(0.15)
 local st = RL.State()
-Check(st.rippleYou > 0 and st.rippleMob > 0 and st.flash > 0, "coming into range: ripples and the edge flash fire")
+Check(st.rippleYou > 0 and st.flash > 0, "coming into range: the ripple and the edge flash fire")
 Run(1.5)
 Check(Count(F.pips) == 0 and A(F.corners[1]) == 0, "in range: trail and brackets gone")
 Check(not F.warm.TOP:IsShown(), "in range: the warm edge hidden")
@@ -249,7 +260,7 @@ hasPlate = true
 -- The camera, one at a time: breathes out a step out of range, back in
 -- range; then leans and puts your settings back.
 ns.db.rangeLookYou, ns.db.rangeLookPlate, ns.db.rangeLookEdge = "none", "none", "none"
-ns.db.rangeLookRippleYou, ns.db.rangeLookRippleMob, ns.db.rangeLookEdgeFlash = false, false, false
+ns.db.rangeLookRippleYou, ns.db.rangeLookEdgeFlash = false, false
 Set("rangeLookBreathe", true)
 Check(not RL.On("rangeLookLean"), "Camera: breathes picked, so no lean")
 ns.RangeLooksRefresh()
@@ -275,7 +286,7 @@ Check(cvars.test_cameraTargetFocusEnemyEnable == "0" and cvars.test_cameraTarget
 -- Each look's own style (Range Look Style, Tools/range-looks-style-plan.md):
 -- a setting changed changes its look; its defaults are today's.
 Check(ns.DEFAULTS.rangeLookTrailMost == 4 and ns.DEFAULTS.rangeLookTrailSpacing == 18
-	and ns.DEFAULTS.rangeLookBracketsCorner == 12 and ns.DEFAULTS.rangeLookDimDark == 0.55
+	and ns.DEFAULTS.rangeLookBracketsCorner == 12
 	and ns.DEFAULTS.rangeLookTrailOwn == false and ns.DEFAULTS.rangeLookLetterboxOwn == true,
 	"each look's style starts as today's look")
 answer[116], answer[133] = false, false
@@ -532,6 +543,21 @@ do
 	Check(old.profiles.A.rangeLookClickRingInG == 0.9 and old.profileResetPoints.A.settings.rangeLookClickRingAlpha == 0.5,
 		"a ring style already saved stays; the saved profile copies too")
 end
+-- The removed nameplate looks (2026-12-03): a saved pick of one is brackets,
+-- once (Migrations.lua); None and brackets stay; the ripple's tick cleared.
+Check(ns.RangePlateLooksTrim ~= nil, "the nameplate looks update is there (Migrations.lua)")
+if ns.RangePlateLooksTrim then
+	local old = { rangeLookPlate = "dots", rangeLookRippleMob = true,
+		profiles = { A = { rangeLookPlate = "dim" }, B = { rangeLookPlate = "none" }, C = { rangeLookPlate = "brackets" } },
+		profileResetPoints = { A = { settings = { rangeLookPlate = "name", rangeLookRippleMob = false } } } }
+	ns.RangePlateLooksTrim(old)
+	Check(old.rangeLookPlate == "brackets" and old.rangeLookRippleMob == nil,
+		"hanging dots saved: brackets now, the ripple's tick gone")
+	Check(old.profiles.A.rangeLookPlate == "brackets" and old.profileResetPoints.A.settings.rangeLookPlate == "brackets"
+		and old.profileResetPoints.A.settings.rangeLookRippleMob == nil, "the saved profile copies too")
+	Check(old.profiles.B.rangeLookPlate == "none" and old.profiles.C.rangeLookPlate == "brackets",
+		"None and brackets picked: left alone")
+end
 -- Its tick off: a click draws nothing.
 ns.db.rangeLookClickLine = false
 wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
@@ -634,7 +660,8 @@ if ns.MakeLazyPages and ns.SettingsPageCanvas then
 end
 do
 	local heads = ns.rangeLookHeadings or {}
-	local WANT = { { into = "Coming into range" }, { into = "Coming into range" },
+	-- (Nameplate: no heading since 2026-12-03, its ripple tick removed with the other plate looks.)
+	local WANT = { { into = "Coming into range" }, {},
 		{ into = "Coming into range" }, {}, {} }
 	local function AnchorOf(region) return region and anchorOf[region] or nil end
 	local tickOf = {}

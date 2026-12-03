@@ -17890,8 +17890,7 @@ local function CreateRangeHintPanel()
 			-- of its own the same day.)
 			none = L["None"], chevron = L["Mark"], spell = L["Spell icon"], ["trail:dots"] = L["Trail of dots"],
 			["trail:chevrons"] = L["Trail of chevrons"], ["trail:arc"] = L["Arc of dots"],
-			brackets = L["Lock-on brackets"], dots = L["Hanging dots"], underline = L["Dotted underline"],
-			name = L["Name warms up"], dim = L["Dim the nameplate"],
+			brackets = L["Lock-on brackets"],
 			warm = L["Warm edge"], haze = L["Focus pull"], letterbox = L["Letterbox squeeze"], top = L["Top edge"],
 			breathe = L["Camera breathes"], lean = L["Camera leans"],
 		}
@@ -17905,7 +17904,6 @@ local function CreateRangeHintPanel()
 			rangeLookRippleYou = { L["Ripple"], L["One ring at your feet as you come into range."] },
 			rangeLookClickRing = { L["Click ring"], L["Click a nameplate: a ring where you clicked, for a moment."] },
 			rangeLookClickLine = { L["Line"], L["Click a nameplate: a dotted line from your click to you, for a moment."] },
-			rangeLookRippleMob = { L["Ripple"], L["One ring round the nameplate as you come into range."] },
 			rangeLookEdgeFlash = { L["One edge flash"], L["The screen's edges flash once as you come into range."] },
 		}
 		local lookTabs = {
@@ -17948,8 +17946,7 @@ local function CreateRangeHintPanel()
 		-- each in-range tick, opening Range Look Style on that look (the user,
 		-- 2026-12-02: "each setting gets its own style page with an easy link").
 		-- None picked: greyed. With Style left out: hidden (no page).
-		local LOOK_OF = { chevron = "chevron", spell = "spell", brackets = "rangeLookBrackets", dots = "rangeLookHang",
-			underline = "rangeLookUnderline", name = "rangeLookNameWarm", dim = "rangeLookDim",
+		local LOOK_OF = { chevron = "chevron", spell = "spell", brackets = "rangeLookBrackets",
 			warm = "rangeLookEdgeWarm", haze = "rangeLookEdgeHaze", letterbox = "rangeLookLetterbox",
 			top = "rangeLookEdgeTop", breathe = "rangeLookBreathe", lean = "rangeLookLean" }
 		local function LookOf(value)

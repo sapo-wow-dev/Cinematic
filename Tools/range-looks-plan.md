@@ -27,11 +27,14 @@ inside, any mix on at once:
 | | Trail (rangeLookTrail) + its shape (rangeLookTrailShape: dots, chevrons, arc) | off |
 | | Ripple under you (rangeLookRippleYou) | off |
 | Nameplate | Lock-on brackets (rangeLookBrackets) | off |
-| | Name warms up (rangeLookNameWarm) | off |
-| | Hanging dots (rangeLookHang) | off |
-| | Dotted underline (rangeLookUnderline) | off |
-| | Dim the nameplate (rangeLookDim) | off |
-| | Ripple on the nameplate (rangeLookRippleMob) | off |
+| | ~~Name warms up, Hanging dots, Dotted underline, Dim the nameplate, Ripple on the nameplate~~ | removed |
+
+Removed 2026-12-03, the user: "D is the only nameplate feature I like ... keep
+the corner option and remove the rest". The nameplate ripple first started 80
+px wide over the bar; sized round the plate (the round ring art stretched flat)
+it read as a fat-ended ellipse, "visually this looks terrible". A saved pick of
+one of the four is brackets now (Migrations.lua, ns.RangePlateLooksTrim). Don't
+bring them back without the user asking.
 | Screen edge | Warm edge (rangeLookEdgeWarm) | off |
 | | Focus pull (rangeLookEdgeHaze) | off |
 | | Letterbox squeeze (rangeLookLetterbox) | off |

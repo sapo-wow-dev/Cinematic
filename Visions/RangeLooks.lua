@@ -5,10 +5,12 @@
 --
 -- Its settings: the Range Hint icon's Settings tab, folder tabs by where the
 -- look shows, each tab a switch ("tabOn:Range Hint/looks:<n>"), a tick per
--- look: Under you (today's chevron, a trail, a ripple), Nameplate (brackets,
--- the name warming up, hanging dots, a dotted underline, a dim veil, a
--- ripple), Screen edge (warm edge, focus pull, letterbox squeeze, top edge,
--- one flash) and Camera (it breathes, it leans).
+-- look: Under you (today's chevron, a trail, a ripple), Nameplate (brackets),
+-- Screen edge (warm edge, focus pull, letterbox squeeze, top edge, one flash)
+-- and Camera (it breathes, it leans). (The nameplate's hanging dots, dotted
+-- underline, name warming, dim veil and ripple: removed 2026-12-03, the user:
+-- "D is the only nameplate feature I like ... keep the corner option and
+-- remove the rest". A saved pick of one of them is brackets now, Migrations.lua.)
 --
 -- What it reads: Range Hint's state (Visions/RangeHint.lua), ten times a second:
 -- out of range or not, and steps, how many of your bar attacks at least as
@@ -35,7 +37,7 @@ local CHOICES = {
 	-- 2026-12-03, the user; it was the mark's Shape.)
 	{ tab = 1, key = "rangeLookYou", default = "chevron", list = { "none", "chevron", "spell", "trail:dots",
 		"trail:chevrons", "trail:arc" } },
-	{ tab = 2, key = "rangeLookPlate", default = "none", list = { "none", "brackets", "dots", "underline", "name", "dim" } },
+	{ tab = 2, key = "rangeLookPlate", default = "none", list = { "none", "brackets" } },
 	{ tab = 3, key = "rangeLookEdge", default = "none", list = { "none", "warm", "haze", "letterbox", "top" } },
 	{ tab = 4, key = "rangeLookCamera", default = "none", list = { "none", "breathe", "lean" } },
 }
@@ -47,7 +49,7 @@ local CHOICES = {
 -- just wanting a click but not maybe a line"), one style page for both
 -- (style: the look whose page it opens). No headings.
 local TICKS = { { tab = 1, key = "rangeLookRippleYou", section = "into" },
-	{ tab = 2, key = "rangeLookRippleMob", section = "into" }, { tab = 3, key = "rangeLookEdgeFlash", section = "into" },
+	{ tab = 3, key = "rangeLookEdgeFlash", section = "into" },
 	{ tab = 5, key = "rangeLookClickRing" }, { tab = 5, key = "rangeLookClickLine" } }
 -- (Each its own style page since 2026-12-03, the user: Click ring, Line.)
 local TAB_COUNT = 5 -- Under you, Nameplate, Screen edge, Camera, Click
@@ -56,9 +58,7 @@ ns.RANGE_LOOK_TAB_COUNT = TAB_COUNT
 local LOOK_IS = {
 	rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookSpell = { "rangeLookYou", "spell" },
 	rangeLookTrail = { "rangeLookYou", "trail" },
-	rangeLookBrackets = { "rangeLookPlate", "brackets" }, rangeLookHang = { "rangeLookPlate", "dots" },
-	rangeLookUnderline = { "rangeLookPlate", "underline" }, rangeLookNameWarm = { "rangeLookPlate", "name" },
-	rangeLookDim = { "rangeLookPlate", "dim" },
+	rangeLookBrackets = { "rangeLookPlate", "brackets" },
 	rangeLookEdgeWarm = { "rangeLookEdge", "warm" }, rangeLookEdgeHaze = { "rangeLookEdge", "haze" },
 	rangeLookLetterbox = { "rangeLookEdge", "letterbox" }, rangeLookEdgeTop = { "rangeLookEdge", "top" },
 	rangeLookBreathe = { "rangeLookCamera", "breathe" }, rangeLookLean = { "rangeLookCamera", "lean" },
@@ -171,12 +171,7 @@ local STYLE = {
 	-- id = { own color to start with (r, g, b) or nil: the mark's; fields }
 	Trail = { nil, { Size = 1, Spacing = 18, Most = 4, Rise = 30, ArcWidth = 80 } },
 	RippleYou = { nil, { Size = 200, Line = "bold", Length = 0.9, Rings = 1 } },
-	RippleMob = { nil, { Size = 200, Line = "bold", Length = 0.9, Rings = 1 } },
 	Brackets = { nil, { Corner = 12, Thick = 2, Gap = 9, Shut = true } },
-	Hang = { nil, { Size = 1, Spacing = 14, Most = 4 } },
-	Underline = { nil, { Thick = 12, Dots = 10, Gap = 3 } },
-	Name = { nil, { FarR = 0.62, FarG = 0.72, FarB = 0.88 } },
-	Dim = { { 0, 0, 0 }, { Dark = 0.55 } },
 	Warm = { nil, { Depth = 0.07, Strength = 0.6, Sides = "all" } },
 	Haze = { { 0.92, 0.88, 0.97 }, { Strength = 0.8 } },
 	Letterbox = { { 0, 0, 0 }, { Height = 0.045, Feather = 0 } }, -- (Feather: px of soft edge inside each bar, 0 none)
@@ -210,9 +205,8 @@ for id, def in pairs(STYLE) do
 end
 -- Which style a look's name uses (its list's entry, its tick).
 local STYLE_OF = {
-	rangeLookTrail = "Trail", rangeLookRippleYou = "RippleYou", rangeLookRippleMob = "RippleMob",
-	rangeLookBrackets = "Brackets", rangeLookHang = "Hang", rangeLookUnderline = "Underline",
-	rangeLookNameWarm = "Name", rangeLookDim = "Dim", rangeLookEdgeWarm = "Warm", rangeLookEdgeHaze = "Haze",
+	rangeLookTrail = "Trail", rangeLookRippleYou = "RippleYou",
+	rangeLookBrackets = "Brackets", rangeLookEdgeWarm = "Warm", rangeLookEdgeHaze = "Haze",
 	rangeLookLetterbox = "Letterbox", rangeLookEdgeTop = "Top", rangeLookEdgeFlash = "Flash",
 	rangeLookBreathe = "Breathe", rangeLookLean = "Lean", rangeLookClickLine = "Click",
 	rangeLookClickRing = "ClickRing",
@@ -274,8 +268,8 @@ end
 local RIPPLE_TIME, FLASH_TIME = 0.9, 0.8 -- (their Lengths to start with)
 local oneShotScale = 1 -- (the kit test slows the ripples and flash so a paced shot catches them)
 local function NewState()
-	return { target = 0, kOf = {}, maxSteps = 1, wasIn = nil, rippleYou = 0, rippleMob = 0, flash = 0,
-		rippleYouLen = RIPPLE_TIME, rippleMobLen = RIPPLE_TIME, flashLen = FLASH_TIME }
+	return { target = 0, kOf = {}, maxSteps = 1, wasIn = nil, rippleYou = 0, flash = 0,
+		rippleYouLen = RIPPLE_TIME, flashLen = FLASH_TIME }
 end
 local live = NewState()
 local function K(st, id) return st.kOf[id] or 0 end
@@ -299,16 +293,14 @@ local function Advance(st, elapsed, ids)
 		end
 	end
 	st.rippleYou = math.max(0, st.rippleYou - elapsed)
-	st.rippleMob = math.max(0, st.rippleMob - elapsed)
 	st.flash = math.max(0, st.flash - elapsed)
 	return moving
 end
 -- Coming into range: the one-shots, each its own Length.
 local function Arrive(st)
 	st.rippleYouLen = Num("RippleYou", "Length", 0.2) * oneShotScale
-	st.rippleMobLen = Num("RippleMob", "Length", 0.2) * oneShotScale
 	st.flashLen = Num("Flash", "Length", 0.2) * oneShotScale
-	st.rippleYou, st.rippleMob, st.flash = st.rippleYouLen, st.rippleMobLen, st.flashLen
+	st.rippleYou, st.flash = st.rippleYouLen, st.flashLen
 end
 -- (The mark textures have the shape a small share of them: an 11 px dot drew
 -- about 3 px, run qa5fa. Sizes here are the texture's. Two layers each, a
@@ -319,7 +311,6 @@ local DOT = 3
 local Art, Pair = ns.RangeArtPath, ns.RangeArtPair
 local RING = { thin = Art("ring_thin"), normal = Art("ring_normal"), bold = Art("ring_bold") }
 local TEX_DOT, TEX_CHEVRON = Art("dot_normal"), Art("chevron_normal")
-local TEX_BEAD = Art("bead")
 local CORNER = { thin = Art("corner_thin"), normal = Art("corner_normal"), bold = Art("corner_bold") }
 
 -- ---------------------------------------------------------------------------
@@ -370,18 +361,6 @@ local function MakeRig(spec)
 		rig.corners[i] = Tex(nil, nil, true)
 		rig.corners[i]:SetTexture(CORNER.thin)
 	end
-	rig.hang = {}
-	for i = 1, 4 do
-		rig.hang[i] = Tex(nil, nil, true)
-		rig.hang[i]:SetTexture(TEX_DOT)
-	end
-	rig.underline = Tex(nil, nil, true)
-	rig.veil = Tex("OVERLAY", 7)
-	rig.veil:SetTexture(WHITE)
-	rig.ringMob = {}
-	for i = 1, 2 do rig.ringMob[i] = Tex(nil, nil, true) end
-	rig.nameCopy = plate:CreateFontString(nil, "OVERLAY")
-	rig.nameCopy:SetAlpha(0)
 	-- The edges: one layer (the screen's: over the world, under the UI; it
 	-- stays when CineMode hides the UI, ns.AddOverlay).
 	local edge = CreateFrame("Frame", spec.live and "CinematicRangeEdge" or nil, spec.edge)
@@ -456,35 +435,15 @@ local function MakeRig(spec)
 	return rig
 end
 
--- The plate holder's pieces placed on it (only on it: anything hung on a plate
--- may only depend on that plate, rule forever.plate.line-end-not-ours), and
--- the name copy's sides on the name's. bar: the plate's bar (or the preview's).
-local function PlacePlate(rig, bar, name)
+-- The plate holder placed on the bar (only on it: anything hung on a plate
+-- may only depend on that plate, rule forever.plate.line-end-not-ours).
+-- bar: the plate's bar (or the preview's).
+local function PlacePlate(rig, bar)
 	local plate = rig.plate
 	plate:ClearAllPoints()
 	plate:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
 	plate:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
 	for i = 1, 4 do rig.corners[i]:ClearAllPoints() end
-	for _, t in ipairs(rig.hang) do t:ClearAllPoints() end
-	rig.underline:ClearAllPoints()
-	rig.underline:SetTexture(TEX_BEAD, "REPEAT", "REPEAT")
-	rig.veil:ClearAllPoints()
-	rig.veil:SetPoint("TOPLEFT", plate, "TOPLEFT", -3, 18)
-	rig.veil:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", 3, -3)
-	for _, t in ipairs(rig.ringMob) do
-		t:ClearAllPoints()
-		t:SetPoint("CENTER", plate, "CENTER", 0, 0)
-	end
-	rig.nameCopy:ClearAllPoints()
-	-- (Its sides on the name's, one line: cut short where the game's is,
-	-- run qa5fa: unbounded it showed the whole name over "Young Wetlands Croc...".)
-	if name then
-		rig.nameCopy:SetPoint("LEFT", name, "LEFT", 0, 0)
-		rig.nameCopy:SetPoint("RIGHT", name, "RIGHT", 0, 0)
-		rig.nameCopy:SetWordWrap(false)
-		pcall(function() rig.nameCopy:SetJustifyH(name:GetJustifyH() or "CENTER") end)
-	end
-	rig.nameOf = name
 end
 
 -- A ripple's rings: grow to its Size over its Length, one ring or two.
@@ -584,21 +543,6 @@ local function PlaceCorners(rig, gap)
 	rig.cornerArt = art
 end
 
--- The name's copy: its font and words, set only when they change (no
--- closure per frame: pcall(CopyName, rig, name)).
-local function CopyName(rig, name)
-	local font, size, flags = name:GetFont()
-	if font and (font ~= rig.copyFont or size ~= rig.copySize or flags ~= rig.copyFlags) then
-		rig.nameCopy:SetFont(font, size, flags)
-		rig.copyFont, rig.copySize, rig.copyFlags = font, size, flags
-	end
-	local text = name:GetText() or ""
-	if text ~= rig.copyText then
-		rig.nameCopy:SetText(text)
-		rig.copyText = text
-	end
-end
-
 -- On the target's nameplate (the rig's holder already placed on it).
 local function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
 	-- Brackets: wide apart far, a step in per spell that reaches; shut and
@@ -619,72 +563,6 @@ local function DrawPlate(rig, st, want, alpha, r, g, b, outNow)
 			t:SetVertexColor(cr, cg, cb)
 			t:SetAlpha(bracketA * alpha * 0.95 * Num("Brackets", "Alpha", 0, 1))
 		end
-	end
-	-- Hanging dots: one per step left, the lowest goes first.
-	local hangOn = want("rangeLookHang")
-	if hangOn or rig.hangLit then
-		rig.hangLit = hangOn
-		local kh = K(st, "Hang")
-		local hr, hg, hb = LookColor("Hang", r, g, b)
-		local hsize, hspace, hmost = Num("Hang", "Size", 0.3, 3), Num("Hang", "Spacing", 4), Num("Hang", "Most", 1, 4)
-		for i, t in ipairs(rig.hang) do
-			local a = hangOn and i <= hmost and math.max(0, math.min(1, kh - (i - 1))) or 0
-			local size = (7 - (i - 1)) * DOT * hsize
-			t:ClearAllPoints()
-			t:SetPoint("CENTER", rig.plate, "BOTTOM", 0, -12 - (i - 1) * hspace)
-			t:SetSize(size, size)
-			t:SetVertexColor(hr, hg, hb)
-			t:SetAlpha(a * alpha * (0.95 - (i - 1) * 0.12) * Num("Hang", "Alpha", 0, 1))
-		end
-	end
-	-- Dotted underline: while out of range.
-	local underline = want("rangeLookUnderline")
-	if underline or rig.underlineLit then
-		rig.underlineLit = underline
-		local ur, ug, ub = LookColor("Underline", r, g, b)
-		local gap = Num("Underline", "Gap", 0)
-		rig.underline:ClearAllPoints()
-		rig.underline:SetPoint("TOPLEFT", rig.plate, "BOTTOMLEFT", 0, -gap)
-		rig.underline:SetPoint("TOPRIGHT", rig.plate, "BOTTOMRIGHT", 0, -gap)
-		rig.underline:SetHeight(Num("Underline", "Thick", 2))
-		rig.underline:SetTexCoord(0, Num("Underline", "Dots", 2), 0, 1)
-		rig.underline:SetVertexColor(ur, ug, ub)
-		rig.underline:SetAlpha(underline and math.min(1, K(st, "Underline")) * alpha * 0.9
-			* Num("Underline", "Alpha", 0, 1) or 0)
-	end
-	-- Dim: a dark veil over the plate while out of range.
-	local dim = want("rangeLookDim")
-	if dim or rig.dimLit then
-		rig.dimLit = dim
-		local dr, dg, db = LookColor("Dim", 0, 0, 0)
-		rig.veil:SetVertexColor(dr, dg, db)
-		rig.veil:SetAlpha(dim and math.min(1, K(st, "Dim")) * alpha * Num("Dim", "Dark", 0, 1)
-			* Num("Dim", "Alpha", 0, 1) or 0)
-	end
-	-- Ripple: rings round the bar as you come into range.
-	if st.rippleMob > 0 and want("rangeLookRippleMob") then
-		local rr, rg, rb = LookColor("RippleMob", r, g, b)
-		DrawRipple(rig.ringMob, st.rippleMob, st.rippleMobLen, "RippleMob", 80, alpha, rr, rg, rb, 0.3)
-		rig.ringMobLit = true
-	elseif rig.ringMobLit then
-		rig.ringMobLit = false
-		for _, t in ipairs(rig.ringMob) do t:SetAlpha(0) end
-	end
-	-- The name warms up: our own copy laid over the name, its font and words
-	-- (rule forever.plate.name-restricted: both readable), its color from far
-	-- (cool) to near (the look's) as you close in. Color only, never size.
-	local name = rig.nameOf
-	if want("rangeLookNameWarm") and name then
-		local ok = pcall(CopyName, rig, name)
-		local nr, ng, nb = LookColor("Name", r, g, b)
-		local fr, fg, fb = Num("Name", "FarR", 0, 1), Num("Name", "FarG", 0, 1), Num("Name", "FarB", 0, 1)
-		local t = st.maxSteps > 0 and math.min(1, K(st, "Name") / st.maxSteps) or 0
-		rig.nameCopy:SetTextColor(nr + (fr - nr) * t, ng + (fg - ng) * t, nb + (fb - nb) * t)
-		rig.nameCopy:SetAlpha(ok and alpha * Num("Name", "Alpha", 0, 1) or 0)
-		rig.nameLit = true
-	elseif rig.nameLit then
-		rig.nameLit = false
-		rig.nameCopy:SetAlpha(0)
 	end
 end
 
@@ -1023,7 +901,7 @@ local function Hang()
 	if plate == plateOf then return true end
 	local bar = BarOf(plate)
 	if not bar then return false end
-	local ok, err = pcall(PlacePlate, rig, bar, plate.UnitFrame and plate.UnitFrame.name)
+	local ok, err = pcall(PlacePlate, rig, bar)
 	if not ok then
 		placeError = tostring(err)
 		ns.Log("range", "looks: can't hang on the plate: " .. placeError)
@@ -1127,10 +1005,10 @@ local driver = CreateFrame("Frame")
 local Wake
 -- (The looks that read how many steps away you are, not just in or out:
 -- with none of them on, Range Hint asks no other spell, ns.RangeLooksNeedSteps.)
-local SHOWS_STEPS = { rangeLookTrail = true, rangeLookHang = true, rangeLookBrackets = true,
-	rangeLookNameWarm = true, rangeLookEdgeWarm = true, rangeLookEdgeHaze = true, rangeLookLetterbox = true,
+local SHOWS_STEPS = { rangeLookTrail = true, rangeLookBrackets = true,
+	rangeLookEdgeWarm = true, rangeLookEdgeHaze = true, rangeLookLetterbox = true,
 	rangeLookEdgeTop = true }
-local PLATE_LOOKS = { "rangeLookBrackets", "rangeLookNameWarm", "rangeLookHang", "rangeLookUnderline", "rangeLookDim" }
+local PLATE_LOOKS = { "rangeLookBrackets" }
 local anyActive, needSteps, plateActive = false, false, false
 local function ComputeActive()
 	local had = anyActive
@@ -1156,7 +1034,6 @@ local function ComputeActive()
 	for _, look in ipairs(PLATE_LOOKS) do
 		if active[look] then plateActive = true end
 	end
-	if active.rangeLookRippleMob then plateActive = true end
 end
 function ns.RangeLooksNeedSteps() return needSteps end
 
@@ -1212,9 +1089,7 @@ local function Draw(elapsed)
 	local outNow = steps > 0
 	local rg = Rig()
 	DrawYou(rg, live, Act, alpha, r, g, b)
-	local plateWanted = plateActive and (active.rangeLookBrackets or active.rangeLookNameWarm or active.rangeLookHang
-		or active.rangeLookUnderline or active.rangeLookDim or (live.rippleMob > 0 and active.rangeLookRippleMob))
-	if plateWanted and foe and Hang() then -- (the Test too: never on a friend's plate)
+	if plateActive and foe and Hang() then -- (the Test too: never on a friend's plate)
 		rg.plate:Show()
 		DrawPlate(rg, live, Act, alpha, r, g, b, outNow)
 	else
@@ -1225,7 +1100,7 @@ local function Draw(elapsed)
 	DrawClick(rg, live, Act, alpha, r, g, b)
 	Breathe(outNow and alpha > 0 and foe)
 	local leaning = Lean(outNow and alpha > 0 and foe, elapsed)
-	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.rippleMob > 0 or live.flash > 0
+	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0
 		or rg.click ~= nil
 end
 
@@ -1438,7 +1313,7 @@ function ns.RangeLookPreview(parent, width, look)
 	mob:SetSize(10, 22)
 	mob:SetPoint("TOP", bar, "BOTTOM", 0, -40)
 	local pr = MakeRig({ you = feet, plate = stage, edge = stage, height = function() return stage:GetHeight() end })
-	PlacePlate(pr, bar, name)
+	PlacePlate(pr, bar)
 	pr.plate:Show()
 	local note = stage:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	note:SetPoint("CENTER", stage, "CENTER", 0, 10)
@@ -1512,7 +1387,7 @@ ns.RangeLooks = {
 		local still = 0
 		for _, v in pairs(live.kOf) do still = math.max(still, v) end
 		return { k = still, kOf = live.kOf, maxSteps = live.maxSteps, wasIn = live.wasIn, rippleYou = live.rippleYou,
-			rippleMob = live.rippleMob, flash = live.flash, plateShown = rig and rig.plate:IsShown() or false,
+			flash = live.flash, plateShown = rig and rig.plate:IsShown() or false,
 			edgeShown = rig and rig.edge:IsShown() or false,
 			hung = plateOf ~= nil, placeError = placeError, breathedOut = breathedOut, leanShare = leanShare,
 			watching = driver:IsShown(), made = rig ~= nil, drawn = drawn, needSteps = needSteps,
@@ -1522,8 +1397,7 @@ ns.RangeLooks = {
 	frames = setmetatable({}, { __index = function(frames, key)
 		local r = Rig()
 		local all = { you = r.you, pips = r.pips, ringYou = r.ringYou[1], ringsYou = r.ringYou, plate = r.plate,
-			corners = r.corners, hang = r.hang, underline = r.underline, veil = r.veil, ringMob = r.ringMob[1],
-			ringsMob = r.ringMob, nameCopy = r.nameCopy, edge = r.edge, warm = r.warm, haze = r.haze,
+			corners = r.corners, edge = r.edge, warm = r.warm, haze = r.haze,
 			barTop = r.barTop, barBottom = r.barBottom, topGlow = r.topGlow, flashEdges = r.flashEdges,
 			featherTop = r.featherTop, featherBottom = r.featherBottom, clickDots = r.clickDots,
 			clickRing = r.clickRing, clickLayer = r.clickLayer }
