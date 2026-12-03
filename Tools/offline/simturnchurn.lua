@@ -97,6 +97,38 @@ ns.Guard = function(fn, ...)
 	collectgarbage("restart")
 	auraLook.calls = auraLook.calls + 1
 end
+-- (The plates pass's full runs, past its skips: FarStepChanged is asked once in each.)
+local fullPasses = 0
+local FarStep = ns.plates.FarStepChanged
+ns.plates.FarStepChanged = function(...)
+	if bench.counting then fullPasses = fullPasses + 1 end
+	return FarStep(...)
+end
+-- (Names rows worked out: NameKeptHere's own body run, the per-frame answers' misses. The old code had no
+-- answers kept: every ask ran it.)
+local function UpvalueOf(fn, name)
+	for k = 1, 200 do
+		local n, v = debug.getupvalue(fn, k)
+		if not n then return nil end
+		if n == name then return v, k end
+	end
+end
+local namesWorked = 0
+do
+	local asked = UpvalueOf(ns.UpdatePlates, "NameKeptHere")
+	local work, at = UpvalueOf(asked, "Work")
+	local real = work or asked
+	local function Counting(...)
+		if bench.counting then namesWorked = namesWorked + 1 end
+		return real(...)
+	end
+	if work then
+		debug.setupvalue(asked, at, Counting)
+	else
+		local _, k = UpvalueOf(ns.UpdatePlates, "NameKeptHere")
+		debug.setupvalue(ns.UpdatePlates, k, Counting) -- (the cell the old body's own recursion shares)
+	end
+end
 bench:Play(scenario, { profile = nil, plain = false })
 
 local frames, seconds = math.max(bench.count.frames, 1), bench:Seconds()
@@ -171,6 +203,75 @@ Check("combat text: no timer for a plate going with no number on it (old ~600)",
 
 -- The quest giver look still brings the minimap up while turning (old: 4 finds here).
 Check("minimap quest giver look: still finds the giver while turning", giverFound >= 3, giverFound)
+
+-- The plates pass (2026-12-03 round 2): plates coming and going and the mouse on a new unit woke its full
+-- run ~7 times a second, ~90% of them for nothing (Effects.lua's ns.plates.WakeFor).
+Check("plates pass: under 4.5 full runs a second (old 7.0: every plate coming or going woke it; fixed 3.0)",
+	fullPasses / seconds < 4.5, ("%.2f a second, %d"):format(fullPasses / seconds, fullPasses))
+Check("plates pass: names rows worked out under 3 a frame (old 5.0: asked again and again within a frame; fixed 2.6)",
+	namesWorked / frames < 3, ("%.2f a frame"):format(namesWorked / frames))
+-- What still wakes it at once (ns.plates.WakeFor), asked straight: the target's, focus's and the mouse's
+-- plates, the Mouseover rows and mouse words, the elite words no more than every ELITE_WAKE, Duel Vision's
+-- scan when due.
+local WakeFor = ns.plates.WakeFor
+Check("plates pass: ns.plates.WakeFor is there", type(WakeFor) == "function")
+if type(WakeFor) == "function" then
+	local duels = UpvalueOf(WakeFor, "duels")
+	local saved = { used = ns.factsUsed, hover = ns.hoverState.used, watching = duels and duels.watching,
+		passAt = ns.plates.passAt, HW = ns.plates.HoverWanted, HNW = ns.plates.HoverNameWanted, isUnit = UnitIsUnit,
+		forUnit = C_NamePlate.GetNamePlateForUnit }
+	ns.factsUsed, ns.hoverState.used = {}, nil
+	if duels then duels.watching = false end
+	ns.plates.HoverWanted = function() return false end
+	ns.plates.HoverNameWanted = function() return false end
+	local plate = {}
+	_G.UnitIsUnit = function(a, b) return a == b end
+	local namePlates = _G.C_NamePlate
+	namePlates.GetNamePlateForUnit = function(unit) return unit == "nameplate7" and plate or nil end
+	local now = GetTime()
+	local function Wakes(event, unit) return WakeFor(event, unit) and true or false end
+	Check("wake: a plate not yours, nothing watching it: no", not Wakes("NAME_PLATE_UNIT_REMOVED", "nameplate7"))
+	Check("wake: the mouse on a new unit, no Mouseover rows nor mouse words: no", not Wakes("UPDATE_MOUSEOVER_UNIT"))
+	Check("wake: your target's plate: yes", Wakes("NAME_PLATE_UNIT_ADDED", "target"))
+	Check("wake: your focus's plate: yes", Wakes("NAME_PLATE_UNIT_REMOVED", "focus"))
+	-- (The game won't say: a secret answer.)
+	local secret, isSecret = {}, _G.issecretvalue
+	_G.issecretvalue = function(v) return v == secret or (isSecret and isSecret(v)) or false end
+	_G.UnitIsUnit = function() return secret end
+	Check("wake: the game won't say whose: yes", Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+	_G.UnitIsUnit, _G.issecretvalue = function(a, b) return a == b end, isSecret
+	local hover = ns.plates.hover
+	local was = hover.plate
+	hover.plate = plate
+	Check("wake: the plate the Mouseover fade holds: yes", Wakes("NAME_PLATE_UNIT_REMOVED", "nameplate7"))
+	hover.plate = was
+	ns.hoverState.used = true
+	Check("wake: the mouse on a new unit with a mouse word in a rule: yes", Wakes("UPDATE_MOUSEOVER_UNIT"))
+	ns.hoverState.used = nil
+	ns.plates.HoverWanted = function() return true end
+	Check("wake: the mouse on a new unit with the Mouseover row on: yes", Wakes("UPDATE_MOUSEOVER_UNIT"))
+	ns.plates.HoverWanted = function() return false end
+	ns.factsUsed = { elite28 = true }
+	ns.plates.passAt = now
+	Check("wake: elite words, a pass just now: no", not Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+	ns.plates.passAt = now - 1
+	Check("wake: elite words, no pass for a second: yes", Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+	ns.factsUsed = {}
+	if duels then
+		duels.watching = true
+		local scanAt = duels.scanAt
+		duels.scanAt = now - 1
+		Check("wake: Duel Vision watching, its scan due: yes", Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+		duels.scanAt = now + 1
+		Check("wake: Duel Vision watching, its scan not due: no", not Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+		duels.scanAt = scanAt
+	end
+	Check("wake: another event (your target changed): yes", Wakes("PLAYER_TARGET_CHANGED"))
+	ns.factsUsed, ns.hoverState.used, ns.plates.passAt = saved.used, saved.hover, saved.passAt
+	if duels then duels.watching = saved.watching end
+	ns.plates.HoverWanted, ns.plates.HoverNameWanted = saved.HW, saved.HNW
+	_G.UnitIsUnit, namePlates.GetNamePlateForUnit = saved.isUnit, saved.forUnit
+end
 
 -- Errors on the bench (the stand-in's GetFontString among them, EmoteVision.lua:1616).
 local errors = 0

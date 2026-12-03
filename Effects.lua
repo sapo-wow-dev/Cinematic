@@ -623,6 +623,30 @@ local function NameKeptHere(key, inCombat)
 	local place = ns.PlateSuffix()
 	return ns.db[place and ("nameIn" .. place .. key) or ("nameKeep" .. key)]
 end
+-- One answer per row (and fight or not) a frame, as KeptHere's, worked out
+-- again if the rule facts change within the frame (ns.factsStamp). Asked
+-- ~13 times a plates pass and again by ns.UpdateCVars each tick, each the
+-- whole row (its rule, the All names gate). Turning in a crowd, 2026-12-03:
+-- Tools/offline/simturnchurn.lua. (Its answer: false where it was nil.)
+do
+	local Work = NameKeptHere
+	local at, stamp, inFight, outFight = -1, nil, {}, {}
+	NameKeptHere = function(key, inCombat)
+		local now = GetTime()
+		if now ~= at or ns.factsStamp ~= stamp then
+			at, stamp = now, ns.factsStamp
+			wipe(inFight)
+			wipe(outFight)
+		end
+		local answers = inCombat and inFight or outFight
+		local answer = answers[key]
+		if answer == nil then
+			answer = Work(key, inCombat) or false
+			answers[key] = answer
+		end
+		return answer
+	end
+end
 
 local lastCinematic = false
 
@@ -4944,7 +4968,61 @@ do
 		"MERCHANT_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }) do
 		pcall(targetWatch.RegisterEvent, targetWatch, event)
 	end
-	targetWatch:SetScript("OnEvent", function() ns.plates.seen.at = nil end)
+	targetWatch:SetScript("OnEvent", function(_, event, unit)
+		if ns.plates.WakeFor(event, unit) then ns.plates.seen.at = nil end
+	end)
+end
+-- Whether a plate coming or going, or the mouse on another unit, can change
+-- what the pass works out: then it runs at once, else at the settled check.
+-- Turning in a crowd they woke ~90% of the passes for nothing (31 plates a
+-- second, 2026-12-03, Tools/offline/simturnchurn.lua). What the pass takes
+-- from them: your target's, focus's and the mouse's plates (the target and
+-- Mouseover fades, noplate, the target's marker), a plate one of those fades
+-- holds, a duelist's, Duel Vision's scan and the filtered plates' timed
+-- refresh when due (so they keep their pace), and the rule words that
+-- count plates (elite11/28/40). The mouse: the Mouseover rows and the mouse
+-- words.
+ns.plates.WAKE_UNITS = { "target", "focus", "mouseover" }
+ns.plates.ELITE_WAKE = 0.25
+ns.plates.passAt = -math.huge -- (the last full pass: ns.UpdatePlates)
+function ns.plates.WakeFor(event, unit)
+	local mouse = event == "UPDATE_MOUSEOVER_UNIT"
+	if not mouse and event ~= "NAME_PLATE_UNIT_ADDED" and event ~= "NAME_PLATE_UNIT_REMOVED" then
+		return true
+	end
+	-- (Duel Vision's scan and the filtered plates' timed refresh, when due:
+	-- both start only in a full pass, which these events brought.)
+	local now = GetTime()
+	if (duels.watching and now >= duels.scanAt) or (platesWereFiltered and now >= filteredRefreshAt) then
+		return true
+	end
+	if mouse then
+		return ns.plates.HoverWanted() or ns.plates.HoverNameWanted() or ns.HoverWordsWanted() or false
+	end
+	-- (The elite words: worked out again only every 0.25 s (Frames.lua's
+	-- ELITE_EVERY), so a pass that recent has them already.)
+	local used, editor = ns.factsUsed, _G.CinematicRuleEditor
+	if (ns.factsEvery or (editor and editor:IsShown()) or (used and (used.elite11 or used.elite28 or used.elite40)))
+		and now - ns.plates.passAt >= ns.plates.ELITE_WAKE then
+		return true
+	end
+	if type(unit) ~= "string" then
+		return true
+	end
+	-- (The game won't say (secret, an instance on Retail): woken, as before.)
+	for _, who in ipairs(ns.plates.WAKE_UNITS) do
+		local ok, same = pcall(UnitIsUnit, unit, who)
+		if not ok or not Known(same) or same then
+			return true
+		end
+	end
+	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+	if not plate then
+		return false
+	end
+	local hover = ns.plates.hover
+	return plate == targetFade.plate or plate == targetHidden.plate or leavingTargets[plate] ~= nil
+		or plate == hover.plate or hover.leaving[plate] ~= nil or duels.shown[plate] ~= nil
 end
 
 function ns.UpdatePlates(cinematic, elapsed)
@@ -4976,6 +5054,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 		return
 	end
 	platesReleased = false
+	ns.plates.passAt = GetTime()
 	platesActive = cinematic and true or false
 	-- (The one let go first, so yours is what the other saves.)
 	-- Offscreen plates: Allow offscreen nameplates Always, or Auto where
