@@ -821,6 +821,39 @@ do
 			tostring((C_Spell.GetSpellPowerCost(8921) or {})[1] and C_Spell.GetSpellPowerCost(8921)[1].cost),
 			tostring(usable), tostring(noPower), tostring(C_Spell.GetSpellName(8921)), tostring(info and info.spellID),
 			type(GetSpellBaseCooldown)))
+	do
+		-- Your spellbook and bars, their ranges, and a unit's range answers as
+		-- recorded: Cinematic's range rings find the spell and answer from them.
+		bench.scenario = { spells = {
+			[5176] = { name = "Wrath", book = 1, slots = "1,13", minRange = 0, maxRange = 30, harmful = true, helpful = false },
+			[774] = { name = "Rejuvenation", book = 2, minRange = 0, maxRange = 40, harmful = false, helpful = true },
+		} }
+		bench.state.units.nameplate7 = { exists = true, canattack = true, reaction = 2, inRange = "774:?|5176:1",
+			interact2 = false, interact4 = true }
+		bench.state.units.nameplate8 = { exists = true, canattack = true, reaction = 2, inRange = "774:?|5176:0" }
+		local kind, id = GetActionInfo(13)
+		local line = C_SpellBook and C_SpellBook.GetSpellBookSkillLineInfo and C_SpellBook.GetSpellBookSkillLineInfo(1)
+		local item = C_SpellBook and C_SpellBook.GetSpellBookItemInfo and C_SpellBook.GetSpellBookItemInfo(2)
+		local hasBook = bench.data.HasFunction("C_SpellBook.GetNumSpellBookSkillLines") ~= false
+		Check("your bars' spells by slot, your spellbook in its order (where the client has one), a spell's ranges "
+			.. "and kind, a unit's range answers and interact distances; can't say for a spell not recorded",
+			kind == "spell" and id == 5176 and GetActionInfo(2) == nil
+			and (not hasBook or (line and line.numSpellBookItems == 2 and item and item.spellID == 774))
+			and C_Spell.GetSpellInfo(5176).maxRange == 30 and C_Spell.IsSpellHarmful(5176) == true
+			and C_Spell.IsSpellHelpful(774) == true and C_Spell.IsSpellInRange(5176, "nameplate7") == true
+			and C_Spell.IsSpellInRange(5176, "nameplate8") == false and C_Spell.IsSpellInRange(774, "nameplate7") == nil
+			and CheckInteractDistance("nameplate7", 4) == true and CheckInteractDistance("nameplate8", 4) == nil,
+			("%s %s, book %s"):format(tostring(kind), tostring(id), tostring(line and line.numSpellBookItems)))
+		local ns = bench.ns
+		local wasFight = bench.state.player.combat
+		bench.state.player.combat = true
+		local near, far = ns.UnitWithinYards and ns.UnitWithinYards("nameplate7", 30),
+			ns.UnitWithinYards and ns.UnitWithinYards("nameplate8", 30)
+		bench.state.player.combat = wasFight
+		Check("Cinematic's 30 yd ring finds your spell and answers from the recorded range (in a fight)",
+			near == true and far == false, ("%s %s"):format(tostring(near), tostring(far)))
+		bench.state.units.nameplate7, bench.state.units.nameplate8 = nil, nil
+	end
 	local walked = {}
 	-- (The bar among Cinematic's frames, as its scan puts it with the Cooldown Manager page on.)
 	table.insert(bench.ns.managed, { name = "EssentialCooldownViewer", frame = viewer, group = "cooldowns" })

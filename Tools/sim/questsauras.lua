@@ -406,7 +406,91 @@ return function(bench, Read, Partial)
 			local s = Spell(id)
 			return s and s.name or nil
 		end),
+		-- (Your spellbook's and bars' spells, recorded since 2026-12-02: their
+		-- ranges, and whether each is harmful or helpful.)
+		GetSpellInfo = Read("C_Spell.GetSpellInfo", function(id)
+			local s = Spell(id)
+			if not s then return nil end
+			return { spellID = id, name = s.name, minRange = s.minRange or 0, maxRange = s.maxRange or 0,
+				castTime = 0, iconID = 0, originalIconID = 0 }
+		end, true),
+		IsSpellHarmful = Read("C_Spell.IsSpellHarmful", function(id)
+			local s = Spell(id)
+			return s ~= nil and s.harmful == true
+		end),
+		IsSpellHelpful = Read("C_Spell.IsSpellHelpful", function(id)
+			local s = Spell(id)
+			return s ~= nil and s.helpful == true
+		end),
+		-- (A unit's answer as recorded with its other facts: "inRange",
+		-- "id:1|id:0|id:?". Can't say (nil) for a spell or unit not recorded.)
+		IsSpellInRange = Read("C_Spell.IsSpellInRange", function(id, unit)
+			local u = type(unit) == "string" and bench.state.units[unit]
+			local text = u and u.inRange
+			if type(text) ~= "string" then return nil end
+			if u._inRangeText ~= text then
+				local map = {}
+				for spell, answer in text:gmatch("(%d+):([01?])") do
+					if answer ~= "?" then map[tonumber(spell)] = answer == "1" end
+				end
+				u._inRangeText, u._inRangeMap = text, map
+			end
+			return u._inRangeMap[id]
+		end),
 	}
+	-- A unit's interact distances, recorded out of fights (nil in one, as
+	-- Cinematic never asks then: the game blocks it on plate tokens).
+	_G.CheckInteractDistance = Read("CheckInteractDistance", function(unit, index)
+		local u = type(unit) == "string" and bench.state.units[unit]
+		local near = u and u["interact" .. tostring(index)]
+		if type(near) == "boolean" then return near end
+		return nil
+	end)
+	-- Your action bars' spells by slot ("spell", its ID), from each spell's
+	-- recorded slots; an empty slot nothing.
+	local function Slots()
+		local spells = Scenario().spells
+		if bench._slotsFor == spells then return bench._slots end
+		local slots = {}
+		for id, s in pairs(type(spells) == "table" and spells or {}) do
+			for slot in tostring(s.slots or ""):gmatch("%d+") do slots[tonumber(slot)] = id end
+		end
+		bench._slotsFor, bench._slots = spells, slots
+		return slots
+	end
+	_G.GetActionInfo = Read("GetActionInfo", function(slot)
+		local id = Slots()[slot]
+		if id then return "spell", id, "spell" end
+	end)
+	-- Your spellbook's active spells, as one line of them in their order.
+	local function Book()
+		local spells = Scenario().spells
+		if bench._bookFor == spells then return bench._book end
+		local list = {}
+		for id, s in pairs(type(spells) == "table" and spells or {}) do
+			if tonumber(s.book) then list[#list + 1] = { at = tonumber(s.book), id = id } end
+		end
+		table.sort(list, function(a, b) return a.at < b.at end)
+		bench._bookFor, bench._book = spells, list
+		return list
+	end
+	if Has("C_SpellBook.GetNumSpellBookSkillLines") then
+		_G.C_SpellBook = Partial("C_SpellBook", {
+			GetNumSpellBookSkillLines = Read("C_SpellBook.GetNumSpellBookSkillLines", function()
+				return #Book() > 0 and 1 or 0
+			end),
+			GetSpellBookSkillLineInfo = Read("C_SpellBook.GetSpellBookSkillLineInfo", function(line)
+				if line ~= 1 or #Book() == 0 then return nil end
+				return { name = "General", itemIndexOffset = 0, numSpellBookItems = #Book(), iconID = 0 }
+			end, true),
+			GetSpellBookItemInfo = Read("C_SpellBook.GetSpellBookItemInfo", function(i)
+				local entry = Book()[i]
+				if not entry then return nil end
+				return { spellID = entry.id, actionID = entry.id, isPassive = false, isOffSpec = false,
+					itemType = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Spell or 1 }
+			end, true),
+		})
+	end
 	_G.C_Spell = Partial("C_Spell", spellAPI)
 	if Has("GetSpellBaseCooldown") then
 		_G.GetSpellBaseCooldown = Read("GetSpellBaseCooldown", function(id)

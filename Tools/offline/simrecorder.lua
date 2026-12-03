@@ -68,6 +68,19 @@ C_NamePlate = { GetNamePlateForUnit = function(unit)
 	local n = tonumber((unit or ""):match("^nameplate(%d+)$") or "")
 	if n and n <= plates then return { UnitFrame = { GetAlpha = function() return 0.354 end } } end
 end }
+-- (Your bars: Wrath in slot 1, 30 yd, harmful; in range of your target only;
+-- plates within the interact distances, a call that errors in a fight.)
+C_Spell = { GetSpellInfo = function(id) return id == 5176 and { minRange = 0, maxRange = 30 } or nil end,
+	IsSpellHarmful = function(id) return id == 5176 end, IsSpellInRange = function(_, unit) return unit == "target" end }
+GetActionInfo = function(slot) if slot == 1 then return "spell", 5176 end end
+local interactInFight = 0
+CheckInteractDistance = function()
+	if fight then
+		interactInFight = interactInFight + 1
+		error("blocked")
+	end
+	return true
+end
 -- (Every frame: an up plate's unit frame Cinematic fades, two released ones it
 -- still holds faded, one plain frame.)
 local upFrame = { cinematicAlpha = 0.5 }
@@ -237,6 +250,14 @@ Check("a plate's alpha as shown, to 0.01 (which plates were faded); you with no 
 Check("the game's released plate frames Cinematic still holds faded, at the start: how many, their alphas "
 	.. "(an up plate's left out)", Has(lines, "^0%.000\ts\tplatePool\tfaded\t2$") ~= nil
 	and Has(lines, "^0%.000\ts\tplatePool\talphas\t0|0%.35$") ~= nil, Has(lines, "platePool"))
+local wrath = rec.spells and rec.spells[5176]
+Check("your bars' spells kept with their slots, ranges and kind; each unit's range answers for them; interact "
+	.. "distances out of fights only (never asked in one)", wrath and wrath.slots == "1" and wrath.maxRange == 30
+	and wrath.harmful == true and Has(lines, "\ts\ttarget\tinRange\t5176:1$") ~= nil
+	and Has(lines, "\ts\tnameplate1\tinRange\t5176:0$") ~= nil and Has(lines, "\ts\tnameplate1\tinteract4\ttrue$") ~= nil
+	and Has(lines, "\ts\ttarget\tinteract4\tnil$") ~= nil and interactInFight == 0,
+	("slots %s, range %s, target %s, asked in a fight %d"):format(tostring(wrath and wrath.slots),
+	tostring(wrath and wrath.maxRange), tostring(Has(lines, "\ttarget\tinRange")), interactInFight))
 Check("the mark", Has(lines, "\tm\tAldren1 waves$") ~= nil)
 Check("the cursor in whole pixels", Has(lines, "\ts\tcursor\txy\t512,300$") ~= nil)
 Check("you: zone and speed", Has(lines, "\ts\tplayer\tzone\tStormwind City$") ~= nil)

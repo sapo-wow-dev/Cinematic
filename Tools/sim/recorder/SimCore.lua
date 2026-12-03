@@ -249,6 +249,12 @@ local READS = {
 	-- nil with none. q219d's game kept faded plates every frame while the
 	-- bench faded none, and nothing recorded said which.)
 	{ "plateAlpha", function(unit) return Core.PlateAlpha(unit) end },
+	-- (Its range answers for your ranged spells, and its interact distances
+	-- out of fights: Cinematic's Nearby enemies row and range looks read
+	-- them. Before, the bench answered none: qe972's Enemies in yd fade.)
+	{ "inRange", function(unit) return Core.UnitInRange(unit) end },
+	{ "interact2", function(unit) return Core.UnitInteract(unit, 2) end },
+	{ "interact4", function(unit) return Core.UnitInteract(unit, 4) end },
 }
 function Core.PlateAlpha(unit)
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
@@ -751,6 +757,61 @@ Core.COOLDOWN_VIEWERS = { EssentialCooldownViewer = true, UtilityCooldownViewer 
 -- it: its cooldown (startIn: seconds from now it started, the bench's clock
 -- puts it back), charges, power costs, usable, name, base cooldown.
 -- { [spell ID] = facts }.
+-- Your spellbook's active spells in order, and your action bars' spells by
+-- slot: Frames.lua Spells() and FindRangeSpells' ways of reading them.
+Core.RANGE_IDS_MAX = 40
+function Core.PlayerSpells()
+	local book, slots = {}, {}
+	pcall(function()
+		if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines then
+			local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+			for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+				local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+				if info then
+					for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+						local item = C_SpellBook.GetSpellBookItemInfo(i, bank)
+						local id = item and not item.isPassive and (item.spellID or item.actionID)
+						if type(id) == "number" and not Secret(id) then book[#book + 1] = id end
+					end
+				end
+			end
+		end
+	end)
+	if GetActionInfo then
+		for slot = 1, 180 do
+			local ok, kind, id = pcall(GetActionInfo, slot)
+			if ok and kind == "spell" and type(id) == "number" and not Secret(id) then slots[slot] = id end
+		end
+	end
+	return book, slots
+end
+-- A unit's range answers for your ranged spells (Core.rangeIds, set by
+-- Core.Spells): "id:1|id:0|id:?" (in range, not, can't say). The game's
+-- C_Spell.IsSpellInRange; Cinematic's range rings ask it of each plate.
+function Core.UnitInRange(unit)
+	local ids = Core.rangeIds
+	local check = C_Spell and C_Spell.IsSpellInRange
+	if not (ids and ids[1] and check) then return nil end
+	local parts = {}
+	for i, id in ipairs(ids) do
+		local ok, answer = pcall(check, id, unit)
+		local text = "?"
+		if ok and not Secret(answer) then
+			if answer == true or answer == 1 then text = "1" elseif answer == false or answer == 0 then text = "0" end
+		end
+		parts[i] = id .. ":" .. text
+	end
+	return table.concat(parts, "|")
+end
+-- A unit's interact distances (2: about 11 yd, 4: about 28), out of fights
+-- only: the game blocks the call on plate tokens in one on Forever (rule
+-- forever.range.plates-in-combat), and Cinematic doesn't ask then.
+function Core.UnitInteract(unit, index)
+	if not CheckInteractDistance or (InCombatLockdown and InCombatLockdown()) then return nil end
+	local ok, near = pcall(CheckInteractDistance, unit, index)
+	if ok and type(near) == "boolean" then return near end
+	return nil
+end
 function Core.Spells(map)
 	local spells = {}
 	local function Want(id)
@@ -764,6 +825,42 @@ function Core.Spells(map)
 		end
 	end
 	local S = C_Spell or {}
+	-- (Your spellbook's spells and your action bars' (Cinematic's range rings
+	-- and its 40 yd check pick from them, Frames.lua FindRings and
+	-- FindRangeSpells): each with book (its place in the spellbook, 1 up),
+	-- slots ("1,13"), minRange, maxRange, harmful, helpful. The bench had no
+	-- spellbook and no bars: Cinematic found no range spell, and its Enemies
+	-- in yd fade never saw a plate cross (5 looks a second, the game's 10,
+	-- qe972).)
+	local book, slots = Core.PlayerSpells()
+	for i, id in ipairs(book) do
+		spells[id] = spells[id] or {}
+		spells[id].book = i
+	end
+	for slot, id in pairs(slots) do
+		spells[id] = spells[id] or {}
+		spells[id].slots = spells[id].slots and (spells[id].slots .. "," .. slot) or tostring(slot)
+	end
+	Core.rangeIds = {}
+	for id, facts in pairs(spells) do
+		if facts.book or facts.slots then
+			if S.GetSpellInfo then
+				local ok, info = pcall(S.GetSpellInfo, id)
+				if ok and type(info) == "table" and not Secret(info) then
+					if type(info.minRange) == "number" and not Secret(info.minRange) then facts.minRange = info.minRange end
+					if type(info.maxRange) == "number" and not Secret(info.maxRange) then facts.maxRange = info.maxRange end
+				end
+			end
+			for key, test in pairs({ harmful = S.IsSpellHarmful or IsHarmfulSpell, helpful = S.IsSpellHelpful or IsHelpfulSpell }) do
+				local ok, is = pcall(test, id)
+				if ok and type(is) == "boolean" then facts[key] = is end
+			end
+			if type(facts.maxRange) == "number" and facts.maxRange > 0 and #Core.rangeIds < Core.RANGE_IDS_MAX then
+				Core.rangeIds[#Core.rangeIds + 1] = id
+			end
+		end
+	end
+	table.sort(Core.rangeIds)
 	local now = GetTime()
 	for id, facts in pairs(spells) do
 		if S.GetSpellCooldown then
