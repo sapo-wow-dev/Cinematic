@@ -4,6 +4,26 @@
 return {
   -- Our dev tools ---------------------------------------------------------
   {
+    id = "simcalturn-probe-getpoint-on-plate",
+    status = "fixed",
+    title = "Can't measure restricted regions: /cine debug simcalturn's frame-read probe read GetPoint off its own text on a nameplate",
+    match = {
+      all = { "Can't measure restricted regions", "FontString:GetPoint()", "SimCalibrateTest.lua" },
+    },
+    why = {
+      call = "p.fs:GetPoint(1), the \"frame\" read kind of the call-cost measure (Dev/SimCalibrateTest.lua KINDS)",
+      caller = "the test's driver OnUpdate, once a probe a frame for 8 half-second pairs",
+      path = "simcalturn step costs -> Costs -> MeasureKind(frame) -> driver OnUpdate -> KINDS frame call -> GetPoint on a FontString the test made on plate.UnitFrame (x168; the safety stopped after 5 in 3 s and CineMode stayed off for the turning minute)",
+      rule = "engine rule forever.plate.region-restricted: any region under a nameplate, an addon's own too, can't be measured",
+      pattern = "a measuring read (GetPoint, GetRect, GetLeft, GetScaledRect...) on anything parented to a plate",
+    },
+    dont = "Don't read points or sizes off anything on a plate, even our own regions there: read off a frame of ours on UIParent.",
+    fix = "2026-12-02: the frame read is timed on a text of the test's own on UIParent; the minute fails when CineMode was off for an error.",
+    seen = { "2026-12-02" },
+    example = [[Lua Error: FontString:GetPoint(): Action[FrameMeasurement] failed because[Can't measure restricted regions]: attempted from: FontString:GetPoint(). | Lua Taint: CinematicDev | [C]: in function 'GetPoint' | [Interface/AddOns/CinematicDev/Dev/SimCalibrateTest.lua]:519: in function 'call']],
+    source = "test queue q6f36, simcalturn step costs, Forever, 2026-12-02 20:00:55",
+  },
+  {
     id = "test-box-on-reload-popup-blocked",
     status = "fixed",
     title = "Blocked in a fight: the test box's Fit resized it while it hung on the Reload popup",

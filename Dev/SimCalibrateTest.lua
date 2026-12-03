@@ -442,6 +442,18 @@ end
 local probeMade = setmetatable({}, { __mode = "k" })
 local TEX_A, TEX_B = "Interface\\Buttons\\WHITE8X8", "Interface\\Buttons\\UI-Quickslot2"
 local function BaseFont() return _G.SystemFont_NamePlate or _G.GameFontNormalSmall end
+-- (The frame reads' texts: the test's own, off the plates.)
+local readHolder
+local function ReadText()
+	if not readHolder then
+		readHolder = CreateFrame("Frame", nil, UIParent)
+		readHolder:SetSize(1, 1)
+		readHolder:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -100, 100)
+	end
+	local fs = readHolder:CreateFontString(nil, "OVERLAY")
+	fs:SetPoint("CENTER", readHolder, "CENTER", 0, 0)
+	return fs
+end
 local function ProbeReset(p)
 	p.fs:SetFontObject(BaseFont())
 	p.fs:SetText(p.textA)
@@ -466,7 +478,8 @@ local function Probes()
 				local set = {}
 				for j = 1, COST.perPlate do
 					local p = { parent = parent, y = 4 + j * 9, unit = plate.namePlateUnitToken or "player",
-						fs = parent:CreateFontString(nil, "OVERLAY"), tx = parent:CreateTexture(nil, "OVERLAY") }
+						fs = parent:CreateFontString(nil, "OVERLAY"), tx = parent:CreateTexture(nil, "OVERLAY"),
+						rfs = ReadText() }
 					p.textA = "probe " .. j
 					p.textB = "probe " .. j .. "."
 					p.tx:SetPoint("RIGHT", p.fs, "LEFT", -2, 0)
@@ -516,7 +529,9 @@ local KINDS = {
 	{ key = "SetVertexColor", call = function(p, flip) p.tx:SetVertexColor(1, flip and 0.5 or 0.6, 0) end },
 	{ key = "SetSize", call = function(p, flip) p.tx:SetSize(flip and 9 or 8, 8) end },
 	{ key = "SetTexture", call = function(p, flip) p.tx:SetTexture(flip and TEX_B or TEX_A) end },
-	{ key = "frame", read = true, call = function(p) p.fs:GetPoint(1) end },
+	-- (Read off a text of the test's own on UIParent: on a plate the game refuses it, "Can't
+	-- measure restricted regions", 168 errors in run q6f36 and CineMode stopped by the safety.)
+	{ key = "frame", read = true, call = function(p) p.rfs:GetPoint(1) end },
 	{ key = "game", read = true, call = function(p) UnitName(p.unit) end },
 }
 local NOTHING = function() end
@@ -750,10 +765,12 @@ ns.TestKit.Define({
 					.. "about 3 minutes. First about 2 minutes standing still (small test texts and squares flicker on the "
 					.. "plates), then the test turns the camera itself in short bursts (2.5 s, then 1.5 s still).\n"
 					.. "Plates up now: %d."):format(PlatesUp()), { buttons = { "Ready" } })
-				local waited = 0
-				while PlatesUp() < (ns.simCalTurnPlates or TURN.plates) and waited < 20 do
-					r:Sleep(1)
-					waited = waited + 1
+				-- (Too few plates up: asked again with the count, not a silent wait that went
+				-- on anyway. Run q6f36 went on with 6 up after 20 s, 18 Ready clicks unanswered.)
+				local need = ns.simCalTurnPlates or TURN.plates
+				while PlatesUp() < need do
+					r:WaitFor(("Only %d nameplates up: this needs %d+. Move to a busier spot (the Trade District's "
+						.. "bank or auction house), then click Ready."):format(PlatesUp(), need), { buttons = { "Ready" } })
 				end
 				r:Log(("simcal turn place|%s|%s|plates up %d|fps %.0f"):format(tostring(GetRealZoneText() or "?"),
 					tostring(GetSubZoneText() or ""), PlatesUp(), tonumber(GetFramerate()) or 0))
@@ -784,6 +801,12 @@ ns.TestKit.Define({
 				header.turning = ("bursts of %.1f s at %.2f, %.1f s still between, left then right; %d bursts"):format(
 					TURN.burst, TURN.speed, TURN.pause, turning.bursts)
 				header.plateEvents = ("%.1f"):format(rate)
+				-- (CineMode stopped by the safety after an error: not the game the minute should hold.
+				-- Run q6f36's minute ran with it off for that, 100% of its frames.)
+				if tostring(header.cineOff or ""):find("error", 1, true) then
+					r:Fail(("minute: CineMode was off for an error (%s): the minute isn't the game's usual"):format(
+						tostring(header.cineOff)))
+				end
 				r:Prompt("Hands off: the test turns the camera in short bursts", "turning, profiled", TURN.profiled, nil, true)
 				TurningRows(r, header)
 				Turner(false)
