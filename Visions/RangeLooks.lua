@@ -37,8 +37,12 @@ local CHOICES = {
 	{ tab = 3, key = "rangeLookEdge", default = "none", list = { "none", "warm", "haze", "letterbox", "top" } },
 	{ tab = 4, key = "rangeLookCamera", default = "none", list = { "none", "breathe", "lean" } },
 }
-local TICKS = { { tab = 1, key = "rangeLookRippleYou" }, { tab = 1, key = "rangeLookClickLine" },
-	{ tab = 2, key = "rangeLookRippleMob" }, { tab = 3, key = "rangeLookEdgeFlash" } }
+-- Each tick's section on its tab, a heading over it (the user, 2026-12-03):
+-- "into", Coming into range (plays once as you cross); "click", On click
+-- (the click line: a click on a plate, not the range).
+local TICKS = { { tab = 1, key = "rangeLookRippleYou", section = "into" },
+	{ tab = 1, key = "rangeLookClickLine", section = "click" },
+	{ tab = 2, key = "rangeLookRippleMob", section = "into" }, { tab = 3, key = "rangeLookEdgeFlash", section = "into" } }
 -- Each look's name in the code, and the choice that is it ("trail": any trail).
 local LOOK_IS = {
 	rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookTrail = { "rangeLookYou", "trail" },

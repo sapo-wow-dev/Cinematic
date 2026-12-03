@@ -73,9 +73,11 @@ local CHECK_EVERY = 0.1 -- seconds between range checks
 -- ---------------------------------------------------------------------------
 -- The look (Style hub > Range Hint Style, Style/RangeHintStyle.lua; its page
 -- switch rangeHintStyle, its folder tabs each a container). Defaults here, so
--- the mark draws with Style left out: the first look, a soft orange chevron
--- with the spell's name under it, fading in and out in 0.35 s.
--- (Tools/range-hint-style-plan.md, built 2026-11-25.)
+-- the mark draws with Style left out: the first look, a soft orange chevron,
+-- no words, fading in and out in 0.35 s.
+-- (Tools/range-hint-style-plan.md, built 2026-11-25. The spell's name under
+-- it by default till 2026-12-03, the user: "make the default chevron not have
+-- the text".)
 -- ---------------------------------------------------------------------------
 DEFAULTS.rangeHintStyle = true
 -- Mark (tab 1)
@@ -89,7 +91,7 @@ DEFAULTS.rangeHintGlow = 0 -- a soft halo behind it, 0 (none) to 1
 DEFAULTS.rangeHintIconTint = true -- the spell's icon grey, in the mark's color
 DEFAULTS.rangeHintIconRound = false
 -- Text (tab 2)
-DEFAULTS.rangeHintText = "spell" -- spell, words ("Out of range"), farclose (Too far / Too close), spellrange, none
+DEFAULTS.rangeHintText = "none" -- spell, words ("Out of range"), farclose (Too far / Too close), spellrange, none
 DEFAULTS.rangeHintSide = "below" -- below, above, left, right
 DEFAULTS.rangeHintGap = 0
 DEFAULTS.rangeHintFont = "game" -- the game's, "general" (General's), or a font of the Style pages'
@@ -739,7 +741,7 @@ local function Motion(elapsed)
 	if pulsing then
 		pulse = 0.7 + 0.3 * (0.5 + 0.5 * math.cos((now - shownSince) * 2 * math.pi / 1.6))
 	end
-	-- (The Settings tab's Under you > Chevron and name tick: off, the mark
+	-- (The Settings tab's Under you > Chevron choice: off, the mark
 	-- stays hidden while the other looks (Visions/RangeLooks.lua) run.)
 	local db = ns.db
 	-- (The chevron is one of Under you's choices: another picked, or none, it's hidden.)

@@ -11,6 +11,13 @@ package.path = "Tools/offline/?.lua;" .. package.path
 local client = arg and arg[1] or "forever"
 local wow = dofile("Tools/offline/wow.lua")
 wow.Install(client)
+-- (Each region's first anchor, kept: the stand-in's GetPoint keeps none, and
+-- the page check at the end asks what each heading and tick hangs from.)
+local anchorOf = setmetatable({}, { __mode = "k" })
+wow.Methods.SetPoint = function(self, _, to)
+	if anchorOf[self] == nil then anchorOf[self] = to or false end
+end
+wow.Methods.ClearAllPoints = function(self) anchorOf[self] = nil end
 local ns = {}
 for line in io.lines("CinematicDev.toc") do
 	line = line:gsub("\r", "")
@@ -455,6 +462,45 @@ Check(not RL.Testing(), "Test clicked again: stopped")
 ns.db.rangeLookYou = "trail:dots"
 ns.db.handleRangeHint = false
 Check(not RL.On("rangeLookTrail"), "Range Hint off: every look off")
+
+-- The page: each tick under its section's heading (the user, 2026-12-03),
+-- headings not inner tabs. Under you: Coming into range (Ripple), then On
+-- click (Click line); Nameplate, Screen edge: Coming into range; Camera none.
+-- Hung in order: the list, the heading, its tick.
+do
+	local heads = ns.rangeLookHeadings or {}
+	local WANT = { { into = "Coming into range", click = "On click" }, { into = "Coming into range" },
+		{ into = "Coming into range" }, {} }
+	local function AnchorOf(region) return region and anchorOf[region] or nil end
+	local tickOf = {}
+	for _, host in ipairs(ns.rangeLookTabs and ns.rangeLookTabs.hosts or {}) do
+		for _, child in ipairs({ host:GetChildren() }) do
+			if rawget(child, "settingKey") then tickOf[child.settingKey] = child end
+		end
+	end
+	for i = 1, 4 do
+		local count, want = 0, 0
+		for _ in pairs(heads[i] or {}) do count = count + 1 end
+		for section, words in pairs(WANT[i]) do
+			want = want + 1
+			local h = heads[i] and heads[i][section]
+			Check(h and h:GetText() == words, ("tab %d: the %s heading (%s)"):format(i, words, tostring(h and h:GetText())))
+			for _, t in ipairs(ns.RANGE_LOOK_TICKS) do
+				if t.tab == i and t.section == section then
+					Check(h and AnchorOf(tickOf[t.key]) == h, ("tab %d: %s hangs under %s"):format(i, t.key, words))
+				end
+			end
+		end
+		Check(count == want, ("tab %d: %d section headings (want %d)"):format(i, count, want))
+	end
+	Check(heads[1] and heads[1].click and AnchorOf(heads[1].click) == tickOf.rangeLookRippleYou,
+		"Under you: On click under Coming into range's Ripple")
+	local list
+	for _, child in ipairs({ ns.rangeLookTabs.hosts[1]:GetChildren() }) do
+		if rawget(child, "rangeLookChoice") then list = child end
+	end
+	Check(heads[1] and AnchorOf(heads[1].into) == list, "Under you: Coming into range under the Out of range list")
+end
 
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))
 if failed > 0 then os.exit(1) end

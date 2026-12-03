@@ -127,6 +127,10 @@ RH.EditExit()
 
 -- On.
 ns.db.handleRangeHint = true
+-- (Shows: Spell name, so the spell's name below reads back; the default,
+-- None since 2026-12-03, draws the chevron alone: rangehintstyle.lua. A
+-- look's setting reads only with Style on.)
+ns.db.styleGeneral, ns.db.rangeHintText = true, "spell"
 ns.db.showInRange = true
 ns.db.handleFrames = true
 ns.RangeHintRefresh()
@@ -266,6 +270,17 @@ do
 	Check(old.rangeHintY == 0.40 and old.profiles.A.rangeHintY == 0.40
 		and old.profileResetPoints.A.settings.rangeHintY == 0.40, "an old first spot saved (0.19, 0.33) moves over the cast bar")
 	Check(old.profiles.B.rangeHintX == 0.3 and old.profiles.B.rangeHintY == 0.19, "a spot of your own stays")
+end
+-- The chevron alone by default (2026-12-03): Shows saved on the old default
+-- (Spell name) goes back to None once; another pick stays.
+Check(ns.DEFAULTS.rangeHintText == "none", "Shows: None by default (" .. tostring(ns.DEFAULTS.rangeHintText) .. ")")
+do
+	local old = { rangeHintText = "spell", profiles = { A = { rangeHintText = "spell" }, B = { rangeHintText = "words" } },
+		profileResetPoints = { A = { settings = { rangeHintText = "spell" } } } }
+	ns.RangeHintTextToNone(old)
+	Check(old.rangeHintText == nil and old.profiles.A.rangeHintText == nil
+		and old.profileResetPoints.A.settings.rangeHintText == nil, "Spell name saved (the old default) goes back to None")
+	Check(old.profiles.B.rangeHintText == "words", "another Shows pick stays")
 end
 RH.EditExit()
 Run(1)

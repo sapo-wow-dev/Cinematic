@@ -6330,6 +6330,30 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeHintSpotYouV2 = true
 end
 
+-- Range Vision's chevron has no words by default since 2026-12-03 (the user:
+-- "make the default chevron not have the text"; Shows: None, Visions/
+-- RangeHint.lua). Shows saved on the old default (Spell name) goes back to
+-- the default: in the settings and the saved profile copies. Once.
+-- (Range Vision is dev copy only so far: no player picked Spell name.)
+-- (db: the saved settings; Tools/offline/rangehint.lua hands in pretend ones.)
+function ns.RangeHintTextToNone(db)
+	local function Clear(store)
+		if type(store) == "table" and store.rangeHintText == "spell" then store.rangeHintText = nil end
+	end
+	Clear(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Clear(saved)
+			if type(saved) == "table" then Clear(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeHintTextNoneV1 then return end
+	if not ns.newInstall then ns.RangeHintTextToNone(ns.db) end
+	ns.db.rangeHintTextNoneV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

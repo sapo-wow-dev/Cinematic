@@ -679,7 +679,10 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			local st = State(r, "out of range (stand-in)")
 			r:Verdict(st.out and st.alpha == 1, "out of range: the mark is up")
-			r:Verdict(st.name and st.name ~= "", "it says the spell's name: " .. tostring(st.name))
+			-- (The chevron alone, no words, unless Shows is picked: the
+			-- default since 2026-12-03, the user. Its words: the look step.)
+			r:Verdict(ns.GetDB().rangeHintText ~= nil or not (st.name and st.name ~= ""),
+				"Shows on its default: the chevron alone, no words (" .. tostring(st.name) .. ")")
 			r:Verdict(_G.CinematicRangeHint:IsVisible(), "its frame is on screen")
 			r:Shot("Range Hint mark under the character")
 			ns.RangeHint.Fake(true)
@@ -759,6 +762,59 @@ ns.TestKit.Define({
 		-- on with stand-in steps 3 of 3, 1 of 3, then in range (the ripples
 		-- and flash), a shot each. The camera group logs the zoom and the
 		-- game's focus strengths, and puts them back.
+		-- Each tick under its section's heading (the user, 2026-12-03; headings,
+		-- not inner tabs): Under you Coming into range (Ripple) then On click
+		-- (Click line); Nameplate and Screen edge Coming into range; Camera none.
+		-- Each heading shown, under the list and over its tick, clear, a shot a tab.
+		{ key = "sections", title = "Range Vision's look tabs: section headings over the ticks", handsOff = true,
+			run = function(r)
+			if not (ns.RANGE_LOOK_TICKS and ns.OpenOptions) then return r:Fail("Visions/RangeLooks.lua not loaded") end
+			r:Set("handleRangeHint", true)
+			for i = 1, 4 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			local panel = _G.SettingsPanel or UIParent
+			local tabs, heads = ns.rangeLookTabs, ns.rangeLookHeadings or {}
+			r:Verdict(tabs ~= nil, "the Range Vision page has its look tabs")
+			local WANT = { { into = "Coming into range", click = "On click" }, { into = "Coming into range" },
+				{ into = "Coming into range" }, {} }
+			local names = { "Under you", "Nameplate", "Screen edge", "Camera" }
+			local function Below(a, b) -- a's top under b's bottom (screen y grows up)
+				local top, bottom = a and a:GetTop(), b and b:GetBottom()
+				return top ~= nil and bottom ~= nil and top <= bottom + 0.5
+			end
+			for i, host in ipairs(tabs and tabs.hosts or {}) do
+				host.openSection()
+				r:Sleep(0.4)
+				local list, tickOf = nil, {}
+				for _, child in ipairs({ host:GetChildren() }) do
+					if child.rangeLookChoice then list = child end
+					if child.settingKey then tickOf[child.settingKey] = child end
+				end
+				local count, wantCount = 0, 0
+				for _ in pairs(heads[i] or {}) do count = count + 1 end
+				for section, words in pairs(WANT[i]) do
+					wantCount = wantCount + 1
+					local h = heads[i] and heads[i][section]
+					local tick
+					for _, t in ipairs(ns.RANGE_LOOK_TICKS) do
+						if t.tab == i and t.section == section then tick = tickOf[t.key] end
+					end
+					local hits = h and r:Overlaps(h, panel) or {}
+					r:Verdict(h ~= nil and h:IsVisible() and h:GetText() == words and Below(h, list)
+						and Below(tick, h) and #hits == 0,
+						("%s: %s heading shown, under the list, over its tick, clear (%s; over: %s)"):format(names[i], words,
+						tostring(h and h:GetText()), table.concat(hits, ", ")))
+				end
+				r:Verdict(count == wantCount, ("%s: %d section headings (want %d)"):format(names[i], count, wantCount))
+				if i == 1 then
+					r:Verdict(Below(heads[1] and heads[1].click, heads[1] and heads[1].into),
+						"Under you: On click under Coming into range")
+				end
+				r:Shot("Range Vision > " .. names[i] .. ": section headings", { behind = panel })
+			end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+		end },
 		{ key = "rangelooks", title = "the looks: menu tabs, then each group on a mob", run = function(r)
 			local RL, RH = ns.RangeLooks, ns.RangeHint
 			if not (RL and RH and ns.RANGE_LOOK_CHOICES) then return r:Fail("Visions/RangeLooks.lua not loaded") end
@@ -790,7 +846,8 @@ ns.TestKit.Define({
 			-- (Reworked 2026-12-02 after the user's five points: new intro, a Test
 			-- button on each tab, Move it in Edit Mode on Under you, the trail's
 			-- Shape on its own row, Ripple labels.)
-			-- (One list per tab since 2026-12-02.)
+			-- (One list per tab since 2026-12-02. Its section headings: the
+			-- sections step, hands off.)
 			if not r:Proven("q6def 2026-12-02: 4 tabs of lists clear (3/3, 3/3, 3/3, 2/2), Test buttons, Stop then Test") then
 			pcall(ns.OpenOptions, "Range Vision")
 			r:Sleep(0.8)
@@ -1219,7 +1276,7 @@ ns.TestKit.Define({
 			ns.OpenRangeLookStyle("chevron")
 			r:Sleep(0.8)
 			r:Verdict(ns.rangeLookPicked == "chevron" and ns.rangeHintStylePreview and ns.rangeHintStylePreview:IsVisible(),
-				"Chevron and name: the chevron's own page as before")
+				"Chevron: the chevron's own page as before")
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 			r:Sleep(0.5)
 			-- A setting changed shows on the real screen: the trail in its own color.

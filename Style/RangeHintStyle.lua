@@ -117,7 +117,7 @@ function ns.CreateRangeHintStylePanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	-- (Range Look Style since 2026-12-02, the user: every look's own style on
 	-- this page, picked here as a card's on Card Style; the chevron's is the
-	-- first, Chevron and name. The page id stays Range Hint Style.)
+	-- first, Chevron (Chevron and name till 2026-12-03). The page id stays Range Hint Style.)
 	local title = kit.Label(content, "GameFontNormalLarge", L["Range Look Style"])
 	local tabs = ns.PageTabs(content, ns.RangeVisionTabs(), 2) -- (Range Vision's Look tab)
 	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
@@ -140,7 +140,7 @@ function ns.CreateRangeHintStylePanel(kit)
 	pickRow:SetSize(480, 52)
 	local pickLabel = kit.Label(pickRow, "GameFontHighlight", L["Look"])
 	pickLabel:SetPoint("TOPLEFT", pickRow, "TOPLEFT", 0, 0)
-	local LIST = { { value = "chevron", text = L["Chevron and name"] } }
+	local LIST = { { value = "chevron", text = L["Chevron"] } }
 	for _, each in ipairs(ns.RANGE_LOOK_ORDER or {}) do LIST[#LIST + 1] = { value = each[1], text = each[2] } end
 	local picker = kit.Dropdown(pickRow, { get = function() return picked end, set = function(v) Pick(v) end }, LIST, 260)
 	if picker then

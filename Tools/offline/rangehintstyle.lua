@@ -110,26 +110,36 @@ db.showInRange = true
 db.handleFrames = true
 local function Draw(spell, why) return ns.RangeHintDraw(p, { spell = spell or 116, why = why or "out of range" }) end
 local function Set(key, value) db[key] = value; return Draw() end
-local function Reset()
+-- Reset(): every look setting on its default but Shows on Spell name, so the
+-- checks below have words to draw. Reset(true): the defaults alone (Shows:
+-- None since 2026-12-03, the user: "make the default chevron not have the text").
+local function Reset(bare)
 	for key in pairs(ns.RANGE_STYLE_TAB_OF) do db[key] = nil end
 	for i = 1, 5 do db[("tabOn:%s:%d"):format(ns.RANGE_STYLE_TABS, i)] = nil end
 	db.rangeHintStyle = true
+	if not bare then db.rangeHintText = "spell" end
 end
 
--- The defaults: the first look.
-Reset()
+-- The defaults: the first look, the chevron alone.
+Reset(true)
 local w, h = Draw()
 Check(shape.texture and shape.texture:find("RangeMark_chevron_normal$"), "default: the chevron, normal line (" .. tostring(shape.texture) .. ")")
 Check(shape.size and shape.size[1] == 24, "default: 24 px")
 Check(Near(shape.color[1], 0.94) and Near(shape.color[2], 0.54) and Near(shape.color[3], 0.31), "default: the soft orange")
 Check(not glow.shown, "default: no glow")
-Check(text.text == "Frostbolt" and text.shown, "default: the spell's name")
+Check(not text.shown, "default: no words, the chevron alone (" .. tostring(text.text) .. ")")
+Check(ns.RangeHintLook.rangeHintText == "none", "default: Shows reads None")
+Check(not backs[1].shown and not edges[1].shown, "default: nothing behind it, no border")
+Check(w == 24 and h == 24, ("default: the frame fits the chevron alone (%s x %s)"):format(tostring(w), tostring(h)))
+-- Spell name picked: the words' own defaults.
+Reset()
+w, h = Draw()
+Check(text.text == "Frostbolt" and text.shown, "Spell name: the spell's name")
 Check(Near(text.textColor[1], 0.95) and Near(text.textColor[2], 0.72), "default: the words in soft peach")
 Check(text.shadow and text.shadow[1] == 1 and text.shadow[2] == -1, "default: a shadow under the words")
 Check(text.font and text.font[3] == "", "default: no outline")
-Check(not backs[1].shown and not edges[1].shown, "default: nothing behind it, no border")
 local TH = math.ceil(p.text:GetStringHeight() or 0) -- (the stand-in's text height)
-Check(w == 50 and h == 24 + TH, ("default: the frame fits the mark over the words (%s x %s)"):format(tostring(w), tostring(h)))
+Check(w == 50 and h == 24 + TH, ("Spell name: the frame fits the mark over the words (%s x %s)"):format(tostring(w), tostring(h)))
 
 -- Shapes and weights.
 for _, s in ipairs({ "double", "dot", "ring", "bracket", "arrow" }) do
@@ -240,14 +250,14 @@ end
 db.rangeHintShape, db.rangeHintText, db.rangeHintBack = "ring", "words", "pill"
 db.rangeHintStyle = false
 Draw()
-Check(shape.texture:find("chevron") and text.text == "Frostbolt" and not backs[1].shown, "page off: the first look")
+Check(shape.texture:find("chevron") and not text.shown and not backs[1].shown, "page off: the first look, the chevron alone")
 db.rangeHintStyle = true
 PartOff(2, true)
 Draw()
 Check(not text.shown and (text.text == "" or text.text == nil) and shape.shown, "Text off: no words at all, the mark still up")
 Check(ns.RangeHintLook.rangeHintText == "none", "Text off: its Shows reads None, not Spell name")
 PartOff(2, false)
-db.rangeHintText = "spell" -- (its default too: off must still hide it)
+db.rangeHintText = "spell" -- (picked: off must still hide it)
 PartOff(2, true)
 Draw()
 Check(not text.shown, "Text off with Shows on its default (Spell name): still no words")
@@ -269,7 +279,8 @@ PartOff(1, false); PartOff(2, false)
 PartOff(2, true)
 db.rangeHintStyle = false
 Draw()
-Check(text.shown and text.text == "Frostbolt", "page off with Text off: the first look, words and all")
+Check(shape.shown and shape.texture:find("chevron") and not text.shown,
+	"page off with Text off: the first look, the chevron alone")
 db.rangeHintStyle = true
 PartOff(2, false)
 Reset()

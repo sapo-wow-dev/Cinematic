@@ -17696,7 +17696,7 @@ local function CreateRangeHintPanel()
 		-- out-of-range look one list; the one that plays as you come into range
 		-- a tick of its own.)
 		local CHOICE_TEXT = {
-			none = L["None"], chevron = L["Chevron and name"], ["trail:dots"] = L["Trail of dots"],
+			none = L["None"], chevron = L["Chevron"], ["trail:dots"] = L["Trail of dots"],
 			["trail:chevrons"] = L["Trail of chevrons"], ["trail:arc"] = L["Arc of dots"],
 			brackets = L["Lock-on brackets"], dots = L["Hanging dots"], underline = L["Dotted underline"],
 			name = L["Name warms up"], dim = L["Dim the nameplate"],
@@ -17803,6 +17803,12 @@ local function CreateRangeHintPanel()
 			end
 			last[c.tab] = { frame = drop or label, x = 0, gap = -10 }
 		end
+		-- Each tick under its section's heading, as Out of range over the list
+		-- (the user, 2026-12-03): Coming into range (plays once as you cross),
+		-- On click (the click line). Headings, not inner tabs: one tick each.
+		local SECTION_TEXT = { into = L["Coming into range"], click = L["On click"] }
+		local sectionOf = {}
+		ns.rangeLookHeadings = {} -- (the kit test: [tab][section] = its heading)
 		for _, t in ipairs(ns.RANGE_LOOK_TICKS) do
 			local host = lookHosts[t.tab]
 			local text = TICK_TEXT[t.key] or { t.key }
@@ -17810,6 +17816,16 @@ local function CreateRangeHintPanel()
 				KeyPut(t.key, value)
 				Changed()
 			end)
+			if t.section and t.section ~= sectionOf[t.tab] then
+				sectionOf[t.tab] = t.section
+				local before = last[t.tab]
+				local heading = Label(host, "GameFontHighlight", SECTION_TEXT[t.section] or t.section)
+				heading:SetPoint("TOPLEFT", before and before.frame or host, before and "BOTTOMLEFT" or "TOPLEFT",
+					0, before and -14 or 0)
+				ns.rangeLookHeadings[t.tab] = ns.rangeLookHeadings[t.tab] or {}
+				ns.rangeLookHeadings[t.tab][t.section] = heading
+				last[t.tab] = { frame = heading, x = 0, gap = -6 }
+			end
 			local prev = last[t.tab]
 			cb:SetPoint("TOPLEFT", prev and prev.frame or host, prev and "BOTTOMLEFT" or "TOPLEFT",
 				prev and prev.x or 0, prev and prev.gap or 0)
