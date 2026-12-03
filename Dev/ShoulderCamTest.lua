@@ -8958,14 +8958,14 @@ if ns.TestKit then
 		return ratios
 	end
 	ns.TestKit.Define({ name = "shouldermount", key = "shoulderMountTest", title = "Shoulder Cam on a mount",
-		about = "on a mount, each side by its own size (estimated, then a Calibrate run): where you sit read off your chat bubble",
-		needs = "outdoors (not a garrison or instance), flat open ground, out of a fight, a ground mount, somewhere quiet (it says lines in /say)",
+		about = "on a mount, each side by its own size (estimated, then a Calibrate run): where you sit read off your chat bubble (not in a garrison: those steps skipped)",
+		needs = "outdoors (a garrison's fine, but where you sit is only read outside one), flat open ground, out of a fight, a ground mount, somewhere quiet (it says lines in /say)",
 		gamepad = false, cvars = FORM_CAL_CVARS,
 		settings = { "shoulderCam", "shoulderCamAlways", "shoulderCamSide", "frameRules", "shoulderCamSwapTime",
 			"shoulderCamScales", "shoulderCalibrations" },
 		context = function() return select(2, ShoulderNow()) end,
 		steps = {
-			{ key = "setup", title = "the player's rule set; outdoors, not in an instance", run = function(r)
+			{ key = "setup", title = "the player's rule set; outdoors (a garrison's fine)", run = function(r)
 				local rules = {}
 				for k, v in pairs(ns.db.frameRules or {}) do rules[k] = v end
 				rules["shoulder:cam"] = "not indoors"
@@ -8974,8 +8974,8 @@ if ns.TestKit then
 				r:Set("shoulderCam", true)
 				SetCVar("chatBubbles", "1")
 				if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
-				-- (Not in an instance: the game locks chat bubbles to addons there,
-				-- and a garrison is one. Run q581a, retail 2026-12-03, in Frostwall:
+				-- (Bubbles only outside an instance: the game locks them to addons
+				-- there, and a garrison is one. Run q581a, retail 2026-12-03, in Frostwall:
 				-- "no bubble of yours up" at every reading, so nothing was measured.)
 				-- (Swaps at once, so both sides fit on one bubble; the sizes as
 				-- copies, so a Calibrate run here is put back after.)
@@ -8985,40 +8985,63 @@ if ns.TestKit then
 				for k, v in pairs(ns.db.shoulderCalibrations or {}) do cals[k] = v end
 				r:Set("shoulderCamScales", scales)
 				r:Set("shoulderCalibrations", cals)
+				-- (2026-12-03, the user: the test shouldn't need you out of the
+				-- garrison. Nothing reads where you sit in one: bubbles are locked
+				-- (q581a) and retail has no nameplate of yours to read (run qbffd,
+				-- outside, nameplateShowSelf 1: "no nameplate of yours" at all four
+				-- readings; its display is an Edit Mode frame, fixed on screen,
+				-- Frames.lua). So in one the steps that read it are skipped, the
+				-- rest run.)
 				local function Ready()
-					return not (IsIndoors and ns.Flag(IsIndoors())) and not (IsInInstance and ns.Flag(IsInInstance()))
-						and not UnitExists("target")
+					return not (IsIndoors and ns.Flag(IsIndoors())) and not UnitExists("target")
 				end
 				if not Ready() then
-					r:WaitFor("Go OUTSIDE your garrison or any instance, outdoors on open flat ground; clear your target (Esc).",
+					r:WaitFor("Stand OUTDOORS (your garrison's fine) on open flat ground; clear your target (Esc).",
 						{ check = Ready })
 				end
-				r:Pass("outdoors, not in an instance, nothing targeted")
+				r.inside = IsInInstance and ns.Flag(IsInInstance()) or false
+				r:Log(("in an instance (a garrison is one): %s%s"):format(tostring(r.inside),
+					r.inside and ": where you sit can't be read here, those steps are skipped" or ""))
+				r:Pass("outdoors, nothing targeted")
 			end },
 			-- (Mounting: yours, or the Summon button: whether an addon may summon
 			-- a mount from a click is probed here, C_MountJournal.SummonByID(0),
 			-- a random favorite. Not known before this run.)
 			{ key = "mount", title = "on a ground mount (yours, or the Summon button: a probe)", run = function(r)
 				local function Mounted() return IsMounted and ns.Flag(IsMounted()) or false end
-				if not Mounted() then
-					r:WaitFor("MOUNT UP on a ground mount and stay on the ground (or click Summon: a random favorite).", {
-						check = Mounted,
-						buttons = { { label = "Summon", click = function()
-							r.summonClicked = true
-							r:Probe("C_MountJournal.SummonByID(0) from a click", function()
-								return C_MountJournal.SummonByID(0)
-							end)
-						end } } })
+				-- (Run q3fa3, retail 2026-12-03: mounted by hand, then Summon
+				-- clicked 3 s later (its button still up through the Sleep);
+				-- SummonByID(0) took no error and, mounted, got you off: "the mount
+				-- read: nil", the run stopped. So Summon does nothing while you're
+				-- mounted, and a mount lost before it's read asks again.)
+				local function Summon()
+					if Mounted() then
+						r:Log("summon: already mounted, not summoned (it would get you off)")
+						return
+					end
+					r.summonClicked = true
+					r:Probe("C_MountJournal.SummonByID(0) from a click, on foot", function()
+						return C_MountJournal.SummonByID(0)
+					end)
+					C_Timer.After(3, function()
+						r:Log(("summon probe: 3 s after the click, mounted %s, casting %s"):format(tostring(Mounted()),
+							Text(UnitCastingInfo and UnitCastingInfo("player"))))
+					end)
 				end
-				if r.summonClicked then
-					r:Log(("summon probe: clicked, mounted %s"):format(tostring(Mounted())))
+				local mount
+				for _ = 1, 3 do
+					if not Mounted() then
+						r:WaitFor("MOUNT UP on a ground mount and stay on the ground (or click Summon: a random favorite).", {
+							check = Mounted, buttons = { { label = "Summon", click = Summon } } })
+					end
+					if IsFlying and ns.Flag(IsFlying()) then
+						r:WaitFor("LAND: stay on the ground.", { check = function() return not ns.Flag(IsFlying()) end })
+					end
+					r:Sleep(4) -- (the mount-up and its size in)
+					mount = Mounted() and ns.ShoulderMountNow and ns.ShoulderMountNow()
+					if mount then break end
+					r:Log("off the mount before it was read: asked again")
 				end
-				r:Require(Mounted(), "on a mount")
-				if IsFlying and ns.Flag(IsFlying()) then
-					r:WaitFor("LAND: stay on the ground.", { check = function() return not ns.Flag(IsFlying()) end })
-				end
-				r:Sleep(4) -- (the mount-up and its size in)
-				local mount = ns.ShoulderMountNow and ns.ShoulderMountNow()
 				r.mount = mount
 				r:Require(mount ~= nil, "the mount read: " .. Text(mount))
 				-- (Its own measurements off for the run (the copies put back after):
@@ -9039,11 +9062,17 @@ if ns.TestKit then
 					r:Verdict(tostring(from):find("estimated") ~= nil and scale == ns.SHOULDER_MOUNT_SIDE_ESTIMATE[side],
 						("%s side by its estimate: %.2f (%s)"):format(side, scale, Text(from)))
 				end
+				if r.inside then return r:Skip("in a garrison or instance: where you sit can't be read here") end
 				local ratios = BothSides(r, "estimated", "e")
+				-- (Run qd6a3, mount 317: right x1.98, left x2.48; its real sizes
+				-- 0.50 and 5.02 against War Wolf's 0.21 and 2.1. Mounts differ
+				-- too much for one estimate to fit; the estimates lean low, so a
+				-- mount not measured sits too far out, never behind (the
+				-- player's case). So: off to the side (0.6) and not wildly out (3).)
 				for _, side in ipairs({ "right", "left" }) do
 					local ratio = ratios[side]
-					r:Verdict(ratio and ratio >= 0.6 and ratio <= 1.6,
-						("estimated, %s: you sit x%s of where it means you to (0.6 to 1.6)"):format(side,
+					r:Verdict(ratio and ratio >= 0.6 and ratio <= 3,
+						("estimated, %s: you sit x%s of where it means you to (0.6 to 3: off to the side, not behind)"):format(side,
 						ratio and ("%.2f"):format(ratio) or "?"))
 				end
 			end },
@@ -9051,6 +9080,12 @@ if ns.TestKit then
 			-- 2026-12-02, not run in game before this.)
 			{ key = "calibrate", title = "the Calibrate run on the mount: each side saved and used (one click)", run = function(r)
 				local why = ns.ShoulderCalibrateCantStart and ns.ShoulderCalibrateCantStart()
+				if r.inside then
+					-- (Calibrate reads bubbles: in a garrison or instance it says
+					-- why it can't start, and the step's skipped.)
+					r:Verdict(why ~= nil, "Calibrate says why it can't run here: " .. Text(why))
+					return r:Skip("in a garrison or instance: Calibrate can't run here")
+				end
 				if why then r:WaitFor(("Can't calibrate yet: %s"):format(why), { check = function()
 					return not ns.ShoulderCalibrateCantStart() end }) end
 				local ok, err = r:Click("CLICK Calibrate: it says lines in /say. Stand still about 10 s, hands off the camera.",
@@ -9074,6 +9109,7 @@ if ns.TestKit then
 				r:Log(("share line: %s"):format(Text(ns.ShoulderCalibrationLine and ns.ShoulderCalibrationLine())))
 			end },
 			{ key = "measured", title = "with the measured sizes: where you sit, both sides (one click)", run = function(r)
+				if r.inside then return r:Skip("in a garrison or instance: where you sit can't be read here") end
 				r:Sleep(1.5) -- (back in after the run)
 				local ratios = BothSides(r, "measured", "m")
 				for _, side in ipairs({ "right", "left" }) do

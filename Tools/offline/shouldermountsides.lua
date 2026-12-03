@@ -174,6 +174,14 @@ Check(db.shoulderCamScales["mount17-right"] == nil and db.shoulderCalibrations.m
 Side("right")
 Check(ns.ShoulderModelScale("right") == ns.SHOULDER_MOUNT_SIDE_ESTIMATE.right, "after Reset the right side's the estimate again")
 
+-- A Calibrate side's "good": the spread allowed grows past a size of 1 (run
+-- qd6a3: mount 317's left 5.02, spread 0.129, was called redo; the right
+-- side's 0.50, spread 0.015, good).
+local Good = ns.ShoulderSideGood
+Check(Good and Good(5.02, 0.129, 4) and Good(0.50, 0.015, 4) and not Good(0.50, 0.08, 4)
+	and not Good(5.02, 0.4, 4) and not Good(5.02, 0.129, 2) and Good(1, 0.06, 3) and not Good(1, 0.061, 3),
+	"a side's readings agree: 5.02/0.129 good, 0.50/0.015 good, 0.50/0.08 not, 5.02/0.4 not, 2 readings not, 1/0.06 the edge")
+
 -- Off the mount: one size again.
 Mount(false)
 local backRight = Side("right")

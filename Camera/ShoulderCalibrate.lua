@@ -152,6 +152,13 @@ local function Middle(readings)
 	local middle = #list % 2 == 1 and list[(#list + 1) / 2] or (list[#list / 2] + list[#list / 2 + 1]) / 2
 	return middle, list[#list] - list[1], #list
 end
+-- A mount's side is good with enough readings that agree. (SPREAD is for a
+-- size near 1; a mount's left side is ~5 on retail's mount 317 (run qd6a3:
+-- 5.02, spread 0.129, 2.6%, as steady as its right side's 0.50/0.015), so
+-- past 1 the spread allowed grows with the size.)
+function ns.ShoulderSideGood(middle, spread, count)
+	return count >= SIDE_LEAST and spread <= SPREAD * math.max(1, middle)
+end
 -- A mount's two sizes for people: "Right 0.31 / Left 1.02".
 local function SidesText(sides)
 	local parts = {}
@@ -201,7 +208,7 @@ local function Finish(why)
 		for _, side in ipairs({ "right", "left" }) do
 			local middle, spread, count = Middle(done.sides[side])
 			if middle then
-				local good = count >= SIDE_LEAST and spread <= SPREAD
+				local good = ns.ShoulderSideGood(middle, spread, count)
 				sides[side] = { factor = tonumber(("%.2f"):format(middle)), spread = tonumber(("%.3f"):format(spread)),
 					readings = count, good = good }
 				shownSides[#shownSides + 1] = ("%s %.2f (%s, spread %.3f, %d)"):format(side, middle,
