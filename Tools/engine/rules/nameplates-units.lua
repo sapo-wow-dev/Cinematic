@@ -1475,4 +1475,16 @@ return {
     proof = "the user's screenshot (a druid's Entangling Roots on a Forest Spider: icon and its 10 right of the level box); exported Blizzard_NamePlateAuras.lua / UnitFrame.lua; platematch run 11 (the copy's row under the box, tapped grey read 0.8999)",
     source = "Tools/tests/plate-style-page.md",
   },
+  {
+    id = "forever.recent-allies",
+    area = "units",
+    clients = { "forever" },
+    api = { "C_RecentAllies.IsRecentAllyByGUID", "C_RecentAllies.GetRecentAllies", "C_RecentAllies.IsRecentAllyDataReady", "RECENT_ALLY_FONT_COLOR", "C_UIColor.GetColors" },
+    when = "out of a fight (in fights not tested: SecretArguments = AllowedWhenUntainted)",
+    rule = "Recent Allies works for addons: the list was ready at load (3 allies), IsRecentAllyByGUID said yes for each ally on it and no for yourself and a made-up GUID, about 0.0003 ms a call and no garbage. The game's color table (C_UIColor.GetColors, made into globals by Color.lua) has RECENT_ALLY_FONT_COLOR = 0.325, 0.788, 1 (#53c9ff), the light blue the user saw on recent allies' names over heads (by its name; the engine's head-name color itself can't be read). The chat icon for allies is the atlas friendslist-recentallies-yellow. GetRecentAllies' stateData.currentLocation is the ally's zone as GetRealZoneText words it (\"Burning Steppes\"), \"Offline\" for an offline ally.",
+    status = "tested",
+    tested = "2026-12-03",
+    proof = "/cine debug recentallies: qd565 (api 3/3, cost) and q9349 (color table, 330 colors), Stormwind, level 6 mage",
+    source = "Tools/features/requests.md",
+  },
 }

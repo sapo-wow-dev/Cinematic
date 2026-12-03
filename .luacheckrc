@@ -351,6 +351,7 @@ read_globals = {
 	"UnitInRaid",
 	"UnitIsInMyGuild",
 	"C_RecentAllies",
+	"C_UIColor",
 	"GetRaidRosterInfo",
 	"UnitDistanceSquared",
 	"UnitInRange",

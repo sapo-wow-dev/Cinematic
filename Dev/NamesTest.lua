@@ -319,3 +319,133 @@ ns.TestKit.Define({
 			run = Step(5) },
 	},
 })
+
+-- /cine debug recentallies: the probe for a Recent allies row on Name Style
+-- (2026-12-03: the game's names over heads show recent allies in a light
+-- blue; ours, up instead in CineMode, don't). Hands off, no ally needed near:
+--   1 api:    the system's switches, the list (asked for if not ready yet), and
+--             for each ally on it whether IsRecentAllyByGUID / ByFullName say
+--             yes; a stranger's and your own GUID; the cost of a call.
+--   2 plates: every player plate up now, whether the game calls it an ally and
+--             the Name Style row Cinematic puts its name in.
+-- Into CinematicDB.recentAlliesTestLog.
+local function AllyAsk(fn, ...)
+	local ok, value = pcall(fn, ...)
+	if not ok then return "error: " .. tostring(value) end
+	if issecretvalue and issecretvalue(value) then return "secret" end
+	return tostring(value)
+end
+
+local allyList = {}
+
+local function AlliesApi(r)
+	local api = C_RecentAllies
+	if not (api and api.IsRecentAllyByGUID) then return r:Skip("no C_RecentAllies on this client") end
+	r:Log(("supported %s, enabled %s, data ready %s"):format(AllyAsk(api.IsSystemSupported),
+		AllyAsk(api.IsSystemEnabled), AllyAsk(api.IsRecentAllyDataReady)))
+	if AllyAsk(api.IsRecentAllyDataReady) ~= "true" and api.TryRequestRecentAlliesData then
+		pcall(api.TryRequestRecentAlliesData)
+		for i = 1, 20 do
+			if AllyAsk(api.IsRecentAllyDataReady) == "true" then
+				r:Log(("data ready after asking, %.1f s"):format(i * 0.5))
+				break
+			end
+			r:Sleep(0.5)
+		end
+	end
+	local ok, list = pcall(api.GetRecentAllies)
+	list = ok and type(list) == "table" and list or {}
+	r:Log(("%d recent allies on the list"):format(#list))
+	wipe(allyList)
+	local agree, asked = 0, 0
+	for i, ally in ipairs(list) do
+		local c = ally.characterData or {}
+		local s = ally.stateData or {}
+		if c.guid then allyList[c.guid] = c.fullName or c.name or "?" end
+		if i <= 15 and c.guid then
+			asked = asked + 1
+			local byGuid = AllyAsk(api.IsRecentAllyByGUID, c.guid)
+			local byName = c.fullName and AllyAsk(api.IsRecentAllyByFullName, c.fullName) or "no name"
+			if byGuid == "true" then agree = agree + 1 end
+			r:Log(("ally %d: %s, %s; by GUID %s, by name %s; online %s, pinned %s; location %q"):format(i,
+				tostring(c.fullName), tostring(c.guid), byGuid, byName, tostring(s.isOnline),
+				AllyAsk(api.IsRecentAllyPinned, c.guid), tostring(s.currentLocation)))
+		end
+	end
+	-- (Can a plate hold wait for an online ally in your zone? Their location beside yours.)
+	r:Log(("you: zone %q, real zone %q, subzone %q, map %s"):format(tostring(GetZoneText()), tostring(GetRealZoneText()),
+		tostring(GetSubZoneText()), tostring(C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))))
+	local own = UnitGUID("player")
+	r:Log(("your own GUID: %s; a made-up player GUID: %s"):format(AllyAsk(api.IsRecentAllyByGUID, own),
+		AllyAsk(api.IsRecentAllyByGUID, "Player-0000-00000000")))
+	-- (The cost: a plate asks once as it comes up, Name Style's row kept per plate.)
+	local sample = next(allyList) or own
+	local before, kb = debugprofilestop(), collectgarbage("count")
+	for _ = 1, 1000 do pcall(api.IsRecentAllyByGUID, sample) end
+	local ms, garbage = debugprofilestop() - before, collectgarbage("count") - kb
+	r:Log(("1000 calls: %.3f ms (%.4f ms each), %.1f KB garbage"):format(ms, ms / 1000, garbage))
+	if #list == 0 then return r:Skip("no recent allies on this character's list: the yes answers untested") end
+	r:Verdict(agree == asked, ("IsRecentAllyByGUID says yes for %d of %d allies on the list"):format(agree, asked))
+end
+
+local function AlliesPlates(r)
+	local api = C_RecentAllies
+	if not (api and api.IsRecentAllyByGUID) then return r:Skip("no C_RecentAllies on this client") end
+	local players, allies = 0, 0
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		local okGuid, guid = pcall(UnitGUID, unit or "")
+		if okGuid and type(guid) == "string" and not (issecretvalue and issecretvalue(guid)) and guid:find("^Player%-") then
+			players = players + 1
+			local yes = AllyAsk(api.IsRecentAllyByGUID, guid)
+			if yes == "true" then allies = allies + 1 end
+			local row = ns.NameRowOf and plate.UnitFrame and AllyAsk(ns.NameRowOf, plate.UnitFrame, unit) or "?"
+			if players <= 25 or yes == "true" then
+				r:Log(("plate %s: %s; ally %s (on the list %s); can attack %s; name row %s"):format(tostring(unit),
+					AllyAsk(UnitName, unit), yes, allyList[guid] and "yes" or "no", AllyAsk(UnitCanAttack, "player", unit), row))
+			end
+		end
+	end
+	r:Log(("%d player plates up, %d of them recent allies"):format(players, allies))
+	r:Pass("plates read")
+end
+
+-- (Does the game's own color table, C_UIColor.GetColors (the globals like
+-- NORMAL_FONT_COLOR), have one for allies' or friends' names? Every color
+-- whose name has one of these words, with its value.)
+local COLOR_WORDS = { "ALLY", "ALLIES", "RECENT", "FRIEND", "PARTY", "RAID", "GROUP", "NAME", "UNIT",
+	"PLAYER", "BLUE", "REACTION", "SELECTION", "SOCIAL", "GUILD" }
+local function AlliesColors(r)
+	if not (C_UIColor and C_UIColor.GetColors) then return r:Skip("no C_UIColor.GetColors on this client") end
+	local ok, colors = pcall(C_UIColor.GetColors)
+	if not ok or type(colors) ~= "table" then return r:Fail("GetColors: " .. tostring(colors)) end
+	local hits = 0
+	for _, each in ipairs(colors) do
+		local tag, c = tostring(each.baseTag), each.color or {}
+		for _, word in ipairs(COLOR_WORDS) do
+			if tag:find(word, 1, true) then
+				hits = hits + 1
+				r:Log(("color %s: %.3f, %.3f, %.3f (%s)"):format(tag, c.r or -1, c.g or -1, c.b or -1,
+					c.GenerateHexColor and c:GenerateHexColor() or "?"))
+				break
+			end
+		end
+	end
+	r:Log(("%d colors in the game's table, %d named with those words"):format(#colors, hits))
+	r:Pass("colors read")
+end
+
+ns.TestKit.Define({
+	name = "recentallies",
+	key = "recentAlliesTest",
+	title = "Recent allies probe",
+	about = "can Name Style tell a recent ally's plate: the API's answers, its cost, the plates up now",
+	needs = "WoW Forever, out of a fight",
+	gamepad = false,
+	files = { "Plates/NameRowLook.lua", "Plates/PlateParts.lua" },
+	steps = {
+		{ key = "api", title = "the Recent allies list and its answers", handsOff = true, run = AlliesApi },
+		{ key = "plates", title = "player plates up now", handsOff = true, run = AlliesPlates },
+		{ key = "colors", title = "the game's color table: any for allies' names", handsOff = true, run = AlliesColors },
+	},
+})
