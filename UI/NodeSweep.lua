@@ -3494,7 +3494,8 @@ function ns.IsMinimapRevealed(now)
 		heldIntoFight = nil
 		return questie
 	end
-	if InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) then
+	local fighting = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
+	if fighting then
 		if heldIntoFight == nil then heldIntoFight = now - seenAt < HOLD end
 		if heldIntoFight then
 			seenAt = now
@@ -3503,10 +3504,18 @@ function ns.IsMinimapRevealed(now)
 	else
 		heldIntoFight = nil
 	end
+	-- (No new sweep in a fight: the minimap stays as the fight found it, swept
+	-- again once it's over (the frames' pass comes as the fight ends). In a
+	-- fight a sweep cost 0.05 ms a frame, 331 KB a second and frames of up to
+	-- 17.7 ms, 30 times its garbage standing still: bench perf otherloops,
+	-- run qa69e 2026-12-03. One already going finishes. ns.perfOld.fightSweep:
+	-- the old way, for the bench.)
+	local sweepNow = not fighting or (ns.perfOld and ns.perfOld.fightSweep)
 	-- (A sweep due: started as a job, its first points next frame from its own
 	-- driver, not inside the frames' pass, the rest over the frames after;
 	-- what it finds counts once it's done.)
-	if not sweepJob and now - sweptAt >= SWEEP_EVERY and (Minimap:GetEffectiveAlpha() < 0.99 or now - seenAt < HOLD) then
+	if sweepNow and not sweepJob and now - sweptAt >= SWEEP_EVERY
+		and (Minimap:GetEffectiveAlpha() < 0.99 or now - seenAt < HOLD) then
 		sweptAt = now
 		sweepJob = coroutine.create(Sweep)
 		sweepDriver:Show()
@@ -3515,7 +3524,7 @@ function ns.IsMinimapRevealed(now)
 	-- for the next sweep and the hold's end, Core.lua's ns.WakeFramesAt, not
 	-- only at its safety timer. 2026-12-03.)
 	if ns.WakeFramesAt then
-		if (Minimap:GetEffectiveAlpha() < 0.99 or now - seenAt < HOLD) then
+		if sweepNow and (Minimap:GetEffectiveAlpha() < 0.99 or now - seenAt < HOLD) then
 			ns.WakeFramesAt(sweptAt + SWEEP_EVERY, "end: minimap sweep due")
 		end
 		cursor.HoldEnd(now)

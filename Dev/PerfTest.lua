@@ -2792,6 +2792,385 @@ ns.TestKit.Define({
 		-- 30 s, then 30 s of a fight you start: each with the game's figure, ours,
 		-- what's left not timed, its frames over 1 and 3 ms, and the top rows the
 		-- new labels name (sections, and parts under older ones).
+		{ key = "otherloops", title = "every update loop outside the update tick: standing, walking, in a fight",
+			seconds = 100,
+			say = "Stand still out of a fight, hands off about 35 s; then start a fight (a training dummy or any mob) "
+				.. "and leave it to auto attack.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first (the fight comes last)") end
+				if ns.loopAudit then return r:Skip("another loop measure is running") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				r:Set("offWhileMoving", false) -- (walking stood in: CineMode must stay on; put back by the kit)
+				local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+					and Enum.AddOnProfilerMetric.LastTime
+				local TICK, DIRECTOR = "Core.lua main tick", "Director.lua camera director guard (raw)"
+				-- (A label from a Dev/ file: the kit's own, left out of the sums.)
+				local function Dev(label)
+					local file = tostring(label):match("([%w_]+)%.lua") or ""
+					return file:find("Test$") or file:find("^TestKit") or file:find("^TestQueue") or file:find("Probe$")
+						or file == "JumpWatch" or file == "MouseTurn" or file == "Sweep" or file == "ErrorWindow"
+				end
+				-- (The director's steps timed apart from its guard: the guard's row
+				-- holds them too, so the guard alone is its row less this one.)
+				local STEPS = "Director.lua steps (in the guard's row too)"
+				local function Window(label, seconds, old)
+					local frames, sum, counted, fighting = 0, 0, 0, 0
+					local director = ns.directorFrame
+					local step = ns.DirectorStep
+					if step then
+						ns.DirectorStep = function(...)
+							if not ns.loopAudit then return step(...) end
+							local kb0, t0 = collectgarbage("count"), debugprofilestop()
+							local scene = step(...)
+							ns.LoopAuditAdd(STEPS, debugprofilestop() - t0, collectgarbage("count") - kb0)
+							return scene
+						end
+					end
+					ns.perfOld = old
+					local orig, wrap, installed
+					wrap = function(self, elapsed)
+						local kb0, t0 = collectgarbage("count"), debugprofilestop()
+						if orig ~= installed then orig(self, elapsed) end
+						local ms = debugprofilestop() - t0
+						ns.LoopAuditAdd(DIRECTOR, ms, collectgarbage("count") - kb0)
+					end
+					-- (Kept for putBack: a step cut short stops it, and the audit.)
+					local reader = CreateFrame("Frame")
+					ns.perfLoopsReader = reader
+					reader:SetScript("OnUpdate", function()
+						frames = frames + 1
+						if InCombatLockdown() then fighting = fighting + 1 end
+						-- (The director sets its script as it wakes: wrapped again each time.
+						-- Its frame's SetScript is Modules.lua's timed one, which puts in a
+						-- wrapper of wrap, not wrap: compared with what the frame holds after
+						-- our SetScript, or orig became that wrapper and wrap called itself
+						-- until a stack overflow, every frame (q82ba froze the game).)
+						local now = director and director:GetScript("OnUpdate")
+						if now and now ~= installed and now ~= wrap then
+							orig = now
+							director:SetScript("OnUpdate", wrap)
+							installed = director:GetScript("OnUpdate")
+						end
+						if metric then
+							local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
+							if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+								sum, counted = sum + value, counted + 1
+							end
+						end
+					end)
+					ns.loopAudit = {}
+					r:Sleep(seconds)
+					local audit = ns.loopAudit or {}
+					ns.loopAudit = nil
+					ns.perfOld = nil
+					if step then ns.DirectorStep = step end
+					reader:SetScript("OnUpdate", nil)
+					ns.perfLoopsReader = nil
+					if director and orig and director:GetScript("OnUpdate") == installed then director:SetScript("OnUpdate", orig) end
+					local n = math.max(1, frames)
+					local rows, loopsMs, loopsKb = {}, 0, 0
+					for name, row in pairs(audit) do
+						local item = { label = name, msFrame = row.ms / n, perSecond = row.calls / seconds,
+							kbSecond = (row.kb or 0) / seconds, share = row.calls / n, worst = row.worst,
+							collected = row.collected or 0, dev = Dev(name) and true or nil }
+						rows[#rows + 1] = item
+						if name ~= TICK and name ~= STEPS and not item.dev then
+							loopsMs, loopsKb = loopsMs + item.msFrame, loopsKb + item.kbSecond
+						end
+					end
+					table.sort(rows, function(a, b) return a.msFrame > b.msFrame end)
+					local tick = audit[TICK]
+					local result = { label = label, seconds = seconds, frames = frames, fps = frames / seconds,
+						us = counted > 0 and sum / counted or nil, tick = tick and tick.ms / n or 0,
+						tickKb = tick and (tick.kb or 0) / seconds or 0, loopsMs = loopsMs, loopsKb = loopsKb, rows = rows,
+						fight = frames > 0 and fighting / frames or 0, cine = ns.lastCinematic and true or false,
+						moving = ns.playerMoving and true or false }
+					r:Log(("%s: %.0f fps, us %s ms a frame (the game's profiler); the update tick %.3f ms a frame %.1f KB a "
+						.. "second; the other loops %.3f ms a frame %.1f KB a second in all; CineMode %s, in a fight %.0f%% "
+						.. "of it"):format(label, result.fps, result.us and ("%.3f"):format(result.us) or "?", result.tick,
+						result.tickKb, loopsMs, loopsKb, tostring(result.cine), result.fight * 100))
+					for i, row in ipairs(rows) do
+						if i > 45 then r:Log(("    ... %d more"):format(#rows - 45)) break end
+						if row.label ~= TICK then
+							r:Log(("    %s: %.4f ms a frame, %.1f runs a second (%s), %.2f KB a second, worst %.2f ms%s%s")
+								:format(row.label, row.msFrame, row.perSecond,
+									row.share >= 0.95 and "EVERY FRAME" or ("%.0f%% of frames"):format(row.share * 100),
+									row.kbSecond, row.worst, row.collected > 0 and (", %d with a collection"):format(row.collected) or "",
+									row.dev and " (the test's own)" or ""))
+						end
+					end
+					return result
+				end
+				-- Each state twice: the 12-03 loop fixes turned back (ns.perfOld: no
+				-- minimap sweep in a fight, the director's walking step, the Shoulder
+				-- Cam's resting look, the Cooldown Missing / ring / stacks looks, the
+				-- target colors' pass), then as they are. The table is the new ones'.
+				local OLD = { fightSweep = true, walkStep = true, shoulderPoll = true, cdmPoll = true, targetPaint = true }
+				local SECONDS = 8
+				r:Prompt("Hands off: standing still 16 s, then a walk stood in 16 s.", nil, 36, nil, true)
+				r:Sleep(1)
+				local stillOld = Window("a standing still, old (fixes turned back)", SECONDS, OLD)
+				local still = Window("a standing still", SECONDS)
+				local moving, autoRunning = ns.playerMoving, ns.IsAutoRunning
+				-- (ns.IsAutoRunning clears a stood-in walk within a frame: stubbed, as walkpace's.)
+				ns.perfAutoRunning = autoRunning -- (putBack: a step cut short gets it back)
+				ns.IsAutoRunning = function() return false end
+				ns.playerMoving = true
+				r:Sleep(1)
+				local walkOld = Window("b walking (stood in), old", SECONDS, OLD)
+				local walk = Window("b walking (stood in)", SECONDS)
+				local held = ns.playerMoving == true
+				ns.IsAutoRunning, ns.playerMoving, ns.perfAutoRunning = autoRunning, moving, nil
+				r:Verdict(held, "walking stood in held through its windows (ns.playerMoving still true)")
+				r:Prompt("Your turn. Start a fight (a training dummy or any mob), then hands off: auto attack keeps it going.")
+				local fight, fightOld
+				if Within(r, 300, InCombatLockdown) then
+					r:Prompt("Hands off: the fight's loops measured 16 s.", nil, 20, nil, true)
+					r:Sleep(3) -- (its fade in done)
+					fightOld = Window("c in a fight, old", SECONDS, OLD)
+					fight = Window("c in a fight", SECONDS)
+					-- (No frames counted (offline, no frames run): nothing to judge.)
+					if fight.frames > 0 then
+						r:Verdict(fight.fight >= 0.9 and fightOld.fight >= 0.9, ("the fight held through its windows (%.0f%% / "
+							.. "%.0f%% of frames)"):format(fightOld.fight * 100, fight.fight * 100))
+					end
+				else
+					r:Log("no fight started in 5 minutes: the fight window left out")
+				end
+				-- Old against new, the fixed loops' files (ms a frame, runs a second, KB a second).
+				local FIXED = { "Director.lua", "NodeSweep.lua", "ShoulderCam.lua", "CooldownMissing.lua", "CooldownRing.lua",
+					"CooldownStacks.lua", "PlateParts.lua" }
+				local function FileSum(window, file)
+					local ms, runs, kb = 0, 0, 0
+					for _, row in ipairs(window and window.rows or {}) do
+						if row.label ~= STEPS and tostring(row.label):find(file, 1, true) == 1 then
+							ms, runs, kb = ms + row.msFrame, runs + row.perSecond, kb + row.kbSecond
+						end
+					end
+					return ms, runs, kb
+				end
+				local function RowOf(window, label)
+					for _, row in ipairs(window and window.rows or {}) do
+						if row.label == label then return row end
+					end
+				end
+				local fixedOld, fixedNew = 0, 0
+				for _, pair in ipairs({ { "still", stillOld, still }, { "walking", walkOld, walk }, { "fight", fightOld, fight } }) do
+					local name, old, new = pair[1], pair[2], pair[3]
+					if old and new then
+						local parts = {}
+						for _, file in ipairs(FIXED) do
+							local oms, oruns, okb = FileSum(old, file)
+							local nms, nruns, nkb = FileSum(new, file)
+							fixedOld, fixedNew = fixedOld + oms, fixedNew + nms
+							parts[#parts + 1] = ("%s %.4f -> %.4f ms (%.1f -> %.1f runs/s, %.1f -> %.1f KB/s)"):format(file, oms, nms,
+								oruns, nruns, okb, nkb)
+						end
+						r:Log(("ANSWER old -> new, %s: %s"):format(name, table.concat(parts, "; ")))
+						local function Split(window)
+							local guard, steps = RowOf(window, DIRECTOR), RowOf(window, STEPS)
+							return guard and guard.msFrame or 0, steps and steps.msFrame or 0, steps and steps.perSecond or 0
+						end
+						local og, os, osr = Split(old)
+						local ng, nsn, nsr = Split(new)
+						r:Log(("ANSWER director, %s: guard alone %.4f -> %.4f ms a frame, its steps %.4f -> %.4f (%.1f -> %.1f a "
+							.. "second); all loops %.3f -> %.3f, us %s -> %s"):format(name, og - os, ng - nsn, os, nsn, osr, nsr,
+							old.loopsMs, new.loopsMs, old.us and ("%.3f"):format(old.us) or "?", new.us and ("%.3f"):format(new.us) or "?"))
+					end
+				end
+				-- (Offline no frames run: nothing to judge.)
+				if still.frames > 0 then
+					r:Verdict(fixedNew < fixedOld, ("the fixed loops cost less: %.4f ms a frame over the windows, old %.4f")
+						:format(fixedNew, fixedOld))
+					local oms, oruns = FileSum(walkOld, "Director.lua")
+					local nms, nruns = FileSum(walk, "Director.lua")
+					local oStepsRow, nStepsRow = RowOf(walkOld, STEPS), RowOf(walk, STEPS)
+					local oSteps, nSteps = oStepsRow and oStepsRow.perSecond or 0, nStepsRow and nStepsRow.perSecond or 0
+					local walkCams = ns.DirectorWalkCamsWanted and ns.DirectorWalkCamsWanted()
+					local orbitAwake = ns.OrbitAsleep and not ns.OrbitAsleep()
+					r:Log(("walking director: %.4f -> %.4f ms a frame, %.1f -> %.1f guard runs a second, %.1f -> %.1f steps a "
+						.. "second; a Walk or Run camera picked %s, the orbit awake %s"):format(oms, nms, oruns, nruns, oSteps, nSteps,
+						tostring(walkCams), tostring(orbitAwake)))
+					-- (A Walk or Run camera picked, or the orbit awake (it steps it every frame): as before, by design.
+					-- No ns.DirectorWalkCamsWanted (nil): the walk step isn't in this build, nothing to judge.)
+					if walkCams == false and not orbitAwake and oSteps > 0 then
+						r:Verdict(nSteps < oSteps * 0.6, ("walking, the director steps less often: %.1f a second (old %.1f)")
+							:format(nSteps, oSteps))
+					end
+				end
+				if fight and fightOld and fight.frames > 0 then
+					local oms = FileSum(fightOld, "NodeSweep.lua")
+					local nms = FileSum(fight, "NodeSweep.lua")
+					r:Verdict(nms <= oms * 0.5 or oms < 0.002, ("in a fight, the minimap sweep: %.4f ms a frame (old %.4f)")
+						:format(nms, oms))
+				end
+				-- The table: every loop by its cost in the dearest window.
+				local windows = { still, walk, fight }
+				local names, byName = {}, {}
+				for w, window in pairs(windows) do
+					for _, row in ipairs(window.rows) do
+						if row.label ~= TICK and not row.dev then
+							local entry = byName[row.label]
+							if not entry then
+								entry = { label = row.label, top = 0 }
+								byName[row.label] = entry
+								names[#names + 1] = entry
+							end
+							entry[w] = row
+							if row.msFrame > entry.top then entry.top = row.msFrame end
+						end
+					end
+				end
+				table.sort(names, function(a, b) return a.top > b.top end)
+				local function Cell(row)
+					if not row then return "-" end
+					return ("%.4f ms %.1f KB/s %s"):format(row.msFrame, row.kbSecond,
+						row.share >= 0.95 and "every frame" or ("%.0f%%"):format(row.share * 100))
+				end
+				r:Log("ANSWER table (still | walking | fight): ms a frame, KB a second, share of frames it ran")
+				for i, entry in ipairs(names) do
+					if i > 40 then r:Log(("ANSWER ... %d more, under %.4f ms a frame"):format(#names - 40, entry.top)) break end
+					r:Log(("ANSWER %s: %s | %s | %s"):format(entry.label, Cell(entry[1]), Cell(entry[2]), Cell(entry[3])))
+				end
+				local function Sums(window)
+					if not window then return "-" end
+					return ("%.3f ms a frame, %.1f KB/s (the tick %.3f; us %s)"):format(window.loopsMs, window.loopsKb, window.tick,
+						window.us and ("%.3f"):format(window.us) or "?")
+				end
+				r:Log(("ANSWER other loops in all: still %s | walking %s | fight %s"):format(Sums(still), Sums(walk), Sums(fight)))
+				local client, build = Client()
+				local function Slim(window)
+					if not window then return nil end
+					local copy = {}
+					for k, v in pairs(window) do copy[k] = v end
+					local rows = {}
+					for i = 1, math.min(#window.rows, 40) do rows[i] = window.rows[i] end
+					copy.rows = rows
+					return copy
+				end
+				Save({ step = "otherloops", label = "update loops outside the update tick", at = time(), client = client,
+					build = build, still = Slim(still), walk = Slim(walk), fight = Slim(fight), stillOld = Slim(stillOld),
+					walkOld = Slim(walkOld), fightOld = Slim(fightOld) })
+				if still.frames > 0 then
+					r:Verdict(#names > 0, ("loops timed: %d outside the update tick"):format(#names))
+				end
+			end },
+		-- The camera director's guard, 2026-12-03: run q9a59 had it alone at
+		-- 0.035-0.044 ms a frame standing still, its steps 0.011. What of it:
+		-- a each part it asks every frame, x60 one a frame (ns.Pace worked out
+		-- afresh and kept, ns.NoteHeldCameraInput, ns.OrbitAsleep,
+		-- ns.PlayingCameraScript), ms and KB a call; b standing still 8 s, the
+		-- guard timed whole, and ns.Pace's fresh work counted by who paid for it
+		-- (the guard, or the update tick / plate keeper after it): whether the
+		-- guard's row is ns.Pace's, which the tick asks every frame anyway.
+		{ key = "guardsplit", title = "the camera director's guard: its parts, and who pays for ns.Pace",
+			seconds = 20, handsOff = true, say = "Stand still in CineMode, out of a fight; about 15 s. Hands off.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if not (ns.Pace and ns.directorFrame and ns.NoteHeldCameraInput and ns.OrbitAsleep) then
+					return r:Skip("the director or ns.Pace isn't loaded (Enable Cameras off?)")
+				end
+				local P = ns.Pace()
+				local results = {}
+				results.fresh = Bench(r, "guardpacefresh", "ns.Pace worked out afresh", ns.Pace,
+					{ before = function() P.at = -1 end })
+				results.kept = Bench(r, "guardpacekept", "ns.Pace kept (asked again the same frame)", ns.Pace,
+					{ before = function() ns.Pace() end })
+				-- (Since the guard fix, 2026-12-03: each old (ns.perfOld.guard: the
+				-- gamepad CVar read every frame, the orbit's script read back) then new.)
+				local OLD = { guard = true }
+				ns.perfOld = OLD
+				results.heldOld = Bench(r, "guardheldold", "ns.NoteHeldCameraInput, old", ns.NoteHeldCameraInput)
+				results.orbitOld = Bench(r, "guardorbitold", "ns.OrbitAsleep, old", ns.OrbitAsleep)
+				ns.perfOld = nil
+				results.held = Bench(r, "guardheld", "ns.NoteHeldCameraInput", ns.NoteHeldCameraInput)
+				results.orbit = Bench(r, "guardorbit", "ns.OrbitAsleep", ns.OrbitAsleep)
+				if ns.PlayingCameraScript then
+					results.script = Bench(r, "guardscript", "ns.PlayingCameraScript", ns.PlayingCameraScript)
+				end
+				-- (The orbit's kept answer matches its script: asleep exactly when no OnUpdate.)
+				local truth = ns.orbitFrame and ns.orbitFrame:GetScript("OnUpdate") == nil
+				r:Verdict(ns.OrbitAsleep() == truth, ("ns.OrbitAsleep's kept answer matches the orbit's script (%s, script "
+					.. "says %s)"):format(tostring(ns.OrbitAsleep()), tostring(truth)))
+				-- b: the guard whole, and ns.Pace's fresh work by who paid; old, then new.
+				local director, pace = ns.directorFrame, ns.Pace
+				local function Window(label, old)
+				local m = { frames = 0, guardMs = 0, guardRuns = 0, inGuard = false, freshGuard = 0, freshGuardMs = 0,
+					freshOther = 0, freshOtherMs = 0, label = label }
+				ns.perfOld = old
+				ns.perfPaceOrig = pace -- (putBack: a step cut short gets it back)
+				ns.Pace = function(...)
+					if P.at == GetTime() then return pace(...) end
+					local t0 = debugprofilestop()
+					local got = pace(...)
+					local ms = debugprofilestop() - t0
+					if m.inGuard then m.freshGuard, m.freshGuardMs = m.freshGuard + 1, m.freshGuardMs + ms
+					else m.freshOther, m.freshOtherMs = m.freshOther + 1, m.freshOtherMs + ms end
+					return got
+				end
+				-- (The director sets its script as it wakes: wrapped again each time,
+				-- compared with what the frame holds after our SetScript, as otherloops'.)
+				local orig, wrap, installed
+				wrap = function(self, elapsed)
+					m.inGuard = true
+					local t0 = debugprofilestop()
+					if orig ~= installed then orig(self, elapsed) end
+					m.guardMs, m.guardRuns = m.guardMs + debugprofilestop() - t0, m.guardRuns + 1
+					m.inGuard = false
+				end
+				local reader = CreateFrame("Frame")
+				ns.perfLoopsReader = reader -- (putBack stops it)
+				reader:SetScript("OnUpdate", function()
+					m.frames = m.frames + 1
+					local now = director:GetScript("OnUpdate")
+					if now and now ~= installed and now ~= wrap then
+						orig = now
+						director:SetScript("OnUpdate", wrap)
+						installed = director:GetScript("OnUpdate")
+					end
+				end)
+				r:Sleep(8)
+				reader:SetScript("OnUpdate", nil)
+				ns.perfLoopsReader = nil
+				ns.perfOld = nil
+				ns.Pace, ns.perfPaceOrig = pace, nil
+				if orig and director:GetScript("OnUpdate") == installed then director:SetScript("OnUpdate", orig) end
+				local n = math.max(1, m.frames)
+				m.guardFrame, m.paceFrame = m.guardMs / n, m.freshGuardMs / n
+				r:Log(("b %s, standing still 8 s, %d frames: the guard %.4f ms a frame (%d runs); ns.Pace worked out afresh "
+					.. "inside it %d times, %.4f ms a frame; elsewhere (the update tick, the plate keeper) %d times, %.4f ms a "
+					.. "frame"):format(label, m.frames, m.guardFrame, m.guardRuns, m.freshGuard, m.paceFrame, m.freshOther,
+					m.freshOtherMs / n))
+				return m
+				end
+				local old = Window("old", OLD)
+				local new = Window("new", nil)
+				local function Ms(res) return res and ("%.4f"):format(res.avg) or "?" end
+				r:Log(("ANSWER a call: ns.Pace afresh %s ms, kept %s, NoteHeldCameraInput %s (old %s), OrbitAsleep %s (old "
+					.. "%s), PlayingCameraScript %s"):format(Ms(results.fresh), Ms(results.kept), Ms(results.held),
+					Ms(results.heldOld), Ms(results.orbit), Ms(results.orbitOld), Ms(results.script)))
+				r:Log(("ANSWER the guard %.4f ms a frame (old %.4f), of it ns.Pace's fresh work %.4f (old %.4f; the update "
+					.. "tick asks it every frame anyway)"):format(new.guardFrame, old.guardFrame, new.paceFrame, old.paceFrame))
+				local client, build = Client()
+				Save({ step = "guardsplit", label = "camera director guard parts", at = time(), client = client, build = build,
+					m = new, old = old })
+				if new.frames > 0 then
+					r:Verdict(new.guardRuns > 0, ("the guard timed: %d runs in %d frames"):format(new.guardRuns, new.frames))
+				end
+				-- (No time read (offline, the clock stands still): nothing to judge.)
+				if old.guardFrame > 0 then
+					r:Verdict(new.guardFrame - new.paceFrame < (old.guardFrame - old.paceFrame) * 0.7, ("the guard less "
+						.. "ns.Pace: %.4f ms a frame, old %.4f"):format(new.guardFrame - new.paceFrame,
+						old.guardFrame - old.paceFrame))
+				end
+			end },
+		-- The profiler's "(not timed)", 2026-12-03 (Modules.lua ns.TimedFile: a
+		-- file's plain frames' events and scripts, hooks and timers timed as
+		-- "<file> <EVENT>", "<file> hook <name>", "<file> timer"...). 30 s after
+		-- the UI loaded (login builds left out), a normal recording standing still
+		-- 30 s, then 30 s of a fight you start: each with the game's figure, ours,
+		-- what's left not timed, its frames over 1 and 3 ms, and the top rows the
+		-- new labels name (sections, and parts under older ones).
 		{ key = "untimed", title = "what the profiler's \"(not timed)\" is: standing still, then in a fight",
 			seconds = 75,
 			say = "Stand still out of a fight, hands off about 30 s; then start a fight (a training dummy or any mob) "
@@ -3132,6 +3511,13 @@ ns.TestKit.Define({
 	putBack = function()
 		ns.perfOld = nil
 		if ns.perfHoverStubs then ns.perfHoverStubs() end -- (the hoverprobe step cut short: the real cursor back)
+		-- (The otherloops step cut short: its reader stopped, the audit off, the walk's stub gone.)
+		if ns.perfLoopsReader then
+			ns.perfLoopsReader:SetScript("OnUpdate", nil)
+			ns.perfLoopsReader, ns.loopAudit = nil, nil
+		end
+		if ns.perfAutoRunning then ns.IsAutoRunning, ns.perfAutoRunning = ns.perfAutoRunning, nil end
+		if ns.perfPaceOrig then ns.Pace, ns.perfPaceOrig = ns.perfPaceOrig, nil end -- (guardsplit cut short)
 		if ns.settleCheckSnoozed and ns.Unsnooze then -- (the settlecheck step cut short with CineMode off)
 			ns.settleCheckSnoozed = nil
 			ns.Unsnooze()

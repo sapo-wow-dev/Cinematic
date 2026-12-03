@@ -450,6 +450,86 @@ Plan (/perf dig, 4 agents, waits for the user's OK): hover answers kept across c
 set (target chain only for rows whose inputs changed, ~40 frames always walked); part timers made
 cheap; chat background fading in the cheap step.
 
+2026-12-03 every update loop outside the update tick (bench perf otherloops, run qa69e, Forever,
+Wetlands, level 31 druid, solo, CineMode on; each loop timed by the file:line that set it,
+Diagnostics.lua ns.loopAudit, with its KB; the camera director's guard wrapped by the step). 10 s
+each: standing still 92 fps, walking (stood in) 86 fps, a fight 102 fps.
+
+| | standing still | walking | fight |
+|---|---|---|---|
+| us (the game's profiler), ms a frame | 0.341 | 0.448 | 0.507 |
+| the update tick | 0.084 | 0.112 | 0.136 |
+| every other loop, in all | 0.165 (19 KB/s) | 0.227 (18 KB/s) | 0.271 (347 KB/s) |
+| left: events, timers, hooks | 0.092 | 0.109 | 0.100 |
+
+ms a frame, KB a second, share of frames it ran (EF = every frame); "-" = not running:
+
+| loop (file:line, name) | standing still | walking | fight |
+|---|---|---|---|
+| Director.lua guard + its steps (raw script) | 0.0425, 0.3, EF | 0.0674, 0.0, EF | 0.0343, 0.6, EF |
+| NodeSweep.lua:1650 Minimap sweep job | 0.0151, 10.1, 18% | 0.0167, 8.0, 15% | **0.0511, 330.9, 19%, worst 17.7 ms** |
+| SelfTextStyle.lua:437 your own numbers board | - | - | 0.0313, 0.0, 52% |
+| ShoulderCam.lua:4235 Shoulder Cam driver | 0.0222, 0.6, EF | 0.0268, 0.5, EF | 0.0154, 1.6, EF |
+| CooldownMissing.lua:518 Cooldown Missing pass (0.25 s timer) | 0.0159, 0.0, 4/s (~0.4 ms a look) | 0.0203 | 0.0141, 0.5 |
+| CombatTextStyle.lua:2117 combat text numbers | - | - | 0.0194, 0.0, EF |
+| Effects.lua:895 Plate keeper | - | - | 0.0187, 0.0, EF |
+| CameraScripts.lua:3399 Camera script watcher | 0.0062, 0.8, 9% | 0.0167, 1.8, 20% | 0.0104, 1.9, 17% |
+| PlateParts.lua:2922 Target colors | - | - | 0.0153, 0.3, EF |
+| CooldownRing.lua:707 Drain ring watch (0.25 s gate) | 0.0111, 0.3, EF | 0.0147, 0.3, EF | 0.0098, 0.3, EF |
+| CursorHide.lua:518 Cursor hide | 0.0118, 0.0, EF | 0.0136, 0.0, EF | 0.0094, 0.0, EF |
+| Frames.lua:11650 Cooldown numbers (0.5 s timer) | 0.0072, 0.0, 2/s | 0.0094 | 0.0063 |
+| PlateParts.lua:3964 Plate marks When check (0.5 s timer) | 0.0070, 3.8, 2/s | 0.0091, 4.0 | 0.0066, 7.4 |
+| ShoulderCam.lua:2899 Shoulder Cam self select | 0.0040, 1.0, 4% | 0.0059, 1.1 | 0.0004, 0.0 |
+| Core.lua:4023 Camera speed watch | 0.0047, 0.0, EF | 0.0057, 0.0, EF | 0.0042, 0.0, EF |
+| CooldownStacks.lua:217 Cooldown stacks (0.2 s gate) | 0.0045, 1.8, EF | 0.0052, 1.8, EF | 0.0039, 1.8, EF |
+| PlateParts.lua:228 Plate parts keeper | - | - | 0.0042, 0.2, EF |
+| ChatCopy.lua:465 Chat copy button | 0.0038, 0.0, 10% | 0.0051 | 0.0032 |
+| Chat.lua:1317 Server message watch | 0.0038, 0.2, 4% | 0.0045 | 0.0037, 0.8 |
+| Effects.lua:3491 Enemies in yd fade | 0.0014, 0.3, 5% | 0.0018 | 0.0037, 0.5 |
+| StylePages.lua:1741 a style preview's hover watch | 0.0021, 0.0, EF | 0.0024, EF | 0.0017, EF |
+| QuestGlow.lua:1319 quest giver look steps | 0.0010, 0.0, 6% | 0.0012 | 0.0012 |
+| the rest (RangeLooks, RangeHint, SelfText/CombatText gates, Vitals LowHealth.lua:2240, QuestGlow:1384) | under 0.001 each | | |
+
+Not running in this run (solo, no ring of plates, settings as they were): Heal Vision, orbit, Range
+Vision draws (1 run a second), Vitals (0.4 runs a second: not secret here), Frames follow you,
+Campfire, every hook on the game's frames (none ran). Not timed by the step: plain C_Timer tickers
+(Heal Vision plates 0.5 s, Find found frames, Time of day 1 s, the feature loop sync 1 s, the
+minimap button's glow...) and events: in the "left" row. Not known: how much of the director's
+row is its guard and how much its steps (Decide); why the minimap sweep makes 30 times the garbage
+in a fight (more dots heard? a sweep cut and started again?). Plan, ranked by ms saved, waits for
+the user's OK: no minimap Reveal sweep in a fight (0.05 ms, 330 KB/s, the 17.7 ms frames); the
+director's guard and steps split, then its walking step slower where no walk/run camera is wanted;
+the Shoulder Cam driver's resting frame reading the offset CVar only every POLL; Cooldown Missing,
+Drain ring and Cooldown stacks on events with a slow safety timer (their 0.25 / 0.2 s looks are
+0.25-0.4 ms each); Target colors on its hooks and a 0.5 s repaint, not every frame.
+
+Built (user OK "Build all five", 2026-12-03), measured run q9a59 (Forever, same place, each state 8 s
+with the fixes turned back by ns.perfOld, then 8 s as they are), ms a frame old -> new:
+Cooldown Missing (a pass on aura change or once a second) 0.021 -> 0.004 still, 0.013 -> 0.003 fight;
+Drain ring (a look a second) 0.017 -> 0.004; Cooldown stacks (0.2 s only while counting)
+0.005 -> 0.003, 1.8 -> 0.4 KB/s; Shoulder Cam (resting look 0.5 s, woken by the director's camera
+change) 0.032 -> 0.020 still, 0.023 -> 0.012 fight; Target colors (a pass 0.1 s apart and after a
+tint) PlateParts.lua 0.023 -> 0.012 fight. Every other loop in all: still 0.194 -> 0.169 (us 0.408 ->
+0.353), walking 0.230 -> 0.218 (us 0.453 -> 0.458, flat), fight 0.291 -> 0.261 (us 0.538 -> 0.498).
+Not shown: the minimap sweep in a fight (no sweep ran in either fight window, 0.000 both) and the
+director's walking step (a Walk or Run camera is picked on this profile: as before, by design).
+Found: the director's guard ALONE is 0.035-0.044 ms a frame standing still, its steps only 0.011
+(4-7 a second): the every-frame look before a step (ns.Pace, OrbitAsleep, PlayingCameraScript,
+NoteHeldCameraInput) is the cost, the next lead.
+
+Guard split (bench perf guardsplit, runs q7db3 and q225d, Forever, standing still in CineMode): the
+guard 0.052-0.057 ms a frame, of it ns.Pace's fresh work 0.016-0.018: the guard runs first in the
+frame and pays it every frame (100% of frames; the update tick then gets it kept), so that part
+only moves if the guard stops asking. A call (bench, one a frame, with ~0.003-0.006 ms of its own
+overhead, a kept ns.Pace 0.003, PlayingCameraScript 0.005-0.007): NoteHeldCameraInput 0.019-0.023,
+OrbitAsleep 0.017. Fix: the GamePadEnable CVar read once a second (Camera.lua PadState), OrbitAsleep
+by the frame type's own GetScript, not Modules.lua's timed wrapper. Measured q225d: NoteHeld 0.023
+-> 0.018 a call, OrbitAsleep 0.017 -> 0.014; the guard 0.057 -> 0.046 ms a frame (less ns.Pace
+0.039 -> 0.031). Its verdict (under 70% of old) FAILED: 78%. Not known: where the rest of the
+guard's ~0.03 ms a frame goes (a raw GetScript should be well under a microsecond: the bench's
+own overhead, or the guard's wrappers (ns.Profiled, Modules.lua's timed SetScript)?). Next probe:
+an empty function benched beside them, and the guard with its body emptied, to weigh the wrappers.
+
 2026-12-03 fix 36 (the user OK'd 2 and 3 of the frames pass plan above). (a) The frames pass's dirty
 set (Frames.lua tickTables.DirtyWalk): a frame's target worked out only where a row it goes by
 (hovered, triggered, auraOnly, pinged) moved since the last pass; every frame on a move of 28 inputs

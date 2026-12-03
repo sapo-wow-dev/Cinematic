@@ -42,6 +42,9 @@ ns.CooldownBuffActive = Active
 -- them as they end).
 local readNames = {} -- buff name -> "player" (yours) or "other" (anyone else's)
 local readDirty = true
+-- (A pass due at once: your auras changed, a fight ended, a load. Else one a
+-- second, below.)
+local passDue = true
 local function GetName(id)
 	if C_Spell and C_Spell.GetSpellName then return C_Spell.GetSpellName(id) end
 	return (GetSpellInfo(id))
@@ -389,6 +392,7 @@ do
 	events:RegisterEvent("PLAYER_ENTERING_WORLD")
 	events:SetScript("OnEvent", function(_, event)
 		readDirty = true
+		passDue = true
 		if event == "PLAYER_ENTERING_WORLD" and ns.CooldownBuffAlternativesReset then ns.CooldownBuffAlternativesReset() end
 	end)
 end
@@ -510,6 +514,18 @@ end
 -- (For the test: whether an icon is shown here.)
 function ns.CooldownMissingShownHere(icon) return shownHere[icon] == true end
 
+-- (A pass on its timer only with your auras changed since (passDue), or a
+-- second gone: what it shows goes by your auras, and the game hiding an
+-- icon is caught at once by its SetShown hook. Every 0.25 s it was ~0.4 ms
+-- a pass, 0.014-0.020 ms a frame (bench perf otherloops, run qa69e
+-- 2026-12-03). ns.perfOld.cdmPoll: every 0.25 s as before, for the bench.)
+local SAFETY_PASS = 1
+local passAt = 0
 if C_Timer and C_Timer.NewTicker then
-	C_Timer.NewTicker(0.25, ns.Profiled("Cooldown Missing pass", function() ns.Guard(ns.CooldownMissingPass) end))
+	C_Timer.NewTicker(0.25, ns.Profiled("Cooldown Missing pass", function()
+		local now = GetTime()
+		if not passDue and now - passAt < SAFETY_PASS and not (ns.perfOld and ns.perfOld.cdmPoll) then return end
+		passDue, passAt = false, now
+		ns.Guard(ns.CooldownMissingPass)
+	end))
 end

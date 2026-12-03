@@ -1757,7 +1757,14 @@ local function PadState()
 		return pad.on, pad.stick, pad.down
 	end
 	pad.at, pad.on, pad.stick, pad.down = now, false, false, false
-	if not (C_GamePad and C_GamePad.GetDeviceMappedState and GetCVarBool("GamePadEnable")) then
+	-- (Gamepad on or off read once a second, not every frame: asked every
+	-- frame by the camera director's guard (ns.NoteHeldCameraInput), the read
+	-- was most of its 0.019 ms a call, run q7db3 2026-12-03. Turned on in
+	-- Settings: seen within the second. ns.perfOld.guard: every frame.)
+	if now - (pad.cvarAt or -math.huge) >= 1 or (ns.perfOld and ns.perfOld.guard) then
+		pad.cvarAt, pad.cvarOn = now, GetCVarBool("GamePadEnable") and true or false
+	end
+	if not (C_GamePad and C_GamePad.GetDeviceMappedState and pad.cvarOn) then
 		return false, false, false
 	end
 	pad.on = true
@@ -4226,8 +4233,24 @@ local function OrbitMaySleep(s)
 		and o.special == nil and yawExtra == 0 and not idleZoom.active and not idleZoom.restoring
 		and not idleZoom.limitHeldTo and not ns.mouseSteering
 end
+-- (Read with the frame type's own GetScript, not the timed file's wrapper
+-- (Modules.lua: it maps a timed wrapper back to its handler, which a nil
+-- test doesn't need): the camera director's guard asks every frame, and it
+-- was 0.018 ms a call, run q7db3 2026-12-03. Field on our own frame: no new
+-- local (Camera.lua's main chunk is near the 200 cap). Where the type's
+-- methods aren't a table (offline): the wrapper, as before.
+-- ns.perfOld.guard: the wrapper, as before.)
+do
+	local meta = getmetatable(ns.orbitFrame)
+	local index = type(meta) == "table" and meta.__index
+	ns.orbitFrame.cineGetScript = type(index) == "table" and type(index.GetScript) == "function" and index.GetScript
+		or nil
+end
 function ns.OrbitAsleep()
-	return ns.orbitFrame:GetScript("OnUpdate") == nil
+	local frame = ns.orbitFrame
+	local get = frame.cineGetScript
+	if get and not (ns.perfOld and ns.perfOld.guard) then return get(frame, "OnUpdate") == nil end
+	return frame:GetScript("OnUpdate") == nil
 end
 function ns.WakeOrbit()
 	if not ns.OrbitAsleep() or not ns.OrbitOnUpdate then return end

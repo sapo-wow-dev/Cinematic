@@ -66,6 +66,14 @@ local function ShoulderOn()
 end
 
 local POLL = 0.2 -- seconds between checks for a pause (mounting, a camera starting)
+-- Resting (settled, nothing easing), the full look every REST_POLL instead:
+-- what pauses it comes by event (a mount, a form, a fight, a zone, a CVar)
+-- or by the camera director's decision (a camera of ours starting wakes it at
+-- once, ns.ShoulderRestWake). Resting cost 0.015-0.027 ms a frame, every
+-- frame, its full look 5 times a second (bench perf otherloops, run qa69e
+-- 2026-12-03). (ns.perfOld.shoulderPoll: the old way, for the bench.)
+-- (drive.REST_POLL, below: a field, not a local. The file's main chunk is
+-- at the game's 200 locals.)
 
 -- Where: its Show in row. Off there, it's paused (back behind you) as any
 -- other pause. Its rule to start with: not on a mount (a big mount's head
@@ -651,7 +659,7 @@ local ZOOM_EASE = 0.15
 -- frames' part on (the follower shown before). ticking: inside an awake
 -- frame, when the zoom and the offset are read once (Zoom, OffsetSetting).
 local OFFSET_CVAR = "test_cameraOverShoulder"
-local drive = { offset = false, follow = false, resting = false, ticking = false, checking = false }
+local drive = { offset = false, follow = false, resting = false, ticking = false, checking = false, REST_POLL = 0.5 }
 local function Zoom()
 	if not drive.ticking then return GetCameraZoom and GetCameraZoom() or 8 end
 	if drive.zoomNow == nil then drive.zoomNow = GetCameraZoom and GetCameraZoom() or 8 end
@@ -4250,7 +4258,7 @@ ns.SetOnUpdate(poller, ns.Profiled("Shoulder Cam driver", function(_, elapsed)
 		end
 		if zoom == drive.zoom and not look then
 			waited = waited + elapsed
-			if waited >= POLL then
+			if waited >= ((ns.perfOld and ns.perfOld.shoulderPoll) and POLL or drive.REST_POLL) then
 				waited = 0
 				if not RestLook() then Wake() end
 			end
@@ -4268,6 +4276,11 @@ ns.SetOnUpdate(poller, ns.Profiled("Shoulder Cam driver", function(_, elapsed)
 	end
 	drive.lastAt = now
 end))
+-- A camera of ours started or stopped (the director's decision): the resting
+-- driver's full look on its next frame, not up to REST_POLL later.
+function ns.ShoulderRestWake()
+	if drive.resting then waited = drive.REST_POLL end
+end
 -- The parts of the frames' look and of the driver's full look every POLL,
 -- each on its own, for /cine debug perf 9 to time (dev: which one costs).
 -- Asked standing still, settled: each leaves things as they were (the full

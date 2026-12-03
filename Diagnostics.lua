@@ -327,16 +327,21 @@ local function LoopLabel()
 	local file, line = stack:match("([%w_]+%.lua)\"?%]?:(%d+)")
 	return file and (file .. ":" .. line) or "?"
 end
-function ns.LoopAuditAdd(label, ms)
+-- kb (optional): Lua memory the call made; a call a collection step ran in
+-- (fewer KB after) counted apart, its memory unknown (perf bench otherloops).
+function ns.LoopAuditAdd(label, ms, kb)
 	local audit = ns.loopAudit
 	if not audit then return end
 	local row = audit[label]
 	if not row then
-		row = { calls = 0, ms = 0, worst = 0 }
+		row = { calls = 0, ms = 0, worst = 0, kb = 0, collected = 0 }
 		audit[label] = row
 	end
 	row.calls, row.ms = row.calls + 1, row.ms + ms
 	if ms > row.worst then row.worst = ms end
+	if kb then
+		if kb >= 0 then row.kb = row.kb + kb else row.collected = row.collected + 1 end
+	end
 end
 -- (state: a feature loop's own, so starting it over can bring it back: ns.FeatureLoop.)
 local function Protect(fn, hooked, label, state)
@@ -347,9 +352,13 @@ local function Protect(fn, hooked, label, state)
 	wrapped = function(frame, elapsed)
 		if state.dead then return end
 		self_, elapsed_ = frame, elapsed
-		local started = ns.loopAudit and debugprofilestop()
+		local started, kb0
+		if ns.loopAudit then kb0, started = collectgarbage("count"), debugprofilestop() end
 		local ok, err = xpcall(Run, LoopHandler)
-		if started then ns.LoopAuditAdd(label, debugprofilestop() - started) end
+		if started then
+			local ms = debugprofilestop() - started
+			ns.LoopAuditAdd(label, ms, collectgarbage("count") - kb0)
+		end
 		self_, elapsed_ = nil, nil
 		if ok then return end
 		if Harmless(err) then

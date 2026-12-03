@@ -87,6 +87,8 @@ local function Decide(why, onTick)
 	-- cozy camera's start.)
 	if ns.WakeScriptWatcher then ns.WakeScriptWatcher() end
 	if scene.cam ~= before and ns.WakeCampfireLoop then ns.WakeCampfireLoop() end
+	-- (And the resting Shoulder Cam: a camera starting pauses it at once.)
+	if scene.cam ~= before and ns.ShoulderRestWake then ns.ShoulderRestWake() end
 	stats.decides = stats.decides + 1
 	seen.still = ns.stillSince or false -- (its own change isn't news)
 	-- (A new camera, or none: on the Why window's Recent tab, with what started it.)

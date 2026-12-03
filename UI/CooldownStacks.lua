@@ -214,9 +214,21 @@ local watcher = CreateFrame("Frame")
 local since = 0
 -- (Timed: each look, not every frame's count. 2026-11-28 profiler audit.)
 watcher.Update = ns.Profiled("Cooldown stacks", Update)
+-- (Every 0.2 s while a count is up (its seconds left tick down), else once a
+-- second: nothing counted, only an icon coming or going to see (a cast shows
+-- at once, below). Every 0.2 s for everyone it was 0.004-0.005 ms a frame,
+-- 1.8 KB a second (bench perf otherloops, run qa69e 2026-12-03).
+-- ns.perfOld.cdmPoll: 0.2 s always, for the bench.)
+local function Counting()
+	for _, entry in ipairs(STACKING) do
+		if entry.stacks > 0 then return true end
+	end
+	return false
+end
 ns.SetOnUpdate(watcher, function(_, elapsed)
 	since = since + elapsed
 	if since < 0.2 then return end
+	if since < 1 and not Counting() and not (ns.perfOld and ns.perfOld.cdmPoll) then return end
 	since = 0
 	watcher.Update()
 end)

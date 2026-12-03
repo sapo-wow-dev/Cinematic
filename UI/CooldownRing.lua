@@ -704,9 +704,14 @@ local since = 0
 -- (Timed: each look, from the watch and from the events. The watch alone was,
 -- every frame a call: its average a sixtieth of a look's. 2026-11-28 audit.)
 watcher.Update = ns.Profiled("Drain ring watcher", Update)
+-- (The icon going on or off; amounts come by event, and so does a buff going
+-- on or off you (UNIT_AURA, a look at once). Once a second, not 4 times:
+-- each look ~0.25 ms, 0.010-0.015 ms a frame (bench perf otherloops, run
+-- qa69e 2026-12-03). ns.perfOld.cdmPoll: 0.25 s as before, for the bench.)
+local LOOK_EVERY = 1
 ns.SetOnUpdate(watcher, function(_, elapsed)
 	since = since + elapsed
-	if since < 0.25 then return end -- (the icon going on or off; amounts come by event)
+	if since < ((ns.perfOld and ns.perfOld.cdmPoll) and 0.25 or LOOK_EVERY) then return end
 	since = 0
 	watcher.Update()
 end)

@@ -2919,9 +2919,19 @@ do
 
 	local painter = CreateFrame("Frame")
 	painter:Hide()
+	-- (A pass PAINT_EVERY apart, and on the next frame after a tint is set
+	-- (paintSoon, TintTarget): the game painting a part over ours is caught
+	-- at once by its setter's hook, and our own name text blends the tint in
+	-- as it paints itself. Every frame it was 0.015 ms a frame in a fight
+	-- (bench perf otherloops, run qa69e 2026-12-03). ns.perfOld.targetPaint:
+	-- every frame as before, for the bench.)
+	local PAINT_EVERY = 0.1
+	local paintAt, paintSoon = 0, true
 	ns.SetOnUpdate(painter, ns.Profiled("Target colors", function()
 		-- (Everything painted again now and then, for changes no hook sees.)
 		local now = GetTime()
+		if not paintSoon and now - paintAt < PAINT_EVERY and not (ns.perfOld and ns.perfOld.targetPaint) then return end
+		paintAt, paintSoon = now, false
 		if now - doneAt > 0.5 then
 			doneAt = now
 			wipe(done)
@@ -3027,6 +3037,7 @@ do
 				tint[part] = nil
 			end
 		end
+		paintSoon = true
 		painter:Show()
 	end
 

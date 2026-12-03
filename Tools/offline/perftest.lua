@@ -36,19 +36,32 @@ local function RunClient(client)
 	GetTime = function() return now end
 	GetFramerate = function() return 60 end
 	C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
-	-- (The fightpace step's fight: from its "Start a fight" ask to the step's
-	-- end, as the player would; out of one otherwise.)
-	local fighting = false
-	InCombatLockdown = function() return fighting end
-	local function FightStandIn()
+	-- (A step's fight (fightpace, otherloops, any step that asks): from its
+	-- "Start a fight" ask to that step's end, as the player would; out of one
+	-- otherwise. Ended by fightpace's and otherloops' names only, a later
+	-- step's fight ran on into otherloops, which skipped "in a fight".)
+	-- (Every line since the last look, in order: a step's end and the next
+	-- step's start can come in one look, and the last line alone missed the end.)
+	-- (Read as it's asked too: a step's end and the next step's first ask
+	-- came in one timer run, so the next step saw the fight still on and
+	-- skipped, "in a fight".)
+	local fighting, seenLines = false, 0
+	local FightStandIn
+	InCombatLockdown = function() FightStandIn() return fighting end
+	function FightStandIn()
 		local log = CinematicDB and CinematicDB.perfTestLog
-		local last = log and log[#log]
-		if type(last) ~= "string" then return end
-		if last:find("Start a fight", 1, true) then fighting = true
-		elseif fighting and (last:find("step fightpace end", 1, true) or last:find("step otherloops end", 1, true)) then
-			fighting = false
+		if type(log) ~= "table" then return end
+		if #log < seenLines then seenLines = 0 end
+		for i = seenLines + 1, #log do
+			local line = log[i]
+			if type(line) == "string" then
+				if line:find("Start a fight", 1, true) then fighting = true
+				elseif fighting and line:find("step [%w_]+ end:") then fighting = false end
+			end
 		end
+		seenLines = #log
 	end
+	local directorRuns, loopErrors = 0, {}
 	local function Advance(seconds)
 		local stop = now + seconds
 		while now < stop do
@@ -64,6 +77,29 @@ local function RunClient(client)
 			-- (Step 16's meter, a frame each step while it measures.)
 			local meter = ns.perfTurnMeter
 			if meter and meter:IsShown() and meter:GetScript("OnUpdate") then meter:GetScript("OnUpdate")(meter, 0.05) end
+			-- (The otherloops step's reader a frame each step, and the camera
+			-- director's script after it, as the game runs them. The director set
+			-- awake through its file's timed SetScript (Modules.lua) when asleep:
+			-- q82ba froze the game, the step's wrap calling itself every frame.)
+			local reader = ns.perfLoopsReader
+			local read = reader and reader:GetScript("OnUpdate")
+			if read then
+				local director = ns.directorFrame
+				if director and not director:GetScript("OnUpdate") then
+					director:SetScript("OnUpdate", function() end)
+				end
+				-- (Counted whichever script it is, the stand-in or the director's own
+				-- awake one: a wrap calling itself errors, a stack overflow.)
+				local ok, err = pcall(read, reader, 0.05)
+				if ok then
+					local script = director and director:GetScript("OnUpdate")
+					if script then
+						ok, err = pcall(script, director, 0.05)
+						if ok then directorRuns = directorRuns + 1 end
+					end
+				end
+				if not ok then loopErrors[#loopErrors + 1] = tostring(err):sub(1, 120) end
+			end
 			-- (The minute after load: its watcher a frame each step, an event now and then.)
 			local watch = ns.perfLoadWatch
 			local onUpdate = watch and watch:GetScript("OnUpdate")
@@ -147,7 +183,7 @@ local function RunClient(client)
 	SetCVar("nameplateShowEnemyMinions", "0")
 	local plateBefore = ns.TestKit.PlateSnapshot()
 	ns.HandleSlash("debug perf")
-	Advance(600) -- (fightpace adds ~30 s, walkpace ~40 s; the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
+	Advance(1200) -- (fightpace adds ~30 s, walkpace ~40 s, otherloops ~60 s, guardsplit ~20 s, untimed ~70 s; the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
 	local log = CinematicDB.perfTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)
@@ -155,6 +191,11 @@ local function RunClient(client)
 	Check("idle step: the share logged in CineMode", Has(log, "in CineMode, standing still 20 s") ~= nil,
 		Has(log, "standing still") or Has(log, "idle"))
 	Check("no FAIL verdict", not Has(log, "verdict FAIL"), Has(log, "verdict FAIL"))
+	-- (otherloops, 2026-12-03: the director's own script still ran through the
+	-- step's wrap, never the wrap calling itself, and its row was measured.)
+	Check("otherloops: the director's script ran inside the wrap, no error", directorRuns > 0 and #loopErrors == 0,
+		("%d runs; %s"):format(directorRuns, loopErrors[1] or "no error"))
+	Check("otherloops: the director's row logged", Has(log, "Director%.lua camera director guard %(raw%): ") ~= nil)
 	local results = CinematicDB.perfResults or {}
 	for _, step in ipairs({ "frames", "listfull", "listkept", "plates", "friendrows", "questwalk", "questlive" }) do
 		Check("result saved: " .. step, results[step] ~= nil and results[step].client == client,
