@@ -231,6 +231,11 @@ for k, v in pairs(yours) do if cvars[k] ~= v then back = false end end
 Check("your settings put back", back and CinematicRecorderDB.yours == nil)
 local h = rec.header
 Check("header: client, zone, length", h.client == "forever" and h.zone == "Stormwind City" and tonumber(h.length) > 2, h.length)
+-- (When the UI loaded: the bench marks a job whose file was saved after it,
+-- Tools/sim/codechange.lua; no later than the recording's start.)
+Check("header: when the UI loaded, no later than the recording's date",
+	type(h.uiLoaded) == "string" and h.uiLoaded:match("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d:%d%d$") ~= nil
+	and h.uiLoaded <= h.date, tostring(h.uiLoaded) .. " / " .. tostring(h.date))
 Check("header: settings not on this client listed", h.absent:find("nameplateShowFriends", 1, true) ~= nil
 	and h.absent:find("floatingCombatTextCombatDamage", 1, true) ~= nil, h.absent)
 Check("header: the outside change named and flagged", h.changedByOthers:find("nameplateShowFriendlyPlayers x1", 1, true) ~= nil

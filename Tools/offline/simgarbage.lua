@@ -16,6 +16,24 @@ local function Check(name, ok, detail)
 	if not ok then fails = fails + 1 end
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
+-- A row whose code was saved since its minute's game loaded it (calibrate.lua's
+-- and garbage.lua's CHANGED, Tools/sim/codechange.lua): SKIP, neither PASS nor
+-- FAIL, the minute can't weigh today's code (2026-12-03, the user: "our
+-- simulator and fixes are getting out of sync"). Changed(text): each CHANGED
+-- row's file and time from a report, for the SKIP line.
+local function Changed(text)
+	local list = {}
+	for name, where in tostring(text):gmatch("\nCHANGED ([^\n]-): ([^\n]+)") do list[name] = where end
+	return list
+end
+local function Weigh(name, verdict, ok, detail, where)
+	if verdict == "CHANGED" then
+		print(("SKIP %s: its code changed since the minute's game loaded it (%s), not weighed: record the minute "
+			.. "again on this code"):format(name, tostring(where or "?")))
+		return
+	end
+	Check(name, ok, detail)
+end
 
 -- The game's rows, q7560 (2026-12-02 15:38, Forever, the level 29 druid in
 -- Wetlands, standing still, CineMode, 104 fps; it replaced qdb57, measured
@@ -112,7 +130,8 @@ end)(), out:sub(1, 400))
 for _, row in ipairs(GAME) do
 	local name = row[1]
 	if HELD[name] then
-		Check(("%s within 2x a call of the game's (%s)"):format(name, HELD[name]), verdicts[name] == "ok", verdicts[name])
+		Weigh(("%s within 2x a call of the game's (%s)"):format(name, HELD[name]), verdicts[name], verdicts[name] == "ok",
+			verdicts[name], Changed(out)[name])
 	else
 		print(("NOTE %s: %s, not checked: %s"):format(name, tostring(verdicts[name]), OFF[name] or "?"))
 	end
@@ -300,11 +319,12 @@ do
 		out:find("game: [%d.]+ KB a second in the rows") ~= nil, out:match("bench: [^\n]*"))
 	for name, why in pairs(FIGHT_HELD) do
 		local row = rows[name]
-		Check(("the fight: %s within 2x a call of the game's (%s)"):format(name, why), row and row.verdict == "ok",
-			row and row.verdict)
+		local where = Changed(out)[name]
+		Weigh(("the fight: %s within 2x a call of the game's (%s)"):format(name, why), row and row.verdict,
+			row and row.verdict == "ok", row and row.verdict, where)
 		if row and row.game >= 0.02 then
-			Check(("the fight: %s runs within 2x of the game's pace (calls a frame)"):format(name),
-				row.bench >= row.game / 2 and row.bench <= row.game * 2, ("%.2f vs %.2f"):format(row.bench, row.game))
+			Weigh(("the fight: %s runs within 2x of the game's pace (calls a frame)"):format(name), row.verdict,
+				row.bench >= row.game / 2 and row.bench <= row.game * 2, ("%.2f vs %.2f"):format(row.bench, row.game), where)
 		end
 	end
 	for name, why in pairs(FIGHT_OFF) do
@@ -328,8 +348,8 @@ do
 	local text = file and file:read("*a") or ""
 	if file then file:close() end
 	local game, bench, verdict = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-CooldownFlash\n")
-	Check("the flash on ready runs at the game's pace (CooldownFlash, runs a second within 10%)", verdict == "ok",
-		("%s vs the game's %s"):format(tostring(bench), tostring(game)))
+	Weigh("the flash on ready runs at the game's pace (CooldownFlash, runs a second within 10%)", verdict,
+		verdict == "ok", ("%s vs the game's %s"):format(tostring(bench), tostring(game)), Changed(text).CooldownFlash)
 	local keeper = text:match("\n%s*[%d.]+%s+([%d.]+)%s+plate keeper: plates checked")
 	print(("NOTE the flash minute: the plate keeper checked %s faded plates a second on the bench, the game's 237.6: "
 		.. "q219d was recorded before the game's faded plate pool was (checked on the pool minute below), "
@@ -351,13 +371,14 @@ do
 	local text = file and file:read("*a") or ""
 	if file then file:close() end
 	local game, bench, verdict = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-Plate keeper\n")
-	Check("the plate keeper runs at the game's pace with the game's faded plate pool (within 10%)", verdict == "ok",
-		("%s vs the game's %s"):format(tostring(bench), tostring(game)))
+	local where = Changed(text)["Plate keeper"]
+	Weigh("the plate keeper runs at the game's pace with the game's faded plate pool (within 10%)", verdict,
+		verdict == "ok", ("%s vs the game's %s"):format(tostring(bench), tostring(game)), where)
 	local gameChecked, benchChecked = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+plate keeper: plates checked")
 	gameChecked, benchChecked = tonumber(gameChecked), tonumber(benchChecked)
-	Check("the plate keeper checks within 1.5x of the game's plates a second",
+	Weigh("the plate keeper checks within 1.5x of the game's plates a second", verdict,
 		gameChecked and benchChecked and benchChecked >= gameChecked / 1.5 and benchChecked <= gameChecked * 1.5,
-		("%s vs the game's %s"):format(tostring(benchChecked), tostring(gameChecked)))
+		("%s vs the game's %s"):format(tostring(benchChecked), tostring(gameChecked)), where)
 end
 
 -- The Forever range minute (q77f9, 2026-12-03 06:05, a fight by mobs, plates
@@ -374,23 +395,25 @@ do
 	local file = io.open("Tools/sim/calibration/calibrate-range-forever.txt")
 	local text = file and file:read("*a") or ""
 	if file then file:close() end
-	local game, bench = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+%S+[^\n]-Enemies in yd fade\n")
+	local game, bench, verdict = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-Enemies in yd fade\n")
 	game, bench = tonumber(game), tonumber(bench)
-	Check("Enemies in yd fade runs within 25% of the game's pace with the recorded range answers",
+	local changed = Changed(text)
+	Weigh("Enemies in yd fade runs within 25% of the game's pace with the recorded range answers", verdict,
 		game and bench and game > 0 and math.abs(bench - game) / game <= 0.25,
-		("%s vs the game's %s"):format(tostring(bench), tostring(game)))
+		("%s vs the game's %s"):format(tostring(bench), tostring(game)), changed["Enemies in yd fade"])
 	-- (RangeHint on the game's range checks, C_Spell.EnableSpellRangeCheck on
 	-- the bench since 2026-12-03: without it, it polled every frame, its
 	-- :1113 loop 72.98/s bench-only and the :947 one never ran.)
 	-- (Its loops added up: a loop is named by its line, which moves as
 	-- RangeHint.lua is edited after the recording, 947 to 949 the same day.)
-	local hintGame, hintBench = 0, 0
-	for g, b in text:gmatch("\n%s*([%d.]+)%s+([%d.]+)%s+[^\n]-loop RangeHint%.lua:%d+") do
+	local hintGame, hintBench, hintVerdict, hintWhere = 0, 0, nil, nil
+	for g, b, v, loop in text:gmatch("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-(loop RangeHint%.lua:%d+)") do
 		hintGame, hintBench = hintGame + tonumber(g), hintBench + tonumber(b)
+		if v == "CHANGED" then hintVerdict, hintWhere = v, changed[loop] end
 	end
-	Check("RangeHint runs on the game's range checks, as in the game: its loops at the game's pace (within 25%), "
-		.. "no per-frame polling", hintGame > 0 and math.abs(hintBench - hintGame) / hintGame <= 0.25,
-		("%.2f vs the game's %.2f"):format(hintBench, hintGame))
+	Weigh("RangeHint runs on the game's range checks, as in the game: its loops at the game's pace (within 25%), "
+		.. "no per-frame polling", hintVerdict, hintGame > 0 and math.abs(hintBench - hintGame) / hintGame <= 0.25,
+		("%.2f vs the game's %.2f"):format(hintBench, hintGame), hintWhere)
 end
 
 -- The Forever minute with the pool's frames taken (q7b26, 2026-12-03 06:23, a
@@ -408,8 +431,9 @@ do
 	local text = file and file:read("*a") or ""
 	if file then file:close() end
 	local game, bench, verdict = text:match("\n%s*([%d.]+)%s+([%d.]+)%s+(%S+)[^\n]-Plate keeper\n")
-	Check("the plate keeper runs at the game's pace with the pool's frames taken when the game took them (within 10%)",
-		verdict == "ok", ("%s vs the game's %s"):format(tostring(bench), tostring(game)))
+	Weigh("the plate keeper runs at the game's pace with the pool's frames taken when the game took them (within 10%)",
+		verdict, verdict == "ok", ("%s vs the game's %s"):format(tostring(bench), tostring(game)),
+		Changed(text)["Plate keeper"])
 end
 
 -- The retail minute (simhere, 2026-12-03 05:24, Silvermoon, the level 90
@@ -480,14 +504,15 @@ do
 			out:find("saved settings: [^\n]*\\_retail_\\") ~= nil, out:match("== garbage by job[^\n]*"))
 		for name, why in pairs(HERE_HELD) do
 			local row = rows[name]
-			Check(("the retail minute: %s within 2x a call of the game's (%s)"):format(name, why),
-				row and row.verdict == "ok", row and row.verdict)
+			Weigh(("the retail minute: %s within 2x a call of the game's (%s)"):format(name, why), row and row.verdict,
+				row and row.verdict == "ok", row and row.verdict, Changed(out)[name])
 		end
 		-- (Off, but never again over the game's: the stub's raid marker on
 		-- every plate made it 33x.)
 		local roll = rows["Plates refresh step"]
-		Check("the retail minute: Plates refresh step no more than 2x the game's a call (was 33x: a raid marker on "
-			.. "every unit)", roll and roll.bench <= roll.game * 2, roll and ("%.3f vs %.3f"):format(roll.bench, roll.game))
+		Weigh("the retail minute: Plates refresh step no more than 2x the game's a call (was 33x: a raid marker on "
+			.. "every unit)", roll and roll.verdict, roll and roll.bench <= roll.game * 2,
+			roll and ("%.3f vs %.3f"):format(roll.bench, roll.game), Changed(out)["Plates refresh step"])
 		for name, why in pairs(HERE_OFF) do
 			local row = rows[name]
 			print(("NOTE the retail minute: %s: %s, not checked: %s"):format(name, row and row.verdict or "?", why))
@@ -516,6 +541,35 @@ do
 	local kb = (collectgarbage("count") - a) / 100
 	collectgarbage("restart")
 	Check("strsplit: a GUID split again makes no garbage (its pieces already strings)", kb < 0.01, ("%.4f KB"):format(kb))
+end
+
+-- What tells which rows' code changed since their minute (Tools/sim/
+-- codechange.lua): a job's file from its "<file>.lua:<line>" or its profiler
+-- name; files saved after the minute's game loaded them, by time on disk.
+do
+	local CodeChange = dofile("Tools/sim/codechange.lua")
+	local lines = { "F\tVisions/RangeHint.lua\t2026-12-03 06:29:31", "N\tPlate keeper\tEffects.lua",
+		"N\tCore events\tCore.lua", "F\tCore.lua\t2026-12-03 06:40:00" }
+	local i = 0
+	local c = CodeChange.FromLines("2026-12-03 06:20:00", "loaded", function() i = i + 1 return lines[i] end)
+	Check("codechange: a loop's file from its name, a profiler name's file, an unchanged one nil",
+		c.For("loop RangeHint.lua:949") == "Visions/RangeHint.lua" and c.For("frame: SetOnUpdate Visions/RangeHint.lua:949")
+		== "Visions/RangeHint.lua" and c.For("Core events (under Update tick)") == "Core.lua" and c.For("Plate keeper") == nil
+		and c.For("loop QuestGlow.lua:1274") == nil, tostring(c.For("Plate keeper")))
+	Check("codechange: the header line names each changed file and its time",
+		c.Summary():find("2 of Cinematic's files changed since the game loaded it (2026-12-03 06:20:00)", 1, true) ~= nil
+		and c.Summary():find("Visions/RangeHint.lua 06:29", 1, true) ~= nil, c.Summary())
+	local old = CodeChange.Load({ date = "2000-01-01 00:00:00" })
+	local future = CodeChange.Load({ uiLoaded = "2999-01-01 00:00:00", date = "2000-01-01 00:00:00" })
+	Check("codechange: on disk, every file changed since 2000 (Plate keeper's Effects.lua found by name); none after "
+		.. "2999; the UI's load time used over the recording's date; no date, nothing said",
+		old and old.For("Plate keeper") == "Effects.lua" and old.basis == "recorded"
+		and old.Summary():find("since the minute was recorded (2000-01-01 00:00:00; ", 1, true) ~= nil
+		and future and #future.files == 0 and future.basis == "loaded" and CodeChange.Load({}) == nil,
+		old and #old.files)
+	local before = fails
+	Weigh("codechange: a CHANGED row is skipped", "CHANGED", false, nil, "Visions/RangeHint.lua 06:29")
+	Check("codechange: a CHANGED row is skipped, not failed", fails == before)
 end
 
 print(fails == 0 and "all passed" or (fails .. " failed"))

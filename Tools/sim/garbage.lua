@@ -209,12 +209,20 @@ if game then
 	Say("-- the game's rows (garbage by row), the bench's beside them: KB a call within 2x is ok")
 	Say("%9s %9s %10s %10s %8s %8s %-9s  %s", "game KB/s", "bench", "game KB/c", "bench", "game c/f", "bench", "per call",
 		"row")
-	local ok, off = 0, 0
+	-- (A row whose file changed since the game loaded it: CHANGED, not weighed.)
+	local changes = dofile("Tools/sim/codechange.lua").Load(h)
+	Say("%s", changes and changes.Summary() or "code: the minute has no date: changes since it can't be told")
+	local ok, off, changedRows = 0, 0, {}
 	for _, rowName in ipairs(game.order) do
 		local g = game.kb[rowName]
 		local b = BenchRow(rowName)
 		local verdict
-		if not b then
+		local changedPath, changedWhen
+		if changes then changedPath, changedWhen = changes.For(rowName) end
+		if changedPath then
+			verdict = "CHANGED"
+			changedRows[#changedRows + 1] = ("CHANGED %s: %s %s"):format(rowName, changedPath, changedWhen)
+		elseif not b then
 			verdict, off = "NO RUN", off + 1
 		elseif g.kbCall <= 0 and b.kbCall <= 0 then
 			verdict, ok = "ok", ok + 1
@@ -229,7 +237,9 @@ if game then
 		Say("%9.2f %9.2f %10.3f %10.3f %8.2f %8.2f %-9s  %s%s", g.kbs, b and b.kbs or 0, g.kbCall, b and b.kbCall or 0,
 			g.perFrame, b and b.perFrame or 0, verdict, rowName, g.parent and (" (under " .. g.parent .. ")") or "")
 	end
-	Say("%d of %d rows within 2x a call", ok, ok + off)
+	Say("%d of %d rows within 2x a call%s", ok, ok + off,
+		#changedRows > 0 and (", %d CHANGED (not weighed)"):format(#changedRows) or "")
+	for _, line in ipairs(changedRows) do Say("%s", line) end
 	if next(game.ms) then
 		Say("")
 		Say("-- time: the game's ms a frame and its order; the bench's os.clock ms a frame and its order (NOT calibrated)")

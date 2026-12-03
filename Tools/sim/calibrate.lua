@@ -122,6 +122,7 @@ local function FightRows(ns)
 end
 
 local Bench = dofile("Tools/sim/bench.lua")
+local CodeChange = dofile("Tools/sim/codechange.lua")
 local anyOff = false
 for _, name in ipairs(names) do
 	local scenario = dofile(DIR .. "/" .. name .. ".lua")
@@ -160,12 +161,16 @@ for _, name in ipairs(names) do
 	for jobName, job in pairs(bench.jobs) do
 		if game[jobName] or job.runs / seconds >= LOW then all[jobName] = true end
 	end
-	local ok, off, low, unnamed = 0, 0, 0, 0
+	-- (A job whose file changed since the game loaded it: CHANGED, not weighed.)
+	local changes = CodeChange.Load(h)
+	local ok, off, low, unnamed, changed = 0, 0, 0, 0, 0
 	for jobName in pairs(all) do
 		local g = tonumber(game[jobName]) or 0
 		local job = bench.jobs[jobName]
 		local b = job and job.runs / seconds or 0
 		local verdict
+		local changedPath, changedWhen
+		if changes then changedPath, changedWhen = changes.For(jobName) end
 		-- (The bench's own entries for code with no profiler name, an OnUpdate,
 		-- handler or timer not inside a section: the game's profiler can't
 		-- count those, so they can't be weighed here.)
@@ -176,6 +181,8 @@ for _, name in ipairs(names) do
 			verdict, low = "low", low + 1
 		elseif entry and not game[jobName] then
 			verdict, unnamed = "unnamed", unnamed + 1
+		elseif changedPath then
+			verdict, changed = "CHANGED", changed + 1
 		elseif not game[jobName] then
 			verdict, off = "BENCH ONLY", off + 1
 		elseif b == 0 then
@@ -185,7 +192,7 @@ for _, name in ipairs(names) do
 		else
 			verdict, off = ("OFF %+.0f%%"):format((b - g) / g * 100), off + 1
 		end
-		rows[#rows + 1] = { jobName, g, b, verdict }
+		rows[#rows + 1] = { jobName, g, b, verdict, changedPath, changedWhen }
 	end
 	table.sort(rows, function(a, b)
 		local x, y = math.max(a[2], a[3]), math.max(b[2], b[3])
@@ -206,7 +213,9 @@ for _, name in ipairs(names) do
 			h.unsureMarked and "marked, replayed as the game's" or "left out by this older recording", h.unsureCalls)
 	end
 	Say("names: %d ok (within %d%%), %d off, %d too few to weigh (under %.1f/s both), %d with no profiler name"
-		.. " (bench entries the game can't count)", ok, TOLERANCE * 100, off, low, LOW, unnamed)
+		.. " (bench entries the game can't count), %d CHANGED (their code saved since the game loaded it)", ok,
+		TOLERANCE * 100, off, low, LOW, unnamed, changed)
+	Say("%s", changes and changes.Summary() or "code: the minute has no date: changes since it can't be told")
 	local standIns, calls, unmapped = 0, 0, 0
 	for _ in pairs(frameMap or {}) do standIns = standIns + 1 end
 	for _, n in pairs(bench.count.gameCalls) do calls = calls + n end
@@ -255,6 +264,10 @@ for _, name in ipairs(names) do
 	Say("-- the profiler's counts, a second (why things ran): game, bench%s", next(gameCounts) and ""
 		or " (this minute was recorded before the test saved the game's: bench only)")
 	for _, row in ipairs(countRows) do Say("%10.2f %10.2f  %s", row[2], row[3], row[1]) end
+	Say("-- CHANGED: the row's file saved since the game loaded it (not weighed; record the minute again):")
+	for _, row in ipairs(rows) do
+		if row[4] == "CHANGED" then Say("CHANGED %s: %s %s", row[1], tostring(row[5]), tostring(row[6])) end
+	end
 	Say("-- no profiler name (runs a second on the bench; give the code a name to weigh it):")
 	for _, row in ipairs(rows) do
 		if row[4] == "unnamed" then Say("%10s %10.2f  %s", "", row[3], row[1]) end
@@ -263,7 +276,7 @@ for _, name in ipairs(names) do
 	local f = assert(io.open(path, "w"))
 	f:write(table.concat(out, "\n"), "\n")
 	f:close()
-	for k = 1, 6 do print(out[k]) end
+	for k = 1, 7 do print(out[k]) end
 	print("  -> " .. path)
 	if off > 0 or errors > 0 then anyOff = true end
 end

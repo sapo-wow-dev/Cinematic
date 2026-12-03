@@ -18,6 +18,12 @@ local Core = ns.SimCore
 
 local MAX_SECONDS, MAX_BYTES = 300, 4 * 1024 * 1024 -- (stops itself past either, and says so)
 local SNAPSHOT_EVERY = 0.2 -- (seconds; /simrec every)
+-- When the UI loaded (this file runs at each login or /reload): the game runs
+-- the code it loaded then, so the bench marks a job whose file changed after
+-- it (header.uiLoaded; Tools/sim/codechange.lua). The recording's own date
+-- isn't enough: a file saved between the /reload and the recording was never
+-- run by the game.
+local LOADED_AT = GetTime()
 
 local function Say(text)
 	DEFAULT_CHAT_FRAME:AddMessage("|cffe0b050Recorder:|r " .. text)
@@ -154,6 +160,7 @@ local function Start(name, note)
 	local r = { name = name, client = ClientName(), lines = {}, frames = {}, changed = {},
 		header = { name = name, note = note or "", client = ClientName(), version = tostring(version),
 			build = tostring(build), toc = tostring(toc), date = date("%Y-%m-%d %H:%M:%S"),
+			uiLoaded = date("%Y-%m-%d %H:%M:%S", time() - math.floor(GetTime() - LOADED_AT)),
 			zone = tostring(GetRealZoneText() or ""), subzone = tostring(GetSubZoneText() or "") } }
 	SetAll(r)
 	Core.readCombatLog = CinematicRecorderDB.readCombatLog == true
