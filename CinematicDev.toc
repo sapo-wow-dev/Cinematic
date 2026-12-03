@@ -349,6 +349,7 @@ Dev\CdmRoundTest.lua
 Dev\LoadPartsTest.lua
 Dev\GatingTest.lua
 Dev\PageCostTest.lua
+Dev\MemorySizeTest.lua
 Dev\ProfilePartsTest.lua
 Dev\LevelEmoteTest.lua
 Dev\EmoteSpotTest.lua

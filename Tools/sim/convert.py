@@ -83,22 +83,36 @@ def listed(value):
 
 
 def calibration_files():
-    """(client, path) for each client's dev copy saved file (the calibration test's)."""
+    """(client, path) for each client's calibration minutes: the store's own
+    saved file (CinematicCalibration.lua, since 2026-12-03), and the dev
+    copy's (CinematicDev.lua, where they were before; empty once moved). The
+    store comes last, so its minute wins over an old one of the same name."""
     out = []
     for client, folder in CLIENT_DIRS.items():
-        for path in glob.glob(os.path.join(WOW, folder, "WTF", "Account", "*", "SavedVariables", "CinematicDev.lua")):
-            out.append((client, path))
+        for name in ("CinematicDev.lua", "CinematicCalibration.lua"):
+            for path in glob.glob(os.path.join(WOW, folder, "WTF", "Account", "*", "SavedVariables", name)):
+                out.append((client, path))
     return out
+
+
+# Where the calibration minutes are, in the order looked for.
+CALIBRATION_ROOTS = (("CinematicCalibrationDB", "simCalibration"), ("CinematicDB", "simCalibration"))
 
 
 def load_db(path, root="CinematicRecorderDB", key="recordings"):
     """The recordings as Python: {name: {header, lines, frames}}. Default: the
-    recorder's (CinematicRecorderDB.recordings); the calibration test's are
-    CinematicDB.simCalibration in the dev copy's file."""
+    recorder's (CinematicRecorderDB.recordings); root="calibration": the
+    calibration test's (CinematicCalibrationDB.simCalibration, or before
+    2026-12-03 CinematicDB.simCalibration in the dev copy's file)."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     with open(path, encoding="utf-8", errors="replace") as handle:
         lua.execute(handle.read())
-    db = lua.globals()[root]
+    roots = CALIBRATION_ROOTS if root == "calibration" else ((root, key),)
+    db = None
+    for root, key in roots:
+        db = lua.globals()[root]
+        if db is not None and db[key] is not None:
+            break
     out = {}
     if db is None or db[key] is None:
         return out
@@ -685,7 +699,7 @@ def main():
         OUT_DIR = os.path.abspath(args[i + 1])
         del args[i:i + 2]
     # --calibration: the calibration test's minutes (Dev/SimCalibrateTest.lua,
-    # CinematicDB.simCalibration in the dev copy's saved file), written as
+    # CinematicCalibrationDB.simCalibration in its own saved file), written as
     # calibrate-<step>-<client>.lua, the profiler's counts in the header.
     calibration = "--calibration" in args
     args = [a for a in args if a != "--calibration"]
@@ -701,7 +715,7 @@ def main():
     done = 0
     maps = {}
     for client, path in files:
-        db = load_db(path, "CinematicDB", "simCalibration") if calibration else load_db(path)
+        db = load_db(path, "calibration") if calibration else load_db(path)
         for name, rec in sorted(db.items()):
             if wanted and name not in wanted:
                 continue

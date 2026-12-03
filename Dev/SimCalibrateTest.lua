@@ -9,7 +9,7 @@
 -- fixed before its engine map is used. simcalfight: a minute by mobs,
 -- fighting a few; simcalcity: a minute standing still in a busy city;
 -- simcalstill: a minute standing still on the character and at the spot of a
--- perf run. Each minute is saved in CinematicDB.simCalibration["quest",
+-- perf run. Each minute is saved in CinematicCalibrationDB.simCalibration["quest",
 -- "city" or "still"] (the lines, the frames, a header with the profiler's
 -- counts), the others kept.
 -- After a run:
@@ -31,6 +31,63 @@ local loadedAt = GetTime() -- (the login or /reload: this file loads with it)
 local fightWatch = CreateFrame("Frame")
 fightWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
 fightWatch:SetScript("OnEvent", function() lastFightEnd = GetTime() end)
+
+-- The minutes' own saved file: the addon CinematicCalibration (Tools/sim/
+-- calibstore, load on demand), loaded only when a calibration test asks for
+-- it. In CinematicDB they were 19-21 MB of the dev copy's memory in every
+-- session (2026-12-03, Forever: 26.3 MB CinematicDB). Its table, or nil with
+-- why (not installed: Tools/sim/recorder/install.py --addon calibration).
+local STORE = "CinematicCalibration"
+function ns.SimCalibrationMinutes()
+	local A = C_AddOns
+	if not (A and A.IsAddOnLoaded and A.IsAddOnLoaded(STORE)) then
+		if not (A and A.LoadAddOn) then return nil, "no C_AddOns.LoadAddOn" end
+		if A.EnableAddOn then A.EnableAddOn(STORE) end
+		local ok, why = A.LoadAddOn(STORE)
+		if not ok then
+			return nil, ("%s didn't load (%s): python -I Tools/sim/recorder/install.py --addon calibration, "
+				.. "then restart the game"):format(STORE, tostring(why))
+		end
+	end
+	-- (rawget: a first load has no saved table yet; it's made here and saved.)
+	local db = rawget(_G, "CinematicCalibrationDB")
+	if type(db) ~= "table" then
+		db = {}
+		_G.CinematicCalibrationDB = db
+	end
+	db.simCalibration = db.simCalibration or {}
+	return db.simCalibration
+end
+
+-- (Before 2026-12-03 the minutes sat in CinematicDB.simCalibration: moved to
+-- the store once, at the first login with it installed, and the move noted in
+-- CinematicDB.simCalibrationMoved. Not installed: left where they are.)
+function ns.SimCalibrationMove()
+	local old = CinematicDB and CinematicDB.simCalibration
+	if type(old) ~= "table" then return end
+	local minutes, why = ns.SimCalibrationMinutes()
+	if not minutes then
+		CinematicDB.simCalibrationMoved = "not moved: " .. tostring(why)
+		return
+	end
+	local moved, kept = 0, 0
+	for key, minute in pairs(old) do
+		if minutes[key] == nil then
+			minutes[key], moved = minute, moved + 1
+		else
+			kept = kept + 1 -- (the store's own, newer)
+		end
+	end
+	CinematicDB.simCalibration = nil
+	CinematicDB.simCalibrationMoved = ("%s: %d minutes moved to %s, %d already there"):format(
+		date("%Y-%m-%d %H:%M"), moved, STORE, kept)
+end
+local moveWatch = CreateFrame("Frame")
+moveWatch:RegisterEvent("PLAYER_LOGIN")
+moveWatch:SetScript("OnEvent", function(self)
+	self:UnregisterAllEvents()
+	ns.SimCalibrationMove()
+end)
 
 -- The fight list's rows as Cinematic answers them, a second into the first
 -- fight: "key=rule,cine,fight,hold;..." (1, 0, or - for no answer). The bench
@@ -167,8 +224,9 @@ local function Calibrate(r, key, ask)
 		chatWindows = Core.ChatWindows() }
 	-- (The saved table is the stream's target: its frameMap lands there too.)
 	local target = { header = header, lines = {}, frames = {} }
-	CinematicDB.simCalibration = CinematicDB.simCalibration or {}
-	CinematicDB.simCalibration[key] = target
+	local minutes, why = ns.SimCalibrationMinutes()
+	if not minutes then return r:Fail("the minutes' saved file: " .. tostring(why)) end
+	minutes[key] = target
 	-- The game's frames Cinematic fades (its entries): mapped for the bench's
 	-- stand-ins, and the game's own calls on them written (Cinematic's left
 	-- out: the bench runs those itself).
@@ -805,7 +863,8 @@ ns.TestKit.Define({
 				plateCount.on = false
 				local rate = plateCount.n / math.max(0.1, GetTime() - started)
 				ns.simCalibrateSeconds, ns.simCalibrateSecondsTurn = ns.simCalibrateSecondsTurn.was, nil
-				local target = CinematicDB.simCalibration and CinematicDB.simCalibration.turn
+				local minutes = ns.SimCalibrationMinutes()
+				local target = minutes and minutes.turn
 				local header = target and target.header
 				if not header then
 					Turner(false)
@@ -842,7 +901,7 @@ ns.TestKit.Define({
 -- (Calibrate), its first half as you stand (or ride, or fight), its second
 -- half with the test turning the camera in short bursts (the turning minute's,
 -- TURN), then the garbage by row. Saved as a new minute each run
--- (CinematicDB.simCalibration["here-<month><day>-<hour><minute>"], the three
+-- (CinematicCalibrationDB.simCalibration["here-<month><day>-<hour><minute>"], the three
 -- newest kept), so each new situation is one recording and nothing earlier is
 -- overwritten. The header says what the minute held (header.situation: the
 -- tags Tools/sim/ask.py picks recordings by: city, crowd, fight, moving,
@@ -952,13 +1011,13 @@ end
 
 -- (The three newest here-minutes kept: each is a few MB in the saved file.)
 local function TrimHere(r)
-	local list = {}
-	for key in pairs(CinematicDB.simCalibration or {}) do
+	local list, minutes = {}, ns.SimCalibrationMinutes() or {}
+	for key in pairs(minutes) do
 		if type(key) == "string" and key:find("^here%-") then list[#list + 1] = key end
 	end
 	table.sort(list)
 	for i = 1, #list - HERE.keep do
-		CinematicDB.simCalibration[list[i]] = nil
+		minutes[list[i]] = nil
 		r:Log("simhere dropped an older minute from the saved file: " .. list[i])
 	end
 end
@@ -1121,7 +1180,8 @@ ns.TestKit.Define({
 				here.on, here.token = false, nil
 				plateCount.on = false
 				ns.simCalibrateSeconds = was
-				local target = CinematicDB.simCalibration and CinematicDB.simCalibration[key]
+				local minutes = ns.SimCalibrationMinutes()
+				local target = minutes and minutes[key]
 				local header = target and target.header
 				if not header then return r:Fail("minute: nothing saved") end
 				local rate = plateCount.n / math.max(0.1, GetTime() - here.started)

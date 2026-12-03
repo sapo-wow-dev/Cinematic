@@ -82,6 +82,8 @@ OFFLINE_TESTS = [
     ("settings pages made on first open: no errors while waiting, retail", "Tools/offline/lazyaudit.lua", "retail"),
     ("search makes waiting pages over frames; hub switch makes only its pages", "Tools/offline/lazysearch.lua"),
     ("/cine debug pagecost runs through the kit", "Tools/offline/pagecosttest.lua"),
+    ("/cine debug memsize runs through the kit; the calibration store loads on demand",
+     "Tools/offline/memsize.lua"),
     ("Exit CineMode: Show in row in place of its boxes, forever", "Tools/offline/exitrow.lua", "forever"),
     ("Exit CineMode: Show in row in place of its boxes, retail", "Tools/offline/exitrow.lua", "retail"),
     ("Exit CineMode: back at once and stays as its row ends", "Tools/offline/exitrowtick.lua"),

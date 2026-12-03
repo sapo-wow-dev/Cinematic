@@ -1,0 +1,5 @@
+-- Cinematic Calibration: only a saved file, CinematicCalibrationDB.simCalibration
+-- (the calibration minutes, Dev/SimCalibrateTest.lua). Loaded on demand by the
+-- dev copy (ns.SimCalibrationMinutes), never at login: the minutes were 19-21 MB
+-- of the dev copy's memory in every session while they sat in CinematicDB
+-- (2026-12-03). Put in the game by Tools/sim/recorder/install.py --addon calibration.

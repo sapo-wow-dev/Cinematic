@@ -112,7 +112,33 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 	-- (The game can answer IsEventRegistered secret: seen at a questing
 	-- minute's end, 2026-12-01.)
 	rawset(target, "IsEventRegistered", function() return SECRET end)
+	-- (The minutes' own saved file: the addon CinematicCalibration, load on
+	-- demand, as the game's LoadAddOn: true once loaded, its saved table
+	-- not there on a first load.)
+	C_AddOns.LoadAddOn = function(name)
+		if name ~= "CinematicCalibration" then return false, "MISSING" end
+		calibrationLoads = (calibrationLoads or 0) + 1
+		return true
+	end
+	C_AddOns.IsAddOnLoaded = function(name) return name == "CinematicCalibration" and (calibrationLoads or 0) > 0 end
 end)
+Check("at login the minutes' saved file stays out (nothing to move, no calibration run)",
+	(calibrationLoads or 0) == 0 and rawget(_G, "CinematicCalibrationDB") == nil, calibrationLoads)
+-- (The minutes in CinematicDB, as before 2026-12-03: moved over once, the
+-- store's own newer minute of the same name kept.)
+CinematicDB.simCalibration = { old = { header = { name = "old" } }, both = { header = { name = "both, old" } } }
+rawset(_G, "CinematicCalibrationDB", nil)
+local function MoveFirst()
+	ns.SimCalibrationMinutes().both = { header = { name = "both, new" } }
+	ns.SimCalibrationMove()
+end
+MoveFirst()
+local moved = rawget(_G, "CinematicCalibrationDB") and CinematicCalibrationDB.simCalibration or {}
+Check("the old minutes moved out of CinematicDB into CinematicCalibrationDB, the store's own kept",
+	CinematicDB.simCalibration == nil and moved.old ~= nil and moved.both and moved.both.header.name == "both, new"
+	and tostring(CinematicDB.simCalibrationMoved):find("1 minutes moved to CinematicCalibration, 1 already there") ~= nil,
+	CinematicDB.simCalibrationMoved)
+moved.old, moved.both = nil, nil
 -- (Cinematic's entries for them: the test maps the frames it fades. The
 -- fresh install's profile fades none, so they're added as its own search
 -- adds a frame it found.)
@@ -283,9 +309,8 @@ fight = false
 -- (simhere: anywhere, a new minute each run, the three newest kept; four
 -- older ones put in first, so one goes.)
 local turnCallsBeforeHere = turnCalls
-CinematicDB.simCalibration = CinematicDB.simCalibration or {}
 for _, key in ipairs({ "here-0101-0000", "here-0101-0001", "here-0101-0002" }) do
-	CinematicDB.simCalibration[key] = { header = { name = key }, lines = {}, frames = {} }
+	ns.SimCalibrationMinutes()[key] = { header = { name = key }, lines = {}, frames = {} }
 end
 -- (Whether the collector was left stopped: Lua 5.1 can't say, so its stops
 -- and restarts are watched while simhere runs.)
@@ -311,10 +336,13 @@ Check("each test records its own place: the fight test the quest minute, the cit
 -- (The standing-still minute of a perf run: its own test and key, its Ready
 -- prompt saying who and where you are.)
 local stillLog = CinematicDB.simCalStillTestLog or {}
+-- (The minutes: in their own saved file, none left in CinematicDB.)
+local cal = rawget(_G, "CinematicCalibrationDB") and CinematicCalibrationDB.simCalibration or {}
+Check("the minutes saved in CinematicCalibrationDB, not CinematicDB", next(cal) ~= nil
+	and CinematicDB.simCalibration == nil)
 Check("the standing-still test records its own minute (\"still\"), the city's left as it was",
 	Has(stillLog, "simcal still|") ~= nil and Has(stillLog, "simcal city|") == nil and Has(stillLog, "DONE: ") ~= nil
-	and CinematicDB.simCalibration and CinematicDB.simCalibration.still ~= nil
-	and CinematicDB.simCalibration.city ~= nil, Has(stillLog, "DONE: "))
+	and cal.still ~= nil and cal.city ~= nil, Has(stillLog, "DONE: "))
 Check("its Ready prompt says who and where you are", Has(stillLog, "You are now: level ") ~= nil,
 	Has(stillLog, "You are now"))
 local log = {}
@@ -324,16 +352,12 @@ for _, line in ipairs(stillLog) do log[#log + 1] = line end
 Check("both finished DONE", Has(fightLog, "DONE: ") ~= nil and Has(cityLog, "DONE: ") ~= nil,
 	tostring(Has(fightLog, "DONE: ")) .. " / " .. tostring(Has(cityLog, "DONE: ")))
 Check("the fight list's rows saved a second into the fight (rule, cine, fight, hold)",
-	CinematicDB.simCalibration and CinematicDB.simCalibration.quest
-	and tostring(CinematicDB.simCalibration.quest.header.fightRows or ""):find("^[%w]+=[01%-!],[01%-!],[01%-!],[01%-!]") ~= nil
-	and tonumber(CinematicDB.simCalibration.quest.header.fightRowsAt) ~= nil,
-	CinematicDB.simCalibration and CinematicDB.simCalibration.quest
-	and tostring(CinematicDB.simCalibration.quest.header.fightRows):sub(1, 80))
+	cal.quest
+	and tostring(cal.quest.header.fightRows or ""):find("^[%w]+=[01%-!],[01%-!],[01%-!],[01%-!]") ~= nil
+	and tonumber(cal.quest.header.fightRowsAt) ~= nil,
+	cal.quest and tostring(cal.quest.header.fightRows):sub(1, 80))
 Check("the city minute after the fight: how long since it ended saved (sinceFight)",
-	CinematicDB.simCalibration and CinematicDB.simCalibration.city
-	and tonumber(CinematicDB.simCalibration.city.header.sinceFight) ~= nil,
-	CinematicDB.simCalibration and CinematicDB.simCalibration.city and CinematicDB.simCalibration.city.header.sinceFight)
-local cal = CinematicDB.simCalibration or {}
+	cal.city and tonumber(cal.city.header.sinceFight) ~= nil, cal.city and cal.city.header.sinceFight)
 for _, key in ipairs({ "city", "quest" }) do
 	local rec = cal[key]
 	Check(key .. ": lines and frames recorded", rec and #rec.lines > 10 and #rec.frames > 50,
@@ -503,7 +527,9 @@ local tmp = os.getenv("TEMP") or os.getenv("TMP") or "."
 local sv = tmp .. "/CinematicDev-calibration-offline.lua"
 local outDir = tmp .. "/simcalibrate-offline"
 local f = assert(io.open(sv, "w"))
-f:write("CinematicDB = " .. Serialize({ simCalibration = cal, liveProfile = CinematicDB.liveProfile }) .. "\n")
+-- (As the game saves them: the minutes in the store's file, the settings in the dev copy's.)
+f:write("CinematicCalibrationDB = " .. Serialize({ simCalibration = cal }) .. "\n")
+f:write("CinematicDB = " .. Serialize({ liveProfile = CinematicDB.liveProfile }) .. "\n")
 f:close()
 local said = io.popen(('python -I Tools/sim/convert.py --calibration --file "%s" --out "%s" 2>&1'):format(sv, outDir)):read("*a")
 Check("converted: calibrate-city and calibrate-quest", said:find("calibrate-city", 1, true) ~= nil

@@ -1,0 +1,9 @@
+## Interface: 120100, 50504, 40402, 38000, 20506, 16001, 11509, 11508
+## Title: Cinematic Calibration |cffff8800(Dev)|r
+## Notes: The replay bench's calibration minutes (/cine debug simcal..., simhere), in their own saved file. The dev copy loads it only when a calibration test runs, so its megabytes stay out of every other session. Leave it ticked.
+## Author: sapo
+## Category: Development Tools
+## Version: dev
+## LoadOnDemand: 1
+## SavedVariables: CinematicCalibrationDB
+CinematicCalibration.lua
