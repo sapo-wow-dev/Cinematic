@@ -164,9 +164,10 @@ local sinceStep = 0
 local function OnUpdate(_, elapsed)
 	sinceStep = sinceStep + (elapsed or 0)
 	local pace = ns.Pace and ns.Pace()
-	-- (Walking: IDLE_STEP as ever. ns.Pace counts a walk quiet for the update
-	-- tick since 2026-12-03, pace.moving; the walk and run cameras go by it here.)
-	if sinceStep < (pace and pace.quiet and not pace.moving and QUIET_STEP or IDLE_STEP) and not wake
+	-- (Walking and fights: IDLE_STEP as ever. ns.Pace counts a walk and a fight
+	-- quiet for the update tick since 2026-12-03, pace.moving and pace.fight;
+	-- the walk, run and fight cameras go by them here.)
+	if sinceStep < (pace and pace.quiet and not pace.moving and not pace.fight and QUIET_STEP or IDLE_STEP) and not wake
 		and not (pace and pace.fightStarted) and ns.OrbitAsleep() and ns.PlayingCameraScript() == nil then
 		ns.NoteHeldCameraInput()
 		return

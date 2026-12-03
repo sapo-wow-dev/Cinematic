@@ -391,6 +391,31 @@ UpdateTaxi 0.015 ms, UpdateReadyOnly between passes 0.052 ms (its event pace: ad
 lesson: a stood-in walk (ns.playerMoving = true) is cleared within a frame by ns.IsAutoRunning's
 IsPlayerMoving read; benches stub it (walkpace, tickpace). Run qebc5 measured standing still twice.
 
+2026-12-03 update tick in a fight (Core.lua ns.Pace, idleTick.RestWhy; bench perf fightpace, run
+q515c, Forever, Wetlands, CineMode, 95 fps, a mob fight): a fight no longer holds the full pace on its
+own (53% of frames "tick busy: fight" in the 12-03 10:24 open world run). Its start still runs that
+frame (fightStarted, busy) and holds the full pace for its fade in; a frame fading in it keeps the
+full pace; quiet, it waits CINE in CineMode or out. The second half runs its 0.1 s in a fight too
+(each of its parts moving still every tick). pace.fight keeps the camera director's 1/30 s step and
+the plate keeper's every-frame sweep. Old 31.3 -> new 13.0 ticks a second, 2.2 -> 1.8 frames passes
+a second, 0.510 -> 0.449 ms a frame (one pair held in the fight; the second ran after the mob died,
+left out). The fight's fade in (new): 0.05 s from PLAYER_REGEN_DISABLED to settled (combat fade in
+0.20 s). Replay of calibrate-quest-forever, old (ns.perfOld.fight) vs new: update tick reads 2890 ->
+2504 a second; its ms estimate swung -0.07 / +0.02 between runs (noise). Not done: keeping the fight
+from PLAYER_REGEN_* instead of InCombatLockdown + UnitAffectingCombat each frame (why both are asked
+not known).
+
+2026-12-03 16:35 frames pass safety timer, what it catches (bench perf passtimer, run q0083, Forever,
+Stormwind, CineMode, slow checks on, solo, 170 frames, 40 fps; probe: Frames.lua tickTables.TimerProbe,
+profiling only). Standing still 30 s: 0.97 timer passes a second, the only whole passes; walking (stood
+in) 15 s: 0.87 a second. Of them: changed a frame's target 0, a rule word moved 0, did nothing 0, ALL
+only put back a faded frame's alpha (ReapplyIfChanged): raidready twice a pass, and
+CompactPartyFrameMember1/5 Name, AggroHighlight, SelectionHighlight once each, every pass, solo. Why
+those 7 read a different alpha each pass is not known yet (the game, or our own code setting them). The
+inventory of what has no wake (rule words, holds and peeks, group checks): in the session's report; the
+fix (events, deadline wakes, narrow polls, a longer timer) waits for the user's OK.
+
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's

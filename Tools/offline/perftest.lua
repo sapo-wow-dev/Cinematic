@@ -36,10 +36,24 @@ local function RunClient(client)
 	GetTime = function() return now end
 	GetFramerate = function() return 60 end
 	C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
+	-- (The fightpace step's fight: from its "Start a fight" ask to the step's
+	-- end, as the player would; out of one otherwise.)
+	local fighting = false
+	InCombatLockdown = function() return fighting end
+	local function FightStandIn()
+		local log = CinematicDB and CinematicDB.perfTestLog
+		local last = log and log[#log]
+		if type(last) ~= "string" then return end
+		if last:find("Start a fight", 1, true) then fighting = true
+		elseif fighting and (last:find("step fightpace end", 1, true) or last:find("step otherloops end", 1, true)) then
+			fighting = false
+		end
+	end
 	local function Advance(seconds)
 		local stop = now + seconds
 		while now < stop do
 			now = now + 0.05
+			FightStandIn()
 			local due = {}
 			for i = #timers, 1, -1 do
 				if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
@@ -133,7 +147,7 @@ local function RunClient(client)
 	SetCVar("nameplateShowEnemyMinions", "0")
 	local plateBefore = ns.TestKit.PlateSnapshot()
 	ns.HandleSlash("debug perf")
-	Advance(540) -- (walkpace adds ~40 s; the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
+	Advance(600) -- (fightpace adds ~30 s, walkpace ~40 s; the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
 	local log = CinematicDB.perfTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)

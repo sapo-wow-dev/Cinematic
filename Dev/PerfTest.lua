@@ -54,6 +54,22 @@
 --                 change a second, each against its old code (ns.perfOld.walk,
 --                 .settle): ticks a second and our ms a frame; then UpdateCVars,
 --                 UpdateTaxi and UpdateReadyOnly with nothing changing, a call
+--  22 fightpace   the update tick in a fight you start (a dummy or any mob,
+--                 hands off after): its fade in's time, then old
+--                 (ns.perfOld.fight) and new twice: ticks and frames passes a
+--                 second, our ms a frame
+--     otherloops  every update loop outside the update tick, standing still,
+--                 walking (stood in) and in a fight you start: each one's ms a
+--                 frame, runs a second, KB a second, every frame or not
+--  passtimer      the frames pass's safety timer, profiled standing still 30 s
+--                 and walking (stood in) 15 s: its passes a second, how many
+--                 changed a frame (which), only put a game-changed alpha back,
+--                 or did nothing; the rule words that moved by one
+--  hoverprobe     the mouse's hover path in CineMode, the cursor stood in:
+--                 the old probe split by kind, the probe x 60 old and new
+--                 (ms, KB, asks), then the mouse walking onto a faded frame,
+--                 old (ns.perfOld.hover) and new twice: ticks, cursor reads,
+--                 probes and passes a second, our ms a frame, the hover's delay
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -1919,6 +1935,139 @@ ns.TestKit.Define({
 				if wakeOld.ticks > 0 then
 					r:Verdict(wakeNew.ticks < wakeOld.ticks * 0.7, ("a target change's hold let go: %.1f ticks a second "
 						.. "(old %.1f)"):format(wakeNew.ticks, wakeOld.ticks))
+				end
+			end },
+		-- The update tick in a fight, 2026-12-03 (Core.lua ns.Pace): a fight no
+		-- longer holds the full pace on its own (53% of frames in the 12-03 10:24
+		-- open world run, "tick busy: fight"). You start a fight (a training
+		-- dummy or any mob) and keep it going hands off (auto attack); the fight's
+		-- fade in timed from PLAYER_REGEN_DISABLED to every frame settled (new
+		-- code), then windows old (ns.perfOld.fight) and new, twice, alternating:
+		-- ticks a second, the frames pass's runs a second, our ms a frame.
+		{ key = "fightpace", title = "the update tick in a fight, against its old code (you start a fight)",
+			seconds = 60, say = "Start a fight (a training dummy or any mob), then hands off: auto attack keeps it going.",
+			run = function(r)
+				if not (ns.idleTick and ns.FramesPassWanted and ns.UpdateFrames) then
+					return r:Skip("the new pace isn't loaded (/reload)")
+				end
+				if InCombatLockdown() then return r:Skip("in a fight already: out of one first (its start is timed)") end
+				local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+					and Enum.AddOnProfilerMetric.LastTime
+				-- The fight's fade in: from the event to every frame settled, the
+				-- pass having started fading something (else nothing came in).
+				local fade = { }
+				local watch = CreateFrame("Frame")
+				watch:RegisterEvent("PLAYER_REGEN_DISABLED")
+				watch:SetScript("OnEvent", function() fade.startAt = fade.startAt or GetTime() end)
+				watch:SetScript("OnUpdate", function()
+					if not fade.startAt or fade.doneAt then return end
+					local settled = ns.framesSettled and not ns.framesFadeOnly
+					if not settled then
+						fade.moved = true
+					elseif fade.moved or GetTime() - fade.startAt > 1 then
+						fade.doneAt = GetTime()
+					end
+				end)
+				local cine = ns.lastCinematic
+				-- (The ask is the step's own, its say; five minutes to start it.)
+				if not Within(r, 300, InCombatLockdown) then
+					watch:UnregisterAllEvents()
+					watch:SetScript("OnUpdate", nil)
+					return r:Skip("no fight started in 5 minutes")
+				end
+				r:Log("the fight started")
+				r:Sleep(3) -- (its fade in done, ~3 s at most)
+				watch:UnregisterAllEvents()
+				watch:SetScript("OnUpdate", nil)
+				-- (In the fight: the Combat fade in time.)
+				local fadeTime = ns.FadeInTime and ns.FadeInTime() or ns.db.combatFadeInTime or 0
+				local fadeIn = fade.startAt and fade.doneAt and fade.doneAt - fade.startAt or nil
+				r:Log(("the fight's fade in: %s s from PLAYER_REGEN_DISABLED to settled (%s; combat fade in time %.2f s, "
+					.. "CineMode %s at the start)"):format(fadeIn and ("%.2f"):format(fadeIn) or "?",
+					fade.moved and "frames faded in" or "nothing faded", fadeTime, tostring(cine)))
+				-- (Ticks: ns.FramesPassWanted runs once in each; frames passes: ns.UpdateFrames,
+				-- Core.lua calls them through ns. ms: the game's, each frame. fight: frames in one.)
+				local function Window(label, old, seconds)
+					local ticks, passes, sum, frames, all, fighting = 0, 0, 0, 0, 0, 0
+					local wanted, update = ns.FramesPassWanted, ns.UpdateFrames
+					ns.FramesPassWanted = function(...) ticks = ticks + 1 return wanted(...) end
+					ns.UpdateFrames = function(...) passes = passes + 1 return update(...) end
+					local reader = CreateFrame("Frame")
+					reader:SetScript("OnUpdate", function()
+						all = all + 1
+						if InCombatLockdown() then fighting = fighting + 1 end
+						if metric then
+							local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
+							if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+								sum, frames = sum + value, frames + 1
+							end
+						end
+					end)
+					ns.perfOld = old
+					r:Sleep(seconds)
+					ns.perfOld = nil
+					reader:SetScript("OnUpdate", nil)
+					ns.FramesPassWanted, ns.UpdateFrames = wanted, update
+					local result = { label = label, ticks = ticks / seconds, passes = passes / seconds,
+						ms = frames > 0 and sum / frames or nil, fps = GetFramerate(), fight = all > 0 and fighting / all or nil }
+					r:Log(("%s: %.1f ticks a second, %.1f frames passes a second, us %s ms a frame (the game's profiler) "
+						.. "at %.0f fps, in the fight %.0f%% of it"):format(label, result.ticks, result.passes,
+						result.ms and ("%.3f"):format(result.ms) or "?", result.fps, (result.fight or 0) * 100))
+					return result
+				end
+				-- (Pairs, old then new, while the fight lasts: only pairs held in it
+				-- (90% of frames each) are judged. Run q515c 2026-12-03: the mob died
+				-- in the second pair, 23% / 0%, and failed a run whose first pair was clean.)
+				local windows, pairsHeld = {}, {}
+				for round = 1, 2 do
+					if not InCombatLockdown() then
+						r:Log(("the fight ended before pair %d: not measured"):format(round))
+						break
+					end
+					local o = Window(("old %d (full pace the whole fight)"):format(round), { fight = true }, 6)
+					local n = Window(("new %d"):format(round), nil, 6)
+					windows[#windows + 1], windows[#windows + 2] = o, n
+					-- (No frames counted (offline, no frames run): kept, nothing to judge by them.)
+					if o.fight == nil or ((o.fight or 0) >= 0.9 and (n.fight or 0) >= 0.9) then
+						pairsHeld[#pairsHeld + 1] = { o, n }
+					else
+						r:Log(("pair %d left out: in the fight %.0f%% / %.0f%% of frames"):format(round, (o.fight or 0) * 100,
+							(n.fight or 0) * 100))
+					end
+				end
+				local function Sum(side, key)
+					local total, n = 0, 0
+					for _, pair in ipairs(pairsHeld) do
+						if pair[side][key] then total, n = total + pair[side][key], n + 1 end
+					end
+					return n > 0 and total / n or nil
+				end
+				local old = { ticks = Sum(1, "ticks") or 0, passes = Sum(1, "passes") or 0, ms = Sum(1, "ms"), fight = Sum(1, "fight") }
+				local new = { ticks = Sum(2, "ticks") or 0, passes = Sum(2, "passes") or 0, ms = Sum(2, "ms"), fight = Sum(2, "fight") }
+				local client, build = Client()
+				Save({ step = "fightpace", label = "update tick pace in a fight", at = time(), client = client, build = build,
+					windows = windows, fadeIn = fadeIn })
+				local function Ms(v) return v and ("%.3f"):format(v) or "?" end
+				r:Log(("ANSWER in a fight: %.1f ticks a second (old %.1f), %.1f frames passes a second (old %.1f), %s ms a "
+					.. "frame (old %s)"):format(new.ticks, old.ticks, new.passes, old.passes, Ms(new.ms), Ms(old.ms)))
+				r:Log(("ANSWER the fight's fade in (new code): %s s, combat fade in time %.2f s"):format(
+					fadeIn and ("%.2f"):format(fadeIn) or "?", fadeTime))
+				-- (One pair held in the fight at least. No frames counted (offline, no
+				-- frames run): nothing to judge.)
+				local held = #pairsHeld > 0
+				if not (windows[1] and windows[1].fight == nil) then
+					r:Verdict(held, ("a pair held in the fight: %d of %d"):format(#pairsHeld, #windows / 2))
+				end
+				if held and old.ticks > 0 then
+					r:Verdict(old.ticks >= 20 and new.ticks < old.ticks * 0.7, ("a fight paced: %.1f ticks a second (old %.1f)")
+						:format(new.ticks, old.ticks))
+					r:Verdict(new.passes <= old.passes + 0.5, ("frames passes no more often: %.1f a second (old %.1f)")
+						:format(new.passes, old.passes))
+				end
+				if fadeIn then
+					-- (Not slower than the fade itself allows: its time, and a tick's wait and a frame either side.)
+					r:Verdict(fadeIn <= fadeTime + 0.35, ("the fight's fade in on time: %.2f s (combat fade in time "
+						.. "%.2f s)"):format(fadeIn, fadeTime))
 				end
 			end },
 		-- The settle hold's audit, 2026-12-03 (Core.lua idleTick.SettleDone, 7bd34667):

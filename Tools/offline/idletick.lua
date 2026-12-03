@@ -26,8 +26,9 @@ end
 wow.Fire("ADDON_LOADED", "Cinematic")
 wow.Fire("PLAYER_LOGIN")
 GetTime = function() return now end
-InCombatLockdown = function() return false end
-UnitAffectingCombat = function() return false end
+local inFight = false
+InCombatLockdown = function() return inFight end
+UnitAffectingCombat = function() return inFight end
 UnitIsDeadOrGhost = function() return false end
 IsModifierKeyDown = function() return false end
 local tooltipShown = false
@@ -224,9 +225,38 @@ Check(not Step().quiet, "a frame fading in for the chat peek: full pace while it
 ns.framesSettled = true
 Check(Step().quiet, "the fade done: quiet")
 
--- A fight's start or end: full pace.
-now = now + 0.01
-idle.Note(now, true, true, nil)
+-- A fight: its start runs every loop that frame (fightStarted) and holds the
+-- full pace for its fade in; after, with nothing moving, quiet at CINE, in
+-- CineMode or out (it held the full pace the whole fight, 53% of frames in
+-- the 12-03 10:24 open world run). A frame fading in it: full pace.
+Step(settle + 0.1)
+Check(Step().quiet, "before the fight: quiet")
+inFight = true
+p = Step(0.01)
+Check(p.fightStarted and not p.quiet and p.wait == 0, ("a fight's start: busy that frame (fightStarted %s, quiet %s)")
+	:format(tostring(p.fightStarted), tostring(p.quiet)))
+idle.Note(now, true, true, nil) -- (the tick that frame: the fight changed)
+p = Step()
+Check(not p.fightStarted and not p.quiet, "...and its fade in held at the full pace after (the fight changed)")
+Step(settle + 0.1)
+p = Step()
+Check(p.quiet and p.fight and p.wait == idle.CINE, ("a fight, nothing moving: quiet, wait %.2f s (CINE)"):format(p.wait))
+ns.lastCinematic = false
+p = Step()
+Check(p.quiet and p.wait == idle.CINE, ("a fight out of CineMode: wait %.2f s (CINE, not OFF %.1f)"):format(p.wait,
+	idle.OFF))
+ns.lastCinematic = true
+ns.framesSettled = false
+Check(not Step().quiet, "a frame fading in a fight: full pace")
+ns.framesSettled, ns.framesFadeOnly = true, true
+Check(not Step().quiet, "a frame's fade going on alone in a fight: full pace")
+ns.framesFadeOnly = nil
+Check(Step().quiet, "...quiet once done")
+ns.perfOld = { fight = true }
+Check(not Step().quiet and not Step(1).quiet, "ns.perfOld.fight (the bench's old code): full pace the whole fight")
+ns.perfOld = nil
+-- A fight's end: full pace.
+inFight = false
 now = now + 0.01
 idle.Note(now, true, false, nil)
 Check(not Step().quiet, "a fight's end: full pace")
@@ -326,7 +356,18 @@ ns.musicPace.busy = false
 ns.readyPace.moving = true
 Check(Second() == 30, "a ready icon fading or sliding: every tick")
 ns.readyPace.moving = false
-Check(Second(true) == 30, "a fight: every tick")
+-- (A fight, nothing of its own moving: its 0.1 s too since 2026-12-03, as
+-- walking; it ran every tick the whole fight. Its start: at once.)
+Check(idle.RestDue(now + 0.001, true, true, 0.001), "a fight's start: at once")
+now = now + 0.001
+local fightRuns = Second(true)
+Check(fightRuns >= 9 and fightRuns <= 11, ("a fight, nothing moving: %d runs a second (10)"):format(fightRuns))
+ns.tintPace.busy = true
+Check(Second(true) == 30, "a fight with a tint blend: every tick")
+ns.tintPace.busy = false
+ns.perfOld = { fight = true }
+Check(Second(true) == 30, "ns.perfOld.fight (the bench's old code): every tick in a fight, as before")
+ns.perfOld = nil
 local afterFight = idle.RestDue(now + 0.001, false, true, 0.001)
 Check(afterFight, "the fight's end: at once")
 now = now + 0.01

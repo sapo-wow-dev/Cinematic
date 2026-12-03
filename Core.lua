@@ -4270,7 +4270,7 @@ function idleTick.TooltipHolds()
 end
 -- (Profiling only: the first of ns.Pace's reasons that holds.)
 function idleTick.BusyWhy(now, fight, cine, mouseMoved, unitParts)
-	if fight then return "fight" end
+	if fight and ns.perfOld and ns.perfOld.fight then return "fight" end
 	if now < idleTick.busyUntil then return "settling: " .. tostring(idleTick.busyWhy) end
 	if not ns.framesSettled then return "frames fading" end
 	if ns.framesFadeOnly then return "frames fade-only" end
@@ -4287,11 +4287,13 @@ end
 -- together rather than each asking the same questions its own way:
 --   fight, fightStarted: in a fight; and it began this frame (the UI's combat
 --     fade in: the one thing that can't wait, so every loop runs at once);
---   quiet: nothing moving (no fight, move, flight, death, fade, effect or
---     change under way, the mouse and keys still, no tooltip or chat input);
+--   quiet: nothing moving (no flight, death, fade, effect or change under
+--     way, the mouse and keys still, no tooltip or chat input; walking and a
+--     fight count as quiet on their own: pace.moving, pace.fight);
 --   wait: seconds a quiet loop may wait between looks (0: not quiet): CINE in
 --     CineMode (the UI coming back), OFF out of it (CineMode starting), CINE
---     there too with something of it kept up outside CineMode.
+--     there too with something of it kept up outside CineMode, walking or in
+--     a fight.
 local pace = { at = -1, fight = false, fightStarted = false, quiet = false, wait = 0 }
 function ns.Pace()
 	local now = GetTime()
@@ -4317,8 +4319,9 @@ function ns.Pace()
 	-- every frame otherwise. Fights, moving, the mouse, fades and wakes stay
 	-- every frame. Asked every frame standing still, they were most of the
 	-- pace's 0.03 ms a frame, run q335a 2026-12-02.)
-	-- (Only once the quick ones say nothing's going on: in a fight they're
-	-- never asked, as before.)
+	-- (Only once the quick ones say nothing's going on. In a fight too since
+	-- it's no longer busy on its own, 2026-12-03: a tooltip hold, chat typing
+	-- or a modifier key held there keeps the full pace, as out of one.)
 	-- (Walking: not busy on its own. Its start and stop are events, and what
 	-- goes by it on this tick (CineMode off after moving N s, N 1 s at least;
 	-- the frames' moving rows, on the pass's own timer) needs a tenth of a
@@ -4328,11 +4331,21 @@ function ns.Pace()
 	local moving = (ns.playerMoving or ns.stopWhileGliding) and true or false
 	pace.moving = moving
 	local walkOld = moving and ns.perfOld and ns.perfOld.walk
+	-- (A fight: not busy on its own either. Its start runs this frame
+	-- (fightStarted, OnUpdate) and holds the full pace for its fade in
+	-- (idleTick.Note); after, all it does has a timer or event of its own:
+	-- the frames pass its fightWait / fightSettledWait and its wakes, the
+	-- ready icons their 0.1 s, CVars, plates, tint, letterbox and music only
+	-- while moving (idleTick.RestMoving). It held the full pace the whole
+	-- fight, 53% of frames in the 12-03 10:24 open world run. Quiet, it waits
+	-- CINE, in CineMode or out. pace.fight: the camera director and the plate
+	-- keeper keep their fight pace. ns.perfOld.fight: as before.)
+	local fightOld = fight and ns.perfOld and ns.perfOld.fight
 	if now < idleTick.busyUntil and idleTick.SettleDone(now) then
 		idleTick.busyUntil = now -- (the hard wake's hold let go: nothing moving)
 		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick settle let go early") end
 	end
-	local busy = fight or now < idleTick.busyUntil or not ns.framesSettled or ns.framesFadeOnly
+	local busy = fightOld or pace.fightStarted or now < idleTick.busyUntil or not ns.framesSettled or ns.framesFadeOnly
 		or (cine and ns.framesWake) or ns.previewRows or ns.layoutFadeUntil
 		or ns.fadeDemo or ns.effectsDemo or ns.plateDemo
 		or walkOld
@@ -4353,9 +4366,12 @@ function ns.Pace()
 		-- (/cine debug cpu: what kept it busy, a frame's count each.)
 		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick busy: " .. idleTick.BusyWhy(now, fight, cine,
 			mouseMoved, unitParts)) end
-	elseif cine or unitParts or ns.db.outsideCinePlates or moving then
+	elseif cine or unitParts or ns.db.outsideCinePlates or moving or fight then
 		pace.wait = idleTick.CINE
-		if moving and ns.profiling and ns.ProfileCount then ns.ProfileCount("tick quiet: walking") end
+		if ns.profiling and ns.ProfileCount then
+			if fight then ns.ProfileCount("tick quiet: fight")
+			elseif moving then ns.ProfileCount("tick quiet: walking") end
+		end
 	else
 		pace.wait = idleTick.OFF
 		for _, key in pairs(OUTSIDE_EFFECT) do
@@ -4466,7 +4482,7 @@ end
 -- music, plates, ready icons, tooltip, taxi) has a pace of its own: ~0.53 ms
 -- a run, and it ran with every busy tick, 28 a second walking with none of
 -- its own fades moving (/perf 2026-12-03). Every tick while it matters
--- (RestWhy: a fight, CineMode changing, a hard wake, plates woken, a tooltip
+-- (RestWhy: a fight starting or ending, CineMode changing, a hard wake, plates woken, a tooltip
 -- hold, a demo or preview, or one of its own parts still moving); else every
 -- CINE seconds, its held time capped at MAX_STEP. Test: Tools/offline/idletick.lua.
 -- (held: seconds since it last ran; hard: a hard wake since; ranAt: GetTime.)
@@ -4485,7 +4501,13 @@ end
 -- Why it runs this tick (nil: it may wait). fight: in one now.
 function idleTick.RestWhy(fight, cinematic)
 	local rest = idleTick.rest
-	if fight then return "fight" end
+	-- (A fight itself: its 0.1 s since 2026-12-03, as walking. Each of its
+	-- parts with a fade moving says so (RestMoving), the ready icons keep
+	-- their own 0.1 s in fights, CVars a 0.5 s recheck, the combat rows'
+	-- warm-up skips settled fights; the start and end still run it at once.
+	-- Every tick only mattered while the tick ran full pace for a fading
+	-- frame, ~2 runs of ~0.5 ms for one. ns.perfOld.fight: as before.)
+	if fight and ns.perfOld and ns.perfOld.fight then return "fight" end
 	if fight ~= idleTick.restFight then return "fight changed" end
 	if cinematic ~= ns.lastCinematic then return "CineMode changed" end
 	if rest.hard then return "hard wake" end
