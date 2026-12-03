@@ -174,6 +174,132 @@ do
 		~= nil and out:find("\nran ", 1, true) ~= nil, out:sub(-300))
 end
 
+-- The Stub audit (Tools/sim/coverage.lua --stubs; 2026-12-03): every
+-- recording played, each answer of the stand-in's catch-all stub (a table, so
+-- truthy) listed by name. Each name answered 0.5 a frame or more in any
+-- recording (a hot path: every frame, every plate) is either stood in with
+-- the game's answer (STOOD_IN: it must not come back) or listed in NOT_KNOWN
+-- with why. A new hot one fails until it's one or the other.
+local HOT = 0.5
+local STOOD_IN = {
+	-- (bench.lua, each with where the answer was checked.)
+	CinematicRuleEditor = "Cinematic's own globals: none till its code makes them (UI/RuleEditor.lua)",
+	UnitInParty = "false out of a group (API docs: a bool), as the bench's IsInGroup",
+	UnitInRaid = "nil out of a raid (API docs: an index or nil)",
+	UnitTokenFromGUID = "the recording's token for that GUID, else nil (API docs: a token or nil)",
+	["frame:GetStatusBarTexture"] = "a game bar's fill texture (engine rule secrets-combat, the clip on it)",
+	["frame:IsIgnoringParentAlpha"] = "kept as set, false unset",
+}
+local NOT_KNOWN = {
+	-- (A part the recording's frame map lacks: the old minutes recorded before
+	-- the plate template was, or a part this client's template hasn't. The
+	-- stub's IsForbidden is truthy: Checks.Reachable leaves the part alone.)
+	["frame:AurasFrame"] = "plate part the recording lacks", ["frame:HealthBarsContainer"] = "plate part the recording lacks",
+	["frame:Icon"] = "cast bar part the recording lacks", ["frame:RaidTargetFrame"] = "plate part the recording lacks",
+	["frame:CastBarsContainer"] = "plate part the recording lacks", ["frame:WidgetContainer"] = "plate part the recording lacks",
+	["frame:SoftTargetFrame"] = "plate part the recording lacks", ["frame:PlayerLevelDiffFrame"] = "plate part the recording lacks",
+	["frame:LevelFrame"] = "plate part the recording lacks", ["frame:ClassificationFrame"] = "plate part the recording lacks",
+	["frame:CastBar"] = "plate part the recording lacks", ["frame:BuffFrame"] = "plate part the recording lacks",
+	["frame:BorderShield"] = "cast bar part the recording lacks", ["frame:HealthBarText"] = "unit frame part the recording lacks",
+	["frame:ManaBarText"] = "unit frame part the recording lacks",
+	["frame:Background"] = "chat window part the recording lacks", ["frame:ScrollBar"] = "chat window part the recording lacks",
+	["frame:ScrollToBottomButton"] = "chat window part the recording lacks",
+	-- (A method the stand-in's frames lack, its answer read with type() or
+	-- kept only: the stub reads as none.)
+	["frame:IsShowOnlyName"] = "the bench's no; read as == true (PlateLayout.lua): the game's per plate not recorded",
+	["frame:GetSpellID"] = "a Cooldown Manager item's spell: type-checked, the game's not recorded",
+	["frame:GetCooldownID"] = "a Cooldown Manager item's id: type-checked, the game's not recorded",
+	["frame:GetFontObject"] = "kept only (PlateParts.lua); the game's not recorded",
+	["frame:GetShadowOffset"] = "the game's not recorded", ["frame:GetOwner"] = "a tooltip's owner: not recorded",
+	["frame:SetTextScale"] = "a setter: nothing read", ["frame:SetShadowOffset"] = "a setter: nothing read",
+	["frame:SetRotation"] = "a setter: nothing read", ["frame:SetDrawLayer"] = "a setter: nothing read",
+	-- (The game's answer per unit, spell or moment, none recorded.)
+	GetSpellBaseCooldown = "per spell: type-checked, the game's numbers not recorded",
+	UnitThreatSituation = "per unit (retail plates): not recorded", UnitHealthPercent = "secret curve result: not recorded",
+	UnitIsPVP = "the bench's no: per unit, not recorded", UnitIsPVPFreeForAll = "the bench's no: per unit, not recorded",
+	UnitIsInMyGuild = "the bench's no: per unit, not recorded",
+	UnitIsVisible = "the bench's no: engine rule nameplates-units read false on a plate's unit; others not recorded",
+	C_RecentAllies = "IsRecentAllyByGUID per player: not recorded (the stub answers yes)",
+	GetSheathState = "not recorded", IsKeyDown = "the bench's no: keys not recorded",
+	GetCurrentKeyBoardFocus = "Dev/JumpWatch.lua: the focused edit box not recorded",
+	C_MountJournal = "GetMountFromSpell per spell: not recorded", C_NamePlate = "GetNamePlateSize: type-checked, not recorded",
+	C_NamePlateManager = "hit test insets: not recorded", C_GamePad = "retail: the pad's state not recorded",
+	C_TooltipInfo = "tooltip data (NPC titles, minimap mouseover): not recorded", C_Weather = "not recorded",
+	C_PvP = "GetZonePVPInfo: not recorded", C_ChatBubbles = "bubbles not recorded",
+	CreateFontFamily = "a font object: not recorded",
+	Enum = "retail: no API docs exported for retail (Tools/engine/api), so no Enum",
+	-- (The game's windows, closed in every recording: hidden="true" in
+	-- Blizzard's XML, the stub's IsShown false.)
+	SettingsPanel = "closed: the stub's IsShown false; its category list not recorded",
+	SpellBookFrame = "closed, IsShown false", PlayerSpellsFrame = "closed, IsShown false", MacroFrame = "closed, IsShown false",
+}
+-- The stand-ins themselves, on a bench of their own.
+do
+	local bench = Bench.New({ client = "forever", stubAudit = true })
+	bench.state.units.nameplate3 = { exists = true, guid = "Creature-0-1-2-3-4-5" }
+	bench.state.units.target = { exists = true, guid = "Player-1-2" }
+	Check("Cinematic's own global not made yet: nil (CinematicRuleEditor)", _G.CinematicRuleEditor == nil
+		and _G.CinematicNoSuchFrame == nil)
+	Check("UnitInParty false, UnitInRaid nil out of a group", UnitInParty("target") == false and UnitInRaid("target") == nil)
+	Check("UnitTokenFromGUID: the recording's token, nil for a GUID none has",
+		UnitTokenFromGUID("Creature-0-1-2-3-4-5") == "nameplate3" and UnitTokenFromGUID("Player-1-2") == "target"
+		and UnitTokenFromGUID("Creature-9") == nil, tostring(UnitTokenFromGUID("Creature-0-1-2-3-4-5")))
+	local bar = CreateFrame("StatusBar", nil, UIParent)
+	rawset(bar, "_gamePath", "test bar")
+	local fill = bar:GetStatusBarTexture()
+	Check("a game bar's fill texture, the same each time", type(fill) == "table" and rawget(fill, "_kind") == "Texture"
+		and bar:GetStatusBarTexture() == fill)
+	fill:SetVertexColor(0.2, 0.4, 0.6)
+	local r, g, b, a = fill:GetVertexColor()
+	Check("a region's color read back as set", r == 0.2 and g == 0.4 and b == 0.6 and a == 1)
+	Check("ignoring the parent's alpha: false unset, as set after", bar:IsIgnoringParentAlpha() == false and (function()
+		bar:SetIgnoreParentAlpha(true)
+		return bar:IsIgnoringParentAlpha() == true
+	end)())
+	-- (The audit's names: a call off a stub's answer, and the bench's no.)
+	bench.counting = true
+	local _ = C_NoSuchThing.GetIt().field
+	UnitIsNoSuchThing("target")
+	bench.counting = false
+	local counts = bench.stubAudit.counts
+	Check("the audit names a chain off the stub and the bench's no", counts["C_NoSuchThing.GetIt()"] == 1
+		and counts["C_NoSuchThing.GetIt().field"] == 1 and counts["UnitIsNoSuchThing() -> no"] == 1)
+end
+do
+	local pipe = io.popen((os.getenv("CINE_LUA") or "lua5.1") .. " Tools/sim/coverage.lua --stubs 2>&1")
+	local out = pipe and pipe:read("*a") or ""
+	if pipe then pipe:close() end
+	Check("the Stub audit plays every recording and lists the stub's answers", out:find("names answered by the stub", 1,
+		true) ~= nil, out:sub(-300))
+	local back, unlisted, notes = {}, {}, {}
+	for line in out:gmatch("[^\n]+") do
+		local rate, path = line:match("^stub%s+([%d.]+) a frame  (.-)%s+%(")
+		rate = tonumber(rate)
+		if rate and rate >= HOT then
+			local root = path:match("^(frame:[%w_]+)") or path:match("^([%w_]+)") or path
+			if STOOD_IN[root] then
+				back[#back + 1] = ("%s %.2f"):format(path, rate)
+			elseif not STOOD_IN[root] and not NOT_KNOWN[root] then
+				unlisted[root] = unlisted[root] or ("%s %.2f"):format(path, rate)
+			elseif NOT_KNOWN[root] then
+				notes[root] = notes[root] or rate
+			end
+		end
+	end
+	Check("no stood-in name answered by the stub on a hot path again", #back == 0, table.concat(back, ", "))
+	local list = {}
+	for _, v in pairs(unlisted) do list[#list + 1] = v end
+	table.sort(list)
+	Check(("every name the stub answers %.1f a frame or more is stood in or listed as not known"):format(HOT), #list == 0,
+		table.concat(list, ", "))
+	local names = {}
+	for root in pairs(notes) do names[#names + 1] = root end
+	table.sort(names)
+	for _, root in ipairs(names) do
+		print(("NOTE stub %s: %.2f a frame, not known: %s"):format(root, notes[root], NOT_KNOWN[root]))
+	end
+end
+
 print(fails == 0 and "simcoverage: all passed" or ("simcoverage: %d failed"):format(fails))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop

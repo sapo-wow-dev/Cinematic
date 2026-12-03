@@ -90,14 +90,8 @@ local OFF = {
 		.. "more: not known",
 }
 
--- The dev copy's saved settings (as Tools/sim/garbage.lua finds them).
-local list = io.popen('dir /b /s "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\WTF\\Account\\CinematicDev.lua" 2>nul')
-local saved
-for line in (list and list:lines() or function() end) do
-	line = line:gsub("\r", "")
-	if line:find("\\Account\\[^\\]+\\SavedVariables\\CinematicDev%.lua$") then saved = line end
-end
-if list then list:close() end
+-- The dev copy's saved settings (Tools/sim/saved.lua, as garbage.lua finds them).
+local saved = dofile("Tools/sim/saved.lua")("forever")
 if not saved then
 	print("SKIP no dev copy saved settings on this PC: the bench can't play the druid's own setup")
 	print("all passed")
@@ -444,13 +438,7 @@ end
 -- the JumpWatch loop never run). Held: each row within 2x a call. Off:
 -- listed with why. SKIP without retail's dev copy settings on this PC.
 do
-	local retailSaved
-	local list2 = io.popen('dir /b /s "C:\\Program Files (x86)\\World of Warcraft\\_retail_\\WTF\\Account\\CinematicDev.lua" 2>nul')
-	for line in (list2 and list2:lines() or function() end) do
-		line = line:gsub("\r", "")
-		if line:find("\\Account\\[^\\]+\\SavedVariables\\CinematicDev%.lua$") then retailSaved = line end
-	end
-	if list2 then list2:close() end
+	local retailSaved = dofile("Tools/sim/saved.lua")("retail")
 	if not retailSaved then
 		print("SKIP the retail minute: no retail dev copy saved settings on this PC")
 	else
@@ -518,6 +506,30 @@ do
 			print(("NOTE the retail minute: %s: %s, not checked: %s"):format(name, row and row.verdict or "?", why))
 		end
 	end
+end
+
+-- The saved settings per client, one lookup (Tools/sim/saved.lua): every
+-- bench tool asks it, none looks in one client's folder (frametime.lua and
+-- simturn.lua looked in _forever_ for a retail minute till 2026-12-03).
+do
+	local SavedFile = dofile("Tools/sim/saved.lua")
+	for _, client in ipairs({ "forever", "retail" }) do
+		local path = SavedFile(client)
+		Check(("saved.lua: %s's settings from its own folder"):format(client), path == nil
+			or path:find("\\_" .. client .. "_\\", 1, true) ~= nil, path)
+	end
+	local stray = {}
+	for _, file in ipairs({ "Tools/sim/garbage.lua", "Tools/sim/frametime.lua", "Tools/sim/calibrate.lua",
+		"Tools/offline/simturn.lua", "Tools/offline/simgarbage.lua", "Tools/sim/coverage.lua" }) do
+		local f = io.open(file, "rb")
+		local text = f and f:read("*a") or ""
+		if f then f:close() end
+		if text:find("CinematicDev.lua\" 2>nul", 1, true) or not text:find("Tools/sim/saved.lua", 1, true) then
+			stray[#stray + 1] = file
+		end
+	end
+	Check("every bench tool finds the saved settings through Tools/sim/saved.lua", #stray == 0,
+		table.concat(stray, ", "))
 end
 
 -- The stand-in's strsplit: the game's pieces (each character of sep splits,

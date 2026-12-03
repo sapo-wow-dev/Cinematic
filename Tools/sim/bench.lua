@@ -545,12 +545,91 @@ function Bench:Install()
 		end
 	end
 	bench.Read = Read
+	-- The Stub audit (opts.stubAudit; Tools/sim/coverage.lua --stubs): where
+	-- the stand-in's catch-all stub, a table and so truthy, answered while
+	-- counting, by name, with the code that asked. Each answer is a named
+	-- copy of the stub ("C_X.Foo().bar"), acting as the stub does, so reads
+	-- and calls made on it are noted down the chain. The bench's blanket "no"
+	-- to a yes/no question (Is*, Has*, Can*) is noted too ("UnitIsAFK() -> no"):
+	-- a guess as well. 2026-12-03: GetRaidTargetIndex had no stand-in, the
+	-- stub answered "marked" for every unit and Plates refresh step ran 33x
+	-- the game's; no list said so.
+	-- stubAudit = { counts = { [path] = n }, sites = { [path] = { [file:line] = n } }, proxies, isProxy }
+	if bench.opts.stubAudit then
+		bench.stubAudit = { counts = {}, sites = {}, proxies = {}, isProxy = setmetatable({}, { __mode = "k" }) }
+	end
+	local audit = bench.stubAudit
+	local function Note(path)
+		if not bench.counting then return end
+		local n = (audit.counts[path] or 0) + 1
+		audit.counts[path] = n
+		-- (The asking code's place: the first few answers only, its cost.)
+		if n <= 40 then
+			local sites = audit.sites[path]
+			if not sites then sites = {} audit.sites[path] = sites end
+			local site = Caller()
+			sites[site] = (sites[site] or 0) + 1
+		end
+	end
+	local function Named(path, depth)
+		local proxy = audit.proxies[path]
+		if proxy then return proxy end
+		local Stub = bench.wow.Stub
+		local meta = {}
+		for k, v in pairs(getmetatable(Stub)) do meta[k] = v end
+		meta.__index = function(_, field)
+			-- (The stand-in's own plain answers on the stub: IsShown false, GetLeft 0.)
+			local own = rawget(Stub, field)
+			if own then return own end
+			local sub = path .. "." .. tostring(field)
+			Note(sub)
+			if type(field) ~= "string" or depth >= 5 then return Stub end
+			return Named(sub, depth + 1)
+		end
+		meta.__call = function()
+			local sub = path .. "()"
+			Note(sub)
+			if depth >= 5 then return Stub end
+			return Named(sub, depth + 1)
+		end
+		proxy = setmetatable({}, meta)
+		audit.proxies[path] = proxy
+		audit.isProxy[proxy] = true
+		return proxy
+	end
+	-- The stub for a name asked (a global, "C_X.Foo"): itself, or with the
+	-- audit on, its named copy, noted (quiet: only what's done with it, as
+	-- for a frame's method the stand-in lacks, read only to be called).
+	function bench.StubFor(path, quiet)
+		if not audit then return bench.wow.Stub end
+		if not quiet then Note(path) end
+		return Named(path, 1)
+	end
+	-- The bench's "no" for a yes/no question, noted with the audit on.
+	local noNamed = {}
+	function bench.NoFor(path, no)
+		if not audit then return no end
+		local fn = noNamed[path]
+		if not fn then
+			fn = function()
+				Note(path .. "() -> no")
+				return false
+			end
+			noNamed[path] = fn
+		end
+		return fn
+	end
+	-- Whether a value is the stub (or a named copy of it).
+	function bench.IsStub(v)
+		return v == bench.wow.Stub or (audit ~= nil and audit.isProxy[v] == true)
+	end
 	-- A game table modelled in part: the rest answered by the stand-in's
 	-- stub, and listed as asked, not modelled ("C_EditMode.ConvertStringToLayoutInfo").
 	local function Partial(name, t)
 		return setmetatable(t, { __index = function(_, key)
 			if bench.counting then Add(count.asked, name .. "." .. tostring(key)) end
-			return bench.wow.Stub
+			local stub = bench.StubFor(name .. "." .. tostring(key)) -- (not a tail call: the asker's place kept)
+			return stub
 		end })
 	end
 	local function Value(v)
@@ -779,6 +858,42 @@ function Bench:Install()
 			if c then return c[1], c[2], c[3], c[4] end
 			return 1, 1, 1, 1
 		end
+		-- A game status bar's fill texture (engine rule secrets-combat, the
+		-- clip on bar:GetStatusBarTexture(): the game's bars have one). The
+		-- stand-in had none: the stub came back, its GetVertexColor read no
+		-- color and Style/UnitStyle.lua's bar dress stopped where the game's
+		-- goes on (Stub audit, 2026-12-03, 4.4 a frame on the quest minute).
+		-- Cinematic's own bars get one once given a texture; before that the
+		-- stub as before (not known).
+		M.SetStatusBarTexture = function(f)
+			if not rawget(f, "_barTexture") then rawset(f, "_barTexture", M.CreateTexture(f)) end
+		end
+		M.GetStatusBarTexture = function(f)
+			local t = rawget(f, "_barTexture")
+			if t then return t end
+			if rawget(f, "_kind") == "StatusBar" and rawget(f, "_gamePath") then
+				M.SetStatusBarTexture(f)
+				return rawget(f, "_barTexture")
+			end
+			return bench.StubFor("frame:GetStatusBarTexture()", true)
+		end
+		-- (Whether a frame ignores its parent's alpha, kept as set: the
+		-- stand-in had no IsIgnoringParentAlpha, and the bench's blanket no
+		-- answered false after Cinematic set it true (Effects.lua's kept
+		-- marker, Frames.lua; 0.8 a frame on the turning minute, Stub audit
+		-- 2026-12-03). Unset: false, a new frame's.)
+		M.SetIgnoreParentAlpha = function(f, on) rawset(f, "_ignoreParentAlpha", on and true or false) end
+		M.IsIgnoringParentAlpha = function(f) return rawget(f, "_ignoreParentAlpha") == true end
+		-- (A region's color, kept as set and read back. Unset: white, the
+		-- stand-in's as before.)
+		M.SetVertexColor = function(f, r, g, b, a)
+			rawset(f, "_vertex", { r, g, b, a == nil and 1 or a })
+		end
+		M.GetVertexColor = function(f)
+			local c = rawget(f, "_vertex")
+			if c then return c[1], c[2], c[3], c[4] end
+			return 1, 1, 1, 1
+		end
 		-- (A message frame's fade, kept: the stub's GetFadeDuration turned
 		-- UI/Chat.lua's copy end time into 0, every lines-only copy over the
 		-- moment it showed, qb5c4. Unset: 3 s fade, 10 s visible, not
@@ -915,12 +1030,19 @@ function Bench:Install()
 		local no = function() return false end
 		mt.__index = function(t, key)
 			local v = index(t, key)
+			-- (Cinematic's own globals (CinematicRuleEditor, made as the rule
+			-- editor first opens, UI/RuleEditor.lua): none till its code makes
+			-- them, as in the game. The stub was every one, 12.9 a frame on the
+			-- turning minute: Stub audit, 2026-12-03.)
+			if v == wow.Stub and type(key) == "string" and key:find("^Cinematic") then return nil end
 			if v == wow.Stub then
 				if bench.counting then Add(count.asked, key) end
 				if type(key) == "string" and (key:find("^Is%u") or key:find("^Has%u") or key:find("^UnitIs%u")
 					or key:find("^UnitHas%u") or key:find("^Can%u") or key:find("^UnitCan%u")) then
-					return no
+					return bench.NoFor(key, no)
 				end
+				local stub = bench.StubFor(key) -- (not a tail call: the asker's place kept)
+				return stub
 			end
 			return v
 		end
@@ -1066,6 +1188,36 @@ function Bench:Install()
 			end)
 		end
 		_G.UnitGUID = Field("UnitGUID", "guid", nil)
+		-- (Whether a unit is in your party or raid: no one, out of a group (the
+		-- API docs: UnitInParty a bool, UnitInRaid an index or nil). The stub
+		-- answered yes for every player: Visions/EmoteVision.lua's Known took
+		-- each as a party member, ns.Flag(stub) true; Stub audit, 2026-12-03.
+		-- In a group, which units: not recorded, the stub as before.)
+		_G.UnitInParty = Read("UnitInParty", function(unit)
+			if not IsInGroup() then return false end
+			local stub = bench.StubFor("UnitInParty()")
+			return stub
+		end)
+		_G.UnitInRaid = Read("UnitInRaid", function(unit)
+			if not IsInRaid() then return nil end
+			local stub = bench.StubFor("UnitInRaid()")
+			return stub
+		end)
+		-- (A GUID's unit token: one the recording has for that GUID, else none
+		-- (the API docs: a token or nil). Which one when several have it isn't
+		-- known: you, then your target, then any. The stub answered a token
+		-- for every GUID, 2.2 a frame on the turning minute: Stub audit.)
+		_G.UnitTokenFromGUID = Read("UnitTokenFromGUID", function(guid)
+			if guid == nil then return nil end
+			if P.guid ~= nil and P.guid == guid then return "player" end
+			local units = bench.state.units
+			local t = units.target
+			if t and t.exists and t.guid == guid then return "target" end
+			for token, u in pairs(units) do
+				if u.exists and u.guid == guid then return token end
+			end
+			return nil
+		end)
 		-- (A unit's raid marker: none unless the recording says (no
 		-- recording writes markers yet; the plates' RaidTargetFrame is hidden
 		-- in their template). The stub answered one for every unit, and
@@ -1247,9 +1399,19 @@ function Bench:Install()
 		setmetatable(M, { __index = function(_, key)
 			if type(key) == "string" and (key:find("^Is%u") or key:find("^Has%u")) then
 				if bench.counting then Add(count.asked, "frame:" .. key) end
-				return no
+				return bench.NoFor("frame:" .. key, no)
 			end
 		end })
+		-- (The audit: a frame's method the stand-in lacks answers the stub too.)
+		if bench.stubAudit then
+			local frameMeta = getmetatable(UIParent)
+			local frameGet = frameMeta.__index
+			frameMeta.__index = function(f, key)
+				local v = frameGet(f, key)
+				if v == wow.Stub then return bench.StubFor("frame:" .. tostring(key), true) end
+				return v
+			end
+		end
 
 		-- Plain values where the stand-in had none (a stub can't be compared or counted).
 		M.GetZoom = function() return 0 end
@@ -1323,7 +1485,7 @@ function Bench:Install()
 		_G.hooksecurefunc = function(a, b, c)
 			local target, name, post
 			if type(a) == "string" then target, name, post = _G, a, b else target, name, post = a, b, c end
-			if type(target) ~= "table" or target == wow.Stub or type(name) ~= "string" or type(post) ~= "function" then
+			if type(target) ~= "table" or bench.IsStub(target) or type(name) ~= "string" or type(post) ~= "function" then
 				return
 			end
 			local byName = bench.hooks[target]

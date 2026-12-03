@@ -249,13 +249,9 @@ end
 local cost = Bench.CallCost()
 local scenarioFile = io.open("Tools/sim/scenarios/calibrate-turn-forever.lua", "r")
 if scenarioFile then scenarioFile:close() end
-local list = io.popen('dir /b /s "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\WTF\\Account\\CinematicDev.lua" 2>nul')
-local savedFile
-for line in (list and list:lines() or function() end) do
-	line = line:gsub("\r", "")
-	if line:find("\\Account\\[^\\]+\\SavedVariables\\CinematicDev%.lua$") then savedFile = line end
-end
-if list then list:close() end
+-- (The minute's client's saved settings, Tools/sim/saved.lua: frametime.lua
+-- finds the same.)
+local savedFile = dofile("Tools/sim/saved.lua")("forever")
 if not (cost and cost.measured) then
 	print("SKIP the turning minute: the calls' costs aren't measured yet (Tools/sim/callcost.lua; /cine debug simcalturn)")
 elseif not scenarioFile then

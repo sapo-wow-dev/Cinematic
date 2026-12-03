@@ -14,12 +14,22 @@
 -- Default scenarios: every Forever one under Tools/sim/scenarios. --all: every
 -- hook, not only the game's.
 -- luacheck: push ignore 111 112 113 211 212 213
+--
+-- --stubs: the Stub audit instead. Every recording (both clients) played with
+-- the dev copy's saved settings on its client, and each answer the stand-in's
+-- catch-all stub gave Cinematic listed by name, by how often a frame, with
+-- the code that asked ("C_X.Foo()" a call, "C_X.Foo().bar" a field read off
+-- its answer, "frame:Method()" a frame's method the stand-in lacks, "X() ->
+-- no" the bench's blanket no). The stub is a table, so truthy: code that
+-- branches on one may take a path the game never takes (GetRaidTargetIndex,
+-- 2026-12-03). Tools/offline/simcoverage.lua checks the hot ones.
 local args = arg or {}
-local names, toc, all = {}, nil, false
+local names, toc, all, stubs = {}, nil, false, false
 local i = 1
 while args[i] do
 	if args[i] == "--toc" then toc, i = args[i + 1], i + 1
 	elseif args[i] == "--all" then all = true
+	elseif args[i] == "--stubs" then stubs = true
 	-- (The offline check's: a short synthetic city, no recording needed.)
 	elseif args[i] == "--synthetic-check" then names[#names + 1] = "(synthetic city)"
 	else names[#names + 1] = args[i] end
@@ -27,7 +37,7 @@ while args[i] do
 end
 local DIR = "Tools/sim/scenarios"
 if #names == 0 then
-	local list = io.popen('dir /b "' .. DIR:gsub("/", "\\") .. '\\*-forever.lua" 2>nul')
+	local list = io.popen('dir /b "' .. DIR:gsub("/", "\\") .. (stubs and '\\*.lua" 2>nul' or '\\*-forever.lua" 2>nul'))
 	for line in (list and list:lines() or function() end) do
 		local name = line:gsub("\r", ""):match("^(.-)%.lua$")
 		if name then names[#names + 1] = name end
@@ -65,6 +75,70 @@ local function Short(site)
 end
 
 local Bench = dofile("Tools/sim/bench.lua")
+
+if stubs then
+	local SavedFile = dofile("Tools/sim/saved.lua")
+	local byPath = {} -- path -> { n = { [scenario] = n }, perFrame = { [scenario] = x }, sites = { [site] = n } }
+	local played, frames = {}, {}
+	for _, name in ipairs(names) do
+		collectgarbage("collect") -- (the last recording's bench gone)
+		local scenario
+		if name == "(synthetic city)" then
+			scenario = dofile("Tools/sim/synthetic.lua").city({ length = 8, plates = 12 })
+		else
+			scenario = dofile(DIR .. "/" .. name .. ".lua")
+		end
+		local h = scenario.header or {}
+		local client = h.client or "forever"
+		local frameMap = scenario.header and Bench.FrameMap(scenario, client) or nil
+		local useToc = toc or (tostring(h.addons or ""):find("CinematicDev", 1, true) and "CinematicDev.toc"
+			or "Cinematic.toc")
+		local saved = name ~= "(synthetic city)" and SavedFile(client) or nil
+		local bench = Bench.New({ client = client, frameMap = frameMap, plateMap = scenario.plateMap, toc = useToc,
+			saved = saved, fps = math.floor((tonumber(h.fps) or 60) + 0.5), stubAudit = true })
+		bench:Play(scenario, { plain = true })
+		played[#played + 1] = name
+		local nFrames = math.max(bench.count.frames, 1)
+		frames[name] = nFrames
+		for path, n in pairs(bench.stubAudit.counts) do
+			local row = byPath[path]
+			if not row then
+				row = { n = {}, perFrame = {}, sites = {}, top = 0 }
+				byPath[path] = row
+			end
+			row.n[name] = n
+			row.perFrame[name] = n / nFrames
+			if n / nFrames > row.top then row.top = n / nFrames end
+			for site, k in pairs(bench.stubAudit.sites[path] or {}) do row.sites[site] = (row.sites[site] or 0) + k end
+		end
+	end
+	local order = {}
+	for path in pairs(byPath) do order[#order + 1] = path end
+	table.sort(order, function(a, b)
+		if byPath[a].top ~= byPath[b].top then return byPath[a].top > byPath[b].top end
+		return a < b
+	end)
+	local playedFrames = {}
+	for k, name in ipairs(played) do playedFrames[k] = ("%s (%d frames)"):format(name, frames[name]) end
+	print(("-- stub answers, played in: %s"):format(table.concat(playedFrames, ", ")))
+	print("-- a frame: the most in any one recording (in which); then where it was asked from")
+	for _, path in ipairs(order) do
+		local row = byPath[path]
+		local where
+		for _, name in ipairs(played) do
+			if row.perFrame[name] == row.top then where = name break end
+		end
+		local sites = {}
+		for site, k in pairs(row.sites) do sites[#sites + 1] = { site, k } end
+		table.sort(sites, function(a, b) return a[2] > b[2] or (a[2] == b[2] and a[1] < b[1]) end)
+		local list = {}
+		for k = 1, math.min(3, #sites) do list[k] = sites[k][1]:gsub("^%./", "") end
+		print(("stub %10.3f a frame  %-60s (%s)  at %s"):format(row.top, path, tostring(where), table.concat(list, ", ")))
+	end
+	print(("-- %d names answered by the stub"):format(#order))
+	return
+end
+
 local rows = {} -- key -> { what, game, sites = {}, runs = { [scenario] = n }, calls = { [scenario] = n } }
 local order = {}
 local played = {}

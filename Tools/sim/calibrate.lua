@@ -61,18 +61,10 @@ end
 os.execute('mkdir "' .. OUT:gsub("/", "\\") .. '" 2>nul')
 
 -- The dev copy's account saved file for a client (its CinematicDB: the settings played with).
+local ClientSaved = dofile("Tools/sim/saved.lua")
 local function SavedFile(client)
 	if savedArg then return savedArg end
-	local folder = FOLDERS[client]
-	if not folder then return nil end
-	local list = io.popen(('dir /b /s "%s\\%s\\WTF\\Account\\CinematicDev.lua" 2>nul'):format(WOW, folder))
-	local found
-	for line in (list and list:lines() or function() end) do
-		line = line:gsub("\r", "")
-		if line:find("\\Account\\[^\\]+\\SavedVariables\\CinematicDev%.lua$") then found = line end
-	end
-	if list then list:close() end
-	return found
+	return ClientSaved(client)
 end
 
 -- The player's own game settings: the client's Config.wtf, then the account's

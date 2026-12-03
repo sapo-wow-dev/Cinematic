@@ -87,22 +87,8 @@ local function ReadLog(path)
 	return game
 end
 
--- The dev copy's saved file on the recording's client (as
--- Tools/sim/calibrate.lua finds it). (Forever's for every client till
--- 2026-12-03: a retail minute played Forever's jumpWatchOn = false, and the
--- game's 17.7 KB/s "loop JumpWatch.lua:238" row ran 0 on the bench.)
-local FOLDERS = { forever = "_forever_", retail = "_retail_", classic_era = "_classic_era_" }
-local function SavedFile(client)
-	local list = io.popen(('dir /b /s "C:\\Program Files (x86)\\World of Warcraft\\%s\\WTF\\Account\\CinematicDev.lua" 2>nul')
-		:format(FOLDERS[client] or FOLDERS.forever))
-	local found
-	for line in (list and list:lines() or function() end) do
-		line = line:gsub("\r", "")
-		if line:find("\\Account\\[^\\]+\\SavedVariables\\CinematicDev%.lua$") then found = line end
-	end
-	if list then list:close() end
-	return found
-end
+-- The dev copy's saved file on the recording's client (Tools/sim/saved.lua).
+local SavedFile = dofile("Tools/sim/saved.lua")
 
 local game, why
 if logPath then

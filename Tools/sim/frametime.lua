@@ -81,16 +81,8 @@ local function FromLog(path)
 	return game
 end
 
-local function SavedFile()
-	local list = io.popen('dir /b /s "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\WTF\\Account\\CinematicDev.lua" 2>nul')
-	local found
-	for line in (list and list:lines() or function() end) do
-		line = line:gsub("\r", "")
-		if line:find("\\Account\\[^\\]+\\SavedVariables\\CinematicDev%.lua$") then found = line end
-	end
-	if list then list:close() end
-	return found
-end
+-- The dev copy's saved file on the recording's client (Tools/sim/saved.lua).
+local SavedFile = dofile("Tools/sim/saved.lua")
 
 local path = name:find("%.lua$") and name or ("Tools/sim/scenarios/" .. name .. ".lua")
 local file = io.open(path, "r")
@@ -108,8 +100,8 @@ else
 	game = FromHeader(h)
 	why = "the recording has no profiled rows (header.gameMs: /cine debug simcalturn's)"
 end
-if saved == "none" then saved = nil else saved = saved or SavedFile() end
 local client = h.client or "forever"
+if saved == "none" then saved = nil else saved = saved or SavedFile(client) end
 local Bench = dofile("Tools/sim/bench.lua")
 local frameMap = Bench.FrameMap(scenario, client)
 local bench = Bench.New({ client = client, fps = math.floor((tonumber(h.fps) or 60) + 0.5), saved = saved,
