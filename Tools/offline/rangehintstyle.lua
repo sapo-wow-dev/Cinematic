@@ -51,6 +51,7 @@ local answer = false
 C_Spell.IsSpellInRange = function() return answer end
 UnitExists = function(unit) return unit == "target" or unit == "player" end
 UnitIsDeadOrGhost = function() return false end
+UnitIsFriend = function(_, unit) return unit == "player" end -- (the target: an enemy)
 UnitClass = function() return "Mage", "MAGE" end
 RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
 SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 856, U_CHAT_SCROLL_BUTTON = 1115, MAP_PING = 3175 }

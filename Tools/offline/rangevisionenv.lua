@@ -203,6 +203,7 @@ end
 UnitExists = function(unit) return unit == "target" and target.exists or unit == "player" end
 UnitIsDeadOrGhost = function(unit) return unit == "target" and target.dead or false end
 UnitCanAttack = function(_, unit) return unit == "target" and target.exists and not target.friend or false end
+UnitIsFriend = function(_, unit) return unit == "player" or (unit == "target" and target.friend == true) end
 UnitClass = function() return "Mage", "MAGE" end
 UnitIsUnit = function(a, b) return a == b end
 GetCursorPosition = function() return 600, 500 end

@@ -695,17 +695,65 @@ ns.TestKit.Define({
 		end },
 		-- Only an enemy (2026-12-02, 8dbb607): a friendly target gets no mark,
 		-- no range check, no watch and no per-frame work, even with a spell
-		-- that answers for it (a heal). You are the friend: one click on the
-		-- kit's Target yourself button, then hands off.
-		{ key = "friend", title = "a friendly target (you): nothing runs, even with a heal picked",
-			proven = "qd1e6 2026-12-02 8/8 (Forever mage: Arcane Intellect answered true for you)", run = function(r)
-			local RH = ns.RangeHint
+		-- that answers for it (a heal). 2026-12-03: the looks drew brackets on
+		-- a Southshore Guard (the user's shot: the gate held for the mark, not
+		-- the looks). Now a friendly NPC with a plate (yourself has none, so a
+		-- plate look could never show there), and every tab's look on with a
+		-- stand-in "3 steps out": the master gate (state.foe) must keep them
+		-- all off. Your one action: target the friendly NPC next to you.
+		{ key = "friend", title = "a friendly NPC: no mark, no look, no plate look, even 3 steps out with a heal picked",
+			run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
 			r:Set("handleRangeHint", true)
 			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
-			r:WaitFor("Click Target yourself", {
-				buttons = { { kind = "targetself" } },
-				check = function() return UnitExists("target") and UnitIsUnit("target", "player") end,
+			r:WaitFor("Target the friendly NPC next to you (a guard), not yourself", {
+				check = function()
+					if not UnitExists("target") or UnitIsUnit("target", "player") then return false end
+					local okA, foe = pcall(UnitCanAttack, "player", "target")
+					local okF, friend = pcall(UnitIsFriend, "player", "target")
+					return ((okA and Plain(foe) and foe == false) or (okF and Plain(friend) and friend == true)) and "friend"
+				end,
 			})
+			-- (Every answer the game gives for it: the 2026-12-03 guard drew
+			-- brackets, and which answer let it through isn't known.)
+			local function Says(fn, ...)
+				local ok, v = pcall(fn, ...)
+				if not ok then return "error" end
+				return Plain(v) and tostring(v) or "secret"
+			end
+			r:Log(("friend: %s, nameplate %s, dead %s, can attack %s, is friend %s, is enemy %s, reaction %s"):format(
+				tostring(UnitName("target")), tostring(C_NamePlate.GetNamePlateForUnit("target") ~= nil),
+				Says(UnitIsDeadOrGhost, "target"), Says(UnitCanAttack, "player", "target"),
+				Says(UnitIsFriend, "player", "target"), _G.UnitIsEnemy and Says(_G.UnitIsEnemy, "player", "target") or "none",
+				Says(UnitReaction, "player", "target")))
+			-- Every tab's look on, then a stand-in "out of range, 3 of 3" (the
+			-- same stand-ins the looks test draws with on a mob).
+			if RL and RH.FakeSteps then
+				for i = 1, ns.RANGE_LOOK_TAB_COUNT or 5 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
+				r:Set("rangeLookYou", "trail:dots")
+				r:Set("rangeLookPlate", "brackets")
+				r:Set("rangeLookEdge", "warm")
+				r:Set("rangeLookRippleMob", true)
+				r:Set("rangeLookEdgeFlash", true)
+				ns.RangeLooksRefresh()
+				RH.FakeSteps(3, 3)
+				RH.Fake(false)
+				r:Prompt("Hands off: every look on, a stand-in 3 steps out, on a friend", nil, 2, nil, true)
+				r:Sleep(1.5)
+				local hint, st = RH.State(), RL.State()
+				local lit = 0
+				for _, t in ipairs(RL.frames.pips) do if t:IsVisible() and t:GetAlpha() > 0.05 then lit = lit + 1 end end
+				r:Log(("looks on a friend: gate foe %s, why %s, out %s, eased %.2f, plate %s, hung %s, ripple %.2f, flash %.2f, trail lit %d"):format(
+					tostring(hint.foe), tostring(hint.why), tostring(hint.out), st.k or -1, tostring(st.plateShown),
+					tostring(st.hung), st.rippleMob or -1, st.flash or -1, lit))
+				r:Verdict(hint.foe == false and hint.why == "not an enemy", "the master gate: not a foe (" .. tostring(hint.why) .. ")")
+				r:Verdict(not st.plateShown, "no nameplate look (brackets) on the friend")
+				r:Verdict((st.k or 0) == 0 and lit == 0, "no trail under you")
+				r:Verdict((st.rippleMob or 0) == 0 and (st.flash or 0) == 0, "no ripple, no edge flash")
+				r:Shot("a friend targeted, every look on, 3 steps out: nothing of Range Vision")
+				RH.Fake(nil)
+				RH.FakeSteps(nil)
+			end
 			local okA, foe = pcall(UnitCanAttack, "player", "target")
 			r:Log(("the game: can attack you %s (plain %s)"):format(tostring(okA and foe), tostring(Plain(foe))))
 			local function Quiet(label)
@@ -746,7 +794,7 @@ ns.TestKit.Define({
 				if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 				Quiet("a heal picked")
 			end
-			r:Shot("Range Vision, you targeted")
+			r:Shot("Range Vision, a friend targeted")
 		end },
 		-- Probe (2026-12-02, Discord "Range indicator" ask: a dotted trail
 		-- from the target to you). Plate positions can't be READ (rule
@@ -1441,6 +1489,9 @@ ns.TestKit.Define({
 			r:Set("handleRangeHint", true)
 			r:Set("rangeLookClickLine", true)
 			r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5), true)
+			-- (And a nameplate look, 2026-12-03: the master gate keeps it off a corpse too.)
+			r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 2), true)
+			r:Set("rangeLookPlate", "brackets")
 			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 			local before = ns.rangeClickProbe
 			r:WaitFor("Click a dead mob (its body) to target it", {
@@ -1456,7 +1507,10 @@ ns.TestKit.Define({
 			r:Sleep(0.3) -- (the mark's own check, ten times a second)
 			local st = ns.RangeHint and ns.RangeHint.State and ns.RangeHint.State() or {}
 			r:Verdict(not st.out and st.why == "target dead", "and no mark: " .. tostring(st.why))
-			r:Shot("a dead mob clicked: no click line, no mark")
+			local looks = RL.State()
+			r:Verdict(st.foe == false and not looks.plateShown, ("the master gate: no brackets on the corpse (foe %s, plate %s)"):format(
+				tostring(st.foe), tostring(looks.plateShown)))
+			r:Shot("a dead mob clicked: no click line, no mark, no brackets")
 		end },
 		-- Melee range (the user 2026-12-02): the spell list's Melee range asks your
 		-- first melee attack on your bars (not Auto Attack: it answers nothing,

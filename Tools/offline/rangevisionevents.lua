@@ -246,6 +246,59 @@ for _, name in ipairs(LOOKS) do
 	Check(#strays == 0, name .. ": only its own frames touched" .. (#strays > 0 and (" (also " .. table.concat(strays, ", ") .. ")") or ""))
 end
 
+-- The master gate (the user 2026-12-03, brackets on a Southshore Guard:
+-- "nothing in range vision should work on friendly targets, only alive and
+-- attackable enemy"). Each look out of range on an enemy (shown), then the
+-- target swapped for a friend the spell answers for, then a corpse: nothing
+-- of any look, at once. And the Settings Test on a friend: no plate look.
+-- (Eased: the look's own, st.k is the most of every look's, the ones off too.)
+local function Eased(name)
+	local id = ns.RANGE_LOOK_STYLE_OF[name:match("^[^:]+")]
+	return id and RL.State().kOf[id] or 0
+end
+local function NothingOn(name, label)
+	local st, hint = RL.State(), S()
+	local lit = 0
+	for _, t in ipairs(RL.frames.pips) do if env.Visible(t) and (rawget(t, "_a") or 1) > 0.05 then lit = lit + 1 end end
+	local k = Eased(name)
+	return hint.foe == false and not st.plateShown and k == 0 and lit == 0 and not st.breathedOut and st.leanShare == 0,
+		("%s: %s (foe %s, why %s, plate %s, eased %.2f, trail lit %d, breathed %s, lean %.2f)"):format(name, label,
+		tostring(hint.foe), tostring(hint.why), tostring(st.plateShown), k, lit, tostring(st.breathedOut), st.leanShare)
+end
+for _, name in ipairs(LOOKS) do
+	Answer(116, false)
+	Answer(133, false)
+	Answer(2136, false)
+	env.Only(name)
+	env.Target(true)
+	Run(1.5)
+	local live = RL.State()
+	Check(S().foe == true and (Eased(name) > 0 or live.breathedOut or live.leanShare > 0),
+		("%s: on an enemy out of range, shown (eased %.2f)"):format(name, Eased(name)))
+	env.Target(true, false, true)
+	Run(0.05)
+	local plateAtOnce = RL.State().plateShown
+	Run(1.5)
+	local ok, text = NothingOn(name, "a friend the spell answers for")
+	Check(ok and not plateAtOnce, text .. (plateAtOnce and ", plate still up a frame after" or ""))
+	env.Target(true)
+	Run(1.5)
+	env.target.dead = true
+	env.wow.Fire("UNIT_HEALTH", "target")
+	Run(1.5)
+	Check(NothingOn(name, "the enemy died"))
+end
+env.Only("rangeLookBrackets")
+env.Target(true, false, true)
+RL.Test(true)
+Run(1)
+Check(not RL.State().plateShown, "the Settings Test with a friend targeted: no brackets on its plate")
+RL.Test(false)
+Run(0.5)
+env.Target(false)
+env.Only("rangeLookMark")
+Run(0.5)
+
 -- Off again, no refresh: it stops by itself, its checks off.
 ns.db.handleRangeHint = false
 Run(1.1)

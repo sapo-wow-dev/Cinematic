@@ -1025,7 +1025,7 @@ local function BreatheSpeed(distance)
 	end)
 end
 local function Breathe(outNow)
-	local want = outNow and active.rangeLookBreathe and UnitExists("target")
+	local want = outNow and active.rangeLookBreathe -- (outNow: the gate's, Draw)
 	if want and not breathedOut then
 		breathedOut = Zoom() or 0
 		local far = Num("Breathe", "Far", 0.2, 10)
@@ -1052,7 +1052,7 @@ local function Lean(outNow, elapsed)
 		leanSaved = { GetCVar(LEAN.enable), GetCVar(LEAN.yaw), GetCVar(LEAN.pitch) }
 		pcall(SetCVar, LEAN.enable, "1")
 	end
-	local want = (mine and outNow and UnitExists("target")) and 1 or 0
+	local want = (mine and outNow) and 1 or 0 -- (outNow: the gate's, Draw)
 	local before = leanShare
 	local fade = math.max(0.05, Num("Lean", "Fade"))
 	leanShare = Ease(leanShare, want, elapsed, want > leanShare and fade or fade * 0.75)
@@ -1143,7 +1143,10 @@ local demoState = {} -- (the Test's stand-in answer, one table)
 local NO_STATE = {}
 local function Draw(elapsed)
 	local st = ns.RangeHint and ns.RangeHint.Live and ns.RangeHint.Live() or NO_STATE
-	local hasTarget = UnitExists("target") and st.why ~= "no target" and st.why ~= "off"
+	-- (The master gate, Range Hint's kept answer: a live enemy, or nothing of
+	-- the looks for the target. A friend, a corpse, none: as no target.)
+	local foe = st.foe == true
+	local hasTarget = foe
 	local steps = (hasTarget and st.out and st.why ~= "too close") and (st.steps or 1) or 0
 	if hasTarget and (st.stepsMax or 0) > 0 then live.maxSteps = st.stepsMax end
 	local demo = DemoSteps()
@@ -1168,7 +1171,7 @@ local function Draw(elapsed)
 	DrawYou(rg, live, Act, alpha, r, g, b)
 	local plateWanted = plateActive and (active.rangeLookBrackets or active.rangeLookNameWarm or active.rangeLookHang
 		or active.rangeLookUnderline or active.rangeLookDim or (live.rippleMob > 0 and active.rangeLookRippleMob))
-	if plateWanted and UnitExists("target") and Hang() then
+	if plateWanted and foe and Hang() then -- (the Test too: never on a friend's plate)
 		rg.plate:Show()
 		DrawPlate(rg, live, Act, alpha, r, g, b, outNow)
 	else
@@ -1177,8 +1180,8 @@ local function Draw(elapsed)
 	DrawEdges(rg, live, Act, alpha, r, g, b)
 	if rg.click then rg.click.age = rg.click.age + elapsed end
 	DrawClick(rg, live, Act, alpha, r, g, b)
-	Breathe(outNow and alpha > 0)
-	local leaning = Lean(outNow and alpha > 0, elapsed)
+	Breathe(outNow and alpha > 0 and foe)
+	local leaning = Lean(outNow and alpha > 0 and foe, elapsed)
 	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.rippleMob > 0 or live.flash > 0
 		or rg.click ~= nil
 end
@@ -1195,8 +1198,8 @@ local drawn = 0 -- (frames drawn: the perf test)
 local function OnUpdate(_, elapsed)
 	drawn = drawn + 1
 	if Draw(elapsed) then return end
-	-- (At rest. With no target at all, nothing of it left on screen.)
-	if not UnitExists("target") then
+	-- (At rest. With no live enemy targeted, nothing of it left on screen.)
+	if not (ns.RangeTargetOK and ns.RangeTargetOK()) then
 		HidePlate()
 		HideEdge()
 	end
@@ -1297,9 +1300,9 @@ local function TargetClicked()
 	local okM, over = pcall(UnitIsUnit, "mouseover", "target")
 	ns.rangeClickProbe = { downAge = lastDown and (now - lastDown.t) or false, button = lastDown and lastDown.button,
 		mouseover = okM and ns.Flag and ns.Flag(over) or false, drawn = false }
-	-- (Only a live target you can attack, as the mark: a dead mob's plate or a
-	-- friend clicked, no line. The user, 2026-12-03: "click line is working on
-	-- dead targets".)
+	-- (The master gate, asked fresh: this event may come before Range Hint's
+	-- check. A dead mob's plate or a friend clicked, no line. The user,
+	-- 2026-12-03: "click line is working on dead targets".)
 	local whyNot = ns.RangeTargetWhyNot and ns.RangeTargetWhyNot()
 	ns.rangeClickProbe.whyNot = whyNot or false
 	if not (fresh and not whyNot and UnitExists("target") and (On("rangeLookClickLine") or On("rangeLookClickRing"))) then

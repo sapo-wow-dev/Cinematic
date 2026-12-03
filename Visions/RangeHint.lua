@@ -622,7 +622,10 @@ end
 -- ---------------------------------------------------------------------------
 -- When it shows.
 -- ---------------------------------------------------------------------------
-local state = { out = false, spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0 }
+-- foe: THE gate (TargetWhyNot below, kept): true only while your target is
+-- alive and attackable. Every part of Range Vision that draws on or for the
+-- target reads this and nothing else (never UnitExists("target") alone).
+local state = { out = false, spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0, foe = false }
 local Steps -- (below Motion: the looks' step count)
 local wanted, editing = 0, false
 local reachForTest -- (the kit test's stand-in for the game's answer: true, false or "nil")
@@ -645,12 +648,16 @@ end
 -- range (works with no target, and with Range Hint off: to see the look).
 local demoUntil = 0
 
--- Why your target isn't one Range Vision works on, or nil when it is: only a
--- live target you can attack (the user, 2026-12-03: "it should only be alive
--- and attackable"). Every part of Range Vision asks this, the mark (Evaluate)
--- and the looks' click line (Visions/RangeLooks.lua). (Only an enemy: a
--- friend never, even when the spell would answer for it, e.g. one that also
--- heals. A secret answer leaves it to the spell's.)
+-- THE MASTER GATE. Why your target isn't one Range Vision works on, or nil
+-- when it is: only a live target you can attack (the user, 2026-12-03:
+-- "nothing in range vision should work on friendly targets, only alive and
+-- attackable enemy"). Asked once per check (Check keeps it as state.foe, set
+-- at once on PLAYER_TARGET_CHANGED and on the target's death); the mark, the
+-- looks, the nameplate looks, the camera's two and the click line all read
+-- that one answer (ns.RangeTargetOK; the click line asks this fresh, as its
+-- event may come before ours). (Only an enemy: a friend never, even when the
+-- spell would answer for it, e.g. one that also heals. A secret answer
+-- leaves it to the spell's.)
 local function TargetWhyNot()
 	if not UnitExists("target") then return "no target" end
 	local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost("target")
@@ -659,15 +666,24 @@ local function TargetWhyNot()
 		local foe = UnitCanAttack("player", "target")
 		if Plain(foe) and not foe then return "not an enemy" end
 	end
+	-- (Friendly says so too: a guard is out even if can-attack ever comes
+	-- back secret. Never the other way: UnitIsFriend reads false for some
+	-- friends on Forever, rule forever.unit.unitisplayer-false.)
+	if UnitIsFriend then
+		local friend = UnitIsFriend("player", "target")
+		if Plain(friend) and friend then return "not an enemy" end
+	end
 	return nil
 end
 ns.RangeTargetWhyNot = TargetWhyNot
+-- The gate's kept answer (no game call: the looks ask it each frame they draw).
+function ns.RangeTargetOK() return state.foe end
 
 -- Whether the mark should be up now, and why (for the log and the test).
-local function Evaluate()
+-- whyNot: the gate's answer, asked first so the Test and Edit Mode keep it too.
+local function Evaluate(whyNot)
 	if GetTime() < demoUntil then return true, "test", ChosenSpell(), false end
 	if not ns.Setting("handleRangeHint") then return false, "off", nil, nil end
-	local whyNot = TargetWhyNot()
 	if whyNot then return false, whyNot, nil, nil end
 	local spell = ChosenSpell()
 	if not spell then return false, "no spell", nil, nil end
@@ -884,7 +900,9 @@ end
 -- changed (shown, its spell, why) and whether anything the looks read did.
 local function Check()
 	stats.checks = stats.checks + 1
-	local out, why, spell, reaches = Evaluate()
+	local whyNot = TargetWhyNot()
+	local foe = whyNot == nil and ns.RangeHintOn()
+	local out, why, spell, reaches = Evaluate(whyNot)
 	if editing then out, why = true, "edit mode" end
 	local changed = out ~= state.out or spell ~= state.spell or why ~= state.why
 	if changed then
@@ -892,9 +910,10 @@ local function Check()
 			tostring(SpellName(spell) or spell)))
 	end
 	local steps, stepsMax = Steps(spell, reaches)
-	local moved = changed or reaches ~= state.reaches or steps ~= state.steps or stepsMax ~= state.stepsMax
+	local moved = changed or foe ~= state.foe or reaches ~= state.reaches or steps ~= state.steps
+		or stepsMax ~= state.stepsMax
 	state.out, state.why, state.spell, state.reaches = out, why, spell, reaches
-	state.steps, state.stepsMax = steps, stepsMax
+	state.steps, state.stepsMax, state.foe = steps, stepsMax, foe
 	return changed, moved
 end
 
@@ -1104,7 +1123,7 @@ function Wake()
 		polling = false
 		StopMotion()
 		editing, demoUntil, wanted, alpha = false, 0, 0, 0
-		state.out, state.why, state.spell, state.reaches = false, "off", nil, nil
+		state.out, state.why, state.spell, state.reaches, state.foe = false, "off", nil, nil, false
 		SetMarkAlpha(0)
 		Listen(false)
 		Watching()
@@ -1257,7 +1276,7 @@ ns.RangeHint = {
 	-- (A copy, for the tests: watching = anything of it running, per frame or
 	-- the slow watch.)
 	State = function()
-		return { out = state.out, why = state.why, spell = state.spell, reaches = state.reaches,
+		return { out = state.out, why = state.why, spell = state.spell, reaches = state.reaches, foe = state.foe,
 			steps = state.steps, stepsMax = state.stepsMax,
 			alpha = alpha, name = label:GetText(),
 			watching = frame:GetScript("OnUpdate") ~= nil or motion:IsShown() or watch ~= nil,
@@ -1279,7 +1298,7 @@ ns.RangeHint = {
 	Enabled = function() return enabled end,
 	-- (The perf test: one frame of the mark's motion.)
 	Motion = function(elapsed) return Motion(elapsed or 0.01) end,
-	Evaluate = Evaluate,
+	Evaluate = function() return Evaluate(TargetWhyNot()) end, -- (the gate asked, as Check does)
 	Fake = function(answer) reachForTest = answer; Wake() end,
 	-- (The looks' stand-in steps with Fake(false): { steps, stepsMax }; nil = 1 of 1.)
 	FakeSteps = function(steps, max)

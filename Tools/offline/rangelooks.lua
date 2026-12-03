@@ -54,6 +54,7 @@ end
 UnitExists = function(unit) return unit == "target" and target.exists or unit == "player" end
 UnitIsDeadOrGhost = function(unit) return unit == "target" and target.dead == true end
 UnitCanAttack = function(_, unit) return not (unit == "target" and target.friend == true) end
+UnitIsFriend = function(_, unit) return unit == "player" or (unit == "target" and target.friend == true) end
 UnitClass = function() return "Mage", "MAGE" end
 UnitIsUnit = function(a, b) return a == b end
 -- The target's plate (a frame with a bar and a name), or none.
