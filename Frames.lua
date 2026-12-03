@@ -9068,6 +9068,10 @@ do
 		local fading = focus.othersAlpha ~= want
 		focus.othersAlpha = entry.alpha == 0 and want
 			or ns.Approach(focus.othersAlpha, want, elapsed, want > 0 and ns.FadeInTime() or ns.FadeOutTime())
+		-- (Still fading: the pass isn't settled (ns.UpdateFrames clears this at
+		-- its start), so the tick keeps it at full pace. It counted as settled
+		-- and the others stepped at the pass's quiet 0.25 s. Audit 2026-12-03, F5.)
+		if focus.othersAlpha ~= want then ns.questFocusFading = true end
 		-- The game's tracker walked only while something can change it: the
 		-- others' fade, the tracker's own, a moment after the tracker changes
 		-- (a quest's progress, a reveal: the watch above, Focus), a timer up
@@ -14728,6 +14732,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- collection step landing in it; the switches and the combat list apart.
 	-- Kept on the timing table: this function is near Lua's local limit.)
 	if clock then tickTables.passTimes.kb0 = collectgarbage("count") end
+	ns.questFocusFading = nil -- (the quest tracker's focus, ns.QuestFocusTick: set again below while it fades)
 	local now = GetTime()
 	SyncSwitches() -- (UpdateReadyOnly: the tick's second half, Core.lua)
 	if not ns.isRetail then
@@ -15084,10 +15089,10 @@ function ns.UpdateFrames(cinematic, elapsed)
 	local chatButtonsAlpha
 	-- (Every frame at its alpha, none fading: ns.framesSettled, so the tick
 	-- can run this pass less often, Core.lua.)
-	local settled = not ns.layoutFadeUntil and not ns.previewRows and not partsBusy
+	local settled = not ns.layoutFadeUntil and not ns.previewRows and not partsBusy and not ns.questFocusFading
 	if ns.profiling and not settled then
 		ns.ProfileCount("frames not settled: " .. (ns.layoutFadeUntil and "layout fade" or ns.previewRows and "preview"
-			or "unit frame parts held after the mouse"))
+			or ns.questFocusFading and "quest tracker focus fading" or "unit frame parts held after the mouse"))
 	end
 	if clock and partsBusy and ns.framePassTimes then
 		local unsettled = ns.framePassTimes.unsettled
