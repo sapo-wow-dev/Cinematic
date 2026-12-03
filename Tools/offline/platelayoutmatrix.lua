@@ -233,6 +233,7 @@ end
 CreateFrame = function(_, _, parent) return New(parent or UIParent) end
 C_Timer = { NewTicker = function() return {} end, After = function(_, fn) fn() end }
 issecretvalue = function() return false end
+GetTime = function() return 100 end -- (the layout stamps each apply: PlateLayout.lua appliedAt)
 _G.UIParent = UIParent
 local live = {}
 C_NamePlate = {

@@ -547,10 +547,14 @@ function ns.RunFeatureLoopSoon(frame)
 	if not loop.on or loop.soon then return end
 	if not loop.every then return end -- (an update loop runs next frame anyway)
 	loop.soon = true
-	C_Timer.After(0, function()
-		loop.soon = nil
-		if loop.on then loop.tick() end
-	end)
+	-- (Made once a loop, not a closure each time: Quest Glow asks on every plate given a unit. 2026-12-03.)
+	if not loop.soonFn then
+		loop.soonFn = function()
+			loop.soon = nil
+			if loop.on then loop.tick() end
+		end
+	end
+	C_Timer.After(0, loop.soonFn)
 end
 -- (All of them, as a setting may have changed: once a second, and after a
 -- profile loads, ns.SyncFeatureLoops.)

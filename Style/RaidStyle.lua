@@ -171,12 +171,21 @@ local valueHooked = setmetatable({}, { __mode = "k" }) -- health bar -> true, on
 -- update still ran all of Dress, from the game's hooks.)
 local dressed = setmetatable({}, { __mode = "k" })
 -- One compact frame as its group's look says.
+-- [frame] = its group (GroupOf), false for none: a frame's name never changes. The game runs these hooks for
+-- nameplates too (their unit frames are compact ones): ~7 a frame turning in a crowd, each asking both
+-- switches and the frame's name before finding it isn't ours. Asked first now. (The turning bench, 2026-12-03.)
+local memberOf = setmetatable({}, { __mode = "k" })
 local function Dress(frame)
 	if dressing or not frame then return end
+	local id = memberOf[frame]
+	if id == false then return end
 	local any = ns.StyleOn("rfStyle") or ns.StyleOn("irStyle")
 	if not (any or dressed[frame]) then return end
 	if not ns.Reachable(frame) then return end
-	local id = GroupOf(frame)
+	if id == nil then
+		id = GroupOf(frame) or false
+		memberOf[frame] = id
+	end
 	if not id then return end
 	dressed[frame] = any or nil -- (Audit 2026-11-25)
 	local active = ns.StyleOn("rfStyle")

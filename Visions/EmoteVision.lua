@@ -2600,20 +2600,23 @@ end
 -- looking away (UNIT_TARGET) or plate going starts it over; one card per
 -- look. (On nameLink, not locals: this file is at Lua's cap of 200.)
 nameLink.stalk = {} -- (enemies with you targeted, by GUID: { since, done })
+-- (Its When row asked here too, not just as the card waits: one from a
+-- battleground would otherwise wait and show once you're out. Made once, not a closure a plate.)
+function nameLink.StalkHere()
+	local ok, here = pcall(ns.RowOnNow, RowKey("Stalked"), nil, true)
+	return ok and here
+end
 function nameLink.Stalking(unit, event)
 	if type(unit) ~= "string" or not unit:find("^nameplate%d+$") or not MOMENT.Stalked then return end
 	local stalk = nameLink.stalk
 	local guid = Plain(UnitGUID(unit))
 	if not guid then return end
 	if event == "NAME_PLATE_UNIT_REMOVED" then stalk[guid] = nil return end
-	-- (Its When row asked here too, not just as the card waits: one from a
-	-- battleground would otherwise wait and show once you're out.)
-	local function Here()
-		local ok, here = pcall(ns.RowOnNow, RowKey("Stalked"), nil, true)
-		return ok and here
-	end
+	-- (Players only: an NPC's plate goes no further, before the settings and the When row are asked. Most
+	-- plates in a city, ~16 a second turning there. 2026-12-03.)
+	if not guid:find("^Player%-") then stalk[guid] = nil return end
 	local on = ns.Setting("emoteVision") and DB()[MOMENT.Stalked.on] and ns.EmoteVisionOnFor("Stalked")
-	local looking = on and guid:find("^Player%-") and not loading and not Fighting() and Here()
+	local looking = on and not loading and not Fighting() and nameLink.StalkHere()
 		and ns.Flag(UnitCanAttack("player", unit)) and ns.Flag(UnitIsUnit(unit .. "target", "player"))
 	if not looking then stalk[guid] = nil return end
 	if stalk[guid] then return end -- (already timing them, or carded for this look)
@@ -2624,7 +2627,7 @@ function nameLink.Stalking(unit, event)
 		if stalk[guid] ~= look then return end
 		-- (Their plate's number can change: found again by GUID.)
 		local now = UnitFor(guid)
-		if not now or loading or Fighting() or not Here() or not ns.Flag(UnitIsUnit(now .. "target", "player")) then
+		if not now or loading or Fighting() or not nameLink.StalkHere() or not ns.Flag(UnitIsUnit(now .. "target", "player")) then
 			stalk[guid] = nil
 			return
 		end

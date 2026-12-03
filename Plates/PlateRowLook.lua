@@ -344,11 +344,27 @@ watcher:SetScript("OnEvent", function(_, event, unit)
 		local unitFrame = plate.UnitFrame
 		pcall(NameForget, unitFrame and unitFrame.name)
 	end
-	-- (Come with a unit: its row's look, as the marks' pass finds it.)
+	-- (Come with a unit: its row's look, as the marks' pass finds it. Next frame, every plate come this frame
+	-- in one timer: a closure and a timer a plate were garbage, ~16 a second turning in a crowd. 2026-12-03.)
 	if event == "NAME_PLATE_UNIT_ADDED" and ns.RefreshPlateLook and ns.PlateLooksOn() then
-		C_Timer.After(0, function() ns.RefreshPlateLook(plate) end)
+		watcher.come[plate] = true
+		if not watcher.waiting then
+			watcher.waiting = true
+			C_Timer.After(0, watcher.Flush)
+		end
 	end
 end)
+watcher.come = {}
+function watcher.Flush()
+	watcher.waiting = nil
+	local come = watcher.come
+	local plate = next(come)
+	while plate do
+		come[plate] = nil
+		if ns.RefreshPlateLook then ns.RefreshPlateLook(plate) end
+		plate = next(come)
+	end
+end
 
 -- The Look panel's preview (StylePages.lua's rows.Look, spec.preview): a plate
 -- as this row's Look draws it, over the Default row's, General's and the

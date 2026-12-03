@@ -1554,10 +1554,13 @@ function ns.PlacePlateIcons(plate)
 	end
 	scale = scale or 1
 	local size = (ns.db.plateIconSize or 1) * scale -- (the Icons page's Size, times the part's)
-	local key = spot and (tostring(spot[2]) .. spot[1] .. spot[3] .. spot[4] .. "," .. spot[5]) or "own"
-	key = key .. "@" .. size
-	if icon.spotKey ~= key then
-		icon.spotKey = key
+	-- (Compared field by field, icon.sp1-sp5 and spSize: a key string made each time was garbage on every
+	-- player's plate laid out. spot is Layout's one table, filled again each call: read now, not kept.)
+	local p1, p2, p3, p4, p5
+	if spot then p1, p2, p3, p4, p5 = spot[1], spot[2], spot[3], spot[4], spot[5] else p1 = "own" end
+	if not (icon.spSize == size and icon.sp1 == p1 and icon.sp2 == p2 and icon.sp3 == p3 and icon.sp4 == p4
+		and icon.sp5 == p5) then
+		icon.sp1, icon.sp2, icon.sp3, icon.sp4, icon.sp5, icon.spSize = p1, p2, p3, p4, p5, size
 		icon:SetSize(22 * size, 22 * size)
 		icon:ClearAllPoints()
 		if spot then
@@ -2942,7 +2945,7 @@ do
 				end
 			end
 		else
-			kinds = {}
+			kinds = ns.plateNoKinds -- (none: one empty table, read only, not one a call)
 		end
 		local tint = tints[unitFrame]
 		if not (kinds.name or kinds.bar or kinds.border) then
@@ -2965,14 +2968,19 @@ do
 		tints[unitFrame] = tint
 		tint.plate = plate -- (whose it is: ns.PlateTintLeft)
 		tint.level = level
+		-- (Each part's color filled in place: a new table a part each refresh was garbage on every plate
+		-- the marks looked at. Paint and Blend read the numbers, never the table's identity. 2026-12-03.)
 		for _, part in ipairs(TINT_PARTS) do
 			local kind = kinds[part]
-			local colour = kind and { PlateColour(unit, kind) } or nil
-			if colour then
+			if kind then
+				local colour = tint[part] or {}
+				colour[1], colour[2], colour[3], colour[4] = PlateColour(unit, kind)
 				colour.kind = kind
 				colour.level = (kind == "@kind" or kind == "@name") and kindLevel or level
+				tint[part] = colour
+			else
+				tint[part] = nil
 			end
-			tint[part] = colour
 		end
 		painter:Show()
 	end
@@ -3296,13 +3304,19 @@ function ns.PlateKinds.Only(unit)
 	ns.PlateKinds.Parts(unit)
 	return partKinds
 end
+-- (The size PlateLook hands back: one table filled again, read at once by SetPlateSize, nothing keeps it.
+-- A new one each plate refreshed was garbage. On ns: this main chunk is at Lua's 200 locals.)
+ns.plateLookSize = {}
+ns.plateNoKinds = {}
 local function PlateLook(plate, unit)
 	wipe(partKinds)
 	local kind, at = FittingRow(plate, unit)
 	local masterWidth, masterHeight = MasterSize()
 	if not kind then
 		ns.PlateKinds.Parts(unit)
-		return nil, partKinds, false, nil, MasterSizeOn() and { width = masterWidth, height = masterHeight } or nil
+		local size = ns.plateLookSize
+		size.width, size.height = masterWidth, masterHeight
+		return nil, partKinds, false, nil, MasterSizeOn() and size or nil
 	end
 	local mark = ArrowSetting("Style", kind) ~= "none" and kind or nil
 	-- (Not your kill with no mark of its own: the next fitting row's mark,
@@ -3338,8 +3352,10 @@ local function PlateLook(plate, unit)
 	end
 	-- (Default's colors under the row's, the bottom of them all: the parts no row colored.)
 	if not decided then ns.PlateKinds.Parts(unit) end
+	local size = ns.plateLookSize
+	size.width, size.height = width, height
 	return mark, partKinds, ns.MarkRowBase(mark or kind) == "mouseover", alpha < 1 and alpha or nil,
-		(math.abs(width - 1) > 0.001 or math.abs(height - 1) > 0.001) and { width = width, height = height } or nil
+		(math.abs(width - 1) > 0.001 or math.abs(height - 1) > 0.001) and size or nil
 end
 
 -- Each plate's opacity from its rows (below 1 only), for Effects' plate
@@ -3620,7 +3636,8 @@ local function RefreshTargetArrow(plate)
 	local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
 	-- (None while the Style hub's Nameplates page is switched off.)
 	-- (Smart's rows, their own switch since 2026-11-17, under Default's.)
-	local level = plate ~= PersonalPlate() and ns.StyleOn("plateMarks") and levels.TargetArrow or 0
+	local notMine = plate ~= PersonalPlate() -- (asked once a refresh)
+	local level = notMine and ns.StyleOn("plateMarks") and levels.TargetArrow or 0
 	local kind, kinds, hovered, opacity, size
 	if level > 0 then
 		kind, kinds, hovered, opacity, size = PlateLook(plate, unit)
@@ -3646,7 +3663,7 @@ local function RefreshTargetArrow(plate)
 	-- (2026-11-26: Default's colors at their own level, the Show in row's eased in and
 	-- out at CineMode's fade times (UpdatePlateParts): they painted at full outside it
 	-- and snapped as CineMode came and went.)
-	local kindLevel = plate ~= PersonalPlate() and levels.KindColors or 0
+	local kindLevel = notMine and levels.KindColors or 0
 	if level <= 0 and kindLevel > 0 then
 		kinds = ns.PlateKinds.Only(unit)
 	end
@@ -3943,7 +3960,29 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 	-- them kept one size through it. See ns.plateNameCounter.)
 	if FAR_USED and event == "PLAYER_TARGET_CHANGED" then ns.plateNameCounter.Watch() end
 	-- (The marks move to the new target's, focus's or mouseover's plate.)
-	if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" then
+	-- (The mouse on a new unit: only the plates it left and reached. Mouseover enters a plate's mark only
+	-- through its own plate (FittingRow's PlateOf("mouseover"), Effects' hover.leaving, which refreshes the
+	-- plates it lets go itself). Every plate's mark redone was ~1.4 ms and 3.4 KB an event, 3-5 events a
+	-- second turning in a crowd, and stamped every plate for the When check to redo again: the turning
+	-- bench, 2026-12-03.)
+	if event == "UPDATE_MOUSEOVER_UNIT" then
+		ns.shownMarkRows.at = nil -- (as RefreshMarks: rows looked at again)
+		local check = ns.plateMarkCheck
+		if (levels.TargetArrow or 0) > 0 or next(arrows) or next(tints) or next(opacities) or next(ownSizes)
+			or ns.PlateKinds.On() then
+			local ok, now = pcall(C_NamePlate.GetNamePlateForUnit, "mouseover")
+			now = ok and now or nil
+			local was, marked = check.hoverWas, mouseoverPlate
+			check.hoverWas = now
+			if now then RefreshTargetArrow(now) end
+			if was and was ~= now then RefreshTargetArrow(was) end
+			if marked and marked ~= now and marked ~= was then RefreshTargetArrow(marked) end
+		else
+			check.hoverWas = nil
+		end
+		return
+	end
+	if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" then
 		RefreshMarks()
 		return
 	end

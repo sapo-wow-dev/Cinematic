@@ -1288,11 +1288,15 @@ do
 		end
 	end)
 
-	function ns.QuestGiversRevealed(now)
+	-- (Asked last by the frames' pass (NodeSweep.lua's ns.IsMinimapRevealed): the look below runs only while
+	-- the pass has asked lately, so the same gates as ever decide whether it's wanted.)
+	look.askedAt = -math.huge
+	function ns.QuestGiversRevealed(now, ownLook)
 		local db = ns.db
 		if not (db and db.handleMinimap ~= false and db.minimapQuestGivers == true and SetUnitCursorTexture) then
 			return false
 		end
+		if not ownLook then look.askedAt = now end
 		if now - look.at >= LOOK_EVERY and not stepper:IsShown() then
 			look.at = now
 			scan.i = 0
@@ -1301,6 +1305,17 @@ do
 		if now - look.seenAt < HOLD then return true, look.names end
 		return false
 	end
+	-- (A look every LOOK_EVERY of its own, not only when the frames' pass runs: in CineMode out of fights the
+	-- pass can wait a second (CINE_SLOW_PASS), so looks came every one to two seconds, and turning, a giver's
+	-- plate up for a moment was missed: the minimap came up seconds late or not at all. It had looked on time
+	-- only because the mouse on a new unit woke the pass 3-5 times a second, which it no longer does
+	-- (Frames.lua's wake). The replay bench's turning minute, 2026-12-03. A newly found giver still wakes
+	-- the pass at once (the stepper).)
+	ns.FeatureLoop(CreateFrame("Frame"), function()
+		ns.QuestGiversRevealed(GetTime(), true)
+	end, function()
+		return GetTime() - look.askedAt < 3
+	end, LOOK_EVERY)
 end
 
 -- For /cine debug questmob: EnhanceQoL's quest "!" on the unit's plate (a

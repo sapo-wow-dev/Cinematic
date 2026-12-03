@@ -244,7 +244,14 @@ hooksecurefunc = function(obj, name, fn)
 		return a, b, c, d, e, f
 	end
 end
-CreateFrame = function(_, _, parent) return New(parent or UIParent) end
+local madeFrames = {}
+CreateFrame = function(_, _, parent)
+	local f = New(parent or UIParent)
+	madeFrames[#madeFrames + 1] = f
+	return f
+end
+local clock = 100
+GetTime = function() return clock end
 C_Timer = { NewTicker = function() return {} end, After = function(_, fn) fn() end }
 issecretvalue = function() return false end
 _G.UIParent = UIParent
@@ -645,6 +652,67 @@ ns.PlateLayoutNameOnly(plateA, false)
 Check("health bar down again once the plate shows its bar", Near(B(ufA.name), game.name[3] - 12.5), B(ufA.name))
 ns.PlateLayoutNameOnly(plateA, nil)
 Set({ parts = {} })
+
+-- A plate the game gives a unit, seen before (hooked): laid out ONCE that frame, whichever comes first, the
+-- game's layout pass (its UpdateAnchors hook) or our NAME_PLATE_UNIT_ADDED; and the frame's flush finds
+-- nothing left to do. (The turning bench, 2026-12-03: three times, the hook, the event and the flush its
+-- SetPoints marked, ~16 plates a second turning in Stormwind.) A part the game moves later still caught.
+do
+	local events
+	for _, f in ipairs(madeFrames) do
+		if f.scripts.OnEvent then events = f end -- (the last file loaded's: PlateLayout.lua's)
+	end
+	Set({ parts = { level = { x = 10 } } })
+	local plateC = MakePlate(true, 600)
+	live[#live + 1] = plateC
+	local ufC = plateC.UnitFrame
+	local gameC = Snapshot(ufC)
+	clock = clock + 1
+	events.scripts.OnEvent(events, "NAME_PLATE_UNIT_ADDED", ufC.unit) -- (first sight: applied, hooked)
+	Flush()
+	local applies = 0
+	local HookAuras = ns.PlateHookAuras
+	ns.PlateHookAuras = function(...) applies = applies + 1 return HookAuras(...) end
+	local function Placed() return Near(L(ufC.PlayerLevelDiffFrame), gameC.level[1] + 10) end
+	-- The game's pass first, then our event, then the frame's flush.
+	clock = clock + 1
+	applies = 0
+	ufC:UpdateAnchors()
+	events.scripts.OnEvent(events, "NAME_PLATE_UNIT_ADDED", ufC.unit)
+	Flush()
+	-- (2: the game's UpdateAnchors and the UpdateControlAnchors inside it, each hooked to put ours on at once;
+	-- nothing more from our event or the flush. Was 4.)
+	Check("plate given a unit, the game's pass first: laid out by its passes only", applies == 2, applies)
+	Check("plate given a unit, the game's pass first: the level box at the layout's place", Placed(),
+		L(ufC.PlayerLevelDiffFrame) - gameC.level[1])
+	-- Our event first, then the game's pass, then the flush.
+	clock = clock + 1
+	applies = 0
+	events.scripts.OnEvent(events, "NAME_PLATE_UNIT_ADDED", ufC.unit)
+	ufC:UpdateAnchors()
+	Flush()
+	Check("plate given a unit, our event first: laid out by its passes only", applies == 2, applies)
+	Check("plate given a unit, our event first: the level box at the layout's place", Placed(),
+		L(ufC.PlayerLevelDiffFrame) - gameC.level[1])
+	-- Our event alone (no pass of the game's): still laid out, by the next flush.
+	clock = clock + 1
+	applies = 0
+	events.scripts.OnEvent(events, "NAME_PLATE_UNIT_ADDED", ufC.unit)
+	Flush()
+	Check("plate given a unit with no layout pass: laid out by the flush", applies == 1, applies)
+	-- A frame later the game moves the level box on its own: put right by the flush.
+	clock = clock + 1
+	applies = 0
+	ufC.PlayerLevelDiffFrame:ClearAllPoints()
+	ufC.PlayerLevelDiffFrame:SetPoint("TOPLEFT", ufC.HealthBarsContainer.healthBar, "TOPRIGHT", 5, 3)
+	ufC.PlayerLevelDiffFrame:SetPoint("BOTTOMLEFT", ufC.HealthBarsContainer.healthBar, "BOTTOMRIGHT", 5, -2)
+	Flush()
+	Check("the game moving a part later: put back at the layout's place", applies == 1 and Placed(), applies)
+	Check("nothing waiting after", not ns.plateLayoutInner.Waiting())
+	ns.PlateHookAuras = HookAuras
+	table.remove(live)
+	Set({ parts = {} })
+end
 
 -- The measuring plate is one plate, kept: while the game's options aren't filled
 -- yet it's asked again, and once its build failed it's given up on. (The replay

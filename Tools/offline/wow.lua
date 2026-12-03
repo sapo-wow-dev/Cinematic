@@ -202,6 +202,15 @@ end
 function Methods:SetFormattedText(fmt, ...) self._text = fmt:format(...) end
 function Methods:CreateTexture() local r = NewObject("Texture", nil, self) table.insert(self._regions, r) return r end
 function Methods:CreateFontString() local r = NewObject("FontString", nil, self) table.insert(self._regions, r) return r end
+-- (A button's label, as the game's buttons have (UIPanelButtonTemplate's Text): made when first asked.
+-- The catch-all stub answered before, and Emote Vision's math.ceil(GetStringWidth()) failed on its table:
+-- the replay bench's error at EmoteVision.lua:1616, 2026-12-03. Other kinds keep the stub's answer.)
+function Methods:GetFontString()
+	if self._kind ~= "Button" and self._kind ~= "CheckButton" then return Stub end
+	if not self._fontString then self._fontString = self:CreateFontString() end
+	return self._fontString
+end
+function Methods:SetFontString(fontString) self._fontString = fontString end
 function Methods:CreateMaskTexture() return self:CreateTexture() end
 function Methods:CreateLine() return self:CreateTexture() end
 function Methods:CreateAnimationGroup() return NewObject("AnimationGroup", nil, self) end

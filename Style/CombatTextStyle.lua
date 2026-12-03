@@ -2727,6 +2727,19 @@ driver:SetScript("OnEvent", ns.Profiled("Combat text plates", function(_, event,
 		local ok, plate = pcall(get or error, unit)
 		if not (ok and plate) then return end
 		if not guid then return LetGo(plate) end
+		-- (No number on it: nothing to wait for or move, no table, closure and timer. Every plate going made
+		-- them, ~16 a second turning in a crowd with no number up. The turning bench, 2026-12-03.)
+		local any = false
+		for index = 1, #live do
+			if live[index].plate == plate then
+				any = true
+				break
+			end
+		end
+		if not any then
+			goneWait[plate] = nil
+			return
+		end
 		local at = GetTime()
 		goneWait[plate] = { guid = guid, at = at }
 		C_Timer.After(GONE_WAIT, function()

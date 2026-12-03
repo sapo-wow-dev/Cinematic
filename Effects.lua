@@ -1136,11 +1136,34 @@ markerWatcher:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 -- (One refresh a frame however many plates came up in it: each walks them
 -- all. The flag is on our own frame: this file's main chunk is at Lua's
 -- 200-local cap.)
+-- (A plate given a unit: only that plate looked at, not every plate up. Turning in a crowd plates come
+-- 16 a second, and each frame with one walked all ~40 with a fresh list of them: the turning bench,
+-- 2026-12-03. A marker change still looks at every plate.)
+markerWatcher.added = {}
 function markerWatcher.RefreshOnce()
 	markerWatcher.pending = nil
-	RefreshKeptMarkers()
+	local added = markerWatcher.added
+	if markerWatcher.all then
+		markerWatcher.all = nil
+		for plate in pairs(added) do added[plate] = nil end
+		RefreshKeptMarkers()
+		return
+	end
+	for plate in pairs(added) do
+		added[plate] = nil
+		local frame = plate.UnitFrame
+		if frame and ns.Reachable(plate) then
+			KeepRaidMarker(frame, frame.cinematicAlpha or 1, plate)
+		end
+	end
 end
-markerWatcher:SetScript("OnEvent", function(_, event)
+markerWatcher:SetScript("OnEvent", function(_, event, unit)
+	if event == "NAME_PLATE_UNIT_ADDED" then
+		local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and unit and C_NamePlate.GetNamePlateForUnit(unit)
+		if plate then markerWatcher.added[plate] = true else markerWatcher.all = true end
+	else
+		markerWatcher.all = true
+	end
 	if not markerWatcher.pending then
 		markerWatcher.pending = true
 		C_Timer.After(0, markerWatcher.RefreshOnce)
@@ -3071,13 +3094,14 @@ local immersiveLevel = 0
 -- return alone, before the Style hub's opacity).
 function PlateAlphas(unit, plate, besidesHeal)
 	local body = PlateAlpha(unit, plate, besidesHeal)
+	local notMine = plate ~= PersonalPlate() -- (asked once, not up to four times a plate a pass)
 	local name = 0
 	-- (Your target, with a rule on the Target section's Names row: that rule
 	-- alone decides its name, both ways, whatever its kind's, a group's or
 	-- Service NPCs' row says; no title in its place. Without a rule, the row
 	-- only adds, as before. 2026-11-24: "not interacting" there left a
 	-- vendor's title up through the talk, Service NPCs keeping it.)
-	local targetDecides = platesForced and unit and plate ~= PersonalPlate() and IsTarget(unit)
+	local targetDecides = platesForced and unit and notMine and IsTarget(unit)
 		and ns.TargetNameRow(unit) ~= nil and ns.RuleTest(ns.NameRuleKey("YourTarget")) ~= nil
 		and not ns.NameTabOff("YourTarget") or false -- (its tab off: no say. Audit 2026-11-25)
 	if body <= 0 and unit and ns.SoftPlateHidden(unit) then
@@ -3091,7 +3115,7 @@ function PlateAlphas(unit, plate, besidesHeal)
 		if hover > name then
 			name = hover
 		end
-	elseif platesForced and unit and plate ~= PersonalPlate() then
+	elseif platesForced and unit and notMine then
 		local kind = PlateKind(unit)
 		name = kind and nameLevel[KIND_NAME_GROUP[kind]] or 0
 		-- (The Names grid's Group members rows: your party or raid's players, and their minions.)
@@ -3118,7 +3142,7 @@ function PlateAlphas(unit, plate, besidesHeal)
 	-- Quest Vision's Name: a quest mob's name kept on its plate. Its Quest
 	-- mark: the plate kept up for a quest mark.
 	local mark = 0
-	if unitRowLevel.QuestMobs > 0 and unit and plate ~= PersonalPlate() then
+	if unitRowLevel.QuestMobs > 0 and unit and notMine then
 		local questName, questMark = ns.QuestMobsShow("name"), ns.QuestMobsShow("mark")
 		local kind = (questName or questMark) and PlateKind(unit)
 		if kind and InUnitRow("QuestMobs", unit, kind) then
@@ -3135,7 +3159,7 @@ function PlateAlphas(unit, plate, besidesHeal)
 	-- how much of the name's own text shows, the rest only the title's).
 	-- (A quest giver kept by Quest givers alone shows its name: most have no title.)
 	local own, service, nameNotTitle = name, nameLevel.ServiceNPCs or 0, false
-	if service > name and not targetDecides and platesForced and unit and plate ~= PersonalPlate() then
+	if service > name and not targetDecides and platesForced and unit and notMine then
 		local kind = PlateKind(unit)
 		if kind == "FriendlyNPCs" or kind == "NeutralNPCs" then
 			local match, byQuest = ns.PlateServiceMatch(plate, unit)

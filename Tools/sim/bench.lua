@@ -108,7 +108,9 @@ local function Caller()
 		local info = debug.getinfo(level, "Sl")
 		if not info then break end
 		local file = (info.source or ""):match("([^/\\@]+)$") or "?"
-		if not SKIP_SOURCE[file] and info.what ~= "C" then
+		-- (A tail call's frame names no place, "=(tail call):-1": the one under it does. 2026-12-03: every
+		-- ticker and NewTimer was one "timer =(tail call)" row, which hid which costs what.)
+		if not SKIP_SOURCE[file] and info.what ~= "C" and info.what ~= "tail" then
 			local path = (info.source or ""):gsub("^@", "")
 			return path .. ":" .. tostring(info.currentline)
 		end
@@ -1086,14 +1088,24 @@ function Bench:Install()
 		-- call against the game's 0.47, its C_Timer.After every look, 2026-12-02.)
 		local function Quiet(fn)
 			return function(...)
-				if not bench.counting then return fn(...) end
+				if not bench.counting then
+					local made = fn(...) -- (not a tail call: Caller sees who asked)
+					return made
+				end
 				return Own(collectgarbage("count"), clock(), fn(...))
 			end
 		end
 		_G.C_Timer = {
 			After = Quiet(function(delay, fn) Timer(delay, fn) end),
-			NewTimer = Quiet(function(delay, fn) return Timer(delay, fn) end),
-			NewTicker = Quiet(function(every, fn, times) return Timer(every, fn, every, times) end),
+			-- (Not tail calls: Caller names who made the timer.)
+			NewTimer = Quiet(function(delay, fn)
+				local t = Timer(delay, fn)
+				return t
+			end),
+			NewTicker = Quiet(function(every, fn, times)
+				local t = Timer(every, fn, every, times)
+				return t
+			end),
 		}
 
 		-- Game settings: a store over the console's defaults (Tools/engine/api/<client>-cvars.txt),

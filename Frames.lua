@@ -4063,10 +4063,16 @@ ns.hoverState.watch:SetScript("OnEvent", function() ns.hoverState.at, ns.hoverSt
 -- its lit dots. Otherwise every mouse word reads false and nothing is read:
 -- the 2026-11-24 release review, every player paying for it each frame, and
 -- in instances, where the GUID is secret, the full working out every frame.)
+-- Whether the mouse words are read now (a rule names one, or the editor's up): the frames pass wakes
+-- for the mouse on a new unit only then (the wake frame below).
+function ns.HoverWordsWanted()
+	if ns.hoverState.used then return true end
+	local editor = _G.CinematicRuleEditor
+	return editor and editor:IsShown() and true or false
+end
 function ns.HoverWords(facts, now, force)
 	local state = ns.hoverState
-	local editor = _G.CinematicRuleEditor
-	if not state.used and not (editor and editor:IsShown()) then
+	if not ns.HoverWordsWanted() then
 		state.read, state.at = false, nil
 		-- (Already cleared: hover false means every mouse word is, as each
 		-- needs a unit under the mouse. Called many times a frame.)
@@ -14142,6 +14148,10 @@ do
 		-- before. Offline tests start one this way: combatshownhold.lua.)
 		if event == "PLAYER_REGEN_ENABLED" then tickTables.fightTicks, lastCombatAt = nil, GetTime() end
 		if self.soft[event] and InCombatLockdown() then return end
+		-- (The mouse on a new unit: only the mouse words go by it (ns.HoverWords). Turning in a crowd the unit
+		-- under a still mouse changes 3-5 times a second, and each woke the whole pass, ~1.5 ms: a third of
+		-- the passes there, the turning bench 2026-12-03. The faded frames' own hover goes by the cursor.)
+		if event == "UPDATE_MOUSEOVER_UNIT" and not ns.HoverWordsWanted() then return end
 		ns.framesWake = event
 	end)
 end

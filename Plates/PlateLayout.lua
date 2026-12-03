@@ -205,12 +205,19 @@ end
 -- On: the page's switch (and every switch over it), Forever, and a layout
 -- that changes something (asked again on ns.PlateLayoutChanged).
 local active
+-- (Whether any layout in use centers crowd control, worked out with active: the aura hook's early way out
+-- asked each plate's kind, five game reads, on every aura refresh, ~1.5 a frame turning in a crowd.)
+local anyCrowdCenter = false
+local function CrowdCenterIn(layout)
+	local p = type(layout) == "table" and type(layout.parts) == "table" and layout.parts.crowd
+	return type(p) == "table" and p.center == true
+end
 local function SwitchOn()
 	return not ns.isRetail and ns.StyleOn and ns.StyleOn("plateLayout") and true or false
 end
 local function Active()
 	if active ~= nil then return active end
-	active = false
+	active, anyCrowdCenter = false, false
 	if not SwitchOn() then return false end
 	local data = ns.PlateLayoutData()
 	if not data then return false end
@@ -219,15 +226,29 @@ local function Active()
 		local own = data[kind]
 		if type(own) == "table" and own.own and LayoutMoves(own) then active = true end
 	end
+	anyCrowdCenter = CrowdCenterIn(data.all)
+	for _, kind in ipairs(ns.PLATE_LAYOUT_KINDS) do
+		local own = data[kind]
+		if type(own) == "table" and own.own and CrowdCenterIn(own) then anyCrowdCenter = true end
+	end
 	return active
 end
 ns.PlateLayoutActive = Active
 
+-- (Each path's steps split once: a gmatch iterator per call made ~70 B, ~14 calls a plate laid out, and
+-- turning in Stormwind lays out ~16 plates a second. 2026-12-03, the turning bench.)
+local pathSteps = {}
 local function Field(root, path)
+	local steps = pathSteps[path]
+	if not steps then
+		steps = {}
+		for name in path:gmatch("[^.]+") do steps[#steps + 1] = name end
+		pathSteps[path] = steps
+	end
 	local value = root
-	for name in path:gmatch("[^.]+") do
+	for i = 1, #steps do
 		if type(value) ~= "table" then return nil end
-		value = value[name]
+		value = value[steps[i]]
 	end
 	return value
 end
@@ -239,6 +260,12 @@ end
 local track = setmetatable({}, { __mode = "k" })
 local busy = false -- (our own SetPoint calls: not the game's)
 local dirty, driver = {}, CreateFrame("Frame")
+-- (FlushDirty's other list, swapped with dirty each flush: a new table a flush was garbage.)
+local dirtySpare = {}
+-- [plate] = GetTime() of its last apply: the plate added event skips a plate the game's own layout pass
+-- (the UpdateAnchors hook) already did this frame. 2026-12-03, the turning bench: each plate coming into view
+-- was laid out three times (that hook, the added event, and the flush the hook's SetPoints marked).
+local appliedAt = setmetatable({}, { __mode = "k" })
 -- [plate] = true while Cinematic hides its level box (PlateParts' Level part at
 -- 0: the Plate parts grid, a Nameplate Style row's Look). The box is only
 -- see-through there, so the game keeps crowd control beside it: moved in here.
@@ -248,9 +275,10 @@ local levelHidden = setmetatable({}, { __mode = "k" })
 -- leave its name as the game's, as on a plate the game shows name only: the user 2026-12-02, two shots
 -- of a friendly NPC's name gone low with Name in bar on, "this should only apply to our nameplates".
 local nameOnlyPlates = setmetatable({}, { __mode = "k" })
+local function AskShowOnlyName(unitFrame) return unitFrame.IsShowOnlyName and unitFrame:IsShowOnlyName() end
 local function ShowsOnlyName(plate, unitFrame)
 	if plate and nameOnlyPlates[plate] then return true end
-	local ok, only = pcall(function() return unitFrame.IsShowOnlyName and unitFrame:IsShowOnlyName() end)
+	local ok, only = pcall(AskShowOnlyName, unitFrame) -- (no closure a call: ~3 a plate laid out)
 	return ok and only == true
 end
 ns.PlateLayoutShowsOnlyName = ShowsOnlyName
@@ -544,50 +572,75 @@ end
 
 -- Puts one frame where it goes: the game's anchors moved by dx, dy (or one
 -- anchor of ours, onto another part), at the game's scale times scale.
+-- (What's on now kept as numbers, t.applied = true with t.aDx, aDy, aScale, aH1-aH5: a key string made with
+-- string.format on every apply, changed or not, was garbage on each plate the game laid out. 2026-12-03.)
+local function SamePlace(t, dx, dy, scale, hang)
+	if t.applied ~= true or t.aDx ~= dx or t.aDy ~= dy or t.aScale ~= scale then return false end
+	if not hang then return t.aH1 == nil end
+	return t.aH1 == hang[1] and t.aH2 == hang[2] and t.aH3 == hang[3] and t.aH4 == hang[4] and t.aH5 == hang[5]
+end
+local function PlaceNow(frame, t, dx, dy, scale, hang)
+	busy = true
+	if frame.SetScale and scale ~= (t.appliedScale or 1) then frame:SetScale((t.scale or 1) * scale) end
+	frame:ClearAllPoints()
+	if hang then
+		frame:SetPoint(hang[1], hang[2], hang[3], (hang[4] + dx) / scale, (hang[5] + dy) / scale)
+	else
+		-- (Sized: one anchor only, so a frame held by two keeps its own size
+		-- and grows from that point.)
+		for i, each in ipairs(t.anchors) do
+			if i == 1 or scale == 1 then
+				frame:SetPoint(each[1], each[2], each[3], each[4] / scale + dx / scale, each[5] / scale + dy / scale)
+			end
+		end
+	end
+end
 local function Place(frame, t, dx, dy, scale, hang)
-	local key = ("%.2f,%.2f,%.3f,%s"):format(dx, dy, scale, hang and (tostring(hang[2]) .. hang[1] .. hang[3]
-		.. hang[4] .. "," .. hang[5]) or "")
-	if t.applied == key then return end
+	if SamePlace(t, dx, dy, scale, hang) then return end
 	if not hang and not (t.anchors and #t.anchors > 0) then return end -- (nothing of the game's to move yet)
 	-- (Held from here till put back: ns.PlateLayoutHeldAnchors. Before the first SetPoint, and kept
 	-- through another's ClearAllPoints, which clears applied: run q7279, Cast Bars sizing the bar
 	-- in that gap read Layout's move as the game's, the gap under the bar 1.8 off.)
 	t.held = true
-	local base = t.scale or 1
-	local ok, err = pcall(function()
-		busy = true
-		if frame.SetScale and scale ~= (t.appliedScale or 1) then frame:SetScale(base * scale) end
-		frame:ClearAllPoints()
-		if hang then
-			frame:SetPoint(hang[1], hang[2], hang[3], (hang[4] + dx) / scale, (hang[5] + dy) / scale)
-		else
-			-- (Sized: one anchor only, so a frame held by two keeps its own size
-			-- and grows from that point.)
-			for i, each in ipairs(t.anchors) do
-				if i == 1 or scale == 1 then
-					frame:SetPoint(each[1], each[2], each[3], each[4] / scale + dx / scale, each[5] / scale + dy / scale)
-				end
-			end
-		end
-	end)
+	local ok, err = pcall(PlaceNow, frame, t, dx, dy, scale, hang) -- (no closure a call)
 	busy = false
 	if not ok then
 		Fail("placing a part", err)
 		return
 	end
 	t.appliedScale = scale
-	t.applied = key ~= "0.00,0.00,1.000," and key or nil
+	if dx == 0 and dy == 0 and scale == 1 and not hang then
+		t.applied = nil
+	else
+		t.applied, t.aDx, t.aDy, t.aScale = true, dx, dy, scale
+		if hang then
+			t.aH1, t.aH2, t.aH3, t.aH4, t.aH5 = hang[1], hang[2], hang[3], hang[4], hang[5]
+		else
+			t.aH1, t.aH2, t.aH3, t.aH4, t.aH5 = nil, nil, nil, nil, nil
+		end
+	end
+end
+
+-- The name inside the bar (Name in bar), its ends 4 in from the bar's.
+local function PlaceInBar(frame, inBar, x, y)
+	frame:ClearAllPoints()
+	frame:SetPoint("LEFT", inBar, "LEFT", 4 + x, y)
+	frame:SetPoint("RIGHT", inBar, "RIGHT", -4 + x, y)
 end
 
 -- Back as the game had it.
+local function PutBackNow(frame, t)
+	busy = true
+	if frame.SetScale and (t.appliedScale or 1) ~= 1 then frame:SetScale(t.scale or 1) end
+	frame:ClearAllPoints()
+	local anchors = t.anchors
+	if anchors then
+		for _, each in ipairs(anchors) do frame:SetPoint(each[1], each[2], each[3], each[4], each[5]) end
+	end
+end
 local function PutBack(frame, t)
 	if not t.applied and (t.appliedScale or 1) == 1 then return end
-	local ok, err = pcall(function()
-		busy = true
-		if frame.SetScale and (t.appliedScale or 1) ~= 1 then frame:SetScale(t.scale or 1) end
-		frame:ClearAllPoints()
-		for _, each in ipairs(t.anchors or {}) do frame:SetPoint(each[1], each[2], each[3], each[4], each[5]) end
-	end)
+	local ok, err = pcall(PutBackNow, frame, t) -- (no closure a call)
 	busy = false
 	if not ok then Fail("putting a part back", err) end
 	t.applied, t.appliedScale, t.held = nil, 1, nil
@@ -609,7 +662,13 @@ end
 -- ---------------------------------------------------------------------------
 -- Our own parts (the class icon): where one goes, by its part's settings p (nil:
 -- its own spot, just left of the bar, PlateParts.lua's), as { point, rel,
--- relPoint, x, y }, and its size, times its own.
+-- relPoint, x, y }, and its size, times its own. (One table, filled again each call: the caller reads it
+-- at once (PlacePlateIcons, CopyClassIcon); a new one each plate laid out was garbage, 2026-12-03.)
+local spotOut = {}
+local function Spot(point, rel, relPoint, x, y)
+	spotOut[1], spotOut[2], spotOut[3], spotOut[4], spotOut[5] = point, rel, relPoint, x, y
+	return spotOut
+end
 local function OwnSpot(unitFrame, p)
 	local R = ns.PLATE_LAYOUT_RANGE
 	local x, y = Clamp(Num(p and p.x, 0), R.x), Clamp(Num(p and p.y, 0), R.y)
@@ -619,11 +678,11 @@ local function OwnSpot(unitFrame, p)
 		local target = HangTarget(unitFrame, p.to)
 		if target then
 			local gap = Num(p.gap, 0)
-			return { side[1], target, side[2], side[3] * gap + x, side[4] * gap + y }, scale
+			return Spot(side[1], target, side[2], side[3] * gap + x, side[4] * gap + y), scale
 		end
 	end
 	local bar = unitFrame.HealthBarsContainer or unitFrame.healthBar or unitFrame
-	return { "RIGHT", bar, "LEFT", -3 + x, y }, scale
+	return Spot("RIGHT", bar, "LEFT", -3 + x, y), scale
 end
 -- Where a plate's class icon goes now (PlateParts.lua asks on each refresh): the
 -- layout its unit's kind takes while the layout's on, a copy's own (its page's).
@@ -908,6 +967,11 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 	local unitFrame = plate and plate.UnitFrame
 	if not unitFrame then return end
 	if not (plate.gameCopy or ns.Reachable(plate)) then return end
+	-- (Done now: the marks the game's SetPoints left are served by this apply; one after it marks it again.)
+	if not plate.gameCopy then
+		dirty[plate] = nil
+		appliedAt[plate] = GetTime()
+	end
 	if plate.gameCopy then
 		-- (A copy keeps the layout its page (or the measure) last put on it, for
 		-- the game's own layout passes run on it after.)
@@ -999,18 +1063,14 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 				if barOfNameOnly or (nameOnly and p and p.inbar) then
 					PutBack(frame, t)
 				elseif inBar and Seed(frame, part.path, unitFrame, t) then
-					local key = "inbar," .. Num(p.x, 0) .. "," .. Num(p.y, 0)
-					if t.applied ~= key then
-						local x, y = Num(p.x, 0), Num(p.y, 0)
+					local x, y = Num(p.x, 0), Num(p.y, 0)
+					-- (Kept as numbers, no key string an apply: SamePlace's note.)
+					if not (t.applied == "inbar" and t.aDx == x and t.aDy == y and t.aH2 == inBar) then
 						t.held = true
 						busy = true
-						pcall(function()
-							frame:ClearAllPoints()
-							frame:SetPoint("LEFT", inBar, "LEFT", 4 + x, y)
-							frame:SetPoint("RIGHT", inBar, "RIGHT", -4 + x, y)
-						end)
+						pcall(PlaceInBar, frame, inBar, x, y)
 						busy = false
-						t.applied = key
+						t.applied, t.aDx, t.aDy, t.aH2 = "inbar", x, y, inBar
 					end
 				elseif not ((layout and (PartMoves(p) or debuffSide)) or besideBar) then
 					PutBack(frame, t)
@@ -1097,7 +1157,7 @@ local function CrowdCentered(plate, unitFrame)
 	local layout
 	if plate and plate.gameCopy then
 		layout = plate.layoutNow
-	elseif Active() and ns.PlateLayoutFor then
+	elseif Active() and anyCrowdCenter and ns.PlateLayoutFor then
 		layout = ns.PlateLayoutFor(ns.PlateLayoutKindOf(unitFrame.unit))
 	end
 	local p = type(layout) == "table" and type(layout.parts) == "table" and layout.parts.crowd
@@ -1341,12 +1401,13 @@ end
 -- 2026-11-25: an OnUpdate of its own and a ticker ran with every switch off.)
 local function FlushDirty()
 	local list = dirty
-	dirty = {}
+	dirty, dirtySpare = dirtySpare, list
 	for plate in pairs(list) do
 		ApplyPlate(plate)
 		-- (A preview's copy: its page draws its guides again.)
 		if plate.onLayoutDirty then plate.onLayoutDirty() end
 	end
+	for plate in pairs(list) do list[plate] = nil end
 	if ns.WakeFeatureLoop then ns.WakeFeatureLoop(driver) end -- (nothing waiting: off at once)
 end
 local switchWas
@@ -1386,7 +1447,15 @@ events:SetScript("OnEvent", function(_, event, name)
 		-- (Its aura icons' looks with the layout off too: Debuff numbers is Nameplate Style's.)
 		if plate and plate.UnitFrame then HookAuras(plate, plate.UnitFrame) end
 		if not Active() then return end
-		if plate then ApplyPlate(plate) end
+		if not plate then return end
+		-- (A plate seen before is laid out by its UpdateAnchors hook as the game gives it the unit: done
+		-- already this frame, nothing; else marked, the hook or next frame's flush doing it once. A new
+		-- plate at once: that apply hooks it.)
+		if layoutHooked[plate.UnitFrame or false] then
+			if appliedAt[plate] ~= GetTime() then Dirty(plate) end
+		else
+			ApplyPlate(plate)
+		end
 	elseif event == "CVAR_UPDATE" then
 		-- (The plate style or size: the game lays plates out anew; the recipe and
 		-- the measures go with it.)

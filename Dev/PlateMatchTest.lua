@@ -1320,7 +1320,7 @@ ns.TestKit.Define({
 				local cls = ns.PlateIconFrames and ns.PlateIconFrames(each)
 				if cls and cls:IsShown() then
 					icons = icons + 1
-					if (cls.spotKey or ""):find("-3,4@", 1, true) then placedRight = placedRight + 1 end
+					if cls.sp4 == -3 and cls.sp5 == 4 then placedRight = placedRight + 1 end
 				end
 			end
 			r:Log(("  players' class icons up: %d, %d at the layout's spot"):format(icons, placedRight))
