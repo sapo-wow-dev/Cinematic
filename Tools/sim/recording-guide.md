@@ -1,5 +1,15 @@
 # Recording the scenarios
 
+**Ask the bench first** (2026-12-02): `python -I Tools/sim/ask.py "<question>"`
+says which recording answers it, or which one is missing. A missing one is one
+run of `/cine debug simhere` (queued: `python -I Tools/testqueue.py add simhere
+--session "<name>" --note "situation: ..."`): anywhere, hands off after Ready,
+a minute recorded and profiled (half as you are, half with the test turning
+the camera in short bursts), saved as a new minute with its situation in the
+header. Then `python -I Tools/sim/convert.py --calibration`. What the bench
+plays and doesn't: Tools/sim/coverage.md. The `/simrec` way below is the
+recorder addon alone, without Cinematic.
+
 How to record the five scenarios for the replay bench, with CinematicRecorder
 (`Tools/sim/recorder`, typed `/simrec` commands). Forever first.
 

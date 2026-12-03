@@ -396,9 +396,15 @@ local COST = { perPlate = 8, maxPlates = 25, block = 0.5, pairs = 8, warm = 0.3 
 local turner = CreateFrame("Frame")
 turner:Hide()
 local turning = { busy = false, nextAt = 0, way = "left", bursts = 0 }
+-- (Pressed for you: the recording writes them as the game's, Core.asPlayer.)
+local function AsPlayer(fn, ...)
+	Core.asPlayer = true
+	pcall(fn, ...)
+	Core.asPlayer = false
+end
 local function TurnStopNow()
-	pcall(MoveViewLeftStop)
-	pcall(MoveViewRightStop)
+	AsPlayer(MoveViewLeftStop)
+	AsPlayer(MoveViewRightStop)
 	turning.busy = false
 end
 turner:SetScript("OnUpdate", function()
@@ -408,7 +414,7 @@ turner:SetScript("OnUpdate", function()
 		TurnStopNow()
 		turning.nextAt = now + TURN.pause
 	else
-		if turning.way == "left" then pcall(MoveViewLeftStart, TURN.speed) else pcall(MoveViewRightStart, TURN.speed) end
+		if turning.way == "left" then AsPlayer(MoveViewLeftStart, TURN.speed) else AsPlayer(MoveViewRightStart, TURN.speed) end
 		turning.way = turning.way == "left" and "right" or "left"
 		turning.busy, turning.nextAt = true, now + TURN.burst
 		turning.bursts = turning.bursts + 1
@@ -818,6 +824,213 @@ ns.TestKit.Define({
 				local need = ns.simCalTurnPlates or TURN.plates
 				r:Verdict(rate >= need, ("plates came or went %.1f a second while turning (a crowd's: %d+)"):format(rate,
 					need))
+			end },
+	},
+})
+
+-- simhere: the replay bench's recording of whatever is going on where you
+-- are (2026-12-02, "Simulator: bench first": the user, after ~8 Stormwind
+-- runs for one bug, "why is it so hard to save that data in a simulation").
+-- One run, anywhere, hands off after Ready: a minute recorded and profiled
+-- (Calibrate), its first half as you stand (or ride, or fight), its second
+-- half with the test turning the camera in short bursts (the turning minute's,
+-- TURN), then the garbage by row. Saved as a new minute each run
+-- (CinematicDB.simCalibration["here-<month><day>-<hour><minute>"], the three
+-- newest kept), so each new situation is one recording and nothing earlier is
+-- overwritten. The header says what the minute held (header.situation: the
+-- tags Tools/sim/ask.py picks recordings by: city, crowd, fight, moving,
+-- mounted, flying, taxi, group, instance, still, turning), so a question
+-- finds its recording or says which is missing. After a run:
+--   python -I Tools/sim/convert.py --calibration    (calibrate-here-...-<client>.lua)
+-- First step: what the game runs when frames come into view and go (OnShow,
+-- OnHide through the parents), set against the bench's stand-in
+-- (Tools/sim/blizzard/scripts.lua; Tools/offline/simscripts.lua plays the same
+-- probe there).
+local HERE = { seconds = 60, turnAt = 30, keep = 3 }
+
+-- The probe: three frames in a line (P > C > G), each step's scripts in order.
+-- The same function runs on the bench (Tools/offline/simscripts.lua).
+function ns.SimScriptsProbe()
+	local seq = {}
+	local P = CreateFrame("Frame", nil, UIParent)
+	P:Hide()
+	local C = CreateFrame("Frame", nil, P)
+	local G = CreateFrame("Frame", nil, C)
+	for _, pair in ipairs({ { "P", P }, { "C", C }, { "G", G } }) do
+		local name = pair[1]
+		pair[2]:SetScript("OnShow", function() seq[#seq + 1] = name .. "+" end)
+		pair[2]:SetScript("OnHide", function() seq[#seq + 1] = name .. "-" end)
+	end
+	local steps = {
+		{ "C:Hide under hidden P", function() C:Hide() end },
+		{ "C:Show under hidden P", function() C:Show() end },
+		{ "P:Show", function() P:Show() end },
+		{ "P:Show again", function() P:Show() end },
+		{ "C:Hide", function() C:Hide() end },
+		{ "C:SetShown(true)", function() C:SetShown(true) end },
+		{ "P:Hide", function() P:Hide() end },
+		{ "P:SetShown(true)", function() P:SetShown(true) end },
+		{ "C:IsVisible", function() seq[#seq + 1] = tostring(C:IsVisible()) end },
+		{ "P:Hide, C:IsVisible", function() P:Hide(); seq[#seq + 1] = tostring(C:IsVisible()) end },
+	}
+	local out = {}
+	for _, step in ipairs(steps) do
+		seq = {}
+		step[2]()
+		out[#out + 1] = step[1] .. "=" .. table.concat(seq, " ")
+	end
+	for _, f in ipairs({ P, C, G }) do
+		f:SetScript("OnShow", nil)
+		f:SetScript("OnHide", nil)
+	end
+	return table.concat(out, "; ")
+end
+
+-- What the minute held, sampled twice a second.
+local here = { on = false }
+local hereWatch = CreateFrame("Frame")
+hereWatch:Hide()
+hereWatch:SetScript("OnUpdate", function(_, elapsed)
+	here.since = (here.since or 0) + elapsed
+	if here.since < 0.5 then return end
+	here.since = 0
+	local s = here.samples
+	s.n = s.n + 1
+	local function Yes(fn, ...)
+		if type(fn) ~= "function" then return false end
+		local ok, v = pcall(fn, ...)
+		return ok and v == true
+	end
+	local half = GetTime() - here.started < HERE.turnAt and "first" or "second"
+	if Yes(IsPlayerMoving) then s.moving[half] = s.moving[half] + 1 end
+	s[half] = s[half] + 1
+	if Yes(IsMounted) then s.mounted = s.mounted + 1 end
+	if Yes(IsFlying) then s.flying = s.flying + 1 end
+	if Yes(UnitOnTaxi, "player") then s.taxi = s.taxi + 1 end
+	if InCombatLockdown() then s.fight = s.fight + 1 end
+	if Yes(IsResting) then s.resting = s.resting + 1 end
+	local up = PlatesUp()
+	s.plates = s.plates + up
+	s.platesMax = math.max(s.platesMax, up)
+end)
+
+local function Situation(header, s, rate)
+	local n = math.max(1, s.n)
+	local tags = {}
+	local function Tag(on, name) if on then tags[#tags + 1] = name end end
+	local inInstance, kind = IsInInstance()
+	Tag(s.resting / n > 0.5, "city")
+	Tag(s.platesMax >= 20, "crowd")
+	Tag(s.fight > 0, "fight")
+	Tag((s.moving.first + s.moving.second) / n > 0.3, "moving")
+	Tag(s.moving.first / math.max(1, s.first) < 0.1 and s.taxi == 0, "still")
+	Tag(s.mounted / n > 0.5, "mounted")
+	Tag(s.flying / n > 0.3, "flying")
+	Tag(s.taxi > 0, "taxi")
+	Tag((tonumber(GetNumGroupMembers and GetNumGroupMembers()) or 0) > 0, "group")
+	Tag(inInstance == true, "instance")
+	Tag(inInstance == true and kind == "party", "dungeon")
+	Tag(inInstance == true and kind == "raid", "raid")
+	Tag(true, "turning")
+	header.situation = table.concat(tags, ",")
+	header.phases = ("still or as you were 0-%d s, the camera turned in short bursts %d-%d s"):format(HERE.turnAt,
+		HERE.turnAt, HERE.seconds)
+	header.platesUp = ("%.1f avg, %d max"):format(s.plates / n, s.platesMax)
+	header.plateEvents = ("%.1f"):format(rate)
+	header.level = tostring(UnitLevel("player"))
+	header.class = tostring(select(2, UnitClass("player")))
+	header.instance = tostring(kind or "none")
+	return header.situation
+end
+
+-- (The three newest here-minutes kept: each is a few MB in the saved file.)
+local function TrimHere(r)
+	local list = {}
+	for key in pairs(CinematicDB.simCalibration or {}) do
+		if type(key) == "string" and key:find("^here%-") then list[#list + 1] = key end
+	end
+	table.sort(list)
+	for i = 1, #list - HERE.keep do
+		CinematicDB.simCalibration[list[i]] = nil
+		r:Log("simhere dropped an older minute from the saved file: " .. list[i])
+	end
+end
+
+local function HerePutBack()
+	hereWatch:Hide()
+	here.on, here.token = false, nil
+	return TurnPutBack()
+end
+
+ns.TestKit.Define({
+	name = "simhere",
+	key = "simHereTest",
+	title = "Simulation recording: here, whatever is going on",
+	about = "a minute of whatever is going on where you are, recorded and profiled together for the replay bench "
+		.. "(the first half as you stand, the second with the test turning the camera in short bursts), saved as a "
+		.. "new minute; first what the game runs as frames come into view and go",
+	needs = "nothing: anywhere, any character (the queue's note says which situation is wanted)",
+	cineMode = true,
+	gamepad = false, -- (as the other minutes')
+	files = { "Dev/SimCalibrateTest.lua", "Tools/sim/recorder/SimCore.lua" },
+	context = Context,
+	putBack = HerePutBack,
+	steps = {
+		{ key = "scripts", title = "what the game runs as frames come into view and go (OnShow, OnHide, IsVisible)",
+			run = function(r)
+				local ok, line = pcall(ns.SimScriptsProbe)
+				r:Log("simhere scripts|" .. tostring(line))
+				-- (The frames the recorder maps besides Cinematic's: which this client has.)
+				local have, lack = {}, {}
+				for _, path in ipairs(Core.EXTRA_ROOTS or {}) do
+					local list = Core.Resolve(path) and have or lack
+					list[#list + 1] = path
+				end
+				r:Log(("simhere extra frames|have: %s|lack: %s"):format(table.concat(have, ", "), table.concat(lack, ", ")))
+				r:Verdict(ok, "OnShow and OnHide order logged (the bench's stand-in is set against it offline)")
+			end },
+		{ key = "minute", title = "a minute of whatever is going on: half as you are, half turning in short bursts",
+			run = function(r)
+				r:WaitFor(("Wherever the situation is (the queue's note says which), then click Ready: hands off about "
+					.. "90 s. The first %d s as you are (stand, ride or fight: the recording takes what happens), then "
+					.. "the test turns the camera itself in short bursts (%.1f s, then %.1f s still).\nYou are now: level "
+					.. "%s %s in %s, %d nameplates up."):format(HERE.turnAt, TURN.burst, TURN.pause,
+					tostring(UnitLevel("player")), tostring(UnitClass("player")), tostring(GetRealZoneText() or "?"),
+					PlatesUp()), { buttons = { "Ready" } })
+				local key = "here-" .. date("%m%d-%H%M")
+				local was = ns.simCalibrateSeconds
+				ns.simCalibrateSeconds = ns.simCalibrateSeconds or HERE.seconds
+				here.samples = { n = 0, first = 0, second = 0, moving = { first = 0, second = 0 }, mounted = 0,
+					flying = 0, taxi = 0, fight = 0, resting = 0, plates = 0, platesMax = 0 }
+				here.started, here.since, here.on = GetTime(), 0, true
+				plateCount.n, plateCount.on = 0, true
+				hereWatch:Show()
+				-- (The camera turned from half way: a timer, as Calibrate's loop only sleeps.)
+				local token = {}
+				here.token = token
+				local turnAt = math.min(HERE.turnAt, ns.simCalibrateSeconds / 2)
+				C_Timer.After(turnAt, function()
+					if here.token ~= token then return end
+					if Core.StreamMark then Core.StreamMark("turning starts") end
+					Turner(true)
+				end)
+				Calibrate(r, key, "Hands off: as you are, then the test turns the camera in short bursts")
+				Turner(false)
+				hereWatch:Hide()
+				here.on, here.token = false, nil
+				plateCount.on = false
+				ns.simCalibrateSeconds = was
+				local target = CinematicDB.simCalibration and CinematicDB.simCalibration[key]
+				local header = target and target.header
+				if not header then return r:Fail("minute: nothing saved") end
+				local rate = plateCount.n / math.max(0.1, GetTime() - here.started)
+				local tags = Situation(header, here.samples, rate)
+				header.turning = ("from %d s: bursts of %.1f s at %.2f, %.1f s still between; %d bursts"):format(turnAt,
+					TURN.burst, TURN.speed, TURN.pause, turning.bursts)
+				TrimHere(r)
+				r:Log(("simhere|%s|situation %s|plates %s, came or went %s a second|%s"):format(key, tags,
+					header.platesUp, header.plateEvents, header.turning))
+				r:Verdict(true, ("saved as %s (%s): python -I Tools/sim/convert.py --calibration"):format(key, tags))
 			end },
 	},
 })

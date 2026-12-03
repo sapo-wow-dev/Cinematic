@@ -87,6 +87,14 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
   change only, a missing one nil), then Cinematic through the synthetic scenarios in
   Balanced, Cinema and Subtle on both clients: no errors, no safety stop, every loop named, CineMode as each profile
   says in a fight, and the same report twice.
+- `simcoverage.lua`: the bench's coverage of the game's own UI work (Tools/sim/coverage.md): OnShow and OnHide as
+  frames come into view and go through their parents (Tools/sim/blizzard/scripts.lua), set against the answer
+  `/cine debug simhere` logs in the game; a game frame's OnShow hook run by the recording's Show; the recorder
+  writing every game function Cinematic hooks, the cast bars, tooltip and SetUnit; a key the test presses for you
+  written as the game's; Tools/sim/coverage.lua's report.
+- `simask.py` (Python, `python -I Tools/offline/simask.py`): Tools/sim/ask.py, the bench-first command, reading a
+  question's situation, what's asked and the ref, picking the plainest recording that holds it, and saying what it
+  can't answer and which recording is missing.
 - `testqueue.lua`: the test queue (Dev/TestQueue.lua) with kitcheck as the queued test, both clients: the offer at
   login, Run all with a result line and a log copy per id, a name that isn't a kit test passed over, Stop queue,
   a test's Reload button carrying the queue over, a /reload of your own cutting it off, tidy and clear. The

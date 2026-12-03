@@ -270,6 +270,15 @@ ns.simCalTurnPlates = 1
 RunMinute("debug simcalturn", false)
 ns.simCalTurnPlates = nil
 fight = false
+-- (simhere: anywhere, a new minute each run, the three newest kept; four
+-- older ones put in first, so one goes.)
+local turnCallsBeforeHere = turnCalls
+CinematicDB.simCalibration = CinematicDB.simCalibration or {}
+for _, key in ipairs({ "here-0101-0000", "here-0101-0001", "here-0101-0002" }) do
+	CinematicDB.simCalibration[key] = { header = { name = key }, lines = {}, frames = {} }
+end
+RunMinute("debug simhere", false)
+fight = false
 -- (The addon's own errors while it ran: none, or the counts are of a broken run.)
 local addonErrors = {}
 for _, line in ipairs(ns.db and ns.db.log or {}) do
@@ -400,6 +409,32 @@ do
 		tostring(h.turning)))
 	Check("simcalturn: the minute's length put back as it was", ns.simCalibrateSeconds == 5
 		and ns.simCalibrateSecondsTurn == nil, tostring(ns.simCalibrateSeconds))
+end
+-- (simhere: the scripts probe and the frames it maps logged, a new "here-"
+-- minute saved with what it held (situation, turning from half way), the
+-- camera turned and stopped, the oldest of four here-minutes dropped.)
+do
+	local hereLog = CinematicDB.simHereTestLog or {}
+	Check("simhere finished DONE, no FAIL", Has(hereLog, "DONE: ") ~= nil and not Has(hereLog, "verdict FAIL"),
+		Has(hereLog, "verdict FAIL") or Has(hereLog, "DONE: "))
+	Check("simhere: the OnShow/OnHide probe and the extra frames logged", Has(hereLog, "simhere scripts|C:Hide under hidden P=") ~= nil
+		and Has(hereLog, "simhere extra frames|have: ") ~= nil, Has(hereLog, "simhere scripts|"))
+	local keys = {}
+	for key in pairs(cal) do
+		if type(key) == "string" and key:find("^here%-") then keys[#keys + 1] = key end
+	end
+	table.sort(keys)
+	local newest = keys[#keys] and cal[keys[#keys]]
+	local h = newest and newest.header or {}
+	Check("simhere: a new here- minute saved with its situation, turning from half way", newest ~= nil
+		and keys[#keys] ~= "here-0101-0002" and #newest.lines > 10 and (h.situation or ""):find("turning") ~= nil
+		and (h.turning or ""):find("^from ") ~= nil and (h.phases or "") ~= "", ("%s: %s; %s"):format(
+		tostring(keys[#keys]), tostring(h.situation), tostring(h.turning)))
+	Check("simhere: the three newest here-minutes kept, the oldest dropped", #keys == 3 and keys[1] == "here-0101-0001",
+		table.concat(keys, ", "))
+	Check("simhere: the camera turned and stopped after", turnCalls > turnCallsBeforeHere and turningNow == nil,
+		("%d starts, now %s"):format(turnCalls - turnCallsBeforeHere, tostring(turningNow)))
+	Check("simhere: the minute's length put back", ns.simCalibrateSeconds == 5, tostring(ns.simCalibrateSeconds))
 end
 
 -- Saved as the game would, converted, compared on the bench.

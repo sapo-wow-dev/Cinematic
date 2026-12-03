@@ -917,7 +917,14 @@ Core.HOOKED_FUNCTIONS = { "TakeTaxiNode", "SetItemRef", "JumpOrAscendStart", "Up
 	"ActionButton_ShowOverlayGlow", "ActionButton_HideOverlayGlow", "ObjectiveTracker_Update", "QuestWatch_Update",
 	"WatchFrame_Update", "SharedTooltip_SetBackdropStyle", "GameTooltip_SetBackdropStyle",
 	"CompactUnitFrame_UpdateInRange", "CompactUnitFrame_UpdateAll", "DefaultCompactUnitFrameSetup",
-	"DefaultCompactMiniFrameSetup", "CompactUnitFrame_UpdateHealthColor", "CompactUnitFrame_UpdateName" }
+	"DefaultCompactMiniFrameSetup", "CompactUnitFrame_UpdateHealthColor", "CompactUnitFrame_UpdateName",
+	-- (Hooked by Core.lua's movement keys and the tooltip's anchor, never
+	-- recorded: the bench couldn't say what walking or strafing set off.
+	-- Tools/sim/coverage.lua found them; Tools/offline/simcoverage.lua holds
+	-- this list to every game function Cinematic hooks, 2026-12-02.)
+	"MoveAndSteerStart", "MoveAndSteerStop", "StrafeLeftStart", "StrafeLeftStop", "StrafeRightStart",
+	"StrafeRightStop", "TurnLeftStop", "TurnRightStop", "StartAutoRun", "StopAutoRun", "ToggleRun",
+	"GameTooltip_SetDefaultAnchor" }
 -- The methods on a mapped frame whose calls are written (status bars' values
 -- and colors: Cinematic's unit frame hooks; alpha: its fades put back).
 -- (AddMessage: a chat window's lines, from chat and from loot, XP and the
@@ -931,7 +938,10 @@ Core.HOOKED_FUNCTIONS = { "TakeTaxiNode", "SetItemRef", "JumpOrAscendStart", "Up
 -- aura changes; Cinematic hooks it for the flash on ready. Without it the
 -- bench's icons were unhookable and the flash polled every icon all the
 -- fight: CooldownFlash 96 a second on the bench against the game's 4, qfa46.)
-Core.HOOKED_METHODS = { "SetAlpha", "AddMessage", "SetPoint", "ClearAllPoints", "SetAllPoints", "RefreshData" }
+-- (SetUnit: the tooltip over a unit, Cinematic's hook on it (Core.lua) never
+-- ran on the bench, Tools/sim/coverage.lua, 2026-12-02.)
+Core.HOOKED_METHODS = { "SetAlpha", "AddMessage", "SetPoint", "ClearAllPoints", "SetAllPoints", "RefreshData",
+	"SetUnit" }
 -- (SetStatusBarTexture too: half of Cinematic's "Unit frame game set" runs
 -- from the game's texture sets, missing on the bench, qb238.)
 Core.HOOKED_BAR_METHODS = { "SetValue", "SetMinMaxValues", "SetStatusBarColor", "SetStatusBarTexture" }
@@ -1050,6 +1060,11 @@ end
 -- bench replays them as the game's and its report says how many (the user,
 -- 2026-12-01: replay them, marked). Returns "own", "unsure" or nil (the game's).
 local function Caller(s, target)
+	-- (A key the calibration test presses for you, the camera's turning:
+	-- written as the game's, so the bench runs Cinematic's hooks on it as the
+	-- game did. Left out as Cinematic's own, the turning minute had none of
+	-- its MoveView hooks run, 2026-12-02.)
+	if Core.asPlayer then return end
 	local own = OwnCall()
 	if own == nil then
 		s.unsure[target] = (s.unsure[target] or 0) + 1
@@ -1340,6 +1355,26 @@ end
 -- their shown changes and calls written), calls (write the game's calls:
 -- Core.HOOKED_FUNCTIONS and the mapped frames'). Gives the stream ({ events,
 -- bytes, started, calls, own }).
+-- The game's frames Cinematic hooks (scripts, methods) that aren't among the
+-- frames it fades: mapped too, so their shown changes, bars and calls are
+-- written and the bench stands them in (Tools/sim/coverage.lua found their
+-- hooks never ran on the bench: the cast bars, the extra action buttons, the
+-- tooltip's health bar, the XP bars, 2026-12-02). A path is a global and its
+-- keys, "TargetFrame.spellbar"; one the client hasn't is passed over.
+Core.EXTRA_ROOTS = { "PlayerCastingBarFrame", "CastingBarFrame", "TargetFrame.spellbar", "FocusFrame.spellbar",
+	"ExtraActionBarFrame", "ZoneAbilityFrame", "GameTooltip", "GameTooltip.StatusBar", "StatusTrackingBarManager",
+	"MainMenuExpBar", "ReputationWatchBar", "UIErrorsFrame" }
+function Core.Resolve(path)
+	local f = _G
+	for key in tostring(path):gmatch("[^%.]+") do
+		if type(f) ~= "table" or Secret(f) then return nil end
+		local ok, v = pcall(function() return f[key] end)
+		f = ok and v or nil
+	end
+	if type(f) ~= "table" or Secret(f) or f == _G then return nil end
+	return f
+end
+
 function Core.StartStream(target, opts)
 	Core.StopStream()
 	stream = { target = target, opts = opts or {}, started = GetTime(), since = 0, events = 0, bytes = 0,
@@ -1348,7 +1383,13 @@ function Core.StartStream(target, opts)
 	Core.Listen("all")
 	Core.onEvent, Core.onChange = StreamEvent, StreamChange
 	if stream.opts.roots then
-		local map, paths = Core.MapFrames(stream.opts.roots)
+		local roots = {}
+		for i, frame in ipairs(stream.opts.roots) do roots[i] = frame end
+		for _, path in ipairs(Core.EXTRA_ROOTS) do
+			local frame = Core.Resolve(path)
+			if frame then roots[#roots + 1] = frame end
+		end
+		local map, paths = Core.MapFrames(roots)
 		stream.map, stream.paths = map, paths
 		target.frameMap = map
 		for frame, path in pairs(paths) do

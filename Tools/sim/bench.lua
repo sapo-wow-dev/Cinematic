@@ -1344,6 +1344,10 @@ function Bench:Install()
 			end
 			h.labels[post] = ("hook %s %s"):format(name, where)
 		end
+		-- OnShow and OnHide as frames come into view and go (the game runs
+		-- them; the stand-in's Show only set a flag), IsVisible through the
+		-- parents, and where each hook is set, for Tools/sim/coverage.lua.
+		dofile("Tools/sim/blizzard/scripts.lua")(bench, M, wow)
 
 		-- The frame under the mouse: the recording's (state.focus: nil over
 		-- nothing, "world", or a game frame's path), as both of the game's

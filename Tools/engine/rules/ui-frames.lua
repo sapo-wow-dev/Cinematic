@@ -1,6 +1,20 @@
 -- Frames, fonts, textures, CVars, minimap, chat frames, tooltips, Edit Mode, Settings, gamepad, files and /reload, Lua 5.1 traps, which client is which.
 return {
   {
+    id = "all.frame.onshow-children-first",
+    area = "frames",
+    clients = { "forever" },
+    api = { "Frame:Show", "Frame:Hide", "Frame:SetShown", "Frame:IsVisible", "OnShow", "OnHide" },
+    when = "a frame comes into view or goes out of it",
+    rule = "OnShow runs on each frame that goes from not visible to visible (shown, with every parent shown), OnHide on each that goes the other way, synchronously inside the Show/Hide/SetShown call. Its shown children run first, the deepest first, and the frame whose method was called runs last, for OnShow and OnHide alike. Show on a frame under a hidden parent runs nothing (its OnShow comes when the parent shows), Show on a frame already shown runs nothing, and IsVisible is false under a hidden parent while IsShown stays true.",
+    works = { "a hook on a parent's OnShow seeing its children already shown and their OnShow done" },
+    fails = { "expecting the parent's OnShow before its children's" },
+    status = "tested",
+    tested = "2026-12-02",
+    proof = "/cine debug simhere step scripts, queue q9fd9 (Forever 71139): P > C > G, P:Show = G+ C+ P+, P:Hide = G- C- P-, C:Hide = G- C-, C:Show under hidden P = nothing",
+    source = "test log testQueue_q9fd9; the replay bench's stand-in: Tools/sim/blizzard/scripts.lua, held by Tools/offline/simcoverage.lua",
+  },
+  {
     id = "forever.texture.gradient-keeps-alpha",
     area = "textures",
     clients = { "forever" },
