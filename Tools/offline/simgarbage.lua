@@ -240,6 +240,76 @@ do
 	realGC("restart")
 end
 
+-- The fight minute (simcalfight qfaf4, 2026-12-02, Forever, the level 30 druid
+-- in Arathi Highlands, open world): the game's own rows kept in the
+-- scenario's header (gameKb, 20 s, collection paused), set against the bench's
+-- by garbage.lua. Held: each row within 2x a call, and its calls a frame within
+-- 2x where the game's is 0.02 or more (finer than garbage.lua's two decimals
+-- can't be weighed). Off: listed with why.
+do
+	local FIGHT_HELD = {
+		["Update tick"] = "bench artifacts gone",
+		["UpdateReadyOnly"] = "the Cooldown Manager's pools",
+		["Unit power keep"] = "the game's bar calls recorded",
+		["Personal mana cost events"] = "the copy the game ran loaded (CinematicDev.toc)",
+		["Unit frame dress"] = "the game's bar calls recorded",
+		["minimap reveal: quest areas look"] = "your map and its quests recorded",
+		["loop QuestGlow.lua:1274"] = "the minimap tracking menu recorded",
+		["UpdateTint"] = "bench artifacts gone",
+		["frames pass: combat list"] = "the fight's frames recorded",
+		["GetCombatShownFrames"] = "the fight's frames recorded",
+		["Cooldown Missing pass"] = "the Cooldown Manager's pools",
+		["BuildManagedListStep"] = "UIParent's other children stood in",
+		["IsCameraOffHere"] = "bench artifacts gone",
+		["UpdatePlates"] = "the plate template recorded",
+		["Drain ring watcher"] = "the Cooldown Manager's pools",
+		["loop CooldownRing.lua:706"] = "the Cooldown Manager's pools",
+		["Shoulder Cam driver"] = "bench artifacts gone",
+		["WarmCombatShown"] = "the fight's frames recorded",
+		["Camera script watcher"] = "its pace the game's in qfaf4 (a fifth of it in qfa46: why not known)",
+		["loop CooldownStacks.lua:216"] = "the Cooldown Manager's pools",
+		["Cooldown stacks"] = "the Cooldown Manager's pools",
+	}
+	local FIGHT_OFF = {
+		["UpdateFrames"] = "about 0.4 of the game's a call: its applying part (below)",
+		["frames pass: peeks and minimap reveal"] = "about half the game's: not known",
+		["frames pass: applying"] = "about a sixth of the game's: not known",
+		["Plate marks When check"] = "about an eighth of the game's: not known (the same standing still)",
+		["Chat filter"] = "the game's 18 KB a call; the bench's chat windows hold no history: not known if that's it",
+		["UpdateTooltip"] = "about 0.4 of the game's: not known",
+		["Plate parts events"] = "about a third of the game's: not known",
+		["IsEntryHovered"] = "a tenth of the game's: not known (standing still too, the hover check)",
+		["Enemies in yd fade"] = "just under half the game's a call, its pace near: not known",
+	}
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/garbage.lua calibrate-quest-forever --saved "%s" 2>&1')
+		:format(saved))
+	local out = pipe:read("*a")
+	pipe:close()
+	local rows = {}
+	for line in out:gmatch("[^\n]+") do
+		local gameCf, benchCf, verdict, name = line:match(
+			"^%s*[%d.]+%s+[%d.]+%s+[%d.]+%s+[%d.]+%s+([%d.]+)%s+([%d.]+)%s+(%S+)%s+(.-)%s*$")
+		if verdict then
+			rows[(name:gsub(" %(under .-%)$", ""))] = { verdict = verdict, game = tonumber(gameCf), bench = tonumber(benchCf) }
+		end
+	end
+	Check("the fight: garbage.lua read the minute's own rows", out:find("the minute's own garbage by row", 1, true) ~= nil
+		and next(rows) ~= nil, out:sub(1, 400))
+	for name, why in pairs(FIGHT_HELD) do
+		local row = rows[name]
+		Check(("the fight: %s within 2x a call of the game's (%s)"):format(name, why), row and row.verdict == "ok",
+			row and row.verdict)
+		if row and row.game >= 0.02 then
+			Check(("the fight: %s runs within 2x of the game's pace (calls a frame)"):format(name),
+				row.bench >= row.game / 2 and row.bench <= row.game * 2, ("%.2f vs %.2f"):format(row.bench, row.game))
+		end
+	end
+	for name, why in pairs(FIGHT_OFF) do
+		local row = rows[name]
+		print(("NOTE the fight: %s: %s, not checked: %s"):format(name, row and row.verdict or "?", why))
+	end
+end
+
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop

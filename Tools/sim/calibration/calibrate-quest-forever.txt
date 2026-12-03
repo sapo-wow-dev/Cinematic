@@ -1,11 +1,11 @@
-== calibration: calibrate-quest-forever | forever | 60.3 s at 96 fps | profile Shoulder Cam | saved settings: C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\LORDZEPPELIN\SavedVariables\CinematicDev.lua
+== calibration: calibrate-quest-forever | forever | 60.4 s at 84 fps | profile Shoulder Cam | saved settings: C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\LORDZEPPELIN\SavedVariables\CinematicDev.lua
 game settings: 201 of yours (Config.wtf, config-cache.wtf), the rest the console's defaults
 CineMode: game 100% of frames, bench 100%; the game's off: never
-the game's calls with their caller not said (a secret stack; recorded: marked, replayed as the game's): F:UIParent, BuffBarCooldownViewer.141aae9a6c0.Bar:SetMinMaxValues 1, F:UIParent, BuffBarCooldownViewer.141aae9a6c0.Bar:SetValue 1, F:UIParent, BuffIconCooldownViewer.141cce66f20:SetPoint 3, F:UIParent, DebuffFrame.AuraContainer:ClearAllPoints 8, F:UIParent, DebuffFrame.AuraContainer:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor1.Duration:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor1.Duration:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor1.Icon:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor1.Icon:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor1:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor1:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor2.Duration:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor2.Duration:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor2.Icon:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor2.Icon:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor2:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor2:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor3.Duration:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor3.Duration:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor3.Icon:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor3.Icon:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor3:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor3:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor4.Duration:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor4.Duration:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor4.Icon:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor4.Icon:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor4:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor4:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor5.Duration:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor5.Duration:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor5.Icon:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor5.Icon:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor5:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor5:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor6.Duration:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor6.Duration:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor6.Icon:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor6.Icon:SetPoint 8, F:UIParent, DebuffFrame.privateAuraAnchor6:ClearAllPoints 8, F:UIParent, DebuffFrame.privateAuraAnchor6:SetPoint 8, F:UIParent, GameTooltip.StatusBar:SetStatusBarColor 3279, F:UIParent, PersonalResourceDisplayFrame.HealthBarsContainer.healthBar.myHealPrediction:SetPoint 4, F:UIParent, PersonalResourceDisplayFrame.PowerBar.FullPowerFrame:SetAlpha 1, F:UIParent, PersonalResourceDisplayFrame.PowerBar:SetMinMaxValues 2, F:UIParent, PersonalResourceDisplayFrame.PowerBar:SetValue 631, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.HealthBar.MyHealPredictionBar.FillMask:ClearAllPoints 2, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.HealthBar.MyHealPredictionBar.FillMask:SetPoint 4, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.HealthBar:SetValue 32, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.PlayerFrameHealthBarAnimatedLoss:SetValue 587, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HitIndicator.HitText:SetAlpha 17, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ManaBarArea.ManaBar.FullPowerFrame:SetAlpha 8, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ManaBarArea.ManaBar:SetValue 553, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar:SetMinMaxValues 9, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar:SetValue 72, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.ManaBar:SetValue 9, F:UIParent, TargetFrame.spellbar:ClearAllPoints 25, F:UIParent, TargetFrame.spellbar:SetPoint 25, F:UIParent, TargetFrame.totFrame.HealthBar:SetMinMaxValues 3723, F:UIParent, TargetFrame.totFrame.HealthBar:SetValue 3746, F:UIParent, TargetFrame.totFrame.ManaBar:SetMinMaxValues 3723, F:UIParent, TargetFrame.totFrame.ManaBar:SetStatusBarColor 3723, F:UIParent, TargetFrame.totFrame.ManaBar:SetStatusBarTexture 3723, F:UIParent, TargetFrame.totFrame.ManaBar:SetValue 7441, UnitFramePortrait_Update 3723, shown 77
-names: 74 ok (within 10%), 72 off, 23 too few to weigh (under 0.5/s both), 98 with no profiler name (bench entries the game can't count)
-the game's frames: 2006 stand-ins (the recording's); the game's calls replayed: 75223 (recorded; 35371 of them caller not said, replayed as the game's); frames not in the map: 23
+the game's calls with their caller not said (a secret stack; recorded: marked, replayed as the game's): F:UIParent, BuffBarCooldownViewer.1415f6a24d0.Bar:SetMinMaxValues 1, F:UIParent, BuffBarCooldownViewer.1415f6a24d0.Bar:SetValue 1, F:UIParent, BuffBarCooldownViewer.1415f6a24d0:RefreshData 1, F:UIParent, DebuffFrame.AuraContainer:ClearAllPoints 1, F:UIParent, DebuffFrame.AuraContainer:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor1.Duration:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor1.Duration:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor1.Icon:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor1.Icon:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor1:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor1:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor2.Duration:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor2.Duration:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor2.Icon:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor2.Icon:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor2:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor2:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor3.Duration:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor3.Duration:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor3.Icon:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor3.Icon:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor3:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor3:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor4.Duration:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor4.Duration:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor4.Icon:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor4.Icon:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor4:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor4:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor5.Duration:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor5.Duration:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor5.Icon:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor5.Icon:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor5:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor5:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor6.Duration:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor6.Duration:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor6.Icon:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor6.Icon:SetPoint 1, F:UIParent, DebuffFrame.privateAuraAnchor6:ClearAllPoints 1, F:UIParent, DebuffFrame.privateAuraAnchor6:SetPoint 1, F:UIParent, GameTooltip.StatusBar:SetStatusBarColor 1193, F:UIParent, PersonalResourceDisplayFrame.HealthBarsContainer.healthBar.myHealPrediction:SetPoint 4, F:UIParent, PersonalResourceDisplayFrame.PowerBar:SetMinMaxValues 3, F:UIParent, PersonalResourceDisplayFrame.PowerBar:SetValue 686, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.HealthBar.MyHealPredictionBar.FillMask:ClearAllPoints 2, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.HealthBar.MyHealPredictionBar.FillMask:SetPoint 4, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.HealthBar:SetValue 30, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.PlayerFrameHealthBarAnimatedLoss:SetValue 453, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HitIndicator.HitText:SetAlpha 15, F:UIParent, PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ManaBarArea.ManaBar:SetValue 607, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar:SetMinMaxValues 3, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar:SetValue 60, F:UIParent, TargetFrame.TargetFrameContent.TargetFrameContentMain.ManaBar:SetValue 3, F:UIParent, TargetFrame.totFrame.HealthBar:SetMinMaxValues 3466, F:UIParent, TargetFrame.totFrame.HealthBar:SetValue 3487, F:UIParent, TargetFrame.totFrame.ManaBar:SetMinMaxValues 3466, F:UIParent, TargetFrame.totFrame.ManaBar:SetStatusBarColor 3466, F:UIParent, TargetFrame.totFrame.ManaBar:SetStatusBarTexture 3466, F:UIParent, TargetFrame.totFrame.ManaBar:SetValue 6930, UnitFramePortrait_Update 3466, shown 55
+names: 80 ok (within 10%), 65 off, 22 too few to weigh (under 0.5/s both), 95 with no profiler name (bench entries the game can't count)
+the game's frames: 2000 stand-ins (the recording's); the game's calls replayed: 55863 (recorded; 30851 of them caller not said, replayed as the game's); frames not in the map: 15
 bench errors: 0
-fight list rows at 5.88 s (rule,cine,fight,hold): 93 of 265 differ
+fight list rows at 3.54 s (rule,cine,fight,hold): 93 of 265 differ
   addon:details game -,0,1,0 bench -,0,0,0
   addon:cmcUtility game -,0,1,0 bench -,0,0,0
   addon:cmcEssential game -,0,1,0 bench -,0,0,0
@@ -100,404 +100,417 @@ fight list rows at 5.88 s (rule,cine,fight,hold): 93 of 265 differ
   addon:tomtomCoords game -,0,1,0 bench -,0,0,0
   addon:shamanPowerCooldowns game -,0,1,0 bench -,0,0,0
     game/s    bench/s               name
-    329.85     190.38  OFF -42%     ReapplyIfChanged
-    254.19     226.68  OFF -11%     IsEntryHovered
-    198.00     197.97  ok           Unit power keep
-    174.73     139.43  OFF -20%     GetPlaceType
-    127.38     127.36  ok           Unit frame game set
-    115.51     111.22  ok           ActiveEvent
-     96.35      96.34  ok           Camera director guard
-     96.35      96.34  ok           Camera speed watch
-     96.35      94.56  ok           Plate keeper
-     96.35      96.34  ok           Shoulder Cam driver
-     96.35      96.34  ok           Update tick
-     96.35      96.34  ok           loop CooldownRing.lua:706
-     96.35      96.34  ok           loop CooldownStacks.lua:216
-     96.35       0.00  GAME ONLY    loop Profiler.lua:619
-     96.35       0.00  GAME ONLY    loop ProfilerPage.lua:334
-     96.35      96.34  ok           loop TeleportVision.lua:329
-      3.98      96.34  OFF +2321%   CooldownFlash
-      0.00      96.34  BENCH ONLY   loop Core.lua:3969
-      0.00      96.34  BENCH ONLY   loop Frames.lua:12717
-      0.00      96.34  BENCH ONLY   loop Options.lua:3210
-      0.00      96.34  BENCH ONLY   loop ShoulderCam.lua:4188
-      0.00      94.56  BENCH ONLY   loop Effects.lua:814
-     92.09      17.50  OFF -81%     Camera script watcher
-      0.00      80.79  BENCH ONLY   loop RangeHint.lua:1106
-     67.29      67.35  ok           Target colors
-      0.00      67.35  BENCH ONLY   loop PlateParts.lua:2874
-     64.44      63.45  ok           loop CombatTextStyle.lua:2015
-     63.82      63.81  ok           Unit health color
-     62.32      62.31  ok           Unit portrait dress
-     57.99      40.28  OFF -31%     SetEntryAlpha
-     56.51       0.00  GAME ONLY    loop SelfTextStyle.lua:421
-     46.04      52.56  OFF +14%     Feature loop gates
-     43.77      43.81  ok           NPCWindowOpen
-     34.61      34.99  ok           MenuWindowOpen
-     28.83      28.24  ok           LetterboxExtra
-     28.83      28.24  ok           UpdateCVars
-     28.83      28.24  ok           UpdateLetterbox
-     28.83      28.24  ok           UpdateMusic
-     28.83      28.24  ok           UpdatePlates
-     28.83      28.24  ok           UpdateReadyOnly
-     28.83      28.24  ok           UpdateTaxi
-     28.83      28.24  ok           UpdateTint
-     28.83      28.24  ok           UpdateTooltip
-     28.83      28.24  ok           WarmCombatShown
-     28.81      28.24  ok           ShouldBeCinematic
-     28.81      28.24  ok           UpdateDroppedTarget
-     25.30      24.55  ok           Camera director
-     24.19       8.64  OFF -64%     loop Frames.lua:7773
-     21.78      21.83  ok           Plate names target scale
-      0.00      21.83  BENCH ONLY   loop PlateParts.lua:1097
-      0.00      17.50  BENCH ONLY   loop CameraScripts.lua:3392
-     17.19       4.86  OFF -72%     Enemies in yd fade
-     16.94       0.00  GAME ONLY    loop CombatVision.lua:1000
-     16.01      16.24  ok           Chat history
-     15.73      11.47  OFF -27%     combat list: change check
-     15.04      15.03  ok           Personal mana cost events
-     13.51      13.48  ok           Cast bar update hook
-     10.41      10.24  ok           Raid frame dress
-      9.53       9.99  ok           Chat copy button
-      0.00       9.99  BENCH ONLY   loop ChatCopy.lua:464
-      9.15       8.82  ok           ns.DecideScene
-      7.76       6.63  OFF -15%     Plates refresh step
-      7.43       7.43  ok           Unit frame dress
-      7.26       6.95  ok           IsPlayerRecovering
-      4.63       7.08  OFF +53%     loop QuestCam.lua:1100
-      6.93       6.13  OFF -11%     Shoulder Cam follower
-      5.92       4.67  OFF -21%     RefreshAllPlates
-      5.55       3.17  OFF -43%     GetCombatShownFrames
-      5.55       3.17  OFF -43%     UpdateFrames
-      5.55       3.17  OFF -43%     frames pass: after
-      5.55       3.17  OFF -43%     frames pass: applying
-      5.55       3.17  OFF -43%     frames pass: combat list
-      5.55       3.17  OFF -43%     frames pass: cooldown bars
-      5.55       3.17  OFF -43%     frames pass: death and minimap
-      5.55       3.17  OFF -43%     frames pass: groups
-      5.55       3.17  OFF -43%     frames pass: mouse hover
-      5.55       3.17  OFF -43%     frames pass: peeks and minimap reveal
-      5.55       3.17  OFF -43%     frames pass: quest tracker focus
-      5.55       3.17  OFF -43%     frames pass: rest of setup
-      5.55       3.17  OFF -43%     frames pass: switches
-      5.55       3.17  OFF -43%     frames pass: targets
-      5.55       3.17  OFF -43%     frames pass: unit frame parts
-      5.55       3.17  OFF -43%     minimap reveal: QuestGiversRevealed
-      5.37       5.30  ok           loop QuestGlow.lua:1274
-      4.87       4.87  ok           Cooldown stacks
-      4.87       0.00  GAME ONLY    loop Frames.lua:7272
-      0.00       4.86  BENCH ONLY   loop Effects.lua:3367
-      4.54       4.54  ok           Drain ring watcher
-      4.16       3.80  ok           UpdateFadingFrames
-      3.93       4.01  ok           Shoulder Cam self select
-      0.00       4.01  BENCH ONLY   loop ShoulderCam.lua:2857
-      3.93       3.99  ok           Cooldown Missing pass
-      3.93       3.99  ok           Server message watch
+    327.40     298.05  ok           IsEntryHovered
+    225.94     191.89  OFF -15%     ReapplyIfChanged
+    185.48     185.44  ok           Unit power keep
+    168.18     135.02  OFF -20%     GetPlaceType
+    118.23     118.21  ok           Unit frame game set
+    113.82     112.24  ok           ActiveEvent
+     83.93      83.92  ok           Camera director guard
+     83.93      83.92  ok           Camera speed watch
+     83.93      82.94  ok           Plate keeper
+     83.93      83.92  ok           Shoulder Cam driver
+     83.93      83.92  ok           Update tick
+     83.93      83.92  ok           loop CooldownRing.lua:706
+     83.93      83.92  ok           loop CooldownStacks.lua:216
+     83.93       0.00  GAME ONLY    loop Profiler.lua:619
+     83.93       0.00  GAME ONLY    loop ProfilerPage.lua:334
+     83.93      83.92  ok           loop TeleportVision.lua:329
+      0.00      83.92  BENCH ONLY   loop Core.lua:3969
+      0.00      83.92  BENCH ONLY   loop Options.lua:3210
+      0.00      83.92  BENCH ONLY   loop ShoulderCam.lua:4188
+      0.00      82.94  BENCH ONLY   loop Effects.lua:814
+     62.99      60.05  ok           Target colors
+     51.38      61.80  OFF +20%     SetEntryAlpha
+      0.00      60.05  BENCH ONLY   loop PlateParts.lua:2874
+     59.26      59.25  ok           Unit health color
+     57.94      57.93  ok           Unit portrait dress
+     56.12      57.03  ok           loop CombatTextStyle.lua:2015
+     54.44      54.33  ok           Feature loop gates
+     44.77       0.00  GAME ONLY    loop SelfTextStyle.lua:421
+     41.87      43.53  ok           NPCWindowOpen
+      0.00      40.12  BENCH ONLY   loop RangeHint.lua:1113
+     32.79      34.52  ok           MenuWindowOpen
+     28.12      27.86  ok           LetterboxExtra
+     28.12      27.86  ok           ShouldBeCinematic
+     28.12      27.86  ok           UpdateCVars
+     28.12      27.86  ok           UpdateDroppedTarget
+     28.12      27.86  ok           UpdateLetterbox
+     28.12      27.86  ok           UpdateMusic
+     28.12      27.86  ok           UpdatePlates
+     28.12      27.86  ok           UpdateReadyOnly
+     28.12      27.86  ok           UpdateTaxi
+     28.12      27.86  ok           UpdateTint
+     28.12      27.86  ok           UpdateTooltip
+     28.12      27.86  ok           WarmCombatShown
+     25.00      24.70  ok           Camera director
+     19.88      19.88  ok           Personal mana cost events
+     19.20      19.71  ok           Chat history
+     17.98      17.87  ok           Camera script watcher
+      0.00      17.87  BENCH ONLY   loop CameraScripts.lua:3392
+     12.08      11.48  ok           combat list: change check
+     11.98       0.00  GAME ONLY    Chat line copies
+     11.60      11.43  ok           Raid frame dress
+     11.35       0.00  GAME ONLY    loop CombatVision.lua:1000
+      8.93      10.42  OFF +17%     loop Frames.lua:7773
+     10.29      10.37  ok           Plate names target scale
+      0.00      10.37  BENCH ONLY   loop PlateParts.lua:1097
+      9.48      10.01  ok           Chat copy button
+      0.00      10.01  BENCH ONLY   loop ChatCopy.lua:464
+      9.08       9.01  ok           ns.DecideScene
+      5.33       7.93  OFF +49%     loop QuestCam.lua:1100
+      7.51       7.47  ok           Cast bar update hook
+      7.14       6.99  ok           IsPlayerRecovering
+      6.93       0.00  GAME ONLY    CooldownFlash
+      6.86       4.84  OFF -29%     Enemies in yd fade
+      6.69       5.70  OFF -15%     Shoulder Cam follower
+      6.31       4.77  OFF -24%     Plates refresh step
+      6.26       6.10  ok           Unit frame dress
+      5.37       5.47  ok           loop QuestGlow.lua:1274
+      4.85       4.84  ok           Cooldown stacks
+      0.00       4.84  BENCH ONLY   loop Effects.lua:3367
+      4.36       4.36  ok           Drain ring watcher
+      4.32       3.99  ok           HoverProbe
+      3.96       4.32  ok           UpdateFadingFrames
+      4.06       2.37  OFF -42%     RefreshAllPlates
+      3.91       3.99  ok           Cooldown Missing pass
+      3.91       3.99  ok           Server message watch
+      3.91       3.99  ok           Shoulder Cam self select
       0.00       3.99  BENCH ONLY   loop Chat.lua:1286
-      3.73       0.00  GAME ONLY    quest focus: addons' trackers
-      2.49       3.15  OFF +27%     loop RangeLooks.lua:1193
-      2.93       2.93  ok           Health/power events
-      2.92       2.92  ok           Party frame alpha hook
-      2.80       2.70  ok           IsCameraOffHere
-      2.80       0.00  GAME ONLY    quest focus: game's tracker
-      2.74       2.62  ok           HoverProbe
-      2.70       2.65  ok           Cast bar fade hook
-      2.62       0.00  GAME ONLY    loop TooltipParts.lua:843
-      2.25       2.19  ok           BuildManagedListStep
-      2.09       2.09  ok           Mana Vision events
-      2.02       2.02  ok           Card moments events
-      1.99       2.01  ok           Cooldown numbers
-      1.99       2.01  ok           Plate marks When check
-      0.00       2.01  BENCH ONLY   loop Frames.lua:11395
-      0.00       2.01  BENCH ONLY   loop PlateParts.lua:3843
-      1.91       0.00  GAME ONLY    loop RangeHint.lua:940
-      1.61       1.61  ok           Plate parts events
-      1.61       1.61  ok           loop TeleportVision.lua:421
-      1.41       1.14  OFF -19%     combat list: added frames
-      1.41       1.14  OFF -19%     combat list: fight target and cast
-      1.41       1.14  OFF -19%     combat list: fight ticks and rule facts
-      1.41       1.14  OFF -19%     combat list: place lists
-      1.41       1.14  OFF -19%     combat list: rows other
-      1.41       1.14  OFF -19%     combat list: rows' fight hold
-      1.41       1.14  OFF -19%     combat list: rows' rules
-      1.41       1.14  OFF -19%     combat list: rows' ticks
-      1.41       1.14  OFF -19%     combat list: spellbook bars
-      1.39       1.39  ok           Heal Vision frame alpha hook
-      0.00       1.39  BENCH ONLY   Plate names
-      0.00       1.39  BENCH ONLY   loop PlateParts.lua:4144
-      1.38       1.38  ok           Combat text: target hits
-      1.38       1.38  ok           Combat text: your hits
-      1.33       1.33  ok           Cast bar hook
-      1.19       1.19  ok           Combat text log
-      1.13       0.00  GAME ONLY    loop SelfTextStyle.lua:520
+      0.00       3.99  BENCH ONLY   loop ShoulderCam.lua:2857
+      3.66       0.00  GAME ONLY    loop TooltipParts.lua:843
+      3.60       3.15  OFF -12%     GetCombatShownFrames
+      3.60       3.15  OFF -12%     UpdateFrames
+      3.60       3.15  OFF -12%     frames pass: after
+      3.60       3.15  OFF -12%     frames pass: applying
+      3.60       3.15  OFF -12%     frames pass: combat list
+      3.60       3.15  OFF -12%     frames pass: cooldown bars
+      3.60       3.15  OFF -12%     frames pass: death and minimap
+      3.60       3.15  OFF -12%     frames pass: groups
+      3.60       3.15  OFF -12%     frames pass: mouse hover
+      3.60       3.15  OFF -12%     frames pass: peeks and minimap reveal
+      3.60       3.15  OFF -12%     frames pass: quest tracker focus
+      3.60       3.15  OFF -12%     frames pass: rest of setup
+      3.60       3.15  OFF -12%     frames pass: switches
+      3.60       3.15  OFF -12%     frames pass: targets
+      3.60       3.15  OFF -12%     frames pass: unit frame parts
+      3.60       3.15  OFF -12%     minimap reveal: QuestGiversRevealed
+      3.40       1.72  OFF -49%     loop RangeLooks.lua:1216
+      3.11       3.11  ok           Health/power events
+      2.92       2.95  ok           IsCameraOffHere
+      2.52       2.52  ok           Heal Vision frame alpha hook
+      2.39       2.35  ok           Cast bar fade hook
+      2.39       2.39  ok           Party frame alpha hook
+      2.37       2.37  ok           Mana Vision events
+      2.19       2.19  ok           BuildManagedListStep
+      2.12       0.00  GAME ONLY    loop RangeHint.lua:947
+      2.07       2.07  ok           Card moments events
+      1.99       2.00  ok           Cooldown numbers
+      1.99       2.00  ok           Plate marks When check
+      0.00       2.00  BENCH ONLY   loop Frames.lua:11395
+      0.00       2.00  BENCH ONLY   loop PlateParts.lua:3843
+      1.81       1.81  ok           Plate parts events
+      1.54       0.93  OFF -40%     combat list: added frames
+      1.54       0.93  OFF -40%     combat list: fight target and cast
+      1.54       0.93  OFF -40%     combat list: fight ticks and rule facts
+      1.54       0.93  OFF -40%     combat list: place lists
+      1.54       0.93  OFF -40%     combat list: rows other
+      1.54       0.93  OFF -40%     combat list: rows' fight hold
+      1.54       0.93  OFF -40%     combat list: rows' rules
+      1.54       0.93  OFF -40%     combat list: rows' ticks
+      1.54       0.93  OFF -40%     combat list: spellbook bars
+      1.47       1.47  ok           loop TeleportVision.lua:421
+      1.33       1.33  ok           Core events
+      1.29       1.29  ok           Combat text: your hits
+      1.28       1.28  ok           Combat text: target hits
+      1.18       1.18  ok           Cast bar hook
+      1.16       1.16  ok           Plate parts mouseover watch
+      0.00       1.16  BENCH ONLY   loop PlateParts.lua:3851
       0.99       1.01  ok           loop Bubbles.lua:1015
-      0.73       0.73  ok           Combat text: totem casts
-      0.73       0.30  OFF -59%     SetCVar hook
-      0.68       0.23  OFF -66%     CVAR_UPDATE event
-      0.68       0.68  ok           Combat text shields
-      0.68       0.68  ok           Combat text swings
-      0.68       0.23  OFF -66%     Graphics+ event
-      0.66       0.66  ok           UNIT_AURA (sleeping bag)
-      0.63       0.63  ok           Core events
-      0.61       0.61  ok           Vitals
-      0.61       0.61  ok           Vitals: health
-      0.61       0.61  ok           Vitals: heartbeat
-      0.61       0.61  ok           Vitals: sparks
-      0.61       0.61  ok           Vitals: theme
-      0.00       0.61  BENCH ONLY   loop LowHealth.lua:2203
-      0.55       0.00  GAME ONLY    loop PlateLayout.lua:1302
+      0.99       0.00  GAME ONLY    loop SelfTextStyle.lua:520
+      0.98       0.98  ok           Combat text log
+      0.91       0.91  ok           Combat text plates
+      0.70       0.66  ok           loop PlateParts.lua:2694
+      0.66       0.66  ok           Combat text swings
+      0.00       0.65  BENCH ONLY   Plate names
+      0.00       0.65  BENCH ONLY   loop PlateParts.lua:4144
+      0.63       0.30  OFF -53%     CVAR_UPDATE event
+      0.63       0.63  ok           Combat text: totem casts
+      0.63       0.30  OFF -53%     Graphics+ event
+      0.63       0.40  OFF -37%     SetCVar hook
+      0.56       0.56  ok           Vitals
+      0.56       0.56  ok           Vitals: health
+      0.56       0.56  ok           Vitals: heartbeat
+      0.56       0.56  ok           Vitals: sparks
+      0.56       0.56  ok           Vitals: theme
+      0.00       0.56  BENCH ONLY   loop LowHealth.lua:2203
+      0.50       0.51  ok           loop CombatTextStyle.lua:2670
 -- the profiler's counts, a second (why things ran): game, bench
-   1091.26     250.65  plate keeper: plates checked
-    115.60      42.53  SetAlpha on faded frames
-     82.17       0.00  quest tracker walk: already so
-     63.68      63.68  tick busy: fight
-     28.23      27.03  slow checks off: in a fight
-     18.11      18.12  tick busy: settling: PLAYER_TARGET_CHANGED
-     16.18      15.53  slow checks off: Calm Timer
-      7.22       4.49  tick busy: frames fading
-      5.30       4.38  slow checks on
-      4.53       2.09  tick busy: moving
-      3.76       0.00  plate keeper: put back late (found by the check in turn)
-      3.66       0.00  quest focus walks: a quest shown alone
-      3.66       0.00  quest focus walks: settled
-      3.47       0.83  frames pass ran: a frame still fading
-      2.79       0.00  quest focus: walked
-      2.02       0.00  frames not settled: ObjectiveTrackerFrame
-      2.02       0.00  frames pass held by: quests: ObjectiveTrackerFrame
-      1.83       1.86  tick busy: settling: CineMode or a fight changed
-      1.44       0.00  frames pass not cheap: quests: ObjectiveTrackerFrame (quest tracker)
-      1.16       1.34  frames pass ran: its timer
-      0.00       1.26  tick busy: mouse moved
-      1.25       0.31  frames not settled: PetFrame
-      1.25       0.31  frames pass held by: player: PetFrame
-      1.25       0.00  quest focus: walked for a tracker change
-      1.25       0.00  quest focus: walked for the tracker's alpha
-      1.06       0.00  frames pass not cheap: a cast at an enemy
-      0.96       0.35  frames not settled: BuffFrame
-      0.96       0.35  frames pass held by: buffs: BuffFrame
-      0.96       0.00  quest focus: walk skipped
-      0.96       0.00  quest tracker walk: set
-      0.00       0.61  tick busy: other (dead, keys, preview, demo, immersive)
-      0.58       0.50  frames pass not cheap: tick: the whole pass due by its timer
-      0.48       0.00  tick busy: tooltip shown (Tooltips page on)
-      0.29       0.33  frames not settled: SwingTimerMainHandFrame
-      0.29       0.33  frames not settled: SwingTimerOffHandFrame
-      0.29       0.33  frames pass held by: swing: SwingTimerMainHandFrame
-      0.29       0.33  frames pass held by: swing: SwingTimerOffHandFrame
-      0.19       0.30  frames pass ran: woken: UPDATE_MOUSEOVER_UNIT
-      0.29       0.00  frames not settled: buffcollapse
-      0.29       0.00  frames pass held by: buffcollapse: nil
-      0.19       0.22  frames pass ran: woken: SPELL_UPDATE_COOLDOWN
-      0.19       0.17  frames pass ran: woken: PLAYER_TARGET_CHANGED
-      0.19       0.18  frames pass up: totems: fight/target column 
-      0.19       0.00  quest focus: walked for the once a second walk
-      0.00       0.15  tick busy: wake: UNIT_HEALTH
-      0.10       0.13  frames pass ran: woken: UNIT_HEALTH
-      0.00       0.13  tick busy: wake: SPELL_UPDATE_COOLDOWN
-      0.10       0.10  frames pass up: bars: fight/target column 
-      0.10       0.10  frames pass up: swing: fight/target column 
-      0.10       0.00  frames not settled: PossessActionBar
-      0.10       0.02  frames pass down: buffs
-      0.10       0.07  frames pass down: swing
-      0.10       0.00  frames pass held by: bars: PossessActionBar
-      0.10       0.05  frames pass not cheap: nothing left fading, still not settled
-      0.10       0.07  frames pass not cheap: tick: woken: SPELL_UPDATE_COOLDOWN
-      0.10       0.02  frames pass not cheap: tick: woken: UNIT_HEALTH
-      0.10       0.08  frames pass not cheap: tick: woken: UPDATE_MOUSEOVER_UNIT
-      0.10       0.08  frames pass ran: CineMode, fight or immersive changed
-      0.10       0.00  frames pass ran: mouse moved
-      0.10       0.07  frames pass ran: woken: UNIT_POWER_UPDATE
-      0.10       0.00  frames pass ran: woken: buff peek
-      0.10       0.02  frames pass up: buffs: its trigger 
-      0.10       0.07  frames pass up: cooldowns: fight/target column 
-      0.10       0.05  frames pass up: player: keep up 
-      0.10       0.00  plate keeper: put back at once (the game's call, hooked)
-      0.10       0.00  quest focus walks: fading
-      0.10       0.00  quest focus: walked for a fade
-      0.10       0.08  tick busy: wake: UNIT_POWER_UPDATE
-      0.10       0.07  tick busy: wake: UPDATE_MOUSEOVER_UNIT
-      0.00       0.07  frames pass not cheap: tick: woken: PLAYER_TARGET_CHANGED
-      0.00       0.03  frames not settled: BuffBarCooldownViewer
-      0.00       0.03  frames not settled: BuffIconCooldownViewer
-      0.00       0.03  frames not settled: CinematicPersonalPower
-      0.00       0.03  frames not settled: CinematicPersonalResource
-      0.00       0.03  frames not settled: EssentialCooldownViewer
-      0.00       0.03  frames not settled: FocusFrame
-      0.00       0.03  frames not settled: GamepadReticle
-      0.00       0.03  frames not settled: MainActionBar
-      0.00       0.03  frames not settled: MainMenuBarVehicleLeaveButton
-      0.00       0.03  frames not settled: MultiBarBottomLeft
-      0.00       0.03  frames not settled: MultiBarBottomRight
-      0.00       0.03  frames not settled: MultiCastActionBarFrame
-      0.00       0.03  frames not settled: MultiCastActionPage1
-      0.00       0.03  frames not settled: MultiCastActionPage2
-      0.00       0.03  frames not settled: MultiCastActionPage3
-      0.00       0.03  frames not settled: MultiCastFlyoutFrame
-      0.00       0.03  frames not settled: MultiCastRecallSpellButton
-      0.00       0.03  frames not settled: MultiCastSlotButton1
-      0.00       0.03  frames not settled: MultiCastSlotButton2
-      0.00       0.03  frames not settled: MultiCastSlotButton3
-      0.00       0.03  frames not settled: MultiCastSlotButton4
-      0.00       0.03  frames not settled: MultiCastSummonSpellButton
-      0.00       0.03  frames not settled: PersonalResourceDisplayFrame
-      0.00       0.03  frames not settled: PetActionBar
-      0.00       0.03  frames not settled: StanceBar
-      0.00       0.03  frames not settled: TargetFrameToT
-      0.00       0.03  frames not settled: TotemFrame
-      0.00       0.03  frames not settled: UtilityCooldownViewer
-      0.00       0.03  frames not settled: barart
+    310.33     195.30  plate keeper: plates checked
+     88.87      63.51  SetAlpha on faded frames
+     58.74      58.77  tick busy: fight
+     27.44      26.12  slow checks off: in a fight
+     15.78      13.22  tick busy: settling: PLAYER_TARGET_CHANGED
+     15.69      15.06  slow checks off: Calm Timer
+      5.62       5.60  tick busy: settling: CineMode or a fight changed
+      0.92       3.11  tick busy: frames fading
+      2.43       2.05  slow checks on
+      1.76       0.02  tick busy: moving
+      1.51       1.04  frames pass ran: a frame still fading
+      1.43       1.42  frames pass ran: its timer
+      0.76       0.27  frames not settled: PetFrame
+      0.76       0.27  frames pass held by: player: PetFrame
+      0.34       0.66  frames not settled: CinematicMinimapButton
+      0.34       0.66  frames pass held by: minimapaddons: CinematicMinimapButton
+      0.59       0.58  frames not settled: BuffFrame
+      0.59       0.58  frames pass held by: buffs: BuffFrame
+      0.08       0.58  tick busy: mouse moved
+      0.50       0.53  frames pass not cheap: tick: the whole pass due by its timer
+      0.50       0.00  frames pass not cheap: a cast at an enemy
+      0.50       0.00  plate keeper: put back late (found by the check in turn)
+      0.34       0.33  frames not settled: AddonCompartmentFrame
+      0.34       0.33  frames not settled: GameTimeFrame
+      0.34       0.33  frames not settled: Minimap
+      0.34       0.33  frames not settled: MinimapCluster
+      0.34       0.33  frames not settled: QueueStatusButton
+      0.34       0.33  frames not settled: TimeManagerClockButton
+      0.34       0.33  frames not settled: UIWidgetBelowMinimapContainerFrame
+      0.34       0.00  frames not settled: minimapcoords
+      0.34       0.33  frames not settled: minimapdial
+      0.34       0.33  frames not settled: minimapheader
+      0.34       0.33  frames not settled: minimapmail
+      0.34       0.33  frames not settled: minimaptracking
+      0.34       0.33  frames not settled: minimapzone
+      0.34       0.33  frames pass held by: belowminimap: UIWidgetBelowMinimapContainerFrame
+      0.34       0.33  frames pass held by: minimap: Minimap
+      0.34       0.33  frames pass held by: minimap: MinimapCluster
+      0.34       0.33  frames pass held by: minimap: QueueStatusButton
+      0.34       0.33  frames pass held by: minimapcalendar: GameTimeFrame
+      0.34       0.33  frames pass held by: minimapclock: TimeManagerClockButton
+      0.34       0.33  frames pass held by: minimapcompartment: AddonCompartmentFrame
+      0.34       0.00  frames pass held by: minimapcoords: nil
+      0.34       0.33  frames pass held by: minimapdial: nil
+      0.34       0.33  frames pass held by: minimapheader: nil
+      0.34       0.33  frames pass held by: minimapmail: nil
+      0.34       0.33  frames pass held by: minimaptracking: nil
+      0.34       0.33  frames pass held by: minimapzone: nil
+      0.34       0.33  frames pass ran: woken: UPDATE_MOUSEOVER_UNIT
+      0.34       0.00  plate keeper: put back at once (the game's call, hooked)
+      0.25       0.00  frames not settled: DebuffFrame
+      0.25       0.22  frames not settled: SwingTimerMainHandFrame
+      0.25       0.22  frames not settled: SwingTimerOffHandFrame
+      0.25       0.00  frames not settled: buffcollapse
+      0.25       0.00  frames pass held by: buffcollapse: nil
+      0.25       0.00  frames pass held by: buffs: DebuffFrame
+      0.25       0.22  frames pass held by: swing: SwingTimerMainHandFrame
+      0.25       0.22  frames pass held by: swing: SwingTimerOffHandFrame
+      0.00       0.23  tick busy: other (dead, keys, preview, demo, immersive)
+      0.08       0.13  frames pass not cheap: tick: woken: UPDATE_MOUSEOVER_UNIT
+      0.08       0.12  frames pass not cheap: tick: mouse moved
+      0.08       0.03  frames pass down: buffs
+      0.08       0.05  frames pass down: minimap
+      0.08       0.05  frames pass not cheap: nothing left fading, still not settled
+      0.08       0.08  frames pass not cheap: tick: woken: SPELL_UPDATE_COOLDOWN
+      0.08       0.05  frames pass not cheap: tick: woken: UNIT_HEALTH
+      0.08       0.07  frames pass ran: CineMode, fight or immersive changed
+      0.08       0.08  frames pass ran: woken: PLAYER_TARGET_CHANGED
+      0.08       0.08  frames pass ran: woken: SPELL_UPDATE_COOLDOWN
+      0.08       0.07  frames pass ran: woken: UNIT_HEALTH
+      0.08       0.05  frames pass up: minimap: hover 
+      0.08       0.07  frames pass up: swing: fight/target column 
+      0.08       0.07  tick busy: wake: PLAYER_TARGET_CHANGED
+      0.08       0.03  tick busy: wake: SPELL_UPDATE_COOLDOWN
+      0.08       0.00  tick busy: wake: UNIT_POWER_UPDATE
+      0.08       0.03  tick busy: wake: UPDATE_MOUSEOVER_UNIT
+      0.00       0.08  frames not settled: BuffBarCooldownViewer
+      0.00       0.08  frames not settled: BuffIconCooldownViewer
+      0.00       0.08  frames not settled: CinematicPersonalPower
+      0.00       0.08  frames not settled: CinematicPersonalResource
+      0.00       0.08  frames not settled: EssentialCooldownViewer
+      0.00       0.08  frames not settled: FocusFrame
+      0.00       0.08  frames not settled: GamepadReticle
+      0.00       0.08  frames not settled: MainActionBar
+      0.00       0.08  frames not settled: MainMenuBarVehicleLeaveButton
+      0.00       0.08  frames not settled: MultiBarBottomLeft
+      0.00       0.08  frames not settled: MultiBarBottomRight
+      0.00       0.08  frames not settled: MultiCastActionBarFrame
+      0.00       0.08  frames not settled: MultiCastActionPage1
+      0.00       0.08  frames not settled: MultiCastActionPage2
+      0.00       0.08  frames not settled: MultiCastActionPage3
+      0.00       0.08  frames not settled: MultiCastFlyoutFrame
+      0.00       0.08  frames not settled: MultiCastRecallSpellButton
+      0.00       0.08  frames not settled: MultiCastSlotButton1
+      0.00       0.08  frames not settled: MultiCastSlotButton2
+      0.00       0.08  frames not settled: MultiCastSlotButton3
+      0.00       0.08  frames not settled: MultiCastSlotButton4
+      0.00       0.08  frames not settled: MultiCastSummonSpellButton
+      0.00       0.08  frames not settled: PersonalResourceDisplayFrame
+      0.00       0.08  frames not settled: PetActionBar
+      0.00       0.08  frames not settled: StanceBar
+      0.00       0.08  frames not settled: TargetFrameToT
+      0.00       0.08  frames not settled: TotemFrame
+      0.00       0.08  frames not settled: UtilityCooldownViewer
+      0.00       0.08  frames not settled: barart
+      0.00       0.08  frames pass held by: barart: nil
+      0.00       0.08  frames pass held by: bars: MainActionBar
+      0.00       0.08  frames pass held by: bars: MainMenuBarVehicleLeaveButton
+      0.00       0.08  frames pass held by: bars: MultiBarBottomLeft
+      0.00       0.08  frames pass held by: bars: MultiBarBottomRight
+      0.00       0.08  frames pass held by: bars: PetActionBar
+      0.00       0.08  frames pass held by: bars: StanceBar
+      0.00       0.08  frames pass held by: cooldowns: BuffBarCooldownViewer
+      0.00       0.08  frames pass held by: cooldowns: BuffIconCooldownViewer
+      0.00       0.08  frames pass held by: cooldowns: EssentialCooldownViewer
+      0.00       0.08  frames pass held by: cooldowns: UtilityCooldownViewer
+      0.00       0.08  frames pass held by: gamepadreticle: GamepadReticle
+      0.00       0.08  frames pass held by: player: TotemFrame
+      0.00       0.08  frames pass held by: prd: CinematicPersonalResource
+      0.00       0.08  frames pass held by: prd: PersonalResourceDisplayFrame
+      0.00       0.08  frames pass held by: prdpower: CinematicPersonalPower
+      0.00       0.08  frames pass held by: target: FocusFrame
+      0.00       0.08  frames pass held by: target: TargetFrameToT
+      0.00       0.08  frames pass held by: totems: MultiCastActionBarFrame
+      0.00       0.08  frames pass held by: totems: MultiCastActionPage1
+      0.00       0.08  frames pass held by: totems: MultiCastActionPage2
+      0.00       0.08  frames pass held by: totems: MultiCastActionPage3
+      0.00       0.08  frames pass held by: totems: MultiCastFlyoutFrame
+      0.00       0.08  frames pass held by: totems: MultiCastRecallSpellButton
+      0.00       0.08  frames pass held by: totems: MultiCastSlotButton1
+      0.00       0.08  frames pass held by: totems: MultiCastSlotButton2
+      0.00       0.08  frames pass held by: totems: MultiCastSlotButton3
+      0.00       0.08  frames pass held by: totems: MultiCastSlotButton4
+      0.00       0.08  frames pass held by: totems: MultiCastSummonSpellButton
+      0.00       0.05  frames pass not cheap: tick: woken: UNIT_POWER_UPDATE
+      0.00       0.05  tick busy: wake: BAG_UPDATE_DELAYED
+      0.00       0.03  frames pass down: minimapaddons
       0.00       0.03  frames pass down: player
-      0.00       0.03  frames pass held by: barart: nil
-      0.00       0.03  frames pass held by: bars: MainActionBar
-      0.00       0.03  frames pass held by: bars: MainMenuBarVehicleLeaveButton
-      0.00       0.03  frames pass held by: bars: MultiBarBottomLeft
-      0.00       0.03  frames pass held by: bars: MultiBarBottomRight
-      0.00       0.03  frames pass held by: bars: PetActionBar
-      0.00       0.03  frames pass held by: bars: StanceBar
-      0.00       0.03  frames pass held by: cooldowns: BuffBarCooldownViewer
-      0.00       0.03  frames pass held by: cooldowns: BuffIconCooldownViewer
-      0.00       0.03  frames pass held by: cooldowns: EssentialCooldownViewer
-      0.00       0.03  frames pass held by: cooldowns: UtilityCooldownViewer
-      0.00       0.03  frames pass held by: gamepadreticle: GamepadReticle
-      0.00       0.03  frames pass held by: player: TotemFrame
-      0.00       0.03  frames pass held by: prd: CinematicPersonalResource
-      0.00       0.03  frames pass held by: prd: PersonalResourceDisplayFrame
-      0.00       0.03  frames pass held by: prdpower: CinematicPersonalPower
-      0.00       0.03  frames pass held by: target: FocusFrame
-      0.00       0.03  frames pass held by: target: TargetFrameToT
-      0.00       0.03  frames pass held by: totems: MultiCastActionBarFrame
-      0.00       0.03  frames pass held by: totems: MultiCastActionPage1
-      0.00       0.03  frames pass held by: totems: MultiCastActionPage2
-      0.00       0.03  frames pass held by: totems: MultiCastActionPage3
-      0.00       0.03  frames pass held by: totems: MultiCastFlyoutFrame
-      0.00       0.03  frames pass held by: totems: MultiCastRecallSpellButton
-      0.00       0.03  frames pass held by: totems: MultiCastSlotButton1
-      0.00       0.03  frames pass held by: totems: MultiCastSlotButton2
-      0.00       0.03  frames pass held by: totems: MultiCastSlotButton3
-      0.00       0.03  frames pass held by: totems: MultiCastSlotButton4
-      0.00       0.03  frames pass held by: totems: MultiCastSummonSpellButton
-      0.00       0.03  frames pass ran: woken: BAG_UPDATE_DELAYED
-      0.00       0.03  frames pass up: prd: fight/target column 
-      0.00       0.03  frames pass up: target: fight/target column 
+      0.00       0.03  frames pass down: swing
+      0.00       0.03  frames pass not cheap: tick: woken: PLAYER_TARGET_CHANGED
+      0.00       0.03  frames pass ran: mouse moved
+      0.00       0.03  frames pass up: buffs: its trigger 
+      0.00       0.03  frames pass up: minimapaddons: hover 
+      0.00       0.03  frames pass up: player: keep up 
       0.00       0.02  frames not settled: GamepadMainActionBarFrame
+      0.00       0.02  frames pass down: belowminimap
+      0.00       0.02  frames pass down: minimapcalendar
+      0.00       0.02  frames pass down: minimapclock
+      0.00       0.02  frames pass down: minimapcompartment
+      0.00       0.02  frames pass down: minimapdial
+      0.00       0.02  frames pass down: minimapheader
+      0.00       0.02  frames pass down: minimapmail
+      0.00       0.02  frames pass down: minimaptracking
+      0.00       0.02  frames pass down: minimapzone
       0.00       0.02  frames pass held by: gamepadbars: GamepadMainActionBarFrame
-      0.00       0.02  frames pass not cheap: tick: mouse moved
-      0.00       0.02  frames pass not cheap: tick: woken: BAG_UPDATE_DELAYED
-      0.00       0.02  frames pass not cheap: tick: woken: UNIT_POWER_UPDATE
-      0.00       0.02  frames pass up: barart: fight/target column 
-      0.00       0.02  frames pass up: gamepadbars: fight/target column 
-      0.00       0.02  frames pass up: gamepadreticle: fight/target column 
-      0.00       0.02  frames pass up: player: fight/target column 
-      0.00       0.02  frames pass up: prdpower: fight/target column 
-      0.00       0.02  tick busy: wake: PLAYER_TARGET_CHANGED
-      0.00       0.00  frames not settled: DebuffFrame
-      0.00       0.00  frames pass down: bars
+      0.00       0.02  frames pass ran: woken: BAG_UPDATE_DELAYED
+      0.00       0.02  frames pass up: belowminimap: hover 
+      0.00       0.02  frames pass up: minimapcalendar: hover 
+      0.00       0.02  frames pass up: minimapclock: hover 
+      0.00       0.02  frames pass up: minimapcompartment: hover 
+      0.00       0.02  frames pass up: minimapdial: hover 
+      0.00       0.02  frames pass up: minimapheader: hover 
+      0.00       0.02  frames pass up: minimapmail: hover 
+      0.00       0.02  frames pass up: minimaptracking: hover 
+      0.00       0.02  frames pass up: minimapzone: hover 
       0.00       0.00  frames pass down: buffcollapse
-      0.00       0.00  frames pass down: quests
-      0.00       0.00  frames pass held by: buffs: DebuffFrame
-      0.00       0.00  frames pass ran: woken: debuff peek
-      0.00       0.00  frames pass ran: woken: quest reveal
-      0.00       0.00  frames pass up: bars: hover 
+      0.00       0.00  frames pass down: minimapcoords
+      0.00       0.00  frames pass ran: woken: UNIT_POWER_UPDATE
       0.00       0.00  frames pass up: buffcollapse: hover 
-      0.00       0.00  frames pass up: buffs: hover its trigger 
-      0.00       0.00  frames pass up: quests: its trigger 
-      0.00       0.00  quest focus walks: close the gaps
+      0.00       0.00  frames pass up: buffs: hover 
+      0.00       0.00  frames pass up: minimapcoords: hover 
+      0.00       0.00  tick busy: tooltip shown (Tooltips page on)
 -- no profiler name (runs a second on the bench; give the code a name to weigh it):
-               134.33  hook SetValue UnitStyle.lua:2783
-                96.34  frame: FeatureLoop Atmosphere/TeleportVision.lua:329
-                96.34  frame: FeatureLoop Frames.lua:12717
-                96.34  frame: SetOnUpdate Camera/ShoulderCam.lua:4188
-                96.34  frame: SetOnUpdate Core.lua:3969
-                96.34  frame: SetOnUpdate Options.lua:3210
-                96.34  frame: SetOnUpdate UI/CooldownRing.lua:706
-                96.34  frame: SetOnUpdate UI/CooldownStacks.lua:216
-                96.34  frame: frame made at Camera/Director.lua:19
-                96.34  frame: frame made at Core.lua:4090
-                96.34  frame: frame made at Dev/DotNameTest.lua:41
-                96.34  frame: frame made at Tools/sim/recorder/SimCore.lua:949
-                94.56  frame: SetOnUpdate Effects.lua:814
-                80.79  frame: SetOnUpdate Visions/RangeHint.lua:1106
-                67.35  frame: SetOnUpdate Plates/PlateParts.lua:2874
-                63.81  hook SetValue Unit health color
-                63.68  hook SetStatusBarColor UnitStyle.lua:2763
-                63.68  hook SetStatusBarTexture UnitStyle.lua:2736
-                63.68  hook SetStatusBarTexture UnitStyle.lua:2758
-                63.65  hook SetMinMaxValues UnitStyle.lua:2783
-                63.45  frame: FeatureLoop Style/CombatTextStyle.lua:2015
-                62.31  hook UnitFramePortrait_Update Unit portrait dress
-                54.35  hook SetStatusBarColor TooltipStyle.lua:230
-                38.21  timer =(tail call):-1
-                21.83  frame: SetOnUpdate Plates/PlateParts.lua:1097
-                17.50  frame: FeatureLoop Camera/CameraScripts.lua:3392
-                17.47  hook AddMessage ErrorWindow.lua:312
-                16.16  hook Log Prerelease.lua:141
-                13.48  frame: HookOnUpdate Frames.lua:608
-                13.24  event UNIT_POWER_FREQUENT: frame made at Style/PersonalManaCost.lua:226
-                 8.64  frame: SetOnUpdate Frames.lua:7773
-                 8.35  hook CreateFrame FrameGuess.lua:45
-                 7.49  event DAMAGE_METER_COMBAT_SESSION_UPDATED: frame made at Visions/DamageVision.lua:1263
-                 7.31  hook CompactUnitFrame_UpdateName Raid frame dress
-                 7.08  frame: SetOnUpdate Camera/QuestCam.lua:1100
-                 5.30  frame: SetOnUpdate Visions/QuestGlow.lua:1274
-                 4.86  frame: SetOnUpdate Effects.lua:3367
-                 4.84  timer Effects.lua:3353
-                 3.83  timer Style/UnitStyle.lua:2631
-                 3.15  frame: SetOnUpdate Visions/RangeLooks.lua:1193
-                 3.05  event UNIT_HEALTH: FeatureLoop Visions/HealVisionFrames.lua:914
-                 2.75  event UNIT_HAPPINESS: frame made at Frames.lua:9343
-                 2.42  event UNIT_SPELLCAST_FAILED: HookOnUpdate Frames.lua:608
-                 2.14  hook CompactUnitFrame_UpdateHealthColor Raid frame dress
-                 2.06  event UNIT_FLAGS: HookOnUpdate Frames.lua:15874
-                 1.97  event UNIT_POWER_UPDATE: frame made at Atmosphere/ManaVision.lua:282
-                 1.97  event UNIT_POWER_UPDATE: frame made at Frames.lua:14035
-                 1.97  event UNIT_POWER_UPDATE: frame made at Frames.lua:8155
-                 1.97  event UNIT_POWER_UPDATE: frame made at Style/SelfTextStyle.lua:577
-                 1.97  event UNIT_POWER_UPDATE: frame made at UI/PersonalResources.lua:90
-                 1.76  timer Atmosphere/TeleportVision.lua:445
-                 1.61  frame: SetOnUpdate Atmosphere/TeleportVision.lua:421
-                 1.56  hook SetStatusBarColor PlateParts.lua:2772
-                 1.39  frame: SetOnUpdate Plates/PlateParts.lua:4144
-                 1.38  event UNIT_COMBAT: frame made at Style/CombatTextStyle.lua:2539
-                 1.38  event UNIT_COMBAT: frame made at Style/CombatTextStyle.lua:2561
-                 1.38  timer Style/CombatTextStyle.lua:2622
-                 1.21  event UNIT_SPELLCAST_FAILED: frame made at Atmosphere/TeleportVision.lua:428
-                 1.21  event UNIT_SPELLCAST_FAILED: frame made at Camera/Camera.lua:1022
-                 1.21  event UNIT_SPELLCAST_FAILED: frame made at Camera/Camera.lua:415
-                 1.21  event UNIT_SPELLCAST_FAILED: frame made at Frames.lua:5385
-                 1.21  event UNIT_SPELLCAST_FAILED: frame made at Frames.lua:5411
-                 1.21  event UNIT_SPELLCAST_FAILED: frame made at Frames.lua:5873
-                 1.21  event UNIT_SPELLCAST_FAILED: frame made at Style/PersonalManaCost.lua:226
-                 1.21  event UNIT_SPELLCAST_FAILED: frame made at Tools/sim/calibrate.lua:139
-                 1.19  event COMBAT_LOG_MESSAGE: frame made at Style/CombatTextStyle.lua:2626
-                 1.11  timer Style/CombatTextStyle.lua:2387
-                 1.06  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:10287
-                 1.06  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:12130
-                 1.06  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:14035
-                 1.04  event UNIT_HEALTH: frame made at Visions/CardMoments.lua:1327
-                 0.93  event CURSOR_CHANGED: frame made at QoL/DragEquip.lua:102
-                 0.93  timer Tools/sim/calibrate.lua:149
-                 0.88  event COMBAT_TEXT_UPDATE: frame made at Style/SelfTextStyle.lua:577
-                 0.73  event UNIT_SPELLCAST_SUCCEEDED: frame made at Style/CombatTextStyle.lua:1682
-                 0.71  hook SetAlpha Frames.lua:1493
-                 0.70  event UNIT_AURA: FeatureLoop Visions/HealVisionFrames.lua:914
-                 0.68  event PLAYER_SWING: frame made at Style/CombatTextStyle.lua:2645
-                 0.65  timer Style/CombatTextStyle.lua:1496
-                 0.63  hook CompactUnitFrame_UpdateAll Heal Vision frame alpha hook
-                 0.63  hook CompactUnitFrame_UpdateAll Raid frame dress
-                 0.61  event GLOBAL_MOUSE_UP: CinematicShoulderEscapeButton
-                 0.61  event GLOBAL_MOUSE_UP: FeatureLoop Camera/Camera.lua:1572
-                 0.61  frame: SetOnUpdate Atmosphere/LowHealth.lua:2203
-                 0.60  event GLOBAL_MOUSE_DOWN: FeatureLoop Camera/Camera.lua:1572
-                 0.60  event GLOBAL_MOUSE_DOWN: frame made at Camera/Camera.lua:712
-                 0.60  event GLOBAL_MOUSE_DOWN: frame made at Camera/QuestCam.lua:1118
-                 0.60  event GLOBAL_MOUSE_DOWN: frame made at Camera/ShoulderCam.lua:3045
-                 0.55  hook CompactUnitFrame_UpdateCenterStatusIcon Effects.lua:802
-                 0.55  hook CompactUnitFrame_UpdateCenterStatusIcon Heal Vision frame alpha hook
-                 0.53  event UNIT_HEALTH: frame made at Atmosphere/LowHealth.lua:2169
-                 0.53  event UNIT_HEALTH: frame made at Frames.lua:14035
-                 0.53  event UNIT_HEALTH: frame made at Frames.lua:8155
-                 0.53  event UNIT_HEALTH: frame made at Style/SelfTextStyle.lua:577
-                 0.53  event UNIT_HEALTH: frame made at UI/PersonalResources.lua:90
-                 0.51  event BAG_UPDATE_COOLDOWN: FeatureLoop Visions/QuestItemButton.lua:633
-                 0.51  event BAG_UPDATE_COOLDOWN: frame made at Frames.lua:10461
-                 0.51  event UNIT_FLAGS: frame made at Effects.lua:4790
+               126.39  hook SetValue UnitStyle.lua:2783
+                83.92  frame: FeatureLoop Atmosphere/TeleportVision.lua:329
+                83.92  frame: SetOnUpdate Camera/ShoulderCam.lua:4188
+                83.92  frame: SetOnUpdate Core.lua:3969
+                83.92  frame: SetOnUpdate Options.lua:3210
+                83.92  frame: SetOnUpdate UI/CooldownRing.lua:706
+                83.92  frame: SetOnUpdate UI/CooldownStacks.lua:216
+                83.92  frame: frame made at Camera/Director.lua:19
+                83.92  frame: frame made at Core.lua:4090
+                83.92  frame: frame made at Dev/DotNameTest.lua:41
+                83.92  frame: frame made at Tools/sim/recorder/SimCore.lua:993
+                82.94  frame: SetOnUpdate Effects.lua:814
+                60.05  frame: SetOnUpdate Plates/PlateParts.lua:2874
+                59.25  hook SetValue Unit health color
+                59.10  hook SetStatusBarColor UnitStyle.lua:2763
+                59.10  hook SetStatusBarTexture UnitStyle.lua:2736
+                59.10  hook SetStatusBarTexture UnitStyle.lua:2758
+                59.05  hook SetMinMaxValues UnitStyle.lua:2783
+                57.93  hook UnitFramePortrait_Update Unit portrait dress
+                57.03  frame: FeatureLoop Style/CombatTextStyle.lua:2015
+                40.12  frame: SetOnUpdate Visions/RangeHint.lua:1113
+                38.23  timer =(tail call):-1
+                20.72  hook AddMessage ErrorWindow.lua:312
+                19.76  hook SetStatusBarColor TooltipStyle.lua:230
+                19.65  hook Log Prerelease.lua:141
+                18.29  event UNIT_POWER_FREQUENT: frame made at Style/PersonalManaCost.lua:226
+                17.87  frame: FeatureLoop Camera/CameraScripts.lua:3392
+                10.42  frame: SetOnUpdate Frames.lua:7773
+                10.37  frame: SetOnUpdate Plates/PlateParts.lua:1097
+                 9.57  hook CreateFrame FrameGuess.lua:45
+                 7.93  frame: SetOnUpdate Camera/QuestCam.lua:1100
+                 7.50  hook CompactUnitFrame_UpdateName Raid frame dress
+                 7.47  frame: HookOnUpdate Frames.lua:608
+                 6.82  event DAMAGE_METER_COMBAT_SESSION_UPDATED: frame made at Visions/DamageVision.lua:1263
+                 5.47  frame: SetOnUpdate Visions/QuestGlow.lua:1274
+                 4.84  frame: SetOnUpdate Effects.lua:3367
+                 4.82  timer Effects.lua:3353
+                 3.98  hook SetPoint PlateLayout.lua:328
+                 3.88  timer Style/UnitStyle.lua:2631
+                 3.30  event UNIT_HAPPINESS: frame made at Frames.lua:9343
+                 2.78  event UNIT_HEALTH: FeatureLoop Visions/HealVisionFrames.lua:914
+                 2.40  hook CompactUnitFrame_UpdateHealthColor Raid frame dress
+                 2.27  hook ClearAllPoints PlateLayout.lua:312
+                 2.25  event UNIT_POWER_UPDATE: frame made at Atmosphere/ManaVision.lua:282
+                 2.25  event UNIT_POWER_UPDATE: frame made at Frames.lua:14035
+                 2.25  event UNIT_POWER_UPDATE: frame made at Frames.lua:8155
+                 2.25  event UNIT_POWER_UPDATE: frame made at Style/SelfTextStyle.lua:577
+                 2.25  event UNIT_POWER_UPDATE: frame made at UI/PersonalResources.lua:90
+                 2.22  event UNIT_SPELLCAST_FAILED: HookOnUpdate Frames.lua:608
+                 1.72  frame: SetOnUpdate Visions/RangeLooks.lua:1216
+                 1.54  timer Atmosphere/TeleportVision.lua:445
+                 1.52  event UNIT_FLAGS: HookOnUpdate Frames.lua:15874
+                 1.51  hook SetStatusBarColor PlateParts.lua:2772
+                 1.49  hook SetAlpha Frames.lua:1556
+                 1.47  frame: SetOnUpdate Atmosphere/TeleportVision.lua:421
+                 1.36  hook CompactUnitFrame_UpdateAll Heal Vision frame alpha hook
+                 1.36  hook CompactUnitFrame_UpdateAll Raid frame dress
+                 1.29  event UNIT_COMBAT: frame made at Style/CombatTextStyle.lua:2539
+                 1.28  event UNIT_COMBAT: frame made at Style/CombatTextStyle.lua:2561
+                 1.28  timer Style/CombatTextStyle.lua:2622
+                 1.19  hook RefreshList PlateLayout.lua:1214
+                 1.16  frame: SetOnUpdate Plates/PlateParts.lua:3851
+                 1.13  hook RefreshData Frames.lua:12593
+                 1.11  event UNIT_SPELLCAST_FAILED: frame made at Atmosphere/TeleportVision.lua:428
+                 1.11  event UNIT_SPELLCAST_FAILED: frame made at Camera/Camera.lua:1022
+                 1.11  event UNIT_SPELLCAST_FAILED: frame made at Camera/Camera.lua:415
+                 1.11  event UNIT_SPELLCAST_FAILED: frame made at Frames.lua:5385
+                 1.11  event UNIT_SPELLCAST_FAILED: frame made at Frames.lua:5411
+                 1.11  event UNIT_SPELLCAST_FAILED: frame made at Frames.lua:5873
+                 1.11  event UNIT_SPELLCAST_FAILED: frame made at Style/PersonalManaCost.lua:226
+                 1.11  event UNIT_SPELLCAST_FAILED: frame made at Tools/sim/calibrate.lua:139
+                 1.04  timer Style/CombatTextStyle.lua:2387
+                 1.03  event GLOBAL_MOUSE_DOWN: FeatureLoop Camera/Camera.lua:1572
+                 1.03  event GLOBAL_MOUSE_DOWN: frame made at Camera/Camera.lua:712
+                 1.03  event GLOBAL_MOUSE_DOWN: frame made at Camera/QuestCam.lua:1118
+                 1.03  event GLOBAL_MOUSE_DOWN: frame made at Camera/ShoulderCam.lua:3045
+                 1.01  event CURSOR_CHANGED: frame made at QoL/DragEquip.lua:102
+                 1.01  event GLOBAL_MOUSE_UP: CinematicShoulderEscapeButton
+                 1.01  event GLOBAL_MOUSE_UP: FeatureLoop Camera/Camera.lua:1572
+                 0.98  event COMBAT_LOG_MESSAGE: frame made at Style/CombatTextStyle.lua:2626
+                 0.98  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:10287
+                 0.98  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:12130
+                 0.98  event SPELL_UPDATE_COOLDOWN: frame made at Frames.lua:14035
+                 0.94  event UNIT_HEALTH: frame made at Visions/CardMoments.lua:1327
+                 0.88  timer Tools/sim/calibrate.lua:149
+                 0.78  event COMBAT_TEXT_UPDATE: frame made at Style/SelfTextStyle.lua:577
+                 0.71  hook CompactUnitFrame_UpdateCenterStatusIcon Effects.lua:802
+                 0.71  hook CompactUnitFrame_UpdateCenterStatusIcon Heal Vision frame alpha hook
+                 0.66  event PLAYER_SWING: frame made at Style/CombatTextStyle.lua:2645
+                 0.66  frame: SetOnUpdate Plates/PlateParts.lua:2694
+                 0.65  frame: SetOnUpdate Plates/PlateParts.lua:4144
+                 0.63  event UNIT_SPELLCAST_SUCCEEDED: frame made at Style/CombatTextStyle.lua:1682
+                 0.61  timer Style/CombatTextStyle.lua:1496
+                 0.58  hook SetAlpha Frames.lua:1493
+                 0.56  frame: SetOnUpdate Atmosphere/LowHealth.lua:2203

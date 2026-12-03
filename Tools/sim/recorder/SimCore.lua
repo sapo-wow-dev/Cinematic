@@ -1094,6 +1094,39 @@ local function ShownCheck(frame)
 	if Caller(s, "shown") == "own" then return end
 	AddLine(table.concat({ Now(), "s", "frame:" .. path, "shown", text }, "\t"))
 end
+-- A Cooldown Manager icon's cooldown as the game's refresh left it, before
+-- the refresh's call line: whether it's a real cooldown, its start (seconds
+-- from now: the bench's clock isn't the game's) and length. Cinematic's flash
+-- on ready reads them in its hook on RefreshData (Frames.lua ready.Read);
+-- recorded once at the start only, the bench's hook read a stale cooldown and
+-- never timed a flash (CooldownFlash 6.9 a second in qfaf4, 0 on the bench).
+-- A secret one as "?".
+function Core.IconCooldown(icon, path)
+	if not stream then return end
+	local unit = "frame:" .. path
+	local function Put(field, value)
+		local text
+		if Secret(value) then
+			text = "?"
+		elseif value == nil then
+			text = "nil"
+		else
+			text = tostring(value)
+		end
+		AddLine(table.concat({ Now(), "s", unit, field, text }, "\t"))
+	end
+	local okActive, active = pcall(rawget, icon, "isOnActualCooldown")
+	local okStart, start = pcall(rawget, icon, "cooldownStartTime")
+	local okLength, length = pcall(rawget, icon, "cooldownDuration")
+	if okActive then Put("icon_isOnActualCooldown", active) end
+	if okStart then
+		if type(start) == "number" and not Secret(start) then
+			start = math.floor((start - GetTime()) * 1000 + 0.5) / 1000
+		end
+		Put("icon_cooldownStartIn", start)
+	end
+	if okLength then Put("icon_cooldownDuration", length) end
+end
 local function HookFrame(frame, kind)
 	if hookedObjects[frame] then return end
 	hookedObjects[frame] = true
@@ -1108,7 +1141,9 @@ local function HookFrame(frame, kind)
 			Hook(method, function(self, ...)
 				local s = stream
 				local path = s and s.paths and s.paths[self]
-				if path then WriteCall("F:" .. path .. ":" .. method, ...) end
+				if not path then return end
+				if method == "RefreshData" then Core.IconCooldown(self, path) end
+				WriteCall("F:" .. path .. ":" .. method, ...)
 			end)
 		end
 	end

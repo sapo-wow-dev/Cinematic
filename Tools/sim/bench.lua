@@ -1918,6 +1918,19 @@ function Bench:Apply(entry)
 			-- (A game frame shown or hidden by the game's code: its Show or
 			-- Hide, Cinematic's hooks on them run.)
 			if field == "shown" then self:GameCall("F:" .. unit:sub(7) .. ":" .. (value and "Show" or "Hide")) end
+			-- (A Cooldown Manager icon's cooldown as the game's refresh left it,
+			-- just before the refresh's call: put on the icon, its start on the
+			-- bench's clock. Cinematic's flash on ready reads them in its hook.)
+			local iconField = type(field) == "string" and field:match("^icon_(.+)$")
+			if iconField then
+				local f = self:GameFrame(unit:sub(7))
+				if value == "?" then value = SECRET end
+				if iconField == "cooldownStartIn" then
+					iconField = "cooldownStartTime"
+					if type(value) == "number" then value = self.now + value end
+				end
+				if f then rawset(f, iconField, value) end
+			end
 		else
 			local u = self.state.units[unit] or {}
 			self.state.units[unit] = u

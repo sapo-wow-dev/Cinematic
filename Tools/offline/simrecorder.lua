@@ -159,6 +159,9 @@ wow.Fire("CHAT_MSG_SAY", "hello Sapo", "Aldren1-Stormrage", "Common", "", "Aldre
 SlashCmdList.SIMREC("mark Aldren1 waves")
 questCount = 2
 wow.Fire("QUEST_LOG_UPDATE")
+-- (A Cooldown Manager icon refreshed: its cooldown written, its start from now.)
+ns.SimCore.IconCooldown({ isOnActualCooldown = true, cooldownStartTime = GetTime() - 2, cooldownDuration = 8 },
+	"EssentialCooldownViewer.abc")
 -- Something else switches a held setting: held again, noted.
 Set("nameplateShowFriendlyPlayers", "0")
 Check("a setting changed by something else is held again", Get("nameplateShowFriendlyPlayers") == "1")
@@ -209,6 +212,11 @@ Check("a quest's progress: as it starts, then its count moving on written just b
 	startAt ~= nil and movedAt ~= nil and movedAt > startAt
 	and (lines[movedAt + 1] or ""):find("\te\tQUEST_LOG_UPDATE$") ~= nil, tostring(startAt) .. " " .. tostring(movedAt))
 C_QuestLog = nil
+Check("an icon's refresh: whether it's a real cooldown, its start from now (the bench's clock isn't the game's), "
+	.. "its length", Has(lines, "\ts\tframe:EssentialCooldownViewer%.abc\ticon_isOnActualCooldown\ttrue$") ~= nil
+	and Has(lines, "\ts\tframe:EssentialCooldownViewer%.abc\ticon_cooldownStartIn\t%-2$") ~= nil
+	and Has(lines, "\ts\tframe:EssentialCooldownViewer%.abc\ticon_cooldownDuration\t8$") ~= nil,
+	Has(lines, "icon_cooldownStartIn"))
 Check("the mark", Has(lines, "\tm\tAldren1 waves$") ~= nil)
 Check("the cursor in whole pixels", Has(lines, "\ts\tcursor\txy\t512,300$") ~= nil)
 Check("you: zone and speed", Has(lines, "\ts\tplayer\tzone\tStormwind City$") ~= nil)

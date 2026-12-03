@@ -737,6 +737,20 @@ do
 		and icon.auraInstanceID == 12 and icon.layoutIndex == 1 and icon.auraDataCached.applications == 2)
 	Check("an icon has the game's RefreshData (hookable for the flash on ready, as the game's)",
 		icon and type(icon.RefreshData) == "function")
+	do
+		-- (The game's refresh as recorded: the icon's cooldown, then the call.)
+		local path = "frame:EssentialCooldownViewer.abc123456789"
+		bench.now = 100
+		bench:Apply({ 1, "s", path, "icon_isOnActualCooldown", true })
+		bench:Apply({ 1, "s", path, "icon_cooldownStartIn", -2 })
+		bench:Apply({ 1, "s", path, "icon_cooldownDuration", 8 })
+		local real, start, length = icon and icon.isOnActualCooldown, icon and icon.cooldownStartTime,
+			icon and icon.cooldownDuration
+		bench:Apply({ 1, "s", path, "icon_cooldownStartIn", "?" })
+		Check("an icon's recorded refresh puts its cooldown on it, its start on the bench's clock; a secret one as one",
+			real == true and start == 98 and length == 8 and icon.cooldownStartTime ~= nil
+			and type(icon.cooldownStartTime) ~= "number", tostring(start))
+	end
 	Check("its bar's pool lists its active icons (itemFramePool:EnumerateActive)", (function()
 		local n, found = 0, nil
 		for item in viewer.itemFramePool:EnumerateActive() do n, found = n + 1, item end
