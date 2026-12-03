@@ -650,6 +650,12 @@ local function Evaluate()
 	if not UnitExists("target") then return false, "no target", nil, nil end
 	local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost("target")
 	if Plain(dead) and dead then return false, "target dead", nil, nil end
+	-- (Only an enemy: a friend never, even when the spell would answer for it,
+	-- e.g. one that also heals. A secret answer leaves it to the spell's.)
+	if UnitCanAttack then
+		local foe = UnitCanAttack("player", "target")
+		if Plain(foe) and not foe then return false, "not an enemy", nil, nil end
+	end
 	local spell = ChosenSpell()
 	if not spell then return false, "no spell", nil, nil end
 	local reaches
@@ -964,7 +970,8 @@ local function Answered(changed, moved)
 	if moved then LooksKick() end
 end
 
--- A target it can answer for: an enemy, alive, a spell picked.
+-- A target it can answer for: an enemy (Evaluate asks the game), alive, a
+-- spell picked, and the spell gives an answer.
 local function Usable()
 	local why = state.why
 	return why == "out of range" or why == "in range" or why == "too close"

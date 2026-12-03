@@ -202,6 +202,7 @@ C_Spell.IsSpellInRange = function(id, unit)
 end
 UnitExists = function(unit) return unit == "target" and target.exists or unit == "player" end
 UnitIsDeadOrGhost = function(unit) return unit == "target" and target.dead or false end
+UnitCanAttack = function(_, unit) return unit == "target" and target.exists and not target.friend or false end
 UnitClass = function() return "Mage", "MAGE" end
 UnitIsUnit = function(a, b) return a == b end
 GetCursorPosition = function() return 600, 500 end
@@ -251,8 +252,8 @@ function env.Answer(id, value, quiet)
 		wow.Fire("SPELL_RANGE_CHECK_UPDATE", id, value == true, value ~= nil)
 	end
 end
-function env.Target(exists, dead)
-	target.exists, target.dead = exists, dead or false
+function env.Target(exists, dead, friend)
+	target.exists, target.dead, target.friend = exists, dead or false, friend or false
 	wow.Fire("PLAYER_TARGET_CHANGED")
 	if exists then
 		for id in pairs(env.checksOn) do

@@ -60,6 +60,7 @@ C_Spell.IsSpellInRange = function(id, unit)
 end
 UnitExists = function(unit) return unit == "target" and target.exists or unit == "player" end
 UnitIsDeadOrGhost = function(unit) return unit == "target" and target.dead or false end
+UnitCanAttack = function(_, unit) return unit == "target" and target.exists and not target.friend or false end
 UnitClass = function() return "Mage", "MAGE" end
 -- luacheck: pop
 
@@ -148,6 +149,15 @@ answer[116] = nil
 Run(0.5)
 s = RH.State()
 Check(not s.out and s.why == "no answer" and s.alpha == 0, "no answer (a friend, a secret): nothing shows")
+
+answer[116] = false
+target.friend = true
+Target(true)
+Run(1)
+s = RH.State()
+Check(not s.out and s.why == "not an enemy" and s.alpha == 0, "a friend the spell answers for: nothing shows (" ..
+	tostring(s.why) .. ")")
+target.friend = false
 
 answer[116] = false
 Target(true, true)

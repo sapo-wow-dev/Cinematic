@@ -166,6 +166,24 @@ env.Target(true)
 Run(1)
 Check(S().why == "no answer" and Quiet() and not S().slowWatch and Count(env.checksOn) == 0,
 	"a friend: no loop, no watch, no range check (" .. S().why .. ")")
+-- A friend the spell answers for (one that also heals): still nothing.
+env.Target(false)
+Answer(116, false)
+Answer(133, false)
+Answer(2136, false)
+local askedBefore = env.asked
+env.Target(true, false, true)
+Run(2)
+Check(S().why == "not an enemy" and not S().out and Quiet() and not S().slowWatch and Count(env.checksOn) == 0
+	and env.asked == askedBefore,
+	("a friend the spell answers for: not an enemy, no mark, no loop, no watch, no range check, not asked (%s, asked %d)")
+	:format(S().why, env.asked - askedBefore))
+-- It turns hostile (a duel): the game's flags event, then watched.
+env.target.friend = false
+env.wow.Fire("UNIT_FLAGS", "target")
+Run(0.2)
+Check(S().why == "out of range" and S().out and Count(env.checksOn) > 0,
+	"turned hostile: its flags event, out of range, checked (" .. S().why .. ")")
 -- No spell on your bars: the same.
 env.Target(false)
 
