@@ -195,6 +195,99 @@ local function TurnHook()
 		if m then m.plateEvents = m.plateEvents + 1 end
 	end)
 end
+-- The first minute after load, a second at a time: frames, our ms (the game's
+-- AddOns figure), Lua memory made, collections seen, and the game's events
+-- (every one: RegisterAllEvents, this minute only). The turn step's first
+-- window cost 2-7 ms a frame more and 3-8 MB a second in every run started
+-- soon after a /reload, about 15-19 s after load whatever the window did (runs
+-- q85ff, q9e16, qc9ff, q0450); a run started 44 s in (qc4cd) had none. This
+-- says when it starts and ends and what the game was sending then. (Not the
+-- explore count's walk: 5 ms once, q0450. It was the Profiles page's choices
+-- worked out ahead, Profiles.lua's ns.WarmPartValues, 15 s after login: each a
+-- whole copy of the defaults, q0df8 15-18 s: 3-4 ms a frame, 8-9 MB a second,
+-- no events. LoadVerdict holds it down.)
+local LOAD_SECONDS = 60
+-- (at: when this file loaded, with the addon; the offline bench sets its own.)
+local loadLine = { kbLast = collectgarbage("count"), at = GetTime() }
+local loadWatch = CreateFrame("Frame")
+loadWatch:RegisterAllEvents()
+ns.perfLoadLine, ns.perfLoadWatch = loadLine, loadWatch -- (Tools/offline/perftest.lua)
+local function SinceLoad() return GetTime() - loadLine.at end
+loadWatch:SetScript("OnEvent", function(_, event)
+	local b = math.floor(SinceLoad())
+	local bucket = loadLine[b]
+	if not bucket then return end
+	bucket.events = bucket.events + 1
+	bucket.names[event] = (bucket.names[event] or 0) + 1
+end)
+loadWatch:SetScript("OnUpdate", function()
+	local since = SinceLoad()
+	if since >= LOAD_SECONDS then
+		loadWatch:UnregisterAllEvents()
+		loadWatch:SetScript("OnUpdate", nil)
+		return
+	end
+	local b = math.floor(since)
+	local bucket = loadLine[b]
+	if not bucket then
+		bucket = { frames = 0, ms = 0, kb = 0, collections = 0, events = 0, names = {} }
+		loadLine[b] = bucket
+	end
+	bucket.frames = bucket.frames + 1
+	local metric = ns.ProfileGameMetric
+	bucket.ms = bucket.ms + math.max(0, metric and metric("addon", "LastTime") or 0)
+	local kb = collectgarbage("count")
+	if kb >= loadLine.kbLast then bucket.kb = bucket.kb + kb - loadLine.kbLast else bucket.collections = bucket.collections + 1 end
+	loadLine.kbLast = kb
+end)
+-- The minute after load, logged a line a second (those measured so far).
+local function LogLoadLine(r)
+	r:Log(("the minute after load (a line a second; now %.0f s since load):"):format(SinceLoad()))
+	for b = 0, LOAD_SECONDS - 1 do
+		local bucket = loadLine[b]
+		if bucket and bucket.frames > 0 then
+			local names = {}
+			for name, count in pairs(bucket.names) do names[#names + 1] = { name, count } end
+			table.sort(names, function(x, y) return x[2] > y[2] end)
+			local top = {}
+			for i = 1, math.min(4, #names) do top[i] = names[i][1] .. " " .. names[i][2] end
+			r:Log(("  %2d s: %d frames, us %.2f ms a frame, %.0f KB made, %d collections, %d events (%s)"):format(b,
+				bucket.frames, bucket.ms / bucket.frames, bucket.kb, bucket.collections, bucket.events,
+				table.concat(top, ", ")))
+		end
+	end
+end
+-- The Profiles page's choices worked out after login (Profiles.lua's warm,
+-- ns.partWarm): its own work, and the seconds it ran in the minute's lines
+-- (q0df8: 8-9 MB a second from 15 to 18 s; otherwise 0.1-2 MB).
+local function LoadVerdict(r)
+	local warm = ns.partWarm
+	if not (warm and warm.started) then
+		r:Log("the choices' warm: not started (a blank slate, or not this build)")
+	else
+		r:Log(("the choices' warm: started %.1f s after load, %s, %d steps, longest %.2f ms, %.0f ms in all")
+			:format(warm.started - loadLine.at, warm.done and ("done at %.1f s"):format(warm.done - loadLine.at)
+			or "not done", warm.steps, warm.longest, warm.work))
+	end
+	if not (warm and warm.done) then return end
+	-- (Its own work: q4c34 37 ms in all, longest step 5.2 ms. Before, each step a
+	-- whole copy of the defaults: 3-4 ms of every frame for 3 s, q0df8.)
+	r:Verdict(warm.work < 150 and warm.longest < 10, ("the choices' warm: %.0f ms of work in all, longest step "
+		.. "%.2f ms (under 150 and 10)"):format(warm.work, warm.longest))
+	-- (The seconds it ran, each under 4 MB made. A second the game made plates in
+	-- isn't the warm's: the step's own crowd setup, 9.3 MB at 17 s in q4c34.)
+	local worst, at, judged = 0, nil, 0
+	for b = math.floor(warm.started - loadLine.at), math.floor(warm.done - loadLine.at) do
+		local bucket = loadLine[b]
+		if bucket and bucket.frames > 0 and not bucket.names.NAME_PLATE_CREATED then
+			judged = judged + 1
+			if bucket.kb > worst then worst, at = bucket.kb, b end
+		end
+	end
+	if judged == 0 then return r:Log("the seconds the warm ran weren't measured (the run started later): not judged") end
+	r:Verdict(worst < 4096, ("while the warm ran, no second made 4 MB or more (the most: %.0f KB at %d s; %d "
+		.. "seconds judged)"):format(worst, at, judged))
+end
 turn.meter:SetScript("OnUpdate", function(_, elapsed)
 	local m = turn.m
 	if not m then return end
@@ -283,6 +376,10 @@ local function LogProfile(r, label, summary)
 	local worst = {}
 	for i = 1, math.min(8, #rows) do worst[i] = ("%s %.2f"):format(rows[i].name, rows[i].worst or 0) end
 	r:Log("  worst single calls (ms): " .. table.concat(worst, "; "))
+	table.sort(rows, function(a, b) return (a.kb or 0) > (b.kb or 0) end)
+	local garbage = {}
+	for i = 1, math.min(8, #rows) do garbage[i] = ("%s %.1f"):format(rows[i].name, rows[i].kb or 0) end
+	r:Log("  most garbage (KB a second): " .. table.concat(garbage, "; "))
 	local counts = {}
 	for name, perFrame in pairs(summary.counts or {}) do
 		if name:find("^tick busy:") or name:find("^plate keeper:") or name:find("^plate parts:")
@@ -1050,8 +1147,8 @@ ns.TestKit.Define({
 		-- pace's slower questions, Shoulder Cam's resting), with Shoulder Cam
 		-- off, and once profiled for its rows.
 		{ key = "turn", title = "turning the camera: frame times, and with each of the day's changes turned back",
-			seconds = 55, say = "The test sets every kind of nameplate on (yours back after) and turns the camera by itself "
-				.. "in short bursts (about 30 s in all). Hands off.",
+			seconds = 75, say = "The test sets every kind of nameplate on (yours back after) and turns the camera by itself "
+				.. "in short bursts (about 40 s in all). Hands off.",
 			handsOff = true,
 			run = function(r)
 				if InCombatLockdown() then return r:Skip("in a fight: turning is measured out of one") end
@@ -1143,6 +1240,8 @@ ns.TestKit.Define({
 				r:Log(("ANSWER: turning, frame p95 %.1f / %.1f ms as is vs %.1f turned back (still %.1f); us %.3f / %.3f ms a "
 					.. "frame vs %.3f, our worst %.2f / %.2f vs %.2f"):format(turning.p95, again.p95, allBack.p95, base.p95,
 					turning.ours, again.ours, allBack.ours, turning.oursWorst, again.oursWorst, allBack.oursWorst))
+				LogLoadLine(r)
+				LoadVerdict(r)
 				local client, build = Client()
 				local _, class = UnitClass("player")
 				Save({ step = "turn", label = "turning the camera", at = time(), client = client, build = build,

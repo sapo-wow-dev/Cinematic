@@ -50,8 +50,23 @@ local function RunClient(client)
 			-- (Step 16's meter, a frame each step while it measures.)
 			local meter = ns.perfTurnMeter
 			if meter and meter:IsShown() and meter:GetScript("OnUpdate") then meter:GetScript("OnUpdate")(meter, 0.05) end
+			-- (The minute after load: its watcher a frame each step, an event now and then.)
+			local watch = ns.perfLoadWatch
+			local onUpdate = watch and watch:GetScript("OnUpdate")
+			if onUpdate then
+				onUpdate(watch, 0.05)
+				watch:GetScript("OnEvent")(watch, "BENCH_EVENT")
+			end
 		end
 	end
+	-- (Loaded now, as far as the minute after load goes: the deep window waits to 13 s.)
+	if ns.perfLoadLine then ns.perfLoadLine.at = now end
+	-- (The Profiles page's choices worked out after login, on this bench's timers:
+	-- the load's own call went to the stand-in's C_Timer.)
+	local blank = ns.OnBlankSlate
+	ns.OnBlankSlate = function() return false end
+	ns.WarmPartValues()
+	ns.OnBlankSlate = blank
 	Screenshot = function() end
 	ns.PadTestBox = function() end
 	ns.PadTestBoxHide = function() end
@@ -177,6 +192,21 @@ local function RunClient(client)
 	local diff = ns.TestKit.PlateSnapshotDiff(plateBefore, ns.TestKit.PlateSnapshot())
 	Check("after the run: plates as the player had them", #diff == 0, table.concat(diff, "; "))
 	Check("after the run: no test reason left", ns.plates.testCrowd == nil and ns.TestKit.PlateSetupMode == nil)
+	-- (The burst after load, 2026-12-03: a deep-profiled still window before the
+	-- setup, its garbage rows, and the minute after load a line a second.)
+	Check("turn step: a profiled window's most garbage said",
+		Has(log, "most garbage %(KB a second%): ") ~= nil, Has(log, "most garbage"))
+	Check("turn step: the choices' warm said, done",
+		Has(log, "the choices' warm: started [%d.]+ s after load, done at") ~= nil, Has(log, "choices' warm"))
+	Check("turn step: the choices' warm's own work judged",
+		Has(log, "verdict PASS turn: the choices' warm: [%d.]+ ms of work in all") ~= nil, Has(log, "ms of work in all"))
+	Check("turn step: the seconds the warm ran judged (no 4 MB second)",
+		Has(log, "verdict PASS turn: while the warm ran, no second made 4 MB or more") ~= nil,
+		Has(log, "while the warm ran"))
+	Check("turn step: the minute after load logged a line a second",
+		Has(log, "the minute after load %(a line a second") ~= nil
+		and Has(log, "^[%d:]+%s+%d+ s: %d+ frames, us [%d.]+ ms a frame, %d+ KB made, %d+ collections, %d+ events") ~= nil,
+		Has(log, "the minute after load"))
 	Check("turn step: the first window profiled on its own",
 		Has(log, "turning, first window, profiled: [%d.]+ ms a frame") ~= nil, Has(log, "first window"))
 	local turnSaved = results.turn or {}

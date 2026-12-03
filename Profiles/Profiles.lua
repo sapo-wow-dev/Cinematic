@@ -688,21 +688,26 @@ do
 	-- The settings with that choice: the defaults, with its modules on top.
 	-- Kept (by slot and part): matching every choice on the Profiles page's
 	-- Customize took ~6 ms each. Not to be changed by whoever asks for it.
+	-- (Only what the choice's modules write is its own; the rest is read from
+	-- the defaults through __index. Each was a whole copy of the defaults,
+	-- ~8400 keys, 640 KB a choice: warmed 15 s after login, that was 3-4 ms of
+	-- every frame and ~25 MB kept for the session, runs q0df8 and qc9ff,
+	-- 2026-12-03. Those who read it ask by key: EachInSlot; its EachRowSetting
+	-- walks own keys, and rows have no defaults. Tools/offline/partvalues.lua.)
 	local partCache, slotKeys = {}, {}
+	local FROM_DEFAULTS = { __index = function(_, k) return ns.DEFAULTS[k] end }
 	local function PartValues(slot, part)
 		local id = slot .. "|" .. tostring(part)
 		if partCache[id] then return partCache[id] end
-		local values = {}
-		for k, v in pairs(ns.DEFAULTS) do values[k] = v end
+		local values = setmetatable({}, FROM_DEFAULTS)
 		values = ns.ApplyModules(ns.ChoiceModules(slot, part, ns.CLIENT) or {}, values, ns.CLIENT)
 		partCache[id] = values
 		return values
 	end
 	-- (After a built-in's modules change: ns.ForgetProfileBases.)
 	ns.ForgetPartValues = function() wipe(partCache) end
-	-- fn(key, row, value) for each of the slot's settings and list rows.
-	local function EachInSlot(slot, values, fn)
-		-- (The slot's settings, found once.)
+	-- The slot's settings, found once.
+	local function SlotKeys(slot)
 		local keys = slotKeys[slot]
 		if not keys then
 			keys = {}
@@ -711,7 +716,11 @@ do
 			end
 			slotKeys[slot] = keys
 		end
-		for _, k in ipairs(keys) do
+		return keys
+	end
+	-- fn(key, row, value) for each of the slot's settings and list rows.
+	local function EachInSlot(slot, values, fn)
+		for _, k in ipairs(SlotKeys(slot)) do
 			if type(values[k]) ~= "table" then fn(k, nil, values[k]) end
 		end
 		-- (The Nameplates page's added rows' settings: the choice's, and the
@@ -767,12 +776,26 @@ do
 			end
 		end
 		local i = 0
+		-- (Its figures, for /cine debug perf's turn step: when, how long.)
+		local warm = { steps = 0, longest = 0, work = 0 }
+		ns.partWarm = warm
 		local function Step()
 			if InCombatLockdown() then return C_Timer.After(1, Step) end
 			i = i + 1
 			local item = todo[i]
-			if not item then return end
-			EachInSlot(item[1], PartValues(item[1], item[2]), function() end)
+			warm.started = warm.started or GetTime()
+			if not item then
+				warm.done = GetTime()
+				return
+			end
+			local t0 = debugprofilestop()
+			-- (What's kept: the values and the slot's settings. Not EachInSlot:
+			-- its walk of the live settings for rows isn't kept, runs again each
+			-- time it's asked, and was most of a step's time here for nothing.)
+			SlotKeys(item[1])
+			PartValues(item[1], item[2])
+			local ms = debugprofilestop() - t0
+			warm.steps, warm.work, warm.longest = warm.steps + 1, warm.work + ms, math.max(warm.longest, ms)
 			C_Timer.After(WARM_STEP, Step)
 		end
 		C_Timer.After(WARM_DELAY, Step)
