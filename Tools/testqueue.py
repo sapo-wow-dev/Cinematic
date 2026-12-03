@@ -254,6 +254,24 @@ def tidy(entries):
     return keep, replaced
 
 
+def step_words(steps, words):
+    """A run's words for a stepped test: (words to queue, the first word that's no step, or None).
+    A key written out whole and unique is kept as the key: the game picks a step by its key, and a number moves
+    when a session adds a step before it (2026-12-03: run q7d17 queued "tickpace" as 18, a step was added, the
+    game ran "turn"). A loop-made key ("row" .. i: the scan sees "row") or one used twice: its number, as before."""
+    keys = [s.get("key") for s in steps]
+    out = []
+    for word in words:
+        if steps and word in keys:
+            i = keys.index(word)
+            out.append(word if steps[i].get("exact") and keys.count(word) == 1 else str(i + 1))
+        elif steps and not (word.isdigit() or word in ("full", "steps")):
+            return out, word
+        else:
+            out.append(word)
+    return out, None
+
+
 def add(path, test, args, session, note, known=None, needs="", catalog=None, client="", zone="", cls=""):
     known = kit_tests() if known is None else known
     if test not in known:
@@ -565,6 +583,10 @@ def _selftest(fails, sweep):
               [s["asks"] for s in steps] == [0, 0, 1, 0, 1] and steps[2]["first"] == 'Hit a mob "once" -- not a comment',
               steps)
         check("scan: the setup on its own", mixed.get("setup") == (1, 0, "Stand still"), mixed.get("setup"))
+        words, bad = step_words(steps, ["hit", "row", "2", "full"])
+        check("a step's key kept as its key (a number moves); a loop-made key as its number; numbers as given",
+              words == ["hit", "2", "2", "full"] and bad is None, (words, bad))
+        check("a word that's no step: refused", step_words(steps, ["nosuch"])[1] == "nosuch")
         path = os.path.join(tmp, "TestQueueList.lua")
         a, n = add(path, "kitcheck", "", 'Hover "plate" fix', "a note\nwith a line", known, catalog=cat)
         b, n = add(path, "hoverplate", "2 3", "Other session", "", known, needs="be in a city", catalog=cat)
@@ -787,18 +809,11 @@ def main():
         if why:
             print("testqueue: not queued, a needless place pin: " + why)
             return 1
-        steps = info.get("steps") or []
-        keys = [s.get("key") for s in steps]
-        fixed = []
-        for word in o.args:
-            if steps and word in keys:
-                fixed.append(str(keys.index(word) + 1))
-            elif steps and not (word.isdigit() or word in ("full", "steps")):
-                print("not a step of %s: %r. Its steps: %s" % (o.test, word,
-                      ", ".join("%d %s" % (i + 1, k) for i, k in enumerate(keys))))
-                return 1
-            else:
-                fixed.append(word)
+        fixed, bad = step_words(info.get("steps") or [], o.args)
+        if bad:
+            print("not a step of %s: %r. Its steps: %s" % (o.test, bad,
+                  ", ".join("%d %s" % (i + 1, s.get("key")) for i, s in enumerate(info.get("steps") or []))))
+            return 1
         o.args = fixed
         qid, n = add(QUEUE, o.test, " ".join(o.args), o.session, o.note, needs=o.needs,
                      client="" if o.client == "either" else o.client, zone=o.zone, cls=o.cls)

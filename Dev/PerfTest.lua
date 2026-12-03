@@ -267,8 +267,15 @@ loginProfile:SetScript("OnEvent", function(self, event)
 	if event == "PLAYER_LOGIN" then
 		local done = type(CinematicDB) == "table" and CinematicDB.testQueueDone or {}
 		local wanted
+		-- (The turn step by its key or its number now: a run queued by key
+		-- keeps it, and the number moved once steps were added before it.)
+		local turnAt = 18
+		local def = ns.TestKit and ns.TestKit.Has and ns.TestKit.Has("perf")
+		for i, step in ipairs(def and def.steps or {}) do if step.key == "turn" then turnAt = i end end
 		for _, entry in ipairs(type(ns.TestQueueList) == "table" and ns.TestQueueList or {}) do
-			if entry.test == "perf" and not done[entry.id] and (" " .. tostring(entry.args) .. " "):find(" 18 ", 1, true) then
+			local words = " " .. tostring(entry.args) .. " "
+			if entry.test == "perf" and not done[entry.id] and (words:find(" turn ", 1, true)
+				or words:find(" " .. turnAt .. " ", 1, true)) then
 				wanted = entry.id
 			end
 		end

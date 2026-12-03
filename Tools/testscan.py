@@ -303,8 +303,10 @@ def scan_file(path, root=ROOT):
                     if words is not None and "hands off" not in (words or "").lower() and not asks_first(words):
                         asks = max(0, asks - 1)
                         first = "" if first == words else first
+                # (exact: the key written out whole, not "row" .. i: the game's key is this word itself.)
+                exact = key is not None and not re.match(r"\s*\.\.", text[key.end():key.end() + 8])
                 info["steps"].append({"key": key.group(1) if key else "?", "asks": asks, "reloads": reloads,
-                                      "first": first})
+                                      "first": first, "exact": exact})
         if info["steps"] is None:
             # (Steps built by code: the whole test read as one, as before.)
             whole = reach(text, masked, body_at, end, funcs)

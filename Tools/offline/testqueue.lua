@@ -698,6 +698,13 @@ local function RunClient(client)
 	CinematicDB.testQueueRun = { ids = { "m4", "m5" }, index = 1, current = "m4", results = {} }
 	Check("not last in queue: no fold", Q.FoldReload("x") == false)
 	CinematicDB.testQueueRun = nil
+	-- (A step's key, as the queue keeps it since 2026-12-03: a steps entry, alone like a number.)
+	local byKey, keyMerged = Q.Merge({ { id = "s1", test = "mergecheck", args = "Foo" },
+		{ id = "s2", test = "mergecheck", args = "one" }, { id = "s3", test = "mergecheck", args = "Bar" } })
+	local keyIds = {}
+	for i, entry in ipairs(byKey) do keyIds[i] = entry.id end
+	Check("merge: an entry naming a step's key runs alone", table.concat(keyIds, " ") == "s1 s2"
+		and keyMerged.s1 and keyMerged.s1.args == "Foo Bar" and keyMerged.s2 == nil, table.concat(keyIds, " "))
 	ns.TestQueueList = {}
 
 	-- A place (zone, class: testqueue.py --zone --class): in the title, and a

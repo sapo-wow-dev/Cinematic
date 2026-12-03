@@ -69,7 +69,8 @@ local function RunClient(client)
 	ns.OnBlankSlate = blank
 	-- (The login deep-profiled for a queued perf run with the turn step: the
 	-- login's events again, a queue entry waiting.)
-	ns.TestQueueList = { { id = "qbench", test = "perf", args = "1 18" } }
+	-- (By the turn step's key, as the queue keeps it since 2026-12-03.)
+	ns.TestQueueList = { { id = "qbench", test = "perf", args = "1 turn" } }
 	local login = ns.perfLoginProfile
 	login:GetScript("OnEvent")(login, "PLAYER_LOGIN")
 	login:GetScript("OnEvent")(login, "LOADING_SCREEN_DISABLED")

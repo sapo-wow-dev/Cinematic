@@ -943,14 +943,24 @@ end
 -- addon kit; the user, 2026-11-25: "so many reloads to turn addons on, turn
 -- them off"): its entries become the first one's run, their words joined
 -- (one with none: every addon), so one baseline and one put-back for all.
--- An entry for steps (a number in its words) runs on its own.
+-- An entry for steps (a number or a step's key in its words: the queue keeps
+-- keys since 2026-12-03) runs on its own.
 -- Returns the list and { [first id] = { args, also = { ids }, sessions } }.
+local function NamesStep(def, args)
+	if args:find("%d") then return true end
+	for word in args:gmatch("%S+") do
+		for _, step in ipairs(def.steps or {}) do
+			if step.key == word then return true end
+		end
+	end
+	return false
+end
 function Q.Merge(list)
 	local out, groups, first = {}, {}, {}
 	for _, entry in ipairs(list) do
 		local def = Kit.Has(entry.test)
 		local args = entry.args or ""
-		if def and def.mergeArgs and not args:find("%d") then
+		if def and def.mergeArgs and not NamesStep(def, args) then
 			local lead = first[entry.test]
 			if not lead then
 				lead = entry
