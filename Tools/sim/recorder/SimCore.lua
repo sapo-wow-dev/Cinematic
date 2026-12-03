@@ -1347,3 +1347,41 @@ end
 function Core.Streaming()
 	return stream
 end
+
+-- The Lua speed probe: a fixed piece of plain Lua (tables made, fields read,
+-- a method call, a format, an ipairs walk: the kinds of work Cinematic's
+-- jobs do), run in the game (Dev/SimCalibrateTest.lua simcalturn, ms by
+-- debugprofilestop) and on the replay bench (Tools/sim/bench.lua LuaScale,
+-- os.clock), the very same text: the game's ms over the bench's is how much
+-- slower or faster the game's Lua runs, so the bench's Lua time becomes the
+-- game's milliseconds (Tools/sim/callcost.lua luaProbeMs). Its text is read
+-- out of this file by the bench: keep it between the brackets, plain Lua 5.1.
+Core.LUA_PROBE = [==[
+local n = ...
+local t, s, acc = {}, 0, 0
+local obj = { x = 1, y = 2 }
+function obj.Get(self) return self.x + self.y end
+for i = 1, n do
+	local row = { i, i * 2, name = "row" }
+	t[(i % 64) + 1] = row
+	s = s + obj:Get() + row[2] % 7
+	if i % 16 == 0 then acc = acc + #(("%d:%s"):format(i, row.name)) end
+	for k, v in ipairs(t) do
+		if k > 8 then break end
+		if type(v) == "table" then s = s + 1 end
+	end
+end
+return s + acc
+]==]
+Core.LUA_PROBE_N = 20000 -- (one run's size)
+
+-- One run of the probe: its milliseconds (the collector paused around it).
+function Core.LuaProbe()
+	local fn = loadstring(Core.LUA_PROBE)
+	collectgarbage("stop")
+	local t0 = debugprofilestop()
+	fn(Core.LUA_PROBE_N)
+	local ms = debugprofilestop() - t0
+	collectgarbage("restart")
+	return ms
+end

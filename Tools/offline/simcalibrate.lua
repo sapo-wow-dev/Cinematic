@@ -258,6 +258,18 @@ RunMinute("debug simcalfight", true)
 RunMinute("debug simcalcity", false)
 RunMinute("debug simcalstill", false)
 fight = false
+-- (The turning minute and the calls' costs: the camera's turning seen, as the
+-- game's MoveView calls; one plate up and 2 a second here, the crowd's 20+
+-- asked for in the game.)
+local turnCalls, turningNow = 0, nil
+MoveViewLeftStart = function() turnCalls, turningNow = turnCalls + 1, "left" end
+MoveViewRightStart = function() turnCalls, turningNow = turnCalls + 1, "right" end
+MoveViewLeftStop = function() if turningNow == "left" then turningNow = nil end end
+MoveViewRightStop = function() if turningNow == "right" then turningNow = nil end end
+ns.simCalTurnPlates = 1
+RunMinute("debug simcalturn", false)
+ns.simCalTurnPlates = nil
+fight = false
 -- (The addon's own errors while it ran: none, or the counts are of a broken run.)
 local addonErrors = {}
 for _, line in ipairs(ns.db and ns.db.log or {}) do
@@ -361,6 +373,34 @@ Check("why CineMode was off saved (ShouldBeCinematic's code a frame)", cal.quest
 	cal.quest and cal.quest.header.cineOff)
 Check("the mouse focus written", cal.quest and Has(cal.quest.lines, "\ts\tcursor\tfocus\t") ~= nil)
 Check("no FAIL lines", not Has(log, "verdict FAIL"), Has(log, "verdict FAIL"))
+-- (simcalturn: the costs step's lines and table, the turning minute saved as
+-- "turn" with its profiled rows and the costs in its header, the camera
+-- turned in bursts and stopped after, the minute's length put back.)
+do
+	local turnLog = CinematicDB.simCalTurnTestLog or {}
+	local turn = cal.turn
+	local h = turn and turn.header or {}
+	local costs = CinematicDB.simCalCosts
+	Check("simcalturn finished DONE, no FAIL", Has(turnLog, "DONE: ") ~= nil and not Has(turnLog, "verdict FAIL"),
+		Has(turnLog, "verdict FAIL") or Has(turnLog, "DONE: "))
+	Check("simcalturn: the Lua probe and every call kind logged", Has(turnLog, "simcal lua probe|") ~= nil
+		and Has(turnLog, "simcal cost|SetFont|") and Has(turnLog, "simcal cost|SetFontObject|")
+		and Has(turnLog, "simcal cost|Show/Hide|") and Has(turnLog, "simcal cost|ClearAllPoints|")
+		and Has(turnLog, "simcal cost|read game|") ~= nil, Has(turnLog, "simcal cost|"))
+	Check("simcalturn: the costs kept (CinematicDB.simCalCosts) and in the minute's header", type(costs) == "table"
+		and type(costs.calls) == "table" and costs.calls.SetFont and costs.calls.Hide == costs.calls.Show
+		and tonumber(costs.luaProbeMs) ~= nil and type(h.callCosts) == "table")
+	Check("simcalturn: the minute saved as \"turn\", recorded (lines, frames)", turn and #turn.lines > 10
+		and #turn.frames > 20, turn and (#turn.lines .. " lines, " .. #turn.frames .. " frames"))
+	Check("simcalturn: the profiled turning rows kept (gameMs) with the game's ms a frame",
+		type(h.gameMs) == "table" and next(h.gameMs) ~= nil and tonumber(h.gameMsFps) ~= nil
+		and tonumber(h.gameMsUs) ~= nil and Has(turnLog, "simcal turn profiled|") ~= nil, Has(turnLog, "simcal turn profiled"))
+	Check("simcalturn: the camera turned in bursts and stopped after", turnCalls >= 2 and turningNow == nil
+		and (h.turning or ""):find("bursts") ~= nil, ("%d starts, now %s; %s"):format(turnCalls, tostring(turningNow),
+		tostring(h.turning)))
+	Check("simcalturn: the minute's length put back as it was", ns.simCalibrateSeconds == 5
+		and ns.simCalibrateSecondsTurn == nil, tostring(ns.simCalibrateSeconds))
+end
 
 -- Saved as the game would, converted, compared on the bench.
 local function Serialize(v, indent)
@@ -435,12 +475,22 @@ Check("the fight list's rows compared at that moment on the bench",
 	report:match("fight list rows[^\n]*"))
 Check("the frame files written where --out says, the repo's left alone",
 	io.open(outDir .. "/blizzard/forever.lua", "r") ~= nil and io.open(outDir .. "/Frames.lua", "r") ~= nil)
+do
+	local path = outDir .. "/calibrate-turn-forever.lua"
+	local turn = io.open(path, "r") and dofile(path)
+	local h = turn and turn.header or {}
+	Check("converted: calibrate-turn, carrying its profiled rows and the calls' costs", type(h.gameMs) == "table"
+		and next(h.gameMs) ~= nil and type(h.callCosts) == "table" and type(h.callCosts.calls) == "table"
+		and h.callCosts.calls.SetFont ~= nil, said)
+end
 os.remove(outDir .. "/blizzard/forever.lua")
 os.remove(outDir .. "/Frames.lua")
 os.remove(copy)
 os.remove("Tools/sim/calibration/calibrate-offline-forever.txt")
 os.remove(outDir .. "/calibrate-city-forever.lua")
 os.remove(outDir .. "/calibrate-quest-forever.lua")
+os.remove(outDir .. "/calibrate-turn-forever.lua")
+os.remove(outDir .. "/calibrate-still-forever.lua")
 
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end

@@ -134,7 +134,7 @@ end
 -- Game methods counted as calls into the game (a frame's look and place).
 local COUNTED_METHODS = { "SetAlpha", "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetText",
 	"SetFormattedText", "SetTexture", "SetAtlas", "SetVertexColor", "SetTextColor", "SetScale", "SetSize", "SetWidth",
-	"SetHeight", "SetFont", "SetDesaturated", "SetIgnoreParentAlpha" }
+	"SetHeight", "SetFont", "SetDesaturated", "SetIgnoreParentAlpha", "SetFontObject" }
 -- A frame's reads, counted per job (not changes; the stand-in's own answers).
 local FRAME_READS = { "GetPoint", "GetNumPoints", "GetCenter", "GetRect", "GetLeft", "GetRight", "GetTop",
 	"GetBottom", "GetWidth", "GetHeight", "GetSize", "GetScale", "GetEffectiveScale", "GetAlpha", "GetEffectiveAlpha",
@@ -318,13 +318,42 @@ end
 
 -- A call into the game made now: counted on the job running, and a change
 -- marks every job open (the change is theirs too).
-function Bench:JobCall(changed)
+-- (kind: the method, SetFont...: counted on every job open, each once, as
+-- callsAll[kind], for the game's cost of it inside each row (the game's
+-- profiler times a row with its parts' and the C calls made in it:
+-- Tools/sim/callcost.lua, Bench:JobRows estMs).)
+local function CreditAll(self, stack, field, kind)
+	local seen = self.creditSeen or {}
+	self.creditSeen = seen
+	for k = 1, #stack do
+		local name = stack[k].name
+		if not seen[name] then
+			seen[name] = true
+			local job = Job(self, name)
+			if kind then
+				local t = job[field]
+				if not t then
+					t = {}
+					job[field] = t
+				end
+				t[kind] = (t[kind] or 0) + 1
+			else
+				job[field] = (job[field] or 0) + 1
+			end
+		end
+	end
+	for k = 1, #stack do seen[stack[k].name] = nil end
+end
+Bench.CreditAll = CreditAll
+
+function Bench:JobCall(changed, kind)
 	if not self.counting then return end
 	local stack = Stack(self)
 	local top = stack[#stack]
 	if not top then return end
 	local job = Job(self, top.name)
 	job.calls = job.calls + 1
+	if kind then CreditAll(self, stack, "callsAll", kind) end
 	if changed then
 		job.changes = job.changes + 1
 		for k = 1, #stack do stack[k].changed = true end
@@ -358,6 +387,7 @@ function Bench:JobFrameRead(name)
 	Add(self.count.frameReads, name)
 	local job = Job(self, top.name)
 	job.frameReads = job.frameReads + 1
+	CreditAll(self, stack, "frameReadsAll")
 	self.benchKb = self.benchKb + (collectgarbage("count") - kb0)
 	self.benchCpu = self.benchCpu + (clock() - c0)
 end
@@ -399,6 +429,7 @@ function Bench:JobRead()
 	if top then
 		local job = Job(self, top.name)
 		job.reads = job.reads + 1
+		CreditAll(self, stack, "readsAll")
 	end
 end
 
@@ -770,7 +801,7 @@ function Bench:Install()
 				end
 				local kb0, c0 = collectgarbage("count"), clock()
 				Add(count.calls, name)
-				bench:JobCall(Changes(f, name, ...))
+				bench:JobCall(Changes(f, name, ...), name)
 				bench.benchKb = bench.benchKb + (collectgarbage("count") - kb0)
 				bench.benchCpu = bench.benchCpu + (clock() - c0)
 				if was then return Own(collectgarbage("count"), clock(), was(f, ...)) end
@@ -2322,7 +2353,8 @@ function Bench:JobRows()
 			for p in pairs(job.parents or {}) do parent = parent and (parent .. ", " .. p) or p end
 			rows[#rows + 1] = { name = name, kbs = job.kbAll / seconds, kbCall = job.kbAll / job.runs,
 				perFrame = job.runs / frames, ms = job.cpuAll / frames * 1000,
-				share = total > 0 and job.cpuAll / total or 0, parent = parent, codeKb = job.codeKb, runs = job.runs }
+				share = total > 0 and job.cpuAll / total or 0, parent = parent, codeKb = job.codeKb, runs = job.runs,
+				estMs = self:EstimateMs(job), entry = job.entry }
 		end
 	end
 	table.sort(rows, function(a, b)
@@ -2330,6 +2362,101 @@ function Bench:JobRows()
 		return a.name < b.name
 	end)
 	return rows
+end
+
+-- What the game's calls cost the game (Tools/sim/callcost.lua, measured in
+-- the game by /cine debug simcalturn): the table, or nil when it can't load.
+-- (CINE_CALLCOST: another table's file, for the offline checks' made-up costs.)
+function Bench.CallCost(path)
+	local env = os.getenv and os.getenv("CINE_CALLCOST")
+	local ok, t = pcall(dofile, path or (env ~= "" and env) or "Tools/sim/callcost.lua")
+	if ok and type(t) == "table" and type(t.calls) == "table" then return t end
+	return nil
+end
+-- A call kind's cost ({ direct, frame, under }), through the aliases (SetShown is a Show).
+function Bench.KindCost(cost, kind)
+	if not cost then return nil end
+	return cost.calls[kind] or (cost.alias and cost.alias[kind] and cost.calls[cost.alias[kind]]) or nil
+end
+-- The game's ms for the bench's one: the same Lua (SimCore.lua's LUA_PROBE)
+-- timed here against the game's run of it (callcost.lua luaProbeMs). nil
+-- when the game's isn't measured. Timed once a process (about 0.4 s).
+local luaBenchMs
+function Bench.LuaScale(cost)
+	cost = cost or Bench.CallCost()
+	local gameMs = cost and tonumber(cost.luaProbeMs)
+	if not gameMs then return nil end
+	if not luaBenchMs then
+		local f = io.open("Tools/sim/recorder/SimCore.lua", "rb")
+		if not f then return nil end
+		local src = f:read("*a")
+		f:close()
+		local text = src:match("Core%.LUA_PROBE = %[==%[\r?\n(.-)%]==%]")
+		local n = tonumber(src:match("Core%.LUA_PROBE_N = (%d+)"))
+		local fn = text and n and loadstring(text)
+		if not fn then return nil end
+		-- (The fastest of the runs in 0.6 s, as the game's is the fastest of 7:
+		-- other work on the PC only ever slows a run, and the bench's mean
+		-- swung 18 to 31 ms run to run with other sessions busy.)
+		collectgarbage("collect")
+		local best, t0 = math.huge, clock()
+		repeat
+			collectgarbage("stop")
+			local a = clock()
+			fn(n * 4) -- (four runs' worth at once: os.clock ticks a millisecond)
+			best = math.min(best, clock() - a)
+			collectgarbage("restart")
+			collectgarbage("collect")
+		until clock() - t0 >= 0.8
+		luaBenchMs = best * 1000 / 4
+	end
+	return gameMs / luaBenchMs, luaBenchMs
+end
+
+-- A job's ms a frame as the game's profiler would give its row: its Lua (with
+-- its parts') at the game's speed, and the game's own time in the calls and
+-- reads it made (their direct cost). nil when the costs aren't measured.
+function Bench:EstimateMs(job)
+	local cost = self.callCost
+	if cost == nil then
+		cost = Bench.CallCost() or false
+		self.callCost = cost
+	end
+	local scale = cost and cost.measured and Bench.LuaScale(cost)
+	if not scale then return nil end
+	local ms = (job.cpuAll or 0) * 1000 * scale
+	for kind, n in pairs(job.callsAll or {}) do
+		local c = Bench.KindCost(cost, kind)
+		if c and tonumber(c.direct) then ms = ms + n * c.direct end
+	end
+	local reads = cost.reads or {}
+	ms = ms + (job.readsAll or 0) * (tonumber(reads.game and reads.game.direct) or 0)
+		+ (job.frameReadsAll or 0) * (tonumber(reads.frame and reads.frame.direct) or 0)
+	return ms / math.max(self.count.frames, 1)
+end
+
+-- The game's work for Cinematic's calls, a second: each counted kind's calls
+-- a second and its frame cost (direct where the frame's wasn't told apart).
+-- { measured, kinds = { { kind, perSecond, msCall, msSecond, how } }, total, unmeasured = { { kind, perSecond } } }
+function Bench:GameWork()
+	local cost = Bench.CallCost()
+	local seconds = math.max(self:Seconds(), 1e-6)
+	local out = { measured = cost and cost.measured, kinds = {}, unmeasured = {}, total = 0 }
+	for kind, n in pairs(self.count.calls) do
+		local c = cost and cost.measured and Bench.KindCost(cost, kind)
+		local perSecond = n / seconds
+		local msCall, how = c and tonumber(c.frame), "frame"
+		if c and not msCall then msCall, how = tonumber(c.direct), "direct" end
+		if msCall then
+			out.kinds[#out.kinds + 1] = { kind, perSecond, msCall, perSecond * msCall, how }
+			out.total = out.total + perSecond * msCall
+		else
+			out.unmeasured[#out.unmeasured + 1] = { kind, perSecond }
+		end
+	end
+	table.sort(out.kinds, function(a, b) if a[4] ~= b[4] then return a[4] > b[4] end return a[1] < b[1] end)
+	table.sort(out.unmeasured, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+	return out
 end
 
 -- Seconds played while counting (each frame's own length added up).
@@ -2439,6 +2566,34 @@ function Bench:Report()
 	if #errors == 0 then Say("  none") end
 	for _, e in ipairs(errors) do Say("  x%d %s", e[2], e[1]) end
 	for reason, n in pairs(c.stops) do Say("  Cinematic stopped itself x%d: %s", n, reason) end
+	-- (What our calls cost the game, from the costs measured in the game
+	-- (Tools/sim/callcost.lua); Tools/sim/compare.py sets two of these side
+	-- by side. Its lines: calls a second, ms a call, ms a second, the kind.)
+	local work = self:GameWork()
+	if work.measured then
+		Say("-- the game's work for our calls (Tools/sim/callcost.lua, %s; ms a call: the frame's, or direct where the"
+			.. " frame's was under its spread)", tostring(work.measured))
+		Say("   %9s %10s %11s  %s", "calls/s", "ms a call", "ms a second", "kind")
+		for _, k in ipairs(work.kinds) do Say("   %9.1f %10.4f %11.3f  %s (%s)", k[2], k[3], k[4], k[1], k[5]) end
+		Say("   in all: %.3f ms a second of the game's work, %.4f ms a frame", work.total,
+			work.total / math.max(c.frames, 1) * seconds)
+		local list = {}
+		for _, k in ipairs(work.unmeasured) do list[#list + 1] = ("%s %.1f/s"):format(k[1], k[2]) end
+		Say("   kinds not measured: %s", #list > 0 and table.concat(list, ", ") or "none")
+		local us, lua = 0, 0
+		for _, job in pairs(self.jobs) do
+			if job.runs > 0 and job.entry then
+				us = us + (self:EstimateMs(job) or 0)
+				lua = lua + job.cpuAll
+			end
+		end
+		local scale, benchMs = Bench.LuaScale()
+		Say("   us, estimated: %.3f ms a frame (our Lua %.3f at the game's speed: the bench's x%.2f, its probe %.2f ms"
+			.. " here, %.2f in the game; and the calls' and reads' own)", us, lua * 1000 * (scale or 0) / math.max(c.frames, 1),
+			scale or 0, benchMs or 0, tonumber(self.callCost and self.callCost.luaProbeMs) or 0)
+	else
+		Say("-- the game's work for our calls: not measured yet (Tools/sim/callcost.lua; /cine debug simcalturn)")
+	end
 	-- (As the game's "garbage by row" (/cine debug perf, collection paused):
 	-- each with its parts'. Tools/sim/garbage.lua sets them against a game
 	-- log. Last, after the errors: Tools/sim/compare.py reads the engine map

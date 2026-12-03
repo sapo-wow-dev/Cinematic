@@ -1,4 +1,4 @@
--- /cine debug simcalfight, simcalcity and simcalstill: the replay bench's calibration
+-- /cine debug simcalfight, simcalcity, simcalstill and simcalturn (at the end): the replay bench's calibration
 -- (Tools/sim-plan.md part 5), one minute each, run where you are. Cinematic runs as you play it (CineMode left alone, your own
 -- settings), and for one minute at a time the game's events are recorded
 -- (the recorder's stream, Tools/sim/recorder/SimCore.lua) while Cinematic's
@@ -366,4 +366,435 @@ ns.TestKit.Define({
 				tostring(level), tostring(class), tostring(GetRealZoneText() or "?")), { buttons = { "Ready" } })
 			Calibrate(r, "still", "Hands off: stand still")
 		end } },
+})
+
+-- simcalturn: the replay bench's turning minute and what our calls cost the
+-- game (2026-12-02, "Turn lag in Stormwind": turning among ~40 plates made
+-- them come and go 35-72 a second, qfb78, and no recording had that; the
+-- bench counted our calls into the game but not what each costs it). Two
+-- steps, one place (Stormwind, 20+ plates up), hands off after Ready:
+--  costs: standing still, each call kind alone on probe text and squares the
+--    test puts on the plates (Cinematic's own plate parts left alone: its
+--    hooks would be timed too), one call a probe a frame, each a real change
+--    (two values in turn). Its direct ms (debugprofilestop around the calls,
+--    the loop's own taken off) and its frame ms (frames with the calls
+--    against frames without, half-second blocks in pairs: the work the game
+--    does later in the frame, text laid out again, points worked out). And
+--    the Lua speed probe (Tools/sim/recorder/SimCore.lua LUA_PROBE), so the
+--    bench's Lua time becomes the game's ms. Into Tools/sim/callcost.lua.
+--  minute: the camera turned by the test in short bursts (2.5 s at 0.75 of its
+--    speed, 1.5 s still, left then right; the user gets sick from long
+--    turning) while a 40 s minute is recorded and profiled (Calibrate, saved
+--    as "turn": calibrate-turn-forever.lua), then 15 s more turning profiled
+--    with the stream off: the game's rows (ms a frame, calls, worst, KB) kept
+--    in the minute's header (gameMs), for Tools/offline/simturn.lua to hold
+--    the bench's rows within 2x of.
+local TURN = { speed = 0.75, burst = 2.5, pause = 1.5, seconds = 40, profiled = 15, plates = 20 }
+local COST = { perPlate = 8, maxPlates = 25, block = 0.5, pairs = 8, warm = 0.3 }
+
+-- The camera's turning bursts, from a frame of its own.
+local turner = CreateFrame("Frame")
+turner:Hide()
+local turning = { busy = false, nextAt = 0, way = "left", bursts = 0 }
+local function TurnStopNow()
+	pcall(MoveViewLeftStop)
+	pcall(MoveViewRightStop)
+	turning.busy = false
+end
+turner:SetScript("OnUpdate", function()
+	local now = GetTime()
+	if now < turning.nextAt then return end
+	if turning.busy then
+		TurnStopNow()
+		turning.nextAt = now + TURN.pause
+	else
+		if turning.way == "left" then pcall(MoveViewLeftStart, TURN.speed) else pcall(MoveViewRightStart, TURN.speed) end
+		turning.way = turning.way == "left" and "right" or "left"
+		turning.busy, turning.nextAt = true, now + TURN.burst
+		turning.bursts = turning.bursts + 1
+	end
+end)
+local function Turner(on)
+	if on then
+		turning.nextAt, turning.bursts = 0, 0
+		turner:Show()
+	else
+		turner:Hide()
+		TurnStopNow()
+	end
+end
+
+-- Plates coming and going, counted while a window wants them.
+local plateCount = { n = 0, on = false }
+local plateWatch = CreateFrame("Frame")
+plateWatch:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+plateWatch:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+plateWatch:SetScript("OnEvent", function()
+	if plateCount.on then plateCount.n = plateCount.n + 1 end
+end)
+local function PlatesUp()
+	local ok, list = pcall(C_NamePlate.GetNamePlates)
+	return ok and type(list) == "table" and #list or 0
+end
+
+-- The probes: COST.perPlate texts and squares on each plate up (made once a
+-- plate frame, kept for the next run: the game's plate frames are pooled).
+local probeMade = setmetatable({}, { __mode = "k" })
+local TEX_A, TEX_B = "Interface\\Buttons\\WHITE8X8", "Interface\\Buttons\\UI-Quickslot2"
+local function BaseFont() return _G.SystemFont_NamePlate or _G.GameFontNormalSmall end
+local function ProbeReset(p)
+	p.fs:SetFontObject(BaseFont())
+	p.fs:SetText(p.textA)
+	p.fs:ClearAllPoints()
+	p.fs:SetPoint("BOTTOM", p.parent, "TOP", 0, p.y)
+	p.fs:SetAlpha(1)
+	p.fs:Show()
+	p.tx:SetSize(8, 8)
+	p.tx:SetVertexColor(1, 1, 1)
+	p.tx:SetTexture(TEX_A)
+	p.tx:Show()
+end
+local function Probes()
+	local list = {}
+	local ok, plates = pcall(C_NamePlate.GetNamePlates)
+	if not ok or type(plates) ~= "table" then return list end
+	for i = 1, math.min(#plates, COST.maxPlates) do
+		local plate = plates[i]
+		local parent = type(plate) == "table" and (plate.UnitFrame or plate)
+		local okMade, made = pcall(function()
+			if not probeMade[parent] then
+				local set = {}
+				for j = 1, COST.perPlate do
+					local p = { parent = parent, y = 4 + j * 9, unit = plate.namePlateUnitToken or "player",
+						fs = parent:CreateFontString(nil, "OVERLAY"), tx = parent:CreateTexture(nil, "OVERLAY") }
+					p.textA = "probe " .. j
+					p.textB = "probe " .. j .. "."
+					p.tx:SetPoint("RIGHT", p.fs, "LEFT", -2, 0)
+					set[j] = p
+				end
+				probeMade[parent] = set
+			end
+			return probeMade[parent]
+		end)
+		if okMade and made then
+			for _, p in ipairs(made) do
+				p.unit = plate.namePlateUnitToken or p.unit
+				if pcall(ProbeReset, p) then
+					p.font, p.size, p.flags = p.fs:GetFont()
+					p.size = p.size or 10
+					list[#list + 1] = p
+				end
+			end
+		end
+	end
+	return list
+end
+local function ProbesAway(list)
+	for _, p in ipairs(list or {}) do
+		pcall(ProbeReset, p)
+		p.fs:Hide()
+		p.tx:Hide()
+	end
+end
+
+-- Each kind: a call a probe a frame, the value it sets flipped each frame.
+-- (pair: measured with that kind's call in it, its cost taken off after;
+-- also: the same number for its other half, Show/Hide in turn.)
+local KINDS = {
+	{ key = "SetFont", call = function(p, flip) p.fs:SetFont(p.font, flip and p.size + 1 or p.size, p.flags) end },
+	{ key = "SetFontObject", call = function(p, flip)
+		p.fs:SetFontObject(flip and _G.GameFontNormal or BaseFont())
+	end },
+	{ key = "SetText", call = function(p, flip) p.fs:SetText(flip and p.textB or p.textA) end },
+	{ key = "SetPoint", call = function(p, flip) p.fs:SetPoint("BOTTOM", p.parent, "TOP", 0, p.y + (flip and 1 or 0)) end },
+	{ key = "ClearAllPoints", pair = "SetPoint", call = function(p, flip)
+		p.fs:ClearAllPoints()
+		p.fs:SetPoint("BOTTOM", p.parent, "TOP", 0, p.y + (flip and 1 or 0))
+	end },
+	{ key = "Show", also = "Hide", call = function(p, flip) if flip then p.tx:Hide() else p.tx:Show() end end },
+	{ key = "SetAlpha", call = function(p, flip) p.fs:SetAlpha(flip and 0.6 or 0.7) end },
+	{ key = "SetVertexColor", call = function(p, flip) p.tx:SetVertexColor(1, flip and 0.5 or 0.6, 0) end },
+	{ key = "SetSize", call = function(p, flip) p.tx:SetSize(flip and 9 or 8, 8) end },
+	{ key = "SetTexture", call = function(p, flip) p.tx:SetTexture(flip and TEX_B or TEX_A) end },
+	{ key = "frame", read = true, call = function(p) p.fs:GetPoint(1) end },
+	{ key = "game", read = true, call = function(p) UnitName(p.unit) end },
+}
+local NOTHING = function() end
+
+-- The frames' driver: each frame's length goes to the block the frame before
+-- was in (its calls made then, the game's later work in that frame).
+local driver = CreateFrame("Frame")
+driver:Hide()
+local drive = { block = nil, prev = nil, flip = false, probes = {}, call = NOTHING }
+driver:SetScript("OnUpdate", function(_, elapsed)
+	local prev = drive.prev
+	if prev then prev.frames[#prev.frames + 1] = elapsed * 1000 end
+	local b = drive.block
+	drive.prev = b
+	if not b or not b.on then return end
+	drive.flip = not drive.flip
+	local call, flip, probes = drive.call, drive.flip, drive.probes
+	local t0 = debugprofilestop()
+	for i = 1, #probes do call(probes[i], flip) end
+	b.direct = b.direct + (debugprofilestop() - t0)
+	b.calls = b.calls + #probes
+end)
+
+local function Mean(list)
+	local sum, n = 0, 0
+	for i = 1, #list do
+		sum, n = sum + list[i], n + 1
+	end
+	return n > 0 and sum / n or nil
+end
+
+-- The loop's own ms a call (a call doing nothing), taken off every direct.
+local function LoopMs(probes)
+	local t0 = debugprofilestop()
+	for _ = 1, 20 do
+		for i = 1, #probes do NOTHING(probes[i], true) end
+	end
+	return (debugprofilestop() - t0) / math.max(1, 20 * #probes)
+end
+
+-- One kind: pairs of half-second blocks with and without its calls, the
+-- order turned each pair (a drift in the frame's length cancels out).
+local function MeasureKind(r, kind, probes, loopMs)
+	drive.call, drive.probes = kind.call, probes
+	local blocks = {}
+	local function Block(on, seconds, keep)
+		local b = { on = on, frames = {}, direct = 0, calls = 0 }
+		if keep ~= false then blocks[#blocks + 1] = b end
+		drive.block = b
+		r:Sleep(seconds)
+	end
+	Block(true, COST.warm, false) -- (textures loaded, fonts cached: not counted)
+	for i = 1, COST.pairs do
+		Block(i % 2 == 0, COST.block)
+		Block(i % 2 == 1, COST.block)
+	end
+	drive.block = nil
+	r:Sleep(0.1) -- (the last block's last frame in)
+	for _, p in ipairs(probes) do pcall(ProbeReset, p) end
+	local direct, calls, diffs = 0, 0, {}
+	for i = 1, #blocks, 2 do
+		local a, b = blocks[i], blocks[i + 1]
+		local on, off = a.on and a or b, a.on and b or a
+		direct, calls = direct + on.direct, calls + on.calls
+		local mOn, mOff = Mean(on.frames), Mean(off.frames)
+		if mOn and mOff then diffs[#diffs + 1] = mOn - mOff end
+	end
+	table.sort(diffs)
+	local median = diffs[math.max(1, math.ceil(#diffs / 2))] or 0
+	local mean = Mean(diffs) or 0
+	local var = 0
+	for _, d in ipairs(diffs) do var = var + (d - mean) ^ 2 end
+	local se = #diffs > 1 and math.sqrt(var / (#diffs - 1) / #diffs) or math.huge
+	local perFrame = math.max(1, #probes)
+	return { direct = calls > 0 and math.max(0, direct / calls - loopMs) or nil,
+		frame = median / perFrame, under = 2 * se / perFrame, told = median > 2 * se, pairs = #diffs }
+end
+
+local function Count(t)
+	local n = 0
+	for _ in pairs(t) do n = n + 1 end
+	return n
+end
+
+local function Costs(r)
+	local up = PlatesUp()
+	local probes = Probes()
+	if #probes == 0 then return r:Fail(("no probes made: %d plates up"):format(up)) end
+	-- The Lua speed probe: the fastest of 7 runs (other work only slows one;
+	-- the bench takes its fastest too).
+	local runs = {}
+	for i = 1, 7 do runs[i] = Core.LuaProbe() end
+	table.sort(runs)
+	local luaMs = runs[1]
+	r:Log(("simcal lua probe|%.3f ms a run (n %d; runs %.3f to %.3f)"):format(luaMs, Core.LUA_PROBE_N, runs[1], runs[7]))
+	-- (No pcall around it: a step's Sleep can't yield through one. An error
+	-- ends the step, and the test's put back (TurnPutBack) stops the driver,
+	-- restarts the collector and puts the probes away.)
+	collectgarbage("collect")
+	collectgarbage("stop")
+	drive.active = probes
+	driver:Show()
+	local loopMs = LoopMs(probes)
+	local results = {}
+	for _, kind in ipairs(KINDS) do
+		if InCombatLockdown() then break end
+		results[kind.key] = MeasureKind(r, kind, probes, loopMs)
+	end
+	driver:Hide()
+	drive.block, drive.prev, drive.active = nil, nil, nil
+	collectgarbage("restart")
+	ProbesAway(probes)
+	-- (A pair's: its partner's cost taken off.)
+	for _, kind in ipairs(KINDS) do
+		local m, partner = results[kind.key], kind.pair and results[kind.pair]
+		if m and partner then
+			m.direct = m.direct and partner.direct and math.max(0, m.direct - partner.direct) or m.direct
+			m.frame = m.frame - (partner.frame or 0)
+		end
+	end
+	local costs = { luaProbeMs = luaMs, luaProbeN = Core.LUA_PROBE_N, probes = #probes, plates = up,
+		fps = ("%.0f"):format(tonumber(GetFramerate()) or 0), calls = {}, reads = {} }
+	for _, kind in ipairs(KINDS) do
+		local m = results[kind.key]
+		if m then
+			-- (The frame's own told apart only past twice its spread, and never
+			-- under the call's direct part, which is inside it.)
+			local frame = (m.told and m.frame >= (m.direct or 0)) and m.frame or nil
+			local entry = { direct = m.direct, frame = frame, under = not frame and m.under or nil }
+			if kind.read then costs.reads[kind.key] = entry else costs.calls[kind.key] = entry end
+			if kind.also then costs.calls[kind.also] = entry end
+			r:Log(("simcal cost|%s%s|direct %.5f ms|frame %s|spread %.5f ms a call|%d probes, %d pairs"):format(
+				kind.read and "read " or "", kind.key .. (kind.also and ("/" .. kind.also) or ""), m.direct or -1,
+				frame and ("%.5f ms"):format(frame) or ("under (%.5f)"):format(m.frame), m.under, #probes, m.pairs))
+		end
+	end
+	CinematicDB.simCalCosts = costs
+	r:Verdict(Count(costs.calls) >= 10 and costs.reads.game ~= nil, ("costs: %d call kinds and %d reads measured on %d "
+		.. "probes (%d plates up)"):format(Count(costs.calls), Count(costs.reads), #probes, up))
+	return costs
+end
+
+-- The profiled turning window after the minute (the stream off): the game's
+-- rows into the minute's header.
+local function TurningRows(r, header)
+	local before = ns.lastProfile
+	local frames, ours = {}, {}
+	local meter = CreateFrame("Frame")
+	meter:SetScript("OnUpdate", function(_, elapsed)
+		frames[#frames + 1] = elapsed * 1000
+		local metric = ns.ProfileGameMetric
+		ours[#ours + 1] = metric and metric("addon", "LastTime") or 0
+	end)
+	plateCount.n, plateCount.on = 0, true
+	local started = GetTime()
+	ns.StartProfile(TURN.profiled + 15, true, false)
+	r:Sleep(TURN.profiled)
+	local log, print = ns.Log, ns.Print
+	ns.Log = function(category, ...) if category ~= "cpu" then return log(category, ...) end end
+	ns.Print = function() end
+	pcall(ns.StopProfile)
+	ns.Log, ns.Print = log, print
+	meter:SetScript("OnUpdate", nil)
+	plateCount.on = false
+	local seconds = math.max(0.1, GetTime() - started)
+	local summary = ns.lastProfile or {}
+	ns.lastProfile = before
+	local rows = {}
+	for _, row in ipairs(summary.sections or {}) do
+		rows[row.name] = { ("%.4f"):format(row.ms or 0), ("%.3f"):format(row.calls or 0), ("%.3f"):format(row.worst or 0),
+			("%.2f"):format(row.kb or 0) }
+		for _, child in ipairs(row.children or {}) do
+			rows[child.name] = { ("%.4f"):format(child.ms or 0), ("%.3f"):format(child.calls or 0),
+				("%.3f"):format(child.worst or 0), ("%.2f"):format(child.kb or 0), row.name }
+		end
+	end
+	header.gameMs = rows
+	header.gameMsFps = ("%.1f"):format(summary.fps or 0)
+	header.gameMsTotal = ("%.4f"):format(summary.total or 0)
+	header.gameMsUs = ("%.4f"):format(Mean(ours) or 0)
+	header.gameMsFrame = ("%.2f"):format(Mean(frames) or 0)
+	header.gameMsPlates = ("%.1f"):format(plateCount.n / seconds)
+	header.gameMsSeconds = ("%.1f"):format(seconds)
+	r:Log(("simcal turn profiled|%.1f s|%s fps|frame %s ms|us %s ms a frame (the game's)|rows %s ms a frame|plates "
+		.. "came or went %s a second"):format(seconds, header.gameMsFps, header.gameMsFrame, header.gameMsUs,
+		header.gameMsTotal, header.gameMsPlates))
+	local list = {}
+	for name, v in pairs(rows) do list[#list + 1] = { name, tonumber(v[1]) or 0, v } end
+	table.sort(list, function(a, b) return a[2] > b[2] end)
+	for i = 1, math.min(20, #list) do
+		local v = list[i][3]
+		r:Log(("  %s%s: %s ms a frame, %s calls a frame, worst %s ms, %s KB a second"):format(v[5] and "> " or "",
+			list[i][1], v[1], v[2], v[3], v[4]))
+	end
+	r:Verdict(#list > 0, ("turning profiled: %d rows kept in the minute's header"):format(#list))
+end
+
+local function TurnPutBack()
+	Turner(false)
+	driver:Hide()
+	drive.block, drive.prev = nil, nil
+	if drive.active then
+		ProbesAway(drive.active)
+		drive.active = nil
+	end
+	collectgarbage("restart")
+	plateCount.on = false
+	if ns.simCalibrateSecondsTurn then
+		ns.simCalibrateSeconds, ns.simCalibrateSecondsTurn = ns.simCalibrateSecondsTurn.was, nil
+	end
+	return PutBack() .. "; camera stopped, probes away"
+end
+
+local turnCosts -- (the costs step's, put in the minute's header)
+ns.TestKit.Define({
+	name = "simcalturn",
+	key = "simCalTurnTest",
+	title = "Simulation calibration: turning in a crowd, and what our calls cost the game",
+	about = "what each of our calls into the game costs it (probes on the plates, standing still), then a minute "
+		.. "recorded and profiled while the test turns the camera in short bursts, for the replay bench",
+	needs = "Stormwind (or a busy city) with 20+ nameplates up, out of a fight",
+	cineMode = true,
+	gamepad = false, -- (as the other minutes')
+	files = FILES,
+	context = Context,
+	putBack = TurnPutBack,
+	steps = {
+		{ key = "costs", title = "what our calls cost the game: each alone on probes on the plates, standing still",
+			run = function(r)
+				r:WaitFor(("Among 20+ nameplates (a busy spot in Stormwind), out of a fight, then click Ready: hands off "
+					.. "about 3 minutes. First about 2 minutes standing still (small test texts and squares flicker on the "
+					.. "plates), then the test turns the camera itself in short bursts (2.5 s, then 1.5 s still).\n"
+					.. "Plates up now: %d."):format(PlatesUp()), { buttons = { "Ready" } })
+				local waited = 0
+				while PlatesUp() < (ns.simCalTurnPlates or TURN.plates) and waited < 20 do
+					r:Sleep(1)
+					waited = waited + 1
+				end
+				r:Log(("simcal turn place|%s|%s|plates up %d|fps %.0f"):format(tostring(GetRealZoneText() or "?"),
+					tostring(GetSubZoneText() or ""), PlatesUp(), tonumber(GetFramerate()) or 0))
+				r:Prompt("Hands off: measuring what our calls cost the game", "test texts flicker on the plates",
+					#KINDS * (COST.pairs * COST.block * 2 + COST.warm + 0.2) + 2, nil, true)
+				turnCosts = Costs(r)
+			end },
+		{ key = "minute", title = "turning in short bursts: a 40 s minute recorded and profiled, then 15 s profiled",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: turning is measured out of one") end
+				ns.simCalibrateSecondsTurn = { was = ns.simCalibrateSeconds }
+				ns.simCalibrateSeconds = ns.simCalibrateSeconds or TURN.seconds
+				plateCount.n, plateCount.on = 0, true
+				local started = GetTime()
+				Turner(true)
+				-- (No pcall: its Sleeps can't yield through one. On an error the put
+				-- back stops the camera and puts the minute's length back.)
+				Calibrate(r, "turn", "Hands off: the test turns the camera in short bursts")
+				plateCount.on = false
+				local rate = plateCount.n / math.max(0.1, GetTime() - started)
+				ns.simCalibrateSeconds, ns.simCalibrateSecondsTurn = ns.simCalibrateSecondsTurn.was, nil
+				local target = CinematicDB.simCalibration and CinematicDB.simCalibration.turn
+				local header = target and target.header
+				if not header then
+					Turner(false)
+					return r:Fail("minute: nothing saved")
+				end
+				header.turning = ("bursts of %.1f s at %.2f, %.1f s still between, left then right; %d bursts"):format(
+					TURN.burst, TURN.speed, TURN.pause, turning.bursts)
+				header.plateEvents = ("%.1f"):format(rate)
+				r:Prompt("Hands off: the test turns the camera in short bursts", "turning, profiled", TURN.profiled, nil, true)
+				TurningRows(r, header)
+				Turner(false)
+				local costs = turnCosts or CinematicDB.simCalCosts
+				if costs then header.callCosts = costs end
+				r:Log(("simcal turn|plates came or went %.1f a second over the minute and its garbage window|%d bursts")
+					:format(rate, turning.bursts))
+				-- (ns.simCalTurnPlates: the offline proof's pretend world, 2 a second.)
+				local need = ns.simCalTurnPlates or TURN.plates
+				r:Verdict(rate >= need, ("plates came or went %.1f a second while turning (a crowd's: %d+)"):format(rate,
+					need))
+			end },
+	},
 })

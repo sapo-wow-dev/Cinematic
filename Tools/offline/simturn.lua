@@ -1,0 +1,180 @@
+-- The replay bench's milliseconds, held to the game's (Lua 5.1, or Tools/offline/run.py):
+--   python -I Tools/offline/run.py Tools/offline/simturn.lua
+-- First the plumbing, on made-up costs (always): what each call kind costs
+-- the game (Tools/sim/callcost.lua) counted per job with its parts', a job's
+-- ms worked out from its Lua time at the game's speed and its calls' and
+-- reads' own, the game's work a second, and Tools/sim/compare.py's line for
+-- it. Then the turning minute (Tools/sim/scenarios/calibrate-turn-forever:
+-- /cine debug simcalturn, turning in bursts in Stormwind among 20+ plates)
+-- played with the dev copy's saved settings through Tools/sim/frametime.lua,
+-- each row the bench has matched held within 2x of the game's own profiled
+-- turning rows; SKIP until the costs are measured and the minute recorded,
+-- or with no saved settings on this PC. Rows still off are listed with why.
+-- luacheck: push ignore 111 112 113
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+local function Near(a, b) return math.abs(a - b) <= 1e-9 + 1e-6 * math.abs(b) end
+
+local Bench = dofile("Tools/sim/bench.lua")
+
+-- Made-up costs, kept apart from the measured ones.
+local COST = { measured = "made up (simturn)", luaProbeMs = 10,
+	calls = { SetFont = { direct = 0.004, frame = 0.02 }, Show = { direct = 0.002 }, SetPoint = { direct = 0.003 } },
+	alias = { SetShown = "Show" }, reads = { game = { direct = 0.0005 }, frame = { direct = 0.0002 } } }
+
+-- The alias: SetShown costs a Show.
+Check("a kind's cost through its alias (SetShown is a Show)", Bench.KindCost(COST, "SetShown") == COST.calls.Show
+	and Bench.KindCost(COST, "SetFont") == COST.calls.SetFont and Bench.KindCost(COST, "SetAlpha") == nil)
+-- The Lua speed probe read out of SimCore.lua and timed here.
+local scale, benchMs = Bench.LuaScale(COST)
+Check("the Lua speed probe runs on the bench (SimCore.lua's LUA_PROBE)", scale and scale > 0 and benchMs and benchMs > 0,
+	("x%s, %s ms a run"):format(tostring(scale), tostring(benchMs)))
+Check("no Lua speed without the game's measure", Bench.LuaScale({ calls = {} }) == nil)
+
+-- A job's ms: its Lua at the game's speed, and its calls' and reads' direct cost.
+local bench = Bench.New({ client = "forever", fps = 60 })
+bench.callCost = COST
+bench.count.frames = 10
+local job = { cpuAll = 0.002, callsAll = { SetFont = 10, SetShown = 5, SetAlpha = 7 }, readsAll = 100, frameReadsAll = 50 }
+local want = (0.002 * 1000 * scale + 10 * 0.004 + 5 * 0.002 + 100 * 0.0005 + 50 * 0.0002) / 10
+Check("a job's ms a frame: Lua x the speed, plus each call's and read's direct (an unmeasured kind adds none)",
+	Near(bench:EstimateMs(job), want), ("%s vs %s"):format(tostring(bench:EstimateMs(job)), tostring(want)))
+bench.callCost = { calls = {} }
+Check("no ms with the costs not measured", bench:EstimateMs(job) == nil)
+
+-- Played: calls counted per job with its parts' (a part's calls in its
+-- parent's too), SetFontObject among the counted calls.
+do
+	local Synthetic = dofile("Tools/sim/synthetic.lua")
+	local b = Bench.New({ client = "forever", fps = 30 })
+	b:Play(Synthetic.city({ length = 8, plates = 12 }), {})
+	local kinds = 0
+	for _, j in pairs(b.jobs) do
+		for _ in pairs(j.callsAll or {}) do kinds = kinds + 1 end
+	end
+	Check("calls counted per job by kind (callsAll)", kinds > 0, kinds)
+	Check("SetFontObject counted as a call into the game", b.wrappedMethods and b.wrappedMethods.SetFontObject == true)
+	-- (A part's calls and reads in its parent's too, once each even with the
+	-- parent twice on the stack.)
+	b.counting = true
+	local d = b:JobOpen("simturn entry", "frame")
+	b:JobOpen("simturn outer")
+	b:JobOpen("simturn part")
+	b:JobOpen("simturn outer")
+	b:JobCall(true, "SetFont")
+	b:JobRead()
+	b:JobFrameRead("GetPoint")
+	b:JobClose(d)
+	b.counting = false
+	local entry, outer, part = b.jobs["simturn entry"], b.jobs["simturn outer"], b.jobs["simturn part"]
+	Check("a call, a read and a frame read counted on every job open, once each (callsAll, readsAll, frameReadsAll)",
+		entry.callsAll.SetFont == 1 and outer.callsAll.SetFont == 1 and part.callsAll.SetFont == 1
+		and entry.readsAll == 1 and outer.readsAll == 1 and part.readsAll == 1 and entry.frameReadsAll == 1
+		and outer.frameReadsAll == 1, ("entry %s, outer %s, part %s"):format(tostring(entry.callsAll.SetFont),
+		tostring(outer.callsAll.SetFont), tostring(part.callsAll.SetFont)))
+	-- The game's work a second: each kind's calls a second x its frame cost
+	-- (direct where none), the unmeasured listed apart.
+	local saved = os.getenv
+	local work
+	do
+		local was = Bench.CallCost
+		Bench.CallCost = function() return COST end
+		work = b:GameWork()
+		Bench.CallCost = was
+	end
+	local seconds = b:Seconds()
+	local sum = 0
+	for kind, n in pairs(b.count.calls) do
+		local c = Bench.KindCost(COST, kind)
+		if c then sum = sum + n / seconds * (c.frame or c.direct) end
+	end
+	Check("the game's work a second: calls a second x the frame cost (direct where none)", Near(work.total, sum),
+		("%s vs %s"):format(work.total, sum))
+	local _ = saved
+end
+
+-- compare.py's line: the game's work before and after, the kinds that moved.
+do
+	local tmp = (os.getenv("TEMP") or ".") .. "\\simturn-compare.py"
+	local f = assert(io.open(tmp, "w"))
+	f:write([[
+import sys
+sys.path.insert(0, "Tools/sim")
+import compare
+def report(font, total, us):
+    return ("-- the game's work for our calls (Tools/sim/callcost.lua, x; ms a call: ...)\n"
+            "     calls/s  ms a call ms a second  kind\n"
+            "        %.1f     0.0200       %.3f  SetFont (frame)\n"
+            "        10.0     0.0020       0.020  Show (direct)\n"
+            "   in all: %.3f ms a second of the game's work, 0.0100 ms a frame\n"
+            "   kinds not measured: none\n"
+            "   us, estimated: %.3f ms a frame (...)\n"
+            "-- garbage and time by job\n") % (font, font * 0.02, total, us)
+lines = compare.game_work_lines(report(0.0, 0.020, 1.0), report(12.0, 0.260, 1.2))
+print("\n".join(lines))
+print("\n".join(compare.game_work_lines("no section", report(12.0, 0.260, 1.2))))
+]])
+	f:close()
+	local pipe = io.popen(('python -I "%s" 2>&1'):format(tmp))
+	local said = pipe:read("*a")
+	pipe:close()
+	os.remove(tmp)
+	Check("compare.py: the game's work before and after, and the kind that moved",
+		said:find("0.020 -> 0.260 ms a second (+0.240)", 1, true) ~= nil
+		and said:find("SetFont 0.0 -> 12.0/s x 0.0200 ms = +0.240 ms a second", 1, true) ~= nil
+		and said:find("1.000 -> 1.200 ms a frame", 1, true) ~= nil, said)
+	Check("compare.py: says when the costs aren't measured", said:find("not measured yet", 1, true) ~= nil, said)
+end
+
+-- The turning minute against the game's own rows.
+local cost = Bench.CallCost()
+local scenarioFile = io.open("Tools/sim/scenarios/calibrate-turn-forever.lua", "r")
+if scenarioFile then scenarioFile:close() end
+local list = io.popen('dir /b /s "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\WTF\\Account\\CinematicDev.lua" 2>nul')
+local savedFile
+for line in (list and list:lines() or function() end) do
+	line = line:gsub("\r", "")
+	if line:find("\\Account\\[^\\]+\\SavedVariables\\CinematicDev%.lua$") then savedFile = line end
+end
+if list then list:close() end
+if not (cost and cost.measured) then
+	print("SKIP the turning minute: the calls' costs aren't measured yet (Tools/sim/callcost.lua; /cine debug simcalturn)")
+elseif not scenarioFile then
+	print("SKIP the turning minute: not recorded yet (Tools/sim/scenarios/calibrate-turn-forever.lua; /cine debug simcalturn)")
+elseif not savedFile then
+	print("SKIP the turning minute: no dev copy saved settings on this PC")
+else
+	-- Held within 2x a frame (the round that brought each).
+	local HELD = {}
+	-- Off, not checked, and why.
+	local OFF = {}
+	local pipe = io.popen(('python -I Tools/offline/run.py Tools/sim/frametime.lua calibrate-turn-forever --saved "%s" 2>&1')
+		:format(savedFile))
+	local out = pipe:read("*a")
+	pipe:close()
+	local verdicts = {}
+	for line in out:gmatch("[^\n]+") do
+		local ms, kb, rowName = line:match("^%s*[%d.]+%s+%S+%s+(%S+)%s+[%d.]+%s+[%d.]+%s+(%S+)%s+[%d.]+%s+[%d.]+%s+>?%s*(.-)%s*$")
+		if ms then verdicts[(rowName:gsub(" %(bench: .-%)$", ""))] = { ms = ms, kb = kb } end
+	end
+	Check("frametime.lua gave the game's rows and the bench's beside them", next(verdicts) ~= nil, out:sub(1, 600))
+	for rowName, why in pairs(HELD) do
+		local v = verdicts[rowName]
+		Check(("%s within 2x a frame of the game's (%s)"):format(rowName, why), v and v.ms == "ok", v and v.ms)
+	end
+	for rowName, why in pairs(OFF) do
+		print(("NOTE %s: %s, not checked: %s"):format(rowName, verdicts[rowName] and verdicts[rowName].ms or "?", why))
+	end
+	local benchPlates, gamePlates = out:match("plates came or went: bench ([%d.]+) a second, game ([%d.]+)")
+	Check("the bench's plates come and go as the game's did turning (within 2x)", benchPlates and gamePlates
+		and tonumber(benchPlates) >= tonumber(gamePlates) / 2 and tonumber(benchPlates) <= tonumber(gamePlates) * 2,
+		out:match("plates came or went:[^\n]*"))
+	print(out)
+end
+
+print(fails == 0 and "all passed" or (fails .. " failed"))
+if fails > 0 then os.exit(1) end
+-- luacheck: pop

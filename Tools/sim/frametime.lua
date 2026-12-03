@@ -1,0 +1,197 @@
+-- Cinematic's milliseconds a frame on the replay bench, in the game's
+-- milliseconds, set against the game's profiled rows. The bench's Lua time
+-- (os.clock) times how much slower the game's Lua is (the Lua speed probe,
+-- Tools/sim/recorder/SimCore.lua, timed in both), plus the game's own time in
+-- the calls and reads each job made (Tools/sim/callcost.lua, direct): what
+-- the game's profiler counts in a row. And the game's work for our calls a
+-- second (each call's frame cost: text laid out again and the like).
+-- From the repo root:
+--   python -I Tools/offline/run.py Tools/sim/frametime.lua <scenario> [--log <game log>] [--saved <file>|none]
+--     [--top <n>]
+-- <scenario>: Tools/sim/scenarios/<name>.lua or a path. The game's rows: the
+-- recording's own (header.gameMs: /cine debug simcalturn's profiled turning
+-- window, right after its minute), or with --log a perf log's "turning,
+-- profiled" block (/cine debug perf step 16, Dev/PerfTest.lua: qfb78).
+-- Within 2x a frame: "ok"; else the ratio, bench over game. The bench plays
+-- with Cinematic's profiling on, as the game's rows were taken, and the saved
+-- settings (as garbage.lua finds them). Worst single calls aren't compared:
+-- the bench's os.clock ticks a millisecond on Windows, coarser than a call.
+-- luacheck: push ignore 111 112 113
+local args = arg or {}
+local name, logPath, saved, top
+local i = 1
+while args[i] do
+	local a = args[i]
+	if a == "--log" then logPath, i = args[i + 1], i + 1
+	elseif a == "--saved" then saved, i = args[i + 1], i + 1
+	elseif a == "--top" then top, i = tonumber(args[i + 1]), i + 1
+	else name = a end
+	i = i + 1
+end
+top = top or 20
+if not name then
+	print("usage: frametime.lua <scenario> [--log <game log>] [--saved <file>|none] [--top <n>]")
+	os.exit(1)
+end
+
+-- The game's rows: name -> { ms, calls, worst, kb, parent }, the order, us
+-- (the game's own ms a frame for Cinematic), fps, plates a second.
+local function FromHeader(h)
+	if type(h.gameMs) ~= "table" or not next(h.gameMs) then return nil end
+	local game = { rows = {}, order = {}, us = tonumber(h.gameMsUs), fps = tonumber(h.gameMsFps),
+		plates = tonumber(h.gameMsPlates), total = tonumber(h.gameMsTotal),
+		from = ("the recording's own profiled turning window (%s s at %s fps)"):format(tostring(h.gameMsSeconds),
+			tostring(h.gameMsFps)) }
+	for rowName, v in pairs(h.gameMs) do
+		game.rows[rowName] = { ms = tonumber(v[1]) or 0, calls = tonumber(v[2]) or 0, worst = tonumber(v[3]) or 0,
+			kb = tonumber(v[4]) or 0, parent = v[5] }
+		game.order[#game.order + 1] = rowName
+	end
+	return game
+end
+local function FromLog(path)
+	local f = io.open(path, "r")
+	if not f then return nil, "no such log: " .. tostring(path) end
+	local game = { rows = {}, order = {}, from = path }
+	local on, parent = false, nil
+	for line in f:lines() do
+		local text = line:gsub("\r", ""):gsub("^%d+:%d+:%d+%s?", "")
+		if text:find("turning, profiled (its own cost in", 1, true) then
+			game.us = tonumber(text:match("; us ([%d.]+) ms a frame"))
+			game.plates = tonumber(text:match("plates come or gone ([%d.]+) a second"))
+		elseif text:find("turning, profiled: ", 1, true) and text:find("ms a frame in the rows", 1, true) then
+			on = true
+			game.total = tonumber(text:match("profiled: ([%d.]+) ms a frame"))
+			game.fps = tonumber(text:match("at ([%d.]+) fps"))
+		elseif on then
+			local child, rowName, ms, calls, worst, kb = text:match(
+				"^%s+(>?)%s*(.-): ([%d.]+) ms a frame, ([%d.]+) calls a frame, worst ([%d.]+) ms, ([%d.]+) KB a second")
+			if rowName then
+				if child == "" then parent = rowName end
+				game.rows[rowName] = { ms = tonumber(ms), calls = tonumber(calls), worst = tonumber(worst), kb = tonumber(kb),
+					parent = child ~= "" and parent or nil }
+				game.order[#game.order + 1] = rowName
+			else
+				on = false
+			end
+		end
+	end
+	f:close()
+	if not next(game.rows) then return nil, "no \"turning, profiled\" rows in " .. path end
+	return game
+end
+
+local function SavedFile()
+	local list = io.popen('dir /b /s "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\WTF\\Account\\CinematicDev.lua" 2>nul')
+	local found
+	for line in (list and list:lines() or function() end) do
+		line = line:gsub("\r", "")
+		if line:find("\\Account\\[^\\]+\\SavedVariables\\CinematicDev%.lua$") then found = line end
+	end
+	if list then list:close() end
+	return found
+end
+
+local path = name:find("%.lua$") and name or ("Tools/sim/scenarios/" .. name .. ".lua")
+local file = io.open(path, "r")
+if not file then
+	print("no scenario " .. path)
+	os.exit(1)
+end
+file:close()
+local scenario = dofile(path)
+local h = scenario.header or {}
+local game, why
+if logPath then
+	game, why = FromLog(logPath)
+else
+	game = FromHeader(h)
+	why = "the recording has no profiled rows (header.gameMs: /cine debug simcalturn's)"
+end
+if saved == "none" then saved = nil else saved = saved or SavedFile() end
+local client = h.client or "forever"
+local Bench = dofile("Tools/sim/bench.lua")
+local frameMap = Bench.FrameMap(scenario, client)
+local bench = Bench.New({ client = client, fps = math.floor((tonumber(h.fps) or 60) + 0.5), saved = saved,
+	frameMap = frameMap, plateMap = scenario.plateMap })
+bench:Play(scenario, {})
+local rows = bench:JobRows()
+local byName = {}
+for _, row in ipairs(rows) do byName[row.name] = row end
+
+-- The bench's row for a game row: the same name; a "loop <file>:<line>" the
+-- bench's loop in that file nearest that line (lines move as code changes).
+local function BenchRow(gameName)
+	if byName[gameName] then return byName[gameName] end
+	local file, line = gameName:match("^loop (.-):(%d+)$")
+	if not file then return nil end
+	local best, bestGap
+	for _, row in ipairs(rows) do
+		local bfile, bline = row.name:match("^loop (.-):(%d+)$")
+		if not bfile then bfile, bline = row.name:match("^frame: SetOnUpdate (.-):(%d+)$") end
+		if bfile and (bfile == file or bfile:sub(-#file - 1) == "/" .. file) then
+			local gap = math.abs(tonumber(bline) - tonumber(line))
+			if not bestGap or gap < bestGap then best, bestGap = row, gap end
+		end
+	end
+	return best
+end
+
+local out = {}
+local function Say(fmt, ...) out[#out + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
+local seconds = bench:Seconds()
+local cost = Bench.CallCost()
+local scale, benchProbe = Bench.LuaScale(cost)
+local plates = ((bench.count.events.NAME_PLATE_UNIT_ADDED or 0) + (bench.count.events.NAME_PLATE_UNIT_REMOVED or 0))
+	/ math.max(seconds, 1e-6)
+Say("== frame time: %s | %s | %.0f s, %d frames | saved settings: %s", tostring(h.name or name), client, seconds,
+	bench.count.frames, saved or "NONE (a fresh install)")
+Say("costs: %s", cost and cost.measured and ("Tools/sim/callcost.lua, " .. tostring(cost.measured))
+	or "NOT MEASURED (Tools/sim/callcost.lua; /cine debug simcalturn): no ms to give")
+Say("lua: the game's %.2f ms a probe run, the bench's %.2f: the bench's Lua time x%.3f", tonumber(cost and
+	cost.luaProbeMs) or 0, benchProbe or 0, scale or 0)
+Say("plates came or went: bench %.1f a second%s", plates, game and game.plates and (", game %.1f"):format(game.plates) or "")
+local us, lua = 0, 0
+for _, job in pairs(bench.jobs) do
+	if job.runs > 0 and job.entry then
+		us = us + (bench:EstimateMs(job) or 0)
+		lua = lua + job.cpuAll
+	end
+end
+local work = bench:GameWork()
+Say("us, estimated: %.3f ms a frame (our Lua %.3f, the calls' and reads' own the rest)%s", us,
+	lua * 1000 * (scale or 0) / math.max(bench.count.frames, 1),
+	game and game.us and ("; game %.3f (its own measure), %s"):format(game.us,
+		(function()
+			local r = us / math.max(game.us, 1e-6)
+			return (r >= 0.5 and r <= 2) and "ok" or ("x%.2f"):format(r)
+		end)()) or "")
+Say("the game's work for our calls: %.3f ms a second, %.4f ms a frame", work.total,
+	work.total * seconds / math.max(bench.count.frames, 1))
+if not game then
+	Say("game: none (%s)", tostring(why))
+else
+	Say("game: %s", game.from)
+	Say("")
+	Say("-- the game's rows, the bench's estimate beside them: ms a frame within 2x is ok; KB a second likewise")
+	Say("%8s %8s %-7s %8s %8s %-7s %8s %8s  %s", "game ms", "bench", "ms", "game KB", "bench", "KB", "game c/f",
+		"bench", "row")
+	table.sort(game.order, function(a, b) return game.rows[a].ms > game.rows[b].ms end)
+	local function Verdict(g, b)
+		if g <= 0 and b <= 0 then return "ok" end
+		local r = b / math.max(g, 1e-6)
+		return (r >= 0.5 and r <= 2) and "ok" or ("x%.2f"):format(r)
+	end
+	for k, rowName in ipairs(game.order) do
+		if k > top then break end
+		local g = game.rows[rowName]
+		local b = BenchRow(rowName)
+		local bms = b and b.estMs
+		Say("%8.4f %8s %-7s %8.2f %8.2f %-7s %8.2f %8.2f  %s%s%s", g.ms, bms and ("%.4f"):format(bms) or "-",
+			not b and "NO RUN" or (bms and Verdict(g.ms, bms) or "-"), g.kb, b and b.kbs or 0,
+			b and Verdict(g.kb, b.kbs) or "NO RUN", g.calls, b and b.perFrame or 0, g.parent and "> " or "", rowName,
+			b and b.name ~= rowName and (" (bench: " .. b.name .. ")") or "")
+	end
+end
+print(table.concat(out, "\n"))
+-- luacheck: pop

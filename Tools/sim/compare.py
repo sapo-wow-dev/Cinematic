@@ -17,6 +17,10 @@ Says, per scenario:
     garbage moved, up or down, with its parts (cost moved from one job to
     another shows as one down and one up);
   - jobs that appeared or went;
+  - the game's own work for our calls, ms a second, before and after, from what
+    each call kind costs the game (Tools/sim/callcost.lua, measured in it by
+    /cine debug simcalturn): "this change adds N ms a second of the game's work",
+    and our ms a frame estimated;
   - the totals.
 Exits 1 when the calls into the game differ in any scenario.
 """
@@ -142,6 +146,54 @@ def jobs(text):
     return out
 
 
+WORK_ROW = re.compile(r"\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+(\S+) \((\w+)\)\s*$")
+
+
+def game_work(text):
+    """The bench report's "the game's work for our calls" (Tools/sim/callcost.lua's
+    costs): (kind -> (calls/s, ms a call, ms a second), total ms a second, us
+    estimated ms a frame), or None when the costs aren't measured."""
+    if "-- the game's work for our calls (" not in text:
+        return None
+    kinds, total, us = {}, 0.0, None
+    for line in section(text, "-- the game's work for our calls (", "-- "):
+        m = WORK_ROW.match(line)
+        if m:
+            kinds[m.group(4)] = (float(m.group(1)), float(m.group(2)), float(m.group(3)))
+            continue
+        m = re.search(r"in all: ([\d.]+) ms a second", line)
+        if m:
+            total = float(m.group(1))
+        m = re.search(r"us, estimated: ([\d.]+) ms a frame", line)
+        if m:
+            us = float(m.group(1))
+    return kinds, total, us
+
+
+def game_work_lines(old_text, new_text):
+    """What the change costs the game, from the calls' costs measured in it
+    (Tools/sim/callcost.lua): its work for our calls before and after, the
+    kinds that moved, and our ms a frame estimated."""
+    before, after = game_work(old_text), game_work(new_text)
+    if not before or not after:
+        return ["  the game's work for our calls: not measured yet (Tools/sim/callcost.lua; /cine debug simcalturn)"]
+    kb, tb, ub = before
+    ka, ta, ua = after
+    moves = []
+    for kind in sorted(set(kb) | set(ka), key=lambda k: -abs(ka.get(k, (0, 0, 0))[2] - kb.get(k, (0, 0, 0))[2])):
+        cb, ca = kb.get(kind, (0.0, 0.0, 0.0)), ka.get(kind, (0.0, 0.0, 0.0))
+        delta = ca[2] - cb[2]
+        if abs(delta) >= 0.0005 or abs(ca[0] - cb[0]) >= 0.1:
+            cost = ca[1] or cb[1]
+            moves.append(f"{kind} {cb[0]:.1f} -> {ca[0]:.1f}/s x {cost:.4f} ms = {delta:+.3f} ms a second")
+    lines = [f"  the game's work for our calls: {tb:.3f} -> {ta:.3f} ms a second ({ta - tb:+.3f})"
+             + (": " + "; ".join(moves) if moves else ": no kind moved")]
+    if ub is not None and ua is not None:
+        lines.append(f"  us, estimated (our Lua at the game's speed and the calls' own): {ub:.3f} -> {ua:.3f} ms a frame "
+                     f"({ua - ub:+.3f})")
+    return lines
+
+
 def moved(before, after, threshold_share, threshold_abs):
     return abs(after - before) > max(threshold_abs, threshold_share * max(before, after))
 
@@ -192,6 +244,7 @@ def compare(scenario, old_text, new_text):
     if ups:
         say.append("  dearer (cost moved here, or new work):")
         say.extend(ups)
+    say.extend(game_work_lines(old_text, new_text))
     totals = [sum(v[i] for k, v in d.items() if " > " not in k) for d in (b, a) for i in (1, 2, 3, 4)]
     g = lambda text: (re.search(r"garbage: ([\d.]+) KB a second", text) or [None, "?"])[1]
     say.append(f"  totals: changes {totals[0]:.1f} -> {totals[4]:.1f}/s, reads {totals[1]:.0f} -> {totals[5]:.0f}/s, "
