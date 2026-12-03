@@ -747,6 +747,7 @@ local function SpanName(name, on, cutL, cutR)
 			return
 		end
 		local p = points[1]
+		if not p then return end -- (no points at all, but cut: nothing to hang it by)
 		local point, rel, relPoint = p[1], p[2], p[3]
 		if type(point) ~= "string" or type(relPoint) ~= "string" then return end
 		-- (Across the bar you see: Classic's container is wider than its bar, run qde5d.)

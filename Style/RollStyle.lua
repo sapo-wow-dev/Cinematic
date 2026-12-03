@@ -36,6 +36,10 @@ function ns.CreateRollStylePanel(kit)
 
 	local switch = kit.PageSwitch(content, "rollStyle", L["Enable Page"],
 		L["When on, the window looks the way this page sets it. When off, it uses Roll Vision's usual look."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "rollStyle")
 
@@ -129,6 +133,8 @@ function ns.CreateRollStylePanel(kit)
 		Marked)
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Roll Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Roll Style", L["Roll Vision"])
 end

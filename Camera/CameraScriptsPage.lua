@@ -1099,6 +1099,11 @@ function ns.CreateCameraScriptsPanel(kit)
 			if ns.CameraRowsChanged then ns.CameraRowsChanged() end
 		end)
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. page.Pick and the
+	-- rest come with it: ns.ShowCameraScript shows the page first, which makes
+	-- it. Not indented a step more, to keep the change small.)
+	local function MakeBody()
 	-- The camera's name, and the list it drops down: over the page (a dim
 	-- layer under it takes a click outside to close it), every camera in two
 	-- columns, a box to find one, then yours, New camera and Import.
@@ -1968,6 +1973,8 @@ function ns.CreateCameraScriptsPanel(kit)
 		if not page.script and not page.own then page.Pick("cozy") elseif page.own then page.Pick(page.own)
 		else page.Pick(page.id) end
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Camera Scripts", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Camera Scripts", L["Scripts"])
 end
@@ -1977,6 +1984,10 @@ end
 -- a Repeat's or Together's in brackets).
 function ns.ShowCameraScript(id)
 	ns.ShowHubPage("Camera Scripts")
+	-- (Its body made first, if showing it didn't: made on first open, lazyPages.)
+	if not page.Pick and page.canvas and ns.MakeLazyPages then
+		ns.MakeLazyPages("a script shown", { { canvas = page.canvas } })
+	end
 	if page.Pick then page.Pick(id) end
 end
 function ns.CameraScriptSummary(script)

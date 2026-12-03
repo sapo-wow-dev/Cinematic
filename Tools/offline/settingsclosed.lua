@@ -50,6 +50,25 @@ local names = Listed()
 Check(#names == 0, "after login no page counts as shown" .. (#names > 0 and (": " .. table.concat(names, ", ")) or ""))
 Check(not ns.OurSettingsShown(), "after login: settings not open")
 
+-- A page made on first open (Keybinds: its own OnShow and OnHide, set as
+-- it's made), shown, hidden and shown again: counted as shown each time and
+-- not once hidden. (Set on the canvas, they dropped the login hooks that
+-- count it, ns.WatchSettingsCanvas's: lazyPages.Add keeps them apart, 2026-12-03.)
+local keybinds = ns.settingsCanvases and ns.settingsCanvases.Keybinds
+Check(keybinds ~= nil, "the Keybinds page found")
+if keybinds then
+	for round = 1, 2 do
+		keybinds:Show()
+		local ok, err = pcall(keybinds:GetScript("OnShow"), keybinds)
+		Check(ok, ("Keybinds shown (%d): its OnShow ran%s"):format(round, ok and "" or (": " .. tostring(err))))
+		Check(ns.OurSettingsShown(), ("Keybinds shown (%d): settings open"):format(round))
+		keybinds:Hide()
+		ok, err = pcall(keybinds:GetScript("OnHide"), keybinds)
+		Check(ok, ("Keybinds hidden (%d): its OnHide ran%s"):format(round, ok and "" or (": " .. tostring(err))))
+		Check(not ns.OurSettingsShown(), ("Keybinds hidden (%d): settings not open"):format(round))
+	end
+end
+
 -- The pages made when first needed, too.
 Check(ns.MakeLazyPages ~= nil, "ns.MakeLazyPages found")
 if ns.MakeLazyPages then ns.MakeLazyPages("test") end

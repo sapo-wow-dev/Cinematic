@@ -451,8 +451,13 @@ do
 end
 
 -- /cine debug atmosphere on the stand-in. (Its page opened first, so the
--- buttons are made: a click runs its OnClick, as the game's does.)
+-- buttons are made: a click runs its OnClick, as the game's does. The pages
+-- made on first open made first too: the Weather page's buttons are on one.)
+if ns.MakeLazyPages then ns.MakeLazyPages("atmopreview test") end
 ns.OpenOptions("Effects")
+-- (Its body made on first open since 2026-12-03, lazyPages: the game's
+-- OnShow makes it; the stand-in's Show runs no scripts, so made here.)
+ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases.Effects } })
 for _, button in ipairs(ns.effectPreviewButtons or {}) do
 	button.Click = function(self) self:GetScript("OnClick")(self) end
 end

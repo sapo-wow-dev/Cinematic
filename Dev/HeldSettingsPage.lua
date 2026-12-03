@@ -111,6 +111,8 @@ function ns.CreateHeldSettingsPage(kit)
 	local intro = kit.PageIntro(content, title, "Every game setting the addon changes for a while and puts " ..
 		"back after (ns.ApplyCVarSet), one row per setting of each set. Click a heading to sort by it. Name a new " ..
 		"set with ns.CVarSet where it's made, or it shows as (no label).")
+	-- The rest is made on first open (2026-12-03).
+	local function MakeBody()
 	local summary = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	summary:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
 	summary:SetJustifyH("LEFT")
@@ -255,6 +257,8 @@ function ns.CreateHeldSettingsPage(kit)
 	end)
 	grid:SetScript("OnSizeChanged", function() if canvas:IsShown() then Refresh() end end)
 	canvas:SetScript("OnShow", kit.PageShown(Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Held Game Settings", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Held Game Settings", "Held Game Settings")
 end

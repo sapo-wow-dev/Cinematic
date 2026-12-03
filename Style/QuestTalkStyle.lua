@@ -27,6 +27,10 @@ function ns.CreateQuestTalkStylePanel(kit)
 
 	local switch = kit.PageSwitch(content, "questTalkStyled", L["Enable Page"],
 		L["When on, the dialogue looks the way this page sets it. When off, it uses the game's parchment."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "questTalk")
 
@@ -126,6 +130,8 @@ function ns.CreateQuestTalkStylePanel(kit)
 		L["Number keys pick a reply and Space moves on, outside fights."])
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Quest Talk Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Quest Talk Style", L["Dialogue"])
 end

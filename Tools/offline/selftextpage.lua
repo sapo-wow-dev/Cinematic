@@ -144,6 +144,13 @@ local pageKit = setmetatable({
 	end,
 }, { __index = kit })
 local ok, err = pcall(ns.CreateSelfTextStylePanel, pageKit)
+-- (Its body is made on first open, Options.lua's lazyPages: this one, the last
+-- page by that name still waiting, made now.)
+local waiting
+for _, entry in ipairs(ns.lazySettingsPages or {}) do
+	if entry.name == "Self Text Style" and not entry.made then waiting = entry end
+end
+if ok and waiting then ok, err = pcall(waiting.Make, "selftextpage test") end
 -- (A kind's Look panel is made on first open: damage's made here, its rows noted.)
 if ok and ns.selfTextPage and ns.selfTextPage.KindLook then ok, err = pcall(ns.selfTextPage.KindLook, "damage") end
 ns.StyleRows = realRows

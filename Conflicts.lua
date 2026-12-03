@@ -268,9 +268,13 @@ function ns.CreateConflictsPanel(kit)
 	local title = kit.Label(content, "GameFontNormalLarge", L["Addon Conflicts"])
 	title:SetPoint("TOPLEFT", 16, -16)
 	local intro = kit.PageIntro(content, title, L["Pick whose version plays for features your other addons also have."])
+	local Build -- (made with the body, below)
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local rows, headers = {}, {}
-	local Build
 	local function Pick(row, pick)
 		ns.SetConflictPick(row, pick)
 		Build()
@@ -393,8 +397,10 @@ function ns.CreateConflictsPanel(kit)
 		kit.Refresh()
 		Build()
 	end, content))
+	end
+	ns.LazyPageBody(canvas, PAGE, MakeBody)
 	ns.ConflictsChanged = function()
-		if canvas:IsVisible() then Build() end
+		if Build and canvas:IsVisible() then Build() end
 	end
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, PAGE)

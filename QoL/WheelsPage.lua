@@ -282,7 +282,9 @@ local function Top(kit, content, info)
 	return text
 end
 
-local function Finish(kit, canvas, content, info, RefreshPage, OnHide)
+-- The end of a page's body: its scripts. (Its UPDATE_BINDINGS only draws
+-- its own key buttons again: made with the body, 2026-12-03.)
+local function Finish(kit, canvas, content, RefreshPage, OnHide)
 	canvas:RegisterEvent("UPDATE_BINDINGS")
 	canvas:SetScript("OnEvent", kit.RefreshKeybinds)
 	canvas:SetScript("OnShow", kit.PageShown(function()
@@ -293,6 +295,11 @@ local function Finish(kit, canvas, content, info, RefreshPage, OnHide)
 		kit.StopListening()
 		if OnHide then OnHide() end
 	end)
+end
+-- A page in the list, its body (MakeBody: all but its Top) made the first
+-- time it's needed, not at login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md.
+local function Register(kit, canvas, info, MakeBody)
+	ns.LazyPageBody(canvas, info.label, MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, info.label, L[info.title])
 end
@@ -317,6 +324,8 @@ end
 local function MasterPage(kit, info)
 	local canvas, content = kit.CreateScrollPage(true)
 	local text = Top(kit, content, info)
+	-- (Not indented a step more, to keep the change small; the same below.)
+	local function MakeBody()
 	local keyLabel = KeyRow(kit, content, text, info.action)
 	local header = kit.Header(content, L["Wheels on it"], keyLabel, -24)
 	local rows = {} -- by key (made as each wheel first shows up)
@@ -421,7 +430,9 @@ local function MasterPage(kit, info)
 		end
 		return entries()
 	end
-	Finish(kit, canvas, content, info, refreshMaster)
+	Finish(kit, canvas, content, refreshMaster)
+	end
+	Register(kit, canvas, info, MakeBody)
 end
 
 -- A command's box: a few lines' room in a dark well, a click anywhere on it
@@ -878,6 +889,7 @@ end
 local function WheelPage(kit, info)
 	local canvas, content = kit.CreateScrollPage(true)
 	local text = Top(kit, content, info)
+	local function MakeBody()
 	local keyLabel = KeyRow(kit, content, text, info.action)
 	local onMaster = kit.Check(content, nil, L["On the master wheel"],
 		L["Puts this wheel's icon on the master wheel."],
@@ -927,7 +939,7 @@ local function WheelPage(kit, info)
 			preview:SetEntries(info.Entries())
 		end
 	end
-	Finish(kit, canvas, content, info, RefreshPage, function()
+	Finish(kit, canvas, content, RefreshPage, function()
 		if picker then picker:Hide() end
 		HideTester()
 		if dirty then
@@ -935,6 +947,8 @@ local function WheelPage(kit, info)
 			ns.ApplyWheelExtras(info.key)
 		end
 	end)
+	end
+	Register(kit, canvas, info, MakeBody)
 end
 
 -- Your wheels: New wheel and Import a wheel, a row of the ones you've made,
@@ -944,6 +958,7 @@ end
 local function YourWheelsPage(kit, info)
 	local canvas, content = kit.CreateScrollPage(true)
 	local text = Top(kit, content, info)
+	local function MakeBody()
 	local MAX, MAX_SLOTS = ns.CUSTOM_WHEEL_MAX, ns.CUSTOM_WHEEL_SLOTS
 	local DEFAULT_ICON = ns.CUSTOM_WHEEL_DEFAULT_ICON
 	local selected -- the wheel being edited
@@ -1173,11 +1188,13 @@ local function YourWheelsPage(kit, info)
 		end
 		if kit.FitContentHeight then kit.FitContentHeight(content) end
 	end
-	Finish(kit, canvas, content, info, RefreshPage, function()
+	Finish(kit, canvas, content, RefreshPage, function()
 		picker:Hide()
 		HideTester()
 		Apply()
 	end)
+	end
+	Register(kit, canvas, info, MakeBody)
 end
 
 -- (Options.lua, once the language is known, with the helpers it shares.)

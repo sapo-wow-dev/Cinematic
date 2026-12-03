@@ -565,6 +565,9 @@ function ns.CreateWindGuidePanel(kit)
 	local switch = kit.PageSwitch(content, "windGuide", L["Enable Page"],
 		L["On: everything below works as ticked. Off: none of it does, and each keeps its tick for " ..
 		"when you turn this back on."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local function Tick(key, label, tip)
 		return stack:Add(kit.Check(content, key, label, tip, function(value)
@@ -718,6 +721,8 @@ function ns.CreateWindGuidePanel(kit)
 			L["How fast they travel to the waypoint, next to the style's own speed."] })
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Wind Guide", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Wind Guide")
 end

@@ -90,6 +90,9 @@ end
 -- name. (Some pages make their rows as they first show, the Nameplate
 -- Style grid: their button is looked for again once the page is open.)
 local function Pages()
+	-- (Every page made first: their bodies, previews and Look buttons wait
+	-- for a first open now, Options.lua's lazyPages, 2026-12-03.)
+	if ns.MakeLazyPages then ns.MakeLazyPages("look dock test") end
 	local list, seen = {}, {}
 	local function Add(canvas, name)
 		if not canvas or seen[canvas] then return end

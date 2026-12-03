@@ -246,7 +246,9 @@ local function CreateSocialsPanel(kit)
 	local last = Heading(kit, content, L["Socials"],
 		L["Where to find Cinematic outside the game. Click a link and press Ctrl+C to copy it, " ..
 		"then paste it into your browser."])
-	LinkRows(kit, content, last, SOCIALS)
+	-- (The links made the first time the page is needed, not at login:
+	-- lazyPages, 2026-12-03.)
+	ns.LazyPageBody(canvas, "Socials", function() LinkRows(kit, content, last, SOCIALS) end)
 
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Socials")
@@ -309,16 +311,20 @@ local function CreateThanksPanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local last = Heading(kit, content, L["Thanks"],
 		L["Cinematic is better for the players who tested it, reported bugs and sent ideas. Thank you!"])
-	-- (Sapo's sign-off: as written, not translated.)
-	local signOff = kit.Label(content, "GameFontHighlightSmall", "\"Keep yer feet on the ground!\" -Sapo")
-	signOff:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -6)
-	signOff:SetTextColor(0.6, 0.6, 0.6)
-	last = signOff
-	for i, name in ipairs(THANKS) do
-		local line = kit.Label(content, "GameFontHighlight", name)
-		line:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, i == 1 and -18 or -8)
-		last = line
-	end
+	-- (The names made the first time the page is needed, not at login:
+	-- lazyPages, 2026-12-03.)
+	ns.LazyPageBody(canvas, "Thanks", function()
+		-- (Sapo's sign-off: as written, not translated.)
+		local signOff = kit.Label(content, "GameFontHighlightSmall", "\"Keep yer feet on the ground!\" -Sapo")
+		signOff:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -6)
+		signOff:SetTextColor(0.6, 0.6, 0.6)
+		last = signOff
+		for i, name in ipairs(THANKS) do
+			local line = kit.Label(content, "GameFontHighlight", name)
+			line:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, i == 1 and -18 or -8)
+			last = line
+		end
+	end)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Thanks")
 end
@@ -343,6 +349,10 @@ local function CreateHelpPanel(kit)
 	local last = Heading(kit, content, L["Help"],
 		L["Stuck, or something looks wrong? Read up in the guide, or report it to us. Click a link and press " ..
 		"Ctrl+C to copy it, then paste it into your browser (addons can't open one)."])
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03. Not indented a step more, to keep the
+	-- change small.)
+	ns.LazyPageBody(canvas, "Help", function()
 	-- (The names as shown: translated here, as SOCIALS' are kept as they are.)
 	local links = {}
 	for i, link in ipairs(HELP_LINKS) do
@@ -385,6 +395,7 @@ local function CreateHelpPanel(kit)
 	Button(L["Open the Profiler"], slowText, function() ns.OpenOptions("Profiler") end)
 
 	canvas:SetScript("OnShow", kit.PageShown(function() end, content))
+	end)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Help")
 end

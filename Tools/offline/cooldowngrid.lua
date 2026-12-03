@@ -222,6 +222,8 @@ do
 	ns.CooldownManagerSpells = function()
 		return { { id = IMMOLATE, group = "essential" }, { id = CORRUPTION, group = "essential" }, { id = AGONY, group = "essential" } }
 	end
+	-- (The page's body made on first open since 2026-12-03, lazyPages: made here, as opening it does.)
+	ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Cooldown Manager"] } })
 	local okShow, err = pcall(ns.CdmShowSpells, "essential")
 	Check("page shows the Essential grid", okShow, err)
 	local grid, button = ns.CdmPageGrid()

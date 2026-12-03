@@ -1418,6 +1418,10 @@ function ns.CreateWhyPanel(kit)
 		"Recent lists what came and went."])
 	local switch = kit.PageSwitch(content, "whyPage", L["Enable Page"],
 		L["Turns this page, the /cine why window and Pick a frame on or off."], intro, SwitchedOff)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. The /cine why
+	-- window has its own list. Not indented a step more, to keep the change small.)
+	local function MakeBody()
 	local host = CreateFrame("Frame", nil, content)
 	host:SetPoint("TOPLEFT", switch, "BOTTOMLEFT", 2, -12)
 	host:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -16, 12)
@@ -1433,6 +1437,12 @@ function ns.CreateWhyPanel(kit)
 		AwayWithSettings()
 		ns.ShowWhyWindow()
 	end })
+	-- (Made as the page first shows: the list's OnShow (filled at once) run as
+	-- if shown after, its hook being set only now. Hidden, it runs as it shows.)
+	host:Hide()
+	host:Show()
+	end
+	ns.LazyPageBody(canvas, "Why showing", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Why showing", L["Why Is It Showing?"])
 end

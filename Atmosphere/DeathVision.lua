@@ -400,6 +400,9 @@ function ns.CreateDeathVisionPanel(kit)
 		L["The world dims and goes cold while you're dead, and dark edges close in. It shows with the death camera."])
 	local switch = kit.PageSwitch(content, "deathScreen", L["Enable Page"],
 		L["Turns Death Vision on or off."], intro)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local function On() return ns.GetDB() and ns.GetDB().deathScreen end
 
@@ -456,6 +459,8 @@ function ns.CreateDeathVisionPanel(kit)
 	stack:Add(holder, "label")
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Death Vision", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Death Vision")
 end

@@ -509,6 +509,11 @@ function ns.CreateGeneralStylePanel(kit)
 	-- this page with only the box.
 	canvas.loadStyleBox = ns.LoadPartBox(content, title, intro, "style", ns.STYLE_LOAD_TEXTS())
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small. Interface Recolor and Overrides
+	-- show its preview: their builds make it first, ns.MakeStyleGeneralPage.)
+	local function MakeBody()
 	-- (Only the pages this client has: one it lacks, like Roll Vision with no
 	-- loot history, never set its defaults. Each band (group) a tab.)
 	local pages, sections = {}, {}
@@ -614,6 +619,8 @@ function ns.CreateGeneralStylePanel(kit)
 		kit.Refresh()
 		TabsShown()
 	end, content))
+	end
+	ns.MakeStyleGeneralPage = ns.LazyPageBody(canvas, "Style General", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Style General", L["General"])
 end
@@ -637,6 +644,11 @@ function ns.CreateStyleThemesPanel(kit)
 		if ns.themesStylePreview then ns.themesStylePreview:Refresh() end
 	end
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small. Its hub tiles make it first.)
+	local ShowPart -- (made with the body)
+	local function MakeBody()
 	local stack = kit.Stack(intro, "label")
 	-- (The rotating preview, General's screens, under the intro: over the theme
 	-- picker and Quick Settings both.)
@@ -745,21 +757,27 @@ function ns.CreateStyleThemesPanel(kit)
 	quickHeader:SetPoint("TOPLEFT", hosts[2], "TOPLEFT", 0, 0)
 	-- Each part a hub tile, both hidden under the Style hub's icon (tabOf),
 	-- picked by the Themes row over the title.
-	local function ShowPart(i)
+	ShowPart = function(i)
 		PickPart(i)
 		ShowStyleTab(i)
 	end
-	canvas.hubTabs = {
-		{ name = "Style Themes", icon = "Interface\\Icons\\INV_Misc_Gear_08", label = "Themes",
-			onSelect = function() ShowPart(1) end },
-		{ name = "Style Quick", icon = "Interface\\Icons\\INV_Misc_Gear_08", label = "Quick Settings", own = true,
-			tabOf = "Style General", onSelect = function() ShowPart(2) end },
-	}
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		kit.Refresh()
 		TabsShown()
 	end, content))
+	end
+	local MakeThemes = ns.LazyPageBody(canvas, "Style Themes", MakeBody)
+	local function Pick(i)
+		MakeThemes("its tab picked")
+		if ShowPart then ShowPart(i) end
+	end
+	canvas.hubTabs = {
+		{ name = "Style Themes", icon = "Interface\\Icons\\INV_Misc_Gear_08", label = "Themes",
+			onSelect = function() Pick(1) end },
+		{ name = "Style Quick", icon = "Interface\\Icons\\INV_Misc_Gear_08", label = "Quick Settings", own = true,
+			tabOf = "Style General", onSelect = function() Pick(2) end },
+	}
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Style Themes", L["Themes"])
 end

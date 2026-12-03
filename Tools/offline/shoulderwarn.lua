@@ -11,7 +11,9 @@ local function Check(name, ok, detail)
 end
 
 local client = arg and arg[1] or "forever"
-local _, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+-- (The page's body is made on first open since 2026-12-03: made here first.)
+if ns.MakeLazyPages then ns.MakeLazyPages("shoulderwarn test") end
 
 -- Every font string's text, anywhere under any frame.
 local function Find(text)

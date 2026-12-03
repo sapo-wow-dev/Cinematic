@@ -462,7 +462,16 @@ function ns.CreateProfilerPanel(kit)
 	title:SetPoint("TOPLEFT", 16, -16)
 	local intro = kit.PageIntro(content, title,
 		L["Shows how much of your computer's time Cinematic uses."])
+	-- The switch (Clear all data beside it: below).
+	local Refresh -- (made with the body, below)
+	local switch = kit.PageSwitch(content, "profilerPage", L["Enable Page"],
+		L["Turn on to track and record the addon's CPU use."], intro,
+		function() if Refresh then Refresh() end end)
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local function Text(parent, font, anchor, x, y)
 		local fs = parent:CreateFontString(nil, "ARTWORK", font or "GameFontHighlightSmall")
 		fs:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x or 0, y or -6)
@@ -594,11 +603,7 @@ function ns.CreateProfilerPanel(kit)
 		return tableFrame
 	end
 
-	-- The switch, and Clear all data beside it.
-	local Refresh -- (below)
-	local switch = kit.PageSwitch(content, "profilerPage", L["Enable Page"],
-		L["Turn on to track and record the addon's CPU use."], intro,
-		function() Refresh() end)
+	-- Clear all data, beside the switch.
 	StaticPopupDialogs.CINEMATIC_PROFILER_CLEAR = {
 		text = L["Clear the Profiler's graph and its last recording, here and in what's saved? (The game's own " ..
 			"figures for each addon start again only when the game does.)"],
@@ -1164,8 +1169,13 @@ function ns.CreateProfilerPanel(kit)
 		record:SetText(busy and L["Stop"] or L["Record"])
 		record:SetEnabled(on or busy)
 	end
-	canvas:SetScript("OnShow", kit.PageShown(Refresh, content))
-	canvas:HookScript("OnShow", function() onSample = DrawGraph end)
+	-- (One OnShow, not a HookScript for the graph's samples: lazyPages runs the
+	-- script the body set on its first show, not hooks on it.)
+	local pageShown = kit.PageShown(Refresh, content)
+	canvas:SetScript("OnShow", function(...)
+		pageShown(...)
+		onSample = DrawGraph
+	end)
 	canvas:SetScript("OnHide", function() onSample = nil end)
 	-- (The addons' figures, and whether a recording's running, read again
 	-- every second while the page shows and is on: reading them costs
@@ -1189,6 +1199,8 @@ function ns.CreateProfilerPanel(kit)
 	end)
 	-- (The graph's width is only known once laid out.)
 	graph:SetScript("OnSizeChanged", DrawGraph)
+	end
+	ns.LazyPageBody(canvas, "Profiler", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Profiler")
 end

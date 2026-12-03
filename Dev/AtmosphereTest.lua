@@ -161,6 +161,8 @@ ns.TestKit.Define({
 			r:Verdict(here ~= nil and left == 0, ("%d weather or view distance button(s) left here"):format(left))
 		end },
 		{ key = "weatherpage", title = "Weather page opened", seconds = 3, run = function(r)
+			-- (Its controls are made on first open, Options.lua's lazyPages: made now, to list them.)
+			if ns.MakeLazyPages then ns.MakeLazyPages("atmosphere test", { { canvas = ns.SettingsPageCanvas("Weather") } }) end
 			local wanted = { { "weather" } }
 			if ns.weatherPreviewPick then wanted[#wanted + 1] = { "weather pick", ns.weatherPreviewPick } end
 			if C_Weather and C_Weather.GetCurrentWeather and GetCVar("horizonStart") ~= nil then
@@ -171,6 +173,8 @@ ns.TestKit.Define({
 		end },
 		{ key = "stylepage", title = "Weather Style page opened", seconds = 3, run = function(r)
 			if not ns.CreateWeatherStylePanel then return r:Skip("Style isn't loaded") end
+			-- (Made on first open: made now, its picture read below.)
+			if ns.MakeLazyPages then ns.MakeLazyPages("atmosphere test", { { canvas = ns.SettingsPageCanvas("Weather Style") } }) end
 			Page(r, "Weather Style", "Weather Style page", { { "picture", ns.weatherStylePreview } })
 			local panes = ns.weatherStylePreview and ns.weatherStylePreview.panes or {}
 			local tinted = 0

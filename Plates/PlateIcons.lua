@@ -198,6 +198,10 @@ function ns.CreatePlateIconsPage(kit)
 	local intro = kit.PageIntro(content, title, L["Class and role icons beside players' health bars on their nameplates."])
 	local switch = kit.PageSwitch(content, "handlePlateIcons", L["Enable Page"],
 		L["Turns this page's icons on or off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local header = stack:Header(content, L["Show in"])
 	local ROWS = {
@@ -227,6 +231,8 @@ function ns.CreatePlateIconsPage(kit)
 	kit.Tooltip(size, L["How big the class and role icons are."])
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Plate Icons", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Plate Icons", L["Nameplate Icons"])
 end

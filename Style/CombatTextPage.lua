@@ -110,6 +110,10 @@ function ns.CreateCombatTextStylePanel(kit)
 	local function Changed() ns.RefreshCombatTextStyle() end
 	local switch = kit.PageSwitch(content, "combatTextStyle", L["Enable Page"],
 		L["Turns this page's combat text on or off."], warnText, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "combatTextStyle")
 	local function Ours(db) return rows.On(db) and db.combatTextNumbers end
@@ -1092,6 +1096,8 @@ function ns.CreateCombatTextStylePanel(kit)
 		kit.Refresh()
 		TabsShown()
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Combat Text Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Combat Text Style", L["Combat Text Style"])
 end

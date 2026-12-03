@@ -1182,6 +1182,10 @@ function ns.CreateActionBarStylePanel(kit)
 
 	local switch = kit.PageSwitch(content, "abStyle", L["Enable Page"],
 		L["Turns this page's action button look on or off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "abStyle")
 
@@ -1214,6 +1218,8 @@ function ns.CreateActionBarStylePanel(kit)
 	})
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Action Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Action Style", L["Action Bar Style"])
 end

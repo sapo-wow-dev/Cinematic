@@ -174,6 +174,9 @@ local function RunClient(client)
 	end
 	local before = {}
 	for _, key in ipairs({ "healVision", "healVisionKeepAuras", "healVisionMinAlpha" }) do before[key] = db[key] end
+	-- (The page's body made on first open since 2026-12-03, lazyPages: the game's
+	-- OnShow makes it as the test opens it; the stand-in's Show runs no scripts.)
+	ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Heal Vision"] } })
 	ns.HandleSlash("debug healauras")
 	Advance(20)
 	combat = true

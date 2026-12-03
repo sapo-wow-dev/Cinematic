@@ -1345,6 +1345,8 @@ function ns.CreateDemoHubPage(kit)
 		"Scripts run a shot on their own and put everything back as they end. Run one from here (the " ..
 		"settings close first) or from the Demo Hub window, which stays out of the way: /cine demo opens it, " ..
 		"/cine demo <name> runs one, /cine demo stop stops it.")
+	-- The rest is made on first open (2026-12-03; RefreshHub skips pageStop till then).
+	local function MakeBody()
 	pageStop = ns.PanelButton(content)
 	pageStop:SetSize(70, 22)
 	pageStop:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
@@ -1364,10 +1366,13 @@ function ns.CreateDemoHubPage(kit)
 	local holder = CreateFrame("Frame", nil, content)
 	holder:SetPoint("TOPLEFT", open, "BOTTOMLEFT", 0, -10)
 	holder:SetSize(560, BuildList(holder, 560, true))
-	canvas:HookScript("OnShow", function()
+	-- (Set, not hooked: the first show runs the OnShow the body set; the canvas has no other.)
+	canvas:SetScript("OnShow", function()
 		RefreshHub()
 		kit.FitContentHeight(content)
 	end)
+	end
+	ns.LazyPageBody(canvas, "Demo Commands", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Demo Commands", "Demo Commands")
 end

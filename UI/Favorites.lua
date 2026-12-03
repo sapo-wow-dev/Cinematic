@@ -428,6 +428,12 @@ function ns.CreateFavoritesPage(kit)
 	title:SetPoint("TOPLEFT", 16, -16)
 	local intro = kit.PageIntro(content, title,
 		L["Your favorite places. The star left of a page's search box adds the page, open at its tab."])
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Its line in the
+	-- left list stays from login (RegisterSubpage, below); the stars are each
+	-- page's own; a star or rename before it's made paints no tiles
+	-- (PaintTiles nil till then). Not indented a step more, to keep the change small.)
+	local function MakeBody()
 	local note = kit.Label(content, "GameFontHighlightSmall", "")
 	note:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
 	note.searchSkip = true
@@ -568,17 +574,21 @@ function ns.CreateFavoritesPage(kit)
 		content:SetHeight(120 + math.ceil(math.max(#list, 1) / perRow) * (TILE_H + GAP))
 	end
 	grid:SetScript("OnSizeChanged", function() PaintTiles() end)
-	-- (and again a frame later, the page's sizes settled by then: the grid
-	-- has no place on its first show)
-	canvas:HookScript("OnShow", function()
-		PaintTiles()
-		C_Timer.After(0, function() if canvas:IsVisible() then PaintTiles() end end)
-	end)
 	-- (every icon the game has, as wheels and cameras pick theirs: a pick
 	-- sets the icon of the favorite it was opened for)
 	if ns.IconBrowser then
 		picker = ns.IconBrowser(canvas, function(place, icon) ns.FavoriteSetIcon(place, icon) end)
 	end
+	-- (and again a frame later, the page's sizes settled by then: the grid
+	-- has no place on its first show)
+	-- (Set, not hooked: lazyPages runs the OnShow the body set on its first
+	-- show. The page has no other.)
+	canvas:SetScript("OnShow", function()
+		PaintTiles()
+		C_Timer.After(0, function() if canvas:IsVisible() then PaintTiles() end end)
+	end)
+	end
+	ns.LazyPageBody(canvas, "Favorites", MakeBody)
 	-- (Hidden till the settings show it, as every page: left shown, with no
 	-- parent yet, it counted as "settings open" from login, so the idle
 	-- checks never slowed. Tools/offline/settingsclosed.lua, 2026-11-22.)

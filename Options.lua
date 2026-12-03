@@ -1471,8 +1471,18 @@ end
 -- A setting's control made again on parent, as its own page has it (its
 -- tip, its greying): changed(value) after each change. Nil for a setting
 -- with no control remembered.
+-- (The pages whose controls the Scripts page's steps show, once they wait
+-- for their first open, lazyPages: Camera Settings, Effects (Haze strength).
+-- Each made, in turn, until the key's control is there; once each.)
+-- (On ns, not a local: this file's main chunk is at the 200 locals cap.)
+ns.lazyControlSources = {}
 function ns.SettingControl(key, parent, changed)
 	local made = settingMakers[key]
+	for i = 1, #ns.lazyControlSources do
+		if made then break end
+		ns.lazyControlSources[i]("a setting's control on the Scripts page")
+		made = settingMakers[key]
+	end
 	if not made then return nil end
 	local control = made.make(parent, changed)
 	if not control then return nil end
@@ -2033,22 +2043,39 @@ function lazyPages.Add(canvas, name, build)
 				ended - started))
 		end
 	end
-	-- (The page's own OnShow, set as it's made, runs straight after. Not when
-	-- the build set none: then GetScript can hand back the game's own caller
-	-- of this one, its OnShow with a HookScript on it (the gamepad UI's), and
-	-- calling it called this again, a C stack overflow, a player's log,
-	-- 2026-11-26. So once in, a second call goes no further.)
+	-- (The page's own OnShow, set as it's made, kept here and run straight
+	-- after, every show: set on the canvas it would drop the hooks put on it at
+	-- login (ns.WatchSettingsCanvas's, for ns.OurSettingsShown; the gamepad
+	-- UI's), as the stand-in has it, 2026-12-03, when every page went this way.
+	-- Once in, a second call goes no further: the game's own caller of this
+	-- one, with a HookScript on it, called it again, a C stack overflow, a
+	-- player's log, 2026-11-26.)
+	-- (Its OnHide the same way: Keybinds' stops listening for a key.)
+	local ownShow, ownHide
+	local SetScript = canvas.SetScript
+	canvas.SetScript = function(self, script, fn, ...)
+		if self == canvas and script == "OnShow" then
+			ownShow = fn
+			return
+		elseif self == canvas and script == "OnHide" then
+			ownHide = fn
+			return
+		end
+		return SetScript(self, script, fn, ...)
+	end
+	canvas:HookScript("OnHide", function(self, ...)
+		if ownHide then ownHide(self, ...) end
+	end)
 	local inFirstShow = false
 	local function FirstShow(self, ...)
 		if inFirstShow then return end
 		inFirstShow = true
 		local ok, err = pcall(Make, "opened")
-		local onShow = ok and self:GetScript("OnShow")
-		if onShow and onShow ~= FirstShow then ok, err = pcall(onShow, self, ...) end
+		if ok and ownShow then ok, err = pcall(ownShow, self, ...) end
 		inFirstShow = false
 		if not ok then error(err, 0) end
 	end
-	canvas:SetScript("OnShow", FirstShow)
+	SetScript(canvas, "OnShow", FirstShow)
 	lazyPages.list[#lazyPages.list + 1] = Make
 	entry.Make, entry.name = Make, name
 	entry.canvas = canvas
@@ -5208,7 +5235,12 @@ local function CreateRevealPanel()
 	-- (Its own settings keep the CineMode page's name, the General tab's the
 	-- main page's: ns.PageSettings, the profile modules' addresses.)
 	canvas.pageName = "CineMode"
+	local PickTab -- (the body's: ns.OpenCineModeOverview picks the first tab)
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	-- The header, the old main page's: Cinematic, its "?" and version, and
 	-- at the right the active profile and Reset addon.
 	local HEADER_H = 34
@@ -5255,7 +5287,7 @@ local function CreateRevealPanel()
 		{ "Camera", L["Camera"], L["The camera coming alive."] },
 	}
 	local SETTINGS_TAB = #SECTIONS + 1
-	local overview, host, PickTab, FillOverview
+	local overview, host, FillOverview
 	local picked = 1 -- (the tab shown, kept while the game runs)
 	local tabList = {}
 	-- (Each hub's tab a container, 2026-11-17: a right-click turns off every
@@ -6329,11 +6361,21 @@ local function CreateRevealPanel()
 		C_Timer.After(0, function() FitContentHeight(content) end)
 	end
 	PickTab(picked)
+	-- (Reset page down beside the title, out of the header's line, where
+	-- Reset addon is; shown on the Settings tab only.)
+	if canvas.resetButton then
+		canvas.resetButton:ClearAllPoints()
+		canvas.resetButton:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+		canvas.resetButton:SetPoint("TOP", title, "TOP", 0, 4)
+		canvas.resetButton:SetShown(picked == SETTINGS_TAB)
+	end
 
 	canvas:SetScript("OnShow", PageShown(function()
 		Refresh()
 		if picked ~= SETTINGS_TAB then FillOverview() end
 	end, content))
+	end
+	local MakeReveal = lazyPages.Add(canvas, "CineMode", MakeBody)
 	canvas:Hide()
 	-- The main page, top of Cinematic's list (no CineMode line of its own:
 	-- ns.OpenOptions("CineMode") lands here). First in the search's pages.
@@ -6350,16 +6392,10 @@ local function CreateRevealPanel()
 	elseif InterfaceOptions_AddCategory then
 		InterfaceOptions_AddCategory(canvas)
 	end
-	-- (Reset page down beside the title, out of the header's line, where
-	-- Reset addon is; shown on the Settings tab only.)
-	if canvas.resetButton then
-		canvas.resetButton:ClearAllPoints()
-		canvas.resetButton:SetPoint("RIGHT", content, "RIGHT", -16, 0)
-		canvas.resetButton:SetPoint("TOP", title, "TOP", 0, 4)
-		canvas.resetButton:SetShown(picked == SETTINGS_TAB)
-	end
-	-- (The welcome window's See Profile: the CineMode page on its first tab.)
+	-- (The welcome window's See Profile: the CineMode page on its first tab,
+	-- made first.)
 	function ns.OpenCineModeOverview()
+		MakeReveal("the welcome window")
 		PickTab(1)
 		ns.OpenOptions("CineMode")
 	end
@@ -6393,6 +6429,11 @@ local function CreateBuffsPanel()
 		icon = "Interface\\Icons\\Spell_Holy_WordFortitude", titles = { L["Show Advanced"] },
 		switchLabel = "Show Advanced" })
 	ns.LinkPointer(content, { "buffs" })
+
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	-- (Made before the switch, under the page's intro: onto the tab, at its top.)
 	buffPeek:SetParent(tabHosts[1])
 	buffPeek:ClearAllPoints()
@@ -6610,6 +6651,8 @@ local function CreateBuffsPanel()
 		Refresh()
 		TabsShown()
 	end, content))
+	end
+	lazyPages.Add(canvas, "Buffs/debuffs", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Buffs/debuffs", L["Buffs/Debuffs"])
 end
@@ -7489,6 +7532,11 @@ local function CreateCameraSettingsPanel()
 	-- (Greyed with the camera modes' switch, which is on the Cameras page.)
 	RegisterPageSwitch(content, "cameraModes")
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md (2.5 MB on the
+	-- stand-in). Its controls are the Scripts page's too (ns.SettingControl
+	-- makes this page first). Not indented a step more, to keep the change small.)
+	local function MakeBody()
 	CreateFlightPanel()
 	CreateStandingPanel()
 	CreateCozyPanel()
@@ -7566,6 +7614,14 @@ local function CreateCameraSettingsPanel()
 		Refresh()
 		RelayoutCameraSections()
 	end)
+	end
+	-- (Without the camera scripts (ns.CameraSectionMoved) its hub icons are
+	-- its sections: made now, as before.)
+	if ns.CameraSectionMoved then
+		ns.lazyControlSources[#ns.lazyControlSources + 1] = lazyPages.Add(canvas, "Camera Settings", MakeBody)
+	else
+		MakeBody()
+	end
 	canvas:Hide()
 	-- In the Camera hub, an icon per camera, each showing just that camera.
 	local ICONS = {
@@ -7701,7 +7757,13 @@ local function CreateEffectsPanel()
 		L["How the game world looks in CineMode: vignette, inn glow and depth of field."])
 
 	local master = VisualEffectsSwitch(content, subtitle)
+	ATMOSPHERE_LOAD.beside = true -- (right of the page's switch, as Load Cameras)
+	canvas.loadAtmosphereBox = ns.LoadPartBox(content, title, subtitle, "atmosphere", ATMOSPHERE_LOAD)
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	-- Show in: the vignette's row, as the Standard Frames page's
 	-- (GridRows.lua): where and when it shows. A row off everywhere switches
 	-- it off (its own switch follows). (The letterbox's, tint's and, since
@@ -7843,9 +7905,9 @@ local function CreateEffectsPanel()
 		end
 	end
 
-	ATMOSPHERE_LOAD.beside = true -- (right of the page's switch, as Load Cameras)
-	canvas.loadAtmosphereBox = ns.LoadPartBox(content, title, subtitle, "atmosphere", ATMOSPHERE_LOAD)
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	end
+	ns.lazyControlSources[#ns.lazyControlSources + 1] = lazyPages.Add(canvas, "Effects", MakeBody)
 	canvas:Hide()
 	-- (Its own name, not "General": Quality of life has a General page. Shown as
 	-- Visual Effects in search, and General on its icon.)
@@ -8081,6 +8143,10 @@ local function CreateAudioPanel()
 	local music = PageSwitch(content, "musicInCinematic", L["Enable Page"],
 		L["Plays music when a camera starts in CineMode and fades it out when the UI returns."], subtitle)
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	-- One column, each slider on one line with its name (an inline stack, as on Graphics+).
 	local stack = Stack(music, "check", true)
 
@@ -8121,6 +8187,8 @@ local function CreateAudioPanel()
 		L["Fades music out once you leave the camera modes and move on."]), "check")
 
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	end
+	lazyPages.Add(canvas, "Audio", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Audio")
 end
@@ -8219,11 +8287,18 @@ local function CreateCamerasPanel()
 		L["In the camera modes, the minimap and quest tracker hover times and the buff and chat pop-up " ..
 		"times use their short defaults, so the view clears quickly."])
 	local switch = CameraModesSwitch(content, subtitle)
-	-- (Every camera as an icon, each opening a tab of its own: CameraManager.lua.)
-	ns.CameraManager(ns.lowHealthKit, canvas, content, title, subtitle, switch)
 	CAMERA_LOAD.beside = true -- (the cameras' icons under the intro)
 	canvas.loadCamerasBox = ns.LoadPartBox(content, title, subtitle, "cameras", CAMERA_LOAD)
-	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	-- (The cameras' icons, made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md.)
+	do
+		local cameraCanvas, cameraContent, cameraSwitch = canvas, content, switch -- (the Scenes page's below)
+		lazyPages.Add(canvas, "Cameras", function()
+			-- (Every camera as an icon, each opening a tab of its own: CameraManager.lua.)
+			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch)
+			cameraCanvas:SetScript("OnShow", PageShown(Refresh, cameraContent))
+		end)
+	end
 	canvas:Hide()
 	RegisterSubpage(canvas, "Cameras")
 
@@ -8245,6 +8320,55 @@ local function CreateCamerasPanel()
 	local LABELS = { Walk = L["Auto-walk (RP walk)"], Run = L["Auto-run"], Death = L["Die"],
 		Chat = L["NPCs you talk to"], ChatNearby = L["NPCs chatting nearby"] }
 	for _, event in ipairs(ns.EVENTS) do LABELS[event.key] = event.label end
+	-- (A trigger of your own: what starts it, "/cheer"; its name is the row's.)
+	local function TriggerName(trigger)
+		return trigger.custom and ns.DescribeTriggerSource(ns.SceneTriggers(trigger.key)[1]) or trigger.key
+	end
+	-- (A group's lead: the scene's name, CameraRows.lua's SCENE_GROUPS.)
+	local function SceneName(trigger)
+		local group = ns.SceneGroupOf(trigger.key)
+		return group and group.name or LABELS[trigger.key] or TriggerName(trigger)
+	end
+	local function RowLabel(id)
+		local trigger, copy = ns.CameraRowTrigger(id)
+		return SceneName(trigger) .. (copy and " (" .. copy .. ")" or "")
+	end
+	-- (A built-in scene's own triggers' names: a group's members'.)
+	-- A built-in scene's own triggers: a list of { key, name } (a line each on
+	-- its page), or their names joined (less those taken off it).
+	local function BuiltInList(key)
+		local list = {}
+		for _, member in ipairs(ns.SceneGroupMembers(key)) do
+			list[#list + 1] = { key = member, name = LABELS[member] or member }
+		end
+		return list
+	end
+	local function BuiltInNames(key)
+		local names = {}
+		for _, each in ipairs(BuiltInList(key)) do
+			if not ns.TriggerDropped(each.key) then names[#names + 1] = each.name end
+		end
+		return table.concat(names, ", ")
+	end
+	-- For the General page's camera tabs (CameraManager.lua): a row's name and
+	-- triggers (here, with the page not made yet), and the row shown on this
+	-- page (made first), its settings open, scrolled to and lit.
+	ns.SceneRowLabel = RowLabel
+	function ns.SceneRowTriggers(id)
+		local trigger, copy = ns.CameraRowTrigger(id)
+		if copy or trigger.custom then return TriggerName(trigger) end
+		return BuiltInNames(trigger.key)
+	end
+	local ShowSceneRow, MakeScenes -- (the body's, and its maker)
+	function ns.ShowSceneRow(id)
+		MakeScenes("a camera's scene picked")
+		ShowSceneRow(id)
+	end
+
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local TIPS = {
 		Walk = L["Auto-running in walk mode."],
 		Run = L["Auto-running."],
@@ -8336,36 +8460,6 @@ local function CreateCamerasPanel()
 	local function Toggle(id)
 		opened[id] = not opened[id]
 		grid:Refresh()
-	end
-	-- (A trigger of your own: what starts it, "/cheer"; its name is the row's.)
-	local function TriggerName(trigger)
-		return trigger.custom and ns.DescribeTriggerSource(ns.SceneTriggers(trigger.key)[1]) or trigger.key
-	end
-	-- (A group's lead: the scene's name, CameraRows.lua's SCENE_GROUPS.)
-	local function SceneName(trigger)
-		local group = ns.SceneGroupOf(trigger.key)
-		return group and group.name or LABELS[trigger.key] or TriggerName(trigger)
-	end
-	local function RowLabel(id)
-		local trigger, copy = ns.CameraRowTrigger(id)
-		return SceneName(trigger) .. (copy and " (" .. copy .. ")" or "")
-	end
-	-- (A built-in scene's own triggers' names: a group's members'.)
-	-- A built-in scene's own triggers: a list of { key, name } (a line each on
-	-- its page), or their names joined (less those taken off it).
-	local function BuiltInList(key)
-		local list = {}
-		for _, member in ipairs(ns.SceneGroupMembers(key)) do
-			list[#list + 1] = { key = member, name = LABELS[member] or member }
-		end
-		return list
-	end
-	local function BuiltInNames(key)
-		local names = {}
-		for _, each in ipairs(BuiltInList(key)) do
-			if not ns.TriggerDropped(each.key) then names[#names + 1] = each.name end
-		end
-		return table.concat(names, ", ")
 	end
 	local function OwnName(id)
 		local db = ns.GetDB()
@@ -8705,15 +8799,7 @@ local function CreateCamerasPanel()
 		grid:SetHeight(math.max(y, 1))
 	end
 	controls[#controls + 1] = grid
-	-- For the General page's camera tabs (CameraManager.lua): a row's name and
-	-- triggers, and the row shown here, its settings open, scrolled to and lit.
-	ns.SceneRowLabel = RowLabel
-	function ns.SceneRowTriggers(id)
-		local trigger, copy = ns.CameraRowTrigger(id)
-		if copy or trigger.custom then return TriggerName(trigger) end
-		return BuiltInNames(trigger.key)
-	end
-	function ns.ShowSceneRow(id)
+	function ShowSceneRow(id)
 		opened[id] = true
 		ns.ShowHubPage("Scenes")
 		grid:Refresh()
@@ -9152,6 +9238,8 @@ local function CreateCamerasPanel()
 	end
 
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	end
+	MakeScenes = lazyPages.Add(canvas, "Scenes", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Scenes")
 end
@@ -10271,6 +10359,11 @@ local function CreateBubblesPanel()
 
 	local switch = PageSwitch(content, "handleBubbles", L["Enable Page"],
 		L["Shows chat bubbles where this page says. When it's off, the game's own settings are used."], subtitle, Changed)
+
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	-- Show in: a row per kind of bubble, as the Standard Frames page's
 	-- (GridRows.lua): where and when each shows.
 	local stack = Stack(switch, "check")
@@ -10313,6 +10406,8 @@ local function CreateBubblesPanel()
 		L["Moves bubbles at the very top of the screen down where you can read them."]), "check")
 
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	end
+	lazyPages.Add(canvas, "Chat bubbles", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Chat bubbles", L["Chat Bubbles"])
 end
@@ -10336,6 +10431,12 @@ local function CreateQualityPanel()
 		if ns.RefreshPanelStrips then ns.RefreshPanelStrips() end
 	end)
 
+	-- (Each page's body below is made the first time the page is needed, not
+	-- at login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local generalCanvas, generalContent, generalSwitch = canvas, content, switch -- (the next pages reuse those)
+	lazyPages.Add(canvas, "General", function()
+	local canvas, content, switch = generalCanvas, generalContent, generalSwitch
 	local stack = Stack(switch, "check")
 	-- (Grouped 2026-11-23: was one long list.)
 	stack:Header(content, L["Windows"])
@@ -10452,6 +10553,7 @@ local function CreateQualityPanel()
 		L["Hides the red error text while you're out of combat."])
 	stack:Add(errorsOutOfCombat, "check")
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	end)
 	canvas:Hide()
 	-- (Quality of life's first page: "General" there.)
 	RegisterSubpage(canvas, "General")
@@ -10468,7 +10570,10 @@ local function CreateQualityPanel()
 			if ns.RefreshHunterFill then ns.RefreshHunterFill() end
 			if ns.RefreshHunterPull then ns.RefreshHunterPull() end
 		end)
-		stack = Stack(switch, "check")
+		local hunterCanvas, hunterContent, hunterSwitch = canvas, content, switch
+		lazyPages.Add(canvas, "Hunter", function()
+		local canvas, content, switch = hunterCanvas, hunterContent, hunterSwitch
+		local stack = Stack(switch, "check")
 		-- (Hunter.lua: Classic Era only. WoW Forever has the game's own setting.)
 		if ns.isClassicEra then
 			stack:Add(Check(content, "hunterRightClickShot", L["Right click attack also uses Auto-shot"],
@@ -10489,6 +10594,7 @@ local function CreateQualityPanel()
 		stack:Add(petCam, "check", 16)
 		GreyUnless(petCam, function(db) return db.petUnhappyShow end)
 		canvas:SetScript("OnShow", PageShown(Refresh, content))
+		end)
 		canvas:Hide()
 		RegisterSubpage(canvas, "Hunter")
 	end
@@ -10503,7 +10609,8 @@ local function CreateQualityPanel()
 			L["Turns the Druid helpers on or off."], title, function()
 			if ns.RefreshDruidProwl then ns.RefreshDruidProwl() end
 		end)
-		stack = Stack(switch, "check")
+		-- (Built at login: druids only, and Dev/DruidProwlTest.lua reads its rows.)
+		local stack = Stack(switch, "check")
 		stack:Add(Check(content, "druidCatProwl", L["Cat Form and Prowl on one key"],
 			L["One key for Cat Form, then Prowl."], function(value)
 				ns.GetDB().druidCatProwl = value
@@ -10588,13 +10695,16 @@ local function CreateQualityPanel()
 			local intro = PageIntro(content, title, L["Settings for how Cinematic works with your other addons."])
 			switch = PageSwitch(content, "handleAddonSupport", L["Enable Page"],
 				L["Turns Cinematic's support for your other addons on or off."], intro, RefreshPlates)
-			stack = Stack(switch, "check")
-			-- (Its own icon in the Addons hub since 2026-11-17, not Addon Frames' last tab.)
-			for _, each in ipairs(have) do
-				stack:Header(content, each.label)
-				each.build(content, stack)
-			end
-			canvas:SetScript("OnShow", PageShown(Refresh, content))
+			local supportCanvas, supportContent, supportSwitch = canvas, content, switch
+			lazyPages.Add(canvas, "Addon Support", function()
+				local stack = Stack(supportSwitch, "check")
+				-- (Its own icon in the Addons hub since 2026-11-17, not Addon Frames' last tab.)
+				for _, each in ipairs(have) do
+					stack:Header(supportContent, each.label)
+					each.build(supportContent, stack)
+				end
+				supportCanvas:SetScript("OnShow", PageShown(Refresh, supportContent))
+			end)
 			canvas:Hide()
 			RegisterSubpage(canvas, "Addon Support")
 		end
@@ -10613,6 +10723,11 @@ local function CreateFishingPanel()
 
 	local switch = PageSwitch(content, "handleFishing", L["Enable Page"],
 		L["Right-click casts Fishing again and the Fishing cast bar hides, as this page says."], subtitle)
+
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local stack = Stack(switch, "check")
 	stack:Header(content, L["Casting"])
 	stack:Add(Check(content, "hideFishingCastBar", L["Hide the Fishing cast bar"],
@@ -10742,6 +10857,8 @@ local function CreateFishingPanel()
 	GreyUnless(background, IfVolume)
 
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	end
+	lazyPages.Add(canvas, "Fishing", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Fishing")
 end
@@ -10768,6 +10885,11 @@ local function CreateGamepadPanel()
 	end
 	local switch = PageSwitch(content, "handleGamepad", L["Enable Page"],
 		L["CineMode hides the gamepad's frames, and shows them only when their rows say."], subtitle)
+
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	rows.underHeader = true
 	-- Its parts on tabs under the switch (ns.PageTabsBelow, 2026-11-17).
 	local hosts, _, TabsShown = ns.PageTabsBelow(content, switch, {
@@ -10858,6 +10980,8 @@ local function CreateGamepadPanel()
 		Refresh()
 		TabsShown()
 	end, content))
+	end
+	lazyPages.Add(canvas, "Gamepad", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Gamepad", L["Gamepad Frames"])
 end
@@ -12147,6 +12271,11 @@ local function CreateNameStylePanel()
 	-- (Its switch: names as this page says, or as the plates draw them.)
 	local switch = PageSwitch(content, "plateNameStyle", L["Enable Page"],
 		L["Names look as this page says. When it's off, they look the way the nameplate draws them."], subtitle, Changed)
+
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local stack = Stack(switch, "check")
 	-- Two tabs on WoW Forever (2026-11-23): Look (all the page had) and Size
 	-- (Size by, Far names: built at the page's end, NameTabsAdopt there).
@@ -13018,6 +13147,8 @@ local function CreateNameStylePanel()
 		Refresh()
 		if NameTabsShown then NameTabsShown() end
 	end, content))
+	end
+	lazyPages.Add(canvas, "Name Style", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Name Style", L["Name Style"])
 end
@@ -16297,6 +16428,10 @@ local function CreateMinimapPanel()
 		icon = "Interface\\Icons\\INV_Misc_Map_01", titles = { L["Show Advanced"] }, switchLabel = "Show Advanced" })
 	ns.LinkPointer(content, { "minimap" })
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	-- Retail's quest waypoint (the marker in the world showing where to go).
 	local aboveTracking
 	if ns.OptionAvailable({ retail = true }) then
@@ -17082,6 +17217,8 @@ local function CreateMinimapPanel()
 		Refresh()
 		TabsShown()
 	end, content))
+	end
+	lazyPages.Add(canvas, "Minimap", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Minimap")
 end
@@ -17113,6 +17250,11 @@ local function CreateQuestTrackerPanel()
 	ns.ShowInParts(canvas, content, title, "quests", PickPart, ShowOuter, { label = "Quest Tracker",
 		icon = "Interface\\Icons\\INV_Misc_Note_01", titles = { L["Show Advanced"] }, switchLabel = "Show Advanced" })
 	ns.LinkPointer(content, { "quests" })
+
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	reveal:SetParent(tabHosts[1]) -- (made before the switch: onto the tab too)
 
 	-- On top: how long a reveal keeps the tracker up, in place of the mouseover time (all the way left: off).
@@ -17200,6 +17342,8 @@ local function CreateQuestTrackerPanel()
 		Refresh()
 		TabsShown()
 	end, content))
+	end
+	lazyPages.Add(canvas, "Quest tracker", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, L["Quest tracker"], L["Quest Tracker"])
 end
@@ -17529,6 +17673,11 @@ function ns.CreateVisionsGeneralPanel()
 		off = L["Tick it and reload to bring every Vision back."],
 		on = L["Turn off to keep Visions from loading at all."] })
 	canvas.loadVisionsBox = load -- (/cine debug loadparts clicks it)
+
+	-- (The cards below are made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local cards
 	local function Fill()
 		if cards then cards:Hide() end
@@ -17567,6 +17716,8 @@ function ns.CreateVisionsGeneralPanel()
 		LoadState()
 		Fill()
 	end, content))
+	end
+	lazyPages.Add(canvas, "Visions General", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Visions General", L["General"])
 end
@@ -17598,6 +17749,10 @@ local function CreateSwingPanel()
 	local settings = hosts[1]
 	ns.LinkPointer(content, { "swing" })
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local smart = Check(settings, "swingSmartShow", L["Only show the weapons you're using"],
 		L["Shows only the bars for the weapons you're attacking with."])
 	smart:SetPoint("TOPLEFT", settings, "TOPLEFT", 0, 0)
@@ -17622,6 +17777,8 @@ local function CreateSwingPanel()
 		Refresh()
 		TabsShown()
 	end, content))
+	end
+	lazyPages.Add(canvas, "Swing timer", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, L["Swing timer"], L["Swing Timer"])
 end
@@ -17664,6 +17821,10 @@ local function CreateRangeHintPanel()
 	}, "Range hint/page", nil, nil, nil, nil, true)
 	local settings = hosts[1]
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	-- (Per class: your current one's.)
 	local className = UnitClass("player")
 	local spellLabel = Label(settings, "GameFontHighlight", L["Spell for %s"]:format(className))
@@ -17888,6 +18049,8 @@ local function CreateRangeHintPanel()
 		Refresh()
 		TabsShown()
 	end, content))
+	end
+	lazyPages.Add(canvas, "Range hint", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Range Vision", L["Range Vision"])
 end
@@ -17923,6 +18086,11 @@ local function CreateCooldownPanel()
 		icon = "Interface\\Icons\\Spell_Nature_TimeStop", titles = { L["Cooldown Manager"], L["Cooldown Settings"] },
 		switchLabel = "Cooldown Manager" })
 	ns.LinkPointer(content, { "cooldowns" })
+
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local icons, settings = tabHosts[1], tabHosts[2]
 
 	-- (Its other settings: the Flash style, below. Stay up while recharging,
@@ -18458,6 +18626,8 @@ local function CreateCooldownPanel()
 		shown()
 		TabsShown()
 	end)
+	end
+	lazyPages.Add(canvas, "Cooldown Manager", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, L["Cooldown Manager"])
 end
@@ -18470,7 +18640,6 @@ end
 -- your quests (QuestMobs.lua, QuestGlow.lua).
 local function CreateVisionPanel()
 	local canvas, content, title, note
-	local stack -- (the pages below each start their own)
 
 	-- Quest Vision: mobs and NPCs you still need for a quest objective (see
 	-- QuestMobs): their plates kept up, a quest icon on them and on the target frame.
@@ -18487,6 +18656,14 @@ local function CreateVisionPanel()
 	-- (Its switch: questVision, its Enable before it had a page.)
 	local questSwitch = PageSwitch(content, "questVision", L["Enable Page"],
 		L["Turns Quest Vision on or off."], note, ApplyQuest)
+
+	-- (Each page's body below is made the first time the page is needed, not
+	-- at login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small. Each keeps its own canvas and
+	-- content: the next pages reuse those names.)
+	local questCanvas, questContent = canvas, content
+	lazyPages.Add(canvas, "Quest Vision", function()
+	local canvas, content = questCanvas, questContent
 	local questStack = Stack(questSwitch, "check")
 	local function QuestPlatesOn(db) return db.handlePlates end
 	-- Ticks, each its own setting (Unit frame: the target frame's quest icon).
@@ -18788,6 +18965,7 @@ local function CreateVisionPanel()
 		}
 	end
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	end)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Quest Vision")
 
@@ -18802,7 +18980,10 @@ local function CreateVisionPanel()
 			L["Shows group loot rolls in a window instead of only in chat."])
 		local rollSwitch = PageSwitch(content, "rollWindow", L["Enable Page"],
 			L["Turns Roll Vision on or off."], note, function() ns.RefreshRollWindow() end)
-		stack = Stack(rollSwitch, "check")
+		local rollCanvas, rollContent = canvas, content
+		lazyPages.Add(canvas, "Roll Vision", function()
+		local canvas, content = rollCanvas, rollContent
+		local stack = Stack(rollSwitch, "check")
 		local function RollsOn(db) return db.rollWindow end
 		-- Which items get a panel (the grid), then the window's general settings.
 		stack:Header(content, L["Which items"])
@@ -19047,6 +19228,7 @@ local function CreateVisionPanel()
 			end), "check")
 		GreyUnless(rollFade, RollsOn)
 		canvas:SetScript("OnShow", PageShown(Refresh, content))
+		end)
 		canvas:Hide()
 		RegisterSubpage(canvas, "Roll Vision")
 	end
@@ -19061,7 +19243,10 @@ local function CreateVisionPanel()
 	local duelSwitch = PageSwitch(content, "duelPlates", L["Enable Page"],
 		L["Turns Duel Vision on or off."], note)
 	GreyUnless(duelSwitch, function(db) return db.handlePlates end)
-	stack = Stack(duelSwitch, "check")
+	local duelCanvas, duelContent = canvas, content
+	lazyPages.Add(canvas, "Duel Vision", function()
+	local canvas, content = duelCanvas, duelContent
+	local stack = Stack(duelSwitch, "check")
 	local duelCC = stack:Add(Check(content, "duelCC", L["Crowd control"],
 		L["Shows an icon beside a duelist's nameplate while they're crowd controlled."]), "check")
 	GreyUnless(duelCC, function(db) return db.handlePlates and db.duelPlates end)
@@ -19100,6 +19285,7 @@ local function CreateVisionPanel()
 	end)
 	stack:Add(duelTest, "label")
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	end)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Duel Vision")
 
@@ -19144,6 +19330,9 @@ local function CreateVisionPanel()
 		Place("Raids")
 		local healSwitch = PageSwitch(content, "handleHealVision", L["Enable Page"],
 			L["Turns Heal Vision on or off."], healIntro, ApplyFrames)
+
+		-- (Below: Heal Vision's body, made the first time it's needed.)
+		local function MakeBody()
 
 		-- Two Show in rows (2026-11-20, the user's call), one at the top of
 		-- each tab: Unit Frames' (the "healVision" rule, its ticks) and
@@ -19678,9 +19867,11 @@ local function CreateVisionPanel()
 			widget.searchAlways = true
 			widget.openSection = function() if not plates then topTabs[2]:Click() end end
 		end
+		canvas:SetScript("OnShow", PageShown(Refresh, content))
+		end
+		lazyPages.Add(canvas, "Heal Vision", MakeBody)
 	end
 
-	canvas:SetScript("OnShow", PageShown(Refresh, content))
 	canvas:Hide()
 	RegisterSubpage(canvas, "Heal Vision")
 end
@@ -19700,6 +19891,10 @@ local function CreateTooltipPanel()
 	local switch = PageSwitch(content, "handleTooltips", L["Enable Page"],
 		L["Turns tooltip hiding in CineMode on or off."], note)
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	-- Fade in/out (tooltipFadeTime): only with the page switched on.
 	local fade = Slider(content, "tooltipFadeTime", L["Fade in/out"], 0, 3, 0.1, function(value)
 		return value <= 0 and L["Off"] or L["%.1f sec"]:format(value)
@@ -20053,6 +20248,8 @@ local function CreateTooltipPanel()
 	RecordKey(content, "tooltipNeverShow") -- (for Reset page)
 
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	end
+	lazyPages.Add(canvas, "Tooltips", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Tooltips")
 end
@@ -21240,6 +21437,10 @@ local function CreateKeybindsPanel()
 	local subtitle = PageIntro(content, title,
 		L["Keys for Cinematic, the same as in the game's Key Bindings under AddOns."])
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	-- Each section a folder tab of its own (ns.FolderTabs), its rows in a body
 	-- on the panel under them, the one picked shown: search still finds the
 	-- rest, and picks their tab. The tab last picked is kept across reloads
@@ -21583,6 +21784,8 @@ local function CreateKeybindsPanel()
 		Layout() -- (as last left, once the settings have loaded)
 	end, content))
 	canvas:SetScript("OnHide", StopListening)
+	end
+	lazyPages.Add(canvas, "Keybinds", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Keybinds")
 end
@@ -22142,6 +22345,10 @@ local function CreateProfilesPanel()
 	local subtitle = PageIntro(content, title,
 		L["A profile is a whole set of settings you can switch between."])
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	-- Two tabs (2026-11-17), so each fits without scrolling: Profiles (the
 	-- cards, their box, managing and sharing) and Customize (the active
 	-- profile's parts). The tab last picked is kept.
@@ -22543,6 +22750,8 @@ local function CreateProfilesPanel()
 		TabsShown()
 		C_Timer.After(0, function() FitContentHeight(content) end)
 	end)
+	end
+	lazyPages.Add(canvas, "Profiles", MakeBody)
 	canvas:Hide()
 	RegisterSubpage(canvas, "Profiles")
 end

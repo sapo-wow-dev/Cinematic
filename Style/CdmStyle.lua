@@ -171,6 +171,10 @@ function ns.CreateCdmStylePanel(kit)
 	end
 	local switch = kit.PageSwitch(content, "cdmStyle", L["Enable Page"],
 		L["Turns this page's ring look on or off. Off: the ring's own look."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 
 	preview = MakePreview(content, 480)
@@ -293,6 +297,8 @@ function ns.CreateCdmStylePanel(kit)
 		kit.Refresh()
 		TabsShown()
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Cooldown Manager Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Cooldown Manager Style", L["Cooldown Manager Style"])
 end

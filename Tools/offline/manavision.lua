@@ -209,7 +209,15 @@ local function RunClient(client)
 	Check("Health tab off: mana still shown", State().shown)
 	db[ns.VITALS_HEALTH_TAB] = true
 
-	-- The pages, built.
+	-- The pages, built. (Made on first open since 2026-12-03, Options.lua's
+	-- lazyPages: not at login, and the stand-in's OpenOptions doesn't make
+	-- them, so made here as opening them in game does.)
+	Check("Vitals pages not made at login", ns.manaVisionTestButton == nil and ns.manaVisionPreview == nil)
+	local vitalsPages = {}
+	for _, name in ipairs({ "Vitals Vision", "Vitals Style" }) do
+		vitalsPages[#vitalsPages + 1] = { canvas = ns.settingsCanvases and ns.settingsCanvases[name] }
+	end
+	ns.MakeLazyPages("manavision test", vitalsPages)
 	local okV, errV = pcall(ns.OpenOptions, "Vitals Vision")
 	Check("Vitals Vision page builds", okV, errV)
 	Check("its Mana tab's Test button made", ns.manaVisionTestButton ~= nil)

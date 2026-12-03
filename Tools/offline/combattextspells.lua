@@ -299,6 +299,13 @@ Check("C8 the hit-with list capped", count <= CT.SEEN_MAX, count)
 -- D. The page --------------------------------------------------------------------
 CT.AddSpell("Corruption", { school = 32, kind = "damage", ticks = true })
 local ok, err = pcall(ns.CreateCombatTextStylePanel, ns.lowHealthKit)
+-- (Its body is made on first open, Options.lua's lazyPages: this one, the last
+-- page by that name still waiting, made now.)
+local waiting
+for _, entry in ipairs(ns.lazySettingsPages or {}) do
+	if entry.name == "Combat Text Style" and not entry.made then waiting = entry end
+end
+if ok and waiting then ok, err = pcall(waiting.Make, "combattextspells test") end
 Check("D1 the page builds with its Spells tab", ok and type(ns.combatTextSpellLook) == "function", err)
 local okLook, errLook = pcall(ns.combatTextSpellLook, "Corruption")
 Check("D2 a spell's Look panel opens", okLook, errLook)

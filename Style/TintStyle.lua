@@ -214,6 +214,11 @@ function ns.CreateTintStylePanel(kit)
 			"settings for when you turn it back on."],
 		intro, function() ns.RefreshTint() end)
 	for _, key in ipairs({ "tintPreset", "timeTintStrength", "tintClock" }) do kit.RecordKey(content, key) end
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small. Its zone watcher only redraws
+	-- the page while it shows, so it waits with it.)
+	local function MakeBody()
 
 	local presetInfo = {}
 	for _, preset in ipairs(ns.TINT_PRESETS) do presetInfo[preset.key] = preset end
@@ -1457,6 +1462,8 @@ function ns.CreateTintStylePanel(kit)
 		ns.SetTintPreview(false)
 		draft, hoverKey, editing, pickedPhase = nil, nil, nil, nil
 	end)
+	end
+	ns.LazyPageBody(canvas, "Tint Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Tint Style", L["Tint"])
 end

@@ -320,6 +320,11 @@ function ns.CreateGameSettingsPage(kit)
 	title:SetPoint("TOPLEFT", 16, -16)
 	local intro = kit.PageIntro(content, title, L["Game settings Cinematic changes while it needs them, then puts back to yours."])
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Its rows' search
+	-- prepare is added as it's made: the search makes the waiting pages first.
+	-- Not indented a step more, to keep the change small.)
+	local function MakeBody()
 	local allOurs = ns.PanelButton(content)
 	allOurs:SetSize(140, 24)
 	allOurs:SetText(L["Use ours for all"])
@@ -741,6 +746,8 @@ function ns.CreateGameSettingsPage(kit)
 	end)
 	grid:SetScript("OnSizeChanged", function() if canvas:IsShown() then Refresh() end end)
 	canvas:SetScript("OnShow", kit.PageShown(Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Game settings", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Game settings", L["Game Settings"])
 end

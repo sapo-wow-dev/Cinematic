@@ -574,6 +574,10 @@ Check(not RL.On("rangeLookTrail"), "Range Hint off: every look off")
 -- range; Camera none; Click line its own fifth tab (the user, 2026-12-03:
 -- "its kind of both nameplate and under you"), its tick alone, no heading.
 -- Hung in order: the list, the heading, its tick.
+-- (The page made first: on first open since 2026-12-03, Options.lua's lazyPages.)
+if ns.MakeLazyPages and ns.SettingsPageCanvas then
+	ns.MakeLazyPages("rangelooks test", { { canvas = ns.SettingsPageCanvas("Range Vision") } })
+end
 do
 	local heads = ns.rangeLookHeadings or {}
 	local WANT = { { into = "Coming into range" }, { into = "Coming into range" },

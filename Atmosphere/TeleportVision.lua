@@ -543,6 +543,9 @@ function ns.CreateTeleportVisionPanel(kit)
 	local switch = kit.PageSwitch(content, "teleportVision", L["Enable Page"],
 		L["Shows a glowing portal around you as you cast a teleport."],
 		intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed)
 	local function On() return ns.GetDB() and ns.GetDB().teleportVision end
@@ -660,6 +663,8 @@ function ns.CreateTeleportVisionPanel(kit)
 	Label()
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Teleport Vision", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Teleport Vision")
 end

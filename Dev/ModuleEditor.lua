@@ -281,6 +281,8 @@ function ns.CreateModuleEditor(kit)
 		"(green) until you clear them, and a profile takes them when you pick or reset it. Export gives the " ..
 		"Lua to paste back into the files.")
 
+	-- The rest is made on first open (2026-12-03).
+	local function MakeBody()
 	local output, status, Refresh
 	local function Button(parent, text, width, tip, onClick)
 		local button = ns.PanelButton and ns.PanelButton(parent) or CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -808,6 +810,8 @@ function ns.CreateModuleEditor(kit)
 	end
 
 	canvas:SetScript("OnShow", kit.PageShown(Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Module Editor", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Module Editor", "Module Editor")
 end

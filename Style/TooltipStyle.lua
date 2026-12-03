@@ -567,6 +567,10 @@ function ns.CreateTooltipStylePanel(kit)
 
 	local switch = kit.PageSwitch(content, "tooltipStyle", L["Enable Page"],
 		L["When on, tooltips look the way this page sets them. When off, they use the game's own look."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "tooltipStyle")
 
@@ -651,6 +655,8 @@ function ns.CreateTooltipStylePanel(kit)
 	})
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Tooltip Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Tooltip Style", L["Tooltip Style"])
 end

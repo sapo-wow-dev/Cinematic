@@ -312,13 +312,23 @@ function ns.MakeCardPreview(parent, width, fixedH, which, lookOf, opts)
 		caption:SetPoint("TOPLEFT", 6, -5)
 		caption.searchSkip = true
 	end
+	local fitting = false -- (in ns.FitStylePreview: its Refresh after resizing plays, not fits again)
 	function preview:Refresh()
 		-- (Not before the settings exist: the pages are made at load and ns.PlayCard reads
 		-- ns.db, CombatVision.lua:321; known.lua studio-stage-at-load, seen again 2026-11-25.)
 		if not ns.db or not self:IsVisible() then
 			return -- (the kit refreshes every page's controls)
 		end
-		if ns.FitStylePreview(self) then return end -- (resized: it played from there)
+		-- (Once, not again from the Refresh it calls: a size that didn't stick
+		-- fitted and refreshed for ever, a stack overflow on the offline
+		-- stand-in once the page was made with the settings there, 2026-12-03.)
+		if not fitting then
+			fitting = true
+			local ok, resized = pcall(ns.FitStylePreview, self)
+			fitting = false
+			if not ok then error(resized, 0) end
+			if resized then return end -- (resized: it played from there)
+		end
 		Host() -- (the lens in place and shown first: the card's measured on it)
 		local screenW, screenH = UIParent:GetWidth(), UIParent:GetHeight()
 		local previewH = fixedH or math.floor(width * screenH / math.max(screenW, 1) + 0.5)
@@ -1667,6 +1677,9 @@ function ns.CreateCardStylePanel(kit)
 	end
 	local switch = kit.PageSwitch(content, "cards", L["Enable Page"],
 		L["Turns all cards on or off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 
 	-- The look's rows edit the picked event's own settings (showing what
@@ -1779,6 +1792,8 @@ function ns.CreateCardStylePanel(kit)
 
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content)) -- (its refresh plays the preview)
+	end
+	ns.LazyPageBody(canvas, "Card Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Card Style", L["Card Vision"])
 end
@@ -1797,6 +1812,9 @@ function ns.CreateCardStylesPanel(kit)
 	end
 	local switch = kit.PageSwitch(content, "cards", L["Enable Page"],
 		L["Turns all cards on or off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 
 	-- The look's rows edit the picked style (showing what shows: your change,
@@ -1916,6 +1934,8 @@ function ns.CreateCardStylesPanel(kit)
 	})
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content)) -- (its refresh plays the preview)
+	end
+	ns.LazyPageBody(canvas, "Card Styles", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Card Styles", L["Card Vision"])
 end
@@ -1930,6 +1950,9 @@ function ns.CreateCardSettingsPanel(kit)
 		L["This card's own settings and words."], under)
 	local switch = kit.PageSwitch(content, "cards", L["Enable Page"],
 		L["Turns all cards on or off."], intro)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local function Now() return CARD.now end
 
@@ -2212,6 +2235,8 @@ function ns.CreateCardSettingsPanel(kit)
 	parts.Finish()
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Card Settings", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Card Settings", L["Card Vision"])
 end
@@ -2225,10 +2250,13 @@ function ns.CreateCardGeneralPanel(kit)
 	local intro = kit.PageIntro(content, title, L["Settings for every card."])
 	local switch = kit.PageSwitch(content, "cards", L["Enable Page"],
 		L["Turns all cards on or off."], intro)
-	local stack = kit.Stack(switch, "check")
-	stack:Add(kit.Check(content, "cardClearChat", L["Move cards clear of the chat"],
-		L["Moves lower third cards up so they don't cover the chat."]), "check")
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	-- (Made the first time the page is needed, not at login: Options.lua's lazyPages, 2026-12-03.)
+	ns.LazyPageBody(canvas, "Card General", function()
+		local stack = kit.Stack(switch, "check")
+		stack:Add(kit.Check(content, "cardClearChat", L["Move cards clear of the chat"],
+			L["Moves lower third cards up so they don't cover the chat."]), "check")
+		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Card General", L["Card Vision"])
 end

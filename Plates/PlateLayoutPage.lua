@@ -19,6 +19,47 @@ local FOR = {
 	{ "friendly", "Friendly NPCs", 3 }, { "player", "Players", 4 },
 }
 
+-- Whether your game's settings hide a part on an enemy NPC's plate: the part's
+-- name for the editor's note, or nil. (Out of the page's body, 2026-12-03: the
+-- Style editor's note reads it with the page not made yet.)
+local function Bit(cvarKey, enumName, which)
+	local registry, constants = _G.CVarCallbackRegistry, _G.NamePlateConstants
+	local values = Enum and Enum[enumName]
+	if not (registry and constants and values and constants[cvarKey] and values[which] ~= nil) then return nil end
+	local ok, on = pcall(registry.GetCVarBitfieldIndex, registry, constants[cvarKey], values[which])
+	return ok and on and true or false
+end
+-- (What your game's settings say for a part on an enemy NPC's plate: false = hidden.)
+local SETTING_OF = {
+	debuffs = { "ENEMY_NPC_AURA_DISPLAY_CVAR", "NamePlateEnemyNpcAuraDisplay", "Debuffs", "debuffs" },
+	buffs = { "ENEMY_NPC_AURA_DISPLAY_CVAR", "NamePlateEnemyNpcAuraDisplay", "Buffs", "buffs" },
+	crowd = { "ENEMY_NPC_AURA_DISPLAY_CVAR", "NamePlateEnemyNpcAuraDisplay", "CrowdControl", "crowd control" },
+	castIcon = { "CAST_BAR_DISPLAY_CVAR", "NamePlateCastBarDisplay", "SpellIcon", "the spell icon" },
+	castText = { "CAST_BAR_DISPLAY_CVAR", "NamePlateCastBarDisplay", "SpellName", "the spell name" },
+	elite = { "INFO_DISPLAY_CVAR", "NamePlateInfoDisplay", "RarityIcon", "the elite mark" },
+}
+local function HiddenBySettings(key)
+	local each = SETTING_OF[key]
+	if each then
+		local on = Bit(each[1], each[2], each[3])
+		if on == false then return each[4] end
+		return nil
+	end
+	if key == "softTarget" then
+		-- (As the preview's own check (PlateCopy's quest state): a size over 0 and the icon
+		-- on friendly units. Run qd5a8: the friendly icon off, no icon and no note.)
+		local registry, constants = _G.CVarCallbackRegistry, _G.NamePlateConstants
+		local ok, size, friend = pcall(function()
+			return registry:GetCVarNumberOrDefault(constants.SOFT_TARGET_NAMEPLATE_SIZE_CVAR),
+				registry:GetCVarValueBool(constants.SOFT_TARGET_ICON_FRIEND_CVAR)
+		end)
+		if ok and ((type(size) == "number" and size <= 0) or not friend) then return "the soft target icon" end
+	end
+	return nil
+end
+-- (the tests read it too; no Layout page on retail)
+if not ns.isRetail then ns.PlateLayoutHiddenBySettings = HiddenBySettings end
+
 function ns.CreatePlateLayoutPage(kit)
 	if ns.isRetail then return end
 	local PARTS = ns.PLATE_LAYOUT_PARTS
@@ -87,6 +128,14 @@ function ns.CreatePlateLayoutPage(kit)
 	-- (The mock's chrome (Tools/style-studio/page-mock.html, 2026-11-25): its title and On
 	-- switch over the page, so this page's own out of sight, the intro the title's tooltip.)
 	ns.MockPageHeader(content, "Nameplate Layout", title, intro, switch)
+	-- (What the tests and the Style editor read (ns.plateLayoutPage): filled as
+	-- the body is made; a read before then makes it, below.)
+	local page = {}
+	ns.plateLayoutPage = page
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	-- The preview first, as every Style page's: the shared preview frame
 	-- (StylePages.lua's ns.StylePopout: held at the page's top as you scroll,
@@ -732,43 +781,8 @@ function ns.CreatePlateLayoutPage(kit)
 	-- (The parts list and the picked part's fields under the stage: the Style Studio's
 	-- editor since 2026-11-25 (Style/Studio/Frames/Nameplates.lua's "platelayout"): its
 	-- parts, each its Place (Hang on, Side, Left/right, Down/up, Size, Gap, Balance,
-	-- Mirror), Reset by scope and Undo. A part your game's settings hide: a note there.)
-	local function Bit(cvarKey, enumName, which)
-		local registry, constants = _G.CVarCallbackRegistry, _G.NamePlateConstants
-		local values = Enum and Enum[enumName]
-		if not (registry and constants and values and constants[cvarKey] and values[which] ~= nil) then return nil end
-		local ok, on = pcall(registry.GetCVarBitfieldIndex, registry, constants[cvarKey], values[which])
-		return ok and on and true or false
-	end
-	-- (What your game's settings say for a part on an enemy NPC's plate: false = hidden.)
-	local SETTING_OF = {
-		debuffs = { "ENEMY_NPC_AURA_DISPLAY_CVAR", "NamePlateEnemyNpcAuraDisplay", "Debuffs", "debuffs" },
-		buffs = { "ENEMY_NPC_AURA_DISPLAY_CVAR", "NamePlateEnemyNpcAuraDisplay", "Buffs", "buffs" },
-		crowd = { "ENEMY_NPC_AURA_DISPLAY_CVAR", "NamePlateEnemyNpcAuraDisplay", "CrowdControl", "crowd control" },
-		castIcon = { "CAST_BAR_DISPLAY_CVAR", "NamePlateCastBarDisplay", "SpellIcon", "the spell icon" },
-		castText = { "CAST_BAR_DISPLAY_CVAR", "NamePlateCastBarDisplay", "SpellName", "the spell name" },
-		elite = { "INFO_DISPLAY_CVAR", "NamePlateInfoDisplay", "RarityIcon", "the elite mark" },
-	}
-	local function HiddenBySettings(key)
-		local each = SETTING_OF[key]
-		if each then
-			local on = Bit(each[1], each[2], each[3])
-			if on == false then return each[4] end
-			return nil
-		end
-		if key == "softTarget" then
-			-- (As the preview's own check (PlateCopy's quest state): a size over 0 and the icon
-			-- on friendly units. Run qd5a8: the friendly icon off, no icon and no note.)
-			local registry, constants = _G.CVarCallbackRegistry, _G.NamePlateConstants
-			local ok, size, friend = pcall(function()
-				return registry:GetCVarNumberOrDefault(constants.SOFT_TARGET_NAMEPLATE_SIZE_CVAR),
-					registry:GetCVarValueBool(constants.SOFT_TARGET_ICON_FRIEND_CVAR)
-			end)
-			if ok and ((type(size) == "number" and size <= 0) or not friend) then return "the soft target icon" end
-		end
-		return nil
-	end
-	ns.PlateLayoutHiddenBySettings = HiddenBySettings -- (the tests read it)
+	-- Mirror), Reset by scope and Undo. A part your game's settings hide: a note there
+	-- (ns.PlateLayoutHiddenBySettings, above).)
 	-- The editor (Style/Studio/Frames/Nameplates.lua): its variant is Layout for, its
 	-- part the one picked on the stage (and back), its Looks the presets.
 	editor = ns.StyleEditorPage(kit, content, stack, "platelayout", { preview = preview, canvas = canvas, variant = editKey,
@@ -810,15 +824,6 @@ function ns.CreatePlateLayoutPage(kit)
 		overlay:SetScript("OnUpdate", nil)
 		KeysOff()
 	end)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Nameplate Layout", L["Nameplate Layout"])
-	-- (The page's Reset page, as every page's: its settings back, and every layout
-	-- with them (they're a table, not in ns.DEFAULTS).)
-	kit.OnReset(content, function()
-		if ns.db then ns.db.plateLayoutData = nil end
-		ns.PlateLayoutChanged()
-		if Redraw then Redraw() end
-	end)
 	-- (The controls the tests check for overlaps: the page's own, then each row the editor
 	-- draws now, by its control. Not the editor's holder: a tall container, it always sits
 	-- under the preview held at the view's top as the page scrolls; run q7ba3.)
@@ -832,7 +837,7 @@ function ns.CreatePlateLayoutPage(kit)
 	end
 	ListControls()
 	hooksecurefunc(editor, "Redraw", ListControls)
-	ns.plateLayoutPage = { preview = preview, partsPanel = partsPanel, editor = editor, controls = controls,
+	local made = { preview = preview, partsPanel = partsPanel, editor = editor, controls = controls,
 		-- (Refresh: the page's controls drawn again, for a layout changed from outside it: the tests.)
 		Refresh = function() kit.Refresh() end,
 		holder = holder, overlay = overlay, Redraw = Redraw, Select = Pick,
@@ -844,6 +849,25 @@ function ns.CreatePlateLayoutPage(kit)
 			Redraw()
 		end, hits = hits, keys = keys, canvas = canvas, readout = offText,
 		marks = { unit = unitMark, middle = groupMark, span = span }, plateParts = PARTS, copyOf = CopyOf }
+	for key, value in pairs(made) do page[key] = value end
+	end
+	local Make = ns.LazyPageBody(canvas, "Nameplate Layout", MakeBody)
+	-- (A read of ns.plateLayoutPage before the page is made makes it first: the
+	-- Style editor's Layout presets and Mirror measure on its plate, and the tests.)
+	setmetatable(page, { __index = function(t, key)
+		setmetatable(t, nil)
+		Make("read by another page")
+		return rawget(t, key)
+	end })
+	canvas:Hide()
+	kit.RegisterSubpage(canvas, "Nameplate Layout", L["Nameplate Layout"])
+	-- (The page's Reset page, as every page's: its settings back, and every layout
+	-- with them (they're a table, not in ns.DEFAULTS).)
+	kit.OnReset(content, function()
+		if ns.db then ns.db.plateLayoutData = nil end
+		ns.PlateLayoutChanged()
+		if Redraw then Redraw() end
+	end)
 end
 
 -- A preset onto a layout: the game's places, balanced, the level box and

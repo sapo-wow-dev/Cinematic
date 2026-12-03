@@ -1438,6 +1438,9 @@ function ns.CreateDamageVisionPanel(kit)
 	end
 	local switch = kit.PageSwitch(content, "damageVision", L["Enable Page"],
 		L["Turns Damage Vision on or off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local b = Builder(kit, content, stack, Changed)
 	local rows = ns.StyleRows(kit, content, stack, Changed, "damageVision")
@@ -1489,6 +1492,8 @@ function ns.CreateDamageVisionPanel(kit)
 	TypeSettings(kit, content, stack, b)
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Damage Vision", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Damage Vision")
 end
@@ -1689,6 +1694,9 @@ function ns.CreateDamageVisionLookPanel(kit)
 	end
 	local switch = kit.PageSwitch(content, "damageVisionLook", L["Enable Page"],
 		L["Turns this page's look on, or uses the plain look when off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "damageVisionLook")
 	local b = Builder(kit, content, stack, Changed)
@@ -1777,6 +1785,8 @@ function ns.CreateDamageVisionLookPanel(kit)
 	kit.AddControl(spotHolder)
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Damage Vision Look", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Damage Vision Look")
 end

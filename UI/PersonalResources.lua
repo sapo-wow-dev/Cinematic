@@ -813,6 +813,7 @@ function ns.CreatePersonalResourcesPanel(kit)
 	-- (The PRD's: its grid and Cine Mana Bar's settings, shown on its icon only. Below.)
 	local unitGrid, prdGrid, holder
 	local prdParts = {}
+	local prdShown = false -- (the icon picked last: the body, made later, opens on it)
 	local _, PickPart, TabsShown, AdoptTab = ns.PageTabsBelow(content, switch, {
 		{ L["Show Advanced"], L["Brings your hidden frame and resource bars back while your health or power is low."] },
 	}, "Personal Resources/page", nil, nil, 1, nil, true)
@@ -822,6 +823,7 @@ function ns.CreatePersonalResourcesPanel(kit)
 	-- tabs and its Keep up rows.
 	local function SetIcon(prd)
 		prd = prd and prdSet ~= nil
+		prdShown = prd
 		for _, set in ipairs({ unitSet, prdSet or false }) do
 			if set then
 				local mine = (set == prdSet) == prd
@@ -864,6 +866,10 @@ function ns.CreatePersonalResourcesPanel(kit)
 			tabOf = "HUD:prd", switchLabel = "Keep up while low", switchFrame = prdSwitchFrame,
 			onSelect = function() ShowPart(true) end }
 	end
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local function Tick(key, label, tip, enabledBy)
 		local check = stack:Add(kit.Check(content, key, label, tip), "check")
@@ -1119,13 +1125,17 @@ function ns.CreatePersonalResourcesPanel(kit)
 	kit.AddControl(redrawer)
 
 	AdoptTab(switch) -- (everything above onto the Settings tab)
-	SetIcon(false) -- (the Unit Frames icon's to start with: the PRD's parts put away)
+	-- (The Unit Frames icon's to start with: the PRD's parts put away. Or the
+	-- PRD's, picked from its tile before the body was made.)
+	SetIcon(prdShown)
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		for text, Name in pairs(named) do text:SetText(Name()) end
 		kit.Refresh()
 		TabsShown()
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Personal Resources", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Personal Resources", L["Health & Resources"])
 end

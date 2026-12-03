@@ -73,6 +73,10 @@ WOW = os.environ.get("CINE_WOW", r"C:\Program Files (x86)\World of Warcraft")
 CLIENTS = {"forever": "_forever_", "retail": "_retail_"}
 PY = sys.executable
 CORES = os.cpu_count() or 4
+# (--jobs N: that many checks at once, not one per core: with other work on
+# the PC, 16 at once and a check gone wild froze it, the user 2026-12-03.)
+if "--jobs" in sys.argv:
+    CORES = max(1, int(sys.argv[sys.argv.index("--jobs") + 1]))
 sys.path.insert(0, os.path.join(ROOT, "Tools"))
 HOME = os.path.expanduser("~")
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
@@ -80,6 +84,10 @@ OFFLINE_TESTS = [
     ("left list: a line with lines under it opens on every click", "Tools/offline/listclick.lua"),
     ("settings pages made on first open: no errors while waiting, forever", "Tools/offline/lazyaudit.lua", "forever"),
     ("settings pages made on first open: no errors while waiting, retail", "Tools/offline/lazyaudit.lua", "retail"),
+    ("every settings page made one at a time: none errors or runs away with memory, forever",
+     "Tools/offline/lazymemory.lua", "forever"),
+    ("every settings page made one at a time: none errors or runs away with memory, retail",
+     "Tools/offline/lazymemory.lua", "retail"),
     ("search makes waiting pages over frames; hub switch makes only its pages", "Tools/offline/lazysearch.lua"),
     ("/cine debug pagecost runs through the kit", "Tools/offline/pagecosttest.lua"),
     ("/cine debug memsize runs through the kit; the calibration store loads on demand",

@@ -2719,6 +2719,10 @@ function ns.CreateVitalsStylePanel(kit)
 	end
 	local switch = kit.PageSwitch(content, "lowHealthStyle", L["Enable Page"],
 		L["Turns this page's look settings on or off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.
+	-- /cine debug vitalspage says to open the page first till then.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "lowHealthStyle")
 	local On = rows.On
@@ -3688,6 +3692,8 @@ function ns.CreateVitalsStylePanel(kit)
 		kit.Refresh()
 		tabbed.Layout() -- (across the page, now it's sized)
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Vitals Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Vitals Style", L["Vitals Vision"])
 end
@@ -3706,6 +3712,9 @@ function ns.CreateVitalsVisionPanel(kit)
 	end
 	local switch = kit.PageSwitch(content, "lowHealth", L["Enable Page"],
 		L["Turns Vitals Vision on or off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local function Tick(key, label, tip, enabledBy)
 		local check = stack:Add(kit.Check(content, key, label, tip, function(value)
@@ -3820,6 +3829,8 @@ function ns.CreateVitalsVisionPanel(kit)
 		kit.Refresh()
 		tabbed.Layout() -- (across the page, now it's sized)
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Vitals Vision", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Vitals Vision")
 end

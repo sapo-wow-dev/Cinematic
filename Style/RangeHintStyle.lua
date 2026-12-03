@@ -130,6 +130,11 @@ function ns.CreateRangeHintStylePanel(kit)
 	end
 	local switch = kit.PageSwitch(content, "rangeHintStyle", L["Enable Page"],
 		L["Turns this page's look on or off. Off: the mark's first look."], intro, Changed)
+	ns.rangeHintStyleContent = content -- (for the tests: made at login, the rest below on first open)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 
 	-- The look picker: every look, the chevron first (Visions/RangeLooks.lua's,
@@ -209,7 +214,6 @@ function ns.CreateRangeHintStylePanel(kit)
 	local PARTS = { "mark", "text", "back", "motion" }
 	ns.RangeStyleOpenTab = function(i) if PARTS[i] then host:Pick(PARTS[i]) end end
 	ns.rangeHintStylePreview = preview
-	ns.rangeHintStyleContent = content
 	ns.rangeHintStyleHost = host
 
 	canvas:SetScript("OnShow", kit.PageShown(function()
@@ -221,6 +225,8 @@ function ns.CreateRangeHintStylePanel(kit)
 			Pick(look)
 		end
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Range Hint Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Range Hint Style", L["Range Look Style"])
 end

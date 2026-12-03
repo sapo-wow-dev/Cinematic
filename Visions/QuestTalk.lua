@@ -832,7 +832,9 @@ local function ReadArt(texture)
 	end
 	if texture.GetTexture then
 		local file = Plain(texture:GetTexture())
-		if file then
+		-- (A file id or path, as the game gives; anything else isn't art: the
+		-- offline stand-in's made-up quest window, 2026-12-03.)
+		if type(file) == "number" or type(file) == "string" then
 			-- (Its shape too, for fitting it without stretching: SetArtFitted.)
 			local w, h = Plain(texture:GetWidth()), Plain(texture:GetHeight())
 			return { file = file, coords = { texture:GetTexCoord() },

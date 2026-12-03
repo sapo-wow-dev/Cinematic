@@ -2029,6 +2029,38 @@ local function PlateBox(plate, parts)
 	return { l, r, t, b }
 end
 
+-- A row's These bars: the game's look (all but the nameplates'), the
+-- Default row's, or its own; one choice over plateCastOn_ and plateCastOwn_.
+-- (Out of the page's build, 2026-12-03: the Style Studio's cast editor reads
+-- them, ns.CastLookPick, with the pages made on first open.)
+local function LookPick(id)
+	local db = ns.GetDB()
+	if not (db and id) then return nil end
+	if id ~= "PLATE" and not db["plateCastOn_" .. id] then return "game" end
+	if db["plateCastGameAs_" .. id] then return "other" end
+	if FRAME_IDS[id] and db["plateCastFrame_" .. id] then return "frame" end
+	return db["plateCastOwn_" .. id] and "own" or "default"
+end
+ns.CastLookPick = LookPick
+local function PickLook(id, value)
+	local db = ns.GetDB()
+	if id ~= "PLATE" then db["plateCastOn_" .. id] = value ~= "game" end
+	db["plateCastGameAs_" .. id] = value == "other"
+	if FRAME_IDS[id] then db["plateCastFrame_" .. id] = value == "frame" end
+	if value == "game" or value == "other" then return end
+	if value == "frame" then
+		db["plateCastOwn_" .. id] = false
+		return
+	end
+	-- (Their own the first time: they start from Default's settings.)
+	if value == "own" and not db["plateCastStarted_" .. id] then
+		for _, key in ipairs(BAR_KEYS) do db[key .. "_" .. id] = db[key] end
+		db["plateCastStarted_" .. id] = true
+	end
+	db["plateCastOwn_" .. id] = value == "own"
+end
+ns.CastPickLook = PickLook
+
 local function BuildCastPage(kit, spec)
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L[spec.title])
@@ -2060,6 +2092,10 @@ local function BuildCastPage(kit, spec)
 	-- plain stage, the cast editor's parts beside it as the Default tab's.)
 	local mock = spec.tabs == "plates" and content.mockHead ~= nil and ns.StyleEditorPage ~= nil
 	if mock then ns.MockPageHeader(content, spec.page, title, intro, switch) end
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, spec.switch)
 
@@ -2423,35 +2459,7 @@ local function BuildCastPage(kit, spec)
 		for _, key in ipairs(BAR_KEYS) do kit.RecordKey(content, key .. "_" .. id) end
 	end
 
-	-- A row's These bars: the game's look (all but the nameplates'), the
-	-- Default row's, or its own; one choice over plateCastOn_ and plateCastOwn_.
-	local function LookPick(id)
-		local db = ns.GetDB()
-		if not (db and id) then return nil end
-		if id ~= "PLATE" and not db["plateCastOn_" .. id] then return "game" end
-		if db["plateCastGameAs_" .. id] then return "other" end
-		if FRAME_IDS[id] and db["plateCastFrame_" .. id] then return "frame" end
-		return db["plateCastOwn_" .. id] and "own" or "default"
-	end
-	ns.CastLookPick = ns.CastLookPick or LookPick
-	local function PickLook(id, value)
-		local db = ns.GetDB()
-		if id ~= "PLATE" then db["plateCastOn_" .. id] = value ~= "game" end
-		db["plateCastGameAs_" .. id] = value == "other"
-		if FRAME_IDS[id] then db["plateCastFrame_" .. id] = value == "frame" end
-		if value == "game" or value == "other" then return end
-		if value == "frame" then
-			db["plateCastOwn_" .. id] = false
-			return
-		end
-		-- (Their own the first time: they start from Default's settings.)
-		if value == "own" and not db["plateCastStarted_" .. id] then
-			for _, key in ipairs(BAR_KEYS) do db[key .. "_" .. id] = db[key] end
-			db["plateCastStarted_" .. id] = true
-		end
-		db["plateCastOwn_" .. id] = value == "own"
-	end
-	ns.CastPickLook = ns.CastPickLook or PickLook
+	-- (A row's These bars: LookPick and PickLook, above BuildCastPage.)
 
 	-- A row's settings: Default's plain keys, a kind's own copy (<key>_<ID>).
 	local fieldsOf = {}
@@ -2726,8 +2734,6 @@ local function BuildCastPage(kit, spec)
 		-- (Its variant the one the cast frame's lists and tests read: Look from's choices.)
 		if ns.StudioPageHost then ns.StudioPageHost("cast", editor) end
 		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
-		canvas:Hide()
-		kit.RegisterSubpage(canvas, spec.page, L[spec.title])
 		return
 	end
 	-- The rows: Default first (where it's this page's), then each kind of bar.
@@ -2788,6 +2794,8 @@ local function BuildCastPage(kit, spec)
 	end
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, spec.page, MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, spec.page, L[spec.title])
 end

@@ -226,6 +226,8 @@ function ns.CreatePlateSwitchesPage(kit)
 	local intro = kit.PageIntro(content, title, "Which nameplates the game builds, now and in each place in CineMode, "
 		.. "and why. No plate = no unit: Heal Vision, Emote Vision's cards and the plate rows can't see that unit. "
 		.. "Hover a cell for every reason. * = only at times (hover).")
+	-- The rest is made on first open (2026-12-03).
+	local function MakeBody()
 	local summary = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	summary:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
 	summary:SetJustifyH("LEFT")
@@ -340,6 +342,8 @@ function ns.CreatePlateSwitchesPage(kit)
 	end)
 	grid:SetScript("OnSizeChanged", function() if canvas:IsShown() then Refresh() end end)
 	canvas:SetScript("OnShow", kit.PageShown(Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Plate Switches", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Plate Switches", "Plate Switches")
 end

@@ -18,6 +18,10 @@ function ns.CreateMyShotsPanel(kit)
 			if ns.CameraRowsChanged then ns.CameraRowsChanged() end
 		end)
 
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local selected -- (the shot shown)
 	local function Shot()
 		local list, set = ns.ShotList()
@@ -237,6 +241,8 @@ function ns.CreateMyShotsPanel(kit)
 		kit.Refresh()
 		Layout()
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "My Shots", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "My Shots")
 end

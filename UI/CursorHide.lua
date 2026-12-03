@@ -920,6 +920,11 @@ function ns.CreateCursorHidePage(kit)
 	local intro = kit.PageIntro(content, title, L["In CineMode, the cursor shrinks or hides until you move the mouse."])
 	local switch = kit.PageSwitch(content, "cursorHide", L["Enable Page"],
 		L["Turn this on to keep the cursor out of the way where its Show in row says."], intro, Apply)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Its UPDATE_BINDINGS
+	-- only draws its own key buttons again. Not indented a step more, to keep
+	-- the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 
 	-- Replace cursor icon: its tick, and beside it a button showing the
@@ -1071,6 +1076,8 @@ function ns.CreateCursorHidePage(kit)
 	canvas:RegisterEvent("UPDATE_BINDINGS")
 	canvas:SetScript("OnEvent", kit.RefreshKeybinds)
 	canvas:SetScript("OnHide", kit.StopListening)
+	end
+	ns.LazyPageBody(canvas, "Cursor Hide", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Cursor Hide")
 end

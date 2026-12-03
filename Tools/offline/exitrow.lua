@@ -42,6 +42,8 @@ db.cineExitAlways = false
 -- The page: find its controls by setting.
 local canvas = ns.settingsCanvases and ns.settingsCanvases.CineMode
 Check(canvas ~= nil, "the CineMode page is made")
+-- (Its body made on first open since 2026-12-03, lazyPages: made here, as opening it does.)
+if canvas then ns.MakeLazyPages("test", { { canvas = canvas } }) end
 local found = {}
 local function Walk(frame, depth)
 	if depth > 30 then return end

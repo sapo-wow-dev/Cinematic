@@ -5,6 +5,8 @@
 --           as with every page made first.
 --   hub:    a hub's General switch off and on again (UI Manager, Visions) makes only that hub's waiting
 --           pages, and leaves every page switch as it does with every page made first.
+--   controls: the Scripts page's controls for every built-in camera script's settings (ns.SettingControl),
+--           the same as with every page made first, without making every page.
 --
 --   python -I Tools/offline/run.py Tools/offline/lazysearch.lua
 -- Exit 1 on any problem.
@@ -69,6 +71,9 @@ if phase then
 	local ns, wow, Tick, Mark = Load(client)
 	if phase == "search" or phase == "searchAll" then
 		if phase == "searchAll" then ns.MakeLazyPages("test") end
+		-- (The main search box is on the CineMode page, made on first open too
+		-- since 2026-12-03: made first, as opening the settings does.)
+		ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases.CineMode } })
 		local box = ns.mainSearchBox
 		print("box=" .. tostring(box ~= nil))
 		local waitingBefore = Waiting(ns)
@@ -116,6 +121,22 @@ if phase then
 		end
 		table.sort(keys)
 		print("switches=" .. table.concat(keys, ","))
+	elseif phase == "controls" or phase == "controlsAll" then
+		-- (Every built-in camera script's settings, their controls asked for as
+		-- the Scripts page does, ns.SettingControl: the pages that have them may
+		-- still wait, Camera Settings and Effects, 2026-12-03.)
+		if phase == "controlsAll" then ns.MakeLazyPages("test") end
+		local parent = CreateFrame("Frame")
+		local found = {}
+		for _, id in ipairs({ "afk", "flight", "flyby", "run", "cozy", "vista", "fish", "walk", "death", "chat", "quest", "tele" }) do
+			for key in pairs(ns.CameraScriptSettingKeys and ns.CameraScriptSettingKeys(id) or {}) do
+				local ok, control = pcall(ns.SettingControl, key, parent, function() end)
+				found[#found + 1] = id .. ":" .. key .. "=" .. (not ok and "error" or control and "yes" or "no")
+			end
+		end
+		table.sort(found)
+		print("controls=" .. table.concat(found, ","))
+		print("waitingEnd=" .. Waiting(ns))
 	end
 	os.exit(0)
 end
@@ -163,6 +184,16 @@ for _, each in ipairs({ "forever", "retail" }) do
 		for kv in pairs(a) do if not b[kv] then print("   only hub-only: " .. kv) end end
 		for kv in pairs(b) do if not a[kv] then print("   only all-made: " .. kv) end end
 	end
+	local c, cAll = Run("controls", each), Run("controlsAll", each)
+	local count = select(2, (c.controls or ""):gsub("=yes", ""))
+	Check("the Scripts page's controls as with every page made first", c.controls ~= nil and c.controls == cAll.controls,
+		("%d found"):format(count))
+	if c.controls ~= cAll.controls then
+		local b = {}
+		for kv in (cAll.controls or ""):gmatch("[^,]+") do b[kv] = true end
+		for kv in (c.controls or ""):gmatch("[^,]+") do if not b[kv] then print("   pages waiting: " .. kv) end end
+	end
+	Check("and not every page made for them", tonumber(c.waitingEnd or 0) > 0, c.waitingEnd)
 end
 print(fails == 0 and "lazy search: 0 problems" or ("lazy search: %d problems"):format(fails))
 os.exit(fails == 0 and 0 or 1)

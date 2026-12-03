@@ -11,6 +11,9 @@ local now = 100
 local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function()
 	GetTime = function() return now end
 end)
+-- (The page's body is made on first open, Options.lua's lazyPages: made now,
+-- as at login before, so its model watch below is there to mark.)
+if ns.MakeLazyPages then ns.MakeLazyPages("selftextpagetest", { { canvas = ns.SettingsPageCanvas("Self Text Style") } }) end
 local M = wow.Methods
 function M:SetFont(file, size, flags) self._font = { file, size, flags } return true end
 function M:GetFont() return self._font and self._font[1], self._font and self._font[2] end

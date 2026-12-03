@@ -1541,6 +1541,12 @@ function ns.CreateKeyboardMapPage(kit)
 			if not value then ns.KeyboardMapClose() end
 			Changed()
 		end)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Its UPDATE_BINDINGS
+	-- only draws its own key buttons again; ns.KeyboardMapShownChanged (its
+	-- Open button's words) is guarded where the map calls it. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 
 	-- Its key (two slots, as on the Keybinds page) and a button to open it.
@@ -1659,6 +1665,8 @@ function ns.CreateKeyboardMapPage(kit)
 		kit.Refresh()
 	end, content))
 	canvas:SetScript("OnHide", kit.StopListening)
+	end
+	ns.LazyPageBody(canvas, "Keyboard Map", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Keyboard Map")
 end

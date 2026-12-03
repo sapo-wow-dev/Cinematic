@@ -1158,10 +1158,17 @@ if arg[1] and not update then
 	-- The Card Types tab's grid: its buttons set their setting, a bar's group shows
 	-- with a bar picked, and the gold dots put a change back.
 	do
-		local kit, made = ns.lowHealthKit, {}
+		local kit, made, canvas = ns.lowHealthKit, {}, nil
 		local page = setmetatable({
 			AddControl = function(control)
 				made[#made + 1] = control
+			end,
+			-- (Its canvas kept: the page's body is made on first open since
+			-- 2026-12-03, Options.lua's lazyPages, so made below as opening does.)
+			CreateScrollPage = function(...)
+				local scroll, content = kit.CreateScrollPage(...)
+				canvas = scroll
+				return scroll, content
 			end,
 			RegisterSubpage = function() end,
 			-- (Just this page: other pages' controls need the real game.)
@@ -1176,6 +1183,9 @@ if arg[1] and not update then
 		local gridZones = { "GetRealZoneText", "GetZoneText", "GetSubZoneText", "GetMinimapZoneText" }
 		for _, name in ipairs(gridZones) do rawset(_G, name, function() return "Darkshore" end) end
 		ns.CreateCardStylesPanel(page)
+		local before = #made
+		ns.MakeLazyPages("check.lua Card grid", { { canvas = canvas } })
+		if not canvas or #made == before then print("problem\tCard grid: the page's body wasn't made") end
 		local function Named(name)
 			for _, control in ipairs(made) do
 				if control.searchLabel == name and control.GetScript and control:GetScript("OnClick") then return control end

@@ -127,6 +127,12 @@ function ns.CreateStyleOverridesPanel(kit)
 	kit.PageSwitch(content, "styleOverrides", L["Enable Page"],
 		L["When on, the parts picked here are hidden or shown. When off, every part follows its row on " ..
 			"the Interface hub's pages, and this tab keeps its picks for when you turn it back on."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
+	-- (General's preview shows here too, below: that page made first.)
+	if ns.MakeStyleGeneralPage then ns.MakeStyleGeneralPage("Overrides shares its preview") end
 
 	local clear = ns.PanelButton(content)
 	clear:SetSize(130, 22)
@@ -251,8 +257,10 @@ function ns.CreateStyleOverridesPanel(kit)
 		for _, row in ipairs(parts) do row:Refresh() end
 		shown()
 	end)
-	canvas:Hide()
 	ns.SharePreview(canvas, function() return ns.generalStylePreview end) -- (General's preview here too)
+	end
+	ns.LazyPageBody(canvas, "Style Overrides", MakeBody)
+	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Style Overrides", L["Overrides"])
 end
 end) -- (ns.Module "style")

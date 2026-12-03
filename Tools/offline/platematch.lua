@@ -104,7 +104,11 @@ ns.OpenOptions = function(page)
 			end
 		end
 	elseif page == "Nameplate Layout" or page == "Nameplate Quick" then
-		-- (The Layout and Quick tabs' pages, built at login: shown in the window.)
+		-- (The Layout and Quick tabs' pages: made (on first open since 2026-12-03,
+		-- Options.lua's lazyPages) and shown in the window.)
+		if ns.MakeLazyPages and ns.SettingsPageCanvas then
+			ns.MakeLazyPages("platematch test", { { canvas = ns.SettingsPageCanvas(page) } })
+		end
 		local made = page == "Nameplate Layout" and ns.plateLayoutPage or ns.plateQuickPage
 		-- (One page up at a time, as the window shows them: the other's preview let go of the plate.)
 		local other = page == "Nameplate Layout" and ns.plateQuickPage or ns.plateLayoutPage

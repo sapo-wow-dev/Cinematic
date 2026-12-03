@@ -282,6 +282,10 @@ function ns.CreateEffectPanel(kit, effect)
 		ns.letterboxDirty = true
 		if ns.RefreshTint then ns.RefreshTint() end
 	end)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local header = stack:Header(content, L["Show in"])
 	-- (A row each: the page's effect, then its extraRows, the Weather page's
@@ -308,6 +312,8 @@ function ns.CreateEffectPanel(kit, effect)
 		info.More(kit, content, kit.Stack(lastRow, "label", true))
 	end
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, info.page, MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, info.page)
 end
@@ -331,6 +337,10 @@ function ns.CreateLetterboxStylePanel(kit)
 	local switch = kit.PageSwitch(content, "letterboxStyle", L["Enable Page"],
 		L["When on, the bars look the way this page sets them. When off, they're Cinematic's plain black bars."],
 		intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "letterboxStyle")
 
@@ -519,6 +529,8 @@ function ns.CreateLetterboxStylePanel(kit)
 	end, 10, L["How long the bars take to come in or go. Set to 0 to match the UI's fade."])
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Letterbox Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Letterbox Style", L["Letterbox"])
 end
@@ -541,6 +553,10 @@ function ns.CreateWeatherStylePanel(kit)
 	end
 	local switch = kit.PageSwitch(content, "weatherStyle", L["Enable Page"],
 		L["When on, the weather uses the colors and time set here. When off, Cinematic's own."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "weatherStyle")
 
@@ -602,6 +618,8 @@ function ns.CreateWeatherStylePanel(kit)
 		L["How long the weather's tint takes to come in as it starts, or to go as it clears or you step inside."])
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Weather Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Weather Style", L["Weather"])
 end

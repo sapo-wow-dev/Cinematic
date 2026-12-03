@@ -29,6 +29,10 @@ function ns.CreateBubbleStylePanel(kit)
 
 	local switch = kit.PageSwitch(content, "bubblesStyle", L["Enable Page"],
 		L["Turns this page's chat bubble look on or off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "bubblesStyle")
 
@@ -184,6 +188,8 @@ function ns.CreateBubbleStylePanel(kit)
 		kit.Refresh()
 		TabsShown()
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Bubble Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Bubble Style", L["Chat Bubble Style"])
 end

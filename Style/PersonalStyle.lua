@@ -792,6 +792,10 @@ function ns.CreatePersonalStylePanel(kit)
 
 	local switch = kit.PageSwitch(content, "prdStyle", L["Enable Page"],
 		L["When on, the bars look the way this page sets them. When off, they use the game's own look."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "prdStyle")
 
@@ -912,6 +916,8 @@ function ns.CreatePersonalStylePanel(kit)
 	})
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Personal Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Personal Style", L["Personal Resource Style"])
 end

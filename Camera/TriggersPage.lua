@@ -141,6 +141,10 @@ function ns.CreateTriggersPanels(kit)
 		Tabs(content, title, 1)
 		local intro = kit.PageIntro(content, title, L["Everything that can start a scene, in one list."])
 		TriggersSwitch(kit, content, intro)
+		-- (Everything below is made the first time the page is needed, not at
+		-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md; the same on the
+		-- other three pages. Not indented a step more, to keep the change small.)
+		local function MakeBody()
 		local show = ns.ChoiceMenu(content, 130, {
 			{ value = "all", text = L["All"] }, { value = "ours", text = L["Ours"] },
 			{ value = "yours", text = L["Yours"] }, { value = "unused", text = L["Unused"] },
@@ -349,6 +353,8 @@ function ns.CreateTriggersPanels(kit)
 			kit.Refresh()
 			Layout()
 		end, content))
+		end
+		ns.LazyPageBody(canvas, "Triggers", MakeBody)
 		canvas:Hide()
 		kit.RegisterSubpage(canvas, "Triggers")
 	end
@@ -360,6 +366,7 @@ function ns.CreateTriggersPanels(kit)
 		Tabs(content, title, 2)
 		local intro = kit.PageIntro(content, title, L["When two triggers fire at once, the higher one in this list wins."])
 		TriggersSwitch(kit, content, intro)
+		local function MakeBody()
 		local note = kit.Label(content, "GameFontDisableSmall", L["The flight, quest, chat, RP walk, auto-run and " ..
 			"death cameras take turns by their own rules for now: they join this list in a later update."])
 		note:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
@@ -500,6 +507,8 @@ function ns.CreateTriggersPanels(kit)
 			kit.Refresh()
 			Layout()
 		end, content))
+		end
+		ns.LazyPageBody(canvas, "Trigger Priority", MakeBody)
 		canvas:Hide()
 		kit.RegisterSubpage(canvas, "Trigger Priority", L["Priority"])
 	end
@@ -511,6 +520,7 @@ function ns.CreateTriggersPanels(kit)
 		Tabs(content, title, 3)
 		local intro = kit.PageIntro(content, title, L["A log of this session's triggers and why each did or didn't play."])
 		TriggersSwitch(kit, content, intro)
+		local function MakeBody()
 		local clear = Button(content, L["Clear"], 80, L["Empty the log."], function()
 			ns.ClearTriggerLog()
 			kit.Refresh()
@@ -561,6 +571,8 @@ function ns.CreateTriggersPanels(kit)
 			kit.Refresh()
 			Layout()
 		end, content))
+		end
+		ns.LazyPageBody(canvas, "Trigger Log", MakeBody)
 		canvas:Hide()
 		kit.RegisterSubpage(canvas, "Trigger Log", L["Log"])
 	end
@@ -583,6 +595,10 @@ function ns.CreateTriggerSettingsPanel(kit)
 	title:SetJustifyH("LEFT")
 	title:SetWordWrap(false)
 	TriggersSwitch(kit, content, icon)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03. ns.OpenTriggerPage shows it, which makes it.
+	-- Not indented a step more, to keep the change small.)
+	local function MakeBody()
 	local controls = {} -- (this page's, refreshed by its Layout)
 	local function Add(control)
 		controls[#controls + 1] = control
@@ -1215,6 +1231,8 @@ function ns.CreateTriggerSettingsPanel(kit)
 		kit.Refresh()
 		Layout()
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Trigger Settings", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Trigger Settings", L["Trigger"])
 end

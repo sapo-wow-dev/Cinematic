@@ -675,6 +675,10 @@ function ns.CreateMinimapStylePanel(kit)
 	local function Changed() ns.RefreshMinimapStyle() end
 	local switch = kit.PageSwitch(content, "minimapStyle", L["Enable Page"],
 		L["Turns this page's minimap look on or off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "minimapStyle")
 	local function Square(db) return rows.On(db) and db.mmSquare == true end
@@ -748,6 +752,8 @@ function ns.CreateMinimapStylePanel(kit)
 		kit.Refresh()
 		Ringed()
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Minimap Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Minimap Style", L["Minimap Style"])
 end

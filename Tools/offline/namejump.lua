@@ -147,6 +147,9 @@ SettingsPanel = UIParent
 ns.noRealLayout = true
 C_NamePlate = { GetNamePlates = function() return {} end, GetNamePlateForUnit = function() return nil end }
 ns.db.plateNameFarStep, ns.db.plateNameSizeBy = nil, nil
+-- (The page's body made on first open since 2026-12-03, lazyPages: the game's
+-- OnShow makes it as the test opens it; the stand-in's Show runs no scripts.)
+ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Name Style"] } })
 ns.HandleSlash("debug namesize")
 Advance(30)
 local sizeLog = CinematicDB.nameSizeTestLog

@@ -221,6 +221,10 @@ function ns.CreateSelfTextStylePanel(kit)
 
 	local switch = kit.PageSwitch(content, "selfTextStyle", L["Enable Page"],
 		L["Turns this page's combat text on or off."], warnText, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "selfTextStyle", nil, { pictures = true,
 		default = function(key) return ns.DEFAULTS[key] end })
@@ -923,6 +927,8 @@ function ns.CreateSelfTextStylePanel(kit)
 		kit.Refresh()
 		TabsShown()
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Self Text Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Self Text Style", L["Text on You Style"])
 end

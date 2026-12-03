@@ -97,6 +97,10 @@ function ns.CreateQuestItemStylePanel(kit)
 
 	local switch = kit.PageSwitch(content, "questItemStyle", L["Enable Page"],
 		L["When on, the button looks the way this page sets it. When off, it looks like the game's extra ability button."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "questItemStyle")
 
@@ -161,6 +165,8 @@ function ns.CreateQuestItemStylePanel(kit)
 	})
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Quest Item Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Quest Item Style", L["Quest Item Button"])
 end

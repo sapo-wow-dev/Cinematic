@@ -92,6 +92,10 @@ function ns.CreateVisionsStylePanel(kit)
 			"the Style hub's General page at their own text size, and this page keeps its settings for when " ..
 			"you turn it back on."],
 		intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	-- (Greyed with the Style hub's Enable Style too.)
 	local rows = ns.StyleRows(kit, content, stack, Changed, "visionsStyle")
@@ -180,6 +184,8 @@ function ns.CreateVisionsStylePanel(kit)
 		for _, row in ipairs(visionRows) do row:Refresh() end
 		shown()
 	end)
+	end
+	ns.LazyPageBody(canvas, "Visions Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Visions Style", L["Visions Style"])
 end

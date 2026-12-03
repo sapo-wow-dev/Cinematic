@@ -4677,6 +4677,25 @@ function ns.CreateShoulderCamPanel(kit)
 			-- (No profile offered any more: the camera works on any profile, and
 			-- the Follow HUD tab puts the frames that follow you on yours.)
 		end)
+	-- The Follow HUD tab's rows: (Floating combat text: not on WoW Forever,
+	-- where it can never move: the game's text has a secret place there, even
+	-- out of a fight (engine rule forever.combattext.copy-secret-words). Your
+	-- text beside you is the Style hub's Text on You page now. Retail keeps the
+	-- row, untested there.)
+	local function RowShown(key)
+		-- (Range Hint: dev copy only since 2026-11-25, the user.)
+		if key == "shoulderCamFollowRangeHint" then -- (Range Vision: a Vision, only with Visions loaded)
+			return ns.isDev and (not ns.ModuleLoaded or ns.ModuleLoaded("visions")) and true or false
+		end
+		return ns.isRetail or key ~= "shoulderCamFollowCombatText"
+	end
+	ns.ShoulderFollowRowShown = RowShown -- (Tools/offline/selftextpage.lua)
+
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Its form and mount
+	-- events (the Calibrate tab's, ShoulderCalibrate.lua) only redraw that tab
+	-- while it shows. Not indented a step more, to keep the change small.)
+	local function MakeBody()
 	local function IfOn() return ns.PageSetting("shoulderCam") end
 	-- (Three folder tabs: the camera's settings, built on content as before and
 	-- moved onto the first tab (Adopt, below), the frames that follow you, and
@@ -4900,18 +4919,7 @@ function ns.CreateShoulderCamPanel(kit)
 	kit.Tooltip(strength, L["How far the frames slide; adjust it if they land short of you or past you."])
 	kit.GreyUnless(strength, IfFollow)
 	local OWN_TIP = L["This frame's own height, added to Height (all)."]
-	-- (Floating combat text: not on WoW Forever, where it can never move: the
-	-- game's text has a secret place there, even out of a fight (engine rule
-	-- forever.combattext.copy-secret-words). Your text beside you is the Style
-	-- hub's Text on You page now. Retail keeps the row, untested there.)
-	local function RowShown(key)
-		-- (Range Hint: dev copy only since 2026-11-25, the user.)
-		if key == "shoulderCamFollowRangeHint" then -- (Range Vision: a Vision, only with Visions loaded)
-			return ns.isDev and (not ns.ModuleLoaded or ns.ModuleLoaded("visions")) and true or false
-		end
-		return ns.isRetail or key ~= "shoulderCamFollowCombatText"
-	end
-	ns.ShoulderFollowRowShown = RowShown -- (Tools/offline/selftextpage.lua)
+	-- (Which rows: RowShown, above the body.)
 	for _, group in ipairs(FOLLOW_GROUPS) do
 		local key = group.key
 		if RowShown(key) then
@@ -5059,6 +5067,8 @@ function ns.CreateShoulderCamPanel(kit)
 		kit.RefreshKeybinds()
 		TabsShown()
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Shoulder Cam", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Shoulder Cam")
 end

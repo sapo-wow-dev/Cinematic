@@ -801,6 +801,12 @@ function ns.CreateInterfaceRecolorPanel(kit)
 
 	local switch = kit.PageSwitch(content, "irStyle", L["Enable Page"],
 		L["Turns this page's theme colors on or off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
+	-- a step more, to keep the change small.)
+	local function MakeBody()
+	-- (General's preview shows here too, below: that page made first.)
+	if ns.MakeStyleGeneralPage then ns.MakeStyleGeneralPage("Interface Recolor shares its preview") end
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "irStyle")
 	-- (The minimap's rows: its own page since 2026-11-23, Minimap Style, MinimapStyle.lua.)
@@ -845,6 +851,8 @@ function ns.CreateInterfaceRecolorPanel(kit)
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
 	ns.SharePreview(canvas, function() return ns.generalStylePreview end) -- (General's preview here too, a tab of it)
+	end
+	ns.LazyPageBody(canvas, "Interface Recolor", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Interface Recolor", L["Interface Recolor"])
 end

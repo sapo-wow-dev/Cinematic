@@ -474,6 +474,10 @@ function ns.CreateSkyrideCamPanel(kit)
 		L["While you skyride, the camera zooms out and gives each ability its own shot."])
 	local switch = kit.PageSwitch(content, "skyrideCam", L["Enable Page"],
 		L["Zooms the camera out and moves it with your abilities while you skyride."], intro)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
+	-- step more, to keep the change small.)
+	local function MakeBody()
 	local function IfOn() return ns.PageSetting("skyrideCam") end
 	local stack = kit.Stack(switch, "check")
 
@@ -659,6 +663,8 @@ function ns.CreateSkyrideCamPanel(kit)
 		kit.Refresh()
 		Layout() -- (as last left, once the settings have loaded)
 	end, content))
+	end
+	ns.LazyPageBody(canvas, "Skyriding Cam", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Skyriding Cam")
 end

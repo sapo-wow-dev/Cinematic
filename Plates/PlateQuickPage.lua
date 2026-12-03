@@ -893,6 +893,9 @@ function ns.CreatePlateQuickPage(kit)
 	local switch = kit.PageSwitch(content, "handlePlateStyle", L["Enable Page"],
 		L["Turns the nameplates' look on or off, Smart, Cast Bars and Layout with it."], intro, Changed)
 	ns.MockPageHeader(content, PAGE, title, intro, switch)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 
 	-- The preview: the shared preview frame with the Nameplate Style previewer in it, as
@@ -937,6 +940,8 @@ function ns.CreatePlateQuickPage(kit)
 		kit.Refresh()
 		C_Timer.After(0, function() if Redraw then Redraw() end end)
 	end, content))
+	end
+	ns.LazyPageBody(canvas, PAGE, MakeBody)
 	kit.RegisterSubpage(canvas, PAGE, L["Quick Settings"])
 end
 end) -- (ns.Module "style")

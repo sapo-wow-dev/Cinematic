@@ -310,6 +310,13 @@ function M.Install(client)
 		UnitClass = function() return "Warrior", "WARRIOR", 1 end,
 		UnitRace = function() return "Human", "Human", 1 end,
 		UnitName = function() return "Player", nil end,
+		-- (The zone's names: text, as the game gives. A stub here made Card
+		-- Styles' preview split a stub into letters for ever, 16 GB and the
+		-- user's PC frozen, 2026-12-03.)
+		GetRealZoneText = function() return "Elwynn Forest" end,
+		GetZoneText = function() return "Elwynn Forest" end,
+		GetSubZoneText = function() return "Goldshire" end,
+		GetMinimapZoneText = function() return "Goldshire" end,
 		UnitLevel = function() return 60 end,
 		UnitFactionGroup = function() return "Alliance", "Alliance" end,
 		UnitGUID = function() return nil end,

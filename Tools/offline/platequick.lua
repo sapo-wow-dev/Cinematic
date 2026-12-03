@@ -20,6 +20,10 @@ local function Check(ok, text)
 	if ok then passes = passes + 1 else fails = fails + 1 print("FAIL " .. text) end
 end
 
+-- (The page made: on first open since 2026-12-03, Options.lua's lazyPages.)
+if ns.MakeLazyPages then
+	ns.MakeLazyPages("platequick test", { { canvas = ns.SettingsPageCanvas("Nameplate Quick") } })
+end
 local f = Studio and Studio.frames.platequick
 Check(f ~= nil, "the platequick frame is registered")
 if not f then print(client .. ": no frame") os.exit(1) end

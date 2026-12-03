@@ -333,6 +333,8 @@ function ns.CreateMinimapCopyPage(kit)
 		"images, so the real minimap can do the node sweep out of sight while the copy is what you see. " ..
 		"Test tiles tries every path a tile could have and logs a verdict for each (saved log, \"minimapcopy\"). " ..
 		"Show copy puts a live copy left of the real minimap. /cine debug minimapcopy [show|hide].")
+	-- The rest is made on first open (2026-12-03).
+	local function MakeBody()
 	local test = ns.PanelButton(content)
 	test:SetSize(120, 22)
 	test:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
@@ -394,6 +396,8 @@ function ns.CreateMinimapCopyPage(kit)
 		Refresh()
 	end)
 	canvas:SetScript("OnShow", kit.PageShown(Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Minimap Copy", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Minimap Copy", "Minimap Copy")
 end

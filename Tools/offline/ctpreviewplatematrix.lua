@@ -49,6 +49,13 @@ local function Cell(c)
 	local ok, err
 	if c.where == "page" then
 		ok, err = pcall(ns.CreateCombatTextStylePanel, ns.lowHealthKit)
+		-- (Its body is made on first open, Options.lua's lazyPages: this one, the
+		-- last page by that name still waiting, made now.)
+		local waiting
+		for _, entry in ipairs(ns.lazySettingsPages or {}) do
+			if entry.name == "Combat Text Style" and not entry.made then waiting = entry end
+		end
+		if ok and waiting then ok, err = pcall(waiting.Make, "ctpreviewplate test") end
 	else
 		ok, err = pcall(ns.ShowCombatTextDemo, true)
 	end

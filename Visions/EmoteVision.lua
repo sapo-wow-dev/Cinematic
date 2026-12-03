@@ -4180,6 +4180,9 @@ function ns.CreateEmoteVisionPanel(kit)
 		L["When someone emotes at you, a small card lets you answer with one click."])
 	local switch = kit.PageSwitch(content, "emoteVision", L["Enable Page"],
 		L["Turns all Emote Vision cards on or off."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 
 	-- (Where each moment shows: its When line, in its section below.)
@@ -4220,6 +4223,8 @@ function ns.CreateEmoteVisionPanel(kit)
 	reset:SetPoint("LEFT", move, "RIGHT", 8, 0)
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Emote Vision", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Emote Vision")
 end
@@ -4235,11 +4240,14 @@ function ns.CreateEmoteVisionPlatesPanel(kit)
 		L["These cards need the other player's nameplate. CineMode keeps friendly players' nameplates for them, hidden; outside it they show only while your friendly nameplates are on."])
 	local switch = kit.PageSwitch(content, "emoteVisionPlates", L["Enable Page"],
 		L["Turns these cards on or off."], intro, Changed)
-	local stack = kit.Stack(switch, "check")
-	stack:Header(content, L["Moments"])
-	MomentsGrid(kit, content, stack, true)
+	-- (Made the first time the page is needed, not at login: Options.lua's lazyPages, 2026-12-03.)
+	ns.LazyPageBody(canvas, "Emote Vision Nameplates", function()
+		local stack = kit.Stack(switch, "check")
+		stack:Header(content, L["Moments"])
+		MomentsGrid(kit, content, stack, true)
 
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+		canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Emote Vision Nameplates")
 end
@@ -4255,6 +4263,9 @@ function ns.CreateEmoteVisionSettingsPanel(kit)
 	local switch = kit.PageSwitch(content, "emoteSettings", L["Enable Page"],
 		L["When on, the cards show as this page says. When off, they act as if every setting here were at " ..
 			"its default, and this page keeps your settings for when you turn it back on."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local b = ns.VisionRows(kit, content, stack, Changed)
 
@@ -4297,6 +4308,8 @@ function ns.CreateEmoteVisionSettingsPanel(kit)
 	end
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Emote Vision Settings", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Emote Vision Settings")
 end
@@ -4426,6 +4439,9 @@ function ns.CreateEmoteVisionStylePanel(kit)
 	local switch = kit.PageSwitch(content, "emoteStyle", L["Enable Page"],
 		L["When on, the cards look as this page says. When off, they use their default look and size, " ..
 			"and this page keeps your settings for when you turn it back on."], intro, Changed)
+	-- (Everything below is made the first time the page is needed, not at
+	-- login: Options.lua's lazyPages, 2026-12-03. Not indented a step more.)
+	local function MakeBody()
 	local stack = kit.Stack(switch, "check")
 	local rows = ns.StyleRows(kit, content, stack, Changed, "emoteVision")
 	local b = ns.VisionRows(kit, content, stack, Changed)
@@ -4457,6 +4473,8 @@ function ns.CreateEmoteVisionStylePanel(kit)
 	b.Number(L["Scale:"], "emoteVisionScale", 50, 150, 5, 100, "%", L["The whole card at once."], On)
 
 	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
+	end
+	ns.LazyPageBody(canvas, "Emote Vision Style", MakeBody)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Emote Vision Style")
 end
