@@ -167,6 +167,25 @@ Check(Read("Frames.lua"):find('ns.ProfileCount("frames pass held by: " .. who)',
 Check(Read("Frames.lua"):find('ns.ProfileCount("frames pass up: " .. tostring(entry.group)', 1, true) ~= nil
 	and Read("Frames.lua"):find('ns.ProfileCount("frames pass down: " .. tostring(entry.group))', 1, true) ~= nil,
 	"frames pass: what brought a frame up, or that it went down, counted while recording")
+-- "applying" in its parts (/perf 2026-12-03: the fight's end pass, 4-5 ms of
+-- it unnamed), each reset at the pass's start and summed over the frames.
+-- (The bench run's fightend driver showed all five with times, 2026-12-03.)
+do
+	local frames = Read("Frames.lua")
+	local parts = { aKept = "kept faded (put back, clicks)", aFade = "fading", aCurve = "secret curve",
+		aChat = "chat background", aRows = "resource rows" }
+	local reset = frames:find("t.kb3, t.aKept, t.aFade, t.aCurve, t.aChat, t.aRows = collectgarbage(\"count\"), 0, 0, 0, 0, 0",
+		1, true) ~= nil
+	local missing = {}
+	for field, label in pairs(parts) do
+		if not frames:find('ns.ProfileAdd("frames pass: applying: ' .. label .. '", t.' .. field .. ")", 1, true)
+			or not frames:find("= t." .. field .. " + ", 1, true) then
+			missing[#missing + 1] = label
+		end
+	end
+	Check(reset and #missing == 0, "frames pass: applying's five parts reset, summed and reported" ..
+		(#missing > 0 and (" (missing: " .. table.concat(missing, ", ") .. ")") or ""))
+end
 -- Not recording: a wrapper passes the call and its values through, nothing recorded.
 local calls = 0
 local wrapped = ns.Profiled("(not recording check)", function(a, b) calls = calls + 1 return b, a end)

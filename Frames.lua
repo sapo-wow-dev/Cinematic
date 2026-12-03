@@ -2125,21 +2125,40 @@ end
 -- dragged. (entry.clicksOff: the frames turned off, to put back.)
 do -- (a block: this file is at Lua's 200-local cap)
 local CLICK_GROUPS = { bars = true, sidebars = true }
+-- Each bar's frames that take clicks are found once (entry.clicksKnown, a
+-- walk of the bar and all below it) and kept: a fight's start gives them
+-- their clicks back, its end takes them off again from the kept list. It
+-- walked every bar again at each fight's end: 5.8 ms and 270 KB in one
+-- frame (18 bars, 180 frames, /cine debug perf clickswalk 2026-12-03).
+-- Walked again after an Edit Mode layout change, or when the bar's own
+-- child count changed (a button made later: GetNumChildren, nothing made;
+-- not a time, which every fight longer than it outlasted, walking again at
+-- its end); at most CLICKS_WALKS bars walked a frame, the rest on the next
+-- passes (a bar keeping its clicks a moment longer, faded).
+local CLICKS_WALKS = 2
+local clicksLayout = 0 -- (bumped by an Edit Mode layout change: every kept list walked again)
+local walkFrame, walksThisFrame = -1, 0
+local childLists = {} -- [depth] = a kept list of that depth's children (no table a frame)
 
-local function ClicksOff(frame, list)
+local function FindClicks(frame, list, depth)
 	if not ns.Reachable(frame) then return end
-	if ns.Flag(frame:IsMouseClickEnabled()) then
-		frame:SetMouseClickEnabled(false)
-		list[#list + 1] = frame
+	if ns.Flag(frame:IsMouseClickEnabled()) then list[#list + 1] = frame end
+	local children = childLists[depth]
+	if not children then
+		children = {}
+		childLists[depth] = children
 	end
-	for _, child in ipairs({ frame:GetChildren() }) do ClicksOff(child, list) end
+	for i = 1, ns.FillChildren(children, frame:GetChildren()) do
+		FindClicks(children[i], list, depth + 1)
+	end
 end
 
 function ns.EntryClicksBack(entry)
 	local list = entry.clicksOff
 	if not list or InCombatLockdown() then return end
 	entry.clicksOff = nil
-	for _, frame in ipairs(list) do
+	for i = 1, #list do
+		local frame = list[i]
 		if ns.Reachable(frame) then frame:SetMouseClickEnabled(true) end
 	end
 end
@@ -2149,16 +2168,44 @@ function ns.UpdateEntryClicks(entry, alpha)
 	local editMode = _G.EditModeManagerFrame
 	if alpha > 0 or (editMode and editMode.IsEditModeActive and ns.Flag(editMode:IsEditModeActive())) then
 		ns.EntryClicksBack(entry)
-	elseif not entry.clicksOff then
-		entry.clicksOff = {}
-		ClicksOff(entry.frame, entry.clicksOff)
+		return
 	end
+	if entry.clicksOff then return end
+	local known = entry.clicksKnown
+	local okCount, children = pcall(entry.frame.GetNumChildren, entry.frame)
+	children = okCount and children or -1
+	if not known or entry.clicksLayout ~= clicksLayout or entry.clicksChildren ~= children then
+		local now = GetTime()
+		if walkFrame ~= now then walkFrame, walksThisFrame = now, 0 end
+		if walksThisFrame >= CLICKS_WALKS then return end -- (the next pass)
+		walksThisFrame = walksThisFrame + 1
+		known = known and wipe(known) or {}
+		entry.clicksKnown, entry.clicksLayout, entry.clicksChildren = known, clicksLayout, children
+		FindClicks(entry.frame, known, 1)
+	end
+	-- (Only the ones taking clicks now are turned off, and so given back:
+	-- one the game turned off itself stays as it set it, still kept.)
+	local off = wipe(entry.clicksList or {})
+	entry.clicksList = off
+	for i = 1, #known do
+		local frame = known[i]
+		if ns.Reachable(frame) and ns.Flag(frame:IsMouseClickEnabled()) then
+			frame:SetMouseClickEnabled(false)
+			off[#off + 1] = frame
+		end
+	end
+	entry.clicksOff = off
 end
 
 -- (PLAYER_REGEN_DISABLED comes just before the lockdown: still free to change.)
 local fightWatch = CreateFrame("Frame")
 fightWatch:RegisterEvent("PLAYER_REGEN_DISABLED")
-fightWatch:SetScript("OnEvent", function()
+pcall(fightWatch.RegisterEvent, fightWatch, "EDIT_MODE_LAYOUTS_UPDATED")
+fightWatch:SetScript("OnEvent", function(_, event)
+	if event == "EDIT_MODE_LAYOUTS_UPDATED" then
+		clicksLayout = clicksLayout + 1
+		return
+	end
 	for _, entry in ipairs(ns.managed) do ns.EntryClicksBack(entry) end
 end)
 end
@@ -8692,6 +8739,13 @@ do
 	end
 	local drawnFocus = {} -- [quest ID] = its block, the shown quests the tracker drew (for their stand-ins)
 	local missingFocus = {} -- (kept, refilled each pass: the shown quests it didn't draw)
+	-- (A drawn shown quest's bottom on the screen, moved up as Close the gaps
+	-- draws it, for its stand-ins to go under. Under pcall each pass: made
+	-- once, it was a new closure per quest per pass. In focus: the file's
+	-- main chunk is at Lua's 200 locals.)
+	function focus.BlockBottom(block)
+		return block:GetBottom() * block:GetEffectiveScale() + (questGaps.shift[block] or 0)
+	end
 	local function Watched(questID)
 		local watchType = C_QuestLog and C_QuestLog.GetQuestWatchType
 		return not watchType or watchType(questID) ~= nil
@@ -8977,9 +9031,7 @@ do
 				table.sort(missing)
 				if #missing > 0 then
 					for _, block in pairs(drawnFocus) do
-						local ok, bottom = pcall(function()
-							return block:GetBottom() * block:GetEffectiveScale() + (questGaps.shift[block] or 0)
-						end)
+						local ok, bottom = pcall(focus.BlockBottom, block)
 						if ok and type(bottom) == "number" and not IsSecretValue(bottom) then
 							below = math.min(below or bottom, bottom)
 						end
@@ -14493,7 +14545,13 @@ function ns.UpdateFrames(cinematic, elapsed)
 		unsettled["unit frame parts held after the mouse"] = (unsettled["unit frame parts held after the mouse"] or 0) + 1
 	end
 	local tick3, targetTime = clock and clock(), 0
-	if clock then tickTables.passTimes.kb3 = collectgarbage("count") end
+	if clock then
+		-- (And "applying" in its parts, summed over the frames: the fight's
+		-- end pass was 4-5 ms of it with nothing saying what, /perf
+		-- 2026-12-03. Fields, not locals: the file is at Lua's limit.)
+		local t = tickTables.passTimes
+		t.kb3, t.aKept, t.aFade, t.aCurve, t.aChat, t.aRows = collectgarbage("count"), 0, 0, 0, 0, 0
+	end
 	-- (The frames left fading after this pass, which the passes in between
 	-- fade on alone, ns.UpdateFadingFrames. Not with a fade whose pace
 	-- changes as it goes: a cast at an enemy's, the death fade's.)
@@ -14807,11 +14865,19 @@ function ns.UpdateFrames(cinematic, elapsed)
 					entry.alpha == target and (", background %.3f"):format(entry.backgroundAlpha) or "")
 			end
 		end
-		if clock then targetTime = targetTime + clock() - entryStart end
+		if clock then
+			local mark = clock()
+			targetTime = targetTime + mark - entryStart
+			tickTables.passTimes.mark = mark
+		end
 		if (typingShown or editingLayout) and entry.alpha < 1 then
 			-- Pressing Enter shows the chat input (and its window) at once;
 			-- opening Edit Mode, every frame.
 			ns.SetEntryAlpha(entry, 1)
+			if clock then
+				local t = tickTables.passTimes
+				t.aFade = t.aFade + clock() - t.mark
+			end
 		elseif target == 0 and entry.alpha == 0 and not entry.shrinkWhenFaded
 			and not LOOSE_PART_GROUPS[entry.group] and entry.frame ~= artStandIn then
 			-- Faded and staying so: put back only if something changed its alpha
@@ -14821,6 +14887,10 @@ function ns.UpdateFrames(cinematic, elapsed)
 			end
 			-- (Each tick: after a fight, and in and out of Edit Mode, nothing else calls it.)
 			ns.UpdateEntryClicks(entry, 0)
+			if clock then
+				local t = tickTables.passTimes
+				t.aKept = t.aKept + clock() - t.mark
+			end
 		-- Keep re-applying 0 while hidden in case Blizzard code resets the alpha;
 		-- once fully revealed, leave the frame alone.
 		elseif entry.alpha ~= target or target == 0 or entry.shrunk then
@@ -14849,7 +14919,12 @@ function ns.UpdateFrames(cinematic, elapsed)
 				fading[#fading + 1] = entry
 				entry.fadeTarget, entry.fadeDuration = target, duration
 			end
+			if clock then
+				local t = tickTables.passTimes
+				t.aFade = t.aFade + clock() - t.mark
+			end
 		end
+		if clock then tickTables.passTimes.mark = clock() end
 		-- (Secret health: the game sets a faded-out health bar's alpha from it.
 		-- curveDrawn: so ApplyAlpha between passes draws the curve again.)
 		if entry.manaSecret and target == 0 and entry.alpha == 0
@@ -14861,6 +14936,10 @@ function ns.UpdateFrames(cinematic, elapsed)
 			entry.settingAlpha = nil
 		else
 			entry.curveDrawn = nil
+		end
+		if clock then
+			local t, mark = tickTables.passTimes, clock()
+			t.aCurve, t.mark = t.aCurve + mark - t.mark, mark
 		end
 		if NEVER_NESTED[entry.name] and entry.group == "chat" then
 			chatButtonsAlpha = math.max(chatButtonsAlpha or 0, entry.alpha)
@@ -14913,6 +14992,10 @@ function ns.UpdateFrames(cinematic, elapsed)
 			end
 			entry.backgroundAlpha, entry.backgroundFaded, entry.backgroundTextures = nil, nil, nil
 		end
+		if clock then
+			local t, mark = tickTables.passTimes, clock()
+			t.aChat, t.mark = t.aChat + mark - t.mark, mark
+		end
 		if entry.frame == personalPower.healthStandIn then
 			ns.SetPersonalPlateAlpha(entry.alpha)
 		end
@@ -14920,6 +15003,10 @@ function ns.UpdateFrames(cinematic, elapsed)
 		if personalPower.GROUPS[entry.group] then
 			personalPower.Levels(entry)
 			tickTables.prdRows[#tickTables.prdRows + 1] = entry
+		end
+		if clock then
+			local t = tickTables.passTimes
+			t.aRows = t.aRows + clock() - t.mark
 		end
 	end
 	local tick4 = clock and clock()
@@ -14962,6 +15049,11 @@ function ns.UpdateFrames(cinematic, elapsed)
 		ns.ProfileAdd("frames pass: death and minimap", tick3 - t.ev3, t.kb3 - t.ev3Kb, t.ev3)
 		ns.ProfileAdd("frames pass: targets", targetTime)
 		ns.ProfileAdd("frames pass: applying", tick4 - tick3 - targetTime, t.kb4 - t.kb3)
+		ns.ProfileAdd("frames pass: applying: kept faded (put back, clicks)", t.aKept)
+		ns.ProfileAdd("frames pass: applying: fading", t.aFade)
+		ns.ProfileAdd("frames pass: applying: secret curve", t.aCurve)
+		ns.ProfileAdd("frames pass: applying: chat background", t.aChat)
+		ns.ProfileAdd("frames pass: applying: resource rows", t.aRows)
 		ns.ProfileAdd("frames pass: after", tick5 - tick4, kb5 - t.kb4, tick4)
 	elseif clock then
 		local t = ns.framePassTimes

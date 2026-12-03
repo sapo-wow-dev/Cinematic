@@ -15,14 +15,34 @@
 -- no stand-in, and the reveal ends.
 local _, ns = ...
 
-local REBUILD = 0.2 -- seconds between rebuilds (the placing follows every pass)
+-- Rebuilt only when something it's drawn from changed: its quests, where it
+-- goes (below), the tracker's scale, the model block's place on the screen,
+-- or the quest log (its objectives, done or not: the events below); and
+-- every REBUILD seconds anyway, for anything else. It rebuilt every 0.2 s,
+-- which with the frames pass at ~5 a second was nearly every pass: the
+-- quest log's objective tables, title strings and closures each time (the
+-- quest tracker focus's garbage 0.8 -> 7.6 KB/s, /perf 2026-12-03).
+local REBUILD = 2
 local GAP = 10 -- between quests stacked (tracker units, as Close the gaps)
 
 local holder, holderScale
 local textures, texts = {}, {}
 local usedTextures, usedTexts = 0, 0
-local builtAt, builtFor = -math.huge, ""
+local builtAt, built = -math.huge, false
+local builtQuests, builtCount, builtBelow = {}, 0, nil -- (what it was built for)
+local builtBlock, builtLeft, builtTop -- (the model block it was drawn from, and its place then)
+local logChanged = false
 ns.questStandInProblem = nil -- (the last reason one couldn't be drawn: /cine debug questfocus)
+
+do
+	local watch = CreateFrame("Frame")
+	for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED" }) do
+		pcall(watch.RegisterEvent, watch, event)
+	end
+	watch:SetScript("OnEvent", function()
+		logChanged = true
+	end)
+end
 
 local function IsForbidden(frame)
 	return not ns.Reachable(frame)
@@ -310,7 +330,72 @@ end
 
 function ns.QuestStandInHide()
 	if holder and holder:IsShown() then holder:Hide() end
-	builtFor = ""
+	built = false
+end
+
+-- Whether what it was last built from is all still so (nothing made: it's
+-- asked every frames pass while a stand-in is up).
+local function StillSo(quests, below, scale, now)
+	if not built or logChanged or now - builtAt >= REBUILD or scale ~= holderScale or below ~= builtBelow
+		or #quests ~= builtCount then
+		return false
+	end
+	for i = 1, builtCount do
+		if quests[i] ~= builtQuests[i] then return false end
+	end
+	-- (The model block gone back to the game's pool: hidden.)
+	if not Visible(builtBlock) then return false end
+	local left, bottom, _, height = ScreenRect(builtBlock)
+	return left == builtLeft and bottom and bottom + height == builtTop or false
+end
+
+-- (Under pcall: the game's frames can refuse a call. File-level functions,
+-- not a closure made each pass.)
+local function Follow(tracker)
+	holder:SetFrameStrata(tracker:GetFrameStrata())
+	holder:SetFrameLevel(math.min(9000, tracker:GetFrameLevel() + 50))
+	local parentAlpha = UIParent:GetEffectiveAlpha()
+	holder:SetAlpha(parentAlpha > 0 and math.min(1, tracker:GetEffectiveAlpha() / parentAlpha) or 0)
+	return tracker:GetEffectiveScale()
+end
+
+local function Build(quests, below, scale, now)
+	holderScale = scale
+	holder:SetScale(scale / UIParent:GetEffectiveScale())
+	usedTextures, usedTexts = 0, 0
+	logChanged = false
+	local model, why = Model(QuestComplete(quests[1]))
+	if not model then error(why, 0) end
+	local modelLeft, modelBottom, _, modelHeight = ScreenRect(model.block)
+	if not modelLeft then error("model unreadable", 0) end
+	local top = below
+	if not top then
+		-- (The top of the tracker's first quest: the highest drawn block.)
+		top = modelBottom + modelHeight
+		local section = _G.QuestObjectiveTracker
+		for _, blocks in pairs(section.usedBlocks) do
+			if type(blocks) == "table" then
+				for _, block in pairs(blocks) do
+					if type(block) == "table" and Visible(block) then
+						local _, b, _, h = ScreenRect(block)
+						if b and b + h > top then top = b + h end
+					end
+				end
+			end
+		end
+	end
+	builtBlock, builtLeft, builtTop = model.block, modelLeft, modelBottom + modelHeight
+	for i, questID in ipairs(quests) do
+		if i > 1 then model = Model(QuestComplete(questID)) or model end
+		local lowest, failed = DrawQuest(model, questID, top)
+		if not lowest then error(failed, 0) end
+		top = lowest - GAP * holderScale
+	end
+	for i = usedTextures + 1, #textures do textures[i]:Hide() end
+	for i = usedTexts + 1, #texts do texts[i]:Hide() end
+	wipe(builtQuests)
+	for i = 1, #quests do builtQuests[i] = quests[i] end
+	builtCount, builtBelow, builtAt, built = #quests, below, now, true
 end
 
 -- Draws the stand-ins for quests (a list of quest IDs) on the tracker, from
@@ -324,48 +409,16 @@ function ns.QuestStandIn(tracker, quests, below)
 		holder = CreateFrame("Frame", nil, UIParent)
 		holder:SetAllPoints(UIParent)
 	end
-	local ok, problem = pcall(function()
-		holder:SetFrameStrata(tracker:GetFrameStrata())
-		holder:SetFrameLevel(math.min(9000, tracker:GetFrameLevel() + 50))
-		local scale = tracker:GetEffectiveScale()
-		local parentAlpha = UIParent:GetEffectiveAlpha()
-		holder:SetAlpha(parentAlpha > 0 and math.min(1, tracker:GetEffectiveAlpha() / parentAlpha) or 0)
-		local key = table.concat(quests, ",") .. "@" .. tostring(below)
-		local now = GetTime()
-		if key == builtFor and now - builtAt < REBUILD and scale == holderScale then return end
-		holderScale = scale
-		holder:SetScale(scale / UIParent:GetEffectiveScale())
-		usedTextures, usedTexts = 0, 0
-		local model, why = Model(QuestComplete(quests[1]))
-		if not model then error(why, 0) end
-		local top = below
-		if not top then
-			local left, bottom, _, height = ScreenRect(model.block)
-			if not left then error("model unreadable", 0) end
-			-- (The top of the tracker's first quest: the highest drawn block.)
-			top = bottom + height
-			local section = _G.QuestObjectiveTracker
-			for _, blocks in pairs(section.usedBlocks) do
-				if type(blocks) == "table" then
-					for _, block in pairs(blocks) do
-						if type(block) == "table" and Visible(block) then
-							local _, b, _, h = ScreenRect(block)
-							if b and b + h > top then top = b + h end
-						end
-					end
-				end
-			end
+	local ok, problem = pcall(Follow, tracker)
+	if ok then
+		local scale, now = problem, GetTime()
+		if StillSo(quests, below, scale, now) then
+			if ns.profiling then ns.ProfileCount("quest focus: stand-in kept") end
+		else
+			if ns.profiling then ns.ProfileCount("quest focus: stand-in rebuilt") end
+			ok, problem = pcall(Build, quests, below, scale, now)
 		end
-		for i, questID in ipairs(quests) do
-			if i > 1 then model = Model(QuestComplete(questID)) or model end
-			local lowest, failed = DrawQuest(model, questID, top)
-			if not lowest then error(failed, 0) end
-			top = lowest - GAP * holderScale
-		end
-		for i = usedTextures + 1, #textures do textures[i]:Hide() end
-		for i = usedTexts + 1, #texts do texts[i]:Hide() end
-		builtFor, builtAt = key, now
-	end)
+	end
 	if not ok then
 		ns.questStandInProblem = tostring(problem)
 		ns.QuestStandInHide()

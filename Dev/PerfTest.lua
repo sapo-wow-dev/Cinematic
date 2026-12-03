@@ -414,6 +414,73 @@ ns.TestKit.Define({
 					:format(changed, walks))
 			end
 		end },
+		-- (2026-12-03: the stand-in rebuilt every 0.2 s with nothing changed,
+		-- the quest tracker focus 0.8 -> 7.6 KB/s in a recording; now on a
+		-- change or every 2 s. Drawn for a tracked quest, one call a frame.)
+		{ key = "queststandin", title = "quest stand-in, nothing changing", seconds = 3, handsOff = true,
+			run = function(r)
+			if not (ns.QuestStandIn and ns.QuestStandInHide) then return r:Skip("the quest stand-in is missing") end
+			local tracker, section = _G.ObjectiveTrackerFrame, _G.QuestObjectiveTracker
+			local id
+			for _, blocks in pairs(type(section) == "table" and type(section.usedBlocks) == "table" and section.usedBlocks
+				or {}) do
+				if type(blocks) == "table" then
+					for questID in pairs(blocks) do
+						if type(questID) == "number" then id = id or questID end
+					end
+				end
+			end
+			if not (tracker and id) then return r:Skip("no quest drawn in the tracker (track one)") end
+			local quests = { id }
+			local drawn = ns.QuestStandIn(tracker, quests, nil)
+			r:Verdict(drawn, ("a stand-in drawn for quest %d (%s)"):format(id,
+				drawn and "drawn" or tostring(ns.questStandInProblem)))
+			if drawn then
+				local result = Bench(r, "queststandin", "quest stand-in, nothing changing (ns.QuestStandIn)", function()
+					ns.QuestStandIn(tracker, quests, nil)
+				end, { note = "quest " .. id })
+				-- (60 calls, one a frame, ~1 s: 0 or 1 rebuild; the old code
+				-- rebuilt every 0.2 s, ~5.)
+				if result then
+					r:Verdict(result.kbCall < 0.1, ("%.3f KB a call (under 0.1: no rebuild each 0.2 s)"):format(result.kbCall))
+				end
+			end
+			ns.QuestStandInHide()
+		end },
+		-- (2026-12-03: each fight's end was one 8-10 ms frames pass, 4-5 ms
+		-- of it "applying"; the bench can't say (its frames take no clicks).
+		-- A fight's start gives the faded bars their clicks back (protected
+		-- in it); the first pass after turns them off again, walking each
+		-- bar and all below it. Timed here as that pass does it, out of a
+		-- fight: the clicks given back first, not timed.)
+		{ key = "clickswalk", title = "the faded bars' clicks turned off again, as after a fight", seconds = 3,
+			handsOff = true, run = function(r)
+			if not (ns.UpdateEntryClicks and ns.EntryClicksBack) then return r:Skip("the click helpers are missing") end
+			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+			local bars = {}
+			for _, entry in ipairs(ns.managed or {}) do
+				if (entry.group == "bars" or entry.group == "sidebars") and (entry.alpha or 1) == 0 then
+					bars[#bars + 1] = entry
+				end
+			end
+			if #bars == 0 then return r:Skip("no action bar faded right out in CineMode") end
+			local frames = 0
+			local result = Bench(r, "clickswalk", ("%d faded bars' clicks off (ns.UpdateEntryClicks)"):format(#bars),
+				function()
+					frames = 0
+					for _, entry in ipairs(bars) do
+						ns.UpdateEntryClicks(entry, 0)
+						frames = frames + #(entry.clicksOff or {})
+					end
+				end, { before = function()
+					for _, entry in ipairs(bars) do ns.EntryClicksBack(entry) end
+				end })
+			if result then
+				r:Log(("ANSWER: %d faded bars, %d frames turned off a walk: %.2f ms a walk (worst %.2f), %.2f KB"):format(
+					#bars, frames, result.avg, result.worst, result.kbCall))
+				r:Verdict(frames > 0, ("the walk turned %d frames' clicks off"):format(frames))
+			end
+		end },
 		-- (2026-11-30: ~7 KB a frame of garbage, its point reads: 273-692 KB/s.)
 		{ key = "shoulderfollow", title = "Shoulder Cam: Frames follow you", seconds = 3, run = function(r)
 			-- (The frames' part of the Shoulder Cam driver since 2026-12-02: its own loop before.)
