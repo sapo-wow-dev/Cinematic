@@ -5213,7 +5213,11 @@ function ns.UpdatePlates(cinematic, elapsed)
 		if not platesReleased then
 			ReleasePlates()
 		end
-		ns.UpdatePlateParts(false, elapsed, cinematic)
+		-- (Moving only while its parts fade: Core.lua's idleTick.RestMoving. The
+		-- pass below sets it with the page on; off, it stayed as the page left it,
+		-- "fading" for good if it went off mid-fade. Audit 2026-12-03, F2.)
+		ns.plates.quiet = not ns.UpdatePlateParts(false, elapsed, cinematic)
+		ns.plates.rollOnly = false
 		return
 	end
 	cinematic = cinematic and true or false
