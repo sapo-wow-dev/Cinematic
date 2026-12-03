@@ -2665,21 +2665,31 @@ function Bench.KindCost(cost, kind)
 	if not cost then return nil end
 	return cost.calls[kind] or (cost.alias and cost.alias[kind] and cost.calls[cost.alias[kind]]) or nil
 end
--- The game's ms for the bench's one: the same Lua (SimCore.lua's LUA_PROBE)
--- timed here against the game's run of it (callcost.lua luaProbeMs). nil
--- when the game's isn't measured. Timed once a process (about 0.4 s).
-local luaBenchMs
+-- The game's ms for the bench's one: the same Lua (SimCore.lua's probe)
+-- timed here against the game's run of it. The plain probe (LUA_PROBE_PLAIN,
+-- callcost.lua luaProbePlainMs) where the game has measured it, else the first
+-- (LUA_PROBE, luaProbeMs). nil when the game's isn't measured. Timed once a
+-- process (about 0.8 s). Gives the scale, the bench's ms a run, and which
+-- probe ("plain" or "mixed").
+-- (The first probe makes a table every turn and a string every 16th: in the
+-- game it ran x1.84 the bench's, while Cinematic's own code, making little,
+-- ran faster in the game than that (q38ed, SimCore.lua's note): every row
+-- came out about 2x heavy.)
+local luaBenchMs = {}
 function Bench.LuaScale(cost)
 	cost = cost or Bench.CallCost()
-	local gameMs = cost and tonumber(cost.luaProbeMs)
+	local plainMs = cost and tonumber(cost.luaProbePlainMs)
+	local gameMs = plainMs or (cost and tonumber(cost.luaProbeMs))
 	if not gameMs then return nil end
-	if not luaBenchMs then
+	local which = plainMs and "plain" or "mixed"
+	if not luaBenchMs[which] then
 		local f = io.open("Tools/sim/recorder/SimCore.lua", "rb")
 		if not f then return nil end
 		local src = f:read("*a")
 		f:close()
-		local text = src:match("Core%.LUA_PROBE = %[==%[\r?\n(.-)%]==%]")
-		local n = tonumber(src:match("Core%.LUA_PROBE_N = (%d+)"))
+		local name = plainMs and "LUA_PROBE_PLAIN" or "LUA_PROBE"
+		local text = src:match("Core%." .. name .. " = %[==%[\r?\n(.-)%]==%]")
+		local n = tonumber(src:match("Core%." .. name .. "_N = (%d+)"))
 		local fn = text and n and loadstring(text)
 		if not fn then return nil end
 		-- (The fastest of the runs in 0.6 s, as the game's is the fastest of 7:
@@ -2695,14 +2705,86 @@ function Bench.LuaScale(cost)
 			collectgarbage("restart")
 			collectgarbage("collect")
 		until clock() - t0 >= 0.8
-		luaBenchMs = best * 1000 / 4
+		luaBenchMs[which] = best * 1000 / 4
 	end
-	return gameMs / luaBenchMs, luaBenchMs
+	return gameMs / luaBenchMs[which], luaBenchMs[which], which
+end
+
+-- The stand-in's own Lua a call leaves in the job's time, in os.clock seconds
+-- a call: { call = a counted call (SetAlpha), read = a game read (UnitExists),
+-- frame = a frame read (GetNumPoints) }. The way into the stand-in and out
+-- (the method looked up, the wrapper, its clock and memory reads) is outside
+-- the benchCpu brackets, but the game's direct cost a call already holds the
+-- call's Lua side (Dev/SimCalibrateTest.lua: a call's loop against an empty
+-- one), so the bench takes these off its jobs. (Turning, q38ed's minute: 0.12
+-- to 0.5 us a call, about 1,200 calls a frame: 0.33 ms a frame of the bench's
+-- Lua counted as ours.) Timed once a bench, after it played: its counts and
+-- jobs put back as they were.
+local LEAK_N = 50000
+function Bench:StandInLeak()
+	if self.leak then return self.leak end
+	local none = { call = 0, read = 0, frame = 0 }
+	local stack = Stack(self)
+	local make, unitExists = rawget(_G, "CreateFrame"), rawget(_G, "UnitExists")
+	if #stack > 0 or self.gameCall or type(make) ~= "function" or type(unitExists) ~= "function" then return none end
+	local f = make("Frame", nil, rawget(_G, "UIParent"))
+	f:SetPoint("CENTER")
+	local keep = {}
+	for k, v in pairs(self.count) do
+		if type(v) == "table" then
+			local copy = {}
+			for k2, v2 in pairs(v) do copy[k2] = v2 end
+			keep[k] = copy
+		else
+			keep[k] = v
+		end
+	end
+	local was = { counting = self.counting, benchCpu = self.benchCpu, benchKb = self.benchKb, creditSeen = self.creditSeen }
+	local NAME = "(the stand-in's leak, timed)"
+	-- (The middle of 5 runs, not the fastest: a job runs once, slowed as the PC
+	-- is, and the fastest left a third of a calls-only job's time in it with
+	-- other sessions busy.)
+	local function Per(body)
+		local runs = {}
+		for i = 1, 5 do
+			self.jobs[NAME] = nil
+			self.counting = true
+			local d = self:JobOpen(NAME, "timed")
+			body(LEAK_N)
+			self:JobClose(d)
+			self.counting = false
+			runs[i] = self.jobs[NAME].cpu
+		end
+		table.sort(runs)
+		return runs[3] / LEAK_N
+	end
+	local ok, empty, call, read, frame = pcall(function()
+		return Per(function(n) for _ = 1, n do end end),
+			Per(function(n) for i = 1, n do f:SetAlpha(i % 2) end end),
+			Per(function(n) for _ = 1, n do unitExists("target") end end),
+			Per(function(n) for _ = 1, n do f:GetNumPoints() end end)
+	end)
+	self.jobs[NAME] = nil
+	for k, v in pairs(keep) do
+		local now = self.count[k]
+		if type(v) == "table" and type(now) == "table" then
+			for k2 in pairs(now) do now[k2] = nil end
+			for k2, v2 in pairs(v) do now[k2] = v2 end
+		else
+			self.count[k] = v
+		end
+	end
+	self.counting, self.benchCpu, self.benchKb, self.creditSeen = was.counting, was.benchCpu, was.benchKb, was.creditSeen
+	f:Hide()
+	if not ok then return none end
+	self.leak = { call = math.max(0, call - empty), read = math.max(0, read - empty), frame = math.max(0, frame - empty) }
+	return self.leak
 end
 
 -- A job's ms a frame as the game's profiler would give its row: its Lua (with
--- its parts') at the game's speed, and the game's own time in the calls and
--- reads it made (their direct cost). nil when the costs aren't measured.
+-- its parts', less the stand-in's own a call: Bench:StandInLeak) at the game's
+-- speed, and the game's own time in the calls and reads it made (their direct
+-- cost). nil when the costs aren't measured.
 function Bench:EstimateMs(job)
 	local cost = self.callCost
 	if cost == nil then
@@ -2711,11 +2793,16 @@ function Bench:EstimateMs(job)
 	end
 	local scale = cost and cost.measured and Bench.LuaScale(cost)
 	if not scale then return nil end
-	local ms = (job.cpuAll or 0) * 1000 * scale
+	local leak = self:StandInLeak()
+	local ms, calls = 0, 0
 	for kind, n in pairs(job.callsAll or {}) do
+		calls = calls + n
 		local c = Bench.KindCost(cost, kind)
 		if c and tonumber(c.direct) then ms = ms + n * c.direct end
 	end
+	local lua = (job.cpuAll or 0) - calls * leak.call - (job.readsAll or 0) * leak.read
+		- (job.frameReadsAll or 0) * leak.frame
+	ms = ms + math.max(0, lua) * 1000 * scale
 	local reads = cost.reads or {}
 	ms = ms + (job.readsAll or 0) * (tonumber(reads.game and reads.game.direct) or 0)
 		+ (job.frameReadsAll or 0) * (tonumber(reads.frame and reads.frame.direct) or 0)

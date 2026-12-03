@@ -1502,12 +1502,49 @@ return s + acc
 ]==]
 Core.LUA_PROBE_N = 20000 -- (one run's size)
 
--- One run of the probe: its milliseconds (the collector paused around it).
-function Core.LuaProbe()
-	local fn = loadstring(Core.LUA_PROBE)
+-- The plain probe: Lua that makes nothing (fields read through tables, a
+-- local function and a method called, upvalues, sums and tests, an ipairs
+-- walk), as most of Cinematic's work a frame is. (q38ed: the probe above ran
+-- x1.84 slower in the game than on the bench, but Cinematic's own 146k
+-- instructions a frame ran faster in the game than that: at the probe's game
+-- rate they'd take 2.49 ms, the game's whole was 2.42. The bench takes this
+-- one's ratio where the game has measured it: callcost.lua luaProbePlainMs.)
+Core.LUA_PROBE_PLAIN = [==[
+local n = ...
+local abs, floor, type = math.abs, math.floor, type
+local part = { x = 1, shown = true }
+local st = { alpha = 1, shown = true, kind = "plate", parts = { a = part, b = { x = 2 } } }
+local list = { st, st, st, st, st, st, st, st }
+local obj = { x = 1, y = 2 }
+function obj.Get(self) return self.x + self.y end
+local function Want(s, unit)
+	if not s.shown then return false end
+	if s.kind ~= "plate" then return false end
+	return unit > 0
+end
+local sum = 0
+for i = 1, n do
+	local s = list[(i % 8) + 1]
+	if Want(s, i) then sum = sum + s.parts.a.x end
+	sum = sum + obj:Get() + abs(s.alpha - 0.5)
+	if s.parts.b.x == 2 and type(s.kind) == "string" then sum = sum + 1 end
+	for k, v in ipairs(list) do
+		if k > 4 then break end
+		if v.shown then sum = sum + 1 end
+	end
+	sum = floor(sum % 1000000)
+end
+return sum
+]==]
+Core.LUA_PROBE_PLAIN_N = 20000
+
+-- One run of the probe (plain: the plain one): its milliseconds (the
+-- collector paused around it).
+function Core.LuaProbe(plain)
+	local fn = loadstring(plain and Core.LUA_PROBE_PLAIN or Core.LUA_PROBE)
 	collectgarbage("stop")
 	local t0 = debugprofilestop()
-	fn(Core.LUA_PROBE_N)
+	fn(plain and Core.LUA_PROBE_PLAIN_N or Core.LUA_PROBE_N)
 	local ms = debugprofilestop() - t0
 	collectgarbage("restart")
 	return ms

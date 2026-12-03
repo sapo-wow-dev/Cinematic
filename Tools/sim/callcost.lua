@@ -16,6 +16,9 @@
 -- luaProbeMs: the game's ms for one run of Tools/sim/recorder/SimCore.lua's
 -- LUA_PROBE (LUA_PROBE_N); the bench's own run of the same text gives its
 -- Lua time in the game's ms (Bench.LuaScale).
+-- luaProbePlainMs: the same for LUA_PROBE_PLAIN (LUA_PROBE_PLAIN_N), Lua making
+-- nothing: used in its place once measured (the first probe's ratio, x1.84 in
+-- q38ed, made every row about 2x heavy: SimCore.lua's note).
 -- Not measured yet: measured = nil, and every tool says so instead of a number.
 -- (Run q38ed: the costs among 40 plates, 200 probes, 8 half-second pairs a kind,
 -- about 34 fps. Only SetPoint's frame cost stood out of the frame's own spread.)

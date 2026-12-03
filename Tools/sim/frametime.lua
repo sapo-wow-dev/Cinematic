@@ -141,21 +141,30 @@ local out = {}
 local function Say(fmt, ...) out[#out + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
 local seconds = bench:Seconds()
 local cost = Bench.CallCost()
-local scale, benchProbe = Bench.LuaScale(cost)
+local scale, benchProbe, which = Bench.LuaScale(cost)
 local plates = ((bench.count.events.NAME_PLATE_UNIT_ADDED or 0) + (bench.count.events.NAME_PLATE_UNIT_REMOVED or 0))
 	/ math.max(seconds, 1e-6)
 Say("== frame time: %s | %s | %.0f s, %d frames | saved settings: %s", tostring(h.name or name), client, seconds,
 	bench.count.frames, saved or "NONE (a fresh install)")
 Say("costs: %s", cost and cost.measured and ("Tools/sim/callcost.lua, " .. tostring(cost.measured))
 	or "NOT MEASURED (Tools/sim/callcost.lua; /cine debug simcalturn): no ms to give")
-Say("lua: the game's %.2f ms a probe run, the bench's %.2f: the bench's Lua time x%.3f", tonumber(cost and
-	cost.luaProbeMs) or 0, benchProbe or 0, scale or 0)
+Say("lua: the %s probe, the game's %.2f ms a run, the bench's %.2f: the bench's Lua time x%.3f%s", which or "?",
+	tonumber(cost and (which == "plain" and cost.luaProbePlainMs or cost.luaProbeMs)) or 0, benchProbe or 0, scale or 0,
+	which == "mixed" and " (the plain one not measured in the game yet: rows come out about 2x heavy)" or "")
+do
+	local leak = bench:StandInLeak()
+	Say("the stand-in's own Lua a call, taken off the jobs: %.3f us a call, %.3f a game read, %.3f a frame read",
+		leak.call * 1e6, leak.read * 1e6, leak.frame * 1e6)
+end
 Say("plates came or went: bench %.1f a second%s", plates, game and game.plates and (", game %.1f"):format(game.plates) or "")
 local us, lua = 0, 0
 for _, job in pairs(bench.jobs) do
 	if job.runs > 0 and job.entry then
 		us = us + (bench:EstimateMs(job) or 0)
-		lua = lua + job.cpuAll
+		local leak, calls = bench:StandInLeak(), 0
+		for _, n in pairs(job.callsAll or {}) do calls = calls + n end
+		lua = lua + math.max(0, job.cpuAll - calls * leak.call - (job.readsAll or 0) * leak.read
+			- (job.frameReadsAll or 0) * leak.frame)
 	end
 end
 local work = bench:GameWork()
