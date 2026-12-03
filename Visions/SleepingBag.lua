@@ -230,6 +230,7 @@ end
 -- (CAMP_BENEFITS). Up before it: gone, from empty next time.
 local CAMP_TIME = 60 -- seconds by the fire Camp Benefits takes
 local CAMP_TEST = 8  -- the Test's
+local CAMP_GIVE_UP = CAMP_TIME + 30 -- seconds by the fire with no Camp Benefits before the timer goes
 local camp = { byFire = false } -- since: when you sat by it; gotAt: when Camp Benefits came
 local function CampWanted() return ns.CampTimerOn ~= nil and ns.CampTimerOn() end
 
@@ -570,6 +571,13 @@ local function CampWatch()
 	elseif not resting and camp.since and not camp.gotAt then
 		ns.Log("sleepbag", ("up after %.0f s by the fire, before Camp Benefits"):format(GetTime() - camp.since))
 		camp.since = nil
+	elseif camp.since and not camp.gotAt and GetTime() - camp.since > CAMP_GIVE_UP then
+		-- (No Camp Benefits after its minute and more: put away, not held at
+		-- 98% while you sit. Next time from empty, once you're up. 2026-12-03:
+		-- "camp benefits timer doesnt go away".)
+		ns.Log("sleepbag", ("no Camp Benefits %.0f s after resting by the fire: timer put away"):format(
+			GetTime() - camp.since))
+		camp.since, camp.waitUp = nil, true
 	end
 end
 local function CampStop()
