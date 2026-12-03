@@ -214,6 +214,18 @@ answer[116], answer[133] = false, false
 Set("rangeLookMark", true)
 Run(1.5)
 Check(RH.State().out and A(RH.mark) > 0.5 and Count(F.pips) == 0, "chevron picked: the mark back, no trail")
+-- Spell icon (its own choice since 2026-12-03, the user): the same mark up,
+-- the trail still gone; Mark's choice off.
+Set("rangeLookSpell", true)
+Run(1.5)
+Check(ns.db.rangeLookYou == "spell" and not RL.On("rangeLookMark") and RH.State().out and A(RH.mark) > 0.5
+	and Count(F.pips) == 0, "Spell icon picked: the mark up as the spell's icon, no trail")
+Check(ns.RangeMarkShape and ns.RangeMarkShape() == "icon", "Spell icon picked: drawn as the icon ("
+	.. tostring(ns.RangeMarkShape and ns.RangeMarkShape()) .. ")")
+Set("rangeLookSpell", false)
+Run(1)
+Check(ns.db.rangeLookYou == "none" and A(RH.mark) == 0, "Spell icon off: no mark")
+Set("rangeLookMark", true)
 Set("rangeLookMark", false)
 Run(1)
 Check(ns.db.rangeLookYou == "none" and A(RH.mark) == 0, "None under you: no mark")
@@ -619,6 +631,15 @@ do
 		if rawget(child, "rangeLookChoice") then list = child end
 	end
 	Check(heads[1] and AnchorOf(heads[1].into) == list, "Under you: Coming into range under the Out of range list")
+	-- (The mark, any shape it has, is "Mark" in the list, the user 2026-12-03: "Chevron" read
+	-- wrong with the spell's icon picked.)
+	-- (Spell icon after it, its own choice since 2026-12-03, the user: "split mark and
+	-- spell into 2 different options".)
+	local names = {}
+	for _, item in ipairs(list and rawget(list, "rangeLookItems") or {}) do names[#names + 1] = item.text end
+	local got = table.concat(names, ", ")
+	Check(got == "None, Mark, Spell icon, Trail of dots, Trail of chevrons, Arc of dots",
+		"Under you's list: None, Mark, Spell icon, the trails (" .. got .. ")")
 end
 
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))

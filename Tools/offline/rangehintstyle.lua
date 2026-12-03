@@ -178,8 +178,23 @@ Reset()
 Set("rangeHintShape", "none")
 Check(not shape.shown and not shape.rim.shown and text.shown, "None: just the words (no rim left behind)")
 Reset()
+-- (Spell icon: Under you's choice of its own since 2026-12-03, the user; it was
+-- a Shape. Mark never draws the icon: one saved from before, the default shape.)
 Set("rangeHintShape", "icon")
-Check(shape.texture == "frostbolt-icon" and shape.desat == true, "Spell icon: the spell's own icon, greyed to take the color")
+Check(shape.texture and shape.texture:find("RangeArt_chevron_normal_core$") and shape.rim.shown,
+	"Mark with an icon shape saved from before: the default chevron (" .. tostring(shape.texture) .. ")")
+Set("rangeHintShape", "ring")
+db.rangeLookYou = "spell"
+Draw()
+Check(shape.texture == "frostbolt-icon" and shape.desat == true,
+	"Spell icon picked: the spell's own icon, whatever the mark's shape, greyed to take the color")
+db.rangeLookYou = nil
+Draw()
+Check(shape.texture and shape.texture:find("RangeArt_ring_normal_core$"), "Mark picked again: its own shape back")
+ns.RangeHintDraw(p, { spell = 116, why = "out of range", asSpell = true })
+Check(shape.texture == "frostbolt-icon", "the style page's preview on Spell icon: the icon, with Mark picked under you")
+db.rangeLookYou = "spell"
+Draw()
 Check(shape.rim.texture == nil, "Spell icon: no gold rim over it (" .. tostring(shape.rim.texture) .. ")")
 Set("rangeHintIconTint", false)
 Check(shape.desat == false and shape.color[1] == 1, "Spell icon untinted: its own colors")
@@ -187,6 +202,7 @@ Set("rangeHintIconRound", true)
 Check(shape.masked == true, "Round icon: cut round")
 Set("rangeHintIconRound", false)
 Check(shape.masked == false, "and square again")
+db.rangeLookYou = nil
 Reset()
 Set("rangeHintScale", 2)
 Check(shape.size[1] == 48, "Size 200%: 48 px")
@@ -480,6 +496,54 @@ if ns.RangeMarkScaleUp then
 		and old.profileResetPoints.A.settings.rangeHintScale == 1.5, "a saved 100%: 150% now, profiles too")
 	Check(old.profiles.B.rangeHintScale == 2 and old.profiles.C.rangeHintScale == nil,
 		"a size picked stays; none saved, left alone (the new default)")
+end
+
+-- The spell icon split (2026-12-03): a saved Spell icon shape, the mark's shape
+-- back to its default and Under you on Spell icon where it showed the mark; a
+-- trail or None picked stays; other shapes left alone. Profiles too.
+Check(ns.RangeSpellIconSplit ~= nil, "the spell icon update is there (Migrations.lua)")
+if ns.RangeSpellIconSplit then
+	local old = { rangeHintShape = "icon", profiles = { A = { rangeHintShape = "icon", rangeLookYou = "chevron" },
+		B = { rangeHintShape = "icon", rangeLookYou = "trail:dots" }, C = { rangeHintShape = "ring" } },
+		profileResetPoints = { A = { settings = { rangeHintShape = "icon", rangeLookYou = "none" } } } }
+	ns.RangeSpellIconSplit(old)
+	Check(old.rangeHintShape == nil and old.rangeLookYou == "spell", "the mark as the icon (default list): Spell icon now")
+	Check(old.profiles.A.rangeHintShape == nil and old.profiles.A.rangeLookYou == "spell", "a profile's too")
+	Check(old.profiles.B.rangeLookYou == "trail:dots" and old.profiles.B.rangeHintShape == nil, "a trail picked stays")
+	Check(old.profileResetPoints.A.settings.rangeLookYou == "none", "None picked stays")
+	Check(old.profiles.C.rangeHintShape == "ring" and old.profiles.C.rangeLookYou == nil, "another shape: left alone")
+end
+
+-- The editor's rows (Style/Studio/Frames/FloatingText.lua): Mark, Shape and
+-- Line and no Icon rows, no Spell icon tile; Spell icon, the Icon rows, no
+-- Shape or Line.
+local Studio = ns.Studio
+local f = Studio and Studio.frames and Studio.frames.range
+Check(f ~= nil, "the mark's editor is there")
+if f then
+	local props = {}
+	for _, part in ipairs(f.parts) do
+		for _, group in ipairs(part.groups) do
+			for _, prop in ipairs(group.props) do if prop.key then props[prop.key] = prop end end
+		end
+	end
+	local function Rows(picked)
+		ns.rangeLookPicked = picked
+		local out = {}
+		for _, key in ipairs({ "rangeHintShape", "rangeHintWeight", "rangeHintIconTint", "rangeHintIconRound" }) do
+			out[#out + 1] = props[key] and Studio.Shown(props[key], db) and key or nil
+		end
+		return table.concat(out, " ")
+	end
+	local markRows, spellRows = Rows("chevron"), Rows("spell")
+	ns.rangeLookPicked = nil
+	Check(markRows == "rangeHintShape rangeHintWeight", "Mark's rows: Shape and Line (" .. markRows .. ")")
+	Check(spellRows == "rangeHintIconTint rangeHintIconRound", "Spell icon's rows: the Icon ones (" .. spellRows .. ")")
+	local iconTile = false
+	for _, o in ipairs(props.rangeHintShape and props.rangeHintShape.options or {}) do
+		if o.value == "icon" then iconTile = true end
+	end
+	Check(not iconTile, "no Spell icon tile in Mark's Shape")
 end
 
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))

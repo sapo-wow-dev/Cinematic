@@ -31,8 +31,10 @@ local DEFAULTS = ns.DEFAULTS
 -- flash) is a tick of its own, since it never shares the screen with the
 -- rest. Today's chevron to start with, nothing else (nobody's screen changes).
 local CHOICES = {
-	{ tab = 1, key = "rangeLookYou", default = "chevron", list = { "none", "chevron", "trail:dots", "trail:chevrons",
-		"trail:arc" } },
+	-- ("spell": the mark drawn as the spell's icon, its own choice since
+	-- 2026-12-03, the user; it was the mark's Shape.)
+	{ tab = 1, key = "rangeLookYou", default = "chevron", list = { "none", "chevron", "spell", "trail:dots",
+		"trail:chevrons", "trail:arc" } },
 	{ tab = 2, key = "rangeLookPlate", default = "none", list = { "none", "brackets", "dots", "underline", "name", "dim" } },
 	{ tab = 3, key = "rangeLookEdge", default = "none", list = { "none", "warm", "haze", "letterbox", "top" } },
 	{ tab = 4, key = "rangeLookCamera", default = "none", list = { "none", "breathe", "lean" } },
@@ -51,7 +53,8 @@ local TAB_COUNT = 5 -- Under you, Nameplate, Screen edge, Camera, Click
 ns.RANGE_LOOK_TAB_COUNT = TAB_COUNT
 -- Each look's name in the code, and the choice that is it ("trail": any trail).
 local LOOK_IS = {
-	rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookTrail = { "rangeLookYou", "trail" },
+	rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookSpell = { "rangeLookYou", "spell" },
+	rangeLookTrail = { "rangeLookYou", "trail" },
 	rangeLookBrackets = { "rangeLookPlate", "brackets" }, rangeLookHang = { "rangeLookPlate", "dots" },
 	rangeLookUnderline = { "rangeLookPlate", "underline" }, rangeLookNameWarm = { "rangeLookPlate", "name" },
 	rangeLookDim = { "rangeLookPlate", "dim" },
@@ -1108,7 +1111,8 @@ local function ComputeActive()
 	anyActive, needSteps, plateActive = false, false, false
 	wipe(activeIds)
 	for _, look in ipairs(LOOKS) do
-		local on = look ~= "rangeLookMark" and On(look) or false
+		-- (The mark and the spell icon: Range Hint's own, Visions/RangeHint.lua.)
+		local on = look ~= "rangeLookMark" and look ~= "rangeLookSpell" and On(look) or false
 		local was = active[look]
 		active[look] = on
 		if on then

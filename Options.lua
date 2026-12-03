@@ -17857,7 +17857,10 @@ local function CreateRangeHintPanel()
 		-- out-of-range look one list; the one that plays as you come into range
 		-- a tick of its own.)
 		local CHOICE_TEXT = {
-			none = L["None"], chevron = L["Chevron"], ["trail:dots"] = L["Trail of dots"],
+			-- ("chevron" is Range Vision's mark, whatever shape it has: named Mark,
+			-- the user 2026-12-03; "spell", the mark as the spell's icon, a choice
+			-- of its own the same day.)
+			none = L["None"], chevron = L["Mark"], spell = L["Spell icon"], ["trail:dots"] = L["Trail of dots"],
 			["trail:chevrons"] = L["Trail of chevrons"], ["trail:arc"] = L["Arc of dots"],
 			brackets = L["Lock-on brackets"], dots = L["Hanging dots"], underline = L["Dotted underline"],
 			name = L["Name warms up"], dim = L["Dim the nameplate"],
@@ -17917,7 +17920,7 @@ local function CreateRangeHintPanel()
 		-- each in-range tick, opening Range Look Style on that look (the user,
 		-- 2026-12-02: "each setting gets its own style page with an easy link").
 		-- None picked: greyed. With Style left out: hidden (no page).
-		local LOOK_OF = { chevron = "chevron", brackets = "rangeLookBrackets", dots = "rangeLookHang",
+		local LOOK_OF = { chevron = "chevron", spell = "spell", brackets = "rangeLookBrackets", dots = "rangeLookHang",
 			underline = "rangeLookUnderline", name = "rangeLookNameWarm", dim = "rangeLookDim",
 			warm = "rangeLookEdgeWarm", haze = "rangeLookEdgeHaze", letterbox = "rangeLookLetterbox",
 			top = "rangeLookEdgeTop", breathe = "rangeLookBreathe", lean = "rangeLookLean" }
@@ -17960,6 +17963,7 @@ local function CreateRangeHintPanel()
 				drop:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -6)
 				Tooltip(drop, CHOICE_TIPS[c.tab])
 				drop.rangeLookChoice = c.key -- (the kit test: the list it finds)
+				drop.rangeLookItems = list -- (and its entries' names, Tools/offline/rangelooks.lua)
 				Palette(host, drop, c.key, function()
 					local db = ns.GetDB()
 					local value = db and db[c.key]

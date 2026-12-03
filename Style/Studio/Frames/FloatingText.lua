@@ -56,10 +56,22 @@ end
 -- Range Hint
 -- =====================================================================================
 local RANGE_ART = "Interface\\AddOns\\" .. (ADDON_NAME or "Cinematic") .. "\\Textures\\RangeArt_"
-local function Shape(test) return function(db) return test(db.rangeHintShape or "chevron") end end
+-- (Spell icon, Under you's choice of its own since 2026-12-03: this editor
+-- for it too, picked on Range Look Style. Its rows: the Icon ones, no Shape
+-- or Line. The mark's: Shape and Line, no Icon ones (an icon shape saved
+-- before the split draws the default, Visions/RangeHint.lua's MarkShape).)
+local function AsSpell() return ns.rangeLookPicked == "spell" end
+local function Shape(test)
+	return function(db)
+		if AsSpell() then return test("icon") end
+		local s = db.rangeHintShape or "chevron"
+		return test(s == "icon" and "chevron" or s)
+	end
+end
 local Marked = Shape(function(s) return s ~= "none" end)
 local Lined = Shape(function(s) return s ~= "none" and s ~= "icon" end)
 local Icon = Shape(function(s) return s == "icon" end)
+local function NotSpell() return not AsSpell() end
 local function Worded(db) return db.rangeHintText ~= "none" end
 local function Backed(db) return db.rangeHintBack ~= nil and db.rangeHintBack ~= "none" end
 
@@ -152,19 +164,18 @@ RangeTabs(ns.StyleFrame("range", {
 		{ id = "mark", label = L["Mark"], region = function(p) return p.parts and p.parts.shape end, groups = {
 			R.Group("Look",
 				{ kind = "tiles", label = L["Shape"], key = "rangeHintShape", few = 6, tip = L["The mark's shape."],
-					options = {
+					shown = NotSpell, options = {
 						ShapeTile("chevron", L["Chevron"], L["A V pointing down."]),
 						ShapeTile("double", L["Double"], L["Two chevrons, one over the other."]),
 						ShapeTile("dot", L["Dot"], L["A small round dot."]),
 						ShapeTile("ring", L["Ring"], L["A thin circle."]),
 						ShapeTile("bracket", L["Brackets"], L["A pair of square brackets."]),
 						ShapeTile("arrow", L["Arrow"], L["An arrow pointing ahead, toward your target."]),
-						ShapeTile("icon", L["Spell icon"], L["The spell's own icon."]),
 						ShapeTile("none", L["None"], L["Just the words."]),
 					} },
 				R.Slider("rangeHintScale", L["Size"], 50, 300, 10, "%", { scale = 100, tip = L["How big the mark is."], test = Marked }),
 				R.Choice("rangeHintWeight", L["Line"], { { "thin", L["Thin"] }, { "normal", L["Normal"] }, { "bold", L["Bold"] } },
-					{ tip = L["How thick the mark's line is."], test = Lined }),
+					{ tip = L["How thick the mark's line is."], test = Lined, shown = NotSpell }),
 				R.Color("rangeHintColorBy", L["Color"], {
 					{ "custom", L["Custom"], L["The color you pick below."] },
 					{ "theme", L["Theme"], L["Your Style theme's accent color."] },
@@ -177,8 +188,8 @@ RangeTabs(ns.StyleFrame("range", {
 				R.Slider("rangeHintGlow", L["Glow"], 0, 100, 5, "%", { scale = 100, tip = L["A soft halo behind the mark; 0 is none."],
 					test = Marked })),
 			R.Group("Icon",
-				R.Switch("rangeHintIconTint", L["Tint the icon"], { tip = L["The spell's icon in grey, colored like the mark."], test = Icon }),
-				R.Switch("rangeHintIconRound", L["Round icon"], { tip = L["Cuts the spell's icon round."], test = Icon })),
+				R.Switch("rangeHintIconTint", L["Tint the icon"], { tip = L["The spell's icon in grey, colored like the mark."], shown = Icon }),
+				R.Switch("rangeHintIconRound", L["Round icon"], { tip = L["Cuts the spell's icon round."], shown = Icon })),
 		} },
 		{ id = "text", label = L["Text"], region = function(p) return p.parts and p.parts.text end, groups = {
 			R.Group("Look",
@@ -199,9 +210,9 @@ RangeTabs(ns.StyleFrame("range", {
 			R.Group("Place",
 				R.Choice("rangeHintSide", L["Side"], { { "below", L["Under"] }, { "above", L["Over"] }, { "left", L["Left"] },
 					{ "right", L["Right"] } }, { tip = L["Where the words sit by the mark."],
-					test = function(db) return Worded(db) and db.rangeHintShape ~= "none" end }),
+					test = function(db) return Worded(db) and Marked(db) end }),
 				R.Slider("rangeHintGap", L["Gap"], -10, 20, 1, "px", { tip = L["Space between the mark and the words."],
-					test = function(db) return Worded(db) and db.rangeHintShape ~= "none" end })),
+					test = function(db) return Worded(db) and Marked(db) end })),
 		} },
 		{ id = "back", label = L["Background"], region = function(p) return p.parts and p.parts.back and p.parts.back[2] end, groups = {
 			R.Group("Border",

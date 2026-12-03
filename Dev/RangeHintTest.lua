@@ -320,12 +320,14 @@ ns.TestKit.Define({
 				local rimTex = rim and rim:IsShown() and rim:GetTexture()
 				local rr, rg, rb
 				if rim then rr, rg, rb = rim:GetVertexColor() end
-				local icon = (changes.rangeHintShape or ns.RangeHintLook.rangeHintShape) == "icon"
+				-- (The icon: Under you's Spell icon since 2026-12-03, no longer a Shape.)
+				local icon = ns.RangeMarkShape and ns.RangeMarkShape() == "icon"
 				r:Log(("  rim %s, alpha %.2f (shape %.2f), color %.2f %.2f %.2f"):format(tostring(rimTex),
 					rim and rim:GetAlpha() or -1, p.shape:GetAlpha(), rr or -1, rg or -1, rb or -1))
 				if p.shape:IsShown() then
 					if icon then
 						r:Verdict(not rimTex, label .. ": no rim over the spell's icon")
+						r:Verdict(not tostring(tex):find("RangeArt"), label .. ": the spell's icon, not our art (" .. tostring(tex) .. ")")
 					else
 						r:Verdict(rimTex ~= nil and math.abs(rim:GetAlpha() - p.shape:GetAlpha()) < 0.01
 							and rr and rr > 0.99 and rg > 0.99 and rb > 0.99, label .. ": its gold rim on, untinted")
@@ -338,14 +340,19 @@ ns.TestKit.Define({
 				tostring(ns.db.rangeMarkScaleV1)))
 			r:Verdict(ns.db.rangeMarkScaleV1 == true and tonumber(ns.RangeHintLook.rangeHintScale) ~= 1,
 				"the mark size update ran: no saved 100% left (" .. tostring(ns.RangeHintLook.rangeHintScale) .. ")")
+			-- (The spell icon split, 2026-12-03: done, and what it left saved.)
+			r:Log(("spell icon split done: %s, Under you %s, shape saved %s"):format(tostring(ns.db.rangeSpellIconV1),
+				tostring(ns.db.rangeLookYou), tostring(ns.db.rangeHintShape)))
+			r:Verdict(ns.db.rangeSpellIconV1 == true and ns.db.rangeHintShape ~= "icon",
+				"the spell icon update ran: no icon shape saved (" .. tostring(ns.db.rangeHintShape) .. ")")
 			Show("chevron (first look)", {})
 			Show("double, bold, glow", { rangeHintShape = "double", rangeHintWeight = "bold", rangeHintGlow = 0.7 })
 			Show("dot, thin", { rangeHintShape = "dot", rangeHintWeight = "thin", rangeHintGlow = 0 })
 			Show("ring, school color", { rangeHintShape = "ring", rangeHintWeight = "normal", rangeHintColorBy = "school" })
 			Show("brackets, class color", { rangeHintShape = "bracket", rangeHintColorBy = "class" })
 			Show("arrow, theme color", { rangeHintShape = "arrow", rangeHintColorBy = "theme" })
-			Show("spell icon, round", { rangeHintShape = "icon", rangeHintIconRound = true, rangeHintColorBy = "custom" })
-			Show("words only, capitals, outline", { rangeHintShape = "none", rangeHintText = "words",
+			Show("spell icon, round", { rangeLookYou = "spell", rangeHintIconRound = true, rangeHintColorBy = "custom" })
+			Show("words only, capitals, outline", { rangeLookYou = "chevron", rangeHintShape = "none", rangeHintText = "words",
 				rangeHintCase = "upper", rangeHintOutline = 1 })
 			Show("spell and range on the right, pill", { rangeHintShape = "chevron", rangeHintText = "spellrange",
 				rangeHintSide = "right", rangeHintCase = "asis", rangeHintOutline = 0, rangeHintBack = "pill" })
@@ -918,6 +925,18 @@ ns.TestKit.Define({
 						tostring(h and h:GetText()), table.concat(hits, ", ")))
 				end
 				r:Verdict(count == wantCount, ("%s: %d section headings (want %d)"):format(names[i], count, wantCount))
+				if i == 1 then
+					-- (The mark, any shape, reads Mark in the list, the user 2026-12-03;
+					-- Spell icon after it, a choice of its own the same day.)
+					local L = ns.L or {}
+					local want = { L["None"] or "None", L["Mark"] or "Mark", L["Spell icon"] or "Spell icon" }
+					local got = {}
+					for n, item in ipairs(list and list.rangeLookItems or {}) do
+						if n <= 3 then got[n] = tostring(item.text) end
+					end
+					r:Verdict(table.concat(got, ", ") == table.concat(want, ", "), ("%s: the list starts %s (%s)"):format(
+						names[i], table.concat(want, ", "), table.concat(got, ", ")))
+				end
 				if i == 5 then
 					-- (Click: Click ring, then Line, two ticks, the user 2026-12-03.)
 					local ring, line = tickOf.rangeLookClickRing, tickOf.rangeLookClickLine
@@ -1470,7 +1489,37 @@ ns.TestKit.Define({
 			ns.OpenRangeLookStyle("chevron")
 			r:Sleep(0.8)
 			r:Verdict(ns.rangeLookPicked == "chevron" and ns.rangeHintStylePreview and ns.rangeHintStylePreview:IsVisible(),
-				"Chevron: the chevron's own page as before")
+				"Mark: the mark's own page as before")
+			-- Mark and Spell icon (its own choice since 2026-12-03): one page, the
+			-- preview drawing our art or the spell's icon, Shape and Line for the
+			-- mark, the Icon rows for the icon, as shown on the page.
+			local host = ns.rangeHintStyleHost
+			local function Rows()
+				local out = {}
+				for prop, row in pairs(host and host.body and host.body.rows or {}) do
+					if row:IsVisible() and prop.key then out[prop.key] = true end
+				end
+				return out
+			end
+			if ns.RangeStyleOpenTab then ns.RangeStyleOpenTab(1) end
+			r:Sleep(0.3)
+			local previewShape = ns.rangeHintStylePreview and ns.rangeHintStylePreview.parts.shape
+			local markRows = Rows()
+			local markTex = previewShape and previewShape:GetTexture()
+			r:Verdict(markRows.rangeHintShape and markRows.rangeHintWeight and not markRows.rangeHintIconTint
+				and tostring(markTex):find("RangeArt"), ("Mark: Shape and Line shown, no Icon rows, preview our art (%s)"):format(
+				tostring(markTex)))
+			ns.OpenRangeLookStyle("spell")
+			r:Sleep(0.8)
+			local spellRows = Rows()
+			local spellTex = previewShape and previewShape:GetTexture()
+			r:Verdict(ns.rangeLookPicked == "spell" and ns.rangeHintStylePreview:IsVisible() and not spellRows.rangeHintShape
+				and not spellRows.rangeHintWeight and spellRows.rangeHintIconTint and spellRows.rangeHintIconRound
+				and not tostring(spellTex):find("RangeArt"),
+				("Spell icon: its page, the Icon rows, no Shape or Line, preview the spell's icon (%s)"):format(tostring(spellTex)))
+			r:Shot("Range Look Style on Spell icon")
+			ns.OpenRangeLookStyle("chevron")
+			r:Sleep(0.5)
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 			r:Sleep(0.5)
 			-- A setting changed shows on the real screen: the trail in its own color.

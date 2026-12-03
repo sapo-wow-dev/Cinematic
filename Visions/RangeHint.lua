@@ -483,13 +483,30 @@ local function MarkPath(shape, weight)
 	return path
 end
 
--- Lays the parts out: info = { spell, why, name (a sample's) }. Gives the
--- size it takes.
+-- The shape drawn: Under you's Spell icon draws the spell's icon (its own
+-- choice since 2026-12-03, the user; the Mark part switched off: none), Mark
+-- its art, never the icon (one saved before the split: the default shape).
+-- asSpell: which of the two (the style page's preview: the one it shows);
+-- nil, Under you's choice.
+local function MarkShape(asSpell)
+	if asSpell == nil then
+		local db = ns.db
+		asSpell = db and db.rangeLookYou == "spell"
+	end
+	local shape = look.rangeHintShape
+	if asSpell then return shape == "none" and not ns.RangeStyleTabOn(1) and "none" or "icon" end
+	if shape == "icon" then return DEFAULTS.rangeHintShape end
+	return shape
+end
+ns.RangeMarkShape = MarkShape
+
+-- Lays the parts out: info = { spell, why, name (a sample's), asSpell (see
+-- MarkShape) }. Gives the size it takes.
 function ns.RangeHintDraw(p, info)
 	info = info or {}
 	local spell = info.spell
 	local r, g, b = MarkColor(spell)
-	local shape = look.rangeHintShape
+	local shape = MarkShape(info.asSpell)
 	local size = BASE * (tonumber(look.rangeHintScale) or 1)
 	-- The shape.
 	local hasShape = shape ~= "none"
@@ -833,6 +850,7 @@ local function Motion(elapsed)
 	local db = ns.db
 	-- (The chevron is one of Under you's choices: another picked, or none, it's hidden.)
 	local markOff = not editing and db and ns.RangeLookOn and not ns.RangeLookOn("rangeLookMark")
+		and not ns.RangeLookOn("rangeLookSpell")
 	-- (Its Show in row says not here: hidden, as CineMode's fade did for its HUD row.)
 	if not ns.RangeVisionHere() then markOff = true end
 	SetMarkAlpha(markOff and 0 or alpha * (tonumber(look.rangeHintAlpha) or 1) * pulse)

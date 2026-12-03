@@ -6402,6 +6402,32 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeMarkScaleV1 = true
 end
 
+-- Range Vision's spell icon is its own Under you choice since 2026-12-03
+-- (the user: "split mark and spell into 2 different options"); it was the
+-- mark's Shape. A saved Spell icon shape: the mark's shape back to its
+-- default, and Under you on Spell icon where it showed the mark (a trail or
+-- None picked stays). In the settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangelooks.lua hands in pretend ones.)
+function ns.RangeSpellIconSplit(db)
+	local function Split(store)
+		if type(store) ~= "table" or store.rangeHintShape ~= "icon" then return end
+		store.rangeHintShape = nil
+		if store.rangeLookYou == nil or store.rangeLookYou == "chevron" then store.rangeLookYou = "spell" end
+	end
+	Split(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Split(saved)
+			if type(saved) == "table" then Split(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeSpellIconV1 then return end
+	if not ns.newInstall then ns.RangeSpellIconSplit(ns.db) end
+	ns.db.rangeSpellIconV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

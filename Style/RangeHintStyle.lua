@@ -57,7 +57,8 @@ local function MakePreview(parent, width)
 		-- (Not drawn while hidden: the editor refreshes its preview as the page
 		-- is built, and the spell asked then scanned your bars before they load.)
 		if not self.cineShown then return end
-		ns.RangeHintDraw(parts, { spell = Spell(), why = "out of range" })
+		-- (The spell's icon while Spell icon is the look picked, else the mark.)
+		ns.RangeHintDraw(parts, { spell = Spell(), why = "out of range", asSpell = ns.rangeLookPicked == "spell" })
 	end
 	local look = ns.RangeHintLook
 	local started, alpha, shownAt = GetTime(), 0, nil
@@ -145,7 +146,10 @@ function ns.CreateRangeHintStylePanel(kit)
 	pickRow:SetSize(480, 52)
 	local pickLabel = kit.Label(pickRow, "GameFontHighlight", L["Look"])
 	pickLabel:SetPoint("TOPLEFT", pickRow, "TOPLEFT", 0, 0)
-	local LIST = { { value = "chevron", text = L["Chevron"] } }
+	-- (The mark, any shape, and the spell's icon: one name each with the Under
+	-- you list. Both the mark's preview and editor, the editor's Shape or
+	-- Icon rows by which, Style/Studio/Frames/FloatingText.lua.)
+	local LIST = { { value = "chevron", text = L["Mark"] }, { value = "spell", text = L["Spell icon"] } }
 	for _, each in ipairs(ns.RANGE_LOOK_ORDER or {}) do LIST[#LIST + 1] = { value = each[1], text = each[2] } end
 	local picker = kit.Dropdown(pickRow, { get = function() return picked end, set = function(v) Pick(v) end }, LIST, 260)
 	if picker then
@@ -193,7 +197,7 @@ function ns.CreateRangeHintStylePanel(kit)
 	end
 	function Pick(look)
 		picked = look or "chevron"
-		local chevron = picked == "chevron"
+		local chevron = picked == "chevron" or picked == "spell"
 		preview:SetShown(chevron)
 		host.holder:SetShown(chevron)
 		for name, each in pairs(made) do each.box:SetShown(name == picked) end
@@ -201,7 +205,13 @@ function ns.CreateRangeHintStylePanel(kit)
 			local each = Made(picked)
 			if each then each.box:Show() else picked = "chevron" Pick("chevron") return end
 		end
+		local was = ns.rangeLookPicked
 		ns.rangeLookPicked = picked
+		-- (Mark and Spell icon: one editor, its rows by which, and one preview.)
+		if chevron and was ~= picked then
+			if host.Redraw then host:Redraw() end
+			preview:Refresh()
+		end
 		if picker and picker.Refresh then picker:Refresh() end
 		if kit.FitContentHeight then kit.FitContentHeight(content) end
 	end
