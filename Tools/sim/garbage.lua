@@ -139,6 +139,9 @@ if not game and type(h.gameKb) == "table" and next(h.gameKb) then
 		game.kb[rowName] = { kbs = kbs, perFrame = perFrame,
 			kbCall = perFrame > 0 and kbs / (perFrame * gfps) or 0, parent = v[3] }
 		game.order[#game.order + 1] = rowName
+		-- (The rows' total, as the log's "KB a second in the rows": the top
+		-- rows only, a row under another counted in it.)
+		if not v[3] then game.rowsKb = (game.rowsKb or 0) + kbs end
 	end
 	table.sort(game.order, function(a, b) return game.kb[a].kbs > game.kb[b].kbs end)
 end
@@ -193,7 +196,7 @@ for _, job in pairs(bench.jobs) do
 end
 Say("bench: %.1f KB a second in all (Cinematic's profiling on)%s", total / bench:Seconds(),
 	game and ("; game: %s KB a second in the rows%s"):format(tostring(game.kbHeader and game.kbHeader:match(
-		"([%d.]+) KB a second in the rows") or "?"), game.offKb and (", %.1f with the profiler off"):format(game.offKb) or "")
+		"([%d.]+) KB a second in the rows") or (game.rowsKb and ("%.1f"):format(game.rowsKb)) or "?"), game.offKb and (", %.1f with the profiler off"):format(game.offKb) or "")
 		or "")
 if game then
 	Say("game: %s", tostring(game.kbHeader))

@@ -295,6 +295,9 @@ do
 	end
 	Check("the fight: garbage.lua read the minute's own rows", out:find("the minute's own garbage by row", 1, true) ~= nil
 		and next(rows) ~= nil, out:sub(1, 400))
+	-- (The rows' total said from them, not "?": 2026-12-03, here-1203-0524.)
+	Check("the fight: the game's rows' total said beside the bench's",
+		out:find("game: [%d.]+ KB a second in the rows") ~= nil, out:match("bench: [^\n]*"))
 	for name, why in pairs(FIGHT_HELD) do
 		local row = rows[name]
 		Check(("the fight: %s within 2x a call of the game's (%s)"):format(name, why), row and row.verdict == "ok",
