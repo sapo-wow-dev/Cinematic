@@ -925,6 +925,8 @@ function Run:Buttons(extra)
 	if Kit.queueStop then entries[#entries + 1] = { label = "Stop queue", fn = function() Kit.queueStop(run) end } end
 	-- (Messed it up: this one stopped, unrecorded, and run again at the queue's end.)
 	if Kit.queueRequeue then entries[#entries + 1] = { label = "Requeue", fn = function() Kit.queueRequeue(run) end } end
+	-- (Wrong character or place: this one stopped, unrecorded, kept queued for the next login.)
+	if Kit.queueLater then entries[#entries + 1] = { label = "Later", fn = function() Kit.queueLater(run) end } end
 	-- (Something wrong with the test itself: say so, with its step. The
 	-- report box is the test queue's, Dev/TestQueue.lua.)
 	if Kit.reportIssue then entries[#entries + 1] = { label = "Report issue", fn = function() Kit.reportIssue(run) end } end

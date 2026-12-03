@@ -326,6 +326,30 @@ local function RunClient(client)
 	Check("Requeue last: then it ends with a result", (Result("rq3") or ""):find("result=DONE", 1, true) ~= nil, Result("rq3"))
 	Check("Requeue last: nothing left", #Q.Pending() == 0 and CinematicDB.testQueueRun == nil, box)
 
+	-- Later (the user, 2026-12-03: "stop the test on the current character but
+	-- keep it in the queue for another"): no result, not done, the queue ends,
+	-- and the next login (another character) offers it again.
+	ns.TestQueueList = { { id = "lt1", test = "kitcheck", args = "", session = "S" }, { id = "lt2", test = "kitcheck", args = "1", session = "S" } }
+	Q.Start()
+	Advance(4)
+	run = Kit.Running()
+	Check("the test's row has Later", run and run.buttons and run.buttons.Later ~= nil)
+	Click(run.buttons.Later)
+	Check("Later: no result line, not done", Result("lt1") == nil and not CinematicDB.testQueueDone.lt1, Result("lt1"))
+	Check("Later: its log says the run doesn't count", Has(CinematicDB[run.def.key .. "Log"], "KEPT FOR LATER by you") ~= nil)
+	Check("Later: the queue ends, the box says it's kept", box:find("Test queue stopped: 0 of 2 run", 1, true) ~= nil
+		and box:find("Test kit check is kept in the queue: log in on the right character", 1, true) ~= nil, box)
+	Advance(40)
+	Check("Later: nothing starts after it", Kit.Running() == nil and Result("lt1") == nil and Result("lt2") == nil)
+	Check("Later: both still queued, no run state", #Q.Pending() == 2 and Q.Pending()[1].id == "lt1"
+		and CinematicDB.testQueueRun == nil and Kit.queueLater == nil)
+	Login(true, false) -- (a logout, then another character)
+	Advance(6)
+	Check("Later: offered again at the next login", Q.IsOpen() and #Q.Pending() == 2
+		and not Has(CinematicDB.testQueueLog, "id=lt1 test=%S+ session=.- result=CUT"))
+	Q.Close()
+	ns.TestQueueList = {}
+
 	-- A test's Reload button: the queue goes on after the reload.
 	ns.TestQueueList = { { id = "qe", test = "kitcheck", args = "", session = "S" }, { id = "qf", test = "kitcheck", args = "1", session = "S" } }
 	Q.Start()

@@ -15,7 +15,8 @@
 --     test and the queue goes on, Stop queue ends the rest too (they wait for
 --     the next /reload). A Lua error in one test fails it; the queue goes on.
 --     Requeue (you messed a test up) stops it with no result and runs it
---     again at the end of the queue.
+--     again at the end of the queue. Later (wrong character or place) stops
+--     it with no result and ends the queue; it's offered at the next login.
 --   * Its result is a line in CinematicDB.testQueueLog
 --     ("id=q1a2b test=... session=... result=DONE pass=3 fail=0 skip=1 ..."),
 --     its log copied to CinematicDB.testQueue_<id>Log (read_log.py reads it),
@@ -367,6 +368,7 @@ end
 local function Hook(on)
 	Kit.queueStop = on and function(run) Q.Stop(run) end or nil
 	Kit.queueRequeue = on and function(run) Q.Requeue(run) end or nil
+	Kit.queueLater = on and function(run) Q.Later(run) end or nil
 	Kit.boxPrefix = on and function()
 		local state = State()
 		if state and state.index and state.index > 0 then return Where(state, ById(state.ids[state.index])) .. "\n" end
@@ -433,7 +435,9 @@ function Q.Finish(how)
 	Q.lastState = state
 	if tracker and tracker:IsShown() then Q.UpdateTracker() end
 	local left = #Q.Pending()
-	local sub = "Reload to save the results for the sessions" .. (state.endReload and (" and " .. state.endReload) or "")
+	local sub = (state.kept and ("%s is kept in the queue: log in on the right character and it's offered there. ")
+			:format(state.kept) or "")
+		.. "Reload to save the results for the sessions" .. (state.endReload and (" and " .. state.endReload) or "")
 		.. "." .. (Q.awayWords and (" " .. Q.awayWords .. ".")
 			or left > 0 and (" %d left for later."):format(left) or "")
 	Box(("Test queue %s: %d of %d run, %d with a FAIL."):format(how, ran, total, fails), sub,
@@ -852,6 +856,28 @@ function Q.Requeue(run)
 			:format(Title(nextEntry), tostring(nextEntry.session or "?")) or "Starting it over in a moment...", 1, 0.82, 0)
 	Kit.ShowButtons({ { label = "Stop queue", fn = function() Q.Stop() end } })
 	C_Timer.After(GAP, Q.Next)
+end
+
+-- Later (the user, 2026-12-03: "stop the test on the current character but
+-- keep it in the queue for another"; Requeue only ran it again here, and Stop
+-- queue or a logout marks it done): the test going is stopped with no result
+-- line and no done mark, the queue ends, and every test not run (this one
+-- with them) waits for the next login or /reload, on whichever character.
+function Q.Later(run)
+	local state = State()
+	if not (state and state.current and not state.stopped) then return end
+	local entry = ById(state.current)
+	if not entry or (run and entry.test ~= run.def.name) then return end
+	state.current = nil -- (onFinish passes it by: nothing recorded)
+	state.kept = Title(entry)
+	if state.requeued then state.requeued[entry.id] = nil end
+	Note(("kept for later by you: id=%s test=%s at step %s (%d/%d), still queued"):format(entry.id, entry.test,
+		tostring(run and run.stepNumber or "-"), state.index or 0, #state.ids))
+	if run and Going() == run then
+		run:Log("KEPT FOR LATER by you at step " .. tostring(run.stepNumber or "-") .. ": this run doesn't count, the test stays queued")
+		Kit.Finish(run, false)
+	end
+	Q.Stop()
 end
 
 -- The kit's end of a run: this queue's, if it's the one going.
