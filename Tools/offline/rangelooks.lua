@@ -366,6 +366,10 @@ Check(ns.rangeClickProbe.drawn == true, "a click, then the target: the line draw
 local facing = 1.0
 GetPlayerFacing = function() return facing end -- luacheck: ignore 121
 F.clickLayer.GetWidth = function() return 1920 end
+-- (Read off the ring, at the far end: on for this. Its tick off, it isn't
+-- placed at all since 2026-12-03.)
+ns.db.rangeLookClickRing = true
+if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 RL.Click(900, 700)
 local where = {}
 F.clickRing.SetPoint = function(_, _, _, _, x) where.x = x end
@@ -375,6 +379,8 @@ facing = 1.2
 Run(0.05)
 Check(before and where.x and where.x > before + 20, ("turning left: the far end slides right (%s to %s)"):format(
 	tostring(before), tostring(where.x)))
+ns.db.rangeLookClickRing = nil
+if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 Run(0.1)
 Check(ClickDots() >= 2, "a quick streak on its way (" .. ClickDots() .. " lit)")
 Run(0.6)
@@ -463,6 +469,28 @@ Check(A(F.clickRing) > 0.1 and ClickDots() == 0, ("Click ring alone: the ring, n
 	A(F.clickRing), ClickDots()))
 Run(1.5)
 Check(RL.ClickState() == nil and A(F.clickRing) == 0, "Click ring alone: gone by itself")
+-- Click ring's own style (the user, 2026-12-03: "didnt we separate?"): its
+-- Length, Size and color its own, the line's style not read for it.
+Check(ns.DEFAULTS.rangeLookClickRingLength == 0.175 and ns.DEFAULTS.rangeLookClickRingSize == 1
+	and ns.DEFAULTS.rangeLookClickRingOwn == false and ns.DEFAULTS.rangeLookClickRing == false,
+	"Click ring's own style keys, starting as the line's was (0.175 s = half its 0.35 s), apart from its tick")
+local ringW
+local keptRingSize = F.clickRing.SetSize
+F.clickRing.SetSize = function(self, w, h) ringW = w return keptRingSize(self, w, h) end
+ns.db.rangeLookClickRingLength, ns.db.rangeLookClickRingSize, ns.db.rangeLookClickSize = 0.6, 2, 0.5
+ns.db.rangeLookClickSpeed = 0.2
+if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+ClickNow()
+Run(0.4)
+Check(A(F.clickRing) > 0.05, ("Click ring: its own Length (0.6 s), still on at 0.4 s with the line's Speed 0.2 (%.2f)")
+	:format(A(F.clickRing)))
+Check(ringW and ringW > 40, ("Click ring: its own Size (200%%), not the line's 50%% (%s px)"):format(tostring(ringW)))
+Run(1.5)
+Check(RL.ClickState() == nil and A(F.clickRing) == 0, "Click ring: gone after its Length")
+ns.db.rangeLookClickRingLength, ns.db.rangeLookClickRingSize, ns.db.rangeLookClickSize = nil, nil, nil
+ns.db.rangeLookClickSpeed = nil
+F.clickRing.SetSize = keptRingSize
+if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 ns.db.rangeLookClickLine, ns.db.rangeLookClickRing = true, false
 if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 ClickNow()
@@ -489,6 +517,20 @@ do
 		and old.profileResetPoints.A.settings.rangeLookClickRing == true, "Click line on before: the ring on too")
 	Check(old.profiles.B.rangeLookClickRing == false and old.profiles.C.rangeLookClickRing == nil,
 		"a ring turned off stays off; the line off, the ring left alone")
+end
+-- A line style saved before the ring had its own: the ring's the same, once
+-- (Migrations.lua); its time half the line's Speed; a ring style kept.
+do
+	local old = { rangeLookClickOwn = true, rangeLookClickR = 0.2, rangeLookClickSize = 1.5, rangeLookClickSpeed = 0.8,
+		profiles = { A = { rangeLookClickInG = 0.1, rangeLookClickRingInG = 0.9 } },
+		profileResetPoints = { A = { settings = { rangeLookClickAlpha = 0.5 } } } }
+	ns.RangeClickRingStyle(old)
+	Check(old.rangeLookClickRingOwn == true and old.rangeLookClickRingR == 0.2 and old.rangeLookClickRingSize == 1.5
+		and old.rangeLookClickRingLength == 0.4, "saved line style: the ring's the same, Length half its Speed")
+	Check(old.rangeLookClickRingG == nil and old.rangeLookClickShape == nil and old.rangeLookClickRingShape == nil,
+		"only what was saved is copied, the line's own (Shape) not")
+	Check(old.profiles.A.rangeLookClickRingInG == 0.9 and old.profileResetPoints.A.settings.rangeLookClickRingAlpha == 0.5,
+		"a ring style already saved stays; the saved profile copies too")
 end
 -- Its tick off: a click draws nothing.
 ns.db.rangeLookClickLine = false

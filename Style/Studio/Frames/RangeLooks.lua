@@ -84,8 +84,18 @@ local LOOKS = {
 		R.Group("Motion", Fade("Trail")),
 	} },
 	{ "RippleYou", L["Ripple under you"], "rangeLookRippleYou", (Ripple("RippleYou")) },
-	-- (Click: its ring and its line, two ticks since 2026-12-03, one style.)
-	{ "Click", L["Click"], "rangeLookClickLine", {
+	-- (Click: its ring and its line, two ticks, each its own style since
+	-- 2026-12-03, the user: "didnt we separate?" Named as their ticks.)
+	{ "ClickRing", L["Click ring"], "rangeLookClickRing", {
+		Group("Look", Common("ClickRing", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
+			R.Swatch(L["In range color"], { "rangeLookClickRingInR", "rangeLookClickRingInG", "rangeLookClickRingInB" },
+				{ tip = L["Its color when your target's already in range."] }),
+			R.Slider("rangeLookClickRingSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big it is."] })),
+		R.Group("Motion",
+			R.Slider("rangeLookClickRingLength", L["Length"], 50, 1500, 25, "ms", { scale = 1000,
+				tip = L["How long it shows, growing as it fades."] })),
+	} },
+	{ "Click", L["Line"], "rangeLookClickLine", {
 		Group("Look", Common("Click", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
 			R.Swatch(L["In range color"], { "rangeLookClickInR", "rangeLookClickInG", "rangeLookClickInB" },
 				{ tip = L["Its color when your target's already in range."] }),
@@ -195,16 +205,42 @@ for i, each in ipairs(LOOKS) do
 	})
 	ns.RANGE_LOOK_FRAMES[name] = "range:" .. id
 end
+-- Range Look Style's picker: the mark and the spell icon first, then every
+-- look, each under its tab's name as a heading (the user 2026-12-03: "no
+-- indicator for what category these are"), tabs in Range Vision's order.
+-- Made once, when the page is first opened.
+-- (The tabs' own names, Options.lua's lookTabs: one name each.)
+local TAB_NAMES = { L["Under you"], L["Nameplate"], L["Screen edge"], L["Camera"], L["Click"] }
+function ns.RangeLookPickList()
+	local byTab = { { { value = "chevron", text = L["Mark"] }, { value = "spell", text = L["Spell icon"] } } }
+	for _, each in ipairs(ns.RANGE_LOOK_ORDER) do
+		local tab = ns.RangeLookTab and ns.RangeLookTab(each[1]) or 1
+		byTab[tab] = byTab[tab] or {}
+		local list = byTab[tab]
+		list[#list + 1] = { value = each[1], text = each[2] }
+	end
+	local out = {}
+	for tab = 1, #TAB_NAMES do
+		if byTab[tab] then
+			out[#out + 1] = { title = TAB_NAMES[tab] }
+			for _, choice in ipairs(byTab[tab]) do out[#out + 1] = choice end
+		end
+	end
+	return out
+end
 -- (Its keys under Range Hint Style's switch: off, every look draws as it starts.)
 -- (Not the looks' own switches: the ticks and the tabs' lists. Click line's
 -- tick, rangeLookClickLine, starts like its style's keys.)
 local own = {}
 for _, t in ipairs(ns.RANGE_LOOK_TICKS or {}) do own[t.key] = true end
 for _, c in ipairs(ns.RANGE_LOOK_CHOICES or {}) do own[c.key] = true end
-local keys = {}
+local keys, listed = {}, {}
 for id in pairs(ns.RANGE_LOOK_STYLE) do
 	for key in pairs(ns.DEFAULTS) do
-		if key:sub(1, #("rangeLook" .. id)) == "rangeLook" .. id and key ~= "rangeLook" .. id and not own[key] then
+		-- (listed: "Click"'s prefix takes in ClickRing's keys too, once each.)
+		if key:sub(1, #("rangeLook" .. id)) == "rangeLook" .. id and key ~= "rangeLook" .. id and not own[key]
+			and not listed[key] then
+			listed[key] = true
 			keys[#keys + 1] = key
 		end
 	end

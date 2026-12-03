@@ -48,7 +48,8 @@ local CHOICES = {
 -- (style: the look whose page it opens). No headings.
 local TICKS = { { tab = 1, key = "rangeLookRippleYou", section = "into" },
 	{ tab = 2, key = "rangeLookRippleMob", section = "into" }, { tab = 3, key = "rangeLookEdgeFlash", section = "into" },
-	{ tab = 5, key = "rangeLookClickRing", style = "rangeLookClickLine" }, { tab = 5, key = "rangeLookClickLine" } }
+	{ tab = 5, key = "rangeLookClickRing" }, { tab = 5, key = "rangeLookClickLine" } }
+-- (Each its own style page since 2026-12-03, the user: Click ring, Line.)
 local TAB_COUNT = 5 -- Under you, Nameplate, Screen edge, Camera, Click
 ns.RANGE_LOOK_TAB_COUNT = TAB_COUNT
 -- Each look's name in the code, and the choice that is it ("trail": any trail).
@@ -73,6 +74,9 @@ for _, t in ipairs(TICKS) do
 end
 for look, is in pairs(LOOK_IS) do TAB_OF[look] = TAB_OF[is[1]] end
 ns.RANGE_LOOK_CHOICES, ns.RANGE_LOOK_TICKS = CHOICES, TICKS
+-- The tab a look is on (its name: rangeLookTrail, a tick's key...), or nil:
+-- Range Look Style's picker heads each look with its tab's name.
+function ns.RangeLookTab(look) return TAB_OF[look] end
 -- (Every look's name, for the tests and the driver's "anything on" check.)
 local LOOKS = {}
 for look in pairs(LOOK_IS) do LOOKS[#LOOKS + 1] = look end
@@ -184,6 +188,11 @@ local STYLE = {
 	-- (a glow with a tail of dots); Speed: seconds to reach you; Tail: its
 	-- length, a share of the way. Not "Line": rangeLookClickLine is its tick.)
 	Click = { nil, { Shape = "streak", Speed = 0.35, Tail = 0.35, Size = 1, InR = 0.43, InG = 0.82, InB = 0.47 } },
+	-- (Click ring, its own style since 2026-12-03, the user: "didnt we
+	-- separate?" It took the line's color, size and speed. Length: seconds it
+	-- shows, half the line's speed as it was; it grows as it fades. Starts as
+	-- the line's: Migrations.lua copies a saved line style once.)
+	ClickRing = { nil, { Size = 1, Length = 0.175, InR = 0.43, InG = 0.82, InB = 0.47 } },
 	Breathe = { false, { Far = 1.5, Speed = 0 } }, -- (Speed: yards a second, 0 the game's own zoom speed)
 	Lean = { false, { Turn = 0.5, Tilt = 0.4 } },
 }
@@ -206,6 +215,7 @@ local STYLE_OF = {
 	rangeLookNameWarm = "Name", rangeLookDim = "Dim", rangeLookEdgeWarm = "Warm", rangeLookEdgeHaze = "Haze",
 	rangeLookLetterbox = "Letterbox", rangeLookEdgeTop = "Top", rangeLookEdgeFlash = "Flash",
 	rangeLookBreathe = "Breathe", rangeLookLean = "Lean", rangeLookClickLine = "Click",
+	rangeLookClickRing = "ClickRing",
 }
 ns.RANGE_LOOK_STYLE_OF = STYLE_OF
 
@@ -862,10 +872,11 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 	local click = rig.click
 	if not click and not rig.clickLit then return end -- (nothing flying, nothing left to clear)
 	local speed, tail = Num("Click", "Speed", 0.1, 2), Num("Click", "Tail", 0.05, 1)
-	-- (Two ticks, 2026-12-03: the ring at the click, gone as the line's head
-	-- is halfway; the line, gone once its tail reaches you. Either alone.)
+	-- (Two ticks, 2026-12-03, each its own style: the ring at the click, gone
+	-- after its Length; the line, gone once its tail reaches you. Either alone.)
 	local wantRing, wantLine = want("rangeLookClickRing"), want("rangeLookClickLine")
-	local done = math.max(wantLine and speed * (1 + tail) + 0.08 or 0, wantRing and speed * 0.5 + 0.08 or 0)
+	local ringFor = Num("ClickRing", "Length", 0.05, 2)
+	local done = math.max(wantLine and speed * (1 + tail) + 0.08 or 0, wantRing and ringFor + 0.08 or 0)
 	if not click or not (wantRing or wantLine) or click.age >= done then
 		rig.click = nil
 		rig.clickLit = false
@@ -932,15 +943,30 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 			t:SetAlpha(0)
 		end
 	end
-	-- (A ring at the click, gone as the head leaves; its tick off, none.)
+	-- (A ring at the click, its own style: growing as it fades over its
+	-- Length; its tick off, none, nothing read.)
 	local ring = rig.clickRing
-	local ringA = wantRing and math.max(0, 1 - head * 2) or 0
+	if not wantRing then
+		ring:SetAlpha(0)
+		return
+	end
+	local p = click.age / ringFor
+	if p >= 1 then
+		ring:SetAlpha(0)
+		return
+	end
+	local rr, rg, rb
+	if inRange then
+		rr, rg, rb = Num("ClickRing", "InR", 0, 1), Num("ClickRing", "InG", 0, 1), Num("ClickRing", "InB", 0, 1)
+	else
+		rr, rg, rb = LookColor("ClickRing", r, g, b)
+	end
 	ring:ClearAllPoints()
 	ring:SetPoint("CENTER", layer, "BOTTOMLEFT", x0, y0)
-	local w = (20 + head * 30) * size
+	local w = (20 + p * 15) * Num("ClickRing", "Size", 0.3, 3)
 	ring:SetSize(w, w)
-	ring:SetVertexColor(cr, cg, cb)
-	ring:SetAlpha(a * ringA)
+	ring:SetVertexColor(rr, rg, rb)
+	ring:SetAlpha(alpha * Num("ClickRing", "Alpha", 0, 1) * (1 - p))
 end
 
 -- The screen's rig: under Range Vision's mark, on the target's plate, the
@@ -1420,10 +1446,10 @@ function ns.RangeLookPreview(parent, width, look)
 	note:SetShown(look == "rangeLookBreathe" or look == "rangeLookLean")
 	local st = NewState()
 	st.maxSteps = 3
-	-- (The Click style's preview: its ring and its line, both.)
-	local function Want(name2)
-		return name2 == look or (look == "rangeLookClickLine" and name2 == "rangeLookClickRing")
-	end
+	-- (Each look's preview draws it alone: Click ring and Line each their own
+	-- since 2026-12-03, both with the bar clicked each walk in.)
+	local function Want(name2) return name2 == look end
+	local clicks = look == "rangeLookClickLine" or look == "rangeLookClickRing"
 	-- (Its own clock, the walk's place: moved by the frames, or by Seek.)
 	local clock = 0
 	local CLICK_AT = 0.3 -- (each walk in, its bar clicked this far in: the click line's preview)
@@ -1434,7 +1460,7 @@ function ns.RangeLookPreview(parent, width, look)
 		local before = clock % DEMO_TIME
 		clock = clock + elapsed
 		local now = clock % DEMO_TIME
-		if look == "rangeLookClickLine" and (now >= CLICK_AT and (before < CLICK_AT or now < before)) then
+		if clicks and (now >= CLICK_AT and (before < CLICK_AT or now < before)) then
 			pr.click = { from = bar, age = now - CLICK_AT }
 		elseif pr.click then
 			pr.click.age = pr.click.age + elapsed
@@ -1473,6 +1499,7 @@ function ns.RangeLookPreview(parent, width, look)
 	stage.clickAt = CLICK_AT
 	function stage:SetLook(new)
 		look = new
+		clicks = look == "rangeLookClickLine" or look == "rangeLookClickRing"
 		note:SetShown(look == "rangeLookBreathe" or look == "rangeLookLean")
 	end
 	stage.rig = pr

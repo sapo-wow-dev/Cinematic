@@ -319,7 +319,7 @@ function env.Regions()
 	Add("topGlow", F.topGlow, "rangeLookEdgeTop")
 	for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do Add("flash" .. side, F.flashEdges[side], "rangeLookEdgeFlash") end
 	for i, t in ipairs(F.clickDots) do Add("click" .. i, t, "rangeLookClickLine") end
-	Add("clickRing", F.clickRing, "rangeLookClickLine")
+	Add("clickRing", F.clickRing, "rangeLookClickRing") -- (its own look and style since 2026-12-03)
 	env.names[env.RH.frame] = "rangeHint"
 	env.names[env.RH.mark] = "mark"
 	return list
@@ -347,6 +347,7 @@ function env.Only(...)
 	local db = ns.db
 	db.rangeLookYou, db.rangeLookPlate, db.rangeLookEdge, db.rangeLookCamera = "none", "none", "none", "none"
 	db.rangeLookRippleYou, db.rangeLookRippleMob, db.rangeLookEdgeFlash, db.rangeLookClickLine = false, false, false, false
+	db.rangeLookClickRing = false
 	for _, name in ipairs({ ... }) do
 		local look, shape = name:match("^([^:]+):?(.*)$")
 		ns.RangeLookSet(look, true, shape ~= "" and shape or nil)

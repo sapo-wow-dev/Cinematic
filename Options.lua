@@ -1323,7 +1323,10 @@ local function Dropdown(parent, key, choices, width, onChange)
 		-- (A long list scrolls: ns.MenuDropdown's.)
 		local list = type(choices) == "function" and choices() or choices
 		for _, choice in ipairs(list) do
-			local radio = rootDescription:CreateRadio(choice.text,
+			-- ({ title = text }: a heading row over the choices after it, not one
+			-- to pick; ns.MenuTitle, safe in a fight.)
+			if choice.title then ns.MenuTitle(rootDescription, choice.title) end
+			local radio = not choice.title and rootDescription:CreateRadio(choice.text,
 				-- SetupMenu builds the menu right away, before saved settings load.
 				function()
 					return ns.GetDB() ~= nil and KeyGet(key) == choice.value

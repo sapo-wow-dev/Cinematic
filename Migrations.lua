@@ -6428,6 +6428,37 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeSpellIconV1 = true
 end
 
+-- Range Vision's Click ring has its own style since 2026-12-03 (the user:
+-- "didnt we separate?"); it took the line's (rangeLookClick*). A line style
+-- saved before: the ring's the same, so nobody's ring changes. Its time,
+-- half the line's Speed, is its Length now. A ring style already saved
+-- stays. In the settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangelooks.lua hands in pretend ones.)
+function ns.RangeClickRingStyle(db)
+	local RING_FROM_LINE = { "Own", "R", "G", "B", "Alpha", "Size", "InR", "InG", "InB" }
+	local function Copy(store)
+		if type(store) ~= "table" then return end
+		for _, field in ipairs(RING_FROM_LINE) do
+			local line, ring = "rangeLookClick" .. field, "rangeLookClickRing" .. field
+			if store[line] ~= nil and store[ring] == nil then store[ring] = store[line] end
+		end
+		local speed = tonumber(store.rangeLookClickSpeed)
+		if speed and store.rangeLookClickRingLength == nil then store.rangeLookClickRingLength = speed * 0.5 end
+	end
+	Copy(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Copy(saved)
+			if type(saved) == "table" then Copy(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeClickRingStyleV1 then return end
+	if not ns.newInstall then ns.RangeClickRingStyle(ns.db) end
+	ns.db.rangeClickRingStyleV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

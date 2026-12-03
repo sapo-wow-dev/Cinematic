@@ -1285,7 +1285,7 @@ ns.TestKit.Define({
 			-- up and right of you, never at the plate), slowed so a shot catches it.
 			AllOff()
 			r:Set("rangeLookClickRing", true)
-			r:Set("rangeLookClickSpeed", 2)
+			r:Set("rangeLookClickRingLength", 1) -- (its own style since 2026-12-03: was the line's Speed 2)
 			ns.RangeLooksRefresh()
 			r:Sleep(1.6) -- (past the last shot's pacing, so the next one is taken at once)
 			r:Verdict(RL.ClickTest() == true, "click ring: the Click tab's Test drew")
@@ -1439,6 +1439,8 @@ ns.TestKit.Define({
 						rangeLookEdgeTop = { { rig.topGlow } }, rangeLookEdgeFlash = { rig.flashEdges },
 						-- (Not a camera look: run qa509 only checked it was shown.)
 						rangeLookClickLine = { rig.clickDots },
+						-- (Its own page since 2026-12-03: drawn there alone, not on Line's.)
+						rangeLookClickRing = { { rig.clickRing } },
 					}
 					local function Lit(list)
 						for _, t in pairs(list) do
@@ -1490,6 +1492,29 @@ ns.TestKit.Define({
 			r:Sleep(0.8)
 			r:Verdict(ns.rangeLookPicked == "chevron" and ns.rangeHintStylePreview and ns.rangeHintStylePreview:IsVisible(),
 				"Mark: the mark's own page as before")
+			-- The Look picker's menu (the user 2026-12-03: "no indicator for what
+			-- category these are"): each look under its tab's name, a heading;
+			-- Click ring and Line each their own page. Opened, a shot.
+			local drop = ns.rangeLookPicker
+			local list = ns.RangeLookPickList and ns.RangeLookPickList() or {}
+			local heads, ring, line = {}, false, false
+			for _, entry in ipairs(list) do
+				if entry.title then heads[#heads + 1] = entry.title end
+				if entry.value == "rangeLookClickRing" then ring = true end
+				if entry.value == "rangeLookClickLine" then line = entry.text == ns.L["Line"] end
+			end
+			r:Verdict(#heads == 5, "picker: a heading per tab (" .. table.concat(heads, ", ") .. ")")
+			r:Verdict(ring and line, "picker: Click ring and Line, each a look of its own")
+			if drop and drop.OpenMenu then
+				pcall(drop.OpenMenu, drop)
+				r:Sleep(0.3)
+				r:Verdict(drop.IsMenuOpen and drop:IsMenuOpen() or false, "the Look picker opens")
+				r:Shot("the Look picker open: looks under their tabs' names", { behind = _G.SettingsPanel })
+				if drop.CloseMenu then pcall(drop.CloseMenu, drop) end
+				r:Sleep(0.2)
+			else
+				r:Skip("no Look picker to open")
+			end
 			-- Mark and Spell icon (its own choice since 2026-12-03): one page, the
 			-- preview drawing our art or the spell's icon, Shape and Line for the
 			-- mark, the Icon rows for the icon, as shown on the page.

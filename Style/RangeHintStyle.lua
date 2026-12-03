@@ -149,12 +149,14 @@ function ns.CreateRangeHintStylePanel(kit)
 	-- (The mark, any shape, and the spell's icon: one name each with the Under
 	-- you list. Both the mark's preview and editor, the editor's Shape or
 	-- Icon rows by which, Style/Studio/Frames/FloatingText.lua.)
-	local LIST = { { value = "chevron", text = L["Mark"] }, { value = "spell", text = L["Spell icon"] } }
-	for _, each in ipairs(ns.RANGE_LOOK_ORDER or {}) do LIST[#LIST + 1] = { value = each[1], text = each[2] } end
+	-- (Each under its tab's name, a heading: Style/Studio/Frames/RangeLooks.lua.)
+	local LIST = ns.RangeLookPickList and ns.RangeLookPickList()
+		or { { value = "chevron", text = L["Mark"] }, { value = "spell", text = L["Spell icon"] } }
 	local picker = kit.Dropdown(pickRow, { get = function() return picked end, set = function(v) Pick(v) end }, LIST, 260)
 	if picker then
 		picker:SetPoint("TOPLEFT", pickLabel, "BOTTOMLEFT", 0, -6)
 		kit.Tooltip(picker, L["The look whose style this page shows."])
+		ns.rangeLookPicker = picker -- (the kit test: its menu opened, the tabs' headings in it)
 		-- (The way back: Range Vision's page, where the looks are picked.)
 		if ns.SettingsIcon then ns.SettingsIcon(pickRow, picker, "Range Vision", kit.Tooltip) end
 	end
