@@ -62,6 +62,9 @@ KNOWN = {
     "calibrate-turn-forever": "city,crowd,still,turning",
     "calibrate-turn-q38ed-forever": "city,crowd,still,turning",
     "calibrate-pool-forever": "fight,moving",
+    # (q77f9 and q7b26, 2026-12-03: fights by mobs, the player's speed 9.2 and 0 recorded.)
+    "calibrate-range-forever": "fight,moving",
+    "calibrate-took-forever": "fight,moving",
     "calibrate-city-retail": "city,crowd,still",
     "calibrate-quest-retail": "fight,moving",
     "calibrate-range-retail": "fight,moving",
