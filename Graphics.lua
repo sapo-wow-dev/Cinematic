@@ -23,11 +23,14 @@ local _, ns = ...
 -- Reset page puts the game's default back, not just its own. decimals: shown
 -- with this many. group: the page's header it goes under (in this order).
 -- console: not in the Graphics menu (menu is then the game's default).
--- onOff: a 0/1 setting.
+-- onOff: a 0/1 setting. perCharacter: one the game keeps for each character
+-- (its own config-cache.wtf), not the machine's: its own value noted per
+-- character (CinematicCharDB), see Notes below.
 ns.GRAPHICS_PLUS = {
-	-- (How far away nameplates show, in yards. The game caps it at its own limit.)
+	-- (How far away nameplates show, in yards. The game caps it at its own limit. Per character: read
+	-- 2026-12-03 from Forever's and retail's WTF, every character its own (41, 45, 60, 100), none in Config.wtf.)
 	{ key = "graphicsPlusPlateDistance", cvar = "nameplateMaxDistance", min = 10, menu = 60, max = 100, step = 5,
-		group = "Camera and nameplates", noMenu = true, secure = true, resetToDefault = true },
+		group = "Camera and nameplates", noMenu = true, secure = true, resetToDefault = true, perCharacter = true },
 	-- (How far out the camera zooms, times the game's base distance. The game caps it at its own limit:
 	-- 2.6 on retail, where a higher value reads back as 2.6.)
 	{ key = "graphicsPlusZoomMax", cvar = "cameraDistanceMaxZoomFactor", min = 1, menu = 2.6,
@@ -124,6 +127,33 @@ local function Same(a, b)
 	return tonumber(a) ~= nil and tonumber(a) == tonumber(b)
 end
 
+-- Where a setting's notes go (graphicsPlusSaved, graphicsPlusWritten): the account's (CinematicDB), or
+-- for one the game keeps per character, that character's (CinematicCharDB). Account-wide, a character
+-- logging in took its own value for a change by the Graphics menu and noted it over the last one's: ticked
+-- on a druid (60), unticked on a mage (41), the druid kept ours for good, or got 41 if unticked there.
+local PER_CHAR = {} -- [cvar] = true
+for _, setting in ipairs(ns.GRAPHICS_PLUS) do
+	if setting.perCharacter then PER_CHAR[setting.cvar] = true end
+end
+local function Notes(cvar)
+	local db, char = ns.db, ns.chardb
+	db.graphicsPlusSaved = db.graphicsPlusSaved or {}
+	db.graphicsPlusWritten = db.graphicsPlusWritten or {}
+	if not (PER_CHAR[cvar] and type(char) == "table") then
+		return db.graphicsPlusSaved, db.graphicsPlusWritten
+	end
+	char.graphicsPlusSaved = char.graphicsPlusSaved or {}
+	char.graphicsPlusWritten = char.graphicsPlusWritten or {}
+	local saved, written = char.graphicsPlusSaved, char.graphicsPlusWritten
+	-- (Noted account-wide before 2026-12-03: taken by a character with no note of its own still holding
+	-- what was written, the best known; one never written keeps its own.)
+	local old, oldWritten = db.graphicsPlusSaved[cvar], db.graphicsPlusWritten[cvar]
+	if saved[cvar] == nil and old ~= nil and oldWritten ~= nil and Same(GetCVar(cvar), oldWritten) then
+		saved[cvar], written[cvar] = old, oldWritten
+	end
+	return saved, written
+end
+
 -- Writes a setting as the page says (wanted: nil for the game's own, put
 -- back). raiseOnly: only written when above the game's own.
 -- graphicsPlusSaved: [cvar] = the game's own value; graphicsPlusWritten:
@@ -177,9 +207,6 @@ end
 function ns.ApplyGraphicsPlus()
 	local db = ns.db
 	if not db then return end
-	db.graphicsPlusSaved = db.graphicsPlusSaved or {}
-	db.graphicsPlusWritten = db.graphicsPlusWritten or {}
-	local saved, written = db.graphicsPlusSaved, db.graphicsPlusWritten
 	borrowed = false
 	for _, setting in ipairs(ns.GRAPHICS_PLUS) do
 		if Exists(setting.cvar) and not (setting.secure and InCombatLockdown()) then
@@ -191,10 +218,12 @@ function ns.ApplyGraphicsPlus()
 			-- reload nothing is here to put it back. Audit 2026-11-25.)
 			local wanted = ns.ModuleWanted("atmosphere") and ns.Setting("graphicsPlus")
 				and ns.Setting(setting.key .. "On") and db[setting.key] or nil
+			local saved, written = Notes(setting.cvar)
 			ApplyOne(setting.cvar, wanted, false, saved, written, not setting.console and setting.menu or nil,
 				setting.max)
 			for _, cvar in ipairs(setting.also or {}) do
 				if Exists(cvar) then
+					saved, written = Notes(cvar)
 					ApplyOne(cvar, wanted, true, saved, written, setting.alsoMenu and setting.alsoMenu[cvar],
 						setting.max)
 				end
@@ -206,17 +235,25 @@ end
 -- Every setting written put back as the game had it, and nothing noted:
 -- before Reset Settings / Reset Everything wipe what's saved, which
 -- otherwise left ours written for good. (Not in a fight: the reset waits.)
+-- (This character's per-character ones too; another character's are put back at its next login, its
+-- setting off by then.)
 function ns.GraphicsPlusPutBack()
 	local db = ns.db
-	local saved = db and db.graphicsPlusSaved
-	if not saved then return end
-	for cvar, value in pairs(saved) do
-		if Exists(cvar) and not Same(GetCVar(cvar), value) then
-			ns.Log("graphics", ("%s back to %s (reset)"):format(cvar, tostring(value)))
-			Write(cvar, value)
+	if not db then return end
+	-- (A per-character one noted account-wide before: taken by this character first, if it's holding ours.)
+	for cvar in pairs(PER_CHAR) do Notes(cvar) end
+	local char = type(ns.chardb) == "table" and ns.chardb or nil
+	for _, saved in ipairs({ db.graphicsPlusSaved or {}, char and char.graphicsPlusSaved or {} }) do
+		for cvar, value in pairs(saved) do
+			if Exists(cvar) and not (PER_CHAR[cvar] and saved == db.graphicsPlusSaved and char)
+				and not Same(GetCVar(cvar), value) then
+				ns.Log("graphics", ("%s back to %s (reset)"):format(cvar, tostring(value)))
+				Write(cvar, value)
+			end
 		end
 	end
 	db.graphicsPlusSaved, db.graphicsPlusWritten = {}, {}
+	if char then char.graphicsPlusSaved, char.graphicsPlusWritten = {}, {} end
 end
 
 -- Reset page: settings marked resetToDefault go back to the game's default
@@ -248,7 +285,7 @@ ns.GraphicsPlusResetDefaults = WriteDefaults
 
 -- The game's own value of a setting: as noted while ours is written, else as it stands.
 function ns.GraphicsPlusOwn(setting)
-	local saved = ns.db and ns.db.graphicsPlusSaved
+	local saved = ns.db and Notes(setting.cvar)
 	return saved and saved[setting.cvar] or GetCVar(setting.cvar)
 end
 
@@ -268,7 +305,8 @@ local function Settled()
 end
 local function Recheck(name)
 	if writing or pending or type(name) ~= "string"
-		or not (borrowed or (ns.db and ns.db.graphicsPlusSaved and next(ns.db.graphicsPlusSaved))) then
+		or not (borrowed or (ns.db and ns.db.graphicsPlusSaved and next(ns.db.graphicsPlusSaved))
+			or (type(ns.chardb) == "table" and ns.chardb.graphicsPlusSaved and next(ns.chardb.graphicsPlusSaved))) then
 		return
 	end
 	name = name:lower()
