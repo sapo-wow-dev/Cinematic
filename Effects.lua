@@ -213,8 +213,13 @@ function ns.OwnCVarsBefore()
 	ns.db.cvarsBefore = ns.db.cvarsBefore or {}
 	return ns.db.cvarsBefore
 end
+-- (WoW Forever's GetRealmName came back empty: every character named Sapo was
+-- one "Sapo-" till 2026-12-03. With no realm name, the character's GUID.)
 function ns.OwnCVarsChar()
-	return ("%s-%s"):format(tostring(UnitName("player") or "?"), tostring(_G.GetRealmName and _G.GetRealmName() or "?"))
+	local realm = _G.GetRealmName and _G.GetRealmName()
+	if realm == nil or realm == "" then realm = _G.GetNormalizedRealmName and _G.GetNormalizedRealmName() end
+	if realm == nil or realm == "" then realm = _G.UnitGUID and _G.UnitGUID("player") end
+	return ("%s-%s"):format(tostring(UnitName("player") or "?"), tostring(realm or "?"))
 end
 -- This character's value of ours for a setting, set (value) or dropped (nil).
 -- The player's own is forgotten once no character has one of ours, or at
@@ -313,6 +318,10 @@ function ns.GiveBackOwnCVars()
 			else
 				SetCVar(cvar, before[cvar])
 			end
+			-- (Logged since 2026-12-03: a value that went with no line in the log
+			-- between two runs was one of these.)
+			ns.Log("cvar", ("%s given back at logout: %s, ours %s%s"):format(cvar, tostring(before[cvar]),
+				tostring(value), held and " (in the hold's saved value)" or ""))
 		end
 	end
 end
@@ -358,6 +367,18 @@ do
 			-- (Changed while we weren't loaded: the player's, left and forgotten.)
 			if before[cvar] ~= nil and GetCVar(cvar) ~= before[cvar] and GetCVar(cvar) ~= value then
 				ns.NoteOwnCVar(cvar, nil, true)
+			elseif ns.plates.RowsStillWant(cvar) == false then
+				-- (A plate setting no ticked row writes now: unticked on another
+				-- character since, rows being the account's. Ours dropped, yours
+				-- kept. Till 2026-12-03 written again at every login: a Shaman's
+				-- old Friends row put friendly player plates on for the whole
+				-- account each time it logged in.)
+				local yours = before[cvar]
+				ns.NoteOwnCVar(cvar, nil)
+				local back = yours ~= nil and GetCVar(cvar) == value and value ~= yours and not ns.IsCVarHeld(cvar)
+				if back then SetCVar(cvar, yours) end
+				ns.Log("cvar", ("%s: ours (%s) dropped at login, no ticked row writes it%s"):format(cvar,
+					tostring(value), back and (": back to yours " .. tostring(yours)) or ""))
 			else
 				SetOwnValue(cvar, value)
 			end
@@ -4331,6 +4352,30 @@ function ns.HasPlateSettings(kind)
 	return false
 end
 
+-- Friendly players' plates (nameplateShowFriendlyPlayers) are written for the
+-- account only by a Friends or Group members row ticked for the open world
+-- (or with a rule), never by another place's column (dungeons and raids, PvP,
+-- battlegrounds, PvP fights), Friendly plates in dungeons and raids, or a
+-- minions row (Friends is their parent: their plates need nameplateShowFriends,
+-- not this). Those hold it on only there, by FRIEND_PLAYER_CVARS (UpdatePlates).
+-- Till 2026-12-03 any of them wrote it on for good, and the defaults tick
+-- several: friendly player plates were on everywhere out of CineMode, the
+-- costliest plates in a city crowd (40 of 40, rebuilt ~46 times a second).
+local FRIEND_PLAYERS = "nameplateShowFriendlyPlayers"
+local OPEN_WORLD_COLUMNS = { "plateAlways", "plateGroup", "plateCombat", "plateCinematic", "plateInCities",
+	"plateTargetEnemy", "plateTargetFriendly" }
+function ns.plates.FriendPlayersOpenWorld()
+	for _, row in ipairs({ "Friends", "GroupMembers" }) do
+		if not ns.PlateTabOff(row) then
+			if ns.RuleTest(PLATE_RULE_KEY[row]) then return true end
+			for _, prefix in ipairs(OPEN_WORLD_COLUMNS) do
+				if ns.db[prefix .. row] then return true end
+			end
+		end
+	end
+	return false
+end
+
 -- only: just these settings ({ [lowercased cvar] = true }), nil for all of the row's.
 function ns.EnablePlateRow(kind, only)
 	-- (Enemies nearby covers enemy players too: their plates on as well.)
@@ -4352,10 +4397,14 @@ function ns.EnablePlateRow(kind, only)
 		return
 	end
 	pendingPlateRows[kind] = nil
+	local players -- (asked once, only if this row has the setting)
 	for _, row in ipairs({ kind, PLATE_ROW_PARENT[kind] }) do
 		for _, cvar in ipairs(PLATE_KIND_CVARS[row]) do
 			if not only or only[cvar:lower()] then
-				SetOwnValue(cvar, "1")
+				if cvar == FRIEND_PLAYERS and players == nil then players = ns.plates.FriendPlayersOpenWorld() end
+				if cvar ~= FRIEND_PLAYERS or players then
+					SetOwnValue(cvar, "1")
+				end
 			end
 		end
 	end
@@ -4370,6 +4419,12 @@ end
 -- every ticked row's settings on, undoing plates a player had switched off in
 -- the game's options at each such addon's login write (a player's report).
 function ns.EnsurePlateRows(only)
+	ns.plates.TickedPlateRows(function(kind) ns.EnablePlateRow(kind, only) end)
+end
+-- Each row EnsurePlateRows switches on (each(kind), maybe twice): one with
+-- anything ticked or a rule, its tab on; friendly kinds shown in dungeons and
+-- raids by their own setting. None with the Nameplates page's switch off.
+function ns.plates.TickedPlateRows(each)
 	if not ns.db.handlePlates then
 		return -- (the game's own options decide: Nameplates page's switch off)
 	end
@@ -4380,13 +4435,13 @@ function ns.EnsurePlateRows(only)
 		-- (A row whose tab is off: your settings left as they are. Audit 2026-11-25)
 		local tabOff = ns.PlateTabOff(kind)
 		if not tabOff and ns.RuleTest(PLATE_RULE_KEY[kind]) then
-			ns.EnablePlateRow(kind, only) -- (a rule may show it)
+			each(kind) -- (a rule may show it)
 		end
 		for _, prefix in ipairs({ "plateAlways", "plateGroup", "plateCombat", "plateCombatPvP",
 			"plateCinematic", "plateInCities", "plateInInstances", "plateInPvP", "plateInBGs", "plateTargetEnemy",
 			"plateTargetFriendly" }) do
 			if not tabOff and ns.db[prefix .. kind] then
-				ns.EnablePlateRow(kind, only)
+				each(kind)
 				break
 			end
 		end
@@ -4394,9 +4449,34 @@ function ns.EnsurePlateRows(only)
 	-- (And friendly kinds shown in dungeons and raids, by their own setting.)
 	for _, kind in ipairs(ns.PLATE_INSTANCE_KINDS) do
 		if ns.db["plateInstance" .. kind] ~= "hide" and not ns.InstancePlatesTabOff() then -- (Audit 2026-11-25)
-			ns.EnablePlateRow(kind, only)
+			each(kind)
 		end
 	end
+end
+-- At login (once): whether a plate setting is still one a ticked row writes
+-- (EnablePlateRow's cvars for TickedPlateRows' rows); false for a plate
+-- setting no row wants now, nil for one that isn't a plate row's at all.
+function ns.plates.RowsStillWant(cvar)
+	local mine = false
+	for _, cvars in pairs(PLATE_KIND_CVARS) do
+		for _, each in ipairs(cvars) do
+			if each == cvar then mine = true end
+		end
+	end
+	if not mine then return nil end
+	if cvar == FRIEND_PLAYERS and not ns.plates.FriendPlayersOpenWorld() then return false end
+	local wanted = false
+	ns.plates.TickedPlateRows(function(kind)
+		local kinds = kind == "NearbyEnemies" and { "Enemies", "EnemyNPCs" } or { UNIT_ROW_KIND[kind] or kind }
+		for _, one in ipairs(kinds) do
+			for _, row in ipairs({ one, PLATE_ROW_PARENT[one] }) do
+				for _, each in ipairs(PLATE_KIND_CVARS[row] or {}) do
+					if each == cvar then wanted = true end
+				end
+			end
+		end
+	end)
+	return wanted
 end
 
 -- In dungeons and raids the game locks friendly plates away from addons, so
@@ -4706,7 +4786,29 @@ function ns.plates.FriendWants(suffix)
 	-- (Your group's rows only while you're in one; their bars need the plates.)
 	wants.shownPlayers = wants.players or (wants.groupRows and IsInGroup()) or (playerTarget and true)
 		or wants.plateCards or healVision or false
+	-- (A kit test's crowd plate setup, Dev/TestKit.lua: every friendly plate
+	-- whole, so runs on any character measure the same plates.)
+	if ns.plates.testCrowd then wants.shownBody, wants.shownMinions, wants.shownPlayers = true, true, true end
 	return wants.shownBody, wants.shownMinions, wants.shownPlayers
+end
+
+-- Out of CineMode's every-plate hold (UpdatePlates): whether friendly players'
+-- plates are held on here. In dungeons and raids in CineMode, as Friendly
+-- plates in dungeons and raids says (not Hidden: on, the locked set decides
+-- what shows); else where a Friends or Group members row shows them here
+-- (FriendWants' rows only: no Vision's want out of CineMode). In a fight, as
+-- it was (the set can't change in one).
+function ns.plates.FriendPlayersHere(active)
+	local set = ns.plates.FRIEND_PLAYER_CVARS
+	if not ns.db.handlePlates then return false end
+	if InCombatLockdown() then return set.active or false end
+	local suffix = placeSuffix
+	if active and suffix == "Instances" and not ns.InstancePlatesTabOff() then
+		return ns.db.plateInstanceFriends ~= "hide"
+	end
+	ns.plates.FriendWants(suffix)
+	local wants = ns.plates.friendWants
+	return wants.players or (wants.groupRows and IsInGroup()) or false
 end
 
 -- The game's Show Offscreen Nameplates in CineMode as Settings > General's
@@ -5076,7 +5178,21 @@ function ns.UpdatePlates(cinematic, elapsed)
 		ns.ApplyCVarSet(FORCED_PLATE_CVARS, false)
 		ns.ApplyCVarSet(ns.plates.FRIEND_BODY_CVARS, false)
 		ns.ApplyCVarSet(ns.plates.FRIEND_MINION_CVARS, false)
-		ns.ApplyCVarSet(ns.plates.FRIEND_PLAYER_CVARS, false)
+		-- (Friendly players' plates held on where a row shows them here, out of
+		-- CineMode or in dungeons and raids too: the rows no longer write them
+		-- for the whole account for another place's column. See
+		-- FriendPlayersOpenWorld. Taking hold under the sets that switch them
+		-- off, those go on again afresh, as below.)
+		local was = ns.plates.FRIEND_PLAYER_CVARS.active
+		ns.ApplyCVarSet(ns.plates.FRIEND_PLAYER_CVARS, ns.plates.FriendPlayersHere(platesActive))
+		if ns.plates.FRIEND_PLAYER_CVARS.active and not was and not InCombatLockdown() then
+			for _, set in ipairs({ ns.LOCKED_PLATE_SETS.Friends, PLATE_CVARS }) do
+				if set and set.active then
+					ns.ApplyCVarSet(set, false)
+					ns.ApplyCVarSet(set, true)
+				end
+			end
+		end
 	end
 	duels.Sync(duels.NotWatchingWhy() == nil or MarkersHiddenOverFriends())
 	UpdateLockedPlates()

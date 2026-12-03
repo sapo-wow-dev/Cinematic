@@ -92,6 +92,15 @@ def recorded_since_login(scenario):
     return m and float(m.group(1))
 
 
+def plate_setup(scenario):
+    """The recording's plate setup (Dev/TestKit.lua's r:PlateSetup: crowd or
+    yours; header.plateSetup), or None for one made before 2026-12-03."""
+    path = os.path.join(ROOT, "Tools", "sim", "scenarios", scenario + ".lua")
+    with open(path, encoding="utf-8", errors="replace") as f:
+        m = re.search(r'\["plateSetup"\] = "(\w+)"', f.read(20000))
+    return m and m.group(1)
+
+
 def play(tree, scenario, profile, plain, saved, settle):
     path = os.path.join(ROOT, "Tools", "sim", "scenarios", scenario + ".lua")
     cmd = [sys.executable, "-I", "Tools/offline/run.py", "Tools/sim/run.lua", path, "forever", "60", profile or "-",
@@ -292,7 +301,15 @@ def main():
                 jobs_.append((scenario, pool.submit(play, tree, scenario, profile, plain, saved, args.settle),
                               pool.submit(play, ROOT, scenario, profile, plain, saved, args.settle)))
             all_same = True
+            # (Before and after play one recording: one plate setup by
+            # construction. Scenarios are reported each on its own, never
+            # summed, but say each one's setup, loudly when they differ.)
+            setups = {scenario: plate_setup(scenario) or "not saved" for scenario in args.scenarios}
+            if len(set(setups.values())) > 1:
+                print("PLATE SETUPS DIFFER between these scenarios (%s): read each on its own, never together"
+                      % ", ".join("%s %s" % kv for kv in setups.items()))
             for scenario, old, new in jobs_:
+                print("plate setup of %s: %s" % (scenario, setups[scenario]))
                 same, lines = compare(scenario, old.result(), new.result())
                 all_same = all_same and same
                 print("\n".join(lines))

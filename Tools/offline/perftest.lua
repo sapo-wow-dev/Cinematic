@@ -23,6 +23,13 @@ local function RunClient(client)
 	print("== " .. client)
 	local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
 		debugprofilestop = function() return os.clock() * 1000 end
+		-- (Settings kept, as the game keeps them: the plate setup writes and reads
+		-- them back. Unknown ones read "0", as the stand-in's.)
+		local store = {}
+		GetCVar = function(name) local v = store[tostring(name):lower()] return v == nil and "0" or v end
+		SetCVar = function(name, value) store[tostring(name):lower()] = tostring(value) end
+		C_CVar = C_CVar or {}
+		C_CVar.GetCVar, C_CVar.SetCVar = GetCVar, SetCVar
 	end)
 	local now = 100
 	local timers = {}
@@ -96,6 +103,12 @@ local function RunClient(client)
 	CinematicDB.perfResults, CinematicDB.perfHistory = nil, nil
 
 	local shoulderWas = ns.db.shoulderCam
+	-- (The player's own plates as a mage's: friendly players off, 41 yards.
+	-- The turn step's crowd setup holds its own and puts these back exactly.)
+	SetCVar("nameplateShowFriendlyPlayers", "0")
+	SetCVar("nameplateMaxDistance", "41")
+	SetCVar("nameplateShowEnemyMinions", "0")
+	local plateBefore = ns.TestKit.PlateSnapshot()
 	ns.HandleSlash("debug perf")
 	Advance(480) -- (the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
 	local log = CinematicDB.perfTestLog
@@ -146,6 +159,30 @@ local function RunClient(client)
 		Has(log, "Cinematic paused"))
 	Check("floor step: the answer given", Has(log, "ANSWER: still, frame [%d.]+ ms as is vs") ~= nil, Has(log, "ANSWER: still"))
 	Check("floor step: Cinematic running again after", not ns.IsSuspended())
+	-- (The plate setup, 2026-12-03: crowd held through every window, logged
+	-- before and after each, in each window's line, saved with the result,
+	-- and the player's own back exactly after.)
+	Check("turn step: plate setup crowd set, max distance asked and kept logged",
+		Has(log, "plate setup crowd set: .*nameplateShowFriendlyPlayers 1") ~= nil
+		and Has(log, "nameplateMaxDistance asked 100, the game kept") ~= nil, Has(log, "plate setup crowd"))
+	Check("turn step: the setup logged before and after a window",
+		Has(log, "plate setup crowd before turning, as is: ") ~= nil and Has(log, "plate setup crowd after turning, as is: ") ~= nil)
+	Check("turn step: every window line names the setup", Has(log, "turning, as is: %d+ frames.*; plate setup crowd$") ~= nil,
+		Has(log, "turning, as is: "))
+	Check("turn step: never NOT AS SET", not Has(log, "NOT AS SET"), Has(log, "NOT AS SET"))
+	Check("turn step: held verdict PASS", Has(log, "verdict PASS turn: plate setup crowd held the whole run") ~= nil)
+	Check("turn step: the player's own back verdict PASS",
+		Has(log, "verdict PASS turn: plate setup crowd: the player's own back exactly") ~= nil,
+		Has(log, "the player's own back"))
+	local diff = ns.TestKit.PlateSnapshotDiff(plateBefore, ns.TestKit.PlateSnapshot())
+	Check("after the run: plates as the player had them", #diff == 0, table.concat(diff, "; "))
+	Check("after the run: no test reason left", ns.plates.testCrowd == nil and ns.TestKit.PlateSetupMode == nil)
+	Check("turn step: the first window profiled on its own",
+		Has(log, "turning, first window, profiled: [%d.]+ ms a frame") ~= nil, Has(log, "first window"))
+	local turnSaved = results.turn or {}
+	Check("turn step: the result saved with its setup and settings", turnSaved.plateSetup == "crowd"
+		and type(turnSaved.plateSettings) == "string" and turnSaved.plateSettings:find("nameplateShowFriendlyPlayers 1") ~= nil,
+		tostring(turnSaved.plateSetup))
 	Check("turn step: Shoulder Cam set back as it was", ns.db.shoulderCam == shoulderWas,
 		("%s, was %s"):format(tostring(ns.db.shoulderCam), tostring(shoulderWas)))
 end

@@ -254,12 +254,46 @@ local function TurnStop(r, label)
 	r:Log(("%s: %d frames, %.0f fps; frame %.1f ms average, p95 %.1f, worst %.1f; over 16 ms %d, over 33 %d, over 50 %d"
 		.. "; us %.3f ms a frame (p95 %.2f, worst %.2f, %d frames over 2 ms; %.2f ms a frame in the frames over 33),"
 		.. " all addons %.3f; Lua memory made %.0f KB a second (every addon), %d collection steps seen; Shoulder Cam driver resting %.0f%%"
-		.. " of frames; plates come or gone %.1f a second; CVar writes %.1f a second%s"):format(label, f.frames, f.fps,
+		.. " of frames; plates come or gone %.1f a second; CVar writes %.1f a second%s; plate setup %s"):format(label, f.frames, f.fps,
 		f.avg, f.p95, f.worst, over16, over33, over50, f.ours, f.oursP95, f.oursWorst, oursOver2,
 		over33 > 0 and oursIn33 / over33 or 0, f.all, f.kbs, f.collections, f.resting * 100, f.plates, f.cvars,
-		#cvars > 0 and (" (" .. table.concat(cvars, ", ") .. ")") or ""))
+		#cvars > 0 and (" (" .. table.concat(cvars, ", ") .. ")") or "", tostring(turn.setup or "none")))
 	return f
 end
+-- A profiled turning window's rows, what kept the pace busy, the keepers' counts.
+local function LogProfile(r, label, summary)
+	if not summary then return r:Log(label .. ": no profile") end
+	local rows = {}
+	for _, row in ipairs(summary.sections or {}) do
+		rows[#rows + 1] = row
+		for _, child in ipairs(row.children or {}) do
+			rows[#rows + 1] = { name = "  > " .. child.name, ms = child.ms, calls = child.calls,
+				worst = child.worst, kb = child.kb }
+		end
+	end
+	table.sort(rows, function(a, b) return (a.ms or 0) > (b.ms or 0) end)
+	r:Log(("%s: %.3f ms a frame in the rows at %.0f fps, %.1f KB a second"):format(label,
+		summary.total or 0, summary.fps or 0, summary.kb or 0))
+	for i = 1, math.min(20, #rows) do
+		local row = rows[i]
+		r:Log(("  %s: %.4f ms a frame, %.2f calls a frame, worst %.2f ms, %.1f KB a second"):format(row.name,
+			row.ms or 0, row.calls or 0, row.worst or 0, row.kb or 0))
+	end
+	table.sort(rows, function(a, b) return (a.worst or 0) > (b.worst or 0) end)
+	local worst = {}
+	for i = 1, math.min(8, #rows) do worst[i] = ("%s %.2f"):format(rows[i].name, rows[i].worst or 0) end
+	r:Log("  worst single calls (ms): " .. table.concat(worst, "; "))
+	local counts = {}
+	for name, perFrame in pairs(summary.counts or {}) do
+		if name:find("^tick busy:") or name:find("^plate keeper:") or name:find("^plate parts:")
+			or name:find("^slow checks") then
+			counts[#counts + 1] = ("%s %.2f"):format(name, perFrame)
+		end
+	end
+	table.sort(counts)
+	r:Log("  counts a frame: " .. (#counts > 0 and table.concat(counts, "; ") or "none"))
+end
+
 -- The camera turning (MoveViewLeftStart/Right at a share of its yaw speed),
 -- or stopped.
 local function TurnCamera(way, speed)
@@ -1016,7 +1050,8 @@ ns.TestKit.Define({
 		-- pace's slower questions, Shoulder Cam's resting), with Shoulder Cam
 		-- off, and once profiled for its rows.
 		{ key = "turn", title = "turning the camera: frame times, and with each of the day's changes turned back",
-			seconds = 45, say = "The test turns the camera by itself in short bursts (about 25 s in all). Hands off.",
+			seconds = 55, say = "The test sets every kind of nameplate on (yours back after) and turns the camera by itself "
+				.. "in short bursts (about 30 s in all). Hands off.",
 			handsOff = true,
 			run = function(r)
 				if InCombatLockdown() then return r:Skip("in a fight: turning is measured out of one") end
@@ -1030,18 +1065,24 @@ ns.TestKit.Define({
 					C_NamePlate and #C_NamePlate.GetNamePlates() or 0, GetFramerate(),
 					tostring(ns.TooltipsHandled and ns.TooltipsHandled())))
 				-- (What decides how many plates are up, by character: run 7c0d2c09 (druid 31) had 40, qdffd and
-				-- qbab2 (mage 6, "a big crowd", the user) 5, and the step logged no plate settings to tell why.)
-				local plateCVars, players, npcs = {}, 0, 0
-				for _, name in ipairs({ "nameplateShowFriends", "nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs",
-					"nameplateShowEnemies", "nameplateShowAll", "nameplateMaxDistance", "nameplateShowOnlyNames" }) do
-					plateCVars[#plateCVars + 1] = ("%s %s"):format(name, tostring(GetCVar(name)))
-				end
-				for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates() or {}) do
-					local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-					if unit and UnitIsPlayer(unit) then players = players + 1 elseif unit then npcs = npcs + 1 end
-				end
-				r:Log(("plate settings now: %s; plates up: %d players, %d NPCs"):format(table.concat(plateCVars, ", "),
-					players, npcs))
+				-- qbab2 (mage 6, "a big crowd", the user) 5; qcc8b 40 vs qc4cd, q85ff 8 and q9e16 2 the same day.
+				-- The game keeps plate settings per account and per character, so the step sets its own: the
+				-- kit's crowd setup (every kind on, the farthest max distance), logged before and after each
+				-- window, the player's own back after. Runs compare only with the same setup.)
+				-- (Friendly players' plates, the rule of 2026-12-03, before the setup: written for the account
+				-- only by an open-world Friends / Group members tick; else held only where a row shows them.)
+				local fp = ns.plates and ns.plates.FRIEND_PLAYER_CVARS
+				r:Log(("friendly player plates before the setup: %s, rows write them for the account %s, held here %s "
+					.. "(rows want them here %s), ours on this character %s, yours %s"):format(
+					tostring(GetCVar("nameplateShowFriendlyPlayers")),
+					tostring(ns.plates and ns.plates.FriendPlayersOpenWorld and ns.plates.FriendPlayersOpenWorld()),
+					tostring(fp and fp.active), tostring(ns.plates and ns.plates.FriendPlayersHere
+						and ns.plates.FriendPlayersHere(ns.lastCinematic)),
+					tostring(((ns.chardb or ns.db).cvarsOurs or {}).nameplateShowFriendlyPlayers),
+					tostring((ns.db.cvarsBefore or {}).nameplateShowFriendlyPlayers)))
+				local held = r:PlateSetup("crowd")
+				if not held then return r:Skip("the crowd plate setup didn't take (logged above)") end
+				turn.setup = "crowd"
 				local way = "left"
 				local results = {}
 				local function Window(label, old, opts)
@@ -1049,6 +1090,7 @@ ns.TestKit.Define({
 					if InCombatLockdown() then return nil end
 					ns.perfOld = old
 					if opts.before then opts.before() end
+					held = r:PlateLine("before " .. label) and held
 					if not opts.still then
 						TurnCamera(way, SPEED)
 						way = way == "left" and "right" or "left"
@@ -1063,12 +1105,19 @@ ns.TestKit.Define({
 					TurnCamera(nil)
 					ns.perfOld = nil
 					if opts.after then opts.after() end
-					if f then results[#results + 1] = f end
+					held = r:PlateLine("after " .. label) and held
+					if f then f.setup = "crowd" results[#results + 1] = f end
 					r:Sleep(0.6) -- (the turn's ease out)
 					return f, summary
 				end
 				local ALL = { plateKeeper = true, markCheck = true, tooltip = true, pace = true, shoulder = true }
 				local base = Window("still (control)", nil, { still = true })
+				-- (The first turning window cost more than the others in every run, cause not known: q85ff 7.1
+				-- ms a frame with 8 MB/s garbage, q9e16 2.09 vs 0.6-1.2. Profiled on its own, before "as is",
+				-- which so compares with its repeat. Runs before 2026-12-03 had "as is" first.)
+				local _, firstSummary = Window("turning, first window (profiled: why the first costs more)", nil,
+					{ profiled = true })
+				LogProfile(r, "turning, first window, profiled", firstSummary)
 				local turning = Window("turning, as is", nil)
 				local allBack = Window("turning, the day's changes turned back", ALL)
 				local again = Window("turning, as is (again)", nil)
@@ -1087,37 +1136,7 @@ ns.TestKit.Define({
 				end
 				-- (Profiled: its rows, what kept the pace busy, the keepers' counts.)
 				local _, summary = Window("turning, profiled (its own cost in: not compared)", nil, { profiled = true })
-				if summary then
-					local rows = {}
-					for _, row in ipairs(summary.sections or {}) do
-						rows[#rows + 1] = row
-						for _, child in ipairs(row.children or {}) do
-							rows[#rows + 1] = { name = "  > " .. child.name, ms = child.ms, calls = child.calls,
-								worst = child.worst, kb = child.kb }
-						end
-					end
-					table.sort(rows, function(a, b) return (a.ms or 0) > (b.ms or 0) end)
-					r:Log(("turning, profiled: %.3f ms a frame in the rows at %.0f fps, %.1f KB a second"):format(
-						summary.total or 0, summary.fps or 0, summary.kb or 0))
-					for i = 1, math.min(20, #rows) do
-						local row = rows[i]
-						r:Log(("  %s: %.4f ms a frame, %.2f calls a frame, worst %.2f ms, %.1f KB a second"):format(row.name,
-							row.ms or 0, row.calls or 0, row.worst or 0, row.kb or 0))
-					end
-					table.sort(rows, function(a, b) return (a.worst or 0) > (b.worst or 0) end)
-					local worst = {}
-					for i = 1, math.min(8, #rows) do worst[i] = ("%s %.2f"):format(rows[i].name, rows[i].worst or 0) end
-					r:Log("  worst single calls (ms): " .. table.concat(worst, "; "))
-					local counts = {}
-					for name, perFrame in pairs(summary.counts or {}) do
-						if name:find("^tick busy:") or name:find("^plate keeper:") or name:find("^plate parts:")
-							or name:find("^slow checks") then
-							counts[#counts + 1] = ("%s %.2f"):format(name, perFrame)
-						end
-					end
-					table.sort(counts)
-					r:Log("  counts a frame: " .. (#counts > 0 and table.concat(counts, "; ") or "none"))
-				end
+				LogProfile(r, "turning, profiled", summary)
 				if not (base and turning and allBack and again) then return r:Skip("a fight cut the windows short") end
 				-- (The answer: today's code against the day's changes turned back, both
 				-- "as is" windows against it so drift shows.)
@@ -1125,9 +1144,15 @@ ns.TestKit.Define({
 					.. "frame vs %.3f, our worst %.2f / %.2f vs %.2f"):format(turning.p95, again.p95, allBack.p95, base.p95,
 					turning.ours, again.ours, allBack.ours, turning.oursWorst, again.oursWorst, allBack.oursWorst))
 				local client, build = Client()
+				local _, class = UnitClass("player")
 				Save({ step = "turn", label = "turning the camera", at = time(), client = client, build = build,
-					windows = results, plates = C_NamePlate and #C_NamePlate.GetNamePlates() or 0 })
+					windows = results, plates = C_NamePlate and #C_NamePlate.GetNamePlates() or 0,
+					plateSetup = "crowd", plateSettings = ns.TestKit.PlateSettings(), character = UnitName("player"),
+					class = class, zone = GetSubZoneText() })
 				r:Verdict(#results >= 4, ("turning measured in %d windows"):format(#results))
+				r:Verdict(held, "plate setup crowd held the whole run (logged before and after each window)")
+				r:PlateSetupEnd()
+				turn.setup = nil
 			end },
 		-- Range Vision's cost, look by look (the user, 2026-12-02: before, its
 		-- looks' loop was 0.053 ms and 110.7 KB a second standing still, run

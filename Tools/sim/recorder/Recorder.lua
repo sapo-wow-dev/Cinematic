@@ -82,9 +82,58 @@ end
 
 local Stop -- (below)
 
--- The settings: Cinematic's (CVars.lua), held through the recording.
+-- The plate setup a recording is made with (2026-12-03): the crowd one, as
+-- Dev/TestKit.lua's r:PlateSetup("crowd"): every kind of plate on, friendly
+-- players too and whole, both max distances asked for 100 (the game caps
+-- them: what it kept is in the header's plateSettings). The game keeps these
+-- per account and per character, so a recording carried whatever the
+-- character had. Held with Cinematic's, below; the header names the setup.
+local CROWD = { "nameplateShowAll", "nameplateShowEnemies", "nameplateShowEnemyPlayers", "nameplateShowEnemyMinions",
+	"nameplateShowEnemyPets", "nameplateShowEnemyGuardians", "nameplateShowEnemyTotems", "nameplateShowEnemyMinus",
+	"nameplateShowFriends", "nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs", "nameplateShowFriendlyMinions",
+	"nameplateShowFriendlyPets", "nameplateShowFriendlyGuardians", "nameplateShowFriendlyTotems",
+	"nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyPlayerPets", "nameplateShowFriendlyPlayerGuardians",
+	"nameplateShowFriendlyPlayerTotems" }
+local CROWD_ALSO = { nameplateShowOnlyNameForFriendlyPlayerUnits = "0", nameplateMaxDistance = "100",
+	nameplatePlayerMaxDistance = "100" }
+local PLATE_LOGGED = { "nameplateShowOnlyNameForFriendlyPlayerUnits", "nameplateMaxDistance",
+	"nameplatePlayerMaxDistance", "nameplateShowOffscreen" }
+-- "crowd" when every crowd setting is as asked (max distances: anything the
+-- game kept), else "mixed" with what isn't; and the settings, "name value".
+local function PlateSetupNow()
+	local off, parts = {}, {}
+	for _, name in ipairs(CROWD) do
+		local now = Core.Read(name)
+		if now ~= nil then
+			parts[#parts + 1] = name .. " " .. tostring(now)
+			if not Core.Same(now, "1") then off[#off + 1] = name .. " " .. tostring(now) end
+		end
+	end
+	for _, name in ipairs(PLATE_LOGGED) do
+		local now = Core.Read(name)
+		if now ~= nil then
+			parts[#parts + 1] = name .. " " .. tostring(now)
+			if name == "nameplateShowOnlyNameForFriendlyPlayerUnits" and not Core.Same(now, "0") then
+				off[#off + 1] = name .. " " .. tostring(now)
+			end
+		end
+	end
+	return #off == 0 and "crowd" or ("mixed: " .. table.concat(off, ", ")), table.concat(parts, ", ")
+end
+
+-- The settings: Cinematic's (CVars.lua) and the crowd plate setup, held through the recording.
 local function SetAll(r)
-	local list = ns.SIM_CVARS and ns.SIM_CVARS[r.client] or {}
+	local list = {}
+	for _, s in ipairs(ns.SIM_CVARS and ns.SIM_CVARS[r.client] or {}) do list[#list + 1] = s end
+	-- (The crowd's own values win over a Cinematic set's for the same setting.)
+	local crowd = {}
+	for _, name in ipairs(CROWD) do crowd[name:lower()] = "1" end
+	for name, value in pairs(CROWD_ALSO) do crowd[name:lower()] = value end
+	for i = #list, 1, -1 do
+		if crowd[list[i].name:lower()] then table.remove(list, i) end
+	end
+	for _, name in ipairs(CROWD) do list[#list + 1] = { name = name, value = "1" } end
+	for name, value in pairs(CROWD_ALSO) do list[#list + 1] = { name = name, value = value } end
 	r.held, r.absent, r.missed = {}, {}, {}
 	CinematicRecorderDB.yours = CinematicRecorderDB.yours or {}
 	for _, s in ipairs(list) do
@@ -94,7 +143,7 @@ local function SetAll(r)
 		else
 			if CinematicRecorderDB.yours[s.name] == nil then CinematicRecorderDB.yours[s.name] = now end
 			local _, err, back = Core.Write(s.name, s.value)
-			if Core.Same(back, s.value) then
+			if Core.Same(back, s.value) or (CROWD_ALSO[s.name] and s.name:find("Distance$") and back ~= nil) then
 				r.held[s.name:lower()] = { name = s.name, value = s.value }
 			else
 				r.missed[#r.missed + 1] = ("%s=%s (want %s%s)"):format(s.name, tostring(back), s.value,
@@ -175,6 +224,11 @@ local function Start(name, note)
 	for _, s in pairs(r.held) do held[#held + 1] = s.name .. "=" .. s.value end
 	table.sort(held)
 	h.held = table.concat(held, ", ")
+	-- (Who and what plates: Dev/TestKit.lua's plate setup; frametime.lua and
+	-- compare.py read plateSetup and never set unlike ones side by side.)
+	h.plateSetup, h.plateSettings = PlateSetupNow()
+	local _, class = UnitClass("player")
+	h.character, h.class = tostring(UnitName("player") or ""), tostring(class or "")
 	h.changedCounts = r.changed -- (closed into changedByOthers at the stop)
 	-- Saved as it records: the game writes the saved table at a /reload or
 	-- logout, so one cut off that way keeps what it had (closed at the next

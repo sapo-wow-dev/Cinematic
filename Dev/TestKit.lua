@@ -444,6 +444,11 @@ local function PutBack(def)
 			said[#said + 1] = ok and tostring(text or (addon .. " put back")) or (addon .. " put back failed: " .. tostring(text))
 		end
 	end
+	-- (A plate setup a step didn't let go: Run:PlateSetup, below.)
+	if (undo.extra and undo.extra.plateSetup) or Kit.PlateSetupMode then
+		local ok, text = pcall(Kit.PlateSetupLetGo)
+		said[#said + 1] = ok and tostring(text or "plate setup let go") or ("plate setup let go failed: " .. tostring(text))
+	end
 	if undo.cineWas and ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then
 		pcall(Cinematic_ToggleCineMode)
 		said[#said + 1] = "CineMode back on"
@@ -549,6 +554,198 @@ function Run:Keep(key, value)
 	local undo = CinematicDB[UndoKey(self.def)]
 	undo.extra = undo.extra or {}
 	if undo.extra[key] == nil then undo.extra[key] = value == nil and NIL or value end
+end
+
+-- Plate setup (2026-12-03): every test, recording or calibration whose
+-- numbers depend on nameplates runs with a known, logged plate setup, and
+-- puts the player's back after. The game keeps these per account
+-- (nameplateShow*) and per character (nameplateMaxDistance,
+-- nameplatePlayerMaxDistance: Tools/engine/api/forever-cvars.txt), so runs on
+-- different characters measured 40 plates or 2 (qcc8b, q9e16). Two setups,
+-- named, never mixed: runs compare only with the same one.
+--   crowd  every kind of plate on, friendly players too, full plates, both
+--          max distances asked for 100 (what the game keeps is logged: its
+--          cap isn't known). For comparing code changes.
+--   yours  the player's settings as they are, logged. What the player gets.
+-- Through Cinematic, never around it: crowd is a held set of ours (the
+-- player's values saved first, back as it lets go; a /reload mid-run puts
+-- them back at the next login as "left over"), friendly players' plates also
+-- by a test reason FriendWants honors (so CineMode's own set agrees, never
+-- fights it), and Graphics+ steps aside while a set holds Plate distance
+-- (its ApplyOne: "borrowed"), its notes untouched, and looks again after.
+--   r:PlateSetup("crowd" | "yours")  set and log (once; a second call re-logs)
+--   r:PlateLine(label)               the setup now, logged; false if crowd slipped
+--   r:PlateSetupEnd()                put back, wait, compare with before: verdict
+-- The kit's put back (end, Stop, next login) lets go too if a step didn't.
+local PLATE_SHOW = { "nameplateShowAll", "nameplateShowEnemies", "nameplateShowEnemyPlayers",
+	"nameplateShowEnemyMinions", "nameplateShowEnemyPets", "nameplateShowEnemyGuardians", "nameplateShowEnemyTotems",
+	"nameplateShowEnemyMinus", "nameplateShowFriends", "nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs",
+	"nameplateShowFriendlyMinions", "nameplateShowFriendlyPets", "nameplateShowFriendlyGuardians",
+	"nameplateShowFriendlyTotems", "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyPlayerPets",
+	"nameplateShowFriendlyPlayerGuardians", "nameplateShowFriendlyPlayerTotems" }
+local PLATE_CROWD_ALSO = { nameplateShowOnlyNameForFriendlyPlayerUnits = "0", nameplateMaxDistance = "100",
+	nameplatePlayerMaxDistance = "100" }
+-- (Every one logged, in this order: the setup's settings, then the others a
+-- plate count depends on.)
+Kit.PLATE_CVARS = {}
+for _, name in ipairs(PLATE_SHOW) do Kit.PLATE_CVARS[#Kit.PLATE_CVARS + 1] = name end
+for _, name in ipairs({ "nameplateShowOnlyNameForFriendlyPlayerUnits", "nameplateMaxDistance",
+	"nameplatePlayerMaxDistance", "nameplateShowOffscreen", "nameplateShowOnlyNames" }) do
+	Kit.PLATE_CVARS[#Kit.PLATE_CVARS + 1] = name
+end
+local crowdSet
+local function CrowdSet()
+	if not crowdSet then
+		local values = {}
+		for _, name in ipairs(PLATE_SHOW) do values[name] = "1" end
+		for name, value in pairs(PLATE_CROWD_ALSO) do values[name] = value end
+		crowdSet = ns.CVarSet("Test: plate setup crowd", "a kit test's known plates: every kind on, "
+			.. "the farthest max distance", { secure = true, playerWins = true, values = values })
+	end
+	return crowdSet
+end
+Kit.PlateSetupMode = nil -- (the setup now: "crowd", "yours" or nil)
+-- The plate settings now, "name value" joined (the client's missing ones left out).
+function Kit.PlateSettings()
+	local parts = {}
+	for _, name in ipairs(Kit.PLATE_CVARS) do
+		local value = GetCVar(name)
+		if value ~= nil then parts[#parts + 1] = name .. " " .. tostring(value) end
+	end
+	return table.concat(parts, ", ")
+end
+function Kit.PlateCount()
+	local players, npcs = 0, 0
+	for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates() or {}) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		if unit and UnitIsPlayer(unit) then players = players + 1 elseif unit then npcs = npcs + 1 end
+	end
+	return players, npcs
+end
+-- Crowd's settings the game doesn't have as asked now ("" when all are).
+-- Max distances: held if the game kept anything (it caps them).
+local function CrowdSlipped()
+	if not (crowdSet and crowdSet.active) then return "the set isn't holding" end
+	local off = {}
+	for name, value in pairs(crowdSet.values) do
+		local now = GetCVar(name)
+		if now ~= nil and tostring(now) ~= value and not (PLATE_CROWD_ALSO[name] and name:find("Distance$")
+			and ns.db.savedCVars and ns.db.savedCVars[name] ~= nil) then
+			off[#off + 1] = name .. " " .. tostring(now)
+		end
+	end
+	table.sort(off)
+	return table.concat(off, ", ")
+end
+-- The player's side, before and after: the settings, Cinematic's notes of
+-- them (ours per character, the player's own per account, the held sets'
+-- saved values) and Graphics+'s notes of Plate distance.
+local function Copy(t)
+	if type(t) ~= "table" then return nil end
+	local c = {}
+	for k, v in pairs(t) do c[k] = v end
+	return c
+end
+function Kit.PlateSnapshot()
+	local keep = ns.chardb or ns.db
+	local cvars, saved = {}, {}
+	for _, name in ipairs(Kit.PLATE_CVARS) do
+		cvars[name] = GetCVar(name)
+		saved[name] = ns.db.savedCVars and ns.db.savedCVars[name]
+	end
+	local char = type(ns.chardb) == "table" and ns.chardb or {}
+	return { cvars = cvars, saved = saved, ours = Copy(keep.cvarsOurs) or {}, before = Copy(ns.db.cvarsBefore) or {},
+		gp = { db = ns.db.graphicsPlusSaved and ns.db.graphicsPlusSaved.nameplateMaxDistance,
+			char = char.graphicsPlusSaved and char.graphicsPlusSaved.nameplateMaxDistance } }
+end
+-- What differs between two snapshots, as "where name was -> now" (empty: none).
+function Kit.PlateSnapshotDiff(a, b)
+	local out = {}
+	for _, part in ipairs({ "cvars", "saved", "ours", "before", "gp" }) do
+		local x, y, seen = a[part] or {}, b[part] or {}, {}
+		for k, v in pairs(x) do
+			seen[k] = true
+			if tostring(v) ~= tostring(y[k]) then out[#out + 1] = ("%s %s %s -> %s"):format(part, k, tostring(v), tostring(y[k])) end
+		end
+		for k, v in pairs(y) do
+			if not seen[k] then out[#out + 1] = ("%s %s nil -> %s"):format(part, k, tostring(v)) end
+		end
+	end
+	table.sort(out)
+	return out
+end
+local function FriendWantsAgain()
+	if ns.plates then
+		if ns.plates.friendWants then ns.plates.friendWants.at = -math.huge end
+		if ns.plates.seen then ns.plates.seen.at = nil end -- (the next pass runs in full)
+	end
+end
+-- Let go (the kit's put back, a step's end). Returns what it did.
+function Kit.PlateSetupLetGo()
+	local was = Kit.PlateSetupMode
+	Kit.PlateSetupMode = nil
+	if ns.plates then ns.plates.testCrowd = nil end
+	FriendWantsAgain()
+	if crowdSet and crowdSet.active then
+		ns.ApplyCVarSet(crowdSet, false)
+		if crowdSet.active then return "plate setup crowd: in a fight, let go after it (or at the next login)" end
+	end
+	return was and ("plate setup " .. was .. " let go") or nil
+end
+
+function Run:PlateLine(label)
+	local mode = Kit.PlateSetupMode or "none"
+	local slipped = mode == "crowd" and CrowdSlipped() or ""
+	local players, npcs = Kit.PlateCount()
+	local _, class = UnitClass("player")
+	Say(self, ("  plate setup %s %s: %s; plates up %d players, %d NPCs; character %s %s%s"):format(mode,
+		tostring(label), Kit.PlateSettings(), players, npcs, tostring(UnitName("player")), tostring(class),
+		slipped ~= "" and ("; NOT AS SET: " .. slipped) or ""))
+	return slipped == ""
+end
+
+function Run:PlateSetup(mode)
+	assert(mode == "crowd" or mode == "yours", "plate setup: crowd or yours")
+	if Kit.PlateSetupMode and Kit.PlateSetupMode ~= mode then
+		error(("plate setup %s asked while %s holds: never mixed in one run"):format(mode, Kit.PlateSetupMode), 2)
+	end
+	if InCombatLockdown() then
+		Say(self, "  plate setup " .. mode .. ": in a fight, plate settings can't change: not set")
+		return false
+	end
+	local undo = CinematicDB[UndoKey(self.def)]
+	if not (undo.extra and undo.extra.plateSetup) then
+		self:Keep("plateSetup", { mode = mode, before = Kit.PlateSnapshot() })
+	end
+	Kit.PlateSetupMode = mode
+	if mode == "crowd" then
+		ns.plates.testCrowd = true
+		FriendWantsAgain()
+		ns.ApplyCVarSet(CrowdSet(), true)
+		local asked = {}
+		for _, name in ipairs({ "nameplateMaxDistance", "nameplatePlayerMaxDistance" }) do
+			if GetCVar(name) ~= nil then
+				asked[#asked + 1] = ("%s asked %s, the game kept %s"):format(name, PLATE_CROWD_ALSO[name], tostring(GetCVar(name)))
+			end
+		end
+		Say(self, "  plate setup crowd: " .. (#asked > 0 and table.concat(asked, "; ") or "no max distance settings"))
+		self:Sleep(1) -- (the plate pass takes the test reason; plates come in)
+	end
+	return self:PlateLine("set")
+end
+
+function Run:PlateSetupEnd()
+	local undo = CinematicDB[UndoKey(self.def)]
+	local kept = undo and undo.extra and undo.extra.plateSetup
+	local mode = Kit.PlateSetupMode
+	local said = Kit.PlateSetupLetGo()
+	if said then Say(self, "  " .. said) end
+	if type(kept) ~= "table" or not kept.before then return nil end
+	self:Sleep(1.5) -- (the plate pass lets go of what the test reason wanted)
+	local diff = Kit.PlateSnapshotDiff(kept.before, Kit.PlateSnapshot())
+	undo.extra.plateSetup = nil
+	return self:Verdict(#diff == 0, ("plate setup %s: the player's own back exactly (settings, cvarsOurs, cvarsBefore, "
+		.. "saved, Graphics+ notes)%s"):format(tostring(mode), #diff > 0 and (": " .. table.concat(diff, "; ")) or ""))
 end
 
 -- Another addon set up for a test (the user, 2026-11-25: "even just getting

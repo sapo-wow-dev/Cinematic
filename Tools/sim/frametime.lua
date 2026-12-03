@@ -56,6 +56,9 @@ local function FromLog(path)
 	local on, parent = false, nil
 	for line in f:lines() do
 		local text = line:gsub("\r", ""):gsub("^%d+:%d+:%d+%s?", "")
+		-- (The plate setup each window ran with: Dev/TestKit.lua's r:PlateSetup.)
+		local setup = text:match("; plate setup (%a+)$")
+		if setup then game.setups = game.setups or {} game.setups[setup] = true end
 		if text:find("turning, profiled (its own cost in", 1, true) then
 			game.us = tonumber(text:match("; us ([%d.]+) ms a frame"))
 			game.plates = tonumber(text:match("plates come or gone ([%d.]+) a second"))
@@ -99,6 +102,30 @@ if logPath then
 else
 	game = FromHeader(h)
 	why = "the recording has no profiled rows (header.gameMs: /cine debug simcalturn's)"
+end
+-- The plate setup: the game's rows and the recording's must be the same one
+-- (crowd or yours), or the plates a second they ran with aren't (2026-12-03:
+-- qcc8b 40 plates vs q9e16 2, set against one recording). A recording made
+-- before headers said (no plateSetup) or a log before its lines did: said so.
+do
+	local mine = h.plateSetup
+	local theirs = game and game.setups and next(game.setups)
+	if game and game.setups and next(game.setups, theirs) then
+		print("PLATE SETUPS MIXED in " .. tostring(logPath) .. ": not compared")
+		os.exit(2)
+	end
+	if logPath then
+		if mine and theirs and mine ~= theirs then
+			print(("PLATE SETUPS DIFFER: the recording's %s, the log's %s: not compared (make both with one)"):format(mine,
+				theirs))
+			os.exit(2)
+		end
+		print(("plate setup: the recording's %s, the log's %s%s"):format(tostring(mine or "not saved"),
+			tostring(theirs or "not logged"), (mine and theirs) and "" or " (NOT CHECKED: one of them doesn't say)"))
+	else
+		print("plate setup: " .. tostring(mine or "not saved (a recording from before 2026-12-03)")
+			.. (h.plateSettings and (" (" .. tostring(h.plateSettings) .. ")") or ""))
+	end
 end
 local client = h.client or "forever"
 if saved == "none" then saved = nil else saved = saved or SavedFile(client) end

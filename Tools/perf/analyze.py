@@ -1090,6 +1090,15 @@ def bench_unlike(now, prev):
     texts; [] when they compare. A field an older run didn't save isn't
     checked. (2026-11-28 audit A8: any two were compared.)"""
     out = []
+    # (The plate setup, Dev/TestKit.lua's r:PlateSetup: crowd or yours,
+    # never compared across; runs before 2026-12-03 saved none and compare
+    # with nothing that has one. And within one setup, the settings: a
+    # crowd's max distance the game capped differently.)
+    a, b = prev.get("plateSetup"), now.get("plateSetup")
+    if a != b:
+        out.append("plate setup %s vs %s" % (a or "unknown", b or "unknown"))
+    elif a and prev.get("plateSettings") != now.get("plateSettings"):
+        out.append("plate settings differ (%s)" % a)
     for key, what in (("build", "build"), ("inCine", "CineMode")):
         if now.get(key) is not None and prev.get(key) is not None and now[key] != prev[key]:
             out.append("%s %s vs %s" % (what, prev[key], now[key]))

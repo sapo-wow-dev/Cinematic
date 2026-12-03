@@ -239,8 +239,12 @@ local function Calibrate(r, key, ask)
 		-- moment: the work a login starts later (the profiles' warm-up, 15 s
 		-- in) fell inside every replay, 2026-12-02.)
 		sinceLogin = ("%.1f"):format(GetTime() - loadedAt),
-		chatWindows = Core.ChatWindows(), plateSettings = PlateSettings() }
+		chatWindows = Core.ChatWindows(), plateSettings = PlateSettings(),
+		-- (The plate setup, Dev/TestKit.lua's: these minutes play as you play, so "yours", logged; the
+		-- bench's tools never set unlike setups side by side. Class: the settings differ by character.)
+		plateSetup = "yours", class = select(2, UnitClass("player")) }
 	r:Log(("simcal %s plate settings|%s"):format(key, header.plateSettings))
+	if r.PlateSetup then r:PlateSetup("yours") end
 	-- (The saved table is the stream's target: its frameMap lands there too.)
 	local target = { header = header, lines = {}, frames = {} }
 	local minutes, why = ns.SimCalibrationMinutes()

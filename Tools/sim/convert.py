@@ -360,7 +360,7 @@ def convert(name, rec):
             parsed.append((t, kind, parts[2]) + tuple(args))
         elif kind == "m" and len(parts) >= 3:
             parsed.append((t, "m", h.text(parts[2])))
-    for key in ("zone", "subzone", "note", "name"):
+    for key in ("zone", "subzone", "note", "name", "character"):  # (character: the recorder's, 2026-12-03)
         if isinstance(header.get(key), str):
             header[key] = h.text(header[key])
     header["converted"] = "Tools/sim/convert.py"
