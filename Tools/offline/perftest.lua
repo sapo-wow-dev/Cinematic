@@ -133,7 +133,7 @@ local function RunClient(client)
 	SetCVar("nameplateShowEnemyMinions", "0")
 	local plateBefore = ns.TestKit.PlateSnapshot()
 	ns.HandleSlash("debug perf")
-	Advance(480) -- (the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
+	Advance(540) -- (walkpace adds ~40 s; the idle step stands still 20 s in CineMode and 20 s out; steps 14 and 15 add their benches)
 	local log = CinematicDB.perfTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)

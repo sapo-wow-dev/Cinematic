@@ -380,6 +380,17 @@ proc up to 0.1 s later); the mana-after lists built each casting tick with Mana 
 ~11 KB/s); QuestGlow low.Shown (~8 KB a look, not confirmed); reuse fightTicks' tables (1-3 KB/s);
 one icon walk a pass, not two (~0.21 ms a pass; the two walks may see different icons).
 
+2026-12-03 update tick pace (Core.lua ns.Pace, idleTick.SettleDone; bench perf walkpace, run q03b3,
+Forever, Stormwind, CineMode, 39 fps): walking no longer holds the full pace (CINE wait, in CineMode
+or out; pace.moving keeps the camera director's walking step): 20.0 -> 10.0 ticks a second, 0.758 ->
+0.551 ms a frame. A hard wake's hold (target, zone, cast, mount...) lets go SETTLE_GRACE (0.2 s)
+after it once nothing fades (frames settled, RestMoving nil), not fade time + 0.5 s: a target
+change a second 20.7 -> 11.8 ticks a second, 0.624 -> 0.583 ms a frame (q qebc5: 0.624 -> 0.509).
+Checked cheap with nothing changing, left as they were: UpdateCVars 0.048 ms 0.01 KB a call,
+UpdateTaxi 0.015 ms, UpdateReadyOnly between passes 0.052 ms (its event pace: adb045a2). Test
+lesson: a stood-in walk (ns.playerMoving = true) is cleared within a frame by ns.IsAutoRunning's
+IsPlayerMoving read; benches stub it (walkpace, tickpace). Run qebc5 measured standing still twice.
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's

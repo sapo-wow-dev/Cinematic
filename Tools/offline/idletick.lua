@@ -64,9 +64,23 @@ local function Wake(event)
 	idle.Note(now, true, false, event)
 end
 
+-- (Each part of the tick's second half at rest, as its last run leaves it:
+-- idleTick.RestMoving nil. A hard wake's hold ends on that, below.)
+local function SettleParts()
+	for _ = 1, 3 do
+		pcall(ns.UpdateTint, false, 1, false, false)
+		pcall(ns.UpdateLetterbox, false, 1)
+	end
+	ns.plates.quiet, ns.plates.rollOnly, ns.plates.seen.at = true, false, now
+	ns.musicPace.busy, ns.readyPace.moving, ns.taxiBusy = false, false, false
+end
+SettleParts()
+
 Wake(nil) -- (CineMode came on: the full pace for the fades)
 Check(not Step().quiet, "CineMode just came on: full pace")
-Step(settle + 0.1)
+Step(settle - 0.3)
+Check(not Step().quiet, "CineMode came on, nothing moving yet: still the whole hold (not a hard wake's)")
+Step(0.5)
 Check(Step().quiet, ("after %.1f s settled: quiet (slow tick)"):format(settle))
 
 for _, event in ipairs({ "chat message", "debuff peek", "quest reveal", "UPDATE_MOUSEOVER_UNIT", "UNIT_AURA",
@@ -75,16 +89,64 @@ for _, event in ipairs({ "chat message", "debuff peek", "quest reveal", "UPDATE_
 	Check(Step().quiet, "a wake by " .. event .. " doesn't hold the full pace")
 end
 
+-- A hard wake: the full pace while what it started fades (here plates,
+-- the second half's), let go once nothing is moving, SETTLE_GRACE after it at
+-- the soonest. It held the whole fade time + 0.5 s fading or not (2026-12-03).
+local grace = idle.SETTLE_GRACE or 0
+Check(grace > 0 and grace < 0.5, ("idleTick.SETTLE_GRACE %.2f s"):format(grace))
 for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "ZONE_CHANGED_NEW_AREA", "GROUP_ROSTER_UPDATE", "group changed",
 	"PLAYER_MOUNT_DISPLAY_CHANGED" }) do
 	Wake(event)
-	local busy = not Step().quiet
-	Step(settle - 0.3)
-	local stillBusy = not Step().quiet
-	Step(0.5)
+	local busy = not Step(0.02).quiet
+	Step(grace)
+	local quietSoon = Step().quiet
+	Check(busy and quietSoon, ("%s, nothing fading: full pace for its grace, quiet %.2f s after (not %.1f s)")
+		:format(event, grace + 0.07, settle))
+	Wake(event)
+	ns.plates.quiet = false -- (its plates fading)
+	Step(grace)
+	local held = not Step().quiet
+	Step(settle - grace - 0.4)
+	local stillHeld = not Step().quiet
+	ns.plates.quiet = true
 	local quietAfter = Step().quiet
-	Check(busy and stillBusy and quietAfter, ("%s: full pace for its fades (%.1f s), then quiet"):format(event, settle))
+	Check(held and stillHeld and quietAfter, ("%s, plates fading: full pace till they're done, then quiet"):format(event))
 end
+Wake("PLAYER_TARGET_CHANGED")
+ns.framesSettled = false -- (a frame fading for it)
+Step(grace)
+Check(not Step().quiet, "a target change with a frame fading: full pace")
+ns.framesSettled = true
+Check(Step().quiet, "...and quiet once it's done")
+Wake("PLAYER_TARGET_CHANGED")
+ns.perfOld = { settle = true }
+Step(settle - 0.3)
+Check(not Step().quiet, "ns.perfOld.settle (the bench's old code): the whole hold, nothing fading")
+ns.perfOld = nil
+Step(0.5)
+Check(Step().quiet, "...then quiet")
+
+-- Walking: quiet for the tick, every CINE seconds (not OFF out of CineMode);
+-- pace.moving for the camera director. It held the full pace the whole
+-- walk, 72% of frames in a city run (2026-12-03).
+ns.playerMoving = true
+local p = Step()
+Check(p.quiet and p.wait == idle.CINE and p.moving, ("walking in CineMode, nothing else: quiet, wait %.2f s, moving %s")
+	:format(p.wait, tostring(p.moving)))
+ns.lastCinematic = false
+p = Step()
+Check(p.quiet and p.wait == idle.CINE, ("walking out of CineMode: wait %.2f s (CINE, not OFF %.1f)"):format(p.wait,
+	idle.OFF))
+ns.lastCinematic = true
+ns.perfOld = { walk = true }
+Check(not Step().quiet, "ns.perfOld.walk (the bench's old code): full pace walking")
+ns.perfOld = nil
+ns.playerMoving, ns.stopWhileGliding = nil, true
+p = Step()
+Check(p.quiet and p.moving, "a stop mid-glide (still flying): quiet, moving")
+ns.stopWhileGliding = nil
+p = Step()
+Check(p.quiet and not p.moving, "stood still: quiet, not moving")
 
 -- The frames' pass's own fades still keep the full pace.
 Wake("chat message")
@@ -156,13 +218,7 @@ ns.OnTaxi = function() return false end
 -- plates woken, CineMode changing or a fight: every tick.
 Check(idle.RestDue and idle.rest, "idleTick.RestDue found")
 ns.lastCinematic = true
--- (Each part's own state settled, as its last run leaves it.)
-for _ = 1, 3 do
-	pcall(ns.UpdateTint, false, 1, false, false)
-	pcall(ns.UpdateLetterbox, false, 1)
-end
-ns.plates.quiet, ns.plates.rollOnly, ns.plates.seen.at = true, false, now
-ns.musicPace.busy, ns.readyPace.moving, ns.taxiBusy = false, false, false
+SettleParts() -- (each part's own state settled, as its last run leaves it)
 Check(idle.RestMoving() == nil, "nothing of its own moving once each part ran: " .. tostring(idle.RestMoving()))
 idle.restFight = false
 local function Second(fight, each)

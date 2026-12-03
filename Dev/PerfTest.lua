@@ -50,6 +50,10 @@
 --  19 floor       the frame (step 16's figures) with Cinematic paused, plate
 --                 layout off, Range Vision off and CineMode off, each beside
 --                 as is: standing still, and two short turning pairs
+--  21 walkpace    the update tick walking (stood in) and with a target
+--                 change a second, each against its old code (ns.perfOld.walk,
+--                 .settle): ticks a second and our ms a frame; then UpdateCVars,
+--                 UpdateTaxi and UpdateReadyOnly with nothing changing, a call
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -1453,10 +1457,12 @@ ns.TestKit.Define({
 						return go, e
 					end
 					ns.perfOld = old
-					local moving = ns.playerMoving
+					-- (ns.IsAutoRunning clears a stood-in walk within a frame: stubbed, as walkpace's.)
+					local moving, autoRunning = ns.playerMoving, ns.IsAutoRunning
+					ns.IsAutoRunning = function() return false end
 					ns.playerMoving = true
 					r:Sleep(3)
-					ns.playerMoving = moving
+					ns.IsAutoRunning, ns.playerMoving = autoRunning, moving
 					ns.perfOld = nil
 					ns.idleTick.RestDue = due
 					for name, fn in pairs(kept) do ns[name] = fn end
@@ -1816,6 +1822,104 @@ ns.TestKit.Define({
 				r:Verdict(not ns.IsSuspended() and back and true or false,
 					("Cinematic running again (%s) and CineMode on after (%s)"):format(tostring(not ns.IsSuspended()),
 					tostring(back)))
+			end },
+		-- The update tick's pace, 2026-12-03 (Core.lua ns.Pace), each against its
+		-- old code (ns.perfOld): a walking (stood in) no longer holds the full
+		-- pace, 10 ticks a second not ~33; b a hard wake (your target changing,
+		-- stood in once a second) lets its hold go once nothing fades, not the
+		-- longest fade time + 0.5 s. Ticks a second, and our ms a frame by the
+		-- game's profiler. Then c the second half's parts left as they were
+		-- (UpdateCVars, UpdateTaxi, UpdateReadyOnly) with nothing changing: ms
+		-- and KB a call, to check they're cheap there.
+		{ key = "walkpace", title = "the update tick walking and after a target change, each against its old code",
+			seconds = 45, handsOff = true, say = "Stand still in CineMode, no target needed; about 40 s. Hands off.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				r:Set("offWhileMoving", false) -- (walking stood in: CineMode must stay on; put back by the kit)
+				if not (ns.idleTick and ns.idleTick.SettleDone and ns.FramesPassWanted) then
+					return r:Skip("the new pace isn't loaded (/reload)")
+				end
+				local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+					and Enum.AddOnProfilerMetric.LastTime
+				-- (Ticks: ns.FramesPassWanted runs once in each, Core.lua. ms: the game's, each frame.)
+				local function Window(label, old, setup, seconds)
+					local ticks, sum, frames, wanted = 0, 0, 0, ns.FramesPassWanted
+					ns.FramesPassWanted = function(...) ticks = ticks + 1 return wanted(...) end
+					local reader = CreateFrame("Frame")
+					local wakeAt = GetTime()
+					reader:SetScript("OnUpdate", function()
+						if setup and GetTime() >= wakeAt then
+							wakeAt = GetTime() + 1
+							setup()
+						end
+						if metric then
+							local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
+							if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+								sum, frames = sum + value, frames + 1
+							end
+						end
+					end)
+					ns.perfOld = old
+					r:Sleep(seconds)
+					ns.perfOld = nil
+					reader:SetScript("OnUpdate", nil)
+					ns.FramesPassWanted = wanted
+					local result = { label = label, ticks = ticks / seconds, ms = frames > 0 and sum / frames or nil,
+						fps = GetFramerate() }
+					r:Log(("%s: %.1f ticks a second, us %s ms a frame (the game's profiler) at %.0f fps"):format(label,
+						result.ticks, result.ms and ("%.3f"):format(result.ms) or "?", result.fps))
+					return result
+				end
+				-- a: walking stood in (ns.playerMoving; the walk itself is events).
+				-- (ns.IsAutoRunning asks the game, sees you standing and clears the
+				-- flag within a frame (Core.lua): stubbed "not auto-running" for these
+				-- windows. Run qebc5 2026-12-03: both windows read 9.8, the stand-in gone.)
+				local moving, autoRunning = ns.playerMoving, ns.IsAutoRunning
+				ns.IsAutoRunning = function() return false end
+				ns.playerMoving = true
+				r:Sleep(1)
+				local walkOld = Window("a walking, old (full pace)", { walk = true }, nil, 6)
+				local held = ns.playerMoving == true
+				local walkNew = Window("a walking, new", nil, nil, 6)
+				held = held and ns.playerMoving == true
+				ns.IsAutoRunning, ns.playerMoving = autoRunning, moving
+				r:Verdict(held, "walking stood in held through both windows (ns.playerMoving still true)")
+				r:Sleep(1)
+				-- b: a target change once a second (its wake, as Frames.lua's events set it).
+				local function TargetWake() ns.framesWake = "PLAYER_TARGET_CHANGED" end
+				local wakeOld = Window("b a target change a second, old (the whole hold)", { settle = true }, TargetWake, 6)
+				local wakeNew = Window("b a target change a second, new", nil, TargetWake, 6)
+				r:Sleep(1)
+				-- c: the second half's parts left as they were, nothing changing.
+				local cvars = Bench(r, "restcvars", "UpdateCVars, nothing changed", function()
+					ns.UpdateCVars(ns.lastCinematic) end)
+				local taxi = Bench(r, "resttaxi", "UpdateTaxi, on the ground", function() ns.UpdateTaxi() end)
+				local ready = Bench(r, "restready", "UpdateReadyOnly between passes", function()
+					ns.UpdateReadyOnly(0.1) end)
+				local client, build = Client()
+				Save({ step = "walkpace", label = "update tick pace walking and after a target change", at = time(),
+					client = client, build = build, windows = { walkOld, walkNew, wakeOld, wakeNew } })
+				r:Log(("ANSWER a walking: %.1f ticks a second (old %.1f), %s ms a frame (old %s)"):format(walkNew.ticks,
+					walkOld.ticks, tostring(walkNew.ms and ("%.3f"):format(walkNew.ms)),
+					tostring(walkOld.ms and ("%.3f"):format(walkOld.ms))))
+				r:Log(("ANSWER b a target change a second: %.1f ticks a second (old %.1f), %s ms a frame (old %s)"):format(
+					wakeNew.ticks, wakeOld.ticks, tostring(wakeNew.ms and ("%.3f"):format(wakeNew.ms)),
+					tostring(wakeOld.ms and ("%.3f"):format(wakeOld.ms))))
+				if cvars and taxi and ready then
+					r:Log(("ANSWER c left as they were, a call: UpdateCVars %.4f ms %.2f KB, UpdateTaxi %.4f ms %.2f KB, "
+						.. "UpdateReadyOnly %.4f ms %.2f KB"):format(cvars.avg, cvars.kbCall, taxi.avg, taxi.kbCall,
+						ready.avg, ready.kbCall))
+				end
+				-- (The tick not running (offline, no frames): nothing to judge.)
+				if walkOld.ticks > 0 then
+					r:Verdict(walkOld.ticks >= 20 and walkNew.ticks <= 12, ("walking paced: %.1f ticks a second (old %.1f)")
+						:format(walkNew.ticks, walkOld.ticks))
+				end
+				if wakeOld.ticks > 0 then
+					r:Verdict(wakeNew.ticks < wakeOld.ticks * 0.7, ("a target change's hold let go: %.1f ticks a second "
+						.. "(old %.1f)"):format(wakeNew.ticks, wakeOld.ticks))
+				end
 			end },
 	},
 	putBack = function()

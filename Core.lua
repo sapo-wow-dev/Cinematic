@@ -4319,10 +4319,23 @@ function ns.Pace()
 	-- pace's 0.03 ms a frame, run q335a 2026-12-02.)
 	-- (Only once the quick ones say nothing's going on: in a fight they're
 	-- never asked, as before.)
+	-- (Walking: not busy on its own. Its start and stop are events, and what
+	-- goes by it on this tick (CineMode off after moving N s, N 1 s at least;
+	-- the frames' moving rows, on the pass's own timer) needs a tenth of a
+	-- second at most: wait below. It held the full pace 33 times a second the
+	-- whole walk, 72% of frames in the 12-03 13:12 city run. pace.moving: the
+	-- camera director still steps at its walking pace. ns.perfOld.walk: as before.)
+	local moving = (ns.playerMoving or ns.stopWhileGliding) and true or false
+	pace.moving = moving
+	local walkOld = moving and ns.perfOld and ns.perfOld.walk
+	if now < idleTick.busyUntil and idleTick.SettleDone(now) then
+		idleTick.busyUntil = now -- (the hard wake's hold let go: nothing moving)
+		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick settle let go early") end
+	end
 	local busy = fight or now < idleTick.busyUntil or not ns.framesSettled or ns.framesFadeOnly
 		or (cine and ns.framesWake) or ns.previewRows or ns.layoutFadeUntil
 		or ns.fadeDemo or ns.effectsDemo or ns.plateDemo
-		or ns.playerMoving or ns.stopWhileGliding
+		or walkOld
 		or (mouseMoved and (cine or unitParts))
 	if not busy then
 		-- (ns.perfOld.pace: asked every frame as before 9348222, Dev/PerfTest.lua's turn step.)
@@ -4340,8 +4353,9 @@ function ns.Pace()
 		-- (/cine debug cpu: what kept it busy, a frame's count each.)
 		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick busy: " .. idleTick.BusyWhy(now, fight, cine,
 			mouseMoved, unitParts)) end
-	elseif cine or unitParts or ns.db.outsideCinePlates then
+	elseif cine or unitParts or ns.db.outsideCinePlates or moving then
 		pace.wait = idleTick.CINE
+		if moving and ns.profiling and ns.ProfileCount then ns.ProfileCount("tick quiet: walking") end
 	else
 		pace.wait = idleTick.OFF
 		for _, key in pairs(OUTSIDE_EFFECT) do
@@ -4408,10 +4422,29 @@ function idleTick.Note(now, cinematic, fight, wakeEvent)
 	-- (The tick's second half at once after a hard wake: its fades start there.)
 	if hard and idleTick.rest then idleTick.rest.hard = true end
 	if cinematic ~= idleTick.cine or fight ~= idleTick.fight or (cinematic and hard) then
+		-- (busyHard: only a hard wake, CineMode and the fight as they were. ns.Pace
+		-- lets that hold go once nothing it could have started is moving.)
+		idleTick.busyHard = cinematic == idleTick.cine and fight == idleTick.fight
 		idleTick.cine, idleTick.fight = cinematic, fight
-		idleTick.busyUntil = now + idleTick.Settle()
+		idleTick.busyUntil, idleTick.busyAt = now + idleTick.Settle(), now
 		idleTick.busyWhy = hard and wakeEvent or "CineMode or a fight changed"
 	end
+end
+-- A hard wake's hold (your target, focus, a cast, the place...) ends once,
+-- SETTLE_GRACE after it, nothing is moving: no frame fading, nothing of the
+-- second half's (plates, tint, letterbox, music, ready icons: RestMoving).
+-- It held the full pace the whole longest fade time + 0.5 s after every one
+-- of them, fading or not: 29% of frames in the 12-03 10:24 open world run,
+-- mostly target changes. The grace lets the second half run once (the
+-- frame after the wake's tick) and mark what it started. CineMode or a fight
+-- changing keeps the whole hold. (ns.perfOld.settle: as before.)
+idleTick.SETTLE_GRACE = 0.2
+function idleTick.SettleDone(now)
+	if not idleTick.busyHard or now - (idleTick.busyAt or now) < idleTick.SETTLE_GRACE
+		or not ns.framesSettled or ns.framesFadeOnly or (ns.perfOld and ns.perfOld.settle) then
+		return false
+	end
+	return idleTick.RestMoving() == nil
 end
 ns.idleTick = idleTick -- (tests: Tools/offline/idletick.lua)
 -- After the effects are asked: one wanted on or off now starts the full pace too.
