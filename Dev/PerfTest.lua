@@ -19,7 +19,8 @@
 --                 then its driver resting standing still, woken by a shoulder
 --                 swap (and swapped back)
 --  10 ringlook    the Cooldown Manager's drain ring look, x 60 (with a ring set
---                 on a tracked buff)
+--                 on a tracked buff); then a buff's hidden tooltip read for
+--                 both numbers, one build against the old one each
 --  11 idleloops   the loops moved off the frame loop: asleep standing still
 --  12 idle        standing still 20 s in CineMode and 20 s out: our share of
 --                 the frame as the game's AddOns list counts it, and its parts
@@ -1020,6 +1021,31 @@ ns.TestKit.Define({
 			local any = ns.CooldownRowAny and ns.CooldownRowAny("ring", function(v) return v ~= nil and v ~= "off" end)
 			if not any then return r:Skip("no ring set on a tracked buff (the Cooldown Manager's Buffs tab)") end
 			Bench(r, "ringlook", "drain ring look (ns.CooldownRingUpdate)", function() ns.CooldownRingUpdate() end)
+			-- (2026-12-04: a buff's hidden tooltip read for both numbers, as
+			-- a look does for a buff with no size: one build now, one per
+			-- number before (ns.perfOld.ringTipEach). Standing still it was
+			-- 16 of 28 KB/s, recording forever-1796405615.)
+			if not ns.CooldownRingTipForget then return r:Skip("the tooltip reset is missing") end
+			if InCombatLockdown() then return r:Skip("in a fight: no tooltip is built there") end
+			local spell
+			ns.EachCooldownIcon(function(icon, _, bar)
+				if spell or bar ~= "BuffIconCooldownViewer" then return end
+				local info = ns.IconCooldownInfo and ns.IconCooldownInfo(icon)
+				local id = type(info) == "table" and info.spellID
+				spell = type(id) == "number" and not (issecretvalue and issecretvalue(id)) and id or nil
+			end, true)
+			if not spell then return r:Skip("no tracked buff's spell readable") end
+			local function Read()
+				ns.CooldownRingTipForget(spell)
+				ns.CooldownRingDescriptionSize(spell)
+				ns.CooldownRingDescriptionCharges(spell)
+			end
+			Bench(r, "ringtip", "a buff's tooltip read for both numbers", Read)
+			ns.perfOld = ns.perfOld or {}
+			ns.perfOld.ringTipEach = true
+			Bench(r, "ringtip-old", "a buff's tooltip read for both numbers, old (one build each)", Read)
+			ns.perfOld.ringTipEach = nil
+			ns.CooldownRingTipForget(spell)
 		end },
 		-- The loops moved off the frame loop (the replay bench's engine map,
 		-- 2026-12-01): standing still in CineMode, each runs in under half the

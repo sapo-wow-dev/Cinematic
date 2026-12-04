@@ -201,24 +201,29 @@ local function ChargesNumber(text)
 	return number and tonumber(number) or nil
 end
 
+-- (The tooltip's lines 2-12 into tipTexts (kept, wiped each build), their
+-- count back; nil if it couldn't be built. Each build ~0.67 ms and ~39 KB of
+-- the game's own: read once for every number, 2026-12-04.)
 local tip
-local function TooltipSize(id, parse)
-	parse = parse or AbsorbNumber
+local tipTexts = {}
+local function TooltipLines(id)
 	if not tip then
 		local ok, made = pcall(CreateFrame, "GameTooltip", "CinematicRingTip", nil, "GameTooltipTemplate")
 		if not ok then return nil end
 		tip = made
 	end
+	wipe(tipTexts)
 	tip:SetOwner(WorldFrame, "ANCHOR_NONE")
 	tip:ClearLines()
 	if not pcall(tip.SetSpellByID, tip, id) then return nil end
-	local size
+	local count = 0
 	for i = 2, math.min(tip:NumLines() or 0, 12) do
 		local line = _G["CinematicRingTipTextLeft" .. i]
-		size = size or parse(line and line:GetText())
+		count = count + 1
+		tipTexts[count] = line and line:GetText() or false
 	end
 	tip:Hide()
-	return size
+	return count
 end
 
 -- A spell's first "absorb... N" number, plain (nil if none): its description,
@@ -234,11 +239,60 @@ local TIP_RETRY = 10
 -- twice (absorb, charges) for each rank: one 2.4-2.5 ms look at every fight's
 -- end, recording forever-1796346838. The rest wait for the next frame's look
 -- (tipBudget.pending: Update asks for it). ns.perfOld.ringTipAll: all at once.)
-local tipBudget = { left = math.huge, pending = false }
+-- (tipBudget.soonest: the earliest a waiting tooltip is due again, seen this
+-- look; the size retry's timer goes by it.)
+local tipBudget = { left = math.huge, pending = false, soonest = nil }
+-- (A tooltip with no number, again and again: waited for longer each time,
+-- 10, 20, 40 s ... up to 5 min. Standing still on Forever a buff with neither
+-- number rebuilt it every 10 s for each rank, twice (absorb, charges): ~0.4
+-- looks a second at 1.1-2.3 ms and 40 KB each, 16 of 28 KB/s, recording
+-- forever-1796405615, 2026-12-04. Its description is still read on every
+-- look (cheap), so text that comes late (the spell's tooltip shown) is found
+-- at the next look; on Forever the hidden tooltip mostly never fills (rule
+-- forever.spell.description-needs-tooltip). ns.perfOld.ringTipEach: a build
+-- per number and 10 s each time, as before.)
+local TIP_RETRY_MOST = 300
+local function OldTips() return ns.perfOld and ns.perfOld.ringTipEach or false end
 -- (One reader per kind of number: the absorb, the charges. Each its own kept
--- numbers and tooltip misses.)
+-- numbers and tooltip misses; one tooltip build fills both.)
+local readers = {}
+local function TipWait(r, id)
+	if OldTips() then return TIP_RETRY end
+	return math.min(TIP_RETRY * 2 ^ ((r.misses[id] or 1) - 1), TIP_RETRY_MOST)
+end
+-- (Whether reader r's tooltip for id is due; the earliest not due noted.)
+local function TipDue(r, id, now)
+	local missed = r.missed[id]
+	if not missed then return true end
+	local at = missed + TipWait(r, id)
+	if now >= at then return true end
+	if not tipBudget.soonest or at < tipBudget.soonest then tipBudget.soonest = at end
+	return false
+end
+-- (One build, read by every reader that has no number for id yet; only the
+-- asking one the old way.)
+local function TipRead(id, asking)
+	local count = TooltipLines(id)
+	local now = GetTime()
+	for k = 1, #readers do
+		local r = readers[k]
+		if (r == asking or not OldTips()) and not r.sizes[id] then
+			local found
+			for i = 1, count or 0 do
+				found = found or r.parse(tipTexts[i] or nil)
+			end
+			if found then
+				r.sizes[id], r.missed[id], r.misses[id] = found, nil, nil
+			else
+				r.missed[id], r.misses[id] = now, (r.misses[id] or 0) + 1
+			end
+		end
+	end
+end
 local function Reader(parse)
-	local sizes, tipMissed = {}, {} -- spell ID -> its number / GetTime() of its last empty tooltip
+	local r = { parse = parse, sizes = {}, missed = {}, misses = {} } -- spell ID -> its number / GetTime() of its last empty tooltip / how many in a row
+	readers[#readers + 1] = r
+	local sizes = r.sizes
 	return function(id)
 		if not id then return nil end
 		if sizes[id] then return sizes[id] end
@@ -247,19 +301,19 @@ local function Reader(parse)
 			local ok, text = pcall(C_Spell.GetSpellDescription, id)
 			size = ok and parse(text) or nil
 		end
-		if not size and not InCombatLockdown() then
-			local missed = tipMissed[id]
-			if (not missed or GetTime() - missed >= TIP_RETRY) and tipBudget.left <= 0 then
+		if not size and not InCombatLockdown() and TipDue(r, id, GetTime()) then
+			if tipBudget.left <= 0 then
 				tipBudget.pending = true -- (this look's one spent: the next frame's)
-			elseif not missed or GetTime() - missed >= TIP_RETRY then
+			else
 				tipBudget.left = tipBudget.left - 1
 				-- (Timed while profiling: run qd368 still had 1.1-1.8 ms looks at a
 				-- fight's end with one tooltip; which part of it is this.)
 				local started = ns.profiling and debugprofilestop()
-				local okTip, found = pcall(TooltipSize, id, parse)
+				if not pcall(TipRead, id, r) then -- (an error: waited for, as an empty one)
+					r.missed[id], r.misses[id] = GetTime(), (r.misses[id] or 0) + 1
+				end
 				if started then ns.ProfileAdd("Drain ring: hidden tooltip", debugprofilestop() - started, 0, started) end
-				size = okTip and found or nil
-				tipMissed[id] = not size and GetTime() or nil
+				size = sizes[id]
 			end
 		end
 		if size then sizes[id] = size end
@@ -268,6 +322,14 @@ local function Reader(parse)
 end
 local DescriptionSize = Reader(AbsorbNumber)
 local DescriptionCharges = Reader(ChargesNumber)
+-- (For the bench: a spell's numbers and tooltip waits forgotten, its next
+-- read builds the tooltip again.)
+function ns.CooldownRingTipForget(id)
+	for k = 1, #readers do
+		local r = readers[k]
+		r.sizes[id], r.missed[id], r.misses[id] = nil, nil, nil
+	end
+end
 ns.CooldownRingDescriptionSize = DescriptionSize
 ns.CooldownRingDescriptionCharges = DescriptionCharges
 
@@ -704,6 +766,7 @@ local function Update()
 	stats.noSize = false
 	tipBudget.left = (ns.perfOld and ns.perfOld.ringTipAll) and math.huge or 1
 	tipBudget.pending = false
+	tipBudget.soonest = nil
 	ns.EachCooldownIcon(function(icon, id, bar)
 		if bar ~= "BuffIconCooldownViewer" then return end
 		local ok, err = pcall(Show, icon, id)
@@ -756,11 +819,16 @@ watcher:Hide()
 local soon, retryDue = false, false
 local RetryRun
 -- (A ring with no size for now: looked at again once its tooltip may be read
--- again, not each second.)
+-- again, not each second. Not before the first waiting tooltip is due:
+-- TipWait's longer waits, 2026-12-04.)
 local function RetryLater()
 	if stats.noSize and not retryDue then
 		retryDue = true
-		C_Timer.After(TIP_RETRY + 0.05, RetryRun)
+		local wait = TIP_RETRY
+		if tipBudget.soonest and not OldTips() then
+			wait = math.max(TIP_RETRY, math.min(tipBudget.soonest - GetTime(), TIP_RETRY_MOST))
+		end
+		C_Timer.After(wait + 0.05, RetryRun)
 	end
 end
 function RetryRun()
