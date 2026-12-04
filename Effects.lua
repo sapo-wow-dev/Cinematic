@@ -3099,17 +3099,24 @@ local function IsTarget(unit)
 	return ok and Known(same) and same
 end
 
+-- A kind's level from its own rows and the fade, before the unit rows
+-- (Enemies in ~30 yd, your pet...) lift a plate of it. Plates can't be
+-- switched off in fights, only made invisible: 0 there for a kind not shown
+-- in fights. (On ns.plates: this file's main chunk is at Lua's 200 locals.
+-- The Enemies in yd fade asks it too: NearKindShown.)
+function ns.plates.KindLevel(kind)
+	if platesActive and InCombatLockdown() and not ShownInFights(kind) then
+		return 0
+	end
+	return math.min(math.max(ns.plates.level, keptLevel[kind] or 0), combatCap[kind] or 1)
+end
+
 -- The plate's alpha from the Nameplates page's rows and the fade, before any
 -- target fade lifts it.
 local function KindAlpha(unit)
 	local kind = unit and PlateKind(unit)
 	if kind then
-		local member = UnitRowAlpha(unit, kind)
-		-- Plates can't be switched off in fights, only made invisible.
-		if platesActive and InCombatLockdown() and not ShownInFights(kind) then
-			return member
-		end
-		return math.max(math.min(math.max(ns.plates.level, keptLevel[kind] or 0), combatCap[kind] or 1), member)
+		return math.max(ns.plates.KindLevel(kind), UnitRowAlpha(unit, kind))
 	end
 	return ns.plates.level
 end
@@ -3475,6 +3482,7 @@ function ns.plates.NearUpdate(_, elapsed)
 		-- second, doing nothing, 2026-12-01.)
 		p.nearFrame:Hide()
 		p.nearOff = true
+		p.nearSkip.EnemyNPCs, p.nearSkip.Enemies = false, false -- (back on: from 0, as before)
 		return
 	end
 	p.nearOff = nil
@@ -3482,6 +3490,24 @@ function ns.plates.NearUpdate(_, elapsed)
 	if now >= p.nearAt then
 		p.nearAt = now + p.NEAR_EVERY
 		wipe(p.nearInside)
+		-- (A kind whose own rows hold its plates up whole gains nothing from
+		-- this row: its plates aren't looked at. Both: asleep till one drops,
+		-- woken by the plates' update (NearCheckSkip). At rest in Westfall
+		-- with the Enemies rows on Always it looked 14 times a second for
+		-- nothing, ~0.02 ms a frame, qa976 2026-12-03. ns.perfOld.nearShown:
+		-- every plate looked at, as before.)
+		local skip = p.nearSkip
+		local wasNPCs, wasPlayers = skip.EnemyNPCs, skip.Enemies
+		local gate = not (ns.perfOld and ns.perfOld.nearShown)
+		skip.EnemyNPCs = gate and p.NearKindShown("EnemyNPCs")
+		skip.Enemies = gate and p.NearKindShown("Enemies")
+		if skip.EnemyNPCs and skip.Enemies then
+			wipe(p.nearPlates)
+			wipe(p.nearLevels)
+			p.nearShown = true
+			p.nearFrame:Hide()
+			return
+		end
 		if C_NamePlate and C_NamePlate.GetNamePlates then
 			-- (Your own plate asked once a look, not once a plate; a unit the
 			-- game plainly calls friendly left before its kind: PlateKind gives
@@ -3507,9 +3533,19 @@ function ns.plates.NearUpdate(_, elapsed)
 						kind = PlateKind(unit)
 					end
 				end
-				if kind and InUnitRow("NearbyEnemies", unit, kind) then
+				if kind and skip[kind] then
+					p.nearPlates[unit], p.nearLevels[unit] = nil, nil
+				elseif kind and InUnitRow("NearbyEnemies", unit, kind) then
 					p.nearInside[unit] = true
 					p.nearPlates[unit] = plate
+					-- (Its kind held up whole at the last look: inside, it was up
+					-- by this row too, as the old code had it. It starts there,
+					-- not at 0: no dip as its kind's rows fade out, nor a fight's
+					-- drop to this row alone with In combat unticked.)
+					if not p.nearLevels[unit] and (kind == "EnemyNPCs" and wasNPCs or kind == "Enemies" and wasPlayers) then
+						p.nearLevels[unit] = 1
+						if ns.Reachable(plate) then SetPlateAlphas(plate, PlateAlphas(unit, plate)) end
+					end
 				end
 			end
 		end
@@ -3541,7 +3577,32 @@ function ns.plates.NearUpdate(_, elapsed)
 end
 function ns.plates.NearWake()
 	ns.plates.nearTimer = nil
+	if ns.plates.nearShown then return end -- (asleep on its kinds: NearCheckSkip wakes it)
 	ns.plates.nearFrame:Show()
+end
+-- Enemy NPCs' and enemy players' own rows holding their plates up whole
+-- (KindLevel at 1; in a fight, shown in fights) with no plate held down by
+-- Your Target (that plate is held below its kind; this row still lifts it).
+ns.plates.nearSkip = { EnemyNPCs = false, Enemies = false }
+function ns.plates.NearKindShown(kind)
+	return targetHidden.plate == nil and ns.plates.KindLevel(kind) >= 1
+end
+-- From the plates' update, once its kinds' levels are set: a kind the last
+-- look skipped no longer held up whole is looked at at once, its enemies
+-- inside starting up (NearUpdate), before the plates are set this pass.
+-- (Two table reads a pass while nothing's skipped.)
+function ns.plates.NearCheckSkip()
+	local p = ns.plates
+	local skip = p.nearSkip
+	if (skip.EnemyNPCs and not p.NearKindShown("EnemyNPCs")) or (skip.Enemies and not p.NearKindShown("Enemies")) then
+		if p.nearShown then
+			p.nearShown = nil
+			ns.NoteLoopWake("Enemies in yd fade", "kind below full")
+		end
+		p.nearAt = 0
+		p.nearFrame:Show() -- (hidden again by the look below when nothing's fading)
+		p.NearUpdate(p.nearFrame, 0)
+	end
 end
 ns.plates.nearFrame = CreateFrame("Frame")
 ns.plates.nearFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
@@ -5489,6 +5550,9 @@ function ns.UpdatePlates(cinematic, elapsed)
 			changed = true
 		end
 	end
+	-- (The Enemies in yd fade, skipping a kind held up whole: looked at
+	-- again at once as it drops, before the plates are set below.)
+	ns.plates.NearCheckSkip()
 	-- Names kept on plates fade up and down likewise.
 	-- (The Target group's by its one row, YourTarget: the Target section's Names.)
 	for _, group in ipairs(ns.NAME_GROUPS) do

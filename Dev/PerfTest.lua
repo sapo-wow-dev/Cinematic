@@ -84,6 +84,10 @@
 --                 of ours running every frame, or a frame script running more
 --                 than twice a second with no wake noted; the Copy chat
 --                 button's row at 0 a second, the mouse off chat
+--  nearshown      the Enemies in yd fade with the Enemies rows on Always,
+--                 CineMode on, standing still: 10 s recorded the old way
+--                 (ns.perfOld.nearShown), 10 s the new; its runs a second
+--                 and ms (new: ~0, asleep)
 --  chathover      the Copy chat button on a real hover (you rest the mouse
 --                 on chat, then move off): asleep before, shown on the
 --                 hover, gone and asleep again within 4 s after
@@ -3679,6 +3683,88 @@ ns.TestKit.Define({
 				r:Verdict(shownAt ~= nil, "the button showed with the mouse on the chat window")
 				r:Verdict(answer == "moved off" and after,
 					"gone with the mouse off, and asleep again within 4 s (the game's fade-out, then the look)")
+			end },
+		-- The Enemies in yd fade beside the enemy kinds' own rows, 2026-12-03:
+		-- a kind they hold up whole gains nothing from it, so its plates aren't
+		-- looked at, and with both its loop sleeps (Effects.lua NearCheckSkip).
+		-- It looked 14 times a second at rest, ~0.02 ms a frame, run qa976.
+		-- The Enemies rows on Always, CineMode on, standing still: 10 s
+		-- recorded the old way (ns.perfOld.nearShown), 10 s the new.
+		{ key = "nearshown", title = "Enemies in yd fade asleep with the Enemies rows on Always: old vs new",
+			seconds = 40,
+			say = "Stand still out of a fight with hostile mobs' nameplates in view (it asks you to walk there if none are); "
+				.. "then hands off, about 35 s.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				if not (ns.plates and ns.plates.NearKindShown) then return r:Skip("no gate in this copy") end
+				r:Set("handlePlates", true)
+				r:Set("plateAlwaysNearbyEnemies", true)
+				r:Set("plateAlwaysEnemyNPCs", true)
+				r:Set("plateAlwaysEnemies", true)
+				local p = ns.plates
+				local held = Within(r, 6, function() return p.NearKindShown("EnemyNPCs") and p.NearKindShown("Enemies") end)
+				local function Enemies()
+					local count = 0
+					for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+						local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+						local kind = unit and ns.PlateKind(unit)
+						if kind == "EnemyNPCs" or kind == "Enemies" then count = count + 1 end
+					end
+					return count
+				end
+				-- (No plate up: the old loop sleeps on its own (nearEmpty) and the
+				-- old window shows nothing. Run qd65e, Hillsbrad with no plates.)
+				if Enemies() == 0 then
+					local answer = r:WaitFor("Walk till hostile mobs' nameplates are in view (no fight), then stand still.",
+						{ seconds = 120, check = function() if Enemies() > 0 then return "in view" end end })
+					if answer ~= "in view" then return r:Skip("no enemy nameplate came into view") end
+					r:Sleep(2)
+				end
+				local enemies = Enemies()
+				r:Log(("the kinds' levels: Enemy NPCs %.2f, enemy players %.2f; both held up whole %s; enemy plates %d")
+					:format(p.KindLevel("EnemyNPCs"), p.KindLevel("Enemies"), tostring(held), enemies))
+				if not held then return r:Skip("the Enemies rows didn't hold their plates up whole") end
+				local function Recorded(label, old)
+					ns.perfOld = old
+					-- (Woken to start each window in its own way: old looks on, new sleeps at its first look.)
+					p.nearShown, p.nearAt = nil, 0
+					p.nearFrame:Show()
+					r:Sleep(1)
+					local before = ns.lastProfile
+					ns.StartProfile(15, true, false)
+					r:Sleep(10)
+					local summary = StopQuiet(before) or {}
+					local asleep = p.nearShown == true
+					ns.perfOld = nil
+					local fps, runs, ms, timer = summary.fps or 0, 0, 0, 0
+					for _, row in ipairs(summary.sections or {}) do
+						local name = tostring(row.name)
+						if name:find("Enemies in yd fade", 1, true) and not name:find("loop woke", 1, true) then
+							runs, ms = runs + (row.calls or 0) * fps, ms + (row.ms or 0)
+						elseif name == "Effects.lua timer" then
+							timer = (row.calls or 0) * fps
+						end
+					end
+					r:Log(("%s: Enemies in yd fade %.1f runs a second, %.4f ms a frame; Effects.lua timer %.1f a second; "
+						.. "asleep at the end %s; us %.4f ms a frame, %.0f fps"):format(label, runs, ms, timer,
+						tostring(asleep), summary.total or 0, fps))
+					return { runs = runs, ms = ms, asleep = asleep }
+				end
+				r:Prompt("Hands off: standing still about 25 s.", nil, 30, nil, true)
+				local old = Recorded("a old (every plate looked at)", { nearShown = true })
+				local new = Recorded("b new (the kinds held up: asleep)")
+				r:Log(("ANSWER Enemies in yd fade at rest, Enemies rows on Always: %.1f -> %.1f runs a second, %.4f -> %.4f ms "
+					.. "a frame"):format(old.runs, new.runs, old.ms, new.ms))
+				if old.runs <= 2 then
+					return r:Skip(("the old way hardly looked (%.1f runs a second): no plates kept it awake"):format(old.runs))
+				end
+				r:Verdict(old.runs > 2, ("the old way looked on: %.1f runs a second (was 13.8, qa976)"):format(old.runs))
+				r:Verdict(new.runs < 0.5 and new.asleep, ("the new way asleep: %.1f runs a second, asleep %s"):format(new.runs,
+					tostring(new.asleep)))
 			end },
 		-- Every OnUpdate of ours set on a shown frame at rest, by name, 2026-12-03
 		-- (reststill's rows "Frames.lua OnUpdate", Quest cam, the Camera speed
