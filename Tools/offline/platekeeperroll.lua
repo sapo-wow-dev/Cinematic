@@ -1,17 +1,25 @@
--- The faded plates' keeper (Effects.lua "Plate keeper") checking in turn out
--- of fights (offline, Lua 5.1 via Tools/offline/run.py):
+-- The faded plates' keeper (Effects.lua "Plate keeper") and its net
+-- (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/platekeeperroll.lua < /dev/null
 -- 2026-12-02 (run q2b27): in Stormwind it held 40 faded plates and read each
 -- one's alpha every frame (0.058 ms a frame) while the game moved none in
--- 20 s. Now, out of a fight, ROLL plates a frame in turn; the game's own
--- setters of a plate's unit frame alpha (CompactUnitFrame.lua's
--- UpdateCenterStatusIcon, the frame setups) put ours back at once; in a
--- fight every plate every frame as before. Checks, 40 plates faded to 0:
--- out of a fight, one frame reads 8 plates and all 40 are read in 5 frames;
--- every plate the game set to 1 is back at 0 within 5 frames; the game's
--- range fade on one plate is undone at once, with no frame; in a fight one
--- frame puts all 40 back; a plate let go (no cinematicAlpha) leaves the
--- keeper; the keeper hides once it holds none. Says PASS or FAIL per check.
+-- 20 s. Then, out of a fight, ROLL plates a frame in turn. 2026-12-03: still
+-- every frame (0.019 ms a frame at rest, run qa976), while WoW Forever's own
+-- UI code sets a plate unit frame's alpha in one place only, its range fade
+-- (CompactUnitFrame.lua's UpdateCenterStatusIcon), hooked. Now the net is a
+-- timer, every EVERY seconds, every plate, in a fight too; the old pace
+-- under ns.perfOld.plateKeeperPace. And an alpha read back rounded (a
+-- frame's alpha reads 0.93725496530533 for 0.94) within STEP of ours is left
+-- as it is: it was "put back" at every check. Checks, 40 plates faded to 0:
+-- no OnUpdate, one timer at EVERY; one look reads all 40 in the order they
+-- faded and sets the next timer; every plate the game set to 1 is back at 0
+-- by one look; the game's range fade on one plate is undone at once, with
+-- no look; in a fight the same timer; a plate read back rounded is left at
+-- the new pace and set again at every look at the old; a plate let go (no
+-- cinematicAlpha) leaves the keeper; holding none, the keeper hides and sets
+-- no timer. Old pace: an OnUpdate reading ROLL a frame out of a fight, all
+-- in one, and back to the timer as the old pace ends. A released plate's
+-- frame let go. Says PASS or FAIL per check.
 local ns, wow = dofile("Tools/offline/load.lua")("forever", arg and arg[1], function()
 	-- luacheck: push ignore 111 112 113 121 122
 	-- (As Blizzard's CompactUnitFrame.lua: its range fade sets the frame's alpha.)
@@ -37,18 +45,31 @@ local function Check(name, ok, detail)
 end
 
 local keeper = ns.platesKeeper
-Check("the keeper is reachable", keeper ~= nil and keeper.ROLL == 8)
+Check("the keeper is reachable", keeper ~= nil and keeper.ROLL == 8 and keeper.EVERY == 0.25 and keeper.Net ~= nil)
 if not keeper then os.exit(1) end
-local Tick = keeper:GetScript("OnUpdate")
 
--- 40 plates, each with a unit frame counting its alpha reads.
-local plates, reads, readOrder = {}, 0, {}
+-- The game's timer (Effects.lua's C_Timer looks it up at each call).
+local timers = {}
+C_Timer.After = function(seconds, fn) timers[#timers + 1] = { seconds = seconds, fn = fn } end -- luacheck: ignore 122
+local function Look() -- (the pending timers run, as the game would)
+	local due = timers
+	timers = {}
+	for _, t in ipairs(due) do t.fn() end
+	return #due
+end
+
+-- 40 plates, each with a unit frame counting its alpha reads and sets.
+local plates, reads, readOrder, sets = {}, 0, {}, 0
+local rounded = {} -- [i] = true: this frame reads its alpha back rounded to 1/255
 for i = 1, 40 do
 	local plate = wow.CreateFrame("Frame", nil, UIParent)
 	local unitFrame = wow.CreateFrame("Frame", nil, plate)
 	-- (The stand-in keeps no alpha: this one does, and counts its reads.)
 	local alpha = 1
-	unitFrame.SetAlpha = function(_, value) alpha = value end
+	unitFrame.SetAlpha = function(_, value)
+		sets = sets + 1
+		alpha = rounded[i] and math.floor(value * 255) / 255 or value
+	end
 	unitFrame.GetAlpha = function() reads = reads + 1 readOrder[#readOrder + 1] = i return alpha end
 	unitFrame.unit = "nameplate" .. i -- (a live plate's: CompactUnitFrame_SetUnit)
 	plate.UnitFrame = unitFrame
@@ -67,40 +88,83 @@ local fight = false
 ns.Pace = function() return { fight = fight, quiet = not fight, wait = 0 } end
 
 local before = AllAt(0)
+Check("40 plates faded", before == 40, before)
+Check("held: no OnUpdate, one timer at EVERY", keeper:IsShown() and keeper:GetScript("OnUpdate") == nil
+	and #timers == 1 and timers[1].seconds == 0.25, ("%d timers, OnUpdate %s"):format(#timers,
+	tostring(keeper:GetScript("OnUpdate"))))
 reads = 0
 readOrder = {}
-Tick(keeper, 0.02)
-Check("40 plates faded", before == 40, before)
-Check("out of a fight: one frame reads 8 plates", reads == 8, reads .. " reads")
--- (In the order they faded, not the table's hash order: the replay bench's
--- same play twice read a different count, 2026-12-02.)
-Check("out of a fight: the first frame reads plates 1 to 8, in the order they faded",
-	table.concat(readOrder, ",") == "1,2,3,4,5,6,7,8", table.concat(readOrder, ","))
-for _ = 1, 4 do Tick(keeper, 0.02) end
-Check("out of a fight: all 40 read in 5 frames", reads == 40, reads .. " reads")
+Look()
+Check("one look reads all 40 once", reads == 40, reads .. " reads")
+-- (In the order they faded: the replay bench's same play twice read the same.)
+Check("one look reads them in turn, from the last faded (a let go takes the last's place)",
+	readOrder[1] == 40 and readOrder[40] == 1, readOrder[1] .. ".." .. readOrder[40])
+Check("one look sets the next timer, one only", #timers == 1 and timers[1].seconds == 0.25, #timers)
 
 for _, plate in ipairs(plates) do plate.UnitFrame:SetAlpha(1) end -- (the game resets them all)
-for _ = 1, 5 do Tick(keeper, 0.02) end
-Check("every plate the game set to 1 is back at 0 within 5 frames", AllAt(0) == 40, AllAt(0) .. " of 40")
+Look()
+Check("every plate the game set to 1 is back at 0 by one look", AllAt(0) == 40, AllAt(0) .. " of 40")
 
 CompactUnitFrame_UpdateCenterStatusIcon(plates[7].UnitFrame) -- luacheck: ignore 113
-Check("the game's range fade on a plate is undone at once, no frame needed", plates[7].UnitFrame:GetAlpha() == 0,
+Check("the game's range fade on a plate is undone at once, no look needed", plates[7].UnitFrame:GetAlpha() == 0,
 	plates[7].UnitFrame:GetAlpha())
 
 fight = true
 for _, plate in ipairs(plates) do plate.UnitFrame:SetAlpha(1) end
-Tick(keeper, 0.02)
-Check("in a fight: one frame puts all 40 back", AllAt(0) == 40, AllAt(0) .. " of 40")
+Look()
+Check("in a fight: the same timer, one look puts all 40 back", AllAt(0) == 40 and #timers == 1
+	and keeper:GetScript("OnUpdate") == nil, AllAt(0) .. " of 40")
 fight = false
+
+-- A frame reading its alpha back rounded (0.94 -> 239/255): left at ours.
+rounded[5] = true
+ns.SetPlateAlpha(plates[5], 0.94)
+local read5 = plates[5].UnitFrame:GetAlpha()
+sets = 0
+for _ = 1, 4 do Look() end
+Check("an alpha read back rounded, within a step of ours, is left (no set in 4 looks)", sets == 0
+	and read5 ~= 0.94 and math.abs(read5 - 0.94) < keeper.STEP, ("%d sets, read %.17g"):format(sets, read5))
+ns.perfOld = { plateKeeperPace = true }
+Look() -- (the old pace takes over)
+sets = 0
+local OnUpdate = keeper:GetScript("OnUpdate")
+for _ = 1, 5 do OnUpdate(keeper, 0.02) end
+Check("old pace: the rounded alpha set again at every check (5 frames, 8 a frame, 40 plates)", sets == 1, sets)
+ns.perfOld = nil
+rounded[5] = nil
+ns.SetPlateAlpha(plates[5], 0)
+
+-- Old pace: every frame, ROLL a frame in turn out of a fight, all in one.
+ns.perfOld = { plateKeeperPace = true }
+Look()
+OnUpdate = keeper:GetScript("OnUpdate")
+Check("old pace: an OnUpdate, no timer", OnUpdate ~= nil and #timers == 0, #timers)
+if OnUpdate then
+	reads = 0
+	readOrder = {}
+	OnUpdate(keeper, 0.02)
+	Check("old pace, out of a fight: one frame reads 8 plates", reads == 8, reads .. " reads")
+	for _ = 1, 4 do OnUpdate(keeper, 0.02) end
+	Check("old pace, out of a fight: all 40 read in 5 frames", reads == 40, reads .. " reads")
+	fight = true
+	for _, plate in ipairs(plates) do plate.UnitFrame:SetAlpha(1) end
+	OnUpdate(keeper, 0.02)
+	Check("old pace, in a fight: one frame puts all 40 back", AllAt(0) == 40, AllAt(0) .. " of 40")
+	fight = false
+end
+ns.perfOld = nil
+if OnUpdate then OnUpdate(keeper, 0.02) end -- (the next frame: back to the timer)
+Check("the old pace over: its OnUpdate gone, the timer back", keeper:GetScript("OnUpdate") == nil and #timers == 1,
+	#timers)
 
 plates[3].UnitFrame.cinematicAlpha = nil
 plates[3].UnitFrame:SetAlpha(1)
-for _ = 1, 6 do Tick(keeper, 0.02) end
+Look()
 Check("a plate let go is left as the game has it", plates[3].UnitFrame:GetAlpha() == 1)
 
 for _, plate in ipairs(plates) do plate.UnitFrame.cinematicAlpha = nil end
-for _ = 1, 6 do Tick(keeper, 0.02) end
-Check("holding none, the keeper hides", not keeper:IsShown())
+Look()
+Check("holding none, the keeper hides and sets no timer", not keeper:IsShown() and #timers == 0, #timers)
 
 -- A plate going the WoW Forever way (Blizzard_NamePlateBase: ClearUnit sets the
 -- unit frame's unit to nil, ReleaseUnitFrame gives it back to the pool and sets
@@ -120,10 +184,10 @@ local function Released(oldWay)
 	frame.unit = nil -- (ClearUnit)
 	plate.UnitFrame = nil -- (ReleaseUnitFrame)
 	frame:SetAlpha(1) -- (the game moving it, as the recording's "put back late")
-	for _ = 1, 3 do Tick(keeper, 0.02) end
+	for _ = 1, 3 do Look() end
 	local result = { held = held, shown = keeper:IsShown(), alpha = frame:GetAlpha(), ours = frame.cinematicAlpha }
 	frame.cinematicAlpha = nil
-	for _ = 1, 3 do Tick(keeper, 0.02) end
+	for _ = 1, 3 do Look() end
 	ns.perfOld = nil
 	return result
 end

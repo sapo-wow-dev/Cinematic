@@ -4673,6 +4673,192 @@ ns.TestKit.Define({
 				end
 				r:Shot("the target of target frame, our look on it", { behind = tot })
 			end },
+		-- The Plate keeper's net (Effects.lua), 2026-12-03. At rest in Westfall
+		-- (/perf forever-2026-12-03-2013) it put back a faded plate's alpha "late"
+		-- 0.003 times a frame, 3x as often as the hooked game calls, while WoW
+		-- Forever's own UI code sets that alpha in one place only (the range
+		-- fade, hooked). Now a timer every 0.25 s, and a read within a step of
+		-- ours left (a frame's alpha may read back rounded). What moved it is
+		-- logged on every put-back, with the exact values: 20 s the old pace
+		-- (ns.perfOld.plateKeeperPace: every frame, equal only), 20 s the new.
+		-- A plate's alpha read back after a set, on a frame of ours and on a
+		-- held plate, says whether the "late" ones were only rounding.
+		{ key = "platekeep", title = "plate keeper: what moves a faded plate's alpha; its net old (every frame) "
+			.. "vs new (0.25 s)", seconds = 55,
+			say = "Stand still out of a fight with mobs' nameplates in view, CineMode on (it asks you to walk there if "
+				.. "none are faded); then hands off, about 50 s.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				local keeper = ns.platesKeeper
+				if not (keeper and keeper.Net) then return r:Skip("no timer net in this copy") end
+				r:Set("handlePlates", true)
+				if not ns.lastCinematic then
+					r:Set("enabled", true)
+					r:Set("fadeUI", true)
+					if not Within(r, 8, function() return ns.lastCinematic end) then
+						r:WaitFor("Stand still a moment: CineMode comes on", { handsOff = true,
+							check = function() return ns.lastCinematic end })
+					end
+				end
+				local function Held() return (keeper.Describe()) end
+				local function Listed()
+					local ok, plates = pcall(C_NamePlate.GetNamePlates)
+					return ok and type(plates) == "table" and #plates or 0
+				end
+				if Held() == 0 then
+					local answer = r:WaitFor("Walk till mobs' nameplates are in view (no fight), then stand still.",
+						{ seconds = 120, check = function() if Held() > 0 then return "in view" end end })
+					if answer ~= "in view" then return r:Skip("no faded plate held: none came into view") end
+					r:Sleep(2)
+				end
+				local function N(v)
+					if v == nil then return "nil" end
+					if issecretvalue and issecretvalue(v) then return "secret" end
+					if type(v) == "number" then return ("%.17g"):format(v) end
+					return tostring(v)
+				end
+				-- a: rounding. A value set, read back at once: a frame of ours, and a
+				-- held plate's unit frame (ours put back on it the same frame).
+				local VALUES = { 0, 0.94, 0.4, 0.37, 0.5, 1 / 3, 0.25, 0.537 }
+				local mine = CreateFrame("Frame")
+				local roundsMine = 0
+				for _, v in ipairs(VALUES) do
+					mine:SetAlpha(v)
+					local back = mine:GetAlpha()
+					if back ~= v then roundsMine = roundsMine + 1 end
+					r:Log(("ANSWER rounding, a frame of ours: set %s, read %s"):format(N(v), N(back)))
+				end
+				local heldFrame
+				for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					local f = plate.UnitFrame
+					if f and f.cinematicAlpha and ns.Reachable(plate) then heldFrame = f break end
+				end
+				local roundsPlate = 0
+				if heldFrame then
+					local ours = heldFrame.cinematicAlpha
+					for _, v in ipairs(VALUES) do
+						heldFrame:SetAlpha(v)
+						local back = heldFrame:GetAlpha()
+						if back ~= v then roundsPlate = roundsPlate + 1 end
+						r:Log(("ANSWER rounding, a held plate's unit frame: set %s, read %s"):format(N(v), N(back)))
+					end
+					heldFrame:SetAlpha(ours)
+				end
+				r:Log(("ANSWER rounding: a frame of ours read %d of %d values back unequal, a plate %s"):format(roundsMine,
+					#VALUES, heldFrame and (roundsPlate .. " of " .. #VALUES) or "(none held)"))
+				-- b: what moved a plate, on each put-back and each read left within a
+				-- step: the unit, the values, how long since we set it, since the
+				-- game's range fade ran on it (hooked here too, test only), since its
+				-- plate came; its unit's fight, threat and range, the plate's alpha.
+				local probe = { on = false, lastSet = setmetatable({}, { __mode = "k" }),
+					lastFade = setmetatable({}, { __mode = "k" }), addedAt = {}, lines = 0, counts = {} }
+				ns.plateKeepProbe = probe
+				if not ns.plateKeepProbeHooked then
+					ns.plateKeepProbeHooked = true
+					hooksecurefunc("CompactUnitFrame_UpdateCenterStatusIcon", function(f)
+						local p = ns.plateKeepProbe
+						if p and p.on and f then p.lastFade[f] = GetTime() end
+					end)
+					local realSet = ns.SetPlateAlpha
+					ns.SetPlateAlpha = function(plate, alpha, ...)
+						local p = ns.plateKeepProbe
+						if p and p.on and plate and plate.UnitFrame then p.lastSet[plate.UnitFrame] = GetTime() end
+						return realSet(plate, alpha, ...)
+					end
+				end
+				local events = CreateFrame("Frame")
+				events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+				events:SetScript("OnEvent", function(_, _, unit) if unit then probe.addedAt[unit] = GetTime() end end)
+				local function Since(t) return t and ("%.2fs"):format(GetTime() - t) or "never" end
+				local function Note(kind, frame, alpha, wanted, byHook)
+					if not probe.on then return end
+					local key = probe.window .. " " .. kind .. (byHook and " (hook)" or " (net)")
+					probe.counts[key] = (probe.counts[key] or 0) + 1
+					if probe.lines >= 60 then return end
+					probe.lines = probe.lines + 1
+					local unit = frame.unit
+					local name = unit and UnitName(unit)
+					local plate = frame:GetParent()
+					local okThreat, threat = pcall(UnitThreatSituation, "player", unit)
+					local diff = (type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha)))
+						and ("%.6f"):format(alpha - wanted) or "?"
+					r:Log(("PROBE %s %s: %s (%s) found %s ours %s diff %s | we set it %s ago, range fade ran %s ago, plate "
+						.. "came %s ago | unit fight %s, threat %s, outOfRange %s, inDistance %s, fadeOutOfRange %s | plate "
+						.. "alpha %s, shown %s, in combat %s"):format(probe.window, key, N(name), tostring(unit), N(alpha),
+						N(wanted), diff, Since(probe.lastSet[frame]), Since(probe.lastFade[frame]),
+						Since(unit and probe.addedAt[unit]), N(unit and UnitAffectingCombat(unit)),
+						okThreat and N(threat) or "err", N(frame.outOfRange), N(frame.inDistance),
+						N(frame.optionTable and frame.optionTable.fadeOutOfRange), N(plate and plate.GetAlpha and plate:GetAlpha()),
+						N(frame:IsShown()), tostring(InCombatLockdown())))
+				end
+				local watchWas = ns.plateWatch
+				ns.plateWatch = {
+					PutBack = function(frame, alpha, wanted, byHook) Note("put back", frame, alpha, wanted, byHook) end,
+					Near = function(frame, alpha, wanted, byHook) Note("within a step, left", frame, alpha, wanted, byHook) end,
+				}
+				local function Window(label, old, seconds)
+					ns.perfOld = old
+					probe.window = label
+					keeper.Arm() -- (the pace switched now, not at its next look)
+					r:Sleep(1)
+					local before = ns.lastProfile
+					probe.on = true
+					ns.StartProfile(seconds + 5, true, false)
+					-- (The most held at any second: run qb379 read 0 at each window's
+					-- end, after its plates had faded out and been let go.)
+					local most = Held()
+					for _ = 1, seconds do
+						r:Sleep(1)
+						most = math.max(most, Held())
+					end
+					local summary = StopQuiet(before) or {}
+					probe.on = false
+					ns.perfOld = nil
+					local fps, out = summary.fps or 0, { calls = 0, ms = 0, counts = {}, held = most, listed = Listed() }
+					out.fps = fps
+					for _, row in ipairs(summary.sections or {}) do
+						if row.name == "Plate keeper" then
+							out.calls, out.ms = out.calls + (row.calls or 0) * fps, out.ms + (row.ms or 0)
+						end
+						for _, child in ipairs(row.children or {}) do
+							if child.name == "Plate keeper" then
+								out.calls, out.ms = out.calls + (child.calls or 0) * fps, out.ms + (child.ms or 0)
+							end
+						end
+					end
+					for name, perFrame in pairs(summary.counts or {}) do
+						if name:find("^plate keeper") then out.counts[name] = perFrame * fps end
+					end
+					r:Log(("ANSWER %s: Plate keeper %.1f runs a second, %.4f ms a frame, %.0f fps; %d plates held, %d listed")
+						:format(label, out.calls, out.ms, fps, out.held, out.listed))
+					for name, perSecond in pairs(out.counts) do
+						r:Log(("ANSWER %s count %s: %.2f a second (%.0f in %d s)"):format(label, name, perSecond,
+							perSecond * seconds, seconds))
+					end
+					return out
+				end
+				local old = Window("old", { plateKeeperPace = true }, 20)
+				local new = Window("new", nil, 20)
+				ns.plateWatch = watchWas
+				ns.plateKeepProbe = nil
+				events:UnregisterAllEvents()
+				keeper.Arm()
+				for key, n in pairs(probe.counts) do r:Log(("ANSWER probe %s: %d"):format(key, n)) end
+				local LATE = "plate keeper: put back late (found by the check in turn)"
+				local HOOK = "plate keeper: put back at once (the game's call, hooked)"
+				r:Log(("ANSWER put back late: old %.2f a second, new %.2f; at once by the hook: old %.2f, new %.2f")
+					:format(old.counts[LATE] or 0, new.counts[LATE] or 0, old.counts[HOOK] or 0, new.counts[HOOK] or 0))
+				r:Verdict(old.held > 0 and new.held > 0, ("faded plates held to measure, the most at once: old %d, new %d")
+					:format(old.held, new.held))
+				r:Verdict(new.calls <= 5, ("the net at its timer's pace: %.1f runs a second (old %.1f)"):format(new.calls,
+					old.calls))
+				r:Verdict(new.ms < old.ms or old.ms == 0, ("Plate keeper: %.4f ms a frame (old %.4f)"):format(new.ms, old.ms))
+				r:Verdict((new.counts[LATE] or 0) == 0, ("no plate put back late by the net: %.2f a second (old %.2f; "
+					.. "PROBE lines say what moved them)"):format(new.counts[LATE] or 0, old.counts[LATE] or 0))
+			end },
 		-- Real play, a normal recording (as /cine profiler 120), 2026-12-03 spike
 		-- hunt: 40 s standing still, 40 s walking with the mouse moving, 40 s in
 		-- a fight, in a city with plates and CineMode on. Its frames over 5 ms by

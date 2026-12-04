@@ -824,9 +824,11 @@ end
 ns.plates = { level = 1, off = false }
 
 -- The game resets a plate's alpha itself (for one, when its unit enters
--- combat), so while a plate is faded or hidden, its alpha is put back to ours
--- every frame. At full alpha the game is left to do as it likes. (Not by
--- hooking the plate's SetAlpha: that breaks the game's own calls to it.)
+-- combat), so while a plate is faded or hidden, its alpha is put back to
+-- ours: at once after the game's own calls (hooked, below), and by a net
+-- every EVERY seconds. At full alpha the game is left to do as it likes.
+-- (Not by hooking the plate's SetAlpha: that broke the game's own calls to
+-- it, "attempt to call a nil value" in SetAlpha, 9ce4d947 2026-10-09.)
 -- (A list in the order they faded, so the keeper's turn goes the same way
 -- each time: walked by next(), which plates it reached in a frame hung on
 -- the frames' addresses, and the replay bench's same play twice differed.)
@@ -869,16 +871,29 @@ function plateKeeper.Check(frame, profiling, byHook)
 	if profiling and not byHook then ns.ProfileCount("plate keeper: plates checked") end
 	-- (A secret alpha can't be compared: set ours again.)
 	local alpha = frame:GetAlpha()
-	if (issecretvalue and issecretvalue(alpha)) or alpha ~= wanted then
+	local secret = issecretvalue and issecretvalue(alpha)
+	-- (Within STEP of ours: the alpha as the game keeps it, not moved. A
+	-- frame's alpha reads back at the nearest 1/255 (run qb379: 0.94 reads
+	-- 0.9412, 0.37 reads 0.3686, 0.5 reads 0.5020), so a plate set mid-fade
+	-- never read equal and was "put back" again: every "put back late" in
+	-- that run was this, 0.0016 off at most. ns.perfOld.plateKeeperPace:
+	-- equal only, as before.)
+	if not secret and alpha ~= wanted and not (ns.perfOld and ns.perfOld.plateKeeperPace)
+		and alpha - wanted < plateKeeper.STEP and wanted - alpha < plateKeeper.STEP then
+		if profiling then ns.ProfileCount("plate keeper: within a step of ours, left") end
+		if ns.plateWatch and ns.plateWatch.Near then ns.plateWatch.Near(frame, alpha, wanted, byHook) end
+		return true
+	end
+	if secret or alpha ~= wanted then
 		-- (By the hook: at once; by the check in turn: up to a few frames late, a
 		-- plate the game moved where no hook sees, run q0491 2026-12-02.)
 		if profiling then
-			ns.ProfileCount((issecretvalue and issecretvalue(alpha)) and "plate keeper: set again (secret)"
+			ns.ProfileCount(secret and "plate keeper: set again (secret)"
 				or byHook and "plate keeper: put back at once (the game's call, hooked)"
 				or "plate keeper: put back late (found by the check in turn)")
 		end
 		if ns.plateWatch then
-			ns.plateWatch.PutBack(frame, alpha, wanted)
+			ns.plateWatch.PutBack(frame, alpha, wanted, byHook)
 		end
 		frame:SetAlpha(wanted)
 	end
@@ -891,11 +906,20 @@ function plateKeeper.LetGoFrame(frame)
 end
 -- Where the game sets a plate's unit frame alpha in its own code (Blizzard's
 -- CompactUnitFrame.lua: the range fade in UpdateCenterStatusIcon, and the
--- frame's setup): ours put back right after. In a fight every plate is still
--- checked every frame; out of one, ROLL plates a frame in turn, a net for
--- what no hook sees (40 plates every frame, 0.058 ms a frame, and the game
--- moved none in 20 s standing in Stormwind, run q2b27 2026-12-02).
+-- frame's setup): ours put back right after. On WoW Forever that range fade
+-- is the only place its Lua sets a plate unit frame's alpha (its exported UI
+-- code, 2026-12-03: Blizzard_NamePlates never does, and plates are set up by
+-- NamePlateBaseMixin:ApplyFrameOptions, not the two setups, which stay
+-- hooked for other clients). Every plate is checked by a net every EVERY
+-- seconds, in a fight too (fights 2026-12-03 /perf: 0 put back late in
+-- either); retail keeps every frame (OldPace, below). As before
+-- (ns.perfOld.plateKeeperPace): every frame, out of a
+-- fight ROLL plates a frame in turn, in one every plate (0.019 ms a frame
+-- at rest in Westfall, run qa976).
 plateKeeper.ROLL = 8
+plateKeeper.EVERY = 0.25 -- seconds
+-- (Under one 8-bit step of alpha (1/255): no change on screen.)
+plateKeeper.STEP = 0.005
 ns.platesKeeper = plateKeeper -- (Tools/offline/platekeeperroll.lua)
 local function PlateSetByGame(frame)
 	if frame and fadedPlates[frame] and not (ns.perfOld and ns.perfOld.plateKeeper) then
@@ -909,8 +933,59 @@ end
 if type(_G.CompactUnitFrameUtil) == "table" and type(_G.CompactUnitFrameUtil.ApplyConfig) == "function" then
 	hooksecurefunc(_G.CompactUnitFrameUtil, "ApplyConfig", PlateSetByGame)
 end
-ns.SetOnUpdate(plateKeeper, ns.Profiled("Plate keeper", function(self)
+-- (Old pace: every frame. ns.perfOld.plateKeeper, before f772b3c, is every frame too.
+-- Retail keeps it: its game sets a faded plate's unit frame to 0.5 (its range fade)
+-- where the hooks don't see, ~279 times a second in a fight (recording
+-- range-retail, 2026-12-03), and its UI code isn't exported to find where. A
+-- net every 0.25 s would leave those plates showing at 0.5.)
+plateKeeper.everyFrameHere = ns.isRetail and true or false
+local function OldPace()
+	return plateKeeper.everyFrameHere
+		or ns.perfOld and (ns.perfOld.plateKeeperPace or ns.perfOld.plateKeeper) and true or false
+end
+local EveryFrame
+-- The net's own pace while the keeper holds a plate: a timer every EVERY
+-- seconds (C_Timer.After with the one function: nothing made per look), or
+-- the old pace's OnUpdate. Asked again by each look, so a pace switched by
+-- ns.perfOld takes over at the next one.
+function plateKeeper.Arm()
+	if OldPace() then
+		if not plateKeeper.everyFrame then
+			plateKeeper.everyFrame = true
+			ns.SetOnUpdate(plateKeeper, EveryFrame)
+		end
+		return
+	end
+	if plateKeeper.everyFrame then
+		plateKeeper.everyFrame = false
+		ns.SetOnUpdate(plateKeeper, nil)
+	end
+	if not plateKeeper.armed then
+		plateKeeper.armed = true
+		C_Timer.After(plateKeeper.EVERY, plateKeeper.Net)
+	end
+end
+-- A plate faded by us: held, the net on.
+function plateKeeper.Hold()
+	plateKeeper:Show()
+	plateKeeper.Arm()
+end
+-- The net's look: every plate held, from the end (one let go takes the
+-- last's place, already checked); asleep once it holds none.
+plateKeeper.Net = ns.Profiled("Plate keeper", function()
+	plateKeeper.armed = false
 	local profiling = ns.profiling -- (how many it holds, and how often the game moved one: /cine debug perf 12)
+	for i = #fadedList, 1, -1 do
+		if not plateKeeper.Check(fadedList[i], profiling) then RemoveFadedAt(i) end
+	end
+	if #fadedList == 0 then
+		plateKeeper:Hide()
+		return
+	end
+	plateKeeper.Arm()
+end)
+EveryFrame = ns.Profiled("Plate keeper", function(self)
+	local profiling = ns.profiling
 	local pace = ns.Pace and ns.Pace()
 	-- (ns.perfOld.plateKeeper: as before f772b3c, every plate every frame, no
 	-- hooks: Dev/PerfTest.lua's turn step weighs it against today's.)
@@ -942,8 +1017,10 @@ ns.SetOnUpdate(plateKeeper, ns.Profiled("Plate keeper", function(self)
 	end
 	if #fadedList == 0 then
 		self:Hide()
+	elseif not OldPace() then
+		plateKeeper.Arm() -- (back to the timer)
 	end
-end))
+end)
 -- What the keeper holds, for /cine debug perf idlekeepers: the count and up to
 -- 6 "unit shown personal listed alpha ours" (a frame it holds with no plate
 -- listed: your own plate's, or one the game's pool took back).
@@ -1310,7 +1387,7 @@ function ns.SetPlateAlpha(plate, alpha, bodyAlpha)
 		frame.cinematicBodyAlpha = bodyAlpha ~= nil and bodyAlpha < alpha and bodyAlpha or nil
 		if frame.cinematicAlpha then
 			AddFaded(frame)
-			plateKeeper:Show()
+			plateKeeper.Hold()
 		end
 		frame:SetAlpha(alpha)
 		KeepRaidMarker(frame, alpha, plate)
