@@ -293,9 +293,11 @@ local function Title(entry)
 		.. (place and (" · |cffffd040" .. place .. "|r") or "")
 end
 
+-- (A session's sidebar title, up to the app's 60; a row too narrow for it is
+-- cut by its own width. Was 34, 2026-12-03: see Where.)
 local function Short(name)
 	name = tostring(name or "?")
-	return #name > 34 and (name:sub(1, 32) .. "...") or name
+	return #name > 64 and (name:sub(1, 62) .. "...") or name
 end
 
 local function Sessions(list)
@@ -357,7 +359,10 @@ local live
 -- can tell what we are testing"). Said as "Session:", in its own color, on its
 -- own line above the test (the user, 2026-12-02: "(Replay bench coverage
 -- gaps)" in brackets read as part of the test's title; "make it more
--- obvious"). A long name cut to fit the box.
+-- obvious"). The name is the session's sidebar title, shown whole (the box
+-- wraps): cut at 34, "Put Cinematic's polling loops to sleep at rest" lost
+-- the words that told it from "Finish the standing-still loops" (the user,
+-- 2026-12-03). Only a runaway name is cut.
 local SESSION_COLOR = "|cff7fd4ff"
 -- (Counted in tests, not runs: a requeued test is in ids twice. Five Requeues
 -- of simhere read "Queue 5/5" as five tests, the user, 2026-12-02; now it's
@@ -380,7 +385,7 @@ end
 -- (the user, 2026-12-03: a session said "run q705f" and the box never named it).
 local function Where(state, entry)
 	local name = tostring(entry and SessionOf(entry) or "?")
-	if #name > 34 then name = name:sub(1, 32) .. "..." end
+	if #name > 80 then name = name:sub(1, 78) .. "..." end
 	local at, total, tries = Q.Position(state)
 	return ("Queue %d/%d%s - %s - Session: %s%s|r"):format(at, total, tries > 1 and (", try " .. tries) or "",
 		tostring(entry and entry.id or "?"), SESSION_COLOR, name)

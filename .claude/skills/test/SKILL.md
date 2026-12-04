@@ -225,9 +225,18 @@ user a command, and the user runs them all from one click
 (`Dev/TestQueue.lua`, `Tools/testqueue.py`):
 
 ```
-python -I Tools/testqueue.py add <test> [steps | full] --session "<this session's short name>" --note "<what it checks>" [--needs "<where to be / what to have>"]
+python -I Tools/testqueue.py add <test> [steps | full] --session "<this session's sidebar title>" --note "<what it checks>" [--needs "<where to be / what to have>"]
 python -I Tools/testqueue.py wait <id> --timeout 600      (run_in_background)
 ```
+
+**`--session` is this session's sidebar title, word for word (USER RULE,
+2026-12-03).** Not a handle you make up, not the `name` the app gave a linked
+session: the in-game box shows it, and the user finds the session by it
+("the session names dont match to what the test shows": the box said
+"rest-loops" for "Put Cinematic's polling loops to sleep at rest"). Look the
+title up with the session tools (`get_session` / `list_sessions`, this
+session's row) before the first `add`; use the same text for `errors
+--session`. The script refuses a name with no spaces.
 
 **Wait in the background, then END the turn (USER RULE, 2026-12-01).** A
 session waiting for the user to run a test is Ready, not Working: start

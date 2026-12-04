@@ -252,6 +252,19 @@ def needs_problem(needs):
             % needs)
 
 
+def session_problem(session):
+    """Why a --session is refused, or "" when fine. It must be the session's sidebar title, word for word, so the
+    in-game box names a session the user can find. (2026-12-03: the box said "rest-loops", a name the session made up;
+    the sidebar said "Put Cinematic's polling loops to sleep at rest" and its handle was "rest-sleep"; the user: "the
+    session names dont match to what the test shows".) A title has spaces; a made-up handle has none."""
+    s = (session or "").strip()
+    if s and re.search(r"\s", s):
+        return ""
+    return ("%r looks like a made-up handle, not the session's sidebar title. Pass the title word for word "
+            "(look it up with the session tools: list_sessions / get_session), e.g. --session \"Finish the "
+            "standing-still loops\"." % session)
+
+
 def tidy(entries):
     """Each entry's client from its --needs when it named none; an older, not yet run entry of the same session,
     test, args and client is replaced by the newest (2026-12-03: four "simcalfight" of one session waited in the
@@ -728,6 +741,12 @@ def _selftest(fails, sweep):
               and needs_problem("a city with many plates up (Stormwind), out of a fight") == ""
               and needs_problem("Gamepad UI off") == "",
               needs_problem("stand still in CineMode, out of a fight"))
+        check("session: the sidebar title is fine; a made-up handle or nothing is refused",
+              session_problem("Put Cinematic's polling loops to sleep at rest") == ""
+              and session_problem("Support: tooltips stop showing after ~1 min") == ""
+              and session_problem("rest-loops") != "" and session_problem("perf_fights") != ""
+              and session_problem("Tooltips") != "" and session_problem("") != ""
+              and session_problem("   ") != "", session_problem("rest-loops"))
         turn = "a busy spot with 20+ nameplates up (any city), out of a fight"
         check("pin: a zone or class the test's needs don't name is refused; named, or with a why, is fine",
               "--zone 'Stormwind City'" in pin_problem(turn, "Stormwind City", "")
@@ -824,6 +843,11 @@ def main():
     e.add_argument("--session", required=True)
     e.add_argument("--client", choices=["forever", "retail"])
     o = p.parse_args()
+    if o.cmd in ("add", "errors"):
+        why = session_problem(o.session)
+        if why:
+            print("testqueue: refused, --session " + why)
+            return 1
     if o.cmd == "errors":
         return 1 if sweep(o.session, o.client) else 0
     if o.cmd == "add":

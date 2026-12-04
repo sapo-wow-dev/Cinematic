@@ -345,7 +345,11 @@ local function RunClient(client)
 	-- Requeue on the queue's last test, part way in (the user, 2026-12-02: simhere
 	-- 5/5 at step 2/2, "it stops and will show up again next reload"): it starts
 	-- again now, from its first step, the whole test as queued.
-	ns.TestQueueList = { { id = "rq3", test = "kitcheck", args = "", session = "S" } }
+	-- (Its session a full sidebar title, the longest the app gives: the box said
+	-- a made-up "rest-loops" and cut names at 34, the user, 2026-12-03: "the
+	-- session names dont match to what the test shows".)
+	local LONG = "Put Cinematic's polling loops to sleep at rest, then fights"
+	ns.TestQueueList = { { id = "rq3", test = "kitcheck", args = "", session = LONG } }
 	Q.Start()
 	Advance(4)
 	run = Kit.Running()
@@ -357,6 +361,7 @@ local function RunClient(client)
 	Advance(7) -- (the requeue box's 3 s, then the start box's 3 s)
 	local again = Kit.Running()
 	Check("Requeue last: still one test, its second try (not \"Queue 2/2\")", box:find("Queue 1/1, try 2 - rq3 - Session: ", 1, true) ~= nil, box)
+	Check("a full sidebar title shown whole, not cut", box:find("Session: |cff7fd4ff" .. LONG .. "|r", 1, true) ~= nil, box)
 	Check("Requeue last: it starts again now, not at the next reload", again ~= nil and again ~= run
 		and again.def.name == "kitcheck", box)
 	Check("Requeue last: the whole test, from its first step", again and again.steps and again.steps[1]
