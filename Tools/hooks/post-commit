@@ -1,0 +1,12 @@
+#!/bin/sh
+# After a commit: when pre-commit's matrix check (Tools/reach.py) passed on
+# this commit's tree, the commit gets a note (refs/notes/cine-reach, local,
+# never pushed) so a release's matrix check skips it. Never fails a commit.
+#
+# On once per clone: git config core.hooksPath Tools/hooks
+
+[ -n "$CINE_SKIP_CHECKS" ] && exit 0
+root=$(git rev-parse --show-toplevel) || exit 0
+python=$(command -v python 2>/dev/null || command -v python3 2>/dev/null)
+[ -n "$python" ] && [ -f "$root/Tools/reach.py" ] && (cd "$root" && "$python" -I Tools/reach.py postcommit)
+exit 0
