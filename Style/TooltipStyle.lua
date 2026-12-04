@@ -55,6 +55,10 @@ local function BarDressed(look)
 	if ns.StyleTexturePath and ns.StyleTexturePath(look.tooltipBarTexture, true) then return true end
 	if look.tooltipBarColor == "custom" or (look.tooltipGradient or "off") ~= "off" then return true end
 	if (tonumber(look.tooltipBarGround) or 0) > 0 then return true end
+	-- (General's Bar shape, as ns.DressBarShape reads it. Release review
+	-- 2026-12-03: with the rest the game's the bar stayed square.)
+	local shape = ns.db.styleBarShape
+	if shape and shape ~= "square" then return true end
 	-- (A panel with a line or a shape moves the bar clear of it: ns.TooltipBarSpot.)
 	return EdgeMovesBar(look) or look.tooltipBack == "custom" or look.tooltipBack == "dark"
 end

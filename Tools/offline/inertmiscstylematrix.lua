@@ -379,6 +379,28 @@ Matrix.Run({
 	},
 })
 
+-- tooltip-bar-shape (release review 2026-12-03, card
+-- Tools/audits/2026-12-03-tooltip-bar-shape.md): the Tooltips page on, every
+-- look of its own the game's, General's Bar shape square or a shape. A shape:
+-- the page dresses the health bar (its hooks set), so the bar takes it.
+Matrix.Run({
+	name = "tooltip-bar-shape",
+	fixed = { client = client },
+	dims = { { "shape", { "square", "bevel" } } },
+	cell = function(c)
+		local ns, wow = Login({ styleGeneral = true, tooltipStyle = true, styleBarShape = c.shape })
+		wow.Fire("PLAYER_ENTERING_WORLD", true, false)
+		if ns.RefreshTooltipStyle then ns.RefreshTooltipStyle() end
+		Flush()
+		PARTS.tooltip.go(wow)
+		return (W.hooks.TooltipStyle or 0) > 0 and "dressed" or "game"
+	end,
+	pins = {
+		{ "shape=square", "game" },
+		{ "shape=bevel", "dressed" },
+	},
+})
+
 -- Style Studio's dropdown list: every click in the game reached it once it
 -- had been made, long after it closed.
 Matrix.Run({
