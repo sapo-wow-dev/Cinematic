@@ -26,7 +26,11 @@ local SCENARIOS = {
 	"Tools/sim/scenarios/calibrate-still-forever.lua",
 	"Tools/sim/scenarios/calibrate-quest-forever.lua",
 }
-local OLD = { tickSleep = true, restSleep = true, watchEvents = true, speedWatch = true, padGate = true }
+-- (2026-12-04: asleep between a scan's pieces, the plates' fade step and the
+-- second half's plates-only runs too: ns.perfOld.scanSleep / plateFadeOnly /
+-- restPlatesOnly, the same settled states old and new.)
+local OLD = { tickSleep = true, restSleep = true, watchEvents = true, speedWatch = true, padGate = true,
+	scanSleep = true, plateFadeOnly = true, restPlatesOnly = true }
 
 local childScenario, childMode = arg and arg[1], arg and arg[2]
 
@@ -123,12 +127,13 @@ if childMode == "old" or childMode == "new" then
 	ns.idleTick.RestDue = function(now, fight, cinematic, restElapsed)
 		local rest = ns.idleTick.rest
 		local dirty, why = rest.dirty, ns.idleTick.RestWhy(fight, cinematic)
-		local run, elapsed = restDue(now, fight, cinematic, restElapsed)
+		-- (Every answer passed on: its plates' elapsed and plates-only too, 2026-12-04.)
+		local run, elapsed, platesElapsed, platesOnly = restDue(now, fight, cinematic, restElapsed)
 		if run then
-			local key = why or (dirty and "dirty") or "timer"
+			local key = platesOnly and "plates only" or why or (dirty and "dirty") or "timer"
 			ranWhy[key] = (ranWhy[key] or 0) + 1
 		end
-		return run, elapsed
+		return run, elapsed, platesElapsed, platesOnly
 	end
 	local rests = 0
 	local taxi = ns.UpdateTaxi
@@ -301,6 +306,7 @@ local function Child(path, mode)
 	if pipe then pipe:close() end
 	return out
 end
+local sameStates = {} -- (each minute's answer, for the matrix's cells below)
 for _, path in ipairs(SCENARIOS) do
 	local name = path:match("([^/]+)%.lua$")
 	local old = Child(path, "old")
@@ -389,6 +395,8 @@ for _, path in ipairs(SCENARIOS) do
 	end
 	local miss = Missing(old.sigs, new.sigs, "old", "new", true) or Missing(new.sigs, old.sigs, "new", "old")
 	local lastSame = #old.sigs > 0 and old.sigs[#old.sigs].sig == (new.sigs[#new.sigs] or {}).sig
+	sameStates[name:match("calibrate%-(%a+)") or name] = (#old.sigs > 0 and not miss and lastSame) and "same settled states"
+		or "settled states differ"
 	Check(name .. ": the same settled states at the same times, old and new", #old.sigs > 0 and not miss and lastSame,
 		("%d states old, %d new; %s"):format(#old.sigs, #new.sigs, miss
 			or (lastSame and "all held states match" or ("last differs: " .. Diff((old.sigs[#old.sigs] or {}).sig,
@@ -426,5 +434,16 @@ for _, path in ipairs(SCENARIOS) do
 	Check(name .. ": asleep, the speed watch doesn't run at all (90 quiet frames)", pad.quietRuns == "no",
 		tostring(pad.quietRuns))
 end
+-- The same answer as cells (the audit kit's matrix, Tools/offline/matrix.lua;
+-- fix card Tools/audits/2026-12-04-tick-scan-sleep.md): every sleep the old
+-- code (OLD above) lacks leaves the settled states as they were, each minute.
+local Matrix = dofile("Tools/offline/matrix.lua")
+Matrix.Run({
+	name = "tick-sleep-states",
+	fixed = { client = "forever" },
+	dims = { { "minute", { "still", "quest" } } },
+	cell = function(c) return sameStates[c.minute] or "not run" end,
+	pins = { { "", "same settled states" } },
+})
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

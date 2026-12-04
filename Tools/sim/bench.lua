@@ -3287,6 +3287,16 @@ function Bench:Report()
 	for _, e in ipairs(timers) do Say("  %6d made  %s", e[2], e[1]) end
 	if tn > #timers then Say("  (%d more)", tn - #timers) end
 	Say("")
+	-- (The profiler's counts ("tick busy: ...", "tick rest ran: ..."), as a
+	-- share of frames like the game's recording reads them: why a loop woke.
+	-- Profiled runs only; a plain run makes none. 2026-12-04.)
+	local pcounts, pn = Top(c.profileCounts, 40)
+	if #pcounts > 0 then
+		Say("-- the profiler's counts (a frame: the game's recording's measure; top 40)")
+		for _, e in ipairs(pcounts) do Say("  %7.3f  %s", e[2] / math.max(c.frames, 1), e[1]) end
+		if pn > #pcounts then Say("  (%d more)", pn - #pcounts) end
+		Say("")
+	end
 	Say("-- reads of the game (a second)")
 	local reads = Top(c.reads, 20)
 	for _, e in ipairs(reads) do Say("  %8.1f  %s", e[2] / math.max(seconds, 1e-6), e[1]) end

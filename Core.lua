@@ -4505,20 +4505,21 @@ idleTick.MOUSE_EVERY = 0.06
 function idleTick.TooltipUp()
 	return ns.TooltipsHandled ~= nil and ns.TooltipsHandled() and Flag(GameTooltip:IsShown()) or false
 end
--- (Profiling only: the first of ns.Pace's reasons that holds.)
+-- (Profiling only: the first of ns.Pace's reasons that holds, as its count's
+-- whole name: made once each, idleTick.CountName.)
 function idleTick.BusyWhy(now, fight, cine, mouseMoved, unitParts)
-	if fight and ns.perfOld and ns.perfOld.fight then return "fight" end
-	if idleTick.Held(now) then return "settling: " .. tostring(idleTick.busyWhy) end
-	if not ns.framesSettled then return "frames fading" end
-	if ns.framesFadeOnly then return "frames fade-only" end
-	if idleTick.restFading then return "fading: " .. tostring(idleTick.restFading) end
-	if cine and ns.framesWake then return "wake: " .. tostring(ns.framesWake) end
-	if ns.playerMoving or ns.stopWhileGliding then return "moving" end
-	if ns.OnTaxi() then return "flight" end
-	if idleTick.TooltipHolds() then return "tooltip shown (Tooltips page on)" end
-	if ns.IsChatActive and ns.IsChatActive() then return "chat typing" end
-	if mouseMoved and (cine or unitParts) then return "mouse moved" end
-	return "other (dead, keys, preview, demo, immersive)"
+	if fight and ns.perfOld and ns.perfOld.fight then return "tick busy: fight" end
+	if idleTick.Held(now) then return idleTick.CountName("tick busy: settling: ", idleTick.busyWhy) end
+	if not ns.framesSettled then return "tick busy: frames fading" end
+	if ns.framesFadeOnly then return "tick busy: frames fade-only" end
+	if idleTick.restFading then return idleTick.CountName("tick busy: fading: ", idleTick.restFading) end
+	if cine and ns.framesWake then return idleTick.CountName("tick busy: wake: ", ns.framesWake) end
+	if ns.playerMoving or ns.stopWhileGliding then return "tick busy: moving" end
+	if ns.OnTaxi() then return "tick busy: flight" end
+	if idleTick.TooltipHolds() then return "tick busy: tooltip shown (Tooltips page on)" end
+	if ns.IsChatActive and ns.IsChatActive() then return "tick busy: chat typing" end
+	if mouseMoved and (cine or unitParts) then return "tick busy: mouse moved" end
+	return "tick busy: other (dead, keys, preview, demo, immersive)"
 end
 -- The pace, one answer a frame for every loop that slows down while nothing
 -- happens (this tick, the camera director), so they all go quiet and wake
@@ -4623,7 +4624,7 @@ function ns.Pace()
 	if not pace.quiet then
 		pace.wait = 0
 		-- (/cine debug cpu: what kept it busy, a frame's count each.)
-		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick busy: " .. idleTick.BusyWhy(now, fight, cine,
+		if ns.profiling and ns.ProfileCount then ns.ProfileCount(idleTick.BusyWhy(now, fight, cine,
 			mouseMoved, unitParts)) end
 		-- (The tick asleep (idleTick.Sleep): any look that finds something to
 		-- do wakes it, its sleep timer's or another loop's. A fight's start
@@ -4839,6 +4840,10 @@ idleTick.sleep = { on = false, at = 0, dueAt = 0, every = 0.1, pending = false }
 function idleTick.RestMoving()
 	local plates = ns.plates
 	if plates and plates.quiet == false and not plates.rollOnly then return "plates" end
+	return idleTick.RestMovingBesidesPlates()
+end
+-- The same, the plates left out (idleTick.RestDue's plates-only runs).
+function idleTick.RestMovingBesidesPlates()
 	if ns.tintPace and (ns.tintPace.busy or (ns.tintPace.Hot and ns.tintPace.Hot())) then return "tint" end
 	if ns.letterboxMoving or ns.letterboxDirty then return "letterbox" end
 	if ns.musicPace and ns.musicPace.busy then return "music" end
@@ -4891,11 +4896,36 @@ function idleTick.RestWhy(fight, cinematic)
 	end
 	return idleTick.RestMoving()
 end
--- Whether the second half runs now; the elapsed time to give it if so.
+-- (Profiling only: a count's name made once per reason, not a new string
+-- each frame: the recordings counted those texts as the tick's garbage.)
+idleTick.countNames = {}
+function idleTick.CountName(prefix, why)
+	local names = idleTick.countNames[prefix]
+	if not names then
+		names = {}
+		idleTick.countNames[prefix] = names
+	end
+	local key = why == nil and "nil" or why
+	local name = names[key]
+	if not name then
+		name = prefix .. tostring(why)
+		names[key] = name
+	end
+	return name
+end
+-- Whether the second half runs now; the elapsed time to give it if so, its
+-- plates' own (platesElapsed), and whether only the plates run (platesOnly).
 -- (restElapsed: this tick's step, idleTick.Step's.)
+-- Plates only: when the one thing moving is the plates' fade step
+-- (ns.plates.fadeOnly: your target's or the mouse's fade), between whole
+-- runs every CINE. Each tick of a 1.5 s target fade ran every part (the
+-- ready icons, tint, CVars, music, combat rows...: ~0.32 ms besides the
+-- plates) for the plates' sake. A part of its own moving, a wake, a change:
+-- the whole run as before. ns.perfOld.restPlatesOnly: every part, as before.
 function idleTick.RestDue(now, fight, cinematic, restElapsed)
 	local rest = idleTick.rest
 	rest.held = rest.held + restElapsed
+	rest.platesHeld = (rest.platesHeld or 0) + restElapsed
 	local why = idleTick.RestWhy(fight, cinematic)
 	-- (A hundredth under CINE: ticks a frame apart land a hair either side of it.)
 	if not why and now - rest.ranAt < idleTick.CINE - 0.01 and not (ns.perfOld and ns.perfOld.rest) then
@@ -4906,16 +4936,25 @@ function idleTick.RestDue(now, fight, cinematic, restElapsed)
 		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest: at rest, nothing changed") end
 		return false
 	end
-	if ns.profiling and ns.ProfileCount then
-		ns.ProfileCount("tick rest ran: " .. (why or (rest.dirty and "something changed") or "its 0.1 s"))
+	local cap = math.max(idleTick.MAX_STEP, restElapsed)
+	local platesElapsed = math.min(rest.platesHeld, cap)
+	rest.platesHeld = 0
+	if why == "plates" and not rest.dirty and ns.plates and ns.plates.fadeOnly
+		and now - rest.ranAt < idleTick.CINE - 0.01 and idleTick.RestMovingBesidesPlates() == nil
+		and not (ns.perfOld and ns.perfOld.restPlatesOnly) then
+		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest ran: plates only") end
+		return true, 0, platesElapsed, true
 	end
-	local elapsed = math.min(rest.held, math.max(idleTick.MAX_STEP, restElapsed))
+	if ns.profiling and ns.ProfileCount then
+		ns.ProfileCount(idleTick.CountName("tick rest ran: ", why or (rest.dirty and "something changed") or "its 0.1 s"))
+	end
+	local elapsed = math.min(rest.held, cap)
 	-- (Not for a part still moving (RestMoving's answers): that runs it
 	-- already, and the tint's drift would keep it at CINE for good.)
 	if rest.dirty or (why and not idleTick.MOVING[why]) then rest.followUntil = now + idleTick.REST_FOLLOW end
 	rest.held, rest.ranAt, rest.hard, rest.dirty = 0, now, false, false
 	idleTick.restFight = fight
-	return true, elapsed
+	return true, elapsed, platesElapsed, false
 end
 -- (idleTick.wake: the next tick at once, set by the CineMode key's snooze and turning it on or off.)
 
@@ -4927,11 +4966,19 @@ local function OnUpdate(_, elapsed)
 	end
 	local frameElapsed = elapsed -- (this frame's own, for idleTick.Step)
 	accumulated = accumulated + elapsed
-	local restNow, restElapsed
+	local restNow, restElapsed, platesElapsed, platesOnly
 	if tickRest.cinematic ~= nil then
 		local fightNow = (InCombatLockdown() or Flag(UnitAffectingCombat("player"))) and true or false
-		restNow, restElapsed = idleTick.RestDue(GetTime(), fightNow, tickRest.cinematic, tickRest.elapsed)
+		restNow, restElapsed, platesElapsed, platesOnly = idleTick.RestDue(GetTime(), fightNow, tickRest.cinematic,
+			tickRest.elapsed)
 		if not restNow then tickRest.cinematic = nil end
+	end
+	-- (Only the plates' fade step: idleTick.RestDue's plates-only run.)
+	if platesOnly then
+		local cinematic = tickRest.cinematic
+		tickRest.cinematic = nil
+		Step(ns.UpdatePlates, ns.PlatesCinematic(cinematic), platesElapsed)
+		Step(idleTick.NoteRest)
 	end
 	if tickRest.cinematic ~= nil then
 		local cinematic = tickRest.cinematic
@@ -5028,7 +5075,7 @@ local function OnUpdate(_, elapsed)
 		Step(ns.UpdateReadyOnly, restElapsed) -- (Cooldown Manager icons: Frames.lua)
 		Step(ns.WarmCombatShown) -- (the next frames' pass's combat rows, worked out here: Frames.lua)
 		if atmo then Step(ns.UpdateMusic, cinematic, restElapsed) end
-		Step(ns.UpdatePlates, ns.PlatesCinematic(cinematic), restElapsed) -- (Allow outside CineMode's Nameplates)
+		Step(ns.UpdatePlates, ns.PlatesCinematic(cinematic), platesElapsed) -- (Allow outside CineMode's Nameplates)
 		Step(ns.UpdateTooltip)
 		Step(ns.UpdateTaxi)
 		Step(idleTick.NoteRest) -- (what of it is fading: ns.Pace's full pace for it)
@@ -5063,10 +5110,17 @@ local function OnUpdate(_, elapsed)
 		-- alpha every frame), its OnUpdate goes and a timer brings it back at
 		-- its wait (idleTick.Sleep). It woke every frame only to count time:
 		-- 60 runs a second for 10 (in CineMode) or 1 (out of it).
-		if p.quiet and tickRest.cinematic == nil and idleTick.wake == nil and accumulated < p.wait
-			and not (ns.syncEveryFrame or ns.alphaWatch or framesPass.scanning or switchedProfile or calmTrace.endedAt)
+		-- (A scan under way, a piece a TICK: asleep between its pieces too. It
+		-- kept the tick awake every frame for the scan's ~0.3 s every 5 s, 7% of
+		-- frames standing still in CineMode (bench, calibrate-still, 2026-12-04).
+		-- ns.perfOld.scanSleep: awake, as before.)
+		local scanSleep = framesPass.scanning and not (ns.perfOld and ns.perfOld.scanSleep)
+		local due = scanSleep and TICK or p.wait
+		if p.quiet and tickRest.cinematic == nil and idleTick.wake == nil and accumulated < due
+			and not (ns.syncEveryFrame or ns.alphaWatch or (framesPass.scanning and not scanSleep) or switchedProfile
+				or calmTrace.endedAt)
 			and GetTime() >= startSnapUntil and not (ns.perfOld and ns.perfOld.tickSleep) then
-			idleTick.Sleep(p.wait - accumulated, p.readAt ~= nil)
+			idleTick.Sleep(due - accumulated, p.readAt ~= nil)
 		end
 		return
 	end

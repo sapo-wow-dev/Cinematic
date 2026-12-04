@@ -102,9 +102,13 @@ end
 -- crossing two plates. Returns the worst difference a full refresh found,
 -- the full refreshes (GetNamePlates) during the fades, the ticks, and how far
 -- the new target's plate moved.
-local function Scenario(old)
+-- (fadeOnlyOld: the whole pass every tick of a fade, as before the fade
+-- step, ns.perfOld.plateFadeOnly. trace: each tick's alphas of the plates
+-- the fades are on, for the old and new fade step to be set side by side.)
+local function Scenario(old, fadeOnlyOld, trace)
 	ns.perfOld = ns.perfOld or {}
 	ns.perfOld.plateFadeAll = old or nil
+	ns.perfOld.plateFadeOnly = fadeOnlyOld or nil
 	-- (As the game: the events wake the pass.)
 	local function Target(i) targetAt = i wow.Fire("PLAYER_TARGET_CHANGED") end
 	local function Mouse(i) mouseAt = i wow.Fire("UPDATE_MOUSEOVER_UNIT") end
@@ -118,6 +122,10 @@ local function Scenario(old)
 		for _ = 1, n do
 			Tick()
 			ticks = ticks + 1
+			if trace then
+				for _, i in ipairs({ 5, 9, 12, 20 }) do trace[#trace + 1] = alpha[plates[i]] or -1 end
+				trace[#trace + 1] = ns.plates.quiet and 1 or 0
+			end
 			worst = math.max(worst, Same())
 		end
 	end
@@ -148,6 +156,38 @@ Check(allNew * 4 <= allOld, ("new code: far fewer full refreshes (%d in %d ticks
 	:format(allNew, ticksNew, allOld))
 Check(next(ns.plates.fading) == nil, "the fading set is left empty after each pass")
 ns.perfOld.plateFadeAll = nil
+
+-- The fade step (2026-12-04): while only those fades move, the passes after
+-- the first are just their steps (ns.plates.FadeStep), not the whole pass.
+-- Each tick's alphas and quiet as the whole pass every tick gave them.
+-- (A whole pass: ns.plates.FarStepChanged runs once in each.)
+local wholePasses = 0
+local farStep = ns.plates.FarStepChanged
+ns.plates.FarStepChanged = function(...)
+	wholePasses = wholePasses + 1
+	return farStep(...)
+end
+local traceOld, traceNew = {}, {}
+wholePasses = 0
+local worstFadeOld = Scenario(false, true, traceOld)
+local wholeOld = wholePasses
+wholePasses = 0
+local stepsBefore = ns.plates.fadeSteps or 0
+local worstFadeNew = Scenario(false, false, traceNew)
+local wholeNew, steps = wholePasses, (ns.plates.fadeSteps or 0) - stepsBefore
+local diff, at = 0, nil
+for i = 1, math.max(#traceOld, #traceNew) do
+	local d = math.abs((traceOld[i] or -9) - (traceNew[i] or -9))
+	if d > diff then diff, at = d, i end
+end
+Check(worstFadeOld < 1e-6 and worstFadeNew < 1e-6, ("fade step: a full refresh after each tick changes nothing "
+	.. "(worst old %.4f, new %.4f)"):format(worstFadeOld, worstFadeNew))
+Check(#traceOld > 0 and diff < 1e-9, ("fade step: each tick's alphas and quiet as the whole pass every tick "
+	.. "(%d values, worst %.6f%s)"):format(#traceOld, diff, at and (" at " .. at) or ""))
+Check(steps > 0, ("fade step: ran (%d steps)"):format(steps))
+Check(wholeNew * 2 <= wholeOld, ("fade step: far fewer whole passes (%d, old %d)"):format(wholeNew, wholeOld))
+ns.plates.FarStepChanged = farStep
+ns.perfOld.plateFadeOnly = nil
 
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 if failed > 0 then os.exit(1) end

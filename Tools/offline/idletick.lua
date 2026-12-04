@@ -417,6 +417,55 @@ ns.perfOld = { rest = true }
 Check(Second() == 30, "ns.perfOld.rest (the bench's old code): every tick, as before")
 ns.perfOld = nil
 
+-- Plates only (2026-12-04): the plates' fade step the one thing moving (your
+-- target's plate fading in, ns.plates.fadeOnly), the second half runs every
+-- tick for it, but its other parts only every CINE; their elapsed time
+-- carried to their next run, the plates' to theirs. Another part moving, a
+-- wake or ns.perfOld.restPlatesOnly: every part, as before.
+do
+	local t = now + 1
+	idle.rest.ranAt, idle.rest.dirty, idle.rest.hard = t, false, false
+	idle.restFight = false
+	ns.lastCinematic = true
+	ns.plates.seen.at = t
+	ns.plates.quiet, ns.plates.rollOnly, ns.plates.fadeOnly = false, false, true
+	local onlies, wholes, platesSum, othersSum = 0, 0, 0, 0
+	for i = 1, 30 do
+		local run, elapsed, platesElapsed, platesOnly = idle.RestDue(t + i / 30, false, true, 1 / 30)
+		if run and platesOnly then onlies = onlies + 1 elseif run then wholes = wholes + 1 end
+		if run then
+			platesSum = platesSum + (platesElapsed or 0)
+			if not platesOnly then othersSum = othersSum + elapsed end
+		end
+	end
+	Check(onlies + wholes == 30, ("plates fading alone: the plates every tick (%d of 30)"):format(onlies + wholes))
+	Check(wholes >= 9 and wholes <= 11, ("plates fading alone: the other parts every 0.1 s (%d a second)"):format(wholes))
+	Check(math.abs(platesSum - 1) < 1e-6, ("plates fading alone: the plates' time all given (%.4f s of 1)"):format(platesSum))
+	Check(othersSum > 0.85 and othersSum <= 1 + 1e-6,
+		("plates fading alone: the others' time carried to their runs (%.4f s of 1)"):format(othersSum))
+	t = t + 2
+	idle.rest.ranAt = t
+	ns.tintPace.busy = true
+	local _, _, _, tintOnly = idle.RestDue(t + 0.03, false, true, 1 / 30)
+	Check(not tintOnly, "plates and the tint fading: every part")
+	ns.tintPace.busy = false
+	idle.rest.dirty = true
+	local _, _, _, dirtyOnly = idle.RestDue(t + 0.06, false, true, 1 / 30)
+	Check(not dirtyOnly, "plates fading, something changed (dirty): every part")
+	idle.rest.ranAt = t + 0.06
+	ns.plates.fadeOnly = false
+	local _, _, _, wholeOnly = idle.RestDue(t + 0.09, false, true, 1 / 30)
+	Check(not wholeOnly, "plates moving, not just their fade step: every part")
+	ns.plates.fadeOnly = true
+	idle.rest.ranAt = t + 0.09
+	ns.perfOld = { restPlatesOnly = true }
+	local _, _, _, oldOnly = idle.RestDue(t + 0.12, false, true, 1 / 30)
+	Check(not oldOnly, "ns.perfOld.restPlatesOnly: every part, as before")
+	ns.perfOld = nil
+	ns.plates.quiet, ns.plates.fadeOnly = true, false
+	now = t + 1
+end
+
 -- The mouse (2026-12-03): ns.Pace reads the cursor only while it can bring
 -- something up (CineMode, a unit frame part hidden, a preview or demo), every
 -- idleTick.MOUSE_EVERY seconds (the hover probe's own pace), and a move no

@@ -5469,6 +5469,18 @@ function ns.UpdatePlates(cinematic, elapsed)
 		end
 		return
 	end
+	-- (Only your target's or the mouse's fade moving since the last whole
+	-- pass, nothing it goes by changed (SameAsBefore, its events, the
+	-- settings): just those fades' steps and their plates, as the roll above.
+	-- The whole pass ran every tick of each 1.5 s target fade, ~0.34 ms a run
+	-- with 2 to 4 plates, its CVar sets, kinds and names finding nothing new:
+	-- "tick rest ran: plates woken" 9% of frames in the 12-04 00:47 open world
+	-- run. ns.perfOld.plateFadeOnly: the whole pass, as before.)
+	if cinematic and ns.plates.fadeOnly and not platesDirty and not platesReleased
+		and not (ns.perfOld and ns.perfOld.plateFadeOnly) and ns.plates.SameAsBefore(cinematic, GetTime()) then
+		return ns.plates.FadeStep(cinematic, elapsed)
+	end
+	ns.plates.fadeOnly = false
 	platesReleased = false
 	ns.plates.passAt = GetTime()
 	platesActive = cinematic and true or false
@@ -5693,6 +5705,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 	wipe(ns.plates.fading)
 	local rolling = ns.plates.RollStep()
 	platesWereFiltered = filtered
+	local setupChanged = changed -- (before the parts: their fades step in ns.plates.FadeStep too)
 	if ns.UpdatePlateParts(platesActive, elapsed, cinematic) then changed = true end
 	UpdatePlateClicks()
 
@@ -5708,10 +5721,41 @@ function ns.UpdatePlates(cinematic, elapsed)
 	ns.plates.quiet = still and not rolling
 	ns.plates.rollOnly = still and rolling and cinematic
 	ns.plates.settled = ns.plates.quiet and not filtered
-	if not (ns.plates.quiet or ns.plates.rollOnly) or (not cinematic and not ns.plates.settled) then
+	-- (Moving, but only the fades FadeStep steps: the next passes may be just
+	-- those, ns.plates.FadeStep. Nothing else of the pass moving or held.)
+	ns.plates.fadeOnly = cinematic and not still and not setupChanged and caps == capsHeld
+		and next(pendingPlateRows) == nil and not (ns.perfOld and ns.perfOld.plateFadeOnly) or false
+	if not (ns.plates.quiet or ns.plates.rollOnly or ns.plates.fadeOnly)
+		or (not cinematic and not ns.plates.settled) then
 		ns.plates.seen.at = nil
 	end
 end
+-- The fade-only pass (ns.UpdatePlates, above): your target's and the mouse's
+-- fades a step, their plates set again, the timed roll and the plates' parts
+-- a step. The rest of the pass found nothing new last time and nothing it
+-- goes by has changed since (ns.plates.SameAsBefore, an event, the
+-- settings): a change brings the whole pass back at once, and SameAsBefore's
+-- own half second (2 s at rest) at the latest. Tools/offline/platefadeonly.lua.
+function ns.plates.FadeStep(cinematic, elapsed)
+	ns.plates.passAt = GetTime()
+	ns.plates.MarkFading()
+	local fadeMoved = UpdateTargetFade(elapsed)
+	if fadeMoved then
+		ns.plates.MarkFading()
+		ns.plates.RefreshFading()
+	end
+	wipe(ns.plates.fading)
+	local rolling = ns.plates.RollStep()
+	local parts = ns.UpdatePlateParts(platesActive, elapsed, cinematic)
+	UpdatePlateClicks()
+	local still = not fadeMoved and not parts and next(leavingTargets) == nil
+	ns.plates.quiet = still and not rolling
+	ns.plates.rollOnly = still and rolling and cinematic
+	ns.plates.settled = ns.plates.quiet and not platesWereFiltered
+	ns.plates.fadeOnly = not still
+	ns.plates.fadeSteps = (ns.plates.fadeSteps or 0) + 1 -- (counted for the tests)
+end
+ns.plates.FadeStep = ns.Profiled("Plates fade step", ns.plates.FadeStep)
 
 -- World tooltips (units and objects under the cursor) use the default anchor,
 -- owned by UIParent. They and unit frames' hide in CineMode as the Tooltips

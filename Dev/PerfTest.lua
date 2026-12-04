@@ -1783,9 +1783,9 @@ ns.TestKit.Define({
 					end
 					local due = ns.idleTick.RestDue
 					ns.idleTick.RestDue = function(...)
-						local go, e = due(...)
+						local go, e, platesElapsed, platesOnly = due(...)
 						if go then runs = runs + 1 end
-						return go, e
+						return go, e, platesElapsed, platesOnly
 					end
 					ns.perfOld = old
 					-- (ns.IsAutoRunning clears a stood-in walk within a frame: stubbed, as walkpace's.)
@@ -2626,8 +2626,27 @@ ns.TestKit.Define({
 						h.lateOrder[#h.lateOrder + 1] = rest
 					end
 				end)
+				-- c (2026-12-04, the plates' fade step): through the Tab-targeting,
+				-- the second half's runs (every part, or the plates only) and the
+				-- plates' fade steps, and the tick's own runs, a second each.
+				local restRuns, platesOnlyRuns = 0, 0
+				local due = idle.RestDue
+				idle.RestDue = function(...)
+					local go, e, platesElapsed, platesOnly = due(...)
+					if go and platesOnly then platesOnlyRuns = platesOnlyRuns + 1 elseif go then restRuns = restRuns + 1 end
+					return go, e, platesElapsed, platesOnly
+				end
+				local steps0, runs0, at0 = ns.plates and ns.plates.fadeSteps or 0, idle.runs or 0, GetTime()
 				r:Prompt("Your turn: Tab-target (and Esc) a few mobs or NPCs, about once a second, for 15 s.", nil, 15)
 				r:Sleep(15)
+				idle.RestDue = due
+				local secs = math.max(GetTime() - at0, 1)
+				local steps = (ns.plates and ns.plates.fadeSteps or 0) - steps0
+				r:Log(("ANSWER c fade step: %.1f plates fade steps a second, the second half %.1f whole runs and %.1f plates-only "
+					.. "a second, the tick's whole runs %.1f a second"):format(steps / secs, restRuns / secs,
+					platesOnlyRuns / secs, ((idle.runs or 0) - runs0) / secs))
+				r:Verdict(steps > 0 and platesOnlyRuns > 0, ("target fades stepped alone: %d fade steps, %d plates-only runs")
+					:format(steps, platesOnlyRuns))
 				r:Prompt("Hands off: the step turns CineMode off, then on again.", nil, 12, nil, true)
 				r:Sleep(1)
 				if ns.Snooze and ns.Unsnooze then
