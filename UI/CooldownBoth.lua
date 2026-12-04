@@ -43,6 +43,27 @@ ns.CooldownBothLook = Look
 local function Secret(value) return issecretvalue and issecretvalue(value) or false end
 local function Plain(value) return type(value) == "number" and not Secret(value) and value or nil end
 
+-- Keeps a drawing over an icon above the game's own timer on it (its
+-- rotating swipe, icon.Cooldown): over levels above the icon, and one above
+-- the swipe's frame if that's higher. Looked at on every draw, set only when
+-- it's wrong. (The author's shot, 2026-12-03: the aura swipe's pale yellow,
+-- 1, 0.95, 0.57 at 0.7 in Blizzard_CooldownViewer, lay over the left tick
+-- pips though they were made at the icon's level + 9. UI/CooldownTicks.lua
+-- uses it too.)
+function ns.CooldownAboveSwipe(holder, icon, over)
+	local ok, want = pcall(icon.GetFrameLevel, icon)
+	want = ok and Plain(want)
+	if not want then return end
+	want = want + over
+	local cd = icon.Cooldown
+	if type(cd) == "table" and type(cd.GetFrameLevel) == "function" then
+		local okC, level = pcall(cd.GetFrameLevel, cd)
+		level = okC and Plain(level)
+		if level and level + 1 > want then want = level + 1 end
+	end
+	if holder:GetFrameLevel() ~= want then holder:SetFrameLevel(want) end
+end
+
 local function LookOf(look)
 	local kind = LOOKS[look.cdmBothLook] and look.cdmBothLook or "ring"
 	local count = tonumber(look.cdmBothPips)
@@ -241,6 +262,7 @@ local function Draw(icon, look, dur, left, seconds)
 	local d = Make(icon, kind, count)
 	Paint(d, look)
 	Place(d, icon)
+	ns.CooldownAboveSwipe(d.holder, icon, 8)
 	if d.pieces[1] then
 		for i, piece in ipairs(d.pieces) do
 			if dur then

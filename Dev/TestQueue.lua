@@ -1231,7 +1231,11 @@ local function ShowRow(row, item)
 	end
 	row:EnableMouse(true)
 	row.check:SetChecked(model.checked[Key(item)] and true or false)
-	row.title:SetText(Title(item.entry or { test = item.name }))
+	-- (Whose, on the title line: at the end of line 2 it was cut off after a
+	-- long YOU ask, and three "Needs you" rows read alike: "i have no idea
+	-- which one is yours", the author 2026-12-03.)
+	row.title:SetText(Title(item.entry or { test = item.name })
+		.. (item.entry and ("  |cff9a9a9a· " .. Short(item.entry.session) .. "|r") or ""))
 	local kind, words, act, where = Q.Needs(item.name, item.entry)
 	local def = Kit.Has(item.name)
 	if kind == "off" and def then words = ("Nothing to do, %d step%s"):format(#def.steps, #def.steps == 1 and "" or "s") end
@@ -1247,7 +1251,6 @@ local function ShowRow(row, item)
 		if act then parts[#parts + 1] = "|cffff9a2eYOU: " .. act .. "|r" end
 		if where then parts[#parts + 1] = (act and "|cffe6b85abe: " or "|cffff9a2eBE: ") .. where .. "|r" end
 	end
-	if item.entry then parts[#parts + 1] = "|cff9a9a9afrom " .. Short(item.entry.session) .. "|r" end
 	if kind ~= "you" then parts[#parts + 1] = "|cff8c8c8c" .. words .. "|r" end
 	if item.entry and (item.entry.note or "") ~= "" then parts[#parts + 1] = "|cff6e6e6e" .. item.entry.note .. "|r" end
 	row.detail:SetText(table.concat(parts, "  |cff4a4a4a-|r  "))

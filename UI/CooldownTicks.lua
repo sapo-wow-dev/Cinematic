@@ -417,6 +417,9 @@ local function Draw(icon, bar, count, left, nextIn)
 	local width = Width(icon, bar)
 	if not width then return Hide(icon) end
 	local d = Make(icon)
+	-- (Above the game's rotating timer: its swipe lay over the pips, the
+	-- author's shot 2026-12-03. UI/CooldownBoth.lua.)
+	ns.CooldownAboveSwipe(d.holder, icon, 9)
 	local shown = math.min(count, MAX_PIPS)
 	Place(d, shown, width)
 	if left ~= d.left then

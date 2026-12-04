@@ -217,6 +217,9 @@ CreateFrame = function(kind, ...)
 		return fs
 	end
 	frame.GetWidth = function() if fighting then return nil end return 40 end
+	-- (Frame levels kept: the pips are checked above the game's timer.)
+	frame.SetFrameLevel = function(self, level) self.level = level end
+	frame.GetFrameLevel = function(self) return self.level or 1 end
 	return frame
 end
 -- luacheck: pop
@@ -233,7 +236,11 @@ icon.Icon = icon:CreateTexture()
 icon.spell = 8926
 icon.auraInstanceID = nil
 local countdown = Remember(icon:CreateFontString())
-icon.Cooldown = { GetCountdownFontString = function() return countdown end }
+-- (The game's timer, its rotating swipe, at a level of its own: 5 to start.)
+local swipeLevel = 5
+icon:SetFrameLevel(4)
+icon.Cooldown = { GetCountdownFontString = function() return countdown end,
+	GetFrameLevel = function() return swipeLevel end }
 icon.GetAuraDataUnit = function() return "target" end
 -- (Rejuvenation's icon too, its row On below: a HoT. Corruption's, its row
 -- off: a DoT that starts nothing.)
@@ -302,6 +309,18 @@ Check("on, 1 s after the cast: drawn", d ~= nil and d.holder:IsShown())
 Check("4 pips, 4 lit", d and d.count == 4 and Lit(d) == 4, d and ("%d of %d"):format(Lit(d), d.count))
 Check("the number: 2.0 to the next tick", d and d.text.text == "2.0", d and d.text.text)
 Check("the game's countdown hidden", countdown:GetAlpha() == 0, countdown:GetAlpha())
+-- (The author's shot, 2026-12-03: the game's swipe lay over the pips. Above
+-- it: the icon's level + 9, or one over the swipe's when that's higher.)
+Check("the pips above the game's timer: the icon's level + 9", d and d.holder:GetFrameLevel() == 13,
+	d and d.holder:GetFrameLevel())
+swipeLevel = 30
+ns.CooldownTicksUpdate()
+Check("the game's timer raised to 30: the pips follow, one above it", d and d.holder:GetFrameLevel() == 31,
+	d and d.holder:GetFrameLevel())
+swipeLevel = 5
+ns.CooldownTicksUpdate()
+Check("the timer back at 5: the pips back to the icon's level + 9", d and d.holder:GetFrameLevel() == 13,
+	d and d.holder:GetFrameLevel())
 
 -- Its first tick, with its line in the same instant (hit first, then the line).
 now = 103.02

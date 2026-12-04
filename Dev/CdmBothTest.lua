@@ -884,7 +884,92 @@ ns.TestKit.Define({
 			end
 			r:Verdict(ns.CooldownTicksRunning() and Hits(), ("at the cast: the pass running, the hits listened to (%s, %s)")
 				:format(tostring(ns.CooldownTicksRunning()), tostring(Hits())))
-			local samples, lits, bad, hidden, shownN = {}, {}, {}, 0, 0
+			-- (The author's shot, 2026-12-03: the game's rotating timer, its aura
+			-- swipe, lay pale over the left pips. The levels and stratas of the
+			-- pips' frame, the icon and its timer; then the old place (the icon's
+			-- level + 9, set once) against the fixed one (above the timer, kept
+			-- each pass: ns.CooldownAboveSwipe), a shot of each.)
+			local function Levels()
+				local d = ns.CooldownTicksOf(dotIcon)
+				local cd = dotIcon.Cooldown
+				local function L(f)
+					if not f then return "none" end
+					local okL, lv = pcall(f.GetFrameLevel, f)
+					local okS, st = pcall(f.GetFrameStrata, f)
+					return ("%s/%s"):format(okL and tostring(lv) or "err", okS and tostring(st) or "err")
+				end
+				local okW, swipe = pcall(function() return cd and cd.GetDrawSwipe and cd:GetDrawSwipe() end)
+				local okE, eff = pcall(function() return d and d.holder:GetEffectiveAlpha() end)
+				return ("pips %s, icon %s, timer %s (swipe drawn %s, timer shown %s), pips' seen alpha %s"):format(
+					L(d and d.holder), L(dotIcon), L(cd), okW and tostring(swipe) or "err",
+					tostring(cd and cd:IsShown()), not okE and "err" or Secret(eff) and "secret" or tostring(eff)), d, cd
+			end
+			local line, d0, cd0 = Levels()
+			r:Log("levels as drawn (fixed): " .. line)
+			local function Above(d, cd)
+				if not (d and cd) then return false end
+				local okH, h = pcall(d.holder.GetFrameLevel, d.holder)
+				local okC, c = pcall(cd.GetFrameLevel, cd)
+				return okH and okC and not Secret(h) and not Secret(c) and h > c
+			end
+			r:Verdict(Above(d0, cd0), "the pips' frame above the game's timer: " .. line)
+			if d0 then
+				-- The old place, held for a shot: the next pass (0.1 s) puts it back.
+				local okI, iconLevel = pcall(dotIcon.GetFrameLevel, dotIcon)
+				if okI and not Secret(iconLevel) then
+					d0.holder:SetFrameLevel(iconLevel + 9)
+					r:Log(("old place (icon + 9 = %d): above the timer %s"):format(iconLevel + 9, tostring(Above(d0, cd0))))
+					r:Shot("OLD place: the pips at the icon's level + 9", { behind = _G[dotBar] })
+				end
+				r:Sleep(0.3)
+				local after = Levels()
+				r:Verdict(Above(d0, cd0), "after a pass, back above the timer: " .. after)
+				r:Shot("NEW place: the pips above the game's timer", { behind = _G[dotBar] })
+			end
+			-- (q6825: with CineMode off the pips were already above the timer, 11
+			-- over 3, and sharp under its sweep, OLD and NEW alike. The author
+			-- saw them pale playing with CineMode on: the same, CineMode ON, with
+			-- every frame on the icon and how much of each shows.)
+			local function Children()
+				local parts = {}
+				local okK, kids = pcall(function() return { dotIcon:GetChildren() } end)
+				-- (Any read can be secret in a fight: q6632 stopped joining one.)
+				local function Read(f, method)
+					local fn = f[method]
+					if type(fn) ~= "function" then return "none" end
+					local ok, v = pcall(fn, f)
+					if not ok then return "err" end
+					if Secret(v) then return "secret" end
+					if type(v) == "number" then return ("%.2f"):format(v) end
+					return tostring(v)
+				end
+				for _, f in ipairs(okK and kids or {}) do
+					local both = ns.CooldownBothOf(dotIcon)
+					local name = (f == dotIcon.Cooldown and "timer") or (d0 and f == d0.holder and "pips")
+						or (both and f == both.holder and "both") or Read(f, "GetDebugName")
+					parts[#parts + 1] = ("%s %s/%s shown %s alpha %s"):format(name, Read(f, "GetFrameLevel"),
+						Read(f, "GetFrameStrata"), Read(f, "IsVisible"), Read(f, "GetEffectiveAlpha"))
+				end
+				return table.concat(parts, "; ")
+			end
+			r:Log("CineMode off, the icon's frames: " .. Children())
+			r.cineAllowed = true
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+			r:Sleep(1.5) -- (its fade in)
+			local cineOn = ns.IsCineModeOn and ns.IsCineModeOn() or false
+			r:Log(("CineMode on %s; %s"):format(tostring(cineOn), (Levels())))
+			r:Log("CineMode on, the icon's frames: " .. Children())
+			local okV, viewerAlpha = pcall(function() return _G[dotBar]:GetEffectiveAlpha() end)
+			r:Log(("CineMode on, the bar's seen alpha %s"):format(not okV and "err"
+				or Secret(viewerAlpha) and "secret" or tostring(viewerAlpha)))
+			r:Verdict(cineOn and Above(ns.CooldownTicksOf(dotIcon), dotIcon.Cooldown),
+				"CineMode on: the pips still above the game's timer")
+			r:Shot("CineMode ON: the pips and the game's timer", { behind = _G[dotBar] })
+			r:Sleep(1.2)
+			r:Shot("CineMode ON, a second later", { behind = _G[dotBar] })
+			if ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+			r.cineAllowed = nil
+			local samples, lits, bad, hidden, shownN, under = {}, {}, {}, 0, 0, 0
 			local t0 = GetTime()
 			for i = 1, 32 do
 				local d = ns.CooldownTicksOf(dotIcon)
@@ -892,6 +977,7 @@ ns.TestKit.Define({
 				local lit = 0
 				if d then for p = 1, d.count do if d.pips[p]:GetAlpha() == 1 then lit = lit + 1 end end end
 				local text = d and d.text:GetText()
+				if shown and not Above(d, dotIcon.Cooldown) then under = under + 1 end
 				local fs = dotIcon.Cooldown and dotIcon.Cooldown.GetCountdownFontString
 					and select(2, pcall(dotIcon.Cooldown.GetCountdownFontString, dotIcon.Cooldown))
 				local okA, alpha = pcall(function() return fs and fs:GetAlpha() end)
@@ -914,7 +1000,8 @@ ns.TestKit.Define({
 			r:Verdict(shownN >= 20, ("drawn on the DoT's icon in %d of %d samples"):format(shownN, #samples))
 			r:Verdict(dropped, "the lit pips went down as it ticked: " .. table.concat(lits, ","))
 			r:Verdict(#bad == 0, "the number always 0.0-3.0: " .. (#bad > 0 and table.concat(bad, ", ") or "yes"))
-			r:Verdict(hidden == shownN and shownN > 0, ("the game's countdown hidden meanwhile: %d of %d"):format(hidden, shownN))
+			r:Verdict(under == 0, ("the pips above the game's timer in every drawn sample: %d under"):format(under))
+			r:Verdict(hidden == shownN and shownN > 0,("the game's countdown hidden meanwhile: %d of %d"):format(hidden, shownN))
 			r:Verdict(stats.ticks > before.ticks, ("its ticks seen with their lines: %d"):format(stats.ticks - before.ticks))
 			r:Verdict(stats.errors == before.errors, ("no errors drawing (last: %s)"):format(tostring(stats.lastError)))
 			-- (Its last clock over, 2 s on: all stopped again. Waits by itself,

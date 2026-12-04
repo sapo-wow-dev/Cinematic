@@ -106,11 +106,13 @@ local function RunClient(client)
 	local function Txt(fs) return fs and fs:GetText() end
 	Check("picker opened after the login", Q.IsOpen() and Q.buttons["Run checked"] ~= nil)
 	Check("first row: the queued section", (Txt(rows[1].header) or ""):find("^QUEUED FOR .-  %(3%)$") ~= nil, Txt(rows[1].header))
-	Check("queued row: test, whose, Hands off", Txt(rows[2].title) == "Test kit check"
-		and (Txt(rows[2].detail) or ""):find("from Session one", 1, true) ~= nil
+	-- (Whose on the title line, 2026-12-03: at the end of line 2 a long YOU
+	-- ask cut it off, "i have no idea which one is yours".)
+	Check("queued row: test, whose, Hands off", (Txt(rows[2].title) or ""):find("^Test kit check  |cff9a9a9a· Session one|r$") ~= nil
+		and not (Txt(rows[2].detail) or ""):find("Session one", 1, true)
 		and Txt(rows[2].pill.text) == "Hands off" and (Txt(rows[2].detail) or ""):find("Nothing to do, 8 steps", 1, true) ~= nil,
 		tostring(Txt(rows[2].title)) .. " | " .. tostring(Txt(rows[2].detail)))
-	Check("steps read as words, the note shown", Txt(rows[4].title) == "Test kit check (steps 1, 2)"
+	Check("steps read as words, the note shown", (Txt(rows[4].title) or ""):find("Test kit check (steps 1, 2)  ", 1, true) == 1
 		and (Txt(rows[4].detail) or ""):find("two steps", 1, true) ~= nil, Txt(rows[4].title))
 	Check("a name that isn't a kit test: Unknown", Txt(rows[3].pill.text) == "Unknown", Txt(rows[3].pill.text))
 	Check("then every other kit test", (Txt(rows[5].header) or ""):find("ALL OTHER KIT TESTS", 1, true) ~= nil, Txt(rows[5].header))
