@@ -1855,6 +1855,113 @@ ns.TestKit.Define({
 		-- dead targets ... it should only be alive and attackable"): clicking a
 		-- corpse draws no line, as the mark shows nothing for it. Your one action:
 		-- click a dead mob (its body) to target it.
+		-- Click line on the enemy you already have (the user 2026-12-04: "each time
+		-- you click an enemy, not just the first time"): no target change, so the
+		-- press asks "is the mouse on my target", the button up draws it. Not
+		-- known on Forever: whether UnitIsUnit("mouseover", "target") reads true
+		-- at GLOBAL_MOUSE_DOWN on a plate (at the target change it read false,
+		-- rule forever.target.click-mouse-down). Your one action: click your
+		-- target's nameplate again.
+		{ key = "clickagain", title = "Click line: clicking the enemy you already have draws it again", run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and RL.ClickState and ns.RangeTargetWhyNot) then return r:Skip("no click line (Visions left out)") end
+			r:Set("handleRangeHint", true)
+			r:Set("rangeLookClickLine", true)
+			r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5), true)
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("rangeLookClickSpeed", 2)
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+			r:WaitFor("Target a live enemy 15-30 yards away (click it)", {
+				handsOff = UnitExists("target") and not ns.RangeTargetWhyNot() or nil,
+				check = function() return UnitExists("target") and not ns.RangeTargetWhyNot() and "targeted" end,
+			})
+			r:Sleep(2.5) -- (the first click's line gone)
+			local probe = ns.rangeReclickProbe
+			probe.drawn, probe.upAge = nil, nil
+			local since = GetTime()
+			r:WaitFor("Click the same enemy's nameplate again (left click, don't hold)", {
+				check = function()
+					if probe.upAge ~= nil then return "clicked" end
+					-- (A press not seen on the target: ends too, so the log says why.)
+					local p = ns.rangeLastPress
+					return p and p.t and p.t > since and GetTime() - p.t > 0.8 and "pressed, not on the target"
+				end,
+			})
+			local press = ns.rangeLastPress or {}
+			r:Log(("at the press: mouse on the target %s (%s); button up %.3f s later, moved %s px, whyNot %s, drawn %s"):format(
+				tostring(press.onTarget), tostring(press.button), probe.upAge or -1, tostring(probe.moved),
+				tostring(probe.whyNot), tostring(probe.drawn)))
+			r:Verdict(probe.drawn == true, "clicking the enemy you already have draws the line")
+			r:Sleep(0.3)
+			local lit = 0
+			for _, t in ipairs(RL.frames.clickDots) do if t:IsVisible() and t:GetAlpha() > 0.3 then lit = lit + 1 end end
+			r:Verdict(lit >= 1, ("its streak on its way (%d sprites lit)"):format(lit))
+			local count = probe.count or 0
+			local clickAt = GetTime()
+			r:Shot("the click line again, same target (slowed to 2 s)")
+			r:Sleep(1.6)
+			-- (q59f5 2026-12-04: still there 5 s on. Its age and any later lines say
+			-- whether it stopped aging or a new click drew another.)
+			local left = RL.ClickState()
+			r:Log(("at the check, %.1f s on: line %s, its age %s; lines drawn by clicking again since: %d"):format(
+				GetTime() - clickAt, left and "still up" or "gone", tostring(left and left.age),
+				(probe.count or 0) - count))
+			r:Verdict(left == nil or (probe.count or 0) > count, "gone once its tail reaches you (or a later click drew another)")
+		end },
+		-- Click, then the target cleared (the user 2026-12-04: "if i click and
+		-- untarget the unit the ring color goes from the out of range color to the
+		-- in range color"): with no target, "0 steps out" read as in range. Now the
+		-- ring and line keep their last colors. Your one action: click your target
+		-- (out of range), then Esc at once.
+		{ key = "clickclear", title = "Click ring: clicked out of range, then the target cleared, keeps its color", run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and RL.ClickState and ns.RangeTargetWhyNot) then return r:Skip("no click ring (Visions left out)") end
+			r:Set("handleRangeHint", true)
+			r:Set("rangeLookClickRing", true)
+			r:Set("rangeLookClickLine", true)
+			r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5), true)
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("rangeLookClickSpeed", 2)
+			r:Set("rangeLookClickRingLength", 2)
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+			local function Out()
+				local st = ns.RangeHint and ns.RangeHint.State and ns.RangeHint.State() or {}
+				return UnitExists("target") and not ns.RangeTargetWhyNot() and st.out
+			end
+			r:WaitFor("Target a live enemy OUT of your range (40+ yards)", {
+				handsOff = Out() and true or nil,
+				check = function() return Out() and "out of range" end,
+			})
+			r:Sleep(2.5) -- (an earlier line gone)
+			-- (The ring's color read off each frame: at the click, and after the clear.)
+			local seen = { atClick = nil, afterClear = nil, cleared = false }
+			local ring = RL.frames.clickRing
+			local watch = CreateFrame("Frame")
+			watch:SetScript("OnUpdate", function()
+				if not RL.ClickState() or ring:GetAlpha() <= 0.05 then return end
+				local cr, cg, cb = ring:GetVertexColor()
+				local c = ("%.2f,%.2f,%.2f"):format(cr, cg, cb)
+				if UnitExists("target") then
+					seen.atClick = seen.atClick or c
+				elseif seen.atClick then
+					seen.cleared = true
+					seen.afterClear = c
+				end
+			end)
+			r:WaitFor("Click that enemy's nameplate again, then press Esc right away", {
+				check = function()
+					if UnitExists("target") or not seen.atClick then return false end
+					return seen.cleared and "cleared" or "cleared (after the ring had gone)"
+				end,
+			})
+			r:Sleep(0.3)
+			watch:SetScript("OnUpdate", nil)
+			r:Log(("ring color: at the click %s, after the clear %s"):format(tostring(seen.atClick), tostring(seen.afterClear)))
+			r:Verdict(seen.atClick ~= nil and seen.afterClear == seen.atClick,
+				"the target cleared: the ring keeps its out of range color")
+		end },
 		{ key = "clickdead", title = "Click line: clicking a dead mob draws no line", run = function(r)
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState and ns.RangeTargetWhyNot) then return r:Skip("no click line (Visions left out)") end

@@ -978,13 +978,22 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 		end
 	end
 	local a = alpha * Num("Click", "Alpha", 0, 1)
-	local inRange = st.target == 0
+	-- (Its in range or not from your live target; the target cleared (or dead,
+	-- a friend) mid-flight, it keeps the colors it last had: with no target
+	-- "0 steps out" read as in range, the user 2026-12-04: "if i click and
+	-- untarget the unit the ring color goes from the out of range color to the
+	-- in range color". Nothing had yet: as out of range.)
+	local held = not st.has
+	local inRange = not held and st.target == 0
 	local cr, cg, cb
-	if inRange then
+	if held and click.cr then
+		cr, cg, cb = click.cr, click.cg, click.cb
+	elseif inRange then
 		cr, cg, cb = Num("Click", "InR", 0, 1), Num("Click", "InG", 0, 1), Num("Click", "InB", 0, 1)
 	else
 		cr, cg, cb = LookColor("Click", r, g, b)
 	end
+	click.cr, click.cg, click.cb = cr, cg, cb
 	local dx, dy = x1 - x0, y1 - y0
 	local head = click.age / speed -- (how far along its head is: 0 at the click, 1 at you)
 	local shape, size = S("Click", "Shape"), Num("Click", "Size", 0.3, 3)
@@ -1028,11 +1037,14 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 		return
 	end
 	local rr, rg, rb
-	if inRange then
+	if held and click.rr then
+		rr, rg, rb = click.rr, click.rg, click.rb
+	elseif inRange then
 		rr, rg, rb = Num("ClickRing", "InR", 0, 1), Num("ClickRing", "InG", 0, 1), Num("ClickRing", "InB", 0, 1)
 	else
 		rr, rg, rb = LookColor("ClickRing", r, g, b)
 	end
+	click.rr, click.rg, click.rb = rr, rg, rb
 	ring:ClearAllPoints()
 	ring:SetPoint("CENTER", layer, "BOTTOMLEFT", x0, y0)
 	local w = (20 + p * 15) * Num("ClickRing", "Size", 0.3, 3)
@@ -1466,9 +1478,17 @@ end
 -- it. Tab, a gamepad or soft targeting: no press just before, no line. (Not
 -- "is the target the unit under the mouse": at the change it read false
 -- every time, rule retail.target.tab-no-hook.)
+-- Clicking the enemy you already have (the user, 2026-12-04: "each time you
+-- click an enemy, not just the first time"): no target change, so the press
+-- itself is asked whether the mouse is on your target (read at the press: by
+-- the target change the game has let go of it), and the line plays when that
+-- button comes back up within CLICK_WINDOW, the mouse still within CLICK_SLOP
+-- of where it went down. Held to turn the camera: no line.
 local CLICK_WINDOW = 0.5
-local lastDown -- { t, x, y, button }
+local CLICK_SLOP = 12 -- (screen pixels)
+local lastDown -- { t, x, y, button, onTarget, drawn }
 ns.rangeClickProbe = {} -- (the kit test: what the last target change saw)
+local function ClickLooksOn() return On("rangeLookClickLine") or On("rangeLookClickRing") end
 local function TargetClicked()
 	local now = GetTime()
 	local fresh = lastDown and now - lastDown.t <= CLICK_WINDOW
@@ -1480,11 +1500,32 @@ local function TargetClicked()
 	-- 2026-12-03: "click line is working on dead targets".)
 	local whyNot = ns.RangeTargetWhyNot and ns.RangeTargetWhyNot()
 	ns.rangeClickProbe.whyNot = whyNot or false
-	if not (fresh and not whyNot and UnitExists("target") and (On("rangeLookClickLine") or On("rangeLookClickRing"))) then
+	if not (fresh and not whyNot and UnitExists("target") and ClickLooksOn()) then
 		return
 	end
 	Rig().click = { x = lastDown.x, y = lastDown.y, age = 0, facing = Facing() }
+	lastDown.drawn = true
 	ns.rangeClickProbe.drawn = true
+	Kick()
+end
+-- The button back up after a press on the target you already had.
+ns.rangeReclickProbe = {} -- (the kit test: what the last press on your target saw)
+local function TargetReclicked(button)
+	local press = lastDown
+	if not (press and press.onTarget and not press.drawn and not press.up and press.button == button) then return end
+	press.up = true -- (one line a press)
+	local x, y = GetCursorPosition()
+	local age, moved = GetTime() - press.t, math.max(math.abs(x - press.x), math.abs(y - press.y))
+	local whyNot = ns.RangeTargetWhyNot and ns.RangeTargetWhyNot()
+	local probe = ns.rangeReclickProbe
+	probe.upAge, probe.moved, probe.button, probe.whyNot, probe.drawn = age, moved, button, whyNot or false, false
+	if age > CLICK_WINDOW or moved > CLICK_SLOP or whyNot or not UnitExists("target") or not ClickLooksOn() then
+		return
+	end
+	Rig().click = { x = press.x, y = press.y, age = 0, facing = Facing() }
+	press.drawn = true
+	probe.drawn = true
+	probe.count = (probe.count or 0) + 1
 	Kick()
 end
 
@@ -1506,16 +1547,26 @@ end
 function Listen()
 	local click = active.rangeLookClickLine == true or active.rangeLookClickRing == true
 	Hear("GLOBAL_MOUSE_DOWN", click)
+	Hear("GLOBAL_MOUSE_UP", click)
 	Hear("PLAYER_TARGET_CHANGED", click)
 	Hear("NAME_PLATE_UNIT_ADDED", plateActive)
 	Hear("NAME_PLATE_UNIT_REMOVED", plateActive)
 end
 local down = {} -- (lastDown: one table, filled at each press)
+ns.rangeLastPress = down -- (the kit test: what the last press saw)
 events:SetScript("OnEvent", function(_, event, unit)
 	if event == "GLOBAL_MOUSE_DOWN" then
 		local x, y = GetCursorPosition()
 		down.t, down.x, down.y, down.button = GetTime(), x, y, unit
+		-- (Is the mouse on the target you already have? Secret or no answer: no.)
+		local ok, over = pcall(UnitIsUnit, "mouseover", "target")
+		down.onTarget = ok and ns.Flag and ns.Flag(over) == true or false
+		down.drawn, down.up = false, false
 		lastDown = down
+		return
+	end
+	if event == "GLOBAL_MOUSE_UP" then
+		TargetReclicked(unit)
 		return
 	end
 	if event == "PLAYER_TARGET_CHANGED" then

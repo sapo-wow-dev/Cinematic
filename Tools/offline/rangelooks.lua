@@ -428,6 +428,120 @@ target.exists = true
 wow.Fire("PLAYER_TARGET_CHANGED")
 Check(ns.rangeClickProbe.drawn == true and ns.rangeClickProbe.whyNot == false, "a live enemy clicked again: the line drawn")
 Run(1.5)
+-- The enemy you already have, clicked again (the user, 2026-12-04: "each time
+-- you click an enemy"): no target change; the press on your target, the
+-- button up quickly and in place, draws it. Held (turning the camera), moved,
+-- off the target, or a friend: no line. A new target's click: one line, not two.
+do
+	local onTarget = true
+	local realUnitIsUnit = UnitIsUnit
+	UnitIsUnit = function(a, b) -- luacheck: ignore 121
+		if a == "mouseover" and b == "target" then return onTarget end
+		return realUnitIsUnit(a, b)
+	end
+	local cx, cy = 900, 700
+	GetCursorPosition = function() return cx, cy end -- luacheck: ignore 121
+	local function Press(hold, dx, button)
+		button = button or "LeftButton"
+		clock2 = clock2 + 5
+		cx, cy = 900, 700
+		wow.Fire("GLOBAL_MOUSE_DOWN", button)
+		clock2 = clock2 + hold
+		cx = cx + (dx or 0)
+		wow.Fire("GLOBAL_MOUSE_UP", button)
+		local drawn = ns.rangeReclickProbe.drawn == true and RL.ClickState() ~= nil
+		Run(1.5)
+		return drawn
+	end
+	Check(Press(0.15), "your target clicked again: the line drawn (" .. tostring(ns.rangeReclickProbe.upAge) .. " s)")
+	Check(Press(0.15, 0, "RightButton"), "right-clicked again: the line drawn")
+	Check(Press(0.15) and Press(0.15), "and again each click")
+	Check(not Press(0.9), "held to turn the camera (0.9 s): no line")
+	Check(not Press(0.15, 40), "the mouse moved 40 px while down: no line")
+	onTarget = false
+	Check(not Press(0.15), "a press off your target: no line")
+	onTarget = true
+	target.friend = true
+	Check(not Press(0.15) and ns.rangeReclickProbe.whyNot == "not an enemy", "a friend clicked again: no line")
+	target.friend = nil
+	-- (A secret answer at the press: no line.)
+	local realSecret = issecretvalue
+	issecretvalue = function(v) return v == true end -- luacheck: ignore 121
+	clock2 = clock2 + 5
+	wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+	issecretvalue = realSecret -- luacheck: ignore 121
+	clock2 = clock2 + 0.15
+	wow.Fire("GLOBAL_MOUSE_UP", "LeftButton")
+	Check(RL.ClickState() == nil, "mouse on target secret at the press: no line")
+	Run(1.5)
+	-- A new target's click: the target change draws it, the button up adds none.
+	onTarget = false
+	clock2 = clock2 + 5
+	target.exists = false
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+	clock2 = clock2 + 0.06
+	target.exists, onTarget = true, true
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	local first = RL.ClickState()
+	ns.rangeReclickProbe.drawn = false
+	clock2 = clock2 + 0.05
+	wow.Fire("GLOBAL_MOUSE_UP", "LeftButton")
+	Check(first ~= nil and RL.ClickState() == first and not ns.rangeReclickProbe.drawn,
+		"a new target clicked: one line (the button up adds none)")
+	Run(1.5)
+	-- Clicked out of range, then the target cleared mid-flight (the user,
+	-- 2026-12-04: "if i click and untarget the unit the ring color goes from the
+	-- out of range color to the in range color"): the ring and line keep their
+	-- out of range color.
+	ns.db.rangeLookClickRing, ns.db.rangeLookClickRingLength = true, 1
+	if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+	local ringC, dotC = {}, {}
+	F.clickRing.SetVertexColor = function(_, r2, g2, b2) ringC[1], ringC[2], ringC[3] = r2, g2, b2 end
+	F.clickDots[1].SetVertexColor = function(_, r2, g2, b2) dotC[1], dotC[2], dotC[3] = r2, g2, b2 end
+	answer[133], answer[116], answer[2136] = false, false, false
+	onTarget = true
+	Run(0.3)
+	Check(RH.State().out, "set up: your target out of range")
+	clock2 = clock2 + 5
+	wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+	clock2 = clock2 + 0.1
+	wow.Fire("GLOBAL_MOUSE_UP", "LeftButton")
+	Run(0.1)
+	local outR, outG, outB = ringC[1], ringC[2], ringC[3]
+	local outDot = dotC[1]
+	Check(outR and math.abs(outR - 0.43) > 0.05, ("clicked out of range: the ring in its out of range color (%s)"):format(tostring(outR)))
+	Target(false)
+	Run(0.1)
+	Check(RL.ClickState() ~= nil and A(F.clickRing) > 0, "the target cleared: the ring still fading")
+	Check(ringC[1] == outR and ringC[2] == outG and ringC[3] == outB and dotC[1] == outDot,
+		("the target cleared: the ring and line keep their color (ring %s to %s)"):format(tostring(outR), tostring(ringC[1])))
+	Run(1.5)
+	-- (In range, cleared: the In range color kept.)
+	answer[133], answer[116], answer[2136] = true, true, true
+	clock2 = clock2 + 5 -- (no press just before: not a click)
+	Target(true)
+	Run(0.3)
+	clock2 = clock2 + 5
+	wow.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+	clock2 = clock2 + 0.1
+	wow.Fire("GLOBAL_MOUSE_UP", "LeftButton")
+	Run(0.1)
+	local inR = ringC[1]
+	Target(false)
+	Run(0.1)
+	Check(inR and math.abs(inR - 0.43) < 0.01 and ringC[1] == inR,
+		("in range, then cleared: the In range color kept (%s to %s)"):format(tostring(inR), tostring(ringC[1])))
+	Run(1.5)
+	ns.db.rangeLookClickRing, ns.db.rangeLookClickRingLength = nil, nil
+	F.clickRing.SetVertexColor, F.clickDots[1].SetVertexColor = nil, nil
+	if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+	clock2 = clock2 + 5
+	Target(true)
+	Run(0.3)
+	UnitIsUnit = realUnitIsUnit -- luacheck: ignore 121
+	GetCursorPosition = function() return 900, 700 end -- luacheck: ignore 121
+end
 -- Its own tab (the fifth, 2026-12-03): that tab off, no line; its Test draws
 -- one pretend click, only with the tick and tab on.
 local CLICK_TAB = ("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5)
@@ -514,7 +628,7 @@ if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 ClickNow()
 -- (Both off: the mouse and the target change aren't even listened to.)
 local heard = RL.State().listening or {}
-Check(not heard.GLOBAL_MOUSE_DOWN and not heard.PLAYER_TARGET_CHANGED and RL.ClickState() == nil,
+Check(not heard.GLOBAL_MOUSE_DOWN and not heard.GLOBAL_MOUSE_UP and not heard.PLAYER_TARGET_CHANGED and RL.ClickState() == nil,
 	"both off: not listening for clicks, nothing drawn")
 Check(RL.ClickTest() == false, "both off: the Test draws nothing")
 ns.db.rangeLookClickLine, ns.db.rangeLookClickRing = nil, nil
