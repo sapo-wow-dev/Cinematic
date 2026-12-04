@@ -337,6 +337,7 @@ Dev\CdmBothTest.lua
 Dev\ReachFightTest.lua
 Dev\PrdKillTest.lua
 Dev\PlateMatchTest.lua
+Dev\KeepSourceTest.lua
 Dev\ExitRowTest.lua
 Dev\PvpCardTest.lua
 Dev\MinimapSquareTest.lua

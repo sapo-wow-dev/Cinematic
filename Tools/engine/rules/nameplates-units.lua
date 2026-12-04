@@ -172,6 +172,18 @@ return {
     source = "memory: forever-plate-names",
   },
   {
+    id = "forever.plate.unitframe-setalpha-hook",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "hooksecurefunc", "UnitFrame:SetAlpha", "CompactUnitFrame_UpdateCenterStatusIcon" },
+    when = "taintLog 0, in and out of a fight",
+    rule = "hooksecurefunc(plate.UnitFrame, \"SetAlpha\", fn) on the game's plate unit frames is safe: the game's own calls through them (CompactUnitFrame_UpdateCenterStatusIcon, 21 of them, from SetUnit -> ApplyFrameOptions -> UpdateAll too) went on with no error, and the hook gets the Lua caller's stack (CompactUnitFrame.lua:1518). The old \"attempt to call a nil value\" in SetAlpha (9ce4d947) fits rule forever.taintlog.hook-nil-errors (taintLog 2), not the hook itself; not retried with taintLog 2.",
+    status = "tested",
+    tested = "2026-12-04",
+    proof = "/cine debug keepsource, queue q81b5 (Dev/KeepSourceTest.lua): 10 frames hooked, 21 game calls, 0 errors",
+    source = "Tools/tests/logs/2026-12-04-forever-testQueue_q81b5Log-1626fe4e.txt",
+  },
+  {
     id = "forever.plate.occluded-alpha-far-wrong",
     area = "nameplates",
     clients = { "forever" },
