@@ -339,4 +339,25 @@ if client == "retail" then
 			{ "page=changed", "hooks=0 events=7 work=0 look=-" },
 		},
 	})
+	-- mana-height (release review 2026-12-03, card
+	-- Tools/audits/2026-12-03-mana-height-live.md): our mana bar on, its
+	-- Mana height left at the game's 65% or moved, every other look the
+	-- game's. Moved: the page dresses (its hooks set), so the height is used.
+	Matrix.Run({
+		name = "mana-height",
+		fixed = { client = client },
+		dims = { { "height", { "default", "moved" } } },
+		cell = function(c)
+			local kept = CHANGE.mana
+			CHANGE.mana = { prdMana = true, prdManaHeight = c.height == "moved" and 0.5 or nil }
+			Cell({ part = "mana", page = "changed" })
+			CHANGE.mana = kept
+			-- (The page's hooks: PersonalStyle.lua's, counted as the prd part's.)
+			return (hooks.prd or 0) > 0 and "dressed" or "game"
+		end,
+		pins = {
+			{ "height=default", "game" },
+			{ "height=moved", "dressed" },
+		},
+	})
 end

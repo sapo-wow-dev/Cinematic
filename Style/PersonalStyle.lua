@@ -65,6 +65,11 @@ local function LookChanged()
 		if (tonumber(look[key]) or 1) ~= 1 then return true end
 		if look[key .. "Unit"] == "px" and (tonumber(look[key .. "Px"]) or 0) > 0 then return true end
 	end
+	-- (Our mana bar's height moved off its own 65%: dressed, so it's used.
+	-- Release review 2026-12-03: it fell back to 65% with the rest the game's.)
+	if ns.db.prdMana and (tonumber(look.prdManaHeight) or DEFAULTS.prdManaHeight) ~= DEFAULTS.prdManaHeight then
+		return true
+	end
 	return false
 end
 local Live, LiveAgain
