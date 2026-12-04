@@ -173,6 +173,15 @@ local function LetGoOrphans(now)
 			elseif not onPlate[unitFrame] then
 				fade(frame, 1)
 				ns.ProfileCount("plate parts: let go, no plate")
+				-- (Whose: your own plate's, a unit frame with no unit (a pooled
+				-- one), or another plate GetNamePlates didn't list. The in-game
+				-- idle check reads these.)
+				if ns.profiling then
+					local personal = C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("player")
+					ns.ProfileCount(personal and personal.UnitFrame == unitFrame and "plate parts: let go, your own plate's"
+						or unitFrame.unit == nil and "plate parts: let go, a unit frame with no unit"
+						or "plate parts: let go, a plate not listed")
+				end
 			end
 		end
 		wipe(onPlate)
@@ -1405,6 +1414,14 @@ local function ApplyPlate(plate, personal)
 		else
 			level = level * body
 		end
+		-- (Your own plate's parts left alone, its share too: Forever's personal
+		-- resource bars fade whole, as the Standard Frames row says (Effects'
+		-- SetPersonalPlateAlpha). Held at its body share, a part of it is one
+		-- the keeper's sweep can't find if C_NamePlate.GetNamePlates leaves your
+		-- plate out: /perf 2026-12-03, "held, by the sweep" ~2 a sweep with 0
+		-- plates listed, the keeper never asleep. (Whether those were your
+		-- plate's: /cine debug perf idlekeepers.) ns.perfOld.personalParts: as before.)
+		if plate == personal and not (ns.perfOld and ns.perfOld.personalParts) then level = 1 end
 		-- (The cast bar's container on a plate Heal Vision holds: its, the fade
 		-- going on it, HealVisionFrames.lua's PlateLayersOf; let go of here
 		-- without touching its alpha, or the keeper put ours back over it.)

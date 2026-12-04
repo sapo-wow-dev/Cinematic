@@ -50,6 +50,7 @@ for i = 1, 40 do
 	local alpha = 1
 	unitFrame.SetAlpha = function(_, value) alpha = value end
 	unitFrame.GetAlpha = function() reads = reads + 1 readOrder[#readOrder + 1] = i return alpha end
+	unitFrame.unit = "nameplate" .. i -- (a live plate's: CompactUnitFrame_SetUnit)
 	plate.UnitFrame = unitFrame
 	plates[i] = plate
 	ns.SetPlateAlpha(plate, 0)
@@ -100,6 +101,40 @@ Check("a plate let go is left as the game has it", plates[3].UnitFrame:GetAlpha(
 for _, plate in ipairs(plates) do plate.UnitFrame.cinematicAlpha = nil end
 for _ = 1, 6 do Tick(keeper, 0.02) end
 Check("holding none, the keeper hides", not keeper:IsShown())
+
+-- A plate going the WoW Forever way (Blizzard_NamePlateBase: ClearUnit sets the
+-- unit frame's unit to nil, ReleaseUnitFrame gives it back to the pool and sets
+-- plate.UnitFrame nil before our NAME_PLATE_UNIT_REMOVED): nothing reaches the
+-- frame by its plate any more. The keeper lets go of it (back at full for the
+-- next plate the pool hands it to) and sleeps with no plate up: before, it held
+-- it for good, "plates checked" ~1 a frame standing still (/perf 2026-12-03).
+local function Released(oldWay)
+	local plate = plates[1]
+	local frame = rawget(plate, "UnitFrame") or plates[1].kept -- (a stand-in frame's missing Field is a stub)
+	plates[1].kept = frame
+	plate.UnitFrame = frame
+	frame.unit = "nameplate1"
+	ns.perfOld = oldWay and { plateKeeperGone = true } or nil
+	ns.SetPlateAlpha(plate, 0)
+	local held = keeper:IsShown()
+	frame.unit = nil -- (ClearUnit)
+	plate.UnitFrame = nil -- (ReleaseUnitFrame)
+	frame:SetAlpha(1) -- (the game moving it, as the recording's "put back late")
+	for _ = 1, 3 do Tick(keeper, 0.02) end
+	local result = { held = held, shown = keeper:IsShown(), alpha = frame:GetAlpha(), ours = frame.cinematicAlpha }
+	frame.cinematicAlpha = nil
+	for _ = 1, 3 do Tick(keeper, 0.02) end
+	ns.perfOld = nil
+	return result
+end
+local old = Released(true)
+Check("old way: a released plate's frame kept, the keeper on with no plate", old.held and old.shown and old.alpha == 0,
+	("shown %s alpha %s"):format(tostring(old.shown), tostring(old.alpha)))
+local new = Released(false)
+Check("a released plate's frame let go: the keeper asleep with no plate", new.held and not new.shown,
+	"shown " .. tostring(new.shown))
+Check("a released plate's frame back at full, nothing of ours on it", new.alpha == 1 and new.ours == nil,
+	("alpha %s ours %s"):format(tostring(new.alpha), tostring(new.ours)))
 
 ns.Pace = realPace
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

@@ -40,7 +40,9 @@ local function FrameAt(file, pattern)
 	end
 	error("matrix: no frame made at " .. file .. " " .. pattern)
 end
-local watcher = FrameAt("Camera/CameraScripts.lua", "^local watcher = CreateFrame")
+-- (The file's CreateFrame is its timed one since 2a418e08, so the frame isn't
+-- found by where it was made: the file hands it over.)
+local watcher = ns.cameraScriptWatcher or FrameAt("Camera/CameraScripts.lua", "^local watcher = CreateFrame")
 local db = ns.db
 local now = 100
 GetTime = function() return now end -- luacheck: ignore 121
@@ -114,3 +116,69 @@ Matrix.Run({
 		{ "cameras=on script=zoomedOut decision=seen director=on", "loop off" },
 	},
 })
+
+-- One run per decision (2026-12-03 idle keepers): woken by a director decision
+-- with nothing to start, the watcher worked it out in one frame, then spent a
+-- second frame finding nothing new before it slept: 2 runs per decision (/perf,
+-- "Camera script watcher" 0.21 a frame). Now it sleeps at the end of the first.
+-- Old way: ns.perfOld.scriptWatcher. (A script played and stopped by hand
+-- with the camera back in: no zoom max held, nothing starts at the decision.)
+local function RunsPerDecision(oldWay)
+	ns.perfOld = oldWay and { scriptWatcher = true } or nil
+	ns.StopCameraScript()
+	camZoom = 10
+	db.cameraModes, db.cameraScenes = true, true
+	ns.BumpSettings()
+	ns.SyncFeatureLoops()
+	local zoom = ns.NewCameraScriptStep("zoom")
+	zoom.to, zoom.secs, zoom.past = 30, 20, "yes"
+	ns.PlayCameraScript({ id = "watcherTest", name = "Watcher test", steps = { zoom }, ending = {}, rules = {} })
+	for _ = 1, 20 do
+		now = now + 0.05
+		local update = watcher._scripts and watcher._scripts.OnUpdate
+		if update then pcall(update, watcher, 0.05) end
+	end
+	ns.StopCameraScript() -- (camera back in: no zoom max held; its trigger stopped, so nothing starts)
+	now = now + 2
+	ns.SetDirectorRunning(true)
+	ns.SyncFeatureLoops()
+	for _ = 1, 200 do -- (settled first: its zoom eased back, asleep on the decision seen)
+		local update = watcher._scripts and watcher._scripts.OnUpdate
+		if not update then break end
+		now = now + 0.05
+		pcall(update, watcher, 0.05)
+	end
+	-- (No scene at that decision: standing in no one's scene, as at rest with no camera row.)
+	local stubbed = {}
+	for _, name in ipairs({ "ActiveEvent", "CustomKeyScene", "CustomInteractScene", "CustomTravelScene", "SkyridingNow",
+		"OnTaxi", "DeathCinematicWanted", "IsRPWalking", "IsAutoRunning", "QuestTalkNow" }) do
+		stubbed[name] = ns[name]
+		ns[name] = function() return nil end
+	end
+	ns.DirectorSettingsChanged() -- (a new decision)
+	ns.SyncFeatureLoops()
+	local runs = 0
+	for _ = 1, 5 do
+		local update = watcher._scripts and watcher._scripts.OnUpdate
+		if not update then break end
+		runs = runs + 1
+		now = now + 0.05
+		pcall(update, watcher, 0.05)
+	end
+	local asleep = not (watcher._scripts and watcher._scripts.OnUpdate)
+	for name, fn in pairs(stubbed) do ns[name] = fn end
+	ns.SetDirectorRunning(false)
+	ns.perfOld = nil
+	return runs, asleep
+end
+local oldRuns = RunsPerDecision(true)
+local newRuns, newAsleep = RunsPerDecision(false)
+local runFails = 0
+local function RCheck(name, ok, detail)
+	if not ok then runFails = runFails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. " (" .. detail .. ")")
+end
+RCheck("old way: 2 runs per decision with nothing to start", oldRuns == 2, oldRuns .. " runs")
+RCheck("one run per decision with nothing to start, then asleep", newRuns == 1 and newAsleep,
+	newRuns .. " runs, asleep " .. tostring(newAsleep))
+if runFails > 0 then os.exit(1) end

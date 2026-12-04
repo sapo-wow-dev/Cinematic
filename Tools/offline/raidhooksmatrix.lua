@@ -89,3 +89,47 @@ Matrix.Run({
 		{ "", "no hook" },
 	},
 })
+
+-- The game's health color set again as we left it (2026-12-03 idle keepers):
+-- CompactUnitFrame_UpdateHealth calls CompactUnitFrame_UpdateHealthColor on
+-- every health change, and each was a whole dress of the frame (~10 a second
+-- solo at rest, /perf). Now one that leaves the bar's color as our last dress
+-- left it does nothing; a color it changed is dressed again at once. Old
+-- way: ns.perfOld.raidIdle. (A changed look first: the hooks go in then.)
+do
+	local fails = 0
+	local function Check(name, ok, detail)
+		if not ok then fails = fails + 1 end
+		print((ok and "PASS " or "FAIL ") .. name .. " (" .. detail .. ")")
+	end
+	local bar = frame.healthBar
+	local color = { 0, 1, 0 }
+	bar.SetStatusBarColor = function(_, r, g, b) color[1], color[2], color[3] = r, g, b end
+	bar.GetStatusBarColor = function() return color[1], color[2], color[3], 1 end
+	db.styleGeneral, db.rfStyle, db.irStyle = true, true, false
+	db.rfTexture = "flat"
+	ns.BumpSettings()
+	ns.RefreshRaidStyle()
+	local function SetColor(times)
+		work = 0
+		for _ = 1, times do
+			for _, fn in ipairs(hooks.CompactUnitFrame_UpdateHealthColor or {}) do pcall(fn, frame) end
+		end
+		return work
+	end
+	Check("the health color hook is in with a changed look", hooks.CompactUnitFrame_UpdateHealthColor ~= nil, "hooked")
+	SetColor(1) -- (dressed once: what it left kept)
+	ns.perfOld = { raidIdle = true }
+	local old = SetColor(10)
+	ns.perfOld = nil
+	SetColor(1)
+	local new = SetColor(10)
+	Check("old way: each of the game's same health color sets dressed the frame", old == 10, old .. " of 10")
+	Check("the same color set again as we left it: not dressed", new == 0, new .. " of 10")
+	color[1], color[2], color[3] = 1, 0, 0 -- (the game's set changed it)
+	Check("a color the game changed: dressed again", SetColor(1) == 1, "dressed")
+	db.rfTexture, db.rfStyle = nil, false
+	ns.BumpSettings()
+	ns.RefreshRaidStyle()
+	if fails > 0 then os.exit(1) end
+end

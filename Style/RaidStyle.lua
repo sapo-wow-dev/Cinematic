@@ -306,6 +306,53 @@ local function Dress(frame)
 	TintOf(frame.background, view, recolor)
 	SetAlphaOf(frame.background, view and tonumber(view.ufGround) or 1)
 	dressing = false
+	ns.raidLeft.Keep(frame)
+end
+
+-- The health bar's color as a dress left it: the game's
+-- CompactUnitFrame_UpdateHealthColor setting the same again (it runs on each
+-- health change, CompactUnitFrame_UpdateHealth) has nothing for us to put
+-- back, so no whole dress for it. ~10 dresses a second solo at rest, /perf
+-- 2026-12-03. ns.perfOld.raidIdle: each call dressed, as before.
+ns.raidLeft = { colors = setmetatable({}, { __mode = "k" }), labels = {} }
+local function Plain(value) return not (issecretvalue and issecretvalue(value)) and type(value) == "number" end
+function ns.raidLeft.Keep(frame)
+	local health = frame.healthBar
+	if not (health and health.GetStatusBarColor) then return end
+	local r, g, b = health:GetStatusBarColor()
+	local left = ns.raidLeft.colors[health]
+	if not (Plain(r) and Plain(g) and Plain(b)) then
+		if left then left[1] = nil end
+		return
+	end
+	if not left then
+		left = {}
+		ns.raidLeft.colors[health] = left
+	end
+	left[1], left[2], left[3] = r, g, b
+end
+function ns.raidLeft.Same(frame)
+	if ns.perfOld and ns.perfOld.raidIdle then return false end
+	local health = frame.healthBar
+	local left = health and ns.raidLeft.colors[health]
+	if not (left and left[1]) or not dressed[frame] then return false end
+	local r, g, b = health:GetStatusBarColor()
+	return Plain(r) and Plain(g) and Plain(b) and r == left[1] and g == left[2] and b == left[3]
+end
+-- (Profiling: which of the game's calls dressed, and which group's frame.)
+function ns.raidLeft.Count(hook, frame)
+	local key = tostring(memberOf[frame])
+	local labels = ns.raidLeft.labels[hook]
+	if not labels then
+		labels = {}
+		ns.raidLeft.labels[hook] = labels
+	end
+	local label = labels[key]
+	if not label then
+		label = "raid frame dress by " .. hook .. ": " .. key
+		labels[key] = label
+	end
+	ns.ProfileCount(label)
 end
 
 -- For /cine debug raidcolor: what Interface Recolor's Raid frames rows find on
@@ -412,10 +459,20 @@ local gameHooked = false
 function HookGame()
 	if gameHooked then return end
 	gameHooked = true
-	local function DressHook(frame) if not resting then Dress(frame) end end
 	local function NameHook(frame) if not resting then DressName(frame) end end
 	for _, name in ipairs({ "DefaultCompactUnitFrameSetup", "DefaultCompactMiniFrameSetup", "CompactUnitFrame_UpdateAll",
 		"CompactUnitFrame_UpdateHealthColor" }) do
+		local colorOnly = name == "CompactUnitFrame_UpdateHealthColor"
+		local function DressHook(frame)
+			if resting or not frame then return end
+			if ns.profiling then ns.raidLeft.Count(name, frame) end
+			-- (Not a group's frame (a nameplate's: the game runs these for them
+			-- too), known already: out before the timed Dress.)
+			if memberOf[frame] == false and not (ns.perfOld and ns.perfOld.raidIdle) then return end
+			-- (Its color set as we left it: nothing to put back. See ns.raidLeft.)
+			if colorOnly and ns.raidLeft.Same(frame) then return end
+			Dress(frame)
+		end
 		if type(_G[name]) == "function" then hooksecurefunc(name, DressHook) end
 	end
 	if type(_G.CompactUnitFrame_UpdateName) == "function" then hooksecurefunc("CompactUnitFrame_UpdateName", NameHook) end

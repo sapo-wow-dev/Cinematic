@@ -854,6 +854,18 @@ plateKeeper:Hide()
 function plateKeeper.Check(frame, profiling, byHook)
 	local wanted = frame.cinematicAlpha
 	if not wanted then return false end
+	-- A unit frame with no unit is no plate's: its plate went. On WoW Forever
+	-- the game gives a plate's unit frame back to its pool before our
+	-- NAME_PLATE_UNIT_REMOVED (Blizzard_NamePlateBase's ClearUnit, then
+	-- ReleaseUnitFrame: plate.UnitFrame nil), so LetGoOfPlate never reached
+	-- it and the keeper ran every frame with 0 plates up (/perf 2026-12-03:
+	-- "plates checked" ~1 a frame standing still). Let go here, back at full
+	-- for the next plate the pool hands it to. (ns.perfOld.plateKeeperGone: kept, as before.)
+	if frame.unit == nil and not (ns.perfOld and ns.perfOld.plateKeeperGone) then
+		plateKeeper.LetGoFrame(frame)
+		if profiling then ns.ProfileCount("plate keeper: let go, its plate gone") end
+		return false
+	end
 	if profiling and not byHook then ns.ProfileCount("plate keeper: plates checked") end
 	-- (A secret alpha can't be compared: set ours again.)
 	local alpha = frame:GetAlpha()
@@ -871,6 +883,11 @@ function plateKeeper.Check(frame, profiling, byHook)
 		frame:SetAlpha(wanted)
 	end
 	return true
+end
+-- (Below, once the bar highlight's and marker's helpers are made.)
+function plateKeeper.LetGoFrame(frame)
+	frame.cinematicAlpha, frame.cinematicBodyAlpha = nil, nil
+	frame:SetAlpha(1)
 end
 -- Where the game sets a plate's unit frame alpha in its own code (Blizzard's
 -- CompactUnitFrame.lua: the range fade in UpdateCenterStatusIcon, and the
@@ -927,6 +944,27 @@ ns.SetOnUpdate(plateKeeper, ns.Profiled("Plate keeper", function(self)
 		self:Hide()
 	end
 end))
+-- What the keeper holds, for /cine debug perf idlekeepers: the count and up to
+-- 6 "unit shown personal listed alpha ours" (a frame it holds with no plate
+-- listed: your own plate's, or one the game's pool took back).
+function plateKeeper.Describe()
+	local listed = {}
+	local ok, plates = pcall(C_NamePlate.GetNamePlates)
+	for _, plate in ipairs(ok and type(plates) == "table" and plates or {}) do
+		if plate.UnitFrame then listed[plate.UnitFrame] = true end
+	end
+	local own = C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("player")
+	local personal = own and own.UnitFrame
+	local lines = {}
+	for i = 1, math.min(#fadedList, 6) do
+		local frame = fadedList[i]
+		local alpha = frame:GetAlpha()
+		lines[#lines + 1] = ("unit=%s shown=%s personal=%s listed=%s alpha=%s ours=%s"):format(tostring(frame.unit),
+			tostring(frame:IsShown()), tostring(frame == personal), tostring(listed[frame] == true),
+			(issecretvalue and issecretvalue(alpha)) and "secret" or ("%.2f"):format(alpha), tostring(frame.cinematicAlpha))
+	end
+	return #fadedList, table.concat(lines, "; ")
+end
 
 -- /cine debug platewatch: logs, as it changes, how each faded plate is drawn
 -- (its unit frame and name: alpha, shown, parent, ignoring the parent's
@@ -1111,6 +1149,14 @@ local function KeptMarker(frame)
 		frame.cinematicMarker = ours
 	end
 	return ours
+end
+
+-- (The keeper's let go of a unit frame whose plate went: as LetGoOfPlate, from the frame.)
+function plateKeeper.LetGoFrame(frame)
+	frame.cinematicAlpha, frame.cinematicBodyAlpha = nil, nil
+	FadeBarHighlight(frame, false)
+	if frame.cinematicMarker then frame.cinematicMarker:Hide() end
+	frame:SetAlpha(1)
 end
 
 local function KeepRaidMarker(frame, alpha, plate)

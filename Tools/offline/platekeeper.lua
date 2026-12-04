@@ -209,4 +209,33 @@ for _ = 1, 4 do Sweep() end
 Check(walks == 4, ("ns.perfOld.keeper: the whole walk every sweep (%d of 4)"):format(walks))
 ns.perfOld, ns.profiling, ns.ProfileCount = nil, nil, count
 
+-- Your own plate (WoW Forever's personal resource bars, 2026-12-03 idle
+-- keepers): its parts are left alone, the whole plate fading as the Standard
+-- Frames row says. Its parts held at a body share were ones the sweep can't
+-- find when C_NamePlate.GetNamePlates leaves your plate out: let go each sweep,
+-- held again by the next apply, the keeper never asleep with 0 plates listed
+-- (/perf: "held, by the sweep" ~2 a sweep). Old way: ns.perfOld.personalParts.
+for frame in pairs(kept.held) do kept.Fade(frame, 1) end
+for i = #shown, 1, -1 do shown[i] = nil end
+local personal = { UnitFrame = UnitFrame(true) }
+Gone(personal.UnitFrame) -- (not listed)
+personal.UnitFrame.SetAlpha, personal.UnitFrame.unit = function() end, "player" -- (a frame, for ApplyPlate)
+local forUnit = C_NamePlate.GetNamePlateForUnit
+C_NamePlate.GetNamePlateForUnit = function(unit) -- luacheck: ignore 122
+	if unit == "player" then return personal end
+end
+local function PersonalHeld(oldWay)
+	ns.perfOld = oldWay and { personalParts = true } or nil
+	ns.SetPlateBody(personal, 0.4, 0)
+	local n = Count(kept.held)
+	ns.SetPlateBody(personal, 1, 0)
+	for frame in pairs(kept.held) do kept.Fade(frame, 1) end
+	ns.perfOld = nil
+	return n
+end
+local oldHeld, newHeld = PersonalHeld(true), PersonalHeld(false)
+Check(oldHeld > 0, ("old way: your own plate's parts held at its body share (%d), the sweep can't find them"):format(oldHeld))
+Check(newHeld == 0, ("your own plate's parts left alone: %d held, the keeper can sleep"):format(newHeld))
+C_NamePlate.GetNamePlateForUnit = forUnit -- luacheck: ignore 122
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

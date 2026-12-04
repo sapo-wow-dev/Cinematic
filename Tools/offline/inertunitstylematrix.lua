@@ -299,7 +299,9 @@ Matrix.Run({
 	-- live set for good; changed: as it always worked.)
 	pins = {
 		{ "part=unit", "hooks=0 events=2 work=0 look=game/game" },
-		{ "part=unit page=changed", "hooks=11 events=11 work=24 look=ours/fitted" },
+		-- (events 12: UNIT_TARGET, your target's target changing forgets the bars'
+		-- last game sets, 2026-12-03 idle keepers; out again as the page rests.)
+		{ "part=unit page=changed", "hooks=11 events=12 work=24 look=ours/fitted" },
 		{ "part=unit page=back", "hooks=11 events=2 work=0 look=game/game" },
 		{ "part=raid", "hooks=0 events=1 work=0 look=game" },
 		{ "part=raid page=changed", "hooks=6 events=3 work=7 look=ours" },

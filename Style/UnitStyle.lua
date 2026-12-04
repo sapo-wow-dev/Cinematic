@@ -2743,15 +2743,127 @@ end
 later.unit = setmetatable({}, { __mode = "k" })
 function later.SameUnit(frame)
 	local ok, name = pcall(UnitName, frame and frame.unit)
-	if not (ok and Readable(name) and name) then return false end
+	if not ok then return false end
+	-- (No unit at all, twice: nothing new to dress. Each game set on a frame with
+	-- no unit dressed all of it, run q9e67 2026-12-03. ns.perfOld.totIdle: as before.)
+	-- (Before Readable: it says no to nil.)
+	if name == nil then
+		if ns.perfOld and ns.perfOld.totIdle then return false end
+		name = false
+	elseif not Readable(name) then
+		return false
+	end
 	if later.unit[frame] == name then return true end
 	later.unit[frame] = name
 	return false
 end
+-- What the game last set on each bar, by kind ("fill", "color"): a plain bar
+-- set again the same, for the same unit, has nothing new to dress. The target
+-- of target's frame sets its power bar's fill and color every frame it shows:
+-- each set queued a dress 0.2 s on, so its frame was dressed whole ~5 times a
+-- second standing still (0.22 ms each, /perf 2026-12-03). A new target, a new
+-- target of target or a power type change forget them (later.Forget), so the
+-- next set dresses. ns.perfOld.totIdle: every set dressed, as before.
+later.seen = setmetatable({}, { __mode = "k" }) -- [bar] = { fill = x, r = , g = , b = }
+function later.Unchanged(bar, kind, a, b, c)
+	if ns.perfOld and ns.perfOld.totIdle then return false end
+	local seen = later.seen[bar]
+	if not seen then
+		seen = {}
+		later.seen[bar] = seen
+	end
+	if kind == "fill" then
+		if not ((type(a) == "string" or type(a) == "number") and Readable(a)) then seen.fill = nil return false end
+		if seen.fill == a then return true end
+		seen.fill = a
+		return false
+	end
+	if not (Readable(a) and Readable(b) and Readable(c)) then seen.r = nil return false end
+	if seen.r == a and seen.g == b and seen.b == c then return true end
+	seen.r, seen.g, seen.b = a, b, c
+	return false
+end
+-- A by-health bar's value and max as last painted: the same again (the target
+-- of target's frame sets it every frame) has the same color, so nothing to
+-- paint. A dress or a settings refresh paints it whatever this says.
+later.lastValue = setmetatable({}, { __mode = "k" }) -- [bar] = { value, max, refresh }
+function later.SameValue(bar, value)
+	if ns.perfOld and ns.perfOld.totIdle then return false end
+	local last = later.lastValue[bar]
+	if not last then
+		last = {}
+		later.lastValue[bar] = last
+	end
+	local _, max = bar:GetMinMaxValues()
+	if not (Readable(value) and Readable(max)) then
+		last[1] = nil
+		return false
+	end
+	-- (Painted again once a second all the same: a color turned by a way no hook hears.)
+	local now = GetTime()
+	if last[1] == value and last[2] == max and last[3] == ns.unitStyleRefreshes and now - last[4] < 1 then
+		return true
+	end
+	last[1], last[2], last[3], last[4] = value, max, ns.unitStyleRefreshes, now
+	return false
+end
+function later.Forget()
+	wipe(later.seen)
+	if later.lastValue then wipe(later.lastValue) end
+	if later.args then wipe(later.args) end
+end
+-- Each bar's look as its frame was last dressed (DressBar's arguments): a bar
+-- with ours on it that the game sets again the same, for the same unit, gets
+-- that one bar's look back, not all of its frame. The target of target's
+-- frame sets its bars every frame it shows, and with a look of ours on them
+-- each set dressed all of the frame (texts, name, portrait, art, shape, fit):
+-- 138 a second at 69 fps, run qb8e2 2026-12-03. A set that's new (a new
+-- fill, a new power color, a new unit) still dresses all of it, as its look
+-- may be worked out new. ns.perfOld.totOurs: every set dressed all of it.
+later.args = setmetatable({}, { __mode = "k" }) -- [bar] = DressBar's arguments, as last dressed
+function later.Keep(bar, view, r, g, b, tint, under, fade, isHealth, healthFade)
+	if not bar then return end
+	if not view then
+		later.args[bar] = nil
+		return
+	end
+	local args = later.args[bar]
+	if not args then
+		args = {}
+		later.args[bar] = args
+	end
+	args.view, args.r, args.g, args.b, args.tint, args.under, args.fade = view, r, g, b, tint, under, fade
+	-- (The health bar: its by-health color after, as DressFrame does.)
+	args.health, args.healthFade = isHealth, healthFade
+end
+function later.Again(bar, frame)
+	if ns.perfOld and ns.perfOld.totOurs then return false end
+	local args = later.args[bar]
+	if not args then return false end
+	DressBar(bar, args.view, args.r, args.g, args.b, args.tint, args.under, args.fade)
+	if args.health then
+		dressing = true
+		ByHealth(bar, args.view, frame.unit, args.healthFade)
+		dressing = false
+	end
+	if ns.profiling then ns.ProfileCount("Unit frame: one bar's look back") end
+	return true
+end
 -- (The game's set on a bar: ours at once, or the plain bar's frame a moment later.)
-function later.GameSet(bar, info, frame)
+-- (kind, a, b, c: what was set, see later.Unchanged; nil for a set not compared.)
+function later.GameSet(bar, info, frame, kind, a, b, c)
 	if dressing or not later.styled then return end
-	if later.Plain(bar) and later.SameUnit(frame) then later.Dress(info) else Dress(info) end
+	if later.Plain(bar) and later.SameUnit(frame) then
+		if kind and later.Unchanged(bar, kind, a, b, c) then return end
+		later.Dress(info)
+	else
+		-- (Unchanged and the unit both kept up to date on every set, so a new
+		-- one counts once, with the dress it brings.)
+		local same = kind and later.Unchanged(bar, kind, a, b, c)
+		local sameUnit = later.SameUnit(frame)
+		if same and sameUnit and later.Again(bar, frame) then return end
+		Dress(info)
+	end
 end
 -- (Timed: the game's sets on our bars, each hook's own cost. 2026-11-28 audit.)
 later.GameSet = ns.Profiled("Unit frame game set", later.GameSet)
@@ -2790,8 +2902,11 @@ local function DressFrame(info)
 			end
 			-- (By health draws its own fade, over the curve's color: ByHealth.)
 			local byHealth = view and view.ufHealthColor == "health"
-			DressBar(health, view, r, g, b, HEALTH_GREEN, nil, not byHealth and Fade(view) or nil)
-			ByHealth(health, view, unit, Fade(view))
+			-- (One fade table for the three: each Fade is a new one.)
+			local fade = Fade(view)
+			DressBar(health, view, r, g, b, HEALTH_GREEN, nil, not byHealth and fade or nil)
+			ByHealth(health, view, unit, fade)
+			later.Keep(health, view, r, g, b, HEALTH_GREEN, nil, not byHealth and fade or nil, true, fade)
 			-- (Mana in the theme's color: rage, energy and the rest mean something by theirs.)
 			local mana = view and ns.ThemeMana() or nil
 			local tint = PowerTint(unit)
@@ -2804,10 +2919,13 @@ local function DressFrame(info)
 				local white = c and c[1] > 0.95 and c[2] > 0.95 and c[3] > 0.95
 				if c and not white and not PowerOwnColor(unit, c) then pr, pg, pb = tint[1], tint[2], tint[3] end
 			end
-			DressBar(power, view, pr, pg, pb, tint, health, Fade(view, "ufPower"))
+			local powerFade = Fade(view, "ufPower")
+			DressBar(power, view, pr, pg, pb, tint, health, powerFade)
+			later.Keep(power, view, pr, pg, pb, tint, health, powerFade)
 			-- (The player's second power, Elemental's mana say: drawn under the first.)
 			local second = frame == _G.PlayerFrame and _G.AlternatePowerBar or nil
 			DressBar(second, view, mana and mana[1], mana and mana[2], mana and mana[3], MANA_BLUE, health)
+			later.Keep(second, view, mana and mana[1], mana and mana[2], mana and mana[3], MANA_BLUE, health)
 			DressBarText(health, textView)
 			DressBarText(power, textView)
 			DressBarText(second, textView)
@@ -2853,15 +2971,21 @@ local function DressFrame(info)
 				hooked[frame] = true
 				-- (Each hook out on its first line once the page rests (off, or back at
 				-- the game's look, put back): later.styled. Hooks can't be taken off.)
-				local function GameSet(self) if later.styled then later.GameSet(self, info, frame) end end
+				-- (What was set, for later.Unchanged: the same again on a plain bar is skipped.)
+				local function GameSetFill(self, fill)
+					if later.styled then later.GameSet(self, info, frame, "fill", fill) end
+				end
+				local function GameSetColor(self, r, g, b)
+					if later.styled then later.GameSet(self, info, frame, "color", r, g, b) end
+				end
 				local second = frame == _G.PlayerFrame and _G.AlternatePowerBar
 				for _, bar in ipairs({ health or false, power or false, second or false }) do
 					if bar and bar.SetStatusBarTexture then
-						hooksecurefunc(bar, "SetStatusBarTexture", GameSet)
+						hooksecurefunc(bar, "SetStatusBarTexture", GameSetFill)
 					end
 				end
 				if health and health.SetStatusBarColor then
-					hooksecurefunc(health, "SetStatusBarColor", GameSet)
+					hooksecurefunc(health, "SetStatusBarColor", GameSetColor)
 				end
 				-- (By health: its color again as its health changes.)
 				-- (Timed: every health change of every dressed frame. 2026-11-28 audit.)
@@ -2877,8 +3001,9 @@ local function DressFrame(info)
 						ByHealth(self, now, frame.unit, Fade(now))
 						dressing = false
 					end)
-					hooksecurefunc(health, "SetValue", function(self)
+					hooksecurefunc(health, "SetValue", function(self, value)
 						if dressing or not later.styled or not inert.byHealth[id] then return end
+						if later.SameValue(self, value) then return end -- (painted at this value already)
 						Timed(self)
 					end)
 				end
@@ -2910,10 +3035,20 @@ local function DressFrame(info)
 								return
 							end
 						end
-						later.GameSet(power, info, frame)
+						later.GameSet(power, info, frame, "color", r, g, b)
 					end)
 					hooksecurefunc(power, "SetStatusBarColor", function(self, r, g, b)
 						if dressing or not later.styled then return end
+						-- (The same color again on a plain bar, kept already: nothing
+						-- to look at, before the profiler's wrap. The target of
+						-- target's every frame. See later.Unchanged.)
+						local seen = later.seen[self]
+						if seen and Readable(r) and Readable(g) and Readable(b) and seen.r == r and seen.g == g
+							and seen.b == b and not (ns.perfOld and ns.perfOld.totIdle) and later.Plain(self) then
+							local saved = own[power]
+							local c = saved and saved.color
+							if not saved or (c and c[1] == r and c[2] == g and c[3] == b) then return end
+						end
 						PowerColor(self, r, g, b)
 					end)
 					-- (And whatever else turns it: checked as the power changes.)
@@ -2928,8 +3063,30 @@ local function DressFrame(info)
 					local function Keep()
 						if later.styled then Kept() end
 					end
-					hooksecurefunc(power, "SetValue", Keep)
-					hooksecurefunc(power, "SetMinMaxValues", Keep)
+					-- (Checked as its value changes: the same value or range set
+					-- again, the target of target's every frame (~136 checks a
+					-- second standing still, /perf 2026-12-03), isn't a change. Its
+					-- fill's color set is looked at each time, and a same set still
+					-- once a second (a color turned by a way no hook hears).
+					-- ns.perfOld.totIdle: each set.)
+					local lastValue, lastMin, lastMax, lastAt = nil, nil, nil, -math.huge
+					local function Again()
+						if ns.perfOld and ns.perfOld.totIdle then return false end
+						return GetTime() - lastAt < 1
+					end
+					hooksecurefunc(power, "SetValue", function(_, value)
+						if not later.styled then return end
+						if Readable(value) and value == lastValue and Again() then return end
+						lastValue, lastAt = Readable(value) and value or nil, GetTime()
+						Kept()
+					end)
+					hooksecurefunc(power, "SetMinMaxValues", function(_, low, high)
+						if not later.styled then return end
+						if Readable(low) and Readable(high) and low == lastMin and high == lastMax and Again() then return end
+						lastMin = Readable(low) and Readable(high) and low or nil
+						lastMax, lastAt = lastMin and high or nil, GetTime()
+						Kept()
+					end)
 					local fill = power:GetStatusBarTexture()
 					if fill and fill.SetVertexColor then hooksecurefunc(fill, "SetVertexColor", Keep) end
 				end
@@ -3062,6 +3219,7 @@ function ns.RefreshUnitStyle(again)
 	-- (Counted: the portrait hook's kept answers worked out again after one.)
 	ns.unitStyleRefreshes = (ns.unitStyleRefreshes or 0) + 1
 	if not (active or later.styled) then return end
+	later.Forget() -- (a new target, power type, setting...: the game's next set on each bar dresses again)
 	if not again and not settling then
 		settling = true
 		C_Timer.After(0.4, Settle)
@@ -3096,7 +3254,8 @@ pcall(watcher.RegisterEvent, watcher, "PLAYER_LOGIN")
 pcall(watcher.RegisterEvent, watcher, "PLAYER_ENTERING_WORLD")
 inert.EVENTS = { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UNIT_PET",
 	"UNIT_DISPLAYPOWER", "UNIT_FACTION", "GROUP_ROSTER_UPDATE", "EDIT_MODE_LAYOUTS_UPDATED", "CVAR_UPDATE",
-	"PLAYER_REGEN_ENABLED" } -- (a fight's end: what couldn't move during it, moved)
+	"PLAYER_REGEN_ENABLED", -- (a fight's end: what couldn't move during it, moved)
+	"UNIT_TARGET" } -- (your target's target changing: the bars' last game sets forgotten, no refresh)
 inert.watching = false
 function inert.Watch(on)
 	on = on and true or false
@@ -3123,6 +3282,11 @@ local UNIT_EVENTS = { UNIT_PET = true, UNIT_DISPLAYPOWER = true, UNIT_FACTION = 
 watcher:SetScript("OnEvent", function(_, event, name)
 	-- (Of the game's settings, only the classic clients' raid-style party one.)
 	if event == "CVAR_UPDATE" and name ~= "useCompactPartyFrames" then return end
+	-- (Its target of target is someone else now: its next game set dresses at once.)
+	if event == "UNIT_TARGET" then
+		if name == "target" then later.Forget() end
+		return
+	end
 	if UNIT_EVENTS[event] and not (type(name) == "string" and STYLED_UNITS[name]) then return end
 	ns.RefreshUnitStyle()
 	-- (After a reload the game places the player frame's parts again after our first

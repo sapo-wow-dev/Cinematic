@@ -3348,6 +3348,7 @@ ns.ScriptTriggerNow = zoomer.TriggerNowSeen -- (the offline checks)
 
 local watcher = CreateFrame("Frame")
 zoomer.watcher = watcher
+ns.cameraScriptWatcher = watcher -- (the offline checks: Tools/offline/scriptwatchermatrix.lua)
 -- (Every frame while Enable Cameras is on, or something of a script is still
 -- playing or easing back; with it off and nothing left, no loop at all: the
 -- in-game gating test saw it work out the scene every frame. Audit 2026-11-25.)
@@ -3565,6 +3566,14 @@ ns.FeatureLoop(watcher, ns.Profiled("Camera script watcher", function(_, elapsed
 		exitBox:Place()
 	elseif exitBox and exitBox:IsShown() then
 		exitBox:Hide()
+	end
+	-- (This decision worked out and nothing of a script left: asleep now, not
+	-- after a second frame that finds nothing new. Each director decision ran
+	-- it twice, /perf 2026-12-03. ns.perfOld.scriptWatcher: the second run, as before.)
+	if afresh and not run and not zoomer.yours and not zoomer.release and not zoomer.moving and not maxHeldTo
+		and not (exitBox and exitBox:IsShown()) and not (ns.perfOld and ns.perfOld.scriptWatcher) then
+		zoomer.seenYourZoom = ns.lastPlayerZoomAt
+		ns.WakeFeatureLoop(watcher)
 	end
 end), WatcherWanted) -- (Audit 2026-11-25)
 -- (The camera director's new decision, or its starting or stopping: the

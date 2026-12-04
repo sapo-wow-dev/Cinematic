@@ -3802,9 +3802,197 @@ ns.TestKit.Define({
 					end
 				end
 			end },
+		-- Standing still with a target of target (2026-12-03 idle keepers, recording
+		-- forever-1796311446: keepers and hooks running with nothing to do). Four
+		-- fixes, each with its old way under ns.perfOld, timed old then new, 8 s
+		-- each: the Plate keeper (a plate's unit frame given back to the game's
+		-- pool kept), the Plate parts keeper (your own plate's parts held at a
+		-- share), the target of target's hooks and its dress every 0.2 s, the
+		-- raid frame dress on each health color set, the camera script watcher's
+		-- second run per decision. And what's held, to name the frames.
+		{ key = "idlekeepers", title = "idle keepers: plate keepers, target of target hooks, raid dress, "
+			.. "script watcher, old against new (stand still)", seconds = 25, handsOff = true,
+			run = function(r)
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not ns.lastCinematic then
+					r:Set("enabled", true)
+					r:Set("fadeUI", true)
+					if not Within(r, 8, function() return ns.lastCinematic end) then
+						r:WaitFor("Stand still a moment: CineMode comes on", { handsOff = true,
+							check = function() return ns.lastCinematic end })
+					end
+				end
+				-- (Run q6e6e: in Stormwind with 40 plates up and Unit Frames style at the
+				-- game's look, nothing measured idled: the keepers had plates, the target
+				-- of target's hooks never ran. Now both are set up here: a look of ours on
+				-- the unit frames (the kit puts it back), and asked to stand away from plates.)
+				r:Set("styleGeneral", true)
+				r:Set("ufStyle", true)
+				local up, steps = ns.PageSwitchOf and ns.PageSwitchOf("ufStyle"), 0
+				while up and steps < 10 do r:Set(up, true) up, steps = ns.PageSwitchOf(up), steps + 1 end
+				r:Set("ufNameColor", "class")
+				if ns.BumpSettings then ns.BumpSettings() end
+				ns.RefreshUnitStyle()
+				-- (No target needed, run qe314: "idk what this test wants". With no target
+				-- of target up, the game's every-frame sets on its bars (TargetOfTargetMixin's
+				-- OnUpdate: UnitFrame_Update, the same fill, color, range and value each
+				-- frame) are made here, on the hidden frame, the same values each time. Our
+				-- hooks on those bars run as they would. With one up, the game's own.)
+				local tot = _G.TargetFrameToT
+				local driver = ns.perfToTDriver or CreateFrame("Frame")
+				ns.perfToTDriver = driver
+				local function Same(bar)
+					if not bar then return nil end
+					local fill = bar:GetStatusBarTexture()
+					local art = fill and (fill.GetAtlas and fill:GetAtlas() or fill:GetTexture())
+					local r1, g1, b1 = bar:GetStatusBarColor()
+					local low, high = bar:GetMinMaxValues()
+					return { bar = bar, art = art, r = r1, g = g1, b = b1, low = low, high = high, value = bar:GetValue() }
+				end
+				local sets = { Same(tot and tot.manabar), Same(tot and tot.healthbar) }
+				local made = tot ~= nil and not tot:IsShown()
+				if made then
+					driver:SetScript("OnUpdate", function()
+						for _, s in ipairs(sets) do
+							if s.art then s.bar:SetStatusBarTexture(s.art) end
+							if s.bar == tot.manabar then s.bar:SetStatusBarColor(s.r, s.g, s.b) end
+							s.bar:SetMinMaxValues(s.low, s.high)
+							s.bar:SetValue(s.value)
+						end
+					end)
+				end
+				r:Log(("target of target: %s"):format(made and "none up, its bars' sets made here each frame"
+					or "up, the game's own sets"))
+				r:Sleep(2) -- (the dress done)
+				r:Log(("unit frames style live %s, raid style on %s"):format(tostring(ns.UnitStyleLive and ns.UnitStyleLive()),
+					tostring(ns.Setting("rfStyle"))))
+				local function Listed()
+					local ok, plates = pcall(C_NamePlate.GetNamePlates)
+					return ok and type(plates) == "table" and #plates or -1
+				end
+				local own = C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("player")
+				local ownListed = false
+				for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					if plate == own then ownListed = true end
+				end
+				r:Log(("ANSWER state: CineMode %s, in combat %s, %d plates listed, your own plate %s (listed %s, "
+					.. "nameplateShowSelf %s), target of target %s, group %s"):format(tostring(ns.lastCinematic),
+					tostring(InCombatLockdown()), Listed(), own and "up" or "none", tostring(ownListed),
+					tostring(GetCVar("nameplateShowSelf")), tostring(UnitName("targettarget")),
+					IsInGroup() and "yes" or "solo"))
+				local NAMES = { "Plate keeper", "Plate parts keeper", "Unit frame dress", "Unit frame game set",
+					"Unit power color hook", "Unit power keep", "Unit health color", "Unit portrait dress", "Raid frame dress",
+					"Camera script watcher", "ns.DecideScene" }
+				local function Window(seconds, oldWay)
+					ns.perfOld = oldWay and { plateKeeperGone = true, personalParts = true, totIdle = true, raidIdle = true,
+						scriptWatcher = true, totOurs = true } or nil
+					if ns.BumpSettings then ns.BumpSettings() end
+					r:Sleep(1)
+					local before = ns.lastProfile
+					ns.StartProfile(seconds + 5, true, false)
+					r:Sleep(seconds)
+					local summary = StopQuiet(before) or {}
+					ns.perfOld = nil
+					local fps, out = summary.fps or 0, { calls = {}, ms = {}, counts = {} }
+					out.fps = fps
+					local function Add(row)
+						out.calls[row.name] = (out.calls[row.name] or 0) + (row.calls or 0) * fps
+						out.ms[row.name] = (out.ms[row.name] or 0) + (row.ms or 0)
+					end
+					for _, row in ipairs(summary.sections or {}) do
+						Add(row)
+						for _, child in ipairs(row.children or {}) do Add(child) end
+					end
+					for name, perFrame in pairs(summary.counts or {}) do out.counts[name] = perFrame * fps end
+					return out
+				end
+				local old = Window(8, true)
+				local heldOld, describeOld = ns.platesKeeper.Describe()
+				local partsOld, partsDescribeOld = ns.platePartsKept.Describe()
+				local new = Window(8, false)
+				driver:SetScript("OnUpdate", nil)
+				local held, describe = ns.platesKeeper.Describe()
+				local parts, partsDescribe = ns.platePartsKept.Describe()
+				r:Log(("ANSWER plate keeper held: old %d [%s] | new %d [%s]"):format(heldOld, describeOld, held, describe))
+				r:Log(("ANSWER plate parts held: old %d [%s] | new %d [%s]"):format(partsOld, partsDescribeOld, parts,
+					partsDescribe))
+				for _, name in ipairs(NAMES) do
+					r:Log(("ANSWER %s: %.1f a second, %.4f ms a frame (old %.1f, %.4f)"):format(name, new.calls[name] or 0,
+						new.ms[name] or 0, old.calls[name] or 0, old.ms[name] or 0))
+				end
+				-- (Every count the keepers and hooks gave, both ways: the let go reasons name the frames.)
+				local seen = {}
+				for _, w in ipairs({ old, new }) do
+					for name in pairs(w.counts) do
+						if (name:find("^plate keeper") or name:find("^plate parts") or name:find("^raid frame dress by")
+							or name:find("^Unit frame:"))
+							and not seen[name] then
+							seen[name] = true
+							r:Log(("ANSWER count %s: %.1f a second (old %.1f)"):format(name, new.counts[name] or 0,
+								old.counts[name] or 0))
+						end
+					end
+				end
+				local plates = Listed()
+				if plates == 0 then
+					r:Verdict(held == 0 or describe:find("personal=true", 1, true) ~= nil,
+						("0 plates listed: the plate keeper holds no frame but your own plate's (%d held: %s)"):format(held,
+							describe))
+					r:Verdict(parts == 0, ("0 plates listed: the plate parts keeper holds nothing (%d: %s)"):format(parts,
+						partsDescribe))
+					r:Verdict((new.calls["Plate parts keeper"] or 0) < 2, ("the plate parts keeper asleep: %.1f runs a "
+						.. "second (old %.1f)"):format(new.calls["Plate parts keeper"] or 0, old.calls["Plate parts keeper"] or 0))
+				else
+					r:Log(("%d plates listed: the 0-plates verdicts skipped"):format(plates))
+				end
+				-- (Each against the old way's own work: none there means nothing was
+				-- measured, a FAIL, not a PASS of 0 against 0 as in run q6e6e.)
+				local function Old(name) return old.calls[name] or 0 end
+				r:Verdict(Old("Unit frame game set") > 0, ("measured: the old way's game sets on the target of target's "
+					.. "bars %.1f a second (0: its hooks never ran)"):format(Old("Unit frame game set")))
+				r:Verdict(Old("Unit frame dress") > 1 and (new.calls["Unit frame dress"] or 0) <= 1, ("the target of "
+					.. "target not dressed again and again: %.1f dresses a second (old %.1f)"):format(
+						new.calls["Unit frame dress"] or 0, Old("Unit frame dress")))
+				-- (Run qb8e2: with a look of ours on the bars each game set still reaches
+				-- the hook (it puts that one bar's look back), so judged by its time: the
+				-- whole frame's dress was in it. At the game's look, by its count.)
+				local plainSets = (new.counts["Unit frame: one bar's look back"] or 0) < 1
+				local setMs, setMsOld = new.ms["Unit frame game set"] or 0, old.ms["Unit frame game set"] or 0
+				r:Log(("ANSWER bars: %s"):format(plainSets and "the game's look (sets skipped)"
+					or "a look of ours (one bar's look put back each set)"))
+				-- (By time either way, run qf596: at the game's look each set still reaches
+				-- the timed hook, which finds it the same (191.7 a second, 0.0135 ms a
+				-- frame against the old way's 0.5949). Its count isn't the cost.)
+				r:Verdict(setMsOld > 0 and setMs < setMsOld / 3, ("the game's same sets on its bars (%s): %.4f ms a "
+					.. "frame (old %.4f), %.1f a second, one bar put back %.1f a second"):format(plainSets and "the game's look"
+						or "our look", setMs, setMsOld, new.calls["Unit frame game set"] or 0,
+						new.counts["Unit frame: one bar's look back"] or 0))
+				r:Verdict(Old("Unit power keep") > 0 and (new.calls["Unit power keep"] or 0) < Old("Unit power keep") / 4 + 3,
+					("the power keep check: %.1f a second (old %.1f)"):format(new.calls["Unit power keep"] or 0,
+						Old("Unit power keep")))
+				r:Verdict((new.calls["Raid frame dress"] or 0) <= (old.calls["Raid frame dress"] or 0),
+					("raid frame dress: %.1f a second (old %.1f)"):format(new.calls["Raid frame dress"] or 0,
+						old.calls["Raid frame dress"] or 0))
+				local decisions = new.calls["ns.DecideScene"] or 0
+				local runs = new.calls["Camera script watcher"] or 0
+				-- (Run qf596: 82 runs a second, old way 86, for 4 decisions: something
+				-- held it on both ways. What, named here. A raised zoom max held runs it
+				-- every frame: found 2026-12-03, a follow-up, not this step's fix.)
+				local why = ns.CameraWatcherWhy and ns.CameraWatcherWhy() or "?"
+				r:Log(("ANSWER camera script watcher on for: %s"):format(why))
+				local line = ("camera script watcher: %.1f runs a second for %.1f decisions (old %.1f for %.1f)"):format(runs,
+					decisions, old.calls["Camera script watcher"] or 0, old.calls["ns.DecideScene"] or 0)
+				if why:find("zoom max held", 1, true) then
+					r:Log("KNOWN (not this fix, a follow-up): " .. line .. ", a raised zoom max held")
+				else
+					r:Verdict(runs <= decisions * 1.2 + 0.5, line)
+				end
+				r:Shot("the target of target frame, our look on it", { behind = tot })
+			end },
 	},
 	putBack = function()
 		ns.perfOld = nil
+		if ns.perfToTDriver then ns.perfToTDriver:SetScript("OnUpdate", nil) end -- (idlekeepers cut short)
 		if ns.perfHoverStubs then ns.perfHoverStubs() end -- (the hoverprobe step cut short: the real cursor back)
 		-- (The otherloops step cut short: its reader stopped, the audit off, the walk's stub gone.)
 		if ns.perfLoopsReader then

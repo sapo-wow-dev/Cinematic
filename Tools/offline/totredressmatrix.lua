@@ -46,14 +46,14 @@ local function ToTFrame()
 end
 
 -- luacheck: push ignore 111 112 113 121 122 212
-local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
 	F.Install(w)
 	rawset(_G, "CreateFontFamily", false)
 	ToTFrame()
 end)
 GetTime = function() return now end
 C_Timer.After = function(wait, fn) timers[#timers + 1] = { at = now + wait, fn = fn } end
-UnitExists = function(unit) return unit == "player" or unit == "target" or unit == "targettarget" end
+UnitExists = function(unit) return unit == "player" or unit == "target" or (unit == "targettarget" and who ~= "none") end
 UnitIsPlayer = function(unit) return unit == "player" or (unit == "targettarget" and who == "mage") end
 UnitClass = function(unit)
 	if unit == "targettarget" and who == "mage" then return "Mage", "MAGE" end
@@ -61,7 +61,10 @@ UnitClass = function(unit)
 end
 UnitReaction = function() return 2 end
 UnitName = function(unit)
-	if unit == "targettarget" then return who == "mage" and "Jaina" or "Kobold" end
+	if unit == "targettarget" then
+		if who == "none" then return nil end
+		return who == "mage" and "Jaina" or "Kobold"
+	end
 	return "Sapo"
 end
 RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
@@ -105,6 +108,16 @@ if Dress then
 end
 
 local db = ns.db
+-- (Settings written straight to db here: the settings stamp bumped with each
+-- refresh, as a settings change does, or UnitStyle's kept Live answer
+-- (ns.SettingsGate, 2026-12-03) stayed "nothing changed" and no cell dressed.)
+do
+	local refresh = ns.RefreshUnitStyle
+	ns.RefreshUnitStyle = function(...)
+		ns.settingsStamp = (ns.settingsStamp or 0) + 1
+		return refresh(...)
+	end
+end
 local tot = _G.TargetFrameToT
 local power, health, name = tot.manabar, tot.healthbar, tot.name
 
@@ -207,10 +220,13 @@ local cells = Matrix.Run({
 				for _, unit in ipairs({ "same", "new" }) do
 					local name = look == "off" and "1.00,0.82,0.00" or N[unit]
 					local after = set == "green" and (look == "theme" and P.theme.power or "game:1.00,1.00,1.00") or P[look][set]
-					local every = look == "theme" or (look == "colored" and set == "health")
+					-- (A bar with ours on it: was all of the frame dressed on every set
+					-- (every-frame). Now the same set again puts that one bar's look
+					-- back, so a few whole dresses, the look the same. 2026-12-03, run
+					-- qb8e2, OK'd by the user.)
 					list[#list + 1] = { ("look=%s set=%s unit=%s"):format(look, set, unit),
 						("now P=%s H=%s N=%s | after P=%s H=%s N=%s | dressed=%s"):format(P[look][set], H[look], name, after,
-							H[look], name, every and "every-frame" or look == "off" and "none" or "few") }
+							H[look], name, look == "off" and "none" or "few") }
 					-- (The page off: no restyle at all, nothing dressed. Audit 2026-11-25,
 					-- OK'd by the user: was "few".)
 				end
@@ -272,5 +288,101 @@ do
 	GCheck("power bar: 1000 value changes (the keep check) make under 10 KB", changes < 10, ("%.1f KB"):format(changes))
 	db.ufStyle = false
 	ns.RefreshUnitStyle()
+
+	-- Standing still with a target of target (2026-12-03 idle keepers): the game
+	-- sets the same fill, color and value on its bars every frame. Each set
+	-- queued a whole dress 0.2 s on, so the frame was dressed ~5 times a
+	-- second for nothing (0.22 ms each, /perf). Now the same again on a plain
+	-- bar, for the same unit, dresses nothing; a new target of target (UNIT_TARGET
+	-- target) or a changed set still does. Old way: ns.perfOld.totIdle.
+	-- (Reset drops the timers: a dress queued then stays "queued" for good and
+	-- no later set queues one. Its queue emptied first, as a real timer would.)
+	local refreshFn = Upvalue(ns.RefreshUnitStyle, "refresh")
+	local later = refreshFn and Upvalue(refreshFn, "later")
+	-- (theme: a theme's look on the bars, so each game set covers ours.)
+	-- (nobody: the frame's unit gone, UnitName nil, as in-game run q9e67's.)
+	local function Still(oldWay, change, theme, nobody)
+		Reset()
+		if nobody then who = "none" end
+		if later then wipe(later.queued) end
+		ns.perfOld = oldWay and { totIdle = true, totOurs = true } or nil
+		ns.ApplyStyleTheme(theme and "forge" or "game", true)
+		db.ufStyle, db.styleGeneral = true, true
+		local up2, steps2 = ns.PageSwitchOf and ns.PageSwitchOf("ufStyle"), 0
+		while up2 and steps2 < 10 do db[up2], up2, steps2 = true, ns.PageSwitchOf(up2), steps2 + 1 end
+		db.ufNameColor = "class"
+		if not theme then db.ufHealthColor = "game" end
+		ns.RefreshUnitStyle()
+		now = now + 3
+		RunTimers()
+		GameSet("power") -- (the first set after the refresh: seen once)
+		now = now + 1
+		RunTimers()
+		dressed = 0
+		local began = os.clock()
+		for i = 1, 120 do -- (two seconds of frames)
+			now = now + 1 / 60
+			RunTimers()
+			if change and i == 60 then
+				if change == "unit" then
+					who = "mage"
+					wow.Fire("UNIT_TARGET", "target")
+				else
+					power:SetStatusBarTexture("UI-HUD-UnitFrame-TargetofTarget-PortraitOn-Bar-Rage")
+				end
+			end
+			GameSet("power")
+			power:SetMinMaxValues(0, 100)
+			power:SetValue(50)
+		end
+		now = now + 0.5
+		RunTimers()
+		local spent = os.clock() - began
+		local count, look = dressed, Look()
+		ns.perfOld = nil
+		db.ufStyle = false
+		ns.RefreshUnitStyle()
+		return count, look, spent
+	end
+	local old = Still(true)
+	local new, look = Still(false)
+	GCheck("still, old way: the target of target dressed again and again", old >= 5, old .. " dresses in 2 s")
+	GCheck("still: the same sets every frame dress it no more", new == 0, new .. " dresses in 2 s")
+	GCheck("still: its look as the old way's", look:find("P=game:1.00,1.00,1.00", 1, true) ~= nil, look)
+	local unitNew, unitLook = Still(false, "unit")
+	GCheck("a new target of target mid-way: dressed, its name by class", unitNew >= 1
+		and unitLook:find("N=0.25,0.78,0.92", 1, true) ~= nil, unitNew .. " dresses, " .. unitLook)
+	local fillNew = Still(false, "fill")
+	GCheck("a new fill set mid-way: dressed again", fillNew >= 1, fillNew .. " dresses")
+
+	-- With a theme's look on the bars (2026-12-03, in-game run qb8e2): each of
+	-- the game's sets covers ours, and each dressed all of the frame, about
+	-- 2 a frame (138 a second at 69 fps). Now the same set again, for the same
+	-- unit, puts that one bar's look back. Old way: ns.perfOld.totOurs.
+	local oldOurs, oldOursLook, oldSpent = Still(true, nil, true)
+	local newOurs, newOursLook, newSpent = Still(false, nil, true)
+	print(("INFO theme, 2 s of the game's sets: %.1f ms old, %.1f ms new (the stand-in's, not the game's)"):format(oldSpent * 1000, newSpent * 1000))
+	GCheck("theme, old way: the whole frame dressed on every set", oldOurs >= 100, oldOurs .. " dresses in 2 s")
+	GCheck("theme: the same sets every frame dress the whole frame no more", newOurs == 0, newOurs .. " dresses in 2 s")
+	GCheck("theme: its look as the old way's, ours on the bar", newOursLook == oldOursLook
+		and newOursLook:find("P=ours", 1, true) ~= nil, newOursLook .. " / old " .. oldOursLook)
+	local unitOurs, unitOursLook = Still(false, "unit", true)
+	GCheck("theme: a new target of target mid-way: dressed, its name by class", unitOurs >= 1
+		and unitOursLook:find("N=0.25,0.78,0.92", 1, true) ~= nil, unitOurs .. " dresses, " .. unitOursLook)
+	local fillOurs = Still(false, "fill", true)
+	GCheck("theme: a new fill set mid-way: dressed again", fillOurs >= 1, fillOurs .. " dresses")
+
+	-- A frame with no unit (2026-12-03, in-game run q9e67: no target of target,
+	-- its bars set each frame): UnitName nil read as a new unit each set, so
+	-- every set dressed all of it, 2 a frame, at the game's look or ours. Now
+	-- no unit twice is the same. Old way: ns.perfOld.totIdle.
+	for _, theme in ipairs({ false, true }) do
+		local label = theme and "theme" or "game's look"
+		local oldNone = Still(true, nil, theme, true)
+		local newNone = Still(false, nil, theme, true)
+		GCheck(label .. ", no unit, old way: dressed on every set", oldNone >= 100, oldNone .. " dresses in 2 s")
+		GCheck(label .. ", no unit: the same sets dress it no more", newNone == 0, newNone .. " dresses in 2 s")
+	end
+	who = "npc"
 	if gfails > 0 or (cells and (cells.fails or 0) > 0) then os.exit(1) end
 end
