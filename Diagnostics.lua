@@ -444,6 +444,7 @@ function ns.SetOnUpdate(frame, fn, clear)
 	local wrapped = Protect(ProfiledLoop(fn, label), false, label, state)
 	-- (Timed already: ns.TimedFile's frames leave it as it is. Modules.lua.)
 	if ns.timedWrappers then ns.timedWrappers[wrapped] = true end
+	if ns.timedNames then ns.timedNames[wrapped] = ns.timedNames[fn] or ("loop " .. label) end -- (restloops' probe)
 	setLoops[frame] = { wrapped = wrapped, state = state }
 	frame:SetScript("OnUpdate", wrapped)
 end
@@ -519,6 +520,7 @@ function ns.FeatureLoop(frame, fn, wanted, every, clear)
 	local loop = { frame = frame, run = Protect(ProfiledLoop(fn, label), false, label, state), state = state, wanted = wanted, on = nil,
 		every = every }
 	if ns.timedWrappers then ns.timedWrappers[loop.run] = true end
+	if ns.timedNames then ns.timedNames[loop.run] = ns.timedNames[fn] or ("loop " .. label) end -- (restloops' probe)
 	if every then
 		loop.tick = function()
 			local now = GetTime()

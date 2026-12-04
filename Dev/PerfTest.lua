@@ -71,6 +71,10 @@
 --                 ms a frame); the new code profiled (why each pass ran, what
 --                 its timer passes changed, what the watch woke it for); every
 --                 faded frame still faded at the end
+--  restloops      standing still, CineMode on then off: every OnUpdate of ours
+--                 set on a shown frame (so running every frame), by its profiler
+--                 name, frame name and ns path; what kept the speed watch and
+--                 Quest cam up
 --  reststill      standing still asleep (2026-12-03, the rest sleep): in
 --                 CineMode, then out of it, each 10 s with the rest-sleep
 --                 fixes turned back (ns.perfOld) and 10 s as they are (our ms
@@ -3215,7 +3219,7 @@ ns.TestKit.Define({
 					flashTicker = true, targetTimer = true, nearEmpty = true, markSleep = true, nameScaleEmpty = true,
 					directorSleep = true, shoulderSleep = true, selfSelectHooks = true, triggersTicker = true, padGate = true,
 					cdmHooks = true, stacksSleep = true, glowEvents = true, manaCostWindow = true, rangeKick = true,
-					combatTextEvents = true, serverHook = true }
+					combatTextEvents = true, serverHook = true, chatCopies = true }
 				local function Wake()
 					if ns.WakeTick then ns.WakeTick("bench") end
 					if ns.WakeSpeedWatch then ns.WakeSpeedWatch("bench") end
@@ -3257,8 +3261,12 @@ ns.TestKit.Define({
 				end
 				local function Dev(name)
 					local file = tostring(name):match("([%w_]+)%.lua") or ""
+					-- (The measurement's own: the test's box (Frames.lua's, "Test kit
+					-- box"), the recording's loop and its page's timer, each every
+					-- frame of the recording. Runs q4350, q6e70, qff3e.)
 					return file:find("Test$") or file:find("^TestKit") or file:find("^TestQueue") or file:find("Probe$")
-						or file == "ErrorWindow" or file == "PerfTest"
+						or file == "ErrorWindow" or file == "PerfTest" or file == "Profiler" or file == "ProfilerPage"
+						or name == "Test kit box"
 				end
 				local function Recorded(label, seconds)
 					local before = ns.lastProfile
@@ -3348,6 +3356,98 @@ ns.TestKit.Define({
 				if results.onOld and results.onNew then
 					r:Verdict(results.onNew <= results.onOld, ("CineMode on costs no more than with the fixes turned back: %s")
 						:format(Pair(results.onOld, results.onNew)))
+				end
+			end },
+		-- Every OnUpdate of ours set on a shown frame at rest, by name, 2026-12-03
+		-- (reststill's rows "Frames.lua OnUpdate", Quest cam, the Camera speed
+		-- watch ran every frame in run q4350; the bench can't make the game's
+		-- state, so where each comes from was not known). Standing still, CineMode
+		-- on then off: every frame (EnumerateFrames) whose own OnUpdate is set and
+		-- that's shown, which runs it every frame, with its profiler name
+		-- (ns.timedNames), its frame's name and where ns holds it; and what kept
+		-- the speed watch and Quest cam up (their probes). No CPU recording.
+		{ key = "restloops", title = "standing still: every OnUpdate of ours on a shown frame, by name, in CineMode and out",
+			seconds = 30, handsOff = true, say = "Stand still out of a fight, mouse and keys untouched; about 25 s.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				-- (Where ns holds each frame, two levels down: built once a scan.)
+				local function Paths()
+					local at = {}
+					local function IsFrame(v) return type(v) == "table" and type(v.GetObjectType) == "function" end
+					for k, v in pairs(ns) do
+						if IsFrame(v) then
+							at[v] = at[v] or ("ns." .. tostring(k))
+						elseif type(v) == "table" and k ~= "db" then
+							for k2, v2 in pairs(v) do
+								if IsFrame(v2) then at[v2] = at[v2] or ("ns." .. tostring(k) .. "." .. tostring(k2)) end
+							end
+						end
+					end
+					return at
+				end
+				local function Scan(label)
+					local at, names, ours, others = Paths(), ns.timedNames or {}, {}, 0
+					local frame = EnumerateFrames()
+					while frame do
+						local ok, fn = pcall(function()
+							if frame:IsForbidden() or not frame:IsVisible() then return nil end
+							local meta = getmetatable(frame)
+							local index = meta and meta.__index
+							local get = type(index) == "table" and index.GetScript
+								or type(index) == "function" and index(frame, "GetScript")
+							return get and get(frame, "OnUpdate") -- (the game's own: not ns.TimedFile's, which hands back the handler)
+						end)
+						if ok and fn then
+							local name = names[fn]
+							if name or at[frame] then
+								local okName, debugName = pcall(frame.GetDebugName, frame)
+								ours[#ours + 1] = ("%s | frame %s | %s"):format(tostring(name or "? (not a timed wrapper)"),
+									okName and tostring(debugName) or "?", at[frame] or "not on ns")
+							else
+								others = others + 1
+							end
+						end
+						frame = EnumerateFrames(frame)
+					end
+					table.sort(ours)
+					r:Log(("%s: %d OnUpdate(s) of ours on shown frames (%d others', the game's or addons')"):format(label,
+						#ours, others))
+					for _, line in ipairs(ours) do r:Log("    " .. line) end
+					r:Log(("  speed watch: asleep %s, kept up by: %s"):format(
+						tostring(ns.SpeedWatchAsleep and ns.SpeedWatchAsleep()),
+						tostring(ns.SpeedWatchWhy and ns.SpeedWatchWhy() or "no probe")))
+					r:Log(("  Quest cam: %s"):format(tostring(ns.QuestCamBusyWhy and ns.QuestCamBusyWhy() or "no probe")))
+					r:Log(("  mouse: on the camera %s, pressed %s, mouselook %s, mouseover %s; the pad gate %s"):format(
+						tostring(ns.IsMouseOnCamera and ns.IsMouseOnCamera()),
+						tostring(ns.MouseCameraPressed and ns.MouseCameraPressed()),
+						tostring(IsMouselooking and IsMouselooking()), tostring(UnitExists("mouseover")),
+						tostring(ns.PadCameraLive and ns.PadCameraLive())))
+					return ours
+				end
+				r:Prompt("Hands off: standing still about 25 s (CineMode on, then off).", nil, 30, nil, true)
+				r:Sleep(8)
+				local on = Scan("a CineMode on")
+				local off
+				if Cinematic_ToggleCineMode then
+					Cinematic_ToggleCineMode()
+					local snoozed = Within(r, 5, function() return not ns.lastCinematic end)
+					ns.settleCheckSnoozed = snoozed or nil -- (cut short: putBack lets go of the snooze)
+					if snoozed then
+						r:Sleep(8)
+						off = Scan("b CineMode off")
+						ns.settleCheckSnoozed = nil
+						Cinematic_ToggleCineMode()
+						Within(r, 5, function() return ns.lastCinematic end)
+					else
+						r:Log("CineMode didn't go off: the off scan left out")
+					end
+				end
+				r:Verdict(#on == 0, ("CineMode on: no OnUpdate of ours on a shown frame at rest (%d)"):format(#on))
+				if off then
+					r:Verdict(#off == 0, ("CineMode off: no OnUpdate of ours on a shown frame at rest (%d)"):format(#off))
 				end
 			end },
 		-- The camera director's guard, 2026-12-03: run q9a59 had it alone at

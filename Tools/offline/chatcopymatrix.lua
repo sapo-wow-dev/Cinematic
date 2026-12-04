@@ -44,7 +44,11 @@ end
 local PeekWindow = Upvalue(ns.ChatTestPeek, "PeekWindow")
 local PeekLine = PeekWindow and Upvalue(PeekWindow, "PeekLine")
 local ShowCopy = PeekLine and Upvalue(PeekLine, "ShowCopy")
-local Watch = ShowCopy and Upvalue(ShowCopy, "OnCopyWatch")
+-- (The watch itself, looked at once: since 2026-12-03 ShowCopy wakes it
+-- through ns.WakeChatCopies, its loop made once at load.)
+local copyLoop = ns.WakeChatCopies and Upvalue(ns.WakeChatCopies, "copyLoop")
+local Watch = ShowCopy and (Upvalue(ShowCopy, "OnCopyWatch")
+	or (copyLoop and copyLoop.run and function() copyLoop.run(nil, 0) end))
 
 -- A game chat window: its lines (newest last, 128 kept), alpha and scroll.
 local MAX_LINES = 128

@@ -9996,7 +9996,10 @@ function ns.PadTestBox(text, sub, r, g, b)
 				self:SetPoint("TOP", UIParent, "TOP", 0, -120)
 			end
 		end
-		box:SetScript("OnUpdate", function(self, elapsed)
+		-- (Named: the perf bench's rest rows leave the test's own box out, as
+		-- its profiler rows. It was "Frames.lua OnUpdate", every frame of every
+		-- test, run qff3e 2026-12-03.)
+		box:SetScript("OnUpdate", ns.Profiled("Test kit box", function(self, elapsed)
 			self.clockWait = (self.clockWait or 0) - elapsed
 			if self.clockWait > 0 then return end
 			self.clockWait = 0.25
@@ -10006,7 +10009,7 @@ function ns.PadTestBox(text, sub, r, g, b)
 			local had = self.clock:GetText()
 			self.clock:SetText(ok and line or "")
 			if (had or "") ~= (self.clock:GetText() or "") then self:Fit() end
-		end)
+		end))
 		ns.padTestBox = box
 	end
 	box:SetScale(UIParent:GetEffectiveScale())
@@ -15912,6 +15915,9 @@ function ns.UpdateFrames(cinematic, elapsed)
 			local duration
 			entry.fadeCastEnd = nil
 			if target > entry.alpha then
+				-- (A chat window coming up: a copied chat line on it watched every
+				-- frame meanwhile, UI/Chat.lua. Nothing while no copy's up.)
+				if entry.group == "chat" and ns.WakeChatCopies then ns.WakeChatCopies() end
 				if castLeft and listShown and not hovered[row] then
 					-- (The time for a whole fade at the pace that ends with the cast.)
 					duration = castLeft > 0 and castLeft / (1 - entry.alpha) or ns.db.combatFadeInTime

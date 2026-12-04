@@ -745,8 +745,28 @@ local SWAP_AT = 0.98 -- how far up the window is when a copy on its lines goes
 -- ns.CHAT_HOVER_FADE_IN, Frames.lua) and go once it's up, so the words never
 -- dim; when they don't (a newer line came in under the copied one) they go
 -- in a quick fade as soon as the window starts coming up.
+-- (Every frame only while it matters, 2026-12-03, the rest sleep: a window
+-- coming up under a copy (the frames pass wakes it, ns.WakeChatCopies) or a
+-- copy in its quick fade, and COPY_FAST after a wake or a new line. Else a
+-- look every COPY_SLOW, or at a copy's end if sooner: up 61% of frames
+-- standing still in a city, 0.019 ms a frame, run q4350. A window coming up
+-- some other way (UIParent's alpha) is seen at the next slow look.
+-- ns.perfOld.chatCopies: every frame while a copy's up, as before.)
+local COPY_FAST, COPY_SLOW = 0.3, 0.25
+local copyLoop = { run = nil, up = false, fastUntil = 0, lookAt = nil }
+local function CopyLoopOn(on)
+	if (copyWatch:GetScript("OnUpdate") ~= nil) ~= on then
+		copyWatch:SetScript("OnUpdate", on and copyLoop.run or nil)
+	end
+end
+-- (The slow look: one function, no closure a look; through the loop's
+-- protected wrapper, so an error counts toward its breaker as before.)
+local function SlowCopyLook()
+	copyLoop.lookAt = nil
+	if copyLoop.up and copyWatch:GetScript("OnUpdate") == nil then copyLoop.run(copyWatch, 0) end
+end
 local function WatchCopies()
-	local now, any = GetTime(), false
+	local now, any, moving, due = GetTime(), false, false, math.huge
 	for chatFrame, copy in pairs(lineCopies) do
 		if copy.frame:IsShown() then
 			local alpha = WindowAlpha(chatFrame) or 1
@@ -768,12 +788,41 @@ local function WatchCopies()
 			else
 				copy.frame:SetAlpha(fade)
 				any = true
+				if copy.quickFrom or rise > 0.02 then moving = true end
+				if copy.untilTime < due then due = copy.untilTime end
 			end
 		end
 	end
-	if not any then ns.SetOnUpdate(copyWatch, nil) end
+	copyLoop.up = any
+	if not any then
+		CopyLoopOn(false)
+		return
+	end
+	if moving or now < copyLoop.fastUntil or (ns.perfOld and ns.perfOld.chatCopies) then
+		CopyLoopOn(true)
+		return
+	end
+	CopyLoopOn(false)
+	local at = math.min(now + COPY_SLOW, due)
+	if not copyLoop.lookAt or at < copyLoop.lookAt then
+		copyLoop.lookAt = at
+		-- (A frame at least: a copy's end a hair away looked again at once, round after round.)
+		C_Timer.After(math.max(0.02, at - now), SlowCopyLook)
+	end
 end
 local OnCopyWatch = ns.Profiled("Chat line copies", WatchCopies)
+-- (Its protected loop made once, then off: put back and taken off as above.)
+ns.SetOnUpdate(copyWatch, OnCopyWatch)
+copyLoop.run = copyWatch:GetScript("OnUpdate")
+copyWatch:SetScript("OnUpdate", nil)
+-- A chat window starting to come up (the frames pass, Frames.lua), or a new
+-- copy: every frame for COPY_FAST. Nothing while no copy's up.
+function ns.WakeChatCopies()
+	if not copyLoop.up then return end
+	copyLoop.fastUntil = GetTime() + COPY_FAST
+	CopyLoopOn(true)
+end
+function ns.ChatCopiesLooping() return copyWatch:GetScript("OnUpdate") ~= nil end -- (tests)
 
 -- Whether two frames cover some of the same screen (false if unreadable).
 local function Overlap(a, b)
@@ -820,9 +869,10 @@ local function ShowCopy(chatFrame, line, r, g, b, text)
 	local newest = count and count > 0 and chatFrame.GetMessageInfo and chatFrame:GetMessageInfo(count)
 	copy.count = Plain(newest) and newest == line and count or nil
 	copy.mark = copy.count and WindowMark(chatFrame) or nil
-	-- (Set once till it's cleared: set per chat line, each made a new
+	-- (Its loop made once, at load: set per chat line, each made a new
 	-- protected wrapper, as FadeDetached's walk did.)
-	if copyWatch:GetScript("OnUpdate") == nil then ns.SetOnUpdate(copyWatch, OnCopyWatch) end
+	copyLoop.up = true
+	ns.WakeChatCopies()
 end
 
 -- Whether a peek shows just its line (the setting, with the Chat page on).

@@ -104,6 +104,22 @@ local loopFrame = CF("Frame")
 ns.SetOnUpdate(loopFrame, function() end)
 local loop = loopFrame:GetScript("OnUpdate")
 Check(loop ~= nil and ns.timedWrappers[loop], "ns.SetOnUpdate's loop on a timed frame isn't wrapped twice")
+-- Each wrapper's row name kept (ns.timedNames: /cine debug perf restloops
+-- names every frame's OnUpdate by it, 2026-12-03).
+local plainUpdate = function() end
+frame:SetScript("OnUpdate", plainUpdate)
+Check(ns.timedNames[Installed(frame, "OnUpdate")] == "Test.lua OnUpdate", ("a plain OnUpdate's name kept (%s)")
+	:format(tostring(ns.timedNames[Installed(frame, "OnUpdate")])))
+Check(ns.timedNames[profiled] == "Already named", "ns.Profiled's name kept")
+Check(type(ns.timedNames[loop]) == "string" and ns.timedNames[loop]:find("^loop ") ~= nil,
+	("ns.SetOnUpdate's loop named by where it was set (%s)"):format(tostring(ns.timedNames[loop])))
+local namedLoopFrame = CF("Frame")
+ns.SetOnUpdate(namedLoopFrame, ns.Profiled("Named loop", function() end))
+Check(ns.timedNames[namedLoopFrame:GetScript("OnUpdate")] == "Named loop", "ns.SetOnUpdate's loop keeps its ns.Profiled name")
+local featureFrame = CF("Frame")
+ns.FeatureLoop(featureFrame, ns.Profiled("Named feature", function() end), function() return true end)
+Check(ns.timedNames[featureFrame:GetScript("OnUpdate")] == "Named feature", "ns.FeatureLoop's loop keeps its ns.Profiled name")
+frame:SetScript("OnUpdate", nil)
 
 -- While recording.
 ns.StartProfile(30, true)

@@ -48,6 +48,10 @@ do
 	-- director whenever GetScript ~= its own froze the game; the check found
 	-- ns.WakeOrbit's the same.)
 	local originals = setmetatable({}, { __mode = "k" })
+	-- ([wrapper] = its profiler row's name: /cine debug perf restloops lists
+	-- every frame's OnUpdate by it. One write a wrapper made, nothing a call.)
+	local timedNames = setmetatable({}, { __mode = "k" })
+	ns.timedNames = timedNames
 	local TIMED_SCRIPTS = { OnEvent = true, OnUpdate = true, OnShow = true, OnHide = true, OnSizeChanged = true,
 		OnValueChanged = true, OnAttributeChanged = true }
 
@@ -56,7 +60,7 @@ do
 			if not ns.profiling then return fn(...) end
 			return ns.ProfileRun(name, fn, ...)
 		end
-		timedWrappers[wrapped], originals[wrapped] = true, fn
+		timedWrappers[wrapped], originals[wrapped], timedNames[wrapped] = true, fn, name
 		return wrapped
 	end
 	-- (An OnEvent: a row for each event, its name made once.)

@@ -243,6 +243,7 @@ function ns.Profiled(name, fn)
 		return Run(name, fn, ...)
 	end
 	wrappers[wrapped] = true
+	if ns.timedNames then ns.timedNames[wrapped] = name end -- (restloops' probe, Modules.lua)
 	return wrapped
 end
 
