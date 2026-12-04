@@ -497,6 +497,79 @@ local function TurnCamera(way, speed)
 	if way == "left" then pcall(MoveViewLeftStart, speed) elseif way == "right" then pcall(MoveViewRightStart, speed) end
 end
 
+-- A play recording (the play steps), as ns.ProfilerCommand makes it: the
+-- settings pages still waiting made first, then seconds recorded. Kept as the
+-- Profiler page's last (saved on the reload: analyze.py --all archives it).
+-- fn(r) runs while it records. Its headline and frames over 5 ms by owner
+-- (Profiler.lua NoteFrameEnd) go in the log. Returns the summary, or nil.
+local function PlayRecording(r, seconds, fn)
+	if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+	if not ns.ProfilerCommand then return r:Skip("no Profiler page (ProfilerPage.lua)") end
+	r:Set("profilerDetailed", false) -- (normal, not deep: the real cost)
+	ns.ProfilerCommand(tostring(seconds))
+	if not Within(r, 90, function() return ns.IsProfiling() end) then
+		return r:Fail("the recording didn't start in 90 s")
+	end
+	local plates = C_NamePlate and C_NamePlate.GetNamePlates and #C_NamePlate.GetNamePlates() or 0
+	r:Log(("recording %d s: CineMode %s, %d plates, in combat %s"):format(seconds, tostring(ns.lastCinematic), plates,
+		tostring(InCombatLockdown())))
+	fn(r)
+	Within(r, seconds + 30, function() return not ns.IsProfiling() end)
+	local p = ns.lastProfile
+	if not (p and p.lines and not ns.IsProfiling()) then return r:Fail("no recording at the end") end
+	local logging
+	for _, line in ipairs(p.lines) do
+		if line:find("^cpu profile") or line:find("^measured") or line:find("^frames with measured")
+			or line:find("^game's profiler") or line:find("^at the ") then
+			r:Log(line)
+		end
+		if line:find("^frames over 5 ms") then logging = true
+		elseif not line:find("^    ") then logging = false end
+		if logging then r:Log(line) end
+	end
+	r:Log(("ANSWER recording finished %s: fps %.0f, ours %.3f ms a frame (Tools/perf/history/<client>-%s.json)")
+		:format(tostring(p.finished), p.fps or 0, p.total or 0, tostring(p.finished)))
+	r:Verdict(p.spikeOwners ~= nil, "the recording names owners of its frames over 5 ms")
+	return p
+end
+
+-- The 12-03 fight spike fixes' old ways (ns.perfOld keys): the ring's tooltips
+-- all in one look, CVar writes of the same value, the unit frame parts in the
+-- fight's end frame, enemy names off as the fight ends (the Calm Timer).
+local FIGHT_FIXES = { "ringTipAll", "cvarSameWrite", "partsRegenNow", "namesDropAtCalm" }
+
+-- A fight anywhere, its own recording (60 s from the fight's start). The
+-- settings pages still waiting are made before it (as the recording would),
+-- so their builds don't land in the fight. (The playfight steps.)
+local function FightRecording(r)
+	if ns.MakeLazyPagesSoon then
+		local made = false
+		if ns.MakeLazyPagesSoon("a CPU recording", nil, function() made = true end) then
+			r:Prompt("Hands off: the settings pages still waiting are being made first.", nil, 20, nil, true)
+			Within(r, 90, function() return made end)
+		end
+	end
+	if not InCombatLockdown() then
+		r:WaitFor("Your turn: start a fight (any mob, anywhere). The recording starts with it.",
+			{ events = { "PLAYER_REGEN_DISABLED" } })
+	end
+	local fights = 0
+	local p = PlayRecording(r, 60, function()
+		r:Prompt("Your turn: keep fighting, one mob after another, for a minute.", nil, 60)
+		local untilAt = GetTime() + 60
+		local was = true
+		while GetTime() < untilAt and ns.IsProfiling() do
+			local now = InCombatLockdown()
+			if now and not was then fights = fights + 1 end
+			was = now
+			r:Sleep(0.5)
+		end
+	end)
+	if p then
+		r:Log(("ANSWER fights started after the first: %d"):format(fights))
+	end
+end
+
 local function TrackerEntry()
 	local tracker = _G.ObjectiveTrackerFrame
 	for _, entry in ipairs(ns.managed or {}) do
@@ -4089,9 +4162,58 @@ ns.TestKit.Define({
 				end
 				r:Shot("the target of target frame, our look on it", { behind = tot })
 			end },
+		-- Real play, a normal recording (as /cine profiler 120), 2026-12-03 spike
+		-- hunt: 40 s standing still, 40 s walking with the mouse moving, 40 s in
+		-- a fight, in a city with plates and CineMode on. Its frames over 5 ms by
+		-- owner (Profiler.lua NoteFrameEnd) go in the log; the recording is kept
+		-- as the Profiler page's last (saved on the reload: analyze.py --all).
+		-- (q689f: the fight in the same 2 minutes meant leaving the city mid-run,
+		-- "hard to go from city to a fight": the fight is its own step, playfight.)
+		{ key = "play", title = "real play in a city recorded 80 s: standing, walking; frames over 5 ms by owner",
+			seconds = 85,
+			say = "In a city with nameplates around: stand still 40 s, then walk about moving the mouse 40 s.",
+			run = function(r)
+				local since = GetTime() - (ns.profilerLoadedAt or 0)
+				if since < 30 then
+					r:Prompt("Hands off: waiting for the UI's first 30 s to pass (its builds left out).", nil, 30 - since, nil, true)
+					r:Sleep(30 - since)
+				end
+				PlayRecording(r, 80, function()
+					r:Prompt("Hands off: stand still (1 of 2).", nil, 40, nil, true)
+					r:Sleep(40)
+					r:Prompt("Your turn: walk about and move the mouse around (2 of 2).", nil, 40)
+					r:Sleep(40)
+				end)
+			end },
+		-- A fight anywhere, its own recording (60 s from the fight's start).
+		-- The settings pages still waiting are made before it (as the recording
+		-- would), so their builds don't land in the fight.
+		-- (The same with the 12-03 spike fixes turned back, ns.perfOld: the ring's
+		-- tooltips all at a fight's end, CVar writes of the same value, the unit
+		-- frame parts at once, enemy names off as the fight ends: FIGHT_FIXES.
+		-- Before playfight, so the new code's recording is the
+		-- one kept as the Profiler page's last.)
+		{ key = "playfightold", title = "real play in a fight recorded 60 s, the spike fixes turned back (old code)",
+			seconds = 65,
+			say = "Go anywhere with mobs; start a fight and fight a few one after another for a minute.",
+			run = function(r)
+				ns.perfOld = ns.perfOld or {}
+				for _, key in ipairs(FIGHT_FIXES) do ns.perfOld[key] = true end
+				r:Log("OLD CODE: ns.perfOld " .. table.concat(FIGHT_FIXES, ", "))
+				FightRecording(r)
+				for _, key in ipairs(FIGHT_FIXES) do ns.perfOld[key] = nil end
+			end },
+		{ key = "playfight", title = "real play in a fight recorded 60 s, wherever you are; frames over 5 ms by owner",
+			seconds = 65,
+			say = "Go anywhere with mobs; start a fight and fight a few one after another for a minute.",
+			run = function(r)
+				if ns.perfOld then for _, key in ipairs(FIGHT_FIXES) do ns.perfOld[key] = nil end end
+				FightRecording(r)
+			end },
 	},
 	putBack = function()
 		ns.perfOld = nil
+		ns.plateCastProbe = nil -- (the fightcost step cut short)
 		if ns.perfToTDriver then ns.perfToTDriver:SetScript("OnUpdate", nil) end -- (idlekeepers cut short)
 		if ns.perfHoverStubs then ns.perfHoverStubs() end -- (the hoverprobe step cut short: the real cursor back)
 		-- (The otherloops step cut short: its reader stopped, the audit off, the walk's stub gone.)

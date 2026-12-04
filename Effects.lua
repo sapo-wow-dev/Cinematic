@@ -1473,8 +1473,15 @@ do
 		InteractiveNPCs = { "FriendlyNPCs" }, Friends = { "Friends" }, FriendlyMinions = { "FriendlyMinions" },
 		Enemies = { "Enemies" }, EnemyMinions = { "EnemyMinions" },
 	}
+	-- (Through the Calm Timer too, as the plates are (the kinds' up just
+	-- after a fight: their fight ticks or their place's). 2026-12-03, the
+	-- user's OK: enemy names went off at each fight's end while their plates
+	-- stayed up, and back at the next pull, 12 name settings written in two
+	-- frames (~0.5 ms each, recording forever-1796346838). Now they go when the
+	-- plates do. ns.perfOld.namesDropAtCalm: off at the fight's end, as before.)
 	local function KindShown(kind, inCombat)
 		return (inCombat and ShownInFights(kind)) or KeptHere(kind)
+			or (not (ns.perfOld and ns.perfOld.namesDropAtCalm) and ns.FightLingering() and ShownInFights(kind)) or false
 	end
 	function ns.plates.NamesOnPlates(key, inCombat)
 		if key == "AllNPCs" then

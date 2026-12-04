@@ -229,6 +229,12 @@ end
 -- tooltip 4 times a second, release review 2026-11-23, fix card
 -- 2026-11-23-cdm-ring-size-miss.md. Not kept for good: the text can come late.)
 local TIP_RETRY = 10
+-- (One hidden tooltip a look, 2026-12-03 spike hunt: in a fight none is
+-- built, so as it ended every buff with no size was due at once, each read
+-- twice (absorb, charges) for each rank: one 2.4-2.5 ms look at every fight's
+-- end, recording forever-1796346838. The rest wait for the next frame's look
+-- (tipBudget.pending: Update asks for it). ns.perfOld.ringTipAll: all at once.)
+local tipBudget = { left = math.huge, pending = false }
 -- (One reader per kind of number: the absorb, the charges. Each its own kept
 -- numbers and tooltip misses.)
 local function Reader(parse)
@@ -243,8 +249,15 @@ local function Reader(parse)
 		end
 		if not size and not InCombatLockdown() then
 			local missed = tipMissed[id]
-			if not missed or GetTime() - missed >= TIP_RETRY then
+			if (not missed or GetTime() - missed >= TIP_RETRY) and tipBudget.left <= 0 then
+				tipBudget.pending = true -- (this look's one spent: the next frame's)
+			elseif not missed or GetTime() - missed >= TIP_RETRY then
+				tipBudget.left = tipBudget.left - 1
+				-- (Timed while profiling: run qd368 still had 1.1-1.8 ms looks at a
+				-- fight's end with one tooltip; which part of it is this.)
+				local started = ns.profiling and debugprofilestop()
 				local okTip, found = pcall(TooltipSize, id, parse)
+				if started then ns.ProfileAdd("Drain ring: hidden tooltip", debugprofilestop() - started, 0, started) end
 				size = okTip and found or nil
 				tipMissed[id] = not size and GetTime() or nil
 			end
@@ -689,6 +702,8 @@ local function Update()
 	end
 	stats.updates = stats.updates + 1
 	stats.noSize = false
+	tipBudget.left = (ns.perfOld and ns.perfOld.ringTipAll) and math.huge or 1
+	tipBudget.pending = false
 	ns.EachCooldownIcon(function(icon, id, bar)
 		if bar ~= "BuffIconCooldownViewer" then return end
 		local ok, err = pcall(Show, icon, id)
@@ -700,6 +715,10 @@ local function Update()
 			end
 		end
 	end, true)
+	-- (A tooltip left for the next look: on the next frame, one each, till none is due.
+	-- Outside a look, the page's reads: no limit, as before.)
+	tipBudget.left = math.huge
+	if tipBudget.pending and ns.CooldownRingSoon then ns.CooldownRingSoon("size budget") end
 end
 ns.CooldownRingUpdate = Update
 
@@ -763,6 +782,7 @@ local function Soon(why)
 	ns.NoteLoopWake("Drain ring watcher", why)
 	C_Timer.After(0, SoonRun)
 end
+ns.CooldownRingSoon = Soon -- (Update: a tooltip left for the next look)
 if ns.OnCooldownViewerChange then ns.OnCooldownViewerChange(function() Soon("viewer hook") end) end
 watcher:SetScript("OnEvent", function(_, event, unit, _, spellID)
 	if event == "PLAYER_REGEN_ENABLED" then return Soon("fight over") end

@@ -593,6 +593,37 @@ def slow_calls(rec):
     return out
 
 
+OWNER_RE = re.compile(r"^    (.+): (\d+) frames \((\d+) over 16 ms\), average ([\d.]+) ms, worst ([\d.]+) ms$")
+
+
+def spike_owners(rec):
+    """Frames over 5 ms by owner (Profiler.lua, since 2026-12-03): {"ours": [...],
+    "game": [...], "frames": [lines]}, each owner {name, n, over16, avg, worst}."""
+    out = {"ours": [], "game": [], "frames": []}
+    block = None
+    for line in rec.get("lines") or []:
+        if line.startswith("frames over 5 ms by owner, ours"):
+            block = "ours"
+            continue
+        if line.startswith("frames over 5 ms by owner, the game's"):
+            block = "game"
+            continue
+        if line.startswith("frames over 5 ms, slowest first"):
+            block = "frames"
+            continue
+        if not line.startswith("    "):
+            block = None
+            continue
+        if block == "frames":
+            out["frames"].append(line.strip())
+        elif block:
+            m = OWNER_RE.match(line)
+            if m:
+                out[block].append({"name": m.group(1), "n": int(m.group(2)), "over16": int(m.group(3)),
+                                   "avg": float(m.group(4)), "worst": float(m.group(5))})
+    return out
+
+
 def game_spikes(rec):
     for line in rec.get("lines") or []:
         m = re.search(r"Over1Ms (\d+), Over5Ms (\d+), Over10Ms (\d+)", line)
@@ -852,7 +883,8 @@ def analyze(rec, history, index, top):
         m["defs"] = index.find(m["name"])
     return {"real": real, "game": game, "overhead": overhead, "frame_ms": frame_ms, "ranked": ranked,
             "oneoffs": oneoffs,
-            "slows": slows, "trend": trend, "kind": kind, "spikes": game_spikes(rec), "counts": counts(rec)}
+            "slows": slows, "trend": trend, "kind": kind, "spikes": game_spikes(rec), "counts": counts(rec),
+            "owners": spike_owners(rec)}
 
 
 def suggestions(m, rec):
@@ -1063,6 +1095,24 @@ def report(rec, res, cov_missing, top):
                 s["at"], s["section"], s["ms"], "fight" if s["combat"] else "calm", s["mode"],
                 ", GC ran" if s["gc"] else "", ", ".join("%s %.1f" % p for p in s["parts"]) or "no timed parts"))
         add("")
+    owners = res.get("owners") or {}
+    if owners.get("ours") or owners.get("game"):
+        add("## Frames over 5 ms by owner")
+        add("")
+        for key, label in (("game", "The game's figure (what its meter counts)"), ("ours", "Our timers' figure")):
+            if owners.get(key):
+                add("%s:" % label)
+                add("")
+                for o in owners[key]:
+                    add("- %s: %d frames (%d over 16 ms), average %.1f ms, worst %.1f ms" % (
+                        o["name"], o["n"], o["over16"], o["avg"], o["worst"]))
+                add("")
+        if owners.get("frames"):
+            add("Worst frames:")
+            add("")
+            for f in owners["frames"]:
+                add("- " + f)
+            add("")
     if res["counts"]:
         add("## Counts")
         add("")
@@ -1375,6 +1425,19 @@ def selftest():
                                                         "count old style: 0.250 a frame"]})
     if abs(got.get("frames pass down: totems", 0) - 3 / 9600) > 1e-9 or got.get("old style") != 0.25:
         bad.append("counts: %r" % got)
+    # Frames over 5 ms by owner (Profiler.lua's lines, 2026-12-03; as profilerspikeowners.lua makes them).
+    got = spike_owners({"lines": [
+        "frames over 5 ms by owner, ours figure (the frame's biggest section > its part with the most own time):",
+        "    A > B: 2 frames (1 over 16 ms), average 9.0 ms, worst 17.5 ms",
+        "frames over 5 ms by owner, the game's figure (the frame's biggest section > its part with the most own time):",
+        "    (not timed: the game counted it, no timer of ours did): 1 frames (0 over 16 ms), average 9.0 ms, worst 9.0 ms",
+        "frames over 5 ms, slowest first (sections over 0.3 ms, own time of their parts):",
+        "    at 1.0 s: ours 6.0 ms, the game's 6.0 ms, out of combat, CineMode, owner A > B: A 6.0 (own: B 4.0, A 2.0)",
+        "count x: 0.1 a frame"]})
+    if ([(o["name"], o["n"], o["over16"], o["worst"]) for o in got["ours"]] != [("A > B", 2, 1, 17.5)]
+            or got["game"][0]["name"] != "(not timed: the game counted it, no timer of ours did)"
+            or len(got["frames"]) != 1 or not got["frames"][0].startswith("at 1.0 s")):
+        bad.append("spike owners: %r" % got)
     print("selftest: %s" % ("PASS" if not bad else "FAIL\n  " + "\n  ".join(bad)))
     return not bad
 

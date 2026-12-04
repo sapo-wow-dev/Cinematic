@@ -3513,12 +3513,32 @@ function ns.NoteOwnSpeed(cvar, value)
 	end
 end
 
+-- (A write of the value it has already: not sent, 2026-12-03 spike hunt. At
+-- each fight's end and the next pull 2 of the 6 enemy name writes were
+-- 0 -> 0 (log 20:13:29, recording forever-1796346838), each a SetCVar the
+-- game pays for in that one frame. The game sends no CVAR_UPDATE for one, so
+-- nothing of ours or another addon's waited on it. ns.perfOld.cvarSameWrite:
+-- written as before.)
+local function SameCVar(cvar, value)
+	if ns.perfOld and ns.perfOld.cvarSameWrite then return false end
+	local now = GetCVar(cvar)
+	return now ~= nil and value ~= nil and tostring(now) == tostring(value)
+end
+ns.SameCVarValue = SameCVar -- (offline: Tools/offline/cvarsamewrite.lua)
+
 local function WriteCVar(cvar, value)
 	-- (pcall: a write that errors still lets the flag go, or the held
 	-- settings' change check above stayed off for the session. The error
 	-- goes on to the caller as before.)
 	writingCVar = true
+	-- (The game's own time for it, while profiling: 2026-12-03, about 0.5 ms
+	-- a name setting at a fight's change, untimed till now.)
+	local started = ns.profiling and debugprofilestop()
 	local ok, err = pcall(SetCVar, cvar, value)
+	if started then
+		ns.ProfileAdd("SetCVar (the game's)", debugprofilestop() - started, 0, started)
+		ns.ProfileCount("CVar writes")
+	end
 	writingCVar = false
 	if not ok then error(err, 0) end
 	for _, hook in ipairs(ns.cvarWrittenHooks) do
@@ -3620,7 +3640,7 @@ function ns.ApplyCVarSet(set, want)
 				end
 				ns.LogDetail("cvar", ("%s %s -> %s"):format(cvar, tostring(original), tostring(value)))
 				ns.NoteOwnSpeed(cvar, value)
-				WriteCVar(cvar, value)
+				if not SameCVar(cvar, value) then WriteCVar(cvar, value) end
 				if set.playerWins then
 					heldCVars[cvar:lower()] = { name = cvar, value = value, keep = set.keep }
 				end
@@ -3631,7 +3651,7 @@ function ns.ApplyCVarSet(set, want)
 			if theirs ~= nil then
 				ns.LogDetail("cvar", ("%s -> %s (still held: %s)"):format(cvar, tostring(theirs),
 					tostring(other.label)))
-				WriteCVar(cvar, theirs)
+				if not SameCVar(cvar, theirs) then WriteCVar(cvar, theirs) end
 				if other.playerWins then
 					heldCVars[cvar:lower()] = { name = cvar, value = theirs, keep = other.keep }
 				end
@@ -3640,7 +3660,7 @@ function ns.ApplyCVarSet(set, want)
 			heldCVars[cvar:lower()] = nil
 			if ns.db.savedCVars[cvar] ~= nil then
 				ns.LogDetail("cvar", ("%s back to %s"):format(cvar, tostring(ns.db.savedCVars[cvar])))
-				WriteCVar(cvar, ns.db.savedCVars[cvar])
+				if not SameCVar(cvar, ns.db.savedCVars[cvar]) then WriteCVar(cvar, ns.db.savedCVars[cvar]) end
 				ns.db.savedCVars[cvar] = nil
 			end
 		end
@@ -6584,10 +6604,21 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		-- Snap back instantly when a fight starts rather than waiting for a tick.
 		-- This fires just before combat lockdown starts, which is the last chance
 		-- to restore nameplate settings until the fight ends.
+		-- (Its parts timed while profiling: 2026-12-03 spike hunt, 4.4 ms here
+		-- at each pull with nothing under it named.)
+		local started = ns.profiling and debugprofilestop()
 		ns.ShowPlatesNow()
+		if started then
+			local now = debugprofilestop()
+			ns.ProfileAdd("fight start: plates up", now - started, 0, started)
+			started = now
+		end
 		ns.StopOrbitNow()
 		if ns.StaysInCombat() then
 			ns.UpdateCVarsForFight()
+			if started then
+				ns.ProfileAdd("fight start: camera and settings", debugprofilestop() - started, 0, started)
+			end
 		else
 			lastBusy = GetTime()
 			ns.plates.LetGoForFight()

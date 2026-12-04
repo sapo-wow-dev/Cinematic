@@ -69,7 +69,8 @@ local EDGE = 0.005 -- (ms: a part's start read a call before or after its caller
 -- still running as it was reported, holds no part, and has no own time of its
 -- own to name. 2026-11-30: taken as ending as reported, Frames.lua's parts
 -- added up at the end of a pass came out holding the wrong ones.)
-local function SlowOwn(name, ms)
+-- (Each one's own time, biggest first: { {name, ms}, ... }, the section's too.)
+local function OwnList(name, ms)
 	local kids = run.kids
 	for i, kid in ipairs(kids) do
 		-- (its parent: the smallest other part around it; ties to the one that ended first)
@@ -107,6 +108,10 @@ local function SlowOwn(name, ms)
 		if not kid.point then list[#list + 1] = { kid[1], kid.own } end
 	end
 	table.sort(list, function(a, b) return a[2] > b[2] or (a[2] == b[2] and a[1] < b[1]) end)
+	return list
+end
+local function SlowOwn(name, ms)
+	local list = OwnList(name, ms)
 	local out = {}
 	for _, item in ipairs(list) do
 		if item[2] < KID_MS or #out >= SLOW_PARTS then break end
@@ -132,11 +137,113 @@ local function NoteSlow(name, ms, kb)
 	table.sort(slow, function(a, b) return a.ms > b.ms end)
 	slow[SLOW_KEEP + 1] = nil
 end
+
+-- Who owns each frame over 5 ms (2026-12-03: the slow calls named only
+-- sections over 8 ms, and a frame over 5 is often several smaller ones, or
+-- time the game counted and no timer of ours did). Each section over
+-- FRAME_PART_MS that ran in the frame is kept (two frames' worth: the game's
+-- figure is for the frame before), with, from OWN_MS, the part whose own time
+-- was biggest. A frame's owner is its biggest section > that part. Profiling
+-- only: nothing runs here otherwise.
+local FRAME_PART_MS, OWN_MS, SPIKE_MS, SPIKE_KEEP, FRAME_ROWS = 0.3, 1, 5, 25, 6
+local NOT_TIMED = "(not timed: the game counted it, no timer of ours did)"
+local function NoteFramePart(name, ms)
+	local list = run.frameNow
+	local n = list.n + 1
+	local entry = list[n]
+	if not entry then
+		entry = {}
+		list[n] = entry
+	end
+	list.n = n
+	entry.name, entry.ms, entry.part, entry.own = name, ms, nil, nil
+	if ms >= OWN_MS and #run.kids > 0 then
+		local own = OwnList(name, ms)
+		entry.own = own
+		if own[1] and own[1][1] ~= name then entry.part = own[1][1] end
+	end
+end
+local function FrameOwner(list)
+	local best
+	for i = 1, list.n do
+		if not best or list[i].ms > best.ms then best = list[i] end
+	end
+	if not best then return "(no section over 0.3 ms)" end
+	return best.part and (best.name .. " > " .. best.part) or best.name
+end
+local function Tally(owners, owner, ms)
+	local o = owners[owner]
+	if not o then
+		o = { n = 0, ms = 0, worst = 0, over16 = 0 }
+		owners[owner] = o
+	end
+	o.n, o.ms = o.n + 1, o.ms + ms
+	if ms > o.worst then o.worst = ms end
+	if ms > 16 then o.over16 = o.over16 + 1 end
+end
+-- (A frame over 5 ms kept to list: its sections, biggest first, each with its
+-- parts' own time. Only the SPIKE_KEEP worst.)
+local function NoteSpikeFrame(list, ms, game, owner)
+	local frames = run.spikeFrames
+	local worst = math.max(ms, game or 0)
+	if #frames >= SPIKE_KEEP and worst <= frames[#frames].ms then return end
+	local rows = {}
+	for i = 1, list.n do rows[i] = list[i] end
+	table.sort(rows, function(a, b) return a.ms > b.ms end)
+	local parts = {}
+	for i = 1, math.min(#rows, FRAME_ROWS) do
+		local row = rows[i]
+		local text = ("%s %.1f"):format(row.name, row.ms)
+		if row.own then
+			local own = {}
+			for _, item in ipairs(row.own) do
+				if item[2] < KID_MS or #own >= 3 then break end
+				own[#own + 1] = ("%s %.1f"):format(item[1], item[2])
+			end
+			if #own > 0 then text = text .. " (own: " .. table.concat(own, ", ") .. ")" end
+		end
+		parts[#parts + 1] = text
+	end
+	frames[#frames + 1] = { ms = worst, text = ("at %.1f s: ours %.1f ms, the game's %s, %s, %s, owner %s: %s"):format(
+		GetTime() - run.startedAt, ms, game and ("%.1f ms"):format(game) or "?",
+		InCombatLockdown() and "in combat" or "out of combat", ns.lastCinematic and "CineMode" or "normal UI", owner,
+		#parts > 0 and table.concat(parts, ", ") or "(no section over 0.3 ms)") }
+	table.sort(frames, function(a, b) return a.ms > b.ms end)
+	frames[SPIKE_KEEP + 1] = nil
+end
+-- The frame just ended (ours: ms) and the game's figure for the one before
+-- (game, covered: the bigger of our two windows), then the lists turned over.
+local function NoteFrameEnd(ms, game, covered)
+	local now, prev = run.frameNow, run.framePrev
+	local ownerNow
+	if ms > SPIKE_MS then
+		ownerNow = FrameOwner(now)
+		Tally(run.owners, ownerNow, ms)
+	end
+	local gameOwner
+	if game and game > SPIKE_MS then
+		local list = (run.prevMs0 or 0) > ms and prev or now
+		gameOwner = (game - covered > 2.5) and NOT_TIMED or FrameOwner(list)
+		Tally(run.gameOwners, gameOwner, game)
+		if (run.prevMs0 or 0) > ms then
+			-- (the frame before: kept already when it was over 5 by our count)
+			if (run.prevMs0 or 0) <= SPIKE_MS then NoteSpikeFrame(prev, run.prevMs0, game, gameOwner) end
+		elseif ms <= SPIKE_MS then
+			NoteSpikeFrame(now, ms, game, gameOwner)
+		end
+	end
+	if ownerNow then NoteSpikeFrame(now, ms, game, ownerNow) end
+	run.prevMs0 = ms
+	run.frameNow, run.framePrev = prev, now
+	prev.n = 0
+end
 local function Record(name, isSection, ms, kb, parentName, nested, started, point)
 	local stat
 	if isSection then
 		stat = Stat(sections, name)
 		run.frameMs = run.frameMs + ms
+		-- (before NoteSlow: it sorts the parts, and OwnList reads their order)
+		if ms >= FRAME_PART_MS then NoteFramePart(name, ms) end
 		if ms >= SLOW_MS then NoteSlow(name, ms, kb) end
 		wipe(run.kids)
 	else
@@ -489,6 +596,29 @@ local function BuildReport()
 			Add("    %s", slow.text)
 		end
 	end
+	-- (Frames over 5 ms by owner: Tools/perf/analyze.py reads these lines.)
+	for _, which in ipairs({ { run.owners, "ours" }, { run.gameOwners, "the game's" } }) do
+		local owners, names = which[1], {}
+		for owner in pairs(owners) do names[#names + 1] = owner end
+		if #names > 0 then
+			table.sort(names, function(a, b)
+				return owners[a].ms > owners[b].ms or (owners[a].ms == owners[b].ms and a < b)
+			end)
+			Add("frames over %d ms by owner, %s figure (the frame's biggest section > its part with the most own time):",
+				SPIKE_MS, which[2])
+			for _, owner in ipairs(names) do
+				local o = owners[owner]
+				Add("    %s: %d frames (%d over 16 ms), average %.1f ms, worst %.1f ms", owner, o.n, o.over16,
+					o.ms / o.n, o.worst)
+			end
+		end
+	end
+	if #run.spikeFrames > 0 then
+		Add("frames over %d ms, slowest first (sections over 0.3 ms, own time of their parts):", SPIKE_MS)
+		for _, frame in ipairs(run.spikeFrames) do
+			Add("    %s", frame.text)
+		end
+	end
 	local countNames = {}
 	for name in pairs(counts) do
 		countNames[#countNames + 1] = name
@@ -514,7 +644,7 @@ local function Summary(lines)
 		startState = run.startState, endState = State(), worst = run.worst, spikes = run.spikes,
 		sinceLogin = run.sinceLogin,
 		overhead = run.overhead, overheadIn = run.overheadIn, sections = {}, total = 0, kb = 0, finished = time(),
-		deep = run.deep, counts = {} }
+		deep = run.deep, counts = {}, spikeOwners = { ours = run.owners, game = run.gameOwners } }
 	-- (The counts a frame too, ns.ProfileCount: the perf test's idle step logs
 	-- what kept the tick busy from them.)
 	for name, n in pairs(counts) do summary.counts[name] = n / frames end
@@ -600,6 +730,7 @@ function ns.StartProfile(seconds, quiet, deep)
 		game = { addon = 0, overall = 0, app = 0 }, gameFrames = 0, gameSpikes = {}, worstGap = 0,
 		startState = State(), quiet = quiet, deep = deep,
 		kids = {}, slow = {}, startedAt = GetTime(), sinceLogin = GetTime() - loadedAt,
+		frameNow = { n = 0 }, framePrev = { n = 0 }, owners = {}, gameOwners = {}, spikeFrames = {},
 	}
 	if deep then
 		WrapAll()
@@ -634,6 +765,7 @@ ns.SetOnUpdate(watcher, function(_, elapsed)
 	if run.first then
 		-- (The first update only starts the count: the frame before was partly unmeasured.)
 		run.first, run.frameMs = false, 0
+		run.frameNow.n = 0
 		return
 	end
 	-- The work measured since the last update: one frame's worth.
@@ -667,6 +799,7 @@ ns.SetOnUpdate(watcher, function(_, elapsed)
 			end
 			if gap > run.worstGap then run.worstGap = gap end
 		end
+		NoteFrameEnd(ms, addon, covered)
 		if addon > 5 then
 			local why = covered > 5 and "game's frame over 5 ms: ours over 5 too"
 				or gap > 2.5 and "game's frame over 5 ms: half or more not timed" or "game's frame over 5 ms: ours a part"
@@ -677,6 +810,7 @@ ns.SetOnUpdate(watcher, function(_, elapsed)
 			run.game[kind] = run.game[kind] + (GameMetric(kind, "LastTime") or 0)
 		end
 	end
+	if not addon then NoteFrameEnd(ms) end
 	if GetTime() >= run.endsAt then
 		ns.StopProfile()
 	end

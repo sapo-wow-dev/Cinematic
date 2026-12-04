@@ -17904,6 +17904,16 @@ do
 	watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 	-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
 	watcher:SetScript("OnEvent", ns.Profiled("Unit frame parts events", function(_, event)
+		-- (A fight's end: on the next frame, 2026-12-03 spike hunt. Its whole
+		-- apply (0.7-0.8 ms) sat in the fight's end frame with the update
+		-- tick's, the CVars' and the ring's (8-9 ms frames, recording
+		-- forever-1796346838). Nothing of it is protected once the fight is
+		-- over; the focus's target of target's mouse comes a frame later.
+		-- ns.perfOld.partsRegenNow: at once, as before.)
+		if event == "PLAYER_REGEN_ENABLED" and not (ns.perfOld and ns.perfOld.partsRegenNow) then
+			ns.TimedAfter("Frames.lua", 0, ns.ApplyUnitFrameParts)
+			return
+		end
 		ns.ApplyUnitFrameParts()
 		if event == "PLAYER_ENTERING_WORLD" then
 			ns.TimedAfter("Frames.lua", 0, ns.ApplyUnitFrameParts)
