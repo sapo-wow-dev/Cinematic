@@ -135,7 +135,10 @@ function ns.SkipLevelToast(manager)
 	local info = type(toast) == "table" and toast.toastInfo
 	local kind = Enum.EventToastEventType and Enum.EventToastEventType.LevelUp
 	if not (type(info) == "table" and kind and info.eventType == kind) then return false end
-	if ns.IsSuspended() or not ns.CardOn("levelUp") then return false end
+	-- (WoW Forever only, as made; and only when the card may show here and
+	-- now, its Show in row read: else no card comes and the game's stays.
+	-- Release review 2026-12-03.)
+	if ns.isRetail or ns.IsSuspended() or not ns.CardAllowed("levelUp") then return false end
 	-- (In a fight with its In a fight on Don't show, no card comes: the game's stays.)
 	local fight = ns.db.cardFight_levelUp
 	if fight ~= "show" and fight ~= "wait" and ns.Flag(UnitAffectingCombat("player")) then return false end
