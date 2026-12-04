@@ -83,6 +83,18 @@ local LOOKS = {
 				test = function(db) return V(db, "rangeLookYou") == "trail:arc" end })),
 		R.Group("Motion", Fade("Trail")),
 	} },
+	-- (The reticle, 2026-12-04: its rows drop off a step at a time; Line, the
+	-- art's weight as the rings'; Fade, each row's fall.)
+	{ "Reticle", L["Reticle"], "rangeLookReticle", {
+		Group("Look", Common("Reticle"),
+			R.Slider("rangeLookReticleSize", L["Size"], 50, 300, 10, "%", { scale = 100, tip = L["How big it is."] }),
+			R.Choice("rangeLookReticleLine", L["Line"], RING_LINES, { tip = L["How thick its lines are."] }),
+			R.Slider("rangeLookReticleMost", L["Most rows"], 1, 4, 1, nil, { tip = L["The most rows it shows, one per step."] })),
+		R.Group("Place",
+			R.Slider("rangeLookReticleRise", L["Rise"], -60, 160, 1, "px", { tip = L["How far up its top row sits."] }),
+			R.Slider("rangeLookReticleSpacing", L["Spacing"], 6, 30, 1, "px", { tip = L["Space between its rows."] })),
+		R.Group("Motion", Fade("Reticle", L["How long each row takes to fall away, or come back."])),
+	} },
 	{ "RippleYou", L["Ripple under you"], "rangeLookRippleYou", (Ripple("RippleYou")) },
 	-- (Click: its ring and its line, two ticks, each its own style since
 	-- 2026-12-03, the user: "didnt we separate?" Named as their ticks.)

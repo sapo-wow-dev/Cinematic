@@ -204,7 +204,7 @@ Run(0.1)
 Check(Ids(env.checksOn) == "116", "back to the chevron: Fireball's check off (" .. Ids(env.checksOn) .. ")")
 
 -- Each look's draw: no garbage, and only its own frames touched.
-local LOOKS = { "rangeLookTrail:dots", "rangeLookTrail:chevrons", "rangeLookTrail:arc", "rangeLookBrackets",
+local LOOKS = { "rangeLookTrail:dots", "rangeLookTrail:chevrons", "rangeLookTrail:arc", "rangeLookReticle", "rangeLookBrackets",
 	"rangeLookEdgeWarm", "rangeLookEdgeHaze",
 	"rangeLookLetterbox", "rangeLookEdgeTop", "rangeLookBreathe", "rangeLookLean" }
 local regions = env.Regions()
@@ -260,6 +260,10 @@ local function NothingOn(name, label)
 	local st, hint = RL.State(), S()
 	local lit = 0
 	for _, t in ipairs(RL.frames.pips) do if env.Visible(t) and (rawget(t, "_a") or 1) > 0.05 then lit = lit + 1 end end
+	-- (The reticle's rows, hooks and dot: 2026-12-04.)
+	for _, list in ipairs({ RL.frames.retRows, RL.frames.retHooks, { RL.frames.retDot } }) do
+		for _, t in ipairs(list) do if env.Visible(t) and (rawget(t, "_a") or 1) > 0.05 then lit = lit + 1 end end
+	end
 	local k = Eased(name)
 	return hint.foe == false and not st.plateShown and k == 0 and lit == 0 and not st.breathedOut and st.leanShare == 0,
 		("%s: %s (foe %s, why %s, plate %s, eased %.2f, trail lit %d, breathed %s, lean %.2f)"):format(name, label,

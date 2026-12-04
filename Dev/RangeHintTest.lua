@@ -360,6 +360,178 @@ ns.TestKit.Define({
 				rangeHintBorder = "mark", rangeHintScale = 2, rangeHintTextSize = 1.5 })
 			RH.Demo(0)
 		end },
+		-- The reticle (Under you's Reticle, 2026-12-04, the user: "each row drops
+		-- off one at a time", "i dont want it looking cheap"): its art loads, then
+		-- the Test walk in three times, a shot each at a moment worth seeing
+		-- (three rows; a row falling; the lock and its glint), every frame of
+		-- the walks sampled by a ticker: never two rows on their way at once,
+		-- the farthest goes first, the hooks close in, gone after. Its Fade 0.8
+		-- and the lock twice as long, so a shot (1.5 s after it's asked) lands
+		-- inside them. No target needed: hands off.
+		{ key = "reticle", title = "Reticle: rows drop off a step at a time, then the lock", handsOff = true, seconds = 30,
+			run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and RL.frames) then return r:Fail("Visions/RangeLooks.lua not loaded") end
+			local probe = UIParent:CreateTexture(nil, "BACKGROUND")
+			probe:Hide()
+			local base = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\RangeArt_"
+			local bad, count = {}, 0
+			for _, weight in ipairs({ "thin", "normal", "bold" }) do
+				local pieces = { "reticlehook_" .. weight, "reticledot_" .. weight }
+				for i = 1, 4 do pieces[#pieces + 1] = "reticlerow" .. i .. "_" .. weight end
+				for _, piece in ipairs(pieces) do
+					for _, layer in ipairs({ "_core", "_rim" }) do
+						probe:SetTexture(nil)
+						local ok, set = pcall(probe.SetTexture, probe, base .. piece .. layer)
+						count = count + 1
+						if not ok or set == false or probe:GetTexture() == nil then bad[#bad + 1] = piece .. layer end
+					end
+				end
+			end
+			probe:SetTexture(nil)
+			r:Verdict(#bad == 0, ("every reticle art file loads (%d, %d not: %s)"):format(count, #bad, table.concat(bad, ", ")))
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("handleRangeHint", true)
+			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
+			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
+			r:Set("rangeLookYou", "reticle")
+			r:Set("tabOn:Range Hint/looks:1", true)
+			r:Set("rangeLookReticleFade", 0.8)
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			ns.RangeLooksRefresh()
+			r:Verdict(RL.On("rangeLookReticle") and not RL.On("rangeLookMark"), "Reticle picked: on, the mark off")
+			RL.SlowOneShots(2)
+			local F = RL.frames
+			local rows, hooks, dot, glint = F.retRows, F.retHooks, F.retDot, F.retGlint
+			-- The sampler: every 0.03 s while the walks play.
+			local most, midFall, shift, glow, sampled = 0, false, 0, 0, 0
+			local sampler = C_Timer.NewTicker(0.03, function()
+				sampled = sampled + 1
+				local moving = 0
+				for i = 1, 4 do
+					local a = rows[i]:GetAlpha()
+					if a > 0.03 and a < 0.97 then
+						moving = moving + 1
+						if i >= 2 and rows[i - 1]:GetAlpha() > 0.97 and RL.State().k > 0 then midFall = true end
+					end
+				end
+				most = math.max(most, moving)
+				local okP, x = pcall(function() local _, _, _, px = hooks[1]:GetPoint(1) return px end)
+				if okP and x then shift = math.max(shift, x) end
+				glow = math.max(glow, glint:GetAlpha())
+			end)
+			local function Walk(at, label, ground)
+				RL.Test(true)
+				r:Sleep(at)
+				r:Log(("%s: rows %.2f %.2f %.2f %.2f, top %.2f, dot %.2f, glint %.2f"):format(label, rows[1]:GetAlpha(),
+					rows[2]:GetAlpha(), rows[3]:GetAlpha(), rows[4]:GetAlpha(), hooks[1]:GetAlpha(), dot:GetAlpha(),
+					glint:GetAlpha()))
+				r:Shot("Reticle: " .. label, { behind = { RH.frame }, pad = 90, color = ground })
+				r:WaitFor(nil, { handsOff = true, check = function() return not RL.Testing() end })
+				r:Sleep(1)
+			end
+			r:Prompt("Hands off: the reticle's walk in, three times", nil, 30, nil, true)
+			-- (Captured 1.5 s after asked: three rows at 1.5 on light ground;
+			-- row two half fallen at 3.3; the glint's peak at about 5.5.)
+			Walk(0, "three steps out, light ground", { 0.86, 0.87, 0.9, 1 })
+			Walk(1.8, "row two falling", { 0.30, 0.36, 0.26, 1 })
+			Walk(3.95, "the lock and its glint", { 0.30, 0.36, 0.26, 1 })
+			sampler:Cancel()
+			RL.SlowOneShots(1)
+			r:Log(("sampled %d frames: most rows moving at once %d, hook shift %.1f px, glint %.2f"):format(sampled, most,
+				shift, glow))
+			r:Verdict(sampled > 100 and most == 1, ("one row on its way at a time (most at once: %d)"):format(most))
+			r:Verdict(midFall, "a row went while the row above it stayed whole (the farthest first)")
+			r:Verdict(shift > 1, ("into range: the hooks closed in on the dot (%.1f px)"):format(shift))
+			r:Verdict(glow > 0.3, ("into range: a glint (%.2f)"):format(glow))
+			-- After the walk: back to your real target. (Run q2244: a mob was
+			-- targeted two steps out, and the top row and two rows were up, as
+			-- they should be; this read "none left" as if there were no target.)
+			local hint = RH.State()
+			local out = hint.foe == true and hint.out == true and hint.why ~= "too close"
+			local want = out and math.min(4, hint.steps or 0) or 0
+			local lit = 0
+			for i = 1, 4 do if rows[i]:IsVisible() and rows[i]:GetAlpha() > 0.5 then lit = lit + 1 end end
+			local topUp = hooks[1]:IsVisible() and hooks[1]:GetAlpha() > 0.5 and dot:GetAlpha() > 0.5
+			r:Log(("after the walk: target foe %s, out %s, why %s, steps %s; rows lit %d, top %s, glint %.2f, watching %s")
+				:format(tostring(hint.foe), tostring(hint.out), tostring(hint.why), tostring(hint.steps), lit,
+				tostring(topUp), glint:GetAlpha(), tostring(RL.State().watching)))
+			r:Verdict(lit == want and topUp == out and glint:GetAlpha() < 0.02,
+				("after the walk: as your target is (%s): %d row(s), top %s"):format(
+				out and (want .. " step(s) out") or "none out of range", lit, tostring(topUp)))
+		end },
+		-- The reticle with the range answer flipping at the edge (the user,
+		-- 2026-12-04: "the animation when you come in range is a bit glitchy";
+		-- their log: in, out 0.8 s later, in 0.2 s after). On a real enemy (your
+		-- one action: target one, any distance), stand-in answers: one step out,
+		-- in, out mid-lock, in again. Every frame sampled: the hooks and the top
+		-- row move smoothly (the old lock snapped them back in one frame).
+		{ key = "reticleflip", title = "Reticle: in, out, in again at the edge, no jumps", run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and RL.frames) then return r:Fail("Visions/RangeLooks.lua not loaded") end
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("handleRangeHint", true)
+			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
+			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
+			r:Set("rangeLookYou", "reticle")
+			r:Set("tabOn:Range Hint/looks:1", true)
+			r:Set("rangeLookReticleSize", 1)
+			r:Set("rangeLookReticleFade", ns.DEFAULTS.rangeLookReticleFade)
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			ns.RangeLooksRefresh()
+			RL.SlowOneShots(1)
+			if not (ns.RangeTargetOK and ns.RangeTargetOK()) then
+				r:WaitFor("Target any enemy (any distance; no need to fight it)", { check = function()
+					return ns.RangeTargetOK and ns.RangeTargetOK()
+				end })
+			end
+			r:Prompt("Hands off: the reticle, in and out at the edge", nil, 8, nil, true)
+			local F = RL.frames
+			local hook, rows = F.retHooks[1], F.retRows
+			local function HookX()
+				local ok, x = pcall(function() local _, _, _, px = hook:GetPoint(1) return px end)
+				return ok and x or 0
+			end
+			RH.FakeSteps(1, 1)
+			RH.Fake(false)
+			r:Sleep(1.2)
+			local up = hook:IsVisible() and hook:GetAlpha() > 0.9 and rows[1]:GetAlpha() > 0.9
+			r:Verdict(up, ("one step out: the top row and one row up (top %.2f, row %.2f)"):format(hook:GetAlpha(),
+				rows[1]:GetAlpha()))
+			-- Each frame: how fast the hooks and the top row's fade moved.
+			local lastX, lastA, fastX, fastA, widest, frames, slowest = HookX(), hook:GetAlpha(), 0, 0, 0, 0, 0
+			local watcher = CreateFrame("Frame")
+			watcher:SetScript("OnUpdate", function(_, elapsed)
+				if elapsed <= 0 then return end
+				local x, a = HookX(), hook:GetAlpha()
+				frames, slowest = frames + 1, math.max(slowest, elapsed)
+				fastX = math.max(fastX, math.abs(x - lastX) / elapsed)
+				fastA = math.max(fastA, math.abs(a - lastA) / elapsed)
+				widest = math.max(widest, x)
+				lastX, lastA = x, a
+			end)
+			RH.Fake(true)
+			r:Sleep(0.4)
+			local closed = widest
+			RH.Fake(false)
+			r:Sleep(0.25)
+			RH.Fake(true)
+			r:Sleep(2)
+			watcher:SetScript("OnUpdate", nil)
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
+			r:Log(("%d frames (slowest %.0f ms): hooks fastest %.0f px/s, top row's fade fastest %.1f a second, closed %.1f px")
+				:format(frames, slowest * 1000, fastX, fastA, closed))
+			r:Verdict(closed > 2, ("in: the hooks were closing when it went out again (%.1f px)"):format(closed))
+			-- (Smooth: the spring's fastest is about 40 px/s, the top row's fade
+			-- about 4 a second, offline. A one-frame snap of 4 px is 120+ px/s
+			-- even at 30 fps; a pop to full, 15+ a second.)
+			r:Verdict(fastX < 100, ("the hooks never jump (fastest %.0f px/s)"):format(fastX))
+			r:Verdict(fastA < 10, ("the top row never pops (fastest %.1f a second)"):format(fastA))
+			r:Verdict(hook:GetAlpha() < 0.02 and rows[1]:GetAlpha() < 0.02, "in range at last: the lock played out, it's gone")
+		end },
 		-- Each part's Enable off on the real mark (the Studio editor's Enable
 		-- writes this switch, "tabOn:Range Hint Style/look:<n>"): that part
 		-- gone, not back to its default. Run qfbef never switched one off,

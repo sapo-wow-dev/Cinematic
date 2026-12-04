@@ -17894,7 +17894,7 @@ local function CreateRangeHintPanel()
 			-- the user 2026-12-03; "spell", the mark as the spell's icon, a choice
 			-- of its own the same day.)
 			none = L["None"], chevron = L["Mark"], spell = L["Spell icon"], ["trail:dots"] = L["Trail of dots"],
-			["trail:chevrons"] = L["Trail of chevrons"], ["trail:arc"] = L["Arc of dots"],
+			["trail:chevrons"] = L["Trail of chevrons"], ["trail:arc"] = L["Arc of dots"], reticle = L["Reticle"],
 			brackets = L["Lock-on brackets"],
 			warm = L["Warm edge"], haze = L["Focus pull"], letterbox = L["Letterbox squeeze"], top = L["Top edge"],
 			breathe = L["Camera breathes"], lean = L["Camera leans"],
@@ -17951,7 +17951,7 @@ local function CreateRangeHintPanel()
 		-- each in-range tick, opening Range Look Style on that look (the user,
 		-- 2026-12-02: "each setting gets its own style page with an easy link").
 		-- None picked: greyed. With Style left out: hidden (no page).
-		local LOOK_OF = { chevron = "chevron", spell = "spell", brackets = "rangeLookBrackets",
+		local LOOK_OF = { chevron = "chevron", spell = "spell", reticle = "rangeLookReticle", brackets = "rangeLookBrackets",
 			warm = "rangeLookEdgeWarm", haze = "rangeLookEdgeHaze", letterbox = "rangeLookLetterbox",
 			top = "rangeLookEdgeTop", breathe = "rangeLookBreathe", lean = "rangeLookLean" }
 		local function LookOf(value)

@@ -313,6 +313,10 @@ function env.Regions()
 	Add("clickLayer", F.clickLayer, "frame")
 	for i, t in ipairs(F.pips) do Add("pip" .. i, t, "rangeLookTrail") end
 	for i, t in ipairs(F.ringsYou) do Add("ringYou" .. i, t, "rangeLookRippleYou") end
+	for i, t in ipairs(F.retHooks) do Add("retHook" .. i, t, "rangeLookReticle") end
+	Add("retDot", F.retDot, "rangeLookReticle")
+	for i, t in ipairs(F.retRows) do Add("retRow" .. i, t, "rangeLookReticle") end
+	Add("retGlint", F.retGlint, "rangeLookReticle")
 	for i, t in ipairs(F.corners) do Add("corner" .. i, t, "rangeLookBrackets") end
 	for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do Add("warm" .. side, F.warm[side], "rangeLookEdgeWarm") end
 	Add("haze", F.haze, "rangeLookEdgeHaze")

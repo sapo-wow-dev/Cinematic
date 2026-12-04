@@ -644,6 +644,153 @@ Tick(0.5)
 RL.Test()
 Check(not RL.Testing(), "Test clicked again: stopped")
 
+-- The reticle (2026-12-04, the user: "each row drops off one at a time", "i
+-- dont want it looking cheap"): an Under you choice, the chevron gone with
+-- it; a row per step under its top row; the farthest row goes first, one
+-- row moving at a time, falling as it fades; into range, its hooks close
+-- on the dot with a glint, then it's gone; its art set once, not each frame.
+do
+	local R = F.retRows
+	local hooks, dot, glint = F.retHooks, F.retDot, F.retGlint
+	for _, t in ipairs(R) do Track(t) end
+	for _, t in ipairs({ hooks[1], hooks[2], dot, glint }) do Track(t) end
+	local rowY, hookX, sets = {}, {}, 0
+	for i, t in ipairs(R) do
+		local place = t.SetPoint
+		t.SetPoint = function(self, point, to, rel, x, y) rowY[i] = y; return place(self, point, to, rel, x, y) end
+	end
+	local placeHook = hooks[1].SetPoint
+	hooks[1].SetPoint = function(self, point, to, rel, x, y) hookX[1] = x; return placeHook(self, point, to, rel, x, y) end
+	local setTex = R[1].SetTexture
+	R[1].SetTexture = function(self, ...) sets = sets + 1; return setTex(self, ...) end
+	local dotTex
+	local setDot = dot.SetTexture
+	dot.SetTexture = function(self, path, ...) dotTex = path; return setDot(self, path, ...) end
+	ns.db.rangeLookYou, ns.db.rangeLookRippleYou = "reticle", false
+	ns.RangeLooksRefresh()
+	Check(RL.On("rangeLookReticle") and not RL.On("rangeLookMark") and not RL.On("rangeLookTrail"),
+		"Reticle picked: Under you's one look, no chevron or trail")
+	Check(RL.State().needSteps, "Reticle: it reads steps (the other spells asked)")
+	Check(ns.DEFAULTS.rangeLookYou == "chevron" and ns.DEFAULTS.rangeLookReticleFade == 0.28
+		and ns.DEFAULTS.rangeLookReticleLine == "normal" and ns.DEFAULTS.rangeLookReticleMost == 3,
+		"Reticle: not picked to start with; its Fade 0.28, Line normal, Most rows 3 (the user, 2026-12-04)")
+	local rest = {}
+	RL.Test()
+	Tick(1.2)
+	local top = A(hooks[1]) > 0.9 and A(hooks[2]) > 0.9 and A(dot) > 0.9
+	Check(top and Count(R) == 3 and A(R[4]) == 0, ("Test, three steps out: the top row and three rows (%d)"):format(Count(R)))
+	for i = 1, 3 do rest[i] = rowY[i] end
+	Check(rest[1] and rest[2] and rest[3] and rest[1] > rest[2] and rest[2] > rest[3], "its rows stacked down from the top")
+	-- Each moment of the walk in: never two rows on their way at once.
+	local most, fell, midFall = 0, false, false
+	for _ = 1, 40 do
+		Tick(0.05)
+		local moving = 0
+		for i = 1, 4 do
+			local a = A(R[i])
+			if a > 0.02 and a < 0.98 then
+				moving = moving + 1
+				if rest[i] and rowY[i] and rowY[i] < rest[i] - 1 then fell = true end
+				if i == 3 and A(R[1]) > 0.98 and A(R[2]) > 0.98 then midFall = true end
+			end
+		end
+		most = math.max(most, moving)
+	end
+	Check(most == 1, ("one row on its way at a time (most at once: %d)"):format(most))
+	Check(midFall, "the farthest row (the third) goes first, the two above it still whole")
+	Check(fell, "a row going falls below its place as it fades")
+	-- (At 3.2 s: one step out.)
+	Check(Count(R) == 1 and A(R[2]) == 0 and top, "one step out: the top row and one row (" .. Count(R) .. ")")
+	-- In range (4.2 s): the last row falls, then the lock: hooks in, a glint, gone.
+	local locked, glinted = false, false
+	for _ = 1, 30 do
+		Tick(0.05)
+		if (hookX[1] or 0) > 1 then locked = true end
+		if A(glint) > 0.3 then glinted = true end
+	end
+	Check(locked, ("into range: the hooks close in on the dot (%.1f px)"):format(hookX[1] or 0))
+	Check(glinted, "into range: a glint as they close")
+	Tick(1.5)
+	Check(Count(R) == 0 and A(hooks[1]) == 0 and A(dot) == 0 and A(glint) == 0 and RL.State().reticle == 0,
+		"in range: all of it gone after the lock")
+	Check(sets == 1, ("its art set once, not each frame (%d sets)"):format(sets))
+	-- (Run q2244: the mark's dot art read as a spiky speck: its own dot now.)
+	Check(tostring(dotTex):find("RangeArt_reticledot_normal_core", 1, true) ~= nil,
+		"its dot: its own art (" .. tostring(dotTex) .. ")")
+	Tick(1)
+	Check(not RL.Testing() and not RL.State().watching, "the walk in over: nothing runs")
+	-- Lost its target while out: all of it fades at once, no lock. (Range
+	-- Hint's checks and the looks both, the clock moving: GetTime is ours here.)
+	local function RunBoth(seconds)
+		local t = 0
+		while t < seconds do
+			clock = clock + 0.05
+			local fn = RH.frame:GetScript("OnUpdate")
+			if fn then fn(RH.frame, 0.05) end
+			local looks = RL.driver:IsShown() and RL.driver:GetScript("OnUpdate")
+			if looks then looks(RL.driver, 0.05) end
+			t = t + 0.05
+		end
+	end
+	answer[116], answer[133] = false, false
+	Target(true)
+	RunBoth(1.5)
+	Check(Count(R) == 2 and A(hooks[1]) > 0.9, "a target two steps out: the top row and two rows (" .. Count(R) .. ")")
+	Target(false)
+	RunBoth(0.3)
+	Check(Count(R) == 0 and A(R[1]) < 0.05 and A(hooks[1]) < 0.05 and RL.State().reticle == 0,
+		("target lost: all of it gone at once, no lock (row 1 %.2f, top %.2f)"):format(A(R[1]), A(hooks[1])))
+	-- The range answer flipping at the edge (the user's log 2026-12-04
+	-- 11:36:51-53: in, out 0.8 s later, in 0.2 s after; "the animation when you
+	-- come in range is a bit glitchy"): in, out mid-lock, in again. Every frame
+	-- (100 a second) moves the hooks and the top row a little, never a jump:
+	-- the old lock snapped the hooks 4 px and the top row's fade to full in one.
+	local function Fine(seconds, record)
+		local t = 0
+		while t < seconds - 1e-9 do
+			clock = clock + 0.01
+			local fn = RH.frame:GetScript("OnUpdate")
+			if fn then fn(RH.frame, 0.01) end
+			local looks = RL.driver:IsShown() and RL.driver:GetScript("OnUpdate")
+			if looks then looks(RL.driver, 0.01) end
+			if record then record() end
+			t = t + 0.01
+		end
+	end
+	answer[116], answer[133] = false, true
+	Target(true)
+	Fine(1.5)
+	local lastX, lastTop, jumpX, jumpTop, widest = hookX[1] or 0, A(hooks[1]), 0, 0, 0
+	local function Record()
+		local x, top = hookX[1] or 0, A(hooks[1])
+		jumpX, jumpTop = math.max(jumpX, math.abs(x - lastX)), math.max(jumpTop, math.abs(top - lastTop))
+		widest = math.max(widest, x)
+		lastX, lastTop = x, top
+	end
+	Check(Count(R) == 1 and A(hooks[1]) > 0.9, "the flip: one step out to start with (" .. Count(R) .. " row)")
+	answer[116] = true
+	Fine(0.4, Record)
+	local closed = widest
+	answer[116] = false
+	Fine(0.25, Record)
+	answer[116] = true
+	Fine(2, Record)
+	Check(closed > 2, ("the flip: the hooks were closing when it went out again (%.1f px)"):format(closed))
+	Check(jumpX < 1.2, ("the flip: the hooks never jump (most in one frame %.2f px)"):format(jumpX))
+	Check(jumpTop < 0.15, ("the flip: the top row never pops (most in one frame %.2f)"):format(jumpTop))
+	Check(A(hooks[1]) == 0 and A(dot) == 0 and Count(R) == 0, "the flip: in range at last, the lock plays out and it's gone")
+	Target(false)
+	Fine(0.5)
+	-- The preview draws it too (the Style page's).
+	local view = ns.RangeLookPreview(UIParent, 480, "rangeLookReticle")
+	for _, t in ipairs(view.rig.retRows) do Track(t) end
+	view:Seek(1.2)
+	local on = 0
+	for _, t in ipairs(view.rig.retRows) do if A(t) > 0.5 then on = on + 1 end end
+	Check(on == 3, "preview of the reticle: three rows at three steps (" .. on .. ")")
+	ns.db.rangeLookRippleYou = true
+end
+
 -- Range Hint off: the looks off too.
 ns.db.rangeLookYou = "trail:dots"
 ns.db.handleRangeHint = false
@@ -707,8 +854,8 @@ do
 	local names = {}
 	for _, item in ipairs(list and rawget(list, "rangeLookItems") or {}) do names[#names + 1] = item.text end
 	local got = table.concat(names, ", ")
-	Check(got == "None, Mark, Spell icon, Trail of dots, Trail of chevrons, Arc of dots",
-		"Under you's list: None, Mark, Spell icon, the trails (" .. got .. ")")
+	Check(got == "None, Mark, Spell icon, Trail of dots, Trail of chevrons, Arc of dots, Reticle",
+		"Under you's list: None, Mark, Spell icon, the trails, Reticle (" .. got .. ")")
 end
 
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))

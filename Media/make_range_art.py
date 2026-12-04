@@ -9,6 +9,9 @@ the game's (its minimap arrows and gold rings).
                                       in the rim layer (so it stays white)
      shape: chevron, double, dot, ring, bracket, arrow
      weight: thin, normal, bold
+  RangeArt_reticlehook_<weight>_rim/core  the reticle's top row, left half (flipped)
+  RangeArt_reticledot_<weight>_rim/core   its top row's dot, 32 x 32
+  RangeArt_reticlerow<1-4>_<weight>_rim/core  its rows, 256 x 32, the 4th the shortest
   RangeArt_<shape>_glow.tga           a soft halo, the shape at 0.6 of it
   RangeArt_pill_rim/core.tga          the mark's background, a dark glass pill
   RangeArt_corner_<weight>_rim/core   a bracket's corner (top left; flipped)
@@ -16,7 +19,7 @@ the game's (its minimap arrows and gold rings).
 
 128 x 128, the shape where the old RangeMark art had it (same share of the
 texture: sizes in the code still hold).
-Usage: python Media/make_range_art.py Textures"""
+Usage: python Media/make_range_art.py Textures [--reticle-only]"""
 import os
 import sys
 
@@ -294,9 +297,77 @@ def bead():
     return shrink(rim, w, h), shrink(core, w, h)
 
 
+# The reticle (Visions/RangeLooks.lua's Reticle, 2026-12-04): a top row of two
+# hooks round a dot, and rows under it that drop off a step at a time. Each
+# row one piece of art (all on the same 256 x 32 canvas, the row's own width
+# drawn inside it, so every row's line is as thick at one size); the top
+# row's hook a 128 x 32 half, its left one (flipped for the right), its line
+# 18 px short of the middle, where the dot goes. Rounded ends, unlike the
+# cut chevrons: thin strokes with square ends read as dashes of tape.
+RETICLE_WEIGHTS = {"thin": (2.8, 1.1), "normal": (3.6, 1.3), "bold": (4.6, 1.6)}
+RETICLE_ROWS = (60, 48, 38, 29)  # each row's reach from the middle, canvas px
+RETICLE_GAP = 15  # each row's dashes stop this far from the middle (its bead between)
+
+
+def stroke_depth(lines, half, w, h):
+    """Polylines with round ends and joins: inside distance, texture px."""
+    px, py = grid(w, h)
+    d = np.full(px.shape, 1e9)
+    for line in lines:
+        for i in range(len(line) - 1):
+            d = np.minimum(d, seg_dist(px, py, line[i], line[i + 1]))
+    return half - d
+
+
+def reticle_hook(weight):
+    w, h = 128, 32
+    half, rim_w = RETICLE_WEIGHTS[weight]
+    depth = stroke_depth([[(9, 23), (19, 12), (110, 12)]], half, w, h)
+    rim, core = layers(depth, rim_w)
+    return shrink(rim, w, h), shrink(core, w, h)
+
+
+def reticle_row(row, weight):
+    w, h = 256, 32
+    half, rim_w = RETICLE_WEIGHTS[weight]
+    reach, mid, y = RETICLE_ROWS[row - 1], w / 2, 16
+    depth = stroke_depth([[(mid - reach, y), (mid - RETICLE_GAP, y)],
+                          [(mid + RETICLE_GAP, y), (mid + reach, y)]], half, w, h)
+    px, py = grid(w, h)
+    bead = half * 1.45 - np.hypot(px - mid, py - y)
+    depth = np.maximum(depth, bead)
+    rim, core = layers(depth, rim_w)
+    return shrink(rim, w, h), shrink(core, w, h)
+
+
+def reticle_dot(weight):
+    """The top row's dot, 32 x 32 (shown at half, as the rows): its rim as
+    the rows' beads. (The mark's dot art, 128 px with the shape a small share
+    of it, read as a spiky speck at this size, run q2244.)"""
+    w = h = 32
+    half, rim_w = RETICLE_WEIGHTS[weight]
+    px, py = grid(w, h)
+    depth = half * 1.9 - np.hypot(px - w / 2, py - h / 2)
+    rim, core = layers(depth, rim_w * 1.15)
+    return shrink(rim, w, h), shrink(core, w, h)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     count = 0
+    for weight in RETICLE_WEIGHTS:
+        for name, (r, c) in (("reticlehook", reticle_hook(weight)), ("reticledot", reticle_dot(weight))):
+            save(r, f"RangeArt_{name}_{weight}_rim")
+            save(c, f"RangeArt_{name}_{weight}_core")
+            count += 2
+        for row in range(1, len(RETICLE_ROWS) + 1):
+            r, c = reticle_row(row, weight)
+            save(r, f"RangeArt_reticlerow{row}_{weight}_rim")
+            save(c, f"RangeArt_reticlerow{row}_{weight}_core")
+            count += 2
+    if len(sys.argv) > 2 and sys.argv[2] == "--reticle-only":
+        print(f"made {count} textures in {OUT}")
+        return
     for shape in SHAPES:
         for weight, (half, rim_w) in WEIGHTS.items():
             depth = depth_of(shape, half)

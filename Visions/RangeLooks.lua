@@ -5,7 +5,7 @@
 --
 -- Its settings: the Range Hint icon's Settings tab, folder tabs by where the
 -- look shows, each tab a switch ("tabOn:Range Hint/looks:<n>"), a tick per
--- look: Under you (today's chevron, a trail, a ripple), Nameplate (brackets),
+-- look: Under you (today's chevron, a trail, the reticle, a ripple), Nameplate (brackets),
 -- Screen edge (warm edge, focus pull, letterbox squeeze, top edge, one flash)
 -- and Camera (it breathes, it leans). (The nameplate's hanging dots, dotted
 -- underline, name warming, dim veil and ripple: removed 2026-12-03, the user:
@@ -37,7 +37,7 @@ local CHOICES = {
 	-- ("spell": the mark drawn as the spell's icon, its own choice since
 	-- 2026-12-03, the user; it was the mark's Shape.)
 	{ tab = 1, key = "rangeLookYou", default = "chevron", list = { "none", "chevron", "spell", "trail:dots",
-		"trail:chevrons", "trail:arc" } },
+		"trail:chevrons", "trail:arc", "reticle" } },
 	{ tab = 2, key = "rangeLookPlate", default = "none", list = { "none", "brackets" } },
 	{ tab = 3, key = "rangeLookEdge", default = "none", list = { "none", "warm", "haze", "letterbox", "top" } },
 	{ tab = 4, key = "rangeLookCamera", default = "none", list = { "none", "breathe", "lean" } },
@@ -58,7 +58,7 @@ ns.RANGE_LOOK_TAB_COUNT = TAB_COUNT
 -- Each look's name in the code, and the choice that is it ("trail": any trail).
 local LOOK_IS = {
 	rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookSpell = { "rangeLookYou", "spell" },
-	rangeLookTrail = { "rangeLookYou", "trail" },
+	rangeLookTrail = { "rangeLookYou", "trail" }, rangeLookReticle = { "rangeLookYou", "reticle" },
 	rangeLookBrackets = { "rangeLookPlate", "brackets" },
 	rangeLookEdgeWarm = { "rangeLookEdge", "warm" }, rangeLookEdgeHaze = { "rangeLookEdge", "haze" },
 	rangeLookLetterbox = { "rangeLookEdge", "letterbox" }, rangeLookEdgeTop = { "rangeLookEdge", "top" },
@@ -171,6 +171,12 @@ end
 local STYLE = {
 	-- id = { own color to start with (r, g, b) or nil: the mark's; fields }
 	Trail = { nil, { Size = 1, Spacing = 18, Most = 4, Rise = 30, ArcWidth = 80 } },
+	-- (The reticle, 2026-12-04, the user: "a similar looking icon ... where each
+	-- row drops off one at a time", "i dont want it looking cheap". A top row
+	-- of two hooks round a dot, a row under it per step out (Most: at most so
+	-- many: 3 to start with, the user 2026-12-04). Line: the art's weight. Its
+	-- Fade: each row's fall.)
+	Reticle = { nil, { Size = 1, Spacing = 12, Most = 3, Rise = 26, Line = "normal" } },
 	RippleYou = { nil, { Size = 200, Line = "bold", Length = 0.9, Rings = 1 } },
 	Brackets = { nil, { Corner = 12, Thick = 2, Gap = 9, Shut = true } },
 	Warm = { nil, { Depth = 0.07, Strength = 0.6, Sides = "all" } },
@@ -201,12 +207,12 @@ for id, def in pairs(STYLE) do
 		DEFAULTS[p .. "R"], DEFAULTS[p .. "G"], DEFAULTS[p .. "B"] = c[1], c[2], c[3]
 		DEFAULTS[p .. "Alpha"] = 1
 	end
-	DEFAULTS[p .. "Fade"] = id == "Lean" and 0.8 or 0.2
+	DEFAULTS[p .. "Fade"] = id == "Lean" and 0.8 or id == "Reticle" and 0.28 or 0.2
 	for field, value in pairs(def[2]) do DEFAULTS[p .. field] = value end
 end
 -- Which style a look's name uses (its list's entry, its tick).
 local STYLE_OF = {
-	rangeLookTrail = "Trail", rangeLookRippleYou = "RippleYou",
+	rangeLookTrail = "Trail", rangeLookReticle = "Reticle", rangeLookRippleYou = "RippleYou",
 	rangeLookBrackets = "Brackets", rangeLookEdgeWarm = "Warm", rangeLookEdgeHaze = "Haze",
 	rangeLookLetterbox = "Letterbox", rangeLookEdgeTop = "Top", rangeLookEdgeFlash = "Flash",
 	rangeLookBreathe = "Breathe", rangeLookLean = "Lean", rangeLookClickLine = "Click",
@@ -268,12 +274,82 @@ end
 -- ---------------------------------------------------------------------------
 local RIPPLE_TIME, FLASH_TIME = 0.9, 0.8 -- (their Lengths to start with)
 local oneShotScale = 1 -- (the kit test slows the ripples and flash so a paced shot catches them)
+-- (reticle: what's left of the reticle's lock as you come into range;
+-- has / shownK: a live enemy targeted, and the reticle's whole fade toward
+-- it, so a target lost fades it all at once, not a row at a time as if you
+-- walked in.)
+-- (retTop, retLock / retLockV, retGlow: its top row's fade, how far its hooks
+-- have closed (and how fast) and its glint, each moved a little each frame
+-- toward where the lock wants them, never set outright: the range answer
+-- flips in and out at the edge, out and in again within 0.2 s (the user's
+-- log, 2026-12-04 11:36:51-53, "the animation when you come in range is a bit
+-- glitchy"), and each flip snapped the hooks back and the top row's fade to
+-- full in one frame. Now a flip turns them round where they are.)
+local GONE_TIME = 0.2
 local function NewState()
 	return { target = 0, kOf = {}, maxSteps = 1, wasIn = nil, rippleYou = 0, flash = 0,
-		rippleYouLen = RIPPLE_TIME, flashLen = FLASH_TIME }
+		rippleYouLen = RIPPLE_TIME, flashLen = FLASH_TIME, reticle = 0, reticleLen = 1, has = true, shownK = 1,
+		retTop = 0, retLock = 0, retLockV = 0, retGlow = 0 }
 end
 local live = NewState()
 local function K(st, id) return st.kOf[id] or 0 end
+local reticleOn = false -- (the live reticle on: ComputeActive, below)
+local function Clamp01(v) return v < 0 and 0 or v > 1 and 1 or v end
+local function Smooth(t) return t * t * (3 - 2 * t) end
+-- The reticle's lock as you come into range, after its last row's fall (its
+-- Fade): the hooks close on the dot, a glint, a short hold, then it fades.
+local LOCK_IN, LOCK_HOLD, LOCK_OUT, TOP_IN = 0.18, 0.3, 0.35, 0.15
+-- (The hooks' spring: about 2.6 turns a second, damped to settle with one
+-- small overshoot, as the old 0.18 s snap had.)
+local SPRING_W, SPRING_DAMP = 2 * math.pi * 2.6, 0.55
+local function ReticleStep(st, elapsed)
+	local dt = elapsed / oneShotScale
+	if st.target > 0 then st.reticle = 0 end -- (out again: the lock turns back, see below)
+	local topOn, lockOn, spark = st.target > 0, false, 0
+	if st.reticle > 0 then
+		local t = (st.reticleLen - st.reticle) / oneShotScale - Num("Reticle", "Fade", 0.01) * 0.6
+		lockOn = t >= 0
+		topOn = t < LOCK_IN + LOCK_HOLD
+		spark = t > 0 and math.sin(Clamp01(t / (LOCK_IN + 0.14)) * math.pi) or 0
+	end
+	local moving = st.reticle > 0
+	-- The top row: in over TOP_IN, out over LOCK_OUT (drawn smoothed).
+	local want = topOn and 1 or 0
+	if st.retTop ~= want then
+		st.retTop = Ease(st.retTop, want, dt, want > st.retTop and TOP_IN or LOCK_OUT)
+		moving = true
+	end
+	-- The hooks: a spring toward closed (1) or open (0). (Steps capped at
+	-- 1/30 s: a long frame can't throw it.)
+	local goal = lockOn and 1 or 0
+	local x, v = st.retLock, st.retLockV
+	if x ~= goal or v ~= 0 then
+		local left = dt
+		while left > 0 do
+			local h = math.min(left, 1 / 30)
+			v = v + (SPRING_W * SPRING_W * (goal - x) - 2 * SPRING_DAMP * SPRING_W * v) * h
+			x = x + v * h
+			left = left - h
+		end
+		if math.abs(goal - x) < 0.002 and math.abs(v) < 0.02 then x, v = goal, 0 end
+		st.retLock, st.retLockV = x, v
+		moving = true
+	end
+	-- The glint: its spark, or what's left of the last one fading (never cut).
+	local glow = math.max(spark, st.retGlow - dt * 4)
+	if glow < 0 then glow = 0 end
+	if glow ~= st.retGlow then
+		st.retGlow = glow
+		moving = true
+	end
+	-- Its target lost: all of it at once.
+	local shown = st.has and 1 or 0
+	if st.shownK ~= shown then
+		st.shownK = Ease(st.shownK, shown, elapsed, GONE_TIME)
+		moving = true
+	end
+	return moving
+end
 -- ids: the looks to ease (a list of style ids), or nil: every look (a
 -- preview). Gives whether any still moves.
 local function Advance(st, elapsed, ids)
@@ -295,13 +371,21 @@ local function Advance(st, elapsed, ids)
 	end
 	st.rippleYou = math.max(0, st.rippleYou - elapsed)
 	st.flash = math.max(0, st.flash - elapsed)
+	st.reticle = math.max(0, st.reticle - elapsed)
+	-- (Only with the reticle drawn, the live one or a preview: no frames for it else.)
+	if (not ids or reticleOn) and ReticleStep(st, elapsed) then moving = true end
 	return moving
+end
+local function ReticleLen()
+	return (Num("Reticle", "Fade", 0.01) * 0.6 + LOCK_IN + LOCK_HOLD + LOCK_OUT) * oneShotScale
 end
 -- Coming into range: the one-shots, each its own Length.
 local function Arrive(st)
 	st.rippleYouLen = Num("RippleYou", "Length", 0.2) * oneShotScale
 	st.flashLen = Num("Flash", "Length", 0.2) * oneShotScale
 	st.rippleYou, st.flash = st.rippleYouLen, st.flashLen
+	st.reticleLen = ReticleLen()
+	st.reticle = st.reticleLen
 end
 -- (The mark textures have the shape a small share of them: an 11 px dot drew
 -- about 3 px, run qa5fa. Sizes here are the texture's. Two layers each, a
@@ -344,6 +428,21 @@ local function MakeRig(spec)
 		t:SetAlpha(0)
 		rig.ringYou[i] = t
 	end
+	-- The reticle: its two hooks and dot (the top row), a row per step, and
+	-- the lock's glint (ADD, no rim). Textures set when its Line changes.
+	local function Clear(t)
+		t:SetAlpha(0)
+		return t
+	end
+	rig.retHooks = { Clear(Pair(you:CreateTexture(nil, "ARTWORK", nil, 2))),
+		Clear(Pair(you:CreateTexture(nil, "ARTWORK", nil, 2))) }
+	rig.retDot = Clear(Pair(you:CreateTexture(nil, "ARTWORK", nil, 4)))
+	rig.retRows = {}
+	for i = 1, 4 do rig.retRows[i] = Clear(Pair(you:CreateTexture(nil, "ARTWORK", nil, 2))) end
+	rig.retGlint = Clear(you:CreateTexture(nil, "OVERLAY"))
+	rig.retGlint:SetTexture(ART .. "RangeArt_dot_glow")
+	rig.retGlint:SetBlendMode("ADD")
+	rig.retGlint:SetPoint("CENTER", you, "CENTER", 0, 0)
 	-- On the target's nameplate: one holder over its bar, the looks round it.
 	local plate = CreateFrame("Frame", spec.live and "CinematicRangePlateLooks" or nil, spec.plate)
 	plate:SetSize(1, 1)
@@ -504,11 +603,105 @@ local function DrawTrail(rig, st, trail, alpha, r, g, b)
 		t:SetAlpha(a * alpha * opacity * (1 - (i - 1) * 0.12))
 	end
 end
+-- The reticle (Media/make_range_art.py's reticlehook and reticlerow art): a
+-- top row of two hooks round a dot, and under it a row per step out, the
+-- lowest (the farthest) going first: each row falls a few px as it fades,
+-- speeding up as it goes, squashed a little (its Fade: the fall's time; the
+-- eased step count does the one-at-a-time, as the trail's pips). Back out:
+-- they rise back in, the same way reversed. Into range: after the last row's
+-- fall, the hooks close on the dot with a small overshoot and a glint, a
+-- short hold, then it fades (Arrive). Its target lost: all of it fades at
+-- once (st.shownK).
+local RET_WEIGHTS = { thin = true, normal = true, bold = true }
+local RET_HOOK, RET_DOT, RET_ROWS = {}, {}, {}
+for weight in pairs(RET_WEIGHTS) do
+	RET_HOOK[weight], RET_DOT[weight], RET_ROWS[weight] = Art("reticlehook_" .. weight), Art("reticledot_" .. weight), {}
+	for i = 1, 4 do RET_ROWS[weight][i] = Art("reticlerow" .. i .. "_" .. weight) end
+end
+local RET_FALL, RET_LOCK = 9, 4 -- (px at Size 100%: how far a row falls; how far the hooks close in)
+local function HideReticle(rig)
+	rig.retHooks[1]:SetAlpha(0)
+	rig.retHooks[2]:SetAlpha(0)
+	rig.retDot:SetAlpha(0)
+	for i = 1, 4 do rig.retRows[i]:SetAlpha(0) end
+	rig.retGlint:SetAlpha(0)
+end
+local function DrawReticle(rig, st, alpha, r, g, b)
+	local hooks, dot, rows, glint, you = rig.retHooks, rig.retDot, rig.retRows, rig.retGlint, rig.you
+	local line = S("Reticle", "Line")
+	if not RET_WEIGHTS[line] then line = "normal" end
+	if rig.retLine ~= line then -- (set only as its Line changes, not each frame)
+		rig.retLine = line
+		hooks[1]:SetTexture(RET_HOOK[line])
+		hooks[1]:SetTexCoord(0, 1, 0, 1)
+		hooks[2]:SetTexture(RET_HOOK[line])
+		hooks[2]:SetTexCoord(1, 0, 0, 1) -- (the right one: the left flipped)
+		dot:SetTexture(RET_DOT[line])
+		for i = 1, 4 do rows[i]:SetTexture(RET_ROWS[line][i]) end
+	end
+	local size = Num("Reticle", "Size", 0.3, 3)
+	local spacing, rise, most = Num("Reticle", "Spacing", 4, 40), Num("Reticle", "Rise", -80, 160), Num("Reticle", "Most", 1, 4)
+	local whole = alpha * Num("Reticle", "Alpha", 0, 1) * (st.shownK or 1)
+	local cr, cg, cb = LookColor("Reticle", r, g, b)
+	local k = K(st, "Reticle")
+	-- (The top row, the hooks and the glint: where ReticleStep has moved them.)
+	local top, lock, glow = Smooth(Clamp01(st.retTop)), st.retLock, st.retGlow
+	local hw, hh = 64 * size, 16 * size
+	local shift = RET_LOCK * size * lock
+	-- (The hook's line sits 4/32 above its art's middle.)
+	local hookY = rise - hh / 8
+	for i = 1, 2 do
+		local t = hooks[i]
+		t:SetSize(hw, hh)
+		if i == 1 then
+			t:SetPoint("RIGHT", you, "CENTER", shift, hookY)
+		else
+			t:SetPoint("LEFT", you, "CENTER", -shift, hookY)
+		end
+		t:SetVertexColor(cr, cg, cb)
+		t:SetAlpha(top * whole)
+	end
+	-- (Its own art at the rows' scale, 32 px shown at 16: run q2244's shots,
+	-- the mark's dot at 22 px read as a spiky speck.)
+	local d = 16 * size * (1 + 0.25 * glow)
+	dot:SetSize(d, d)
+	dot:SetPoint("CENTER", you, "CENTER", 0, rise)
+	dot:SetVertexColor(cr, cg, cb)
+	dot:SetAlpha(top * whole)
+	-- (The glint: small and in the look's color, a spark on the dot. At 60 px,
+	-- 85% and near white it swamped the reticle, run q2244's lock shot.)
+	if glow > 0 then
+		glint:SetSize(30 * size, 30 * size)
+		glint:SetPoint("CENTER", you, "CENTER", 0, rise)
+		glint:SetVertexColor(0.3 + cr * 0.7, 0.3 + cg * 0.7, 0.3 + cb * 0.7)
+	end
+	glint:SetAlpha(glow * 0.6 * whole)
+	-- The rows: row i there while more than i-1 steps are left.
+	for i = 1, 4 do
+		local t = rows[i]
+		local p = i <= most and Clamp01(k - (i - 1)) or 0
+		if p > 0 then
+			local gone = 1 - p
+			t:SetSize(128 * size * (1 + 0.04 * gone), hh * (1 - 0.3 * gone))
+			t:SetPoint("CENTER", you, "CENTER", 0, rise - i * spacing * size - RET_FALL * size * gone * gone)
+			t:SetVertexColor(cr, cg, cb)
+		end
+		t:SetAlpha(Smooth(p) * whole)
+	end
+end
 local function DrawYou(rig, st, want, alpha, r, g, b)
 	local trail = want("rangeLookTrail")
 	if trail or rig.trailLit then
 		rig.trailLit = trail
 		DrawTrail(rig, st, trail, alpha, r, g, b)
+	end
+	local reticle = want("rangeLookReticle")
+	if reticle then
+		rig.retLit = true
+		DrawReticle(rig, st, alpha, r, g, b)
+	elseif rig.retLit then
+		rig.retLit = false
+		HideReticle(rig)
 	end
 	if st.rippleYou > 0 and want("rangeLookRippleYou") then
 		local rr, rg, rb = LookColor("RippleYou", r, g, b)
@@ -1006,7 +1199,7 @@ local driver = CreateFrame("Frame")
 local Wake
 -- (The looks that read how many steps away you are, not just in or out:
 -- with none of them on, Range Hint asks no other spell, ns.RangeLooksNeedSteps.)
-local SHOWS_STEPS = { rangeLookTrail = true, rangeLookBrackets = true,
+local SHOWS_STEPS = { rangeLookTrail = true, rangeLookReticle = true, rangeLookBrackets = true,
 	rangeLookEdgeWarm = true, rangeLookEdgeHaze = true, rangeLookLetterbox = true,
 	rangeLookEdgeTop = true }
 local PLATE_LOOKS = { "rangeLookBrackets" }
@@ -1039,6 +1232,7 @@ local function ComputeActive()
 	for _, look in ipairs(PLATE_LOOKS) do
 		if active[look] then plateActive = true end
 	end
+	reticleOn = active.rangeLookReticle == true
 	return changed
 end
 function ns.RangeLooksNeedSteps() return needSteps end
@@ -1082,6 +1276,7 @@ local function Draw(elapsed)
 		st = demoState
 	end
 	live.target = steps
+	live.has = hasTarget
 	local moving = Advance(live, elapsed, activeIds)
 	local isIn = hasTarget and st.reaches == true or nil
 	if hasTarget and st.reaches ~= nil then
@@ -1107,7 +1302,7 @@ local function Draw(elapsed)
 	Breathe(outNow and alpha > 0 and foe)
 	local leaning = Lean(outNow and alpha > 0 and foe, elapsed)
 	return moving or leaning or demoAt ~= nil or live.rippleYou > 0 or live.flash > 0
-		or rg.click ~= nil
+		or rg.click ~= nil -- (the reticle's lock: Advance's moving, ReticleStep)
 end
 
 -- Each frame only while something moves (a fade, a ripple, the flash, the
@@ -1143,7 +1338,9 @@ local function ClearLooks()
 		end
 		rig.clickRing:SetAlpha(0)
 		rig.click = nil
-		rig.trailLit, rig.ringYouLit, rig.clickLit = false, false, false
+		HideReticle(rig)
+		rig.trailLit, rig.ringYouLit, rig.clickLit, rig.retLit = false, false, false, false
+		live.retTop, live.retLock, live.retLockV, live.retGlow = 0, 0, 0, 0
 	end
 	if leanSaved then
 		pcall(SetCVar, LEAN.enable, leanSaved[1] or "0")
@@ -1188,10 +1385,12 @@ function Wake()
 			HideEdge()
 			for _, t in ipairs(rig.pips) do t:SetAlpha(0) end
 			for _, t in ipairs(rig.ringYou) do t:SetAlpha(0) end
-			rig.trailLit, rig.ringYouLit = false, false
+			HideReticle(rig)
+			rig.trailLit, rig.ringYouLit, rig.retLit = false, false, false
 		end
 		wipe(live.kOf)
-		live.wasIn = nil
+		live.wasIn, live.reticle = nil, 0
+		live.retTop, live.retLock, live.retLockV, live.retGlow = 0, 0, 0, 0
 		return
 	end
 	plateOf = nil -- (hung again: a new target's plate)
@@ -1445,7 +1644,8 @@ ns.RangeLooks = {
 		local still = 0
 		for _, v in pairs(live.kOf) do still = math.max(still, v) end
 		return { k = still, kOf = live.kOf, maxSteps = live.maxSteps, wasIn = live.wasIn, rippleYou = live.rippleYou,
-			flash = live.flash, plateShown = rig and rig.plate:IsShown() or false,
+			flash = live.flash, reticle = live.reticle, reticleLen = live.reticleLen, shownK = live.shownK,
+			retTop = live.retTop, retLock = live.retLock, retGlow = live.retGlow, plateShown = rig and rig.plate:IsShown() or false,
 			edgeShown = rig and rig.edge:IsShown() or false,
 			hung = plateOf ~= nil, placeError = placeError, breathedOut = breathedOut, leanShare = leanShare,
 			watching = driver:IsShown(), made = rig ~= nil, drawn = drawn, needSteps = needSteps,
@@ -1458,7 +1658,8 @@ ns.RangeLooks = {
 			corners = r.corners, edge = r.edge, warm = r.warm, haze = r.haze,
 			barTop = r.barTop, barBottom = r.barBottom, topGlow = r.topGlow, flashEdges = r.flashEdges,
 			featherTop = r.featherTop, featherBottom = r.featherBottom, clickDots = r.clickDots,
-			clickRing = r.clickRing, clickLayer = r.clickLayer }
+			clickRing = r.clickRing, clickLayer = r.clickLayer,
+			retHooks = r.retHooks, retDot = r.retDot, retRows = r.retRows, retGlint = r.retGlint }
 		for k, v in pairs(all) do rawset(frames, k, v) end
 		return all[key]
 	end }),
