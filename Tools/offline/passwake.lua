@@ -45,8 +45,17 @@ ns.CursorPosition = function() return 100, 100 end
 ns.AnyUnitPartHidden = function() return false end
 ns.EditModeActive = function() return false end
 ns.OnTaxi = function() return false end
+-- (Gear damaged, as the game says it: since 6668a330 Frames.lua asks on its
+-- durability events and wakes the pass itself (tickTables.WatchWake), no
+-- longer through the watch; so the game's answer, not ns.HasDurabilityAlert.)
 local durability = false
-ns.HasDurabilityAlert = function() return durability end
+GetInventoryAlertStatus = function(slot) return (durability and slot == 1) and 1 or 0 end -- luacheck: ignore 121
+-- (What woke the tick: an evented word's WatchWake says it through ns.WakeTick.)
+local wakeTick, wokeFor = ns.WakeTick, {}
+ns.WakeTick = function(why, ...)
+	wokeFor[#wokeFor + 1] = why
+	if wakeTick then return wakeTick(why, ...) end
+end
 local db = ns.db
 for _, key in ipairs(ns.HANDLE_SWITCHES or {}) do db[key] = true end
 if ns.BumpSettings then ns.BumpSettings() end
@@ -154,8 +163,11 @@ Run(1)
 -- indoors (Keep minimap open indoors).
 Sync()
 durability = true
+wow.Fire("UPDATE_INVENTORY_DURABILITY")
+local woke = false
+for _, why in ipairs(wokeFor) do if why == "durability" then woke = true end end
 d = NextPass(3)
-Check(d and d <= 0.6 and Saw("durability"), "a durability alert coming: the next pass at " .. Fmt(d))
+Check(d and d <= 0.6 and woke, "a durability alert coming (its event): the next pass at " .. Fmt(d))
 Sync()
 indoors = true
 d = NextPass(3)

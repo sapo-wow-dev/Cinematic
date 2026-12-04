@@ -302,6 +302,7 @@ function ns.SetGamePlateLevel(plate, shown)
 end
 function ns.SetGamePlateStates() end
 
+assert(loadfile("Tools/offline/timedstubs.lua"))(ns)
 local chunk = assert(loadfile("Plates/PlateLayout.lua"))
 chunk("Cinematic", ns)
 local inner = ns.plateLayoutInner

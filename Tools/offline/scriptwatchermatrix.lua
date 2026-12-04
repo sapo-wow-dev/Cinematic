@@ -92,7 +92,7 @@ Matrix.Run({
 			end
 		end
 		db.cameraModes = c.cameras == "on"
-		ns.BumpSettings() -- (set by hand: the kept "a camera wanted" answer asks again, as the menu's change would)
+		if ns.BumpSettings then ns.BumpSettings() end -- (code before 25707856 has none; set by hand: the kept "a camera wanted" answer asks again, as the menu's change would)
 		now = now + 2
 		ns.SyncFeatureLoops()
 		ns.SetDirectorRunning(c.director == "on")
@@ -128,7 +128,7 @@ local function RunsPerDecision(oldWay)
 	ns.StopCameraScript()
 	camZoom = 10
 	db.cameraModes, db.cameraScenes = true, true
-	ns.BumpSettings()
+	if ns.BumpSettings then ns.BumpSettings() end
 	ns.SyncFeatureLoops()
 	local zoom = ns.NewCameraScriptStep("zoom")
 	zoom.to, zoom.secs, zoom.past = 30, 20, "yes"

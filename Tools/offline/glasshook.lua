@@ -45,6 +45,10 @@ wow.Warn = function(text)
 end
 rawset(C_Timer, "After", function(_, fn) fn() end) -- (the recolor pass at once)
 local tab = _G.ChatFrame1Tab
+-- (A theme that tints: since 25707856 a frame is watched only once it's
+-- tinted, and with the game's look nothing is hooked at all.)
+ns.db.styleGeneral, ns.db.irStyle, ns.db.styleTheme = true, true, "reel"
+ns.BumpSettings()
 local ok, err = pcall(ns.RefreshInterfaceRecolor)
 Check("recolor pass with Glass's HookScript on a chat tab: no error", ok and aceErrors == 0,
 	ok and ("%d AceHook errors"):format(aceErrors) or err)

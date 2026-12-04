@@ -32,6 +32,9 @@ local totem = ns.CombatTextTotem
 Check("the matcher is on ns", type(totem) == "table" and type(totem.Take) == "function")
 local MOB, OTHER = "Creature-0-1-2-3-94-AAAA", "Creature-0-1-2-3-116-BBBB"
 ns.db.styleGeneral, ns.db.combatTextStyle, ns.db.combatTextNumbers, ns.db.combatTextPetBy = true, true, true, "ours"
+-- (Each change to ns.db said, as a profile change does: since 25707856 the
+-- page keeps its "on?" answer (ns.SettingsGate) till the settings change.)
+ns.BumpSettings()
 local function Cast(unit) wow.Fire("UNIT_SPELLCAST_SUCCEEDED", unit, "cast", 3606) end
 local function Reset() wipe(totem.casts) owners, targets, pets = {}, {}, {} end
 
@@ -78,13 +81,16 @@ Check("only plate units (no double count)", #totem.casts == 0)
 Reset()
 owners.nameplate2, targets.nameplate2 = true, MOB
 ns.db.combatTextPetBy = "game"
+ns.BumpSettings()
 Cast("nameplate2")
 Check("Your pet's on the game's: not kept", #totem.casts == 0)
 ns.db.combatTextPetBy = "ours"
 ns.db.combatTextStyle = false
+ns.BumpSettings()
 Cast("nameplate2")
 Check("page off: not kept", #totem.casts == 0)
 ns.db.combatTextStyle = true
+ns.BumpSettings()
 
 -- 5. Which hits may be a totem's: a spell's damage only.
 Reset()

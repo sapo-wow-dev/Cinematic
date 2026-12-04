@@ -29,7 +29,7 @@ local function Install()
 	-- notes it, for the fire under it.)
 	GetCursorPosition = function() return 500, 400 end -- luacheck: ignore 121
 end
-local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 local db = ns.db
 db.enabled = true
 -- (The loop's frame: made on its line.)
@@ -50,7 +50,10 @@ local reads = 0
 local function Find(fn, depth)
 	if type(fn) ~= "function" or depth > 200 then return nil end
 	local info = debug.getinfo(fn, "S")
-	if info and tostring(info.source):gsub("\\", "/"):find("QoL/Campfire.lua", 1, true) then return fn end
+	-- (The file's own function, not the profiler's timed wrapper around it: 2a418e08.)
+	if info and tostring(info.source):gsub("\\", "/"):find("QoL/Campfire.lua", 1, true) then
+		return wow.Unwrap and wow.Unwrap(fn) or fn
+	end
 	local i = 1
 	while true do
 		local name, value = debug.getupvalue(fn, i)

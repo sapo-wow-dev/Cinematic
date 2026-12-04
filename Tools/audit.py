@@ -55,7 +55,10 @@ sys.path.insert(0, os.path.join(ROOT, "Tools"))
 import runcache  # noqa: E402
 PY = sys.executable
 MEMORY = os.path.expanduser(r"~\.claude\projects\C--dev-Cinematic\memory")
-HARNESS = ("Tools/offline/run.py", "Tools/offline/wow.lua", "Tools/offline/load.lua", "Tools/offline/matrix.lua")
+HARNESS = ("Tools/offline/run.py", "Tools/offline/wow.lua", "Tools/offline/load.lua", "Tools/offline/matrix.lua",
+           # (The profiler's timing helpers as pass-throughs, for a matrix loading one player file with its
+           # own ns: 2a418e08. Copied to the old side too, where it's missing.)
+           "Tools/offline/timedstubs.lua")
 # Tools/offline files that are no test (the stand-in game and helpers).
 NOT_TESTS = {"wow.lua", "load.lua", "matrix.lua", "check.lua", "export.lua", "upgrade-dump.lua", "migrate-test.lua"}
 ARCHIVE_PATHS = ["*.lua", "*.toc", "*.xml", "Tools/offline"]

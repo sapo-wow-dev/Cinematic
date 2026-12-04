@@ -24,6 +24,11 @@ local function Install()
 	GetCameraZoom = function() return 10 end
 	UnitAffectingCombat = function() return false end
 	IsIndoors = function() return false end
+	-- (Edit Mode closed, as in the game: the stand-in's stub answered "open",
+	-- and the Shoulder Cam's frames part, the driver's since 1928aa6b, holds
+	-- the loop while Edit Mode is open.)
+	EditModeManagerFrame = setmetatable({ IsEditModeActive = function() return false end },
+		{ __index = function() return function() end end })
 	-- luacheck: pop
 	local create = CreateFrame
 	CreateFrame = function(...) -- luacheck: ignore 121
@@ -71,8 +76,18 @@ local function TurnOn(part)
 end
 local function Outcome(part)
 	if part == "script" then return ns.PlayingCameraScript() and "on" or "off" end
+	-- (A second of the driver's frames first: since 1928aa6b the poller is the
+	-- one driver, its Frames follow you part too, and that part lets go of the
+	-- loop only from a frame of its own, once its frames are home.)
+	for _ = 1, 30 do
+		local step = poller:IsShown() and poller:GetScript("OnUpdate")
+		if not step then break end
+		now = now + 1 / 30
+		pcall(step, poller, 1 / 30)
+	end
 	local held = cvars.CameraKeepCharacterCentered == "0"
-	local loop = poller:IsShown()
+	-- (Resting on its timer counts as on: its frame hidden, asleep, since 6668a330.)
+	local loop = poller:IsShown() or (ns.ShoulderDriveState and ns.ShoulderDriveState().asleep) or false
 	if held and loop then return "on" end
 	if not held and not loop then return "off" end
 	return ("held=%s loop=%s"):format(tostring(held), tostring(loop))

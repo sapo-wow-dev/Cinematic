@@ -39,6 +39,13 @@ C_Timer.NewTicker = function(every, fn)
 	tickers[#tickers + 1] = t
 	return t
 end
+-- (The game plate's cast bar and spell name placed by your settings, for Nameplate Quick's In bar
+-- measures: gameplate_parts.lua's M.CastLayout.)
+parts.CastLayout = function()
+	local part = ns.PlateLayoutPart and ns.PlateLayoutGet and ns.PlateLayoutPart(ns.PlateLayoutGet("all"), "castText")
+	return { height = tonumber(ns.db and ns.db.plateCastHeight) or 1, textY = tonumber(part and part.y) or 0 }
+end
+local realOpenOptions = ns.OpenOptions -- (for the navline step: the settings window below)
 -- (ns.HookOnUpdate kept for Advance to run: the plates' cast loops, an interrupted cast's.)
 local updates = {}
 local realHook = ns.HookOnUpdate
@@ -86,6 +93,22 @@ _G.C_XMLUtil = { GetTemplateInfo = function() return { type = "Button" } end }
 local panel = CreateFrame("Frame", "SettingsPanel", UIParent)
 local opened = {}
 ns.OpenOptions = function(page)
+	-- (The navline step (f0027c96): the left list's Nameplates line (a path) opens its icon's last tab
+	-- (ns.LastHubTab: Quick with none saved, as hublasttab.lua checks), and a page asked for opens
+	-- under its icon by the real ns.OpenOptions, saving the pick. In game the line's page picks the tab
+	-- as it shows; this window doesn't.)
+	local run = ns.TestKit and ns.TestKit.Running and ns.TestKit.Running()
+	if run and run.step and run.step.key == "navline" and type(page) == "string" then
+		local name = page:match("([^/]+)$")
+		if page:find("/", 1, true) then
+			for _, icon in ipairs(ns.HubIcons and ns.HubIcons("Style") or {}) do
+				local tab = icon.name == name and ns.LastHubTab and ns.LastHubTab(icon.frame)
+				if tab then name = tab.english end
+			end
+		end
+		realOpenOptions(name)
+		return
+	end
 	opened[#opened + 1] = page
 	if page == "Nameplate Style" then
 		-- (The real page, made as on first open, hung under the window.)
@@ -148,6 +171,17 @@ ns.noRealLayout = true -- (as the kit's other offline checks: the stand-in place
 ns.HandleSlash("debug platematch full") -- (every step, proven or not: what each still does)
 Advance(600) -- (19 states shot on two previews, paced; 600 since the Quick step's name width, opacity, numbers and
 -- crowd control checks, 2026-12-02: 400 ran out in step 10)
+-- (A step asking for a place offline can't be (nameonly's "Go near a friendly NPC whose plate shows
+-- only its name", 1f6ed900): its Skip step button clicked, as you would, and the run goes on.)
+local function LeaveOut()
+	for _ = 1, 5 do
+		local run = ns.TestKit and ns.TestKit.Running and ns.TestKit.Running()
+		if not (run and not run.stopped and run.waiting and run.step) then return end
+		run:SkipStep()
+		Advance(60)
+	end
+end
+LeaveOut()
 
 local log = CinematicDB.plateMatchTestLog
 local done = Has(log, "DONE: ")
@@ -171,7 +205,11 @@ local done = Has(log, "DONE: ")
 -- list's picks and the preview's font at each, in game only, 2026-12-02; +3: Name size not smaller pass after
 -- pass (our 80% on the name read back as the game's size, 80% after passes, 100% after), in game only, 2026-12-02;
 -- -10: Name size's checks moved to their own step 12, skipped whole offline (+1), 2026-12-02.)
-Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 162 skip", 1, true) ~= nil,
+-- (+2: the spell name on the cast bar's bottom, a quickpage check and step spellbottom, in game only,
+-- 054eea1e; +1: step nameonly, its Skip step clicked offline (no name-only plate here), 1f6ed900; +2:
+-- quickpage's "spell name on the bar's bottom" at the game's height read at two places now the stand-in's
+-- spell name follows its Layout y (gameplate_parts.lua's CastLayout), offline only, 2026-12-03.)
+Check("finished DONE, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil and done:find(" 167 skip", 1, true) ~= nil,
 	done or Has(log, "verdict FAIL") or Has(log, "STOPPED"))
 Check("no Lua error in the test", Has(log, "FAIL Lua error") == nil, Has(log, "FAIL Lua error"))
 Check("full: the proven steps run too", Has(log, "proven, left out") == nil and Has(log, "step 1 templates") ~= nil)
@@ -215,8 +253,9 @@ Check("a shot per sample, per state, the open dropdown, per page state, the comp
 	-- guides, 2026-12-02; +4: a long name at 60%, the name at 50%, the numbers off, crowd control in the middle,
 	-- and -1: the no name shot, gone with No name, 2026-12-02; +1: Height 150%, 2026-12-02; +1: Quick's
 	-- Preview picks kept on Nameplate Style, 2026-12-02; +2: buffs on top and hidden, 2026-12-02; (Name size 80%'s
-	-- shot in step 12 since, not taken offline), 2026-12-02.)
-	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 37, shots)
+	-- shot in step 12 since, not taken offline), 2026-12-02; +4: the Themes tab, d434cc68 (quickpage's
+	-- sub-tab, quickthemes' The game's, Cinematic, Cinematic edited); +2: navline's two left list opens, f0027c96.)
+	shots == 4 + #ns.GAME_PLATE_STATES + 1 + 2 + (4 + #ns.GAME_PLATE_STATES + 3) + 1 + 7 + 4 + 37 + 4 + 2, shots)
 	-- (+16: the Quick tab's four sub-tabs, its switches on the preview (no name; name in the bar; the
 	-- icon in the bar; spell name hidden; the shield off and on; no cast bar; the marker on top; crowd
 	-- control on the left; Size Larger), your target's plate, and all off, 2026-12-01.)
@@ -245,6 +284,7 @@ for _, line in ipairs(log or {}) do if os.getenv("PLATEMATCH_LOG") then print(" 
 local openedBefore = #opened
 ns.HandleSlash("debug platematch")
 Advance(200)
+LeaveOut()
 log = CinematicDB.plateMatchTestLog
 done = Has(log, "DONE: ")
 Check("plain: finished, nothing failed", done ~= nil and done:find(" 0 fail", 1, true) ~= nil, done or Has(log, "verdict FAIL"))
@@ -252,8 +292,9 @@ Check("plain: finished, nothing failed", done ~= nil and done:find(" 0 fail", 1,
 -- part, 2026-12-01) q6829.)
 -- (+ the Quick tab's step, 2026-12-01, proven in run q7562: of nine. + Name alignment as you pick it,
 -- 2026-12-01, new, so run too: 2 of 10. + the Quick preview's cast frame by frame, 2026-12-02, new: 3 of 11.
--- + Name size alone, 2026-12-02, new: 4 of 12.)
-Check("plain: the page's step and the new ones, of twelve", Has(log, "start: /cine debug platematch, .*4 of 12 step") ~= nil
+-- + Name size alone, 2026-12-02, new: 4 of 12. + the spell name on the bar's bottom (054eea1e), name-only
+-- plates (1f6ed900), the Themes tab (d434cc68) and the left list's Nameplates line (f0027c96), new: 8 of 16.)
+Check("plain: the page's step and the new ones, of sixteen", Has(log, "start: /cine debug platematch, .*8 of 16 step") ~= nil
 	and Has(log, "step %d stylepage") ~= nil and Has(log, "step %d quickpage") == nil and Has(log, "step %d preview") == nil,
 	Has(log, "start:"))
 Check("plain: each unit with its debuffs and crowd control, no state loop", Count(log, "verdict PASS stylepage: page state %a+:") == 0
@@ -262,7 +303,8 @@ Check("plain: the theme pointed at checked (new on the previewer)", Has(log, "ve
 -- (Opened twice: Nameplate Style, and Nameplate Quick for the new step. The Layout and Quick tabs'
 -- steps are proven, left out.)
 -- (3: and Nameplate Quick again after your target's plate is shot, the settings hidden for it.)
-Check("plain: the off pass, the state loop and Customize left out", #opened - openedBefore == 3
+-- (4: and Nameplate Quick for the Themes tab's step, d434cc68. navline's opens go to the real window.)
+Check("plain: the off pass, the state loop and Customize left out", #opened - openedBefore == 4
 	and Has(log, "verdict PASS stylepage: page switch off") == nil and Has(log, "verdict PASS stylepage: Customize opens") == nil
 	-- (2026-11-25 Style Studio: 2 proven lines, was 3; the Customize button is gone, its proven check with it.
 	-- OK'd by the user.)

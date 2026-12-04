@@ -6,6 +6,21 @@
 --   python -I Tools/offline/run.py Tools/offline/camptimer.lua
 local now = 1000
 local tickers = {}
+-- (The ticker's own function: since 2a418e08 a file's tickers come wrapped by
+-- the profiler's timer (Modules.lua's ns.TimedFile), which keeps it as fn.)
+local function Unwrapped(fn)
+	for _ = 1, 3 do
+		local inner
+		for i = 1, 20 do
+			local name, value = debug.getupvalue(fn, i)
+			if not name then break end
+			if name == "fn" and type(value) == "function" then inner = value break end
+		end
+		if not inner then break end
+		fn = inner
+	end
+	return fn
+end
 local function Install()
 	-- luacheck: push ignore 111 112 113 121 122
 	GetTime = function() return now end
@@ -16,7 +31,7 @@ local function Install()
 	C_Timer.NewTicker = function(_, fn)
 		local t = { fn = fn }
 		function t.Cancel() t.cancelled = true end
-		if debug.getinfo(fn, "S").source:find("SleepingBag", 1, true) then tickers[#tickers + 1] = t end
+		if debug.getinfo(Unwrapped(fn), "S").source:find("SleepingBag", 1, true) then tickers[#tickers + 1] = t end
 		return t
 	end
 	-- luacheck: pop

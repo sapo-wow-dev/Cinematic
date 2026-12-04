@@ -46,6 +46,7 @@ local function Run(c)
 		db = { druidProwlBar = c.bar or "", druidProwlButton = 5, druidProwlWhen = c.when or "up" },
 		Setting = function() return c.on end,
 	}
+	assert(loadfile("Tools/offline/timedstubs.lua"))(ns, env)
 	local chunk = assert(loadfile("QoL/Druid.lua"))
 	setfenv(chunk, env)
 	chunk("Cinematic", ns)

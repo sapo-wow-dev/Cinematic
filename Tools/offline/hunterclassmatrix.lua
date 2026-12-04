@@ -68,7 +68,10 @@ local db = ns.db
 local watcher, pullButton
 for _, frame in ipairs(wow.frames) do
 	if frame._name == "CinematicHunterPullButton" then pullButton = frame end
-	local run = frame._scripts and frame._scripts.OnEvent
+	-- (GetScript, not _scripts: since 2a418e08 a ns.TimedFile frame keeps its
+	-- timed wrapper there, whose source is Modules.lua; GetScript hands back
+	-- the handler Hunter.lua set.)
+	local run = frame._scripts and frame:GetScript("OnEvent")
 	local info = run and debug.getinfo(run, "S")
 	if info and info.source and info.source:find("[/\\]Hunter%.lua$") then watcher = frame end
 end

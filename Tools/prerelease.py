@@ -82,6 +82,10 @@ HOME = os.path.expanduser("~")
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
 OFFLINE_TESTS = [
     ("left list: a line with lines under it opens on every click", "Tools/offline/listclick.lua"),
+    ("Cursor Hide's driver runs only with work (Replace, or CineMode and its row), forever",
+     "Tools/offline/cursorhidedrivermatrix.lua", "forever"),
+    ("Cursor Hide's driver runs only with work (Replace, or CineMode and its row), retail",
+     "Tools/offline/cursorhidedrivermatrix.lua", "retail"),
     ("settings pages made on first open: no errors while waiting, forever", "Tools/offline/lazyaudit.lua", "forever"),
     ("settings pages made on first open: no errors while waiting, retail", "Tools/offline/lazyaudit.lua", "retail"),
     ("every settings page made one at a time: none errors or runs away with memory, forever",
@@ -200,7 +204,9 @@ CLIENT_ARG = re.compile(r'client\w*\s*=\s*[^\n]*arg\s+and\s+arg\[1\]')
 # Offline files that print PASS/FAIL lines but aren't tests to run on their
 # own: run above with their own arguments (the sweep per client, the check,
 # the updates on your saved settings). A helper that matches goes here too.
-NOT_RUN = {"sweep.lua", "check.lua", "migrate-test.lua"}
+NOT_RUN = {"sweep.lua", "check.lua", "migrate-test.lua",
+           # (Stand-ins dofile'd by tests: the rest-sleep matrices' clock, Range Vision's game.)
+           "restclock.lua", "rangevisionenv.lua"}
 
 
 def found_tests():
@@ -596,7 +602,12 @@ def selftest():
     print("%s in-game runs: a dev tool's change doesn't make them stale; player code and the run's own do" % (
         "PASS" if good else "FAIL"))
     found = {script for _, script, *_ in found_tests()}
-    good = "Tools/offline/followhud.lua" in found and not any("matrix" in s for s in found)
+    # (An audit matrix is a file that runs Matrix.Run, not one with "matrix" in its name: the rest-sleep
+    # tests tickrestmatrix, camerarestmatrix and clickswalkmatrix are plain PASS/FAIL tests.)
+    def is_matrix(script):
+        with open(os.path.join(ROOT, script), encoding="utf-8", errors="replace") as f:
+            return "Matrix.Run" in f.read()
+    good = "Tools/offline/followhud.lua" in found and not any(is_matrix(s) for s in found)
     failed += 0 if good else 1
     print("%s found tests: a test not in the list is run (followhud), no audit matrix" % ("PASS" if good else "FAIL"))
     global last_code_change

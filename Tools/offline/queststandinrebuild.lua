@@ -91,6 +91,7 @@ local ns = { profiling = false }
 ns.Reachable = function() return true end
 ns.Flag = function(v) return v end
 ns.ProfileCount = Noop
+assert(loadfile("Tools/offline/timedstubs.lua"))(ns)
 local chunk = assert(loadfile("UI/QuestStandIn.lua"))
 chunk("Cinematic", ns)
 -- luacheck: pop

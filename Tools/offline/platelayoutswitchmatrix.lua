@@ -275,6 +275,7 @@ local function Load(db)
 		for _, loop in ipairs(loops) do ns.WakeFeatureLoop(loop.frame) end
 	end
 	function ns.Log() end
+	assert(loadfile("Tools/offline/timedstubs.lua"))(ns) -- (the profiler's timing helpers: 2a418e08)
 	function ns.PlateKindOf() return "EnemyNPCs" end
 	function ns.MakeGamePlate(parent)
 		local plate = New(parent)

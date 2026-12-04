@@ -99,7 +99,8 @@ local CASES = {
 	{ "no name, tracking none", {}, DOT, nil, "unknown" },
 	{ "no name, tracking two", { "ore", "herb" }, DOT, nil, "unknown" },
 	{ "no name fits, tracking ore", { "ore" }, DOT, { fits = {} }, "ore" },
-	{ "three nodes, tracking two", { "ore", "herb" }, DOT, { fits = {}, many = 3 }, "herb,ore" },
+	-- (Since 3b392ae2 a tall tooltip isn't "3 nodes": a dot it can't name.)
+	{ "three nodes, tracking two", { "ore", "herb" }, DOT, { fits = {}, many = 3 }, "unknown" },
 	{ "three nodes, tracking none", {}, DOT, { fits = {}, many = 3 }, "unknown" },
 	-- (A plain name, ns.NodeKind's: not offline, it reads the quest log.)
 }

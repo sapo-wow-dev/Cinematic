@@ -32,11 +32,22 @@ ns.IsQuestMob = function(...)
 	return realIsQuestMob(...)
 end
 
+-- (Found by where its OnEvent is set, not by its events: since 25707856 it
+-- registers them only while Quest Vision listens.)
+local castWatcherLine
+do
+	local n = 0
+	for line in io.lines("Visions/QuestMobs.lua") do
+		n = n + 1
+		if line:find('^castWatcher:SetScript%("OnEvent"') then castWatcherLine = n break end
+	end
+end
 local castWatcher
 for _, frame in ipairs(wow.frames) do
 	local onEvent = frame._scripts and frame._scripts.OnEvent
 	local info = onEvent and debug.getinfo(onEvent, "S")
-	if info and info.source:find("QuestMobs.lua", 1, true) and frame._events.UNIT_SPELLCAST_SENT then
+	if info and info.source:find("QuestMobs.lua", 1, true)
+		and (frame._events.UNIT_SPELLCAST_SENT or info.linedefined == castWatcherLine) then
 		castWatcher = frame
 	end
 end

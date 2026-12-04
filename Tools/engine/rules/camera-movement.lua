@@ -368,6 +368,7 @@ return {
     status = "tested",
     tested = "2026-12-02",
     proof = "a player's /cine log (offset 1.67 / 1.19 written while mounted, no centering CVar changed) their word that it stayed behind with CombatMode off too, and their video with Left shoulder ticked",
+    source = "Camera/ShoulderCam.lua (the mounted sides' note)",
   },
   {
     id = "forever.overshoulder.self-target-centers",

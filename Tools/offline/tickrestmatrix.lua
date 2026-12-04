@@ -327,6 +327,18 @@ for _, path in ipairs(SCENARIOS) do
 		end
 		return table.concat(diffs, ", ")
 	end
+	-- (Whether sig is a's and b's mixed: each part one of theirs, part for part.)
+	local function Between(sig, a, b)
+		local p, q, r = {}, {}, {}
+		for part in sig:gmatch("%S+") do p[#p + 1] = part end
+		for part in a:gmatch("%S+") do q[#q + 1] = part end
+		for part in b:gmatch("%S+") do r[#r + 1] = part end
+		if #p ~= #q or #p ~= #r then return false end
+		for k = 1, #p do
+			if p[k] ~= q[k] and p[k] ~= r[k] then return false end
+		end
+		return true
+	end
 	-- (ahead: from's state may be skipped when to reached from's next state
 	-- no later than from did: to ahead, as old's frames pass safety timer
 	-- landing later than new's, quest run frame 5947. Only old -> new: new
@@ -347,6 +359,18 @@ for _, path in ipairs(SCENARIOS) do
 					-- (new -> old: old reaching new's state later, while new still
 					-- held it, is new ahead too; old earlier than SLACK is new late.)
 					if not ahead and t.sig == s.sig and t.at >= s.at - SLACK and t.at <= endAt then
+						found = true
+						break
+					end
+					-- (new -> old: new settled midway between two old states, part of
+					-- old's next change made, the rest still to come: each part old's
+					-- before or old's after, held while old went from one to the
+					-- other. A fight's end, quest run frame 8048: the names on, then
+					-- the pet frame faded; old went through both in one pass. The
+					-- user OK'd this, 2026-12-03.)
+					local nextT = to[j + 1]
+					if not ahead and nextT and s.at >= t.at - SLACK and s.at <= nextT.at + SLACK
+						and Between(s.sig, t.sig, nextT.sig) then
 						found = true
 						break
 					end

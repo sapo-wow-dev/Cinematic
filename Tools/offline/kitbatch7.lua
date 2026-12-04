@@ -151,8 +151,12 @@ Check("reloadpaths: a reload after the click judged PASS", done and done:find("1
 Run("whytest recent")
 Advance(40)
 done = Has(Log("whytestTest"), "DONE: ")
+-- (Since 0ee14192 the kit picks a step by its key: "recent" runs that one
+-- step alone ("1 of 8 step(s)"), where each other step used to start and log
+-- "left out: not named".)
 Check("whytest recent: the other steps left out, DONE", done ~= nil and Has(Log("whytestTest"),
-	"left out: not named") ~= nil, done)
+	"1 of %d+ step%(s%)") ~= nil and Has(Log("whytestTest"), "^%S+ step 7 recent:") ~= nil
+	and Has(Log("whytestTest"), "^%S+ step %d+ tabs:") == nil, done)
 Check("whytest recent: its verdict", Has(Log("whytestTest"), "verdict %u+ recent:") ~= nil,
 	Has(Log("whytestTest"), "verdict"))
 

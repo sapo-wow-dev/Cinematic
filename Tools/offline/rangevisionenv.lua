@@ -20,9 +20,18 @@ GetTime = function() return env.now end
 -- (Only Range Vision's own timers run: the rest of Cinematic's never fire,
 -- as with wow.lua's.)
 local timers = {}
+-- (The caller past the profiler's timer, Modules.lua's ns.TimedFile, which
+-- Range Vision's files call C_Timer through since 2a418e08: a tail call
+-- there, so its frame shows as "=(tail call)".)
 local function Ours()
-	local info = debug.getinfo(3, "S")
-	return info and type(info.source) == "string" and info.source:find("Visions[/\\]Range") ~= nil
+	for level = 3, 6 do
+		local info = debug.getinfo(level, "S")
+		local source = info and type(info.source) == "string" and info.source or ""
+		if not source:find("Modules.lua", 1, true) and source ~= "=(tail call)" then
+			return source:find("Visions[/\\]Range") ~= nil
+		end
+	end
+	return false
 end
 local function Dead() local t = {} function t.Cancel() end function t.IsCancelled() return true end return t end
 C_Timer = {

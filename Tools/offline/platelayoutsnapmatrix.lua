@@ -17,6 +17,7 @@ function ns.Module(_, fn) fn() end
 function ns.SetOnUpdate() end
 function ns.FeatureLoop() end
 function ns.WakeFeatureLoop() end
+assert(loadfile("Tools/offline/timedstubs.lua"))(ns) -- (the profiler's timing helpers: 2a418e08)
 assert(loadfile("Plates/PlateLayout.lua"))("Cinematic", ns)
 
 local LEFT, RIGHT, BAR_L, BAR_R = 100, 160, 40, 240

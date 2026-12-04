@@ -34,6 +34,25 @@ return function(Note)
 		copy.CastBarsContainer.castBar = cast
 		cast.Icon, cast.BorderShield = cast:CreateTexture(), cast:CreateTexture()
 		cast.Text = cast:CreateFontString()
+		-- (Where the spell name sits, for Nameplate Quick's In bar measures (PlateQuickPage.lua's spellY):
+		-- with M.CastLayout set (a check's: { height = Cast Bars' Height share, textY = the castText
+		-- part's Layout y }), the bar as tall as the game's cast bar times its share, and the name's middle
+		-- the bar's moved by that y, as the game has it with the icon in the bar (the name hung on its
+		-- right middle). Without it, the stand-in's own sizes. Before, the name never moved: the measure
+		-- read its own move again, Spell name "custom" where the game read In bar, run qa803.)
+		local castHeight, castCenter = cast.GetHeight, cast.GetCenter
+		cast.GetHeight = function(self)
+			local layout = M.CastLayout and M.CastLayout()
+			if layout then return _G.NamePlateSetupOptions.castBarHeight * (layout.height or 1) end
+			return castHeight(self)
+		end
+		local function TextMiddle(self)
+			local layout = M.CastLayout and M.CastLayout()
+			local _, y = castCenter(cast)
+			return y + (layout and layout.textY or 0), self:GetHeight()
+		end
+		cast.Text.GetTop = function(self) local y, h = TextMiddle(self) return y + h / 2 end
+		cast.Text.GetBottom = function(self) local y, h = TextMiddle(self) return y - h / 2 end
 		cast.ImportantCastIndicator, cast.CastTargetIndicator = cast:CreateTexture(), cast:CreateTexture()
 		cast:Hide()
 		cast.SimulateCast = function(self, data)
@@ -151,7 +170,10 @@ return function(Note)
 		Size(copy.CastBarsContainer, 207.5, 20)
 	end
 	function M.Install()
-		_G.NamePlateSetupOptions = { healthBarHeight = 16.25, castBarHeight = 7.5, insetWidth = 15, castBarFontHeight = 12.5,
+		-- (castIconHeight: the game's 12.5, as Nameplate Quick's In bar reads it (health y -12.50 in run
+		-- qa803, 2026-12-03); missing, its measures fell back to this stand-in's frame sizes.)
+		_G.NamePlateSetupOptions = { healthBarHeight = 16.25, castBarHeight = 7.5, castIconHeight = 12.5, insetWidth = 15,
+			castBarFontHeight = 12.5,
 			healthBarFontHeight = 17.5, playerLevelDiffWidth = 35, playerLevelDiffHeight = 20.83, levelFontHeight = 12.5,
 			castBarToHealthBarSpacing = 2.5 }
 		_G.NamePlateEnemyFrameOptions = {}

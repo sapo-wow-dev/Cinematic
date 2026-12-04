@@ -124,6 +124,11 @@ local function Case(old, released, removal)
 	-- (The keeper's half-second sweep lets go of the parts the gone plate
 	-- held faded: the old removal missed them too, frame already gone.)
 	ns.platePartsKept.LetGoOrphans()
+	-- (Name rows' answers forgotten, as the Recent Allies list changing does:
+	-- since 84c76bd0, Plates/NameRowLook.lua draws a plate's name anew as it
+	-- arrives when it kept a row for its unit frame, which hid the old text by
+	-- chance here too. Forgotten, the arrival lays out nothing, as above.)
+	if ns.RecentAlliesChanged then ns.RecentAlliesChanged() end
 	Arrive(enemy, frame, b)
 	Full(enemy)
 	local on, ours = OursOn(enemy)

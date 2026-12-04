@@ -65,11 +65,108 @@ M.touches = {}
 M.touchOn = false
 M.touchSetting = nil
 local MAX_DEPTH = 4
-local function SourceFile(level)
-	local info = debug.getinfo(level + 1, "S")
+-- The profiler's timed wrappers (Modules.lua's ns.TimedFile, since 2a418e08):
+-- a file's CreateFrame, hooksecurefunc and C_Timer go through Modules.lua, and
+-- the handler a frame keeps or a hook runs is a wrapper made there, holding
+-- the file's own function as its upvalue fn. M.Unwrap gives that function
+-- (anything else as it is). debug.getinfo(fn) is given the function's own
+-- source through it, so the checks that find a handler, hook or ticker by
+-- its file (Hunter.lua's watcher, Music.lua's SetCVar hooks...) find it as
+-- before; debug.getinfo(level) is untouched.
+-- (The game's own kept: a second load of this file patches it once more, never twice over.)
+local getinfo = rawget(debug, "getinfoRaw") or debug.getinfo
+rawset(debug, "getinfoRaw", getinfo)
+local function IsWrapper(fn)
+	local info = getinfo(fn, "S")
 	local source = info and info.source
-	if type(source) ~= "string" or source:sub(1, 1) ~= "@" then return nil end
-	local file = source:sub(2):gsub("\\", "/"):gsub("^%./", "")
+	return type(source) == "string" and (source:find("^@Modules%.lua$") or source:find("[/\\]Modules%.lua$")) ~= nil
+end
+function M.Unwrap(fn)
+	for _ = 1, 4 do
+		if type(fn) ~= "function" or not IsWrapper(fn) then return fn end
+		local inner
+		for i = 1, 20 do
+			local name, value = debug.getupvalue(fn, i)
+			if not name then break end
+			if name == "fn" and type(value) == "function" then inner = value break end
+		end
+		if not inner then return fn end
+		fn = inner
+	end
+	return fn
+end
+-- A level's function one of those helpers (defined in Modules.lua's timing
+-- block: from its "-- Every event, script, hook and ticker" comment to the
+-- block's end) is left out of debug.getinfo(level)'s count, so a check's
+-- CreateFrame stand-in asking debug.getinfo(2) who made a frame hears the
+-- player file, as before 2a418e08.
+local helperLines = {}
+local function HelperRange(source)
+	local range = helperLines[source]
+	if range == nil then
+		range = false
+		local f = io.open((source:gsub("^@", "")), "r")
+		if f then
+			local n, from = 0, nil
+			for line in f:lines() do
+				n = n + 1
+				if not from and line:find("^%-%- Every event, script, hook and ticker") then from = n end
+				if from and n > from and line:find("^end%s*$") then range = { from, n } break end
+			end
+			f:close()
+		end
+		helperLines[source] = range
+	end
+	return range
+end
+local function IsHelperLevel(level) -- (level as the caller counts it)
+	local info = getinfo(level + 1, "S")
+	local source = info and info.source
+	if type(source) ~= "string" or not (source:find("^@Modules%.lua$") or source:find("[/\\]Modules%.lua$")) then
+		return false
+	end
+	local range = HelperRange(source)
+	return range and info.linedefined >= range[1] and info.linedefined <= range[2] or false
+end
+-- (Results kept in a local, never a tail call: a level counts this function.)
+rawset(debug, "getinfo", function(a, ...)
+	local info
+	if type(a) == "function" then
+		info = getinfo(M.Unwrap(a), ...)
+	elseif type(a) == "number" and a >= 1 then
+		-- (Level 1 is the caller: real level 2 here. Helpers' levels skipped.)
+		local real, left = 1, a
+		while left > 0 do
+			real = real + 1
+			if not getinfo(real, "S") then real = nil break end
+			if not IsHelperLevel(real) then left = left - 1 end
+		end
+		info = real and getinfo(real, ...)
+	elseif type(a) == "number" then
+		info = getinfo(a + 1, ...)
+	else
+		info = getinfo(a, ...)
+	end
+	return info
+end)
+-- (A level in Modules.lua's timed helpers is the file that called them: a
+-- hook or frame made through ns.TimedFile is that file's touch. Its TimedHook
+-- ends in `return hooksecurefunc(...)`, a tail call: Lua 5.1 shows the level
+-- it left as "=(tail call)", passed over too, and the file is the next one up.
+-- Without it every hook a file made through ns.TimedFile was nobody's: the
+-- addon kit's touch points lost them all, 2026-12-03.)
+local function SourceFile(level)
+	local info, file
+	for up = 1, 5 do
+		info = debug.getinfo(level + up, "S")
+		local source = info and info.source
+		if source ~= "=(tail call)" then
+			if type(source) ~= "string" or source:sub(1, 1) ~= "@" then return nil end
+			file = source:sub(2):gsub("\\", "/"):gsub("^%./", "")
+			if file ~= "Modules.lua" then break end
+		end
+	end
+	if not file then return nil end
 	if file:find("^Tools/") or file:find("^Dev/") or file:find("^Libs/") or file:find("/Libs/") then return nil end
 	return file
 end
@@ -192,10 +289,20 @@ function Methods:RegisterUnitEvent(event) self._events[event] = true end
 function Methods:UnregisterEvent(event) self._events[event] = nil end
 function Methods:UnregisterAllEvents() self._events = {} end
 function Methods:IsEventRegistered(event) return self._events[event] == true end
-function Methods:SetText(text) self._text = text end
+-- (A button's text is its label's, as in the game: once GetFontString has made
+-- the label, the button's SetText writes it and its GetText reads it. Before,
+-- the label stayed empty and the search, which reads a button's font strings,
+-- found no Import or Export on the Profiles page: findrank, 2026-12-03.)
+function Methods:SetText(text)
+	self._text = text
+	local label = self._fontString
+	if label and label ~= self then label._text = text end
+end
 -- (A font string set to "" reads nil, as in the game: engine rule
 -- all.fontstring.empty-text-nil. An edit box gives "".)
 function Methods:GetText()
+	local label = self._fontString
+	if label and label ~= self then return label._text end
 	if self._text == "" and self._kind == "FontString" then return nil end
 	return self._text
 end
@@ -207,10 +314,17 @@ function Methods:CreateFontString() local r = NewObject("FontString", nil, self)
 -- the replay bench's error at EmoteVision.lua:1616, 2026-12-03. Other kinds keep the stub's answer.)
 function Methods:GetFontString()
 	if self._kind ~= "Button" and self._kind ~= "CheckButton" then return Stub end
-	if not self._fontString then self._fontString = self:CreateFontString() end
+	if not self._fontString then
+		local label = self:CreateFontString()
+		label._text = self._text
+		self._fontString = label
+	end
 	return self._fontString
 end
-function Methods:SetFontString(fontString) self._fontString = fontString end
+function Methods:SetFontString(fontString)
+	if fontString and fontString._text == nil then fontString._text = self._text end
+	self._fontString = fontString
+end
 function Methods:CreateMaskTexture() return self:CreateTexture() end
 function Methods:CreateLine() return self:CreateTexture() end
 function Methods:CreateAnimationGroup() return NewObject("AnimationGroup", nil, self) end

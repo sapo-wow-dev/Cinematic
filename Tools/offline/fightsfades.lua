@@ -218,6 +218,10 @@ Check(client .. ": 6 no recap queued on a secret result", afters == 0, afters)
 
 -- 8: Death Vision, dead and not released, the tint looking 5 times a second.
 if ns.UpdateDeathVision then
+	-- (Its page on, as a player who picked it has it: a fresh install has it off
+	-- till picked (ns.OFF_UNTIL_PICKED), and since 25707856 the page off reads
+	-- nothing of your body's place.)
+	ns.db.deathScreen = true
 	deadChecks = 0
 	for _ = 1, 5 do
 		now = now + 0.2

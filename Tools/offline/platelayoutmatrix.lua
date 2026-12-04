@@ -273,6 +273,7 @@ function ns.SetGamePlateLevel(plate, shown)
 	plate.gameCopy:UpdateControlAnchors()
 end
 function ns.SetGamePlateStates() end
+assert(loadfile("Tools/offline/timedstubs.lua"))(ns) -- (the profiler's timing helpers: 2a418e08)
 assert(loadfile("Plates/PlateLayout.lua"))("Cinematic", ns)
 local Flush = function() ns.plateLayoutInner.Flush() end
 

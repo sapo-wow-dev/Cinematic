@@ -62,7 +62,15 @@ local function Cell(c)
 	WRITES[c.writes]()
 	ns.StopProfile()
 	local calls = {}
-	for _, s in ipairs(ns.lastProfile.sections) do calls[s.name] = (calls[s.name] or 0) + s.calls end
+	-- (A section's parts too: since 2a418e08 the hook itself is timed ("Core.lua
+	-- hook SetCVar"), so the check's own row is a part under it.)
+	local function Add(list)
+		for _, s in ipairs(list or {}) do
+			calls[s.name] = (calls[s.name] or 0) + s.calls
+			Add(s.parts or s.children)
+		end
+	end
+	Add(ns.lastProfile.sections)
 	return ("held check %d, plate addon check %d"):format(calls["SetCVar hook"] or 0,
 		calls["Nameplate addon SetCVar hook"] or 0)
 end

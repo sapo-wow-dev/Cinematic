@@ -400,9 +400,18 @@ if client == "forever" then
 	Check(math.abs(At(1.5) - 1.5) < 0.001, "target scale: the old way grows with the plate (1.5)")
 	ns.plateNameNoCounter = nil
 	Check(math.abs(At(1.5) - 1) < 0.001, "target scale: 1.5x, the UI's")
+	-- (Since 6668a330 (the rest sleep), with no name text of ours on any plate
+	-- Watch starts nothing; ns.perfOld.nameScaleEmpty is the way before. This
+	-- stand-in's text isn't one of PlateParts' own texts.)
 	counter.frame:Hide()
 	counter.Watch()
-	Check(counter.frame:IsShown(), "target scale: Watch starts the per-frame watch")
+	Check(not counter.frame:IsShown(), "target scale: no name text on a plate, Watch starts no per-frame watch")
+	local oldPerf = ns.perfOld
+	ns.perfOld = { nameScaleEmpty = true }
+	counter.Watch()
+	Check(counter.frame:IsShown(), "target scale: the old way (perfOld), Watch starts the per-frame watch")
+	ns.perfOld = oldPerf
+	counter.frame:Hide()
 	UIParent.GetEffectiveScale = oldUi
 end
 -- luacheck: pop
