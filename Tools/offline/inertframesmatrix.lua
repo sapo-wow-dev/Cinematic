@@ -48,6 +48,14 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", fun
 		frame.SetAlpha = function(self, alpha) self.testAlpha = alpha end
 		frame.GetAlpha = function(self) return self.testAlpha or 1 end
 	end
+	-- (The Cooldown Manager's bars, one icon each: what ns.EachCooldownIcon walks.)
+	for i, name in ipairs({ "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer",
+		"BuffBarCooldownViewer" }) do
+		local bar = CreateFrame("Frame", name, UIParent)
+		local icon = CreateFrame("Frame", nil, bar)
+		icon.GetSpellID = function() return 1000 + i end
+		bar.itemFramePool = { GetNextActive = function(_, part) if part == nil then return icon end end }
+	end
 end)
 local db = ns.db
 ns.MarkChatHolders = function() end
@@ -177,6 +185,41 @@ Matrix.Run({
 		-- (Ultra immersive fades all: awake.)
 		{ "immersive=on", "pass=yes held=yes woken=yes probe=walked" },
 		{ "immersive=on cine=off", "pass=yes held=yes woken=yes probe=walked" },
+	},
+})
+Rows("fading")
+Passes(false, 2)
+
+-- cooldown-walk (release review 2026-12-03, card
+-- Tools/audits/2026-12-03-cooldown-walk-resting.md): the Cooldown Manager's
+-- own looks (When ready, Flash, the ring, ticks, missing) walk its icons with
+-- ns.EachCooldownIcon. The rows (fading / every row Always: the frames rest),
+-- the HUD's Show in frames switch (handleFrames: the Cooldown Manager section
+-- handled or not). Seen: the bars whose icons the walk visits.
+Matrix.Run({
+	name = "cooldown-walk",
+	fixed = { client = client },
+	dims = {
+		{ "rows", { "fading", "always" } },
+		{ "section", { "on", "off" } },
+	},
+	cell = function(c)
+		db.handleFrames = c.section == "on"
+		Rows(c.rows)
+		ns.BuildManagedList()
+		Passes(false, 2)
+		local bars, seen = {}, {}
+		ns.EachCooldownIcon(function(_, _, bar)
+			if not seen[bar] then seen[bar] = true bars[#bars + 1] = bar:gsub("CooldownViewer", "") end
+		end, true)
+		db.handleFrames = true
+		return #bars > 0 and table.concat(bars, ",") or "none"
+	end,
+	pins = {
+		-- (Its section handled: every bar's icons, resting or not.)
+		{ "section=on", "Essential,Utility,BuffIcon,BuffBar" },
+		-- (Its section off: the frames let go, nothing of ours on them.)
+		{ "section=off", "none" },
 	},
 })
 Rows("fading")

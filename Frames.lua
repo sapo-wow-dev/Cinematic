@@ -11262,10 +11262,35 @@ local function Item(part, kind)
 		end
 	end
 end
+-- (The frames resting, ns.FramesPassWanted: every frame let go, ns.managed
+-- empty. The bars are then taken by name, in the scan's order, while their
+-- section is handled: the Cooldown Manager's own looks (When ready, Flash,
+-- the ring, ticks...) don't rest with the frames' fades. Release review
+-- 2026-12-03: every row Always stopped them all.)
+local RESTING_BARS = { "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer",
+	"BuffBarCooldownViewer" }
+local restingEntries = {}
+local function CooldownEntries()
+	if not ns.framesResting then return ns.managed end
+	local n = 0
+	if GroupHandled("cooldowns") then
+		for _, name in ipairs(RESTING_BARS) do
+			local frame = _G[name]
+			if frame then
+				n = n + 1
+				local entry = restingEntries[n] or {}
+				restingEntries[n] = entry
+				entry.name, entry.frame = name, frame
+			end
+		end
+	end
+	for i = n + 1, #restingEntries do restingEntries[i] = nil end
+	return restingEntries
+end
 function EachCooldownIcon(visit, all)
 	local outerVisit, outerBar = visiting, visitingBar
 	visiting = visit
-	for _, entry in ipairs(ns.managed) do
+	for _, entry in ipairs(CooldownEntries()) do
 		local name, frame = entry.name, entry.frame
 		if COOLDOWN_VIEWERS[name] or ns.COOLDOWN_BUFF_GROUPS[name] then
 			visitingBar = name
