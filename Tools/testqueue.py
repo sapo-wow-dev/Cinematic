@@ -265,6 +265,29 @@ def session_problem(session):
             "standing-still loops\"." % session)
 
 
+# Steps no session may queue on its own: (test, step key). 2026-12-03, perf reststill (~90 s hands off, every loop
+# old and new, in CineMode and out) ran 5 times that day, once only to read the Copy chat button's row; the user:
+# "i dont like tests using it. it wastes a lot of time". A focused check of a few seconds in the change's own step.
+BLOCKED_STEPS = {("perf", "reststill")}
+
+
+def blocked_problem(test, words, steps, user_asked=""):
+    """Why a run is refused for a blocked step, or "" when fine. words: the run's words after step_words (a key, or
+    its number); "full" runs every step, so it counts too. --user-asked (the user's own words) lets it through."""
+    if (user_asked or "").strip():
+        return ""
+    keys = [s.get("key") for s in steps]
+    for t, key in sorted(BLOCKED_STEPS):
+        if t != test or key not in keys:
+            continue
+        number = str(keys.index(key) + 1)
+        if key in words or number in words or "full" in words:
+            return ("%s %s is blocked: the user doesn't want it queued (~90 s, it wastes their time). Put a short "
+                    "focused check in the change's own step. Only if the user asks for it in chat: --user-asked "
+                    "\"<their words>\"." % (test, key))
+    return ""
+
+
 def tidy(entries):
     """Each entry's client from its --needs when it named none; an older, not yet run entry of the same session,
     test, args and client is replaced by the newest (2026-12-03: four "simcalfight" of one session waited in the
@@ -615,6 +638,14 @@ def _selftest(fails, sweep):
         check("a step's key kept as its key (a number moves); a loop-made key as its number; numbers as given",
               words == ["hit", "2", "2", "full"] and bad is None, (words, bad))
         check("a word that's no step: refused", step_words(steps, ["nosuch"])[1] == "nosuch")
+        perf_steps = [{"key": "idlekeepers"}, {"key": "reststill", "exact": True}, {"key": "chathover"}]
+        check("perf reststill blocked by key, by number and by full; other steps and tests not",
+              blocked_problem("perf", ["reststill", "chathover"], perf_steps)
+              and blocked_problem("perf", ["2"], perf_steps) and blocked_problem("perf", ["full"], perf_steps)
+              and not blocked_problem("perf", ["chathover", "1"], perf_steps)
+              and not blocked_problem("other", ["reststill"], perf_steps))
+        check("perf reststill let through with the user's words",
+              not blocked_problem("perf", ["reststill"], perf_steps, "run reststill"))
         path = os.path.join(tmp, "TestQueueList.lua")
         a, n = add(path, "kitcheck", "", 'Hover "plate" fix', "a note\nwith a line", known, catalog=cat)
         b, n = add(path, "hoverplate", "2 3", "Other session", "", known, needs="be in a city", catalog=cat)
@@ -828,6 +859,7 @@ def main():
     a.add_argument("--zone", default="", help="the zone the run must be in, as the game names it (Stormwind City)")
     a.add_argument("--class", dest="cls", default="", help="the class it must be run on (mage, druid...)")
     a.add_argument("--pin-why", default="", help="why a --zone/--class the test's own needs don't name is needed")
+    a.add_argument("--user-asked", default="", help="the user's own words asking for a blocked step (perf reststill)")
     w = sub.add_parser("wait")
     w.add_argument("id")
     w.add_argument("--timeout", type=float, default=240)
@@ -866,6 +898,10 @@ def main():
         if bad:
             print("not a step of %s: %r. Its steps: %s" % (o.test, bad,
                   ", ".join("%d %s" % (i + 1, s.get("key")) for i, s in enumerate(info.get("steps") or []))))
+            return 1
+        why = blocked_problem(o.test, fixed, info.get("steps") or [], o.user_asked)
+        if why:
+            print("testqueue: not queued, " + why)
             return 1
         o.args = fixed
         qid, n = add(QUEUE, o.test, " ".join(o.args), o.session, o.note, needs=o.needs,
