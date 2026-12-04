@@ -6487,6 +6487,40 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangePlateLooksTrimV1 = true
 end
 
+-- Shoulder Cam's row with Always ticked: since 97b2356e (2026-12-01) a row's
+-- rule replaces its Always tick, as on every row. Every account has a rule
+-- on that row (Core.lua saves the default into the settings as they load),
+-- so a player who ticked Always would see the Shoulder Cam pause indoors and
+-- on mounts with nothing changed. Their Always kept as it was (the user,
+-- 2026-12-03, release review): where it's ticked and the rule is still one
+-- of the row's defaults, the rule is cleared ("", stays so). A rule of the
+-- player's own stays. Every profile's, and the reset points. Once.
+-- (db: the saved settings; Tools/offline/shoulderalwaysmatrix.lua hands in pretend ones.)
+local SHOULDER_DEFAULT_RULES = {
+	["not indoors and not instance and not mounted"] = true,
+	["(not indoors and not mounted) or instance"] = true,
+	["not indoors or instance"] = true,
+}
+function ns.ShoulderAlwaysKeep(db)
+	local function Keep(store)
+		if type(store) ~= "table" or store.shoulderCamAlways ~= true then return end
+		local rules = rawget(store, "frameRules")
+		if type(rules) == "table" and SHOULDER_DEFAULT_RULES[rules["shoulder:cam"]] then rules["shoulder:cam"] = "" end
+	end
+	Keep(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Keep(saved)
+			if type(saved) == "table" then Keep(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.shoulderAlwaysKeepV1 then return end
+	if not ns.newInstall then ns.ShoulderAlwaysKeep(ns.db) end
+	ns.db.shoulderAlwaysKeepV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only
