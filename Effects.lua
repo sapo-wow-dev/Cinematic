@@ -868,6 +868,21 @@ function plateKeeper.Check(frame, profiling, byHook)
 		if profiling then ns.ProfileCount("plate keeper: let go, its plate gone") end
 		return false
 	end
+	-- (Given to another plate while still held: on WoW Forever the pool hands a
+	-- unit frame to a new plate (NamePlateBase AcquireUnitFrame, then SetUnit's
+	-- range fade, hooked) before this let go of it, and ours, the old plate's
+	-- alpha, went onto the new plate (probe q81b5, 2026-12-04). Its old plate
+	-- no longer has it: let go, as a gone plate. Read on the plate, not the
+	-- frame's parent: an addon may move the frame. By the hook, the game's
+	-- call just set the new plate's alpha: left as it is. ns.perfOld's
+	-- plateKeeperReuse (or plateKeeperGone, from before either): kept.)
+	local plate = frame.cinematicPlate
+	if plate and plate.UnitFrame ~= frame
+		and not (ns.perfOld and (ns.perfOld.plateKeeperReuse or ns.perfOld.plateKeeperGone)) then
+		plateKeeper.LetGoFrame(frame, byHook)
+		if profiling then ns.ProfileCount("plate keeper: let go, given to another plate") end
+		return false
+	end
 	if profiling and not byHook then ns.ProfileCount("plate keeper: plates checked") end
 	-- (A secret alpha can't be compared: set ours again.)
 	local alpha = frame:GetAlpha()
@@ -900,9 +915,9 @@ function plateKeeper.Check(frame, profiling, byHook)
 	return true
 end
 -- (Below, once the bar highlight's and marker's helpers are made.)
-function plateKeeper.LetGoFrame(frame)
+function plateKeeper.LetGoFrame(frame, gameAlpha)
 	frame.cinematicAlpha, frame.cinematicBodyAlpha = nil, nil
-	frame:SetAlpha(1)
+	if not gameAlpha then frame:SetAlpha(1) end
 end
 -- Where the game sets a plate's unit frame alpha in its own code (Blizzard's
 -- CompactUnitFrame.lua: the range fade in UpdateCenterStatusIcon, and the
@@ -1228,12 +1243,13 @@ local function KeptMarker(frame)
 	return ours
 end
 
--- (The keeper's let go of a unit frame whose plate went: as LetGoOfPlate, from the frame.)
-function plateKeeper.LetGoFrame(frame)
+-- (The keeper's let go of a unit frame whose plate went: as LetGoOfPlate, from
+-- the frame. gameAlpha: the game has just set its alpha, left as it is.)
+function plateKeeper.LetGoFrame(frame, gameAlpha)
 	frame.cinematicAlpha, frame.cinematicBodyAlpha = nil, nil
 	FadeBarHighlight(frame, false)
 	if frame.cinematicMarker then frame.cinematicMarker:Hide() end
-	frame:SetAlpha(1)
+	if not gameAlpha then frame:SetAlpha(1) end
 end
 
 local function KeepRaidMarker(frame, alpha, plate)
@@ -1385,6 +1401,7 @@ function ns.SetPlateAlpha(plate, alpha, bodyAlpha)
 		FadeBarHighlight(frame, alpha < 1)
 		frame.cinematicAlpha = alpha < 1 and alpha or nil
 		frame.cinematicBodyAlpha = bodyAlpha ~= nil and bodyAlpha < alpha and bodyAlpha or nil
+		frame.cinematicPlate = plate -- (the keeper's: whose alpha this is)
 		if frame.cinematicAlpha then
 			AddFaded(frame)
 			plateKeeper.Hold()

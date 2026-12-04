@@ -200,6 +200,46 @@ Check("a released plate's frame let go: the keeper asleep with no plate", new.he
 Check("a released plate's frame back at full, nothing of ours on it", new.alpha == 1 and new.ours == nil,
 	("alpha %s ours %s"):format(tostring(new.alpha), tostring(new.ours)))
 
+-- A held frame the pool hands to a new plate before the keeper let go of it
+-- (WoW Forever, probe q81b5 2026-12-04: AcquireUnitFrame, then SetUnit's range
+-- fade ran our hook, which put the old plate's alpha on the new plate). Now
+-- let go at once by that hook, back at the game's alpha; as before
+-- (ns.perfOld.plateKeeperReuse), the old plate's alpha kept on the new one.
+local function Reused(oldWay)
+	ns.perfOld = oldWay and { plateKeeperReuse = true } or nil
+	local oldPlate, newPlate = plates[2], plates[9]
+	local frame = rawget(oldPlate, "UnitFrame")
+	frame.unit = "nameplate2"
+	ns.SetPlateAlpha(oldPlate, 0)
+	local spare = rawget(newPlate, "UnitFrame")
+	oldPlate.UnitFrame = nil -- (ReleaseUnitFrame)
+	newPlate.UnitFrame = frame -- (AcquireUnitFrame)
+	frame.unit = "nameplate9" -- (SetUnit)
+	CompactUnitFrame_UpdateCenterStatusIcon(frame) -- luacheck: ignore 113 (UpdateAll's range fade: 0.5)
+	local result = { alpha = frame:GetAlpha(), ours = frame.cinematicAlpha }
+	Look()
+	result.later = frame:GetAlpha()
+	frame.cinematicAlpha = nil
+	oldPlate.UnitFrame, newPlate.UnitFrame = frame, spare
+	Look()
+	ns.perfOld = nil
+	return result
+end
+local reusedOld = Reused(true)
+Check("old way: a held frame given to a new plate keeps the old plate's alpha there", reusedOld.alpha == 0
+	and reusedOld.later == 0, ("alpha %s, after a look %s"):format(tostring(reusedOld.alpha), tostring(reusedOld.later)))
+local reused = Reused(false)
+Check("a held frame given to a new plate: let go at once by the hook, the game's alpha left", reused.alpha == 0.5
+	and reused.ours == nil and reused.later == 0.5, ("alpha %s ours %s, after a look %s"):format(tostring(reused.alpha),
+	tostring(reused.ours), tostring(reused.later)))
+-- (The same frame on the same plate, as on retail where a plate keeps its frame: held.)
+ns.SetPlateAlpha(plates[4], 0)
+plates[4].UnitFrame:SetAlpha(1)
+Look()
+Check("a frame still on its plate: held as ever", plates[4].UnitFrame:GetAlpha() == 0)
+plates[4].UnitFrame.cinematicAlpha = nil
+Look()
+
 ns.Pace = realPace
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end
