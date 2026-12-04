@@ -3924,6 +3924,9 @@ do
 		if Held(cvar) then
 			return
 		end
+		-- (Its empty list gone too: the speed watch sleeps only with none left.
+		-- Release review 2026-12-03: one hold kept it awake for the session.)
+		holders[cvar] = nil
 		if cvar == "cameraZoomSpeed" and ns.WantZoomKeys then ns.WantZoomKeys(false) end
 		local yours = ns.db.heldSpeeds[cvar]
 		if yours then
@@ -5503,6 +5506,7 @@ end
 function ns.SetEnabled(enabled)
 	ns.db.enabled = enabled
 	idleTick.wake = true
+	ns.WakeTick("cine key")
 	lastBusy = GetTime()
 	quickStart = enabled
 	if enabled then
@@ -6052,10 +6056,12 @@ ns.GetDB = function() return ns.db end
 ns.Snooze = function(seconds)
 	snoozeUntil = GetTime() + seconds
 	idleTick.wake = true -- (out of CineMode at once, not at the next idle tick)
+	ns.WakeTick("cine key") -- (asleep, its next look could be a second off. Release review 2026-12-03.)
 end
 ns.Unsnooze = function()
 	snoozeUntil = 0
 	idleTick.wake = true
+	ns.WakeTick("cine key")
 	lastBusy = GetTime()
 	quickStart = false
 end
