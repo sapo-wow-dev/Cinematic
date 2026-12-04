@@ -3851,7 +3851,7 @@ function ns.IsCamShowOn(key) return IsListOn("camShow", key, NO_DEFAULTS) end
 -- Cooldown Manager info asks (in a fight apart), spell cooldown asks (and
 -- how many came back secret). A number added to each time, nothing made.
 ns.garbageCount = { rangeReads = 0, rangeSpells = 0, factsFull = 0, cdmInfo = 0, cdmInfoFight = 0,
-	spellCooldown = 0, spellCooldownSecret = 0 }
+	spellCooldown = 0, spellCooldownSecret = 0, spellCooldownSkipped = 0 }
 
 -- The place columns that apply where you are now.
 -- Tables UpdateFrames (and what it calls) fills afresh each tick, kept rather
@@ -4712,7 +4712,7 @@ do
 		{ field = "range40plus", from = 40, label = "40" },
 	}
 	ns.RANGE_BANDS = RANGE_BANDS
-	local rangeSpells, rangeLookAt = {}, -math.huge
+	local rangeSpells, rangeLookAt = { SLOW = 60 }, -math.huge
 	local RANGE_TESTS = {
 		harmful = C_Spell and C_Spell.IsSpellHarmful or IsHarmfulSpell, -- dont-ok: lua-local-before-defined (the game's)
 		helpful = C_Spell and C_Spell.IsSpellHelpful or IsHelpfulSpell,
@@ -4737,7 +4737,7 @@ do
 		return a < b
 	end
 	local function FindRangeSpells()
-		rangeSpells.harmful, rangeSpells.helpful = nil, nil
+		rangeSpells.harmful, rangeSpells.helpful, rangeSpells.secretSkipped = nil, nil, false
 		for _, band in ipairs(bandSpells) do wipe(band) end
 		wipe(farSpells.harmful)
 		wipe(farSpells.helpful)
@@ -4749,7 +4749,9 @@ do
 		count.rangeReads = count.rangeReads + 1
 		for slot = 1, 180 do
 			local ok, kind, id = pcall(GetActionInfo, slot)
-			if ok and kind == "spell" and type(id) == "number" and not (issecretvalue and issecretvalue(id)) then
+			if ok and issecretvalue and (issecretvalue(kind) or issecretvalue(id)) then
+				rangeSpells.secretSkipped = true -- (read again on the 3 s pace: LookForRangeSpells)
+			elseif ok and kind == "spell" and type(id) == "number" then
 				local maxRange, minRange
 				if C_Spell and C_Spell.GetSpellInfo then
 					count.rangeSpells = count.rangeSpells + 1
@@ -4759,6 +4761,9 @@ do
 					end
 				elseif GetSpellInfo then
 					minRange, maxRange = select(5, GetSpellInfo(id))
+				end
+				if issecretvalue and (issecretvalue(minRange) or issecretvalue(maxRange)) then
+					rangeSpells.secretSkipped = true
 				end
 				-- (Classic Era, game 11509, gives Auto Shot's the wrong way round,
 				-- 35 as its least and 0 as its most (tested): the larger is the range.)
@@ -4830,9 +4835,17 @@ do
 			return false
 		end
 	end
+	-- (Read again when your bars, spells, form or talents change (the rings'
+	-- events, rings.watch below, put rangeLookAt back), else once a minute;
+	-- every RANGE_LOOK_EVERY seconds only while the last read skipped a secret
+	-- spell or range (a fight). Every 3 s, each read asked C_Spell.GetSpellInfo
+	-- for every bar spell, a new table each: 18 spells, ~1.6 KB/s in a fight,
+	-- run q1d09 2026-12-04. ns.perfOld.rangeLook: every 3 s.)
 	local function LookForRangeSpells()
 		local now = GetTime()
-		if now - rangeLookAt >= RANGE_LOOK_EVERY then
+		local every = (rangeSpells.secretSkipped or (ns.perfOld and ns.perfOld.rangeLook)) and RANGE_LOOK_EVERY
+			or rangeSpells.SLOW
+		if now - rangeLookAt >= every then
 			rangeLookAt = now
 			FindRangeSpells()
 		end
@@ -5149,7 +5162,8 @@ do
 			"ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "PLAYER_ENTERING_WORLD" }) do
 			pcall(rings.watch.RegisterEvent, rings.watch, event)
 		end
-		rings.watch:SetScript("OnEvent", function() rings.dirty = true end)
+		-- (The bar spells' ranges too, LookForRangeSpells: read at the next ask.)
+		rings.watch:SetScript("OnEvent", function() rings.dirty, rangeLookAt = true, -math.huge end)
 		local function LookForRings()
 			local now = GetTime()
 			if rings.dirty or now - ringsAt >= RING_LOOK_EVERY then
@@ -10473,6 +10487,21 @@ function ItemSpell(item)
 		local ok, id = pcall(item.GetSpellID, item)
 		if ok and not Secret(id) and type(id) == "number" and id > 0 then return id end
 	end
+	-- (The icon's own info first: the game keeps it on the icon, its override
+	-- set by its events (CooldownViewerItemData.lua SetOverrideSpell), so no
+	-- new table. The Cooldown Manager's info below makes one each ask: ~3 a
+	-- second in a fight, ~2.4 KB/s, run q1d09 2026-12-04. Either field secret:
+	-- asked as before. ns.perfOld.itemInfo: as before.)
+	if item.GetCooldownInfo and not (ns.perfOld and ns.perfOld.itemInfo) then
+		local ok, info = pcall(item.GetCooldownInfo, item)
+		if ok and type(info) == "table" then
+			local override, base = info.overrideSpellID, info.spellID
+			if not (Secret(override) or Secret(base)) then
+				if type(override) == "number" and override > 0 then return override end
+				if type(base) == "number" and base > 0 then return base end
+			end
+		end
+	end
 	-- (Only type() and Secret() on values that may be secret: testing one errors.)
 	local cooldownID = item.cooldownID
 	if type(cooldownID) == "nil" and item.GetCooldownID then
@@ -10593,6 +10622,18 @@ local function AskCooldown(id)
 	if C_Spell and C_Spell.GetSpellCooldown then
 		local info
 		local count = ns.garbageCount
+		-- (Not asked when the game says its answer would be secret: a plain
+		-- yes/no, no table. 3.6 of 4.3 asks a second came back secret in a
+		-- fight, a table each that said nothing, run q1d09 2026-12-04.
+		-- ns.perfOld.cooldownSecretAsk: asked anyway.)
+		local Should = C_Secrets and C_Secrets.ShouldSpellCooldownBeSecret
+		if Should and not (ns.perfOld and ns.perfOld.cooldownSecretAsk) then
+			local okSecret, secret = pcall(Should, id)
+			if okSecret and not Secret(secret) and secret == true then
+				count.spellCooldownSkipped = count.spellCooldownSkipped + 1
+				return nil
+			end
+		end
 		count.spellCooldown = count.spellCooldown + 1
 		ok, info = pcall(C_Spell.GetSpellCooldown, id)
 		if ok and type(info) == "table" then
@@ -10607,6 +10648,7 @@ local function AskCooldown(id)
 	end
 	return start, duration
 end
+ns.cooldownKept.Ask = AskCooldown -- (the offline check's handle)
 function SpellCooldown(id)
 	local now = GetTime()
 	local at = keptAt[id]

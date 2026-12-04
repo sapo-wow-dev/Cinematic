@@ -1592,10 +1592,103 @@ ns.TestKit.Define({
 					Bench(r, "garbage2-placegroups", "the cooldown place groups read (ns.CooldownPlaceGroups)",
 						function() ns.CooldownPlaceGroups() end)
 				end
+				-- (6) Cut 3: the plate marks walk's plates from the kept units, one
+				-- kept list (old: the game's new list each check).
+				local markCheck = ns.plateMarkCheck
+				if markCheck and markCheck.PlatesUp and C_NamePlate and C_NamePlate.GetNamePlates then
+					local game, kept = {}, {}
+					-- (Each plate named: its unit, which list has it, and whether the
+					-- game gives it back for its unit. Run q12d6 failed with 1 plate
+					-- each side and nothing said.)
+					-- (Forever's plates have no namePlateUnitToken, only UnitFrame.unit:
+					-- run qe687. The walk reads either, so this does too.)
+					local function Unit(plate)
+						return plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+					end
+					local function Name(plate)
+						local token = Unit(plate)
+						local back = type(token) == "string" and C_NamePlate.GetNamePlateForUnit(token)
+						return ("%s%s"):format(tostring(token), back == plate and "" or " (not its unit's plate)")
+					end
+					for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+						if Unit(plate) then game[plate] = true end -- (a plate with a unit)
+					end
+					local same, ours, said = true, 0, {}
+					for _, plate in ipairs(markCheck.PlatesUp()) do
+						ours = ours + 1
+						kept[plate] = true
+						if not game[plate] then same = false said[#said + 1] = "kept only: " .. Name(plate) end
+					end
+					for plate in pairs(game) do
+						if not kept[plate] then same = false said[#said + 1] = "game only: " .. Name(plate) end
+					end
+					local units = {}
+					for unit in pairs(markCheck.units) do units[#units + 1] = unit end
+					r:Verdict(same, ("plate marks walk: the kept units' plates are the game's list (%d plates, counted %d; "
+						.. "units kept %s)%s"):format(ours, markCheck.up, table.concat(units, ","),
+						#said > 0 and (": " .. table.concat(said, "; ")) or ""))
+					OldNew("markplates", "the plate marks walk's plates (ns.plateMarkCheck.PlatesUp)", "markList",
+						function() markCheck.PlatesUp() end)
+				end
 				for _, row in ipairs(results) do
 					r:Verdict(row.new.kbCall <= row.old.kbCall + 0.01, ("%s: %.3f -> %.3f KB a call"):format(row.name,
 						row.old.kbCall, row.new.kbCall))
 				end
+				-- Cut 3, checked against the old code where it matters (in a fight
+				-- too): each Cooldown Manager icon's spell from its own info is the
+				-- one the Cooldown Manager says; a spell the game says will be secret
+				-- is (a plain answer never skipped).
+				local function CdmIcons()
+					local icons = {}
+					for _, name in ipairs({ "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer",
+						"BuffBarCooldownViewer" }) do
+						local viewer = _G[name]
+						if viewer and viewer.GetChildren then
+							for _, child in ipairs({ viewer:GetChildren() }) do
+								if child.GetCooldownInfo then icons[#icons + 1] = child end
+							end
+						end
+					end
+					return icons
+				end
+				local function IconSpellsAgree(where)
+					if not ns.CooldownIconSpellOf then return end
+					local icons, differ, asked = CdmIcons(), {}, 0
+					for _, icon in ipairs(icons) do
+						local new = ns.CooldownIconSpellOf(icon)
+						ns.perfOld = { itemInfo = true }
+						local old = ns.CooldownIconSpellOf(icon)
+						ns.perfOld = nil
+						asked = asked + 1
+						if new ~= old and old ~= nil then differ[#differ + 1] = ("%s/%s"):format(tostring(new), tostring(old)) end
+					end
+					r:Verdict(#differ == 0, ("%s: %d Cooldown Manager icons' spells as the Cooldown Manager says%s"):format(
+						where, asked, #differ > 0 and (" (differ, new/old: " .. table.concat(differ, " ") .. ")") or ""))
+				end
+				local function SecretAgrees(where)
+					local Should = C_Secrets and C_Secrets.ShouldSpellCooldownBeSecret
+					local kept = ns.cooldownKept
+					if not (Should and kept and C_Spell and C_Spell.GetSpellCooldown) then
+						return r:Log(("%s: no ShouldSpellCooldownBeSecret here (asked as before)"):format(where))
+					end
+					local agree, lost, extra, n = 0, {}, {}, 0
+					for id in pairs(kept.at) do
+						n = n + 1
+						local okS, says = pcall(Should, id)
+						local okC, info = pcall(C_Spell.GetSpellCooldown, id)
+						if okS and okC and type(info) == "table" and not issecretvalue(says) then
+							local secret = issecretvalue(info.startTime) or issecretvalue(info.duration)
+							if says == true and not secret then lost[#lost + 1] = id
+							elseif says ~= true and secret then extra[#extra + 1] = id
+							else agree = agree + 1 end
+						end
+					end
+					r:Verdict(#lost == 0, ("%s: of %d kept spells, %d as the game said; skipped though plain: %s; asked "
+						.. "though secret (as before): %s"):format(where, n, agree, #lost > 0 and table.concat(lost, ",") or "none",
+						#extra > 0 and table.concat(extra, ",") or "none"))
+				end
+				IconSpellsAgree("out of a fight")
+				SecretAgrees("out of a fight")
 				-- The open leads' counts: as it plays, hands off, then in a fight.
 				local count = ns.garbageCount
 				local function Counts(seconds)
@@ -1612,17 +1705,27 @@ ns.TestKit.Define({
 					local perRead = rate.rangeReads > 0 and rate.rangeSpells / rate.rangeReads or 0
 					r:Log(("ANSWER %s, a second: range spell reads %.2f (%.1f spells a read: ~%.1f KB a second of the game's "
 						.. "spell tables at ~0.38 KB each), full rule facts %.2f, Cooldown Manager info asks %.2f (in a "
-						.. "fight %.2f), spell cooldown asks %.2f (secret %.2f)"):format(where, rate.rangeReads, perRead,
-						rate.rangeSpells * 0.38, rate.factsFull, rate.cdmInfo, rate.cdmInfoFight, rate.spellCooldown,
-						rate.spellCooldownSecret))
+						.. "fight %.2f), spell cooldown asks %.2f (secret %.2f, not asked as secret %.2f)"):format(where,
+						rate.rangeReads, perRead, rate.rangeSpells * 0.38, rate.factsFull, rate.cdmInfo, rate.cdmInfoFight,
+						rate.spellCooldown, rate.spellCooldownSecret, rate.spellCooldownSkipped or 0))
 				end
 				Say("hands off out of a fight", Counts(15))
 				r:Prompt("Your turn. Start a fight (a training dummy, or any mob), then hands off: auto attack keeps it going.")
 				if not Within(r, 300, InCombatLockdown) then return r:Skip("no fight started in 5 minutes") end
+				-- (Checked as the fight starts too: in q12d6 it ended inside the window.)
+				r:Sleep(2)
+				if InCombatLockdown() then
+					IconSpellsAgree("as the fight starts")
+					SecretAgrees("as the fight starts")
+				end
 				r:Prompt("Hands off: the fight counted about 25 s.", nil, 28, nil, true)
 				local fight = Counts(25)
 				if not InCombatLockdown() then r:Log("(the fight ended inside the window: its counts run short)") end
 				Say("in a fight", fight)
+				if InCombatLockdown() then
+					IconSpellsAgree("in a fight")
+					SecretAgrees("in a fight")
+				end
 				local client, build = Client()
 				Save({ step = "garbage2", label = "garbage cut 2 and the open leads' counts", at = time(), client = client,
 					build = build, fight = fight })

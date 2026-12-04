@@ -48,6 +48,11 @@ UnitIsUnit = function(a, b) return a == b end
 -- luacheck: pop
 
 local plates
+-- (The check walks the plates it was told of by their events, 2026-12-04: as
+-- the game at a loading screen, its counter reads the plates up.)
+local function PlatesKnown()
+	markCheck.counter:GetScript("OnEvent")(markCheck.counter, "PLAYER_ENTERING_WORLD")
+end
 local function Plates()
 	plates = {}
 	for i = 1, 12 do
@@ -62,6 +67,7 @@ local function Plates()
 		if i <= 6 then can = false elseif i <= 8 then can = SECRET end
 		units[unit] = { can = can, aggro = false, tapped = false }
 	end
+	PlatesKnown()
 end
 -- luacheck: push ignore 121 122
 C_NamePlate.GetNamePlates = function() return plates end
@@ -185,6 +191,7 @@ local function Crowd(old)
 		plates[i] = plate
 		units[unit] = { can = true, aggro = false, tapped = false }
 	end
+	PlatesKnown()
 	ns.perfOld = old and { markWalk = true } or nil
 	markCheck.levels.TargetArrow = 1
 	markCheck.WhenTickAll() -- (every plate's rows once)

@@ -93,6 +93,7 @@ read_globals = {
 	"C_PlayerInfo",
 	"C_QuestLog",
 	"C_ScenarioInfo",
+	"C_Secrets",
 	"C_UIWidgetManager", "GetWorldElapsedTimers", "GetWorldElapsedTime",
 	"C_Spell",
 	"C_Timer",

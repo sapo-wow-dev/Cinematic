@@ -3995,9 +3995,21 @@ function ns.plateMarkCheck.WhenTick()
 		-- one frame twice a second with 40 plates, /perf 2026-12-03. A row
 		-- changing shows a few frames later, well inside the half second.
 		-- ns.perfOld.markWalk: all in one frame, as before.)
-		markCheck.walk, markCheck.walkAt = C_NamePlate.GetNamePlates(), 0
+		markCheck.walk, markCheck.walkAt = markCheck.PlatesUp(), 0
 		if markCheck.WalkStep() then markCheck.walker:Show() end
 	end
+end
+-- The plates up now, for the walk: the kept units' plates in one kept list.
+-- (ns.perfOld.markList: the game's new list, as before.)
+function ns.plateMarkCheck.PlatesUp()
+	local markCheck = ns.plateMarkCheck
+	if ns.perfOld and ns.perfOld.markList then return C_NamePlate.GetNamePlates() end
+	local list = wipe(markCheck.list)
+	for unit in pairs(markCheck.units) do
+		local plate = C_NamePlate.GetNamePlateForUnit(unit)
+		if plate then list[#list + 1] = plate end
+	end
+	return list
 end
 -- One frame's share of the walk: whether any plates are left.
 ns.plateMarkCheck.WALK_STEP = 8
@@ -4052,15 +4064,29 @@ ns.plateMarkCheck.counter = ns.TimedFrame("Plates/PlateParts.lua")
 for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_ENTERING_WORLD" }) do
 	ns.plateMarkCheck.counter:RegisterEvent(event)
 end
-ns.plateMarkCheck.counter:SetScript("OnEvent", function(_, event)
+-- (The units with a plate up, kept from the same events: the walk's list is
+-- made from them into one kept table (PlatesUp), not a new one from
+-- C_NamePlate.GetNamePlates() each check, 2026-12-04. Put right from the
+-- game's list at each loading screen.)
+ns.plateMarkCheck.units = {}
+ns.plateMarkCheck.list = {}
+ns.plateMarkCheck.counter:SetScript("OnEvent", function(_, event, unit)
 	local markCheck = ns.plateMarkCheck
 	local was = markCheck.up
 	if event == "NAME_PLATE_UNIT_ADDED" then
 		markCheck.up = was + 1
+		if type(unit) == "string" then markCheck.units[unit] = true end
 	elseif event == "NAME_PLATE_UNIT_REMOVED" then
 		markCheck.up = math.max(0, was - 1)
+		if type(unit) == "string" then markCheck.units[unit] = nil end
 	elseif C_NamePlate and C_NamePlate.GetNamePlates then
-		markCheck.up = #C_NamePlate.GetNamePlates()
+		local plates = C_NamePlate.GetNamePlates()
+		markCheck.up = #plates
+		wipe(markCheck.units)
+		for _, plate in ipairs(plates) do
+			local token = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+			if type(token) == "string" then markCheck.units[token] = true end
+		end
 	end
 	if (was == 0) ~= (markCheck.up == 0) then
 		if markCheck.up > 0 then ns.NoteLoopWake("Plate marks When check", event) end

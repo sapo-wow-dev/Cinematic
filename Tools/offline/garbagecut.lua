@@ -40,6 +40,10 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", arg and arg[1], func
 	GameTooltipTextLeft1 = { GetText = function() return tooltipText end }
 	C_AddOns.GetNumAddOns = function() return #folders end
 	C_AddOns.GetAddOnInfo = function(i) return folders[i] end
+	-- (Read once at load, Frames.lua's RANGE_TESTS: section 13's spells.)
+	C_Spell.IsSpellHarmful = function(id) return id == 100 or id == 101 end
+	C_Spell.IsSpellHelpful = function() return false end
+	C_NamePlate = C_NamePlate or {}
 	-- luacheck: pop
 end)
 
@@ -410,5 +414,211 @@ do
 		Check("plate marks When check reachable (ns.plateMarkCheck.WhenTickAll)", false)
 	end
 end
+
+-- The third garbage cut (2026-12-04, run q1d09's fight counts).
+-- luacheck: push ignore 111 112 113 121 122
+local SECRET = setmetatable({}, { __tostring = function() return "<secret>" end })
+local function SecretOn() issecretvalue = function(v) return v == SECRET end end
+local function SecretOff() issecretvalue = nil end
+
+-- (12) A Cooldown Manager icon's spell from its own kept info, no new table
+-- from the Cooldown Manager; the same spell as before; a secret field or no
+-- info: asked as before.
+do
+	local viewerInfo, viewerAsks = nil, 0
+	C_CooldownViewer = C_CooldownViewer or {}
+	local Was = C_CooldownViewer.GetCooldownViewerCooldownInfo
+	C_CooldownViewer.GetCooldownViewerCooldownInfo = function()
+		viewerAsks = viewerAsks + 1
+		return viewerInfo and { spellID = viewerInfo.spellID, overrideSpellID = viewerInfo.overrideSpellID } or nil
+	end
+	local own
+	local icon = { cooldownID = 7, GetCooldownInfo = function() return own end }
+	local cases = {
+		{ "an override", { spellID = 100, overrideSpellID = 200 } },
+		{ "no override", { spellID = 100 } },
+		{ "override 0", { spellID = 100, overrideSpellID = 0 } },
+	}
+	for _, case in ipairs(cases) do
+		own, viewerInfo = case[2], case[2]
+		now = now + 1 -- (past the Cooldown Manager answers' half second)
+		viewerAsks = 0
+		local new = ns.CooldownIconSpellOf(icon)
+		local newAsks = viewerAsks
+		now = now + 1
+		local old = Old("itemInfo", function() return ns.CooldownIconSpellOf(icon) end)
+		Check(("icon spell, %s: as before, the Cooldown Manager not asked"):format(case[1]),
+			new == old and new ~= nil and newAsks == 0, ("%s / old %s, %d asks"):format(tostring(new), tostring(old), newAsks))
+	end
+	-- (No info of its own: asked as before.)
+	own, viewerInfo = nil, { spellID = 101 }
+	now = now + 1
+	viewerAsks = 0
+	Check("icon spell, no info of its own: the Cooldown Manager asked", ns.CooldownIconSpellOf(icon) == 101
+		and viewerAsks == 1)
+	-- (A secret field: asked as before.)
+	SecretOn()
+	own, viewerInfo = { spellID = 100, overrideSpellID = SECRET }, { spellID = 100, overrideSpellID = 300 }
+	now = now + 1
+	viewerAsks = 0
+	local got = ns.CooldownIconSpellOf(icon)
+	SecretOff()
+	Check("icon spell, a secret field: the Cooldown Manager asked", got == 300 and viewerAsks == 1, tostring(got))
+	own, viewerInfo = { spellID = 100, overrideSpellID = 200 }, { spellID = 100, overrideSpellID = 200 }
+	now = now + 1
+	ns.CooldownIconSpellOf(icon)
+	local made = KB(function() ns.CooldownIconSpellOf(icon) now = now + 1 end, 500)
+	local madeOld = Old("itemInfo", function()
+		return KB(function() ns.CooldownIconSpellOf(icon) now = now + 1 end, 500)
+	end)
+	Check("icon spell: no garbage an ask (old made a table each)", made < 1 and madeOld > made,
+		("%.2f KB per 500, old %.2f"):format(made, madeOld))
+	C_CooldownViewer.GetCooldownViewerCooldownInfo = Was
+end
+
+-- (13) The bar spells' ranges: read once a minute, at once when your bars or
+-- spells change, every 3 s only while a read skipped a secret (a fight).
+do
+	local actions = { [1] = { "spell", 100 }, [2] = { "spell", 101 } }
+	local Was = { GetActionInfo = GetActionInfo, GetSpellInfo = C_Spell.GetSpellInfo }
+	GetActionInfo = function(slot)
+		local action = actions[slot]
+		if action then return action[1], action[2] end
+	end
+	local ranges = { [100] = 40, [101] = 30 }
+	C_Spell.GetSpellInfo = function(id) return { minRange = 0, maxRange = ranges[id] } end
+	local count = ns.garbageCount
+	local function Reads(fn)
+		local before = count.rangeReads
+		fn()
+		return count.rangeReads - before
+	end
+	local function Ask() ns.RangeBandInfo("range40plus") end
+	wow.Fire("ACTIONBAR_SLOT_CHANGED")
+	Check("ranges: read at the first ask after a bar change", Reads(Ask) == 1)
+	now = now + 5
+	Check("ranges: not read again 5 s later", Reads(Ask) == 0)
+	Check("ranges (old): read again 5 s later", Reads(function() Old("rangeLook", Ask) end) == 1)
+	now = now + 30
+	Check("ranges: not read 30 s later", Reads(Ask) == 0)
+	now = now + 31
+	Check("ranges: read again after a minute", Reads(Ask) == 1)
+	wow.Fire("SPELLS_CHANGED")
+	Check("ranges: read at once after your spells change", Reads(Ask) == 1)
+	local band = ns.RangeBandInfo("range40plus")
+	Check("ranges: the same band text as the old code", band ~= ""
+		and band == Old("rangeLook", function() return ns.RangeBandInfo("range40plus") end), band)
+	-- (A secret action, a fight: the 3 s pace while reads skip one.)
+	SecretOn()
+	actions[3] = { SECRET, SECRET }
+	wow.Fire("ACTIONBAR_SLOT_CHANGED")
+	Check("ranges, a secret action: read", Reads(Ask) == 1)
+	now = now + 4
+	Check("ranges, a secret action: read again 4 s later (the 3 s pace)", Reads(Ask) == 1)
+	actions[3] = nil
+	now = now + 4
+	Reads(Ask)
+	now = now + 4
+	Check("ranges: no secret left, back to once a minute", Reads(Ask) == 0)
+	SecretOff()
+	GetActionInfo, C_Spell.GetSpellInfo = Was.GetActionInfo, Was.GetSpellInfo
+end
+
+-- (14) A spell's cooldown not asked when the game says its answer would be
+-- secret (a table that says nothing); asked as before otherwise.
+do
+	local kept = ns.cooldownKept
+	local secretIds, asks = { [2] = true }, 0
+	local WasSpell, WasSecrets = C_Spell.GetSpellCooldown, C_Secrets
+	C_Spell.GetSpellCooldown = function(id)
+		asks = asks + 1
+		if secretIds[id] then return { startTime = SECRET, duration = SECRET } end
+		return { startTime = 5, duration = 10 }
+	end
+	local predictor = function(id) return secretIds[id] == true end
+	C_Secrets = { ShouldSpellCooldownBeSecret = function(id) return predictor(id) end }
+	SecretOn()
+	Check("cooldown asks' handle (ns.cooldownKept.Ask)", type(kept.Ask) == "function")
+	local count = ns.garbageCount
+	local skipped = count.spellCooldownSkipped
+	asks = 0
+	local start, duration = kept.Ask(1)
+	Check("cooldown, a plain spell: asked, its answer", start == 5 and duration == 10 and asks == 1)
+	asks = 0
+	start = kept.Ask(2)
+	Check("cooldown, a secret one: nothing, not asked, counted", start == nil and asks == 0
+		and count.spellCooldownSkipped == skipped + 1)
+	asks = 0
+	start = Old("cooldownSecretAsk", function() return kept.Ask(2) end)
+	Check("cooldown (old), a secret one: nothing, asked", start == nil and asks == 1)
+	predictor = function() return SECRET end
+	asks = 0
+	start = kept.Ask(1)
+	Check("cooldown, the predictor's answer secret: asked as before", start == 5 and asks == 1)
+	C_Secrets = nil
+	asks = 0
+	start = kept.Ask(1)
+	Check("cooldown, no predictor (Classic): asked as before", start == 5 and asks == 1)
+	SecretOff()
+	local made = KB(function() kept.Ask(1) end, 200)
+	C_Secrets = { ShouldSpellCooldownBeSecret = function(id) return secretIds[id] == true end }
+	local madeSecret = KB(function() kept.Ask(2) end, 200)
+	Check("cooldown: no table for a secret one", madeSecret < 1 and made > madeSecret,
+		("%.2f KB per 200, plain %.2f"):format(madeSecret, made))
+	C_Spell.GetSpellCooldown, C_Secrets = WasSpell, WasSecrets
+end
+
+-- (15) The plate marks' walk: the plates up from the kept units into one kept
+-- list, not a new one from the game each check; the same plates as its list.
+do
+	local check = ns.plateMarkCheck
+	local up, byUnit = {}, {}
+	local Was = { GetNamePlates = C_NamePlate.GetNamePlates, GetNamePlateForUnit = C_NamePlate.GetNamePlateForUnit }
+	C_NamePlate.GetNamePlates = function()
+		local list = {}
+		for _, plate in ipairs(up) do list[#list + 1] = plate end
+		return list
+	end
+	C_NamePlate.GetNamePlateForUnit = function(unit) return byUnit[unit] end
+	local function Add(unit, fire, forever)
+		-- (Forever's plates: no namePlateUnitToken, the unit on UnitFrame only, run qe687.)
+		local plate = forever and { UnitFrame = { unit = unit } } or { namePlateUnitToken = unit }
+		up[#up + 1], byUnit[unit] = plate, plate
+		if fire then wow.Fire("NAME_PLATE_UNIT_ADDED", unit) end
+	end
+	local function Remove(unit)
+		for i, plate in ipairs(up) do
+			if (plate.namePlateUnitToken or plate.UnitFrame.unit) == unit then table.remove(up, i) break end
+		end
+		byUnit[unit] = nil
+		wow.Fire("NAME_PLATE_UNIT_REMOVED", unit)
+	end
+	local function Tokens(list)
+		local out = {}
+		for _, plate in ipairs(list) do out[#out + 1] = plate.namePlateUnitToken or plate.UnitFrame.unit end
+		table.sort(out)
+		return table.concat(out, ",")
+	end
+	Add("nameplate1")
+	Add("nameplate2", false, true) -- (up before a loading screen: read from the game's list; Forever's kind)
+	wow.Fire("PLAYER_ENTERING_WORLD")
+	Add("nameplate3", true)
+	Remove("nameplate1")
+	local new = Tokens(check.PlatesUp())
+	local old = Old("markList", function() return Tokens(check.PlatesUp()) end)
+	Check("plate walk: the same plates as the game's list", new == old and new == "nameplate2,nameplate3",
+		new .. " / old " .. old)
+	Check("plate walk: one kept list", check.PlatesUp() == check.PlatesUp())
+	Check("plate walk: plates counted as before", check.up == 2, check.up)
+	for i = 4, 30 do Add("nameplate" .. i, true) end
+	local made = KB(function() check.PlatesUp() end, 500)
+	local madeOld = Old("markList", function() return KB(function() check.PlatesUp() end, 500) end)
+	Check("plate walk: no garbage a check (old: a list each)", made < 1 and madeOld > made,
+		("%.2f KB per 500, old %.2f"):format(made, madeOld))
+	for i = 2, 30 do Remove("nameplate" .. i) end
+	Check("plate walk: none up, an empty list", #check.PlatesUp() == 0 and check.up == 0)
+	C_NamePlate.GetNamePlates, C_NamePlate.GetNamePlateForUnit = Was.GetNamePlates, Was.GetNamePlateForUnit
+end
+-- luacheck: pop
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

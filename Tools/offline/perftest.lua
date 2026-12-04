@@ -199,6 +199,14 @@ local function RunClient(client)
 		Has(log, "garbage2: rulefacts"))
 	Check("garbage2: the counts out of a fight said", Has(log, "ANSWER hands off out of a fight, a second: range spell reads")
 		~= nil)
+	-- (Cut 3, 2026-12-04: the plate walk's kept list old against new, and the
+	-- icons' spells checked against the Cooldown Manager's.)
+	Check("garbage2: the plate walk's list old against new", Has(log, "verdict PASS garbage2: markplates: ") ~= nil,
+		Has(log, "markplates"))
+	Check("garbage2: the plate walk's plates are the game's", Has(log, "verdict PASS garbage2: plate marks walk: the kept units'")
+		~= nil, Has(log, "plate marks walk"))
+	Check("garbage2: the icons' spells checked", Has(log, "verdict PASS garbage2: out of a fight: %d+ Cooldown Manager icons'") ~= nil,
+		Has(log, "Cooldown Manager icons'"))
 	-- (otherloops, 2026-12-03: the director's own script still ran through the
 	-- step's wrap, never the wrap calling itself, and its row was measured.)
 	Check("otherloops: the director's script ran inside the wrap, no error", directorRuns > 0 and #loopErrors == 0,
