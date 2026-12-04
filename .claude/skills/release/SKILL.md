@@ -118,15 +118,9 @@ Three rules for the whole release (from timing past ones, 2026-11-30):
      the "fix cards' matrices" line FAILs on a matrix cell that changed
      since the last tag with no card declaring it (a later change broke a
      neighbor an audit pinned) or a cell its test pins differently: each is
-     a finding. Since 2026-12-03 the commit hook runs each matrix a commit
-     reaches (`Tools/reach.py`) and marks the commit checked (a git note),
-     so this line (`reach.py release`) checks only the commits since the tag
-     with no mark, each against its parent, and the uncommitted work; each
-     FAIL names its commit. Over 30 unmarked commits it falls back to every
-     card's matrix against the tag, as before; there, `python -I
+     a finding. To find which commit changed a failing cell, `python -I
      Tools/reach.py tests --base <c>^ --new <c> --run` on the commits that
-     reach a failing matrix names the one that changed it (no hand-made
-     bisect scripts). The "expectations changed" line lists every offline check,
+     reach the failing matrix names it (no hand-made bisect scripts). The "expectations changed" line lists every offline check,
      ledger answer or engine rule changed since the tag and whether its
      commit had the user's OK: one with NO OK is a finding (ask the user).
    - **Existing players** (the "upgrade check" line, never a FAIL itself):

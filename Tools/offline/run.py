@@ -35,8 +35,8 @@ def main():
             flush()
 
 
-# (Tools/reach.py: which of the addon's functions a run calls, so the commit
-# hook runs only the matrices a commit's changed lines reach. Off unless
+# (Tools/reach.py: which of the addon's functions a run calls, so it can name
+# the matrices a commit's changed lines reach. Off unless
 # CINE_REACH_DIR is set; a call hook, so a run takes longer while it records.)
 REACH_LUA = r"""
 function(out)

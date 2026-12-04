@@ -1,7 +1,7 @@
-"""Which audit matrices a commit reaches, so the commit hook runs those on the
-commit (HEAD vs what's staged) instead of a release running every fix card's
-matrix against the last tag and then bisecting 200 commits to find who changed
-a cell (v2.1.40, 2026-12-03: an hour). From the repo root:
+"""Which audit matrices a commit reaches, so when a release's matrix check
+(every fix card's matrix against the last tag) FAILs, the commit that changed
+the cell is found without bisecting 200 commits by hand (v2.1.40, 2026-12-03:
+an hour). From the repo root:
 
   python -I Tools/reach.py build [test.lua ...]
       Runs every fix card's matrix (Tools/audits, Test: lines) with a call
@@ -9,23 +9,10 @@ a cell (v2.1.40, 2026-12-03: an hour). From the repo root:
       addon functions it called: Tools/.cache/reach.json. A function is kept
       by its header line's text (and which of the same text it is), not its
       line number, so the map holds while files change around it. ~5 min on
-      16 cores; run again when the hook says many functions are new to it.
+      16 cores; run again when tests says many functions are new to it.
   python -I Tools/reach.py tests [--base REF] [--new REF|staged] [--run]
       The matrices a change reaches and why (default: HEAD vs staged);
       --run runs them, base vs new (new a commit: what it changed).
-  python -I Tools/reach.py precommit <staged dir>
-      The pre-commit hook: each reached matrix on HEAD's code and on what's
-      staged (Tools/audit.py diff, every card's rows as declared). A changed
-      cell no card declares FAILs the commit: fix the code, or write a fix
-      card (Tools/audits, /audit skill) whose Meant to change rows say it.
-  python -I Tools/reach.py postcommit
-      The post-commit hook: a commit the check passed gets a note
-      (refs/notes/cine-reach, local), so a release skips it.
-  python -I Tools/reach.py release [REF]
-      prerelease.py's matrix check: each commit since REF (last tag) with no
-      note, vs its parent, and the uncommitted work vs HEAD. More than 30
-      unchecked commits, or more runs than matrices: every fix card's matrix
-      against REF instead (Tools/audit.py prerelease, as before).
   python -I Tools/reach.py selftest
       The function finder and the hunk reader on made-up Lua.
 
@@ -541,14 +528,6 @@ def reached(data, base="HEAD", new="staged"):
     return out
 
 
-def cards_in_index():
-    names = [n for n in audit.git("ls-files", "--", "Tools/audits/").stdout.split()
-             if n.endswith(".md") and not os.path.basename(n).upper().startswith(("README", "TEMPLATE"))]
-    staged = set(audit.git("diff", "--cached", "--name-only", "--diff-filter=AM", "--", "Tools/audits").stdout.split())
-    cards = [audit.read_card(n, show("staged", n)) for n in names]
-    return cards, staged
-
-
 def cmd_tests(base, new, run):
     data = load_map()
     if not data:
@@ -560,8 +539,8 @@ def cmd_tests(base, new, run):
     print("reach: %d of %d mapped matrices reached (map built %s)" % (len(rows), len(data["tests"]), data.get("built")))
     if not run or not rows:
         return 0
-    # (--run: each reached matrix on base and new, as the hook does; new may
-    # be a commit, to see what one already made changed.)
+    # (--run: each reached matrix on base and new; new may be a commit, to
+    # see what one already made changed.)
     cards = audit.all_cards()
     changes = [c for card in cards for c in card["changes"]]
     started = time.time()
@@ -577,145 +556,6 @@ def cmd_tests(base, new, run):
             fails += f
     print("reach: %d matrices run, %d FAIL (%.0f s)" % (len(rows), fails, time.time() - started))
     return 1 if fails else 0
-
-
-NOTES = "refs/notes/cine-reach"
-
-
-def git_dir():
-    return os.path.join(ROOT, audit.git("rev-parse", "--git-dir").stdout.strip())
-
-
-def cmd_precommit(staged_dir):
-    """The hook's check; when it passes on a map, the staged tree is noted so
-    post-commit marks the commit checked (refs/notes/cine-reach) and a
-    release skips it."""
-    fails = precommit(staged_dir)
-    if fails is None:
-        return 0
-    if not fails:
-        tree_id = audit.git("write-tree").stdout.strip()
-        if tree_id:
-            folder = os.path.join(git_dir(), "cine-reach-ok")
-            os.makedirs(folder, exist_ok=True)
-            with open(os.path.join(folder, tree_id), "w", encoding="utf-8") as f:
-                f.write("map %s" % load_map().get("built"))
-    return fails
-
-
-def cmd_postcommit():
-    """post-commit: the commit whose tree the hook checked gets its note."""
-    folder = os.path.join(git_dir(), "cine-reach-ok")
-    tree_id = audit.git("rev-parse", "HEAD^{tree}").stdout.strip()
-    path = os.path.join(folder, tree_id)
-    if not tree_id or not os.path.exists(path):
-        return 0
-    with open(path, encoding="utf-8") as f:
-        what = f.read().strip()
-    audit.git("notes", "--ref", NOTES, "add", "-f", "-m", "matrices checked at commit (%s)" % what, "HEAD")
-    os.remove(path)
-    return 0
-
-
-def precommit(staged_dir):
-    data = load_map()
-    if not data:
-        print("reach: no map, matrices not checked (python -I Tools/reach.py build, once)")
-        return None
-    started = time.time()
-    rows = reached(data, "HEAD", "staged")
-    if not rows:
-        return 0
-    cards, staged_cards = cards_in_index()
-    # (A staged card's own matrices: Tools/audit.py precommit runs them, its rows strict.)
-    own = {(t[0], tuple(t[1])) for c in cards if c["path"] in staged_cards for t in c["tests"]}
-    rows = [r for r in rows if (r[0], tuple(r[1])) not in own]
-    if not rows:
-        return 0
-    changes = [c for card in cards for c in card["changes"]]
-    base_code = audit.tree("HEAD")
-    for test, _, _ in rows:
-        if os.path.exists(os.path.join(staged_dir, test)):
-            audit.with_harness(base_code, test, staged_dir)
-
-    def one(row):
-        test, args, why = row
-        if not os.path.exists(os.path.join(staged_dir, test)):
-            return ["NOTE %s: not in this commit's files (gone), skipped" % test], 0, why
-        lines, f = audit.diff(test, args, "HEAD", staged_dir, copy.deepcopy(changes), loose=True)
-        return lines, f, why
-    fails = 0
-    workers = max(2, min(8, (os.cpu_count() or 4) // 2))
-    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
-        for lines, f, why in pool.map(one, rows):
-            if f:
-                audit.report(["reach: " + l for l in lines if not l.startswith("PASS ")])
-                print("reach:   (reached by %s)" % why)
-            fails += f
-    print("reach: %d matrices this commit reaches, HEAD vs staged, %d FAIL (%.0f s)" % (
-        len(rows), fails, time.time() - started))
-    if fails:
-        print("reach: a changed cell needs a fix: the code, or a fix card (Tools/audits, /audit) whose")
-        print("reach: \"Meant to change\" rows declare it, staged with this commit.")
-    return fails
-
-
-RELEASE_MOST = 30  # (more unchecked commits than this: the one comparison against the tag is cheaper)
-
-
-def cmd_release(ref):
-    """The release's matrix check: each commit since ref the hook didn't
-    mark (made before the hook, a release's quick commit, CINE_SKIP_CHECKS,
-    commit-tree), commit vs its parent, and the uncommitted work vs HEAD.
-    Many unchecked: every card's matrix against ref instead (audit.py
-    prerelease), as before."""
-    ref = ref or audit.last_tag()
-    commits = audit.git("rev-list", "--reverse", "--first-parent", "%s..HEAD" % ref).stdout.split()
-    marked = {line.split()[1] for line in audit.git("notes", "--ref", NOTES, "list").stdout.splitlines()
-              if len(line.split()) == 2}
-    unmarked = [c for c in commits if c not in marked]
-    dirty = any(not p.startswith(("Tools/", ".claude/", "docs/")) for p in
-                audit.git("diff", "--name-only", "HEAD", "--", "*.lua", "*.toc").stdout.split())
-    data = load_map()
-    print("reach: %d commits since %s, %d checked at commit, %d not%s" % (
-        len(commits), ref, len(commits) - len(unmarked), len(unmarked), ", and uncommitted work" if dirty else ""))
-    if not data or len(unmarked) > RELEASE_MOST:
-        print("reach: %s: every fix card's matrix against %s instead" % (
-            "no map" if not data else "more than %d unchecked" % RELEASE_MOST, ref))
-        return audit.cmd_prerelease(ref)
-    units = [(c + "^", c) for c in unmarked] + ([("HEAD", "worktree")] if dirty else [])
-    plan = []
-    for base, new in units:
-        for test, args, why in reached(data, base, new):
-            plan.append((base, new, test, args, why))
-        audit.cleanup()
-    if len(plan) >= len(data["tests"]):
-        print("reach: %d matrix runs to check them one by one: every card's matrix against %s instead" % (
-            len(plan), ref))
-        return audit.cmd_prerelease(ref)
-    cards = audit.all_cards()
-    changes = [c for card in cards for c in card["changes"]]
-
-    def one(item):
-        base, new, test, args, why = item
-        if not os.path.exists(os.path.join(audit.tree(new), test)) and not os.path.exists(os.path.join(ROOT, test)):
-            return [], 0, item
-        lines, f = audit.diff(test, args, base, new, copy.deepcopy(changes), loose=True, pins=new == "worktree")
-        return lines, f, item
-    for base, new in units:  # (exported before the runs side by side)
-        audit.tree(base), audit.tree(new)
-    fails = 0
-    workers = max(2, min(8, (os.cpu_count() or 4) // 2))
-    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
-        for lines, f, item in pool.map(one, plan):
-            if f:
-                # (A card row for another commit's change didn't happen in this one: no news.)
-                audit.report([l for l in lines if not (l.startswith("NOTE ") and "but no cell changed" in l)])
-                print("      (%s: %s)" % (item[1][:10] if item[1] != "worktree" else "uncommitted", item[4]))
-            fails += f
-    print("audit matrices, commits the hook didn't check since %s: %d commits%s, %d runs, %d FAIL" % (
-        ref, len(unmarked), " + uncommitted" if dirty else "", len(plan), fails))
-    return fails
 
 
 # --- selftest -----------------------------------------------------------------
@@ -792,20 +632,6 @@ def main():
             return cmd_build([a.replace("\\", "/") for a in argv])
         if cmd == "tests":
             return cmd_tests(audit.opt(argv, "--base", "HEAD"), audit.opt(argv, "--new", "staged"), "--run" in argv)
-        if cmd == "precommit":
-            try:
-                return 1 if cmd_precommit(argv[0]) else 0
-            except Exception as err:  # (a broken check never blocks a commit)
-                print("reach: the check broke, matrices not checked: %r" % err)
-                return 0
-        if cmd == "postcommit":
-            try:
-                return cmd_postcommit()
-            except Exception as err:
-                print("reach: couldn't mark the commit checked: %r" % err)
-                return 0
-        if cmd == "release":
-            return 1 if cmd_release(argv[0] if argv else None) else 0
         if cmd == "selftest":
             return 1 if selftest() else 0
         sys.exit(__doc__)

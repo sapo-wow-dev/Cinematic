@@ -720,10 +720,8 @@ def main():
                         judge_test))
         jobs.append(Job("audit kit's own checks (Tools/audit.py selftest)", [PY, "-I", "Tools/audit.py", "selftest"],
                         judge_test))
-        # (Only the commits the commit hook didn't check (Tools/reach.py, a git note per checked commit)
-        # and the uncommitted work; many unchecked: every card's matrix vs the last release, as before.)
-        jobs.append(Job("fix cards' matrices since the last release (Tools/audits)", [PY, "-I", "Tools/reach.py",
-                                                                                      "release"], judge_audit,
+        jobs.append(Job("fix cards' matrices vs the last release (Tools/audits)", [PY, "-I", "Tools/audit.py",
+                                                                                   "prerelease"], judge_audit,
                         cores=max(2, min(8, CORES // 2))))  # (audit.py's own side by side)
         jobs.append(Job("expectations changed since the last release", [PY, "-I", "Tools/audit.py", "since"],
                         judge_since))
