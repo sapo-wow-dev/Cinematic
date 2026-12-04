@@ -229,7 +229,14 @@ local NOT_AUTO = {
 	[2908] = true, [8955] = true, [9901] = true, [26995] = true, -- Soothe (Animal)
 }
 ns.RANGE_NOT_AUTO = NOT_AUTO
-local autoSpell -- the first of barSpells not in NOT_AUTO, found in Scan
+-- (A class's own, the user 2026-12-04: a warrior's is Charge, not Throw or
+-- Shoot (30) or Heroic Throw; they fight in melee. A rogue keeps Throw.)
+local NOT_AUTO_CLASS = {
+	WARRIOR = { [2764] = true, [3018] = true, [2480] = true, [7918] = true, [7919] = true, [57755] = true },
+}
+ns.RANGE_NOT_AUTO_CLASS = NOT_AUTO_CLASS
+local skipped = {} -- NOT_AUTO and your class's, filled in Scan
+local autoSpell -- the first of barSpells not skipped, found in Scan
 
 local function SpellInfo(id)
 	if C_Spell and C_Spell.GetSpellInfo then
@@ -288,9 +295,16 @@ local function Scan()
 		if barYards[a] ~= barYards[b] then return barYards[a] > barYards[b] end
 		return a < b
 	end)
+	wipe(skipped)
+	for id in pairs(NOT_AUTO) do skipped[id] = true end
+	local _, class = UnitClass("player")
+	local extra = NOT_AUTO_CLASS[class]
+	if extra then
+		for id in pairs(extra) do skipped[id] = true end
+	end
 	autoSpell = nil
 	for _, id in ipairs(barSpells) do
-		if not NOT_AUTO[id] then autoSpell = id; break end
+		if not skipped[id] then autoSpell = id; break end
 	end
 	-- (Melee: those with a known range first, each group in their bars' order.)
 	local order = {}
@@ -890,7 +904,7 @@ function Steps(spell, reaches)
 		local count = 0
 		local mine = barYards[spell] or 0
 		for _, id in ipairs(barSpells) do
-			if (barYards[id] or 0) >= mine and (id == spell or not NOT_AUTO[id]) then count = count + 1 end
+			if (barYards[id] or 0) >= mine and (id == spell or not skipped[id]) then count = count + 1 end
 		end
 		return 0, math.min(MAX_STEPS, math.max(1, count))
 	end
@@ -902,7 +916,7 @@ function Steps(spell, reaches)
 	local out, asked = 0, 0
 	for _, id in ipairs(barSpells) do
 		-- (Not Hunter's Mark or Soothe: no one fights from there, the user 2026-12-04.)
-		if (barYards[id] or 0) >= mine and (id == spell or not NOT_AUTO[id]) then
+		if (barYards[id] or 0) >= mine and (id == spell or not skipped[id]) then
 			local reach = ns.SpellReachesUnit and ns.SpellReachesUnit(id, "target")
 			if reach ~= nil then
 				asked = asked + 1
@@ -970,7 +984,7 @@ local function SyncChecks(spell)
 			local mine = barYards[spell]
 			if mine then
 				for _, id in ipairs(barSpells) do
-					if (barYards[id] or 0) >= mine and not NOT_AUTO[id] then wantChecks[id] = true end
+					if (barYards[id] or 0) >= mine and not skipped[id] then wantChecks[id] = true end
 				end
 			end
 		end

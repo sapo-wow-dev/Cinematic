@@ -227,6 +227,23 @@ Check(out == 1 and most == 1, ("Soothe picked: it's its own step (%s of %s)"):fo
 ns.RangeLooksNeedSteps = needSteps
 answer[1130], answer[2908] = nil, nil
 bars[8], bars[9] = nil, nil
+
+-- A warrior's Auto is Charge (the user 2026-12-04), not Throw; a rogue keeps
+-- Throw. (Forever's ranges, run q4408: Throw 30, Charge 25.)
+SPELLS[2764] = { name = "Throw", range = 30, harmful = true }
+SPELLS[100] = { name = "Charge", range = 25, harmful = true }
+local mageBars = bars
+bars = { [1] = 2764, [2] = 100 }
+UnitClass = function() return "Warrior", "WARRIOR" end -- luacheck: ignore 121
+wow.Fire("ACTIONBAR_SLOT_CHANGED")
+Check(RH.Chosen() == 100, "a warrior with Throw (30) and Charge (25): Auto is Charge (" .. tostring(RH.Chosen()) .. ")")
+UnitClass = function() return "Rogue", "ROGUE" end -- luacheck: ignore 121
+wow.Fire("ACTIONBAR_SLOT_CHANGED")
+Check(RH.Chosen() == 2764, "a rogue with the same bars: Auto is Throw (" .. tostring(RH.Chosen()) .. ")")
+UnitClass = function() return "Mage", "MAGE" end -- luacheck: ignore 121
+bars = mageBars
+wow.Fire("ACTIONBAR_SLOT_CHANGED")
+Check(RH.Chosen() == 116, "back on the mage: Frostbolt again")
 wow.Fire("ACTIONBAR_SLOT_CHANGED")
 
 -- No attack on your bars.

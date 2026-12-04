@@ -2083,6 +2083,85 @@ ns.TestKit.Define({
 			r:Log(("Range Vision now: out %s, why %s, spell %s"):format(tostring(st.out), tostring(st.why), tostring(st.spell)))
 			r:Shot("in melee with Melee range picked")
 		end },
+		-- (Probe, the user 2026-12-04: what Auto would pick on each class. The
+		-- console exports no spell data, so ask the game for every class's
+		-- attacks by id from this one character. Unknown: does it give a
+		-- range for a spell you don't know?)
+		{ key = "autoclasses", title = "Auto's pick on each class (probe, nothing to do)", handsOff = true, seconds = 5,
+			proven = "q4408 2026-12-04 Forever warlock: 66 other-class spells answered, 62 with a range",
+			run = function(r)
+			local RH = ns.RangeHint
+			local notAuto = ns.RANGE_NOT_AUTO or {}
+			local CLASSES = {
+				{ "MAGE", { 116, 133, 2136, 5143, 30451, 2948, 11366, 30455, 44614, 44425, 44457, 118, 2139, 11113, 5019 } },
+				{ "WARLOCK", { 686, 348, 172, 980, 702, 689, 1120, 5782, 5676, 29722, 6353, 30108, 48181, 50796, 17962,
+					17877, 1490, 603, 6789, 27243, 1714, 18223, 5019 } },
+				{ "PRIEST", { 585, 589, 8092, 15407, 14914, 34914, 2944, 32379, 73510, 8122, 5019 } },
+				{ "SHAMAN", { 403, 421, 8042, 8050, 8056, 51505, 370, 57994 } },
+				{ "DRUID", { 5176, 5178, 8921, 2912, 5570, 339, 1062, 770, 2637, 78674, 93402, 33786, 2908, 8955, 9901, 26995 } },
+				{ "HUNTER", { 75, 3044, 56641, 1978, 5116, 19434, 2643, 53351, 53301, 53209, 77767, 19503, 20736, 2973,
+					1130, 14323, 14324, 14325, 53338, 257284 } },
+				{ "PALADIN", { 20271, 879, 24275, 31935, 20473, 62124, 853 } },
+				{ "WARRIOR", { 100, 57755, 2764, 3018, 355 } },
+				{ "ROGUE", { 2764, 26679, 3018 } },
+				{ "DEATHKNIGHT", { 47541, 45477, 49576, 77575, 49184 } },
+			}
+			local unknownWithRange, unknownAsked = 0, 0
+			for _, entry in ipairs(CLASSES) do
+				local class, ids = entry[1], entry[2]
+				local rows = {}
+				for _, id in ipairs(ids) do
+					local okInfo, info = pcall(C_Spell.GetSpellInfo, id)
+					info = okInfo and type(info) == "table" and info or nil
+					local maxRange, minRange = info and info.maxRange, info and info.minRange
+					if type(minRange) == "number" and Plain(minRange) and type(maxRange) == "number" and Plain(maxRange)
+						and minRange > maxRange then maxRange = minRange end -- (as Scan does)
+					local okH, harmful = pcall(C_Spell.IsSpellHarmful, id)
+					local known = IsPlayerSpell and IsPlayerSpell(id) or false
+					if info and not known then
+						unknownAsked = unknownAsked + 1
+						if type(maxRange) == "number" and Plain(maxRange) and maxRange > 0 then
+							unknownWithRange = unknownWithRange + 1
+						end
+					end
+					if info then
+						rows[#rows + 1] = { id = id, name = info.name or "?", range = type(maxRange) == "number" and Plain(maxRange)
+							and maxRange or -1, harmful = okH and harmful == true, known = known }
+					end
+				end
+				table.sort(rows, function(a, b)
+					if a.range ~= b.range then return a.range > b.range end
+					return a.id < b.id
+				end)
+				local pick, pickAny
+				local parts = {}
+				for _, row in ipairs(rows) do
+					if row.range > 5 and not notAuto[row.id] then
+						if row.harmful and not pick then pick = row end
+						if not pickAny then pickAny = row end
+					end
+					parts[#parts + 1] = ("%s %d %s%s%s%s"):format(row.name, row.id, row.range >= 0 and (row.range .. "yd") or "no range",
+						row.harmful and "" or " not-harmful", row.known and " known" or "", notAuto[row.id] and " skipped" or "")
+				end
+				r:Log(("%s: Auto %s (ignoring harmful: %s)"):format(class,
+					pick and ("%s %d, %dyd"):format(pick.name, pick.id, pick.range) or "none",
+					pickAny and ("%s %d, %dyd"):format(pickAny.name, pickAny.id, pickAny.range) or "none"))
+				r:Log("  " .. (#parts > 0 and table.concat(parts, "; ") or "no spell info at all"))
+			end
+			r:Log(("spells you don't know: %d answered, %d with a range"):format(unknownAsked, unknownWithRange))
+			r:Verdict(unknownAsked > 0, "the game answers GetSpellInfo for another class's spells")
+			-- This character, for real: its bars as Auto sees them.
+			local bar = RH and RH.Spells()
+			local mine = {}
+			for _, id in ipairs(bar or {}) do
+				mine[#mine + 1] = ("%s %d%s"):format(C_Spell.GetSpellName and C_Spell.GetSpellName(id) or "?", id,
+					notAuto[id] and " skipped" or "")
+			end
+			local _, myClass = UnitClass("player")
+			r:Log(("you (%s): asks %s (Spell setting %s); your bars' attacks, longest first: %s"):format(tostring(myClass),
+				tostring(RH and RH.Chosen()), tostring(ns.db[ns.RangeHintSpellKey()]),
+				#mine > 0 and table.concat(mine, ", ") or "none"))
+		end },
 		{ key = "plateline", title = "a line from the target's nameplate to under you (probe)",
 			proven = "q5456 2026-12-02 (answered NO: only W5, both ends on the plate, joins; rule forever.plate.line-end-not-ours)",
 			run = function(r)
