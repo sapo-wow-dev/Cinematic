@@ -103,6 +103,8 @@ local function RunMode(mode)
 			"MouselookStop", "TurnLeftStart", "TurnLeftStop", "TurnRightStart", "TurnRightStop" }) do
 			rawset(_G, name, function() end)
 		end
+		-- (The sheathe key: the director's rest hooks it.)
+		rawset(_G, "ToggleSheath", function() end)
 		rawset(_G, "CameraZoomIn", function(n) zoom = math.max(0, zoom - (n or 1)) end)
 		rawset(_G, "CameraZoomOut", function(n) zoom = zoom + (n or 1) end)
 		-- (Real hooks: run after the function or method, as the game's.)
@@ -187,6 +189,9 @@ local function RunMode(mode)
 	rawset(WorldFrame, "GetHeight", function() return 1080 end)
 	local gossip = wow.CreateFrame("Frame", "GossipFrame", UIParent)
 	gossip:Hide()
+	-- (The Escape menu: a menu window, no event; the director hooks its OnShow.)
+	local menu = wow.CreateFrame("Frame", "GameMenuFrame", UIParent)
+	menu:Hide()
 	local cast = { name = "PlayerCastingBarFrame", n = 0, pts = {} }
 	function cast.GetName(self) return self.name end
 	function cast.GetNumPoints(self) return self.n end
@@ -366,6 +371,7 @@ local function RunMode(mode)
 		if i == 1 or i == 5 or i == 20 then held[#held + 1] = ("%d:%s"):format(i, tostring(ns.GetLastCameraInput() == clock)) end
 	end
 	Note("grab.held", table.concat(held, " "))
+	local guardFn = ns.directorFrame:GetScript("OnUpdate") -- (awake: the guard's loop, for 17)
 	Note("grab.awake", tostring(not (ns.DirectorResting and ns.DirectorResting())))
 	mouseHeld = false
 	CameraOrSelectOrMoveStop()
@@ -516,6 +522,123 @@ local function RunMode(mode)
 	Note("pad.inactive", Asleep())
 	cvars.GamePadEnable = "0"
 	wow.Fire("CVAR_UPDATE", "GamePadEnable", "0")
+	Run(2)
+
+	-- 11. The rest's pace (2026-12-03): a step REST_STEP (1 s) apart standing
+	-- still, QUIET_STEP (0.25 s) the old way (ns.perfOld.directorQuiet); the
+	-- old code's guard every frame steps QUIET_STEP apart too. Decisions in 4 s.
+	local function DecidesOver(seconds)
+		local d = ns.directorStats.decides
+		Run(seconds)
+		return ns.directorStats.decides - d
+	end
+	ns.stillSince = clock - 1000 -- (its timer long run out: no step due for it)
+	Run(1.5)
+	Note("rest.decides", DecidesOver(4))
+	if mode == "new" then
+		ns.perfOld = { directorQuiet = true }
+		Run(1.5)
+		Note("rest.quietDecides", DecidesOver(4))
+		ns.perfOld = nil
+		Run(1.5)
+	end
+
+	-- 12. A menu window (the Escape menu, no event; its OnShow hooked): the
+	-- frame the scene is held for it ("window"), and let go as it closes.
+	ns.stillSince = clock
+	Run(1.3)
+	menu:Show()
+	if menu:GetScript("OnShow") then menu:GetScript("OnShow")(menu) end
+	local menuAt
+	for i = 1, 30 do
+		Tick()
+		if not menuAt and ns.stillPausedBy == "window" then menuAt = i end
+	end
+	Note("menu.at", menuAt or "never")
+	Note("menu.by", tostring(ns.stillPausedBy))
+	Run(1.3)
+	menu:Hide()
+	if menu:GetScript("OnHide") then menu:GetScript("OnHide")(menu) end
+	local menuClosedAt
+	for i = 1, 30 do
+		Tick()
+		if not menuClosedAt and ns.stillPausedBy == nil then menuClosedAt = i end
+	end
+	Note("menu.closedAt", menuClosedAt or "never")
+	Run(1)
+
+	-- 13. The Calm Timer's end (a known time): a decision on the frame it
+	-- runs out (frames after it). Its time stood in (ns.CalmLeft), a fight's
+	-- end wakes it to rest afresh with it known.
+	local realCalm = ns.CalmLeft
+	local calmEnd = clock + 2.5
+	ns.CalmLeft = function()
+		local left = calmEnd - GetTime()
+		if left > 0 then return left, 10 end
+	end
+	ns.stillSince = clock - 1000
+	wow.Fire("PLAYER_REGEN_ENABLED")
+	Run(2.2) -- (its last rest before the end: due then)
+	Note("calm.dueWhy", tostring(select(3, ns.DirectorResting())))
+	local calmAt, frames, last = nil, 0, ns.directorStats.decides
+	for _ = 1, 150 do
+		Tick()
+		if clock >= calmEnd then
+			frames = frames + 1
+			if not calmAt and ns.directorStats.decides > last then calmAt = frames end
+		end
+		last = ns.directorStats.decides
+	end
+	Note("calm.at", calmAt or "never")
+	ns.CalmLeft = realCalm
+	Run(1)
+
+	-- 14. The sheathe key (a weapon drawn by it has no event): steps QUIET_STEP
+	-- apart for 1.5 s after it, then REST_STEP apart again.
+	Run(1.2)
+	ToggleSheath()
+	Note("sheath.quick", DecidesOver(1.2))
+	Run(1)
+	Note("sheath.after", DecidesOver(2))
+
+	-- 15. An empowered cast's start (an event since 2026-12-03): woken by it.
+	Run(1.5)
+	local roused = ns.directorStats.rest.roused
+	local empower0 = roused.UNIT_SPELLCAST_EMPOWER_START or 0
+	wow.Fire("UNIT_SPELLCAST_EMPOWER_START", "player")
+	Run(0.1)
+	Note("empower.roused", (roused.UNIT_SPELLCAST_EMPOWER_START or 0) - empower0)
+
+	-- 16. Every start and every frame awake named (the probes for run qa976:
+	-- the guard on 36% of frames out of CineMode with no wake noted): what
+	-- roused it, by why, and the reasons it stayed awake; every run either
+	-- rested or was counted awake.
+	local rest = ns.directorStats.rest
+	local function Keys(map)
+		local list = {}
+		for key in pairs(map) do list[#list + 1] = key end
+		table.sort(list)
+		return table.concat(list, ",")
+	end
+	Note("probe.roused", Keys(rest.roused))
+	Note("probe.awake", Keys(rest.awake))
+	local awakeFrames = 0
+	for _, n in pairs(rest.awake) do awakeFrames = awakeFrames + n end
+	Note("probe.accounted", ("runs %d, rests %d + awake %d"):format(rest.runs, rest.sleeps, awakeFrames))
+	Note("probe.balanced", rest.runs == rest.sleeps + awakeFrames)
+	Note("probe.strayBefore", rest.stray or 0)
+	-- 17. Its script set again by something else while it rests (a stray run):
+	-- counted, and taken off at its first look.
+	if mode == "new" then
+		Run(1.5)
+		local director = ns.directorFrame
+		local guard = director:GetScript("OnUpdate")
+		Note("stray.restingBefore", tostring((ns.DirectorResting())))
+		director:SetScript("OnUpdate", guardFn) -- (its own loop, set by something else)
+		Run(0.2)
+		Note("stray.counted", rest.stray or 0)
+		Note("stray.scriptOff", tostring(director:GetScript("OnUpdate") == nil and guard == nil))
+	end
 
 	out.timerErrors = timerErrors
 	out.warnings = #wow.warnings
@@ -556,7 +679,10 @@ Check("standing still 5 s: the director's guard runs far less (new <= a quarter 
 Check("standing still: the director rests on its timer (new) / never (old)",
 	new["still.resting"] == "true" and old["still.resting"] == "false", Both("still.resting") .. "; new: "
 	.. tostring(new["still.why"]))
-Same("standing still 5 s: the same number of director decisions", "still.decides")
+-- (Since 2026-12-03 the rest steps REST_STEP (1 s) apart, the old QUIET_STEP (0.25 s).)
+Check("standing still 5 s: director decisions once a second (new 4-6), every quarter second (old 18-21)",
+	new["still.decides"] >= 4 and new["still.decides"] <= 6 and old["still.decides"] >= 18
+	and old["still.decides"] <= 21, Both("still.decides"))
 Check("standing still 5 s: the Shoulder Cam driver runs far less (new <= a quarter of old's)",
 	new["still.driver"] * 4 <= old["still.driver"], Both("still.driver"))
 Check("standing still: the Shoulder Cam driver asleep on its timer (new) / not (old)",
@@ -616,6 +742,46 @@ Check("the game says the pad's in use: the camera loops awake (new)",
 	new["pad.active"] == "director false driver false", Both("pad.active"))
 Check("the pad no longer in use: they rest again (new)",
 	new["pad.inactive"] == "director true driver true", Both("pad.inactive"))
+-- The rest's pace and what it covers without a step (2026-12-03).
+Check("at rest 4 s: decisions REST_STEP apart (new 3-5), QUIET_STEP apart the old way (old 15-17)",
+	new["rest.decides"] >= 3 and new["rest.decides"] <= 5 and old["rest.decides"] >= 15 and old["rest.decides"] <= 17,
+	Both("rest.decides"))
+Check("at rest 4 s with ns.perfOld.directorQuiet: QUIET_STEP apart again, as the old (within 1)",
+	type(new["rest.quietDecides"]) == "number" and math.abs(new["rest.quietDecides"] - old["rest.decides"]) <= 1,
+	("new %s, old pace %s"):format(tostring(new["rest.quietDecides"]), tostring(old["rest.decides"])))
+NoLater("a menu window (no event, its OnShow hooked): the scene held for it no later", "menu.at")
+Check("a menu window: held on its first frame (new)", new["menu.at"] == 1, Both("menu.at"))
+Same("a menu window: held by the same", "menu.by")
+NoLater("a menu window closed: let go no later", "menu.closedAt")
+Check("a menu window closed: let go on its first frame (new)", new["menu.closedAt"] == 1, Both("menu.closedAt"))
+Check("the Calm Timer running: the rest's step due at its end (new)", new["calm.dueWhy"] == "Calm Timer over",
+	Both("calm.dueWhy"))
+NoLater("the Calm Timer's end: decided no later", "calm.at")
+Check("the Calm Timer's end: decided on its first frame (new)", new["calm.at"] == 1, Both("calm.at"))
+Check("the sheathe key: steps QUIET_STEP apart for 1.5 s after it (new: 4-5 in 1.2 s)",
+	new["sheath.quick"] >= 4 and new["sheath.quick"] <= 5, Both("sheath.quick"))
+Check("after the sheathe key's 1.5 s: REST_STEP apart again (new: 1-3 in 2 s)",
+	new["sheath.after"] >= 1 and new["sheath.after"] <= 3, Both("sheath.after"))
+Check("an empowered cast's start: rouses it (new)", new["empower.roused"] == 1, Both("empower.roused"))
+-- Every start named, every frame awake named (new).
+local function Has(list, key) return ("," .. tostring(list) .. ","):find("," .. key .. ",", 1, true) ~= nil end
+for _, why in ipairs({ "turned on", "camera input", "PLAYER_STARTED_MOVING", "GOSSIP_SHOW", "a window",
+	"sheathe key", "CVAR_UPDATE", "GAME_PAD_ACTIVE_CHANGED", "PLAYER_REGEN_ENABLED", "UNIT_SPELLCAST_EMPOWER_START" }) do
+	Check(("a start named: %s"):format(why), Has(new["probe.roused"], why), "new: " .. tostring(new["probe.roused"]))
+end
+for _, why in ipairs({ "moving", "gamepad", "mouse on the camera" }) do
+	Check(("a frame awake named: %s"):format(why), Has(new["probe.awake"], why), "new: " .. tostring(new["probe.awake"]))
+end
+Check("the old way's frames all named \"old pace\"", old["probe.awake"] == "old pace", Both("probe.awake"))
+Check("every guard run rested or was counted awake, both", old["probe.balanced"] == true
+	and new["probe.balanced"] == true, ("old %s; new %s"):format(tostring(old["probe.accounted"]),
+	tostring(new["probe.accounted"])))
+Check("no stray runs (its frame running it while it rests), both", old["probe.strayBefore"] == 0
+	and new["probe.strayBefore"] == 0, Both("probe.strayBefore"))
+Check("its loop set again by something else while resting: counted once and taken off (new)",
+	new["stray.restingBefore"] == "true" and new["stray.counted"] == 1 and new["stray.scriptOff"] == "true",
+	("resting before %s, counted %s, off after %s"):format(tostring(new["stray.restingBefore"]),
+	tostring(new["stray.counted"]), tostring(new["stray.scriptOff"])))
 Check("no errors caught in either run (an error stops Cinematic for the session)", #old.errors == 0
 	and #new.errors == 0, ("old %d, new %d"):format(#old.errors, #new.errors))
 print(fails == 0 and "ALL PASS" or ("FAILED: %d"):format(fails))

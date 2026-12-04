@@ -14,8 +14,8 @@ ns.Module("cameras", function() -- (the rest of this file: only with Cameras loa
 -- and some events wake it (AFK, casts, auras, death, logging out). Anything
 -- else (a window opening, the standing-still timer running out) is seen on
 -- the next tick, at most 0.1 s later. (At rest its frame's loop is off, a
--- step on a timer QUIET_STEP apart, and what it watched every frame brings
--- it back: the guard's rest, below, 2026-12-03.)
+-- step on a timer REST_STEP apart or at a known moment, and what it watched
+-- every frame brings it back: the guard's rest, below, 2026-12-03.)
 
 local TICK = 0.1 -- seconds between decisions with nothing changed
 
@@ -26,6 +26,11 @@ local stepAt = -1 -- the frame (GetTime) it last stepped in
 local wake -- why it's to decide on its next step, or nil
 local seen = {} -- what it last saw of the cheap things above
 local stats = { decides = 0, wakes = 0, ticks = 0, tickChanges = 0, since = GetTime() }
+-- (The guard's rest, counted for the perf bench and the offline tests: its
+-- runs (timer steps among them), rests, what woke it from one (roused, by
+-- why), and each frame it stayed awake, by the first reason it couldn't rest
+-- (awake). Fixed strings as keys: nothing made once each is in.)
+stats.rest = { runs = 0, timerSteps = 0, sleeps = 0, roused = {}, awake = {} }
 ns.directorStats = stats
 local Rouse -- (its frame's update loop back from a rest: below)
 
@@ -227,11 +232,32 @@ local sinceStep = 0
 -- (it waited for the next step before): an NPC's window (gossip, quest,
 -- vendor, flight master, a book), CineMode starting or ending, a camera
 -- started or stopped by hand, an emote. The standing-still timer's end brings
--- a step at that moment. What has no event (a menu window, a cast's end,
--- the camera input pause running out) is seen on the next step, as before.
--- (ns.perfOld.directorSleep: every frame, as before, for the bench.)
-local sleep = { frameOn = false, sleptAt = 0, dueAt = 0, forStill = false, padOn = false, padAt = -math.huge,
-	hooked = false }
+-- a step at that moment.
+-- What the steps looked for every QUIET_STEP with no event (2026-12-03,
+-- checked in the game's own UI source, Forever):
+--   a menu window (the Escape menu, options, spellbook, map...: no event,
+--     the game shows them from its own code): their OnShow and OnHide hooked
+--     (Core.lua's windows, ns.WINDOWS, with the Escape menu and the barber's
+--     chair), those loaded later as their addon loads (ADDON_LOADED);
+--   a cast's end: UNIT_SPELLCAST_STOP and the rest were wake events already;
+--     an empowered cast's start and end (retail and Forever) added;
+--   the Calm Timer's end (cameras that wait for it): a known time, a step
+--     then (ns.CalmLeft), and its early end (calmEndsAtFull) a wake;
+--   the sheathe key (a weapon drawn by it starts the cozy camera; drawn has
+--     no event, and counts only within SHEATH_WINDOW of the key): steps
+--     QUIET_STEP apart that long after the key;
+--   the camera input pause running out: no decision goes by it (only the
+--     orbit, awake, UpdateOrbit's IsAdjustingCamera): nothing to time.
+-- What's left with no event: the words of the scenes' rows' rules that have
+-- none (the time of day, weather, elites near, indoors and the like, which
+-- the frames' own rules also read on a timer), looked at REST_STEP apart, as
+-- the update tick's slow looks.
+-- (ns.perfOld.directorSleep: every frame, as before, for the bench.
+-- ns.perfOld.directorQuiet: a step QUIET_STEP apart at rest, as before.)
+local REST_STEP = 1 -- seconds
+local SHEATH_WINDOW = 1.5 -- seconds (Camera.lua's WeaponCozy: drawn within 1.5 s of the key)
+local sleep = { frameOn = false, sleptAt = 0, dueAt = 0, dueWhy = nil, quickUntil = 0, padOn = false,
+	padAt = -math.huge, hooked = false }
 -- (With a gamepad on, its camera stick is read every frame (Camera.lua's
 -- PadState, by the same setting): no rest then. Read once a second.)
 local function PadInUse(now)
@@ -242,15 +268,30 @@ local function PadInUse(now)
 	end
 	return sleep.padOn
 end
-local function MaySleep(pace, now)
-	if wake or not (pace and pace.quiet) or pace.moving or pace.fight or (ns.perfOld and ns.perfOld.directorSleep) then
-		return false
-	end
-	if not ns.DirectorLive() or not ns.OrbitAsleep() or ns.PlayingCameraScript() ~= nil or PadInUse(now) then
-		return false
-	end
-	return not (ns.IsMouseOnCamera and ns.IsMouseOnCamera())
+-- Why it can't rest now (the first reason, a fixed string), or nil: it may.
+-- (Each frame it stays awake is counted by it, stats.rest.awake, and in a CPU
+-- recording "director awake: <why>": run qa976 had the guard on 36% of the
+-- frames out of CineMode with no wake noted, cause not known.)
+local function RestNo(pace, now)
+	if ns.perfOld and ns.perfOld.directorSleep then return "old pace" end
+	if wake then return "woken" end
+	if not pace then return "no pace" end
+	if pace.fight then return "fight" end
+	if pace.moving then return "moving" end
+	if not pace.quiet then return "not quiet" end
+	if not ns.DirectorLive() then return "not live" end
+	if not ns.OrbitAsleep() then return "orbit awake" end
+	if ns.PlayingCameraScript() ~= nil then return "script" end
+	if PadInUse(now) then return "gamepad" end
+	if ns.IsMouseOnCamera and ns.IsMouseOnCamera() then return "mouse on the camera" end
+	return nil
 end
+-- ("director awake: <why>", made once a reason.)
+local AWAKE_LABEL = setmetatable({}, { __index = function(labels, why)
+	local label = "director awake: " .. tostring(why)
+	labels[why] = label
+	return label
+end })
 local OnUpdate, TimerStep, HookWakes
 -- The guard's frame loop off till the next step, on a timer (one function,
 -- made once; a timer from an earlier rest finds dueAt moved on and does nothing).
@@ -260,31 +301,47 @@ local function Sleep(now)
 		frame:SetScript("OnUpdate", nil)
 	end
 	sleep.sleptAt = now
-	local wait = QUIET_STEP - sinceStep
+	stats.rest.sleeps = stats.rest.sleeps + 1
+	local old = ns.perfOld and ns.perfOld.directorQuiet
+	local wait = ((old or now < sleep.quickUntil) and QUIET_STEP or REST_STEP) - sinceStep
 	-- (The standing-still timer's end, if it comes first: a step then.)
 	local still, delay = ns.stillSince, ns.db and ns.db.idleOrbitDelay
-	sleep.forStill = false
+	sleep.dueWhy = nil
 	if still and type(delay) == "number" then
 		local left = still + delay - now
-		if left > 0 and left < wait then wait, sleep.forStill = left, true end
+		if left > 0 and left < wait then wait, sleep.dueWhy = left, "standing still" end
 	end
+	-- (The Calm Timer's end: a step just after it, for the cameras that wait for it.)
+	local calm = not old and ns.CalmLeft and ns.CalmLeft()
+	if calm and calm > 0 and calm + 0.01 < wait then wait, sleep.dueWhy = calm + 0.01, "Calm Timer over" end
 	if wait < 0.001 then wait = 0.001 end
 	sleep.dueAt = now + wait
 	C_Timer.After(wait, TimerStep)
 	if not sleep.hooked then HookWakes() end
+end
+-- (A start noted: counted, and in a CPU recording, "loop woke: Camera director <- why".)
+local function NoteStart(why)
+	local roused = stats.rest.roused
+	roused[why] = (roused[why] or 0) + 1
+	if ns.NoteLoopWake then ns.NoteLoopWake("Camera director", why) end
 end
 -- (Awake again: its frame's loop back, the time asleep counted toward the step.)
 local function Awake(why)
 	if sleep.frameOn then return end
 	sleep.frameOn = true
 	frame:SetScript("OnUpdate", OnUpdate)
-	if ns.NoteLoopWake then ns.NoteLoopWake("Camera director", why) end
+	NoteStart(why)
 end
-Rouse = function(why)
+-- (Its first frame back steps it: something it watched changed (moving, the
+-- mouse on the camera, a wake), which waited for the step's pace before, up
+-- to a frame or two late after a rest. padOnly: a setting or the gamepad,
+-- which only the rest goes by: no step for it.)
+Rouse = function(why, padOnly)
 	if sleep.frameOn or not ns.DirectorLive() then return end
 	local now = GetTime()
 	sinceStep = sinceStep + (now - sleep.sleptAt)
 	sleep.sleptAt = now
+	if not padOnly then sleep.stepNow = true end
 	Awake(why)
 end
 OnUpdate = function(_, elapsed)
@@ -294,16 +351,30 @@ OnUpdate = function(_, elapsed)
 	-- the update tick since 2026-12-03, pace.moving and pace.fight; the walk,
 	-- run and fight cameras go by them here. The wait asked only once a short
 	-- step's gone by.)
-	if (sinceStep < IDLE_STEP or sinceStep < StepWait(pace)) and not wake
+	if (sinceStep < IDLE_STEP or sinceStep < StepWait(pace)) and not wake and not sleep.stepNow
 		and not (pace and pace.fightStarted) and ns.OrbitAsleep() and ns.PlayingCameraScript() == nil then
 		ns.NoteHeldCameraInput()
 	else
-		sinceStep = 0
+		sinceStep, sleep.stepNow = 0, false
 		ns.DirectorStep()
 	end
-	-- (Rest till the next step, or stay on every frame.)
+	-- (Rest till the next step, or stay on every frame, counted by why.)
+	local rest = stats.rest
+	rest.runs = rest.runs + 1
+	-- (Run by its frame while it thinks it rests: its script set again by
+	-- something else. Counted, and taken off as it rests.)
+	local stray = not sleep.frameOn and not sleep.inTimer
+	if stray then rest.stray = (rest.stray or 0) + 1 end
 	local now = GetTime()
-	if MaySleep(pace, now) then Sleep(now) else Awake("busy") end
+	local no = RestNo(pace, now)
+	if not no then
+		if stray then frame:SetScript("OnUpdate", nil) end
+		Sleep(now)
+		return
+	end
+	rest.awake[no] = (rest.awake[no] or 0) + 1
+	if ns.profiling and ns.ProfileCount then ns.ProfileCount(AWAKE_LABEL[no]) end
+	Awake(no)
 end
 -- (Timed: the every-frame look before a step. 2026-11-28 profiler audit.
 -- Its steps on the rest timer too, called from TimerStep.)
@@ -314,11 +385,15 @@ TimerStep = function()
 	if now < sleep.dueAt - 0.0005 then return end -- (an earlier rest's timer)
 	local elapsed = now - sleep.sleptAt
 	sleep.sleptAt = now
-	if sleep.forStill then
-		sleep.forStill = false
-		wake = wake or "standing still"
+	stats.rest.timerSteps = stats.rest.timerSteps + 1
+	-- (Due at a known moment (the standing-still timer's end, the Calm Timer's): decided now.)
+	if sleep.dueWhy then
+		wake = wake or sleep.dueWhy
+		sleep.dueWhy = nil
 	end
+	sleep.inTimer = true
 	OnUpdate(frame, elapsed)
+	sleep.inTimer = false
 end
 -- What brings it back (above), hooked and registered the first time it rests
 -- (everything's loaded by then). One function each, made once.
@@ -342,13 +417,44 @@ local WAKE_NOW_EVENTS = { "GOSSIP_SHOW", "GOSSIP_CLOSED", "QUEST_GREETING", "QUE
 	"PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "CINEMATIC_START", "CINEMATIC_STOP", "PLAY_MOVIE", "STOP_MOVIE" }
 local wakeNow = {}
 for _, event in ipairs(WAKE_NOW_EVENTS) do wakeNow[event] = true end
+-- (Menu windows: no event; their OnShow and OnHide hooked, each once, those
+-- not made yet as their addon loads. A decision at once, as for an NPC's.)
+local WINDOW_EXTRA = { "GameMenuFrame", "BarberShopFrame" } -- (pause the cameras, not in ns.WINDOWS)
+local windowHooked = {}
+local function WakeWindow() if ns.DirectorLive() then ns.WakeDirector("a window") end end
+local function HookWindow(name)
+	if windowHooked[name] then return end
+	local window = _G[name]
+	if type(window) ~= "table" or type(window.HookScript) ~= "function" then return end
+	windowHooked[name] = true
+	pcall(window.HookScript, window, "OnShow", WakeWindow)
+	pcall(window.HookScript, window, "OnHide", WakeWindow)
+end
+local function HookWindows()
+	for name in pairs(ns.WINDOWS or {}) do HookWindow(name) end
+	for _, name in ipairs(WINDOW_EXTRA) do HookWindow(name) end
+end
+-- (The sheathe key: steps QUIET_STEP apart while a weapon drawn by it counts.)
+local function SheathKey()
+	sleep.quickUntil = GetTime() + SHEATH_WINDOW
+	Rouse("sheathe key")
+end
+-- (The Calm Timer cut short, calmEndsAtFull: decided now. Registered once.)
+if ns.OnCalmEnd then
+	ns.OnCalmEnd(function() if ns.DirectorLive() then ns.WakeDirector("Calm Timer over") end end)
+end
 local sleepEvents = CreateFrame("Frame")
 sleepEvents:SetScript("OnEvent", function(_, event)
-	if event == "CVAR_UPDATE" or event:find("^GAME_PAD") then sleep.padAt = -math.huge end
+	if event == "ADDON_LOADED" then
+		HookWindows()
+		return
+	end
+	local padOnly = event == "CVAR_UPDATE" or event:find("^GAME_PAD") ~= nil
+	if padOnly then sleep.padAt = -math.huge end
 	if wakeNow[event] then
 		if ns.DirectorLive() then ns.WakeDirector(event) end
 	else
-		Rouse(event)
+		Rouse(event, padOnly)
 	end
 end)
 HookWakes = function()
@@ -358,6 +464,9 @@ HookWakes = function()
 	end
 	for _, event in ipairs(ROUSE_EVENTS) do pcall(sleepEvents.RegisterEvent, sleepEvents, event) end
 	for _, event in ipairs(WAKE_NOW_EVENTS) do pcall(sleepEvents.RegisterEvent, sleepEvents, event) end
+	pcall(sleepEvents.RegisterEvent, sleepEvents, "ADDON_LOADED")
+	HookWindows()
+	if type(_G.ToggleSheath) == "function" then hooksecurefunc("ToggleSheath", SheathKey) end
 	if Cinematic_StartCam then hooksecurefunc("Cinematic_StartCam", WakeHandStart) end
 	for _, name in ipairs({ "StopCamera", "CameraTestStart", "PlayCameraScript" }) do
 		if type(ns[name]) == "function" then hooksecurefunc(ns, name, WakeHandStart) end
@@ -365,7 +474,7 @@ HookWakes = function()
 	if type(ns.RefreshOutsideCine) == "function" then hooksecurefunc(ns, "RefreshOutsideCine", WakeCineMode) end
 end
 -- (The offline test: whether it rests now, and its timer's next step.)
-function ns.DirectorResting() return ns.DirectorLive() and not sleep.frameOn, sleep.dueAt end
+function ns.DirectorResting() return ns.DirectorLive() and not sleep.frameOn, sleep.dueAt, sleep.dueWhy end
 -- On but unchanged costs nothing (the user, 2026-12-03; Tools/inert-plan.md):
 -- with Enable Cameras off (or the Cameras hub above it), no camera, scene,
 -- trigger or script of ours can start (ns.CameraOffBesidesRows,
@@ -444,12 +553,16 @@ local function SetLive(on)
 	end
 	frame:SetScript("OnUpdate", on and OnUpdate or nil)
 	sleep.frameOn = on -- (woken or put to sleep: not resting on its timer either way)
+	-- (Its loop started here too: noted, as a wake from a rest is. It wasn't:
+	-- a guard on since then looked like one running for no reason, run qa976.)
+	if on then NoteStart("turned on") end
 	for _, event in ipairs(WAKE_EVENTS) do
 		if on or (running and ASLEEP_EVENTS[event]) then pcall(frame.RegisterEvent, frame, event)
 		else frame:UnregisterEvent(event) end
 	end
 	for _, event in ipairs(UNIT_WAKE_EVENTS) do
-		if on then pcall(frame.RegisterUnitEvent, frame, event, "player") else frame:UnregisterEvent(event) end
+		-- (pcall both ways: the empowered cast's events aren't on every client.)
+		if on then pcall(frame.RegisterUnitEvent, frame, event, "player") else pcall(frame.UnregisterEvent, frame, event) end
 	end
 	-- (With the director off the script watcher works the trigger out each
 	-- frame itself, so it's woken to run; on, it sleeps between decisions.)
@@ -514,6 +627,9 @@ WAKE_EVENTS = {
 UNIT_WAKE_EVENTS = {
 	"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START",
 	"UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_AURA",
+	-- (An empowered cast is a channel with events of its own: its start and end
+	-- woke nothing, seen on the next step. 2026-12-03.)
+	"UNIT_SPELLCAST_EMPOWER_START", "UNIT_SPELLCAST_EMPOWER_STOP",
 }
 -- (Registered while it runs and is wanted: SetLive above. Asleep, the
 -- asleep events' decision a frame later: one function, no closure.)

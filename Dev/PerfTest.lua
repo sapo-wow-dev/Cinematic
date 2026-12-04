@@ -88,6 +88,12 @@
 --                 CineMode on, standing still: 10 s recorded the old way
 --                 (ns.perfOld.nearShown), 10 s the new; its runs a second
 --                 and ms (new: ~0, asleep)
+--  guardrest      the camera director's guard standing still, CineMode on
+--                 then off: 6 s its old rest pace (ns.perfOld.directorQuiet),
+--                 6 s the new recorded (out of CineMode after 6 s with every
+--                 rest fix turned back, as reststill): runs, timer steps and
+--                 decisions a second, every start and every frame awake by
+--                 why, stray runs, what kept the orbit awake
 --  chathover      the Copy chat button on a real hover (you rest the mouse
 --                 on chat, then move off): asleep before, shown on the
 --                 hover, gone and asleep again within 4 s after
@@ -3965,6 +3971,160 @@ ns.TestKit.Define({
 					r:Verdict(new.guardFrame - new.paceFrame < (old.guardFrame - old.paceFrame) * 0.7, ("the guard less "
 						.. "ns.Pace: %.4f ms a frame, old %.4f"):format(new.guardFrame - new.paceFrame,
 						old.guardFrame - old.paceFrame))
+				end
+			end },
+		-- The camera director's guard at rest, 2026-12-03 (Camera/Director.lua):
+		-- reststill (run qa976) had it on 36% of the frames out of CineMode with
+		-- no wake noted, cause not known; and its rest stepped every quarter
+		-- second for what had no event (now hooked or timed, a step a second for
+		-- the rest). Standing still, CineMode on then off, each 6 s the old pace
+		-- (ns.perfOld.directorQuiet), 6 s the new recorded; out of CineMode
+		-- first 6 s with every rest fix turned back, as reststill's run before
+		-- its recording. Each: the guard's runs, timer steps and decisions a
+		-- second, every start by why, every frame awake by why (its own counts:
+		-- stats.rest), stray runs; recorded, the pace's busy reasons too; what
+		-- kept the orbit awake, once a second while it was.
+		{ key = "guardrest", title = "the camera director's guard at rest: what kept it awake, its steps old vs new",
+			seconds = 50, handsOff = true, say = "Stand still out of a fight, mouse and keys untouched; about 45 s.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				local stats = ns.directorStats
+				if not (stats and stats.rest and ns.DirectorLive) then
+					return r:Skip("the director's rest counts aren't here (Cameras left out, or an older copy)")
+				end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				r:Log(("director live %s, running %s; the pad gate %s; idleOrbitDelay %s"):format(tostring(ns.DirectorLive()),
+					tostring(ns.DirectorRunning()), tostring(ns.PadCameraLive and ns.PadCameraLive()),
+					tostring(ns.db.idleOrbitDelay)))
+				-- (reststill's OLD: every rest fix's old way.)
+				local OLD_ALL = { tickSleep = true, restSleep = true, speedWatch = true, watchEvents = true, cdmNumbers = true,
+					flashTicker = true, targetTimer = true, nearEmpty = true, markSleep = true, nameScaleEmpty = true,
+					directorSleep = true, shoulderSleep = true, selfSelectHooks = true, triggersTicker = true, padGate = true,
+					cdmHooks = true, stacksSleep = true, glowEvents = true, manaCostWindow = true, rangeKick = true,
+					combatTextEvents = true, serverHook = true, chatCopies = true, chatCopyButton = true }
+				local rest = stats.rest
+				local function Copy(map) local out = {} for k, v in pairs(map) do out[k] = v end return out end
+				local function Diff(now, before)
+					local parts, total = {}, 0
+					for k, v in pairs(now) do
+						local d = v - (before[k] or 0)
+						if d > 0 then parts[#parts + 1], total = ("%s %d"):format(k, d), total + d end
+					end
+					table.sort(parts)
+					return #parts > 0 and table.concat(parts, ", ") or "none", total
+				end
+				local function OrbitWhy()
+					local o, s = ns.orbit or {}, ns.scene or {}
+					return ("cam %s, level %s, back %s, returnPending %s, afkReturnDue %s, special %s, steering %s, idle %s, "
+						.. "dead %s, taxi %s"):format(tostring(s.cam), tostring(o.level), tostring(o.back),
+						tostring(o.returnPending), tostring(o.afkReturnDue), tostring(o.special), tostring(ns.mouseSteering),
+						tostring(s.idle), tostring(s.dead), tostring(s.onTaxi))
+				end
+				local function Window(label, old, seconds, recorded)
+					ns.perfOld = old
+					r:Sleep(1)
+					local b = { runs = rest.runs, timer = rest.timerSteps, sleeps = rest.sleeps, stray = rest.stray or 0,
+						roused = Copy(rest.roused), awake = Copy(rest.awake), decides = stats.decides,
+						tickChanges = stats.tickChanges }
+					local frames, orbitSeen, lastLook = 0, {}, 0
+					local reader = CreateFrame("Frame")
+					ns.perfLoopsReader = reader -- (putBack stops it)
+					reader:SetScript("OnUpdate", function()
+						frames = frames + 1
+						local now = GetTime()
+						if now - lastLook >= 1 and ns.OrbitAsleep and not ns.OrbitAsleep() then
+							lastLook = now
+							local why = OrbitWhy()
+							orbitSeen[why] = (orbitSeen[why] or 0) + 1
+						end
+					end)
+					local before, summary = ns.lastProfile, nil
+					if recorded then ns.StartProfile(seconds + 5, true, false) end
+					r:Sleep(seconds)
+					if recorded then summary = StopQuiet(before) or {} end
+					reader:SetScript("OnUpdate", nil)
+					ns.perfLoopsReader = nil
+					ns.perfOld = nil
+					local runs, timer = rest.runs - b.runs, rest.timerSteps - b.timer
+					local sleeps, stray = rest.sleeps - b.sleeps, (rest.stray or 0) - b.stray
+					local roused = Diff(rest.roused, b.roused)
+					local awake, awakeFrames = Diff(rest.awake, b.awake)
+					local m = { label = label, frames = frames, runs = runs / seconds, timer = timer / seconds,
+						decides = (stats.decides - b.decides) / seconds, sleeps = sleeps, stray = stray, awakeFrames = awakeFrames,
+						balanced = runs == sleeps + awakeFrames, tickChanges = stats.tickChanges - b.tickChanges }
+					r:Log(("%s, %d s, %d frames: the guard %.1f runs a second (%d rests, %d frames awake), timer steps %.1f a "
+						.. "second, decisions %.1f a second, %d scene changes only a step saw; stray runs %d"):format(label,
+						seconds, frames, m.runs, sleeps, awakeFrames, m.timer, m.decides, m.tickChanges, stray))
+					r:Log(("  ANSWER %s: started by: %s"):format(label, roused))
+					r:Log(("  ANSWER %s: awake frames by why: %s"):format(label, awake))
+					for why, n in pairs(orbitSeen) do r:Log(("  ANSWER %s: orbit awake (%d s): %s"):format(label, n, why)) end
+					if summary then
+						local fps = summary.fps or 0
+						local counts = {}
+						for name, perFrame in pairs(summary.counts or {}) do
+							if name:find("^director awake: ") or name:find("^loop woke: Camera director") or name:find("^tick busy: ") then
+								counts[#counts + 1] = ("%s %.1f/s"):format(name, perFrame * fps)
+							end
+						end
+						table.sort(counts)
+						for _, line in ipairs(counts) do r:Log("    recorded: " .. line) end
+						for _, row in ipairs(summary.sections or {}) do
+							local name = tostring(row.name)
+							if name == "Camera director guard" or name == "Camera/Director.lua timer" or name == "Camera director" then
+								r:Log(("    recorded: %s %.1f runs a second, %.4f ms a frame"):format(name, (row.calls or 0) * fps,
+									row.ms or 0))
+							end
+						end
+					end
+					return m
+				end
+				r:Prompt("Hands off: standing still about 45 s (CineMode on, then off).", nil, 50, nil, true)
+				r:Sleep(1.5)
+				local res = {}
+				res.onOld = Window("a CineMode on, old pace", { directorQuiet = true }, 6)
+				res.onNew = Window("a CineMode on, new", nil, 6, true)
+				local snoozed = false
+				if Cinematic_ToggleCineMode then
+					Cinematic_ToggleCineMode()
+					snoozed = Within(r, 5, function() return not ns.lastCinematic end)
+					ns.settleCheckSnoozed = snoozed or nil -- (cut short: putBack lets go of the snooze)
+					r:Sleep(2.5) -- (its fade done)
+				end
+				if snoozed then
+					res.offAll = Window("b CineMode off, every rest fix turned back (as reststill)", OLD_ALL, 6)
+					res.offOld = Window("b CineMode off, old pace", { directorQuiet = true }, 6)
+					res.offNew = Window("b CineMode off, new", nil, 8, true)
+					ns.settleCheckSnoozed = nil
+					Cinematic_ToggleCineMode()
+					Within(r, 5, function() return ns.lastCinematic end)
+				else
+					r:Log("CineMode didn't go off: the off windows left out")
+				end
+				local client, build = Client()
+				Save({ step = "guardrest", label = "camera director guard at rest", at = time(), client = client, build = build,
+					onOld = res.onOld, onNew = res.onNew, offAll = res.offAll, offOld = res.offOld, offNew = res.offNew })
+				for _, pair in ipairs({ { "on", res.onOld, res.onNew }, { "off", res.offOld, res.offNew } }) do
+					local which, old, new = pair[1], pair[2], pair[3]
+					if old and new then
+						r:Log(("ANSWER CineMode %s at rest, old -> new: guard %.1f -> %.1f runs a second, timer steps %.1f -> %.1f, "
+							.. "decisions %.1f -> %.1f"):format(which, old.runs, new.runs, old.timer, new.timer, old.decides,
+							new.decides))
+						-- (Awake frames: a reason of the game's (the mouse, a fade): the timer's pace judged only at rest.)
+						if new.awakeFrames < new.frames * 0.1 then
+							r:Verdict(new.timer <= 1.5, ("CineMode %s: the rest's steps about once a second (%.1f a second; old "
+								.. "pace %.1f)"):format(which, new.timer, old.timer))
+						else
+							r:Log(("CineMode %s: awake %d of %d frames (named above): the timer's pace not judged"):format(which,
+								new.awakeFrames, new.frames))
+						end
+					end
+				end
+				for _, m in pairs(res) do
+					r:Verdict(m.stray == 0 and m.balanced, ("%s: every guard run rested or was counted awake by why, no stray "
+						.. "runs (stray %d)"):format(m.label, m.stray))
 				end
 			end },
 		-- The profiler's "(not timed)", 2026-12-03 (Modules.lua ns.TimedFile: a
