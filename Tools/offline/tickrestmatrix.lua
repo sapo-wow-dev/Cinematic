@@ -239,6 +239,20 @@ if childMode == "old" or childMode == "new" then
 	bench:Fire("GAME_PAD_ACTIVE_CHANGED", false)
 	Quiet(90)
 	print("PAD inactive " .. tostring(ns.SpeedWatchAsleep and ns.SpeedWatchAsleep() or false))
+	-- (Asleep, it doesn't run at all. Run q6e70 saw it run 4.4 times a second
+	-- at rest; run qa976 showed those runs were wakes (the bench's own and
+	-- camera presses). Asleep its OnUpdate is cleared, so asleep at both ends with no wake
+	-- between (ns.NoteLoopWake, counted) means no run: 90 quiet frames, none.)
+	local noteWake, watchWakes = ns.NoteLoopWake, 0
+	ns.NoteLoopWake = function(who, ...)
+		if who == "Camera speed watch" then watchWakes = watchWakes + 1 end
+		if noteWake then return noteWake(who, ...) end
+	end
+	local asleepBefore = ns.SpeedWatchAsleep and ns.SpeedWatchAsleep()
+	Quiet(90)
+	ns.NoteLoopWake = noteWake
+	local quietRan = not (asleepBefore and ns.SpeedWatchAsleep() and watchWakes == 0)
+	print("PAD quietRuns " .. (quietRan and "yes" or "no"))
 	cvars.GamePadEnable = wasPad
 	local errors = 0
 	for _, count in pairs(bench.count.errors) do errors = errors + count end
@@ -385,6 +399,8 @@ for _, path in ipairs(SCENARIOS) do
 	Check(name .. ": the game says the pad's in use: the speed watch awake", pad.active == "false",
 		tostring(pad.active))
 	Check(name .. ": the pad not in use again: the speed watch asleep", pad.inactive == "true", tostring(pad.inactive))
+	Check(name .. ": asleep, the speed watch doesn't run at all (90 quiet frames)", pad.quietRuns == "no",
+		tostring(pad.quietRuns))
 end
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)
