@@ -58,15 +58,36 @@ local function Right(i)
 end
 
 -- Whether a and b are the same string (secret: no).
+local function Equal(a, b) return a ~= nil and a == b end
 local function Same(a, b)
-	local ok, same = pcall(function() return a ~= nil and a == b end)
+	local ok, same = pcall(Equal, a, b)
 	return ok and same
 end
 
--- The titles of the quests in your log.
+-- The titles of the quests in your log: kept till the log changes
+-- (QUEST_LOG_UPDATE). Read again on every cut before, a table from the game
+-- for each log entry: a mob's tooltip the game refills (TOOLTIP_DATA_UPDATE,
+-- several a second in a fight) made ~20-45 KB of garbage each time (/perf
+-- 2026-12-04, 31 KB a second). ns.perfOld.tooltipCut: read each time, as before.
+local keptTitles
+local titlesWatch = CreateFrame("Frame")
+titlesWatch:RegisterEvent("QUEST_LOG_UPDATE")
+titlesWatch:SetScript("OnEvent", function() keptTitles = nil end)
+local ReadQuestTitles
 local function QuestTitles()
+	if ns.perfOld and ns.perfOld.tooltipCut then
+		return (ReadQuestTitles())
+	end
+	if not keptTitles then
+		local titles, ok = ReadQuestTitles()
+		keptTitles = ok and titles or nil -- (a read that failed: tried again next time)
+		return titles
+	end
+	return keptTitles
+end
+function ReadQuestTitles()
 	local titles = {}
-	pcall(function()
+	local ok = pcall(function()
 		if C_QuestLog and C_QuestLog.GetInfo then
 			for i = 1, C_QuestLog.GetNumQuestLogEntries() do
 				local info = C_QuestLog.GetInfo(i)
@@ -83,7 +104,7 @@ local function QuestTitles()
 			end
 		end
 	end)
-	return titles
+	return titles, ok
 end
 
 -- A quest title as Questie writes it, down to the bare title: colour codes
@@ -97,25 +118,35 @@ end
 
 -- The texts of the tooltip's lines whose kind the client gives, -> part:
 -- quest lines (titles, objectives, party members on the quest) and threat.
+-- (The kinds' table made once and the texts' table used again: read only by
+-- LinesToCut, within the cut. ns.perfOld.tooltipCut: both new each time.)
+local typedKeys, typedTexts, NO_LINES = nil, {}, {}
+local function ReadTyped(tooltip, texts, keys)
+	local data = tooltip:GetTooltipData()
+	for _, line in ipairs(data and data.lines or NO_LINES) do
+		if line.leftText and keys[line.type] then
+			texts[line.leftText] = keys[line.type]
+		end
+	end
+end
 local function TypedTexts(tooltip)
-	local texts = {}
+	local old = ns.perfOld and ns.perfOld.tooltipCut
+	local texts = old and {} or typedTexts
+	if not old then wipe(texts) end
 	local kinds = Enum and Enum.TooltipDataLineType
 	if not (kinds and tooltip.GetTooltipData) then
 		return texts
 	end
-	local KEYS = {
-		[kinds.QuestObjective or false] = "Quest", [kinds.QuestTitle or false] = "Quest",
-		[kinds.QuestPlayer or false] = "Quest", [kinds.UnitThreat or false] = "Threat",
-	}
-	KEYS[false] = nil
-	pcall(function()
-		local data = tooltip:GetTooltipData()
-		for _, line in ipairs(data and data.lines or {}) do
-			if line.leftText and KEYS[line.type] then
-				texts[line.leftText] = KEYS[line.type]
-			end
-		end
-	end)
+	local keys = not old and typedKeys
+	if not keys then
+		keys = {
+			[kinds.QuestObjective or false] = "Quest", [kinds.QuestTitle or false] = "Quest",
+			[kinds.QuestPlayer or false] = "Quest", [kinds.UnitThreat or false] = "Threat",
+		}
+		keys[false] = nil
+		if not old then typedKeys = keys end
+	end
+	pcall(ReadTyped, tooltip, texts, keys)
 	return texts
 end
 
@@ -173,10 +204,11 @@ end
 MyFaction() -- (at load too, should the first tooltip come in a fight)
 
 -- The PvP line ("PvP", as the game words it; any case) and the faction lines.
-local function IsFactionLine(text)
-	if text == FACTION_HORDE or text == FACTION_ALLIANCE then
-		return true
-	end
+-- (Each text's answer kept, as the game's words don't change: the trimmed,
+-- lowered copy and a table were made for every line of every cut. Forgotten
+-- past 200 texts. ns.perfOld.tooltipCut: worked out each time, as before.)
+local factionLines, factionCount = {}, 0
+local function ReadFactionLine(text)
 	local plain = text:match("^%s*(.-)%s*$"):lower()
 	for _, word in ipairs({ PVP or false, PVP_ENABLED or false, "PvP" }) do
 		if type(word) == "string" and plain == word:lower() then
@@ -185,20 +217,39 @@ local function IsFactionLine(text)
 	end
 	return false
 end
+local function IsFactionLine(text)
+	if text == FACTION_HORDE or text == FACTION_ALLIANCE then
+		return true
+	end
+	if ns.perfOld and ns.perfOld.tooltipCut then
+		return ReadFactionLine(text)
+	end
+	local known = factionLines[text]
+	if known == nil then
+		known = ReadFactionLine(text)
+		if factionCount >= 200 then
+			wipe(factionLines)
+			factionCount = 0
+		end
+		factionLines[text], factionCount = known, factionCount + 1
+	end
+	return known
+end
 
 -- A class's name alone on a line ("Paladin"): the class line of a party
 -- member's short tooltip, from the game's own class names.
-local function IsClassName(text)
-	for _, names in ipairs({ LOCALIZED_CLASS_NAMES_MALE or false, LOCALIZED_CLASS_NAMES_FEMALE or false }) do
-		if type(names) == "table" then
-			for _, name in pairs(names) do
-				if text == name then
-					return true
-				end
+local function InNames(names, text)
+	if type(names) == "table" then
+		for _, name in pairs(names) do
+			if text == name then
+				return true
 			end
 		end
 	end
 	return false
+end
+local function IsClassName(text)
+	return InNames(LOCALIZED_CLASS_NAMES_MALE, text) or InNames(LOCALIZED_CLASS_NAMES_FEMALE, text)
 end
 
 -- A unit frame's own unit (party1, target...), while its tooltip is about a
@@ -206,27 +257,41 @@ end
 -- tooltip (name, guild, class, zone, right-click hint), with no unit the
 -- tooltip can give: without this, none of it was taken out (tested in videos,
 -- WoW Forever 2026-11-09, in and out of fights).
+-- (The owner's unit read first: the game's tooltip data, a new table, only
+-- asked for once there's one. Every tooltip shown that wasn't a unit's (an
+-- action button's, refilled 5 times a second while hovered) made one.
+-- ns.perfOld.tooltipCut: the data first, as before.)
+local function DataNotUnit(tooltip)
+	if not tooltip.GetTooltipData then
+		return false
+	end
+	local data = tooltip:GetTooltipData()
+	local kinds = Enum and Enum.TooltipDataType
+	-- (A secret kind, as an enemy's in a dungeon: taken as a unit's.
+	-- Comparing it errored, so an enemy target's hint stayed.)
+	local secret = issecretvalue and (issecretvalue(data) or (data and issecretvalue(data.type)))
+	return not secret and data and data.type ~= nil and kinds and data.type ~= kinds.Unit or false
+end
+local function ReadFrameUnit(tooltip)
+	local old = ns.perfOld and ns.perfOld.tooltipCut
+	if old and DataNotUnit(tooltip) then
+		return nil -- (an aura's or item's tooltip, owned by the frame)
+	end
+	local owner = tooltip:GetOwner()
+	local unit = owner and owner.unit
+	if type(unit) ~= "string" or (issecretvalue and issecretvalue(unit)) then
+		return nil
+	end
+	if not old and DataNotUnit(tooltip) then
+		return nil
+	end
+	return unit
+end
 local function FrameUnit(tooltip)
-	local ok, unit = pcall(function()
-		if tooltip.GetTooltipData then
-			local data = tooltip:GetTooltipData()
-			local kinds = Enum and Enum.TooltipDataType
-			-- (A secret kind, as an enemy's in a dungeon: taken as a unit's.
-			-- Comparing it errored, so an enemy target's hint stayed.)
-			local secret = issecretvalue and (issecretvalue(data) or (data and issecretvalue(data.type)))
-			if not secret and data and data.type ~= nil and kinds and data.type ~= kinds.Unit then
-				return nil -- (an aura's or item's tooltip, owned by the frame)
-			end
-		end
-		local owner = tooltip:GetOwner()
-		local unit = owner and owner.unit
-		if type(unit) ~= "string" or (issecretvalue and issecretvalue(unit)) then
-			return nil
-		end
-		return unit
-	end)
+	local ok, unit = pcall(ReadFrameUnit, tooltip)
 	return ok and unit or nil
 end
+ns.TooltipFrameUnit = FrameUnit -- (for the offline check, Tools/offline/tooltipcutgarbage.lua)
 
 -- The "<Right click for Frame Settings>" line of a unit frame's tooltip.
 local function IsHintLine(text)
@@ -299,7 +364,177 @@ end
 -- "object") has just its quest lines taken out, by their own row (ObjQuest);
 -- an item ("item") just its green click hints, by the Hint row.
 local NO_QUESTIE_LINES = {} -- (Questie not in: no lines of its own. Read only.)
+
+-- LinesToCut's reads, as functions of their own (a closure for each line of
+-- each cut before; /perf 2026-12-04). facts: one cut's facts, the table used
+-- again (filled at the cut's start, read only within it).
+local facts = {}
+local function IsPlayerUnit(unit)
+	return ns.Flag(UnitIsPlayer(unit)) or tostring(UnitGUID(unit)):find("^Player%-") ~= nil
+end
+local function CanAttackUnit(unit)
+	return ns.Flag(UnitCanAttack("player", unit))
+end
+local function OtherFactionShown(count)
+	local mine = MyFaction()
+	local other = mine == "Horde" and FACTION_ALLIANCE or mine == "Alliance" and FACTION_HORDE or nil
+	if type(other) ~= "string" then return false end
+	for i = 2, count do
+		local text = Left(i) and Left(i):GetText()
+		if type(text) == "string" and not (issecretvalue and issecretvalue(text)) and text == other then
+			return true
+		end
+	end
+	return false
+end
+local function LineHidden(i, text)
+	return text == nil and not ns.Flag(Left(i):IsShown())
+end
+-- A line's part (nil: none). facts.inQuest carries from line to line.
+local function LinePart(text, i)
+	if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then
+		return nil
+	end
+	local unit, typed, questTitles = facts.unit, facts.typed, facts.questTitles
+	if typed[text] == "Threat" or text:find(ThreatPattern()) then
+		facts.inQuest = false
+		return "Threat"
+	elseif typed[text] or facts.questie[text] or questTitles[text] or questTitles[BareTitle(text)]
+		-- (A quest the mob starts or ends, not in your log: Questie
+		-- puts one of its own icons in front of the title.)
+		or text:lower():find("addons\\questie\\icons", 1, true) then
+		facts.inQuest = true
+		return "Quest"
+	elseif facts.inQuest and text:find("^%s") then
+		return "Quest" -- (an objective under its quest)
+	end
+	facts.inQuest = false
+	if text == (CORPSE or "Corpse") then
+		return "Corpse"
+	elseif IsHintLine(text) then
+		return "Hint" -- (before Guild: it's in <...> too)
+	elseif text:find("^<.*>$") then
+		return "Guild"
+	elseif facts.guildName and text:find(facts.guildName, 1, true) then
+		return "Guild" -- (a player's guild with no brackets, as on retail: "Top Opp")
+	elseif text:find(facts.level, 1, true) then
+		return facts.enemy and "LevelEnemy" or "Level"
+	elseif facts.className and facts.isPlayer and text:find(facts.className, 1, true) then
+		return "Spec" -- (a player's "Fury Warrior")
+	elseif unit and IsClassName(text) then
+		return "Spec" -- (a party member's short tooltip: the class alone)
+	elseif unit and IsClassName(Left(i - 1):GetText()) and not IsFactionLine(text) then
+		return "Location" -- (and the zone under the class there: "Stormwind City";
+		-- not a full tooltip's "Alliance" under its class line)
+	elseif i == 2 and unit and Left(3) and IsClassName(Left(3):GetText()) then
+		return "Guild" -- (the short tooltip's guild, over its class: "Requiem")
+	elseif Same(text, facts.creatureType) then
+		return "Type"
+	elseif IsFactionLine(text) then
+		return facts.otherFaction and "FactionEnemy" or "Faction"
+	elseif RepFactions()[text] then
+		return "Rep"
+	elseif i == 2 and unit and not facts.isPlayer then
+		return "Guild" -- (an NPC's title with no brackets: "Ranger-General of Silvermoon")
+	end
+end
+local function ItemHintLine(text, i)
+	return type(text) == "string" and not (issecretvalue and issecretvalue(text))
+		and IsItemHint(text) and IsHintColor(Left(i))
+end
+local function Empty(fs)
+	local t = fs and ns.Flag(fs:IsShown()) and fs:GetText()
+	if issecretvalue and issecretvalue(t) then
+		return false
+	end
+	return t == nil or t == false or (type(t) == "string" and not t:find("%S"))
+end
+local function BlankRow(i)
+	return Empty(Left(i)) and Empty(Right(i))
+end
+
+local LinesToCutOld
 local function LinesToCut(tooltip, count, unit, object)
+	if ns.perfOld and ns.perfOld.tooltipCut then
+		return LinesToCutOld(tooltip, count, unit, object)
+	end
+	local cut = {}
+	facts.unit, facts.level, facts.inQuest = unit, LEVEL or "Level", false
+	facts.creatureType, facts.className, facts.isPlayer, facts.guildName = nil, nil, nil, nil
+	facts.enemy = false -- (one you can attack: its level is LevelEnemy's)
+	if unit then
+		local okPlayer, player = pcall(IsPlayerUnit, unit)
+		facts.isPlayer = okPlayer and player
+		local okEnemy, canAttack = pcall(CanAttackUnit, unit)
+		facts.enemy = okEnemy and canAttack or false
+		local ok, kind = pcall(UnitCreatureType, unit)
+		facts.creatureType = ok and kind or nil
+		local okClass, class = pcall(UnitClass, unit)
+		facts.className = okClass and type(class) == "string" and class or nil
+		local okGuild, guild = pcall(GetGuildInfo, unit)
+		facts.guildName = okGuild and type(guild) == "string" and guild ~= ""
+			and not (issecretvalue and issecretvalue(guild)) and guild or nil
+	end
+	-- The other faction's unit: its tooltip has the other faction's name on a
+	-- line. Read from the text, not the unit (its faction may be unreadable
+	-- in fights); its faction and PvP lines are then FactionEnemy's.
+	local okOther, otherFaction = pcall(OtherFactionShown, count)
+	facts.otherFaction = okOther and otherFaction or false
+	facts.questTitles, facts.typed = QuestTitles(), TypedTexts(tooltip)
+	-- (Questie's own lines, as it gives them: Support/Questie.lua. Only with
+	-- it in, its support on.)
+	facts.questie = not object and ns.QuestieTooltipLines and ns.AddonUp("Questie") and ns.QuestieTooltipLines(unit)
+		or NO_QUESTIE_LINES
+	for i = 2, count do
+		local text = Left(i) and Left(i):GetText()
+		-- A line we emptied and hid on an earlier cut, still counted: lines
+		-- added after it (Questie's quest lines) would sit under a blank gap.
+		local okShown, hidden = pcall(LineHidden, i, text)
+		if okShown and hidden then
+			cut[i] = true
+		end
+		local ok, key = pcall(LinePart, text, i)
+		if object == "item" then
+			local okHint, hint = pcall(ItemHintLine, text, i)
+			key = okHint and hint and "Hint" or nil
+		elseif object then
+			key = key == "Quest" and "ObjQuest" or nil
+		end
+		if ok and key and Cut(key) then
+			cut[i] = true
+		end
+	end
+	-- A unit frame's hint whose text can't be read: see LinesToCutOld.
+	local last = Left(count)
+	if Cut("Hint") and not object and not cut[count] and last and Unreadable(last)
+		and (FrameUnit(tooltip) or FocusUnitFrame()) then
+		if IsHintColor(last) then
+			cut[count] = true
+		elseif ColorUnreadable(last) and unitFillCount and count > unitFillCount then
+			cut[count] = true
+			if count - unitFillCount == 2 then
+				cut[count - 1] = true -- (the game's blank line above the hint)
+			end
+		end
+	end
+	-- Blank lines left at the bottom once others are cut: see LinesToCutOld.
+	if next(cut) then
+		for i = count, 2, -1 do
+			if not cut[i] then
+				local okBlank, blank = pcall(BlankRow, i)
+				if not (okBlank and blank) then
+					break
+				end
+				cut[i] = true
+			end
+		end
+	end
+	facts.questie, facts.typed, facts.questTitles, facts.unit = nil, nil, nil, nil
+	return cut
+end
+
+-- (The cut as it was before /perf 2026-12-04, for ns.perfOld.tooltipCut.)
+function LinesToCutOld(tooltip, count, unit, object)
 	local cut = {}
 	local level = LEVEL or "Level"
 	local creatureType, className, isPlayer, guildName
@@ -777,14 +1012,16 @@ end
 -- tooltip again where it can, or else a unit's is set again.
 local refilling = false
 -- The tooltip's unit, if any (nil: none, or unreadable).
+-- (Its reads as a function of their own: a closure on every tooltip shown before.)
+local function ReadTooltipUnit(tooltip)
+	local _, unit = tooltip:GetUnit()
+	if issecretvalue and issecretvalue(unit) then
+		return nil
+	end
+	return unit
+end
 local function TooltipUnit(tooltip)
-	local ok, unit = pcall(function()
-		local _, unit = tooltip:GetUnit()
-		if issecretvalue and issecretvalue(unit) then
-			return nil
-		end
-		return unit
-	end)
+	local ok, unit = pcall(ReadTooltipUnit, tooltip)
 	return ok and unit or nil
 end
 
@@ -800,20 +1037,22 @@ end
 
 -- An object in the world (a quest's rune, chest or herb): no unit, and
 -- owned by UIParent or the world.
+local function ReadWorldObject(tooltip)
+	local owner = tooltip:GetOwner()
+	return TooltipUnit(tooltip) == nil and (owner == nil or owner == UIParent or owner == WorldFrame)
+end
 local function IsWorldObject(tooltip)
-	local ok, isObject = pcall(function()
-		local owner = tooltip:GetOwner()
-		return TooltipUnit(tooltip) == nil and (owner == nil or owner == UIParent or owner == WorldFrame)
-	end)
+	local ok, isObject = pcall(ReadWorldObject, tooltip)
 	return ok and isObject
 end
 
 -- Whether the tooltip shows an item (in your bags, on a bar, a link).
+local function ReadItemTooltip(tooltip)
+	local _, link = tooltip:GetItem()
+	return link ~= nil and not (issecretvalue and issecretvalue(link))
+end
 local function IsItemTooltip(tooltip)
-	local ok, item = pcall(function()
-		local _, link = tooltip:GetItem()
-		return link ~= nil and not (issecretvalue and issecretvalue(link))
-	end)
+	local ok, item = pcall(ReadItemTooltip, tooltip)
 	return ok and item
 end
 

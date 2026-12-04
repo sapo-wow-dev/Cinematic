@@ -11,6 +11,10 @@
 --              the old code gave (only the tooltip's own unit); the wait
 --              state over 3 seconds and how often the tooltip was filled
 --              again; a screenshot of the tooltip (PASS/FAIL)
+--   cutkb      out of a fight, the mouse on any unit: the game's refill 10
+--              times with the old line cut and 10 with the new (garbage, ms,
+--              lines shown), then the cut alone 20 times each (PASS/FAIL:
+--              same lines, the cut under 4 KB and under half the old)
 -- Into CinematicDB.tooltipNoWaitTestLog. Dev copy only.
 local _, ns = ...
 
@@ -171,7 +175,9 @@ ns.TestKit.Define({
 	needs = "A mob you need for a quest nearby",
 	settings = { "handleTooltips", "tooltipNoWaitQuest", "tooltipFullAfter" },
 	cineMode = true, -- (step cine wants it on; the fight steps don't care)
+	gamepad = false, -- (every step hovers with the mouse)
 	putBack = function(extra)
+		if ns.perfOld then ns.perfOld.tooltipCut = nil end -- (step cutkb's A/B, should it stop halfway)
 		if extra and extra.cineTurnedOn and ns.IsCineModeOn() then
 			pcall(Cinematic_ToggleCineMode)
 			return "CineMode off again"
@@ -231,6 +237,79 @@ ns.TestKit.Define({
 			local trace = ns.tooltipTrace
 			ns.tooltipTrace = nil
 			r:Log("CineMode tooltip trace (Effects.lua): " .. (#trace > 0 and table.concat(trace, " | ") or "none"))
+		end },
+		{ key = "cutkb", title = "a hovered tooltip refilled: garbage and lines, old cut and new", run = function(r)
+			-- /perf 2026-12-04 (ledger row 41, card 2026-12-04-tooltip-cut-garbage.md):
+			-- every refill cut the lines again, reading the whole quest log each
+			-- time. Here the game's own refill (RefreshData: ProcessInfo, our
+			-- unit post-call, Show, our Show hook's cut, all in the call) runs 10
+			-- times with the old cut (ns.perfOld.tooltipCut) and 10 with the new,
+			-- then the cut alone 20 times each. Same lines shown, less garbage.
+			r:Set("handleTooltips", true)
+			r:Set("tooltipFullAfter", 30) -- (the First column all through: the cut runs on every refill)
+			r:Set("tooltipShowLevelFirst", false)
+			r:Set("tooltipShowLevelEnemyFirst", false)
+			r:WaitFor("Put your mouse on any mob or NPC (out of a fight) and keep it there", {
+				check = function()
+					if InCombatLockdown() or not GameTooltip:IsShown() then return false end
+					local okU, _, unit = pcall(GameTooltip.GetUnit, GameTooltip)
+					return okU and type(unit) == "string" and not Secret(unit) and "hovered"
+				end })
+			r:Sleep(0.3)
+			local okN, entries = pcall(C_QuestLog.GetNumQuestLogEntries)
+			r:Log("quest log entries (headers too): " .. tostring(okN and entries))
+			local function Lines()
+				local out = {}
+				for i = 1, GameTooltip:NumLines() do
+					local left = _G["GameTooltipTextLeft" .. i]
+					if left and left:IsShown() then
+						local okT, text = pcall(left.GetText, left)
+						out[#out + 1] = okT and (Secret(text) and "SECRET" or tostring(text)) or "error"
+					end
+				end
+				return table.concat(out, " / ")
+			end
+			-- old = true: the old cut. 10 refills: KB and ms each, and the lines shown.
+			local function Refills(old)
+				ns.perfOld = ns.perfOld or {}
+				ns.perfOld.tooltipCut = old or nil
+				pcall(GameTooltip.RefreshData, GameTooltip)
+				local lines = Lines()
+				collectgarbage("collect")
+				collectgarbage("stop")
+				local kb, at, done = collectgarbage("count"), debugprofilestop(), 0
+				for _ = 1, 10 do
+					if not GameTooltip:IsShown() then break end
+					pcall(GameTooltip.RefreshData, GameTooltip)
+					done = done + 1
+				end
+				local ms = debugprofilestop() - at
+				kb = collectgarbage("count") - kb
+				collectgarbage("restart")
+				local _, unit = GameTooltip:GetUnit()
+				local cutKB = 0
+				if type(unit) == "string" and not Secret(unit) and ns.TooltipLinesToCut then
+					collectgarbage("collect")
+					collectgarbage("stop")
+					local before = collectgarbage("count")
+					for _ = 1, 20 do ns.TooltipLinesToCut(GameTooltip, GameTooltip:NumLines(), unit) end
+					cutKB = (collectgarbage("count") - before) / 20
+					collectgarbage("restart")
+				end
+				ns.perfOld.tooltipCut = nil
+				return done > 0 and kb / done or -1, done > 0 and ms / done or -1, lines, cutKB, done
+			end
+			local oldKB, oldMs, oldLines, oldCut, oldDone = Refills(true)
+			local newKB, newMs, newLines, newCut, newDone = Refills(false)
+			r:Log(("old: %.2f KB and %.3f ms a refill (%d), the cut alone %.2f KB | lines: %s"):format(oldKB, oldMs,
+				oldDone, oldCut, oldLines))
+			r:Log(("new: %.2f KB and %.3f ms a refill (%d), the cut alone %.2f KB | lines: %s"):format(newKB, newMs,
+				newDone, newCut, newLines))
+			r:Verdict(oldDone == 10 and newDone == 10, ("the tooltip stayed up for every refill: old %d, new %d of 10")
+				:format(oldDone, newDone))
+			r:Verdict(oldLines == newLines, "the same lines shown, old cut and new")
+			r:Verdict(newCut < 4 and newCut * 2 < oldCut, ("the cut alone: %.2f -> %.2f KB a call"):format(oldCut, newCut))
+			r:Shot("the hovered tooltip after the new cut's refills", { behind = GameTooltip })
 		end },
 	},
 })
