@@ -1,5 +1,10 @@
 package-as: Cinematic
 
+# Written by Tools/release_notes.py in the release workflow (GitHub caps a release's text)
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 ignore:
   - .luacheckrc
   - Media
