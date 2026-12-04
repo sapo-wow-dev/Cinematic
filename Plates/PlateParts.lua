@@ -3241,18 +3241,20 @@ local function UpdateWhen()
 	if not ns.db then
 		return false
 	end
-	local facts, changed
-	local function Look(kind)
+	-- (No closure: a Look made each call, twice a second, was garbage,
+	-- 2026-12-04. The facts asked for once, at the first row with a When.)
+	local facts, asked, changed = nil, false, false
+	local order = MarkOrder()
+	for i = 1, #order + 1 do
+		local kind = order[i] or "others"
 		local fits = true
 		if WhenSet(kind) then
-			facts = facts or (ns.RuleFactsNow and ns.RuleFactsNow())
+			if not asked then asked, facts = true, ns.RuleFactsNow and ns.RuleFactsNow() end
 			fits = not facts or WhenFits(kind, facts)
 		end
 		if (whenNow[kind] ~= false) ~= fits then changed = true end
 		whenNow[kind] = fits
 	end
-	for _, kind in ipairs(MarkOrder()) do Look(kind) end
-	Look("others")
 	return changed
 end
 -- Which plate sizes each client takes: retail both; WoW Forever the width

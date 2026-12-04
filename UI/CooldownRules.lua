@@ -53,7 +53,13 @@ local function Mend(group)
 	for place, on in pairs(group.places) do
 		if not PLACE_NAME[place] or on ~= true then group.places[place] = nil end
 	end
-	if group.places.any then group.places = { any = true } end
+	-- (Anywhere: the other places taken out in place. A new { any = true }
+	-- each time was garbage: groups are mended on every read, 2026-12-04.)
+	if group.places.any then
+		for place in pairs(group.places) do
+			if place ~= "any" then group.places[place] = nil end
+		end
+	end
 	if not COMBAT_NAME[group.combat] then group.combat = "any" end
 	return group
 end

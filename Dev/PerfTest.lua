@@ -1527,6 +1527,106 @@ ns.TestKit.Define({
 				end
 				r:Log(("garbage cut: %.2f KB a call less over %d makers (each at its own rate)"):format(saved, #results))
 			end },
+		-- The second garbage cut (/perf, 2026-12-04, recording 00:47): each
+		-- fixed maker with its old code (ns.perfOld) and its new in this run,
+		-- KB a call; then the counts the leads still open go by
+		-- (ns.garbageCount: range spell reads, full rule facts workings out,
+		-- Cooldown Manager info and spell cooldown asks), 15 s hands off and
+		-- 25 s in a fight. (The fight's ticks in kept tables, fix 1: offline
+		-- only, Tools/offline/combatshownhold.lua.)
+		{ key = "garbage2", title = "garbage cut 2: fixed makers old and new, and the open leads' counts in a fight",
+			seconds = 90,
+			say = "Out of a fight, hands off while it benches (about 30 s). Then start a fight when asked (a training "
+				.. "dummy, or any mob) and hands off: auto attack keeps it going about 25 s.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: start it out of one (it asks for the fight)") end
+				local results = {}
+				local function OldNew(name, label, flag, fn, opts)
+					opts = opts or {}
+					local before = opts.before
+					local old = Bench(r, "garbage2-" .. name .. "-old", label .. ", old", fn, { calls = opts.calls,
+						before = function(i)
+							ns.perfOld = { [flag] = true }
+							if before then before(i) end
+						end })
+					ns.perfOld = nil
+					local new = Bench(r, "garbage2-" .. name, label, fn, { calls = opts.calls, before = before })
+					ns.perfOld = nil
+					if old and new then
+						results[#results + 1] = { name = name, old = old, new = new }
+						r:Log(("  %s: %.3f -> %.3f KB a call, %.3f -> %.3f ms a call"):format(name, old.kbCall,
+							new.kbCall, old.avg, new.avg))
+					end
+				end
+				-- (2) A whole frames list round: the Issue Reporter looked for only
+				-- where it can load (old: UIParent's children walked each round).
+				if ns.BuildManagedListStep then
+					r:Log(("Issue Reporter possible here: %s"):format(tostring(ns.IssueReporterPossible())))
+					local function Round()
+						local guard = 0
+						repeat guard = guard + 1 until ns.BuildManagedListStep() or guard > 200
+					end
+					OldNew("listround", "a whole frames list round (BuildManagedListStep to its end)", "issueReporter",
+						Round, { calls = 20 })
+				end
+				-- (3) A quest areas look: the map's corners kept (old: the game
+				-- asked for each spot's world place, a new vector each).
+				local look = ns.questLook
+				if look and look.Look and ns.CanRevealQuestsOnly and ns.CanRevealQuestsOnly() then
+					local okQuests, quests = pcall(C_QuestLog.GetQuestsOnMap, C_Map.GetBestMapForUnit("player") or 0)
+					r:Log(("quests on this map: %d"):format(okQuests and type(quests) == "table" and #quests or -1))
+					OldNew("questlook", "a quest areas look (QuestsOnMinimap)", "questCorners", function() look.Look() end)
+					r:Verdict(look.corners ~= nil, "the map's corners kept here (readable)")
+				else
+					r:Log("quest areas look: not on this client (the cursor sweep answers here)")
+				end
+				-- (4) A full rule facts working out: the axes' sets swapped (old:
+				-- new ones; the closures are made once either way).
+				if ns.RefreshRuleFacts then
+					OldNew("rulefacts", "a full rule facts working out (ns.RefreshRuleFacts)", "axisSets",
+						function() ns.RefreshRuleFacts() end)
+				end
+				-- (5) The cooldown place groups read (each mended: Anywhere's table
+				-- kept now).
+				if ns.CooldownPlaceGroups then
+					Bench(r, "garbage2-placegroups", "the cooldown place groups read (ns.CooldownPlaceGroups)",
+						function() ns.CooldownPlaceGroups() end)
+				end
+				for _, row in ipairs(results) do
+					r:Verdict(row.new.kbCall <= row.old.kbCall + 0.01, ("%s: %.3f -> %.3f KB a call"):format(row.name,
+						row.old.kbCall, row.new.kbCall))
+				end
+				-- The open leads' counts: as it plays, hands off, then in a fight.
+				local count = ns.garbageCount
+				local function Counts(seconds)
+					local was = {}
+					for key, value in pairs(count) do was[key] = value end
+					local t0 = GetTime()
+					r:Sleep(seconds)
+					local span = math.max(0.01, GetTime() - t0)
+					local out = {}
+					for key, value in pairs(count) do out[key] = (value - (was[key] or 0)) / span end
+					return out
+				end
+				local function Say(where, rate)
+					local perRead = rate.rangeReads > 0 and rate.rangeSpells / rate.rangeReads or 0
+					r:Log(("ANSWER %s, a second: range spell reads %.2f (%.1f spells a read: ~%.1f KB a second of the game's "
+						.. "spell tables at ~0.38 KB each), full rule facts %.2f, Cooldown Manager info asks %.2f (in a "
+						.. "fight %.2f), spell cooldown asks %.2f (secret %.2f)"):format(where, rate.rangeReads, perRead,
+						rate.rangeSpells * 0.38, rate.factsFull, rate.cdmInfo, rate.cdmInfoFight, rate.spellCooldown,
+						rate.spellCooldownSecret))
+				end
+				Say("hands off out of a fight", Counts(15))
+				r:Prompt("Your turn. Start a fight (a training dummy, or any mob), then hands off: auto attack keeps it going.")
+				if not Within(r, 300, InCombatLockdown) then return r:Skip("no fight started in 5 minutes") end
+				r:Prompt("Hands off: the fight counted about 25 s.", nil, 28, nil, true)
+				local fight = Counts(25)
+				if not InCombatLockdown() then r:Log("(the fight ended inside the window: its counts run short)") end
+				Say("in a fight", fight)
+				local client, build = Client()
+				Save({ step = "garbage2", label = "garbage cut 2 and the open leads' counts", at = time(), client = client,
+					build = build, fight = fight })
+			end },
 		-- Turning the camera standing still (the user, 2026-12-02: turning in
 		-- Stormwind "really laggy", "a lot more jittery now" since the day's
 		-- performance changes). Short bursts, the test turning (no long turning:

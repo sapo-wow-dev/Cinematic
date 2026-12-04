@@ -16,27 +16,39 @@ CinematicDB = { profile = "Cinema", liveProfile = "Cinema", handleMinimap = true
 	minimapRevealTurnIns = true }
 -- luacheck: pop
 local looks, questUp = 0, true
+-- luacheck: push ignore 111 112 113
+worldReads, MAPS = 0, { [1437] = { 3000, 2000, -1500, -1000 }, [1438] = { -400, 800, -2200, -1600 } }
+-- luacheck: pop
 local ns, wow = dofile("Tools/offline/load.lua")("forever", arg and arg[1], function()
 	-- luacheck: push ignore 111 112 113 121 122
 	GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
 	C_QuestLog = C_QuestLog or {}
 	C_QuestLog.GetQuestsOnMap = function()
 		looks = looks + 1
-		return questUp and { { questID = 101, x = 0.5, y = 0.5 } } or {}
+		return QUESTS or questUp and { { questID = 101, x = 0.5, y = 0.5 } } or {}
 	end
 	C_QuestLog.GetTitleForQuestID = function() return "Quest in the area" end
 	C_QuestLog.IsComplete = function() return false end
 	C_Map = C_Map or {}
-	C_Map.GetBestMapForUnit = function() return 1437 end
+	C_Map.GetBestMapForUnit = function() return MAP_NOW or 1437 end
 	C_Map.GetPlayerMapPosition = function() return { x = 0.5, y = 0.5 } end
-	-- (You and the quest's spot at the same place: it's on the minimap.)
-	C_Map.GetWorldPosFromMapPos = function() return 0, { x = 500, y = 500 } end
+	-- (A map spot's world place: yards along swapped axes, as the game's,
+	-- one sum per map; each answer a new table, as the game's vectors. You
+	-- and the quest's spot at the same place: it's on the minimap.)
+	C_Map.GetWorldPosFromMapPos = function(mapID, at)
+		worldReads = worldReads + 1
+		local m = MAPS[mapID]
+		local x, y = m[1] + m[3] * at.y, m[2] + m[4] * at.x
+		if SECRET_CORNER and at.x == 1 and at.y == 0 then x = SECRET_CORNER end
+		return 0, { x = x, y = y }
+	end
 	UnitOnTaxi = function() return false end
 	-- (Your place in yards; nil as in an instance, the start.)
 	UnitPosition = function() if HERE then return HERE[1], HERE[2] end end
 	C_Minimap = C_Minimap or {}
 	C_Minimap.GetViewRadius = function() return 200 end
-	CreateVector2D = CreateVector2D or function(x, y)
+	-- (Always ours: the stand-in answers any unknown global with a stub.)
+	CreateVector2D = function(x, y)
 		return { x = x, y = y, SetXY = function(self, a, b) self.x, self.y = a, b end }
 	end
 	Minimap.AdjustPointsOffset = Minimap.AdjustPointsOffset or function() end
@@ -153,6 +165,101 @@ local stillUp = ns.IsMinimapRevealed(now)
 Play(40)
 Check("the quest gone: the minimap's let go after its hold", not ns.IsMinimapRevealed(now),
 	"up right after: " .. tostring(stillUp))
+
+-- A map spot's world place from the map's corners, read once per map
+-- (questLook.Corners): each game answer was a new ~2.5 KB vector, 2 + one a
+-- quest each look, ~85% of a look's 17.7 KB (2026-12-04 /perf). The same
+-- places as asking the game for each spot (ns.perfOld.questCorners); no game
+-- call per look once a map's corners are kept; another map, its own three; a
+-- corner unreadable (secret), none kept and each spot asked as before; the
+-- same quests found near and far.
+-- luacheck: push ignore 111 112 113 121 122
+local look = ns.questLook
+local function Old(fn)
+	ns.perfOld = { questCorners = true }
+	local a, b = fn()
+	ns.perfOld = nil
+	return a, b
+end
+local same, worst = true, 0
+for _, map in ipairs({ 1437, 1438 }) do
+	local corners = look.Corners(map)
+	for i = 0, 10 do
+		for j = 0, 10 do
+			local x, y = i / 10, (j * 7 % 11) / 10
+			local nx, ny = look.World(map, x, y, corners)
+			local ox, oy = Old(function() return look.World(map, x, y, look.Corners(map)) end)
+			local off = math.max(math.abs(nx - ox), math.abs(ny - oy))
+			if off > worst then worst = off end
+			if off > 1e-6 then same = false end
+		end
+	end
+end
+Check("the corners give each spot's world place as the game does", same, ("worst %.2g yd"):format(worst))
+MAP_NOW, questUp = 1437, true
+QUESTS = { { questID = 101, x = 0.5, y = 0.5 }, { questID = 102, x = 0.52, y = 0.51 }, { questID = 103, x = 0.9, y = 0.1 } }
+look.corners, look.cornerReads = nil, 0
+wow.Fire("QUEST_LOG_UPDATE")
+Play(2)
+worldReads = 0
+for _ = 1, 3 do
+	wow.Fire("QUEST_LOG_UPDATE")
+	Play(2)
+end
+Check("corners kept: no game call for a spot's place in a look", worldReads == 0 and look.cornerReads == 1,
+	worldReads .. " calls, corners read " .. look.cornerReads .. " times")
+local found = look.found
+local oldFound = Old(function()
+	wow.Fire("QUEST_LOG_UPDATE")
+	Play(2)
+	return look.found
+end)
+Check("the same quests found on the minimap as asking the game for each", found == oldFound and found ~= nil,
+	tostring(found) .. " / " .. tostring(oldFound))
+-- (Two quests near (yards apart), one far: 0.4 of the map off.)
+Check("near ones found, the far one not", found == "Quest in the area, Quest in the area", tostring(found)
+	.. " / " .. tostring(ns.QuestRevealReport()))
+Check("the report gives the far one's yards (721)", tostring(ns.QuestRevealReport()):find("area, 721 yd)", 1, true)
+	~= nil)
+MAP_NOW, worldReads = 1438, 0
+wow.Fire("ZONE_CHANGED_NEW_AREA")
+Play(2)
+Check("another map: its own three corners read", worldReads == 3 and look.corners and look.corners.map == 1438,
+	worldReads .. " calls")
+issecretvalue = function(v) return v == "secret" end
+SECRET_CORNER, look.corners, worldReads = "secret", nil, 0
+wow.Fire("QUEST_LOG_UPDATE")
+Play(2)
+Check("a corner unreadable: none kept, each spot asked as before", look.corners == nil and worldReads >= 2 + 3,
+	worldReads .. " calls")
+SECRET_CORNER, issecretvalue, QUESTS, MAP_NOW = nil, nil, nil, nil
+-- Garbage a look (collection paused), the game's vectors as a fresh table
+-- each: with the corners kept, none.
+local function LookKB()
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local before = collectgarbage("count")
+	for _ = 1, 50 do
+		wow.Fire("QUEST_LOG_UPDATE")
+		now = now + 1.6
+		ns.IsMinimapRevealed(now)
+	end
+	local made = collectgarbage("count") - before
+	collectgarbage("restart")
+	return made
+end
+QUESTS = { { questID = 101, x = 0.5, y = 0.5 }, { questID = 102, x = 0.52, y = 0.51 }, { questID = 103, x = 0.9, y = 0.1 } }
+LookKB() -- (the corners read once, first)
+worldReads = 0
+local kbNew = LookKB()
+local readsNew = worldReads
+worldReads = 0
+local kbOld = Old(function() return LookKB() end)
+Check("a look asks the game for no place (old: 2 + one a quest)", readsNew == 0 and worldReads == 50 * 4,
+	readsNew .. " vs " .. worldReads .. " in 50 looks")
+Check("a look makes less garbage", kbNew < kbOld, ("%.1f KB vs %.1f in 50 looks"):format(kbNew, kbOld))
+QUESTS = nil
+-- luacheck: pop
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

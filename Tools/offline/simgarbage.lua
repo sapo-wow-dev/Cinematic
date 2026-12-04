@@ -32,20 +32,42 @@ end
 -- (recorded before) hold the old walk. Their check: well under the game's
 -- (under half a call). Once a minute is recorded on the new walk, this
 -- fails ("ok"): move the row back to the held ones.
+-- The same for the second garbage cut's rows (/perf, 2026-12-04): their
+-- minutes' figures hold the old code too (the Issue Reporter looked for each
+-- list round, a vector a spot in the quest areas look, the rule facts'
+-- closures and fresh axis sets, a fight's ticks in fresh tables).
+local CUT2 = "the second garbage cut, 2026-12-04"
 local WALK_FIXED = {
-	["Cooldown Missing pass"] = true,
-	["Drain ring watcher"] = true,
-	["loop CooldownRing.lua:706"] = true,
-	["UpdateReadyOnly"] = true,
+	["Cooldown Missing pass"] = "the pool walk fix (GetNextActive, 2026-12-03)",
+	["Drain ring watcher"] = "the pool walk fix (GetNextActive, 2026-12-03)",
+	["loop CooldownRing.lua:706"] = "the pool walk fix (GetNextActive, 2026-12-03)",
+	["UpdateReadyOnly"] = "the pool walk fix (GetNextActive, 2026-12-03)",
+	["BuildManagedListStep"] = CUT2,
+	["minimap reveal: quest areas look"] = CUT2,
+	["frames pass: combat list"] = CUT2,
+	["WarmCombatShown"] = CUT2,
+	["UpdatePlates"] = CUT2,
 }
+-- (Per minute: the fight minute's list rounds never looked for the Issue
+-- Reporter long enough to be cut; the retail minutes, recorded after the pool
+-- walk fix, only the list step.)
+local FIGHT_NOT_FIXED = { ["BuildManagedListStep"] = true }
+local RETAIL_FIXED = { ["BuildManagedListStep"] = CUT2 }
+local function FixedWhy(name)
+	local bare = name:gsub(" within 2x.*$", ""):gsub(" runs within 2x.*$", "")
+	local retail = bare:match("^the retail minute: (.*)$") or bare:match("^the second retail minute: (.*)$")
+	if retail then return RETAIL_FIXED[retail] end
+	local fight = bare:match("^the fight: (.*)$")
+	if fight then return not FIGHT_NOT_FIXED[fight] and WALK_FIXED[fight] or nil end
+	return WALK_FIXED[bare]
+end
 local function WalkFixed(name, verdict)
 	local x = tonumber(tostring(verdict):match("^x([%d.]+)$"))
-	Check(("%s well under the game's figure from before the pool walk fix (GetNextActive, 2026-12-03; recorded again: "
-		.. "move it back to held)"):format(name), x ~= nil and x < 0.5, verdict)
+	Check(("%s well under the game's figure from before %s (recorded again: move it back to held)"):format(name,
+		FixedWhy(name) or "the fix"), x ~= nil and x < 0.5, verdict)
 end
 local function Weigh(name, verdict, ok, detail, where)
-	local bare = name:gsub("^the fight: ", ""):gsub(" within 2x.*$", ""):gsub(" runs within 2x.*$", "")
-	if WALK_FIXED[bare] and verdict ~= "CHANGED" then
+	if FixedWhy(name) and verdict ~= "CHANGED" then
 		if name:find("within 2x a call", 1, true) then WalkFixed(name:gsub(" within 2x.*$", ""), verdict) else Check(name, ok, detail) end
 		return
 	end
@@ -264,12 +286,20 @@ do
 		end },
 		{ "the director's own step (ns.DirectorStep)", 0.01, function() ns.DirectorStep() end },
 	}
+	-- (Cut by the second garbage cut, 2026-12-04: well under the game's
+	-- figure from before it, till it's recorded again.)
+	local SPLIT_CUT = { ["Plate marks When check, one call"] = true, ["rule facts worked out afresh"] = true }
 	for _, row in ipairs(SPLIT) do
 		local ok, kb = pcall(Part, row[3], row[4])
-		-- (Under 0.05 KB in the game: as good as none; the bench's under 0.1.)
-		local fits = ok and (row[2] < 0.05 and kb < 0.1 or (kb >= row[2] / 2 and kb <= row[2] * 2))
-		Check(("%s within 2x of the game's %.2f KB a call"):format(row[1], row[2]), fits,
-			ok and ("%.3f"):format(kb) or kb)
+		if SPLIT_CUT[row[1]] then
+			Check(("%s well under the game's %.2f KB a call from before %s (recorded again: move it back to held)")
+				:format(row[1], row[2], CUT2), ok and kb < row[2] / 2, ok and ("%.3f"):format(kb) or kb)
+		else
+			-- (Under 0.05 KB in the game: as good as none; the bench's under 0.1.)
+			local fits = ok and (row[2] < 0.05 and kb < 0.1 or (kb >= row[2] / 2 and kb <= row[2] * 2))
+			Check(("%s within 2x of the game's %.2f KB a call"):format(row[1], row[2]), fits,
+				ok and ("%.3f"):format(kb) or kb)
+		end
 	end
 	-- BuildManagedListStep's parts over one round (KB). Held: the ones within 2x
 	-- (the two walks of UIParent's children since its other children are stood
@@ -287,10 +317,18 @@ do
 		parts[part] = (parts[part] or 0) + (collectgarbage("count") - a)
 		if done then break end
 	end
+	-- (Cut by the second garbage cut: the Issue Reporter looked for only where
+	-- its addon loads; the raid scanner's throwaway tables gone.)
+	local ROUND_CUT = { ["scanner 1"] = true, ["issue reporter, bar art, detached"] = true }
 	for part, game in pairs(ROUND) do
 		local kb = parts[part] or 0
-		Check(("BuildManagedListStep's %s within 2x of the game's %.2f KB a round"):format(part, game),
-			kb >= game / 2 and kb <= game * 2, ("%.3f"):format(kb))
+		if ROUND_CUT[part] then
+			Check(("BuildManagedListStep's %s well under the game's %.2f KB a round from before %s (recorded again: "
+				.. "move it back to held)"):format(part, game, CUT2), kb < game / 2, ("%.3f"):format(kb))
+		else
+			Check(("BuildManagedListStep's %s within 2x of the game's %.2f KB a round"):format(part, game),
+				kb >= game / 2 and kb <= game * 2, ("%.3f"):format(kb))
+		end
 	end
 	for part, game in pairs(OFF_ROUND) do
 		print(("NOTE BuildManagedListStep's %s: %.2f KB a round, the game's %.2f, not checked"):format(part, parts[part] or 0,

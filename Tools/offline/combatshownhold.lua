@@ -146,6 +146,60 @@ local after1 = Rows(115)
 local after2 = Rows(116)
 Check(after1 > 0 and after2 > 0, ("the Calm Timer over: worked out each time again (%d, %d)"):format(after1, after2))
 
+-- A fight's ticks in one kept set of tables, wiped: a fresh set was ~63 KB of
+-- garbage at each fight's start and end (265 rows, 2026-12-04). The same
+-- frames shown as with the old fresh tables (ns.perfOld.fightTicks), in the
+-- fight and its Calm Timer; and a second fight's ticks start from nothing
+-- (a row changed between the fights counts).
+local function Sig(list)
+	local keys = {}
+	for key, value in pairs(list or {}) do keys[#keys + 1] = tostring(key) .. "=" .. tostring(value) end
+	table.sort(keys)
+	return table.concat(keys, ",")
+end
+local function FightKB(at, old)
+	ns.perfOld = old and { fightTicks = true } or nil
+	locked = true
+	wow.Fire("PLAYER_REGEN_DISABLED")
+	stamp = stamp + 1
+	now = 1000 + at
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local before = collectgarbage("count")
+	local list = Shown()
+	local made = collectgarbage("count") - before
+	collectgarbage("restart")
+	local inFight = Sig(list)
+	locked = false
+	wow.Fire("PLAYER_REGEN_ENABLED")
+	stamp = stamp + 1
+	now = 1000 + at + 1
+	collectgarbage("collect")
+	collectgarbage("stop")
+	before = collectgarbage("count")
+	list = Shown()
+	made = made + collectgarbage("count") - before
+	collectgarbage("restart")
+	local calm = Sig(list)
+	Rows(at + 40) -- (the Calm Timer over)
+	ns.perfOld = nil
+	return made, inFight, calm
+end
+FightKB(200) -- (one fight first: the kept tables grown once)
+local oldKB, oldFight, oldCalm = FightKB(300, true)
+local newKB, newFight, newCalm = FightKB(400)
+Check(newFight == oldFight and newCalm == oldCalm, "kept fight tables: the same frames shown in a fight and its Calm Timer as fresh ones")
+Check(newKB < oldKB * 0.5, ("kept fight tables: a fight's start and end make less garbage (%.1f KB, fresh tables %.1f)"):format(newKB, oldKB))
+-- (Each fight's ticks worked out from nothing: every row asked again at its
+-- start, as with fresh tables, so a row changed between fights counts.)
+local before = rowsAsked
+FightKB(500)
+local rowsNew = rowsAsked - before
+before = rowsAsked
+FightKB(600, true)
+local rowsOld = rowsAsked - before
+Check(rowsNew > 0 and rowsNew == rowsOld, ("kept fight tables: each fight's rows worked out afresh (%d rows, fresh tables %d)"):format(rowsNew, rowsOld))
+
 -- The list's parts timed for the profiler (ns.ProfileAdd), and only while
 -- profiling: its 4-10 ms calls in fights weren't its rows' ticks (2026-11-22).
 local adds = 0

@@ -246,4 +246,169 @@ do
 	ns.AddOnLoaded = loaded
 end
 
+-- The second garbage cut (/perf, 2026-12-04, recording 00:47).
+-- (7) The Issue Reporter looked for only where its addon can load: not
+-- loaded, no walk of UIParent's children each frames list round.
+-- luacheck: push ignore 122
+do
+	local IsLoaded = C_AddOns.IsAddOnLoaded
+	local loaded = false
+	C_AddOns.IsAddOnLoaded = function(name)
+		if name == "Blizzard_PTRFeedback" then return loaded end
+		return IsLoaded and IsLoaded(name)
+	end
+	Check("Issue Reporter: not possible with its addon not loaded", ns.IssueReporterPossible() == false)
+	Check("old: always looked for", Old("issueReporter", function() return ns.IssueReporterPossible() end) == true)
+	loaded = true
+	Check("its addon loaded (a test client): looked for", ns.IssueReporterPossible() == true)
+	loaded = false
+	local GetChildren, walks = UIParent.GetChildren, 0
+	UIParent.GetChildren = function(...) walks = walks + 1 return GetChildren(...) end
+	local function Round()
+		local guard = 0
+		repeat guard = guard + 1 until ns.BuildManagedListStep() or guard > 200
+	end
+	Round()
+	walks = 0
+	Round()
+	local newWalks = walks
+	walks = 0
+	Old("issueReporter", Round)
+	local oldWalks = walks
+	UIParent.GetChildren = GetChildren
+	Check("a list round walks UIParent's children once less", newWalks == oldWalks - 1,
+		("%d walks, old %d"):format(newWalks, oldWalks))
+	C_AddOns.IsAddOnLoaded = IsLoaded
+end
+-- luacheck: pop
+
+-- (8) Rule facts: a full working out makes no closures and keeps two sets an
+-- axis, swapped; the same facts as fresh sets (ns.perfOld.axisSets); last
+-- time's set still read by an axis (the aura axis's fight hold); a nested
+-- forced working out puts the outer one's words back.
+do
+	local reads, values, prevSeen = 0, { "a" }, {}
+	ns.RULE_AXES.probe = { label = "Probe", read = function(set, wanted, prev)
+		reads = reads + 1
+		local was = {}
+		for value in pairs(prev or {}) do was[#was + 1] = value end
+		table.sort(was)
+		prevSeen[reads] = table.concat(was, ",")
+		for _, value in ipairs(values) do if wanted and wanted[value] then set[value] = true end end
+	end }
+	local test = ns.AxisTest("probe", { "a", "b" })
+	local facts = { }
+	local function Work(list)
+		values = list
+		ns.AxisWords(facts, function() return true end)
+		return test(facts), facts.axisSig
+	end
+	local on1 = Work({ "a" })
+	local on2, sig2 = Work({ "b" })
+	local on3, sig3 = Work({})
+	Check("axis sets: each working out's values seen by the rule", on1 and on2 and not on3, tostring(sig2))
+	Check("axis sets: last time's set read whole (b, then nothing)", prevSeen[3] == "b" and prevSeen[2] == "a",
+		prevSeen[2] .. " / " .. prevSeen[3])
+	local sigOld = Old("axisSets", function() local _, s = Work({ "b" }) return s end)
+	Check("axis sets: the same sig as fresh sets, none left over", sigOld == sig2 and not sig3:find("probe", 1, true),
+		tostring(sigOld) .. " / " .. tostring(sig3))
+	local made = KB(function() Work({ "a", "b" }) end, 200)
+	local madeOld = Old("axisSets", function() return KB(function() Work({ "a", "b" }) end, 200) end)
+	Check("axis sets: less garbage a working out", made < madeOld,
+		("%.2f KB per 200, old %.2f"):format(made, madeOld))
+	ns.RULE_AXES.probe = nil
+	ns.axisWanted.probe = nil
+	-- A whole working out, ns.RuleFacts: the same words old and new, and its garbage.
+	ns.RuleFacts(false)
+	local function Snapshot()
+		ns.RefreshRuleFacts()
+		local keys = {}
+		for word, value in pairs(ns.sharedFacts) do
+			if type(value) ~= "table" then keys[#keys + 1] = word .. "=" .. tostring(value) end
+		end
+		table.sort(keys)
+		return table.concat(keys, " ")
+	end
+	local new = Snapshot()
+	local old = Old("axisSets", Snapshot)
+	Check("rule facts: the same words with the axes' fresh sets", new == old)
+	local all = ns.RuleFactsAll(false)
+	Check("rule facts: every word worked out (RuleFactsAll)", all ~= nil and Snapshot() ~= nil)
+	local before = ns.garbageCount.factsFull
+	local full = KB(function() ns.RefreshRuleFacts() end, 200)
+	Check("rule facts: counted (ns.garbageCount.factsFull)", ns.garbageCount.factsFull - before == 200,
+		ns.garbageCount.factsFull - before)
+	Check("rule facts: a full working out under 0.5 KB (was ~1.66 in game)", full / 200 < 0.5,
+		("%.3f KB a working out"):format(full / 200))
+	-- (Nested: a forced one inside a working out's Want puts the outer's back.)
+	local used = ns.factsUsed
+	local inner = false
+	local mt = getmetatable(used)
+	setmetatable(used, { __index = function(_, field)
+		if field == "indoors" and not inner then
+			inner = true
+			ns.RuleFactsAll(false)
+		end
+	end })
+	ns.RefreshRuleFacts()
+	setmetatable(used, mt)
+	Check("rule facts: a nested working out ran", inner)
+	local outerAll = ns.RuleFacts and Snapshot()
+	Check("rule facts: after a nested one, the words in use again (not all)", outerAll == new, "differs")
+end
+
+-- (9) Small makers: the cooldown place groups' Anywhere kept in place, the
+-- cooldown rows' test made once.
+do
+	ns.db.cooldownPlaceGroups = { { id = 1, name = "x", places = { any = true, city = true, bogus = true }, combat = "any" } }
+	local places = ns.db.cooldownPlaceGroups[1].places
+	ns.CooldownPlaceGroups()
+	local group = ns.db.cooldownPlaceGroups[1]
+	local keys = {}
+	for key in pairs(group.places) do keys[#keys + 1] = key end
+	Check("place groups: Anywhere alone, the same table", group.places == places and #keys == 1 and group.places.any,
+		table.concat(keys, ","))
+	local made = KB(function() ns.CooldownPlaceGroups() end, 500)
+	Check("place groups: no garbage a read", made < 1, ("%.2f KB per 500"):format(made))
+	ns.db.cooldownPlaceGroups = nil
+	made = KB(function() ns.CooldownRowAny("showKeybinds") end, 500)
+	Check("cooldown rows' test: no garbage a call", made < 1, ("%.2f KB per 500"):format(made))
+end
+
+-- (10) The swing bar's check: no text made unless /cine debug swing prints it.
+do
+	local bar = CreateFrame("StatusBar", "SwingTimerMainHandFrame", UIParent)
+	bar._kind = "StatusBar"
+	local value = 0
+	bar.GetValue = function() value = value + 0.1 return value end
+	ns.db.swingSmartShow = true
+	ns.db.handleSwing = true
+	local PageOn = ns.PageOn
+	ns.PageOn = function(key) if key == "handleSwing" then return true end return PageOn(key) end
+	ns.IsSwingBarUnused("SwingTimerMainHandFrame")
+	local made = KB(function() ns.IsSwingBarUnused("SwingTimerMainHandFrame") end, 500)
+	Check("swing bar check: no text made (debug off)", made < 1, ("%.2f KB per 500"):format(made))
+	local printed = {}
+	local Print = ns.Print
+	ns.Print = function(text) printed[#printed + 1] = text end
+	ns.swingDebug = true
+	ns.db.swingHideAfter = -1 -- (fades: a change of decision, printed)
+	ns.IsSwingBarUnused("SwingTimerMainHandFrame")
+	ns.swingDebug, ns.Print, ns.PageOn = nil, Print, PageOn
+	Check("swing debug: the line as before", printed[1] ~= nil and printed[1]:find("^swing SwingTimerMainHandFrame: fades %(bar [%d.]+ %-> [%d.]+%)$")
+		~= nil, tostring(printed[1]))
+end
+
+-- (11) The plate marks' When check: no closure a call.
+do
+	local check = ns.plateMarkCheck
+	if check and check.WhenTickAll then
+		check.WhenTickAll()
+		local made = KB(function() check.WhenTickAll() end, 500)
+		Check("plate marks When check: no garbage with no plates", made < 1, ("%.2f KB per 500"):format(made))
+	else
+		Check("plate marks When check reachable (ns.plateMarkCheck.WhenTickAll)", false)
+	end
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

@@ -317,14 +317,26 @@ axes.targetid = {
 -- Each full working out of ns.RuleFacts: the axes a rule names (want:
 -- its Want, by "axis:<name>"), others empty. facts.axisSig changes with
 -- any of them, so the rows' kept answers are worked out again.
-local sets, sigParts = {}, {}
+-- (Two sets an axis, swapped each working out: the one filled now and last
+-- time's, which the aura axis reads (its fight hold). A new set an axis and
+-- an "axis:<name>" string each working out was ~1.2 KB of garbage, 2026-12-04;
+-- the words made once, AXIS_WORD. ns.perfOld.axisSets: fresh sets.)
+local sets, spare, sigParts = {}, {}, {}
+local AXIS_WORD = setmetatable({}, { __index = function(t, name)
+	local word = "axis:" .. name
+	t[name] = word
+	return word
+end })
 function ns.AxisWords(facts, want)
 	facts.axes = facts.axes or {}
 	wipe(sigParts)
+	local fresh = ns.perfOld and ns.perfOld.axisSets
 	for name, axis in pairs(axes) do
 		local prev = sets[name]
-		local set = {}
-		if want("axis:" .. name) then axis.read(set, ns.axisWanted[name], prev) end
+		local set = not fresh and spare[name]
+		if set then wipe(set) else set = {} end
+		if want(AXIS_WORD[name]) then axis.read(set, ns.axisWanted[name], prev) end
+		spare[name] = prev
 		sets[name], facts.axes[name] = set, set
 		for value in pairs(set) do sigParts[#sigParts + 1] = name .. ":" .. value end
 	end

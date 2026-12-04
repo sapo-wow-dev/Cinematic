@@ -191,6 +191,14 @@ local function RunClient(client)
 	Check("idle step: the share logged in CineMode", Has(log, "in CineMode, standing still 20 s") ~= nil,
 		Has(log, "standing still") or Has(log, "idle"))
 	Check("no FAIL verdict", not Has(log, "verdict FAIL"), Has(log, "verdict FAIL"))
+	-- (garbage2, 2026-12-04: the second garbage cut's old against new, and the
+	-- open leads' counts said before it asks for a fight.)
+	Check("garbage2: the list round old against new", Has(log, "verdict PASS garbage2: listround: ") ~= nil,
+		Has(log, "garbage2: listround"))
+	Check("garbage2: the rule facts old against new", Has(log, "verdict PASS garbage2: rulefacts: ") ~= nil,
+		Has(log, "garbage2: rulefacts"))
+	Check("garbage2: the counts out of a fight said", Has(log, "ANSWER hands off out of a fight, a second: range spell reads")
+		~= nil)
 	-- (otherloops, 2026-12-03: the director's own script still ran through the
 	-- step's wrap, never the wrap calling itself, and its row was measured.)
 	Check("otherloops: the director's script ran inside the wrap, no error", directorRuns > 0 and #loopErrors == 0,

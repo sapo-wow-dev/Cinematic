@@ -3292,25 +3292,57 @@ end
 -- /cine debug tracking only) a report line. (Each quest's title and line
 -- were made every look: 0.5 ms looks, /cine debug framepass 2026-11-11.)
 local spotVector -- (one, reused: a new vector per quest each look was garbage)
+-- A map spot's world place (yards): the map's corners read once per map
+-- (questLook.corners), then plain sums, no game call. Each
+-- GetWorldPosFromMapPos answer is a new vector of the game's (~2.5 KB:
+-- CreateVector2D copies its mixin), 2 + one a quest each look: ~85% of a
+-- look's 17.7 KB (12-04 run). A corner unreadable (secret, nil): no corners
+-- kept, the game asked for each spot as before. ns.perfOld.questCorners: as
+-- before. (Fields of questLook: this file is near Lua's 200 locals.)
+function questLook.Corners(mapID)
+	if ns.perfOld and ns.perfOld.questCorners then return nil end
+	local c = questLook.corners
+	if c and c.map == mapID then return c end
+	questLook.corners = nil
+	local pts = {}
+	for i, at in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 } }) do
+		if spotVector then spotVector:SetXY(at[1], at[2]) else spotVector = CreateVector2D(at[1], at[2]) end
+		local _, world = C_Map.GetWorldPosFromMapPos(mapID, spotVector)
+		if not (world and Known(world.x) and Known(world.y)) then return nil end
+		pts[i] = { world.x, world.y }
+	end
+	questLook.cornerReads = (questLook.cornerReads or 0) + 1 -- (Tools/offline/questlookidle.lua)
+	c = { map = mapID, ax = pts[1][1], ay = pts[1][2], ux = pts[2][1] - pts[1][1], uy = pts[2][2] - pts[1][2],
+		vx = pts[3][1] - pts[1][1], vy = pts[3][2] - pts[1][2] }
+	questLook.corners = c
+	return c
+end
+-- (x, y: where on the map. Gives the world place's two numbers, or nil.)
+function questLook.World(mapID, x, y, c)
+	if c then return c.ax + c.ux * x + c.vx * y, c.ay + c.uy * x + c.vy * y end
+	if spotVector then spotVector:SetXY(x, y) else spotVector = CreateVector2D(x, y) end
+	local _, there = C_Map.GetWorldPosFromMapPos(mapID, spotVector)
+	if there and Known(there.x) and Known(there.y) then return there.x, there.y end
+end
 local function QuestsOnMinimap(report)
 	local db = ns.db
 	local mapID = C_Map.GetBestMapForUnit("player")
 	if not Known(mapID) or not mapID then return nil, "no map here" end
 	local pos = C_Map.GetPlayerMapPosition(mapID, "player")
 	if not pos then return nil, "no position on the map here" end
-	local _, here = C_Map.GetWorldPosFromMapPos(mapID, pos)
+	local corners, hx, hy = questLook.Corners(mapID), nil, nil
+	if Known(pos.x) and Known(pos.y) then hx, hy = questLook.World(mapID, pos.x, pos.y, corners) end
 	local ok, radius = pcall(C_Minimap.GetViewRadius)
-	if not (here and Known(here.x) and ok and type(radius) == "number") then return nil, "no world position" end
+	if not (hx and ok and type(radius) == "number") then return nil, "no world position" end
 	local quests = C_QuestLog.GetQuestsOnMap(mapID)
 	if type(quests) ~= "table" then return nil, "no quests on the map" end
 	local wanted, parts = {}, report and {}
 	for _, quest in ipairs(quests) do
 		local id, x, y = quest.questID, quest.x, quest.y
 		if Known(id) and Known(x) and Known(y) then
-			if spotVector then spotVector:SetXY(x, y) else spotVector = CreateVector2D(x, y) end
-			local _, there = C_Map.GetWorldPosFromMapPos(mapID, spotVector)
-			if there and Known(there.x) then
-				local yards = math.sqrt((here.x - there.x) ^ 2 + (here.y - there.y) ^ 2)
+			local tx, ty = questLook.World(mapID, x, y, corners)
+			if tx then
+				local yards = math.sqrt((hx - tx) ^ 2 + (hy - ty) ^ 2)
 				local done = C_QuestLog.IsComplete and C_QuestLog.IsComplete(id) == true
 				local reach = done and radius or radius + QUEST_AREA_REACH
 				local on = yards <= reach
@@ -3329,6 +3361,7 @@ local function QuestsOnMinimap(report)
 	if not parts then return wanted end
 	return wanted, ("view radius %.0f yd: %s"):format(radius, #parts > 0 and table.concat(parts, "; ") or "no quests")
 end
+questLook.Look = QuestsOnMinimap -- (/cine debug perf garbage2's bench)
 
 -- (reveal false: only to know whether a quest's area is on the minimap, for
 -- the cursor sweep: its outline shows through alpha 0 on Forever, so the

@@ -1454,7 +1454,21 @@ local function HasIssueReporterText(frame, depth)
 	return false
 end
 
+-- Whether the game's Issue Reporter can be here: it's Blizzard_PTRFeedback's,
+-- which loads only on test clients (its .toc: OnlyBetaAndPTR). Not loaded:
+-- nothing to find, so no walk of UIParent's children and their regions every
+-- list round (~10 KB of garbage a round, every 5 s, 2026-12-04). Unknown (no
+-- way to ask): looked for, as before. ns.perfOld.issueReporter: always.
+function ns.IssueReporterPossible()
+	if ns.perfOld and ns.perfOld.issueReporter then return true end
+	local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
+	if not IsLoaded then return true end
+	local ok, loaded = pcall(IsLoaded, "Blizzard_PTRFeedback")
+	return not ok or loaded ~= false and loaded ~= nil
+end
+
 local function FindIssueReporter()
+	if not ns.IssueReporterPossible() then return end
 	local reporter = _G.PTR_IssueReporter
 	if type(reporter) == "table" then
 		if IsFrame(reporter) then
@@ -3831,6 +3845,14 @@ function ns.IsPlaceShowOn(list, key) return IsListOn(list, key, PlaceDefaults(li
 function ns.IsQuietShowOn(key) return IsListOn("quietShow", key, NO_DEFAULTS) end
 function ns.IsCamShowOn(key) return IsListOn("camShow", key, NO_DEFAULTS) end
 
+-- Counts for the garbage leads still to settle (/perf, 2026-12-04; read by
+-- /cine debug perf garbage2): range spell reads and the spells each asks
+-- (C_Spell.GetSpellInfo, a new table each), full rule facts workings out,
+-- Cooldown Manager info asks (in a fight apart), spell cooldown asks (and
+-- how many came back secret). A number added to each time, nothing made.
+ns.garbageCount = { rangeReads = 0, rangeSpells = 0, factsFull = 0, cdmInfo = 0, cdmInfoFight = 0,
+	spellCooldown = 0, spellCooldownSecret = 0 }
+
 -- The place columns that apply where you are now.
 -- Tables UpdateFrames (and what it calls) fills afresh each tick, kept rather
 -- than made anew: making them 33 times a second was a lot of garbage.
@@ -3838,6 +3860,9 @@ local tickTables = {
 	-- (passProf: the frames pass's part stamps while profiling, when
 	-- /cine debug framepass's table isn't in use: ns.UpdateFrames.)
 	passProf = {},
+	-- (fightTicksStore: the combat list's fight ticks, wiped for each fight:
+	-- GetCombatShownFrames.)
+	fightTicksStore = { cine = {}, kept = {}, on = {} },
 	-- (fading: the frames still fading after a pass, for ns.UpdateFadingFrames;
 	-- fadeOnly: whether every one of them can be faded on by that alone.)
 	fading = {}, fadeOnly = false,
@@ -3994,19 +4019,44 @@ end
 ns.CRITTER_TYPES = { [8] = true, [11] = true, [12] = true, [14] = true } -- (critter, totem, pet, wild pet)
 -- Sets a unit's props on v (unit nil: none there, all false). want(field):
 -- whether to work each out (the target's, by ns.RuleFacts' Want).
+-- (Its helpers and StateWords': made once, fields of tickTables, not closures
+-- made each call: each full rule facts working out made five, 2026-12-04.
+-- Not locals: this main chunk is at its 200.)
+function tickTables.PlainCall(fn, ...)
+	if type(fn) ~= "function" then return nil end
+	local ok, a, b = pcall(fn, ...)
+	if not ok or (issecretvalue and (issecretvalue(a) or issecretvalue(b))) then return nil end
+	return a, b
+end
+function tickTables.UnitPropWanted(unit, want, prefix, prop)
+	return unit ~= nil and (want == nil or want(ns.UnitPropField(prefix, prop)))
+end
+function tickTables.FrameShown(name)
+	local frame = _G[name]
+	return frame ~= nil and frame.IsShown ~= nil and ns.Flag(frame:IsShown()) and true or false
+end
+function tickTables.AskFlag(fn, ...) return type(fn) == "function" and ns.Flag(fn(...)) and true or false end
+function tickTables.IsTrue(value) return value == true end
+-- (An empty list never written to, for "or none"; the raid frames' holders.)
+tickTables.NONE = {}
+tickTables.RAID_HOLDERS = { "CompactRaidFrameContainer", "CompactPartyFrame" }
+-- (ns.RuleFacts' Want: whether a word is worked out, all of them or only those
+-- a rule names; its two inputs set by each full working out.)
+function tickTables.FactsWant(field) return tickTables.factsAll or tickTables.factsUsed[field] == true end
+-- (A unit's target's unit id, made once a unit: "target" -> "targettarget".)
+tickTables.unitTarget = setmetatable({}, { __index = function(t, unit)
+	local id = unit .. "target"
+	t[unit] = id
+	return id
+end })
 function ns.SetUnitProps(v, prefix, unit, want)
-	local function Plain(fn, ...)
-		if type(fn) ~= "function" then return nil end
-		local ok, a, b = pcall(fn, ...)
-		if not ok or (issecretvalue and (issecretvalue(a) or issecretvalue(b))) then return nil end
-		return a, b
-	end
-	local function Want(prop) return unit ~= nil and (want == nil or want(ns.UnitPropField(prefix, prop))) end
-	local rank = (Want("elite") or Want("rare") or Want("boss")) and Plain(UnitClassification, unit) or nil
+	local Plain, Want = tickTables.PlainCall, tickTables.UnitPropWanted
+	local rank = (Want(unit, want, prefix, "elite") or Want(unit, want, prefix, "rare")
+		or Want(unit, want, prefix, "boss")) and Plain(UnitClassification, unit) or nil
 	v[prefix .. "elite"] = rank == "elite" or rank == "rareelite" or rank == "worldboss"
 	v[prefix .. "rare"] = rank == "rare" or rank == "rareelite"
 	local boss = false
-	if Want("boss") then
+	if Want(unit, want, prefix, "boss") then
 		boss = rank == "worldboss" or Plain(UnitIsBossMob, unit) == true
 		local level, mine = Plain(UnitLevel, unit), UnitLevel("player")
 		if not boss and (rank == "elite" or rank == "rareelite") and type(level) == "number" then
@@ -4016,20 +4066,20 @@ function ns.SetUnitProps(v, prefix, unit, want)
 	end
 	v[prefix .. "boss"] = boss
 	local quest = false
-	if Want("quest") then
+	if Want(unit, want, prefix, "quest") then
 		quest = Plain(C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest, unit) == true
 			or Plain(UnitIsQuestBoss, unit) == true
 	end
 	v[prefix .. "quest"] = quest
-	v[prefix .. "tapped"] = Want("tapped") and Plain(UnitIsTapDenied, unit) == true or false
+	v[prefix .. "tapped"] = Want(unit, want, prefix, "tapped") and Plain(UnitIsTapDenied, unit) == true or false
 	local critter = false
-	if Want("critter") then
+	if Want(unit, want, prefix, "critter") then
 		local _, id = Plain(UnitCreatureType, unit)
 		critter = ns.CRITTER_TYPES[id] == true
 	end
 	v[prefix .. "critter"] = critter
-	v[ns.UnitPropField(prefix, "targetingyou")] = Want("targetingyou")
-		and Plain(UnitIsUnit, unit .. "target", "player") == true or false
+	v[ns.UnitPropField(prefix, "targetingyou")] = Want(unit, want, prefix, "targetingyou")
+		and Plain(UnitIsUnit, tickTables.unitTarget[unit], "player") == true or false
 end
 -- The atoms from a unit's kind row (prefix "" for your target, "hover", "focus").
 function ns.SetKindAtoms(v, prefix, row)
@@ -4231,11 +4281,7 @@ ns.gamePadState:SetScript("OnEvent", function(self, _, active) self.active = act
 -- (On ns, not a local: this main chunk is at its 200.)
 ns.TALK_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame", "TalkingHeadFrame" }
 function ns.StateWords(facts, want)
-	local function Shown(name)
-		local frame = _G[name]
-		return frame ~= nil and frame.IsShown ~= nil and ns.Flag(frame:IsShown()) and true or false
-	end
-	local function Ask(fn, ...) return type(fn) == "function" and ns.Flag(fn(...)) and true or false end
+	local Shown, Ask = tickTables.FrameShown, tickTables.AskFlag
 	facts.ghost = want("ghost") and Ask(UnitIsGhost, "player")
 	facts.dnd = want("dnd") and Ask(UnitIsDND, "player")
 	facts.vehicle = want("vehicle") and (Ask(UnitInVehicle, "player") or Ask(UnitHasVehicleUI, "player"))
@@ -4699,11 +4745,14 @@ do
 		wipe(spellMin)
 		wipe(spellMax)
 		local best = {}
+		local count = ns.garbageCount
+		count.rangeReads = count.rangeReads + 1
 		for slot = 1, 180 do
 			local ok, kind, id = pcall(GetActionInfo, slot)
 			if ok and kind == "spell" and type(id) == "number" and not (issecretvalue and issecretvalue(id)) then
 				local maxRange, minRange
 				if C_Spell and C_Spell.GetSpellInfo then
+					count.rangeSpells = count.rangeSpells + 1
 					local okInfo, info = pcall(C_Spell.GetSpellInfo, id)
 					if okInfo and type(info) == "table" then
 						maxRange, minRange = info.maxRange, info.minRange
@@ -5730,6 +5779,7 @@ do
 			return facts
 		end
 		factsAt, factsFight = now, fight
+		ns.garbageCount.factsFull = ns.garbageCount.factsFull + 1
 		local place = ns.GetPlaceType()
 		-- (The fake self-target's stand-in target frame up, ShoulderCam.lua: as
 		-- yourself targeted, so your target frame's rules fade it too.)
@@ -5776,7 +5826,14 @@ do
 		local editor = _G.CinematicRuleEditor
 		local all = ns.factsEvery or editor and editor:IsShown() or false
 		local used = ns.factsUsed
-		local function Want(field) return all or used[field] == true end
+		-- (Want: made once, tickTables.FactsWant, reading the two set here: a
+		-- closure each working out was garbage, 2026-12-04. A nested working
+		-- out can't change them midway: factsAt is set above, so it takes the
+		-- held path, which asks no Want; one forced (RefreshRuleFacts,
+		-- RuleFactsAll) puts the outer one's back as it ends: wasAll, wasUsed.)
+		local wasAll, wasUsed = tickTables.factsAll, tickTables.factsUsed
+		tickTables.factsAll, tickTables.factsUsed = all, used
+		local Want = tickTables.FactsWant
 		-- (targetelite and the rest: phase 3, 2026-11-25.)
 		ns.SetUnitProps(facts, "target", hasTarget and not targetSelf and "target" or nil, Want)
 		-- (Your target with no nameplate: behind the camera, off the side or too
@@ -5890,6 +5947,7 @@ do
 			ns.factsGen = ns.factsGen + 1
 			SetTargetWords()
 		end
+		tickTables.factsAll, tickTables.factsUsed = wasAll, wasUsed
 		return facts
 	end
 	-- The same, in a fight only while really in one (the nameplates and unit frame parts).
@@ -6172,7 +6230,16 @@ do
 			local where = (placeLists[1] or "") .. (placeLists[2] or "")
 			ticks = tickTables.fightTicks
 			if not ticks or ticks.where ~= where then
-				ticks = { where = where, cine = {}, kept = {}, on = {} }
+				-- (One kept set of three tables, wiped: a fresh set was
+				-- ~63 KB of garbage twice a fight, the fight's start and its
+				-- end, 265 rows, 2026-12-04. ns.perfOld.fightTicks: fresh.)
+				if ns.perfOld and ns.perfOld.fightTicks then
+					ticks = { where = where, cine = {}, kept = {}, on = {} }
+				else
+					ticks = tickTables.fightTicksStore
+					wipe(ticks.cine) wipe(ticks.kept) wipe(ticks.on)
+					ticks.where = where
+				end
 				tickTables.fightTicks = ticks
 			end
 		else
@@ -10381,6 +10448,9 @@ local function InfoSpell(cooldownID)
 		return infoSpell[cooldownID] or nil
 	end
 	local found = false
+	local count = ns.garbageCount
+	count.cdmInfo = count.cdmInfo + 1
+	if InCombatLockdown() then count.cdmInfoFight = count.cdmInfoFight + 1 end
 	local ok, info = pcall(C_CooldownViewer.GetCooldownViewerCooldownInfo, cooldownID)
 	if ok and type(info) == "table" then
 		for _, field in ipairs(INFO_SPELL_FIELDS) do
@@ -10522,9 +10592,12 @@ local function AskCooldown(id)
 	local ok, start, duration
 	if C_Spell and C_Spell.GetSpellCooldown then
 		local info
+		local count = ns.garbageCount
+		count.spellCooldown = count.spellCooldown + 1
 		ok, info = pcall(C_Spell.GetSpellCooldown, id)
 		if ok and type(info) == "table" then
 			start, duration = info.startTime, info.duration
+			if Secret(start, duration) then count.spellCooldownSecret = count.spellCooldownSecret + 1 end
 		end
 	elseif GetSpellCooldown then
 		ok, start, duration = pcall(GetSpellCooldown, id)
@@ -11433,7 +11506,7 @@ do
 	-- that only need to run then).
 	function ns.CooldownRowAny(what, test)
 		if not ns.db then return false end
-		test = test or function(value) return value == true end
+		test = test or tickTables.IsTrue -- (made once: a closure each call was garbage)
 		if test(Base(what)) then return true end
 		for _, own in pairs(ns.db.cooldownRowSettings or {}) do
 			if type(own) == "table" and own[what] ~= nil and test(own[what]) then return true end
@@ -14181,9 +14254,12 @@ do
 	local lastValue, moves, lastDecision = {}, {}, {}
 
 	-- /cine debug swing: each bar's showing or fading, as it changes, and why.
-	local function DebugSwing(name, unused, why)
+	-- (why: a format and its two values, made into text only when it's
+	-- printed: it was made every check, ~120 B a bar a frames pass, 2026-12-04.)
+	local function DebugSwing(name, unused, why, a, b)
 		if ns.swingDebug and lastDecision[name] ~= unused then
-			ns.Print(("swing %s: %s (%s)"):format(name, unused and "fades" or "shows", why))
+			ns.Print(("swing %s: %s (%s)"):format(name, unused and "fades" or "shows",
+				why:format(tostring(a), tostring(b))))
 		end
 		lastDecision[name] = unused
 		return unused
@@ -14239,8 +14315,7 @@ do
 			lastValue[name] = value
 			-- (Its fade-out time: the frames' pass again then, Core.lua's ns.WakeFramesAt.)
 			tickTables.WakeAt(usedAt[weapon] + ns.db.swingHideAfter + 0.05, "end: swing bar")
-			return DebugSwing(name, GetTime() - usedAt[weapon] > ns.db.swingHideAfter,
-				("bar %s -> %s"):format(tostring(previous), tostring(value)))
+			return DebugSwing(name, GetTime() - usedAt[weapon] > ns.db.swingHideAfter, "bar %s -> %s", previous, value)
 		end
 		-- No bar to read: switched on and the target in reach: in use (and it holds on from
 		-- here once it isn't). Switched on out of reach doesn't count: a
@@ -14248,11 +14323,11 @@ do
 		local inRange = InRange(weapon)
 		if inUse[weapon] and inRange ~= false then
 			usedAt[weapon] = GetTime()
-			return DebugSwing(name, false, "no bar to read; switched on, in range " .. tostring(inRange))
+			return DebugSwing(name, false, "no bar to read; switched on, in range %s", inRange)
 		end
 		tickTables.WakeAt(usedAt[weapon] + Speed(weapon) + ns.db.swingHideAfter + 0.05, "end: swing bar")
 		return DebugSwing(name, GetTime() - usedAt[weapon] > Speed(weapon) + ns.db.swingHideAfter,
-			"no bar to read; switched on " .. tostring(inUse[weapon]) .. ", in range " .. tostring(inRange))
+			"no bar to read; switched on %s, in range %s", inUse[weapon], inRange)
 	end
 
 	-- Ranged bar on top (swingRangedOnTop<CLASS>, for your class): the ranged bar
@@ -16933,18 +17008,22 @@ do
 		SortRaidPart(frame.selectionHighlight, "raidtarget")
 		SortRaidPart(ns.RaidReadyCheckIcon(frame), "raidready")
 		SortRaidPart(frame.name, isPet and "raidpetnames" or "raidnames")
-		for _, aura in ipairs(frame.buffFrames or {}) do
+		-- (No tables made: an empty list and a pair of lists a frame each scan
+		-- were garbage, every 5 s, 2026-12-04. tickTables.NONE: never written.)
+		local none = tickTables.NONE
+		for _, aura in ipairs(frame.buffFrames or none) do
 			SortRaidPart(aura, "raidbuffs")
 		end
-		for _, list in ipairs({ frame.debuffFrames or {}, frame.dispelDebuffFrames or {} }) do
-			for _, aura in ipairs(list) do
-				SortRaidPart(aura, "raiddebuffs")
-			end
+		for _, aura in ipairs(frame.debuffFrames or none) do
+			SortRaidPart(aura, "raiddebuffs")
+		end
+		for _, aura in ipairs(frame.dispelDebuffFrames or none) do
+			SortRaidPart(aura, "raiddebuffs")
 		end
 	end
 
 	local function ScanRaidFrames()
-		for _, holderName in ipairs({ "CompactRaidFrameContainer", "CompactPartyFrame" }) do
+		for _, holderName in ipairs(tickTables.RAID_HOLDERS) do
 			local holder = _G[holderName]
 			sortingParty = holderName == "CompactPartyFrame"
 			if holder and not IsForbidden(holder) then
