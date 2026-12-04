@@ -215,7 +215,48 @@ if phase == "off" or phase == "back" then
 	db = (assert(loadfile(tmp))())
 end
 
-local ns, wow = dofile("Tools/offline/load.lua")(client, toc, function(stand)
+-- The defaults each part adds, found the old way (every DEFAULTS key before
+-- the part's code and a walk after): what Modules.lua noted as they were
+-- added (__newindex, 2026-12-04) must hold every one, the same.
+local function Copy(value)
+	if type(value) ~= "table" then return value end
+	local out = {}
+	for k, v in pairs(value) do out[k] = Copy(v) end
+	return out
+end
+local function Same(a, b)
+	if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+	for k, v in pairs(a) do if not Same(v, b[k]) then return false end end
+	for k in pairs(b) do if a[k] == nil then return false end end
+	return true
+end
+local oldWay, space = {}, nil
+local function OldWay(name, fn)
+	return function(...)
+		local before = {}
+		for k in pairs(space.DEFAULTS) do before[k] = true end
+		local ok, err = pcall(fn, ...)
+		local mine = oldWay[name] or {}
+		oldWay[name] = mine
+		for k, v in pairs(space.DEFAULTS) do
+			if not before[k] and type(v) ~= "function" then mine[k] = Copy(v) end
+		end
+		if not ok then error(err, 0) end
+	end
+end
+
+local ns, wow = dofile("Tools/offline/load.lua")(client, toc, function(stand, addonNs)
+	-- (ns.Module wrapped as Modules.lua sets it. A tail call: it still reads
+	-- its caller's file off the stack.)
+	space = addonNs
+	setmetatable(addonNs, { __newindex = function(t, k, v)
+		if k == "Module" then
+			local real = v
+			v = function(name, fn) return real(name, OldWay(name, fn)) end
+			setmetatable(t, nil)
+		end
+		rawset(t, k, v)
+	end })
 	rawset(_G, "CinematicDB", db)
 	rawset(_G, "geterrorhandler", function()
 		return function(err) errors[#errors + 1] = tostring(err) end
@@ -575,6 +616,28 @@ if phase == "on" then
 			Problem(("no %s defaults kept as it's switched off"):format(spec.label))
 		end
 		if CinematicDB[ns.MODULE_KEYS[part]] ~= false then Problem(spec.box .. " didn't save as off") end
+	end
+	-- (Every part's added defaults as the old way found them, no more, no less.
+	-- Not by what switching off saves: that takes in any default made since
+	-- load that isn't another part's, so a key lost here would still be there.)
+	for name in pairs(ns.MODULE_KEYS) do
+		local want, got = oldWay[name] or {}, ns.ModuleAdded(name) or {}
+		if ns.ModuleLoaded(name) and not next(want) and not (SPECS[name] and SPECS[name].noOwnDefaults) then Problem(name .. ": the old way found no defaults") end
+		local off = 0
+		for k in pairs(want) do
+			if not Same(want[k], got[k]) then
+				off = off + 1
+				if off <= 3 then Problem(("%s's default %s: %s noted, %s the old way"):format(name, tostring(k),
+					Dump(got[k]), Dump(want[k]))) end
+			end
+		end
+		for k in pairs(got) do
+			if want[k] == nil then
+				off = off + 1
+				if off <= 3 then Problem(("%s's default %s noted, not found the old way"):format(name, tostring(k))) end
+			end
+		end
+		if off > 3 then Problem(("...%d of %s' defaults differ in all"):format(off, name)) end
 	end
 	if #made == 0 then Problem("no frames from the part's files: the check can't see them") end
 	local saved = Dump(CinematicDB) -- (before the storm changes anything)

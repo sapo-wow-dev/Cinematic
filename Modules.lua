@@ -429,6 +429,9 @@ local function Copy(value)
 end
 local added = {} -- name -> { key = default } this load, from its code
 local base = {} -- key -> true: in DEFAULTS as the files had loaded (before any part ran)
+-- The defaults a part's code added this load (Tools/offline/modules.lua
+-- checks them against a copy before and a walk after each part).
+function ns.ModuleAdded(name) return added[name] end
 
 function ns.RunModules()
 	if ran then return end
@@ -442,16 +445,31 @@ function ns.RunModules()
 	queue = nil
 	local DEFAULTS = ns.DEFAULTS
 	for k in pairs(DEFAULTS) do base[k] = true end
+	-- The keys each part adds, noted as it adds them: __newindex runs only
+	-- for a key not in DEFAULTS yet. (Was a copy of every key before each
+	-- part and a walk after: 8,229 keys x 118 parts, ~115 ms and ~44 MB at
+	-- every load, Tools/offline/loadcost.lua 2026-12-04.) Copied once the
+	-- part has run, as it left them (a table it filled in after adding it).
+	local fresh, n = {}, 0
+	local watch = { __newindex = function(t, k, v)
+		rawset(t, k, v)
+		n = n + 1
+		fresh[n] = k
+	end }
 	for _, each in ipairs(list) do
 		if loaded[each.name] then
-			local before = {}
-			for k in pairs(DEFAULTS) do before[k] = true end
+			setmetatable(DEFAULTS, watch)
 			Run(each.fn)
+			setmetatable(DEFAULTS, nil)
 			local mine = added[each.name] or {}
 			added[each.name] = mine
-			for k, v in pairs(DEFAULTS) do
-				if not before[k] and type(v) ~= "function" then mine[k] = Copy(v) end
+			for i = 1, n do
+				local k = fresh[i]
+				local v = DEFAULTS[k]
+				if v ~= nil and type(v) ~= "function" then mine[k] = Copy(v) end
+				fresh[i] = nil
 			end
+			n = 0
 		end
 	end
 	local db = _G.CinematicDB

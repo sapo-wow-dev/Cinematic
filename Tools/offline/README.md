@@ -11,6 +11,13 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
   hands back a do-nothing stub.
 - `load.lua`: loads a .toc's files in order on the stand-in, then fires `ADDON_LOADED` and `PLAYER_LOGIN` as a fresh
   install, so every options page is built.
+  It also keeps what the load cost in `wow.loadCost`: per file, the ms to compile and run it, the Lua KB made and
+  the frames; per login event, its handlers by the file that made their frame.
+- `loadcost.lua [forever|retail] [Cinematic.toc] [top]`: the addon's startup cost on the stand-in, from load.lua's
+  figures. Shows the costliest files, the ADDON_LOADED and PLAYER_LOGIN handlers by file, and each part's code
+  (`ns.Module`) and language pass (`ns.OnLanguage`) by file, plus the rest of Locales.lua's handler. Lua work only:
+  the game's side of a call isn't in it (read the frames count with it). Exits 1 if a file is missing or the
+  figures don't add up.
 - `pagecost.lua [forever|retail]`: what the settings pages make at login on the stand-in: frames and regions per
   page, their share of all the addon makes, and what opening each page made on first open adds.
 - `lazyaudit.lua [forever|retail] [piece ...]`: what making a settings page on first open would break: per piece

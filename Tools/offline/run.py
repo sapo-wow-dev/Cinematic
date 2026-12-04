@@ -10,6 +10,7 @@ through CINE_LUA, which this sets to itself, so no lua5.1 is ever looked for.
 """
 import os
 import sys
+import time
 
 import lupa.lua51 as lua51
 
@@ -26,6 +27,9 @@ def main():
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     args = {i: a for i, a in enumerate(sys.argv[1:])}
     lua.globals().arg = lua.table_from(args)
+    # (A fine clock for load.lua's load cost: Lua 5.1's os.clock counts whole
+    # ms on Windows, and most files load in less.)
+    lua.globals().CINE_CLOCK = time.perf_counter
     chunk = lua.eval("function(path) return assert(loadfile(path)) end")(sys.argv[1])
     flush = reach(lua)
     try:
