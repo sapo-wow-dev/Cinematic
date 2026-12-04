@@ -6364,7 +6364,12 @@ do
 		local calm = not fighting and now - lastCombatAt < (ns.db.calmTime or 0)
 		local target = HasAnyTarget() and true or false
 		local enemy = target and ns.IsEnemyUnit("target") and not ns.Flag(UnitIsDeadOrGhost("target")) or false
-		local cast = ns.HostileCastLeft(now) ~= nil
+		-- (The cast only counts out of fights and the Calm Timer (Compute's
+		-- `not fighting`): in one, a cast changed nothing and the list was
+		-- worked out afresh on each, ~0.4 ms, ~0.8 a second, /perf
+		-- 2026-12-04. ns.perfOld.castKept: compared always, as before.)
+		local cast = (not (fighting or calm) or (ns.perfOld and ns.perfOld.castKept)) and ns.HostileCastLeft(now) ~= nil
+			or false
 		local ruleCast = ns.CastingRuleOn()
 		local book = ns.SpellbookOpen()
 		ns.RuleFacts(fighting or calm) -- (its stamp brought up to date)
@@ -14926,6 +14931,7 @@ function tickTables.ProbeKind(entry)
 	return "focus"
 end
 ns.HoverProbeKind = tickTables.ProbeKind -- (Dev/PerfTest.lua's hoverprobe step splits by it)
+function ns.HoverProbeAged(...) return tickTables.ProbeAged(...) end -- (Tools/offline/hoverbox.lua)
 function ns.hoverProbeState() return tickTables.probe end -- (its counts: the bench, Tools/offline/hoverbox.lua)
 -- What moves the boxes, each a new measure.
 do
@@ -15112,6 +15118,47 @@ function tickTables.ProbeNew()
 	mouse.x, mouse.y, mouse.focus, mouse.at = x, y, focus, now
 	return false
 end
+-- The frames pass with the mouse where it was, on the same frame, its kept
+-- answers only aged (0.6 s): every faded frame's answer brought up to date
+-- as the probe does (a focus frame's stands with the same frame under the
+-- mouse; one that goes by where the cursor is, by its box), the walk not
+-- ended at a change. A frame moving or showing under a still mouse changes
+-- the frame under it (asked afresh) or a box (measured again BOX_AGE on, or
+-- at once on what moves them). /perf 2026-12-04.
+function tickTables.ProbeAged(now, focus, x, y)
+	local Hovered = tickTables.Hovered
+	local probe = tickTables.ProbeLists(now)
+	local counts = probe.counts
+	local focusMoved = focus ~= probe.focus
+	if focusMoved then
+		for _, entry in ipairs(probe.focusList) do
+			entry.hoverWas = Hovered(entry, focus)
+			if counts then counts.asked = counts.asked + 1 end
+		end
+		probe.focus = focus
+	elseif counts then
+		counts.kept = counts.kept + #probe.focusList
+	end
+	local trust = not (ns.FramesFollowing and ns.FramesFollowing()) and not (ns.EditModeActive and ns.EditModeActive())
+	if trust and not probe.trusted then probe.boxGen = probe.boxGen + 1 end
+	probe.trusted = trust
+	for _, entry in ipairs(probe.posList) do
+		local kind = entry.probeKind
+		if kind ~= "bars" or focus == nil or focusMoved or entry.hoverWas == nil then
+			if not entry.hoverWas and (kind ~= "bars" or focus == nil)
+				and tickTables.OutsideBox(entry, kind, x, y, now, trust) then
+				entry.hoverWas = false
+				if counts then counts.boxed = counts.boxed + 1 end
+			else
+				entry.hoverWas = Hovered(entry, focus)
+				if counts then counts.asked = counts.asked + 1 end
+			end
+		elseif counts then
+			counts.kept = counts.kept + 1
+		end
+	end
+end
+
 -- (As before 2026-12-03: every faded frame asked each probe.)
 function tickTables.ProbeOld()
 	local changed = false
@@ -15463,8 +15510,17 @@ function ns.UpdateFrames(cinematic, elapsed)
 		-- and nothing new is under it, so last time's answers stand.)
 		-- (0.6 s: longer than CineMode's idle pass, 0.25 s, Core.lua, or the
 		-- answers were always out of date by the next pass and asked again.)
-		local still = (x == mouse.x and y == mouse.y and focus == mouse.focus or (IsMouselooking and IsMouselooking()))
-			and now - mouse.at < 0.6
+		local same = x == mouse.x and y == mouse.y and focus == mouse.focus or (IsMouselooking and IsMouselooking())
+		local still = same and now - mouse.at < 0.6
+		-- (Only aged, the mouse where it was on the same frame: each answer
+		-- brought up to date the probe's way, not asked afresh. Calm passes
+		-- come ~1 s apart, so it was nearly every one, ~0.78 ms, /perf
+		-- 2026-12-04. ns.perfOld.hoverAged: asked afresh.)
+		if same and not still and mouse.focus == focus and not (ns.perfOld and ns.perfOld.hoverAged) then
+			tickTables.ProbeAged(now, focus, x, y)
+			mouse.x, mouse.y, mouse.at = x, y, now
+			still = true
+		end
 		if not still then
 			mouse.x, mouse.y, mouse.focus, mouse.at = x, y, focus, now
 			-- (Every frame asked below with this frame under the mouse: the

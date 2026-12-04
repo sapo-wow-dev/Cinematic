@@ -56,6 +56,20 @@ C() D() EndFrame(6)        -- 3 (the game's 6 for frame 2: ours covers it)
 E() EndFrame(8)            -- 4
 F() EndFrame(9)            -- 5
 G() EndFrame(4.5)          -- 6
+-- 7: H 5.4 of 13 parts under 0.5 ms (tiny 10 x 0.2, tiny2 3 x 0.3) and its
+-- own 2.5, with a collection step in it (2026-12-04: such a frame named no
+-- part, and only 8 ms calls said a collection ran).
+local tiny, tiny2 = Section("tiny", 0.2), Section("tiny2", 0.3)
+local H = Section("H", 0, function()
+	collectgarbage("collect")
+	Work(2.5)
+	for _ = 1, 10 do tiny() end
+	for _ = 1, 3 do tiny2() end
+end)
+-- (Garbage for that collection to free.)
+for i = 1, 20000 do local _ = { i } end
+H() EndFrame(0.1)
+EndFrame(0.1)
 ns.StopProfile()
 collectgarbage("restart")
 
@@ -95,6 +109,22 @@ Has("owner (not timed: the game counted it, no timer of ours did): E 1.0", "the 
 Has("owner A > B: A 6.0 (own: B 4.0, A 2.0)", "the frame list: A's own times")
 Has("owner D: D 3.5, C 2.0", "the frame list: the sections biggest first")
 Not("G 4.0", "frame 6 (not over 5) kept nowhere")
+Has("H 5.4 [13 parts under 0.5 ms, 2.9 ms in all (some inside the parts above): tiny 2.00, tiny2 0.90]",
+	"the frame list: a section's parts under 0.5 ms, counted and named")
+local hLine = Has("owner H:", "the frame list: frame 7")
+if hLine and hLine:find("KB: a collection ran in it, owner H", 1, true) then
+	print("PASS the frame list: a collection in a 5 ms frame said")
+else
+	fails = fails + 1
+	print("FAIL the frame list: a collection in a 5 ms frame said: " .. tostring(hLine))
+end
+local dLine = Has("owner D: D 3.5", "frame 3 again")
+if dLine and not dLine:find("collection", 1, true) and not dLine:find("parts under", 1, true) then
+	print("PASS no collection or small parts said where none were")
+else
+	fails = fails + 1
+	print("FAIL no collection or small parts said where none were: " .. tostring(dLine))
+end
 local owners = ns.lastProfile.spikeOwners
 if owners and owners.ours["A > B"] and owners.game["D"] then
 	print("PASS the summary keeps the owners")

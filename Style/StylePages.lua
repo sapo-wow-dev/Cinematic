@@ -198,9 +198,10 @@ end
 -- "colored" (Tooltips: the unit's or item's color) or "line", then a line's
 -- thickness and color. Thin and Thick: 1 and 2 pixels, in thinColor (black
 -- if not given); Custom: the page's own (or General's) thickness and color.
+local BLACK = { 0, 0, 0 } -- (read only: a new one each call was garbage, every plate cast bar's event)
 function ns.StyleBorder(look, key, thinColor)
 	local value = look[key]
-	local color = thinColor or { 0, 0, 0 }
+	local color = thinColor or BLACK
 	if value == "thin" or value == "thick" then
 		return "line", value == "thick" and 2 or 1, color[1], color[2], color[3]
 	elseif value == "custom" then

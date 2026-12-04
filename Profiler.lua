@@ -147,7 +147,20 @@ end
 -- only: nothing runs here otherwise.
 local FRAME_PART_MS, OWN_MS, SPIKE_MS, SPIKE_KEEP, FRAME_ROWS = 0.3, 1, 5, 25, 6
 local NOT_TIMED = "(not timed: the game counted it, no timer of ours did)"
-local function NoteFramePart(name, ms)
+-- (Its parts under KID_MS, not kept as parts: their count, time, and the
+-- three biggest by name, as text. /perf 2026-12-04: ~3.7 ms of the update
+-- tick's 5.7 ms frames had no name, all of it in parts under 0.5 ms.)
+local function SmallText(small)
+	if small.n == 0 then return nil end
+	local names = {}
+	for name in pairs(small.byName) do names[#names + 1] = name end
+	table.sort(names, function(a, b) return small.byName[a] > small.byName[b] or (small.byName[a] == small.byName[b] and a < b) end)
+	local top = {}
+	for i = 1, math.min(3, #names) do top[i] = ("%s %.2f"):format(names[i], small.byName[names[i]]) end
+	return ("%d parts under %.1f ms, %.1f ms in all (some inside the parts above): %s"):format(small.n, KID_MS, small.ms,
+		table.concat(top, ", "))
+end
+local function NoteFramePart(name, ms, kb)
 	local list = run.frameNow
 	local n = list.n + 1
 	local entry = list[n]
@@ -156,12 +169,13 @@ local function NoteFramePart(name, ms)
 		list[n] = entry
 	end
 	list.n = n
-	entry.name, entry.ms, entry.part, entry.own = name, ms, nil, nil
+	entry.name, entry.ms, entry.part, entry.own, entry.kb, entry.small = name, ms, nil, nil, kb, nil
 	if ms >= OWN_MS and #run.kids > 0 then
 		local own = OwnList(name, ms)
 		entry.own = own
 		if own[1] and own[1][1] ~= name then entry.part = own[1][1] end
 	end
+	if ms >= OWN_MS then entry.small = SmallText(run.small) end
 end
 local function FrameOwner(list)
 	local best
@@ -191,6 +205,10 @@ local function NoteSpikeFrame(list, ms, game, owner)
 	for i = 1, list.n do rows[i] = list[i] end
 	table.sort(rows, function(a, b) return a.ms > b.ms end)
 	local parts = {}
+	local collected = 0
+	for i = 1, list.n do
+		if list[i].kb and list[i].kb < 0 then collected = collected + list[i].kb end
+	end
 	for i = 1, math.min(#rows, FRAME_ROWS) do
 		local row = rows[i]
 		local text = ("%s %.1f"):format(row.name, row.ms)
@@ -202,11 +220,15 @@ local function NoteSpikeFrame(list, ms, game, owner)
 			end
 			if #own > 0 then text = text .. " (own: " .. table.concat(own, ", ") .. ")" end
 		end
+		if row.small then text = text .. " [" .. row.small .. "]" end
 		parts[#parts + 1] = text
 	end
-	frames[#frames + 1] = { ms = worst, text = ("at %.1f s: ours %.1f ms, the game's %s, %s, %s, owner %s: %s"):format(
+	-- (A collection step in it: its memory went down. 2026-12-04: only the
+	-- 8 ms slow calls said so, so a 5-6 ms frame's could not be seen.)
+	frames[#frames + 1] = { ms = worst, text = ("at %.1f s: ours %.1f ms, the game's %s, %s, %s%s, owner %s: %s"):format(
 		GetTime() - run.startedAt, ms, game and ("%.1f ms"):format(game) or "?",
-		InCombatLockdown() and "in combat" or "out of combat", ns.lastCinematic and "CineMode" or "normal UI", owner,
+		InCombatLockdown() and "in combat" or "out of combat", ns.lastCinematic and "CineMode" or "normal UI",
+		collected < 0 and (", memory %.0f KB: a collection ran in it"):format(collected) or "", owner,
 		#parts > 0 and table.concat(parts, ", ") or "(no section over 0.3 ms)") }
 	table.sort(frames, function(a, b) return a.ms > b.ms end)
 	frames[SPIKE_KEEP + 1] = nil
@@ -243,14 +265,21 @@ local function Record(name, isSection, ms, kb, parentName, nested, started, poin
 		stat = Stat(sections, name)
 		run.frameMs = run.frameMs + ms
 		-- (before NoteSlow: it sorts the parts, and OwnList reads their order)
-		if ms >= FRAME_PART_MS then NoteFramePart(name, ms) end
+		if ms >= FRAME_PART_MS then NoteFramePart(name, ms, kb) end
 		if ms >= SLOW_MS then NoteSlow(name, ms, kb) end
 		wipe(run.kids)
+		local small = run.small
+		small.n, small.ms = 0, 0
+		wipe(small.byName)
 	else
 		if parentName == nil then return end
 		if ms >= KID_MS then
 			-- (A point: started is when it was reported.)
 			run.kids[#run.kids + 1] = { name, ms, started or 0, (started or 0) + (point and 0 or ms), point = point }
+		else
+			local small = run.small
+			small.n, small.ms = small.n + 1, small.ms + ms
+			small.byName[name] = (small.byName[name] or 0) + ms
 		end
 		local parent = Stat(sections, parentName)
 		parent.children = parent.children or {}
@@ -731,6 +760,7 @@ function ns.StartProfile(seconds, quiet, deep)
 		startState = State(), quiet = quiet, deep = deep,
 		kids = {}, slow = {}, startedAt = GetTime(), sinceLogin = GetTime() - loadedAt,
 		frameNow = { n = 0 }, framePrev = { n = 0 }, owners = {}, gameOwners = {}, spikeFrames = {},
+		small = { n = 0, ms = 0, byName = {} },
 	}
 	if deep then
 		WrapAll()

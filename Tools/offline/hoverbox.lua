@@ -272,4 +272,79 @@ local am, ab = Walk("new, a buff shown")
 Check(am == 0 and ab == 0, "a buff shown under a still box: caught (UNIT_AURA measures again)",
 	("%d missed, %d wrong"):format(am, ab))
 
+-- The frames pass with the mouse parked, its answers only aged (0.6 s on):
+-- brought up to date the probe's way (ns.HoverProbeAged), not each frame
+-- asked afresh. Calm passes come ~1 s apart, so it was nearly every one,
+-- ~0.78 ms (/perf 2026-12-04). Parked at every point of the whole path, the
+-- answers as the pass left them, then aged: every frame's answer right, and
+-- far fewer asks than the #managed a fresh pass makes. Then a buff shows up
+-- under the parked cursor (UNIT_AURA): caught.
+path = {}
+Line(10, 10, 1400, 900, 60)
+Line(250, 70, 620, 70, 80)
+Line(395, 30, 395, 110, 20)
+Line(880, 560, 1080, 800, 40)
+Line(480, 300, 600, 330, 30)
+Line(780, 720, 1060, 720, 50)
+Line(10, 200, 360, 200, 50)
+Line(1080, 280, 1320, 620, 50)
+Line(120, 640, 140, 650, 10)
+Line(620, 620, 640, 640, 5)
+shown[icons[5]:GetParent()] = false
+wow.Fire("UNIT_AURA", "player")
+local tt = ns.hoverProbeState()
+local agedWrong, agedCounts = 0, { asked = 0, boxed = 0, kept = 0, measured = 0 }
+local function Parked(x, y)
+	now = now + 0.25
+	cx, cy = x, y
+	focus = FocusAt()
+	local f = focus ~= WorldFrame and focus or nil
+	local truth = Truth()
+	-- (The pass, fresh: every frame asked with this frame under the mouse.)
+	for i, entry in ipairs(managed) do entry.hoverWas = truth[i] end
+	tt.focus = f
+	-- (Aged: 0.7 s on, nothing moved.)
+	now = now + 0.7
+	tt.counts = agedCounts
+	ns.HoverProbeAged(now, f, cx, cy)
+	tt.counts = nil
+	truth = Truth()
+	local wrong = 0
+	for i, entry in ipairs(managed) do
+		if entry.hoverWas ~= truth[i] then
+			wrong = wrong + 1
+			if agedWrong + wrong <= 3 then print(("  aged: %s kept %s, is %s at %.0f, %.0f"):format(entry.name,
+				tostring(entry.hoverWas), tostring(truth[i]), cx, cy)) end
+		end
+	end
+	agedWrong = agedWrong + wrong
+end
+for _, point in ipairs(path) do Parked(point[1], point[2]) end
+Check(ns.HoverProbeAged ~= nil and agedWrong == 0, ("parked, answers aged: every frame's answer right at %d points"):format(#path),
+	("%d wrong"):format(agedWrong))
+local fresh = #path * #managed
+Check(agedCounts.asked < fresh / 3, ("parked, answers aged: a third or fewer of a fresh pass's asks: %d of %d (%d boxed, %d kept)")
+	:format(agedCounts.asked, fresh, agedCounts.boxed, agedCounts.kept))
+-- (A buff shows under the parked cursor, the box measured before it: the
+-- aura event measures again, the aged answer says hovered.)
+Parked(790, 705)
+local buffEntry
+for _, entry in ipairs(managed) do if entry.frame == buffs then buffEntry = entry end end
+local wasOver = buffEntry.hoverWas
+shown[icons[5]:GetParent()] = true
+wow.Fire("UNIT_AURA", "player")
+now = now + 0.7
+ns.HoverProbeAged(now, nil, cx, cy)
+local isOver = ns.FrameEntryHovered(buffEntry, nil)
+Check(wasOver == false and isOver == true and buffEntry.hoverWas == true,
+	"parked, a buff shown under the cursor: caught when aged", ("was %s, is %s, kept %s"):format(tostring(wasOver),
+	tostring(isOver), tostring(buffEntry.hoverWas)))
+-- (Frames follow you on: no box trusted, every answer still right.)
+shown[icons[5]:GetParent()] = false
+ns.FramesFollowing = function() return true end
+agedWrong = 0
+for i = 1, #path, 7 do Parked(path[i][1], path[i][2]) end
+Check(agedWrong == 0, "parked, Frames follow you on: every aged answer right", ("%d wrong"):format(agedWrong))
+ns.FramesFollowing = function() return false end
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

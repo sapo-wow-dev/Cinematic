@@ -659,10 +659,11 @@ end
 -- width now over its own, own); the small ones (icon, spark, shield) and
 -- text left. Each one's own width kept as the game last set it (it may set
 -- one again as it plays: we follow on the bar's next event), put back at 1.
-local function WidenEffects(bar, state, ratio, own)
+local function WidenEffectsOld(bar, state, ratio, own)
 	if not (own and own > 0) then
 		return
 	end
+	state.widened = true -- (the new way walks once after it: it can't tell what this left)
 	state.effects = state.effects or setmetatable({}, { __mode = "k" })
 	local ours = {}
 	for _, value in pairs(state) do
@@ -702,6 +703,119 @@ local function WidenEffects(bar, state, ratio, own)
 			end
 		end
 	end
+end
+
+-- (A pcall's answers into list from n on: no table or closure made.)
+local function Collect(list, n, ok, ...)
+	if not ok then
+		return n
+	end
+	local count = select("#", ...)
+	for i = 1, count do
+		list[n + i] = (select(i, ...))
+	end
+	return n + count
+end
+
+-- (Whether piece is one of ours: kept on state, as the old `ours` set was
+-- every table on it.)
+local function IsOurs(state, piece)
+	for _, value in pairs(state) do
+		if value == piece then return true end
+	end
+	return false
+end
+
+-- (Its anchors' sides, as ReadPoints reads them, without its tables:
+-- readable (false when secret), held on its left, on its right.)
+local function Sides(piece)
+	local count = Number(pcall(piece.GetNumPoints, piece))
+	if not count then
+		return false
+	end
+	local left, right = false, false
+	for i = 1, count do
+		local ok, point, relative, relativePoint, x, y = pcall(piece.GetPoint, piece, i)
+		if not (ok and Known(point) and Known(relative) and Known(relativePoint) and Known(x) and Known(y)) then
+			return false
+		end
+		if point:find("LEFT") then left = true end
+		if point:find("RIGHT") then right = true end
+	end
+	return true, left, right
+end
+
+-- As WidenEffectsOld, with no garbage: its pieces read into one kept list,
+-- its anchors read without tables, and at 100% with nothing of ours left
+-- widened, nothing walked (each Restyle made ~6.5 KB here, even after going
+-- back to 100%: ~8 KB a second in a fight, one plate, /perf 2026-12-04).
+-- (Skipped at 100%: there each piece's own width is only noted, and it's
+-- noted afresh from the piece as it is whenever it's widened again.)
+-- ns.perfOld.castWiden: as before.
+local function WidenEffects(bar, state, ratio, own)
+	if ns.perfOld and ns.perfOld.castWiden then
+		return WidenEffectsOld(bar, state, ratio, own)
+	end
+	if not (own and own > 0) then
+		return
+	end
+	local atOne = math.abs(ratio - 1) < 0.001
+	if atOne and not state.widened then
+		return
+	end
+	local effects = state.effects
+	if not effects then
+		effects = setmetatable({}, { __mode = "k" })
+		state.effects = effects
+	end
+	local list = state.effectPieces
+	if not list then
+		list = {}
+		state.effectPieces = list
+	end
+	local fill = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
+	local n = Collect(list, 0, pcall(bar.GetRegions, bar))
+	n = Collect(list, n, pcall(bar.GetChildren, bar))
+	for i = #list, n + 1, -1 do
+		list[i] = nil
+	end
+	for i = 1, n do
+		local piece = list[i]
+		local kind = piece.GetObjectType and piece:GetObjectType()
+		if piece ~= fill and kind ~= "FontString" and Usable(piece) and piece.SetWidth and not IsOurs(state, piece) then
+			local readable, left, right = Sides(piece)
+			local saved = effects[piece]
+			local now = Number(pcall(piece.GetWidth, piece))
+			if readable and not (left and right) and now and now > 0 then
+				if not saved then
+					saved = { own = now, ours = false }
+					effects[piece] = saved
+				elseif Reset(now, saved.ours) then
+					-- (Noted in place: a small piece is never ours, so this ran for
+					-- each one every pass, a new table each.)
+					saved.own, saved.ours = now, false
+				end
+				if saved.own >= own * 0.5 then
+					if atOne then
+						if saved.ours then pcall(piece.SetWidth, piece, saved.own) end
+						saved.ours = false
+					else
+						saved.ours = saved.own * ratio
+						pcall(piece.SetWidth, piece, saved.ours)
+					end
+				end
+			end
+		end
+	end
+	-- (Still widened: any piece left at ours, one unread this time included.)
+	local widened = false
+	for _, saved in pairs(effects) do
+		if saved.ours then
+			widened = true
+			break
+		end
+	end
+	state.widened = widened
 end
 
 -- The spell icon moved by dy, its own anchors kept (the game's, or Layout's kept ones while Layout
@@ -776,15 +890,25 @@ local function SizeBar(bar, state, look)
 		state.sizeWhy = why or "no size yet"
 		return
 	end
-	local sides = {}
+	-- (Its sides in locals, its points into the last pass's tables: new ones
+	-- each pass were garbage on every cast event.)
+	local onLeft, onRight, onTop, onBottom = false, false, false, false
 	for _, p in ipairs(own.points) do
-		for _, side in ipairs({ "LEFT", "RIGHT", "TOP", "BOTTOM" }) do
-			if p[1]:find(side) then sides[side] = true end
-		end
+		local point = p[1]
+		if point:find("LEFT") then onLeft = true end
+		if point:find("RIGHT") then onRight = true end
+		if point:find("TOP") then onTop = true end
+		if point:find("BOTTOM") then onBottom = true end
 	end
 	local dx = own.width * (1 - width) / 2
 	local grow = own.height * (height - 1)
-	local mine = {}
+	local mine = state.sizedPoints
+	if not mine or mine == own.points or (ns.perfOld and ns.perfOld.castWiden) then
+		mine = {}
+	end
+	for i = #mine, #own.points + 1, -1 do
+		mine[i] = nil
+	end
 	local icon, onIcon = Part(bar, "Icon"), false
 	for _, p in ipairs(own.points) do
 		if icon and p[2] == icon and p[1]:find("BOTTOM") then onIcon = true end
@@ -805,7 +929,12 @@ local function SizeBar(bar, state, look)
 			-- 3.2 and 5.3 over the health bar's bottom.)
 			y = y - grow / 2
 		end
-		mine[i] = { p[1], p[2], p[3], x, y }
+		local slot = mine[i]
+		if slot then
+			slot[1], slot[2], slot[3], slot[4], slot[5] = p[1], p[2], p[3], x, y
+		else
+			mine[i] = { p[1], p[2], p[3], x, y }
+		end
 	end
 	SetPoints(bar, mine)
 	-- (Down by the bar's growth and its own: the bar sits on its top, and a taller icon (Cast Bars' icon
@@ -816,10 +945,10 @@ local function SizeBar(bar, state, look)
 	-- it (the Classic cast bar, its top left and bottom right on its holder), the next pass took the grown
 	-- bar for the game's own and grew it again: 52.8 tall at 190%, Nameplate Quick's run qa29a.)
 	state.sizedWidth, state.sizedHeight = own.width * width, own.height * height
-	if not (sides.LEFT and sides.RIGHT) then
+	if not (onLeft and onRight) then
 		pcall(bar.SetWidth, bar, state.sizedWidth)
 	end
-	if not (sides.TOP and sides.BOTTOM) then
+	if not (onTop and onBottom) then
 		pcall(bar.SetHeight, bar, state.sizedHeight)
 	end
 	WidenEffects(bar, state, width, own.width)
@@ -839,7 +968,13 @@ local function SizeIcon(bar, state, height)
 	if width and tall and width > 0 and tall > 0 then
 		local ours = state.iconSize
 		if not ours or Reset(width, ours[1]) or Reset(tall, ours[2]) then
-			state.iconOwn = { width, tall }
+			-- (Filled in place: at 100% it's noted each event, a new table each was garbage.)
+			local kept = state.iconOwn
+			if kept and not (ns.perfOld and ns.perfOld.castWiden) then
+				kept[1], kept[2] = width, tall
+			else
+				state.iconOwn = { width, tall }
+			end
 		end
 	end
 	local own = state.iconOwn
@@ -851,7 +986,12 @@ local function SizeIcon(bar, state, height)
 		return
 	end
 	if own then
-		state.iconSize = { own[1] * height, own[2] * height }
+		local size = state.iconSize
+		if size and not (ns.perfOld and ns.perfOld.castWiden) then
+			size[1], size[2] = own[1] * height, own[2] * height
+		else
+			state.iconSize = { own[1] * height, own[2] * height }
+		end
 		state.iconGain = own[2] * (height - 1)
 		pcall(icon.SetSize, icon, state.iconSize[1], state.iconSize[2])
 	end
@@ -1525,7 +1665,25 @@ local function Hook(bar, id)
 		local fill = self:GetStatusBarTexture()
 		local atlas = fill and fill.GetAtlas and fill:GetAtlas()
 		state.ownFill = (Known(atlas) and atlas) or (Known(texture) and texture) or state.ownFill
-		Restyle(self)
+		-- (Only our fill back, and its color: the game sets its fill on each
+		-- cast's start, end and interruptible change (CastingBarMixin's
+		-- UpdateBarFillTexture), inside its OnEvent, and our OnEvent hook
+		-- restyles the whole bar right after, so each cast restyled twice,
+		-- ~6 KB each, /perf 2026-12-04. ns.perfOld.castRefill: restyled.)
+		if ns.perfOld and ns.perfOld.castRefill then
+			Restyle(self)
+			return
+		end
+		local look = KeptLook(self, state)
+		local ours = FILLS[look.plateCastFill]
+		if ours and state.filled then
+			busy = true
+			pcall(self.SetStatusBarTexture, self, ours)
+			busy = false
+			Paint(self, state, look)
+		elseif ours or state.filled then
+			Restyle(self) -- (the fill turned ours or the game's since: the whole look)
+		end
 	end)
 	pcall(hooksecurefunc, bar, "SetStatusBarColor", function(self, r, g, b, a)
 		local state = states[self]

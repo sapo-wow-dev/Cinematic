@@ -13,8 +13,10 @@ local client = arg and arg[1] or "forever"
 package.path = "Tools/offline/?.lua;" .. package.path
 local wow = dofile("Tools/offline/wow.lua")
 wow.Install(client)
--- (A real clock for the profiler and the parts: the stand-in's is a stub.)
-debugprofilestop = function() return os.clock() * 1000 end
+-- (A real clock for the profiler and the parts: the stand-in's is a stub.
+-- run.py's fine one where there is one: os.clock ticks in whole ms on
+-- Windows, and the list's time read 0 now and then, failing the parts' check.)
+debugprofilestop = CINE_CLOCK and function() return CINE_CLOCK() * 1000 end or function() return os.clock() * 1000 end
 local now = 1000
 local ns = {}
 for line in io.lines("Cinematic.toc") do
@@ -199,6 +201,42 @@ before = rowsAsked
 FightKB(600, true)
 local rowsOld = rowsAsked - before
 Check(rowsNew > 0 and rowsNew == rowsOld, ("kept fight tables: each fight's rows worked out afresh (%d rows, fresh tables %d)"):format(rowsNew, rowsOld))
+
+-- A cast at an enemy: in a fight or its Calm Timer it changes nothing in the
+-- list (Compute's `not fighting`), so it's kept; out of them it brings the
+-- In combat rows up, so it's worked out at once. Each cast in a fight worked
+-- it out afresh, ~0.4 ms, ~0.8 a second (/perf 2026-12-04).
+-- ns.perfOld.castKept: as before.
+do
+	local castLeft = nil
+	local HostileCastLeft = ns.HostileCastLeft
+	ns.HostileCastLeft = function() return castLeft end
+	local function CastFlip(at, old)
+		ns.perfOld = old and { castKept = true } or nil
+		castLeft = nil
+		Ask(at)
+		castLeft = 1.2
+		local n = Count(at, { 0.05 })
+		castLeft = nil
+		n = n + Count(at, { 0.1 })
+		ns.perfOld = nil
+		return n
+	end
+	locked = true
+	wow.Fire("PLAYER_REGEN_DISABLED")
+	local inFight, inFightOld = CastFlip(700), CastFlip(710, true)
+	Check(inFight == 0, ("a cast in a fight: the list kept (%d worked out)"):format(inFight))
+	Check(inFightOld == 2, ("a cast in a fight, the old way: worked out at its start and end (%d)"):format(inFightOld))
+	locked = false
+	wow.Fire("PLAYER_REGEN_ENABLED")
+	local inCalm = CastFlip(712)
+	Check(inCalm == 0, ("a cast in the Calm Timer: the list kept (%d)"):format(inCalm))
+	ns.db.calmTime = 0
+	local outside = CastFlip(760)
+	Check(outside == 2, ("a cast out of fights: worked out at its start and end (%d)"):format(outside))
+	ns.db.calmTime = 30
+	ns.HostileCastLeft = HostileCastLeft
+end
 
 -- The list's parts timed for the profiler (ns.ProfileAdd), and only while
 -- profiling: its 4-10 ms calls in fights weren't its rows' ticks (2026-11-22).

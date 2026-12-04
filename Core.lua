@@ -3573,6 +3573,9 @@ local function WriteCVar(cvar, value)
 	if started then
 		ns.ProfileAdd("SetCVar (the game's)", debugprofilestop() - started, 0, started)
 		ns.ProfileCount("CVar writes")
+		-- (Which ones, profiling only: a pull's two writes, ~1 ms each, went
+		-- unnamed, /perf 2026-12-04.)
+		ns.ProfileCount("CVar written: " .. tostring(cvar))
 	end
 	writingCVar = false
 	if not ok then error(err, 0) end

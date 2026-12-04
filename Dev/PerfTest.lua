@@ -1442,6 +1442,93 @@ ns.TestKit.Define({
 					end)
 				end
 			end },
+		-- /perf 2026-12-04, old code and new in this same run, hands off:
+		-- (1) the frames pass with the mouse still, its kept hover answers
+		-- only aged (calm passes come ~1 s apart, past the 0.6 s they're
+		-- kept): every frame asked afresh (ns.perfOld.hoverAged) against
+		-- brought up to date the probe's way; the same frames hovered after
+		-- either. (2) a nameplate-style cast bar (made here, real regions)
+		-- sized 1.2 x 1.5, restyled as each cast event does: its effects'
+		-- walk with new tables (ns.perfOld.castWiden) against none.
+		{ key = "hover1204", title = "hover answers aged and the cast bar's sizing, old and new", seconds = 15,
+			handsOff = true, run = function(r)
+				-- (1)
+				if not ns.lastCinematic then
+					r:Log("  hover: CineMode not on, skipped")
+				elseif ns.ForgetHoverAnswers then
+					local function Hovered()
+						local list = {}
+						for _, entry in ipairs(ns.managed or {}) do
+							if entry.hoverWas then list[#list + 1] = entry.name or tostring(entry.frame) end
+						end
+						table.sort(list)
+						return table.concat(list, ",")
+					end
+					local old = Bench(r, "hoveraged-old", "frames pass, hover answers aged, asked afresh (old), profiler off",
+						function() ns.UpdateFrames(true, 1 / 60) end, { before = function()
+							ns.perfOld = { hoverAged = true }
+							ns.ForgetHoverAnswers()
+						end })
+					ns.perfOld = nil
+					local oldSet = Hovered()
+					local new = Bench(r, "hoveraged", "frames pass, hover answers aged, the probe's way, profiler off",
+						function() ns.UpdateFrames(true, 1 / 60) end, { before = ns.ForgetHoverAnswers })
+					local newSet = Hovered()
+					if old and new then
+						r:Log(("  ANSWER: hover aged: %.3f -> %.3f ms a pass (worst %.2f -> %.2f), %.2f -> %.2f KB"):format(
+							old.avg, new.avg, old.worst, new.worst, old.kbCall, new.kbCall))
+						r:Verdict(newSet == oldSet, ("the same frames hovered after either: %s%s"):format(
+							newSet ~= "" and newSet or "none", newSet == oldSet and "" or ("; old: " .. oldSet)))
+						r:Verdict(new.avg <= old.avg, ("hover aged costs no more: %.3f, old %.3f ms a pass"):format(new.avg,
+							old.avg))
+					end
+				end
+				-- (2)
+				local Apply, Look = ns.StylePlateCastBar, ns.PlateCastLook
+				if not (Apply and Look) then
+					return r:Log("  cast bar: Style not loaded, skipped")
+				end
+				local holder = CreateFrame("Frame", nil, UIParent)
+				holder:SetSize(200, 30)
+				holder:SetPoint("CENTER", UIParent, "CENTER", 0, -2000) -- (off screen)
+				local bar = CreateFrame("StatusBar", nil, holder)
+				bar:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
+				bar:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
+				bar:SetHeight(8)
+				bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+				for i, key in ipairs({ "Icon", "Spark", "Background", "Border", "BorderShield", "Flash", "TextBorder",
+					"Shine", "Glow1", "Glow2", "Glow3", "Glow4" }) do
+					local t = bar:CreateTexture(nil, "ARTWORK")
+					t:SetSize(i > 5 and 180 or 10, 10)
+					t:SetPoint("LEFT", bar, "LEFT", 0, 0)
+					bar[key] = t
+				end
+				bar.Text = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+				bar.Text:SetPoint("CENTER")
+				local real = Look()
+				local sized = setmetatable({ plateCastWidth = 1.2, plateCastHeight = 1.5, plateCastFill = "flat" },
+					{ __index = real })
+				local function Restyle() Apply(bar, sized, nil, true) end
+				local old = Bench(r, "castwiden-old", "a sized cast bar restyled (old)", Restyle, { before = function()
+					ns.perfOld = { castWiden = true }
+				end })
+				ns.perfOld = nil
+				local oldWidths = {}
+				for _, key in ipairs({ "Glow1", "Glow2", "Flash", "Spark" }) do oldWidths[key] = bar[key]:GetWidth() end
+				local new = Bench(r, "castwiden", "a sized cast bar restyled", Restyle)
+				local same = true
+				for key, width in pairs(oldWidths) do
+					if math.abs(bar[key]:GetWidth() - width) > 0.05 then same = false end
+				end
+				holder:Hide()
+				if old and new then
+					r:Log(("  ANSWER: cast bar sized: %.3f -> %.3f ms a restyle, %.2f -> %.2f KB"):format(old.avg, new.avg,
+						old.kbCall, new.kbCall))
+					r:Verdict(same, "the cast bar's pieces the same widths after either")
+					r:Verdict(new.kbCall < old.kbCall * 0.25, ("a sized cast bar's restyle makes far less garbage: %.2f KB, old %.2f")
+						:format(new.kbCall, old.kbCall))
+				end
+			end },
 		-- The garbage cut (/perf garbage, 2026-12-03): each fixed maker timed
 		-- with its old code (ns.perfOld.<name>) and its new, one after the
 		-- other in this run, ms and KB a call; plus counts the fixes go by.

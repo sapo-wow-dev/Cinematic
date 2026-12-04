@@ -224,7 +224,9 @@ local pins = {
 	-- comes, restyled as it comes and on the cast's texture and event; plates added heard. The aura look:
 	-- Layout's three events heard, for the plates' lists hooked as they come.)
 	{ "style=changed look=cast event=added", "hooks=5/0/0 runs=1/0/0 writes=2 events=1/0/0 ; cast=ours health=game numbers=shown" },
-	{ "style=changed look=cast event=cast", "hooks=5/0/0 runs=2/0/0 writes=5 events=1/0/0 ; cast=ours health=game numbers=shown" },
+	-- (runs 2 -> 1, 2026-12-04, the user OK'd /perf fix 2: the game's own fill set only puts ours back,
+	-- the bar's OnEvent restyles it; was restyled for both, ~6 KB each.)
+	{ "style=changed look=cast event=cast", "hooks=5/0/0 runs=1/0/0 writes=5 events=1/0/0 ; cast=ours health=game numbers=shown" },
 	{ "style=changed look=health event=added", "hooks=0/1/0 runs=0/2/0 writes=1 events=0/1/0 ; cast=game health=ours numbers=shown" },
 	{ "style=changed look=health event=cast", "hooks=0/1/0 runs=0/0/0 writes=0 events=0/1/0 ; cast=game health=ours numbers=shown" },
 	{ "style=changed look=auras", "hooks=0/0/1 runs=0/0/2 writes=0 events=0/0/3 ; cast=game health=game numbers=hidden" },

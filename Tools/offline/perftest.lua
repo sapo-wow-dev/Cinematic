@@ -220,12 +220,18 @@ local function RunClient(client)
 	-- (Four times since 2026-12-03: with its parts, then bare, the profiler
 	-- off; then both again with the mouse's answers let go before each pass.)
 	-- (And the dirty set's four: new and old, hover kept and afresh.)
+	-- (And hover1204's two, 2026-12-04: hover answers aged, old and new.)
 	local all60 = true
 	for _, key in ipairs({ "frames", "framesbare", "framesfresh", "framesfreshbare", "framesdirtynew", "framesdirtyold",
-		"framesdirtyoldfresh", "framesdirtynewfresh" }) do
+		"framesdirtyoldfresh", "framesdirtynewfresh", "hoveraged-old", "hoveraged" }) do
 		if (results[key] or {}).calls ~= 60 then all60 = false end
 	end
-	Check("the frames pass timed one a frame, 60 times, in each of its 8 benches", passes == 480 and all60, passes)
+	Check("the frames pass timed one a frame, 60 times, in each of its 10 benches", passes == 600 and all60, passes)
+	-- (hover1204: both answer lines, and the cast bar's widths the same old and new.)
+	Check("hover1204: the hover aged answer line", Has(log, "ANSWER: hover aged: ") ~= nil, Has(log, "hover aged"))
+	Check("hover1204: the cast bar answer line", Has(log, "ANSWER: cast bar sized: ") ~= nil, Has(log, "cast bar"))
+	Check("hover1204: the cast bar's widths the same", Has(log, "verdict PASS hover1204: the cast bar's pieces the same widths")
+		~= nil, Has(log, "same widths"))
 	Check("the hover-afresh answer line", Has(log, "ANSWER: hover asked afresh") ~= nil, Has(log, "afresh"))
 	Check("the dirty set: why passes were whole, logged", Has(log, "whole passes, why: ") ~= nil,
 		Has(log, "whole passes, why: "))

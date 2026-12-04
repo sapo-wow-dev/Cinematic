@@ -746,6 +746,7 @@ function ns.UpdateCVars(cinematic, fightStarting)
 	seen.cinematic, seen.inCombat, seen.immersive, seen.lingering = cinematic and true or false, inCombat and true or false,
 		immersive, lingering
 	seen.target, seen.place, seen.enabled, seen.at = target, place, ns.db.enabled, now
+	local namesFrom = fightStarting and ns.profiling and debugprofilestop()
 	for _, set in ipairs(CVAR_SETS) do
 		-- (The Names icon's switch off (handleNames, its own since 2026-11-17,
 		-- was the Nameplates page's): names are left to the game.)
@@ -764,6 +765,12 @@ function ns.UpdateCVars(cinematic, fightStarting)
 			and not ns.NameTabOff(set.key) and not NameKeptHere(set.key, inCombat)
 			and not (ns.db.handlePlates and ns.plates.NamesOnPlates(set.key, inCombat))) or immersive
 		ns.ApplyCVarSet(set, want or false)
+	end
+	-- (The names decided and set, apart from the rest, while profiling: a
+	-- pull's 1.5 ms of our own here was unnamed, /perf 2026-12-04.)
+	local othersFrom = namesFrom and debugprofilestop()
+	if namesFrom then
+		ns.ProfileAdd("fight start: names", othersFrom - namesFrom, 0, namesFrom)
 	end
 	-- (Kept through the Calm Timer after a fight, like the plates.)
 	local fighting = inCombat or (ns.FightLingering and ns.FightLingering())
@@ -785,6 +792,9 @@ function ns.UpdateCVars(cinematic, fightStarting)
 			UIErrorsFrame:SetAlpha(1)
 			ns.errorsHiddenByUs = nil
 		end
+	end
+	if othersFrom then
+		ns.ProfileAdd("fight start: other settings", debugprofilestop() - othersFrom, 0, othersFrom)
 	end
 end
 
