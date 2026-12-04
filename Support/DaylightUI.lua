@@ -67,7 +67,7 @@ for _, known in ipairs({
 	{
 		key = "dlProcs", addon = "DaylightUI_Procs",
 		label = "DaylightUI proc alerts", short = "DaylightUI procs",
-		about = L["its proc alerts round your character"],
+		about = L["its proc alerts around your character"],
 		names = { "DaylightUIProcs" },
 	},
 	{

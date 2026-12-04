@@ -19,7 +19,7 @@ local L = ns.L
 table.insert(ns.ADDON_FRAMES, {
 	key = "spellActivationOverlay", addon = "SpellActivationOverlay", suite = "SpellActivationOverlay",
 	label = "SpellActivationOverlay alerts", short = "Proc alerts",
-	about = L["its proc alerts round the middle of the screen"],
+	about = L["its proc alerts around the middle of the screen"],
 	note = L["Its glowing action buttons fade with your action bars."],
 	names = { "SpellActivationOverlayContainerFrame" },
 	hookAlpha = true,
