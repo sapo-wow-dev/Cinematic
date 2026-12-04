@@ -632,6 +632,7 @@ local function Spawn(plate, unit, amount, id, via, layer, tag, color, cast, from
 	number:ClearAllPoints()
 	number:SetPoint("CENTER", plate, "TOP", x, y)
 	number:SetAlpha(1)
+	number.atAlpha = 1 -- (Step sets it again only once it fades)
 	number:Show()
 	live[#live + 1] = number
 	ns.WakeFeatureLoop(holder)
@@ -733,7 +734,13 @@ local function Step()
 				end
 			end
 			local fade = number.fadeFrom or FADE_FROM
-			number:SetAlpha(t > fade and (1 - t) / (1 - fade) or 1)
+			-- (Set only as it changes: held at 1 till its fade, most of its life.
+			-- 2026-12-03, fights; ns.perfOld.ctStep: every frame, as before.)
+			local alpha = t > fade and (1 - t) / (1 - fade) or 1
+			if alpha ~= number.atAlpha or (ns.perfOld and ns.perfOld.ctStep) then
+				number:SetAlpha(alpha)
+				number.atAlpha = alpha
+			end
 		end
 	end
 end

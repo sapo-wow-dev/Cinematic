@@ -479,6 +479,15 @@ local function Paint(bar, state, look)
 	end
 end
 
+-- (The cast's own duration, secret or not, onto the timer: under pcall.)
+local function DurationText(timer, unit)
+	local duration = _G.UnitCastingDuration and _G.UnitCastingDuration(unit)
+	if not duration and _G.UnitChannelDuration then
+		duration = _G.UnitChannelDuration(unit)
+	end
+	timer:SetFormattedText("%.1f", duration:GetRemainingDuration())
+end
+
 -- The seconds left, when the game will say (its numbers can be secret in
 -- fights): hidden otherwise.
 local function UpdateTimer(bar, state)
@@ -495,23 +504,25 @@ local function UpdateTimer(bar, state)
 	if type(value) == "number" and type(most) == "number" and Known(value) and Known(most) and most > 0 then
 		local left = (ns.Flag(bar.channeling) and value) or (most - value)
 		if left >= 0 and state.kind ~= "stop" then
-			timer:SetFormattedText("%.1f", left)
+			-- (Written only as the tenth it shows changes: the same "%.1f" every
+			-- frame for a tenth of a second before. 2026-12-03, fights;
+			-- ns.perfOld.castHook: every frame.)
+			local tenth = math.floor(left * 10 + 0.5)
+			if tenth ~= state.timerTenth or not timer:IsShown() or (ns.perfOld and ns.perfOld.castHook) then
+				timer:SetFormattedText("%.1f", tenth / 10)
+				state.timerTenth = tenth
+			end
 			timer:Show()
 			return
 		end
 	end
+	state.timerTenth = nil
 	-- (Retail's are secret in fights, the bar's and its fill's too: the
 	-- cast's own duration then, secret, which the text can still take.)
 	local unit = bar.unit
 	if type(unit) == "string" and state.kind ~= "stop" then
-		local ok = pcall(function()
-			local duration = _G.UnitCastingDuration and _G.UnitCastingDuration(unit)
-			if not duration and _G.UnitChannelDuration then
-				duration = _G.UnitChannelDuration(unit)
-			end
-			timer:SetFormattedText("%.1f", duration:GetRemainingDuration())
-		end)
-		if ok then
+		-- (A function made once, not a closure every frame.)
+		if pcall(DurationText, timer, unit) then
 			timer:Show()
 			return
 		end
@@ -1443,15 +1454,45 @@ local function Restyle(bar)
 	if not active then
 		states[bar].on = false
 	end
+	if states[bar] then states[bar].lookStamp = nil end -- (its look asked afresh: each cast's events come here)
+end
+
+-- The bar's look, kept between its events (2026-12-03, fights: Look and its
+-- timer setting were asked every frame of every cast bar shown, through two
+-- lookup proxies). Asked afresh at the bar's next event or show (Restyle), on a
+-- settings bump (a profile, a theme, a test), and every frame while our
+-- settings window or Style Studio is open (anything can change there).
+local function KeptLook(bar, state)
+	local stamp = ns.settingsStamp
+	local canvases = ns.shownSettingsCanvases
+	local open = (canvases and next(canvases) ~= nil) or (ns.StudioOpen and ns.StudioOpen()) or false
+	if open or state.lookStamp ~= stamp then
+		state.lookStamp = not open and stamp or nil
+		state.look = Look(barIds[bar] or "PLATE")
+		state.timerOn = state.look.plateCastTimer and true or false
+	end
+	return state.look, state.timerOn
 end
 
 local onEvent = ns.Profiled("Plate cast bar style", Restyle)
 local onUpdate = ns.Profiled("Plate cast bar style update", function(bar)
 	local state = states[bar]
+	local probe = ns.plateCastProbe -- (bench perf fightcost: which bars run, and how many restyled)
+	if probe then
+		local id = barIds[bar] or "PLATE"
+		probe[id] = (probe[id] or 0) + 1
+		if state and state.on then probe[id .. " on"] = (probe[id .. " on"] or 0) + 1 end
+	end
 	if not (state and state.on) then
 		return
 	end
-	local look = Look(barIds[bar] or "PLATE")
+	local look, timerOn
+	if ns.perfOld and ns.perfOld.castHook then
+		look = Look(barIds[bar] or "PLATE")
+		timerOn = look.plateCastTimer
+	else
+		look, timerOn = KeptLook(bar, state)
+	end
 	-- (What's cast can change mid-cast: an interrupt, a shield coming up.)
 	if state.filled then
 		local kind = CastKind(bar)
@@ -1459,7 +1500,7 @@ local onUpdate = ns.Profiled("Plate cast bar style update", function(bar)
 			Paint(bar, state, look)
 		end
 	end
-	if look.plateCastTimer then
+	if timerOn then
 		UpdateTimer(bar, state)
 	end
 end)

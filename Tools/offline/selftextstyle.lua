@@ -552,6 +552,58 @@ Check("a staying crit sits out of the hits' way", math.abs(held.x - passing.x) >
 	("%s vs %s"):format(tostring(held.x), tostring(passing.x)))
 Fresh()
 
+-- 16. The board sets only what changed (2026-12-03, fights): a run of
+-- texts (popping and staying crits, plain hits, fading, retired, pooled again,
+-- the Shoulder Cam's spot moving) frame by frame, old (ns.perfOld.selfTextBoard:
+-- every call every frame) and new: every text's place, alpha and scale the same
+-- after every frame, and fewer calls.
+do
+	local function Run(old)
+		ns.perfOld = old and { selfTextBoard = true } or nil
+		db.selfTextMotion, db.selfTextMerge, db.selfTextSide, db.selfTextSticky = "pop", false, "free", true
+		ns.SelfTextScreenBoard.youX = nil -- (each run from the same spot: the last one's eased spot stays)
+		local calls, frames = 0, {}
+		local counted = {}
+		local function Count(fs)
+			if counted[fs] then return end
+			counted[fs] = true
+			for _, name in ipairs({ "ClearAllPoints", "SetPoint", "SetAlpha", "SetTextScale" }) do
+				local real = fs[name]
+				fs[name] = function(...) calls = calls + 1 return real(...) end
+			end
+		end
+		local texts = {}
+		for step = 1, 140 do
+			if step == 1 or step == 30 or step == 60 or step == 95 then
+				texts[#texts + 1] = ns.SelfTextSample("-" .. step, "damage", step % 2 == 1)
+				texts[#texts + 1] = ns.SelfTextSample("+" .. step, "heal", false)
+			end
+			shift = step < 70 and 0 or 200 -- (the Shoulder Cam swapped sides mid-run)
+			for _, fs in ipairs(made) do Count(fs) end
+			Frame(0.02)
+			local snap = {}
+			for _, fs in ipairs(texts) do
+				snap[#snap + 1] = ("%s %.3f %.3f %.3f %.3f"):format(tostring(fs.shown), fs.x or 0, fs.y or 0, fs.alpha or 0,
+					fs.scale or 0)
+			end
+			frames[step] = table.concat(snap, "|")
+		end
+		ns.perfOld = nil
+		shift = 0
+		Fresh()
+		return frames, calls
+	end
+	local oldFrames, oldCalls = Run(true)
+	local newFrames, newCalls = Run(false)
+	local same, first = 0, nil
+	for step = 1, #oldFrames do
+		if oldFrames[step] == newFrames[step] then same = same + 1 elseif not first then first = step end
+	end
+	Check("board: the same place, alpha and scale every frame, old and new", same == #oldFrames,
+		("%d of %d frames, first apart %s"):format(same, #oldFrames, tostring(first)))
+	Check("board: fewer calls (only what changed)", newCalls < oldCalls * 0.6, ("%d calls, old %d"):format(newCalls, oldCalls))
+end
+
 -- 12. The page builds, its controls refresh.
 do
 	local kit, controls = ns.lowHealthKit, {}

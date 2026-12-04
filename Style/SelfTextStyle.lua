@@ -355,6 +355,7 @@ local function Show(board, words, group, crit, r, g, b)
 	end
 	board.live[#board.live + 1] = text
 	text:SetAlpha(1)
+	text.atAlpha, text.atScale = 1, nil -- (Update sets only what changed: its scale asked afresh)
 	text:Show()
 	board.layer:Show()
 	if not board.preview then
@@ -398,6 +399,12 @@ local function Update(board, elapsed)
 	local life = math.max(0.3, db.selfTextLife or 1.6)
 	local fade = math.max(0.05, math.min(0.98, db.selfTextFade or 0.6))
 	local now = GetTime()
+	-- (Only what changed is set: a text's one point (CENTER, nothing else is
+	-- ever set on it) moved in place, its alpha while it fades, its scale
+	-- while a crit pops. Every call every frame was ~0.045 ms a frame in a
+	-- fight with numbers up 80% of it (bench perf otherloops, q866c,
+	-- 2026-12-03). ns.perfOld.selfTextBoard: every call, as before.)
+	local old = ns.perfOld and ns.perfOld.selfTextBoard
 	for index = #board.live, 1, -1 do
 		local text = board.live[index]
 		local own = text.sticky and life + STICK or life
@@ -412,13 +419,35 @@ local function Update(board, elapsed)
 			-- (A board's own middle spot: the preview frames you big, its middle
 			-- is your chest; the game draws above your head.)
 			if text.middle then x, y = dx, (board.middleY or MIDDLE_Y) + dy end
-			text:ClearAllPoints()
-			text:SetPoint("CENTER", board.anchor, "CENTER", x * board.scale, y * board.scale)
-			text:SetAlpha(t < fade and 1 or (1 - t) / (1 - fade))
-			-- (Pop: a crit starts twice its size and settles.)
+			x, y = x * board.scale, y * board.scale
+			local alpha = t < fade and 1 or (1 - t) / (1 - fade)
+			local scale = 1
 			if text.SetTextScale then
+				-- (Pop: a crit starts twice its size and settles.)
 				local grow = t * own
-				text:SetTextScale(text.motion == "pop" and text.crit and grow < POP_TIME and (2 - grow / POP_TIME) or 1)
+				scale = text.motion == "pop" and text.crit and grow < POP_TIME and (2 - grow / POP_TIME) or 1
+			end
+			if old then
+				text:ClearAllPoints()
+				text:SetPoint("CENTER", board.anchor, "CENTER", x, y)
+				text:SetAlpha(alpha)
+				if text.SetTextScale then text:SetTextScale(scale) end
+				text.atX, text.atY, text.atAnchor, text.atAlpha, text.atScale = nil, nil, nil, nil, nil
+			else
+				if text.atX ~= x or text.atY ~= y or text.atAnchor ~= board.anchor then
+					-- (A new text has no point yet; one from the pool keeps its CENTER, moved.)
+					if text.atAnchor == nil then text:ClearAllPoints() end
+					text:SetPoint("CENTER", board.anchor, "CENTER", x, y)
+					text.atX, text.atY, text.atAnchor = x, y, board.anchor
+				end
+				if text.atAlpha ~= alpha then
+					text:SetAlpha(alpha)
+					text.atAlpha = alpha
+				end
+				if text.SetTextScale and text.atScale ~= scale then
+					text:SetTextScale(scale)
+					text.atScale = scale
+				end
 			end
 		end
 	end

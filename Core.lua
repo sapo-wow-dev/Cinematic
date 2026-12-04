@@ -4674,11 +4674,26 @@ function idleTick.Note(now, cinematic, fight, wakeEvent)
 		-- (busyHard: only a hard wake, CineMode and the fight as they were: for
 		-- /cine debug perf settlecheck's log. Every hold lets go alike, SettleDone.)
 		idleTick.busyHard = cinematic == idleTick.cine and fight == idleTick.fight
+		-- (In a fight, a cast's or your target's hold only till the second half
+		-- has run once after it: FIGHT_WAKE, SettleDone.)
+		idleTick.busyShort = idleTick.busyHard and fight and idleTick.FIGHT_WAKE[wakeEvent] or nil
 		idleTick.cine, idleTick.fight = cinematic, fight
 		idleTick.busyUntil, idleTick.busyAt = now + idleTick.Settle(), now
 		idleTick.busyWhy = hard and wakeEvent or "CineMode or a fight changed"
 	end
 end
+-- In a fight, these wakes' holds end as soon as the second half has run once
+-- after them (it marks what they started: your target's plate, the ready
+-- icons) and nothing moves, not SETTLE_GRACE later: with a cast every second
+-- or two, each start, stop and target change held the full pace 0.2 s, about
+-- half the fight's frames (run q9f9c, 2026-12-03: 70 ticks a second, 0.23 ms
+-- a frame, "settling: UNIT_SPELLCAST_START" 27 frames a second). A fade they
+-- start later is still caught: the second half runs every CINE in a fight,
+-- and Held takes the pace back once something moves. ns.perfOld.castHold:
+-- SETTLE_GRACE, as before.
+idleTick.FIGHT_WAKE = { UNIT_SPELLCAST_START = true, UNIT_SPELLCAST_STOP = true, UNIT_SPELLCAST_CHANNEL_START = true,
+	UNIT_SPELLCAST_CHANNEL_STOP = true, UNIT_SPELLCAST_INTERRUPTED = true, PLAYER_TARGET_CHANGED = true,
+	PLAYER_FOCUS_CHANGED = true }
 -- A hard wake's hold (your target, focus, a cast, the place...) ends once,
 -- SETTLE_GRACE after it, nothing is moving: no frame fading, nothing of the
 -- second half's (plates, tint, letterbox, music, ready icons: RestMoving).
@@ -4694,8 +4709,16 @@ end
 -- fade time + 0.5 s, fading or not. (ns.perfOld.settle: as before 7bd34667.)
 idleTick.SETTLE_GRACE = 0.2
 function idleTick.SettleDone(now)
-	if now - (idleTick.busyAt or now) < idleTick.SETTLE_GRACE
-		or not ns.framesSettled or ns.framesFadeOnly or (ns.perfOld and ns.perfOld.settle) then
+	local since = now - (idleTick.busyAt or now)
+	local short = idleTick.busyShort and not (ns.perfOld and ns.perfOld.castHold)
+	if short then
+		-- (The second half run since the wake: its tick's run, the frame after.)
+		local rest = idleTick.rest
+		if not (rest and rest.ranAt and rest.ranAt > (idleTick.busyAt or now)) then return false end
+	elseif since < idleTick.SETTLE_GRACE then
+		return false
+	end
+	if not ns.framesSettled or ns.framesFadeOnly or (ns.perfOld and ns.perfOld.settle) then
 		return false
 	end
 	return idleTick.RestMoving() == nil
@@ -4722,8 +4745,8 @@ function idleTick.NoteEffects(now, wanted)
 	for _, key in ipairs(GRID_EFFECTS) do
 		if was[key] ~= wanted[key] then
 			was[key] = wanted[key]
-			-- (busyAt: its own grace, not the last change's, SettleDone.)
-			idleTick.busyUntil, idleTick.busyAt = now + idleTick.Settle(), now
+			-- (busyAt: its own grace, not the last change's, SettleDone; the whole grace, not a fight wake's.)
+			idleTick.busyUntil, idleTick.busyAt, idleTick.busyShort = now + idleTick.Settle(), now, nil
 		end
 	end
 end

@@ -88,6 +88,13 @@
 --                 (ms, KB, asks), then the mouse walking onto a faded frame,
 --                 old (ns.perfOld.hover) and new twice: ticks, cursor reads,
 --                 probes and passes a second, our ms a frame, the hover's delay
+--  fightcost      a fight you start (a dummy or any mob, hands off after): the
+--                 fixed loops' and the update tick's ms a frame and the tick's
+--                 runs a second, with the 2026-12-03 fight fixes turned back
+--                 (ns.perfOld) and as they are, 12 alternating 2 s windows;
+--                 our whole ms a frame beside them; then 10 s recorded:
+--                 each part's ms a frame, calls a second, ms a call, KB a
+--                 second; which cast bars run their per-frame hook
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -3257,6 +3264,180 @@ ns.TestKit.Define({
 				if still.frames > 0 then
 					r:Verdict(#names > 0, ("loops timed: %d outside the update tick"):format(#names))
 				end
+			end },
+		-- A fight's cost, 2026-12-03 (the fight fixes: the Text on You board,
+		-- the combat text numbers' step and the plate cast bars' hook set only
+		-- what changed; the target colors' every-frame painter put away; the
+		-- update tick's hold after a cast or target change in a fight let go once
+		-- its second half ran). In a fight you start: 12 short windows, the fixes
+		-- turned back (ns.perfOld) and as they are, alternating old-new-new-old
+		-- so the fight's swings land on both sides alike (run q9f9c: whole 5 s
+		-- windows swung 0.41 to 0.57 ms a frame, more than the fixes). Each
+		-- window times only the fixed loops (ns.loopAudit, by file) and the
+		-- update tick (its runs a second and ms a frame); our whole ms a frame
+		-- (the game's profiler) beside them. Then a normal CPU recording of 10 s:
+		-- each part's ms a frame, calls a second, ms a call and KB a second (what
+		-- the next fixes go by), and which cast bars ran their per-frame hook.
+		{ key = "fightcost", title = "a fight's cost by part, the 12-03 fight fixes old against new",
+			seconds = 70,
+			say = "In a fight or not; if not, start one when asked (a training dummy, or any mob: a few near is better), "
+				.. "then hands off: auto attack keeps it going about 45 s.",
+			run = function(r)
+				-- (Started where you are: a fight already on is measured as it is.
+				-- Run q3814 skipped here, started mid-fight.)
+				if ns.loopAudit then return r:Skip("another loop measure is running") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+					and Enum.AddOnProfilerMetric.LastTime
+				local OLD = { selfTextBoard = true, ctStep = true, castHook = true, castHold = true }
+				local TICK = "Core.lua main tick"
+				-- (The fixed loops' files: each loop of theirs set with ns.SetOnUpdate,
+				-- ns.FeatureLoop or ns.HookOnUpdate, timed by the file:line that set it.)
+				local FILES = { "SelfTextStyle.lua", "CombatTextStyle.lua", "PlateCastStyle.lua", "PlateParts.lua" }
+				local function FileOf(label)
+					local file = tostring(label):match("([%w_]+%.lua)")
+					for _, f in ipairs(FILES) do if f == file then return f end end
+				end
+				local sides = { old = { frames = 0, fightFrames = 0, seconds = 0, tickMs = 0, tickRuns = 0, files = {},
+					probe = {}, us = 0, usN = 0, windows = 0 }, new = { frames = 0, fightFrames = 0, seconds = 0, tickMs = 0,
+					tickRuns = 0, files = {}, probe = {}, us = 0, usN = 0, windows = 0 } }
+				local dropped = 0
+				local function Window(side, seconds)
+					local frames, fighting, sum, counted = 0, 0, 0, 0
+					ns.perfOld = side == "old" and OLD or nil
+					if ns.WakeTick then ns.WakeTick("bench") end
+					r:Sleep(0.25) -- (the switch settled: not counted)
+					ns.plateCastProbe = {}
+					local reader = CreateFrame("Frame")
+					ns.perfLoopsReader = reader -- (putBack: a step cut short stops it, and the audit)
+					reader:SetScript("OnUpdate", function()
+						frames = frames + 1
+						if InCombatLockdown() then fighting = fighting + 1 end
+						if metric then
+							local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
+							if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+								sum, counted = sum + value, counted + 1
+							end
+						end
+					end)
+					ns.loopAudit = {}
+					r:Sleep(seconds)
+					local audit = ns.loopAudit or {}
+					ns.loopAudit = nil
+					reader:SetScript("OnUpdate", nil)
+					ns.perfLoopsReader = nil
+					ns.perfOld = nil
+					local probe = ns.plateCastProbe or {}
+					ns.plateCastProbe = nil
+					-- (Only a window held in the fight throughout counts.)
+					if frames == 0 or fighting < frames then dropped = dropped + 1 return end
+					local s = sides[side]
+					s.windows, s.frames, s.seconds = s.windows + 1, s.frames + frames, s.seconds + seconds
+					s.us, s.usN = s.us + sum, s.usN + counted
+					local tick = audit[TICK]
+					if tick then s.tickMs, s.tickRuns = s.tickMs + tick.ms, s.tickRuns + tick.calls end
+					for label, row in pairs(audit) do
+						local file = FileOf(label)
+						if file then
+							local f = s.files[file] or { ms = 0, calls = 0, kb = 0 }
+							s.files[file] = f
+							f.ms, f.calls, f.kb = f.ms + row.ms, f.calls + row.calls, f.kb + (row.kb or 0)
+						end
+					end
+					for id, count in pairs(probe) do s.probe[id] = (s.probe[id] or 0) + count end
+				end
+				if not InCombatLockdown() then
+					r:Prompt("Your turn. Start a fight (a training dummy, or any mob), then hands off: auto attack keeps it going.")
+					if not Within(r, 300, InCombatLockdown) then return r:Skip("no fight started in 5 minutes") end
+				end
+				r:Prompt("Hands off: the fight measured about 45 s.", nil, 50, nil, true)
+				r:Sleep(2) -- (its fade in done)
+				local SECONDS, ORDER = 2, { "old", "new", "new", "old", "old", "new", "new", "old", "old", "new", "new", "old" }
+				for _, side in ipairs(ORDER) do
+					if not InCombatLockdown() then break end
+					Window(side, SECONDS)
+				end
+				for name, s in pairs(sides) do
+					local n = math.max(1, s.frames)
+					local secs = math.max(0.001, s.seconds)
+					local parts, total = {}, 0
+					for _, file in ipairs(FILES) do
+						local f = s.files[file]
+						if f then
+							total = total + f.ms / n
+							parts[#parts + 1] = ("%s %.4f ms a frame, %.1f runs a second, %.1f KB a second"):format(file, f.ms / n,
+								f.calls / secs, f.kb / secs)
+						end
+					end
+					s.fixed, s.tick, s.tickPerSecond = total, s.tickMs / n, s.tickRuns / secs
+					s.usMs = s.usN > 0 and s.us / s.usN or nil
+					local bars = {}
+					for id, count in pairs(s.probe) do bars[#bars + 1] = ("%s %.1f"):format(id, count / secs) end
+					table.sort(bars)
+					r:Log(("%s: %d windows, %.0f fps; the fixed loops %.4f ms a frame; the update tick %.4f ms a frame, %.1f "
+						.. "runs a second; us %s ms a frame (the game's profiler); cast bar hooks a second: %s"):format(name,
+						s.windows, s.frames / secs, total, s.tick, s.tickPerSecond, s.usMs and ("%.3f"):format(s.usMs) or "?",
+						#bars > 0 and table.concat(bars, ", ") or "none"))
+					for _, line in ipairs(parts) do r:Log("    " .. line) end
+				end
+				local old, new = sides.old, sides.new
+				r:Log(("ANSWER in a fight, the fixed loops and the tick: %.4f ms a frame (old %.4f), the tick %.1f runs a "
+					.. "second (old %.1f); us %s (old %s); windows %d new, %d old, %d dropped (out of the fight)"):format(
+					(new.fixed or 0) + (new.tick or 0), (old.fixed or 0) + (old.tick or 0), new.tickPerSecond or 0,
+					old.tickPerSecond or 0, new.usMs and ("%.3f"):format(new.usMs) or "?",
+					old.usMs and ("%.3f"):format(old.usMs) or "?", new.windows, old.windows, dropped))
+				-- (The recording: its wrappers' cost is in it, apart from the windows above.)
+				local summary
+				if ns.StartProfile and InCombatLockdown() then
+					local before = ns.lastProfile
+					ns.StartProfile(15, true, false)
+					r:Sleep(10)
+					summary = StopQuiet(before)
+				end
+				if summary then
+					local fps = summary.fps or 0
+					local rows = {}
+					for _, row in ipairs(summary.sections or {}) do
+						rows[#rows + 1] = row
+						for _, child in ipairs(row.children or {}) do
+							rows[#rows + 1] = { name = "  > " .. child.name, ms = child.ms, calls = child.calls, kb = child.kb,
+								worst = child.worst }
+						end
+					end
+					table.sort(rows, function(a, b) return (a.ms or 0) > (b.ms or 0) end)
+					r:Log(("ANSWER recorded in the fight: %.3f ms a frame in the rows at %.0f fps, %.1f KB a second"):format(
+						summary.total or 0, fps, summary.kb or 0))
+					for i = 1, math.min(40, #rows) do
+						local row = rows[i]
+						local calls = row.calls or 0
+						r:Log(("  %s: %.4f ms a frame, %.1f calls a second, %.3f ms a call, %.1f KB a second, worst %.2f ms")
+							:format(row.name, row.ms or 0, calls * fps, calls > 0 and (row.ms or 0) / calls or 0, row.kb or 0,
+								row.worst or 0))
+					end
+					local counts = {}
+					for name, perFrame in pairs(summary.counts or {}) do
+						if perFrame * fps >= 0.2 then counts[#counts + 1] = ("%s %.1f"):format(name, perFrame * fps) end
+					end
+					table.sort(counts)
+					r:Log("  counts a second: " .. (#counts > 0 and table.concat(counts, "; ") or "none"))
+				else
+					r:Log("no recording (the fight ended, or no profiler)")
+				end
+				local client, build = Client()
+				Save({ step = "fightcost", label = "a fight's cost, the 12-03 fight fixes", at = time(), client = client,
+					build = build, oldFixed = old.fixed, newFixed = new.fixed, oldTick = old.tick, newTick = new.tick,
+					oldTickPerSecond = old.tickPerSecond, newTickPerSecond = new.tickPerSecond, oldMs = old.usMs, newMs = new.usMs,
+					windows = { old = old.windows, new = new.windows, dropped = dropped } })
+				if old.windows < 3 or new.windows < 3 then
+					return r:Skip(("the fight held through %d old and %d new windows, 3 each needed (start a dummy fight)")
+						:format(old.windows, new.windows))
+				end
+				r:Verdict(new.fixed < old.fixed, ("in a fight, the fixed loops cheaper: %.4f vs %.4f ms a frame"):format(new.fixed,
+					old.fixed))
+				r:Verdict(new.tickPerSecond < old.tickPerSecond, ("in a fight, the update tick runs less: %.1f vs %.1f a second")
+					:format(new.tickPerSecond, old.tickPerSecond))
+				r:Verdict(new.fixed + new.tick < old.fixed + old.tick, ("in a fight, the fixed loops and the tick cheaper: %.4f "
+					.. "vs %.4f ms a frame"):format(new.fixed + new.tick, old.fixed + old.tick))
 			end },
 		-- Standing still asleep, 2026-12-03 (the rest sleep): at rest nothing
 		-- of ours may wake every frame, and what runs at all runs for a reason

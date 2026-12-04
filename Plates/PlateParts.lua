@@ -2992,6 +2992,11 @@ do
 	function paintTimer.Tick()
 		paintTimer.pending = false
 		if not next(tints) or (ns.perfOld and (ns.perfOld.targetPaint or ns.perfOld.targetTimer)) then return end
+		-- (The old way's every-frame painter left shown (a bench's old window
+		-- ended with a plate tinted): it painted every frame, unthrottled, on
+		-- top of this timer. Run q866c's new fight window, 2026-12-03: 0.018 ms
+		-- a frame, every frame.)
+		if painter:IsShown() then painter:Hide() end
 		PaintAll()
 		paintTimer.pending = true
 		ns.TimedAfter("Plates/PlateParts.lua", PAINT_EVERY, paintTimer.Tick)
@@ -3012,6 +3017,7 @@ do
 	function paintTimer.Once()
 		if paintSoon and next(tints) then PaintAll() end
 	end
+	function paintTimer.PainterShown() return painter:IsShown() end -- (the offline test)
 	ns.plateTargetPaint = paintTimer -- (the offline test)
 
 	-- A plate's colors given back as they were.

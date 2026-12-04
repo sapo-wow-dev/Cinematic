@@ -185,6 +185,25 @@ Check(tinted and not left, "fixed, Forever's order: the target's colors given ba
 tinted, left = TintCase(false, false)
 Check(tinted and not left, "fixed, no removal heard: given back as the frame's next plate arrives")
 
+-- (2026-12-03, run q866c: a plate tinted under the old way (ns.perfOld.targetPaint,
+-- a bench's old window) showed the every-frame painter; the new way's timer
+-- left it shown, so it painted every frame, unthrottled, on top. The timer's
+-- next tick puts it away.)
+do
+	n = n + 1
+	local frame, plate = NewFrame(), NewPlate()
+	local unit = "nameplate" .. (n * 2)
+	Arrive(plate, frame, unit)
+	ns.perfOld = { targetPaint = true }
+	pcall(ns.platePartsTint.Set, plate, 1, unit, { bar = "target", name = "target" })
+	local shownOld = ns.plateTargetPaint.PainterShown()
+	ns.perfOld = nil
+	pcall(ns.plateTargetPaint.Tick)
+	Check(shownOld and not ns.plateTargetPaint.PainterShown(),
+		"target colors: the old way's every-frame painter put away by the new timer's tick")
+	Leave(plate, unit, true)
+end
+
 -- The second line (guild or title, PlateGuild.lua): made on the plate's unit
 -- frame of then, moved onto its frame of now, which the pool can change.
 -- luacheck: push ignore 121 122
