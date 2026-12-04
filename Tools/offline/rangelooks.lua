@@ -186,6 +186,68 @@ Check(A(F.corners[1]) > 0.5, "the plate: brackets")
 Check(F.warm.TOP:IsShown() and A(F.haze) == 0 and not F.topGlow:IsShown() and A(F.barTop) == 0,
 	"the edges: the warm edge only (gradients shown, not faded: rule forever.texture.gradient-keeps-alpha)")
 Check(RL.State().hung, "hung on the target's plate")
+-- The level box (the user's screenshot 2026-12-04: Goretusk's "14" box sat
+-- outside the brackets): the holder's right side hangs on it while it shows,
+-- its top lifted by half the box's extra height; back to the bar alone when
+-- it hides, fades to 0, or the Layout tab hangs it elsewhere or moves it left.
+-- (Positions error as on Forever's plates, rule forever.plate.getpoint-restricted:
+-- run qca93 read none and fell back to the bar. Sizes read plain.)
+do
+	local bar, uf = plate.UnitFrame.healthBar, plate.UnitFrame
+	local function Sized(f, w, h)
+		rawset(f, "GetWidth", function() return w end); rawset(f, "GetHeight", function() return h end)
+		for _, m in ipairs({ "GetLeft", "GetRight", "GetTop", "GetBottom", "GetCenter", "GetRect" }) do
+			rawset(f, m, function() error("Can't measure restricted regions") end)
+		end
+	end
+	Sized(bar, 207.5, 15.83)
+	local box = CreateFrame("Frame", nil, uf)
+	Sized(box, 35, 20.83)
+	box:Show()
+	local boxAlpha = 1
+	rawset(box, "GetAlpha", function() return boxAlpha end)
+	uf.PlayerLevelDiffFrame = box
+	-- (Wake: what a new target, plate or range answer does; at rest nothing's drawn.)
+	local function Settle() RL.Wake(); Run(0.2) end
+	local function Right() local s2 = RL.State() return s2.plateRight, s2.plateLift end
+	local function Name(f) return f == box and "box" or f == bar and "bar" or tostring(f) end
+	Settle()
+	local right, lift = Right()
+	Check(right == box and lift and math.abs(lift - 2.5) < 0.01,
+		("level box shown: the brackets' right side on the box, top up 2.5 (%s, %s; error %s)"):format(
+		Name(right), tostring(lift), tostring(RL.State().placeError)))
+	Check(RL.State().hung and A(F.corners[1]) > 0.5, "level box shown: still hung, brackets on")
+	boxAlpha = 0
+	Settle()
+	Check(Right() == bar, "level box faded out: the bar alone (" .. Name(Right()) .. ")")
+	boxAlpha = 1
+	box:Hide()
+	Settle()
+	Check(Right() == bar, "level box hidden: the bar alone")
+	box:Show()
+	-- The Layout tab: the box hung on another part, or moved left: the bar
+	-- alone; nudged right or up, or resized: still round the box.
+	local kept = { ns.PlateLayoutActive, ns.PlateLayoutFor, ns.PlateLayoutPart }
+	local part = {}
+	ns.PlateLayoutActive = function() return true end
+	ns.PlateLayoutFor = function() return { parts = { level = part } } end
+	ns.PlateLayoutPart = function(layout, key) return layout and layout.parts[key] end
+	for _, case in ipairs({
+		{ { to = "marker", side = "left" }, bar, "hung on the marker" }, { { x = -30 }, bar, "moved 30 left" },
+		{ { x = 12, y = 4, scale = 1.3 }, box, "nudged right and up, bigger" },
+	}) do
+		wipe(part)
+		for k, v in pairs(case[1]) do part[k] = v end
+		Settle()
+		Check(Right() == case[2], ("level box %s (Layout tab): the brackets on the %s (%s)"):format(
+			case[3], Name(case[2]), Name(Right())))
+	end
+	ns.PlateLayoutActive, ns.PlateLayoutFor, ns.PlateLayoutPart = kept[1], kept[2], kept[3]
+	box:Hide()
+	uf.PlayerLevelDiffFrame = nil
+	Settle()
+	Check(A(F.corners[1]) > 0.5 and RL.State().hung, "the brackets still on after the box checks")
+end
 -- Each other choice on its own, two steps out.
 for _, each in ipairs({
 	{ "rangeLookEdgeHaze", function() return A(F.haze) > 0.3 and not F.warm.TOP:IsShown() end, "focus pull alone" },

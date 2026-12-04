@@ -551,12 +551,32 @@ end
 
 -- The plate holder placed on the bar (only on it: anything hung on a plate
 -- may only depend on that plate, rule forever.plate.line-end-not-ours).
--- bar: the plate's bar (or the preview's).
-local function PlacePlate(rig, bar)
+-- bar: the plate's bar (or the preview's); box: its level box when shown
+-- (Forever's sits right of the bar, 35x21 round a 16 tall bar), the holder
+-- then reaching round it too: its right side on the box, its top lifted by
+-- half the box's extra height. Anchors and sizes only: a plate's positions
+-- can't be read (GetLeft/GetRight error, rule forever.plate.getpoint-restricted);
+-- sizes can (rule forever.plate.health-fill-look). Read once per hang. Assumes
+-- the box right of the bar (the game's place): moved left by the Layout tab,
+-- the holder can't tell, positions unreadable.
+local function Taller(bar, box, plate)
+	local bh, xh = bar:GetHeight() * bar:GetEffectiveScale(), box:GetHeight() * box:GetEffectiveScale()
+	local s = plate:GetEffectiveScale()
+	if issecretvalue and (issecretvalue(bh) or issecretvalue(xh) or issecretvalue(s)) then return 0 end
+	return s > 0 and math.max(0, (xh - bh) / 2 / s) or 0
+end
+local function PlacePlate(rig, bar, box)
 	local plate = rig.plate
+	local right, lift = bar, 0
+	if box then
+		right = box
+		local ok, up = pcall(Taller, bar, box, plate)
+		lift = ok and up or 0
+	end
+	rig.plateRight, rig.plateLift = right, lift -- (for the tests)
 	plate:ClearAllPoints()
-	plate:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
-	plate:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+	plate:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, lift)
+	plate:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 0, 0)
 	for i = 1, 4 do rig.corners[i]:ClearAllPoints() end
 end
 
@@ -1287,6 +1307,28 @@ local function BarOf(plate)
 	if not uf then return nil end
 	return uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar) or uf.name or uf
 end
+-- The plate's level box while it shows (not faded out by the Nameplate
+-- page), else nil. Every frame while hung: two plain reads, no garbage.
+local function LevelBoxOf(plate)
+	local box = plate.UnitFrame and plate.UnitFrame.PlayerLevelDiffFrame
+	if not box then return nil end
+	local ok, shown = pcall(box.IsVisible, box)
+	if not ok or not shown or (issecretvalue and issecretvalue(shown)) then return nil end
+	local okA, a = pcall(box.GetAlpha, box)
+	if not okA or type(a) ~= "number" or (issecretvalue and issecretvalue(a)) or a <= 0.05 then return nil end
+	return box
+end
+local boxOf -- (the level box the holder reaches round now, or nil)
+-- Whether the Nameplate Layout tab hangs the level box elsewhere or moves it
+-- left: then it may not be right of the bar, and the holder stays on the bar.
+-- (Per hang, not per frame: a few table reads.)
+local function LevelBoxMovedOff()
+	if not (ns.PlateLayoutActive and ns.PlateLayoutActive() and ns.PlateLayoutFor and ns.PlateLayoutPart) then return false end
+	local kind = ns.PlateLayoutKindOf and ns.PlateLayoutKindOf("target")
+	local part = ns.PlateLayoutPart(ns.PlateLayoutFor(kind), "level")
+	if not part then return false end
+	return part.to ~= nil or (tonumber(part.x) or 0) < 0
+end
 -- Hangs the screen's holder on the target's plate; false with none (or locked).
 local function Hang()
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
@@ -1296,17 +1338,18 @@ local function Hang()
 		plateOf = nil
 		return false
 	end
-	if plate == plateOf then return true end
+	local box = LevelBoxOf(plate)
+	if plate == plateOf and box == boxOf then return true end
 	local bar = BarOf(plate)
 	if not bar then return false end
-	local ok, err = pcall(PlacePlate, rig, bar)
+	local ok, err = pcall(PlacePlate, rig, bar, box and not LevelBoxMovedOff() and box or nil)
 	if not ok then
 		placeError = tostring(err)
 		ns.Log("range", "looks: can't hang on the plate: " .. placeError)
 		plateOf = nil
 		return false
 	end
-	plateOf = plate
+	plateOf, boxOf = plate, box
 	return true
 end
 
@@ -1892,7 +1935,7 @@ ns.RangeLooks = {
 			flash = live.flash, reticle = live.reticle, reticleLen = live.reticleLen, shownK = live.shownK,
 			retTop = live.retTop, retLock = live.retLock, retGlow = live.retGlow, plateShown = rig and rig.plate:IsShown() or false,
 			edgeShown = rig and rig.edge:IsShown() or false,
-			hung = plateOf ~= nil, placeError = placeError, breathedOut = breathedOut, leanShare = leanShare,
+			hung = plateOf ~= nil, plateRight = rig and rig.plateRight, plateLift = rig and rig.plateLift, placeError = placeError, breathedOut = breathedOut, leanShare = leanShare,
 			watching = driver:IsShown(), made = rig ~= nil, drawn = drawn, needSteps = needSteps,
 			listening = listening }
 	end,

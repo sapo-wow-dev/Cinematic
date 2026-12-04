@@ -1402,7 +1402,9 @@ ns.TestKit.Define({
 				{ "trail as an arc", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:arc") end, proven = "qa927 2026-12-03: three dots in an arc, rims" },
 				-- (The nameplate: Lock-on brackets only since 2026-12-03, the user: "keep the
 				-- corner option and remove the rest". Its dots, underline, name, dim and ripple: gone.)
-				{ "nameplate: brackets", { "rangeLookBrackets" }, proven = "qf9a3 2026-12-03: only the 8 corner pieces on the plate" },
+				-- (Proven qf9a3 2026-12-03: only the 8 corner pieces. Run again since
+				-- 2026-12-04: the brackets round the level box too.)
+				{ "nameplate: brackets", { "rangeLookBrackets" } },
 				{ "edge: warm, flash", { "rangeLookEdgeWarm", "rangeLookEdgeFlash" },
 					proven = "q8eba 2026-12-02: warm edge, flash, hidden when off" },
 				{ "edge: focus pull", { "rangeLookEdgeHaze" }, proven = "q8eba 2026-12-02: haze 0.80 / 0.27 / 0" },
@@ -1491,6 +1493,21 @@ ns.TestKit.Define({
 					end
 					r:Verdict(st.plateShown and lit == 8 and other == 0,
 						("the plate: only the brackets (%d corner pieces lit, %d other)"):format(lit, other))
+					-- (The user's screenshot 2026-12-04: Goretusk's level box "14"
+					-- sat outside the brackets. Now they reach round it: the right
+					-- side hung on it, the top lifted by half its extra height. Positions
+					-- can't be read on a plate (run qca93: "?"), so what it hangs on is
+					-- checked, and the shot shows it.)
+					local tp = C_NamePlate.GetNamePlateForUnit("target")
+					local box = tp and tp.UnitFrame and tp.UnitFrame.PlayerLevelDiffFrame
+					if box and box:IsVisible() and box:GetAlpha() > 0.05 then
+						local lst = RL.State()
+						r:Verdict(lst.plateRight == box and type(lst.plateLift) == "number" and lst.plateLift > 0,
+							("the brackets round the level box: right side on %s, top up %s (error %s)"):format(
+							lst.plateRight == box and "the box" or "the bar", tostring(lst.plateLift), tostring(lst.placeError)))
+					else
+						r:Log("  no level box shown on the target's plate: the brackets' reach round it not checked")
+					end
 				end
 				r:Shot(group[1] .. ": 3 steps out")
 				RH.FakeSteps(1, 3)
