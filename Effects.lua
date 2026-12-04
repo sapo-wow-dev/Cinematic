@@ -4867,6 +4867,11 @@ function ns.plates.FriendWants(suffix)
 		wants.targetNames = Wanted(rows.target, true, suffix, ticked)
 		wants.players = Wanted(rows.players, true, suffix, ticked)
 		wants.groupRows = Wanted(rows.group, true, suffix, ticked)
+		-- (Their Nameplates columns alone: out of CineMode no names are on
+		-- plates, so only those hold the plates there. Release review
+		-- 2026-12-03: a group's names held every friendly player's plate.)
+		wants.playersPlate = Wanted(rows.players, false, suffix, ticked)
+		wants.groupPlate = Wanted(rows.group, false, suffix, ticked)
 		wants.allies = ns.RECENT_ALLIES_ON and Wanted(rows.allies, true, suffix, ticked) or false
 		-- (Emote Vision's Nameplates tab: a stranger's buff names its caster,
 		-- and a guildie, ally or achiever is seen, only through a unit, a
@@ -4915,7 +4920,7 @@ function ns.plates.FriendPlayersHere(active)
 	end
 	ns.plates.FriendWants(suffix)
 	local wants = ns.plates.friendWants
-	return wants.players or (wants.groupRows and IsInGroup()) or false
+	return wants.playersPlate or (wants.groupPlate and IsInGroup()) or false
 end
 
 -- The game's Show Offscreen Nameplates in CineMode as Settings > General's
