@@ -308,3 +308,55 @@ Matrix.Run({
 		{ "part=giver state=picked", "read=yes" },
 	},
 })
+
+-- vision-toggle (release review 2026-12-03, card
+-- Tools/audits/2026-12-03-vision-toggle-bump.md): a vision turned on or off
+-- by its key, the wheel or the welcome window (ns.ToggleVision), or in the
+-- settings (its switch written, the settings bumped). Card Vision with Rare
+-- spotted ticked: the mouse listened to. Emote Vision with Someone buffs you:
+-- your buffs listened to. Seen: what's listened to right after.
+local function VisionEntry(setting)
+	for _, vision in ipairs(ns.VISION_LIST or {}) do
+		if vision.setting == setting then return vision end
+	end
+end
+local TOGGLED = {
+	card = { setting = "cards", tick = function(on) local key = CardKey("rare") if key then db[key] = on end end,
+		seen = function() return YesNo(Listens("CardMoments.lua", "UPDATE_MOUSEOVER_UNIT")) end },
+	emote = { setting = "emoteVision", tick = function(on) db.emoteVisionBuffs = on end,
+		seen = function() return YesNo(Listens("EmoteVision.lua", "UNIT_AURA")) end },
+}
+Matrix.Run({
+	name = "vision-toggle",
+	fixed = { client = client },
+	dims = {
+		{ "vision", { "card", "emote" } },
+		{ "by", { "settings", "key" } },
+		{ "to", { "on", "off" } },
+	},
+	cell = function(c)
+		local part = TOGGLED[c.vision]
+		Reset()
+		part.tick(true)
+		db[part.setting] = c.to == "off"
+		Settle()
+		if c.by == "settings" then
+			db[part.setting] = c.to == "on"
+			Settle()
+		else
+			local vision = VisionEntry(part.setting)
+			if not vision or not ns.ToggleVision then return "no toggle" end
+			ns.ToggleVision(vision, true)
+			ns.SyncFeatureLoops()
+		end
+		local out = "listening=" .. part.seen()
+		Reset()
+		Settle()
+		return out
+	end,
+	pins = {
+		-- (On: listening at once, however it was turned on. Off: not.)
+		{ "to=on", "listening=yes" },
+		{ "to=off", "listening=no" },
+	},
+})

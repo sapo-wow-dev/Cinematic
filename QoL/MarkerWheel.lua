@@ -850,6 +850,10 @@ local function ToggleVision(vision, quiet)
 	else
 		db[vision.setting] = true
 	end
+	-- (Written outside the settings window: every kept answer that reads it
+	-- asked again, its events listened to or let go now. Release review
+	-- 2026-12-03.)
+	if ns.BumpSettings then ns.BumpSettings() end
 	if vision.Apply then
 		vision.Apply()
 	end
