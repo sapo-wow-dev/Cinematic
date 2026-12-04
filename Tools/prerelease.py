@@ -119,6 +119,7 @@ OFFLINE_TESTS = [
     ("tooltip No wait for quest mobs with a secret unit (fights)", "Tools/offline/tooltipnowait.lua"),
     ("tooltip cut: same lines, a fraction of the garbage (quest titles kept)", "Tools/offline/tooltipcutgarbage.lua"),
     ("tooltip cut matrix: lines cut by tooltip and part", "Tools/offline/tooltipcutmatrix.lua"),
+    ("tooltipcut test's rows: a 4/15 objective whole, blanks counted", "Tools/offline/tooltipcutrows.lua"),
     ("You level up card: Cheer, Congratulate, Commend", "Tools/offline/youlevelemotes.lua"),
     ("Auto-Hide UI: Mouseover groups on, and back on for players on it", "Tools/offline/autohidemouseover.lua"),
     ("Cooldown Manager grid: place groups and cells", "Tools/offline/cooldowngrid.lua"),

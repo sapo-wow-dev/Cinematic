@@ -11,11 +11,9 @@
 --              the old code gave (only the tooltip's own unit); the wait
 --              state over 3 seconds and how often the tooltip was filled
 --              again; a screenshot of the tooltip (PASS/FAIL)
---   cutkb      out of a fight, the mouse on any unit: the game's refill 10
---              times with the old line cut and 10 with the new (garbage, ms,
---              lines shown), then the cut alone 20 times each (PASS/FAIL:
---              same lines, the cut under 4 KB and under half the old)
+--   3 cine     the fight check with CineMode on, every fill traced
 -- Into CinematicDB.tooltipNoWaitTestLog. Dev copy only.
+-- (/cine debug tooltipcut, the line cut's own test, is at the end of this file.)
 local _, ns = ...
 
 local function Secret(value) return issecretvalue ~= nil and issecretvalue(value) end
@@ -177,7 +175,6 @@ ns.TestKit.Define({
 	cineMode = true, -- (step cine wants it on; the fight steps don't care)
 	gamepad = false, -- (every step hovers with the mouse)
 	putBack = function(extra)
-		if ns.perfOld then ns.perfOld.tooltipCut = nil end -- (step cutkb's A/B, should it stop halfway)
 		if extra and extra.cineTurnedOn and ns.IsCineModeOn() then
 			pcall(Cinematic_ToggleCineMode)
 			return "CineMode off again"
@@ -238,78 +235,319 @@ ns.TestKit.Define({
 			ns.tooltipTrace = nil
 			r:Log("CineMode tooltip trace (Effects.lua): " .. (#trace > 0 and table.concat(trace, " | ") or "none"))
 		end },
-		{ key = "cutkb", title = "a hovered tooltip refilled: garbage and lines, old cut and new", run = function(r)
-			-- /perf 2026-12-04 (ledger row 41, card 2026-12-04-tooltip-cut-garbage.md):
-			-- every refill cut the lines again, reading the whole quest log each
-			-- time. Here the game's own refill (RefreshData: ProcessInfo, our
-			-- unit post-call, Show, our Show hook's cut, all in the call) runs 10
-			-- times with the old cut (ns.perfOld.tooltipCut) and 10 with the new,
-			-- then the cut alone 20 times each. Same lines shown, less garbage.
+	},
+})
+
+-- /cine debug tooltipcut: the Tooltips page's line cut (the lines it takes
+-- out of a tooltip), Dev copy only. In this file (not a new one) so a /reload
+-- loads it: a new TOC line needs the game restarted. Steps:
+--   cutkb      out of a fight, the mouse kept on any unit: the game's refill
+--              10 times with the old cut (ns.perfOld.tooltipCut) and 10 with
+--              the new (garbage, ms, rows shown), then the cut alone 20 times
+--              each (PASS/FAIL: same unit throughout, same rows, the cut under
+--              4 KB and under half the old). /perf 2026-12-04, ledger row 41.
+--   labels     out of a fight, the mouse kept on a mob you need for a quest,
+--              then one other unit: each data line's label and text, the rows
+--              shown, then the game's refill with its quest and threat lines
+--              skipped by a line pre-call (TooltipDataProcessor.AddLinePreCall)
+--              and again with nothing skipped (a design probe: skip lines
+--              before they're added? PASS/FAIL: lines skipped, each gone with
+--              no blank row, all back after). Its line hooks stay till /reload
+--              (the game can't take one out); a /reload after the test drops them.
+-- Into CinematicDB.tooltipCutTestLog.
+
+-- The tooltip's rows, one entry each { text, shown } (text "SECRET",
+-- "error" or nil), and how many are blank (nil, "" or spaces). Kept apart, not
+-- joined: a quest objective's "4/15" broke the joined rows' split (audit
+-- 2026-12-04). Offline: Tools/offline/tooltipcutrows.lua.
+local function TipRows(tooltip)
+	local rows = {}
+	local okN, count = pcall(tooltip.NumLines, tooltip)
+	for i = 1, okN and type(count) == "number" and count or 0 do
+		local left = _G["GameTooltipTextLeft" .. i]
+		local text, shown = "error", false
+		if left then
+			local okT, t = pcall(left.GetText, left)
+			text = not okT and "error" or Secret(t) and "SECRET" or t
+			local okS, s = pcall(left.IsShown, left)
+			shown = okS and s and true or false
+		end
+		rows[#rows + 1] = { text = text, shown = shown }
+	end
+	return rows
+end
+local function Blanks(rows)
+	local blanks = 0
+	for _, row in ipairs(rows) do
+		local t = row.text
+		if row.shown and (t == nil or (type(t) == "string" and not t:find("%S"))) then blanks = blanks + 1 end
+	end
+	return blanks
+end
+local function Shown(rows)
+	local out = {}
+	for _, row in ipairs(rows) do
+		if row.shown then out[#out + 1] = row.text == nil and "(blank)" or tostring(row.text) end
+	end
+	return out
+end
+local function SameRows(a, b)
+	local sa, sb = Shown(a), Shown(b)
+	if #sa ~= #sb then return false end
+	for i = 1, #sa do
+		if sa[i] ~= sb[i] then return false end
+	end
+	return true
+end
+local function Joined(rows) return table.concat(Shown(rows), " | ") end
+ns.TooltipCutTestRows = { Rows = TipRows, Blanks = Blanks, Same = SameRows, Joined = Joined } -- (offline)
+
+-- The hovered unit's name (line 1), nil when unreadable.
+local function TipName()
+	local okT, text = pcall(GameTooltipTextLeft1.GetText, GameTooltipTextLeft1)
+	return okT and type(text) == "string" and not Secret(text) and text or nil
+end
+-- The tooltip up out of a fight about a readable unit: its name, else nil.
+local function HoveredName()
+	if InCombatLockdown() or not GameTooltip:IsShown() then return nil end
+	local okU, _, unit = pcall(GameTooltip.GetUnit, GameTooltip)
+	if not (okU and type(unit) == "string" and not Secret(unit)) then return nil end
+	return TipName()
+end
+-- Still the same unit's tooltip, up.
+local function Still(name)
+	return name ~= nil and HoveredName() == name
+end
+
+-- The game's refill, n times, measured (garbage collection always back on,
+-- even on an error). Returns KB and ms a refill, how many ran, and whether
+-- the tooltip stayed on name's unit throughout.
+local function MeasureRefills(name, n)
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local kb, at, done, same = collectgarbage("count"), debugprofilestop(), 0, true
+	pcall(function()
+		for _ = 1, n do
+			if not Still(name) then same = false break end
+			GameTooltip:RefreshData()
+			done = done + 1
+		end
+	end)
+	local ms = debugprofilestop() - at
+	kb = collectgarbage("count") - kb
+	collectgarbage("restart")
+	if not Still(name) then same = false end
+	return done > 0 and kb / done or -1, done > 0 and ms / done or -1, done, same
+end
+-- The cut alone, n times on the tooltip as it is: KB a call.
+local function MeasureCut(n)
+	local _, unit = GameTooltip:GetUnit()
+	if not (type(unit) == "string" and not Secret(unit) and ns.TooltipLinesToCut) then return -1 end
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local before, done = collectgarbage("count"), 0
+	pcall(function()
+		for _ = 1, n do
+			ns.TooltipLinesToCut(GameTooltip, GameTooltip:NumLines(), unit)
+			done = done + 1
+		end
+	end)
+	local kb = collectgarbage("count") - before
+	collectgarbage("restart")
+	return done > 0 and kb / done or -1
+end
+
+-- The labels step's line hooks: added once a session, only for the labels it
+-- skips (the game can't take one out; while any is in, every tooltip line goes
+-- through the game's addon path: a table a line). Skip only while probe.on,
+-- which is set right around one pcall'd refill and cleared in putBack too.
+local SKIP_LABELS = { "QuestTitle", "QuestObjective", "QuestPlayer", "UnitThreat" }
+local function LabelProbe()
+	ns.tooltipLabelProbe = ns.tooltipLabelProbe or { on = false }
+	local probe = ns.tooltipLabelProbe
+	local kinds = Enum and Enum.TooltipDataLineType
+	if probe.added or not (kinds and TooltipDataProcessor and TooltipDataProcessor.AddLinePreCall) then
+		return probe
+	end
+	probe.added = {}
+	for _, label in ipairs(SKIP_LABELS) do
+		if kinds[label] then
+			probe.added[#probe.added + 1] = label
+			TooltipDataProcessor.AddLinePreCall(kinds[label], function(tooltip)
+				if not probe.on or tooltip ~= GameTooltip then return nil end
+				probe.skipped = (probe.skipped or 0) + 1
+				return true
+			end)
+		end
+	end
+	return probe
+end
+-- One refill with the hooked labels skipped: lines skipped, and whether it ran.
+local function RefillSkipping(probe)
+	probe.skipped, probe.on = 0, true
+	local ok = pcall(GameTooltip.RefreshData, GameTooltip)
+	probe.on = false
+	return probe.skipped or 0, ok
+end
+
+ns.TestKit.Define({
+	name = "tooltipcut",
+	key = "tooltipCutTest",
+	title = "Tooltips: line cut",
+	about = "the lines the Tooltips page takes out: their garbage, and the game's line labels",
+	needs = "Out of a fight, a mob you need for a quest nearby",
+	settings = { "handleTooltips", "tooltipFullAfter", "tooltipShowLevelFirst", "tooltipShowLevelEnemyFirst" },
+	cineMode = false, -- (CineMode hides a tooltip when the mouse rests: it would cut the refills short)
+	gamepad = false, -- (every step hovers with the mouse)
+	putBack = function()
+		if ns.perfOld then ns.perfOld.tooltipCut = nil end
+		if ns.tooltipLabelProbe then ns.tooltipLabelProbe.on = false end
+		return ""
+	end,
+	steps = {
+		{ key = "cutkb", title = "a hovered tooltip refilled: garbage and rows, old cut and new",
+			proven = "q2966 (tooltipnowait cutkb): cut alone 89.03 -> 0.22 KB, refill 105.2 -> 16.0 KB, same lines",
+			run = function(r)
 			r:Set("handleTooltips", true)
 			r:Set("tooltipFullAfter", 30) -- (the First column all through: the cut runs on every refill)
 			r:Set("tooltipShowLevelFirst", false)
 			r:Set("tooltipShowLevelEnemyFirst", false)
-			r:WaitFor("Put your mouse on any mob or NPC (out of a fight) and keep it there", {
-				check = function()
-					if InCombatLockdown() or not GameTooltip:IsShown() then return false end
-					local okU, _, unit = pcall(GameTooltip.GetUnit, GameTooltip)
-					return okU and type(unit) == "string" and not Secret(unit) and "hovered"
-				end })
-			r:Sleep(0.3)
+			local name = r:WaitFor("Put your mouse on any mob or NPC (out of a fight) and KEEP it there till "
+				.. "this box moves on", { check = HoveredName })
 			local okN, entries = pcall(C_QuestLog.GetNumQuestLogEntries)
-			r:Log("quest log entries (headers too): " .. tostring(okN and entries))
-			local function Lines()
-				local out = {}
-				for i = 1, GameTooltip:NumLines() do
-					local left = _G["GameTooltipTextLeft" .. i]
-					if left and left:IsShown() then
-						local okT, text = pcall(left.GetText, left)
-						out[#out + 1] = okT and (Secret(text) and "SECRET" or tostring(text)) or "error"
-					end
-				end
-				return table.concat(out, " / ")
-			end
-			-- old = true: the old cut. 10 refills: KB and ms each, and the lines shown.
-			local function Refills(old)
+			r:Log(("hovered %s | quest log entries (headers too): %s"):format(tostring(name),
+				tostring(okN and entries)))
+			local function Pass(old)
 				ns.perfOld = ns.perfOld or {}
 				ns.perfOld.tooltipCut = old or nil
 				pcall(GameTooltip.RefreshData, GameTooltip)
-				local lines = Lines()
-				collectgarbage("collect")
-				collectgarbage("stop")
-				local kb, at, done = collectgarbage("count"), debugprofilestop(), 0
-				for _ = 1, 10 do
-					if not GameTooltip:IsShown() then break end
-					pcall(GameTooltip.RefreshData, GameTooltip)
-					done = done + 1
-				end
-				local ms = debugprofilestop() - at
-				kb = collectgarbage("count") - kb
-				collectgarbage("restart")
-				local _, unit = GameTooltip:GetUnit()
-				local cutKB = 0
-				if type(unit) == "string" and not Secret(unit) and ns.TooltipLinesToCut then
-					collectgarbage("collect")
-					collectgarbage("stop")
-					local before = collectgarbage("count")
-					for _ = 1, 20 do ns.TooltipLinesToCut(GameTooltip, GameTooltip:NumLines(), unit) end
-					cutKB = (collectgarbage("count") - before) / 20
-					collectgarbage("restart")
-				end
+				local rows = TipRows(GameTooltip)
+				local kb, ms, done, same = MeasureRefills(name, 10)
+				local cut = MeasureCut(20)
 				ns.perfOld.tooltipCut = nil
-				return done > 0 and kb / done or -1, done > 0 and ms / done or -1, lines, cutKB, done
+				return { kb = kb, ms = ms, done = done, same = same, rows = rows, cut = cut }
 			end
-			local oldKB, oldMs, oldLines, oldCut, oldDone = Refills(true)
-			local newKB, newMs, newLines, newCut, newDone = Refills(false)
-			r:Log(("old: %.2f KB and %.3f ms a refill (%d), the cut alone %.2f KB | lines: %s"):format(oldKB, oldMs,
-				oldDone, oldCut, oldLines))
-			r:Log(("new: %.2f KB and %.3f ms a refill (%d), the cut alone %.2f KB | lines: %s"):format(newKB, newMs,
-				newDone, newCut, newLines))
-			r:Verdict(oldDone == 10 and newDone == 10, ("the tooltip stayed up for every refill: old %d, new %d of 10")
-				:format(oldDone, newDone))
-			r:Verdict(oldLines == newLines, "the same lines shown, old cut and new")
-			r:Verdict(newCut < 4 and newCut * 2 < oldCut, ("the cut alone: %.2f -> %.2f KB a call"):format(oldCut, newCut))
+			local old, new = Pass(true), Pass(false)
+			for label, p in pairs({ old = old, new = new }) do
+				r:Log(("%s: %.2f KB and %.3f ms a refill (%d of 10, same unit %s), the cut alone %.2f KB | rows: %s")
+					:format(label, p.kb, p.ms, p.done, tostring(p.same), p.cut, Joined(p.rows)))
+			end
+			r:Verdict(old.same and new.same and old.done == 10 and new.done == 10,
+				("the same unit's tooltip up for every refill: old %d, new %d of 10"):format(old.done, new.done))
+			r:Verdict(SameRows(old.rows, new.rows), "the same rows shown, old cut and new")
+			r:Verdict(new.cut >= 0 and new.cut < 4 and new.cut * 2 < old.cut,
+				("the cut alone: %.2f -> %.2f KB a call"):format(old.cut, new.cut))
 			r:Shot("the hovered tooltip after the new cut's refills", { behind = GameTooltip })
+		end },
+		{ key = "labels", title = "the game's line labels, and quest lines skipped before they're added",
+			run = function(r)
+			-- Design probe (2026-12-04): could the Tooltips page skip lines in
+			-- the game's line pre-call instead of cutting and moving them after?
+			-- Runs q6cb0/q013c: Forever labels only the name and quest lines
+			-- (level, type, corpse, guild, class, faction, PvP: None). Our own
+			-- cut is off throughout (tooltipFullAfter 0): the rows are the game's.
+			r:Set("handleTooltips", true)
+			r:Set("tooltipFullAfter", 0)
+			local kinds = Enum and Enum.TooltipDataLineType
+			local probe = LabelProbe()
+			r:Log(("line hooks: %s | questie up: %s"):format(
+				probe.added and table.concat(probe.added, ", ") or "none (no AddLinePreCall here)",
+				tostring(ns.AddonUp and ns.AddonUp("Questie"))))
+			if not (probe.added and #probe.added > 0) then
+				r:Verdict(false, "the game has no line pre-call for the quest labels here")
+				return
+			end
+			local names = {}
+			for label, value in pairs(kinds) do names[value] = label end
+			local seen, results, kindsSeen, skippedOnce = {}, {}, {}, false
+			local asks = 0
+			while asks < 6 and not (skippedOnce and #results >= 2) do
+				asks = asks + 1
+				local want = skippedOnce and "any other unit (a friendly NPC, a player, your own portrait)"
+					or "a mob you need for a quest"
+				local woke, label = r:WaitFor(("Put your mouse on %s, out of a fight, and KEEP it there till this "
+					.. "box moves on (%d)"):format(want, asks), {
+					buttons = { "Done" },
+					check = function()
+						local name = HoveredName()
+						return name and not seen[name] and name
+					end })
+				if woke == "button" or label == "Done" then break end
+				local name = woke
+				local _, unit = GameTooltip:GetUnit()
+				local okD, data = pcall(GameTooltip.GetTooltipData, GameTooltip)
+				local labeled = 0
+				if okD and data and not Secret(data) and type(data.lines) == "table" then
+					for i, line in ipairs(data.lines) do
+						local kind = Secret(line.type) and "SECRET" or names[line.type] or tostring(line.type)
+						kindsSeen[kind] = true
+						for _, skip in ipairs(probe.added) do
+							if kind == skip then labeled = labeled + 1 end
+						end
+						r:Log(("  %s data %d: %s | %s"):format(name, i, kind,
+							Secret(line.leftText) and "SECRET" or tostring(line.leftText)))
+					end
+				else
+					r:Log(("  %s data: %s"):format(name, okD and (Secret(data) and "SECRET" or type(data)) or "error"))
+				end
+				local before = TipRows(GameTooltip)
+				local skipped, okR = RefillSkipping(probe)
+				local stillSkip = Still(name)
+				local during = TipRows(GameTooltip)
+				pcall(GameTooltip.RefreshData, GameTooltip)
+				local stillBack = Still(name)
+				local after = TipRows(GameTooltip)
+				if not (stillSkip and stillBack) then
+					r:Log(("unit %s (%s): the mouse moved off during the refills: not counted, asked again")
+						:format(name, tostring(unit)))
+				else
+					seen[name] = true
+					if skipped > 0 then skippedOnce = true end
+					local res = { name = name, labeled = labeled, skipped = skipped,
+						gone = #Shown(during) == #Shown(before) - skipped,
+						gap = Blanks(during) > Blanks(before), back = SameRows(before, after) }
+					results[#results + 1] = res
+					r:Log(("unit %s (%s): %d labeled lines to skip | before (%d): %s"):format(name, tostring(unit),
+						labeled, #Shown(before), Joined(before)))
+					r:Log(("  skipped %d (refill %s): %d rows: %s"):format(skipped, tostring(okR), #Shown(during),
+						Joined(during)))
+					r:Log(("  nothing skipped: %d rows: %s"):format(#Shown(after), Joined(after)))
+					if skipped > 0 and #results == 1 then
+						-- (The skipped look on screen, then back.)
+						RefillSkipping(probe)
+						r:Shot("quest lines skipped before they're added", { behind = GameTooltip })
+						pcall(GameTooltip.RefreshData, GameTooltip)
+					end
+				end
+			end
+			probe.on = false
+			local list = {}
+			for kind in pairs(kindsSeen) do list[#list + 1] = kind end
+			table.sort(list)
+			r:Log("labels seen: " .. (#list > 0 and table.concat(list, ", ") or "none"))
+			local tried, gone, gap, back = 0, true, false, true
+			for _, res in ipairs(results) do
+				r:Log(("%s: labeled %d, skipped %d | one row fewer each %s | a blank row %s | all back after %s")
+					:format(res.name, res.labeled, res.skipped, tostring(res.gone), tostring(res.gap), tostring(res.back)))
+				if res.skipped > 0 then
+					tried = tried + 1
+					gone = gone and res.gone
+					gap = gap or res.gap
+				end
+				back = back and res.back
+			end
+			r:Verdict(tried > 0, ("quest lines skipped before they're added on %d unit(s)"):format(tried))
+			if tried > 0 then
+				r:Verdict(gone, "each skipped line was gone (one row fewer each)")
+				r:Verdict(not gap, "no blank row where a line was skipped")
+			end
+			r:Verdict(#results > 0 and back, ("every unit's rows all back on the next refill (%d unit(s))")
+				:format(#results))
+			-- (No Reload button here: a reload inside a step cuts the run off,
+			-- q8826. The hooks are off once the test ends; they cost a table
+			-- a line till the next /reload.)
+			r:Log("  the line hooks stay registered (off) till the next /reload: every tooltip line goes "
+				.. "through the game's addon path meanwhile")
 		end },
 	},
 })
