@@ -3440,6 +3440,7 @@ do
 		-- its timer, one with a modifier only came at once from the modifier
 		-- held, which no longer counts. 2026-12-02.)
 		ns.framesWake = "frame key"
+		if ns.WakeTick then ns.WakeTick("frame key") end -- (the tick asleep, Core.lua: at once)
 		local force = ns.db and ns.db.frameForce
 		if not force or not next(force) then return end
 		local at = ns.db.frameForceAt or NONE
@@ -3537,6 +3538,7 @@ do
 		ns.RefreshFrameForce()
 		ns.framesSettled = false -- (the frame pass runs next tick, in CineMode or out)
 		ns.framesWake = "frame key"
+		if ns.WakeTick then ns.WakeTick("frame key") end -- (the tick asleep, Core.lua: at once)
 		if ns.RefreshKeybindsPage then ns.RefreshKeybindsPage() end
 	end
 	-- A key group's key pressed: any of its rows up now, they all hide; all
