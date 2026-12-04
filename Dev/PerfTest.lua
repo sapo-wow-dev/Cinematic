@@ -2995,13 +2995,17 @@ ns.TestKit.Define({
 				r:Verdict(#up == 0, ("every faded frame still faded at the end (%d up: %s)"):format(#up,
 					table.concat(up, ", ", 1, math.min(#up, 8))))
 			end },
-		-- The profiler's "(not timed)", 2026-12-03 (Modules.lua ns.TimedFile: a
-		-- file's plain frames' events and scripts, hooks and timers timed as
-		-- "<file> <EVENT>", "<file> hook <name>", "<file> timer"...). 30 s after
-		-- the UI loaded (login builds left out), a normal recording standing still
-		-- 30 s, then 30 s of a fight you start: each with the game's figure, ours,
-		-- what's left not timed, its frames over 1 and 3 ms, and the top rows the
-		-- new labels name (sections, and parts under older ones).
+		-- Every update loop outside the update tick, 2026-12-03: each loop set
+		-- with ns.SetOnUpdate / ns.FeatureLoop / ns.HookOnUpdate (Diagnostics.lua
+		-- times each by the file:line that set it, ns.loopAudit, with its KB),
+		-- the orbit (Core.lua's own), and the camera director's guard (set raw:
+		-- wrapped here for the window). Standing still 10 s, walking 10 s (stood
+		-- in), then 10 s of a fight you start: each loop's ms a frame, runs a
+		-- second, KB a second, and whether it ran every frame (never slept). Our
+		-- whole ms a frame (the game's profiler) and the update tick's beside it.
+		-- Since the 12-03 loop fixes (run qa69e's plan): each state twice, 8 s
+		-- with the fixes turned back (ns.perfOld) and 8 s as they are, and the
+		-- director's steps timed apart from its guard.
 		{ key = "otherloops", title = "every update loop outside the update tick: standing, walking, in a fight",
 			seconds = 100,
 			say = "Stand still out of a fight, hands off about 35 s; then start a fight (a training dummy or any mob) "

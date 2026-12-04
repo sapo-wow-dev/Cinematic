@@ -2623,6 +2623,7 @@ end
 ns.settingsStamp = 0
 function ns.BumpSettings()
 	ns.settingsStamp = ns.settingsStamp + 1
+	ns.framesWake = "settings" -- (a row or rule changed: the frames' pass at once, not at its safety timer)
 	ns.Signal("SETTINGS_CHANGED")
 end
 local function SettingsOpen()
@@ -5187,7 +5188,7 @@ local function OnUpdate(_, elapsed)
 			pass.wakeAt = nil
 			ns.framesWake = ns.framesWake or pass.wakeWhy or "end: other"
 		end
-		if not fight and now >= pass.watchAt and ns.FramesWatch then
+		if not fight and not framesRest and now >= pass.watchAt and ns.FramesWatch then
 			pass.watchAt = now + pass.WATCH
 			Step(ns.FramesWatch, fadeOn)
 		end
@@ -5283,6 +5284,8 @@ do -- (timed for /cine debug loops)
 		tick(self, elapsed)
 		ns.LoopAuditAdd("Core.lua main tick", debugprofilestop() - started)
 	end
+	-- (Timed as "Update tick" inside: the file's ns.TimedFile leaves it as it is.)
+	if ns.timedWrappers then ns.timedWrappers[OnUpdate] = true end
 end
 ns.ProfileName(UpdateDroppedTarget, "UpdateDroppedTarget")
 ns.ProfileName(ShouldBeCinematic, "ShouldBeCinematic")
@@ -6502,7 +6505,7 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		Guard(ns.HookTaxiRoutes)
 		Guard(function()
 			GameTooltip:HookScript("OnShow", ns.Profiled("Tooltip shown", ns.OnTooltipShow))
-			GameTooltip:HookScript("OnHide", ns.OnTooltipHide)
+			ns.TimedHookScript("Core.lua", GameTooltip, "OnHide", ns.OnTooltipHide)
 		end)
 		Guard(hooksecurefunc, GameTooltip, "SetUnit", ns.OnTooltipSetUnit)
 		Guard(hooksecurefunc, "GameTooltip_SetDefaultAnchor", ns.OnTooltipDefaultAnchor)

@@ -13191,7 +13191,7 @@ do
 		testUntil = GetTime() + TEST_LEAD + (ns.db.cooldownFlashTime or 3) + 0.5
 		ns.framesWake = "cooldown flash test" -- (the bars up for it at once)
 		if ns.WakeCooldownFlash then ns.WakeCooldownFlash() end
-		C_Timer.After(TEST_LEAD, StartTest)
+		ns.TimedAfter("Frames.lua", TEST_LEAD, StartTest)
 	end
 
 	function ns.CooldownIconFlashing(icon)

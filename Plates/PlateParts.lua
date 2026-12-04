@@ -2938,7 +2938,7 @@ do
 		end
 	end
 
-	local painter = CreateFrame("Frame")
+	local painter = ns.TimedFrame("Plates/PlateParts.lua")
 	painter:Hide()
 	-- (A pass PAINT_EVERY apart, and on the next frame after a tint is set
 	-- (paintSoon, TintTarget): the game painting a part over ours is caught

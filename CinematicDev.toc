@@ -465,6 +465,7 @@ Dev\AddonKitProbes.lua
 Dev\AddonKitTest.lua
 Dev\LoosePartsSurvey.lua
 Dev\TooltipNoWaitTest.lua
+Dev\TooltipGoneTest.lua
 Dev\AhDressUpTest.lua
 Dev\BarTaintCatch.lua
 Dev\BarTaintTest.lua
