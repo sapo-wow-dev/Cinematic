@@ -17,7 +17,7 @@ local ADDON_NAME, ns = ...
 local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS
-DEFAULTS.keyboardMap = true    -- at all (its page's switch; off: the map doesn't open)
+DEFAULTS.keyboardMap = false   -- at all (its page's switch; off: the map doesn't open. Off in every profile, the user 2026-12-04)
 DEFAULTS.kbLayout = "auto"     -- "auto" (the game's language), "us", "uk", "de", "no"
 DEFAULTS.kbExtended = false    -- navigation keys, arrows and Print Screen
 DEFAULTS.kbNumpad = false      -- the numpad (its tick on the map's top bar)

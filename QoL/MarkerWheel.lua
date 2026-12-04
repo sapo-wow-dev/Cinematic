@@ -1216,12 +1216,13 @@ end
 ns.LinkSecureWheels()
 ns.MakeWheel = MakeWheel -- (CustomWheels.lua: the player's own)
 
--- Each Wheels page's switch (on to start with): off, its key doesn't open
+-- Each Wheels page's switch (off to start with, in every profile: the user
+-- 2026-12-04, Quality of life off by default): off, its key doesn't open
 -- the wheel and the master wheel leaves it off (Your Wheels: all of yours;
 -- Master Wheel: the master wheel doesn't open).
 for _, key in ipairs({ "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn",
 	"wheelWorldOn", "wheelVisionOn" }) do
-	ns.DEFAULTS[key] = true
+	ns.DEFAULTS[key] = false
 end
 -- The secure wheels told (their snippets read "cineoff") and the master
 -- wheel laid out again: now, or in a fight as it ends.

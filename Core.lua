@@ -1780,7 +1780,7 @@ end
 -- Pages of helpers, each ticked on its own, with an Enable Page switch
 -- (handle<page>): off, none of the page's helpers work. ns.Setting reads one
 -- of them as its page's switch leaves it.
-DEFAULTS.handleQuality = true -- Quality of life > General
+DEFAULTS.handleQuality = false -- Quality of life > General (off in every profile, the user 2026-12-04)
 DEFAULTS.handleHunter = false
 DEFAULTS.handleDruid = false
 DEFAULTS.handleAddonSupport = true -- Addons > General (only built with one of its addons loaded)

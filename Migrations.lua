@@ -5239,8 +5239,9 @@ STEPS[#STEPS + 1] = function()
 			local saved = store and store[name]
 			if type(saved) == "table" then
 				for _, key in ipairs(keys) do
-					local was = ns.DEFAULTS[key]
-					if saved[key] == nil and was ~= nil and was ~= false then saved[key] = was end
+					-- (On, as every one of them was in v2.1.23's base: not today's
+					-- default, off since 2026-12-04, Quality of life off.)
+					if saved[key] == nil and ns.DEFAULTS[key] ~= nil then saved[key] = true end
 				end
 			end
 		end
@@ -6519,6 +6520,60 @@ STEPS[#STEPS + 1] = function()
 	if ns.db.shoulderAlwaysKeepV1 then return end
 	if not ns.newInstall then ns.ShoulderAlwaysKeep(ns.db) end
 	ns.db.shoulderAlwaysKeepV1 = true
+end
+
+-- Quality of life's pages start off in every profile from 2026-12-04 (the
+-- user): its General page, the wheels and the Keyboard Map (their defaults
+-- false now) and Fishing (no longer in every built-in's modules). A saved
+-- copy or reset point holds only its changes from the base, so one from
+-- before held nothing for them (on in its base, but Auto-Hide UI's and Blank
+-- Slate's, and Fishing in your own profiles) and switching back to it, or a
+-- Reset to it, would turn them off. Theirs kept as they were, and the live
+-- profile's as you have them now (a copy made for it if it had none, so it
+-- doesn't show as changed). A fresh pick gets them off. Once.
+ns.QOL_OFF_KEYS = { "handleQuality", "handleFishing", "wheelMasterOn", "wheelYoursOn", "wheelCameraOn",
+	"wheelMenuOn", "wheelMarkerOn", "wheelWorldOn", "wheelVisionOn", "keyboardMap" }
+function ns.QolOffKeep(db)
+	local builtin = {}
+	for _, profile in ipairs(ns.BUILTIN_PROFILES or {}) do builtin[profile.name] = true end
+	-- (What each was in a profile's base before: on, but none in Auto-Hide UI
+	-- or Blank Slate, and Fishing only in the other built-ins.)
+	local function WasOn(name, key)
+		if name == "Auto-Hide UI" or name == "Blank Slate" then return false end
+		if key == "handleFishing" then return builtin[name] == true end
+		return true
+	end
+	local function Held(saved, key)
+		return saved[key] ~= nil or (type(saved.settings) == "table" and saved.settings[key] ~= nil)
+	end
+	local live = not db.offUntilPicked and db.liveProfile or nil
+	local made = false
+	if live then
+		db.profiles = db.profiles or {}
+		if db.profiles[live] == nil then db.profiles[live], made = {}, true end
+	end
+	for _, store in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, saved in pairs(store or {}) do
+			if type(saved) == "table" then
+				for _, key in ipairs(ns.QOL_OFF_KEYS) do
+					if not Held(saved, key) then
+						local value
+						if store == db.profiles and name == live then value = db[key] else value = WasOn(name, key) end
+						if value == true and ns.DEFAULTS[key] == false then saved[key] = true end
+					end
+				end
+			end
+		end
+	end
+	-- (An empty copy made for the live profile and nothing put in: gone again.)
+	if made and next(db.profiles[live]) == nil then db.profiles[live] = nil end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.qolOffKeepV1 then return end
+	-- (A fresh install too: it has no saved copies, and its live switches are
+	-- nil here, so nothing's written; Reset addon keeps your profiles.)
+	ns.QolOffKeep(ns.db)
+	ns.db.qolOffKeepV1 = true
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the

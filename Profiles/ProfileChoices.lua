@@ -208,7 +208,9 @@ ns.SLOT_CHOICES = {
 -- and that deleting your own goes back to (else the first).
 -- (The modules every built-in has: the quiet extras that only show for a
 -- moment. Each profile's own come after.)
-local EVERY_PROFILE = { "milestone-cards", "duel-card", "tele-vision", "emote-vision", "fishing" }
+-- (Fishing no longer: Quality of life's pages start off in every profile,
+-- the user 2026-12-04. Migrations.lua's qolOffKeepV1 keeps saved copies.)
+local EVERY_PROFILE = { "milestone-cards", "duel-card", "tele-vision", "emote-vision" }
 local function With(...)
 	local list = {}
 	for _, key in ipairs(EVERY_PROFILE) do list[#list + 1] = key end

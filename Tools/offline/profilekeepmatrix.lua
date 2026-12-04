@@ -1,6 +1,6 @@
 -- A built-in profile's switches the update turned off in its base, every state
 -- (the audit kit's matrix, Tools/offline/matrix.lua):
---   python -I Tools/offline/run.py Tools/offline/profilekeepmatrix.lua [forever|retail] [cooldowns|keysoff] < /dev/null
+--   python -I Tools/offline/run.py Tools/offline/profilekeepmatrix.lua [forever|retail] [cooldowns|keysoff|qoloff] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/profilekeepmatrix.lua forever cooldowns --base <ref>
 -- v2.1.24 turned off Auto-Hide UI's Cooldown Manager page (handleCooldowns:
 -- fix card Tools/audits/2026-11-22-profiles-autohide-cooldowns.md, bdb2e1d),
@@ -39,6 +39,13 @@ db.profileResetPoints = db.profileResetPoints or {}
 -- goes over its list key by key, the other six wheels as the Master wheel.)
 local KEYS, FLAG = { "handleCooldowns" }, "autoHideCooldownsV1"
 if which == "keysoff" then KEYS, FLAG = { "wheelMasterOn", "keyboardMap" }, "profileKeysOffV1" end
+-- (qoloff: Quality of life's pages off in every profile's base, the user
+-- 2026-12-04: its General page, Fishing, the wheels and the Keyboard Map. The
+-- old version is the one before it, v2.1.40; Migrations.lua's qolOffKeepV1.)
+local OLDV = "v2.1.23"
+if which == "qoloff" then
+	KEYS, FLAG, OLDV = { "handleQuality", "handleFishing", "wheelMasterOn", "keyboardMap" }, "qolOffKeepV1", "v2.1.40"
+end
 -- Each built-in's value on v2.1.23 (its base then: read from v2.1.23's code on
 -- both clients) and what a profile of your own starts from (the defaults).
 local OLD = {
@@ -48,6 +55,15 @@ local OLD = {
 	Balanced = { handleCooldowns = true, wheelMasterOn = true, keyboardMap = true },
 	Mine = { handleCooldowns = true, wheelMasterOn = true, keyboardMap = true },
 }
+-- (v2.1.40's: Auto-Hide UI and Blank Slate had them all off, the other
+-- built-ins all on, a profile of your own all but Fishing.)
+if which == "qoloff" then
+	local function Old(on, fishing)
+		return { handleQuality = on, handleFishing = fishing, wheelMasterOn = on, keyboardMap = on }
+	end
+	OLD = { ["Auto-Hide UI"] = Old(false, false), ["Blank Slate"] = Old(false, false),
+		Subtle = Old(true, true), Balanced = Old(true, true), Mine = Old(true, false) }
+end
 -- (Cell keys are words without spaces: the profile's name from its id.)
 local NAMES = { AutoHideUI = "Auto-Hide UI", BlankSlate = "Blank Slate" }
 local function NewBase(name, key)
@@ -69,14 +85,14 @@ end
 local function Had(c, kind, key)
 	if kind == "on" then return true elseif kind == "off" then return false end
 	local name = NAMES[c.profile] or c.profile
-	if c.from == "v2.1.23" then return OLD[name][key] end
+	if c.from == OLDV then return OLD[name][key] end
 	return NewBase(name, key)
 end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 local dims = {
 	{ "profile", { "AutoHideUI", "BlankSlate", "Subtle", "Balanced", "Mine" } },
-	{ "from", { "v2.1.23", "after" } },
+	{ "from", { OLDV, "after" } },
 	{ "saved", { "none", "blank", "on", "off" } },
 	{ "point", { "none", "blank", "off" } },
 	{ "live", { "it", "other" } },
@@ -168,7 +184,10 @@ Matrix.Run({
 			for _, key in ipairs(KEYS) do db[key] = Had(c, c.saved, key) end
 			db.profiles[name] = Stored(c.saved)
 		end
-		db[FLAG] = c.from ~= "v2.1.23" or nil
+		db[FLAG] = c.from ~= OLDV or nil
+		-- (Settings from v2.1.23 are from before 2026-12-04's Quality of life
+		-- change too: its step runs for them.)
+		db.qolOffKeepV1 = c.from ~= OLDV or nil
 		-- (The reset point step, 2026-11-23: new, so it runs for everyone, those
 		-- updated before it too.)
 		db.profileResetKeepV1 = nil

@@ -97,11 +97,13 @@ for _, name in ipairs({ NAME, "Blank Slate" }) do
 	db.profiles[name], db.profileResetPoints[name] = { keyboardMap = false }, {}
 	ns.RunMigrations()
 	local saved, point = db.profiles[name], db.profileResetPoints[name]
-	Check(name .. ": saved copy keeps its wheels", saved.wheelMasterOn == ns.DEFAULTS.wheelMasterOn
-		and saved.wheelMarkerOn == ns.DEFAULTS.wheelMarkerOn, tostring(saved.wheelMasterOn))
+	-- (On: their value in v2.1.23's base, not today's default, off since
+	-- 2026-12-04 in every profile.)
+	Check(name .. ": saved copy keeps its wheels", saved.wheelMasterOn == true
+		and saved.wheelMarkerOn == true, tostring(saved.wheelMasterOn))
 	Check(name .. ": turned off yourself: left off", saved.keyboardMap == false)
-	Check(name .. ": its reset point too", point.wheelMasterOn == ns.DEFAULTS.wheelMasterOn
-		and point.keyboardMap == ns.DEFAULTS.keyboardMap, tostring(point.keyboardMap))
+	Check(name .. ": its reset point too", point.wheelMasterOn == true
+		and point.keyboardMap == true, tostring(point.keyboardMap))
 	Check(name .. ": once", db.profileKeysOffV1 == true)
 end
 
