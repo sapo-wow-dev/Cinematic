@@ -249,10 +249,12 @@ local sinceStep = 0
 --     QUIET_STEP apart that long after the key;
 --   the camera input pause running out: no decision goes by it (only the
 --     orbit, awake, UpdateOrbit's IsAdjustingCamera): nothing to time.
--- What's left with no event: the words of the scenes' rows' rules that have
+-- What's left with no wake of its own, looked at REST_STEP apart, as the
+-- update tick's slow looks: the words of the scenes' rows' rules that have
 -- none (the time of day, weather, elites near, indoors and the like, which
--- the frames' own rules also read on a timer), looked at REST_STEP apart, as
--- the update tick's slow looks.
+-- the frames' own rules also read on a timer), and Chat Cam's conversation
+-- starting or ending (ChatCam.lua's own events and timer: the scene's
+-- "chat", which pauses the standing-still timer, seen up to a second late).
 -- (ns.perfOld.directorSleep: every frame, as before, for the bench.
 -- ns.perfOld.directorQuiet: a step QUIET_STEP apart at rest, as before.)
 local REST_STEP = 1 -- seconds
