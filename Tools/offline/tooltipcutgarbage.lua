@@ -127,4 +127,105 @@ T.Fill(SHAPES.partyshort)
 Check("old: a unit frame's own unit tooltip: its unit", ns.TooltipFrameUnit(tooltip) == "party1")
 ns.perfOld.tooltipCut = nil
 
+-- 5. The parts kept per unit (2026-12-04): a refill of the same unit's same
+-- lines takes the parts kept from its last cut, without asking the game for
+-- the tooltip's data again; anything that could change a part forgets them.
+tooltip.GetOwner = nil
+local K = ns.TooltipKeptParts
+Check("the kept parts are there", type(K) == "table")
+local function Kept(old)
+	ns.perfOld.tooltipPartsKept = old or nil
+	local mob = SHAPES.mobquest
+	local count = T.Fill(mob)
+	local first = CutOf(mob)
+	local hits, asks = K.hits, T.dataAsks
+	local again = CutOf(mob)
+	local r = { first = first, again = again, hit = K.hits > hits, asks = T.dataAsks - asks }
+	ns.TooltipLinesToCut(T.tooltip, count, "mob")
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local before = collectgarbage("count")
+	local t = os.clock()
+	for _ = 1, 1000 do ns.TooltipLinesToCut(T.tooltip, count, "mob") end
+	r.ms = (os.clock() - t) -- (1000 cuts' seconds = ms a cut)
+	r.kb = (collectgarbage("count") - before) / 1000
+	collectgarbage("restart")
+	ns.perfOld.tooltipPartsKept = nil
+	return r
+end
+T.AllShown()
+db.tooltipShowQuestFirst = false
+local was, now = Kept(true), Kept(false)
+print(("a refill of the same lines: %.4f -> %.4f ms (offline), %.2f -> %.2f KB a cut"):format(was.ms, now.ms,
+	was.kb, now.kb))
+Check("kept: the same lines cut as worked out each time", now.again == was.again and now.again == "3,4",
+	now.again .. " vs " .. was.again)
+Check("kept: the second cut took the kept parts", now.hit)
+Check("kept: and didn't ask for the tooltip's data", now.asks == 0, now.asks)
+Check("perfOld.tooltipPartsKept: never kept, asked each time", not was.hit and was.asks == 1, was.asks)
+Check("kept: a cut makes under half the garbage", now.kb * 2 <= was.kb, ("%.2f -> %.2f"):format(was.kb, now.kb))
+
+-- What forgets them, or doesn't fit them:
+local function Hits(f)
+	local h = K.hits
+	f()
+	return K.hits - h
+end
+local mob = SHAPES.mobquest
+local got
+CutOf(mob)
+-- a setting: the parts fit, the columns are read again
+db.tooltipShowQuestFirst = true
+Check("a column ticked again: the kept parts used", Hits(function() got = CutOf(mob) end) == 1)
+Check("  (Quest shown: nothing cut)", got == "", got)
+db.tooltipShowQuestFirst = false
+-- an objective counted up: one line's text changed
+local counted = { unit = "mob", texts = { "Defias Bandit", "Level 12 Humanoid", "Quest number 9",
+	" - Red Bandana: 4/10", "Stormwind" }, typed = mob.typed }
+CutOf(mob)
+local textMisses = K.misses["a line's text"] or 0
+Check("an objective counted up: worked out again", Hits(function() got = CutOf(counted) end) == 0)
+Check("  (still 3,4)", got == "3,4", got)
+Check("  (its miss told: a line's text, line 4)", (K.misses["a line's text"] or 0) == textMisses + 1
+	and K.textAt == 4, K.textAt)
+-- the quest log changed
+CutOf(mob)
+wow.Fire("QUEST_LOG_UPDATE")
+Check("the quest log changed: worked out again", Hits(function() CutOf(mob) end) == 0)
+-- the same lines, another unit (another GUID)
+CutOf(mob)
+T.units.mob2 = { enemy = true, kind = "Humanoid" }
+local other = { unit = "mob2", texts = mob.texts, typed = mob.typed }
+Check("the same lines on another mob: worked out again", Hits(function() CutOf(other) end) == 0)
+-- the same mob turned friendly: its level is Level's now, not LevelEnemy's
+T.AllShown()
+db.tooltipShowLevelFirst = false
+local lvl = { unit = "mob", texts = { "Defias Bandit", "Level 12 Humanoid", "Stormwind" } }
+Check("an enemy's level: LevelEnemy's, kept (Level out: stays)", CutOf(lvl) == "", CutOf(lvl))
+T.units.mob.enemy = false
+Check("turned friendly: worked out again", Hits(function() got = CutOf(lvl) end) == 0)
+Check("  (Level out: its level goes)", got == "2", got)
+T.units.mob.enemy = true
+-- a secret line: not kept
+local secret = {}
+local isSecretWas = issecretvalue
+issecretvalue = function(v) return v == secret.text end -- luacheck: ignore 121
+secret.text = "Level 12 Humanoid"
+CutOf(lvl)
+Check("a secret line: never kept", Hits(function() CutOf(lvl) end) == 0)
+issecretvalue = isSecretWas -- luacheck: ignore 121
+-- an object or an item: never kept
+local h = K.hits
+CutOf(SHAPES.worldquest) CutOf(SHAPES.worldquest) CutOf(SHAPES.itemhint) CutOf(SHAPES.itemhint)
+Check("objects and items: never kept", K.hits == h, K.hits - h)
+-- the Questie lines' switch: Questie coming up forgets them
+CutOf(lvl)
+local upWas = ns.AddonUp
+ns.AddonUp = function(name) return name == "Questie" end
+local linesWas = ns.QuestieTooltipLines
+ns.QuestieTooltipLines = ns.QuestieTooltipLines or function() return {} end
+Check("Questie came up: worked out again", Hits(function() CutOf(lvl) end) == 0)
+ns.AddonUp, ns.QuestieTooltipLines = upWas, linesWas
+T.AllShown()
+
 print(("%d checks, %s"):format(checks, fails == 0 and "ALL PASS" or (fails .. " FAILED")))

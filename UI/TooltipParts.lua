@@ -70,9 +70,13 @@ end
 -- several a second in a fight) made ~20-45 KB of garbage each time (/perf
 -- 2026-12-04, 31 KB a second). ns.perfOld.tooltipCut: read each time, as before.
 local keptTitles
+local keptParts -- (LinesToCut's memory, below: forgotten with the titles)
 local titlesWatch = CreateFrame("Frame")
 titlesWatch:RegisterEvent("QUEST_LOG_UPDATE")
-titlesWatch:SetScript("OnEvent", function() keptTitles = nil end)
+titlesWatch:SetScript("OnEvent", function()
+	keptTitles = nil
+	if keptParts then keptParts.guid = nil end
+end)
 local ReadQuestTitles
 local function QuestTitles()
 	if ns.perfOld and ns.perfOld.tooltipCut then
@@ -453,12 +457,119 @@ local function BlankRow(i)
 	return Empty(Left(i)) and Empty(Right(i))
 end
 
+-- The last unit's lines and each one's part, kept: a refill of the same
+-- unit's tooltip with the same lines, word for word, takes the parts from here
+-- instead of working each line out again (and asking the game for the unit's
+-- type, class, guild and the tooltip's data, and Questie for its lines). The
+-- game refills a hovered mob's tooltip several times a second in a fight.
+-- Parts only, not cuts: the columns (Cut) are read each time. Forgotten when
+-- the quest log changes (QUEST_LOG_UPDATE); a unit that turns hostile or
+-- friendly is told by UnitCanAttack, read each time. Units only (not objects
+-- or items), with a readable GUID and no secret line.
+-- ns.perfOld.tooltipPartsKept: worked out every time, as before.
+-- (hits, and misses by reason: counts only, for /cine debug tooltipcut kept;
+-- textAt: the first line that differed.)
+keptParts = { guid = nil, count = 0, enemy = false, questie = false, texts = {}, parts = {}, hits = 0,
+	misses = {}, textAt = 0, cuts = 0 }
+local function Missed(why)
+	local m = keptParts.misses
+	m[why] = (m[why] or 0) + 1
+end
+ns.TooltipKeptParts = keptParts -- (for the offline check and /cine debug tooltipcut)
+local function QuestieOn(object)
+	return not object and ns.QuestieTooltipLines and ns.AddonUp("Questie") and true or false
+end
+-- Whether the kept parts fit: true, or false and the unit's GUID (nil: not
+-- one to keep).
+local function KeptFits(unit, count)
+	local guid = UnitGUID(unit)
+	if type(guid) ~= "string" or (issecretvalue and issecretvalue(guid)) then
+		Missed("no guid")
+		return false, nil
+	end
+	local k = keptParts
+	if guid ~= k.guid then
+		Missed(k.guid and "another unit" or "none kept")
+		return false, guid
+	elseif count ~= k.count then
+		Missed("line count")
+		return false, guid
+	elseif ns.Flag(UnitCanAttack("player", unit)) ~= k.enemy then
+		Missed("enemy")
+		return false, guid
+	elseif QuestieOn() ~= k.questie then
+		Missed("questie")
+		return false, guid
+	end
+	local texts = k.texts
+	for i = 1, count do
+		local fs = Left(i)
+		local text = fs and fs:GetText()
+		if (issecretvalue and issecretvalue(text)) or text ~= texts[i] then
+			Missed("a line's text")
+			k.textAt = i
+			return false, guid
+		end
+	end
+	return true
+end
+-- What every cut ends with: a unit frame's unreadable hint, and blank rows
+-- left at the bottom (see LinesToCutOld).
+local function CutTail(tooltip, count, object, cut)
+	local last = Left(count)
+	if Cut("Hint") and not object and not cut[count] and last and Unreadable(last)
+		and (FrameUnit(tooltip) or FocusUnitFrame()) then
+		if IsHintColor(last) then
+			cut[count] = true
+		elseif ColorUnreadable(last) and unitFillCount and count > unitFillCount then
+			cut[count] = true
+			if count - unitFillCount == 2 then
+				cut[count - 1] = true -- (the game's blank line above the hint)
+			end
+		end
+	end
+	if next(cut) then
+		for i = count, 2, -1 do
+			if not cut[i] then
+				local okBlank, blank = pcall(BlankRow, i)
+				if not (okBlank and blank) then
+					break
+				end
+				cut[i] = true
+			end
+		end
+	end
+	return cut
+end
+
 local LinesToCutOld
 local function LinesToCut(tooltip, count, unit, object)
 	if ns.perfOld and ns.perfOld.tooltipCut then
 		return LinesToCutOld(tooltip, count, unit, object)
 	end
 	local cut = {}
+	keptParts.cuts = keptParts.cuts + 1
+	-- (The parts kept from the last cut of this unit's same lines.)
+	local keepGuid
+	if unit and not object and not (ns.perfOld and ns.perfOld.tooltipPartsKept) then
+		local okFit, fits, guid = pcall(KeptFits, unit, count)
+		if okFit and fits then
+			local parts = keptParts.parts
+			keptParts.hits = keptParts.hits + 1
+			for i = 2, count do
+				local okShown, hidden = pcall(LineHidden, i, Left(i) and Left(i):GetText())
+				if (okShown and hidden) or (parts[i] and Cut(parts[i])) then
+					cut[i] = true
+				end
+			end
+			return CutTail(tooltip, count, object, cut)
+		end
+		keepGuid = okFit and guid or nil
+		if not okFit then Missed("error") end
+	elseif not unit then
+		Missed("no unit")
+	end
+	local keep = keepGuid and keptParts.parts
 	facts.unit, facts.level, facts.inQuest = unit, LEVEL or "Level", false
 	facts.creatureType, facts.className, facts.isPlayer, facts.guildName = nil, nil, nil, nil
 	facts.enemy = false -- (one you can attack: its level is LevelEnemy's)
@@ -483,8 +594,8 @@ local function LinesToCut(tooltip, count, unit, object)
 	facts.questTitles, facts.typed = QuestTitles(), TypedTexts(tooltip)
 	-- (Questie's own lines, as it gives them: Support/Questie.lua. Only with
 	-- it in, its support on.)
-	facts.questie = not object and ns.QuestieTooltipLines and ns.AddonUp("Questie") and ns.QuestieTooltipLines(unit)
-		or NO_QUESTIE_LINES
+	local questieOn = QuestieOn(object)
+	facts.questie = questieOn and ns.QuestieTooltipLines(unit) or NO_QUESTIE_LINES
 	for i = 2, count do
 		local text = Left(i) and Left(i):GetText()
 		-- A line we emptied and hid on an earlier cut, still counted: lines
@@ -500,37 +611,34 @@ local function LinesToCut(tooltip, count, unit, object)
 		elseif object then
 			key = key == "Quest" and "ObjQuest" or nil
 		end
+		if keep then
+			if ok then keep[i] = key or false else keep = nil end -- (a read that failed: not kept)
+		end
 		if ok and key and Cut(key) then
 			cut[i] = true
 		end
 	end
-	-- A unit frame's hint whose text can't be read: see LinesToCutOld.
-	local last = Left(count)
-	if Cut("Hint") and not object and not cut[count] and last and Unreadable(last)
-		and (FrameUnit(tooltip) or FocusUnitFrame()) then
-		if IsHintColor(last) then
-			cut[count] = true
-		elseif ColorUnreadable(last) and unitFillCount and count > unitFillCount then
-			cut[count] = true
-			if count - unitFillCount == 2 then
-				cut[count - 1] = true -- (the game's blank line above the hint)
+	-- (Kept only with the quest titles read whole, and every line readable.)
+	if keep and keptTitles then
+		local texts = keptParts.texts
+		for i = 1, count do
+			local fs = Left(i)
+			local text = fs and fs:GetText()
+			if issecretvalue and issecretvalue(text) then
+				keep = nil
+				break
 			end
+			texts[i] = text
 		end
 	end
-	-- Blank lines left at the bottom once others are cut: see LinesToCutOld.
-	if next(cut) then
-		for i = count, 2, -1 do
-			if not cut[i] then
-				local okBlank, blank = pcall(BlankRow, i)
-				if not (okBlank and blank) then
-					break
-				end
-				cut[i] = true
-			end
-		end
+	if keep and keptTitles then
+		keptParts.guid, keptParts.count, keptParts.enemy, keptParts.questie = keepGuid, count, facts.enemy, questieOn
+	else
+		if keepGuid then Missed(keptTitles and "not kept: a line" or "not kept: titles") end
+		keptParts.guid = nil
 	end
 	facts.questie, facts.typed, facts.questTitles, facts.unit = nil, nil, nil, nil
-	return cut
+	return CutTail(tooltip, count, object, cut)
 end
 
 -- (The cut as it was before /perf 2026-12-04, for ns.perfOld.tooltipCut.)

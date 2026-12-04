@@ -25,7 +25,10 @@ local function Setup(client)
 		UnitFactionGroup = function() return "Alliance", "Alliance" end
 	end)
 	UnitIsPlayer = function(unit) return units[unit] and units[unit].player or false end
-	UnitGUID = function(unit) return units[unit] and (units[unit].player and "Player-1-2" or "Creature-0-1") end
+	UnitGUID = function(unit)
+		local u = units[unit]
+		return u and (u.guid or (u.player and "Player-1-" or "Creature-0-") .. unit)
+	end
 	UnitCanAttack = function(_, unit) return units[unit] and units[unit].enemy or false end
 	UnitCreatureType = function(unit) return units[unit] and units[unit].kind end
 	UnitClass = function(unit) return units[unit] and units[unit].class end
@@ -70,7 +73,7 @@ local function Setup(client)
 			fs.GetTextColor = function() return color[1], color[2], color[3], 1 end
 		end
 	end
-	local T = { ns = ns, wow = wow, titles = titles, dataAsks = 0 }
+	local T = { ns = ns, wow = wow, titles = titles, units = units, dataAsks = 0 }
 	local tooltip = CreateFrame("GameTooltip", "CineTestTooltip", UIParent)
 	T.tooltip = tooltip
 	local shown
