@@ -124,7 +124,9 @@ local PINS = {
 	{ "query=hide_nameplates", "Nameplates [Nameplates] (page)" },
 	{ "query=minimap_fade", "Minimap [Minimap] (page)" },
 	{ "query=chat_font", "Font [Bubble Style]" },
-	{ "query=hide_tooltip", "Show hidden tooltips [Keybinds]" },
+	-- (was Show hidden tooltips [Keybinds]: the stand-in reads a button's text through GetFontString now, so
+	-- Cursor Hide's Tooltips button ranks first; OK'd by the user 2026-12-03)
+	{ "query=hide_tooltip", "Tooltips [Cursor Hide]" },
 	{ "query=nameplate_size", "Size [Plate Icons]" },
 	{ "query=zone_card", "Zone [Card Vision]" }, -- (was Card Settings; OK'd by the user 2026-11-26)
 	{ "query=mana", "Cooldown Manager [Cooldown Manager] (page)" },

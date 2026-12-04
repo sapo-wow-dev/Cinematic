@@ -14,7 +14,8 @@
 --   hint" heading with a row under it;
 -- - offered: the row offered on the pages (ns.OptionAvailable: its frame exists);
 -- - binding: its "Hide/show: Range hint" key binding name.
--- The rule: the player copy has none of it anywhere; the dev copy has it all.
+-- The rule: the player copy has none of it anywhere; since a4469cbf (Range hint under Visions) the dev
+-- copy has none of it either (it had it all before).
 
 local client = arg and arg[1] or "forever"
 local copy = arg and arg[2] or "player"
@@ -69,6 +70,8 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "copy=player", "none" },
-		{ "copy=dev", "listed" },
+		-- (was "listed": a4469cbf moved Range hint under Visions, so it has no HUD row in the dev copy
+		-- either; OK'd by the user 2026-12-03)
+		{ "copy=dev", "none" },
 	},
 })
