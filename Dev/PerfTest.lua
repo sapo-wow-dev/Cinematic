@@ -2630,10 +2630,32 @@ ns.TestKit.Define({
 				-- the second half's runs (every part, or the plates only) and the
 				-- plates' fade steps, and the tick's own runs, a second each.
 				local restRuns, platesOnlyRuns = 0, 0
+				-- (Why each whole run ran: RestWhy's answer before the run, or
+				-- dirty / its 0.1 s; with the plates moving, why not plates only:
+				-- not their fade step alone, or another part moving. q5c49 found
+				-- 86% of the runs whole while targeting, unprofiled: no reasons.)
+				local wholeWhy = {}
+				local function Tally(key) wholeWhy[key] = (wholeWhy[key] or 0) + 1 end
 				local due = idle.RestDue
-				idle.RestDue = function(...)
-					local go, e, platesElapsed, platesOnly = due(...)
-					if go and platesOnly then platesOnlyRuns = platesOnlyRuns + 1 elseif go then restRuns = restRuns + 1 end
+				idle.RestDue = function(now, fight, cinematic, restElapsed)
+					local rest = idle.rest
+					local why = idle.RestWhy(fight, cinematic)
+					local dirty, ranAt = rest.dirty, rest.ranAt
+					local fadeOnly = ns.plates and ns.plates.fadeOnly
+					local other = idle.RestMovingBesidesPlates and idle.RestMovingBesidesPlates()
+					local go, e, platesElapsed, platesOnly = due(now, fight, cinematic, restElapsed)
+					if go and platesOnly then
+						platesOnlyRuns = platesOnlyRuns + 1
+					elseif go then
+						restRuns = restRuns + 1
+						local key = tostring(why or (dirty and "dirty") or "its 0.1 s")
+						if why == "plates" then
+							key = key .. (dirty and ", dirty" or "") .. (not fadeOnly and ", not the fade step alone" or "")
+								.. (other and (", " .. other .. " moving") or "")
+								.. (now - ranAt >= idle.CINE - 0.01 and ", its 0.1 s due" or "")
+						end
+						Tally(key)
+					end
 					return go, e, platesElapsed, platesOnly
 				end
 				local steps0, runs0, at0 = ns.plates and ns.plates.fadeSteps or 0, idle.runs or 0, GetTime()
@@ -2645,6 +2667,12 @@ ns.TestKit.Define({
 				r:Log(("ANSWER c fade step: %.1f plates fade steps a second, the second half %.1f whole runs and %.1f plates-only "
 					.. "a second, the tick's whole runs %.1f a second"):format(steps / secs, restRuns / secs,
 					platesOnlyRuns / secs, ((idle.runs or 0) - runs0) / secs))
+				local whys = {}
+				for key, n in pairs(wholeWhy) do whys[#whys + 1] = { key, n } end
+				table.sort(whys, function(a, b) return a[2] > b[2] end)
+				for _, w in ipairs(whys) do
+					r:Log(("ANSWER c whole run why: %.1f a second  %s"):format(w[2] / secs, w[1]))
+				end
 				r:Verdict(steps > 0 and platesOnlyRuns > 0, ("target fades stepped alone: %d fade steps, %d plates-only runs")
 					:format(steps, platesOnlyRuns))
 				r:Prompt("Hands off: the step turns CineMode off, then on again.", nil, 12, nil, true)
