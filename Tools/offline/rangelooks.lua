@@ -48,7 +48,9 @@ end
 C_Spell.GetSpellName = function(id) return SPELLS[id] and SPELLS[id].name end
 C_Spell.IsSpellHarmful = function(id) return SPELLS[id] ~= nil end
 C_Spell.IsSpellHelpful = function() return false end
+local asks = {} -- spell id: how often the looks' range checks asked it
 C_Spell.IsSpellInRange = function(id, unit)
+	asks[id] = (asks[id] or 0) + 1
 	if unit == "target" and target.exists then return answer[id] end
 end
 UnitExists = function(unit) return unit == "target" and target.exists or unit == "player" end
@@ -760,9 +762,11 @@ Check(not RL.Testing(), "Test clicked again: stopped")
 
 -- The reticle (2026-12-04, the user: "each row drops off one at a time", "i
 -- dont want it looking cheap"): an Under you choice, the chevron gone with
--- it; a row per step under its top row; the farthest row goes first, one
--- row moving at a time, falling as it fades; into range, its hooks close
--- on the dot with a glint, then it's gone; its art set once, not each frame.
+-- it; all its rows up while out of range (the user, 2026-12-04: "it should
+-- remove bottom up when you go in range and show top down when you leave
+-- it"), whatever the steps; into range they go bottom up, one row moving at
+-- a time, falling as it fades, then its hooks close on the dot with a
+-- glint, then it's gone; out again, top down; its art set once, not each frame.
 do
 	local R = F.retRows
 	local hooks, dot, glint = F.retHooks, F.retDot, F.retGlint
@@ -784,44 +788,66 @@ do
 	ns.RangeLooksRefresh()
 	Check(RL.On("rangeLookReticle") and not RL.On("rangeLookMark") and not RL.On("rangeLookTrail"),
 		"Reticle picked: Under you's one look, no chevron or trail")
-	Check(RL.State().needSteps, "Reticle: it reads steps (the other spells asked)")
+	Check(not RL.State().needSteps, "Reticle: no steps asked (its rows are in or out of range, no other spell asked)")
 	Check(ns.DEFAULTS.rangeLookYou == "chevron" and ns.DEFAULTS.rangeLookReticleFade == 0.28
-		and ns.DEFAULTS.rangeLookReticleLine == "normal" and ns.DEFAULTS.rangeLookReticleMost == 3,
-		"Reticle: not picked to start with; its Fade 0.28, Line normal, Most rows 3 (the user, 2026-12-04)")
-	local rest = {}
+		and ns.DEFAULTS.rangeLookReticleLine == "normal" and ns.DEFAULTS.rangeLookReticleMost == 2,
+		"Reticle: not picked to start with; its Fade 0.28, Line normal, Most rows 2 (the user, 2026-12-04)")
+	-- (Most rows 2 to start with: three steps out, two rows. Then 3 for the
+	-- rest of these checks, the third row's fall among them.)
 	RL.Test()
 	Tick(1.2)
+	Check(Count(R) == 2 and A(R[3]) == 0, ("Most rows 2 to start with: three steps out, two rows (%d)"):format(Count(R)))
+	RL.Test(false)
+	Tick(2)
+	ns.db.rangeLookReticleMost = 3
+	ns.RangeLooksRefresh()
+	local rest = {}
+	-- Each moment of a stretch: how many rows move at once, the order rows
+	-- come up (past half) or go (under half), a row below its place as it goes.
+	local most, fell, midFall, cameOrder, wentOrder = 0, false, false, {}, {}
+	local was = {}
+	local function Watch(seconds)
+		for _ = 1, math.floor(seconds / 0.05 + 0.5) do
+			Tick(0.05)
+			local moving = 0
+			for i = 1, 4 do
+				local a = A(R[i])
+				if a > 0.02 and a < 0.98 then
+					moving = moving + 1
+					if rest[i] and rowY[i] and rowY[i] < rest[i] - 1 then fell = true end
+					if i == 3 and A(R[1]) > 0.98 and A(R[2]) > 0.98 then midFall = true end
+				end
+				local up = a > 0.5
+				if up and not was[i] then cameOrder[#cameOrder + 1] = i end
+				if not up and was[i] then wentOrder[#wentOrder + 1] = i end
+				was[i] = up
+			end
+			most = math.max(most, moving)
+		end
+	end
+	RL.Test()
+	Watch(1.2)
 	local top = A(hooks[1]) > 0.9 and A(hooks[2]) > 0.9 and A(dot) > 0.9
-	Check(top and Count(R) == 3 and A(R[4]) == 0, ("Test, three steps out: the top row and three rows (%d)"):format(Count(R)))
+	Check(top and Count(R) == 3 and A(R[4]) == 0, ("Test, out of range: the top row and three rows (%d)"):format(Count(R)))
+	Check(table.concat(cameOrder, ",") == "1,2,3", "out of range: the rows come top down (" .. table.concat(cameOrder, ",") .. ")")
 	for i = 1, 3 do rest[i] = rowY[i] end
 	Check(rest[1] and rest[2] and rest[3] and rest[1] > rest[2] and rest[2] > rest[3], "its rows stacked down from the top")
-	-- Each moment of the walk in: never two rows on their way at once.
-	local most, fell, midFall = 0, false, false
-	for _ = 1, 40 do
-		Tick(0.05)
-		local moving = 0
-		for i = 1, 4 do
-			local a = A(R[i])
-			if a > 0.02 and a < 0.98 then
-				moving = moving + 1
-				if rest[i] and rowY[i] and rowY[i] < rest[i] - 1 then fell = true end
-				if i == 3 and A(R[1]) > 0.98 and A(R[2]) > 0.98 then midFall = true end
-			end
-		end
-		most = math.max(most, moving)
-	end
-	Check(most == 1, ("one row on its way at a time (most at once: %d)"):format(most))
-	Check(midFall, "the farthest row (the third) goes first, the two above it still whole")
-	Check(fell, "a row going falls below its place as it fades")
-	-- (At 3.2 s: one step out.)
-	Check(Count(R) == 1 and A(R[2]) == 0 and top, "one step out: the top row and one row (" .. Count(R) .. ")")
-	-- In range (4.2 s): the last row falls, then the lock: hooks in, a glint, gone.
+	-- (At 3.2 s: one step out. The rows are in or out of range, not steps.)
+	Watch(2)
+	Check(Count(R) == 3 and #wentOrder == 0 and top, "one step out: still all three rows, none gone (" .. Count(R) .. ")")
+	-- In range (4.2 s): the rows go bottom up, then the lock: hooks in, a glint, gone.
+	Watch(1)
 	local locked, glinted = false, false
-	for _ = 1, 30 do
-		Tick(0.05)
+	most = 0
+	for _ = 1, 28 do
+		Watch(0.05)
 		if (hookX[1] or 0) > 1 then locked = true end
 		if A(glint) > 0.3 then glinted = true end
 	end
+	Check(most == 1, ("into range: one row on its way at a time (most at once: %d)"):format(most))
+	Check(table.concat(wentOrder, ",") == "3,2,1", "into range: the rows go bottom up (" .. table.concat(wentOrder, ",") .. ")")
+	Check(midFall, "the bottom row goes first, the two above it still whole")
+	Check(fell, "a row going falls below its place as it fades")
 	Check(locked, ("into range: the hooks close in on the dot (%.1f px)"):format(hookX[1] or 0))
 	Check(glinted, "into range: a glint as they close")
 	Tick(1.5)
@@ -849,7 +875,7 @@ do
 	answer[116], answer[133] = false, false
 	Target(true)
 	RunBoth(1.5)
-	Check(Count(R) == 2 and A(hooks[1]) > 0.9, "a target two steps out: the top row and two rows (" .. Count(R) .. ")")
+	Check(Count(R) == 3 and A(hooks[1]) > 0.9, "a target out of range: the top row and all three rows (" .. Count(R) .. ")")
 	Target(false)
 	RunBoth(0.3)
 	Check(Count(R) == 0 and A(R[1]) < 0.05 and A(hooks[1]) < 0.05 and RL.State().reticle == 0,
@@ -881,18 +907,75 @@ do
 		widest = math.max(widest, x)
 		lastX, lastTop = x, top
 	end
-	Check(Count(R) == 1 and A(hooks[1]) > 0.9, "the flip: one step out to start with (" .. Count(R) .. " row)")
+	Check(Count(R) == 3 and A(hooks[1]) > 0.9, "the flip: out of range to start with (" .. Count(R) .. " rows)")
+	-- (In: the three rows go, 0.28 s each, the lock from about 0.73 s.)
 	answer[116] = true
-	Fine(0.4, Record)
+	Fine(0.95, Record)
 	local closed = widest
 	answer[116] = false
 	Fine(0.25, Record)
 	answer[116] = true
-	Fine(2, Record)
+	Fine(2.5, Record)
 	Check(closed > 2, ("the flip: the hooks were closing when it went out again (%.1f px)"):format(closed))
 	Check(jumpX < 1.2, ("the flip: the hooks never jump (most in one frame %.2f px)"):format(jumpX))
 	Check(jumpTop < 0.15, ("the flip: the top row never pops (most in one frame %.2f)"):format(jumpTop))
 	Check(A(hooks[1]) == 0 and A(dot) == 0 and Count(R) == 0, "the flip: in range at last, the lock plays out and it's gone")
+	Target(false)
+	Fine(0.5)
+	-- Its cost (the user's "how is performance for this one?" 2026-12-04): a
+	-- whole walk in and out (out 1 s, in 3 s, out 2 s) asks only the spell
+	-- Range Vision follows, never the longer ones on your bars (the reticle
+	-- shows no steps), and its drawing makes no garbage.
+	-- (The full collect first, then half a second's frames before counting: a
+	-- collect shrinks Lua's stack, and its first deep call after grows it
+	-- back, 640 B the reticle's walk would otherwise count as made.)
+	local function Walk()
+		answer[116], answer[133] = false, false
+		collectgarbage("collect")
+		collectgarbage("stop")
+		Target(true)
+		Fine(0.5)
+		wipe(asks)
+		local before = collectgarbage("count")
+		Fine(1)
+		answer[116] = true
+		Fine(3)
+		answer[116] = false
+		Fine(2)
+		local kb = collectgarbage("count") - before
+		collectgarbage("restart")
+		Target(false)
+		Fine(0.5)
+		return kb
+	end
+	local kb = Walk()
+	local asked, others = 0, {}
+	for id, n in pairs(asks) do
+		asked = asked + n
+		if id ~= 116 then others[#others + 1] = id .. "x" .. n end
+	end
+	Check(#others == 0, ("cost: a walk in and out asks only the followed spell (%d asks of 116; others: %s)")
+		:format(asks[116] or 0, #others > 0 and table.concat(others, ", ") or "none"))
+	-- (The same walk with no look under you: what Range Hint and this test's
+	-- stand-ins make on their own; the reticle's own share is the difference.)
+	ns.db.rangeLookYou = "none"
+	ns.RangeLooksRefresh()
+	local bare = Walk()
+	-- (And a look that shows steps, the Trail, as the reticle did before
+	-- 2026-12-04: every longer attack on your bars asked too.)
+	ns.db.rangeLookYou = "trail:dots"
+	ns.RangeLooksRefresh()
+	Walk()
+	local stepAsks, stepSpells = 0, 0
+	for _, n in pairs(asks) do stepAsks, stepSpells = stepAsks + n, stepSpells + 1 end
+	ns.db.rangeLookYou = "reticle"
+	ns.RangeLooksRefresh()
+	print(("INFO cost: the same walk with a look showing steps (the reticle before): %d range asks over %d spells")
+		:format(stepAsks, stepSpells))
+	-- (Under 0.25 KB over 600 frames: one string or table a frame would be
+	-- 20 KB or more; the stand-ins' own tables wobble by a hundred bytes.)
+	Check(kb - bare < 0.25, ("cost: the reticle's drawing makes no garbage (%.2f KB with it, %.2f KB without)"):format(kb, bare))
+	print(("INFO cost: a 6 s walk in and out, 600 frames: %d range asks, %.2f KB with the reticle, %.2f KB without"):format(asked, kb, bare))
 	Target(false)
 	Fine(0.5)
 	-- The preview draws it too (the Style page's).
@@ -901,8 +984,8 @@ do
 	view:Seek(1.2)
 	local on = 0
 	for _, t in ipairs(view.rig.retRows) do if A(t) > 0.5 then on = on + 1 end end
-	Check(on == 3, "preview of the reticle: three rows at three steps (" .. on .. ")")
-	ns.db.rangeLookRippleYou = true
+	Check(on == 3, "preview of the reticle: three rows, out of range (" .. on .. ")")
+	ns.db.rangeLookRippleYou, ns.db.rangeLookReticleMost = true, nil
 end
 
 -- Range Hint off: the looks off too.

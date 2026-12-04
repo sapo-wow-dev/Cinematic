@@ -83,13 +83,15 @@ local LOOKS = {
 				test = function(db) return V(db, "rangeLookYou") == "trail:arc" end })),
 		R.Group("Motion", Fade("Trail")),
 	} },
-	-- (The reticle, 2026-12-04: its rows drop off a step at a time; Line, the
-	-- art's weight as the rings'; Fade, each row's fall.)
+	-- (The reticle, 2026-12-04: its rows drop off bottom up as you come into
+	-- range, top down back as you leave; Line, the art's weight as the
+	-- rings'; Fade, each row's fall.)
 	{ "Reticle", L["Reticle"], "rangeLookReticle", {
 		Group("Look", Common("Reticle"),
 			R.Slider("rangeLookReticleSize", L["Size"], 50, 300, 10, "%", { scale = 100, tip = L["How big it is."] }),
 			R.Choice("rangeLookReticleLine", L["Line"], RING_LINES, { tip = L["How thick its lines are."] }),
-			R.Slider("rangeLookReticleMost", L["Most rows"], 1, 4, 1, nil, { tip = L["The most rows it shows, one per step."] })),
+			R.Slider("rangeLookReticleMost", L["Rows"], 1, 4, 1, nil,
+				{ tip = L["How many rows it has. They drop off as you come into range."] })),
 		R.Group("Place",
 			R.Slider("rangeLookReticleRise", L["Rise"], -60, 160, 1, "px", { tip = L["How far up its top row sits."] }),
 			R.Slider("rangeLookReticleSpacing", L["Spacing"], 6, 30, 1, "px", { tip = L["Space between its rows."] })),

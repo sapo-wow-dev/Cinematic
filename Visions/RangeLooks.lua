@@ -173,10 +173,11 @@ local STYLE = {
 	Trail = { nil, { Size = 1, Spacing = 18, Most = 4, Rise = 30, ArcWidth = 80 } },
 	-- (The reticle, 2026-12-04, the user: "a similar looking icon ... where each
 	-- row drops off one at a time", "i dont want it looking cheap". A top row
-	-- of two hooks round a dot, a row under it per step out (Most: at most so
-	-- many: 3 to start with, the user 2026-12-04). Line: the art's weight. Its
-	-- Fade: each row's fall.)
-	Reticle = { nil, { Size = 1, Spacing = 12, Most = 3, Rise = 26, Line = "normal" } },
+	-- of two hooks round a dot, and Most rows under it (2 to start with, the
+	-- user 2026-12-04, after 3), all up while out of range: they go bottom up
+	-- as you come into range, back top down as you leave. Line: the art's
+	-- weight. Its Fade: each row's fall.)
+	Reticle = { nil, { Size = 1, Spacing = 12, Most = 2, Rise = 26, Line = "normal" } },
 	RippleYou = { nil, { Size = 200, Line = "bold", Length = 0.9, Rings = 1 } },
 	Brackets = { nil, { Corner = 12, Thick = 2, Gap = 9, Shut = true } },
 	Warm = { nil, { Depth = 0.07, Strength = 0.6, Sides = "all" } },
@@ -302,12 +303,16 @@ local LOCK_IN, LOCK_HOLD, LOCK_OUT, TOP_IN = 0.18, 0.3, 0.35, 0.15
 -- (The hooks' spring: about 2.6 turns a second, damped to settle with one
 -- small overshoot, as the old 0.18 s snap had.)
 local SPRING_W, SPRING_DAMP = 2 * math.pi * 2.6, 0.55
+-- (How many rows it has: Most rows. The lock starts as its last row, the
+-- top one, is most of the way down: the rows fall one after another, each
+-- over its Fade.)
+local function RetRows() return math.floor(Num("Reticle", "Most", 1, 4) + 0.5) end
 local function ReticleStep(st, elapsed)
 	local dt = elapsed / oneShotScale
 	if st.target > 0 then st.reticle = 0 end -- (out again: the lock turns back, see below)
 	local topOn, lockOn, spark = st.target > 0, false, 0
 	if st.reticle > 0 then
-		local t = (st.reticleLen - st.reticle) / oneShotScale - Num("Reticle", "Fade", 0.01) * 0.6
+		local t = (st.reticleLen - st.reticle) / oneShotScale - Num("Reticle", "Fade", 0.01) * (RetRows() - 0.4)
 		lockOn = t >= 0
 		topOn = t < LOCK_IN + LOCK_HOLD
 		spark = t > 0 and math.sin(Clamp01(t / (LOCK_IN + 0.14)) * math.pi) or 0
@@ -352,21 +357,29 @@ local function ReticleStep(st, elapsed)
 end
 -- ids: the looks to ease (a list of style ids), or nil: every look (a
 -- preview). Gives whether any still moves.
+-- (Each look eases toward the steps; the reticle toward all its rows while
+-- out of range, none in range: the user 2026-12-04, "it should remove bottom
+-- up when you go in range and show top down when you leave it". Its rows were
+-- the steps, so they went one by one as you walked closer, before range.)
+local function WantOf(st, id)
+	if id == "Reticle" then return st.target > 0 and RetRows() or 0 end
+	return st.target
+end
 local function Advance(st, elapsed, ids)
 	local moving = false
 	if ids then
 		for i = 1, #ids do
 			local id = ids[i]
-			local now = st.kOf[id] or 0
-			if now ~= st.target then
-				local eased = Ease(now, st.target, elapsed, math.max(0.01, Num(id, "Fade")))
+			local now, want = st.kOf[id] or 0, WantOf(st, ids[i])
+			if now ~= want then
+				local eased = Ease(now, want, elapsed, math.max(0.01, Num(id, "Fade")))
 				st.kOf[id] = eased
-				if eased ~= st.target then moving = true end
+				if eased ~= want then moving = true end
 			end
 		end
 	else
 		for id in pairs(STYLE) do
-			st.kOf[id] = Ease(st.kOf[id] or 0, st.target, elapsed, math.max(0.01, Num(id, "Fade")))
+			st.kOf[id] = Ease(st.kOf[id] or 0, WantOf(st, id), elapsed, math.max(0.01, Num(id, "Fade")))
 		end
 	end
 	st.rippleYou = math.max(0, st.rippleYou - elapsed)
@@ -377,7 +390,7 @@ local function Advance(st, elapsed, ids)
 	return moving
 end
 local function ReticleLen()
-	return (Num("Reticle", "Fade", 0.01) * 0.6 + LOCK_IN + LOCK_HOLD + LOCK_OUT) * oneShotScale
+	return (Num("Reticle", "Fade", 0.01) * (RetRows() - 0.4) + LOCK_IN + LOCK_HOLD + LOCK_OUT) * oneShotScale
 end
 -- Coming into range: the one-shots, each its own Length.
 local function Arrive(st)
@@ -604,11 +617,11 @@ local function DrawTrail(rig, st, trail, alpha, r, g, b)
 	end
 end
 -- The reticle (Media/make_range_art.py's reticlehook and reticlerow art): a
--- top row of two hooks round a dot, and under it a row per step out, the
--- lowest (the farthest) going first: each row falls a few px as it fades,
--- speeding up as it goes, squashed a little (its Fade: the fall's time; the
--- eased step count does the one-at-a-time, as the trail's pips). Back out:
--- they rise back in, the same way reversed. Into range: after the last row's
+-- top row of two hooks round a dot, and its rows under it, all up while out
+-- of range. Into range they go bottom up: each row falls a few px as it
+-- fades, speeding up as it goes, squashed a little (its Fade: the fall's
+-- time; the eased row count, WantOf, does the one-at-a-time, as the trail's
+-- pips). Back out: top down, rising back in. Into range: after the last row's
 -- fall, the hooks close on the dot with a small overshoot and a glint, a
 -- short hold, then it fades (Arrive). Its target lost: all of it fades at
 -- once (st.shownK).
@@ -1211,7 +1224,8 @@ local driver = CreateFrame("Frame")
 local Wake
 -- (The looks that read how many steps away you are, not just in or out:
 -- with none of them on, Range Hint asks no other spell, ns.RangeLooksNeedSteps.)
-local SHOWS_STEPS = { rangeLookTrail = true, rangeLookReticle = true, rangeLookBrackets = true,
+-- (Not the reticle since 2026-12-04: its rows are in or out, not steps.)
+local SHOWS_STEPS = { rangeLookTrail = true, rangeLookBrackets = true,
 	rangeLookEdgeWarm = true, rangeLookEdgeHaze = true, rangeLookLetterbox = true,
 	rangeLookEdgeTop = true }
 local PLATE_LOOKS = { "rangeLookBrackets" }
