@@ -390,6 +390,11 @@ local LEAK_OK = {
 	["Core.lua function ns.CameraOffBesidesRows(cam)"] = { "db.cameraModes", why = "LEFT_OUT.cameraModes returns first" },
 	["Core.lua function ns.IsCameraOffHere(cam)"] = { "CameraRowsOff", why = "a stand-in: off" },
 	["Core.lua local function ShouldBeCinematic(now)"] = { "ActiveEvent", "TriggerStartsCine", why = "stand-ins: no" },
+	-- (CineMode on as the key and the minimap menu see it, and the key itself:
+	-- no camera trigger brings it in with Cameras left out. Reached by the dev
+	-- copy's Range Vision, Visions/RangeHint.lua, 2026-12-04.)
+	["Core.lua function ns.IsCineModeOn()"] = { "TriggerStartsCine", why = "a stand-in: no" },
+	["Core.lua function Cinematic_ToggleCineMode()"] = { "TriggerStartsCine", why = "a stand-in: no" },
 	["Frames.lua function ns.ApplyUnitFrameParts()"] = { "StyleOverride", why = "a stand-in: no override" },
 	["Profiles/Welcome.lua local function UpdateChoices()"] = { "ActiveStyleTheme", why = "the window's own: a stand-in" },
 	-- (One part calling another left out: a stand-in.)
