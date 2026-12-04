@@ -300,6 +300,7 @@ Dev\UnitDriftTest.lua
 Dev\CombatTextTest.lua
 Dev\NumberStyleTest.lua
 Dev\CursorReplaceTest.lua
+Dev\CursorDriverTest.lua
 Dev\LookDockTest.lua
 Dev\BlockedLineTest.lua
 Dev\PadCloseTest.lua

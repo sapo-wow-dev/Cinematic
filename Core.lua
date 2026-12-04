@@ -1962,6 +1962,40 @@ function ns.RefreshOutsideCine(force)
 		if ns[name] then ns.Guard(ns[name]) end
 	end
 end
+-- Watched rows (2026-12-03): a feature that only has work while its Show in
+-- row is on (Cursor Hide's driver) runs nothing the rest of the time, and is
+-- told when that changes: onChange(on) when read's answer differs from the
+-- last (the first ask always). read(key, fresh): fresh, the rule facts were
+-- just worked out (after ns.FramesWatch, every framesPass.WATCH in CineMode
+-- out of fights, and after each whole frames pass: a rule word changing
+-- brings one), so it may read its row (ns.RowOnNow) at no extra working
+-- out; not fresh (the tick's second half, right after ns.lastCinematic is
+-- set), only its own cheap gates (its switch, CineMode) and its last row
+-- answer: a read there can work the shared facts out afresh, more work at
+-- the second half's own times. While the frames rest (neither of those
+-- runs), fresh from the second half every REST_SAFE.
+-- (No table or closure per ask: the list is made once, at load.)
+local rowWatchers = {}
+function ns.WatchRow(key, read, onChange)
+	rowWatchers[#rowWatchers + 1] = { key = key, read = read, onChange = onChange, on = nil }
+end
+function ns.CheckRowWatchers(fresh)
+	for i = 1, #rowWatchers do
+		local w = rowWatchers[i]
+		local ok, on = pcall(w.read, w.key, fresh or false)
+		on = ok and on and true or false
+		if on ~= w.on then
+			w.on = on
+			ns.Guard(w.onChange, on)
+		end
+	end
+end
+-- (Tests: the last answer a watcher was told, nil before its first.)
+function ns.RowWatcherOn(key)
+	for i = 1, #rowWatchers do
+		if rowWatchers[i].key == key then return rowWatchers[i].on end
+	end
+end
 -- Whether a switch is held off by one it's under, any level up (2026-11-17:
 -- the HUD's General over an icon's Show over that icon's other tabs).
 function ns.MasterOff(key, db)
@@ -4385,7 +4419,7 @@ end
 -- cinematic and elapsed, waiting for the second half. (At low frame rates, with a
 -- tick due every frame, both halves still run in one.)
 local tickRest = {}
-local framesPass = { elapsed = 0, sinceFull = 0, fightWait = 0.125, fightSettledWait = 0.5 } -- (sinceFull: seconds since the last whole pass)
+local framesPass = { elapsed = 0, sinceFull = 0, fightWait = 0.125, fightSettledWait = 0.5, rowFreshAt = -math.huge } -- (sinceFull: seconds since the last whole pass)
 local IDLE_PASS = 0.5 -- (seconds: the frames pass out of CineMode, all settled)
 local CINE_IDLE_PASS = 0.25 -- (seconds: in CineMode, out of fights, all settled and nothing changed)
 local CINE_SLOW_PASS = 1 -- (seconds: the same, and the Calm Timer over with the settings closed, ns.SlowChecks)
@@ -5004,6 +5038,12 @@ local function OnUpdate(_, elapsed)
 			-- (The visions held to CineMode by Allow outside CineMode.)
 			if changed then Step(ns.RefreshOutsideCine) end
 		end
+		-- (Watched rows, ns.WatchRow: after CineMode's set, suspended too, where
+		-- ns.lastCinematic stays false. Fresh only while the frames rest, every
+		-- REST_SAFE: no watch or pass works the facts out then.)
+		local rowFresh = framesPass.rested and now - framesPass.rowFreshAt >= idleTick.REST_SAFE or false
+		if rowFresh then framesPass.rowFreshAt = now end
+		Step(ns.CheckRowWatchers, rowFresh)
 	end
 	-- (A fight starting: this frame, not at the next tick: the UI's combat fade
 	-- in is the one thing that can't wait. Nothing moving otherwise: a longer
@@ -5055,6 +5095,7 @@ local function OnUpdate(_, elapsed)
 	local framesRest = ns.FramesPassWanted ~= nil
 		and Step(ns.FramesPassWanted, ns.ChatCamImmersive and ns.ChatCamImmersive() or false) == false
 	if framesRest then framesPass.scanning = false end
+	framesPass.rested = framesRest -- (the watched rows' fallback, the second half)
 	-- (Logging in, all at once, so the frames are found quickly. Then a piece
 	-- of the scan a tick, ns.BuildManagedListStep, so no one frame takes it all.)
 	if framesPass.scanning and not starting then
@@ -5194,6 +5235,7 @@ local function OnUpdate(_, elapsed)
 		if not fight and not framesRest and now >= pass.watchAt and ns.FramesWatch then
 			pass.watchAt = now + pass.WATCH
 			Step(ns.FramesWatch, fadeOn)
+			Step(ns.CheckRowWatchers, true) -- (the facts just worked out: ns.WatchRow)
 		end
 	end
 	local wait = not immersive and (not fadeOn and (passOld and IDLE_PASS or pass.OFF_SAFE) or (fight and ((ns.framesSettled
@@ -5271,6 +5313,7 @@ local function OnUpdate(_, elapsed)
 		pass.skip = true
 		pass.fadeOn, pass.fight, pass.immersive, pass.x, pass.y = fadeOn, fight, immersive, x, y
 		Step(ns.UpdateFrames, fadeOn, idleTick.Step(elapsed + pass.elapsed, frameElapsed))
+		Step(ns.CheckRowWatchers, true) -- (the facts just worked out: ns.WatchRow)
 		pass.elapsed, pass.sinceFull = 0, 0
 		idleTick.rest.dirty = true -- (the ready icons and combat rows go by the pass: the second half next)
 	end

@@ -301,12 +301,16 @@ end
 -- its ticks (as Vitals Vision's row reads). (Rule first, tested: a row the
 -- rule editor had been through keeps a blank rule, "never", and Always then
 -- did nothing.)
+local function RowOnHere()
+	if ns.db.cursorHideAlways then return true end
+	local ok, shows = pcall(ns.RowOnNow, ROW_KEY, false, true)
+	return ok and shows and true or false
+end
 local function RowShows(now)
 	if ns.db.cursorHideAlways then return true end
 	if now - rowReadAt >= ROW_EVERY then
 		rowReadAt = now
-		local ok, shows = pcall(ns.RowOnNow, ROW_KEY, false, true)
-		rowShows = ok and shows and true or false
+		rowShows = RowOnHere()
 	end
 	return rowShows
 end
@@ -511,17 +515,61 @@ function ns.CursorHideAccepted()
 	return CinematicDB ~= nil and CinematicDB.cursorHideAccepted == true
 end
 
-local function Apply()
+-- Whether the driver has work now (or false and why not). It ran every
+-- frame while the page was on, CineMode or not, its row on or not, only to
+-- see the row come on (2026-12-03, asked): now it runs only with Replace
+-- cursor icon (which works everywhere), or in CineMode with its Show in row
+-- on. ns.WatchRow (Core.lua) starts and stops it as that changes.
+-- fresh: the row read now (a setting changed, the key's run over, or the
+-- watcher with the rule facts just worked out); else its last answer, so
+-- the tick's second half reads no rule (each read can work the shared facts
+-- out afresh: Core.lua's ns.WatchRow). Out of CineMode forgotten: a new CineMode starts on
+-- a fresh read.
+local watchRow = false
+local function Wanted(fresh)
+	local db = ns.db
+	if not (db and db.cursorHide and not ns.MasterOff("cursorHide") and ns.CursorHideAccepted()) then
+		return false, "turned off"
+	end
+	if TinyAlways() then return true end
+	if not ns.lastCinematic then
+		watchRow = false
+		return false, "CineMode off"
+	end
+	if fresh then watchRow = RowOnHere() end
+	if not (db.cursorHideAlways or watchRow) then return false, "its Show in row is off here" end
+	return true
+end
+local function DriverWanted() return Wanted(true) end
+
+-- wanted (and why, when not): the watcher's answer when it has it already.
+local function Apply(wanted, why)
+	if wanted == nil then wanted, why = DriverWanted() end
 	if manualAt then
 		ns.SetOnUpdate(driver, Update) -- (the keybind's till it's back)
-	elseif ns.db and ns.db.cursorHide and not ns.MasterOff("cursorHide") and ns.CursorHideAccepted() then
-		ns.SetOnUpdate(driver, Update)
+	elseif wanted then
+		rowReadAt = -1 -- (Update reads the row afresh)
+		-- (Once: ns.SetOnUpdate makes a new wrapper each call.)
+		if driver:GetScript("OnUpdate") == nil then ns.SetOnUpdate(driver, Update) end
 	else
-		Show("turned off")
+		Show(why or "its Show in row is off here")
 		ns.SetOnUpdate(driver, nil)
 	end
 end
-ns.ApplyCursorHide = Apply
+ns.ApplyCursorHide = function() Apply() end
+-- (As Core.lua's ns.WatchRow asks it; its why kept for the off's log line.)
+local watchWhy
+ns.WatchRow(ROW_KEY, function(_, fresh)
+	local on, why = Wanted(fresh)
+	watchWhy = why
+	return on
+end, function(on)
+	Apply(on, watchWhy) -- (no row read here: what the watcher said)
+end)
+-- (Tests: whether the driver is running.)
+function ns.CursorHideDriverOn()
+	return driver:GetScript("OnUpdate") ~= nil
+end
 
 -- The Hide Cursor till moves keybind (Bindings.xml): gone now; pressed again, back.
 function Cinematic_HideCursor()
@@ -599,6 +647,9 @@ function ns.CursorHideDebug()
 	p(("Cursor Hide: %s, replace icon %s, delay %.1f s, Always %s, row on here %s; cursor %s (picked %s)"):format(
 		db.cursorHide and "on" or "off", tostring(db.cursorReplaceIcon), Delay(),
 		tostring(db.cursorHideAlways), tostring(RowShows(now)), TinyIcon(), tostring(db.cursorHideIcon)))
+	local wanted, why = DriverWanted()
+	p(("  driver: %s; wanted %s%s; watcher told %s"):format(ns.CursorHideDriverOn() and "running" or "stopped",
+		tostring(wanted), why and (" (" .. why .. ")") or "", tostring(ns.RowWatcherOn(ROW_KEY))))
 	local focus = MouseFocus()
 	p(("  replace: game's cursor for %s; world cover %s; under the mouse %s; focus %s"):format(tostring(gameCursor),
 		pickCover and (pickCover:IsShown() and "up" or "down") or "not made", tostring((SomethingUnder())),
@@ -920,7 +971,7 @@ function ns.CreateCursorHidePage(kit)
 	title:SetPoint("TOPLEFT", mouseTabs, "BOTTOMLEFT", 8, -14)
 	local intro = kit.PageIntro(content, title, L["In CineMode, the cursor shrinks or hides until you move the mouse."])
 	local switch = kit.PageSwitch(content, "cursorHide", L["Enable Page"],
-		L["Turn this on to keep the cursor out of the way where its Show in row says."], intro, Apply)
+		L["Turn this on to keep the cursor out of the way where its Show in row says."], intro, ns.ApplyCursorHide) -- (not Apply: it's given the switch's value)
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Its UPDATE_BINDINGS
 	-- only draws its own key buttons again. Not indented a step more, to keep
@@ -933,6 +984,7 @@ function ns.CreateCursorHidePage(kit)
 	local replace = stack:Add(kit.Check(content, "cursorReplaceIcon", L["Replace cursor icon"],
 		L["Your cursor is always the one picked here, until it hides."], function(value)
 			ns.GetDB().cursorReplaceIcon = value
+			Apply() -- (the driver on or off at once: Replace works out of CineMode too)
 			kit.Refresh()
 		end), "check")
 	local browser = ns.IconBrowser(canvas, function(key, icon)
@@ -979,7 +1031,7 @@ function ns.CreateCursorHidePage(kit)
 			alwaysOn = function() return ns.GetDB().cursorHideAlways end,
 			setAlways = function(value) ns.GetDB().cursorHideAlways = value end,
 			alwaysTip = L["The whole time you're in CineMode, so the other columns don't add anything."],
-			apply = function() rowReadAt = -1 end },
+			apply = function() rowReadAt = -1; Apply() end },
 	}, L["Cursor Hide"])
 	stack:Continue(lastRow, "label")
 
