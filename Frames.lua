@@ -17645,6 +17645,7 @@ do
 			return
 		end
 		local want = FRAMES.want
+		local hadHidden = next(hidden) ~= nil -- (for the update tick's look, at the end)
 		FRAMES.dynamic = false
 		wipe(FRAMES.ruled)
 		-- (The HUD page's switch, and its Unit frames section's.)
@@ -17716,6 +17717,9 @@ do
 			SetHidden(region, hide)
 		end
 		wipe(want)
+		-- (A part hidden now, none before: the mouse matters out of CineMode
+		-- (ns.Pace's watch), the update tick asleep with its long look at once.)
+		if not hadHidden and next(hidden) ~= nil and ns.WakeTickLook then ns.WakeTickLook("unit parts") end
 	end
 
 	-- (UnitStyle.lua: a theme's plate or ring made after the parts were applied, a

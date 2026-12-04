@@ -1525,6 +1525,8 @@ local function Heard(text, name, event)
 	local now = GetTime()
 	if not convo then
 		convo = { nextAimAt = 0, startedAt = now, gain = GAIN_START, base = 0, scene = not fake and takenBy or nil }
+		-- (Ultra immersive's full pace, ns.Pace: the update tick asleep out of CineMode, at once.)
+		if ns.WakeTickLook then ns.WakeTickLook("chat cam") end
 		if frameLog.on or fake then -- (a Test button run is always logged)
 			ns.db.chatCamLog = {}
 			frameLog.lines, frameLog.startedAt = ns.db.chatCamLog, now

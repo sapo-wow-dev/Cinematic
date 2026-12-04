@@ -75,6 +75,10 @@
 --                 set on a shown frame (so running every frame), by its profiler
 --                 name, frame name and ns path; what kept the speed watch and
 --                 Quest cam up
+--  ticklook      the update tick asleep out of CineMode: its look ("Core.lua
+--                 timer") 8 s old (ns.perfOld.offLook, ~10 a second) and 8 s
+--                 new (~1); then a tooltip, a Show me demo and chat typing
+--                 (you: Enter, then Escape) each wake it at once
 --  reststill      standing still asleep (2026-12-03, the rest sleep): in
 --                 CineMode, then out of it, each 10 s with the rest-sleep
 --                 fixes turned back (ns.perfOld) and 10 s as they are (our ms
@@ -607,7 +611,8 @@ ns.TestKit.Define({
 	cineMode = true,
 	gamepad = false, -- (mouse and keyboard: the loops it times are those of the mouse UI)
 	settings = { "enabled", "fadeUI", "questRevealOnProgress", "questRevealOnlyThat", "handleQuests", "questRevealTime",
-		"handleQuality", "chatCopyButton" },
+		"handleQuality", "chatCopyButton", "handleTooltips", "outsideCinePlates", "outsideCineLetterbox", "outsideCineTint",
+		"outsideCineVignette", "outsideCineWeather" },
 	context = function()
 		local client, build = Client()
 		return ("client %s %s, in CineMode %s, managed frames %d, plates %d, fps %.0f, tracked quests %s"):format(
@@ -3464,6 +3469,149 @@ ns.TestKit.Define({
 		-- with the profiler off (the game's own figure for us, a frame): the
 		-- rest-sleep fixes turned back (ns.perfOld, OLD below), then as they
 		-- are; then a CPU recording: each row's runs a second, and its wakes.
+		-- The update tick asleep out of CineMode, 2026-12-03 (Core.lua's
+		-- idleTick.Sleep): reststill (run qa976) had its look ("Core.lua
+		-- timer") 9.7 times a second there, for what has no event. Now one
+		-- look at its wait's end (a second), and those wake it at once
+		-- (ns.WakeTickLook). Out of CineMode, standing still: 8 s recorded
+		-- the old way (ns.perfOld.offLook), 8 s the new; then each wake,
+		-- asleep with the long look before: a tooltip shown and one given a
+		-- unit with the Tooltips page on, a Show me demo (by code), chat
+		-- typing (you: Enter, then Escape; the game's own call, not ours).
+		{ key = "ticklook", title = "the update tick asleep out of CineMode: its looks old vs new, and what wakes it",
+			seconds = 45, say = "Stand still out of a fight, mouse and keys untouched till it asks for Enter.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				local idle = ns.idleTick
+				if not (idle and idle.sleep and ns.TickAsleep and ns.WakeTickLook) then
+					return r:Skip("the tick's long look isn't here (an older copy)")
+				end
+				local sleep = idle.sleep
+				local function LongAsleep() return ns.TickAsleep() and sleep.every >= idle.OFF end
+				r:Prompt("Hands off: standing still about 30 s (CineMode off), then Enter and Escape.", nil, 35, nil, true)
+				Cinematic_ToggleCineMode()
+				if not Within(r, 5, function() return not ns.lastCinematic end) then
+					return r:Skip("CineMode didn't go off")
+				end
+				ns.settleCheckSnoozed = true -- (putBack turns CineMode on again if the step is cut short)
+				-- (What's kept up outside CineMode holds the pace's wait at 0.1 s
+				-- (ns.Pace): off for this step, the kit puts them back. Run qb6e0
+				-- had one on: both windows ~7 a second, the one-second wait never seen.)
+				local kept = {}
+				for _, key in pairs(ns.OUTSIDE_EFFECT or {}) do
+					if ns.db[key] then kept[#kept + 1], ns.db[key] = key, false end
+				end
+				if ns.db.outsideCinePlates then kept[#kept + 1], ns.db.outsideCinePlates = "outsideCinePlates", false end
+				table.sort(kept)
+				if #kept > 0 and ns.BumpSettings then ns.BumpSettings() end
+				r:Log(("kept up outside CineMode, off for this step: %s"):format(#kept > 0 and table.concat(kept, ", ") or "none"))
+				r:Sleep(3) -- (its fade done)
+				local p = ns.Pace()
+				r:Log(("out of CineMode: the pace's wait %s, mouse watched %s (unit parts hidden %s), Tooltips page %s, "
+					.. "asleep %s, its look every %s s"):format(tostring(p.wait), tostring(p.readAt ~= nil),
+					tostring(ns.AnyUnitPartHidden and ns.AnyUnitPartHidden()), tostring(ns.TooltipsHandled and ns.TooltipsHandled()),
+					tostring(ns.TickAsleep()), tostring(sleep.every)))
+				-- Its looks a second, recorded: the sleep's timer row ("Core.lua timer").
+				local function Window(label, old)
+					ns.perfOld = old
+					if ns.WakeTick then ns.WakeTick("bench") end -- (asleep again with this pace)
+					r:Sleep(1.5)
+					local every = sleep.every
+					local before = ns.lastProfile
+					ns.StartProfile(13, true, false)
+					r:Sleep(8)
+					local summary = StopQuiet(before) or {}
+					ns.perfOld = nil
+					local fps, timer, ms = summary.fps or 0, 0, 0
+					for _, row in ipairs(summary.sections or {}) do
+						if row.name == "Core.lua timer" then timer, ms = (row.calls or 0) * fps, row.ms or 0 end
+					end
+					r:Log(("%s: Core.lua timer %.1f runs a second, %.4f ms a frame; all of ours %.4f ms a frame, %.0f fps; "
+						.. "its look every %s s"):format(label, timer, ms, summary.total or 0, fps, tostring(every)))
+					return timer
+				end
+				local oldRuns = Window("a old (ns.perfOld.offLook)", { offLook = true })
+				local newRuns = Window("b new", nil)
+				r:Log(("ANSWER Core.lua timer out of CineMode, old -> new: %.1f -> %.1f runs a second"):format(oldRuns, newRuns))
+				local watched = p.wait ~= idle.OFF or p.readAt ~= nil
+				if watched then
+					r:Log("  (not at the one-second wait here: something's kept up outside CineMode or the mouse is watched)")
+				else
+					r:Verdict(newRuns <= 1.6, "new: the sleep looks about once a second out of CineMode")
+					r:Verdict(oldRuns >= 5, "old: about 10 a second, as reststill saw")
+				end
+				-- Each wake: asleep with the long look, then the thing; awake at once?
+				local function Probe(name, trigger, undo)
+					local ready = Within(r, 3, LongAsleep)
+					-- (What the tooltip's hooks saw: its OnShow sets ns.tooltipShownAt, Effects.lua.)
+					local shownBefore, shownAt = GameTooltip:IsShown(), ns.tooltipShownAt
+					local ok, err = pcall(trigger)
+					local woke = not ns.TickAsleep()
+					local hooked = ns.tooltipShownAt ~= shownAt
+					-- (Not woken: the wake's own function called by hand, the hook or the function?)
+					local byHand
+					if not woke and ns.TickAsleep() and name:find("^tooltip") then
+						idle.TooltipWake()
+						byHand = not ns.TickAsleep()
+					end
+					if undo then pcall(undo) end
+					r:Log(("ANSWER wake %s: asleep with the long look before %s, awake at once %s%s; the tooltip shown "
+						.. "before %s, its hooks ran %s%s"):format(name, tostring(ready), tostring(woke),
+						ok and "" or (", it failed: " .. tostring(err)), tostring(shownBefore), tostring(hooked),
+						byHand == nil and "" or (", idleTick.TooltipWake by hand woke it " .. tostring(byHand))))
+					if ready then r:Verdict(ok and woke, name .. " woke the tick at once") end
+					r:Sleep(2)
+				end
+				ns.db.handleTooltips = true -- (the Tooltips page on: a tooltip holds the pace; the kit puts it back)
+				if ns.TooltipsHandled and ns.TooltipsHandled() then
+					GameTooltip:Hide() -- (one already up shows no OnShow: Show on a shown frame)
+					r:Sleep(0.5)
+					Probe("tooltip shown", function()
+						GameTooltip:SetOwner(UIParent, "ANCHOR_NONE")
+						GameTooltip:SetText("Cinematic test")
+						GameTooltip:Show()
+					end, function() GameTooltip:Hide() end)
+					Probe("tooltip given a unit", function()
+						GameTooltip:SetOwner(UIParent, "ANCHOR_NONE")
+						GameTooltip:SetUnit("player")
+					end, function() GameTooltip:Hide() end)
+				else
+					r:Log("  (the Tooltips page is off: a tooltip holds nothing, no wake to see)")
+				end
+				Probe("Show me demo", function()
+					if not ns.ShowMe("plates", nil, true) then error("it didn't start: " .. tostring(ns.ShowMeBlocked("plates", true))) end
+				end, function() ns.StopShowMe() end)
+				-- Chat typing: the game's own ActivateChat (Enter), seen the first frame chat's open.
+				local ready = Within(r, 3, LongAsleep)
+				local wasLong, chatAt, wokeThen = false, nil, nil
+				local reader = CreateFrame("Frame")
+				ns.perfLoopsReader = reader -- (putBack stops it if the step's cut short)
+				reader:SetScript("OnUpdate", function()
+					if chatAt then return end
+					if ns.IsChatActive() then
+						chatAt, wokeThen = GetTime(), not ns.TickAsleep()
+					else
+						wasLong = LongAsleep()
+					end
+				end)
+				local answer = r:WaitFor("Your turn: press Enter (chat opens), then Escape.", { seconds = 30,
+					check = function() return chatAt and not ns.IsChatActive() and "done" or nil end })
+				reader:SetScript("OnUpdate", nil)
+				ns.perfLoopsReader = nil
+				r:Log(("ANSWER wake chat typing: asleep with the long look before %s (at the prompt %s), awake the first frame "
+					.. "chat was open %s; %s"):format(tostring(wasLong), tostring(ready), tostring(wokeThen), tostring(answer)))
+				if wasLong then r:Verdict(wokeThen == true, "chat typing woke the tick at once") end
+				ns.settleCheckSnoozed = nil
+				Cinematic_ToggleCineMode()
+				Within(r, 5, function() return ns.lastCinematic end)
+				local client, build = Client()
+				Save({ step = "ticklook", label = "the update tick's look out of CineMode", at = time(), client = client,
+					build = build, oldRuns = oldRuns, newRuns = newRuns })
+			end },
 		{ key = "reststill", title = "standing still asleep: every loop that ran and what woke it, in CineMode and out",
 			seconds = 90, handsOff = true, say = "Stand still out of a fight, mouse and keys untouched; about 90 s.",
 			run = function(r)

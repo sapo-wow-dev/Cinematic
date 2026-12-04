@@ -5446,7 +5446,14 @@ do
 		if suspended or not started then return end
 		local now = GetTime()
 		sleep.on, sleep.at, sleep.dueAt = true, now, now + remaining
-		sleep.every = watching and idleTick.MOUSE_EVERY or idleTick.CINE
+		-- (Out of CineMode with nothing mouse-watched: no look till its wait's
+		-- over (OFF, a second). What the look found there comes by events
+		-- (watch, below) or ns.WakeTickLook: chat typing, a tooltip with the
+		-- Tooltips page on, Chat Cam, Show me's demos. It looked 10 times a
+		-- second at rest for them, run qa976 2026-12-03. ns.perfOld.offLook:
+		-- CINE, as before.)
+		sleep.every = watching and idleTick.MOUSE_EVERY
+			or ((ns.lastCinematic or (ns.perfOld and ns.perfOld.offLook)) and idleTick.CINE or idleTick.OFF)
 		ticker:SetScript("OnUpdate", nil)
 		if not sleep.pending then
 			sleep.pending = true
@@ -5463,6 +5470,31 @@ do
 	end
 	function ns.WakeTick(why)
 		if sleep.on then idleTick.Resume(why) end
+	end
+	-- What only the sleep's look (ns.Pace) found and has no event: woken here
+	-- only while that look waits longer than CINE (out of CineMode, above);
+	-- otherwise the look finds it as ever. One compare when awake.
+	function ns.WakeTickLook(why)
+		if sleep.on and sleep.every > idleTick.CINE then idleTick.Resume(why) end
+	end
+	-- (A tooltip shown or given a unit: the pace's tooltip hold, only while
+	-- the Tooltips page handles them, idleTick.TooltipHolds.)
+	function idleTick.TooltipWake()
+		if sleep.on and sleep.every > idleTick.CINE and ns.TooltipsHandled and ns.TooltipsHandled() then
+			idleTick.Resume("tooltip")
+		end
+	end
+	-- (Chat typing, ns.IsChatActive: no event, so the game's own call that
+	-- starts it. Forever: ChatFrameUtil.ActivateChat, its ChatEdit_ActivateChat
+	-- an old name for the same function, called by addons; both hooked, each
+	-- caller's way in. Older clients: ChatEdit_ActivateChat alone.)
+	function idleTick.HookChatTyping()
+		local function Typing() ns.WakeTickLook("chat typing") end
+		local util = _G.ChatFrameUtil
+		if type(util) == "table" and type(util.ActivateChat) == "function" then
+			hooksecurefunc(util, "ActivateChat", Typing)
+		end
+		if type(_G.ChatEdit_ActivateChat) == "function" then hooksecurefunc("ChatEdit_ActivateChat", Typing) end
 	end
 	-- (Asleep or not, for the perf bench and the offline tests.)
 	function ns.TickAsleep() return sleep.on end
@@ -6557,6 +6589,10 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 			ns.TimedHookScript("Core.lua", GameTooltip, "OnHide", ns.OnTooltipHide)
 		end)
 		Guard(hooksecurefunc, GameTooltip, "SetUnit", ns.OnTooltipSetUnit)
+		-- (After ns.OnTooltipShow's: the tick asleep with its long look, woken for the tooltip hold.)
+		Guard(function() GameTooltip:HookScript("OnShow", idleTick.TooltipWake) end)
+		Guard(hooksecurefunc, GameTooltip, "SetUnit", idleTick.TooltipWake)
+		Guard(idleTick.HookChatTyping)
 		Guard(hooksecurefunc, "GameTooltip_SetDefaultAnchor", ns.OnTooltipDefaultAnchor)
 		Guard(ns.HookTooltipParts)
 		-- The minimap button first, so the fade list picks it up straight away

@@ -149,6 +149,7 @@ for key, travel in pairs(TRAVEL) do
 				return false
 			end
 			ns.testTravel = travel.mode
+			if ns.WakeTickLook then ns.WakeTickLook("flight test") end -- (ns.OnTaxi: the tick's full pace)
 			return true
 		end,
 		running = function() return ns.testTravel == travel.mode and not ns.playerMoving end,

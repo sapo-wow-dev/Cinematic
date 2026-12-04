@@ -94,6 +94,7 @@ local function StartFade(window, hold, keep)
 	else
 		ns.fadeDemo = true
 		ns.framesWake = "fade demo"
+		if ns.WakeTickLook then ns.WakeTickLook("fade demo") end -- (the tick's full pace, ns.Pace)
 	end
 	fadeFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 	ns.SetOnUpdate(fadeFrame, FadeStep)
@@ -212,6 +213,7 @@ local function StartHoverDemo()
 		hoverPointer:Hide()
 	end
 	hoverDemo = { startAt = GetTime(), rows = rows, pointer = hoverPointer }
+	if ns.WakeTickLook then ns.WakeTickLook("mouseover demo") end -- (the tick's full pace, ns.Pace)
 	ns.SetOnUpdate(hoverFrame, HoverStep)
 	HoverStep()
 end
@@ -1231,6 +1233,8 @@ function ns.ShowMe(key, hideFrame, force, seconds)
 		GameTooltip:Hide()
 	end
 	ticker = C_Timer.NewTicker(0.2, Tick)
+	-- (Its demo flags hold the update tick's full pace, ns.Pace: asleep out of CineMode, at once.)
+	if ns.WakeTickLook then ns.WakeTickLook("show me") end
 	Notify()
 	return true
 end
