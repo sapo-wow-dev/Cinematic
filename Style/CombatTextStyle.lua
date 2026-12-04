@@ -926,7 +926,10 @@ ns.CombatTextFilterSendsPet = FilterSendsPet
 -- (At logout: the saved filter, if it sends none of yours, set to the first
 -- that does, My actions first. Read from disk at the next login.)
 local function FixFilterAtLogout()
-	if not (ns.StyleOn and ns.StyleOn("combatTextStyle")) then return end
+	-- (Only while our numbers are on and not held back: they're what needs it.
+	-- Every row the game's, Numbers off or ForeverCombatText loaded: the
+	-- player's filter left alone. Release review 2026-12-03.)
+	if not On() then return end
 	local all = SavedFilters()
 	if not all or SendsYours(all.filters[all.currentFilter]) ~= false then return end
 	for i, filter in ipairs(all.filters) do

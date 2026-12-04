@@ -62,6 +62,9 @@ end
 local function Mine() return ns.combatTextWhose.mine end
 
 ns.db.styleGeneral, ns.db.combatTextStyle, ns.db.combatTextNumbers = true, true, true
+-- (Settings written straight to ns.db: said, as a profile change does, so the
+-- page's kept "on?" answer (ns.SettingsGate, since 25707856) is asked again.)
+ns.BumpSettings()
 Fresh()
 Check("spell color", L.Kind(1, 204 / 255, 77 / 255) == "spell")
 Check("tick color", L.Kind(204 / 255, 153 / 255, 1) == "tick")
@@ -264,6 +267,7 @@ do
 	all.currentFilter = 3
 	Check("at logout: MSBT's left alone", Fix() == nil and all.currentFilter == 3, all.currentFilter)
 	ns.db.combatTextStyle = false
+	ns.BumpSettings() -- (as the page's switch does)
 	all.currentFilter = 2
 	Check("at logout, the page off: left alone", Fix() == nil and all.currentFilter == 2, all.currentFilter)
 	ns.db.combatTextStyle = true
