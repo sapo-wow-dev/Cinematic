@@ -71,6 +71,14 @@
 --                 ms a frame); the new code profiled (why each pass ran, what
 --                 its timer passes changed, what the watch woke it for); every
 --                 faded frame still faded at the end
+--  reststill      standing still asleep (2026-12-03, the rest sleep): in
+--                 CineMode, then out of it, each 10 s with the rest-sleep
+--                 fixes turned back (ns.perfOld) and 10 s as they are (our ms
+--                 a frame, the game's profiler, ours off), then 15 s recorded:
+--                 every OnUpdate, ticker, timer and loop that ran, its runs a
+--                 second and what woke it ("loop woke" counts). FAIL: anything
+--                 of ours running every frame, or a frame script running more
+--                 than twice a second with no wake noted
 --  hoverprobe     the mouse's hover path in CineMode, the cursor stood in:
 --                 the old probe split by kind, the probe x 60 old and new
 --                 (ms, KB, asks), then the mouse walking onto a faded frame,
@@ -3171,6 +3179,175 @@ ns.TestKit.Define({
 					walkOld = Slim(walkOld), fightOld = Slim(fightOld) })
 				if still.frames > 0 then
 					r:Verdict(#names > 0, ("loops timed: %d outside the update tick"):format(#names))
+				end
+			end },
+		-- Standing still asleep, 2026-12-03 (the rest sleep): at rest nothing
+		-- of ours may wake every frame, and what runs at all runs for a reason
+		-- (a wake noted, ns.NoteLoopWake) or on a slow timer. Each state twice
+		-- with the profiler off (the game's own figure for us, a frame): the
+		-- rest-sleep fixes turned back (ns.perfOld, OLD below), then as they
+		-- are; then a CPU recording: each row's runs a second, and its wakes.
+		{ key = "reststill", title = "standing still asleep: every loop that ran and what woke it, in CineMode and out",
+			seconds = 90, handsOff = true, say = "Stand still out of a fight, mouse and keys untouched; about 90 s.",
+			run = function(r)
+				-- (A fight just before, another step's: its end waited for a while.
+				-- Run q866c skipped here, straight after otherloops' fight.)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				-- (What the camera loops' gamepad gate reads, Core.lua's
+				-- ns.PadCameraLive: they never slept on Forever by GamePadEnable.)
+				r:Log(("gamepad: GamePadEnable %s, C_GamePad.IsEnabled %s, active device %s, gamepad UI %s; "
+					.. "the pad gate %s (the game said active %s, %d change(s) heard)"):format(
+					tostring(GetCVar("GamePadEnable")),
+					tostring(C_GamePad and C_GamePad.IsEnabled and C_GamePad.IsEnabled()),
+					tostring(C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetActiveDeviceID()),
+					tostring(ns.IsGamePadOn and ns.IsGamePadOn()), tostring(ns.PadCameraLive and ns.PadCameraLive()),
+					tostring(ns.PadCameraActive and ns.PadCameraActive()), ns.PadCameraChanges and ns.PadCameraChanges() or 0))
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+					and Enum.AddOnProfilerMetric.LastTime
+				-- (Every rest-sleep fix's old way; a fix set up once at login (a hook
+				-- in place, a ticker gone) keeps its new way: the old figure is a
+				-- floor of what it was.)
+				local OLD = { tickSleep = true, restSleep = true, speedWatch = true, watchEvents = true, cdmNumbers = true,
+					flashTicker = true, targetTimer = true, nearEmpty = true, markSleep = true, nameScaleEmpty = true,
+					directorSleep = true, shoulderSleep = true, selfSelectHooks = true, triggersTicker = true, padGate = true,
+					cdmHooks = true, stacksSleep = true, glowEvents = true, manaCostWindow = true, rangeKick = true,
+					combatTextEvents = true, serverHook = true }
+				local function Wake()
+					if ns.WakeTick then ns.WakeTick("bench") end
+					if ns.WakeSpeedWatch then ns.WakeSpeedWatch("bench") end
+					if ns.SyncFeatureLoops then ns.SyncFeatureLoops() end
+				end
+				-- Our ms a frame by the game's profiler, ours off: what players pay.
+				local function Metric(label, seconds, old)
+					ns.perfOld = old
+					Wake()
+					r:Sleep(1)
+					local sum, counted, frames = 0, 0, 0
+					local reader = CreateFrame("Frame")
+					ns.perfLoopsReader = reader -- (putBack stops it if the step's cut short)
+					reader:SetScript("OnUpdate", function()
+						frames = frames + 1
+						if not metric then return end
+						local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
+						if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+							sum, counted = sum + value, counted + 1
+						end
+					end)
+					r:Sleep(seconds)
+					reader:SetScript("OnUpdate", nil)
+					ns.perfLoopsReader = nil
+					ns.perfOld = nil
+					Wake()
+					local ms = counted > 0 and sum / counted or nil
+					r:Log(("%s: us %s ms a frame (the game's profiler), %.0f fps"):format(label, ms and ("%.4f"):format(ms) or "?",
+						frames / seconds))
+					return ms
+				end
+				-- A CPU recording: every row that ran, its runs a second, and what woke it.
+				-- (A row an event or a hook started has its reason in its name: "<file>
+				-- <EVENT>", "<file> hook <function>". Every other top row (an
+				-- OnUpdate, a ticker or timer, a loop named by ns.Profiled) runs on
+				-- its own and needs a wake noted to run often.)
+				local function Loopish(name)
+					return not (name:find(" [A-Z][A-Z0-9_]+$") or name:find(" hook ") or name:find("%(hook%)"))
+				end
+				local function Dev(name)
+					local file = tostring(name):match("([%w_]+)%.lua") or ""
+					return file:find("Test$") or file:find("^TestKit") or file:find("^TestQueue") or file:find("Probe$")
+						or file == "ErrorWindow" or file == "PerfTest"
+				end
+				local function Recorded(label, seconds)
+					local before = ns.lastProfile
+					local ticks0 = ns.TickAsleep and ns.TickAsleep()
+					ns.StartProfile(seconds + 5, true, false)
+					r:Sleep(seconds)
+					local summary = StopQuiet(before) or {}
+					local fps = summary.fps or 0
+					local wakes = {}
+					for name, perFrame in pairs(summary.counts or {}) do
+						local who, why = name:match("^loop woke: (.-) <%- (.+)$")
+						if who then
+							local list = wakes[who] or {}
+							wakes[who] = list
+							list[#list + 1] = ("%s %.1f/s"):format(why, perFrame * fps)
+						end
+					end
+					local rows, bad = {}, {}
+					for _, row in ipairs(summary.sections or {}) do
+						local name = tostring(row.name)
+						local perSecond = (row.calls or 0) * fps
+						if not Dev(name) then
+							rows[#rows + 1] = { name = name, perSecond = perSecond, share = row.calls or 0, ms = row.ms or 0,
+								loop = Loopish(name) }
+						end
+					end
+					table.sort(rows, function(a, b) return a.perSecond > b.perSecond end)
+					r:Log(("%s: %.0f fps, measured %.4f ms a frame; the tick asleep at the start %s"):format(label, fps,
+						summary.total or 0, tostring(ticks0)))
+					for i, row in ipairs(rows) do
+						if i > 40 then r:Log(("    ... %d more"):format(#rows - 40)) break end
+						local woke
+						for who, list in pairs(wakes) do
+							if row.name:find(who, 1, true) then woke = table.concat(list, ", ") break end
+						end
+						local everyFrame = row.share >= 0.9
+						local noReason = row.loop and row.perSecond > 2 and not woke
+						r:Log(("    %s: %.1f runs a second (%s), %.4f ms a frame%s%s%s"):format(row.name, row.perSecond,
+							everyFrame and "EVERY FRAME" or ("%.0f%% of frames"):format(row.share * 100), row.ms,
+							woke and (", woken: " .. woke) or "", everyFrame and "  <- FAIL every frame" or "",
+							noReason and "  <- no wake noted" or ""))
+						if everyFrame or noReason then bad[#bad + 1] = row.name end
+					end
+					for who, list in pairs(wakes) do
+						r:Log(("  ANSWER woke %s: %s"):format(who, table.concat(list, ", ")))
+					end
+					return { fps = fps, total = summary.total, bad = bad, rows = #rows }
+				end
+				r:Prompt("Hands off: standing still about 90 s (CineMode on, then off).", nil, 95, nil, true)
+				r:Sleep(1.5)
+				local results = { onOld = Metric("a CineMode on, old (fixes turned back)", 10, OLD) }
+				results.onNew = Metric("a CineMode on", 10)
+				results.on = Recorded("a CineMode on, recorded", 15)
+				local snoozed = false
+				if Cinematic_ToggleCineMode then
+					Cinematic_ToggleCineMode()
+					snoozed = Within(r, 5, function() return not ns.lastCinematic end)
+					ns.settleCheckSnoozed = snoozed or nil -- (cut short: putBack lets go of the snooze)
+					r:Sleep(2.5) -- (its fade done)
+				end
+				if snoozed then
+					results.offOld = Metric("b CineMode off, old (fixes turned back)", 10, OLD)
+					results.offNew = Metric("b CineMode off", 10)
+					results.off = Recorded("b CineMode off, recorded", 15)
+					ns.settleCheckSnoozed = nil
+					Cinematic_ToggleCineMode()
+					Within(r, 5, function() return ns.lastCinematic end)
+				else
+					r:Log("CineMode didn't go off: the off windows left out")
+				end
+				local function Pair(old, new)
+					return ("%s -> %s ms a frame"):format(old and ("%.4f"):format(old) or "?", new and ("%.4f"):format(new) or "?")
+				end
+				r:Log(("ANSWER at rest, old -> new: CineMode on %s; off %s"):format(Pair(results.onOld, results.onNew),
+					Pair(results.offOld, results.offNew)))
+				local client, build = Client()
+				Save({ step = "reststill", label = "standing still asleep", at = time(), client = client, build = build,
+					onOld = results.onOld, onNew = results.onNew, offOld = results.offOld, offNew = results.offNew,
+					onBad = results.on and results.on.bad, offBad = results.off and results.off.bad })
+				for _, which in ipairs({ "on", "off" }) do
+					local rec = results[which]
+					if rec and rec.fps > 0 then
+						r:Verdict(#rec.bad == 0, ("CineMode %s: nothing of ours every frame or running with no wake noted "
+							.. "(%d rows; %s)"):format(which, rec.rows, #rec.bad > 0 and table.concat(rec.bad, ", ") or "none"))
+					end
+				end
+				if results.onOld and results.onNew then
+					r:Verdict(results.onNew <= results.onOld, ("CineMode on costs no more than with the fixes turned back: %s")
+						:format(Pair(results.onOld, results.onNew)))
 				end
 			end },
 		-- The camera director's guard, 2026-12-03: run q9a59 had it alone at

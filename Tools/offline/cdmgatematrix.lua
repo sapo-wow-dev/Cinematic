@@ -26,19 +26,38 @@ local function Reset()
 	ns.ApplyCooldownStacks()
 	ns.SyncSwitches()
 end
--- (The two watchers, found by their events while running.)
+-- (The two watchers, found by their events while running, and the stacks'
+-- by its file: since 2026-12-03, the rest sleep, neither has an update loop
+-- (the bars' hooks, events and timers wake them). The ring runs while its
+-- events are heard (its frame is never shown now: that was its 1 s loop);
+-- the stacks' while shown (ns.ApplyCooldownStacks), its events always
+-- heard as before. Before: each found by its OnUpdate, and shown.)
 Reset()
+local function FromFile(fn, file)
+	for _ = 1, 4 do
+		if type(fn) ~= "function" then return false end
+		if debug.getinfo(fn, "S").source:find(file, 1, true) then return true end
+		local inner
+		for i = 1, 30 do
+			local name, value = debug.getupvalue(fn, i)
+			if not name then break end
+			if name == "fn" and type(value) == "function" then inner = value end
+		end
+		fn = inner
+	end
+	return false
+end
 local ring, stacks
 for _, frame in ipairs(wow.frames) do
 	local events = rawget(frame, "_events") or {}
 	if events.UNIT_ABSORB_AMOUNT_CHANGED then ring = frame end
 	if events.PLAYER_DEAD and events.UNIT_SPELLCAST_SUCCEEDED and events.PLAYER_ENTERING_WORLD
-		and frame:GetScript("OnUpdate") then stacks = frame end
+		and FromFile(frame:GetScript("OnEvent"), "CooldownStacks.lua") then stacks = frame end
 end
 local function Running(frame)
 	if not frame then return "none" end
-	local events = rawget(frame, "_events") or {}
-	return frame:IsShown() and (frame == stacks or next(events) ~= nil) and "run" or "stop"
+	if frame == stacks then return frame:IsShown() and "run" or "stop" end
+	return next(rawget(frame, "_events") or {}) ~= nil and "run" or "stop"
 end
 
 local Matrix = dofile("Tools/offline/matrix.lua")

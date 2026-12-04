@@ -309,7 +309,13 @@ Matrix.Run({
 		{ "part=prd page=back", "hooks=3 events=1 work=0 look=game" },
 		-- (Mana text: a loading screen's event alone till its tick is on, then its 8 more.)
 		{ "part=manacost", "hooks=0 events=1 work=0 look=-" },
-		{ "part=manacost page=changed", "hooks=0 events=9 work=0 look=-" },
+		-- (events 10, work 1 since 2026-12-03, the rest sleep: read in the cast's
+		-- window. Your mana's changes (UNIT_POWER_FREQUENT) are heard only from a
+		-- cast's key press (UNIT_SPELLCAST_SENT, in the power event's place among
+		-- the 8) or start till 2 s after its last event, the step's cast still in
+		-- it: the 9 and the power event; work 1, the window's one timer to close.
+		-- Out of a cast: 9, the power event let go (not measured here). Tools/offline/manacostrestmatrix.lua. Before: 9, 0.)
+		{ "part=manacost page=changed", "hooks=0 events=10 work=1 look=-" },
 		-- (The breath bars, parked: nothing, whatever the page.)
 		{ "part=mirror", "hooks=0 events=0 work=0 look=-" },
 	},

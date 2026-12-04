@@ -1133,6 +1133,10 @@ end
 function ns.plateNameCounter.Watch()
 	local counter = ns.plateNameCounter
 	counter.movedAt = GetTime()
+	-- (No name text of ours on any plate: nothing to scale, no loop for STILL
+	-- seconds. A text made later is drawn at its scale as it's made. 2026-12-03,
+	-- the rest sleep; ns.perfOld.nameScaleEmpty: shown as before.)
+	if next(texts) == nil and not (ns.perfOld and ns.perfOld.nameScaleEmpty) then return end
 	counter.frame:Show()
 end
 ns.plateNameCounter.frame:Hide()
@@ -2927,17 +2931,24 @@ do
 	-- every frame as before, for the bench.)
 	local PAINT_EVERY = 0.1
 	local paintAt, paintSoon = 0, true
-	ns.SetOnUpdate(painter, ns.Profiled("Target colors", function()
+	-- (Since 2026-12-03, the rest sleep: no OnUpdate counting the tenth of a
+	-- second every frame (the painter shown) but a game timer PAINT_EVERY
+	-- apart while a plate is tinted, and one on the next frame after a tint is
+	-- set; plates not shown skipped, painted at the next pass after they show.
+	-- ns.perfOld.targetPaint: every frame as before; targetTimer: the
+	-- OnUpdate's tenth of a second, as 4a06b56e had it.)
+	local PaintAll = ns.Profiled("Target colors", function()
 		-- (Everything painted again now and then, for changes no hook sees.)
 		local now = GetTime()
-		if not paintSoon and now - paintAt < PAINT_EVERY and not (ns.perfOld and ns.perfOld.targetPaint) then return end
+		local old = ns.perfOld and (ns.perfOld.targetPaint or ns.perfOld.targetTimer)
+		if old and not paintSoon and now - paintAt < PAINT_EVERY and not ns.perfOld.targetPaint then return end
 		paintAt, paintSoon = now, false
 		if now - doneAt > 0.5 then
 			doneAt = now
 			wipe(done)
 		end
 		for unitFrame, tint in pairs(tints) do
-			if Usable(unitFrame) then
+			if Usable(unitFrame) and (old or unitFrame:IsVisible()) then
 				if tint.name then
 					if Usable(unitFrame.name) then
 						Paint(unitFrame.name, "GetTextColor", "SetTextColor", unitFrame, "name")
@@ -2957,7 +2968,34 @@ do
 				end
 			end
 		end
-	end))
+	end)
+	ns.SetOnUpdate(painter, PaintAll)
+	-- (The timer's own: one function made once; pending: one chain at a time.)
+	local paintTimer = { pending = false }
+	function paintTimer.Tick()
+		paintTimer.pending = false
+		if not next(tints) or (ns.perfOld and (ns.perfOld.targetPaint or ns.perfOld.targetTimer)) then return end
+		PaintAll()
+		paintTimer.pending = true
+		ns.TimedAfter("Plates/PlateParts.lua", PAINT_EVERY, paintTimer.Tick)
+	end
+	-- A tint set: painted on the next frame, the timer started if it wasn't.
+	function paintTimer.Soon()
+		if ns.perfOld and (ns.perfOld.targetPaint or ns.perfOld.targetTimer) then
+			painter:Show()
+			return
+		end
+		if paintTimer.pending then
+			ns.TimedAfter("Plates/PlateParts.lua", 0, paintTimer.Once)
+		else
+			paintTimer.pending = true
+			ns.TimedAfter("Plates/PlateParts.lua", 0, paintTimer.Tick)
+		end
+	end
+	function paintTimer.Once()
+		if paintSoon and next(tints) then PaintAll() end
+	end
+	ns.plateTargetPaint = paintTimer -- (the offline test)
 
 	-- A plate's colors given back as they were.
 	local function Untint(unitFrame)
@@ -3038,7 +3076,7 @@ do
 			end
 		end
 		paintSoon = true
-		painter:Show()
+		paintTimer.Soon()
 	end
 
 	-- Colors left on a pooled unit frame given back (WoW Forever: see the
@@ -3972,11 +4010,38 @@ ns.plateMarkCheck.walker:Hide()
 ns.SetOnUpdate(ns.plateMarkCheck.walker, ns.Profiled("Plate marks When check step", function(self)
 	if not ns.plateMarkCheck.WalkStep() then self:Hide() end
 end))
-ns.FeatureLoop(ns.TimedFrame("Plates/PlateParts.lua"), ns.Profiled("Plate marks When check", function()
+-- (With no plate up, asleep till one's added: nothing to mark, and a When
+-- row changing then is worked out as the first one comes (UpdateWhen at its
+-- first check). The plates up counted by their events, put right from the
+-- game's list at each loading screen. 2026-12-03, the rest sleep;
+-- ns.perfOld.markSleep: checking on, as before.)
+ns.plateMarkCheck.loop = ns.TimedFrame("Plates/PlateParts.lua")
+ns.plateMarkCheck.up = 0
+ns.FeatureLoop(ns.plateMarkCheck.loop, ns.Profiled("Plate marks When check", function()
 	ns.plateMarkCheck.WhenTick()
 end), function()
 	return (levels.TargetArrow or 0) > 0
+		and (ns.plateMarkCheck.up > 0 or (ns.perfOld and ns.perfOld.markSleep) or false)
 end, WHEN_CHECK)
+ns.plateMarkCheck.counter = ns.TimedFrame("Plates/PlateParts.lua")
+for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_ENTERING_WORLD" }) do
+	ns.plateMarkCheck.counter:RegisterEvent(event)
+end
+ns.plateMarkCheck.counter:SetScript("OnEvent", function(_, event)
+	local markCheck = ns.plateMarkCheck
+	local was = markCheck.up
+	if event == "NAME_PLATE_UNIT_ADDED" then
+		markCheck.up = was + 1
+	elseif event == "NAME_PLATE_UNIT_REMOVED" then
+		markCheck.up = math.max(0, was - 1)
+	elseif C_NamePlate and C_NamePlate.GetNamePlates then
+		markCheck.up = #C_NamePlate.GetNamePlates()
+	end
+	if (was == 0) ~= (markCheck.up == 0) then
+		if markCheck.up > 0 then ns.NoteLoopWake("Plate marks When check", event) end
+		ns.WakeFeatureLoop(markCheck.loop)
+	end
+end)
 
 local mouseoverAt = 0
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)

@@ -9,7 +9,7 @@
 -- related to a quest you're on, or its name is in an objective you haven't
 -- finished. Unreadable (secret) counts as no.
 local _, ns = ...
-local CreateFrame = ns.TimedFile("Visions/QuestGlow.lua")
+local CreateFrame, _, C_Timer = ns.TimedFile("Visions/QuestGlow.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 
 local SOFT = "softinteract"
@@ -1271,6 +1271,28 @@ do
 	local PLATE_UNITS = {}
 	for i = 1, 40 do PLATE_UNITS[i] = "nameplate" .. i end
 	local scan = { found = {}, i = 0, kept = nil, lowShown = false, questie = nil }
+	-- (2026-12-03, the rest sleep: what each plate's look found, kept by its
+	-- unit (nameplateN -> the giver's name, nil: none), so a plate's look comes
+	-- as it's added and all of them only as something they go by changes,
+	-- events below. ns.perfOld.glowEvents: every plate each second, as before.)
+	local glow = { givers = {}, recheck = {}, listening = false, recheckDue = false, rescanDue = false,
+		rescanAt = -math.huge }
+	local function OldWay() return ns.perfOld and ns.perfOld.glowEvents or false end
+	-- The lists a plate's look reads: the learned low-level givers, whether
+	-- the game shows low-level quests, Questie's givers (each kept: the
+	-- tracking menu till it changes, Questie's for 2 s, QuestieMinimap.lua).
+	local function ReadLists()
+		local db = ns.db
+		local kept = db.lowLevelGivers
+		scan.kept = kept
+		scan.lowShown = kept and next(kept) ~= nil and low.ShownKept()
+		-- (Use Questie DB ticked and Questie readable: only NPCs it shows a
+		-- "!" or "?" for count, so its own low-level setting decides, no
+		-- talking first. nil: not used, the learned list alone.)
+		scan.questie = db.minimapQuestie == true and ns.QuestieGiverNames and ns.AddonUp("Questie")
+			and ns.QuestieGiverNames() or nil
+	end
+	-- A plate's giver: its name (or "a quest giver"), nil when it isn't one.
 	local function ScanPlate(unit)
 		local db = ns.db
 		if not (UnitExists(unit) and not ns.Flag(UnitIsPlayer(unit))) then return end
@@ -1288,28 +1310,25 @@ do
 		end
 		if kind == "offer" or (kind == "turnin" and db.minimapRevealTurnIns == true) then
 			local name = UnitName(unit)
-			local found = scan.found
-			found[#found + 1] = Known(name) and type(name) == "string" and name or "a quest giver"
+			return Known(name) and type(name) == "string" and name or "a quest giver"
 		end
 	end
 	-- (Its first frame reads the lists; then the plates, a few a frame. true: done.)
 	local function ScanStep()
-		local db = ns.db
 		if scan.i == 0 then
 			wipe(scan.found)
-			local kept = db.lowLevelGivers
-			scan.kept = kept
-			scan.lowShown = kept and next(kept) ~= nil and low.ShownKept()
-			-- (Use Questie DB ticked and Questie readable: only NPCs it shows a
-			-- "!" or "?" for count, so its own low-level setting decides, no
-			-- talking first. nil: not used, the learned list alone.)
-			scan.questie = db.minimapQuestie == true and ns.QuestieGiverNames and ns.AddonUp("Questie")
-				and ns.QuestieGiverNames() or nil
+			ReadLists()
 			scan.i = 1
 			return false
 		end
 		local last = math.min(scan.i + PLATES_A_FRAME - 1, 40)
-		for i = scan.i, last do ScanPlate(PLATE_UNITS[i]) end
+		local found, givers, old = scan.found, glow.givers, OldWay()
+		for i = scan.i, last do
+			local unit = PLATE_UNITS[i]
+			local name = ScanPlate(unit)
+			if name then found[#found + 1] = name end
+			if not old then givers[unit] = name end
+		end
 		scan.i = last + 1
 		return last >= 40
 	end
@@ -1335,6 +1354,16 @@ do
 	function Finish(ok)
 		scan.i, scan.kept, scan.questie = 0, nil, nil
 		local names = scan.found
+		-- (The new way: the names from every plate's kept look, a plate added
+		-- or gone during a look of all of them too.)
+		if ok and not OldWay() then
+			wipe(names)
+			local givers = glow.givers
+			for i = 1, 40 do
+				local name = givers[PLATE_UNITS[i]]
+				if name then names[#names + 1] = name end
+			end
+		end
 		if ok and #names > 0 then
 			table.sort(names)
 			local now = GetTime()
@@ -1361,16 +1390,132 @@ do
 	-- (Asked last by the frames' pass (NodeSweep.lua's ns.IsMinimapRevealed): the look below runs only while
 	-- the pass has asked lately, so the same gates as ever decide whether it's wanted.)
 	look.askedAt = -math.huge
-	function ns.QuestGiversRevealed(now, ownLook)
+	local function FeatureOn()
 		local db = ns.db
-		if not (db and db.handleMinimap ~= false and db.minimapQuestGivers == true and SetUnitCursorTexture) then
-			return false
+		return db and db.handleMinimap ~= false and db.minimapQuestGivers == true and SetUnitCursorTexture ~= nil or false
+	end
+
+	-- No look every second (2026-12-03, the rest sleep: it walked all 40
+	-- plates each second, standing still too). A plate's look as it's added
+	-- (NAME_PLATE_UNIT_ADDED), and once more RECHECK later (its name or the
+	-- game's cursor for it may come a moment late); gone as it's removed.
+	-- All the plates looked at again (the stepper, a few a frame, at most
+	-- once a second) as what a look reads may have changed: your quests
+	-- (QUEST_LOG_UPDATE, QUEST_ACCEPTED, QUEST_TURNED_IN, QUEST_REMOVED,
+	-- UNIT_QUEST_LOG_CHANGED: the quest cursor over an NPC), your level
+	-- (PLAYER_LEVEL_UP: quests on offer), a talk closed (GOSSIP_CLOSED,
+	-- QUEST_FINISHED: the learned low-level givers, db.lowLevelGivers), the
+	-- tracking menu (MINIMAP_UPDATE_TRACKING: low-level quests shown), a
+	-- loading screen, a setting (Quest turn-ins, Use Questie DB). A look
+	-- reads: UnitExists, UnitIsPlayer, the cursor (SetUnitCursorTexture),
+	-- UnitGUID (the NPC's id), UnitName, those lists and Questie's givers
+	-- (kept 2 s by QuestieMinimap.lua: read at each look, as before). Heard
+	-- only while the frames' pass has asked within ASK_STALE (the minimap
+	-- reveal in use): not asked, the next event lets them go, and the next
+	-- ask takes them up with a look of every plate. A giver's plate up keeps
+	-- it seen (HOLD after it goes, as after the last look that found one).
+	local ASK_STALE, RECHECK = 10, 1
+	glow.plateIndex = {}
+	for i = 1, 40 do glow.plateIndex[PLATE_UNITS[i]] = true end
+	local events = CreateFrame("Frame")
+	local EVENTS = { "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED",
+		"QUEST_TURNED_IN", "QUEST_REMOVED", "UNIT_QUEST_LOG_CHANGED", "PLAYER_LEVEL_UP", "MINIMAP_UPDATE_TRACKING",
+		"GOSSIP_CLOSED", "QUEST_FINISHED", "PLAYER_ENTERING_WORLD" }
+	function glow.Rescan()
+		glow.rescanDue = false
+		if not glow.listening or OldWay() then return end
+		glow.rescanAt = GetTime()
+		ns.NoteLoopWake("Quest givers look", "all plates")
+		scan.i = 0 -- (one under way: started again, its lists read afresh)
+		stepper:Show()
+	end
+	function glow.RescanSoon()
+		if glow.rescanDue then return end
+		glow.rescanDue = true
+		-- (At most one a second: QUEST_LOG_UPDATE comes in runs.)
+		C_Timer.After(math.max(0, glow.rescanAt + 1 - GetTime()), glow.Rescan)
+	end
+	function glow.Listen(on)
+		if on == glow.listening then return end
+		glow.listening = on
+		for _, event in ipairs(EVENTS) do
+			if on then pcall(events.RegisterEvent, events, event) else events:UnregisterEvent(event) end
 		end
+		wipe(glow.givers)
+		wipe(glow.recheck)
+		if on then
+			glow.rescanAt = -math.huge
+			glow.Rescan()
+		end
+	end
+	-- One plate's look: true when what it found changed.
+	function glow.LookAt(unit)
+		ReadLists()
+		local name = ScanPlate(unit)
+		if name == glow.givers[unit] then return false end
+		glow.givers[unit] = name
+		return true
+	end
+	-- (Published at once, unless a look of every plate is under way: its end does.)
+	function glow.Publish()
+		if not stepper:IsShown() then Finish(true) end
+	end
+	function glow.RecheckRun()
+		glow.recheckDue = false
+		if not glow.listening or OldWay() then return end
+		ns.NoteLoopWake("Quest givers look", "added plate again")
+		local changed = false
+		for unit in pairs(glow.recheck) do
+			if glow.LookAt(unit) then changed = true end
+			glow.recheck[unit] = nil
+		end
+		if changed then glow.Publish() end
+	end
+	events:SetScript("OnEvent", ns.Profiled("Quest givers plate look", function(_, event, unit)
+		if not glow.listening then return end
+		-- (Off, the old way, or not asked for a while: let go till asked again.)
+		if OldWay() or not FeatureOn() or GetTime() - look.askedAt >= ASK_STALE then return glow.Listen(false) end
+		if event == "NAME_PLATE_UNIT_ADDED" then
+			if not glow.plateIndex[unit] then return end
+			glow.recheck[unit] = true
+			if not glow.recheckDue then
+				glow.recheckDue = true
+				C_Timer.After(RECHECK, glow.RecheckRun)
+			end
+			if glow.LookAt(unit) then glow.Publish() end
+		elseif event == "NAME_PLATE_UNIT_REMOVED" then
+			if not glow.plateIndex[unit] then return end
+			glow.recheck[unit] = nil
+			if glow.givers[unit] ~= nil then
+				glow.givers[unit] = nil
+				glow.Publish()
+			end
+		elseif event ~= "UNIT_QUEST_LOG_CHANGED" or unit == "player" then
+			glow.RescanSoon()
+		end
+	end))
+	-- (A setting the looks read changed: all looked at again; turned off, let go.)
+	if ns.Listen then
+		ns.Listen("SETTINGS_CHANGED", function()
+			if not glow.listening then return end
+			if not FeatureOn() then return glow.Listen(false) end
+			glow.RescanSoon()
+		end)
+	end
+	ns.questGiverGlow = glow -- (for the offline matrix)
+
+	function ns.QuestGiversRevealed(now, ownLook)
+		if not FeatureOn() then return false end
 		if not ownLook then look.askedAt = now end
-		if now - look.at >= LOOK_EVERY and not stepper:IsShown() then
-			look.at = now
-			scan.i = 0
-			stepper:Show()
+		if OldWay() then
+			if now - look.at >= LOOK_EVERY and not stepper:IsShown() then
+				look.at = now
+				scan.i = 0
+				stepper:Show()
+			end
+		else
+			if not glow.listening then glow.Listen(true) end
+			if next(glow.givers) ~= nil then look.seenAt = now end
 		end
 		if now - look.seenAt < HOLD then return true, look.names end
 		return false
@@ -1381,10 +1526,11 @@ do
 	-- only because the mouse on a new unit woke the pass 3-5 times a second, which it no longer does
 	-- (Frames.lua's wake). The replay bench's turning minute, 2026-12-03. A newly found giver still wakes
 	-- the pass at once (the stepper).)
+	-- (Now only with ns.perfOld.glowEvents, as before, for the bench. 2026-12-03.)
 	ns.FeatureLoop(CreateFrame("Frame"), function()
 		ns.QuestGiversRevealed(GetTime(), true)
 	end, function()
-		return GetTime() - look.askedAt < 3
+		return OldWay() and GetTime() - look.askedAt < 3
 	end, LOOK_EVERY)
 end
 

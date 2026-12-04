@@ -10,7 +10,7 @@
 -- Hidden again once it's no longer Missing. Probed by /cine debug cdmgrid
 -- missing (Tools/tests/cdm-missing-buff.md).
 local _, ns = ...
-local CreateFrame = ns.TimedFile("UI/CooldownMissing.lua")
+local CreateFrame, _, C_Timer = ns.TimedFile("UI/CooldownMissing.lua")
 
 local hooked = setmetatable({}, { __mode = "k" }) -- icon -> true once its SetShown is hooked
 local shownHere = setmetatable({}, { __mode = "k" }) -- icon -> true while shown here, not by the game
@@ -390,10 +390,15 @@ do
 	events:RegisterUnitEvent("UNIT_AURA", "player")
 	events:RegisterEvent("PLAYER_REGEN_ENABLED")
 	events:RegisterEvent("PLAYER_ENTERING_WORLD")
+	-- (A fight starting: your buffs go by the icons from then on (NamesOnYou).
+	-- Its pass came by the timer before; 2026-12-03, no timer.)
+	events:RegisterEvent("PLAYER_REGEN_DISABLED")
 	events:SetScript("OnEvent", function(_, event)
 		readDirty = true
 		passDue = true
 		if event == "PLAYER_ENTERING_WORLD" and ns.CooldownBuffAlternativesReset then ns.CooldownBuffAlternativesReset() end
+		-- (The pass on the next frame: no timer now, below.)
+		if ns.cooldownMissingSoon then ns.cooldownMissingSoon(event == "UNIT_AURA" and "aura" or "event", event) end
 	end)
 end
 
@@ -524,6 +529,25 @@ local AnyMissing = ns.SettingsGate(ns.CooldownMissingAny)
 -- icon is caught at once by its SetShown hook. Every 0.25 s it was ~0.4 ms
 -- a pass, 0.014-0.020 ms a frame (bench perf otherloops, run qa69e
 -- 2026-12-03). ns.perfOld.cdmPoll: every 0.25 s as before, for the bench.)
+-- (That timer now only with ns.perfOld.cdmHooks, as before, or while a
+-- settings window is open (a Missing row ticked there shows within the
+-- second, as it did: the page writes rows with no word to us). Else no
+-- timer, 2026-12-03 (the rest sleep): a pass on the next frame (once,
+-- however many ask in it) as your auras change, a fight starts or ends,
+-- you enter the world, a setting changes, or the tracked buff bars do
+-- (ns.OnCooldownViewerChange: an icon's aura on or off, the bar laid out or
+-- its spells changed, Hide When Inactive set, the game's Cooldown Settings
+-- window shown or hidden, which PutBack reads). The game hiding a Missing
+-- icon: its SetShown hook, as before. In fights the same events and hooks
+-- come; an icon refused there is shown as the fight ends (its event).)
+local function OldWay() return ns.perfOld and ns.perfOld.cdmHooks or false end
+local function SettingsOpen()
+	local canvases = ns.shownSettingsCanvases
+	return canvases ~= nil and next(canvases) ~= nil or (ns.StudioOpen and ns.StudioOpen() or false)
+end
+local function PassWanted()
+	return Handled() and AnyMissing() or next(shownHere) ~= nil
+end
 local SAFETY_PASS = 1
 local passAt = 0
 ns.FeatureLoop(CreateFrame("Frame"), ns.Profiled("Cooldown Missing pass", function()
@@ -532,5 +556,33 @@ ns.FeatureLoop(CreateFrame("Frame"), ns.Profiled("Cooldown Missing pass", functi
 	passDue, passAt = false, now
 	ns.Guard(ns.CooldownMissingPass)
 end), function()
-	return Handled() and AnyMissing() or next(shownHere) ~= nil
+	return (OldWay() or SettingsOpen()) and PassWanted()
 end, 0.25)
+local soon = false
+local function SoonRun()
+	soon = false
+	if OldWay() then return end
+	passDue, passAt = false, GetTime()
+	ns.Guard(ns.CooldownMissingPass)
+end
+-- (Asked first: off (no Missing row, none shown here), no pass made.)
+local HookIfWanted
+local function PassSoon(why, event)
+	if event == "PLAYER_ENTERING_WORLD" then HookIfWanted() end
+	if soon or OldWay() or not PassWanted() then return end
+	soon = true
+	ns.NoteLoopWake("Cooldown Missing pass", why)
+	C_Timer.After(0, SoonRun)
+end
+ns.cooldownMissingSoon = PassSoon
+if ns.OnCooldownViewerChange then ns.OnCooldownViewerChange(function() PassSoon("viewer hook") end) end
+-- (The bars hooked once a Missing row is set: none, no hook made.)
+function HookIfWanted()
+	if Handled() and AnyMissing() and ns.HookCooldownViewers then ns.HookCooldownViewers() end
+end
+if ns.Listen then
+	ns.Listen("SETTINGS_CHANGED", function()
+		HookIfWanted()
+		PassSoon("settings")
+	end)
+end

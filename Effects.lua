@@ -3436,7 +3436,16 @@ function ns.plates.NearUpdate(_, elapsed)
 			-- row takes. Five game questions a plate five times a second, ~1100
 			-- a second among a city's friendly plates, /perf 2026-12-03.)
 			local own = PersonalPlate()
-			for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+			local list = C_NamePlate.GetNamePlates()
+			-- (No plate up and none fading: asleep till one's added, its event
+			-- below, not a look every NEAR_EVERY finding none. 2026-12-03, the
+			-- rest sleep; ns.perfOld.nearEmpty: looking on, as before.)
+			if #list == 0 and not next(p.nearPlates) and not (ns.perfOld and ns.perfOld.nearEmpty) then
+				p.nearEmpty = true
+				p.nearFrame:Hide()
+				return
+			end
+			for _, plate in ipairs(list) do
 				local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
 				local kind
 				if unit and plate ~= own then
@@ -3484,9 +3493,15 @@ end
 ns.plates.nearFrame = CreateFrame("Frame")
 ns.plates.nearFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 ns.plates.nearFrame:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
-ns.plates.nearFrame:SetScript("OnEvent", function(_, _, unit)
+ns.plates.nearFrame:SetScript("OnEvent", function(_, event, unit)
 	-- (A token handed to another unit starts from nothing.)
 	if unit then ns.plates.nearLevels[unit], ns.plates.nearPlates[unit] = nil, nil end
+	-- (Asleep with no plate up: a plate added wakes the look at once.)
+	if event == "NAME_PLATE_UNIT_ADDED" and ns.plates.nearEmpty then
+		ns.plates.nearEmpty, ns.plates.nearAt = nil, 0
+		ns.plates.nearFrame:Show()
+		ns.NoteLoopWake("Enemies in yd fade", event)
+	end
 end)
 ns.SetOnUpdate(ns.plates.nearFrame, ns.Profiled("Enemies in yd fade", ns.plates.NearUpdate))
 

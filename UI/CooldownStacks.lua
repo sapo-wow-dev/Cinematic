@@ -30,6 +30,74 @@ end
 local VIEWERS = { "BuffIconCooldownViewer", "BuffBarCooldownViewer" }
 local test -- the /cine debug stacktest run going, if one is (below)
 
+-- The tracked buff bars telling us what changed (2026-12-03, the rest sleep:
+-- the stack counts, the drain ring and Missing looked on their timers, once
+-- to five times a second, standing still too). Hooked on the game's bars
+-- themselves (each viewer's RefreshLayout, RefreshData, SetHideWhenInactive
+-- and OnAcquireItemFrame: Blizzard_CooldownViewer's CooldownViewerMixin,
+-- copied into each viewer as the game made it, so hooking the mixin's own
+-- table would reach none), on each icon as it's handed out
+-- (SetAuraInstanceInfo, ClearAuraInstanceInfo: CooldownViewerItemDataMixin,
+-- which the game calls at each look of its own at an icon's aura, a charge
+-- used too), and the game's Cooldown Settings window showing or hiding.
+-- hooksecurefunc: the game's own calls go on as they were (Cooldown Missing
+-- has hooked these icons' SetShown so since 2026-11-23). Hooked only once a
+-- feature that uses them is on (ns.HookCooldownViewers, from its Apply);
+-- each feature's fn (ns.OnCooldownViewerChange) does its look on the next
+-- frame, once however many hooks fire in one.
+local cdmWatch = { subs = {}, viewers = setmetatable({}, { __mode = "k" }), items = setmetatable({}, { __mode = "k" }),
+	settings = false }
+local CdmChanged = ns.Profiled("Cooldown viewer change hook", function()
+	local subs = cdmWatch.subs
+	for i = 1, #subs do subs[i]() end
+end)
+local function HookItem(item)
+	if type(item) ~= "table" or cdmWatch.items[item] then return end
+	cdmWatch.items[item] = true
+	if type(item.SetAuraInstanceInfo) == "function" then hooksecurefunc(item, "SetAuraInstanceInfo", CdmChanged) end
+	if type(item.ClearAuraInstanceInfo) == "function" then hooksecurefunc(item, "ClearAuraInstanceInfo", CdmChanged) end
+end
+local function OnAcquire(_, item)
+	HookItem(item)
+	CdmChanged()
+end
+local VIEWER_CALLS = { "RefreshLayout", "RefreshData", "SetHideWhenInactive" }
+function ns.HookCooldownViewers()
+	for _, name in ipairs(VIEWERS) do
+		local viewer = _G[name]
+		if type(viewer) == "table" and not cdmWatch.viewers[viewer] then
+			cdmWatch.viewers[viewer] = true
+			for _, call in ipairs(VIEWER_CALLS) do
+				if type(viewer[call]) == "function" then hooksecurefunc(viewer, call, CdmChanged) end
+			end
+			if type(viewer.OnAcquireItemFrame) == "function" then hooksecurefunc(viewer, "OnAcquireItemFrame", OnAcquire) end
+			-- (The icons already out. GetNextActive: the Forever pool's
+			-- EnumerateActive makes a closure each walk, Frames.lua.)
+			local pool = viewer.itemFramePool
+			if type(pool) == "table" and type(pool.GetNextActive) == "function" then
+				local item = pool:GetNextActive(nil)
+				while item ~= nil do
+					HookItem(item)
+					item = pool:GetNextActive(item)
+				end
+			elseif type(pool) == "table" and type(pool.EnumerateActive) == "function" then
+				for item in pool:EnumerateActive() do HookItem(item) end
+			end
+		end
+	end
+	local registry = _G.EventRegistry
+	if not cdmWatch.settings and type(registry) == "table" and type(registry.RegisterCallback) == "function" then
+		cdmWatch.settings = true
+		pcall(registry.RegisterCallback, registry, "CooldownViewerSettings.OnShow", CdmChanged, cdmWatch)
+		pcall(registry.RegisterCallback, registry, "CooldownViewerSettings.OnHide", CdmChanged, cdmWatch)
+	end
+end
+function ns.OnCooldownViewerChange(fn)
+	cdmWatch.subs[#cdmWatch.subs + 1] = fn
+end
+-- (For the offline matrix: whether an icon's aura calls are hooked.)
+function ns.CooldownViewerItemHooked(item) return cdmWatch.items[item] == true end
+
 local function Secret(value)
 	return issecretvalue and issecretvalue(value) or false
 end
@@ -192,6 +260,7 @@ local function ShowIcon(icon)
 	end
 end
 
+local Schedule -- (below: the next look's timer, while a count is up)
 local function Update()
 	if not On() then
 		for _, text in pairs(labels) do HideLabel(text) end
@@ -208,6 +277,7 @@ local function Update()
 			end
 		end
 	end
+	Schedule()
 end
 
 local watcher = CreateFrame("Frame")
@@ -225,14 +295,72 @@ local function Counting()
 	end
 	return false
 end
-ns.SetOnUpdate(watcher, function(_, elapsed)
+-- (That loop now only with ns.perfOld.stacksSleep, as before, for the bench:
+-- on its own frame, so the flag set takes it up within the second.)
+local function OldWay() return ns.perfOld and ns.perfOld.stacksSleep or false end
+local stacksOn = false -- (On(), kept by ns.ApplyCooldownStacks: the hooks ask it)
+ns.FeatureLoop(CreateFrame("Frame"), function(_, elapsed)
 	since = since + elapsed
 	if since < 0.2 then return end
 	if since < 1 and not Counting() and not (ns.perfOld and ns.perfOld.cdmPoll) then return end
 	since = 0
 	watcher.Update()
-end)
+end, function() return OldWay() and On() and true or false end)
 watcher:Hide()
+
+-- No loop (2026-12-03, the rest sleep): a look as a count's seconds left
+-- change (shown rounded, so each changes half a second before a whole one),
+-- at its end, and CAST_GRACE after a cast whose icon hasn't its aura yet:
+-- one game timer at a time, set at each look. Else a look on a cast, a
+-- death, a setting, and the tracked buff bars changing
+-- (ns.OnCooldownViewerChange: an icon's aura on or off, read out of fights
+-- for its count). Nothing counted, nothing runs: it looked once a second
+-- standing still, 5 times a second counting.
+local nextAt = math.huge
+local function Tick()
+	nextAt = math.huge
+	if OldWay() then return end
+	ns.NoteLoopWake("Cooldown stacks", "seconds left")
+	watcher.Update()
+end
+local function DueAt(now)
+	local soonest
+	for _, entry in ipairs(STACKING) do
+		-- (Run out with no icon to look at: ended here, as Stacks() would, or
+		-- its end, gone by, came round again every frame.)
+		if entry.stacks > 0 and now >= entry.endsAt then entry.stacks = 0 end
+		if entry.stacks > 0 then
+			local left = entry.endsAt - now
+			local shown = math.floor(left + 0.5)
+			local at = shown >= 1 and now + left - (shown - 0.5) or entry.endsAt
+			local grace = (entry.castAt or -math.huge) + CAST_GRACE
+			if grace > now and grace < at then at = grace end
+			if not soonest or at < soonest then soonest = at end
+		end
+	end
+	return soonest
+end
+function Schedule()
+	if OldWay() then return end
+	local now = GetTime()
+	local at = DueAt(now)
+	-- (One already due sooner: it sets the next.)
+	if not at or (nextAt > now and at >= nextAt - 0.005) then return end
+	nextAt = at
+	-- (A hair past the change: the text reads the new second.)
+	C_Timer.After(math.max(0, at - now) + 0.02, Tick)
+end
+local soon = false
+local function SoonRun()
+	soon = false
+	watcher.Update()
+end
+ns.OnCooldownViewerChange(function()
+	if soon or not stacksOn or OldWay() then return end
+	soon = true
+	ns.NoteLoopWake("Cooldown stacks", "viewer hook")
+	C_Timer.After(0, SoonRun)
+end)
 
 -- Your casts: one more stack each (a fresh count once the last ran out).
 -- (Timed: 2026-11-28 profiler audit, untimed hot code.)
@@ -270,12 +398,18 @@ pcall(watcher.RegisterEvent, watcher, "PLAYER_ENTERING_WORLD")
 -- Starts or stops it as the page says (its tick box, the page's switch).
 function ns.ApplyCooldownStacks()
 	if not ns.db then return end
+	-- (The bars hooked only once it's on: off, no hook made. 2026-12-03.)
+	stacksOn = On() and true or false
+	if stacksOn and ns.HookCooldownViewers then ns.HookCooldownViewers() end
 	Update()
 	-- (Stopped while the page's switch or its tabs are off, page off = all
 	-- off: run again as they flip, ns.SyncSwitches. Audit 2026-11-25; it
 	-- kept running and counting before.)
-	watcher:SetShown(On() and true or false)
+	watcher:SetShown(stacksOn)
 end
+-- (A profile loaded, the settings window closed: on or off within the
+-- second before, by its loop's look. 2026-12-03.)
+if ns.Listen then ns.Listen("SETTINGS_CHANGED", function() if ns.db then ns.ApplyCooldownStacks() end end) end
 
 -- /cine debug stacks: what it counted and found, the latest last.
 function ns.CooldownStacksReport()

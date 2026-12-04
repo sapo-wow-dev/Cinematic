@@ -4018,6 +4018,43 @@ do
 	local WATCH_EVERY = 0.25
 	local freeSince, watched, mouseWas = nil, 0, false
 	local watch = CreateFrame("Frame")
+	-- Whether a gamepad may be moving the camera now (its stick has no event,
+	-- so the camera loops stay awake for it): the gamepad UI shown (Forever,
+	-- ns.IsGamePadOn) or the game saying the pad is the input in use
+	-- (GAME_PAD_ACTIVE_CHANGED, isActive). Not GamePadEnable: on Forever it
+	-- stays 1 with the gamepad UI off (forever-gamepad), so the speed watch,
+	-- the director guard and the Shoulder Cam driver never slept there (run
+	-- q866c, 2026-12-03). (ns.perfOld.padGate: the setting, as before.)
+	-- Not known: whether the event fires on Forever with the gamepad UI off,
+	-- and the pad's state before its first event (taken as not in use).
+	local padCam = { active = false }
+	function ns.PadCameraLive()
+		if ns.perfOld and ns.perfOld.padGate then return GetCVarBool("GamePadEnable") end
+		if padCam.active then return true end
+		if ns.isRetail then return false end
+		return ns.IsGamePadOn ~= nil and ns.IsGamePadOn()
+	end
+	function ns.PadCameraActive() return padCam.active end -- (the perf bench's probe)
+	local padEvents = CreateFrame("Frame")
+	pcall(padEvents.RegisterEvent, padEvents, "GAME_PAD_ACTIVE_CHANGED")
+	padEvents:SetScript("OnEvent", function(_, _, isActive)
+		padCam.active = isActive and true or false
+		padCam.changes = (padCam.changes or 0) + 1
+		if padCam.active then
+			if ns.WakeSpeedWatch then ns.WakeSpeedWatch("gamepad active") end
+			if ns.ShoulderRestWake then ns.ShoulderRestWake("gamepad active") end
+		end
+	end)
+	function ns.PadCameraChanges() return padCam.changes or 0 end -- (the perf bench's probe)
+	-- (The gamepad UI coming up (Forever): the three loops woken to see it.)
+	local padBar = not ns.isRetail and _G.GamepadMainActionBarFrame
+	if padBar and padBar.HookScript then
+		padBar:HookScript("OnShow", function()
+			if ns.WakeSpeedWatch then ns.WakeSpeedWatch("gamepad UI") end
+			if ns.ShoulderRestWake then ns.ShoulderRestWake() end
+			if ns.WakeDirector and ns.DirectorLive and ns.DirectorLive() then ns.WakeDirector("gamepad UI") end
+		end)
+	end
 	-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
 	ns.SetOnUpdate(watch, ns.Profiled("Camera speed watch", function(_, elapsed)
 		if not ns.db then
@@ -4063,7 +4100,55 @@ do
 				SetCVar(cvar, default)
 			end
 		end
+		-- Asleep once all's let go (2026-12-03, the rest sleep): nothing held,
+		-- no button down on the camera and no mouselook, no gamepad on (its stick
+		-- has no event). It looked every frame for a mouse press to pass on and
+		-- every quarter second for a speed to let go: both now come by hooks
+		-- and events (below). (ns.perfOld.speedWatch: awake as before.)
+		if next(holders) == nil and not mouse and not (ns.MouseCameraPressed and ns.MouseCameraPressed())
+			and not (IsMouselooking and IsMouselooking()) and not ns.PadCameraLive()
+			and not (ns.perfOld and ns.perfOld.speedWatch) then
+			ns.SpeedWatchSleep()
+		end
 	end))
+	-- (Its OnUpdate as set, kept to put back as it wakes: one wrapper, no garbage.)
+	local watchRun = watch:GetScript("OnUpdate")
+	local watchAsleep = false
+	function ns.SpeedWatchSleep()
+		if watchAsleep then return end
+		watchAsleep, freeSince, watched = true, nil, 0
+		watch:SetScript("OnUpdate", nil)
+	end
+	-- why: a fixed name (ns.NoteLoopWake). A press on the camera is passed on
+	-- at once (ns.PlayerTookCamera), as the every-frame look did.
+	function ns.WakeSpeedWatch(why)
+		if not watchAsleep then return end
+		watchAsleep = false
+		watch:SetScript("OnUpdate", watchRun)
+		ns.NoteLoopWake("Camera speed watch", why)
+	end
+	function ns.SpeedWatchAsleep() return watchAsleep end -- (tests)
+	-- What wakes it: a speed taken or a camera claiming the view (HoldSpeed,
+	-- ClaimCamera, hooked here), a mouse press on the camera (the game's own
+	-- functions), mouselook starting, the gamepad turned on.
+	local function WakeHeld() ns.WakeSpeedWatch("speed held") end
+	local function WakeClaim() ns.WakeSpeedWatch("camera claimed") end
+	local function WakePress() ns.WakeSpeedWatch("camera press") end
+	hooksecurefunc(ns, "HoldSpeed", WakeHeld)
+	hooksecurefunc(ns, "ClaimCamera", WakeClaim)
+	for _, name in ipairs({ "CameraOrSelectOrMoveStart", "TurnOrActionStart" }) do
+		if _G[name] then hooksecurefunc(name, WakePress) end
+	end
+	local wakeEvents = CreateFrame("Frame")
+	pcall(wakeEvents.RegisterEvent, wakeEvents, "PLAYER_STARTED_LOOKING")
+	wakeEvents:RegisterEvent("CVAR_UPDATE")
+	wakeEvents:SetScript("OnEvent", function(_, event, name)
+		if event == "CVAR_UPDATE" then
+			if type(name) == "string" and name:lower() == "gamepadenable" then ns.WakeSpeedWatch(event) end
+			return
+		end
+		ns.WakeSpeedWatch(event)
+	end)
 end
 
 -- Puts back anything left over from a session that ended without restoring.
@@ -4331,7 +4416,7 @@ end
 -- CineMode) brings the tick at once, and a change (CineMode, a fight, an
 -- effect wanted, a woken pass) keeps the full pace until its fades are done.
 -- (One table: this file's main chunk is near Lua's 200 locals.)
-local idleTick = { CINE = 0.1, OFF = 1, MAX_STEP = 0.25, busyUntil = 0, effects = {} }
+local idleTick = { CINE = 0.1, OFF = 1, MAX_STEP = 0.25, busyUntil = 0, effects = {}, runs = 0 }
 -- (The longest fade a change can start: the UI's, music, the zone tint, the
 -- letterbox, plates. The full pace that long after one, and a little more.)
 function idleTick.Settle()
@@ -4482,6 +4567,13 @@ function ns.Pace()
 		-- (/cine debug cpu: what kept it busy, a frame's count each.)
 		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick busy: " .. idleTick.BusyWhy(now, fight, cine,
 			mouseMoved, unitParts)) end
+		-- (The tick asleep (idleTick.Sleep): any look that finds something to
+		-- do wakes it, its sleep timer's or another loop's. A fight's start
+		-- kept for it: the next frame's pace no longer says so.)
+		if idleTick.sleep.on then
+			if pace.fightStarted then idleTick.sleep.fightLatch = true end
+			idleTick.Resume(pace.fightStarted and "fight started" or "busy")
+		end
 	elseif cine or unitParts or ns.db.outsideCinePlates or moving or fight then
 		pace.wait = idleTick.CINE
 		if ns.profiling and ns.ProfileCount then
@@ -4493,6 +4585,11 @@ function ns.Pace()
 		for _, key in pairs(OUTSIDE_EFFECT) do
 			if ns.db[key] then pace.wait = idleTick.CINE break end
 		end
+	end
+	-- (Asleep, the mouse moved where it matters: the tick's probe, kept for it.)
+	if pace.mouseMoved and idleTick.sleep.on then
+		idleTick.sleep.mouseLatch = true
+		idleTick.Resume("mouse moved")
 	end
 	return pace
 end
@@ -4623,7 +4720,40 @@ end
 -- hold, a demo or preview, or one of its own parts still moving); else every
 -- CINE seconds, its held time capped at MAX_STEP. Test: Tools/offline/idletick.lua.
 -- (held: seconds since it last ran; hard: a hard wake since; ranAt: GetTime.)
-idleTick.rest = { held = 0, ranAt = -math.huge, hard = false }
+idleTick.rest = { held = 0, ranAt = -math.huge, hard = false, followUntil = -math.huge }
+-- The second half at rest (2026-12-03, the rest sleep): standing still, out
+-- of fights, the "in case" checks slowed (ns.SlowChecks: no Calm Timer, the
+-- settings closed, no preview) and nothing of its own moving, it runs only
+-- when something it goes by may have changed (rest.dirty: a frames pass ran,
+-- a wake, plates coming or going, a game setting, a flight's start or end,
+-- your flags, the settings) or REST_SAFE after its last run, for what has no
+-- event. It ran every CINE (10 a second in CineMode), ~0.5 ms each, for the
+-- same answer. Walking, a fight, a hold, a fade: every CINE as before.
+-- (ns.perfOld.restSleep: as before.)
+idleTick.REST_SAFE = 1
+-- (After a run with a reason (a change, a wake, dirty): every CINE for
+-- REST_FOLLOW more. Its parts look on clocks of their own, fed by its runs
+-- (the tint's and music's 0.2 s, the plates' 0.5 s): asleep straight after,
+-- a fight's end started the tint's fade up to 1 s late. tickrestmatrix.)
+-- (The plates' timed roll, ns.plates.rollOnly: a sweep a few plates a step,
+-- every CINE till it's done, as before; asleep it took 10 times as long.)
+idleTick.REST_FOLLOW = 0.6
+idleTick.MOVING = { plates = true, tint = true, letterbox = true, music = true, ["ready icons"] = true, flight = true }
+function idleTick.RestWaits(now, fight)
+	local rest = idleTick.rest
+	if rest.dirty or fight or ns.playerMoving or ns.stopWhileGliding or (ns.perfOld and ns.perfOld.restSleep)
+		or now < rest.followUntil or (ns.plates and ns.plates.rollOnly) then
+		return false
+	end
+	return now - rest.ranAt < idleTick.REST_SAFE - 0.01 and ns.SlowChecks()
+end
+function idleTick.RestDirty()
+	idleTick.rest.dirty = true
+end
+-- The tick asleep (idleTick.Sleep, below the tick): its OnUpdate off while
+-- it waits, a timer at its next due time. (on, at: since; dueAt; every: its
+-- look's pace; the fight start and the mouse move kept for its next run.)
+idleTick.sleep = { on = false, at = 0, dueAt = 0, every = 0.1, pending = false }
 -- What of its own is still moving (or nil): each part's flag, set as it runs.
 function idleTick.RestMoving()
 	local plates = ns.plates
@@ -4691,9 +4821,18 @@ function idleTick.RestDue(now, fight, cinematic, restElapsed)
 		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest: waited") end
 		return false
 	end
-	if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest ran: " .. (why or "its 0.1 s")) end
+	if not why and idleTick.RestWaits(now, fight) then
+		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest: at rest, nothing changed") end
+		return false
+	end
+	if ns.profiling and ns.ProfileCount then
+		ns.ProfileCount("tick rest ran: " .. (why or (rest.dirty and "something changed") or "its 0.1 s"))
+	end
 	local elapsed = math.min(rest.held, math.max(idleTick.MAX_STEP, restElapsed))
-	rest.held, rest.ranAt, rest.hard = 0, now, false
+	-- (Not for a part still moving (RestMoving's answers): that runs it
+	-- already, and the tint's drift would keep it at CINE for good.)
+	if rest.dirty or (why and not idleTick.MOVING[why]) then rest.followUntil = now + idleTick.REST_FOLLOW end
+	rest.held, rest.ranAt, rest.hard, rest.dirty = 0, now, false, false
 	idleTick.restFight = fight
 	return true, elapsed
 end
@@ -4825,12 +4964,30 @@ local function OnUpdate(_, elapsed)
 	local p = ns.Pace()
 	-- (The mouse moved (ns.Pace's read): the hover probe now, and the tick only
 	-- when it found something to do, framesPass.MouseProbe.)
-	local mouseTick = p.mouseMoved and not (ns.perfOld and ns.perfOld.hover) and framesPass.MouseProbe(p)
-	if not p.fightStarted and not mouseTick and (accumulated < TICK or accumulated < idleTick.Wait(p)) then
+	-- (A fight's start or a mouse move found while it slept: kept for this run, idleTick.sleep.)
+	local sleep = idleTick.sleep
+	local fightStarted, mouseMoved = p.fightStarted or sleep.fightLatch, p.mouseMoved or sleep.mouseLatch
+	sleep.fightLatch, sleep.mouseLatch = nil, nil
+	local mouseTick = mouseMoved and not (ns.perfOld and ns.perfOld.hover) and framesPass.MouseProbe(p)
+	if not fightStarted and not mouseTick and (accumulated < TICK or accumulated < idleTick.Wait(p)) then
+		-- Asleep till it's due (2026-12-03, the rest sleep): quiet, nothing of
+		-- its own under way (the second half, a scan, a start, a snooze or
+		-- CineMode key's wake, a Calm Timer trace, frames syncing their own
+		-- alpha every frame), its OnUpdate goes and a timer brings it back at
+		-- its wait (idleTick.Sleep). It woke every frame only to count time:
+		-- 60 runs a second for 10 (in CineMode) or 1 (out of it).
+		if p.quiet and tickRest.cinematic == nil and idleTick.wake == nil and accumulated < p.wait
+			and not (ns.syncEveryFrame or ns.alphaWatch or framesPass.scanning or switchedProfile or calmTrace.endedAt)
+			and GetTime() >= startSnapUntil and not (ns.perfOld and ns.perfOld.tickSleep) then
+			idleTick.Sleep(p.wait - accumulated, p.readAt ~= nil)
+		end
 		return
 	end
 	elapsed, accumulated = accumulated, 0
+	idleTick.runs = idleTick.runs + 1 -- (counted for the tests: Tools/offline/tickrestmatrix.lua)
 	local wakeEvent = ns.framesWake -- (for idleTick.Note: the pass below clears it)
+	-- (A wake: the second half's inputs may have changed, idleTick.RestWaits.)
+	if wakeEvent then idleTick.rest.dirty = true end
 
 	-- A stop that came mid-glide (see PLAYER_STOPPED_MOVING): once the glide
 	-- ends, stop for real if you're not moving any more.
@@ -5068,6 +5225,7 @@ local function OnUpdate(_, elapsed)
 		pass.fadeOn, pass.fight, pass.immersive, pass.x, pass.y = fadeOn, fight, immersive, x, y
 		Step(ns.UpdateFrames, fadeOn, idleTick.Step(elapsed + pass.elapsed, frameElapsed))
 		pass.elapsed, pass.sinceFull = 0, 0
+		idleTick.rest.dirty = true -- (the ready icons and combat rows go by the pass: the second half next)
 	end
 	idleTick.Note(GetTime(), cinematic, fight, wakeEvent)
 	-- (The rest next frame, see tickRest. Its fades a step at most, idleTick.Step.)
@@ -5170,6 +5328,72 @@ end)
 
 function ns.IsSuspended()
 	return suspended
+end
+
+-- The tick asleep (2026-12-03, the rest sleep; its OnUpdate's early return
+-- puts it here). Its look every sleep.every seconds (MOUSE_EVERY while the
+-- mouse can bring a frame up, CINE otherwise: the pace's own reads, as when
+-- it asked every frame) is ns.Pace, which wakes it on anything to do: busy,
+-- a fight starting, the mouse moving where it matters. Its wait over: woken.
+-- Woken sooner by what needs the tick at once (ns.WakeTick: the frames'
+-- wakes, a demo, a fight, a game setting...). One function, made once: no
+-- garbage a look. (ns.perfOld.tickSleep: awake every frame, as before.)
+do
+	local sleep = idleTick.sleep
+	local function Look()
+		sleep.pending = false
+		if not sleep.on then return end
+		local now = GetTime()
+		if now >= sleep.dueAt then return idleTick.Resume("its wait") end
+		ns.Pace() -- (wakes it itself)
+		if not sleep.on or sleep.pending then return end
+		sleep.pending = true
+		C_Timer.After(math.min(sleep.dueAt - now, sleep.every), Look)
+	end
+	function idleTick.Sleep(remaining, watching)
+		if suspended or not started then return end
+		local now = GetTime()
+		sleep.on, sleep.at, sleep.dueAt = true, now, now + remaining
+		sleep.every = watching and idleTick.MOUSE_EVERY or idleTick.CINE
+		ticker:SetScript("OnUpdate", nil)
+		if not sleep.pending then
+			sleep.pending = true
+			C_Timer.After(math.min(remaining, sleep.every), Look)
+		end
+	end
+	-- why: a fixed name, counted in a CPU recording (ns.NoteLoopWake).
+	function idleTick.Resume(why)
+		if not sleep.on then return end
+		sleep.on = false
+		accumulated = accumulated + (GetTime() - sleep.at)
+		if started and not suspended then ticker:SetScript("OnUpdate", OnUpdate) end
+		ns.NoteLoopWake("Update tick", why)
+	end
+	function ns.WakeTick(why)
+		if sleep.on then idleTick.Resume(why) end
+	end
+	-- (Asleep or not, for the perf bench and the offline tests.)
+	function ns.TickAsleep() return sleep.on end
+	-- What has an event among what the tick and its second half go by:
+	-- woken at once (a fight, your flags, death, a modifier key, moving, a
+	-- flight's start or end, plates, the settings), and the second half told
+	-- its inputs changed (idleTick.RestWaits). Rare events, no garbage. What
+	-- has none is the sleep's look's (ns.Pace) or its wait's.
+	local watch = CreateFrame("Frame")
+	local WAKE = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
+		"MODIFIER_STATE_CHANGED", "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "PLAYER_CONTROL_LOST",
+		"PLAYER_CONTROL_GAINED", "TAXIMAP_CLOSED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "CVAR_UPDATE",
+		"PLAYER_FLAGS_CHANGED" }
+	for _, event in ipairs(WAKE) do pcall(watch.RegisterEvent, watch, event) end
+	pcall(watch.RegisterUnitEvent, watch, "UNIT_FLAGS", "player")
+	watch:SetScript("OnEvent", function(_, event)
+		idleTick.rest.dirty = true
+		if sleep.on then idleTick.Resume(event) end
+	end)
+	ns.Listen("SETTINGS_CHANGED", function()
+		idleTick.rest.dirty = true
+		if sleep.on then idleTick.Resume("settings") end
+	end)
 end
 
 function ns.Suspend(reason)

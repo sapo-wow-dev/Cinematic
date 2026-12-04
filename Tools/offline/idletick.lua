@@ -333,6 +333,8 @@ local function Second(fight, each)
 	end
 	return runs, longest
 end
+-- (Walking: ns.playerMoving. Standing still it sleeps since 2026-12-03, below.)
+ns.playerMoving = true
 local runs, longest = Second()
 Check(runs >= 9 and runs <= 11, ("walking, nothing moving: %d runs a second (10)"):format(runs))
 Check(longest > 0.09 and longest <= idle.MAX_STEP, ("its elapsed the time held: %.3f s (0.1, MAX_STEP %.2f at most)")
@@ -356,6 +358,32 @@ ns.musicPace.busy = false
 ns.readyPace.moving = true
 Check(Second() == 30, "a ready icon fading or sliding: every tick")
 ns.readyPace.moving = false
+-- Standing still (2026-12-03, the rest sleep): with nothing changed, once
+-- REST_SAFE (1 s); a change (dirty) at once, then every CINE for
+-- REST_FOLLOW; the plates' timed roll every CINE till it's done.
+ns.playerMoving = false
+local slowChecks = ns.SlowChecks
+ns.SlowChecks = function() return true end
+Second() -- (the last runs' follow window out)
+local stillRuns = Second()
+Check(stillRuns >= 1 and stillRuns <= 2, ("standing still, nothing changed: %d runs a second (1)"):format(stillRuns))
+idle.RestDirty()
+local dirtyAfter
+for i = 1, 4 do
+	now = now + 1 / 30
+	if idle.RestDue(now, false, true, 1 / 30) then dirtyAfter = i break end
+end
+Check(dirtyAfter ~= nil, ("standing still, something changed (dirty): within CINE (0.1 s), as awake: frame %s")
+	:format(tostring(dirtyAfter)))
+local follow = Second()
+Check(follow >= 5 and follow <= 8, ("then every 0.1 s for REST_FOLLOW: %d runs that second (6 or 7)"):format(follow))
+Second()
+ns.plates.rollOnly, ns.plates.quiet = true, false
+local rollStill = Second()
+Check(rollStill >= 9 and rollStill <= 11, ("standing still, plates rolling: %d a second (10)"):format(rollStill))
+ns.plates.rollOnly, ns.plates.quiet = false, true
+ns.SlowChecks = slowChecks
+ns.playerMoving = true
 -- (A fight, nothing of its own moving: its 0.1 s too since 2026-12-03, as
 -- walking; it ran every tick the whole fight. Its start: at once.)
 Check(idle.RestDue(now + 0.001, true, true, 0.001), "a fight's start: at once")

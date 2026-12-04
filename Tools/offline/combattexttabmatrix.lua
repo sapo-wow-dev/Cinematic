@@ -81,7 +81,11 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "numbers=off cvar=game font=game loop=off" },
-		{ "page=on tab=on", "numbers=on cvar=ours font=blank loop=on" },
+		-- (loop=off since 2026-12-03, the rest sleep: the 2 s refresh is gone;
+		-- what it read wakes a refresh by its own word (the game's numbers'
+		-- CVAR_UPDATE, SETTINGS_CHANGED, the combat log's lines switched,
+		-- your group), Tools/offline/combattextrestmatrix.lua. Before: loop=on.)
+		{ "page=on tab=on", "numbers=on cvar=ours font=blank loop=off" },
 		-- (Expectation changed, OK'd by the user 2026-12-03: on but unchanged = off,
 		-- Tools/inert-plan.md. The page on with its tab off was loop=on, its refresh
 		-- running to catch the tab coming back on.)

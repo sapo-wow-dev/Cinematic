@@ -1264,7 +1264,10 @@ function ns.ChatTestFilter(...) return ChatPeekFilter(...) end
 -- look at the newest lines in each chat window for ones starting with the
 -- game's own (localised) "[SERVER]" prefix. Checked a few times a second
 -- rather than by hooking AddMessage: hooking a game frame's methods breaks
--- the game's own calls to them ("attempt to call a nil value").
+-- the game's own calls to them ("attempt to call a nil value"). (2026-12-03:
+-- hooked with hooksecurefunc, which runs after the game's own AddMessage
+-- and leaves it in place, as Keep chat history's hook does, UI/ChatCopy.lua;
+-- below.)
 local SERVER_CHECK_INTERVAL = 0.25
 local LINES_CHECKED = 10 -- newest lines looked at each check, at most
 local serverWatch = {} -- [chat frame] = { newest = newest line already looked at, server = last [SERVER] line peeked for }
@@ -1314,16 +1317,64 @@ local function WatchServerMessages()
 			CheckServerLines(chatFrame, watch, peekOn)
 		end
 	end
+	-- (That look 4 times a second now only with ns.perfOld.serverHook, as
+	-- before, for the bench. Else (2026-12-03, the rest sleep) each chat
+	-- window's AddMessage hooked (hooksecurefunc, as Keep chat history's,
+	-- UI/ChatCopy.lua: the game's own calls go on as they were; the trouble
+	-- above was a method replaced): each new line, as it's added, looked at
+	-- for the prefix. Every line pays one kept answer compared (the settings
+	-- below, ns.SettingsGate) and, while on, one plain find; the row's place
+	-- rules (IsPeekTypeOn) only for a server line. Hooked once its settings
+	-- are first on (at login, or as they're turned on: SETTINGS_CHANGED),
+	-- never with them off. Nothing runs between lines.)
+	local function OldWay() return ns.perfOld and ns.perfOld.serverHook or false end
 	ns.FeatureLoop(watcher, ns.Profiled("Server message watch", function()
 		ns.ServerMessageLook()
 	end), function()
-		local on = ns.db and ns.db.chatPeek and ns.PageOn("handleChat") and not ChatStaysUp() and IsPeekTypeOn("server")
-			and true or false
-		if not on then
+		local on = OldWay() and ns.db and ns.db.chatPeek and ns.PageOn("handleChat") and not ChatStaysUp()
+			and IsPeekTypeOn("server") and true or false
+		-- (Forgotten only on the old way's own: the hook keeps watch.server,
+		-- the last line peeked for, and forgets it as its settings go off,
+		-- below. Cleared here each second, a server line said twice peeked
+		-- twice: offline 2026-12-03, chatserverrestmatrix.lua.)
+		if not on and OldWay() then
 			for _, watch in pairs(serverWatch) do watch.newest, watch.server = nil, nil end
 		end
 		return on
 	end, SERVER_CHECK_INTERVAL)
+	local ServerOn = ns.SettingsGate(function()
+		return ns.db and ns.db.chatPeek and ns.PageOn("handleChat") and not ChatStaysUp() and PEEK_ROW.server ~= nil
+			and true or false
+	end)
+	local OnLine = ns.Profiled("Server message hook", function(chatFrame, text)
+		if not ServerOn() or ns.chatRestoring or OldWay() or not Readable(text) then return end
+		if not text:find(SERVER_MESSAGE_PREFIX or "[SERVER]", 1, true) then return end
+		local watch = serverWatch[chatFrame]
+		if not watch or text == watch.server or not IsPeekTypeOn("server") then return end
+		ns.NoteLoopWake("Server message watch", "server line")
+		watch.server = text
+		PeekWindow(chatFrame, text, true)
+	end)
+	local hooked = false
+	local function HookLines()
+		if hooked or not ServerOn() then return end
+		hooked = true
+		for chatFrame in pairs(serverWatch) do
+			-- (The game's own hooksecurefunc: OnLine is timed already, ns.Profiled.)
+			if type(chatFrame.AddMessage) == "function" then _G.hooksecurefunc(chatFrame, "AddMessage", OnLine) end
+		end
+	end
+	HookLines()
+	ns.Listen("SETTINGS_CHANGED", function()
+		HookLines()
+		-- (Off: the last line peeked for forgotten, as the old look forgot
+		-- it, so the same line after turning it on again peeks. Read from
+		-- the settings alone, the row's Always tick and its tab: its place
+		-- rules (ns.RowOnNow) not asked at every settings change.)
+		if not OldWay() and not (ServerOn() and not TabOff(PEEK_TAB.server) and ns.IsPeekTypeAlways("server")) then
+			for _, watch in pairs(serverWatch) do watch.server = nil end
+		end
+	end)
 end
 
 -- Whisper tabs (the ones the game opens for each conversation) with a whisper

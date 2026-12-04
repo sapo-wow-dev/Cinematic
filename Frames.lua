@@ -6672,6 +6672,7 @@ end
 function ns.StartDebuffPeek(hold)
 	ns.debuffPeekUntil = math.max(ns.debuffPeekUntil, GetTime() + (hold or ns.HoldTime("debuffPeekTime")))
 	ns.framesWake = "debuff peek" -- (the frames' pass at once: Core.lua)
+	if ns.WakeTick then ns.WakeTick("debuff peek") end
 	if ns.db.debuffPeekUntilGone then
 		debuffHeld = true
 	end
@@ -7111,6 +7112,7 @@ function ns.StartBuffPeek(hold, found, enchant, byPlace, holds)
 	-- (a short buff peek doesn't cut a longer debuff one short)
 	buffPeekUntil = math.max(buffPeekUntil, GetTime() + hold)
 	ns.framesWake = "buff peek" -- (the frames' pass at once: Core.lua)
+	if ns.WakeTick then ns.WakeTick("buff peek") end
 	ns.buffPeekStartedAt = GetTime()
 end
 
@@ -9215,6 +9217,7 @@ do
 			end
 			questRevealUntil = GetTime() + ns.FadeInTime() + math.max(0, hold)
 			ns.framesWake = "quest reveal" -- (the frames' pass at once: Core.lua)
+			if ns.WakeTick then ns.WakeTick("quest reveal") end
 		end
 	end
 	-- (Dev perf test, Dev/PerfTest.lua: the tracker's first drawn quest
@@ -9447,7 +9450,7 @@ end
 -- secret status counts as fine.)
 do
 	local alert = false
-	local function Check()
+	local function Look()
 		alert = false
 		if not GetInventoryAlertStatus then
 			local frame = _G.DurabilityFrame
@@ -9461,6 +9464,13 @@ do
 				return
 			end
 		end
+	end
+	-- (A change wakes the frames' pass itself: ns.FramesWatch no longer asks
+	-- four times a second, 2026-12-03, the rest sleep.)
+	local function Check()
+		local was = alert
+		Look()
+		if alert ~= was then tickTables.WatchWake("durability") end
 	end
 	local durabilityWatcher = ns.TimedFrame("Frames.lua")
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_INVENTORY_DURABILITY", "UNIT_INVENTORY_CHANGED" }) do
@@ -9494,7 +9504,10 @@ do
 	end
 	local function Check()
 		local happiness = Happiness()
+		local was = unhappy
 		unhappy = type(happiness) == "number" and happiness < 3
+		-- (A change wakes the frames' pass itself, as durability's above.)
+		if unhappy ~= was then tickTables.WatchWake("pet happiness") end
 	end
 	local icon = _G.PetFrameHappiness
 	if icon and icon.UpdateHappiness then
@@ -9565,6 +9578,7 @@ do
 		-- Reveal Time slider went, the user's call; 30 was its default.)
 		pingRevealUntil = GetTime() + ns.FadeInTime() + ns.MINIMAP_PING_TIME
 		ns.framesWake = "minimap ping" -- (the frames' pass at once: Core.lua)
+		if ns.WakeTick then ns.WakeTick("minimap ping") end
 		if ns.pingDebug then
 			ns.Print(("%s: minimap up for %.1f sec"):format(how, pingRevealUntil - GetTime()))
 		end
@@ -9635,6 +9649,7 @@ do
 		local hold = ns.HoldTime("mouseoverHold") - ns.FadeOutTime()
 		rosterRevealUntil = GetTime() + ns.FadeInTime() + math.max(0, hold)
 		ns.framesWake = "group changed" -- (the frames' pass at once: Core.lua)
+		if ns.WakeTick then ns.WakeTick("group changed") end
 	end)
 end
 
@@ -9787,6 +9802,7 @@ local function CheckPendingPress()
 		DebugPress(press.button, "reveals")
 		padRevealUntil = ns.PadRevealEnd()
 		ns.framesWake = "gamepad press" -- (the frames' pass at once: Core.lua)
+		if ns.WakeTick then ns.WakeTick("gamepad press") end
 	end
 end
 local padWatcher = ns.TimedFrame("Frames.lua")
@@ -10236,6 +10252,7 @@ ns.SetOnUpdate(padWatcher, ns.Profiled("Gamepad watch", function()
 	if keepUp and not Fishing() then
 		padRevealUntil = ns.PadRevealEnd()
 		ns.framesWake = "gamepad held" -- (the frames' pass at once: Core.lua)
+		if ns.WakeTick then ns.WakeTick("gamepad held") end
 	end
 	padMoveHeld = moving
 end))
@@ -11612,20 +11629,71 @@ do
 	end
 
 	local watcher = ns.TimedFrame("Frames.lua")
-	-- (Runs while a row changes the numbers with the page on, or the game's
-	-- own still need putting back, twice a second on a game timer: nothing otherwise.)
-	-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
+	-- (Ran while a row changes the numbers with the page on, or the game's own
+	-- still need putting back, twice a second on a game timer. Since
+	-- 2026-12-03 (the rest sleep) only as the icons can change: a bar given
+	-- its spells afresh or laid out again (each viewer's RefreshData and
+	-- RefreshLayout, Blizzard_CooldownViewer: every icon acquired or given a
+	-- spell goes through them), shown, the settings, the game's own setting;
+	-- the game hiding or showing an icon's numbers is put back by the hook
+	-- above. On the next frame, once however often asked. ns.perfOld.cdmNumbers:
+	-- the timer, as before.)
+	-- (One table: this file's main chunk is at Lua's 200 locals.)
+	local soon = { pending = false, hooked = {} }
+	function soon.Run()
+		soon.pending = false
+		ns.NoteLoopWake("Cooldown numbers", "the icons changed")
+		Update()
+	end
+	function soon.Again()
+		if soon.pending or not (active or Wanted()) then return end
+		soon.pending = true
+		ns.TimedAfter("Frames.lua", 0, soon.Run)
+	end
+	local Again = soon.Again
+	function soon.HookViewers()
+		for _, list in ipairs({ COOLDOWN_VIEWERS, ns.COOLDOWN_BUFF_GROUPS }) do
+			for name in pairs(list) do
+				local viewer = _G[name]
+				if type(viewer) == "table" and not soon.hooked[name] and not IsForbidden(viewer) then
+					soon.hooked[name] = true
+					for _, method in ipairs({ "RefreshData", "RefreshLayout" }) do
+						if type(viewer[method]) == "function" then ns.TimedHook("Frames.lua", viewer, method, Again) end
+					end
+					if viewer.HookScript then ns.TimedHookScript("Frames.lua", viewer, "OnShow", Again) end
+				end
+			end
+		end
+	end
+	local HookViewers = soon.HookViewers
 	ns.FeatureLoop(watcher, ns.Profiled("Cooldown numbers", function()
 		Update()
 	end), function()
-		return active or Wanted() and true or false
+		local want = active or Wanted() and true or false
+		-- (Hooked the first time it's wanted, all loaded by then; a look as it
+		-- starts being wanted, as the timer's first run did.)
+		if want then
+			HookViewers()
+			if not watcher.wanted then Again() end
+		end
+		watcher.wanted = want
+		return want and ns.perfOld ~= nil and ns.perfOld.cdmNumbers or false
 	end, 0.5)
 	watcher:RegisterEvent("CVAR_UPDATE")
 	-- (On the next frame; only for its own setting: a camera script's speed
 	-- writes, 20 a second, had it going over every icon each time.)
 	watcher:SetScript("OnEvent", function(_, _, name)
 		if not (active or Wanted()) then return end
-		if type(name) == "string" and name:lower() == "countdownforcooldowns" then ns.RunFeatureLoopSoon(watcher) end
+		if type(name) == "string" and name:lower() == "countdownforcooldowns" then
+			if ns.perfOld and ns.perfOld.cdmNumbers then ns.RunFeatureLoopSoon(watcher) else Again() end
+		end
+	end)
+	-- (A setting changed (a row, a profile): once, the last one put back if none is wanted now.)
+	ns.Listen("SETTINGS_CHANGED", function()
+		if ns.db and (active or Wanted()) then
+			HookViewers()
+			Again()
+		end
 	end)
 	ns.ApplyCooldownNumbers = Update
 end
@@ -12992,6 +13060,7 @@ do
 		if (okCharges and charges) or Secret(active, start, duration) then
 			ready.poll[icon], ready.due[icon] = true, nil
 			if watcher then ns.WakeFeatureLoop(watcher) end
+			if ready.looker then ns.WakeFeatureLoop(ready.looker) end -- (its 0.1 s look)
 			return
 		end
 		ready.poll[icon] = nil
@@ -13047,19 +13116,32 @@ do
 	end
 
 	local anyDrawn = true -- (a flash drawn last frame: hidden once it's done)
+	-- The 0.1 s look, for icons with no ready call to hook (HookIcons counts
+	-- them) or left to it (charges, a secret cooldown): on a 0.1 s game timer
+	-- of its own since 2026-12-03 (the rest sleep), the flashes drawn every
+	-- frame only while one shows (ready.drawer). It ran every frame to count
+	-- the 0.1 s whenever one icon was left to it: a charges spell set to
+	-- flash kept it going for good. (ns.perfOld.flashTicker: one loop, as before.)
+	function ready.LookAt(now)
+		checkedAt = now
+		-- (Only for icons with no ready call to hook: HookIcons counts them.)
+		if (ready.unhookable > 0 or next(ready.poll)) and AnyFlash() and GroupHandled("cooldowns")
+			and ns.PageOn("handleCooldowns")
+			and ns.CooldownViewersShown() then
+			passNow = now
+			EachCooldownIcon(Look)
+			if next(flashUntil) and ready.drawer then ns.WakeFeatureLoop(ready.drawer) end
+		else
+			wipe(wasRecharging) -- (a flash under way plays out: the page's Test needs none ticked)
+		end
+	end
+	ready.LookAll = function()
+		if ns.db then ready.LookAt(GetTime()) end
+	end
 	local function Update()
 		local now = GetTime()
-		if now - checkedAt >= 0.1 and ns.db then
-			checkedAt = now
-			-- (Only for icons with no ready call to hook: HookIcons counts them.)
-			if (ready.unhookable > 0 or next(ready.poll)) and AnyFlash() and GroupHandled("cooldowns")
-				and ns.PageOn("handleCooldowns")
-				and ns.CooldownViewersShown() then
-				passNow = now
-				EachCooldownIcon(Look)
-			else
-				wipe(wasRecharging) -- (a flash under way plays out: the page's Test needs none ticked)
-			end
+		if ns.perfOld and ns.perfOld.flashTicker and now - checkedAt >= 0.1 and ns.db then
+			ready.LookAt(now)
 		end
 		-- (Nothing flashing, none left up from last frame: nothing to draw or hide.)
 		if not next(flashUntil) and not anyDrawn then
@@ -13116,15 +13198,26 @@ do
 	-- (Runs only while a flash or the page's Test is going, or, for icons with
 	-- no ready call to hook, while one's set to flash and the Cooldown Manager
 	-- shows: no loop at all otherwise.)
-	ns.FeatureLoop(watcher, ns.Profiled("CooldownFlash", Update), function()
-		if anyDrawn or next(flashUntil) or GetTime() < testUntil then return true end
+	function ready.LookWanted()
 		-- (Icons hooked afresh now and then too: a profile switch or a smart
 		-- group's Flash turning on, no setter of ours to say so. A setting
 		-- changed on the page does at once: ns.WakeCooldownFlash.)
 		if ns.db and GetTime() - ready.at >= 5 then ready.Hook() end
 		return ns.db and (ready.unhookable > 0 or next(ready.poll) ~= nil) and ns.PageOn("handleCooldowns") and AnyFlash()
 			and ns.CooldownViewersShown() or false
+	end
+	ready.drawer = watcher
+	ns.FeatureLoop(watcher, ns.Profiled("CooldownFlash", Update), function()
+		if anyDrawn or next(flashUntil) or GetTime() < testUntil then return true end
+		if ns.perfOld and ns.perfOld.flashTicker then return ready.LookWanted() end
+		return false
 	end)
+	-- (The look's own 0.1 s timer: ready.LookAll above.)
+	ready.looker = ns.TimedFrame("Frames.lua")
+	ns.FeatureLoop(ready.looker, ns.Profiled("Cooldown flash look", ready.LookAll), function()
+		if ns.perfOld and ns.perfOld.flashTicker then return false end
+		return ready.LookWanted()
+	end, 0.1)
 	-- (The cdmgrid kit test's: how many icons are on the 0.1 s look, unhooked or
 	-- left to it; and an icon's timed end, nil for none.)
 	function ns.CooldownFlashUnhooked()
@@ -13138,6 +13231,7 @@ do
 	ns.WakeCooldownFlash = function()
 		ready.Hook()
 		ns.WakeFeatureLoop(watcher)
+		ns.WakeFeatureLoop(ready.looker)
 	end
 end
 
@@ -14408,18 +14502,35 @@ end
 tickTables.WATCH_SKIP = { combat = true, nocombat = true, calm = true, entering = true, leaving = true,
 	tipenemy = true, tipfriendly = true, tipgather = true, tipquest = true, tipother = true, target = true,
 	enemy = true, friendly = true, always = true, never = true }
+-- (evented: woken by its own event as it changes, tickTables.WatchWake, not
+-- asked here: durability (UPDATE_INVENTORY_DURABILITY, UNIT_INVENTORY_CHANGED),
+-- pet happiness (UNIT_HAPPINESS, PET_UI_UPDATE, the icon's UpdateHappiness)
+-- and Edit Mode (its Enter and Exit callbacks, where the client has them).
+-- 2026-12-03, the rest sleep; ns.perfOld.watchEvents: asked as before.)
 tickTables.WATCH_GROUP = {
 	{ "spellbook", function() return ns.SpellbookOpen() end },
 	{ "tracked quest", function() return ns.HasTrackedQuest() end },
 	{ "quest timer", function() return HasQuestTimer() end },
 	{ "whisper", function() return ns.HasUnreadWhisper ~= nil and ns.HasUnreadWhisper() end },
-	{ "durability", function() return ns.HasDurabilityAlert() end },
-	{ "pet happiness", function() return ns.IsPetUnhappy() end },
+	{ "durability", function() return ns.HasDurabilityAlert() end, evented = true },
+	{ "pet happiness", function() return ns.IsPetUnhappy() end, evented = true },
 	-- (Keep minimap open indoors, Minimap page: no event for every doorway.)
 	{ "indoors", function() return IsIndoors ~= nil and ns.Flag(IsIndoors()) end },
-	{ "edit mode", function() return ns.EditModeActive ~= nil and ns.EditModeActive() end },
+	{ "edit mode", function() return ns.EditModeActive ~= nil and ns.EditModeActive() end, evented = "editMode" },
 	{ "hunting prey", function() return ns.IsHuntingPrey ~= nil and ns.IsHuntingPrey(GetTime()) end },
 }
+-- (Edit Mode's callbacks, where there are: ns.OnEditMode, Core.lua.)
+tickTables.editModeEvented = _G.EventRegistry ~= nil and _G.EventRegistry.RegisterCallback ~= nil
+	and _G.EditModeManagerFrame ~= nil and ns.OnEditMode ~= nil
+if tickTables.editModeEvented then
+	ns.OnEditMode(function() tickTables.WatchWake("edit mode") end, function() tickTables.WatchWake("edit mode") end)
+end
+-- An evented word changed: the pass at once, as the watch would have woken it.
+function tickTables.WatchWake(why)
+	if ns.perfOld and ns.perfOld.watchEvents then return end -- (the watch asks, as before)
+	ns.framesWake = ns.framesWake or why
+	if ns.WakeTick then ns.WakeTick(why) end
+end
 function tickTables.WatchWord(word, value)
 	local seen = tickTables.watchSeen
 	local was = seen[word]
@@ -14453,11 +14564,16 @@ function ns.FramesWatch()
 	if Word("taxi", facts.taxi) then wake = wake or "taxi" end
 	if Word("axisSig", facts.axisSig) then wake = wake or "zone, aura or other value word" end
 	local group = tickTables.watchGroup
+	local polled = ns.perfOld and ns.perfOld.watchEvents
 	for _, check in ipairs(tickTables.WATCH_GROUP) do
-		local ok, value = pcall(check[2])
-		value = ok and value and true or false
-		if group[check[1]] ~= nil and group[check[1]] ~= value then wake = wake or check[1] end
-		group[check[1]] = value
+		local evented = check.evented
+		if evented == "editMode" then evented = tickTables.editModeEvented end
+		if polled or not evented then
+			local ok, value = pcall(check[2])
+			value = ok and value and true or false
+			if group[check[1]] ~= nil and group[check[1]] ~= value then wake = wake or check[1] end
+			group[check[1]] = value
+		end
 	end
 	if wake then
 		ns.framesWake = ns.framesWake or ("watch: " .. wake)
@@ -14600,6 +14716,9 @@ do
 		-- the passes there, the turning bench 2026-12-03. The faded frames' own hover goes by the cursor.)
 		if event == "UPDATE_MOUSEOVER_UNIT" and not ns.HoverWordsWanted() then return end
 		ns.framesWake = event
+		-- (The tick asleep, Core.lua: at once in CineMode, where the pass runs at
+		-- once for it; out of it a wake waits its OFF_WOKEN anyway.)
+		if ns.lastCinematic and ns.WakeTick then ns.WakeTick(event) end
 	end)
 end
 

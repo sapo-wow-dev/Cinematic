@@ -799,8 +799,12 @@ local function Freshen()
 	if blendAt or blend >= 1 then blendAt = at end
 end
 local function Wake()
+	-- (Resting on its timer, its frame hidden: shown again, its last frame
+	-- now (nothing moved while it rested), so Freshen's clocks start here:
+	-- from its last look a swap jumped across, the matrix. drive.Rouse, below.)
+	if drive.asleep then drive.Rouse("woken") end
 	if drive.resting then
-		drive.resting = false
+		drive.resting, drive.restLooked = false, false
 		Freshen()
 	end
 end
@@ -819,7 +823,14 @@ local function YouMoveCamera()
 end
 
 local function ShoulderValue(again)
-	if not again then paused = PauseReason() end
+	if not again then
+		paused = PauseReason()
+		-- (Paused or not: selecting yourself goes by it, its look at once. 2026-12-03.)
+		if paused ~= drive.selfPaused then
+			drive.selfPaused = paused
+			if drive.SelfSoon then drive.SelfSoon("the Shoulder Cam paused or not") end
+		end
+	end
 	-- (A pause's time is kept as it ends, for the way back in.)
 	if paused then
 		blendTime = PauseTime(paused)
@@ -2282,6 +2293,9 @@ do
 		Looks()
 		Auras()
 		ns.Log("shoulder", "selecting yourself: stand-in target frame up at " .. stand.at)
+		-- (Its quarter second look on now, not at the loops' next sweep: off
+		-- while nothing's up since 2026-12-03, stand.watcher below.)
+		if stand.watcher then ns.WakeFeatureLoop(stand.watcher) end
 	end
 	stand.events = CreateFrame("Frame")
 	stand.events:SetScript("OnEvent", function(_, event) ns.Guard(LOOK_EVENTS[event] and Looks or Values) end)
@@ -2876,6 +2890,7 @@ do
 	end
 	function ns.ShoulderSelfTargetMenu() return menu end
 	local watcher = CreateFrame("Frame")
+	stand.watcher = watcher -- (StandUp wakes its loop)
 	watcher:RegisterEvent("PLAYER_LOGIN")
 	watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 	watcher:RegisterEvent("UPDATE_BINDINGS")
@@ -2895,26 +2910,127 @@ do
 			menu:RegisterForClicks(GetCVarBool("ActionButtonUseKeyDown") and "AnyDown" or "AnyUp")
 		elseif event == "UPDATE_BINDINGS" then
 			-- (Ours fire it too: only yours, a key bound again, counts.)
-			if GetTime() - ownChangeAt > 0.5 then state.dirty = true end
+			if GetTime() - ownChangeAt > 0.5 then
+				state.dirty = true
+				stand.Soon("a key bound") -- (its next look at once, not the next tick's)
+			end
 			return
 		end
 		ns.Guard(Sync)
 		ns.Guard(stand.SyncMenu)
 		ns.Guard(stand.SyncParty, 1)
 	end)
+	-- Woken rather than looking four times a second (the user, 2026-12-03:
+	-- "at rest nothing of Cinematic wakes every frame"). The look (Sync:
+	-- where your player frame is, as a FrameRect string; the menu; the party
+	-- frames) runs once on the next frame after anything it goes by changes:
+	--   your player frame or pet frame moved, sized, scaled, shown or hidden,
+	--     or put in front (their SetPoint, ClearAllPoints, SetAllPoints,
+	--     SetScale, SetSize, SetWidth, SetHeight, SetFrameStrata,
+	--     SetFrameLevel hooked; OnShow, OnHide, OnEnter hooked; CineMode's
+	--     fade parks it with SetScale and SetPoint too); UIParent shown or
+	--     hidden; our pieces left by the mouse (your frame came in front);
+	--   UNIT_PET, EDIT_MODE_LAYOUTS_UPDATED (where the client has it),
+	--     UI_SCALE_CHANGED, DISPLAY_SIZE_CHANGED, CVAR_UPDATE (auto self-cast),
+	--     UPDATE_BINDINGS, GROUP_ROSTER_UPDATE (the party frames), a setting;
+	--   the Shoulder Cam on, off, paused or not (ApplyShoulderCam, ShoulderValue).
+	-- What has no event (your frame moved by what it hangs on, the mouse
+	-- coming onto your frame's children, a party frame shown) is caught by a
+	-- slow look once a second ("Shoulder Cam self select (slow look)"). The
+	-- quarter second look stays only while it has something moving to follow:
+	-- the stand-in up (its icons, alpha, place) or in a group (the party
+	-- frames). (ns.perfOld.selfSelectHooks: the quarter second look whenever
+	-- it's on, as before.)
+	-- (Fields, not locals: this file's main chunk is at the game's 200 locals.)
+	function stand.SelfOld() return ns.perfOld and ns.perfOld.selfSelectHooks end
+	-- (On at all: the old loop's own question, less the stand-in's.)
+	function stand.SelfWanted()
+		return ns.db and ns.db.shoulderCamFakeSelf or state.want or state.rect ~= "" or stand.PartyArmed()
+	end
+	stand.SoonRun = ns.Profiled("Shoulder Cam self select (woken)", function()
+		stand.soon = false
+		Sync()
+		stand.SyncMenu()
+		stand.SyncParty(stand.soonParty and 1 or 0)
+		stand.soonParty = false
+	end)
+	stand.SoonRunGuarded = function() ns.Guard(stand.SoonRun) end
+	-- (Once on the next frame, however often asked meanwhile.)
+	function stand.Soon(why, party)
+		if party then stand.soonParty = true end
+		if stand.soon or stand.SelfOld() or not stand.SelfWanted() then return end
+		stand.soon = true
+		if ns.NoteLoopWake then ns.NoteLoopWake("Shoulder Cam self select", why) end
+		C_Timer.After(0, stand.SoonRunGuarded)
+		if not stand.hooked then stand.HookFrames() end
+	end
+	drive.SelfSoon = stand.Soon -- (the Shoulder Cam's pause and on/off: outside this block)
+	-- (One function each, made once.)
+	function stand.SoonFrame() stand.Soon("your frame") end
+	function stand.SoonPet() stand.Soon("your pet frame") end
+	stand.SELF_EVENTS = { "UNIT_PET", "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED",
+		"CVAR_UPDATE", "GROUP_ROSTER_UPDATE" }
+	stand.selfEvents = CreateFrame("Frame")
+	stand.selfEvents:SetScript("OnEvent", function(_, event)
+		stand.Soon(event, event == "GROUP_ROSTER_UPDATE")
+	end)
+	function stand.HookFrames()
+		stand.hooked = true
+		for _, name in ipairs({ "PlayerFrame", "PetFrame" }) do
+			local frame = _G[name]
+			if type(frame) == "table" then
+				local fn = name == "PlayerFrame" and stand.SoonFrame or stand.SoonPet
+				for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetAllPoints", "SetScale", "SetSize", "SetWidth",
+					"SetHeight", "SetFrameStrata", "SetFrameLevel" }) do
+					if type(frame[method]) == "function" then pcall(hooksecurefunc, frame, method, fn) end
+				end
+				if frame.HookScript then
+					pcall(frame.HookScript, frame, "OnShow", fn)
+					pcall(frame.HookScript, frame, "OnHide", fn)
+					if name == "PlayerFrame" then pcall(frame.HookScript, frame, "OnEnter", fn) end
+				end
+			end
+		end
+		if UIParent and UIParent.HookScript then
+			UIParent:HookScript("OnShow", stand.SoonFrame)
+			UIParent:HookScript("OnHide", stand.SoonFrame)
+		end
+		for _, piece in ipairs(pieces) do piece:HookScript("OnLeave", stand.SoonFrame) end
+		pcall(stand.selfEvents.RegisterUnitEvent, stand.selfEvents, "UNIT_PET", "player")
+		for _, event in ipairs(stand.SELF_EVENTS) do
+			if event ~= "UNIT_PET" then pcall(stand.selfEvents.RegisterEvent, stand.selfEvents, event) end
+		end
+		ns.Listen("SETTINGS_CHANGED", function() stand.Soon("a setting") end)
+	end
 	-- (A look every quarter second, on a game timer since 2026-12-02: an
-	-- update loop counting time every frame before.)
+	-- update loop counting time every frame before. Since 2026-12-03 only
+	-- while the stand-in is up or you're in a group, above.)
 	ns.FeatureLoop(watcher, ns.Profiled("Shoulder Cam self select", function()
 		Sync()
 		stand.Tick()
 		stand.SyncMenu()
 		stand.SyncParty(0.25)
 	end), function()
+		if not stand.SelfOld() then
+			return (stand.frame and stand.frame:IsShown()) or stand.PartyArmed()
+				or (ns.db and ns.db.shoulderCamFakeSelf and IsInGroup and ns.Flag(IsInGroup()) and true) or false
+		end
 		return ns.db and ns.db.shoulderCamFakeSelf or state.want or state.rect ~= ""
 			or (stand.frame and stand.frame:IsShown())
 			-- (Till a party frame set up is put back: off, the loop'd stop first.)
 			or stand.PartyArmed()
 	end, 0.25)
+	-- (The slow look: once a second while it's on, for what has no event.
+	-- The frames hooked on its first look.)
+	stand.slowFrame = CreateFrame("Frame")
+	ns.FeatureLoop(stand.slowFrame, ns.Profiled("Shoulder Cam self select (slow look)", function()
+		if not stand.hooked then stand.HookFrames() end
+		Sync()
+		stand.SyncMenu()
+		stand.SyncParty(1)
+	end), function()
+		return not stand.SelfOld() and stand.SelfWanted() and true or false
+	end, 1)
 	-- (The run and test commands: what it's doing now.)
 	function ns.ShoulderFakeSelfState()
 		return { want = state.want, why = state.why, keys = state.keys, covered = state.rect ~= "", rect = state.rect,
@@ -3393,14 +3509,64 @@ local poller = CreateFrame("Frame")
 poller:Hide()
 
 -- (The driver's frame: shown while its offset part or its frames' part is on.)
+-- (Hidden too while it rests on its timer, drive.asleep: its own look on the
+-- timer (drive.checking) leaves it so; a wake shows it, drive.Rouse.)
 local function DriveShown()
 	local on = drive.offset or drive.follow
 	if on then
-		if not poller:IsShown() then drive.resting = false end
+		if drive.asleep then return end
+		if not poller:IsShown() then drive.resting, drive.restLooked = false, false end
 		poller:Show()
 	else
+		drive.asleep = false
 		poller:Hide()
 	end
+end
+-- Resting on a timer (the user, 2026-12-03: "at rest nothing of Cinematic
+-- wakes every frame"): settled and resting, its frame is hidden (no update
+-- loop) and the rest frame's look comes on a game timer instead: the full
+-- look (RestLook) every REST_POLL as before, and the frames' look (the
+-- follower's, your model's size: no event says it changed, engine rule
+-- forever.overshoulder.model-scale) every SLEEP_LOOK rather than REST_LOOK.
+-- What the rest frame read every frame, and what now brings the frame back
+-- at once (drive.Rouse):
+--   the zoom (GetCameraZoom): CameraZoomIn/Out, MoveViewIn/Out, SetView and
+--     ResetView hooked, and our own camera calls (ns.CallCameraFunction);
+--     a zoom by none of these (the game's own, a gamepad's stick) is seen
+--     on the next timer look (REST_POLL); with a gamepad on it never rests;
+--   a followed frame moved (followRest.moved, its hooks): MarkMoved;
+--   the offset set from outside (read at the frames' look): CVAR_UPDATE;
+--   your target (yourself or not, at the frames' look): PLAYER_TARGET_CHANGED
+--     (ApplyShoulderCam, a wake, as before);
+--   a camera of ours starting or stopping: ns.ShoulderRestWake.
+-- (ns.perfOld.shoulderSleep: its frame every frame while resting, as before.)
+drive.SLEEP_LOOK = 1 -- seconds between the frames' looks while it rests on the timer
+drive.asleep, drive.dueAt, drive.padOn = false, 0, false
+function drive.Rouse(why)
+	if not drive.asleep then return end
+	-- (Its last frame now, as the rest frame kept it every frame: a wake's
+	-- first step eases from here (Freshen), not from its last look. The time
+	-- since that look counts toward the full look, drive.Step.)
+	local now = GetTime()
+	drive.asleep, drive.roused, drive.rousedGap = false, true, now - (drive.lastAt or now)
+	drive.lastAt = now
+	poller:Show()
+	if ns.NoteLoopWake then ns.NoteLoopWake("Shoulder Cam driver", why) end
+end
+-- (One function each, made once: hooks and the timer.)
+function drive.RouseZoom() if drive.asleep then drive.Rouse("zoom") end end
+-- (Our own camera calls: only those that zoom or jump the view. The turns
+-- (MoveViewLeft...) come many a second while a camera of ours plays.)
+drive.ZOOM_CALLS = { CameraZoomIn = true, CameraZoomOut = true, MoveViewInStart = true, MoveViewOutStart = true,
+	SetView = true, ResetView = true }
+function drive.RouseOurZoom(name) if drive.asleep and drive.ZOOM_CALLS[name] then drive.Rouse("zoom") end end
+-- (drive.MaySleep, drive.Sleep and drive.TimerStep: by the driver, below.)
+function drive.HookZoom()
+	drive.hooked = true
+	for name in pairs(drive.ZOOM_CALLS) do
+		if type(_G[name]) == "function" then hooksecurefunc(name, drive.RouseZoom) end
+	end
+	if type(ns.CallCameraFunction) == "function" then hooksecurefunc(ns, "CallCameraFunction", drive.RouseOurZoom) end
 end
 
 function ns.ApplyShoulderCam()
@@ -3497,6 +3663,11 @@ function ns.ApplyShoulderCam()
 		end
 	end
 	if UpdateFollow then UpdateFollow() end
+	-- (On or off: selecting yourself goes by it, its look at once. 2026-12-03.)
+	if drive.offset ~= drive.selfOn then
+		drive.selfOn = drive.offset
+		if drive.SelfSoon then drive.SelfSoon("the Shoulder Cam on or off") end
+	end
 end
 -- (A safety stop: off at once, the demo too, your settings back. ns.Resume
 -- calls ApplyShoulderCam again.)
@@ -3718,6 +3889,8 @@ function followRest.MarkMoved(frame)
 	if not followRest.placing then
 		followRest.moved, followRest.rewalk = true, true
 		if frame then followRest.dirty[frame] = true end
+		-- (Resting on its timer: the frame's loop back for the look. 2026-12-03.)
+		if drive.asleep then drive.Rouse("a followed frame moved") end
 	end
 end
 -- (A frame a followed one hangs on, moved: which one moves may change; the
@@ -4240,32 +4413,90 @@ local function RestLook()
 	return Settled()
 end
 
-ns.SetOnUpdate(poller, ns.Profiled("Shoulder Cam driver", function(_, elapsed)
+-- (Resting on the timer, DriveShown above: whether it may, and its next look.)
+function drive.MaySleep()
+	if (ns.perfOld and (ns.perfOld.shoulderSleep or ns.perfOld.shoulder)) or followRest.moved then return false end
+	-- (The frames' first look since it settled done on the frame's own
+	-- schedule (REST_LOOK): it takes up what's left of the zoom's glide, a
+	-- part of a pixel; on the timer that came a second later, the matrix.)
+	if drive.follow and not drive.restLooked then return false end
+	-- (A gamepad in use: its stick zooms with no call to hook. Asked each time:
+	-- a kept flag and one IsShown, Core.lua's ns.PadCameraLive; not
+	-- GamePadEnable, 1 on Forever with the gamepad UI off. Kept a second
+	-- before, a wake from the pad's event went back to sleep on the old answer.)
+	drive.padOn = ns.PadCameraLive and ns.PadCameraLive() and true or false
+	return not drive.padOn
+end
+function drive.Sleep(now)
+	drive.asleep = true
+	poller:Hide()
+	-- (The full look's time as the rest frame counts it, or the frames' look, sooner.)
+	local wait = ((ns.perfOld and ns.perfOld.shoulderPoll) and POLL or drive.REST_POLL) - waited
+	if drive.follow then
+		local look = followRest.nextLook + drive.SLEEP_LOOK - followRest.REST_LOOK - now
+		if look < wait then wait = look end
+	end
+	if wait < 0.01 then wait = 0.01 end
+	drive.dueAt = now + wait
+	C_Timer.After(wait, drive.TimerStep)
+	if not drive.hooked then drive.HookZoom() end
+end
+-- (A frame's time for what eases by it, on the timer: a look there moves as
+-- a frame's would, not by the whole wait.)
+drive.FRAME = 1 / 60
+drive.Step = ns.Profiled("Shoulder Cam driver", function(_, elapsed)
 	local now = GetTime()
+	local timer = drive.timerRun
+	drive.timerRun = false
 	if drive.resting then
 		-- (The frames' own rest: a full look REST_LOOK apart, or at once when
 		-- the game moved one, as before. The offset not as we wrote it (set
 		-- from outside, no event): an awake frame, the offset's part first, so
 		-- it's put back before they look.)
 		local zoom = GetCameraZoom and GetCameraZoom() or 8
-		local look = drive.follow and (followRest.moved or now >= followRest.nextLook)
+		-- (On the timer: SLEEP_LOOK apart instead, for your model's size.)
+		local due = followRest.nextLook
+		if timer then due = due + drive.SLEEP_LOOK - followRest.REST_LOOK end
+		local look = drive.follow and (followRest.moved or now >= due)
 		if look and zoom == drive.zoom and not (drive.offset and GetCVar(OFFSET_CVAR) ~= drive.written) then
 			-- (The zoom and the offset read once for the look, as in an awake frame.)
 			drive.ticking, drive.zoomNow, drive.offsetNow = true, zoom, nil
-			FollowStep(nil, elapsed)
+			FollowStep(nil, timer and math.min(elapsed, drive.FRAME) or elapsed)
 			drive.ticking = false
 			look = not followRest.steady
+			if not look then drive.restLooked = true end
 		end
 		if zoom == drive.zoom and not look then
+			-- (Back from the timer's rest: the time since its last look.)
+			if drive.roused then
+				drive.roused = false
+				elapsed = elapsed + (drive.rousedGap or 0)
+			end
 			waited = waited + elapsed
 			if waited >= ((ns.perfOld and ns.perfOld.shoulderPoll) and POLL or drive.REST_POLL) then
 				waited = 0
 				if not RestLook() then Wake() end
 			end
 			drive.lastAt = now
+			-- (Still resting: on the timer till its next look, the frame hidden.)
+			if drive.resting then
+				if drive.MaySleep() then drive.Sleep(now) elseif drive.asleep then drive.Rouse("busy") end
+			end
 			return
 		end
 		Wake() -- (zoomed, or the frames' look: an awake frame from this one)
+		-- (On the timer: the awake frame is the frame's next, with a frame's time.)
+		if timer then
+			drive.lastAt = now
+			return
+		end
+	end
+	-- (Woken from the timer's rest straight into an awake frame: the time since
+	-- its last look counts toward the next full look, as the rest frame's
+	-- every-frame count had it; its waits count frame by frame again after.)
+	if drive.roused then
+		drive.roused = false
+		waited = waited + (drive.rousedGap or 0)
 	end
 	drive.ticking, drive.zoomNow, drive.offsetNow = true, nil, nil
 	if drive.offset then OffsetStep(elapsed) end
@@ -4275,11 +4506,22 @@ ns.SetOnUpdate(poller, ns.Profiled("Shoulder Cam driver", function(_, elapsed)
 		drive.resting, drive.zoom = true, GetCameraZoom and GetCameraZoom() or 8
 	end
 	drive.lastAt = now
-end))
+end)
+ns.SetOnUpdate(poller, drive.Step)
+-- (The rest timer's look: the rest frame's, as its frame would run it. One
+-- function, made once; a timer from an earlier rest finds dueAt moved on.)
+function drive.TimerStep()
+	if not drive.asleep then return end
+	local now = GetTime()
+	if now < drive.dueAt - 0.0005 then return end
+	drive.timerRun = true
+	ns.Guard(drive.Step, poller, now - (drive.lastAt or now))
+end
 -- A camera of ours started or stopped (the director's decision): the resting
 -- driver's full look on its next frame, not up to REST_POLL later.
 function ns.ShoulderRestWake()
 	if drive.resting then waited = drive.REST_POLL end
+	if drive.asleep then drive.Rouse("a camera of ours") end
 end
 -- The parts of the frames' look and of the driver's full look every POLL,
 -- each on its own, for /cine debug perf 9 to time (dev: which one costs).
@@ -4337,10 +4579,12 @@ end
 
 -- (How the driver is now, for /cine debug perf 12 and the offline tests.)
 function ns.ShoulderDriveState()
-	return { offset = drive.offset, follow = drive.follow, resting = drive.resting, shown = poller:IsShown() }
+	-- (shown: on, its frame shown or resting on its timer; asleep: the latter.)
+	return { offset = drive.offset, follow = drive.follow, resting = drive.resting,
+		shown = poller:IsShown() or drive.asleep, asleep = drive.asleep }
 end
 -- (Resting this frame, no table made: /cine debug perf 16 reads it each frame.)
-function ns.ShoulderDriveResting() return drive.resting and poller:IsShown() end
+function ns.ShoulderDriveResting() return drive.resting and (poller:IsShown() or drive.asleep) end
 
 -- The game's floating combat text (Blizzard_CombatText, loaded when it's
 -- turned on): each message is a text on its CombatText frame that the game
@@ -4618,6 +4862,10 @@ events:SetScript("OnEvent", function(_, event, name)
 		if type(name) == "string" and WAKE_CVARS[name:lower()] then
 			if name:lower() == "camerafov" then sizes.view = nil end
 			Wake()
+		elseif drive.asleep then
+			-- (Resting on its timer: any other setting (the zoom's limits)
+			-- brings the rest frame's zoom look back. 2026-12-03.)
+			drive.Rouse("a setting")
 		end
 		return
 	end

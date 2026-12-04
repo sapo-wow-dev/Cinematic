@@ -15,14 +15,50 @@
 -- set frames after the change (1, 2, 5, 15, 30, 60, 120, 240, 480). The
 -- driver resting must change none of them, but where nothing tells it: the
 -- offset set from outside with no event is caught at its next look (POLL,
--- 0.2 s) rather than the next frame.
+-- 0.2 s; at rest its RestLook, 0.5 s, since 2026-12-03) rather than the next frame.
 -- Then (the driver only): what it reads and writes a second standing still.
 -- luacheck: push ignore 111 112 113 121 122 142 143
 local client = arg and arg[1] or "forever"
 local cvars, reads, formats = {}, 0, 0
 local clock, zoom, target = 1000, 8, nil
 local named, loopFrames = {}, {}
+local timers, timerSeq = {}, 0
 local function Install(_, ns)
+	-- (Real timers and hooks, as camerarestmatrix.lua's: the driver rests on a
+	-- timer between looks since 2026-12-03, and a zoom (CameraZoomOut, hooked)
+	-- wakes it. Timers run in time order by Tick, below.)
+	-- (Only the Camera/ files' timers: the others did nothing here before,
+	-- and some need what this test doesn't set up.)
+	local function Timer(delay, fn, every, times)
+		local info = type(fn) == "function" and debug.getinfo(fn, "S")
+		if not (info and info.source and info.source:find("Camera[/\\]")) then
+			return { Cancel = function() end, IsCancelled = function() return true end }
+		end
+		timerSeq = timerSeq + 1
+		local t = { at = clock + math.max(delay or 0, 0), fn = fn, every = every, times = times, seq = timerSeq }
+		function t.Cancel(self) self.cancelled = true end
+		function t.IsCancelled(self) return self.cancelled == true end
+		timers[#timers + 1] = t
+		return t
+	end
+	C_Timer = {
+		After = function(delay, fn) Timer(delay, fn) end,
+		NewTimer = function(delay, fn) return Timer(delay, fn) end,
+		NewTicker = function(every, fn, times) return Timer(every, fn, every, times) end,
+	}
+	hooksecurefunc = function(a, b, c)
+		local tbl, key, fn = _G, a, b
+		if c ~= nil then tbl, key, fn = a, b, c end
+		local orig = tbl[key]
+		if type(orig) ~= "function" then return end
+		rawset(tbl, key, function(...)
+			local r1, r2, r3 = orig(...)
+			fn(...)
+			return r1, r2, r3
+		end)
+	end
+	rawset(_G, "CameraZoomIn", function(n) zoom = math.max(0, zoom - (n or 1)) end)
+	rawset(_G, "CameraZoomOut", function(n) zoom = zoom + (n or 1) end)
 	GetCVar = function(name) reads = reads + 1 return cvars[name] or "0" end
 	SetCVar = function(name, value) cvars[name] = tostring(value) end
 	GetTime = function() return clock end
@@ -120,6 +156,26 @@ rawset(WorldFrame, "GetHeight", function() return 1080 end)
 
 local function Tick()
 	clock = clock + 1 / 60
+	local due = {}
+	for i = #timers, 1, -1 do
+		local t = timers[i]
+		if t.cancelled then
+			table.remove(timers, i)
+		elseif t.at <= clock + 1e-9 then
+			due[#due + 1] = t
+		end
+	end
+	table.sort(due, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.seq < b.seq end)
+	for _, t in ipairs(due) do
+		if not t.cancelled then
+			t.fn(t)
+			if t.every and not t.cancelled and (t.times == nil or t.times > 1) then
+				t.at, t.times = t.at + t.every, t.times and t.times - 1
+			else
+				t.cancelled = true
+			end
+		end
+	end
 	for _, frame in ipairs(loopFrames) do
 		local run = frame:IsShown() and frame:GetScript("OnUpdate")
 		if run then run(frame, 1 / 60) end
@@ -145,7 +201,7 @@ end
 
 local CHANGES = {
 	still = function() end,
-	zoom = function() zoom = 12 end,
+	zoom = function() CameraZoomOut(4) end, -- (8 to 12, the mouse wheel's call)
 	swap = function() ns.ShoulderSwapButton:GetScript("OnClick")(ns.ShoulderSwapButton) end,
 	self = function()
 		target = "self"
@@ -219,8 +275,11 @@ Matrix.Run({
 		{ "change=self frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.48/0.00/0.00/0 15:1.27/0.00/0.00/0 30:0.75/0.00/0.00/0 60:0.00/0.00/0.00/0 120:0.00/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
 		{ "change=outsideevent frames=follow", "1:1.50/0.00/0.00/-180 2:1.50/0.00/0.00/-180 5:1.50/0.00/0.00/-180 15:1.50/0.00/0.00/-180 30:1.50/0.00/0.00/-180 60:1.50/0.00/0.00/-180 120:1.50/0.00/0.00/-180 240:1.50/0.00/0.00/-180 480:1.50/0.00/0.00/-180" },
 		{ "change=outsideevent frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/0 120:1.50/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
-		{ "change=outsidesilent frames=follow", "1:1.50/0.00/0.00/-180 2:1.50/0.00/0.00/-180 5:1.50/0.00/0.00/-180 15:1.50/0.00/0.00/-180 30:1.50/0.00/0.00/-180 60:1.50/0.00/0.00/-180 120:1.50/0.00/0.00/-180 240:1.50/0.00/0.00/-180 480:1.50/0.00/0.00/-180" },
-		{ "change=outsidesilent frames=none", "1:0.00/0.00/0.00/0 2:0.00/0.00/0.00/0 5:0.00/0.00/0.00/0 15:1.50/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/0 120:1.50/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
+		-- (The offset set from outside with no event: since 2026-12-03 the
+		-- driver at rest sleeps between its looks (RestLook, 0.5 s) and puts it
+		-- back there, by frame 30; was 1 with frames following, 15 without.)
+		{ "change=outsidesilent frames=follow", "1:0.00/0.00/0.00/-180 2:0.00/0.00/0.00/-180 5:0.00/0.00/0.00/-180 15:0.00/0.00/0.00/-180 30:1.50/0.00/0.00/-180 60:1.50/0.00/0.00/-180 120:1.50/0.00/0.00/-180 240:1.50/0.00/0.00/-180 480:1.50/0.00/0.00/-180" },
+		{ "change=outsidesilent frames=none", "1:0.00/0.00/0.00/0 2:0.00/0.00/0.00/0 5:0.00/0.00/0.00/0 15:0.00/0.00/0.00/0 30:1.50/0.00/0.00/0 60:1.50/0.00/0.00/0 120:1.50/0.00/0.00/0 240:1.50/0.00/0.00/0 480:1.50/0.00/0.00/0" },
 		{ "change=talk frames=follow", "1:1.50/0.00/0.00/-180 2:1.50/0.00/0.00/-180 5:1.50/0.00/0.00/-180 15:1.50/0.02/0.00/-180 30:1.50/0.07/0.00/-180 60:1.50/0.26/0.00/-180 120:1.50/0.74/0.00/-180 240:1.50/0.32/0.00/-180 480:1.50/0.00/0.00/-180" },
 		{ "change=talk frames=none", "1:1.50/0.00/0.00/0 2:1.50/0.00/0.00/0 5:1.50/0.00/0.00/0 15:1.50/0.02/0.00/0 30:1.50/0.07/0.00/0 60:1.50/0.26/0.00/0 120:1.50/0.74/0.00/0 240:1.50/0.32/0.00/0 480:1.50/0.00/0.00/0" },
 		{ "change=enemy frames=follow", "1:1.50/0.00/0.00/-180 2:1.50/0.00/0.00/-180 5:1.50/0.00/0.00/-180 15:1.50/0.00/0.01/-180 30:1.50/0.00/0.04/-180 60:1.50/0.00/0.13/-180 120:1.50/0.00/0.37/-180 240:1.50/0.00/0.50/-180 480:1.50/0.00/0.00/-180" },

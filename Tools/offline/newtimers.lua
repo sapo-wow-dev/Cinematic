@@ -76,8 +76,11 @@ for line in io.lines("Cinematic.toc") do
 end
 Check(#plainCombatText == 0, "no handler left under the shared \"Combat text\" label: " .. table.concat(plainCombatText, ", "))
 local ring = Read("UI/CooldownRing.lua")
+-- (Four looks since 2026-12-03, the rest sleep: the old way's 1 s watch, the
+-- next-frame look the bar hooks and UNIT_AURA ask for, the size retry, and
+-- the events' own; each through the timed watcher.Update. Before: 2.)
 Check(ring:find('watcher.Update = ns.Profiled("Drain ring watcher", Update)', 1, true) ~= nil
-	and select(2, ring:gsub("watcher%.Update%(%)", "")) == 2,
+	and select(2, ring:gsub("watcher%.Update%(%)", "")) == 4,
 	"Drain ring watcher times each look, from the watch and from the events")
 Check(Read("FadeDetached.lua"):find("local drain = walker.timedDrain or Drain", 1, true) ~= nil,
 	"Detached parts walk times the first walk too, run inline from ns.SyncDetached")

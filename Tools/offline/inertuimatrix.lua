@@ -15,6 +15,7 @@ local client = arg and arg[1] or "forever"
 local now = 1000
 local loaded = false
 local tickers, timers = {}, 0
+local afterQueue = {} -- (C_Timer.After's, run by Second)
 local hooks = {} -- { obj, name, fn, source }
 local frameSource = {} -- frame -> the file that made it
 local cvars, bubbleReads = {}, 0
@@ -59,8 +60,11 @@ local function Install(wow)
 	SetCVar = function(name, value) cvars[name] = tostring(value) end
 	C_CVar = C_CVar or {}
 	C_CVar.GetCVar, C_CVar.SetCVar = GetCVar, SetCVar
+	-- (After's calls kept and run by Second, after the loops: a look "on the
+	-- next frame", as Cooldown Missing's pass is asked for since 2026-12-03,
+	-- the rest sleep. Dropped before, its pass ran only by its 0.25 s loop.)
 	C_Timer = {
-		After = function() end,
+		After = function(_, fn) afterQueue[#afterQueue + 1] = fn end,
 		NewTimer = function() timers = timers + 1; return { Cancel = function() end } end,
 		NewTicker = function(every, fn)
 			local t = { every = every, fn = fn, live = true, mine = loaded }
@@ -108,6 +112,9 @@ local function Second(pick)
 	-- last, CooldownMissing.lua's SAFETY_PASS, 2026-12-03.)
 	now = now + 1
 	ns.SyncFeatureLoops()
+	local due = afterQueue
+	afterQueue = {}
+	for _, fn in ipairs(due) do pcall(fn) end
 	for i = 1, #tickers do
 		local t = tickers[i]
 		if t.live and pick(t) then pcall(t.fn) end
@@ -177,7 +184,11 @@ do
 		end,
 		pins = {
 			{ "", "loop=off shown=no" },
-			{ "page=on missing=set then=stay", "loop=on shown=yes" },
+			-- (loop=off since 2026-12-03, the rest sleep: a pass when the bar's
+			-- hooks, your auras or a setting ask (here the setting's, the
+			-- second before), none in a second with nothing new; the icon still
+			-- shown. Tools/offline/cdmrestmatrix.lua. Before: loop=on.)
+			{ "page=on missing=set then=stay", "loop=off shown=yes" },
 		},
 	})
 end

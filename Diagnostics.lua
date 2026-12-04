@@ -343,6 +343,13 @@ function ns.LoopAuditAdd(label, ms, kb)
 		if kb >= 0 then row.kb = row.kb + kb else row.collected = row.collected + 1 end
 	end
 end
+-- What woke a loop that sleeps at rest (2026-12-03, the rest sleep): counted
+-- in a CPU recording as "loop woke: <label> <- <why>", which the perf bench's
+-- reststill step reads to tell a loop woken for a reason from one running on
+-- its own. label and why: fixed strings (nothing made while not recording).
+function ns.NoteLoopWake(label, why)
+	if ns.profiling and ns.ProfileCount then ns.ProfileCount("loop woke: " .. label .. " <- " .. (why or "?")) end
+end
 -- (state: a feature loop's own, so starting it over can bring it back: ns.FeatureLoop.)
 local function Protect(fn, hooked, label, state)
 	local self_, elapsed_

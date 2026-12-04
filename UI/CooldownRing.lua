@@ -16,7 +16,7 @@
 -- Not by spell: any tracked buff can have one (the user, 2026-11-23: "lets not
 -- filter it by spells for now").
 local ADDON_NAME, ns = ...
-local CreateFrame = ns.TimedFile("UI/CooldownRing.lua")
+local CreateFrame, _, C_Timer = ns.TimedFile("UI/CooldownRing.lua")
 
 local ART = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\"
 local STYLES = { pips = 8, smooth = 24 } -- ring styles: their segment counts
@@ -656,7 +656,10 @@ local function Show(icon, id)
 		end
 		if whole then amount = count end
 	end
-	if not size or size <= 0 then return Skip(icon, "no size (no absorb, no charges known)") end
+	if not size or size <= 0 then
+		stats.noSize = true -- (looked at again after TIP_RETRY: no watch now, 2026-12-03)
+		return Skip(icon, "no size (no absorb, no charges known)")
+	end
 	if not whole then
 		local ok, absorbs = pcall(UnitGetTotalAbsorbs, "player")
 		if not ok then return Skip(icon, "absorbs unreadable") end
@@ -685,6 +688,7 @@ local function Update()
 		return
 	end
 	stats.updates = stats.updates + 1
+	stats.noSize = false
 	ns.EachCooldownIcon(function(icon, id, bar)
 		if bar ~= "BuffIconCooldownViewer" then return end
 		local ok, err = pcall(Show, icon, id)
@@ -709,19 +713,68 @@ watcher.Update = ns.Profiled("Drain ring watcher", Update)
 -- each look ~0.25 ms, 0.010-0.015 ms a frame (bench perf otherloops, run
 -- qa69e 2026-12-03). ns.perfOld.cdmPoll: 0.25 s as before, for the bench.)
 local LOOK_EVERY = 1
-ns.SetOnUpdate(watcher, function(_, elapsed)
+-- (That watch now only with ns.perfOld.cdmHooks, as before, for the bench:
+-- on its own frame, so the flag set takes it up within the second.)
+local function OldWay() return ns.perfOld and ns.perfOld.cdmHooks or false end
+local ringOn = false -- (a ring set and the page on: ns.ApplyCooldownRing)
+ns.FeatureLoop(CreateFrame("Frame"), function(_, elapsed)
 	since = since + elapsed
 	if since < ((ns.perfOld and ns.perfOld.cdmPoll) and 0.25 or LOOK_EVERY) then return end
 	since = 0
 	watcher.Update()
-end)
+end, function() return OldWay() and ringOn end)
 watcher:Hide()
+
+-- No watch (2026-12-03, the rest sleep): a look on the next frame (once,
+-- however many ask in it) as the tracked buff bars change
+-- (ns.OnCooldownViewerChange: an icon's aura on or off or looked at again,
+-- its charges with it, the bar laid out, an icon handed out), your absorbs
+-- or auras change, you cast, or a fight ends (an icon unreachable in it).
+-- Standing still with a ring set: nothing runs. A shield's size not read
+-- yet (its tooltip retried every TIP_RETRY): a look then, on a game timer.
+-- In fights the same: the absorb amount is secret but comes by its event
+-- into the StatusBars as before; nothing there needs a poll.
+local soon, retryDue = false, false
+local RetryRun
+-- (A ring with no size for now: looked at again once its tooltip may be read
+-- again, not each second.)
+local function RetryLater()
+	if stats.noSize and not retryDue then
+		retryDue = true
+		C_Timer.After(TIP_RETRY + 0.05, RetryRun)
+	end
+end
+function RetryRun()
+	retryDue = false
+	if not ringOn or OldWay() then return end
+	ns.NoteLoopWake("Drain ring watcher", "size retry")
+	watcher.Update()
+	RetryLater()
+end
+local function SoonRun()
+	soon = false
+	if not ringOn or OldWay() then return end
+	watcher.Update()
+	RetryLater()
+end
+local function Soon(why)
+	if soon or not ringOn or OldWay() then return end
+	soon = true
+	ns.NoteLoopWake("Drain ring watcher", why)
+	C_Timer.After(0, SoonRun)
+end
+if ns.OnCooldownViewerChange then ns.OnCooldownViewerChange(function() Soon("viewer hook") end) end
 watcher:SetScript("OnEvent", function(_, event, unit, _, spellID)
+	if event == "PLAYER_REGEN_ENABLED" then return Soon("fight over") end
 	if unit ~= "player" then return end
 	if event == "UNIT_SPELLCAST_SUCCEEDED" then
 		local id = Plain(spellID)
 		if id then lastCast[id] = GetTime() end
 	end
+	-- (Your auras: on the next frame, after the game's bars have looked at
+	-- them too (their hooks above ask for the same one look); in a fight they
+	-- come many a second. A cast or your absorbs: at once, as before.)
+	if event == "UNIT_AURA" and not OldWay() then return Soon("aura") end
 	watcher.Update()
 end)
 
@@ -735,13 +788,19 @@ function ns.ApplyCooldownRing()
 		pcall(watcher.RegisterUnitEvent, watcher, "UNIT_ABSORB_AMOUNT_CHANGED", "player")
 		pcall(watcher.RegisterUnitEvent, watcher, "UNIT_AURA", "player") -- (a charge used)
 		pcall(watcher.RegisterUnitEvent, watcher, "UNIT_SPELLCAST_SUCCEEDED", "player")
-		watcher:Show()
+		pcall(watcher.RegisterEvent, watcher, "PLAYER_REGEN_ENABLED")
+		ringOn = true
+		-- (The bars hooked only once a ring is set: none, no hook made.)
+		if ns.HookCooldownViewers then ns.HookCooldownViewers() end
 	else
 		watcher:UnregisterAllEvents()
-		watcher:Hide()
+		ringOn = false
 	end
 	Update()
 end
+-- (A profile loaded, the settings window closed: the rows and look read
+-- again, as the watch did within the second. 2026-12-03.)
+if ns.Listen then ns.Listen("SETTINGS_CHANGED", function() if ns.db then ns.ApplyCooldownRing() end end) end
 
 -- (For the tests: an icon's ring pieces.)
 function ns.CooldownRingOf(icon) return rings[icon] end

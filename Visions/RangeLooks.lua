@@ -1011,14 +1011,18 @@ local SHOWS_STEPS = { rangeLookTrail = true, rangeLookBrackets = true,
 	rangeLookEdgeTop = true }
 local PLATE_LOOKS = { "rangeLookBrackets" }
 local anyActive, needSteps, plateActive = false, false, false
+-- (Gives whether any look turned on or off: RangeLooksSettingsTick kicks the
+-- looks only then. 2026-12-03.)
 local function ComputeActive()
 	local had = anyActive
+	local changed = false
 	anyActive, needSteps, plateActive = false, false, false
 	wipe(activeIds)
 	for _, look in ipairs(LOOKS) do
 		-- (The mark and the spell icon: Range Hint's own, Visions/RangeHint.lua.)
 		local on = look ~= "rangeLookMark" and look ~= "rangeLookSpell" and On(look) or false
 		local was = active[look]
+		if (was or false) ~= on then changed = true end
 		active[look] = on
 		if on then
 			anyActive = true
@@ -1035,6 +1039,7 @@ local function ComputeActive()
 	for _, look in ipairs(PLATE_LOOKS) do
 		if active[look] then plateActive = true end
 	end
+	return changed
 end
 function ns.RangeLooksNeedSteps() return needSteps end
 
@@ -1195,14 +1200,66 @@ end
 ns.RangeLooksRefresh = Wake
 -- (Range Hint's slow watch: with a settings window open every quarter
 -- second, else once a second: settings read afresh, the looks drawn once.)
+-- (The looks woken only when that changed what's on (a look turned on or
+-- off), a settings window is open (a color or size being picked: drawn as it
+-- changes, as before), or the settings were bumped since (a profile, a theme).
+-- It woke them each second, one frame drawn each time with nothing changed:
+-- 2026-12-03, the rest sleep. ns.perfOld.rangeKick: each tick, as before.)
+local kickStamp = -1
+-- (And a setting the looks on read, changed with no bump and no window open
+-- (a /run CinematicDB...): the looks' style settings (marks, own color,
+-- Corner, Feather...) and the tabs' choices (the trail's shape) compared,
+-- in this same once-a-second tick, with the values kept from the last one;
+-- drawn within the second, as the old every-tick draw did. Only the looks
+-- on: about 10 keys each, read through Range Hint Style as a draw reads
+-- them, into one kept table; no table or string made. The user's call,
+-- 2026-12-03.)
+local STYLE_KEYS = {} -- [style id] = its settings' keys, joined once
+for id, def in pairs(STYLE) do
+	local p, list = "rangeLook" .. id, {}
+	if def[1] ~= false then
+		for _, field in ipairs({ "Own", "R", "G", "B", "Alpha" }) do list[#list + 1] = p .. field end
+	end
+	list[#list + 1] = p .. "Fade"
+	for field in pairs(def[2]) do list[#list + 1] = p .. field end
+	STYLE_KEYS[id] = list
+end
+local kept = {} -- [key] = its value at the last tick (NONE: nil)
+local function Kept(key, value)
+	if value == nil then value = NONE end
+	if kept[key] == value then return false end
+	kept[key] = value
+	return true
+end
+local function StyleMoved()
+	local moved = false
+	for _, choice in ipairs(CHOICES) do
+		if Kept(choice.key, Choice(choice.key)) then moved = true end
+	end
+	for _, id in ipairs(activeIds) do
+		for _, key in ipairs(STYLE_KEYS[id]) do
+			if Kept(key, Read(key)) then moved = true end
+		end
+	end
+	return moved
+end
 function ns.RangeLooksSettingsTick()
-	caching = not SettingsOpen()
+	local open = SettingsOpen()
+	caching = not open
 	wipe(cache)
 	local hadSteps = needSteps
-	ComputeActive()
+	local changed = ComputeActive()
 	if Listen then Listen() end
 	if needSteps ~= hadSteps and ns.RangeHintRecheck then ns.RangeHintRecheck() end
-	Kick()
+	local stamp = ns.settingsStamp or 0
+	local moved = StyleMoved()
+	if changed or moved or open or stamp ~= kickStamp or (ns.perfOld and ns.perfOld.rangeKick) then
+		kickStamp = stamp
+		if not running then
+			ns.NoteLoopWake("Range looks", changed and "a look on or off" or moved and "a look's setting" or "settings")
+		end
+		Kick()
+	end
 end
 
 -- The click: where the mouse last went down (GLOBAL_MOUSE_DOWN), taken as

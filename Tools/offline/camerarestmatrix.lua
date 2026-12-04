@@ -1,0 +1,622 @@
+-- The camera loops at rest, old code against new (dev tool, offline, Lua 5.1
+-- via Tools/offline/run.py):
+--   python -I Tools/offline/run.py Tools/offline/camerarestmatrix.lua < /dev/null
+-- Since 2026-12-03 (the user: "at rest nothing of Cinematic wakes every
+-- frame") three loops rest at rest and are woken by events and hooks:
+--   the camera director's guard (Camera/Director.lua): its frame's loop off
+--     standing still, a step on a timer QUIET_STEP apart (ns.perfOld.directorSleep:
+--     every frame, as before);
+--   the Shoulder Cam's driver (Camera/ShoulderCam.lua): its frame hidden while
+--     resting, its looks on a timer (ns.perfOld.shoulderSleep);
+--   selecting yourself (Camera/ShoulderCam.lua): woken by its frames' hooks and
+--     events, a slow look once a second (ns.perfOld.selfSelectHooks: a look
+--     every quarter second);
+--   the scenes of your own (Camera/CustomTriggers.lua): synced on the settings'
+--     bump, not looked at every second (ns.perfOld.triggersTicker).
+-- The addon loaded offline twice, the old way (every perfOld flag above) and
+-- the new, each on the same clock at 60 frames a second, with real timers and
+-- real hooks. Each run counts every loop's runs standing still, then plays
+-- every wake path (a camera grab, the mouse let go, moving, a gossip window,
+-- the standing-still timer's end, your target, a zoom, your player frame
+-- moved, a setting bumped) and notes, at set frames after it, what each loop
+-- left (the director's decision, the Shoulder Cam's offset and the cast bar
+-- it slides, the self-select button's place, the scenes synced). The new must
+-- leave what the old did, no later (FAIL where the new stayed asleep where the
+-- old acted), and run far less standing still. Says PASS or FAIL per check,
+-- ALL PASS at the end.
+-- luacheck: push ignore 111 112 113 121 122 142 143
+local FPS = 60
+local DT = 1 / FPS
+
+-- One run: the addon loaded with old or new code; gives what it saw.
+local function RunMode(mode)
+	local clock = 1000
+	local zoom = 8
+	local target = nil
+	local cvars = {}
+	local timers, timerSeq = {}, 0
+	local counts = {}
+	local named = {}
+	local driverFrames = {}
+	local mouseHeld, looking = false, false
+	local timerFires = {}
+	local function Source()
+		for level = 3, 12 do
+			local info = debug.getinfo(level, "S")
+			if not info then break end
+			local src = tostring(info.source):gsub("\\", "/")
+			local file = src:match("(Camera/[%w_]+%.lua)") or src:match("(Diagnostics%.lua)") or src:match("(Core%.lua)")
+			if file and not src:find("Modules%.lua") then return file end
+		end
+		return "?"
+	end
+	local function Install(_, ns)
+		if mode == "old" then
+			ns.perfOld = { directorSleep = true, shoulderSleep = true, selfSelectHooks = true, triggersTicker = true }
+		end
+		GetTime = function() return clock end
+		debugstack = function() return "" end
+		GetBindingKey = function() return nil end
+		ChatEdit_GetActiveWindow = function() return nil end -- (not typing in chat)
+		-- (Not skyriding: a stopped walk stops.)
+		C_PlayerInfo = { GetGlidingInfo = function() return false, false, 0 end }
+		TargetFrame = false -- (no target frame spot: the stand-in's menu not placed)
+		GetCameraZoom = function() return zoom end
+		GetCVar = function(name)
+			if name == "autoSelfCast" then return "1" end
+			return cvars[name] or "0"
+		end
+		GetCVarBool = function(name) return cvars[name] == "1" end
+		SetCVar = function(name, value) cvars[name] = tostring(value) end
+		UnitExists = function(unit)
+			if unit == "target" then return target ~= nil end
+			return unit == "npc" or unit == "player"
+		end
+		UnitCanAttack = function() return target == "enemy" end
+		UnitIsUnit = function(a, b)
+			if target ~= "self" then return a == b end
+			return a == b or (a == "target" and b == "player") or (a == "player" and b == "target")
+		end
+		UnitIsDeadOrGhost = function() return false end
+		UnitIsDead = function() return false end
+		UnitAffectingCombat = function() return false end
+		UnitGUID = function(unit) return unit == "npc" and "Creature-0-0-0-0-1234-0" or nil end
+		UnitOnTaxi = function() return false end
+		IsMounted = function() return false end
+		IsIndoors = function() return false end
+		IsFlying = function() return false end
+		GetShapeshiftFormID = function() return nil end
+		UnitCastingInfo = function() return nil end
+		UnitChannelInfo = function() return nil end
+		GetUnitSpeed = function() return 0 end
+		GetPlayerFacing = function() return 1 end
+		IsMouseButtonDown = function() return mouseHeld end
+		IsMouselooking = function() return looking end
+		IsModifierKeyDown = function() return false end
+		GetCursorPosition = function() return 960, 540 end
+		EditModeManagerFrame = nil
+		-- (The game's camera grabs and zooms: real functions, so hooks go on them.)
+		for _, name in ipairs({ "CameraOrSelectOrMoveStart", "CameraOrSelectOrMoveStop", "TurnOrActionStart",
+			"TurnOrActionStop", "MoveViewLeftStart", "MoveViewLeftStop", "MoveViewRightStart", "MoveViewRightStop",
+			"MoveViewUpStart", "MoveViewUpStop", "MoveViewDownStart", "MoveViewDownStop", "MoveViewInStart",
+			"MoveViewInStop", "MoveViewOutStart", "MoveViewOutStop", "SetView", "ResetView", "MouselookStart",
+			"MouselookStop", "TurnLeftStart", "TurnLeftStop", "TurnRightStart", "TurnRightStop" }) do
+			rawset(_G, name, function() end)
+		end
+		rawset(_G, "CameraZoomIn", function(n) zoom = math.max(0, zoom - (n or 1)) end)
+		rawset(_G, "CameraZoomOut", function(n) zoom = zoom + (n or 1) end)
+		-- (Real hooks: run after the function or method, as the game's.)
+		hooksecurefunc = function(a, b, c)
+			local tbl, key, fn = _G, a, b
+			if c ~= nil then tbl, key, fn = a, b, c end
+			local orig = tbl[key]
+			if type(orig) ~= "function" then return end
+			rawset(tbl, key, function(...)
+				local r1, r2, r3 = orig(...)
+				fn(...)
+				return r1, r2, r3
+			end)
+		end
+		-- (Real timers, run in time order by the frame loop below.)
+		local function Timer(delay, fn, every, times)
+			timerSeq = timerSeq + 1
+			local t = { at = clock + math.max(delay or 0, 0), fn = fn, every = every, times = times, seq = timerSeq,
+				src = Source() }
+			function t.Cancel(self) self.cancelled = true end
+			function t.IsCancelled(self) return self.cancelled == true end
+			timers[#timers + 1] = t
+			return t
+		end
+		C_Timer = {
+			After = function(delay, fn) Timer(delay, fn) end,
+			NewTimer = function(delay, fn) return Timer(delay, fn) end,
+			NewTicker = function(every, fn, times) return Timer(every, fn, every, times) end,
+		}
+		-- (Every loop's runs, by its profiled name; the Shoulder Cam's frame.)
+		setmetatable(ns, { __newindex = function(t, k, v)
+			if k == "Profiled" then
+				rawset(t, k, function(name, fn)
+					local inner = v(name, fn)
+					local function counted(...)
+						counts[name] = (counts[name] or 0) + 1
+						return inner(...)
+					end
+					named[counted] = name
+					return counted
+				end)
+			elseif k == "SetOnUpdate" then
+				rawset(t, k, function(frame, fn, ...)
+					if fn and named[fn] == "Shoulder Cam driver" then driverFrames[#driverFrames + 1] = frame end
+					return v(frame, fn, ...)
+				end)
+			else
+				rawset(t, k, v)
+			end
+		end })
+	end
+	local ns, wow = dofile("Tools/offline/load.lua")("forever", "Cinematic.toc", Install)
+	setmetatable(ns, nil)
+	assert(#driverFrames > 0, "no Shoulder Cam driver frame found")
+
+	-- Stand-ins: your player frame (real points, hookable methods), a cast bar
+	-- that follows you, the gossip window.
+	local function Region(name, left, bottom, width, height)
+		local f = wow.CreateFrame("Frame", name, UIParent)
+		local box = { left = left, bottom = bottom, width = width, height = height }
+		rawset(f, "box", box)
+		rawset(f, "GetLeft", function() return box.left end)
+		rawset(f, "GetBottom", function() return box.bottom end)
+		rawset(f, "GetRight", function() return box.left + box.width end)
+		rawset(f, "GetTop", function() return box.bottom + box.height end)
+		rawset(f, "GetWidth", function() return box.width end)
+		rawset(f, "GetHeight", function() return box.height end)
+		rawset(f, "GetEffectiveScale", function() return 1 end)
+		rawset(f, "GetFrameStrata", function() return "LOW" end)
+		rawset(f, "GetFrameLevel", function() return 1 end)
+		rawset(f, "SetPoint", function(_, _, _, _, x, y) box.left, box.bottom = x or box.left, y or box.bottom end)
+		rawset(f, "ClearAllPoints", function() end)
+		return f
+	end
+	local playerFrame = Region("PlayerFrame", 20, 900, 230, 90)
+	local petFrame = Region("PetFrame", 60, 850, 120, 40)
+	petFrame:Hide()
+	rawset(UIParent, "GetEffectiveScale", function() return 1 end)
+	rawset(UIParent, "GetWidth", function() return 1920 end)
+	rawset(UIParent, "GetHeight", function() return 1080 end)
+	rawset(WorldFrame, "GetWidth", function() return 1920 end)
+	rawset(WorldFrame, "GetHeight", function() return 1080 end)
+	local gossip = wow.CreateFrame("Frame", "GossipFrame", UIParent)
+	gossip:Hide()
+	local cast = { name = "PlayerCastingBarFrame", n = 0, pts = {} }
+	function cast.GetName(self) return self.name end
+	function cast.GetNumPoints(self) return self.n end
+	function cast.GetPoint(self, i)
+		local p = i <= self.n and self.pts[i]
+		if p then return p[1], p[2], p[3], p[4], p[5] end
+	end
+	function cast.ClearAllPoints(self) self.n = 0 end
+	function cast.SetPoint(self, point, to, toPoint, x, y)
+		self.n = self.n + 1
+		local p = self.pts[self.n] or {}
+		self.pts[self.n] = p
+		p[1], p[2], p[3], p[4], p[5] = point, to, toPoint, x or 0, y or 0
+	end
+	function cast.IsProtected() return false end
+	function cast.IsShown() return true end
+	function cast.IsVisible() return true end
+	function cast.GetEffectiveScale() return 1 end
+	function cast.GetCenter(self) return 960 + (self.pts[1] and self.pts[1][4] or 0), 300 end
+	rawset(_G, "PlayerCastingBarFrame", cast)
+	for _, name in ipairs({ "CastingBarFrame", "GamepadPlayerCastingBarFrame", "PersonalResourceDisplayFrame",
+		"CinematicPersonalResource", "SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame",
+		"CinematicRangeHint", "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer",
+		"BuffBarCooldownViewer", "SpellActivationOverlayFrame", "SpellActivationOverlayContainerFrame", "DaylightUIProcs",
+		"LossOfControlFrame", "QuestFrame" }) do
+		rawset(_G, name, false)
+	end
+	rawset(_G, "EditModeManagerFrame", { IsEditModeActive = function() return false end,
+		IsShown = function() return false end, IsVisible = function() return false end,
+		HookScript = function(self, script, fn) self[script] = fn end })
+
+	-- The frame loop: due timers (in time order), then the loops' frames.
+	local loopFrames = { ns.directorFrame, ns.orbitFrame }
+	for _, f in ipairs(driverFrames) do loopFrames[#loopFrames + 1] = f end
+	local timerErrors, timerErrorList = 0, {}
+	local function Tick()
+		clock = clock + DT
+		local due = {}
+		for i = #timers, 1, -1 do
+			local t = timers[i]
+			if t.cancelled then
+				table.remove(timers, i)
+			elseif t.at <= clock + 1e-9 then
+				due[#due + 1] = t
+			end
+		end
+		table.sort(due, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.seq < b.seq end)
+		for _, t in ipairs(due) do
+			if not t.cancelled then
+				timerFires[t.src] = (timerFires[t.src] or 0) + 1
+				local ok, err = pcall(t.fn, t)
+				if not ok then
+					timerErrors = timerErrors + 1
+					-- (A timer of the camera files failing is ours: listed with the errors.)
+					if t.src:find("^Camera/") then timerErrorList[#timerErrorList + 1] = t.src .. ": " .. tostring(err) end
+				end
+				if t.every and not t.cancelled then
+					if t.times then t.times = t.times - 1 end
+					if t.times == nil or t.times > 0 then t.at = t.at + t.every else t.cancelled = true end
+				else
+					t.cancelled = true
+				end
+			end
+		end
+		for _, frame in ipairs(loopFrames) do
+			local run = frame and frame:IsShown() and frame:GetScript("OnUpdate")
+			if run then run(frame, DT) end
+		end
+	end
+	local function Run(seconds) for _ = 1, math.floor(seconds * FPS + 0.5) do Tick() end end
+
+	-- Settings: the Shoulder Cam on (a camera picked: the director awake),
+	-- frames follow you (the cast bar), selecting yourself on, the AFK camera
+	-- after 6 s standing still.
+	local db = ns.db
+	db.cameraModes, db.cameraScenes = true, true
+	db.shoulderCamNoticed, db.shoulderCam = true, true
+	db.shoulderCamAlways, db.shoulderCamSide, db.shoulderCamSwapTime = true, "right", 1.5
+	db.shoulderCamTalkTurn, db.shoulderCamTalkTurnAlways = true, true
+	db.shoulderCamTargetTurn, db.shoulderCamTargetTurnAlways = true, true
+	db.shoulderCamFrames, db.shoulderCamFollowCast, db.shoulderCamFramesHeight = true, true, 0
+	db.shoulderCamFramesStrength, db.shoulderCamBackAfter = 1, 0
+	db.shoulderCamFakeSelf = true
+	db.idleOrbit, db.idleOrbitDelay = true, 6
+	cvars.cameraFov, cvars.CameraKeepCharacterCentered = "90", "1"
+	cast:ClearAllPoints()
+	cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
+	ns.RowOnNow = function() return true end
+	-- (The AFK camera wanted standing still: its row's camera, here.)
+	ns.StillRunsAFK = function() return true end
+	local offHere = ns.IsCameraOffHere
+	ns.IsCameraOffHere = function(key, ...)
+		if key == "idle" then return false end
+		return offHere(key, ...)
+	end
+	wow.Fire("PLAYER_ENTERING_WORLD")
+	if ns.BumpSettings then ns.BumpSettings() end
+	if ns.SetDirectorRunning then ns.SetDirectorRunning(true) end
+	ns.ApplyShoulderCam()
+	-- (Scenes of your own synced by CustomTriggers.lua's own sync (its ticker
+	-- or the bump), counted; the camera rows ask it too, many times a second.)
+	local syncs = 0
+	local sync = ns.SyncCustomTriggers
+	ns.SyncCustomTriggers = function(...)
+		local info = debug.getinfo(2, "S")
+		if info and tostring(info.source):find("CustomTriggers%.lua") then syncs = syncs + 1 end
+		return sync(...)
+	end
+	-- (The frames' pass, not run here, says its fades are done: ns.Pace's quiet.)
+	ns.framesSettled, ns.framesFadeOnly = true, nil
+	Run(4) -- (settled: hooks on, the loops resting)
+
+	local out = { mode = mode, notes = {} }
+	local function Note(key, value) out[key] = value end
+	local function Counts() local c = {} for k, v in pairs(counts) do c[k] = v end return c end
+	local function Diff(before, name) return (counts[name] or 0) - (before[name] or 0) end
+	local function FiresNow() local c = {} for k, v in pairs(timerFires) do c[k] = v end return c end
+
+	-- 1. Standing still 10 s: every loop's runs.
+	ns.stillSince = clock -- (the AFK camera's wait from here: its end below)
+	local before, firesBefore, syncsBefore = Counts(), FiresNow(), syncs
+	local decidesBefore = ns.directorStats.decides
+	Run(5)
+	Note("still.director", Diff(before, "Camera director guard"))
+	Note("still.decides", ns.directorStats.decides - decidesBefore)
+	Note("still.driver", Diff(before, "Shoulder Cam driver"))
+	Note("still.self", Diff(before, "Shoulder Cam self select") + Diff(before, "Shoulder Cam self select (slow look)")
+		+ Diff(before, "Shoulder Cam self select (woken)"))
+	Note("still.triggersTimers", (timerFires["Camera/CustomTriggers.lua"] or 0) - (firesBefore["Camera/CustomTriggers.lua"] or 0))
+	Note("still.syncs", syncs - syncsBefore)
+	Note("still.live", tostring(ns.DirectorLive()))
+	Note("still.resting", tostring(ns.DirectorResting and (ns.DirectorResting()) or false))
+	Note("still.driverAsleep", tostring(ns.ShoulderDriveState().asleep or false))
+	-- (What the director's rest goes by, for a FAIL's reading.)
+	local pace = ns.Pace()
+	Note("still.why", ("quiet %s moving %s fight %s orbit asleep %s script %s mouse %s settled %s fadeOnly %s chat %s"
+		.. " taxi %s"):format(tostring(pace.quiet), tostring(pace.moving), tostring(pace.fight),
+		tostring(ns.OrbitAsleep()), tostring(ns.PlayingCameraScript()), tostring(ns.IsMouseOnCamera()),
+		tostring(ns.framesSettled), tostring(ns.framesFadeOnly), tostring(ns.IsChatActive and ns.IsChatActive()),
+		tostring(ns.OnTaxi())))
+
+	-- 2. The standing-still timer's end (the AFK camera): the frame it's decided.
+	local idleAt
+	for i = 1, 90 do
+		Tick()
+		if not idleAt and ns.scene.idle then idleAt = i end
+	end
+	Note("idle.at", idleAt or "never")
+	Note("idle.cam", tostring(ns.scene.cam))
+	-- (Back to standing about: the AFK camera's wait afresh.)
+	wow.Fire("PLAYER_STARTED_MOVING")
+	Run(0.1)
+	wow.Fire("PLAYER_STOPPED_MOVING")
+	Run(2)
+
+	-- 3. Moving: the frame the director decides it; then stopping.
+	local movedAt
+	local d0 = ns.directorStats.decides
+	wow.Fire("PLAYER_STARTED_MOVING")
+	for i = 1, 30 do
+		Tick()
+		if not movedAt and ns.directorStats.decides > d0 then movedAt = i end
+	end
+	Note("move.decidedAt", movedAt or "never")
+	Note("move.awake", tostring(not (ns.DirectorResting and ns.DirectorResting())))
+	wow.Fire("PLAYER_STOPPED_MOVING")
+	Run(2)
+
+	-- 4. A camera grab: the mouse noted held on the frames after, and let go.
+	ns.stillSince = clock
+	Run(1)
+	local held = {}
+	mouseHeld = true
+	CameraOrSelectOrMoveStart()
+	for i = 1, 20 do
+		Tick()
+		if i == 1 or i == 5 or i == 20 then held[#held + 1] = ("%d:%s"):format(i, tostring(ns.GetLastCameraInput() == clock)) end
+	end
+	Note("grab.held", table.concat(held, " "))
+	Note("grab.awake", tostring(not (ns.DirectorResting and ns.DirectorResting())))
+	mouseHeld = false
+	CameraOrSelectOrMoveStop()
+	Run(1)
+	Note("grab.after", tostring(ns.GetLastCameraInput() < clock - 0.5))
+
+	-- 5. A gossip window: the frame the scene is held for it (the AFK camera's
+	-- timer paused: ns.stillPausedBy), and its close.
+	ns.stillSince = clock
+	Run(1)
+	gossip:Show()
+	wow.Fire("GOSSIP_SHOW")
+	local npcAt
+	for i = 1, 30 do
+		Tick()
+		if not npcAt and ns.stillPausedBy ~= nil then npcAt = i end
+	end
+	Note("gossip.at", npcAt or "never")
+	Note("gossip.by", tostring(ns.stillPausedBy))
+	gossip:Hide()
+	wow.Fire("GOSSIP_CLOSED")
+	local closedAt
+	for i = 1, 30 do
+		Tick()
+		if not closedAt and ns.stillPausedBy == nil then closedAt = i end
+	end
+	Note("gossip.closedAt", closedAt or "never")
+	Run(1)
+
+	-- 6. Your target: yourself (the Shoulder Cam pauses: its offset glides out)
+	-- and back; then an enemy (the turn to it).
+	local function Num(name) return ("%.2f"):format(tonumber(cvars[name]) or 0) end
+	local function Samples(list, after)
+		local s = {}
+		for i = 1, 240 do
+			if after and i == after[1] then after[2]() end
+			Tick()
+			if list[i] then
+				s[#s + 1] = ("%d:%s/%s/%s/%.0f"):format(i, Num("test_cameraOverShoulder"),
+					Num("test_cameraTargetFocusInteractStrengthYaw"), Num("test_cameraTargetFocusEnemyStrengthYaw"),
+					cast.pts[1] and cast.pts[1][4] or 0)
+			end
+		end
+		return table.concat(s, " ")
+	end
+	local SAMPLES = { [1] = true, [2] = true, [5] = true, [15] = true, [30] = true, [60] = true, [120] = true, [240] = true }
+	Run(3) -- (a long rest first: the driver asleep on its timer)
+	Note("target.asleepBefore", tostring(ns.ShoulderDriveState().asleep or false))
+	target = "self"
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	Note("target.self", Samples(SAMPLES, { 120, function() target = nil wow.Fire("PLAYER_TARGET_CHANGED") end }))
+	Run(3)
+	target = "enemy"
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	Note("target.enemy", Samples(SAMPLES, { 120, function() target = nil wow.Fire("PLAYER_TARGET_CHANGED") end }))
+	Run(3)
+
+	-- 7. A zoom (the mouse wheel: CameraZoomOut), out and back in: the cast bar slides.
+	CameraZoomOut(4)
+	Note("zoom.out", Samples(SAMPLES))
+	CameraZoomIn(4)
+	Note("zoom.in", Samples(SAMPLES))
+	Note("zoom.driverAsleepAfter", tostring(ns.ShoulderDriveState().asleep or false))
+	-- (A zoom by nothing hooked (the game's own, a gamepad's stick) and the
+	-- offset set from outside with no event: no wake, seen at the timer's
+	-- next look (REST_POLL, 0.5 s) at the latest; the frame it's seen by.)
+	Run(3)
+	local castBefore = cast.pts[1] and cast.pts[1][4]
+	zoom = zoom + 4
+	local silentAt
+	for i = 1, 60 do
+		Tick()
+		if not silentAt and (cast.pts[1] and cast.pts[1][4]) ~= castBefore then silentAt = i end
+	end
+	Note("silent.zoomAt", silentAt or "never")
+	zoom = zoom - 4
+	Run(3)
+	cvars.test_cameraOverShoulder = "0"
+	local putBackAt
+	for i = 1, 60 do
+		Tick()
+		if not putBackAt and cvars.test_cameraOverShoulder ~= "0" then putBackAt = i end
+	end
+	Note("silent.offsetAt", putBackAt or "never")
+	Run(3)
+	-- (A shoulder swap after a long rest: its glide across from where it rested.)
+	Run(3)
+	local swap = ns.ShoulderSwapButton
+	swap:GetScript("OnClick")(swap)
+	Note("swap.across", Samples(SAMPLES))
+	swap:GetScript("OnClick")(swap)
+	Note("swap.back", Samples(SAMPLES))
+
+	-- 8. Your player frame moved (Edit Mode, an addon): the self-select button
+	-- placed on it again. The frame it's there by.
+	Run(1)
+	local rectBefore = ns.ShoulderFakeSelfState().rect
+	playerFrame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 300, 700)
+	local placedAt
+	for i = 1, 30 do
+		Tick()
+		if not placedAt and ns.ShoulderFakeSelfState().rect ~= rectBefore then placedAt = i end
+	end
+	Note("self.rectBefore", rectBefore)
+	Note("self.movedAt", placedAt or "never")
+	Note("self.rect", ns.ShoulderFakeSelfState().rect)
+	-- (Your pet out: UNIT_PET.)
+	petFrame:Show()
+	wow.Fire("UNIT_PET", "player")
+	local petAt
+	local rectPetBefore = ns.ShoulderFakeSelfState().rect
+	for i = 1, 30 do
+		Tick()
+		if not petAt and ns.ShoulderFakeSelfState().rect ~= rectPetBefore then petAt = i end
+	end
+	Note("self.petAt", petAt or "never")
+	Note("self.petRect", ns.ShoulderFakeSelfState().rect)
+
+	-- 9. A setting bumped (a profile loaded): your scenes synced once, by the
+	-- second after; a Triggers page edit at once.
+	local s0 = syncs
+	ns.BumpSettings()
+	Run(1.2)
+	Note("bump.syncs", syncs - s0)
+	s0 = syncs
+	ns.CustomTriggersChanged()
+	Note("edit.syncs", syncs - s0)
+
+	-- 10. A gamepad set up but not in use (Forever: GamePadEnable 1 with the
+	-- gamepad UI off): the camera loops still rest; the game saying the pad
+	-- is the input in use (GAME_PAD_ACTIVE_CHANGED) wakes them, and they rest
+	-- again once it says not. They never rested on Forever by GamePadEnable
+	-- (run q866c, 2026-12-03). Core.lua's ns.PadCameraLive.
+	local function Asleep()
+		-- (Not the speed watch: its frame isn't run here. tickrestmatrix's bench has it.)
+		return ("director %s driver %s"):format(tostring(ns.DirectorResting and (ns.DirectorResting()) or false),
+			tostring(ns.ShoulderDriveState().asleep or false))
+	end
+	cvars.GamePadEnable = "1"
+	wow.Fire("CVAR_UPDATE", "GamePadEnable", "1")
+	Run(3)
+	Note("pad.enabledIdle", Asleep())
+	wow.Fire("GAME_PAD_ACTIVE_CHANGED", true)
+	Run(1)
+	Note("pad.active", Asleep())
+	wow.Fire("GAME_PAD_ACTIVE_CHANGED", false)
+	Run(3)
+	Note("pad.inactive", Asleep())
+	cvars.GamePadEnable = "0"
+	wow.Fire("CVAR_UPDATE", "GamePadEnable", "0")
+
+	out.timerErrors = timerErrors
+	out.warnings = #wow.warnings
+	-- (Errors the addon caught (they'd stop it for the session): listed.)
+	out.errors = {}
+	for _, each in ipairs(ns.ErrorList and ns.ErrorList() or {}) do
+		out.errors[#out.errors + 1] = tostring(each.message)
+	end
+	for _, w in ipairs(wow.warnings) do out.errors[#out.errors + 1] = "load: " .. tostring(w) end
+	for _, e in ipairs(timerErrorList) do out.errors[#out.errors + 1] = "timer: " .. e end
+	return out
+end
+
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+
+local old = RunMode("old")
+collectgarbage("collect")
+local new = RunMode("new")
+collectgarbage("collect")
+
+local function Both(key) return ("old %s, new %s"):format(tostring(old[key]), tostring(new[key])) end
+local function Same(name, key) Check(name, old[key] == new[key], Both(key)) end
+-- (A frame index: the new no later than the old.)
+local function NoLater(name, key)
+	local o, n = old[key], new[key]
+	Check(name, type(n) == "number" and (type(o) ~= "number" or n <= o), Both(key))
+end
+
+-- Standing still.
+Check("set up: the director awake (live) in both", old["still.live"] == "true" and new["still.live"] == "true",
+	Both("still.live"))
+Check("standing still 5 s: the director's guard runs far less (new <= a quarter of old's 300)",
+	new["still.director"] * 4 <= old["still.director"], Both("still.director"))
+Check("standing still: the director rests on its timer (new) / never (old)",
+	new["still.resting"] == "true" and old["still.resting"] == "false", Both("still.resting") .. "; new: "
+	.. tostring(new["still.why"]))
+Same("standing still 5 s: the same number of director decisions", "still.decides")
+Check("standing still 5 s: the Shoulder Cam driver runs far less (new <= a quarter of old's)",
+	new["still.driver"] * 4 <= old["still.driver"], Both("still.driver"))
+Check("standing still: the Shoulder Cam driver asleep on its timer (new) / not (old)",
+	new["still.driverAsleep"] == "true" and old["still.driverAsleep"] == "false", Both("still.driverAsleep"))
+Check("standing still 5 s: selecting yourself looks far less (new <= half of old's)",
+	new["still.self"] * 2 <= old["still.self"], Both("still.self"))
+Check("standing still 5 s: no scenes ticker (new) / one a second (old), no syncs in either",
+	new["still.triggersTimers"] == 0 and old["still.triggersTimers"] >= 4 and new["still.syncs"] == 0
+	and old["still.syncs"] == 0, ("timers %s, syncs %s"):format(Both("still.triggersTimers"), Both("still.syncs")))
+
+-- Wake paths.
+NoLater("the standing-still timer's end: the AFK camera decided no later", "idle.at")
+Same("the standing-still timer's end: the same camera", "idle.cam")
+NoLater("moving: decided no later", "move.decidedAt")
+Same("moving: the director's loop awake", "move.awake")
+Same("a camera grab: held noted on frames 1, 5, 20", "grab.held")
+Same("a camera grab: the director's loop awake while held", "grab.awake")
+Same("a camera grab let go: no longer noted", "grab.after")
+NoLater("a gossip window: the scene held for it no later", "gossip.at")
+Same("a gossip window: held by the same", "gossip.by")
+NoLater("a gossip window closed: let go no later", "gossip.closedAt")
+Check("before your target changes: the driver asleep on its timer (new)", new["target.asleepBefore"] == "true",
+	Both("target.asleepBefore"))
+Same("yourself targeted and cleared: the offset, turns and cast bar the same at every sample", "target.self")
+Same("an enemy targeted and cleared: the offset, turns and cast bar the same at every sample", "target.enemy")
+Same("zoomed out (CameraZoomOut): the same at every sample", "zoom.out")
+Same("zoomed back in (CameraZoomIn): the same at every sample", "zoom.in")
+Check("zoomed and settled: the driver asleep again (new)", new["zoom.driverAsleepAfter"] == "true",
+	Both("zoom.driverAsleepAfter"))
+-- (No event: the one known lag, the timer's look. Seen within REST_POLL.)
+local function Within(name, key, frames)
+	local o, n = old[key], new[key]
+	Check(name, type(o) == "number" and type(n) == "number" and n <= frames, Both(key))
+end
+Within("a zoom with no call to hook: seen within the timer's look (0.5 s, 31 frames)", "silent.zoomAt", 31)
+Within("the offset set from outside with no event: put back within the timer's look (0.5 s, 31 frames)",
+	"silent.offsetAt", 31)
+Same("a shoulder swap after a long rest: glides across the same", "swap.across")
+Same("and back: the same", "swap.back")
+Same("your player frame: the self-select button's place before", "self.rectBefore")
+NoLater("your player frame moved: the button placed again no later", "self.movedAt")
+Same("your player frame moved: the same place", "self.rect")
+NoLater("your pet out (UNIT_PET): the button's place again no later", "self.petAt")
+Same("your pet out: the same place", "self.petRect")
+Check("a setting bumped: your scenes synced once, both", old["bump.syncs"] == 1 and new["bump.syncs"] == 1,
+	Both("bump.syncs"))
+Check("a Triggers page edit: synced at once, both", old["edit.syncs"] >= 1 and new["edit.syncs"] >= 1,
+	Both("edit.syncs"))
+print(("(timer errors: old %d, new %d; load warnings: old %d, new %d)"):format(old.timerErrors, new.timerErrors,
+	old.warnings, new.warnings))
+for _, run in ipairs({ old, new }) do
+	for _, message in ipairs(run.errors) do print(("  %s error: %s"):format(run.mode, message)) end
+end
+Check("a gamepad set up, not in use (GamePadEnable 1, no gamepad UI): the camera loops rest (new)",
+	new["pad.enabledIdle"] == "director true driver true", Both("pad.enabledIdle"))
+Check("the game says the pad's in use: the camera loops awake (new)",
+	new["pad.active"] == "director false driver false", Both("pad.active"))
+Check("the pad no longer in use: they rest again (new)",
+	new["pad.inactive"] == "director true driver true", Both("pad.inactive"))
+Check("no errors caught in either run (an error stops Cinematic for the session)", #old.errors == 0
+	and #new.errors == 0, ("old %d, new %d"):format(#old.errors, #new.errors))
+print(fails == 0 and "ALL PASS" or ("FAILED: %d"):format(fails))
+-- luacheck: pop

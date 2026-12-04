@@ -1045,17 +1045,34 @@ loader:RegisterEvent("PLAYER_LOGIN")
 -- loaded or reset, a page, a test): with none, the same work for the same
 -- answer, 0.8 KB/s on the replay bench's city minute, Tools/sim/inert.py,
 -- 2026-12-03. The Triggers page's own edits sync at once, as before.)
+-- Since 2026-12-03 (the user: "at rest nothing of Cinematic wakes every
+-- frame"), on the bump itself rather than a look every second: ns.BumpSettings
+-- signals SETTINGS_CHANGED as it moves the stamp, and the sync runs once on
+-- the next frame (the profile's settings all written by then; bumps in one
+-- frame, one sync), still only when the stamp moved. Nothing else moved the
+-- stamp the ticker looked at, so it syncs on the same changes, up to a
+-- second sooner. (ns.perfOld.triggersTicker: the ticker, as before.)
 local syncedAt = -1
+local syncPending = false
+local function SyncIfBumped()
+	syncPending = false
+	local stamp = ns.settingsStamp
+	if stamp ~= nil and stamp == syncedAt then return end
+	syncedAt = stamp or -1
+	ns.SyncCustomTriggers()
+end
+local function SyncGuarded() ns.Guard(SyncIfBumped) end -- (made once: no closure a bump)
+local function SyncSoon()
+	if syncPending or (ns.perfOld and ns.perfOld.triggersTicker) then return end
+	syncPending = true
+	C_Timer.After(0, SyncGuarded)
+end
+ns.Listen("SETTINGS_CHANGED", SyncSoon)
 loader:SetScript("OnEvent", function()
 	ns.SyncCustomTriggers()
 	syncedAt = ns.settingsStamp or -1
-	if C_Timer and C_Timer.NewTicker then
-		C_Timer.NewTicker(1, function()
-			local stamp = ns.settingsStamp
-			if stamp ~= nil and stamp == syncedAt then return end
-			syncedAt = stamp or -1
-			ns.SyncCustomTriggers()
-		end)
+	if ns.perfOld and ns.perfOld.triggersTicker and C_Timer and C_Timer.NewTicker then
+		C_Timer.NewTicker(1, SyncIfBumped)
 	end
 end)
 end) -- (ns.Module "cameras")

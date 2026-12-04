@@ -235,17 +235,70 @@ end
 local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 local CAST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
-	"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_DISPLAYPOWER", "UNIT_MAXPOWER", "UNIT_POWER_FREQUENT" }
-local hearing = false
+	"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_DISPLAYPOWER", "UNIT_MAXPOWER", "UNIT_SPELLCAST_SENT" }
+-- Your mana's changes (UNIT_POWER_FREQUENT) heard only around casts
+-- (2026-12-03, the rest sleep): from a cast's key press (UNIT_SPELLCAST_SENT,
+-- the client's, before its start and before a cost taken at the start) or
+-- start, till WINDOW after its last cast event; between casts every regen
+-- tick ran here for nothing. What they're for: the drop by the cost (a cast
+-- paying at its start), up to EARLY before the start reached us (changes),
+-- and your mana as the cast starts (lastMana: read afresh as the window
+-- opens, so a change in it has its "before"). Both only near a cast, so
+-- the window keeps all of it. (Not known: whether a cost taken at the start
+-- can reach us before the key press's SENT; if it can, that cast isn't seen
+-- paying at its start here, and its numbers take the cost twice till a
+-- later cast of it is seen paying, chardb.manaAtStart.)
+-- ns.perfOld.manaCostWindow: heard all the time, as before.
+local WINDOW = 2
+local hearing, powerOn, windowEnds = false, false, 0
+local function OldWay() return ns.perfOld and ns.perfOld.manaCostWindow or false end
+local function PowerHeard(on)
+	if on == powerOn then return end
+	powerOn = on
+	if on then
+		watcher:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
+		-- (Afresh: ticks unheard since the last window.)
+		lastMana = ReadMana()
+		wipe(changes)
+	else
+		watcher:UnregisterEvent("UNIT_POWER_FREQUENT")
+	end
+end
+local checkDue = false
+local function WindowCheck()
+	checkDue = false
+	if not powerOn or OldWay() or not hearing then return end
+	local now = GetTime()
+	-- (A cast on, or a cast event since: kept open.)
+	if casting or now < windowEnds then
+		checkDue = true
+		C_Timer.After(casting and WINDOW or math.max(0.05, windowEnds - now), WindowCheck)
+		return
+	end
+	PowerHeard(false)
+end
+local function OpenWindow(now)
+	windowEnds = now + WINDOW
+	PowerHeard(true)
+	if not checkDue then
+		checkDue = true
+		C_Timer.After(WINDOW + 0.05, WindowCheck)
+	end
+end
 function Sync()
 	local db = ns.db
 	local want = db and db.manaAfterCast and (not ns.PersonalResourcesOn or ns.PersonalResourcesOn(db, "prdmana")) and true
 		or false
-	if want == hearing then return end
+	if want == hearing then
+		-- (The old way asked for: heard all the time, at its next sync.)
+		if want and OldWay() and not powerOn then PowerHeard(true) end
+		return
+	end
 	hearing = want
 	for _, event in ipairs(CAST_EVENTS) do
 		if want then watcher:RegisterUnitEvent(event, "player") else watcher:UnregisterEvent(event) end
 	end
+	PowerHeard(want and OldWay())
 	if not want then
 		-- (Unheard from now: nothing kept that would go stale.)
 		casting, cost, paid, startMana, castSpell, lastMana, stoppedAt = nil, nil, nil, nil, nil, nil, nil
@@ -258,6 +311,13 @@ if ns.Listen then ns.Listen("SETTINGS_CHANGED", function() if ns.db then Update(
 watcher:SetScript("OnEvent", ns.Profiled("Personal mana cost events", function(_, event, _, arg2, spellID)
 	-- (The trace lines built only when they'll be logged: built first, every
 	-- power tick for 2 s after each cast made ~150 B of strings, /perf 2026-11-30.)
+	-- (A cast's event: your mana heard till WINDOW after it, above. The key
+	-- press's SENT only opens it.)
+	if event ~= "UNIT_POWER_FREQUENT" and event ~= "UNIT_DISPLAYPOWER" and event ~= "UNIT_MAXPOWER"
+		and event ~= "PLAYER_ENTERING_WORLD" then
+		OpenWindow(GetTime())
+		if event == "UNIT_SPELLCAST_SENT" then return end
+	end
 	local tracing = ns.LogDetailOn and ns.LogDetailOn()
 	if event:find("^UNIT_SPELLCAST_") and event ~= "UNIT_SPELLCAST_START" then
 		traceUntil = GetTime() + 2

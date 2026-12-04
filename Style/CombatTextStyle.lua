@@ -1816,7 +1816,12 @@ Unclaimed = function(hit, now)
 	end
 	ns.combatTextWhose.others = ns.combatTextWhose.others + 1
 	Trace("LEFT OUT")
-	traceDue = traceDue or now + 1
+	-- (Written out by its own timer as it's due: the 2 s refresh did it,
+	-- which runs no more. 2026-12-03.)
+	if not traceDue then
+		traceDue = now + 1
+		C_Timer.After(1.05, TraceFlush)
+	end
 end
 -- Off-class hits held past HOLD (your own schools' hits have had their
 -- lines): each takes a wand shot of yours, or a hit on you and a line left
@@ -2084,6 +2089,12 @@ function gate.Refresh()
 			if hold then groupWatch:RegisterEvent("GROUP_ROSTER_UPDATE")
 			else groupWatch:UnregisterEvent("GROUP_ROSTER_UPDATE") end
 		end
+		-- (The game's numbers' settings changing: a refresh, in place of the
+		-- 2 s timer's. 2026-12-03.)
+		local cvarWatch = gate.cvarWatch
+		if cvarWatch and cvarWatch:IsEventRegistered("CVAR_UPDATE") ~= hold then
+			if hold then cvarWatch:RegisterEvent("CVAR_UPDATE") else cvarWatch:UnregisterEvent("CVAR_UPDATE") end
+		end
 	end
 	KeepLog()
 	TraceFlush()
@@ -2114,10 +2125,17 @@ groupWatch:SetScript("OnEvent", function()
 	if Value(BY_KEY.pet) == "group" then ns.RefreshCombatTextStyle() end
 end)
 
+-- (Everything let go in a step: the loop stops at once, not at the gates'
+-- next once-a-second look, a second of empty frames after every number.
+-- 2026-12-03, the rest sleep; ns.perfOld.combatTextEvents: as before.)
+function gate.Busy()
+	return #live > 0 or #pending > 0 or #off.pending > 0 or #group.pending > 0 or #shield.pending > 0
+end
 ns.FeatureLoop(holder, function(...)
 	DropUnclaimed(GetTime())
 	Step(...)
-end, function() return #live > 0 or #pending > 0 or #off.pending > 0 or #group.pending > 0 or #shield.pending > 0 end)
+	if not gate.Busy() and not (ns.perfOld and ns.perfOld.combatTextEvents) then ns.WakeFeatureLoop(holder) end
+end, gate.Busy)
 
 -- Hits -------------------------------------------------------------------------
 local function InGroup()
@@ -2796,13 +2814,59 @@ driver:SetScript("OnEvent", ns.Profiled("Combat text plates", function(_, event,
 		-- it ran forever; 2026-12-03: and with every row the game's.)
 		-- (Through ns.RefreshCombatTextStyle, as before: its kept answers asked
 		-- again each 2 s only while it runs, never with every row the game's.)
-		ns.FeatureLoop(CreateFrame("Frame"), function() ns.RefreshCombatTextStyle() end, function()
+		local function Holding()
 			if gate.Holds() then return true end
 			for _, sets in pairs(GAME_SETS) do
 				if sets.off.active or sets.on.active then return true end
 			end
 			return false
+		end
+		-- (That 2 s timer now only with ns.perfOld.combatTextEvents, as before,
+		-- for the bench. Else no timer (2026-12-03, the rest sleep): what it
+		-- read comes by its own word. The rows and the page: their Changed
+		-- (CombatTextPage.lua) and SETTINGS_CHANGED, above; your group (your
+		-- pet's "group"): groupWatch; the game's numbers' settings changed
+		-- (CVAR_UPDATE, ours only; keeping them is Core.lua's held CVars, as
+		-- before); the combat log's lines turned off or on
+		-- (C_CombatLog.SetFilteredEventsEnabled hooked: the game's combat log
+		-- tab calls it as it shows and hides (Blizzard_CombatLog.lua), so
+		-- KeepLog puts them back at once, not within 2 s; not its OnShow /
+		-- OnHide, which it sets with SetScript as it loads, dropping a hook
+		-- made before); the left out hits' trace (TraceFlush: its own timer,
+		-- set as it's due); /cine resume (Core.lua). Each: one refresh on
+		-- the next frame, only while game settings are held.)
+		ns.FeatureLoop(CreateFrame("Frame"), function() ns.RefreshCombatTextStyle() end, function()
+			return ns.perfOld and ns.perfOld.combatTextEvents and Holding() or false
 		end, 2)
+		local soonRun = function()
+			gate.soon = false
+			if ns.perfOld and ns.perfOld.combatTextEvents then return end
+			ns.RefreshCombatTextStyle()
+		end
+		function gate.RefreshSoon(why)
+			if gate.soon or not Holding() then return end
+			gate.soon = true
+			ns.NoteLoopWake("Combat text refresh", why)
+			C_Timer.After(0, soonRun)
+		end
+		local ourCVars = {}
+		for _, cvars in pairs(GAME_CVARS) do
+			for _, cvar in ipairs(cvars) do
+				ourCVars[cvar] = true
+				ourCVars[cvar:lower()] = true
+			end
+		end
+		-- (Heard only while game settings are held: Refresh, as groupWatch.)
+		local cvarWatch = CreateFrame("Frame")
+		gate.cvarWatch = cvarWatch
+		cvarWatch:SetScript("OnEvent", function(_, _, name)
+			if type(name) == "string" and (ourCVars[name] or ourCVars[name:lower()]) then gate.RefreshSoon("game setting") end
+		end)
+		if C_CombatLog and type(C_CombatLog.SetFilteredEventsEnabled) == "function" then
+			ns.TimedHook("Style/CombatTextStyle.lua", C_CombatLog, "SetFilteredEventsEnabled", function()
+				if gate.RefreshSoon then gate.RefreshSoon("combat log lines") end
+			end)
+		end
 		gate.loggedIn = true
 		driver:UnregisterEvent("PLAYER_LOGIN") -- (once)
 		ns.RefreshCombatTextStyle()

@@ -13,7 +13,9 @@ ns.Module("cameras", function() -- (the rest of this file: only with Cameras loa
 -- camera started or stopped by hand, the quest and chat cameras, a script),
 -- and some events wake it (AFK, casts, auras, death, logging out). Anything
 -- else (a window opening, the standing-still timer running out) is seen on
--- the next tick, at most 0.1 s later.
+-- the next tick, at most 0.1 s later. (At rest its frame's loop is off, a
+-- step on a timer QUIET_STEP apart, and what it watched every frame brings
+-- it back: the guard's rest, below, 2026-12-03.)
 
 local TICK = 0.1 -- seconds between decisions with nothing changed
 
@@ -25,6 +27,7 @@ local wake -- why it's to decide on its next step, or nil
 local seen = {} -- what it last saw of the cheap things above
 local stats = { decides = 0, wakes = 0, ticks = 0, tickChanges = 0, since = GetTime() }
 ns.directorStats = stats
+local Rouse -- (its frame's update loop back from a rest: below)
 
 -- Something the scene goes by changed: decided on the next step (this
 -- frame's, for the orbit).
@@ -32,6 +35,8 @@ function ns.WakeDirector(why)
 	wake = wake or why or "?"
 	-- (Asleep, Enable Cameras off: asked whether it's wanted again, a kept answer.)
 	if ns.SyncDirector and not ns.DirectorLive() then ns.SyncDirector() end
+	-- (Resting between steps on a timer: its frame's loop back for it. 2026-12-03.)
+	if Rouse then Rouse(why or "?") end
 end
 -- A scene or trigger setting changed (ns.CameraRowsChanged): what's kept per
 -- decision (ns.ActiveEvent, ns.PerDecision's) is worked out afresh as next
@@ -171,23 +176,196 @@ ns.DirectorStep = ns.Profiled("Camera director", ns.DirectorStep)
 -- noted every frame (a cheap look): a short drag would be missed.
 local IDLE_STEP = 1 / 30 -- seconds
 local QUIET_STEP = 0.25 -- seconds
+-- Walking with no Walk or Run camera picked (their rows: camera, music or
+-- CineMode): a step TICK apart, as a tick would see it anyway, not 30 a
+-- second. Walking cost the guard and its steps 0.067 ms a frame, 0.043
+-- standing still (bench perf otherloops, run qa69e 2026-12-03). With the
+-- orbit awake it steps the director every frame itself, as before.
+-- (ns.perfOld.walkStep: the old way, for the bench.)
+local WALK_STEP = TICK
+local WalkCamsWanted = ns.SettingsGate(function()
+	local any = ns.TriggerAnyRow
+	if not any then return true end
+	for _, key in ipairs({ "Walk", "Run" }) do
+		if any(key) or any(key, "music") or any(key, "cine") then return true end
+	end
+	return false
+end)
+ns.DirectorWalkCamsWanted = WalkCamsWanted -- (the perf bench's otherloops step)
+local function StepWait(pace)
+	if not pace or pace.fight then return IDLE_STEP end
+	if pace.moving then
+		if ns.perfOld and ns.perfOld.walkStep then return IDLE_STEP end
+		return WalkCamsWanted() and IDLE_STEP or WALK_STEP
+	end
+	return pace.quiet and QUIET_STEP or IDLE_STEP
+end
 local sinceStep = 0
-local function OnUpdate(_, elapsed)
+-- Resting between steps (the user, 2026-12-03: "at rest nothing of
+-- Cinematic wakes every frame"): standing still with nothing going on
+-- (ns.Pace quiet, not walking or in a fight), the orbit asleep, no script
+-- playing, nothing woken, no gamepad on and no camera input held, its frame's
+-- update loop is taken off and the next step comes on a game timer QUIET_STEP
+-- on, as the guard would have stepped it (so each decision is the one the
+-- frame's loop made, at the same time). Between steps the guard looked
+-- every frame only for what's below, each of which now brings the loop back
+-- at once (Rouse):
+--   a wake (ns.WakeDirector: its events, a scene of yours, a setting): Rouse;
+--   the mouse held on the camera (ns.NoteHeldCameraInput reads the camera
+--     grab, CameraOrSelectOrMove/TurnOrAction, and mouselook): their Start and
+--     Stop hooked, MouselookStart/Stop too, and PLAYER_STARTED/STOPPED_LOOKING
+--     and _TURNING; while held it stays awake, noting it every frame as
+--     before (the keyboard's MoveView* moves it never read: Camera.lua notes
+--     those itself);
+--   the gamepad's camera stick (no event): with a gamepad on
+--     (GamePadEnable, read once a second and on CVAR_UPDATE) it never rests;
+--   walking or a fight starting (pace.moving, pace.fight): PLAYER_STARTED_MOVING,
+--     PLAYER_REGEN_DISABLED (a wake event already);
+--   the orbit waking or a script starting: the orbit steps the director every
+--     frame itself while awake; ns.PlayCameraScript hooked.
+-- And what the steps decide by that has an event now decides at once
+-- (it waited for the next step before): an NPC's window (gossip, quest,
+-- vendor, flight master, a book), CineMode starting or ending, a camera
+-- started or stopped by hand, an emote. The standing-still timer's end brings
+-- a step at that moment. What has no event (a menu window, a cast's end,
+-- the camera input pause running out) is seen on the next step, as before.
+-- (ns.perfOld.directorSleep: every frame, as before, for the bench.)
+local sleep = { frameOn = false, sleptAt = 0, dueAt = 0, forStill = false, padOn = false, padAt = -math.huge,
+	hooked = false }
+-- (With a gamepad on, its camera stick is read every frame (Camera.lua's
+-- PadState, by the same setting): no rest then. Read once a second.)
+local function PadInUse(now)
+	if now - sleep.padAt >= 1 then
+		sleep.padAt = now
+		-- (Not GamePadEnable itself: 1 on Forever with the gamepad UI off. Core.lua.)
+		sleep.padOn = ns.PadCameraLive and ns.PadCameraLive() and true or false
+	end
+	return sleep.padOn
+end
+local function MaySleep(pace, now)
+	if wake or not (pace and pace.quiet) or pace.moving or pace.fight or (ns.perfOld and ns.perfOld.directorSleep) then
+		return false
+	end
+	if not ns.DirectorLive() or not ns.OrbitAsleep() or ns.PlayingCameraScript() ~= nil or PadInUse(now) then
+		return false
+	end
+	return not (ns.IsMouseOnCamera and ns.IsMouseOnCamera())
+end
+local OnUpdate, TimerStep, HookWakes
+-- The guard's frame loop off till the next step, on a timer (one function,
+-- made once; a timer from an earlier rest finds dueAt moved on and does nothing).
+local function Sleep(now)
+	if sleep.frameOn then
+		sleep.frameOn = false
+		frame:SetScript("OnUpdate", nil)
+	end
+	sleep.sleptAt = now
+	local wait = QUIET_STEP - sinceStep
+	-- (The standing-still timer's end, if it comes first: a step then.)
+	local still, delay = ns.stillSince, ns.db and ns.db.idleOrbitDelay
+	sleep.forStill = false
+	if still and type(delay) == "number" then
+		local left = still + delay - now
+		if left > 0 and left < wait then wait, sleep.forStill = left, true end
+	end
+	if wait < 0.001 then wait = 0.001 end
+	sleep.dueAt = now + wait
+	C_Timer.After(wait, TimerStep)
+	if not sleep.hooked then HookWakes() end
+end
+-- (Awake again: its frame's loop back, the time asleep counted toward the step.)
+local function Awake(why)
+	if sleep.frameOn then return end
+	sleep.frameOn = true
+	frame:SetScript("OnUpdate", OnUpdate)
+	if ns.NoteLoopWake then ns.NoteLoopWake("Camera director", why) end
+end
+Rouse = function(why)
+	if sleep.frameOn or not ns.DirectorLive() then return end
+	local now = GetTime()
+	sinceStep = sinceStep + (now - sleep.sleptAt)
+	sleep.sleptAt = now
+	Awake(why)
+end
+OnUpdate = function(_, elapsed)
 	sinceStep = sinceStep + (elapsed or 0)
 	local pace = ns.Pace and ns.Pace()
-	-- (Walking and fights: IDLE_STEP as ever. ns.Pace counts a walk and a fight
-	-- quiet for the update tick since 2026-12-03, pace.moving and pace.fight;
-	-- the walk, run and fight cameras go by them here.)
-	if sinceStep < (pace and pace.quiet and not pace.moving and not pace.fight and QUIET_STEP or IDLE_STEP) and not wake
+	-- (Fights: IDLE_STEP as ever. ns.Pace counts a walk and a fight quiet for
+	-- the update tick since 2026-12-03, pace.moving and pace.fight; the walk,
+	-- run and fight cameras go by them here. The wait asked only once a short
+	-- step's gone by.)
+	if (sinceStep < IDLE_STEP or sinceStep < StepWait(pace)) and not wake
 		and not (pace and pace.fightStarted) and ns.OrbitAsleep() and ns.PlayingCameraScript() == nil then
 		ns.NoteHeldCameraInput()
-		return
+	else
+		sinceStep = 0
+		ns.DirectorStep()
 	end
-	sinceStep = 0
-	ns.DirectorStep()
+	-- (Rest till the next step, or stay on every frame.)
+	local now = GetTime()
+	if MaySleep(pace, now) then Sleep(now) else Awake("busy") end
 end
--- (Timed: the every-frame look before a step. 2026-11-28 profiler audit.)
+-- (Timed: the every-frame look before a step. 2026-11-28 profiler audit.
+-- Its steps on the rest timer too, called from TimerStep.)
 OnUpdate = ns.Profiled("Camera director guard", OnUpdate)
+TimerStep = function()
+	if sleep.frameOn or not ns.DirectorLive() then return end
+	local now = GetTime()
+	if now < sleep.dueAt - 0.0005 then return end -- (an earlier rest's timer)
+	local elapsed = now - sleep.sleptAt
+	sleep.sleptAt = now
+	if sleep.forStill then
+		sleep.forStill = false
+		wake = wake or "standing still"
+	end
+	OnUpdate(frame, elapsed)
+end
+-- What brings it back (above), hooked and registered the first time it rests
+-- (everything's loaded by then). One function each, made once.
+local function RouseInput() Rouse("camera input") end
+local function WakeHandStart() ns.WakeDirector("a camera started or stopped") end
+local function WakeCineMode() if ns.DirectorLive() then ns.WakeDirector("CineMode") end end
+-- (Not the keyboard's MoveView* moves: the guard never read them (Camera.lua's
+-- own hooks note them as camera input), and our own cameras call them many
+-- times a second, each a wake for nothing.)
+local INPUT_HOOKS = { "CameraOrSelectOrMoveStart", "CameraOrSelectOrMoveStop", "TurnOrActionStart",
+	"TurnOrActionStop", "MouselookStart", "MouselookStop" }
+-- (Brings the loop back: it looks at the pace, the mouse and the pad itself.)
+local ROUSE_EVENTS = { "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "PLAYER_STARTED_LOOKING",
+	"PLAYER_STOPPED_LOOKING", "PLAYER_STARTED_TURNING", "PLAYER_STOPPED_TURNING", "CVAR_UPDATE",
+	"GAME_PAD_ACTIVE_CHANGED", "GAME_PAD_CONNECTED", "GAME_PAD_DISCONNECTED" }
+-- (A decision at once: the NPC windows (Core.lua's NPC_WINDOWS: ns.NPCWindowOpen),
+-- the quest and chat cameras' windows, a movie.)
+local WAKE_NOW_EVENTS = { "GOSSIP_SHOW", "GOSSIP_CLOSED", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS",
+	"QUEST_COMPLETE", "QUEST_FINISHED", "MERCHANT_SHOW", "MERCHANT_CLOSED", "TAXIMAP_OPENED", "TAXIMAP_CLOSED",
+	"ITEM_TEXT_BEGIN", "ITEM_TEXT_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
+	"PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "CINEMATIC_START", "CINEMATIC_STOP", "PLAY_MOVIE", "STOP_MOVIE" }
+local wakeNow = {}
+for _, event in ipairs(WAKE_NOW_EVENTS) do wakeNow[event] = true end
+local sleepEvents = CreateFrame("Frame")
+sleepEvents:SetScript("OnEvent", function(_, event)
+	if event == "CVAR_UPDATE" or event:find("^GAME_PAD") then sleep.padAt = -math.huge end
+	if wakeNow[event] then
+		if ns.DirectorLive() then ns.WakeDirector(event) end
+	else
+		Rouse(event)
+	end
+end)
+HookWakes = function()
+	sleep.hooked = true
+	for _, name in ipairs(INPUT_HOOKS) do
+		if type(_G[name]) == "function" then hooksecurefunc(name, RouseInput) end
+	end
+	for _, event in ipairs(ROUSE_EVENTS) do pcall(sleepEvents.RegisterEvent, sleepEvents, event) end
+	for _, event in ipairs(WAKE_NOW_EVENTS) do pcall(sleepEvents.RegisterEvent, sleepEvents, event) end
+	if Cinematic_StartCam then hooksecurefunc("Cinematic_StartCam", WakeHandStart) end
+	for _, name in ipairs({ "StopCamera", "CameraTestStart", "PlayCameraScript" }) do
+		if type(ns[name]) == "function" then hooksecurefunc(ns, name, WakeHandStart) end
+	end
+	if type(ns.RefreshOutsideCine) == "function" then hooksecurefunc(ns, "RefreshOutsideCine", WakeCineMode) end
+end
+-- (The offline test: whether it rests now, and its timer's next step.)
+function ns.DirectorResting() return ns.DirectorLive() and not sleep.frameOn, sleep.dueAt end
 -- On but unchanged costs nothing (the user, 2026-12-03; Tools/inert-plan.md):
 -- with Enable Cameras off (or the Cameras hub above it), no camera, scene,
 -- trigger or script of ours can start (ns.CameraOffBesidesRows,
@@ -265,6 +443,7 @@ local function SetLive(on)
 		ns.stillSince = nil
 	end
 	frame:SetScript("OnUpdate", on and OnUpdate or nil)
+	sleep.frameOn = on -- (woken or put to sleep: not resting on its timer either way)
 	for _, event in ipairs(WAKE_EVENTS) do
 		if on or (running and ASLEEP_EVENTS[event]) then pcall(frame.RegisterEvent, frame, event)
 		else frame:UnregisterEvent(event) end
@@ -299,7 +478,9 @@ HookHandStarts = function()
 end
 -- (An emote, sitting or a seat noted while asleep: Camera.lua.)
 function ns.DirectorNoteEmote()
-	if running and not live then ns.SyncDirector() end
+	if running and not live then ns.SyncDirector()
+	-- (Awake but resting between steps: decided at once. 2026-12-03.)
+	elseif live and not (ns.perfOld and ns.perfOld.directorSleep) then ns.WakeDirector("emote") end
 end
 function ns.SetDirectorRunning(on)
 	on = on and true or false

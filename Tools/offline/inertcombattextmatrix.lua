@@ -166,8 +166,12 @@ Matrix.Run({
 		-- (A row of ours: as before: heard, held off, its loop on.)
 		-- (55 on Forever: 40 plates, target, log, swings, shields, casts, totems...;
 		-- retail adds its damage meter's.)
-		{ "client=forever state=changed", "events=55 loop=on writes=0 | game=0 held ours=on" },
-		{ "client=retail state=changed", "events=56 loop=on writes=0 | game=0 held ours=on" },
+		-- (2026-12-03, the rest sleep: loop=off, the 2 s refresh gone, and one
+		-- event more, CVAR_UPDATE (the game's numbers' settings, ours only,
+		-- heard only while held): a refresh as they change, in the timer's
+		-- place. Tools/offline/combattextrestmatrix.lua. Before: 55/56, loop=on.)
+		{ "client=forever state=changed", "events=56 loop=off writes=0 | game=0 held ours=on" },
+		{ "client=retail state=changed", "events=57 loop=off writes=0 | game=0 held ours=on" },
 		-- (Back to the game's: let go once (before the two seconds), then nothing.)
 		{ "state=back", "events=none loop=off writes=0 | game=0 ours=off" },
 	},
