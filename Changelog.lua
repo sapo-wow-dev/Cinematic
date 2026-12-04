@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-03", page = "Druid", title = "Cat Form and Prowl on one key",
+		text = "Druids: one key shifts you into Cat Form as you press it and casts Prowl as you let go. " ..
+			"Turn it on in Quality of life > Druid." },
 	{ date = "2026-12-03", page = "Cooldown Manager", client = "forever", title = "Tick pips for DoTs and HoTs",
 		text = "Your damage and heal over time spells on the Cooldown Manager can show a pip for each tick left " ..
 			"and the seconds to the next tick. Turn on Ticks in the Look view of the spell's row." },
