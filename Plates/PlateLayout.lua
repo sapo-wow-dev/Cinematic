@@ -706,6 +706,14 @@ end
 local function CopyClassIcon(plate, unitFrame, p)
 	local icon = unitFrame.cinematicClassIcon
 	local class = not plate.measuring and plate.unitClass
+	-- (On the Quick tab's preview (its holder's iconRows), only where the Icons page's rows show it, as
+	-- in CineMode here: Quick's Class icon row Hidden, or Enemies on a friend, hides it. Layout's keeps
+	-- it, to place it.)
+	local owner = class and plate:GetParent()
+	if owner and owner.iconRows and ns.PlateIconWanted
+		and not ns.PlateIconWanted(plate.kind == "friendly player" and "ClassFriendly" or "ClassEnemy", true) then
+		class = nil
+	end
 	local coords = class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
 	if not coords then
 		if icon then icon:Hide() end

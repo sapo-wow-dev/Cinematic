@@ -52,8 +52,9 @@ local SW = ns.PLATE_QUICK_SWITCHES
 -- Spell in bar, Icon in bar, No spell icon and No spell name now the Spell icon and Spell name lists.)
 -- (16: the Debuffs list, 2026-12-01. 18: No name now the Name opacity list, and the Name width list and
 -- Debuff numbers switch new, 2026-12-02. 19: Size now the Width and Height lists, 2026-12-02. Still 19: Debuffs
--- only now the Buffs list, 2026-12-02. 20: the Name size list, 2026-12-02.)
-Check(SW and #SW == 20, "twenty switches and lists: " .. tostring(SW and #SW))
+-- only now the Buffs list, 2026-12-02. 20: the Name size list, 2026-12-02. 22: Class icon and Class icon
+-- side, 2026-12-04.)
+Check(SW and #SW == 22, "twenty-two switches and lists: " .. tostring(SW and #SW))
 
 -- Each switch's row (its prop and part) by its label.
 local function RowOf(sw)
@@ -71,7 +72,7 @@ for _, sw in ipairs(SW) do
 	Check(prop ~= nil and prop.kind == (sw.choices and "drop" or "switch"), sw.id .. ": a " .. (sw.choices and "list" or "switch") .. " row")
 	if prop then
 		local shown = Studio.Shown(prop, db, false)
-		local want = not (ns.isRetail and (sw.layout or sw.forever))
+		local want = not (ns.isRetail and (sw.layout or sw.forever)) and not sw.parked -- (parked: Class icon's, 2026-12-04)
 		Check(shown == want, ("%s: shown %s on %s"):format(sw.id, tostring(shown), client))
 		Check(type(prop.tip) == "string" and prop.tip ~= "", sw.id .. ": a tooltip")
 	end
@@ -481,6 +482,64 @@ do
 		Check(db.plateQuickTheme == "cinematic", "Cinematic saved as picked")
 		Studio.Undo()
 		Check(db.plateQuickTheme == "game", "Cinematic undone")
+	end
+end
+
+-- 7. Class icon (the user 2026-12-04: "i want class icon in quick settings ... i also need to be able to see it
+-- in previewer"): its choices are the Icons page's rows (ns.PlateIconWanted, Always); a pick turns the Quick
+-- preview to a player with that icon (an NPC has none): Friends a friendly player, Enemies and Both an enemy
+-- one, Hidden leaves it; Class icon side turns an NPC preview to a player too. Not in the themes.
+do
+	local SWBY = {}
+	for _, sw in ipairs(SW) do SWBY[sw.id] = sw end
+	local prop, part = RowOf(SWBY.classIcon)
+	local sideProp, sidePart = RowOf(SWBY.classIconSide)
+	local holder = ns.plateQuickPage and ns.plateQuickPage.holder
+	local plate = holder and holder.gamePlate
+	Check(prop ~= nil and part and part.id == "parts", "Class icon is on Parts")
+	Check(sideProp ~= nil and sidePart and sidePart.id == "parts", "Class icon side is on Parts")
+	db.handlePlates = true -- (the Nameplates page's switch, over the Icons page's: on by default, off in the stand-in)
+	if prop then
+		local function Wants() return ns.PlateIconWanted("ClassEnemy", false), ns.PlateIconWanted("ClassFriendly", false) end
+		for _, case in ipairs({ { "both", true, true }, { "friends", false, true }, { "hidden", false, false }, { "enemies", true, false } }) do
+			Studio.Set(f, prop, false, case[1], part)
+			local e, fr = Wants()
+			Check(e == case[2] and fr == case[3], ("Class icon %s: enemy icons %s, friendly %s"):format(case[1], tostring(e), tostring(fr)))
+		end
+		-- (A profile whose base has enemy icons off, as the user's, run q5441: Both read Friends, Hidden Enemies.)
+		local was = ns.DEFAULTS.plateIconAlwaysClassEnemy
+		ns.DEFAULTS.plateIconAlwaysClassEnemy = false
+		for _, value in ipairs({ "both", "hidden", "friends", "enemies" }) do
+			Studio.Set(f, prop, false, value, part)
+			Check(ns.PlateQuickState("classIcon") == value, ("enemy icons off by default: %s picked, reads %s"):format(value,
+				tostring(ns.PlateQuickState("classIcon"))))
+		end
+		ns.DEFAULTS.plateIconAlwaysClassEnemy = was
+		db.handlePlateIcons = false
+		Check(ns.PlateQuickState("classIcon") == "custom", "the Icons page off: Class icon reads Custom")
+		Studio.Set(f, prop, false, "both", part)
+		Check(db.handlePlateIcons == true, "a pick turns the Icons page on again")
+		Studio.Set(f, prop, false, "enemies", part)
+	end
+	if prop and sideProp and plate and holder.PickSample then
+		local function From(sample, set, value, settings)
+			holder.PickSample(sample)
+			Studio.Set(f, set, false, value, settings)
+			return holder.sample
+		end
+		Check(From(1, prop, "friends", part) == 5, "Friends picked on Hostile: the preview a friendly player: " .. tostring(holder.sample))
+		Check(From(1, prop, "hidden", part) == 1, "Hidden picked: the preview's unit left: " .. tostring(holder.sample))
+		Check(From(1, prop, "enemies", part) == 4, "Enemies picked on Hostile: the preview an enemy player: " .. tostring(holder.sample))
+		if Studio.Shown(sideProp, db, false) then
+			Check(From(2, sideProp, "right", sidePart) == 4, "Class icon side Right on Neutral: the preview an enemy player: " .. tostring(holder.sample))
+			Studio.Set(f, sideProp, false, "left", sidePart)
+		end
+		holder.PickSample(1)
+	else
+		print("(no preview plate on " .. client .. ": its turn to a player not checked here)")
+	end
+	for _, theme in ipairs(ns.PLATE_QUICK_THEMES) do
+		Check(theme.values.classIcon == nil and theme.values.classIconSide == nil, theme.key .. ": leaves the class icon")
 	end
 end
 

@@ -4036,5 +4036,138 @@ ns.TestKit.Define({
 			FromLine("Nameplate Style", "Default picked: the line opens Default again")
 			db.hubLastTab["Nameplate Style"] = saved
 		end },
+		-- (The user 2026-12-04: "i want class icon in quick settings ... i also need to be able to see it in
+		-- previewer". Quick > Parts' Class icon (who: the Icons page's Always ticks) and Class icon side (Layout's
+		-- Class icon part). From the Hostile sample, a pick turns the preview to a player with the icon; the
+		-- preview's stand-in follows the rows (Hidden gone, Friends on a friendly player); Right past the level box.)
+		{ key = "quickclassicon", title = "Nameplate Quick's Class icon and Class icon side on the preview", handsOff = true,
+			run = function(r)
+			if not (ns.OpenOptions and ns.CreatePlateQuickPage) then return r:Skip(NoStyle()) end
+			-- (Parked, the user 2026-12-04: "hide the class icon option for now". Its rows hidden: nothing to pick.)
+			for _, sw in ipairs(ns.PLATE_QUICK_SWITCHES) do
+				if sw.id == "classIcon" and sw.parked then return r:Skip("Class icon's rows are parked (hidden)") end
+			end
+			local db = ns.GetDB()
+			r:Set("styleGeneral", true)
+			r:Set("handlePlateStyle", true)
+			r:Set("handlePlateIcons", true)
+			r:Set("plateIconAlwaysClassEnemy", true)
+			r:Set("plateIconAlwaysClassFriendly", false)
+			r:Set("plateLayout", false)
+			r:Set("plateLayoutData", {})
+			if ns.PlateLayoutChanged then ns.PlateLayoutChanged() end
+			pcall(ns.OpenOptions, "Nameplate Quick")
+			r:Sleep(1.5)
+			local page = ns.plateQuickPage
+			local holder = page and page.holder
+			local plate = holder and holder.gamePlate
+			local copy = plate and plate.gameCopy
+			if not (copy and holder.PickSample) then return r:Skip("no game plate on the Quick tab's preview") end
+			local panel = _G.SettingsPanel
+			local f = ns.Studio.frames.platequick
+			local rowOf = {}
+			for _, part in ipairs(f.parts) do
+				for _, group in ipairs(part.groups) do
+					for _, prop in ipairs(group.props) do
+						for _, sw in ipairs(ns.PLATE_QUICK_SWITCHES) do
+							if sw.label == prop.label then rowOf[sw.id] = { prop = prop, part = part } end
+						end
+					end
+				end
+			end
+			if not (rowOf.classIcon and rowOf.classIconSide) then return r:Verdict(false, "no Class icon or Class icon side row") end
+			local function Pick(id, value)
+				page.editor:Pick(rowOf[id].part.id)
+				r:Sleep(0.2)
+				ns.Studio.Set(f, rowOf[id].prop, false, value, rowOf[id].part)
+				r:Sleep(0.3)
+				page.Redraw()
+				r:Sleep(0.4)
+				local state = ns.PlateQuickState(id)
+				r:Verdict(state == value, ("%s: %s picked, reads %s"):format(id, value, S(state)))
+			end
+			local function Icon() return copy.cinematicClassIcon end
+			local function IconShown()
+				local icon = Icon()
+				return icon ~= nil and icon:IsVisible() and icon:GetAlpha() > 0.5
+			end
+			local function Unit() return S(plate.kind) .. " (sample " .. S(holder.sample) .. ")" end
+			holder.PickSample(1)
+			page.Redraw()
+			r:Sleep(0.4)
+			r:Verdict(ns.PlateQuickState("classIcon") == "enemies", "Class icon starts on Enemies: " .. S(ns.PlateQuickState("classIcon")))
+			r:Verdict(not IconShown(), "the Hostile sample (an NPC): no class icon, " .. Unit())
+			Pick("classIcon", "both")
+			r:Verdict(plate.kind == "enemy player" and IconShown(), "Both picked on an NPC: the preview turns to an enemy player, its icon shown: " .. Unit())
+			r:Shot("Quick: Class icon Both, the preview an enemy player", { behind = panel })
+			Pick("classIcon", "hidden")
+			r:Verdict(not IconShown(), "Hidden: the icon gone from the preview, " .. Unit())
+			Pick("classIcon", "friends")
+			r:Verdict(plate.kind == "friendly player" and IconShown(), "Friends: a friendly player, its icon shown: " .. Unit())
+			r:Verdict(not ns.PlateIconWanted("ClassEnemy", true) and ns.PlateIconWanted("ClassFriendly", true),
+				"Friends: the Icons page's rows, friendly on, enemy off")
+			Pick("classIcon", "enemies")
+			r:Verdict(plate.kind == "enemy player" and IconShown(), "Enemies: an enemy player, its icon shown: " .. Unit())
+			-- Side: Right, past the level box (Layout's switch on with it); Top, over the name; Left back.
+			Pick("classIconSide", "right")
+			r:Verdict(db.plateLayout == true, "Class icon side Right: Layout's switch on")
+			local icon, box = Icon(), copy.PlayerLevelDiffFrame
+			-- (PROBE, run q5441: Right and Top left the icon at its own spot left of the bar. The layout the preview
+			-- used, the copy's own, what All plates has, the switch, and the icon's anchors.)
+			local function Part(layout) local p = type(layout) == "table" and type(layout.parts) == "table" and layout.parts.classIcon
+				return type(p) == "table" and ("to=%s side=%s gap=%s"):format(S(p.to), S(p.side), S(p.gap)) or "none" end
+			local function IconAnchors()
+				local out = {}
+				local okN, n = pcall(icon.GetNumPoints, icon)
+				for i = 1, (okN and n or 0) do
+					local p, rel, rp, x, y = icon:GetPoint(i)
+					out[#out + 1] = ("%s on %s %s %s,%s"):format(S(p), rel == box and "level box" or rel == copy.name and "name"
+						or rel == copy.HealthBarsContainer and "bar container" or S(rel and rel.GetName and rel:GetName() or rel), S(rp), S(x), S(y))
+				end
+				return table.concat(out, "; ")
+			end
+			if icon then
+				r:Log(("  PROBE right: StyleOn(plateLayout) %s; sample kind %s; preview layout %s; copy's layoutNow %s; all %s; anchors %s; measuring %s"):format(
+					S(ns.StyleOn and ns.StyleOn("plateLayout")), S(holder.SampleKind and holder.SampleKind()), Part(holder.previewLayout),
+					Part(plate.layoutNow), Part(ns.PlateLayoutFor and ns.PlateLayoutFor("player")), IconAnchors(), S(plate.measuring)))
+			end
+			local il, bl = icon and icon:GetLeft(), box and box:GetRight()
+			r:Verdict(il and bl and il >= bl - 0.5, ("Right: the icon's left %s past the level box's right %s"):format(S(il), S(bl)))
+			-- (Run q29fd's shot: with the level box hidden (Level box off) the icon ran off the preview's right edge,
+			-- cut by its clip: the fit didn't count it. Inside the preview, the box shown and hidden.)
+			local stage = page.preview
+			-- (On screen: each times its own effective scale. Run q5d0a compared the icon's own units (the plate drawn at
+			-- 1.6) with the preview's and failed while its shot had the icon inside.)
+			local function Screen(frame)
+				local e = frame:GetEffectiveScale()
+				local l, rt, b, t = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
+				if not (l and e) then return nil end
+				return l * e, rt * e, b * e, t * e
+			end
+			local function Inside(what)
+				local l, rt, b, t = Screen(icon)
+				local sl, sr, sb, st = Screen(stage)
+				r:Verdict(l and sl and l >= sl - 0.5 and rt <= sr + 0.5 and b >= sb - 0.5 and t <= st + 0.5,
+					("%s: the icon %s..%s x %s..%s inside the preview %s..%s x %s..%s"):format(what, S(l), S(rt), S(b), S(t),
+					S(sl), S(sr), S(sb), S(st)))
+			end
+			if icon and stage then
+				Inside("Right, the level box " .. (ns.PlateQuickState("levelBox") == "off" and "hidden" or "shown"))
+				r:Set("styleOver_platePartLevel", ns.PlateQuickState("levelBox") == "off" and "row" or "hide")
+				page.Redraw()
+				r:Sleep(0.4)
+				Inside("Right, the level box " .. (ns.PlateQuickState("levelBox") == "off" and "hidden" or "shown"))
+				r:Shot("Quick: Class icon side Right, the level box switched", { behind = panel })
+			end
+			r:Shot("Quick: Class icon side Right", { behind = panel })
+			Pick("classIconSide", "above")
+			local ib, nt = icon and icon:GetBottom(), copy.name and copy.name:GetTop()
+			r:Verdict(ib and nt and ib >= nt - 0.5, ("Top: the icon's bottom %s over the name's top %s"):format(S(ib), S(nt)))
+			Pick("classIconSide", "left")
+			local ir, barL = icon and icon:GetRight(), copy.HealthBarsContainer and copy.HealthBarsContainer:GetLeft()
+			r:Verdict(ir and barL and ir <= barL + 0.5, ("Left: the icon's right %s left of the bar's left %s"):format(S(ir), S(barL)))
+			holder.PickSample(1)
+			page.Redraw()
+		end },
 	},
 })

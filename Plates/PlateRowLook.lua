@@ -1170,7 +1170,10 @@ local LAYOUT_KIND = { Hostile = "hostile", Neutral = "neutral", Friendly = "frie
 	["Enemy player"] = "player", ["Friendly player"] = "player" }
 local FIT_PARTS = { "name", "HealthBarsContainer", "AurasFrame.DebuffListFrame", "AurasFrame.BuffListFrame",
 	"AurasFrame.CrowdControlListFrame", "CastBarsContainer.castBar", "PlayerLevelDiffFrame", "RaidTargetFrame",
-	"ClassificationFrame", "SoftTargetFrame.Icon" }
+	"ClassificationFrame", "SoftTargetFrame.Icon",
+	-- (Cinematic's class icon stand-in (PlateLayout.lua's CopyClassIcon): hung Right past a hidden level box it
+	-- ran off the Quick preview's edge, run q29fd's shot.)
+	"cinematicClassIcon" }
 local LISTS = { ["AurasFrame.DebuffListFrame"] = true, ["AurasFrame.BuffListFrame"] = true,
 	["AurasFrame.CrowdControlListFrame"] = true }
 local function Path(root, path)

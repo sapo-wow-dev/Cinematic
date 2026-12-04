@@ -544,6 +544,38 @@ local SWITCHES = {
 		tip = L["Shows the level box on every plate."],
 		on = { { "styleOver_platePartLevel", function() return Default("styleOver_platePartLevel") end } },
 		off = { { "styleOver_platePartLevel", "hide" } } },
+	-- (The user 2026-12-04: "i want class icon in quick settings ... i also need to be able to see it in
+	-- previewer". Cinematic's own class icon on other players' plates (PlateParts.lua), two rows: who has it
+	-- (the Icons page's Always ticks, its switch on with it: off, none show) and where (Layout's Class icon
+	-- part, hung as Marker's). Enemies is the Icons page's default. Picking either turns the preview to a
+	-- player with that icon (preview, below): an NPC has none. Not in the themes: not a part of the game's.)
+	-- (Parked, the user 2026-12-04 after seeing it: "actually i dont like this. hide the class icon option for
+	-- now". Both rows hidden (parked: Shown and ThemeShown), kept built and tested offline; the Icons tab and
+	-- Layout's Class icon part as before.)
+	{ id = "classIcon", part = "parts", label = L["Class icon"], default = "enemies", parked = true,
+		tip = L["Which players' plates show Cinematic's class icon. More on the Icons tab."],
+		preview = "who",
+		-- (Each choice writes both ticks itself: a setting left out is put to its default, the profile's base, and
+		-- the user's base has enemy icons off, run q5441: Both read Friends, Hidden Enemies.)
+		choices = {
+			{ "enemies", L["Enemies"], { { "handlePlateIcons", true }, { "plateIconAlwaysClassEnemy", true },
+				{ "plateIconAlwaysClassFriendly", false } } },
+			{ "friends", L["Friends"], { { "handlePlateIcons", true }, { "plateIconAlwaysClassEnemy", false },
+				{ "plateIconAlwaysClassFriendly", true } } },
+			{ "both", L["Both"], { { "handlePlateIcons", true }, { "plateIconAlwaysClassEnemy", true },
+				{ "plateIconAlwaysClassFriendly", true } } },
+			{ "hidden", L["Hidden"], { { "handlePlateIcons", true }, { "plateIconAlwaysClassEnemy", false },
+				{ "plateIconAlwaysClassFriendly", false } } },
+		} },
+	{ id = "classIconSide", part = "parts", layout = true, label = L["Class icon side"], parked = true,
+		tip = L["Which side of the plate the class icon sits on."],
+		preview = "side",
+		choices = {
+			{ "left", L["Left"], {} },
+			{ "above", L["Top"], Hang("classIcon", "name", "above") },
+			{ "right", L["Right"], Hang("classIcon", "level", "right") },
+			{ "below", L["Bottom"], Hang("classIcon", "cast", "below") },
+		} },
 	-- (Was Compact plates: the user 2026-12-01, "compact seems odd, maybe a dropdown with some
 	-- different sizes?", the whole plate. Then one Size list, both ways; since 2026-12-02 ("size could use
 	-- width and height?") Width and Height, Default's own two, each with the bar's pixels.)
@@ -717,6 +749,31 @@ end
 -- nil is Reset's, back to how it starts.
 local starts = {}
 local fields = {}
+-- (A list with preview: picking it puts a unit that shows it on the preview, as Layout's ShowPart: the class
+-- icon is on other players' plates only, enemies' or friends' as Class icon says. The preview's own unit
+-- (PickSample, not every tab's), the Preview list's Enemy player (4) and Friendly player (5). Once per pick.)
+local ENEMY_PLAYER, FRIENDLY_PLAYER = 4, 5
+local function ShowOnPreview(what, value)
+	local page = ns.plateQuickPage
+	local holder = page and page.holder
+	local plate = holder and holder.gamePlate
+	if not (plate and holder.PickSample) then return end
+	local kind = plate.unitClass and plate.kind
+	local want
+	if what == "who" then
+		if value == "friends" then
+			if kind ~= "friendly player" then want = FRIENDLY_PLAYER end
+		elseif value == "enemies" then
+			if kind ~= "enemy player" then want = ENEMY_PLAYER end
+		elseif value == "both" and not kind then
+			want = ENEMY_PLAYER
+		end
+	elseif not kind then
+		-- (Side: the player whose icon shows, enemies' unless only friends have it.)
+		want = ns.PlateQuickState("classIcon") == "friends" and FRIENDLY_PLAYER or ENEMY_PLAYER
+	end
+	if want and holder.sample ~= want then holder.PickSample(want) end
+end
 -- (A list's: its value (Custom shows the game's, with the row's tag); its default the game's.
 -- noHover: pointing at a choice previews nothing, it'd write the layout, as Layout's lists.)
 local function ChoiceField(sw)
@@ -730,6 +787,7 @@ local function ChoiceField(sw)
 	function field.follows() return ChoiceState(sw) == DefaultOf(sw) end
 	function field.writes(value)
 		local writes = ChoiceWrites(sw, value == nil and DefaultOf(sw) or value)
+		if sw.preview then ShowOnPreview(sw.preview, value == nil and DefaultOf(sw) or value) end
 		return writes
 	end
 	function field.set(value)
@@ -776,6 +834,7 @@ end
 
 local function Shown(sw)
 	return function()
+		if sw.parked then return false end -- (hidden for now: Class icon's rows)
 		if (sw.layout or sw.forever) and ns.isRetail then return false end
 		-- (client: where this client lets it change, Width and Height: ns.plateSizes.)
 		if sw.client and not sw.client() then return false end
@@ -852,6 +911,7 @@ local function Wanted(theme, sw)
 end
 -- A switch this client has and that a theme sets: Layout's not on retail, nor a choice that moves a Layout part.
 local function ThemeShown(sw, want)
+	if sw.parked then return false end
 	if (sw.layout or sw.forever) and ns.isRetail then return false end
 	if sw.client and not sw.client() then return false end
 	if sw.choices and ns.isRetail then
@@ -1021,6 +1081,7 @@ ns.StyleFrame("platequick", {
 		if ns.RefreshPlateCastStyle then ns.RefreshPlateCastStyle() end
 		if ns.RefreshPlateHealthStyle then ns.RefreshPlateHealthStyle() end
 		if ns.RefreshTargetArrows then ns.RefreshTargetArrows() end
+		if ns.RefreshPlateIcons then ns.RefreshPlateIcons() end -- (Class icon's: the Icons page's ticks)
 		-- (The aura icons' numbers and crowd control's place on every plate, PlateLayout.lua.)
 		if ns.RefreshPlateAuraLooks then ns.RefreshPlateAuraLooks() end
 		local page = ns.plateQuickPage
@@ -1071,6 +1132,7 @@ function ns.CreatePlateQuickPage(kit)
 	holder:SetAllPoints(preview)
 	holder.zoomSkip, holder.noAutoFit = true, true
 	holder.plainStage = true -- (the Nameplate tabs' plain stage)
+	holder.iconRows = true -- (its stand-in class icon as Class icon's rows say: PlateLayout.lua's CopyClassIcon)
 	if holder.sceneButton then holder.sceneButton:Hide() end
 	if ns.PlatePreviewStates and not ns.PlatePreviewStates(holder).casting and ns.TogglePlatePreviewState then
 		ns.TogglePlatePreviewState("casting", holder)
