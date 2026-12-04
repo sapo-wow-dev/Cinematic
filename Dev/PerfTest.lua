@@ -4004,7 +4004,8 @@ ns.TestKit.Define({
 					flashTicker = true, targetTimer = true, nearEmpty = true, markSleep = true, nameScaleEmpty = true,
 					directorSleep = true, shoulderSleep = true, selfSelectHooks = true, triggersTicker = true, padGate = true,
 					cdmHooks = true, stacksSleep = true, glowEvents = true, manaCostWindow = true, rangeKick = true,
-					combatTextEvents = true, serverHook = true, chatCopies = true, chatCopyButton = true }
+					combatTextEvents = true, serverHook = true, chatCopies = true, chatCopyButton = true,
+					scriptWatcherWake = true }
 				local rest = stats.rest
 				local function Copy(map) local out = {} for k, v in pairs(map) do out[k] = v end return out end
 				local function Diff(now, before)
@@ -4029,6 +4030,9 @@ ns.TestKit.Define({
 					local b = { runs = rest.runs, timer = rest.timerSteps, sleeps = rest.sleeps, stray = rest.stray or 0,
 						roused = Copy(rest.roused), awake = Copy(rest.awake), decides = stats.decides,
 						tickChanges = stats.tickChanges }
+					-- (The camera script watcher: decisions told, woken for, settled ones checked.)
+					local told = ns.scriptWatcherDecided or { told = 0, checked = 0, woken = 0 }
+					b.told, b.checked, b.woken = told.told, told.checked, told.woken
 					local frames, orbitSeen, lastLook = 0, {}, 0
 					local reader = CreateFrame("Frame")
 					ns.perfLoopsReader = reader -- (putBack stops it)
@@ -4058,6 +4062,9 @@ ns.TestKit.Define({
 					r:Log(("%s, %d s, %d frames: the guard %.1f runs a second (%d rests, %d frames awake), timer steps %.1f a "
 						.. "second, decisions %.1f a second, %d scene changes only a step saw; stray runs %d"):format(label,
 						seconds, frames, m.runs, sleeps, awakeFrames, m.timer, m.decides, m.tickChanges, stray))
+					m.watcherWoken = (told.woken - b.woken) / seconds
+					r:Log(("%s: the camera script watcher told of %d decisions, woken for %.1f a second (%d settled ones "
+						.. "checked here, settled)"):format(label, told.told - b.told, m.watcherWoken, told.checked - b.checked))
 					r:Log(("  ANSWER %s: started by: %s"):format(label, roused))
 					r:Log(("  ANSWER %s: awake frames by why: %s"):format(label, awake))
 					for why, n in pairs(orbitSeen) do r:Log(("  ANSWER %s: orbit awake (%d s): %s"):format(label, n, why)) end
@@ -4065,7 +4072,8 @@ ns.TestKit.Define({
 						local fps = summary.fps or 0
 						local counts = {}
 						for name, perFrame in pairs(summary.counts or {}) do
-							if name:find("^director awake: ") or name:find("^loop woke: Camera director") or name:find("^tick busy: ") then
+							if name:find("^director awake: ") or name:find("^loop woke: Camera director")
+								or name:find("^loop woke: Camera script watcher") or name:find("^tick busy: ") then
 								counts[#counts + 1] = ("%s %.1f/s"):format(name, perFrame * fps)
 							end
 						end
@@ -4073,7 +4081,8 @@ ns.TestKit.Define({
 						for _, line in ipairs(counts) do r:Log("    recorded: " .. line) end
 						for _, row in ipairs(summary.sections or {}) do
 							local name = tostring(row.name)
-							if name == "Camera director guard" or name == "Camera/Director.lua timer" or name == "Camera director" then
+							if name == "Camera director guard" or name == "Camera/Director.lua timer" or name == "Camera director"
+								or name == "Camera script watcher" then
 								r:Log(("    recorded: %s %.1f runs a second, %.4f ms a frame"):format(name, (row.calls or 0) * fps,
 									row.ms or 0))
 							end
@@ -4084,7 +4093,9 @@ ns.TestKit.Define({
 				r:Prompt("Hands off: standing still about 45 s (CineMode on, then off).", nil, 50, nil, true)
 				r:Sleep(1.5)
 				local res = {}
-				res.onOld = Window("a CineMode on, old pace", { directorQuiet = true }, 6)
+				-- (Old pace: the rest's quarter-second step, the watcher woken on every decision.)
+				local OLD_PACE = { directorQuiet = true, scriptWatcherWake = true }
+				res.onOld = Window("a CineMode on, old pace", OLD_PACE, 6)
 				res.onNew = Window("a CineMode on, new", nil, 6, true)
 				local snoozed = false
 				if Cinematic_ToggleCineMode then
@@ -4095,7 +4106,7 @@ ns.TestKit.Define({
 				end
 				if snoozed then
 					res.offAll = Window("b CineMode off, every rest fix turned back (as reststill)", OLD_ALL, 6)
-					res.offOld = Window("b CineMode off, old pace", { directorQuiet = true }, 6)
+					res.offOld = Window("b CineMode off, old pace", OLD_PACE, 6)
 					res.offNew = Window("b CineMode off, new", nil, 8, true)
 					ns.settleCheckSnoozed = nil
 					Cinematic_ToggleCineMode()
@@ -4112,6 +4123,11 @@ ns.TestKit.Define({
 						r:Log(("ANSWER CineMode %s at rest, old -> new: guard %.1f -> %.1f runs a second, timer steps %.1f -> %.1f, "
 							.. "decisions %.1f -> %.1f"):format(which, old.runs, new.runs, old.timer, new.timer, old.decides,
 							new.decides))
+						r:Log(("ANSWER CineMode %s at rest: the camera script watcher woken %.1f -> %.1f a second"):format(which,
+							old.watcherWoken or 0, new.watcherWoken or 0))
+						r:Verdict((new.watcherWoken or 0) <= 0.5, ("CineMode %s: the camera script watcher hardly woken at rest "
+							.. "(%.1f a second; old %.1f, was 4.5 on / 5.6 off in qa976)"):format(which, new.watcherWoken or 0,
+							old.watcherWoken or 0))
 						-- (Awake frames: a reason of the game's (the mouse, a fade): the timer's pace judged only at rest.)
 						if new.awakeFrames < new.frames * 0.1 then
 							r:Verdict(new.timer <= 1.5, ("CineMode %s: the rest's steps about once a second (%.1f a second; old "

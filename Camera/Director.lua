@@ -50,7 +50,7 @@ function ns.DirectorSettingsChanged()
 	ns.directorGen = (ns.directorGen or 0) + 1
 	if ns.AnyCameraWantedAgain then ns.AnyCameraWantedAgain() end -- (Enable Cameras may have changed too)
 	ns.WakeDirector("settings")
-	if ns.WakeScriptWatcher then ns.WakeScriptWatcher() end
+	if ns.WakeScriptWatcher then ns.WakeScriptWatcher("settings") end
 end
 
 local function Changed(key, value)
@@ -95,10 +95,11 @@ local function Decide(why, onTick)
 	local before = ns.scene.cam
 	ns.directorGen = ns.directorGen + 1
 	local scene = ns.DecideScene(ns.lastCinematic, GetTime(), ns.OnTaxi(), ns.IsPlayerActive())
-	-- (The camera script watcher sleeps between decisions: woken for this one.
-	-- The campfire's loop sleeps too: woken as the camera changes, for the
-	-- cozy camera's start.)
-	if ns.WakeScriptWatcher then ns.WakeScriptWatcher() end
+	-- (The camera script watcher sleeps between decisions: told of this one,
+	-- woken if its trigger changed (CameraScripts.lua). The campfire's loop
+	-- sleeps too: woken as the camera changes, for the cozy camera's start.)
+	if ns.ScriptWatcherDecided then ns.ScriptWatcherDecided()
+	elseif ns.WakeScriptWatcher then ns.WakeScriptWatcher("a decision") end
 	if scene.cam ~= before and ns.WakeCampfireLoop then ns.WakeCampfireLoop() end
 	-- (And the resting Shoulder Cam: a camera starting pauses it at once.)
 	if scene.cam ~= before and ns.ShoulderRestWake then ns.ShoulderRestWake() end
@@ -566,7 +567,7 @@ local function SetLive(on)
 	end
 	-- (With the director off the script watcher works the trigger out each
 	-- frame itself, so it's woken to run; on, it sleeps between decisions.)
-	if ns.WakeScriptWatcher then ns.WakeScriptWatcher() end
+	if ns.WakeScriptWatcher then ns.WakeScriptWatcher(on and "director on" or "director off") end
 end
 -- (Asked again as the settings change: ns.BumpSettings, a scene or trigger
 -- row (ns.DirectorSettingsChanged), a wake from elsewhere while asleep.)

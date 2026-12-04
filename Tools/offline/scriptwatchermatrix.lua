@@ -181,4 +181,70 @@ end
 RCheck("old way: 2 runs per decision with nothing to start", oldRuns == 2, oldRuns .. " runs")
 RCheck("one run per decision with nothing to start, then asleep", newRuns == 1 and newAsleep,
 	newRuns .. " runs, asleep " .. tostring(newAsleep))
+
+-- Decisions that change nothing (2026-12-03, run qa976: standing still it woke
+-- on every director decision, 4.5 a second in CineMode, 5.6 out, to find
+-- nothing): settled (no trigger on, nothing playing), a decision wakes it only
+-- if its trigger changed (ns.ScriptWatcherDecided); old way
+-- (ns.perfOld.scriptWatcherWake) on every one. Then a trigger coming on (the
+-- Skyriding Cam's, stood in) wakes it, and its run acts on it.
+local function Decisions(oldWay)
+	ns.perfOld = oldWay and { scriptWatcherWake = true } or nil
+	ns.StopCameraScript()
+	camZoom = 10
+	db.cameraModes, db.cameraScenes = true, true
+	if ns.BumpSettings then ns.BumpSettings() end
+	local stubbed = {}
+	local sky = false
+	for _, name in ipairs({ "ActiveEvent", "CustomKeyScene", "CustomInteractScene", "CustomTravelScene", "SkyridingNow",
+		"OnTaxi", "DeathCinematicWanted", "IsRPWalking", "IsAutoRunning", "QuestTalkNow" }) do
+		stubbed[name] = ns[name]
+		ns[name] = function() return nil end
+	end
+	ns.SkyridingNow = function() return sky end
+	ns.SetDirectorRunning(true)
+	ns.SyncFeatureLoops()
+	local function Settle()
+		for _ = 1, 200 do
+			local update = watcher._scripts and watcher._scripts.OnUpdate
+			if not update then return end
+			now = now + 0.05
+			pcall(update, watcher, 0.05)
+		end
+	end
+	ns.DirectorSettingsChanged()
+	ns.SyncFeatureLoops()
+	Settle()
+	-- (Five decisions, nothing changed: each a step of the director's with a wake.)
+	local woken = 0
+	for _ = 1, 5 do
+		now = now + 0.3
+		ns.WakeDirector("test")
+		ns.DirectorStep()
+		ns.SyncFeatureLoops()
+		if watcher._scripts and watcher._scripts.OnUpdate then woken = woken + 1 end
+		Settle()
+	end
+	-- (The Skyriding Cam's trigger on: one decision.)
+	sky = true
+	now = now + 0.3
+	ns.WakeDirector("test")
+	ns.DirectorStep()
+	ns.SyncFeatureLoops()
+	local wokeForSky = watcher._scripts and watcher._scripts.OnUpdate ~= nil
+	local update = watcher._scripts and watcher._scripts.OnUpdate
+	if update then now = now + 0.05 pcall(update, watcher, 0.05) end
+	local seenSky = ns.ScriptTriggerNow() == "Skyride"
+	for name, fn in pairs(stubbed) do ns[name] = fn end
+	ns.StopCameraScript()
+	ns.SetDirectorRunning(false)
+	ns.perfOld = nil
+	return woken, wokeForSky and true or false, seenSky
+end
+local oldWoken = Decisions(true)
+local newWoken, newSky, newSeen = Decisions(false)
+RCheck("old way: woken on each of 5 decisions that change nothing", oldWoken == 5, oldWoken .. " of 5")
+RCheck("settled: none of 5 decisions that change nothing wakes it", newWoken == 0, newWoken .. " of 5")
+RCheck("a trigger coming on (Skyriding Cam's): woken by that decision, its run sees it", newSky and newSeen,
+	("woken %s, seen %s"):format(tostring(newSky), tostring(newSeen)))
 if runFails > 0 then os.exit(1) end

@@ -3338,7 +3338,15 @@ function zoomer.TriggerNowSeen()
 	else
 		fresh = seen.at == now
 	end
-	if fresh then return seen.key, seen.camera, seen.held, false end
+	if fresh then
+		-- (Worked out by the director's decision for the watcher, and changed:
+		-- the watcher's run acts on it as fresh. ns.ScriptWatcherDecided.)
+		if seen.pending then
+			seen.pending = false
+			return seen.key, seen.camera, seen.held, true
+		end
+		return seen.key, seen.camera, seen.held, false
+	end
 	seen.key, seen.camera = TriggerNow()
 	seen.held = ns.WindowPausesCams()
 	seen.gen, seen.at = ns.directorGen, now
@@ -3379,6 +3387,7 @@ local function WatcherWanted()
 	-- the loop sleeps between: the replay bench's fight minute had it run
 	-- every frame, 106 a second, changing nothing, 2026-12-01. With the
 	-- director off it works the trigger out each frame itself: on.)
+	if zoomer.triggerSeen.pending then return true end -- (a changed trigger to act on)
 	if ns.DirectorRunning and ns.DirectorRunning() and zoomer.triggerSeen.gen == ns.directorGen then
 		return false
 	end
@@ -3567,6 +3576,13 @@ ns.FeatureLoop(watcher, ns.Profiled("Camera script watcher", function(_, elapsed
 	elseif exitBox and exitBox:IsShown() then
 		exitBox:Hide()
 	end
+	-- (Settled: nothing playing or easing back, no trigger on and none stopped
+	-- for: what it saw kept, and only a decision that changes it wakes it
+	-- (ns.ScriptWatcherDecided). A trigger on that didn't start (a fight, your
+	-- mouse on the camera, one you stopped) isn't settled: woken each decision.)
+	zoomer.settled = key == nil and not run and stoppedFor == nil and not zoomer.yours and not zoomer.release
+		and not zoomer.moving and not maxHeldTo and not (exitBox and exitBox:IsShown())
+	zoomer.actedKey, zoomer.actedCamera, zoomer.actedHeld = key, camera, held
 	-- (This decision worked out and nothing of a script left: asleep now, not
 	-- after a second frame that finds nothing new. Each director decision ran
 	-- it twice, /perf 2026-12-03. ns.perfOld.scriptWatcher: the second run, as before.)
@@ -3576,11 +3592,39 @@ ns.FeatureLoop(watcher, ns.Profiled("Camera script watcher", function(_, elapsed
 		ns.WakeFeatureLoop(watcher)
 	end
 end), WatcherWanted) -- (Audit 2026-11-25)
--- (The camera director's new decision, or its starting or stopping: the
--- watcher looks again. Director.lua calls this.)
-function ns.WakeScriptWatcher()
+-- (A setting changed, the camera director starting or stopping, a script
+-- played by hand: the watcher looks again. Director.lua calls this. why: a
+-- fixed string, noted in a CPU recording.)
+function ns.WakeScriptWatcher(why)
+	if ns.NoteLoopWake then ns.NoteLoopWake("Camera script watcher", why or "?") end
 	ns.WakeFeatureLoop(watcher)
 end
+-- The camera director's new decision (Director.lua's Decide). Settled (no
+-- trigger on, nothing playing: zoomer.settled), the trigger's worked out here
+-- (the same once-a-decision answer the watcher's run would work out) and the
+-- watcher woken only if it changed: standing still it woke on every decision
+-- to find nothing, 4.5 times a second in CineMode, 5.6 out (run qa976,
+-- 2026-12-03). Not settled, woken as before. (ns.perfOld.scriptWatcherWake:
+-- woken on every decision, as before.)
+-- (Counts: decisions told, those woken for (the old way, not settled, or a
+-- trigger changed), those settled ones checked here.)
+zoomer.decided = { told = 0, checked = 0, woken = 0 }
+function ns.ScriptWatcherDecided()
+	local counts = zoomer.decided
+	counts.told = counts.told + 1
+	if not zoomer.settled or (ns.perfOld and ns.perfOld.scriptWatcherWake) then
+		counts.woken = counts.woken + 1
+		return ns.WakeScriptWatcher("a decision")
+	end
+	counts.checked = counts.checked + 1
+	local key, camera, held = zoomer.TriggerNowSeen()
+	if key ~= zoomer.actedKey or camera ~= zoomer.actedCamera or held ~= zoomer.actedHeld then
+		counts.woken = counts.woken + 1
+		zoomer.triggerSeen.pending = true
+		ns.WakeScriptWatcher("trigger changed")
+	end
+end
+ns.scriptWatcherDecided = zoomer.decided -- (the perf bench and the offline checks)
 
 -- The running script's Edge haze (0-1), or nil (Focus.lua asks).
 function ns.CameraScriptHaze()
@@ -3667,7 +3711,7 @@ function ns.PlayCameraScript(script)
 	stoppedFor = nil
 	Start(script, nil, nil)
 	-- (The watcher may be asleep between decisions: it plays the script.)
-	ns.WakeScriptWatcher()
+	ns.WakeScriptWatcher("played by hand")
 	return true
 end
 
