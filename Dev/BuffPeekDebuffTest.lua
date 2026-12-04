@@ -77,6 +77,9 @@ ns.TestKit.Define({
 	end,
 	putBack = function(extra)
 		ns.debuffHoldTestHas = nil
+		if ns.peekTestSay then -- (step 4 stopped midway: the peeks' lines back to chat)
+			ns.AuraSay, ns.auraDebug, ns.peekTestSay = ns.peekTestSay, ns.peekTestDebug, nil
+		end
 		if ns.RecheckDebuffHold then ns.RecheckDebuffHold() end
 		if extra.cineOff == "true" and ns.IsCineModeOn and ns.IsCineModeOn() and Cinematic_ToggleCineMode then
 			Cinematic_ToggleCineMode()
@@ -154,11 +157,45 @@ ns.TestKit.Define({
 			ns.debuffHoldTestHas = nil
 			ns.RecheckDebuffHold()
 			Settle(r)
-			-- (The one real action: a debuff on you; a mob's brings a fight too.)
-			r:WaitFor("Get a debuff on you (a mob that puts one on you), then let it run out. "
-				.. "The test follows on its own", { check = function() return ns.DebuffHeld() end })
-			r:Log("held: " .. State())
-			local sawFight, upOutOfFight, last = false, 0, nil
+			-- (The peeks' own lines, /cine debug peeks, into this log while the
+			-- step runs: Hunter's Mark on a druid never came up, 2026-12-03, with
+			-- nothing logged to say why.)
+			local say, wasDebug = ns.AuraSay, ns.auraDebug
+			ns.peekTestSay, ns.peekTestDebug = say, wasDebug
+			ns.AuraSay = function(text) r:Log("peeks: " .. tostring(text)) end
+			ns.auraDebug = true
+			local before = ns.DebuffCount() or 0
+			r:Log(("debuffs on you before: %d"):format(before))
+			-- (The one real action: a debuff on you; a mob's brings a fight too.
+			-- Waits for the debuff itself, not the hold: the hold not starting
+			-- is what's being caught.)
+			r:WaitFor("Get Hunter's Mark on you (a hunter, from far off if you can; other debuffs worked), "
+				.. "then let it run out. The test follows on its own", { check = function()
+					return ns.DebuffHeld() or (ns.DebuffCount() or 0) > before
+				end })
+			r:Log("gained: " .. State())
+			-- (Which debuff it was: secret in a fight, so listed again once out of
+			-- it. Run q75f5 caught a Giant Moss Creeper's, not Hunter's Mark, and
+			-- nothing said so.)
+			local function ListDebuffs(when)
+				for i = 1, 40 do
+					local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HARMFUL")
+					if not ok then r:Log(("debuffs %s: secret"):format(when)) break end
+					if not aura then break end
+					local okLine, line = pcall(function()
+						return ("debuff %s %d: %s (%s), %s s, source %s"):format(when, i, tostring(aura.name),
+							tostring(aura.spellId), tostring(aura.duration), tostring(aura.sourceUnit))
+					end)
+					r:Log(okLine and line or ("debuff %s %d: secret"):format(when, i))
+				end
+			end
+			ListDebuffs("gained")
+			local _, upSoon = Record(r, 2)
+			r:Verdict(ns.DebuffHeld() and upSoon > 0.5, ("the debuff brought them up: held %s, debuffs up to %.2f in 2 s"):format(
+				tostring(ns.DebuffHeld()), upSoon))
+			DebuffShot(r, "the new debuff")
+			ns.AuraSay, ns.auraDebug, ns.peekTestSay = say, wasDebug, nil
+			local sawFight, upOutOfFight, last, listedOut = false, 0, nil, false
 			local goneAt -- (when the debuffs and the fight were both over)
 			local stop = GetTime() + 600
 			r:Prompt("Hands off now: let the debuff run out (the fight too)", "up to 10 minutes", nil, nil, true)
@@ -167,6 +204,10 @@ ns.TestKit.Define({
 				if line ~= last then last = line; r:Log(line) end
 				local fight, count = Fighting(), ns.DebuffCount()
 				sawFight = sawFight or fight
+				if not fight and not listedOut and (count or 0) > 0 then
+					listedOut = true
+					ListDebuffs("out of the fight")
+				end
 				if not fight and ns.DebuffHeld() then
 					upOutOfFight = math.max(upOutOfFight, (AlphaOf("DebuffFrame")))
 				end
