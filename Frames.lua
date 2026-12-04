@@ -7077,18 +7077,19 @@ do
 		local hold
 		local found = wipe(ns.foundBuffIcons)
 		wipe(ns.foundBuffHolds)
-		local debuffPeekBefore = ns.debuffPeekUntil
-		if type(updateInfo) == "table" then
-			hold = not IsFullUpdate(updateInfo.isFullUpdate) and AnyAuraHold(updateInfo, found)
+		local unnamed = type(updateInfo) ~= "table" or IsFullUpdate(updateInfo.isFullUpdate)
+		if not unnamed then
+			hold = AnyAuraHold(updateInfo, found)
 		else
-			hold = EitherHold()
+			hold = type(updateInfo) ~= "table" and EitherHold()
 		end
 		-- A debuff this change didn't name (a full refresh, or no update info:
 		-- a buff peek alone, the debuffs left faded): the count went up, so a
 		-- debuff peek too, if one that counts is on you. Out of fights only the
 		-- named ones peeked; Hunter's Mark on a druid never came up, 2026-12-03.
-		-- (Rare: an aura change with more debuffs that started no debuff peek.)
-		if gainedDebuff and ns.debuffPeekUntil == debuffPeekBefore and HasDebuff() then
+		-- (Only unnamed changes: a named one went through the ignore list and
+		-- the long-debuff check already. Card 2026-12-04-debuff-peek-unnamed.md.)
+		if unnamed and gainedDebuff and HasDebuff() then
 			if ns.auraDebug then
 				ns.AuraSay(("  debuffs up to %s with none named: debuff peek"):format(tostring(count)))
 			end
