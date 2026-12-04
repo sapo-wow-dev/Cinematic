@@ -14932,6 +14932,14 @@ function tickTables.ProbeKind(entry)
 end
 ns.HoverProbeKind = tickTables.ProbeKind -- (Dev/PerfTest.lua's hoverprobe step splits by it)
 function ns.HoverProbeAged(...) return tickTables.ProbeAged(...) end -- (Tools/offline/hoverbox.lua)
+-- (The boxes' age, read and set: the bench perf hover1204 times the aged pass
+-- with them kept as now and kept for good, to split off their measuring.)
+function ns.HoverBoxAge(seconds, still)
+	local was, wasStill = tickTables.BOX_AGE, tickTables.BOX_AGE_STILL
+	if seconds then tickTables.BOX_AGE = seconds end
+	if still then tickTables.BOX_AGE_STILL = still end
+	return was, wasStill
+end
 function ns.hoverProbeState() return tickTables.probe end -- (its counts: the bench, Tools/offline/hoverbox.lua)
 -- What moves the boxes, each a new measure.
 do
@@ -15011,7 +15019,8 @@ function tickTables.MeasureBox(entry, kind, box, now)
 end
 -- The cursor (x, y) outside all that can make this entry hovered: true. false:
 -- inside, or not known (ask the frame).
-function tickTables.OutsideBox(entry, kind, x, y, now, trust)
+-- (age: how long a box is kept, BOX_AGE if not given.)
+function tickTables.OutsideBox(entry, kind, x, y, now, trust, age)
 	if kind == "bars" then
 		local box = ns.slotBoxes[entry.frame]
 		if not (box and box.left and now - box.at < 2) then return false end
@@ -15026,7 +15035,7 @@ function tickTables.OutsideBox(entry, kind, x, y, now, trust)
 	if not trust then return false end
 	local probe = tickTables.probe
 	local box = probe.boxes[entry]
-	if not box or box.gen ~= probe.boxGen or now - box.at >= tickTables.BOX_AGE then
+	if not box or box.gen ~= probe.boxGen or now - box.at >= (age or tickTables.BOX_AGE) then
 		box = tickTables.MeasureBox(entry, kind, box, now)
 	end
 	if box.bad then return false end
@@ -15125,8 +15134,15 @@ end
 -- ended at a change. A frame moving or showing under a still mouse changes
 -- the frame under it (asked afresh) or a box (measured again BOX_AGE on, or
 -- at once on what moves them). /perf 2026-12-04.
+-- Its boxes kept BOX_AGE_STILL, not BOX_AGE: calm passes come ~1 s apart, so
+-- each measured all ~28 again, 0.34 ms and 1.1 KB a pass, more than asking
+-- every frame afresh (bench q87b0, 2026-12-04). What moves them (your auras,
+-- the UI's scale, Edit Mode, the quest list, chat windows, a loading
+-- screen) still measures them again at once. ns.perfOld.boxAgeStill: BOX_AGE.
+tickTables.BOX_AGE_STILL = 5
 function tickTables.ProbeAged(now, focus, x, y)
 	local Hovered = tickTables.Hovered
+	local age = not (ns.perfOld and ns.perfOld.boxAgeStill) and tickTables.BOX_AGE_STILL or nil
 	local probe = tickTables.ProbeLists(now)
 	local counts = probe.counts
 	local focusMoved = focus ~= probe.focus
@@ -15146,7 +15162,7 @@ function tickTables.ProbeAged(now, focus, x, y)
 		local kind = entry.probeKind
 		if kind ~= "bars" or focus == nil or focusMoved or entry.hoverWas == nil then
 			if not entry.hoverWas and (kind ~= "bars" or focus == nil)
-				and tickTables.OutsideBox(entry, kind, x, y, now, trust) then
+				and tickTables.OutsideBox(entry, kind, x, y, now, trust, age) then
 				entry.hoverWas = false
 				if counts then counts.boxed = counts.boxed + 1 end
 			else

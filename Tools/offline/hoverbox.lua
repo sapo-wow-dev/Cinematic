@@ -347,4 +347,46 @@ for i = 1, #path, 7 do Parked(path[i][1], path[i][2]) end
 Check(agedWrong == 0, "parked, Frames follow you on: every aged answer right", ("%d wrong"):format(agedWrong))
 ns.FramesFollowing = function() return false end
 
+-- The aged passes keep their boxes 5 s (BOX_AGE_STILL), not 0.5: a second
+-- apart, each measured all of them again, 0.34 ms a pass, more than asking
+-- afresh (bench q87b0). Parked, aged a second at a time: measured only once
+-- in 5 s; ns.perfOld.boxAgeStill: every pass, as before. Every answer still
+-- right, and a buff shown under the cursor still caught at once (UNIT_AURA).
+do
+	local function AgedRun(old)
+		ns.perfOld = old and { boxAgeStill = true } or nil
+		local c = { asked = 0, boxed = 0, kept = 0, measured = 0 }
+		cx, cy = 900, 300 -- (over the world, near nothing)
+		focus = FocusAt()
+		local wrong = 0
+		for _ = 1, 10 do
+			now = now + 1
+			tt.counts = c
+			ns.HoverProbeAged(now, nil, cx, cy)
+			tt.counts = nil
+			local truth = Truth()
+			for i, entry in ipairs(managed) do
+				if entry.hoverWas ~= truth[i] then wrong = wrong + 1 end
+			end
+		end
+		ns.perfOld = nil
+		return c.measured, wrong
+	end
+	local oldMeasured, oldWrong = AgedRun(true)
+	local newMeasured, newWrong = AgedRun(false)
+	Check(oldWrong == 0 and newWrong == 0, "aged a second at a time: every answer right, old and new",
+		("%d, %d wrong"):format(oldWrong, newWrong))
+	Check(newMeasured > 0 and newMeasured * 3 <= oldMeasured, ("aged a second at a time: boxes measured about once in 5 s "
+		.. "(%d in 10 passes, the 0.5 s way %d)"):format(newMeasured, oldMeasured))
+	-- (A buff shown under the parked cursor, within the 5 s: caught at once.)
+	Parked(790, 705)
+	shown[icons[5]:GetParent()] = true
+	wow.Fire("UNIT_AURA", "player")
+	now = now + 1
+	ns.HoverProbeAged(now, nil, cx, cy)
+	Check(buffEntry.hoverWas == true, "kept 5 s: a buff shown under the parked cursor still caught at once (UNIT_AURA)",
+		tostring(buffEntry.hoverWas))
+	shown[icons[5]:GetParent()] = false
+end
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

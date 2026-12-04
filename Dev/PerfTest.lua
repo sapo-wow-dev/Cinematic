@@ -1482,6 +1482,56 @@ ns.TestKit.Define({
 						r:Verdict(new.avg <= old.avg, ("hover aged costs no more: %.3f, old %.3f ms a pass"):format(new.avg,
 							old.avg))
 					end
+					-- (Its split, 2026-12-04: q7e38 saved ~0.36 ms, not the ~0.6 the
+					-- probe's own over the world gave. Each aged pass came past the
+					-- boxes' 0.5 s, so each was measured again: the same pass with
+					-- the boxes kept as now, counted, then kept for good. The gap
+					-- is their measuring.)
+					local probe = ns.hoverProbeState and ns.hoverProbeState()
+					if probe and ns.HoverBoxAge then
+						local counts = { asked = 0, boxed = 0, kept = 0, measured = 0 }
+						local function Counted(label, key)
+							for k in pairs(counts) do counts[k] = 0 end
+							probe.counts = counts
+							local result = Bench(r, key, label, function() ns.UpdateFrames(true, 1 / 60) end,
+								{ before = ns.ForgetHoverAnswers })
+							probe.counts = nil
+							local per = {}
+							for _, k in ipairs({ "asked", "boxed", "kept", "measured" }) do
+								per[#per + 1] = ("%s %.1f"):format(k, counts[k] / 60)
+							end
+							r:Log(("  %s: a pass %s"):format(label, table.concat(per, ", ")))
+							return result, counts.measured / 60
+						end
+						-- (As in play: passes a second apart, past every box's 0.5 s, so
+						-- each measured again. The bench's passes a frame apart left
+						-- them fresh: q8aee measured 0.7 a pass, both ways the same.)
+						-- (q87b0: every box measured again cost 0.34 ms and 1.1 KB a pass,
+						-- more than asking afresh. Now these passes keep them 5 s
+						-- (BOX_AGE_STILL): at a second apart, one pass in five measures.
+						-- The bench's passes a frame apart can't age them, so both ends
+						-- are timed, still age 0 (every pass, as the 0.5 s was) and
+						-- kept, and play's figure worked out from them.)
+						local _, still = ns.HoverBoxAge(nil, 0)
+						local now, measuredNow = Counted("hover aged, every box measured again (as a second apart)",
+							"hoveraged-boxes")
+						ns.HoverBoxAge(nil, 1e9)
+						local kept, measuredKept = Counted("hover aged, boxes kept", "hoveraged-boxeskept")
+						ns.HoverBoxAge(nil, still)
+						if now and kept then
+							local box = now.avg - kept.avg
+							local play = kept.avg + box / still -- (a pass a second: one in `still` measures)
+							r:Log(("  ANSWER: hover aged split: boxes measured again %.1f a pass, %.3f -> %.3f ms a pass "
+								.. "kept (%.3f ms theirs); kept %d s, at a pass a second: ~%.3f ms a pass, against the old "
+								.. "way's %.3f"):format(measuredNow, now.avg, kept.avg, box, still, play, old and old.avg or 0))
+							r:Verdict(measuredKept < measuredNow or measuredNow == 0, ("boxes kept: measured %.1f a pass, "
+								.. "against %.1f"):format(measuredKept, measuredNow))
+							if old then
+								r:Verdict(play <= old.avg, ("the aged pass with boxes kept %d s, at a pass a second, costs less "
+									.. "than asking afresh: ~%.3f < %.3f ms"):format(still, play, old.avg))
+							end
+						end
+					end
 				end
 				-- (2)
 				local Apply, Look = ns.StylePlateCastBar, ns.PlateCastLook

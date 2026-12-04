@@ -223,10 +223,12 @@ local function RunClient(client)
 	-- (And hover1204's two, 2026-12-04: hover answers aged, old and new.)
 	local all60 = true
 	for _, key in ipairs({ "frames", "framesbare", "framesfresh", "framesfreshbare", "framesdirtynew", "framesdirtyold",
-		"framesdirtyoldfresh", "framesdirtynewfresh", "hoveraged-old", "hoveraged" }) do
+		"framesdirtyoldfresh", "framesdirtynewfresh", "hoveraged-old", "hoveraged", "hoveraged-boxes",
+		"hoveraged-boxeskept" }) do
 		if (results[key] or {}).calls ~= 60 then all60 = false end
 	end
-	Check("the frames pass timed one a frame, 60 times, in each of its 10 benches", passes == 600 and all60, passes)
+	Check("the frames pass timed one a frame, 60 times, in each of its 12 benches", passes == 720 and all60, passes)
+	Check("hover1204: the boxes' split answer line", Has(log, "ANSWER: hover aged split: ") ~= nil, Has(log, "split"))
 	-- (hover1204: both answer lines, and the cast bar's widths the same old and new.)
 	Check("hover1204: the hover aged answer line", Has(log, "ANSWER: hover aged: ") ~= nil, Has(log, "hover aged"))
 	Check("hover1204: the cast bar answer line", Has(log, "ANSWER: cast bar sized: ") ~= nil, Has(log, "cast bar"))
