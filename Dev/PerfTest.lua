@@ -82,7 +82,11 @@
 --                 every OnUpdate, ticker, timer and loop that ran, its runs a
 --                 second and what woke it ("loop woke" counts). FAIL: anything
 --                 of ours running every frame, or a frame script running more
---                 than twice a second with no wake noted
+--                 than twice a second with no wake noted; the Copy chat
+--                 button's row at 0 a second, the mouse off chat
+--  chathover      the Copy chat button on a real hover (you rest the mouse
+--                 on chat, then move off): asleep before, shown on the
+--                 hover, gone and asleep again within 4 s after
 --  hoverprobe     the mouse's hover path in CineMode, the cursor stood in:
 --                 the old probe split by kind, the probe x 60 old and new
 --                 (ms, KB, asks), then the mouse walking onto a faded frame,
@@ -592,7 +596,8 @@ ns.TestKit.Define({
 		.. "quest walk (nothing to do but stand still)",
 	cineMode = true,
 	gamepad = false, -- (mouse and keyboard: the loops it times are those of the mouse UI)
-	settings = { "enabled", "fadeUI", "questRevealOnProgress", "questRevealOnlyThat", "handleQuests", "questRevealTime" },
+	settings = { "enabled", "fadeUI", "questRevealOnProgress", "questRevealOnlyThat", "handleQuests", "questRevealTime",
+		"handleQuality", "chatCopyButton" },
 	context = function()
 		local client, build = Client()
 		return ("client %s %s, in CineMode %s, managed frames %d, plates %d, fps %.0f, tracked quests %s"):format(
@@ -3477,7 +3482,7 @@ ns.TestKit.Define({
 					flashTicker = true, targetTimer = true, nearEmpty = true, markSleep = true, nameScaleEmpty = true,
 					directorSleep = true, shoulderSleep = true, selfSelectHooks = true, triggersTicker = true, padGate = true,
 					cdmHooks = true, stacksSleep = true, glowEvents = true, manaCostWindow = true, rangeKick = true,
-					combatTextEvents = true, serverHook = true, chatCopies = true }
+					combatTextEvents = true, serverHook = true, chatCopies = true, chatCopyButton = true }
 				local function Wake()
 					if ns.WakeTick then ns.WakeTick("bench") end
 					if ns.WakeSpeedWatch then ns.WakeSpeedWatch("bench") end
@@ -3542,10 +3547,11 @@ ns.TestKit.Define({
 							list[#list + 1] = ("%s %.1f/s"):format(why, perFrame * fps)
 						end
 					end
-					local rows, bad = {}, {}
+					local rows, bad, chatCopy = {}, {}, 0
 					for _, row in ipairs(summary.sections or {}) do
 						local name = tostring(row.name)
 						local perSecond = (row.calls or 0) * fps
+						if name:find("Chat copy button", 1, true) then chatCopy = chatCopy + perSecond end
 						if not Dev(name) then
 							rows[#rows + 1] = { name = name, perSecond = perSecond, share = row.calls or 0, ms = row.ms or 0,
 								loop = Loopish(name) }
@@ -3571,7 +3577,9 @@ ns.TestKit.Define({
 					for who, list in pairs(wakes) do
 						r:Log(("  ANSWER woke %s: %s"):format(who, table.concat(list, ", ")))
 					end
-					return { fps = fps, total = summary.total, bad = bad, rows = #rows }
+					-- (Whether the mouse was on a chat window at the end: then awake for a reason.)
+					return { fps = fps, total = summary.total, bad = bad, rows = #rows, chatCopy = chatCopy,
+						chatHovered = ns.ChatCopyWanted and ns.ChatCopyWanted() }
 				end
 				r:Prompt("Hands off: standing still about 90 s (CineMode on, then off).", nil, 95, nil, true)
 				r:Sleep(1.5)
@@ -3611,10 +3619,66 @@ ns.TestKit.Define({
 							.. "(%d rows; %s)"):format(which, rec.rows, #rec.bad > 0 and table.concat(rec.bad, ", ") or "none"))
 					end
 				end
+				-- The Copy chat button's loop (2026-12-03): asleep till the game fades a
+				-- chat window in (it looked 10 times a second, run qa976). Only where it's
+				-- on: the dev copy's default.
+				for _, which in ipairs({ "on", "off" }) do
+					local rec = results[which]
+					if rec and rec.fps > 0 and not ns.Setting("chatCopyButton") then
+						r:Log("the Copy chat button is off here: its row not checked")
+					elseif rec and rec.fps > 0 and rec.chatHovered then
+						r:Log(("CineMode %s: Copy chat button awake, a chat window faded in or a button up (the mouse on "
+							.. "chat?): %.1f runs a second, not checked"):format(which, rec.chatCopy))
+					elseif rec and rec.fps > 0 then
+						r:Verdict(rec.chatCopy == 0, ("CineMode %s: the Copy chat button asleep, the mouse off chat: %.1f runs a "
+							.. "second (was 9.5)"):format(which, rec.chatCopy))
+					end
+				end
 				if results.onOld and results.onNew then
 					r:Verdict(results.onNew <= results.onOld, ("CineMode on costs no more than with the fixes turned back: %s")
 						:format(Pair(results.onOld, results.onNew)))
 				end
+			end },
+		-- The Copy chat button on a real hover, 2026-12-03: chat windows take no
+		-- mouse, so it wakes as the game fades a window in (FCF_FadeInChatFrame,
+		-- once the mouse rests there 0.2 s) or Glass says its chat is hovered
+		-- (Support/Glass.lua), and sleeps again once that's over. Asleep before,
+		-- the button shown on the hover, gone and asleep after (the game's
+		-- fade-out 1 s after the mouse leaves, then the loops' once-a-second look).
+		{ key = "chathover", title = "Copy chat button: shows on a hover, asleep before and after", seconds = 40,
+			run = function(r)
+				if not ns.ChatCopyWanted then return r:Skip("no Copy chat button in this copy") end
+				if not ns.Setting("handleQuality") then r:Set("handleQuality", true) end
+				if not ns.db.chatCopyButton then r:Set("chatCopyButton", true) end
+				local function Shown()
+					for chatFrame, button in pairs(ns.chatCopyButtons) do
+						if ns.Flag(button:IsShown()) then return chatFrame end
+					end
+				end
+				local asleep = Within(r, 3, function() return not ns.ChatCopyWanted() end)
+				r:Log(("before: asleep %s (Glass loaded %s)"):format(tostring(asleep),
+					tostring(((C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded)("Glass"))))
+				local started, shownAt, where = GetTime(), nil, nil
+				local answer = r:WaitFor("Rest the mouse on your chat window till the quill icon shows in its bottom "
+					.. "right corner, then move the mouse off chat.", { seconds = 40, check = function()
+					local chatFrame = Shown()
+					if chatFrame and not shownAt then
+						shownAt = GetTime()
+						local panel = ns.chatPeekPanels and ns.chatPeekPanels[chatFrame]
+						where = ("%s (%s, faded in %s)"):format(chatFrame:GetName() or "?",
+							panel and ns.Flag(panel:IsVisible()) and "on its linked panel" or "the game's window",
+							tostring(chatFrame.hasBeenFaded))
+					end
+					if shownAt and not chatFrame then return "moved off" end
+					if GetTime() - started > 40 then return "time up" end
+				end })
+				r:Log(("answer %s; the button showed %s on %s"):format(tostring(answer),
+					shownAt and ("%.1f s after the prompt"):format(shownAt - started) or "never", tostring(where)))
+				local after = Within(r, 4, function() return not ns.ChatCopyWanted() end)
+				r:Verdict(asleep, "asleep before the hover, the mouse off chat")
+				r:Verdict(shownAt ~= nil, "the button showed with the mouse on the chat window")
+				r:Verdict(answer == "moved off" and after,
+					"gone with the mouse off, and asleep again within 4 s (the game's fade-out, then the look)")
 			end },
 		-- Every OnUpdate of ours set on a shown frame at rest, by name, 2026-12-03
 		-- (reststill's rows "Frames.lua OnUpdate", Quest cam, the Camera speed

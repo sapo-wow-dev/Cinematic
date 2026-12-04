@@ -99,7 +99,25 @@ local function FindLines()
 	end
 end
 
+-- The Copy chat button (UI/ChatCopy.lua) wakes as the game fades a chat
+-- window in, which never happens here: Glass keeps the game's windows hidden
+-- and checks hover on its own (MainContainerFrame:OnFrame, every frame),
+-- sending Glass/MOUSE_ENTER and Glass/MOUSE_LEAVE on its message bus (Glass
+-- 2.2.0, init.lua Core:Subscribe; its listeners made in OnInitialize). Asked
+-- only once the button's on: false till Glass is set up, asked again.
+local function WatchHover(report)
+	local glass = _G.Glass
+	if type(glass) ~= "table" or type(glass.Subscribe) ~= "function" or type(glass.listeners) ~= "table" then
+		return false
+	end
+	glass:Subscribe("Glass/MOUSE_ENTER", function() report("Glass", true) end)
+	glass:Subscribe("Glass/MOUSE_LEAVE", function() report("Glass", false) end)
+	return true
+end
+
 ns.WhenAddonLoads("Glass", function()
+	ns.chatHoverWatchers = ns.chatHoverWatchers or {}
+	table.insert(ns.chatHoverWatchers, WatchHover)
 	local names = {}
 	for i = 1, (NUM_CHAT_WINDOWS or 10) do
 		names[#names + 1] = "ChatFrame" .. i .. "Tab"

@@ -4,7 +4,7 @@
 -- box to copy from is as close as it gets (chatCopyButton, Quality of life).
 -- Chat history at the end of the file: lines kept across a reload or logout.
 local ADDON_NAME, ns = ...
-local _, _, C_Timer = ns.TimedFile("UI/ChatCopy.lua")
+local _, timedHook, C_Timer = ns.TimedFile("UI/ChatCopy.lua")
 local L = ns.L
 
 local BUTTON_SIZE = 16
@@ -459,18 +459,72 @@ end
 ns.chatCopyButtons = buttons
 function ns.ChatCopyCheck() Update(ns.Setting("chatCopyButton")) end
 
+-- When to look (2026-12-03, the rest sleep; it looked 10 times a second
+-- whenever the button was on, run qa976). Chat windows take no mouse
+-- (FloatingChatFrameTemplate enableMouse="false"; Glass's line frames too),
+-- so no OnEnter ever comes. The game checks hover itself every frame
+-- (FCF_OnUpdate) and fades a window in once the mouse rests on it 0.2 s
+-- (FCF_FadeInChatFrame: chatFrame.hasBeenFaded, till it fades out 1 s after
+-- the mouse leaves). That wakes the loop, which runs while a shown window
+-- is faded in, an addon's chat says it's hovered (ns.ChatCopyHover: Glass,
+-- which hides the game's windows, Support/Glass.lua) or a button's up.
+-- Otherwise asleep: no loop at all. Hooked only once the button's on (off
+-- for players: nothing hooked). ns.perfOld.chatCopyButton: every 0.1 s
+-- while it's on, as before.
 local watcher = CreateFrame("Frame")
--- (Runs only while the button's switched on, or one's still up: no loop at
--- all otherwise.)
-ns.FeatureLoop(watcher, ns.Profiled("Chat copy button", function()
-	Update(ns.Setting("chatCopyButton"))
-end), function()
-	if ns.db and ns.Setting("chatCopyButton") then return true end
+local hoveredBy = {} -- [who] = true: that addon's chat has the mouse over it
+-- (Addons with a hover check of their own add a function: called once the
+-- button's on, till it says true (hooked), with ns.ChatCopyHover to call.)
+ns.chatHoverWatchers = ns.chatHoverWatchers or {}
+local hooked, watchersDone = false, {}
+
+-- Fixed names for the CPU recording (ns.NoteLoopWake).
+local function Wake(why)
+	ns.NoteLoopWake("Chat copy button", why)
+	ns.WakeFeatureLoop(watcher)
+end
+function ns.ChatCopyHover(who, hovered)
+	hoveredBy[who] = hovered and true or nil
+	Wake(hovered and "chat hovered" or "chat left")
+end
+
+-- (Each sweep while on, a flag's check once all are in.)
+local function HookHover()
+	if not hooked and type(rawget(_G, "FCF_FadeInChatFrame")) == "function" then
+		hooked = true
+		timedHook("FCF_FadeInChatFrame", function() Wake("chat faded in") end)
+	end
+	for i, add in ipairs(ns.chatHoverWatchers) do
+		if not watchersDone[i] then
+			local ok, done = pcall(add, ns.ChatCopyHover)
+			watchersDone[i] = ok and done and true or nil
+		end
+	end
+end
+
+local function Wanted()
+	if ns.db and ns.Setting("chatCopyButton") then
+		HookHover()
+		-- (A client without the game's fade-in: looking all the time, as before.)
+		if not hooked or (ns.perfOld and ns.perfOld.chatCopyButton) or next(hoveredBy) then return true end
+		for _, frameName in ipairs(CHAT_FRAMES or {}) do
+			local chatFrame = _G[frameName]
+			-- (Shown only: a window hidden while faded in, a tab switched, never
+			-- fades out, its flag left on.)
+			if chatFrame and chatFrame.hasBeenFaded and ns.Flag(chatFrame:IsShown()) then return true end
+		end
+	end
 	for _, button in pairs(buttons) do
 		if button:IsShown() then return true end
 	end
 	return false
-end, CHECK_INTERVAL)
+end
+-- (For the offline check, Tools/offline/chatcopybuttonrest.lua.)
+ns.ChatCopyWanted = Wanted
+
+ns.FeatureLoop(watcher, ns.Profiled("Chat copy button", function()
+	Update(ns.Setting("chatCopyButton"))
+end), Wanted, CHECK_INTERVAL)
 
 -- Chat history (chatHistory): each chat window's newest lines, by character
 -- in CinematicCharDB.chatHistory[window number], come back at login and
