@@ -195,6 +195,40 @@ Check(RH.Chosen() == 133, "a longer attack put on your bars becomes Auto's (Fire
 bars[5] = nil
 wow.Fire("ACTIONBAR_SLOT_CHANGED")
 
+-- Never Auto's (the user 2026-12-04): Hunter's Mark and Soothe Animal reach
+-- past where anyone fights from. Still in the list to pick.
+SPELLS[1130] = { name = "Hunter's Mark", range = 100, harmful = true }
+SPELLS[2908] = { name = "Soothe Animal", range = 40, harmful = true }
+bars[8], bars[9] = 1130, 2908
+wow.Fire("ACTIONBAR_SLOT_CHANGED")
+Check(RH.Chosen() == 116, "Hunter's Mark (100) and Soothe Animal (40) on your bars: Auto stays Frostbolt ("
+	.. tostring(RH.Chosen()) .. ")")
+local markIds = {}
+for _, c in ipairs(ns.RangeHintChoices()) do markIds[#markIds + 1] = tostring(c.value) end
+Check(table.concat(markIds, ","):find("1130,2908,116", 1, true) ~= nil
+	and ns.RangeHintChoices()[1].text:find("Frostbolt"),
+	"they're still in the list to pick, Auto says Frostbolt (" .. table.concat(markIds, ",") .. ")")
+ns.db.rangeHintSpellMAGE = 2908
+Check(RH.Chosen() == 2908, "picked, Soothe Animal is the one asked")
+ns.db.rangeHintSpellMAGE = "auto"
+-- Nor are they steps (the user 2026-12-04): Frostbolt out of range with both
+-- also out is 1 of 1, not 3 of 3; in range, 0 of 1.
+local needSteps = ns.RangeLooksNeedSteps
+ns.RangeLooksNeedSteps = function() return true end
+target.exists, target.dead, target.friend = true, false, false
+answer[116], answer[1130], answer[2908] = false, false, false
+local out, most = RH.StepsOf(116, false)
+Check(out == 1 and most == 1, ("out of range: Hunter's Mark and Soothe add no steps (%s of %s)"):format(
+	tostring(out), tostring(most)))
+out, most = RH.StepsOf(116, true)
+Check(out == 0 and most == 1, ("in range: none counted either (%s of %s)"):format(tostring(out), tostring(most)))
+out, most = RH.StepsOf(2908, false)
+Check(out == 1 and most == 1, ("Soothe picked: it's its own step (%s of %s)"):format(tostring(out), tostring(most)))
+ns.RangeLooksNeedSteps = needSteps
+answer[1130], answer[2908] = nil, nil
+bars[8], bars[9] = nil, nil
+wow.Fire("ACTIONBAR_SLOT_CHANGED")
+
 -- No attack on your bars.
 local saved = bars
 bars = { [1] = 1459 }

@@ -221,6 +221,15 @@ end
 -- The spells: every attack on your bars with a range, the longest first.
 -- ---------------------------------------------------------------------------
 local barSpells, barYards, scanned = {}, {}, false
+-- (Never Auto's, the user 2026-12-04: a long range no one fights from. Hunter's
+-- Mark reaches far past where a hunter can shoot; Soothe (Animal) is 40 yd but
+-- no druid plays at 40. Each rank's id. Still in the list to pick.)
+local NOT_AUTO = {
+	[1130] = true, [14323] = true, [14324] = true, [14325] = true, [53338] = true, [257284] = true, -- Hunter's Mark
+	[2908] = true, [8955] = true, [9901] = true, [26995] = true, -- Soothe (Animal)
+}
+ns.RANGE_NOT_AUTO = NOT_AUTO
+local autoSpell -- the first of barSpells not in NOT_AUTO, found in Scan
 
 local function SpellInfo(id)
 	if C_Spell and C_Spell.GetSpellInfo then
@@ -279,6 +288,10 @@ local function Scan()
 		if barYards[a] ~= barYards[b] then return barYards[a] > barYards[b] end
 		return a < b
 	end)
+	autoSpell = nil
+	for _, id in ipairs(barSpells) do
+		if not NOT_AUTO[id] then autoSpell = id; break end
+	end
 	-- (Melee: those with a known range first, each group in their bars' order.)
 	local order = {}
 	for i, id in ipairs(meleeSpells) do order[id] = i end
@@ -295,7 +308,7 @@ local function ChosenSpell()
 	if type(picked) == "number" then return picked end
 	if not scanned then Scan() end
 	if picked == "melee" then return meleeSpells[1] end
-	return barSpells[1]
+	return autoSpell
 end
 
 -- (Each spell's name and least range noted once, till your spells change:
@@ -328,7 +341,7 @@ end
 -- the one picked kept in the list even off your bars now.
 function ns.RangeHintChoices()
 	Scan()
-	local auto = barSpells[1]
+	local auto = autoSpell
 	local list = { { value = "auto", text = auto and L["Auto (%s)"]:format(SpellName(auto) or "?")
 		or L["Auto (no attack spell on your bars)"] } }
 	-- (Melee range: your first melee attack's reach, its name shown.)
@@ -877,7 +890,7 @@ function Steps(spell, reaches)
 		local count = 0
 		local mine = barYards[spell] or 0
 		for _, id in ipairs(barSpells) do
-			if (barYards[id] or 0) >= mine then count = count + 1 end
+			if (barYards[id] or 0) >= mine and (id == spell or not NOT_AUTO[id]) then count = count + 1 end
 		end
 		return 0, math.min(MAX_STEPS, math.max(1, count))
 	end
@@ -888,7 +901,8 @@ function Steps(spell, reaches)
 	if ns.RangeLooksNeedSteps and not ns.RangeLooksNeedSteps() then return 1, 1 end
 	local out, asked = 0, 0
 	for _, id in ipairs(barSpells) do
-		if (barYards[id] or 0) >= mine then
+		-- (Not Hunter's Mark or Soothe: no one fights from there, the user 2026-12-04.)
+		if (barYards[id] or 0) >= mine and (id == spell or not NOT_AUTO[id]) then
 			local reach = ns.SpellReachesUnit and ns.SpellReachesUnit(id, "target")
 			if reach ~= nil then
 				asked = asked + 1
@@ -956,7 +970,7 @@ local function SyncChecks(spell)
 			local mine = barYards[spell]
 			if mine then
 				for _, id in ipairs(barSpells) do
-					if (barYards[id] or 0) >= mine then wantChecks[id] = true end
+					if (barYards[id] or 0) >= mine and not NOT_AUTO[id] then wantChecks[id] = true end
 				end
 			end
 		end
@@ -1400,6 +1414,7 @@ ns.RangeHint = {
 	Demoing = function() return GetTime() < demoUntil end,
 	Spells = function() Scan(); return barSpells, barYards, meleeSpells end,
 	Chosen = ChosenSpell,
+	StepsOf = function(spell, reaches) return Steps(spell, reaches) end, -- (offline: rangehint.lua)
 	-- (Edit Mode's enter and exit, and its box: Dev/RangeHintTest.lua's editmode step.)
 	EditEnter = editHooks.enter, EditExit = editHooks.exit, Mover = editHooks.mover,
 }
