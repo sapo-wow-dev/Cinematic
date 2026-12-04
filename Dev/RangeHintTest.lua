@@ -1993,6 +1993,99 @@ ns.TestKit.Define({
 			r:Verdict(seen.atClick ~= nil and seen.afterClear == seen.atClick,
 				"the target cleared: the ring keeps its out of range color")
 		end },
+		-- The beam shapes (the user 2026-12-04: the streak "looks really dinky",
+		-- "build all 3"): Tracer, Bolt and Lightning, each drawn by the Click
+		-- tab's Test and held at two moments for the shots (its age pinned each
+		-- frame): on its way, and (the bolt, the lightning) landing under you.
+		-- Not known before this run: how Lines with our Beam art look on the
+		-- screen (offline only so far). Your one action: target an enemy out
+		-- of range (none if you have one).
+		{ key = "clickbeams", title = "Click line shapes: Tracer, Bolt and Lightning on the screen", run = function(r)
+			local RL = ns.RangeLooks
+			if not (RL and RL.ClickTest and RL.frames.clickBeams) then
+				return r:Skip("no beam shapes (Visions left out, or no Lines on this client)")
+			end
+			r:Set("handleRangeHint", true)
+			r:Set("rangeLookClickLine", true)
+			r:Set("rangeLookClickRing", false)
+			r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5), true)
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("rangeLookClickSpeed", 0.35)
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+			-- (The looks show only with the mark up: a live enemy out of range.)
+			local function Out()
+				local st = ns.RangeHint and ns.RangeHint.State and ns.RangeHint.State() or {}
+				return UnitExists("target") and not ns.RangeTargetWhyNot() and st.out
+			end
+			r:WaitFor("Target a live enemy OUT of your range (40+ yards), then stand still", {
+				handsOff = Out() and true or nil,
+				check = function() return Out() and "out of range" end,
+			})
+			local F = RL.frames
+			local pinAt
+			local pin = CreateFrame("Frame")
+			pin:SetScript("OnUpdate", function()
+				local click = pinAt and RL.ClickState()
+				if click then click.age = pinAt end
+			end)
+			local function Lit()
+				local n = 0
+				for _, seg in ipairs(F.clickBeams) do if seg.core:IsVisible() and seg.core:GetAlpha() > 0.3 then n = n + 1 end end
+				return n
+			end
+			local function Left()
+				local n = 0
+				for _, seg in ipairs(F.clickBeams) do
+					if seg.glow:GetAlpha() > 0 or seg.core:GetAlpha() > 0 then n = n + 1 end
+				end
+				for _, t in ipairs({ F.clickHead, F.clickRays[1], F.clickRays[2], F.clickFlash, F.clickHit }) do
+					if t:GetAlpha() > 0 then n = n + 1 end
+				end
+				return n
+			end
+			for _, shape in ipairs({ "tracer", "bolt", "lightning" }) do
+				r:Set("rangeLookClickShape", shape)
+				if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+				pinAt = 0.2
+				local drew = RL.ClickTest()
+				r:Sleep(0.15)
+				local core = F.clickBeams[3].core
+				local okT, thick = pcall(core.GetThickness, core)
+				local okP, _, _, sx, sy = pcall(core.GetStartPoint, core)
+				r:Log(("%s at 0.2 s: %d beam pieces lit, head %.2f, rays %.2f; piece 3: thickness %s, starts at %s, %s"):format(
+					shape, Lit(), F.clickHead:GetAlpha(), F.clickRays[1]:GetAlpha(), okT and tostring(thick) or "?",
+					okP and tostring(sx) or "?", okP and tostring(sy) or "?"))
+				-- (Its thickest piece, by its head: a 4.5 px core read thin in q4eec.)
+				local most = 0
+				for _, seg in ipairs(F.clickBeams) do
+					if seg.core:GetAlpha() > 0.3 then
+						local ok, t = pcall(seg.core.GetThickness, seg.core)
+						if ok and type(t) == "number" then most = math.max(most, t) end
+					end
+				end
+				r:Verdict(drew == true and Lit() >= 1 and F.clickHead:GetAlpha() > 0.3 and most >= 5,
+					("%s: the Test draws a beam on its way (%d pieces lit, its core up to %.1f px)"):format(shape, Lit(), most))
+				r:Shot("Click line, " .. shape .. ": on its way to you (held at 0.2 s)")
+				if shape ~= "tracer" then
+					pinAt = 0.35 + 0.12
+					r:Sleep(0.15)
+					local hit, flash = F.clickHit:GetAlpha(), F.clickFlash:GetAlpha()
+					-- (Run q4eec: alpha alone passed while the ring was ~40 px and the
+					-- flash lost on bright ground: its size checked too, UI pixels.)
+					local hitW, flashW = F.clickHit:GetWidth(), F.clickFlash:GetWidth()
+					r:Verdict(hit > 0.3 and flash > 0.2 and hitW >= 70 and flashW >= 120,
+						("%s: lands under you, a ring and a flash big enough to see (ring %.2f at %.0f px, flash %.2f at %.0f px)")
+						:format(shape, hit, hitW, flash, flashW))
+					r:Shot("Click line, " .. shape .. ": landing under you (held)")
+				end
+				pinAt = nil
+				r:Sleep(1.2)
+				r:Verdict(RL.ClickState() == nil and Left() == 0, ("%s: all of it gone after (%d parts left on)"):format(
+					shape, Left()))
+			end
+			pin:SetScript("OnUpdate", nil)
+		end },
 		{ key = "clickdead", title = "Click line: clicking a dead mob draws no line", run = function(r)
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState and ns.RangeTargetWhyNot) then return r:Skip("no click line (Visions left out)") end

@@ -113,8 +113,11 @@ local LOOKS = {
 		Group("Look", Common("Click", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
 			R.Swatch(L["In range color"], { "rangeLookClickInR", "rangeLookClickInG", "rangeLookClickInB" },
 				{ tip = L["Its color when your target's already in range."] }),
-			R.Choice("rangeLookClickShape", L["Shape"], { { "streak", L["Streak"] }, { "comet", L["Comet"] } },
-				{ tip = L["A streak of wind, or a glow with a tail of dots."] }),
+			-- (Tracer, Bolt, Lightning: beams, 2026-12-04, the user: "build all 3".
+			-- Five: a list, too many for one row of buttons.)
+			R.Drop("rangeLookClickShape", L["Shape"], { { "streak", L["Streak"] }, { "comet", L["Comet"] },
+				{ "tracer", L["Tracer"] }, { "bolt", L["Bolt"] }, { "lightning", L["Lightning"] } },
+				{ tip = L["How it flies to you. Bolt and Lightning land with a flash."] }),
 			R.Slider("rangeLookClickSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big it is."] }),
 			R.Slider("rangeLookClickTail", L["Tail"], 5, 100, 5, "%", { scale = 100,
 				tip = L["How long its tail is, a share of the way."] })),

@@ -187,8 +187,9 @@ local STYLE = {
 	Flash = { nil, { Depth = 0.15, Strength = 0.6, Length = 0.8 } },
 	-- (Click line, the user 2026-12-02: a click on a nameplate sends a quick
 	-- streak from the click to you, "a quickly animated line", not one held
-	-- there while you move. Shape: streak (Wind Guide's Streak sprite) or comet
-	-- (a glow with a tail of dots); Speed: seconds to reach you; Tail: its
+	-- there while you move. Shape: streak (Wind Guide's Streak sprite), comet
+	-- (a glow with a tail of dots), or a beam since 2026-12-04: tracer, bolt,
+	-- lightning (DrawBeam); Speed: seconds to reach you; Tail: its
 	-- length, a share of the way. Not "Line": rangeLookClickLine is its tick.)
 	Click = { nil, { Shape = "streak", Speed = 0.35, Tail = 0.35, Size = 1, InR = 0.43, InG = 0.82, InB = 0.47 } },
 	-- (Click ring, its own style since 2026-12-03, the user: "didnt we
@@ -953,6 +954,168 @@ local function ScreenOf(frame)
 	local scale = frame:GetEffectiveScale()
 	return x * scale, y * scale
 end
+-- The beam shapes (the user 2026-12-04: the streak "looks really dinky",
+-- "build all 3"): one continuous beam of Lines from its tail to its head, a
+-- soft glow and a whiter core over it (our Beam art: white, soft across, even
+-- along), in place of the 12 sprites. tracer: the beam, thicker toward its
+-- glowing head. bolt: the head speeds up as it flies, a turning flare on it,
+-- and a flash and ring under you as it lands. lightning: a jagged beam whose
+-- kinks jump every 0.05 s, landing as the bolt does. Made the first time one
+-- is drawn (none of it with streak or comet); a client with no Lines: the streak.
+local BEAM = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\WindGuide\\Beam"
+local BEAM_MOST = 10
+local BEAM_SEGS = { tracer = 6, bolt = 6, lightning = 10 } -- (its pieces: the beam's taper, the lightning's kinks)
+local HIT_FOR = 0.45 -- (seconds the landing shows, the bolt's and the lightning's)
+local NO_DOTS = {} -- (a beam shape: the sprites' loop has none to place)
+local function ClickBeam(rig)
+	if rig.clickBeams then return rig.clickBeams end
+	local layer = rig.clickLayer
+	if not layer.CreateLine then return nil end
+	local function Tex(t, file)
+		t:SetTexture(file)
+		t:SetBlendMode("ADD")
+		t:SetAlpha(0)
+		return t
+	end
+	local beams = {}
+	for i = 1, BEAM_MOST do
+		beams[i] = { glow = Tex(layer:CreateLine(nil, "ARTWORK", nil, 1), BEAM),
+			core = Tex(layer:CreateLine(nil, "ARTWORK", nil, 2), BEAM) }
+	end
+	rig.clickHead = Tex(layer:CreateTexture(nil, "ARTWORK", nil, 3), GLOW)
+	rig.clickRays = { Tex(layer:CreateTexture(nil, "ARTWORK", nil, 4), STREAK),
+		Tex(layer:CreateTexture(nil, "ARTWORK", nil, 4), STREAK) }
+	rig.clickFlash = Tex(layer:CreateTexture(nil, "ARTWORK", nil, 3), GLOW)
+	rig.clickHit = Pair(layer:CreateTexture(nil, "OVERLAY"))
+	rig.clickHit:SetTexture(RING.bold)
+	rig.clickHit:SetAlpha(0)
+	rig.clickJag = {}
+	for i = 0, BEAM_MOST do rig.clickJag[i] = 0 end
+	rig.clickBeams = beams
+	return beams
+end
+local function HideBeam(rig)
+	if not rig.beamLit then return end
+	rig.beamLit = false
+	for _, seg in ipairs(rig.clickBeams) do
+		seg.glow:SetAlpha(0)
+		seg.core:SetAlpha(0)
+	end
+	rig.clickHead:SetAlpha(0)
+	rig.clickRays[1]:SetAlpha(0)
+	rig.clickRays[2]:SetAlpha(0)
+	rig.clickFlash:SetAlpha(0)
+	rig.clickHit:SetAlpha(0)
+end
+-- One frame of a beam shape: head (0 at the click, 1 at you, on past 1 as
+-- its tail comes in), x0, y0 the click, dx, dy on to you (all on the layer).
+local function DrawBeam(rig, click, shape, on, speed, tail, x0, y0, dx, dy, angle, size, a, cr, cg, cb)
+	local head = click.age / speed
+	rig.beamLit = true
+	local segs = BEAM_SEGS[shape]
+	local layer = rig.clickLayer
+	-- (The bolt speeds up as it flies; still at you at its Speed.)
+	if shape == "bolt" and head < 1 then head = head ^ 1.6 end
+	local headF, tailF = math.min(1, head), math.max(0, head - tail)
+	local flying = on and tailF < 1 and headF > tailF
+	local jag = rig.clickJag
+	local zig = shape == "lightning"
+	if zig and flying then
+		local tick = math.floor(click.age / 0.05)
+		if tick ~= rig.clickJagAt then
+			rig.clickJagAt = tick
+			for i = 1, segs - 1 do jag[i] = (math.random() * 2 - 1) * 14 * size end
+			jag[0], jag[segs] = 0, 0
+		end
+	end
+	local len = math.sqrt(dx * dx + dy * dy)
+	local nx, ny = 0, 0
+	if len > 0 then nx, ny = -dy / len, dx / len end
+	-- (Run q4eec, 3440x1440: a 4.5 px core read thin; about twice that now.)
+	local wide = shape == "bolt" and 9 or 6
+	-- (The core whiter than the color: a hot middle, the color round it.)
+	local wr, wg, wb = cr + (1 - cr) * 0.7, cg + (1 - cg) * 0.7, cb + (1 - cb) * 0.7
+	local span = headF - tailF
+	for i, seg in ipairs(rig.clickBeams) do
+		if flying and i <= segs then
+			local f0, f1 = tailF + span * (i - 1) / segs, tailF + span * i / segs
+			local j0, j1 = zig and jag[i - 1] or 0, zig and jag[i] or 0
+			local ax, ay = x0 + dx * f0 + nx * j0, y0 + dy * f0 + ny * j0
+			local bx, by = x0 + dx * f1 + nx * j1, y0 + dy * f1 + ny * j1
+			local thick, weight
+			if zig then
+				thick, weight = 5 * size, 1
+			else
+				local k = i / segs
+				thick, weight = (2.5 + k * wide) * size, 0.3 + 0.7 * k
+			end
+			local glow, core = seg.glow, seg.core
+			glow:SetStartPoint("BOTTOMLEFT", layer, ax, ay)
+			glow:SetEndPoint("BOTTOMLEFT", layer, bx, by)
+			glow:SetThickness(thick * 3.2)
+			glow:SetVertexColor(cr, cg, cb)
+			glow:SetAlpha(a * weight * 0.75)
+			core:SetStartPoint("BOTTOMLEFT", layer, ax, ay)
+			core:SetEndPoint("BOTTOMLEFT", layer, bx, by)
+			core:SetThickness(thick)
+			core:SetVertexColor(wr, wg, wb)
+			core:SetAlpha(a * weight)
+		else
+			seg.glow:SetAlpha(0)
+			seg.core:SetAlpha(0)
+		end
+	end
+	-- Its head: a glow (the bolt's bigger, two flare rays turning on it).
+	local headT, rays = rig.clickHead, rig.clickRays
+	local hx, hy = x0 + dx * headF, y0 + dy * headF
+	if flying and head < 1 then
+		local w = (shape == "bolt" and 64 or 42) * size
+		headT:ClearAllPoints()
+		headT:SetPoint("CENTER", layer, "BOTTOMLEFT", hx, hy)
+		headT:SetSize(w, w)
+		headT:SetVertexColor(wr, wg, wb)
+		headT:SetAlpha(a)
+	else
+		headT:SetAlpha(0)
+	end
+	for k, ray in ipairs(rays) do
+		if shape == "bolt" and flying and head < 1 then
+			ray:ClearAllPoints()
+			ray:SetPoint("CENTER", layer, "BOTTOMLEFT", hx, hy)
+			ray:SetSize(84 * size, 14 * size)
+			if ray.SetRotation then ray:SetRotation(angle + click.age * 10 + (k - 1) * math.pi / 2) end
+			ray:SetVertexColor(wr, wg, wb)
+			ray:SetAlpha(a * 0.7)
+		else
+			ray:SetAlpha(0)
+		end
+	end
+	-- Its landing (the bolt's, the lightning's): a flash on you and a ring
+	-- spreading under you, over HIT_FOR seconds from when its head gets there.
+	-- (Run q4eec: a 40 px ring and an 80 px flash hardly showed on Westfall's
+	-- bright ground, an additive flash adds little to light ground: both bigger,
+	-- the ring drawn as is, not added, so it shows on light ground too.)
+	local p = (click.age - speed) / HIT_FOR
+	local flash, hit = rig.clickFlash, rig.clickHit
+	if on and shape ~= "tracer" and p >= 0 and p < 1 then
+		local x1, y1 = x0 + dx, y0 + dy
+		local w = (150 - p * 60) * size
+		flash:ClearAllPoints()
+		flash:SetPoint("CENTER", layer, "BOTTOMLEFT", x1, y1)
+		flash:SetSize(w, w)
+		flash:SetVertexColor(cr, cg, cb)
+		flash:SetAlpha(a * 0.8 * (1 - p))
+		w = (50 + p * 110) * size
+		hit:ClearAllPoints()
+		hit:SetPoint("CENTER", layer, "BOTTOMLEFT", x1, y1)
+		hit:SetSize(w, w * 0.55)
+		hit:SetVertexColor(cr, cg, cb)
+		hit:SetAlpha(a * (1 - p))
+	else
+		flash:SetAlpha(0)
+		hit:SetAlpha(0)
+	end
+end
 local function DrawClick(rig, st, want, alpha, r, g, b)
 	local click = rig.click
 	if not click and not rig.clickLit then return end -- (nothing flying, nothing left to clear)
@@ -961,12 +1124,17 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 	-- after its Length; the line, gone once its tail reaches you. Either alone.)
 	local wantRing, wantLine = want("rangeLookClickRing"), want("rangeLookClickLine")
 	local ringFor = Num("ClickRing", "Length", 0.05, 2)
-	local done = math.max(wantLine and speed * (1 + tail) + 0.08 or 0, wantRing and ringFor + 0.08 or 0)
+	local shape = S("Click", "Shape")
+	if BEAM_SEGS[shape] and not ClickBeam(rig) then shape = "streak" end
+	local lands = wantLine and (shape == "bolt" or shape == "lightning")
+	local done = math.max(wantLine and speed * (1 + tail) + 0.08 or 0, lands and speed + HIT_FOR + 0.08 or 0,
+		wantRing and ringFor + 0.08 or 0)
 	if not click or not (wantRing or wantLine) or click.age >= done then
 		rig.click = nil
 		rig.clickLit = false
 		for _, t in ipairs(rig.clickDots) do t:SetAlpha(0) end
 		rig.clickRing:SetAlpha(0)
+		if rig.clickBeams then HideBeam(rig) end
 		return
 	end
 	rig.clickLit = true
@@ -1009,10 +1177,21 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 	click.cr, click.cg, click.cb = cr, cg, cb
 	local dx, dy = x1 - x0, y1 - y0
 	local head = click.age / speed -- (how far along its head is: 0 at the click, 1 at you)
-	local shape, size = S("Click", "Shape"), Num("Click", "Size", 0.3, 3)
+	local size = Num("Click", "Size", 0.3, 3)
 	local angle = math.atan2 and math.atan2(dy, dx) or math.atan(dy, dx)
-	local count = #rig.clickDots
-	for i, t in ipairs(rig.clickDots) do
+	local dots, count = rig.clickDots, #rig.clickDots
+	if BEAM_SEGS[shape] then
+		if rig.dotsLit then
+			rig.dotsLit = false
+			for _, t in ipairs(dots) do t:SetAlpha(0) end
+		end
+		DrawBeam(rig, click, shape, wantLine, speed, tail, x0, y0, dx, dy, angle, size, a, cr, cg, cb)
+		dots = NO_DOTS
+	else
+		rig.dotsLit = true
+		if rig.clickBeams then HideBeam(rig) end
+	end
+	for i, t in ipairs(dots) do
 		-- (Sprite 1 the head; the rest its tail, further back each, fainter.)
 		local back = (i - 1) / (count - 1) * tail
 		local f = head - back
@@ -1363,6 +1542,7 @@ local function ClearLooks()
 			for _, t in ipairs(list) do t:SetAlpha(0) end
 		end
 		rig.clickRing:SetAlpha(0)
+		if rig.clickBeams then HideBeam(rig) end
 		rig.click = nil
 		HideReticle(rig)
 		rig.trailLit, rig.ringYouLit, rig.clickLit, rig.retLit = false, false, false, false
@@ -1719,7 +1899,9 @@ ns.RangeLooks = {
 	-- (The screen's frames, made when first asked for.)
 	frames = setmetatable({}, { __index = function(frames, key)
 		local r = Rig()
-		local all = { you = r.you, pips = r.pips, ringYou = r.ringYou[1], ringsYou = r.ringYou, plate = r.plate,
+		ClickBeam(r) -- (the beam shapes' frames too, made here for the tests)
+		local all = { clickBeams = r.clickBeams, clickHead = r.clickHead, clickRays = r.clickRays,
+			clickFlash = r.clickFlash, clickHit = r.clickHit, you = r.you, pips = r.pips, ringYou = r.ringYou[1], ringsYou = r.ringYou, plate = r.plate,
 			corners = r.corners, edge = r.edge, warm = r.warm, haze = r.haze,
 			barTop = r.barTop, barBottom = r.barBottom, topGlow = r.topGlow, flashEdges = r.flashEdges,
 			featherTop = r.featherTop, featherBottom = r.featherBottom, clickDots = r.clickDots,

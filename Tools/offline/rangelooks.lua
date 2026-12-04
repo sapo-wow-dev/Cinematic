@@ -625,6 +625,93 @@ Run(0.1)
 Check(A(F.clickRing) == 0 and ClickDots() >= 1, ("Line alone: the line, no ring (ring %.2f, %d dots)"):format(
 	A(F.clickRing), ClickDots()))
 Run(1.5)
+-- The beam shapes (the user 2026-12-04: the streak "looks really dinky",
+-- "build all 3"): a beam of Lines, no sprites; the bolt's flare rays; the
+-- bolt and the lightning land under you with a flash and a ring after their
+-- Speed, the tracer doesn't; all of it gone after; back to the streak, the
+-- sprites again and no beam left.
+do
+	local beamParts = {}
+	for _, seg in ipairs(F.clickBeams) do
+		Track(seg.glow)
+		Track(seg.core)
+		beamParts[#beamParts + 1] = seg.glow
+		beamParts[#beamParts + 1] = seg.core
+	end
+	for _, t in ipairs({ F.clickHead, F.clickRays[1], F.clickRays[2], F.clickFlash, F.clickHit }) do
+		Track(t)
+		beamParts[#beamParts + 1] = t
+	end
+	local function Cores() local n = 0 for _, seg in ipairs(F.clickBeams) do if A(seg.core) > 0.3 then n = n + 1 end end return n end
+	local function Left() local n = 0 for _, t in ipairs(beamParts) do if A(t) > 0 then n = n + 1 end end return n end
+	local headX
+	local keptHeadPoint = F.clickHead.SetPoint
+	F.clickHead.SetPoint = function(_, _, _, _, x) headX = x end
+	local headAt = {}
+	for _, shape in ipairs({ "tracer", "bolt", "lightning" }) do
+		ns.db.rangeLookClickShape = shape
+		if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+		ClickNow()
+		Run(0.15)
+		headAt[shape] = headX
+		local cores = Cores()
+		Check(cores >= 1 and ClickDots() == 0 and A(F.clickHead) > 0.3,
+			("%s: a beam on its way, no sprites (%d pieces lit, %d sprites, head %.2f)"):format(shape, cores, ClickDots(),
+			A(F.clickHead)))
+		local rays = A(F.clickRays[1]) > 0.3 and A(F.clickRays[2]) > 0.3
+		Check(rays == (shape == "bolt"), ("%s: flare rays on its head only for the bolt (%s)"):format(shape, tostring(rays)))
+		if shape == "lightning" then
+			local jag, kinked = RL.Rig().clickJag, 0
+			for i = 1, 9 do if math.abs(jag[i]) > 0.5 then kinked = kinked + 1 end end
+			Check(kinked >= 5 and jag[0] == 0 and jag[10] == 0, ("lightning: kinked along the way, its ends on the click and you (%d of 9)")
+				:format(kinked))
+		end
+		Run(0.35) -- (0.5 s: its head at you 0.35 s in, the landing playing)
+		local lands = A(F.clickHit) > 0.1 and A(F.clickFlash) > 0.1
+		Check(lands == (shape ~= "tracer"), ("%s: %s (ring %.2f, flash %.2f)"):format(shape,
+			shape == "tracer" and "no landing" or "lands under you with a ring and a flash", A(F.clickHit), A(F.clickFlash)))
+		Run(1.5)
+		Check(RL.ClickState() == nil and Left() == 0, ("%s: all of it gone after (%d parts left on)"):format(shape, Left()))
+	end
+	-- (The bolt speeds up: 0.15 s in it's further back than the tracer.)
+	Check(headAt.bolt and headAt.tracer and headAt.bolt > headAt.tracer + 20,
+		("bolt: speeds up as it flies (0.15 s in, its head at x %s, the tracer's %s, from 900 to 600)"):format(
+		tostring(headAt.bolt), tostring(headAt.tracer)))
+	F.clickHead.SetPoint = keptHeadPoint
+	-- Cost: a flight's frames (after the click itself) make no more garbage
+	-- than the streak's: every part made once, nothing new per frame.
+	local function FlightKB(shape)
+		ns.db.rangeLookClickShape = shape
+		ClickNow()
+		Run(0.05)
+		collectgarbage("collect")
+		collectgarbage("stop")
+		Run(0.05)
+		local before = collectgarbage("count")
+		Run(0.8)
+		local kb = collectgarbage("count") - before
+		collectgarbage("restart")
+		Run(1)
+		return kb
+	end
+	local base = FlightKB("streak")
+	for _, shape in ipairs({ "tracer", "bolt", "lightning" }) do
+		local kb = FlightKB(shape)
+		Check(kb <= base + 0.05, ("%s: a flight's frames make no new garbage (%.2f KB, the streak %.2f KB)"):format(
+			shape, kb, base))
+	end
+	ns.db.rangeLookClickShape = nil
+	-- (Changed mid-flight: the beam cleared at once, the sprites take over.)
+	ns.db.rangeLookClickShape = "bolt"
+	ClickNow()
+	Run(0.1)
+	ns.db.rangeLookClickShape = nil
+	if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+	Run(0.05)
+	Check(Left() == 0 and ClickDots() >= 1, ("back to the streak mid-flight: no beam left (%d), the sprites (%d)"):format(
+		Left(), ClickDots()))
+	Run(1.5)
+end
 ns.db.rangeLookClickLine, ns.db.rangeLookClickRing = false, false
 if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 ClickNow()
