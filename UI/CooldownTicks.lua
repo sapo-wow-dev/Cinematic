@@ -222,6 +222,8 @@ local Run
 -- clock: qb31b, a warlock's Curse of Agony and Immolate kept it running with
 -- only Corruption's on.)
 local Ticked
+-- (And whether the page is on: the cast handler asks it too.)
+local On
 
 local function Tick(unit, now, school)
 	local rec = Clock.Hit(clocks[WhoOf(unit)], now, Learn, school)
@@ -255,6 +257,7 @@ events:SetScript("OnEvent", function(_, event, a1, a2, a3, _, a5)
 			end
 		end
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+		if not On() then return end -- (the page off: no clock started. Release review 2026-12-03.)
 		local spell = Plain(a3)
 		if not spell then return end
 		-- (The length from the rank cast: ranks can differ. The clock by name.)
@@ -441,7 +444,7 @@ local function Draw(icon, bar, count, left, nextIn)
 end
 ns.CooldownTicksDraw = Draw
 
-local function On()
+On = function()
 	return not ns.isRetail and ns.db and ns.PageOn and ns.PageOn("handleCooldowns")
 end
 
@@ -523,7 +526,7 @@ end
 -- Runs only while a clock does (Run below): 10 a second on a game timer.
 local sweptAt, keptAt = 0, 0
 local function Update()
-	if not On() then return HideAll() end
+	if not On() then return Run(false) end -- (its timer, lines and hits let go too; Run hides the pips)
 	local now = GetTime()
 	if now - sweptAt > 2 then
 		sweptAt = now
@@ -593,3 +596,6 @@ function ns.CooldownTicksRunning() return ticker ~= nil end
 local login = CreateFrame("Frame")
 login:RegisterEvent("PLAYER_ENTERING_WORLD")
 login:SetScript("OnEvent", function() ns.ApplyCooldownTicks() end)
+-- (The page or a row turned on or off, a profile loaded: listened to or let
+-- go then, as the ring and stacks are. Release review 2026-12-03.)
+if ns.Listen then ns.Listen("SETTINGS_CHANGED", function() if ns.db then ns.ApplyCooldownTicks() end end) end
