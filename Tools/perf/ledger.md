@@ -90,6 +90,20 @@ Tools/perf/reports/.
 
 ## Open leads
 
+- 2026-12-05 walking (the user: "How can the addon be 5-6% CPU when im just walking around?"). The readout's
+  saved samples (07:36-07:41, Forever, CineMode, open world, 2-3 plates): standing 0.07-0.35 ms a frame, mostly
+  ~0.2; the stretches with walking 0.3-0.9, mostly ~0.45; the settings window 0.5-1.1; its open or close a
+  second of 0.8-1.7 (7 of 7: the 12% marks); lone 1.0-1.3 ms seconds in CineMode (39, 60, 97, 118, 263 s),
+  cause not known (263 s lay in the recording, no frame over 9 ms near it: spread over many frames). The game's
+  own rows of the street pair (calibrate-streetstill/streetwalk-forever, 12-04 19:07, Stormwind, 14 -> 29
+  plates, 25 plate events a second): +0.39 ms a frame walking; the plate layout hooks UpdateControlAnchors +
+  UpdateAnchors +0.12 (0.19 walking, ~70 KB/s), the director +0.13 (awake every frame: fixed after, cf4d53cc
+  19:34; the bench replay on today's code: its guard on 38% of walking frames, 0.036 ms), UpdatePlates +0.03,
+  Plate parts events +0.025, Plate names +0.023. Sim gap: the plate layout hooks don't run on the bench ("NO
+  RUN"). Open world (2-3 plates) the plate hooks were ~0.003 in the 07:41 recording: there the walk's cost is
+  not known yet; bench step perf walkreal (two plain recordings, standing and walking for real, every part and
+  count by how much it grew; Tools/offline/walkreal.lua) measures it.
+
 - 2026-12-05 (/perf, row 49), not built: (1) the camera director's guard awake through fights and a busy pace (RestNo's "fight", "not quiet": 0.50 calls a frame), on a 0.1 s timer step instead: ~0.010-0.013 ms a frame, risk: a fight start seen by UnitAffectingCombat alone, glide/emote 0.1 s late; (2) its "mouse on the camera" stay-awake (0.171 a frame, ~0.003); (3) the rest's other parts at 0.25 s in a fight with only the ready icons' 0.1 s due (~0.010-0.018); (4) the top-level frame walk ({ UIParent:GetChildren() } every list round, ~8.6 KB, ~1.9 KB/s) skipped on an unchanged child count, a full walk every 6th round; (5) hover answers aged when the mouse moved (spikes only, 1.1-1.4 ms); (6) CutLines' closures and line tables (~4 KB/s, unconfirmed); (7) the detached walk paused mid-root at a ms budget (spikes; per-depth tables must not bring fix 22's garbage back).
 
 - Fight-change frames left (qd368, new code): fight start "camera and settings" 1.5 ms of our own

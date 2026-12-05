@@ -5667,6 +5667,150 @@ ns.TestKit.Define({
 				r:Verdict(starts > 0, "the fight start's parts in the recording")
 				r:Log(("ANSWER CVar write lines %d, fight start lines %d"):format(counts, starts))
 			end },
+		-- Walking for real against standing still (the user, 2026-12-05: "How
+		-- can the addon be 5-6% CPU when im just walking around?"; the readout
+		-- 0.1-0.25 ms a frame standing, 0.4-0.7 in the stretches with walking).
+		-- otherloops stands a walk in (ns.playerMoving), which brings no plates
+		-- or minimap dots in and out; this one has you walk, and puts two plain
+		-- recordings side by side: every timed part and count, by how much it
+		-- grew walking. Offline: Tools/offline/perftest.lua.
+		{ key = "walkreal", title = "walking for real against standing still: every timed part, by how much it grows",
+			seconds = 30,
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				local SECONDS = 10
+				-- One plain recording; the frames you moved in counted by a watch
+				-- frame (kept for putBack: a step cut short stops it).
+				local function Measure(label)
+					local frames, moved = 0, 0
+					local watch = CreateFrame("Frame")
+					ns.perfWalkWatch = watch
+					watch:SetScript("OnUpdate", function()
+						frames = frames + 1
+						if IsPlayerMoving() then moved = moved + 1 end
+					end)
+					local before = ns.lastProfile
+					ns.StartProfile(SECONDS + 5, true, false)
+					r:Sleep(SECONDS)
+					local summary = StopQuiet(before) or {}
+					watch:SetScript("OnUpdate", nil)
+					ns.perfWalkWatch = nil
+					local game = summary.game
+					local fps = summary.fps or 0
+					-- Each part by name: a section's row, and each part inside a section
+					-- (parts summed over the sections they ran in).
+					local parts = {}
+					local function Add(name, row, section)
+						local part = parts[name]
+						if not part then
+							part = { name = name, ms = 0, perSecond = 0, kb = 0, worst = 0, section = section }
+							parts[name] = part
+						end
+						part.ms = part.ms + (row.ms or 0)
+						part.perSecond = part.perSecond + (row.calls or 0) * fps
+						part.kb = part.kb + (row.kb or 0)
+						part.worst = math.max(part.worst, row.worst or 0)
+					end
+					for _, row in ipairs(summary.sections or {}) do
+						Add(row.name, row, true)
+						for _, child in ipairs(row.children or {}) do Add("  > " .. child.name, child, false) end
+					end
+					local counts = {}
+					for name, n in pairs(summary.counts or {}) do counts[name] = n * fps end
+					local result = { label = label, fps = fps, frames = frames, moved = frames > 0 and moved / frames or 0,
+						us = game and game.addon or nil, all = game and game.overall or nil, frameMs = game and game.app or nil,
+						total = summary.total or 0, kb = summary.kb or 0, parts = parts, counts = counts,
+						startState = summary.startState, endState = summary.endState }
+					r:Log(("%s %.0f s at %.0f fps: the game's profiler, us %s ms a frame, all addons %s, the frame %s ms; "
+						.. "measured by us %.3f ms a frame (untimed %s), %.1f KB a second; moving %.0f%% of frames; at the "
+						.. "start: %s; at the end: %s"):format(label, SECONDS, fps,
+						result.us and ("%.3f"):format(result.us) or "?", result.all and ("%.3f"):format(result.all) or "?",
+						result.frameMs and ("%.2f"):format(result.frameMs) or "?", result.total,
+						result.us and ("%.3f"):format(result.us - result.total) or "?", result.kb, result.moved * 100,
+						tostring(result.startState), tostring(result.endState)))
+					return result
+				end
+				r:Prompt("Hands off: stand still 10 s.", nil, SECONDS + 2, nil, true)
+				r:Sleep(1)
+				local still = Measure("a standing still")
+				r:Prompt("Your turn: walk (hold W or autorun) past mobs or NPCs, their nameplates coming and going, and keep "
+					.. "walking till this box says stop (about 12 s). No targeting, no fights.", nil, SECONDS + 15)
+				local started = Within(r, 60, IsPlayerMoving)
+				if not started then
+					r:Log("no walk started in 60 s: the walking window left out")
+					return r:Verdict(false, "you walked (IsPlayerMoving) within 60 s")
+				end
+				r:Sleep(1) -- (the walk's start, its wakes, left out)
+				local walk = Measure("b walking")
+				r:Prompt("Stop: done. Thanks.", nil, 3, nil, true)
+				-- (No frames counted (offline, no frames run): nothing to judge.)
+				if walk.frames > 0 then
+					r:Verdict(walk.moved >= 0.8, ("you walked through the window (%.0f%% of frames moving)")
+						:format(walk.moved * 100))
+					r:Verdict(still.moved <= 0.1, ("you stood still through the first window (%.0f%% of frames moving)")
+						:format(still.moved * 100))
+				end
+				-- What grew: every part and count, walking less standing.
+				local function Fmt(v, f) return v and (f or "%.3f"):format(v) or "?" end
+				r:Log(("ANSWER us (the game's profiler): standing %s -> walking %s ms a frame (%s); measured %.3f -> %.3f; "
+					.. "untimed %s -> %s; KB a second %.1f -> %.1f; fps %.0f -> %.0f"):format(Fmt(still.us), Fmt(walk.us),
+					(still.us and walk.us) and ("%+.3f"):format(walk.us - still.us) or "?", still.total, walk.total,
+					still.us and Fmt(still.us - still.total) or "?", walk.us and Fmt(walk.us - walk.total) or "?",
+					still.kb, walk.kb, still.fps, walk.fps))
+				local rows = {}
+				local names = {}
+				for name in pairs(still.parts) do names[name] = true end
+				for name in pairs(walk.parts) do names[name] = true end
+				for name in pairs(names) do
+					local a = still.parts[name] or { ms = 0, perSecond = 0, kb = 0, worst = 0 }
+					local b = walk.parts[name] or { ms = 0, perSecond = 0, kb = 0, worst = 0 }
+					rows[#rows + 1] = { name = name, a = a, b = b, grew = b.ms - a.ms,
+						section = (still.parts[name] or walk.parts[name]).section }
+				end
+				table.sort(rows, function(x, y) return x.grew > y.grew end)
+				r:Log("ANSWER parts by how much they grew (ms a frame standing -> walking; runs a second; KB a second; "
+					.. "worst ms walking). Sections add up to us; '  >' parts are inside a section")
+				local shown = 0
+				for _, row in ipairs(rows) do
+					if shown >= 40 or row.grew < 0.0005 then break end
+					shown = shown + 1
+					r:Log(("ANSWER %s: %.4f -> %.4f (%+.4f); %.1f -> %.1f a second; %.1f -> %.1f KB/s; worst %.2f"):format(
+						row.name, row.a.ms, row.b.ms, row.grew, row.a.perSecond, row.b.perSecond, row.a.kb, row.b.kb,
+						row.b.worst))
+				end
+				local sectionsGrew = 0
+				for _, row in ipairs(rows) do if row.section then sectionsGrew = sectionsGrew + row.grew end end
+				r:Log(("ANSWER sections in all grew %+.4f ms a frame"):format(sectionsGrew))
+				local countRows = {}
+				local countNames = {}
+				for name in pairs(still.counts) do countNames[name] = true end
+				for name in pairs(walk.counts) do countNames[name] = true end
+				for name in pairs(countNames) do
+					local a, b = still.counts[name] or 0, walk.counts[name] or 0
+					countRows[#countRows + 1] = { name = name, a = a, b = b }
+				end
+				table.sort(countRows, function(x, y) return (x.b - x.a) > (y.b - y.a) end)
+				r:Log("ANSWER counts that grew (a second, standing -> walking)")
+				for i, row in ipairs(countRows) do
+					if i > 30 or row.b - row.a < 0.05 then break end
+					r:Log(("ANSWER count %s: %.1f -> %.1f"):format(row.name, row.a, row.b))
+				end
+				local client, build = Client()
+				local function Slim(window)
+					local copy = {}
+					for k, v in pairs(window) do if k ~= "parts" and k ~= "counts" then copy[k] = v end end
+					return copy
+				end
+				local top = {}
+				for i = 1, math.min(#rows, 40) do
+					local row = rows[i]
+					top[i] = { name = row.name, still = row.a.ms, walk = row.b.ms, grew = row.grew,
+						stillRate = row.a.perSecond, walkRate = row.b.perSecond, walkKb = row.b.kb }
+				end
+				Save({ step = "walkreal", label = "walking for real against standing still", at = time(), client = client,
+					build = build, still = Slim(still), walk = Slim(walk), top = top })
+			end },
 		-- The Profiler's on-screen readout (ProfilerPage.lua, Show on screen),
 		-- in CineMode: shown, the game's figures (All addons = overall / app,
 		-- as the AddOn list's Current CPU; Cinematic = addon / app), hidden
@@ -5789,6 +5933,10 @@ ns.TestKit.Define({
 			ns.perfLoopsReader, ns.loopAudit = nil, nil
 		end
 		if ns.perfAutoRunning then ns.IsAutoRunning, ns.perfAutoRunning = ns.perfAutoRunning, nil end
+		if ns.perfWalkWatch then -- (walkreal cut short: its watch stopped)
+			ns.perfWalkWatch:SetScript("OnUpdate", nil)
+			ns.perfWalkWatch = nil
+		end
 		if ns.perfPaceOrig then ns.Pace, ns.perfPaceOrig = ns.perfPaceOrig, nil end -- (guardsplit cut short)
 		if ns.settleCheckSnoozed and ns.Unsnooze then -- (the settlecheck step cut short with CineMode off)
 			ns.settleCheckSnoozed = nil
