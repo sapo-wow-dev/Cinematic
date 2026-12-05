@@ -28,7 +28,7 @@ local QUESTS = {
 		{ text = "0/10 Daggerspine Shorehunter slain", numFulfilled = 0, numRequired = 10, finished = false },
 		{ text = "0/10 Daggerspine Siren slain", numFulfilled = 0, numRequired = 10, finished = false } } },
 }
-local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function()
+local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function()
 	GetNumGroupMembers = function() return 0 end
 	C_QuestLog = C_QuestLog or {}
 	C_QuestLog.GetNumQuestLogEntries = function() return #QUESTS end
@@ -90,6 +90,29 @@ QUESTS[1].title = "The Kobold Menace Returns"
 ns.DotQuestReset()
 local after = "The Kobold Menace Returns"
 Check("after the log changes: the new title", ns.DotQuest(Dot(Wide(after))) == after)
+
+-- Your target's mark (the game's hidden Target tracking entry, the user
+-- 2026-12-05: the minimap came up for it): a dot as wide as your target's or
+-- soft target's name is that mark, not a node; read again when it changes.
+local unitNames = { softenemy = "Skeletal Warder" }
+UnitName = function(unit) return unitNames[unit] end
+wow.Fire("PLAYER_SOFT_ENEMY_CHANGED")
+local mob = "Skeletal Warder"
+Check("target: a dot as wide as your soft target's name is its mark", ns.DotTarget(Wide(mob)) == mob,
+	ns.DotTarget(Wide(mob)))
+Check("target: ...with the up/down arrow", ns.DotTarget(Wide(mob) + 120) == mob)
+Check("target: a dot no target name fits stays a dot", ns.DotTarget(Wide(mob) + 3) == nil)
+Check("target: no width, nothing", ns.DotTarget(nil) == nil)
+unitNames = { target = "Divine Misconduct" }
+Check("target: kept till an event says it changed", ns.DotTarget(Wide(mob)) == mob)
+wow.Fire("PLAYER_TARGET_CHANGED")
+Check("target: your hard target after PLAYER_TARGET_CHANGED", ns.DotTarget(Wide("Divine Misconduct")) == "Divine Misconduct")
+Check("target: the old soft target gone", ns.DotTarget(Wide(mob)) == nil)
+Check("target: its mark's kind reveals nothing", ns.NodeKind(ns.CURSOR_DOT_NAMES.target) == "target"
+	and ns.NameRevealsMinimap(ns.CURSOR_DOT_NAMES.target, { list = { 0, 0 } }) == false)
+unitNames = {}
+wow.Fire("PLAYER_TARGET_CHANGED")
+Check("target: none, nothing fits", ns.DotTarget(Wide("Divine Misconduct")) == nil)
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

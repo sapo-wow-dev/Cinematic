@@ -85,10 +85,23 @@ Q.ForHere = ForHere
 -- named. (The user, 2026-12-02: "im testing a lot and get confused where you
 -- need me", "it should be in the title": the place was the small grey
 -- second line, and one Run all held a Stormwind run and a Wetlands one.)
+-- (And what the test's own character check (def.character: ok, words) says:
+-- the user, 2026-12-05, minimaptarget "needs to make sure I have a character
+-- with tracking". Its words lead the title while it says no.)
 function Q.Place(entry)
 	local zone, class = entry and entry.zone or "", entry and entry.class or ""
-	if zone == "" and class == "" then return nil, true end
-	local words = {}
+	local def = entry and Kit.Has and Kit.Has(entry.test)
+	local charOk, charWords = true, nil
+	if def and type(def.character) == "function" then
+		local ok, yes, words = pcall(def.character)
+		charOk = ok and yes == true
+		if not charOk then charWords = ok and tostring(words or "another character") or "its character check failed" end
+	end
+	if zone == "" and class == "" then
+		if charOk then return nil, true end
+		return charWords, false
+	end
+	local words = { charWords }
 	if zone ~= "" then words[#words + 1] = zone:upper() end
 	if class ~= "" then words[#words + 1] = class:lower() end
 	local here = true
@@ -101,7 +114,7 @@ function Q.Place(entry)
 		local _, token = UnitClass("player")
 		here = tostring(token or ""):upper() == class:upper()
 	end
-	return table.concat(words, ", "), here
+	return table.concat(words, ", "), here and charOk
 end
 function Q.HereFor(entry)
 	local _, here = Q.Place(entry)

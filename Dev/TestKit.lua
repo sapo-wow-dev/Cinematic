@@ -52,6 +52,7 @@
 --     console = false,                           -- (only to leave out the live console: / cvar: lines)
 --     cineMode = true,                           -- (only to leave CineMode alone)
 --     needs = "be in a city",                    -- where to be / what to have: the test queue shows it
+--     character = function() return ok, "a character with X" end, -- the queue holds it till ok (Q.Place)
 --     gamepad = false,                           -- the gamepad UI off (true: on) before step 1, asked for
 --                                                -- if not; set it on EVERY test whose result can differ
 --     context = function(run) return "..." end,  -- more for the context line

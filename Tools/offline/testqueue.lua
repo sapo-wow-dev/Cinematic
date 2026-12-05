@@ -767,6 +767,22 @@ local function RunClient(client)
 	Check("place: not here in another zone", select(2, Q.Place(wet)) == false)
 	Check("place: not here on another class", select(2, Q.Place(druidHere)) == false)
 	Check("place: none set, anywhere", Q.Place({ test = "kitcheck" }) == nil and select(2, Q.Place({ test = "kitcheck" })))
+	-- A test's own character check (def.character, the user 2026-12-05:
+	-- minimaptarget needs a character with gathering tracking): held while it
+	-- says no, its words first in the title; an erroring check holds it too.
+	local checkDef = ns.TestKit.Has("kitcheck")
+	local charYes = false
+	checkDef.character = function() return charYes, "a character with Find Herbs" end
+	local charPlace, charHere = Q.Place({ test = "kitcheck" })
+	Check("character: held, its words", charPlace == "a character with Find Herbs" and charHere == false, charPlace)
+	local withZone = { test = "kitcheck", zone = "Stormwind City" }
+	Check("character: before the zone", Q.Place(withZone) == "a character with Find Herbs, STORMWIND CITY"
+		and select(2, Q.Place(withZone)) == false, Q.Place(withZone))
+	charYes = true
+	Check("character: ok, runs anywhere", Q.Place({ test = "kitcheck" }) == nil and select(2, Q.Place({ test = "kitcheck" })))
+	checkDef.character = function() error("boom") end
+	Check("character: an error holds it", select(2, Q.Place({ test = "kitcheck" })) == false)
+	checkDef.character = nil
 	ns.TestQueueList = { wet, storm, druidHere }
 	Q.Start()
 	local placeIds = CinematicDB.testQueueRun and CinematicDB.testQueueRun.ids or {}

@@ -27,7 +27,8 @@ end
 -- What a name on the minimap is (ns.NodeKind): "group" (you, someone in
 -- your group, or a pet), "turnin" (a quest of yours that's done), "objective" (one of yours
 -- that isn't: its area), "line" (one of that area's objectives), "herb", "ore",
--- "treasure", "mappin" (the game's map pin), or "other" (quest givers among
+-- "treasure", "mappin" (the game's map pin), "target" (your target's or soft
+-- target's mark: reveals nothing), or "other" (quest givers among
 -- them: their mark's name is just the NPC's, tested). A herb's dot has the name of
 -- the herb it gives, so the client names them (item IDs, Classic's herbs); a
 -- vein's or chest's name has a word for vein, deposit or chest in the client's
@@ -129,12 +130,47 @@ local function ReadLists()
 	pcall(ReadQuestLog)
 end
 
+-- Your target's names: the game's own minimap tracking has a Target entry,
+-- on and hidden from its menu, that marks your target and your soft enemy
+-- target (forever.minimap.target-filter-marks-soft-target). The sweep heard
+-- that mark as an icon and brought the faded minimap up for it (the user
+-- 2026-12-05). Its name is "target" (NodeKind), which reveals nothing.
+-- Kept apart from the group and quest lists: the soft target changes every
+-- second or two, and those re-read the whole quest log.
+local targetNames, targetsChanged = {}, true
+local TARGET_UNITS = { "target", "softenemy", "softfriend" }
+local function ReadTargets()
+	targetsChanged = false
+	wipe(targetNames)
+	for _, unit in ipairs(TARGET_UNITS) do
+		local name = Plain(UnitName(unit))
+		if name then targetNames[name] = true end
+	end
+end
+-- (A secret dot whose width is your target's name: the cursor sweep's name
+-- for it, cursor.TargetDot. Here, not on cursor: NodeKind reads it.)
+local TARGET_DOT = "your target's mark (not a node)"
+-- Your target's names now (name -> true; read only): cursor.TargetDot.
+local function TargetNames()
+	if targetsChanged then ReadTargets() end
+	return targetNames
+end
+
+local TARGET_EVENTS = { PLAYER_TARGET_CHANGED = true, PLAYER_SOFT_ENEMY_CHANGED = true, PLAYER_SOFT_FRIEND_CHANGED = true }
 local listWatcher = CreateFrame("Frame")
 for _, event in ipairs({ "QUEST_LOG_UPDATE", "GROUP_ROSTER_UPDATE", "ZONE_CHANGED_NEW_AREA",
-	"PLAYER_ENTERING_WORLD", "UNIT_PET" }) do
+	"PLAYER_ENTERING_WORLD", "UNIT_PET", "PLAYER_TARGET_CHANGED", "PLAYER_SOFT_ENEMY_CHANGED",
+	"PLAYER_SOFT_FRIEND_CHANGED" }) do
 	pcall(listWatcher.RegisterEvent, listWatcher, event)
 end
-listWatcher:SetScript("OnEvent", function() listsChanged = true end)
+listWatcher:SetScript("OnEvent", function(_, event)
+	if TARGET_EVENTS[event] then
+		targetsChanged = true
+	else
+		listsChanged = true
+		if event == "PLAYER_ENTERING_WORLD" then targetsChanged = true end
+	end
+end)
 
 local function HasWord(name, list)
 	for _, word in ipairs(list) do
@@ -213,6 +249,14 @@ function ns.NodeKind(name)
 	if herbNames[name] then return "herb" end
 	if HasWord(name, words.ore) then return "ore" end
 	if HasWord(name, words.treasure) then return "treasure" end
+	-- (Your target's mark: only a name that would be "other", so a herb or
+	-- quest you face stays what it is.)
+	if name == TARGET_DOT then return "target" end
+	-- (ns.devTargetKindOff: /cine debug minimaptarget's "before" watch, as
+	-- it was without the target kind. Dev only, never saved.)
+	if ns.devTargetKindOff then return "other" end
+	local targets = TargetNames()
+	if targets[name] or targets[name:match("^(%S+) ") or ""] then return "target" end
 	return "other"
 end
 
@@ -451,7 +495,7 @@ local function Probe(step, found, stop, radius, cx, cy)
 		-- (Secret lines at this point that a known spot explains: a quest
 		-- giver, town icon or group member within a dot's reach, cursor.Known.)
 		local explained = cursor.s and cursor.known and cursor.KnownNear(dx, dy) or 0
-		local asked, pointResult, pointHow, pointQuest -- (the dot's measure, once a point)
+		local asked, pointResult, pointHow, pointQuest, pointTarget -- (the dot's measure, once a point)
 		for _, line in ipairs(lines) do
 			local text, color = line.leftText, line.leftColor
 			-- (Forever since its 2026-11-12 patch: every minimap name is secret,
@@ -489,10 +533,16 @@ local function Probe(step, found, stop, radius, cx, cy)
 							local okQuest, quest, w = pcall(cursor.QuestDot, pointResult)
 							cursor.Part("Minimap sweep: a dot a quest's?", questAt)
 							pointQuest = okQuest and quest or nil
-							-- (No quest's width: heard far around, an area. Not in a
-							-- pcall: it waits frames, cursor.AreaDot.)
-							if okQuest and not quest and w and cursor.AreaDot(dx, dy, w) then
-								pointQuest = cursor.AREA
+							-- (No quest's width: your target's mark? cursor.TargetDot.
+							-- Else heard far around, an area. Not in a pcall: it
+							-- waits frames, cursor.AreaDot.)
+							if okQuest and not quest and w then
+								local okTarget, target = pcall(cursor.TargetDot, w)
+								if okTarget and target then
+									pointTarget = target
+								elseif cursor.AreaDot(dx, dy, w) then
+									pointQuest = cursor.AREA
+								end
 							end
 						end
 					end
@@ -501,6 +551,10 @@ local function Probe(step, found, stop, radius, cx, cy)
 						text = quest == cursor.AREA and cursor.AREA or cursor.QUEST
 						s.quests = (s.quests or 0) + 1
 						s.questTitle = quest
+					elseif pointTarget then
+						text = cursor.TARGET
+						s.targets = (s.targets or 0) + 1
+						s.targetName = pointTarget
 					elseif names then
 						local reveal, label = cursor.Judge(result)
 						if reveal then
@@ -1565,7 +1619,9 @@ end
 -- a mark heard there is near enough (one just beyond, heard at its edge, keeps
 -- the old wait, nothing worse).
 local NEAR_STEP = 3 -- minimap units between points
-local GIVER_KINDS = { other = true, turnin = true }
+-- (target: a quest giver you've targeted is still one. Kept as before the
+-- target kind, 2026-12-05.)
+local GIVER_KINDS = { other = true, turnin = true, target = true }
 function ns.QuestGiverNear(yards, skip)
 	local perUnit = View()
 	if not perUnit then return nil end
@@ -2562,6 +2618,25 @@ function cursor.QuestDot(result)
 	return match, w
 end
 
+-- Your target's mark heard as a dot (the game's hidden Target tracking
+-- entry, TargetNames): its name is secret like every minimap name, but
+-- UnitName isn't, so it's drawn in the hidden tooltip and its width matched,
+-- as QuestDot does. Only for a dot no node name and no quest fits (w: its
+-- width, QuestDot's). Returns the name, or nil. (Up to three widths, each
+-- measured once per name and font, NameSize.)
+cursor.TARGET = TARGET_DOT
+ns.CURSOR_DOT_NAMES.target = cursor.TARGET
+function cursor.TargetDot(w)
+	if not w or ns.devTargetKindOff then return nil end
+	local fit, arrow = cursor.NAME_FIT, cursor.NAME_SIZE
+	for name in pairs(TargetNames()) do
+		local tw = NameSize(name)
+		if tw and (math.abs(tw - w) <= fit or math.abs(tw + arrow - w) <= fit) then return name end
+	end
+	return nil
+end
+ns.DotTarget = function(w) return cursor.TargetDot(w) end -- (Tools/offline/dotquest.lua)
+
 -- An area on the minimap, not a node: the same tooltip heard well past
 -- where a dot answers. A node's dot answers ~12 minimap units around it
 -- (measured 2026-11-10); a quest's area (the blue shape) answers all over it
@@ -2942,7 +3017,8 @@ local function CursorSweep(all)
 		if not any then
 			cursor.Note((s.skipped and ("swept: %d dot(s) your filters leave out (%s), no other node"):format(s.skipped,
 				tostring(s.skipHow)) or "swept, no node on the minimap")
-				.. (s.quests and (", left out a quest of yours (%s)"):format(tostring(s.questTitle)) or ""))
+				.. (s.quests and (", left out a quest of yours (%s)"):format(tostring(s.questTitle)) or "")
+				.. (s.targets and (", left out your target's mark (%s)"):format(tostring(s.targetName)) or ""))
 			if s.skipped then ns.dotNameLast = { skipped = s.skipped, how = s.skipHow, at = GetTime() } end
 		end
 	end
@@ -3111,6 +3187,20 @@ function ns.MinimapSweepState()
 		tostring(revealedBy), tostring(cursor.spot and cursor.spot.name),
 		entry and tostring(entry.alpha) or "?", tostring(entry and entry.shrunk or false),
 		tostring(entry and entry.parkedFullSize or false))
+end
+
+-- (For /cine debug minimaptarget: the last sweep's names with their kinds,
+-- when it ran, what last brought the minimap up and why a sweep couldn't
+-- run. Read only.)
+function ns.MinimapSweepLast()
+	return last.names, last.at, revealedBy, last.why
+end
+
+-- (For /cine debug minimaptarget: the found dot let go and its hold ended, so
+-- the minimap fades between its two watches. Standing by the dot, Nearby
+-- Dots held it up past the test's 10 s wait, run q8376.)
+function ns.CursorSweepLetGo()
+	cursor.spot, seenAt = nil, -math.huge
 end
 
 -- /cine debug cursorsweep combat: sweeps in fights too, this session (a test).

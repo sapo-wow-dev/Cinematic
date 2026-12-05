@@ -6,7 +6,7 @@
 -- start with) keeps it from bringing the minimap up. Never a quest giver.
 -- Says PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 212
-local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
+local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
 
 local fails = 0
 local function Check(name, ok, detail)
@@ -57,6 +57,38 @@ Check("SPF not loaded: a pin reveals (API left behind ignored)", Reveals())
 ShortestPathForever.API.Active = function() error("boom") end
 spfLoaded = true
 Check("SPF's API erroring: counts as yours", Reveals())
+
+-- Your target's mark, heard by name (the game's hidden Target tracking
+-- entry, the user 2026-12-05): its own kind, which reveals nothing, even
+-- with Other icons on. Only a name that would be "other": a herb you face
+-- stays a herb.
+db.minimapRevealIcons = true
+local units = { softenemy = "Skeletal Warder", target = "Peacebloom" }
+C_Item = C_Item or {}
+C_Item.GetItemNameByID = function(id) return id == 2447 and "Peacebloom" or nil end -- (herb names: the server's)
+UnitName = function(unit) return unit == "player" and "Sapo" or units[unit] end
+wow.Fire("PLAYER_SOFT_ENEMY_CHANGED")
+Check("target: your soft target is its own kind", ns.NodeKind("Skeletal Warder") == "target",
+	ns.NodeKind("Skeletal Warder"))
+Check("target: doesn't reveal, Other icons on", ns.NameRevealsMinimap("Skeletal Warder", entry) == false)
+Check("target: another NPC still Other icons", ns.NodeKind("Kobold Vermin") == "other"
+	and ns.NameRevealsMinimap("Kobold Vermin", entry) == true)
+Check("target: a herb you target stays a herb", ns.NodeKind("Peacebloom") == "herb", ns.NodeKind("Peacebloom"))
+Check("target: the pin you target stays the pin", (function()
+	units.target = "Map Pin"
+	wow.Fire("PLAYER_TARGET_CHANGED")
+	return ns.NodeKind("Map Pin") == "mappin"
+end)())
+Check("target: a player's mark with a surname", (function()
+	units.softenemy = "Grimtusk"
+	wow.Fire("PLAYER_SOFT_ENEMY_CHANGED")
+	return ns.NodeKind("Grimtusk Ironhide") == "target"
+end)())
+units.softenemy = nil
+wow.Fire("PLAYER_SOFT_ENEMY_CHANGED")
+Check("target: soft target gone, Other icons again", ns.NodeKind("Skeletal Warder") == "other")
+units.target = nil
+wow.Fire("PLAYER_TARGET_CHANGED")
 
 -- The cursor sweep (Forever since 2026-11-12: names secret) leaves the pin's
 -- dot out as a known spot by the same boxes.
