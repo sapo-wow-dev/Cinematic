@@ -31,7 +31,7 @@ DEFAULTS.lowHealthStart = 0.75     -- health (0-1) they start creeping in below
 DEFAULTS.lowHealthFull = 0.15      -- ...and are all the way in at
 DEFAULTS.lowHealthRamp = 0.5       -- 0: evenly between them; up to 1: little at first, most near Full
 DEFAULTS.lowHealthSound = "auto"   -- played on reaching that: your class and spec's, "off", or a file number
-DEFAULTS.lowHealthSoundVolume = 1  -- ...at this share of your ambient volume (over 1: louder)
+DEFAULTS.lowHealthSoundVolume = 1  -- ...at this share of your ambient volume (over 1: louder; under 1 plays as 1)
 DEFAULTS.lowHealthReach = 0.3      -- share of the screen's height the top and bottom shadow covers at full
 DEFAULTS.lowHealthReachSides = 0.3 -- ...and of its width, the sides' (each reach has a Sides, the same way)
 DEFAULTS.lowHealthDark = 0.85      -- the shadow's darkness at full
@@ -3120,8 +3120,9 @@ function ns.CreateVitalsStylePanel(kit)
 	local soundLoudness = rows.Boxes(soundName)
 	soundLoudness:ClearAllPoints()
 	soundLoudness:SetPoint("LEFT", soundPicker, "RIGHT", 14, 0)
-	soundLoudness:Box(L["Ambient volume"], "lowHealthSoundVolume", 0, 200, 5, "%d", 100,
-		L["How loud the sound plays compared to your ambient volume."],
+	-- (From 100: a cue never plays below your Ambience volume, CombatSoundRules.lua's StartHeld.)
+	soundLoudness:Box(L["Ambient volume"], "lowHealthSoundVolume", 100, 200, 5, "%d", 100,
+		L["How loud the sound plays compared to your ambient volume. 100 is your ambient volume, more is louder."],
 		function(d) return On(d) and d.lowHealthSound ~= "off" end, "%")
 	if soundPicker.SetupMenu then
 		local function PickSound(value)

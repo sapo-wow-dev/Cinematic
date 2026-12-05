@@ -11,7 +11,7 @@
 -- Volume: the game can't play one sound quieter than another, so a cue plays
 -- on the Ambience channel with that channel's volume set for it, then put
 -- back (the setting combatHeldAmbience keeps it meanwhile, so a crash or logout mid-cue
--- still gets it back). With ambient sound off, a cue plays as a sound effect
+-- still gets it back). Only ever raised: never below your own (StartHeld). With ambient sound off, a cue plays as a sound effect
 -- at the game's own volume.
 
 local _, ns = ...
@@ -181,11 +181,21 @@ function ns.CombatSoundsPlayable()
 end
 
 -- On the ambience channel with its volume at level (0-1), held till it's done.
+-- Never below your own Ambience volume: the whole channel goes with it, so a
+-- lower level dipped every ambient sound for the cue (a player, 2026-12-05:
+-- "the ambience volume is temporarily lowered" as a fight starts). A cue
+-- quieter than yours plays at yours.
 local function StartHeld(id, level, seconds, file)
 	local db = ns.db
 	if not db.combatHeldAmbience then db.combatHeldAmbience = GetCVar("Sound_AmbienceVolume") end
 	rampToken = rampToken + 1 -- (an easing back still going: stopped, this cue's level instead)
-	pcall(SetCVar, "Sound_AmbienceVolume", ("%.2f"):format(math.max(0, math.min(1, level))))
+	local yours = tonumber(db.combatHeldAmbience) or 0
+	level = math.min(1, level)
+	if level > yours then
+		pcall(SetCVar, "Sound_AmbienceVolume", ("%.2f"):format(level))
+	else
+		pcall(SetCVar, "Sound_AmbienceVolume", db.combatHeldAmbience) -- (yours, as you set it)
+	end
 	if not Start(id, "Ambience", seconds, file) then
 		Restore(true)
 		return false
@@ -442,11 +452,12 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss)
 		or L["When a fight starts or ends, the rules are read top to bottom, and the first one that fits " ..
 		"plays one of its sounds at random. A rule's condition uses the rule words (Boss fight, Raids, " ..
 		"Mounted...); with no condition it fits any fight. Each sound's slider sets its volume against " ..
-		"the others, and the cue volume sets them all. They play on the Ambience channel, whose volume " ..
-		"is set for them and put back after."])
+		"the others, and the cue volume sets them all. They play on the Ambience channel, never quieter " ..
+		"than your Ambience volume, so your ambient sounds never dip."])
 	local cueVolume = stack:Add(kit.Slider(content, "combatCueVolume", L["Cue volume"], 0, 100, 5, "%d%%", 100),
 		"slider")
-	kit.Tooltip(cueVolume, L["How loud the sounds are, compared to your sound effects volume."])
+	kit.Tooltip(cueVolume, L["How loud the sounds are, compared to your sound effects volume. Never quieter " ..
+		"than your Ambience volume."])
 
 	local box = CreateFrame("Frame", nil, content)
 	box:SetSize(RULE_W, 40)
