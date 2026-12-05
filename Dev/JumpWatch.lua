@@ -1,6 +1,6 @@
 -- Jump watch: why a Space press sometimes doesn't jump (user, 2026-11-30:
 -- "sometimes my space bar does not work for jump", out in the open, no NPC
--- talk). On by itself in the dev copy, till turned off. Each press of a key
+-- talk). Off unless /cine debug jumpwatch turns it on. Each press of a key
 -- bound to Jump goes in CinematicDB.jumpWatchLog (the last 400 lines):
 --   - jumped: the jump call ran and you left the ground;
 --   - CALLED, NO JUMP: the jump call ran, the game didn't jump (state logged);
@@ -322,14 +322,6 @@ ns.TestKit.Define({
 	},
 })
 
-local loader = CreateFrame("Frame")
-loader:RegisterEvent("PLAYER_LOGIN")
--- (On by itself in the dev copy since 2026-11-30: the missed jumps come
--- "sometimes". It only polls a key and hooks a call. Off only by "off".)
-loader:SetScript("OnEvent", function()
-	if CinematicDB and CinematicDB.jumpWatchOn ~= false then
-		CinematicDB.jumpWatchLog = CinematicDB.jumpWatchLog or {}
-		Say("--- login: watching")
-		Start(true)
-	end
-end)
+-- (Was on by itself at login 2026-11-30 to 2026-12-05; user, 2026-12-05:
+-- "just disable it". No login start now, whatever was saved: only
+-- /cine debug jumpwatch turns it on, for that session.)
