@@ -133,7 +133,11 @@ Tools/perf/reports/.
   16 at a time into kept lists, not select(i, ...) each (every call copied them all: offline, 2 ms for 1543 of
   them). Offline (Tools/offline/detachedwalk.lua), 1543 pins: whole walk 4.1-4.7 ms -> 2.4-2.7 ms in all, over
   3 frames. The 800-part cap now checked as a child is gone into (the stack's push), as Walk did.
-  ns.perfOld.detachedSplit: the whole walk, as before. Measured: (the next walkreal run logs both walks.)
+  ns.perfOld.detachedSplit: the whole walk, as before. Measured run qd6ff: wrong. The split walk went over 3044
+  of the minimap's parts where the whole one went over 1366 (7.3 ms in all, not 3.8): a stack of all of a
+  frame's children first went into many more of them before the cap. Fixed the same day: one kept list of
+  children per depth, gone into in Walk's order; the offline check now pins the parts visited and found the
+  same as the whole walk's, a tree over the cap too. Measured: (the next walkreal run.)
 
 - 2026-12-05 (/perf, row 49), not built: (1) the camera director's guard awake through fights and a busy pace (RestNo's "fight", "not quiet": 0.50 calls a frame), on a 0.1 s timer step instead: ~0.010-0.013 ms a frame, risk: a fight start seen by UnitAffectingCombat alone, glide/emote 0.1 s late; (2) its "mouse on the camera" stay-awake (0.171 a frame, ~0.003); (3) the rest's other parts at 0.25 s in a fight with only the ready icons' 0.1 s due (~0.010-0.018); (4) the top-level frame walk ({ UIParent:GetChildren() } every list round, ~8.6 KB, ~1.9 KB/s) skipped on an unchanged child count, a full walk every 6th round; (5) hover answers aged when the mouse moved (spikes only, 1.1-1.4 ms); (6) CutLines' closures and line tables (~4 KB/s, unconfirmed); (7) the detached walk paused mid-root at a ms budget (spikes; per-depth tables must not bring fix 22's garbage back).
 

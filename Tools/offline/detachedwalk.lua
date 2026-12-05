@@ -195,12 +195,12 @@ Check(afterFirst == nil, "the first frame stopped at its budget, the loose pin n
 Check(frames >= 2 and frames < 50, ("the walk went on over the next frames and ended (%d frames)"):format(frames))
 Check((writes.bigloose or 0) > 0, "the loose pin taken once the walk was done")
 -- (Mid-walk, a pin's frame refusing our code: not gone into after the pause.
--- Its own root, the pin first of 300 (the stack takes it last), each look at
--- the time 0.5 ms on: a pause in the 300's loop.)
+-- Its own root, the pin after 300 others (its turn after the pause), each
+-- look at the time 0.5 ms on: a pause in the 300's loop.)
 local deepmap = Node(UIParent, "deepmap", false)
+for i = 1, 300 do Node(deepmap, "deepmappin" .. i, false) end
 local deepPin = Node(deepmap, "deeppin", false)
 Node(deepPin, "deeploose", true)
-for i = 1, 300 do Node(deepmap, "deepmappin" .. i, false) end
 local refusing = false
 rawset(deepPin, "IsForbidden", function() return refusing end)
 local step = 0.5
@@ -246,6 +246,27 @@ local function BigWalk(old)
 	ns.perfOld = nil
 	return (os.clock() - t) * 1000 / 20
 end
+-- (The parts the split walk goes over: the same as the whole one, deep and
+-- wide trees both. qd6ff: a stack of all of a frame's children first went
+-- over 3044 of the minimap's parts, the whole walk 1366.)
+for _, each in ipairs({ { "the wide row and chain", root }, { "1543 pins", bigmap }, { "the deep root", deepmap } }) do
+	local wholeVisited, wholeFound = ns.DetachedWalkBench(each[2])
+	local splitVisited, splitFound = ns.DetachedWalkBench(each[2], true)
+	Check(wholeVisited == splitVisited and wholeFound == splitFound, ("%s: the split walk visits %d parts, finds %d "
+		.. "(whole: %d, %d)"):format(each[1], splitVisited, splitFound, wholeVisited, wholeFound))
+end
+-- (Over MAX_NODES: pins with regions and children of their own, so the cap
+-- stops the walk going into them partway, both walks at the same pin.)
+local capped = Node(UIParent, "capped", false)
+for i = 1, 400 do
+	local pin = Node(capped, "cappin" .. i, false)
+	Node(pin, "cappin" .. i .. "art", false, true)
+	Node(pin, "cappin" .. i .. "child", false)
+end
+local wholeVisited = ns.DetachedWalkBench(capped)
+local splitVisited = ns.DetachedWalkBench(capped, true)
+Check(wholeVisited == splitVisited and wholeVisited < 1200, ("over the cap: the split walk visits %d parts (whole: %d, "
+	.. "of 1200)"):format(splitVisited, wholeVisited))
 local wholeMs, splitMs = BigWalk(true), BigWalk(false)
 print(("TIME the 1543 pins' walk: old %.2f ms, new %.2f ms (all its frames together)"):format(wholeMs, splitMs))
 Check(splitMs < wholeMs, ("the walk in all no slower: %.2f -> %.2f ms"):format(wholeMs, splitMs))

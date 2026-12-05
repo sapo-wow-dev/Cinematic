@@ -243,9 +243,8 @@ end
 
 -- The walk split over frames (2026-12-05 walkreal: the minimap's 1543 parts,
 -- 4.4 ms in one walk, a 9 ms frame each time it faded). Its place kept between
--- frames: the frames left to look at (a stack, each with its depth), and the
--- children of the one being gone over, read into a kept list, and where in
--- them; the time asked every 32 parts. A frame's children read 16 at a time,
+-- frames: each depth's children, read into a kept list, and where in them;
+-- the time asked every 32 parts. A frame's children read 16 at a time,
 -- not by select(i, ...) each (every call copies them all: 2 ms for the
 -- minimap's 1543 offline, 0.2 this way), into kept lists: no garbage once
 -- grown. ns.perfOld.detachedSplit: the whole walk at once, as before.
@@ -259,39 +258,45 @@ local function FillFrom(t, ...)
 	if n > 0 then Fill16(t, 1, ...) end
 	return n
 end
+-- (One kept list of children per depth, gone over in the order Walk goes:
+-- into each child as it comes, 4 deep, none gone into past MAX_NODES parts.
+-- A stack of all of a frame's children first (qd6ff, 2026-12-05) went into
+-- 3044 of the minimap's parts where Walk went into 1366: 7.3 ms, not 3.8.)
 local function NewWalk()
-	return { frames = {}, depths = {}, n = 0, children = {}, ci = 1, cn = 0, cd = 0, regions = {}, count = 0 }
+	local w = { depth = 0, count = 0, levels = {}, regions = {} }
+	for d = 1, MAX_DEPTH do w.levels[d] = { children = {}, i = 1, n = 0 } end
+	return w
+end
+-- Into a frame at depth d: its regions asked, its children read for the loop.
+local function Enter(w, frame, d, list)
+	if frame.GetRegions then
+		local regions = w.regions
+		for i = 1, FillFrom(regions, frame:GetRegions()) do
+			w.count = w.count + 1
+			local region = regions[i]
+			if Detached(region) then list[#list + 1] = region end
+		end
+	end
+	local level = w.levels[d]
+	level.n = frame.GetChildren and FillFrom(level.children, frame:GetChildren()) or 0
+	level.i = 1
+	w.depth = d
 end
 -- On from where it was: true once done, false at the deadline (nil: none).
--- The same looks as Walk: a frame's regions and children asked whether they
--- ignore its alpha, 4 deep, a root of its own inside left to its own walk
--- (w.kids: nil for the bench), no frame gone into past MAX_NODES parts.
+-- The same looks as Walk, in its order: a frame's regions and children asked
+-- whether they ignore its alpha, a root of its own inside left to its own
+-- walk (w.kids: nil for the bench). A child is asked whether it's reachable
+-- as its turn comes, so a pause between frames is safe.
 local function Step(w, deadline, list)
 	local checks = 0
-	while true do
-		if w.ci > w.cn then
-			local frame, depth
-			repeat
-				if w.n == 0 then return true end
-				frame, depth = w.frames[w.n], w.depths[w.n]
-				w.frames[w.n] = nil
-				w.n = w.n - 1
-			-- (Asked whether it's reachable as it was put on the stack: asked
-			-- again only once the walk has paused, a frame or more since.)
-			until not w.paused or Reachable(frame)
-			if frame.GetRegions then
-				local regions = w.regions
-				for i = 1, FillFrom(regions, frame:GetRegions()) do
-					w.count = w.count + 1
-					local region = regions[i]
-					if Detached(region) then list[#list + 1] = region end
-				end
-			end
-			w.cn = frame.GetChildren and FillFrom(w.children, frame:GetChildren()) or 0
-			w.ci, w.cd = 1, depth
+	while w.depth > 0 do
+		local d = w.depth
+		local level = w.levels[d]
+		if level.i > level.n then
+			w.depth = d - 1
 		else
-			local child = w.children[w.ci]
-			w.ci = w.ci + 1
+			local child = level.children[level.i]
+			level.i = level.i + 1
 			w.count = w.count + 1
 			if Reachable(child) then
 				if type(child.SetAlpha) == "function" and type(child.IsIgnoringParentAlpha) == "function"
@@ -302,28 +307,22 @@ local function Step(w, deadline, list)
 				if sub and not (ns.perfOld and ns.perfOld.detachedKids) then
 					w.kids[#w.kids + 1] = child
 					if not sub.down then GoDown(child, sub) end
-				-- (Gone into while under MAX_NODES parts, as Walk goes into a child
-				-- only then: the ones after are asked about, not gone into.)
-				elseif w.cd < MAX_DEPTH and w.count <= MAX_NODES then
-					local n = w.n + 1
-					w.frames[n], w.depths[n], w.n = child, w.cd + 1, n
+				elseif d < MAX_DEPTH and w.count <= MAX_NODES then
+					Enter(w, child, d + 1, list)
 				end
 			end
 		end
 		checks = checks + 1
 		if checks >= 32 then
 			checks = 0
-			if deadline and debugprofilestop() >= deadline then
-				w.paused = true
-				return false
-			end
+			if deadline and debugprofilestop() >= deadline then return false end
 		end
 	end
+	return true
 end
 local function StartWalk(w, root, list, kids)
-	w.root, w.list, w.kids = root, list, kids
-	w.n, w.count, w.ci, w.cn, w.paused = 1, 0, 1, 0, false
-	w.frames[1], w.depths[1] = root, 1
+	w.root, w.list, w.kids, w.count = root, list, kids, 0
+	Enter(w, root, 1, list)
 end
 
 -- The walks waiting, done a budget's worth a frame (now, then each frame).
