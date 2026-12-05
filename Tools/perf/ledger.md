@@ -120,7 +120,14 @@ Tools/perf/reports/.
     frame between: 60 -> ~8 steps a second (Tools/offline/directorscript.lua); 0.02-0.05 ms a frame on a long
     auto-run (estimate).
   - CameraScripts.lua TriggerNow: six locals, not a table a decision: ~1.2 KB/s walking.
-  Measured: (the next walkreal run; it now also logs the minimap's parts and one walk's time.)
+  Measured 2026-12-05 run qe6ae (Ashenvale, Forever, 0112b000): zoom speed writes 25 -> 10 (cvar lines);
+  Camera script watcher 0.037 -> 0.025 ms a frame (still 14.9 KB/s); the director guard awake "not quiet"
+  30.5/s walking, not "script" (fix 3 not exercised here; 0.030 ms); walking 0.422 -> 0.416 in all, the minimap
+  fading in the standing window this time. The minimap: 1553 parts under MinimapCluster, 1543 under Minimap,
+  0 ignoring its alpha; one walk 4.4-4.6 ms. So a fade still costs one 4.4 ms walk (UpdateFrames worst 8.96):
+  the 800-part cap holds only between frames (Walk's entry), not in a frame's own child loop. Open: that walk
+  (resumable over frames, or the cap in the loops), the watcher's 15 KB/s, the guard's "not quiet" walking,
+  minimapZoom written 13 times in the run (who: not known).
 
 - 2026-12-05 (/perf, row 49), not built: (1) the camera director's guard awake through fights and a busy pace (RestNo's "fight", "not quiet": 0.50 calls a frame), on a 0.1 s timer step instead: ~0.010-0.013 ms a frame, risk: a fight start seen by UnitAffectingCombat alone, glide/emote 0.1 s late; (2) its "mouse on the camera" stay-awake (0.171 a frame, ~0.003); (3) the rest's other parts at 0.25 s in a fight with only the ready icons' 0.1 s due (~0.010-0.018); (4) the top-level frame walk ({ UIParent:GetChildren() } every list round, ~8.6 KB, ~1.9 KB/s) skipped on an unchanged child count, a full walk every 6th round; (5) hover answers aged when the mouse moved (spikes only, 1.1-1.4 ms); (6) CutLines' closures and line tables (~4 KB/s, unconfirmed); (7) the detached walk paused mid-root at a ms budget (spikes; per-depth tables must not bring fix 22's garbage back).
 
