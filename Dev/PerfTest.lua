@@ -5667,6 +5667,68 @@ ns.TestKit.Define({
 				r:Verdict(starts > 0, "the fight start's parts in the recording")
 				r:Log(("ANSWER CVar write lines %d, fight start lines %d"):format(counts, starts))
 			end },
+		-- The Profiler's on-screen readout (ProfilerPage.lua, Show on screen),
+		-- in CineMode: shown, the game's figures (All addons = overall / app,
+		-- as the AddOn list's Current CPU; Cinematic = addon / app), hidden
+		-- again by its switch. Offline: Tools/offline/profilerreadout.lua.
+		{ key = "readout", title = "the Profiler's CPU readout on screen, in CineMode", seconds = 12, handsOff = true,
+			run = function(r)
+				local metric = ns.ProfileGameMetric
+				if not (metric and metric("app", "RecentAverageTime")) then
+					return r:Skip("the game's profiler isn't on this client")
+				end
+				if not ns.ProfilerReadoutShow then return r:Fail("no ns.ProfilerReadoutShow (ProfilerPage.lua)") end
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				r:Set("enabled", true)
+				r:Set("fadeUI", true)
+				r:Set("profilerPage", true)
+				r:Set("profilerReadout", true)
+				r:Set("profilerReadoutAt", false)
+				ns.ProfilerReadoutShow()
+				local readout = _G.CinematicCPUReadout
+				r:Verdict(readout and readout:IsShown(), "shown at once when its switch goes on")
+				local cine = Within(r, 8, function() return ns.lastCinematic end)
+				r:Log(("in CineMode %s"):format(tostring(cine)))
+				local function Figures()
+					local text = readout and readout.text:GetText() or ""
+					return tonumber(text:match("All addons |cffffd100([%d%.]+)%%")),
+						tonumber(text:match("Cinematic |cffffd100([%d%.]+)%%")), text
+				end
+				-- (The game's figures read the moment the readout writes, in the
+				-- same frame: run 1, q72a0, read them 1.2 s later just after
+				-- CineMode came on, the figures climbing, and Cinematic 11.6%
+				-- against 16.63% failed a right readout.)
+				local gameAll, gameOurs, app
+				local hooked = readout and readout.text
+				if hooked then
+					hooksecurefunc(hooked, "SetText", function()
+						if not r.readoutWatch then return end
+						app = metric("app", "RecentAverageTime") or 0
+						gameAll = app > 0 and (metric("overall", "RecentAverageTime") or 0) * 100 / app or 0
+						gameOurs = app > 0 and (metric("addon", "RecentAverageTime") or 0) * 100 / app or 0
+					end)
+				end
+				r.readoutWatch = true
+				Within(r, 4, function() return gameAll ~= nil and Figures() ~= nil end)
+				r.readoutWatch = nil
+				local all, ours, text = Figures()
+				r:Log(("readout %q; the game as it wrote: all addons %s%%, Cinematic %s%%, frame %s ms"):format(text,
+					tostring(gameAll), tostring(gameOurs), tostring(app)))
+				r:Verdict(all ~= nil and ours ~= nil, "it shows both figures")
+				-- (Shown to one decimal: within 0.06 of the game's.)
+				r:Verdict(all and gameAll and math.abs(all - gameAll) <= 0.06,
+					("All addons %s%% is the game's Current CPU (%s%%)"):format(tostring(all), tostring(gameAll)))
+				r:Verdict(ours and gameOurs and math.abs(ours - gameOurs) <= 0.06,
+					("Cinematic %s%% is its share of the frame (%s%%)"):format(tostring(ours), tostring(gameOurs)))
+				local alpha = readout and readout:GetEffectiveAlpha() or 0
+				r:Verdict(readout and readout:IsVisible() and alpha > 0.9,
+					("seen on screen (visible %s, alpha %.2f, CineMode %s)"):format(tostring(readout and
+					readout:IsVisible()), alpha, tostring(ns.lastCinematic)))
+				r:Shot("the CPU readout, top middle")
+				r:Set("profilerReadout", false)
+				ns.ProfilerReadoutShow()
+				r:Verdict(not readout:IsShown(), "hidden at once when its switch goes off")
+			end },
 	},
 	putBack = function()
 		ns.perfOld = nil

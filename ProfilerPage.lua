@@ -285,11 +285,84 @@ local saver = CreateFrame("Frame")
 saver:RegisterEvent("PLAYER_LOGOUT")
 saver:SetScript("OnEvent", Save)
 
+-- The readout: the newest sample as one line of text on screen, so it's seen
+-- without the settings open (the game's AddOn list shows its figure only while
+-- open). Its switch is on the page, which gates it. All addons is the game's
+-- own "Current CPU" (overall / app, Blizzard_AddOnList GetOverallMetric);
+-- Cinematic is the page's Now (addon / app). Made the first time it's turned on;
+-- written by the sampler once a second: one SetText, no work a frame.
+ns.DEFAULTS.profilerReadout = false   -- the readout's switch
+ns.DEFAULTS.profilerReadoutAt = false -- where it was dragged { x, y } (its top left), else false: top middle
+local readout
+local function ReadoutOn()
+	return PageOn() and ns.db.profilerReadout and true or false
+end
+local function PlaceReadout()
+	readout:ClearAllPoints()
+	local at = ns.db.profilerReadoutAt
+	if type(at) == "table" and type(at.x) == "number" and type(at.y) == "number" then
+		readout:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", at.x, at.y)
+	else
+		readout:SetPoint("TOP", UIParent, "TOP", 0, -40)
+	end
+end
+local function MakeReadout()
+	readout = CreateFrame("Frame", "CinematicCPUReadout", UIParent)
+	readout:SetSize(220, 22)
+	readout:SetFrameStrata("HIGH")
+	readout:SetClampedToScreen(true)
+	readout:SetMovable(true)
+	readout:EnableMouse(true)
+	readout:RegisterForDrag("LeftButton")
+	readout:Hide()
+	local back = readout:CreateTexture(nil, "BACKGROUND")
+	back:SetAllPoints()
+	back:SetColorTexture(0, 0, 0, 0.5)
+	readout.text = readout:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	readout.text:SetPoint("CENTER")
+	readout.text:SetText(L["CPU: waiting for the first sample"])
+	readout:SetScript("OnDragStart", readout.StartMoving)
+	readout:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		local scale = self:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		ns.GetDB().profilerReadoutAt = { x = (self:GetLeft() or 0) * scale, y = (self:GetTop() or 0) * scale }
+		PlaceReadout()
+	end)
+	readout:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText(L["CPU use"], 1, 0.82, 0)
+		GameTooltip:AddLine(L["All addons: the game's Current CPU, as in its AddOn list. Cinematic: its own " ..
+			"share, as on the Profiler page. Updated once a second."], 1, 1, 1, true)
+		GameTooltip:AddLine(L["Drag to move."], 0.7, 0.7, 0.7)
+		GameTooltip:Show()
+	end)
+	readout:SetScript("OnLeave", GameTooltip_Hide)
+	PlaceReadout()
+end
+-- Shown or hidden as its switch and the page's say (the switches call it too).
+local function ShowReadout()
+	local on = ReadoutOn()
+	if on and not readout then
+		MakeReadout()
+	end
+	if readout then
+		readout:SetShown(on)
+	end
+	return on
+end
+ns.ProfilerReadoutShow = ShowReadout
+local function WriteReadout(addon, all, app)
+	readout.text:SetText(L["All addons |cffffd100%.1f%%|r   Cinematic |cffffd100%.1f%%|r"]:format(Share(all, app),
+		Share(addon, app)))
+	readout:SetWidth(readout.text:GetStringWidth() + 16)
+end
+
 local function Sample()
 	if not restored then
 		Restore()
 	end
 	if not PageOn() then
+		if readout and readout:IsShown() then readout:Hide() end
 		return
 	end
 	local metric = ns.ProfileGameMetric
@@ -298,7 +371,11 @@ local function Sample()
 	if not Sensible(addon, app) then
 		return
 	end
-	Push(addon, app, metric("overall", "RecentAverageTime") or 0, CurrentState(), ns.activeCam, time())
+	local all = metric("overall", "RecentAverageTime") or 0
+	Push(addon, app, all, CurrentState(), ns.activeCam, time())
+	if ShowReadout() then
+		WriteReadout(addon, all, app)
+	end
 	if onSample then
 		onSample()
 	end
@@ -466,7 +543,10 @@ function ns.CreateProfilerPanel(kit)
 	local Refresh -- (made with the body, below)
 	local switch = kit.PageSwitch(content, "profilerPage", L["Enable Page"],
 		L["Turn on to track and record the addon's CPU use."], intro,
-		function() if Refresh then Refresh() end end)
+		function()
+			ShowReadout()
+			if Refresh then Refresh() end
+		end)
 
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
@@ -617,6 +697,14 @@ function ns.CreateProfilerPanel(kit)
 	local clear = Button(L["Clear all data"], 130, L["Clears the graph's samples and the last recording, " ..
 		"here and in what's saved."], function() ns.ShowPopup("CINEMATIC_PROFILER_CLEAR") end)
 	clear:SetPoint("TOPRIGHT", content, "TOPRIGHT", -16, -14)
+	-- Show on screen, beside the switch: the readout (above).
+	local onScreen = kit.Check(content, "profilerReadout", L["Show on screen"],
+		L["Shows the CPU use on screen as you play: all addons, and Cinematic. Drag it to move it."],
+		function(value)
+			ns.GetDB().profilerReadout = value
+			ShowReadout()
+		end)
+	onScreen:SetPoint("LEFT", switch.Text or switch.text or switch, "RIGHT", 24, 0)
 
 	-- The graph, and its figures under it in tiles.
 	local graphHeader = kit.Header(content, L["The game's figure, the last five minutes"], switch, -16)
