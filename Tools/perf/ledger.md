@@ -137,7 +137,12 @@ Tools/perf/reports/.
   of the minimap's parts where the whole one went over 1366 (7.3 ms in all, not 3.8): a stack of all of a
   frame's children first went into many more of them before the cap. Fixed the same day: one kept list of
   children per depth, gone into in Walk's order; the offline check now pins the parts visited and found the
-  same as the whole walk's, a tree over the cap too. Measured: (the next walkreal run.)
+  same as the whole walk's, a tree over the cap too. Measured run q6853 (c2e317a9): the same parts, MinimapCluster
+  1390 and Minimap 1380, 0 found; whole 3.80 / 3.41 ms -> split 3.16 / 2.61 ms in all, at most 1.5 a frame in
+  play. The minimap didn't fade in that run's windows: its in-play frame not seen yet (UpdateFrames worst 3.85).
+  Walking leads seen there (Ashenvale, 0-3 plates, walking 0.443 ms): Minimap sweep (NodeSweep.lua:1660) 0.050 ms
+  and 106 KB/s walking (28 standing); Camera script watcher 0.059 ms, 16 KB/s; Enemies in yd fade 0.056 ms,
+  15 KB/s, 30 runs a second walking.
 
 - 2026-12-05 (/perf, row 49), not built: (1) the camera director's guard awake through fights and a busy pace (RestNo's "fight", "not quiet": 0.50 calls a frame), on a 0.1 s timer step instead: ~0.010-0.013 ms a frame, risk: a fight start seen by UnitAffectingCombat alone, glide/emote 0.1 s late; (2) its "mouse on the camera" stay-awake (0.171 a frame, ~0.003); (3) the rest's other parts at 0.25 s in a fight with only the ready icons' 0.1 s due (~0.010-0.018); (4) the top-level frame walk ({ UIParent:GetChildren() } every list round, ~8.6 KB, ~1.9 KB/s) skipped on an unchanged child count, a full walk every 6th round; (5) hover answers aged when the mouse moved (spikes only, 1.1-1.4 ms); (6) CutLines' closures and line tables (~4 KB/s, unconfirmed); (7) the detached walk paused mid-root at a ms budget (spikes; per-depth tables must not bring fix 22's garbage back).
 
