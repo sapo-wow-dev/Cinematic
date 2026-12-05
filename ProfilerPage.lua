@@ -697,14 +697,17 @@ function ns.CreateProfilerPanel(kit)
 	local clear = Button(L["Clear all data"], 130, L["Clears the graph's samples and the last recording, " ..
 		"here and in what's saved."], function() ns.ShowPopup("CINEMATIC_PROFILER_CLEAR") end)
 	clear:SetPoint("TOPRIGHT", content, "TOPRIGHT", -16, -14)
-	-- Show on screen, beside the switch: the readout (above).
+	-- Show on screen, on the title's row left of Clear all data: the readout
+	-- (above). (Beside the switch it sat alone under the title: the page switch
+	-- moves up beside the title, its label hidden. The user's shot, 2026-12-05.)
 	local onScreen = kit.Check(content, "profilerReadout", L["Show on screen"],
 		L["Shows the CPU use on screen as you play: all addons, and Cinematic. Drag it to move it."],
 		function(value)
 			ns.GetDB().profilerReadout = value
 			ShowReadout()
 		end)
-	onScreen:SetPoint("LEFT", switch.Text or switch.text or switch, "RIGHT", 24, 0)
+	local onScreenText = onScreen.Text or onScreen.text
+	onScreen:SetPoint("RIGHT", clear, "LEFT", -((onScreenText and onScreenText:GetStringWidth() or 90) + 20), 0)
 
 	-- The graph, and its figures under it in tiles.
 	local graphHeader = kit.Header(content, L["The game's figure, the last five minutes"], switch, -16)

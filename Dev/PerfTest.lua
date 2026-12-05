@@ -5725,6 +5725,54 @@ ns.TestKit.Define({
 					("seen on screen (visible %s, alpha %.2f, CineMode %s)"):format(tostring(readout and
 					readout:IsVisible()), alpha, tostring(ns.lastCinematic)))
 				r:Shot("the CPU readout, top middle")
+				-- Its switch on the page: on the title's row (beside the page
+				-- switch's knob), left of Clear all data, over nothing. (Run 2's
+				-- build put it alone under the title: the user's shot, 2026-12-05.)
+				pcall(ns.OpenOptions, "Profiler")
+				-- (r:Set writes the setting, not the page's boxes: run 3's shot,
+				-- q0366, showed Show on screen unticked with the readout up.)
+				if ns.RefreshOptions then ns.RefreshOptions() end
+				r:Sleep(1)
+				local found = {}
+				local function Walk(frame)
+					for _, child in ipairs({ frame:GetChildren() }) do
+						-- (The page switch shows as the header's knob toggle; its box
+						-- hides: Options.lua RegisterPageSwitch.)
+						if child.knob and child.key == "profilerPage" and child:IsVisible() then
+							found.profilerPage = child
+						elseif child.settingKey == "profilerReadout" then
+							if child:IsVisible() then found.profilerReadout = child end
+						elseif child.GetText and child:IsVisible() and child:GetText() == ns.L["Clear all data"] then
+							found.clear = child
+						end
+						Walk(child)
+					end
+				end
+				if SettingsPanel then Walk(SettingsPanel) end
+				local box, page, clear = found.profilerReadout, found.profilerPage, found.clear
+				r:Log(("on the page: Show on screen %s, page switch %s, Clear all data %s"):format(tostring(box ~= nil),
+					tostring(page ~= nil), tostring(clear ~= nil)))
+				if box and page and clear then
+					local _, boxY = box:GetCenter()
+					local _, pageY = page:GetCenter()
+					local _, clearY = clear:GetCenter()
+					local label = box.Text or box.text
+					local labelRight = label and label:GetRight() or box:GetRight()
+					r:Verdict(math.abs(boxY - pageY) <= 8 and math.abs(boxY - clearY) <= 8,
+						("Show on screen on the title's row (y %.0f, page switch %.0f, Clear all data %.0f)"):format(boxY,
+						pageY, clearY))
+					r:Verdict(labelRight <= clear:GetLeft() and box:GetLeft() > page:GetRight(),
+						("between the switch and Clear all data (its label ends %.0f, Clear starts %.0f)"):format(
+						labelRight, clear:GetLeft()))
+					r:Verdict(box:GetChecked() and true or false, "Show on screen ticked, as the setting is (on)")
+					local hits = r:Overlaps(box, SettingsPanel, { label })
+					r:Verdict(#hits == 0, "Show on screen overlaps nothing" .. (#hits > 0 and (": " ..
+						table.concat(hits, "; ")) or ""))
+				else
+					r:Verdict(false, "Show on screen, the page switch and Clear all data found on the Profiler page")
+				end
+				r:Shot("the Profiler page's top row", { behind = SettingsPanel })
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 				r:Set("profilerReadout", false)
 				ns.ProfilerReadoutShow()
 				r:Verdict(not readout:IsShown(), "hidden at once when its switch goes off")
