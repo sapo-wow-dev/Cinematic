@@ -113,12 +113,63 @@ local function OpenOurs(r)
 	State(r, "our page open")
 end
 
+-- The game's binding manager (InputBindingManager.lua:38-45 writes
+-- currentCoreBindingActive only after reading it: written once under an
+-- addon's taint, it may stay so, and every later binding change then calls
+-- the gamepad action bar's listener, MainActionBarFrame.lua:373, tainted).
+-- Logs the stack (each set, core or not, slot still the game's or not),
+-- currentCoreBindingActive and its taint. Returns whether all is the game's.
+local function Bindings(r, label)
+	local m = _G.GamepadSharedUtility and _G.GamepadSharedUtility.InputBindingManager
+	if not m then r:Log(label .. ": no InputBindingManager") return false end
+	local clean = true
+	local function Secure(t, k)
+		local ok, secure, owner = pcall(issecurevariable, t, k)
+		if not ok then return "?" end
+		if not secure then clean = false end
+		return secure and "game" or ("TAINTED by " .. tostring(owner))
+	end
+	local parts = {}
+	for i, set in ipairs(m.bindingSetStack or {}) do
+		parts[#parts + 1] = ("%d %s%s (%s)"):format(i, tostring(set.name or set.debugName or "?"),
+			set.treatBindsAsCore and " core" or "", Secure(m.bindingSetStack, i))
+	end
+	local ok, only = pcall(m.IsOnlyCoreBindingSetActive, m)
+	r:Log(("%s: currentCoreBindingActive %s (%s), core only now %s, assume core %s, listeners %d, stack [%s]"):format(
+		label, tostring(m.currentCoreBindingActive), Secure(m, "currentCoreBindingActive"),
+		ok and tostring(only) or "error", tostring(m.assumeCoreBindingsUsable),
+		#(m.coreBindingListenerFunctions or {}), table.concat(parts, "; ")))
+	return clean
+end
+
+-- The forbidden / blocked events since mark, logged; how many.
+local function CaughtSince(r, mark, label)
+	for i = mark, #caught do
+		local c = caught[i]
+		r:Log(("caught %s: addon %s, function %s\n%s"):format(c.event, c.addon, c.fn, c.stack))
+	end
+	local n = #caught - mark + 1
+	r:Log(("%s: %d forbidden/blocked event(s)"):format(label, n))
+	return n
+end
+
+-- The game's menu (MenuUtil) open, or our own small one (the minimap
+-- button's, with the gamepad UI on).
+local function GameMenuUp()
+	local manager = _G.Menu and _G.Menu.GetManager and _G.Menu.GetManager()
+	return manager and manager.GetOpenMenu and manager:GetOpenMenu() ~= nil or false
+end
+local function PadMenuUp()
+	return _G.CinematicMinimapPadMenu and _G.CinematicMinimapPadMenu:IsShown() or false
+end
+
 ns.TestKit.Define({
 	name = "padclose",
 	key = "padCloseTest",
 	title = "Settings closed with the controller",
 	about = "closing Settings with the controller: does the game block its gamepad call and blame Cinematic (Forever)",
 	needs = "WoW Forever, the gamepad UI on, your controller",
+	gamepad = true,
 	files = { "Options.lua", "Frames.lua", "Style/ActionBarStyle.lua" },
 	context = function()
 		return ("gamepad UI %s, BugGrabber %s, BugSack %s, SmartNavigation %s"):format(
@@ -147,6 +198,7 @@ ns.TestKit.Define({
 			end
 			State(r, "start")
 			Scan(r, "taint at the start")
+			Bindings(r, "bindings at the start")
 			r:Require(PadUI(), "the gamepad UI is on")
 		end },
 		{ key = "game", title = "the game's own page, closed with the controller", run = function(r)
@@ -181,6 +233,41 @@ ns.TestKit.Define({
 			State(r, "after your clicks")
 			Scan(r, "taint, after your clicks")
 			CloseByPad(r, "our page, a box clicked")
+		end },
+		-- Discord 2026-12-05, same player on v2.1.41: blocked on our minimap
+		-- menu's open (MinimapButton.lua > MenuUtil > AddBindingSet), its
+		-- close by clicking off (Menu.lua:69 GLOBAL_MOUSE_DOWN), then on the
+		-- game's own keys (TOGGLEGAMEMENU, OPENCHAT) till a reload. Run qd4ff
+		-- had it here (the game's menu from our click, closed by a click off:
+		-- forbidden, then OPENCHAT forbidden too); a C_Timer.After(0,
+		-- ToggleGameMenu) wasn't clean either (3 forbidden), a plain frame of
+		-- ours was (0, the binding stack untouched). Since then, with the
+		-- gamepad UI on, the button's menu is our own small window: this pins
+		-- it. Queue "start menu" on a fresh /reload.
+		{ key = "menu", title = "our minimap menu, closed by clicking off it", run = function(r)
+			r:Require(PadUI(), "the gamepad UI is on")
+			local button = _G.CinematicMinimapButton
+			r:Require(button and button:GetScript("OnClick") and true or false, "the minimap button is made")
+			r:Require(ns.ProfileChosen() and ns.GetDB().enabled and true or false,
+				"Cinematic is on with a profile (the menu needs it)")
+			local mark = #caught + 1
+			button:GetScript("OnClick")(button, "LeftButton")
+			r:Sleep(1)
+			r:Log(("game's menu open %s, our menu open %s, minimap button shown %s"):format(
+				tostring(GameMenuUp()), tostring(PadMenuUp()), tostring(button:IsShown())))
+			r:Verdict(PadMenuUp() and not GameMenuUp(), "with the gamepad UI on, the button opens our own menu, not the game's")
+			local cleanOpen = Bindings(r, "our menu open")
+			local m = _G.GamepadSharedUtility and _G.GamepadSharedUtility.InputBindingManager
+			r:Verdict(m and #(m.bindingSetStack or {}) == 0 or false, "our menu put nothing on the gamepad binding stack")
+			local nOpen = CaughtSince(r, mark, "our menu's open")
+			local mark2 = #caught + 1
+			r:WaitFor("Click on the game world, away from the menu, to close it",
+				{ check = function() return not PadMenuUp() and not GameMenuUp() end })
+			r:Sleep(1)
+			local cleanClose = Bindings(r, "our menu closed")
+			local nClose = CaughtSince(r, mark2, "our menu's close")
+			r:Verdict(nOpen == 0 and cleanOpen, "our menu's open blocked nothing and left the bindings the game's")
+			r:Verdict(nClose == 0 and cleanClose, "our menu's close blocked nothing and left the bindings the game's")
 		end },
 	},
 })

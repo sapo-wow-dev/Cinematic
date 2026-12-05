@@ -195,6 +195,88 @@ local function KeepOffEdges(menu)
 	end
 end
 
+-- WoW Forever's gamepad UI: the game's menu system (MenuUtil) opened from our
+-- click puts its gamepad bindings on the game's binding stack under our
+-- taint, and the menu's close then has the game's gamepad action bar call
+-- the protected SetPreferredGamepadInteractTarget, blocked and blamed on
+-- Cinematic; after it even the game's own Escape and chat keys are blocked
+-- until a reload (Discord 2026-12-05, v2.1.41; /cine debug padclose menu,
+-- run qd4ff). A plain frame of ours stays out of the gamepad bindings (same
+-- run, step timer: 0 blocked, the stack untouched), so with the gamepad UI on
+-- the menu is this small window instead. (Not in UISpecialFrames: that's
+-- the game's table, read on every Escape.)
+local function PadUIOn()
+	local input = _G.InputUtil
+	return input and input.IsGamepadUIEnabled and input.IsGamepadUIEnabled() == true or false
+end
+
+local padMenu
+local function MakePadMenu()
+	local f = CreateFrame("Frame", "CinematicMinimapPadMenu", UIParent, "BackdropTemplate")
+	f:SetFrameStrata("DIALOG")
+	f:SetClampedToScreen(true)
+	f:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+		insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+	f:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+	ns.SkinWindow(f)
+	f:Hide()
+	local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	title:SetPoint("TOPLEFT", 12, -10)
+	title:SetText("Cinematic")
+	local check = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+	check:SetSize(24, 24)
+	check:SetPoint("TOPLEFT", title, "BOTTOMLEFT", -4, -4)
+	ns.SkinCheck(check)
+	local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	label:SetPoint("LEFT", check, "RIGHT", 2, 0)
+	label:SetText(L["CineMode"])
+	check:SetScript("OnClick", function(self)
+		if ns.CineOutForFight() then
+			ns.Print(L["CineMode comes back once the fight is over (Exit CineMode is set to In combat)."])
+		else
+			Cinematic_ToggleCineMode()
+		end
+		self:SetChecked(ns.IsCineModeOn() and not ns.CineOutForFight())
+		-- (Turned on: closes with the rest of the UI, as the menu did.)
+		if ns.IsCineModeOn() then f:Hide() end
+	end)
+	local why = ns.PanelButton(f)
+	why:SetSize(190, 22)
+	why:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 4, -4)
+	why:SetText(L["Why Is It Showing/Hiding?"])
+	why:SetScript("OnClick", function()
+		f:Hide()
+		ns.ToggleWhyWindow()
+	end)
+	-- Closes on a click anywhere outside it (the menu's way), listened for
+	-- only while it's up.
+	f:SetScript("OnEvent", function(self)
+		-- (Not on the button itself: its own click toggles it.)
+		if not self:IsMouseOver() and not (button and button:IsMouseOver()) then self:Hide() end
+	end)
+	f:SetScript("OnShow", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
+	f:SetScript("OnHide", function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)
+	f.check, f.why = check, why
+	return f
+end
+
+local function ShowPadMenu()
+	padMenu = padMenu or MakePadMenu()
+	if padMenu:IsShown() then padMenu:Hide() return end
+	padMenu.check:SetChecked(ns.IsCineModeOn() and not ns.CineOutForFight())
+	local showWhy = ns.ToggleWhyWindow and ns.WhyPageOn() and true or false
+	padMenu.why:SetShown(showWhy)
+	padMenu:SetSize(214, showWhy and 86 or 60)
+	local x, y = GetCursorPosition()
+	local scale = padMenu:GetEffectiveScale()
+	padMenu:ClearAllPoints()
+	padMenu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+	padMenu:Show()
+	KeepOffEdges(padMenu)
+end
+ns.ShowMinimapPadMenu = ShowPadMenu -- (/cine debug padclose padmenu)
+
 local function ShowMenu(owner)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) then
 		-- No menu system on this client: the settings, which have it all.
@@ -206,6 +288,10 @@ local function ShowMenu(owner)
 	-- settings open instead of an empty menu.
 	if not (ns.ProfileChosen() and ns.GetDB().enabled) then
 		ns.OpenOptions()
+		return
+	end
+	if PadUIOn() then
+		ShowPadMenu()
 		return
 	end
 	local menu = ns.ContextMenu(owner, function(_, root)

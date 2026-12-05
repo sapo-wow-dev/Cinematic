@@ -348,6 +348,31 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
     source = "memory: settings-open-gamepad-blocked-line",
   },
   {
+    id = "gamepad-menu-from-our-click",
+    status = "fixed",
+    title = "Forever gamepad UI: the minimap button's menu (MenuUtil) closed by a click off it, SetPreferredGamepadInteractTarget forbidden, then the game's own keys too till /reload",
+    match = {
+      all = { "SetPreferredGamepadInteractTarget" },
+      any = { "Blizzard_Menu/Menu.lua" },
+    },
+    why = {
+      call = "SetPreferredGamepadInteractTarget in GamepadMainActionBarFrame:UpdateInteractIcons (MainActionBarFrame.lua:373), on every gamepad binding stack change",
+      caller = "the game's InputBindingManager (RemoveSet / AddBindingSet > CheckCoreBindingActive), from Menu.lua:69 GLOBAL_MOUSE_DOWN closing our menu, later from OPENCHAT / TOGGLEGAMEMENU",
+      path = "MinimapButton.lua ShowMenu > ns.ContextMenu > MenuUtil.CreateContextMenu from our click: the menu's gamepad binding group is made under our taint; its close and every later binding change then run tainted",
+      rule = "a Blizzard_Menu opened from addon code with Forever's gamepad UI on leaves the gamepad binding system blamed on the addon till /reload; a plain addon frame touches no binding set",
+      pattern = "MenuUtil / ns.ContextMenu opened from our code outside Settings with the gamepad UI on",
+    },
+    dont = "With the gamepad UI on, don't open the game's menu system from a click of ours out in the world; use a plain frame (MinimapButton.lua ShowPadMenu). C_Timer.After(0, BlizzardFn) is NOT a clean route (qd4ff: ToggleGameMenu from a timer, 3 forbidden).",
+    fix = "2026-12-05: with InputUtil.IsGamepadUIEnabled(), the minimap button's left-click menu is our own small window (CineMode box, Why button), closed by a click off it; /cine debug padclose menu pins it",
+    engine = { "forever.gamepad.menuutil-from-addon-taints-bindings" },
+    seen = { "2026-11-30", "2026-12-05" },
+    example = [[ADDON_ACTION_FORBIDDEN: SetPreferredGamepadInteractTarget()
+[Blizzard_GamepadActionBars/MainActionBarFrame.lua]:373: in function 'UpdateInteractIcons'
+[Blizzard_GamepadSharedUtility/InputBindingStack/InputBindingManager.lua]:190: in function 'RemoveSet'
+[Blizzard_Menu/Menu.lua]:69: in function <Blizzard_Menu/Menu.lua:60>]],
+    source = "Discord bugs thread 2026-11-30 / 2026-12-05 (v2.1.36, v2.1.41); test queue qd4ff",
+  },
+  {
     id = "settings-list-tainted-escape-options",
     status = "fixed",
     title = "Escape > Options in a fight: every settings row blocked (left list tainted by an earlier open of ours)",
