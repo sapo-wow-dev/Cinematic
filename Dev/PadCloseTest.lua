@@ -269,5 +269,39 @@ ns.TestKit.Define({
 			r:Verdict(nOpen == 0 and cleanOpen, "our menu's open blocked nothing and left the bindings the game's")
 			r:Verdict(nClose == 0 and cleanClose, "our menu's close blocked nothing and left the bindings the game's")
 		end },
+		-- The player's Settings blocks (OpenOptions from the button's
+		-- right-click, the window's close, Escape, chat) all came after a
+		-- blocked menu close in the same session (their log, 00:50:44 on);
+		-- run qd5a6 had our Settings open and controller close clean on a
+		-- fresh session. Their whole way, on the fixed menu: the button's
+		-- menu opened and shut, then right-click to Settings, closed with the
+		-- controller. Queue "start settings" on a fresh /reload.
+		{ key = "settings", title = "the button's menu, then its right-click to Settings, closed with the controller", run = function(r)
+			r:Require(PadUI(), "the gamepad UI is on")
+			local button = _G.CinematicMinimapButton
+			r:Require(button and button:GetScript("OnClick") and true or false, "the minimap button is made")
+			r:Require(ns.ProfileChosen() and ns.GetDB().enabled and true or false,
+				"Cinematic is on with a profile (the menu needs it)")
+			local mark = #caught + 1
+			button:GetScript("OnClick")(button, "LeftButton")
+			r:Sleep(1)
+			r:Verdict(PadMenuUp() and not GameMenuUp(), "the button opens our own menu")
+			button:GetScript("OnClick")(button, "LeftButton") -- (a second click shuts it)
+			r:Sleep(0.5)
+			r:Verdict(not PadMenuUp(), "a second click on the button shuts it")
+			local cleanMenu = Bindings(r, "after our menu")
+			local nMenu = CaughtSince(r, mark, "our menu, open and shut")
+			r:Verdict(nMenu == 0 and cleanMenu, "our menu blocked nothing and left the bindings the game's")
+			local mark2 = #caught + 1
+			button:GetScript("OnClick")(button, "RightButton")
+			r:WaitFor("Opening Cinematic's settings", { handsOff = true, check = Shown, seconds = 5 })
+			r:Sleep(1)
+			State(r, "settings open from the button")
+			local cleanOpen = Bindings(r, "settings open from the button")
+			local nOpen = CaughtSince(r, mark2, "settings open from the button")
+			r:Verdict(nOpen == 0 and cleanOpen, "the button's right-click opened Settings with nothing blocked")
+			CloseByPad(r, "settings from the button")
+			r:Verdict(Bindings(r, "after the close"), "after the close the bindings are the game's")
+		end },
 	},
 })

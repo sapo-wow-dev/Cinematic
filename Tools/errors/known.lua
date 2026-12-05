@@ -363,7 +363,7 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
       pattern = "MenuUtil / ns.ContextMenu opened from our code outside Settings with the gamepad UI on",
     },
     dont = "With the gamepad UI on, don't open the game's menu system from a click of ours out in the world; use a plain frame (MinimapButton.lua ShowPadMenu). C_Timer.After(0, BlizzardFn) is NOT a clean route (qd4ff: ToggleGameMenu from a timer, 3 forbidden).",
-    fix = "2026-12-05: with InputUtil.IsGamepadUIEnabled(), the minimap button's left-click menu is our own small window (CineMode box, Why button), closed by a click off it; /cine debug padclose menu pins it",
+    fix = "2026-12-05: with InputUtil.IsGamepadUIEnabled(), the minimap button's left-click menu is our own small window (CineMode box, Why button), closed by a click off it; /cine debug padclose menu pins it. The player's Settings blocks (OpenOptions from the right-click, the close, Escape, chat) came after the menu's in the same session: on the fixed menu that whole way is clean (padclose settings, run qb8ae 10/10, 0 blocked), so no Settings change",
     engine = { "forever.gamepad.menuutil-from-addon-taints-bindings" },
     seen = { "2026-11-30", "2026-12-05" },
     example = [[ADDON_ACTION_FORBIDDEN: SetPreferredGamepadInteractTarget()

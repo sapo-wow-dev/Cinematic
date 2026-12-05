@@ -1383,7 +1383,7 @@ return {
     fails = { "MenuUtil.CreateContextMenu from an addon click with the gamepad UI on", "C_Timer.After(0, BlizzardFn) to run the game's function clean" },
     status = "tested",
     tested = "2026-12-05",
-    proof = "test queue run qd4ff (padclose timer, menu, after)",
+    proof = "test queue run qd4ff (padclose timer, menu, after); with a plain menu instead, the button's right-click Settings.OpenToCategory and a controller close blocked nothing: qb8ae (padclose settings) 10/10",
     source = "Dev/PadCloseTest.lua",
   },
   {
