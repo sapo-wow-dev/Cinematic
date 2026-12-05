@@ -167,6 +167,11 @@ Tools/perf/reports/.
   Not the same place as q9bdd (0.067 ms), so the drop is not this fix alone. Walking's biggest part now:
   Plates/PlateLayout.lua hook UpdateAnchors 0.021 -> 0.118 ms, 5.5 -> 39.1 KB/s, 33 a second (its SetPoint hook
   66 -> 465 a second): not dug into yet.
+  Dug in (layoutpass bench, bf506605): all the hook's garbage was the debuffs hung on the bar: Loops rebuilt
+  the bar's and the cast bars' frame's anchors from the recipe every pass (24 paths searched, new tables).
+  Fixed 1a0728c2: kept per frame till the recipe, unit frame or its plate changes; one seen table, one hang
+  table (ns.perfOld.layoutAnchors the old). Bench 0.74 -> 0.005 KB a pass. Expected walking: most of the
+  39 KB/s, and part of 0.118 ms a frame (how much of a pass's time the check was in game: not known).
 
 - 2026-12-05 (/perf, row 49), not built: (1) the camera director's guard awake through fights and a busy pace (RestNo's "fight", "not quiet": 0.50 calls a frame), on a 0.1 s timer step instead: ~0.010-0.013 ms a frame, risk: a fight start seen by UnitAffectingCombat alone, glide/emote 0.1 s late; (2) its "mouse on the camera" stay-awake (0.171 a frame, ~0.003); (3) the rest's other parts at 0.25 s in a fight with only the ready icons' 0.1 s due (~0.010-0.018); (4) the top-level frame walk ({ UIParent:GetChildren() } every list round, ~8.6 KB, ~1.9 KB/s) skipped on an unchanged child count, a full walk every 6th round; (5) hover answers aged when the mouse moved (spikes only, 1.1-1.4 ms); (6) CutLines' closures and line tables (~4 KB/s, unconfirmed); (7) the detached walk paused mid-root at a ms budget (spikes; per-depth tables must not bring fix 22's garbage back).
 
