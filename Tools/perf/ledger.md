@@ -152,7 +152,12 @@ Tools/perf/reports/.
     walking expected (how many dots were heard walking: not known).
   - Effects.lua NearUpdate: a fade stepped at most 30 times a second between looks: 121 -> 43 steps a 2 s fade
     at 80 fps, the level within 0.017 of the old (Tools/offline/nearstep.lua): ~0.03 ms a frame, ~9 KB/s walking.
-  Measured: (the next walkreal run.)
+  Measured run q9bdd (ed04ce53, plus other sessions' uncommitted edits to the same fade and sweep files loaded):
+  the zoom ease back 48 -> 9 cameraZoomSpeed writes; Camera script watcher 0.059 -> 0.020 ms a frame, 16 -> 13
+  KB/s. Minimap sweep: not among the 20 biggest parts either window (was 0.050 ms, 106 KB/s); whether it heard
+  dots there: not known. Enemies in yd fade NOT better: 0.067 ms, 16 KB/s, 48.7 runs a second walking (skipped
+  frames count as runs); what a step costs now, and whether the other session's change to the same look moved
+  it: not known (no split of its steps logged).
 
 - 2026-12-05 (/perf, row 49), not built: (1) the camera director's guard awake through fights and a busy pace (RestNo's "fight", "not quiet": 0.50 calls a frame), on a 0.1 s timer step instead: ~0.010-0.013 ms a frame, risk: a fight start seen by UnitAffectingCombat alone, glide/emote 0.1 s late; (2) its "mouse on the camera" stay-awake (0.171 a frame, ~0.003); (3) the rest's other parts at 0.25 s in a fight with only the ready icons' 0.1 s due (~0.010-0.018); (4) the top-level frame walk ({ UIParent:GetChildren() } every list round, ~8.6 KB, ~1.9 KB/s) skipped on an unchanged child count, a full walk every 6th round; (5) hover answers aged when the mouse moved (spikes only, 1.1-1.4 ms); (6) CutLines' closures and line tables (~4 KB/s, unconfirmed); (7) the detached walk paused mid-root at a ms budget (spikes; per-depth tables must not bring fix 22's garbage back).
 
