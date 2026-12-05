@@ -103,6 +103,11 @@ Tools/perf/reports/.
   RUN"). Open world (2-3 plates) the plate hooks were ~0.003 in the 07:41 recording: there the walk's cost is
   not known yet; bench step perf walkreal (two plain recordings, standing and walking for real, every part and
   count by how much it grew; Tools/offline/walkreal.lua) measures it.
+  Measured 2026-12-05 (qcdb4, Forever, Darkshore, CineMode, ~93 fps): standing 0.407 ms a frame (20-22 plates,
+  113 KB/s) -> walking 0.317 (15 -> 4 plates, 53 KB/s). Walking is not dearer: it costs less than standing near
+  20 plates. What grew walking: Update tick +0.032 (its moving/settle ticks), the director +0.010 (5.7 wakes a
+  second, fixed cf4d53cc as expected), UpdateAnchors hook +0.005. What makes standing near plates 0.41 ms: not
+  logged then (the step listed growth only); the step now logs each window's biggest parts and most garbage.
 
 - 2026-12-05 (/perf, row 49), not built: (1) the camera director's guard awake through fights and a busy pace (RestNo's "fight", "not quiet": 0.50 calls a frame), on a 0.1 s timer step instead: ~0.010-0.013 ms a frame, risk: a fight start seen by UnitAffectingCombat alone, glide/emote 0.1 s late; (2) its "mouse on the camera" stay-awake (0.171 a frame, ~0.003); (3) the rest's other parts at 0.25 s in a fight with only the ready icons' 0.1 s due (~0.010-0.018); (4) the top-level frame walk ({ UIParent:GetChildren() } every list round, ~8.6 KB, ~1.9 KB/s) skipped on an unchanged child count, a full walk every 6th round; (5) hover answers aged when the mouse moved (spikes only, 1.1-1.4 ms); (6) CutLines' closures and line tables (~4 KB/s, unconfirmed); (7) the detached walk paused mid-root at a ms budget (spikes; per-depth tables must not bring fix 22's garbage back).
 

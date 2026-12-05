@@ -5782,6 +5782,21 @@ ns.TestKit.Define({
 				local sectionsGrew = 0
 				for _, row in ipairs(rows) do if row.section then sectionsGrew = sectionsGrew + row.grew end end
 				r:Log(("ANSWER sections in all grew %+.4f ms a frame"):format(sectionsGrew))
+				-- (qcdb4, 2026-12-05: standing cost more than walking, and the growth
+				-- list alone hid what made it. The biggest parts in either window, and
+				-- the most garbage, logged too.)
+				local function Biggest(title, key, cap, least)
+					table.sort(rows, function(x, y) return math.max(x.a[key], x.b[key]) > math.max(y.a[key], y.b[key]) end)
+					r:Log("ANSWER " .. title .. " (standing -> walking: ms a frame; KB a second; runs a second)")
+					for i, row in ipairs(rows) do
+						if i > cap or math.max(row.a[key], row.b[key]) < least then break end
+						r:Log(("ANSWER big %s: %.4f -> %.4f ms; %.1f -> %.1f KB/s; %.1f -> %.1f a second"):format(row.name,
+							row.a.ms, row.b.ms, row.a.kb, row.b.kb, row.a.perSecond, row.b.perSecond))
+					end
+				end
+				Biggest("the biggest parts in either window", "ms", 20, 0.002)
+				Biggest("the most garbage in either window", "kb", 12, 2)
+				table.sort(rows, function(x, y) return x.grew > y.grew end)
 				local countRows = {}
 				local countNames = {}
 				for name in pairs(still.counts) do countNames[name] = true end
