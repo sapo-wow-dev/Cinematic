@@ -103,6 +103,7 @@ OFFLINE_TESTS = [
     ("/cine debug platematch on the stand-in", "Tools/offline/platematch.lua"),
     ("plate layout: parts moved, kept, put back, hung, sized, balanced", "Tools/offline/platelayout.lua"),
     ("Smart rows within / past any yards: ids, rings, fights", "Tools/offline/platedistance.lua"),
+    ("Enemies in yd: a look's cost, asleep on friendly plates, a slot event's read", "Tools/offline/nearlistcost.lua"),
     ("plate layout tab: builds, holds no keyboard till a part is pointed at", "Tools/offline/platelayoutpage.lua"),
     ("plate Quick tab: its switches On, Off, Custom, Undo, Reset, forever", "Tools/offline/platequick.lua", "forever"),
     ("plate Quick tab: its switches On, Off, Custom, Undo, Reset, retail", "Tools/offline/platequick.lua", "retail"),

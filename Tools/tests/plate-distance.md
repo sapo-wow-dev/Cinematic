@@ -24,6 +24,10 @@ Probe: Dev/PlateRingsProbe.lua, /cine debug platerings
 | Q11 | Cost | forever | 0.006-0.008 ms per call; 15 checks on 2 plates 0.18 ms per pass | run 2 |
 | Q10 | Spell rings nest (in 20 => in 30)? | both | open | run 1 step 2 |
 | Q11 | Cost of a pass over 20 plates | both | open | run 1 step 2 |
+| Q12 | Enemies in yd's enemy list kept from NAME_PLATE_UNIT_ADDED/_REMOVED, UNIT_FACTION and PLAYER_ENTERING_WORLD (audit 2026-12-05): does it match the plates worked out afresh every second (a miss = a side change with no event)? | forever | YES at rest: 8 checks, 0 missed, 0 kept wrongly, 3 enemy plates; list read 3 times for 3 plate events (old 39). A side change with no event (duel, mind control): not seen, open | qb270 |
+| Q13 | Does any game event say an enemy plate crossed ~30 yd? | both | NO from the API docs: SPELL_RANGE_CHECK_UPDATE is the current target only (EnableSpellRangeCheck); UNIT_IN_RANGE_UPDATE is used by group frames (CompactUnitFrame), payload secret; plates not known. The yards stay on the 0.2 s look | Forever API docs 2026-12-05 |
+| Q14 | How often ACTIONBAR_SLOT_CHANGED comes in play, with which slots (0 = every slot, Blizzard ActionButton.lua) | forever | at rest: 0 in 18 s (q3bf0), 0.1 a second (q4350); in play: open | perf nearlist |
+| Q15 | Cost: the fade standing still and a yards ask after a slot event, old vs new | forever | slot event's ask: 1.068 -> 0.026 ms, 124 KB -> 0 a call (q3bf0, Ashenvale). The fade standing still with 3 enemy plates: 24.6 -> 4.9 runs a second, 0.0279 -> 0.0050 ms a frame, 5.08 -> 0.055 profiler KB (qb270). Offline: a look 0.56 KB, 46 game questions -> 0, 0 | perf nearlist |
 
 ## Plan tree
 - Q2 yes (Forever) -> interact rings in fights on Forever; no -> spells only in fights (like retail).
@@ -36,6 +40,8 @@ Probe: Dev/PlateRingsProbe.lua, /cine debug platerings
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 13a | 2026-12-05 | queue q3bf0 perf nearlist (Forever, Ashenvale) | slot event's ask 1.068 -> 0.026 ms, 124 KB -> 0 | no plate up: the enemy list never exercised; step now waits for enemy plates and fails unless the old way looked: qb270 |
+| 13b | 2026-12-05 | queue qb270 perf nearlist (Forever, Ashenvale, 3 enemy plates) | Q12 yes at rest, Q15: fade 24.6 -> 4.9 runs/s, 0.0279 -> 0.0050 ms/frame; ask after slot event 1.127 -> 0.029 ms | side change without event (duel, mind control) and slot events in play: not met in this run |
 | 1 | 2026-11-25 | queue q5e93 (Forever, warlock 12) | Q2 yes, Q4 yes, Q8 no; Q9 partly | step 2 waited for 3 plates (only 1 up; nameplateShowFriends doesn't exist on Forever, friendly plates are nameplateShowFriendlyNpcs/Players): fixed, waits for 1 and turns those on |
 | 12 | 2026-11-25 | queue q76d2 (~30 yd, spell first; Forever) | ~30 = Shoot 30 in fights and out; 17/17 plates on the right row; drawer hint "30 yd" inside; fade eased | marks 0/17: CineMode was on (kit no longer forces it off) - test now turns it off for the Smart steps; "Within ~30 yards" and "Enemies within ~30 yd" cut short - now "Within ~30 yd" and "Enemies in ~30 yd"; a targeted mob counted as wrong - target left out; wandering mob: both ways also from the fade watch: run 13 q25e1 |
 | 10 | 2026-11-25 | queue q44a9 (Forever) | FIGHT FIX PROVEN: a fight with a Smart row and Enemies in both on, 0 blocked actions, 30/30 plate asks answered by spells | fade step: both mobs past the warlock's 30 yd, no reach; now waits for one in reach: run 11 q313a (fight step proven) |

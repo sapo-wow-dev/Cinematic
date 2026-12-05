@@ -5080,15 +5080,40 @@ do
 				end
 			end
 		end
+		-- (Each bar slot's spell at the last read, slot -> id or false: a slot's
+		-- event then asks that slot alone, SlotChangesRings.)
+		local slotIds = {}
+		local function SlotSpell(slot)
+			local ok, kind, id = pcall(GetActionInfo, slot)
+			if ok and kind == "spell" and type(id) == "number" and not (issecretvalue and issecretvalue(id)) then
+				return id
+			end
+			return false
+		end
 		local function Spells()
 			wipe(spellIds)
 			wipe(spellSeen)
 			pcall(ReadSpellBook)
 			for slot = 1, 180 do
-				local ok, kind, id = pcall(GetActionInfo, slot)
-				if ok and kind == "spell" then AddSpell(id) end
+				local id = SlotSpell(slot)
+				slotIds[slot] = id
+				if id then AddSpell(id) end
 			end
 			return spellIds
+		end
+		-- (A spell's most range when it can be a ring: plain, more than 0, and
+		-- no least range (those say "not in range" up close too); else nil.)
+		local function RingRange(id)
+			local minRange, maxRange
+			if C_Spell and C_Spell.GetSpellInfo then
+				local ok, info = pcall(C_Spell.GetSpellInfo, id)
+				if ok and type(info) == "table" then minRange, maxRange = info.minRange, info.maxRange end
+			elseif GetSpellInfo then
+				minRange, maxRange = select(5, GetSpellInfo(id))
+			end
+			local plain = type(maxRange) == "number" and not (issecretvalue and issecretvalue(maxRange))
+				and not (type(minRange) == "number" and (issecretvalue and issecretvalue(minRange) or minRange > 0))
+			if plain and maxRange > 0 then return maxRange end
 		end
 		local function ByYards(a, b) return a.yards < b.yards end
 		-- (A read's rings, as yards and spell ids in read order, before they're
@@ -5121,16 +5146,8 @@ do
 				wipe(taken[key])
 			end
 			for _, id in ipairs(Spells()) do
-				local minRange, maxRange
-				if C_Spell and C_Spell.GetSpellInfo then
-					local ok, info = pcall(C_Spell.GetSpellInfo, id)
-					if ok and type(info) == "table" then minRange, maxRange = info.minRange, info.maxRange end
-				elseif GetSpellInfo then
-					minRange, maxRange = select(5, GetSpellInfo(id))
-				end
-				local plain = type(maxRange) == "number" and not (issecretvalue and issecretvalue(maxRange))
-					and not (type(minRange) == "number" and (issecretvalue and issecretvalue(minRange) or minRange > 0))
-				if plain and maxRange > 0 then
+				local maxRange = RingRange(id)
+				if maxRange then
 					for key, test in pairs(RANGE_TESTS) do
 						local ok, is = pcall(test, id)
 						if ok and is == true and not taken[key][maxRange] then
@@ -5163,9 +5180,62 @@ do
 			pcall(rings.watch.RegisterEvent, rings.watch, event)
 		end
 		-- (The bar spells' ranges too, LookForRangeSpells: read at the next ask.)
-		rings.watch:SetScript("OnEvent", function() rings.dirty, rangeLookAt = true, -math.huge end)
+		-- (A bar slot changed: that slot alone looked at, at the next ask
+		-- (SlotChangesRings); the whole read only if it can change a ring.
+		-- Every slot event read the spellbook and all 180 slots again, 1.37 ms
+		-- on the bench; the Enemies in yd fade's worst runs 0.8 to 2.4 ms in
+		-- the recordings of 2026-12-04/05, user audit 2026-12-05.
+		-- ns.perfOld.ringSlot: the whole read, as before.)
+		local pendingSlots = {}
+		rings.watch:SetScript("OnEvent", function(_, event, slot)
+			rangeLookAt = -math.huge
+			if event == "ACTIONBAR_SLOT_CHANGED" and type(slot) == "number" and slot >= 1 and slot <= 180
+				and not (ns.perfOld and ns.perfOld.ringSlot) then
+				pendingSlots[slot] = true
+				rings.slots = true
+			else
+				rings.dirty = true
+			end
+		end)
+		-- (Whether a slot's change can change the rings: the spell that left
+		-- it was a ring's, or the one now in it is new and takes yards no
+		-- spell took. Else the slot's spell noted, nothing read.)
+		local function IsRingSpell(id)
+			for _, ring in ipairs(rings.harmful) do
+				if ring.id == id then return true end
+			end
+			for _, ring in ipairs(rings.helpful) do
+				if ring.id == id then return true end
+			end
+			return false
+		end
+		local function SlotChangesRings(slot)
+			local was, id = slotIds[slot], SlotSpell(slot)
+			if was == id then return false end
+			if was and IsRingSpell(was) then return true end
+			slotIds[slot] = id
+			if not id or spellSeen[id] then return false end
+			spellSeen[id] = true
+			local maxRange = RingRange(id)
+			if not maxRange then return false end
+			for key, test in pairs(RANGE_TESTS) do
+				local ok, is = pcall(test, id)
+				if ok and is == true and not taken[key][maxRange] then return true end
+			end
+			return false
+		end
 		local function LookForRings()
 			local now = GetTime()
+			if rings.slots then
+				rings.slots = nil
+				-- (Never read yet: the whole read below anyway.)
+				if not rings.dirty and ringsAt > -math.huge then
+					for slot in pairs(pendingSlots) do
+						if not rings.dirty and SlotChangesRings(slot) then rings.dirty = true end
+					end
+				end
+				wipe(pendingSlots)
+			end
 			if rings.dirty or now - ringsAt >= RING_LOOK_EVERY then
 				rings.dirty = nil
 				ringsAt = now

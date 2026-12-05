@@ -4415,6 +4415,190 @@ ns.TestKit.Define({
 				r:Verdict(new.runs < 0.5 and new.asleep, ("the new way asleep: %.1f runs a second, asleep %s"):format(new.runs,
 					tostring(new.asleep)))
 			end },
+		-- The Enemies in yd fade's enemy plates kept from events, and the yards
+		-- rings after a bar slot's event, 2026-12-05 (fix cards Tools/audits/
+		-- 2026-12-05-near-enemy-list.md and 2026-12-05-ring-slot-read.md).
+		-- Wherever you are, standing still, the enemy kinds' own rows off (else
+		-- the fade sleeps on them: nearshown): 8 s recorded the old way
+		-- (ns.perfOld.nearList, ringSlot), 8 s the new, the plate list's reads
+		-- (NearSync) counted against the plate and side events; in the new
+		-- window, every second, the kept enemy list against the plates worked
+		-- out afresh (a miss: a side changed with no event, not known before);
+		-- then a yards ask after a bar slot's event, old vs new (Bench), and the
+		-- slot events seen in play. Offline: Tools/offline/nearlistmatrix.lua,
+		-- ringslotmatrix.lua, nearlistcost.lua.
+		{ key = "nearlist", title = "Enemies in yd: enemy plates from events, and a bar slot's rings, old vs new",
+			seconds = 40, handsOff = true,
+			say = "Stand still out of a fight anywhere with nameplates in view (enemies' best); hands off about 35 s.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				local p = ns.plates
+				if not (p and p.NearSync and p.nearEnemies) then return r:Skip("no event-kept enemy list in this copy") end
+				r:Set("handlePlates", true)
+				r:Set("plateAlwaysNearbyEnemies", true)
+				for _, kind in ipairs({ "EnemyNPCs", "Enemies" }) do
+					for _, row in ipairs({ "plateAlways", "plateInWorld", "plateCinematic", "plateCombat", "plateGroup",
+						"plateCombatPvP" }) do
+						r:Set(row .. kind, false)
+					end
+				end
+				-- (The plate and side events, and the bar slots' events with their slots.)
+				local seen = { added = 0, removed = 0, faction = 0, slots = 0, slotList = {}, slotKinds = 0 }
+				local watch = CreateFrame("Frame")
+				for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "UNIT_FACTION",
+					"ACTIONBAR_SLOT_CHANGED" }) do
+					watch:RegisterEvent(event)
+				end
+				watch:SetScript("OnEvent", function(_, event, arg1)
+					if event == "NAME_PLATE_UNIT_ADDED" then
+						seen.added = seen.added + 1
+					elseif event == "NAME_PLATE_UNIT_REMOVED" then
+						seen.removed = seen.removed + 1
+					elseif event == "UNIT_FACTION" then
+						if arg1 == "player" or (type(arg1) == "string" and arg1:find("^nameplate")) then
+							seen.faction = seen.faction + 1
+						end
+					else
+						seen.slots = seen.slots + 1
+						if seen.slotKinds < 12 and not seen.slotList[tostring(arg1)] then
+							seen.slotList[tostring(arg1)] = true
+							seen.slotKinds = seen.slotKinds + 1
+						end
+					end
+				end)
+				local syncs = 0
+				local sync = p.NearSync
+				p.NearSync = function(...)
+					syncs = syncs + 1
+					return sync(...)
+				end
+				-- (The enemy plates worked out afresh: unit -> kind.)
+				local function Fresh()
+					local fresh, count = {}, 0
+					local own = C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("player")
+					for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+						local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+						local kind = unit and plate ~= own and ns.PlateKind(unit)
+						if kind == "EnemyNPCs" or kind == "Enemies" then fresh[unit], count = kind, count + 1 end
+					end
+					return fresh, count
+				end
+				local checks, misses, extras, wrong = 0, 0, 0, {}
+				local function Compare()
+					-- (Only between looks with nothing pending: a plate's event is
+					-- read at the next look, up to 0.2 s on.)
+					if p.nearSync or p.nearOff then return end
+					local fresh = Fresh()
+					checks = checks + 1
+					for unit, kind in pairs(fresh) do
+						if not p.nearEnemies[unit] or p.nearKinds[unit] ~= kind then
+							misses = misses + 1
+							if #wrong < 6 then wrong[#wrong + 1] = ("%s missed (%s, kept %s)"):format(unit, kind,
+								tostring(p.nearKinds[unit])) end
+						end
+					end
+					for unit in pairs(p.nearEnemies) do
+						if not fresh[unit] then
+							extras = extras + 1
+							if #wrong < 6 then wrong[#wrong + 1] = ("%s kept, not an enemy now (%s)"):format(unit,
+								tostring(ns.PlateKind(unit))) end
+						end
+					end
+				end
+				local _, enemies = Fresh()
+				-- (No enemy plate up: both windows sleep and the list is never
+				-- checked against anything. Run q3bf0, Ashenvale, 0 plates.)
+				if enemies == 0 then
+					local answer = r:WaitFor("Walk till hostile mobs' nameplates are in view (no fight), then stand still.",
+						{ seconds = 120, check = function()
+							local _, count = Fresh()
+							if count > 0 then return "in view" end
+						end })
+					if answer ~= "in view" then
+						p.NearSync = sync
+						watch:UnregisterAllEvents()
+						return r:Skip("no enemy nameplate came into view")
+					end
+					r:Sleep(2)
+					_, enemies = Fresh()
+				end
+				r:Log(("plates up: %d, enemy plates %d"):format(#(C_NamePlate.GetNamePlates() or {}), enemies))
+				r:Prompt("Hands off: standing still about 30 s.", nil, 35, nil, true)
+				local function Recorded(label, old)
+					ns.perfOld = old
+					p.nearShown, p.nearAt, p.nearSync = nil, 0, true
+					p.nearFrame:Show()
+					r:Sleep(1)
+					local before, events = ns.lastProfile, { seen.added, seen.removed, seen.faction }
+					local syncsAt, readsAt, slotsAt = syncs, ns.ringCount and ns.ringCount.reads or 0, seen.slots
+					ns.StartProfile(12, true, false)
+					for _ = 1, 8 do
+						r:Sleep(1)
+						if not old then Compare() end
+					end
+					local summary = StopQuiet(before) or {}
+					ns.perfOld = nil
+					local fps, runs, ms, kb = summary.fps or 0, 0, 0, 0
+					for _, row in ipairs(summary.sections or {}) do
+						local name = tostring(row.name)
+						if name:find("Enemies in yd fade", 1, true) and not name:find("loop woke", 1, true) then
+							runs, ms, kb = runs + (row.calls or 0) * fps, ms + (row.ms or 0), kb + (row.kb or 0)
+						end
+					end
+					local plateEvents = (seen.added - events[1]) + (seen.removed - events[2]) + (seen.faction - events[3])
+					local out = { runs = runs, ms = ms, kb = kb, syncs = syncs - syncsAt, events = plateEvents,
+						reads = (ns.ringCount and ns.ringCount.reads or 0) - readsAt, slots = seen.slots - slotsAt }
+					r:Log(("%s: Enemies in yd fade %.1f runs a second, %.4f ms a frame, %.3f KB (profiler kb); "
+						.. "plate list read %d times for %d plate/side events; rings read whole %d times for %d slot events; "
+						.. "us %.4f ms a frame, %.0f fps"):format(label, runs, ms, kb, out.syncs, plateEvents, out.reads,
+						out.slots, summary.total or 0, fps))
+					return out
+				end
+				local old = Recorded("a old (list read every look; slot events read whole)", { nearList = true, ringSlot = true })
+				local new = Recorded("b new (list from events; a slot event reads its slot)")
+				p.NearSync = sync
+				watch:UnregisterAllEvents()
+				watch:SetScript("OnEvent", nil)
+				r:Log(("ANSWER Enemies in yd fade, standing still: %.1f -> %.1f runs a second, %.4f -> %.4f ms a frame, "
+					.. "plate list reads %d -> %d"):format(old.runs, new.runs, old.ms, new.ms, old.syncs, new.syncs))
+				r:Log(("ANSWER kept enemy list vs worked out afresh: %d checks, %d missed, %d kept wrongly%s"):format(checks,
+					misses, extras, #wrong > 0 and (": " .. table.concat(wrong, "; ")) or ""))
+				local slots = {}
+				for slot in pairs(seen.slotList) do slots[#slots + 1] = slot end
+				table.sort(slots)
+				r:Log(("ANSWER bar slot events in about 18 s of play: %d, slots %s; UNIT_FACTION on plates or you: %d")
+					:format(seen.slots, #slots > 0 and table.concat(slots, ",") or "none", seen.faction))
+				r:Verdict(checks > 0 and misses == 0 and extras == 0, ("the kept enemy list matched the plates: %d checks, "
+					.. "%d missed, %d kept wrongly"):format(checks, misses, extras))
+				r:Verdict(old.runs > 2 and new.syncs < old.syncs, ("enemy plates kept the fade looking (old %.1f runs a "
+					.. "second), and the new way read the list less: %d -> %d"):format(old.runs, old.syncs, new.syncs))
+				r:Verdict(new.syncs <= new.events + 1, ("new: the plate list read only after its events: %d reads for %d events"
+					):format(new.syncs, new.events))
+				-- A yards ask after a slot's event for a slot that didn't change
+				-- (the common case: slot 1 as it is), old (a whole read) vs new.
+				local ringsOf = ns.YardsRings and ns.YardsRings()
+				local onEvent = ringsOf and ringsOf.watch and ringsOf.watch:GetScript("OnEvent")
+				if onEvent then
+					local unit = UnitExists("target") and "target" or "player"
+					local function Ask() ns.UnitWithinYards(unit, 30) end
+					local function SlotEvent() onEvent(ringsOf.watch, "ACTIONBAR_SLOT_CHANGED", 1) end
+					local oldBench = Bench(r, "nearlist", "a yards ask after a bar slot's event, old (a whole read)", Ask,
+						{ calls = 60, before = function() ns.perfOld = { ringSlot = true } SlotEvent() end })
+					ns.perfOld = nil
+					local newBench = Bench(r, "nearlist", "a yards ask after a bar slot's event, new (that slot alone)", Ask,
+						{ calls = 60, before = function() ns.perfOld = nil SlotEvent() end })
+					if oldBench and newBench then
+						r:Log(("ANSWER a yards ask after a slot event: %.3f -> %.3f ms, %.3f -> %.3f KB a call"):format(
+							oldBench.avg, newBench.avg, oldBench.kbCall, newBench.kbCall))
+						r:Verdict(newBench.avg < oldBench.avg, ("a slot event's ask cheaper: %.3f -> %.3f ms"):format(
+							oldBench.avg, newBench.avg))
+					end
+				end
+			end },
 		-- Every OnUpdate of ours set on a shown frame at rest, by name, 2026-12-03
 		-- (reststill's rows "Frames.lua OnUpdate", Quest cam, the Camera speed
 		-- watch ran every frame in run q4350; the bench can't make the game's
