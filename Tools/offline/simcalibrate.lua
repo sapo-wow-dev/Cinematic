@@ -311,7 +311,24 @@ MoveViewRightStop = function() if turningNow == "right" then turningNow = nil en
 ns.simCalTurnPlates = 1
 -- (The walk step: you press auto-run at its prompt, and stop at its last one, after its result line.)
 local walkStarted, walkStopped = false, false
+-- (The stillwalk step: Ready clicked standing, auto-run pressed once the still half is logged, stopped after the
+-- side by side.)
+local streetReady, streetMoved, streetStopped, streetStillMoving = false, false, false, nil
 RunMinute("debug simcalturn", false, function(run)
+	if run.step and run.step.key == "stillwalk" then
+		local log = CinematicDB.simCalTurnTestLog or {}
+		local buttons = run.buttons or {}
+		if not streetReady and buttons.Ready then
+			streetReady = true
+			Click(buttons.Ready)
+		elseif streetReady and not streetMoved and Has(log, "simcal streetstill|situation ") then
+			streetMoved, walking = true, true
+		elseif streetMoved and walking and Has(log, "simcal stillwalk|") then
+			walking, streetStopped = false, true
+		end
+		if streetReady and not streetMoved and streetStillMoving == nil and walking then streetStillMoving = true end
+		return
+	end
 	if not (run.step and run.step.key == "walk") then return end
 	if not walkStarted then
 		walkStarted, walking = true, true
@@ -503,6 +520,27 @@ do
 		and Has(turnLog, "got it after [%d.]+ s: \"stopped\"") ~= nil and turningNow == nil, tostring(walkStopped))
 	Check("simcalturn walk: the garbage window's length put back", ns.simCalibrateGarbageSeconds == 3,
 		tostring(ns.simCalibrateGarbageSeconds))
+	-- (stillwalk, 2026-12-04: two minutes on one street, "streetstill" standing and "streetwalk" moving, each with
+	-- its profiled rows, then the rows side by side; still while standing, moving after auto-run.)
+	local ss, sw = cal.streetstill, cal.streetwalk
+	local hs, hw = ss and ss.header or {}, sw and sw.header or {}
+	Check("simcalturn stillwalk: Ready clicked standing, auto-run after the still half, stopped at the end",
+		streetReady and streetMoved and streetStopped and streetStillMoving == nil, ("%s %s %s"):format(
+		tostring(streetReady), tostring(streetMoved), tostring(streetStopped)))
+	Check("simcalturn stillwalk: both minutes saved, recorded, with their profiled rows", ss and sw and #ss.lines > 10
+		and #sw.lines > 10 and type(hs.gameMs) == "table" and next(hs.gameMs) ~= nil and type(hw.gameMs) == "table"
+		and next(hw.gameMs) ~= nil and tonumber(hs.gameMsUs) ~= nil and tonumber(hw.gameMsUs) ~= nil,
+		ss and sw and (#ss.lines .. " / " .. #sw.lines .. " lines"))
+	Check("simcalturn stillwalk: situations still and moving (no turning)", (hs.situation or ""):find("still", 1, true)
+		and not (hs.situation or ""):find("moving", 1, true) and (hw.situation or ""):find("moving", 1, true)
+		and not (hw.situation or ""):find("turning", 1, true), tostring(hs.situation) .. " / " .. tostring(hw.situation))
+	Check("simcalturn stillwalk: both verdicts passed and the side by side logged",
+		Has(turnLog, "verdict PASS stillwalk: streetstill: still") ~= nil and Has(turnLog, "verdict PASS stillwalk: streetwalk: moving") ~= nil
+		and Has(turnLog, "simcal stillwalk|still: us ") ~= nil and Has(turnLog, "verdict PASS stillwalk: stillwalk: %d+ rows") ~= nil,
+		("%s || %s || %s"):format(tostring((Has(turnLog, "verdict %u+ stillwalk: streetstill: [sm]"))),
+		tostring((Has(turnLog, "verdict %u+ stillwalk: streetwalk: m"))), tostring((Has(turnLog, "verdict %u+ stillwalk: stillwalk:")))))
+	Check("simcalturn stillwalk: the lengths put back", ns.simCalibrateSeconds == 5 and ns.simCalibrateGarbageSeconds == 3
+		and ns.simCalibrateSecondsTurn == nil)
 end
 -- (simhere: the scripts probe and the frames it maps logged, a new "here-"
 -- minute saved with what it held (situation, turning from half way), the

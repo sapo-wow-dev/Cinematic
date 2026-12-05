@@ -917,14 +917,29 @@ local function HookLayout(plate, unitFrame)
 	if layoutHooked[unitFrame] then return end
 	layoutHooked[unitFrame] = true
 	-- (After each of the game's layout passes: ours on at once, no frame of the game's.)
-	for _, method in ipairs({ "UpdateAnchors", "UpdateControlAnchors" }) do
-		if type(unitFrame[method]) == "function" then
-			hooksecurefunc(unitFrame, method, function(self)
-				local owner = track[self] and track[self].plate or plate
-				-- (Only while it's ours: with the layout off, the game's passes cost nothing here.)
-				if owner and ApplyPlate and Wanted(owner) then ApplyPlate(owner) end
-			end)
-		end
+	if type(unitFrame.UpdateAnchors) == "function" then
+		hooksecurefunc(unitFrame, "UpdateAnchors", function(self)
+			local owner = track[self] and track[self].plate or plate
+			-- (Only while it's ours: with the layout off, the game's passes cost nothing here.)
+			if owner and ApplyPlate and Wanted(owner) then ApplyPlate(owner) end
+		end)
+	end
+	-- (UpdateControlAnchors: the game calls it only from inside UpdateAnchors (Forever's
+	-- Blizzard_NamePlateUnitFrame.lua), whose hook above lays the plate out right after, so a
+	-- real plate is only marked here: that apply clears the mark. Both applied at once, every
+	-- pass laid a plate out twice, ~1.2 KB and 0.1-0.2 ms each: walking among plates in
+	-- Stormwind, 0.19 ms a frame and 140 KB a second of garbage (run q3275, 2026-12-04). A
+	-- preview's copy, whose level box calls it alone (PlateCopy.lua), still at once.)
+	if type(unitFrame.UpdateControlAnchors) == "function" then
+		hooksecurefunc(unitFrame, "UpdateControlAnchors", function(self)
+			local owner = track[self] and track[self].plate or plate
+			if not (owner and ApplyPlate and Wanted(owner)) then return end
+			if owner.gameCopy or (ns.perfOld and ns.perfOld.controlAnchors) then
+				ApplyPlate(owner)
+			else
+				Dirty(owner)
+			end
+		end)
 	end
 	local castBar = unitFrame.CastBarsContainer and unitFrame.CastBarsContainer.castBar
 	if castBar and type(castBar.ApplyStyleAndAnchoring) == "function" then

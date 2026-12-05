@@ -1351,6 +1351,10 @@ function Bench:Install()
 		end)
 		_G.IsMounted = Read("IsMounted", function() return P.mounted end)
 		_G.GetUnitSpeed = Read("GetUnitSpeed", function() return P.speed, 7, 7, 4.7 end)
+		-- (Moving by the recorded speed. Without it the stand-in's catch-all said no, and Core.lua's
+		-- ns.IsAutoRunning, seeing the game say you stand, put ns.playerMoving back to false: every walk
+		-- played as standing, Cinematic's walking work never ran (streetwalk, run q3275). 2026-12-04.)
+		_G.IsPlayerMoving = Read("IsPlayerMoving", function() return (tonumber(P.speed) or 0) > 0 end)
 		_G.GetCursorPosition = Read("GetCursorPosition", function() return bench.state.cursor[1], bench.state.cursor[2] end)
 		-- You: movement, input, the clock (the scenario's player fields).
 		local function Flag(name, field)
@@ -2198,6 +2202,10 @@ function Bench:GivePlateMethods(unitFrame)
 			for _, point in ipairs(PASS_POINTS) do Call(part, "SetPoint", point, uf, point, 0, 0) end
 			if i == 1 and castBar then Call(castBar, "ApplyStyleAndAnchoring") end
 		end
+		-- (The game's UpdateAnchors calls UpdateControlAnchors inside itself, its only caller (Forever's
+		-- Blizzard_NamePlateUnitFrame.lua): without it here Cinematic's hook on it never ran on the bench,
+		-- and its second apply a pass, 0.13 ms a frame walking in run q3275, never showed. 2026-12-04.)
+		Call(uf, "UpdateControlAnchors", 0)
 	end)
 	rawset(unitFrame, "UpdateControlAnchors", function() end)
 	rawset(unitFrame, "ApplyFrameOptions", function(uf) Call(uf, "UpdateAnchors") end)
@@ -2781,6 +2789,21 @@ function Bench:Play(scenario, opts)
 		table.sort(at, function(a, b) return a.i > b.i end)
 		for _, put in ipairs(at) do
 			table.insert(stream, put.i + 1, { first, "e", "NAME_PLATE_UNIT_ADDED", put.unit })
+		end
+		-- (Already moving when it started (its speed at the start over 0, no start event in its first
+		-- moment): the PLAYER_STARTED_MOVING the game sent before, after that speed. The bench's login
+		-- check ran before the speed was set, so the walk minute (streetwalk, run q3275) played as
+		-- standing: Cinematic's walking work never ran. 2026-12-04.)
+		local speedAt, started
+		for i, entry in ipairs(stream) do
+			if entry[1] ~= first then break end
+			if entry[2] == "s" and entry[3] == "player" and entry[4] == "speed" then
+				speedAt = (tonumber(entry[5]) or 0) > 0 and i or nil
+			end
+			if entry[2] == "e" and entry[3] == "PLAYER_STARTED_MOVING" then started = true end
+		end
+		if speedAt and not started then
+			table.insert(stream, speedAt + 1, { first, "e", "PLAYER_STARTED_MOVING" })
 		end
 	end
 	self:FadedPool(stream)
@@ -3397,6 +3420,25 @@ function Bench:Report()
 			if k > 25 then break end
 			Say("   %8.2f %9.3f %8.2f %9.4f %5.1f%%  %s%s%s", row.kbs, row.kbCall, row.perFrame, row.ms, row.share * 100,
 				row.name, row.parent and (" (under " .. row.parent .. ")") or "", row.codeKb and " [its code's measure]" or "")
+		end
+	end
+	-- (CINE_BENCH_BYTIME=N: the top N jobs by the game's ms estimated, for
+	-- "where does the time go", which the garbage order above hides. Last, so
+	-- compare.py's reading is unchanged. 2026-12-04, still vs moving.)
+	local byTime = tonumber(os.getenv and os.getenv("CINE_BENCH_BYTIME") or "")
+	if byTime and byTime > 0 then
+		local rows = self:JobRows()
+		table.sort(rows, function(a, b)
+			local x, y = a.estMs or a.ms, b.estMs or b.ms
+			if x ~= y then return x > y end
+			return a.name < b.name
+		end)
+		Say("-- time by job (top %d; est ms a frame: the game's, estimated as above; bench ms: os.clock)", byTime)
+		Say("   %8s %9s %8s %8s  %s", "est ms", "bench ms", "calls/fr", "KB/s", "job")
+		for k, row in ipairs(rows) do
+			if k > byTime then break end
+			Say("   %8.4f %9.4f %8.2f %8.2f  %s%s", row.estMs or 0, row.ms, row.perFrame, row.kbs, row.name,
+				row.parent and (" (under " .. row.parent .. ")") or "")
 		end
 	end
 	return table.concat(out, "\n")

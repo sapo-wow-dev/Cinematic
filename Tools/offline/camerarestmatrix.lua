@@ -52,7 +52,8 @@ local function RunMode(mode)
 	end
 	local function Install(_, ns)
 		if mode == "old" then
-			ns.perfOld = { directorSleep = true, shoulderSleep = true, selfSelectHooks = true, triggersTicker = true }
+			ns.perfOld = { directorSleep = true, shoulderSleep = true, selfSelectHooks = true, triggersTicker = true,
+				walkRest = true }
 		end
 		GetTime = function() return clock end
 		debugstack = function() return "" end
@@ -100,7 +101,9 @@ local function RunMode(mode)
 			"TurnOrActionStop", "MoveViewLeftStart", "MoveViewLeftStop", "MoveViewRightStart", "MoveViewRightStop",
 			"MoveViewUpStart", "MoveViewUpStop", "MoveViewDownStart", "MoveViewDownStop", "MoveViewInStart",
 			"MoveViewInStop", "MoveViewOutStart", "MoveViewOutStop", "SetView", "ResetView", "MouselookStart",
-			"MouselookStop", "TurnLeftStart", "TurnLeftStop", "TurnRightStart", "TurnRightStop" }) do
+			"MouselookStop", "TurnLeftStart", "TurnLeftStop", "TurnRightStart", "TurnRightStop",
+			-- (Walking by hand and the auto-run keys: Core.lua and the director hook them, 2026-12-04.)
+			"MoveForwardStart", "MoveForwardStop", "ToggleAutoRun", "StartAutoRun", "StopAutoRun" }) do
 			rawset(_G, name, function() end)
 		end
 		-- (The sheathe key: the director's rest hooks it.)
@@ -358,6 +361,41 @@ local function RunMode(mode)
 	Note("move.decidedAt", movedAt or "never")
 	Note("move.awake", tostring(not (ns.DirectorResting and ns.DirectorResting())))
 	wow.Fire("PLAYER_STOPPED_MOVING")
+	Run(2)
+
+	-- 3b. Walking 3 s by hand (a movement key held: no auto-run, no travel camera): the guard's runs and the
+	-- decisions (2026-12-04: walking rests too, steps WALK_STEP apart; run q3275 had it every frame). Then the
+	-- auto-run key while walking: the frame it's decided; and stopping.
+	ns.stillSince = clock
+	Run(1)
+	MoveForwardStart()
+	wow.Fire("PLAYER_STARTED_MOVING")
+	Run(0.2)
+	local walkBefore, walkDecides = Counts(), ns.directorStats.decides
+	Run(3)
+	Note("walk.director", Diff(walkBefore, "Camera director guard"))
+	Note("walk.decides", ns.directorStats.decides - walkDecides)
+	Note("walk.resting", tostring(ns.DirectorResting and (ns.DirectorResting()) or false))
+	MoveForwardStop()
+	ToggleAutoRun()
+	local autoAt
+	local a0 = ns.directorStats.decides
+	for i = 1, 30 do
+		Tick()
+		if not autoAt and ns.directorStats.decides > a0 then autoAt = i end
+	end
+	Note("walk.autoRunAt", autoAt or "never")
+	Note("walk.autoRunning", tostring(ns.IsAutoRunning and ns.IsAutoRunning()))
+	Note("walk.travel", tostring(ns.scene.travel))
+	local stopAt
+	local stop0 = ns.directorStats.decides
+	wow.Fire("PLAYER_STOPPED_MOVING")
+	for i = 1, 30 do
+		Tick()
+		if not stopAt and ns.directorStats.decides > stop0 then stopAt = i end
+	end
+	Note("walk.stopAt", stopAt or "never")
+	Note("walk.travelAfter", tostring(ns.scene.travel))
 	Run(2)
 
 	-- 4. A camera grab: the mouse noted held on the frames after, and let go.
@@ -697,7 +735,19 @@ Check("standing still 5 s: no scenes ticker (new) / one a second (old), no syncs
 NoLater("the standing-still timer's end: the AFK camera decided no later", "idle.at")
 Same("the standing-still timer's end: the same camera", "idle.cam")
 NoLater("moving: decided no later", "move.decidedAt")
-Same("moving: the director's loop awake", "move.awake")
+-- (Since 2026-12-04 walking rests too (new): awake every frame the old way. The user's OK, run q3275.)
+Check("moving: the director rests between steps (new) / awake every frame (old)",
+	new["move.awake"] == "false" and old["move.awake"] == "true", Both("move.awake"))
+Check("walking 3 s by hand: the director's guard runs far less (new <= a third of old's)",
+	new["walk.director"] * 3 <= old["walk.director"], Both("walk.director"))
+Check("walking 3 s by hand: no fewer decisions than the old way (an auto-run with no key seen as soon)",
+	new["walk.decides"] >= old["walk.decides"], Both("walk.decides"))
+Check("walking by hand: resting on its timer (new)", new["walk.resting"] == "true", Both("walk.resting"))
+NoLater("the auto-run key while walking: decided no later", "walk.autoRunAt")
+Same("the auto-run key: auto-running, both", "walk.autoRunning")
+Same("the auto-run key: the same travel scene", "walk.travel")
+NoLater("stopping: decided no later", "walk.stopAt")
+Same("stopping: the same travel scene after", "walk.travelAfter")
 Same("a camera grab: held noted on frames 1, 5, 20", "grab.held")
 Same("a camera grab: the director's loop awake while held", "grab.awake")
 Same("a camera grab let go: no longer noted", "grab.after")
@@ -766,10 +816,12 @@ Check("an empowered cast's start: rouses it (new)", new["empower.roused"] == 1, 
 -- Every start named, every frame awake named (new).
 local function Has(list, key) return ("," .. tostring(list) .. ","):find("," .. key .. ",", 1, true) ~= nil end
 for _, why in ipairs({ "turned on", "camera input", "PLAYER_STARTED_MOVING", "GOSSIP_SHOW", "a window",
-	"sheathe key", "CVAR_UPDATE", "GAME_PAD_ACTIVE_CHANGED", "PLAYER_REGEN_ENABLED", "UNIT_SPELLCAST_EMPOWER_START" }) do
+	"sheathe key", "CVAR_UPDATE", "GAME_PAD_ACTIVE_CHANGED", "PLAYER_REGEN_ENABLED", "UNIT_SPELLCAST_EMPOWER_START",
+	"auto-run" }) do
 	Check(("a start named: %s"):format(why), Has(new["probe.roused"], why), "new: " .. tostring(new["probe.roused"]))
 end
-for _, why in ipairs({ "moving", "gamepad", "mouse on the camera" }) do
+-- ("moving" no longer keeps it awake since 2026-12-04: walking rests.)
+for _, why in ipairs({ "gamepad", "mouse on the camera" }) do
 	Check(("a frame awake named: %s"):format(why), Has(new["probe.awake"], why), "new: " .. tostring(new["probe.awake"]))
 end
 Check("the old way's frames all named \"old pace\"", old["probe.awake"] == "old pace", Both("probe.awake"))

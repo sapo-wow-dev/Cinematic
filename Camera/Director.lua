@@ -198,11 +198,17 @@ local WalkCamsWanted = ns.SettingsGate(function()
 	return false
 end)
 ns.DirectorWalkCamsWanted = WalkCamsWanted -- (the perf bench's otherloops step)
+-- (Walking with a Walk or Run camera picked too, since 2026-12-04: those cameras play only while
+-- auto-running or auto-walking, and once one plays the orbit is awake and steps the director every frame
+-- itself; the auto-run keys rouse it at once (HookWakes). Until then it decided 30 times a second the
+-- whole walk for an auto-run inferred with no key, which a step TICK apart sees up to 0.1 s later: in
+-- Stormwind, 0.05 ms a frame of decisions and 0.07 of its guard, run q3275. ns.perfOld.walkRest: as before.)
 local function StepWait(pace)
 	if not pace or pace.fight then return IDLE_STEP end
 	if pace.moving then
 		if ns.perfOld and ns.perfOld.walkStep then return IDLE_STEP end
-		return WalkCamsWanted() and IDLE_STEP or WALK_STEP
+		if ns.perfOld and ns.perfOld.walkRest then return WalkCamsWanted() and IDLE_STEP or WALK_STEP end
+		return WALK_STEP
 	end
 	return pace.quiet and QUIET_STEP or IDLE_STEP
 end
@@ -280,7 +286,11 @@ local function RestNo(pace, now)
 	if wake then return "woken" end
 	if not pace then return "no pace" end
 	if pace.fight then return "fight" end
-	if pace.moving then return "moving" end
+	-- (Walking rests too, its steps WALK_STEP apart on the timer (Sleep): what the guard looked at every
+	-- frame while walking has a rouse of its own (stopping, the mouse on the camera, the auto-run keys,
+	-- a fight, a wake). 2026-12-04, run q3275: awake every frame of a walk, 0.07 ms a frame in Stormwind.
+	-- ns.perfOld.walkRest or .walkStep: awake every frame walking, as before.)
+	if pace.moving and ns.perfOld and (ns.perfOld.walkRest or ns.perfOld.walkStep) then return "moving" end
 	if not pace.quiet then return "not quiet" end
 	if not ns.DirectorLive() then return "not live" end
 	if not ns.OrbitAsleep() then return "orbit awake" end
@@ -306,7 +316,11 @@ local function Sleep(now)
 	sleep.sleptAt = now
 	stats.rest.sleeps = stats.rest.sleeps + 1
 	local old = ns.perfOld and ns.perfOld.directorQuiet
-	local wait = ((old or now < sleep.quickUntil) and QUIET_STEP or REST_STEP) - sinceStep
+	local wait = (old or now < sleep.quickUntil) and QUIET_STEP or REST_STEP
+	-- (Walking: a step WALK_STEP apart, as its loop stepped it awake. ns.Pace is kept for the frame.)
+	local pace = ns.Pace and ns.Pace()
+	if pace and pace.moving and wait > WALK_STEP then wait = WALK_STEP end
+	wait = wait - sinceStep
 	-- (The standing-still timer's end, if it comes first: a step then.)
 	local still, delay = ns.stillSince, ns.db and ns.db.idleOrbitDelay
 	sleep.dueWhy = nil
@@ -401,6 +415,11 @@ end
 -- What brings it back (above), hooked and registered the first time it rests
 -- (everything's loaded by then). One function each, made once.
 local function RouseInput() Rouse("camera input") end
+-- (The auto-run keys: a walk or run camera may start (Core.lua's own hooks set ns.autoRunning first,
+-- hooked before these). 2026-12-04, with walking at rest.)
+-- A wake, not a rouse: auto-run isn't among what a step looks at (WhatChanged), so a rouse stepped it
+-- without a decision, up to 0.1 s late (the offline matrix, frame 8 against the old way's 1).
+local function RouseAutoRun() if ns.DirectorLive() then ns.WakeDirector("auto-run") end end
 local function WakeHandStart() ns.WakeDirector("a camera started or stopped") end
 local function WakeCineMode() if ns.DirectorLive() then ns.WakeDirector("CineMode") end end
 -- (Not the keyboard's MoveView* moves: the guard never read them (Camera.lua's
@@ -470,6 +489,11 @@ HookWakes = function()
 	pcall(sleepEvents.RegisterEvent, sleepEvents, "ADDON_LOADED")
 	HookWindows()
 	if type(_G.ToggleSheath) == "function" then hooksecurefunc("ToggleSheath", SheathKey) end
+	for _, name in ipairs({ "ToggleAutoRun", "StartAutoRun", "StopAutoRun" }) do
+		if type(_G[name]) == "function" then hooksecurefunc(name, RouseAutoRun) end
+	end
+	-- (The gamepad's left stick click, Frames.lua, toggles it through this.)
+	if type(ns.OnAutoRunToggle) == "function" then hooksecurefunc(ns, "OnAutoRunToggle", RouseAutoRun) end
 	if Cinematic_StartCam then hooksecurefunc("Cinematic_StartCam", WakeHandStart) end
 	for _, name in ipairs({ "StopCamera", "CameraTestStart", "PlayCameraScript" }) do
 		if type(ns[name]) == "function" then hooksecurefunc(ns, name, WakeHandStart) end

@@ -681,9 +681,10 @@ do
 	ufC:UpdateAnchors()
 	events.scripts.OnEvent(events, "NAME_PLATE_UNIT_ADDED", ufC.unit)
 	Flush()
-	-- (2: the game's UpdateAnchors and the UpdateControlAnchors inside it, each hooked to put ours on at once;
-	-- nothing more from our event or the flush. Was 4.)
-	Check("plate given a unit, the game's pass first: laid out by its passes only", applies == 2, applies)
+	-- (1: the game's UpdateAnchors hook; the UpdateControlAnchors inside it only marks the plate, and that
+	-- apply clears the mark (run q3275, 2026-12-04: it was 2, both hooks applying, ~1.2 KB each); nothing more
+	-- from our event or the flush. Was 4 before 2026-12-03.)
+	Check("plate given a unit, the game's pass first: laid out once by its pass", applies == 1, applies)
 	Check("plate given a unit, the game's pass first: the level box at the layout's place", Placed(),
 		L(ufC.PlayerLevelDiffFrame) - gameC.level[1])
 	-- Our event first, then the game's pass, then the flush.
@@ -692,7 +693,7 @@ do
 	events.scripts.OnEvent(events, "NAME_PLATE_UNIT_ADDED", ufC.unit)
 	ufC:UpdateAnchors()
 	Flush()
-	Check("plate given a unit, our event first: laid out by its passes only", applies == 2, applies)
+	Check("plate given a unit, our event first: laid out once (the game's pass; was 2)", applies == 1, applies)
 	Check("plate given a unit, our event first: the level box at the layout's place", Placed(),
 		L(ufC.PlayerLevelDiffFrame) - gameC.level[1])
 	-- Our event alone (no pass of the game's): still laid out, by the next flush.
@@ -701,6 +702,14 @@ do
 	events.scripts.OnEvent(events, "NAME_PLATE_UNIT_ADDED", ufC.unit)
 	Flush()
 	Check("plate given a unit with no layout pass: laid out by the flush", applies == 1, applies)
+	-- The game's UpdateControlAnchors alone (no pass round it): still laid out, by the flush.
+	clock = clock + 1
+	applies = 0
+	ufC:UpdateControlAnchors()
+	Check("UpdateControlAnchors alone: waits for the flush, not applied at once", applies == 0, applies)
+	Flush()
+	Check("UpdateControlAnchors alone: laid out by the flush, the level box at the layout's place",
+		applies == 1 and Placed(), applies)
 	-- A frame later the game moves the level box on its own: put right by the flush.
 	clock = clock + 1
 	applies = 0

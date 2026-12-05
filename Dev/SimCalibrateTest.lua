@@ -882,6 +882,106 @@ local function TurnPutBack()
 end
 
 local turnCosts -- (the costs step's, put in the minute's header)
+-- Standing, then running, on one street (2026-12-04, the user: "standing still the cpu will be about 3%, when i
+-- start moving it will jump to like 10%"). No recording held both in one place with the code as it is: the bench's
+-- walk minute (walkturn) is a city's turning walk from before the walking pace change, its still one in the
+-- Wetlands. Each half: a minute recorded (STREET.seconds) and its garbage window, then STREET.profiled seconds
+-- profiled (the game's ms a frame by row, gameMs); no camera turning, so the halves differ only by your moving.
+-- Saved as "streetstill" and "streetwalk"; the rows that moved most logged side by side.
+local STREET = { seconds = 20, garbage = 5, profiled = 10 }
+function STREET.Half()
+	return (ns.simCalibrateSeconds or STREET.seconds) + (ns.simCalibrateGarbageSeconds or STREET.garbage)
+		+ STREET.profiled
+end
+local function StreetHalf(r, key, ask, wantMoving)
+	local was, wasGarbage = ns.simCalibrateSeconds, ns.simCalibrateGarbageSeconds
+	-- (TurnPutBack puts these back after an error, as for the walk step.)
+	ns.simCalibrateSecondsTurn = { was = was, garbage = wasGarbage, walk = true }
+	ns.simCalibrateSeconds = was or STREET.seconds
+	ns.simCalibrateGarbageSeconds = wasGarbage or STREET.garbage
+	plateCount.n, plateCount.on = 0, true
+	local started = GetTime()
+	WalkWatch(true)
+	Calibrate(r, key, ask)
+	plateCount.on = false
+	local rate = plateCount.n / math.max(0.1, GetTime() - started)
+	ns.simCalibrateSeconds, ns.simCalibrateSecondsTurn = was, nil
+	ns.simCalibrateGarbageSeconds = wasGarbage
+	local minutes = ns.SimCalibrationMinutes()
+	local header = minutes and minutes[key] and minutes[key].header
+	if not header then
+		WalkWatch(false)
+		r:Fail(key .. ": nothing saved")
+		return nil
+	end
+	if tostring(header.cineOff or ""):find("error", 1, true) then
+		r:Fail(("%s: CineMode was off for an error (%s): the minute isn't the game's usual"):format(key,
+			tostring(header.cineOff)))
+	end
+	r:Prompt(ask, "profiled", STREET.profiled, nil, true)
+	TurningRows(r, header, STREET.profiled)
+	WalkWatch(false)
+	local s = walk.samples
+	local n = math.max(1, s.n)
+	local tags = {}
+	if s.resting / n > 0.5 then tags[#tags + 1] = "city" end
+	if s.platesMax >= 20 then tags[#tags + 1] = "crowd" end
+	tags[#tags + 1] = wantMoving and "moving" or "still"
+	header.situation = table.concat(tags, ",")
+	header.walking = ("moving %d%% of samples, %.0f yards, stalled %d%% (under 0.5 yd a sample)%s"):format(
+		100 * s.moving / n, s.yards, 100 * s.stalled / n, s.noPosition and ", no position (UnitPosition)" or "")
+	header.platesUp = ("%.1f avg, %d max"):format(s.plates / n, s.platesMax)
+	header.plateEvents = ("%.1f"):format(rate)
+	local costs = turnCosts or CinematicDB.simCalCosts
+	if costs then header.callCosts = costs end
+	r:Log(("simcal %s|situation %s|%s|plates %s, came or went %.1f a second|us %s ms a frame at %s fps (frame %s ms)")
+		:format(key, header.situation, header.walking, header.platesUp, rate, tostring(header.gameMsUs),
+		tostring(header.gameMsFps), tostring(header.gameMsFrame)))
+	if wantMoving then
+		r:Verdict(s.moving / n >= 0.7 and s.stalled / n < 0.3, ("%s: moving %d%%, stalled %d%% (70%%+ and under 30%% "
+			.. "wanted: a long street)"):format(key, 100 * s.moving / n, 100 * s.stalled / n))
+	else
+		r:Verdict(s.moving / n < 0.1, ("%s: still, moving %d%% of samples (under 10%% wanted)"):format(key,
+			100 * s.moving / n))
+	end
+	return header
+end
+-- The two halves' profiled rows side by side: the game's ms a frame and its share of the frame, then the rows
+-- whose ms a frame moved most.
+local function StreetCompare(r, still, moving)
+	local function Share(h)
+		local us, frame = tonumber(h.gameMsUs) or 0, tonumber(h.gameMsFrame) or 0
+		return frame > 0 and 100 * us / frame or 0
+	end
+	r:Log(("simcal stillwalk|still: us %s ms a frame, %.1f%% of the frame at %s fps|moving: us %s ms a frame, %.1f%% "
+		.. "of the frame at %s fps|rows: still %s, moving %s ms a frame"):format(tostring(still.gameMsUs), Share(still),
+		tostring(still.gameMsFps), tostring(moving.gameMsUs), Share(moving), tostring(moving.gameMsFps),
+		tostring(still.gameMsTotal), tostring(moving.gameMsTotal)))
+	local a, b, list = still.gameMs or {}, moving.gameMs or {}, {}
+	local seen = {}
+	for _, t in ipairs({ a, b }) do
+		for name in pairs(t) do
+			if not seen[name] then
+				seen[name] = true
+				local x, y = tonumber(a[name] and a[name][1]) or 0, tonumber(b[name] and b[name][1]) or 0
+				list[#list + 1] = { name = name, still = x, moving = y, d = y - x,
+					calls = (a[name] and a[name][2] or "0") .. " -> " .. (b[name] and b[name][2] or "0"),
+					parent = (b[name] and b[name][5]) or (a[name] and a[name][5]) }
+			end
+		end
+	end
+	table.sort(list, function(x, y)
+		if math.abs(x.d) ~= math.abs(y.d) then return math.abs(x.d) > math.abs(y.d) end
+		return x.name < y.name
+	end)
+	for i = 1, math.min(25, #list) do
+		local v = list[i]
+		r:Log(("  %s%s: %.4f -> %.4f ms a frame (%+.4f), calls a frame %s"):format(v.parent and "> " or "", v.name,
+			v.still, v.moving, v.d, v.calls))
+	end
+	r:Verdict(#list > 0, ("stillwalk: %d rows set side by side"):format(#list))
+end
+
 ns.TestKit.Define({
 	name = "simcalturn",
 	key = "simCalTurnTest",
@@ -1033,6 +1133,27 @@ ns.TestKit.Define({
 				header.plateSettingsEnd = PlateSettings()
 				r:Log(("simcal walk plates|came or went %.1f a second (a crowd's: %d+)|%s|at the end: %s"):format(rate,
 					ns.simCalTurnPlates or TURN.plates, header.platesUp, header.plateSettingsEnd))
+				r:WaitFor("Done: STOP auto-run.", { check = function() return not IsPlayerMoving() and "stopped" end })
+			end },
+		{ key = "stillwalk", title = ("standing, then running, on one street: each half a %d s minute recorded, "
+			.. "then %d s profiled (no camera turning), the game's ms set side by side"):format(STREET.seconds,
+			STREET.profiled),
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: standing and running are measured out of one") end
+				r:WaitFor(("Stand at the start of a long street among nameplates (any city), out of a fight, facing "
+					.. "down it, then click Ready. Hands off about %d s standing still. Then the test asks you to PRESS "
+					.. "auto-run: about %d s running (steer with the turn keys if a wall comes; the test doesn't turn "
+					.. "the camera in this one).\nPlates up now: %d."):format(STREET.Half(), STREET.Half(), PlatesUp()),
+					{ buttons = { "Ready" } })
+				r:Log(("simcal stillwalk place|%s|%s|plates up %d|fps %.0f"):format(tostring(GetRealZoneText() or "?"),
+					tostring(GetSubZoneText() or ""), PlatesUp(), tonumber(GetFramerate()) or 0))
+				local still = StreetHalf(r, "streetstill", "Hands off: standing still", false)
+				if not still then return end
+				r:WaitFor("Now PRESS auto-run: the test starts when you move (hands off the camera).",
+					{ check = function() return IsPlayerMoving() and "moving" end })
+				local moving = StreetHalf(r, "streetwalk", "Hands off: auto-running", true)
+				if not moving then return end
+				StreetCompare(r, still, moving)
 				r:WaitFor("Done: STOP auto-run.", { check = function() return not IsPlayerMoving() and "stopped" end })
 			end },
 	},
