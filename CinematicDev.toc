@@ -434,6 +434,7 @@ Dev\ChatLinesTest.lua
 Dev\ChecksProbe.lua
 Dev\WhoseHitTest.lua
 Dev\CorpseTest.lua
+Dev\SoftTargetTest.lua
 Dev\MapPinTest.lua
 Dev\PaceTest.lua
 Dev\RuleWordsTest.lua
