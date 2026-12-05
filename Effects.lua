@@ -3363,9 +3363,18 @@ function PlateAlphas(unit, plate, besidesHeal)
 		-- (Your target's, as the Target section's Names row says. Not while its
 		-- Nameplates row keeps the plate up: the plate wins, fading in whole
 		-- with its own name, rather than a name-only look flashing first.)
-		if IsTarget(unit) and ns.TargetNameRow(unit) and (nameLevel.YourTarget or 0) > name
-			and not (ns.HasTarget() and AlwaysShownTarget(unit)) then
-			name = nameLevel.YourTarget
+		-- (Nor its kind's or group's Names rows then: the Enemies row held an
+		-- enemy player's name-only look on your target while its plate faded
+		-- in, our name shown at the click and gone 0.6 s later, overlapping
+		-- the game's. Run q2689, the user 2026-12-05. ns.plateTargetNameOld:
+		-- as before, for the test's before half.)
+		if IsTarget(unit) then
+			local plateWins = ns.HasTarget() and AlwaysShownTarget(unit)
+			if plateWins and not ns.plateTargetNameOld then
+				name = 0
+			elseif ns.TargetNameRow(unit) and (nameLevel.YourTarget or 0) > name and not plateWins then
+				name = nameLevel.YourTarget
+			end
 		end
 		-- (The Mouseover names row's: the unit under the mouse, its name faded
 		-- in and out with the mouse, as far as the row's own fade says.)

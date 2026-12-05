@@ -441,6 +441,7 @@ local function Stop()
 	run = nil
 	ns.plateNameTrail = nil
 	ns.plateGoneFrameOld = nil -- (step 8's old way, never left on)
+	ns.plateTargetNameOld = nil -- (step 9's)
 	wipe(trails)
 end
 
@@ -626,6 +627,250 @@ local function Pool(r)
 	end
 end
 
+-- Step 9, targetplayer (2026-12-05, the user in CineMode with Your target's
+-- Nameplates row off: "when targetting a player with a name you can see the
+-- name and nameplate in the transition"; a shot of a red name under a bare
+-- grey bar, Range Vision's brackets round it). Hands on: target a player,
+-- then an NPC, then a player again. For WATCH s after each target change,
+-- every frame: the target's plate as drawn (the plate, the game's unit frame,
+-- its bar and its name: shown and effective alpha), how Effects works it out
+-- (/cine debug names' line), Cinematic's kept alpha on the frame, asleep or
+-- waiting to wake. A frame where the game's bar or name is drawn (alpha over
+-- 0.05) while Effects works the plate out at 0 is a TARGET FLASH, logged with
+-- its trail. Verdict per kind (player, NPC) so the two compare in one run.
+local WATCH, TARGETS = 2, 600 -- seconds watched after a target change; seconds for the step
+-- (As drawn: a font string or texture has no GetEffectiveAlpha, only its own
+-- alpha (SimpleFrameAPIDocumentation: frames only), so its parent's
+-- effective alpha times its own. q284b read the game's name at its own 1
+-- under a unit frame at 0, a flash that wasn't drawn.)
+local function Drawn(region)
+	if not region then return false, nil end
+	local shown = Ask(region.IsVisible, region) or false
+	local alpha = Alpha(region)
+	if alpha and not region.GetEffectiveAlpha then
+		local parent = Ask(region.GetParent, region)
+		alpha = alpha * (parent and Alpha(parent) or 1)
+	end
+	return shown and (alpha or 0) > 0.05, alpha, shown
+end
+local function TargetLook(plate, unit)
+	local frame = plate.UnitFrame
+	local okLine, line = pcall(ns.DescribePlateNameKept, unit, plate)
+	line = okLine and type(line) == "string" and line or ("unreadable: " .. tostring(line))
+	local worked, body = line:match("alphas=([%d%.%-]+)/([%d%.%-]+)")
+	worked, body = tonumber(worked) or 0, tonumber(body) or 1
+	local barDrawn, barAlpha, barShown = Drawn(frame and frame.healthBar)
+	local nameDrawn, nameAlpha, nameShown = Drawn(frame and frame.name)
+	local ours = ns.PlateNameText and ns.PlateNameText(plate)
+	local oursDrawn, oursAlpha = Drawn(ours)
+	return {
+		worked = worked, body = body, bar = barDrawn, name = nameDrawn, ours = oursDrawn, line = line,
+		drawnLine = ("plate visible %s alpha %s; unit frame shown %s alpha %s kept %s body %s; game bar shown %s alpha %s;"
+			.. " game name shown %s alpha %s; our name %s alpha %s; asleep %s, waiting to wake %s"):format(
+			tostring(Ask(plate.IsVisible, plate)), tostring(Alpha(plate)),
+			tostring(frame and Ask(frame.IsShown, frame)), tostring(frame and Alpha(frame)),
+			tostring(frame and frame.cinematicAlpha), tostring(frame and frame.cinematicBodyAlpha),
+			tostring(barShown), tostring(barAlpha), tostring(nameShown), tostring(nameAlpha),
+			ours and "there" or "none", tostring(oursAlpha),
+			tostring(ns.PlateAsleep and ns.PlateAsleep(plate) or false),
+			tostring(ns.plateSleep and ns.plateSleep.pending[plate] and true or false)),
+	}
+end
+local watch -- { at, kind, who, frames, flashFrames, firstFlash, lastLine } after a target change
+local watcher = CreateFrame("Frame")
+watcher:Hide()
+-- Out of a run too (the user, 2026-12-05: enemy players are "a hard test for
+-- me to reproduce"): in CineMode, the 2 s after you target a player are
+-- recorded the same way into a buffer, and only if a frame flashes is it put
+-- in the saved log (category "plates", lines "target flash watch:"), so the
+-- next enemy player met while playing is caught. Dev copy only. Cost: nothing
+-- but the event until a player is targeted, then one reason line a frame
+-- (strings) for 2 s.
+local bg -- { lines } while a target is watched out of a run
+local function Out(text)
+	if run and run.targets then return Say(text) end
+	-- (At most 80 lines a target: the saved log keeps a set number of lines.)
+	if bg and #bg.lines < 80 then bg.lines[#bg.lines + 1] = text end
+end
+local function Flush(w)
+	if not bg then return end
+	if w and w.flashFrames > 0 and ns.Log then
+		for _, line in ipairs(bg.lines) do ns.Log("plates", "target flash watch:" .. line) end
+	elseif w and ns.Log then
+		-- (One line a clean target, so a log with no flash still says what
+		-- was watched: the first check log had nothing to tell it by.)
+		ns.Log("plates", ("target flash watch: %s clean, %d frames, %d with no plate"):format(w.who, w.frames,
+			w.noPlate))
+	end
+	bg = nil
+end
+local function WatchTarget()
+	local inRun = run and run.targets
+	if not inRun and not ns.lastCinematic then return end
+	local now = GetTime()
+	if watch then -- (the one before, cut short by this change)
+		if inRun then run.targets[#run.targets + 1] = watch else Flush(watch) end
+	end
+	watch = nil
+	if not Ask(UnitExists, "target") then return Out("  target cleared") end
+	local guid = Ask(UnitGUID, "target")
+	local isPlayer = type(guid) == "string" and guid:find("^Player%-") ~= nil
+	if not inRun and not isPlayer then return end
+	if not inRun then bg = { lines = {} } end
+	local kind = isPlayer
+		and (Ask(UnitCanAttack, "player", "target") and "enemy player" or "friendly player") or "NPC"
+	watch = { at = now, kind = kind, frames = 0, flashFrames = 0, noPlate = 0,
+		who = ("%s (%s, reaction %s, can attack %s)"):format(tostring(Ask(UnitName, "target")), kind,
+			tostring(Ask(UnitReaction, "target", "player")), tostring(Ask(UnitCanAttack, "player", "target"))) }
+	Out(("  TARGET %s: Range Vision foe %s (its answer may come a frame later)"):format(watch.who,
+		tostring(ns.RangeTargetOK and ns.RangeTargetOK())))
+	local plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
+	if plate then
+		Out(("    plate up %s s before the change"):format(addedAt[plate] and ("%.2f"):format(now - addedAt[plate]) or "?"))
+		if inRun then SayTrail(plate) end
+	end
+	watcher:Show()
+end
+ns.SetOnUpdate(watcher, function(self)
+	local inRun = run and run.targets
+	if not (watch and (inRun or bg)) then return self:Hide() end
+	local now = GetTime()
+	local w = watch
+	local plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
+	w.frames = w.frames + 1
+	if not plate then
+		w.noPlate = w.noPlate + 1
+	else
+		local look = TargetLook(plate, "target")
+		-- (Hidden, or up for its name alone: the game's bar and name both
+		-- never drawn, a name-only plate shows our name. q284b: the game's
+		-- name at full alpha for 2 frames on a name-only friendly player
+		-- passed, as only a hidden plate counted then.)
+		local flash = (look.bar or look.name) and (look.worked <= 0.05 or look.body <= 0.05)
+		-- (Our name drawn while the target's Nameplates row shows its plate:
+		-- the q2689 hand-off, ours shown at the click and gone 0.6 s later.)
+		if look.ours and look.line:find("plateWins=true", 1, true) then
+			w.oursFrames = (w.oursFrames or 0) + 1
+		end
+		if flash then
+			w.flashFrames = w.flashFrames + 1
+			if not w.firstFlash then
+				w.firstFlash = now - w.at
+				Out(("  TARGET FLASH %s at +%.3f s (frame %d): the game's bar %s, name %s drawn, worked out %.2f")
+					:format(w.who, now - w.at, w.frames, tostring(look.bar), tostring(look.name), look.worked))
+				Out("    " .. look.drawnLine)
+				Out("    " .. look.line)
+				if inRun then SayTrail(plate) end
+				if inRun and not run.targetShot then
+					run.targetShot = true
+					ns.PadTestBoxHide()
+					pcall(function() Screenshot() end)
+					Say(("    screenshot (first target flash) at %s"):format(date("%m%d%y_%H%M%S")))
+				end
+			end
+		end
+		-- (Every frame's state while it changes, up to WATCH s: the transition.)
+		local line = look.drawnLine .. " | " .. look.line
+		if line ~= w.lastLine then
+			w.lastLine = line
+			Out(("    +%.3f f%d %s%s"):format(now - w.at, w.frames, flash and "FLASH " or "", look.drawnLine))
+			Out("      " .. look.line)
+		end
+	end
+	if now - w.at >= WATCH then
+		Out(("  watched %s %.1f s: %d frames, %d with a flash, %d with no plate"):format(w.who, now - w.at, w.frames,
+			w.flashFrames, w.noPlate))
+		if inRun then run.targets[#run.targets + 1] = w else Flush(w) end
+		watch = nil
+		self:Hide()
+	end
+end)
+local targetEvents = CreateFrame("Frame")
+targetEvents:RegisterEvent("PLAYER_TARGET_CHANGED")
+targetEvents:SetScript("OnEvent", WatchTarget)
+local function Seen(kind)
+	local n = 0
+	for _, w in ipairs(run.targets) do if w.kind == kind and w.frames > 0 then n = n + 1 end end
+	return n
+end
+local function TargetPlayer(r)
+	if InCombatLockdown() then
+		r:WaitFor("Leave the fight first.", { check = function() return not InCombatLockdown() end })
+	end
+	r:Keep("cine", ns.lastCinematic and true or false)
+	CineOn(true)
+	Ensure(r)
+	run.targets, run.targetShot, watch = {}, nil, nil
+	r:Log(("CineMode %s; Your target's Names row level %s; Range Vision on %s, nameplate look %s")
+		:format(tostring(ns.lastCinematic), tostring(ns.NameRowLevel and ns.NameRowLevel("YourTarget")),
+			tostring(ns.RangeHintOn and ns.RangeHintOn()), tostring(ns.db.rangeLookPlate)))
+	-- (Enemy players only for now, the user 2026-12-05: "make it test just
+	-- enemy for now". Two targets: the old way (Effects' kind Names rows
+	-- holding the name-only look on a target whose plate row wins), then fixed.)
+	local halves = {}
+	for half, old in ipairs({ true, false }) do
+		ns.plateTargetNameOld = old or nil
+		local from = #run.targets
+		r:WaitFor(("%d/2 (%s): clear your target, then target an ENEMY PLAYER (one you can attack: the red name) "
+			.. "whose name shows, and stay on them 2 s. It goes on by itself."):format(half,
+			old and "old way" or "fixed"), { seconds = TARGETS, buttons = { "Done" }, check = function()
+				return Seen("enemy player") > from and not watch
+			end })
+		if watch then run.targets[#run.targets + 1] = watch; watch = nil end
+		watcher:Hide()
+		local ours, n = 0, 0
+		for i = from + 1, #run.targets do
+			local w = run.targets[i]
+			if w.kind == "enemy player" and w.frames > 0 then
+				n = n + 1
+				ours = ours + (w.oursFrames or 0)
+			end
+		end
+		halves[half] = { n = n, ours = ours }
+		r:Log(("%s: %d enemy player target(s), our name drawn in %d frames while the plate row won"):format(
+			old and "old way" or "fixed", n, ours))
+	end
+	ns.plateTargetNameOld = nil
+	local before, after = halves[1], halves[2]
+	if before.n == 0 then
+		r:Skip("NO DATA old way: no enemy player targeted, so the fix can't be compared")
+	elseif before.ours > 0 then
+		r:Pass(("old way: our name drawn %d frames after the click (the bug)"):format(before.ours))
+	else
+		r:Skip("NO DATA old way: our name never drawn after the click (no name shown before it, or no plate row)")
+	end
+	if after.n == 0 then
+		r:Skip("NO DATA fixed: no enemy player targeted")
+	elseif after.ours == 0 then
+		r:Pass(("fixed: our name never drawn after the click while the plate row shows the plate (%d targets)")
+			:format(after.n))
+	else
+		r:Fail(("fixed: our name still drawn %d frames after the click"):format(after.ours))
+	end
+	for _, kind in ipairs({ "enemy player" }) do
+		local seen, flashed, list = 0, 0, {}
+		for _, w in ipairs(run.targets) do
+			if w.kind == kind and w.frames > 0 then
+				seen = seen + 1
+				if w.flashFrames > 0 then
+					flashed = flashed + 1
+					list[#list + 1] = ("%s: %d frames from +%.3f s"):format(w.who, w.flashFrames, w.firstFlash)
+				end
+			end
+		end
+		if seen == 0 then
+			r:Skip(("NO DATA %s: no %s targeted"):format(kind, kind))
+		elseif flashed == 0 then
+			r:Pass(("%s targets: the game's bar and name never drawn while worked out hidden (%d targets)")
+				:format(kind, seen))
+		else
+			r:Fail(("%s targets: %d of %d flashed the game's bar or name: %s"):format(kind, flashed, seen,
+				table.concat(list, "; ")))
+		end
+	end
+	run.targets = nil
+end
+
 local steps = { { key = "ready", title = "stand close to NPCs whose names show", seconds = SETUP, run = Ready } }
 for index, spec in ipairs(STEPS) do
 	steps[#steps + 1] = { key = spec.key:gsub(" ", ""), title = spec.say, seconds = STEP, handsOff = true,
@@ -634,6 +879,8 @@ end
 steps[#steps + 1] = { key = "play", title = "play among NPCs and mobs, fight one", seconds = PLAY, run = Play }
 steps[#steps + 1] = { key = "pool", title = "stand close to an NPC whose name shows; old way, then fixed",
 	seconds = 2 * (AWAY + 2 + BACK + 1), run = Pool }
+steps[#steps + 1] = { key = "targetplayer", title = "target a player, an NPC, a player: their plates as they change",
+	seconds = TARGETS, run = TargetPlayer }
 
 ns.TestKit.Define({
 	name = "npcnames",
