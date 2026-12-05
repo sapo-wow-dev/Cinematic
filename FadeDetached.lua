@@ -241,23 +241,127 @@ function Walk(frame, depth, list, count)
 	if frame.GetChildren then WalkChildren(depth, list, count, frame:GetChildren()) end
 end
 
+-- The walk split over frames (2026-12-05 walkreal: the minimap's 1543 parts,
+-- 4.4 ms in one walk, a 9 ms frame each time it faded). Its place kept between
+-- frames: the frames left to look at (a stack, each with its depth), and the
+-- children of the one being gone over, read into a kept list, and where in
+-- them; the time asked every 32 parts. A frame's children read 16 at a time,
+-- not by select(i, ...) each (every call copies them all: 2 ms for the
+-- minimap's 1543 offline, 0.2 this way), into kept lists: no garbage once
+-- grown. ns.perfOld.detachedSplit: the whole walk at once, as before.
+local function Fill16(t, i, a, b, c, d, e, f, g, h, j, k, l, m, n, o, p, q, ...)
+	t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6], t[i + 7] = a, b, c, d, e, f, g, h
+	t[i + 8], t[i + 9], t[i + 10], t[i + 11], t[i + 12], t[i + 13], t[i + 14], t[i + 15] = j, k, l, m, n, o, p, q
+	if select("#", ...) > 0 then return Fill16(t, i + 16, ...) end
+end
+local function FillFrom(t, ...)
+	local n = select("#", ...)
+	if n > 0 then Fill16(t, 1, ...) end
+	return n
+end
+local function NewWalk()
+	return { frames = {}, depths = {}, n = 0, children = {}, ci = 1, cn = 0, cd = 0, regions = {}, count = 0 }
+end
+-- On from where it was: true once done, false at the deadline (nil: none).
+-- The same looks as Walk: a frame's regions and children asked whether they
+-- ignore its alpha, 4 deep, a root of its own inside left to its own walk
+-- (w.kids: nil for the bench), no frame gone into past MAX_NODES parts.
+local function Step(w, deadline, list)
+	local checks = 0
+	while true do
+		if w.ci > w.cn then
+			local frame, depth
+			repeat
+				if w.n == 0 then return true end
+				frame, depth = w.frames[w.n], w.depths[w.n]
+				w.frames[w.n] = nil
+				w.n = w.n - 1
+			-- (Asked whether it's reachable as it was put on the stack: asked
+			-- again only once the walk has paused, a frame or more since.)
+			until not w.paused or Reachable(frame)
+			if frame.GetRegions then
+				local regions = w.regions
+				for i = 1, FillFrom(regions, frame:GetRegions()) do
+					w.count = w.count + 1
+					local region = regions[i]
+					if Detached(region) then list[#list + 1] = region end
+				end
+			end
+			w.cn = frame.GetChildren and FillFrom(w.children, frame:GetChildren()) or 0
+			w.ci, w.cd = 1, depth
+		else
+			local child = w.children[w.ci]
+			w.ci = w.ci + 1
+			w.count = w.count + 1
+			if Reachable(child) then
+				if type(child.SetAlpha) == "function" and type(child.IsIgnoringParentAlpha) == "function"
+					and DetachedUsable(child) then
+					list[#list + 1] = child
+				end
+				local sub = w.kids and roots[child]
+				if sub and not (ns.perfOld and ns.perfOld.detachedKids) then
+					w.kids[#w.kids + 1] = child
+					if not sub.down then GoDown(child, sub) end
+				-- (Gone into while under MAX_NODES parts, as Walk goes into a child
+				-- only then: the ones after are asked about, not gone into.)
+				elseif w.cd < MAX_DEPTH and w.count <= MAX_NODES then
+					local n = w.n + 1
+					w.frames[n], w.depths[n], w.n = child, w.cd + 1, n
+				end
+			end
+		end
+		checks = checks + 1
+		if checks >= 32 then
+			checks = 0
+			if deadline and debugprofilestop() >= deadline then
+				w.paused = true
+				return false
+			end
+		end
+	end
+end
+local function StartWalk(w, root, list, kids)
+	w.root, w.list, w.kids = root, list, kids
+	w.n, w.count, w.ci, w.cn, w.paused = 1, 0, 1, 0, false
+	w.frames[1], w.depths[1] = root, 1
+end
+
 -- The walks waiting, done a budget's worth a frame (now, then each frame).
 local queue, spentFrame, spent = {}, nil, 0
 local walker
 -- (Reused: the node count, the seen set, and each root's last-but-one list.)
 local walkCount, walkSeen = { 0 }, {}
-local function WalkRoot(root)
+local walk = NewWalk() -- (the one under way)
+-- One root's walk, on from where it was: true once done (or no longer wanted).
+local function WalkRoot(root, deadline)
 	local info = roots[root]
-	if not (info and info.down and Usable(root)) then return end
-	local list = info.spare or {}
-	info.spare = nil
-	wipe(list)
-	walkCount[1] = 0
-	info.kids = info.kids or {}
-	wipe(info.kids)
-	walkKids = info.kids
-	Walk(root, 1, list, walkCount)
-	walkKids = nil
+	if not (info and info.down and Usable(root)) then
+		if walk.root == root then walk.root = nil end
+		return true
+	end
+	local whole = ns.perfOld and (ns.perfOld.detachedSplit or ns.perfOld.detachedOrder)
+	local list
+	if whole or walk.root ~= root then
+		list = info.spare or {}
+		info.spare = nil
+		wipe(list)
+		info.kids = info.kids or {}
+		wipe(info.kids)
+		if whole then
+			walk.root = nil
+			walkCount[1] = 0
+			walkKids = info.kids
+			Walk(root, 1, list, walkCount)
+			walkKids = nil
+		else
+			StartWalk(walk, root, list, info.kids)
+		end
+	end
+	if not whole then
+		if not Step(walk, deadline, walk.list) then return false end
+		list = walk.list
+		walk.root, walk.list, walk.kids = nil, nil, nil
+	end
 	wipe(walkSeen)
 	for _, region in ipairs(list) do walkSeen[region] = true end
 	for _, region in ipairs(info.list) do
@@ -266,18 +370,29 @@ local function WalkRoot(root)
 	wipe(walkSeen)
 	info.spare, info.list = info.list, list
 	for _, region in ipairs(list) do Take(region, root) end
+	return true
 end
 -- (/cine debug perf detached1205: one walk of a frame's parts, nothing
--- taken: the parts visited and the ones found. Dev bench only.)
-local benchList, benchCount = {}, { 0 }
-function ns.DetachedWalkBench(root)
+-- taken: the parts visited and the ones found. Dev bench only. split: the
+-- walk as it's done now, whole (no deadline), else the old recursive one.)
+local benchList, benchCount, benchWalk = {}, { 0 }, NewWalk()
+function ns.DetachedWalkBench(root, split)
 	if not Usable(root) then return 0, 0 end
 	wipe(benchList)
-	benchCount[1] = 0
-	Walk(root, 1, benchList, benchCount)
+	local visited
+	if split then
+		StartWalk(benchWalk, root, benchList, nil)
+		Step(benchWalk, nil, benchList)
+		visited = benchWalk.count
+		benchWalk.root, benchWalk.list = nil, nil
+	else
+		benchCount[1] = 0
+		Walk(root, 1, benchList, benchCount)
+		visited = benchCount[1]
+	end
 	local found = #benchList
 	wipe(benchList)
-	return benchCount[1], found
+	return visited, found
 end
 -- Gone down: counted, and its walk queued (run by the caller's drain, or the
 -- one running now).
@@ -291,8 +406,11 @@ function Drain()
 	if spentFrame ~= frame then spentFrame, spent = frame, 0 end
 	while queue[1] and spent < BUDGET_MS do
 		local start = debugprofilestop()
-		WalkRoot(table.remove(queue, 1))
+		local done = WalkRoot(queue[1], start + BUDGET_MS - spent)
 		spent = spent + (debugprofilestop() - start)
+		-- (Not done: at the budget, on from there next frame.)
+		if not done then break end
+		table.remove(queue, 1)
 	end
 	if not walker then walker = CreateFrame("Frame") end
 	-- (Set once as the queue fills, cleared as it empties: set on every call,

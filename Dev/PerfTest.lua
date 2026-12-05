@@ -5686,10 +5686,16 @@ ns.TestKit.Define({
 					for _, name in ipairs({ "MinimapCluster", "Minimap" }) do
 						local root = _G[name]
 						if root then
+							-- (qe6ae: 1543 parts, 4.4 ms. Old, the whole walk at once; new, the
+							-- walk as split now, timed whole here: in play at most 1.5 ms a frame.)
 							local start = debugprofilestop()
 							local visited, found = ns.DetachedWalkBench(root)
-							r:Log(("detached parts walk of %s: %d parts visited, %d ignore its alpha, %.2f ms"):format(name,
-								visited, found, debugprofilestop() - start))
+							local oldMs = debugprofilestop() - start
+							start = debugprofilestop()
+							local newVisited, newFound = ns.DetachedWalkBench(root, true)
+							r:Log(("detached parts walk of %s: %d parts visited, %d ignore its alpha, %.2f ms; "
+								.. "split walk: %d visited, %d found, %.2f ms in all"):format(name, visited, found, oldMs,
+								newVisited, newFound, debugprofilestop() - start))
 						end
 					end
 				end

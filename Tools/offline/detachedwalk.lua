@@ -158,4 +158,96 @@ local lastSet
 rawset(loosePin, "SetAlpha", function(_, a) lastSet = a writes.loosepin = (writes.loosepin or 0) + 1 end)
 Fade(1, { cluster })
 Check(lastSet == 1, ("the outer row alone up: the loose pin given back its own alpha (%s)"):format(tostring(lastSet)))
+-- The walk split over frames (2026-12-05 walkreal: the minimap's 1543 parts,
+-- 4.4 ms in one walk). A root with 1543 pins, the loose one last, on a pretend
+-- clock (each look at the time 0.05 ms on): the walk stops at its 1.5 ms a
+-- frame and goes on in the next frames from where it was; the loose pin taken
+-- once it's done, the same as the whole walk takes; a pin's frame gone
+-- forbidden mid-walk left alone. And a frame's 1543 children read 16 at a
+-- time: the walk timed new against old (ns.perfOld.detachedSplit).
+-- luacheck: push ignore 121 122
+local bigmap = Node(UIParent, "bigmap", false)
+for i = 1, 1543 do Node(bigmap, "bigpin" .. i, false) end
+Node(bigmap, "bigloose", true)
+local walkerFrame
+for _, frame in ipairs(wow.frames) do
+	if rawget(frame, "timedDrain") then walkerFrame = frame end
+end
+local clock, frameTime = 0, 1000
+local realStop, realTime = debugprofilestop, GetTime
+debugprofilestop = function() clock = clock + 0.05 return clock end
+GetTime = function() return frameTime end
+alpha = 1
+ns.SyncDetached(bigmap)
+writes.bigloose = nil
+alpha = 0.5
+ns.SyncDetached(bigmap) -- (its first slice, inline)
+local afterFirst = writes.bigloose
+local frames = 1
+while walkerFrame and walkerFrame:GetScript("OnUpdate") and frames < 50 do
+	frameTime = frameTime + 0.02
+	frames = frames + 1
+	walkerFrame:GetScript("OnUpdate")(walkerFrame, 0.02)
+end
+print(("SPLIT the 1543 pins' walk over %d frames"):format(frames))
+Check(walkerFrame ~= nil, "the walker's frame found")
+Check(afterFirst == nil, "the first frame stopped at its budget, the loose pin not reached yet")
+Check(frames >= 2 and frames < 50, ("the walk went on over the next frames and ended (%d frames)"):format(frames))
+Check((writes.bigloose or 0) > 0, "the loose pin taken once the walk was done")
+-- (Mid-walk, a pin's frame refusing our code: not gone into after the pause.
+-- Its own root, the pin first of 300 (the stack takes it last), each look at
+-- the time 0.5 ms on: a pause in the 300's loop.)
+local deepmap = Node(UIParent, "deepmap", false)
+local deepPin = Node(deepmap, "deeppin", false)
+Node(deepPin, "deeploose", true)
+for i = 1, 300 do Node(deepmap, "deepmappin" .. i, false) end
+local refusing = false
+rawset(deepPin, "IsForbidden", function() return refusing end)
+local step = 0.5
+debugprofilestop = function() clock = clock + step return clock end
+local function DeepFade(refuse)
+	alpha = 1
+	ns.SyncDetached(deepmap)
+	writes.deeploose = nil
+	alpha = 0.5
+	ns.SyncDetached(deepmap)
+	local paused = walkerFrame:GetScript("OnUpdate") ~= nil
+	refusing = refuse
+	local n = 0
+	while walkerFrame:GetScript("OnUpdate") and n < 50 do
+		frameTime = frameTime + 0.02
+		n = n + 1
+		walkerFrame:GetScript("OnUpdate")(walkerFrame, 0.02)
+	end
+	refusing = false
+	alpha = 1
+	ns.SyncDetached(deepmap)
+	return paused, writes.deeploose
+end
+local paused, tookRefusing = DeepFade(true)
+Check(paused, "the deep root's walk paused in its first frame")
+Check(tookRefusing == nil, "a frame refusing our code since the pause: its parts left alone")
+local _, tookReachable = DeepFade(false)
+Check((tookReachable or 0) > 0, "reachable all along: its loose part taken (so the check above says something)")
+debugprofilestop, GetTime = realStop, realTime
+local function BigWalk(old)
+	ns.perfOld = old and { detachedSplit = true } or nil
+	local t = os.clock()
+	for _ = 1, 20 do
+		alpha = 0.5
+		ns.SyncDetached(bigmap)
+		while walkerFrame:GetScript("OnUpdate") do
+			frameTime = frameTime + 0.02
+			walkerFrame:GetScript("OnUpdate")(walkerFrame, 0.02)
+		end
+		alpha = 1
+		ns.SyncDetached(bigmap)
+	end
+	ns.perfOld = nil
+	return (os.clock() - t) * 1000 / 20
+end
+local wholeMs, splitMs = BigWalk(true), BigWalk(false)
+print(("TIME the 1543 pins' walk: old %.2f ms, new %.2f ms (all its frames together)"):format(wholeMs, splitMs))
+Check(splitMs < wholeMs, ("the walk in all no slower: %.2f -> %.2f ms"):format(wholeMs, splitMs))
+-- luacheck: pop
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))
