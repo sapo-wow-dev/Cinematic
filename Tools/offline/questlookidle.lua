@@ -259,6 +259,60 @@ Check("a look asks the game for no place (old: 2 + one a quest)", readsNew == 0 
 	readsNew .. " vs " .. worldReads .. " in 50 looks")
 Check("a look makes less garbage", kbNew < kbOld, ("%.1f KB vs %.1f in 50 looks"):format(kbNew, kbOld))
 QUESTS = nil
+
+-- The next look from the minimap's own timer (UI/NodeSweep.lua cursor.ArmDue),
+-- not a whole frames pass woken for it (3.1-3.2 ms each, every 1.5 s moving:
+-- druid run qa815, 2026-12-04). The pass asks once; then, with no more
+-- passes, moving 6 s: the timer looks each 1.5 s, books no pass wake for
+-- it, and wakes the pass only when what it found changed (the quest gone).
+-- ns.perfOld.minimapWake: the pass woken, as before.
+local timers = {}
+GetTime = function() return now end
+C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + seconds, fn = fn } end
+local lookWakes = 0
+ns.WakeFramesAt = function(t, why)
+	if why == "end: minimap quest look due" then lookWakes = lookWakes + 1 end
+	return WakeFramesAt(t, why)
+end
+-- Time going by 0.1 s a frame, no frames pass: only the timers come.
+local function TimersOnly(seconds)
+	for _ = 1, math.floor(seconds * 10 + 0.5) do
+		now = now + 0.1
+		local due = timers
+		timers = {}
+		for _, timer in ipairs(due) do
+			if timer.at <= now + 1e-9 then timer.fn() else timers[#timers + 1] = timer end
+		end
+	end
+end
+HERE, questUp = nil, true
+ns.playerMoving = false
+wow.Fire("QUEST_LOG_UPDATE")
+Play(3)
+ns.playerMoving = true
+ns.IsMinimapRevealed(now) -- (the pass asks, moving)
+looks, lookWakes, ns.framesWake = 0, 0, nil
+TimersOnly(6)
+Check("moving 6 s, no pass: the timer looks each 1.5 s", looks >= 3 and looks <= 5, looks .. " looks")
+Check("moving: no pass booked for the next look", lookWakes == 0, lookWakes .. " booked")
+Check("the same quest found each look: the pass not woken", ns.framesWake == nil, tostring(ns.framesWake))
+questUp = false
+TimersOnly(2)
+Check("the quest gone, found by the timer's look: the pass woken", ns.framesWake == "minimap quest look changed",
+	tostring(ns.framesWake))
+ns.framesWake, questUp = nil, true
+-- (Not asked at the last pass (the Minimap page off, out of CineMode...): the timer does nothing.)
+ns.DotNameUnasked(now + 0.05)
+looks = 0
+TimersOnly(4)
+Check("the last pass didn't ask: no look from the timer", looks == 0, looks .. " looks")
+ns.perfOld = { minimapWake = true }
+lookWakes = 0
+ns.IsMinimapRevealed(now)
+Play(3)
+ns.perfOld = nil
+Check("the old way (ns.perfOld.minimapWake): the pass booked for the next look", lookWakes >= 1, lookWakes .. " booked")
+ns.playerMoving = false
 -- luacheck: pop
 
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

@@ -105,4 +105,95 @@ Check("2. and still back after the job's next frames (none muted later)", ok, wh
 busy, job = ns.MinimapSweepBusy()
 Check("2. the sweep over", not busy and not job, tostring(busy) .. " " .. tostring(job))
 
+-- 4. The garbage of a sweep's start (2026-12-04, druid run qa815: the sweep
+-- was 73-107 KB a second, half of ours, with Find Minerals on): a table per
+-- child for its children (most have none) and one per child muted, each
+-- sweep. Now a childless child makes none, and the lists are kept between
+-- sweeps. Two sweeps' muting measured with the collector stopped, the second's
+-- (the kept lists filled once).
+local function BeginKb()
+	ns.StartCursorSweepForTest(false)
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local kb0 = collectgarbage("count")
+	for _ = 1, 50 do
+		Frame()
+		if Muted() == #kids then break end
+	end
+	local made = collectgarbage("count") - kb0
+	collectgarbage("restart")
+	ns.EndCursorSweep("measured")
+	for _ = 1, 5 do Frame() end
+	return made
+end
+BeginKb()
+local kb = BeginKb()
+print(("   a sweep's start with 400 childless children: %.1f KB"):format(kb))
+-- (Measured: the old way 113.9 KB, now 15.9 KB; what stays is the minimap's
+-- own list of its 400 children, the job's coroutine and its points.)
+Check("4. a sweep's start makes under 20 KB with 400 children (was 113.9)", kb < 20, ("%.1f KB"):format(kb))
+ok, which = AllBack()
+Check("4. after both: every child's mouse back", ok, which)
+
+-- 5. The next sweep from the minimap's own timer (cursor.ArmDue), not a
+-- whole frames pass woken every 4 s to start it (3.1-3.2 ms each, three
+-- passes in four standing still: druid run qa815, 2026-12-04). The pass
+-- asked once (cursor.dueSweep); then, no pass: the timer starts a sweep
+-- each cursor.EVERY seconds; not asked at the last pass, none.
+local function Local(name, kind)
+	local seen = {}
+	local function Walk(fn, depth)
+		if type(fn) ~= "function" or seen[fn] or depth > 4 then return end
+		seen[fn] = true
+		for i = 1, 60 do
+			local upName, value = debug.getupvalue(fn, i)
+			if not upName then break end
+			if upName == name and type(value) == kind then return value end
+			local found = Walk(value, depth + 1)
+			if found then return found end
+		end
+	end
+	for _, value in pairs(ns) do
+		local found = Walk(value, 0)
+		if found then return found end
+	end
+end
+local cursor = Local("cursor", "table")
+Check("5. the sweep's state is reachable", cursor and cursor.ArmDue and cursor.RunDue)
+if cursor then
+	-- luacheck: push ignore 111 112 113 121 122
+	local now, timers, started = 5000, {}, 0
+	GetTime = function() return now end
+	C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = now + seconds, fn = fn } end
+	cursor.On = function() return true end
+	cursor.NotReady = function() return nil end
+	local wakes = 0
+	ns.WakeFramesAt = function(_, why) if why == "end: minimap cursor sweep due" then wakes = wakes + 1 end end
+	-- luacheck: pop
+	local function TimersOnly(seconds)
+		for _ = 1, math.floor(seconds * 10 + 0.5) do
+			now = now + 0.1
+			local due = timers
+			timers = {}
+			for _, timer in ipairs(due) do
+				if timer.at <= now + 1e-9 then timer.fn() else timers[#timers + 1] = timer end
+			end
+			local before = ns.MinimapSweepBusy()
+			for _ = 1, 3 do Frame() end -- (a sweep a few frames, then cut off)
+			if before or ns.MinimapSweepBusy() then started = started + 1 end
+			ns.EndCursorSweep("measured")
+			for _ = 1, 3 do Frame() end
+		end
+	end
+	cursor.dueSweep = true
+	cursor.ArmDue(now + 0.5)
+	TimersOnly(12.4)
+	Check("5. no pass: the timer starts a sweep each 4 s (3 in 12.4 s)", started == 4 or started == 3, started .. " started")
+	Check("5. no pass booked for the next sweep", wakes == 0, wakes .. " booked")
+	ns.DotNameUnasked(now) -- (a pass that didn't ask)
+	started = 0
+	TimersOnly(9)
+	Check("5. the last pass didn't ask: no sweep from the timer", started == 0, started .. " started")
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

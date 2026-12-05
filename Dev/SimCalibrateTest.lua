@@ -212,7 +212,7 @@ end
 -- the setting.
 local PLATE_SETTINGS = { "nameplateShowAll", "nameplateShowEnemies", "nameplateShowEnemyPlayers", "nameplateShowFriends",
 	"nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs", "nameplateShowOnlyNameForFriendlyPlayerUnits",
-	"nameplateMaxDistance" }
+	"nameplateMaxDistance", "nameplatePlayerMaxDistance", "nameplateShowOffscreen" }
 local function PlateSettings()
 	local list = {}
 	for _, name in ipairs(PLATE_SETTINGS) do
@@ -808,6 +808,33 @@ local function TurningRows(r, header, profiled)
 	header.gameMsFrame = ("%.2f"):format(Mean(frames) or 0)
 	header.gameMsPlates = ("%.1f"):format(plateCount.n / seconds)
 	header.gameMsSeconds = ("%.1f"):format(seconds)
+	-- (Spikes, 2026-12-04, the user: "on my druid in the open world is still spikes": the game's worst frame
+	-- and its frames over 16 and 33 ms in the window, ours over 5 ms (the profiler's), and its lines naming
+	-- each over-5 ms frame's owner, slowest first.)
+	local worst, over16, over33 = 0, 0, 0
+	for _, ms in ipairs(frames) do
+		if ms > worst then worst = ms end
+		if ms > 16.7 then over16 = over16 + 1 end
+		if ms > 33.4 then over33 = over33 + 1 end
+	end
+	local spikes = summary.spikes or {}
+	header.gameFrames = ("worst frame %.1f ms, %d of %d frames over 16.7 ms, %d over 33.4; ours over 5 ms %s, "
+		.. "our worst %.2f ms"):format(worst, over16, #frames, over33, tostring(spikes[5] or "?"), tonumber(summary.worst) or 0)
+	local spikeLines, inSpikes = {}, false
+	for _, line in ipairs(summary.lines or {}) do
+		line = tostring(line)
+		if line:find("^frames over") then inSpikes = true
+		elseif not line:find("^    ") then inSpikes = false end
+		if inSpikes and #spikeLines < 16 then spikeLines[#spikeLines + 1] = line end
+	end
+	header.gameSpikeLines = spikeLines
+	-- (The minimap sweep's counts a frame in the window: it names the dots Find Minerals and the like show.)
+	local sweep = {}
+	for name, n in pairs(summary.counts or {}) do
+		if tostring(name):find("^minimap") then sweep[#sweep + 1] = ("%s %.3f"):format(name, n) end
+	end
+	table.sort(sweep)
+	header.gameSweep = table.concat(sweep, ", ")
 	r:Log(("simcal turn profiled|%.1f s|%s fps|frame %s ms|us %s ms a frame (the game's)|rows %s ms a frame|plates "
 		.. "came or went %s a second"):format(seconds, header.gameMsFps, header.gameMsFrame, header.gameMsUs,
 		header.gameMsTotal, header.gameMsPlates))
@@ -893,6 +920,21 @@ function STREET.Half()
 	return (ns.simCalibrateSeconds or STREET.seconds) + (ns.simCalibrateGarbageSeconds or STREET.garbage)
 		+ STREET.profiled
 end
+-- The minimap tracking on now (Find Minerals, Find Herbs...: the minimap sweep names their dots), by name.
+local function TrackingNow()
+	local list = {}
+	if C_Minimap and C_Minimap.GetNumTrackingTypes and C_Minimap.GetTrackingInfo then
+		local okN, n = pcall(C_Minimap.GetNumTrackingTypes)
+		for i = 1, (okN and tonumber(n)) or 0 do
+			local ok, info = pcall(C_Minimap.GetTrackingInfo, i)
+			if ok and type(info) == "table" and info.active then list[#list + 1] = tostring(info.name) end
+		end
+	elseif GetTrackingTexture then
+		local ok, texture = pcall(GetTrackingTexture)
+		if ok and texture then list[#list + 1] = "texture " .. tostring(texture) end
+	end
+	return #list > 0 and table.concat(list, ", ") or "none"
+end
 local function StreetHalf(r, key, ask, wantMoving)
 	local was, wasGarbage = ns.simCalibrateSeconds, ns.simCalibrateGarbageSeconds
 	-- (TurnPutBack puts these back after an error, as for the walk step.)
@@ -926,14 +968,30 @@ local function StreetHalf(r, key, ask, wantMoving)
 	local tags = {}
 	if s.resting / n > 0.5 then tags[#tags + 1] = "city" end
 	if s.platesMax >= 20 then tags[#tags + 1] = "crowd" end
+	if s.mounted / n > 0.5 then tags[#tags + 1] = "mounted" end
 	tags[#tags + 1] = wantMoving and "moving" or "still"
 	header.situation = table.concat(tags, ",")
 	header.walking = ("moving %d%% of samples, %.0f yards, stalled %d%% (under 0.5 yd a sample)%s"):format(
 		100 * s.moving / n, s.yards, 100 * s.stalled / n, s.noPosition and ", no position (UnitPosition)" or "")
 	header.platesUp = ("%.1f avg, %d max"):format(s.plates / n, s.platesMax)
 	header.plateEvents = ("%.1f"):format(rate)
+	header.tracking = TrackingNow()
 	local costs = turnCosts or CinematicDB.simCalCosts
 	if costs then header.callCosts = costs end
+	r:Log(("simcal %s tracking|%s|minimap sweep a frame: %s"):format(key, header.tracking,
+		header.gameSweep ~= "" and tostring(header.gameSweep) or "none counted"))
+	r:Log(("simcal %s game frames|%s"):format(key, tostring(header.gameFrames)))
+	-- (Why the frames pass ran, a second, and the sweeps the minimap's own timer started: the 2026-12-04
+	-- druid run had three passes in four woken by the minimap, read then from the saved minute by hand.)
+	local ran = {}
+	for name, perSecond in pairs(header.gameCounts or {}) do
+		local why = name:match("^frames pass ran: (.+)$") or (name:find("^minimap sweep: started by") and name)
+			or (name:find("^minimap quest look: ") and name)
+		if why then ran[#ran + 1] = ("%s %.2f"):format(why, perSecond) end
+	end
+	table.sort(ran)
+	r:Log(("simcal %s pass|ran a second by why: %s"):format(key, #ran > 0 and table.concat(ran, ", ") or "none"))
+	for _, line in ipairs(header.gameSpikeLines or {}) do r:Log(("simcal %s spikes|%s"):format(key, line)) end
 	r:Log(("simcal %s|situation %s|%s|plates %s, came or went %.1f a second|us %s ms a frame at %s fps (frame %s ms)")
 		:format(key, header.situation, header.walking, header.platesUp, rate, tostring(header.gameMsUs),
 		tostring(header.gameMsFps), tostring(header.gameMsFrame)))
@@ -957,6 +1015,7 @@ local function StreetCompare(r, still, moving)
 		.. "of the frame at %s fps|rows: still %s, moving %s ms a frame"):format(tostring(still.gameMsUs), Share(still),
 		tostring(still.gameMsFps), tostring(moving.gameMsUs), Share(moving), tostring(moving.gameMsFps),
 		tostring(still.gameMsTotal), tostring(moving.gameMsTotal)))
+	r:Log(("simcal stillwalk game frames|still: %s|moving: %s"):format(tostring(still.gameFrames), tostring(moving.gameFrames)))
 	local a, b, list = still.gameMs or {}, moving.gameMs or {}, {}
 	local seen = {}
 	for _, t in ipairs({ a, b }) do
@@ -990,8 +1049,8 @@ ns.TestKit.Define({
 		.. "recorded and profiled while the test turns the camera in short bursts, for the replay bench",
 	-- (Any busy spot: the test counts the plates itself. Pinned to Stormwind in the queue, 2026-12-03, the user: "this
 	-- test requiring stormwind is bad".)
-	needs = "a busy spot with 20+ nameplates up (any city), out of a fight; the walk step: a city street, your plate "
-		.. "settings as you play, you press auto-run",
+	needs = "a busy spot with 20+ nameplates up (any city), out of a fight; the walk step: a long road (a city street or "
+		.. "the open world), your plate settings and tracking as you play, you press auto-run",
 	cineMode = true,
 	gamepad = false, -- (as the other minutes')
 	files = FILES,
@@ -1140,8 +1199,8 @@ ns.TestKit.Define({
 			STREET.profiled),
 			run = function(r)
 				if InCombatLockdown() then return r:Skip("in a fight: standing and running are measured out of one") end
-				r:WaitFor(("Stand at the start of a long street among nameplates (any city), out of a fight, facing "
-					.. "down it, then click Ready. Hands off about %d s standing still. Then the test asks you to PRESS "
+				r:WaitFor(("Stand at the start of a long road (a city street among nameplates, or the open world: "
+					.. "as you play, your tracking on), out of a fight, facing down it, then click Ready. Hands off about %d s standing still. Then the test asks you to PRESS "
 					.. "auto-run: about %d s running (steer with the turn keys if a wall comes; the test doesn't turn "
 					.. "the camera in this one).\nPlates up now: %d."):format(STREET.Half(), STREET.Half(), PlatesUp()),
 					{ buttons = { "Ready" } })

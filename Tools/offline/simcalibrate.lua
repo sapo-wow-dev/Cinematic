@@ -539,6 +539,18 @@ do
 		and Has(turnLog, "simcal stillwalk|still: us ") ~= nil and Has(turnLog, "verdict PASS stillwalk: stillwalk: %d+ rows") ~= nil,
 		("%s || %s || %s"):format(tostring((Has(turnLog, "verdict %u+ stillwalk: streetstill: [sm]"))),
 		tostring((Has(turnLog, "verdict %u+ stillwalk: streetwalk: m"))), tostring((Has(turnLog, "verdict %u+ stillwalk: stillwalk:")))))
+	-- (2026-12-04, the user's druid spikes in the open world: each half logs its worst frame and frames over
+	-- 16.7/33.4 ms, the tracking on (Find Minerals...) and the minimap sweep's counts; the side by side both halves'.)
+	Check("simcalturn stillwalk: frames, tracking and sweep logged for each half",
+		Has(turnLog, "simcal streetstill game frames|worst frame ") ~= nil and Has(turnLog, "simcal streetwalk game frames|worst frame ") ~= nil
+		and Has(turnLog, "simcal streetwalk tracking|") ~= nil and Has(turnLog, "simcal stillwalk game frames|still: worst ") ~= nil
+		and (tostring(hw.gameFrames or "")):find("over 16.7 ms", 1, true) ~= nil and type(hw.tracking) == "string",
+		("%s || %s || %s"):format(tostring((Has(turnLog, "simcal streetwalk game frames|"))),
+		tostring((Has(turnLog, "simcal streetwalk tracking|"))), tostring(hw.tracking)))
+	Check("simcalturn stillwalk: why the frames pass ran logged for each half",
+		Has(turnLog, "simcal streetstill pass|ran a second by why: ") ~= nil
+		and Has(turnLog, "simcal streetwalk pass|ran a second by why: ") ~= nil,
+		tostring((Has(turnLog, "simcal streetwalk pass|"))))
 	Check("simcalturn stillwalk: the lengths put back", ns.simCalibrateSeconds == 5 and ns.simCalibrateGarbageSeconds == 3
 		and ns.simCalibrateSecondsTurn == nil)
 end

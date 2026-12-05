@@ -1679,6 +1679,7 @@ end)
 -- A node found keeps the minimap up while you're within its view of that spot
 -- (its place in the world: a minimap that's up can't be swept), at most FOR.
 cursor.EVERY = 4    -- seconds between two cursor sweeps
+cursor.seenKept, cursor.mutedKept, cursor.mutedPool = {}, {}, {} -- (cursor.Begin's, kept between sweeps)
 cursor.MISS = 1.5   -- minimap units: a point the pointer missed by more is tried again
 cursor.TRIES = 3
 -- The game's icon scale while it runs: 0, nothing of them shows under the
@@ -1838,7 +1839,11 @@ function cursor.Begin()
 	if not (s.left and s.bottom and s.scale and s.width and s.width > 0 and #s.points > 0) then
 		return nil, "the minimap has no place"
 	end
-	s.seen = {}
+	-- (Kept between sweeps, the seen set and the muted entries: each sweep's
+	-- were new, ~880 children with Questie's pins, half our garbage with Find
+	-- Minerals on, druid run qa815 2026-12-04; Tools/offline/sweepbegin.lua.)
+	s.seen = wipe(cursor.seenKept)
+	s.muted = wipe(cursor.mutedKept)
 	-- (Put back by End from here on, even if it's cut off while muting: the
 	-- muting is spread over frames below.)
 	s.underTestBefore = ns.minimapUnderTest
@@ -1868,12 +1873,17 @@ function cursor.Begin()
 			if not (Secret(click) or Secret(motion)) then
 				-- (The minimap keeps its own motion: its tooltip needs the mouse on it.)
 				motion = motion and frame ~= Minimap
-				s.muted[#s.muted + 1] = { frame, click, motion }
+				local n = #s.muted + 1
+				local entry = cursor.mutedPool[n] or {}
+				cursor.mutedPool[n] = entry
+				entry[1], entry[2], entry[3] = frame, click, motion
+				s.muted[n] = entry
 				if click then pcall(frame.SetMouseClickEnabled, frame, false) end
 				if motion then pcall(frame.SetMouseMotionEnabled, frame, false) end
 			end
 		end
-		if depth < cursor.DEPTH then
+		-- (A child with none of its own makes no table: most pins.)
+		if depth < cursor.DEPTH and frame:GetNumChildren() > 0 then
 			for _, child in ipairs({ frame:GetChildren() }) do Mute(child, depth + 1) end
 		end
 	end
@@ -1932,7 +1942,7 @@ function cursor.End()
 		if InCombatLockdown() and frame.IsProtected and frame:IsProtected() then
 			-- (Muted before a fight began, protected: given back after it.)
 			cursor.later = cursor.later or {}
-			cursor.later[#cursor.later + 1] = muted
+			cursor.later[#cursor.later + 1] = { frame, click, motion } -- (its own: the entry is kept for the next sweep)
 		else
 			if click then pcall(frame.SetMouseClickEnabled, frame, true) end
 			if motion then pcall(frame.SetMouseMotionEnabled, frame, true) end
@@ -2970,7 +2980,10 @@ end
 -- stood by a hidden or faded minimap. The release review, 2026-11-30; called
 -- by Frames.lua's pass after its ask.)
 function ns.DotNameUnasked(now)
-	if cursor.askedAt ~= now and shownTip and shownTip:IsShown() then shownTip:Hide() end
+	if cursor.askedAt ~= now then
+		if shownTip and shownTip:IsShown() then shownTip:Hide() end
+		cursor.dueSweep, cursor.dueQuest = false, false -- (not asked: nothing for cursor.RunDue)
+	end
 end
 
 -- (The hold's end, a wake for the frames' pass (Core.lua's ns.WakeFramesAt),
@@ -3001,12 +3014,39 @@ function cursor.Reveal(now)
 			StartCursorSweep(false)
 		end
 	end
-	-- (The next sweep and the hold's end: the frames' pass again then.)
+	-- (The next sweep: from the minimap's own timer, cursor.ArmDue. The hold's end: the frames' pass again then.)
 	if ns.WakeFramesAt then
-		ns.WakeFramesAt(sweptAt + cursor.EVERY, "end: minimap cursor sweep due")
+		if ns.perfOld and ns.perfOld.minimapWake then
+			ns.WakeFramesAt(sweptAt + cursor.EVERY, "end: minimap cursor sweep due")
+		else
+			cursor.ArmDue(sweptAt + cursor.EVERY)
+		end
 		cursor.HoldEnd(now)
 	end
 	return now - seenAt < HOLD
+end
+
+-- The next cursor sweep's start and the quest areas' next look, from the
+-- minimap's own timer. Each woke a whole frames pass (3.1-3.2 ms a frame)
+-- only to start a sweep (every 4 s) or look again (every 1.5 s moving):
+-- three passes in four standing still with Find Minerals on, druid run qa815
+-- 2026-12-04. What the last pass asked (ns.IsMinimapRevealed: cursor.dueSweep,
+-- cursor.dueQuest; ns.DotNameUnasked clears both) says which is wanted; the
+-- timer does only that, and wakes the pass only for an answer it must show
+-- (a sweep that finds a node already does, ns.framesWake). ns.perfOld.minimapWake:
+-- the old way, the pass woken for each.
+function cursor.ArmDue(t)
+	local now = GetTime()
+	if not t or t <= now then return end -- (past: the pass's own next run asks again)
+	if cursor.dueAt and cursor.dueAt > now and cursor.dueAt <= t + 0.01 then return end -- (a sooner one set)
+	cursor.dueAt = t
+	C_Timer.After(t - now, cursor.FireDue)
+end
+function cursor.FireDue()
+	-- (A later one replaced by a sooner one fires too: only the one wanted now runs.)
+	if cursor.dueAt and GetTime() + 0.01 < cursor.dueAt then return end
+	cursor.dueAt = nil
+	cursor.RunDue()
 end
 
 -- /cine debug cursorsweep [test]: one whole cursor sweep now (the minimap
@@ -3463,7 +3503,7 @@ function questLook.Due(now)
 	return (moving and not near) or questLook.dirty or now - questLook.at >= QUEST_LOOK_STILL
 end
 ns.questLook = questLook -- (Tools/offline/questlookidle.lua)
-local function QuestReveals(now, reveal)
+local function QuestReveals(now, reveal, timer)
 	if reveal and questLook.Due(now) then
 		questLook.at, questLook.dirty = now, false
 		questLook.n, questLook.w = Here() -- (where it looked: see questLook.MOVE)
@@ -3489,7 +3529,16 @@ local function QuestReveals(now, reveal)
 	-- standing) and the hold's end: the frames' pass again then, Core.lua's ns.WakeFramesAt.)
 	if reveal and ns.WakeFramesAt then
 		local moving = ns.playerMoving or ns.stopWhileGliding or ns.Flag(ns.OnTaxi())
-		ns.WakeFramesAt(questLook.at + (moving and SWEEP_EVERY or QUEST_LOOK_STILL), "end: minimap quest look due")
+		local nextAt = questLook.at + (moving and SWEEP_EVERY or QUEST_LOOK_STILL)
+		if ns.perfOld and ns.perfOld.minimapWake then
+			ns.WakeFramesAt(nextAt, "end: minimap quest look due")
+		else
+			-- (From the minimap's own timer, cursor.ArmDue. Moving within MOVE
+			-- yards of the last look, none was due: asked again SWEEP_EVERY on.)
+			cursor.ArmDue(nextAt > now and nextAt or moving and now + SWEEP_EVERY or nil)
+		end
+		-- (From the timer the pass didn't run: its hold's end is the pass's to ask.)
+		if timer then return reveal and now - seenAt < HOLD or false end
 		-- (Held by the last look's answer, renewed at every pass above: it ends
 		-- only after a look that finds none, whose own wake is just above. A
 		-- wake at its end here ran a pass every 3 s that renewed it again, 0.30
@@ -3500,6 +3549,39 @@ local function QuestReveals(now, reveal)
 	end
 	return reveal and now - seenAt < HOLD or false
 end
+
+-- (cursor.ArmDue's timer come: the sweep started and the quest areas looked
+-- at as the last pass would have, the pass woken only when the look's
+-- answer changed.)
+function cursor.RunDue()
+	local now = GetTime()
+	if cursor.dueSweep and not cursor.spot and cursor.On() then
+		if sweepJob then
+			cursor.ArmDue(math.max(sweptAt + cursor.EVERY, now + 1)) -- (one still going: after it)
+		elseif now - sweptAt >= cursor.EVERY then
+			local why = cursor.NotReady()
+			cursor.Note(why and ("waits: " .. why) or nil)
+			if not why then
+				sweptAt = now
+				StartCursorSweep(false)
+				if ns.profiling then ns.ProfileCount("minimap sweep: started by its timer") end
+			end
+			-- (Not ready (a fight, a window under the mouse...): tried again a sweep's wait on.)
+			cursor.ArmDue(now + cursor.EVERY)
+		else
+			cursor.ArmDue(sweptAt + cursor.EVERY)
+		end
+	end
+	if cursor.dueQuest and QuestReveal() then
+		local before = questLook.found
+		QuestReveals(now, true, true)
+		if questLook.found ~= before then
+			ns.framesWake = ns.framesWake or "minimap quest look changed"
+			if ns.profiling then ns.ProfileCount("minimap quest look: changed, pass woken") end
+		end
+	end
+end
+cursor.RunDue = ns.Profiled("Minimap sweep: due", cursor.RunDue)
 
 -- For /cine debug tracking: what a quest log look sees now (made here, not
 -- every look), when the last one ran, and why it failed if it did.
@@ -3553,6 +3635,8 @@ function ns.IsMinimapRevealed(now)
 	-- for the test's sweep. A node found had held it up, 2026-11-13.)
 	if cursor.testing then return false end
 	cursor.askedAt = now -- (ns.DotNameUnasked)
+	-- (What the minimap's own timer may do till the next pass, cursor.RunDue.)
+	cursor.dueSweep, cursor.dueQuest = cursor.On(), QuestReveal() and true or false
 	local questie = GiversFound(now)
 	-- (Nodes by the cursor sweep, quests from the quest log: both can be on.)
 	if not cursor.On() and ns.db and ns.db.minimapNodesByCursor then
