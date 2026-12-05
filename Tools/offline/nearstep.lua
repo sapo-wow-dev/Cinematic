@@ -190,4 +190,26 @@ Check("new: the level within a step's worth of the old every frame, from the fad
 	worst <= (1 / 30 + STEP) / 1.5 + 1e-6, ("%.3f"):format(worst))
 Check("both: faded out by the end", oldLevels[frames] == 0 and newLevels[frames] == 0)
 Check("both: back in by the end", oldBack[frames] == 1 and newBack[frames] == 1, tostring(newBack[frames]))
+-- (q9bdd: its runs a second walking were frames skipped, looks and plate
+-- steps together. Counted while recording: every frame the loop ran is a
+-- skip or a step, and each plate step is one ns.Approach.)
+local counted = {}
+local profileCount = ns.ProfileCount
+ns.ProfileCount = function(name, n) counted[name] = (counted[name] or 0) + (n or 1) end
+ns.profiling = true
+Start()
+for k in pairs(counted) do counted[k] = nil end
+local ran = 0
+local step = Step
+Step = function(...) ran = ran + 1 return step(...) end
+local countedSteps = Cross(false, true)
+Step = step
+ns.profiling, ns.ProfileCount = nil, profileCount
+local skipped, looks, plateSteps = counted["near fade: frame skipped"] or 0, counted["near fade: look"] or 0,
+	counted["near fade: plate stepped"] or 0
+print(("COUNTS a fade out, 2 s at 80 fps: %d frames run, %d skipped, %d looks, %d plate steps"):format(ran, skipped,
+	looks, plateSteps))
+Check("counts: plate steps are its fade's steps", plateSteps == countedSteps, plateSteps .. " vs " .. countedSteps)
+Check("counts: most frames skipped", skipped > ran / 2, skipped .. " of " .. ran)
+Check("counts: a look about 5 a second", looks >= 8 and looks <= 12, looks)
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

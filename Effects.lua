@@ -3601,9 +3601,15 @@ function ns.plates.NearUpdate(_, elapsed)
 	-- out again ~120 times a 1.5 s fade, 30 runs a second walking past mobs,
 	-- 0.056 ms a frame, run q6853 2026-12-05. ns.perfOld.nearStep: every frame.)
 	p.nearAcc = (p.nearAcc or 0) + (elapsed or 0)
-	if now < p.nearAt and p.nearAcc < p.NEAR_STEP and not (ns.perfOld and ns.perfOld.nearStep) then return end
+	-- (Counted while recording, q9bdd: its runs a second walking were frames
+	-- skipped, looks and plate steps together, what each costs not known.)
+	if now < p.nearAt and p.nearAcc < p.NEAR_STEP and not (ns.perfOld and ns.perfOld.nearStep) then
+		if ns.profiling then ns.ProfileCount("near fade: frame skipped") end
+		return
+	end
 	elapsed, p.nearAcc = p.nearAcc, 0
 	if now >= p.nearAt then
+		if ns.profiling then ns.ProfileCount("near fade: look") end
 		p.nearAt = now + p.NEAR_EVERY
 		wipe(p.nearInside)
 		-- (A kind whose own rows hold its plates up whole gains nothing from
@@ -3673,6 +3679,7 @@ function ns.plates.NearUpdate(_, elapsed)
 	for unit, plate in pairs(p.nearPlates) do
 		local level, target = p.nearLevels[unit] or 0, p.nearInside[unit] and 1 or 0
 		if level ~= target then
+			if ns.profiling then ns.ProfileCount("near fade: plate stepped") end
 			level = ns.Approach(level, target, elapsed, target > level and ns.FadeInTime() or ns.FadeOutTime())
 			p.nearLevels[unit] = level > 0 and level or nil
 			if ns.Reachable(plate) and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)) == unit then
