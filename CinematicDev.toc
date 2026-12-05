@@ -436,6 +436,7 @@ Dev\WhoseHitTest.lua
 Dev\CorpseTest.lua
 Dev\SoftTargetTest.lua
 Dev\MapPinTest.lua
+Dev\QuestAreaTest.lua
 Dev\PaceTest.lua
 Dev\RuleWordsTest.lua
 Dev\EventFactsTest.lua

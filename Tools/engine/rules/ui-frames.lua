@@ -855,6 +855,18 @@ return {
     source = "memory: minimap-node-sweep",
   },
   {
+    id = "forever.minimap.supertrack-rim-arrow",
+    area = "minimap",
+    clients = { "forever" },
+    api = { "C_SuperTrack.GetSuperTrackedQuestID", "C_QuestLog.GetQuestsOnMap", "C_QuestLog.GetDistanceSqToQuest" },
+    when = "outdoors, a quest super tracked whose spot is off the minimap",
+    rule = "The gold arrow on the minimap's rim points to the super tracked quest (C_SuperTrack.GetSuperTrackedQuestID): Special Forces, 729 yd at 2 o'clock, arrow at 2 o'clock, view radius 233 yd. A finished quest's turn-in within the view shows as a \"?\" inside the minimap. GetQuestsOnMap spots turned into yards through GetWorldPosFromMapPos match GetDistanceSqToQuest's to the yard (8 quests). Run q6808: with Panther Mastery super tracked, its area was drawn (blue outline) right around the player while its GetQuestsOnMap spot was 332 yd off (view radius 233), and the gold arrow was gone: a spot's distance doesn't say whether an area is on the minimap. In both runs no other quest's area showed, watched ones included (Tiger Mastery, watched, unfinished, spot 91 yd: no area, first screenshot). Run q183a, same spot: super tracking moved to Kurzen's Mystery (394 yd at 8 o'clock): Panther's area gone, the gold arrow at 8 o'clock; super tracking none: no area, no arrow. So the minimap draws an unfinished quest's area (or, off it, the gold rim arrow) only for the super tracked quest. Finished quests' turn-in \"?\" shows without super tracking (Tiger Mastery). C_Minimap.IsInsideQuestBlob(superTrackedID) answers on Forever: true standing in the middle of the drawn outline (run q5d28), false on its edge (qe2ff) and outside. C_QuestLog.RemoveQuestWatch on the super tracked quest clears its super tracking (186 -> nil); AddQuestWatch after doesn't bring it back (run qfd20).",
+    status = "tested",
+    tested = "2026-12-05",
+    proof = "/cine debug questarea runs q7525, q6808 step 1, q183a step 3, q5d28 step 4 (logs + WoWScrnShot_120526_064122, _064348, _064808, _064812, _071048)",
+    source = "Tools/tests/quest-area-reveal.md",
+  },
+  {
     id = "forever.minimap.cursor-sweep-real-pointer",
     area = "minimap",
     clients = { "forever" },

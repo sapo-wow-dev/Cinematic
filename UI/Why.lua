@@ -184,7 +184,11 @@ local function TriggerNow(key, n)
 	if key == "tracking" and ns.IsKeepingMinimapForTracking then
 		local gathering, creatures = ns.IsKeepingMinimapForTracking(GetTime())
 		local tracking = creatures or gathering and not ns.IsTrackingOffHere()
-		return tracking and L["The minimap is up for tracking (Keep open)"]
+		if tracking then return L["The minimap is up for tracking (Keep open)"] end
+		-- (What it found, by name: "something" left the player guessing at the
+		-- gold arrow on the rim, 2026-12-05.)
+		local names = ns.MinimapRevealWhy and select(2, ns.MinimapRevealWhy(GetTime()))
+		return names and L["The minimap is up: %s is on it"]:format(names)
 			or L["The minimap is up: something a Reveal box looks for is near you"]
 	end
 	return L[({ chat = "A chat message is peeking", whisper = "A whisper is waiting to be read",
@@ -193,6 +197,9 @@ local function TriggerNow(key, n)
 		quest = "You just accepted a quest or moved one on", gamepad = "You pressed a gamepad button",
 		roster = "Someone just joined or left your group", cooldown = "A cooldown is recharging" })[key] or key]
 end
+-- (For /cine debug questarea and Tools/offline/questareasupertrack.lua: the
+-- line as the Why page shows it.)
+function ns.WhyTriggerNowForTest(key) return TriggerNow(key, { tick = {} }) end
 
 -- When an event would happen, by its page's settings, and what's keeping it
 -- from happening now (its page off, a flight, a setting unticked...).

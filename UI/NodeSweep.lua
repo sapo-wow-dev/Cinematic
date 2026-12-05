@@ -3432,6 +3432,16 @@ local function QuestsOnMinimap(report)
 	local quests = C_QuestLog.GetQuestsOnMap(mapID)
 	if type(quests) ~= "table" then return nil, "no quests on the map" end
 	local wanted, parts = {}, report and {}
+	-- (Forever's minimap draws an unfinished quest's area only for the super
+	-- tracked quest, and off the minimap the gold arrow on its rim points to it
+	-- instead; finished quests' turn-ins show either way. Its area reaches far
+	-- past its spot (drawn around you with the spot 346 yd off, view 233): so
+	-- also while you're inside it. Rule forever.minimap.supertrack-rim-arrow,
+	-- runs q7525, q6808, q183a; before, every quest near you counted, and the
+	-- minimap stayed up showing nothing but the arrow.)
+	local tracked = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID
+		and C_SuperTrack.GetSuperTrackedQuestID() or nil
+	if not Known(tracked) then tracked = nil end
 	for _, quest in ipairs(quests) do
 		local id, x, y = quest.questID, quest.x, quest.y
 		if Known(id) and Known(x) and Known(y) then
@@ -3440,14 +3450,21 @@ local function QuestsOnMinimap(report)
 				local yards = math.sqrt((hx - tx) ^ 2 + (hy - ty) ^ 2)
 				local done = C_QuestLog.IsComplete and C_QuestLog.IsComplete(id) == true
 				local reach = done and radius or radius + QUEST_AREA_REACH
-				local on = yards <= reach
+				local drawn = done or id == tracked
+				local inside = false
+				if not done and id == tracked and C_Minimap.IsInsideQuestBlob then
+					local okIn, isIn = pcall(C_Minimap.IsInsideQuestBlob, id)
+					inside = okIn and isIn == true
+				end
+				local on = drawn and (yards <= reach or inside)
 				local reveals = on and (done and db.minimapRevealTurnIns or not done and db.minimapRevealAreas)
 				if reveals or parts then
 					local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id) or tostring(id)
 					if reveals then wanted[#wanted + 1] = title end
 					if parts then
-						parts[#parts + 1] = ("%s (%s, %.0f yd%s)"):format(title, done and "done" or "area", yards,
-							reveals and ", reveals" or on and ", on it" or "")
+						parts[#parts + 1] = ("%s (%s, %.0f yd%s%s%s)"):format(title, done and "done" or "area", yards,
+							id == tracked and ", super tracked" or "", inside and ", inside" or "",
+							reveals and ", reveals" or on and ", on it" or not drawn and yards <= reach and ", not drawn" or "")
 					end
 				end
 			end
@@ -3475,7 +3492,7 @@ local QUEST_LOOK_STILL = 10
 do
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
-		"ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "MINIMAP_UPDATE_ZOOM" }) do
+		"ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "MINIMAP_UPDATE_ZOOM", "SUPER_TRACKING_CHANGED" }) do
 		pcall(events.RegisterEvent, events, event)
 	end
 	events:SetScript("OnEvent", function() questLook.dirty = true end)

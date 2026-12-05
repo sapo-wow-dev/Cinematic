@@ -28,7 +28,12 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", arg and arg[1], func
 		return QUESTS or questUp and { { questID = 101, x = 0.5, y = 0.5 } } or {}
 	end
 	C_QuestLog.GetTitleForQuestID = function() return "Quest in the area" end
-	C_QuestLog.IsComplete = function() return false end
+	-- (Super tracked: only that quest's area is drawn on Forever's minimap,
+	-- rule forever.minimap.supertrack-rim-arrow; Tools/offline/questareasupertrack.lua.)
+	C_SuperTrack = C_SuperTrack or {}
+	C_SuperTrack.GetSuperTrackedQuestID = function() return 101 end
+	-- (102 a finished one: its turn-in shows without super tracking.)
+	C_QuestLog.IsComplete = function(id) return id == 102 end
 	C_Map = C_Map or {}
 	C_Map.GetBestMapForUnit = function() return MAP_NOW or 1437 end
 	C_Map.GetPlayerMapPosition = function() return { x = 0.5, y = 0.5 } end
