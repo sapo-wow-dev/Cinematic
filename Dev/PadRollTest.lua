@@ -248,7 +248,8 @@ ns.TestKit.Define({
 	key = "padRollTest",
 	title = "Loot rolls with the controller",
 	about = "Roll Vision on the gamepad UI: where it sits by the game's roll list, can the controller show an item's tooltip, does anything block (Forever)",
-	needs = "WoW Forever, the gamepad UI on, your controller",
+	needs = "WoW Forever, your controller",
+	gamepad = true,
 	files = { "Visions/RollWindow.lua", "QoL/CenterPanels.lua" },
 	settings = { rollWindow = true },
 	context = function()
@@ -259,15 +260,8 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "start", title = "the gamepad UI on; the roll frames at the start", run = function(r)
-			if not PadUI() then
-				-- (Ticking it reloads the UI by itself: rule forever.gamepad.interface-style-reloads-ui.)
-				r:SaveResume()
-				r:WaitFor("Turn on the gamepad UI: Escape, Options, Gamepad, tick Enable Gamepad UI. Then close Settings",
-					{ check = function() return PadUI() and not (SettingsPanel and SettingsPanel:IsShown()) end })
-				r:WaitFor("Reload, so the test starts clean with the gamepad UI on",
-					{ check = function() return false end, buttons = { { kind = "reload" } } })
-				return
-			end
+			-- (The kit's gamepad gate turned it on first: gamepad = true, its
+			-- Turn on button, run q66f0.)
 			Require(r)
 			local gp = _G.GamepadGroupLootRollFrame
 			r:Fields("roll frames", {

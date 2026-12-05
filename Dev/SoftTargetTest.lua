@@ -188,3 +188,100 @@ ns.TestKit.Define({
 	files = FILES,
 	steps = { STEP },
 })
+
+-- /cine debug padswitch: our secure macro button switching the gamepad UI.
+-- (The user, 2026-12-05: "these tests can turn on the feature?") SetCVar from
+-- our code can't (rule forever.gamepad.interface-style-protected, run q6ff9),
+-- but /console InputDeviceInterfaceStyle 1 from a click on our button did,
+-- 0 blocked, and the UI reloaded by itself (run q66f0); typed in chat too.
+-- Now: gamepad = true, so the kit's gate offers that button (off to on, the
+-- gate's own click); step 1, the Turn off button (on to off: untested, and
+-- does that reload by itself?), 6 s watched for the CVar, the style, every
+-- blocked/forbidden event and ConsoleExec / SetCVar calls on it, the pick-up
+-- saved first; step 2, the end state. The gate isn't asked again after
+-- step 1's reload (the kit's midRun pick-up).
+-- NOT put back: the gamepad UI is left off. Ledger: Tools/tests/padswitch.md.
+local PAD_CVAR = "InputDeviceInterfaceStyle"
+local padSeen, padWatching, padHooked = {}, false, false
+local padEvents = CreateFrame("Frame")
+padEvents:SetScript("OnEvent", function(_, event, a, b)
+	if not padWatching then return end
+	if event == "CVAR_UPDATE" and not (type(a) == "string" and a:lower() == PAD_CVAR:lower()) then return end
+	padSeen[#padSeen + 1] = ("%.2f %s %s %s"):format(GetTime(), event, tostring(a), tostring(b))
+end)
+local function PadHook()
+	if padHooked then return end
+	padHooked = true
+	hooksecurefunc("ConsoleExec", function(cmd)
+		if padWatching then padSeen[#padSeen + 1] = ("%.2f ConsoleExec(%s)"):format(GetTime(), tostring(cmd)) end
+	end)
+	hooksecurefunc("SetCVar", function(name, value)
+		if padWatching and type(name) == "string" and name:lower() == PAD_CVAR:lower() then
+			padSeen[#padSeen + 1] = ("%.2f SetCVar(%s, %s)"):format(GetTime(), name, tostring(value))
+		end
+	end)
+end
+local function PadWatch(on)
+	padWatching = on
+	if on then
+		padSeen = {}
+		PadHook()
+		for _, event in ipairs({ "CVAR_UPDATE", "INPUT_DEVICE_INTERFACE_TRANSITION", "ADDON_ACTION_BLOCKED",
+			"ADDON_ACTION_FORBIDDEN", "MACRO_ACTION_BLOCKED", "MACRO_ACTION_FORBIDDEN" }) do
+			pcall(padEvents.RegisterEvent, padEvents, event)
+		end
+	else
+		padEvents:UnregisterAllEvents()
+	end
+end
+local function PadState(r, label)
+	local v, d, acct, char, locked, secure, ro = C_CVar.GetCVarInfo(PAD_CVAR)
+	r:Log(("%s: gamepad UI %s, style %s, %s value %s default %s account %s char %s locked %s secure %s readonly %s"):format(
+		label, tostring(ns.TestKit.GamepadUI()), Style(), PAD_CVAR, tostring(v), tostring(d), tostring(acct),
+		tostring(char), tostring(locked), tostring(secure), tostring(ro)))
+end
+local function PadLogSeen(r)
+	r:Log(("seen: %d"):format(#padSeen))
+	for _, line in ipairs(padSeen) do r:Log("  " .. line) end
+end
+-- (Waits for the gamepad UI to read want, or 6 s after the click.)
+local function PadAwait(r, text, want, opts)
+	local doneAt
+	opts.check = function()
+		if ns.TestKit.GamepadUI() == want then return "switched" end
+		if not doneAt and opts.acted() then doneAt = GetTime() end
+		return doneAt and GetTime() - doneAt >= 6 and "not switched"
+	end
+	return r:WaitFor(text, opts)
+end
+
+ns.TestKit.Define({
+	name = "padswitch",
+	key = "padSwitchTest",
+	title = "Gamepad UI switched by a click",
+	about = "our secure macro button (/console InputDeviceInterfaceStyle) switching the gamepad UI on (the gate) and off",
+	needs = "WoW Forever, out of a fight",
+	gamepad = true,
+	cvars = {},
+	consoleWords = { PAD_CVAR },
+	files = { "Dev/TestKit.lua" },
+	steps = {
+		{ key = "off", title = "the Turn off button, clicked", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight: secure buttons can't be made then") end
+			PadState(r, "before")
+			r:SaveResume() -- (switched, the UI may reload by itself)
+			local clicked = false
+			PadWatch(true)
+			local got = PadAwait(r, "Click Turn off the gamepad UI", false, { acted = function() return clicked end,
+				buttons = { { kind = "padoff", preClick = function() clicked = true end } } })
+			PadWatch(false)
+			PadLogSeen(r)
+			PadState(r, "after the click")
+			r:Verdict(got == "switched", "the Turn off button turned the gamepad UI off with no reload (" .. tostring(got) .. ")")
+		end },
+		{ key = "result", title = "the gamepad UI at the end", handsOff = true, run = function(r)
+			PadState(r, "at the end")
+			r:Verdict(not ns.TestKit.GamepadUI(), "the gamepad UI is off at the end (left off: not put back)")
+		end },
+	},
+})

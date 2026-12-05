@@ -128,7 +128,8 @@ ns.TestKit.DefineAddonReady(ADDON, {
 	end,
 	guide = {
 		"Plug in your controller and press a button on it.",
-		"Press Escape, click Options, then Gamepad: tick Enable Gamepad UI.",
+		-- (Typed in chat it works, run q66f0, rule forever.gamepad.interface-style-console-click.)
+		"Type /console InputDeviceInterfaceStyle 1 (or Escape, Options, Gamepad: tick Enable Gamepad UI). The UI reloads.",
 		"Type /gxiv on",
 	},
 })

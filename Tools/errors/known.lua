@@ -207,7 +207,7 @@ error: Interface/AddOns/Questie/Modules/QuestieInit.lua:428: attempt to call a n
       rule = "the gamepad UI's CVar (InputDeviceInterfaceStyle) can only be set by the game's own settings (engine rule forever.gamepad.interface-style-protected)",
       pattern = "any of our code (tests, recipes, features) setting InputDeviceInterfaceStyle",
     },
-    dont = "Don't set InputDeviceInterfaceStyle from our code: a test asks for the game's Enable Gamepad UI box in its guide.",
+    dont = "Don't set InputDeviceInterfaceStyle from our code: a test offers the kit's secure Turn on / Turn off button (/console from the player's click works, rule forever.gamepad.interface-style-console-click), or asks for the game's Enable Gamepad UI box.",
     check = { pattern = [[SetCVar\W[^)]*InputDeviceInterfaceStyle]] },
     fix = "2026-11-25: the recipe no longer sets it; its guide's first lines ask for the box (Escape, Options, Gamepad, Enable Gamepad UI)",
     engine = { "forever.gamepad.interface-style-protected" },

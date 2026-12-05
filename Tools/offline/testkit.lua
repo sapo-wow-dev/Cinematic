@@ -503,11 +503,22 @@ local function RunClient(client)
 	local padDef = ns.TestKit.Define({ name = "kitpad", key = "kitPadTest", title = "Kit pad", gamepad = false,
 		needs = "a mob", steps = { { key = "one", run = function() padRan = padRan + 1 end } } })
 	Check("gamepad: the queue's needs say it", padDef.needs == "Gamepad UI off; a mob", padDef.needs)
+	-- (The switch prompt has our Turn off button (q66f0: /console from a click
+	-- switches it), but no Reload till it reads switched: shown from the
+	-- start, it was clicked with it still off, a reload loop, q29ff 2026-12-05.)
+	local oldShow, shownKinds = ns.TestKit.ShowButtons, {}
+	ns.TestKit.ShowButtons = function(entries)
+		for _, e in ipairs(entries or {}) do if type(e) == "table" and e.kind then shownKinds[#shownKinds + 1] = e.kind end end
+		return oldShow(entries)
+	end
 	ns.HandleSlash("debug kitpad")
 	Advance(2)
+	ns.TestKit.ShowButtons = oldShow
+	Check("gamepad: the Turn off button, no Reload till switched", #shownKinds == 1 and shownKinds[1] == "padoff",
+		table.concat(shownKinds, ","))
 	local plog = CinematicDB.kitPadTestLog
 	Check("gamepad on, needed off: no step ran, asked", padRan == 0 and Has(plog, "this test needs it off") ~= nil
-		and Has(plog, "asked: Turn off the gamepad UI") ~= nil, Has(plog, "asked:"))
+		and Has(plog, "asked: Click Turn off the gamepad UI") ~= nil, Has(plog, "asked:"))
 	Check("gamepad: the pick-up saved before the switch", CinematicDB.kitPadTestResume ~= nil
 		and CinematicDB.kitPadTestResume.steps == "1", CinematicDB.kitPadTestResume and CinematicDB.kitPadTestResume.steps)
 	pad = false
@@ -519,6 +530,33 @@ local function RunClient(client)
 	ns.HandleSlash("debug kitpad")
 	Advance(2)
 	Check("gamepad off already: the step ran", padRan == 1 and Has(CinematicDB.kitPadTestLog, "DONE: ") ~= nil, padRan)
+	-- (Picked up after a step's own reload: the gate isn't asked again, padswitch
+	-- switches it itself and was sent back to the box, q66f0.)
+	if ns.TestKit.Running() then ns.HandleSlash("debug kitpad") end -- (the run above, ended)
+	pad = true
+	CinematicDB[(ns.TestKit.Has("kitpad").key) .. "Undo"] = CinematicDB[(ns.TestKit.Has("kitpad").key) .. "Undo"] or {}
+	ns.TestKit.Start("kitpad", "1", { steps = "1", midRun = true })
+	Advance(3)
+	Check("gamepad: picked up mid-run, the other way, not asked again", padRan == 2
+		and Has(CinematicDB.kitPadTestLog, "picked up mid%-run: not asked again") ~= nil, padRan)
+	pad = false
+	-- (A secure button entry's own preClick runs too: padswitch marks its click.)
+	local ownRan, shownEntries = false, nil
+	ns.TestKit.ShowButtons = function(entries) shownEntries = entries return oldShow(entries) end
+	ns.TestKit.Define({ name = "kitpre", key = "kitPreTest", title = "Kit preClick",
+		steps = { { key = "one", run = function(r)
+			r:WaitFor("Click it", { check = function() return ownRan end,
+				buttons = { { kind = "padui", preClick = function() ownRan = true end } } })
+		end } } })
+	ns.HandleSlash("debug kitpre")
+	Advance(1)
+	ns.TestKit.ShowButtons = oldShow
+	local padEntry
+	for _, e in ipairs(shownEntries or {}) do if e.kind == "padui" then padEntry = e end end
+	if padEntry and padEntry.preClick then padEntry.preClick() end
+	Advance(1)
+	Check("kit: a secure button's own preClick runs", ownRan and Has(CinematicDB.kitPreTestLog, "clicked: padui") ~= nil,
+		tostring(ownRan))
 	_G.InputUtil = oldInput
 end
 

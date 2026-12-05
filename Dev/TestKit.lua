@@ -832,6 +832,12 @@ local SECURE = {
 	editmode = { label = "Open Edit Mode", macro = "/editmode" },
 	reload = { label = "Reload", macro = "/reload" },
 	targetself = { label = "Target yourself", macro = "/target player" },
+	-- (The gamepad gate's buttons: /console from a click on our secure
+	-- button turns the gamepad UI on, 0 blocked, the UI reloads by itself:
+	-- run q66f0 2026-12-05, rule forever.gamepad.interface-style-console-click.
+	-- SetCVar from our code stays blocked.)
+	padui = { label = "Turn on the gamepad UI", macro = "/console InputDeviceInterfaceStyle 1" },
+	padoff = { label = "Turn off the gamepad UI", macro = "/console InputDeviceInterfaceStyle 0" },
 }
 local function Holder()
 	if holder then return holder end
@@ -1107,7 +1113,12 @@ function Run:Buttons(extra)
 		elseif mine.kind == "reload" then
 			mine.preClick = function() run:SaveResume() end
 		elseif mine.kind then
-			mine.preClick = function() Say(run, "  clicked: " .. mine.kind) end
+			-- (An entry's own preClick runs too: a probe marks when it was clicked.)
+			local own = entry.preClick
+			mine.preClick = function()
+				Say(run, "  clicked: " .. mine.kind)
+				if own then pcall(own, run) end
+			end
 		elseif mine.fn then
 			local fn = mine.fn
 			mine.fn = function()
@@ -1235,7 +1246,7 @@ function Run:SaveResume()
 	local rest = {}
 	for i = (self.index or 0) + 1, #self.steps do rest[#rest + 1] = self.steps[i].number end
 	CinematicDB[self.def.key .. "Resume"] = { steps = table.concat(rest, " "), pass = self.pass, fail = self.fail,
-		skip = self.skip, verdicts = self.verdicts, full = self.full or nil }
+		skip = self.skip, verdicts = self.verdicts, full = self.full or nil, midRun = (self.index or 0) > 0 or nil }
 	Say(self, ("  reload clicked: picks up at login with step(s) %s"):format(#rest > 0 and table.concat(rest, " ") or "none"))
 end
 
@@ -1708,6 +1719,8 @@ function Kit.Start(name, arg, resume)
 		local undo = CinematicDB[UndoKey(def)] or {}
 		CinematicDB[UndoKey(def)] = undo
 		run.cineWas = undo.cineWas or false
+		-- (Saved by a step, not the gamepad gate: the gate isn't asked again.)
+		run.midRun = resume.midRun and true or false
 		Say(run, "after the reload: picked up, the undo kept")
 	else
 		if CinematicDB[UndoKey(def)] then Say(run, "a cut-off run's settings first: " .. PutBack(def)) end
@@ -1752,13 +1765,23 @@ function Kit.GamepadGate(run)
 	local now = Kit.GamepadUI()
 	Say(run, ("gamepad UI %s, this test needs it %s"):format(now and "on" or "off", want and "on" or "off"))
 	if now == want then return end
+	-- (Picked up after a step's own reload: not asked again. A test that
+	-- switches it itself, padswitch, was sent back to the box each time,
+	-- q66f0 06:49:57 and 06:50:42.)
+	if run.midRun then
+		Say(run, "  picked up mid-run: not asked again")
+		return
+	end
 	run:SaveResume()
-	run:WaitFor(("Turn %s the gamepad UI: Escape, Options, Gamepad, %s Enable Gamepad UI. Then close Settings"):format(
-		want and "on" or "off", want and "tick" or "untick"),
-		{ check = function()
-			local panel = _G.SettingsPanel
-			return Kit.GamepadUI() == want and not (panel and panel:IsShown())
-		end })
+	-- (One click on our button: /console from it switches it, rule
+	-- forever.gamepad.interface-style-console-click, run q66f0; the game's
+	-- box stays the other way. No Reload button till it reads switched:
+	-- shown from the start, it was clicked with it still off and the run came
+	-- back here each time, q29ff 2026-12-05 06:44-06:45.)
+	run:WaitFor(("Click %s, or Escape, Options, Gamepad, %s Enable Gamepad UI"):format(
+		want and "Turn on the gamepad UI" or "Turn off the gamepad UI", want and "tick" or "untick"),
+		{ check = function() return Kit.GamepadUI() == want end,
+			buttons = { { kind = want and "padui" or "padoff" } } })
 	Say(run, "gamepad UI switched with no reload of its own")
 	run:WaitFor("Reload, so the test starts clean", { check = function() return false end,
 		buttons = { { kind = "reload" } } })

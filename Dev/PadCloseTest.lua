@@ -179,23 +179,10 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "start", title = "the gamepad UI on, the state at the start", run = function(r)
-			-- (Only the player can turn the gamepad UI on: rule
-			-- forever.gamepad.interface-style-protected. No button opening the
-			-- game's Gamepad page either: Settings opened from our code taints
-			-- the window this test looks at, so a Reload follows.)
-			if not PadUI() then
-				r:Log("gamepad UI off at the start: waiting for you to turn it on")
-				-- (Ticking Enable Gamepad UI reloads the UI by itself, Forever,
-				-- run qae8f 20:50:17: the pick-up saved first, as the Reload
-				-- button does, so the run goes on at step 2 after it.)
-				r:SaveResume()
-				r:WaitFor("Turn on the gamepad UI: Escape, Options, Gamepad, tick Enable Gamepad UI. Then close Settings",
-					{ check = function() return PadUI() and not Shown() end })
-				r:Log("gamepad UI turned on with no reload of its own")
-				r:WaitFor("Reload, so the test starts clean with the gamepad UI on",
-					{ check = function() return false end, buttons = { { kind = "reload" } } })
-				return
-			end
+			-- (The kit's gamepad gate turned it on first: gamepad = true, its
+			-- Turn on button, run q66f0; turning it on reloads the UI, so this
+			-- starts clean. No button opening the game's Gamepad page: Settings
+			-- opened from our code taints the window this test looks at.)
 			State(r, "start")
 			Scan(r, "taint at the start")
 			Bindings(r, "bindings at the start")
