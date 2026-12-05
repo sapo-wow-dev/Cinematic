@@ -5707,7 +5707,7 @@ function ns.TurnOffCompletely(onCancel)
 		whileDead = true,
 		hideOnEscape = true,
 	}
-	StaticPopup_Show("CINEMATIC_TURN_OFF")
+	ns.ShowPopup("CINEMATIC_TURN_OFF")
 end
 
 function Cinematic_Toggle()
@@ -6829,7 +6829,7 @@ if ADDON_NAME == "CinematicDev" then
 			whileDead = true,
 			hideOnEscape = true,
 		}
-		StaticPopup_Show("CINEMATIC_DEV_WINS")
+		ns.ShowPopup("CINEMATIC_DEV_WINS")
 	end)
 end
 

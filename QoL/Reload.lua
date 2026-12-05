@@ -326,6 +326,184 @@ if ns.reloadBlocked and StaticPopup_Show then
 	end)
 end
 
+-- Our popups (StaticPopupDialogs entries of ours, and the game's PvP quest
+-- ask that Quest Talk shows): ns.ShowPopup / ns.HidePopup / ns.PopupVisible
+-- in place of StaticPopup_Show / _Hide / _Visible. WoW Forever's gamepad UI:
+-- a StaticPopup of ours puts the game's popup bindings on its gamepad stack,
+-- and clicking its button runs our dialog's fields, so its close
+-- (StaticPopupGamepad HandlePopupHide > FrameControlsManager > RemoveSet)
+-- runs tainted: SetPreferredGamepadInteractTarget() forbidden and blamed on
+-- Cinematic, the game's own keys after it till a reload (/cine debug padclose
+-- popup, run q97e3). A plain frame of ours stays off that stack (padclose
+-- menu, q5653), so with the gamepad UI on our popups are this window,
+-- reading the same entries: text (%s from text1, text2), button1-3,
+-- OnAccept / OnCancel / OnAlt (self, data, data2; OnAccept true keeps it up),
+-- OnShow / OnHide (self, data), OnUpdate, hasEditBox, maxLetters,
+-- EditBoxOnEnterPressed / EditBoxOnEscapePressed (box, data), hideOnEscape,
+-- timeout, cineReload. One at a time: a new one takes its place. (Made on
+-- first use; with the gamepad UI off, the game's popups as before.)
+local function PadUIOn()
+	local input = _G.InputUtil
+	return input and input.IsGamepadUIEnabled and input.IsGamepadUIEnabled() == true or false
+end
+
+-- A dialog's function with up to 3 arguments, its error to the error window.
+-- (The game's xpcall passes arguments on; Lua 5.1's, the offline checks',
+-- doesn't. A closure a call: on clicks and shows only.)
+local function Safely(fn, a, b, c)
+	return xpcall(function() return fn(a, b, c) end, geterrorhandler())
+end
+
+local padPopup
+local function PadPopupButton(f, index)
+	local b = ns.PanelButton and ns.PanelButton(f) or CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	b:SetHeight(22)
+	b:SetScript("OnClick", function()
+		local info = f.info
+		if not info then return f:Hide() end
+		local fn = index == 1 and info.OnAccept or index == 2 and info.OnCancel or info.OnAlt
+		local keep
+		if fn then
+			local ok, result = Safely(fn, f, f.data, f.data2)
+			keep = ok and index == 1 and result == true
+		end
+		if not keep and f.info == info then f:Hide() end
+	end)
+	return b
+end
+
+local function LayoutPadPopup(f)
+	local textH = f.text:GetStringHeight() or 14
+	local boxH = f.editBox:IsShown() and 32 or 0
+	f:SetHeight(math.ceil(16 + textH + 10 + boxH + 22 + 14))
+	local shown = {}
+	for i = 1, 3 do
+		if f["button" .. i]:IsShown() then shown[#shown + 1] = f["button" .. i] end
+	end
+	local gap, total = 8, 0
+	for _, b in ipairs(shown) do
+		b:SetWidth(math.max(90, (b:GetFontString() and b:GetFontString():GetStringWidth() or 60) + 24))
+		total = total + b:GetWidth()
+	end
+	total = total + gap * math.max(0, #shown - 1)
+	local x = -total / 2
+	for _, b in ipairs(shown) do
+		b:ClearAllPoints()
+		b:SetPoint("BOTTOMLEFT", f, "BOTTOM", x, 12)
+		x = x + b:GetWidth() + gap
+	end
+end
+
+local function MakePadPopup()
+	local f = CreateFrame("Frame", "CinematicPadPopup", UIParent, "BackdropTemplate")
+	f:SetFrameStrata("DIALOG")
+	f:SetToplevel(true)
+	f:SetClampedToScreen(true)
+	f:SetWidth(420)
+	f:SetPoint("TOP", UIParent, "TOP", 0, -135)
+	f:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+		insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+	f:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+	if ns.SkinWindow then ns.SkinWindow(f) end
+	f:EnableMouse(true)
+	f:Hide()
+	f.text = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	f.text:SetPoint("TOP", 0, -16)
+	f.text:SetWidth(380)
+	local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+	box:SetSize(240, 20)
+	box:SetAutoFocus(false)
+	box:SetPoint("TOP", f.text, "BOTTOM", 0, -10)
+	box:SetScript("OnEnterPressed", function(self)
+		local info = f.info
+		if info and info.EditBoxOnEnterPressed then
+			Safely(info.EditBoxOnEnterPressed, self, f.data)
+		else
+			f.button1:Click()
+		end
+	end)
+	box:SetScript("OnEscapePressed", function(self)
+		local info = f.info
+		if info and info.EditBoxOnEscapePressed then
+			Safely(info.EditBoxOnEscapePressed, self, f.data)
+		else
+			f:Hide()
+		end
+	end)
+	f.editBox = box
+	function f:GetEditBox() return self.editBox end
+	for i = 1, 3 do f["button" .. i] = PadPopupButton(f, i) end
+	-- Escape closes it (hideOnEscape), as Cancel would; every other key goes
+	-- on to the game. (Out of fights only: SetPropagateKeyboardInput.)
+	f:SetScript("OnKeyDown", function(self, key)
+		local escape = key == "ESCAPE" and self.info and self.info.hideOnEscape
+		if not InCombatLockdown() then self:SetPropagateKeyboardInput(not escape) end
+		if escape then
+			local info = self.info
+			if info.OnCancel then Safely(info.OnCancel, self, self.data, self.data2) end
+			if self.info == info then self:Hide() end
+		end
+	end)
+	f:SetScript("OnUpdate", function(self, elapsed)
+		local info = self.info
+		if not info then return end
+		if self.closeAt and GetTime() >= self.closeAt then return self:Hide() end
+		if info.OnUpdate then info.OnUpdate(self, elapsed) end
+	end)
+	f:SetScript("OnHide", function(self)
+		local info, data = self.info, self.data
+		self.info, self.which, self.closeAt = nil, nil, nil
+		self.editBox:ClearFocus()
+		Uncover()
+		if info and info.OnHide then Safely(info.OnHide, self, data) end
+	end)
+	return f
+end
+
+function ns.ShowPopup(which, text1, text2, data)
+	local info = StaticPopupDialogs and StaticPopupDialogs[which]
+	if not PadUIOn() or not info then
+		return StaticPopup_Show and StaticPopup_Show(which, text1, text2, data)
+	end
+	padPopup = padPopup or MakePadPopup()
+	local f = padPopup
+	if f:IsShown() then f:Hide() end -- (its OnHide, then this one's)
+	f.info, f.which, f.data, f.data2 = info, which, data, nil
+	local text = info.text or ""
+	local ok, formatted = pcall(string.format, text, text1 or "", text2 or "")
+	f.text:SetJustifyH("CENTER")
+	f.text:SetText(ok and formatted or text)
+	f.editBox:SetShown(info.hasEditBox and true or false)
+	f.editBox:SetMaxLetters(info.maxLetters or 0)
+	f.editBox:SetText("")
+	for i = 1, 3 do
+		local label = info["button" .. i]
+		f["button" .. i]:SetShown(label ~= nil)
+		if label then f["button" .. i]:SetText(label) end
+	end
+	f.closeAt = (info.timeout or 0) > 0 and GetTime() + info.timeout or nil
+	-- (Keys only out of fights: in one the keys couldn't be passed on.)
+	local escape = info.hideOnEscape and not InCombatLockdown() and true or false
+	f:EnableKeyboard(escape)
+	if escape then f:SetPropagateKeyboardInput(true) end
+	f:Show()
+	if info.OnShow then Safely(info.OnShow, f, data) end
+	LayoutPadPopup(f)
+	if info.cineReload then Cover(f, which, info.cineReload) end
+	return f
+end
+
+function ns.HidePopup(which)
+	if padPopup and padPopup:IsShown() and padPopup.which == which then padPopup:Hide() end
+	if StaticPopup_Hide then StaticPopup_Hide(which) end
+end
+
+function ns.PopupVisible(which)
+	if padPopup and padPopup:IsShown() and padPopup.which == which then return padPopup end
+	return StaticPopup_Visible and StaticPopup_Visible(which) or nil
+end
+
 -- Asks to reload (a popup with Reload, covered on Forever), or reloads
 -- straight away where our code can.
 function ns.ReloadOrAsk(text)
@@ -337,7 +515,7 @@ function ns.ReloadOrAsk(text)
 		cineReload = 1,
 		timeout = 0, whileDead = true, hideOnEscape = true,
 	}
-	StaticPopup_Show("CINEMATIC_RELOAD_NOW", text)
+	ns.ShowPopup("CINEMATIC_RELOAD_NOW", text)
 end
 
 -- The Reload key on Forever: the keys CINEMATIC_RELOAD has click

@@ -1683,7 +1683,7 @@ local function CreateScrollPage(noReset)
 	reset.searchSkip = true
 	Tooltip(reset, L["Puts this page's settings back to your profile's values."])
 	reset:SetScript("OnClick", function()
-		StaticPopup_Show("CINEMATIC_RESET_PAGE", nil, nil, content)
+		ns.ShowPopup("CINEMATIC_RESET_PAGE", nil, nil, content)
 	end)
 	reset:SetScript("OnShow", function(self)
 		if noReset or not pageKeys[content] then
@@ -2746,7 +2746,7 @@ local function CreatePanel()
 			return
 		end
 		CinematicDB.language = value ~= "auto" and value or nil
-		StaticPopup_Show("CINEMATIC_LANGUAGE_RELOAD")
+		ns.ShowPopup("CINEMATIC_LANGUAGE_RELOAD")
 	end
 	local language
 	local ok, dropdown = ns.MenuDropdown(panel)
@@ -4014,7 +4014,7 @@ do
 		Tooltip(reset, L["Puts this page's settings back to your profile's values."])
 		reset:SetScript("OnClick", function()
 			if hub.current then
-				StaticPopup_Show("CINEMATIC_RESET_PAGE", nil, nil,
+				ns.ShowPopup("CINEMATIC_RESET_PAGE", nil, nil,
 					hub.current.resetContent or hub.current.canvas.content)
 			end
 		end)
@@ -6966,7 +6966,7 @@ local function CameraSection(name, key)
 	reset.searchSkip = true
 	Tooltip(reset, L["Puts this camera's settings back to your profile's values."])
 	reset:SetScript("OnClick", function()
-		StaticPopup_Show("CINEMATIC_RESET_SECTION", nil, nil, body)
+		ns.ShowPopup("CINEMATIC_RESET_SECTION", nil, nil, body)
 	end)
 
 	-- Test: runs the camera for a while (CameraTests.lua), Stop with the
@@ -18559,7 +18559,7 @@ local function CreateCooldownPanel()
 	iconsReset.searchSkip = true
 	Tooltip(iconsReset, L["Resets every icon setting to the active profile's."])
 	iconsReset:SetScript("OnClick", function()
-		StaticPopup_Show("CINEMATIC_RESET_PART", nil, nil, { icons = icons, keys = SPELL_ICON_KEYS,
+		ns.ShowPopup("CINEMATIC_RESET_PART", nil, nil, { icons = icons, keys = SPELL_ICON_KEYS,
 			after = function()
 				ListSpells()
 				Refresh()
@@ -20464,7 +20464,7 @@ local function CreateExtrasPanel()
 					local off = ns.GetDB().addonSupportOff
 					off[addon] = not self:GetChecked() or nil
 					row.works:SetAlpha(off[addon] and 0.5 or 1)
-					StaticPopup_Show("CINEMATIC_SUPPORT_RELOAD")
+					ns.ShowPopup("CINEMATIC_SUPPORT_RELOAD")
 				end)
 				Tooltip(supportBox, L["Turns Cinematic's support for this addon on or off after a reload."])
 				row.support = supportBox
@@ -20508,7 +20508,7 @@ local function CreateExtrasPanel()
 	copyAll:SetPoint("RIGHT", defaultRow, "LEFT", LABEL_WIDTH - 6, 0)
 	copyAll:SetText(L["Copy to all"])
 	Tooltip(copyAll, L["Gives every row on this page the Default row's settings."])
-	copyAll:SetScript("OnClick", function() StaticPopup_Show("CINEMATIC_EXTRA_COPY_ALL") end)
+	copyAll:SetScript("OnClick", function() ns.ShowPopup("CINEMATIC_EXTRA_COPY_ALL") end)
 	local function DefaultKey() return ns.EXTRA_DEFAULT_KEY end
 	local function SetDefaultAlways(value) ns.GetDB().addonDefaultAlways = value end
 	RecordKey(content, "addonDefaultAlways", L["Custom frames"])
@@ -22279,7 +22279,7 @@ end
 -- Reset profile's question: back to the reset point, or to how it started.
 local function AskResetProfile()
 	local label = ns.ProfileLabel(ns.ActiveProfile())
-	StaticPopup_Show(ns.HasResetPoint() and "CINEMATIC_PROFILE_RESET_POINT" or "CINEMATIC_PROFILE_RESET", label)
+	ns.ShowPopup(ns.HasResetPoint() and "CINEMATIC_PROFILE_RESET_POINT" or "CINEMATIC_PROFILE_RESET", label)
 end
 -- Reset Everything on the left, Reset Settings on the right; Reset Everything
 -- asks again, as nothing it deletes comes back (ns.ResetAddon).
@@ -22312,7 +22312,7 @@ local function WidenPopupText(popup, which, width)
 	popup:SetHeight(popup:GetHeight() + text:GetHeight() - before)
 end
 function ns.ShowResetPopup()
-	local popup = StaticPopup_Show("CINEMATIC_ADDON_RESET")
+	local popup = ns.ShowPopup("CINEMATIC_ADDON_RESET")
 	if not popup then return end
 	WidenPopupText(popup, "CINEMATIC_ADDON_RESET", 400)
 	C_Timer.After(0, function() WidenPopupText(popup, "CINEMATIC_ADDON_RESET", 400) end)
@@ -22355,7 +22355,7 @@ StaticPopupDialogs.CINEMATIC_ADDON_RESET = {
 	button1 = L["Reset EVERYTHING"], button2 = CANCEL, button3 = L["Reset Settings"],
 	-- (A frame later: shown from OnAccept, this popup is still up, so the game
 	-- stacks the new one below it; once this one has gone it takes its place.)
-	OnAccept = function() C_Timer.After(0, function() StaticPopup_Show("CINEMATIC_ADDON_RESET_ALL") end) end,
+	OnAccept = function() C_Timer.After(0, function() ns.ShowPopup("CINEMATIC_ADDON_RESET_ALL") end) end,
 	OnAlt = function() ns.ResetAddon(true) end,
 	cineReload = 3, -- (Reset Settings reloads; Forever: a secure Reload over it, QoL/Reload.lua)
 	timeout = 0, whileDead = true, hideOnEscape = true,
@@ -22645,18 +22645,18 @@ local function CreateProfilesPanel()
 		export:ClearAllPoints()
 		rename = Button(buttons, L["Rename"], 90, L["Rename the active profile (your own ones only)."], function()
 			local name = ns.ActiveProfile()
-			StaticPopup_Show("CINEMATIC_PROFILE_RENAME", nil, nil, name)
+			ns.ShowPopup("CINEMATIC_PROFILE_RENAME", nil, nil, name)
 		end)
 		rename:SetPoint("LEFT", import, "RIGHT", 8, 0)
 		note = Button(buttons, L["Description"], 96, L["Write what the active profile is for."], function()
 			local name = ns.ActiveProfile()
-			StaticPopup_Show("CINEMATIC_PROFILE_NOTE", nil, nil, name)
+			ns.ShowPopup("CINEMATIC_PROFILE_NOTE", nil, nil, name)
 		end)
 		note:SetPoint("LEFT", rename, "RIGHT", 8, 0)
 		delete = Button(buttons, L["Delete"], 84, L["Delete the active profile (your own ones only), switching to %s."]:format(
 			ns.ProfileLabel(ns.DEFAULT_PROFILE)), function()
 			local name = ns.ActiveProfile()
-			StaticPopup_Show("CINEMATIC_PROFILE_DELETE", name, nil, name)
+			ns.ShowPopup("CINEMATIC_PROFILE_DELETE", name, nil, name)
 		end)
 		delete:SetPoint("LEFT", note, "RIGHT", 8, 0)
 		reset = Button(buttons, L["Reset"], 100, L["Puts the active profile back to how you last saved it."], AskResetProfile)
@@ -22688,8 +22688,8 @@ local function CreateProfilesPanel()
 				if ns.GameSettingsAgreed(Copy) then Copy() end
 			end)
 			if own then
-				root:CreateButton(L["Rename"], function() StaticPopup_Show("CINEMATIC_PROFILE_RENAME", nil, nil, name) end)
-				root:CreateButton(L["Description"], function() StaticPopup_Show("CINEMATIC_PROFILE_NOTE", nil, nil, name) end)
+				root:CreateButton(L["Rename"], function() ns.ShowPopup("CINEMATIC_PROFILE_RENAME", nil, nil, name) end)
+				root:CreateButton(L["Description"], function() ns.ShowPopup("CINEMATIC_PROFILE_NOTE", nil, nil, name) end)
 				root:CreateButton(L["Change icon"], function() picker:Open(cell, name, ns.ProfileIcon(name)) end)
 			end
 			root:CreateButton(L["Export"], function() ns.ShowExport(name) end)
@@ -22702,7 +22702,7 @@ local function CreateProfilesPanel()
 			if own then
 				ns.MenuDivider(root)
 				root:CreateButton("|cffff4040" .. L["Delete"] .. "|r", function()
-					StaticPopup_Show("CINEMATIC_PROFILE_DELETE", name, nil, name)
+					ns.ShowPopup("CINEMATIC_PROFILE_DELETE", name, nil, name)
 				end)
 			end
 		end)

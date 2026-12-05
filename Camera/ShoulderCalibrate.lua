@@ -455,7 +455,7 @@ function ns.ShoulderCalibrateAsk()
 		}
 	end
 	local key = ns.ShoulderModelKey and ns.ShoulderModelKey() or "?"
-	StaticPopup_Show("CINEMATIC_SHOULDER_CALIBRATE", ns.ShoulderKeyName(key))
+	ns.ShowPopup("CINEMATIC_SHOULDER_CALIBRATE", ns.ShoulderKeyName(key))
 end
 -- (The dev command: typed, so it can talk without the popup's click.)
 ns.ShoulderCalibrateStart = Start

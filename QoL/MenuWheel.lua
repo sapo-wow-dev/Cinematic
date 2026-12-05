@@ -311,6 +311,8 @@ gameMenuButton:SetScript("OnClick", function()
 	PlaySound(SOUNDKIT.IG_MAINMENU_OPEN)
 	ShowUIPanel(GameMenuFrame)
 end)
+-- (For /cine debug padclose wheel: the game menu slot's button, clicked as the wheel does.)
+function ns.MenuWheelGameMenuButton() return gameMenuButton end
 
 -- The wheel (secure, so the snippets can show, place and hide it in a fight;
 -- outside UIParent, so it shows with the UI hidden): icons round a dark

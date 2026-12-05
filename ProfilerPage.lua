@@ -615,7 +615,7 @@ function ns.CreateProfilerPanel(kit)
 		timeout = 0, whileDead = true, hideOnEscape = true,
 	}
 	local clear = Button(L["Clear all data"], 130, L["Clears the graph's samples and the last recording, " ..
-		"here and in what's saved."], function() StaticPopup_Show("CINEMATIC_PROFILER_CLEAR") end)
+		"here and in what's saved."], function() ns.ShowPopup("CINEMATIC_PROFILER_CLEAR") end)
 	clear:SetPoint("TOPRIGHT", content, "TOPRIGHT", -16, -14)
 
 	-- The graph, and its figures under it in tiles.

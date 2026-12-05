@@ -291,7 +291,7 @@ function ns.FavoriteRenameAsk(place)
 		end,
 		timeout = 0, whileDead = true, hideOnEscape = true,
 	}
-	return StaticPopup_Show(RENAME, nil, nil, place)
+	return ns.ShowPopup(RENAME, nil, nil, place)
 end
 function ns.FavoriteRenamePopup() return RENAME end
 

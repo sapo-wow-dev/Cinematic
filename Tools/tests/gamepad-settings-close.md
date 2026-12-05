@@ -13,6 +13,11 @@ Code: Dev/PadCloseTest.lua (/cine debug padclose), Dev/BlockedLineTest.lua (tain
 | Q6 | What differs in the player's case (other addons, how they opened/closed, BugGrabber)? | forever | the minimap button's game menu (MenuUtil): its close by a click off blocks, and the game blames us for every binding change after, Settings included, till /reload | run qd4ff |
 | Q7 | Our own small menu with the gamepad UI on: clean? | forever | YES, binding stack untouched, 0 blocked | run q5653 |
 | Q8 | On the fixed menu, the player's whole way (menu, right-click to Settings, controller close)? | forever | clean, 0 blocked, bindings the game's | run qb8ae |
+| Q9 | A game menu (MenuUtil) opened from our code inside our Settings page, closed by a click off? | forever | no event, bindings the game's, but 7 "Interface action failed" chat lines on its open (SmartNavigation SuspendCursor) | run q97e3 |
+| Q10 | A StaticPopup of ours out in the world, OK clicked? | forever | NO: SetPreferredGamepadInteractTarget forbidden on the close, core binding flag tainted till /reload. Fixed: ns.ShowPopup, our own window with the gamepad UI on | run q97e3 |
+| Q11 | The menu wheel's Game Menu slot (ShowUIPanel(GameMenuFrame) from our button), Escape? | forever | clean, 0 blocked | run q97e3 |
+| Q12 | The fixed popup (ns.ShowPopup, the Reload ask with its secure cover), Later clicked? | forever | YES: our window shown and closed, 0 blocked both ways, bindings the game's, cover on and gone | run q3b4c |
+| Q13 | Q9 from a real click on one of our dropdowns? | forever | open: not asked yet | - |
 
 Setup tested: CinematicDev alone, no BugGrabber, level 6 mage, Stormwind, out of combat, build 71139.
 
@@ -25,3 +30,7 @@ Setup tested: CinematicDev alone, no BugGrabber, level 6 mage, Stormwind, out of
 | qd4ff | 2026-12-05 | padclose start timer menu after | Q6; C_Timer.After(0, ToggleGameMenu) not clean | step menu's wait got stuck (skipped), after skipped |
 | q5653 | 2026-12-05 | padclose start menu | Q7 | - |
 | qb8ae | 2026-12-05 | padclose start settings | Q8 | - |
+| q97e3 | 2026-12-05 | padclose start drop reload3 popup reload4 wheel | Q9-Q11 | Q12: the fix came after it |
+| q29ff | 2026-12-05 | padclose start popup | nothing | test's fault: our window opened under the test box (the box only moved for the game's popups); skipped |
+| qafa3 | 2026-12-05 | padclose start popup | where the window was (under the box) | same; Frames.lua box now moves for it |
+| q3b4c | 2026-12-05 | padclose start popup | Q12 | - |

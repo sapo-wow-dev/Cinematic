@@ -405,7 +405,7 @@ function ns.CreateCombatTextStylePanel(kit)
 	local function SetXpHidden(hidden)
 		GetDB().hideWorldText = hidden
 		Applied()
-		if RestartPending() then StaticPopup_Show("CINEMATIC_WORLD_TEXT_RESTART") else StaticPopup_Hide("CINEMATIC_WORLD_TEXT_RESTART") end
+		if RestartPending() then ns.ShowPopup("CINEMATIC_WORLD_TEXT_RESTART") else ns.HidePopup("CINEMATIC_WORLD_TEXT_RESTART") end
 	end
 	StaticPopupDialogs.CINEMATIC_CT_XP_CONFLICT = {
 		text = L["Hiding XP hides all the game's floating text, so these would show nothing: %s."],
@@ -434,7 +434,7 @@ function ns.CreateCombatTextStylePanel(kit)
 				if UsesGame(row[1]) then using[#using + 1] = row[2] end
 			end
 			if using[1] then
-				StaticPopup_Show("CINEMATIC_CT_XP_CONFLICT", table.concat(using, ", "))
+				ns.ShowPopup("CINEMATIC_CT_XP_CONFLICT", table.concat(using, ", "))
 			else
 				SetXpHidden(true)
 			end

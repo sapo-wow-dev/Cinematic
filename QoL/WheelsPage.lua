@@ -1096,7 +1096,7 @@ local function YourWheelsPage(kit, info)
 	kit.Tooltip(delete, L["Deletes this wheel, and takes its keys off."])
 	delete:SetScript("OnClick", function()
 		if selected then
-			StaticPopup_Show("CINEMATIC_WHEEL_DELETE", selected.name, nil, selected)
+			ns.ShowPopup("CINEMATIC_WHEEL_DELETE", selected.name, nil, selected)
 		end
 	end)
 	local shareButton = PanelButton(editorFrame)

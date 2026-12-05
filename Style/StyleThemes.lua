@@ -2037,7 +2037,7 @@ function ns.MakeThemePicker(kit, parent, width, changed)
 		if sure or not now or not ns.StyleThemeEdited() then return Apply(key) end
 		local which = key == now.key and "CINEMATIC_STYLE_THEME_RESET"
 			or now.mine and "CINEMATIC_STYLE_THEME_SWITCH_MINE" or "CINEMATIC_STYLE_THEME_SWITCH"
-		StaticPopup_Show(which, NameOf(now), nil, { from = now.key, to = key, apply = Apply })
+		ns.ShowPopup(which, NameOf(now), nil, { from = now.key, to = key, apply = Apply })
 	end
 	if not StaticPopupDialogs.CINEMATIC_STYLE_THEME_SWITCH then
 		-- (Keep them, then the pick.)
@@ -2318,9 +2318,9 @@ function ns.MakeThemePicker(kit, parent, width, changed)
 			Changed()
 		end, { initial = function(key) return ns.MyStyleThemeNote(key) or "" end, maxLetters = MAX_MINE_NOTE, width = 360 })
 	end
-	local function Rename(theme) StaticPopup_Show("CINEMATIC_STYLE_THEME_RENAME", nil, nil, theme.key) end
-	local function Note(theme) StaticPopup_Show("CINEMATIC_STYLE_THEME_NOTE", nil, nil, theme.key) end
-	local function Delete(theme) StaticPopup_Show("CINEMATIC_STYLE_THEME_DELETE", theme.name, nil, theme.key) end
+	local function Rename(theme) ns.ShowPopup("CINEMATIC_STYLE_THEME_RENAME", nil, nil, theme.key) end
+	local function Note(theme) ns.ShowPopup("CINEMATIC_STYLE_THEME_NOTE", nil, nil, theme.key) end
+	local function Delete(theme) ns.ShowPopup("CINEMATIC_STYLE_THEME_DELETE", theme.name, nil, theme.key) end
 	-- (Ours too, and the one in use with your changes: ExportStyleTheme.)
 	local function Share(theme)
 		local text = ns.ExportStyleTheme(theme.key)

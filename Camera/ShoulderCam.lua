@@ -953,7 +953,7 @@ end
 function ns.ShoulderCamAgree()
 	if ns.db then ns.db.shoulderCamNoticed = true end
 	if asking then
-		if _G.StaticPopup_Hide then _G.StaticPopup_Hide("CINEMATIC_SHOULDER_NOTICE") end
+		if ns.HidePopup then ns.HidePopup("CINEMATIC_SHOULDER_NOTICE") end
 		asking = nil
 		-- (Held back for the question: on now.)
 		ns.ApplyShoulderCam()
@@ -974,7 +974,7 @@ local function AskNotice()
 			timeout = 0, whileDead = true, hideOnEscape = false,
 		}
 	end
-	StaticPopup_Show("CINEMATIC_SHOULDER_NOTICE")
+	ns.ShowPopup("CINEMATIC_SHOULDER_NOTICE")
 end
 
 -- Turn to who you talk to (shoulderCamTalkTurn). The game's own interact

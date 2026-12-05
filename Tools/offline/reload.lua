@@ -183,6 +183,93 @@ Check("fight over: bags + window open", #opened == 2, table.concat(opened, ","))
 wow.Fire("PLAYER_REGEN_ENABLED")
 Check("opened once only", #opened == 2, table.concat(opened, ","))
 
+-- ns.ShowPopup (padclose popup, run q97e3: a StaticPopup of ours closed with
+-- WoW Forever's gamepad UI on got SetPreferredGamepadInteractTarget()
+-- forbidden). Gamepad UI on: our own window, the game's popup never shown;
+-- its buttons run OnAccept / OnCancel / OnAlt with (self, data), OnAccept true
+-- keeps it up; the edit box, Enter and Escape as the game's; Hide / Visible;
+-- a reload popup covered. Gamepad UI off: the game's popup, as before.
+do
+	inFight = false
+	local pad = true
+	_G.InputUtil = { IsGamepadUIEnabled = function() return pad end }
+	local function Press(f, i) local b = f["button" .. i] return b:GetScript("OnClick")(b) end
+	local got = {}
+	StaticPopupDialogs.TEST_PAD = {
+		text = "%s and %s", button1 = "A", button2 = "B", button3 = "C",
+		OnAccept = function(self, data) got.accept = data return got.keep end,
+		OnCancel = function(self, data) got.cancel = data end,
+		OnAlt = function(self, data) got.alt = data end,
+		OnShow = function(self, data) got.shown = data end,
+		OnHide = function(self, data) got.hidden = data end,
+		hideOnEscape = true, timeout = 0,
+	}
+	for k in pairs(popups) do popups[k]:Hide() end
+	StaticPopup_Visible = function(which) return StaticPopup_FindVisible(which) end -- luacheck: ignore 121
+	StaticPopup_Hide = function(which) local d = popups[which] if d then d:Hide() end end -- luacheck: ignore 121
+	local f = ns.ShowPopup("TEST_PAD", "x", "y", 7)
+	-- (Hide runs OnHide, as the game's does; the stand-in's doesn't.)
+	local hide = f.Hide
+	f.Hide = function(self)
+		local was = self:IsShown()
+		hide(self)
+		local onHide = self:GetScript("OnHide")
+		if was and onHide then onHide(self) end
+	end
+	Check("pad UI: our own window", f ~= nil and f == _G.CinematicPadPopup and f:IsShown())
+	Check("pad UI: no game popup", not (popups.TEST_PAD and popups.TEST_PAD:IsShown()))
+	Check("pad UI: text formatted", f.text:GetText() == "x and y", f.text:GetText())
+	Check("pad UI: OnShow with data", got.shown == 7)
+	Check("pad UI: three buttons", f.button1:IsShown() and f.button2:IsShown() and f.button3:IsShown())
+	Check("pad UI: Visible finds it", ns.PopupVisible("TEST_PAD") == f)
+	got.keep = true
+	Press(f, 1)
+	Check("pad UI: OnAccept true keeps it up", got.accept == 7 and f:IsShown())
+	got.keep = nil
+	Press(f, 1)
+	Check("pad UI: OnAccept then gone, OnHide with data", not f:IsShown() and got.hidden == 7)
+	ns.ShowPopup("TEST_PAD", "x", "y", 8)
+	Press(f, 2)
+	Check("pad UI: button 2 runs OnCancel", got.cancel == 8 and not f:IsShown())
+	ns.ShowPopup("TEST_PAD", "x", "y", 9)
+	Press(f, 3)
+	Check("pad UI: button 3 runs OnAlt", got.alt == 9 and not f:IsShown())
+	got.cancel = nil
+	ns.ShowPopup("TEST_PAD", "x", "y", 10)
+	f:GetScript("OnKeyDown")(f, "ESCAPE")
+	Check("pad UI: Escape cancels (hideOnEscape)", got.cancel == 10 and not f:IsShown())
+	ns.ShowPopup("TEST_PAD", "x", "y", 11)
+	ns.HidePopup("TEST_PAD")
+	Check("pad UI: HidePopup hides it", not f:IsShown() and ns.PopupVisible("TEST_PAD") == nil)
+	-- An edit box popup, as the rename ones: OnShow fills the box, Enter keeps it.
+	local typed
+	StaticPopupDialogs.TEST_PAD_BOX = {
+		text = "name", button1 = "OK", button2 = "Cancel", hasEditBox = true, maxLetters = 12,
+		OnShow = function(self) self.editBox:SetText("hello") end,
+		EditBoxOnEnterPressed = function(box)
+			local p = box:GetParent()
+			typed = p.data .. ":" .. box:GetText()
+			p:Hide()
+		end,
+		timeout = 0,
+	}
+	ns.ShowPopup("TEST_PAD_BOX", nil, nil, "d")
+	Check("pad UI: edit box shown", f.editBox:IsShown() and f:GetEditBox() == f.editBox)
+	f.editBox:GetScript("OnEnterPressed")(f.editBox)
+	Check("pad UI: Enter runs EditBoxOnEnterPressed (box, its popup's data)", typed == "d:hello" and not f:IsShown(), typed)
+	if blocked then
+		ns.ShowPopup("TEST_ONE")
+		Check("pad UI: a reload popup's button covered", ns.ReloadCover():IsShown() and ns.ReloadCover().dialog == f)
+		Press(f, 2)
+		Check("pad UI: the cover goes with it", not ns.ReloadCover():IsShown())
+	end
+	pad = false
+	local game = ns.ShowPopup("TEST_PAD", "x", "y", 12)
+	Check("pad UI off: the game's popup", game ~= nil and game == popups.TEST_PAD and game:IsShown() and not f:IsShown())
+	game:Hide()
+	_G.InputUtil = nil
+end
+
 -- Every popup of ours whose button reloads is marked.
 for _, which in ipairs({ "CINEMATIC_LANGUAGE_RELOAD", "CINEMATIC_SUPPORT_RELOAD", "CINEMATIC_LAYOUT_RELOAD",
 	"CINEMATIC_BARS_RELOAD", "CINEMATIC_ADDON_RESET", "CINEMATIC_ADDON_RESET_ALL" }) do

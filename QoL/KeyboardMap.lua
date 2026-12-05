@@ -804,7 +804,7 @@ function ns.KeyboardMapClear(f)
 		}
 	end
 	local was = Doing(f) or ""
-	local dialog = StaticPopup_Show("CINEMATIC_KEYMAP_CLEAR", Combo(f), was)
+	local dialog = ns.ShowPopup("CINEMATIC_KEYMAP_CLEAR", Combo(f), was)
 	if dialog then dialog.data = { combo = f.combo, text = Combo(f), was = was } end
 end
 

@@ -312,7 +312,7 @@ end
 local function ShowReloadBox()
 	local L = ns.L
 	local which = ns.MODULES_RELOAD_POPUP
-	if StaticPopup_Hide then StaticPopup_Hide(which) end -- (its text anew, or gone)
+	ns.HidePopup(which) -- (its text anew, or gone)
 	local text = ns.ReloadBoxText()
 	if not text then return false end
 	StaticPopupDialogs[which] = {
@@ -321,7 +321,7 @@ local function ShowReloadBox()
 		cineReload = 1, -- (Forever: a secure Reload over the button, QoL/Reload.lua)
 		timeout = 0, whileDead = true, hideOnEscape = true,
 	}
-	StaticPopup_Show(which, text)
+	ns.ShowPopup(which, text)
 	return true
 end
 -- The parts' reason, worked out anew (nothing to reload for them: only the
@@ -346,7 +346,7 @@ function ns.DropReloadReason(key)
 	for i = #reasonOrder, 1, -1 do
 		if reasonOrder[i] == key then table.remove(reasonOrder, i) end
 	end
-	if StaticPopup_Visible and StaticPopup_Visible(ns.MODULES_RELOAD_POPUP) then ShowReloadBox() end
+	if ns.PopupVisible and ns.PopupVisible(ns.MODULES_RELOAD_POPUP) then ShowReloadBox() end
 end
 
 local queue = {}

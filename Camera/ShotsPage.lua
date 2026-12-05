@@ -89,7 +89,7 @@ function ns.CreateMyShotsPanel(kit)
 					timeout = 0, whileDead = true, hideOnEscape = true,
 				}
 			end
-			StaticPopup_Show("CINEMATIC_REMOVE_SHOT", (ns.ShotName(id):gsub("|", "")), nil, function()
+			ns.ShowPopup("CINEMATIC_REMOVE_SHOT", (ns.ShotName(id):gsub("|", "")), nil, function()
 				ns.RemoveShot(id)
 				selected = nil
 				Changed()

@@ -616,7 +616,7 @@ function ns.GameSettingsAgreed(after)
 		OnCancel = function() ns.Print(L["nothing changed: no profile picked yet."]) end,
 		timeout = 0, whileDead = true, hideOnEscape = true,
 	}
-	StaticPopup_Show("CINEMATIC_GAME_SETTINGS_NOTICE", nil, nil, after)
+	ns.ShowPopup("CINEMATIC_GAME_SETTINGS_NOTICE", nil, nil, after)
 	return false
 end
 
@@ -1359,7 +1359,7 @@ function ns.AddSharedProfile(name, settings, note, icon)
 		OnAccept = function() ns.Reload() end, cineReload = 1,
 		timeout = 0, whileDead = true, hideOnEscape = true,
 	}
-	StaticPopup_Show("CINEMATIC_PROFILE_ADDED_RELOAD")
+	ns.ShowPopup("CINEMATIC_PROFILE_ADDED_RELOAD")
 	return true
 end
 

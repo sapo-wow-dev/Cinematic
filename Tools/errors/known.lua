@@ -373,6 +373,33 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
     source = "Discord bugs thread 2026-11-30 / 2026-12-05 (v2.1.36, v2.1.41); test queue qd4ff",
   },
   {
+    id = "gamepad-popup-from-our-code",
+    status = "fixed",
+    title = "Forever gamepad UI: a popup of ours (StaticPopup) closed with its button, SetPreferredGamepadInteractTarget forbidden, the game's bindings blamed on Cinematic till /reload",
+    match = {
+      all = { "SetPreferredGamepadInteractTarget" },
+      any = { "StaticPopupGamepad.lua", "StaticPopup_OnHide", "HandlePopupHide" },
+    },
+    why = {
+      call = "SetPreferredGamepadInteractTarget in GamepadMainActionBarFrame:UpdateInteractIcons (MainActionBarFrame.lua:373)",
+      caller = "StaticPopup_OnClick > Hide > StaticPopup_OnHide > StaticPopupGamepad.lua:260 HandlePopupHide > FrameControlsManager FrameHidden (the last shown frame gone) > DeactivateBindingGroup > RemoveSet",
+      path = "StaticPopup_Show of our StaticPopupDialogs entry (any of ours: the Reload ask, Turn off, the shoulder notice...) with the gamepad UI on; the click reads our dialog's fields, so the close runs tainted",
+      rule = "with Forever's gamepad UI on, the game's popups shown with an addon's dialog put the popup bindings on the gamepad stack; their close is blamed on the addon, and currentCoreBindingActive stays tainted till /reload. Show is clean; a plain addon frame is clean",
+      pattern = "StaticPopup_Show from our code with the gamepad UI on",
+    },
+    dont = "Don't call StaticPopup_Show / _Hide / _Visible for our popups: ns.ShowPopup / ns.HidePopup / ns.PopupVisible (QoL/Reload.lua), our own window with the gamepad UI on.",
+    check = { pattern = [[StaticPopup_(Show|Hide|Visible)\(]], allow = { "QoL/Reload.lua", "Dev/", "Tools/" } },
+    fix = "2026-12-05: ns.ShowPopup shows our own window (CinematicPadPopup) reading the same StaticPopupDialogs entry when InputUtil.IsGamepadUIEnabled(), the game's popup otherwise; every call of ours moved to it; Tools/offline/reload.lua pins it offline, /cine debug padclose popup in game",
+    engine = { "forever.gamepad.staticpopup-from-addon-taints-bindings" },
+    seen = { "2026-12-05" },
+    example = [[ADDON_ACTION_FORBIDDEN: SetPreferredGamepadInteractTarget()
+[Blizzard_GamepadActionBars/MainActionBarFrame.lua]:373: in function 'UpdateInteractIcons'
+[Blizzard_GamepadSharedUtility/InputBindingStack/InputBindingManager.lua]:190: in function 'RemoveSet'
+[Blizzard_StaticPopup/StaticPopupGamepad.lua]:260: in function <...e/AddOns/Blizzard_StaticPopup/StaticPopupGamepad.lua:226>
+[Blizzard_StaticPopup/StaticPopup.lua]:663: in function 'StaticPopup_OnHide']],
+    source = "test queue q97e3 (padclose popup), found asking where else the minimap menu's error could happen",
+  },
+  {
     id = "settings-list-tainted-escape-options",
     status = "fixed",
     title = "Escape > Options in a fight: every settings row blocked (left list tainted by an earlier open of ours)",

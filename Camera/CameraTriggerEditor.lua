@@ -524,7 +524,7 @@ function ns.ConfirmDeleteBuiltInTrigger(key, name, done)
 			timeout = 0, whileDead = true, hideOnEscape = true,
 		}
 	end
-	StaticPopup_Show("CINEMATIC_DELETE_BUILTIN_TRIGGER", (tostring(name):gsub("|", "")), nil, function()
+	ns.ShowPopup("CINEMATIC_DELETE_BUILTIN_TRIGGER", (tostring(name):gsub("|", "")), nil, function()
 		ns.SetSceneDeleted(key, true) -- (a group's members with it)
 		done()
 	end)
@@ -579,7 +579,7 @@ function ns.ConfirmRemoveCustomTrigger(id, done)
 		}
 	end
 	local name = tostring(ns.CustomTriggerLabel(id)):gsub("|", "")
-	StaticPopup_Show("CINEMATIC_REMOVE_CAMERA_TRIGGER", name, nil, function()
+	ns.ShowPopup("CINEMATIC_REMOVE_CAMERA_TRIGGER", name, nil, function()
 		ns.RemoveCustomTrigger(id)
 		done()
 	end)

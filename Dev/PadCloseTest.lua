@@ -170,7 +170,7 @@ ns.TestKit.Define({
 	about = "closing Settings with the controller: does the game block its gamepad call and blame Cinematic (Forever)",
 	needs = "WoW Forever, the gamepad UI on, your controller",
 	gamepad = true,
-	files = { "Options.lua", "Frames.lua", "Style/ActionBarStyle.lua" },
+	files = { "Options.lua", "Frames.lua", "Style/ActionBarStyle.lua", "Skin.lua", "QoL/MenuWheel.lua", "QoL/Reload.lua" },
 	context = function()
 		return ("gamepad UI %s, BugGrabber %s, BugSack %s, SmartNavigation %s"):format(
 			tostring(_G.InputUtil and _G.InputUtil.IsGamepadUIEnabled and _G.InputUtil.IsGamepadUIEnabled()),
@@ -302,6 +302,129 @@ ns.TestKit.Define({
 			r:Verdict(nOpen == 0 and cleanOpen, "the button's right-click opened Settings with nothing blocked")
 			CloseByPad(r, "settings from the button")
 			r:Verdict(Bindings(r, "after the close"), "after the close the bindings are the game's")
+		end },
+		-- 2026-12-05, "can this error happen anywhere else?": the other ways
+		-- our code puts a game window on the gamepad UI's frame list
+		-- (FrameControlsManager FrameShown / HandlePopupShown), each closed so
+		-- that list may go empty (FrameHidden > SetFallThroughCatcherActive
+		-- (false) > RemoveSet, the player's stack). Reading the game's code,
+		-- a menu inside Settings shouldn't (Settings stays on the list), a
+		-- popup or the Game Menu out in the world may. Not tested before.
+		-- Queue "start drop reload3 popup reload4 wheel" on a fresh /reload.
+		{ key = "drop", title = "a game menu opened inside our Settings page, closed by clicking off it", run = function(r)
+			OpenOurs(r)
+			local mark = #caught + 1
+			-- (As our pages' dropdowns and right-click menus do: ns.ContextMenu
+			-- from our code, owned by a frame in the Settings window.)
+			ns.ContextMenu(Panel(), function(_, root)
+				root:CreateButton("padclose: click off this menu", function() end)
+				root:CreateButton("padclose: (does nothing)", function() end)
+			end)
+			r:Sleep(1)
+			r:Log(("game's menu open %s, Settings shown %s"):format(tostring(GameMenuUp()), tostring(Shown())))
+			r:Require(GameMenuUp(), "the menu opened inside Settings")
+			local cleanOpen = Bindings(r, "menu in Settings open")
+			local nOpen = CaughtSince(r, mark, "menu in Settings, open")
+			local mark2 = #caught + 1
+			r:WaitFor("Click an empty part of the Settings window, away from the menu, to close it",
+				{ check = function() return not GameMenuUp() end })
+			r:Sleep(1)
+			State(r, "menu in Settings closed")
+			local cleanClose = Bindings(r, "menu in Settings closed")
+			local nClose = CaughtSince(r, mark2, "menu in Settings, close")
+			r:Verdict(nOpen == 0 and cleanOpen, "a game menu opened inside Settings blocked nothing and left the bindings the game's")
+			r:Verdict(nClose == 0 and cleanClose, "its close inside Settings blocked nothing and left the bindings the game's")
+		end },
+		{ key = "reload3", title = "reload, so the popup starts clean", run = function(r)
+			r:WaitFor("Reload, so the popup starts clean", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
+		-- Run q97e3 here: a StaticPopup of ours, OK clicked, got
+		-- SetPreferredGamepadInteractTarget() forbidden (StaticPopupGamepad
+		-- HandlePopupHide > RemoveSet), currentCoreBindingActive tainted after.
+		-- Since then, with the gamepad UI on, ns.ShowPopup (QoL/Reload.lua)
+		-- shows our own window instead: this pins it on a real one, the Reload
+		-- ask (its Reload button covered by the secure one on Forever), Later
+		-- clicked.
+		{ key = "popup", title = "a popup of ours out in the world (the Reload ask), closed with Later", run = function(r)
+			r:Require(PadUI(), "the gamepad UI is on")
+			if Shown() then HideUIPanel(Panel()) r:Sleep(1) end
+			local mark = #caught + 1
+			ns.ReloadOrAsk("padclose: click Later (not Reload)")
+			r:Sleep(1)
+			State(r, "our popup up")
+			local ours = _G.CinematicPadPopup
+			local up = ns.PopupVisible("CINEMATIC_RELOAD_NOW")
+			r:Log(("our window up %s, a game popup up %s, Reload covered %s"):format(
+				tostring(ours and ours:IsShown()), PopupsUp(),
+				tostring(ns.ReloadCover() and ns.ReloadCover():IsShown())))
+			r:Verdict(up ~= nil and up == ours and PopupsUp() == "none",
+				"with the gamepad UI on, our popup is our own window, not the game's")
+			-- (Run q29ff: shown by the code, "no popup" on screen. Where it is
+			-- and how seen, then a shot.)
+			if ours then
+				local okP, point, rel, relPoint, px, py = pcall(ours.GetPoint, ours, 1)
+				r:Log(("our window: visible %s, alpha %s, effective alpha %s, scale %s, effective scale %s, strata %s, level %d, size %.0fx%.0f, left %s, bottom %s, point %s %s %s %s %s, parent %s shown %s alpha %s, text %q"):format(
+					tostring(ours:IsVisible()), tostring(ours:GetAlpha()), tostring(ours:GetEffectiveAlpha()),
+					tostring(ours:GetScale()), tostring(ours:GetEffectiveScale()), tostring(ours:GetFrameStrata()),
+					ours:GetFrameLevel(), ours:GetWidth() or 0, ours:GetHeight() or 0,
+					tostring(ours:GetLeft()), tostring(ours:GetBottom()),
+					tostring(okP and point), tostring(okP and rel and (rel.GetName and rel:GetName() or "?")),
+					tostring(okP and relPoint), tostring(okP and px), tostring(okP and py),
+					tostring(ours:GetParent() and ours:GetParent():GetName()),
+					tostring(ours:GetParent() and ours:GetParent():IsShown()),
+					tostring(ours:GetParent() and ours:GetParent():GetEffectiveAlpha()),
+					tostring(ours.text and ours.text:GetText())))
+				for i = 1, 3 do
+					local b = ours["button" .. i]
+					r:Log(("button%d: shown %s visible %s, %s, size %.0fx%.0f"):format(i, tostring(b:IsShown()),
+						tostring(b:IsVisible()), tostring(b:GetText()), b:GetWidth() or 0, b:GetHeight() or 0))
+				end
+				r:Shot("our popup (the Reload ask) up")
+			end
+			r:Verdict(ours ~= nil and ours:IsVisible() and ours:GetEffectiveAlpha() > 0.5
+				and (ours:GetHeight() or 0) > 40 and ours:GetLeft() ~= nil or false,
+				"our window is on screen: visible, opaque, sized, placed")
+			if ns.reloadBlocked then
+				r:Verdict(ns.ReloadCover() and ns.ReloadCover():IsShown() or false, "its Reload button has the secure cover")
+			end
+			local cleanOpen = Bindings(r, "our popup up")
+			local nOpen = CaughtSince(r, mark, "our popup, show")
+			local mark2 = #caught + 1
+			r:WaitFor("Click Later on the popup (not Reload)",
+				{ check = function() return not ns.PopupVisible("CINEMATIC_RELOAD_NOW") end })
+			r:Sleep(1)
+			State(r, "our popup closed")
+			r:Verdict(not (ns.ReloadCover() and ns.ReloadCover():IsShown()), "the cover went with it")
+			local cleanClose = Bindings(r, "our popup closed")
+			local nClose = CaughtSince(r, mark2, "our popup, close")
+			r:Verdict(nOpen == 0 and cleanOpen, "our popup's show blocked nothing and left the bindings the game's")
+			r:Verdict(nClose == 0 and cleanClose, "our popup's close blocked nothing and left the bindings the game's")
+		end },
+		{ key = "reload4", title = "reload, so the wheel's Game Menu starts clean", run = function(r)
+			r:WaitFor("Reload, so the Game Menu starts clean", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
+		{ key = "wheel", title = "the menu wheel's Game Menu slot, closed with Escape", run = function(r)
+			r:Require(PadUI(), "the gamepad UI is on")
+			local button = ns.MenuWheelGameMenuButton and ns.MenuWheelGameMenuButton()
+			r:Require(button and button:GetScript("OnClick") and true or false, "the menu wheel's Game Menu button is made")
+			if GameMenuFrame:IsShown() then HideUIPanel(GameMenuFrame) r:Sleep(1) end
+			local mark = #caught + 1
+			button:Click() -- (as the wheel's slot does: QoL/MenuWheel.lua)
+			r:Sleep(1)
+			r:Log(("Game Menu shown %s"):format(tostring(GameMenuFrame:IsShown())))
+			r:Require(GameMenuFrame:IsShown(), "the Game Menu opened")
+			local cleanOpen = Bindings(r, "Game Menu from the wheel open")
+			local nOpen = CaughtSince(r, mark, "Game Menu from the wheel, open")
+			local mark2 = #caught + 1
+			r:WaitFor("Press Escape to close the Game Menu",
+				{ check = function() return not GameMenuFrame:IsShown() end })
+			r:Sleep(1)
+			local cleanClose = Bindings(r, "Game Menu from the wheel closed")
+			local nClose = CaughtSince(r, mark2, "Game Menu from the wheel, close")
+			r:Verdict(nOpen == 0 and cleanOpen, "the wheel's Game Menu open blocked nothing and left the bindings the game's")
+			r:Verdict(nClose == 0 and cleanClose, "its close blocked nothing and left the bindings the game's")
 		end },
 	},
 })

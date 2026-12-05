@@ -10076,8 +10076,11 @@ function ns.PadTestBox(text, sub, r, g, b)
 		-- (ADDON_ACTION_BLOCKED Frame:SetSize x71, addon kit run q1eb0).
 		box.Place = function(self)
 			local under, bottom
-			for i = 1, (_G.STATICPOPUP_NUMDIALOGS or 4) do
-				local popup = _G["StaticPopup" .. i]
+			-- (Our own popup window too, last: ns.ShowPopup's with the gamepad
+			-- UI on, QoL/Reload.lua, at the game's popup spot; it was hidden
+			-- under the box in run qafa3.)
+			for i = 1, (_G.STATICPOPUP_NUMDIALOGS or 4) + 1 do
+				local popup = _G["StaticPopup" .. i] or _G.CinematicPadPopup
 				local low = popup and popup:IsShown() and popup:GetBottom()
 				if low then
 					low = low * popup:GetEffectiveScale() / self:GetEffectiveScale()

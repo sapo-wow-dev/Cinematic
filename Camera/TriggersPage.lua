@@ -658,7 +658,7 @@ function ns.CreateTriggerSettingsPanel(kit)
 		"using it."], function()
 		local id = Id()
 		if not id then return end
-		StaticPopup_Show("CINEMATIC_DELETE_LIB_TRIGGER", (ns.TriggerLabel(id):gsub("|", "")), nil, function()
+		ns.ShowPopup("CINEMATIC_DELETE_LIB_TRIGGER", (ns.TriggerLabel(id):gsub("|", "")), nil, function()
 			ns.RemoveLibTrigger(id)
 			PAGE.now = nil
 			ns.ShowHubPage("Triggers")

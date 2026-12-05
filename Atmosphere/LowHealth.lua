@@ -3068,13 +3068,13 @@ function ns.CreateVitalsStylePanel(kit)
 	end
 	local rename = ThemeButton(L["Rename"], L["A new name for this theme of yours."], themePicker,
 		function(theme) return theme.mine end, function(theme)
-			StaticPopup_Show("CINEMATIC_VITALS_RENAME", nil, nil, theme.key)
+			ns.ShowPopup("CINEMATIC_VITALS_RENAME", nil, nil, theme.key)
 		end)
 	local delete = ThemeButton(L["Delete"], L["Deletes this theme of yours."], rename,
 		function(theme) return theme.mine end,
-		function(theme) StaticPopup_Show("CINEMATIC_VITALS_DELETE", theme.name, nil, theme.key) end)
+		function(theme) ns.ShowPopup("CINEMATIC_VITALS_DELETE", theme.name, nil, theme.key) end)
 	local reset = ThemeButton(L["Reset"], L["Undoes your changes to this theme."], themePicker, function(theme) return theme.edited end,
-		function(theme) StaticPopup_Show("CINEMATIC_VITALS_RESET", L[theme.name], nil, theme.key) end)
+		function(theme) ns.ShowPopup("CINEMATIC_VITALS_RESET", L[theme.name], nil, theme.key) end)
 	-- Share: the theme shown as a line of text for a friend, after whichever
 	-- of those show. (Import is in the theme menu, or beside it without one.)
 	local create -- (Create theme, below, without a menu)

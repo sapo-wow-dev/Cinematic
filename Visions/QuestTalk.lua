@@ -2206,7 +2206,7 @@ end
 
 local function Accept()
 	if Call(_G.QuestFlagsPVP) and StaticPopup_Show then
-		StaticPopup_Show("CONFIRM_ACCEPT_PVP_QUEST")
+		ns.ShowPopup("CONFIRM_ACCEPT_PVP_QUEST")
 	elseif Call(_G.QuestGetAutoAccept) and _G.AcknowledgeAutoAcceptQuest then
 		_G.AcknowledgeAutoAcceptQuest()
 	else
