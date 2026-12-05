@@ -161,6 +161,12 @@ Tools/perf/reports/.
   Counters added (dddc56c6), while recording: "near fade: frame skipped", "near fade: look", "near fade: plate
   stepped". Offline, a 2 s fade at 80 fps: 121 frames run = 77 skipped + 44 steps, 9 looks, 43 plate steps.
   Next walkreal run says which of the three its runs a second are.
+  Measured run q464a (dddc56c6, a city, 40 -> 11 plates, CineMode, out of a fight): Enemies in yd fade 0.0032 ->
+  0.0176 ms a frame walking, 15.3 KB/s, 9.8 runs a second, all of them looks ("near fade: look" 1.7 -> 9.8, woken
+  by NAME_PLATE_UNIT_ADDED); frames skipped and plate steps not among the counts that grew. About 1.6 KB a look.
+  Not the same place as q9bdd (0.067 ms), so the drop is not this fix alone. Walking's biggest part now:
+  Plates/PlateLayout.lua hook UpdateAnchors 0.021 -> 0.118 ms, 5.5 -> 39.1 KB/s, 33 a second (its SetPoint hook
+  66 -> 465 a second): not dug into yet.
 
 - 2026-12-05 (/perf, row 49), not built: (1) the camera director's guard awake through fights and a busy pace (RestNo's "fight", "not quiet": 0.50 calls a frame), on a 0.1 s timer step instead: ~0.010-0.013 ms a frame, risk: a fight start seen by UnitAffectingCombat alone, glide/emote 0.1 s late; (2) its "mouse on the camera" stay-awake (0.171 a frame, ~0.003); (3) the rest's other parts at 0.25 s in a fight with only the ready icons' 0.1 s due (~0.010-0.018); (4) the top-level frame walk ({ UIParent:GetChildren() } every list round, ~8.6 KB, ~1.9 KB/s) skipped on an unchanged child count, a full walk every 6th round; (5) hover answers aged when the mouse moved (spikes only, 1.1-1.4 ms); (6) CutLines' closures and line tables (~4 KB/s, unconfirmed); (7) the detached walk paused mid-root at a ms budget (spikes; per-depth tables must not bring fix 22's garbage back).
 
