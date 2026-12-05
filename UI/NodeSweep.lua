@@ -2364,13 +2364,32 @@ function cursor.CanGather(entry)
 end
 
 -- The names to match now: the kinds you track, the font in use.
+-- (Kept till one of what it's made from changes: the kinds tracked, the font,
+-- the names you added or learned, or herb names still loading. Made afresh
+-- for every dot heard, every name a new table: ~5-13 KB a dot, 106 KB a
+-- second walking, run q6853 2026-12-05. Its entries are only read.)
+local function SameKinds(a, b)
+	for kind, on in pairs(a) do if b[kind] ~= on then return false end end
+	for kind, on in pairs(b) do if a[kind] ~= on then return false end end
+	return true
+end
 local function Candidates(kinds, font)
+	local kept, db = cursor.candidates, ns.db
+	local added, learned = db and db.minimapDotAdded, db and db.minimapDotLearned
+	if kept and not herbsMissing and kept.font == font and kept.added == added and kept.learned == learned
+		and SameKinds(kept.kinds, kinds) and not (ns.perfOld and ns.perfOld.dotCandidates) then
+		return kept.list
+	end
 	local list = {}
 	for _, entry in ipairs(cursor.AllNames()) do
 		if kinds[entry.kind] and (entry.from ~= "learned" or entry.font == font) then list[#list + 1] = entry end
 	end
+	local keptKinds = {}
+	for kind, on in pairs(kinds) do keptKinds[kind] = on end
+	cursor.candidates = { list = list, font = font, added = added, learned = learned, kinds = keptKinds }
 	return list
 end
+ns.DotCandidates = function(kinds, font) return Candidates(kinds, font) end -- (Tools/offline/dotnames.lua)
 local function HeaderFont()
 	local header = _G.GameTooltipHeaderText
 	local font = header and header:GetFont()

@@ -3577,7 +3577,7 @@ ns.plates.RollStep = ns.Profiled("Plates refresh step", ns.plates.RollStep)
 -- unit comes and goes. In CineMode with the Nameplates page on only.
 -- (On ns.plates, not locals: this file's main chunk is at Lua's 200.)
 ns.plates.nearLevels, ns.plates.nearPlates, ns.plates.nearInside = {}, {}, {}
-ns.plates.NEAR_EVERY, ns.plates.nearAt = 0.2, 0
+ns.plates.NEAR_EVERY, ns.plates.nearAt, ns.plates.NEAR_STEP = 0.2, 0, 1 / 30
 function ns.plates.NearUpdate(_, elapsed)
 	local p = ns.plates
 	local on = platesActive and ns.db and ns.db.handlePlates and (unitRowLevel.NearbyEnemies or 0) > 0
@@ -3596,6 +3596,13 @@ function ns.plates.NearUpdate(_, elapsed)
 	end
 	p.nearOff = nil
 	local now = GetTime()
+	-- (A fade stepped at most NEAR_STEP apart between looks, the time since
+	-- the last step added up: every frame, a plate's whole look was worked
+	-- out again ~120 times a 1.5 s fade, 30 runs a second walking past mobs,
+	-- 0.056 ms a frame, run q6853 2026-12-05. ns.perfOld.nearStep: every frame.)
+	p.nearAcc = (p.nearAcc or 0) + (elapsed or 0)
+	if now < p.nearAt and p.nearAcc < p.NEAR_STEP and not (ns.perfOld and ns.perfOld.nearStep) then return end
+	elapsed, p.nearAcc = p.nearAcc, 0
 	if now >= p.nearAt then
 		p.nearAt = now + p.NEAR_EVERY
 		wipe(p.nearInside)
@@ -3678,6 +3685,7 @@ function ns.plates.NearUpdate(_, elapsed)
 	-- is seen at that look, as before.)
 	if not fading then
 		p.nearFrame:Hide()
+		p.nearAcc = 0
 		if not p.nearTimer then
 			p.nearTimer = true
 			C_Timer.After(math.max(0, p.nearAt - now), p.NearWake) -- (made once: no closure a sleep)

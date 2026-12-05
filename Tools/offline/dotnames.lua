@@ -199,6 +199,68 @@ C_DeathInfo = { GetCorpseMapPosition = function() error("no") end }
 Check("the marker errors: none, no error", ns.CorpseSpot() == nil)
 UnitIsDeadOrGhost, C_DeathInfo, C_Map = realDead, realDeath, realMap
 
+-- The names a dot is matched against, kept (run q6853, 2026-12-05: made afresh
+-- for every dot heard, every name a new table, 106 KB a second walking): the
+-- same list while nothing it's made from changes; afresh once the kinds
+-- tracked, the font, or the names you added or learned change, or while herb
+-- names are still loading; the same names as made afresh; and the garbage of
+-- 100 dots.
+do
+	Reset()
+	local Candidates = ns.DotCandidates
+	local realItem = C_Item
+	local loading = true
+	C_Item = { GetItemNameByID = function(id) if loading then return nil end return "Herb" .. id end,
+		RequestLoadItemDataByID = function() end }
+	local kinds = { ore = true, herb = true }
+	local first = Candidates(kinds, "F")
+	Check("herb names loading: made afresh", Candidates(kinds, "F") ~= first)
+	loading = false
+	local loaded = Candidates(kinds, "F")
+	local herbs = 0
+	for _, entry in ipairs(loaded) do if entry.kind == "herb" then herbs = herbs + 1 end end
+	Check("herb names loaded: in the list", herbs > 0, herbs)
+	Check("nothing changed: the same list kept", Candidates({ ore = true, herb = true }, "F") == loaded)
+	Check("another font: afresh", Candidates(kinds, "G") ~= loaded)
+	local g = Candidates(kinds, "G")
+	Check("other kinds tracked: afresh", Candidates({ ore = true }, "G") ~= g)
+	local o = Candidates({ ore = true }, "G")
+	db.minimapDotAdded = "ore~Shiny Rock"
+	local added = Candidates({ ore = true }, "G")
+	local found = false
+	for _, entry in ipairs(added) do if entry.name == "Shiny Rock" then found = true end end
+	Check("a name added: afresh, with it", added ~= o and found)
+	db.minimapDotLearned = "ore~Odd Lump~88.5~G"
+	local learned = Candidates({ ore = true }, "G")
+	found = false
+	for _, entry in ipairs(learned) do if entry.name == "Odd Lump" then found = true end end
+	Check("a name learned: afresh, with it", learned ~= added and found)
+	-- (Kept against afresh: the same names in the same order.)
+	ns.perfOld = { dotCandidates = true }
+	local fresh = Candidates({ ore = true }, "G")
+	ns.perfOld = nil
+	local same = #fresh == #learned
+	for i = 1, #fresh do if fresh[i].name ~= learned[i].name or fresh[i].kind ~= learned[i].kind then same = false end end
+	Check("kept: the same names as made afresh", same, #fresh .. " and " .. #learned)
+	local function Kb(old)
+		ns.perfOld = old and { dotCandidates = true } or nil
+		Candidates({ ore = true }, "G")
+		collectgarbage("collect")
+		collectgarbage("stop")
+		local before = collectgarbage("count")
+		for _ = 1, 100 do Candidates({ ore = true }, "G") end
+		local kb = (collectgarbage("count") - before) / 100
+		collectgarbage("restart")
+		ns.perfOld = nil
+		return kb
+	end
+	local oldKb, newKb = Kb(true), Kb(false)
+	print(("KB a dot heard: old %.2f, new %.2f"):format(oldKb, newKb))
+	Check("kept: under 0.5 KB a dot (the list not made)", newKb < 0.5 and oldKb > 1, ("%.2f, was %.2f"):format(newKb, oldKb))
+	C_Item = realItem
+	Reset()
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop

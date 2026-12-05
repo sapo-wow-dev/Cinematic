@@ -99,4 +99,29 @@ do
 	end
 end
 
+-- The zoom's ease back to your speed after it (run q6853: 48 writes, one a
+-- frame): past the same step. From the speed it ended on to yours, 1.5 s at
+-- 80 fps, the curve the file sends (from * (to / from) ^ (f * f)).
+do
+	local file = io.open("Camera/CameraScripts.lua")
+	local text = file and file:read("*a") or ""
+	if file then file:close() end
+	local releaseStep = tonumber(text:match(
+		"math%.abs%(speed %- zoomer%.sent%) > zoomer%.sent %* ([%d.]+) then%s*ns%.SetHeldSpeed%(ZOOM_WHO, ZOOM_CVAR, speed%)"))
+	Check(releaseStep ~= nil and releaseStep <= 0.15, ("zoom: its ease back sent past a step (%s)"):format(tostring(releaseStep)))
+	if releaseStep then
+		local from, to = 0.5, 20
+		local sent, writes, worst = from, 0, 0
+		for i = 1, 120 do
+			local f = i / 120
+			local speed = from * (to / from) ^ (f * f)
+			if math.abs(speed - sent) > sent * releaseStep then sent, writes = speed, writes + 1 end
+			worst = math.max(worst, math.abs(speed - sent) / speed)
+		end
+		Check(writes <= 30, ("zoom: its ease back from %.1f to %d: %d writes (was 120, one a frame)"):format(from, to, writes))
+		Check(worst <= releaseStep + 0.01, ("zoom: the speed sent within %.0f%% of the curve (%.1f%%)"):format(
+			releaseStep * 100, worst * 100))
+	end
+end
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

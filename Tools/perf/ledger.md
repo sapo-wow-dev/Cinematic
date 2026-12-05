@@ -143,6 +143,16 @@ Tools/perf/reports/.
   Walking leads seen there (Ashenvale, 0-3 plates, walking 0.443 ms): Minimap sweep (NodeSweep.lua:1660) 0.050 ms
   and 106 KB/s walking (28 standing); Camera script watcher 0.059 ms, 16 KB/s; Enemies in yd fade 0.056 ms,
   15 KB/s, 30 runs a second walking.
+  Fixed 2026-12-05 (expected), the three leads:
+  - CameraScripts.lua StepZoom: the zoom speed's ease back to yours sent past the same 15% step (it was sent every
+    frame: x48 cameraZoomSpeed in q6853's console). 120 -> 23 writes an ease back (Tools/offline/speedwrites.lua),
+    ~0.7 ms each (the turn speeds' figure, not measured for the zoom): ~0.03 ms a frame over a 10 s walk.
+  - NodeSweep.lua Candidates: the names a dot is matched against kept till the kinds, font, added or learned names
+    change (or herb names still load): 13.6 -> 0.1 KB a dot heard offline (Tools/offline/dotnames.lua). ~70 KB/s
+    walking expected (how many dots were heard walking: not known).
+  - Effects.lua NearUpdate: a fade stepped at most 30 times a second between looks: 121 -> 43 steps a 2 s fade
+    at 80 fps, the level within 0.017 of the old (Tools/offline/nearstep.lua): ~0.03 ms a frame, ~9 KB/s walking.
+  Measured: (the next walkreal run.)
 
 - 2026-12-05 (/perf, row 49), not built: (1) the camera director's guard awake through fights and a busy pace (RestNo's "fight", "not quiet": 0.50 calls a frame), on a 0.1 s timer step instead: ~0.010-0.013 ms a frame, risk: a fight start seen by UnitAffectingCombat alone, glide/emote 0.1 s late; (2) its "mouse on the camera" stay-awake (0.171 a frame, ~0.003); (3) the rest's other parts at 0.25 s in a fight with only the ready icons' 0.1 s due (~0.010-0.018); (4) the top-level frame walk ({ UIParent:GetChildren() } every list round, ~8.6 KB, ~1.9 KB/s) skipped on an unchanged child count, a full walk every 6th round; (5) hover answers aged when the mouse moved (spikes only, 1.1-1.4 ms); (6) CutLines' closures and line tables (~4 KB/s, unconfirmed); (7) the detached walk paused mid-root at a ms budget (spikes; per-depth tables must not bring fix 22's garbage back).
 

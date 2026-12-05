@@ -2184,7 +2184,14 @@ local function StepZoom(elapsed)
 				zoomer.release, zoomer.sent = nil, nil
 				ns.ReleaseSpeed(ZOOM_WHO, ZOOM_CVAR)
 			else
-				ns.SetHeldSpeed(ZOOM_WHO, ZOOM_CVAR, release.from * (release.to / release.from) ^ (f * f))
+				-- (Past the zoom's own 15% step only, as on the way up: sent every
+				-- frame, 48 writes as the run camera eased back, ~0.7 ms each, run
+				-- q6853 2026-12-05. Yours comes back exact at the end, ReleaseSpeed.)
+				local speed = release.from * (release.to / release.from) ^ (f * f)
+				if not zoomer.sent or math.abs(speed - zoomer.sent) > zoomer.sent * 0.15 then
+					ns.SetHeldSpeed(ZOOM_WHO, ZOOM_CVAR, speed)
+					zoomer.sent = speed
+				end
 			end
 		end
 		return
