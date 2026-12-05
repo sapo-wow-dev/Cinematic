@@ -112,4 +112,50 @@ ns.perfOld.detachedOrder = nil
 t1 = os.clock()
 for _ = 1, 200 do Walk() end
 print(("TIME old %.0f ms, new %.0f ms for 200 walks"):format(oldMs, (os.clock() - t1) * 1000))
+-- A root inside a root (MinimapCluster over Minimap, both rows of the minimap
+-- group, faded in that order): each part walked once a fade, not twice. The
+-- inner one's part taken by the outer's walk alone too (its row not set), and
+-- given back as the outer comes up (/perf 2026-12-05 walkreal: ~4.5 ms in one
+-- frame as the minimap faded). ns.perfOld.detachedKids: the old way.
+local cluster = Node(UIParent, "cluster", false)
+local minimap = Node(cluster, "minimap", false)
+local pinAsks = 0
+local function PinAsk() pinAsks = pinAsks + 1 return false end
+for i = 1, 300 do
+	local pin = Node(minimap, "pin" .. i, false)
+	rawset(pin, "IsIgnoringParentAlpha", PinAsk)
+end
+local loosePin = Node(minimap, "loosepin", true)
+local function Fade(to, rows)
+	alpha = to
+	for _, row in ipairs(rows) do ns.SyncDetached(row) end
+end
+local function Asks(old)
+	ns.perfOld = ns.perfOld or {}
+	ns.perfOld.detachedKids = old or nil
+	Fade(1, { cluster, minimap })
+	Fade(0.5, { cluster, minimap }) -- (first time: both known as roots after)
+	Fade(1, { cluster, minimap })
+	pinAsks, writes.loosepin = 0, nil
+	Fade(0.5, { cluster, minimap })
+	local asks, took = pinAsks, writes.loosepin
+	Fade(1, { cluster, minimap })
+	ns.perfOld.detachedKids = nil
+	return asks, took
+end
+local oldAsks, oldTook = Asks(true)
+local newAsks, newTook = Asks(false)
+print(("ASKS a fade of the minimap's 300 pins: old %d, new %d"):format(oldAsks, newAsks))
+Check(oldAsks == 600, ("old: each pin asked twice a fade (%d)"):format(oldAsks))
+Check(newAsks == 300, ("new: each pin asked once a fade (%d)"):format(newAsks))
+Check(oldTook ~= nil and newTook ~= nil, "the loose pin taken old and new")
+-- (The outer's row alone faded and brought up: the inner root's part taken
+-- and given back all the same.)
+Fade(0.5, { cluster })
+local downWrites = writes.loosepin or 0
+Check(downWrites > 0 and loosePin:GetAlpha() ~= nil, "the outer row alone faded: the loose pin taken")
+local lastSet
+rawset(loosePin, "SetAlpha", function(_, a) lastSet = a writes.loosepin = (writes.loosepin or 0) + 1 end)
+Fade(1, { cluster })
+Check(lastSet == 1, ("the outer row alone up: the loose pin given back its own alpha (%s)"):format(tostring(lastSet)))
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

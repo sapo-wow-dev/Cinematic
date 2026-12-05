@@ -116,6 +116,9 @@ Check("the game's figures side by side", Has(log, "ANSWER us %(the game's profil
 Check("parts by how much they grew", Has(log, "ANSWER parts by how much they grew") ~= nil
 	and Has(log, "ANSWER sections in all grew ") ~= nil)
 Check("counts that grew", Has(log, "ANSWER counts that grew") ~= nil)
+-- (q3c55: the minimap's parts counted and one walk timed, each root.)
+Check("the minimap's parts walk logged", Has(log, "detached parts walk of Minimap: %d+ parts visited") ~= nil,
+	Has(log, "detached parts walk"))
 -- (qcdb4: standing cost more than walking; what made each window's cost logged.)
 Check("the biggest parts in either window", Has(log, "ANSWER the biggest parts in either window") ~= nil
 	and Has(log, "ANSWER the most garbage in either window") ~= nil)

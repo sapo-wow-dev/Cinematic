@@ -5680,6 +5680,19 @@ ns.TestKit.Define({
 				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
 				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
 				local SECONDS = 10
+				-- (q3c55: the minimap's fade walked its parts twice, ~4.5 ms in one
+				-- frame. The parts there, and one whole walk timed, each root.)
+				if ns.DetachedWalkBench then
+					for _, name in ipairs({ "MinimapCluster", "Minimap" }) do
+						local root = _G[name]
+						if root then
+							local start = debugprofilestop()
+							local visited, found = ns.DetachedWalkBench(root)
+							r:Log(("detached parts walk of %s: %d parts visited, %d ignore its alpha, %.2f ms"):format(name,
+								visited, found, debugprofilestop() - start))
+						end
+					end
+				end
 				-- One plain recording; the frames you moved in counted by a watch
 				-- frame (kept for putBack: a step cut short stops it).
 				local function Measure(label)

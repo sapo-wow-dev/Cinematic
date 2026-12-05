@@ -62,4 +62,41 @@ Check(w5 <= w2 * 0.5, ("a slow 8-second drift to 20: %d writes at 5%% (was %d at
 Check(math.abs(done - wanted) / wanted < 0.05,
 	("the speed sent stays near the curve: %.1f of %.1f degrees"):format(done, wanted))
 
+-- The camera scripts' zoom (2026-12-05 walkreal: the run camera's start sent
+-- 24 writes in a second at 5%): its own, wider step. Its setting is a ceiling
+-- over the path, ZOOM_HEADROOM (x) and ZOOM_EXTRA (+) above it, so sent past
+-- the step it may lag the eased ceiling by the step, never under the path:
+-- (1 + step) under the headroom, and the eased start's writes counted.
+do
+	local file = io.open("Camera/CameraScripts.lua")
+	local text = file and file:read("*a") or ""
+	if file then file:close() end
+	local step = tonumber(text:match("zoomer%.sent %* ([%d.]+) then"))
+	local headroom, extra, least = text:match("local ZOOM_HEADROOM, ZOOM_EXTRA, ZOOM_MIN_SPEED, ZOOM_SETTLE_SPEED = ([%d.]+), ([%d.]+), ([%d.]+)")
+	headroom, extra, least = tonumber(headroom), tonumber(extra), tonumber(least)
+	Check(step and headroom and 1 + step < headroom, ("zoom: its step %s under its headroom %s"):format(tostring(step),
+		tostring(headroom)))
+	if step and headroom then
+		-- (An eased 1-second zoom from 0 to a cruise of 0.55 a second, at 80 fps:
+		-- the setting asked each frame, sent past the step; the path's speed at
+		-- each frame never above what's sent.)
+		local function Ramp(change)
+			local sent, writes, under = nil, 0, 0
+			for i = 1, 80 do
+				local t = i / 80
+				local p = t * t * (3 - 2 * t)
+				local path = 0.55 * p
+				local speed = math.max(least, path * headroom + extra)
+				if not sent or math.abs(speed - sent) > sent * change then sent, writes = speed, writes + 1 end
+				if sent < path then under = under + 1 end
+			end
+			return writes, under
+		end
+		local w5 = Ramp(0.05)
+		local w, under = Ramp(step)
+		Check(w * 2 <= w5, ("zoom: an eased start's writes %d at its step, %d at 5%%"):format(w, w5))
+		Check(under == 0, ("zoom: the speed sent never under the path's (%d frames under)"):format(under))
+	end
+end
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

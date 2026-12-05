@@ -108,6 +108,19 @@ Tools/perf/reports/.
   20 plates. What grew walking: Update tick +0.032 (its moving/settle ticks), the director +0.010 (5.7 wakes a
   second, fixed cf4d53cc as expected), UpdateAnchors hook +0.005. What makes standing near plates 0.41 ms: not
   logged then (the step listed growth only); the step now logs each window's biggest parts and most garbage.
+  Run q3c55 (Ashenvale, 3-5 plates): standing 0.260 -> walking 0.422; the rise was what walking set off: the
+  run camera starting (watcher 0.037, director 0.034, Shoulder Cam driver 0.013) and the minimap fading (one
+  9.65 ms frames pass: Detached parts walk 4.5 ms, ~12 KB). Fixed 2026-12-05, all four (expected):
+  - FadeDetached.lua: a walk stops at a root of its own inside (Minimap inside MinimapCluster), queuing it if it
+    isn't down; looked at again as the outer comes up. Each part walked once a fade, not twice: up to ~4.5 ms
+    off the minimap's fade frame (Tools/offline/detachedwalk.lua: 600 -> 300 asks for 300 pins).
+  - CameraScripts.lua: the zoom's speed setting sent past a 15% change, not 5% (it's a ceiling 1.3x over the
+    path): an eased start 21 -> 9 writes, ~10 ms per run camera start (Tools/offline/speedwrites.lua).
+  - Director.lua: a camera script playing steps the director at the walking pace, the mouse steering read every
+    frame between: 60 -> ~8 steps a second (Tools/offline/directorscript.lua); 0.02-0.05 ms a frame on a long
+    auto-run (estimate).
+  - CameraScripts.lua TriggerNow: six locals, not a table a decision: ~1.2 KB/s walking.
+  Measured: (the next walkreal run; it now also logs the minimap's parts and one walk's time.)
 
 - 2026-12-05 (/perf, row 49), not built: (1) the camera director's guard awake through fights and a busy pace (RestNo's "fight", "not quiet": 0.50 calls a frame), on a 0.1 s timer step instead: ~0.010-0.013 ms a frame, risk: a fight start seen by UnitAffectingCombat alone, glide/emote 0.1 s late; (2) its "mouse on the camera" stay-awake (0.171 a frame, ~0.003); (3) the rest's other parts at 0.25 s in a fight with only the ready icons' 0.1 s due (~0.010-0.018); (4) the top-level frame walk ({ UIParent:GetChildren() } every list round, ~8.6 KB, ~1.9 KB/s) skipped on an unchanged child count, a full walk every 6th round; (5) hover answers aged when the mouse moved (spikes only, 1.1-1.4 ms); (6) CutLines' closures and line tables (~4 KB/s, unconfirmed); (7) the detached walk paused mid-root at a ms budget (spikes; per-depth tables must not bring fix 22's garbage back).
 

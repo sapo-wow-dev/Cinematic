@@ -2110,6 +2110,12 @@ local ZOOM_DONE, ZOOM_STILL, ZOOM_SETTLED, ZOOM_GIVE_UP = 0.05, 0.002, 0.4, 4
 local ZOOM_SEND_EVERY, ZOOM_LEAD, ZOOM_GAIN = 0.1, 0.25, 0.6
 local ZOOM_HEADROOM, ZOOM_EXTRA, ZOOM_MIN_SPEED, ZOOM_SETTLE_SPEED = 1.3, 0.3, 0.3, 0.5
 local ZOOM_RELEASE_TIME = 1.5
+-- (The zoom's speed setting is only a ceiling over its path (steered by its
+-- commands), ZOOM_HEADROOM above it: sent past a 15% change, not CHANGE's 5%,
+-- it still never falls under the path. The run camera's start sent it 24
+-- times in a second at 5%, ~0.7 ms each: /perf 2026-12-05 walkreal.
+-- Tools/offline/speedwrites.lua checks it stays under the headroom. A
+-- literal at its one use: this file is at Lua's 200 locals.)
 local zoomer = { moving = false }
 
 local function Zoom()
@@ -2209,7 +2215,7 @@ local function StepZoom(elapsed)
 	if blend and t < blend.secs then
 		speed = blend.speed + (speed - blend.speed) * EaseShape(t, 2 * blend.secs, 0.5)
 	end
-	if not zoomer.sent or math.abs(speed - zoomer.sent) > zoomer.sent * CHANGE then
+	if not zoomer.sent or math.abs(speed - zoomer.sent) > zoomer.sent * 0.15 then -- (the zoom's step, see ZOOM_RELEASE_TIME)
 		ns.SetHeldSpeed(ZOOM_WHO, ZOOM_CVAR, speed)
 		zoomer.sent = speed
 	end
@@ -3155,13 +3161,19 @@ local function TriggerNow()
 	-- camera is off then, CameraRows.lua's ns.CameraRowsOff. Each goes by what
 	-- its own camera would: Enable Cameras, Stop camera, the auto-walk and
 	-- auto-run waits, the Calm Timer; dying, by the Death Cam's conditions.)
-	local own = { not held and ns.OnTaxi() and "Flight",
-		not held and (ns.DeathCinematicWanted and ns.DeathCinematicWanted() or false) and "Death",
-		not held and ns.IsRPWalking and ns.IsRPWalking() and "Walk",
-		not held and ns.IsAutoRunning and ns.IsAutoRunning() and "Run",
-		ns.QuestTalkNow and ns.QuestTalkNow() or false, not held and ChatNow() or false }
+	-- (Each asked every time, in this order, as the list they were in did: ChatNow
+	-- clears the talk it kept. Not a table a decision: ~130 bytes each, 9 a
+	-- second walking, /perf 2026-12-05 walkreal.)
+	local own1 = not held and ns.OnTaxi() and "Flight"
+	local own2 = not held and (ns.DeathCinematicWanted and ns.DeathCinematicWanted() or false) and "Death"
+	local own3 = not held and ns.IsRPWalking and ns.IsRPWalking() and "Walk"
+	local own4 = not held and ns.IsAutoRunning and ns.IsAutoRunning() and "Run"
+	local own5 = ns.QuestTalkNow and ns.QuestTalkNow() or false
+	local own6 = not held and ChatNow() or false
 	for i = 1, 6 do
-		local each = own[i]
+		local each
+		if i == 1 then each = own1 elseif i == 2 then each = own2 elseif i == 3 then each = own3
+		elseif i == 4 then each = own4 elseif i == 5 then each = own5 else each = own6 end
 		local cam = OWN_CAM[i]
 		if each and triggers[each] and not (ns.CameraOffBesidesRows and ns.CameraOffBesidesRows(cam))
 			and (cam == "death" or not ns.CombatWaitOver or ns.CombatWaitOver(cam, now)) then

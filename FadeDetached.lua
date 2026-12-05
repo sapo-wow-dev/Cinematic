@@ -195,7 +195,10 @@ end
 
 -- (Each frame's regions and children gone over as the game hands them back,
 -- not copied into a table: two a frame, ~36 KB a walk, /perf 2026-11-30.)
-local Walk
+local Walk, GoDown
+-- (The walk's own list of the roots it met inside its root, set by WalkRoot:
+-- nil for the bench, which walks the whole tree.)
+local walkKids
 local function WalkRegions(list, count, ...)
 	for i = 1, select("#", ...) do
 		local region = select(i, ...)
@@ -217,7 +220,18 @@ local function WalkChildren(depth, list, count, ...)
 				and DetachedUsable(child) then
 				list[#list + 1] = child
 			end
-			Walk(child, depth + 1, list, count)
+			-- (A root of its own inside: its own walk covers it, gone down now if
+			-- it isn't yet, and it's looked at again when this one comes up.
+			-- MinimapCluster's walk went on through Minimap, then Minimap's own
+			-- walked it again: up to ~4.5 ms in one frame as the minimap faded,
+			-- /perf 2026-12-05 walkreal. ns.perfOld.detachedKids: the old way.)
+			local sub = walkKids and roots[child]
+			if sub and not (ns.perfOld and ns.perfOld.detachedKids) then
+				walkKids[#walkKids + 1] = child
+				if not sub.down then GoDown(child, sub) end
+			else
+				Walk(child, depth + 1, list, count)
+			end
 		end
 	end
 end
@@ -239,7 +253,11 @@ local function WalkRoot(root)
 	info.spare = nil
 	wipe(list)
 	walkCount[1] = 0
+	info.kids = info.kids or {}
+	wipe(info.kids)
+	walkKids = info.kids
 	Walk(root, 1, list, walkCount)
+	walkKids = nil
 	wipe(walkSeen)
 	for _, region in ipairs(list) do walkSeen[region] = true end
 	for _, region in ipairs(info.list) do
@@ -260,6 +278,13 @@ function ns.DetachedWalkBench(root)
 	local found = #benchList
 	wipe(benchList)
 	return benchCount[1], found
+end
+-- Gone down: counted, and its walk queued (run by the caller's drain, or the
+-- one running now).
+function GoDown(root, info)
+	info.down = true
+	walkCount.down = (walkCount.down or 0) + 1
+	queue[#queue + 1] = root
 end
 function Drain()
 	local frame = GetTime()
@@ -298,9 +323,7 @@ function ns.SyncDetached(root, owner)
 	if alpha < 1 and not info.down then
 		-- (Gone down: its parts looked over once, as the budget allows; ones
 		-- detached later come by the hook.)
-		info.down = true
-		walkCount.down = (walkCount.down or 0) + 1
-		queue[#queue + 1] = root
+		GoDown(root, info)
 		-- (Timed as the walker's: run here, inline, it was in its caller's row,
 		-- SetEntryAlpha. 2026-11-28 audit.)
 		if not walker then walker = CreateFrame("Frame") end
@@ -310,6 +333,15 @@ function ns.SyncDetached(root, owner)
 	elseif alpha >= 1 then
 		if info.down then walkCount.down = walkCount.down - 1 end
 		info.down = false
+		-- (The roots its walk left to their own: looked at again, up with it
+		-- unless faded themselves; their own rows may not set them again.)
+		local kids = info.kids
+		if kids then
+			for i = 1, #kids do
+				local kid = kids[i]
+				if kid ~= root and roots[kid] and roots[kid].down then ns.SyncDetached(kid) end
+			end
+		end
 	end
 	for _, region in ipairs(info.list) do Apply(region) end
 end

@@ -368,9 +368,16 @@ OnUpdate = function(_, elapsed)
 	-- the update tick since 2026-12-03, pace.moving and pace.fight; the walk,
 	-- run and fight cameras go by them here. The wait asked only once a short
 	-- step's gone by.)
+	-- (A camera script playing, the orbit asleep: stepped at the same pace, its
+	-- mouse steering read every frame between, which is all its every-frame
+	-- step was for. 2026-12-05 walkreal: 17 steps a second on the run camera,
+	-- every frame on a long auto-run. ns.perfOld.directorScriptStep: as before.)
+	local playing = ns.PlayingCameraScript() ~= nil
 	if (sinceStep < IDLE_STEP or sinceStep < StepWait(pace)) and not wake and not sleep.stepNow
-		and not (pace and pace.fightStarted) and ns.OrbitAsleep() and ns.PlayingCameraScript() == nil then
+		and not (pace and pace.fightStarted) and ns.OrbitAsleep()
+		and not (playing and ns.perfOld and ns.perfOld.directorScriptStep) then
 		ns.NoteHeldCameraInput()
+		if playing then ns.UpdateMouseSteer() end
 	else
 		sinceStep, sleep.stepNow = 0, false
 		ns.DirectorStep()
