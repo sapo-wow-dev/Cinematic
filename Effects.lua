@@ -3625,30 +3625,33 @@ function ns.plates.NearUpdate(_, elapsed)
 			return
 		end
 		if C_NamePlate and C_NamePlate.GetNamePlates then
-			-- (Your own plate asked once a look, not once a plate; a unit the
-			-- game plainly calls friendly left before its kind: PlateKind gives
-			-- it Friends, FriendlyMinions or FriendlyNPCs, never a kind this
-			-- row takes. Five game questions a plate five times a second, ~1100
-			-- a second among a city's friendly plates, /perf 2026-12-03.)
-			local own = PersonalPlate()
-			local list = C_NamePlate.GetNamePlates()
-			-- (No plate up and none fading: asleep till one's added, its event
-			-- below, not a look every NEAR_EVERY finding none. 2026-12-03, the
-			-- rest sleep; ns.perfOld.nearEmpty: looking on, as before.)
-			if #list == 0 and not next(p.nearPlates) and not (ns.perfOld and ns.perfOld.nearEmpty) then
+			-- (The enemy plates, unit -> plate (nearEnemies) and kind
+			-- (nearKinds): made again only after a plate came, went or changed
+			-- sides (its events below set nearSync), each plate's kind kept
+			-- till then. Every look read the game's plate list (a new table)
+			-- and worked out each plate's side, up to 7 game questions a plate
+			-- five times a second: 0.8 to 2.3 KB/s in the recordings of
+			-- 2026-12-04/05, user audit 2026-12-05. ns.perfOld.nearList: read
+			-- and worked out every look, as before.)
+			local oldList = ns.perfOld and ns.perfOld.nearList
+			if p.nearSync or oldList then
+				p.nearSync = nil
+				p.NearSync(oldList)
+			end
+			-- (No enemy plate up and none fading: asleep till a plate comes or
+			-- changes sides (its events below), not a look every NEAR_EVERY
+			-- finding none. 2026-12-03, the rest sleep; friendly plates kept
+			-- it looking till 2026-12-05, 5 looks a second in a city for
+			-- nothing. ns.perfOld.nearEmpty: looking on, as before.)
+			local none = next(p.nearEnemies) == nil
+			if oldList then none = p.nearCount == 0 end
+			if none and not next(p.nearPlates) and not (ns.perfOld and ns.perfOld.nearEmpty) then
 				p.nearEmpty = true
 				p.nearFrame:Hide()
 				return
 			end
-			for _, plate in ipairs(list) do
-				local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-				local kind
-				if unit and plate ~= own then
-					local okFriend, friend = pcall(UnitIsFriend, "player", unit)
-					if not (okFriend and Known(friend) and friend == true) or (ns.perfOld and ns.perfOld.nearAll) then
-						kind = PlateKind(unit)
-					end
-				end
+			for unit, plate in pairs(p.nearEnemies) do
+				local kind = p.nearKinds[unit]
 				if kind and skip[kind] then
 					p.nearPlates[unit], p.nearLevels[unit] = nil, nil
 				elseif kind and InUnitRow("NearbyEnemies", unit, kind) then
@@ -3697,6 +3700,68 @@ function ns.plates.NearWake()
 	if ns.plates.nearShown then return end -- (asleep on its kinds: NearCheckSkip wakes it)
 	ns.plates.nearFrame:Show()
 end
+-- The enemy plates (the kinds this row takes: enemy NPCs, enemy players),
+-- from the game's plate list: nearEnemies unit -> plate, nearKinds unit ->
+-- kind (false: a plate this row never takes, friendly or your own). A kind
+-- kept is worked out again only once its plate's events below drop it.
+-- oldList: every plate worked out, as before (ns.perfOld.nearList).
+ns.plates.nearEnemies, ns.plates.nearKinds, ns.plates.nearCount, ns.plates.nearSync = {}, {}, 0, true
+-- (nearSeen unit -> the sync it was last up at, nearSyncs: syncs so far.)
+ns.plates.nearSeen, ns.plates.nearSyncs = {}, 0
+local NEAR_KINDS = { EnemyNPCs = true, Enemies = true }
+function ns.plates.NearSync(oldList)
+	local p = ns.plates
+	local kinds, enemies = p.nearKinds, p.nearEnemies
+	wipe(enemies)
+	if oldList then wipe(kinds) end
+	-- (Your own plate asked once a sync, not once a plate; a unit the game
+	-- plainly calls friendly left before its kind: PlateKind gives it
+	-- Friends, FriendlyMinions or FriendlyNPCs, never a kind this row takes.
+	-- Five game questions a plate five times a second, ~1100 a second among
+	-- a city's friendly plates, /perf 2026-12-03.)
+	local own
+	local list = C_NamePlate.GetNamePlates()
+	p.nearCount = #list
+	p.nearSyncs = p.nearSyncs + 1
+	for _, plate in ipairs(list) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		if unit then
+			p.nearSeen[unit] = p.nearSyncs
+			local kind = kinds[unit]
+			if kind == nil then
+				if own == nil then own = PersonalPlate() or false end
+				if plate == own then
+					kind = false
+				else
+					local okFriend, friend = pcall(UnitIsFriend, "player", unit)
+					if okFriend and Known(friend) and friend == true and not (ns.perfOld and ns.perfOld.nearAll) then
+						kind = false
+					else
+						kind = PlateKind(unit)
+						if kind == nil then
+							-- (The game won't say yet: asked again at the next look, as before.)
+							p.nearSync = true
+						elseif not NEAR_KINDS[kind] then
+							kind = false
+						end
+					end
+				end
+				if kind ~= nil and not oldList then kinds[unit] = kind end
+			end
+			if kind then
+				enemies[unit] = plate
+				if oldList then kinds[unit] = kind end
+			end
+		end
+	end
+	-- (Tokens no longer up, dropped: a kind kept for a token gone without its
+	-- event would go with the next unit given it.)
+	if not oldList then
+		for unit in pairs(kinds) do
+			if p.nearSeen[unit] ~= p.nearSyncs then kinds[unit] = nil end
+		end
+	end
+end
 -- Enemy NPCs' and enemy players' own rows holding their plates up whole
 -- (KindLevel at 1; in a fight, shown in fights) with no plate held down by
 -- Your Target (that plate is held below its kind; this row still lifts it).
@@ -3724,13 +3789,36 @@ end
 ns.plates.nearFrame = CreateFrame("Frame")
 ns.plates.nearFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 ns.plates.nearFrame:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+-- (A unit changing sides: its plate's kind worked out again; yours: every
+-- plate's. A new place: every plate's.)
+ns.plates.nearFrame:RegisterEvent("UNIT_FACTION")
+ns.plates.nearFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 ns.plates.nearFrame:SetScript("OnEvent", function(_, event, unit)
+	local p = ns.plates
+	if event == "UNIT_FACTION" or event == "PLAYER_ENTERING_WORLD" then
+		if ns.perfOld and ns.perfOld.nearList then return end -- (the old way: every look reads them)
+		if event == "PLAYER_ENTERING_WORLD" or unit == "player" then
+			wipe(p.nearKinds)
+		elseif unit and p.nearKinds[unit] ~= nil then
+			p.nearKinds[unit] = nil
+		else
+			return -- (a unit with no plate: nothing kept for it)
+		end
+		p.nearSync = true
+		if p.nearEmpty then
+			p.nearEmpty, p.nearAt = nil, 0
+			p.nearFrame:Show()
+			ns.NoteLoopWake("Enemies in yd fade", event)
+		end
+		return
+	end
 	-- (A token handed to another unit starts from nothing.)
-	if unit then ns.plates.nearLevels[unit], ns.plates.nearPlates[unit] = nil, nil end
-	-- (Asleep with no plate up: a plate added wakes the look at once.)
-	if event == "NAME_PLATE_UNIT_ADDED" and ns.plates.nearEmpty then
-		ns.plates.nearEmpty, ns.plates.nearAt = nil, 0
-		ns.plates.nearFrame:Show()
+	if unit then p.nearLevels[unit], p.nearPlates[unit], p.nearKinds[unit] = nil, nil, nil end
+	p.nearSync = true
+	-- (Asleep with no enemy plate up: a plate added wakes the look at once.)
+	if event == "NAME_PLATE_UNIT_ADDED" and p.nearEmpty then
+		p.nearEmpty, p.nearAt = nil, 0
+		p.nearFrame:Show()
 		ns.NoteLoopWake("Enemies in yd fade", event)
 	end
 end)
