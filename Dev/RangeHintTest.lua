@@ -2211,10 +2211,13 @@ ns.TestKit.Define({
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
 			r:Set("handleRangeHint", true)
+			-- Every look tab on (put back after): a tab switched off greys its
+			-- palettes and keeps its looks off the screen. (Runs q80dc, q9310,
+			-- qda23: the player's Under you, Screen edge, Camera and Click tabs
+			-- were off, only Nameplate's palette worked, the trail never drawn.)
+			for i = 1, ns.RANGE_LOOK_TAB_COUNT or 5 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
 			-- (A look picked as the menu picks it: its list's Changed and Refresh,
-			-- Options.lua. r:Set alone left the palettes greyed from the last value
-			-- (OnClick never ran: picked nil or the last look) and the screen's
-			-- looks on the old set till Range Hint's slow tick, run q9310.)
+			-- Options.lua.)
 			local function SetLook(key, value)
 				r:Set(key, value)
 				if ns.RangeHintRefresh then ns.RangeHintRefresh() end

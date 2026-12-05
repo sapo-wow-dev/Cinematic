@@ -1579,6 +1579,32 @@ do
 		"Under you's list: None, Spell icon, the trails, Reticle, Ripple (" .. got .. ")")
 	got = Names(ListOf(3))
 	Check(got == "None, Vignette, Letterbox squeeze", "Screen edge's list: None, Vignette, Letterbox squeeze (" .. got .. ")")
+	-- Each palette lit once its list has a look picked, as the kit test's
+	-- lookstyles clicks them (runs q80dc, qda23: greyed in game but Nameplate's).
+	ns.db.handleRangeHint = true
+	local PICK = { { "rangeLookYou", "trail:dots" }, { "rangeLookYou", "ripple" }, { "rangeLookPlate", "brackets" },
+		{ "rangeLookEdge", "vignette" }, { "rangeLookCamera", "lean" }, { "rangeLookClick", "lightning" },
+		{ "rangeLookClickRing", true } }
+	for _, each in ipairs(PICK) do
+		ns.db[each[1]] = each[2]
+		if ns.RefreshOptions then ns.RefreshOptions() end
+		local icon = ns.rangeLookPalettes and ns.rangeLookPalettes[each[1]]
+		local enabled = icon and icon.IsEnabled and icon:IsEnabled()
+		if icon and icon.Refresh then icon:Refresh() end
+		local after = icon and icon.IsEnabled and icon:IsEnabled()
+		Check(icon ~= nil and enabled and after, ("%s = %s: its palette lit (after the menu's refresh %s, after its own %s)"):format(
+			each[1], tostring(each[2]), tostring(enabled), tostring(after)))
+	end
+	-- Its tab switched off: its look off on the screen; on again: back. (The
+	-- cause of qda23's 16 fails: the player's tabs off. The palette's greying
+	-- with it is the kit test's: this stand-in's menu refreshes only pages on
+	-- screen, none here.)
+	local tabKey = ("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 1)
+	ns.db.rangeLookYou = "trail:dots"
+	ns.db[tabKey] = false
+	Check(not RL.On("rangeLookTrail"), "Under you tab off: the trail off")
+	ns.db[tabKey] = true
+	Check(RL.On("rangeLookTrail"), "Under you tab on again: the trail on")
 end
 
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))
