@@ -991,7 +991,7 @@ function ns.GridTable(content, columnTop, rows, kit)
 			local hover = ns.LabelHover(content, rowLabel)
 			hover:SetScript("OnEnter", function(self)
 				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-				GameTooltip:SetText(rowLabel:GetText(), 1, 1, 1)
+				GameTooltip:SetText(rowLabel:GetText() or "", 1, 1, 1)
 				if item.tip then GameTooltip:AddLine(item.tip, 0.8, 0.8, 0.8, true) end
 				GameTooltip:AddLine(L["Uses your choice in the game's options. If that's Off, nothing shows here."], 0.8, 0.8, 0.8, true)
 				GameTooltip:Show()

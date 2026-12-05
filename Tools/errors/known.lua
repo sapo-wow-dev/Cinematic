@@ -1168,4 +1168,27 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
 [CinematicDev/Locales/Locales.lua]:76: in function <CinematicDev/Locales/Locales.lua:59>]],
     source = "the test queue's error scan, 2026-12-03 16:49 and 17:09 (Forever, runs q8666, q7e89)",
   },
+  {
+    id = "tooltip-settext-empty-fontstring",
+    status = "fixed",
+    title = "The CineMode page's banner tooltip: SetText got nil, read back off a title not painted yet (Options.lua:5408)",
+    match = { all = { "bad argument #1 to 'SetText'", "Options.lua:" }, any = { "Options.lua:5405", "BannerTip" } },
+    why = {
+      call = "GameTooltip:SetText(banner.title:GetText(), ...) in the banner's BannerTip (Options.lua), its OnEnter",
+      caller = "the mouse over the CineMode page's banner (or its big switch) as the page first opened",
+      path = "first open of the CineMode page -> lazyPages makes its body while the canvas is shown -> the banner is made shown, so its OnShow (PaintBanner, which sets the title) doesn't run -> the first paint waits for the half-second tick -> hovered before it: title empty -> GetText() nil -> SetText(nil) (x1, 2026-12-05 11:47:26)",
+      rule = "engine rule all.fontstring.empty-text-nil: an empty font string's GetText() is nil, and a tooltip's SetText refuses nil; a frame made while its parent shows gets no OnShow",
+      pattern = "a tooltip whose words are read back off a font string (x:GetText()) with no `or \"\"`, when that string is filled later (OnShow, a tick, a refresh)",
+    },
+    dont = "Don't read a tooltip's words back off a font string: take them from the state that filled it, or add `or \"\"`. Paint a lazily made frame once as it's made, not only on OnShow.",
+    check = { pattern = [[Tooltip:(SetText|AddLine)\([^,()]*:GetText\(\)\s*,]] },
+    fix = "2026-12-05: BannerTip takes its title from ns.lastCinematic, as PaintBanner does; PaintBanner also runs once as the banner is made. The five other tooltips that read a label back (Options.lua, UI/GridRows.lua) got `or \"\"`. Tools/offline/bannertip.lua",
+    seen = { "2026-12-05" },
+    example = [[11:47:26 x1  error  (CinematicDev)
+  Interface/AddOns/CinematicDev/Options.lua:5408: bad argument #1 to 'SetText' (Usage: self:SetText(text [, color, alpha, wrap]))
+      [C]: ?
+      [C]: in function 'SetText'
+      [CinematicDev/Options.lua]:5408: in function <CinematicDev/Options.lua:5405>]],
+    source = "pasted by the user, 2026-12-05 11:47:26 (CinematicDev)",
+  },
 }

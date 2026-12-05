@@ -154,7 +154,7 @@ local function Tooltip(widget, tip)
 		-- A row label cut short (ns.LabelHover): its full name over the tip.
 		local full = self.fullLabel
 		if full and full:IsTruncated() then
-			GameTooltip:SetText(full:GetText(), 1, 0.82, 0)
+			GameTooltip:SetText(full:GetText() or "", 1, 0.82, 0)
 			GameTooltip:AddLine(text, 1, 1, 1, true)
 		else
 			GameTooltip:SetText(text, 1, 1, 1, 1, true)
@@ -185,7 +185,7 @@ function ns.LabelHover(parent, label, tip)
 	hover:SetScript("OnEnter", function(self)
 		if not label:IsTruncated() then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(label:GetText(), 1, 1, 1)
+		GameTooltip:SetText(label:GetText() or "", 1, 1, 1)
 		GameTooltip:Show()
 		shown = shown + 1
 		local this = shown
@@ -5405,7 +5405,9 @@ local function CreateRevealPanel()
 	local function BannerTip(self)
 		local on = ns.lastCinematic
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-		GameTooltip:SetText(banner.title:GetText(), 1, 0.82, 0)
+		-- (Its words from the state, not read back off banner.title: that's
+		-- empty till the first PaintBanner, error tooltip-settext-empty-fontstring.)
+		GameTooltip:SetText(on and L["CineMode is on"] or L["CineMode is off"], 1, 0.82, 0)
 		if on then
 			GameTooltip:AddLine(L["Your interface fades away but comes back when you need it to."], 1, 1, 1, true)
 		else
@@ -5483,6 +5485,10 @@ local function CreateRevealPanel()
 	banner:SetScript("OnEnter", BannerTip)
 	banner:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	banner:SetScript("OnShow", PaintBanner)
+	-- (Painted now too: a page made on its first show is built already shown,
+	-- so this OnShow doesn't run till the next show; till the first tick the
+	-- banner had no words.)
+	PaintBanner()
 	-- (Twice a second while it shows: CineMode comes and goes with fights.)
 	local bannerWait = 0
 	ns.SetOnUpdate(banner, function(_, elapsed)
@@ -5597,7 +5603,7 @@ local function CreateRevealPanel()
 	local function ChoiceTip(self)
 		local row, i = self.row, self.index
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(self.label:GetText(), 1, 0.82, 0)
+		GameTooltip:SetText(self.label:GetText() or "", 1, 0.82, 0)
 		local tip
 		if i == 1 then
 			tip = L["This page does nothing."]
@@ -5748,7 +5754,7 @@ local function CreateRevealPanel()
 	local function ChipTip(self)
 		local entry = self.entry
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(self.text:GetText(), 1, 0.82, 0)
+		GameTooltip:SetText(self.text:GetText() or "", 1, 0.82, 0)
 		if self.own then
 			GameTooltip:AddLine(entry.on and L["On"] or L["Off"], 1, 1, 1)
 			local why = Inert(self, entry.on and 1 or 2)
@@ -5814,7 +5820,7 @@ local function CreateRevealPanel()
 
 	local function RowTip(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(self.label:GetText(), 1, 0.82, 0)
+		GameTooltip:SetText(self.label:GetText() or "", 1, 0.82, 0)
 		if not self.isTab and type(self.entry.intro) == "string" then
 			GameTooltip:AddLine(self.entry.intro, 1, 1, 1, true)
 		end
