@@ -59,7 +59,7 @@ local function MakePreview(parent, width)
 		-- is built, and the spell asked then scanned your bars before they load.)
 		if not self.cineShown then return end
 		-- (The spell's icon while Spell icon is the look picked, else the mark.)
-		ns.RangeHintDraw(parts, { spell = Spell(), why = "out of range", asSpell = ns.rangeLookPicked == "spell" })
+		ns.RangeHintDraw(parts, { spell = Spell(), why = "out of range" })
 	end
 	local look = ns.RangeHintLook
 	local started, alpha, shownAt = GetTime(), 0, nil

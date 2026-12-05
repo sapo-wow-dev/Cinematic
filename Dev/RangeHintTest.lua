@@ -69,6 +69,14 @@ ns.TestKit.Define({
 		if ns.ApplyShoulderCam then pcall(ns.ApplyShoulderCam) end
 		return "Shoulder Cam applied as your settings have it"
 	end,
+	-- (Range Vision is a Vision: with Load Visions off none of it loads, and
+	-- every step failed on a missing piece, q9257 and q255e. Stopped at once.)
+	setup = function(r)
+		if not ns.RangeHintLook then
+			r:Abort(("Range Vision isn't loaded: Load Visions is off (loadVisions = %s); turn it on and /reload"):format(
+				tostring(ns.GetDB and ns.GetDB().loadVisions)))
+		end
+	end,
 	steps = {
 		-- Range Vision's page (a Vision since 2026-12-02, the user): off by
 		-- default, its Vision tab (switch, Show in, spell, looks) and its Look tab.
@@ -201,13 +209,43 @@ ns.TestKit.Define({
 			r:Verdict(not mover:IsShown(), "leaving Edit Mode hides the box")
 			r:Verdict(st.why ~= "edit mode" and (st.out or st.alpha == 0), "the sample is gone")
 		end },
+		-- Edit Mode's sample is the mark players see, the spell's icon, whatever
+		-- Under you shows (the user, 2026-12-05: Shape and Line gone; it drew a
+		-- chevron that never showed in play). Hands off, no target.
+		{ key = "editicon", title = "Edit Mode's sample: the spell's icon", handsOff = true, run = function(r)
+			local RH = ns.RangeHint
+			r:Set("handleRangeHint", true)
+			r:Set("shoulderCamFollowRangeHint", false)
+			r:Set("rangeLookYou", "trail:chevrons")
+			r:Set(("tabOn:%s:%d"):format(ns.RANGE_STYLE_TABS, 1), true)
+			RH.EditEnter()
+			r:Sleep(1)
+			local shape = RH.parts and RH.parts.shape
+			local tex = shape and shape:GetTexture()
+			r:Log(("Edit Mode, Under you trail:chevrons: shape shown %s, texture %s, rim %s, the mark's shape %s"):format(
+				tostring(shape and shape:IsVisible()), tostring(tex), tostring(shape and shape.rim and shape.rim:GetTexture()),
+				tostring(ns.RangeMarkShape and ns.RangeMarkShape())))
+			r:Verdict(shape and shape:IsVisible() and tex ~= nil and not tostring(tex):find("RangeArt"),
+				("the sample is the spell's icon, no chevron art (%s)"):format(tostring(tex)))
+			r:Shot("Edit Mode: the Range Vision sample as the spell's icon")
+			RH.EditExit()
+			r:Sleep(0.5)
+		end },
 		-- Range Hint Style (Style/RangeHintStyle.lua), hands off: the page in
 		-- each state (on, off, each folder tab), its preview playing, then every
 		-- look on the real mark (the Test demo: no target needed).
 		{ key = "stylepage", title = "Range Hint Style page: each tab, page off, preview",
-			proven = "qe5d8 2026-11-25 9/9", run = function(r)
+			-- (Proven qe5d8 2026-11-25; run again: its page-off check reads the icon
+			-- since Shape and Line went, 2026-12-05.)
+			run = function(r)
 			-- (Its page comes with the Style Studio: a build without it skips this.)
 			if not ns.CreateRangeHintStylePanel then return r:Skip("no Range Hint Style page in this build") end
+			-- (q9257: Load Visions was off, saved loadVisions = false, so none of
+			-- Range Vision was there and every check read "no page". Said plainly.)
+			if not ns.RangeHintLook then
+				return r:Fail(("Range Vision isn't loaded: Load Visions is off (loadVisions = %s); turn it on and /reload"):format(
+					tostring(ns.GetDB and ns.GetDB().loadVisions)))
+			end
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
 			r:Set("handleRangeHint", true)
@@ -234,8 +272,17 @@ ns.TestKit.Define({
 						if ok and (kind == "Button" or kind == "CheckButton" or kind == "Slider")
 							and child:IsVisible() and inView then
 							checked = checked + 1
+							-- (A row's own label isn't another's: the Studio editor's rows
+							-- hold their label and control together, and qd70c read each
+							-- control as over its own "Enable", "Size"... The shot showed
+							-- them clear.)
+							local own = {}
+							for _, region in ipairs({ frame:GetRegions() }) do
+								local okT, words = pcall(function() return region.GetText and region:GetText() end)
+								if okT and words then own[('text "' .. tostring(words) .. '"')] = true end
+							end
 							for _, hit in ipairs(r:Overlaps(child, view or panel)) do
-								hits[#hits + 1] = Name(child) .. " over " .. hit
+								if not own[hit] then hits[#hits + 1] = Name(child) .. " over " .. hit end
 							end
 						end
 						Walk(child, depth + 1)
@@ -269,13 +316,19 @@ ns.TestKit.Define({
 			r:Set("rangeHintStyle", false)
 			if ns.RangeStyleOpenTab then ns.RangeStyleOpenTab(1) end
 			r:Sleep(1)
-			r:Verdict(ns.RangeHintLook.rangeHintShape == "chevron", "page off: the first look")
+			-- (The mark is the spell's icon since 2026-12-05: Shape and Line gone.)
+			r:Verdict(ns.RangeHintLook.rangeHintText == "none" and ns.RangeMarkShape and ns.RangeMarkShape() == "icon",
+				"page off: the first look, the spell's icon alone")
 			r:Shot("Range Hint Style, page off", { behind = _G.SettingsPanel })
 			r:Set("rangeHintStyle", true)
 			-- The Range Hint icon's own Style tab opens the same page.
 			ok = pcall(ns.OpenOptions, "Range Vision")
 			r:Sleep(0.5)
-			r:Verdict(ok and #ns.ShowInTabs("range") == 3, "the Range Hint icon has its Style tab")
+			-- (Its two tabs since 2026-12-02, Vision and Look: ShowInTabs("range")
+			-- gone then, qd70c stopped here on it.)
+			local tabs = ns.RangeVisionTabs and ns.RangeVisionTabs() or {}
+			r:Verdict(ok and #tabs == 2 and tabs[2][2] == "Range Hint Style",
+				"Range Vision's Look tab opens Range Hint Style (" .. tostring(tabs[2] and tabs[2][2]) .. ")")
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 		end },
 		-- (Proven qe5d8 2026-11-25 with the old flat art; the two-layer art,
@@ -358,10 +411,15 @@ ns.TestKit.Define({
 			r:Verdict(ns.db.rangeMarkScaleV1 == true and tonumber(ns.RangeHintLook.rangeHintScale) ~= 1,
 				"the mark size update ran: no saved 100% left (" .. tostring(ns.RangeHintLook.rangeHintScale) .. ")")
 			-- (The spell icon split, 2026-12-03: done, and what it left saved.)
-			r:Log(("spell icon split done: %s, Under you %s, shape saved %s"):format(tostring(ns.db.rangeSpellIconV1),
-				tostring(ns.db.rangeLookYou), tostring(ns.db.rangeHintShape)))
-			r:Verdict(ns.db.rangeSpellIconV1 == true and ns.db.rangeHintShape ~= "icon",
-				"the spell icon update ran: no icon shape saved (" .. tostring(ns.db.rangeHintShape) .. ")")
+			-- (And Shape and Line gone, 2026-12-05: done, neither saved, the Mark
+			-- part as that left it.)
+			r:Log(("spell icon split done: %s, shape gone done: %s, Under you %s, shape saved %s, line saved %s, Mark part %s"):format(
+				tostring(ns.db.rangeSpellIconV1), tostring(ns.db.rangeMarkShapeV1), tostring(ns.db.rangeLookYou),
+				tostring(ns.db.rangeHintShape), tostring(ns.db.rangeHintWeight), tostring(ns.RangeStyleTabOn(1))))
+			r:Verdict(ns.db.rangeSpellIconV1 == true and ns.db.rangeMarkShapeV1 == true and ns.db.rangeHintShape == nil
+				and ns.db.rangeHintWeight == nil,
+				"the Shape and Line update ran: neither saved (" .. tostring(ns.db.rangeHintShape) .. ", "
+				.. tostring(ns.db.rangeHintWeight) .. ")")
 			-- (The mark shows only as Under you's Spell icon since 2026-12-05: the
 			-- Mark choice gone, a trail of one chevron its place. Its shapes
 			-- (double, dot, ring...) draw only in Edit Mode now, so the real mark's
@@ -1091,7 +1149,6 @@ ns.TestKit.Define({
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
 			r:Set("rangeHintText", "spell")
-			r:Set("rangeHintShape", "chevron")
 			r:Set("rangeHintBack", "pill")
 			local function Part(n) return ("tabOn:%s:%d"):format(ns.RANGE_STYLE_TABS, n) end
 			local function Up(label)
@@ -2154,6 +2211,16 @@ ns.TestKit.Define({
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
 			r:Set("handleRangeHint", true)
+			-- (A look picked as the menu picks it: its list's Changed and Refresh,
+			-- Options.lua. r:Set alone left the palettes greyed from the last value
+			-- (OnClick never ran: picked nil or the last look) and the screen's
+			-- looks on the old set till Range Hint's slow tick, run q9310.)
+			local function SetLook(key, value)
+				r:Set(key, value)
+				if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+				if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+				if ns.RefreshOptions then ns.RefreshOptions() end
+			end
 			-- The palettes: each tab's list (a look picked there) and each tick.
 			-- (Each: the setting, a value picked (nil: a tick), the look its palette
 			-- opens. Proven q3a92 2026-12-02, all 7 palettes; run again since
@@ -2167,8 +2234,8 @@ ns.TestKit.Define({
 			}
 			for _, each in ipairs(PICK) do
 				local key, want = each[1], { each[2], each[3] }
-				if want[1] then r:Set(key, want[1]) else r:Set(key, true) end
 				pcall(ns.OpenOptions, "Range Vision")
+				SetLook(key, want[1] == nil or want[1])
 				r:Sleep(0.6)
 				local tabs = ns.rangeLookTabs
 				local tab = (ns.RANGE_LOOK_CHOICES and (function()
@@ -2183,9 +2250,18 @@ ns.TestKit.Define({
 				else
 					local hits = r:Overlaps(icon, _G.SettingsPanel or UIParent)
 					r:Verdict(#hits == 0, key .. ": its palette clear" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+					r:Verdict(icon:IsEnabled(), key .. ": its palette lit once a look's picked")
 					icon:Click()
 					r:Sleep(0.8)
 					local page = ns.rangeHintStyleContent
+					-- (q80dc: picked nil or the last one, page hidden, for all but
+					-- brackets; passed in q861f. What the click left, logged.)
+					local panel = _G.SettingsPanel
+					local cat = panel and panel.GetCurrentCategory and panel:GetCurrentCategory()
+					r:Log(("%s's palette clicked: picked %s, wanted %s, page made %s shown %s, Settings shown %s, category %s"):format(
+						key, tostring(ns.rangeLookPicked), tostring(ns.rangeLookWanted), tostring(page ~= nil),
+						tostring(page and page:IsVisible()), tostring(panel and panel:IsShown()),
+						tostring(cat and cat.GetName and cat:GetName())))
 					r:Verdict(ns.rangeLookPicked == want[2] and page and page:IsVisible(),
 						("%s's palette opens Range Look Style on %s (picked %s, page shown %s)"):format(key, want[2],
 						tostring(ns.rangeLookPicked), tostring(page and page:IsVisible())))
@@ -2373,11 +2449,19 @@ ns.TestKit.Define({
 			r:Set("rangeLookTrailOwn", true)
 			r:Set("rangeLookTrailR", 0.2)
 			r:Set("rangeLookTrailG", 0.6)
-			r:Set("rangeLookTrailB", 1)
+			SetLook("rangeLookTrailB", 1)
 			RL.Test(true)
 			r:Sleep(1.2)
 			local pip = RL.frames.pips[1]
 			local pr, pg, pb = pip:GetVertexColor()
+			-- (q80dc: alpha 0 here; passed in q861f. What the looks' alpha reads:
+			-- the mark's frame shown, Range Vision here, the Test on.)
+			local markF = _G.CinematicRangeHint
+			local lst = RL.State()
+			r:Log(("trail on screen: pip shown %s alpha %.2f; mark frame visible %s alpha %.2f; here %s; Testing %s; eased %.2f; drawn %s; driver %s; CineMode %s"):format(
+				tostring(pip:IsVisible()), pip:GetAlpha(), tostring(markF and markF:IsVisible()), markF and markF:GetAlpha() or -1,
+				tostring(ns.RangeVisionHere()), tostring(RL.Testing()), lst.k or -1, tostring(lst.drawn), tostring(lst.watching),
+				tostring(ns.IsCineModeOn and ns.IsCineModeOn())))
 			r:Verdict(pip:IsVisible() and pip:GetAlpha() > 0.3, ("the trail's first mark showing (alpha %.2f)"):format(pip:GetAlpha()))
 			r:Verdict(math.abs((pr or 0) - 0.2) < 0.02 and math.abs((pb or 0) - 1) < 0.02,
 				("the trail in its own color on the screen (%.2f, %.2f, %.2f)"):format(pr or -1, pg or -1, pb or -1))
@@ -2386,19 +2470,19 @@ ns.TestKit.Define({
 			r:Sleep(0.5)
 			-- Letterbox's Feather on the real screen: a soft edge inside each bar.
 			r:Set("rangeLookEdge", "letterbox")
-			r:Set("rangeLookLetterboxFeather", 30)
+			SetLook("rangeLookLetterboxFeather", 30)
 			RL.Test(true)
 			r:Sleep(1.2)
 			r:Verdict(RL.frames.featherTop:IsVisible() and RL.frames.featherBottom:IsVisible(),
 				"Letterbox with Feather 30: a soft edge inside each bar on the screen")
 			r:Shot("the letterbox bars with a 30 px feather")
 			RL.Test(false)
-			r:Set("rangeLookEdge", "none")
+			SetLook("rangeLookEdge", "none")
 			-- Camera breathes' Speed: the game's zoom speed held while it moves
 			-- (it needs a target: the camera only breathes at one).
 			if UnitExists("target") then
 				r:Set("rangeLookCamera", "breathe")
-				r:Set("rangeLookBreatheSpeed", 4)
+				SetLook("rangeLookBreatheSpeed", 4)
 				local yours = GetCVar("cameraZoomSpeed")
 				RL.Test(true)
 				r:Sleep(0.6)
@@ -2406,7 +2490,7 @@ ns.TestKit.Define({
 				r:Verdict(tonumber(GetCVar("cameraZoomSpeed")) == 4, "Camera breathes at Speed 4: the zoom speed 4 while it moves")
 				r:Sleep(7)
 				r:Verdict(GetCVar("cameraZoomSpeed") == yours, "after: your zoom speed back (" .. tostring(GetCVar("cameraZoomSpeed")) .. ")")
-				r:Set("rangeLookCamera", "none")
+				SetLook("rangeLookCamera", "none")
 			else
 				r:Log("Camera breathes' Speed: no target, so the camera doesn't breathe; checked offline only")
 			end
@@ -2414,7 +2498,7 @@ ns.TestKit.Define({
 			r:Set("rangeHintStyle", false)
 			r:Verdict(ns.RangeLookStyle("Trail", "Own") == false, "Range Look Style off: the trail's own color not used")
 			-- (On the screen too: the trail back in the mark's color.)
-			r:Set("rangeLookYou", "trail:dots")
+			SetLook("rangeLookYou", "trail:dots")
 			RL.Test(true)
 			r:Sleep(1.2)
 			-- (Three values: an and/or would keep only the first, lua-multireturn-traps.)

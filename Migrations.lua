@@ -6549,6 +6549,32 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeLooksTrimV1 = true
 end
 
+-- Range Hint Style's Shape and Line gone (2026-12-05, the user: the mark is
+-- the spell's icon now, Under you's Mark gone): a Shape of None ("Just the
+-- words") switches the Mark part off, so it stays words only; both keys
+-- cleared. In the settings and the saved profile copies. Once.
+-- (db: the saved settings; Tools/offline/rangehintstyle.lua hands in pretend ones.)
+local MARK_PART = "tabOn:Range Hint Style/look:1"
+function ns.RangeMarkShapeGone(db)
+	local function Gone(store)
+		if type(store) ~= "table" then return end
+		if store.rangeHintShape == "none" and store[MARK_PART] == nil then store[MARK_PART] = false end
+		store.rangeHintShape, store.rangeHintWeight = nil, nil
+	end
+	Gone(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Gone(saved)
+			if type(saved) == "table" then Gone(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeMarkShapeV1 then return end
+	if not ns.newInstall then ns.RangeMarkShapeGone(ns.db) end
+	ns.db.rangeMarkShapeV1 = true
+end
+
 -- Shoulder Cam's row with Always ticked: since 97b2356e (2026-12-01) a row's
 -- rule replaces its Always tick, as on every row. Every account has a rule
 -- on that row (Core.lua saves the default into the settings as they load),

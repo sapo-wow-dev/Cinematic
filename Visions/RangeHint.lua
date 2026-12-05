@@ -82,11 +82,11 @@ local CHECK_EVERY = 0.1 -- seconds between range checks
 -- ---------------------------------------------------------------------------
 DEFAULTS.rangeHintStyle = true
 -- Mark (tab 1)
-DEFAULTS.rangeHintShape = "chevron" -- chevron, double, dot, ring, bracket, arrow, icon (the spell's), none
+-- (The mark is the spell's icon: its Shape and Line gone 2026-12-05 with
+-- Under you's Mark, the user: "Yes, do it". Its part's Enable is its on/off.)
 -- (1.5: 36 px. At 24 the two-layer art's rim and shading were lost on a big
 -- screen, run q57bb; the user 2026-12-03: "Yes, do both".)
 DEFAULTS.rangeHintScale = 1.5
-DEFAULTS.rangeHintWeight = "normal" -- thin, normal, bold (line shapes)
 DEFAULTS.rangeHintColorBy = "custom" -- custom, theme, class, school
 DEFAULTS.rangeHintR, DEFAULTS.rangeHintG, DEFAULTS.rangeHintB = 0.94, 0.54, 0.31
 DEFAULTS.rangeHintAlpha = 1 -- its opacity once faded in
@@ -127,7 +127,7 @@ DEFAULTS.rangeHintHideAfter = 0 -- seconds out of range before it goes again; 0:
 ns.RANGE_STYLE_TABS = "Range Hint Style/look"
 local TAB_OF = {}
 for tab, keys in ipairs({
-	{ "rangeHintShape", "rangeHintScale", "rangeHintWeight", "rangeHintColorBy", "rangeHintR", "rangeHintG",
+	{ "rangeHintScale", "rangeHintColorBy", "rangeHintR", "rangeHintG",
 		"rangeHintB", "rangeHintAlpha", "rangeHintGlow", "rangeHintIconTint", "rangeHintIconRound" },
 	{ "rangeHintText", "rangeHintSide", "rangeHintGap", "rangeHintFont", "rangeHintTextSize", "rangeHintTextColor",
 		"rangeHintTextR", "rangeHintTextG", "rangeHintTextB", "rangeHintOutline", "rangeHintShadow", "rangeHintCase" },
@@ -149,7 +149,7 @@ function ns.RangeStyleTabOn(n)
 end
 -- A part switched off: these instead of the defaults.
 local OFF_VALUE = {
-	rangeHintShape = "none", rangeHintText = "none", rangeHintBack = "none", rangeHintBorder = "none",
+	rangeHintText = "none", rangeHintBack = "none", rangeHintBorder = "none",
 	rangeHintFadeIn = 0, rangeHintFadeOut = 0, rangeHintDelay = 0, rangeHintEnter = "fade",
 	rangeHintPulse = "off", rangeHintHideAfter = 0,
 }
@@ -511,30 +511,24 @@ local function MarkPath(shape, weight)
 	return path
 end
 
--- The shape drawn: Under you's Spell icon draws the spell's icon (its own
--- choice since 2026-12-03, the user; the Mark part switched off: none), Mark
--- its art, never the icon (one saved before the split: the default shape).
--- asSpell: which of the two (the style page's preview: the one it shows);
--- nil, Under you's choice.
-local function MarkShape(asSpell)
-	if asSpell == nil then
-		local db = ns.db
-		asSpell = db and db.rangeLookYou == "spell"
-	end
-	local shape = look.rangeHintShape
-	if asSpell then return shape == "none" and not ns.RangeStyleTabOn(1) and "none" or "icon" end
-	if shape == "icon" then return DEFAULTS.rangeHintShape end
-	return shape
+-- The shape drawn: the spell's icon, the one mark players see (Under you's
+-- Spell icon; Edit Mode's sample and the style page's preview the same since
+-- 2026-12-05, the user); none with the Mark part switched off. (The page off:
+-- the first look, the icon.)
+local function MarkShape()
+	-- (As the look's OFF_VALUE: a part off counts only with the page on.)
+	if ns.StyleOn and ns.StyleOn("rangeHintStyle") and not ns.RangeStyleTabOn(1) then return "none" end
+	return "icon"
 end
 ns.RangeMarkShape = MarkShape
 
--- Lays the parts out: info = { spell, why, name (a sample's), asSpell (see
--- MarkShape) }. Gives the size it takes.
+-- Lays the parts out: info = { spell, why, name (a sample's) }. Gives the
+-- size it takes.
 function ns.RangeHintDraw(p, info)
 	info = info or {}
 	local spell = info.spell
 	local r, g, b = MarkColor(spell)
-	local shape = MarkShape(info.asSpell)
+	local shape = MarkShape()
 	local size = BASE * (tonumber(look.rangeHintScale) or 1)
 	-- The shape.
 	local hasShape = shape ~= "none"
@@ -556,20 +550,13 @@ function ns.RangeHintDraw(p, info)
 		elseif p.masked then
 			p.shape:RemoveMaskTexture(p.mask); p.masked = false
 		end
-	elseif hasShape then
-		if p.masked then p.shape:RemoveMaskTexture(p.mask); p.masked = false end
-		local weight = look.rangeHintWeight or "normal" -- (the dot: its size)
-		p.shape:SetTexture(MarkPath(shape, weight))
-		p.shape:SetTexCoord(0, 1, 0, 1)
-		p.shape:SetDesaturated(false)
-		p.shape:SetVertexColor(r, g, b)
 	end
 	p.shape:SetShown(hasShape)
 	p.shape:SetSize(size, size)
-	-- Its glow.
+	-- Its glow (the dot's soft halo, round behind the icon).
 	local glow = tonumber(look.rangeHintGlow) or 0
 	if hasShape and glow > 0 then
-		p.glow:SetTexture(MarkPath(shape == "icon" and "dot" or shape, "glow"))
+		p.glow:SetTexture(MarkPath("dot", "glow"))
 		p.glow:SetVertexColor(r, g, b, math.min(1, glow))
 		p.glow:SetSize(size / GLOW_FIT, size / GLOW_FIT)
 		p.glow:Show()

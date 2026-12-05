@@ -10,7 +10,7 @@
 --   "self": Text on You Style (Style/SelfTextPage.lua, Forever only): its Default
 --     look, then each kind as a part of its own (the kinds have settings Default
 --     hasn't, and the other way round). Its Show in: the page's General tab.
-local ADDON_NAME, ns = ...
+local _, ns = ...
 ns.Module("style", function()
 local L = ns.L
 local Studio = ns.Studio
@@ -55,23 +55,10 @@ end
 -- =====================================================================================
 -- Range Hint
 -- =====================================================================================
-local RANGE_ART = "Interface\\AddOns\\" .. (ADDON_NAME or "Cinematic") .. "\\Textures\\RangeArt_"
--- (Spell icon, Under you's choice of its own since 2026-12-03: this editor
--- for it too, picked on Range Look Style. Its rows: the Icon ones, no Shape
--- or Line. The mark's: Shape and Line, no Icon ones (an icon shape saved
--- before the split draws the default, Visions/RangeHint.lua's MarkShape).)
-local function AsSpell() return ns.rangeLookPicked == "spell" end
-local function Shape(test)
-	return function(db)
-		if AsSpell() then return test("icon") end
-		local s = db.rangeHintShape or "chevron"
-		return test(s == "icon" and "chevron" or s)
-	end
-end
-local Marked = Shape(function(s) return s ~= "none" end)
-local Lined = Shape(function(s) return s ~= "none" and s ~= "icon" end)
-local Icon = Shape(function(s) return s == "icon" end)
-local function NotSpell() return not AsSpell() end
+-- (The mark is the spell's icon, Under you's Spell icon: its Shape and Line
+-- rows gone 2026-12-05 with Under you's Mark, the user. Marked: the Mark
+-- part on, for the Text part's rows that place words by the mark.)
+local function Marked() return not ns.RangeStyleTabOn or ns.RangeStyleTabOn(1) end
 local function Worded(db) return db.rangeHintText ~= "none" end
 local function Backed(db) return db.rangeHintBack ~= nil and db.rangeHintBack ~= "none" end
 
@@ -139,11 +126,6 @@ if not ns.isRetail then
 	table.insert(rangeShows, 3, { "farclose", L["Too far / Too close"],
 		L["Too far, or Too close for a spell with a least range, like a hunter's shots up close."] })
 end
-local function ShapeTile(value, text, tip)
-	local entry = { value = value, text = text, tip = tip }
-	if value ~= "icon" and value ~= "none" then entry.texture = RANGE_ART .. value .. "_normal_core" end
-	return entry
-end
 
 RangeTabs(ns.StyleFrame("range", {
 	label = L["Range Vision"], band = "Visions", sub = "Combat", subRank = 2, page = "Range Hint Style",
@@ -163,19 +145,7 @@ RangeTabs(ns.StyleFrame("range", {
 	parts = {
 		{ id = "mark", label = L["Mark"], region = function(p) return p.parts and p.parts.shape end, groups = {
 			R.Group("Look",
-				{ kind = "tiles", label = L["Shape"], key = "rangeHintShape", few = 6, tip = L["The mark's shape."],
-					shown = NotSpell, options = {
-						ShapeTile("chevron", L["Chevron"], L["A V pointing down."]),
-						ShapeTile("double", L["Double"], L["Two chevrons, one over the other."]),
-						ShapeTile("dot", L["Dot"], L["A small round dot."]),
-						ShapeTile("ring", L["Ring"], L["A thin circle."]),
-						ShapeTile("bracket", L["Brackets"], L["A pair of square brackets."]),
-						ShapeTile("arrow", L["Arrow"], L["An arrow pointing ahead, toward your target."]),
-						ShapeTile("none", L["None"], L["Just the words."]),
-					} },
-				R.Slider("rangeHintScale", L["Size"], 50, 300, 10, "%", { scale = 100, tip = L["How big the mark is."], test = Marked }),
-				R.Choice("rangeHintWeight", L["Line"], { { "thin", L["Thin"] }, { "normal", L["Normal"] }, { "bold", L["Bold"] } },
-					{ tip = L["How thick the mark's line is."], test = Lined, shown = NotSpell }),
+				R.Slider("rangeHintScale", L["Size"], 50, 300, 10, "%", { scale = 100, tip = L["How big the mark is."] }),
 				R.Color("rangeHintColorBy", L["Color"], {
 					{ "custom", L["Custom"], L["The color you pick below."] },
 					{ "theme", L["Theme"], L["Your Style theme's accent color."] },
@@ -185,11 +155,10 @@ RangeTabs(ns.StyleFrame("range", {
 				R.Swatch(L["Custom color"], { "rangeHintR", "rangeHintG", "rangeHintB" }, { tip = L["The mark's own color."],
 					test = function(db) return db.rangeHintColorBy == "custom" or db.rangeHintColorBy == "school" end }),
 				R.Slider("rangeHintAlpha", L["Opacity"], 10, 100, 5, "%", { scale = 100, tip = L["How solid the mark is once it's up."] }),
-				R.Slider("rangeHintGlow", L["Glow"], 0, 100, 5, "%", { scale = 100, tip = L["A soft halo behind the mark; 0 is none."],
-					test = Marked })),
+				R.Slider("rangeHintGlow", L["Glow"], 0, 100, 5, "%", { scale = 100, tip = L["A soft halo behind the mark; 0 is none."] })),
 			R.Group("Icon",
-				R.Switch("rangeHintIconTint", L["Tint the icon"], { tip = L["The spell's icon in grey, colored like the mark."], shown = Icon }),
-				R.Switch("rangeHintIconRound", L["Round icon"], { tip = L["Cuts the spell's icon round."], shown = Icon })),
+				R.Switch("rangeHintIconTint", L["Tint the icon"], { tip = L["The spell's icon in grey, colored like the mark."] }),
+				R.Switch("rangeHintIconRound", L["Round icon"], { tip = L["Cuts the spell's icon round."] })),
 		} },
 		{ id = "text", label = L["Text"], region = function(p) return p.parts and p.parts.text end, groups = {
 			R.Group("Look",

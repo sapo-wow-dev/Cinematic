@@ -136,19 +136,18 @@ local function Reset(bare)
 	if not bare then db.rangeHintText = "spell" end
 end
 
--- The defaults: the first look, the chevron alone.
+-- The defaults: the first look, the spell's icon alone (the mark's only
+-- shape since 2026-12-05, the user: Shape and Line gone with Under you's Mark).
 Reset(true)
 local w, h = Draw()
-Check(shape.texture and shape.texture:find("RangeArt_chevron_normal_core$"), "default: the chevron, normal line (" .. tostring(shape.texture) .. ")")
--- (Two layers, the user 2026-12-03: the core tinted, the gold rim over it in its own colors.)
-Check(shape.rim and shape.rim.texture and shape.rim.texture:find("RangeArt_chevron_normal_rim$") and shape.rim.shown
-	and shape.rim.color == nil, "default: the chevron's gold rim over it, shown, never tinted ("
-	.. tostring(shape.rim and shape.rim.texture) .. ")")
+Check(shape.texture == "frostbolt-icon" and shape.desat == true and shape.shown,
+	"default: the spell's icon, greyed to take the color (" .. tostring(shape.texture) .. ")")
+Check(shape.rim and shape.rim.texture == nil, "default: no gold rim over the icon (" .. tostring(shape.rim and shape.rim.texture) .. ")")
 -- (36 px, 150%, since 2026-12-03: at 24 the two-layer art was lost, run q57bb.)
 Check(shape.size and shape.size[1] == 36, "default: 36 px (150%)")
 Check(Near(shape.color[1], 0.94) and Near(shape.color[2], 0.54) and Near(shape.color[3], 0.31), "default: the soft orange")
 Check(not glow.shown, "default: no glow")
-Check(not text.shown, "default: no words, the chevron alone (" .. tostring(text.text) .. ")")
+Check(not text.shown, "default: no words, the icon alone (" .. tostring(text.text) .. ")")
 Check(ns.RangeHintLook.rangeHintText == "none", "default: Shows reads None")
 Check(not backs[1].shown and not edges[1].shown, "default: nothing behind it, no border")
 Check(w == 36 and h == 36, ("default: the frame fits the chevron alone (%s x %s)"):format(tostring(w), tostring(h)))
@@ -162,38 +161,26 @@ Check(text.font and text.font[3] == "", "default: no outline")
 local TH = math.ceil(p.text:GetStringHeight() or 0) -- (the stand-in's text height)
 Check(w == 50 and h == 36 + TH,("Spell name: the frame fits the mark over the words (%s x %s)"):format(tostring(w), tostring(h)))
 
--- Shapes and weights.
-for _, s in ipairs({ "double", "dot", "ring", "bracket", "arrow" }) do
+-- Shape and Line gone (2026-12-05): an old saved one draws nothing else.
+Reset()
+for _, s in ipairs({ "ring", "chevron", "none" }) do
+	db.rangeHintWeight = "bold"
 	Set("rangeHintShape", s)
-	Check(shape.texture and shape.texture:find("RangeArt_" .. s .. "_normal_core$") and shape.shown
-		and shape.rim.texture and shape.rim.texture:find("RangeArt_" .. s .. "_normal_rim$") and shape.rim.shown,
-		"shape " .. s .. ", its core and rim")
+	Check(shape.texture == "frostbolt-icon" and shape.shown,
+		("an old Shape %s saved: still the spell's icon (%s)"):format(s, tostring(shape.texture)))
 end
-Set("rangeHintShape", "chevron")
-Set("rangeHintWeight", "bold")
-Check(shape.texture:find("_bold_core$") and shape.rim.texture:find("_bold_rim$"), "Line: bold")
-Set("rangeHintWeight", "thin")
-Check(shape.texture:find("_thin_core$") and shape.rim.texture:find("_thin_rim$"), "Line: thin")
-Reset()
-Set("rangeHintShape", "none")
-Check(not shape.shown and not shape.rim.shown and text.shown, "None: just the words (no rim left behind)")
-Reset()
--- (Spell icon: Under you's choice of its own since 2026-12-03, the user; it was
--- a Shape. Mark never draws the icon: one saved from before, the default shape.)
-Set("rangeHintShape", "icon")
-Check(shape.texture and shape.texture:find("RangeArt_chevron_normal_core$") and shape.rim.shown,
-	"Mark with an icon shape saved from before: the default chevron (" .. tostring(shape.texture) .. ")")
-Set("rangeHintShape", "ring")
+db.rangeHintShape, db.rangeHintWeight = nil, nil
+-- Whatever Under you shows: the same icon (Edit Mode's sample, the preview).
+for _, you in ipairs({ "trail:chevrons", "none", "spell" }) do
+	db.rangeLookYou = you
+	Draw()
+	Check(shape.texture == "frostbolt-icon", ("Under you %s: the mark drawn as the icon"):format(you))
+end
 db.rangeLookYou = "spell"
-Draw()
-Check(shape.texture == "frostbolt-icon" and shape.desat == true,
-	"Spell icon picked: the spell's own icon, whatever the mark's shape, greyed to take the color")
-db.rangeLookYou = nil
-Draw()
-Check(shape.texture and shape.texture:find("RangeArt_ring_normal_core$"), "Mark picked again: its own shape back")
-ns.RangeHintDraw(p, { spell = 116, why = "out of range", asSpell = true })
-Check(shape.texture == "frostbolt-icon", "the style page's preview on Spell icon: the icon, with Mark picked under you")
-db.rangeLookYou = "spell"
+-- The Mark part off: no mark, the words alone (where Shape None was).
+Set(("tabOn:%s:%d"):format(ns.RANGE_STYLE_TABS, 1), false)
+Check(not shape.shown and not shape.rim.shown and text.shown, "Mark off: just the words (no rim left behind)")
+Reset()
 Draw()
 Check(shape.rim.texture == nil, "Spell icon: no gold rim over it (" .. tostring(shape.rim.texture) .. ")")
 Set("rangeHintIconTint", false)
@@ -225,8 +212,8 @@ else
 end
 Reset()
 Set("rangeHintGlow", 0.6)
-Check(glow.shown and glow.texture:find("RangeArt_chevron_glow$") and Near(glow.color[4], 0.6)
-	and Near(glow.size[1], 60), "Glow: the chevron's glow, 60%, drawn 1/0.6 as big")
+Check(glow.shown and glow.texture:find("RangeArt_dot_glow$") and Near(glow.color[4], 0.6)
+	and Near(glow.size[1], 60), "Glow: the round glow behind the icon, 60%, drawn 1/0.6 as big")
 Reset()
 
 -- The words.
@@ -290,10 +277,13 @@ local function PartOff(n, off)
 	local key = ("tabOn:%s:%d"):format(ns.RANGE_STYLE_TABS, n)
 	if off then db[key] = false else db[key] = nil end
 end
-db.rangeHintShape, db.rangeHintText, db.rangeHintBack = "ring", "words", "pill"
+db.rangeHintText, db.rangeHintBack = "words", "pill"
+PartOff(1, true)
 db.rangeHintStyle = false
 Draw()
-Check(shape.texture:find("chevron") and not text.shown and not backs[1].shown, "page off: the first look, the chevron alone")
+Check(shape.texture == "frostbolt-icon" and shape.shown and not text.shown and not backs[1].shown,
+	"page off: the first look, the icon alone (the Mark part's switch not read)")
+PartOff(1, false)
 db.rangeHintStyle = true
 PartOff(2, true)
 Draw()
@@ -312,7 +302,7 @@ Check(not shape.shown and not glow.shown and text.shown, "Mark off: no shape, no
 PartOff(1, false)
 PartOff(3, true)
 Draw()
-Check(shape.texture:find("ring") and not backs[1].shown and not edges[1].shown, "Background off: nothing behind it")
+Check(shape.texture == "frostbolt-icon" and not backs[1].shown and not edges[1].shown, "Background off: nothing behind it")
 PartOff(3, false)
 PartOff(1, true); PartOff(2, true)
 Draw()
@@ -322,8 +312,8 @@ PartOff(1, false); PartOff(2, false)
 PartOff(2, true)
 db.rangeHintStyle = false
 Draw()
-Check(shape.shown and shape.texture:find("chevron") and not text.shown,
-	"page off with Text off: the first look, the chevron alone")
+Check(shape.shown and shape.texture == "frostbolt-icon" and not text.shown,
+	"page off with Text off: the first look, the icon alone")
 db.rangeHintStyle = true
 PartOff(2, false)
 Reset()
@@ -520,9 +510,25 @@ if ns.RangeSpellIconSplit then
 	Check(old.profiles.C.rangeHintShape == "ring" and old.profiles.C.rangeLookYou == nil, "another shape: left alone")
 end
 
--- The editor's rows (Style/Studio/Frames/FloatingText.lua): Mark, Shape and
--- Line and no Icon rows, no Spell icon tile; Spell icon, the Icon rows, no
--- Shape or Line.
+-- Shape and Line gone (2026-12-05): a saved Shape of None switches the Mark
+-- part off (words only, as it showed); both keys cleared; a part switched on
+-- or off by the player stays. Profiles and reset points too.
+Check(ns.RangeMarkShapeGone ~= nil, "the Shape and Line update is there (Migrations.lua)")
+if ns.RangeMarkShapeGone then
+	local PART = "tabOn:Range Hint Style/look:1"
+	local old = { rangeHintShape = "none", rangeHintWeight = "bold",
+		profiles = { A = { rangeHintShape = "ring" }, B = { rangeHintShape = "none", [PART] = true } },
+		profileResetPoints = { A = { settings = { rangeHintShape = "none" } } } }
+	ns.RangeMarkShapeGone(old)
+	Check(old.rangeHintShape == nil and old.rangeHintWeight == nil and old[PART] == false,
+		"Shape None: the Mark part off, both keys cleared")
+	Check(old.profiles.A.rangeHintShape == nil and old.profiles.A[PART] == nil, "another shape: cleared, the part as it was")
+	Check(old.profiles.B[PART] == true and old.profiles.B.rangeHintShape == nil, "a part the player switched stays")
+	Check(old.profileResetPoints.A.settings[PART] == false, "a reset point's too")
+end
+
+-- The editor's rows (Style/Studio/Frames/FloatingText.lua): no Shape or Line
+-- since 2026-12-05; the Icon rows whatever Range Look Style shows.
 local Studio = ns.Studio
 local f = Studio and Studio.frames and Studio.frames.range
 Check(f ~= nil, "the mark's editor is there")
@@ -541,15 +547,11 @@ if f then
 		end
 		return table.concat(out, " ")
 	end
-	local markRows, spellRows = Rows("chevron"), Rows("spell")
+	local spellRows, otherRows = Rows("spell"), Rows(nil)
 	ns.rangeLookPicked = nil
-	Check(markRows == "rangeHintShape rangeHintWeight", "Mark's rows: Shape and Line (" .. markRows .. ")")
-	Check(spellRows == "rangeHintIconTint rangeHintIconRound", "Spell icon's rows: the Icon ones (" .. spellRows .. ")")
-	local iconTile = false
-	for _, o in ipairs(props.rangeHintShape and props.rangeHintShape.options or {}) do
-		if o.value == "icon" then iconTile = true end
-	end
-	Check(not iconTile, "no Spell icon tile in Mark's Shape")
+	Check(props.rangeHintShape == nil and props.rangeHintWeight == nil, "no Shape or Line row")
+	Check(spellRows == "rangeHintIconTint rangeHintIconRound" and otherRows == spellRows,
+		"the Icon rows (" .. spellRows .. "; with nothing picked: " .. otherRows .. ")")
 end
 
 print(failed == 0 and ("ALL PASS " .. client) or (failed .. " FAILED " .. client))
