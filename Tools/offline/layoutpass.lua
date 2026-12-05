@@ -8,7 +8,7 @@
 -- layout like the tested one (name in the bar at 80% width, debuffs hung over
 -- the bar lined up center, crowd control centered, health and cast bars moved
 -- down), then with each of its settings taken out alone: the KB a pass each
--- costs, the game's own stand-in pass taken off. A measure, not PASS or FAIL.
+-- costs, the game's own stand-in pass taken off; PASS or FAIL on the hook's garbage, old and new.
 -- luacheck: ignore 111 112 113 121 122 212 213 431 432
 local text = assert(io.open("Tools/offline/platelayout.lua")):read("*a")
 local cut = text:find("local function Flush%(%) inner%.Flush%(%) end")
@@ -93,6 +93,19 @@ print(("LAYOUT PASS (stand-in), %d passes: the game's alone %.3f KB, %.4f ms; wi
 	PASSES, baseKb, baseMs, allKb, allMs))
 print(("  the hook's own: %.3f KB a pass, %.4f ms (stand-in Lua, not the game's speed)"):format(allKb - baseKb,
 	allMs - baseMs))
+-- (Checked since the fix, 2026-12-05: the recipe's anchors kept and one hang table, ns.perfOld.layoutAnchors the
+-- old code. The old made 0.74 KB a pass here, all the debuffs' hang.)
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
+end
+ns.perfOld = { layoutAnchors = true }
+local oldKb = Measure(Copy(LAYOUT))
+ns.perfOld = nil
+print(("  old code (perfOld.layoutAnchors): %.3f KB a pass"):format(oldKb - baseKb))
+Check("old: the debuffs' hang made garbage each pass", oldKb - baseKb > 0.3, ("%.3f KB"):format(oldKb - baseKb))
+Check("new: the hook makes next to none a pass", allKb - baseKb < 0.05, ("%.3f KB"):format(allKb - baseKb))
 local keys = {}
 for k in pairs(LAYOUT) do keys[#keys + 1] = k end
 table.sort(keys)
@@ -163,3 +176,4 @@ do
 		print("  (Loops not found)")
 	end
 end
+print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

@@ -738,6 +738,12 @@ local function CopyClassIcon(plate, unitFrame, p)
 end
 -- A frame's anchors as far as they can be known: watched, read off it (our
 -- copies), or the recipe's (by its path on the unit frame).
+-- (The recipe's, kept: [frame] = the list built, and the recipe, unit frame and plate it was built under (a unit
+-- frame moves between plates, "^" is its plate). Built again on each of the game's layout passes, the paths
+-- searched and new tables made for the bar and the cast bars' frame: run q464a, walking in a city, the
+-- UpdateAnchors hook 39 KB a second, all of it here on the layoutpass bench (0.74 KB a pass). 2026-12-05.)
+local keptAnchors, keptBook, keptUnit, keptParent = setmetatable({}, { __mode = "k" }),
+	setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 local function AnchorsOf(frame, unitFrame)
 	local t = track[frame]
 	if t and t.anchors and #t.anchors > 0 then return t.anchors end
@@ -745,22 +751,41 @@ local function AnchorsOf(frame, unitFrame)
 	if own then return own end
 	local book = Recipe()
 	if not (book and unitFrame) then return nil end
+	local parent = unitFrame:GetParent()
+	if keptBook[frame] == book and keptUnit[frame] == unitFrame and keptParent[frame] == parent
+		and not (ns.perfOld and ns.perfOld.layoutAnchors) then
+		return keptAnchors[frame] or nil
+	end
+	local anchors = false
 	for _, path in ipairs(KNOWN_PATHS) do
 		if Field(unitFrame, path) == frame then
 			local list = book[path]
-			if not list then return nil end
-			local anchors = {}
-			for i, each in ipairs(list) do
-				anchors[i] = { each[1], each[2] == "" and unitFrame or each[2] == "^" and unitFrame:GetParent()
-					or Field(unitFrame, each[2]), each[3], each[4], each[5] }
+			if list then
+				anchors = {}
+				for i, each in ipairs(list) do
+					anchors[i] = { each[1], each[2] == "" and unitFrame or each[2] == "^" and parent
+						or Field(unitFrame, each[2]), each[3], each[4], each[5] }
+				end
 			end
-			return anchors
+			break
 		end
 	end
-	return nil
+	keptAnchors[frame], keptBook[frame], keptUnit[frame], keptParent[frame] = anchors, book, unitFrame, parent
+	return anchors or nil
 end
 -- Whether hanging frame on target would loop (target already hangs on frame,
 -- through any chain).
+-- (seenNow: the frames looked through, one table emptied for each check, not a new one a check.)
+local seenNow, NO_ANCHORS = {}, {}
+-- Where a part hangs this apply, as { point, rel, relPoint, x, y }: one table filled again, read at once by Place
+-- (kept as numbers there, SamePlace's note). A new one each of the game's layout passes was the rest of the
+-- debuffs' garbage on the layoutpass bench (0.15 KB a pass, 2026-12-05).
+local hangNow = {}
+local function Hang(point, rel, relPoint, x, y)
+	if ns.perfOld and ns.perfOld.layoutAnchors then return { point, rel, relPoint, x, y } end
+	hangNow[1], hangNow[2], hangNow[3], hangNow[4], hangNow[5] = point, rel, relPoint, x, y
+	return hangNow
+end
 local function Loops(frame, target, unitFrame, depth, seen)
 	if target == frame then return true end
 	-- (The plate's own frame and what holds it can't hang on a part of it: a loop comes back to
@@ -768,11 +793,14 @@ local function Loops(frame, target, unitFrame, depth, seen)
 	-- ran past the depth below and every hang read as a loop, the marker on the cast bar too.
 	-- seen: each frame looked through once, so two that point at each other end too.)
 	if target == unitFrame or (unitFrame and target == unitFrame:GetParent()) then return false end
-	seen = seen or {}
+	if not seen then
+		seen = seenNow
+		for k in pairs(seen) do seen[k] = nil end
+	end
 	if seen[target] then return false end
 	seen[target] = true
 	if (depth or 0) > 12 then return true end
-	for _, each in ipairs(AnchorsOf(target, unitFrame) or {}) do
+	for _, each in ipairs(AnchorsOf(target, unitFrame) or NO_ANCHORS) do
 		if type(each[2]) == "table" and each[2] ~= target and Loops(frame, each[2], unitFrame, (depth or 0) + 1, seen) then
 			return true
 		end
@@ -1105,7 +1133,7 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 					local scale = part.scale and math.max(0.25, Num(p and p.scale, 1)) or 1
 					local hang
 					if besideBar and unitFrame.HealthBarsContainer then
-						hang = { "LEFT", unitFrame.HealthBarsContainer, "RIGHT", 5, 0 }
+						hang = Hang("LEFT", unitFrame.HealthBarsContainer, "RIGHT", 5, 0)
 					elseif part.hang and p.to then
 						local sideKey = p.side or "right"
 						-- (Hung over something, Name in bar's: lined up as the Debuffs list says.)
@@ -1116,7 +1144,7 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 						local target = HangTarget(unitFrame, p.to)
 						if target and not Loops(frame, target, unitFrame) then
 							local gap = Num(p.gap, 0)
-							hang = { side[1], target, side[2], side[3] * gap, side[4] * gap }
+							hang = Hang(side[1], target, side[2], side[3] * gap, side[4] * gap)
 						end
 					elseif debuffSide then
 						-- (Where the game puts them, only lined up otherwise: by the game's own bottom anchor, on the
@@ -1124,7 +1152,7 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 						for _, each in ipairs(t.anchors or {}) do
 							if each[1] == "BOTTOM" and type(each[2]) == "table" then
 								local side = SIDES[debuffSide]
-								hang = { side[1], each[2], side[2], 0, Num(each[5], 0) }
+								hang = Hang(side[1], each[2], side[2], 0, Num(each[5], 0))
 							end
 						end
 					end
