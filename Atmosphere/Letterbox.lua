@@ -10,6 +10,8 @@ ns.Module("atmosphere", function() -- (the rest of this file: only with Atmosphe
 local L = ns.L
 
 local letterboxProgress = 0
+-- (What the bars cover now: top, bottom, UIParent units. Range Vision's reads it.)
+ns.letterboxCover = { top = 0, bottom = 0 }
 
 function ns.CreateLetterbox()
 	ns.letterbox = CreateFrame("Frame", "CinematicLetterbox", UIParent)
@@ -259,6 +261,19 @@ function ns.UpdateLetterbox(cinematic, elapsed)
 	local t = letterboxProgress * letterboxProgress * (3 - 2 * letterboxProgress)
 	local topH, bottomH = ns.DrawLetterbox(ns.letterbox, look, screenW, screenH, t)
 	ns.letterbox:SetShown(letterboxProgress > 0)
+	-- How much of the screen's top and bottom the bars cover now, in UIParent's
+	-- units (the top less the notch strip it reaches over; a fading bar by its
+	-- alpha): Range Vision's letterbox starts its squeeze at their inner edge,
+	-- not hidden under them (the user, 2026-12-05: "the range vision
+	-- transition starts where its already hidden"). Woken as they move.
+	local cover = ns.letterboxCover
+	local a = letterboxProgress > 0 and ns.letterbox:GetAlpha() or 0
+	local coverTop = a > 0 and math.max(0, topH - (ns.letterbox.gap or 0)) * math.min(1, a) or 0
+	local coverBottom = a > 0 and bottomH * math.min(1, a) or 0
+	if coverTop ~= cover.top or coverBottom ~= cover.bottom then
+		cover.top, cover.bottom = coverTop, coverBottom
+		if ns.RangeLooksKick then ns.RangeLooksKick() end
+	end
 	-- The switch flipped with the bars up: the world eases in or out over the
 	-- bars' own time (with the bars out it just takes the new side).
 	world.p = letterboxProgress > 0 and ns.Approach(world.p or 0, squeeze, elapsed,

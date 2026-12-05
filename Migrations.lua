@@ -6488,6 +6488,67 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangePlateLooksTrimV1 = true
 end
 
+-- Range Vision's looks trimmed 2026-12-05 (the user's notes): Under you loses
+-- Mark ("if a player wants they can use trail of chevron and style it to have
+-- 1") and Arc of dots, and Ripple is one of its choices (it was a tick of its
+-- own); Screen edge keeps Letterbox squeeze and one new look, Vignette (Warm
+-- edge, Focus pull, Top edge and One edge flash gone); Click's line is a list
+-- (None, Tracer, Bolt, Lightning) in place of its tick and its Shape. Saved:
+-- Mark is Trail of chevrons (its Most marks starts at 1), Arc of dots Trail of
+-- dots, the ripple's tick on with None or the Mark under you Ripple, a gone edge
+-- look Vignette, the line's tick on its shape (Streak and Comet: Tracer). The
+-- gone looks' own style keys: cleared. In the settings and the saved profile
+-- copies. Once.
+-- (db: the saved settings; Tools/offline/rangelooks.lua hands in pretend ones.)
+local GONE_EDGE_LOOKS = { warm = true, haze = true, top = true }
+local GONE_STYLE_PREFIXES = { "rangeLookWarm", "rangeLookHaze", "rangeLookTop", "rangeLookFlash" }
+local LINE_SHAPES = { tracer = "tracer", bolt = "bolt", lightning = "lightning" }
+function ns.RangeLooksTrim(db)
+	local function Trim(store)
+		if type(store) ~= "table" then return end
+		-- (The ripple ticked with None or the Mark under you (picked, or as it
+		-- started: nil): Ripple, what was ticked on purpose; a trail, the
+		-- spell icon or the reticle picked stays.)
+		local you = store.rangeLookYou
+		if store.rangeLookRippleYou == true and (you == nil or you == "none" or you == "chevron") then
+			store.rangeLookYou = "ripple"
+		end
+		if store.rangeLookYou == "chevron" then store.rangeLookYou = "trail:chevrons" end
+		if store.rangeLookYou == "trail:arc" then store.rangeLookYou = "trail:dots" end
+		store.rangeLookRippleYou = nil
+		if GONE_EDGE_LOOKS[store.rangeLookEdge] then store.rangeLookEdge = "vignette" end
+		store.rangeLookEdgeFlash = nil
+		if store.rangeLookClickLine == true and store.rangeLookClick == nil then
+			store.rangeLookClick = LINE_SHAPES[store.rangeLookClickShape] or "tracer"
+		end
+		store.rangeLookClickLine, store.rangeLookClickShape, store.rangeLookTrailArcWidth = nil, nil, nil
+		local gone
+		for key in pairs(store) do
+			if type(key) == "string" and key:sub(1, 9) == "rangeLook" then
+				for _, prefix in ipairs(GONE_STYLE_PREFIXES) do
+					if key:sub(1, #prefix) == prefix then
+						gone = gone or {}
+						gone[#gone + 1] = key
+					end
+				end
+			end
+		end
+		for _, key in ipairs(gone or {}) do store[key] = nil end
+	end
+	Trim(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			Trim(saved)
+			if type(saved) == "table" then Trim(saved.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeLooksTrimV1 then return end
+	if not ns.newInstall then ns.RangeLooksTrim(ns.db) end
+	ns.db.rangeLooksTrimV1 = true
+end
+
 -- Shoulder Cam's row with Always ticked: since 97b2356e (2026-12-01) a row's
 -- rule replaces its Always tick, as on every row. Every account has a rule
 -- on that row (Core.lua saves the default into the settings as they load),

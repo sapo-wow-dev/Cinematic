@@ -78,9 +78,7 @@ local LOOKS = {
 			R.Slider("rangeLookTrailMost", L["Most marks"], 1, 4, 1, nil, { tip = L["The most marks it shows, one per step."] })),
 		R.Group("Place",
 			R.Slider("rangeLookTrailRise", L["Rise"], 0, 80, 1, "px", { tip = L["How far up its first mark sits."] }),
-			R.Slider("rangeLookTrailSpacing", L["Spacing"], 4, 40, 1, "px", { tip = L["Space between its marks."] }),
-			R.Slider("rangeLookTrailArcWidth", L["Arc width"], 20, 160, 5, "px", { tip = L["How wide the arc of dots is."],
-				test = function(db) return V(db, "rangeLookYou") == "trail:arc" end })),
+			R.Slider("rangeLookTrailSpacing", L["Spacing"], 4, 40, 1, "px", { tip = L["Space between its marks."] })),
 		R.Group("Motion", Fade("Trail")),
 	} },
 	-- (The reticle, 2026-12-04: its rows drop off bottom up as you come into
@@ -97,7 +95,9 @@ local LOOKS = {
 			R.Slider("rangeLookReticleSpacing", L["Spacing"], 6, 30, 1, "px", { tip = L["Space between its rows."] })),
 		R.Group("Motion", Fade("Reticle", L["How long each row takes to fall away, or come back."])),
 	} },
-	{ "RippleYou", L["Ripple under you"], "rangeLookRippleYou", (Ripple("RippleYou")) },
+	-- (Ripple: Under you's choice since 2026-12-05, rings while out of range
+	-- and one more as you come in; Length, each ring's.)
+	{ "RippleYou", L["Ripple"], "rangeLookRippleYou", (Ripple("RippleYou")) },
 	-- (Click: its ring and its line, two ticks, each its own style since
 	-- 2026-12-03, the user: "didnt we separate?" Named as their ticks.)
 	{ "ClickRing", L["Click ring"], "rangeLookClickRing", {
@@ -113,11 +113,7 @@ local LOOKS = {
 		Group("Look", Common("Click", L["Own color"], L["Its own color while you're out of range; off, the mark's."]),
 			R.Swatch(L["In range color"], { "rangeLookClickInR", "rangeLookClickInG", "rangeLookClickInB" },
 				{ tip = L["Its color when your target's already in range."] }),
-			-- (Tracer, Bolt, Lightning: beams, 2026-12-04, the user: "build all 3".
-			-- Five: a list, too many for one row of buttons.)
-			R.Drop("rangeLookClickShape", L["Shape"], { { "streak", L["Streak"] }, { "comet", L["Comet"] },
-				{ "tracer", L["Tracer"] }, { "bolt", L["Bolt"] }, { "lightning", L["Lightning"] } },
-				{ tip = L["How it flies to you. Bolt and Lightning land with a flash."] }),
+			-- (Its shape: the Click tab's Line list since 2026-12-05, not a row here.)
 			R.Slider("rangeLookClickSize", L["Size"], 30, 300, 10, "%", { scale = 100, tip = L["How big it is."] }),
 			R.Slider("rangeLookClickTail", L["Tail"], 5, 100, 5, "%", { scale = 100,
 				tip = L["How long its tail is, a share of the way."] })),
@@ -134,18 +130,15 @@ local LOOKS = {
 			R.Slider("rangeLookBracketsGap", L["Gap per step"], 0, 20, 1, "px", { tip = L["How much further apart each step out puts them."] })),
 		R.Group("Motion", Fade("Brackets")),
 	} },
-	{ "Warm", L["Warm edge"], "rangeLookEdgeWarm", {
-		Group("Look", Common("Warm"),
-			R.Slider("rangeLookWarmStrength", L["Strength"], 10, 100, 5, "%", { scale = 100, tip = L["How strong the glow is."] }),
-			R.Slider("rangeLookWarmDepth", L["Depth"], 2, 20, 1, "%", { scale = 100, tip = L["How far in it reaches, far out."] }),
-			R.Choice("rangeLookWarmSides", L["Sides"], { { "all", L["All"] }, { "tb", L["Top and bottom"] },
-				{ "lr", L["Left and right"] } }, { tip = L["Which edges glow."] })),
-		R.Group("Motion", Fade("Warm")),
-	} },
-	{ "Haze", L["Focus pull"], "rangeLookEdgeHaze", {
-		Group("Look", Common("Haze", L["Own tint"], L["The mist's own tint; off, the mark's color."]),
-			R.Slider("rangeLookHazeStrength", L["Strength"], 10, 100, 5, "%", { scale = 100, tip = L["How thick the mist is."] })),
-		R.Group("Motion", Fade("Haze")),
+	-- (Vignette, 2026-12-05: Screen edge's one look with the letterbox, the
+	-- user: Warm edge, Focus pull, Top edge and One edge flash "all look bad".)
+	{ "Vignette", L["Vignette"], "rangeLookVignette", {
+		Group("Look", Common("Vignette", L["Own color"], L["Its own color; off, the mark's."]),
+			R.Slider("rangeLookVignetteStrength", L["Strength"], 10, 100, 5, "%", { scale = 100,
+				tip = L["How dark it is at the corners."] }),
+			R.Slider("rangeLookVignetteReach", L["Reach"], 10, 60, 5, "%", { scale = 100,
+				tip = L["How far in it comes, far out of range."] })),
+		R.Group("Motion", Fade("Vignette")),
 	} },
 	{ "Letterbox", L["Letterbox squeeze"], "rangeLookLetterbox", {
 		Group("Look", Common("Letterbox", L["Own color"], L["The bars' own color; off, the mark's."]),
@@ -154,18 +147,6 @@ local LOOKS = {
 			R.Slider("rangeLookLetterboxFeather", L["Feather"], 0, 60, 2, "px", {
 				tip = L["A soft edge inside each bar; 0 is a hard edge."] })),
 		R.Group("Motion", Fade("Letterbox")),
-	} },
-	{ "Top", L["Top edge"], "rangeLookEdgeTop", {
-		Group("Look", Common("Top"),
-			R.Slider("rangeLookTopStrength", L["Strength"], 10, 100, 5, "%", { scale = 100, tip = L["How strong the glow is."] }),
-			R.Slider("rangeLookTopHeight", L["Height"], 2, 20, 1, "%", { scale = 100, tip = L["How far down it reaches, far out."] })),
-		R.Group("Motion", Fade("Top")),
-	} },
-	{ "Flash", L["One edge flash"], "rangeLookEdgeFlash", {
-		Group("Look", Common("Flash"),
-			R.Slider("rangeLookFlashStrength", L["Strength"], 10, 100, 5, "%", { scale = 100, tip = L["How bright the flash is."] }),
-			R.Slider("rangeLookFlashDepth", L["Depth"], 5, 30, 1, "%", { scale = 100, tip = L["How far in it reaches."] })),
-		R.Group("Motion", Length("Flash")),
 	} },
 	{ "Breathe", L["Camera breathes"], "rangeLookBreathe", {
 		R.Group("Motion",
@@ -201,7 +182,8 @@ end
 -- (The tabs' own names, Options.lua's lookTabs: one name each.)
 local TAB_NAMES = { L["Under you"], L["Nameplate"], L["Screen edge"], L["Camera"], L["Click"] }
 function ns.RangeLookPickList()
-	local byTab = { { { value = "chevron", text = L["Mark"] }, { value = "spell", text = L["Spell icon"] } } }
+	-- (The Mark: gone from Under you 2026-12-05; the spell icon keeps the mark's editor.)
+	local byTab = { { { value = "spell", text = L["Spell icon"] } } }
 	for _, each in ipairs(ns.RANGE_LOOK_ORDER) do
 		local tab = ns.RangeLookTab and ns.RangeLookTab(each[1]) or 1
 		byTab[tab] = byTab[tab] or {}

@@ -5,9 +5,12 @@
 --
 -- Its settings: the Range Hint icon's Settings tab, folder tabs by where the
 -- look shows, each tab a switch ("tabOn:Range Hint/looks:<n>"), a tick per
--- look: Under you (today's chevron, a trail, the reticle, a ripple), Nameplate (brackets),
--- Screen edge (warm edge, focus pull, letterbox squeeze, top edge, one flash)
--- and Camera (it breathes, it leans). (The nameplate's hanging dots, dotted
+-- look: Under you (the spell icon, a trail, the reticle, a ripple), Nameplate (brackets),
+-- Screen edge (vignette, letterbox squeeze), Camera (it breathes, it leans)
+-- and Click (its line, its ring). (Trimmed 2026-12-05, the user's notes: the
+-- Mark, Arc of dots, Warm edge, Focus pull, Top edge, One edge flash, the
+-- Streak and Comet lines gone; Migrations.lua's ns.RangeLooksTrim moves saved
+-- picks.) (The nameplate's hanging dots, dotted
 -- underline, name warming, dim veil and ripple: removed 2026-12-03, the user:
 -- "D is the only nameplate feature I like ... keep the corner option and
 -- remove the rest". A saved pick of one of them is brackets now, Migrations.lua.)
@@ -32,37 +35,39 @@ local DEFAULTS = ns.DEFAULTS
 -- able to have one icon at a time"): each tab's out-of-range look is one
 -- choice, a list; what plays once as you come into range (a ripple, the
 -- flash) is a tick of its own, since it never shares the screen with the
--- rest. Today's chevron to start with, nothing else (nobody's screen changes).
+-- rest. A trail of one chevron to start with (the Mark's place, 2026-12-05).
 local CHOICES = {
 	-- ("spell": the mark drawn as the spell's icon, its own choice since
-	-- 2026-12-03, the user; it was the mark's Shape.)
-	{ tab = 1, key = "rangeLookYou", default = "chevron", list = { "none", "chevron", "spell", "trail:dots",
-		"trail:chevrons", "trail:arc", "reticle" } },
+	-- 2026-12-03, the user; it was the mark's Shape. "ripple": rings under you
+	-- while out of range, one more as you come in, 2026-12-05: it was a tick.)
+	{ tab = 1, key = "rangeLookYou", default = "trail:chevrons", list = { "none", "spell", "trail:dots",
+		"trail:chevrons", "reticle", "ripple" } },
 	{ tab = 2, key = "rangeLookPlate", default = "none", list = { "none", "brackets" } },
-	{ tab = 3, key = "rangeLookEdge", default = "none", list = { "none", "warm", "haze", "letterbox", "top" } },
+	-- (One edge look and the letterbox, the user 2026-12-05: "these all look bad".)
+	{ tab = 3, key = "rangeLookEdge", default = "none", list = { "none", "vignette", "letterbox" } },
 	{ tab = 4, key = "rangeLookCamera", default = "none", list = { "none", "breathe", "lean" } },
+	-- (The click's line, a list since 2026-12-05, the user: "we need a click
+	-- line dropdown", only Tracer, Bolt and Lightning. Its own label: Line.)
+	{ tab = 5, key = "rangeLookClick", default = "none", list = { "none", "tracer", "bolt", "lightning" }, label = "Line" },
 }
--- Each tick's section on its tab, a heading over it (the user, 2026-12-03):
--- "into", Coming into range (plays once as you cross). The click: a tab of
--- its own, the fifth, Click (the user, 2026-12-03: "its kind of both
--- nameplate and under you"; it was Under you's On click heading for a day),
--- in two ticks, the ring where you clicked and the line to you ("some people
--- just wanting a click but not maybe a line"), one style page for both
--- (style: the look whose page it opens). No headings.
-local TICKS = { { tab = 1, key = "rangeLookRippleYou", section = "into" },
-	{ tab = 3, key = "rangeLookEdgeFlash", section = "into" },
-	{ tab = 5, key = "rangeLookClickRing" }, { tab = 5, key = "rangeLookClickLine" } }
+-- The click's ring: a tick on the Click tab (the user, 2026-12-03: "some
+-- people just wanting a click but not maybe a line"), under the line's list.
+-- (A tick may have a section, a heading over it: none now. The ripple and the
+-- edge flash, Coming into range's, went 2026-12-05.)
+local TICKS = { { tab = 5, key = "rangeLookClickRing" } }
 -- (Each its own style page since 2026-12-03, the user: Click ring, Line.)
 local TAB_COUNT = 5 -- Under you, Nameplate, Screen edge, Camera, Click
 ns.RANGE_LOOK_TAB_COUNT = TAB_COUNT
--- Each look's name in the code, and the choice that is it ("trail": any trail).
+-- Each look's name in the code, and the choice that is it ("trail": any
+-- trail; "any": anything but none, the click's line).
 local LOOK_IS = {
-	rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookSpell = { "rangeLookYou", "spell" },
+	rangeLookSpell = { "rangeLookYou", "spell" },
 	rangeLookTrail = { "rangeLookYou", "trail" }, rangeLookReticle = { "rangeLookYou", "reticle" },
+	rangeLookRippleYou = { "rangeLookYou", "ripple" },
 	rangeLookBrackets = { "rangeLookPlate", "brackets" },
-	rangeLookEdgeWarm = { "rangeLookEdge", "warm" }, rangeLookEdgeHaze = { "rangeLookEdge", "haze" },
-	rangeLookLetterbox = { "rangeLookEdge", "letterbox" }, rangeLookEdgeTop = { "rangeLookEdge", "top" },
+	rangeLookVignette = { "rangeLookEdge", "vignette" }, rangeLookLetterbox = { "rangeLookEdge", "letterbox" },
 	rangeLookBreathe = { "rangeLookCamera", "breathe" }, rangeLookLean = { "rangeLookCamera", "lean" },
+	rangeLookClickLine = { "rangeLookClick", "any" },
 }
 local TAB_OF = {}
 for _, c in ipairs(CHOICES) do
@@ -113,6 +118,7 @@ local function On(key)
 	if is then
 		local value = tostring(Choice(is[1]))
 		if is[2] == "trail" then return value:sub(1, 6) == "trail:" end
+		if is[2] == "any" then return value ~= "none" and value ~= "nil" end
 		return value == is[2]
 	end
 	return Choice(key) and true or false
@@ -120,8 +126,9 @@ end
 ns.RangeLookOn = On
 
 -- Turns one look on or off as its tab's list or tick would (the tests).
--- On: its choice picked (a trail: its shape kept, or dots). Off: that
--- choice back to none, only if it's the one picked.
+-- On: its choice picked (a trail: its shape kept, or dots; the click's line:
+-- shape, or the one picked, or Tracer). Off: that choice back to none, only
+-- if it's the one picked.
 function ns.RangeLookSet(key, on, shape)
 	local db = ns.GetDB and ns.GetDB() or ns.db
 	local is = LOOK_IS[key]
@@ -129,7 +136,13 @@ function ns.RangeLookSet(key, on, shape)
 		db[key] = on and true or false
 		return key, db[key]
 	end
-	local want = is[2] == "trail" and ("trail:" .. (shape or TrailShape())) or is[2]
+	local want = is[2]
+	if want == "trail" then
+		want = "trail:" .. (shape or TrailShape())
+	elseif want == "any" then
+		local now = tostring(Choice(is[1]))
+		want = shape or (now ~= "none" and now) or "tracer"
+	end
 	if on then
 		db[is[1]] = want
 	elseif On(key) or Choice(is[1]) == want then
@@ -170,7 +183,8 @@ end
 -- ---------------------------------------------------------------------------
 local STYLE = {
 	-- id = { own color to start with (r, g, b) or nil: the mark's; fields }
-	Trail = { nil, { Size = 1, Spacing = 18, Most = 4, Rise = 30, ArcWidth = 80 } },
+	-- (Most: 1 since 2026-12-05, a trail of one chevron the Mark's place.)
+	Trail = { nil, { Size = 1, Spacing = 18, Most = 1, Rise = 30 } },
 	-- (The reticle, 2026-12-04, the user: "a similar looking icon ... where each
 	-- row drops off one at a time", "i dont want it looking cheap". A top row
 	-- of two hooks round a dot, and Most rows under it (2 to start with, the
@@ -180,18 +194,18 @@ local STYLE = {
 	Reticle = { nil, { Size = 1, Spacing = 12, Most = 2, Rise = 26, Line = "normal" } },
 	RippleYou = { nil, { Size = 200, Line = "bold", Length = 0.9, Rings = 1 } },
 	Brackets = { nil, { Corner = 12, Thick = 2, Gap = 9, Shut = true } },
-	Warm = { nil, { Depth = 0.07, Strength = 0.6, Sides = "all" } },
-	Haze = { { 0.92, 0.88, 0.97 }, { Strength = 0.8 } },
+	-- (The vignette, 2026-12-05, the user: a soft round darkening from the
+	-- corners, no lines or bands. Reach: how far in it comes at the farthest,
+	-- a share of the screen; a little of it at one step. Strength: its
+	-- darkness at the corners, through ns.VignetteAlpha as Tint's.)
+	Vignette = { { 0, 0, 0 }, { Reach = 0.35, Strength = 0.6 } },
 	Letterbox = { { 0, 0, 0 }, { Height = 0.045, Feather = 0 } }, -- (Feather: px of soft edge inside each bar, 0 none)
-	Top = { nil, { Height = 0.08, Strength = 0.65 } },
-	Flash = { nil, { Depth = 0.15, Strength = 0.6, Length = 0.8 } },
 	-- (Click line, the user 2026-12-02: a click on a nameplate sends a quick
-	-- streak from the click to you, "a quickly animated line", not one held
-	-- there while you move. Shape: streak (Wind Guide's Streak sprite), comet
-	-- (a glow with a tail of dots), or a beam since 2026-12-04: tracer, bolt,
-	-- lightning (DrawBeam); Speed: seconds to reach you; Tail: its
-	-- length, a share of the way. Not "Line": rangeLookClickLine is its tick.)
-	Click = { nil, { Shape = "streak", Speed = 0.35, Tail = 0.35, Size = 1, InR = 0.43, InG = 0.82, InB = 0.47 } },
+	-- line from the click to you, "a quickly animated line", not one held
+	-- there while you move. Its shape: the Click tab's list (rangeLookClick:
+	-- tracer, bolt, lightning, DrawBeam / DrawLightning). Speed: seconds to
+	-- reach you; Tail: its length, a share of the way.)
+	Click = { nil, { Speed = 0.35, Tail = 0.35, Size = 1, InR = 0.43, InG = 0.82, InB = 0.47 } },
 	-- (Click ring, its own style since 2026-12-03, the user: "didnt we
 	-- separate?" It took the line's color, size and speed. Length: seconds it
 	-- shows, half the line's speed as it was; it grows as it fades. Starts as
@@ -215,8 +229,7 @@ end
 -- Which style a look's name uses (its list's entry, its tick).
 local STYLE_OF = {
 	rangeLookTrail = "Trail", rangeLookReticle = "Reticle", rangeLookRippleYou = "RippleYou",
-	rangeLookBrackets = "Brackets", rangeLookEdgeWarm = "Warm", rangeLookEdgeHaze = "Haze",
-	rangeLookLetterbox = "Letterbox", rangeLookEdgeTop = "Top", rangeLookEdgeFlash = "Flash",
+	rangeLookBrackets = "Brackets", rangeLookVignette = "Vignette", rangeLookLetterbox = "Letterbox",
 	rangeLookBreathe = "Breathe", rangeLookLean = "Lean", rangeLookClickLine = "Click",
 	rangeLookClickRing = "ClickRing",
 }
@@ -289,7 +302,8 @@ local oneShotScale = 1 -- (the kit test slows the ripples and flash so a paced s
 -- full in one frame. Now a flip turns them round where they are.)
 local GONE_TIME = 0.2
 local function NewState()
-	return { target = 0, kOf = {}, maxSteps = 1, wasIn = nil, rippleYou = 0, flash = 0,
+	-- (pulseIn: seconds till the ripple's next ring while out of range.)
+	return { target = 0, kOf = {}, maxSteps = 1, wasIn = nil, rippleYou = 0, flash = 0, pulseIn = 0,
 		rippleYouLen = RIPPLE_TIME, flashLen = FLASH_TIME, reticle = 0, reticleLen = 1, has = true, shownK = 1,
 		retTop = 0, retLock = 0, retLockV = 0, retGlow = 0 }
 end
@@ -384,6 +398,7 @@ local function Advance(st, elapsed, ids)
 		end
 	end
 	st.rippleYou = math.max(0, st.rippleYou - elapsed)
+	st.pulseIn = math.max(0, st.pulseIn - elapsed)
 	st.flash = math.max(0, st.flash - elapsed)
 	st.reticle = math.max(0, st.reticle - elapsed)
 	-- (Only with the reticle drawn, the live one or a preview: no frames for it else.)
@@ -393,13 +408,32 @@ end
 local function ReticleLen()
 	return (Num("Reticle", "Fade", 0.01) * (RetRows() - 0.4) + LOCK_IN + LOCK_HOLD + LOCK_OUT) * oneShotScale
 end
--- Coming into range: the one-shots, each its own Length.
+-- Coming into range: the one-shots (the ripple its own Length; the flash,
+-- the brackets' as they shut, its own time since the edge flash went).
 local function Arrive(st)
 	st.rippleYouLen = Num("RippleYou", "Length", 0.2) * oneShotScale
-	st.flashLen = Num("Flash", "Length", 0.2) * oneShotScale
+	st.flashLen = FLASH_TIME * oneShotScale
 	st.rippleYou, st.flash = st.rippleYouLen, st.flashLen
+	st.pulseIn = 0
 	st.reticleLen = ReticleLen()
 	st.reticle = st.reticleLen
+end
+-- The ripple while out of range (the user 2026-12-05: "pulse while out, once
+-- in"): a ring each time the last is done and its gap has passed, the gap
+-- shorter the closer you are (0.25 s a step: one step out, about one ring a
+-- second at its first Length). on: the ripple picked, out of range, shown.
+-- Gives whether one started.
+local PULSE_GAP = 0.25
+local function Pulse(st, on)
+	if not on then
+		st.pulseIn = 0
+		return false
+	end
+	if st.rippleYou > 0 or st.pulseIn > 0 then return false end
+	local len = Num("RippleYou", "Length", 0.2) * oneShotScale
+	st.rippleYouLen, st.rippleYou = len, len
+	st.pulseIn = len + PULSE_GAP * math.max(1, st.target) * oneShotScale
+	return true
 end
 -- (The mark textures have the shape a small share of them: an 11 px dot drew
 -- about 3 px, run qa5fa. Sizes here are the texture's. Two layers each, a
@@ -416,15 +450,11 @@ local CORNER = { thin = Art("corner_thin"), normal = Art("corner_normal"), bold 
 -- A rig: every look's frames, drawn on the screen (the live one) or on a
 -- preview's stage (Range Look Style), by the same code (preview-match rule).
 -- spec: { you = parent under you, plate = parent of the plate holder, edge =
--- parent of the edge layer, height = function: the edge layer's height,
--- live = true for the screen's }.
+-- parent of the edge layer, height, width = functions: the edge layer's
+-- size, live = true for the screen's }.
 -- ---------------------------------------------------------------------------
-local EDGE_POINTS = {
-	TOP = { "TOPLEFT", "TOPRIGHT" }, BOTTOM = { "BOTTOMLEFT", "BOTTOMRIGHT" },
-	LEFT = { "TOPLEFT", "BOTTOMLEFT" }, RIGHT = { "TOPRIGHT", "BOTTOMRIGHT" },
-}
 local function MakeRig(spec)
-	local rig = { live = spec.live, height = spec.height }
+	local rig = { live = spec.live, height = spec.height, width = spec.width }
 	-- Under you: the trail and the ripple.
 	local you = CreateFrame("Frame", nil, spec.you)
 	you:SetSize(1, 1)
@@ -487,21 +517,11 @@ local function MakeRig(spec)
 	edge:Hide()
 	if spec.live and ns.AddOverlay then ns.AddOverlay(edge) end
 	rig.edge = edge
-	local function Edges(layer)
-		local set = {}
-		for i, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-			local t = edge:CreateTexture(nil, layer, nil, i)
-			for _, point in ipairs(EDGE_POINTS[side]) do t:SetPoint(point, edge, point) end
-			t:Hide()
-			set[side] = t
-		end
-		return set
-	end
-	rig.warm, rig.flashEdges = Edges("ARTWORK"), Edges("OVERLAY")
-	rig.haze = edge:CreateTexture(nil, "BACKGROUND")
-	rig.haze:SetAllPoints()
-	rig.haze:SetTexture(ART .. "Focus")
-	rig.haze:SetAlpha(0)
+	-- The vignette: Tint's rounded corner pieces and the edges between them
+	-- (Atmosphere/Tint.lua's ns.CreateVignette, Media/make_vignette.py): no
+	-- creases, no bands. Hidden till drawn.
+	rig.vignette = ns.CreateVignette(edge)
+	for _, piece in pairs(rig.vignette) do piece:Hide() end
 	rig.barTop = edge:CreateTexture(nil, "BORDER")
 	rig.barTop:SetPoint("TOPLEFT")
 	rig.barTop:SetPoint("TOPRIGHT")
@@ -522,12 +542,9 @@ local function MakeRig(spec)
 	rig.featherBottom:SetPoint("BOTTOMLEFT", rig.barBottom, "TOPLEFT")
 	rig.featherBottom:SetPoint("BOTTOMRIGHT", rig.barBottom, "TOPRIGHT")
 	rig.featherBottom:Hide()
-	rig.topGlow = edge:CreateTexture(nil, "ARTWORK", nil, 5)
-	rig.topGlow:SetPoint("TOPLEFT")
-	rig.topGlow:SetPoint("TOPRIGHT")
-	rig.topGlow:Hide()
-	-- The click line: dots (or dashes) from where you clicked to you, and a
-	-- ring at the click, on a layer over the whole screen (or the stage).
+	-- The click: its line (beams of Lines, made the first time one's drawn,
+	-- ClickBeam) from where you clicked to you, and a ring at the click, on a
+	-- layer over the whole screen (or the stage).
 	local clickLayer = CreateFrame("Frame", spec.live and "CinematicRangeClick" or nil, spec.edge)
 	clickLayer:SetAllPoints(spec.edge)
 	if spec.live then
@@ -536,13 +553,7 @@ local function MakeRig(spec)
 		if ns.AddOverlay then ns.AddOverlay(clickLayer) end
 	end
 	clickLayer:EnableMouse(false)
-	rig.clickLayer, rig.clickDots = clickLayer, {}
-	for i = 1, 12 do -- (the head, then its tail)
-		local t = clickLayer:CreateTexture(nil, "ARTWORK")
-		t:SetBlendMode("ADD")
-		t:SetAlpha(0)
-		rig.clickDots[i] = t
-	end
+	rig.clickLayer = clickLayer
 	rig.clickRing = Pair(clickLayer:CreateTexture(nil, "OVERLAY"))
 	rig.clickRing:SetTexture(RING.bold)
 	rig.clickRing:SetAlpha(0)
@@ -607,7 +618,7 @@ local function DrawTrail(rig, st, trail, alpha, r, g, b)
 	local k = K(st, "Trail")
 	local tr, tg, tb = LookColor("Trail", r, g, b)
 	local size, spacing, rise = Num("Trail", "Size", 0.3, 3), Num("Trail", "Spacing", 4), Num("Trail", "Rise", 0)
-	local most, arc = Num("Trail", "Most", 1, 4), Num("Trail", "ArcWidth", 10)
+	local most = Num("Trail", "Most", 1, 4)
 	local opacity = Num("Trail", "Alpha", 0, 1)
 	for i, t in ipairs(rig.pips) do
 		-- (Pip i shows while more than i-1 steps are left: the far ones first go.)
@@ -619,12 +630,6 @@ local function DrawTrail(rig, st, trail, alpha, r, g, b)
 				t:SetTexCoord(0, 1, 1, 0) -- (pointing up, ahead: the mark's points down at you, run q8eba)
 				t:SetSize(36 * size, 36 * size)
 				t:SetPoint("CENTER", rig.you, "CENTER", 0, rise + (i - 1) * spacing)
-			elseif shape == "arc" then
-				t:SetTexture(TEX_DOT)
-				t:SetTexCoord(0, 1, 0, 1)
-				t:SetSize(12 * DOT * size, 8 * DOT * size)
-				local angle = math.rad(90 + ((i - 1) - 1.5) * 22)
-				t:SetPoint("CENTER", rig.you, "CENTER", math.cos(angle) * arc, math.sin(angle) * 26 + rise * 0.2)
 			else
 				t:SetTexture(TEX_DOT)
 				t:SetTexCoord(0, 1, 0, 1)
@@ -848,30 +853,13 @@ local function GradientShown(t, vertical, r, g, b, a, fromStart)
 	Gradient(t, vertical, r, g, b, a, fromStart)
 	t:Show()
 end
-local function HideAll(set)
-	for _, t in pairs(set) do t:Hide() end
-end
--- sides: "all", "tb" (top and bottom), "lr" (left and right).
-local function ColorEdges(set, depth, r, g, b, a, sides)
-	for side, t in pairs(set) do
-		local vertical = side == "TOP" or side == "BOTTOM"
-		local on = sides == nil or sides == "all" or (sides == "tb" and vertical) or (sides == "lr" and not vertical)
-		if vertical then t:SetHeight(math.max(1, depth)) else t:SetWidth(math.max(1, depth)) end
-		-- (Strong at the screen's side: the bottom edge's start is its bottom,
-		-- the top edge's its top; left's its left.)
-		GradientShown(t, vertical, r, g, b, on and a or 0, side == "BOTTOM" or side == "LEFT")
-	end
-end
-
 -- A look's share of the way from in range to the farthest (its steps eased).
 local function Share(st, id) return st.maxSteps > 0 and math.min(1, K(st, id) / st.maxSteps) or 0 end
 
 -- (Each part drawn while its look is on, and once as it goes off: rig.<part>Lit.)
 local function DrawEdges(rig, st, want, alpha, r, g, b)
-	local warm, haze, box = want("rangeLookEdgeWarm"), want("rangeLookEdgeHaze"), want("rangeLookLetterbox")
-	local top, flash = want("rangeLookEdgeTop"), st.flash > 0 and want("rangeLookEdgeFlash")
-	local any = warm or haze or box or top or flash
-	if not any then
+	local vignette, box = want("rangeLookVignette"), want("rangeLookLetterbox")
+	if not (vignette or box) then
 		if rig.edgeLit then
 			rig.edgeLit = false
 			rig.edge:Hide()
@@ -883,32 +871,45 @@ local function DrawEdges(rig, st, want, alpha, r, g, b)
 		rig.edge:Show()
 	end
 	local h = rig.height() or 768
-	if warm then
-		rig.warmLit = true
-		local wr, wg, wb = LookColor("Warm", r, g, b)
-		ColorEdges(rig.warm, h * (0.02 + Num("Warm", "Depth", 0) * Share(st, "Warm")), wr, wg, wb,
-			math.min(1, K(st, "Warm")) * alpha * Num("Warm", "Strength", 0, 1) * Num("Warm", "Alpha", 0, 1), S("Warm", "Sides"))
-	elseif rig.warmLit then
-		rig.warmLit = false
-		HideAll(rig.warm)
-	end
-	if haze or rig.hazeLit then
-		rig.hazeLit = haze
-		local zr, zg, zb = LookColor("Haze", r, g, b)
-		rig.haze:SetVertexColor(zr, zg, zb)
-		rig.haze:SetAlpha(haze and Share(st, "Haze") * alpha * Num("Haze", "Strength", 0, 1)
-			* Num("Haze", "Alpha", 0, 1) or 0)
+	-- The vignette: in from the corners a little at one step, to its Reach
+	-- at the farthest; its darkness up as the first step comes in, gone in
+	-- range. (Its pieces' alpha in their vertex color, not a gradient: it
+	-- fades on Forever, rule forever.texture.gradient-keeps-alpha.)
+	if vignette or rig.vignetteLit then
+		local a = 0
+		local k = K(st, "Vignette")
+		if vignette and k > 0.005 then
+			a = math.min(1, k) * alpha * (ns.VignetteAlpha and ns.VignetteAlpha(Num("Vignette", "Strength", 0, 1))
+				or Num("Vignette", "Strength", 0, 1)) * Num("Vignette", "Alpha", 0, 1)
+		end
+		rig.vignetteLit = a > 0
+		-- (Own color on to start with, black; off, the mark's, as its tip says.)
+		local vr, vg, vb = LookColor("Vignette", r, g, b)
+		local reach = Num("Vignette", "Reach", 0.05, 0.6)
+		local w = rig.width and rig.width() or h * 16 / 9
+		ns.SetVignette(rig.vignette, reach * (0.35 + 0.65 * Share(st, "Vignette")), a, vr, vg, vb, w, h)
 	end
 	if box or rig.boxLit then
 		rig.boxLit = box
 		local bar = box and h * Num("Letterbox", "Height", 0) * K(st, "Letterbox") or 0
-		local lr, lg, lb = LookColor("Letterbox", 0, 0, 0)
+		-- (Own color off: the mark's, as its tip says; it drew black.)
+		local lr, lg, lb = LookColor("Letterbox", r, g, b)
 		local barAlpha = bar > 0.5 and alpha * Num("Letterbox", "Alpha", 0, 1) or 0
-		for _, t in ipairs(rig.bars) do
-			t:SetColorTexture(lr, lg, lb, 1)
-			t:SetHeight(math.max(0.01, bar))
-			t:SetAlpha(barAlpha)
-		end
+		-- (On the screen, from CineMode's own bars' inner edge while they're up:
+		-- under them, the squeeze's start was hidden, the user 2026-12-05.
+		-- Atmosphere/Letterbox.lua keeps what they cover and wakes us as they
+		-- move. The preview's stage has none.)
+		local coverTop, coverBottom = 0, 0
+		local cover = rig.live and ns.letterboxCover
+		if cover and ns.letterbox and ns.letterbox:IsShown() then coverTop, coverBottom = cover.top, cover.bottom end
+		rig.boxCoverTop, rig.boxCoverBottom = coverTop, coverBottom
+		local top, bottom = rig.barTop, rig.barBottom
+		top:SetColorTexture(lr, lg, lb, 1)
+		bottom:SetColorTexture(lr, lg, lb, 1)
+		top:SetHeight(math.max(0.01, coverTop + bar))
+		bottom:SetHeight(math.max(0.01, coverBottom + bar))
+		top:SetAlpha(barAlpha)
+		bottom:SetAlpha(barAlpha)
 		-- Its feather: a soft edge inside each bar, as deep as Feather (no deeper
 		-- than the bar's own height times two), strong at the bar, gone inward.
 		local feather = barAlpha > 0 and math.min(Num("Letterbox", "Feather", 0), bar * 2) or 0
@@ -922,28 +923,9 @@ local function DrawEdges(rig, st, want, alpha, r, g, b)
 			rig.featherBottom:Hide()
 		end
 	end
-	if top and K(st, "Top") > 0.01 then
-		rig.topLit = true
-		local pr, pg, pb = LookColor("Top", r, g, b)
-		rig.topGlow:SetHeight(h * (0.05 + Num("Top", "Height", 0) * Share(st, "Top")))
-		GradientShown(rig.topGlow, true, pr, pg, pb, math.min(1, K(st, "Top")) * alpha * Num("Top", "Strength", 0, 1)
-			* Num("Top", "Alpha", 0, 1), false)
-	elseif rig.topLit then
-		rig.topLit = false
-		rig.topGlow:Hide()
-	end
-	if flash then
-		rig.flashLit = true
-		local fr, fg, fb = LookColor("Flash", r, g, b)
-		ColorEdges(rig.flashEdges, h * Num("Flash", "Depth", 0), fr, fg, fb,
-			(st.flash / math.max(0.01, st.flashLen)) * alpha * Num("Flash", "Strength", 0, 1) * Num("Flash", "Alpha", 0, 1))
-	elseif rig.flashLit then
-		rig.flashLit = false
-		HideAll(rig.flashEdges)
-	end
 end
 
--- The click line: a quick streak from where you clicked (rig.click: { x, y }
+-- The click line: a quick beam from where you clicked (rig.click: { x, y }
 -- in screen pixels, or { from = a frame } on a preview's stage; its age in
 -- seconds) to you, its head there in Speed seconds, its tail after it, then
 -- gone. In range: its In range color; out: its color (or the mark's).
@@ -979,14 +961,15 @@ end
 -- soft glow and a whiter core over it (our Beam art: white, soft across, even
 -- along), in place of the 12 sprites. tracer: the beam, thicker toward its
 -- glowing head. bolt: the head speeds up as it flies, a turning flare on it,
--- and a flash and ring under you as it lands. lightning: a jagged beam whose
--- kinks jump every 0.05 s, landing as the bolt does. Made the first time one
--- is drawn (none of it with streak or comet); a client with no Lines: the streak.
+-- and a flash and ring under you as it lands. lightning: DrawLightning, below.
+-- Made the first time one is drawn; a client with no Lines: no line. (Streak
+-- and Comet, the 12 sprites: gone 2026-12-05, the user: "i also only like
+-- tracer bolt and lighting".)
 local BEAM = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\WindGuide\\Beam"
-local BEAM_MOST = 10
-local BEAM_SEGS = { tracer = 6, bolt = 6, lightning = 10 } -- (its pieces: the beam's taper, the lightning's kinks)
+local LIGHTNING_SEGS, BRANCH_SEGS = 8, 2 -- (the lightning's kinks; each of its two forks')
+local BEAM_MOST = LIGHTNING_SEGS + 2 * BRANCH_SEGS
+local BEAM_SEGS = { tracer = 6, bolt = 6, lightning = LIGHTNING_SEGS } -- (its pieces: the beam's taper, the lightning's kinks)
 local HIT_FOR = 0.45 -- (seconds the landing shows, the bolt's and the lightning's)
-local NO_DOTS = {} -- (a beam shape: the sprites' loop has none to place)
 local function ClickBeam(rig)
 	if rig.clickBeams then return rig.clickBeams end
 	local layer = rig.clickLayer
@@ -1009,8 +992,12 @@ local function ClickBeam(rig)
 	rig.clickHit = Pair(layer:CreateTexture(nil, "OVERLAY"))
 	rig.clickHit:SetTexture(RING.bold)
 	rig.clickHit:SetAlpha(0)
-	rig.clickJag = {}
-	for i = 0, BEAM_MOST do rig.clickJag[i] = 0 end
+	-- (The lightning's path, kept between frames and filled again at each
+	-- strike, no tables made then: each kink's offset across the way and its
+	-- place along it; each fork's kink, start, angle, length and bend.)
+	rig.clickJag, rig.clickAlong = {}, {}
+	for i = 0, LIGHTNING_SEGS do rig.clickJag[i], rig.clickAlong[i] = 0, i / LIGHTNING_SEGS end
+	rig.clickForks = { { at = 2, turn = 0, len = 0, bend = 0 }, { at = 4, turn = 0, len = 0, bend = 0 } }
 	rig.clickBeams = beams
 	return beams
 end
@@ -1027,8 +1014,53 @@ local function HideBeam(rig)
 	rig.clickFlash:SetAlpha(0)
 	rig.clickHit:SetAlpha(0)
 end
--- One frame of a beam shape: head (0 at the click, 1 at you, on past 1 as
--- its tail comes in), x0, y0 the click, dx, dy on to you (all on the layer).
+-- One piece of a beam: its glow and its whiter core, a to b on the layer.
+local function Segment(seg, layer, ax, ay, bx, by, thick, glowWide, glowA, coreA, cr, cg, cb, wr, wg, wb)
+	local glow, core = seg.glow, seg.core
+	glow:SetStartPoint("BOTTOMLEFT", layer, ax, ay)
+	glow:SetEndPoint("BOTTOMLEFT", layer, bx, by)
+	glow:SetThickness(thick * glowWide)
+	glow:SetVertexColor(cr, cg, cb)
+	glow:SetAlpha(glowA)
+	core:SetStartPoint("BOTTOMLEFT", layer, ax, ay)
+	core:SetEndPoint("BOTTOMLEFT", layer, bx, by)
+	core:SetThickness(thick)
+	core:SetVertexColor(wr, wg, wb)
+	core:SetAlpha(coreA)
+end
+local function SegmentOff(seg)
+	seg.glow:SetAlpha(0)
+	seg.core:SetAlpha(0)
+end
+-- Its landing (the bolt's, the lightning's): a flash on you and a ring
+-- spreading under you, over HIT_FOR seconds from when its head gets there.
+-- (Run q4eec: a 40 px ring and an 80 px flash hardly showed on Westfall's
+-- bright ground, an additive flash adds little to light ground: both bigger,
+-- the ring drawn as is, not added, so it shows on light ground too.)
+local function Land(rig, click, on, speed, x1, y1, size, a, cr, cg, cb)
+	local p = (click.age - speed) / HIT_FOR
+	local flash, hit, layer = rig.clickFlash, rig.clickHit, rig.clickLayer
+	if on and p >= 0 and p < 1 then
+		local w = (150 - p * 60) * size
+		flash:ClearAllPoints()
+		flash:SetPoint("CENTER", layer, "BOTTOMLEFT", x1, y1)
+		flash:SetSize(w, w)
+		flash:SetVertexColor(cr, cg, cb)
+		flash:SetAlpha(a * 0.8 * (1 - p))
+		w = (50 + p * 110) * size
+		hit:ClearAllPoints()
+		hit:SetPoint("CENTER", layer, "BOTTOMLEFT", x1, y1)
+		hit:SetSize(w, w * 0.55)
+		hit:SetVertexColor(cr, cg, cb)
+		hit:SetAlpha(a * (1 - p))
+	else
+		flash:SetAlpha(0)
+		hit:SetAlpha(0)
+	end
+end
+-- One frame of the tracer or the bolt: head (0 at the click, 1 at you, on
+-- past 1 as its tail comes in), x0, y0 the click, dx, dy on to you (all on
+-- the layer).
 local function DrawBeam(rig, click, shape, on, speed, tail, x0, y0, dx, dy, angle, size, a, cr, cg, cb)
 	local head = click.age / speed
 	rig.beamLit = true
@@ -1038,19 +1070,6 @@ local function DrawBeam(rig, click, shape, on, speed, tail, x0, y0, dx, dy, angl
 	if shape == "bolt" and head < 1 then head = head ^ 1.6 end
 	local headF, tailF = math.min(1, head), math.max(0, head - tail)
 	local flying = on and tailF < 1 and headF > tailF
-	local jag = rig.clickJag
-	local zig = shape == "lightning"
-	if zig and flying then
-		local tick = math.floor(click.age / 0.05)
-		if tick ~= rig.clickJagAt then
-			rig.clickJagAt = tick
-			for i = 1, segs - 1 do jag[i] = (math.random() * 2 - 1) * 14 * size end
-			jag[0], jag[segs] = 0, 0
-		end
-	end
-	local len = math.sqrt(dx * dx + dy * dy)
-	local nx, ny = 0, 0
-	if len > 0 then nx, ny = -dy / len, dx / len end
 	-- (Run q4eec, 3440x1440: a 4.5 px core read thin; about twice that now.)
 	local wide = shape == "bolt" and 9 or 6
 	-- (The core whiter than the color: a hot middle, the color round it.)
@@ -1059,30 +1078,12 @@ local function DrawBeam(rig, click, shape, on, speed, tail, x0, y0, dx, dy, angl
 	for i, seg in ipairs(rig.clickBeams) do
 		if flying and i <= segs then
 			local f0, f1 = tailF + span * (i - 1) / segs, tailF + span * i / segs
-			local j0, j1 = zig and jag[i - 1] or 0, zig and jag[i] or 0
-			local ax, ay = x0 + dx * f0 + nx * j0, y0 + dy * f0 + ny * j0
-			local bx, by = x0 + dx * f1 + nx * j1, y0 + dy * f1 + ny * j1
-			local thick, weight
-			if zig then
-				thick, weight = 5 * size, 1
-			else
-				local k = i / segs
-				thick, weight = (2.5 + k * wide) * size, 0.3 + 0.7 * k
-			end
-			local glow, core = seg.glow, seg.core
-			glow:SetStartPoint("BOTTOMLEFT", layer, ax, ay)
-			glow:SetEndPoint("BOTTOMLEFT", layer, bx, by)
-			glow:SetThickness(thick * 3.2)
-			glow:SetVertexColor(cr, cg, cb)
-			glow:SetAlpha(a * weight * 0.75)
-			core:SetStartPoint("BOTTOMLEFT", layer, ax, ay)
-			core:SetEndPoint("BOTTOMLEFT", layer, bx, by)
-			core:SetThickness(thick)
-			core:SetVertexColor(wr, wg, wb)
-			core:SetAlpha(a * weight)
+			local k = i / segs
+			local thick, weight = (2.5 + k * wide) * size, 0.3 + 0.7 * k
+			Segment(seg, layer, x0 + dx * f0, y0 + dy * f0, x0 + dx * f1, y0 + dy * f1, thick, 3.2,
+				a * weight * 0.75, a * weight, cr, cg, cb, wr, wg, wb)
 		else
-			seg.glow:SetAlpha(0)
-			seg.core:SetAlpha(0)
+			SegmentOff(seg)
 		end
 	end
 	-- Its head: a glow (the bolt's bigger, two flare rays turning on it).
@@ -1110,31 +1111,146 @@ local function DrawBeam(rig, click, shape, on, speed, tail, x0, y0, dx, dy, angl
 			ray:SetAlpha(0)
 		end
 	end
-	-- Its landing (the bolt's, the lightning's): a flash on you and a ring
-	-- spreading under you, over HIT_FOR seconds from when its head gets there.
-	-- (Run q4eec: a 40 px ring and an 80 px flash hardly showed on Westfall's
-	-- bright ground, an additive flash adds little to light ground: both bigger,
-	-- the ring drawn as is, not added, so it shows on light ground too.)
-	local p = (click.age - speed) / HIT_FOR
-	local flash, hit = rig.clickFlash, rig.clickHit
-	if on and shape ~= "tracer" and p >= 0 and p < 1 then
-		local x1, y1 = x0 + dx, y0 + dy
-		local w = (150 - p * 60) * size
-		flash:ClearAllPoints()
-		flash:SetPoint("CENTER", layer, "BOTTOMLEFT", x1, y1)
-		flash:SetSize(w, w)
-		flash:SetVertexColor(cr, cg, cb)
-		flash:SetAlpha(a * 0.8 * (1 - p))
-		w = (50 + p * 110) * size
-		hit:ClearAllPoints()
-		hit:SetPoint("CENTER", layer, "BOTTOMLEFT", x1, y1)
-		hit:SetSize(w, w * 0.55)
-		hit:SetVertexColor(cr, cg, cb)
-		hit:SetAlpha(a * (1 - p))
-	else
-		flash:SetAlpha(0)
-		hit:SetAlpha(0)
+	Land(rig, click, on and shape == "bolt", speed, x0 + dx, y0 + dy, size, a, cr, cg, cb)
+end
+
+-- The lightning (rebuilt 2026-12-05, the user: "would like to make this one
+-- look better though looks a bit fake"; its kinks jumped every 0.05 s, one
+-- even zigzag, one thick line). Now as a real strike goes: a faint leader
+-- feels its way from the click to you over Speed (its path's shape kept as
+-- it grows); then the stroke, the whole path bright at once, a flash at the
+-- click and the landing on you; two more strokes after it (0.085 s, 0.2 s),
+-- each the path a little moved, the light dying fast between them; then it
+-- fades. Its path: midpoint kinks (big in the middle, small near the ends,
+-- none at them), places along it a little uneven, two thin forks off it. A
+-- thin white core in a wide soft glow.
+local STROKES = { 0, 0.085, 0.2 } -- (seconds after it reaches you)
+local STROKE_FADE = 0.06 -- (each stroke's light: down to a third in this)
+local LIGHTNING_END = 0.42 -- (its last light, after it reaches you)
+local function Rand() return math.random() * 2 - 1 end
+-- (Module-level, not made per call: these run each frame it shows.)
+local function Put(jag, i, value, keep) jag[i] = jag[i] * keep + value * (1 - keep) end
+-- Kink i of the path on the layer: along[i] of the way, jag[i] across it.
+local function PathPoint(rig, i, x0, y0, dx, dy, nx, ny)
+	local f, j = rig.clickAlong[i], rig.clickJag[i]
+	return x0 + dx * f + nx * j, y0 + dy * f + ny * j
+end
+-- A new path: keep = how much of the last one stays (0 new, 0.55 a little moved).
+local function LightningPath(rig, len, size, keep)
+	local jag, along, n = rig.clickJag, rig.clickAlong, LIGHTNING_SEGS
+	local wide = math.min(70, math.max(12, len * 0.1)) * size
+	-- (Midpoint: the middle first and most, then the quarters, then the rest.)
+	jag[0], jag[n] = 0, 0
+	Put(jag, 4, Rand() * wide, keep)
+	Put(jag, 2, jag[4] * 0.5 + Rand() * wide * 0.55, keep)
+	Put(jag, 6, jag[4] * 0.5 + Rand() * wide * 0.55, keep)
+	for i = 1, n - 1, 2 do Put(jag, i, (jag[i - 1] + jag[i + 1]) * 0.5 + Rand() * wide * 0.3, keep) end
+	for i = 1, n - 1 do along[i] = (i + Rand() * 0.3) / n end
+	for k, fork in ipairs(rig.clickForks) do
+		if keep == 0 then
+			fork.at = k == 1 and math.random(2, 3) or math.random(4, 6)
+			fork.turn = (math.random() < 0.5 and -1 or 1) * (0.35 + math.random() * 0.45)
+			fork.len = len * (0.1 + math.random() * 0.12)
+			fork.bend = Rand() * 0.35
+		else
+			fork.turn = fork.turn + Rand() * 0.08
+		end
 	end
+end
+local function DrawLightning(rig, click, on, speed, x0, y0, dx, dy, size, a, cr, cg, cb)
+	rig.beamLit = true
+	local layer, beams = rig.clickLayer, rig.clickBeams
+	local t = click.age
+	local len = math.sqrt(dx * dx + dy * dy)
+	local nx, ny, ux, uy = 0, 0, 0, 0
+	if len > 0 then nx, ny, ux, uy = -dy / len, dx / len, dx / len, dy / len end
+	-- (A new path for a new click; moved a little at each stroke after the first.)
+	if click.strike == nil then
+		click.strike = 0
+		LightningPath(rig, len, size, 0)
+	end
+	local reach, light = 1, 0
+	if t < speed then
+		-- The leader: out to reach, faint, flickering.
+		reach = (t / speed) ^ 0.7
+		light = 0.32 * (0.7 + 0.3 * math.random())
+	else
+		local after = t - speed
+		for s = #STROKES, 1, -1 do
+			if after >= STROKES[s] then
+				if click.strike < s then
+					click.strike = s
+					if s > 1 then LightningPath(rig, len, size, 0.55) end
+				end
+				light = math.exp(-(after - STROKES[s]) / STROKE_FADE * 1.1)
+				break
+			end
+		end
+		-- (The afterglow: never quite dark between strokes, gone at the end.)
+		local left = 1 - after / LIGHTNING_END
+		light = math.max(light, 0.18 * left) * (0.85 + 0.15 * math.random())
+		if left <= 0 then light = 0 end
+	end
+	local shown = on and light > 0.01 and len > 0
+	local along, n = rig.clickAlong, LIGHTNING_SEGS
+	local wr, wg, wb = cr + (1 - cr) * 0.85, cg + (1 - cg) * 0.85, cb + (1 - cb) * 0.85
+	local core = (1.4 + 1.2 * math.min(1, light)) * size
+	for i = 1, n do
+		local seg = beams[i]
+		local f0 = along[i - 1]
+		if shown and f0 < reach then
+			local ax, ay = PathPoint(rig, i - 1, x0, y0, dx, dy, nx, ny)
+			local bx, by = PathPoint(rig, i, x0, y0, dx, dy, nx, ny)
+			local f1 = along[i]
+			if f1 > reach then -- (the leader's tip: this piece only partly out)
+				local cut = (reach - f0) / math.max(0.001, f1 - f0)
+				bx, by = ax + (bx - ax) * cut, ay + (by - ay) * cut
+			end
+			Segment(seg, layer, ax, ay, bx, by, core, 5, a * math.min(1, light) * 0.5, a * math.min(1, light),
+				cr, cg, cb, wr, wg, wb)
+		else
+			SegmentOff(seg)
+		end
+	end
+	-- Its forks: thinner and fainter, out once the path has passed them.
+	for k, fork in ipairs(rig.clickForks) do
+		local sx, sy = PathPoint(rig, fork.at, x0, y0, dx, dy, nx, ny)
+		local c, s = math.cos(fork.turn), math.sin(fork.turn)
+		local fx, fy = ux * c - uy * s, ux * s + uy * c -- (the way on, turned)
+		local bend = fork.bend
+		local mx = sx + fx * fork.len * 0.5 + (-fy) * fork.len * bend * 0.5
+		local my = sy + fy * fork.len * 0.5 + fx * fork.len * bend * 0.5
+		local ex, ey = sx + fx * fork.len, sy + fy * fork.len
+		local on2 = shown and along[fork.at] < reach
+		local fa = a * math.min(1, light) * (t < speed and 0.5 or 0.65)
+		for j = 1, BRANCH_SEGS do
+			local seg = beams[n + (k - 1) * BRANCH_SEGS + j]
+			if on2 then
+				if j == 1 then
+					Segment(seg, layer, sx, sy, mx, my, core * 0.6, 5, fa * 0.45, fa, cr, cg, cb, wr, wg, wb)
+				else
+					Segment(seg, layer, mx, my, ex, ey, core * 0.45, 5, fa * 0.3, fa * 0.7, cr, cg, cb, wr, wg, wb)
+				end
+			else
+				SegmentOff(seg)
+			end
+		end
+	end
+	-- At each stroke: a flash where you clicked. No flare rays.
+	local headT = rig.clickHead
+	if shown and t >= speed then
+		local w = 70 * size * (0.6 + 0.4 * math.min(1, light))
+		headT:ClearAllPoints()
+		headT:SetPoint("CENTER", layer, "BOTTOMLEFT", x0, y0)
+		headT:SetSize(w, w)
+		headT:SetVertexColor(wr, wg, wb)
+		headT:SetAlpha(a * math.min(1, light) * 0.8)
+	else
+		headT:SetAlpha(0)
+	end
+	rig.clickRays[1]:SetAlpha(0)
+	rig.clickRays[2]:SetAlpha(0)
+	Land(rig, click, on, speed, x0 + dx, y0 + dy, size, a, cr, cg, cb)
 end
 local function DrawClick(rig, st, want, alpha, r, g, b)
 	local click = rig.click
@@ -1144,15 +1260,18 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 	-- after its Length; the line, gone once its tail reaches you. Either alone.)
 	local wantRing, wantLine = want("rangeLookClickRing"), want("rangeLookClickLine")
 	local ringFor = Num("ClickRing", "Length", 0.05, 2)
-	local shape = S("Click", "Shape")
-	if BEAM_SEGS[shape] and not ClickBeam(rig) then shape = "streak" end
+	-- (Its shape: the Click tab's list. A client with no Lines: no line.)
+	local shape = tostring(Choice("rangeLookClick"))
+	-- (A preview, Line's own style page, with None picked: the tracer, so its
+	-- page shows a line to style.)
+	if not rig.live and not BEAM_SEGS[shape] then shape = "tracer" end
+	if not (BEAM_SEGS[shape] and ClickBeam(rig)) then wantLine = false end
 	local lands = wantLine and (shape == "bolt" or shape == "lightning")
 	local done = math.max(wantLine and speed * (1 + tail) + 0.08 or 0, lands and speed + HIT_FOR + 0.08 or 0,
 		wantRing and ringFor + 0.08 or 0)
 	if not click or not (wantRing or wantLine) or click.age >= done then
 		rig.click = nil
 		rig.clickLit = false
-		for _, t in ipairs(rig.clickDots) do t:SetAlpha(0) end
 		rig.clickRing:SetAlpha(0)
 		if rig.clickBeams then HideBeam(rig) end
 		return
@@ -1196,45 +1315,14 @@ local function DrawClick(rig, st, want, alpha, r, g, b)
 	end
 	click.cr, click.cg, click.cb = cr, cg, cb
 	local dx, dy = x1 - x0, y1 - y0
-	local head = click.age / speed -- (how far along its head is: 0 at the click, 1 at you)
 	local size = Num("Click", "Size", 0.3, 3)
-	local angle = math.atan2 and math.atan2(dy, dx) or math.atan(dy, dx)
-	local dots, count = rig.clickDots, #rig.clickDots
-	if BEAM_SEGS[shape] then
-		if rig.dotsLit then
-			rig.dotsLit = false
-			for _, t in ipairs(dots) do t:SetAlpha(0) end
-		end
-		DrawBeam(rig, click, shape, wantLine, speed, tail, x0, y0, dx, dy, angle, size, a, cr, cg, cb)
-		dots = NO_DOTS
-	else
-		rig.dotsLit = true
-		if rig.clickBeams then HideBeam(rig) end
-	end
-	for i, t in ipairs(dots) do
-		-- (Sprite 1 the head; the rest its tail, further back each, fainter.)
-		local back = (i - 1) / (count - 1) * tail
-		local f = head - back
-		if wantLine and f >= 0 and f <= 1 then
-			local weight = 1 - (i - 1) / count
-			t:ClearAllPoints()
-			t:SetPoint("CENTER", layer, "BOTTOMLEFT", x0 + dx * f, y0 + dy * f)
-			if shape == "comet" then
-				t:SetTexture(i == 1 and GLOW or TEX_DOT)
-				local dot = (i == 1 and 14 or (2.6 * DOT * weight + 3)) * size
-				t:SetSize(dot, dot)
-				if t.SetRotation then t:SetRotation(0) end
-			else
-				-- (Wind Guide's Streak, its head leading along the way.)
-				t:SetTexture(STREAK)
-				t:SetSize((i == 1 and 46 or 30) * size, (i == 1 and 14 or 10) * size * weight + 2)
-				if t.SetRotation then t:SetRotation(angle) end
-			end
-			t:SetVertexColor(cr, cg, cb)
-			t:SetAlpha(a * weight)
-		else
-			t:SetAlpha(0)
-		end
+	if wantLine and shape == "lightning" then
+		DrawLightning(rig, click, true, speed, x0, y0, dx, dy, size, a, cr, cg, cb)
+	elseif wantLine then
+		local angle = math.atan2 and math.atan2(dy, dx) or math.atan(dy, dx)
+		DrawBeam(rig, click, shape, true, speed, tail, x0, y0, dx, dy, angle, size, a, cr, cg, cb)
+	elseif rig.clickBeams then
+		HideBeam(rig)
 	end
 	-- (A ring at the click, its own style: growing as it fades over its
 	-- Length; its tick off, none, nothing read.)
@@ -1267,7 +1355,7 @@ end
 
 -- The screen's rig: under Range Vision's mark, on the target's plate, the
 -- whole screen's edges. Made the first time a look is on (or the tests ask
--- for its frames): with Range Vision off, or only the chevron, none of its
+-- for its frames): with Range Vision off, or only the spell icon, none of its
 -- frames exist.
 local rig
 local Kick -- (below: one more frame drawn)
@@ -1275,7 +1363,7 @@ local function Rig()
 	if rig then return rig end
 	local mark = _G.CinematicRangeHint
 	rig = MakeRig({ you = mark or UIParent, plate = UIParent, edge = UIParent, live = true,
-		height = function() return UIParent:GetHeight() end })
+		height = function() return UIParent:GetHeight() end, width = function() return UIParent:GetWidth() end })
 	-- (The looks show only with the mark's frame shown, Shown(): drawn again
 	-- as CineMode shows or hides it, not asked each frame.)
 	if mark then
@@ -1447,9 +1535,9 @@ local Wake
 -- (The looks that read how many steps away you are, not just in or out:
 -- with none of them on, Range Hint asks no other spell, ns.RangeLooksNeedSteps.)
 -- (Not the reticle since 2026-12-04: its rows are in or out, not steps.)
-local SHOWS_STEPS = { rangeLookTrail = true, rangeLookBrackets = true,
-	rangeLookEdgeWarm = true, rangeLookEdgeHaze = true, rangeLookLetterbox = true,
-	rangeLookEdgeTop = true }
+-- (The ripple: its gap between rings, shorter the closer you are.)
+local SHOWS_STEPS = { rangeLookTrail = true, rangeLookBrackets = true, rangeLookVignette = true,
+	rangeLookLetterbox = true, rangeLookRippleYou = true }
 local PLATE_LOOKS = { "rangeLookBrackets" }
 local anyActive, needSteps, plateActive = false, false, false
 -- (Gives whether any look turned on or off: RangeLooksSettingsTick kicks the
@@ -1460,8 +1548,8 @@ local function ComputeActive()
 	anyActive, needSteps, plateActive = false, false, false
 	wipe(activeIds)
 	for _, look in ipairs(LOOKS) do
-		-- (The mark and the spell icon: Range Hint's own, Visions/RangeHint.lua.)
-		local on = look ~= "rangeLookMark" and look ~= "rangeLookSpell" and On(look) or false
+		-- (The spell icon: Range Hint's own mark, Visions/RangeHint.lua.)
+		local on = look ~= "rangeLookSpell" and On(look) or false
 		local was = active[look]
 		if (was or false) ~= on then changed = true end
 		active[look] = on
@@ -1536,6 +1624,7 @@ local function Draw(elapsed)
 	local r, g, b = Color()
 	local alpha = demo and 1 or Shown()
 	local outNow = steps > 0
+	Pulse(live, active.rangeLookRippleYou and outNow and alpha > 0)
 	local rg = Rig()
 	DrawYou(rg, live, Act, alpha, r, g, b)
 	if plateActive and foe and Hang() then -- (the Test too: never on a friend's plate)
@@ -1562,8 +1651,23 @@ end
 -- each time it's set, garbage at every start.
 local running = false
 local drawn = 0 -- (frames drawn: the perf test)
+-- (The ripple's gap between rings, out of range: rested, not drawn each
+-- frame; a timer wakes it for the next ring. One function, no closure: an
+-- older timer finds pulseAt moved on and does nothing.)
+local pulseAt
+local function PulseDue()
+	if not pulseAt or GetTime() < pulseAt - 0.02 then return end
+	pulseAt = nil
+	live.pulseIn = 0
+	if Kick then Kick() end
+end
 local function OnUpdate(_, elapsed)
 	drawn = drawn + 1
+	-- (Woken in a gap by something else: the ring still due when it was.)
+	if pulseAt then
+		live.pulseIn = math.max(0, pulseAt - GetTime())
+		pulseAt = nil
+	end
 	if Draw(elapsed) then return end
 	-- (At rest. With no live enemy targeted, nothing of it left on screen.)
 	if not (ns.RangeTargetOK and ns.RangeTargetOK()) then
@@ -1572,6 +1676,10 @@ local function OnUpdate(_, elapsed)
 	end
 	running = false
 	driver:Hide()
+	if live.pulseIn > 0 and active.rangeLookRippleYou then
+		pulseAt = GetTime() + live.pulseIn
+		C_Timer.After(live.pulseIn, PulseDue)
+	end
 end
 -- (The loop stopped for errors, Diagnostics.lua's safety stop: nothing of
 -- it left on screen, your camera's lean settings back.)
@@ -1581,7 +1689,7 @@ local function ClearLooks()
 	if rig then
 		HidePlate()
 		HideEdge()
-		for _, list in ipairs({ rig.pips, rig.ringYou, rig.clickDots }) do
+		for _, list in ipairs({ rig.pips, rig.ringYou }) do
 			for _, t in ipairs(list) do t:SetAlpha(0) end
 		end
 		rig.clickRing:SetAlpha(0)
@@ -1638,7 +1746,7 @@ function Wake()
 			rig.trailLit, rig.ringYouLit, rig.retLit = false, false, false
 		end
 		wipe(live.kOf)
-		live.wasIn, live.reticle = nil, 0
+		live.wasIn, live.reticle, live.rippleYou, live.pulseIn = nil, 0, 0, 0
 		live.retTop, live.retLock, live.retLockV, live.retGlow = 0, 0, 0, 0
 		return
 	end
@@ -1857,7 +1965,8 @@ function ns.RangeLookPreview(parent, width, look)
 	mob:SetColorTexture(0.48, 0.35, 0.27, 1)
 	mob:SetSize(10, 22)
 	mob:SetPoint("TOP", bar, "BOTTOM", 0, -40)
-	local pr = MakeRig({ you = feet, plate = stage, edge = stage, height = function() return stage:GetHeight() end })
+	local pr = MakeRig({ you = feet, plate = stage, edge = stage, height = function() return stage:GetHeight() end,
+		width = function() return stage:GetWidth() end })
 	PlacePlate(pr, bar)
 	pr.plate:Show()
 	local note = stage:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -1889,6 +1998,7 @@ function ns.RangeLookPreview(parent, width, look)
 		st.target = steps
 		Advance(st, elapsed)
 		if steps == 0 and st.wasIn == false then Arrive(st) end
+		Pulse(st, look == "rangeLookRippleYou" and steps > 0)
 		st.wasIn = steps == 0
 		local r, g, b = Color()
 		DrawYou(pr, st, Want, 1, r, g, b)
@@ -1932,6 +2042,7 @@ ns.RangeLooks = {
 		local still = 0
 		for _, v in pairs(live.kOf) do still = math.max(still, v) end
 		return { k = still, kOf = live.kOf, maxSteps = live.maxSteps, wasIn = live.wasIn, rippleYou = live.rippleYou,
+			pulseIn = live.pulseIn, pulseAt = pulseAt,
 			flash = live.flash, reticle = live.reticle, reticleLen = live.reticleLen, shownK = live.shownK,
 			retTop = live.retTop, retLock = live.retLock, retGlow = live.retGlow, plateShown = rig and rig.plate:IsShown() or false,
 			edgeShown = rig and rig.edge:IsShown() or false,
@@ -1945,9 +2056,9 @@ ns.RangeLooks = {
 		ClickBeam(r) -- (the beam shapes' frames too, made here for the tests)
 		local all = { clickBeams = r.clickBeams, clickHead = r.clickHead, clickRays = r.clickRays,
 			clickFlash = r.clickFlash, clickHit = r.clickHit, you = r.you, pips = r.pips, ringYou = r.ringYou[1], ringsYou = r.ringYou, plate = r.plate,
-			corners = r.corners, edge = r.edge, warm = r.warm, haze = r.haze,
-			barTop = r.barTop, barBottom = r.barBottom, topGlow = r.topGlow, flashEdges = r.flashEdges,
-			featherTop = r.featherTop, featherBottom = r.featherBottom, clickDots = r.clickDots,
+			corners = r.corners, edge = r.edge, vignette = r.vignette,
+			barTop = r.barTop, barBottom = r.barBottom,
+			featherTop = r.featherTop, featherBottom = r.featherBottom,
 			clickRing = r.clickRing, clickLayer = r.clickLayer,
 			retHooks = r.retHooks, retDot = r.retDot, retRows = r.retRows, retGlint = r.retGlint }
 		for k, v in pairs(all) do rawset(frames, k, v) end
@@ -1986,7 +2097,7 @@ ns.RangeLooks = {
 		if on then
 			demoAt, live.wasIn = GetTime(), false
 			Kick()
-			-- (The chevron too, as it shows out of range: Range Hint's own demo.)
+			-- (The spell icon too, as it shows out of range: Range Hint's own demo.)
 			if ns.RangeHint and ns.RangeHint.Demo then ns.RangeHint.Demo(4.2) end
 		else
 			demoAt = nil

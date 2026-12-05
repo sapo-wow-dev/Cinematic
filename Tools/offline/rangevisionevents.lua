@@ -55,9 +55,11 @@ local heard = 0
 for _, on in pairs(RL.State().listening) do if on then heard = heard + 1 end end
 Check(heard == 0, "off: the looks listen to no event")
 
--- On, your settings (the chevron and the ripple under you), an enemy two steps out.
+-- On, the mark under you (as the spell icon: the Mark choice gone
+-- 2026-12-05; the ripple pulses while out now, its rest checked in
+-- rangelooks.lua), an enemy two steps out.
 ns.db.handleRangeHint = true
-env.Only("rangeLookMark", "rangeLookRippleYou")
+env.Only("rangeLookSpell")
 env.Target(false)
 Answer(116, false)
 Answer(133, false)
@@ -94,8 +96,8 @@ Answer(116, true)
 Run(0.05)
 Check(S().why == "in range" and RH.stats.checks == checks + 1, "walked in: the event, one check (" .. S().why .. ")")
 Check(S().perFrame, "the chevron fades out each frame")
-Run(1.2) -- (the chevron's 0.35 s fade, the ripple's 0.9 s)
-Check((rawget(RH.mark, "_a") or 0) == 0 and Quiet(), "faded out, the ripple played, then rests")
+Run(1.2) -- (the mark's 0.35 s fade)
+Check((rawget(RH.mark, "_a") or 0) == 0 and Quiet(), "faded out, then rests")
 -- Another spell's event (the Cooldown Manager's): nothing asked.
 checks = RH.stats.checks
 env.wow.Fire("SPELL_RANGE_CHECK_UPDATE", 9999, false, true)
@@ -199,14 +201,14 @@ Check(Ids(env.checksOn) == "116,133" and S().steps == 2,
 Answer(133, true)
 Run(1)
 Check(S().steps == 1 and Quiet(), "Fireball's event: one step, then rests")
-env.Only("rangeLookMark")
+env.Only("rangeLookSpell")
 Run(0.1)
-Check(Ids(env.checksOn) == "116", "back to the chevron: Fireball's check off (" .. Ids(env.checksOn) .. ")")
+Check(Ids(env.checksOn) == "116", "back to the spell icon: Fireball's check off (" .. Ids(env.checksOn) .. ")")
 
 -- Each look's draw: no garbage, and only its own frames touched.
-local LOOKS = { "rangeLookTrail:dots", "rangeLookTrail:chevrons", "rangeLookTrail:arc", "rangeLookReticle", "rangeLookBrackets",
-	"rangeLookEdgeWarm", "rangeLookEdgeHaze",
-	"rangeLookLetterbox", "rangeLookEdgeTop", "rangeLookBreathe", "rangeLookLean" }
+-- (2026-12-05: the ripple a choice, the vignette new; arc, warm, haze, top gone.)
+local LOOKS = { "rangeLookTrail:dots", "rangeLookTrail:chevrons", "rangeLookReticle", "rangeLookRippleYou",
+	"rangeLookBrackets", "rangeLookVignette", "rangeLookLetterbox", "rangeLookBreathe", "rangeLookLean" }
 local regions = env.Regions()
 local function Touched()
 	local list = {}
@@ -300,7 +302,7 @@ Check(not RL.State().plateShown, "the Settings Test with a friend targeted: no b
 RL.Test(false)
 Run(0.5)
 env.Target(false)
-env.Only("rangeLookMark")
+env.Only("rangeLookSpell")
 Run(0.5)
 
 -- Off again, no refresh: it stops by itself, its checks off.

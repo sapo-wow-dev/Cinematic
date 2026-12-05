@@ -876,9 +876,10 @@ local function Motion(elapsed)
 	-- (The Settings tab's Under you > Chevron choice: off, the mark
 	-- stays hidden while the other looks (Visions/RangeLooks.lua) run.)
 	local db = ns.db
-	-- (The chevron is one of Under you's choices: another picked, or none, it's hidden.)
-	local markOff = not editing and db and ns.RangeLookOn and not ns.RangeLookOn("rangeLookMark")
-		and not ns.RangeLookOn("rangeLookSpell")
+	-- (The mark shows only as Under you's Spell icon since 2026-12-05 (the
+	-- Mark choice gone, the user: a trail of one chevron is its place); another
+	-- picked, or none, it's hidden.)
+	local markOff = not editing and db and ns.RangeLookOn and not ns.RangeLookOn("rangeLookSpell")
 	-- (Its Show in row says not here: hidden, as CineMode's fade did for its HUD row.)
 	if not ns.RangeVisionHere() then markOff = true end
 	SetMarkAlpha(markOff and 0 or alpha * (tonumber(look.rangeHintAlpha) or 1) * pulse)
@@ -1207,7 +1208,7 @@ end)
 -- itself with no target and the mark gone.
 local events = CreateFrame("Frame")
 local function Listen(on)
-	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED", "SPELLS_CHANGED" }) do
+	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED" }) do
 		if on then events:RegisterEvent(event) else events:UnregisterEvent(event) end
 	end
 	if eventMode then
@@ -1294,6 +1295,20 @@ events:SetScript("OnEvent", function(_, event, id)
 		end
 		-- (Auto's spell may be another now: asked again, once for a burst.)
 		if eventMode and UnitExists("target") then CheckSoon() end
+		return
+	end
+	if event == "PLAYER_REGEN_DISABLED" then
+		-- A fight starts: its Show in row (In combat) may say here now. Asked
+		-- at once, not on the next quarter-second tick past a kept answer up
+		-- to 0.25 s old (the user, 2026-12-05, in CineMode: "the letterbox
+		-- transition took a sec to start after clicking an enemy").
+		hereAt = -1
+		local here = ns.RangeVisionHere()
+		if here ~= lastHere then
+			lastHere = here
+			Kick()
+			LooksKick()
+		end
 		return
 	end
 	if event == "PLAYER_ENTERING_WORLD" then scanned = false end
@@ -1384,7 +1399,7 @@ ns.RangeHint = {
 	-- the slow watch.)
 	State = function()
 		return { out = state.out, why = state.why, spell = state.spell, reaches = state.reaches, foe = state.foe,
-			steps = state.steps, stepsMax = state.stepsMax,
+			steps = state.steps, stepsMax = state.stepsMax, fake = reachForTest,
 			alpha = alpha, name = label:GetText(),
 			watching = frame:GetScript("OnUpdate") ~= nil or motion:IsShown() or watch ~= nil,
 			perFrame = frame:GetScript("OnUpdate") ~= nil or motion:IsShown(), slowWatch = watch ~= nil, eventMode = eventMode,

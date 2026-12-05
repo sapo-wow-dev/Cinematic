@@ -348,6 +348,9 @@ markFrame.SetScale = function(_, s) live.scale = s end
 local offsets = {}
 markFrame.SetPoint = function(_, _, _, _, _, y) offsets[#offsets + 1] = y end
 markFrame.ClearAllPoints = function() end
+-- (The mark shows as Under you's Spell icon only since 2026-12-05, the Mark
+-- choice gone: picked for its motion.)
+db.rangeLookYou = "spell"
 answer = true
 RH.Fake(nil)
 Run(1)
@@ -428,9 +431,12 @@ PartOff(2, true)
 Run(0.3)
 Check(not text.shown, "Text switched off while it's up: the words go within 0.3 s")
 PartOff(2, false)
-db.rangeHintShape = "ring"
+-- (The spell icon's tint, not the mark's shape: the mark shows only as the
+-- spell icon since 2026-12-05.)
+db.rangeHintIconTint = false
 Run(0.3)
-Check(shape.texture and shape.texture:find("ring"), "a shape changed while it's up: drawn within 0.3 s")
+Check(shape.texture == "frostbolt-icon" and shape.desat == false, "the icon's tint changed while it's up: drawn within 0.3 s")
+db.rangeHintIconTint = nil
 db.rangeHintShape = "chevron"
 answer = true; Run(1)
 

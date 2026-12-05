@@ -352,7 +352,9 @@ Check(ns.PageSwitchOf and ns.PageSwitchOf("handleRangeHint") == "visionsAll", "i
 local tabs = ns.RangeVisionTabs and ns.RangeVisionTabs() or {}
 Check(#tabs == 2 and tabs[1][2] == "Range Vision" and tabs[2][2] == "Range Hint Style", "its tabs: Vision, Look")
 -- Its row decides where: out of CineMode anywhere; in CineMode as Show in says.
+-- (The mark shows as Under you's Spell icon only since 2026-12-05.)
 ns.db.handleRangeHint = true
+ns.db.rangeLookYou = "spell"
 answer[116] = false
 Target(true)
 local cineOn = false
@@ -373,6 +375,22 @@ Check(RH.State().out and RH.mark:GetAlpha() == 0, "CineMode on, its row says not
 rowSays = true
 Run(1.5)
 Check(RH.mark:GetAlpha() > 0, "CineMode on, its row says here: shown")
+-- A fight's start (In combat): the row asked at once and the looks woken,
+-- not on the next quarter-second tick (the user, 2026-12-05: "the letterbox
+-- transition took a sec to start after clicking an enemy", in CineMode).
+rowSays = false
+Run(1.5)
+Check(not ns.RangeVisionHere(), "out of a fight, its row says not here")
+local kicks = 0
+local kickWas = ns.RangeLooksKick
+ns.RangeLooksKick = function() kicks = kicks + 1 end
+rowSays = true
+wow.Fire("PLAYER_REGEN_DISABLED")
+Check(kicks == 1, ("a fight starts: the looks woken at once (%d)"):format(kicks))
+Check(ns.RangeVisionHere(), "a fight starts: here at once")
+wow.Fire("PLAYER_REGEN_DISABLED")
+Check(kicks == 1, ("again with nothing changed: not woken again (%d)"):format(kicks))
+ns.RangeLooksKick = kickWas
 
 -- Melee range (the user 2026-12-02): your first melee attack on your bars
 -- (Claw here), never Auto Attack (it answers nothing for range).

@@ -109,7 +109,7 @@ ns.MakeRangeHintStylePreview = MakePreview
 -- Range Look Style opened with a look picked (its palette on Range Vision's
 -- tabs): "chevron" or a look's name (rangeLookTrail, rangeLookRippleYou ...).
 function ns.OpenRangeLookStyle(look)
-	ns.rangeLookWanted = look or "chevron"
+	ns.rangeLookWanted = look or "spell"
 	if ns.rangeLookPick and ns.PageMade and ns.PageMade("Range Hint Style") then ns.rangeLookPick(ns.rangeLookWanted) end
 	if ns.OpenOptions then ns.OpenOptions("Range Hint Style") end
 end
@@ -141,7 +141,9 @@ function ns.CreateRangeHintStylePanel(kit)
 
 	-- The look picker: every look, the chevron first (Visions/RangeLooks.lua's,
 	-- Style/Studio/Frames/RangeLooks.lua's editors).
-	local picked = "chevron"
+	-- (The Mark gone from Under you 2026-12-05: the spell icon first; a
+	-- "chevron" asked for, from older code, is it.)
+	local picked = "spell"
 	local Pick
 	local pickRow = CreateFrame("Frame", nil, content)
 	pickRow:SetSize(480, 52)
@@ -152,7 +154,7 @@ function ns.CreateRangeHintStylePanel(kit)
 	-- Icon rows by which, Style/Studio/Frames/FloatingText.lua.)
 	-- (Each under its tab's name, a heading: Style/Studio/Frames/RangeLooks.lua.)
 	local LIST = ns.RangeLookPickList and ns.RangeLookPickList()
-		or { { value = "chevron", text = L["Mark"] }, { value = "spell", text = L["Spell icon"] } }
+		or { { value = "spell", text = L["Spell icon"] } }
 	local picker = kit.Dropdown(pickRow, { get = function() return picked end, set = function(v) Pick(v) end }, LIST, 260)
 	if picker then
 		picker:SetPoint("TOPLEFT", pickLabel, "BOTTOMLEFT", 0, -6)
@@ -199,14 +201,15 @@ function ns.CreateRangeHintStylePanel(kit)
 		return made[look]
 	end
 	function Pick(look)
-		picked = look or "chevron"
-		local chevron = picked == "chevron" or picked == "spell"
+		picked = look or "spell"
+		if picked == "chevron" then picked = "spell" end
+		local chevron = picked == "spell"
 		preview:SetShown(chevron)
 		host.holder:SetShown(chevron)
 		for name, each in pairs(made) do each.box:SetShown(name == picked) end
 		if not chevron then
 			local each = Made(picked)
-			if each then each.box:Show() else picked = "chevron" Pick("chevron") return end
+			if each then each.box:Show() else picked = "spell" Pick("spell") return end
 		end
 		local was = ns.rangeLookPicked
 		ns.rangeLookPicked = picked

@@ -17890,26 +17890,27 @@ local function CreateRangeHintPanel()
 		-- out-of-range look one list; the one that plays as you come into range
 		-- a tick of its own.)
 		local CHOICE_TEXT = {
-			-- ("chevron" is Range Vision's mark, whatever shape it has: named Mark,
-			-- the user 2026-12-03; "spell", the mark as the spell's icon, a choice
-			-- of its own the same day.)
-			none = L["None"], chevron = L["Mark"], spell = L["Spell icon"], ["trail:dots"] = L["Trail of dots"],
-			["trail:chevrons"] = L["Trail of chevrons"], ["trail:arc"] = L["Arc of dots"], reticle = L["Reticle"],
+			-- ("spell", the mark as the spell's icon, a choice of its own since
+			-- 2026-12-03. Mark, Arc of dots, Warm edge, Focus pull, Top edge: gone
+			-- 2026-12-05, the user's notes; Ripple a choice, Vignette new, the
+			-- click's line a list.)
+			none = L["None"], spell = L["Spell icon"], ["trail:dots"] = L["Trail of dots"],
+			["trail:chevrons"] = L["Trail of chevrons"], reticle = L["Reticle"], ripple = L["Ripple"],
 			brackets = L["Lock-on brackets"],
-			warm = L["Warm edge"], haze = L["Focus pull"], letterbox = L["Letterbox squeeze"], top = L["Top edge"],
+			vignette = L["Vignette"], letterbox = L["Letterbox squeeze"],
 			breathe = L["Camera breathes"], lean = L["Camera leans"],
+			tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"],
 		}
 		local CHOICE_TIPS = {
 			L["What shows under you while your target is out of range. Gone in range."],
 			L["What shows on your target's nameplate while it's out of range."],
 			L["What shows round the screen's edges while your target is out of range."],
 			L["What the camera does while your target is out of range. Back in range."],
+			L["Click a nameplate: a line from your click to you, for a moment. Bolt and Lightning land with a flash."],
 		}
+		local CHOICE_LABEL = { Line = L["Line"] }
 		local TICK_TEXT = {
-			rangeLookRippleYou = { L["Ripple"], L["One ring at your feet as you come into range."] },
 			rangeLookClickRing = { L["Click ring"], L["Click a nameplate: a ring where you clicked, for a moment."] },
-			rangeLookClickLine = { L["Line"], L["Click a nameplate: a dotted line from your click to you, for a moment."] },
-			rangeLookEdgeFlash = { L["One edge flash"], L["The screen's edges flash once as you come into range."] },
 		}
 		local lookTabs = {
 			{ L["Under you"], L["Looks under your character."] },
@@ -17951,9 +17952,10 @@ local function CreateRangeHintPanel()
 		-- each in-range tick, opening Range Look Style on that look (the user,
 		-- 2026-12-02: "each setting gets its own style page with an easy link").
 		-- None picked: greyed. With Style left out: hidden (no page).
-		local LOOK_OF = { chevron = "chevron", spell = "spell", reticle = "rangeLookReticle", brackets = "rangeLookBrackets",
-			warm = "rangeLookEdgeWarm", haze = "rangeLookEdgeHaze", letterbox = "rangeLookLetterbox",
-			top = "rangeLookEdgeTop", breathe = "rangeLookBreathe", lean = "rangeLookLean" }
+		local LOOK_OF = { spell = "spell", reticle = "rangeLookReticle", ripple = "rangeLookRippleYou",
+			brackets = "rangeLookBrackets", vignette = "rangeLookVignette", letterbox = "rangeLookLetterbox",
+			breathe = "rangeLookBreathe", lean = "rangeLookLean",
+			tracer = "rangeLookClickLine", bolt = "rangeLookClickLine", lightning = "rangeLookClickLine" }
 		local function LookOf(value)
 			value = tostring(value)
 			if value:sub(1, 6) == "trail:" then return "rangeLookTrail" end
@@ -17981,7 +17983,7 @@ local function CreateRangeHintPanel()
 		local last = {}
 		for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do
 			local host = lookHosts[c.tab]
-			local label = Label(host, "GameFontHighlight", L["Out of range"])
+			local label = Label(host, "GameFontHighlight", CHOICE_LABEL[c.label] or L["Out of range"])
 			label:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
 			local list = {}
 			for _, value in ipairs(c.list) do list[#list + 1] = { value = value, text = CHOICE_TEXT[value] or value } end

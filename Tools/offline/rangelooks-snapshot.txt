@@ -1,16 +1,16 @@
-== chevron @ two steps out
+== spell icon @ two steps out
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=1.000
-== chevron @ one step out
+== spell icon @ one step out
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=1.000
-== chevron @ arrive
+== spell icon @ arrive
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.571
-== chevron @ in range
+== spell icon @ in range
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== chevron @ gone
+== spell icon @ gone
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
 == trail dots @ two steps out
@@ -59,44 +59,44 @@ mark: a=0.000
 == trail chevrons @ gone
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== trail arc @ two steps out
+== trail one chevron @ two steps out
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-pip1: tex=RangeArt_dot_normal_core coord=0 1 0 1 color=0.940 0.540 0.310 nil w=36.000 h=24.000 a=1.000 at=CENTER>you:CENTER 43.571,27.805
-pip1Rim: tex=RangeArt_dot_normal_rim coord=0 1 0 1 a=1.000 at=all>?
-pip2: tex=RangeArt_dot_normal_core coord=0 1 0 1 color=0.940 0.540 0.310 nil w=36.000 h=24.000 a=0.880 at=CENTER>you:CENTER 15.265,31.522
-pip2Rim: tex=RangeArt_dot_normal_rim coord=0 1 0 1 a=0.880 at=all>?
-== trail arc @ one step out
+pip1: tex=RangeArt_chevron_normal_core coord=0 1 1 0 color=0.940 0.540 0.310 nil w=36.000 h=36.000 a=1.000 at=CENTER>you:CENTER 0.000,30.000
+pip1Rim: tex=RangeArt_chevron_normal_rim coord=0 1 1 0 a=1.000 at=all>?
+== trail one chevron @ one step out
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-pip1: tex=RangeArt_dot_normal_core coord=0 1 0 1 color=0.940 0.540 0.310 nil w=36.000 h=24.000 a=1.000 at=CENTER>you:CENTER 43.571,27.805
-pip1Rim: tex=RangeArt_dot_normal_rim coord=0 1 0 1 a=1.000 at=all>?
-== trail arc @ arrive
+pip1: tex=RangeArt_chevron_normal_core coord=0 1 1 0 color=0.940 0.540 0.310 nil w=36.000 h=36.000 a=1.000 at=CENTER>you:CENTER 0.000,30.000
+pip1Rim: tex=RangeArt_chevron_normal_rim coord=0 1 1 0 a=1.000 at=all>?
+== trail one chevron @ arrive
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-pip1: tex=RangeArt_dot_normal_core coord=0 1 0 1 color=0.940 0.540 0.310 nil w=36.000 h=24.000 a=0.250 at=CENTER>you:CENTER 43.571,27.805
-pip1Rim: tex=RangeArt_dot_normal_rim coord=0 1 0 1 a=0.250 at=all>?
-== trail arc @ in range
+pip1: tex=RangeArt_chevron_normal_core coord=0 1 1 0 color=0.940 0.540 0.310 nil w=36.000 h=36.000 a=0.250 at=CENTER>you:CENTER 0.000,30.000
+pip1Rim: tex=RangeArt_chevron_normal_rim coord=0 1 1 0 a=0.250 at=all>?
+== trail one chevron @ in range
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== trail arc @ gone
+== trail one chevron @ gone
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== ripple under you @ two steps out
+== ripple @ two steps out
 camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=1.000
-== ripple under you @ one step out
+mark: a=0.000
+== ripple @ one step out
 camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=1.000
-== ripple under you @ arrive
+mark: a=0.000
+ringYou1: tex=RangeArt_ring_bold_core color=0.940 0.540 0.310 nil w=173.333 h=55.467 a=0.333 at=CENTER>?:CENTER 0.000,-6.000
+ringYou1Rim: tex=RangeArt_ring_bold_rim a=0.333 at=all>?
+== ripple @ arrive
 camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.571
+mark: a=0.000
 ringYou1: tex=RangeArt_ring_bold_core color=0.940 0.540 0.310 nil w=62.222 h=19.911 a=0.889 at=CENTER>?:CENTER 0.000,-6.000
 ringYou1Rim: tex=RangeArt_ring_bold_rim a=0.889 at=all>?
-== ripple under you @ in range
+== ripple @ in range
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== ripple under you @ gone
+== ripple @ gone
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
 == brackets @ two steps out
@@ -138,49 +138,43 @@ mark: a=0.000
 == brackets @ gone
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== warm edge @ two steps out
+== vignette @ two steps out
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-warmBOTTOM: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.600 > 0.940 0.540 0.310 0.000 h=69.120 a=1.000 at=BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmLEFT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.600 > 0.940 0.540 0.310 0.000 w=69.120 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000
-warmRIGHT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.600 w=69.120 a=1.000 at=TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmTOP: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.600 h=69.120 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000
-== warm edge @ one step out
+vignette:bottom: tex=Vignette coord=0 0 0 1 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:bottomLeft: tex=Vignette coord=1 0 0 1 color=0.000 0.000 0.000 0.736 w=35.000 h=268.800 a=1.000 at=BOTTOMLEFT>parent:BOTTOMLEFT 0.000,0.000
+vignette:bottomRight: tex=Vignette coord=0 1 0 1 color=0.000 0.000 0.000 0.736 w=35.000 h=268.800 a=1.000 at=BOTTOMRIGHT>parent:BOTTOMRIGHT 0.000,0.000
+vignette:left: tex=Vignette coord=1 0 0 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:right: tex=Vignette coord=0 1 0 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:top: tex=Vignette coord=0 0 1 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:topLeft: tex=Vignette coord=1 0 1 0 color=0.000 0.000 0.000 0.736 w=35.000 h=268.800 a=1.000 at=TOPLEFT>parent:TOPLEFT 0.000,0.000
+vignette:topRight: tex=Vignette coord=0 1 1 0 color=0.000 0.000 0.000 0.736 w=35.000 h=268.800 a=1.000 at=TOPRIGHT>parent:TOPRIGHT 0.000,0.000
+== vignette @ one step out
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-warmBOTTOM: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.600 > 0.940 0.540 0.310 0.000 h=42.240 a=1.000 at=BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmLEFT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.600 > 0.940 0.540 0.310 0.000 w=42.240 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000
-warmRIGHT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.600 w=42.240 a=1.000 at=TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmTOP: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.600 h=42.240 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000
-== warm edge @ arrive
+vignette:bottom: tex=Vignette coord=0 0 0 1 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:bottomLeft: tex=Vignette coord=1 0 0 1 color=0.000 0.000 0.000 0.736 w=23.625 h=181.440 a=1.000 at=BOTTOMLEFT>parent:BOTTOMLEFT 0.000,0.000
+vignette:bottomRight: tex=Vignette coord=0 1 0 1 color=0.000 0.000 0.000 0.736 w=23.625 h=181.440 a=1.000 at=BOTTOMRIGHT>parent:BOTTOMRIGHT 0.000,0.000
+vignette:left: tex=Vignette coord=1 0 0 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:right: tex=Vignette coord=0 1 0 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:top: tex=Vignette coord=0 0 1 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:topLeft: tex=Vignette coord=1 0 1 0 color=0.000 0.000 0.000 0.736 w=23.625 h=181.440 a=1.000 at=TOPLEFT>parent:TOPLEFT 0.000,0.000
+vignette:topRight: tex=Vignette coord=0 1 1 0 color=0.000 0.000 0.000 0.736 w=23.625 h=181.440 a=1.000 at=TOPRIGHT>parent:TOPRIGHT 0.000,0.000
+== vignette @ arrive
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-warmBOTTOM: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.150 > 0.940 0.540 0.310 0.000 h=22.080 a=1.000 at=BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmLEFT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.150 > 0.940 0.540 0.310 0.000 w=22.080 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000
-warmRIGHT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.150 w=22.080 a=1.000 at=TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmTOP: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.150 h=22.080 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000
-== warm edge @ in range
+vignette:bottom: tex=Vignette coord=0 0 0 1 color=0.000 0.000 0.000 0.184 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:bottomLeft: tex=Vignette coord=1 0 0 1 color=0.000 0.000 0.000 0.184 w=15.094 h=115.920 a=1.000 at=BOTTOMLEFT>parent:BOTTOMLEFT 0.000,0.000
+vignette:bottomRight: tex=Vignette coord=0 1 0 1 color=0.000 0.000 0.000 0.184 w=15.094 h=115.920 a=1.000 at=BOTTOMRIGHT>parent:BOTTOMRIGHT 0.000,0.000
+vignette:left: tex=Vignette coord=1 0 0 0 color=0.000 0.000 0.000 0.184 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:right: tex=Vignette coord=0 1 0 0 color=0.000 0.000 0.000 0.184 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:top: tex=Vignette coord=0 0 1 0 color=0.000 0.000 0.000 0.184 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:topLeft: tex=Vignette coord=1 0 1 0 color=0.000 0.000 0.000 0.184 w=15.094 h=115.920 a=1.000 at=TOPLEFT>parent:TOPLEFT 0.000,0.000
+vignette:topRight: tex=Vignette coord=0 1 1 0 color=0.000 0.000 0.000 0.184 w=15.094 h=115.920 a=1.000 at=TOPRIGHT>parent:TOPRIGHT 0.000,0.000
+== vignette @ in range
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== warm edge @ gone
-camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.000
-== haze @ two steps out
-camera: zoom 10.00, lean 0 0.7 0.3
-haze: tex=Focus color=0.920 0.880 0.970 nil a=0.800 at=all>parent
-mark: a=0.000
-== haze @ one step out
-camera: zoom 10.00, lean 0 0.7 0.3
-haze: tex=Focus color=0.920 0.880 0.970 nil a=0.400 at=all>parent
-mark: a=0.000
-== haze @ arrive
-camera: zoom 10.00, lean 0 0.7 0.3
-haze: tex=Focus color=0.920 0.880 0.970 nil a=0.100 at=all>parent
-mark: a=0.000
-== haze @ in range
-camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.000
-== haze @ gone
+== vignette @ gone
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
 == letterbox @ two steps out
@@ -231,43 +225,6 @@ mark: a=0.000
 == letterbox feathered @ gone
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== top edge @ two steps out
-camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.000
-topGlow: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.650 h=99.840 a=1.000 at=TOPLEFT>parent:TOPLEFT 0.000,0.000; TOPRIGHT>parent:TOPRIGHT 0.000,0.000
-== top edge @ one step out
-camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.000
-topGlow: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.650 h=69.120 a=1.000 at=TOPLEFT>parent:TOPLEFT 0.000,0.000; TOPRIGHT>parent:TOPRIGHT 0.000,0.000
-== top edge @ arrive
-camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.000
-topGlow: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.163 h=46.080 a=1.000 at=TOPLEFT>parent:TOPLEFT 0.000,0.000; TOPRIGHT>parent:TOPRIGHT 0.000,0.000
-== top edge @ in range
-camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.000
-== top edge @ gone
-camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.000
-== edge flash @ two steps out
-camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.000
-== edge flash @ one step out
-camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.000
-== edge flash @ arrive
-camera: zoom 10.00, lean 0 0.7 0.3
-flashBOTTOM: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.525 > 0.940 0.540 0.310 0.000 h=115.200 a=1.000 at=BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-flashLEFT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.525 > 0.940 0.540 0.310 0.000 w=115.200 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000
-flashRIGHT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.525 w=115.200 a=1.000 at=TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-flashTOP: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.525 h=115.200 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000
-mark: a=0.000
-== edge flash @ in range
-camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.000
-== edge flash @ gone
-camera: zoom 10.00, lean 0 0.7 0.3
-mark: a=0.000
 == breathe @ two steps out
 camera: zoom 11.50, lean 0 0.7 0.3
 mark: a=0.000
@@ -298,37 +255,105 @@ mark: a=0.000
 == lean @ gone
 camera: zoom 10.00, lean 1 0.00 0.00
 mark: a=0.000
-== click line @ click
-camera: zoom 10.00, lean 0 0.7 0.3
-click10: tex=Streak color=0.940 0.540 0.310 nil w=30.000 h=4.500 rot=-1.768 blend=ADD a=0.250 at=CENTER>clickLayer:BOTTOMLEFT 120.157,360.318
-click11: tex=Streak color=0.940 0.540 0.310 nil w=30.000 h=3.667 rot=-1.768 blend=ADD a=0.167 at=CENTER>clickLayer:BOTTOMLEFT 123.279,375.909
-click12: tex=Streak color=0.940 0.540 0.310 nil w=30.000 h=2.833 rot=-1.768 blend=ADD a=0.083 at=CENTER>clickLayer:BOTTOMLEFT 126.402,391.500
-click1: tex=Streak color=0.940 0.540 0.310 nil w=46.000 h=16.000 rot=-1.768 blend=ADD a=1.000 at=CENTER>clickLayer:BOTTOMLEFT 92.056,220.000
-click2: tex=Streak color=0.940 0.540 0.310 nil w=30.000 h=11.167 rot=-1.768 blend=ADD a=0.917 at=CENTER>clickLayer:BOTTOMLEFT 95.178,235.591
-click3: tex=Streak color=0.940 0.540 0.310 nil w=30.000 h=10.333 rot=-1.768 blend=ADD a=0.833 at=CENTER>clickLayer:BOTTOMLEFT 98.301,251.182
-click4: tex=Streak color=0.940 0.540 0.310 nil w=30.000 h=9.500 rot=-1.768 blend=ADD a=0.750 at=CENTER>clickLayer:BOTTOMLEFT 101.423,266.773
-click5: tex=Streak color=0.940 0.540 0.310 nil w=30.000 h=8.667 rot=-1.768 blend=ADD a=0.667 at=CENTER>clickLayer:BOTTOMLEFT 104.545,282.364
-click6: tex=Streak color=0.940 0.540 0.310 nil w=30.000 h=7.833 rot=-1.768 blend=ADD a=0.583 at=CENTER>clickLayer:BOTTOMLEFT 107.668,297.955
-click7: tex=Streak color=0.940 0.540 0.310 nil w=30.000 h=7.000 rot=-1.768 blend=ADD a=0.500 at=CENTER>clickLayer:BOTTOMLEFT 110.790,313.545
-click8: tex=Streak color=0.940 0.540 0.310 nil w=30.000 h=6.167 rot=-1.768 blend=ADD a=0.417 at=CENTER>clickLayer:BOTTOMLEFT 113.912,329.136
-click9: tex=Streak color=0.940 0.540 0.310 nil w=30.000 h=5.333 rot=-1.768 blend=ADD a=0.333 at=CENTER>clickLayer:BOTTOMLEFT 117.035,344.727
-mark: a=0.000
-== click line @ two steps out
+== click tracer @ click
+beamCore1: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.417
+beamCore2: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.533
+beamCore3: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.650
+beamCore4: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.767
+beamCore5: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.883
+beamCore6: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=1.000
+beamGlow1: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.312
+beamGlow2: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.400
+beamGlow3: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.487
+beamGlow4: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.575
+beamGlow5: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.662
+beamGlow6: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.750
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== click line @ one step out
+== click tracer @ two steps out
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== click line @ arrive
+== click tracer @ one step out
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== click line @ in range
+== click tracer @ arrive
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== click line @ gone
+== click tracer @ in range
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== brackets, warm edge, trail @ two steps out
+== click tracer @ gone
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click bolt @ click
+beamCore1: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.417
+beamCore2: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.533
+beamCore3: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.650
+beamCore4: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.767
+beamCore5: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=0.883
+beamCore6: tex=Beam color=0.982 0.862 0.793 nil blend=ADD a=1.000
+beamGlow1: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.312
+beamGlow2: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.400
+beamGlow3: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.487
+beamGlow4: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.575
+beamGlow5: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.662
+beamGlow6: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.750
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click bolt @ two steps out
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click bolt @ one step out
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click bolt @ arrive
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click bolt @ in range
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click bolt @ gone
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click lightning @ click
+beamCore10: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.098
+beamCore11: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.140
+beamCore12: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.098
+beamCore1: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
+beamCore2: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
+beamCore3: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
+beamCore4: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
+beamCore5: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
+beamCore6: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.280
+beamCore9: tex=Beam color=0.991 0.931 0.896 nil blend=ADD a=0.140
+beamGlow10: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.042
+beamGlow11: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.063
+beamGlow12: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.042
+beamGlow1: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
+beamGlow2: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
+beamGlow3: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
+beamGlow4: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
+beamGlow5: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
+beamGlow6: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.140
+beamGlow9: tex=Beam color=0.940 0.540 0.310 nil blend=ADD a=0.063
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click lightning @ two steps out
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click lightning @ one step out
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click lightning @ arrive
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click lightning @ in range
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== click lightning @ gone
+camera: zoom 10.00, lean 0 0.7 0.3
+mark: a=0.000
+== brackets, vignette, trail @ two steps out
 camera: zoom 10.00, lean 0 0.7 0.3
 corner1: tex=RangeArt_corner_thin_core coord=0 1 0 1 color=0.940 0.540 0.310 nil w=12.000 h=12.000 a=0.950 at=TOPLEFT>plateHolder:TOPLEFT -24.000,14.800
 corner1Rim: tex=RangeArt_corner_thin_rim coord=0 1 0 1 a=0.950 at=all>?
@@ -343,11 +368,15 @@ pip1: tex=RangeArt_dot_normal_core coord=0 1 0 1 color=0.940 0.540 0.310 nil w=3
 pip1Rim: tex=RangeArt_dot_normal_rim coord=0 1 0 1 a=1.000 at=all>?
 pip2: tex=RangeArt_dot_normal_core coord=0 1 0 1 color=0.940 0.540 0.310 nil w=25.500 h=25.500 a=0.880 at=CENTER>you:CENTER 0.000,48.000
 pip2Rim: tex=RangeArt_dot_normal_rim coord=0 1 0 1 a=0.880 at=all>?
-warmBOTTOM: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.600 > 0.940 0.540 0.310 0.000 h=69.120 a=1.000 at=BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmLEFT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.600 > 0.940 0.540 0.310 0.000 w=69.120 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000
-warmRIGHT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.600 w=69.120 a=1.000 at=TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmTOP: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.600 h=69.120 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000
-== brackets, warm edge, trail @ one step out
+vignette:bottom: tex=Vignette coord=0 0 0 1 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:bottomLeft: tex=Vignette coord=1 0 0 1 color=0.000 0.000 0.000 0.736 w=35.000 h=268.800 a=1.000 at=BOTTOMLEFT>parent:BOTTOMLEFT 0.000,0.000
+vignette:bottomRight: tex=Vignette coord=0 1 0 1 color=0.000 0.000 0.000 0.736 w=35.000 h=268.800 a=1.000 at=BOTTOMRIGHT>parent:BOTTOMRIGHT 0.000,0.000
+vignette:left: tex=Vignette coord=1 0 0 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:right: tex=Vignette coord=0 1 0 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:top: tex=Vignette coord=0 0 1 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:topLeft: tex=Vignette coord=1 0 1 0 color=0.000 0.000 0.000 0.736 w=35.000 h=268.800 a=1.000 at=TOPLEFT>parent:TOPLEFT 0.000,0.000
+vignette:topRight: tex=Vignette coord=0 1 1 0 color=0.000 0.000 0.000 0.736 w=35.000 h=268.800 a=1.000 at=TOPRIGHT>parent:TOPRIGHT 0.000,0.000
+== brackets, vignette, trail @ one step out
 camera: zoom 10.00, lean 0 0.7 0.3
 corner1: tex=RangeArt_corner_thin_core coord=0 1 0 1 color=0.940 0.540 0.310 nil w=12.000 h=12.000 a=0.950 at=TOPLEFT>plateHolder:TOPLEFT -15.000,9.400
 corner1Rim: tex=RangeArt_corner_thin_rim coord=0 1 0 1 a=0.950 at=all>?
@@ -360,11 +389,15 @@ corner4Rim: tex=RangeArt_corner_thin_rim coord=1 0 1 0 a=0.950 at=all>?
 mark: a=0.000
 pip1: tex=RangeArt_dot_normal_core coord=0 1 0 1 color=0.940 0.540 0.310 nil w=30.000 h=30.000 a=1.000 at=CENTER>you:CENTER 0.000,30.000
 pip1Rim: tex=RangeArt_dot_normal_rim coord=0 1 0 1 a=1.000 at=all>?
-warmBOTTOM: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.600 > 0.940 0.540 0.310 0.000 h=42.240 a=1.000 at=BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmLEFT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.600 > 0.940 0.540 0.310 0.000 w=42.240 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000
-warmRIGHT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.600 w=42.240 a=1.000 at=TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmTOP: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.600 h=42.240 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000
-== brackets, warm edge, trail @ arrive
+vignette:bottom: tex=Vignette coord=0 0 0 1 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:bottomLeft: tex=Vignette coord=1 0 0 1 color=0.000 0.000 0.000 0.736 w=23.625 h=181.440 a=1.000 at=BOTTOMLEFT>parent:BOTTOMLEFT 0.000,0.000
+vignette:bottomRight: tex=Vignette coord=0 1 0 1 color=0.000 0.000 0.000 0.736 w=23.625 h=181.440 a=1.000 at=BOTTOMRIGHT>parent:BOTTOMRIGHT 0.000,0.000
+vignette:left: tex=Vignette coord=1 0 0 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:right: tex=Vignette coord=0 1 0 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:top: tex=Vignette coord=0 0 1 0 color=0.000 0.000 0.000 0.736 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:topLeft: tex=Vignette coord=1 0 1 0 color=0.000 0.000 0.000 0.736 w=23.625 h=181.440 a=1.000 at=TOPLEFT>parent:TOPLEFT 0.000,0.000
+vignette:topRight: tex=Vignette coord=0 1 1 0 color=0.000 0.000 0.000 0.736 w=23.625 h=181.440 a=1.000 at=TOPRIGHT>parent:TOPRIGHT 0.000,0.000
+== brackets, vignette, trail @ arrive
 camera: zoom 10.00, lean 0 0.7 0.3
 corner1: tex=RangeArt_corner_thin_core coord=0 1 0 1 color=0.940 0.540 0.310 nil w=12.000 h=12.000 a=0.831 at=TOPLEFT>plateHolder:TOPLEFT -8.250,5.350
 corner1Rim: tex=RangeArt_corner_thin_rim coord=0 1 0 1 a=0.831 at=all>?
@@ -374,22 +407,20 @@ corner3: tex=RangeArt_corner_thin_core coord=0 1 1 0 color=0.940 0.540 0.310 nil
 corner3Rim: tex=RangeArt_corner_thin_rim coord=0 1 1 0 a=0.831 at=all>?
 corner4: tex=RangeArt_corner_thin_core coord=1 0 1 0 color=0.940 0.540 0.310 nil w=12.000 h=12.000 a=0.831 at=BOTTOMRIGHT>plateHolder:BOTTOMRIGHT 8.250,-5.350
 corner4Rim: tex=RangeArt_corner_thin_rim coord=1 0 1 0 a=0.831 at=all>?
-flashBOTTOM: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.525 > 0.940 0.540 0.310 0.000 h=115.200 a=1.000 at=BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-flashLEFT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.525 > 0.940 0.540 0.310 0.000 w=115.200 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000
-flashRIGHT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.525 w=115.200 a=1.000 at=TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-flashTOP: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.525 h=115.200 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000
 mark: a=0.000
 pip1: tex=RangeArt_dot_normal_core coord=0 1 0 1 color=0.940 0.540 0.310 nil w=30.000 h=30.000 a=0.250 at=CENTER>you:CENTER 0.000,30.000
 pip1Rim: tex=RangeArt_dot_normal_rim coord=0 1 0 1 a=0.250 at=all>?
-ringYou1: tex=RangeArt_ring_bold_core color=0.940 0.540 0.310 nil w=62.222 h=19.911 a=0.889 at=CENTER>?:CENTER 0.000,-6.000
-ringYou1Rim: tex=RangeArt_ring_bold_rim a=0.889 at=all>?
-warmBOTTOM: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.150 > 0.940 0.540 0.310 0.000 h=22.080 a=1.000 at=BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmLEFT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.150 > 0.940 0.540 0.310 0.000 w=22.080 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; BOTTOMLEFT>CinematicRangeEdge:BOTTOMLEFT 0.000,0.000
-warmRIGHT: tex=WHITE8X8 gradient=HORIZONTAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.150 w=22.080 a=1.000 at=TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>CinematicRangeEdge:BOTTOMRIGHT 0.000,0.000
-warmTOP: tex=WHITE8X8 gradient=VERTICAL 0.940 0.540 0.310 0.000 > 0.940 0.540 0.310 0.150 h=22.080 a=1.000 at=TOPLEFT>CinematicRangeEdge:TOPLEFT 0.000,0.000; TOPRIGHT>CinematicRangeEdge:TOPRIGHT 0.000,0.000
-== brackets, warm edge, trail @ in range
+vignette:bottom: tex=Vignette coord=0 0 0 1 color=0.000 0.000 0.000 0.184 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:bottomLeft: tex=Vignette coord=1 0 0 1 color=0.000 0.000 0.000 0.184 w=15.094 h=115.920 a=1.000 at=BOTTOMLEFT>parent:BOTTOMLEFT 0.000,0.000
+vignette:bottomRight: tex=Vignette coord=0 1 0 1 color=0.000 0.000 0.000 0.184 w=15.094 h=115.920 a=1.000 at=BOTTOMRIGHT>parent:BOTTOMRIGHT 0.000,0.000
+vignette:left: tex=Vignette coord=1 0 0 0 color=0.000 0.000 0.000 0.184 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:right: tex=Vignette coord=0 1 0 0 color=0.000 0.000 0.000 0.184 a=1.000 at=TOPLEFT>?:BOTTOMLEFT 0.000,0.000; BOTTOMRIGHT>?:TOPRIGHT 0.000,0.000
+vignette:top: tex=Vignette coord=0 0 1 0 color=0.000 0.000 0.000 0.184 a=1.000 at=TOPLEFT>?:TOPRIGHT 0.000,0.000; BOTTOMRIGHT>?:BOTTOMLEFT 0.000,0.000
+vignette:topLeft: tex=Vignette coord=1 0 1 0 color=0.000 0.000 0.000 0.184 w=15.094 h=115.920 a=1.000 at=TOPLEFT>parent:TOPLEFT 0.000,0.000
+vignette:topRight: tex=Vignette coord=0 1 1 0 color=0.000 0.000 0.000 0.184 w=15.094 h=115.920 a=1.000 at=TOPRIGHT>parent:TOPRIGHT 0.000,0.000
+== brackets, vignette, trail @ in range
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000
-== brackets, warm edge, trail @ gone
+== brackets, vignette, trail @ gone
 camera: zoom 10.00, lean 0 0.7 0.3
 mark: a=0.000

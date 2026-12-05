@@ -23,9 +23,11 @@ inside, any mix on at once:
 
 | Tab | Looks (setting) | Default |
 |---|---|---|
-| Under you | Chevron and name, today's mark (rangeLookMark) | on |
-| | Trail (rangeLookTrail) + its shape (rangeLookTrailShape: dots, chevrons, arc) | off |
-| | Ripple under you (rangeLookRippleYou) | off |
+| Under you | ~~Mark (rangeLookMark)~~ | removed 2026-12-05 |
+| | Spell icon (rangeLookSpell) | off |
+| | Trail (rangeLookTrail): dots or chevrons (arc removed 2026-12-05) | chevrons, 1 mark |
+| | Reticle (rangeLookReticle) | off |
+| | Ripple (rangeLookRippleYou): a choice since 2026-12-05, was a tick | off |
 | Nameplate | Lock-on brackets (rangeLookBrackets) | off |
 | | ~~Name warms up, Hanging dots, Dotted underline, Dim the nameplate, Ripple on the nameplate~~ | removed |
 
@@ -35,13 +37,23 @@ px wide over the bar; sized round the plate (the round ring art stretched flat)
 it read as a fat-ended ellipse, "visually this looks terrible". A saved pick of
 one of the four is brackets now (Migrations.lua, ns.RangePlateLooksTrim). Don't
 bring them back without the user asking.
-| Screen edge | Warm edge (rangeLookEdgeWarm) | off |
-| | Focus pull (rangeLookEdgeHaze) | off |
+| Screen edge | Vignette (rangeLookVignette, new 2026-12-05) | off |
 | | Letterbox squeeze (rangeLookLetterbox) | off |
-| | Top edge (rangeLookEdgeTop) | off |
-| | One edge flash (rangeLookEdgeFlash) | off |
+| | ~~Warm edge, Focus pull, Top edge, One edge flash~~ | removed 2026-12-05 |
 | Camera | Camera breathes (rangeLookBreathe) | off |
 | | Camera leans (rangeLookLean) | off |
+| Click | Line list (rangeLookClick: None, Tracer, Bolt, Lightning) | None |
+| | Click ring (rangeLookClickRing) | off |
+
+Trimmed 2026-12-05 (the user's notes): Under you lost Mark ("if a player
+wants they can use trail of chevron and style it to have 1") and Arc of dots;
+its default is Trail of chevrons with Most marks 1; Ripple is one of its
+choices, rings pulsing under you while out of range (the gap shorter the
+closer you are) and one more coming in. Screen edge: one soft vignette and
+the letterbox ("these all look bad"). Click: the line a list, only Tracer,
+Bolt and Lightning; Lightning rebuilt (a leader, three strokes, forks; it
+"looks a bit fake"). Saved picks moved by Migrations.lua's
+ns.RangeLooksTrim. Don't bring the removed looks back without the user asking.
 
 Footprints: dropped (the user). Center dot tint, sound: not in.
 

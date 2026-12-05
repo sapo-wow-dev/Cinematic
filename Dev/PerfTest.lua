@@ -2137,16 +2137,17 @@ ns.TestKit.Define({
 				local stage = ns.RangeLookPreview(holder, 480, "rangeLookTrail")
 				stage:SetPoint("TOPLEFT", holder, "TOPLEFT")
 				stage:SetScript("OnUpdate", nil) -- (stepped here only)
+				-- (2026-12-05: the vignette in place of the warm edge, focus pull, top
+				-- edge and edge flash; the ripple pulses out of range too.)
 				local LOOKS = {
-					{ "rangeLookTrail", 1.65 }, { "rangeLookRippleYou", 4.3 }, { "rangeLookBrackets", 1.65 },
-					{ "rangeLookEdgeWarm", 1.65 },
-					{ "rangeLookEdgeHaze", 1.65 }, { "rangeLookLetterbox", 1.65 }, { "rangeLookEdgeTop", 1.65 },
-					{ "rangeLookEdgeFlash", 4.3 }, { "rangeLookClickLine", 0.45 },
+					{ "rangeLookTrail", 1.65 }, { "rangeLookRippleYou", 1.65 }, { "rangeLookRippleYou", 4.3, "-in" },
+					{ "rangeLookBrackets", 1.65 }, { "rangeLookVignette", 1.65 }, { "rangeLookLetterbox", 1.65 },
+					{ "rangeLookClickLine", 0.45 },
 				}
 				for _, each in ipairs(LOOKS) do
 					local look, at = each[1], each[2]
 					stage:SetLook(look)
-					Bench(r, "range-" .. look, look .. "'s draw alone (a preview's frame)", function() stage.Step(0.01) end,
+					Bench(r, "range-" .. look .. (each[3] or ""), look .. "'s draw alone (a preview's frame)", function() stage.Step(0.01) end,
 						{ before = function() stage:Seek(at) end })
 				end
 				stage:Hide()

@@ -22,7 +22,7 @@ local L = ns.L
 local TABS = { L["Under you"], L["Nameplate"], L["Screen edge"], L["Camera"], L["Click"] }
 local list = ns.RangeLookPickList()
 local heads, tab, seen, order = {}, nil, {}, {}
-local LOOK_TAB = { chevron = 1, spell = 1 }
+local LOOK_TAB = { spell = 1 }
 for i, entry in ipairs(list) do
 	if entry.title then
 		heads[#heads + 1] = entry.title
@@ -40,7 +40,9 @@ for i, entry in ipairs(list) do
 end
 Check("headings: the five tabs, in order", table.concat(heads, "|") == table.concat(TABS, "|"), table.concat(heads, "|"))
 for _, each in ipairs(ns.RANGE_LOOK_ORDER) do Check(each[2] .. " listed", seen[each[1]]) end
-Check("Mark first", order[1] == "chevron", order[1])
+-- (The Mark gone from Under you 2026-12-05: the spell icon first.)
+Check("Spell icon first", order[1] == "spell", order[1])
+Check("no Mark", not seen.chevron)
 
 -- The dropdown: a title entry is a heading row, the rest radios (stand-in menu).
 local rows = {}
@@ -63,7 +65,7 @@ if Dropdown then
 		function d:GenerateMenu() end
 		return true, d
 	end
-	local made = Dropdown(UIParent, { get = function() return "chevron" end, set = function() end }, list, 260)
+	local made = Dropdown(UIParent, { get = function() return "spell" end, set = function() end }, list, 260)
 	ns.MenuDropdown = realMenuDropdown
 	local radios, titles = 0, 0
 	for _, row in ipairs(rows) do

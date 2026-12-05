@@ -318,15 +318,20 @@ function env.Regions()
 	for i, t in ipairs(F.retRows) do Add("retRow" .. i, t, "rangeLookReticle") end
 	Add("retGlint", F.retGlint, "rangeLookReticle")
 	for i, t in ipairs(F.corners) do Add("corner" .. i, t, "rangeLookBrackets") end
-	for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do Add("warm" .. side, F.warm[side], "rangeLookEdgeWarm") end
-	Add("haze", F.haze, "rangeLookEdgeHaze")
+	-- (The vignette since 2026-12-05: Warm edge, Focus pull, Top edge and One
+	-- edge flash gone, the user's notes.)
+	for _, part in ipairs({ "topLeft", "topRight", "bottomLeft", "bottomRight", "top", "bottom", "left", "right" }) do
+		Add("vignette:" .. part, F.vignette[part], "rangeLookVignette")
+	end
 	Add("barTop", F.barTop, "rangeLookLetterbox")
 	Add("barBottom", F.barBottom, "rangeLookLetterbox")
 	Add("featherTop", F.featherTop, "rangeLookLetterbox")
 	Add("featherBottom", F.featherBottom, "rangeLookLetterbox")
-	Add("topGlow", F.topGlow, "rangeLookEdgeTop")
-	for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do Add("flash" .. side, F.flashEdges[side], "rangeLookEdgeFlash") end
-	for i, t in ipairs(F.clickDots) do Add("click" .. i, t, "rangeLookClickLine") end
+	-- (The line: beams of Lines since 2026-12-04; the sprites gone 2026-12-05.)
+	for i, seg in ipairs(F.clickBeams or {}) do
+		Add("beamGlow" .. i, seg.glow, "rangeLookClickLine")
+		Add("beamCore" .. i, seg.core, "rangeLookClickLine")
+	end
 	Add("clickRing", F.clickRing, "rangeLookClickRing") -- (its own look and style since 2026-12-03)
 	env.names[env.RH.frame] = "rangeHint"
 	env.names[env.RH.mark] = "mark"
@@ -354,8 +359,7 @@ end
 function env.Only(...)
 	local db = ns.db
 	db.rangeLookYou, db.rangeLookPlate, db.rangeLookEdge, db.rangeLookCamera = "none", "none", "none", "none"
-	db.rangeLookRippleYou, db.rangeLookEdgeFlash, db.rangeLookClickLine = false, false, false
-	db.rangeLookClickRing = false
+	db.rangeLookClick, db.rangeLookClickRing = "none", false
 	for _, name in ipairs({ ... }) do
 		local look, shape = name:match("^([^:]+):?(.*)$")
 		ns.RangeLookSet(look, true, shape ~= "" and shape or nil)

@@ -69,7 +69,8 @@ local db = ns.db
 db.handleRangeHint, db.handleFrames = true, true
 db.rangeHintSpellMAGE = 116
 db.styleGeneral, db.rangeHintStyle = true, true
-db.rangeLookYou, db.rangeLookPlate, db.rangeLookEdge = "none", "none", "warm"
+-- (The vignette: the edge look since 2026-12-05, the warm edge gone.)
+db.rangeLookYou, db.rangeLookPlate, db.rangeLookEdge = "none", "none", "vignette"
 ns.BumpSettings()
 RH.frame:Show()
 ns.RangeLooksRefresh()
@@ -85,8 +86,14 @@ local function Track(t)
 		self._a, self._r = strong.a, strong.r
 	end
 	t.Hide = function(self) self._a = 0 end
+	-- (The vignette's strength: its vertex color's alpha, and shown or not.)
+	t.SetVertexColor = function(self, r, _, _, a)
+		self._r = r
+		if a then self._a = a end
+	end
+	t.SetShown = function(self, on) if not on then self._a = 0 end end
 end
-for _, t in pairs(F.warm) do Track(t) end
+for _, t in pairs(F.vignette) do Track(t) end
 for _, t in ipairs(F.pips) do Track(t) end
 target.exists = true
 wow.Fire("PLAYER_TARGET_CHANGED")
@@ -96,16 +103,16 @@ clock.Advance(4)
 -- under you, the looks' easing (k).
 local function Shows(name)
 	local s = RL.State()
-	local warmA, warmR, lit = 0, "-", 0
-	for _, t in pairs(F.warm) do
-		warmA = math.max(warmA, t._a or 0)
-		if t._r then warmR = ("%.2f"):format(t._r) end
+	local edgeA, edgeR, lit = 0, "-", 0
+	for _, t in pairs(F.vignette) do
+		edgeA = math.max(edgeA, t._a or 0)
+		if t._r then edgeR = ("%.2f"):format(t._r) end
 	end
 	for _, t in ipairs(F.pips) do if (t._a or 0) > 0.5 then lit = lit + 1 end end
-	clock.Obs(name, ("edge %s alpha %.2f color %s, trail dots %d, k %.2f"):format(tostring(s.edgeShown), warmA,
-		warmR, lit, s.k or 0))
+	clock.Obs(name, ("edge %s alpha %.2f color %s, trail dots %d, k %.2f"):format(tostring(s.edgeShown), edgeA,
+		edgeR, lit, s.k or 0))
 end
-Shows("start: out of range, warm edge")
+Shows("start: out of range, vignette")
 
 -- A look turned on with no bump (a /run, as the tick sees it).
 db.rangeLookYou = "trail:dots"
@@ -115,17 +122,17 @@ Shows("trail turned on, no bump")
 db.rangeLookEdge = "none"
 clock.Advance(2.5)
 Shows("edge turned off, no bump")
-db.rangeLookEdge = "warm"
+db.rangeLookEdge = "vignette"
 clock.Advance(2.5)
 Shows("edge back on, no bump")
 -- A strength and a color written straight in the db (a /run): no bump, no window.
 do
 	local before = RL.State().drawn
-	db.rangeLookWarmStrength, db.rangeLookWarmOwn, db.rangeLookWarmR = 0.45, true, 0.5
+	db.rangeLookVignetteStrength, db.rangeLookVignetteOwn, db.rangeLookVignetteR = 0.45, true, 0.5
 	clock.Advance(1.1)
 	print(("RUNS frames for a /run setting %d"):format(RL.State().drawn - before))
 	Shows("a strength and color by /run, 1.1 s on")
-	db.rangeLookWarmOwn, db.rangeLookWarmR = nil, nil
+	db.rangeLookVignetteOwn, db.rangeLookVignetteR = nil, nil
 	clock.Advance(1.5)
 	Shows("the color by /run put back")
 	-- The trail's shape by /run (the same look on: its choice only).
@@ -136,13 +143,13 @@ do
 	clock.Advance(1.5)
 end
 -- A strength changed, the settings bumped (a profile, a theme).
-db.rangeLookWarmStrength = 0.3
+db.rangeLookVignetteStrength = 0.3
 ns.BumpSettings()
 clock.Advance(2.5)
 Shows("a strength changed, bumped")
 -- A color changed with a settings window open (no bump while picking).
 settingsOpen = true
-db.rangeLookWarmOwn, db.rangeLookWarmR = true, 0.2
+db.rangeLookVignetteOwn, db.rangeLookVignetteR = true, 0.2
 clock.Advance(2.5)
 Shows("a color picked, settings open")
 settingsOpen = false

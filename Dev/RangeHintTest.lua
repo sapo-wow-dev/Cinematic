@@ -11,6 +11,23 @@ if not ns.TestKit then return end
 
 local function Plain(value) return not (issecretvalue and issecretvalue(value)) end
 
+-- Waits for a live enemy out of range, logging Range Hint's answer each time
+-- it changes while it waits (q861f 2026-12-05: clickclear and clickbeams sat
+-- on this prompt with the player's target 40+ yards out, nothing logged why).
+local function WaitOut(r, text)
+	local last
+	local function Out()
+		local st = ns.RangeHint and ns.RangeHint.State and ns.RangeHint.State() or {}
+		local whyNot = ns.RangeTargetWhyNot()
+		local line = ("waiting: target %s, gate %s, out %s, why %s, spell %s, reaches %s, stand-in %s, watching %s, here %s"):format(
+			tostring(UnitExists("target")), tostring(whyNot or "ok"), tostring(st.out), tostring(st.why), tostring(st.spell),
+			tostring(st.reaches), tostring(st.fake), tostring(st.watching), tostring(ns.RangeVisionHere and ns.RangeVisionHere()))
+		if line ~= last then last = line; r:Log(line) end
+		return UnitExists("target") and not whyNot and st.out
+	end
+	r:WaitFor(text, { handsOff = Out() and true or nil, check = function() return Out() and "out of range" end })
+end
+
 local function Page(r, page, label, controls)
 	local ok, err = pcall(ns.OpenOptions, page)
 	r:Sleep(1)
@@ -345,17 +362,22 @@ ns.TestKit.Define({
 				tostring(ns.db.rangeLookYou), tostring(ns.db.rangeHintShape)))
 			r:Verdict(ns.db.rangeSpellIconV1 == true and ns.db.rangeHintShape ~= "icon",
 				"the spell icon update ran: no icon shape saved (" .. tostring(ns.db.rangeHintShape) .. ")")
-			Show("chevron (first look)", {})
-			Show("double, bold, glow", { rangeHintShape = "double", rangeHintWeight = "bold", rangeHintGlow = 0.7 })
-			Show("dot, thin", { rangeHintShape = "dot", rangeHintWeight = "thin", rangeHintGlow = 0 })
-			Show("ring, school color", { rangeHintShape = "ring", rangeHintWeight = "normal", rangeHintColorBy = "school" })
-			Show("brackets, class color", { rangeHintShape = "bracket", rangeHintColorBy = "class" })
-			Show("arrow, theme color", { rangeHintShape = "arrow", rangeHintColorBy = "theme" })
-			Show("spell icon, round", { rangeLookYou = "spell", rangeHintIconRound = true, rangeHintColorBy = "custom" })
-			Show("words only, capitals, outline", { rangeLookYou = "chevron", rangeHintShape = "none", rangeHintText = "words",
-				rangeHintCase = "upper", rangeHintOutline = 1 })
-			Show("spell and range on the right, pill", { rangeHintShape = "chevron", rangeHintText = "spellrange",
-				rangeHintSide = "right", rangeHintCase = "asis", rangeHintOutline = 0, rangeHintBack = "pill" })
+			-- (The mark shows only as Under you's Spell icon since 2026-12-05: the
+			-- Mark choice gone, a trail of one chevron its place. Its shapes
+			-- (double, dot, ring...) draw only in Edit Mode now, so the real mark's
+			-- looks are the spell icon's: colors, round, words, backs.)
+			r:Set("rangeLookYou", "spell")
+			Show("spell icon (first look)", {})
+			Show("spell icon, school color", { rangeHintColorBy = "school" })
+			Show("spell icon, class color", { rangeHintColorBy = "class" })
+			Show("spell icon, theme color", { rangeHintColorBy = "theme" })
+			Show("spell icon, round", { rangeHintIconRound = true, rangeHintColorBy = "custom" })
+			-- (Words only: the Mark part's Enable off, as its Style tab does.)
+			Show("words only, capitals, outline", { [("tabOn:%s:%d"):format(ns.RANGE_STYLE_TABS, 1)] = false,
+				rangeHintText = "words", rangeHintCase = "upper", rangeHintOutline = 1 })
+			Show("spell and range on the right, pill", { [("tabOn:%s:%d"):format(ns.RANGE_STYLE_TABS, 1)] = true,
+				rangeHintText = "spellrange", rangeHintSide = "right", rangeHintCase = "asis", rangeHintOutline = 0,
+				rangeHintBack = "pill" })
 			Show("panel with a line, big", { rangeHintSide = "below", rangeHintText = "spell", rangeHintBack = "panel",
 				rangeHintBorder = "mark", rangeHintScale = 2, rangeHintTextSize = 1.5 })
 			RH.Demo(0)
@@ -403,7 +425,8 @@ ns.TestKit.Define({
 			r:Set("rangeLookReticleMost", ns.DEFAULTS.rangeLookReticleMost)
 			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 			ns.RangeLooksRefresh()
-			r:Verdict(RL.On("rangeLookReticle") and not RL.On("rangeLookMark"), "Reticle picked: on, the mark off")
+			-- (The Mark choice gone 2026-12-05: the mark itself is the Spell icon.)
+			r:Verdict(RL.On("rangeLookReticle") and not RL.On("rangeLookSpell"), "Reticle picked: on, the spell icon off")
 			RL.SlowOneShots(1)
 			local F = RL.frames
 			local rows, hooks, dot, glint = F.retRows, F.retHooks, F.retDot, F.retGlint
@@ -563,6 +586,456 @@ ns.TestKit.Define({
 			r:Verdict(fastA < 10, ("the top row never pops (fastest %.1f a second)"):format(fastA))
 			r:Verdict(hook:GetAlpha() < 0.02 and rows[1]:GetAlpha() < 0.02, "in range at last: the lock played out, it's gone")
 		end },
+		-- The looks trimmed (2026-12-05, the user's notes): Under you None, Spell
+		-- icon, Trail of dots, Trail of chevrons, Reticle, Ripple (a trail of one
+		-- chevron to start with, the Mark gone); Screen edge None, Vignette,
+		-- Letterbox squeeze; Click's Line a list, None, Tracer, Bolt, Lightning.
+		-- Then on a live enemy (your one action if none: target one, any
+		-- distance), stand-in answers: the ripple pulsing rings while out (each
+		-- its Length, a gap of 0.25 s a step, the driver resting between, a timer
+		-- waking it), one more as you come in; the vignette lit out, gone in;
+		-- the rebuilt lightning's leader, its stroke and its end, slowed to a
+		-- Speed of 1.5 s so a paced shot (taken 1.5 s after it's asked) lands on
+		-- the stroke. (SlowOneShots doesn't slow the click: oneShotScale is the
+		-- ripple's, the flash's and the reticle's only.)
+		{ key = "lookstrim", title = "Trimmed looks: ripple pulses, vignette, lightning, the new lists",
+			handsOff = true, seconds = 40, run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and RL.frames and RH.FakeSteps and ns.RANGE_LOOK_CHOICES and ns.OpenOptions) then
+				return r:Fail("Visions/RangeLooks.lua not loaded")
+			end
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("handleRangeHint", true)
+			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
+			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
+			for i = 1, ns.RANGE_LOOK_TAB_COUNT or 5 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookRippleYouLength", ns.DEFAULTS.rangeLookRippleYouLength)
+			r:Set("rangeLookClickSpeed", ns.DEFAULTS.rangeLookClickSpeed)
+			RL.SlowOneShots(1)
+			ns.RangeLooksRefresh()
+			-- (a) The three lists as the Range Vision page has them, and what they start on.
+			r:Verdict(ns.DEFAULTS.rangeLookYou == "trail:chevrons" and ns.DEFAULTS.rangeLookTrailMost == 1
+				and ns.DEFAULTS.rangeLookEdge == "none" and ns.DEFAULTS.rangeLookClick == "none",
+				("to start with: Under you %s (Most %s), Screen edge %s, Line %s"):format(tostring(ns.DEFAULTS.rangeLookYou),
+				tostring(ns.DEFAULTS.rangeLookTrailMost), tostring(ns.DEFAULTS.rangeLookEdge), tostring(ns.DEFAULTS.rangeLookClick)))
+			local L = ns.L or {}
+			local LISTS = {
+				{ "rangeLookYou", 1, { "None", "Spell icon", "Trail of dots", "Trail of chevrons", "Reticle", "Ripple" } },
+				{ "rangeLookEdge", 3, { "None", "Vignette", "Letterbox squeeze" } },
+				{ "rangeLookClick", 5, { "None", "Tracer", "Bolt", "Lightning" } },
+			}
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			local panel = _G.SettingsPanel or UIParent
+			local tabs = ns.rangeLookTabs
+			for _, each in ipairs(LISTS) do
+				local key, tab, words = each[1], each[2], each[3]
+				local host = tabs and tabs.hosts[tab]
+				if host then host.openSection() end
+				r:Sleep(0.3)
+				local drop
+				for _, child in ipairs(host and { host:GetChildren() } or {}) do
+					if child.rangeLookChoice == key then drop = child end
+				end
+				local want, got = {}, {}
+				for n, word in ipairs(words) do want[n] = L[word] or word end
+				for n, item in ipairs(drop and drop.rangeLookItems or {}) do got[n] = tostring(item.text) end
+				local hits = drop and r:Overlaps(drop, panel) or {}
+				r:Verdict(drop ~= nil and drop:IsVisible() and #hits == 0 and table.concat(got, ", ") == table.concat(want, ", "),
+					("%s: its list holds just %s (%s; over: %s)"):format(key, table.concat(want, ", "), table.concat(got, ", "),
+					table.concat(hits, ", ")))
+			end
+			-- (The Click tab is open now: its Line list, then the Click ring tick.)
+			r:Shot("Range Vision > Click: the Line list, then Click ring", { behind = panel })
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+			r:Sleep(0.5)
+			if not (ns.RangeTargetOK and ns.RangeTargetOK()) then
+				r:WaitFor("Target any enemy (any distance; no need to fight it)", { check = function()
+					return ns.RangeTargetOK and ns.RangeTargetOK()
+				end })
+			end
+			r:Prompt("Hands off: the ripple, the vignette and the lightning on your target", nil, 20, nil, true)
+			-- (b) The ripple, 2 steps out for 3 s: each ring's start (rippleYou
+			-- rising) and whether the driver rested between rings. One watcher frame,
+			-- each frame (a test's 3 s: its State() table a frame is fine here).
+			r:Set("rangeLookYou", "ripple")
+			ns.RangeLooksRefresh()
+			-- (A ring started while the answer says out: a pulse; while it says in,
+			-- after phase "in": the one as you come in.)
+			local starts, restedBetween, phase = {}, 0, "out"
+			local last, restedSince, inRings, t0 = 0, false, 0, GetTime()
+			local watcher = CreateFrame("Frame")
+			watcher:SetScript("OnUpdate", function()
+				local st = RL.State()
+				local now = st.rippleYou or 0
+				if now > last + 0.001 then
+					local out = RH.Live().out == true
+					if out and phase == "out" then
+						starts[#starts + 1] = GetTime() - t0
+						if #starts > 1 and restedSince then restedBetween = restedBetween + 1 end
+					elseif not out and phase == "in" then
+						inRings = inRings + 1
+					end
+					restedSince = false
+				end
+				if #starts > 0 and now == 0 and not st.watching then restedSince = true end
+				last = now
+			end)
+			RH.FakeSteps(2, 2)
+			RH.Fake(false)
+			t0 = GetTime()
+			r:Sleep(3)
+			phase = "done"
+			local gaps, at = {}, {}
+			for i, v in ipairs(starts) do
+				at[i] = ("%.2f"):format(v)
+				if i > 1 then gaps[#gaps + 1] = ("%.2f"):format(v - starts[i - 1]) end
+			end
+			local st = RL.State()
+			r:Log(("ripple 2 steps out, 3 s: %d rings at %s s; gaps %s s (want its Length %.2f + 0.25 x 2 steps); now pulseIn %.2f, pulseAt %s, watching %s"):format(
+				#starts, table.concat(at, ", "), table.concat(gaps, ", "),
+				tonumber(ns.RangeLookStyle("RippleYou", "Length")) or -1, st.pulseIn or -1,
+				tostring(st.pulseAt), tostring(st.watching)))
+			r:Verdict(#starts >= 2, ("out of range: the ripple pulses (%d rings in 3 s)"):format(#starts))
+			r:Verdict(restedBetween >= 1, ("between rings the driver rested (%d of %d gaps)"):format(restedBetween,
+				math.max(0, #starts - 1)))
+			-- In range: one more ring, slowed 3 times so the shot (1.5 s after it's
+			-- asked) lands mid-ring.
+			RL.SlowOneShots(3)
+			phase = "in"
+			RH.Fake(true)
+			r:Shot("Ripple: the ring as you come into range (slowed 3x)", { behind = { RH.frame }, pad = 120,
+				color = { 0.30, 0.36, 0.26, 1 } })
+			r:Sleep(0.6)
+			watcher:SetScript("OnUpdate", nil)
+			RL.SlowOneShots(1)
+			r:Verdict(inRings == 1, ("into range: one more ring, then no more (%d)"):format(inRings))
+			-- (c) The vignette, 3 steps out then in range: its 8 pieces lit out
+			-- (their strength in the vertex color's alpha), all hidden in range.
+			r:Set("rangeLookYou", "none")
+			r:Set("rangeLookEdge", "vignette")
+			ns.RangeLooksRefresh()
+			local function Pieces()
+				local all, lit, most = 0, 0, 0
+				for _, t in pairs(RL.frames.vignette) do
+					all = all + 1
+					local _, _, _, a = t:GetVertexColor()
+					if t:IsVisible() and (a or 0) > 0 then
+						lit = lit + 1
+						most = math.max(most, a)
+					end
+				end
+				return all, lit, most
+			end
+			RH.FakeSteps(3, 3)
+			RH.Fake(false)
+			r:Sleep(1)
+			local all, lit, most = Pieces()
+			r:Log(("vignette 3 steps out: %d of %d pieces lit, darkest %.2f; edge shown %s, kOf %.2f"):format(lit, all, most,
+				tostring(RL.State().edgeShown), RL.State().kOf.Vignette or -1))
+			r:Verdict(all == 8 and lit == 8 and most > 0, ("out of range: the vignette's %d pieces lit (darkest %.2f)"):format(lit, most))
+			r:Shot("Vignette: 3 steps out")
+			RH.Fake(true)
+			r:Sleep(1)
+			all, lit = Pieces()
+			r:Verdict(lit == 0, ("in range: the vignette gone (%d of %d pieces lit)"):format(lit, all))
+			-- (d) The lightning: one click by the Click tab's Test, slowed to a
+			-- Speed of 1.5 s. Cores lit counted at 0.15 s (the leader, partly out),
+			-- just after it reaches you (the stroke) and well after (gone).
+			r:Set("rangeLookEdge", "none")
+			r:Set("rangeLookClick", "lightning")
+			r:Set("rangeLookClickSpeed", 1.5)
+			ns.RangeLooksRefresh()
+			RH.FakeSteps(1, 1)
+			RH.Fake(false) -- (the looks show with the mark's frame up: out of range)
+			r:Sleep(0.6)
+			local speed = tonumber(ns.RangeLookStyle("Click", "Speed")) or 1.5
+			local F = RL.frames
+			local beams = F.clickBeams
+			if not beams then
+				r:Skip("no Lines on this client: no lightning")
+			else
+				local MOMENTS = { 0.15, speed + 0.02, speed + 0.6 }
+				local seen, clickAt = {}, nil
+				watcher:SetScript("OnUpdate", function()
+					if not clickAt then return end
+					local t = GetTime() - clickAt
+					for i, at in ipairs(MOMENTS) do
+						if not seen[i] and t >= at then
+							local n = 0
+							for _, seg in ipairs(beams) do
+								if seg.core:IsVisible() and seg.core:GetAlpha() > 0.05 then n = n + 1 end
+							end
+							local click = RL.ClickState()
+							seen[i] = { t = t, lit = n, age = click and click.age }
+						end
+					end
+				end)
+				local drew = RL.ClickTest()
+				clickAt = GetTime()
+				-- (Taken 1.5 s after it's asked: the stroke at Speed 1.5.)
+				r:Shot("Lightning: its stroke as it reaches you (Speed 1.5)")
+				local shotAt = GetTime() - clickAt - 1.2 -- (the kit waits 1.2 s after the shot)
+				r:Sleep(math.max(0, speed + 0.7 - (GetTime() - clickAt)))
+				watcher:SetScript("OnUpdate", nil)
+				local function Say(i)
+					local s = seen[i]
+					return s and ("%d at %.3f s (its age %s)"):format(s.lit, s.t, s.age and ("%.3f"):format(s.age) or "gone") or "not read"
+				end
+				r:Log(("lightning, Speed %.2f, %d beam pieces: leader %s; stroke %s; after %s; the shot about %.2f s after the click"):format(
+					speed, #beams, Say(1), Say(2), Say(3), shotAt))
+				r:Verdict(drew == true, "the Click tab's Test drew a click")
+				local a, b, c = seen[1], seen[2], seen[3]
+				r:Verdict(a and a.lit >= 1 and b and a.lit < b.lit or false,
+					("at 0.15 s: the leader partly out (%s)"):format(Say(1)))
+				r:Verdict(b and b.lit >= 8 or false, ("at the stroke: its whole path lit (%s; its main path 8 pieces)"):format(Say(2)))
+				r:Verdict(c and c.lit == 0 and RL.ClickState() == nil or false, ("after: all of it gone (%s)"):format(Say(3)))
+			end
+			r:Set("rangeLookClickSpeed", ns.DEFAULTS.rangeLookClickSpeed)
+			r:Set("rangeLookClick", "none")
+			ns.RangeLooksRefresh()
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
+		end },
+		-- Letterbox squeeze, how soon it starts (the user, 2026-12-05: "letterbox
+		-- squeeze doesn't start right away"; why isn't known). A probe: measured,
+		-- not guessed. Letterbox alone on Screen edge (its style as it starts),
+		-- nothing under you, CineMode ON, on a live enemy. Three starts, each
+		-- watched every frame for 2.5 s by one watcher frame: the stand-in
+		-- answer going out (2 of 2 steps), the Screen edge tab's Test, and your
+		-- one action, stepping out of range for real. Per frame: Range Hint's
+		-- answer (out, why, steps, foe), the letterbox's eased steps, the top
+		-- bar's height, alpha and shown, the edge layer, the mark's frame (the
+		-- looks show only with it up), Range Vision's Show in row (here), the
+		-- driver running and frames drawn. Verdict: the first frame with a bar
+		-- over 0.5 px and alpha over 0 within 0.15 s; what held it back before.
+		{ key = "letterboxstart", title = "Letterbox: how soon it starts (probe)", run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and RL.frames and RH.FakeSteps and RH.Live and ns.RANGE_LOOK_CHOICES) then
+				return r:Fail("Visions/RangeLooks.lua not loaded")
+			end
+			r:Set("styleGeneral", true)
+			r:Set("rangeHintStyle", true)
+			r:Set("handleRangeHint", true)
+			for i = 1, ns.RANGE_LOOK_TAB_COUNT or 5 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookClickRing", false)
+			r:Set("rangeLookEdge", "letterbox")
+			-- (Its style as it starts: every rangeLookLetterbox* key at its default.)
+			for key, value in pairs(ns.DEFAULTS) do
+				if type(key) == "string" and key:find("^rangeLookLetterbox") then r:Set(key, value) end
+			end
+			RL.SlowOneShots(1)
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			ns.RangeLooksRefresh()
+			if not (ns.RangeTargetOK and ns.RangeTargetOK()) then
+				r:WaitFor("Target any enemy (any distance; no need to fight it)", { check = function()
+					return ns.RangeTargetOK and ns.RangeTargetOK()
+				end })
+			end
+			r.cineAllowed = true
+			local cineByTest = false
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				cineByTest = true
+				r:Log("CineMode turned ON by the test")
+			end
+			-- (CineMode's own bars up, as the user plays: Range Vision's squeeze
+			-- starts at their inner edge since 2026-12-05.)
+			r:Set("letterbox", true)
+			ns.letterboxDirty = true
+			r:Prompt("Hands off: the letterbox started twice, watched every frame", nil, 12, nil, true)
+			r:Sleep(1.5)
+			r:Log(("CineMode's bars: shown %s, covering top %.1f, bottom %.1f"):format(
+				tostring(ns.letterbox and ns.letterbox:IsShown()), ns.letterboxCover and ns.letterboxCover.top or -1,
+				ns.letterboxCover and ns.letterboxCover.bottom or -1))
+			r:Verdict(ns.letterbox and ns.letterbox:IsShown() and ns.letterboxCover and ns.letterboxCover.top > 1,
+				"CineMode's own bars up for the check")
+			-- (In range first: nothing of it up, so each start is from nothing.)
+			RH.FakeSteps(2, 2)
+			RH.Fake(true)
+			r:Sleep(1.5)
+			local ROW = ns.RANGE_VISION_ROW
+			local okRow, rowHere = pcall(ns.RowOnNow, ROW, nil, true)
+			r:Log(("before: CineMode %s, in a fight %s, Range Vision here %s (its row says %s, Always %s), Letterbox Height %s, Fade %s, Alpha %s"):format(
+				tostring(ns.IsCineModeOn and ns.IsCineModeOn()), tostring(InCombatLockdown()), tostring(ns.RangeVisionHere()),
+				okRow and tostring(rowHere) or "?", tostring(ns.db.rangeVisionAlways),
+				tostring(ns.RangeLookStyle("Letterbox", "Height")), tostring(ns.RangeLookStyle("Letterbox", "Fade")),
+				tostring(ns.RangeLookStyle("Letterbox", "Alpha"))))
+			local F = RL.frames
+			local bar, edge, mark = F.barTop, F.edge, _G.CinematicRangeHint
+			-- The watcher: each frame from t0 for 2.5 s, into rec. armed: waiting
+			-- for the real answer to go out (in range seen first), then t0 is then.
+			-- (Way 3, since the user, 2026-12-05: "the letterbox transition took
+			-- a sec to start after clicking an enemy": armed, t0 is the frame
+			-- the target changes to a new unit, after a frame with none.)
+			local rec, t0, armed, sawNone = {}, nil, false, false
+			local stats = RH.stats or {}
+			local spellAtStart
+			-- (How long it watches: 2.5 s; way 3 till the bars show in your
+			-- fight, 25 s at most. shownAt: the first frame they showed.)
+			local limit, shownAt = 2.5, nil
+			local watcher = CreateFrame("Frame")
+			watcher:SetScript("OnUpdate", function()
+				local now = GetTime()
+				if armed then
+					local has = UnitExists("target")
+					if not has then sawNone = true elseif sawNone then armed, t0 = false, now end
+					if armed then return end
+				end
+				if not t0 or now - t0 > limit then return end
+				local s, l = RH.Live(), RL.State()
+				-- (The game's own answer each frame, beside ours: which one lags.)
+				spellAtStart = spellAtStart or s.spell
+				local game = spellAtStart and ns.SpellReachesUnit and ns.SpellReachesUnit(spellAtStart, "target")
+				-- (The bar's part you can see: past CineMode's own bar over it, which
+				-- hid the squeeze's start, the user 2026-12-05.)
+				local cover = ns.letterbox and ns.letterbox:IsShown() and ns.letterboxCover and ns.letterboxCover.top or 0
+				local seen = bar:GetHeight() - cover
+				rec[#rec + 1] = { t = now - t0, out = s.out, why = s.why, steps = s.steps, max = s.stepsMax, foe = s.foe,
+					game = game, checks = stats.checks or 0, events = stats.events or 0, cover = cover,
+					k = l.kOf.Letterbox or 0, barH = seen, barA = bar:GetAlpha(), barVis = bar:IsVisible(),
+					edgeShown = edge:IsShown(), edgeVis = edge:IsVisible(), markVis = mark and mark:IsVisible() or false,
+					markA = mark and mark:GetAlpha() or -1, here = ns.RangeVisionHere(), watching = l.watching,
+					drawn = l.drawn, need = l.needSteps, demo = RL.Testing(), fight = InCombatLockdown() }
+				if not shownAt and seen > 0.5 and bar:GetAlpha() > 0 and bar:IsVisible() then shownAt = now - t0 end
+			end)
+			local function B(v) return v and "1" or "0" end
+			local function Report(label)
+				r:Log(("%s: %d frames watched"):format(label, #rec))
+				local first, full, outAt, kAt = nil, nil, nil, nil
+				local held, order = {}, {}
+				local function Held(why)
+					if not held[why] then held[why] = 0 order[#order + 1] = why end
+					held[why] = held[why] + 1
+				end
+				local lastLog = -1
+				local drawn0 = rec[1] and rec[1].drawn or 0
+				local checks0, events0 = rec[1] and rec[1].checks or 0, rec[1] and rec[1].events or 0
+				local gameOutAt
+				-- (A line each 0.05 s; on the long watch each 0.5 s, and every
+				-- frame where the fight or the row's answer turned, and 0.6 s after.)
+				local every = limit > 3 and 0.5 or 0.05
+				local prev, turnedAt = nil, -1
+				for _, f in ipairs(rec) do
+					if prev and (prev.fight ~= f.fight or prev.here ~= f.here) then turnedAt = f.t end
+					prev = f
+					local shown = f.barH > 0.5 and f.barA > 0 and f.barVis
+					if f.out == true and not outAt then outAt = f end
+					if f.game == false and not gameOutAt then gameOutAt = f end
+					if f.k > 0 and not kAt then kAt = f end
+					if shown and not first then first = f end
+					if not first then
+						if f.out ~= true and not f.demo then Held("Range Hint's answer not out") end
+						if f.out ~= true and f.game == false then Held("the game says out, ours not yet") end
+						if f.game == nil and f.out ~= true and not f.demo then Held("the game gives no answer yet") end
+						if f.foe ~= true and not f.demo then Held("not a foe") end
+						if not f.markVis then Held("the mark's frame hidden (the looks' alpha 0)") end
+						if not f.here then Held("Range Vision not here (its Show in row)") end
+						if not f.watching then Held("the looks' driver resting") end
+						if f.k <= 0 then Held("the letterbox's eased steps still 0") end
+						if not f.edgeVis then Held("the edge layer not visible") end
+						if f.barH > 0.5 and f.barA <= 0 then Held("bar tall enough, its alpha 0") end
+					end
+					-- (Full: its eased steps at the steps out, the Test's walk 3 to start.)
+					local want = f.demo and 3 or (f.steps or 0)
+					if first and not full and want > 0 and f.k >= want - 0.01 then full = f end
+					if f.t < 0.3 or f.t - lastLog >= every or f == first or (turnedAt >= 0 and f.t - turnedAt <= 0.6) then
+						lastLog = f.t
+						r:Log(("  %.3f out %s why %s steps %s/%s foe %s game %s checks +%d events +%d | k %.2f bar %.1f px past CineMode's %.1f, a %.2f vis %s | edge %s/%s | mark %s a %.2f | fight %s here %s | driver %s drawn +%d%s"):format(
+							f.t, tostring(f.out), tostring(f.why), tostring(f.steps), tostring(f.max), tostring(f.foe),
+							tostring(f.game), f.checks - checks0, f.events - events0, f.k, f.barH, f.cover,
+							f.barA, B(f.barVis), B(f.edgeShown), B(f.edgeVis), B(f.markVis), f.markA, B(f.fight), B(f.here), B(f.watching),
+							f.drawn - drawn0, f == first and "  <- first shown" or ""))
+					end
+				end
+				local heldText = {}
+				for _, why in ipairs(order) do heldText[#heldText + 1] = ("%s %d"):format(why, held[why]) end
+				r:Log(("%s: the game's own answer out at %s s"):format(label,
+					gameOutAt and ("%.3f"):format(gameOutAt.t) or "never (or a stand-in)"))
+				r:Log(("%s: needSteps at the first frame %s; the answer out at %s s, eased steps over 0 at %s s, first shown at %s s, full at %s s; before it showed: %s"):format(
+					label, rec[1] and tostring(rec[1].need) or "?", outAt and ("%.3f"):format(outAt.t) or "never",
+					kAt and ("%.3f"):format(kAt.t) or "never", first and ("%.3f"):format(first.t) or "never",
+					full and ("%.3f"):format(full.t) or "never", #heldText > 0 and table.concat(heldText, ", ") or "nothing"))
+				-- (From when it may show: the answer out and Range Vision here (In
+				-- combat, in CineMode: the fight's start), whichever is later.)
+				-- (qf92b: the fight began in range, out and here never at once;
+				-- timed from the first frame both are, or nothing to judge.)
+				local fightAt, hereAt, bothAt
+				for _, f in ipairs(rec) do
+					if f.fight and not fightAt then fightAt = f end
+					if f.here and not hereAt then hereAt = f end
+					if f.here and (f.out == true or f.demo) and not bothAt then bothAt = f end
+				end
+				r:Log(("%s: the fight started at %s s, Range Vision here at %s s, out of range and here at once from %s s"):format(label,
+					fightAt and ("%.3f"):format(fightAt.t) or "never", hereAt and ("%.3f"):format(hereAt.t) or "never",
+					bothAt and ("%.3f"):format(bothAt.t) or "never"))
+				if not bothAt then
+					r:Log(("%s: never out of range while here: nothing to show, nothing judged"):format(label))
+					return
+				end
+				local from = bothAt.t
+				r:Verdict(first ~= nil and first.t - from <= 0.15,
+					("%s: the bars start within 0.15 s of when they may (first shown %s, %s after)"):format(label,
+					first and ("%.3f s"):format(first.t) or ("never in %.1f s"):format(limit),
+					first and ("%.3f s"):format(first.t - from) or "-"))
+			end
+			local function Watch(label, start)
+				rec, armed, spellAtStart, shownAt = {}, false, nil, nil
+				t0 = GetTime()
+				start()
+				r:Sleep(2.6)
+				Report(label)
+			end
+			-- Ways 1 and 2: how fast it draws, with Range Vision here (Always on
+			-- for them: q2d99's way 1 read "not here" all 2.5 s, CineMode on
+			-- outside a fight, and measured nothing).
+			local alwaysWas = ns.db.rangeVisionAlways
+			r:Set("rangeVisionAlways", true)
+			r:Sleep(0.3)
+			-- Way 1: the stand-in answer goes out, 2 of 2 steps.
+			Watch("stand-in out (2 of 2)", function() RH.Fake(false) end)
+			RH.Fake(true)
+			r:Sleep(1.5)
+			-- Way 2: the Screen edge tab's Test (its walk in, 3 steps out first).
+			Watch("the Test", function() RL.Test(true) end)
+			RL.Test(false)
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
+			r:Sleep(1)
+			-- Way 3 (your one action), the user's case as they play: CineMode
+			-- on, Range Vision's own Show in row (In combat), an enemy clicked
+			-- out of range, then the fight. (q2d99: the click alone kept it
+			-- "not here" all 2.5 s, CineMode on outside a fight, by design;
+			-- since then a fight's start asks the row at once, RangeHint.lua's
+			-- PLAYER_REGEN_DISABLED.)
+			r:Set("rangeVisionAlways", alwaysWas)
+			-- (qf92b ran it: the fight began in range, nothing to show. The cause
+			-- was CineMode's own bars over ours (the user, 2026-12-05), checked by
+			-- ways 1 and 2 with them up; a full run still asks for the pull.)
+			if r.full then
+				r:Log(("way 3: your row as you have it: Always %s"):format(tostring(alwaysWas)))
+				rec, t0, sawNone, armed, spellAtStart, shownAt, limit = {}, nil, false, true, nil, nil, 25
+				r:WaitFor("Clear your target (Esc), click an enemy OUT of your range (40+ yards), then pull it as you would", {
+					check = function()
+						if not t0 then return end
+						local since = GetTime() - t0
+						return (shownAt and since > shownAt + 1 or since > 25.1) and "watched"
+					end,
+				})
+				Report("clicked an enemy out of range, then the fight")
+				limit = 2.5
+			end
+			watcher:SetScript("OnUpdate", nil)
+			if cineByTest and ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				r:Log("CineMode turned off again by the test")
+			end
+			r.cineAllowed = nil
+		end },
 		-- Each part's Enable off on the real mark (the Studio editor's Enable
 		-- writes this switch, "tabOn:Range Hint Style/look:<n>"): that part
 		-- gone, not back to its default. Run qfbef never switched one off,
@@ -606,12 +1079,15 @@ ns.TestKit.Define({
 			r:Verdict(RH.State().watching and RH.Demoing(), "on: the Test runs")
 			RH.Demo(0)
 		end },
-		{ key = "partsoff", title = "each part's Enable off: that part gone on the real mark",
-			proven = "q5496 2026-11-25 8/8 (Text off while up)", run = function(r)
+		-- (Proven q5496 2026-11-25 8/8 on the Mark; run again since 2026-12-05:
+		-- the mark shows only as Under you's Spell icon now, so its parts are
+		-- checked on the icon.)
+		{ key = "partsoff", title = "each part's Enable off: that part gone on the real mark", run = function(r)
 			local RH = ns.RangeHint
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
 			r:Set("handleRangeHint", true)
+			r:Set("rangeLookYou", "spell")
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
 			r:Set("rangeHintText", "spell")
@@ -650,7 +1126,9 @@ ns.TestKit.Define({
 			r:Set(Part(2), false)
 			r:Set("rangeHintStyle", false)
 			st = Up("page off, Text off")
-			r:Verdict(st.shape and st.words, "page off: the first look, words and all")
+			-- (The first look has no words since 798c831f, 2026-12-03:
+			-- rangeHintText "none", the mark alone. q861f caught the old wording.)
+			r:Verdict(st.shape and not st.words and not st.back, "page off: the first look, the mark alone (no words, no back)")
 			r:Set("rangeHintStyle", true)
 			r:Set(Part(2), true)
 			-- Changed while it's up, with no refresh called (as the Style
@@ -680,6 +1158,7 @@ ns.TestKit.Define({
 					tostring(ns.db.shoulderCam), tostring(ns.db.shoulderCamFrames), shift))
 			end
 			r:Set("handleRangeHint", true)
+			r:Set("rangeLookYou", "spell") -- (the mark shows only as the Spell icon since 2026-12-05)
 			r:Set("shoulderCamFollowRangeHint", true)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
@@ -733,6 +1212,7 @@ ns.TestKit.Define({
 				return r:Skip("Shoulder Cam not over your shoulder now: the lift isn't measured")
 			end
 			r:Set("shoulderCamFollowRangeHint", true)
+			r:Set("rangeLookYou", "spell") -- (the mark shows only as the Spell icon since 2026-12-05)
 			r:Set("shoulderCamFramesHeight", 0)
 			r:Set("shoulderCamFollowRangeHintHeight", 0)
 			RH.Demo(5)
@@ -751,7 +1231,7 @@ ns.TestKit.Define({
 		-- Under you starts where you stand (the user, 2026-12-02: "the default
 		-- location for under you effects should be right where the player is.
 		-- both in and out of shoulder cam"). Hands off, CineMode on: its first
-		-- spot, the trail and ripple playing (the Under you tab's Test), Shoulder
+		-- spot, the trail playing (the Under you tab's Test), Shoulder
 		-- Cam off and then over your shoulder, a shot each to see they're at
 		-- your feet. Shoulder Cam put back after.
 		{ key = "youspot", title = "Under you at your feet, Shoulder Cam off and on", handsOff = true, seconds = 30,
@@ -770,8 +1250,10 @@ ns.TestKit.Define({
 			r:Set("handleRangeHint", true)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
+			-- (The ripple a choice of Under you's list since 2026-12-05, no longer a
+			-- tick beside the trail: the trail alone here, the ripple's spot in
+			-- the lookstrim step's shot.)
 			r:Set("rangeLookYou", "trail:dots")
-			r:Set("rangeLookRippleYou", true)
 			r:Set("shoulderCamFollowRangeHint", true)
 			r:Set("shoulderCamFramesHeight", 0)
 			r:Set("shoulderCamFollowRangeHintHeight", 0)
@@ -818,7 +1300,7 @@ ns.TestKit.Define({
 					tostring(br), tostring(bt), tostring(bb), tostring(ml), tostring(mr), tostring(mt), tostring(mb)))
 				r:Verdict(bt and mb and (mb >= bt or mr <= bl or ml >= br),
 					("%s: clear of the cast bar (its bottom %.0f, the bar's top %.0f)"):format(label, mb or -1, bt or -1))
-				r:Shot(label .. ": trail and ripple under you, at your feet?")
+				r:Shot(label .. ": the trail under you, at your feet?")
 				r:Sleep(6)
 			end
 			-- Out of Shoulder Cam.
@@ -939,12 +1421,20 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			local st = State(r, "out of range (stand-in)")
 			r:Verdict(st.out and st.alpha == 1, "out of range: the mark is up")
-			-- (The chevron alone, no words, unless Shows is picked: the
-			-- default since 2026-12-03, the user. Its words: the look step.)
+			-- (No words unless Shows is picked: the default since 2026-12-03, the
+			-- user. Its words: the look step. Under you's default since 2026-12-05:
+			-- a trail of one chevron, the mark itself hidden; still proven by
+			-- qeb71 for the game's answer, a full run checks the trail too.)
 			r:Verdict(ns.GetDB().rangeHintText ~= nil or not (st.name and st.name ~= ""),
-				"Shows on its default: the chevron alone, no words (" .. tostring(st.name) .. ")")
+				"Shows on its default: no words (" .. tostring(st.name) .. ")")
 			r:Verdict(_G.CinematicRangeHint:IsVisible(), "its frame is on screen")
-			r:Shot("Range Hint mark under the character")
+			local pips = 0
+			for _, t in ipairs(ns.RangeLooks and ns.RangeLooks.frames.pips or {}) do
+				if t:IsVisible() and t:GetAlpha() > 0.3 then pips = pips + 1 end
+			end
+			r:Verdict(ns.GetDB().rangeLookYou ~= nil or pips >= 1,
+				("Under you on its default: the trail of chevrons shows (%d lit)"):format(pips))
+			r:Shot("Under you's look under the character, out of range")
 			ns.RangeHint.Fake(true)
 			r:Sleep(1)
 			st = State(r, "in range (stand-in)")
@@ -990,27 +1480,47 @@ ns.TestKit.Define({
 			-- same stand-ins the looks test draws with on a mob).
 			if RL and RH.FakeSteps then
 				for i = 1, ns.RANGE_LOOK_TAB_COUNT or 5 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
+				-- (Since 2026-12-05: the edge's Vignette in place of Warm edge, the
+				-- One edge flash gone, and the ripple one of Under you's choices: the
+				-- trail first, then the ripple, which pulses while out of range.)
 				r:Set("rangeLookYou", "trail:dots")
 				r:Set("rangeLookPlate", "brackets")
-				r:Set("rangeLookEdge", "warm")
-				r:Set("rangeLookRippleYou", true)
-				r:Set("rangeLookEdgeFlash", true)
+				r:Set("rangeLookEdge", "vignette")
 				ns.RangeLooksRefresh()
 				RH.FakeSteps(3, 3)
 				RH.Fake(false)
-				r:Prompt("Hands off: every look on, a stand-in 3 steps out, on a friend", nil, 2, nil, true)
+				local kAtStart = RL.State().k or 0
+				r:Prompt("Hands off: every look on, a stand-in 3 steps out, on a friend", nil, 4, nil, true)
 				r:Sleep(1.5)
 				local hint, st = RH.State(), RL.State()
-				local lit = 0
+				local lit, edge = 0, 0
 				for _, t in ipairs(RL.frames.pips) do if t:IsVisible() and t:GetAlpha() > 0.05 then lit = lit + 1 end end
-				r:Log(("looks on a friend: gate foe %s, why %s, out %s, eased %.2f, plate %s, hung %s, ripple %.2f, flash %.2f, trail lit %d"):format(
+				for _, t in pairs(RL.frames.vignette) do
+					local _, _, _, a = t:GetVertexColor()
+					if t:IsVisible() and (a or 0) > 0.01 then edge = edge + 1 end
+				end
+				r:Log(("looks on a friend: gate foe %s, why %s, out %s, eased %.2f, plate %s, hung %s, flash %.2f, trail lit %d, vignette pieces lit %d"):format(
 					tostring(hint.foe), tostring(hint.why), tostring(hint.out), st.k or -1, tostring(st.plateShown),
-					tostring(st.hung), st.rippleYou or -1, st.flash or -1, lit))
+					tostring(st.hung), st.flash or -1, lit, edge))
 				r:Verdict(hint.foe == false and hint.why == "not an enemy", "the master gate: not a foe (" .. tostring(hint.why) .. ")")
-				r:Verdict(not st.plateShown, "no nameplate look (brackets) on the friend")
-				r:Verdict((st.k or 0) == 0 and lit == 0, "no trail under you")
-				r:Verdict((st.rippleYou or 0) == 0 and (st.flash or 0) == 0, "no ripple, no edge flash")
+				r:Verdict(not st.plateShown and (st.flash or 0) == 0, "no nameplate look (brackets) on the friend")
+				-- (q861f 2026-12-05: eased 2.51 here with 0 pieces lit: the steps
+				-- the step before left, easing down, nothing drawn. What the player
+				-- sees is the pieces; the eased steps must only fall on a friend.)
+				r:Verdict(lit == 0, ("no trail under you (%d pieces lit)"):format(lit))
+				r:Verdict((st.k or 0) <= kAtStart + 0.01,
+					("the eased steps never grow on a friend (%.2f at the start, %.2f after)"):format(kAtStart, st.k or 0))
+				r:Verdict(edge == 0, ("no vignette at the screen's edges (%d pieces lit)"):format(edge))
 				r:Shot("a friend targeted, every look on, 3 steps out: nothing of Range Vision")
+				r:Set("rangeLookYou", "ripple")
+				ns.RangeLooksRefresh()
+				local rings = 0
+				for _ = 1, 15 do
+					r:Sleep(0.1)
+					local now = RL.State()
+					if (now.rippleYou or 0) > 0 or (now.pulseIn or 0) > 0 then rings = rings + 1 end
+				end
+				r:Verdict(rings == 0, ("no ripple pulsing under you (%d of 15 reads with a ring or its gap)"):format(rings))
 				RH.Fake(nil)
 				RH.FakeSteps(nil)
 			end
@@ -1050,9 +1560,17 @@ ns.TestKit.Define({
 				local _, class = UnitClass("player")
 				r:Log(("heal: %s (%s), its answer for you %s"):format(heal, tostring(C_Spell.GetSpellName(heal)),
 					tostring(C_Spell.IsSpellInRange(heal, "target"))))
-				r:Set("rangeHintSpell" .. (class or "WARRIOR"), heal)
+				local spellKey = "rangeHintSpell" .. (class or "WARRIOR")
+				local was = ns.db[spellKey]
+				r:Set(spellKey, heal)
 				if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 				Quiet("a heal picked")
+				-- (Put back at once, not at the run's end: q861f and q2d99 left
+				-- the heal picked, and the click steps after it waited for an
+				-- out of range answer a heal never gives an enemy: "no answer".)
+				r:Set(spellKey, was)
+				if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+				r:Verdict(ns.db[spellKey] == was, ("your spell put back (%s)"):format(tostring(was)))
 			end
 			r:Shot("Range Vision, a friend targeted")
 		end },
@@ -1070,19 +1588,20 @@ ns.TestKit.Define({
 		-- on with stand-in steps 3 of 3, 1 of 3, then in range (the ripples
 		-- and flash), a shot each. The camera group logs the zoom and the
 		-- game's focus strengths, and puts them back.
-		-- Each tick under its section's heading (the user, 2026-12-03; headings,
-		-- not inner tabs): Under you, Nameplate and Screen edge Coming into range;
-		-- Camera none. Click its own fifth tab (the user, 2026-12-03), Click ring
-		-- and Line its two ticks, no heading; its Test plays one click. Each heading
-		-- shown, under the list and over its tick, clear; the five tab buttons
-		-- clear of each other; a shot a tab.
-		{ key = "sections", title = "Range Vision's look tabs: section headings, the Click tab and its Test",
+		-- The look tabs' layout. (2026-12-03, the user: each in-range tick under
+		-- a Coming into range heading. 2026-12-05, the user's notes: the ripple a
+		-- choice of Under you, the edge flash gone, so no headings anywhere; the
+		-- Click tab its Line list (None, Tracer, Bolt, Lightning) then the Click
+		-- ring tick, its Test plays one click.) No heading on any tab; the five
+		-- tab buttons clear of each other; the Click tab's list over its ring
+		-- tick, both clear; a shot a tab.
+		{ key = "sections", title = "Range Vision's look tabs: no headings, the Click tab's Line list and its Test",
 			handsOff = true, run = function(r)
 			if not (ns.RANGE_LOOK_TICKS and ns.OpenOptions and ns.RangeLooks) then
 				return r:Fail("Visions/RangeLooks.lua not loaded")
 			end
 			r:Set("handleRangeHint", true)
-			r:Set("rangeLookClickLine", true)
+			r:Set("rangeLookClick", "tracer")
 			r:Set("rangeLookClickRing", true)
 			for i = 1, 5 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
 			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
@@ -1097,12 +1616,19 @@ ns.TestKit.Define({
 				r:Verdict(button:IsVisible() and #hits == 0, ("tab button %d (%s) shown, clear (over: %s)"):format(i,
 					tostring(button.GetText and button:GetText()), table.concat(hits, ", ")))
 			end
-			local WANT = { { into = "Coming into range" }, { into = "Coming into range" },
-				{ into = "Coming into range" }, {}, {} }
 			local names = { "Under you", "Nameplate", "Screen edge", "Camera", "Click" }
 			local function Below(a, b) -- a's top under b's bottom (screen y grows up)
 				local top, bottom = a and a:GetTop(), b and b:GetBottom()
 				return top ~= nil and bottom ~= nil and top <= bottom + 0.5
+			end
+			-- (The line's pieces lit: each beam piece's core, Visions/RangeLooks.lua's
+			-- clickBeams, since the Streak's sprites went 2026-12-05.)
+			local function CoresLit()
+				local lit = 0
+				for _, seg in ipairs(ns.RangeLooks.frames.clickBeams or {}) do
+					if seg.core:IsVisible() and seg.core:GetAlpha() > 0.3 then lit = lit + 1 end
+				end
+				return lit
 			end
 			for i, host in ipairs(tabs and tabs.hosts or {}) do
 				host.openSection()
@@ -1112,27 +1638,18 @@ ns.TestKit.Define({
 					if child.rangeLookChoice then list = child end
 					if child.settingKey then tickOf[child.settingKey] = child end
 				end
-				local count, wantCount = 0, 0
-				for _ in pairs(heads[i] or {}) do count = count + 1 end
-				for section, words in pairs(WANT[i]) do
-					wantCount = wantCount + 1
-					local h = heads[i] and heads[i][section]
-					local tick
-					for _, t in ipairs(ns.RANGE_LOOK_TICKS) do
-						if t.tab == i and t.section == section then tick = tickOf[t.key] end
-					end
-					local hits = h and r:Overlaps(h, panel) or {}
-					r:Verdict(h ~= nil and h:IsVisible() and h:GetText() == words and Below(h, list)
-						and Below(tick, h) and #hits == 0,
-						("%s: %s heading shown, under the list, over its tick, clear (%s; over: %s)"):format(names[i], words,
-						tostring(h and h:GetText()), table.concat(hits, ", ")))
+				-- (No Coming into range heading left: none made, none shown.)
+				local count, shown = 0, {}
+				for _, h in pairs(heads[i] or {}) do
+					count = count + 1
+					if h:IsVisible() then shown[#shown + 1] = tostring(h:GetText()) end
 				end
-				r:Verdict(count == wantCount, ("%s: %d section headings (want %d)"):format(names[i], count, wantCount))
+				r:Verdict(count == 0, ("%s: no section headings (%d made%s)"):format(names[i], count,
+					#shown > 0 and (", shown: " .. table.concat(shown, ", ")) or ""))
 				if i == 1 then
-					-- (The mark, any shape, reads Mark in the list, the user 2026-12-03;
-					-- Spell icon after it, a choice of its own the same day.)
+					-- (Spell icon first after None since 2026-12-05: the Mark gone.)
 					local L = ns.L or {}
-					local want = { L["None"] or "None", L["Mark"] or "Mark", L["Spell icon"] or "Spell icon" }
+					local want = { L["None"] or "None", L["Spell icon"] or "Spell icon", L["Trail of dots"] or "Trail of dots" }
 					local got = {}
 					for n, item in ipairs(list and list.rangeLookItems or {}) do
 						if n <= 3 then got[n] = tostring(item.text) end
@@ -1141,21 +1658,23 @@ ns.TestKit.Define({
 						names[i], table.concat(want, ", "), table.concat(got, ", ")))
 				end
 				if i == 5 then
-					-- (Click: Click ring, then Line, two ticks, the user 2026-12-03.)
-					local ring, line = tickOf.rangeLookClickRing, tickOf.rangeLookClickLine
+					-- (Click: its Line list, then the Click ring tick, since 2026-12-05.)
+					local ring = tickOf.rangeLookClickRing
 					local test = ns.rangeLookTests and ns.rangeLookTests[5]
 					local hits = {}
-					for _, each in ipairs({ ring or false, line or false }) do
+					for _, each in ipairs({ ring or false, list or false }) do
 						for _, hit in ipairs(each and r:Overlaps(each, panel) or {}) do hits[#hits + 1] = hit end
 					end
-					r:Verdict(ring ~= nil and line ~= nil and ring:IsVisible() and line:IsVisible() and Below(line, ring)
-						and #hits == 0 and not tickOf.rangeLookRippleYou,
-						("Click: Click ring, then Line, alone on its own tab, clear (over: %s)"):format(table.concat(hits, ", ")))
+					r:Verdict(list ~= nil and list.rangeLookChoice == "rangeLookClick" and ring ~= nil and list:IsVisible()
+						and ring:IsVisible() and Below(ring, list) and #hits == 0 and not tickOf.rangeLookRippleYou
+						and not tickOf.rangeLookClickLine,
+						("Click: the Line list, then Click ring, alone on its own tab, clear (list %s; over: %s)"):format(
+						tostring(list and list.rangeLookChoice), table.concat(hits, ", ")))
 					local button = tabs.buttons[5]
 					r:Verdict(button and button:GetText() == "Click", "the tab reads Click: "
 						.. tostring(button and button:GetText()))
 					r:Verdict(tabs.hosts[1] and not tabs.hosts[1]:IsVisible(), "Click: not on Under you any more")
-					r:Verdict(test ~= nil and test:IsVisible() and Below(test, line), "Click: its Test under the ticks")
+					r:Verdict(test ~= nil and test:IsVisible() and Below(test, ring), "Click: its Test under the ring tick")
 					if test then
 						-- (Its pretend click never measures a plate, run q9c83: any error
 						-- here is the kit's to show.)
@@ -1166,28 +1685,22 @@ ns.TestKit.Define({
 						r:Sleep(0.04)
 						local ringA = ns.RangeLooks.frames.clickRing:GetAlpha()
 						r:Sleep(0.11)
-						local lit = 0
-						for _, t in ipairs(ns.RangeLooks.frames.clickDots) do
-							if t:IsVisible() and t:GetAlpha() > 0.3 then lit = lit + 1 end
-						end
+						local lit = CoresLit()
 						r:Verdict(ns.RangeLooks.ClickState() ~= nil and lit >= 1 and ringA > 0.3,
-							("Click Test: the ring and the line drawn (%d sprites lit, ring %.2f)"):format(lit, ringA))
+							("Click Test: the ring and the Tracer drawn (%d pieces lit, ring %.2f)"):format(lit, ringA))
 						r:Sleep(1.2)
-						r:Set("rangeLookClickLine", false)
+						r:Set("rangeLookClick", "none")
 						if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 						test:Click()
 						r:Sleep(0.04)
 						ringA = ns.RangeLooks.frames.clickRing:GetAlpha()
 						r:Sleep(0.11)
-						lit = 0
-						for _, t in ipairs(ns.RangeLooks.frames.clickDots) do
-							if t:IsVisible() and t:GetAlpha() > 0.3 then lit = lit + 1 end
-						end
-						r:Verdict(lit == 0 and ringA > 0.3, ("Line off: the Test draws the ring alone (%d sprites, ring %.2f)"):format(
+						lit = CoresLit()
+						r:Verdict(lit == 0 and ringA > 0.3, ("Line None: the Test draws the ring alone (%d pieces, ring %.2f)"):format(
 							lit, ringA))
 					end
 				end
-				r:Shot("Range Vision > " .. names[i] .. ": section headings", { behind = panel })
+				r:Shot("Range Vision > " .. names[i] .. ": no headings", { behind = panel })
 			end
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 		end },
@@ -1212,13 +1725,15 @@ ns.TestKit.Define({
 			-- (One look per tab since 2026-12-02: each tab's list a setting, the
 			-- in-range ticks theirs. Use: a look picked (or a tick on), through
 			-- r:Set so it's put back; AllOff: every list None, every tick off.)
+			-- (Trimmed 2026-12-05, the user's notes: the Mark, Arc of dots, Warm
+			-- edge, Focus pull, Top edge and One edge flash gone; Ripple one of
+			-- Under you's choices, Vignette new. Home: Under you's default, a
+			-- trail of one chevron, the Mark's place.)
 			local LIST_OF = {
-				rangeLookMark = { "rangeLookYou", "chevron" }, rangeLookTrail = { "rangeLookYou", "trail:dots" },
+				rangeLookTrail = { "rangeLookYou", "trail:dots" }, rangeLookRippleYou = { "rangeLookYou", "ripple" },
 				rangeLookBrackets = { "rangeLookPlate", "brackets" },
-				rangeLookEdgeWarm = { "rangeLookEdge", "warm" },
-				rangeLookEdgeHaze = { "rangeLookEdge", "haze" }, rangeLookLetterbox = { "rangeLookEdge", "letterbox" },
-				rangeLookEdgeTop = { "rangeLookEdge", "top" }, rangeLookBreathe = { "rangeLookCamera", "breathe" },
-				rangeLookLean = { "rangeLookCamera", "lean" },
+				rangeLookVignette = { "rangeLookEdge", "vignette" }, rangeLookLetterbox = { "rangeLookEdge", "letterbox" },
+				rangeLookBreathe = { "rangeLookCamera", "breathe" }, rangeLookLean = { "rangeLookCamera", "lean" },
 			}
 			local function Use(key, value)
 				local list = LIST_OF[key]
@@ -1228,9 +1743,10 @@ ns.TestKit.Define({
 				for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 				for _, t in ipairs(ns.RANGE_LOOK_TICKS) do r:Set(t.key, false) end
 			end
+			local function Home() r:Set("rangeLookYou", ns.DEFAULTS.rangeLookYou) end
 			r:Set("handleRangeHint", true)
 			AllOff()
-			Use("rangeLookMark")
+			Home()
 			for i = 1, ns.RANGE_LOOK_TAB_COUNT or 5 do r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, i), true) end
 			-- The menu: each look tab, its ticks clear of everything else.
 			-- (Reworked 2026-12-02 after the user's five points: new intro, a Test
@@ -1238,7 +1754,10 @@ ns.TestKit.Define({
 			-- Shape on its own row, Ripple labels.)
 			-- (One list per tab since 2026-12-02. Its section headings: the
 			-- sections step, hands off.)
-			if not r:Proven("q6def 2026-12-02: 4 tabs of lists clear (3/3, 3/3, 3/3, 2/2), Test buttons, Stop then Test") then
+			-- (Proven q6def 2026-12-02: 4 tabs of lists clear, Test buttons, Stop
+			-- then Test. Run again since 2026-12-05: Screen edge's list and the
+			-- Click tab's Line list are new.)
+			do
 			pcall(ns.OpenOptions, "Range Vision")
 			r:Sleep(0.8)
 			local panel = _G.SettingsPanel or UIParent
@@ -1270,15 +1789,13 @@ ns.TestKit.Define({
 				local test = ns.rangeLookTests and ns.rangeLookTests[1]
 				if test then
 					Use("rangeLookTrail")
-					Use("rangeLookRippleYou")
 					test:Click()
 					r:Sleep(0.3)
 					r:Verdict(test:GetText() == "Stop", "Test reads Stop while it plays (" .. tostring(test:GetText()) .. ")")
 					r:Shot("Test playing with Settings open: three steps out", { behind = panel })
 					r:Sleep(7)
 					r:Verdict(test:GetText() == "Test", "Test back by itself at the end (" .. tostring(test:GetText()) .. ")")
-					Use("rangeLookMark")
-					Use("rangeLookRippleYou", false)
+					Home()
 				end
 			end
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
@@ -1286,8 +1803,11 @@ ns.TestKit.Define({
 			end
 
 			-- One look under you at a time (the user, 2026-12-02): Under you's list,
-			-- set as you set it, the chevron and the trail never both on.
-			if not r:Proven("q6def 2026-12-02: one list, trail picked drops the chevron and back (3/3)") then
+			-- set as you set it, two of its looks never both on. (Proven q6def
+			-- 2026-12-02 with the Mark and the trail; since 2026-12-05 the Mark is
+			-- gone and the ripple one of the list's choices: the trail and the
+			-- ripple, run again.)
+			do
 				pcall(ns.OpenOptions, "Range Vision")
 				r:Sleep(0.8)
 				local tabs = ns.rangeLookTabs
@@ -1301,10 +1821,11 @@ ns.TestKit.Define({
 				Use("rangeLookTrail", "trail:chevrons")
 				if ns.RefreshOptions then pcall(ns.RefreshOptions) end
 				r:Sleep(0.3)
-				r:Verdict(RL.On("rangeLookTrail") and not RL.On("rangeLookMark"), "the trail picked: the chevron off")
+				r:Verdict(RL.On("rangeLookTrail") and not RL.On("rangeLookRippleYou"), "the trail picked: the ripple off")
 				r:Shot("Under you: Trail of chevrons picked", { behind = _G.SettingsPanel })
-				Use("rangeLookMark")
-				r:Verdict(RL.On("rangeLookMark") and not RL.On("rangeLookTrail"), "the chevron picked: the trail off")
+				Use("rangeLookRippleYou")
+				r:Verdict(RL.On("rangeLookRippleYou") and not RL.On("rangeLookTrail"), "the ripple picked: the trail off")
+				Home()
 				if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 				r:Sleep(0.5)
 			end
@@ -1316,10 +1837,13 @@ ns.TestKit.Define({
 			-- only is a bad test.)
 			-- (Range Vision's own row since 2026-12-02: the mark hidden by ns.RangeVisionHere, not CineMode's fade.)
 			-- (The trail under you now replaces the chevron.)
-			if not r:Proven("q43e7 2026-12-02: row down first (0.00, Always unticked for it), 1.00 in Test, 3 marks, 0.00 after") then
+			-- (Proven q43e7 2026-12-02: row down first, 1.00 in Test, 3 marks, 0.00
+			-- after. Run again since 2026-12-05: the trail's Most starts at 1, so
+			-- its marks are as many as Most says, not 3.)
+			do
 				r.cineAllowed = true
 				Use("rangeLookTrail")
-				Use("rangeLookRippleYou")
+				local most = math.floor((tonumber(ns.RangeLookStyle("Trail", "Most")) or 1) + 0.5)
 				if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
 					_G.Cinematic_ToggleCineMode()
 					r:Log("CineMode turned ON by the test")
@@ -1371,8 +1895,9 @@ ns.TestKit.Define({
 				r:Sleep(1.2)
 				local during, pips = Up(), Pips()
 				r:Verdict(during > 0.5, ("CineMode on: Test brings the row up (%.2f, was %.2f)"):format(during, before))
-				r:Verdict(pips >= 2, "CineMode on: the trail shows under you (" .. pips .. " marks)")
-				r:Shot("CineMode on, Test playing: chevron and trail under you")
+				r:Verdict(pips >= math.min(2, most), ("CineMode on: the trail shows under you (%d marks, Most %d)"):format(
+					pips, most))
+				r:Shot("CineMode on, Test playing: the trail under you")
 				r:Sleep(7)
 				local after = Up()
 				r:Verdict(not RL.Testing() and (InCombatLockdown() or after < 0.1),
@@ -1382,8 +1907,7 @@ ns.TestKit.Define({
 					r:Log("CineMode turned off again by the test")
 				end
 				r.cineAllowed = nil
-				Use("rangeLookMark")
-				Use("rangeLookRippleYou", false)
+				Home()
 			end
 
 			-- (Every look on a mob and the camera: seen right by run qdac2. The
@@ -1397,19 +1921,32 @@ ns.TestKit.Define({
 			local groups = {
 				-- (proven: seen right in that run's shots; a plain run leaves it out, full runs it.)
 				-- (One look per tab since 2026-12-02: each group one per tab, plus its in-range tick.)
-				{ "under you", { "rangeLookTrail", "rangeLookRippleYou" }, proven = "qa927 2026-12-03: trail, ripple, rims" },
-				{ "trail as chevrons", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:chevrons") end, proven = "qa927 2026-12-03: three chevrons, rims" },
-				{ "trail as an arc", { "rangeLookTrail" }, function() Use("rangeLookTrail", "trail:arc") end, proven = "qa927 2026-12-03: three dots in an arc, rims" },
+				-- (Proven qa927 2026-12-03: trail, ripple, three chevrons, rims. Run
+				-- again since 2026-12-05: the ripple a choice of its own that pulses
+				-- while out, the trail's Most 1 to start with (the dots group sets 3
+				-- to see a trail; the chevrons group as a player gets it), the arc gone.)
+				{ "under you: trail of dots", { "rangeLookTrail" }, function()
+					r:Set("styleGeneral", true)
+					r:Set("rangeHintStyle", true)
+					r:Set("rangeLookTrailMost", 3)
+					Use("rangeLookTrail", "trail:dots")
+				end },
+				{ "under you: trail of chevrons (as it starts)", { "rangeLookTrail" }, function()
+					r:Set("rangeLookTrailMost", ns.DEFAULTS.rangeLookTrailMost)
+					Use("rangeLookTrail", "trail:chevrons")
+				end },
+				{ "under you: ripple", { "rangeLookRippleYou" } },
 				-- (The nameplate: Lock-on brackets only since 2026-12-03, the user: "keep the
 				-- corner option and remove the rest". Its dots, underline, name, dim and ripple: gone.)
 				-- (Proven qf9a3 2026-12-03: only the 8 corner pieces. Run again since
 				-- 2026-12-04: the brackets round the level box too.)
 				{ "nameplate: brackets", { "rangeLookBrackets" } },
-				{ "edge: warm, flash", { "rangeLookEdgeWarm", "rangeLookEdgeFlash" },
-					proven = "q8eba 2026-12-02: warm edge, flash, hidden when off" },
-				{ "edge: focus pull", { "rangeLookEdgeHaze" }, proven = "q8eba 2026-12-02: haze 0.80 / 0.27 / 0" },
-				{ "edge: letterbox", { "rangeLookLetterbox" }, proven = "q8eba 2026-12-02: bars 162 / 54 px, top glow" },
-				{ "edge: top", { "rangeLookEdgeTop" }, proven = "q8eba 2026-12-02: bars 162 / 54 px, top glow" },
+				-- (Screen edge since 2026-12-05: Vignette and Letterbox squeeze only;
+				-- Warm edge, Focus pull, Top edge and One edge flash gone. The
+				-- letterbox, proven q8eba 2026-12-02 (bars 162 / 54 px), run again:
+				-- its edge drawing was rewritten and it takes the mark's color now.)
+				{ "edge: vignette", { "rangeLookVignette" } },
+				{ "edge: letterbox", { "rangeLookLetterbox" } },
 			}
 			-- (Run qa5fa: orange screen edges showed in shots where no edge
 			-- look was on, and the letterbox bars never showed: each shot now
@@ -1417,11 +1954,17 @@ ns.TestKit.Define({
 			local F = RL.frames
 			local function Layers(label)
 				local function A(t) return t and t:IsVisible() and ("%.2f"):format(t:GetAlpha()) or "hidden" end
+				-- (The vignette's strength is in its vertex color's alpha, not GetAlpha.)
+				local function V(t)
+					if not (t and t:IsVisible()) then return "hidden" end
+					local _, _, _, a = t:GetVertexColor()
+					return ("%.2f"):format(a or -1)
+				end
 				r:Fields(label .. " layers", {
 					edgeVisible = function() return F.edge:IsVisible() end,
 					edgeAlpha = function() return F.edge:GetEffectiveAlpha() end,
-					warmTop = function() return A(F.warm.TOP) end, flashTop = function() return A(F.flashEdges.TOP) end,
-					haze = function() return A(F.haze) end, topGlow = function() return A(F.topGlow) end,
+					vignetteCorner = function() return V(F.vignette.topLeft) end,
+					vignetteTop = function() return V(F.vignette.top) end,
 					barTop = function() return A(F.barTop) end,
 					barHeight = function() return F.barTop:GetHeight() end,
 					hintAlpha = function() return _G.CinematicRangeHint:GetEffectiveAlpha() end,
@@ -1539,7 +2082,7 @@ ns.TestKit.Define({
 			-- (The camera: proven by run qdac2; a full run checks it again.)
 			if r:Proven("qdac2 2026-12-02: the camera breathes and leans") then
 				AllOff()
-				Use("rangeLookMark")
+				Home()
 				ns.RangeLooksRefresh()
 				return
 			end
@@ -1581,7 +2124,7 @@ ns.TestKit.Define({
 			RH.Fake(nil)
 			RH.FakeSteps(nil)
 			AllOff()
-			Use("rangeLookMark")
+			Home()
 			ns.RangeLooksRefresh()
 			r:Sleep(1)
 			Cam("camera after (your settings back)")
@@ -1612,12 +2155,19 @@ ns.TestKit.Define({
 			r:Set("rangeHintStyle", true)
 			r:Set("handleRangeHint", true)
 			-- The palettes: each tab's list (a look picked there) and each tick.
-			local PICK = { rangeLookYou = { "trail:arc", "rangeLookTrail" }, rangeLookPlate = { "brackets", "rangeLookBrackets" },
-				rangeLookEdge = { "haze", "rangeLookEdgeHaze" }, rangeLookCamera = { "lean", "rangeLookLean" },
-				rangeLookRippleYou = { nil, "rangeLookRippleYou" },
-				rangeLookEdgeFlash = { nil, "rangeLookEdgeFlash" } }
-			for key, want in pairs(r:Proven("q3a92 2026-12-02: all 7 palettes clear, each opens its look") and {} or PICK) do
-				if want[1] then r:Set(key, want[1]) end
+			-- (Each: the setting, a value picked (nil: a tick), the look its palette
+			-- opens. Proven q3a92 2026-12-02, all 7 palettes; run again since
+			-- 2026-12-05: the ripple a choice, Vignette new, the Click tab's Line
+			-- a list, the ripple and edge flash ticks gone.)
+			local PICK = {
+				{ "rangeLookYou", "trail:dots", "rangeLookTrail" }, { "rangeLookYou", "ripple", "rangeLookRippleYou" },
+				{ "rangeLookPlate", "brackets", "rangeLookBrackets" }, { "rangeLookEdge", "vignette", "rangeLookVignette" },
+				{ "rangeLookCamera", "lean", "rangeLookLean" }, { "rangeLookClick", "lightning", "rangeLookClickLine" },
+				{ "rangeLookClickRing", nil, "rangeLookClickRing" },
+			}
+			for _, each in ipairs(PICK) do
+				local key, want = each[1], { each[2], each[3] }
+				if want[1] then r:Set(key, want[1]) else r:Set(key, true) end
 				pcall(ns.OpenOptions, "Range Vision")
 				r:Sleep(0.6)
 				local tabs = ns.rangeLookTabs
@@ -1646,19 +2196,17 @@ ns.TestKit.Define({
 			-- test takes a while". Two moments of the walk in jumped to, 3 steps
 			-- out and just in range, not 7 s watched; each look proven once by a
 			-- clean run, left out after: PROVEN_LOOKS, a full run checks all.)
+			-- (Run again since 2026-12-05: the trail (Most 1 to start with), the
+			-- ripple (pulses), the letterbox (its edge drawing rewritten), the Line
+			-- (a list, beams only) and the new Vignette. The rest still proven.)
 			local PROVEN_LOOKS = { -- (q3a92 2026-12-02: 91/91, each look drawn alone, clear, in place picked again)
-				rangeLookTrail = "q3a92 2026-12-02: rangeLookTrail",
-				rangeLookRippleYou = "q3a92 2026-12-02: rangeLookRippleYou",
 				rangeLookBrackets = "q3a92 2026-12-02: rangeLookBrackets",
-				rangeLookEdgeWarm = "q3a92 2026-12-02: rangeLookEdgeWarm",
-				rangeLookEdgeHaze = "q3a92 2026-12-02: rangeLookEdgeHaze",
-				rangeLookLetterbox = "q3a92 2026-12-02: rangeLookLetterbox",
-				rangeLookEdgeTop = "q3a92 2026-12-02: rangeLookEdgeTop",
-				rangeLookEdgeFlash = "q3a92 2026-12-02: rangeLookEdgeFlash",
 				rangeLookBreathe = "q3a92 2026-12-02: rangeLookBreathe",
 				rangeLookLean = "q3a92 2026-12-02: rangeLookLean",
-				rangeLookClickLine = "q0360 2026-12-02: its streak drawn just after the preview's click, alone, in place",
 			}
+			-- (The Line's preview draws the shape the Click tab's list has: with
+			-- None it draws no line, so Tracer for the check.)
+			r:Set("rangeLookClick", "tracer")
 			local checked = {}
 			for _, each in ipairs(ns.RANGE_LOOK_ORDER) do
 				if not (PROVEN_LOOKS[each[1]] and r:Proven(PROVEN_LOOKS[each[1]])) then
@@ -1670,13 +2218,16 @@ ns.TestKit.Define({
 				if made and made.stage.rig and made.stage.Seek then
 					checked[#checked + 1] = { each, made }
 					local rig = made.stage.rig
+					-- (The line's beam pieces are made the first time one is drawn:
+					-- their cores gathered after each Seek, into cores.)
+					local cores = {}
 					local OWN = {
 						rangeLookTrail = { rig.pips }, rangeLookRippleYou = { rig.ringYou }, rangeLookBrackets = { rig.corners },
-						rangeLookEdgeWarm = { rig.warm },
-						rangeLookEdgeHaze = { { rig.haze } }, rangeLookLetterbox = { { rig.barTop, rig.barBottom } },
-						rangeLookEdgeTop = { { rig.topGlow } }, rangeLookEdgeFlash = { rig.flashEdges },
+						-- (Its pieces shown only with some darkness: SetShown, the strength
+						-- in their vertex color.)
+						rangeLookVignette = { rig.vignette }, rangeLookLetterbox = { { rig.barTop, rig.barBottom } },
 						-- (Not a camera look: run qa509 only checked it was shown.)
-						rangeLookClickLine = { rig.clickDots },
+						rangeLookClickLine = { cores },
 						-- (Its own page since 2026-12-03: drawn there alone, not on Line's.)
 						rangeLookClickRing = { { rig.clickRing } },
 					}
@@ -1691,6 +2242,8 @@ ns.TestKit.Define({
 					-- (And just after the preview's click, for the click line's quick streak.)
 					for _, moment in ipairs({ (made.stage.clickAt or 0.3) + 0.15, 1.0, made.stage.walkIn + 0.3 }) do
 						made.stage:Seek(moment)
+						wipe(cores)
+						for _, seg in ipairs(rig.clickBeams or {}) do cores[#cores + 1] = seg.core end
 						for name, sets in pairs(OWN) do
 							for _, set in ipairs(sets) do
 								if Lit(set) then
@@ -1726,23 +2279,40 @@ ns.TestKit.Define({
 				r:Verdict(made.stage:IsVisible() and left ~= nil and made.editor.holder:IsVisible(),
 					each[2] .. ": still shown and in place, picked again later (left " .. tostring(left) .. ")")
 			end
+			-- (The Mark gone 2026-12-05: "chevron", asked for by older code, opens
+			-- the Spell icon's page, the mark's own editor.)
 			ns.OpenRangeLookStyle("chevron")
 			r:Sleep(0.8)
-			r:Verdict(ns.rangeLookPicked == "chevron" and ns.rangeHintStylePreview and ns.rangeHintStylePreview:IsVisible(),
-				"Mark: the mark's own page as before")
+			r:Verdict(ns.rangeLookPicked == "spell" and ns.rangeHintStylePreview and ns.rangeHintStylePreview:IsVisible(),
+				"\"chevron\" asked for: the Spell icon's page (picked " .. tostring(ns.rangeLookPicked) .. ")")
 			-- The Look picker's menu (the user 2026-12-03: "no indicator for what
 			-- category these are"): each look under its tab's name, a heading;
-			-- Click ring and Line each their own page. Opened, a shot.
+			-- Click ring and Line each their own page. Opened, a shot. (Since
+			-- 2026-12-05: no Mark, the Spell icon first; Vignette in, the gone
+			-- edge looks out.)
 			local drop = ns.rangeLookPicker
 			local list = ns.RangeLookPickList and ns.RangeLookPickList() or {}
-			local heads, ring, line = {}, false, false
+			local heads, ring, line, values = {}, false, false, {}
+			local GONE_LOOKS = { chevron = true, rangeLookEdgeWarm = true, rangeLookEdgeHaze = true, rangeLookEdgeTop = true,
+				rangeLookEdgeFlash = true }
+			local gone = {}
 			for _, entry in ipairs(list) do
 				if entry.title then heads[#heads + 1] = entry.title end
+				if entry.value then
+					values[#values + 1] = entry.value
+					if GONE_LOOKS[entry.value] then gone[#gone + 1] = entry.value end
+				end
 				if entry.value == "rangeLookClickRing" then ring = true end
 				if entry.value == "rangeLookClickLine" then line = entry.text == ns.L["Line"] end
 			end
+			r:Log("picker: " .. table.concat(values, ", "))
 			r:Verdict(#heads == 5, "picker: a heading per tab (" .. table.concat(heads, ", ") .. ")")
 			r:Verdict(ring and line, "picker: Click ring and Line, each a look of its own")
+			r:Verdict(values[1] == "spell" and #gone == 0, ("picker: the Spell icon first, no gone look (first %s%s)"):format(
+				tostring(values[1]), #gone > 0 and ("; still there: " .. table.concat(gone, ", ")) or ""))
+			local hasVignette = false
+			for _, v in ipairs(values) do if v == "rangeLookVignette" then hasVignette = true end end
+			r:Verdict(hasVignette, "picker: Vignette has its page")
 			if drop and drop.OpenMenu then
 				pcall(drop.OpenMenu, drop)
 				r:Sleep(0.3)
@@ -1753,9 +2323,9 @@ ns.TestKit.Define({
 			else
 				r:Skip("no Look picker to open")
 			end
-			-- Mark and Spell icon (its own choice since 2026-12-03): one page, the
-			-- preview drawing our art or the spell's icon, Shape and Line for the
-			-- mark, the Icon rows for the icon, as shown on the page.
+			-- Spell icon (its own choice since 2026-12-03; the Mark's page gone
+			-- 2026-12-05): the preview drawing the spell's icon, the Icon rows, no
+			-- Shape or Line, as shown on the page.
 			local host = ns.rangeHintStyleHost
 			local function Rows()
 				local out = {}
@@ -1785,11 +2355,6 @@ ns.TestKit.Define({
 					preview and preview.holder and preview.holder:GetAlpha() or -1, tostring(host and host.partId)))
 				return rows, tex
 			end
-			local markRows, markTex = State("Mark")
-			r:Verdict(markRows.rangeHintShape and markRows.rangeHintWeight and not markRows.rangeHintIconTint,
-				"Mark: Shape and Line shown, no Icon rows")
-			r:Verdict(markTex ~= nil and tostring(markTex):find("RangeArt") ~= nil,
-				("Mark: the preview draws our art (%s)"):format(tostring(markTex)))
 			ns.OpenRangeLookStyle("spell")
 			r:Sleep(0.8)
 			local spellRows, spellTex = State("Spell icon")
@@ -1799,7 +2364,7 @@ ns.TestKit.Define({
 			r:Verdict(spellTex ~= nil and not tostring(spellTex):find("RangeArt"),
 				("Spell icon: the preview draws the spell's icon (%s)"):format(tostring(spellTex)))
 			r:Shot("Range Look Style on Spell icon")
-			ns.OpenRangeLookStyle("chevron")
+			ns.OpenRangeLookStyle("spell")
 			r:Sleep(0.5)
 			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
 			r:Sleep(0.5)
@@ -1871,7 +2436,10 @@ ns.TestKit.Define({
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState) then return r:Skip("no click line (Visions left out)") end
 			r:Set("handleRangeHint", true)
-			r:Set("rangeLookClickLine", true)
+			-- (The line a list since 2026-12-05, the Streak gone: Tracer. Still
+			-- proven by qa509 for the press before the change; a full run checks
+			-- the beam's pieces.)
+			r:Set("rangeLookClick", "tracer")
 			-- (Slowed to 2 s for the test, through its style page: a paced shot waits
 			-- 1.5 s first and would miss the 0.35 s it starts with.)
 			r:Set("styleGeneral", true)
@@ -1890,12 +2458,14 @@ ns.TestKit.Define({
 			r:Verdict(probe.drawn == true, "a click on a nameplate draws the line")
 			r:Sleep(0.3)
 			local lit = 0
-			for _, t in ipairs(RL.frames.clickDots) do if t:IsVisible() and t:GetAlpha() > 0.3 then lit = lit + 1 end end
-			r:Verdict(lit >= 1, ("its streak on its way (%d sprites lit)"):format(lit))
+			for _, seg in ipairs(RL.frames.clickBeams or {}) do
+				if seg.core:IsVisible() and seg.core:GetAlpha() > 0.3 then lit = lit + 1 end
+			end
+			r:Verdict(lit >= 1, ("its Tracer on its way (%d pieces lit)"):format(lit))
 			local click = RL.ClickState()
 			r:Log(("your facing readable at the click: %s (it follows your turning only then)"):format(
 				tostring(click and click.facing ~= nil)))
-			r:Shot("the click line's streak on its way to you (slowed to 2 s)")
+			r:Shot("the click line's Tracer on its way to you (slowed to 2 s)")
 			r:Sleep(1.6)
 			r:Verdict(RL.ClickState() == nil, "gone once its tail reaches you")
 		end },
@@ -1914,7 +2484,7 @@ ns.TestKit.Define({
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState and ns.RangeTargetWhyNot) then return r:Skip("no click line (Visions left out)") end
 			r:Set("handleRangeHint", true)
-			r:Set("rangeLookClickLine", true)
+			r:Set("rangeLookClick", "tracer") -- (a list since 2026-12-05, the Streak gone)
 			r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5), true)
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
@@ -1943,8 +2513,10 @@ ns.TestKit.Define({
 			r:Verdict(probe.drawn == true, "clicking the enemy you already have draws the line")
 			r:Sleep(0.3)
 			local lit = 0
-			for _, t in ipairs(RL.frames.clickDots) do if t:IsVisible() and t:GetAlpha() > 0.3 then lit = lit + 1 end end
-			r:Verdict(lit >= 1, ("its streak on its way (%d sprites lit)"):format(lit))
+			for _, seg in ipairs(RL.frames.clickBeams or {}) do
+				if seg.core:IsVisible() and seg.core:GetAlpha() > 0.3 then lit = lit + 1 end
+			end
+			r:Verdict(lit >= 1, ("its Tracer on its way (%d pieces lit)"):format(lit))
 			local count = probe.count or 0
 			local clickAt = GetTime()
 			r:Shot("the click line again, same target (slowed to 2 s)")
@@ -1967,21 +2539,14 @@ ns.TestKit.Define({
 			if not (RL and RL.ClickState and ns.RangeTargetWhyNot) then return r:Skip("no click ring (Visions left out)") end
 			r:Set("handleRangeHint", true)
 			r:Set("rangeLookClickRing", true)
-			r:Set("rangeLookClickLine", true)
+			r:Set("rangeLookClick", "tracer") -- (a list since 2026-12-05)
 			r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5), true)
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
 			r:Set("rangeLookClickSpeed", 2)
 			r:Set("rangeLookClickRingLength", 2)
 			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
-			local function Out()
-				local st = ns.RangeHint and ns.RangeHint.State and ns.RangeHint.State() or {}
-				return UnitExists("target") and not ns.RangeTargetWhyNot() and st.out
-			end
-			r:WaitFor("Target a live enemy OUT of your range (40+ yards)", {
-				handsOff = Out() and true or nil,
-				check = function() return Out() and "out of range" end,
-			})
+			WaitOut(r, "Target a live enemy OUT of your range (40+ yards)")
 			r:Sleep(2.5) -- (an earlier line gone)
 			-- (The ring's color read off each frame: at the click, and after the clear.)
 			local seen = { atClick = nil, afterClear = nil, cleared = false }
@@ -2023,7 +2588,7 @@ ns.TestKit.Define({
 				return r:Skip("no beam shapes (Visions left out, or no Lines on this client)")
 			end
 			r:Set("handleRangeHint", true)
-			r:Set("rangeLookClickLine", true)
+			r:Set("rangeLookClick", "tracer") -- (the Line list since 2026-12-05; each shape set below)
 			r:Set("rangeLookClickRing", false)
 			r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5), true)
 			r:Set("styleGeneral", true)
@@ -2031,14 +2596,7 @@ ns.TestKit.Define({
 			r:Set("rangeLookClickSpeed", 0.35)
 			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 			-- (The looks show only with the mark up: a live enemy out of range.)
-			local function Out()
-				local st = ns.RangeHint and ns.RangeHint.State and ns.RangeHint.State() or {}
-				return UnitExists("target") and not ns.RangeTargetWhyNot() and st.out
-			end
-			r:WaitFor("Target a live enemy OUT of your range (40+ yards), then stand still", {
-				handsOff = Out() and true or nil,
-				check = function() return Out() and "out of range" end,
-			})
+			WaitOut(r, "Target a live enemy OUT of your range (40+ yards), then stand still")
 			local F = RL.frames
 			local pinAt
 			local pin = CreateFrame("Frame")
@@ -2046,9 +2604,11 @@ ns.TestKit.Define({
 				local click = pinAt and RL.ClickState()
 				if click then click.age = pinAt end
 			end)
-			local function Lit()
+			local function Lit(least)
 				local n = 0
-				for _, seg in ipairs(F.clickBeams) do if seg.core:IsVisible() and seg.core:GetAlpha() > 0.3 then n = n + 1 end end
+				for _, seg in ipairs(F.clickBeams) do
+					if seg.core:IsVisible() and seg.core:GetAlpha() > (least or 0.3) then n = n + 1 end
+				end
 				return n
 			end
 			local function Left()
@@ -2062,7 +2622,7 @@ ns.TestKit.Define({
 				return n
 			end
 			for _, shape in ipairs({ "tracer", "bolt", "lightning" }) do
-				r:Set("rangeLookClickShape", shape)
+				r:Set("rangeLookClick", shape)
 				if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
 				pinAt = 0.2
 				local drew = RL.ClickTest()
@@ -2081,8 +2641,17 @@ ns.TestKit.Define({
 						if ok and type(t) == "number" then most = math.max(most, t) end
 					end
 				end
-				r:Verdict(drew == true and Lit() >= 1 and F.clickHead:GetAlpha() > 0.3 and most >= 5,
-					("%s: the Test draws a beam on its way (%d pieces lit, its core up to %.1f px)"):format(shape, Lit(), most))
+				if shape == "lightning" then
+					-- (Rebuilt 2026-12-05: before it reaches you only its leader, faint
+					-- (about a third), thin and flickering, no head: the strokes after.
+					-- Its stroke: the lookstrim step.)
+					r:Verdict(drew == true and Lit(0.08) >= 1 and Lit(0.5) == 0,
+						("%s: the Test draws its faint leader on its way (%d pieces lit faintly, %d bright)"):format(shape,
+						Lit(0.08), Lit(0.5)))
+				else
+					r:Verdict(drew == true and Lit() >= 1 and F.clickHead:GetAlpha() > 0.3 and most >= 5,
+						("%s: the Test draws a beam on its way (%d pieces lit, its core up to %.1f px)"):format(shape, Lit(), most))
+				end
 				r:Shot("Click line, " .. shape .. ": on its way to you (held at 0.2 s)")
 				if shape ~= "tracer" then
 					pinAt = 0.35 + 0.12
@@ -2107,7 +2676,7 @@ ns.TestKit.Define({
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState and ns.RangeTargetWhyNot) then return r:Skip("no click line (Visions left out)") end
 			r:Set("handleRangeHint", true)
-			r:Set("rangeLookClickLine", true)
+			r:Set("rangeLookClick", "tracer") -- (a list since 2026-12-05)
 			r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 5), true)
 			-- (And a nameplate look, 2026-12-03: the master gate keeps it off a corpse too.)
 			r:Set(("tabOn:%s:%d"):format(ns.RANGE_LOOK_TABS, 2), true)

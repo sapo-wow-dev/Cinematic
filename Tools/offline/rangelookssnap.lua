@@ -15,24 +15,26 @@ RANGE_ENV_RECORD = true -- luacheck: ignore 111
 local env = dofile("Tools/offline/rangevisionenv.lua")
 local Check, Run, Answer, RL = env.Check, env.Run, env.Answer, env.RL
 
+-- (Trimmed 2026-12-05, the user's notes: the Mark, Arc of dots, Warm edge,
+-- Focus pull, Top edge, One edge flash and the Streak / Comet line gone;
+-- the ripple a choice that pulses while out; the vignette new; the line's
+-- shape a list. most = 4: the trail as it was, its Most marks then 4.)
 local SETUPS = {
-	{ "chevron", "rangeLookMark" },
-	{ "trail dots", "rangeLookTrail:dots" },
-	{ "trail chevrons", "rangeLookTrail:chevrons" },
-	{ "trail arc", "rangeLookTrail:arc" },
-	{ "ripple under you", "rangeLookMark", "rangeLookRippleYou" },
+	{ "spell icon", "rangeLookSpell" },
+	{ "trail dots", "rangeLookTrail:dots", most = 4 },
+	{ "trail chevrons", "rangeLookTrail:chevrons", most = 4 },
+	{ "trail one chevron", "rangeLookTrail:chevrons" },
+	{ "ripple", "rangeLookRippleYou", pulses = true },
 	{ "brackets", "rangeLookBrackets" },
-	{ "warm edge", "rangeLookEdgeWarm" },
-	{ "haze", "rangeLookEdgeHaze" },
+	{ "vignette", "rangeLookVignette" },
 	{ "letterbox", "rangeLookLetterbox" },
 	{ "letterbox feathered", "rangeLookLetterbox", feather = 6 },
-	{ "top edge", "rangeLookEdgeTop" },
-	{ "edge flash", "rangeLookEdgeFlash" },
 	{ "breathe", "rangeLookBreathe" },
 	{ "lean", "rangeLookLean" },
-	{ "click line", "rangeLookClickLine", click = true },
-	{ "brackets, warm edge, trail", "rangeLookBrackets", "rangeLookEdgeWarm", "rangeLookTrail:dots",
-		"rangeLookRippleYou", "rangeLookEdgeFlash" },
+	{ "click tracer", "rangeLookClickLine:tracer", click = true },
+	{ "click bolt", "rangeLookClickLine:bolt", click = true },
+	{ "click lightning", "rangeLookClickLine:lightning", click = true },
+	{ "brackets, vignette, trail", "rangeLookBrackets", "rangeLookVignette", "rangeLookTrail:dots", most = 4 },
 }
 -- (Moments a one-shot is mid-play: compared in the per-frame watch only.)
 local MOVING = { arrive = true, click = true }
@@ -41,6 +43,9 @@ local function Play(setup, out, settledOnly)
 	local name = setup[1]
 	-- (Its default: the Style page is off here, so looks read their defaults.)
 	env.ns.DEFAULTS.rangeLookLetterboxFeather = setup.feather or 0
+	env.ns.DEFAULTS.rangeLookTrailMost = setup.most or 1
+	-- (The lightning's path is random: the same each play.)
+	math.randomseed(7)
 	env.Only(unpack(setup, 2))
 	env.Target(false)
 	Run(1.5)
@@ -50,6 +55,9 @@ local function Play(setup, out, settledOnly)
 	env.Target(true)
 	local function Moment(label)
 		if settledOnly and MOVING[label] then return end
+		-- (The ripple's rings while out: where one is in its play hangs on the
+		-- frame the answer came, a frame sooner by events. Per-frame only.)
+		if settledOnly and setup.pulses and label:find("out$") then return end
 		out[#out + 1] = ("== %s @ %s"):format(name, label)
 		for _, line in ipairs(env.Snapshot()) do out[#out + 1] = line end
 	end
@@ -94,11 +102,13 @@ local SNAP = "Tools/offline/rangelooks-snapshot.txt"
 local want, wantSettled = {}, {}
 do
 	local skip = false
+	local pulses = {}
+	for _, setup in ipairs(SETUPS) do if setup.pulses then pulses[setup[1]] = true end end
 	for line in io.lines(SNAP) do
 		line = line:gsub("\r", "")
 		want[#want + 1] = line
-		local label = line:match("^== .- @ (.+)$")
-		if label then skip = MOVING[label] or false end
+		local name, label = line:match("^== (.-) @ (.+)$")
+		if label then skip = MOVING[label] or (pulses[name] and label:find("out$") ~= nil) or false end
 		if not skip then wantSettled[#wantSettled + 1] = line end
 	end
 end
