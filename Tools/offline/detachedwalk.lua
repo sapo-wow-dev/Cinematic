@@ -16,8 +16,12 @@ local function Check(ok, text)
 	print((ok and "PASS " or "FAIL ") .. text)
 	if not ok then failed = failed + 1 end
 end
-local function NotIgnoring() return false end
-local function Ignoring() return true end
+-- (Game calls a walk makes, counted: /perf 2026-12-05, ~5-6 a part asked
+-- in the old order, ns.perfOld.detachedOrder.)
+local calls = { forbidden = 0, ignoring = 0, parent = 0 }
+local function NotIgnoring() calls.ignoring = calls.ignoring + 1 return false end
+local function Ignoring() calls.ignoring = calls.ignoring + 1 return true end
+local function NotForbidden() calls.forbidden = calls.forbidden + 1 return false end
 local alpha = 0.5
 local root = wow.CreateFrame("Frame", nil, UIParent)
 rawset(root, "GetEffectiveAlpha", function() return alpha end)
@@ -28,6 +32,9 @@ local function Node(parent, name, ignoring, region)
 	local f = region and parent:CreateTexture() or wow.CreateFrame("Frame", nil, parent)
 	rawset(f, "IsIgnoringParentAlpha", ignoring and Ignoring or NotIgnoring)
 	rawset(f, "GetName", function() return name end)
+	rawset(f, "IsForbidden", NotForbidden)
+	local GetParent = f.GetParent
+	rawset(f, "GetParent", function(self) calls.parent = calls.parent + 1 return GetParent(self) end)
 	rawset(f, "SetAlpha", function() writes[name] = (writes[name] or 0) + 1 end)
 	-- (As in game: it fades with the root unless it ignores its parent.)
 	rawset(f, "GetEffectiveAlpha", function() return ignoring and 1 or alpha end)
@@ -72,4 +79,37 @@ Check(kb < 2, ("a walk makes %.2f KB (each frame's lists not copied)"):format(kb
 local t0 = os.clock()
 for _ = 1, 200 do Walk() end
 print(("TIME %.0f ms for 200 walks"):format((os.clock() - t0) * 1000))
+-- Old order against new: the same parts taken, fewer game calls a walk.
+local function Took()
+	for k in pairs(writes) do writes[k] = nil end
+	Walk()
+	local names = {}
+	for name in pairs(writes) do names[#names + 1] = name end
+	table.sort(names)
+	return table.concat(names, " ")
+end
+local function Calls(old)
+	ns.perfOld = ns.perfOld or {}
+	ns.perfOld.detachedOrder = old or nil
+	Took()
+	calls.forbidden, calls.ignoring, calls.parent = 0, 0, 0
+	local names = Took()
+	local n = calls.forbidden + calls.ignoring + calls.parent
+	print(("CALLS %s: %d forbidden, %d ignoring, %d parent = %d a walk"):format(old and "old" or "new",
+		calls.forbidden, calls.ignoring, calls.parent, n))
+	return names, n
+end
+local oldNames, oldCalls = Calls(true)
+local newNames, newCalls = Calls(false)
+ns.perfOld.detachedOrder = nil
+Check(oldNames == newNames and newNames ~= "", "the same parts taken old and new: " .. newNames)
+Check(newCalls * 2 < oldCalls, ("game calls a walk %d -> %d (under half)"):format(oldCalls, newCalls))
+local t1 = os.clock()
+ns.perfOld.detachedOrder = true
+for _ = 1, 200 do Walk() end
+local oldMs = (os.clock() - t1) * 1000
+ns.perfOld.detachedOrder = nil
+t1 = os.clock()
+for _ = 1, 200 do Walk() end
+print(("TIME old %.0f ms, new %.0f ms for 200 walks"):format(oldMs, (os.clock() - t1) * 1000))
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

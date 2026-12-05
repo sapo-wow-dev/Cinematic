@@ -9453,9 +9453,9 @@ do
 				seen[questID] = nil
 			end
 			for i = 1, questLog.GetNumQuestLogEntries() do
-				local info = questLog.GetInfo(i)
-				local questID = info and not info.isHeader and info.questID
-				if type(questID) == "number" and questID > 0 then
+				-- (No table an entry: Checks.lua ns.LogQuestID, /perf 2026-12-05.)
+				local questID = ns.LogQuestID(i)
+				if questID then
 					local sum = Progress(questID)
 					local before = progress[questID]
 					if before and sum > before then

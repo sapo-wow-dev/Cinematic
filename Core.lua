@@ -4893,11 +4893,12 @@ function idleTick.RestWhy(fight, cinematic)
 	if rest.hard then return "hard wake" end
 	if ns.plates and ns.plates.seen and ns.plates.seen.at == nil then return "plates woken" end
 	if idleTick.TooltipHolds() then return "tooltip hold" end
-	if ns.previewRows or ns.layoutFadeUntil or ns.fadeDemo or ns.effectsDemo or ns.plateDemo
-		or (ns.atmoPreview and ns.atmoPreview.kind) then
-		return "demo or preview"
-	end
+	if idleTick.DemoUp() then return "demo or preview" end
 	return idleTick.RestMoving()
+end
+function idleTick.DemoUp()
+	return ns.previewRows or ns.layoutFadeUntil or ns.fadeDemo or ns.effectsDemo or ns.plateDemo
+		or (ns.atmoPreview and ns.atmoPreview.kind)
 end
 -- (Profiling only: a count's name made once per reason, not a new string
 -- each frame: the recordings counted those texts as the tick's garbage.)
@@ -4948,6 +4949,19 @@ function idleTick.RestDue(now, fight, cinematic, restElapsed)
 		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest ran: plates only") end
 		return true, 0, platesElapsed, true
 	end
+	-- (Tooltip only: a tooltip's first second, TOOLTIP_HOLD, is for its own
+	-- checks (UpdateTooltip, ~0.015 ms), between whole runs every CINE. It ran
+	-- every part each tick of that second: ~0.53 ms, 3.6 times a second in a
+	-- CineMode fight, 0.039 runs a frame, /perf 2026-12-05. Nothing else
+	-- moving, nothing changed: those still run it whole. Their held time kept
+	-- for the next whole run. ns.perfOld.restTooltipOnly: every part, as before.)
+	if why == "tooltip hold" and not rest.dirty and now - rest.ranAt < idleTick.CINE - 0.01
+		and idleTick.RestMoving() == nil and not idleTick.DemoUp()
+		and not (ns.perfOld and ns.perfOld.restTooltipOnly) then
+		rest.platesHeld = rest.platesHeld + platesElapsed -- (not stepped: kept, as rest.held)
+		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest ran: tooltip only") end
+		return true, 0, 0, false, true
+	end
 	if ns.profiling and ns.ProfileCount then
 		ns.ProfileCount(idleTick.CountName("tick rest ran: ", why or (rest.dirty and "something changed") or "its 0.1 s"))
 	end
@@ -4969,12 +4983,17 @@ local function OnUpdate(_, elapsed)
 	end
 	local frameElapsed = elapsed -- (this frame's own, for idleTick.Step)
 	accumulated = accumulated + elapsed
-	local restNow, restElapsed, platesElapsed, platesOnly
+	local restNow, restElapsed, platesElapsed, platesOnly, tooltipOnly
 	if tickRest.cinematic ~= nil then
 		local fightNow = (InCombatLockdown() or Flag(UnitAffectingCombat("player"))) and true or false
-		restNow, restElapsed, platesElapsed, platesOnly = idleTick.RestDue(GetTime(), fightNow, tickRest.cinematic,
-			tickRest.elapsed)
+		restNow, restElapsed, platesElapsed, platesOnly, tooltipOnly = idleTick.RestDue(GetTime(), fightNow,
+			tickRest.cinematic, tickRest.elapsed)
 		if not restNow then tickRest.cinematic = nil end
+	end
+	-- (Only the tooltip's checks: idleTick.RestDue's tooltip-only run.)
+	if tooltipOnly then
+		tickRest.cinematic = nil
+		Step(ns.UpdateTooltip)
 	end
 	-- (Only the plates' fade step: idleTick.RestDue's plates-only run.)
 	if platesOnly then

@@ -466,6 +466,53 @@ do
 	now = t + 1
 end
 
+-- Tooltip only (/perf 2026-12-05): a tooltip's first second (TOOLTIP_HOLD)
+-- runs only its checks each tick, every part only every CINE; their time
+-- carried. Another part moving, something changed, a demo or
+-- ns.perfOld.restTooltipOnly: every part each tick, as before.
+do
+	local t = now + 1
+	idle.rest.ranAt, idle.rest.dirty, idle.rest.hard = t, false, false
+	idle.restFight = false
+	ns.lastCinematic = true
+	ns.plates.seen.at = t
+	ns.plates.quiet, ns.plates.rollOnly, ns.plates.fadeOnly = true, false, false
+	ns.db.handleTooltips, tooltipShown, ns.tooltipShownAt = true, true, t
+	Check(idle.TooltipHolds(), "a tooltip just shown: its hold")
+	local onlies, wholes, othersSum = 0, 0, 0
+	for i = 1, 30 do
+		local run, elapsed, _, platesOnly, tooltipOnly = idle.RestDue(t + i / 30, false, true, 1 / 30)
+		if run and tooltipOnly then onlies = onlies + 1 elseif run and not platesOnly then wholes = wholes + 1 end
+		if run and not tooltipOnly then othersSum = othersSum + elapsed end
+	end
+	Check(onlies + wholes == 30, ("a tooltip's hold: its checks every tick (%d of 30)"):format(onlies + wholes))
+	Check(wholes >= 9 and wholes <= 11, ("a tooltip's hold: the other parts every 0.1 s (%d a second)"):format(wholes))
+	Check(othersSum > 0.85 and othersSum <= 1 + 1e-6,
+		("a tooltip's hold: the others' time carried to their runs (%.4f s of 1)"):format(othersSum))
+	t = t + 2
+	ns.tooltipShownAt = t
+	idle.rest.ranAt = t
+	ns.tintPace.busy = true
+	local _, _, _, _, tintOnly = idle.RestDue(t + 0.03, false, true, 1 / 30)
+	Check(not tintOnly, "a tooltip's hold, the tint fading: every part")
+	ns.tintPace.busy = false
+	idle.rest.dirty = true
+	local _, _, _, _, dirtyOnly = idle.RestDue(t + 0.06, false, true, 1 / 30)
+	Check(not dirtyOnly, "a tooltip's hold, something changed (dirty): every part")
+	idle.rest.ranAt = t + 0.06
+	ns.fadeDemo = true
+	local _, _, _, _, demoOnly = idle.RestDue(t + 0.09, false, true, 1 / 30)
+	Check(not demoOnly, "a tooltip's hold, a demo up: every part")
+	ns.fadeDemo = nil
+	idle.rest.ranAt = t + 0.09
+	ns.perfOld = { restTooltipOnly = true }
+	local _, _, _, _, oldOnly = idle.RestDue(t + 0.12, false, true, 1 / 30)
+	Check(not oldOnly, "ns.perfOld.restTooltipOnly: every part, as before")
+	ns.perfOld = nil
+	ns.db.handleTooltips, tooltipShown = false, false
+	now = t + 1
+end
+
 -- The mouse (2026-12-03): ns.Pace reads the cursor only while it can bring
 -- something up (CineMode, a unit frame part hidden, a preview or demo), every
 -- idleTick.MOUSE_EVERY seconds (the hover probe's own pace), and a move no

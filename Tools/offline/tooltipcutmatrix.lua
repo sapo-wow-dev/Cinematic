@@ -58,6 +58,16 @@ local function Setup(client)
 			isBounty = false, isStory = false, isScaling = false, isOnMap = true, hasLocalPOI = false,
 			isHidden = false, isAutoComplete = false, overridesSortOrder = false, readyForTranslation = true }
 	end)
+	-- (The same log by quest ID, as the game: nil on a header. Checks.lua's
+	-- ns.LogQuestTitle reads it so, /perf 2026-12-05.)
+	rawset(C_QuestLog, "GetQuestIDForLogIndex", function(i)
+		if i <= 5 or i > #titles + 5 then return nil end
+		return 1000 + i
+	end)
+	rawset(C_QuestLog, "GetTitleForQuestID", function(id)
+		local i = id - 1000
+		return i > 5 and titles[i - 5] or nil
+	end)
 
 	local MAX = 8
 	local lines, rights = {}, {}

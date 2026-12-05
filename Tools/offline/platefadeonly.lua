@@ -105,7 +105,7 @@ end
 -- (fadeOnlyOld: the whole pass every tick of a fade, as before the fade
 -- step, ns.perfOld.plateFadeOnly. trace: each tick's alphas of the plates
 -- the fades are on, for the old and new fade step to be set side by side.)
-local function Scenario(old, fadeOnlyOld, trace)
+local function Scenario(old, fadeOnlyOld, trace, settled)
 	ns.perfOld = ns.perfOld or {}
 	ns.perfOld.plateFadeAll = old or nil
 	ns.perfOld.plateFadeOnly = fadeOnlyOld or nil
@@ -115,6 +115,7 @@ local function Scenario(old, fadeOnlyOld, trace)
 	Target(5)
 	Mouse(nil)
 	for _ = 1, 100 do Tick() end
+	if settled then settled() end -- (an event once the plates are up)
 	ns.RefreshAllPlates() -- (every plate set once, as their adds would)
 	local worst, ticks = 0, 0
 	getAll = 0
@@ -186,6 +187,44 @@ Check(#traceOld > 0 and diff < 1e-9, ("fade step: each tick's alphas and quiet a
 	.. "(%d values, worst %.6f%s)"):format(#traceOld, diff, at and (" at " .. at) or ""))
 Check(steps > 0, ("fade step: ran (%d steps)"):format(steps))
 Check(wholeNew * 2 <= wholeOld, ("fade step: far fewer whole passes (%d, old %d)"):format(wholeNew, wholeOld))
+-- A unit's flags changed once (UNIT_FLAGS: any unit, often in fights), the
+-- plates not filtered (/perf 2026-12-05): its whole pass takes it in, and
+-- the quiet and fade-step passes come back after. It stayed set for good,
+-- every pass whole. ns.perfOld.platesDirtyLatch: as before. The same
+-- alphas tick by tick both ways.
+-- (In a fight with every kind shown in fights: the plates up and not
+-- filtered, as most of the 12-05 recording was.)
+-- luacheck: push ignore 121 122
+local function Latched(old)
+	local lockdown = InCombatLockdown
+	InCombatLockdown = function() return true end
+	local kept = {}
+	for _, kind in ipairs(ns.PLATE_KINDS) do
+		kept[kind] = ns.db["plateCombat" .. kind]
+		ns.db["plateCombat" .. kind] = true
+	end
+	ns.perfOld.platesDirtyLatch = old or nil
+	local trace = {}
+	local worst = Scenario(false, false, trace, function()
+		wow.Fire("UNIT_FLAGS", "nameplate3")
+		wholePasses = 0
+	end)
+	InCombatLockdown = lockdown
+	for kind, value in pairs(kept) do ns.db["plateCombat" .. kind] = value end
+	return wholePasses, trace, worst
+end
+-- luacheck: pop
+local wholeLatchOld, traceLatchOld, worstLatchOld = Latched(true)
+local wholeLatchNew, traceLatchNew, worstLatchNew = Latched(false)
+ns.perfOld.platesDirtyLatch = nil
+local latchDiff = 0
+for i = 1, math.max(#traceLatchOld, #traceLatchNew) do
+	latchDiff = math.max(latchDiff, math.abs((traceLatchOld[i] or -9) - (traceLatchNew[i] or -9)))
+end
+Check(worstLatchOld < 1e-6 and worstLatchNew < 1e-6 and #traceLatchOld > 0 and latchDiff < 1e-9,
+	("a unit's flags changed: the same alphas and quiet tick by tick old and new (worst %.6f)"):format(latchDiff))
+Check(wholeLatchNew * 2 <= wholeLatchOld, ("a unit's flags changed: whole passes %d, old %d (kept set: every pass)")
+	:format(wholeLatchNew, wholeLatchOld))
 ns.plates.FarStepChanged = farStep
 ns.perfOld.plateFadeOnly = nil
 

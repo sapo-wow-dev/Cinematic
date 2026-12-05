@@ -197,3 +197,32 @@ function Check.Template(template, kind)
 	templates[template] = known
 	return known
 end
+
+-- The quest at a quest log index: its ID, nil on a header (or none). By
+-- GetQuestIDForLogIndex where the client has it: GetInfo makes a table of
+-- ~30 fields each time, and a walk of the log asked it for every entry
+-- (~50 KB a loot for Quest Vision's names, ~15 KB a quest focus scan, /perf
+-- 2026-12-05). ns.perfOld.questLogInfo: by GetInfo, the old way.
+function ns.LogQuestID(index)
+	local log = C_QuestLog
+	local id
+	if log.GetQuestIDForLogIndex and not (ns.perfOld and ns.perfOld.questLogInfo) then
+		id = log.GetQuestIDForLogIndex(index)
+	else
+		local info = log.GetInfo(index)
+		id = info and not info.isHeader and info.questID
+	end
+	return type(id) == "number" and id > 0 and id or nil
+end
+-- Its title too (a quest's only, never a header's), the same way.
+function ns.LogQuestTitle(index)
+	local log = C_QuestLog
+	if log.GetQuestIDForLogIndex and log.GetTitleForQuestID and not (ns.perfOld and ns.perfOld.questLogInfo) then
+		local id = log.GetQuestIDForLogIndex(index)
+		if type(id) ~= "number" or id <= 0 then return nil end
+		return log.GetTitleForQuestID(id), id
+	end
+	local info = log.GetInfo(index)
+	if not info or info.isHeader then return nil end
+	return info.title, info.questID
+end

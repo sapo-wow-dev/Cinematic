@@ -94,9 +94,9 @@ function ReadQuestTitles()
 	local ok = pcall(function()
 		if C_QuestLog and C_QuestLog.GetInfo then
 			for i = 1, C_QuestLog.GetNumQuestLogEntries() do
-				local info = C_QuestLog.GetInfo(i)
-				if info and not info.isHeader and info.title then
-					titles[info.title] = true
+				local title = ns.LogQuestTitle(i) -- (no table an entry: Checks.lua)
+				if title then
+					titles[title] = true
 				end
 			end
 		elseif GetQuestLogTitle then

@@ -1690,6 +1690,87 @@ ns.TestKit.Define({
 				end
 				r:Log(("garbage cut: %.2f KB a call less over %d makers (each at its own rate)"):format(saved, #results))
 			end },
+		-- The 12-05 /perf fixes (recording 06:27), old code and new in this run:
+		-- the detached parts walk with each part asked once (a faded bar's
+		-- parts walked, nothing taken), and the quest log read by quest ID, not
+		-- GetInfo (every entry's ID, then every title: KB a walk). The tooltip
+		-- hold's own runs and the plates' flags latch: offline (idletick.lua,
+		-- platefadeonly.lua) and the next recording's counts ("tick rest ran:
+		-- tooltip only", "plates pass whole: ...").
+		{ key = "perf1205", title = "the 12-05 fixes: detached parts walk, quest log by ID, old and new", seconds = 12,
+			handsOff = true, run = function(r)
+				local function OldNew(name, label, flag, fn)
+					ns.perfOld = { [flag] = true }
+					local old = Bench(r, "perf1205-" .. name .. "-old", label .. ", old", fn)
+					ns.perfOld = nil
+					local new = Bench(r, "perf1205-" .. name, label, fn)
+					if old and new then
+						r:Log(("  %s: %.3f -> %.3f ms a call, %.2f -> %.2f KB a call"):format(name, old.avg, new.avg,
+							old.kbCall, new.kbCall))
+					end
+					return old, new
+				end
+				-- (1) The walk: the biggest bar there is, as its fade out starts one.
+				local root, rootName
+				for _, name in ipairs({ "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "PlayerFrame" }) do
+					local frame = _G[name]
+					if type(frame) == "table" and frame.GetChildren then root, rootName = frame, name break end
+				end
+				if root and ns.DetachedWalkBench then
+					ns.perfOld = { detachedOrder = true }
+					local oldNodes, oldFound = ns.DetachedWalkBench(root)
+					ns.perfOld = nil
+					local nodes, found = ns.DetachedWalkBench(root)
+					r:Log(("detached walk of %s: %d parts visited, %d found (old %d, %d)"):format(rootName,
+						nodes, found, oldNodes, oldFound))
+					r:Verdict(nodes == oldNodes and found == oldFound, "the walk visits and finds the same parts old and new")
+					local old, new = OldNew("walk", "one detached parts walk of " .. rootName, "detachedOrder",
+						function() ns.DetachedWalkBench(root) end)
+					-- (Judged where the clock measured it: the stand-in's reads 0.)
+					if old and new and old.avg > 0.005 then
+						r:Verdict(new.avg < old.avg * 0.8, ("the walk at least a fifth faster: %.3f -> %.3f ms"):format(old.avg,
+							new.avg))
+					end
+				else
+					r:Log("detached walk: no bar to walk")
+				end
+				-- (2) The quest log, every entry by ID and by title.
+				local log = C_QuestLog
+				local entries = log and log.GetNumQuestLogEntries and log.GetNumQuestLogEntries() or 0
+				if type(entries) ~= "number" then entries = 0 end -- (the stand-in's isn't one)
+				r:Log(("quest log: %d entries"):format(entries))
+				if entries > 0 and ns.LogQuestID then
+					local ids, oldIDs, titles, oldTitles = {}, {}, {}, {}
+					for i = 1, entries do
+						ids[i] = tostring(ns.LogQuestID(i))
+						titles[i] = tostring(ns.LogQuestTitle(i))
+					end
+					ns.perfOld = { questLogInfo = true }
+					for i = 1, entries do
+						oldIDs[i] = tostring(ns.LogQuestID(i))
+						oldTitles[i] = tostring(ns.LogQuestTitle(i))
+					end
+					ns.perfOld = nil
+					local sameIDs, sameTitles = table.concat(ids, ",") == table.concat(oldIDs, ","),
+						table.concat(titles, "|") == table.concat(oldTitles, "|")
+					r:Verdict(sameIDs, "the same quest IDs by ID as by GetInfo, headers nil both ways")
+					r:Verdict(sameTitles, "the same quest titles by ID as by GetInfo")
+					if not sameIDs then r:Log("  by ID: " .. table.concat(ids, ",") .. "; by GetInfo: " .. table.concat(oldIDs, ",")) end
+					if not sameTitles then
+						r:Log("  by ID: " .. table.concat(titles, "|") .. "; by GetInfo: " .. table.concat(oldTitles, "|"))
+					end
+					local old, new = OldNew("questids", "every quest log entry's quest ID", "questLogInfo", function()
+						for i = 1, entries do ns.LogQuestID(i) end
+					end)
+					if old and new then
+						r:Verdict(new.kbCall * 2 < old.kbCall + 0.01, ("quest IDs' garbage at least halved: %.2f -> %.2f KB")
+							:format(old.kbCall, new.kbCall))
+					end
+					OldNew("questtitles", "every quest log entry's title", "questLogInfo", function()
+						for i = 1, entries do ns.LogQuestTitle(i) end
+					end)
+				end
+			end },
 		-- The second garbage cut (/perf, 2026-12-04, recording 00:47): each
 		-- fixed maker with its old code (ns.perfOld) and its new in this run,
 		-- KB a call; then the counts the leads still open go by

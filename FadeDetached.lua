@@ -168,13 +168,29 @@ end
 -- loose part (Frames.lua's FadeLooseParts has those: cinematicAlpha), and not
 -- an Edit Mode system's Selection box (the game's, shown only in Edit Mode,
 -- which must see it: 84 of them on Forever, tested 2026-11-20).
-function Detached(region)
+-- (The rest, for a part already found usable: the cheap answers first, its
+-- parent read only for one that ignores it. Asked in that order, a walk's
+-- part costs one forbidden check and one IsIgnoringParentAlpha, not three
+-- and a GetParent: ~2.2 ms a walk, /perf 2026-12-05. The same answer: every
+-- test is needed, in any order. ns.perfOld.detachedOrder: the old order.)
+local function DetachedUsable(region)
+	if ours[region] or Ignoring(region) ~= true or region.cinematicAlpha ~= nil then return false end
+	local parent = region:GetParent()
+	if parent and parent.Selection == region then return false end
+	return not (ns.IsOwnDetached and ns.IsOwnDetached(region))
+		and not (ns.IsManagedFrame and ns.IsManagedFrame(region))
+end
+local function DetachedOld(region)
 	local parent = Usable(region) and region:GetParent()
 	if parent and parent.Selection == region then return false end
 	return Usable(region) and not ours[region] and Ignoring(region) == true
 		and region.cinematicAlpha == nil
 		and not (ns.IsOwnDetached and ns.IsOwnDetached(region))
 		and not (ns.IsManagedFrame and ns.IsManagedFrame(region))
+end
+function Detached(region)
+	if ns.perfOld and ns.perfOld.detachedOrder then return DetachedOld(region) end
+	return Usable(region) and DetachedUsable(region)
 end
 
 -- (Each frame's regions and children gone over as the game hands them back,
@@ -188,11 +204,21 @@ local function WalkRegions(list, count, ...)
 	end
 end
 local function WalkChildren(depth, list, count, ...)
+	local old = ns.perfOld and ns.perfOld.detachedOrder
 	for i = 1, select("#", ...) do
 		local child = select(i, ...)
 		count[1] = count[1] + 1
-		if Detached(child) then list[#list + 1] = child end
-		if Reachable(child) then Walk(child, depth + 1, list, count) end
+		if old then
+			if Detached(child) then list[#list + 1] = child end
+			if Reachable(child) then Walk(child, depth + 1, list, count) end
+		-- (Reachable asked once, for both: Usable is it plus two type checks.)
+		elseif Reachable(child) then
+			if type(child.SetAlpha) == "function" and type(child.IsIgnoringParentAlpha) == "function"
+				and DetachedUsable(child) then
+				list[#list + 1] = child
+			end
+			Walk(child, depth + 1, list, count)
+		end
 	end
 end
 function Walk(frame, depth, list, count)
@@ -222,6 +248,18 @@ local function WalkRoot(root)
 	wipe(walkSeen)
 	info.spare, info.list = info.list, list
 	for _, region in ipairs(list) do Take(region, root) end
+end
+-- (/cine debug perf detached1205: one walk of a frame's parts, nothing
+-- taken: the parts visited and the ones found. Dev bench only.)
+local benchList, benchCount = {}, { 0 }
+function ns.DetachedWalkBench(root)
+	if not Usable(root) then return 0, 0 end
+	wipe(benchList)
+	benchCount[1] = 0
+	Walk(root, 1, benchList, benchCount)
+	local found = #benchList
+	wipe(benchList)
+	return benchCount[1], found
 end
 function Drain()
 	local frame = GetTime()

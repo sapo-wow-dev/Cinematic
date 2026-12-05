@@ -109,6 +109,7 @@ end
 -- objectives are told by their text, as the quest log has them (rebuilt as
 -- it changes); a line that's just a percentage is one too.
 local barTexts -- [normalized text] = true, or nil until needed
+local NO_OBJECTIVES = {} -- (none to go over: read only, not a new table each)
 
 local function Normalize(text)
 	-- (A bracketed note goes too: "(Optional)" can be on the log's line and not the tooltip's.)
@@ -127,9 +128,8 @@ local function BarTexts()
 	end
 	pcall(function()
 		for i = 1, log.GetNumQuestLogEntries() do
-			local info = log.GetInfo(i)
-			local questID = info and not info.isHeader and info.questID
-			for _, objective in ipairs(type(questID) == "number" and log.GetQuestObjectives(questID) or {}) do
+			local questID = ns.LogQuestID(i)
+			for _, objective in ipairs(questID and log.GetQuestObjectives(questID) or NO_OBJECTIVES) do
 				local text = objective.text
 				if objective.type == "progressbar" and type(text) == "string" and Known(text) then
 					barTexts[Normalize(text)] = true
@@ -143,15 +143,18 @@ end
 -- Whether a quest is ready to hand in. Its other objectives can go back to
 -- not done after ("Just In Case...": 0/8 Fragmented Keystone (Optional) once
 -- they're combined, the quest complete): nothing more to do for them. Also for QuestGlow.
+-- (Each asked in turn, no table of the two made a call: asked per quest in
+-- each walk of the log, /perf 2026-12-05.)
+local function DoneBy(ask, questID)
+	if not ask then return false end
+	local ok, done = pcall(ask, questID)
+	return ok and Known(done) and done and true or false
+end
 function ns.QuestDone(questID)
+	-- (IsComplete only where ReadyForTurnIn is: the old list stopped at a missing one.)
 	local log = C_QuestLog
-	for _, ask in ipairs({ log and log.ReadyForTurnIn, log and log.IsComplete }) do
-		local ok, done = pcall(ask, questID)
-		if ok and Known(done) and done then
-			return true
-		end
-	end
-	return false
+	local ready = log and log.ReadyForTurnIn
+	return ready and (DoneBy(ready, questID) or DoneBy(log.IsComplete, questID)) or false
 end
 
 -- The objectives of quests ready to hand in, by text as Normalize has it
@@ -169,10 +172,9 @@ local function DoneTexts()
 	end
 	pcall(function()
 		for i = 1, log.GetNumQuestLogEntries() do
-			local info = log.GetInfo(i)
-			local questID = info and not info.isHeader and info.questID
-			if type(questID) == "number" and ns.QuestDone(questID) then
-				for _, objective in ipairs(log.GetQuestObjectives(questID) or {}) do
+			local questID = ns.LogQuestID(i)
+			if questID and ns.QuestDone(questID) then
+				for _, objective in ipairs(log.GetQuestObjectives(questID) or NO_OBJECTIVES) do
 					local text = objective.text
 					if type(text) == "string" and Known(text) then
 						doneTexts[Normalize(text)] = true
@@ -286,11 +288,17 @@ local function NoteQuestText(i)
 		return
 	end
 	local ok, description, objectives = pcall(GetQuestLogQuestText, i)
+	if not ok then
+		return
+	end
+	-- (The two parts read as they come, no table for them: the same text.)
 	local text = ""
-	for _, part in ipairs(ok and { description, objectives } or {}) do
-		if type(part) == "string" and Known(part) then
-			text = text .. " " .. part:lower()
-		end
+	if type(description) == "string" and Known(description) then
+		text = " " .. description:lower()
+	end
+	-- (Not without a description: the old list of the two stopped at a nil one.)
+	if description ~= nil and type(objectives) == "string" and Known(objectives) then
+		text = text .. " " .. objectives:lower()
 	end
 	if text ~= "" then
 		itemTexts[#itemTexts + 1] = text
@@ -305,12 +313,13 @@ local function KillNames()
 	pcall(function()
 		local log = C_QuestLog
 		if log and log.GetInfo and log.GetQuestObjectives then
+			-- (No table an entry: Checks.lua ns.LogQuestID. ~50 KB a loot after
+			-- each QUEST_LOG_UPDATE by GetInfo, /perf 2026-12-05.)
 			for i = 1, log.GetNumQuestLogEntries() do
-				local info = log.GetInfo(i)
-				local questID = info and not info.isHeader and info.questID
-				local open = type(questID) == "number" and not ns.QuestDone(questID)
+				local questID = ns.LogQuestID(i)
+				local open = questID and not ns.QuestDone(questID)
 				local items = false
-				for _, objective in ipairs(open and log.GetQuestObjectives(questID) or {}) do
+				for _, objective in ipairs(open and log.GetQuestObjectives(questID) or NO_OBJECTIVES) do
 					items = NoteObjective(objective.type, objective.finished, objective.text) or items
 				end
 				if items then

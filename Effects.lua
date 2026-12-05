@@ -5495,6 +5495,10 @@ function ns.UpdatePlates(cinematic, elapsed)
 		and not (ns.perfOld and ns.perfOld.plateFadeOnly) and ns.plates.SameAsBefore(cinematic, GetTime()) then
 		return ns.plates.FadeStep(cinematic, elapsed)
 	end
+	-- (Profiling only: what made it a whole pass, for the next /perf.)
+	if ns.profiling and ns.ProfileCount then
+		ns.ProfileCount(platesDirty and "plates pass whole: a unit's flags or faction" or "plates pass whole: other")
+	end
 	ns.plates.fadeOnly = false
 	platesReleased = false
 	ns.plates.passAt = GetTime()
@@ -5705,6 +5709,13 @@ function ns.UpdatePlates(cinematic, elapsed)
 	-- with nothing moving: see FilteredInputsChanged.)
 	local filtered = PlatesFiltered()
 	local inputs = filtered and FilteredInputsChanged(GetTime())
+	-- (Unfiltered, this whole pass took the change in: only the filter's
+	-- check cleared it, so after the first UNIT_FLAGS it stayed set and every
+	-- CineMode run took the whole pass, ~0.18 ms, never the quiet, roll or
+	-- fade-step ones, /perf 2026-12-05. Filtering starting refreshes every
+	-- plate anyway: filtered ~= platesWereFiltered below.
+	-- ns.perfOld.platesDirtyLatch: kept set, as before.)
+	if not filtered and not (ns.perfOld and ns.perfOld.platesDirtyLatch) then platesDirty = false end
 	if changed or filtered ~= platesWereFiltered or inputs == true then
 		ns.plates.roll = nil
 		RefreshAllPlates()
@@ -5919,9 +5930,9 @@ function QuestTitles()
 	local titles = {}
 	if C_QuestLog and C_QuestLog.GetInfo then
 		for i = 1, C_QuestLog.GetNumQuestLogEntries() do
-			local info = C_QuestLog.GetInfo(i)
-			if info and not info.isHeader and info.title then
-				titles[info.title] = true
+			local title = ns.LogQuestTitle(i) -- (no table an entry: Checks.lua)
+			if title then
+				titles[title] = true
 			end
 		end
 	elseif GetQuestLogTitle then
