@@ -187,6 +187,10 @@ local function RunClient(client)
 	local log = CinematicDB.perfTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)
+	-- (Not finished: the log's last lines say which step it stood in, 2026-12-04.)
+	if not done then
+		for i = math.max(1, #(log or {}) - 12), #(log or {}) do print("  log: " .. tostring(log[i])) end
+	end
 	-- (Standing still: our share as the game's AddOns list counts it, logged.)
 	Check("idle step: the share logged in CineMode", Has(log, "in CineMode, standing still 20 s") ~= nil,
 		Has(log, "standing still") or Has(log, "idle"))

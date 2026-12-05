@@ -294,6 +294,12 @@ end
 -- answer the pretend mouse: the minimap moved under the REAL mouse instead
 -- (filled in further down, after the Reveal sweep).
 local cursor = {}
+-- (While profiling: a piece of a sweep timed as a part of "Minimap sweep".
+-- One sweep frame reached 18.5 ms, unnamed, recording qeb73 2026-12-04.
+-- started: debugprofilestop() taken only while ns.profiling, else nil.)
+function cursor.Part(name, started)
+	if started then ns.ProfileAdd(name, debugprofilestop() - started, 0, started) end
+end
 -- (A dot whose name the game keeps secret: Probe, below.)
 cursor.DOT = "a dot on the minimap"
 -- (A secret dot on a spot known not to be a node: cursor.Known.)
@@ -471,13 +477,17 @@ local function Probe(step, found, stop, radius, cx, cy)
 						if names then
 							s.named = true
 							local ok
+							local at = ns.profiling and debugprofilestop()
 							ok, pointResult, pointHow = pcall(cursor.NameDot)
+							cursor.Part("Minimap sweep: name a dot", at)
 							if not ok then pointResult, pointHow = nil, "error " .. tostring(pointResult) end
 						end
 						-- (A dot no ore or herb name fits: one of your quests? Then
 						-- not a node, names or not: cursor.QuestDot.)
 						if s and (pointResult or not names) then
+							local questAt = ns.profiling and debugprofilestop()
 							local okQuest, quest, w = pcall(cursor.QuestDot, pointResult)
+							cursor.Part("Minimap sweep: a dot a quest's?", questAt)
 							pointQuest = okQuest and quest or nil
 							-- (No quest's width: heard far around, an area. Not in a
 							-- pcall: it waits frames, cursor.AreaDot.)
@@ -1690,6 +1700,9 @@ cursor.HEARD = 16   -- minimap units around a dot that hear it (12 measured, and
 -- pointer mid-sweep had its cursor flick to the arrow and back, seen
 -- 2026-11-10). At most this many frames of that before it stops.
 cursor.PEEK = 6
+-- ms of muting the minimap's children a frame as a sweep begins (the rest
+-- next frame): all at once it was 4.3-4.7 ms, recording qd592 2026-12-04.
+cursor.BEGIN_MS = 1.5
 
 function cursor.Can()
 	return Minimap.AdjustPointsOffset ~= nil and Minimap.SetIconScale ~= nil and GetCursorPosition ~= nil
@@ -1826,10 +1839,27 @@ function cursor.Begin()
 		return nil, "the minimap has no place"
 	end
 	s.seen = {}
+	-- (Put back by End from here on, even if it's cut off while muting: the
+	-- muting is spread over frames below.)
+	s.underTestBefore = ns.minimapUnderTest
+	cursor.s = s
+	-- (In the sweep's own job, the muting goes on next frame once a frame's
+	-- share (BEGIN_MS) is used: all at once it was 4.3-4.7 ms every sweep,
+	-- with the known spots a 5.5-7.1 ms frame each 4 s, recording qd592
+	-- 2026-12-04. Only while beginning: s.Mute later (pins added meanwhile)
+	-- runs between a point's move and its read, never waits there.)
+	local job = sweepJob and coroutine.running() == sweepJob
+	local shareAt = job and debugprofilestop()
 	local function Mute(frame, depth)
 		if Secret(frame) or not ns.Reachable(frame) then return end
 		if s.seen[frame] then return end
 		s.seen[frame] = true
+		if shareAt and s.beginning and debugprofilestop() - shareAt > cursor.BEGIN_MS then
+			s.beginFrames = (s.beginFrames or 1) + 1
+			coroutine.yield()
+			if cursor.s ~= s then error({ stopped = cursor.endedBy or "the minimap came up" }) end
+			shareAt = debugprofilestop()
+		end
 		-- (A protected frame can't be changed in a fight: left as it is.)
 		local locked = InCombatLockdown() and frame.IsProtected and frame:IsProtected()
 		if locked then s.skipped = (s.skipped or 0) + 1 end
@@ -1847,8 +1877,17 @@ function cursor.Begin()
 			for _, child in ipairs({ frame:GetChildren() }) do Mute(child, depth + 1) end
 		end
 	end
+	s.beginning = true
 	Mute(Minimap, 0)
+	s.beginning = nil
 	s.Mute, s.children = Mute, Minimap:GetNumChildren()
+	if ns.profiling then
+		local looked = 0
+		for _ in pairs(s.seen) do looked = looked + 1 end
+		ns.ProfileCount("minimap sweep: frames looked at", looked)
+		ns.ProfileCount("minimap sweep: frames muted", #s.muted)
+		ns.ProfileCount("minimap sweep: begin frames", s.beginFrames or 1)
+	end
 	if Minimap.IsMouseWheelEnabled then
 		s.wheel = Minimap:IsMouseWheelEnabled()
 		pcall(Minimap.EnableMouseWheel, Minimap, false)
@@ -1858,9 +1897,8 @@ function cursor.Begin()
 	settingIcons = false
 	-- (Frames.lua: the minimap under your mouse isn't you hovering it, which
 	-- would bring it up and stop the sweep after a frame, tested.)
-	s.underTestBefore = ns.minimapUnderTest
+	-- (s.underTestBefore and cursor.s: taken before the muting, above.)
 	ns.minimapUnderTest = true
-	cursor.s = s
 	if ns.mmRec then ns.mmRec.Line("SWEEP START (minimap moved under the pointer, hover ignored)") end
 	return s
 end
@@ -2792,15 +2830,25 @@ end
 local function CursorSweep(all)
 	STEP = cursor.STEP
 	cursor.endedBy = nil
+	local beginAt = ns.profiling and debugprofilestop()
 	local s, why = cursor.Begin()
+	-- (Timed only when it took one frame: spread over frames, its time
+	-- would count the frames between.)
+	if s and not s.beginFrames then cursor.Part("Minimap sweep: begin (children muted)", beginAt) end
 	last.at, last.why, last.names, last.cursor = GetTime(), nil, nil, true
 	if not s then
 		last.why = why
 		return
 	end
+	-- (The known spots on a frame of their own: 1.1-1.4 ms, with Begin's
+	-- last share they made one frame again, qd592.)
+	coroutine.yield()
+	if cursor.s ~= s then error({ stopped = cursor.endedBy or "the minimap came up" }) end
 	local function IsNode(name) return name == cursor.DOT or NODE_KINDS[ns.NodeKind(name)] == true end
 	-- (What's known not to be a node, placed before the first point is heard.)
+	local knownAt = ns.profiling and debugprofilestop()
 	if not pcall(cursor.Known, s.width / 2) then cursor.known = nil end
+	cursor.Part("Minimap sweep: known spots (Questie's too)", knownAt)
 	-- (Not out to the rim: a dot heard there, past KEEP of the view, was let
 	-- go at once (Held), the minimap faded after HOLD, and the next sweep
 	-- found it again, every 4 s, the log 2026-11-13. The grid stops short so
@@ -2833,7 +2881,9 @@ local function CursorSweep(all)
 			cursor.reach[name] = ("right %d, left %d, up %d, down %d"):format(ways[1], ways[2], ways[3], ways[4])
 		end
 	end
+	local endAt = ns.profiling and debugprofilestop()
 	cursor.End()
+	cursor.Part("Minimap sweep: end (children back)", endAt)
 	last.probes, last.step, last.found = probes, STEP, type(found) == "table" and found or nil
 	if ns.mmRec and not all then
 		-- (/cine debug minimappulse: what each sweep heard, every name with its
@@ -2884,7 +2934,9 @@ local function CursorSweep(all)
 				ns.Log("nodes", ("cursor sweep: the dot is %s (%s; %d left out by your filters this sweep)"):format(
 					tostring(s.dotLabel or "not known"), tostring(s.dotHow), s.skipped or 0))
 			end
+			local markAt = ns.profiling and debugprofilestop()
 			cursor.Mark()
+			cursor.Part("Minimap sweep: found dot marked", markAt)
 		end
 	end
 	table.sort(names)
@@ -2899,6 +2951,9 @@ local function StartCursorSweep(all)
 	sweepJob = coroutine.create(function() CursorSweep(all) end)
 	sweepDriver:Show()
 end
+-- (Offline, Tools/offline/sweepbegin.lua: a sweep started and run a frame at a time.)
+ns.StartCursorSweepForTest = StartCursorSweep
+ns.cursorSweepDriver = sweepDriver
 
 -- From ns.IsMinimapRevealed while cursor.On(): up while a node found is
 -- still on it, else swept every EVERY seconds while it's faded.

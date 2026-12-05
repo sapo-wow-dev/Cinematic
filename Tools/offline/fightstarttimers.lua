@@ -51,12 +51,16 @@ Check(next(added) == nil and next(counted) == nil, "not profiling: nothing timed
 Check(ns.StartProfile and ns.StartProfile(30, true, false), "a recording started")
 ns.Profiled("Core events", function() ns.UpdateCVarsForFight() end)()
 Check(added["fight start: names"] == 1, "the names timed at a fight's start", added["fight start: names"])
+-- (Each names set's write timed apart from the rows' choices, qe8a8 2026-12-04.)
+Check((added["fight start: names written"] or 0) >= 1, "each names set's write timed apart",
+	added["fight start: names written"])
 Check(added["fight start: other settings"] == 1, "the other settings timed at a fight's start",
 	added["fight start: other settings"])
 -- (Not at an ordinary pass: only a fight's start.)
 added = {}
 ns.Profiled("Core events", function() ns.UpdateCVars(true, false) end)()
-Check(not added["fight start: names"] and not added["fight start: other settings"],
+Check(not added["fight start: names"] and not added["fight start: other settings"]
+	and not added["fight start: names written"],
 	"an ordinary settings pass: no fight start parts")
 
 -- A CVar written: counted by its name.

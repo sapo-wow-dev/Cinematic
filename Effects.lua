@@ -747,6 +747,9 @@ function ns.UpdateCVars(cinematic, fightStarting)
 		immersive, lingering
 	seen.target, seen.place, seen.enabled, seen.at = target, place, ns.db.enabled, now
 	local namesFrom = fightStarting and ns.profiling and debugprofilestop()
+	-- (While profiling a pull: the rows' choices timed apart from their
+	-- writes, as "fight start: names" held 1.5 ms of our own with the game's
+	-- SetCVar already out of it, recording qe8a8 2026-12-04.)
 	for _, set in ipairs(CVAR_SETS) do
 		-- (The Names icon's switch off (handleNames, its own since 2026-11-17,
 		-- was the Nameplates page's): names are left to the game.)
@@ -764,7 +767,9 @@ function ns.UpdateCVars(cinematic, fightStarting)
 		local want = forcedOff or (ns.PlatesCinematic(cinematic) and ns.PageOn("handleNames")
 			and not ns.NameTabOff(set.key) and not NameKeptHere(set.key, inCombat)
 			and not (ns.db.handlePlates and ns.plates.NamesOnPlates(set.key, inCombat))) or immersive
+		local applyAt = namesFrom and debugprofilestop()
 		ns.ApplyCVarSet(set, want or false)
+		if applyAt then ns.ProfileAdd("fight start: names written", debugprofilestop() - applyAt, 0, applyAt) end
 	end
 	-- (The names decided and set, apart from the rest, while profiling: a
 	-- pull's 1.5 ms of our own here was unnamed, /perf 2026-12-04.)

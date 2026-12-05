@@ -5468,6 +5468,124 @@ ns.TestKit.Define({
 				if ns.perfOld then for _, key in ipairs(FIGHT_FIXES) do ns.perfOld[key] = nil end end
 				FightRecording(r)
 			end },
+		-- (/perf 2026-12-04, recording qeb73.) The minimap's dot sweep (Nearby
+		-- Dots, Forever) took 18.5 ms in one frame, unnamed. Standing still 20 s,
+		-- the sweep every 4 s: its pieces' times (begin, known spots, a dot's
+		-- name, a quest's?, end, marked) and its frames over 5 ms.
+		{ key = "sweepframe", title = "the minimap dot sweep's pieces timed, standing still 20 s", seconds = 40,
+			say = "Out of a fight, in the open world (not a city or dungeon), with Find Herbs or Find Minerals tracking on. Hands off: mouse and keys still.",
+			run = function(r)
+				if not (ns.CanCursorSweepMinimap and ns.CanCursorSweepMinimap()) then
+					return r:Skip("no cursor sweep on this client")
+				end
+				if InCombatLockdown() then return r:Skip("in a fight: the sweep stops in fights") end
+				r:Set("minimapNodesByCursor", true)
+				-- (A sweep seen before recording: in a city (its Show in row: Open
+				-- world) none runs, and run q385c in Stormwind recorded 20 s of nothing.)
+				local swept = Within(r, 10, function()
+					local busy, job = ns.MinimapSweepBusy()
+					return busy or job
+				end)
+				if not swept then
+					-- (The sweep's own reason only: run q7d66's was tracking off, not the city.)
+					return r:Skip("no dot sweep in 10 s; the sweep says: " .. tostring(ns.CursorSweepNoted
+						and ns.CursorSweepNoted()))
+				end
+				local made = false
+				if ns.MakeLazyPagesSoon and ns.MakeLazyPagesSoon("a CPU recording", nil, function() made = true end) then
+					r:Prompt("Hands off: the settings pages still waiting are being made first.", nil, 20, nil, true)
+					Within(r, 90, function() return made end)
+				end
+				local p = PlayRecording(r, 20, function()
+					r:Prompt("Hands off: mouse and keys still for 20 s.", nil, 20, nil, true)
+				end)
+				if not p then return end
+				local pieces, spikes = 0, 0
+				for _, line in ipairs(p.lines or {}) do
+					if line:find("Minimap sweep", 1, true) then
+						r:Log(line)
+						pieces = pieces + 1
+						-- (A frame over 5 ms owned by the sweep: its slowest-first line.)
+						if line:find("^%s+at [%d.]+ s: ours") and line:find("owner loop NodeSweep", 1, true) then
+							spikes = spikes + 1
+						end
+					elseif line:find("count minimap", 1, true) then
+						r:Log(line)
+					end
+				end
+				r:Verdict(pieces > 0, ("the sweep's pieces in the recording: %d line(s)"):format(pieces))
+				-- (The start spread over frames, cursor.BEGIN_MS, after qd592's four 5.5-7.1 ms frames.)
+				r:Verdict(spikes == 0, ("no frame over 5 ms owned by the sweep: %d"):format(spikes))
+				r:Log(("ANSWER sweep lines %d, its frames over 5 ms %d"):format(pieces, spikes))
+			end },
+		-- (/perf 2026-12-04, the two left open.) (1) The session's worst frame
+		-- (the user's screenshot: PeakTime 63.6 ms) read first thing, with how
+		-- long since the UI loaded: high already, with nothing done since the
+		-- /reload, it's the load (the Addon startup profiling session's). (2)
+		-- A fight's start and end frames, the recording running BEFORE the pull
+		-- (FightRecording starts with it and missed the pull's own frame,
+		-- 15.5 ms in recording 12:06): the frames over 5 ms with their parts
+		-- under 0.5 ms and collections, the fight start's names and other
+		-- settings, and each CVar written by name.
+		{ key = "pullframe", title = "the session's worst frame since load, then one pull and its end, recorded",
+			seconds = 50,
+			say = "Stand near one mob you can kill on your own. When asked, pull it and kill it, then stand still.",
+			run = function(r)
+				local M = Enum and Enum.AddOnProfilerMetric
+				local P = C_AddOnProfiler
+				local since = GetTime() - (ns.profilerLoadedAt or 0)
+				if M and P and P.GetAddOnMetric then
+					local parts = {}
+					for _, key in ipairs({ "PeakTime", "SessionAverageTime", "CountTimeOver5Ms", "CountTimeOver10Ms",
+						"CountTimeOver50Ms", "CountTimeOver100Ms" }) do
+						if M[key] then
+							local ok, value = pcall(P.GetAddOnMetric, addonName, M[key])
+							parts[#parts + 1] = ("%s %s"):format(key, ok and tostring(value) or "?")
+						end
+					end
+					r:Log(("ANSWER peak since load (%.0f s since the UI loaded): %s"):format(since, table.concat(parts, ", ")))
+				else
+					r:Log("peak: the game's profiler isn't on this client")
+				end
+				local made = false
+				if ns.MakeLazyPagesSoon and ns.MakeLazyPagesSoon("a CPU recording", nil, function() made = true end) then
+					r:Prompt("Hands off: the settings pages still waiting are being made first.", nil, 20, nil, true)
+					Within(r, 90, function() return made end)
+				end
+				if InCombatLockdown() then return r:Skip("already in a fight: the pull's frame can't be caught") end
+				local startAt, pulledAt, endedAt
+				local p = PlayRecording(r, 45, function()
+					startAt = GetTime()
+					-- (By what woke it: the lock comes on after PLAYER_REGEN_DISABLED, so
+					-- InCombatLockdown() read false right then and the pull went unseen,
+					-- qe8a8 2026-12-04.)
+					local woke = r:WaitFor("Your turn: pull one mob and kill it, then stand still. The recording is running.",
+						{ events = { "PLAYER_REGEN_DISABLED" }, seconds = 25,
+							check = function() return GetTime() - startAt > 25 and "no pull" end })
+					if woke ~= "PLAYER_REGEN_DISABLED" then return end
+					r:Sleep(0.5) -- (the lock on, before the fight's end is looked for)
+					pulledAt = GetTime()
+					while ns.IsProfiling() and InCombatLockdown() do r:Sleep(0.25) end
+					endedAt = not InCombatLockdown() and GetTime() or nil
+					r:Prompt("Hands off: stand still till the recording ends.", nil, 10, nil, true)
+				end)
+				if not p then return end
+				if not pulledAt then return r:Fail("no pull in the recording's first 25 s") end
+				r:Log(("pull at %.1f s of the recording, its end %s"):format(pulledAt - startAt,
+					endedAt and ("%.1f s after"):format(endedAt - pulledAt) or "not in it"))
+				local counts, starts = 0, 0
+				for _, line in ipairs(p.lines or {}) do
+					if line:find("CVar written: ", 1, true) then
+						r:Log(line)
+						counts = counts + 1
+					elseif line:find("fight start", 1, true) then
+						r:Log(line)
+						starts = starts + 1
+					end
+				end
+				r:Verdict(starts > 0, "the fight start's parts in the recording")
+				r:Log(("ANSWER CVar write lines %d, fight start lines %d"):format(counts, starts))
+			end },
 	},
 	putBack = function()
 		ns.perfOld = nil
