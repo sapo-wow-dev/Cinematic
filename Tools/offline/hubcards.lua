@@ -1,31 +1,43 @@
--- Every hub's General page: its other pages as cards (offline, Lua 5.1 via run.py):
+-- The pages-as-cards pages, one look (offline, Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/hubcards.lua <forever|retail>
 -- 2026-12-06, the user: "a lot of pages dont have a general one like this"
--- (the Interface hub's cards). Options.lua's ns.HubCards on the first page of
--- Camera, Atmosphere, Style, Visions, Quality of Life, Addons (a General page
--- of its own) and Help & Community. Checks each hub's cards: one per page
--- this client made (its own and dev pages not), each opening a made page, its
--- chips too (an event's own pages, forget, not); a dot flipped with its
--- switch on Refresh. Says PASS or FAIL per check; exit 1 on any FAIL.
+-- (the Interface hub's cards), then "i want a unified style": the Cinematic
+-- page's hub tabs, every hub's General page (Interface's too) and every band's
+-- General page (Visions > Combat) made by one builder (ns.HubCards on
+-- StylePages.lua's ns.MakeCardList), one card a row (the user's pick of three
+-- mockups). Checks, each page: a card for each page of its hub or band this
+-- client made (dev pages and its own not), each opening a made page, its
+-- chips too; no holes between cards and none stretched (from the layout as
+-- the builder counted it: the stand-in keeps no sizes); a dot flipped with its
+-- switch on Refresh; a heading's right-click turning its group off and on.
+-- The Cinematic page: a list a hub tab, made once, the tab picked kept, Off /
+-- CineMode / Always on a card, a hub tab's right-click. Band pages: each band's
+-- line opens it, its top line reads Cinematic > Visions > Combat, search finds
+-- it, ns.OpenOptions takes its id; a band of one page has none.
+-- Says PASS or FAIL per check; exit 1 on any FAIL.
 -- luacheck: push ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client)
+local L = ns.L
 local failed = 0
 local function Check(ok, text)
 	print((ok and "PASS " or "FAIL ") .. text)
 	if not ok then failed = failed + 1 end
 end
 if ns.MakeLazyPages then ns.MakeLazyPages("hubcards test") end
+-- (The Interface hub's cards are made as its HUD icon first shows.)
+ns.OpenOptions("HUD:hud")
 
 -- { hub, its General page (left out of the cards) }
 local HUBS = {
+	{ "UI Manager", "HUD:hud" },
 	{ "Camera", "Cameras" }, { "Atmosphere", "Effects" }, { "Style", "Style General" },
 	{ "Visions", "Visions General" }, { "Quality of life", "General" }, { "Addons", "Addons General" },
 	{ "Help", "Help" },
 }
 local made = ns.hubCardsMade or {}
--- A hub's card holders: its one, or each band's alone ("<hub>:<band>", the
--- Camera hub's split over General and Advanced, 2026-12-06).
+-- A hub General's card holders: its one, or each band's alone ("<hub>:<band>",
+-- the Camera hub's split over General and Advanced, 2026-12-06).
 local function Holders(hub)
 	if made[hub] then return { made[hub] } end
 	local list = {}
@@ -34,63 +46,115 @@ local function Holders(hub)
 	end
 	return list
 end
+-- The entries a holder draws as cards (a band's heading over its groups,
+-- cards = false, holds theirs for its right-click only).
+local function Carded(holder)
+	local list = {}
+	for _, group in ipairs(holder and holder.groups or {}) do
+		if group.cards ~= false then
+			for _, entry in ipairs(group[2]) do list[#list + 1] = entry end
+		end
+	end
+	return list
+end
+local function Names(list)
+	local names = {}
+	for _, entry in ipairs(list) do names[#names + 1] = entry.open or entry.name end
+	table.sort(names)
+	return table.concat(names, ",")
+end
+local function ChipsOpen(label, entries)
+	for _, entry in ipairs(entries) do
+		Check(ns.settingsCanvases[entry.open] ~= nil or ns.IsHubPage(entry.open),
+			("%s: card %s opens a made page"):format(label, entry.open))
+		for _, chip in ipairs(entry.tabs or {}) do
+			-- (A page's own icon opened by its name (Find frames) has no
+			-- canvas of its own: a hub page by that name, ns.IsHubPage.)
+			Check((ns.settingsCanvases[chip[2]] ~= nil or ns.IsHubPage(chip[2])) and chip[2] ~= "Trigger Settings"
+				and chip[2] ~= "Card Settings", ("%s: %s's chip %s opens a made tab"):format(label, entry.open, chip[2]))
+		end
+	end
+end
+-- No holes and no stretched card (2026-12-06, the user on Visions General:
+-- "theres a lot of gaps on this page", and stretching was turned down): each
+-- heading and card the list's width, each card its own height, each the
+-- builder's room under the one before it, the list as tall as they reach.
+local function Layout(label, holder)
+	local bad = {}
+	local allowed = {}
+	for _, gap in ipairs(holder.gaps or {}) do allowed[gap] = true end
+	local placed, inPlace = holder.placed or {}, {}
+	local bottom
+	for i, p in ipairs(placed) do
+		inPlace[p.frame] = true
+		if p.width ~= holder.layoutWidth then bad[#bad + 1] = ("#%d %s of %s wide"):format(i, p.width, holder.layoutWidth) end
+		if p.frame.natural and p.height ~= p.frame.natural then
+			bad[#bad + 1] = ("#%d stretched: %s, its own %s"):format(i, p.height, p.frame.natural)
+		end
+		local gap = bottom and p.top - bottom or p.top
+		if bottom and not allowed[gap] or not bottom and gap ~= 0 then bad[#bad + 1] = ("#%d %s of room over it"):format(i, gap) end
+		bottom = p.top + p.height
+	end
+	if bottom ~= holder.layoutHeight then
+		bad[#bad + 1] = ("the list %s tall, its cards reach %s"):format(tostring(holder.layoutHeight), tostring(bottom))
+	end
+	for _, card in ipairs(holder.cards or {}) do
+		if not inPlace[card] then bad[#bad + 1] = "a card not laid out: " .. tostring(card.entry.open) end
+	end
+	Check(#placed > 0 and #bad == 0, ("%s: %d cards, one a row, no holes, none stretched%s"):format(label,
+		#(holder.cards or {}), #bad == 0 and "" or (": " .. table.concat(bad, "; "))))
+end
+-- What a hub's page states should give: its pages this client made, minus
+-- dev ones and those filtered out.
+local function Want(hub, keep)
+	local list = {}
+	for _, page in ipairs(ns.HubCardPages(hub) or {}) do
+		if not page.dev and keep(page) then list[#list + 1] = page end
+	end
+	return list
+end
+local function DotsAsSwitches(label, hub, holder)
+	local states = {}
+	for _, page in ipairs(ns.HubCardPages(hub) or {}) do states[page.name] = page end
+	for _, entry in ipairs(Carded(holder)) do
+		local page = states[entry.open]
+		local wantState
+		-- (Not "a and false or nil": that gives nil for off.)
+		if page and page.hasSwitch then wantState = page.on and not page.held end
+		Check(entry.state == wantState, ("%s: %s's dot as its switch (%s)"):format(label, entry.open, tostring(wantState)))
+	end
+end
+
+-- Every hub's General page.
 for _, each in ipairs(HUBS) do
 	local hub, own = each[1], each[2]
 	local holders = Holders(hub)
-	Check(#holders > 0, hub .. ": its cards made")
+	Check(#holders > 0, hub .. ": its General's cards made")
 	if #holders > 0 then
-		local groups = {}
+		local entries = {}
 		for _, holder in ipairs(holders) do
-			for _, group in ipairs(holder.groups) do groups[#groups + 1] = group end
+			for _, entry in ipairs(Carded(holder)) do entries[#entries + 1] = entry end
+			Layout(hub .. " General (" .. holder.key .. ")", holder)
+			DotsAsSwitches(hub .. " General", hub, holder)
 		end
-		local carded, count = {}, 0
-		for _, group in ipairs(groups) do
-			for _, entry in ipairs(group[2]) do
-				carded[entry.open] = entry
-				count = count + 1
-				Check(ns.settingsCanvases[entry.open] ~= nil, ("%s: card %s opens a made page"):format(hub, entry.open))
-				for _, chip in ipairs(entry.tabs or {}) do
-					-- (A page's own icon opened by its name (Find frames) has no
-					-- canvas of its own: a hub page by that name, ns.IsHubPage.)
-					Check((ns.settingsCanvases[chip[2]] ~= nil or ns.IsHubPage(chip[2])) and chip[2] ~= "Trigger Settings"
-						and chip[2] ~= "Card Settings", ("%s: %s's chip %s opens a made tab"):format(hub, entry.open, chip[2]))
-				end
-			end
-		end
-		local want = 0
-		for _, page in ipairs(ns.HubPageStates(hub) or {}) do
-			if page.name ~= own and not page.dev then
-				want = want + 1
-				Check(carded[page.name] ~= nil, ("%s: %s has a card"):format(hub, page.name))
-				-- (Not "a and false or nil": that gives nil for off.)
-				local wantState
-				if page.hasSwitch then wantState = page.on and not page.held end
-				Check((carded[page.name] or {}).state == wantState,
-					("%s: %s's dot as its switch (%s)"):format(hub, page.name, tostring(wantState)))
-			end
-		end
-		Check(count == want and count > 0, ("%s: %d cards, %d pages"):format(hub, count, want))
-		Check(not carded[own], hub .. ": no card for its own page")
+		ChipsOpen(hub .. " General", entries)
+		local want = Want(hub, function(page) return page.name ~= own end)
+		Check(Names(entries) == Names(want) and #entries > 0, ("%s General: a card a page: %s"):format(hub, Names(entries)))
+		local ownCard = false
+		for _, entry in ipairs(entries) do ownCard = ownCard or entry.open == own end
+		Check(not ownCard, hub .. " General: no card for its own page")
 	end
 end
 
 -- The Camera page split (2026-12-06, the user: "When a player sees this page
 -- they see all this scripts scenes triggers etc and get confused"): General
 -- has the Special Cams' cards, Advanced the pages that make cameras.
-local function Opens(holder)
-	local list = {}
-	for _, group in ipairs(holder and holder.groups or {}) do
-		for _, entry in ipairs(group[2]) do list[#list + 1] = entry.open end
-	end
-	table.sort(list)
-	return table.concat(list, ",")
-end
 local special, making = made["Camera:Special Cams"], made["Camera:Cameras"]
 local wantSpecial = client == "retail" and "Shoulder Cam,Skyriding Cam" or "Shoulder Cam"
-Check(Opens(special) == wantSpecial, "Camera General: Special Cams' cards " .. Opens(special))
+Check(Names(Carded(special)) == wantSpecial, "Camera General: Special Cams' cards " .. Names(Carded(special)))
 -- (My Shots: no page made on either client, so no card.)
-Check(Opens(making) == "Camera Scripts,Scenes,Triggers", "Camera Advanced: its cards " .. Opens(making))
-Check(making and making.groups[1] and making.groups[1][1] == "", "Camera Advanced: no heading over its cards")
+Check(Names(Carded(making)) == "Camera Scripts,Scenes,Triggers", "Camera Advanced: its cards " .. Names(Carded(making)))
+Check(making and #making.heads == 0, "Camera Advanced: no heading over its cards")
 local cameraCanvas = ns.settingsCanvases.Cameras
 local PickTab = cameraCanvas and cameraCanvas.PickCameraTab
 Check(PickTab ~= nil, "Camera: its tabs can be picked")
@@ -140,17 +204,13 @@ Check(styleLines == 0, ("Style: one short line, no line a look (%d)"):format(sty
 -- Addons' Loaded card: its page's other icons as chips, as the left list has
 -- them (2026-12-06, the user: "Yes, add them"), each opening its own part.
 local loadedChips = {}
-for _, group in ipairs(made.Addons and made.Addons.groups or {}) do
-	for _, entry in ipairs(group[2]) do
-		if entry.open == "Advanced Frames" then
-			for _, chip in ipairs(entry.tabs or {}) do loadedChips[#loadedChips + 1] = chip[2] end
-		end
+for _, entry in ipairs(Carded(made.Addons)) do
+	if entry.open == "Advanced Frames" then
+		for _, chip in ipairs(entry.tabs or {}) do loadedChips[#loadedChips + 1] = chip[2] end
 	end
 end
 Check(table.concat(loadedChips, ",") == "Addon Find Frames,Addon Not Running,Addon Support Files",
 	"Addons: the Loaded card's chips Find frames, Not running, Support files: " .. table.concat(loadedChips, ","))
--- (Camera Settings' sections, icons not opened by name: no chips, checked
--- with every chip above opening a page.)
 
 -- The Addons hub opens on its General page now.
 local icons = ns.HubIcons("Addons")
@@ -184,6 +244,219 @@ if flipped then
 	Check(dot:GetTexture() == before, "Visions: back as it was")
 	Check(made.Visions == visions, "Visions: the same cards, not made again")
 end
+
+-- A heading's right-click turns its group's pages off, then on again (as the
+-- folder tabs' did, 2026-11-17): Visions General's Combat.
+local function SwitchStates(entries)
+	local list = {}
+	for _, entry in ipairs(entries) do
+		if ns.HasPageSwitch(entry.open) then list[#list + 1] = entry.open .. "=" .. tostring(not ns.PageSwitchOff(entry.open)) end
+	end
+	return table.concat(list, ",")
+end
+local combatHead
+for _, head in ipairs(visions and visions.heads or {}) do
+	if head.group[1] == L["Combat"] then combatHead = head end
+end
+Check(combatHead ~= nil, "Visions General: a Combat heading")
+-- (Each turned on first, the way a click on its switch would: any on, the
+-- right-click turns all off; all off, all on. Put back after.)
+local function AllOn(entries)
+	local was = {}
+	for _, entry in ipairs(entries) do
+		if ns.HasPageSwitch(entry.open) and ns.PageSwitchOff(entry.open) then
+			ns.FlipPageSwitch(entry.open)
+			was[#was + 1] = entry.open
+		end
+	end
+	return was
+end
+local function PutBack(was)
+	for _, name in ipairs(was) do
+		if not ns.PageSwitchOff(name) then ns.FlipPageSwitch(name) end
+	end
+end
+if combatHead then
+	local entries = combatHead.group[2]
+	local was = AllOn(entries)
+	local before = SwitchStates(entries)
+	combatHead:GetScript("OnClick")(combatHead, "RightButton")
+	local off = SwitchStates(entries)
+	Check(off ~= "" and not off:find("=true", 1, true), "Visions General: Combat's right-click turns them all off: " .. off)
+	combatHead:GetScript("OnClick")(combatHead, "RightButton")
+	local on = SwitchStates(entries)
+	Check(on == before and not on:find("=false", 1, true), "Visions General: again, all on: " .. on)
+	PutBack(was)
+end
+
+-- The Cinematic page: a list a hub tab, made the first time it's picked.
+local main = ns.settingsCanvases.CineMode
+Check(main ~= nil and main.PickTab ~= nil and main.hubSections ~= nil, "Cinematic page: its tabs can be picked")
+if main and main.PickTab then
+	main:Show()
+	for i, section in ipairs(main.hubSections) do
+		local hub = section[1]
+		main.PickTab(i)
+		local list = main.hubLists[i]
+		Check(list ~= nil and list ~= false and list:IsShown(), ("Cinematic > %s tab: its cards made and shown"):format(hub))
+		if list then
+			local entries = Carded(list)
+			Check(Names(entries) == Names(Want(hub, function() return true end)),
+				("Cinematic > %s tab: a card a page, its General too: %s"):format(hub, Names(entries)))
+			-- (The hub's own General first, under no heading, by the hub's name.)
+			local first = ns.HubIcons(hub)[1]
+			Check(entries[1] and first and entries[1].open == first.name and (list.groups[1][1] or "") == "",
+				("Cinematic > %s tab: its General first, no heading over it (%s)"):format(hub, tostring(entries[1] and entries[1].open)))
+			Check(entries[1] and entries[1].label ~= L["General"],
+				("Cinematic > %s tab: its General's card by the hub's name (%s)"):format(hub, tostring(entries[1] and entries[1].label)))
+			Layout("Cinematic > " .. hub, list)
+			ChipsOpen("Cinematic > " .. hub, entries)
+			-- (A page with a switch: its Off / On or CineMode / Always at its
+			-- card's top right in its dot's place; none without one.)
+			local states = {}
+			for _, page in ipairs(ns.HubCardPages(hub) or {}) do states[page.name] = page end
+			local wrong = {}
+			for _, card in ipairs(list.cards) do
+				local page = states[card.entry.open]
+				if (page and page.hasSwitch) ~= (card.control ~= nil) or card.dot then wrong[#wrong + 1] = card.entry.open end
+			end
+			Check(#wrong == 0, ("Cinematic > %s tab: a page with a switch has its buttons, no dot: %s"):format(hub,
+				#wrong == 0 and "all" or table.concat(wrong, ",")))
+		end
+	end
+	-- (Made once: picked again, the same list.)
+	local first = main.hubLists[1]
+	main.PickTab(2)
+	main.PickTab(1)
+	Check(main.hubLists[1] == first, "Cinematic page: a tab's list made once, not again on a pick")
+	-- The tab picked is kept: shown again, the page opens on it.
+	main.PickTab(3)
+	main:Hide()
+	main:Show()
+	local others = true
+	for i, list in pairs(main.hubLists) do
+		if list and i ~= 3 then others = others and not list:IsShown() end
+	end
+	Check(main.hubLists[3] and main.hubLists[3]:IsShown() and others, "Cinematic page: shown again on the tab last picked")
+	-- Heal Vision's Off / CineMode / Always: its Allow outside CineMode tick set
+	-- from its card (the only place it's set: Core.lua's OUTSIDE_CINE).
+	local visionsTab
+	for i, section in ipairs(main.hubSections) do
+		if section[1] == "Visions" then visionsTab = i end
+	end
+	local healCard
+	for _, card in ipairs(visionsTab and main.hubLists[visionsTab] and main.hubLists[visionsTab].cards or {}) do
+		if card.entry.open == "Heal Vision" then healCard = card end
+	end
+	Check(healCard and healCard.control and healCard.control.choices[3]:IsShown(),
+		"Cinematic > Visions: Heal Vision's card has Off, CineMode and Always")
+	if visionsTab then main.PickTab(visionsTab) end -- (as a player clicks it: on its tab)
+	if healCard and healCard.control then
+		local db = ns.GetDB()
+		local was = db.outsideCineHeal
+		local choices = healCard.control.choices
+		choices[3]:GetScript("OnClick")(choices[3])
+		Check(db.outsideCineHeal == true and not ns.PageSwitchOff("Heal Vision"), "Cinematic > Visions: Always ticks outsideCineHeal")
+		choices[2]:GetScript("OnClick")(choices[2])
+		Check(db.outsideCineHeal == false and not ns.PageSwitchOff("Heal Vision"), "Cinematic > Visions: CineMode unticks it")
+		choices[1]:GetScript("OnClick")(choices[1])
+		Check(ns.PageSwitchOff("Heal Vision"), "Cinematic > Visions: Off turns Heal Vision off")
+		choices[2]:GetScript("OnClick")(choices[2])
+		Check(not ns.PageSwitchOff("Heal Vision"), "Cinematic > Visions: CineMode turns it on again")
+		db.outsideCineHeal = was
+	end
+	-- A hub tab's right-click: all its pages off, then all on again.
+	if visionsTab and main.hubFlip then
+		local entries = Carded(main.hubLists[visionsTab])
+		local was = AllOn(entries)
+		local before = SwitchStates(entries)
+		main.hubFlip(visionsTab)
+		local off = SwitchStates(entries)
+		main.hubFlip(visionsTab)
+		Check(not off:find("=true", 1, true) and SwitchStates(entries) == before,
+			"Cinematic > Visions tab: its right-click turns every Vision off, then on again: " .. off)
+		PutBack(was)
+	end
+	-- Favorites: its tab only while you have one.
+	Check(main.favTab ~= nil and main.favTab:IsShown() == (ns.HasFavorites and ns.HasFavorites() or false),
+		"Cinematic page: the Favorites tab only with a favorite")
+end
+
+-- Every band's General page.
+local bandIds = {}
+for id in pairs(ns.bandPages or {}) do bandIds[#bandIds + 1] = id end
+table.sort(bandIds)
+Check(#bandIds > 0, "band pages: " .. table.concat(bandIds, ", "))
+for _, id in ipairs(bandIds) do
+	local hub, band, sub = id:match("^([^/]+)/([^/]+)/?(.*)$")
+	if sub == "" then sub = nil end
+	ns.OpenOptions(id)
+	local page = ns.settingsCanvases[id]
+	Check(page and page.bandShown == id and page:IsShown(), id .. ": ns.OpenOptions opens it")
+	local list = page and page.bandLists[id]
+	Check(list ~= nil and list ~= false and list:IsShown(), id .. ": its cards made and shown")
+	if list then
+		local entries = Carded(list)
+		local want = Want(hub, function(state) return state.section == band and (not sub or state.sub == sub) end)
+		Check(Names(entries) == Names(want) and #entries > 0, ("%s: a card for each of its pages: %s"):format(id, Names(entries)))
+		Layout(id, list)
+		DotsAsSwitches(id, hub, list)
+		ChipsOpen(id, entries)
+		-- (No Open » to itself; a sub's own heading is the page's title.)
+		local selfLink = false
+		for _, group in ipairs(list.groups) do selfLink = selfLink or group.band == id end
+		Check(not selfLink, id .. ": no Open » to itself")
+		-- (No heading saying the page's title again: qe792's shots, "Visions"
+		-- under "Visions" on Style > Visions, "Combat" under "Combat".)
+		local own, repeated = L[sub or band], {}
+		for _, group in ipairs(list.groups) do
+			if group[1] == own then repeated[#repeated + 1] = tostring(group[1]) end
+		end
+		Check(#repeated == 0, ("%s: no heading repeats its title %s: %s"):format(id, own,
+			#repeated == 0 and "none" or table.concat(repeated, ", ")))
+	end
+	-- Its top line: Cinematic > Visions > Combat (> a group in it, Style's).
+	local path = table.concat(ns.TestHubPath(hub) or {}, " > ")
+	local _, hubLabel = ns.HubCardPages(hub)
+	local want = L["Cinematic"] .. " > " .. tostring(hubLabel) .. " > " .. L[band] .. (sub and (" > " .. L[sub]) or "")
+	Check(path == want, ("%s: its top line %s"):format(id, path))
+	-- Its band's line opens it and stays lit (menu.MarkLine by menu.lineOf).
+	local line = ns.TestLineFrame(id)
+	if hub == "Style" then
+		Check(line == nil, id .. ": no line (Style one short line)")
+	else
+		Check(line ~= nil and line.target == id, ("%s: its band's line opens it (%s)"):format(id, tostring(line and line.target)))
+		Check(ns.TestLineOf(hub, id) == id, id .. ": its band's line lit while it shows")
+		if line then
+			ns.OpenOptions(hub == "Help" and "Help" or ns.HubIcons(hub)[1].name) -- (elsewhere first)
+			line:GetScript("OnShow")(line)
+			Check(page.bandShown == id and page:IsShown(), id .. ": shown from its line")
+			local onHide = line:GetScript("OnHide")
+			if onHide then onHide(line) end
+		end
+	end
+	-- Search finds it by its path.
+	local _, _, results = ns.FindSetting(path:gsub("^" .. L["Cinematic"] .. " > ", ""), true)
+	local found = false
+	for _, result in ipairs(results or {}) do found = found or result.page.key == id end
+	Check(found, id .. ": search finds it")
+end
+-- A band of one page has none, as it has no line ("Audio > Audio").
+Check(not (ns.bandPages or {})["Atmosphere/Audio"], "Atmosphere/Audio: a band of one page, no page of its own")
+for _, hub in ipairs({ "Visions", "UI Manager", "Help" }) do
+	local count = {}
+	for _, icon in ipairs(ns.HubIcons(hub)) do
+		local band = icon.frame.band
+		if band then count[band] = (count[band] or 0) + 1 end
+	end
+	for band, n in pairs(count) do
+		Check((ns.bandPages[hub .. "/" .. band] ~= nil) == (n > 1), ("%s/%s: %d pages, a page of its own: %s"):format(hub,
+			band, n, tostring(ns.bandPages[hub .. "/" .. band] ~= nil)))
+	end
+end
+-- A General's heading links its band's page: Visions General's Combat.
+Check(combatHead and combatHead.group.band == "Visions/Combat" and combatHead.open ~= nil,
+	"Visions General: Combat's heading has Open » to Visions/Combat")
 
 print(("hubcards %s: %d fail"):format(client, failed))
 print(failed == 0 and "ALL PASS" or "FAILED")

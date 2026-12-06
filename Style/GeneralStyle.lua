@@ -535,14 +535,14 @@ function ns.CreateGeneralStylePanel(kit)
 	end
 	-- (The preview over them, as it was: shown on the hub's other tabs too, popped out.)
 	local stack = kit.Stack(switch, "check")
-	-- The hub's other pages as cards first, a tab per band: Interface, Visions,
-	-- Atmosphere (2026-12-06: ns.HubCards).
-	local cards = ns.HubCards(content, "Style", "Style General", 524,
-		{ tabs = true, onPick = function() kit.FitContentHeight(content) end })
+	-- The hub's other pages as cards first, under each band's heading and its
+	-- groups': Interface (Combat, Nameplates, Info), Visions, Atmosphere
+	-- (2026-12-06: ns.HubCards, one card a row as on every General page; a
+	-- folder tab per band before).
+	local cards = ns.HubCards(content, "Style", "Style General", 524)
 	if cards then
 		stack:Add(cards, "label")
-		-- (Room under the page's own tabs (General, Themes): their row and the
-		-- cards' (Interface, Visions, Atmosphere) touched, 2026-12-06.)
+		-- (Room under the page's own tabs (General, Themes), 2026-12-06.)
 		local point, rel, relPoint, x, y = cards:GetPoint(1)
 		if point then cards:SetPoint(point, rel, relPoint, x, y - 10) end
 	end

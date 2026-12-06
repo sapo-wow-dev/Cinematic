@@ -22,7 +22,8 @@
 -- PASS when all hold; FAIL otherwise, with a screenshot (paced: one a page).
 -- Summary at the end. A kit test (Dev/TestKit.lua), hands off, one step:
 --   1 sweep  every page (or the words' ones) as above, a verdict a page
---   hubcards every hub's General page: its pages as cards (2026-12-06)
+--   hubcards the Cinematic page's hub tabs, every hub's General page and
+--            every band's (2026-12-06): its pages as cards, one a row, a shot each
 -- Into CinematicDB.favStarsTestLog. Run again to stop; a page's switches
 -- put back after it, and at the end or the next login after a cut-off run
 -- (the kit's putBack). Dev copy only.
@@ -521,21 +522,24 @@ local function HelpCommunity(r)
 	end
 end
 
--- Every hub's General page with its other pages as cards (2026-12-06, the
--- user: "a lot of pages dont have a general one like this"; Options.lua's
--- ns.HubCards). Each opened in the real menu: its cards shown, as many as
--- the hub's pages, nothing on the page over them or under them (r:Overlaps:
--- the settings, Camera's camera icons, Help's links, Style's preview after
--- each of its tabs), a shot each. Then a card clicked: its page opens.
+-- Every page of cards, one look (2026-12-06, the user: "a lot of pages dont
+-- have a general one like this", then "i want a unified style"; Options.lua's
+-- ns.HubCards on StylePages.lua's ns.MakeCardList, one card a row): the
+-- Cinematic page's hub tabs, every hub's General page (Interface's too) and
+-- every band's General page (Visions > Combat). Each opened in the real menu:
+-- its cards shown, a card a page, nothing on the page over them or under them
+-- (r:Overlaps: the settings, Help's links, Style's preview), the room above
+-- and below them, no holes between them and none stretched (as drawn), a
+-- shot each. A band's page: its line opens it, its top line reads Cinematic >
+-- Visions > Combat. Then a card clicked: its page opens.
 -- ({ hub, its General page, its part (Modules.lua): left out, no page to look at })
--- (proven: a plain run leaves it out; full looks again.)
 -- (Proven marks dropped 2026-12-06: every page passed overlap, but the
 -- shots, unread, had the user's "lot of formatting bugs": Camera's heading
 -- against its tabs, Atmosphere's gap, Style's tab rows touching. Each is
 -- looked at again, the gaps above and below its cards measured now too.)
 -- (Camera's General: step cameratabs, its cards split over two tabs, 2026-12-06.)
 local HUB_GENERALS = {
-	{ "Atmosphere", "Effects", "atmosphere" },
+	{ "UI Manager", "HUD:hud" }, { "Atmosphere", "Effects", "atmosphere" },
 	{ "Style", "Style General", "style" }, { "Visions", "Visions General", "visions" },
 	{ "Quality of life", "General", "qol" }, { "Addons", "Addons General" }, { "Help", "Help" },
 }
@@ -594,8 +598,7 @@ local function HubCards(r)
 	local kitBox = ns.padTestBox
 	-- (Checked in the page's scrolling content, not its canvas: Visions' cards
 	-- go on below the fold, "past the edge" of the canvas, q262c/q8e8b.)
-	local function Look(label, holder, canvas)
-		local root = canvas.content or canvas
+	local function Look(label, holder, root)
 		local hits = r:Overlaps(holder, root)
 		r:Verdict(#hits == 0, label .. ": the cards overlap nothing: " .. (#hits == 0 and "none" or table.concat(hits, "; ")))
 		-- (Room around them: 6 to 40 above and below, what's there named. Camera's
@@ -605,50 +608,143 @@ local function HubCards(r)
 		r:Verdict(Fits(above) and Fits(below), ("%s: room above the cards %s (%s), below %s (%s)"):format(label,
 			above and ("%.0f"):format(above) or "none", tostring(aboveWhat), below and ("%.0f"):format(below) or "none",
 			tostring(belowWhat)))
+		-- (No holes between the cards and none stretched, as drawn: each
+		-- heading and card the list's width, each card its own height, each the
+		-- builder's room under the one before, the list ending at the last,
+		-- 2026-12-06: the user on Visions General, "theres a lot of gaps on this
+		-- page", and stretching turned down.)
+		local bad, width, prev = {}, holder:GetWidth(), nil
+		for i, p in ipairs(holder.placed or {}) do
+			local f = p.frame
+			local top, bottom = f:GetTop(), f:GetBottom()
+			if not (top and bottom) then
+				bad[#bad + 1] = ("#%d not laid out"):format(i)
+				break
+			end
+			if math.abs(f:GetWidth() - width) > 1 then bad[#bad + 1] = ("#%d %.0f of %.0f wide"):format(i, f:GetWidth(), width) end
+			if f.natural and math.abs(f:GetHeight() - f.natural) > 0.5 then
+				bad[#bad + 1] = ("#%d stretched: %.0f high, its own %d"):format(i, f:GetHeight(), f.natural)
+			end
+			local gap = (prev or holder:GetTop()) - top
+			local fits = false
+			for _, allowed in ipairs(prev and holder.gaps or { 0 }) do fits = fits or math.abs(gap - allowed) < 1 end
+			if not fits then bad[#bad + 1] = ("#%d %.0f of room over it"):format(i, gap) end
+			prev = bottom
+		end
+		if prev and math.abs(prev - holder:GetBottom()) > 1 then
+			bad[#bad + 1] = ("the list ends %.0f under its last card"):format(prev - holder:GetBottom())
+		end
+		r:Verdict(#(holder.placed or {}) > 0 and #bad == 0, ("%s: %d cards, one a row, no holes, none stretched: %s"):format(
+			label, #holder.cards, #bad == 0 and "none" or table.concat(bad, "; ")))
 	end
+	-- (The cards a list draws: a band's heading over its groups, cards =
+	-- false, holds theirs for its right-click only.)
+	local function Carded(holder)
+		local n = 0
+		for _, group in ipairs(holder and holder.groups or {}) do
+			if group.cards ~= false then n = n + #group[2] end
+		end
+		return n
+	end
+	local function Want(hub, keep)
+		local n = 0
+		for _, state in ipairs(ns.HubCardPages(hub) or {}) do
+			if not state.dev and keep(state) then n = n + 1 end
+		end
+		return n
+	end
+	-- One page: opened, its list there and shown with a card a page, looked
+	-- at, shot. open(): opens it; holder(): its list once shown.
+	local function Page(label, open, getHolder, root, want, offPage)
+		open()
+		r:Sleep(0.8)
+		local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
+		local holder = getHolder()
+		local count = Carded(holder)
+		local off = offPage and ns.PageOffCardWanted and ns.PageOffCardWanted(offPage)
+		r:Verdict(holder ~= nil and (holder:IsVisible() or off) and count == want and count > 0,
+			("%s (shown %s): cards %s, %d of %d pages%s"):format(label, tostring(shown),
+				holder and (holder:IsVisible() and "shown" or "hidden") or "not made", count, want,
+				off and ", its off card up" or ""))
+		if holder and holder:IsVisible() then Look(label, holder, root or holder:GetParent()) end
+		if kitBox then kitBox:Hide() end
+		-- (A heading's tooltip, up from the still mouse over it, hid the first
+		-- card of four of the Cinematic page's tabs in q3bc2's shots.)
+		if _G.GameTooltip then _G.GameTooltip:Hide() end
+		r:Shot(label, { behind = _G.SettingsPanel })
+		if kitBox then kitBox:Show() end
+		return holder, shown
+	end
+	-- The Cinematic page's hub tabs. (Its body is made on first open: qe792
+	-- read hubSections before that, looked at no tab and said nothing.)
+	ns.OpenOptions("CineMode")
+	local main = ns.settingsCanvases.CineMode
+	r:Verdict(main ~= nil and main.hubSections ~= nil and #main.hubSections > 0,
+		"the Cinematic page's hub tabs made: " .. tostring(main and main.hubSections and #main.hubSections))
+	for i, section in ipairs(main and main.hubSections or {}) do
+		local hub = section[1]
+		Page("Cinematic > " .. section[2] .. " tab", function()
+			ns.OpenOptions("CineMode")
+			if main.PickTab then main.PickTab(i) end
+		end, function() return main.hubLists and main.hubLists[i] or nil end, main.content,
+			Want(hub, function() return true end))
+	end
+	-- Every hub's General page.
 	for _, each in ipairs(HUB_GENERALS) do
 		local hub, page, part = each[1], each[2], each[3]
 		-- (Left out, its General isn't made: q262c failed Style on it, 2026-12-06.
 		-- Step hubcardsload loads them for the run.)
-		if each.proven and r:Proven(hub .. " > General's cards (" .. each.proven .. ")") then
-			-- (left out)
-		elseif part and not ns.ModuleLoaded(part) then
+		if part and not ns.ModuleLoaded(part) then
 			r:Fail(hub .. ": its part is left out (step hubcardsload's reload didn't happen): not looked at")
-		elseif not ns.settingsCanvases[page] then
+		elseif not (ns.settingsCanvases[page] or ns.IsHubPage(page)) then
 			r:Log(hub .. ": no " .. page .. " page on this client or setup (part left out?)")
 		else
-			ns.OpenOptions(page)
-			r:Sleep(0.8)
-			local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
-			local holder = ns.hubCardsMade and ns.hubCardsMade[hub]
 			local canvas = ns.settingsCanvases[page]
-			local count, want = 0, 0
-			for _, group in ipairs(holder and holder.groups or {}) do count = count + #group[2] end
-			for _, state in ipairs(ns.HubPageStates(hub) or {}) do
-				if state.name ~= page and not state.dev then want = want + 1 end
-			end
-			local off = ns.PageOffCardWanted and ns.PageOffCardWanted(page)
-			r:Verdict(holder ~= nil and (holder:IsVisible() or off) and count == want and count > 0,
-				("%s > General (%s, shown %s): cards %s, %d of %d pages%s"):format(hub, page, tostring(shown),
-					holder and (holder:IsVisible() and "shown" or "hidden") or "not made", count, want,
-					off and ", its off card up" or ""))
-			if holder and holder:IsVisible() then
-				if holder.Pick and #holder.groups > 1 then
-					-- (Style: a tab per band, each picked and looked at.)
-					for i, group in ipairs(holder.groups) do
-						holder.Pick(i)
-						r:Sleep(0.3)
-						Look(("%s, its %s tab"):format(hub, tostring(group[1])), holder, canvas)
-					end
-					holder.Pick(1)
-				else
-					Look(hub, holder, canvas)
-				end
-			end
-			if kitBox then kitBox:Hide() end
-			r:Shot(hub .. " > General with its cards", { behind = _G.SettingsPanel })
-			if kitBox then kitBox:Show() end
+			Page(hub .. " > General", function() ns.OpenOptions(page) end,
+				function() return ns.hubCardsMade and ns.hubCardsMade[hub] end, canvas and canvas.content,
+				Want(hub, function(state) return state.name ~= page end), page)
 		end
+	end
+	-- Every band's General page: opened by its band's line in the left list
+	-- (as a click on it: the line's page shown), its top line, its cards.
+	local ids = {}
+	for id in pairs(ns.bandPages or {}) do ids[#ids + 1] = id end
+	table.sort(ids)
+	r:Verdict(#ids > 0, ("%d band pages: %s"):format(#ids, table.concat(ids, ", ")))
+	for _, id in ipairs(ids) do
+		local hub, band, sub = id:match("^([^/]+)/([^/]+)/?(.*)$")
+		if sub == "" then sub = nil end
+		local page = ns.settingsCanvases[id]
+		local line = ns.TestLineFrame and ns.TestLineFrame(id)
+		r:Verdict(hub == "Style" and line == nil or line ~= nil and line.target == id,
+			("%s: its band's line opens it (%s)"):format(id, hub == "Style" and "Style: no lines" or tostring(line and line.target)))
+		local category = ns.TestLineCategory and ns.TestLineCategory(id)
+		local _, shown = Page(id, function()
+			-- (Its line picked, as a click on it does; Style's bands have none: opened by id.)
+			if category and type(category) == "table" and ns.PickSettingsCategory and _G.SettingsPanel then
+				ns.OpenOptions(ns.HubIcons(hub)[1].name) -- (the window open, on its hub)
+				ns.PickSettingsCategory(_G.SettingsPanel, category)
+			else
+				ns.OpenOptions(id)
+			end
+		end, function() return page and page.bandLists and page.bandLists[id] or nil end, page and page.content,
+			Want(hub, function(state) return state.section == band and (not sub or state.sub == sub) end))
+		r:Verdict(shown == id, ("%s: the page shown %s, its line lit %s"):format(id, tostring(shown),
+			tostring(ns.TestLineOf(hub, id))))
+		-- (No heading saying the page's title again: qe792's shots had
+		-- "Visions" under "Visions" on Style > Visions.)
+		local list = page and page.bandLists and page.bandLists[id]
+		local own, repeated = ns.L[sub or band], {}
+		for _, group in ipairs(list and list.groups or {}) do
+			if group[1] == own then repeated[#repeated + 1] = tostring(group[1]) end
+		end
+		r:Verdict(#repeated == 0, ("%s: no heading repeats its title %s: %s"):format(id, tostring(own),
+			#repeated == 0 and "none" or table.concat(repeated, ", ")))
+		local bar = BarOf(id)
+		local path = bar and PathText(bar) or "no top line"
+		local _, hubLabel = ns.HubCardPages(hub)
+		local want = ns.L["Cinematic"] .. " > " .. tostring(hubLabel) .. " > " .. ns.L[band] .. (sub and (" > " .. ns.L[sub]) or "")
+		r:Verdict(path == want, ("%s: its top line %s"):format(id, path))
 	end
 	-- A card's click opens its page (the Addons hub's, its General new).
 	-- (Opened first: its cards are made as it's first opened, and a proven
@@ -1358,7 +1454,7 @@ ns.TestKit.Define({
 				return r:WaitFor("Click Reload: Style and Quality of Life loaded for the next step, left out again at the end.",
 					{ check = function() return false end, buttons = { { kind = "reload" } } })
 			end },
-		{ key = "hubcards", title = "every hub's General: its pages as cards, overlapping nothing",
+		{ key = "hubcards", title = "the Cinematic page, every hub's General and every band's: cards one a row, no holes",
 			handsOff = true, run = HubCards },
 		{ key = "cameratabs", title = "Camera: General has the automatic cameras and Special Cams, Advanced the rest",
 			handsOff = true, run = CameraTabs },

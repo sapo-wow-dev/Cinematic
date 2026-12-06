@@ -1761,16 +1761,38 @@ local function HideCaption(preview, depth)
 	end
 end
 
--- A hub's pages as cards, two to a row (2026-11-16: the Interface hub's HUD
--- page, the Visions hub's General page). entries: { label, texture, note,
--- open (the page a click opens), tabs ({ label, page } each, as chips),
--- state (true on, false off, nil: no switch) } each. Gives the frame,
--- sized to them. The card opens its page; each chip its tab.
--- opts.joined (2026-11-17, tabbed groups): no gap, the cards' edges shared
--- and each row's cards one height, so they read as one grid.
+-- Pages as cards, one to a row, in groups under headings: the one look of
+-- the Cinematic page's hub tabs, every hub's General page and every band's
+-- (Visions > Combat), 2026-12-06, the user ("i want a unified style"), who
+-- picked "one card per row" of three mockups. Each card the list's width at
+-- its own height, one under another: nothing sits beside a card, so a short
+-- one leaves no hole and none is stretched (two to a row left holes beside
+-- short cards and an odd last one; stretching them was turned down: "i dont
+-- think stretching some cards is the answer").
+-- groups: { title ("": no heading), entries, band = its band page's id (an
+-- Open » link at the heading's right), sub = true (a group inside a band,
+-- the Style hub's: a smaller heading) } each, in order; empty ones left out.
+-- entries: { label, texture, note, open (the page a click opens), tabs
+-- ({ label, page } each, as chips), state (true on, false off, nil: no
+-- switch) } each. The card opens its page; each chip its tab.
+-- opts.dots: filled with each card's dot, by the page it opens (painted
+-- again by the caller's Refresh); opts.control(card, entry): a frame of the
+-- caller's at the card's top right in the dot's place (the Cinematic page's
+-- Off, CineMode, Always); opts.onFlip(): after a heading's right-click
+-- turned its group's pages off or on.
+-- Gives the frame, sized to them. Made once (frames are never freed): kept
+-- for the checks, holder.cards, holder.heads (Tools/offline/hubcards.lua,
+-- /cine debug favstars); holder.PaintHeads() greys a heading whose pages
+-- are all off. No work per frame: painted as the caller's page shows.
 -- (A card's dot by its switch: on, off.)
 ns.HUB_DOTS = { [true] = "Interface\\COMMON\\Indicator-Green", [false] = "Interface\\COMMON\\Indicator-Red" }
-function ns.MakeHubCards(parent, entries, width, opts)
+function ns.MakeCardList(parent, groups, width, opts)
+	local L = ns.L
+	-- (Sizes: the picture at the left, the name and note right of it.)
+	local PAD, PICTURE = 8, 28
+	local TEXT_X = PAD + PICTURE + 10
+	local CHIP_H, CHIP_GAP, CHIP_ROW = 18, 5, 22
+	local GAP, GROUP_GAP, SUB_GAP, HEAD_GAP = 4, 16, 10, 6 -- (cards apart; groups; a heading over its cards)
 	local function Edge(frame, r, g, b)
 		local edges = ns.MakeStyleEdges(frame)
 		function frame.SetEdge(_, er, eg, eb) ns.DressStyleEdges(edges, 1, er, eg, eb, 1) end
@@ -1813,111 +1835,138 @@ function ns.MakeHubCards(parent, entries, width, opts)
 		card:SetScript("OnEnter", function(self) self:SetEdge(0.85, 0.7, 0.2) end)
 		card:SetScript("OnLeave", function(self) self:SetEdge(0.28, 0.25, 0.2) end)
 		card:SetScript("OnClick", function() ns.OpenOptions(entry.open) end)
+		card.entry = entry
 		local picture = card:CreateTexture(nil, "ARTWORK")
-		picture:SetSize(32, 32)
-		picture:SetPoint("TOPLEFT", 10, -10)
+		picture:SetSize(PICTURE, PICTURE)
+		picture:SetPoint("TOPLEFT", PAD, -PAD)
 		picture:SetTexture(entry.texture)
 		picture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		card.picture = picture
 		local name = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-		-- (No note nor chips: its name level with the picture's middle, not
-		-- hanging at the top over empty room, 2026-12-06.)
-		local bare = (entry.note or "") == "" and #(entry.tabs or {}) == 0
-		if bare then
-			name:SetPoint("LEFT", picture, "RIGHT", 10, 0)
-		else
-			name:SetPoint("TOPLEFT", picture, "TOPRIGHT", 10, -1)
-		end
 		name:SetText(entry.label)
-		-- (On or off: a dot at the top right, green or red. opts.dots: kept by
-		-- the page it opens, for ns.HubCards' Refresh to paint again.)
-		if entry.state ~= nil then
-			local dot = card:CreateTexture(nil, "OVERLAY")
-			dot:SetSize(12, 12)
-			dot:SetPoint("TOPRIGHT", -8, -8)
-			dot:SetTexture(ns.HUB_DOTS[entry.state])
-			if opts and opts.dots and entry.open then opts.dots[entry.open] = dot end
+		card.name = name
+		-- (At the top right: the caller's control, or the dot, green or red.
+		-- opts.dots: kept by the page it opens, for the caller's Refresh.)
+		local control = opts and opts.control and opts.control(card, entry)
+		local mark = control
+		if not control and entry.state ~= nil then
+			mark = card:CreateTexture(nil, "OVERLAY")
+			mark:SetSize(12, 12)
+			mark:SetTexture(ns.HUB_DOTS[entry.state])
+			if opts and opts.dots and entry.open then opts.dots[entry.open] = mark end
 		end
-		local note = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		note:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
-		note:SetWidth(cardW - 62)
-		note:SetJustifyH("LEFT")
-		note:SetText(entry.note or "")
-		note:SetTextColor(0.62, 0.6, 0.56)
-		local left, x, rows = 52, 52, 0
-		local noteBottom = 10 + 1 + (name:GetStringHeight() or 12) + 3 + (note:GetStringHeight() or 10)
-		local top = math.max(52, noteBottom + 8)
+		card.dot, card.control = not control and mark or nil, control
+		local right = PAD + (mark and math.ceil(mark:GetWidth()) + 10 or 0)
+		local hasNote = (entry.note or "") ~= ""
+		local note
+		if hasNote then
+			note = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			note:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
+			note:SetWidth(cardW - TEXT_X - right)
+			note:SetJustifyH("LEFT")
+			note:SetText(entry.note)
+			note:SetTextColor(0.62, 0.6, 0.56)
+		end
+		card.note = note
+		-- (Its tabs as chips: on the name's line, ending left of the dot, where
+		-- they fit beside the name; else in rows under the note.)
+		local chips, total = {}, 0
 		for _, tab in ipairs(entry.tabs or {}) do
 			local chip = Chip(card, tab[1], tab[2])
-			if rows == 0 then rows = 1 end
-			if x > left and x + chip:GetWidth() > cardW - 10 then x, rows = left, rows + 1 end
-			chip:SetPoint("TOPLEFT", card, "TOPLEFT", x, -top - (rows - 1) * 22)
-			x = x + chip:GetWidth() + 5
+			chips[#chips + 1] = chip
+			total = total + chip:GetWidth() + (#chips > 1 and CHIP_GAP or 0)
 		end
-		card:SetHeight(rows > 0 and top + rows * 22 + 6 or math.max(52, noteBottom + 10))
+		card.chips = chips
+		local nameH = name:GetStringHeight() or 12
+		local lineEnd = cardW - right
+		local inline = #chips > 0 and TEXT_X + math.ceil(name:GetStringWidth() or 0) + 16 + total <= lineEnd
+		-- (No note nor chips under it: its name level with the picture's
+		-- middle, not hanging at the top over empty room.)
+		local alone = not hasNote and (#chips == 0 or inline)
+		local mid = alone and PAD + PICTURE / 2 or PAD + 1 + nameH / 2
+		if alone then
+			name:SetPoint("LEFT", card, "TOPLEFT", TEXT_X, -mid)
+		else
+			name:SetPoint("TOPLEFT", card, "TOPLEFT", TEXT_X, -PAD - 1)
+		end
+		local bottom = PAD + 1 + nameH + (hasNote and 3 + (note:GetStringHeight() or 10) or 0)
+		if inline then
+			local x = lineEnd
+			for i = #chips, 1, -1 do
+				x = x - chips[i]:GetWidth()
+				chips[i]:SetPoint("LEFT", card, "TOPLEFT", x, -mid)
+				x = x - CHIP_GAP
+			end
+		elseif #chips > 0 then
+			local top, x, rows = bottom + 6, TEXT_X, 1
+			for _, chip in ipairs(chips) do
+				if x > TEXT_X and x + chip:GetWidth() > cardW - PAD then x, rows = TEXT_X, rows + 1 end
+				chip:SetPoint("TOPLEFT", card, "TOPLEFT", x, -top - (rows - 1) * CHIP_ROW)
+				x = x + chip:GetWidth() + CHIP_GAP
+			end
+			bottom = top + (rows - 1) * CHIP_ROW + CHIP_H
+		end
+		if mark then mark:SetPoint("RIGHT", card, "TOPRIGHT", -PAD, -mid) end
+		-- (Its own height, kept for the checks: never set to another's.)
+		card.natural = math.max(PICTURE + PAD * 2, math.ceil(bottom) + PAD)
+		card:SetHeight(card.natural)
 		return card
 	end
-	local holder = CreateFrame("Frame", nil, parent)
-	local joined = opts and opts.joined
-	local GAP = joined and -1 or 8 -- (joined: overlapping a pixel, one edge between)
-	local cardW = math.floor((width - GAP) / 2)
-	local y, column, rowH, row = 0, 0, 0, {}
-	local function EndRow()
-		if joined then
-			for _, each in ipairs(row) do each:SetHeight(rowH) end
-		end
-		y, column, rowH, row = y + rowH + GAP, 0, 0, {}
-	end
-	for _, entry in ipairs(entries) do
-		local card = Card(holder, entry, cardW)
-		card:SetPoint("TOPLEFT", holder, "TOPLEFT", column * (cardW + GAP), -y)
-		rowH = math.max(rowH, card:GetHeight())
-		row[#row + 1] = card
-		column = column + 1
-		if column == 2 then EndRow() end
-	end
-	if column > 0 then EndRow() end
-	y = math.max(0, y - GAP)
-	holder:SetSize(width, math.max(y, 1))
-	return holder
-end
-
--- The cards in groups, each under its name (2026-11-16: the hub's groups,
--- Interface's Combat, Nameplates and Info, Visions' Combat and World).
--- groups: { title, entries } each, in order, empty ones left out. Gives the
--- frame, sized to them. opts.tabs (2026-11-17, the Interface hub's General
--- page): a folder tab per group instead of its name, one group's cards shown
--- at a time; opts.picked: the tab to open on, opts.onPick(i) as one's picked
--- (the holder's height changed by then).
-function ns.MakeHubCardGroups(parent, groups, width, opts)
-	local holder = CreateFrame("Frame", nil, parent)
-	if opts and opts.tabs then
-		local list, sets = {}, {}
-		-- (Each group's tab a container of its cards' pages, 2026-11-17: a
-		-- right-click turns every one of them off, or all on when they're all
-		-- off already; its name greyed while they're all off.)
-		local function Switched(entries)
-			local any, on = false, false
-			for _, entry in ipairs(entries) do
-				if entry.open and ns.HasPageSwitch and ns.HasPageSwitch(entry.open) then
-					any = true
-					on = on or not ns.PageSwitchOff(entry.open)
-				end
-			end
-			return any, on
-		end
-		for _, group in ipairs(groups) do
-			if #group[2] > 0 then
-				local entries = group[2]
-				list[#list + 1] = { group[1], off = function()
-					local any, on = Switched(entries)
-					return any and not on
-				end }
-				sets[#sets + 1] = entries
+	-- (A group's pages with a switch: whether there are any, and any on.)
+	local function Switched(entries)
+		local any, on = false, false
+		for _, entry in ipairs(entries) do
+			if entry.open and ns.HasPageSwitch and ns.HasPageSwitch(entry.open) then
+				any = true
+				on = on or not ns.PageSwitchOff(entry.open)
 			end
 		end
-		local function FlipGroup(i)
-			local entries = sets[i]
-			local any, on = Switched(entries or {})
+		return any, on
+	end
+	-- A group's heading: its name in gold, a faint gold line out to the
+	-- right, its band page's Open » there. Right-click: every page of the
+	-- group with a switch off, or all on again when they're all off (as the
+	-- folder tabs' right-click did, 2026-11-17); its name greyed while all
+	-- are off.
+	local function HeadTip(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+		GameTooltip:SetText(self.group[1], 1, 0.82, 0)
+		if Switched(self.group[2]) then
+			GameTooltip:AddLine(L["Right-click to turn all of these pages off, or on again."], 1, 1, 1, true)
+		end
+		GameTooltip:Show()
+	end
+	local function Heading(holder, group)
+		local head = CreateFrame("Button", nil, holder)
+		head:SetSize(width, group.sub and 16 or 20) -- (as the layout below counts it)
+		head.group = group
+		head.text = head:CreateFontString(nil, "OVERLAY", group.sub and "GameFontNormalSmall" or "GameFontNormal")
+		head.text:SetPoint("LEFT", head, "LEFT", 0, 0)
+		head.text:SetText(group[1])
+		local lineTo, lineSide = head, "RIGHT"
+		if group.band then
+			local link = CreateFrame("Button", nil, head)
+			link.text = link:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			link.text:SetPoint("RIGHT", link, "RIGHT", 0, 0)
+			link.text:SetText(L["Open"] .. " »")
+			link.text:SetTextColor(0.7, 0.68, 0.62)
+			link:SetSize(math.ceil(link.text:GetStringWidth() or 30) + 4, 16)
+			link:SetPoint("RIGHT", head, "RIGHT", 0, 0)
+			link:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 0.82, 0) end)
+			link:SetScript("OnLeave", function(self) self.text:SetTextColor(0.7, 0.68, 0.62) end)
+			link:SetScript("OnClick", function() ns.OpenOptions(group.band) end)
+			head.open = link
+			lineTo, lineSide = link, "LEFT"
+		end
+		local line = head:CreateTexture(nil, "ARTWORK")
+		line:SetHeight(1)
+		line:SetPoint("LEFT", head.text, "RIGHT", 8, 0)
+		line:SetPoint("RIGHT", lineTo, lineSide, -8, 0)
+		line:SetColorTexture(1, 0.82, 0, group.sub and 0.15 or 0.25)
+		head:RegisterForClicks("RightButtonUp")
+		head:SetScript("OnClick", function(self)
+			local entries = self.group[2]
+			local any, on = Switched(entries)
 			if not any then return end
 			for _, entry in ipairs(entries) do
 				if entry.open and ns.HasPageSwitch(entry.open) and (not ns.PageSwitchOff(entry.open)) == on then
@@ -1925,53 +1974,57 @@ function ns.MakeHubCardGroups(parent, groups, width, opts)
 				end
 			end
 			if ns.RefreshOptions then ns.RefreshOptions() end
+			if opts and opts.onFlip then opts.onFlip() end
+			if GameTooltip:IsOwned(self) then HeadTip(self) end
+		end)
+		head:SetScript("OnEnter", HeadTip)
+		head:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		function head.Paint()
+			local any, on = Switched(group[2])
+			local tone = any and not on and 0.5 or 1
+			head.text:SetAlpha(tone)
 		end
-		if #list == 0 then
-			holder:SetSize(width, 1)
-			return holder
-		end
-		local PAD, TOP = 10, ns.FOLDER_TAB_HEIGHT + 4
-		local cardSets, ShowTab = {}
-		local panel, _, Show, base = ns.FolderTabs(holder, list, function(i) holder.Pick(i) end, nil, nil, FlipGroup)
-		ShowTab = Show
-		base:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -TOP)
-		panel:SetPoint("TOPLEFT", base)
-		panel:SetWidth(width)
-		for i, entries in ipairs(sets) do
-			local cards = ns.MakeHubCards(panel, entries, width - PAD * 2, { joined = true, dots = opts.dots })
-			cards:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -PAD)
-			cards:Hide()
-			cardSets[i] = cards
-		end
-		function holder.Pick(i)
-			if not cardSets[i] then i = 1 end
-			for n, cards in ipairs(cardSets) do cards:SetShown(n == i) end
-			ShowTab(i)
-			local h = cardSets[i]:GetHeight() + PAD * 2
-			panel:SetHeight(h)
-			holder:SetSize(width, TOP + h)
-			if opts.onPick then opts.onPick(i) end
-		end
-		holder.Pick(opts.picked or 1)
-		return holder
+		return head
 	end
+	local holder = CreateFrame("Frame", nil, parent)
+	holder.cards, holder.heads, holder.groups = {}, {}, groups
+	-- (Each heading and card top to bottom, with the room left over it: the
+	-- checks' hole test. holder.gaps: the room allowed.)
+	holder.placed, holder.gaps = {}, { GAP, HEAD_GAP, GROUP_GAP, SUB_GAP, 0 }
 	local y = 0
 	for _, group in ipairs(groups) do
-		if #group[2] > 0 then
-			if y > 0 then y = y + 14 end
-			-- (No title (""): the cards alone, a hub of one band, 2026-12-06.)
-			if (group[1] or "") ~= "" then
-				local name = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-				name:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
-				name:SetText(group[1])
-				y = y + (name:GetStringHeight() or 12) + 8
+		local entries = group[2]
+		-- (cards = false: a heading alone, over its band's groups, its entries
+		-- theirs, for its right-click: the Style hub's Interface over Combat,
+		-- Nameplates and Info.)
+		local cards = group.cards ~= false
+		local titled = (group[1] or "") ~= ""
+		if #entries > 0 and (cards or titled) then
+			if y > 0 then y = y + (group.sub and SUB_GAP or GROUP_GAP) end
+			if titled then
+				local head = Heading(holder, group)
+				head:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
+				holder.heads[#holder.heads + 1] = head
+				local headH = group.sub and 16 or 20
+				holder.placed[#holder.placed + 1] = { frame = head, top = y, height = headH, width = width }
+				y = y + headH + (cards and HEAD_GAP or 0)
 			end
-			local cards = ns.MakeHubCards(holder, group[2], width, opts)
-			cards:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
-			y = y + cards:GetHeight()
+			for _, entry in ipairs(cards and entries or {}) do
+				local card = Card(holder, entry, width)
+				card:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
+				holder.cards[#holder.cards + 1] = card
+				holder.placed[#holder.placed + 1] = { frame = card, top = y, height = card.natural, width = width }
+				y = y + card.natural + GAP
+			end
+			if cards then y = y - GAP end
 		end
 	end
 	holder:SetSize(width, math.max(y, 1))
+	holder.layoutWidth, holder.layoutHeight = width, math.max(y, 1)
+	function holder.PaintHeads()
+		for _, head in ipairs(holder.heads) do head.Paint() end
+	end
+	holder.PaintHeads()
 	return holder
 end
 

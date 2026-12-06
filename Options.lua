@@ -5082,6 +5082,9 @@ do
 	function menu.HubLine(hub, key, label, parentKey, target)
 		local frame = CreateFrame("Frame")
 		frame.name, frame.parent = label, L[hub.label or hub.name]
+		frame.target = target -- (the page it opens: the checks')
+		menu.lineFrames = menu.lineFrames or {}
+		menu.lineFrames[key] = frame
 		-- (Put back as it was as this one hides, before the next shows:
 		-- where the settings had it, for the hub's own line.)
 		local kept
@@ -5149,10 +5152,14 @@ do
 					if band and inBand[band] == 1 and not tile.sub then band = nil end
 					if band then
 						local bandKey = hub.name .. "/" .. band
+						-- (Its line opens the band's General page, lit while it shows
+						-- (menu.MarkLine by menu.lineOf), 2026-12-06: ns.AddBandPages;
+						-- its first page before.)
 						if not bands[band] then
 							bands[band] = true
-							Line(bandKey, L[band], hub.name, tile.english)
+							Line(bandKey, L[band], hub.name, ns.bandPages[bandKey] and bandKey or tile.english)
 							menu.fold[bandKey] = true
+							menu.lineOf[hub.name .. "|" .. bandKey] = bandKey
 						end
 						-- (A group in the band (tile.sub, the Style hub's): a line of its
 						-- own under the band's, its icons' lines under it, 2026-11-19.)
@@ -5160,8 +5167,9 @@ do
 							local subKey = bandKey .. "/" .. tile.sub
 							if not bands[subKey] then
 								bands[subKey] = true
-								Line(subKey, L[tile.sub], bandKey, tile.english)
+								Line(subKey, L[tile.sub], bandKey, ns.bandPages[subKey] and subKey or tile.english)
 								menu.fold[subKey] = true
+								menu.lineOf[hub.name .. "|" .. subKey] = subKey
 							end
 							bandKey = subKey
 						end
@@ -5170,6 +5178,68 @@ do
 					elseif i > 1 then
 						Line(hub.name .. "/" .. tile.english, label, hub.name, tile.english)
 					menu.lineOf[hub.name .. "|" .. tile.english] = hub.name .. "/" .. tile.english
+					end
+				end
+			end
+		end
+	end
+
+	-- Each band's General page (2026-12-06, the user: its line in the left list
+	-- opened the band's first page; Visions > Combat should show just the
+	-- Combat Visions). A band with more than one page, and each group in a
+	-- band (tile.sub, the Style hub's), gets one, as AddBandShortcuts gives it
+	-- a line ("Audio > Audio" none): an icon of the hub never shown (not in
+	-- hub.tiles: no card, no line, no icon of its own), picked by its band's
+	-- line, ns.OpenOptions(id), a heading's Open » and search. Its id the
+	-- line's key: "<hub>/<band>[/<sub>]" (ids, not names: page-ids-vs-labels).
+	-- A hub's bands share one page (ns.MakeBandPage), made here at login (a
+	-- few frames); each band's cards made the first time it's shown.
+	ns.bandPages = {}
+	function ns.AddBandPages(hubName)
+		for _, hub in ipairs(HUBS) do
+			if hub.name == hubName and hub.frame then
+				local count = {}
+				for _, tile in ipairs(hub.tiles) do
+					local band = tile.band or tile.section
+					if band then count[band] = (count[band] or 0) + 1 end
+				end
+				local page, n = nil, 0
+				local hubLabel = L[hub.label or hub.name]
+				local function Add(id, band, sub, icon)
+					if ns.bandPages[id] then return end
+					if not page then
+						page = ns.MakeBandPage(hub.name)
+						page:SetParent(hub.host)
+						page:ClearAllPoints()
+						page:SetAllPoints(hub.host)
+						page:Hide()
+						page.name, page.pageName = hubLabel, id
+						ns.WatchSettingsCanvas(page)
+					end
+					local label = L[sub or band]
+					local tile = CreateTile(hub, page, id, icon, label)
+					tile:Hide()
+					n = n + 1
+					tile.order = #hub.pages + 1 + n / 100
+					tile.band, tile.section, tile.sub = band, band, sub
+					tile.noSwitch, tile.noDot, tile.bandPage = true, true, true
+					tile.onSelect = function() page.ShowBand(id, band, sub, label) end
+					byName[id] = tile
+					ns.bandPages[id] = true
+					ns.settingsCanvases = ns.settingsCanvases or {}
+					ns.settingsCanvases[id] = page
+					-- (Found by its path, as the top line reads it: Visions > Combat.)
+					local name = hubLabel .. " > " .. L[band] .. (sub and (" > " .. label) or "")
+					local searchPage = { name = name, key = id, canvas = page, order = tile.order }
+					searchPages[#searchPages + 1] = searchPage
+					hub.searchPages[#hub.searchPages + 1] = searchPage
+				end
+				for _, tile in ipairs(hub.tiles) do
+					local band = tile.band or tile.section
+					if band and (count[band] > 1 or tile.sub) then
+						local icon = tile.icon and tile.icon:GetTexture()
+						Add(hub.name .. "/" .. band, band, nil, icon)
+						if tile.sub then Add(hub.name .. "/" .. band .. "/" .. tile.sub, band, tile.sub, icon) end
 					end
 				end
 			end
@@ -5284,6 +5354,19 @@ do
 	-- and a line's category by its key.)
 	function ns.TestPageLeftOut(page) return menu.PageLeftOut(page) end
 	function ns.TestLineCategory(key) return subpages[key] end
+	-- (A hub's line's own frame by its key: its target, the page it opens.)
+	function ns.TestLineFrame(key) return menu.lineFrames and menu.lineFrames[key] end
+	-- (The hub's top line's steps as shown, for the page picked now:
+	-- Tools/offline/hubcards.lua, /cine debug favstars.)
+	function ns.TestHubPath(hubName)
+		for _, hub in ipairs(HUBS) do
+			if hub.name == hubName and hub.tiles then
+				local texts = {}
+				for _, step in ipairs(menu.HubPath(hub)) do texts[#texts + 1] = step.text end
+				return texts
+			end
+		end
+	end
 
 	-- A hub's icons in their order, left to right: each one's name (as
 	-- ns.OpenOptions takes it), its label as shown and its band (the Demo
@@ -5722,7 +5805,7 @@ do
 						list[#list + 1] = { name = page[1], label = L[page.label or page[1]],
 							icon = type(page[2]) == "function" and page[2]() or page[2],
 							intro = content and content.introText, hasSwitch = switch ~= nil, dev = page.dev,
-							section = page.section,
+							section = page.section, sub = page.sub,
 							on = on, held = held, fixed = (switch and switch.follows or held) and true or false }
 					end
 				end
@@ -6201,15 +6284,12 @@ local function CreateRevealPanel()
 	overview.searchSkip = true -- (the settings' own pages are what search finds)
 	-- (No line on what the tab's hub is for over its list since 2026-12-06,
 	-- the user: "remove this". Its tab's tooltip says it.)
-	-- (Look, 2026-11-17: each group in a panel of its own with its name in a
-	-- band at the top; rows striped; a page's on/off a pill switch, its
-	-- tabs chips beside its name; Off, CineMode and Always kept as buttons.)
-	local PAGE_H, TAB_H, TAB_INDENT, SEG_H = 28, 22, 34, 18
-	local PANEL_HEAD, PANEL_PAD, PANEL_GAP = 26, 0, 12
-	local CHIP_H, CHIP_GAP, CHIP_LINE = 16, 12, 18
-	local PILL_W, PILL_H = 32, 16
-	-- (On: green, as the game draws a thing working; gold stays the headings.)
-	local ON_TRACK, ON_EDGE = { 0.23, 0.56, 0.29 }, { 0.42, 0.78, 0.48 }
+	-- (Look since 2026-12-06: the hub's pages as cards, one a row under each
+	-- band's heading, as on its General page (ns.HubCards, the user's "i want a
+	-- unified style"); a page's on and off, and Off, CineMode and Always for one
+	-- with Allow outside CineMode ticks, as buttons at its card's top right in
+	-- its dot's place. Rows, pill switches and chips with switches before.)
+	local SEG_H = 18
 
 	-- A page's Allow outside CineMode ticks (Core.lua's OUTSIDE_CINE and
 	-- OUTSIDE_EFFECT), by its English name: with them its row's choices are
@@ -6243,6 +6323,7 @@ local function CreateRevealPanel()
 		return value == true
 	end
 	local CHOICES_CINE = { L["Off"], L["CineMode"], L["Always"] }
+	local CHOICES_PLAIN = { L["Off"], L["On"] } -- (a page with no ticks)
 	-- (Which is picked: 1 Off, 2 On or CineMode, 3 Always.)
 	local function Picked(entry, ticks)
 		if not entry.on then return 1 end
@@ -6264,17 +6345,21 @@ local function CreateRevealPanel()
 	end
 	local function Choose(row, i)
 		local entry, ticks = row.entry, row.ticks
-		if Inert(row, i) then return end
+		if not entry or Inert(row, i) then return end
+		-- (On now, read again: the card may be painted from before.)
+		local on = not ns.PageSwitchOff(entry.name)
 		if i == 1 then
-			if entry.on then row.flip(entry.name) end
+			if on then ns.FlipPageSwitch(entry.name) end
 		else
-			if not entry.on then row.flip(entry.name) end
+			if not on then ns.FlipPageSwitch(entry.name) end
 			if ticks then
 				local db = ns.GetDB()
 				for _, tick in ipairs(ticks) do db[tick] = i == 3 end
 				if ns.RefreshOutsideCine then ns.RefreshOutsideCine(true) end
 				Refresh()
-				if entry.on and PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+				if not ns.PageSwitchOff(entry.name) and PlaySound and SOUNDKIT then
+					PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+				end
 			end
 		end
 		FillOverview()
@@ -6286,7 +6371,9 @@ local function CreateRevealPanel()
 		local tip
 		if i == 1 then
 			tip = L["This page does nothing."]
-		elseif i == 2 and row.ticks and row.ticks.cineOnly then
+		elseif i == 2 and not row.ticks then
+			tip = L["This page works as its settings say."]
+		elseif i == 2 and row.ticks.cineOnly then
 			tip = L["Works while CineMode is on, and outside it while friendly nameplates show."]
 		elseif i == 2 then
 			tip = L["Works only while CineMode is on."]
@@ -6331,27 +6418,28 @@ local function CreateRevealPanel()
 	local PICK_COLOR = { { 0.42, 0.13, 0.11 }, { 0.15, 0.3, 0.52 }, { 0.14, 0.42, 0.2 } }
 	-- (fixed: the page's switch is another's, the HUD's say: no Off, which
 	-- could never be clicked here; just CineMode and Always while it's on.)
-	local function PaintChoices(row, shown)
+	-- (row: the buttons' frame at a card's top right, its last at its right
+	-- edge; a page with no ticks just Off and On.)
+	local function PaintChoices(row)
 		local list = row.choices
 		local entry = row.entry
-		local first = entry.fixed and 2 or 1
-		if not shown then
-			for _, choice in ipairs(list) do choice:Hide() end
-			return
-		end
+		if not entry then return end
+		-- (Held off by the switch it's under: Off shown too, picked, greyed.)
+		local first = entry.fixed and not entry.held and 2 or 1
 		local pick = Picked(entry, row.ticks)
-		local last = row.ticks and row.ticks.cineOnly and 2 or #list
+		local names = row.ticks and CHOICES_CINE or CHOICES_PLAIN
+		local last = row.ticks and not row.ticks.cineOnly and 3 or 2
 		for i = #list, 1, -1 do
 			local choice = list[i]
 			if i < first or i > last then
 				choice:Hide()
 			else
 				choice:Show()
-				choice.label:SetText(CHOICES_CINE[i])
+				choice.label:SetText(names[i])
 				choice:SetWidth(math.max(38, math.ceil(choice.label:GetStringWidth()) + 16))
 				choice:ClearAllPoints()
 				if i == last then
-					choice:SetPoint("RIGHT", row, "TOPRIGHT", -8, -row.mid)
+					choice:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 				else
 					choice:SetPoint("RIGHT", list[i + 1], "LEFT", 1, 0)
 				end
@@ -6370,370 +6458,73 @@ local function CreateRevealPanel()
 		end
 	end
 
-	-- A page's on and off: a pill switch, gold with its knob at the right
-	-- when on, dark with it at the left when off.
-	local function PillTip(self)
-		local row = self.row
-		local on = row.entry.on
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(on and L["On"] or L["Off"], 1, 0.82, 0)
-		GameTooltip:AddLine(on and L["This page works as its settings say."] or L["This page does nothing."], 1, 1, 1, true)
-		local why = Inert(row, on and 1 or 2)
-		if why then GameTooltip:AddLine(why, 1, 0.25, 0.25, true) end
-		GameTooltip:Show()
-	end
-	local function MakePill(row)
-		local pill = CreateFrame("Button", nil, row)
-		pill:SetSize(PILL_W, PILL_H)
-		pill.edge = pill:CreateTexture(nil, "BACKGROUND")
-		pill.edge:SetAllPoints()
-		pill.track = pill:CreateTexture(nil, "BORDER")
-		pill.track:SetPoint("TOPLEFT", 1, -1)
-		pill.track:SetPoint("BOTTOMRIGHT", -1, 1)
-		pill.knob = pill:CreateTexture(nil, "ARTWORK")
-		pill.knob:SetSize(PILL_H - 4, PILL_H - 4)
-		pill.knob:SetTexture(ns.HELP_DISC) -- (round: a disc, tinted)
-		local hover = pill:CreateTexture(nil, "HIGHLIGHT")
-		hover:SetAllPoints(pill.track)
-		hover:SetColorTexture(1, 1, 1, 0.1)
-		pill.row = row
-		pill:SetScript("OnClick", function(self)
-			Choose(self.row, self.row.entry.on and 1 or 2)
-			if GameTooltip:IsOwned(self) then PillTip(self) end
-		end)
-		pill:SetScript("OnEnter", PillTip)
-		pill:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		return pill
-	end
-	local function PaintPill(row, shown)
-		local pill = row.pill
-		pill:SetShown(shown)
-		if not shown then return end
-		local on = row.entry.on
-		pill:ClearAllPoints()
-		pill:SetPoint("RIGHT", row, "TOPRIGHT", -8, -row.mid)
-		pill.knob:ClearAllPoints()
-		if on then
-			pill.edge:SetColorTexture(ON_EDGE[1], ON_EDGE[2], ON_EDGE[3], 1)
-			pill.track:SetColorTexture(ON_TRACK[1], ON_TRACK[2], ON_TRACK[3], 1)
-			pill.knob:SetPoint("RIGHT", pill, "RIGHT", -2, 0)
-			pill.knob:SetVertexColor(0.92, 0.97, 0.92, 1)
-		else
-			pill.edge:SetColorTexture(0.35, 0.35, 0.37, 1)
-			pill.track:SetColorTexture(0.07, 0.07, 0.08, 1)
-			pill.knob:SetPoint("LEFT", pill, "LEFT", 2, 0)
-			pill.knob:SetVertexColor(0.5, 0.5, 0.52, 1)
+	-- A card's Off, On (or CineMode) and Always (StylePages.lua's
+	-- ns.MakeCardList's opts.control): its buttons in a frame at the card's
+	-- top right, as wide as they can get for that page, so the card's text
+	-- never runs under them. Made once with the card; Paint(state) as the
+	-- tab's list is painted again (ns.HubCards' Refresh), state as
+	-- ns.HubCardPages gives the page. Nil for a page with no switch: no dot.
+	local cardStates -- (the tab's pages by name, as its list is first made)
+	local function MakeControl(card, entry)
+		local state = cardStates and cardStates[entry.open]
+		if not (state and state.hasSwitch) then return nil end
+		local box = CreateFrame("Frame", nil, card)
+		box:SetHeight(SEG_H)
+		box.ticks = TicksOf(state.name)
+		box.choices = MakeChoices(box)
+		-- (As wide as all its buttons: Off, then On, or CineMode and Always.)
+		local names = box.ticks and CHOICES_CINE or CHOICES_PLAIN
+		local last = box.ticks and not box.ticks.cineOnly and 3 or 2
+		local width = 0
+		for i = 1, last do
+			box.choices[i].label:SetText(names[i])
+			width = width + math.max(38, math.ceil(box.choices[i].label:GetStringWidth()) + 16) - 1
 		end
-		pill:SetAlpha(Inert(row, on and 1 or 2) and 0.4 or 1)
+		box:SetWidth(width + 1)
+		function box.Paint(now)
+			if not now then return end
+			box.entry = now
+			box.tickHeld = box.ticks and CAMERA_HELD[now.name] and ns.GetDB().outsideCineCameras == false or false
+			PaintChoices(box)
+			-- (Off: its picture greyed, as the rows had it.)
+			card.picture:SetDesaturated(not now.on)
+			card.picture:SetAlpha(now.on and 1 or 0.6)
+		end
+		box.Paint(state)
+		return box
 	end
 
-	-- A page's tabs: chips beside its name. One with its own switch shows
-	-- it (a gold square when on) and a click flips it; one that goes by the
-	-- page's switch has no square, and a click opens it.
-	local function ChipTip(self)
-		local entry = self.entry
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(self.text:GetText() or "", 1, 0.82, 0)
-		if self.own then
-			GameTooltip:AddLine(entry.on and L["On"] or L["Off"], 1, 1, 1)
-			local why = Inert(self, entry.on and 1 or 2)
-			if why then
-				GameTooltip:AddLine(why, 1, 0.25, 0.25, true)
-			else
-				GameTooltip:AddLine(L["Click to turn it on or off."], 0.6, 0.6, 0.6, true)
-			end
-		else
-			GameTooltip:AddLine(L["Go to this page."], 0.6, 0.6, 0.6, true)
-		end
-		GameTooltip:Show()
-	end
-	local function MakeChip(row)
-		local chip = CreateFrame("Button", nil, row)
-		chip:SetHeight(CHIP_H)
-		chip.dot = chip:CreateTexture(nil, "ARTWORK")
-		chip.dot:SetSize(7, 7)
-		chip.dot:SetTexture(ns.HELP_DISC) -- (round: a disc, tinted)
-		chip.dot:SetPoint("LEFT", chip, "LEFT", 0, 0)
-		chip.text = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		local hover = chip:CreateTexture(nil, "HIGHLIGHT")
-		hover:SetAllPoints()
-		hover:SetColorTexture(1, 1, 1, 0.06)
-		chip:SetScript("OnClick", function(self)
-			if self.own then
-				Choose(self, self.entry.on and 1 or 2)
-				if GameTooltip:IsOwned(self) then ChipTip(self) end
-			else
-				ns.OpenOptions(self.entry.name)
-			end
-		end)
-		chip:SetScript("OnEnter", ChipTip)
-		chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		return chip
-	end
-	local function PaintChip(chip, entry, own, flip, text)
-		chip.entry, chip.own, chip.flip = entry, own, flip
-		chip.ticks, chip.tickHeld = nil, false
-		chip.text:SetText(text)
-		chip.text:ClearAllPoints()
-		local tone
-		if own then
-			chip.dot:Show()
-			chip.text:SetPoint("LEFT", chip.dot, "RIGHT", 4, 0)
-			if entry.on then
-				chip.dot:SetVertexColor(ON_EDGE[1], ON_EDGE[2], ON_EDGE[3], 1)
-				tone = 0.8
-			else
-				chip.dot:SetVertexColor(0.33, 0.33, 0.35, 1)
-				tone = 0.5
-			end
-		else
-			chip.dot:Hide()
-			chip.text:SetPoint("LEFT", chip, "LEFT", 0, 0)
-			tone = 0.65
-		end
-		chip.text:SetTextColor(tone, tone, tone)
-		chip.text:SetVertexColor(tone, tone, tone) -- (one on Forever)
-		chip:SetWidth(math.ceil(chip.text:GetStringWidth()) + (own and 10 or 0))
-		chip:SetAlpha(own and Inert(chip, entry.on and 1 or 2) and 0.55 or 1)
-	end
-
-	local function RowTip(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(self.label:GetText() or "", 1, 0.82, 0)
-		if not self.isTab and type(self.entry.intro) == "string" then
-			GameTooltip:AddLine(self.entry.intro, 1, 1, 1, true)
-		end
-		GameTooltip:AddLine(L["Go to this page."], 0.6, 0.6, 0.6, true)
-		GameTooltip:Show()
-	end
-	local rows = {}
-	local function MakeRow()
-		local row = CreateFrame("Button", nil, overview)
-		-- (A thin line under each row, the rows otherwise plain.)
-		row.stripe = row:CreateTexture(nil, "BACKGROUND")
-		row.stripe:SetHeight(1)
-		row.stripe:SetPoint("BOTTOMLEFT")
-		row.stripe:SetPoint("BOTTOMRIGHT")
-		row.stripe:SetColorTexture(1, 1, 1, 0.07)
-		local glow = row:CreateTexture(nil, "HIGHLIGHT")
-		glow:SetAllPoints()
-		glow:SetColorTexture(1, 0.82, 0, 0.07)
-		row.icon = row:CreateTexture(nil, "ARTWORK")
-		row.icon:SetSize(20, 20)
-		row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		row.dev = {}
-		if row.CreateLine then
-			for _, corners in ipairs({ { "TOPLEFT", "BOTTOMRIGHT" }, { "TOPRIGHT", "BOTTOMLEFT" } }) do
-				local cross = row:CreateLine(nil, "OVERLAY")
-				cross:SetThickness(2)
-				cross:SetColorTexture(1, 0.15, 0.15, 0.9)
-				cross:SetStartPoint(corners[1], row.icon, 0, 0)
-				cross:SetEndPoint(corners[2], row.icon, 0, 0)
-				row.dev[#row.dev + 1] = cross
-			end
-		end
-		row.label = Label(row, "GameFontHighlight", "")
-		-- (Where its switch would be, whose switch it goes by: "with HUD".)
-		row.note = Label(row, "GameFontDisableSmall", "")
-		row.choices = MakeChoices(row)
-		row.pill = MakePill(row)
-		row.chips = {}
-		row:SetScript("OnClick", function(self) ns.OpenOptions(self.entry.name) end)
-		row:SetScript("OnEnter", RowTip)
-		row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		return row
-	end
-	-- (A group: its name in gold over its rows, a faint gold line under
-	-- it; no box. Drawn under the rows: its frame level is the overview's.)
-	local panels = {}
-	local function MakePanel()
-		local panel = CreateFrame("Frame", nil, overview)
-		panel:SetFrameLevel(overview:GetFrameLevel())
-		panel.head = panel:CreateTexture(nil, "BORDER")
-		panel.head:SetHeight(1)
-		panel.head:SetPoint("TOPLEFT", 0, -(PANEL_HEAD - 4))
-		panel.head:SetPoint("TOPRIGHT", 0, -(PANEL_HEAD - 4))
-		panel.head:SetColorTexture(0.6, 0.5, 0.25, 0.4)
-		panel.text = Label(panel, "GameFontNormal", "")
-		panel.text:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", 4, -(PANEL_HEAD - 8))
-		return panel
-	end
-	-- (Sizes the chips' text is measured in, for the column they start at.)
-	local measure = overview:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	measure:SetAlpha(0)
-	measure:SetPoint("TOPLEFT")
-	-- The tab's hub: each group of pages in a panel, each page a row with
-	-- its tabs as chips (a tab with Off, CineMode and Always: a row under it).
+	-- The tab's hub: its pages as cards (ns.HubCards), its own General page
+	-- first under no heading, then each band's under its heading. Each tab's
+	-- made the first time it's picked and kept (frames are never freed), only
+	-- painted again after: on a pick, as the page shows and after a click on
+	-- one of its buttons. (Rows made again on every pick and show till
+	-- 2026-12-06.) canvas.hubLists: the checks' (Tools/offline/hubcards.lua).
+	canvas.hubLists = {}
 	function FillOverview()
 		if not ns.GetDB() then return end
-		local section = SECTIONS[math.min(picked, #SECTIONS)]
-		local pages = ns.HubOverview(section[1]) or {}
-		local db = ns.GetDB()
-		local used, panelsUsed = 0, 0
-		local y = 0 -- (the first panel at the top: no note over it since 2026-12-06)
-		local rowWidth = overview:GetWidth()
-		if not rowWidth or rowWidth < 200 then rowWidth = 640 end
-		rowWidth = rowWidth - 2 * PANEL_PAD
-		-- (A row's name: a hub's General page by its own (Effects, Cameras),
-		-- the HUD's as Interface.)
-		local function NameOf(entry, isTab)
-			if isTab or entry.label ~= L["General"] then return entry.label end
-			if entry.name == "HUD:hud" then return L["Interface"] end
-			if entry.name:find(":") then return entry.label end
-			-- (Style General, Visions General: Style, Visions.)
-			return L[entry.name:match("^(.+) General$") or entry.name]
+		local index = math.min(picked, #SECTIONS)
+		local section = SECTIONS[index]
+		if not section then return end
+		local list = canvas.hubLists[index]
+		if list == nil then
+			local width = math.floor(overview:GetWidth() or 0)
+			if width < 200 then width = 640 end
+			cardStates = {}
+			local pages = ns.HubCardPages(section[1]) or {}
+			for _, page in ipairs(pages) do cardStates[page.name] = page end
+			list = ns.HubCards(overview, section[1], nil, width, { control = MakeControl, key = "Cinematic:" .. section[1],
+				first = true }) or false
+			cardStates = nil
+			canvas.hubLists[index] = list
+			if list then list:SetPoint("TOPLEFT", overview, "TOPLEFT", 0, 0) end
+		elseif list then
+			list.Refresh()
 		end
-		-- (Each switch's page by its key, over every hub, the first listed
-		-- winning (the HUD's before its sections): whose switch a row goes by.)
-		local keyNames = {}
-		for _, each in ipairs(SECTIONS) do
-			for _, page in ipairs(ns.HubOverview(each[1]) or {}) do
-				if page.key and not page.follows and not keyNames[page.key] then keyNames[page.key] = NameOf(page, false) end
-				for _, tab in ipairs(page.tabs) do
-					if tab.key and not tab.follows and not keyNames[tab.key] then keyNames[tab.key] = NameOf(tab, true) end
-				end
-			end
+		for i, each in pairs(canvas.hubLists) do
+			if each then each:SetShown(i == index) end
 		end
-		local function MasterOf(entry)
-			local key = entry.key
-			if entry.held and not entry.follows then key = ns.PageSwitchOf(key) or key end
-			return keyNames[key] or L["General"]
-		end
-		-- (Where the chips start: past the longest page name, up to a point.)
-		local labelCol = 0
-		for _, page in ipairs(pages) do
-			measure:SetText(NameOf(page, false))
-			labelCol = math.max(labelCol, math.ceil(measure:GetStringWidth()))
-		end
-		labelCol = math.min(labelCol, 150)
-		-- (How much of the row's right its switch or note takes.)
-		local function RightWidth(row)
-			if row.pill:IsShown() then return PILL_W + 8 end
-			local width = 0
-			for _, choice in ipairs(row.choices) do
-				if choice:IsShown() then width = width + choice:GetWidth() - 1 end
-			end
-			if width > 0 then return width + 8 end
-			return math.ceil(row.note:GetStringWidth()) + 10
-		end
-		-- (Rows under a named group set in from its name, so they read as its.)
-		local GROUP_INDENT = 16
-		local rowIndent = 0
-		local function Place(entry, isTab, flip, chipTabs)
-			used = used + 1
-			local row = rows[used] or MakeRow()
-			rows[used] = row
-			-- (A tab turned on and off with its icon's switch, or with none: no switch.)
-			local own = entry.hasSwitch and not (isTab and entry.shared)
-			row.entry, row.flip, row.isTab = entry, flip, isTab
-			row.ticks = own and TicksOf(entry.name) or nil
-			row.tickHeld = row.ticks and CAMERA_HELD[entry.name] and db.outsideCineCameras == false or false
-			row.mid = (isTab and TAB_H or PAGE_H) / 2
-			row.icon:SetShown(not isTab)
-			row.icon:ClearAllPoints()
-			row.icon:SetPoint("LEFT", row, "TOPLEFT", 6, -row.mid)
-			if not isTab then row.icon:SetTexture(entry.icon) end
-			for _, cross in ipairs(row.dev) do cross:SetShown(not isTab and entry.dev or false) end
-			row.note:SetText("")
-			row.note:ClearAllPoints()
-			row.note:SetPoint("RIGHT", row, "TOPRIGHT", -10, -row.mid)
-			local three = own and row.ticks ~= nil
-			if own and entry.fixed and not (three and entry.on) then
-				row.note:SetText((entry.held and L["off with %s"] or L["with %s"]):format(MasterOf(entry)))
-			end
-			row.label:SetFontObject(isTab and "GameFontHighlightSmall" or "GameFontHighlight")
-			row.label:SetText(NameOf(entry, isTab))
-			row.label:ClearAllPoints()
-			row.label:SetPoint("LEFT", row, "TOPLEFT", isTab and TAB_INDENT + 12 or TAB_INDENT, -row.mid)
-			local off = own and not entry.on
-			if not isTab then
-				row.icon:SetDesaturated(entry.hasSwitch and not entry.on)
-				row.icon:SetAlpha(entry.hasSwitch and not entry.on and 0.6 or 1)
-			end
-			local tone = off and 0.6 or (isTab and 0.85 or 1)
-			row.label:SetTextColor(tone, tone, tone)
-			row.label:SetVertexColor(tone, tone, tone) -- (one on Forever)
-			PaintChoices(row, three and not (entry.fixed and not entry.on))
-			PaintPill(row, own and not three and not entry.fixed)
-			-- (Its tabs' chips, in a column past the names, onto more lines
-			-- when they run into the switch.)
-			local lines = 0
-			local chipsUsed = 0
-			if chipTabs and #chipTabs > 0 then
-				local start = math.max(TAB_INDENT + labelCol + 16,
-					TAB_INDENT + math.ceil(row.label:GetStringWidth()) + 16)
-				local limit = rowWidth - rowIndent - RightWidth(row) - 12
-				local x = start
-				for _, tab in ipairs(chipTabs) do
-					chipsUsed = chipsUsed + 1
-					local chip = row.chips[chipsUsed] or MakeChip(row)
-					row.chips[chipsUsed] = chip
-					PaintChip(chip, tab, tab.hasSwitch and not tab.shared, ns.FlipTabSwitch, NameOf(tab, true))
-					local width = chip:GetWidth()
-					if x + width > limit and x > start then
-						lines = lines + 1
-						x = start
-					end
-					chip:ClearAllPoints()
-					chip:SetPoint("LEFT", row, "TOPLEFT", x, -row.mid - lines * CHIP_LINE)
-					chip:Show()
-					x = x + width + CHIP_GAP
-				end
-			end
-			for i = chipsUsed + 1, #row.chips do row.chips[i]:Hide() end
-			row:SetHeight((isTab and TAB_H or PAGE_H) + lines * CHIP_LINE)
-			row.stripe:Show()
-			row:ClearAllPoints()
-			row:SetPoint("TOPLEFT", overview, "TOPLEFT", PANEL_PAD + rowIndent, y)
-			row:SetPoint("RIGHT", overview, "RIGHT", -PANEL_PAD, 0)
-			row:Show()
-			y = y - row:GetHeight()
-		end
-		local panel
-		local function OpenPanel(text)
-			panelsUsed = panelsUsed + 1
-			panel = panels[panelsUsed] or MakePanel()
-			panels[panelsUsed] = panel
-			panel.top = y
-			panel.head:SetShown(text ~= nil)
-			panel.text:SetText(text or "")
-			rowIndent = text and GROUP_INDENT or 0
-			y = y - (text and PANEL_HEAD or PANEL_PAD)
-		end
-		local function ClosePanel()
-			y = y - PANEL_PAD
-			panel:ClearAllPoints()
-			panel:SetPoint("TOPLEFT", overview, "TOPLEFT", 0, panel.top)
-			panel:SetPoint("BOTTOMRIGHT", overview, "TOPRIGHT", 0, y)
-			panel:Show()
-			y = y - PANEL_GAP
-		end
-		local banded, band = false, false
-		for _, page in ipairs(pages) do banded = banded or page.band ~= nil end
-		for _, page in ipairs(pages) do
-			local pageBand = page.band or "General"
-			if not panel or (banded and pageBand ~= band) then
-				if panel then ClosePanel() end
-				-- (No General header over the first page: the hub's own, the HUD's, on its own at the top.)
-				local named = banded and not (band == false and pageBand == "General")
-				OpenPanel(named and L[pageBand] or nil)
-			end
-			band = pageBand
-			local chipTabs, rowTabs = {}, {}
-			for _, tab in ipairs(page.tabs) do
-				if tab.hasSwitch and not tab.shared and TicksOf(tab.name) then
-					rowTabs[#rowTabs + 1] = tab
-				else
-					chipTabs[#chipTabs + 1] = tab
-				end
-			end
-			Place(page, false, ns.FlipPageSwitch, chipTabs)
-			for _, tab in ipairs(rowTabs) do Place(tab, true, ns.FlipTabSwitch) end
-		end
-		if panel then ClosePanel() end
-		for i = used + 1, #rows do rows[i]:Hide() end
-		for i = panelsUsed + 1, #panels do panels[i]:Hide() end
-		overview:SetHeight(math.max(1, -y + 8))
+		overview:SetHeight(list and list:GetHeight() + 8 or 1)
 		FitContentHeight(content)
 	end
 
@@ -7121,6 +6912,8 @@ local function CreateRevealPanel()
 		tabButtons[SETTINGS_TAB + 1]:Show()
 		PickTab(SETTINGS_TAB + 1)
 	end
+	-- (The checks': Tools/offline/hubcards.lua, /cine debug favstars.)
+	canvas.PickTab, canvas.hubSections, canvas.hubFlip = PickTab, SECTIONS, FlipHub
 	PickTab(picked)
 
 	canvas:SetScript("OnShow", PageShown(function()
@@ -10410,17 +10203,16 @@ local function CreateCombatPanel()
 		-- Shows the picked section's tab (its sections one under another, the one
 		-- the game uses now tagged In use), the panel down to its last row.
 		local hudNote -- (the HUD icon's page: where its cards go, under its switch)
-		local hudList, MakeHudList -- (and under it, every icon of the hub and its tabs, as links)
-		local hudListTab = 1 -- (its tab picked: Combat, Nameplates, Info)
+		local hudList, MakeHudList -- (and under it, every icon of the hub and its tabs, as cards)
 		local function Layout()
 			SectionState.Restore(picked)
 			-- (The HUD icon: its switch and note, no section.)
 			local hud = picked.open == "hud"
 			if hudNote then hudNote:SetShown(hud) end
-			-- (Made again each time, its on/off dots as the switches are now.)
+			-- (Made once, the first time it shows, its dots painted again after:
+			-- made again on every show till 2026-12-06, its old frames left behind.)
 			if hud and MakeHudList then
-				if hudList then hudList:Hide() end
-				MakeHudList()
+				if hudList then hudList.Refresh() else MakeHudList() end
 			end
 			if hudList then hudList:SetShown(hud) end
 			panel:SetShown(not hud)
@@ -11041,42 +10833,13 @@ local function CreateCombatPanel()
 		hudNote:SetSize(SECTION_WIDTH - 12, 1)
 		hudNote:SetPoint("TOPLEFT", lastCheck, "BOTTOMLEFT", 6 - lastIndent, -16)
 		hudNote:Hide()
-		-- Every page of the hub, under the note (2026-11-16): each icon (its
-		-- picture and name, a link to it), its other tabs beside it as links,
-		-- wrapping. Made the first time the HUD icon shows, the hub's icons all in.
-		local LIST_TABS = { ["HUD:units"] = "units", ["HUD:prd"] = "prd", ["HUD:party"] = "party", ["HUD:bars"] = "bars",
-			["HUD:chat"] = "chat", ["HUD:minimap"] = "minimap", ["HUD:quests"] = "quests", ["HUD:buffs"] = "buffs",
-			["HUD:combat"] = "timers", ["HUD:cdm"] = "cdm", ["HUD:swingtimer"] = "swing",
-			["Mouseover groups"] = "mouse", ["Nameplates"] = "plates",
-			["Nameplate Names"] = "names" }
-		-- (What each icon is for, under its name: its Show in tab's tip, else these.)
-		local LIST_NOTES = { ["HUD:interface"] = L["When the XP bar, bags, micro menu and similar frames show."],
-			["Combat Text Style"] = L["How the damage and healing numbers over heads look."] }
-		-- (The cards: StylePages.lua's ns.MakeHubCards, the Visions hub's General page's too.)
+		-- Every page of the hub, under the switch (2026-11-16), as every hub's
+		-- General page has them (ns.HubCards, one card a row under each band's
+		-- heading since 2026-12-06; a folder tab per band before). Made the
+		-- first time the HUD icon shows, the hub's icons all in.
 		function MakeHudList()
-			-- (In the hub's groups, each under its name: Combat, Nameplates, Info.)
-			local groups, entries = {}
-			for _, icon in ipairs(ns.HubIcons("UI Manager")) do
-				if not (groups[#groups] and groups[#groups][1] == icon.band) then
-					entries = {}
-					groups[#groups + 1] = { icon.band, entries }
-				end
-				if icon.name ~= "HUD:hud" then
-					local key = LIST_TABS[icon.name]
-					local tabs, chips = key and ns.ShowInTabs(key) or {}, {}
-					for i, tab in ipairs(tabs) do
-						if i > 1 then chips[#chips + 1] = { tab[1], tab[2] } end
-					end
-					entries[#entries + 1] = { label = icon.label, texture = icon.texture, open = icon.name, tabs = chips,
-						note = LIST_NOTES[icon.name] or (tabs[1] and tabs[1][3]) or "", state = icon.on }
-				end
-			end
-			-- (A tab per group, 2026-11-17: the one last picked kept as it's made again.)
-			hudList = ns.MakeHubCardGroups(content, groups, SECTION_WIDTH - 12, { tabs = true, picked = hudListTab,
-				onPick = function(i)
-					hudListTab = i
-					FitContentHeight(content)
-				end })
+			hudList = ns.HubCards(content, "UI Manager", "HUD:hud", SECTION_WIDTH - 12)
+			if not hudList then return end
 			hudList:SetPoint("TOPLEFT", hudNote, "BOTTOMLEFT", 0, 0)
 			FitContentHeight(content)
 		end
@@ -18584,65 +18347,234 @@ function ns.STYLE_LOAD_TEXTS()
 		load = L["load Style"], leave = L["leave Style out"], beside = true }
 end
 
--- A hub's pages as cards, each band's under its name (the Visions hub's
--- General page's, 2026-11-16; on every hub's first page since 2026-12-06,
--- the user: "a lot of pages dont have a general one like this"). Each card:
--- its page's name and picture, its intro's first line, a dot for its switch
--- (on or off) and its tabs as chips; a click opens it. own: the page they're
--- on, left out; dev pages too. Pages in no band last, under Other (the
--- no heading when they're all there is). Made once (frames are never freed):
--- holder.Refresh() paints the dots as the switches are now, for the page's
--- OnShow. opts: MakeHubCardGroups' (tabs, onPick); only: one band's pages
--- alone (the Camera hub's, split over its General and Advanced tabs,
--- 2026-12-06), kept as ns.hubCardsMade["<hub>:<band>"]; title: its heading
--- instead of the band's ("": none). Nil with no pages.
--- (On ns: this file's main chunk is near Lua's 200 locals.)
-function ns.HubCards(parent, hubName, own, width, opts)
-	local states = ns.HubPageStates(hubName)
-	if not states then return end
-	local only = opts and opts.only
-	local groups, bySection, loose = {}, {}, nil
-	for _, page in ipairs(states) do
-		if page.name ~= own and not page.dev and (not only or page.section == only) then
-			local key = page.section or false
-			local entries = bySection[key]
-			if not entries then
-				entries = {}
-				bySection[key] = entries
-				local group = { key and L[key] or L["Other"], entries }
-				if key then groups[#groups + 1] = group else loose = group end
+-- A hub's pages as cards (StylePages.lua's ns.MakeCardList), each band's
+-- under its name: the Cinematic page's hub tabs, every hub's General page
+-- (the Interface hub's too) and every band's General page, one look since
+-- 2026-12-06 (the user: "i want a unified style"). Each card: its page's
+-- name and picture, its intro's first line, a dot for its switch (on or
+-- off) and its tabs as chips; a click opens it. own: the page they're on,
+-- left out; dev pages too. Pages in no band first, under no heading. A band
+-- with a page of its own (ns.bandPages) has Open » at its heading's right;
+-- the Style hub's groups in a band (page.sub) under smaller headings. Made
+-- once (frames are never freed): holder.Refresh() paints the dots, the
+-- headings and opts.control's as the switches are now, for the page's
+-- OnShow. opts: only: one band's pages alone (a band's page; the Camera
+-- hub's, split over its General and Advanced tabs, 2026-12-06), sub: one
+-- group of that band's; title: the first heading instead of the band's
+-- ("": none); here: the band page shown (no Open » to itself); control:
+-- MakeCardList's (the Cinematic page's Off, CineMode, Always), its
+-- frame's Paint(state) called on Refresh; first: the hub's own General page
+-- among them (own nil), by the hub's name; key: kept under that in
+-- ns.hubCardsMade, else "<hub>" or "<hub>:<band>[/<sub>]". Nil with no pages.
+-- Cost: one HubPageStates (or HubOverview) walk of the hub's pages per
+-- Refresh, a page's show; no tables per card after it's made.
+-- (On ns: this file's main chunk is near Lua's 200 locals. In a block, so its
+-- tables are no locals of the chunk's.)
+do
+	-- (The Interface hub's icons are the HUD page's sections: their chips
+	-- their Show in list's tabs, their notes its first tab's tip, as the HUD
+	-- page's cards had them, 2026-11-16.)
+	local HUD_TABS = { ["HUD:units"] = "units", ["HUD:prd"] = "prd", ["HUD:party"] = "party", ["HUD:bars"] = "bars",
+		["HUD:chat"] = "chat", ["HUD:minimap"] = "minimap", ["HUD:quests"] = "quests", ["HUD:buffs"] = "buffs",
+		["HUD:combat"] = "timers", ["HUD:cdm"] = "cdm", ["HUD:swingtimer"] = "swing",
+		["Mouseover groups"] = "mouse", ["Nameplates"] = "plates", ["Nameplate Names"] = "names" }
+	local HUD_NOTES = { ["HUD:interface"] = "When the XP bar, bags, micro menu and similar frames show.",
+		["Combat Text Style"] = "How the damage and healing numbers over heads look." }
+	-- A hub's pages as cards see them, in order: { name, label, icon, intro,
+	-- band, sub, hasSwitch, on, held, fixed, dev } each; the Interface hub's
+	-- from its icons (ns.HubOverview), every other's from its pages.
+	-- Second, the hub's name as shown.
+	function ns.HubCardPages(hubName)
+		if hubName ~= "UI Manager" then return ns.HubPageStates(hubName) end
+		local icons, label = ns.HubOverview(hubName)
+		if not icons then return end
+		local list = {}
+		for _, icon in ipairs(icons) do
+			list[#list + 1] = { name = icon.name, label = icon.label, icon = icon.icon, intro = icon.intro,
+				section = icon.band, hasSwitch = icon.hasSwitch, on = icon.on, held = icon.held, fixed = icon.fixed,
+				dev = icon.dev }
+		end
+		return list, label
+	end
+	local function TabsOf(hubName, name)
+		local key = hubName == "UI Manager" and HUD_TABS[name]
+		if not key then return ns.HubTabsOf(hubName, name, true) end
+		local chips = {}
+		for i, tab in ipairs(ns.ShowInTabs(key)) do
+			if i > 1 then chips[#chips + 1] = { tab[1], tab[2] } end
+		end
+		return chips
+	end
+	local function NoteOf(hubName, page)
+		local key = hubName == "UI Manager" and HUD_TABS[page.name]
+		local note = hubName == "UI Manager" and HUD_NOTES[page.name] and L[HUD_NOTES[page.name]]
+		if not note and key then
+			local first = ns.ShowInTabs(key)[1]
+			note = first and first[3]
+		end
+		note = note or page.intro
+		return note and note:match("^(.-[%.%!%?])%s") or note or ""
+	end
+	function ns.HubCards(parent, hubName, own, width, opts)
+		local pages, hubLabel = ns.HubCardPages(hubName)
+		if not pages then return end
+		opts = opts or {}
+		local only, onlySub = opts.only, opts.sub
+		local groups, byKey, loose = {}, {}, nil
+		local bandPages = ns.bandPages or {}
+		local function Link(id)
+			if bandPages[id] and id ~= opts.here then return id end
+		end
+		for _, page in ipairs(pages) do
+			local band, sub = page.section, page.sub
+			if page.name ~= own and not page.dev and (not only or band == only) and (not onlySub or sub == onlySub) then
+				local key = band and (band .. "/" .. (sub or "")) or false
+				local entries = byKey[key]
+				if not entries then
+					entries = {}
+					byKey[key] = entries
+					if not band then
+						loose = { "", entries }
+					else
+						local bandId = hubName .. "/" .. band
+						-- (A group in a band: its band's heading over it first, once,
+						-- holding all its groups' pages for its right-click. Not on
+						-- the band's own page: its title and Turn all button are
+						-- that; qe792's shots had "Visions" under "Visions".)
+						if sub and not only and not byKey[band] then
+							byKey[band] = { L[band], {}, band = Link(bandId), cards = false }
+							groups[#groups + 1] = byKey[band]
+						end
+						-- (opts.title on a band's page: for the heading that names
+						-- the page, "Combat" under "Combat" on Style > Interface >
+						-- Combat in qe792.)
+						local mine = only and opts.title
+						local group = sub and { onlySub and mine or L[sub], entries, band = Link(bandId .. "/" .. sub), sub = true }
+							or { mine or L[band], entries, band = Link(bandId) }
+						groups[#groups + 1] = group
+					end
+				end
+				-- (opts.first: the hub's own General page among them, by the hub's
+				-- name: Visions, not General, on the Cinematic page's Visions tab.)
+				local label = page.label
+				if opts.first and label == L["General"] then label = hubLabel or label end
+				local entry = { label = label, texture = page.icon, open = page.name, note = NoteOf(hubName, page),
+					tabs = TabsOf(hubName, page.name) }
+				-- (Off too: "a and false or nil" gave nil, no dot, 2026-11-16.)
+				if page.hasSwitch then entry.state = page.on and not page.held end
+				entries[#entries + 1] = entry
+				local head = sub and byKey[band]
+				if head then head[2][#head[2] + 1] = entry end
 			end
-			local note = page.intro and page.intro:match("^(.-[%.%!%?])%s") or page.intro or ""
-			local entry = { label = page.label, texture = page.icon, open = page.name, note = note,
-				tabs = ns.HubTabsOf(hubName, page.name, true) }
-			-- (Off too: "a and false or nil" gave nil, no dot, 2026-11-16.)
-			if page.hasSwitch then entry.state = page.on and not page.held end
-			entries[#entries + 1] = entry
 		end
-	end
-	if loose then
-		-- (All there is: no heading, the path above says the hub. Addons' read
-		-- "Addons" under "Addons > General", 2026-12-06.)
-		if #groups == 0 then loose[1] = "" end
-		groups[#groups + 1] = loose
-	end
-	if #groups == 0 then return end
-	if opts and opts.title and groups[1] then groups[1][1] = opts.title end
-	local dots = {}
-	local cardOpts = { dots = dots }
-	if opts then cardOpts.tabs, cardOpts.onPick = opts.tabs, opts.onPick end
-	local holder = ns.MakeHubCardGroups(parent, groups, width, cardOpts)
-	-- (Kept for the checks: Tools/offline/hubcards.lua, /cine debug hubcards.)
-	holder.dots, holder.groups = dots, groups
-	ns.hubCardsMade = ns.hubCardsMade or {}
-	ns.hubCardsMade[only and (hubName .. ":" .. only) or hubName] = holder
-	function holder.Refresh()
-		for _, page in ipairs(ns.HubPageStates(hubName) or {}) do
-			local dot = dots[page.name]
-			if dot and page.hasSwitch then dot:SetTexture(ns.HUB_DOTS[page.on and not page.held]) end
+		-- (Pages in no band first, no heading: the hub's own General on the
+		-- Cinematic page's tabs, Addons' every page under "Addons > General".)
+		if loose then table.insert(groups, 1, loose) end
+		if #groups == 0 then return end
+		if opts.title and not only then groups[1][1] = opts.title end
+		local dots = {}
+		local holder
+		-- (A heading's right-click: this list painted again, the page's
+		-- controls by ns.RefreshOptions.)
+		holder = ns.MakeCardList(parent, groups, width, { dots = dots, control = opts.control,
+			onFlip = function() holder.Refresh() end })
+		-- (Kept for the checks: Tools/offline/hubcards.lua, /cine debug favstars.)
+		holder.dots, holder.hub = dots, hubName
+		ns.hubCardsMade = ns.hubCardsMade or {}
+		local key = opts.key or (only and (hubName .. ":" .. only .. (onlySub and ("/" .. onlySub) or ""))) or hubName
+		ns.hubCardsMade[key] = holder
+		holder.key = key
+		-- (One walk of the hub's pages a paint: its dots, or the controls by page.)
+		local states = opts.control and {} or nil
+		function holder.Refresh()
+			for _, page in ipairs(ns.HubCardPages(hubName) or {}) do
+				local dot = dots[page.name]
+				if dot and page.hasSwitch then dot:SetTexture(ns.HUB_DOTS[page.on and not page.held]) end
+				if states then states[page.name] = page end
+			end
+			if states then
+				for _, card in ipairs(holder.cards) do
+					if card.control and card.control.Paint then card.control.Paint(states[card.entry.open]) end
+				end
+			end
+			holder.PaintHeads()
 		end
+		return holder
 	end
-	return holder
+end
+
+-- A hub's band General page (2026-12-06, the user: a band's line in the left
+-- list opened its first page; Visions > Combat should show just the Combat
+-- Visions): its title, a button turning all its pages off or on (as a right-
+-- click on its heading elsewhere), and its pages as cards, as on the hub's
+-- General page (ns.HubCards, the Style hub's groups in a band under their
+-- headings). One page for all of a hub's bands (ns.AddBandPages: an icon of
+-- the hub's each, never shown): canvas.ShowBand(id, ...) as one's picked
+-- shows that band's cards, made the first time and kept, only painted
+-- again after (and as the page shows). Nothing per frame.
+-- (On ns: this file's main chunk is near Lua's 200 locals.)
+function ns.MakeBandPage(hubName)
+	local canvas, content = CreateScrollPage(true)
+	local title = Label(content, "GameFontNormalLarge", "")
+	title:SetPoint("TOPLEFT", 16, -16)
+	local all = ns.PanelButton(content)
+	all:SetHeight(22)
+	all:SetPoint("LEFT", title, "RIGHT", 16, 0)
+	all.searchSkip = true
+	local lists, shown = {}, nil
+	canvas.bandLists = lists -- (the checks': Tools/offline/hubcards.lua)
+	local function Paint()
+		local list = shown and lists[shown]
+		if not list then return end
+		list.Refresh()
+		local any, on = false, false
+		for _, card in ipairs(list.cards) do
+			local open = card.entry.open
+			if ns.HasPageSwitch(open) then
+				any = true
+				on = on or not ns.PageSwitchOff(open)
+			end
+		end
+		all:SetShown(any)
+		all:SetText(on and L["Turn all off"] or L["Turn all on"])
+		all:SetWidth(all:GetFontString():GetStringWidth() + 24)
+		all.on = on
+	end
+	Tooltip(all, L["Turns every page here off, or all of them on again."])
+	all:SetScript("OnClick", function(self)
+		local list = shown and lists[shown]
+		if not list then return end
+		for _, card in ipairs(list.cards) do
+			local open = card.entry.open
+			if ns.HasPageSwitch(open) and (not ns.PageSwitchOff(open)) == self.on then ns.FlipPageSwitch(open) end
+		end
+		Refresh()
+		Paint()
+	end)
+	function canvas.ShowBand(id, band, sub, label)
+		shown = id
+		title:SetText(label)
+		canvas.bandShown = id
+		if lists[id] == nil then
+			lists[id] = ns.HubCards(content, hubName, nil, 600, { only = band, sub = sub, title = "", here = id,
+				key = id }) or false
+			if lists[id] then
+				lists[id]:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -16)
+				-- (Its cards' names are their pages' own matches; this page's is its name.)
+				lists[id].searchSkip = true
+			end
+		end
+		for each, list in pairs(lists) do
+			if list then list:SetShown(each == id) end
+		end
+		Paint()
+		FitContentHeight(content)
+	end
+	canvas:SetScript("OnShow", PageShown(function()
+		Refresh()
+		Paint()
+	end, content))
+	return canvas, content
 end
 
 -- Sub-page: the Addons hub's General (2026-12-06): its other pages as cards
@@ -23160,7 +23092,10 @@ end
 -- with none shown. (DevReload.lua: reopened after a reload.)
 function ns.ShownOptionsPage()
 	for _, page in ipairs(searchPages) do
-		if page.key and ns.Flag(page.canvas:IsVisible()) then return page.key, page.canvas.scroll end
+		if page.key and ns.Flag(page.canvas:IsVisible()) then
+			-- (A hub's band pages share one canvas: the band it shows.)
+			return page.canvas.bandShown or page.key, page.canvas.scroll
+		end
 	end
 	if mainCanvas and ns.Flag(mainCanvas:IsVisible()) then return "", mainCanvas.scroll end
 end
@@ -25043,6 +24978,9 @@ ns.OnLanguage(function()
 		ns.CreateMinimapCopyPage(ns.lowHealthKit)
 		Lap("CreateMinimapCopyPage")
 	end
+	-- (Each band's General page first, for its line to open: Style's too,
+	-- which has no lines; a heading's Open » and the top line reach it.)
+	for _, hubName in ipairs(ns.HubNames()) do ns.AddBandPages(hubName) end
 	ns.AddBandShortcuts("UI Manager") -- (a line for each of the Interface hub's bands, under it)
 	ns.AddBandShortcuts("Visions") -- (and the Visions hub's: Combat, World, each Vision under its band)
 	ns.AddBandShortcuts("Help") -- (and Help & Community's: Tools, Updates, Community)
