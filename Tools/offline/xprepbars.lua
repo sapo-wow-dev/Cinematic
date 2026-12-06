@@ -116,6 +116,36 @@ Check(bar3:GetAlpha() == 0.5 and bar1:GetAlpha() == 0.5, "a child made later get
 StandInAlpha(1, 1)
 Check(bar1:GetAlpha() == 1 and bar3:GetAlpha() == 1, "stand-in back at 1: all back")
 Check(second.noted == nil and main.noted == nil, "neither slot's own alpha set")
+-- 2c Held: something else puts a faded bar back to 1 (run q8c0a, 2026-12-06:
+-- every child of the XP slot and its frame art at 1, the stand-in and
+-- SB.alpha at 0, the bar on screen while Why said HIDDEN). Each part hooked
+-- once; anyone's alpha but ours set back (SB.Held: the hook's own body).
+StandInAlpha(1, 0)
+Check(SB.held[bar1] == 1 and SB.held[bar3] == 1 and SB.held[main.BarFrameTexture] == 1,
+	"the slot's children and frame art held, by slot")
+for _, part in ipairs({ bar1, bar2, bar3, main.BarFrameTexture }) do
+	part:SetAlpha(1) -- (someone else)
+	SB.Held(part, 1)
+end
+Check(bar1:GetAlpha() == 0 and bar2:GetAlpha() == 0 and bar3:GetAlpha() == 0 and main.BarFrameTexture:GetAlpha() == 0,
+	"set to 1 by someone else while faded: back to 0 at once", ("%s %s %s %s"):format(tostring(bar1:GetAlpha()),
+	tostring(bar2:GetAlpha()), tostring(bar3:GetAlpha()), tostring(main.BarFrameTexture:GetAlpha())))
+-- 2d Drift: the insides changed with no SetAlpha any hook sees (run q272b:
+-- read 0 at load, then 1.00, later 0.20). SB.Drift reads them and puts ours
+-- back; the stand-ins carry it for Frames.lua's faded-frame check.
+for _, part in ipairs({ bar1, bar2, bar3, main.BarFrameTexture }) do part.noted = 1 end -- (unseen)
+Check(SB.Drift(1) == true and bar1:GetAlpha() == 0 and bar3:GetAlpha() == 0 and main.BarFrameTexture:GetAlpha() == 0,
+	"insides at 1 unseen while ours is 0: Drift puts them back", ("%s %s"):format(tostring(bar1:GetAlpha()),
+	tostring(main.BarFrameTexture:GetAlpha())))
+Check(SB.Drift(1) == false, "as ours: Drift does nothing")
+Check(type(_G[MAIN].CinematicDrift) == "function" and type(_G[SECOND].CinematicDrift) == "function",
+	"both stand-ins carry the check for Frames.lua")
+StandInAlpha(1, 0.4)
+bar1:SetAlpha(0.4)
+SB.Held(bar1, 0.4)
+Check(bar1:GetAlpha() == 0.4, "ours (the same as given) left as it is")
+StandInAlpha(1, 1)
+Check(bar1:GetAlpha() == 1 and main.BarFrameTexture:GetAlpha() == 1, "up again: all at 1")
 
 -- 3 The step math.
 local B = SB.Bucket

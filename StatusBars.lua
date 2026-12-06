@@ -244,19 +244,86 @@ end
 SB.alpha = { 1, 1 }
 local kids = { {}, {} }
 local kidCount = { -1, -1 }
+-- (A report 2026-12-06, run q8c0a: in CineMode after a /reload the XP slot's
+-- stand-in at 0, SB.alpha 0, and every child of the slot and its frame art at
+-- 1: the bar on screen, the Why window saying HIDDEN. So what's on them is
+-- held: each child and the frame art hooked once, and any other alpha put on
+-- them (whoever does it) set back to ours at once. Ours are told apart by
+-- applying. Cost: a compare per SetAlpha on a slot's insides; ours ~20 a fade
+-- step, anyone else's rare. Dev copy: who did it, ns.statusBarTrace.)
+local applying = false
+local held = {} -- (hooked child or texture -> its slot)
+local trace = ns.isDev and {} or nil
+SB.trace = trace
+ns.statusBarTrace = trace
+local function Note(text)
+	if trace and #trace < 40 then trace[#trace + 1] = ("%.2f %s"):format(GetTime(), text) end
+end
+SB.held = held
+-- (A held part's SetAlpha, after it ran: anyone's but ours set back.)
+function SB.Held(self, alpha)
+	if applying or (issecretvalue and issecretvalue(alpha)) then return end
+	local want = SB.alpha[held[self]]
+	if want and alpha ~= want then
+		if trace then
+			Note(("slot %d: %s set to %.2f by %s, back to %.2f"):format(held[self], tostring(self.GetDebugName
+				and self:GetDebugName()), alpha, (debugstack(3, 1, 0):gsub("Interface[/\\]AddOns[/\\]", "")
+				:gsub("%s+$", "")), want))
+		end
+		applying = true
+		self:SetAlpha(want)
+		applying = false
+	end
+end
+local function Hold(part, i)
+	if held[part] then return end
+	held[part] = i
+	hooksecurefunc(part, "SetAlpha", SB.Held)
+end
 function SB.ApplyAlpha(i)
 	local container = _G[SLOTS[i]]
-	if not container then return end
+	if not container then
+		Note(("slot %d: apply %.2f, no slot yet"):format(i, SB.alpha[i]))
+		return
+	end
 	local alpha = SB.alpha[i]
 	local n = container:GetNumChildren()
 	if n ~= kidCount[i] then
 		kidCount[i] = n
 		local list = kids[i]
 		wipe(list)
-		for j = 1, n do list[j] = select(j, container:GetChildren()) end
+		for j = 1, n do
+			list[j] = select(j, container:GetChildren())
+			Hold(list[j], i)
+		end
 	end
+	applying = true
 	for _, child in ipairs(kids[i]) do child:SetAlpha(alpha) end
-	if container.BarFrameTexture then container.BarFrameTexture:SetAlpha(alpha) end
+	if container.BarFrameTexture then
+		Hold(container.BarFrameTexture, i)
+		container.BarFrameTexture:SetAlpha(alpha)
+	end
+	applying = false
+	if trace and alpha == 0 then
+		-- (Read back: did it take?)
+		local first = kids[i][1]
+		Note(("slot %d: apply 0 to %d children, shown %s, first reads %s"):format(i, n, tostring(container:IsShown()),
+			tostring(first and first:GetAlpha())))
+	end
+end
+-- The slot's insides as they really are, against ours: one read (its first
+-- child's alpha). Off: ours put on again; true. Run q272b: put on at load
+-- (read back 0), then read 1.00, and later 0.20, with no SetAlpha on them
+-- seen by any hook. Frames.lua asks it of each faded stand-in as it checks
+-- faded frames (ReapplyIfChanged), and every WATCH seconds once one drifted.
+function SB.Drift(i)
+	local first = kids[i][1]
+	if not first then return false end
+	local alpha = first:GetAlpha()
+	if (issecretvalue and issecretvalue(alpha)) or math.abs(alpha - SB.alpha[i]) < 0.01 then return false end
+	Note(("slot %d: insides read %.2f, ours %.2f: put back"):format(i, alpha, SB.alpha[i]))
+	SB.ApplyAlpha(i)
+	return true
 end
 local standIns = {}
 SB.standIns = standIns
@@ -264,6 +331,7 @@ for i, name in ipairs(STAND_INS) do
 	local standIn = CreateFrame("Frame", name, UIParent)
 	standIn:SetSize(1, 1)
 	standIn:Hide()
+	standIn.CinematicDrift = function() return SB.Drift(i) end
 	standIns[i] = standIn
 	hooksecurefunc(standIn, "SetAlpha", function(_, alpha)
 		if issecretvalue and issecretvalue(alpha) then return end
@@ -288,7 +356,11 @@ local function HookSlots()
 			standIn:ClearAllPoints()
 			standIn:SetAllPoints(container)
 			standIn:SetShown(container:IsShown())
-			container:HookScript("OnShow", function() standIn:Show() end)
+			container:HookScript("OnShow", function()
+				standIn:Show()
+				SB.ApplyAlpha(i) -- (shown later than load: ours on it as it comes)
+			end)
+			SB.ApplyAlpha(i)
 			container:HookScript("OnHide", function() standIn:Hide() end)
 			-- (New dividers from the pool, or a bar made later: given the alpha too.)
 			if container.UpdateDividers then

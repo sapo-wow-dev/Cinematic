@@ -466,6 +466,15 @@ end
 -- long. Run q0083 found 7 put back at every timer pass, 2026-12-03.)
 ns.framesResetWatch = setmetatable({}, { __mode = "k" })
 local function ReapplyIfChanged(entry)
+	-- (A stand-in whose real frame can drift from it unseen (StatusBars.lua's
+	-- XP and rep slots, run q272b): its own check, put back there; watched
+	-- while faded (the watch, every WATCH s: one read), as the pass can be
+	-- 5 s off. One field read for every other frame.)
+	local drifted = entry.frame.CinematicDrift
+	if drifted then
+		ns.framesResetWatch[entry] = true
+		drifted()
+	end
 	local alpha = entry.frame:GetAlpha()
 	if (issecretvalue and issecretvalue(alpha)) or math.abs(alpha - (entry.applied or -1)) > ALPHA_SLACK then
 		if not (issecretvalue and issecretvalue(alpha)) then ns.framesResetWatch[entry] = true end
