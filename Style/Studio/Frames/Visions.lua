@@ -10,7 +10,7 @@
 -- (The Vision files load after this one: their lists and previews are read as
 -- they're asked for, never here.)
 local _, ns = ...
-ns.Module("style", function()
+ns.Module("visions", function() -- (a Vision's look: with Visions loaded, Style or not. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md)
 local L = ns.L
 local Studio = ns.Studio
 local R = Studio.R
@@ -455,4 +455,4 @@ ns.StyleFrame("emote", {
 		} },
 	},
 })
-end) -- (ns.Module "style")
+end) -- (ns.Module "visions")

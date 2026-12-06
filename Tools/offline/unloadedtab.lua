@@ -16,7 +16,7 @@ local LUA = os.getenv("CINE_LUA") or "lua5.1"
 
 if not saved then
 	local failed = false
-	for _, each in ipairs({ "all", "out" }) do
+	for _, each in ipairs({ "all", "out", "style" }) do
 		local pipe = io.popen(("%s Tools/offline/unloadedtab.lua %s %s 2>&1"):format(LUA, client, each))
 		local text = pipe:read("*a")
 		pipe:close()
@@ -38,7 +38,8 @@ local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function
 	wow.Methods.SetPoint = function(self, point, rel, relPoint, x, ...)
 		if type(rel) == "table" then points[self] = { rel = rel, x = tonumber(x) or 0 } end		if setPoint then return setPoint(self, point, rel, relPoint, x, ...) end
 	end
-	rawset(_G, "CinematicDB", leaveOut and { loadVisions = false, loadAtmosphere = false, loadQoL = false } or nil)
+	rawset(_G, "CinematicDB", leaveOut and { loadVisions = false, loadAtmosphere = false, loadQoL = false }
+		or saved == "style" and { loadStyle = false } or nil)
 	local ids = 0
 	local function New(name, parent)
 		ids = ids + 1
@@ -74,6 +75,58 @@ local function Under(top)
 		end
 	end
 	return n
+end
+
+-- Style alone left out, Visions loaded (2026-12-06, the user: "A: short
+-- Style line"): Style's line kept, nothing under it; the Visions' looks
+-- (made with Visions) and its General page (the Load box) open their own
+-- pages, its other pages Settings > Unloaded; its Cinematic page tab gone and
+-- its box on Unloaded. Before: every Style page, the Visions' looks too, went
+-- to Unloaded (loadparts q8827: their palettes opened Unloaded).
+if saved == "style" then
+	Check(not ns.ModuleLoaded("style") and ns.ModuleLoaded("visions"), "Style left out, Visions loaded")
+	local L = ns.L or setmetatable({}, { __index = function(_, k) return k end })
+	local style = Named(L["Style"])
+	Check(style ~= nil and Under(style) == 0, ("Style's line kept short: made %s, %d under it"):format(
+		tostring(style ~= nil), style and Under(style) or 0))
+	if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
+	local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
+	local leftOut = {}
+	for _, each in ipairs(main and main.leftOut or {}) do leftOut[#leftOut + 1] = each[1] end
+	Check(#leftOut == 1 and leftOut[1] == "Style", "its Style tab taken off: " .. table.concat(leftOut, ", "))
+	Check(ns.unloadedBoxes and ns.unloadedBoxes.style ~= nil, "a Load Style box on Settings > Unloaded")
+	local function Picked(page)
+		local picked = 0
+		local show = main and main.showUnloaded
+		if main then main.showUnloaded = function() picked = picked + 1 if show then show() end end end
+		local before = #opened
+		ns.OpenOptions(page)
+		if main then main.showUnloaded = show end
+		return picked, #opened - before
+	end
+	for _, page in ipairs({ "Style", "Style General", "Visions Style", "Quest Talk Style", "Vitals Style",
+		"Damage Vision Look", "Emote Vision Style", "Card Styles", "Roll Style", "Range Hint Style" }) do
+		local picked, n = Picked(page)
+		Check(picked == 0 and n == 1 and ns.HasOptionsPage(page) == true,
+			("%s asked for: its own page (Unloaded picked %d, opened %d, a page %s)"):format(page, picked, n,
+			tostring(ns.HasOptionsPage(page))))
+	end
+	for _, page in ipairs({ "Unit Style", "Style Themes", "Nameplate Style", "Tooltip Style", "Tint Style" }) do
+		local picked = Picked(page)
+		Check(picked == 1 and ns.HasOptionsPage(page) == false,
+			("%s asked for: Settings > Unloaded (picked %d, a page %s)"):format(page, picked,
+			tostring(ns.HasOptionsPage(page))))
+	end
+	-- (Their rows live, not greyed: ns.StyleRows greys by ns.StyleOn of the
+	-- switch each page passes it. qe379's shot: Quest Talk Style's, by questTalk.)
+	ns.db.visionsAll = true
+	for _, key in ipairs({ "visionsStyle", "questTalk", "questItemStyle", "rollStyle", "damageVision",
+		"damageVisionLook", "lowHealthStyle", "emoteVision", "cards" }) do
+		ns.db[key] = true
+		Check(ns.StyleOn(key) == true, ("%s's look rows live (ns.StyleOn %s)"):format(key, tostring(ns.StyleOn(key))))
+	end
+	print(("%s %s: %d fail"):format(client, saved, fails))
+	os.exit(fails > 0 and 1 or 0)
 end
 
 Check(ns.ModuleLoaded("visions") == not leaveOut and ns.ModuleLoaded("atmosphere") == not leaveOut

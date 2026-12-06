@@ -391,26 +391,47 @@ end
 
 -- Each part's files, by name (Tint.lua), as their code was handed in: what
 -- /cine debug loadparts checks the game's running loops against (a loop
--- from one of them with the part left out is a leak).
+-- from one of them with the part left out is a leak). A file of more than
+-- one part (the Style Studio's core) only while none of them is loaded.
 local partFiles = {}
+local sharedFiles = {} -- file -> its parts' list
+local function Loaded(name)
+	if type(name) ~= "table" then return loaded[name] == true end
+	for _, each in ipairs(name) do
+		if loaded[each] then return true end
+	end
+	return false
+end
 function ns.ModuleFiles(name)
-	return partFiles[name] or {}
+	local list = partFiles[name] or {}
+	if not next(sharedFiles) then return list end
+	local out = {}
+	for file in pairs(list) do
+		if not (sharedFiles[file] and Loaded(sharedFiles[file])) then out[file] = true end
+	end
+	return out
 end
 
 -- fn: the rest of a part's file. (Handed in after the start, it runs now.)
+-- name: a part, or a list of parts: runs with any of them loaded (the Style
+-- Studio's core: Style's pages and the Visions' looks, 2026-12-06).
 function ns.Module(name, fn)
-	assert(PARTS[name], "unknown module " .. tostring(name))
+	local names = type(name) == "table" and name or { name }
+	for _, each in ipairs(names) do assert(PARTS[each], "unknown module " .. tostring(each)) end
 	-- (The game's stack text; offline, Lua's own.)
 	local stack = (debugstack and debugstack(2, 1, 0)) or (debug and debug.traceback and debug.traceback("", 2)) or ""
 	-- (Loads before Checks.lua, so no ns.Stack: a secret stack is skipped here.)
 	local file = type(stack) == "string" and not (issecretvalue and issecretvalue(stack))
 		and stack:match("([%w_]+%.lua)")
 	if file then
-		partFiles[name] = partFiles[name] or {}
-		partFiles[name][file] = true
+		for _, each in ipairs(names) do
+			partFiles[each] = partFiles[each] or {}
+			partFiles[each][file] = true
+		end
+		if #names > 1 then sharedFiles[file] = names end
 	end
 	if ran then
-		if loaded[name] then Run(fn) end
+		if Loaded(name) then Run(fn) end
 		return
 	end
 	queue[#queue + 1] = { name = name, fn = fn }
@@ -471,12 +492,19 @@ function ns.RunModules()
 		fresh[n] = k
 	end }
 	for _, each in ipairs(list) do
-		if loaded[each.name] then
+		if Loaded(each.name) then
 			setmetatable(DEFAULTS, watch)
 			Run(each.fn)
 			setmetatable(DEFAULTS, nil)
-			local mine = added[each.name] or {}
-			added[each.name] = mine
+			-- (A file of more than one part: its defaults are the first loaded one's.)
+			local owner = each.name
+			if type(owner) == "table" then
+				for _, part in ipairs(owner) do
+					if loaded[part] then owner = part break end
+				end
+			end
+			local mine = added[owner] or {}
+			added[owner] = mine
 			for i = 1, n do
 				local k = fresh[i]
 				local v = DEFAULTS[k]

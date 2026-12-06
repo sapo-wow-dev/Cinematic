@@ -8,7 +8,7 @@
 -- game's windows do, with it off): the Vision tab (Options.lua).
 
 local _, ns = ...
-ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
+ns.Module("visions", function() -- (a Vision's look: with Visions loaded, Style or not. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md)
 local L = ns.L
 
 
@@ -135,4 +135,4 @@ function ns.CreateQuestTalkStylePanel(kit)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Quest Talk Style", L["Dialogue"])
 end
-end) -- (ns.Module "style")
+end) -- (ns.Module "visions")

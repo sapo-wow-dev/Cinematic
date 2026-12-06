@@ -1908,6 +1908,24 @@ ns.ModuleLeftOut("visions", function()
 end)
 -- (Style left out: Enable Style, so every Style page under it.)
 ns.ModuleLeftOut("style", function() LEFT_OUT.styleGeneral = true end)
+-- The Visions' looks (their Style pages' switches, and Card, Emote, Damage
+-- Vision's and Quest talk's own, the switches their look rows go by
+-- (ns.StyleRows: greyed by ns.StyleOn), read as looks): we make the Visions, so they keep their looks with
+-- Style left out (the user, 2026-12-06: "we still need to style our visions
+-- because we make them"). Style's Enable Style is gone with it, so they're
+-- under Enable Visions then. With Style loaded Enable Style holds them as
+-- before. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.
+local VISION_LOOKS = { damageVisionLook = true, lowHealthStyle = true, questTalkStyled = true, questItemStyle = true,
+	rollStyle = true, emoteStyle = true, visionsStyle = true, rangeHintStyle = true, emoteVision = true, cards = true,
+	questTalk = true, damageVision = true } -- (qe379's shot: Quest Talk Style's rows greyed, by questTalk)
+ns.VISION_LOOKS = VISION_LOOKS
+-- The switch a switch is under now. (Per step of ns.Setting's walk: a table
+-- read and a compare, no garbage.)
+local function MasterOf(key)
+	local master = PAGE_SWITCH[key]
+	if master == "styleGeneral" and LEFT_OUT.styleGeneral and VISION_LOOKS[key] then return "visionsAll" end
+	return master
+end
 -- (Cameras left out: Enable Cameras, the Scenes page and the Special Cams.)
 ns.ModuleLeftOut("cameras", function()
 	for _, key in ipairs({ "cameraModes", "cameraScenes", "shoulderCam", "skyrideCam" }) do
@@ -1939,10 +1957,10 @@ function ns.Setting(key)
 	local db = ns.db
 	if not db then return false end
 	if LEFT_OUT[key] or OutsideBlocked(db, key) then return false end
-	local page, steps = PAGE_SWITCH[key], 0
+	local page, steps = MasterOf(key), 0
 	while page and steps < 10 do -- (10 steps at most, as ns.MasterOff: a loop in the tree can't hang it. Audit 2026-11-25)
 		if db[page] == false or LEFT_OUT[page] or OutsideBlocked(db, page) then return false end
-		page, steps = PAGE_SWITCH[page], steps + 1
+		page, steps = MasterOf(page), steps + 1
 	end
 	return db[key]
 end
@@ -1952,10 +1970,10 @@ function ns.PageSetting(key)
 	local db = ns.db
 	if not db then return false end
 	if LEFT_OUT[key] then return false end
-	local page, steps = PAGE_SWITCH[key], 0
+	local page, steps = MasterOf(key), 0
 	while page and steps < 10 do -- (capped too. Audit 2026-11-25)
 		if db[page] == false or LEFT_OUT[page] then return false end
-		page, steps = PAGE_SWITCH[page], steps + 1
+		page, steps = MasterOf(page), steps + 1
 	end
 	return db[key]
 end
@@ -2016,10 +2034,10 @@ end
 function ns.MasterOff(key, db)
 	db = db or ns.db
 	if LEFT_OUT[key] then return true end -- (its own part left out too, as ns.Setting reads it. Audit 2026-11-25)
-	local master, steps = PAGE_SWITCH[key], 0
+	local master, steps = MasterOf(key), 0
 	while master and steps < 10 do
 		if db and db[master] == false or LEFT_OUT[master] then return true end
-		master, steps = PAGE_SWITCH[master], steps + 1
+		master, steps = MasterOf(master), steps + 1
 	end
 	return false
 end
@@ -2041,7 +2059,7 @@ function ns.NameStyleOn(db)
 end
 -- The switch a setting's page is under, or nil (the options pages grey by it).
 function ns.PageSwitchOf(key)
-	return PAGE_SWITCH[key]
+	return MasterOf(key)
 end
 -- A Quest Vision tick as its Enable leaves it (off while another addon's own
 -- version of it is on: ns.FeatureYieldedTo).

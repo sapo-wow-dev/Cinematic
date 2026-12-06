@@ -5,7 +5,7 @@
 -- follows General), and which Visions follow it.
 
 local _, ns = ...
-ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
+ns.Module("visions", function() -- (a Vision's look: with Visions loaded, Style or not. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md)
 local L = ns.L
 
 ns.DEFAULTS.visionsStyle = true -- this page at all (its switch)
@@ -100,7 +100,8 @@ function ns.CreateVisionsStylePanel(kit)
 	-- (Greyed with the Style hub's Enable Style too.)
 	local rows = ns.StyleRows(kit, content, stack, Changed, "visionsStyle")
 	local OWN = L["Each Vision's own"]
-	preview = ns.MakeStyleJumbotron(kit, content, stack, 480, CELLS)
+	-- (Style General's preview: none with Style left out, Modules.lua.)
+	preview = ns.MakeStyleJumbotron and ns.MakeStyleJumbotron(kit, content, stack, 480, CELLS) or nil
 
 	stack:Header(content, L["Shared look"])
 	rows.Font("visionStyleFont", L["The font for every Vision that follows this page."])
@@ -189,4 +190,4 @@ function ns.CreateVisionsStylePanel(kit)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Visions Style", L["Visions Style"])
 end
-end) -- (ns.Module "style")
+end) -- (ns.Module "visions")

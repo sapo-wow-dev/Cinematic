@@ -7,7 +7,7 @@
 -- Both draw the inspector with Studio.Body: status, Looks, Applies to, Part, then each
 -- recipe's rows (source mark, label, control, reset).
 local _, ns = ...
-ns.Module("style", function()
+ns.Module({ "style", "visions" }, function() -- (Style's pages and the Visions' looks: with either loaded, Modules.lua. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md)
 local L = ns.L
 local Studio = ns.Studio
 local C = Studio.C
@@ -1844,4 +1844,4 @@ function ns.OpenStyleStudio(frameId, variant, partId, findText)
 	return studio
 end
 function ns.StyleStudioWindow() return studio end
-end) -- (ns.Module "style")
+end) -- (ns.Module style or visions)

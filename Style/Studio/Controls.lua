@@ -6,7 +6,7 @@
 -- And the property row every setting sits in: source mark, label, control, reset.
 local _, ns = ...
 local CreateFrame = ns.TimedFile("Style/Studio/Controls.lua")
-ns.Module("style", function()
+ns.Module({ "style", "visions" }, function() -- (Style's pages and the Visions' looks: with either loaded, Modules.lua. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md)
 local L = ns.L
 local Studio = ns.Studio
 local C = {}
@@ -878,4 +878,4 @@ C.MARKS = {
 	yours = { "*", nil, "Yours. Right-click the row to reset it." },
 	preview = { "~", C.AMBER, "Previewing: not saved." },
 }
-end) -- (ns.Module "style")
+end) -- (ns.Module style or visions)

@@ -24,7 +24,7 @@
 --   shown = fn(db) (hidden unless), default (for a field), inherit = the value meaning
 --   "follows the first variant", run = fn (button), syn = extra words for Find }.
 local _, ns = ...
-ns.Module("style", function() -- (only with Style loaded, Modules.lua)
+ns.Module({ "style", "visions" }, function() -- (Style's pages and the Visions' looks: with either loaded, Modules.lua. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md)
 local L = ns.L
 
 local Studio = {}
@@ -615,4 +615,4 @@ function Studio.Status(f, variant, partId)
 	if partText then return partText, "warn" end
 	return nil
 end
-end) -- (ns.Module "style")
+end) -- (ns.Module style or visions)

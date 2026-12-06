@@ -4,7 +4,7 @@
 -- and Cards (Card Styles, Visions/CardsPage.lua: the card types as variants). Every look
 -- setting each page had, by its db key, in the recipes' order.
 local _, ns = ...
-ns.Module("style", function()
+ns.Module("visions", function() -- (a Vision's look: with Visions loaded, Style or not. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md)
 local L = ns.L
 local Studio = ns.Studio
 local R = Studio.R
@@ -420,4 +420,4 @@ ns.StyleFrame("cards", {
 		} },
 	},
 })
-end) -- (ns.Module "style")
+end) -- (ns.Module "visions")

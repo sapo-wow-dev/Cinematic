@@ -33,8 +33,10 @@ local PARTS = {
 			"Card Vision", "Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style",
 			-- (Range Vision and its look: the dev copy's, 2026-12-02. Checked again for it: no proven mark.)
 			ns.isDev and "Range Vision" or nil, ns.isDev and "Range Hint Style" or nil },
-		frames = { "CinematicQuestItemButton", "CinematicQuestTalkClearTarget", ns.isDev and "CinematicRangeHint" or nil,
-			ns.isDev and "CinematicRangeEdge" or nil }, switch = "visionsAll",
+		-- (Not CinematicRangeEdge: Range Vision's looks' frames are made the first
+		-- time a look is on, Visions/RangeLooks.lua's Rig, not at ADDON_LOADED.)
+		frames = { "CinematicQuestItemButton", "CinematicQuestTalkClearTarget", ns.isDev and "CinematicRangeHint" or nil },
+		switch = "visionsAll",
 		proven = "loadparts runs 1-5, 2026-11-21/22; Range Vision qf6e7 2026-12-02 (29/29)" },
 	{ part = "cameras", label = "Cameras", general = "Cameras", box = "loadCamerasBox",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "walkCine", why = "cameras", row = "cameras:loaded",
@@ -43,9 +45,13 @@ local PARTS = {
 	{ part = "style", label = "Style", general = "Style General", box = "loadStyleBox",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "abSlots",
 		-- (Not Name Style: its own feature since 2026-12-06, kept with Style left out.)
-		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Tooltip Style",
-			"Tint Style", "Card Styles", "Vitals Style" },
-		frames = { "CinematicSelfText" }, switch = "styleGeneral", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks" },
+		-- (Nor the Visions' looks: kept with Style left out, each opened from its
+		-- Vision's palette, 2026-12-06. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.)
+		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Tooltip Style", "Tint Style" },
+		stays = { "Visions Style", "Vitals Style", "Card Styles", "Damage Vision Look", "Emote Vision Style",
+			"Quest Talk Style", "Quest Item Style", ns.isDev and "Range Hint Style" or nil },
+		frames = { "CinematicSelfText" }, switch = "styleGeneral", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks",
+		recheck = "the Visions' looks kept with Style left out, 2026-12-06" },
 	{ part = "atmosphere", label = "Atmosphere", general = "Effects", box = "loadAtmosphereBox",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "letterboxOnDiscover", why = "atmosphere", row = "atmosphere:loaded",
 		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Style", "Letterbox Style", "Weather Style" },
@@ -245,7 +251,8 @@ ns.TestKit.Define({
 	about = "Visions, Cameras, Style and Atmosphere left out and back: you click Reload twice, the test does the rest",
 	settings = { "visionsAll", "cameraModes", "styleGeneral", "visualEffects",
 		"cardSleepBagOn", "walkCine", "abSlots", "letterboxOnDiscover", "loadVisions", "loadCameras",
-		"loadStyle", "loadAtmosphere" },
+		"loadStyle", "loadAtmosphere", "questTalkStyled", "questTalkStyle", "questTalk" },
+	gamepad = false, -- (the settings menu, with the mouse)
 	context = function()
 		local start = ns.moduleStart or {}
 		local parts = {}
@@ -307,6 +314,14 @@ ns.TestKit.Define({
 				Pages(r, p, "record")
 				data.settings[p.setting] = ns.db[p.setting] == false -- (the other way from now: on unless false)
 				r:Set(p.setting, data.settings[p.setting])
+			end
+			if Has(r, "style") then
+				-- (A Vision's look of yours, to find again with Style left out: Quest
+				-- talk's Dark panels, its page on.)
+				r:Set("visionsAll", true)
+				r:Set("questTalkStyled", true)
+				r:Set("questTalk", true) -- (its look rows go by it: greyed while Quest talk's off)
+				r:Set("questTalkStyle", "dark")
 			end
 			if Has(r, "cameras") then
 				local cameraChoice
@@ -515,6 +530,28 @@ ns.TestKit.Define({
 				for _, key in ipairs(hidden) do
 					if hub and key:sub(1, #hub + 1) == hub .. "/" then under = under + 1 end
 				end
+				-- (Style's line kept short with Visions loaded (the user, 2026-12-06,
+				-- "A: short Style line"): its General page, the Load box on it, and
+				-- the Visions' looks. q8827: their palettes opened Unloaded.)
+				local short = p.part == "style" and ns.ModuleLoaded("visions")
+				if short then
+					r:Verdict(hub and not hiddenSet[hub] and ns.HasOptionsPage(hub) == true
+						and ns.HasOptionsPage(p.general) == true and under == 0,
+						("%s: its line kept short (%d under it not made), %s a page %s"):format(p.label, under,
+						p.general, tostring(ns.HasOptionsPage(p.general))))
+					ns.OpenOptions(p.general)
+					r:Sleep(1)
+					local page = ns.settingsCanvases and ns.settingsCanvases[p.general]
+					local own = page and page[p.box]
+					r:Verdict(ns.PageOnScreen(p.general) and own and own:IsVisible() and own:GetChecked() == false,
+						("%s asked for: its own page shown %s, its Load box shown %s, ticked %s"):format(p.general,
+						tostring(ns.PageOnScreen(p.general)), tostring(own and own:IsVisible()),
+						tostring(own and own:GetChecked())))
+					-- (The test's box out of the way: it covered the page's Load box, qe379.)
+					if ns.padTestBox then ns.padTestBox:Hide() end
+					r:Shot(p.general .. " with " .. p.label .. " left out", { behind = _G.SettingsPanel })
+					if ns.padTestBox then ns.padTestBox:Show() end
+				else
 				-- (Quality of Life's hub line isn't even asked for with it left out,
 				-- its panel not made: no line, by HasOptionsPage, q4b93.)
 				r:Verdict(hub and (hiddenSet[hub] or ns.HasOptionsPage(hub) == false)
@@ -542,6 +579,7 @@ ns.TestKit.Define({
 				if ns.padTestBox then ns.padTestBox:Hide() end
 				r:Shot("Settings > Unloaded with " .. p.label .. " left out", { behind = _G.SettingsPanel })
 				if ns.padTestBox then ns.padTestBox:Show() end
+				end -- (not kept short)
 			end
 			-- No loop of theirs running (the leak audit, 2026-11-22: the camera
 			-- orbit's ran every frame with Cameras left out): each running loop's
@@ -574,6 +612,68 @@ ns.TestKit.Define({
 				("memory down %.0f KB without them"):format((data.memOn or 0) - (data.memOff or 0)))
 			r:Verdict(data.framesOff < (data.framesOn or 0),
 				("%d frames fewer without them"):format((data.framesOn or 0) - data.framesOff))
+			-- (After the memory and frames: opening pages makes frames.)
+			if Has(r, "style") then
+				-- But the Visions' looks stay (we make the Visions, 2026-12-06): their
+				-- pages, your look, each opened from its Vision's palette.
+				-- (Visions left out in this run too: their looks go with them.)
+				local style
+				for _, each in ipairs(PARTS) do if each.part == "style" then style = each end end
+				local visions = ns.ModuleLoaded("visions")
+				Pages(r, { label = "the Visions' looks", part = "visionlooks", pages = style.stays }, visions,
+					visions and "the Visions' looks kept" or "the Visions' looks gone with Visions")
+				if visions then
+				local look = ns.StyleLook("questTalkStyled")
+				r:Verdict(ns.StyleOn("questTalkStyled") == true and look.questTalkStyle == "dark",
+					("Quest talk keeps your look: page %s, panels %s"):format(tostring(ns.StyleOn("questTalkStyled")),
+					tostring(look.questTalkStyle)))
+				for _, pair in ipairs({ { "Quest Vision", "Quest Talk Style" }, { "Visions General", "Visions Style" } }) do
+					ns.OpenOptions(pair[1])
+					r:Sleep(1)
+					local canvas = ns.settingsCanvases and ns.settingsCanvases[pair[1]]
+					local icon
+					for _, each in ipairs(canvas and canvas.content and canvas.content.styleLinkIcons or {}) do
+						if each:IsVisible() and each.linkPage == pair[2] then icon = each end
+					end
+					r:Verdict(icon ~= nil, ("%s shows its palette to %s"):format(pair[1], pair[2]))
+					if icon then
+						icon:GetScript("OnClick")(icon, "LeftButton") -- (as a click: the stand-in's Click fires nothing)
+						r:Sleep(1)
+						r:Verdict(ns.PageOnScreen(pair[2]), ("its palette opens %s"):format(pair[2]))
+						-- (Its Look buttons live, not greyed: qe379's shot had Quest Talk
+						-- Style's greyed, its rows going by questTalk, not a Vision look's switch.)
+						local page = ns.settingsCanvases and ns.settingsCanvases[pair[2]]
+						-- (Its body made as it showed; offline the stand-in shows nothing.)
+						if ns.MakeLazyPages and page then ns.MakeLazyPages("loadparts", { { canvas = page } }) end
+						local looks, live = 0, 0
+						for _, each in ipairs(ns.LOOK_PANELS or {}) do
+							if page and each.canvas == page and each.button and each.button.opensLook then
+								looks = looks + 1
+								if each.button:IsEnabled() then live = live + 1 end
+							end
+						end
+						if pair[2] == "Quest Talk Style" then -- (Visions Style has none)
+							r:Verdict(looks > 0 and live == looks, ("%s's Look buttons live: %d of %d"):format(pair[2], live, looks))
+						end
+						r:Shot(pair[2] .. ", Style left out", { behind = _G.SettingsPanel })
+					end
+				end
+				-- (Range Vision's look: the Style Studio's editor on its page, the
+				-- Studio's core loaded with Visions. Dev copy only.)
+				if ns.isDev then
+					if ns.MakeLazyPages then ns.MakeLazyPages("loadparts") end -- (its editor made now, not over frames)
+					ns.OpenOptions("Range Hint Style")
+					r:Sleep(1)
+					local hosts = 0
+					for host in pairs(ns.StylePageHosts and ns.StylePageHosts() or {}) do
+						if host:IsVisible() then hosts = hosts + 1 end
+					end
+					r:Verdict(ns.PageOnScreen("Range Hint Style") and hosts == 1,
+						("Range Hint Style opens, its editor shown (%d)"):format(hosts))
+					r:Shot("Range Hint Style, Style left out", { behind = _G.SettingsPanel })
+				end
+				end -- (Visions loaded)
+			end
 			-- (Ticked back and loaded again after the reload: runs 1-5. Proven, ticked
 			-- back with no Reload box: they load again from your next /reload.)
 			if r:Proven("ticking them back and the reload after (loadparts runs 1-5)") then

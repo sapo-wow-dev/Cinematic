@@ -1161,11 +1161,12 @@ local function MakeHeaderSwitch(content, switch)
 		local pageName = canvas and canvas.pageName
 		if not pageName then return false end
 		if content.tabbedPage then return true end -- (its tabs have its link: ns.PageTabs)
-		-- (Only with Style loaded, as ns.PageTabs' palettes; and shown as made
-		-- only if its page is there, as this can be a frame after the page
-		-- showed (its own OnShow check missed): release review 2026-11-24.)
+		-- (Shown as made only if its page is there, as this can be a frame after
+		-- the page showed (its own OnShow check missed): release review
+		-- 2026-11-24. Every one a Vision's look, made with Style left out too:
+		-- the Visions' looks, 2026-12-06.)
 		local made, target
-		if PAGE_STYLES[pageName] and ns.ModuleLoaded("style") then
+		if PAGE_STYLES[pageName] and (ns.ModuleLoaded("style") or ns.VISION_LOOK_PAGES[PAGE_STYLES[pageName]]) then
 			target = PAGE_STYLES[pageName]
 			made = ns.StyleIcon(toggle, link or toggle, target, Tooltip)
 		elseif PAGE_BACKS[pageName] and ns.SettingsIcon then
@@ -2943,7 +2944,10 @@ local menu = { order = { "UI Manager", "Camera", "Atmosphere", "Visions", "Style
 -- while the list shows (Forever: a line taken out live taints the list,
 -- favorites-left-list). Its pages open the Cinematic page's Settings >
 -- Unloaded tab instead (ns.OpenOptions), where it's loaded again.
-ns.PART_HUBS = { { part = "visions", hub = "Visions" }, { part = "style", hub = "Style" },
+-- keptWith: its line kept short while that part's loaded (Style's with
+-- Visions: their looks' pages, made with Visions, and its General page with
+-- the Load box; the user, 2026-12-06, "A: short Style line").
+ns.PART_HUBS = { { part = "visions", hub = "Visions" }, { part = "style", hub = "Style", keptWith = "visions" },
 	{ part = "atmosphere", hub = "Atmosphere" }, { part = "cameras", hub = "Camera" },
 	{ part = "qol", hub = "Quality of life" } } -- (its Wheels band too)
 menu.hidden = {} -- (key -> true: a line not made, a left-out part's or one under it)
@@ -2951,13 +2955,30 @@ menu.hidden = {} -- (key -> true: a line not made, a left-out part's or one unde
 function menu.LeftOut(key, parent)
 	if parent then return menu.hidden[parent] == true end
 	for _, each in ipairs(ns.PART_HUBS) do
-		if each.hub == key then return not ns.ModuleLoaded(each.part) end
+		if each.hub == key then
+			return not ns.ModuleLoaded(each.part) and not (each.keptWith and ns.ModuleLoaded(each.keptWith))
+		end
 	end
 	return false
 end
--- (The same for a hub by name, for pages built away from menu: the
--- Cinematic page's tabs.)
-function ns.HubLeftOut(hubName) return menu.LeftOut(hubName) end
+-- Whether a hub's line is kept short: its part left out, kept for keptWith's.
+function menu.KeptShort(key)
+	for _, each in ipairs(ns.PART_HUBS) do
+		if each.hub == key then
+			return each.keptWith ~= nil and not ns.ModuleLoaded(each.part) and ns.ModuleLoaded(each.keptWith)
+		end
+	end
+	return false
+end
+-- (Whether a hub's part is left out, for pages built away from menu: the
+-- Cinematic page's tabs and Settings > Unloaded. Its line kept short or not:
+-- Style's tab and its Load box there go by Style alone.)
+function ns.HubLeftOut(hubName)
+	for _, each in ipairs(ns.PART_HUBS) do
+		if each.hub == hubName then return not ns.ModuleLoaded(each.part) end
+	end
+	return false
+end
 -- (Every line not made, sorted: /cine debug loadparts.)
 function ns.LeftListHiddenLines()
 	local list = {}
@@ -5434,6 +5455,8 @@ do
 	-- their lines. ns.OpenOptions only: a loop over HUBS, no table made.)
 	function menu.PageLeftOut(name)
 		local hubName = menu.HubOfPage(name) or name
+		-- (A hub kept short (Style's with Visions): its pages not made are left out.)
+		if hubName ~= name and menu.KeptShort(hubName) and not byName[name] and not byName[L[name]] then return true end
 		for _ = 1, 3 do
 			if menu.hidden[hubName] or menu.LeftOut(hubName) then return true end
 			local under
@@ -24693,7 +24716,7 @@ ns.OnLanguage(function()
 		Lap("CreateCardsPanel")
 		ns.CreateCardGeneralPanel(ns.lowHealthKit)
 		Lap("CreateCardGeneralPanel")
-		if ns.ModuleLoaded("style") then ns.CreateCardStylesPanel(ns.lowHealthKit) end -- (a Style hub page: none with Style left out)
+		ns.CreateCardStylesPanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)
 		Lap("CreateCardStylesPanel")
 		ns.CreateCardSettingsPanel(ns.lowHealthKit)
 		Lap("CreateCardSettingsPanel")
@@ -24709,7 +24732,7 @@ ns.OnLanguage(function()
 	if ns.CreateDamageVisionPanel then -- (DamageVision.lua)
 		ns.CreateDamageVisionPanel(ns.lowHealthKit)
 		Lap("CreateDamageVisionPanel")
-		if ns.ModuleLoaded("style") then ns.CreateDamageVisionLookPanel(ns.lowHealthKit) end -- (a Style hub page: none with Style left out)
+		ns.CreateDamageVisionLookPanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)
 		Lap("CreateDamageVisionLookPanel")
 	end
 	if ns.CreateDeathVisionPanel then -- (Tint.lua)
@@ -24727,7 +24750,7 @@ ns.OnLanguage(function()
 		Lap("CreateEmoteVisionSettingsPanel")
 		ns.CreateEmoteVisionPlatesPanel(ns.lowHealthKit)
 		Lap("CreateEmoteVisionPlatesPanel")
-		if ns.ModuleLoaded("style") then ns.CreateEmoteVisionStylePanel(ns.lowHealthKit) end -- (a Style hub page: none with Style left out)
+		ns.CreateEmoteVisionStylePanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)
 		Lap("CreateEmoteVisionStylePanel")
 	end
 	CreateBuffsPanel()
@@ -24769,7 +24792,7 @@ ns.OnLanguage(function()
 		Lap("CreateRollStylePanel")
 	end
 	if ns.CreateVitalsStylePanel then -- (LowHealth.lua)
-		if ns.ModuleLoaded("style") then ns.CreateVitalsStylePanel(ns.lowHealthKit) end -- (a Style hub page: none with Style left out)
+		ns.CreateVitalsStylePanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)
 		Lap("CreateVitalsStylePanel")
 	end
 	if ns.CreateQuestTalkStylePanel and ns.ModuleLoaded("visions") then -- (QuestTalkStyle.lua; a Vision's look: none with Visions left out)
@@ -24833,7 +24856,8 @@ ns.OnLanguage(function()
 		local canvas, content = CreateScrollPage()
 		local title = Label(content, "GameFontNormalLarge", L["General"])
 		title:SetPoint("TOPLEFT", 16, -16)
-		local intro = PageIntro(content, title, L["Style isn't loaded: no Style page or look runs, and their pages are gone."])
+		local intro = PageIntro(content, title,
+			L["Style isn't loaded: only the Visions' looks run, each opened from its Vision's palette."])
 		local texts = ns.STYLE_LOAD_TEXTS()
 		texts.beside = nil
 		canvas.loadStyleBox = ns.LoadPartBox(content, title, intro, "style", texts)

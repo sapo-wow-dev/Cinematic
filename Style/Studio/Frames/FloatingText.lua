@@ -11,46 +11,13 @@
 --     look, then each kind as a part of its own (the kinds have settings Default
 --     hasn't, and the other way round). Its Show in: the page's General tab.
 local _, ns = ...
-ns.Module("style", function()
+-- (Range Hint: Range Vision's look, so made with Visions loaded, Style or not:
+-- the user, 2026-12-06, "we still need to style our visions because we make them".
+-- Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.)
+ns.Module("visions", function()
 local L = ns.L
 local Studio = ns.Studio
 local R = Studio.R
-
-local function DB() return ns.GetDB() or {} end
--- A field on one key read and written as it's saved (a field, so two rows can
--- share a key: one key packing two settings).
-local function Raw(key, default)
-	return { get = function() return DB()[key] end, set = function(v) ns.GetDB()[key] = v end, default = default }
-end
-
--- An edge key packing outline and shadow: "game" (a drop shadow, no outline),
--- "both", "edge" (an outline, no shadow), "none". Read and written as two
--- properties, Outline (None/Thin) and Shadow (On/None); the saved words stay.
-local EDGE_OF = { game = { 0, "on" }, both = { 1, "on" }, edge = { 1, "none" }, none = { 0, "none" } }
--- (Combat Text's edge on a text under another: Reset writes FOLLOWS, which the
--- field reads as "nothing of its own". Given as the props' inherit; no field
--- ever reads back as it, so it never marks a value as following.)
-local FOLLOWS = "<follows>"
-local function EdgeWord(outline, shadow)
-	if (tonumber(outline) or 0) > 0 then return shadow == "on" and "both" or "edge" end
-	return shadow == "on" and "game" or "none"
-end
--- get(): the saved edge word; put(word) (put(nil): nothing of its own); usual():
--- the word it has with nothing of its own.
--- (name: the saved key, for /cine find's id: on the Outline field only.)
-local function EdgeFields(get, put, usual, name)
-	local function Parts(word) return EDGE_OF[word] or EDGE_OF.game end
-	return {
-		get = function() return Parts(get())[1] end,
-		set = function(v) if v == FOLLOWS then put(nil) else put(EdgeWord(v, Parts(get())[2])) end end,
-		default = Parts(usual())[1],
-		key = name,
-	}, {
-		get = function() return Parts(get())[2] end,
-		set = function(v) if v == FOLLOWS then put(nil) else put(EdgeWord(Parts(get())[1], v)) end end,
-		default = Parts(usual())[2],
-	}
-end
 
 -- =====================================================================================
 -- Range Hint
@@ -221,6 +188,48 @@ RangeTabs(ns.StyleFrame("range", {
 		} },
 	},
 }))
+end) -- (ns.Module "visions")
+
+ns.Module("style", function()
+local L = ns.L
+local Studio = ns.Studio
+local R = Studio.R
+
+local function DB() return ns.GetDB() or {} end
+-- A field on one key read and written as it's saved (a field, so two rows can
+-- share a key: one key packing two settings).
+local function Raw(key, default)
+	return { get = function() return DB()[key] end, set = function(v) ns.GetDB()[key] = v end, default = default }
+end
+
+-- An edge key packing outline and shadow: "game" (a drop shadow, no outline),
+-- "both", "edge" (an outline, no shadow), "none". Read and written as two
+-- properties, Outline (None/Thin) and Shadow (On/None); the saved words stay.
+local EDGE_OF = { game = { 0, "on" }, both = { 1, "on" }, edge = { 1, "none" }, none = { 0, "none" } }
+-- (Combat Text's edge on a text under another: Reset writes FOLLOWS, which the
+-- field reads as "nothing of its own". Given as the props' inherit; no field
+-- ever reads back as it, so it never marks a value as following.)
+local FOLLOWS = "<follows>"
+local function EdgeWord(outline, shadow)
+	if (tonumber(outline) or 0) > 0 then return shadow == "on" and "both" or "edge" end
+	return shadow == "on" and "game" or "none"
+end
+-- get(): the saved edge word; put(word) (put(nil): nothing of its own); usual():
+-- the word it has with nothing of its own.
+-- (name: the saved key, for /cine find's id: on the Outline field only.)
+local function EdgeFields(get, put, usual, name)
+	local function Parts(word) return EDGE_OF[word] or EDGE_OF.game end
+	return {
+		get = function() return Parts(get())[1] end,
+		set = function(v) if v == FOLLOWS then put(nil) else put(EdgeWord(v, Parts(get())[2])) end end,
+		default = Parts(usual())[1],
+		key = name,
+	}, {
+		get = function() return Parts(get())[2] end,
+		set = function(v) if v == FOLLOWS then put(nil) else put(EdgeWord(Parts(get())[1], v)) end end,
+		default = Parts(usual())[2],
+	}
+end
 
 -- =====================================================================================
 -- Combat Text

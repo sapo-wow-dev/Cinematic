@@ -28,8 +28,10 @@ end
 if not phase then
 	local failed = false
 	-- (on, off: full runs, every part, Visions left out to start in off; quick:
-	-- every part proven but Visions, so just it: one reload, the proven left out.)
-	for _, each in ipairs({ { "on", 3 }, { "off", 4 }, { "quick", 2 } }) do
+	-- every part proven but Visions, so just it: one reload, the proven left out;
+	-- style: a plain run, Style alone left out (its recheck, 2026-12-06: the
+	-- Visions' looks kept with Visions loaded).)
+	for _, each in ipairs({ { "on", 3 }, { "off", 4 }, { "quick", 2 }, { "style", 2 } }) do
 		local file = os.tmpname()
 		local f = assert(io.open(file, "w"))
 		f:write(each[1] == "off" and "return { loadVisions = false }" or "return nil")
@@ -92,7 +94,9 @@ end
 -- (The game's own, as the stand-in doesn't have them: memory less with
 -- Visions left out, every frame, a screenshot, the Reload box found.)
 UpdateAddOnMemoryUsage = function() end
-GetAddOnMemoryUsage = function() return ns.ModuleLoaded("visions") and 9000 or 7000 end
+GetAddOnMemoryUsage = function()
+	return (ns.ModuleLoaded("visions") and 9000 or 7000) - (ns.ModuleLoaded("style") and 0 or 500) -- (Style alone left out too)
+end
 EnumerateFrames = function(after)
 	local i = 0
 	for n, frame in ipairs(wow.frames) do if frame == after then i = n end end
@@ -113,7 +117,7 @@ local problems = {}
 -- (quick: Visions as if new, not proven yet.)
 if start == "quick" then ns.loadPartsParts[1].proven = nil end
 if phase == "1" then
-	ns.HandleSlash(start == "quick" and "debug loadparts" or "debug loadparts full")
+	ns.HandleSlash((start == "quick" or start == "style") and "debug loadparts" or "debug loadparts full")
 	Advance(120)
 else
 	-- (The kit picks the run up 2 s after the reload's PLAYER_ENTERING_WORLD: isLogin false, isReload true.)
@@ -151,6 +155,18 @@ else
 		if not text:find("Visions not loaded after the reload", 1, true) then problems[#problems + 1] = "quick: Visions wasn't checked" end
 		if text:find("Do you see the game's box", 1, true) then problems[#problems + 1] = "quick: asked about the Reload box again" end
 		if not text:find("proven, left out", 1, true) then problems[#problems + 1] = "quick: the proven step wasn't left out" end
+	end
+	if start == "style" then
+		-- (Style alone, Visions loaded: the Visions' looks kept and opened from their palettes.)
+		for _, want in ipairs({ "Style not loaded after the reload", "PASS leftout: the Visions' looks kept",
+			"PASS leftout: Quest talk keeps your look", "PASS leftout: Quest Vision shows its palette to Quest Talk Style",
+			"PASS leftout: its palette opens Quest Talk Style", "PASS leftout: Visions General shows its palette to Visions Style",
+			"PASS leftout: its palette opens Visions Style", "PASS leftout: Range Hint Style opens",
+			"PASS leftout: Style: its line kept short", "PASS leftout: Style General asked for: its own page shown true",
+			"PASS leftout: Quest Talk Style's Look buttons live" }) do
+			if not text:find(want, 1, true) then problems[#problems + 1] = "style: no line " .. want end
+		end
+		if text:find("Visions not loaded after the reload", 1, true) then problems[#problems + 1] = "style: Visions left out too" end
 	end
 end
 if os.getenv("LOADPARTS_LOG") then print(text) end

@@ -107,9 +107,12 @@ setmetatable(shared, { __newindex = function(list, key, entry)
 end })
 -- Each Vision's text size, times Visions Style's (Cards.lua's cardScale too).
 local VISION_SIZES = { damageVisionTextSize = true, questTalkTextSize = true, rollTextSize = true }
+-- (Style left out: Visions Style is the Visions', so still. Core.lua's VISION_LOOKS.)
+local function StyleLeftOut() return ns.LEFT_OUT_SWITCHES ~= nil and ns.LEFT_OUT_SWITCHES.styleGeneral == true end
 function ns.VisionTextScale()
 	local db = ns.db
-	return db and ns.StyleOn(nil, db) and db.visionsStyle ~= false and tonumber(db.visionStyleTextSize) or 1
+	return db and (ns.StyleOn(nil, db) or StyleLeftOut()) and db.visionsStyle ~= false and tonumber(db.visionStyleTextSize)
+		or 1
 end
 ns.SHARED_STYLE = shared -- (the General page's list of who follows it)
 
@@ -129,11 +132,18 @@ end
 
 -- What General (and for a Vision, Visions Style first) gives a shared setting
 -- now (gameOnly: General off, or the page: its own default).
+-- (Style left out: a Vision's still goes by Visions Style, the Visions' own;
+-- General's values are gone with Style, so its own then.)
 local function FromGeneral(entry, gameOnly)
 	local db = ns.db
-	if gameOnly or not (db and ns.StyleOn(nil, db)) then return entry.own end
+	if gameOnly or not db then return entry.own end
+	local styleOn = ns.StyleOn(nil, db)
+	if not (styleOn or entry.visions and StyleLeftOut()) then return entry.own end
 	local value = entry.visions and db.visionsStyle ~= false and db[VISION_KEYS[entry.kind]] or nil
-	if value == nil or IsGeneral(value) then value = db[GENERAL_KEYS[entry.kind]] end
+	if value == nil or IsGeneral(value) then
+		if not styleOn then return entry.own end
+		value = db[GENERAL_KEYS[entry.kind]]
+	end
 	if value == nil or value == "game" or value == -1 then
 		return entry.own
 	end
@@ -148,8 +158,13 @@ function ns.StyleOn(switchKey, db)
 	db = db or ns.db
 	-- (And every switch it's under, 2026-11-17: an icon's other tabs under its
 	-- first, the Nameplates icon's Smart and Cast Bars under Default.)
-	-- (Style left out, Modules.lua: off whatever's saved, Core.lua's LEFT_OUT_SWITCHES.)
-	if ns.LEFT_OUT_SWITCHES and ns.LEFT_OUT_SWITCHES.styleGeneral then return false end
+	-- (Style left out, Modules.lua: off whatever's saved, Core.lua's LEFT_OUT_SWITCHES;
+	-- a Vision's look by its own switch, under Enable Visions then: Core.lua's
+	-- VISION_LOOKS. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.)
+	if ns.LEFT_OUT_SWITCHES and ns.LEFT_OUT_SWITCHES.styleGeneral then
+		if not (switchKey and ns.VISION_LOOKS and ns.VISION_LOOKS[switchKey]) then return false end
+		return db and db[switchKey] and not ns.MasterOff(switchKey, db) and true or false
+	end
 	return db and db.styleGeneral and (not switchKey or (db[switchKey] and not ns.MasterOff(switchKey, db))) and true
 		or false
 end
@@ -173,9 +188,13 @@ function ns.StyleLook(switchKey, off)
 					-- (A border's thickness or color: General's while that border's on
 					-- General, or Visions Style's while a Vision's is on one of its own.)
 					local db = ns.db
-					if on and db and ns.StyleOn(nil, db) and IsGeneral(source[entry.follows]) then
-						local from = (entry.visions and db.visionsStyle ~= false and not IsGeneral(db.visionStyleBorder)) and VISION_KEYS or GENERAL_KEYS
-						if db[from.border] == "custom" then return db[from[entry.kind]] end
+					if on and db and IsGeneral(source[entry.follows]) then
+						local visions = entry.visions and db.visionsStyle ~= false and not IsGeneral(db.visionStyleBorder)
+						-- (Style left out: only Visions Style's, the Visions' own.)
+						if ns.StyleOn(nil, db) or visions and StyleLeftOut() then
+							local from = visions and VISION_KEYS or GENERAL_KEYS
+							if db[from.border] == "custom" then return db[from[entry.kind]] end
+						end
 					end
 					return value
 				end
@@ -353,6 +372,13 @@ end
 -- switch) opening that frame's Style page (page: its id, as ns.OpenOptions
 -- takes it, or a function giving it as clicked). Icon: Media/make_style_palette.py.
 -- Hidden on a client without that page. 2026-11-17.
+-- The Visions' looks: Style hub pages made with Visions loaded, Style or not
+-- (2026-12-06, fix card Tools/audits/2026-12-06-vision-looks-without-style.md):
+-- a palette to one stays with Style left out.
+local VISION_LOOK_PAGES = { ["Visions Style"] = true, ["Vitals Style"] = true, ["Damage Vision Look"] = true,
+	["Emote Vision Style"] = true, ["Card Styles"] = true, ["Quest Talk Style"] = true, ["Quest Item Style"] = true,
+	["Roll Style"] = true, ["Range Hint Style"] = true }
+ns.VISION_LOOK_PAGES = VISION_LOOK_PAGES
 local PALETTE = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\StylePalette"
 local GEAR = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\SettingsGear"
 local function LinkIcon(parent, anchor, page, Tooltip, art, tip)
@@ -437,7 +463,9 @@ function ns.PageTabs(content, list, picked, noPalette)
 			if not other or other == hub then
 				kept[#kept + 1] = each
 				at[i] = #kept
-			elseif other == "Style" and not stylePage and ns.ModuleLoaded("style") then -- (no link: Style left out, Modules.lua)
+			-- (Style left out, Modules.lua: only to a Vision's look, made with
+			-- Visions: VISION_LOOK_PAGES.)
+			elseif other == "Style" and not stylePage and (ns.ModuleLoaded("style") or VISION_LOOK_PAGES[each[2]]) then
 				stylePage = each[2]
 			elseif hub == "Style" and not backPage then
 				backPage = each[2]
@@ -4266,7 +4294,8 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 		-- (Every Look panel made, by its title: Tools/style-lab draws one open.)
 		ns.LOOK_PANELS = ns.LOOK_PANELS or {}
 		-- (canvas, inline: its page, for /cine debug lookdock, Dev/LookDockTest.lua.)
-		ns.LOOK_PANELS[#ns.LOOK_PANELS + 1] = { title = title, pop = pop, canvas = canvas, inline = inline }
+		ns.LOOK_PANELS[#ns.LOOK_PANELS + 1] = { title = title, pop = pop, canvas = canvas, inline = inline,
+			button = button } -- (button: /cine debug loadparts, its greying)
 		local bg = pop:CreateTexture(nil, "BACKGROUND")
 		bg:SetAllPoints()
 		bg:SetColorTexture(0.05, 0.05, 0.05, 0.97)

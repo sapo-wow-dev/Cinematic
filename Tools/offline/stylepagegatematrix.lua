@@ -8,7 +8,9 @@
 -- what each said. And what the player gets: the Tint Style page's own zone
 -- tint ("yours" or "plain") and the Emote Vision Style page's card size
 -- ("yours" or "default"). The rule: Style left out or Enable Style off, every
--- Style page reads off and its looks are the defaults'.
+-- Style page reads off and its looks are the defaults'; but with Style left
+-- out the Visions' looks go by their own pages (2026-12-06, fix card
+-- Tools/audits/2026-12-06-vision-looks-without-style.md).
 -- (Each load its own process, as partrowsmatrix.lua: one per load, cached.)
 local LUA = os.getenv("CINE_LUA") or "lua5.1"
 local client, load = ...
@@ -101,5 +103,16 @@ Matrix.Run({
 		{ "load=visions key=emoteLook", "n/a" }, -- (Emote Vision isn't there)
 		{ "key=emoteSpot", "yours" }, -- (its spot: kept with Look and Enable Style off)
 		{ "load=visions key=emoteSpot", "n/a" },
+		-- (Style left out: the Visions' looks stay, by their own pages, Enable
+		-- Style gone with Style. 2026-12-06, the user: "we still need to style
+		-- our visions because we make them". Fix card
+		-- Tools/audits/2026-12-06-vision-looks-without-style.md.)
+		{ "load=style key=damageVisionLook", "on" },
+		{ "load=style key=lowHealthStyle", "on" },
+		{ "load=style key=questTalkStyled", "on" },
+		{ "load=style key=questItemStyle", "on" },
+		{ "load=style key=rollStyle", "on" },
+		{ "load=style key=emoteStyle", "on" },
+		{ "load=style key=emoteLook", "yours" },
 	},
 })

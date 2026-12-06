@@ -6,7 +6,7 @@
 -- (ns.RANGE_LOOK_STYLE); with Style left out the looks draw as they start.
 -- Dev copy only (CinematicDev.toc), as Range Vision.
 local _, ns = ...
-ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
+ns.Module("visions", function() -- (a Vision's look: with Visions loaded, Style or not. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md)
 if not ns.RANGE_LOOK_STYLE then return end -- (Visions left out: no Range Vision)
 local L = ns.L
 local Studio = ns.Studio
@@ -217,4 +217,4 @@ for id in pairs(ns.RANGE_LOOK_STYLE) do
 	end
 end
 if ns.SetPageMaster then ns.SetPageMaster(keys, "rangeHintStyle") end
-end) -- (ns.Module "style")
+end) -- (ns.Module "visions")

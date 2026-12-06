@@ -8,7 +8,7 @@
 
 local _, ns = ...
 local CreateFrame = ns.TimedFile("Style/QuestItemStyle.lua")
-ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
+ns.Module("visions", function() -- (a Vision's look: with Visions loaded, Style or not. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md)
 local L = ns.L
 
 local SAMPLE_ICON = "Interface\\Icons\\INV_Misc_Bag_07"
@@ -171,4 +171,4 @@ function ns.CreateQuestItemStylePanel(kit)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Quest Item Style", L["Quest Item Button"])
 end
-end) -- (ns.Module "style")
+end) -- (ns.Module "visions")

@@ -28,20 +28,42 @@ local function Check(ok, text)
 	if not ok then failed = failed + 1 end
 end
 
--- Style left out: Visions General shows no palette to a Visions Style page
--- that isn't there (the release review, 2026-11-24: made a frame after the
--- page showed, its own OnShow check missed it).
+-- Style left out: a Vision's palette still opens its look (the Visions' looks
+-- stay, made with Visions: 2026-12-06, the user: "we can just have the palette
+-- link from the vision to each style page"; fix card
+-- Tools/audits/2026-12-06-vision-looks-without-style.md); any other page's
+-- palette hides, its Style page not there (the release review, 2026-11-24:
+-- made a frame after the page showed, its own OnShow check missed it).
 if noStyle then
 	Check(not ns.ModuleLoaded("style"), "Style left out: it didn't load")
 	if ns.MakeLazyPages then ns.MakeLazyPages("stylebacklinks test") end
-	ns.OpenOptions("Visions General")
-	RunTimers()
-	local canvas = ns.settingsCanvases and ns.settingsCanvases["Visions General"]
-	local shown = 0
-	for _, icon in ipairs(canvas and canvas.content.styleLinkIcons or {}) do
-		if icon:IsShown() then shown = shown + 1 end
+	local function Shown(page)
+		ns.OpenOptions(page)
+		RunTimers()
+		local canvas = ns.settingsCanvases and ns.settingsCanvases[page]
+		local list = {}
+		for _, icon in ipairs(canvas and canvas.content.styleLinkIcons or {}) do
+			if icon:IsShown() then list[#list + 1] = icon end
+		end
+		return canvas, list
 	end
-	Check(canvas ~= nil and shown == 0, ("Style left out: Visions General shows no palette (%d shown)"):format(shown))
+	for _, pair in ipairs({ { "Visions General", "Visions Style" }, { "Vitals Vision", "Vitals Style" },
+		{ "Quest Vision", "Quest Talk Style" }, { "Damage Vision", "Damage Vision Look" }, { "Emote Vision", "Emote Vision Style" },
+		{ "Card Vision", "Card Styles" } }) do
+		local canvas, list = Shown(pair[1])
+		local icon = list[1]
+		Check(canvas ~= nil and #list == 1 and icon.linkPage == pair[2], ("Style left out: %s shows its palette to %s (%d shown, to %s)")
+			:format(pair[1], pair[2], #list, tostring(icon and icon.linkPage)))
+		if icon then
+			icon:GetScript("OnClick")(icon)
+			RunTimers()
+			Check(ns.PageOnScreen(pair[2]), ("Style left out: %s's palette opens %s"):format(pair[1], pair[2]))
+		end
+	end
+	for _, page in ipairs({ "Tooltips", "Chat bubbles", "Minimap" }) do
+		local canvas, list = Shown(page)
+		if canvas then Check(#list == 0, ("Style left out: %s shows no palette (%d shown)"):format(page, #list)) end
+	end
 	-- (Every page built with Style left out, no Lua error: Card Types called
 	-- Style's jumbotron, an error since v2.1.30.)
 	local errors = {}
