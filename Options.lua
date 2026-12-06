@@ -2935,6 +2935,10 @@ do
 			local parentSub = entry.parent and subpages[entry.parent] or category
 			local sub = Settings.RegisterCanvasLayoutSubcategory(parentSub, entry.frame, entry.shown)
 			Settings.RegisterAddOnCategory(sub)
+			-- (Never a line hidden with redirectCategory, the game's list's own way
+			-- to skip one: with the gamepad UI on every page our code opened then
+			-- gave "Interface action failed" lines, Style's 10 in 4 picks against 0
+			-- (stylelinepad, q6e7e/qe0d3, 2026-12-05). Style keeps a short line.)
 			subpages[entry.key] = sub
 		elseif InterfaceOptions_AddCategory then
 			InterfaceOptions_AddCategory(entry.frame)
@@ -3745,6 +3749,14 @@ do
 				tabOf = "HUD:cdm" },
 			{ "Swing timer", "Interface\\Icons\\INV_Sword_04", label = "Swing Timer", section = "Swing Timer",
 				tabOf = "HUD:swingtimer" },
+			-- (Combat Text: your damage and healing numbers over heads, its own icon in
+			-- Info (groups' other), 2026-12-05. Text on You, yours beside you, its tab:
+			-- WoW Forever only (SelfTextPage.lua makes no page on retail). Both made by
+			-- the Style part: with it left out, no icon. Ids kept: the Style pages'.)
+			{ "Combat Text Style", "Interface\\Icons\\Ability_Warrior_Riposte", label = "Combat Text",
+				section = "Combat Text" },
+			{ "Self Text Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Text on You",
+				section = "Combat Text", tabOf = "Combat Text Style" },
 		} },
 		-- (Cameras: what everyone has; Dev: the dev copy's own, to the right)
 		-- (master: Enable Cameras; its pages with no switch of their own show Off with it)
@@ -3825,13 +3837,9 @@ do
 			-- (The drain ring's look, 2026-11-23: Style/CdmStyle.lua.)
 			{ "Cooldown Manager Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Cooldown Manager",
 				section = "Interface", sub = "Combat" },
-			-- (Combat Text in Combat, the fight's numbers, 2026-11-19, user.)
-			{ "Combat Text Style", "Interface\\Icons\\Ability_Warrior_Riposte", label = "Combat Text",
-				section = "Interface", sub = "Combat" },
-			-- (Text on You: your own combat text, beside you; tested in game 2026-11-21. WoW Forever
-			-- only: SelfTextPage.lua makes no page on retail, untested there.)
-			{ "Self Text Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Text on You",
-				section = "Interface", sub = "Combat" },
+			-- (Combat Text and Text on You: the Interface hub's since 2026-12-05, Info's
+			-- Combat Text icon, the user's pick: no settings page linked them, and
+			-- Style's line no longer folds open into its pages.)
 			-- (Nameplate Style: its Smart tab a second icon of its page's, hidden under it: canvas.hubTabs.)
 			{ "Nameplate Style", "Interface\\Icons\\Ability_Marksmanship", label = "Nameplates", section = "Interface",
 				sub = "Nameplates" },
@@ -5168,6 +5176,10 @@ do
 	-- (A page's own line in the left list under its hub's band, its key: nil
 	-- without one. Tools/offline/pagebar.lua, /cine debug favstars.)
 	function ns.TestLineOf(hubName, page) return menu.lineOf[hubName .. "|" .. page] end
+	-- (Tools/offline/pagebar.lua, /cine debug favstars: a left-out part's page,
+	-- and a line's category by its key.)
+	function ns.TestPageLeftOut(page) return menu.PageLeftOut(page) end
+	function ns.TestLineCategory(key) return subpages[key] end
 
 	-- A hub's icons in their order, left to right: each one's name (as
 	-- ns.OpenOptions takes it), its label as shown and its band (the Demo
@@ -5817,6 +5829,24 @@ local function CreateRevealPanel()
 		profileLabel:SetText(L["Profile: %s"]:format("|cffffd100" .. ns.ProfileLabel(ns.ActiveProfile()) .. "|r") ..
 			(ns.IsCharacterProfile() and L[" (this character)"] or ""))
 	end }
+	-- The theme in use, a button to Style > Themes (2026-12-05, the user: no
+	-- settings page led to the themes). Only with Style loaded.
+	-- Its name read as the page refreshes: no table made.
+	if ns.ModuleLoaded("style") and ns.ActiveStyleTheme then
+		content.themeLink = ns.PanelButton(content)
+		content.themeLink:SetHeight(22)
+		content.themeLink:SetPoint("RIGHT", profileLabel, "LEFT", -12, 0)
+		content.themeLink.searchSkip = true
+		ns.themeLinkButton = content.themeLink -- (/cine debug favstars clicks it)
+		Tooltip(content.themeLink, L["The theme in use. Opens Themes, where you pick another or make your own."])
+		content.themeLink:SetScript("OnClick", function() ns.OpenOptions("Style Themes") end)
+		controls[#controls + 1] = { debugName = "theme link", owner = content, Refresh = function()
+			local theme = ns.ActiveStyleTheme()
+			local link = content.themeLink
+			link:SetText(L["Theme: %s »"]:format(theme.mine and theme.name or L[theme.name]))
+			link:SetWidth(link:GetFontString():GetStringWidth() + 24)
+		end }
+	end
 
 	-- Folder tabs at the top (2026-11-17): a tab for each hub CineMode works
 	-- through, a row for each of its pages and their tabs (a click on one
@@ -24782,7 +24812,6 @@ ns.OnLanguage(function()
 	end
 	ns.AddBandShortcuts("UI Manager") -- (a line for each of the Interface hub's bands, under it)
 	ns.AddBandShortcuts("Visions") -- (and the Visions hub's: Combat, World, each Vision under its band)
-	ns.AddBandShortcuts("Style") -- (and the Style hub's: Interface, Visions, Atmosphere, each look under its band)
 	ns.AddBandShortcuts("Help") -- (and Help & Community's: Tools, Updates, Community)
 	menu.Flush() -- (the left list, in menu.order)
 	menu.AutoFold()

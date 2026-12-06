@@ -520,6 +520,88 @@ local function HelpCommunity(r)
 	end
 end
 
+-- Style one short line (2026-12-05: hidden with redirectCategory it cost
+-- gamepad blocked lines, stylelinepad): its line drawn and lit on its pages,
+-- nothing under it, its pages opening by code with their path; Combat Text an
+-- Interface > Info icon, Text on You its tab (Forever); the Cinematic page's
+-- Theme button opening Themes.
+local function StyleLine(r)
+	if not (ns.OpenOptions and ns.TestLineCategory) then
+		return r:Skip("the settings' test calls aren't there (reload?)")
+	end
+	local L = ns.L
+	local panel = _G.SettingsPanel
+	local function Current() return panel and panel.GetCurrentCategory and panel:GetCurrentCategory() end
+	-- (Every line the game's list draws now: its element data's categories.)
+	local function Listed(category)
+		local list = panel and panel.GetCategoryList and panel:GetCategoryList()
+		for _, element in ipairs(list and list.elementList or {}) do
+			if element.data and element.data.category == category then return true end
+		end
+		return false
+	end
+	local style = ns.TestLineCategory("Style")
+	ns.OpenOptions("Style Themes")
+	r:Sleep(0.8)
+	local bar = BarOf("Style Themes")
+	local path = bar and PathText(bar) or "no top line"
+	r:Verdict((ns.ShownOptionsPage and ns.ShownOptionsPage()) == "Style Themes" and
+		path:find("^" .. L["Cinematic"] .. " > " .. L["Style"] .. " > ") ~= nil,
+		("Style Themes opens by code: page %s, path %s"):format(tostring(ns.ShownOptionsPage and ns.ShownOptionsPage()), path))
+	r:Verdict(Current() == style, "the Style line lit (the settings' current category)")
+	local under = 0
+	local list = panel and panel.GetCategoryList and panel:GetCategoryList()
+	for _, element in ipairs(list and list.elementList or {}) do
+		local category = element.data and element.data.category
+		if category and category.GetParentCategory and category:GetParentCategory() == style then under = under + 1 end
+	end
+	r:Verdict(style ~= nil and Listed(style) and under == 0,
+		("Style one line in the left list (%s), no lines under it (%d)"):format(tostring(style and Listed(style)), under))
+	if ns.padTestBox then ns.padTestBox:Hide() end
+	r:Shot("Style Themes, the Style line lit and folded")
+	if ns.padTestBox then ns.padTestBox:Show() end
+	ns.OpenOptions("Combat Text Style")
+	r:Sleep(0.8)
+	local ctBar = BarOf("Combat Text Style")
+	local ctPath = ctBar and PathText(ctBar) or "no top line"
+	local want = ("%s > %s > %s > %s"):format(L["Cinematic"], L["Interface"], L["Info"], L["Combat Text"])
+	r:Verdict(ctPath == want, ("Combat Text under Interface > Info: %s (want %s)"):format(ctPath, want))
+	local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Combat Text Style")
+	local tabs = canvas and canvas.content and canvas.content.pageTabs
+	if ns.isRetail then
+		r:Verdict(tabs == nil, "retail: no Text on You, no tabs")
+	else
+		r:Verdict(tabs ~= nil and #tabs.frames == 2, ("its tabs Combat Text and Text on You (%s)"):format(
+			tostring(tabs and #tabs.frames)))
+	end
+	local over = ctBar and BarOverlaps(ctBar) or {}
+	r:Verdict(#over == 0, "its top line overlaps nothing: " .. (#over == 0 and "none" or table.concat(over, "; ")))
+	-- (The kit's box hidden for the shots: it sat over the top line and tabs, qb7ce.)
+	local kitBox = ns.padTestBox
+	if kitBox then kitBox:Hide() end
+	r:Shot("Combat Text in Interface > Info, its tabs")
+	if tabs and tabs.frames[2] then
+		tabs.frames[2]:GetScript("OnClick")(tabs.frames[2], "LeftButton")
+		r:Sleep(0.8)
+		r:Verdict((ns.ShownOptionsPage and ns.ShownOptionsPage()) == "Self Text Style",
+			"its Text on You tab opens Text on You: " .. tostring(ns.ShownOptionsPage and ns.ShownOptionsPage()))
+	end
+	ns.OpenOptions("")
+	r:Sleep(0.8)
+	local link = ns.themeLinkButton
+	r:Verdict(link ~= nil and link:IsVisible() and (link:GetText() or ""):find("»") ~= nil,
+		"the Cinematic page's Theme button shown: " .. tostring(link and link:GetText()))
+	r:Shot("the Cinematic page's top line, its Theme button")
+	if kitBox then kitBox:Show() end
+	if link then
+		link:GetScript("OnClick")(link, "LeftButton")
+		r:Sleep(0.8)
+		r:Verdict((ns.ShownOptionsPage and ns.ShownOptionsPage()) == "Style Themes",
+			"a click opens Themes: " .. tostring(ns.ShownOptionsPage and ns.ShownOptionsPage()))
+	end
+	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
+end
+
 ns.TestKit.Define({
 	name = "favstars",
 	key = "favStarsTest",
@@ -553,5 +635,45 @@ ns.TestKit.Define({
 		{ key = "sweep", title = "every page's top line and star", handsOff = true, run = Sweep },
 		{ key = "helpcommunity", title = "Help & Community: Community opens New Features, Thanks on its line",
 			handsOff = true, run = HelpCommunity },
+		{ key = "styleline", title = "Style: no left-list line, Combat Text in Interface, the Theme button",
+			handsOff = true, run = StyleLine },
+	},
+})
+
+-- /cine debug stylelinepad: page picks with the gamepad UI on give no blocked
+-- lines. Hidden with redirectCategory, Style's line cost 10 in 4 picks against
+-- 0 shown (q6e7e/qe0d3 2026-12-05: SettingsPanel FocusContainer > SmartNavigation
+-- SelectButton), as the Favorites line's had (qb2ea). Style keeps a short line;
+-- this keeps any hidden line from coming back. Dev copy only.
+local PAD_PICKS = { "Profiles", "Nameplates", "Unit Style", "Combat Text Style" }
+local function PadBlocked()
+	return (ns.DevErrorCount("blocked (no event)")) + (ns.DevErrorCount("blocked (chat line only)"))
+end
+ns.TestKit.Define({
+	name = "stylelinepad",
+	key = "styleLinePadTest",
+	title = "Settings page picks, gamepad UI on",
+	about = "4 settings pages opened by our code with the gamepad UI on: no blocked lines (a hidden left-list line cost 10)",
+	gamepad = true, -- (the gamepad UI's focus code is what a hidden line set off)
+	files = { "Options.lua" },
+	steps = {
+		{ key = "picks", title = "4 picks, blocked +0", blockedOk = true, run = function(r)
+			if not ns.DevErrorCount then return r:Skip("the dev error counts aren't there (reload?)") end
+			local b0 = PadBlocked()
+			for _, page in ipairs(PAD_PICKS) do
+				pcall(ns.OpenOptions, page)
+				r:Sleep(1)
+			end
+			local blocked = PadBlocked() - b0
+			if blocked > 0 then
+				local _, stack = ns.DevErrorCount("blocked (no event)")
+				if stack then r:Log("newest blocked stack:\n" .. stack) end
+			end
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
+				pcall(HideUIPanel, _G.SettingsPanel)
+			end
+			r:Verdict(blocked == 0, ("%d picks (%s): blocked +%d (0 wanted)"):format(#PAD_PICKS,
+				table.concat(PAD_PICKS, ", "), blocked))
+		end },
 	},
 })

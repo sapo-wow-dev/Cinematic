@@ -201,6 +201,7 @@ function ns.CreateSelfTextStylePanel(kit)
 	local function Changed() ns.RefreshSelfTextStyle() end
 	local title = kit.Label(content, "GameFontNormalLarge", L["Text on You Style"])
 	title:SetPoint("TOPLEFT", 16, -16)
+	if ns.CombatTextTabs then ns.CombatTextTabs(content, title, 2) end -- (CombatTextPage.lua: its tab)
 	local intro = kit.PageIntro(content, title,
 		L["Your floating combat text, drawn beside you, with its own look for each kind."])
 

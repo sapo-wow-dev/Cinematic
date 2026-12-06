@@ -192,6 +192,89 @@ for _, section in ipairs(sections) do
 end
 Check(heads == #sections and heads > 0, ("each under its heading: %d of %d"):format(heads, #sections))
 Check(switches == #sections, ("each heading with its switch: %d of %d"):format(switches, #sections))
+-- Style: one short line since 2026-12-05 ("could we hide style from the left
+-- nav"; hidden with redirectCategory cost gamepad blocked lines, stylelinepad):
+-- its line kept, never marked, no band or page lines under it; its pages
+-- opening with their path; Combat Text an Interface > Info icon, Text on You
+-- its tab (Forever); a Theme button on the Cinematic page.
+-- (The stand-in registers no real categories: the line's mark checked in the
+-- source, the game's list in /cine debug favstars.)
+local marks = 0
+for _, file in ipairs({ "Options.lua", "UI/Favorites.lua" }) do
+	local handle = io.open(file, "r")
+	local text = handle and handle:read("*a") or ""
+	if handle then handle:close() end
+	for _ in text:gmatch("%.redirectCategory%s*=[^=]") do marks = marks + 1 end
+end
+Check(marks == 0, ("no left-list line hidden with redirectCategory (%d set)"):format(marks))
+local under = {}
+for _, icon in ipairs(ns.HubIcons("Style")) do
+	if ns.TestLineOf("Style", icon.name) then under[#under + 1] = icon.name end
+end
+Check(#under == 0, "Style one short line, no band or page lines under it: " .. table.concat(under, ", "))
+for _, page in ipairs({ "Style General", "Style Themes", "Unit Style", "Tint Style", "Card Styles" }) do
+	Check(not ns.TestPageLeftOut(page), page .. ": not taken for a left-out part")
+	Open(page)
+	local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas(page)
+	local hub = canvas and canvas:GetParent()
+	hub = hub and hub:GetParent()
+	local styleBar = hub and hub.pageBar
+	if styleBar then styleBar.Paint() end
+	local path = styleBar and Shown(styleBar) or "none"
+	Check(path:find("^Cinematic > " .. (L["Style"] or "Style") .. " > ") ~= nil, page .. " opens, its path: " .. path)
+end
+local function HubOf(page)
+	for _, icon in ipairs(ns.HubIcons("UI Manager")) do
+		if icon.name == page then return icon end
+	end
+end
+local combatIcon = HubOf("Combat Text Style")
+Check(combatIcon ~= nil, "Combat Text: an Interface icon")
+Check(combatIcon and combatIcon.band == "Info", "in the Info band: " .. tostring(combatIcon and combatIcon.band))
+Check(HubOf("Self Text Style") == nil, "Text on You: no icon of its own (a tab)")
+local inStyle = {}
+for _, icon in ipairs(ns.HubIcons("Style")) do
+	if icon.name == "Combat Text Style" or icon.name == "Self Text Style" then inStyle[#inStyle + 1] = icon.name end
+end
+Check(#inStyle == 0, "neither left in the Style hub: " .. table.concat(inStyle, ", "))
+Open("Combat Text Style")
+local ctCanvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Combat Text Style")
+local ctHub = ctCanvas and ctCanvas:GetParent()
+ctHub = ctHub and ctHub:GetParent()
+if ctHub and ctHub.pageBar then
+	ctHub.pageBar.Paint()
+	local path = Shown(ctHub.pageBar)
+	Check(path == "Cinematic > " .. (L["Interface"] or "Interface") .. " > Info > " .. (L["Combat Text"] or "Combat Text"),
+		"Combat Text's path: " .. path)
+end
+local ctTabs = ctCanvas and ctCanvas.content and ctCanvas.content.pageTabs
+if client == "retail" then
+	Check(ctTabs == nil, "retail: no Text on You, no tabs")
+else
+	Check(ctTabs ~= nil and #ctTabs.frames == 2, ("Forever: Combat Text and Text on You tabs (%s)"):format(
+		tostring(ctTabs and #ctTabs.frames)))
+	Open("Self Text Style")
+	local selfCanvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Self Text Style")
+	local selfTabs = selfCanvas and selfCanvas.content and selfCanvas.content.pageTabs
+	Check(selfTabs ~= nil and #selfTabs.frames == 2, "Text on You has the same two tabs")
+end
+Open("")
+local main = ns.settingsCanvases and ns.settingsCanvases.Cinematic
+local themeLink = main and main.content and main.content.themeLink
+if not themeLink then
+	for _, canvas in pairs(ns.settingsCanvases or {}) do
+		if canvas.content and canvas.content.themeLink then themeLink = canvas.content.themeLink end
+	end
+end
+Check(themeLink ~= nil, "the Cinematic page has a Theme button")
+if themeLink then
+	if ns.RefreshOptions then ns.RefreshOptions() end
+	local text = themeLink:GetText() or ""
+	Check(text:find("»") ~= nil and text ~= "", "it names the theme: " .. text)
+	local ok, err = pcall(themeLink:GetScript("OnClick"), themeLink, "LeftButton")
+	Check(ok, "a click opens Themes" .. (ok and "" or (": " .. tostring(err))))
+end
+
 print(("pagebar %s: %d fail"):format(client, failed))
 print(failed == 0 and "ALL PASS" or "FAILED")
 os.exit(failed == 0 and 0 or 1)

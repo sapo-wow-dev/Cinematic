@@ -83,10 +83,25 @@ local function MoveChoices()
 	}
 end
 
+-- The Combat Text icon's two tabs (Interface > Info, 2026-12-05, the user's
+-- Option A): Combat Text, the numbers over heads, and Text on You, yours beside
+-- you. Text on You is WoW Forever only (SelfTextPage.lua): on retail no tabs,
+-- the title stays where it was. title: the page's, put under them.
+function ns.CombatTextTabs(content, title, picked)
+	if ns.isRetail or not ns.CreateSelfTextStylePanel then return end
+	local panel = ns.PageTabs(content, {
+		{ L["Combat Text"], "Combat Text Style", L["Your damage and healing numbers, over heads."] },
+		{ L["Text on You"], "Self Text Style", L["Your floating combat text, drawn beside you."] },
+	}, picked)
+	title:ClearAllPoints()
+	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
+end
+
 function ns.CreateCombatTextStylePanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L["Combat Text Style"])
 	title:SetPoint("TOPLEFT", 16, -16)
+	ns.CombatTextTabs(content, title, 1)
 	local intro = kit.PageIntro(content, title,
 		L["Shows damage and healing numbers of our own in place of the game's."])
 
