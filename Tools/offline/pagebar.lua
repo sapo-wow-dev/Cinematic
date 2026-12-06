@@ -183,19 +183,32 @@ if helpBar then
 end
 
 -- Keybinds: a tab of the Cinematic page's Settings since 2026-12-05 ("keybinds
--- could go in a tab after general?"), its old tabs headings with a switch each.
+-- could go in a tab after general?"); each section a folder tab of its own
+-- since 2026-12-06 ("make each section in keybinds a tab"; headings between),
+-- one shown at a time, each tab its section's container (tabOn:Keybinds:<n>,
+-- right-click flips it).
 Check(ns.settingsCanvases.Keybinds == nil, "Keybinds no page of its own")
 Open("Keybinds")
 if ns.MakeKeybindsBody then ns.MakeKeybindsBody() end
 local sections = ns.keybindSections or {}
 Check(#sections >= 3, ("its sections made: %d"):format(#sections))
-local heads, switches = 0, 0
+local tabs, flips = 0, 0
 for _, section in ipairs(sections) do
-	if section.head and section.head.text and section.head.text:GetText() == section.tab then heads = heads + 1 end
-	if section.head and section.head.switch then switches = switches + 1 end
+	local tab = section.tabButton
+	if tab and tab:GetText() == section.tab then tabs = tabs + 1 end
+	if tab and tab.flipKey == ("tabOn:Keybinds:%d"):format(section.index) then flips = flips + 1 end
 end
-Check(heads == #sections and heads > 0, ("each under its heading: %d of %d"):format(heads, #sections))
-Check(switches == #sections, ("each heading with its switch: %d of %d"):format(switches, #sections))
+Check(tabs == #sections and tabs > 0, ("a tab each, named for it: %d of %d"):format(tabs, #sections))
+Check(flips == #sections, ("each tab its section's container (tabOn:Keybinds:<n>): %d of %d"):format(flips, #sections))
+local shownOk = true
+for want = 1, math.min(#sections, 3) do
+	if ns.PickKeybindsSection then ns.PickKeybindsSection(want) end
+	for n, section in ipairs(sections) do
+		if section.body:IsShown() ~= (n == want) then shownOk = false end
+	end
+end
+Check(shownOk and ns.PickKeybindsSection ~= nil, "a tab picked: its section shown, no other")
+if ns.PickKeybindsSection then ns.PickKeybindsSection(1) end
 -- Style: one short line since 2026-12-05 ("could we hide style from the left
 -- nav"; hidden with redirectCategory cost gamepad blocked lines, stylelinepad):
 -- its line kept, never marked, no band or page lines under it; its pages

@@ -32,12 +32,11 @@ end
 local leaveOut = saved == "out"
 local lines = {} -- name -> { parent name }
 local opened = {}
-local points = setmetatable({}, { __mode = "k" }) -- frame -> its first SetPoint's { rel, x }
+local points = setmetatable({}, { __mode = "k" }) -- frame -> its last SetPoint's { rel, x }
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(wow)
 	local setPoint = wow.Methods.SetPoint
 	wow.Methods.SetPoint = function(self, point, rel, relPoint, x, ...)
-		if not points[self] and type(rel) == "table" then points[self] = { rel = rel, x = tonumber(x) or 0 } end
-		if setPoint then return setPoint(self, point, rel, relPoint, x, ...) end
+		if type(rel) == "table" then points[self] = { rel = rel, x = tonumber(x) or 0 } end		if setPoint then return setPoint(self, point, rel, relPoint, x, ...) end
 	end
 	rawset(_G, "CinematicDB", leaveOut and { loadVisions = false, loadAtmosphere = false, loadQoL = false } or nil)
 	local ids = 0
@@ -118,6 +117,13 @@ local opened0 = #opened
 if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
 local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
 Check(main and main.leftOut ~= nil, "the Cinematic page made")
+-- (2026-12-06, the user: "remove the gap" before the Settings tab, set 18 px
+-- apart. Now as every other tab: 3 px after the one before it, a shown one.)
+local settingsTab = main and main.settingsTab
+local at = settingsTab and points[settingsTab]
+Check(at and at.x == 3 and at.rel ~= nil and at.rel:IsShown(),
+	("the Settings tab 3 px after a shown tab: x %s, after a shown one %s"):format(
+	tostring(at and at.x), tostring(at and at.rel and at.rel:IsShown())))
 local leftOut = {}
 for _, each in ipairs(main and main.leftOut or {}) do leftOut[#leftOut + 1] = each[1] end
 if leaveOut then
