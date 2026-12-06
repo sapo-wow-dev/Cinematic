@@ -99,7 +99,8 @@ local onBox = 0
 for _, star in ipairs(stars) do
 	if star.box and star.box.favoriteStar == star and star:GetParent() == star.box:GetParent() then onBox = onBox + 1 end
 end
-Check("stars made, each left of its search box", #stars > 10 and onBox == #stars, #stars .. " stars, " .. onBox .. " on a box")
+-- (One hub fewer since 2026-12-05, Wheels a band of Quality of Life: 10 now.)
+Check("stars made, each left of its search box", #stars >= 10 and onBox == #stars, #stars .. " stars, " .. onBox .. " on a box")
 -- Each star placed from its box's drawn border (its Left piece when the box
 -- has one; the real gap, 4 to 8 px, is measured in game: /cine debug favorites).
 local spaced = 0

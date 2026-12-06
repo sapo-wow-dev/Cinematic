@@ -29,12 +29,17 @@ local update = arg[1] == "--update"
 local RUNS = {
 	{ "forever", "Cinematic.toc" }, { "retail", "Cinematic.toc" },
 	{ "forever", "CinematicDev.toc" }, { "retail", "CinematicDev.toc" },
+	-- (Played as a hunter: the Hunter page is made for hunters only since
+	-- 2026-12-05, and the stand-in is a warrior. Its settings not kept.)
+	{ "forever", "Cinematic.toc", "HUNTER" },
 }
 
--- One run (lua5.1 check.lua <client> <toc>): its lines, tab-separated.
+-- One run (lua5.1 check.lua <client> <toc> [class]): its lines, tab-separated.
 if arg[1] and not update then
-	local client, toc = arg[1], arg[2]
-	local ns, wow = dofile("Tools/offline/load.lua")(client, toc)
+	local client, toc, class = arg[1], arg[2], arg[3]
+	local ns, wow = dofile("Tools/offline/load.lua")(client, toc, class and function()
+		UnitClass = function() return class:lower(), class end -- luacheck: ignore 121
+	end or nil)
 	for _, warning in ipairs(wow.warnings) do
 		-- (The minimap button compares the stand-in's numbers: not the addon's.)
 		if not warning:find("^PLAYER_LOGIN: MinimapButton") then print("problem\t" .. warning) end
@@ -1534,7 +1539,8 @@ end
 local looked, absent, nowhere, used, settings = {}, {}, {}, {}, { forever = {}, retail = {} }
 for _, run in ipairs(RUNS) do
 	local where = run[1] .. " (" .. run[2] .. ")"
-	local pipe = io.popen(("%s Tools/offline/check.lua %s %s 2>&1"):format(LUA, run[1], run[2]))
+	local pipe = io.popen(("%s Tools/offline/check.lua %s %s %s 2>&1"):format(LUA, run[1], run[2], run[3] or ""))
+	if run[3] then where = where:sub(1, -2) .. ", " .. run[3] .. ")" end
 	for line in pipe:lines() do
 		local kind, a, b = line:match("^(%a+)\t([^\t]*)\t?(.*)$")
 		if kind == "problem" then
@@ -1553,7 +1559,7 @@ for _, run in ipairs(RUNS) do
 		elseif kind == "used" then
 			used[a] = true
 		elseif kind == "settings" then
-			table.insert(settings[run[1]], a)
+			if not run[3] then table.insert(settings[run[1]], a) end -- (a class's run: the client's runs keep them)
 		else
 			Problem(where .. ": " .. line)
 		end

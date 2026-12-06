@@ -96,12 +96,14 @@ if leaveOut then
 	end
 	Check(#stray == 0, ("no line hung loose (a left-out one's): %s; not made: %s"):format(
 		#stray > 0 and table.concat(stray, ", ") or "none", table.concat(hidden, ", ")))
-	Check(style ~= nil and Under(style) > 0, ("Style's line and its %d under it still made"):format(style and Under(style) or 0))
+	-- (Style one short line since 2026-12-05: nothing under it.)
+	Check(style ~= nil, ("Style's line still made (%d under it)"):format(style and Under(style) or 0))
 else
 	Check(#hidden == 0, ("all loaded: every line made (%d not: %s)"):format(#hidden, table.concat(hidden, ", ")))
 	Check(visions ~= nil and Under(visions) > 0 and atmosphere ~= nil,
 		("Visions' line (%d under it) and Atmosphere's made"):format(visions and Under(visions) or 0))
-	Check(qol ~= nil and wheels ~= nil, ("Quality of life's line and Wheels' made (QoL %s, Wheels %s)"):format(
+	-- (Wheels a band of Quality of Life since 2026-12-05: no line of its own.)
+	Check(qol ~= nil and wheels == nil, ("Quality of life's line made, no Wheels line (QoL %s, Wheels %s)"):format(
 		tostring(qol ~= nil), tostring(wheels ~= nil)))
 end
 

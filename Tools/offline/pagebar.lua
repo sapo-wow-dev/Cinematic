@@ -9,7 +9,11 @@
 -- exit 1 on any FAIL.
 -- luacheck: push ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
-local ns = dofile("Tools/offline/load.lua")(client)
+-- (... pagebar.lua forever HUNTER: played as that class, for the Hunter page.)
+local asClass = arg and arg[2]
+local ns = dofile("Tools/offline/load.lua")(client, nil, asClass and function()
+	UnitClass = function() return asClass:lower(), asClass end
+end or nil)
 local failed = 0
 local function Check(ok, text)
 	print((ok and "PASS " or "FAIL ") .. text)
@@ -43,7 +47,7 @@ local uiHub = ns.settingsCanvases and ns.settingsCanvases.Nameplates and ns.sett
 uiHub = uiHub and uiHub:GetParent()
 local bar = uiHub and uiHub.pageBar
 Check(bar ~= nil, "the Interface hub has its top line")
-for _, hub in ipairs({ "UI Manager", "Visions", "Style", "Camera", "Quality of life", "Wheels" }) do
+for _, hub in ipairs({ "UI Manager", "Visions", "Style", "Camera", "Quality of life" }) do
 	local shown = 0
 	for _, icon in ipairs(ns.HubIcons(hub)) do
 		if icon.frame:IsShown() then shown = shown + 1 end
@@ -273,6 +277,79 @@ if themeLink then
 	Check(text:find("»") ~= nil and text ~= "", "it names the theme: " .. text)
 	local ok, err = pcall(themeLink:GetScript("OnClick"), themeLink, "LeftButton")
 	Check(ok, "a click opens Themes" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- Quality of Life (2026-12-05): Wheels a band of it, its own hub (a second
+-- line in the left list) gone; the old name Wheels opens the Master Wheel. The
+-- Hunter page only on hunters (WoW Forever: none on retail).
+local hubList = ("," .. table.concat(ns.HubNames(), ",") .. ","):gsub(" ", "_")
+Check(not hubList:find(",Wheels,"), "no Wheels hub of its own: " .. hubList)
+local wheelPages = 0
+for _, icon in ipairs(ns.HubIcons("Quality of life")) do
+	if icon.band == (L["Wheels"] or "Wheels") then wheelPages = wheelPages + 1 end
+end
+Check(wheelPages >= 6, ("Quality of Life's Wheels band: %d wheel pages"):format(wheelPages))
+Check(ns.TestLineOf("Quality of life", "Master wheel") == nil, "no line of its own under Quality of Life")
+Open("Wheels")
+local master = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Master wheel")
+local qolHub = master and master:GetParent()
+qolHub = qolHub and qolHub:GetParent()
+if qolHub and qolHub.pageBar then
+	qolHub.pageBar.Paint()
+	local path = Shown(qolHub.pageBar)
+	local want = ("Cinematic > %s > %s > %s"):format(L["Quality of Life"] or "Quality of Life", L["Wheels"] or "Wheels",
+		L["Master Wheel"] or "Master Wheel")
+	Check(path == want, "the old name Wheels opens the Master Wheel: " .. path)
+else
+	Check(false, "the old name Wheels opens the Master Wheel: no top line")
+end
+local class = select(2, UnitClass("player"))
+local hunterPage = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Hunter") ~= nil
+local wantHunter = client ~= "retail" and (class or "HUNTER") == "HUNTER"
+Check(hunterPage == wantHunter, ("Hunter page made %s on a %s (%s wanted)"):format(tostring(hunterPage),
+	tostring(class), tostring(wantHunter)))
+
+-- The Cinematic page (2026-12-06, the user's "same search as the newly made
+-- one"): the other pages' search icon and "..." at its top right, Reset addon
+-- left of them; no box on its tab row, no Reset page button. Its "...": no
+-- Add to Favorites (never a favorite), Reset page on the Settings tab only.
+if ns.OpenCineModeOverview then ns.OpenCineModeOverview() end
+local cine = ns.settingsCanvases and ns.settingsCanvases.CineMode
+local cineBar = cine and cine.pageBar
+Check(cineBar ~= nil, "the Cinematic page has its top line")
+if cineBar then
+	local box = ns.mainSearchBox
+	-- (The stand-in keeps no points: Reset addon's recorded as it's placed. Its
+	-- page shown: the stand-in leaves earlier pages "visible", so it's said.)
+	local rel
+	local keptPoint = cine.resetAddon.SetPoint
+	cine.resetAddon.SetPoint = function(self, point, to, ...)
+		rel = to
+		return keptPoint(self, point, to, ...)
+	end
+	local keptShown = ns.ShownOptionsPage
+	ns.ShownOptionsPage = function() return "CineMode" end
+	cine.placeHeader()
+	Check(cineBar.find:IsShown() and not box:IsShown() and box == cineBar.box,
+		"its search: the icon, the box (all settings) put away")
+	Check(rel == cineBar.find and cine.profileLabel:IsShown(), "Reset addon left of the search icon, the profile shown")
+	Check(not cine.resetButton:IsShown(), "no Reset page button")
+	local items = Items(cineBar)
+	Check(not Has(items, L["Add to Favorites"]) and not Has(items, L["Reset page..."]),
+		"the first tab's menu: no Add to Favorites, no Reset page: " .. table.concat(items, ", "))
+	ns.ShowKeybindsTab()
+	items = Items(cineBar)
+	Check(Has(items, L["Reset page..."]) and not Has(items, L["Add to Favorites"]) and not cine.resetButton:IsShown(),
+		"the Settings tab's menu: Reset page, no Add to Favorites, still no button: " .. table.concat(items, ", "))
+	cineBar.OpenSearch()
+	Check(box:IsShown() and not cineBar.find:IsShown() and (rel == box or rel == box.Left)
+		and not cine.profileLabel:IsShown(), "search opened: the box in the icon's place, Reset addon left of it, the profile hidden")
+	box:SetText("")
+	cineBar.ShutSearch()
+	Check(not box:IsShown() and cineBar.find:IsShown() and rel == cineBar.find and cine.profileLabel:IsShown(),
+		"shut: the icon back, Reset addon and the profile back")
+	cine.resetAddon.SetPoint = keptPoint
+	ns.ShownOptionsPage = keptShown
 end
 
 print(("pagebar %s: %d fail"):format(client, failed))

@@ -602,6 +602,54 @@ local function StyleLine(r)
 	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
 end
 
+-- Quality of Life (2026-12-05, "do the hunter page and wheels band"): Wheels
+-- a band of it, no hub or line of its own; the old name Wheels opens the
+-- Master Wheel there, the Quality of Life line lit, nothing under it. The
+-- Hunter page only on a hunter.
+local function QolBand(r)
+	if not (ns.OpenOptions and ns.TestLineCategory and ns.HubIcons) then
+		return r:Skip("the settings' test calls aren't there (reload?)")
+	end
+	local L = ns.L
+	local panel = _G.SettingsPanel
+	local qol = ns.TestLineCategory("Quality of life")
+	ns.OpenOptions("Wheels")
+	r:Sleep(0.8)
+	local bar = BarOf("Master wheel")
+	local path = bar and PathText(bar) or "no top line"
+	local want = ("%s > %s > %s > %s"):format(L["Cinematic"], L["Quality of Life"], L["Wheels"], L["Master Wheel"])
+	r:Verdict(path == want, ("the old name Wheels opens the Master Wheel: %s (want %s)"):format(path, want))
+	local current = panel and panel.GetCurrentCategory and panel:GetCurrentCategory()
+	r:Verdict(qol ~= nil and current == qol, "the Quality of Life line lit")
+	local list = panel and panel.GetCategoryList and panel:GetCategoryList()
+	local listed, under = false, {}
+	for _, element in ipairs(list and list.elementList or {}) do
+		local category = element.data and element.data.category
+		if category == qol then listed = true end
+		if category and category.GetParentCategory and category:GetParentCategory() == qol then
+			under[#under + 1] = category.GetName and category:GetName() or "?"
+		end
+	end
+	r:Verdict(listed and #under == 0, ("Quality of Life one line (%s), none under it: %s"):format(tostring(listed),
+		#under == 0 and "none" or table.concat(under, ", ")))
+	local wheels, hunterIcon = 0, false
+	for _, icon in ipairs(ns.HubIcons("Quality of life")) do
+		if icon.band == L["Wheels"] then wheels = wheels + 1 end
+		if icon.name == "Hunter" then hunterIcon = true end
+	end
+	r:Verdict(wheels >= 6, ("its Wheels band: %d wheels"):format(wheels))
+	local _, class = UnitClass("player")
+	local wantHunter = not ns.isRetail and class == "HUNTER"
+	r:Verdict(hunterIcon == wantHunter, ("Hunter icon %s on a %s (%s wanted)"):format(tostring(hunterIcon),
+		tostring(class), tostring(wantHunter)))
+	local over = bar and BarOverlaps(bar) or {}
+	r:Verdict(#over == 0, "its top line overlaps nothing: " .. (#over == 0 and "none" or table.concat(over, "; ")))
+	if ns.padTestBox then ns.padTestBox:Hide() end
+	r:Shot("Quality of Life at the Master Wheel, its Wheels band")
+	if ns.padTestBox then ns.padTestBox:Show() end
+	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
+end
+
 ns.TestKit.Define({
 	name = "favstars",
 	key = "favStarsTest",
@@ -612,6 +660,12 @@ ns.TestKit.Define({
 	gamepad = false, -- (the mouse's settings window: the page menu and the hub's list are clicked)
 	files = { "UI/Favorites.lua", "Options.lua" },
 	finish = function()
+		-- (Quality of Life loaded for step 5 by step 4: left out again, as you had
+		-- it, from your next reload on.)
+		if CinematicDB and CinematicDB.favStarsQolWas ~= nil then
+			CinematicDB.loadQoL = CinematicDB.favStarsQolWas
+			CinematicDB.favStarsQolWas = nil
+		end
 		if not run then return end
 		PutBack(run.name, run.undo)
 		if run.r.index and run.r.index <= #run.r.steps then Summary("stopped") end
@@ -637,6 +691,21 @@ ns.TestKit.Define({
 			handsOff = true, run = HelpCommunity },
 		{ key = "styleline", title = "Style: no left-list line, Combat Text in Interface, the Theme button",
 			handsOff = true, run = StyleLine },
+		-- (Quality of Life left out (qea63: loadQoL false from loadparts runs): no
+		-- line or band to look at. Loaded for the next step, one Reload; put back at
+		-- the end. Its own step: a reload picks up at the step after the one asking.)
+		{ key = "qolload", title = "Quality of Life loaded (one Reload if it's left out)", run = function(r)
+			if ns.ModuleLoaded("qol") then return r:Pass("Quality of Life loaded already") end
+			if CinematicDB.favStarsQolWas == nil then CinematicDB.favStarsQolWas = CinematicDB.loadQoL end
+			CinematicDB.loadQoL = true
+			return r:WaitFor("Click Reload: Quality of Life loaded for the next step, left out again at the end.",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "qolband", title = "Quality of Life: Wheels its band, the Hunter page on hunters only",
+			handsOff = true, run = function(r)
+				if not ns.ModuleLoaded("qol") then return r:Skip("Quality of Life left out: step 4's reload didn't happen") end
+				return QolBand(r)
+			end },
 	},
 })
 

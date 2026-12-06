@@ -483,7 +483,7 @@ ns.WhyProvider("qol", "Quality of Life", nil, function()
 		return { { label = L["Quality of Life"], rows = { { key = "qol:loaded", title = L["Quality of Life isn't loaded"],
 			status = "off", reasons = { why }, main = why, settingsPage = "General" } } } }
 	end
-	return { HubSection("Quality of life", "Quality of Life"), HubSection("Wheels", "Wheels") }
+	return { HubSection("Quality of life", "Quality of Life") } -- (its Wheels band too since 2026-12-05)
 end, "interface")
 
 -- Coverage ----------------------------------------------------------------
@@ -493,7 +493,7 @@ end, "interface")
 -- what it's for (WHEN); every camera with one (CAM_WHEN); and every hub on
 -- some tab (WHY_HUBS: the Interface hub's are the frames' rows; Style's
 -- looks, Help & Community's and the dev copy's do nothing to explain).
-local SWITCH_HUBS = { "Camera", "Visions", "Atmosphere", "Quality of life", "Wheels" }
+local SWITCH_HUBS = { "Camera", "Visions", "Atmosphere", "Quality of life" } -- (Wheels in it since 2026-12-05)
 local WHY_HUBS = { ["UI Manager"] = true, Addons = true, Style = true, Help = true, Dev = true } -- (Community in Help since 2026-12-05)
 for _, hub in ipairs(SWITCH_HUBS) do WHY_HUBS[hub] = true end
 function ns.WhyCoverage()

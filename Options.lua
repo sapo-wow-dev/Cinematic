@@ -2905,7 +2905,7 @@ local menu = { order = { "Profiles", "UI Manager", "Addons", "Visions", "Style",
 -- Unloaded tab instead (ns.OpenOptions), where it's loaded again.
 ns.PART_HUBS = { { part = "visions", hub = "Visions" }, { part = "style", hub = "Style" },
 	{ part = "atmosphere", hub = "Atmosphere" }, { part = "cameras", hub = "Camera" },
-	{ part = "qol", hub = "Quality of life" } } -- (Wheels under it: hidden with it)
+	{ part = "qol", hub = "Quality of life" } } -- (its Wheels band too)
 menu.hidden = {} -- (key -> true: a line not made, a left-out part's or one under it)
 -- Whether a line's page is a left-out part's (its hub, or a line under it).
 function menu.LeftOut(key, parent)
@@ -2978,8 +2978,7 @@ do
 	-- while the page shown is it or one under it. The game's list: a
 	-- category's SetExpanded (the list shows it once the game makes it again). (Its names unchecked on
 	-- each client: /cine log says what it found, once.)
-	menu.parentOf, menu.fold = {}, { ["UI Manager"] = true, Visions = true, Style = true, ["Quality of life"] = true,
-		Wheels = true }
+	menu.parentOf, menu.fold = {}, { ["UI Manager"] = true, Visions = true, Style = true, ["Quality of life"] = true }
 	local logged
 	-- Never in a fight (2026-11-20): the list made again from our code then has
 	-- every line call the gamepad UI's cursor code, blocked in fights (Forever:
@@ -3518,12 +3517,14 @@ function menu.MakePageBar(parent, box, opts)
 		box:Show()
 		box:SetFocus()
 		PlaceStar()
+		if opts.searchMoved then opts.searchMoved() end -- (the Cinematic page's header)
 	end
 	function bar.ShutSearch()
 		box:ClearFocus()
 		box:Hide()
 		find:Show()
 		PlaceStar()
+		if opts.searchMoved then opts.searchMoved() end
 	end
 	find:SetScript("OnClick", bar.OpenSearch)
 	box:HookScript("OnEditFocusLost", function(self)
@@ -3942,12 +3943,24 @@ do
 			{ "Card Sounds", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", forget = true },
 			{ "Wind Guide", "Interface\\Icons\\Spell_Nature_Cyclone", dev = true },
 		} },
-		{ name = "Quality of life", label = "Quality of Life", colors = { Helpers = { 0.3, 0.7, 0.5 } }, pages = {
+		-- (Wheels: a band of its own here since 2026-12-05, the user, "do the ...
+		-- wheels band": its own hub under this one till then, a second line in
+		-- the left list. WheelsPage.lua's pages, ids kept; the master wheel first.)
+		{ name = "Quality of life", label = "Quality of Life", colors = { Helpers = { 0.3, 0.7, 0.5 },
+			Wheels = { 0.65, 0.45, 0.9 } }, pages = {
 			{ "General", "Interface\\Icons\\INV_Misc_Bag_07" },
 			{ "Fishing", "Interface\\Icons\\Trade_Fishing", section = "Helpers" },
 			{ "Hunter", "Interface\\Icons\\INV_Weapon_Bow_07", section = "Helpers" },
 			{ "Druid", "Interface\\Icons\\Ability_Druid_CatForm", section = "Helpers" }, -- (Druid.lua)
 			{ "Keyboard Map", "Interface\\Icons\\INV_Misc_Note_06", section = "Helpers" }, -- (KeyboardMap.lua)
+			{ "Master wheel", "Interface\\Icons\\Spell_Nature_WispSplode", label = "Master Wheel", section = "Wheels" },
+			{ "Your wheels", "Interface\\Icons\\INV_Misc_Note_01", label = "Your Wheels", section = "Wheels" },
+			{ "Camera wheel", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Camera Wheel", section = "Wheels" },
+			{ "Menu wheel", "Interface\\Icons\\INV_Misc_Gear_01", label = "Menu Wheel", section = "Wheels" },
+			{ "Marker wheel", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", label = "Marker Wheel", section = "Wheels" },
+			{ "Ground marker wheel", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_6", label = "Ground Marker Wheel",
+				section = "Wheels" },
+			{ "Vision wheel", "Interface\\Icons\\Ability_EyeOfTheOwl", label = "Vision Wheel", section = "Wheels" },
 		} },
 		-- (Everything about other addons, listed after Interface. General:
 		-- CreateQualityPanel's end, only with one of its addons loaded;
@@ -3962,17 +3975,6 @@ do
 			-- (FrameLinks.lua's: every frame's Addon Reveal Link tab, one page, 2026-11-17)
 			{ "Addon Links", "Interface\\Icons\\INV_Misc_Gear_08", label = "Links" },
 			{ "Addon Conflicts", "Interface\\Icons\\Ability_Warrior_Disarm", label = "Conflicts" },
-		} },
-		-- (WheelsPage.lua's pages; listed under Quality of life. The master wheel first, plain; the wheels it opens on a band.)
-		{ name = "Wheels", under = "Quality of life", colors = { Wheels = { 0.65, 0.45, 0.9 } }, pages = {
-			{ "Master wheel", "Interface\\Icons\\Spell_Nature_WispSplode", label = "Master Wheel" },
-			{ "Your wheels", "Interface\\Icons\\INV_Misc_Note_01", label = "Your Wheels" },
-			{ "Camera wheel", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Camera Wheel", section = "Wheels" },
-			{ "Menu wheel", "Interface\\Icons\\INV_Misc_Gear_01", label = "Menu Wheel", section = "Wheels" },
-			{ "Marker wheel", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", label = "Marker Wheel", section = "Wheels" },
-			{ "Ground marker wheel", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_6", label = "Ground Marker Wheel",
-				section = "Wheels" },
-			{ "Vision wheel", "Interface\\Icons\\Ability_EyeOfTheOwl", label = "Vision Wheel", section = "Wheels" },
 		} },
 		-- Help & Community (2026-12-05, the user: "combine community and help"):
 		-- where to read up and report a problem, the tools for when something
@@ -6087,11 +6089,34 @@ local function CreateRevealPanel()
 	tabsPanel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
 	tabsPanel:SetHeight(1) -- (just its top edge, a line under the tabs)
 
-	-- (Search over all of Cinematic's settings, at the right of the tabs.)
+	-- (Search over all of Cinematic's settings. Since 2026-12-06 (the user's
+	-- "same search as the newly made one") the other pages' top right: a
+	-- search icon, the box in its place while open, and "..." (Favorites,
+	-- Reset page on the Settings tab), Reset addon left of them; no longer a
+	-- box on the tab row, under the CineMode banner. Fields on canvas, not
+	-- locals: MakeBody is near Lua's 200.)
 	local searchBox = CreateSearch(canvas, content)
 	ns.mainSearchBox = searchBox -- (Tools/offline/lazysearch.lua)
 	searchBox:SetWidth(200)
-	searchBox:SetPoint("BOTTOMRIGHT", tabsPanel, "TOPRIGHT", -4, 4)
+	canvas.pageBar = menu.MakePageBar(content, searchBox, { anchor = { "TOPRIGHT", content, "TOPRIGHT", -16, -12 },
+		reset = function()
+			return picked == SETTINGS_TAB and not canvas.noReset and pageKeys[content] ~= nil and content or nil
+		end, left = 16, top = -19, searchMoved = function() canvas.placeHeader() end })
+	-- (Reset addon left of the icon, or of the box while it's open; the
+	-- profile's name hidden then, the line too short for both.)
+	canvas.resetAddon, canvas.profileLabel, canvas.versionLabel = resetAddon, profileLabel, versionLabel -- (the tests')
+	function canvas.placeHeader()
+		local open = searchBox:IsShown()
+		resetAddon:ClearAllPoints()
+		resetAddon:SetPoint("RIGHT", open and (searchBox.Left or searchBox) or canvas.pageBar.find, "LEFT", open and -14 or -8, 0)
+		profileLabel:SetShown(not open)
+	end
+	canvas.placeHeader()
+	-- (The Reset page button never shown: its click is the menu's.)
+	if canvas.resetButton then
+		canvas.resetButton:HookScript("OnShow", canvas.resetButton.Hide)
+		canvas.resetButton:Hide()
+	end
 
 	-- (No title on the Settings tab, 2026-11-17: its own tabs start the page.
 	-- This empty frame is where they and Reset page hang.)
@@ -7017,8 +7042,8 @@ local function CreateRevealPanel()
 		canvas.favHost:SetShown(i == SETTINGS_TAB + 1)
 		sectionNote:SetShown(i < SETTINGS_TAB)
 		title:SetShown(i == SETTINGS_TAB)
-		-- (Reset page: the Settings tab's alone, the only one with settings.)
-		if canvas.resetButton then canvas.resetButton:SetShown(i == SETTINGS_TAB) end
+		-- (Reset page: the Settings tab's alone, the only one with settings; in
+		-- "..." since 2026-12-06, canvas.pageBar's reset.)
 		if i < SETTINGS_TAB and ns.Flag(canvas:IsVisible()) then FillOverview() end
 		if i == SETTINGS_TAB then SubShown() end
 		FitContentHeight(content)
@@ -7029,14 +7054,6 @@ local function CreateRevealPanel()
 		PickTab(SETTINGS_TAB + 1)
 	end
 	PickTab(picked)
-	-- (Reset page down beside the title, out of the header's line, where
-	-- Reset addon is; shown on the Settings tab only.)
-	if canvas.resetButton then
-		canvas.resetButton:ClearAllPoints()
-		canvas.resetButton:SetPoint("RIGHT", content, "RIGHT", -16, 0)
-		canvas.resetButton:SetPoint("TOP", title, "TOP", 0, 4)
-		canvas.resetButton:SetShown(picked == SETTINGS_TAB)
-	end
 
 	canvas:SetScript("OnShow", PageShown(function()
 		Refresh()
@@ -11264,9 +11281,10 @@ local function CreateQualityPanel()
 	-- (Quality of life's first page: "General" there.)
 	RegisterSubpage(canvas, "General")
 
-	-- (Not on retail, which has no ammo. Shown on every class; HunterAmmo.lua
-	-- only runs on hunters.)
-	if not ns.isRetail then
+	-- (Not on retail, which has no ammo. Hunters only since 2026-12-05 (the
+	-- user, "do the hunter page"), as Druid's: HunterAmmo.lua only runs on
+	-- hunters. A class the game doesn't say yet keeps the page.)
+	if not ns.isRetail and (select(2, UnitClass("player")) or "HUNTER") == "HUNTER" then
 		canvas, content = CreateScrollPage()
 		title = Label(content, "GameFontNormalLarge", L["Hunter"])
 		title:SetPoint("TOPLEFT", 16, -16)
@@ -22739,7 +22757,8 @@ end
 -- (retail, in a fight), it opens when the fight ends.
 -- (Pages that went into others: their old names, for links and saved ones.)
 local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Card Vision", ["Cards"] = "Card Vision", ["Combat Style"] = "Card Style",
-	["Story Style"] = "Card Style", ["Community"] = "New features" } -- (Community: in Help & Community, 2026-12-05)
+	["Story Style"] = "Card Style", ["Community"] = "New features", -- (Community: in Help & Community, 2026-12-05)
+	["Wheels"] = "Master wheel" } -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
 -- A settings page's canvas by its name (RegisterSubpage's), for the test
 -- commands that open and read pages (StyleSixTest.lua).
 function ns.SettingsPageCanvas(name) return subpages[name] or (ns.settingsCanvases and ns.settingsCanvases[name]) end
