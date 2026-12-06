@@ -19,6 +19,7 @@
 -- key for it (a slot picked or its own key bound).
 local _, ns = ...
 local CreateFrame = ns.TimedFile("QoL/Druid.lua")
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
 
 local _, classAtLoad = UnitClass("player")
 if type(classAtLoad) == "string" and classAtLoad ~= "DRUID" then
@@ -215,3 +216,4 @@ watcher:SetScript("OnEvent", function(_, event)
 		Apply()
 	end
 end)
+end) -- (ns.Module "qol")

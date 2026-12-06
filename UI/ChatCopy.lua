@@ -6,6 +6,9 @@
 local ADDON_NAME, ns = ...
 local _, timedHook, C_Timer = ns.TimedFile("UI/ChatCopy.lua")
 local L = ns.L
+-- (Copy and history are Quality of Life's, Modules.lua, 2026-12-05: left
+-- out, none of this runs; the lines saved stay for when it's back.)
+ns.Module("qol", function()
 
 local BUTTON_SIZE = 16
 local ICON = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\Quill" -- (Media/make_quill.py)
@@ -672,3 +675,4 @@ function ns.ChatHistoryReport()
 	end
 	ns.Print(("  about %.1f KB in this character's saved file"):format(total / 1024))
 end
+end) -- (ns.Module "qol")

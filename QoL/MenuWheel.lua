@@ -14,6 +14,7 @@
 local ADDON_NAME, ns = ...
 local CreateFrame = ns.TimedFile("QoL/MenuWheel.lua")
 local L = ns.L
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
 
 -- Each button the game might have (in the bar's order, for a client whose
 -- buttons have no layoutIndex). The wheel shows the button's own art; our
@@ -571,3 +572,4 @@ function ns.MenuWheelPreview()
 	end
 	return list
 end
+end) -- (ns.Module "qol")

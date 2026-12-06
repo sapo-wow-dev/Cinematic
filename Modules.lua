@@ -191,7 +191,10 @@ do
 end
 
 -- name -> the CinematicDB key that leaves it out (false)
-local PARTS = { visions = "loadVisions", cameras = "loadCameras", style = "loadStyle", atmosphere = "loadAtmosphere" }
+-- (Quality of Life too since 2026-12-05, the user: "make quality of life a
+-- module": its pages and the Wheels under it, all their code.)
+local PARTS = { visions = "loadVisions", cameras = "loadCameras", style = "loadStyle", atmosphere = "loadAtmosphere",
+	qol = "loadQoL" }
 ns.MODULE_KEYS = PARTS
 
 -- What the rest of the addon asks a part as it plays, with that part left
@@ -244,6 +247,14 @@ ns.MODULE_STAND_INS = {
 		RestoreMusicVolume = function() if ns.db then ns.db.musicVolume = nil end end,
 		music = { managing = false, level = 0, volume = 1 },
 	},
+	-- (/cine keys and the chat debug commands: they say it's left out.)
+	qol = {
+		KeyboardMapSearch = function() ns.Print(ns.ModuleLeftOutLine("qol")) end,
+		KeyboardMapToggle = function() ns.Print(ns.ModuleLeftOutLine("qol")) end,
+		KeyboardMapDebug = function() ns.Print(ns.ModuleLeftOutLine("qol")) end,
+		ChatHistoryReport = function() ns.Print(ns.ModuleLeftOutLine("qol")) end,
+		ToggleChatCopyRaw = function() ns.Print(ns.ModuleLeftOutLine("qol")) return false end,
+	},
 }
 
 -- The game's key bindings (Bindings.xml) call some of a part's functions by
@@ -251,6 +262,7 @@ ns.MODULE_STAND_INS = {
 local KEY_STAND_INS = {
 	cameras = { "Cinematic_CameraWheel", "Cinematic_CustomTrigger", "Cinematic_ToggleShoulderCam" },
 	atmosphere = { "Cinematic_ToggleLetterbox" },
+	qol = { "Cinematic_KeyboardMap" }, -- (the wheels' keys click buttons that aren't made: nothing happens)
 }
 -- (The line a left-out part's key or command prints.)
 local LEFT_OUT_LINE = {
@@ -258,6 +270,7 @@ local LEFT_OUT_LINE = {
 	cameras = "Cameras aren't loaded (Camera > General > Load Cameras)",
 	style = "Style isn't loaded (Style > General > Load Style)",
 	atmosphere = "Atmosphere isn't loaded (Atmosphere > General > Load Atmosphere)",
+	qol = "Quality of Life isn't loaded (Cinematic > Settings > Unloaded)",
 }
 function ns.ModuleLeftOutLine(name)
 	local line = LEFT_OUT_LINE[name] or name
@@ -277,8 +290,9 @@ end
 -- make it untrue). Where the game puts its boxes, at the game's width (a
 -- long list wraps; widened to one line it didn't match the game's other
 -- boxes, the user 2026-11-22).
-local ASK_ORDER = { "visions", "cameras", "style", "atmosphere" }
-local ASK_NAMES = { visions = "Visions", cameras = "Cameras", style = "Style", atmosphere = "Atmosphere" }
+local ASK_ORDER = { "visions", "cameras", "style", "atmosphere", "qol" }
+local ASK_NAMES = { visions = "Visions", cameras = "Cameras", style = "Style", atmosphere = "Atmosphere",
+	qol = "Quality of Life" }
 ns.MODULES_RELOAD_POPUP = "CINEMATIC_LOAD_PARTS"
 local reasons, reasonOrder = {}, {} -- key -> { phrase, alone }; keys in the order asked
 local function PartsPhrases(L)

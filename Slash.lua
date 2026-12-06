@@ -2195,10 +2195,11 @@ local function HandleSlash(msg)
 	return true
 end
 
--- (Visions, Cameras, Style or Atmosphere left out, Modules.lua: a command into their code finds
+-- (Visions, Cameras, Style, Atmosphere or Quality of Life left out, Modules.lua: a command into their code finds
 -- nothing there. Said so, the game's error under it, in place of the error window.)
 local slashInner = HandleSlash
-local PART_NAMES = { visions = "Visions", cameras = "Cameras", style = "Style", atmosphere = "Atmosphere" }
+local PART_NAMES = { visions = "Visions", cameras = "Cameras", style = "Style", atmosphere = "Atmosphere",
+	qol = "Quality of Life" }
 local function LeftOut()
 	local names = {}
 	for part in pairs(ns.MODULE_KEYS or {}) do
@@ -2208,7 +2209,7 @@ local function LeftOut()
 	return #names > 0 and table.concat(names, L[" or "]) or nil
 end
 local function LeftOutNote(names, err)
-	ns.Print(L["That needs %s, which you've left out (its General page's Load box)."]:format(names) ..
+	ns.Print(L["That needs %s, which you've left out (Cinematic > Settings > Unloaded)."]:format(names) ..
 		" |cff909090(" .. tostring(err):match("^[^\n]*") .. ")|r")
 end
 -- (Only a call into ns that's missing is a left-out part's: ns.X not there.

@@ -70,6 +70,10 @@ for _, info in ipairs(KINDS) do
 		start[3], start[4], start[5]
 end
 
+-- (The map itself: Quality of Life's, Modules.lua; left out, none of this
+-- runs, its settings above kept. Its key says so: KEY_STAND_INS.)
+ns.Module("qol", function()
+
 -- A kind's color now (mod: which modifier, for "each").
 local function ColorOf(kind, mod)
 	local db, info = ns.db, KIND[kind]
@@ -1670,3 +1674,4 @@ function ns.CreateKeyboardMapPage(kit)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Keyboard Map")
 end
+end) -- (ns.Module "qol")

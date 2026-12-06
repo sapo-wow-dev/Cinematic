@@ -9,6 +9,7 @@
 -- it's full), so the smaller count ends up first. Again until nothing changes.
 local _, ns = ...
 local CreateFrame, hooksecurefunc = ns.TimedFile("QoL/HunterAmmo.lua")
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
 
 -- (WoW Forever only: no hooks or watchers on retail.)
 if ns.isRetail then
@@ -289,3 +290,4 @@ if MerchantFrame_Update then
 		end
 	end)
 end
+end) -- (ns.Module "qol")

@@ -16,6 +16,7 @@
 -- Dressing Room), docked again after. /cine debug ahdress tests it.
 local _, ns = ...
 local CreateFrame, _, C_Timer = ns.TimedFile("QoL/AhDressUp.lua")
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
 
 if ns.isRetail then
 	return
@@ -164,3 +165,4 @@ function ns.AhDressUpState()
 	}
 end
 ns.AhDressUpDock, ns.AhDressUpUndock = Dock, Undock
+end) -- (ns.Module "qol")

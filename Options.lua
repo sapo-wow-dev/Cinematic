@@ -2895,8 +2895,41 @@ local subpages = {}
 -- here goes last; a hub under another (hub.under) right under that one.
 local menu = { order = { "Favorites", "Profiles", "UI Manager", "Addons", "Visions", "Style", "Atmosphere", "Camera",
 	"Keybinds", "Quality of life", "Help", "Community", "Dev" }, queue = {} }
+-- The parts you can leave out (Modules.lua), each with its hub's line. Left
+-- out, its line isn't made, nor any under it (bands, icons): the user,
+-- 2026-12-05, "hide unloaded sections from the left nav". Loading one takes a
+-- reload, and lines are made once at login, so a line never comes or goes
+-- while the list shows (Forever: a line taken out live taints the list,
+-- favorites-left-list). Its pages open the Cinematic page's Settings >
+-- Unloaded tab instead (ns.OpenOptions), where it's loaded again.
+ns.PART_HUBS = { { part = "visions", hub = "Visions" }, { part = "style", hub = "Style" },
+	{ part = "atmosphere", hub = "Atmosphere" }, { part = "cameras", hub = "Camera" },
+	{ part = "qol", hub = "Quality of life" } } -- (Wheels under it: hidden with it)
+menu.hidden = {} -- (key -> true: a line not made, a left-out part's or one under it)
+-- Whether a line's page is a left-out part's (its hub, or a line under it).
+function menu.LeftOut(key, parent)
+	if parent then return menu.hidden[parent] == true end
+	for _, each in ipairs(ns.PART_HUBS) do
+		if each.hub == key then return not ns.ModuleLoaded(each.part) end
+	end
+	return false
+end
+-- (The same for a hub by name, for pages built away from menu: the
+-- Cinematic page's tabs.)
+function ns.HubLeftOut(hubName) return menu.LeftOut(hubName) end
+-- (Every line not made, sorted: /cine debug loadparts.)
+function ns.LeftListHiddenLines()
+	local list = {}
+	for key in pairs(menu.hidden) do list[#list + 1] = key end
+	table.sort(list)
+	return list
+end
 do
 	local function Register(entry)
+		if menu.LeftOut(entry.key, entry.parent) then
+			menu.hidden[entry.key] = true
+			return
+		end
 		if category and Settings and Settings.RegisterCanvasLayoutSubcategory then
 			local parentSub = entry.parent and subpages[entry.parent] or category
 			local sub = Settings.RegisterCanvasLayoutSubcategory(parentSub, entry.frame, entry.shown)
@@ -3044,7 +3077,7 @@ do
 		local key = menu.lineOf[hubName .. "|" .. english] or (tabOf and menu.lineOf[hubName .. "|" .. tabOf])
 			or hubName
 		local category = subpages[key]
-		if type(category) ~= "table" then return end
+		if type(category) ~= "table" or menu.hidden[key] then return end -- (no line: its part left out)
 		-- (Its groups opened only, 2026-11-16: the list's SetCurrentCategory lit
 		-- the line but left the settings showing the page they had, so a line's
 		-- borrowed hub frame was never handed back: two hubs drawn at once.)
@@ -4734,6 +4767,33 @@ do
 		return list
 	end
 
+	-- The hub a page is listed in (made or not: a left-out part's pages aren't),
+	-- for ns.OpenOptions' left-out check.
+	function menu.HubOfPage(name)
+		for _, hub in ipairs(HUBS) do
+			for _, page in ipairs(hub.pages) do
+				if page[1] == name then return hub.name end
+			end
+		end
+	end
+	-- Whether a page or hub is a left-out part's: its hub, or the hub that's
+	-- under (Wheels under Quality of life), left out or its line not made.
+	-- (Quality of Life's pages aren't even made with it out: by HUBS, not by
+	-- their lines. ns.OpenOptions only: a loop over HUBS, no table made.)
+	function menu.PageLeftOut(name)
+		local hubName = menu.HubOfPage(name) or name
+		for _ = 1, 3 do
+			if menu.hidden[hubName] or menu.LeftOut(hubName) then return true end
+			local under
+			for _, hub in ipairs(HUBS) do
+				if hub.name == hubName then under = hub.under break end
+			end
+			if not under then return false end
+			hubName = under
+		end
+		return false
+	end
+
 	function HubTab(name)
 		local tile = byName[name]
 		if not tile then return false end
@@ -5305,6 +5365,14 @@ local function CreateRevealPanel()
 		{ "Atmosphere", L["Atmosphere"], L["How the world looks and sounds in CineMode."] },
 		{ "Camera", L["Camera"], L["The camera coming alive."] },
 	}
+	-- (A left-out part's tab isn't made: its pages aren't there. Settings >
+	-- Unloaded lists it instead. 2026-12-05.)
+	canvas.leftOut = {} -- (each left-out part's section, for the Unloaded tab; on canvas: Lua's local caps)
+	for i = #SECTIONS, 1, -1 do
+		if ns.HubLeftOut(SECTIONS[i][1]) then
+			table.insert(canvas.leftOut, 1, table.remove(SECTIONS, i))
+		end
+	end
 	local SETTINGS_TAB = #SECTIONS + 1
 	local overview, host, FillOverview
 	local picked = 1 -- (the tab shown, kept while the game runs)
@@ -6074,11 +6142,19 @@ local function CreateRevealPanel()
 	-- section's controls, made on content, go onto its tab's frame as the next
 	-- section starts (TakeInto), each tab's stack starting at its top. (What
 	-- works outside CineMode: each page's row on the hubs' tabs, 2026-11-17.)
-	local subHosts, _, SubShown = ns.PageTabsBelow(content, subtitle, {
+	-- (Unloaded: after General, only while a part is left out, 2026-12-05.
+	-- Parts load at a reload, the page is made after that: never one to add
+	-- or take away while it shows.)
+	local subTabs = {
 		{ L["CineMode"], L["How fast the UI fades, the Calm Timer, and fights coming in."] },
 		{ L["Exit CineMode"], L["What takes you out of CineMode: fights, places, groups, moving and windows."] },
 		{ L["General"], L["The minimap button, /cine hints, language and the menus' look."] },
-	}, "CineMode/settings")
+	}
+	if ns.UnloadedParts()[1] then
+		subTabs[4] = { L["Unloaded"], L["The parts of Cinematic you left out. Tick one and reload to bring it back."],
+			noSwitch = true }
+	end
+	local subHosts, SubPick, SubShown = ns.PageTabsBelow(content, subtitle, subTabs, "CineMode/settings")
 	ns.cineExitTab = subHosts[2] -- (Dev/ExitRowTest.lua: its openSection opens it)
 	-- (Search opens the nearest tab only: Settings first, then this one.)
 	for _, subHost in ipairs(subHosts) do
@@ -6354,6 +6430,17 @@ local function CreateRevealPanel()
 		mainSettingsTop:SetPoint("TOPLEFT", subHosts[3], "TOPLEFT", -2, 0)
 	end
 
+	-- Unloaded: each left-out part, its Load box (a plain box, as on its
+	-- General page: no Reset or sweep flips it) and what it is. Ticked, the
+	-- one Reload box for every change (ns.AskModulesReload).
+	if subHosts[4] then
+		ns.MakeUnloadedTab(subHosts[4], ns.UnloadedParts())
+		canvas.showUnloaded = function()
+			PickTab(SETTINGS_TAB)
+			SubPick(4)
+		end
+	end
+
 	-- The Settings tab: everything made since the overview, on a frame of its
 	-- own to show and hide (1 by 1: one with no height draws none of it).
 	-- Search still finds its settings with a hub's tab shown, and a match
@@ -6423,6 +6510,12 @@ local function CreateRevealPanel()
 		MakeReveal("the welcome window")
 		PickTab(1)
 		ns.OpenOptions("CineMode")
+	end
+	-- (A left-out part's page asked for, ns.OpenOptions: Settings > Unloaded
+	-- picked, made first; the page opens after. None left out: no tab.)
+	function ns.ShowUnloadedTab()
+		MakeReveal("a left-out part's page")
+		if canvas.showUnloaded then canvas.showUnloaded() end
 	end
 end
 
@@ -10440,13 +10533,17 @@ end
 -- Sub-page: quality of life, small helpers grouped by section (General, ...).
 -- Sections and options only for one client show only there.
 local function CreateQualityPanel()
-	local canvas, content = CreateScrollPage()
+	local canvas, content, title, switch
+	-- (Quality of Life left out, Modules.lua, 2026-12-05: its General, Hunter
+	-- and Druid pages aren't made; Addon Support's, the Addons hub's, is.)
+	if ns.ModuleLoaded("qol") then
+	canvas, content = CreateScrollPage()
 
-	local title = Label(content, "GameFontNormalLarge", L["General"])
+	title = Label(content, "GameFontNormalLarge", L["General"])
 	title:SetPoint("TOPLEFT", 16, -16)
 
 	local subtitle = PageIntro(content, title, L["Small helpers for getting around the world."])
-	local switch = PageSwitch(content, "handleQuality", L["Enable Page"],
+	switch = PageSwitch(content, "handleQuality", L["Enable Page"],
 		L["Turns all the Quality of Life helpers on or off."], subtitle, function()
 		if ns.RefreshTalentLink then ns.RefreshTalentLink() end
 		if ns.RefreshTalentCalc then ns.RefreshTalentCalc() end
@@ -10455,6 +10552,13 @@ local function CreateQualityPanel()
 		if ns.RefreshXpLeft then ns.RefreshXpLeft() end
 		if ns.RefreshPanelStrips then ns.RefreshPanelStrips() end
 	end)
+	-- Load Quality of Life (2026-12-05, Modules.lua): unticked, from the next
+	-- reload none of its code runs and its pages and wheels are gone; it's
+	-- loaded again from Cinematic > Settings > Unloaded.
+	canvas.loadQoLBox = ns.LoadPartBox(content, title, subtitle, "qol", {
+		label = L["Load Quality of Life"], tip = L["Unticked, Quality of Life doesn't load at all (takes a reload)."],
+		off = L["Tick it and reload to bring every Quality of Life page and wheel back."],
+		on = L["Turn off to keep Quality of Life from loading at all."], beside = true })
 
 	-- (Each page's body below is made the first time the page is needed, not
 	-- at login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
@@ -10679,6 +10783,7 @@ local function CreateQualityPanel()
 		canvas:Hide()
 		RegisterSubpage(canvas, "Druid")
 	end
+	end -- (Quality of Life's pages)
 
 	-- Addon Support: a section for each addon Cinematic has a rule of its own
 	-- for, shown only with that addon loaded; the page only with one of them.
@@ -17565,7 +17670,8 @@ function ns.PageTabsBelow(content, anchor, list, id, linksTab, groupKey, adoptTa
 	-- (Not where its tabs aren't drawn, the parts picked by icons: those
 	-- parts have their switches, Health & Resources', the Minimap's.)
 	for i, tab in ipairs((id and not hidden) and tabFrames or {}) do
-		ns.TabContainer(tab, hosts[i], ("tabOn:%s:%d"):format(id, i), pageKey)
+		-- (noSwitch: a tab with no settings of its own, Settings > Unloaded)
+		if not list[i].noSwitch then ns.TabContainer(tab, hosts[i], ("tabOn:%s:%d"):format(id, i), pageKey) end
 	end
 	local adopt = Adopt
 	Adopt = function(...)
@@ -17666,6 +17772,89 @@ function ns.LoadPartBox(content, title, intro, part, texts)
 	end)
 	content:HookScript("OnShow", LoadState)
 	return load, loadNote, LoadState
+end
+
+-- The parts left out now, in ns.PART_HUBS' order: { part, hub, what }
+-- (what: its one line, the Cinematic page's tab's words).
+function ns.UnloadedParts()
+	local WHAT = {
+		visions = "Effects that play over the world when something happens.",
+		style = "How the whole interface looks.",
+		atmosphere = "How the world looks and sounds in CineMode.",
+		cameras = "The camera coming alive.",
+		qol = "Helpers for windows, gear, chat, fishing and your class, and the wheels.",
+	}
+	local list = {}
+	for _, each in ipairs(ns.PART_HUBS) do
+		if not ns.ModuleLoaded(each.part) then
+			list[#list + 1] = { part = each.part, hub = each.hub, what = L[WHAT[each.part]] }
+		end
+	end
+	return list
+end
+
+-- The Cinematic page's Settings > Unloaded tab (2026-12-05): a row for each
+-- part left out (ns.UnloadedParts), its Load box and its line. Made once,
+-- with the page; the boxes read again as it shows. ns.unloadedBoxes[part]:
+-- /cine debug loadparts.
+function ns.MakeUnloadedTab(host, sections)
+	-- (Each part's box words, its General page's: in here, the file's main
+	-- chunk is near Lua's 200 locals.)
+	local UNLOADED_TEXTS = {
+		visions = { "Load Visions", "Tick it and reload to bring every Vision back." },
+		cameras = { "Load Cameras", "Tick it and reload to bring every camera back." },
+		style = { "Load Style", "Tick it and reload to bring every Style page back." },
+		atmosphere = { "Load Atmosphere", "Tick it and reload to bring every Atmosphere page back." },
+		qol = { "Load Quality of Life", "Tick it and reload to bring every Quality of Life page and wheel back." },
+	}
+	ns.unloadedBoxes = {}
+	local intro = Label(host, "GameFontHighlightSmall",
+		L["These parts of Cinematic are left out: none of their code runs, and their pages are gone."])
+	intro:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+	intro:SetWidth(560)
+	intro:SetJustifyH("LEFT")
+	local above, rows = intro, {}
+	for _, section in ipairs(sections) do
+		local part = section.part
+		local texts = part and UNLOADED_TEXTS[part]
+		if texts then
+			local box = ns.SkinCheck(CreateFrame("CheckButton", nil, host, "UICheckButtonTemplate"))
+			box:SetSize(26, 26)
+			box:SetPoint("TOPLEFT", above, "BOTTOMLEFT", above == intro and -4 or 0, above == intro and -14 or -10)
+			box.part = part
+			local text = box.Text or box.text
+			if not text then
+				text = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+				text:SetPoint("LEFT", box, "RIGHT", 2, 0)
+			end
+			text:SetFontObject("GameFontHighlight")
+			text:SetText(L[texts[1]])
+			box.label = text
+			Tooltip(box, L[texts[2]])
+			local what = Label(host, "GameFontDisableSmall", section.what)
+			-- (Just under the box, clear of it: loadparts q4b93 found the line
+			-- 2 px into the box's own rect.)
+			what:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 30, -1)
+			local note = Label(host, "GameFontNormalSmall", "")
+			note:SetPoint("LEFT", text, "RIGHT", 12, 0)
+			box.note = note
+			box:SetScript("OnClick", function(self)
+				ns.SetModuleWanted(part, self:GetChecked() and true or false)
+				note:SetText(ns.ModuleWanted(part) ~= ns.ModuleLoaded(part) and L["Takes effect after a reload."] or "")
+				ns.AskModulesReload() -- (one box for every part changed, Modules.lua)
+			end)
+			ns.unloadedBoxes[part] = box
+			rows[#rows + 1] = box
+			above = what
+		end
+	end
+	-- (As it shows: each box as saved now, a profile pick may have changed it.)
+	host:HookScript("OnShow", function()
+		for _, box in ipairs(rows) do
+			box:SetChecked(ns.ModuleWanted(box.part))
+			box.note:SetText(ns.ModuleWanted(box.part) ~= ns.ModuleLoaded(box.part) and L["Takes effect after a reload."] or "")
+		end
+	end)
 end
 
 -- Load Style's box words (Style > General: GeneralStyle.lua's page, or with
@@ -21219,20 +21408,27 @@ local KEYBINDS = {
 		tip = L["Reloads the UI."] },
 	{ action = "CINEMATIC_TOGGLESETTINGS", label = L["Toggle settings"],
 		tip = L["Opens or closes Cinematic's settings."] },
-	{ action = "CINEMATIC_KEYMAP", label = L["Keyboard map"],
+	-- (The keyboard map and the wheels are Quality of Life's: no rows with it
+	-- left out, Modules.lua, 2026-12-05.)
+	{ action = "CINEMATIC_KEYMAP", show = function() return ns.ModuleLoaded("qol") end, label = L["Keyboard map"],
 		tip = L["Hold or tap to see what each key on your keyboard does."] },
-	{ action = "CLICK CinematicMasterWheelButton:LeftButton", label = L["Master wheel"], section = L["Wheels"],
+	{ action = "CLICK CinematicMasterWheelButton:LeftButton", show = function() return ns.ModuleLoaded("qol") end,
+		label = L["Master wheel"], section = L["Wheels"],
 		tip = L["Hold to open a wheel of all your wheels."] },
-	{ action = "CINEMATIC_CAMWHEEL", show = function() return ns.ModuleLoaded("cameras") end, label = L["Camera wheel"],
+	{ action = "CINEMATIC_CAMWHEEL", show = function() return ns.ModuleLoaded("cameras") and ns.ModuleLoaded("qol") end,
+		label = L["Camera wheel"],
 		tip = L["Hold to open a wheel of your cameras."] },
-	{ action = "CLICK CinematicMenuWheelButton:LeftButton", label = L["Menu wheel"],
+	{ action = "CLICK CinematicMenuWheelButton:LeftButton", show = function() return ns.ModuleLoaded("qol") end,
+		label = L["Menu wheel"],
 		tip = L["Hold to open a wheel of the game's menu buttons."] },
-	{ action = "CLICK CinematicMarkerWheelButton:LeftButton", label = L["Marker wheel"],
+	{ action = "CLICK CinematicMarkerWheelButton:LeftButton", show = function() return ns.ModuleLoaded("qol") end,
+		label = L["Marker wheel"],
 		tip = L["Hold to open a wheel of raid target markers."] },
 	{ action = "CLICK CinematicWorldMarkerWheelButton:LeftButton", label = L["Ground marker wheel"],
 		show = function() return ns.hasWorldMarkerWheel end,
 		tip = L["Hold to open a wheel of ground markers; only in a group."] },
-	{ action = "CLICK CinematicVisionWheelButton:LeftButton", show = function() return ns.ModuleLoaded("visions") end, label = L["Vision wheel"],
+	{ action = "CLICK CinematicVisionWheelButton:LeftButton",
+		show = function() return ns.ModuleLoaded("visions") and ns.ModuleLoaded("qol") end, label = L["Vision wheel"],
 		tip = L["Hold to open a wheel that turns the visions on or off."] },
 	{ action = "CINEMATIC_VISION_HEAL", show = function() return ns.ModuleLoaded("visions") end, label = L["Toggle Heal Vision"], section = L["Visions"],
 		tip = L["Turns Heal Vision on or off."] },
@@ -21958,6 +22154,12 @@ function ns.OpenOptions(page)
 	page = hubName or page
 	-- (some pages are registered by their name as shown)
 	if page and not subpages[page] and subpages[L[page]] then page = L[page] end
+	-- (A left-out part's page has no line: the Cinematic page at Settings >
+	-- Unloaded, where it's loaded again. A favorite, a link, a search match.)
+	if page and (menu.hidden[page] or (menu.PageLeftOut and menu.PageLeftOut(page))) then
+		if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
+		page, hubName, asked = nil, nil, nil
+	end
 	-- (A hub's icon: opened on its own line in the left list, lit there.)
 	local line = hubName and menu.lineNow[hubName]
 	-- (ns.testFakeFight: BlockedLineTest.lua takes the fight path out of one.)
@@ -22138,6 +22340,8 @@ end
 -- page or a page of its own), as ns.OpenOptions takes it.
 function ns.HasOptionsPage(page)
 	page = MOVED_PAGES[page] or page
+	-- (A left-out part's: no line to open, the welcome window's links leave it out.)
+	if menu.PageLeftOut and menu.PageLeftOut(page) then return false end
 	return (ns.IsHubPage ~= nil and ns.IsHubPage(page)) or subpages[page] ~= nil or subpages[L[page]] ~= nil
 end
 
@@ -23972,7 +24176,9 @@ ns.OnLanguage(function()
 		ns.CreateWheelsPanels(ns.lowHealthKit)
 		Lap("CreateWheelsPanels")
 	end
-	if ns.ModuleLoaded("cameras") then -- (its code is Camera.lua's: none with Cameras left out. Audit 2026-11-25)
+	-- (its code is Camera.lua's: none with Cameras left out. Audit 2026-11-25. A
+	-- Quality of Life page: none with that left out either, 2026-12-05.)
+	if ns.ModuleLoaded("cameras") and ns.ModuleLoaded("qol") then
 		CreateFishingPanel()
 		Lap("CreateFishingPanel")
 	end

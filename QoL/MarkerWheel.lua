@@ -22,6 +22,176 @@ local _, ns = ...
 local CreateFrame = ns.TimedFile("QoL/MarkerWheel.lua")
 local L = ns.L
 
+-- The visions: each one's switch, turned on and off by its keybind and the
+-- vision wheel. Apply() puts the change into effect, as the options pages do.
+-- (Loaded with Quality of Life left out too, 2026-12-05: the Toggle Heal
+-- Vision... keys and the welcome window's Visions page are Visions', not the
+-- wheels'. The wheels are below, in ns.Module("qol").)
+local VISIONS = {
+	{ key = "heal", part = "visions", setting = "handleHealVision", label = "Heal Vision",
+		icon = "Interface\\Icons\\Spell_Holy_FlashHeal", trim = true, color = { 0.35, 1, 0.45 },
+		Apply = function()
+			if ns.ApplyHealVisionFrames then ns.ApplyHealVisionFrames() end
+		end },
+	{ key = "quest", part = "visions", setting = "questVision", label = "Quest Vision",
+		icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", trim = true, color = { 1, 0.82, 0 },
+		Apply = function()
+			if ns.RefreshTargetQuestIcon then ns.RefreshTargetQuestIcon() end
+			if ns.UpdateQuestGlow then ns.UpdateQuestGlow() end
+		end },
+	{ key = "duel", part = "visions", setting = "duelPlates", label = "Duel Vision",
+		icon = "Interface\\Icons\\Ability_DualWield", trim = true, color = { 1, 0.35, 0.3 } },
+}
+-- (Only where the game has a loot history.)
+if ns.hasRollWindow then
+	VISIONS[#VISIONS + 1] = { key = "roll", part = "visions", setting = "rollWindow", label = "Roll Vision",
+		icon = "Interface\\Icons\\INV_Misc_Dice_01", trim = true, color = { 0.45, 0.7, 1 },
+		Apply = function()
+			if ns.RefreshRollWindow then ns.RefreshRollWindow() end
+		end }
+end
+VISIONS[#VISIONS + 1] = { key = "vitals", part = "visions", setting = "lowHealth", label = "Vitals Vision",
+	icon = "Interface\\Icons\\Spell_Shadow_LifeDrain02", trim = true, color = { 1, 0.25, 0.4 },
+	Apply = function()
+		if ns.RefreshLowHealth then ns.RefreshLowHealth() end
+	end }
+-- (Only in a game with the damage meter it reads.)
+if C_DamageMeter then
+	VISIONS[#VISIONS + 1] = { key = "damage", part = "visions", setting = "damageVision", label = "Damage Vision",
+		icon = "Interface\\Icons\\Ability_Warrior_Rampage", trim = true, color = { 1, 0.5, 0.2 },
+		Apply = function()
+			if ns.RefreshDamageVision then ns.RefreshDamageVision() end
+		end }
+end
+VISIONS[#VISIONS + 1] = { key = "tele", part = "visions", setting = "teleportVision", label = "Teleport Vision",
+	icon = "Interface\\Icons\\Spell_Arcane_TeleportStormWind", trim = true, color = { 0.6, 0.45, 1 } }
+VISIONS[#VISIONS + 1] = { key = "emote", part = "visions", setting = "emoteVision", label = "Emote Vision",
+	icon = "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", trim = true, color = { 1, 0.65, 0.8 },
+	Apply = function()
+		if ns.RefreshEmoteVision then ns.RefreshEmoteVision() end
+	end }
+-- (Range Vision, Visions/RangeHint.lua: dev copy only, 2026-12-02. notWelcome: not one of the welcome window's rows.)
+if ns.isDev then
+	VISIONS[#VISIONS + 1] = { key = "range", part = "visions", setting = "handleRangeHint", label = "Range Vision",
+		icon = "Interface\\Icons\\INV_Misc_Spyglass_03", trim = true, color = { 0.94, 0.54, 0.31 }, notWelcome = true,
+		Apply = function()
+			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
+			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
+		end }
+end
+-- (notWelcome: not one of the welcome window's rows.)
+VISIONS[#VISIONS + 1] = { key = "card", part = "visions", setting = "cards", label = "Card Vision", notWelcome = true,
+	icon = "Interface\\Icons\\INV_Misc_Book_09", trim = true, color = { 0.9, 0.8, 0.55 } }
+local visionByKey = {}
+for _, vision in ipairs(VISIONS) do
+	visionByKey[vision.key] = vision
+end
+
+local function VisionOn(vision)
+	return ns.Setting(vision.setting) and true or false
+end
+
+-- Turns a vision on or off. quiet: no message in chat (the wheel shows it).
+local function ToggleVision(vision, quiet)
+	local db = ns.db
+	if not db then
+		return
+	end
+	if VisionOn(vision) then
+		db[vision.setting] = false
+	else
+		db[vision.setting] = true
+	end
+	-- (Written outside the settings window: every kept answer that reads it
+	-- asked again, its events listened to or let go now. Release review
+	-- 2026-12-03.)
+	if ns.BumpSettings then ns.BumpSettings() end
+	if vision.Apply then
+		vision.Apply()
+	end
+	if not quiet then
+		ns.Print((VisionOn(vision) and L["%s on"] or L["%s off"]):format(L[vision.label]))
+	end
+	if ns.RefreshOptions then
+		ns.RefreshOptions()
+	end
+end
+
+-- (The welcome window's Visions page ticks them too: Welcome.lua.)
+ns.VISION_LIST, ns.VisionOn, ns.ToggleVision = VISIONS, VisionOn, ToggleVision
+
+-- The Toggle Heal Vision (Quest, Duel...) keybinds (Bindings.xml).
+function Cinematic_ToggleVision(key)
+	local vision = visionByKey[key]
+	if not vision then
+		ns.Print(ns.VisionLeftOut and ns.VisionLeftOut(key) and L["Visions isn't loaded (Visions > General)"]
+			or L["this game doesn't have that vision"])
+		return
+	end
+	ToggleVision(vision)
+end
+
+local function SetVisionBindingNames()
+	BINDING_NAME_CINEMATIC_VISION_HEAL = L["Toggle Heal Vision"]
+	BINDING_NAME_CINEMATIC_VISION_QUEST = L["Toggle Quest Vision"]
+	BINDING_NAME_CINEMATIC_VISION_DUEL = L["Toggle Duel Vision"]
+	BINDING_NAME_CINEMATIC_VISION_ROLL = L["Toggle Roll Vision"]
+	BINDING_NAME_CINEMATIC_VISION_VITALS = L["Toggle Vitals Vision"]
+	BINDING_NAME_CINEMATIC_VISION_DAMAGE = L["Toggle Damage Vision"]
+	BINDING_NAME_CINEMATIC_VISION_TELE = L["Toggle Teleport Vision"]
+	BINDING_NAME_CINEMATIC_VISION_EMOTE = L["Toggle Emote Vision"]
+	BINDING_NAME_CINEMATIC_VISION_CARD = L["Toggle Card Vision"]
+end
+SetVisionBindingNames()
+ns.OnLanguage(SetVisionBindingNames)
+
+-- (part = "visions": with Visions left out, Modules.lua, those come off the
+-- list, so off its keybinds and the welcome window's list; the wheel's slots
+-- below.)
+local leftOut = {}
+ns.ModuleLeftOut("visions", function()
+	for i = #VISIONS, 1, -1 do
+		if VISIONS[i].part == "visions" then
+			leftOut[VISIONS[i].key] = true
+			visionByKey[VISIONS[i].key] = nil
+			table.remove(VISIONS, i)
+		end
+	end
+end)
+ns.VisionLeftOut = function(key) return leftOut[key] == true end
+
+-- Each Wheels page's switch (off to start with, in every profile: the user
+-- 2026-12-04, Quality of life off by default): off, its key doesn't open
+-- the wheel and the master wheel leaves it off (Your Wheels: all of yours;
+-- Master Wheel: the master wheel doesn't open). (Out here: the profiles keep
+-- them with Quality of Life left out.)
+for _, key in ipairs({ "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn",
+	"wheelWorldOn", "wheelVisionOn" }) do
+	ns.DEFAULTS[key] = false
+end
+
+-- (The camera wheel's key, CameraWheel.lua: not opened with its page off;
+-- put away as usual if it's up. Wrapped once its code has run: it's the
+-- cameras part's, Modules.lua; left out, its key says so. With Quality of
+-- Life left out, no Wheels pages: its key says that.)
+ns.Module("cameras", function()
+	local cameraWheelKey = Cinematic_CameraWheel
+	function Cinematic_CameraWheel(keystate)
+		local cameraWheel = _G.CinematicCameraWheel
+		if keystate == "down" and not (cameraWheel and cameraWheel:IsShown()) then
+			if not ns.WheelOn then
+				ns.Print(ns.ModuleLeftOutLine("qol"))
+				return
+			end
+			if not ns.WheelOn("wheelCameraOn") then return end
+		end
+		return cameraWheelKey(keystate)
+	end
+end)
+
+-- The wheels: the part Quality of Life (Modules.lua), with the Wheels pages.
+ns.Module("qol", function()
+
 local ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
 local CLEAR_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask" -- (a round mask every client has)
@@ -773,125 +943,8 @@ end
 -- For the keybinds page: whether this client has the ground marker wheel.
 ns.hasWorldMarkerWheel = CinematicWorldMarkerWheel ~= nil
 
--- The visions: each one's switch, turned on and off by its keybind and the
--- vision wheel. Apply() puts the change into effect, as the options pages do.
-local VISIONS = {
-	{ key = "heal", part = "visions", setting = "handleHealVision", label = "Heal Vision",
-		icon = "Interface\\Icons\\Spell_Holy_FlashHeal", trim = true, color = { 0.35, 1, 0.45 },
-		Apply = function()
-			if ns.ApplyHealVisionFrames then ns.ApplyHealVisionFrames() end
-		end },
-	{ key = "quest", part = "visions", setting = "questVision", label = "Quest Vision",
-		icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", trim = true, color = { 1, 0.82, 0 },
-		Apply = function()
-			if ns.RefreshTargetQuestIcon then ns.RefreshTargetQuestIcon() end
-			if ns.UpdateQuestGlow then ns.UpdateQuestGlow() end
-		end },
-	{ key = "duel", part = "visions", setting = "duelPlates", label = "Duel Vision",
-		icon = "Interface\\Icons\\Ability_DualWield", trim = true, color = { 1, 0.35, 0.3 } },
-}
--- (Only where the game has a loot history.)
-if ns.hasRollWindow then
-	VISIONS[#VISIONS + 1] = { key = "roll", part = "visions", setting = "rollWindow", label = "Roll Vision",
-		icon = "Interface\\Icons\\INV_Misc_Dice_01", trim = true, color = { 0.45, 0.7, 1 },
-		Apply = function()
-			if ns.RefreshRollWindow then ns.RefreshRollWindow() end
-		end }
-end
-VISIONS[#VISIONS + 1] = { key = "vitals", part = "visions", setting = "lowHealth", label = "Vitals Vision",
-	icon = "Interface\\Icons\\Spell_Shadow_LifeDrain02", trim = true, color = { 1, 0.25, 0.4 },
-	Apply = function()
-		if ns.RefreshLowHealth then ns.RefreshLowHealth() end
-	end }
--- (Only in a game with the damage meter it reads.)
-if C_DamageMeter then
-	VISIONS[#VISIONS + 1] = { key = "damage", part = "visions", setting = "damageVision", label = "Damage Vision",
-		icon = "Interface\\Icons\\Ability_Warrior_Rampage", trim = true, color = { 1, 0.5, 0.2 },
-		Apply = function()
-			if ns.RefreshDamageVision then ns.RefreshDamageVision() end
-		end }
-end
-VISIONS[#VISIONS + 1] = { key = "tele", part = "visions", setting = "teleportVision", label = "Teleport Vision",
-	icon = "Interface\\Icons\\Spell_Arcane_TeleportStormWind", trim = true, color = { 0.6, 0.45, 1 } }
-VISIONS[#VISIONS + 1] = { key = "emote", part = "visions", setting = "emoteVision", label = "Emote Vision",
-	icon = "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", trim = true, color = { 1, 0.65, 0.8 },
-	Apply = function()
-		if ns.RefreshEmoteVision then ns.RefreshEmoteVision() end
-	end }
--- (Range Vision, Visions/RangeHint.lua: dev copy only, 2026-12-02. notWelcome: not one of the welcome window's rows.)
-if ns.isDev then
-	VISIONS[#VISIONS + 1] = { key = "range", part = "visions", setting = "handleRangeHint", label = "Range Vision",
-		icon = "Interface\\Icons\\INV_Misc_Spyglass_03", trim = true, color = { 0.94, 0.54, 0.31 }, notWelcome = true,
-		Apply = function()
-			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
-			if ns.RangeLooksRefresh then ns.RangeLooksRefresh() end
-		end }
-end
--- (notWelcome: not one of the welcome window's rows.)
-VISIONS[#VISIONS + 1] = { key = "card", part = "visions", setting = "cards", label = "Card Vision", notWelcome = true,
-	icon = "Interface\\Icons\\INV_Misc_Book_09", trim = true, color = { 0.9, 0.8, 0.55 } }
-local visionByKey = {}
-for _, vision in ipairs(VISIONS) do
-	visionByKey[vision.key] = vision
-end
-
-local function VisionOn(vision)
-	return ns.Setting(vision.setting) and true or false
-end
-
--- Turns a vision on or off. quiet: no message in chat (the wheel shows it).
-local function ToggleVision(vision, quiet)
-	local db = ns.db
-	if not db then
-		return
-	end
-	if VisionOn(vision) then
-		db[vision.setting] = false
-	else
-		db[vision.setting] = true
-	end
-	-- (Written outside the settings window: every kept answer that reads it
-	-- asked again, its events listened to or let go now. Release review
-	-- 2026-12-03.)
-	if ns.BumpSettings then ns.BumpSettings() end
-	if vision.Apply then
-		vision.Apply()
-	end
-	if not quiet then
-		ns.Print((VisionOn(vision) and L["%s on"] or L["%s off"]):format(L[vision.label]))
-	end
-	if ns.RefreshOptions then
-		ns.RefreshOptions()
-	end
-end
-
--- (The welcome window's Visions page ticks them too: Welcome.lua.)
-ns.VISION_LIST, ns.VisionOn, ns.ToggleVision = VISIONS, VisionOn, ToggleVision
-
--- The Toggle Heal Vision (Quest, Duel...) keybinds (Bindings.xml).
-function Cinematic_ToggleVision(key)
-	local vision = visionByKey[key]
-	if not vision then
-		ns.Print(ns.VisionLeftOut and ns.VisionLeftOut(key) and L["Visions isn't loaded (Visions > General)"]
-			or L["this game doesn't have that vision"])
-		return
-	end
-	ToggleVision(vision)
-end
-
-local function SetVisionBindingNames()
-	BINDING_NAME_CINEMATIC_VISION_HEAL = L["Toggle Heal Vision"]
-	BINDING_NAME_CINEMATIC_VISION_QUEST = L["Toggle Quest Vision"]
-	BINDING_NAME_CINEMATIC_VISION_DUEL = L["Toggle Duel Vision"]
-	BINDING_NAME_CINEMATIC_VISION_ROLL = L["Toggle Roll Vision"]
-	BINDING_NAME_CINEMATIC_VISION_VITALS = L["Toggle Vitals Vision"]
-	BINDING_NAME_CINEMATIC_VISION_DAMAGE = L["Toggle Damage Vision"]
-	BINDING_NAME_CINEMATIC_VISION_TELE = L["Toggle Teleport Vision"]
-	BINDING_NAME_CINEMATIC_VISION_EMOTE = L["Toggle Emote Vision"]
-	BINDING_NAME_CINEMATIC_VISION_CARD = L["Toggle Card Vision"]
-end
-SetVisionBindingNames()
-ns.OnLanguage(SetVisionBindingNames)
+-- (The visions' list, switches and keys: at the top, loaded with Quality of
+-- Life left out too.)
 
 -- The vision wheel: an icon for each vision, ringed green while it's on and
 -- grey while it's off; picking
@@ -926,17 +979,9 @@ visionWheel = MakeWheel({
 })
 
 -- (part = "visions": with Visions left out, Modules.lua, those come off the
--- wheel, its keybinds and the welcome window's list. Secure slots: out of a
--- fight, after one if the game starts in it.)
-local leftOut = {}
+-- wheel (its keybinds and the welcome window's list: at the top). Secure
+-- slots: out of a fight, after one if the game starts in it.)
 ns.ModuleLeftOut("visions", function()
-	for i = #VISIONS, 1, -1 do
-		if VISIONS[i].part == "visions" then
-			leftOut[VISIONS[i].key] = true
-			visionByKey[VISIONS[i].key] = nil
-			table.remove(VISIONS, i)
-		end
-	end
 	for i = #visionSlots, 1, -1 do
 		if visionSlots[i].vision.part == "visions" then table.remove(visionSlots, i) end
 	end
@@ -948,7 +993,6 @@ ns.ModuleLeftOut("visions", function()
 		end)
 	end
 end)
-ns.VisionLeftOut = function(key) return leftOut[key] == true end
 
 -- The master wheel: one icon for each of the other wheels. Picking one opens
 -- it round the cursor, waiting for a click. The camera wheel isn't secure:
@@ -1216,14 +1260,6 @@ end
 ns.LinkSecureWheels()
 ns.MakeWheel = MakeWheel -- (CustomWheels.lua: the player's own)
 
--- Each Wheels page's switch (off to start with, in every profile: the user
--- 2026-12-04, Quality of life off by default): off, its key doesn't open
--- the wheel and the master wheel leaves it off (Your Wheels: all of yours;
--- Master Wheel: the master wheel doesn't open).
-for _, key in ipairs({ "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn",
-	"wheelWorldOn", "wheelVisionOn" }) do
-	ns.DEFAULTS[key] = false
-end
 -- The secure wheels told (their snippets read "cineoff") and the master
 -- wheel laid out again: now, or in a fight as it ends.
 local switchPending = CreateFrame("Frame")
@@ -1251,19 +1287,6 @@ switchPending:SetScript("OnEvent", function(self)
 	self:UnregisterEvent("PLAYER_REGEN_ENABLED")
 	ns.ApplyWheelSwitches()
 end)
--- (The camera wheel's key, CameraWheel.lua: not opened with its page off;
--- put away as usual if it's up. Wrapped once its code has run: it's the
--- cameras part's, Modules.lua; left out, its key says so.)
-ns.Module("cameras", function()
-	local cameraWheelKey = Cinematic_CameraWheel
-	function Cinematic_CameraWheel(keystate)
-		local cameraWheel = _G.CinematicCameraWheel
-		if keystate == "down" and not WheelOn("wheelCameraOn") and not (cameraWheel and cameraWheel:IsShown()) then
-			return
-		end
-		return cameraWheelKey(keystate)
-	end
-end)
 
 -- Scaled like the UI (they aren't in UIParent) out of a fight; and the
 -- marker wheel back to the target as a fight starts (just before the
@@ -1290,3 +1313,4 @@ watcher:SetScript("OnEvent", function(_, event)
 	end
 	SetUnit("target")
 end)
+end) -- (ns.Module "qol")

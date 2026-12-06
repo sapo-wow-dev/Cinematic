@@ -6,6 +6,7 @@
 -- player's own (CustomWheels.lua).
 local _, ns = ...
 local L = ns.L
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs, no Wheels pages)
 
 local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask" -- (a round mask every client has)
 local RADIUS = 78     -- the preview's: from the middle to each icon's centre; more for many icons
@@ -1209,3 +1210,4 @@ function ns.CreateWheelsPanels(kit)
 		end
 	end
 end
+end) -- (ns.Module "qol")

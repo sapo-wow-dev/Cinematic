@@ -565,7 +565,9 @@ do
 	-- The bar sets itself back to full alpha as each cast starts, so its own
 	-- events are followed and the alpha set again after them.
 	local function UpdateCastBar(bar)
-		if not ns.db or not ns.db.hideFishingCastBar or not ns.db.handleFishing then
+		-- (Fishing is Quality of Life's: left out, its page's switch reads off,
+		-- Core.lua LEFT_OUT_SWITCHES. Here and below, 2026-12-05.)
+		if not ns.db or not ns.db.hideFishingCastBar or not ns.db.handleFishing or ns.LEFT_OUT_SWITCHES.handleFishing then
 			if bar.cinematicFishingHidden then
 				bar.cinematicFishingHidden = nil
 				if bar:IsShown() then bar:SetAlpha(1) end
@@ -656,7 +658,7 @@ do
 		end
 		local function Raise()
 			local db = ns.db
-			if not db or not db.handleFishing or not db.fishVolume then return end
+			if not db or not db.handleFishing or not db.fishVolume or ns.LEFT_OUT_SWITCHES.handleFishing then return end
 			local held = type(db.fishHeldVolume) == "table" and db.fishHeldVolume or {}
 			for _, volume in ipairs(VOLUMES) do
 				local want = tonumber(db[volume.key])
@@ -1204,7 +1206,8 @@ do
 		local poleReady = poleEquipped and not fishCam and not ns.playerMoving and settled
 		local cantFish = miss.CantFish()
 		-- (The Fishing page's switch off: no casting from here.)
-		local ready = ns.db and ns.db.handleFishing and not ns.Flag(UnitChannelInfo("player"))
+		local ready = ns.db and ns.db.handleFishing and not ns.LEFT_OUT_SWITCHES.handleFishing
+			and not ns.Flag(UnitChannelInfo("player"))
 			and not ns.Flag(UnitCastingInfo("player"))
 			and GetTime() - channelEndedAt >= (tonumber(ns.db.fishRecastDelay) or 0.5)
 			and GetTime() - miss.at >= (tonumber(ns.db.fishMissPause) or 30)
@@ -1223,7 +1226,7 @@ do
 		local why
 		if not want and ns.db then
 			local now = GetTime()
-			if not ns.db.handleFishing then why = "Fishing page off"
+			if not ns.db.handleFishing or ns.LEFT_OUT_SWITCHES.handleFishing then why = "Fishing page off"
 			elseif not ns.db.fishRightClickCast then why = "right-click cast switch off"
 			elseif not poleEquipped then why = "no pole equipped"
 			elseif ns.Flag(UnitChannelInfo("player")) or ns.Flag(UnitCastingInfo("player")) then why = "casting"
@@ -1254,7 +1257,8 @@ do
 		end
 		-- The bobber out: reel in (not on a player or NPC: right-click is theirs).
 		local fishing = FishingChannel()
-		local reelSwitch = ns.db and ns.db.handleFishing and ns.db.fishRightClickReel
+		local reelSwitch = ns.db and ns.db.handleFishing and not ns.LEFT_OUT_SWITCHES.handleFishing
+			and ns.db.fishRightClickReel
 		local reelAny = reelSwitch and fishing and not inCombat
 		if reelAny and not wasFishing then
 			SafeFindFishKeys() -- (a cast just started: the bars as they are now)

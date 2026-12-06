@@ -12,6 +12,9 @@ local _, ns = ...
 local CreateFrame = ns.TimedFile("QoL/CustomWheels.lua")
 local L = ns.L
 
+-- (The player's wheels: Quality of Life's, Modules.lua; left out, none of
+-- this runs. ns.FindIcon, at the end, stays: the icon picker's search.)
+ns.Module("qol", function()
 local MAX = 8 -- wheels (Bindings.xml has a key for each)
 ns.CUSTOM_WHEEL_MAX = MAX
 ns.CUSTOM_WHEEL_SLOTS = 12 -- slots on one wheel
@@ -219,6 +222,7 @@ function ns.AddSharedWheel(info)
 	end
 	return ns.NewCustomWheel({ Make = function() return info.name, slots, info.icon end })
 end
+end) -- (ns.Module "qol")
 
 -- An icon from what's typed: a spell or item (its name, ID or link), an
 -- icon's file name (INV_Misc_Bag_07) or path, or a file ID. nil if none.

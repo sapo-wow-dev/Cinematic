@@ -1,0 +1,181 @@
+-- A left-out part in the menu (offline, Lua 5.1 via Tools/offline/run.py):
+--   python -I Tools/offline/run.py Tools/offline/unloadedtab.lua [forever|retail]
+-- 2026-12-05, the user: "hide unloaded sections from the left nav panel", and
+-- "tab in settings after General called unloaded that only appears when you
+-- have something in there". Loaded twice: every part loaded, then Visions and
+-- Atmosphere left out, then Quality of Life too (saved as the Load boxes save it). Checks: the left
+-- list's lines (Settings.Register* as the game's), the Cinematic page's top
+-- tabs, Settings > Unloaded (there only with one left out, a box per part,
+-- unticked, a tick saving it and asking to reload), a left-out page asked for
+-- (ns.OpenOptions: its hub, a page in it, a band line) opening that tab, and
+-- ns.HasOptionsPage saying no. Says PASS or FAIL per check; exit 1 on any FAIL.
+-- luacheck: push ignore 111 112 113 121 122 212 432
+local client, saved = ...
+client = client or "forever"
+local LUA = os.getenv("CINE_LUA") or "lua5.1"
+
+if not saved then
+	local failed = false
+	for _, each in ipairs({ "all", "out" }) do
+		local pipe = io.popen(("%s Tools/offline/unloadedtab.lua %s %s 2>&1"):format(LUA, client, each))
+		local text = pipe:read("*a")
+		pipe:close()
+		for line in text:gmatch("[^\n]+") do
+			if line:find("^PASS") or line:find("^FAIL") or line:find("rror") then print(each .. ": " .. line) end
+		end
+		if text:find("FAIL", 1, true) or not text:find("PASS", 1, true) then failed = true end
+	end
+	print(failed and "unloadedtab: FAILED" or "unloadedtab: ok")
+	os.exit(failed and 1 or 0)
+end
+
+local leaveOut = saved == "out"
+local lines = {} -- name -> { parent name }
+local opened = {}
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(wow)
+	rawset(_G, "CinematicDB", leaveOut and { loadVisions = false, loadAtmosphere = false, loadQoL = false } or nil)
+	local ids = 0
+	local function New(name, parent)
+		ids = ids + 1
+		local c = { name = name, id = ids, parent = parent }
+		function c:GetID() return self.id end
+		function c:GetName() return self.name end
+		lines[#lines + 1] = c
+		return c
+	end
+	rawset(_G, "Settings", setmetatable({
+		RegisterCanvasLayoutCategory = function(_, name) return New(name) end,
+		RegisterCanvasLayoutSubcategory = function(parent, _, name) return New(name, parent) end,
+		RegisterAddOnCategory = function() end,
+		OpenToCategory = function(id) opened[#opened + 1] = id end,
+	}, { __index = wow.Stub }))
+end)
+
+local fails = 0
+local function Check(ok, what)
+	print((ok and "PASS " or "FAIL ") .. what)
+	if not ok then fails = fails + 1 end
+end
+local function Named(name)
+	for _, c in ipairs(lines) do if c.name == name then return c end end
+end
+local function Under(top)
+	local n = 0
+	for _, c in ipairs(lines) do
+		local p = c.parent
+		while p do
+			if p == top then n = n + 1 break end
+			p = p.parent
+		end
+	end
+	return n
+end
+
+Check(ns.ModuleLoaded("visions") == not leaveOut and ns.ModuleLoaded("atmosphere") == not leaveOut
+	and ns.ModuleLoaded("qol") == not leaveOut and ns.ModuleLoaded("style") and ns.ModuleLoaded("cameras"),
+	("parts loaded as saved: visions %s, atmosphere %s, style %s, cameras %s"):format(
+	tostring(ns.ModuleLoaded("visions")), tostring(ns.ModuleLoaded("atmosphere")),
+	tostring(ns.ModuleLoaded("style")), tostring(ns.ModuleLoaded("cameras"))))
+
+-- The left list.
+local L = ns.L or setmetatable({}, { __index = function(_, k) return k end })
+local visions, atmosphere, style = Named(L["Visions"]), Named(L["Atmosphere"]), Named(L["Style"])
+local qol, wheels = Named(L["Quality of life"]) or Named(L["Quality of Life"]), Named(L["Wheels"])
+local hidden = ns.LeftListHiddenLines()
+if leaveOut then
+	Check(visions == nil and atmosphere == nil, ("no Visions or Atmosphere line (Visions %s, Atmosphere %s)"):format(
+		tostring(visions ~= nil), tostring(atmosphere ~= nil)))
+	Check(qol == nil and wheels == nil, ("no Quality of life or Wheels line (QoL %s, Wheels %s)"):format(
+		tostring(qol ~= nil), tostring(wheels ~= nil)))
+	-- (Left out, Visions makes no band lines at all (its icons aren't made);
+	-- any line hung under a left-out one isn't registered: none with no parent
+	-- but Cinematic's own.)
+	local stray = {}
+	for _, c in ipairs(lines) do
+		if not c.parent and c.name ~= "Cinematic" then stray[#stray + 1] = c.name end
+	end
+	Check(#stray == 0, ("no line hung loose (a left-out one's): %s; not made: %s"):format(
+		#stray > 0 and table.concat(stray, ", ") or "none", table.concat(hidden, ", ")))
+	Check(style ~= nil and Under(style) > 0, ("Style's line and its %d under it still made"):format(style and Under(style) or 0))
+else
+	Check(#hidden == 0, ("all loaded: every line made (%d not: %s)"):format(#hidden, table.concat(hidden, ", ")))
+	Check(visions ~= nil and Under(visions) > 0 and atmosphere ~= nil,
+		("Visions' line (%d under it) and Atmosphere's made"):format(visions and Under(visions) or 0))
+	Check(qol ~= nil and wheels ~= nil, ("Quality of life's line and Wheels' made (QoL %s, Wheels %s)"):format(
+		tostring(qol ~= nil), tostring(wheels ~= nil)))
+end
+
+-- The Cinematic page, made as it's first shown.
+local opened0 = #opened
+if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
+local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
+Check(main and main.leftOut ~= nil, "the Cinematic page made")
+local leftOut = {}
+for _, each in ipairs(main and main.leftOut or {}) do leftOut[#leftOut + 1] = each[1] end
+if leaveOut then
+	Check(#leftOut == 2 and leftOut[1] == "Visions" and leftOut[2] == "Atmosphere",
+		"its Visions and Atmosphere tabs taken off: " .. table.concat(leftOut, ", "))
+	Check(main.showUnloaded ~= nil, "Settings > Unloaded there")
+	local boxes = ns.unloadedBoxes or {}
+	Check(boxes.visions and boxes.atmosphere and boxes.qol and not boxes.style and not boxes.cameras,
+		"a box for Visions, Atmosphere and Quality of Life only")
+	local box = boxes.visions
+	if box then
+		box:GetParent():GetScript("OnShow")(box:GetParent())
+		Check(box:GetChecked() == false, "Load Visions unticked as saved")
+		local asked = 0
+		local ask = ns.AskModulesReload
+		ns.AskModulesReload = function() asked = asked + 1 end
+		box:SetChecked(true)
+		box:GetScript("OnClick")(box)
+		Check(CinematicDB.loadVisions == true and asked == 1 and box.note:GetText() ~= "",
+			("ticked: saved %s, reload asked %d, note %q"):format(tostring(CinematicDB.loadVisions), asked,
+			tostring(box.note:GetText())))
+		box:SetChecked(false)
+		box:GetScript("OnClick")(box)
+		ns.AskModulesReload = ask
+		Check(CinematicDB.loadVisions == false and (box.note:GetText() or "") == "", -- (the stand-in: "" reads back nil)
+			("unticked again: saved %s, note %q"):format(tostring(CinematicDB.loadVisions), tostring(box.note:GetText())))
+	end
+	-- Left-out pages asked for: the Cinematic page at Settings > Unloaded.
+	for _, page in ipairs({ "Visions", "Heal Vision", "Visions General", "Tint", "Effects",
+		"Quality of life", "General", "Hunter", "Keyboard Map", "Fishing", "Wheels", "Your wheels" }) do
+		local picked = 0
+		local show = main.showUnloaded
+		main.showUnloaded = function() picked = picked + 1 show() end
+		local before = #opened
+		ns.OpenOptions(page)
+		main.showUnloaded = show
+		local mainId = Named("Cinematic") and Named("Cinematic").id
+		Check(picked == 1 and opened[#opened] == mainId and #opened == before + 1,
+			("%s asked for: Unloaded picked %d, opened %s (Cinematic: %s)"):format(page, picked,
+			tostring(opened[#opened]), tostring(mainId)))
+		Check(ns.HasOptionsPage(page) == false, page .. " reads as no page")
+	end
+	-- (Pages opened by name in the code, made either way: never sent there.
+	-- A page with no line goes there while a part is left out, 2026-12-05.)
+	for _, page in ipairs({ "CineMode", "Style Themes", "Nameplates", "Help", "Profiles", "New features", "HUD:raid",
+		"Game settings", "Standard Frames", "Cursor Hide", "Tooltips", "Camera", "My Shots", "Trigger Settings",
+		"Style General", "Profiler" }) do
+		local picked = 0
+		local show = main.showUnloaded
+		main.showUnloaded = function() picked = picked + 1 show() end
+		ns.OpenOptions(page)
+		main.showUnloaded = show
+		Check(picked == 0, ("%s asked for: its own page, not Unloaded (picked %d)"):format(page, picked))
+	end
+	-- A loaded part's page still opens itself.
+	local before = #opened
+	ns.OpenOptions("Style")
+	Check(#opened == before + 1 and opened[#opened] == (style and style.id), "Style asked for: its own line")
+	Check(ns.HasOptionsPage("Style") == true, "Style reads as a page")
+else
+	Check(#leftOut == 0 and main.showUnloaded == nil and next(ns.unloadedBoxes or {}) == nil,
+		"all loaded: no tab taken off, no Unloaded tab, no boxes")
+	Check(#opened == opened0, "nothing opened by the check")
+	local before = #opened
+	ns.OpenOptions("Visions")
+	Check(#opened == before + 1 and opened[#opened] == (visions and visions.id), "Visions asked for: its own line")
+end
+print(("%s %s: %d fail"):format(client, saved, fails))
+-- luacheck: pop

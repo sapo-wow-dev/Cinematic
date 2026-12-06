@@ -312,7 +312,7 @@ ns.BUILTIN_PROFILES = {
 		modules = { "ui-pages-only" },
 		-- (Visions, Cameras and Style not even loaded, 2026-11-22: picking it
 		-- unticks their Load boxes and asks to reload, ns.ProfilePartsPicked.)
-		leaveOut = { "visions", "cameras", "style", "atmosphere" },
+		leaveOut = { "visions", "cameras", "style", "atmosphere", "qol" },
 		preview = "bars",
 	},
 	-- Nothing on: for players who want just a few parts (Roll, Emote Vision,
@@ -326,13 +326,12 @@ ns.BUILTIN_PROFILES = {
 		default = true,
 		icon = "Interface\\Icons\\INV_Misc_Note_01",
 		tip = L["Start from scratch. Every part of Cinematic is off, and your UI and camera stay as the game " ..
-			"has them, and Visions, the cameras and Style don't even load. Turn on only the pages you want, with " ..
-			"each page's Enable switch or a right-click on its icon. For Roll Vision, Emote Vision or the cards, " ..
-			"tick Load Visions on Visions > General first; for a camera, Load Cameras on Camera > General; for a " ..
-			"look, Load Style on Style > General."],
+			"has them, and Visions, the cameras, Style and Quality of Life don't even load. Turn on only the pages you " ..
+			"want, with each page's Enable switch or a right-click on its icon. To bring a part back, tick it on " ..
+			"Cinematic > Settings > Unloaded and reload."],
 		picks = { frames = "nofade" },
 		modules = { "all-pages-off", "tint-half" },
-		leaveOut = { "visions", "cameras", "style", "atmosphere" }, -- (as Auto-Hide UI)
+		leaveOut = { "visions", "cameras", "style", "atmosphere", "qol" }, -- (as Auto-Hide UI)
 	},
 }
 

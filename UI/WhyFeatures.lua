@@ -476,6 +476,13 @@ end)
 
 -- Quality of Life and the Wheels: at the end of the Interface tab, by their switches.
 ns.WhyProvider("qol", "Quality of Life", nil, function()
+	-- (Quality of Life left out, Modules.lua: one row saying so, opening
+	-- Settings > Unloaded, where its box is.)
+	if not ns.ModuleLoaded("qol") then
+		local why = R("block", L["Load Quality of Life is off: none of it runs"], "General")
+		return { { label = L["Quality of Life"], rows = { { key = "qol:loaded", title = L["Quality of Life isn't loaded"],
+			status = "off", reasons = { why }, main = why, settingsPage = "General" } } } }
+	end
 	return { HubSection("Quality of life", "Quality of Life"), HubSection("Wheels", "Wheels") }
 end, "interface")
 

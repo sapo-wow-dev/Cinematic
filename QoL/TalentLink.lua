@@ -5,6 +5,7 @@
 -- windows then without risk of blame).
 local _, ns = ...
 local _, hooksecurefunc, C_Timer = ns.TimedFile("QoL/TalentLink.lua")
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
 
 if ns.isRetail then
 	return
@@ -339,3 +340,4 @@ function ns.PrintTalentLinkDebug()
 	ns.Print("inspect someone: looking in 5 seconds")
 	C_Timer.After(5, PrintDebug)
 end
+end) -- (ns.Module "qol")

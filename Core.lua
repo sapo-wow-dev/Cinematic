@@ -1912,6 +1912,17 @@ ns.ModuleLeftOut("cameras", function()
 end)
 -- (Atmosphere left out: Enable Visual Effects and each of its pages, the
 -- Letterbox's, Tint's, Graphics Boost's and Audio's, and their Style pages.)
+-- (Quality of Life left out, 2026-12-05: its pages' switches, so the parts
+-- loaded either way read off: Center Panels and the reload button and
+-- windows (General), error and combat text, pet happiness (Hunter), fishing
+-- and login zoom (in the cameras' code), the wheels' and the keyboard map's.)
+ns.ModuleLeftOut("qol", function()
+	for _, key in ipairs({ "handleQuality", "handleHunter", "handleDruid", "handleFishing", "keyboardMap",
+		"wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn",
+		"wheelVisionOn" }) do
+		LEFT_OUT[key] = true
+	end
+end)
 ns.ModuleLeftOut("atmosphere", function()
 	for _, key in ipairs({ "visualEffects", "letterboxPage", "tintPage", "weatherPage", "graphicsPlus", "musicInCinematic",
 		"letterboxStyle", "tintStyle", "weatherStyle", "depthOfField" }) do

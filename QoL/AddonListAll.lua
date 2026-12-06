@@ -14,6 +14,7 @@
 -- back.) (/cine debug addonlist)
 
 local _, ns = ...
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
 
 local cleared  -- this load's window was put on All by us
 local hooked
@@ -49,3 +50,4 @@ end
 function ns.AddonListAllRestart()
 	cleared = nil
 end
+end) -- (ns.Module "qol")

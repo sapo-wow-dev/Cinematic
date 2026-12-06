@@ -12,6 +12,7 @@
 -- right-click on a new enemy can still be a melee one.
 local _, ns = ...
 local CreateFrame = ns.TimedFile("QoL/Hunter.lua")
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
 
 if not ns.isClassicEra then
 	return
@@ -156,3 +157,4 @@ function ns.RefreshHunterPull()
 	ApplyDriver()
 	ns.WakeFeatureLoop(watcher)
 end
+end) -- (ns.Module "qol")

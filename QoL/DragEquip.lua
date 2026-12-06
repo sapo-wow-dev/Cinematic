@@ -7,6 +7,7 @@
 -- opened by addons then without risk of blame, and most gear can't be changed).
 local _, ns = ...
 local CreateFrame, _, C_Timer = ns.TimedFile("QoL/DragEquip.lua")
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
 
 -- Worn in bag slots, not on the character window.
 local NOT_ON_CHARACTER = {
@@ -113,3 +114,4 @@ watcher:SetScript("OnEvent", function(_, event)
 		CursorChanged()
 	end
 end)
+end) -- (ns.Module "qol")

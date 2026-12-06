@@ -100,8 +100,27 @@ local SPECS = {
 		slash = { "doftest", "you've left out" },
 		switch = "visualEffects",
 	},
+	-- (Quality of Life, 2026-12-05: its files bar the shared ones loaded either
+	-- way (Reload.lua's popups, IconBrowser, Campfire for Emote Vision,
+	-- CenterPanels for Quest Vision's talk spot), chat copy, and the wheels.
+	-- Left out, its whole hub goes, General page too: its box is on Cinematic >
+	-- Settings > Unloaded, unloaded = true.)
+	qol = {
+		label = "Quality of Life",
+		files = { "QoL/AddonListAll.lua", "QoL/AhDressUp.lua", "QoL/CustomWheels.lua", "QoL/DragEquip.lua",
+			"QoL/Druid.lua", "QoL/Hunter.lua", "QoL/HunterAmmo.lua", "QoL/KeyboardMap.lua", "QoL/MarkerWheel.lua",
+			"QoL/MenuWheel.lua", "QoL/TalentCalc.lua", "QoL/TalentLink.lua", "QoL/WheelsPage.lua", "QoL/XpLeft.lua",
+			"UI/ChatCopy.lua" },
+		allowed = {},
+		pages = { "General", "Hunter", "Druid", "Keyboard Map", "Fishing", "Your wheels" },
+		general = "General", box = "Load Quality of Life", ask = "Quality of Life", unloaded = true,
+		setting = { "kbKeySize", 44 }, noOwnDefaults = true,
+		demos = {},
+		slash = { "keys", "Quality of Life isn't loaded" },
+		switch = "handleQuality",
+	},
 }
-local ORDER = { "visions", "cameras", "style", "atmosphere", "both", "all" }
+local ORDER = { "visions", "cameras", "style", "atmosphere", "qol", "both", "all" }
 
 -- Values as Lua source (the settings handed from one run to the next).
 local function Dump(value)
@@ -188,7 +207,7 @@ if not phase then
 	os.exit(failed and 1 or 0)
 end
 
-local parts = partArg == "both" and { "visions", "cameras" } or partArg == "all" and { "visions", "cameras", "style", "atmosphere" }
+local parts = partArg == "both" and { "visions", "cameras" } or partArg == "all" and { "visions", "cameras", "style", "atmosphere", "qol" }
 	or { partArg }
 
 local problems = {}
@@ -387,6 +406,8 @@ local LEAK_OK = {
 		"CardOn", -- (the login's Last time line by its Cards tab: only after ns.ModuleLoaded("visions"). Audit 2026-11-25, OK'd by the user)
 		why = "login and logout: one stand-in call each; styleGeneral and CardOn behind ModuleLoaded" },
 	["Core.lua Guard(function()"] = { "MusicTrace", why = "login/logout trace line: a stand-in" },
+	["Camera/Camera.lua local function UpdateCastBar(bar)"] = { "db.handleFishing",
+		why = "LEFT_OUT_SWITCHES.handleFishing read beside it (Quality of Life left out, 2026-12-05)" },
 	["Core.lua function ns.CameraOffBesidesRows(cam)"] = { "db.cameraModes", why = "LEFT_OUT.cameraModes returns first" },
 	["Core.lua function ns.IsCameraOffHere(cam)"] = { "CameraRowsOff", why = "a stand-in: off" },
 	["Core.lua local function ShouldBeCinematic(now)"] = { "ActiveEvent", "TriggerStartsCine", why = "stand-ins: no" },
@@ -557,7 +578,7 @@ if phase == "on" then
 		local hidden
 		rawset(_G, "StaticPopup_Hide", function(which) hidden = which end)
 		-- (The Load boxes' box, Modules.lua: every part this copy has.)
-		local NAMES = { visions = "Visions", cameras = "Cameras", style = "Style", atmosphere = "Atmosphere" }
+		local NAMES = { visions = "Visions", cameras = "Cameras", style = "Style", atmosphere = "Atmosphere", qol = "Quality of Life" }
 		local OUT = { "Reload now to unload " }
 		for part in pairs(ns.MODULE_KEYS) do OUT[#OUT + 1] = NAMES[part] or part end
 		for _, each in ipairs({ { "Auto-Hide UI", false, OUT }, { "Balanced", true },
@@ -695,12 +716,17 @@ elseif phase == "off" then
 		for _, name in ipairs(spec.pages) do
 			if canvases[name] then Problem(("%s page still there while left out: %s"):format(spec.label, name)) end
 		end
-		if not canvases[spec.general] then Problem(spec.general .. " gone while left out") end
-		if not Box(spec) then Problem(("no %s box on %s while left out"):format(spec.box, spec.general)) end
+		-- (A part whose General page goes with it: its box on Settings > Unloaded.)
+		if spec.unloaded then
+			if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
+			local box = ns.unloadedBoxes and ns.unloadedBoxes[part]
+			if not box then Problem(("no %s box on Settings > Unloaded while left out"):format(spec.label)) end
+		elseif not canvases[spec.general] then Problem(spec.general .. " gone while left out") end
+		if not spec.unloaded and not Box(spec) then Problem(("no %s box on %s while left out"):format(spec.box, spec.general)) end
 		-- (What the menu shows there: the page with its box, not the off card
 		-- over it. Camera > General showed "General is off", 2026-11-22.)
-		local card = ns.PageOffCardWanted and ns.PageOffCardWanted(spec.general)
-		if card ~= false then
+		local card = not spec.unloaded and ns.PageOffCardWanted and ns.PageOffCardWanted(spec.general)
+		if not spec.unloaded and card ~= false then
 			Problem(("%s shows %s while left out, not its Load box"):format(spec.general,
 				card and "its off card" or "nothing (no such page in the menu)"))
 		end
@@ -751,7 +777,7 @@ elseif phase == "off" then
 		rawset(_G, "StaticPopup_Hide", function(which) hidden = which end)
 		-- (Modules.lua's words, "Reload now to load Visions, Cameras")
 		local WORDS = { visions = { "Visions" }, cameras = { "Cameras" }, style = { "Style" },
-			atmosphere = { "Atmosphere" } }
+			atmosphere = { "Atmosphere" }, qol = { "Quality of Life" } }
 		ns.ProfilePartsPicked("Balanced")
 		for _, part in ipairs(parts) do
 			if not (ns.ModuleWanted(part) and asked and asked:find(WORDS[part][1], 1, true)

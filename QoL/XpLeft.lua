@@ -7,6 +7,7 @@
 local _, ns = ...
 local _, hooksecurefunc, C_Timer = ns.TimedFile("QoL/XpLeft.lua")
 local L = ns.L
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
 
 -- (Where each client keeps the XP bar's words: retail's manager and its holders,
 -- the older clients' bar and the overlay its words sit on.)
@@ -143,3 +144,4 @@ watcher:SetScript("OnEvent", function()
 	Find()
 	C_Timer.After(1, Find) -- (bars some clients build a moment later)
 end)
+end) -- (ns.Module "qol")

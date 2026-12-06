@@ -49,15 +49,30 @@ local PARTS = {
 		popup = "CINEMATIC_LOAD_PARTS", setting = "letterboxOnDiscover", why = "atmosphere", row = "atmosphere:loaded",
 		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Style", "Letterbox Style", "Weather Style" },
 		frames = { "CinematicTint", "CinematicLetterbox", "CinematicFocus" }, switch = "visualEffects", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks" },
+	-- (Quality of Life, 2026-12-05: its helpers, keyboard map, chat copy and
+	-- the wheels. Left out, its whole hub goes, General page too
+	-- (generalGone), and it's no tab on the Cinematic page (noTab).)
+	{ part = "qol", label = "Quality of Life", general = "General", box = "loadQoLBox",
+		popup = "CINEMATIC_LOAD_PARTS", setting = "kbNumpad", why = "qol", row = "qol:loaded",
+		pages = { "General", "Fishing", "Hunter", "Druid", "Keyboard Map", "Your wheels", "Menu wheel", "Marker wheel" },
+		frames = { "CinematicMenuWheel", "CinematicMenuWheelButton" }, switch = "handleQuality",
+		generalGone = true, noTab = true,
+		proven = "loadparts q4b93, qdd0a, q0e4f 2026-12-05 (49/49): left out with Visions, Settings > Unloaded, leaks" },
 }
 
 ns.loadPartsParts = PARTS -- (Tools/offline/loadparts.lua: one marked new, the quick run)
 
--- The parts this run leaves out and checks: those not proven, or all on a full run.
+-- (Left out, a part has no line in the left list and its pages open the
+-- Cinematic page's Settings > Unloaded tab, 2026-12-05: proven with Visions
+-- and Quality of Life left out, q0e4f 49/49. A recheck = "..." field here
+-- leaves a proven part out again on a plain run.)
+
+-- The parts this run leaves out and checks: those not proven or being
+-- checked again (recheck), or all on a full run.
 local function Active(r)
 	local list = {}
 	for _, p in ipairs(PARTS) do
-		if r.full or not p.proven then list[#list + 1] = p end
+		if r.full or not p.proven or p.recheck then list[#list + 1] = p end
 	end
 	return list
 end
@@ -160,8 +175,14 @@ local function Flip(r, wanted, only)
 		if not only or only[p.part] then
 			local canvas = ns.settingsCanvases and ns.settingsCanvases[p.general]
 			local box = canvas and canvas[p.box]
+			-- (Left out: its General page has no line now; its box on Settings >
+			-- Unloaded, the one you'd click.)
+			if not ns.ModuleLoaded(p.part) then
+				if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
+				box = ns.unloadedBoxes and ns.unloadedBoxes[p.part]
+			end
 			if not box then
-				r:Fail(("no %s box on %s"):format(p.label, p.general))
+				r:Fail(("no %s box on %s"):format(p.label, ns.ModuleLoaded(p.part) and p.general or "Settings > Unloaded"))
 			else
 				box:SetChecked(wanted)
 				box:GetScript("OnClick")(box)
@@ -293,6 +314,13 @@ ns.TestKit.Define({
 				end
 				r:Verdict(cameraChoice, "the master wheel can have the camera wheel")
 			end
+			-- (All loaded: every line made, no Unloaded tab, 2026-12-05.)
+			local hidden = ns.LeftListHiddenLines and ns.LeftListHiddenLines() or {}
+			if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end -- (the Cinematic page made: no tab to pick)
+			local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
+			r:Verdict(#hidden == 0 and main and main.leftOut and #main.leftOut == 0 and main.showUnloaded == nil,
+				("all loaded: lines not made %d (%s), Settings > Unloaded tab %s"):format(#hidden,
+				table.concat(hidden, ", "), main and main.showUnloaded and "there" or "not there"))
 			data.music = GetCVar("Sound_MusicVolume") -- (Atmosphere's music left out: yours untouched)
 			local _, perFrame, labels = Loops(r, 4)
 			data.loopsOn = perFrame
@@ -359,7 +387,7 @@ ns.TestKit.Define({
 			if #Active(r) == 0 then return end
 			Flip(r, false)
 		end },
-		{ key = "leftout", title = "Visions, Cameras, Style and Atmosphere left out", run = function(r)
+		{ key = "leftout", title = "the parts left out", run = function(r)
 			if #Active(r) == 0 then return end
 			local data = Data()
 			local settings = ns.ProfileSettings and ns.ProfileSettings(ns.ActiveProfile())
@@ -369,7 +397,11 @@ ns.TestKit.Define({
 					r:Verdict(rawget(_G, name) == nil, name .. " never made")
 				end
 				Pages(r, p, false, p.label .. "' pages gone")
-				Pages(r, { label = p.label, pages = { p.general } }, true, p.general .. " kept (its Load box)")
+				if p.generalGone then
+					Pages(r, { label = p.label, pages = { p.general } }, false, p.general .. " gone too (its box on Settings > Unloaded)")
+				else
+					Pages(r, { label = p.label, pages = { p.general } }, true, p.general .. " kept (its Load box)")
+				end
 				if p.why then -- (Style has no Why tab)
 					local row = WhyRow(p.why)
 					r:Verdict(row and row.key == p.row, ("Why window's %s tab: %s"):format(p.why, tostring(row and row.title)))
@@ -389,7 +421,8 @@ ns.TestKit.Define({
 					"Vitals, Quest and Card Vision read as off")
 				r:Verdict(ns.IsQuestMob("target") == false, "nameplates' Quest Vision check answers no")
 				ok, said = Said(ns.HandleSlash, "report")
-				r:Verdict(ok and said and said:find("left out", 1, true), "/cine report: " .. tostring(said))
+				r:Verdict(ok and said and said:find("left out", 1, true) and not said:find(" qol", 1, true),
+					"/cine report: " .. tostring(said))
 			end
 			if Has(r, "cameras") then
 				-- Cameras: their switches off, every camera off and why, no camera wheel, their keys say so.
@@ -413,6 +446,22 @@ ns.TestKit.Define({
 				-- Style: every Style page off whatever's saved; a page's look its defaults.
 				r:Verdict(ns.StyleOn(nil) == false and ns.Setting("styleGeneral") == false,
 					"Enable Style reads off (ns.StyleOn and the switch)")
+			end
+			if Has(r, "qol") then
+				-- Quality of Life: its switches read off (the helpers, fishing, the
+				-- keyboard map, every wheel), no wheel button, its commands and the
+				-- camera wheel's key say so.
+				r:Verdict(ns.Setting("handleQuality") == false and ns.Setting("handleFishing") == false
+					and ns.Setting("keyboardMap") == false and ns.Setting("wheelMasterOn") == false
+					and ns.Setting("wheelMenuOn") == false, "General, Fishing, Keyboard Map and the wheels read as off")
+				r:Verdict(rawget(_G, "CinematicMarkerWheelButton") == nil and rawget(_G, "CinematicMasterWheelButton") == nil,
+					"no master or marker wheel button")
+				ok, said = Said(ns.HandleSlash, "keys")
+				r:Verdict(ok and said and said:find("isn't loaded", 1, true), "/cine keys: " .. tostring(said))
+				if ns.ModuleLoaded("cameras") then
+					ok, said = Said(Cinematic_CameraWheel, "down")
+					r:Verdict(ok and said and said:find("Quality of Life", 1, true), "the camera wheel's key: " .. tostring(said))
+				end
 			end
 			if Has(r, "atmosphere") then
 				-- Atmosphere: Enable Visual Effects and its pages read off; nothing of
@@ -448,18 +497,49 @@ ns.TestKit.Define({
 					check = function() return not InCombatLockdown() and "out" end })
 				r:Sleep(1)
 			end
+			-- (Since 2026-12-05 a left-out part has no line in the left list, nor
+			-- any line under it, and no tab on the Cinematic page; its General
+			-- page, asked for, opens Settings > Unloaded, its Load box there.)
+			local hidden = ns.LeftListHiddenLines and ns.LeftListHiddenLines() or {}
+			local hiddenSet = {}
+			for _, key in ipairs(hidden) do hiddenSet[key] = true end
+			r:Log("lines not made: " .. table.concat(hidden, ", "))
+			local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
 			for _, p in ipairs(Active(r)) do
+				local hub
+				for _, each in ipairs(ns.PART_HUBS or {}) do
+					if each.part == p.part then hub = each.hub end
+				end
+				local under = 0
+				for _, key in ipairs(hidden) do
+					if hub and key:sub(1, #hub + 1) == hub .. "/" then under = under + 1 end
+				end
+				-- (Quality of Life's hub line isn't even asked for with it left out,
+				-- its panel not made: no line, by HasOptionsPage, q4b93.)
+				r:Verdict(hub and (hiddenSet[hub] or ns.HasOptionsPage(hub) == false)
+					and ns.HasOptionsPage(p.general) == false,
+					("%s: no line for %s (%d under it not made either), its page reads as not there"):format(p.label,
+					tostring(hub), under))
 				ns.OpenOptions(p.general)
 				r:Sleep(1)
-				local canvas = ns.settingsCanvases and ns.settingsCanvases[p.general]
-				local box = canvas and canvas[p.box]
-				r:Verdict(ns.PageOffCardWanted(p.general) == false and box and box:IsVisible(),
-					("%s in the menu: off card %s, Load box shown %s"):format(p.general,
-					tostring(ns.PageOffCardWanted(p.general)), tostring(box and box:IsVisible())))
+				local box = ns.unloadedBoxes and ns.unloadedBoxes[p.part]
+				local tabShown = false
+				for _, each in ipairs(main and main.leftOut or {}) do
+					if each[1] == hub then tabShown = true end -- (taken off the page's tabs)
+				end
+				if p.noTab then tabShown = true end -- (never a tab there)
+				local hits = box and box:IsVisible() and r:Overlaps(box, main, { box.label, box.note })
+					or { "no box shown" }
+				r:Verdict(tabShown and main and main:IsVisible() and box and box:IsVisible()
+					and box:GetChecked() == ns.ModuleWanted(p.part) and #hits == 0,
+					("%s asked for: the Cinematic page shown %s, its %s tab gone %s, Settings > Unloaded's %s box shown %s, ticked %s, over %s"):format(
+					p.general, tostring(main and main:IsVisible()), tostring(hub), tostring(tabShown), p.label,
+					tostring(box and box:IsVisible()), tostring(box and box:GetChecked()),
+					#hits > 0 and table.concat(hits, ", ") or "nothing"))
 				-- (The test's box out of the way for the shot: it covered the page's
 				-- title and intro, loadparts 2026-11-22.)
 				if ns.padTestBox then ns.padTestBox:Hide() end
-				r:Shot(p.general .. " with " .. p.label .. " left out", { behind = _G.SettingsPanel })
+				r:Shot("Settings > Unloaded with " .. p.label .. " left out", { behind = _G.SettingsPanel })
 				if ns.padTestBox then ns.padTestBox:Show() end
 			end
 			-- No loop of theirs running (the leak audit, 2026-11-22: the camera
@@ -470,7 +550,11 @@ ns.TestKit.Define({
 			for label in pairs(audit) do
 				local file = label:match("([%w_]+%.lua)")
 				for _, p in ipairs(Active(r)) do
-					if (file and ns.ModuleFiles(p.part)[file]) or label:find("orbit camera", 1, true) then
+					-- (The orbit is Cameras' own, in Core.lua: a leak only with Cameras
+					-- left out. With Visions and Quality of Life out and Cameras
+					-- loaded it runs as it should, qdd0a.)
+					if (file and ns.ModuleFiles(p.part)[file])
+						or (p.part == "cameras" and label:find("orbit camera", 1, true)) then
 						leaks[#leaks + 1] = label .. " (" .. p.label .. ")"
 						break
 					end

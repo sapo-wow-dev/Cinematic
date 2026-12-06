@@ -13,6 +13,7 @@
 -- arrow comes from at full rank.
 local ADDON_NAME, ns = ...
 local _, hooksecurefunc, C_Timer = ns.TimedFile("QoL/TalentCalc.lua")
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
 
 if ns.isRetail then
 	return
@@ -1555,3 +1556,4 @@ function ns.LogTalentArt()
 	end
 	ns.Print(("talentart: logged %d parts of the talents window. /reload to write the log"):format(logged))
 end
+end) -- (ns.Module "qol")
