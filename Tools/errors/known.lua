@@ -341,7 +341,7 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
     dont = "Don't trace blocked lines with event watchers alone: hook DisplayInterfaceActionBlockedMessage + chat AddMessage with debugstack (Dev/ErrorWindow.lua does).",
     fix = "accepted 2026-11-18: harmless, gamepad focus just isn't put on the page",
     engine = { "forever.settings.smartnavigation-blocked-line" },
-    seen = { "2026-11-18", "2026-11-19" },
+    seen = { "2026-11-18", "2026-11-19", "2026-12-06" }, -- (q836d favstars bandlist: x4 with the gamepad UI off, 0 in q1a26 with the same opens)
     example = [[blocked (no event): Interface action failed line, (out of combat)
 [Blizzard_GamepadSmartNavigation/SmartNavigation.lua]:84: in function 'EnterFocusGroup'
 [Blizzard_Settings_Shared/Blizzard_SettingsPanel.lua]:900: in function 'FocusContainer']],

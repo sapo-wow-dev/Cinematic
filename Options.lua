@@ -3461,6 +3461,13 @@ function menu.PlaceTitleLine(line, target, stop)
 	end
 end
 
+-- (In a path step's list the one you're on (or its band) in gold: the game's
+-- menus draw every entry white, so white marked nothing, 2026-12-06 q1a26.)
+function menu.CrumbItemText(item)
+	return item.here and ("|cffffd100" .. item[1] .. "|r") or item[1]
+end
+ns.TestCrumbItemText = menu.CrumbItemText
+
 function menu.MakePageBar(parent, box, opts)
 	local bar = { parent = parent, box = box, opts = opts, crumbs = {} }
 	local GOLD, WHITE, DIM = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.55, 0.55, 0.55 }
@@ -3608,7 +3615,7 @@ function menu.MakePageBar(parent, box, opts)
 			if step.list and menu.HubMenuItems and MenuUtil and MenuUtil.CreateContextMenu then
 				ns.ContextMenu(self, function(_, root)
 					local function Add(into, item)
-						local text = item.here and ("|cffffffff" .. item[1] .. "|r") or item[1]
+						local text = menu.CrumbItemText(item)
 						if item.band then
 							local sub = into:CreateButton(text)
 							for _, each in ipairs(item.items) do Add(sub, each) end
@@ -3617,7 +3624,7 @@ function menu.MakePageBar(parent, box, opts)
 						local button = into:CreateButton(text, item[2])
 						if button and button.SetResponse and MenuResponse then button:SetResponse(MenuResponse.Close) end
 					end
-					for _, item in ipairs(menu.HubMenuItems(step.list)) do Add(root, item) end
+					for _, item in ipairs(menu.HubMenuItems(step.list, step.band)) do Add(root, item) end
 				end)
 			elseif step.open ~= nil then
 				ns.OpenOptions(step.open ~= "" and step.open or nil)
@@ -3636,11 +3643,12 @@ function menu.MakePageBar(parent, box, opts)
 			local crumb = Crumb(i)
 			crumb.step = step
 			crumb.text:SetText(step.text)
-			crumb.color = step.here and WHITE or (step.open or step.list) and GOLD or DIM
+			local drop = step.list ~= nil
+			crumb.color = step.here and WHITE or (step.open or drop) and GOLD or DIM
 			crumb.text:SetTextColor(crumb.color[1], crumb.color[2], crumb.color[3])
-			crumb.arrow:SetShown(step.list ~= nil)
-			crumb:EnableMouse(step.open ~= nil or step.list ~= nil)
-			local width = crumb.text:GetStringWidth() + (step.list and 14 or 0)
+			crumb.arrow:SetShown(drop)
+			crumb:EnableMouse(step.open ~= nil or drop)
+			local width = crumb.text:GetStringWidth() + (drop and 14 or 0)
 			crumb:SetWidth(math.max(1, width))
 			crumb:ClearAllPoints()
 			crumb:SetPoint("LEFT", parent, "TOPLEFT", opts.left + x, opts.top)
@@ -5164,16 +5172,25 @@ do
 	-- under, the hub (its pages' list), its band, the page shown (its icon's:
 	-- a tab's page is its icon's). Made each time the page shown changes.
 	function menu.HubPath(hub)
+		-- (Cinematic: a plain link to its page. Its list of the left list's top
+		-- lines gone 2026-12-06, the user: "we have the left nav panel".)
 		local steps = { { text = L["Cinematic"], open = "" } }
 		for _, each in ipairs(HUBS) do
-			if each.name == hub.under then steps[#steps + 1] = { text = L[each.label or each.name], open = each.name } end
+			-- (A hub over this one: its pages' list too, where it has any.)
+			if each.name == hub.under then
+				steps[#steps + 1] = { text = L[each.label or each.name], open = each.name, list = each.tiles and each or nil }
+			end
 		end
 		steps[#steps + 1] = { text = L[hub.label or hub.name], list = hub }
 		local tile = hub.current and Lit(hub.current)
 		if tile then
 			local text = L[tile.label or tile.english]
 			-- (Not a band named as its page: Interface > Nameplates, not twice.)
-			if tile.band and L[tile.band] ~= text then steps[#steps + 1] = { text = L[tile.band] } end
+			-- (A band's step: its own pages' list, Visions > Combat v, 2026-12-06,
+			-- the user: "combat should have links to the combat visions".)
+			if tile.band and L[tile.band] ~= text then
+				steps[#steps + 1] = { text = L[tile.band], list = hub, band = tile.band }
+			end
 			steps[#steps + 1] = { text = text, here = true }
 		end
 		return steps
@@ -5181,7 +5198,8 @@ do
 	-- The list under a hub's step in the path: its icons' pages in order, a
 	-- title each band (section), the one shown in white (here); the hub's note
 	-- last (none has one since 2026-12-06). Entries { text, fn }.
-	function menu.HubMenuItems(hub)
+	-- only: a band's name, just that band's pages, flat (its step's list).
+	function menu.HubMenuItems(hub, only)
 		-- (A band's pages folded into it, a submenu: 2026-12-05, the user:
 		-- "dropdown too big ... collapsed inside of it". Pages in no band, and
 		-- a band of one page, stay in the list itself.)
@@ -5189,7 +5207,8 @@ do
 		local lit = hub.current and Lit(hub.current)
 		for _, tile in ipairs(hub.tiles) do
 			local section = tile.band or tile.section or nil
-			if section ~= band then
+			if not only or section == only then -- (another band's: not in this list)
+			if section ~= band and not only then
 				group = section and { L[section], band = true, items = {} } or nil
 				if group then items[#items + 1] = group end
 			end
@@ -5204,7 +5223,9 @@ do
 			else
 				items[#items + 1] = item
 			end
+			end
 		end
+		if only then return items end
 		for i, item in ipairs(items) do
 			if item.band and #item.items == 1 then items[i] = item.items[1] end
 		end
@@ -5214,9 +5235,9 @@ do
 		return items
 	end
 	-- (By the hub's name: Tools/offline/pagebar.lua, /cine debug pagebar.)
-	function ns.TestHubMenuItems(hubName)
+	function ns.TestHubMenuItems(hubName, band)
 		for _, hub in ipairs(HUBS) do
-			if hub.name == hubName and hub.tiles then return menu.HubMenuItems(hub) end
+			if hub.name == hubName and hub.tiles then return menu.HubMenuItems(hub, band) end
 		end
 	end
 	-- (A page's own line in the left list under its hub's band, its key: nil

@@ -96,6 +96,47 @@ if bar then
 	end
 	bar.Paint()
 	Check(Shown(bar):find("^Cinematic > Interface > Combat > ") ~= nil, "Unit Frames picked from it: " .. Shown(bar))
+	-- The band's step a list too (2026-12-06, the user: "combat should have
+	-- links to the combat visions"): its arrow, only its band's pages, flat,
+	-- the one shown marked, no note.
+	local bandCrumb = bar.crumbs[3]
+	local bandName = bandCrumb.step and bandCrumb.step.band
+	Check(bandCrumb.arrow:IsShown() and bandName == "Combat", "the band's step has the list arrow: " .. tostring(bandName))
+	local bandList = ns.TestHubMenuItems("UI Manager", bandName) or {}
+	local hereUnits, foldedOrNote = false, false
+	for _, item in ipairs(bandList) do
+		if item.band or item.page == "Advanced Frames" then foldedOrNote = true end
+		if item.page == "HUD:units" and item.here then hereUnits = true end
+	end
+	local want = 0
+	for _, icon in ipairs(ns.HubIcons("UI Manager")) do
+		if icon.band == (ns.L and ns.L.Combat or "Combat") then want = want + 1 end
+	end
+	Check(#bandList >= 2 and #bandList == want and not foldedOrNote,
+		("its list: the band's %d pages only (%d icons in it), flat, no note"):format(#bandList, want))
+	Check(hereUnits, "Unit Frames marked in the band's list")
+	-- The Cinematic step: a plain link to the Cinematic page, no list or arrow
+	-- (its list of the top lines gone 2026-12-06, the user: "we have the left
+	-- nav panel").
+	local topCrumb = bar.crumbs[1]
+	Check(not topCrumb.arrow:IsShown() and topCrumb.step.top == nil and topCrumb.step.open == ""
+		and ns.TestTopMenuItems == nil, "the Cinematic step a plain link, no list arrow")
+	local opened = "none"
+	local keptOpen = ns.OpenOptions
+	ns.OpenOptions = function(page) opened = tostring(page) end
+	topCrumb:GetScript("OnClick")(topCrumb)
+	ns.OpenOptions = keptOpen
+	Check(opened == "nil", "a click opens the Cinematic page: " .. opened)
+	-- (Marked in gold, the rest as they are: the game's menus draw all white, q1a26.)
+	local goldText, plainText = ns.TestCrumbItemText({ "A", here = true }), ns.TestCrumbItemText({ "B" })
+	Check(goldText == "|cffffd100A|r" and plainText == "B", ("the one you're on gold: %q, others plain: %q"):format(
+		goldText, plainText))
+	-- (The full list unchanged by it: the same band folded in, as many pages.)
+	for _, item in ipairs(ns.TestHubMenuItems("UI Manager") or {}) do
+		if item.band and item.items[1] and item.items[1].page == bandList[1].page then
+			Check(#item.items == #bandList, ("the hub's list folds the same %d pages: %d"):format(#bandList, #item.items))
+		end
+	end
 	-- The search: open, then shut again as it loses focus empty.
 	bar.find:GetScript("OnClick")(bar.find)
 	Check(bar.box:IsShown() and not bar.find:IsShown(), "the search icon opens the box in its place")
@@ -135,6 +176,8 @@ if plain then
 	-- Dev/FavStarsTest.lua; the stand-in keeps no points to move.)
 	plain.Paint()
 	Check(Shown(plain) == "Cinematic > Profiles", "a short path on a page in no hub: " .. Shown(plain))
+	Check(not plain.crumbs[1].arrow:IsShown() and plain.crumbs[1].step.open == "",
+		"its Cinematic step a plain link too, no list arrow")
 	Check(plain.find:IsShown() and not plain.box:IsShown(), "its search: the icon, the box put away")
 end
 

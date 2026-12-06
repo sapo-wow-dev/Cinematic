@@ -946,6 +946,152 @@ local function QolBand(r)
 	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
 end
 
+-- A band's step in the path a list too (2026-12-06, the user's Visions >
+-- Combat > Heal Vision: "combat should have links to the combat visions"):
+-- its arrow, its click opens only its band's pages, Heal Vision marked; shot open.
+local function BandList(r)
+	if not ns.ModuleLoaded("visions") then return r:Skip("Visions left out: no Heal Vision page") end
+	if not ns.TestHubMenuItems then return r:Skip("the settings' test calls aren't there (reload?)") end
+	ns.OpenOptions("Heal Vision")
+	r:Sleep(0.8)
+	local bar = BarOf("Heal Vision")
+	local path = bar and PathText(bar) or "no top line"
+	local bandStep
+	for _, crumb in ipairs(bar and bar.crumbs or {}) do
+		if crumb:IsVisible() and crumb.step and crumb.step.band then bandStep = crumb end
+	end
+	r:Verdict(bandStep ~= nil and bandStep.arrow:IsVisible() and bandStep:IsMouseEnabled(),
+		("its band's step a list, its arrow shown: %s (path %s)"):format(
+		bandStep and tostring(bandStep.text:GetText()) or "none", path))
+	if not bandStep then return end
+	local list = ns.TestHubMenuItems("Visions", bandStep.step.band) or {}
+	local names, here, folded = {}, nil, false
+	for _, item in ipairs(list) do
+		names[#names + 1] = tostring(item.page)
+		if item.here then here = item.page end
+		if item.band then folded = true end
+	end
+	r:Verdict(#list >= 2 and here == "Heal Vision" and not folded,
+		("its list: %d pages, flat, Heal Vision marked (%s): %s"):format(#list, tostring(here), table.concat(names, ", ")))
+	local over = BarOverlaps(bar)
+	r:Verdict(#over == 0, "its top line overlaps nothing: " .. (#over == 0 and "none" or table.concat(over, "; ")))
+	local kitBox = ns.padTestBox
+	if kitBox then kitBox:Hide() end
+	bandStep:GetScript("OnClick")(bandStep)
+	r:Sleep(1)
+	r:Shot("Visions > Combat: the band's list open")
+	local manager = _G.Menu and _G.Menu.GetManager and _G.Menu.GetManager()
+	if manager and manager.CloseMenus then manager:CloseMenus() end
+	r:Sleep(0.5)
+	-- The Cinematic step: a plain link, no arrow or list (its list gone
+	-- 2026-12-06, the user: "we have the left nav panel").
+	local topStep = bar.crumbs[1]
+	r:Verdict(topStep and topStep:IsVisible() and not topStep.arrow:IsVisible() and topStep.step.top == nil
+		and topStep.step.open == "", "the Cinematic step a plain link, no list arrow")
+	-- (The one you're on drawn gold in each list, the rest plain: the game's
+	-- menus draw every entry white, so white marked nothing, q1a26. What a
+	-- click draws caught by a stand-in menu, then the real one shot.)
+	local function Drawn(step)
+		local texts, kept = {}, ns.ContextMenu
+		local fake = {}
+		function fake:CreateButton(text) texts[#texts + 1] = text return fake end
+		ns.ContextMenu = function(_, make) make(nil, fake) end
+		local ran, why = pcall(step:GetScript("OnClick"), step)
+		ns.ContextMenu = kept
+		local gold, plain = {}, 0
+		for _, text in ipairs(texts) do
+			local name = text:match("^|cffffd100(.-)|r$")
+			if name then gold[#gold + 1] = name elseif not text:find("|c", 1, true) or text:find("(dev only)", 1, true) then
+				plain = plain + 1
+			end
+		end
+		return ran and table.concat(gold, ",") or ("error: " .. tostring(why)), plain, #texts
+	end
+	local gold, plain, all = Drawn(bandStep)
+	r:Verdict(gold == ns.L["Heal Vision"] and plain == all - 1,
+		("the Combat list draws %s gold, %d of %d plain"):format(gold, plain, all))
+	if kitBox then kitBox:Show() end
+	-- (One picked from it: its page opens, the path follows.)
+	local other
+	for _, item in ipairs(list) do if not item.here then other = other or item end end
+	if other then
+		other[2]()
+		r:Sleep(0.8)
+		local now = ns.ShownOptionsPage and ns.ShownOptionsPage()
+		r:Verdict(now == other.page, ("%s picked from it: page shown %s"):format(tostring(other.page), tostring(now)))
+	end
+	local panel = _G.SettingsPanel
+	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
+end
+
+-- Which page opens print "Interface action failed" (q836d: x4 in bandlist,
+-- the gamepad UI off; q1a26: 0 with the same opens). Each way of opening a
+-- page done 3 times, the lines it gave counted, each line's stack saved (our
+-- frames). Known: settings-open-focus-line (OpenToCategory > FocusContainer
+-- > EnterFocusGroup). 2026-12-06, the user: "yes, queue it".
+local blockedStacks -- (a list while a step counts them; the hook stays, as hooks do)
+local function BlockedWays(r)
+	if not ns.ModuleLoaded("visions") then return r:Skip("Visions left out: no Heal Vision page") end
+	if not ns.TestHubMenuItems then return r:Skip("the settings' test calls aren't there (reload?)") end
+	if not ns.favStarsBlockedHook and hooksecurefunc and _G.DisplayInterfaceActionBlockedMessage then
+		ns.favStarsBlockedHook = true
+		hooksecurefunc("DisplayInterfaceActionBlockedMessage", function()
+			if not blockedStacks then return end
+			local stack, ours = debugstack(2, 30, 0) or "", {}
+			for line in stack:gmatch("[^\n]+") do
+				if line:find("Cinematic", 1, true) or line:find("OpenToCategory", 1, true)
+					or line:find("FocusContainer", 1, true) or line:find("SelectCategory", 1, true) then
+					ours[#ours + 1] = line:gsub("^%s+", ""):gsub("Interface/AddOns/", "")
+				end
+			end
+			blockedStacks[#blockedStacks + 1] = table.concat(ours, " < ")
+		end)
+	end
+	local panel = _G.SettingsPanel
+	local function Close()
+		if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
+	end
+	local function Pick(list, page)
+		for _, item in ipairs(list) do if item.page == page then return item[2]() end end
+		error("no " .. page .. " in the list")
+	end
+	local WAYS = {
+		{ "open Settings at Heal Vision (closed first)", function() ns.OpenOptions("Heal Vision") end, before = Close },
+		{ "path link / page asked by name, Settings open (Damage Vision)", function() ns.OpenOptions("Damage Vision") end },
+		{ "Combat list: Damage Vision (in the hub)", function()
+			Pick(ns.TestHubMenuItems("Visions", "Combat"), "Damage Vision")
+		end, before = function() ns.OpenOptions("Heal Vision") end },
+	}
+	r:Log(("gamepad UI cvar GamePadEnable=%s, Settings shown %s"):format(tostring(GetCVar and GetCVar("GamePadEnable")),
+		tostring(panel and panel:IsShown())))
+	local total = 0
+	for _, way in ipairs(WAYS) do
+		local lines, stacks = 0, {}
+		for try = 1, 3 do
+			-- (Its setup first, out of the count; waits never in the pcall: a
+			-- yield can't cross it, qf448 lost ways 1 and 5 to that.)
+			if way.before then
+				pcall(way.before)
+				r:Sleep(0.8)
+			end
+			blockedStacks = {}
+			local ok, err = pcall(way[2])
+			if not ok then r:Log(("%s, try %d: error %s"):format(way[1], try, tostring(err))) end
+			r:Sleep(0.8)
+			lines = lines + #blockedStacks
+			for _, stack in ipairs(blockedStacks) do stacks[#stacks + 1] = ("try %d: %s"):format(try, stack) end
+		end
+		blockedStacks = nil
+		total = total + lines
+		r:Log(("blocked lines: %s: %d in 3 tries"):format(way[1], lines))
+		for _, stack in ipairs(stacks) do r:Log("  stack " .. stack) end
+	end
+	blockedStacks = nil
+	Close()
+	-- (A measurement: the counts are the answer; the kit lists the lines too.)
+	r:Pass(("%d blocked line(s) in %d tries, per way above"):format(total, #WAYS * 3))
+end
+
 ns.TestKit.Define({
 	name = "favstars",
 	key = "favStarsTest",
@@ -990,6 +1136,10 @@ ns.TestKit.Define({
 		{ key = "sweep", title = "every page's top line and star", handsOff = true, run = Sweep },
 		{ key = "helpcommunity", title = "Help & Community: Community opens New Features, Thanks on its line",
 			handsOff = true, run = HelpCommunity },
+		{ key = "bandlist", title = "Visions > Combat: the band's step lists its pages",
+			handsOff = true, run = BandList },
+		{ key = "blockedways", title = "which page opens print Interface action failed, 3 tries each",
+			handsOff = true, run = BlockedWays },
 		{ key = "styleline", title = "Style: no left-list line, Combat Text in Interface, the Theme button",
 			handsOff = true, run = StyleLine },
 		-- (Style and Quality of Life left out (q262c: loadparts runs left them so):
