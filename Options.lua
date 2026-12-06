@@ -18619,7 +18619,7 @@ do
 						local bandId = hubName .. "/" .. band
 						-- (A group in a band: its band's heading over it first, once,
 						-- holding all its groups' pages for its right-click. Not on
-						-- the band's own page: its title and Turn all button are
+						-- the band's own page: its title is
 						-- that; qe792's shots had "Visions" under "Visions".)
 						if sub and not only and not byKey[band] then
 							byKey[band] = { L[band], {}, band = Link(bandId), cards = false }
@@ -18685,8 +18685,7 @@ end
 
 -- A hub's band General page (2026-12-06, the user: a band's line in the left
 -- list opened its first page; Visions > Combat should show just the Combat
--- Visions): its title, a button turning all its pages off or on (as a right-
--- click on its heading elsewhere), and its pages as cards, as on the hub's
+-- Visions): its title and its pages as cards, as on the hub's
 -- General page (ns.HubCards, the Style hub's groups in a band under their
 -- headings). One page for all of a hub's bands (ns.AddBandPages: an icon of
 -- the hub's each, never shown): canvas.ShowBand(id, ...) as one's picked
@@ -18697,40 +18696,12 @@ function ns.MakeBandPage(hubName)
 	local canvas, content = CreateScrollPage(true)
 	local title = Label(content, "GameFontNormalLarge", "")
 	title:SetPoint("TOPLEFT", 16, -16)
-	local all = ns.PanelButton(content)
-	all:SetHeight(22)
-	all:SetPoint("LEFT", title, "RIGHT", 16, 0)
-	all.searchSkip = true
 	local lists, shown = {}, nil
 	canvas.bandLists = lists -- (the checks': Tools/offline/hubcards.lua)
 	local function Paint()
 		local list = shown and lists[shown]
-		if not list then return end
-		list.Refresh()
-		local any, on = false, false
-		for _, card in ipairs(list.cards) do
-			local open = card.entry.open
-			if ns.HasPageSwitch(open) then
-				any = true
-				on = on or not ns.PageSwitchOff(open)
-			end
-		end
-		all:SetShown(any)
-		all:SetText(on and L["Turn all off"] or L["Turn all on"])
-		all:SetWidth(all:GetFontString():GetStringWidth() + 24)
-		all.on = on
+		if list then list.Refresh() end
 	end
-	Tooltip(all, L["Turns every page here off, or all of them on again."])
-	all:SetScript("OnClick", function(self)
-		local list = shown and lists[shown]
-		if not list then return end
-		for _, card in ipairs(list.cards) do
-			local open = card.entry.open
-			if ns.HasPageSwitch(open) and (not ns.PageSwitchOff(open)) == self.on then ns.FlipPageSwitch(open) end
-		end
-		Refresh()
-		Paint()
-	end)
 	function canvas.ShowBand(id, band, sub, label)
 		shown = id
 		title:SetText(label)

@@ -460,6 +460,17 @@ for _, id in ipairs(bandIds) do
 	Check(page and page.bandShown == id and page:IsShown(), id .. ": ns.OpenOptions opens it")
 	local list = page and page.bandLists[id]
 	Check(list ~= nil and list ~= false and list:IsShown(), id .. ": its cards made and shown")
+	-- (No Turn all off / on button: the user took it out 2026-12-06.)
+	local turnAll = 0
+	local function Walk(frame)
+		for _, child in ipairs({ frame:GetChildren() }) do
+			local text = child.GetText and child:GetText()
+			if text == L["Turn all off"] or text == L["Turn all on"] then turnAll = turnAll + 1 end
+			Walk(child)
+		end
+	end
+	if page then Walk(page) end
+	Check(turnAll == 0, ("%s: no Turn all button (%d)"):format(id, turnAll))
 	if list then
 		local entries = Carded(list)
 		local want = Want(hub, function(state) return state.section == band and (not sub or state.sub == sub) end)
