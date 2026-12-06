@@ -398,8 +398,9 @@ ns.tintPace.busy = false
 ns.perfOld = { fight = true }
 Check(Second(true) == 30, "ns.perfOld.fight (the bench's old code): every tick in a fight, as before")
 ns.perfOld = nil
-local afterFight = idle.RestDue(now + 0.001, false, true, 0.001)
-Check(afterFight, "the fight's end: at once")
+-- (Its end: the frame after the end's first too, 2026-12-05, below.)
+Check(not idle.RestDue(now + 0.001, false, true, 0.001), "the fight's end frame: waits a frame")
+Check(idle.RestDue(now + 0.002, false, true, 0.001), "the fight's end: the next frame")
 now = now + 0.01
 idle.Note(now, true, false, "PLAYER_TARGET_CHANGED")
 Check(idle.RestDue(now, false, true, 0.01), "a target wake (a hard wake): at once")
@@ -605,7 +606,7 @@ local function FightStart(old)
 	ns.perfOld = old and { restFightNow = true } or nil
 	local t = now + 10
 	idle.rest.ranAt, idle.rest.dirty, idle.rest.hard, idle.rest.held = t, false, false, 0
-	idle.rest.fightSeenAt = nil
+	idle.rest.fightSeenAt, idle.rest.fightSeenFor = nil, nil
 	idle.restFight = false
 	ns.tintPace.busy = false
 	-- (Out of a fight a moment: settled, nothing to run.)
@@ -624,8 +625,39 @@ Check(second and elapsed and elapsed >= 0.039, ("the next frame: it runs, with t
 Check(not third, "...then its own pace again")
 local oldFirst = FightStart(true)
 Check(oldFirst, "ns.perfOld.restFightNow: in the fight's first frame, as before")
--- (The fight's end: still at once.)
-idle.restFight = true
-Check(idle.RestDue(now + 0.01, false, true, 0.01), "the fight's end: at once, as before")
+-- A fight's end (2026-12-05, qf05a: combat rows' warm-up 0.7 ms and ready
+-- icons 0.7 in the end frame): the same, the frame after. Old
+-- (ns.perfOld.restFightEndNow): in that frame, as before.
+local function FightEnd(old)
+	ns.perfOld = old and { restFightEndNow = true } or nil
+	local t = now + 10
+	idle.rest.ranAt, idle.rest.dirty, idle.rest.hard, idle.rest.held = t, false, false, 0
+	idle.rest.fightSeenAt, idle.rest.fightSeenFor = nil, nil
+	idle.restFight = true
+	local endFirst = idle.RestDue(t + 0.3, false, true, 0.02)
+	local endSecond, endElapsed = idle.RestDue(t + 0.32, false, true, 0.02)
+	ns.perfOld = nil
+	now = t + 0.4
+	return endFirst, endSecond, endElapsed
+end
+local endFirst, endSecond, endElapsed = FightEnd(false)
+Check(not endFirst, "a fight's end frame: the second half waits a frame")
+Check(endSecond and endElapsed and endElapsed >= 0.039,
+	("the next frame: it runs, with the end frame's time too (%s)"):format(tostring(endElapsed)))
+Check(FightEnd(true), "ns.perfOld.restFightEndNow: in the fight's end frame, as before")
+-- (A fight seen, gone before a run, then a new one: the new one waits its
+-- frame too, not cut short by the first one's mark.)
+do
+	local t = now + 10
+	idle.rest.ranAt, idle.rest.dirty, idle.rest.hard, idle.rest.held = t, false, false, 0
+	idle.rest.fightSeenAt, idle.rest.fightSeenFor = nil, nil
+	idle.restFight = false
+	local seen = idle.RestDue(t + 0.3, true, true, 0.02)
+	idle.RestDue(t + 0.32, false, true, 0.02)
+	local again = idle.RestDue(t + 0.9, true, true, 0.02)
+	Check(not seen and not again, ("a fight off and on before a run: the new one waits its frame too (%s, %s)")
+		:format(tostring(seen), tostring(again)))
+	now = t + 1
+end
 
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

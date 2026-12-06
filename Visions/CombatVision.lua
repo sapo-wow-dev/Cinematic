@@ -1158,6 +1158,19 @@ function ns.CardFightStart(reads)
 	later.id, later.words, later.edge = FightCardPick(true, reads)
 	ns.TimedAfter("Visions/CombatVision.lua", 0, FightCardLater)
 end
+-- Leaving combat's card the same, the frame after the fight ends: drawn in
+-- it, CombatVision's PLAYER_REGEN_ENABLED was 0.64 ms of that frame's 6 ms,
+-- /perf 2026-12-05 qf05a. A new fight before its frame: that fight's card
+-- takes its place. ns.perfOld.fightCardEndNow: in that frame, as before.
+function ns.CardFightEnd()
+	if ns.perfOld and ns.perfOld.fightCardEndNow then
+		FightCard(false)
+		return
+	end
+	local later = fightCardLater
+	later.id, later.words, later.edge = FightCardPick(false)
+	ns.TimedAfter("Visions/CombatVision.lua", 0, FightCardLater)
+end
 -- (The fight over before the card's frame: none.)
 function ns.CardFightStartDrop() fightCardLater.id = nil end
 -- (For Tools/offline/fightcardlater.lua: the pending card's id, nil if none.)
@@ -1409,6 +1422,7 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 	end
 	if event == "PLAYER_REGEN_DISABLED" then
 		ns.Cards.Cut("combatOut") -- (a respite still showing)
+		ns.CardFightStartDrop() -- (Leaving combat's, waiting for its frame: dropped)
 		fightStart = GetTime()
 		local card = bossRun.pending
 		bossRun.pending = nil
@@ -1432,7 +1446,7 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 		ns.Cards.Cut("combatPvp")
 		ns.Cards.Cut("boss")
 		if GetTime() - fightStart >= db.combatMinFight then
-			FightCard(false)
+			ns.CardFightEnd()
 		end
 	elseif event == "ENCOUNTER_START" then
 		EncounterStart(db, ...)

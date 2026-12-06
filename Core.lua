@@ -4948,12 +4948,21 @@ function idleTick.RestDue(now, fight, cinematic, restElapsed)
 	-- pass (0.45) and combat rows' warm-up sat in that frame, /perf 2026-12-05
 	-- q0b0c. Its time is kept (rest.held); the tick that frame sets the next
 	-- one going. ns.perfOld.restFightNow: in that frame, as before.)
-	if not fight then
-		rest.fightSeenAt = nil
-	elseif why == "fight changed" and not (ns.perfOld and ns.perfOld.restFightNow) then
-		rest.fightSeenAt = rest.fightSeenAt or now
+	-- (A fight's end the same, 2026-12-05 qf05a: its combat rows' warm-up
+	-- (0.7 ms) and ready icons (0.7) sat in the end frame with the fight's
+	-- end events and the frames' fade out. ns.perfOld.restFightEndNow: in
+	-- that frame, as before. rest.fightSeenFor: which change was seen,
+	-- cleared once none is waiting, so a fight flicked off and on before a
+	-- run still waits its frame.)
+	if why ~= "fight changed" then
+		rest.fightSeenAt, rest.fightSeenFor = nil, nil
+	elseif not (ns.perfOld and (fight and ns.perfOld.restFightNow or not fight and ns.perfOld.restFightEndNow)) then
+		if rest.fightSeenFor ~= fight then rest.fightSeenAt, rest.fightSeenFor = now, fight end
 		if rest.fightSeenAt == now then
-			if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest: a fight's first frame, the next") end
+			if ns.profiling and ns.ProfileCount then
+				ns.ProfileCount(fight and "tick rest: a fight's first frame, the next"
+					or "tick rest: a fight's end frame, the next")
+			end
 			return false
 		end
 	end

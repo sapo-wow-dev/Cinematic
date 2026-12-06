@@ -40,6 +40,7 @@ ns.Cards.Fire = function(id, card, ...)
 	-- (Only one that plays: Fire's own return counts waits too, so its row's
 	-- answer, as Tools/offline/pvpcardmatrix.lua.)
 	if (id == "combatIn" or id == "combatPvp") and ns.CardAllowed(id, "enter") then fired[#fired + 1] = id end
+	if id == "combatOut" and ns.CardAllowed(id, "leave") then fired[#fired + 1] = id end
 	return Fire(id, card, ...)
 end
 ns.db.cards, ns.db.combatOnEnter, ns.db.cardCombatPvpOn = true, true, true
@@ -80,4 +81,40 @@ end
 ns.db.combatOnEnter = false
 local inFrame, after = Fight("mob", false)
 Check(inFrame == nil and after == nil, "Entering combat off: no card either frame")
+
+-- Leaving combat's card the frame after the fight ends too (/perf 2026-12-05
+-- qf05a: drawn in it, 0.64 ms of that frame's 6 ms); old
+-- (ns.perfOld.fightCardEndNow): in that frame; a new fight before its frame:
+-- none. (combatMinFight 0: the fights here take no time.)
+ns.db.combatOnLeave, ns.db.combatMinFight = true, 0
+local function Leave(old, again)
+	ns.perfOld = old and { fightCardEndNow = true } or nil
+	wow.Fire("PLAYER_REGEN_DISABLED")
+	NextFrame()
+	if ns.Cards.Stop then pcall(ns.Cards.Stop) end
+	for k in pairs(fired) do fired[k] = nil end
+	wow.Fire("PLAYER_REGEN_ENABLED")
+	local leaveIn = fired[1]
+	if again then wow.Fire("PLAYER_REGEN_DISABLED") end
+	NextFrame()
+	local leaveAfter, leaveCount = fired[1], #fired
+	if ns.Cards.Stop then pcall(ns.Cards.Stop) end
+	if again then
+		wow.Fire("PLAYER_REGEN_ENABLED")
+		NextFrame()
+		if ns.Cards.Stop then pcall(ns.Cards.Stop) end
+	end
+	ns.perfOld = nil
+	return leaveIn, leaveAfter, leaveCount
+end
+local leaveIn, leaveAfter, leaveCount = Leave(false)
+Check(leaveIn == nil and leaveAfter == "combatOut" and leaveCount == 1,
+	("Leaving combat: none in the end frame, its card the next (%s, %s, %d)")
+	:format(tostring(leaveIn), tostring(leaveAfter), leaveCount))
+local oldLeave, _, oldLeaveCount = Leave(true)
+Check(oldLeave == "combatOut" and oldLeaveCount == 1, ("Leaving combat, old: in the end frame (%s, %d)")
+	:format(tostring(oldLeave), oldLeaveCount))
+local _, againAfter, againCount = Leave(false, true)
+Check(againAfter == nil and againCount == 0,
+	("a new fight before its frame: no Leaving combat card (%s, %d)"):format(tostring(againAfter), againCount))
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))
