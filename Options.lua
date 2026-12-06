@@ -3427,15 +3427,17 @@ function menu.MakePageBar(parent, box, opts)
 			if not step then return end
 			if step.list and menu.HubMenuItems and MenuUtil and MenuUtil.CreateContextMenu then
 				ns.ContextMenu(self, function(_, root)
-					for _, item in ipairs(menu.HubMenuItems(step.list)) do
-						if item.title then
-							ns.MenuTitle(root, item[1])
-						else
-							local text = item.here and ("|cffffffff" .. item[1] .. "|r") or item[1]
-							local button = root:CreateButton(text, item[2])
-							if button and button.SetResponse and MenuResponse then button:SetResponse(MenuResponse.Close) end
+					local function Add(into, item)
+						local text = item.here and ("|cffffffff" .. item[1] .. "|r") or item[1]
+						if item.band then
+							local sub = into:CreateButton(text)
+							for _, each in ipairs(item.items) do Add(sub, each) end
+							return
 						end
+						local button = into:CreateButton(text, item[2])
+						if button and button.SetResponse and MenuResponse then button:SetResponse(MenuResponse.Close) end
 					end
+					for _, item in ipairs(menu.HubMenuItems(step.list)) do Add(root, item) end
 				end)
 			elseif step.open ~= nil then
 				ns.OpenOptions(step.open ~= "" and step.open or nil)
@@ -4951,18 +4953,31 @@ do
 	-- title each band (section), the one shown in white (here); the hub's note
 	-- last (UI Manager's "Addon frames moved..."). Entries { text, fn }.
 	function menu.HubMenuItems(hub)
-		local items, band = {}, false
+		-- (A band's pages folded into it, a submenu: 2026-12-05, the user:
+		-- "dropdown too big ... collapsed inside of it". Pages in no band, and
+		-- a band of one page, stay in the list itself.)
+		local items, band, group = {}, false, nil
 		local lit = hub.current and Lit(hub.current)
 		for _, tile in ipairs(hub.tiles) do
 			local section = tile.band or tile.section or nil
-			if section ~= band and section then
-				items[#items + 1] = { L[section], title = true }
+			if section ~= band then
+				group = section and { L[section], band = true, items = {} } or nil
+				if group then items[#items + 1] = group end
 			end
 			band = section
 			local text = L[tile.label or tile.english]
 			if tile.dev then text = text .. " |cffff4040(dev only)|r" end
-			items[#items + 1] = { text, function() Select(ns.LastHubTab(tile)) end, here = tile == lit or nil,
+			local item = { text, function() Select(ns.LastHubTab(tile)) end, here = tile == lit or nil,
 				page = tile.english }
+			if group then
+				group.items[#group.items + 1] = item
+				if item.here then group.here = true end
+			else
+				items[#items + 1] = item
+			end
+		end
+		for i, item in ipairs(items) do
+			if item.band and #item.items == 1 then items[i] = item.items[1] end
 		end
 		if hub.note then
 			items[#items + 1] = { L[hub.note[1]], function() ns.OpenOptions(hub.note[2]) end, page = hub.note[2] }

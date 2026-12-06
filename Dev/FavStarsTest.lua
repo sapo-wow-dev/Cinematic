@@ -344,6 +344,16 @@ local function Page(r, name, i)
 				hubStep:GetScript("OnClick")(hubStep)
 				r:Sleep(1)
 				r:Shot(name .. ": the hub's list open", { behind = bar.more })
+				-- (Short since its bands fold into submenus, 2026-12-05: "dropdown
+				-- too big". Was ~350 px with a scroll bar on Interface.)
+				local manager = _G.Menu and _G.Menu.GetManager and _G.Menu.GetManager()
+				local open = manager and manager.GetOpenMenu and manager:GetOpenMenu()
+				local tall = open and open:GetHeight()
+				r:Log(("the hub's list %s px tall"):format(tall and ("%.0f"):format(tall) or "?"))
+				if not tall or tall > 200 then
+					fine = false
+					problems[#problems + 1] = ("its hub's list %s px tall, not short"):format(tostring(tall and math.floor(tall)))
+				end
 				Shut()
 				r:Sleep(1)
 			end

@@ -57,20 +57,36 @@ if bar then
 	Check(bar.crumbs[2].arrow:IsShown() and not bar.crumbs[1].arrow:IsShown(), "the hub's step has the list arrow")
 	Check(bar.find:IsShown() and not bar.box:IsShown(), "search: the icon shown, the box put away")
 	Check(bar.more:IsShown(), "the page menu's button shown")
-	-- The hub's list: every icon's page, a title a band, the one shown marked, the note last.
+	-- The hub's list: every icon's page, a band's pages folded into it (a
+	-- submenu; 2026-12-05, "dropdown too big"), the one shown marked (and
+	-- its band), the note last.
 	local list = ns.TestHubMenuItems and ns.TestHubMenuItems("UI Manager") or {}
-	local pages, titles, here, note = 0, 0, nil, nil
+	local pages, bands, top, here, hereBand, note, flat = 0, 0, #list, nil, nil, nil, {}
 	for _, item in ipairs(list) do
-		if item.title then titles = titles + 1 else pages = pages + 1 end
-		if item.here then here = item.page end
+		if item.band then
+			bands = bands + 1
+			Check(#item.items >= 2, ("band %s: %d pages folded in"):format(item[1], #item.items))
+			for _, each in ipairs(item.items) do
+				flat[#flat + 1] = each
+				if each.here then hereBand = item.here and item[1] or "NOT MARKED" end
+			end
+		else
+			flat[#flat + 1] = item
+		end
 		note = item.page
 	end
-	Check(pages == #ns.HubIcons("UI Manager") + 1 and titles >= 3,
-		("the hub's list: %d pages (%d icons and its note), %d band titles"):format(pages, #ns.HubIcons("UI Manager"), titles))
+	for _, item in ipairs(flat) do
+		pages = pages + 1
+		if item.here then here = item.page end
+	end
+	Check(pages == #ns.HubIcons("UI Manager") + 1 and bands >= 3,
+		("the hub's list: %d pages (%d icons and its note), %d bands"):format(pages, #ns.HubIcons("UI Manager"), bands))
+	Check(top <= 8, ("short: %d lines at the top (was every page and band)"):format(top))
 	Check(here == "Nameplates", "the page shown marked in it: " .. tostring(here))
+	Check(hereBand and hereBand ~= "NOT MARKED", "its band marked too: " .. tostring(hereBand))
 	Check(note == "Advanced Frames", "its note last, opening Advanced Frames: " .. tostring(note))
 	-- Picking another from the list: the path follows.
-	for _, item in ipairs(list) do
+	for _, item in ipairs(flat) do
 		if item.page == "HUD:units" then item[2]() end
 	end
 	bar.Paint()
