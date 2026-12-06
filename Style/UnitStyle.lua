@@ -3665,7 +3665,7 @@ local function CopyLook(unit, view, on)
 		PlaceText(unit.name, name)
 		unit.name:SetJustifyH(name.justify or "CENTER")
 		local file, _, flags = unit.name:GetFont()
-		if file and name.size then unit.name:SetFont(file, name.size * scale * (tonumber(view.ufNameSize) or 1), flags or "") end
+		if file and name.size then ns.SetTextFont(unit.name, file, name.size * scale * (tonumber(view.ufNameSize) or 1), flags) end
 	end
 	-- (The strip behind the target's name in its reaction's color; a player's blue.)
 	if recipe.reaction then
@@ -4238,7 +4238,7 @@ function preview.DressUnit(unit, stage, editing)
 			file = ns.StyleFontFile(font) or file
 		end
 		if outline >= 0 and ns.OutlinedFlags then flags = ns.OutlinedFlags(flags, outline) end
-		if file and height then unit.name:SetFont(file, height * (tonumber(view.ufNameSize) or 1), flags or "") end
+		if file and height then ns.SetTextFont(unit.name, file, height * (tonumber(view.ufNameSize) or 1), flags, object) end
 		ns.SetTextShadow(unit.name, view.ufShadow)
 		unit.name:SetText(L[sample.name])
 		local nr, ng, nb = 1, 0.82, 0

@@ -346,7 +346,7 @@ local function Style(barHeight)
 	if key == fontKey then return end
 	fontKey = key
 	local was = label:GetText()
-	label:SetFont(file, size, outline)
+	ns.SetTextFont(label, file, size, outline, GameFontHighlight)
 	if ns.SetTextShadow then ns.SetTextShadow(label, look.combatShadow) end
 	label:SetText(was or "")
 	label:SetTextColor(r, g, b)

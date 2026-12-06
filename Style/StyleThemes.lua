@@ -1833,7 +1833,7 @@ local function MakeCard(parent, theme, width, onPick, Tooltip)
 	function card.FitName()
 		if not ROMAN then return end
 		local file, size = FontOf(theme), 13
-		name:SetFont(file, size, "")
+		ns.SetTextFont(name, file, size, "")
 		-- (Unbounded: on a fixed width with no wrap, GetStringWidth gives the cut-off
 		-- text's width, so a name cut short read as fitting.)
 		local function Wide()
@@ -1842,7 +1842,7 @@ local function MakeCard(parent, theme, width, onPick, Tooltip)
 		end
 		while size > 9 and Wide() > width - 12 do
 			size = size - 1
-			name:SetFont(file, size, "")
+			ns.SetTextFont(name, file, size, "")
 		end
 	end
 	card.FitName()
@@ -1867,7 +1867,7 @@ local function MakeCard(parent, theme, width, onPick, Tooltip)
 	if ROMAN and look.Font and look.Font ~= "game" and ns.StyleFontFile(look.Font) then
 		sampleFile = ns.StyleFontFile(look.Font)
 	end
-	if sampleFile then sample:SetFont(sampleFile, (sampleSize or 10) * (tonumber(look.Size) or 1), "") end
+	if sampleFile then ns.SetTextFont(sample, sampleFile, (sampleSize or 10) * (tonumber(look.Size) or 1), "", _G.GameFontNormalSmall) end
 	if look.Hostile == "custom" then
 		sample:SetTextColor(look.HostileR, look.HostileG, look.HostileB)
 	elseif look.Colour == "one" then

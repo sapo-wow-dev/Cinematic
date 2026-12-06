@@ -605,7 +605,7 @@ function ns.MakeRaidStylePreview(parent, width, onPick)
 				file = ns.StyleFontFile(font) or file
 			end
 			if outline >= 0 and ns.OutlinedFlags then flags = ns.OutlinedFlags(flags, outline) end
-			if file and height then tile.name:SetFont(file, height * (tonumber(view.ufNameSize) or 1), flags or "") end
+			if file and height then ns.SetTextFont(tile.name, file, height * (tonumber(view.ufNameSize) or 1), flags, object) end
 			ns.SetTextShadow(tile.name, view.ufShadow)
 			tile.name:SetText(L[NAMES[tile.i]])
 			if view.ufNameColor == "class" then

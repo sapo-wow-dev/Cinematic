@@ -2903,7 +2903,7 @@ function ns.SetTextRim(text, level, r, g, b)
 		each:SetPoint("BOTTOMRIGHT", text, "BOTTOMRIGHT", dx, dy)
 		each:SetJustifyH(text:GetJustifyH())
 		each:SetJustifyV(text:GetJustifyV())
-		if file and size then each:SetFont(file, size, "") end
+		if file and size then ns.SetTextFont(each, file, size, "", text:GetFontObject()) end
 		each:SetShadowOffset(0, 0)
 		each:SetTextColor(r, g or 0, b or 0, 1)
 		if each.SetVertexColor then each:SetVertexColor(r, g or 0, b or 0, 1) end -- (one and the same on Forever)
@@ -3667,7 +3667,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			-- alphabets show boxes), and what the usual one gives under it.
 			local file = kind == "font" and not item.isMore and (item.font or (usualValue ~= nil and item.fontUsual))
 			if file then
-				tile.words:SetFont(file, 13, "")
+				ns.SetTextFont(tile.words, file, 13, "")
 			else
 				tile.words:SetFontObject(ns.LOOK_TEXT)
 			end
@@ -3873,7 +3873,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			local shows = usualValue ~= nil and usualValue or info[1]
 			if sample == "outline" and ns.OutlinedFlags and tonumber(shows) and tonumber(shows) >= 0 then
 				local file, height, flags = words:GetFont()
-				if file then words:SetFont(file, height, ns.OutlinedFlags(flags, tonumber(shows)) or "") end
+				if file then ns.SetTextFont(words, file, height, ns.OutlinedFlags(flags, tonumber(shows)), _G.GameFontHighlight) end
 			end
 			words:SetText(info[2])
 			if sample == "shadow" then

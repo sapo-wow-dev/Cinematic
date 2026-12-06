@@ -344,7 +344,7 @@ function ns.MakePartThemeStrip(kit, parent, kind, changed)
 					and not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLocale and GetLocale() or ""] then
 					file = ns.StyleFontFile(font)
 				end
-				tile.sample:SetFont(file, (height or 12) * (tonumber(look.Size) or 1), (tonumber(look.Outline) or 0) > 0
+				ns.SetTextFont(tile.sample, file, (height or 12) * (tonumber(look.Size) or 1), (tonumber(look.Outline) or 0) > 0
 					and "OUTLINE" or "")
 				if look.Hostile == "custom" then
 					tile.sample:SetTextColor(look.HostileR, look.HostileG, look.HostileB)

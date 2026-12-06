@@ -132,6 +132,76 @@ function ns.StyleFontFile(value)
 	if path and Readable(path) then return path end
 end
 
+-- A text's font from a file, every alphabet's letters still drawn: a font
+-- family (CreateFontFamily) with the file for Latin letters and the game's
+-- own for Cyrillic, Korean and Chinese, then its words set again so they take
+-- it. SetFont(file) alone keeps only the file's letters: Russian showed as
+-- boxes in the Style previews (/cine debug cyrillic, run q16c5). object: the
+-- game's font object to take the other alphabets from (GameFontNormal if
+-- nil). Its color and shadow are kept. Families are made once per file,
+-- size (to a tenth), outline and object, and kept.
+local ALPHABETS = { "roman", "russian", "korean", "simplifiedchinese", "traditionalchinese" }
+local ALPHABET_FILES = { russian = "Fonts\\FRIZQT___CYR.TTF", korean = "Fonts\\2002.TTF",
+	simplifiedchinese = "Fonts\\ARKai_T.ttf", traditionalchinese = "Fonts\\blei00d.TTF" }
+local textFamilies, textFamilyCount = {}, 0 -- ([object][file][flags][size x10] = family or false)
+local function TextFamily(object, file, size, flags)
+	local tenths = math.floor(size * 10 + 0.5)
+	local byObject = textFamilies[object]
+	if not byObject then byObject = {} textFamilies[object] = byObject end
+	local byFile = byObject[file]
+	if not byFile then byFile = {} byObject[file] = byFile end
+	local bySize = byFile[flags]
+	if not bySize then bySize = {} byFile[flags] = bySize end
+	local family = bySize[tenths]
+	if family == nil then
+		local members = {}
+		for _, alphabet in ipairs(ALPHABETS) do
+			local memberFile = file
+			if alphabet ~= "roman" then
+				memberFile = ALPHABET_FILES[alphabet]
+				local ok, member = pcall(object.GetFontObjectForAlphabet, object, alphabet)
+				local own = ok and member and member.GetFont and member:GetFont()
+				if own then memberFile = own end
+			end
+			members[#members + 1] = { alphabet = alphabet, file = memberFile, height = tenths / 10, flags = flags }
+		end
+		textFamilyCount = textFamilyCount + 1
+		local ok, made = pcall(CreateFontFamily, "CinematicTextFont" .. textFamilyCount, members)
+		family = ok and made or false
+		bySize[tenths] = family
+	end
+	return family or nil
+end
+function ns.SetTextFont(text, file, size, flags, object)
+	if not (text and file and size) then return end
+	flags = flags or ""
+	local family = CreateFontFamily and TextFamily(object or _G.GameFontNormal, file, size, flags)
+	if not family then
+		pcall(text.SetFont, text, file, size, flags)
+		return
+	end
+	local r, g, b, a = text:GetTextColor()
+	local sr, sg, sb, sa = text:GetShadowColor()
+	local sx, sy = text:GetShadowOffset()
+	text:SetFontObject(family)
+	text:SetTextColor(r, g, b, a)
+	text:SetShadowColor(sr, sg, sb, sa)
+	text:SetShadowOffset(sx, sy)
+	local okWords, words = pcall(text.GetText, text)
+	if okWords and words and not (issecretvalue and issecretvalue(words)) then
+		text:SetText("")
+		text:SetText(words)
+	end
+	-- (A size set on the text before can win over its object: the size
+	-- alone then, as the game sizes its plate names. Never SetFont(file)
+	-- here: once a text has had a file, a family no longer brings its other
+	-- alphabets back, run q6557; families draw Russian, run q010b.)
+	local _, now = text:GetFont()
+	if not (now and math.abs(now - size) < 0.05) and text.SetTextHeight then
+		pcall(text.SetTextHeight, text, size)
+	end
+end
+
 -- /cine debug fonts: every font shared through LibSharedMedia, its file, and
 -- whether it has small letters (left out of the lists if not).
 function ns.ReportStyleFonts()

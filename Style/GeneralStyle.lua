@@ -178,7 +178,7 @@ function ns.MakeGeneralPlatePreview(parent, width)
 				file = ns.StyleFontFile(font) or file
 			end
 			if outline >= 0 and ns.OutlinedFlags then flags = ns.OutlinedFlags(flags, outline) end
-			name:SetFont(file, height, flags or "")
+			ns.SetTextFont(name, file, height, flags)
 			name:SetText(L["Gnoll Brute"])
 		end
 		name:SetTextColor(1, 0.25, 0.2)

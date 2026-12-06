@@ -230,7 +230,8 @@ local function StyleText(region, look)
 	local own = restyled[region]
 	if not look or (look.bubblesFont == "game" and (tonumber(look.bubblesOutline) or 0) == 0) then
 		if own then
-			region:SetFont(own.file, own.height, own.flags)
+			-- (Its font object back, not the file: a file keeps Latin letters only.)
+			if own.object then region:SetFontObject(own.object) else region:SetFont(own.file, own.height, own.flags) end
 			region:SetShadowColor(unpack(own.color))
 			region:SetShadowOffset(own.x, own.y)
 			restyled[region] = nil
@@ -241,14 +242,16 @@ local function StyleText(region, look)
 		local file, height, flags = region:GetFont()
 		if not file then return end
 		local x, y = region:GetShadowOffset()
-		own = { file = file, height = height, flags = flags or "", x = x, y = y, color = { region:GetShadowColor() } }
+		own = { file = file, height = height, flags = flags or "", x = x, y = y, color = { region:GetShadowColor() },
+			object = region:GetFontObject() }
 		restyled[region] = own
 	end
 	local file, flags = ns.BubbleFont(look, own.file, own.flags)
 	local nowFile, nowHeight, nowFlags = region:GetFont()
 	-- (The game can set the font again as it reuses a bubble.)
 	if nowFile ~= file or nowHeight ~= own.height or (nowFlags or "") ~= flags then
-		region:SetFont(file, own.height, flags)
+		-- (A family with the game's other alphabets: the file alone drew Russian as boxes.)
+		ns.SetTextFont(region, file, own.height, flags, own.object)
 	end
 	if look.bubblesOutline == 3 then
 		region:SetShadowColor(0, 0, 0, 1)
@@ -576,9 +579,10 @@ end
 -- game's is along the bottom.
 local function DressCopy(copy, inside, text)
 	-- (The game's font object, not its file: a file loses the font family, and
-	-- Russian, Korean and Chinese show as boxes. Restyled, it's a file already.)
+	-- Russian, Korean and Chinese show as boxes. Restyled, it's our family:
+	-- ns.SetTextFont.)
 	local object = text:GetFontObject()
-	if object and not restyled[text] then
+	if object then
 		copy.text:SetFontObject(object)
 	else
 		local file, height, flags = text:GetFont()
@@ -1112,7 +1116,7 @@ local function DressPreviewBubble(frame, look, words, color, most)
 	if file and height then
 		local outline = tonumber(look.bubblesOutline) or 0
 		file, flags = ns.BubbleFont(look, file, flags)
-		text:SetFont(file, height * (tonumber(look.bubblesTextScale) or 1), flags)
+		ns.SetTextFont(text, file, height * (tonumber(look.bubblesTextScale) or 1), flags, font)
 		if outline == 3 then
 			text:SetShadowColor(0, 0, 0, 1)
 			text:SetShadowOffset(SHADOW_X, SHADOW_Y)

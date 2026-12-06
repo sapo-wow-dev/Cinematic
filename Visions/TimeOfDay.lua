@@ -125,8 +125,8 @@ local function PlaceTimeTitle()
 			timeTitle.recap:SetTextScale(RECAP_SCALE)
 			timeTitle.sized = "game font, scaled"
 		elseif font then
-			timeTitle.text:SetFont(font, math.floor(size * 0.75 + 0.5), flags)
-			timeTitle.recap:SetFont(font, math.floor(size * RECAP_SCALE + 0.5), flags)
+			ns.SetTextFont(timeTitle.text, font, math.floor(size * 0.75 + 0.5), flags)
+			ns.SetTextFont(timeTitle.recap, font, math.floor(size * RECAP_SCALE + 0.5), flags)
 			timeTitle.sized = "game font file"
 		end
 	end

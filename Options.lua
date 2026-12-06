@@ -11688,6 +11688,12 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		local tab = CreateFrame("Button", nil, parent)
 		tab.label = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 		tab.label:SetPoint("CENTER", 0, 1)
+		-- (The button's own fonts: with none, it took the label's font object
+		-- away and left the Latin file, so Cinematic in Russian on an English
+		-- client showed every tab as boxes. /cine debug cyrillic, run q6f1a.)
+		tab:SetNormalFontObject("GameFontNormalSmall")
+		tab:SetHighlightFontObject("GameFontNormalSmall")
+		tab:SetDisabledFontObject("GameFontNormalSmall")
 		tab:SetFontString(tab.label)
 		tab:SetText(each[1])
 		tab:SetSize(width or math.max(40, math.ceil(tab.label:GetStringWidth()) + 12), TAB_H)
@@ -11757,6 +11763,12 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 		end)
 		tabs[i] = tab
 		tab.shotSet, tab.shotIndex = tabs, i -- (PageShots.lua clicks through them)
+		-- (The button puts its font object, and that object's gold, back as the
+		-- mouse comes and goes: the tab's own color again after. A few calls a
+		-- hover.)
+		local function Repaint(self) PaintTab(self, tabs.picked == i) end
+		tab:HookScript("OnEnter", Repaint)
+		tab:HookScript("OnLeave", Repaint)
 	end
 	-- (Tabs that can be off: greyed or not again as settings change.)
 	for _, tab in ipairs(tabs) do

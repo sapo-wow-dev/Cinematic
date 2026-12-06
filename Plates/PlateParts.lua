@@ -706,6 +706,14 @@ local function NameFamily(object, file, size, scale, flags)
 	local family = families[key]
 	if family == nil then
 		local members = {}
+		-- (Each alphabet's own height scaled as the roman one is: the object's
+		-- roman height to size. Taken as it was, Russian drew at the object's
+		-- own height whatever the size: GameFontNormalHuge's 20 for 14 and 34,
+		-- /cine debug cyrillic run q28a9.)
+		local okRoman, roman = pcall(function() return object:GetFontObjectForAlphabet("roman") end)
+		local base = okRoman and roman or object
+		local baseHeight = base and select(2, base:GetFont())
+		local ratio = (baseHeight and baseHeight > 0) and size / baseHeight or 1
 		for _, alphabet in ipairs(ALPHABETS) do
 			local memberFile, memberSize = file, size
 			if alphabet ~= "roman" then
@@ -716,7 +724,7 @@ local function NameFamily(object, file, size, scale, flags)
 					memberFont, height = member:GetFont()
 				end
 				if memberFont then
-					memberFile, memberSize = memberFont, height or size
+					memberFile, memberSize = memberFont, height and height * ratio or size
 				end
 			end
 			members[#members + 1] = { alphabet = alphabet, file = memberFile, height = memberSize * scale,
@@ -754,7 +762,15 @@ local function SetNameFont(text, object, file, size, scale, flags)
 		local okF, _, nowSize = pcall(text.GetFont, text)
 		-- (ns.perfOld.nameFont: not read back, as before c0d28d6: Dev/PerfTest.lua step 18 weighs it.)
 		if not (okF and nowSize and math.abs(nowSize - size * scale) < 0.05) and not (ns.perfOld and ns.perfOld.nameFont) then
-			pcall(text.SetFont, text, file, size * scale, flags or "")
+			-- (The size alone, as the game sizes its plate names, not SetFont(file):
+			-- once a text has had a file, the family no longer draws its other
+			-- alphabets, Russian as boxes (/cine debug cyrillic runs q6557, q010b:
+			-- Card Vision's card).)
+			if text.SetTextHeight then
+				pcall(text.SetTextHeight, text, size * scale)
+			else
+				pcall(text.SetFont, text, file, size * scale, flags or "")
+			end
 		end
 	else
 		if not ROMAN and object and object.GetFont then
@@ -763,7 +779,17 @@ local function SetNameFont(text, object, file, size, scale, flags)
 		end
 		pcall(text.SetFont, text, file, size * scale, flags)
 	end
-	pcall(function() text:SetText(text:GetText()) end)
+	-- (Cleared first: the same words set again don't pick the family's alphabet,
+	-- /cine debug cyrillic run q6968. A secret name: set again as before.)
+	local okWords, words = pcall(text.GetText, text)
+	if okWords and words then
+		if issecretvalue and issecretvalue(words) then
+			pcall(text.SetText, text, words)
+		else
+			text:SetText("")
+			text:SetText(words)
+		end
+	end
 end
 ns.SetPlateNameFont = SetNameFont
 

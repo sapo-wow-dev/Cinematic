@@ -86,7 +86,7 @@ local function StyleText(text, look)
 	if ROMAN then
 		file = ns.StyleFontFile(look.rollFont) or file
 	end
-	text:SetFont(file, size * look.rollTextSize, ns.OutlinedFlags(flags, look.rollOutline))
+	ns.SetTextFont(text, file, size * look.rollTextSize, ns.OutlinedFlags(flags, look.rollOutline))
 	ns.SetTextShadow(text, look.rollShadow)
 end
 

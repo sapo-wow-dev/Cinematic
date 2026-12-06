@@ -120,10 +120,11 @@ local function Font(fs)
 		file = ns.StyleFontFile(font) or file
 	end
 	local wanted = ns.OutlinedFlags and ns.OutlinedFlags(flags, outline) or flags or ""
-	local ok, err = pcall(fs.SetFont, fs, file, height * size, wanted)
+	-- (A family, not the file alone: else Russian shows as boxes. ns.SetTextFont.)
+	local ok, err = pcall(ns.SetTextFont, fs, file, height * size, wanted)
 	if not ok then
 		-- (Flags the game won't take: kept as they were, and what they were logged.)
-		pcall(fs.SetFont, fs, file, height * size, flags or "")
+		pcall(ns.SetTextFont, fs, file, height * size, flags or "")
 		ns.Log("questtalk", ("font: flags %q (own %q, outline %s) refused: %s"):format(tostring(wanted),
 			tostring(flags), tostring(outline), tostring(err)))
 	end

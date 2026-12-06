@@ -226,8 +226,14 @@ local function NameBack(name)
 	-- run q0036; the user 2026-12-02, Name size "after a reset it stayed small".)
 	if before.object then pcall(name.SetFontObject, name, before.object) end
 	-- (ns.perfOld.nameFont: one or the other as before c0d28d6, Dev/PerfTest.lua step 18 weighs it.)
+	-- (Its size by SetTextHeight on its object, as the game does it, where there's one: SetFont(file) keeps
+	-- only Latin letters for good, Russian names as boxes, /cine debug cyrillic runs q6557, q010b.)
 	if before.file and before.size and not (ns.perfOld and ns.perfOld.nameFont and before.object) then
-		pcall(name.SetFont, name, before.file, before.size, before.flags or "")
+		if before.object and name.SetTextHeight then
+			pcall(name.SetTextHeight, name, before.size)
+		else
+			pcall(name.SetFont, name, before.file, before.size, before.flags or "")
+		end
 	end
 	pcall(name.SetShadowOffset, name, before.sx or 0, before.sy or 0)
 	pcall(function() name:SetText(name:GetText()) end)
@@ -1118,7 +1124,7 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 			if ROMAN and look.font then file = look.font end
 			local outline = look.outline
 			if outline and outline >= 0 and ns.OutlinedFlags then flags = ns.OutlinedFlags(flags, outline) end
-			name:SetFont(file, height * (look.size or 1), flags or "")
+			ns.SetTextFont(name, file, height * (look.size or 1), flags)
 		end
 		name:SetText(unitName)
 		local shadow = look.shadow

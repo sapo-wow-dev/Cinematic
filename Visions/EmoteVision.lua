@@ -748,7 +748,7 @@ local function StyleText(text, look, outline)
 	flags = ns.OutlinedFlags(flags, look.emoteOutline)
 	-- (No panel behind it: an outline always, to read over the world.)
 	if outline and not tostring(flags or ""):find("OUTLINE") then flags = "OUTLINE" end
-	text:SetFont(file, size * (tonumber(look.emoteTextSize) or 1) * ns.VisionTextScale(), flags)
+	ns.SetTextFont(text, file, size * (tonumber(look.emoteTextSize) or 1) * ns.VisionTextScale(), flags)
 	ns.SetTextShadow(text, look.emoteShadow)
 end
 local function Color(text, color)
@@ -1705,7 +1705,7 @@ local function Show(moment)
 	for _, text in ipairs({ card.name, card.line, card.heading }) do StyleText(text, look, style.outline) end
 	if style.nameFont and ROMAN then
 		local _, size, flags = card.name:GetFont()
-		card.name:SetFont(style.nameFont, (size or 16) + 2, flags)
+		ns.SetTextFont(card.name, style.nameFont, (size or 16) + 2, flags)
 	end
 	if style.noShadow then
 		for _, text in ipairs({ card.name, card.line }) do text:SetShadowOffset(0, 0) end
