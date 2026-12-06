@@ -11,7 +11,7 @@
 --     Try it on, take your live settings into it, or make a new one from a
 --     page or a section of one.
 -- Options.lua calls ns.CreateModuleEditor with the page helpers it shares
--- (dev build only: a page in the Community hub).
+-- (dev build only: a page in the Dev hub).
 
 local _, ns = ...
 

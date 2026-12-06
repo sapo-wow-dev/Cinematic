@@ -1,4 +1,4 @@
--- Community, the last sub-page: a hub with New features (Changelog.lua,
+-- Help & Community's Updates and Community pages: New features (Changelog.lua,
 -- picked by hand, newest first), All changes (every commit, from
 -- ChangelogCommits.lua), Socials and Thanks. Options.lua calls
 -- ns.CreateWhatsNewPanels with the page helpers it shares once the language

@@ -492,9 +492,9 @@ end, "interface")
 -- error; every page of the hubs it lists by their switches with a line on
 -- what it's for (WHEN); every camera with one (CAM_WHEN); and every hub on
 -- some tab (WHY_HUBS: the Interface hub's are the frames' rows; Style's
--- looks, Help's, Community's and the dev copy's do nothing to explain).
+-- looks, Help & Community's and the dev copy's do nothing to explain).
 local SWITCH_HUBS = { "Camera", "Visions", "Atmosphere", "Quality of life", "Wheels" }
-local WHY_HUBS = { ["UI Manager"] = true, Addons = true, Style = true, Help = true, Community = true, Dev = true }
+local WHY_HUBS = { ["UI Manager"] = true, Addons = true, Style = true, Help = true, Dev = true } -- (Community in Help since 2026-12-05)
 for _, hub in ipairs(SWITCH_HUBS) do WHY_HUBS[hub] = true end
 function ns.WhyCoverage()
 	local gaps = {}

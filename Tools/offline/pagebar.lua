@@ -133,6 +133,51 @@ if plain then
 	Check(plain.find:IsShown() and not plain.box:IsShown(), "its search: the icon, the box put away")
 end
 
+-- Help & Community: the Help and Community hubs one line since 2026-12-05
+-- ("combine community and help"). Id kept Help; its line folds open into
+-- Tools, Updates, Community (and Dev in the dev copy), each page a line;
+-- its list Help then a submenu each band; "Community" opens New features.
+local helpList = ns.TestHubMenuItems and ns.TestHubMenuItems("Help") or {}
+local helpBands, helpPages = {}, 0
+Check(helpList[1] and not helpList[1].band and helpList[1].page == "Help", "Help & Community's list starts with Help: "
+	.. tostring(helpList[1] and helpList[1].page))
+for _, item in ipairs(helpList) do
+	if item.band then
+		helpBands[#helpBands + 1] = item[1]
+		Check(#item.items >= 1, ("band %s: %d pages"):format(item[1], #item.items))
+		helpPages = helpPages + #item.items
+	else
+		helpPages = helpPages + 1
+	end
+end
+local bandText = table.concat(helpBands, ", ")
+local L = ns.L or {}
+Check(bandText:find("^" .. (L["Tools"] or "Tools") .. ", " .. (L["Updates"] or "Updates") .. ", "
+	.. (L["Community"] or "Community") .. "$") ~= nil, "its bands, in order, only these: " .. bandText)
+Check(helpPages == #ns.HubIcons("Help"), ("every page in its list: %d of %d"):format(helpPages, #ns.HubIcons("Help")))
+local missing = {}
+for _, page in ipairs({ "Why showing", "Profiler", "Game settings", "New features", "All changes", "Socials", "Thanks" }) do
+	if not (ns.TestLineOf and ns.TestLineOf("Help", page)) then missing[#missing + 1] = page end
+end
+Check(#missing == 0, "each page a line under its band in the left list; missing: " .. table.concat(missing, ", "))
+Check(ns.TestLineOf and ns.TestLineOf("Help", "New features") == "Help/Updates/New features",
+	"New Features' line under Updates: " .. tostring(ns.TestLineOf and ns.TestLineOf("Help", "New features")))
+local hubNames = table.concat(ns.HubNames(), ",")
+Check(not ("," .. hubNames .. ","):find(",Community,"), "no Community hub of its own: " .. hubNames)
+Open("Community")
+local news = ns.SettingsPageCanvas and ns.SettingsPageCanvas("New features")
+local helpHub = news and news:GetParent()
+helpHub = helpHub and helpHub:GetParent()
+local helpBar = helpHub and helpHub.pageBar
+Check(helpBar ~= nil, "the old name Community opens the merged hub, with its top line")
+if helpBar then
+	helpBar.Paint()
+	local path = Shown(helpBar)
+	local want = ("Cinematic > %s > %s > %s"):format(L["Help & Community"] or "Help & Community",
+		L["Updates"] or "Updates", L["New Features"] or "New Features")
+	Check(path == want, "at New Features: " .. path)
+end
+
 -- Keybinds: a tab of the Cinematic page's Settings since 2026-12-05 ("keybinds
 -- could go in a tab after general?"), its old tabs headings with a switch each.
 Check(ns.settingsCanvases.Keybinds == nil, "Keybinds no page of its own")

@@ -2895,7 +2895,7 @@ local subpages = {}
 -- (menu.Flush), so the order of the Create calls doesn't matter. One not named
 -- here goes last; a hub under another (hub.under) right under that one.
 local menu = { order = { "Favorites", "Profiles", "UI Manager", "Addons", "Visions", "Style", "Atmosphere", "Camera",
-	"Quality of life", "Help", "Community", "Dev" }, queue = {} }
+	"Quality of life", "Help", "Dev" }, queue = {} } -- (Community in Help since 2026-12-05)
 -- The parts you can leave out (Modules.lua), each with its hub's line. Left
 -- out, its line isn't made, nor any under it (bands, icons): the user,
 -- 2026-12-05, "hide unloaded sections from the left nav". Loading one takes a
@@ -3948,23 +3948,25 @@ do
 				section = "Wheels" },
 			{ "Vision wheel", "Interface\\Icons\\Ability_EyeOfTheOwl", label = "Vision Wheel", section = "Wheels" },
 		} },
-		-- Help, above Community: where to read up and report a problem, and the
-		-- tools for when something looks wrong. (The hub has its first page's
-		-- name: OpenOptions("Help") opens the hub, at that page.)
-		{ name = "Help", pages = {
+		-- Help & Community (2026-12-05, the user: "combine community and help"):
+		-- where to read up and report a problem, the tools for when something
+		-- looks wrong, what's new and the people. Its line folds open into its
+		-- bands (ns.AddBandShortcuts). Id kept "Help": OpenOptions("Help") opens
+		-- the hub at its first page; the old Community hub's name opens New
+		-- features (MOVED_PAGES). (Its Module Editor went to the Dev hub: a Dev
+		-- band line right above the Dev hub's, q65e1.)
+		{ name = "Help", label = "Help & Community", colors = { Tools = { 0.85, 0.65, 0.2 },
+			Updates = { 0.35, 0.6, 0.9 }, Community = { 0.3, 0.7, 0.5 } }, pages = {
 			{ "Help", "Interface\\Icons\\INV_Misc_QuestionMark" }, -- (WhatsNew.lua)
-			{ "Why showing", "Interface\\Icons\\Ability_Hunter_EagleEye", label = "Why Is It Showing?" }, -- (Why.lua)
-			{ "Profiler", "Interface\\Icons\\INV_Misc_PocketWatch_02" }, -- (ProfilerPage.lua)
-			{ "Game settings", "Interface\\Icons\\INV_Gizmo_02", label = "Game Settings" }, -- (GameSettingsPage.lua)
-		} },
-		-- (WhatsNew.lua's pages, after Help. Dev: the dev copy's own tools)
-		{ name = "Community", colors = { Updates = { 0.35, 0.6, 0.9 }, People = { 0.3, 0.7, 0.5 },
-			Dev = { 0.85, 0.3, 0.25 } }, pages = {
+			{ "Why showing", "Interface\\Icons\\Ability_Hunter_EagleEye", label = "Why Is It Showing?",
+				section = "Tools" }, -- (Why.lua)
+			{ "Profiler", "Interface\\Icons\\INV_Misc_PocketWatch_02", section = "Tools" }, -- (ProfilerPage.lua)
+			{ "Game settings", "Interface\\Icons\\INV_Gizmo_02", label = "Game Settings",
+				section = "Tools" }, -- (GameSettingsPage.lua)
 			{ "New features", "Interface\\Icons\\INV_Misc_Gift_01", label = "New Features", section = "Updates" },
 			{ "All changes", "Interface\\Icons\\INV_Misc_Book_11", label = "All Changes", section = "Updates" },
-			{ "Socials", "Interface\\Icons\\INV_Letter_15", section = "People" },
-			{ "Thanks", "Interface\\Icons\\INV_ValentinesCard02", section = "People" },
-			{ "Module Editor", "Interface\\Icons\\INV_Misc_Wrench_01", section = "Dev", dev = true }, -- (ModuleEditor.lua)
+			{ "Socials", "Interface\\Icons\\INV_Letter_15", section = "Community" },
+			{ "Thanks", "Interface\\Icons\\INV_ValentinesCard02", section = "Community" },
 		} },
 		-- (The dev copy's own hub: none of its pages are in the release, so neither is it.)
 		{ name = "Dev", pages = {
@@ -3972,6 +3974,7 @@ do
 			{ "Plate Switches", "Interface\\Icons\\INV_Misc_Spyglass_03", dev = true }, -- (PlateSwitchesPage.lua)
 			{ "Demo Commands", "Interface\\Icons\\INV_Misc_Film_01", dev = true }, -- (DemoHub.lua)
 			{ "Minimap Copy", "Interface\\Icons\\INV_Misc_Map_01", dev = true }, -- (MinimapCopy.lua)
+			{ "Module Editor", "Interface\\Icons\\INV_Misc_Wrench_01", dev = true }, -- (ModuleEditor.lua)
 		} },
 	}
 	-- Pages sharing one icon, a folder tab each, where this client has more
@@ -5162,6 +5165,9 @@ do
 			if hub.name == hubName and hub.tiles then return menu.HubMenuItems(hub) end
 		end
 	end
+	-- (A page's own line in the left list under its hub's band, its key: nil
+	-- without one. Tools/offline/pagebar.lua, /cine debug favstars.)
+	function ns.TestLineOf(hubName, page) return menu.lineOf[hubName .. "|" .. page] end
 
 	-- A hub's icons in their order, left to right: each one's name (as
 	-- ns.OpenOptions takes it), its label as shown and its band (the Demo
@@ -22640,7 +22646,7 @@ end
 -- (retail, in a fight), it opens when the fight ends.
 -- (Pages that went into others: their old names, for links and saved ones.)
 local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Card Vision", ["Cards"] = "Card Vision", ["Combat Style"] = "Card Style",
-	["Story Style"] = "Card Style" }
+	["Story Style"] = "Card Style", ["Community"] = "New features" } -- (Community: in Help & Community, 2026-12-05)
 -- A settings page's canvas by its name (RegisterSubpage's), for the test
 -- commands that open and read pages (StyleSixTest.lua).
 function ns.SettingsPageCanvas(name) return subpages[name] or (ns.settingsCanvases and ns.settingsCanvases[name]) end
@@ -24729,7 +24735,8 @@ ns.OnLanguage(function()
 		Lap("CreateKeyboardMapPage")
 	end
 	Lap("CreateKeybindsPanel")
-	-- Community, last (WhatsNew.lua, with the helpers it shares from here).
+	-- Help & Community's Help, Updates and Community pages (WhatsNew.lua, with the
+	-- helpers it shares from here).
 	if ns.CreateWhatsNewPanels then
 		ns.CreateWhatsNewPanels({ CreateScrollPage = CreateScrollPage, Label = Label, PageShown = PageShown,
 			RegisterSubpage = RegisterSubpage, Tooltip = Tooltip })
@@ -24747,7 +24754,7 @@ ns.OnLanguage(function()
 		ns.CreateGameSettingsPage(ns.lowHealthKit)
 		Lap("CreateGameSettingsPage")
 	end
-	-- The dev build's Module Editor, Community's last page (ModuleEditor.lua).
+	-- The dev build's Module Editor, the Dev hub's last page (ModuleEditor.lua).
 	if ns.isDev and ns.CreateModuleEditor then
 		ns.CreateModuleEditor({ CreateScrollPage = CreateScrollPage, Label = Label, PageShown = PageShown,
 			RegisterSubpage = RegisterSubpage, Tooltip = Tooltip, PageIntro = PageIntro, Header = Header })
@@ -24776,6 +24783,7 @@ ns.OnLanguage(function()
 	ns.AddBandShortcuts("UI Manager") -- (a line for each of the Interface hub's bands, under it)
 	ns.AddBandShortcuts("Visions") -- (and the Visions hub's: Combat, World, each Vision under its band)
 	ns.AddBandShortcuts("Style") -- (and the Style hub's: Interface, Visions, Atmosphere, each look under its band)
+	ns.AddBandShortcuts("Help") -- (and Help & Community's: Tools, Updates, Community)
 	menu.Flush() -- (the left list, in menu.order)
 	menu.AutoFold()
 	Lap("(the left list)")

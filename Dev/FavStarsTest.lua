@@ -456,6 +456,70 @@ local function Sweep(r)
 	Summary("DONE")
 end
 
+-- Help & Community (2026-12-05, "combine community and help"): the two hubs
+-- one line. The old name Community opens New Features, its own line lit
+-- under Updates (left list folded open), the path through its band; the
+-- hub's list Help then a submenu each band; Thanks opens on its own line.
+local function HelpCommunity(r)
+	if not (ns.OpenOptions and ns.TestHubMenuItems and ns.TestLineOf) then
+		return r:Skip("the settings' test calls aren't there (reload?)")
+	end
+	local L = ns.L
+	local function Lit()
+		local panel = _G.SettingsPanel
+		local category = panel and panel.GetCurrentCategory and panel:GetCurrentCategory()
+		return category and category.GetName and category:GetName() or "?"
+	end
+	ns.OpenOptions("Community")
+	r:Sleep(0.8)
+	local page = ns.ShownOptionsPage and ns.ShownOptionsPage()
+	local bar = BarOf("New features")
+	local path = bar and PathText(bar) or "no top line"
+	local want = ("%s > %s > %s > %s"):format(L["Cinematic"], L["Help & Community"], L["Updates"], L["New Features"])
+	r:Verdict(path == want, ("Community opens New Features: page %s, path %s (want %s)"):format(tostring(page), path, want))
+	r:Verdict(Lit() == L["New Features"], ("its own line lit in the left list: %q"):format(Lit()))
+	local over = bar and BarOverlaps(bar) or {}
+	r:Verdict(#over == 0, "its top line overlaps nothing: " .. (#over == 0 and "none" or table.concat(over, "; ")))
+	local list, bands = ns.TestHubMenuItems("Help") or {}, {}
+	for _, item in ipairs(list) do if item.band then bands[#bands + 1] = item[1] .. " (" .. #item.items .. ")" end end
+	-- (Exactly its three bands and Help, nothing else: its dev copy's Module
+	-- Editor once sat there as a Dev band over the Dev hub's line, q65e1.)
+	r:Verdict(list[1] and list[1].page == "Help" and #bands == 3 and #list == 4,
+		("the hub's list: %s first, bands %s, %d lines"):format(tostring(list[1] and list[1].page),
+		table.concat(bands, ", "), #list))
+	local devHas
+	for _, icon in ipairs(ns.HubIcons("Dev")) do if icon.name == "Module Editor" then devHas = true end end
+	r:Verdict(not ns.isDev or (devHas and not ns.TestLineOf("Help", "Module Editor")),
+		("Module Editor in the Dev hub (%s), not Help & Community's"):format(tostring(devHas)))
+	local kitBox = ns.padTestBox
+	if kitBox then kitBox:Hide() end
+	r:Shot("Help & Community at New Features, the left list folded open")
+	local hubStep
+	for _, crumb in ipairs(bar and bar.crumbs or {}) do
+		if crumb:IsVisible() and crumb.step and crumb.step.list then hubStep = crumb end
+	end
+	if hubStep then
+		hubStep:GetScript("OnClick")(hubStep)
+		r:Sleep(1)
+		r:Shot("Help & Community: its list open")
+		local manager = _G.Menu and _G.Menu.GetManager and _G.Menu.GetManager()
+		if manager and manager.CloseMenus then manager:CloseMenus() end
+		r:Sleep(0.5)
+	else
+		r:Fail("no hub step with a list in the path: " .. path)
+	end
+	if kitBox then kitBox:Show() end
+	ns.OpenOptions("Thanks")
+	r:Sleep(0.8)
+	local thanks = BarOf("Thanks")
+	local thanksPath = thanks and PathText(thanks) or "no top line"
+	r:Verdict(Lit() == L["Thanks"] and thanksPath:find(L["Community"] .. " > " .. L["Thanks"], 1, true) ~= nil,
+		("Thanks on its own line (%q), path %s"):format(Lit(), thanksPath))
+	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
+		pcall(HideUIPanel, _G.SettingsPanel)
+	end
+end
+
 ns.TestKit.Define({
 	name = "favstars",
 	key = "favStarsTest",
@@ -487,5 +551,7 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "sweep", title = "every page's top line and star", handsOff = true, run = Sweep },
+		{ key = "helpcommunity", title = "Help & Community: Community opens New Features, Thanks on its line",
+			handsOff = true, run = HelpCommunity },
 	},
 })
