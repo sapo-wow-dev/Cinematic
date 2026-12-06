@@ -274,9 +274,10 @@ ns.WhenAddonLoads("DaylightUI_Buffs", function()
 end)
 
 -- Its separate reputation bar at the bottom of the screen (its XP bar's
--- area doesn't hold it): with the Experience and reputation bars row.
+-- area doesn't hold it): with the Reputation bar row (the Experience and
+-- reputation bars row till 2026-12-06).
 ns.WhenAddonLoads("DaylightUI_InfoPanel", function()
-	ns.FadeWithRow("xp", "bars", { "DaylightUIReputationBar" }, true, true)
+	ns.FadeWithRow("rep", "bars", { "DaylightUIReputationBar" }, true, true)
 end)
 
 ns.WhenAddonLoads("DaylightUI_ActionBars", function()

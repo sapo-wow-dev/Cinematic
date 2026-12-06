@@ -6663,6 +6663,85 @@ STEPS[#STEPS + 1] = function()
 	ns.db.qolOffKeepV1 = true
 end
 
+-- Menus & Info's "Experience and reputation bars" row split in two on
+-- 2026-12-06 (the user): Experience bar (still "xp") and Reputation bar
+-- ("rep"); the Gamepad page's gamepadxp likewise (gamepadrep). The new rows
+-- start as the old one was: its tick in every column, its rule, the row it
+-- follows, its place in mouseover groups. Only where the old row has one and
+-- the new row none (a saved copy holds only its changes from the base).
+-- An explicit list: "xp" is a chat message type too (chatPeekTypes.xp).
+-- (t: one settings table; Profiles/Share.lua runs it on an import string's.)
+ns.XP_REP_ROW_LISTS = { "cineShow", "combatShow", "calmShow", "quietShow", "camShow", "enemyShow", "friendlyShow",
+	"targetShow", "bgShow", "worldShow", "cityShow", "groupShow", "instanceShow", "frameRules", "rowFollow" }
+ns.XP_REP_SPLIT = { xp = "rep", gamepadxp = "gamepadrep" }
+function ns.XpRepSplit(t)
+	if type(t) ~= "table" then return end
+	for _, name in ipairs(ns.XP_REP_ROW_LISTS) do
+		local list = rawget(t, name)
+		if type(list) == "table" then
+			for old, new in pairs(ns.XP_REP_SPLIT) do
+				if list[old] ~= nil and list[new] == nil then list[new] = list[old] end
+			end
+		end
+	end
+	-- (Mouseover groups: the new row right after the old one.)
+	local groups = rawget(t, "hoverGroups")
+	for _, group in ipairs(type(groups) == "table" and groups or {}) do
+		local members = type(group) == "table" and group.members
+		if type(members) == "table" then
+			for old, new in pairs(ns.XP_REP_SPLIT) do
+				local at, has = nil, false
+				for i, key in ipairs(members) do
+					if key == old then at = i end
+					if key == new then has = true end
+				end
+				if at and not has then table.insert(members, at + 1, new) end
+			end
+		end
+	end
+end
+function ns.XpRepSplitAll(db)
+	ns.XpRepSplit(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, saved in pairs(type(list) == "table" and list or {}) do
+			ns.XpRepSplit(saved)
+			if type(saved) == "table" then ns.XpRepSplit(saved.settings) end
+		end
+	end
+	for _, backups in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do
+		for _, backup in ipairs(type(backups) == "table" and backups or {}) do
+			if type(backup) == "table" then ns.XpRepSplit(backup.settings) end
+		end
+	end
+	-- (Account-wide: the Keybinds page's forced rows and key groups.)
+	for _, name in ipairs({ "frameForce", "frameForceAt" }) do
+		local list = db[name]
+		if type(list) == "table" then
+			for old, new in pairs(ns.XP_REP_SPLIT) do
+				if list[old] ~= nil and list[new] == nil then list[new] = list[old] end
+			end
+		end
+	end
+	for _, group in ipairs(type(db.keyGroups) == "table" and db.keyGroups or {}) do
+		local members = type(group) == "table" and group.members
+		if type(members) == "table" then
+			for old, new in pairs(ns.XP_REP_SPLIT) do
+				local at, has = nil, false
+				for i, key in ipairs(members) do
+					if key == old then at = i end
+					if key == new then has = true end
+				end
+				if at and not has then table.insert(members, at + 1, new) end
+			end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.xpRepSplitV1 then return end
+	if not ns.newInstall then ns.XpRepSplitAll(ns.db) end
+	ns.db.xpRepSplitV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

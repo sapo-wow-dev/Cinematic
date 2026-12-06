@@ -3831,6 +3831,9 @@ do
 			-- (Buffs & Debuffs: one icon, its Show in the HUD's, Reveal and links this page's, 2026-11-16.)
 			{ "Buffs/debuffs", "Interface\\Icons\\Spell_Holy_WordFortitude", label = "Buffs/Debuffs", section = "Buffs & Debuffs",
 				tabOf = "HUD:buffs" },
+			-- (Menus & Info's Show Advanced: the XP and rep bars' N% reveal, 2026-12-06.)
+			{ "Info bars", "Interface\\Icons\\INV_Misc_Bag_07", label = "Menus & Info", section = "Menus & Info",
+				tabOf = "HUD:interface" },
 			-- (Cooldown Manager and Swing Timer: icons of their own after Timers',
 			-- 2026-11-17, each its own Show in then these pages; the Timers icon's
 			-- tabs from 2026-11-16. Breath Bar, its third tab, parked then:
@@ -10134,7 +10137,7 @@ local function CreateCombatPanel()
 			tabs = "cdm", icon = "Interface\\Icons\\Spell_Nature_TimeStop" },
 		{ keys = { "swingtimer" }, label = "Swing Timer", section = "Swing Timer", before = "Swing timer",
 			tabs = "swing", icon = "Interface\\Icons\\INV_Sword_04" },
-		{ keys = { "interface" }, label = "Menus & Info", section = "Menus & Info", last = true,
+		{ keys = { "interface" }, label = "Menus & Info", section = "Menus & Info", last = true, tabs = "interface",
 			icon = "Interface\\Icons\\INV_Misc_Bag_07" },
 		{ keys = { "other" }, label = "Other Frames in CineMode", section = "What Shows", before = "Standard Frames" },
 	}
@@ -17979,6 +17982,76 @@ local function CreateQuestTrackerPanel()
 	RegisterSubpage(canvas, L["Quest tracker"], L["Quest Tracker"])
 end
 
+-- Sub-page: Menus & Info's Show Advanced (the user, 2026-12-06): the XP bar,
+-- and the rep bar, for a moment each time it crosses a step (StatusBars.lua).
+-- (On ns, not a local: this file's main chunk is near Lua's 200 locals.)
+function ns.CreateInfoBarsPanel()
+	local canvas, content = CreateScrollPage()
+
+	local title = Label(content, "GameFontNormalLarge", L["Show Advanced"])
+	local outer, ShowOuter = ns.PageTabs(content, ns.ShowInTabs("interface"), 2)
+	title:SetPoint("TOPLEFT", outer, "BOTTOMLEFT", 8, -14)
+
+	local subtitle = PageIntro(content, title,
+		L["CineMode hides the XP and reputation bars: pick what brings them back."])
+
+	local xpPeek = Check(content, "xpPeek", L["Show the XP bar every few percent"],
+		L["Each time your experience crosses the step below, the XP bar shows for a moment."])
+	local switch = PageSwitch(content, "handleInfoBars", L["Enable Page"],
+		L["Turns this page's XP and reputation bar settings on or off."], subtitle)
+
+	local tabHosts, PickPart, TabsShown, AdoptTab = ns.PageTabsBelow(content, switch, {
+		{ L["Show Advanced"], L["What brings the hidden XP and reputation bars up for a while."] },
+	}, "Info bars/page", nil, nil, 1, nil, true)
+	ns.ShowInParts(canvas, content, title, "interface", PickPart, ShowOuter, { label = "Menus & Info",
+		icon = "Interface\\Icons\\INV_Misc_Bag_07", titles = { L["Show Advanced"] }, switchLabel = "Show Advanced" })
+
+	local function MakeBody()
+	xpPeek:SetParent(tabHosts[1]) -- (made before the switch: onto the tab too)
+	xpPeek:ClearAllPoints()
+	xpPeek:SetPoint("TOPLEFT", tabHosts[1], "TOPLEFT", -2, 0)
+	xpPeek:HookScript("OnClick", Refresh) -- grey out / enable the sliders below
+
+	local INDENT = 24
+	local function Percent(value) return L["%d%%"]:format(value) end
+	local function Seconds(value) return L["%d sec"]:format(value) end
+
+	local xpStep = Slider(content, "xpPeekStep", L["Every"], 1, 25, 1, Percent)
+	xpStep:SetPoint("TOPLEFT", xpPeek, "BOTTOMLEFT", INDENT, -22)
+	Tooltip(xpStep, L["How far the XP bar fills between showings."])
+	GreyUnless(xpStep, function(db) return db.xpPeek end)
+	local xpTime = Slider(content, "xpPeekTime", L["For"], 1, 30, 1, Seconds)
+	xpTime:SetPoint("TOPLEFT", xpStep, "BOTTOMLEFT", 0, -34)
+	Tooltip(xpTime, L["How long the XP bar stays up each time."])
+	GreyUnless(xpTime, function(db) return db.xpPeek end)
+
+	local repPeek = Check(content, "repPeek", L["Show the reputation bar every few percent"],
+		L["Each time the reputation you watch crosses the step below, its bar shows for a moment."])
+	repPeek:SetPoint("TOPLEFT", xpTime, "BOTTOMLEFT", -INDENT - 4, -24)
+	repPeek:HookScript("OnClick", Refresh)
+	local repStep = Slider(content, "repPeekStep", L["Every"], 1, 25, 1, Percent)
+	repStep:SetPoint("TOPLEFT", repPeek, "BOTTOMLEFT", INDENT, -22)
+	Tooltip(repStep, L["How far the reputation bar fills between showings."])
+	GreyUnless(repStep, function(db) return db.repPeek end)
+	local repTime = Slider(content, "repPeekTime", L["For"], 1, 30, 1, Seconds)
+	repTime:SetPoint("TOPLEFT", repStep, "BOTTOMLEFT", 0, -34)
+	Tooltip(repTime, L["How long the reputation bar stays up each time."])
+	GreyUnless(repTime, function(db) return db.repPeek end)
+	-- (For the in-game test's overlap check: Dev/XpRepBarsTest.lua.)
+	ns.infoBarsControls = { root = content, xpPeek, xpStep, xpTime, repPeek, repStep, repTime }
+
+	AdoptTab(switch) -- (everything above onto the Show Advanced tab)
+
+	canvas:SetScript("OnShow", PageShown(function()
+		Refresh()
+		TabsShown()
+	end, content))
+	end
+	lazyPages.Add(canvas, "Info bars", MakeBody)
+	canvas:Hide()
+	RegisterSubpage(canvas, L["Info bars"], L["Menus & Info"])
+end
+
 -- A tab as a container (the user's rule, 2026-11-17): a switch of its own
 -- over everything on its frame (host), under the page's switch (pageKey):
 -- right-clicking the tab flips it; off, all on it is greyed and its
@@ -24681,6 +24754,8 @@ ns.OnLanguage(function()
 	Lap("CreateMinimapPanel")
 	CreateQuestTrackerPanel()
 	Lap("CreateQuestTrackerPanel")
+	ns.CreateInfoBarsPanel()
+	Lap("CreateInfoBarsPanel")
 	-- (Classic clients' own swing timer.)
 	if not ns.isRetail then
 		CreateSwingPanel()

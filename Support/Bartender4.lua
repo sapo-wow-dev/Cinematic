@@ -41,7 +41,10 @@ local ROWS = {
 	{ "micro", "bars", "BT4BarMicroMenu" },
 	-- (Classic clients have no Bags row: their bags go with the micro menu.)
 	{ _G.BagsBar and "bags" or "micro", "bars", "BT4BarBagBar" },
-	{ "xp", "bars", "BT4BarStatusTrackingBar", "BT4BarStatus", "BT4BarXP", "BT4BarRep" },
+	-- (Its status bar holds the game's two slots together: with the Experience
+	-- bar row, as both were one row before 2026-12-06.)
+	{ "xp", "bars", "BT4BarStatusTrackingBar", "BT4BarStatus", "BT4BarXP" },
+	{ "rep", "bars", "BT4BarRep" },
 	{ "extra", "bars", "BT4BarExtraActionBar", "BT4BarZoneAbilityBar" },
 	{ "art", "barart", "BT4BarBlizzardArt" },
 	-- The queue eye's bar goes where the game's eye does (see Frames.lua).

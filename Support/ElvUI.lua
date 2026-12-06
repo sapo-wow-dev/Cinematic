@@ -91,8 +91,9 @@ local ROWS = {
 	-- into its holder (its Blizzard module): the holder fades with the row.
 	{ "encounter", "encounter", "ElvUI_AltPowerBar", "AltPowerBarHolder" },
 	-- (Honor and Azerite: retail only.)
-	{ "xp", "bars","ElvUI_ExperienceBarHolder", "ElvUI_ReputationBarHolder", "ElvUI_PetExperienceBarHolder",
-		"ElvUI_HonorBarHolder", "ElvUI_AzeriteBarHolder" },
+	-- (Its rep, honor and azerite bars: the Reputation bar row since 2026-12-06.)
+	{ "xp", "bars", "ElvUI_ExperienceBarHolder", "ElvUI_PetExperienceBarHolder" },
+	{ "rep", "bars", "ElvUI_ReputationBarHolder", "ElvUI_HonorBarHolder", "ElvUI_AzeriteBarHolder" },
 	-- Its arena enemy frames, in place of the game's (the Flag carriers row).
 	{ "flags", "flags", "ElvUF_Arena1", "ElvUF_Arena2", "ElvUF_Arena3", "ElvUF_Arena4", "ElvUF_Arena5" },
 	-- Your cast bars sit inside its player and pet frames: they follow the

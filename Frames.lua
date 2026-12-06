@@ -13,8 +13,12 @@ local FRAME_GROUPS = {
 		"MultiBar5", "MultiBar6", "MultiBar7", "StanceBarFrame", "StanceBar",
 		"PetActionBarFrame", "PetActionBar", "PossessBarFrame", "PossessActionBar",
 		"MicroButtonAndBagsBar", "MicroMenuContainer", "BagsBar",
-		"MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer",
-		"StatusTrackingBarManager", "ExtraActionBarFrame", "ZoneAbilityFrame",
+		-- (The game's XP and rep bars' two slots, each fading with the row
+		-- of the bar it shows, by a stand-in of ours over it: StatusBars.lua.
+		-- Not their parent, StatusTrackingBarManager, since 2026-12-06:
+		-- faded, it took both; nor the slots' own alpha, which the game reads.)
+		"CinematicStatusSlot1", "CinematicStatusSlot2",
+		"ExtraActionBarFrame", "ZoneAbilityFrame",
 		-- The leave vehicle / stop flight button: in the main bar, unless an
 		-- action bar addon moves it out (EllesmereUI does).
 		"MainMenuBarVehicleLeaveButton",
@@ -780,6 +784,8 @@ ns.SHOW_IN_CHILDREN = {
 	-- (Keep Open under Show Advanced since 2026-11-30, a tab inside it: Show
 	-- Advanced off stops it too. Fix card Tools/audits/2026-11-30-minimap-keep-open-tab.md.)
 	showInMinimap = { "handleMinimap" }, handleMinimap = { "minimapKeepOpen" }, showInQuests = { "handleQuests" },
+	-- (Menus & Info's Show Advanced: the XP and rep bars' N% reveal, 2026-12-06.)
+	showInInterface = { "handleInfoBars" },
 	showInChat = { "handleChat", "handleBubbles" }, showInBuffs = { "handleBuffs" },
 	showInCooldowns = { "handleCooldowns" }, showInSwing = { "handleSwing" },
 	mouseover = { "handleTooltips", "cursorHide" }, handlePlates = { "handlePlateIcons" },
@@ -2845,11 +2851,17 @@ ns.COMBAT_SHOW = {
 	-- Always ticked to start with (CINE_SHOW_DEFAULT), as before it had a row.
 	{ key = "voice", label = L["Voice chat speakers"], default = false, frames = FRAME_GROUPS.voice,
 		tip = L["Names and portraits of who's talking in voice chat."] },
-	-- (In gamepad mode the Gamepad page's row has them instead: notGamepad.)
-	{ key = "xp", label = L["Experience and reputation bars"], default = true, notGamepad = true, frames = {
-		"MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer",
-		"StatusTrackingBarManager",
-	} },
+	-- (In gamepad mode the Gamepad page's rows have them instead: notGamepad.)
+	-- The game's XP bar and its other bars (reputation, honor...), a row each
+	-- since 2026-12-06 (one row before, "xp": rep took its ticks, Migrations).
+	-- Their two slots move between these rows as the game swaps bars in them
+	-- (StatusBars.lua): the lists here are only where they start.
+	{ key = "xp", label = L["Experience bar"], default = true, notGamepad = true,
+		frames = { "CinematicStatusSlot1" },
+		tip = L["The game's experience bar."] },
+	{ key = "rep", label = L["Reputation bar"], default = true, notGamepad = true,
+		frames = { "CinematicStatusSlot2" },
+		tip = L["The game's reputation bar, and its honor and other bars."] },
 	-- Always ticked to start with (CINE_SHOW_DEFAULT): it's what a quest or fight asks you to press.
 	{ key = "extra", label = L["Extra action and zone ability"], default = false, retail = true,
 		frames = { "ExtraActionBarFrame", "ZoneAbilityFrame" } },
@@ -2861,12 +2873,12 @@ ns.COMBAT_SHOW = {
 		frames = FRAME_GROUPS.gamepadlegend },
 	{ key = "gamepadreticle", label = L["Reticle (center dot)"], default = true, retail = false, page = "gamepad",
 		frames = FRAME_GROUPS.gamepadreticle },
-	-- The game's experience bars again, used only in gamepad mode (gamepadOnly).
-	{ key = "gamepadxp", label = L["Experience and reputation bars"], default = false, retail = false,
-		page = "gamepad", gamepadOnly = true, frames = {
-		"MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer",
-		"StatusTrackingBarManager",
-	} },
+	-- The game's XP and rep bars again, used only in gamepad mode (gamepadOnly).
+	-- (Split as the Menus & Info rows are, 2026-12-06: StatusBars.lua.)
+	{ key = "gamepadxp", label = L["Experience bar"], default = false, retail = false,
+		page = "gamepad", gamepadOnly = true, frames = { "CinematicStatusSlot1" } },
+	{ key = "gamepadrep", label = L["Reputation bar"], default = false, retail = false,
+		page = "gamepad", gamepadOnly = true, frames = { "CinematicStatusSlot2" } },
 }
 -- (Audit 2026-11-25: the dev copy's rows, Range Hint's (Visions/RangeHint.lua is
 -- only in CinematicDev.toc), were in the player copy too: a row for a frame
@@ -2917,7 +2929,7 @@ local ROW_SECTIONS = {
 	-- (The quest tracker on its own, the waypoint with the minimap: each section is an icon
 	-- in its frame's band on the Interface hub, 2026-11-16. The chat window's
 	-- row, "chat": its own section, the Chat icon's Show in tab.)
-	quests = "quests", waypoint = "minimap", topcenter = "interface", micro = "interface", bags = "interface", xp = "interface",
+	quests = "quests", waypoint = "minimap", topcenter = "interface", micro = "interface", bags = "interface", xp = "interface", rep = "interface",
 	chat = "chat", voice = "interface",
 }
 -- The chat window's parts with frames: its tabs and each button beside it
@@ -3005,7 +3017,7 @@ ns.HOVER_ROWS = {}
 local HOVER_ROW_BY_NAME = {} -- frame name -> row key (the first row listing it)
 for _, list in ipairs({ HOVER_EXTRA_ROWS, ns.COMBAT_SHOW }) do
 	for _, item in ipairs(list) do
-		if item.key ~= "gamepadxp" and not item.noHoverRow then
+		if item.key ~= "gamepadxp" and item.key ~= "gamepadrep" and not item.noHoverRow then
 			ns.HOVER_ROWS[#ns.HOVER_ROWS + 1] = item
 			for _, name in ipairs(item.frames or {}) do
 				HOVER_ROW_BY_NAME[name] = HOVER_ROW_BY_NAME[name] or item.key
@@ -3030,7 +3042,8 @@ local HOVER_ROW_BY_GROUP = {
 	chat = "chat", barart = "mainbar", voice = "voice", encounter = "encounter",
 }
 function ns.HoverRowFor(entry)
-	return (entry.name and HOVER_ROW_BY_NAME[entry.name]) or HOVER_ROW_BY_GROUP[entry.group] or entry.group
+	-- (The XP and rep bars' slots: the row of the bar each shows now, StatusBars.lua.)
+	return (entry.name and (ns.statusSlotRow and ns.statusSlotRow[entry.name] or HOVER_ROW_BY_NAME[entry.name])) or HOVER_ROW_BY_GROUP[entry.group] or entry.group
 end
 
 -- The events that can bring a group up besides the mouse ("Also bring this
@@ -3063,7 +3076,7 @@ ns.HOVER_GROUPS_DEFAULT = {
 	-- them, UI units, so the gaps between them count; copies without one of
 	-- their own take their default group's, see ns.HoverGroupReach.)
 	{ preset = "bars", icon = "Interface\\Icons\\INV_Sword_04", name = L["Action bars"], reach = 8,
-		members = { "mainbar", "bottomleft", "bottomright", "pet", "stance", "totems", "micro", "bags", "xp" } },
+		members = { "mainbar", "bottomleft", "bottomright", "pet", "stance", "totems", "micro", "bags", "xp", "rep" } },
 	{ preset = "side", icon = "Interface\\Icons\\Ability_Warrior_DefensiveStance", name = L["Side bars"], reach = 8,
 		members = { "right1", "right2" } },
 	{ preset = "bars68", icon = "Interface\\Icons\\Ability_DualWield", name = L["Action bars 6-8"], reach = 8,
@@ -3293,7 +3306,7 @@ local TARGET_SHOW_DEFAULT = { target = true, tot = true }
 local ENEMY_SHOW_DEFAULT = {
 	player = true, prd = true, prdpower = true, target = true, tot = true, focus = true, buffs = true,
 	mainbar = true,
-	bottomleft = true, bottomright = true, pet = true, stance = true, totems = true, micro = true, bags = true, xp = true,
+	bottomleft = true, bottomright = true, pet = true, stance = true, totems = true, micro = true, bags = true, xp = true, rep = true,
 	gamepadbars = true, gamepadreticle = true,
 }
 -- Other addons' frames too.
@@ -3332,6 +3345,9 @@ local ROW_FALLBACK = {
 	chatdeafen = "chat", chatmute = "chat", chatbackground = "chat",
 	cooldownsutility = "cooldowns", cooldownsbuffs = "cooldowns", cooldownsbars = "cooldowns",
 	["addon:fecmAuras"] = "addon:fecm",
+	-- (The XP and rep bars, one row till 2026-12-06: the Reputation bar row
+	-- follows the Experience bar's until set, StatusBars.lua.)
+	rep = "xp", gamepadrep = "gamepadxp",
 }
 -- (And the raid-style party frames' rows the raid frames'.)
 for raidKey, key in pairs(ns.RAID_STYLE_PARTY) do
@@ -6508,6 +6524,8 @@ do
 				end
 			end
 		end
+		-- (The XP or rep bar for a moment as it crosses a step: StatusBars.lua.)
+		if ns.StatusBarPeekShown then ns.StatusBarPeekShown(shown, GetTime()) end
 		local p5 = prof and prof()
 		-- Added frames, by their rows on the Advanced Frames page.
 		for name in pairs(ns.db.extraFrames) do
@@ -6576,8 +6594,17 @@ do
 		local book = ns.SpellbookOpen()
 		ns.RuleFacts(fighting or calm, fighting and true or false) -- (its stamp brought up to date)
 		local stamp, pad = ns.factsStamp, ns.IsGamePadOn() and true or false
+		-- (The XP or rep bar's N% reveal up or over: StatusBars.lua. Kept on
+		-- tickTables: the file's main chunk is at Lua's 200 locals.)
+		local statusPeek = ns.StatusBarPeekState and ns.StatusBarPeekState(now) or 0
+		-- (A setting changed with the settings closed (a /run, a profile, a
+		-- test's r:Set, a key binding): its rows and rules at once, not up to
+		-- 10 s later. q27a6: a row's rule set by the test still showed the old
+		-- answer 2.5 s on. ns.BumpSettings moves it: Core.lua.)
+		local settings = ns.settingsStamp
 		if k0 then ns.ProfileAdd("combat list: change check", debugprofilestop() - k0, nil, k0) end
-		if keptShown and now >= keptAt and fighting == wasFighting
+		if keptShown and now >= keptAt and fighting == wasFighting and statusPeek == tickTables.wasStatusPeek
+			and settings == tickTables.wasSettings
 			and calm == wasCalm and target == wasTarget and enemy == wasEnemy and cast == wasCast
 			and ruleCast == wasRuleCast and book == wasBook
 			and (now - keptAt < hold or (now - keptAt < (ns.SlowChecks() and SHOWN_STEADY_SLOW or SHOWN_STEADY)
@@ -6587,6 +6614,7 @@ do
 		wasFighting, wasCalm, wasTarget, wasEnemy, wasCast, wasRuleCast, wasBook = fighting, calm, target, enemy, cast,
 			ruleCast, book
 		wasStamp, wasPad = stamp, pad
+		tickTables.wasStatusPeek, tickTables.wasSettings = statusPeek, settings
 		keptAt, keptShown = now, Compute()
 		return keptShown
 	end
@@ -15613,6 +15641,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	tickTables.WakeAt(math.max(lastCombatAt, lastFallDamageAt) + ns.db.calmTime, "end: calm")
 	tickTables.WakeAt(ns.chatTypingUntil, "end: typing")
 	tickTables.WakeAt(buffPeekUntil, "end: buff peek")
+	if ns.StatusBars then tickTables.WakeAt(ns.StatusBars.NextEnd(GetTime()), "end: xp/rep step") end
 	tickTables.WakeAt(ns.debuffPeekUntil, "end: debuff peek")
 	tickTables.WakeAt(questRevealUntil, "end: quest reveal")
 	tickTables.WakeAt(padRevealUntil, "end: gamepad reveal")
@@ -17135,7 +17164,7 @@ function ns.FadeWithRow(rowKey, group, names, own, hook)
 			AddName(row.frames, name)
 		end
 		-- (Its Hover Groups row too: that list was made before this addon loaded.)
-		if row and not row.noHoverRow and row.key ~= "gamepadxp" then
+		if row and not row.noHoverRow and row.key ~= "gamepadxp" and row.key ~= "gamepadrep" then
 			HOVER_ROW_BY_NAME[name] = HOVER_ROW_BY_NAME[name] or rowKey
 		end
 		ownAlphaNames[name] = own or nil

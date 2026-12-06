@@ -67,7 +67,7 @@ local NAME_WORDS = {
 	{ "castbar", "castbar" }, { "debuff", "buffs" }, { "buff", "buffs" }, { "aura", "buffs" },
 	{ "minimap", "minimap" }, { "chat", "chat" },
 	{ "objective", "quests" }, { "quest", "quests" }, { "tracker", "quests" },
-	{ "experience", "xp" }, { "xpbar", "xp" }, { "reputation", "xp" },
+	{ "experience", "xp" }, { "xpbar", "xp" }, { "reputation", "rep" },
 	{ "micro", "micro" }, { "bag", "bags" }, { "stance", "stance" }, { "totem", "totems" },
 	{ "swing", "swing" }, { "cooldown", "cooldowns" }, { "meter", "meters" },
 	{ "actionbar", "mainbar (or another bar)" }, { "bar", "a bar row?" },

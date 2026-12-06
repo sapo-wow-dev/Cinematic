@@ -106,6 +106,17 @@ n = Count(41, { 0 })
 hasTarget = false
 Check(n == 1, ("a target: worked out at once (%d)"):format(n))
 
+-- A setting changed with the settings closed (a test's r:Set, a /run, a
+-- profile): at once. (q27a6: a row's rule still the old answer 2.5 s on.)
+Ask(50)
+n = Count(50, { 0.5 })
+Check(n == 0, ("slowed, nothing changed: kept (%d)"):format(n))
+ns.BumpSettings()
+n = Count(50, { 1 })
+Check(n == 1, ("a setting changed: worked out at once (%d)"):format(n))
+n = Count(50, { 1.5 })
+Check(n == 0, ("then kept again (%d)"):format(n))
+
 -- Settings open: only the 0.3 s hold.
 settingsOpen = true
 Ask(60)

@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-06", page = "Info bars", title = "XP and reputation bars apart",
+		text = "The XP and reputation bars now hide and show on rows of their own, and can pop up for a few " ..
+			"seconds each time they fill another few percent (you pick the step)." },
 	{ date = "2026-12-03", page = "Druid", title = "Cat Form and Prowl on one key",
 		text = "Druids: one key shifts you into Cat Form as you press it and casts Prowl as you let go. " ..
 			"Turn it on in Quality of life > Druid." },

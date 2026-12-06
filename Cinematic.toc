@@ -85,6 +85,7 @@ Support\TomTom.lua
 Support\ShamanPower.lua
 Support\SpellActivationOverlay.lua
 Frames.lua
+StatusBars.lua
 RuleAxes.lua
 UI\QuestStandIn.lua
 UI\CooldownStacks.lua

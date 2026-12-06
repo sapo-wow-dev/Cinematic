@@ -226,6 +226,9 @@ function ns.ReadSharedProfile(text)
 	-- (One from before npc meant a targeted NPC: its npc is interacting.
 	-- Migrations.lua. Release review, 2026-11-24.)
 	if data.npcWord == nil and ns.NpcRuleToInteracting then ns.NpcRuleToInteracting(data.settings) end
+	-- (One from before the XP and rep bars had a row each: the Reputation bar
+	-- row as its Experience and reputation bars row was. Migrations.lua.)
+	if ns.XpRepSplit then ns.XpRepSplit(data.settings) end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then
 			settings[key] = value

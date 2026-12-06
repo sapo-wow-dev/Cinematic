@@ -341,7 +341,8 @@ ns.WhenAddonLoads("EllesmereUIActionBars", function()
 		{ "right2", "sidebars", "EABBar_Bar5" },
 		{ "pet", "bars", "EABBar_PetBar" },
 		{ "stance", "bars", "EABBar_StanceBar" },
-		{ "xp", "bars", "EllesmereEAB_XPBar", "EllesmereEAB_RepBar", "EllesmereEAB_FavorBar" },
+		{ "xp", "bars", "EllesmereEAB_XPBar" },
+		{ "rep", "bars", "EllesmereEAB_RepBar", "EllesmereEAB_FavorBar" },
 	})
 	-- It keeps retail's main bar at alpha 0.
 	ns.LeaveAlone({ "MainActionBar" })

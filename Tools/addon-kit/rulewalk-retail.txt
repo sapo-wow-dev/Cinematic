@@ -30,6 +30,7 @@ CELL addon:dlLeaderTab none=----- always=+++++ combat=-+--- enemy=---+- friendly
 CELL addon:dlLootFeed none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlMeter1 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlMeter2 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:dlProcs none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlPull none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlQuestArrow none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlQuestMarker none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
@@ -240,6 +241,7 @@ CELL raidroles none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL raidtarget none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL raidthreat none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL raidtitles none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL rep none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=xp+
 CELL right1 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL right2 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL rspartybuffs none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=raidbuffs+

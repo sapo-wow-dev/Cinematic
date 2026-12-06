@@ -1,0 +1,297 @@
+-- /cine debug xprepbars: the XP and rep bars a row each (StatusBars.lua,
+-- 2026-12-06), in CineMode. Hands off, about 40 s:
+--   1 split:  a faction watched (the test watches one if none is: rep takes
+--             the game's main slot, XP the second), the Experience bar row
+--             up (rule "always"), the Reputation bar row down ("never"):
+--             the XP slot up, the rep slot faded. Then the other way round.
+--   2 move:   the watch taken off: XP moves to the main slot, and the main
+--             slot now goes with the Experience bar row.
+--   3 reveal: both rows down; a crossing fed through the real check (the
+--             last reading one step back): the XP slot up for its seconds,
+--             rep's not; then rep's the same way.
+--   4 swap:   both rows down, the game swaps its bars (a faction watched):
+--             the highest alpha either slot reaches (the game fades a slot in
+--             as it gets a bar: is it seen before our fade is back?).
+--   5 page:   Menus & Info's Show Advanced page: its controls, overlaps, shot.
+-- Into CinematicDB.xpRepBarsTestLog. Dev copy only.
+local _, ns = ...
+
+local MAIN, SECOND = "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer"
+local REP, XP = 1, 4 -- (StatusTrackingBarInfo.BarsEnum)
+
+-- (Each slot's stand-in, what Cinematic fades: StatusBars.lua.)
+local STAND_IN = { [MAIN] = "CinematicStatusSlot1", [SECOND] = "CinematicStatusSlot2" }
+-- How visible a slot's bar is: its shown bar's effective alpha (the game's
+-- slot alpha, ours on its insides, the parent's). No bar: 0.
+-- (q7010 read the slot's own alpha, which Cinematic set then.)
+local function Alpha(name)
+	local frame = _G[name]
+	local bar = frame and frame.GetShownBar and frame:GetShownBar()
+	if not (bar and frame:IsVisible()) then return 0 end
+	local alpha = bar:GetEffectiveAlpha()
+	if issecretvalue and issecretvalue(alpha) then return -1 end
+	return alpha
+end
+local function Holds(name)
+	local frame = _G[name]
+	return frame and frame.shownBarIndex
+end
+local function RowOf(name) return ns.statusSlotRow[STAND_IN[name]] end
+local function Slots(r, label)
+	local function One(name)
+		local frame, standIn = _G[name], _G[STAND_IN[name]]
+		return ("holds %s, seen %.2f (slot's own %.2f, ours %.2f), row %s, shown %s"):format(tostring(Holds(name)),
+			Alpha(name), frame and frame:GetAlpha() or -1, standIn and standIn:GetAlpha() or -1,
+			tostring(RowOf(name)), tostring(frame and frame:IsShown()))
+	end
+	r:Log(("%s: main %s; second %s"):format(label, One(MAIN), One(SECOND)))
+end
+-- The slot holding a kind now.
+-- (The one in its row that holds a bar; an empty slot sits in rep's row.)
+local function SlotOf(kind)
+	for _, name in ipairs({ MAIN, SECOND }) do
+		if RowOf(name) == kind and Holds(name) ~= -1 then return name end
+	end
+	return MAIN
+end
+-- (q31fc: the player frame and chat were up in the rep reveal's shot, not
+-- in XP's. Which, and does Cinematic's list hold them?)
+local HUD = { "PlayerFrame", "ChatFrame1", "TargetFrame", "MinimapCluster" }
+local function HudUp()
+	for _, name in ipairs(HUD) do
+		local frame = _G[name]
+		local alpha = frame and frame:IsVisible() and frame:GetEffectiveAlpha()
+		if alpha and not (issecretvalue and issecretvalue(alpha)) and alpha > 0.5 then return true end
+	end
+	return false
+end
+local function HudLine(r, label)
+	local shown = ns.CombatShownFrames and ns.CombatShownFrames() or {}
+	local parts = {}
+	for _, name in ipairs(HUD) do
+		local frame = _G[name]
+		local alpha = frame and frame:IsVisible() and frame:GetEffectiveAlpha() or 0
+		if issecretvalue and issecretvalue(alpha) then alpha = -1 end
+		parts[#parts + 1] = ("%s %.2f%s"):format(name, alpha, shown[name] and " (in the list)" or "")
+	end
+	r:Log(("%s, the HUD: %s; wake %s; CineMode %s"):format(label, table.concat(parts, ", "),
+		tostring(ns.framesWake), tostring(ns.IsCineModeOn())))
+end
+-- (q4a45: the rep bar read 0.26 for 8 s with our stand-in at 0, and the
+-- game never sets a bar's alpha. Who did: every SetAlpha on a slot's
+-- children kept, with where it came from. Hooked once, for the test.)
+local traced = {}
+local trace = { on = false, lines = {} }
+local function TraceSlots()
+	for _, name in ipairs({ MAIN, SECOND }) do
+		local frame = _G[name]
+		for _, child in ipairs(frame and { frame:GetChildren() } or {}) do
+			if not traced[child] then
+				traced[child] = true
+				local label = name:sub(1, 4) .. "." .. tostring(child:GetDebugName():match("[^%.]+$"))
+				hooksecurefunc(child, "SetAlpha", function(_, alpha)
+					if not trace.on or (issecretvalue and issecretvalue(alpha)) then return end
+					if #trace.lines >= 40 then return end
+					local from = debugstack(3, 1, 0):gsub("Interface[/\\]AddOns[/\\]", ""):gsub("%s+$", "")
+					-- (Ours from the stand-in, every fade step: q27a6 showed them. Only others kept.)
+					if from:find("StatusBars.lua", 1, true) then return end
+					trace.lines[#trace.lines + 1] = ("%.2f %s %.2f by %s"):format(GetTime() % 100, label, alpha, from)
+				end)
+			end
+		end
+	end
+end
+local function TraceDump(r, label)
+	r:Log(("%s: %d alpha set(s) on the slots' children"):format(label, #trace.lines))
+	for _, line in ipairs(trace.lines) do r:Log("  " .. line) end
+	wipe(trace.lines)
+end
+-- Each child of a slot: its alpha and shown; what we last gave the slot.
+local function SlotDetail(r, label)
+	for i, name in ipairs({ MAIN, SECOND }) do
+		local frame, parts = _G[name], {}
+		for _, child in ipairs(frame and { frame:GetChildren() } or {}) do
+			if child:IsShown() then
+				local alpha = child:GetAlpha()
+				if issecretvalue and issecretvalue(alpha) then alpha = -1 end
+				parts[#parts + 1] = ("%s %.2f"):format(tostring(child:GetDebugName():match("[^%.]+$")), alpha)
+			end
+		end
+		r:Log(("%s, %s: ours given %.2f; fade in %s, out %s; shown children (alpha): %s"):format(label, name,
+			ns.StatusBars.alpha[i] or -1, tostring(frame and frame.FadeInAnimation and frame.FadeInAnimation:IsPlaying()),
+			tostring(frame and frame.FadeOutAnimation and frame.FadeOutAnimation:IsPlaying()), table.concat(parts, ", ")))
+	end
+end
+local function Rules(r, xp, rep)
+	local rules = {}
+	for k, v in pairs(ns.db.frameRules or {}) do rules[k] = v end
+	rules.xp, rules.rep = xp, rep
+	r:Set("frameRules", rules)
+end
+local function WatchFirst(r)
+	local api = C_Reputation
+	local data = api.GetWatchedFactionData and api.GetWatchedFactionData()
+	if type(data) == "table" and data.factionID and data.factionID ~= 0 then return false end
+	for index = 1, api.GetNumFactions() do
+		local each = api.GetFactionDataByIndex(index)
+		if type(each) == "table" and not each.isHeader and each.name and each.name ~= "" then
+			api.SetWatchedFactionByIndex(index)
+			r:Log(("watching faction %d (%s) for the test"):format(index, tostring(each.name)))
+			r:Keep("unwatch", true)
+			return true
+		end
+	end
+	return false
+end
+
+ns.TestKit.Define({
+	name = "xprepbars",
+	key = "xpRepBarsTest",
+	title = "XP and rep bars: a row each, and the N% reveal",
+	about = "each bar slot fades with its bar's row, follows it as the game swaps them; the N% reveal",
+	needs = "A character below the top level with at least one reputation (it watches one itself)",
+	gamepad = false,
+	cineMode = true,
+	settings = { "frameRules", "handleInfoBars", "showInInterface", "xpPeek", "xpPeekStep", "xpPeekTime", "repPeek",
+		"repPeekStep", "repPeekTime" },
+	files = { "StatusBars.lua", "Frames.lua", "Options.lua", "Dev/XpRepBarsTest.lua" },
+	putBack = function(extra)
+		local said = {}
+		if extra.unwatch and C_Reputation.SetWatchedFactionByIndex then
+			C_Reputation.SetWatchedFactionByIndex(0)
+			said[#said + 1] = "faction watch taken off again"
+		end
+		if extra.cineWasOff and ns.IsCineModeOn() and Cinematic_ToggleCineMode then
+			Cinematic_ToggleCineMode()
+			said[#said + 1] = "CineMode off again"
+		end
+		return #said > 0 and table.concat(said, "; ") or "nothing of its own"
+	end,
+	steps = {
+		{ key = "split", title = "each slot by its bar's row", seconds = 9, run = function(r)
+			if not (ns.StatusBars and _G[MAIN]) then return r:Skip("no StatusBars.lua or no game bars") end
+			if not ns.IsCineModeOn() then
+				r:Keep("cineWasOff", true)
+				Cinematic_ToggleCineMode()
+			end
+			TraceSlots()
+			trace.on = true
+			r:Set("handleInfoBars", true)
+			r:Set("showInInterface", true)
+			WatchFirst(r)
+			Rules(r, "always", "never")
+			r:Sleep(2.5)
+			Slots(r, "XP up, rep down")
+			local xpSlot, repSlot = SlotOf("xp"), SlotOf("rep")
+			r:Verdict(Holds(MAIN) == REP and Holds(SECOND) == XP, "a faction watched: rep in main, XP in second")
+			r:Verdict(Alpha(xpSlot) > 0.95 and Alpha(repSlot) < 0.05,
+				("XP slot (%s) up, rep slot (%s) faded"):format(xpSlot, repSlot))
+			r:Shot("XP bar up, rep bar hidden")
+			Rules(r, "never", "always")
+			r:Sleep(2.5)
+			Slots(r, "rep up, XP down")
+			r:Verdict(Alpha(repSlot) > 0.95 and Alpha(xpSlot) < 0.05, "rep slot up, XP slot faded")
+			r:Shot("rep bar up, XP bar hidden")
+		end },
+		{ key = "move", title = "XP moves to the main slot", seconds = 4, run = function(r)
+			if not C_Reputation.SetWatchedFactionByIndex then return r:Skip("no watch call") end
+			Rules(r, "always", "never")
+			C_Reputation.SetWatchedFactionByIndex(0)
+			r:Sleep(2.5)
+			Slots(r, "no faction watched")
+			r:Verdict(Holds(MAIN) == XP and RowOf(MAIN) == "xp", "XP in main, main slot with the Experience row")
+			r:Verdict(Alpha(MAIN) > 0.95, "the main slot (XP) up by its row")
+			r:Shot("XP alone in the main slot")
+		end },
+		{ key = "reveal", title = "the N% reveal", seconds = 18, run = function(r)
+			local SB = ns.StatusBars
+			WatchFirst(r)
+			Rules(r, "never", "never")
+			r:Set("xpPeek", true) r:Set("xpPeekStep", 5) r:Set("xpPeekTime", 3)
+			r:Set("repPeek", true) r:Set("repPeekStep", 5) r:Set("repPeekTime", 3)
+			r:Sleep(2.5)
+			Slots(r, "both rows down")
+			HudLine(r, "before the reveals")
+			SlotDetail(r, "before the reveals")
+			TraceDump(r, "the watch back on, both rows down")
+			local xpSlot, repSlot = SlotOf("xp"), SlotOf("rep")
+			r:Verdict(Alpha(xpSlot) < 0.05 and Alpha(repSlot) < 0.05, "both slots faded")
+			for _, kind in ipairs({ "xp", "rep" }) do
+				-- (A first reading, then the last one put a step back: the real check sees a crossing.)
+				SB.Check(kind)
+				local last = SB.last[kind]
+				if last.bucket == nil then
+					r:Log(kind .. ": nothing to read (top level, or no faction)")
+				else
+					last.bucket = last.bucket - 1
+					local crossed = SB.Check(kind)
+					r:Verdict(crossed, kind .. ": a step crossed starts the reveal")
+					-- (q31fc: 0.81 at 1 s, still fading in: read at 2 s, of the 3 s hold.)
+					r:Sleep(2)
+					local up, other = SlotOf(kind), kind == "xp" and SlotOf("rep") or SlotOf("xp")
+					Slots(r, kind .. " revealed")
+					HudLine(r, kind .. " revealed")
+					r:Verdict(Alpha(up) > 0.95 and Alpha(other) < 0.05, ("%s slot (%s) up, the other not"):format(kind, up))
+					r:Verdict(not HudUp(), kind .. ": only the bar comes up (no player frame, no chat)")
+					r:Shot(kind .. " bar revealed")
+					HudLine(r, kind .. " at its shot")
+					r:Sleep(2.5)
+					Slots(r, kind .. " reveal over")
+					SlotDetail(r, kind .. " reveal over")
+					TraceDump(r, kind .. " reveal")
+					r:Verdict(Alpha(up) < 0.05, kind .. ": faded again after its 3 s")
+				end
+			end
+		end },
+		{ key = "swap", title = "the game swaps bars while both are hidden", seconds = 6, run = function(r)
+			Rules(r, "never", "never")
+			r:Set("xpPeek", false) r:Set("repPeek", false)
+			r:Sleep(1.5)
+			local top = { [MAIN] = 0, [SECOND] = 0 }
+			local sampler = CreateFrame("Frame")
+			sampler:SetScript("OnUpdate", function()
+				for name in pairs(top) do
+					local frame = _G[name]
+					if frame and frame:IsVisible() then top[name] = math.max(top[name], Alpha(name)) end
+				end
+			end)
+			C_Reputation.SetWatchedFactionByIndex(0)
+			r:Sleep(1.5)
+			WatchFirst(r)
+			r:Sleep(2)
+			sampler:SetScript("OnUpdate", nil)
+			Slots(r, "after the swaps")
+			r:Log(("highest alpha while hidden: main %.2f, second %.2f"):format(top[MAIN], top[SECOND]))
+			-- (q7010: with the slots' own alpha at 0 the game's swap never ended, both slots empty.)
+			r:Verdict(Holds(MAIN) == REP and Holds(SECOND) == XP, "the game's swap finished while hidden: rep in main, XP in second")
+			r:Verdict(Alpha(MAIN) < 0.05 and Alpha(SECOND) < 0.05, "both faded again after the game's swaps")
+			r:Verdict(top[MAIN] < 0.5 and top[SECOND] < 0.5, "no slot seen past half up while hidden (the game's fade-in)")
+			-- (q4a45's 0.26: anything but ours setting a bar's alpha, steps 1-4.)
+			trace.on = false
+			SlotDetail(r, "after the swaps")
+			local others = #trace.lines
+			TraceDump(r, "steps 1-4, by anything but StatusBars.lua")
+			r:Verdict(others == 0, ("only the stand-ins set the bars' alpha (%d other sets)"):format(others))
+		end },
+		{ key = "page", title = "the Show Advanced page", seconds = 5, run = function(r)
+			r:Set("xpPeek", true) r:Set("repPeek", false)
+			ns.OpenOptions("Info bars")
+			r:Sleep(1.5)
+			local controls = ns.infoBarsControls
+			r:Verdict(controls ~= nil, "the page was made")
+			if controls then
+				local clear = true
+				for i, control in ipairs(controls) do
+					local hits = r:Overlaps(control, controls.root)
+					if #hits > 0 then
+						clear = false
+						r:Log(("control %d overlaps: %s"):format(i, table.concat(hits, "; ")))
+					end
+				end
+				r:Verdict(clear, "no control overlaps another")
+			end
+			r:Shot("Menus & Info, Show Advanced (XP on, rep off: greyed)")
+			ns.TestKit.CloseSettings()
+		end },
+	},
+})

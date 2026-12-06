@@ -282,6 +282,14 @@ local DEFAULTS = {
 	buffPeekLongMinutes = 30,      -- ...this many minutes (their full time, not what's left)
 	buffPeekTime = 3,           -- seconds they stay up for a buff
 	debuffPeekTime = 3,         -- ...and for a debuff
+	-- Menus & Info's Show Advanced (StatusBars.lua): the XP bar, and the rep
+	-- bar, for a moment each time it crosses this many percent. Off to start.
+	xpPeek = false,
+	xpPeekStep = 5,             -- percent
+	xpPeekTime = 4,             -- seconds it stays up
+	repPeek = false,
+	repPeekStep = 5,
+	repPeekTime = 4,
 	-- Buffs or debuffs that never bring them up (spell IDs or names; 8326/20584:
 	-- Ghost; 1953: Blink; Campfire Nearby: smoke of a nearby fire; Violet
 	-- Flames; the rest ns.LUST_DEBUFFS).
