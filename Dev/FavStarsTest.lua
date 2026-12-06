@@ -1,14 +1,22 @@
--- /cine debug favstars [words]: every settings page's Favorites star, looked
--- at as drawn. The star sits at one spot on every page, left of its "Search
--- this page" box (2026-11-20, after placing it by each title failed page
--- after page). It opens each page and hub icon in turn by itself (settings
--- closed first, CineMode off; pauses in a fight; words: only pages whose
--- names have one), a page that's off turned on first (its switch and every
--- one above it) and put back after, and for each says:
---   one star shown, left of its search box (right edge at the box's left,
---   centers level), inside its page frame
+-- /cine debug favstars [words]: every settings page's top line and its
+-- Favorites star, looked at as drawn. Since 2026-12-05 (the user's "clean
+-- top row", Options.lua menu.MakePageBar): no hub icon row; a hub page's top
+-- line has its path (Cinematic > Interface v > ... > the page), every page a
+-- search icon and "..." (the page menu: Add to / Remove from Favorites,
+-- Reset page...); the star drawn only while the page is a favorite, after
+-- the page's name in a hub's path, else left of the search icon. It opens
+-- each page and hub icon in turn by itself (settings closed first, CineMode
+-- off; pauses in a fight; words: only pages whose names have one), a page
+-- that's off turned on first (its switch and every one above it) and put
+-- back after, and for each says:
+--   its top line there: the search icon and "..." shown, the box put away,
+--   a hub's path ending at the page shown
 --   where it says you are (ns.FavoriteHere): that page, and its open tabs
---   everything drawn it overlaps (0 wanted), by type and text
+--   the page menu's Add to Favorites: the star drawn where it goes, then
+--   Remove (a page that's a favorite already left as it is)
+--   everything drawn the icon, "...", the path and the star overlap (0 wanted)
+-- Then, on the first hub page, the hub's list and the page menu opened for a
+-- shot each (closed after).
 -- PASS when all hold; FAIL otherwise, with a screenshot (paced: one a page).
 -- Summary at the end. A kit test (Dev/TestKit.lua), hands off, one step:
 --   1 sweep  every page (or the words' ones) as above, a verdict a page
@@ -94,17 +102,50 @@ local function Overlaps(star)
 	Walk(frame, 1)
 	return found, touching
 end
--- Whether the star sits left of its search box: right edge at the box's
--- drawn border (6 apart, as placed), centers level. Gives the gap and the drop.
-local function BesideBox(star)
-	local box = star.box
-	local frame = star:GetParent()
-	local l, r, t, b = Box(star, frame)
-	local _, _, bt, bb = Box(box, frame)
-	local bl = Box(star.edge or box, frame) -- (the box's drawn border)
-	if not (l and bl) then return false, "no place" end
-	local gap, drop = bl - r, math.abs((t + b) / 2 - (bt + bb) / 2)
-	return gap >= 4 and gap <= 8 and drop <= 2, ("%.1f px left of the box, centers %.1f px apart"):format(gap, drop)
+-- The top line of the page shown: its hub's (hub frame.pageBar) or its own
+-- (canvas.pageBar), found up from the page's frame.
+local function BarOf(name)
+	local frame = ns.settingsCanvases and ns.settingsCanvases[name]
+	while frame do
+		if frame.pageBar then return frame.pageBar end
+		frame = frame.GetParent and frame:GetParent()
+	end
+end
+-- Each part of the top line shown, as { label, object } (the path's steps
+-- and arrows' gaps, the icon, "...", the star while drawn).
+local function BarParts(bar)
+	local parts = { { "search icon", bar.find }, { "page menu", bar.more } }
+	for i, crumb in ipairs(bar.crumbs) do
+		if crumb:IsVisible() then
+			parts[#parts + 1] = { "path step " .. i .. " \"" .. tostring(crumb.text:GetText()) .. "\"", crumb }
+		end
+	end
+	local star = bar.box.favoriteStar
+	if star and star.on then parts[#parts + 1] = { "star", star } end
+	return parts
+end
+-- The path's steps as shown, joined.
+local function PathText(bar)
+	local list = {}
+	for _, crumb in ipairs(bar.crumbs) do
+		if crumb:IsVisible() then list[#list + 1] = crumb.text:GetText() end
+	end
+	return table.concat(list, " > ")
+end
+-- Everything drawn each part overlaps (not its own bits), one line each.
+local function BarOverlaps(bar)
+	local found = {}
+	for _, part in ipairs(BarParts(bar)) do
+		local ok, over = pcall(Overlaps, part[2])
+		if not ok then found[#found + 1] = part[1] .. ": " .. tostring(over)
+		else
+			for _, line in ipairs(over) do
+				-- (its own regions (a crumb's text, a button's art) aren't overlaps)
+				found[#found + 1] = part[1] .. " over " .. line
+			end
+		end
+	end
+	return found
 end
 
 -- Why a page has no star: its search box (a hub's or its own), if any.
@@ -183,10 +224,10 @@ end
 local function Summary(text)
 	if not run then return end
 	local this = run
-	Say(("--- summary: %d pages, %d PASS, %d FAIL, %d with no star ---"):format(#this.pages, this.pass, this.fail,
+	Say(("--- summary: %d pages, %d PASS, %d FAIL, %d with no top line ---"):format(#this.pages, this.pass, this.fail,
 		#this.none))
 	for _, line in ipairs(this.failed) do Say("  FAIL " .. line) end
-	for _, line in ipairs(this.none) do Say("  no star " .. line) end
+	for _, line in ipairs(this.none) do Say("  no top line " .. line) end
 	Say(text)
 	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
 		pcall(HideUIPanel, _G.SettingsPanel)
@@ -207,40 +248,29 @@ local function Page(r, name, i)
 	local ok, err = pcall(ns.OpenOptions, name)
 	if not ok then Say(("%s: OpenOptions error %s"):format(name, tostring(err))) end
 	r:Sleep(0.6)
-	do
-		local shown = {}
-		for _, star in ipairs(ns.FavoriteStars()) do
-			if star:IsVisible() then shown[#shown + 1] = star end
+	local page = ns.ShownOptionsPage and ns.ShownOptionsPage()
+	local turned = Turned(undo)
+	local function Done(seconds)
+		PutBack(name, undo)
+		run.undo = nil
+		r:Sleep(seconds)
+	end
+	local bar = BarOf(page or name) or BarOf(name)
+	if not bar then
+		local why = ("%s (page shown %q): no top line (%s)%s"):format(name, tostring(page), NoStarWhy(page or name), turned)
+		run.none[#run.none + 1] = why
+		Say("no top line " .. why)
+		return Done(0.2)
+	end
+	-- (A read that errors fails this page, not the sweep.)
+	local okLook, problems, said = pcall(function()
+		local problems = {}
+		if not (bar.find:IsVisible() and bar.more:IsVisible()) then
+			problems[#problems + 1] = ("search icon %s, page menu %s"):format(tostring(bar.find:IsVisible()),
+				tostring(bar.more:IsVisible()))
 		end
-		local page = ns.ShownOptionsPage and ns.ShownOptionsPage()
-		local turned = Turned(undo)
-		local function Done(seconds)
-			PutBack(name, undo)
-			run.undo = nil
-			r:Sleep(seconds)
-		end
-		if #shown == 0 then
-			local why = ("%s (page shown %q): %s%s"):format(name, tostring(page), NoStarWhy(page or name), turned)
-			run.none[#run.none + 1] = why
-			Say("no star " .. why)
-			return Done(0.2)
-		end
-		local star = shown[1]
-		-- (A read that errors fails this page, not the sweep.)
-		local okLook, over, touching, beside, where = pcall(function()
-			local o, t = Overlaps(star)
-			local b, w = BesideBox(star)
-			return o, t, b, w
-		end)
-		if not okLook then
-			r:Fail(("%s: its star couldn't be looked at: %s"):format(name, tostring(over)))
-			run.fail = run.fail + 1
-			run.failed[#run.failed + 1] = name .. ": " .. tostring(over)
-			return Done(0.2)
-		end
-		-- Where it says you are: the page opened (a hub icon's frame goes by
-		-- the icon's name: Standard Frames is the HUD's General icon; an old
-		-- name opens another page: Card Style, the Card Vision icon).
+		if bar.box:IsVisible() then problems[#problems + 1] = "its search box open" end
+		-- Where it says you are, and a hub's path ending there.
 		local here = ns.FavoriteHere and ns.FavoriteHere()
 		local at = here and here.page
 		local canvas = ns.settingsCanvases and ns.settingsCanvases[name]
@@ -248,32 +278,96 @@ local function Page(r, name, i)
 		local same = at == name or at == page
 			or (canvas and ns.HubTileShowing and ns.HubTileShowing(canvas) == at)
 			or (shownCanvas and ns.HubTileShowing and ns.HubTileShowing(shownCanvas) == at)
+		if not same then problems[#problems + 1] = ("here %q, not this page"):format(tostring(at)) end
+		local path = PathText(bar)
+		local last = bar.pageText and bar.pageText:IsVisible()
+		if #bar.crumbs > 0 and not last then problems[#problems + 1] = "its path has no page shown: " .. path end
+		-- Add to Favorites from the page menu: the star drawn where it goes,
+		-- clear of all; then Remove. (One already a favorite: left so.)
+		local star = bar.box.favoriteStar
+		local was = here and ns.IsFavorite(here)
+		local starNote = "a favorite already"
+		if here and not was then
+			local add = bar.MenuItems()[1]
+			if add then add[2]() end
+			local placed = star and star.on and (star.placedBy == bar.pageText or star.placedBy == bar.find)
+			if not placed then
+				problems[#problems + 1] = ("Add to Favorites: star on %s, placed by %s"):format(
+					tostring(star and star.on), tostring(star and star.placedBy == bar.pageText and "the page's name"
+					or star and star.placedBy == bar.find and "the search icon" or "something else"))
+			end
+			starNote = placed and (star.placedBy == bar.pageText and "star after the page's name" or "star left of the search icon")
+				or "star not placed"
+		end
+		local over = BarOverlaps(bar)
+		if here and not was then
+			local remove = bar.MenuItems()[1]
+			if remove then remove[2]() end
+			if ns.IsFavorite(here) then problems[#problems + 1] = "Remove from Favorites left it a favorite" end
+		end
+		for _, line in ipairs(over) do problems[#problems + 1] = line end
 		local tabs = {}
 		for _, tab in ipairs(here and here.tabs or {}) do tabs[#tabs + 1] = tostring(tab.label) end
-		local fine = #shown == 1 and beside and same and #over == 0
-		Say(("%s %s: %s; here %q%s; %s; overlaps %s%s"):format(fine and "PASS" or "FAIL", name,
-			#shown > 1 and (#shown .. " STARS SHOWN") or "one star", tostring(at),
-			#tabs > 0 and (" at " .. table.concat(tabs, " > ")) or "", where,
-			#over > 0 and table.concat(over, "; ") or "nothing", turned))
-		if touching and #touching > 0 then Say("    touching (box edges, not counted): " .. table.concat(touching, "; ")) end
-		r:Verdict(fine, name .. ": " .. (fine and "one star beside its search box, here, overlapping nothing"
-			or ("here %q, %s, overlaps %s"):format(tostring(at), where, #over > 0 and table.concat(over, "; ") or "nothing")))
-		if fine then
-			run.pass = run.pass + 1
-			return Done(0.2)
-		end
+		return problems, ("%s; here %q%s; %s"):format(path ~= "" and ("path " .. path) or "no path",
+			tostring(at), #tabs > 0 and (" at " .. table.concat(tabs, " > ")) or "", starNote)
+	end)
+	if not okLook then
+		r:Fail(("%s: its top line couldn't be looked at: %s"):format(name, tostring(problems)))
 		run.fail = run.fail + 1
-		run.failed[#run.failed + 1] = ("%s: here %q, %s, overlaps %s"):format(name, tostring(at), where,
-			#over > 0 and table.concat(over, "; ") or "nothing")
-		r:Shot(name, { behind = star })
-		Done(0.2)
+		run.failed[#run.failed + 1] = name .. ": " .. tostring(problems)
+		return Done(0.2)
 	end
+	local fine = #problems == 0
+	Say(("%s %s: %s%s%s"):format(fine and "PASS" or "FAIL", name, said,
+		fine and "" or ("; " .. table.concat(problems, "; ")), turned))
+	r:Verdict(fine, name .. ": " .. (fine and said or table.concat(problems, "; ")))
+	-- (A hub's page and a page in no hub, as drawn: one shot each, the first.)
+	local kind = #bar.crumbs > 0 and "hub" or "plain"
+	if not run.shot[kind] then
+		run.shot[kind] = true
+		-- (The kit's box out of the way for these: it covered the top line,
+		-- q712b 2026-12-05. Back after.)
+		local kitBox = ns.padTestBox
+		if kitBox then kitBox:Hide() end
+		r:Shot(name .. " top line", { behind = bar.more })
+		-- (On the first hub page: its list and the page menu opened, a shot each.)
+		if kind == "hub" and MenuUtil and MenuUtil.CreateContextMenu then
+			local function Shut()
+				local manager = _G.Menu and _G.Menu.GetManager and _G.Menu.GetManager()
+				if manager and manager.CloseMenus then manager:CloseMenus() end
+			end
+			local hubStep
+			for _, crumb in ipairs(bar.crumbs) do
+				if crumb:IsVisible() and crumb.step and crumb.step.list then hubStep = crumb end
+			end
+			if hubStep then
+				hubStep:GetScript("OnClick")(hubStep)
+				r:Sleep(1)
+				r:Shot(name .. ": the hub's list open", { behind = bar.more })
+				Shut()
+				r:Sleep(1)
+			end
+			bar.more:GetScript("OnClick")(bar.more)
+			r:Sleep(1)
+			r:Shot(name .. ": the page menu open", { behind = bar.more })
+			Shut()
+			r:Sleep(1)
+		end
+		if kitBox then kitBox:Show() end
+	end
+	if fine then
+		run.pass = run.pass + 1
+		return Done(0.2)
+	end
+	run.fail = run.fail + 1
+	run.failed[#run.failed + 1] = ("%s: %s"):format(name, table.concat(problems, "; "))
+	r:Shot(name, { behind = bar.more })
+	return Done(0.2)
 end
-
 -- The sweep: every page, or (words after the command, not step numbers)
 -- only the pages whose English names have one of them, any case.
 local function Sweep(r)
-	if not (ns.FavoriteStars and ns.HubNames and ns.OpenOptions) then
+	if not (ns.FavoriteStars and ns.HubNames and ns.OpenOptions and ns.IsFavorite) then
 		return r:Skip("the settings or Favorites aren't there")
 	end
 	local pages, wanted = Pages(), {}
@@ -289,7 +383,7 @@ local function Sweep(r)
 		end
 		pages = kept
 	end
-	run = { r = r, pages = pages, pass = 0, fail = 0, none = {}, failed = {} }
+	run = { r = r, pages = pages, pass = 0, fail = 0, none = {}, failed = {}, shot = {} }
 	Say(("start %s: %s (game %s), %d pages%s"):format(date("%H:%M:%S"), ns.isRetail and "retail" or "Forever",
 		tostring((select(4, GetBuildInfo()))), #run.pages, #wanted > 0 and (" (words: " .. table.concat(wanted, " ") .. ")")
 		or ""))
@@ -301,9 +395,11 @@ end
 ns.TestKit.Define({
 	name = "favstars",
 	key = "favStarsTest",
-	title = "Favorites stars",
-	about = "every settings page's Favorites star as drawn: one, beside its search box, here, overlapping nothing (words: those pages)",
+	title = "Page top lines and stars",
+	about = "every settings page's top line (path, search icon, page menu) and its Favorites star as drawn: here, " ..
+		"overlapping nothing; the hub's list and page menu shot (words: those pages)",
 	needs = "Out of a fight",
+	gamepad = false, -- (the mouse's settings window: the page menu and the hub's list are clicked)
 	files = { "UI/Favorites.lua", "Options.lua" },
 	finish = function()
 		if not run then return end
@@ -326,6 +422,6 @@ ns.TestKit.Define({
 		return n .. " page switch(es) as they were"
 	end,
 	steps = {
-		{ key = "sweep", title = "every page's star", handsOff = true, run = Sweep },
+		{ key = "sweep", title = "every page's top line and star", handsOff = true, run = Sweep },
 	},
 })

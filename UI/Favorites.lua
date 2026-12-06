@@ -180,6 +180,14 @@ local function PaintStar(star)
 		star.icon:SetAlpha(0)
 		return
 	end
+	-- (Off: not drawn, since 2026-12-05: the page menu ("...") adds it; the
+	-- star says it's in your favorites, a click takes it out.)
+	star:EnableMouse(on)
+	star.mouseOff = not on or nil -- (the tests')
+	if not on then
+		star.icon:SetAlpha(0)
+		return
+	end
 	local over = star:IsMouseOver()
 	if star.offAtlas then
 		-- (the game's hollow star while off, the gold one while on)
@@ -380,6 +388,7 @@ function ns.AddFavoriteStar(box)
 	star:SetFrameLevel(box:GetFrameLevel() + 1)
 	star.icon = star:CreateTexture(nil, "ARTWORK")
 	star.icon:SetAllPoints()
+	star.icon:SetAlpha(0) -- (drawn once it's painted on: not a flash of it off)
 	local atlas, off = "auctionhouse-icon-favorite", "auctionhouse-icon-favorite-off"
 	local function Has(name) return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) end
 	if Has(atlas) then
@@ -401,7 +410,7 @@ function ns.AddFavoriteStar(box)
 		PaintStar(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(self.on and L["In your favorites, open at this tab. Click to remove it."]
-			or L["Click to add this page, open at this tab, to your favorites."], 1, 1, 1, 1, true)
+			or L["Add it with the page menu (...)."], 1, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	star:SetScript("OnLeave", function(self)

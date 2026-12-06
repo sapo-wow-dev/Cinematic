@@ -6,8 +6,8 @@
 --
 -- A kit test (Dev/TestKit.lua), into CinematicDB.favoritesTestLog, a
 -- screenshot a step. Steps:
---   1 star      Keybinds opened: one star, left of its search box's border,
---               off (PASS/FAIL)
+--   1 star      Keybinds opened: one star, left of its search icon (the box
+--               put away, since 2026-12-05's top line), off (PASS/FAIL)
 --   2 add       its star clicked: Keybinds in your favorites, the star on, no
 --               popup (no reload) (PASS/FAIL)
 --   3 deep      Style General opened, its inner row's Visions tab clicked,
@@ -88,16 +88,24 @@ local function FavLine()
 	local kids = root and root.GetSubcategories and root:GetSubcategories() or {}
 	return kids[1]
 end
--- The star shown now, and whether it sits left of its search box.
+-- The star shown now, and whether it sits where its page's top line puts it
+-- (menu.MakePageBar, 2026-12-05): left of the search icon (the box's drawn
+-- border while the box is open), or after the page's name in a hub's path.
 local function Star(r)
 	local star = ns.FavoriteStarShown()
 	if not star then return nil, "no star shown" end
-	-- (from the box's drawn border, its Left piece: 4 to 8 px apart, centers level)
-	local edge = star.edge or star.box
+	local by0 = star.placedBy
+	if by0 and by0.IsObjectType and by0:IsObjectType("FontString") then
+		local gap = (star:GetLeft() or 0) - (by0:GetLeft() + by0:GetStringWidth())
+		r:Log(("star %.1f px after the page's name in the path"):format(gap))
+		return star, gap >= 2 and gap <= 8 and "after the page's name" or ("NOT after the page's name (%.1f px)"):format(gap)
+	end
+	-- (from the search icon or the box's drawn border: 4 to 8 px apart, centers level)
+	local edge = by0 or star.edge or star.box
 	local right, bl = star:GetRight(), edge and edge:GetLeft()
 	local _, sy = star:GetCenter()
 	local by
-	if star.box then by = select(2, star.box:GetCenter()) end
+	if edge then by = select(2, edge:GetCenter()) end
 	local gap, drop = right and bl and bl - right, sy and by and math.abs(sy - by)
 	r:Log(("star %.0f px, %s px left of the box's border, centers %s px apart"):format(star:GetWidth() or 0,
 		gap and ("%.1f"):format(gap) or "?", drop and ("%.1f"):format(drop) or "?"))

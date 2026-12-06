@@ -1691,6 +1691,7 @@ local function CreateScrollPage(noReset)
 		end
 	end)
 	canvas.resetButton = reset
+	canvas.noReset = noReset -- (the page menu's Reset page: menu.MakePageBar)
 	return canvas, content
 end
 
@@ -3296,9 +3297,199 @@ do
 	end
 end
 
+-- A page's top line (2026-12-05, the user's "clean top row", the Design
+-- mock's Clean board): at the left, a hub's path (Cinematic > Interface v >
+-- General: each step a link, the hub's a list of its pages, the page shown
+-- in white, its favorite star after it); at the right a search icon (the
+-- page's search box in its place while open) and "..." (the page menu: Add
+-- to or Remove from Favorites, Reset page...). The old Reset page button
+-- stays made, never shown (its click still the reset: the tests'). Made once
+-- a page or hub; menu.MakePageBar(parent, box, opts) gives the bar (bar:Paint()
+-- as the page shown changes). opts: anchor { point, relativeTo, relativePoint,
+-- x, y } for "...", reset() the content Reset page puts back (nil: none
+-- there), path() the steps ({ text, open = page, list = hub, here = true }).
+-- (Fields on menu, not locals: the file's main chunk is near Lua's 200.)
+function menu.MakePageBar(parent, box, opts)
+	local bar = { parent = parent, box = box, opts = opts, crumbs = {} }
+	local GOLD, WHITE, DIM = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.55, 0.55, 0.55 }
+	local more = ns.PanelButton(parent)
+	more:SetSize(28, 22)
+	more:SetPoint(unpack(opts.anchor))
+	more:SetText("...")
+	more.searchSkip = true
+	Tooltip(more, L["This page: add it to your favorites, or reset it."])
+	bar.more = more
+	local find = ns.PanelButton(parent)
+	find:SetSize(28, 22)
+	find:SetPoint("RIGHT", more, "LEFT", -4, 0)
+	find:SetText("")
+	find.searchSkip = true
+	local glass = find:CreateTexture(nil, "OVERLAY")
+	glass:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+	glass:SetSize(14, 14)
+	glass:SetPoint("CENTER", 1, 0)
+	glass:SetVertexColor(1, 0.82, 0)
+	Tooltip(find, L["Search this page"])
+	bar.find = find
+	-- (The star after the page's name (a hub's path) or left of the search.)
+	local function PlaceStar()
+		local star = box.favoriteStar
+		if not star then return end
+		star:ClearAllPoints()
+		local last = bar.pageText
+		if last and last:IsShown() then
+			star:SetPoint("LEFT", last, "RIGHT", 4, 0)
+			star.placedBy = last -- (the tests')
+		else
+			local edge = box:IsShown() and (box.Left and box.Left.GetLeft and box.Left or box) or find
+			star:SetPoint("RIGHT", edge, "LEFT", -6, 0)
+			star.placedBy = edge
+		end
+	end
+	bar.PlaceStar = PlaceStar
+	-- The search box: in the icon's place while open; shut again as it loses
+	-- focus empty (Escape empties it).
+	box:ClearAllPoints()
+	box:SetPoint("RIGHT", more, "LEFT", -8, 0)
+	box:Hide()
+	function bar.OpenSearch()
+		find:Hide()
+		box:Show()
+		box:SetFocus()
+		PlaceStar()
+	end
+	function bar.ShutSearch()
+		box:ClearFocus()
+		box:Hide()
+		find:Show()
+		PlaceStar()
+	end
+	find:SetScript("OnClick", bar.OpenSearch)
+	box:HookScript("OnEditFocusLost", function(self)
+		if (self:GetText() or "") == "" then bar.ShutSearch() end
+	end)
+	-- The page menu's entries ({ text, fn, red }): the tests' too.
+	function bar.MenuItems()
+		local items = {}
+		local here = ns.FavoriteHere and ns.FavoriteHere()
+		if here and ns.SetFavorite then
+			local on = ns.IsFavorite(here)
+			items[#items + 1] = { on and L["Remove from Favorites"] or L["Add to Favorites"],
+				function() ns.SetFavorite(here, not on) end }
+		end
+		local content = opts.reset and opts.reset()
+		if content then
+			items[#items + 1] = { L["Reset page..."], function()
+				ns.ShowPopup("CINEMATIC_RESET_PAGE", nil, nil, content)
+			end, red = true }
+		end
+		return items
+	end
+	more:SetScript("OnClick", function(self)
+		if box:HasFocus() then box:ClearFocus() end
+		if not (MenuUtil and MenuUtil.CreateContextMenu) then -- (no menus: its first entry)
+			local first = bar.MenuItems()[1]
+			if first then first[2]() end
+			return
+		end
+		ns.ContextMenu(self, function(_, root)
+			for _, item in ipairs(bar.MenuItems()) do
+				local button = root:CreateButton(item.red and ("|cffff8080" .. item[1] .. "|r") or item[1], item[2])
+				if button and button.SetResponse and MenuResponse then button:SetResponse(MenuResponse.Close) end
+			end
+		end)
+	end)
+	-- A step of the path: a link (gold, white under the mouse), the hub's
+	-- with an arrow and its pages' list, the page shown in white, plain dim.
+	local function Crumb(i)
+		local crumb = bar.crumbs[i]
+		if crumb then return crumb end
+		crumb = CreateFrame("Button", nil, parent)
+		crumb.searchSkip = true
+		crumb:SetHeight(18)
+		crumb.text = crumb:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		crumb.text:SetPoint("LEFT")
+		crumb.arrow = crumb:CreateTexture(nil, "OVERLAY")
+		crumb.arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+		crumb.arrow:SetSize(12, 12)
+		crumb.arrow:SetPoint("LEFT", crumb.text, "RIGHT", 1, -3)
+		crumb.gap = parent:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+		crumb.gap:SetText(">")
+		crumb:SetScript("OnEnter", function(self)
+			if self.step and (self.step.open or self.step.list) then self.text:SetTextColor(1, 1, 1) end
+		end)
+		crumb:SetScript("OnLeave", function(self)
+			local c = self.color or GOLD
+			self.text:SetTextColor(c[1], c[2], c[3])
+		end)
+		crumb:SetScript("OnClick", function(self)
+			local step = self.step
+			if not step then return end
+			if step.list and menu.HubMenuItems and MenuUtil and MenuUtil.CreateContextMenu then
+				ns.ContextMenu(self, function(_, root)
+					for _, item in ipairs(menu.HubMenuItems(step.list)) do
+						if item.title then
+							ns.MenuTitle(root, item[1])
+						else
+							local text = item.here and ("|cffffffff" .. item[1] .. "|r") or item[1]
+							local button = root:CreateButton(text, item[2])
+							if button and button.SetResponse and MenuResponse then button:SetResponse(MenuResponse.Close) end
+						end
+					end
+				end)
+			elseif step.open ~= nil then
+				ns.OpenOptions(step.open ~= "" and step.open or nil)
+			end
+		end)
+		bar.crumbs[i] = crumb
+		return crumb
+	end
+	-- Drawn again as the page shown changes (a hub's icon picked).
+	function bar.Paint()
+		local steps = opts.path and opts.path() or {}
+		local x = 0
+		bar.pageText = nil
+		for i, step in ipairs(steps) do
+			local crumb = Crumb(i)
+			crumb.step = step
+			crumb.text:SetText(step.text)
+			crumb.color = step.here and WHITE or (step.open or step.list) and GOLD or DIM
+			crumb.text:SetTextColor(crumb.color[1], crumb.color[2], crumb.color[3])
+			crumb.arrow:SetShown(step.list ~= nil)
+			crumb:EnableMouse(step.open ~= nil or step.list ~= nil)
+			local width = crumb.text:GetStringWidth() + (step.list and 14 or 0)
+			crumb:SetWidth(math.max(1, width))
+			crumb:ClearAllPoints()
+			crumb:SetPoint("LEFT", parent, "TOPLEFT", opts.left + x, opts.top)
+			crumb:Show()
+			x = x + width
+			if steps[i + 1] then
+				crumb.gap:ClearAllPoints()
+				crumb.gap:SetPoint("LEFT", parent, "TOPLEFT", opts.left + x + 6, opts.top)
+				crumb.gap:Show()
+				x = x + 6 + crumb.gap:GetStringWidth() + 6
+			else
+				crumb.gap:Hide()
+			end
+			if step.here then bar.pageText = crumb.text end
+		end
+		for i = #steps + 1, #bar.crumbs do
+			bar.crumbs[i]:Hide()
+			bar.crumbs[i].gap:Hide()
+		end
+		PlaceStar()
+	end
+	PlaceStar()
+	return bar
+end
+
 -- Hubs: a sub-page holding several pages, picked from a row of icons at its
 -- top (the page shows under them, its name on the icon's mouseover). Above
 -- the icons, a search box for all its pages and Reset page for the one shown.
+-- (Since 2026-12-05 the icons aren't shown (HUB_ICON_ROW): the hub's top line
+-- (menu.MakePageBar) has its path, the hub's step a list of its pages, and
+-- the left list has a line each. The icons stay made: their switches,
+-- favorites and tours go by them.)
 -- HubAdd(canvas, name, searchPage) takes a page into its hub (false: in none);
 -- HubTab(name) shows a page in its hub and gives the hub's name (false: in none).
 do
@@ -3885,6 +4076,15 @@ do
 	local function Layout(hub)
 		local width = hub.frame:GetWidth()
 		if not width or width <= 0 then return end
+		-- (No icon row since 2026-12-05 (menu.MakePageBar): every icon put away,
+		-- the page right under the hub's top line. menu.hubIconRow: back on.)
+		if not menu.hubIconRow then
+			for _, tile in ipairs(hub.tiles) do tile:Hide() end
+			hub.host:ClearAllPoints()
+			hub.host:SetPoint("TOPLEFT", hub.frame, "TOPLEFT", 0, -BAR - BELOW)
+			hub.host:SetPoint("BOTTOMRIGHT")
+			return
+		end
 		for _, tile in ipairs(hub.tiles) do
 			if tile.section then return SectionLayout(hub, width) end
 		end
@@ -3986,7 +4186,9 @@ do
 		-- (Nameplate Style's four tabs too: hidden there for a while, the user 2026-11-25 "RESET
 		-- PAGE MISSING"; the mock's "remove reset features" was the editor's own Reset.)
 		local resetContent = tile.resetContent or tile.canvas.content
-		hub.reset:SetShown(pageKeys[resetContent] ~= nil)
+		hub.reset:SetShown(menu.hubIconRow and pageKeys[resetContent] ~= nil or false)
+		hub.resetContent = pageKeys[resetContent] ~= nil and resetContent or nil -- (the page menu's)
+		if hub.bar then hub.bar.Paint() end
 		if ns.PaintPageSwitches then ns.PaintPageSwitches() end -- (its off card)
 		if run then run.switches = debugprofilestop() - painted end
 		ns.EndPageRun(run)
@@ -4054,7 +4256,8 @@ do
 		hub.reset = reset
 		-- (hub.note: { a line, the page it opens }: in the bar at the top left,
 		-- where a page used to be. Colored on hover, not refonted: Cyrillic.)
-		if hub.note then
+		-- (Since 2026-12-05 the last entry of the hub's list in its path.)
+		if hub.note and menu.hubIconRow then
 			local note = CreateFrame("Button", nil, frame)
 			note.text = note:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 			note.text:SetPoint("LEFT")
@@ -4071,6 +4274,15 @@ do
 		-- (A Style preview held over the icons as you scroll stops left of it.)
 		frame.hubSearch = box
 		if ns.AddFavoriteStar then ns.AddFavoriteStar(box) end -- (Favorites.lua: left of it)
+		-- (The hub's top line: its path, search icon and page menu, 2026-12-05.)
+		if not menu.hubIconRow then
+			reset:Hide()
+			hub.bar = menu.MakePageBar(frame, box, { anchor = { "TOPRIGHT", frame, "TOPRIGHT", -8, -8 },
+				left = EDGE + 4, top = -19,
+				reset = function() return hub.current and hub.resetContent end,
+				path = function() return menu.HubPath(hub) end })
+			frame.pageBar = hub.bar -- (the tests')
+		end
 		frame:SetScript("OnSizeChanged", function() Layout(hub) end)
 		frame:SetScript("OnShow", function()
 			Layout(hub)
@@ -4516,6 +4728,7 @@ do
 					for i, tab in ipairs(tabs) do
 						local tile = CreateTile(hub, canvas, tab.name, tab.icon, tab.label)
 						tile.order = order + i / 100
+						if not menu.hubIconRow then tile:Hide() end -- (no icon row: menu.MakePageBar)
 						-- (tab.before: listed right before that page of the hub, in its band:
 						-- the HUD page's sections, each with its frame's pages.)
 						for at, each in ipairs(tab.before and hub.pages or {}) do
@@ -4714,6 +4927,53 @@ do
 			end
 		end
 		return list
+	end
+
+	-- The hub's top line's path (menu.MakePageBar): Cinematic, the hub it's
+	-- under, the hub (its pages' list), its band, the page shown (its icon's:
+	-- a tab's page is its icon's). Made each time the page shown changes.
+	function menu.HubPath(hub)
+		local steps = { { text = L["Cinematic"], open = "" } }
+		for _, each in ipairs(HUBS) do
+			if each.name == hub.under then steps[#steps + 1] = { text = L[each.label or each.name], open = each.name } end
+		end
+		steps[#steps + 1] = { text = L[hub.label or hub.name], list = hub }
+		local tile = hub.current and Lit(hub.current)
+		if tile then
+			local text = L[tile.label or tile.english]
+			-- (Not a band named as its page: Interface > Nameplates, not twice.)
+			if tile.band and L[tile.band] ~= text then steps[#steps + 1] = { text = L[tile.band] } end
+			steps[#steps + 1] = { text = text, here = true }
+		end
+		return steps
+	end
+	-- The list under a hub's step in the path: its icons' pages in order, a
+	-- title each band (section), the one shown in white (here); the hub's note
+	-- last (UI Manager's "Addon frames moved..."). Entries { text, fn }.
+	function menu.HubMenuItems(hub)
+		local items, band = {}, false
+		local lit = hub.current and Lit(hub.current)
+		for _, tile in ipairs(hub.tiles) do
+			local section = tile.band or tile.section or nil
+			if section ~= band and section then
+				items[#items + 1] = { L[section], title = true }
+			end
+			band = section
+			local text = L[tile.label or tile.english]
+			if tile.dev then text = text .. " |cffff4040(dev only)|r" end
+			items[#items + 1] = { text, function() Select(ns.LastHubTab(tile)) end, here = tile == lit or nil,
+				page = tile.english }
+		end
+		if hub.note then
+			items[#items + 1] = { L[hub.note[1]], function() ns.OpenOptions(hub.note[2]) end, page = hub.note[2] }
+		end
+		return items
+	end
+	-- (By the hub's name: Tools/offline/pagebar.lua, /cine debug pagebar.)
+	function ns.TestHubMenuItems(hubName)
+		for _, hub in ipairs(HUBS) do
+			if hub.name == hubName and hub.tiles then return menu.HubMenuItems(hub) end
+		end
 	end
 
 	-- A hub's icons in their order, left to right: each one's name (as
@@ -5301,6 +5561,15 @@ local function RegisterSubpage(subpanel, name, shown)
 		box:SetPoint("RIGHT", subpanel.resetButton, "LEFT", -12, 0)
 		subpanel.searchBox = box -- (the CineMode page narrows it: its tabs run under it)
 		if ns.AddFavoriteStar then ns.AddFavoriteStar(box) end -- (Favorites.lua: left of it)
+		-- (Its top right since 2026-12-05: a search icon and the page menu
+		-- (menu.MakePageBar), Reset page in that; the button itself never shown.)
+		if not menu.hubIconRow then
+			local reset, content = subpanel.resetButton, subpanel.content
+			reset:HookScript("OnShow", reset.Hide)
+			reset:Hide()
+			subpanel.pageBar = menu.MakePageBar(content, box, { anchor = { "TOPRIGHT", content, "TOPRIGHT", -8, -8 },
+				reset = function() return not subpanel.noReset and pageKeys[content] ~= nil and content or nil end })
+		end
 	end
 	menu.Add(name, subpanel, L[name])
 end
