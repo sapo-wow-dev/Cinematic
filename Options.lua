@@ -2952,6 +2952,9 @@ do
 	function menu.Add(key, frame, shown, parent)
 		subpages[key] = frame
 		menu.parentOf[key] = parent -- (AutoFold: the lines it's under)
+		-- (Every line with lines under it folds as you leave it, 2026-12-06, the
+		-- user: "leaving a section should close it"; Camera stayed open.)
+		if parent then menu.fold[parent] = true end
 		local entry = { key = key, frame = frame, shown = shown, parent = parent }
 		if menu.flushed then Register(entry) else menu.queue[#menu.queue + 1] = entry end
 	end

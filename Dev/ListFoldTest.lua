@@ -13,6 +13,8 @@
 --   3 clicks    our PreClick on, three rounds: Profiles, Style (its lines
 --               drawn), the group line (its lines drawn); then Profiles folds
 --               both away (PASS/FAIL), a screenshot of the list
+--   sections    Interface then Camera clicked: Interface folds; Camera then
+--               Interface: Camera folds (2026-12-06) (PASS/FAIL)
 --   4 close     the settings closed; the left list's tainted fields before and
 --               after the clicks said (our clicks are addon code: INFO)
 -- Steps 5-9: the list never made again in a fight (2041 yellow "Interface
@@ -85,12 +87,13 @@ local lines = {}
 local function Find()
 	local root = ns.settingsCategory
 	lines.root = root
-	lines.style = Child(root, L["Style"] or "Style")
 	lines.page = Child(root, L["Profiles"] or "Profiles")
-	lines.group = nil
-	for _, c in ipairs(Kids(lines.style)) do
-		if #Kids(c) > 0 then
-			if not lines.group or NameOf(c) == (L["Interface"] or "Interface") then lines.group = c end
+	-- (Style's once; Style left the top lines, 2026-12: the first top line
+	-- with a group line that has lines of its own, Interface > Combat.)
+	lines.style, lines.group = nil, nil
+	for _, top in ipairs(Kids(root)) do
+		for _, c in ipairs(Kids(top)) do
+			if not lines.group and #Kids(c) > 0 then lines.style, lines.group = top, c end
 		end
 	end
 	return lines.style and lines.page and lines.group
@@ -141,6 +144,7 @@ ns.TestKit.Define({
 	title = "Left list test",
 	about = "settings left list: group lines open on every click (1-4, nothing to do); never made again in a fight (5-9)",
 	needs = "An enemy or training dummy to fight",
+	gamepad = false,
 	context = function()
 		return ("left list: %s, gamepad UI %s"):format(List() and "found" or "NOT found",
 			_G.SmartNavigation and "there" or "not there")
@@ -203,6 +207,26 @@ ns.TestKit.Define({
 			r:Verdict(not Drawn(lines.group) and not Drawn(first),
 				("Profiles clicked after: Style's lines gone %s, the group's gone %s"):format(
 					tostring(not Drawn(lines.group)), tostring(not Drawn(first))))
+		end },
+		-- (2026-12-06, the user: Interface > Camera folded Interface, but Camera >
+		-- Interface left Camera open: "leaving a section should close it". Every
+		-- line with lines under it now folds, menu.Add.)
+		{ key = "sections", title = "leaving a section folds it, both ways", run = function(r)
+			local ui = Child(lines.root or ns.settingsCategory, L["Interface"] or "Interface")
+			local cam = Child(lines.root or ns.settingsCategory, L["Camera"] or "Camera")
+			if not (ui and cam) then return r:Skip(("Interface %s, Camera %s: not found"):format(NameOf(ui), NameOf(cam))) end
+			if not (_G.SettingsPanel and _G.SettingsPanel:IsShown()) then ns.OpenOptions("Profiles"); r:Sleep(1) end
+			local uiFirst, camFirst = Kids(ui)[1], Kids(cam)[1]
+			Click(r, ui, "Interface")
+			Click(r, cam, "Camera")
+			local uiFolded, camOpen = not Open(ui) and not Drawn(uiFirst), Open(cam) and Drawn(camFirst)
+			r:Verdict(uiFolded and camOpen, ("Interface > Camera: Interface folded %s, Camera open %s")
+				:format(tostring(uiFolded), tostring(camOpen)))
+			Click(r, ui, "Interface")
+			local camFolded, uiOpen = not Open(cam) and not Drawn(camFirst), Open(ui) and Drawn(uiFirst)
+			r:Shot("Camera > Interface clicked", { behind = _G.SettingsPanel })
+			r:Verdict(camFolded and uiOpen, ("Camera > Interface: Camera folded %s, Interface open %s (the bug: Camera stayed open)")
+				:format(tostring(camFolded), tostring(uiOpen)))
 		end },
 		{ key = "close", title = "settings closed, taint said", run = function(r)
 			local after = TaintCount()

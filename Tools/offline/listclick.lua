@@ -165,15 +165,17 @@ list:CreateCategories()
 local root = drawn[1]
 if root then root.expanded = true list:CreateCategories() end -- (Cinematic's own line open)
 Check("the addon's settings tree was made", root and #root.subcategories > 3, root and #root.subcategories)
-local style = root and FindNamed(root, ns.L and ns.L["Style"] or "Style")
--- (A group line under Style with lines of its own: Interface in the screenshot.)
-local group
-for _, c in ipairs(style and style.subcategories or {}) do
-	if c:HasSubcategories() then group = group or c end
-	if c.name == (ns.L and ns.L["Interface"] or "Interface") and c:HasSubcategories() then group = c end
+-- (A top line with a group line under it that has lines of its own: Style's
+-- once; Style left the top lines, so the first top line that has one.)
+local style, group
+for _, top in ipairs(root and root.subcategories or {}) do
+	for _, c in ipairs(top.subcategories or {}) do
+		if not group and c:HasSubcategories() then style, group = top, c end
+	end
 end
 local page = root and FindNamed(root, ns.L and ns.L["Profiles"] or "Profiles")
-Check("Style has a group line with lines under it", group ~= nil, group and group.name)
+Check("a top line has a group line with lines under it", group ~= nil,
+	style and group and (style.name .. " > " .. group.name))
 Check("a plain page line (Profiles) to go to", page ~= nil)
 if not (group and page and style) then print(fails .. " FAILED") return end
 
@@ -209,6 +211,24 @@ Check("another page clicked: Style's lines folded away", not Drawn(group), ("sty
 Click(style)
 Click(group)
 Check("clicked a second time: its lines drawn again", Drawn(group.subcategories[1]))
+
+-- Leaving a section folds it, both ways (2026-12-06, the user: Interface >
+-- Camera folded Interface, Camera > Interface left Camera open).
+local ui = root and FindNamed(root, ns.L and ns.L["Interface"] or "Interface")
+local cam = root and FindNamed(root, ns.L and ns.L["Camera"] or "Camera")
+Check("Interface and Camera lines, both with lines under them", ui and cam and ui:HasSubcategories() and cam:HasSubcategories())
+if ui and cam then
+	Click(page)
+	Click(ui)
+	Click(cam)
+	Check("Interface > Camera: Interface folded, Camera open", not ui.expanded and cam.expanded
+		and not Drawn(ui.subcategories[1]) and Drawn(cam.subcategories[1]),
+		("ui %s, camera %s"):format(tostring(ui.expanded), tostring(cam.expanded)))
+	Click(ui)
+	Check("Camera > Interface: Camera folded, Interface open", not cam.expanded and ui.expanded
+		and not Drawn(cam.subcategories[1]) and Drawn(ui.subcategories[1]),
+		("ui %s, camera %s"):format(tostring(ui.expanded), tostring(cam.expanded)))
+end
 
 -- In a fight: no list made by a click on a folded group (Fold waits for the end).
 Click(page)
