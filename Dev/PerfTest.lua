@@ -76,7 +76,8 @@
 --                 set on a shown frame (so running every frame), by its profiler
 --                 name, frame name and ns path; what kept the speed watch and
 --                 Quest cam up; each window timed first (every loop's ms a
---                 frame and KB a second, the update tick apart)
+--                 frame and KB a second, the update tick apart); what the
+--                 plate parts keeper holds and how many plates are up
 --  ticklook      the update tick asleep out of CineMode: its look ("Core.lua
 --                 timer") 8 s old (ns.perfOld.offLook, ~10 a second) and 8 s
 --                 new (~1); then a tooltip, a Show me demo and chat typing
@@ -4667,6 +4668,7 @@ ns.TestKit.Define({
 					end
 					return at
 				end
+				local keptBy = {} -- [scan label] = parts the plate keeper held
 				local function Scan(label)
 					local at, names, ours, others = Paths(), ns.timedNames or {}, {}, 0
 					local frame = EnumerateFrames()
@@ -4699,6 +4701,33 @@ ns.TestKit.Define({
 						tostring(ns.SpeedWatchAsleep and ns.SpeedWatchAsleep()),
 						tostring(ns.SpeedWatchWhy and ns.SpeedWatchWhy() or "no probe")))
 					r:Log(("  Quest cam: %s"):format(tostring(ns.QuestCamBusyWhy and ns.QuestCamBusyWhy() or "no probe")))
+					-- (The plate parts keeper, 2026-12-05: q3015/q83ba had it running with
+					-- CineMode off too, where the parts are left to the game. What it holds
+					-- (each part's wanted and current alpha, its unit:part or "no plate",
+					-- polled every frame or not) and how many plates are up.)
+					local kept = ns.platePartsKept
+					local okPlates, plates = pcall(C_NamePlate.GetNamePlates)
+					local polled = 0
+					for _ in pairs(kept and kept.polled or {}) do polled = polled + 1 end
+					local count, lines = 0, ""
+					if kept and kept.Describe then count, lines = kept.Describe() end
+					-- (Held parts that aren't a plate's Level part: a plate look with its
+					-- level off hides it in CineMode and out, by design (the user,
+					-- 2026-12-06); every other part is the game's out of CineMode.)
+					local levels, other = {}, 0
+					for _, plate in ipairs(okPlates and type(plates) == "table" and plates or {}) do
+						if plate.UnitFrame and ns.PlatePartFrames then
+							for _, frame in ipairs(ns.PlatePartFrames(plate.UnitFrame, "Level")) do levels[frame] = true end
+						end
+					end
+					for frame in pairs(kept and kept.held or {}) do
+						if not levels[frame] then other = other + 1 end
+					end
+					keptBy[label] = { count = count, other = other, polled = polled,
+						running = kept and kept.keeper and kept.keeper:IsShown() and true or false }
+					r:Log(("  plate keeper: running %s, %d part(s) held (%d polled every frame), %d plate(s) up: %s"):format(
+						tostring(kept and kept.keeper and kept.keeper:IsShown()), count, polled,
+						okPlates and type(plates) == "table" and #plates or -1, lines ~= "" and lines or "none"))
 					r:Log(("  mouse: on the camera %s, pressed %s, mouselook %s, mouseover %s; the pad gate %s"):format(
 						tostring(ns.IsMouseOnCamera and ns.IsMouseOnCamera()),
 						tostring(ns.MouseCameraPressed and ns.MouseCameraPressed()),
@@ -4755,6 +4784,22 @@ ns.TestKit.Define({
 				if offCost and offCost.frames > 0 then
 					r:Verdict(#offCost.rows > 0, ("CineMode off: the loops timed (%d rows over %d frames)"):format(
 						#offCost.rows, offCost.frames))
+				end
+				-- (Outside CineMode the plate parts are the game's, but for a plate
+				-- look's hidden level (by design): only Level parts held, none polled
+				-- every frame. q265b: 18 held, all Level, 0 polled.)
+				-- (The keeper's update loop only while a part is polled, 2026-12-06: q265b
+				-- had it every frame for 18 Level parts, none polled. Its sweep: "Plate
+				-- parts sweep", 2 a second on a timer, in the timed rows.)
+				for scanLabel, k in pairs(keptBy) do
+					r:Verdict(k.running == (k.polled > 0), ("%s: the plate keeper's update loop runs only with a part polled "
+						.. "(running %s, %d polled, %d held)"):format(scanLabel, tostring(k.running), k.polled, k.count))
+				end
+				local offKept = off and keptBy["b CineMode off"]
+				if offKept then
+					r:Verdict(offKept.other == 0 and offKept.polled == 0, ("CineMode off: the plate parts keeper holds only "
+						.. "Level parts, none polled (%d held, %d not Level, %d polled)"):format(offKept.count, offKept.other,
+						offKept.polled))
 				end
 				r:Verdict(#on == 0, ("CineMode on: no OnUpdate of ours on a shown frame at rest (%d)"):format(#on))
 				if off then

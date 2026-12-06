@@ -238,4 +238,67 @@ Check(oldHeld > 0, ("old way: your own plate's parts held at its body share (%d)
 Check(newHeld == 0, ("your own plate's parts left alone: %d held, the keeper can sleep"):format(newHeld))
 C_NamePlate.GetNamePlateForUnit = forUnit -- luacheck: ignore 122
 
+-- The sweep on a game timer, the update loop only while a part is polled
+-- (2026-12-06). Run q265b (Forever, 9 plates, CineMode off): 18 parts held,
+-- all a plate look's hidden level, none polled, and the keeper ran every frame
+-- for them. Now: nothing polled = no update loop; the sweep (2 a second, its
+-- timer asleep between) puts back the same parts it did; a threat glow faded
+-- starts the loop, let go stops it. Old way (ns.perfOld.keeperTimer): the
+-- loop every frame while anything is held.
+kept.keeper.Hide = nil -- (the stand-in's own Show / Hide again: kept.keeper.shown)
+for frame in pairs(kept.held) do kept.Fade(frame, 1) end
+for i = #shown, 1, -1 do shown[i] = nil end
+local wakes = 0
+local wake = ns.WakeFeatureLoop
+ns.WakeFeatureLoop = function(frame) if frame == kept.sweeper then wakes = wakes + 1 end return wake and wake(frame) end
+kept.Sync() -- (nothing held: the sweep told off, from the sections above)
+wakes = 0
+local function KeeperOn() return kept.keeper:IsShown() and true or false end
+local function FadeParts(u, part, level)
+	for _, frame in ipairs(ns.PlatePartFrames(u, part)) do kept.Fade(frame, level, kept.Polled(u, part), u) end
+end
+local w = UnitFrame(true)
+-- Only parts the game leaves alone held (a hidden level, the health bar).
+FadeParts(w, "Health", 0)
+FadeParts(w, "Name", 0)
+kept.Sync()
+Check(Count(kept.held) > 0 and Count(kept.polled) == 0 and not KeeperOn(),
+	("nothing polled: no update loop (%d held, keeper shown %s)"):format(Count(kept.held), tostring(KeeperOn())))
+Check(wakes == 1, ("parts held: the sweep's timer woken once (%d)"):format(wakes))
+kept.Sync() kept.Sync()
+Check(wakes == 1, ("Sync again with nothing changed: no more wakes (%d), as each plate's apply calls it"):format(wakes))
+-- The game sets the health bar back: the timer's sweep puts ours back.
+w.HealthBarsContainer.a = 1
+kept.SweepNow()
+Check(w.HealthBarsContainer.a == 0, "the timer's sweep: a part the game set back is ours again")
+Check(not KeeperOn(), "...and still no update loop")
+-- A threat glow faded: the loop starts; the game's change undone next frame.
+FadeParts(w, "Threat", 0.2)
+kept.Sync()
+Check(KeeperOn() and Count(kept.polled) == 4, ("a threat glow held: the update loop on (%d polled)"):format(Count(kept.polled)))
+w.aggroFlash.a = 1
+kept.PollTick(kept.keeper)
+Check(math.abs(w.aggroFlash.a - 0.2) < 1e-6, "the loop: a threat glow the game set, ours again next frame")
+Check(w.HealthBarsContainer.a == 0 and KeeperOn(), "the loop leaves the rest to the sweep, and stays on")
+-- The glows let go: the loop stops at its next frame; the sweep keeps going.
+FadeParts(w, "Threat", 1)
+kept.PollTick(kept.keeper)
+Check(not KeeperOn() and Count(kept.held) > 0, "threat glows let go: the update loop off, the rest still held")
+-- Everything let go: the sweep's timer told to stop.
+wakes = 0
+FadeParts(w, "Health", 1)
+FadeParts(w, "Name", 1)
+kept.SweepNow()
+Check(Count(kept.held) == 0 and wakes == 1 and not KeeperOn(), ("nothing held: the sweep's timer told to stop (%d wake), "
+	.. "no update loop"):format(wakes))
+-- Old way: the loop every frame while anything is held, polled or not.
+ns.perfOld = { keeperTimer = true }
+FadeParts(w, "Health", 0)
+kept.Sync()
+Check(KeeperOn(), "ns.perfOld.keeperTimer: the update loop on with nothing polled, as before")
+FadeParts(w, "Health", 1)
+ns.perfOld = nil
+kept.Sync()
+ns.WakeFeatureLoop = wake
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

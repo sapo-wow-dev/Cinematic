@@ -52,7 +52,8 @@ Matrix.Run({
 		for _, frame in ipairs(ns.PlatePartFrames(unitFrame, "Health")) do kept.Fade(frame, level) end
 		if c.plate == "gone" then shown[plate] = nil end
 		now = now + 1
-		kept.Tick(kept.keeper)
+		-- (The sweep as it runs now, on its timer: SweepNow, 2026-12-06.)
+		kept.SweepNow()
 		local frame = unitFrame.HealthBarsContainer
 		if kept.held[frame] then return ("held %.1f"):format(frame.a) end
 		return ("let go %.1f"):format(frame.a)

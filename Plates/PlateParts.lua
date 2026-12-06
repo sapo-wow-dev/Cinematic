@@ -207,34 +207,82 @@ local function LetGoOrphans(now)
 	wipe(up) -- (no plate's frames kept between sweeps)
 end
 ns.platePartsKept.LetGoOrphans = LetGoOrphans -- (Tools/offline/platekeeper.lua)
+-- (Profiling: the sweep's and the poll's time apart, and how many parts
+-- each goes over and puts back: /cine debug perf 12 in a city, 2026-12-02.)
+local function Sweep(now)
+	local started = ns.profiling and debugprofilestop()
+	LetGoOrphans(now)
+	for frame, wanted in pairs(held) do
+		if started then ns.ProfileCount("plate parts: held, by the sweep") end
+		if PutBack(frame, wanted) and not polled[frame] then
+			ns.ProfileCount("plate parts: put back by the sweep")
+		end
+	end
+	if started then ns.ProfileAdd("plate parts: the sweep", debugprofilestop() - started) end
+end
+local function Poll()
+	local started = ns.profiling and debugprofilestop()
+	for frame in pairs(polled) do
+		if PutBack(frame, held[frame]) and started then ns.ProfileCount("plate parts: put back by the poll") end
+		if started then ns.ProfileCount("plate parts: polled") end
+	end
+	if started then ns.ProfileAdd("plate parts: the poll", debugprofilestop() - started) end
+end
+-- The old keeper (ns.perfOld.keeperTimer, and the offline tests' clock): one
+-- update loop doing both, every frame while any part is held.
 function ns.platePartsKept.Tick(self)
 	local now = GetTime()
-	-- (Profiling: the sweep's and the poll's time apart, and how many parts
-	-- each goes over and puts back: /cine debug perf 12 in a city, 2026-12-02.)
-	local started = ns.profiling and debugprofilestop()
 	if now >= sweepAt then
 		sweepAt = now + SWEEP
-		LetGoOrphans(now)
-		for frame, wanted in pairs(held) do
-			if started then ns.ProfileCount("plate parts: held, by the sweep") end
-			if PutBack(frame, wanted) and not polled[frame] then
-				ns.ProfileCount("plate parts: put back by the sweep")
-			end
-		end
-		if started then ns.ProfileAdd("plate parts: the sweep", debugprofilestop() - started) end
+		Sweep(now)
 	else
-		for frame in pairs(polled) do
-			if PutBack(frame, held[frame]) and started then ns.ProfileCount("plate parts: put back by the poll") end
-			if started then ns.ProfileCount("plate parts: polled") end
-		end
-		if started then ns.ProfileAdd("plate parts: the poll", debugprofilestop() - started) end
+		Poll()
 	end
 	if not next(held) then
 		self:Hide()
 	end
 end
+-- Now (2026-12-06): the sweep on a game timer, every SWEEP seconds while any
+-- part is held (asleep in between, no frame counting time); the update loop
+-- only while a part is polled (a threat glow, a cast bar the game fades
+-- itself). Run q265b (Forever, 9 plates, CineMode off): 18 parts held, all a
+-- plate look's hidden level, none polled, the keeper every frame for them,
+-- 0.005 ms a frame for nothing; CineMode on, 42 held, 8 polled.
+local function OldWay() return ns.perfOld and ns.perfOld.keeperTimer end
+local sweeper = CreateFrame("Frame")
+ns.platePartsKept.sweeper = sweeper
+-- (The sweep gate's last answer: asked again only when what's held says
+-- otherwise. ApplyPlate calls Sync for every plate each plates pass.)
+local sweepOn = false
+local function SweepWanted()
+	sweepOn = next(held) ~= nil and not OldWay()
+	return sweepOn
 end
-ns.SetOnUpdate(keeper, ns.Profiled("Plate parts keeper", ns.platePartsKept.Tick))
+-- Keeper and sweep on or off as what's held now asks (after an apply, a let
+-- go, a sweep).
+function ns.platePartsKept.Sync()
+	if (next(held) ~= nil and not OldWay()) ~= sweepOn and ns.WakeFeatureLoop then ns.WakeFeatureLoop(sweeper) end
+	if next(held) and (next(polled) or OldWay()) then
+		keeper:Show()
+	else
+		keeper:Hide()
+	end
+end
+function ns.platePartsKept.SweepNow()
+	Sweep(GetTime())
+	ns.platePartsKept.Sync()
+end
+function ns.platePartsKept.PollTick(self)
+	if OldWay() then return ns.platePartsKept.Tick(self) end
+	Poll()
+	if not next(polled) then self:Hide() end
+end
+if ns.FeatureLoop then
+	ns.FeatureLoop(sweeper, ns.Profiled("Plate parts sweep", function() ns.platePartsKept.SweepNow() end), SweepWanted,
+		SWEEP)
+end
+end
+ns.SetOnUpdate(keeper, ns.Profiled("Plate parts keeper", ns.platePartsKept.PollTick))
 
 -- Every part held now, and where (/cine debug gating's probe: the keeper ran on
 -- with every switch off, held parts unexplained offline). Gives the count and
@@ -1446,7 +1494,7 @@ local function ApplyPlate(plate, personal)
 		RefreshQuestIcon(plate)
 	end
 	if next(held) then
-		keeper:Show()
+		ns.platePartsKept.Sync()
 	end
 end
 
