@@ -77,6 +77,21 @@ if noStyle then
 			end
 		end
 	end
+	-- (The Atmosphere effects' looks the same, in the Atmosphere hub: a tab on
+	-- each effect's page. Fix card Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
+	for _, pair in ipairs({ { "Tint", "Tint Style" }, { "Letterbox", "Letterbox Style" }, { "Weather", "Weather Style" } }) do
+		local canvas, list = Shown(pair[1])
+		local tab
+		for _, each in ipairs(canvas and canvas.content.pageTabs and canvas.content.pageTabs.frames or {}) do
+			if each.switchPage == pair[2] then tab = each end
+		end
+		Check(canvas ~= nil and #list == 0 and tab ~= nil and ns.PageHub(pair[2]) == "Atmosphere",
+			("Style left out: %s shows a tab to %s, no palette (%d shown, tab %s, its hub %s)"):format(pair[1], pair[2],
+			#list, tostring(tab ~= nil), tostring(ns.PageHub(pair[2]))))
+		ns.ShowHubPage(pair[2]) -- (as the tab's click: ns.PageTabs)
+		RunTimers()
+		Check(ns.PageOnScreen(pair[2]), ("Style left out: %s's tab opens %s"):format(pair[1], pair[2]))
+	end
 	for _, page in ipairs({ "Tooltips", "Chat bubbles", "Minimap" }) do
 		local canvas, list = Shown(page)
 		if canvas then Check(#list == 0, ("Style left out: %s shows no palette (%d shown)"):format(page, #list)) end

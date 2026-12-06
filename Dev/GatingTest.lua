@@ -1048,8 +1048,13 @@ ns.TestKit.Define({
 					r:Sleep(0.5)
 					r:Verdict(ErrorsNaming("StyleOverrideText") == 0, ("A1 Standard Frames and Nameplates opened: no StyleOverrideText error (%d before, %d now)")
 						:format(before, ErrorsNaming("StyleOverrideText")))
-					r:Verdict(ns.StyleOn and ns.StyleOn("tintStyle") == false and ns.MasterOff("tintStyle")
-						and not ns.PageOn("tintStyle"), "gate-machinery Style out: Tint Style reads off by every gate")
+					-- (Tint Style stays with Style out since 2026-12-06, an Atmosphere
+					-- effect's look: fix card Tools/audits/2026-12-06-atmosphere-looks-without-style.md.
+					-- Tooltip Style, a Style page of the game's frames, reads off.)
+					r:Verdict(ns.StyleOn and ns.StyleOn("tooltipStyle") == false and ns.MasterOff("tooltipStyle")
+						and not ns.PageOn("tooltipStyle"), "gate-machinery Style out: Tooltip Style reads off by every gate")
+					r:Verdict(ns.StyleOn and ns.StyleOn("tintStyle") == (ns.db.tintStyle ~= false and ns.db.visualEffects ~= false
+						and ns.ModuleLoaded("atmosphere")), "gate-machinery Style out: Tint Style by its own page under Atmosphere's Enable")
 				end
 				-- cameras-out-pages / B2: Cameras left out.
 				if out.cameras then

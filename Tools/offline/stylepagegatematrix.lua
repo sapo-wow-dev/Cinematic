@@ -25,6 +25,11 @@ if load then
 		if LOADS[load] then CinematicDB = { [LOADS[load]] = false } end -- luacheck: ignore 111
 	end)
 	local db = ns.db
+	-- (The Atmosphere hub's Enable on, as a player with the tint on has it:
+	-- off in a fresh offline load. With Style left out the effects' looks are
+	-- under it, fix card Tools/audits/2026-12-06-atmosphere-looks-without-style.md;
+	-- loaded, nothing here goes by it.)
+	db.visualEffects = true
 	local function B(v) return v and "on" or "off" end
 	for _, style in ipairs({ "on", "off" }) do
 		for _, key in ipairs(KEYS) do
@@ -114,5 +119,12 @@ Matrix.Run({
 		{ "load=style key=rollStyle", "on" },
 		{ "load=style key=emoteStyle", "on" },
 		{ "load=style key=emoteLook", "yours" },
+		-- (And the Atmosphere effects' looks: we draw them, so they stay too,
+		-- under the Atmosphere hub's Enable. Fix card
+		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
+		{ "load=style key=tintStyle", "on" },
+		{ "load=style key=letterboxStyle", "on" },
+		{ "load=style key=weatherStyle", "on" },
+		{ "load=style key=tintLook", "yours" },
 	},
 })

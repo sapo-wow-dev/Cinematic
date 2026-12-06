@@ -1163,10 +1163,10 @@ local function MakeHeaderSwitch(content, switch)
 		if content.tabbedPage then return true end -- (its tabs have its link: ns.PageTabs)
 		-- (Shown as made only if its page is there, as this can be a frame after
 		-- the page showed (its own OnShow check missed): release review
-		-- 2026-11-24. Every one a Vision's look, made with Style left out too:
-		-- the Visions' looks, 2026-12-06.)
+		-- 2026-11-24. A Vision's or an Atmosphere effect's look is made with
+		-- Style left out too: ns.KeptLookPage, 2026-12-06.)
 		local made, target
-		if PAGE_STYLES[pageName] and (ns.ModuleLoaded("style") or ns.VISION_LOOK_PAGES[PAGE_STYLES[pageName]]) then
+		if PAGE_STYLES[pageName] and (ns.ModuleLoaded("style") or ns.KeptLookPage(PAGE_STYLES[pageName])) then
 			target = PAGE_STYLES[pageName]
 			made = ns.StyleIcon(toggle, link or toggle, target, Tooltip)
 		elseif PAGE_BACKS[pageName] and ns.SettingsIcon then
@@ -4119,6 +4119,27 @@ do
 					if vision then
 						table.remove(styleHub.pages, i)
 						table.insert(visionsHub.pages, { page[1], page[2], tabOf = vision, label = page.label,
+							dev = page.dev })
+					end
+				end
+			end
+		end
+		-- (The same for the Atmosphere effects' looks, made with Atmosphere: each
+		-- a folder tab on its effect's page in the Atmosphere hub. Fix card
+		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
+		if not ns.ModuleLoaded("style") and ns.ModuleLoaded("atmosphere") then
+			local EFFECT_OF = { ["Tint Style"] = "Tint", ["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather" }
+			local styleHub, atmosphereHub
+			for _, hub in ipairs(HUBS) do
+				if hub.name == "Style" then styleHub = hub elseif hub.name == "Atmosphere" then atmosphereHub = hub end
+			end
+			if styleHub and atmosphereHub then
+				for i = #styleHub.pages, 1, -1 do
+					local page = styleHub.pages[i]
+					local effect = EFFECT_OF[page[1]]
+					if effect then
+						table.remove(styleHub.pages, i)
+						table.insert(atmosphereHub.pages, { page[1], page[2], tabOf = effect, label = page.label,
 							dev = page.dev })
 					end
 				end
@@ -8542,8 +8563,10 @@ local function CreateEffectsPanel()
 	end
 
 	-- How the effects look: a link to each Style page (2026-11-23: nothing
-	-- here led to them). Only with Style loaded, where they're made.
-	if ns.ModuleLoaded("style") and ns.StyleLink then
+	-- here led to them). Made with Atmosphere, Style or not (fix card
+	-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md); with Style
+	-- loaded as before.
+	if (ns.ModuleLoaded("style") or ns.ModuleLoaded("atmosphere")) and ns.StyleLink then
 		local looksHeader = Header(content, L["How they look"], cameraHaze.rowName, -24)
 		local looksLine = Label(content, "GameFontHighlight", L["Style pages:"])
 		looksLine:SetPoint("TOPLEFT", looksHeader, "BOTTOMLEFT", 0, -12)
@@ -24914,7 +24937,7 @@ ns.OnLanguage(function()
 		Lap("CreateTargetArrowPanel")
 	end
 	-- (The Atmosphere hub's Letterbox page with Atmosphere loaded; its Style
-	-- tab's page only with Style loaded too. Modules.lua.)
+	-- tab's page with it, Style or not (an effect's look). Modules.lua.)
 	if ns.CreateEffectPanel then -- (LetterboxStyle.lua)
 		ns.CreateEffectPanel(ns.lowHealthKit, "letterbox")
 		Lap("CreateEffectPanel")
@@ -25032,11 +25055,11 @@ ns.OnLanguage(function()
 		Lap("CreateEffectPanel")
 		ns.CreateEffectPanel(ns.lowHealthKit, "weather") -- (and the weather's, its strength and view distance)
 		Lap("CreateEffectPanel")
-		if ns.CreateWeatherStylePanel then -- (LetterboxStyle.lua; a Style page: none with Style left out)
+		if ns.CreateWeatherStylePanel then -- (LetterboxStyle.lua; an effect's look: made with Style left out too)
 			ns.CreateWeatherStylePanel(ns.lowHealthKit)
 			Lap("CreateWeatherStylePanel")
 		end
-		if ns.CreateTintStylePanel then -- (TintStyle.lua; a Style page: none with Style left out, Modules.lua)
+		if ns.CreateTintStylePanel then -- (TintStyle.lua; an effect's look: made with Style left out too, Modules.lua)
 			ns.CreateTintStylePanel(ns.lowHealthKit)
 			Lap("CreateTintStylePanel")
 		end

@@ -122,8 +122,15 @@ if saved == "style" then
 			("%s asked for: a Visions line (Unloaded picked %d, opened %d, line %s, its hub %s, a page %s)"):format(
 			page, picked, n, tostring(line and line.name), tostring(hub), tostring(ns.HasOptionsPage(page))))
 	end
-	for _, page in ipairs({ "Style", "Style General", "Unit Style", "Style Themes", "Nameplate Style", "Tooltip Style",
-		"Tint Style" }) do
+	-- (The Atmosphere effects' looks: their own pages, in the Atmosphere hub.
+	-- Fix card Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
+	for _, page in ipairs({ "Tint Style", "Letterbox Style", "Weather Style" }) do
+		local picked, n = Picked(page)
+		Check(picked == 0 and n == 1 and ns.PageHub(page) == "Atmosphere" and ns.HasOptionsPage(page) == true,
+			("%s asked for: its own page in the Atmosphere hub (Unloaded picked %d, opened %d, its hub %s, a page %s)")
+			:format(page, picked, n, tostring(ns.PageHub(page)), tostring(ns.HasOptionsPage(page))))
+	end
+	for _, page in ipairs({ "Style", "Style General", "Unit Style", "Style Themes", "Nameplate Style", "Tooltip Style" }) do
 		local picked = Picked(page)
 		Check(picked == 1 and ns.HasOptionsPage(page) == false,
 			("%s asked for: Settings > Unloaded (picked %d, a page %s)"):format(page, picked,

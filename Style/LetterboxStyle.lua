@@ -8,8 +8,9 @@
 
 local ADDON_NAME, ns = ...
 -- (Up to the Letterbox Style page: the Atmosphere hub's effect pages, their
--- first tab, loaded with Atmosphere, Style or not. Then the Style tab's page,
--- with Style; with Atmosphere left out Options.lua builds none. Modules.lua.)
+-- first tab, loaded with Atmosphere, Style or not. Then the Style tabs' pages,
+-- the effects' looks: with Atmosphere too, Style or not (fix card
+-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md). Modules.lua.)
 local L = ns.L
 
 ns.Module("atmosphere", function() -- (the Letterbox and Tint pages: only with Atmosphere loaded)
@@ -320,7 +321,7 @@ end
 
 end)
 
-ns.Module("style", function() -- (the Letterbox Style page: only with Style loaded, Modules.lua)
+ns.Module("atmosphere", function() -- (the Letterbox and Weather Style pages, the effects' looks: with Atmosphere loaded, Style or not. Fix card Tools/audits/2026-12-06-atmosphere-looks-without-style.md)
 function ns.CreateLetterboxStylePanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L["Letterbox"])
@@ -623,4 +624,4 @@ function ns.CreateWeatherStylePanel(kit)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Weather Style", L["Weather"])
 end
-end) -- (ns.Module "style")
+end) -- (ns.Module "atmosphere")

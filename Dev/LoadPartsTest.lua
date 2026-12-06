@@ -50,11 +50,15 @@ local PARTS = {
 		-- (Not Name Style: its own feature since 2026-12-06, kept with Style left out.)
 		-- (Nor the Visions' looks: kept with Style left out, each opened from its
 		-- Vision's palette, 2026-12-06. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.)
-		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Tooltip Style", "Tint Style" },
+		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Tooltip Style" },
 		stays = { "Visions Style", "Vitals Style", "Card Styles", "Damage Vision Look", "Emote Vision Style",
 			"Quest Talk Style", "Quest Item Style", ns.isDev and "Range Hint Style" or nil },
+		-- (Nor the Atmosphere effects' looks: kept with Atmosphere loaded, each a
+		-- tab on its effect's page, 2026-12-06. Fix card
+		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
+		staysWithAtmosphere = { "Tint Style", "Letterbox Style", "Weather Style" },
 		frames = { "CinematicSelfText" }, switch = "styleGeneral", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks",
-		recheck = "no Style line with Style left out, the Visions' looks in the Visions hub, 2026-12-06" },
+		recheck = "no Style line with Style left out, the Visions' looks in the Visions hub, the Atmosphere effects' looks in the Atmosphere hub, 2026-12-06" },
 	{ part = "atmosphere", label = "Atmosphere", general = "Effects", box = "loadAtmosphereBox",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "letterboxOnDiscover", why = "atmosphere", row = "atmosphere:loaded",
 		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Style", "Letterbox Style", "Weather Style" },
@@ -605,6 +609,30 @@ ns.TestKit.Define({
 				local visions = ns.ModuleLoaded("visions")
 				Pages(r, { label = "the Visions' looks", part = "visionlooks", pages = style.stays }, visions,
 					visions and "the Visions' looks kept" or "the Visions' looks gone with Visions")
+				-- (And the Atmosphere effects' looks, with Atmosphere loaded: your
+				-- tint, a tab on the Tint page. Fix card
+				-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
+				local atmosphere = ns.ModuleLoaded("atmosphere")
+				Pages(r, { label = "the Atmosphere effects' looks", part = "atmospherelooks",
+					pages = style.staysWithAtmosphere }, atmosphere,
+					atmosphere and "the Atmosphere effects' looks kept" or "the Atmosphere effects' looks gone with Atmosphere")
+				if atmosphere then
+					r:Set("visualEffects", true)
+					r:Set("tintStyle", true)
+					r:Set("zoneTints", { ["Elwynn Forest"] = "none" })
+					local _, _, yours = ns.GetZoneTintInfo("Elwynn Forest")
+					r:Verdict(ns.StyleOn("tintStyle") == true and yours == true,
+						("the tint keeps your look: page %s, your zone tint %s"):format(tostring(ns.StyleOn("tintStyle")),
+						tostring(yours)))
+					r:Verdict(ns.PageHub("Tint Style") == "Atmosphere", ("Tint Style in the Atmosphere hub: %s"):format(
+						tostring(ns.PageHub("Tint Style"))))
+					ns.OpenOptions("Tint")
+					r:Sleep(1)
+					ns.ShowHubPage("Tint Style") -- (as its folder tab's click does: ns.PageTabs)
+					r:Sleep(1)
+					r:Verdict(ns.PageOnScreen("Tint Style"), "its tab opens Tint Style")
+					r:Shot("Tint Style, Style left out", { behind = _G.SettingsPanel })
+				end
 				if visions then
 				local look = ns.StyleLook("questTalkStyled")
 				r:Verdict(ns.StyleOn("questTalkStyled") == true and look.questTalkStyle == "dark",

@@ -76,10 +76,9 @@ local SPECS = {
 		allowed = { "from @Style/LetterboxStyle.lua", "from @Style/RollStyle.lua", "from @Style/StylePages.lua",
 			"from @Style/ColorPalette.lua", "from @Style/StyleFonts.lua", "from @Style/VisionsStyle.lua",
 			"from @Style/QuestTalkStyle.lua", "from @Style/QuestItemStyle.lua", "from @Style/RangeHintStyle.lua",
-			"from @Style/Studio/" },
+			"from @Style/Studio/", "from @Style/TintStyle.lua" },
 		pages = { "Style Themes", "Style Overrides", "Interface Recolor", "Unit Style", "Personal Style", "Raid Style",
-			"Action Style", "Combat Text Style", "Nameplate Style", "Bubble Style", "Tooltip Style", "Minimap Style",
-			"Tint Style", "Letterbox Style", "Weather Style" },
+			"Action Style", "Combat Text Style", "Nameplate Style", "Bubble Style", "Tooltip Style", "Minimap Style" },
 		-- (Pages that stay while it's left out: Name Style, its own feature since
 		-- 2026-12-06, the Names icon's tab. Tools/audits/2026-12-06-name-style-own-feature.md.
 		-- And the Visions' looks, each reached from its Vision's palette: 2026-12-06,
@@ -87,6 +86,9 @@ local SPECS = {
 		stays = { "Name Style" },
 		staysWithVisions = { "Visions Style", "Vitals Style", "Card Styles", "Damage Vision Look", "Emote Vision Style",
 			"Quest Talk Style", "Quest Item Style" },
+		-- (And the Atmosphere effects' looks, with Atmosphere loaded: 2026-12-06,
+		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
+		staysWithAtmosphere = { "Tint Style", "Letterbox Style", "Weather Style" },
 		general = "Style General", box = "Load Style", ask = "Style",
 		setting = { "tooltipFont", "friz" },
 		demos = { "combatText" }, -- (the bubbles demo is Chat Bubbles', an Interface page)
@@ -100,7 +102,7 @@ local SPECS = {
 		-- list of settings loaded: Core's defaults), the Letterbox and Tint pages.)
 		files = { "Atmosphere/Tint.lua", "Atmosphere/Focus.lua", "Atmosphere/WeatherFX.lua", "Atmosphere/Music.lua",
 			"Atmosphere/Letterbox.lua",
-			"Graphics.lua", "Style/LetterboxStyle.lua" },
+			"Graphics.lua", "Style/LetterboxStyle.lua", "Style/TintStyle.lua", "Style/Studio/Frames/Atmosphere.lua" },
 		allowed = {},
 		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Style", "Letterbox Style", "Weather Style" },
 		general = "Effects", box = "Load Atmosphere", ask = "Atmosphere",
@@ -730,12 +732,14 @@ elseif phase == "off" then
 		for _, name in ipairs(spec.stays or {}) do
 			if not canvases[name] then Problem(("%s page gone while %s's left out: it's not that part's"):format(name, spec.label)) end
 		end
-		-- (A Vision's look: there with Visions loaded, gone with it.)
-		for _, name in ipairs(spec.staysWithVisions or {}) do
-			if ns.ModuleLoaded("visions") and not canvases[name] then
-				Problem(("%s page gone while %s's left out: it's the Visions'"):format(name, spec.label))
-			elseif not ns.ModuleLoaded("visions") and canvases[name] then
-				Problem(("%s page still there with Visions left out"):format(name))
+		-- (A Vision's or an Atmosphere effect's look: there with its part loaded, gone with it.)
+		for owner, list in pairs({ visions = spec.staysWithVisions, atmosphere = spec.staysWithAtmosphere }) do
+			for _, name in ipairs(list) do
+				if ns.ModuleLoaded(owner) and not canvases[name] then
+					Problem(("%s page gone while %s's left out: it's %s'"):format(name, spec.label, owner))
+				elseif not ns.ModuleLoaded(owner) and canvases[name] then
+					Problem(("%s page still there with %s left out"):format(name, owner))
+				end
 			end
 		end
 		-- (A part whose General page goes with it: its box on Settings > Unloaded.)

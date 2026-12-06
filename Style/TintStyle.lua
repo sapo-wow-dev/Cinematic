@@ -4,7 +4,7 @@
 -- and the place you're standing in. (The tint itself: Tint.lua. Where and
 -- when it shows: the Tint tab, LetterboxStyle.lua.)
 local _, ns = ...
-ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
+ns.Module("atmosphere", function() -- (an Atmosphere effect's look: with Atmosphere loaded, Style or not. Fix card Tools/audits/2026-12-06-atmosphere-looks-without-style.md)
 local L = ns.L
 
 ns.DEFAULTS.tintStyle = true -- this page at all (its switch; off: the tint's plain look, Tint.lua's Look)
@@ -1467,4 +1467,4 @@ function ns.CreateTintStylePanel(kit)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Tint Style", L["Tint"])
 end
-end) -- (ns.Module "style")
+end) -- (ns.Module "atmosphere")

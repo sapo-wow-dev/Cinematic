@@ -4,7 +4,7 @@
 -- tints, each place's mood, the day's colors) edit lists, not keys: they stay its own
 -- UI under the editor, shown with the part they belong to.
 local _, ns = ...
-ns.Module("style", function()
+ns.Module("atmosphere", function() -- (the Atmosphere effects' looks: with Atmosphere loaded, Style or not. Fix card Tools/audits/2026-12-06-atmosphere-looks-without-style.md)
 local L = ns.L
 local R = ns.Studio.R
 
@@ -138,4 +138,4 @@ ns.StyleFrame("weather", {
 	end,
 	parts = weatherParts,
 })
-end) -- (ns.Module "style")
+end) -- (ns.Module "atmosphere")

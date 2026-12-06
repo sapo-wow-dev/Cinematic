@@ -1923,15 +1923,25 @@ ns.ModuleLeftOut("style", function() LEFT_OUT.styleGeneral = true end)
 -- because we make them"). Style's Enable Style is gone with it, so they're
 -- under Enable Visions then. With Style loaded Enable Style holds them as
 -- before. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.
-local VISION_LOOKS = { damageVisionLook = true, lowHealthStyle = true, questTalkStyled = true, questItemStyle = true,
-	rollStyle = true, emoteStyle = true, visionsStyle = true, rangeHintStyle = true, emoteVision = true, cards = true,
-	questTalk = true, damageVision = true } -- (qe379's shot: Quest Talk Style's rows greyed, by questTalk)
-ns.VISION_LOOKS = VISION_LOOKS
+-- The same for the Atmosphere effects' looks (Tint, Letterbox and Weather
+-- Style): we draw the tint, the bars and the weather, so with Style left out
+-- they're under the Atmosphere hub's Enable (the user, 2026-12-06: "i think
+-- we have the same issue with tint"). Fix card
+-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.
+-- KEPT_LOOKS: each such switch -> the master it's under with Style left out.
+local KEPT_LOOKS = {}
+for _, key in ipairs({ "damageVisionLook", "lowHealthStyle", "questTalkStyled", "questItemStyle", "rollStyle",
+	"emoteStyle", "visionsStyle", "rangeHintStyle", "emoteVision", "cards",
+	"questTalk", "damageVision" }) do -- (qe379's shot: Quest Talk Style's rows greyed, by questTalk)
+	KEPT_LOOKS[key] = "visionsAll"
+end
+for _, key in ipairs({ "tintStyle", "letterboxStyle", "weatherStyle" }) do KEPT_LOOKS[key] = "visualEffects" end
+ns.KEPT_LOOKS = KEPT_LOOKS
 -- The switch a switch is under now. (Per step of ns.Setting's walk: a table
 -- read and a compare, no garbage.)
 local function MasterOf(key)
 	local master = PAGE_SWITCH[key]
-	if master == "styleGeneral" and LEFT_OUT.styleGeneral and VISION_LOOKS[key] then return "visionsAll" end
+	if master == "styleGeneral" and LEFT_OUT.styleGeneral and KEPT_LOOKS[key] then return KEPT_LOOKS[key] end
 	return master
 end
 -- (Cameras left out: Enable Cameras, the Scenes page and the Special Cams.)

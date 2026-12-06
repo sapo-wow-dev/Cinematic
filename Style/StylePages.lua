@@ -107,7 +107,7 @@ setmetatable(shared, { __newindex = function(list, key, entry)
 end })
 -- Each Vision's text size, times Visions Style's (Cards.lua's cardScale too).
 local VISION_SIZES = { damageVisionTextSize = true, questTalkTextSize = true, rollTextSize = true }
--- (Style left out: Visions Style is the Visions', so still. Core.lua's VISION_LOOKS.)
+-- (Style left out: Visions Style is the Visions', so still. Core.lua's KEPT_LOOKS.)
 local function StyleLeftOut() return ns.LEFT_OUT_SWITCHES ~= nil and ns.LEFT_OUT_SWITCHES.styleGeneral == true end
 function ns.VisionTextScale()
 	local db = ns.db
@@ -159,10 +159,11 @@ function ns.StyleOn(switchKey, db)
 	-- (And every switch it's under, 2026-11-17: an icon's other tabs under its
 	-- first, the Nameplates icon's Smart and Cast Bars under Default.)
 	-- (Style left out, Modules.lua: off whatever's saved, Core.lua's LEFT_OUT_SWITCHES;
-	-- a Vision's look by its own switch, under Enable Visions then: Core.lua's
-	-- VISION_LOOKS. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.)
+	-- a Vision's or an Atmosphere effect's look by its own switch, under Enable
+	-- Visions or the Atmosphere hub's Enable then: Core.lua's KEPT_LOOKS. Fix cards
+	-- Tools/audits/2026-12-06-vision-looks-without-style.md, -atmosphere-looks-without-style.md.)
 	if ns.LEFT_OUT_SWITCHES and ns.LEFT_OUT_SWITCHES.styleGeneral then
-		if not (switchKey and ns.VISION_LOOKS and ns.VISION_LOOKS[switchKey]) then return false end
+		if not (switchKey and ns.KEPT_LOOKS and ns.KEPT_LOOKS[switchKey]) then return false end
 		return db and db[switchKey] and not ns.MasterOff(switchKey, db) and true or false
 	end
 	return db and db.styleGeneral and (not switchKey or (db[switchKey] and not ns.MasterOff(switchKey, db))) and true
@@ -372,13 +373,20 @@ end
 -- switch) opening that frame's Style page (page: its id, as ns.OpenOptions
 -- takes it, or a function giving it as clicked). Icon: Media/make_style_palette.py.
 -- Hidden on a client without that page. 2026-11-17.
--- The Visions' looks: Style hub pages made with Visions loaded, Style or not
--- (2026-12-06, fix card Tools/audits/2026-12-06-vision-looks-without-style.md):
--- a palette to one stays with Style left out.
-local VISION_LOOK_PAGES = { ["Visions Style"] = true, ["Vitals Style"] = true, ["Damage Vision Look"] = true,
-	["Emote Vision Style"] = true, ["Card Styles"] = true, ["Quest Talk Style"] = true, ["Quest Item Style"] = true,
-	["Roll Style"] = true, ["Range Hint Style"] = true }
-ns.VISION_LOOK_PAGES = VISION_LOOK_PAGES
+-- The Visions' and the Atmosphere effects' looks: Style hub pages made with
+-- their part loaded, Style or not (2026-12-06, fix cards
+-- Tools/audits/2026-12-06-vision-looks-without-style.md, -atmosphere-looks-without-style.md):
+-- a palette to one stays with Style left out. Page -> the part it's made with.
+local KEPT_LOOK_PAGES = { ["Visions Style"] = "visions", ["Vitals Style"] = "visions",
+	["Damage Vision Look"] = "visions", ["Emote Vision Style"] = "visions", ["Card Styles"] = "visions",
+	["Quest Talk Style"] = "visions", ["Quest Item Style"] = "visions", ["Roll Style"] = "visions",
+	["Range Hint Style"] = "visions",
+	["Tint Style"] = "atmosphere", ["Letterbox Style"] = "atmosphere", ["Weather Style"] = "atmosphere" }
+-- Whether page (a Style hub page's id) is made with Style left out: a kept look's, its part loaded.
+function ns.KeptLookPage(page)
+	local part = page and KEPT_LOOK_PAGES[page]
+	return part ~= nil and ns.ModuleLoaded(part)
+end
 local PALETTE = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\StylePalette"
 local GEAR = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\SettingsGear"
 local function LinkIcon(parent, anchor, page, Tooltip, art, tip)
@@ -463,9 +471,9 @@ function ns.PageTabs(content, list, picked, noPalette)
 			if not other or other == hub then
 				kept[#kept + 1] = each
 				at[i] = #kept
-			-- (Style left out, Modules.lua: only to a Vision's look, made with
-			-- Visions: VISION_LOOK_PAGES.)
-			elseif other == "Style" and not stylePage and (ns.ModuleLoaded("style") or VISION_LOOK_PAGES[each[2]]) then
+			-- (Style left out, Modules.lua: only to a Vision's or an Atmosphere
+			-- effect's look, made with its part: ns.KeptLookPage.)
+			elseif other == "Style" and not stylePage and (ns.ModuleLoaded("style") or ns.KeptLookPage(each[2])) then
 				stylePage = each[2]
 			elseif hub == "Style" and not backPage then
 				backPage = each[2]
