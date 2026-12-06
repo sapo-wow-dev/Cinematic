@@ -158,8 +158,10 @@ end
 -- back too (the queue's own reload at its end).
 local function ThreatRowOff()
 	local Wanted = ns.PlateRowWanted
+	-- (Every kind's row too, "Part<kind>Threat": a kind with parts of its own
+	-- reads its own row. q1dc8, Stormwind: 0 held with only PartThreat off.)
 	ns.PlateRowWanted = function(row, ...)
-		if row == "PartThreat" then return false end
+		if type(row) == "string" and row:find("^Part") and row:find("Threat$") then return false end
 		return Wanted(row, ...)
 	end
 	return function() ns.PlateRowWanted = Wanted end
@@ -4519,7 +4521,25 @@ ns.TestKit.Define({
 					-- (q3a80: none held at 5 s, 8 by the first window: the row's fade out first.)
 					local held = Within(r, 15, function() return Glows() > 0 end)
 					r:Log(("the Threat row off for the step: %d threat glow part(s) held"):format(Glows()))
-					if not held then r:Log("NOT EXERCISED no threat glow held even with the Threat row off") end
+					if not held then
+						r:Log("NOT EXERCISED no threat glow held even with the Threat row off")
+						-- (Why, from the first plates: their kind, the rows' answers, their
+						-- Threat pieces and alpha@ours. q1dc8, Stormwind: none held, cause
+						-- not known.)
+						r:Log(("  CineMode active %s, the Nameplates page on %s, PartThreat wanted %s"):format(
+							tostring(ns.lastCinematic), tostring(ns.db.handlePlates), tostring(ns.PlateRowWanted("PartThreat"))))
+						for i, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+							if i > 4 then break end
+							local uf = plate.UnitFrame
+							local okK, kind = pcall(ns.PlateKindOf or error, uf and uf.unit)
+							local okD, text = pcall(ns.DescribePlateParts or error, uf)
+							r:Log(("  plate %d %s: kind %s, Part%sThreat wanted %s; aggroHighlight %s; %s"):format(i,
+								tostring(uf and uf.unit), tostring(okK and kind), tostring(okK and kind),
+								tostring(okK and ns.PlateRowWanted("Part" .. tostring(kind) .. "Threat")),
+								tostring(uf and uf.aggroHighlight ~= nil),
+								okD and type(text) == "string" and (text:match("Threat=[^,]*") or "no Threat line") or "?"))
+						end
+					end
 				end
 				local ROWS = { keeper = "Plate parts keeper", sweep = "Plate parts sweep", events = "Plate parts events",
 					tick = "Update tick", plates = "UpdatePlates" }
@@ -4600,6 +4620,119 @@ ns.TestKit.Define({
 				local old = Recorded("a old (ns.perfOld: every fix turned back)", { glowPoll = true, glowAnyCall = true, letGo = true,
 					textWalk = true, fightRead = true, kindMemo = true, layoutOwner = true })
 				local new = Recorded("b new")
+				-- A fade the game plays, on one held glow's plate, standing (2026-12-06).
+				-- Forever's source: a plate's threat highlight shows only in a party
+				-- (GetAggroHighlightThreatSituation: nil when UnitInParty is false) and
+				-- the flash only when your tanking flips against your role, so solo
+				-- fights faded nothing (qddbd, q997f). The game's own options preview
+				-- sets explicitThreatSituation / explicitAggroFlash, read before the
+				-- party check: set here on one plate, the game's own functions called,
+				-- its own fades played; our held alpha checked every frame, and the
+				-- keeper's loop on while a fade plays, off once the window is over.
+				-- (Fields on a game frame written from here: put back after; a
+				-- BLOCKED line after the test would be this.)
+				local forced
+				for frame, kind in pairs(kept and kept.glowWindowed and kept.polled or {}) do
+					local unitFrame = kind == "glow" and kept.heldOn[frame]
+					if unitFrame and unitFrame.aggroHighlight and unitFrame.UpdateAggroHighlight and unitFrame.LoseAggroAnim
+						and unitFrame.aggroFlash and not InCombatLockdown() then
+						forced = unitFrame
+						break
+					end
+				end
+				if not forced then
+					r:Log("NOT EXERCISED a forced fade: no held glow on a plate with the game's glow pieces")
+				else
+					local uf = forced
+					local UpdateHighlight = _G.CompactUnitFrame_UpdateAggroHighlight
+					local UpdateFlash = _G.CompactUnitFrame_UpdateAggroFlash
+					local was = { uf.explicitThreatSituation, uf.displayAggroHighlight, uf.explicitAggroFlash,
+						uf.displayAggroFlash }
+					local parts = {}
+					for frame, kind in pairs(kept.polled) do
+						if kind == "glow" and kept.heldOn[frame] == uf then parts[#parts + 1] = frame end
+					end
+					local counts = kept.glowCounts or { calls = 0, opened = 0 }
+					local function Phase(label, seconds, start)
+						local p = { frames = 0, fading = 0, loopFading = 0, off = 0, offLongest = 0, loopAfter = 0, after = 0 }
+						local offSince = {}
+						local opened0 = counts.opened
+						local watch = CreateFrame("Frame")
+						watch:SetScript("OnUpdate", function()
+							local now = GetTime()
+							p.frames = p.frames + 1
+							local fading = kept.GlowFading(uf)
+							if fading then
+								p.fading = p.fading + 1
+								if kept.keeper:IsShown() then p.loopFading = p.loopFading + 1 end
+							elseif now > (kept.glowLatest or 0) + 0.6 then
+								-- (Past the window and the sweep: the loop should be off.)
+								p.after = p.after + 1
+								if kept.keeper:IsShown() then p.loopAfter = p.loopAfter + 1 end
+							end
+							for _, frame in ipairs(parts) do
+								local alpha, want = frame:GetAlpha(), kept.held[frame]
+								local secret = issecretvalue and issecretvalue(alpha)
+								if not secret and want and math.abs(alpha - want) > 0.01 then
+									p.off = p.off + 1
+									offSince[frame] = offSince[frame] or now
+									p.offLongest = math.max(p.offLongest, now - offSince[frame])
+								else
+									offSince[frame] = nil
+								end
+							end
+						end)
+						start()
+						r:Sleep(seconds)
+						watch:SetScript("OnUpdate", nil)
+						p.opened = counts.opened - opened0
+						r:Log(("  forced %s: %d frames, a fade playing on %d (the loop on %d of them), windows opened %d; "
+							.. "after the window %d frames, the loop on %d; a held glow off ours %d part-frames, longest "
+							.. "%.2f s"):format(label, p.frames, p.fading, p.loopFading, p.opened, p.after, p.loopAfter, p.off,
+							p.offLongest))
+						return p
+					end
+					-- (No pcall round it: r:Sleep yields, and a yield can't cross a pcall in
+					-- Lua 5.1. An error leaves the fields set till the queue's /reload.)
+					do
+						uf.displayAggroHighlight = true
+						UpdateHighlight(uf) -- (not shown yet: its state known, so the next fades)
+						local fadeIn = Phase("highlight fade in (2 s)", 5, function()
+							uf.explicitThreatSituation = 3
+							UpdateHighlight(uf)
+						end)
+						local fadeOut = Phase("highlight fade out (2 s)", 5, function()
+							uf.explicitThreatSituation = nil
+							UpdateHighlight(uf)
+						end)
+						local flash = Phase("flash (0.5 s)", 4, function()
+							uf.displayAggroFlash, uf.explicitAggroFlash = true, true
+							UpdateFlash(uf)
+							uf.explicitAggroFlash = nil
+						end)
+						for _, p in ipairs({ { "fade in", fadeIn }, { "fade out", fadeOut }, { "flash", flash } }) do
+							local name, got = p[1], p[2]
+							if got.fading == 0 then
+								r:Log(("NOT EXERCISED the forced %s: the game played no fade"):format(name))
+							else
+								r:Verdict(got.opened > 0 and got.loopFading == got.fading, ("forced %s: a window opened (%d), the "
+									.. "loop on every frame it played (%d of %d)"):format(name, got.opened, got.loopFading, got.fading))
+								-- (Read in an OnUpdate whose order against the keeper's is not known: a
+								-- frame off can be the read before the put back. The sweep's bound,
+								-- as plateglowfight; the off count says which it is.)
+								r:Verdict(got.offLongest <= 0.6, ("forced %s: our alpha kept on the glow while the game faded it "
+									.. "(off %d part-frames, longest %.2f s)"):format(name, got.off, got.offLongest))
+							end
+							if got.after > 0 then
+								r:Verdict(got.loopAfter == 0, ("forced %s: the loop off once the window was over (on %d of %d "
+									.. "frames)"):format(name, got.loopAfter, got.after))
+							end
+						end
+					end
+					uf.explicitThreatSituation, uf.displayAggroHighlight, uf.explicitAggroFlash, uf.displayAggroFlash =
+						was[1], was[2], was[3], was[4]
+					pcall(UpdateHighlight, uf)
+				end
 				undoThreat()
 				r:Log(("ANSWER the 12-06 plate fixes standing among plates: us %.4f -> %.4f ms a frame; keeper loop %.4f -> "
 					.. "%.4f (on %.0f%% -> %.0f%% of frames); update tick %.4f -> %.4f; UpdatePlates %.4f -> %.4f"):format(
@@ -4646,18 +4779,26 @@ ns.TestKit.Define({
 					return r:Skip("no fight started in 5 minutes")
 				end
 				r:Sleep(1)
-				local s = { frames = 0, glowFrames = 0, loopFrames = 0, off = 0, offLongest = 0, opened = 0, maxGlows = 0 }
+				-- (fadeFrames: frames a held glow's fade played, the only time the game
+				-- moves its alpha. qddbd: 0 windows opened, so the window went unproven;
+				-- and the kept.OpenGlow wrap missed the hook's opens, a local call.)
+				local s = { frames = 0, glowFrames = 0, loopFrames = 0, off = 0, offLongest = 0, opened = 0, maxGlows = 0,
+					fadeFrames = 0, hookOpened = 0 }
 				local offSince = {}
 				local Open = kept.OpenGlow
 				kept.OpenGlow = function(...) s.opened = s.opened + 1 return Open(...) end
+				local counts = kept.glowCounts or { calls = 0, opened = 0 }
+				local opened0 = counts.opened
 				local watch = CreateFrame("Frame")
 				watch:SetScript("OnUpdate", function()
 					local now = GetTime()
 					s.frames = s.frames + 1
-					local glows = 0
+					local glows, fading = 0, false
 					for frame, kind in pairs(kept.polled) do
 						if kind == "glow" then
 							glows = glows + 1
+							local unitFrame = kept.heldOn[frame]
+							if not fading and unitFrame and kept.GlowFading(unitFrame) then fading = true end
 							local alpha, want = frame:GetAlpha(), kept.held[frame]
 							local secret = issecretvalue and issecretvalue(alpha)
 							if not secret and want and math.abs(alpha - want) > 0.01 then
@@ -4674,6 +4815,7 @@ ns.TestKit.Define({
 						if kept.keeper:IsShown() then s.loopFrames = s.loopFrames + 1 end
 					end
 					s.maxGlows = math.max(s.maxGlows, glows)
+					if fading then s.fadeFrames = s.fadeFrames + 1 end
 				end)
 				local before = ns.lastProfile
 				ns.StartProfile(20, true, false)
@@ -4681,6 +4823,7 @@ ns.TestKit.Define({
 				local summary = StopQuiet(before) or {}
 				watch:SetScript("OnUpdate", nil)
 				kept.OpenGlow = Open
+				s.hookOpened = counts.opened - opened0
 				undoThreat()
 				-- (Each plate's threat glows as they are now, still in the fight: their
 				-- alpha and @ ours while held. q01f9 held none: why, from this.)
@@ -4705,6 +4848,14 @@ ns.TestKit.Define({
 				if s.glowFrames == 0 then
 					r:Log("NOT EXERCISED no threat glow held in the fight (the Threat part shown in fights, or no glow up)")
 					return r:Verdict(true, "ran in a fight, no errors (no glow held: nothing to time)")
+				end
+				r:Log(("  a held glow's fade playing on %d frames; windows opened by the glow hook %d, by a first hold "
+					.. "mid-fade %d"):format(s.fadeFrames, s.hookOpened, s.opened))
+				if s.fadeFrames == 0 then
+					r:Log("NOT EXERCISED the glow window: no held glow faded in the fight (the game never moved one's alpha)")
+				else
+					r:Verdict(s.hookOpened + s.opened > 0, ("a held glow's fade opened a window (%d frames fading, %d opened)")
+						:format(s.fadeFrames, s.hookOpened + s.opened))
 				end
 				r:Verdict(share < 1, ("the keeper's loop not on every frame a glow is held: %.0f%% (before: 100%%)"):format(
 					share * 100))
