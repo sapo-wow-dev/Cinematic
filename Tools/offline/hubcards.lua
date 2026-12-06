@@ -1,0 +1,97 @@
+-- Every hub's General page: its other pages as cards (offline, Lua 5.1 via run.py):
+--   python -I Tools/offline/run.py Tools/offline/hubcards.lua <forever|retail>
+-- 2026-12-06, the user: "a lot of pages dont have a general one like this"
+-- (the Interface hub's cards). Options.lua's ns.HubCards on the first page of
+-- Camera, Atmosphere, Style, Visions, Quality of Life, Addons (a General page
+-- of its own) and Help & Community. Checks each hub's cards: one per page
+-- this client made (its own and dev pages not), each opening a made page, its
+-- chips too (an event's own pages, forget, not); a dot flipped with its
+-- switch on Refresh. Says PASS or FAIL per check; exit 1 on any FAIL.
+-- luacheck: push ignore 111 112 113 121 122 143
+local client = arg and arg[1] or "forever"
+local ns = dofile("Tools/offline/load.lua")(client)
+local failed = 0
+local function Check(ok, text)
+	print((ok and "PASS " or "FAIL ") .. text)
+	if not ok then failed = failed + 1 end
+end
+if ns.MakeLazyPages then ns.MakeLazyPages("hubcards test") end
+
+-- { hub, its General page (left out of the cards) }
+local HUBS = {
+	{ "Camera", "Cameras" }, { "Atmosphere", "Effects" }, { "Style", "Style General" },
+	{ "Visions", "Visions General" }, { "Quality of life", "General" }, { "Addons", "Addons General" },
+	{ "Help", "Help" },
+}
+local made = ns.hubCardsMade or {}
+for _, each in ipairs(HUBS) do
+	local hub, own = each[1], each[2]
+	local holder = made[hub]
+	Check(holder ~= nil, hub .. ": its cards made")
+	if holder then
+		local carded, count = {}, 0
+		for _, group in ipairs(holder.groups) do
+			for _, entry in ipairs(group[2]) do
+				carded[entry.open] = entry
+				count = count + 1
+				Check(ns.settingsCanvases[entry.open] ~= nil, ("%s: card %s opens a made page"):format(hub, entry.open))
+				for _, chip in ipairs(entry.tabs or {}) do
+					Check(ns.settingsCanvases[chip[2]] ~= nil and chip[2] ~= "Trigger Settings"
+						and chip[2] ~= "Card Settings", ("%s: %s's chip %s opens a made tab"):format(hub, entry.open, chip[2]))
+				end
+			end
+		end
+		local want = 0
+		for _, page in ipairs(ns.HubPageStates(hub) or {}) do
+			if page.name ~= own and not page.dev then
+				want = want + 1
+				Check(carded[page.name] ~= nil, ("%s: %s has a card"):format(hub, page.name))
+				-- (Not "a and false or nil": that gives nil for off.)
+				local wantState
+				if page.hasSwitch then wantState = page.on and not page.held end
+				Check((carded[page.name] or {}).state == wantState,
+					("%s: %s's dot as its switch (%s)"):format(hub, page.name, tostring(wantState)))
+			end
+		end
+		Check(count == want and count > 0, ("%s: %d cards, %d pages"):format(hub, count, want))
+		Check(not carded[own], hub .. ": no card for its own page")
+	end
+end
+
+-- The Addons hub opens on its General page now.
+local icons = ns.HubIcons("Addons")
+Check(icons[1] and icons[1].name == "Addons General", "Addons: General is its first page: " .. tostring(icons[1] and icons[1].name))
+Check((icons[1] or {}).label == "General", "Addons: labeled General")
+
+-- A dot follows its switch on Refresh (made once, not made again).
+local visions = made.Visions
+local flipped
+for _, page in ipairs(ns.HubPageStates("Visions") or {}) do
+	if not flipped and page.hasSwitch and not page.held and visions and visions.dots[page.name] then
+		flipped = page
+	end
+end
+Check(flipped ~= nil, "Visions: a card with a dot to flip: " .. tostring(flipped and flipped.name))
+if flipped then
+	local dot = visions.dots[flipped.name]
+	-- (The stand-in's textures keep no file: kept here as it's painted.)
+	local painted
+	dot.SetTexture = function(_, file) painted = file end
+	dot.GetTexture = function() return painted end
+	painted = ns.HUB_DOTS[flipped.on]
+	local before = dot:GetTexture()
+	ns.FlipPageSwitch(flipped.name)
+	visions.Refresh()
+	local after = dot:GetTexture()
+	Check(before ~= after and after == ns.HUB_DOTS[not flipped.on],
+		("Visions: %s's dot %s -> %s"):format(flipped.name, tostring(before), tostring(after)))
+	ns.FlipPageSwitch(flipped.name)
+	visions.Refresh()
+	Check(dot:GetTexture() == before, "Visions: back as it was")
+	Check(made.Visions == visions, "Visions: the same cards, not made again")
+end
+
+print(("hubcards %s: %d fail"):format(client, failed))
+print(failed == 0 and "ALL PASS" or "FAILED")
+if failed > 0 then os.exit(1) end
+-- luacheck: pop

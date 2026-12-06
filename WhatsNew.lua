@@ -353,6 +353,12 @@ local function CreateHelpPanel(kit)
 	-- login: lazyPages, 2026-12-03. Not indented a step more, to keep the
 	-- change small.)
 	ns.LazyPageBody(canvas, "Help", function()
+	-- The hub's other pages as cards first (2026-12-06: ns.HubCards).
+	local cards = ns.HubCards(content, "Help", "Help", 600)
+	if cards then
+		cards:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -16)
+		last = cards
+	end
 	-- (The names as shown: translated here, as SOCIALS' are kept as they are.)
 	local links = {}
 	for i, link in ipairs(HELP_LINKS) do
@@ -394,7 +400,9 @@ local function CreateHelpPanel(kit)
 		"Copy report there and send it with your bug report."], openLog)
 	Button(L["Open the Profiler"], slowText, function() ns.OpenOptions("Profiler") end)
 
-	canvas:SetScript("OnShow", kit.PageShown(function() end, content))
+	canvas:SetScript("OnShow", kit.PageShown(function()
+		if cards then cards.Refresh() end
+	end, content))
 	end)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Help")

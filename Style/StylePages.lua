@@ -1768,6 +1768,8 @@ end
 -- sized to them. The card opens its page; each chip its tab.
 -- opts.joined (2026-11-17, tabbed groups): no gap, the cards' edges shared
 -- and each row's cards one height, so they read as one grid.
+-- (A card's dot by its switch: on, off.)
+ns.HUB_DOTS = { [true] = "Interface\\COMMON\\Indicator-Green", [false] = "Interface\\COMMON\\Indicator-Red" }
 function ns.MakeHubCards(parent, entries, width, opts)
 	local function Edge(frame, r, g, b)
 		local edges = ns.MakeStyleEdges(frame)
@@ -1819,12 +1821,14 @@ function ns.MakeHubCards(parent, entries, width, opts)
 		local name = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		name:SetPoint("TOPLEFT", picture, "TOPRIGHT", 10, -1)
 		name:SetText(entry.label)
-		-- (On or off: a dot at the top right, green or red.)
+		-- (On or off: a dot at the top right, green or red. opts.dots: kept by
+		-- the page it opens, for ns.HubCards' Refresh to paint again.)
 		if entry.state ~= nil then
 			local dot = card:CreateTexture(nil, "OVERLAY")
 			dot:SetSize(12, 12)
 			dot:SetPoint("TOPRIGHT", -8, -8)
-			dot:SetTexture(entry.state and "Interface\\COMMON\\Indicator-Green" or "Interface\\COMMON\\Indicator-Red")
+			dot:SetTexture(ns.HUB_DOTS[entry.state])
+			if opts and opts.dots and entry.open then opts.dots[entry.open] = dot end
 		end
 		local note = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		note:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
@@ -1927,7 +1931,7 @@ function ns.MakeHubCardGroups(parent, groups, width, opts)
 		panel:SetPoint("TOPLEFT", base)
 		panel:SetWidth(width)
 		for i, entries in ipairs(sets) do
-			local cards = ns.MakeHubCards(panel, entries, width - PAD * 2, { joined = true })
+			local cards = ns.MakeHubCards(panel, entries, width - PAD * 2, { joined = true, dots = opts.dots })
 			cards:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -PAD)
 			cards:Hide()
 			cardSets[i] = cards
@@ -1952,7 +1956,7 @@ function ns.MakeHubCardGroups(parent, groups, width, opts)
 			name:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
 			name:SetText(group[1])
 			y = y + (name:GetStringHeight() or 12) + 8
-			local cards = ns.MakeHubCards(holder, group[2], width)
+			local cards = ns.MakeHubCards(holder, group[2], width, opts)
 			cards:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
 			y = y + cards:GetHeight()
 		end

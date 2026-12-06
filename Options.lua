@@ -3964,11 +3964,13 @@ do
 				section = "Wheels" },
 			{ "Vision wheel", "Interface\\Icons\\Ability_EyeOfTheOwl", label = "Vision Wheel", section = "Wheels" },
 		} },
-		-- (Everything about other addons, listed after Interface. General:
+		-- (Everything about other addons, listed after Interface. General: its
+		-- pages as cards (ns.CreateAddonsGeneralPanel, 2026-12-06); Custom Support:
 		-- CreateQualityPanel's end, only with one of its addons loaded;
 		-- Conflicts: Conflicts.lua, only with an addon that has rows loaded;
 		-- Frames: the Advanced Frames page, always, its ids kept.)
 		{ name = "Addons", pages = {
+			{ "Addons General", "Interface\\Icons\\Trade_Engineering", label = "General" },
 			-- (Addon Frames' tabs an icon each, 2026-11-17: Loaded, Find frames,
 			-- Not running, Support files (the page's canvas.hubTabs), then Custom
 			-- Support (only with one of its addons) and Links. Ids kept.)
@@ -5121,13 +5123,15 @@ do
 	end
 
 	-- A hub page's own tabs (tabOf it in HUBS), as { label, page } each, in
-	-- order (the Visions hub's General page's chips).
-	function ns.HubTabsOf(hubName, page)
+	-- order (the hubs' General pages' chips). forCards: only pages this
+	-- client made, an event's own (forget: opened from a row, Card Settings) not.
+	function ns.HubTabsOf(hubName, page, forCards)
 		local list = {}
 		for _, hub in ipairs(HUBS) do
 			if hub.name == hubName then
 				for _, each in ipairs(hub.pages) do
-					if each.tabOf == page and not each.dev then
+					if each.tabOf == page and not each.dev
+						and not (forCards and (each.forget or not byName[each[1]])) then
 						list[#list + 1] = { L[each.label or each[1]], each[1] }
 					end
 				end
@@ -8476,12 +8480,19 @@ local function CreateEffectsPanel()
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
 	-- step more, to keep the change small.)
 	local function MakeBody()
+	-- The hub's other pages as cards under the switch (2026-12-06: ns.HubCards).
+	local cards = ns.HubCards(content, "Atmosphere", "Effects", 600)
+	local above, aboveX = master, 2
+	if cards then
+		cards:SetPoint("TOPLEFT", master, "BOTTOMLEFT", 2, -12)
+		above, aboveX = cards, 0
+	end
 	-- Show in: the vignette's row, as the Standard Frames page's
 	-- (GridRows.lua): where and when it shows. A row off everywhere switches
 	-- it off (its own switch follows). (The letterbox's, tint's and, since
 	-- 2026-11-23, the weather's rows: their own pages, LetterboxStyle.lua.)
-	local gridHeader = Header(content, L["Show in"], master, -18)
-	gridHeader:SetPoint("TOPLEFT", master, "BOTTOMLEFT", 2, -18)
+	local gridHeader = Header(content, L["Show in"], above, -18)
+	gridHeader:SetPoint("TOPLEFT", above, "BOTTOMLEFT", aboveX, -18)
 	PageIntro(content, gridHeader,
 		L["Pick where and when each effect shows in CineMode."])
 	-- (The Glow's and Haze's rows since 2026-11-23: each slider below sets how
@@ -8617,7 +8628,10 @@ local function CreateEffectsPanel()
 		end
 	end
 
-	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	canvas:SetScript("OnShow", PageShown(function()
+		Refresh()
+		if cards then cards.Refresh() end
+	end, content))
 	end
 	ns.lazyControlSources[#ns.lazyControlSources + 1] = lazyPages.Add(canvas, "Effects", MakeBody)
 	canvas:Hide()
@@ -9006,9 +9020,17 @@ local function CreateCamerasPanel()
 	do
 		local cameraCanvas, cameraContent, cameraSwitch = canvas, content, switch -- (the Scenes page's below)
 		lazyPages.Add(canvas, "Cameras", function()
+			-- (The hub's other pages as cards under the switch, 2026-12-06:
+			-- ns.HubCards. CameraManager's helper: the icons under them, the
+			-- cards hidden with the intro while a camera's tab is open.)
+			local cards = ns.HubCards(cameraContent, "Camera", "Cameras", 600)
+			if cards then cards:SetPoint("TOPLEFT", cameraSwitch, "BOTTOMLEFT", 2, -12) end
 			-- (Every camera as an icon, each opening a tab of its own: CameraManager.lua.)
-			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch)
-			cameraCanvas:SetScript("OnShow", PageShown(Refresh, cameraContent))
+			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch, cards)
+			cameraCanvas:SetScript("OnShow", PageShown(function()
+				Refresh()
+				if cards then cards.Refresh() end
+			end, cameraContent))
 		end)
 	end
 	canvas:Hide()
@@ -11165,6 +11187,9 @@ local function CreateQualityPanel()
 	lazyPages.Add(canvas, "General", function()
 	local canvas, content, switch = generalCanvas, generalContent, generalSwitch
 	local stack = Stack(switch, "check")
+	-- The hub's other pages as cards first (2026-12-06: ns.HubCards).
+	local cards = ns.HubCards(content, "Quality of life", "General", 600)
+	if cards then stack:Add(cards, "label") end
 	-- (Grouped 2026-11-23: was one long list.)
 	stack:Header(content, L["Windows"])
 	-- (CenterPanels.lua.)
@@ -11279,7 +11304,10 @@ local function CreateQualityPanel()
 	local errorsOutOfCombat = Check(content, "hideErrorsOutOfCombat", L["Out of combat"],
 		L["Hides the red error text while you're out of combat."])
 	stack:Add(errorsOutOfCombat, "check")
-	canvas:SetScript("OnShow", PageShown(Refresh, content))
+	canvas:SetScript("OnShow", PageShown(function()
+		Refresh()
+		if cards then cards.Refresh() end
+	end, content))
 	end)
 	canvas:Hide()
 	-- (Quality of life's first page: "General" there.)
@@ -18482,13 +18510,83 @@ function ns.STYLE_LOAD_TEXTS()
 		load = L["load Style"], leave = L["leave Style out"], beside = true }
 end
 
--- Sub-page: the Visions hub's General (2026-11-16): every Vision as a card,
--- on or off, what it does (its page's intro, the first line) and its
--- pages as chips; the card opens it. Made again as it shows, the switches
--- as they are now. (On ns: this file's main chunk is near Lua's 200 locals.)
+-- A hub's pages as cards, each band's under its name (the Visions hub's
+-- General page's, 2026-11-16; on every hub's first page since 2026-12-06,
+-- the user: "a lot of pages dont have a general one like this"). Each card:
+-- its page's name and picture, its intro's first line, a dot for its switch
+-- (on or off) and its tabs as chips; a click opens it. own: the page they're
+-- on, left out; dev pages too. Pages in no band last, under Other (the
+-- hub's name when they're all there is). Made once (frames are never freed):
+-- holder.Refresh() paints the dots as the switches are now, for the page's
+-- OnShow. opts: MakeHubCardGroups' (tabs, onPick). Nil with no pages.
+-- (On ns: this file's main chunk is near Lua's 200 locals.)
+function ns.HubCards(parent, hubName, own, width, opts)
+	local states, hubLabel = ns.HubPageStates(hubName)
+	if not states then return end
+	local groups, bySection, loose = {}, {}, nil
+	for _, page in ipairs(states) do
+		if page.name ~= own and not page.dev then
+			local key = page.section or false
+			local entries = bySection[key]
+			if not entries then
+				entries = {}
+				bySection[key] = entries
+				local group = { key and L[key] or L["Other"], entries }
+				if key then groups[#groups + 1] = group else loose = group end
+			end
+			local note = page.intro and page.intro:match("^(.-[%.%!%?])%s") or page.intro or ""
+			local entry = { label = page.label, texture = page.icon, open = page.name, note = note,
+				tabs = ns.HubTabsOf(hubName, page.name, true) }
+			-- (Off too: "a and false or nil" gave nil, no dot, 2026-11-16.)
+			if page.hasSwitch then entry.state = page.on and not page.held end
+			entries[#entries + 1] = entry
+		end
+	end
+	if loose then
+		if #groups == 0 then loose[1] = hubLabel end
+		groups[#groups + 1] = loose
+	end
+	if #groups == 0 then return end
+	local dots = {}
+	local cardOpts = { dots = dots }
+	if opts then cardOpts.tabs, cardOpts.onPick = opts.tabs, opts.onPick end
+	local holder = ns.MakeHubCardGroups(parent, groups, width, cardOpts)
+	-- (Kept for the checks: Tools/offline/hubcards.lua, /cine debug hubcards.)
+	holder.dots, holder.groups = dots, groups
+	ns.hubCardsMade = ns.hubCardsMade or {}
+	ns.hubCardsMade[hubName] = holder
+	function holder.Refresh()
+		for _, page in ipairs(ns.HubPageStates(hubName) or {}) do
+			local dot = dots[page.name]
+			if dot and page.hasSwitch then dot:SetTexture(ns.HUB_DOTS[page.on and not page.held]) end
+		end
+	end
+	return holder
+end
+
+-- Sub-page: the Addons hub's General (2026-12-06): its other pages as cards
+-- (ns.HubCards), as every hub's first page. (Advanced Frames, Loaded, was the
+-- hub's first page till then.)
+function ns.CreateAddonsGeneralPanel()
+	local canvas, content = CreateScrollPage()
+	local title = Label(content, "GameFontNormalLarge", L["Addons"])
+	title:SetPoint("TOPLEFT", 16, -16)
+	local intro = PageIntro(content, title, L["Every addon page at a glance; click a card to open it."])
+	lazyPages.Add(canvas, "Addons General", function()
+		local cards = ns.HubCards(content, "Addons", "Addons General", 600)
+		if cards then cards:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -16) end
+		canvas:SetScript("OnShow", PageShown(function()
+			Refresh()
+			if cards then cards.Refresh() end
+		end, content))
+	end)
+	canvas:Hide()
+	RegisterSubpage(canvas, "Addons General", L["General"])
+end
+
+-- Sub-page: the Visions hub's General (2026-11-16): every Vision as a card
+-- (ns.HubCards). (On ns: this file's main chunk is near Lua's 200 locals.)
 function ns.CreateVisionsGeneralPanel()
-	-- (Card Vision's event pages open from its rows, not as tabs: no chips.)
-	local VISION_CHIPS_SKIP = { ["Card Settings"] = true, ["Card Style"] = true, ["Card Sounds"] = true }
 	local canvas, content = CreateScrollPage()
 	local title = Label(content, "GameFontNormalLarge", L["Visions"])
 	title:SetPoint("TOPLEFT", 16, -16)
@@ -18523,38 +18621,21 @@ function ns.CreateVisionsGeneralPanel()
 	-- step more, to keep the change small.)
 	local function MakeBody()
 	local cards
+	-- (Made once, its dots painted again after: it was made again on every
+	-- show and every switch flip till 2026-12-06, its old frames left behind.)
 	local function Fill()
-		if cards then cards:Hide() end
 		if not loadedNow then return end
-		-- (In the hub's sections, each under its name, as its icons are
-		-- banded: Combat, World; any in none last, under Other. 2026-11-16.)
-		local groups, bySection, entries = {}, {}
-		for _, page in ipairs(ns.HubPageStates("Visions") or {}) do
-			local key = page.section or "Other"
-			entries = bySection[key]
-			if not entries then
-				entries = {}
-				bySection[key] = entries
-				groups[#groups + 1] = { L[key], entries, last = not page.section }
-			end
-			if page.name ~= "Visions General" and not page.dev then
-				local chips = {}
-				for _, tab in ipairs(ns.HubTabsOf("Visions", page.name)) do
-					if not VISION_CHIPS_SKIP[tab[2]] then chips[#chips + 1] = tab end
-				end
-				local note = page.intro and page.intro:match("^(.-[%.%!%?])%s") or page.intro or ""
-				entries[#entries + 1] = { label = page.label, texture = page.icon, open = page.name, tabs = chips,
-					note = note }
-				-- (Off too: "a and false or nil" gave nil, no dot, 2026-11-16.)
-				if page.hasSwitch then entries[#entries].state = page.on and not page.held end
-			end
+		if cards then
+			cards.Refresh()
+			return
 		end
-		table.sort(groups, function(a, b) return not a.last and b.last end)
-		cards = ns.MakeHubCardGroups(content, groups, 600)
+		cards = ns.HubCards(content, "Visions", "Visions General", 600)
+		if not cards then return end
 		cards:SetPoint("TOPLEFT", loadNote, "BOTTOMLEFT", -4, -12)
 		FitContentHeight(content)
 	end
 	content.RefillCards = Fill
+	Fill() -- (made with the page's body, as every hub's General's)
 	canvas:SetScript("OnShow", PageShown(function()
 		Refresh()
 		LoadState()
@@ -24551,6 +24632,8 @@ ns.OnLanguage(function()
 		CreateGamepadPanel()
 		Lap("CreateGamepadPanel")
 	end
+	ns.CreateAddonsGeneralPanel() -- (the Addons hub's General: its cards, first, before Advanced Frames)
+	Lap("CreateAddonsGeneralPanel")
 	CreateExtrasPanel()
 	Lap("CreateExtrasPanel")
 	CreateMouseoverPanel()

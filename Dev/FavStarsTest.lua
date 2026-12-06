@@ -22,6 +22,7 @@
 -- PASS when all hold; FAIL otherwise, with a screenshot (paced: one a page).
 -- Summary at the end. A kit test (Dev/TestKit.lua), hands off, one step:
 --   1 sweep  every page (or the words' ones) as above, a verdict a page
+--   hubcards every hub's General page: its pages as cards (2026-12-06)
 -- Into CinematicDB.favStarsTestLog. Run again to stop; a page's switches
 -- put back after it, and at the end or the next login after a cut-off run
 -- (the kit's putBack). Dev copy only.
@@ -520,6 +521,104 @@ local function HelpCommunity(r)
 	end
 end
 
+-- Every hub's General page with its other pages as cards (2026-12-06, the
+-- user: "a lot of pages dont have a general one like this"; Options.lua's
+-- ns.HubCards). Each opened in the real menu: its cards shown, as many as
+-- the hub's pages, nothing on the page over them or under them (r:Overlaps:
+-- the settings, Camera's camera icons, Help's links, Style's preview after
+-- each of its tabs), a shot each. Then a card clicked: its page opens.
+-- ({ hub, its General page, its part (Modules.lua): left out, no page to look at })
+-- (proven: a plain run leaves it out; full looks again.)
+local PROVEN = "favstars hubcards q262c 2026-12-06: shown, all its pages, overlapping nothing"
+local PROVEN2 = "favstars hubcards q8e8b 2026-12-06: shown, all its pages (Style each tab), overlapping nothing"
+local HUB_GENERALS = {
+	{ "Camera", "Cameras", "cameras", proven = PROVEN }, { "Atmosphere", "Effects", "atmosphere", proven = PROVEN },
+	{ "Style", "Style General", "style", proven = PROVEN2 }, { "Visions", "Visions General", "visions",
+		proven = "favstars hubcards qbea9 2026-12-06: shown, all its pages, overlapping nothing in its scrolling page" },
+	{ "Quality of life", "General", "qol", proven = PROVEN2 }, { "Addons", "Addons General", proven = PROVEN },
+	{ "Help", "Help", proven = PROVEN },
+}
+local function HubCards(r)
+	if not (ns.OpenOptions and ns.HubCards and ns.settingsCanvases) then
+		return r:Skip("the hub cards' code isn't there (reload?)")
+	end
+	local kitBox = ns.padTestBox
+	-- (Checked in the page's scrolling content, not its canvas: Visions' cards
+	-- go on below the fold, "past the edge" of the canvas, q262c/q8e8b.)
+	local function Look(label, holder, canvas)
+		local hits = r:Overlaps(holder, canvas.content or canvas)
+		r:Verdict(#hits == 0, label .. ": the cards overlap nothing: " .. (#hits == 0 and "none" or table.concat(hits, "; ")))
+	end
+	for _, each in ipairs(HUB_GENERALS) do
+		local hub, page, part = each[1], each[2], each[3]
+		-- (Left out, its General isn't made: q262c failed Style on it, 2026-12-06.
+		-- Step hubcardsload loads them for the run.)
+		if each.proven and r:Proven(hub .. " > General's cards (" .. each.proven .. ")") then
+			-- (left out)
+		elseif part and not ns.ModuleLoaded(part) then
+			r:Fail(hub .. ": its part is left out (step hubcardsload's reload didn't happen): not looked at")
+		elseif not ns.settingsCanvases[page] then
+			r:Log(hub .. ": no " .. page .. " page on this client or setup (part left out?)")
+		else
+			ns.OpenOptions(page)
+			r:Sleep(0.8)
+			local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
+			local holder = ns.hubCardsMade and ns.hubCardsMade[hub]
+			local canvas = ns.settingsCanvases[page]
+			local count, want = 0, 0
+			for _, group in ipairs(holder and holder.groups or {}) do count = count + #group[2] end
+			for _, state in ipairs(ns.HubPageStates(hub) or {}) do
+				if state.name ~= page and not state.dev then want = want + 1 end
+			end
+			local off = ns.PageOffCardWanted and ns.PageOffCardWanted(page)
+			r:Verdict(holder ~= nil and (holder:IsVisible() or off) and count == want and count > 0,
+				("%s > General (%s, shown %s): cards %s, %d of %d pages%s"):format(hub, page, tostring(shown),
+					holder and (holder:IsVisible() and "shown" or "hidden") or "not made", count, want,
+					off and ", its off card up" or ""))
+			if holder and holder:IsVisible() then
+				if holder.Pick and #holder.groups > 1 then
+					-- (Style: a tab per band, each picked and looked at.)
+					for i, group in ipairs(holder.groups) do
+						holder.Pick(i)
+						r:Sleep(0.3)
+						Look(("%s, its %s tab"):format(hub, tostring(group[1])), holder, canvas)
+					end
+					holder.Pick(1)
+				else
+					Look(hub, holder, canvas)
+				end
+			end
+			if kitBox then kitBox:Hide() end
+			r:Shot(hub .. " > General with its cards", { behind = _G.SettingsPanel })
+			if kitBox then kitBox:Show() end
+		end
+	end
+	-- A card's click opens its page (the Addons hub's, its General new).
+	-- (Opened first: its cards are made as it's first opened, and a proven
+	-- Addons above left it unopened, q8e8b "no Addons card to click".)
+	if r:Proven("an Addons card's click opens its page (favstars hubcards q262c, qbea9 2026-12-06)") then
+		if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
+			pcall(HideUIPanel, _G.SettingsPanel)
+		end
+		return
+	end
+	ns.OpenOptions("Addons General")
+	r:Sleep(0.5)
+	local holder = ns.hubCardsMade and ns.hubCardsMade.Addons
+	local first = holder and holder.groups[1] and holder.groups[1][2][1]
+	if first then
+		ns.OpenOptions(first.open) -- (what the card's OnClick does)
+		r:Sleep(0.8)
+		local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
+		r:Verdict(shown == first.open, ("Addons' %s card opens it: %s shown"):format(first.open, tostring(shown)))
+	else
+		r:Fail("no Addons card to click")
+	end
+	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
+		pcall(HideUIPanel, _G.SettingsPanel)
+	end
+end
+
 -- Style one short line (2026-12-05: hidden with redirectCategory it cost
 -- gamepad blocked lines, stylelinepad): its line drawn and lit on its pages,
 -- nothing under it, its pages opening by code with their path; Combat Text an
@@ -666,6 +765,11 @@ ns.TestKit.Define({
 			CinematicDB.loadQoL = CinematicDB.favStarsQolWas
 			CinematicDB.favStarsQolWas = nil
 		end
+		-- (Style too, loaded by step hubcardsload.)
+		if CinematicDB and CinematicDB.favStarsStyleWas ~= nil then
+			CinematicDB.loadStyle = CinematicDB.favStarsStyleWas
+			CinematicDB.favStarsStyleWas = nil
+		end
 		if not run then return end
 		PutBack(run.name, run.undo)
 		if run.r.index and run.r.index <= #run.r.steps then Summary("stopped") end
@@ -691,6 +795,22 @@ ns.TestKit.Define({
 			handsOff = true, run = HelpCommunity },
 		{ key = "styleline", title = "Style: no left-list line, Combat Text in Interface, the Theme button",
 			handsOff = true, run = StyleLine },
+		-- (Style and Quality of Life left out (q262c: loadparts runs left them so):
+		-- their Generals not made. Loaded for the next step, one Reload; put back at
+		-- the end, as qolload.)
+		{ key = "hubcardsload", title = "Style and Quality of Life loaded (one Reload if either is left out)",
+			run = function(r)
+				if ns.ModuleLoaded("style") and ns.ModuleLoaded("qol") then
+					return r:Pass("Style and Quality of Life loaded already")
+				end
+				if CinematicDB.favStarsQolWas == nil then CinematicDB.favStarsQolWas = CinematicDB.loadQoL end
+				if CinematicDB.favStarsStyleWas == nil then CinematicDB.favStarsStyleWas = CinematicDB.loadStyle end
+				CinematicDB.loadQoL, CinematicDB.loadStyle = true, true
+				return r:WaitFor("Click Reload: Style and Quality of Life loaded for the next step, left out again at the end.",
+					{ check = function() return false end, buttons = { { kind = "reload" } } })
+			end },
+		{ key = "hubcards", title = "every hub's General: its pages as cards, overlapping nothing",
+			handsOff = true, run = HubCards },
 		-- (Quality of Life left out (qea63: loadQoL false from loadparts runs): no
 		-- line or band to look at. Loaded for the next step, one Reload; put back at
 		-- the end. Its own step: a reload picks up at the step after the one asking.)
