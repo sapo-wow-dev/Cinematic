@@ -3707,8 +3707,8 @@ do
 		-- (collapse: each group just its first icon till one of its pages is
 		-- picked, as the Style hub's, 2026-11-17.)
 		{ name = "UI Manager", label = "Interface", plain = true, collapse = true,
-			note = { "Addon frames moved to the Addons hub >",
-			"Advanced Frames" }, groups = { order = { "Combat", "Nameplates", "Info" }, other = "Info",
+			-- (Its note, "Addon frames moved to the Addons hub >", gone 2026-12-06, user.)
+			groups = { order = { "Combat", "Nameplates", "Info" }, other = "Info",
 				["HUD:hud"] = false, ["HUD:units"] = "Combat", ["HUD:prd"] = "Combat", ["HUD:party"] = "Combat", ["HUD:bars"] = "Combat",
 				-- (Timers, the rows once called Trackers: in Info since 2026-11-18, user.)
 				["HUD:buffs"] = "Combat", ["HUD:combat"] = "Info", ["HUD:cdm"] = "Combat",
@@ -5180,7 +5180,7 @@ do
 	end
 	-- The list under a hub's step in the path: its icons' pages in order, a
 	-- title each band (section), the one shown in white (here); the hub's note
-	-- last (UI Manager's "Addon frames moved..."). Entries { text, fn }.
+	-- last (none has one since 2026-12-06). Entries { text, fn }.
 	function menu.HubMenuItems(hub)
 		-- (A band's pages folded into it, a submenu: 2026-12-05, the user:
 		-- "dropdown too big ... collapsed inside of it". Pages in no band, and

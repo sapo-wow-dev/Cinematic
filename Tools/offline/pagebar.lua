@@ -77,18 +77,19 @@ if bar then
 		else
 			flat[#flat + 1] = item
 		end
-		note = item.page
+		if item.page == "Advanced Frames" then note = item.page end
 	end
 	for _, item in ipairs(flat) do
 		pages = pages + 1
 		if item.here then here = item.page end
 	end
-	Check(pages == #ns.HubIcons("UI Manager") + 1 and bands >= 3,
-		("the hub's list: %d pages (%d icons and its note), %d bands"):format(pages, #ns.HubIcons("UI Manager"), bands))
+	Check(pages == #ns.HubIcons("UI Manager") and bands >= 3,
+		("the hub's list: %d pages (%d icons, no note), %d bands"):format(pages, #ns.HubIcons("UI Manager"), bands))
 	Check(top <= 8, ("short: %d lines at the top (was every page and band)"):format(top))
 	Check(here == "Nameplates", "the page shown marked in it: " .. tostring(here))
 	Check(hereBand and hereBand ~= "NOT MARKED", "its band marked too: " .. tostring(hereBand))
-	Check(note == "Advanced Frames", "its note last, opening Advanced Frames: " .. tostring(note))
+	-- (No "Addon frames moved to the Addons hub >" line since 2026-12-06, user.)
+	Check(note == nil, "no line opening Advanced Frames: " .. tostring(note))
 	-- Picking another from the list: the path follows.
 	for _, item in ipairs(flat) do
 		if item.page == "HUD:units" then item[2]() end
