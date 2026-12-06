@@ -108,12 +108,37 @@ local function RunClient(client)
 	Check("first row: the queued section", (Txt(rows[1].header) or ""):find("^QUEUED FOR .-  %(3%)$") ~= nil, Txt(rows[1].header))
 	-- (Whose on the title line, 2026-12-03: at the end of line 2 a long YOU
 	-- ask cut it off, "i have no idea which one is yours".)
-	Check("queued row: test, whose, Hands off", (Txt(rows[2].title) or ""):find("^Test kit check  |cff9a9a9a· Session one|r$") ~= nil
-		and not (Txt(rows[2].detail) or ""):find("Session one", 1, true)
-		and Txt(rows[2].pill.text) == "Hands off" and (Txt(rows[2].detail) or ""):find("Nothing to do, 8 steps", 1, true) ~= nil,
-		tostring(Txt(rows[2].title)) .. " | " .. tostring(Txt(rows[2].detail)))
-	Check("steps read as words, the note shown", (Txt(rows[4].title) or ""):find("Test kit check (steps 1, 2)  ", 1, true) == 1
-		and (Txt(rows[4].detail) or ""):find("two steps", 1, true) ~= nil, Txt(rows[4].title))
+	-- A queued row: Session, Do and Be, each its own line (the user,
+	-- 2026-12-06: "better list ... session, what i need to do, where i need
+	-- to be"; on one line "be:" was cut off), the row as tall as its lines.
+	local function Lines(row)
+		local out = {}
+		for n, line in ipairs(row.lines) do out[n] = line:IsShown() and Txt(line) or nil end
+		return out
+	end
+	local rowA = Lines(rows[2])
+	Check("queued row: the title alone, then Session, Do, Be lines",
+		Txt(rows[2].title) == "Test kit check" and #rowA == 3
+			and rowA[1]:find("Session:|r |cffd8d8d8Session one|r", 1, true) ~= nil
+			and rowA[2]:find("Do: nothing, hands off", 1, true) ~= nil and rowA[2]:find("(8 steps)", 1, true) ~= nil
+			and rowA[3]:find("Be: anywhere", 1, true) ~= nil
+			and Txt(rows[2].pill.text) == "Hands off" and rows[2].h == 40 + 2 * 16,
+		tostring(Txt(rows[2].title)) .. " | " .. table.concat(rowA, " | ") .. " | h=" .. tostring(rows[2].h))
+	local rowC = Lines(rows[4])
+	Check("steps read as words, the note on the Session line", Txt(rows[4].title) == "Test kit check (steps 1, 2)"
+		and (rowC[1] or ""):find("Session two", 1, true) ~= nil and (rowC[1] or ""):find("two steps", 1, true) ~= nil,
+		tostring(Txt(rows[4].title)) .. " | " .. tostring(rowC[1]))
+	-- (Rows stack by height: the next row starts where this one ends.)
+	Check("rows stack by height", rows[1].y == 0 and rows[2].y == 40 and rows[3].y == rows[2].y + rows[2].h,
+		tostring(rows[1].y) .. " " .. tostring(rows[2].y) .. " " .. tostring(rows[3].y))
+	-- Where: the entry's needs, its zone (gold) with "not here now" when you aren't.
+	local whereEntry = { id = "qw", test = "kitcheck", args = "", session = "S", needs = "in a city", zone = "Nowhere Land" }
+	local wl = Q.RowLines({ kind = "test", name = "kitcheck", entry = whereEntry })
+	Check("Be line: the zone, the needs, not here now", (wl[3] or ""):find("NOWHERE LAND", 1, true) ~= nil
+		and wl[3]:find("in a city", 1, true) ~= nil and wl[3]:find("(not here now)", 1, true) ~= nil, wl[3])
+	-- Another client's row: Be says which client.
+	local el = Q.RowLines({ kind = "elsewhere", name = "kitcheck", entry = { id = "qr", test = "kitcheck", session = "S", client = "retail" } })
+	Check("other client's row: Be names the client", (el[3] or ""):find("on retail", 1, true) ~= nil, el[3])
 	Check("a name that isn't a kit test: Unknown", Txt(rows[3].pill.text) == "Unknown", Txt(rows[3].pill.text))
 	Check("then every other kit test", (Txt(rows[5].header) or ""):find("ALL OTHER KIT TESTS", 1, true) ~= nil, Txt(rows[5].header))
 	local function Count()
@@ -137,6 +162,10 @@ local function RunClient(client)
 	ns.TestQueueCatalog.cdmgrid = { asks = 1, reloads = 0, first = "Your turn: Tab-target a few mobs for 15 s." }
 	Check("the act: \"Your turn:\" dropped", select(3, Q.Needs("cdmgrid")) == "Tab-target a few mobs for 15 s.",
 		select(3, Q.Needs("cdmgrid")))
+	-- (No "play.; then": the end stop dropped before the next act, 2026-12-06.)
+	ns.TestQueueCatalog.cdmgrid = { asks = 1, reloads = 9, first = "Left out: 8 seconds of play." }
+	Check("the act: no stop before \"; then\"",
+		select(3, Q.Needs("cdmgrid")) == "Left out: 8 seconds of play; then click Reload 9 times", select(3, Q.Needs("cdmgrid")))
 	ns.TestQueueCatalog.cdmgrid = realGrid
 	local gridRow
 	for _, row in ipairs(rows) do if row.item and row.item.name == "cdmgrid" then gridRow = row end end
@@ -144,11 +173,12 @@ local function RunClient(client)
 		-- (Not on the first page: scrolled to it.)
 		for i, item in ipairs(Q.model.items) do if item.name == "cdmgrid" then Q.model.offset = i - 1 end end
 		Q.Refresh()
-		gridRow = rows[1]
+		for _, row in ipairs(rows) do if row.item and row.item.name == "cdmgrid" then gridRow = row end end
 	end
-	Check("the row: YOU: and the act lead line 2, the orange edge shown",
-		(Txt(gridRow.detail) or ""):find("^|cffff9a2eYOU: Right%-click one of your tracked buffs off") ~= nil
-			and gridRow.mark:IsShown(), Txt(gridRow.detail))
+	Check("the row: Do: and the act lead its lines, Be under, the orange edge shown",
+		gridRow and (Txt(gridRow.lines[1]) or ""):find("^|cffff9a2eDo: Right%-click one of your tracked buffs off") ~= nil
+			and (Txt(gridRow.lines[2]) or ""):find("Be", 1, true) ~= nil
+			and gridRow.mark:IsShown(), gridRow and Txt(gridRow.lines[1]))
 	Q.model.offset = 0
 	Q.Refresh()
 	Check("a Hands off row: no orange edge", Txt(rows[2].pill.text) == "Hands off" and not rows[2].mark:IsShown(),

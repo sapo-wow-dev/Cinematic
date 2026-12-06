@@ -186,6 +186,8 @@ function Q.Needs(name, entry)
 		end
 	end
 	if #acts > 0 and acts[1] ~= "" then acts[1] = acts[1]:sub(1, 1):upper() .. acts[1]:sub(2) end
+	-- (No "play.; then": an act's end stop dropped before the next one.)
+	for i = 1, #acts - 1 do acts[i] = acts[i]:gsub("%.+$", "") end
 	local act = #acts > 0 and table.concat(acts, "; then ") or nil
 	if #parts > 0 or act then
 		if act and acts[1]:find("^Turn %a+ the gamepad UI") then table.insert(parts, 1, acts[1]) end
@@ -291,7 +293,7 @@ local function SessionOf(entry)
 	return m and m.sessions or entry.session or "?"
 end
 
-local function Title(entry)
+local function Title(entry, noPlace)
 	local def = entry and Kit.Has(entry.test)
 	if not entry then return "?" end
 	local args, extra = ArgsOf(entry), ""
@@ -301,7 +303,7 @@ local function Title(entry)
 		extra = (" (step%s %s)"):format(steps:find(",") and "s" or "", steps)
 	elseif args ~= "" then extra = " (" .. args .. ")" end
 	local old = not def and Kit.OldTest and Kit.OldTest(entry.test)
-	local place = Q.Place(entry)
+	local place = not noPlace and Q.Place(entry)
 	return (def and def.title or entry.test) .. extra .. (old and " (older test)" or "")
 		.. (place and (" · |cffffd040" .. place .. "|r") or "")
 end
@@ -1095,7 +1097,12 @@ end
 -- row each: a check box, the test, whose it is, a Hands off / Needs you pill,
 -- and under it what it needs (where to be, what it asks). Check groups with
 -- the buttons at the bottom, Run checked.
-local W, ROW_H, VISIBLE, TOP, BOTTOM = 800, 40, 9, 76, 60
+-- (Rows are as tall as their lines: a queued one says Session, Do and Be, each
+-- on its own line, the user 2026-12-06: "better list ... session, what i need
+-- to do, where i need to be"; on one line the "be:" was cut off. AREA: the
+-- list's height; VISIBLE: rows made, enough for AREA of one-line rows.)
+local W, ROW_H, LINE, AREA, TOP, BOTTOM = 800, 40, 16, 440, 76, 60
+local VISIBLE = math.floor(AREA / ROW_H)
 local PILL = {
 	off = { "Hands off", 0.35, 0.85, 0.45 },
 	you = { "Needs you", 1, 0.72, 0.2 },
@@ -1159,13 +1166,19 @@ local function MakeRow(i)
 	row.mark:Hide()
 	row.check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
 	row.check:SetSize(24, 24)
-	row.check:SetPoint("LEFT", row, "LEFT", 10, 0)
+	row.check:SetPoint("TOPLEFT", row, "TOPLEFT", 10, -8)
 	row.title = Text(row, 15, 1, 1, 1)
 	row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -5)
 	row.title:SetWidth(W - 170)
-	row.detail = Text(row, 12, 0.55, 0.55, 0.55)
-	row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -23)
-	row.detail:SetWidth(W - 80)
+	-- (lines[1] is row.detail: the one line a hands-off kit row has.)
+	row.lines = {}
+	for n = 1, 3 do
+		local line = Text(row, 12, 0.55, 0.55, 0.55)
+		line:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -23 - (n - 1) * LINE)
+		line:SetWidth(W - 80)
+		row.lines[n] = line
+	end
+	row.detail = row.lines[1]
 	row.pill = CreateFrame("Frame", nil, row)
 	row.pill:SetSize(84, 20)
 	row.pill:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -4)
@@ -1193,9 +1206,9 @@ local function MakeRow(i)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(Title(item.entry or { test = item.name }), 1, 1, 1)
 		if def and def.about then GameTooltip:AddLine(def.about, 0.8, 0.8, 0.8, true) end
-		local _, words, act = Q.Needs(item.name, item.entry)
-		if act then GameTooltip:AddLine("YOU: " .. act, 1, 0.6, 0.18, true) end
-		GameTooltip:AddLine(words, 1, 0.82, 0, true)
+		for _, line in ipairs(Q.RowLines(item)) do GameTooltip:AddLine(line, 1, 1, 1, true) end
+		local _, words = Q.Needs(item.name, item.entry)
+		GameTooltip:AddLine(words, 0.6, 0.6, 0.6, true)
 		GameTooltip:AddLine("/cine debug " .. item.name .. (item.entry and (item.entry.args or "") ~= "" and (" " .. item.entry.args) or ""),
 			0.5, 0.5, 0.5)
 		GameTooltip:Show()
@@ -1204,25 +1217,83 @@ local function MakeRow(i)
 	return row
 end
 
+-- A row's lines under its title: Session (queued ones), Do, Be, each its own
+-- line in its own color, the label first (the user, 2026-12-06: "better list
+-- ... session, what i need to do, where i need to be"). A hands-off kit row
+-- that nobody queued keeps one line, its Do.
+local GREY, DIM = "|cff8c8c8c", "|cff6e6e6e"
+function Q.RowLines(item)
+	local entry = item.entry
+	local kind, words, act, where = Q.Needs(item.name, entry)
+	local def = Kit.Has(item.name)
+	local lines = {}
+	if entry then
+		lines[#lines + 1] = SESSION_COLOR .. "Session:|r |cffd8d8d8" .. Short(SessionOf(entry)) .. "|r"
+			.. ((entry.note or "") ~= "" and ("  |cff4a4a4a-|r  " .. DIM .. entry.note .. "|r") or "")
+	end
+	local doLine
+	if kind == "you" then
+		doLine = act and ("|cffff9a2eDo: " .. act .. "|r") or (GREY .. "Do: nothing once you're there|r")
+	elseif kind == "off" then
+		doLine = "|cff5fbf6eDo: nothing, hands off|r"
+			.. (def and (" " .. DIM .. ("(%d step%s)|r"):format(#def.steps, #def.steps == 1 and "" or "s")) or "")
+	elseif kind == "older" then
+		local old = Kit.OldTest(item.name)
+		where = entry and (entry.needs or "") ~= "" and entry.needs or nil
+		doLine = "|cffff9a2eDo: click Done when its box says it's finished|r"
+			.. (old and old.file and ("  |cff5a5a5a" .. old.file .. "|r") or "")
+	else
+		doLine = GREY .. "Do: ? " .. tostring(words) .. "|r"
+	end
+	lines[#lines + 1] = doLine
+	if entry or kind == "you" or kind == "older" then
+		local bits = {}
+		if item.kind == "elsewhere" then
+			bits[#bits + 1] = "|cffb48cffon " .. (CLIENT_NAME[entry.client] or tostring(entry.client)) .. "|r"
+		end
+		local place, here = Q.Place(entry or { test = item.name })
+		if place then bits[#bits + 1] = "|cffffd040" .. place .. "|r" end
+		if where then bits[#bits + 1] = "|cffe6c890" .. tostring(where) .. "|r" end
+		lines[#lines + 1] = #bits == 0 and (GREY .. "Be: anywhere|r")
+			or ("|cffe6b85aBe:|r " .. table.concat(bits, "  |cff4a4a4a-|r  ")
+				.. ((place and not here) and "  |cffff6060(not here now)|r" or ""))
+	end
+	return lines, kind
+end
+
+-- A row's height: its title and its lines (Q.Open keeps it on the item).
+local function Height(item)
+	if item.kind == "header" then return ROW_H end
+	return ROW_H + (#Q.RowLines(item) - 1) * LINE
+end
+
 local function ShowRow(row, item)
 	row.item = item
 	if not item then row:Hide() return end
 	row:Show()
 	row.mark:Hide()
-	if item.kind == "elsewhere" then
-		-- (Queued for the other client: shown, not checkable here.)
-		row:Show()
-		row.header:Hide()
-		row.check:Hide()
-		row.title:Show()
-		row.detail:Show()
-		row.pill:Show()
-		row.line:Show()
+	local header = item.kind == "header"
+	local away = item.kind == "elsewhere"
+	row.header:SetShown(header)
+	row.check:SetShown(not header and not away)
+	row.title:SetShown(not header)
+	row.pill:SetShown(not header)
+	row.line:SetShown(not header)
+	if header then
+		for _, line in ipairs(row.lines) do line:Hide() end
+		row.header:SetText(item.text)
 		row:EnableMouse(false)
-		row.title:SetText("|cff9a9a9a" .. Title(item.entry) .. "|r")
-		row.detail:SetText(("|cffc8c8c8from %s|r  |cff4a4a4a-|r  |cffb48cffrun it on %s|r%s"):format(Short(item.entry.session),
-			CLIENT_NAME[item.entry.client] or item.entry.client,
-			(item.entry.note or "") ~= "" and ("  |cff4a4a4a-|r  |cff6e6e6e" .. item.entry.note .. "|r") or ""))
+		return
+	end
+	local lines, kind = Q.RowLines(item)
+	for n, line in ipairs(row.lines) do
+		line:SetShown(lines[n] ~= nil)
+		line:SetText(lines[n] or "")
+	end
+	if away then
+		-- (Queued for the other client: shown, not checkable here.)
+		row:EnableMouse(false)
+		row.title:SetText("|cff9a9a9a" .. Title(item.entry, true) .. "|r")
 		local name = item.entry.client == "retail" and "Retail" or item.entry.client == "forever" and "Forever"
 			or tostring(item.entry.client)
 		row.pill.text:SetText(name)
@@ -1230,43 +1301,10 @@ local function ShowRow(row, item)
 		row.pill.back:SetColorTexture(0.75, 0.55, 1, 0.16)
 		return
 	end
-	local header = item.kind == "header"
-	row.header:SetShown(header)
-	row.check:SetShown(not header)
-	row.title:SetShown(not header)
-	row.detail:SetShown(not header)
-	row.pill:SetShown(not header)
-	row.line:SetShown(not header)
-	if header then
-		row.header:SetText(item.text)
-		row:EnableMouse(false)
-		return
-	end
 	row:EnableMouse(true)
 	row.check:SetChecked(model.checked[Key(item)] and true or false)
-	-- (Whose, on the title line: at the end of line 2 it was cut off after a
-	-- long YOU ask, and three "Needs you" rows read alike: "i have no idea
-	-- which one is yours", the author 2026-12-03.)
-	row.title:SetText(Title(item.entry or { test = item.name })
-		.. (item.entry and ("  |cff9a9a9a· " .. Short(item.entry.session) .. "|r") or ""))
-	local kind, words, act, where = Q.Needs(item.name, item.entry)
-	local def = Kit.Has(item.name)
-	if kind == "off" and def then words = ("Nothing to do, %d step%s"):format(#def.steps, #def.steps == 1 and "" or "s") end
-	if kind == "older" then
-		local old = Kit.OldTest(item.name)
-		words = words .. (old and old.file and ("  |cff5a5a5a" .. old.file .. "|r") or "")
-	end
-	-- (Line 2: what YOU do first, bright, then where to be, whose, the note.
-	-- The user, 2026-12-03: the Tab-target ask sat after "from ... - Gamepad
-	-- UI off; asks:", grey-gold and cut off: "i had no idea".)
-	local parts = {}
-	if kind == "you" then
-		if act then parts[#parts + 1] = "|cffff9a2eYOU: " .. act .. "|r" end
-		if where then parts[#parts + 1] = (act and "|cffe6b85abe: " or "|cffff9a2eBE: ") .. where .. "|r" end
-	end
-	if kind ~= "you" then parts[#parts + 1] = "|cff8c8c8c" .. words .. "|r" end
-	if item.entry and (item.entry.note or "") ~= "" then parts[#parts + 1] = "|cff6e6e6e" .. item.entry.note .. "|r" end
-	row.detail:SetText(table.concat(parts, "  |cff4a4a4a-|r  "))
+	-- (The place is on the Be line now, not the title.)
+	row.title:SetText(Title(item.entry or { test = item.name }, true))
 	row.mark:SetShown(kind == "you")
 	local pill = PILL[kind]
 	if item.entry and not Q.HereFor(item.entry) then pill = PILL.away end
@@ -1278,14 +1316,35 @@ end
 Refresh = function()
 	if not panel then return end
 	local items = model.items
-	local maxOffset = math.max(0, #items - VISIBLE)
+	-- (The last offset: the most items from the end that fit in AREA.)
+	local fill, last = 0, #items
+	while last >= 1 and fill + (items[last].h or ROW_H) <= AREA do
+		fill = fill + (items[last].h or ROW_H)
+		last = last - 1
+	end
+	local maxOffset = math.max(0, last)
 	model.offset = math.max(0, math.min(model.offset, maxOffset))
-	for i, row in ipairs(panel.rows) do ShowRow(row, items[model.offset + i]) end
+	-- (Stacked by height: a row that wouldn't fit, and every one after, hidden.)
+	local y, shown = 0, 0
+	for _, row in ipairs(panel.rows) do
+		local item = items[model.offset + shown + 1]
+		local h = item and (item.h or ROW_H)
+		if item and y + h <= AREA then
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", panel, "TOPLEFT", 6, -(TOP + y))
+			row:SetHeight(h)
+			row.y, row.h = y, h -- (kept: the offline check reads the stack)
+			ShowRow(row, item)
+			y, shown = y + h, shown + 1
+		else
+			ShowRow(row, nil)
+		end
+	end
 	-- (The scroll bar: only when there's more than fits.)
 	local track = panel.track
 	if maxOffset > 0 then
-		local height = VISIBLE * ROW_H
-		local thumb = math.max(24, height * VISIBLE / #items)
+		local height = AREA
+		local thumb = math.max(24, height * shown / #items)
 		panel.thumb:SetHeight(thumb)
 		panel.thumb:ClearAllPoints()
 		panel.thumb:SetPoint("TOP", track, "TOP", 0, -(height - thumb) * model.offset / maxOffset)
@@ -1316,7 +1375,7 @@ end
 local function Build()
 	panel = CreateFrame("Frame")
 	panel:SetFrameStrata("FULLSCREEN_DIALOG")
-	panel:SetSize(W, TOP + VISIBLE * ROW_H + BOTTOM)
+	panel:SetSize(W, TOP + AREA + BOTTOM)
 	panel:SetPoint("TOP", UIParent, "TOP", 0, -100)
 	panel:EnableMouse(true)
 	panel:SetMovable(true)
@@ -1348,7 +1407,7 @@ local function Build()
 	for i = 1, VISIBLE do panel.rows[i] = MakeRow(i) end
 	panel.track = Fill(panel, "ARTWORK", 1, 1, 1, 0.06)
 	panel.track:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -TOP)
-	panel.track:SetSize(4, VISIBLE * ROW_H)
+	panel.track:SetSize(4, AREA)
 	panel.thumb = Fill(panel, "OVERLAY", 1, 0.82, 0, 0.7)
 	panel.thumb:SetWidth(4)
 	panel:EnableMouseWheel(true)
@@ -1472,6 +1531,7 @@ function Q.Open(sound)
 		items[#items + 1] = { kind = "header", text = ("OLDER TESTS  (%d)  |cff7a7a7aclick Done on each when its box says it's finished|r"):format(#olds) }
 		for _, name in ipairs(olds) do items[#items + 1] = { kind = "test", name = name } end
 	end
+	for _, item in ipairs(items) do item.h = Height(item) end
 	model.items, model.offset = items, 0
 	panel:SetScale(UIParent:GetEffectiveScale())
 	Refresh()
