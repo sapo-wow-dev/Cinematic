@@ -6108,24 +6108,8 @@ local function CreateRevealPanel()
 	resetAddon:SetScript("OnClick", function() ns.ShowResetPopup() end)
 	-- (No profile name here since 2026-12-06, the user: "remove the preview of
 	-- what profile you are on". The Profiles page says it.)
-	-- The theme in use, a button to Style > Themes (2026-12-05, the user: no
-	-- settings page led to the themes). Only with Style loaded. Left of the
-	-- CineMode block, placed with it (placeHeader).
-	-- Its name read as the page refreshes: no table made.
-	if ns.ModuleLoaded("style") and ns.ActiveStyleTheme then
-		content.themeLink = ns.PanelButton(content)
-		content.themeLink:SetHeight(22)
-		content.themeLink.searchSkip = true
-		ns.themeLinkButton = content.themeLink -- (/cine debug favstars clicks it)
-		Tooltip(content.themeLink, L["The theme in use. Opens Themes, where you pick another or make your own."])
-		content.themeLink:SetScript("OnClick", function() ns.OpenOptions("Style Themes") end)
-		controls[#controls + 1] = { debugName = "theme link", owner = content, Refresh = function()
-			local theme = ns.ActiveStyleTheme()
-			local link = content.themeLink
-			link:SetText(L["Theme: %s »"]:format(theme.mine and theme.name or L[theme.name]))
-			link:SetWidth(link:GetFontString():GetStringWidth() + 24)
-		end }
-	end
+	-- (No Theme button here since 2026-12-06, the user: "hide the theme link
+	-- on the main setting page". Style > Themes is reached from Style.)
 
 	-- Folder tabs at the top (2026-11-17): a tab for each hub CineMode works
 	-- through, a row for each of its pages and their tabs (a click on one
@@ -6352,19 +6336,14 @@ local function CreateRevealPanel()
 		more = function()
 			return { { L["Reset addon"] .. "...", function() ns.ShowResetPopup() end, red = true } }
 		end })
-	-- (The CineMode block left of the icon, or of the box while it's open; the
-	-- Theme button left of it. The Reset addon button made, never shown: its
-	-- click is the menu's.)
+	-- (The CineMode block left of the icon, or of the box while it's open. The
+	-- Reset addon button made, never shown: its click is the menu's.)
 	canvas.resetAddon, canvas.cineBlock, canvas.versionLabel = resetAddon, banner, versionLabel -- (the tests')
 	resetAddon:Hide()
 	function canvas.placeHeader()
 		local open = searchBox:IsShown()
 		banner:ClearAllPoints()
 		banner:SetPoint("RIGHT", open and (searchBox.Left or searchBox) or canvas.pageBar.find, "LEFT", open and -14 or -10, 0)
-		if content.themeLink then
-			content.themeLink:ClearAllPoints()
-			content.themeLink:SetPoint("RIGHT", banner, "LEFT", -10, 0)
-		end
 	end
 	canvas.placeHeader()
 	-- (The Reset page button never shown: its click is the menu's.)

@@ -1201,17 +1201,12 @@ local function StyleLine(r)
 	end
 	ns.OpenOptions("")
 	r:Sleep(0.8)
-	local link = ns.themeLinkButton
-	r:Verdict(link ~= nil and link:IsVisible() and (link:GetText() or ""):find("»") ~= nil,
-		"the Cinematic page's Theme button shown: " .. tostring(link and link:GetText()))
-	r:Shot("the Cinematic page's top line, its Theme button")
+	-- (No Theme button on the Cinematic page since 2026-12-06, the user.)
+	local shownPage = ns.ShownOptionsPage and ns.ShownOptionsPage()
+	r:Verdict(ns.themeLinkButton == nil and shownPage == "",
+		"the Cinematic page shown, no Theme button: " .. tostring(shownPage))
+	r:Shot("the Cinematic page's top line, no Theme button")
 	if kitBox then kitBox:Show() end
-	if link then
-		link:GetScript("OnClick")(link, "LeftButton")
-		r:Sleep(0.8)
-		r:Verdict((ns.ShownOptionsPage and ns.ShownOptionsPage()) == "Style Themes",
-			"a click opens Themes: " .. tostring(ns.ShownOptionsPage and ns.ShownOptionsPage()))
-	end
 	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
 end
 

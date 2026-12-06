@@ -321,20 +321,13 @@ else
 end
 Open("")
 local main = ns.settingsCanvases and ns.settingsCanvases.Cinematic
-local themeLink = main and main.content and main.content.themeLink
-if not themeLink then
-	for _, canvas in pairs(ns.settingsCanvases or {}) do
-		if canvas.content and canvas.content.themeLink then themeLink = canvas.content.themeLink end
-	end
+-- (No Theme button on the Cinematic page since 2026-12-06, the user: "hide
+-- the theme link on the main setting page".)
+local themeLink = ns.themeLinkButton or (main and main.content and main.content.themeLink)
+for _, canvas in pairs(ns.settingsCanvases or {}) do
+	if canvas.content and canvas.content.themeLink then themeLink = canvas.content.themeLink end
 end
-Check(themeLink ~= nil, "the Cinematic page has a Theme button")
-if themeLink then
-	if ns.RefreshOptions then ns.RefreshOptions() end
-	local text = themeLink:GetText() or ""
-	Check(text:find("»") ~= nil and text ~= "", "it names the theme: " .. text)
-	local ok, err = pcall(themeLink:GetScript("OnClick"), themeLink, "LeftButton")
-	Check(ok, "a click opens Themes" .. (ok and "" or (": " .. tostring(err))))
-end
+Check(themeLink == nil, "the Cinematic page has no Theme button")
 
 -- Quality of Life (2026-12-05): Wheels a band of it, its own hub (a second
 -- line in the left list) gone; the old name Wheels opens the Master Wheel. The
