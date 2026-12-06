@@ -173,14 +173,48 @@ def summarize_samples(samples):
     def pct(p):
         return vals_sorted[min(len(vals_sorted) - 1, int(len(vals_sorted) * p))]
 
+    at = samples.get("at") or []
+    doing = samples.get("doing") or []
+    app = samples.get("app") or []
     by_state = {}
+    by_doing = {}
+    seconds = []
     for i, v in enumerate(addon):
         if not isinstance(v, (int, float)):
             continue
         s = state[i] if i < len(state) else None
         by_state.setdefault(str(s), []).append(v)
-    return {"count": len(vals), "mean": sum(vals) / len(vals), "p50": pct(0.5), "p90": pct(0.9), "p99": pct(0.99),
-            "max": vals_sorted[-1], "by_state": {k: sum(v) / len(v) for k, v in by_state.items()}}
+        d = doing[i] if i < len(doing) and isinstance(doing[i], (int, float)) else None
+        a = app[i] if i < len(app) and isinstance(app[i], (int, float)) else None
+        # (Each second kept: its time, ms a frame, the frame's ms, state, what you did. ProfilerPage.lua's
+        # sampleDoing since 2026-12-06: moved 1, turned the camera 2, jumped 4, added up.)
+        seconds.append([at[i] if i < len(at) else None, round(v, 4), round(a, 3) if a is not None else None, s, d])
+        if s == 2 and d is not None:
+            by_doing.setdefault(doing_word(d), []).append(v)
+    out = {"count": len(vals), "mean": sum(vals) / len(vals), "p50": pct(0.5), "p90": pct(0.9), "p99": pct(0.99),
+           "max": vals_sorted[-1], "by_state": {k: sum(v) / len(v) for k, v in by_state.items()}, "seconds": seconds}
+    if by_doing:
+        out["by_doing"] = {k: {"n": len(v), "mean": sum(v) / len(v), "p90": sorted(v)[min(len(v) - 1, int(len(v) * 0.9))],
+                               "max": max(v)} for k, v in by_doing.items()}
+    return out
+
+
+DOING_ORDER = ("standing", "moving", "turning", "jumping")
+
+
+def doing_word(d):
+    """A second's doing (ProfilerPage.lua DoingWord), the busiest first."""
+    d = int(d or 0)
+    if d >= 4:
+        return "jumping"
+    if d >= 2:
+        return "turning"
+    if d >= 1:
+        return "moving"
+    return "standing"
+
+
+STATE_NAMES = {1: "normal UI", 2: "CineMode", 3: "in a fight", 4: "settings open"}
 
 
 START_RE = re.compile(r"cmd: /cine profiler(?! stop)|(Detailed )?CPU recording for \d+ seconds")
@@ -1033,12 +1067,36 @@ def report(rec, res, cov_missing, top):
     if smp:
         add("- Per-second graph (%d s): mean %.3f, p90 %.3f, p99 %.3f, max %.3f ms a frame." % (
             smp["count"], smp["mean"], smp["p90"], smp["p99"], smp["max"]))
+        # (By what you did, CineMode out of fights: the walk and turn against standing, 2026-12-06.)
+        by_doing = smp.get("by_doing") or {}
+        if by_doing:
+            add("- By what you did (CineMode, out of fights; each second's game figure, ms a frame):")
+            for word in DOING_ORDER:
+                d = by_doing.get(word)
+                if d:
+                    add("    - %s: %d s, mean %.3f, p90 %.3f, worst %.3f" % (word, d["n"], d["mean"], d["p90"], d["max"]))
+        else:
+            add("- By what you did: not in this recording (ProfilerPage.lua marks it since 2026-12-06).")
+        # (The worst seconds with their time: in the recording's window or before it, and what was going on.)
+        secs = [x for x in (smp.get("seconds") or []) if isinstance(x[1], (int, float))]
+        fin, length = rec.get("finished"), rec.get("seconds") or 0
+        if secs and secs[0][0] is not None:
+            add("- Worst seconds (the game's figure, ms a frame):")
+            for x in sorted(secs, key=lambda x: -x[1])[:6]:
+                t = x[0]
+                inside = (fin is not None and t is not None and fin - length - 1 <= t <= fin + 1)
+                fps = (" %.0f fps," % (1000.0 / x[2])) if x[2] else ""
+                add("    - %s: %.3f,%s %s, %s, %s" % (
+                    time.strftime("%H:%M:%S", time.localtime(int(t))) if t else "?", x[1], fps,
+                    STATE_NAMES.get(x[3], str(x[3])), doing_word(x[4]) if x[4] is not None else "doing not marked",
+                    "in the recording" if inside else "outside the recording"))
     if rec.get("digest"):
         add("")
         add("Digest:")
         add("")
-        for line in rec["digest"][:5]:
-            add("    " + str(line))
+        for line in rec["digest"]:
+            if not str(line).startswith("minute "):
+                add("    " + str(line))
     add("")
     add("## Biggest issues")
     add("")

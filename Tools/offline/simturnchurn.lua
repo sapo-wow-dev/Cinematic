@@ -141,6 +141,26 @@ addWatch:SetScript("OnEvent", function()
 		framesWithAdd, lastAddFrame = framesWithAdd + 1, bench.count.frames
 	end
 end)
+-- (The main tick and the Enemies in ~30 yd fade woken by plates coming and going, 2026-12-06: every one
+-- woke both; now the tick only for a plate the plates pass takes (ns.plates.WakeFor), the fade only for
+-- an enemy plate. SIM_OLD=1 plays it on the old ways (ns.perfOld) for the numbers to compare.)
+local plateWakes = { tick = 0, near = 0 }
+local NoteWake = ns.NoteLoopWake
+ns.NoteLoopWake = function(label, why)
+	if bench.counting and (why == "NAME_PLATE_UNIT_ADDED" or why == "NAME_PLATE_UNIT_REMOVED") then
+		if label == "Update tick" then plateWakes.tick = plateWakes.tick + 1 end
+		if label == "Enemies in yd fade" then plateWakes.near = plateWakes.near + 1 end
+	end
+	return NoteWake(label, why)
+end
+local listReads = 0
+local NearSync = ns.plates.NearSync
+ns.plates.NearSync = function(...)
+	if bench.counting then listReads = listReads + 1 end
+	return NearSync(...)
+end
+local simOld = os and os.getenv and os.getenv("SIM_OLD") == "1"
+if simOld then ns.perfOld = { plateTickWake = true, nearEvents = true } end
 bench:Play(scenario, { profile = nil, plain = false })
 
 local frames, seconds = math.max(bench.count.frames, 1), bench:Seconds()
@@ -165,6 +185,12 @@ local function Made(pattern)
 end
 local plateAdds = bench.count.events and bench.count.events.NAME_PLATE_UNIT_ADDED or 0
 print(("played %.0f s, %d frames, %d plates given a unit"):format(seconds, frames, plateAdds))
+print(("%s: the tick woken by a plate %.2f a second, the near fade %.2f, its whole plate list read %.2f"):format(
+	simOld and "OLD ways" or "now", plateWakes.tick / seconds, plateWakes.near / seconds, listReads / seconds))
+Check("main tick: woken by a plate coming or going under 1 a second (old: every one asleep)",
+	simOld or plateWakes.tick / seconds < 1, ("%.2f a second"):format(plateWakes.tick / seconds))
+Check("near fade: its whole plate list read under 1 a second turning (old: on every plate come or gone)",
+	simOld or listReads / seconds < 1, ("%.2f a second"):format(listReads / seconds))
 
 -- Plate layout: a plate seen before isn't laid out by the added event (the game's pass has, or the flush
 -- will), and the event makes nothing for it. (A plate's first sight hooks it: ~64 KB once, both versions.)
@@ -233,7 +259,7 @@ Check("plates pass: names rows worked out under 3 a frame (old 5.0: asked again 
 -- What still wakes it at once (ns.plates.WakeFor), asked straight: the target's, focus's and the mouse's
 -- plates, the Mouseover rows and mouse words, the elite words no more than every ELITE_WAKE, Duel Vision's
 -- scan when due.
-local WakeFor = ns.plates.WakeFor
+local WakeFor = ns.plates.WakeForNow or ns.plates.WakeFor -- (the answer itself: WakeFor keeps it a frame)
 Check("plates pass: ns.plates.WakeFor is there", type(WakeFor) == "function")
 if type(WakeFor) == "function" then
 	local duels = UpvalueOf(WakeFor, "duels")

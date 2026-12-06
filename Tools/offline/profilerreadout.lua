@@ -9,7 +9,7 @@
 -- luacheck: push ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
 local tickers = {}
-local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
 	C_Timer.NewTicker = function(every, fn)
 		tickers[#tickers + 1] = { every = every, fn = fn }
 		return { Cancel = function() end }
@@ -100,4 +100,38 @@ end
 local off, on = KB(false, 200), KB(true, 200)
 print(("(a sample: %.3f KB with the readout off, %.3f KB on)"):format(off, on))
 Check(on - off < 0.5, ("the readout adds %.3f KB a second (under 0.5)"):format(on - off))
+-- What you did each second (2026-12-06, /perf: "why does it jump moving and
+-- turning in a city?"): standing 0, moved 1, turned the camera 2, jumped 4,
+-- added up, saved with each sample, and the digest's CineMode line by each.
+do
+	local looking = false
+	IsMouselooking = function() return looking end -- luacheck: ignore 121
+	ns.lastCinematic, ns.playerMoving = true, false
+	sample() -- (marks cleared)
+	sample() -- standing
+	wow.Fire("PLAYER_STARTED_MOVING")
+	sample() -- moved
+	wow.Fire("PLAYER_STOPPED_MOVING")
+	ns.playerMoving = false
+	looking = true
+	sample() -- turned (the mouse turning the camera)
+	looking = false
+	local jumps = type(JumpOrAscendStart) == "function"
+	if jumps then JumpOrAscendStart() end
+	sample() -- jumped (the game's hooked jump), or standing with no jump in the stand-in
+	-- (The stand-in's addon count is a stub: none, for the save's addon list.)
+	if C_AddOns then C_AddOns.GetNumAddOns = function() return 0 end end -- luacheck: ignore 122
+	GetNumAddOns = function() return 0 end -- luacheck: ignore 121
+	wow.Fire("PLAYER_LOGOUT")
+	for _, w in ipairs(wow.warnings) do if w:find("LOGOUT") then print("  warn " .. w) end end
+	local saved = CinematicDB and CinematicDB.profiler
+	local doing = saved and saved.samples and saved.samples.doing or {}
+	local n = #doing
+	local got = ("%s,%s,%s,%s"):format(tostring(doing[n - 3]), tostring(doing[n - 2]), tostring(doing[n - 1]), tostring(doing[n]))
+	local want = jumps and "0,1,2,4" or "0,1,2,0"
+	Check(got == want, ("each second's doing saved: standing, moved, turned, jumped = %s (want %s)"):format(got, want))
+	local digest = saved and table.concat(saved.digest or {}, " | ") or ""
+	Check(digest:find("CineMode moving:", 1, true) ~= nil and digest:find("CineMode turning:", 1, true) ~= nil,
+		"the digest has a CineMode line by what you did")
+end
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

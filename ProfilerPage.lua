@@ -31,6 +31,14 @@ local STATES = {
 
 -- The samples: parallel rings (no table a sample), head the newest.
 local addonMs, appMs, allMs, sampleState, sampleCam, sampleAt = {}, {}, {}, {}, {}, {}
+-- What you did in each second (sampleDoing): moved 1, turned the camera 2,
+-- jumped 4, added up; 0 standing. The CPU read by it, /perf 2026-12-06 ("why
+-- does it jump moving and turning in a city?": the recording couldn't say
+-- what was standing and what moving). Marked by the game's events and hooks
+-- as they come (a boolean set each), read once a second by the sampler.
+local sampleDoing = {}
+local DOING_MOVED, DOING_TURNED, DOING_JUMPED = 1, 2, 4
+local doingSince = { moved = false, jumped = false, turned = false, turnHeld = false, at = 0 }
 local head, count = 0, 0
 
 local function SettingsOpen()
@@ -55,16 +63,61 @@ end
 
 local onSample -- (the page's redraw while it's shown)
 
-local function Push(addon, app, all, state, cam, at)
+local function Push(addon, app, all, state, cam, at, doing)
 	head = head % HISTORY + 1
 	count = math.min(count + 1, HISTORY)
 	addonMs[head], appMs[head], allMs[head] = addon, app, all
-	sampleState[head], sampleCam[head], sampleAt[head] = state, cam, at
+	sampleState[head], sampleCam[head], sampleAt[head], sampleDoing[head] = state, cam, at, doing or 0
+end
+-- What you did since the last sample (DOING_*), marks cleared for the next.
+-- Turning: the camera turned since (a view key or a camera's MoveViewLeft or
+-- Right held: their start and stop hooked; any camera input, ns.GetLastCameraInput)
+-- or now (mouselook, the mouse held on the camera, ns.IsMouseOnCamera).
+local function DoingNow()
+	local now = GetTime()
+	local moved = doingSince.moved or ns.playerMoving
+	local last = ns.GetLastCameraInput and ns.GetLastCameraInput()
+	local turned = doingSince.turned or doingSince.turnHeld or (IsMouselooking and IsMouselooking())
+		or (ns.IsMouseOnCamera and ns.IsMouseOnCamera()) or (type(last) == "number" and last >= doingSince.at)
+	local doing = (moved and DOING_MOVED or 0) + (turned and DOING_TURNED or 0) + (doingSince.jumped and DOING_JUMPED or 0)
+	doingSince.moved, doingSince.jumped, doingSince.turned, doingSince.at = false, false, false, now
+	return doing
+end
+do
+	local watch = CreateFrame("Frame")
+	watch:RegisterEvent("PLAYER_STARTED_MOVING")
+	watch:SetScript("OnEvent", function() doingSince.moved = true end)
+	if JumpOrAscendStart then
+		hooksecurefunc("JumpOrAscendStart", function() doingSince.jumped = true end)
+	end
+	local function TurnOn() doingSince.turned, doingSince.turnHeld = true, true end
+	local function TurnOff() doingSince.turnHeld = false end
+	for _, name in ipairs({ "MoveViewLeftStart", "MoveViewRightStart" }) do
+		if _G[name] then hooksecurefunc(name, TurnOn) end
+	end
+	for _, name in ipairs({ "MoveViewLeftStop", "MoveViewRightStop" }) do
+		if _G[name] then hooksecurefunc(name, TurnOff) end
+	end
+end
+-- A second's doing as one word, the busiest first: jumping, turning, moving, standing.
+local DOING_WORDS = { "standing", "moving", "turning", "jumping" }
+local function DoingWord(doing)
+	doing = doing or 0
+	if doing >= DOING_JUMPED then return 4 end
+	if doing >= DOING_TURNED then return 3 end
+	if doing >= DOING_MOVED then return 2 end
+	return 1
 end
 
 -- The i-th newest sample's ring slot (1 = the newest).
 local function Slot(i)
 	return (head - i) % HISTORY + 1
+end
+-- (For /cine debug perf city1206: the marks so far, and the i-th newest
+-- sample's doing (1 = the newest), nil past the samples kept.)
+function ns.ProfilerDoing(i)
+	i = i or 1
+	return doingSince, i <= count and (sampleDoing[Slot(i)] or 0) or nil
 end
 
 local function Share(addon, app)
@@ -93,7 +146,8 @@ local function Restore()
 		for i = 1, #samples.addon do
 			if Sensible(samples.addon[i], samples.app[i]) then
 				Push(samples.addon[i], samples.app[i], samples.all[i] or 0, samples.state[i] or STATE_NORMAL,
-					samples.cam[i] ~= "none" and samples.cam[i] or nil, samples.at[i] or 0)
+					samples.cam[i] ~= "none" and samples.cam[i] or nil, samples.at[i] or 0,
+					type(samples.doing) == "table" and samples.doing[i] or 0)
 			end
 		end
 	end
@@ -109,6 +163,9 @@ local function Digest()
 	end
 	local addon, app, all = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
 	local seconds = { 0, 0, 0, 0 }
+	-- (By what you did, in CineMode and out of fights only: the city's walk
+	-- and turn against standing, fights and the settings apart.)
+	local doAddon, doApp, doSeconds, doPeak = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
 	local minute, minuteAddon, minuteApp, minuteStates
 	local minutes = {}
 	local function EndMinute()
@@ -122,6 +179,12 @@ local function Digest()
 		local state = sampleState[slot]
 		addon[state], app[state] = addon[state] + addonMs[slot], app[state] + appMs[slot]
 		all[state], seconds[state] = all[state] + allMs[slot], seconds[state] + 1
+		if state == STATE_CINE then
+			local word = DoingWord(sampleDoing[slot])
+			doAddon[word], doApp[word], doSeconds[word] = doAddon[word] + addonMs[slot], doApp[word] + appMs[slot],
+				doSeconds[word] + 1
+			if addonMs[slot] > doPeak[word] then doPeak[word] = addonMs[slot] end
+		end
 		local at = math.floor((sampleAt[slot] or 0) / 60)
 		if at ~= minute then
 			EndMinute()
@@ -149,6 +212,13 @@ local function Digest()
 			Add("%s: %.1f%% (%.3f ms a frame, %.1f fps), %d s", STATES[state][1], Share(addon[state], app[state]),
 				addon[state] / seconds[state], app[state] > 0 and seconds[state] * 1000 / app[state] or 0,
 				seconds[state])
+		end
+	end
+	for word = 1, #DOING_WORDS do
+		if doSeconds[word] > 0 then
+			Add("CineMode %s: %.1f%% (%.3f ms a frame, worst second %.3f, %.1f fps), %d s", DOING_WORDS[word],
+				Share(doAddon[word], doApp[word]), doAddon[word] / doSeconds[word], doPeak[word],
+				doApp[word] > 0 and doSeconds[word] * 1000 / doApp[word] or 0, doSeconds[word])
 		end
 	end
 	for _, line in ipairs(minutes) do
@@ -269,16 +339,17 @@ local function Save()
 	if not restored then
 		Restore() -- (a reload within a second of logging in: keep what was there)
 	end
-	local samples = { addon = {}, app = {}, all = {}, state = {}, cam = {}, at = {} }
+	local samples = { addon = {}, app = {}, all = {}, state = {}, cam = {}, at = {}, doing = {} }
 	for i = count, 1, -1 do
 		local slot = Slot(i)
 		local n = #samples.addon + 1
 		samples.addon[n], samples.app[n], samples.all[n] = addonMs[slot], appMs[slot], allMs[slot]
 		samples.state[n], samples.cam[n] = sampleState[slot], tostring(sampleCam[slot] or "none")
-		samples.at[n] = sampleAt[slot]
+		samples.at[n], samples.doing[n] = sampleAt[slot], sampleDoing[slot] or 0
 	end
 	CinematicDB.profiler = { samples = samples, digest = Digest(), addons = AddonLines(), last = ns.lastProfile,
-		states = { STATES[1][1], STATES[2][1], STATES[3][1], STATES[4][1] } }
+		states = { STATES[1][1], STATES[2][1], STATES[3][1], STATES[4][1] },
+		doings = { "moved", "turned the camera", "jumped", bits = { DOING_MOVED, DOING_TURNED, DOING_JUMPED } } }
 end
 
 local saver = CreateFrame("Frame")
@@ -372,7 +443,7 @@ local function Sample()
 		return
 	end
 	local all = metric("overall", "RecentAverageTime") or 0
-	Push(addon, app, all, CurrentState(), ns.activeCam, time())
+	Push(addon, app, all, CurrentState(), ns.activeCam, time(), DoingNow())
 	if ShowReadout() then
 		WriteReadout(addon, all, app)
 	end
@@ -520,7 +591,7 @@ end
 -- (The game's own figures for each addon are its own: they start again only
 -- when it does.)
 local function ClearData()
-	for _, list in ipairs({ addonMs, appMs, allMs, sampleState, sampleCam, sampleAt }) do
+	for _, list in ipairs({ addonMs, appMs, allMs, sampleState, sampleCam, sampleAt, sampleDoing }) do
 		wipe(list)
 	end
 	head, count = 0, 0

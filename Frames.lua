@@ -5998,7 +5998,13 @@ do
 		-- (dead: by event, ns.AddEventFact.)
 		facts.indoors = Want("indoors") and IsIndoors and ns.Flag(IsIndoors()) and true or false
 		-- (Moving, auto-run and RP walk: as Core.lua follows them, the game has no API for them.)
-		local moving = ns.playerMoving and not facts.taxi and true or false
+		-- (Only when a rule goes by it (moving, auto-run, RP walk; Inspect and the
+		-- editor ask for all): read anyway, each step or stop moved the stamp, so
+		-- the combat list was worked out again (~1 ms) and the names rows asked
+		-- again with no rule naming it, /perf 2026-12-06. ns.perfOld.movingFact:
+		-- always, as before.)
+		local moving = (Want("moving") or Want("rpwalk") or Want("autorun") or (ns.perfOld and ns.perfOld.movingFact))
+			and ns.playerMoving and not facts.taxi and true or false
 		local rpWalk = moving and (Want("rpwalk") or Want("autorun")) and ns.IsRPWalking ~= nil and ns.IsRPWalking()
 			and true or false
 		facts.moving, facts.rpwalk = moving, rpWalk
@@ -15643,7 +15649,15 @@ function ns.UpdateFrames(cinematic, elapsed)
 		-- brought up to date the probe's way, not asked afresh. Calm passes
 		-- come ~1 s apart, so it was nearly every one, ~0.78 ms, /perf
 		-- 2026-12-04. ns.perfOld.hoverAged: asked afresh.)
-		if same and not still and mouse.focus == focus and not (ns.perfOld and ns.perfOld.hoverAged) then
+		-- (And the mouse moved since, over the same frame: the probe's way handles
+		-- a moved cursor (the mouse-move probe is it), Tools/offline/hoverbox.lua.
+		-- Passes come ~3 s apart moving about, the cursor rarely where it was:
+		-- every faded frame asked afresh, ~0.5 ms, the hover part of 9 of the 46
+		-- frames over 5 ms turning in a city, /perf 2026-12-06.
+		-- ns.perfOld.hoverMoved: only with the mouse where it was, as before.)
+		local aged = same
+		if not aged and mouse.x ~= nil and not (ns.perfOld and ns.perfOld.hoverMoved) then aged = true end
+		if aged and not still and mouse.focus == focus and not (ns.perfOld and ns.perfOld.hoverAged) then
 			tickTables.ProbeAged(now, focus, x, y)
 			mouse.x, mouse.y, mouse.at = x, y, now
 			still = true

@@ -17,6 +17,10 @@
 -- the yards are looked at on a timer, only with an enemy plate up. What
 -- the plates look like is the same as before. Old code: ns.perfOld.nearList
 -- (the "old" dimension; on code from before it, the same as old=no).
+-- old=events: ns.perfOld.nearEvents, the list read again on every plate
+-- come or gone (before 2026-12-06); old=no keeps it from the events alone.
+-- phase churn: a friendly plate added and removed five times (turning the
+-- camera in a city): no list read, the loop not woken (/perf 2026-12-06).
 
 local client = arg and arg[1] or "forever"
 local now, locked = 1000, false
@@ -136,12 +140,12 @@ Matrix.Run({
 	name = "near-list",
 	fixed = { client = client },
 	dims = {
-		{ "old", { "no", "yes" } },
+		{ "old", { "no", "events", "yes" } },
 		{ "plates", { "none", "friends", "npc", "mixed" } },
-		{ "phase", { "rest", "added", "removed", "sides", "zone" } },
+		{ "phase", { "rest", "added", "removed", "sides", "zone", "churn" } },
 	},
 	cell = function(c)
-		ns.perfOld = c.old == "yes" and { nearList = true } or nil
+		ns.perfOld = c.old == "yes" and { nearList = true } or c.old == "events" and { nearEvents = true } or nil
 		for _, kind in ipairs(ns.PLATE_KINDS) do
 			db["plateCombat" .. kind], db["plateAlways" .. kind], db["plateGroup" .. kind] = false, false, false
 			db["plateInWorld" .. kind], db["plateCinematic" .. kind] = false, false
@@ -178,6 +182,13 @@ Matrix.Run({
 				units.nameplate4.friend = true
 				wow.Fire("UNIT_FACTION", "nameplate4")
 			end
+		elseif c.phase == "churn" then
+			for _ = 1, 5 do
+				Add("nameplate6", { friend = true, player = true, yards = 10 })
+				Run(0.1)
+				Remove("nameplate6")
+				Run(0.1)
+			end
 		elseif c.phase == "zone" then
 			-- (The fade's own handler only: the rest of the stand-in world
 			-- can't take a whole new place.)
@@ -204,46 +215,81 @@ Matrix.Run({
 		-- per plate change, not each look (lists 9-10 -> 1-2 a cell); with no
 		-- enemy plate up (friends; npc removed) the loop asleep, not looking;
 		-- sides worked out once a plate, not each look. lists= and sides=
-		-- count other files' asks too: the plates' own pass.)
+		-- count other files' asks too: the plates' own pass. 2026-12-06: the
+		-- list read on no plate event at all (old=events: once each), a
+		-- friendly plate's churn leaving the loop asleep; sides= re-pinned
+		-- after 8efa0c18's kind read once a check, the alphas the same.)
 		{ "old=no plates=none phase=rest", "no plates lists=1 sides=0 loop=asleep" },
-		{ "old=no plates=none phase=added", "6=1.00 lists=1 sides=5 loop=fading" },
+		{ "old=no plates=none phase=added", "6=1.00 lists=0 sides=3 loop=fading" },
 		{ "old=no plates=none phase=removed", "no plates lists=1 sides=0 loop=asleep" },
 		{ "old=no plates=none phase=sides", "no plates lists=1 sides=0 loop=asleep" },
 		{ "old=no plates=none phase=zone", "no plates lists=2 sides=0 loop=asleep" },
+		{ "old=no plates=none phase=churn", "no plates lists=1 sides=5 loop=asleep" },
 		{ "old=no plates=friends phase=rest", "1=0.00,2=0.00,3=0.00 lists=1 sides=3 loop=asleep" },
-		{ "old=no plates=friends phase=added", "1=0.00,2=0.00,3=0.00,6=1.00 lists=1 sides=8 loop=fading" },
+		{ "old=no plates=friends phase=added", "1=0.00,2=0.00,3=0.00,6=1.00 lists=0 sides=6 loop=fading" },
 		{ "old=no plates=friends phase=removed", "1=0.00,2=0.00,3=0.00 lists=1 sides=3 loop=asleep" },
 		{ "old=no plates=friends phase=sides", "1=0.00,2=0.00,3=0.00 lists=1 sides=3 loop=asleep" },
 		{ "old=no plates=friends phase=zone", "1=0.00,2=0.00,3=0.00 lists=2 sides=3 loop=asleep" },
+		{ "old=no plates=friends phase=churn", "1=0.00,2=0.00,3=0.00 lists=2 sides=8 loop=asleep" },
 		{ "old=no plates=npc phase=rest", "1=0.00,2=0.00,3=0.00,4=1.00 lists=1 sides=4 loop=looks" },
-		{ "old=no plates=npc phase=added", "1=0.00,2=0.00,3=0.00,4=1.00,6=1.00 lists=1 sides=9 loop=fading" },
-		{ "old=no plates=npc phase=removed", "1=0.00,2=0.00,3=0.00 lists=1 sides=3 loop=asleep" },
-		{ "old=no plates=npc phase=sides", "1=0.00,2=0.00,3=0.00,4=0.00 lists=2 sides=16 loop=fading" },
+		{ "old=no plates=npc phase=added", "1=0.00,2=0.00,3=0.00,4=1.00,6=1.00 lists=0 sides=7 loop=fading" },
+		{ "old=no plates=npc phase=removed", "1=0.00,2=0.00,3=0.00 lists=0 sides=3 loop=asleep" },
+		{ "old=no plates=npc phase=sides", "1=0.00,2=0.00,3=0.00,4=0.00 lists=2 sides=8 loop=fading" },
 		{ "old=no plates=npc phase=zone", "1=0.00,2=0.00,3=0.00,4=1.00 lists=2 sides=5 loop=looks" },
+		{ "old=no plates=npc phase=churn", "1=0.00,2=0.00,3=0.00,4=1.00 lists=2 sides=9 loop=fading" },
 		{ "old=no plates=mixed phase=rest", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00 lists=1 sides=5 loop=looks" },
-		{ "old=no plates=mixed phase=added", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00,6=1.00 lists=1 sides=10 loop=fading" },
-		{ "old=no plates=mixed phase=removed", "1=0.00,2=0.00,3=0.00,5=0.00 lists=1 sides=4 loop=looks" },
-		{ "old=no plates=mixed phase=sides", "1=0.00,2=0.00,3=0.00,4=0.00,5=0.00 lists=2 sides=20 loop=fading" },
+		{ "old=no plates=mixed phase=added", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00,6=1.00 lists=0 sides=8 loop=fading" },
+		{ "old=no plates=mixed phase=removed", "1=0.00,2=0.00,3=0.00,5=0.00 lists=0 sides=4 loop=looks" },
+		{ "old=no plates=mixed phase=sides", "1=0.00,2=0.00,3=0.00,4=0.00,5=0.00 lists=2 sides=10 loop=fading" },
 		{ "old=no plates=mixed phase=zone", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00 lists=2 sides=7 loop=looks" },
+		{ "old=no plates=mixed phase=churn", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00 lists=2 sides=10 loop=fading" },
+		{ "old=events plates=none phase=rest", "no plates lists=1 sides=0 loop=asleep" },
+		{ "old=events plates=none phase=added", "6=1.00 lists=1 sides=3 loop=fading" },
+		{ "old=events plates=none phase=removed", "no plates lists=1 sides=0 loop=asleep" },
+		{ "old=events plates=none phase=sides", "no plates lists=1 sides=0 loop=asleep" },
+		{ "old=events plates=none phase=zone", "no plates lists=2 sides=0 loop=asleep" },
+		{ "old=events plates=none phase=churn", "no plates lists=6 sides=5 loop=looks" },
+		{ "old=events plates=friends phase=rest", "1=0.00,2=0.00,3=0.00 lists=1 sides=3 loop=asleep" },
+		{ "old=events plates=friends phase=added", "1=0.00,2=0.00,3=0.00,6=1.00 lists=1 sides=6 loop=fading" },
+		{ "old=events plates=friends phase=removed", "1=0.00,2=0.00,3=0.00 lists=1 sides=3 loop=asleep" },
+		{ "old=events plates=friends phase=sides", "1=0.00,2=0.00,3=0.00 lists=1 sides=3 loop=asleep" },
+		{ "old=events plates=friends phase=zone", "1=0.00,2=0.00,3=0.00 lists=2 sides=3 loop=asleep" },
+		{ "old=events plates=friends phase=churn", "1=0.00,2=0.00,3=0.00 lists=7 sides=8 loop=looks" },
+		{ "old=events plates=npc phase=rest", "1=0.00,2=0.00,3=0.00,4=1.00 lists=1 sides=4 loop=looks" },
+		{ "old=events plates=npc phase=added", "1=0.00,2=0.00,3=0.00,4=1.00,6=1.00 lists=1 sides=7 loop=fading" },
+		{ "old=events plates=npc phase=removed", "1=0.00,2=0.00,3=0.00 lists=1 sides=3 loop=asleep" },
+		{ "old=events plates=npc phase=sides", "1=0.00,2=0.00,3=0.00,4=0.00 lists=2 sides=8 loop=fading" },
+		{ "old=events plates=npc phase=zone", "1=0.00,2=0.00,3=0.00,4=1.00 lists=2 sides=5 loop=looks" },
+		{ "old=events plates=npc phase=churn", "1=0.00,2=0.00,3=0.00,4=1.00 lists=8 sides=9 loop=fading" },
+		{ "old=events plates=mixed phase=rest", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00 lists=1 sides=5 loop=looks" },
+		{ "old=events plates=mixed phase=added", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00,6=1.00 lists=1 sides=8 loop=fading" },
+		{ "old=events plates=mixed phase=removed", "1=0.00,2=0.00,3=0.00,5=0.00 lists=1 sides=4 loop=looks" },
+		{ "old=events plates=mixed phase=sides", "1=0.00,2=0.00,3=0.00,4=0.00,5=0.00 lists=2 sides=10 loop=fading" },
+		{ "old=events plates=mixed phase=zone", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00 lists=2 sides=7 loop=looks" },
+		{ "old=events plates=mixed phase=churn", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00 lists=8 sides=10 loop=fading" },
 		{ "old=yes plates=none phase=rest", "no plates lists=1 sides=0 loop=asleep" },
-		{ "old=yes plates=none phase=added", "6=1.00 lists=10 sides=14 loop=fading" },
+		{ "old=yes plates=none phase=added", "6=1.00 lists=10 sides=12 loop=fading" },
 		{ "old=yes plates=none phase=removed", "no plates lists=1 sides=0 loop=asleep" },
 		{ "old=yes plates=none phase=sides", "no plates lists=1 sides=0 loop=asleep" },
 		{ "old=yes plates=none phase=zone", "no plates lists=1 sides=0 loop=asleep" },
+		{ "old=yes plates=none phase=churn", "no plates lists=11 sides=5 loop=looks" },
 		{ "old=yes plates=friends phase=rest", "1=0.00,2=0.00,3=0.00 lists=10 sides=3 loop=looks" },
-		{ "old=yes plates=friends phase=added", "1=0.00,2=0.00,3=0.00,6=1.00 lists=9 sides=16 loop=fading" },
+		{ "old=yes plates=friends phase=added", "1=0.00,2=0.00,3=0.00,6=1.00 lists=9 sides=14 loop=fading" },
 		{ "old=yes plates=friends phase=removed", "1=0.00,2=0.00,3=0.00 lists=10 sides=3 loop=looks" },
 		{ "old=yes plates=friends phase=sides", "1=0.00,2=0.00,3=0.00 lists=10 sides=3 loop=looks" },
 		{ "old=yes plates=friends phase=zone", "1=0.00,2=0.00,3=0.00 lists=10 sides=3 loop=looks" },
+		{ "old=yes plates=friends phase=churn", "1=0.00,2=0.00,3=0.00 lists=17 sides=8 loop=fading" },
 		{ "old=yes plates=npc phase=rest", "1=0.00,2=0.00,3=0.00,4=1.00 lists=10 sides=13 loop=looks" },
-		{ "old=yes plates=npc phase=added", "1=0.00,2=0.00,3=0.00,4=1.00,6=1.00 lists=9 sides=26 loop=fading" },
+		{ "old=yes plates=npc phase=added", "1=0.00,2=0.00,3=0.00,4=1.00,6=1.00 lists=9 sides=24 loop=fading" },
 		{ "old=yes plates=npc phase=removed", "1=0.00,2=0.00,3=0.00 lists=9 sides=3 loop=looks" },
-		{ "old=yes plates=npc phase=sides", "1=0.00,2=0.00,3=0.00,4=0.00 lists=10 sides=16 loop=fading" },
+		{ "old=yes plates=npc phase=sides", "1=0.00,2=0.00,3=0.00,4=0.00 lists=10 sides=8 loop=fading" },
 		{ "old=yes plates=npc phase=zone", "1=0.00,2=0.00,3=0.00,4=1.00 lists=10 sides=13 loop=looks" },
+		{ "old=yes plates=npc phase=churn", "1=0.00,2=0.00,3=0.00,4=1.00 lists=17 sides=24 loop=fading" },
 		{ "old=yes plates=mixed phase=rest", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00 lists=10 sides=23 loop=looks" },
-		{ "old=yes plates=mixed phase=added", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00,6=1.00 lists=9 sides=36 loop=fading" },
+		{ "old=yes plates=mixed phase=added", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00,6=1.00 lists=9 sides=34 loop=fading" },
 		{ "old=yes plates=mixed phase=removed", "1=0.00,2=0.00,3=0.00,5=0.00 lists=9 sides=13 loop=looks" },
-		{ "old=yes plates=mixed phase=sides", "1=0.00,2=0.00,3=0.00,4=0.00,5=0.00 lists=10 sides=29 loop=fading" },
+		{ "old=yes plates=mixed phase=sides", "1=0.00,2=0.00,3=0.00,4=0.00,5=0.00 lists=10 sides=19 loop=fading" },
 		{ "old=yes plates=mixed phase=zone", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00 lists=10 sides=23 loop=looks" },
+		{ "old=yes plates=mixed phase=churn", "1=0.00,2=0.00,3=0.00,4=1.00,5=0.00 lists=17 sides=40 loop=fading" },
 	},
 })

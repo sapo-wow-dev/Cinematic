@@ -389,4 +389,47 @@ do
 	shown[icons[5]:GetParent()] = false
 end
 
+-- The frames pass with the mouse moved since its last answers but over the same
+-- frame (2026-12-06): aged the probe's way too, not every faded frame asked
+-- afresh. Passes come ~3 s apart while you move about, the cursor rarely just
+-- where it was: ~0.5 ms a pass asked afresh, its 9 slowest frames in a city
+-- (/perf 2026-12-06). Answers as a pass left them at one point, the cursor
+-- moved to the next over the same frame (the world, a bar...), aged: every
+-- frame's answer right at the new point.
+do
+	local pairsSeen, wrong = 0, 0
+	for i = 1, #path - 1 do
+		local a, b = path[i], path[i + 1]
+		cx, cy = a[1], a[2]
+		focus = FocusAt()
+		local fa = focus ~= WorldFrame and focus or nil
+		cx, cy = b[1], b[2]
+		focus = FocusAt()
+		local fb = focus ~= WorldFrame and focus or nil
+		if fa == fb and (a[1] ~= b[1] or a[2] ~= b[2]) then
+			pairsSeen = pairsSeen + 1
+			cx, cy = a[1], a[2]
+			focus = FocusAt()
+			now = now + 0.25
+			local truth = Truth()
+			for k, entry in ipairs(managed) do entry.hoverWas = truth[k] end
+			tt.focus = fa
+			cx, cy = b[1], b[2]
+			focus = FocusAt()
+			now = now + 0.7
+			ns.HoverProbeAged(now, fb, cx, cy)
+			truth = Truth()
+			for k, entry in ipairs(managed) do
+				if entry.hoverWas ~= truth[k] then
+					wrong = wrong + 1
+					if wrong <= 3 then print(("  moved: %s kept %s, is %s at %.0f, %.0f"):format(entry.name,
+						tostring(entry.hoverWas), tostring(truth[k]), cx, cy)) end
+				end
+			end
+		end
+	end
+	Check(pairsSeen > 50 and wrong == 0, ("moved over the same frame, answers aged: every frame's answer right, %d moves")
+		:format(pairsSeen), ("%d wrong"):format(wrong))
+end
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

@@ -723,11 +723,17 @@ end
 
 -- fightStarting: called as a fight starts, just before combat lockdown.
 -- (Asked every tick, it sets them only as what they go by changes: CineMode,
--- a fight and its linger, Chat Cam's Ultra immersive, your target, the place;
--- and every half second (cvarsSeen.every) for the rest (a row's rule, a setting). A
--- fight starting, fightStarting, always.)
+-- a fight and its linger, Chat Cam's Ultra immersive, your target, the place,
+-- the rule facts (ns.factsGen: a row's rule; not ns.factsStamp, which
+-- carries each caller's tooltip words) and the settings (ns.settingsStamp);
+-- and every half second (cvarsSeen.every) for the rest, every 2 s (SLOW) with the
+-- "in case" checks slowed (ns.SlowChecks: settings closed, no Calm Timer, no
+-- preview). It re-decided every name row twice a second for the same answer,
+-- 0.25-0.5 ms each, in the slowest frames walking in a city, /perf 2026-12-06.
+-- (ns.perfOld.cvarsSlow: every half second, the stamps not asked, as before.)
+-- A fight starting, fightStarting, always.)
 -- (On ns: this file's main chunk is at Lua's 200 locals.)
-ns.cvarsSeen = { at = -math.huge, every = 0.5 }
+ns.cvarsSeen = { at = -math.huge, every = 0.5, SLOW = 2 }
 function ns.UpdateCVars(cinematic, fightStarting)
 	lastCinematic = cinematic
 	local inCombat = fightStarting or InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
@@ -738,11 +744,17 @@ function ns.UpdateCVars(cinematic, fightStarting)
 	local target = ns.Flag(UnitExists("target"))
 	local place = ns.GetPlaceType() or false
 	local seen = ns.cvarsSeen
+	local every, old = seen.every, ns.perfOld and ns.perfOld.cvarsSlow
+	if not old then
+		if seen.facts ~= ns.factsGen or seen.settings ~= ns.settingsStamp then every = 0 end
+		if every > 0 and ns.SlowChecks() then every = seen.SLOW end
+	end
 	if not fightStarting and seen.cinematic == (cinematic and true or false) and seen.inCombat == (inCombat and true or false)
 		and seen.immersive == immersive and seen.lingering == lingering and seen.target == target and seen.place == place
-		and seen.enabled == ns.db.enabled and now - seen.at < seen.every then
+		and seen.enabled == ns.db.enabled and now - seen.at < every then
 		return
 	end
+	seen.facts, seen.settings = ns.factsGen, ns.settingsStamp
 	seen.cinematic, seen.inCombat, seen.immersive, seen.lingering = cinematic and true or false, inCombat and true or false,
 		immersive, lingering
 	seen.target, seen.place, seen.enabled, seen.at = target, place, ns.db.enabled, now
@@ -3765,20 +3777,33 @@ ns.plates.nearEnemies, ns.plates.nearKinds, ns.plates.nearCount, ns.plates.nearS
 -- (nearSeen unit -> the sync it was last up at, nearSyncs: syncs so far.)
 ns.plates.nearSeen, ns.plates.nearSyncs = {}, 0
 local NEAR_KINDS = { EnemyNPCs = true, Enemies = true }
+-- One plate's kind for this row: EnemyNPCs or Enemies, false for a plate it
+-- never takes (friendly or your own), nil while the game won't say yet.
+-- (A unit the game plainly calls friendly left before its kind: PlateKind
+-- gives it Friends, FriendlyMinions or FriendlyNPCs, never a kind this row
+-- takes. Five game questions a plate five times a second, ~1100 a second
+-- among a city's friendly plates, /perf 2026-12-03.)
+function ns.plates.NearKind(unit, plate, own)
+	if plate == own then return false end
+	local okFriend, friend = pcall(UnitIsFriend, "player", unit)
+	if okFriend and Known(friend) and friend == true and not (ns.perfOld and ns.perfOld.nearAll) then
+		return false
+	end
+	local kind = PlateKind(unit)
+	if kind == nil then return nil end
+	return NEAR_KINDS[kind] and kind or false
+end
 function ns.plates.NearSync(oldList)
 	local p = ns.plates
 	local kinds, enemies = p.nearKinds, p.nearEnemies
 	wipe(enemies)
 	if oldList then wipe(kinds) end
-	-- (Your own plate asked once a sync, not once a plate; a unit the game
-	-- plainly calls friendly left before its kind: PlateKind gives it
-	-- Friends, FriendlyMinions or FriendlyNPCs, never a kind this row takes.
-	-- Five game questions a plate five times a second, ~1100 a second among
-	-- a city's friendly plates, /perf 2026-12-03.)
+	-- (Your own plate asked once a sync, not once a plate.)
 	local own
 	local list = C_NamePlate.GetNamePlates()
 	p.nearCount = #list
 	p.nearSyncs = p.nearSyncs + 1
+	if ns.profiling then ns.ProfileCount("near fade: whole plate list read") end
 	for _, plate in ipairs(list) do
 		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
 		if unit then
@@ -3786,22 +3811,9 @@ function ns.plates.NearSync(oldList)
 			local kind = kinds[unit]
 			if kind == nil then
 				if own == nil then own = PersonalPlate() or false end
-				if plate == own then
-					kind = false
-				else
-					local okFriend, friend = pcall(UnitIsFriend, "player", unit)
-					if okFriend and Known(friend) and friend == true and not (ns.perfOld and ns.perfOld.nearAll) then
-						kind = false
-					else
-						kind = PlateKind(unit)
-						if kind == nil then
-							-- (The game won't say yet: asked again at the next look, as before.)
-							p.nearSync = true
-						elseif not NEAR_KINDS[kind] then
-							kind = false
-						end
-					end
-				end
+				kind = p.NearKind(unit, plate, own)
+				-- (The game won't say yet: asked again at the next look, as before.)
+				if kind == nil then p.nearSync = true end
 				if kind ~= nil and not oldList then kinds[unit] = kind end
 			end
 			if kind then
@@ -3870,6 +3882,32 @@ ns.plates.nearFrame:SetScript("OnEvent", function(_, event, unit)
 	end
 	-- (A token handed to another unit starts from nothing.)
 	if unit then p.nearLevels[unit], p.nearPlates[unit], p.nearKinds[unit] = nil, nil, nil end
+	-- (The enemy list kept from the plate's own event: a plate gone is taken
+	-- out, a plate come is worked out alone, and only an enemy one wakes the
+	-- look. Every plate come or gone read the game's whole plate list again
+	-- (a new table, ~1.45 KB) and woke the look for any plate: turning in a
+	-- city, ~24 plates a second, 20 KB/s, /perf 2026-12-06. Still the whole
+	-- list: a kind the game won't say yet, the row off (its look then makes
+	-- it once, as before), a new place or a side change (above).
+	-- ns.perfOld.nearEvents: every plate event reads the list, as before.)
+	if unit and not p.nearOff and not (ns.perfOld and (ns.perfOld.nearEvents or ns.perfOld.nearList)) then
+		p.nearEnemies[unit] = nil
+		if event == "NAME_PLATE_UNIT_REMOVED" then return end
+		local plate = C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+		local kind = plate and p.NearKind(unit, plate, PersonalPlate())
+		if kind ~= nil then
+			p.nearKinds[unit] = kind
+			p.nearSeen[unit] = p.nearSyncs
+			if not kind then return end
+			p.nearEnemies[unit] = plate
+			if p.nearEmpty then
+				p.nearEmpty, p.nearAt = nil, 0
+				p.nearFrame:Show()
+				ns.NoteLoopWake("Enemies in yd fade", event)
+			end
+			return
+		end
+	end
 	p.nearSync = true
 	-- (Asleep with no enemy plate up: a plate added wakes the look at once.)
 	if event == "NAME_PLATE_UNIT_ADDED" and p.nearEmpty then
@@ -5535,7 +5573,7 @@ end
 ns.plates.WAKE_UNITS = { "target", "focus", "mouseover" }
 ns.plates.ELITE_WAKE = 0.25
 ns.plates.passAt = -math.huge -- (the last full pass: ns.UpdatePlates)
-function ns.plates.WakeFor(event, unit)
+function ns.plates.WakeForNow(event, unit)
 	local mouse = event == "UPDATE_MOUSEOVER_UNIT"
 	if not mouse and event ~= "NAME_PLATE_UNIT_ADDED" and event ~= "NAME_PLATE_UNIT_REMOVED" then
 		return true
@@ -5573,6 +5611,18 @@ function ns.plates.WakeFor(event, unit)
 	local hover = ns.plates.hover
 	return plate == targetFade.plate or plate == targetHidden.plate or leavingTargets[plate] ~= nil
 		or plate == hover.plate or hover.leaving[plate] ~= nil or duels.shown[plate] ~= nil
+end
+
+-- (The answer kept for its event, unit and frame: the plates' watcher above
+-- and the main tick's wake (Core.lua) both ask it of every plate come or
+-- gone. A few game questions each; no garbage.)
+ns.plates.wakeMemo = { at = -1 }
+function ns.plates.WakeFor(event, unit)
+	local memo, now = ns.plates.wakeMemo, GetTime()
+	if memo.at == now and memo.event == event and memo.unit == unit then return memo.answer end
+	local answer = ns.plates.WakeForNow(event, unit) and true or false
+	memo.at, memo.event, memo.unit, memo.answer = now, event, unit, answer
+	return answer
 end
 
 -- The plates a target or mouseover fade is on: your target's, the ones it

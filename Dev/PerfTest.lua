@@ -6812,8 +6812,225 @@ ns.TestKit.Define({
 				ns.ProfilerReadoutShow()
 				r:Verdict(not readout:IsShown(), "hidden at once when its switch goes off")
 			end },
+		-- The 2026-12-06 city fixes (Tools/perf/ledger.md row 57; the user's
+		-- recording 08:52: readout 1.3% standing, 3-5% moving, jumping and
+		-- turning in a city). The test turns the camera itself in short bursts
+		-- among a crowd of plates (the kit's crowd setup), new code against
+		-- the old ways (ns.perfOld, CITY_FIXES) window by window, alternated
+		-- so drift shows; then the same with pretend steps (ns.playerMoving
+		-- flipped every 0.3 s: the moving fact's stamp). Counts what each fix
+		-- cuts: the near fade's whole plate list read, the main tick woken by
+		-- a plate, the name settings re-decided, the facts stamp moved. Then
+		-- the Profiler's marks: a turning second marked turning, and your one
+		-- action (a step and a jump) marked moving and jumping.
+		{ key = "city1206", title = "the 12-06 city fixes: turning among plates old vs new, and the Profiler's moving marks "
+			.. "(in a city; at the end you walk a step and jump once)",
+			seconds = 45, say = "The test sets every kind of nameplate on (yours back after) and turns the camera by itself "
+				.. "in short bursts, about 25 s. Hands off till it asks you to walk a step and jump once.",
+			run = function(r)
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				if not (ns.plates and ns.plates.NearSync and ns.plates.WakeFor and ns.ProfilerDoing and ns.cvarsSeen) then
+					return r:Fail("the 12-06 code isn't loaded (ns.plates.NearSync / WakeFor, ns.ProfilerDoing, ns.cvarsSeen)")
+				end
+				r:Set("profilerPage", true) -- (the per-second sampler, and its doing marks)
+				local held = r:PlateSetup("crowd")
+				if not held then return r:Skip("the crowd plate setup didn't take (logged above)") end
+				turn.setup = "crowd"
+				local SPEED, SETTLE, MEASURE = 0.75, 0.8, 2.5
+				local CITY_FIXES = { nearEvents = true, plateTickWake = true, hoverMoved = true, movingFact = true,
+					cvarsSlow = true }
+				local used = ns.factsUsed or {}
+				local movingRule = used.moving or used.rpwalk or used.autorun or false
+				r:Log(("place %s (%s), plates up %d, fps %.0f, a rule names moving/auto-run/RP walk %s, slow checks %s"):format(
+					tostring(ns.GetPlaceType and ns.GetPlaceType()), GetSubZoneText() or "?",
+					C_NamePlate and #C_NamePlate.GetNamePlates() or 0, GetFramerate(), tostring(movingRule),
+					tostring(ns.SlowChecks and ns.SlowChecks())))
+				-- The counters, wrapped for a window (put back by putBack if cut short).
+				local function Count()
+					local c = { list = 0, tickPlate = 0, decides = 0, facts = 0, gen0 = ns.factsGen or 0, at = GetTime(),
+						near = ns.plates.NearSync, note = ns.NoteLoopWake, cvars = ns.UpdateCVars, ruleFacts = ns.RuleFacts }
+					turn.city = c
+					-- (How often the rule facts were worked out: run 1 (q042f) saw the
+					-- stamp still both ways, so a window with none can't judge the moving fact.)
+					ns.RuleFacts = function(...) c.facts = c.facts + 1 return c.ruleFacts(...) end
+					ns.plates.NearSync = function(...) c.list = c.list + 1 return c.near(...) end
+					ns.NoteLoopWake = function(label, why)
+						if label == "Update tick" and (why == "NAME_PLATE_UNIT_ADDED" or why == "NAME_PLATE_UNIT_REMOVED") then
+							c.tickPlate = c.tickPlate + 1
+						end
+						return c.note(label, why)
+					end
+					ns.UpdateCVars = function(...)
+						local was = ns.cvarsSeen.at
+						c.cvars(...)
+						if ns.cvarsSeen.at ~= was then c.decides = c.decides + 1 end
+					end
+					return c
+				end
+				local function Uncount(c)
+					ns.plates.NearSync, ns.NoteLoopWake, ns.UpdateCVars, ns.RuleFacts = c.near, c.note, c.cvars, c.ruleFacts
+					turn.city = nil
+					local seconds = math.max(0.1, GetTime() - c.at)
+					c.list, c.tickPlate, c.decides = c.list / seconds, c.tickPlate / seconds, c.decides / seconds
+					c.gen = ((ns.factsGen or 0) - c.gen0) / seconds
+					c.facts = c.facts / seconds
+				end
+				local way = "left"
+				local results = {}
+				local function Window(label, old, opts)
+					opts = opts or {}
+					if InCombatLockdown() then return nil end
+					ns.perfOld = old
+					held = r:PlateLine("before " .. label) and held
+					if not opts.still then
+						TurnCamera(way, SPEED)
+						way = way == "left" and "right" or "left"
+					end
+					r:Sleep(SETTLE)
+					local c = Count()
+					TurnStart()
+					local stop = GetTime() + MEASURE
+					local stepped = false
+					while GetTime() < stop do
+						if opts.steps then
+							stepped = not stepped
+							ns.playerMoving = stepped
+							if ns.WakeTick then ns.WakeTick(stepped and "PLAYER_STARTED_MOVING" or "PLAYER_STOPPED_MOVING") end
+							r:Sleep(0.3)
+						else
+							r:Sleep(MEASURE)
+						end
+					end
+					local f = TurnStop(r, label)
+					Uncount(c)
+					if opts.steps then ns.playerMoving = false end
+					local _, doing = ns.ProfilerDoing(1)
+					TurnCamera(nil)
+					ns.perfOld = nil
+					held = r:PlateLine("after " .. label) and held
+					r:Log(("%s: the near fade's whole plate list read %.2f a second; the main tick woken by a plate %.2f a "
+						.. "second; the name settings re-decided %.2f a second; the facts stamp moved %.2f a second (the facts worked out %.2f "
+						.. "a second); the Profiler's newest second marked %s"):format(label, c.list, c.tickPlate, c.decides,
+						c.gen, c.facts, tostring(doing)))
+					if f then
+						f.list, f.tickPlate, f.decides, f.gen, f.facts, f.doing = c.list, c.tickPlate, c.decides, c.gen,
+							c.facts, doing
+						results[#results + 1] = f
+					end
+					r:Sleep(0.6) -- (the turn's ease out)
+					return f
+				end
+				local still = Window("a still (control)", nil, { still = true })
+				local new1 = Window("b turning, new", nil)
+				local old1 = Window("c turning, old ways", CITY_FIXES)
+				local new2 = Window("d turning, new (again)", nil)
+				local old2 = Window("e turning, old ways (again)", CITY_FIXES)
+				local newSteps = Window("f turning with pretend steps, new", nil, { steps = true })
+				local oldSteps = Window("g turning with pretend steps, old ways", CITY_FIXES, { steps = true })
+				TurnCamera(nil)
+				if not (still and new1 and old1 and new2 and old2 and newSteps and oldSteps) then
+					r:PlateSetupEnd()
+					turn.setup = nil
+					return r:Skip("a fight cut the windows short")
+				end
+				local function Two(a, b, key) return (a[key] + b[key]) / 2 end
+				local newOurs, oldOurs = Two(new1, new2, "ours"), Two(old1, old2, "ours")
+				r:Log(("ANSWER turning among plates: us %.3f ms a frame new vs %.3f old ways (%+.3f; still %.3f); frame p95 "
+					.. "%.1f / %.1f new vs %.1f / %.1f old; our worst %.2f / %.2f new vs %.2f / %.2f old; garbage (every "
+					.. "addon) %.0f / %.0f KB a second new vs %.0f / %.0f old; plates come or gone %.1f a second"):format(
+					newOurs, oldOurs, newOurs - oldOurs, still.ours, new1.p95, new2.p95, old1.p95, old2.p95, new1.oursWorst,
+					new2.oursWorst, old1.oursWorst, old2.oursWorst, new1.kbs, new2.kbs, old1.kbs, old2.kbs,
+					Two(new1, new2, "plates")))
+				r:Log(("ANSWER with pretend steps: us %.3f new vs %.3f old ways; facts stamp moved %.2f vs %.2f a second; "
+					.. "our worst %.2f vs %.2f"):format(newSteps.ours, oldSteps.ours, newSteps.gen, oldSteps.gen,
+					newSteps.oursWorst, oldSteps.oursWorst))
+				-- (Plates must have come and gone, or nothing here was asked.)
+				local churn = Two(new1, new2, "plates") + Two(old1, old2, "plates")
+				if churn < 2 then
+					r:Log("too few plates came and went while turning (under 1 a second): the counts can't judge the fixes")
+					r:Verdict(false, ("plates came and went while turning (%.1f a second; a busier street?)"):format(churn / 2))
+				else
+					r:Verdict(Two(new1, new2, "list") < 1 and Two(old1, old2, "list") > Two(new1, new2, "list") * 3,
+						("near fade: the whole plate list read %.2f a second new vs %.2f old ways"):format(
+						Two(new1, new2, "list"), Two(old1, old2, "list")))
+					r:Verdict(Two(new1, new2, "tickPlate") < Two(old1, old2, "tickPlate"),
+						("main tick: woken by a plate %.2f a second new vs %.2f old ways"):format(
+						Two(new1, new2, "tickPlate"), Two(old1, old2, "tickPlate")))
+				end
+				r:Verdict(Two(new1, new2, "decides") <= Two(old1, old2, "decides"),
+					("name settings: re-decided %.2f a second new vs %.2f old ways"):format(Two(new1, new2, "decides"),
+					Two(old1, old2, "decides")))
+				if movingRule then
+					r:Skip("a rule of yours names moving, auto-run or RP walk: the moving fact is read either way")
+				elseif oldSteps.facts < 1 or oldSteps.gen <= 0 then
+					-- (Nothing here worked the facts out while stepping, or the old way
+					-- moved no stamp: the window can't judge it. Proven offline:
+					-- Tools/offline/movingfact.lua.)
+					r:Log(("moving fact not judged: the facts worked out %.2f a second, the stamp moved %.2f, the old "
+						.. "way (offline: movingfact.lua proves it)"):format(oldSteps.facts, oldSteps.gen))
+				else
+					r:Verdict(newSteps.gen < 0.5 and oldSteps.gen > newSteps.gen + 1,
+						("moving fact: the facts stamp moved %.2f a second with steps new vs %.2f old ways"):format(
+						newSteps.gen, oldSteps.gen))
+				end
+				r:Verdict(new1.doing and new1.doing % 4 >= 2,
+					("the Profiler marked a turning second turning (newest mark %s)"):format(tostring(new1.doing)))
+				r:Verdict(still.doing ~= nil and still.doing % 4 < 2,
+					("the Profiler marked a still second not turning (mark %s)"):format(tostring(still.doing)))
+				r:PlateSetupEnd()
+				turn.setup = nil
+				-- Your one action: a step and a jump, as the Profiler marks them.
+				turn.jumpedAt, turn.movedAt = nil, nil
+				if not turn.jumpWatch then -- (once a session: a hook can't be taken off; a flag write each jump)
+					turn.jumpWatch = CreateFrame("Frame")
+					turn.jumpWatch:SetScript("OnEvent", function() turn.movedAt = GetTime() end)
+					hooksecurefunc("JumpOrAscendStart", function() turn.jumpedAt = GetTime() end)
+				end
+				turn.jumpWatch:RegisterEvent("PLAYER_STARTED_MOVING")
+				local since = GetTime()
+				r:WaitFor("Your turn: walk a step and jump once.", { check = function()
+					return turn.jumpedAt and turn.jumpedAt >= since and turn.movedAt and turn.movedAt >= since
+				end })
+				turn.jumpWatch:UnregisterEvent("PLAYER_STARTED_MOVING")
+				r:Sleep(2.2) -- (the sampler's next second, and one more)
+				local marks = {}
+				local jumped, moved = false, false
+				for i = 1, 4 do
+					local _, doing = ns.ProfilerDoing(i)
+					marks[i] = tostring(doing)
+					if doing and doing >= 4 then jumped = true end
+					if doing and doing % 2 == 1 then moved = true end
+				end
+				r:Log("the Profiler's last 4 seconds' marks (newest first; moved 1, turned 2, jumped 4): " .. table.concat(marks, ", "))
+				r:Verdict(jumped, "your jump marked jumping in the Profiler's seconds")
+				r:Verdict(moved, "your step marked moving in the Profiler's seconds")
+				local client, build = Client()
+				local function Slim(list)
+					local out = {}
+					for i, f in ipairs(list) do
+						out[i] = { label = f.label, ours = f.ours, p95 = f.p95, oursWorst = f.oursWorst, kbs = f.kbs,
+							plates = f.plates, list = f.list, tickPlate = f.tickPlate, decides = f.decides, gen = f.gen,
+							facts = f.facts,
+							doing = f.doing, fps = f.fps }
+					end
+					return out
+				end
+				Save({ step = "city1206", label = "the 12-06 city fixes, turning among plates", at = time(), client = client,
+					build = build, windows = Slim(results), plates = C_NamePlate and #C_NamePlate.GetNamePlates() or 0,
+					zone = GetSubZoneText(), movingRule = movingRule })
+				r:Verdict(held, "plate setup crowd held the whole run (logged before and after each window)")
+			end },
 	},
 	putBack = function()
+		if turn.city then -- (city1206 cut short mid-window: its counters off)
+			local c = turn.city
+			ns.plates.NearSync, ns.NoteLoopWake, ns.UpdateCVars, ns.RuleFacts = c.near, c.note, c.cvars, c.ruleFacts
+			turn.city = nil
+			ns.playerMoving = false
+		end
+		if turn.jumpWatch then turn.jumpWatch:UnregisterEvent("PLAYER_STARTED_MOVING") end
 		ns.perfOld = nil
 		ns.plateCastProbe = nil -- (the fightcost step cut short)
 		if ns.perfToTDriver then ns.perfToTDriver:SetScript("OnUpdate", nil) end -- (idlekeepers cut short)

@@ -5680,6 +5680,17 @@ do
 	watch:SetScript("OnEvent", function(_, event, name)
 		-- (A camera's own write: nothing the tick goes by. ns.IsOwnCameraWrite.)
 		if event == "CVAR_UPDATE" and ns.IsOwnCameraWrite(name) then return end
+		-- (A plate coming or going: only one the plates' pass would take, its
+		-- own wake's answer (ns.plates.WakeFor: your target's, focus's or the
+		-- mouse's, one a fade holds, a duelist's, the elite words'), the pass
+		-- being all the tick takes from plates. Every one woke it and marked its
+		-- second half changed: turning in a city ~10 times a second, ~0.35 ms
+		-- each, /perf 2026-12-06. ns.perfOld.plateTickWake: every one, as before.)
+		if (event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED") and ns.plates and ns.plates.WakeFor
+			and not (ns.perfOld and ns.perfOld.plateTickWake) and not ns.plates.WakeFor(event, name) then
+			if ns.profiling then ns.ProfileCount("tick wake: plate not taken") end
+			return
+		end
 		idleTick.rest.dirty = true
 		if sleep.on then idleTick.Resume(event) end
 	end)
