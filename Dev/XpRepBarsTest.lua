@@ -260,6 +260,61 @@ ns.TestKit.Define({
 			r:Verdict(#bad == 0, #bad == 0 and "no slot seen up while Cinematic has it at 0 or Why says hidden"
 				or table.concat(bad, "; "))
 		end },
+		-- (What the rows and the drift fix (94153dee) cost, each piece timed in
+		-- a loop as it runs now, and the garbage it makes. As you are: nothing
+		-- changed, the bars put back as they were.)
+		{ key = "cost", title = "what the bars' code costs", seconds = 4, run = function(r)
+			local SB = ns.StatusBars
+			if not (SB and _G[MAIN]) then return r:Skip("no StatusBars.lua or no game bars") end
+			local function Time(label, n, fn)
+				collectgarbage("stop")
+				local kb, t0 = collectgarbage("count"), debugprofilestop()
+				for _ = 1, n do fn() end
+				local ms = debugprofilestop() - t0
+				local made = (collectgarbage("count") - kb) * 1024
+				collectgarbage("restart")
+				r:Log(("cost %s: %.2f us each (%d runs, %.2f ms), %.0f bytes made"):format(label, ms * 1000 / n, n, ms, made))
+				return ms * 1000 / n, made
+			end
+			local i = 1
+			local drift, driftMade = Time("SB.Drift, in step (the watch's read, every 0.25 s while faded)", 5000,
+				function() SB.Drift(i) end)
+			local apply = Time("SB.ApplyAlpha (one fade step or one put-back: ~26 SetAlpha + held hooks)", 500,
+				function() SB.ApplyAlpha(i) end)
+			-- (A held part set by someone else: the hook puts it back. Same frame, not drawn.)
+			local part = (function()
+				for p, slot in pairs(SB.held) do if slot == i and p.GetObjectType and p:GetObjectType() == "Frame" then return p end end
+			end)()
+			local held = part and Time("a held part set by someone else, put back by the hook", 500,
+				function() part:SetAlpha(SB.alpha[i] == 1 and 0.5 or 1) end)
+			-- (Every other faded frame's extra read in ReapplyIfChanged: entry.drift,
+			-- kept on the entry; the frame's own field was 12.45 us, q0eb2.)
+			local entries = ns.managed or {}
+			local field = Time(("the drift read on all %d managed entries (one pass's worst)"):format(#entries), 200,
+				function()
+					for _, e in ipairs(entries) do
+						local d = e.drift
+						if d == nil then d = e.frame.CinematicDrift or false e.drift = d end
+					end
+				end)
+			local old = Time(("...the old read, the frame's own field, %d frames"):format(#entries), 200,
+				function() for _, e in ipairs(entries) do local _ = e.frame.CinematicDrift end end)
+			r:Log(("cost the drift read: %.2f us a pass, was %.2f us"):format(field, old))
+			local check = Time("SB.Check xp (on PLAYER_XP_UPDATE)", 2000, function() SB.Check("xp") end)
+			-- (One list made once: the loop's own table made 72 bytes a run in q0eb2.)
+			local list = {}
+			local peek = ns.StatusBarPeekShown and Time("ns.StatusBarPeekShown (once per frames list)", 5000,
+				function() ns.StatusBarPeekShown(list, GetTime()) end)
+			local sort = Time("SB.Sort (on a game bar swap)", 2000, function() SB.Sort() end)
+			SB.ApplyAlpha(i)
+			r:Log(("cost a second at rest, faded: the watch's 4 drift reads %.2f us; one pass's field reads %.2f us"):format(
+				drift * 4, field))
+			-- (Thresholds: the watch's read under 5 us, a fade step under 100 us, no garbage from the per-tick parts.)
+			r:Verdict(drift < 5 and driftMade < 1 and apply < 100 and (held or 0) < 50 and field < old and (peek or 0) < 5,
+				("drift %.2f us (%.0f bytes), apply %.1f us, held %s us, field (all frames) %.1f us, check %.2f us, "
+					.. "peek %s us, sort %.2f us"):format(drift, driftMade, apply, held and ("%.1f"):format(held) or "-",
+					field, check, peek and ("%.2f"):format(peek) or "-", sort))
+		end },
 		{ key = "split", title = "each slot by its bar's row", seconds = 9, run = function(r)
 			if not (ns.StatusBars and _G[MAIN]) then return r:Skip("no StatusBars.lua or no game bars") end
 			if not ns.IsCineModeOn() then

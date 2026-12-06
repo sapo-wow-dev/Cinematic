@@ -469,8 +469,13 @@ local function ReapplyIfChanged(entry)
 	-- (A stand-in whose real frame can drift from it unseen (StatusBars.lua's
 	-- XP and rep slots, run q272b): its own check, put back there; watched
 	-- while faded (the watch, every WATCH s: one read), as the pass can be
-	-- 5 s off. One field read for every other frame.)
-	local drifted = entry.frame.CinematicDrift
+	-- 5 s off. Kept on the entry: the frame's own field went through its
+	-- method table, 12.45 us a pass for 169 frames, run q0eb2.)
+	local drifted = entry.drift
+	if drifted == nil then
+		drifted = entry.frame.CinematicDrift or false
+		entry.drift = drifted
+	end
 	if drifted then
 		ns.framesResetWatch[entry] = true
 		drifted()
