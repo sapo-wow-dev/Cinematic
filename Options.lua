@@ -2894,7 +2894,7 @@ local subpages = {}
 -- queued as they're made and handed to the game in this order when setup ends
 -- (menu.Flush), so the order of the Create calls doesn't matter. One not named
 -- here goes last; a hub under another (hub.under) right under that one.
-local menu = { order = { "Favorites", "Profiles", "UI Manager", "Addons", "Visions", "Style", "Atmosphere", "Camera",
+local menu = { order = { "Profiles", "UI Manager", "Addons", "Visions", "Style", "Atmosphere", "Camera",
 	"Quality of life", "Help", "Dev" }, queue = {} } -- (Community in Help since 2026-12-05)
 -- The parts you can leave out (Modules.lua), each with its hub's line. Left
 -- out, its line isn't made, nor any under it (bands, icons): the user,
@@ -3538,6 +3538,17 @@ function menu.MakePageBar(parent, box, opts)
 			items[#items + 1] = { on and L["Remove from Favorites"] or L["Add to Favorites"],
 				function() ns.SetFavorite(here, not on); PlaceStar() end }
 		end
+		-- (Your favorites, a submenu: one picked opens there; Edit favorites, the
+		-- Cinematic page's Favorites tab. Only with one: 2026-12-05, the
+		-- user's "1 + 2". Made as the menu opens: a click, no table kept.)
+		if ns.HasFavorites and ns.HasFavorites() then
+			local sub = {}
+			for _, place in ipairs(ns.Favorites()) do
+				sub[#sub + 1] = { ns.FavoriteName(place), function() ns.OpenFavorite(place) end }
+			end
+			sub[#sub + 1] = { L["Edit favorites..."], function() ns.OpenOptions("Favorites") end, dim = true }
+			items[#items + 1] = { L["Favorites"], nil, sub = sub }
+		end
 		local content = opts.reset and opts.reset()
 		if content then
 			items[#items + 1] = { L["Reset page..."], function()
@@ -3549,14 +3560,21 @@ function menu.MakePageBar(parent, box, opts)
 	more:SetScript("OnClick", function(self)
 		if box:HasFocus() then box:ClearFocus() end
 		if not (MenuUtil and MenuUtil.CreateContextMenu) then -- (no menus: its first entry)
-			local first = bar.MenuItems()[1]
-			if first then first[2]() end
+			for _, item in ipairs(bar.MenuItems()) do
+				if item[2] then return item[2]() end -- (Favorites' submenu has none)
+			end
 			return
 		end
 		ns.ContextMenu(self, function(_, root)
 			for _, item in ipairs(bar.MenuItems()) do
 				local button = root:CreateButton(item.red and ("|cffff8080" .. item[1] .. "|r") or item[1], item[2])
 				if button and button.SetResponse and MenuResponse then button:SetResponse(MenuResponse.Close) end
+				-- (A submenu: Favorites' places, the hub crumbs' way, cd0f4d37.)
+				for _, each in ipairs(item.sub or {}) do
+					if each.dim then ns.MenuDivider(button) end
+					local entry = button:CreateButton(each.dim and ("|cffaaaaaa" .. each[1] .. "|r") or each[1], each[2])
+					if entry and entry.SetResponse and MenuResponse then entry:SetResponse(MenuResponse.Close) end
+				end
 			end
 		end)
 	end)
@@ -5893,6 +5911,9 @@ local function CreateRevealPanel()
 		end }
 	end
 	tabList[SETTINGS_TAB] = { L["Settings"], L["How fast the UI fades, the Calm Timer, and what takes you out of CineMode."] }
+	-- (Favorites, after Settings: there while you have one, canvas.favSync.
+	-- Its line in the left list till 2026-12-05, the user's "1 + 2".)
+	tabList[SETTINGS_TAB + 1] = { L["Favorites"], L["Your favorite places, a tile each. Click one to open it there."] }
 	local function FlipHub(i)
 		local section = SECTIONS[i]
 		if not section then return end
@@ -5904,7 +5925,7 @@ local function CreateRevealPanel()
 			end
 		end
 		Refresh()
-		if picked ~= SETTINGS_TAB and FillOverview then FillOverview() end
+		if picked < SETTINGS_TAB and FillOverview then FillOverview() end
 	end
 	local tabsPanel, tabButtons, ShowTabs, tabsBase = ns.FolderTabs(content, tabList, function(i) PickTab(i) end,
 		nil, nil, FlipHub)
@@ -6963,19 +6984,49 @@ local function CreateRevealPanel()
 	-- (Settings a container of its own: the hubs' right-click isn't its.)
 	tabButtons[SETTINGS_TAB].canFlip = nil
 	ns.TabContainer(tabButtons[SETTINGS_TAB], host, "tabOn:CineMode:settings")
+	-- The Favorites tab (Favorites.lua's tiles, made now with the page; after
+	-- the Settings tab's frame took everything made since the overview). Its
+	-- tab shows while you have a favorite, or while it's the one open (your
+	-- last one taken off there: it goes as you open another). Our own frames:
+	-- the game's left list never changes (a line hidden in it cost a gamepad
+	-- blocked line every page pick on Forever, run qb2ea).
+	canvas.favHost = CreateFrame("Frame", nil, content)
+	canvas.favHost:SetPoint("TOPLEFT", tabsPanel, "BOTTOMLEFT", 8, -12)
+	canvas.favHost:SetPoint("RIGHT", content, "RIGHT", -16, 0)
+	canvas.favHost:SetHeight(1)
+	canvas.favHost.searchSkip = true -- (its tiles are places, not settings)
+	canvas.favHost:Hide()
+	tabButtons[SETTINGS_TAB + 1].canFlip = nil -- (no switch: nothing to turn off)
+	canvas.favTab = tabButtons[SETTINGS_TAB + 1]
+	if ns.MakeFavoritesTab then
+		ns.MakeFavoritesTab(ns.lowHealthKit, canvas.favHost, function() FitContentHeight(content) end)
+	end
+	function canvas.favSync()
+		local show = (ns.HasFavorites and ns.HasFavorites()) or picked == SETTINGS_TAB + 1
+		if tabButtons[SETTINGS_TAB + 1]:IsShown() ~= show then
+			tabButtons[SETTINGS_TAB + 1]:SetShown(show)
+			ShowTab(picked)
+		end
+	end
 	function PickTab(i)
 		picked = i
+		canvas.favSync()
 		ShowTab(i)
-		overview:SetShown(i ~= SETTINGS_TAB)
+		overview:SetShown(i < SETTINGS_TAB)
 		host:SetShown(i == SETTINGS_TAB)
-		sectionNote:SetShown(i ~= SETTINGS_TAB)
+		canvas.favHost:SetShown(i == SETTINGS_TAB + 1)
+		sectionNote:SetShown(i < SETTINGS_TAB)
 		title:SetShown(i == SETTINGS_TAB)
 		-- (Reset page: the Settings tab's alone, the only one with settings.)
 		if canvas.resetButton then canvas.resetButton:SetShown(i == SETTINGS_TAB) end
-		if i ~= SETTINGS_TAB and ns.Flag(canvas:IsVisible()) then FillOverview() end
+		if i < SETTINGS_TAB and ns.Flag(canvas:IsVisible()) then FillOverview() end
 		if i == SETTINGS_TAB then SubShown() end
 		FitContentHeight(content)
 		C_Timer.After(0, function() FitContentHeight(content) end)
+	end
+	canvas.showFavorites = function()
+		tabButtons[SETTINGS_TAB + 1]:Show()
+		PickTab(SETTINGS_TAB + 1)
 	end
 	PickTab(picked)
 	-- (Reset page down beside the title, out of the header's line, where
@@ -6989,7 +7040,7 @@ local function CreateRevealPanel()
 
 	canvas:SetScript("OnShow", PageShown(function()
 		Refresh()
-		if picked ~= SETTINGS_TAB then FillOverview() end
+		if picked < SETTINGS_TAB then FillOverview() end
 	end, content))
 	end
 	local MakeReveal = lazyPages.Add(canvas, "CineMode", MakeBody)
@@ -7027,6 +7078,18 @@ local function CreateRevealPanel()
 		MakeReveal("the Keybinds tab")
 		if canvas.showKeybinds then canvas.showKeybinds() end
 	end
+	-- (Favorites asked for (a link, "..." menu's Edit favorites, /cine): its tab,
+	-- the page made first.)
+	function ns.ShowFavoritesTab()
+		MakeReveal("the Favorites tab")
+		if canvas.showFavorites then canvas.showFavorites() end
+	end
+	-- (A favorite added or taken off: its tab shown or not, once the page is
+	-- made; made later, it reads them then.)
+	function ns.FavoritesTabSync()
+		if canvas.favSync then canvas.favSync() end
+	end
+	function ns.FavoritesTabButton() return canvas.favTab end -- (the tests')
 end
 
 -- Sub-page: your buffs and debuffs, shown when you gain one and on hover.
@@ -22724,6 +22787,11 @@ function ns.OpenOptions(page)
 		ns.ShowKeybindsTab()
 		page = nil
 	end
+	-- (Favorites: a tab of the Cinematic page since 2026-12-05, no line of its own.)
+	if (page == "Favorites" or page == L["Favorites"]) and ns.ShowFavoritesTab then
+		ns.ShowFavoritesTab()
+		page = nil
+	end
 	local asked = page -- (as asked, before its hub: picked again after a fight)
 	-- (a UI Manager page: that page, then UI Manager open at it)
 	local hubName = page and HubTab(page)
@@ -24805,10 +24873,6 @@ ns.OnLanguage(function()
 	if ns.isDev and ns.CreateMinimapCopyPage then -- (MinimapCopy.lua: the Dev hub)
 		ns.CreateMinimapCopyPage(ns.lowHealthKit)
 		Lap("CreateMinimapCopyPage")
-	end
-	if ns.CreateFavoritesPage then -- (Favorites.lua: its line on top, always there)
-		ns.CreateFavoritesPage(ns.lowHealthKit)
-		Lap("CreateFavoritesPage")
 	end
 	ns.AddBandShortcuts("UI Manager") -- (a line for each of the Interface hub's bands, under it)
 	ns.AddBandShortcuts("Visions") -- (and the Visions hub's: Combat, World, each Vision under its band)

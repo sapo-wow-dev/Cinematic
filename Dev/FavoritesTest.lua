@@ -1,34 +1,40 @@
 -- /cine debug favorites: the Favorites feature (UI/Favorites.lua) in game,
--- one run, no reload. It sets itself up (your favorites put aside; the kit
--- keeps CineMode off) and you drag one tile when asked. (No fight step since
--- 2026-11-21: Escape > Options in a fight was 0 blocked three runs running,
--- and nothing since touches the left list.)
+-- one run. It sets itself up (your favorites put aside, one of its own; the
+-- kit keeps CineMode off; normal mode, the gamepad UI off). No left-list
+-- line for Favorites since 2026-12-05: a tab on the Cinematic page (shown
+-- while you have a favorite) and a list in each page's "..." menu.
 --
 -- A kit test (Dev/TestKit.lua), into CinematicDB.favoritesTestLog, a
 -- screenshot a step. Steps:
---   1 star      Profiles opened: one star, left of its search icon (the box
---               put away, since 2026-12-05's top line), off (PASS/FAIL)
---   2 add       its star clicked: Profiles in your favorites, the star on, no
---               popup (no reload) (PASS/FAIL)
+--   1 star      no favorites: the Cinematic page has no Favorites tab, no
+--               left line, no list in a page menu; Profiles' star off (PASS/FAIL)
+--   2 add       its star clicked: Profiles in your favorites, the star on; its
+--               "..." menu lists Profiles, Edit favorites...; the Cinematic
+--               page's Favorites tab shown, no left line, blocked +0 (PASS/FAIL)
 --   3 deep      Style General opened, its inner row's Visions tab clicked,
 --               starred: the favorite keeps that tab (PASS/FAIL); Interface
 --               clicked: the star off, another place (PASS/FAIL); Profiles
 --               opened, then the favorite: Style General back at Visions (PASS/FAIL)
 --   4 rename    Style General's favorite renamed "Test Visions" in its rename
 --               popup (typed, Enter) (PASS/FAIL)
---   5 line      the Favorites line: first under Cinematic, no lines under it;
---               picked: its page, its own star not drawn (PASS/FAIL), a tile a
---               row, the new name on its tile, no popup, blocked +0 (PASS/FAIL)
---   6 open      each tile clicked: its page at its tabs, the star on,
+--   5 tab       the page menu lists both, then Edit favorites...; that picked:
+--               the Cinematic page's Favorites tab, a tile a row, the new name,
+--               nothing stacked, no left line, no popup, blocked +0 (PASS/FAIL)
+--   6 pick      the menu's second favorite picked: that place (PASS/FAIL)
+--   7 open      each tile clicked: its page at its tabs, the star on,
 --               blocked +0 (PASS/FAIL)
---   7 menu      Profiles' tile (the first) right-clicked: its menu (Open,
+--   8 menu      Profiles' tile (the first) right-clicked: its menu (Open,
 --               Rename, Change icon, Move right, Remove) opens (PASS/FAIL); its
---               Move right: the tiles swap at once (PASS/FAIL); you drag
---               Profiles' tile back to the front (the test waits): first again,
---               nothing opened (PASS/FAIL); Change icon: the picker opens
+--               Move right: the tiles swap at once, one a spot (PASS/FAIL); its
+--               Move left: first again, one a spot, nothing opened
+--               (PASS/FAIL); Change icon: the picker opens
 --               (PASS/FAIL); an icon picked: on its tile (PASS/FAIL); Default
 --               icon: the page's back (PASS/FAIL); its Remove: the tile gone at
 --               once, no popup (PASS/FAIL)
+--   9 last      the last favorite's Remove: none left, the tab kept while
+--               open (PASS/FAIL); the first tab opened: the Favorites tab
+--               gone (PASS/FAIL); Profiles' menu: no list, no left line,
+--               blocked +0 (PASS/FAIL)
 -- Steps 2 on build on the ones before: run them in order. Your own favorites
 -- put back at the end (the kit's putBack, a /reload too). Dev copy only.
 local _, ns = ...
@@ -44,7 +50,13 @@ local function PanelShown()
 	local panel = _G.SettingsPanel
 	return panel and panel:IsShown() and true or false
 end
+-- (Not with Forever's gamepad UI on: HideUIPanel from our code there takes
+-- the game's controller keys off, and its action bar's
+-- SetPreferredGamepadInteractTarget is then forbidden, q135f 2026-12-05.
+-- You close the settings instead when a step needs them shut.)
+local function PadUI() return _G.SmartNavigation ~= nil and ns.IsGamePadOn and ns.IsGamePadOn() end
 local function Close()
+	if PadUI() then return end
 	if PanelShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, _G.SettingsPanel) end
 end
 local function Favs()
@@ -67,8 +79,12 @@ local function Where(place)
 	return ("%s [%s]"):format(place.page, table.concat(tabs, ", "))
 end
 local function OnText(star) return star and (star.on and "on" or "off") or "NONE" end
--- A popup shown now (any: Favorites asks for nothing but a rename), by its name.
+-- A popup shown now (any: Favorites asks for nothing but a rename), by its
+-- name. (With the gamepad UI on, our popups are Cinematic's own window:
+-- ns.ShowPopup, c30ec852.)
 local function PopupShown()
+	local pad = _G.CinematicPadPopup
+	if pad and pad:IsShown() then return tostring(pad.which) end
 	for n = 1, (_G.STATICPOPUP_NUMDIALOGS or 4) do
 		local dialog = _G["StaticPopup" .. n]
 		if dialog and dialog:IsShown() then return tostring(dialog.which) end
@@ -82,11 +98,48 @@ local function TileNames()
 	end
 	return out
 end
--- The Favorites line: Cinematic's first.
-local function FavLine()
+-- A Favorites line under Cinematic in the left list (none wanted since
+-- 2026-12-05: Favorites is a tab of the Cinematic page).
+local function LeftLine()
 	local root = ns.settingsCategory
-	local kids = root and root.GetSubcategories and root:GetSubcategories() or {}
-	return kids[1]
+	for _, c in ipairs(root and root.GetSubcategories and root:GetSubcategories() or {}) do
+		local name = c.GetName and c:GetName() or c.name
+		if name == ns.L["Favorites"] then return true end
+	end
+	return false
+end
+-- The Cinematic page's Favorites tab: drawn now (the page shown), shown at all.
+local function TabText()
+	local tab = ns.FavoritesTabButton and ns.FavoritesTabButton()
+	if not tab then return "not made", false end
+	return tab:IsShown() and (tab:IsVisible() and "shown" or "shown, page closed") or "hidden", tab:IsShown()
+end
+-- A page opened from our code, then a second on.
+local function Pick(r, page)
+	pcall(ns.OpenOptions, page)
+	r:Sleep(1)
+end
+-- The page shown's "..." menu: its Favorites submenu (an entry with .sub), or nil.
+local function MenuFavorites()
+	local key = ns.ShownOptionsPage and ns.ShownOptionsPage()
+	local canvas = key and ns.settingsCanvases and ns.settingsCanvases[key]
+	local bar = canvas and canvas.pageBar
+	if not bar then
+		-- (a hub's page: its bar is the hub frame's, two up)
+		local up = canvas and canvas:GetParent()
+		up = up and up:GetParent()
+		bar = up and up.pageBar
+	end
+	if not bar then return nil, "no page menu found on " .. tostring(key) end
+	for _, item in ipairs(bar.MenuItems()) do
+		if item.sub then return item end
+	end
+	return nil, "no Favorites submenu"
+end
+local function SubNames(item)
+	local out = {}
+	for _, each in ipairs(item and item.sub or {}) do out[#out + 1] = each[1] end
+	return table.concat(out, ", ")
 end
 -- The star shown now, and whether it sits where its page's top line puts it
 -- (menu.MakePageBar, 2026-12-05): left of the search icon (the box's drawn
@@ -129,6 +182,23 @@ local function TileOf(name)
 	end
 end
 local function Order() return table.concat(TileNames(), " | ") end
+-- Two tiles shown on one spot (qb2ea 2026-12-05: one drawn over another after
+-- Move right), as "A on B", or nil. (Every tile frame shown, not only ours by
+-- index: a stray one counts too.)
+local function Stacked()
+	local shown = {}
+	for _, tile in ipairs(ns.FavoriteTiles()) do
+		if tile:IsVisible() and tile:GetTop() then shown[#shown + 1] = tile end
+	end
+	for i = 1, #shown do
+		for j = i + 1, #shown do
+			local a, b = shown[i], shown[j]
+			if math.abs(a:GetTop() - b:GetTop()) < 2 and math.abs((a:GetLeft() or 0) - (b:GetLeft() or 0)) < 2 then
+				return ("%s on %s"):format(a.name:GetText() or "?", b.name:GetText() or "?")
+			end
+		end
+	end
+end
 
 local perRow -- (tiles a row as the Favorites page showed, step 5: later paints keep it)
 
@@ -196,8 +266,11 @@ ns.TestKit.Define({
 	name = "favorites",
 	key = "favoritesTest",
 	title = "Favorites test",
-	about = "Favorites, no reload: stars, a deep favorite renamed, the Favorites line and its tiles, a tile's menu",
+	about = "Favorites, no reload: stars, a deep favorite renamed, the Cinematic page's Favorites tab (only with a favorite) and its tiles, the page menu's Favorites list, a tile's menu",
 	needs = "Out of a fight",
+	-- (Normal mode, the way most play, 2026-12-05: the user, "did we check
+	-- normal mode?". Nothing here touches the game's left list any more.)
+	gamepad = false,
 	files = { "UI/Favorites.lua", "Options.lua" },
 	context = function()
 		return ("gamepad UI %s, your favorites (put aside for the run): %s"):format(
@@ -208,6 +281,7 @@ ns.TestKit.Define({
 		for _, place in ipairs(ns.Favorites and ns.Favorites() or {}) do saved[#saved + 1] = place end
 		r:Keep("favorites", saved)
 		CinematicDB.favorites = {}
+		if ns.FavoritesTabSync then ns.FavoritesTabSync() end
 		Close()
 		r:Sleep(0.5)
 	end,
@@ -216,18 +290,31 @@ ns.TestKit.Define({
 		if saved == nil then return "nothing to put back" end
 		CinematicDB.favorites = type(saved) == "table" and saved or {}
 		if ns.FavoriteStarsPaint then ns.FavoriteStarsPaint() end
+		if ns.FavoritesTabSync then ns.FavoritesTabSync() end
 		return "your favorites put back: " .. (ns.Favorites and Favs() or "?")
 	end,
 	steps = {
-		{ key = "star", title = "Profiles' star", run = function(r)
+		{ key = "star", title = "Profiles' star, no favorites: no Favorites tab or list", run = function(r)
 			if Missing(r) then return end
-			pcall(ns.OpenOptions, "Profiles")
-			r:Sleep(1)
+			local blocked0 = Blocked()
+			-- (the Cinematic page first: its Favorites tab with none)
+			Pick(r, "CineMode")
+			Shot(r, "1 cinematic")
+			local tabText, tabShown = TabText()
+			Pick(r, "Profiles")
 			Shot(r, "1")
+			-- (Profiles' "..." menu: the Cinematic page has none of its own)
+			local menuItem, why = MenuFavorites()
+			r:Verdict(not tabShown and not LeftLine() and not menuItem and why == "no Favorites submenu",
+				("no favorites: Favorites tab %s (hidden wanted), left list line %s (none wanted), Profiles' page menu: %s (no Favorites submenu wanted)"):format(
+					tabText, LeftLine() and "THERE" or "none", menuItem and "HAS a Favorites list" or why))
 			local star, where = Star(r)
 			r:Log(("star art %s"):format(tostring(ns.FavoriteStarArt())))
-			r:Verdict(star and where == "left of its search box" and star.on == false,
-				("star %s, %s, %s (off wanted)"):format(star and "shown" or "NONE", where, OnText(star)))
+			-- (since 2026-12-05's top line a plain page's star sits after its name in the path)
+			r:Verdict(star and (where == "left of its search box" or where == "after the page's name") and star.on == false
+				and Blocked() == blocked0,
+				("star %s, %s, %s (off wanted), blocked +%d"):format(star and "shown" or "NONE", where, OnText(star),
+					Blocked() - blocked0))
 			-- (the click a second after the shot: a shot takes the frame's end state)
 			r:Sleep(1)
 		end },
@@ -244,6 +331,18 @@ ns.TestKit.Define({
 			local list = ns.Favorites()
 			r:Verdict(star and star.on and #list == 1 and list[1].page == "Profiles" and not PopupShown(),
 				("clicked: favorites %q, star %s, popup %s"):format(Favs(), OnText(star), PopupShown() or "none"))
+			-- The first favorite: the page menu lists it at once (Profiles' own
+			-- "..."), and the Cinematic page has its Favorites tab; still no line.
+			local blocked0 = Blocked()
+			local menuItem, why = MenuFavorites()
+			r:Verdict(menuItem and SubNames(menuItem) == ns.FavoriteName(list[1]) .. ", " .. ns.L["Edit favorites..."],
+				("Profiles' page menu: %s (Profiles, Edit favorites... wanted)"):format(menuItem and SubNames(menuItem) or why))
+			Pick(r, "CineMode")
+			Shot(r, "2 tab")
+			local tabText, tabShown = TabText()
+			r:Verdict(tabShown and not LeftLine() and Blocked() == blocked0,
+				("first favorite, the Cinematic page: Favorites tab %s (shown wanted), left list line %s (none wanted), blocked +%d"):format(
+					tabText, LeftLine() and "THERE" or "none", Blocked() - blocked0))
 			r:Sleep(1)
 		end },
 		-- (A place two rows of tabs deep: Style General's inner row at Visions.)
@@ -296,8 +395,9 @@ ns.TestKit.Define({
 			local deep = ns.Favorites()[2]
 			if not deep then return r:Skip("no second favorite: steps 2 and 3 make it") end
 			local which = ns.FavoriteRenamePopup()
-			ns.FavoriteRenameAsk(deep)
-			local popup = StaticPopup_FindVisible and StaticPopup_FindVisible(which)
+			-- (the popup it shows: the game's, or with the gamepad UI on Cinematic's own)
+			local popup = ns.FavoriteRenameAsk(deep)
+			if type(popup) ~= "table" then popup = StaticPopup_FindVisible and StaticPopup_FindVisible(which) end
 			local box = popup and (popup.editBox or popup.EditBox or (popup.GetEditBox and popup:GetEditBox()))
 			local had = box and box:GetText()
 			r:Sleep(1)
@@ -313,40 +413,60 @@ ns.TestKit.Define({
 					tostring(had), ns.FavoriteName(deep), closed and "none left" or PopupShown()))
 			r:Sleep(1)
 		end },
-		{ key = "line", title = "the Favorites line", run = function(r)
+		-- The Favorites tab, opened as the page menu's Edit favorites... does
+		-- (ns.OpenOptions("Favorites")): the Cinematic page at its tab.
+		{ key = "tab", title = "the Favorites tab, from the page menu", run = function(r)
 			if Missing(r) then return end
-			local fav = FavLine()
-			local under = fav and fav.GetSubcategories and fav:GetSubcategories() or {}
 			local blocked0 = Blocked()
-			if fav then pcall(ns.PickSettingsCategory, _G.SettingsPanel, fav) end
+			Pick(r, "Profiles")
+			local menuItem, why = MenuFavorites()
+			local edit = menuItem and menuItem.sub[#menuItem.sub]
+			r:Verdict(menuItem and SubNames(menuItem) == table.concat({ ns.FavoriteName(ns.Favorites()[1]), "Test Visions",
+				ns.L["Edit favorites..."] }, ", "),
+				("Profiles' page menu: %s (Profiles, Test Visions, Edit favorites... wanted)"):format(
+					menuItem and SubNames(menuItem) or why))
+			if edit then edit[2]() end
 			r:Sleep(1)
 			Shot(r, "5")
-			-- (the page's own star: nothing to star there, none drawn)
-			local own = ns.FavoriteStarShown()
-			r:Verdict(own and own.none and own.icon:GetAlpha() == 0 and not own:IsMouseEnabled(),
-				("Favorites page's star: %s"):format(not own and "NONE (its box's star missing)"
-					or (own.none and own.icon:GetAlpha() == 0) and "not drawn, not clickable" or "DRAWN"))
 			local page = ns.FavoritesPage()
 			-- (one column: a tile a row, the user's call 2026-11-21)
 			perRow = ns.FavoriteTilesPerRow()
 			r:Verdict(perRow == 1, ("tiles a row: %d (1 wanted: one column)"):format(perRow))
 			local names = TileNames()
 			local saved = ns.Favorites()
-			r:Verdict(fav and fav:GetName() == ns.L["Favorites"] and #under == 0 and page and page:IsVisible()
+			local tabText = TabText()
+			-- (the Cinematic page's key is "CineMode": its canvas is search page 1)
+			r:Verdict(page and page:IsVisible() and tabText == "shown" and ns.ShownOptionsPage() == "CineMode"
 				and #names == 2 and saved[1] and names[1] == ns.FavoriteName(saved[1]) and names[2] == "Test Visions"
-				and not PopupShown() and Blocked() == blocked0,
-				("first line %q (Favorites wanted), %d lines under it (0 wanted), page %s, tiles %q, popup %s, blocked +%d"):format(
-					tostring(fav and fav:GetName()), #under, page and page:IsVisible() and "shown" or "NOT SHOWN",
-					table.concat(names, " | "), PopupShown() or "none", Blocked() - blocked0))
+				and not Stacked() and not LeftLine() and not PopupShown() and Blocked() == blocked0,
+				("Edit favorites...: the Cinematic page %s, its Favorites tab %s, tiles %q, %s, left list line %s, popup %s, blocked +%d"):format(
+					ns.ShownOptionsPage() == "CineMode" and "shown" or ("NOT SHOWN (" .. tostring(ns.ShownOptionsPage()) .. ")"),
+					tabText, table.concat(names, " | "), Stacked() or "none on another", LeftLine() and "THERE" or "none",
+					PopupShown() or "none", Blocked() - blocked0))
+		end },
+		-- (A favorite picked in a page menu's Favorites list: opened there.)
+		{ key = "pick", title = "a favorite picked in the page menu", run = function(r)
+			if Missing(r) then return end
+			Pick(r, "Profiles")
+			local menuItem, why = MenuFavorites()
+			local want = ns.Favorites()[2]
+			local entry = menuItem and menuItem.sub[2]
+			if not (entry and want) then return r:Fail("no second entry in the menu: " .. (menuItem and SubNames(menuItem) or why)) end
+			local b0 = Blocked()
+			entry[2]()
+			r:Sleep(1.5)
+			Shot(r, "6 picked")
+			local here = ns.FavoriteHere()
+			r:Verdict(Same(here, want) and Blocked() == b0, ("%q picked: at %s (%s wanted), blocked +%d"):format(entry[1],
+				Where(here), Where(want), Blocked() - b0))
 		end },
 		{ key = "open", title = "each tile clicked", run = function(r)
 			if Missing(r) then return end
-			local fav = FavLine()
 			local saved = ns.Favorites()
 			if #saved == 0 then return r:Skip("no favorites: steps 2 and 3 make them") end
 			r:Sleep(0.5)
 			for i, want in ipairs(saved) do
-				pcall(ns.PickSettingsCategory, _G.SettingsPanel, fav)
+				pcall(ns.OpenOptions, "Favorites")
 				r:Sleep(1)
 				local tile
 				for _, each in ipairs(ns.FavoriteTiles()) do
@@ -368,7 +488,7 @@ ns.TestKit.Define({
 		{ key = "menu", title = "a tile's menu, moves and Remove", run = function(r)
 			if Missing(r) then return end
 			local L = ns.L
-			pcall(ns.PickSettingsCategory, _G.SettingsPanel, FavLine())
+			pcall(ns.OpenOptions, "Favorites")
 			r:Sleep(1)
 			local tile = TileOf("Profiles")
 			r:Log(("Profiles' tile %s, tiles %q"):format(tile and "found" or "NOT FOUND", Order()))
@@ -394,19 +514,25 @@ ns.TestKit.Define({
 			Shot(r, "7 moved")
 			local list = ns.Favorites()
 			r:Verdict(list[2] and list[2].page == "Profiles" and Order():find("^Test Visions") ~= nil
-				and ns.FavoriteTilesPerRow() == perRow,
-				("Move right: tiles %q (Test Visions first wanted), %d a row (%s wanted: as when the page showed)"):format(
-					Order(), ns.FavoriteTilesPerRow(), tostring(perRow)))
-			-- Your drag: Profiles' tile back to the front.
+				and ns.FavoriteTilesPerRow() == perRow and #TileNames() == #list and not Stacked(),
+				("Move right: tiles %q (Test Visions first wanted), %d shown (%d wanted), %s, %d a row (%s wanted: as when the page showed)"):format(
+					Order(), #TileNames(), #list, Stacked() or "none on another", ns.FavoriteTilesPerRow(), tostring(perRow)))
+			-- Profiles' tile back to the front by its menu's Move left. (Was your
+			-- drag, proven 2026-11-21; you reported this step broken twice with
+			-- the gamepad UI on, q135f and qb2ea: one tile drawn over another
+			-- here, on the old Favorites page. Stacked() checks it each move.)
 			local shown = ns.FavoritesPage()
-			r:WaitFor("Drag the Profiles tile in front of Test Visions. The test waits.",
-				{ check = function() local l = ns.Favorites() return l[1] and l[1].page == "Profiles" end })
-			r:Prompt("Got it. Just watch (hands off).", nil, 12, nil, true)
+			local back = TileOf("Profiles")
+			for _, item in ipairs(back and ns.FavoriteMenuItems(back.place) or {}) do
+				if item[1] == L["Move left"] then item[2]() end
+			end
 			r:Sleep(1)
-			Shot(r, "7 dragged")
-			r:Verdict(Order():find("^Profiles") ~= nil and shown:IsVisible() and ns.FavoriteTilesPerRow() == perRow,
-				("dragged: tiles %q (Profiles first wanted), Favorites page %s (nothing opened), %d a row (%s wanted)"):format(
-					Order(), shown:IsVisible() and "still shown" or "GONE", ns.FavoriteTilesPerRow(), tostring(perRow)))
+			Shot(r, "7 moved back")
+			r:Verdict(Order():find("^Profiles") ~= nil and shown:IsVisible() and ns.FavoriteTilesPerRow() == perRow
+				and #TileNames() == #ns.Favorites() and not Stacked(),
+				("Move left: tiles %q (Profiles first wanted), %s, Favorites page %s (nothing opened), %d a row (%s wanted)"):format(
+					Order(), Stacked() or "none on another", shown:IsVisible() and "still shown" or "GONE",
+					ns.FavoriteTilesPerRow(), tostring(perRow)))
 			local first = TileOf("Profiles")
 			r:Sleep(1)
 			Icons(r)
@@ -421,6 +547,43 @@ ns.TestKit.Define({
 				and names[1] == "Test Visions" and not PopupShown(),
 				("Remove picked: favorites %q, tiles %q (Test Visions alone wanted), popup %s"):format(
 					Favs(), table.concat(names, " | "), PopupShown() or "none"))
+		end },
+		-- The last favorite removed from its tile, on the Favorites tab: the
+		-- tab stays while open (its note says so); another tab opened, it's
+		-- gone, and the page menus have no Favorites list.
+		{ key = "last", title = "the last favorite removed: the Favorites tab goes", run = function(r)
+			if Missing(r) then return end
+			local blocked0 = Blocked()
+			if not (ns.FavoritesPage() and ns.FavoritesPage():IsVisible()) then
+				pcall(ns.OpenOptions, "Favorites")
+				r:Sleep(1)
+			end
+			local tile = TileOf("Style General") or ns.FavoriteTiles()[1]
+			local place = tile and tile:IsVisible() and tile.place
+			if not place or #ns.Favorites() ~= 1 then
+				return r:Fail(("one favorite wanted (steps 2 to 7 leave Test Visions): %q"):format(Favs()))
+			end
+			local items = ns.FavoriteMenuItems(place)
+			items[#items][2]() -- (its Remove)
+			r:Sleep(1)
+			Shot(r, "8 removed")
+			local stayed = TabText()
+			r:Verdict(#ns.Favorites() == 0 and #TileNames() == 0 and stayed == "shown" and ns.FavoritesPage():IsVisible(),
+				("Remove: favorites %q (none wanted), tiles %d, Favorites tab %s (shown wanted: still open), its frame %s"):format(
+					Favs(), #TileNames(), stayed, ns.FavoritesPage():IsVisible() and "still shown" or "GONE"))
+			-- (another tab of the Cinematic page: the Favorites tab gone)
+			pcall(ns.OpenCineModeOverview)
+			r:Sleep(1)
+			Shot(r, "8 tab gone")
+			local gone, shownNow = TabText()
+			r:Verdict(not shownNow and not ns.FavoritesPage():IsVisible(),
+				("then the Cinematic page's first tab opened: Favorites tab %s (hidden wanted)"):format(gone))
+			Pick(r, "Profiles")
+			local menuItem, why = MenuFavorites()
+			r:Verdict(not menuItem and not LeftLine() and Blocked() == blocked0,
+				("Profiles' page menu: %s (no Favorites list wanted), left list line %s, blocked +%d"):format(
+					menuItem and ("STILL: " .. SubNames(menuItem)) or why, LeftLine() and "THERE" or "none", Blocked() - blocked0))
+			r:Sleep(1)
 		end },
 	},
 })

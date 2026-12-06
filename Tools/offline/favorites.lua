@@ -4,7 +4,8 @@
 -- (Settings.Register*). Checked: with favorites saved (old plain names and a
 -- place with a tab), the Favorites line is first under Cinematic, no lines
 -- under it, a tile a favorite in the order starred, a tab's name after its
--- page's; with none, the line there all the same; a star left of every search
+-- page's; with none, the line made but marked so the game's list leaves it
+-- out, the mark off and on as the first comes and the last goes; a star left of every search
 -- box; places added and taken off (same page, other tab: another place), the
 -- tiles changed at once, never a reload asked, the left list never touched;
 -- a favorite's tabs clicked open by row, top first, stopping at a row not
@@ -66,9 +67,19 @@ local ns, _, registered = Load({ favorites = { "Combat Text Style", "Profiles",
 	{ page = "HUD:cdm", tabs = { { key = "Standard Frames|Show/CDM/Settings", index = 2, label = "CDM" } } } } })
 local root = Root(registered)
 Check("Cinematic's category made", root ~= nil)
-local fav = root and root.subcategories[1]
-Check("Favorites is the first line under Cinematic", fav and fav.name == "Favorites", root and Names(root.subcategories))
-Check("no lines under it (the tiles are on its page)", fav and #fav.subcategories == 0, fav and Names(fav.subcategories))
+-- (No Favorites line in the left list since 2026-12-05: a tab of the
+-- Cinematic page. A line there, always or hidden live, cost gamepad blocked
+-- lines on Forever, run qb2ea.)
+local function HasLine(r)
+	for _, c in ipairs(r and r.subcategories or {}) do if c.name == "Favorites" then return true end end
+	return false
+end
+Check("no Favorites line under Cinematic", root and not HasLine(root), root and Names(root.subcategories))
+-- (The Cinematic page made, at its Favorites tab: as ns.OpenOptions("Favorites") does.)
+ns.ShowFavoritesTab()
+local favTab = ns.FavoritesTabButton()
+Check("favorites saved: the Cinematic page's Favorites tab shown and its frame up", favTab and favTab:IsShown()
+	and ns.FavoritesPage() and ns.FavoritesPage():IsShown(), favTab and tostring(favTab:IsShown()) or "no tab")
 local ARROW = " " .. string.char(226, 128, 186) .. " " -- (the arrow between a page and its tab)
 -- (the tiles, as the page shows them)
 local function TileNames()
@@ -76,7 +87,7 @@ local function TileNames()
 	for _, tile in ipairs(ns.FavoriteTiles()) do if tile:IsShown() then out[#out + 1] = tile.name:GetText() end end
 	return table.concat(out, ", ")
 end
-ns.FavoritesPage():GetScript("OnShow")(ns.FavoritesPage())
+ns.FavoritePaintTiles()
 Check("a tile a favorite, in the order starred, a tab's name after its page's",
 	TileNames() == "Combat Text, Profiles, Cooldown Manager" .. ARROW .. "CDM", TileNames())
 Check("old names read as places", type(ns.Favorites()[1]) == "table" and ns.Favorites()[1].page == "Combat Text Style")
@@ -113,7 +124,8 @@ Check("added again: no change", ns.SetFavorite({ page = "Keybinds", tabs = { { k
 Check("taken off", ns.SetFavorite(place, false) == true and #ns.Favorites() == 3)
 Check("its tile gone at once", not TileNames():find("Wheels", 1, true), TileNames())
 Check("still no popup", Popups() == 0)
-Check("no line made or changed after login", #registered == count and #fav.subcategories == 0)
+Check("no line made or changed after login", #registered == count and not HasLine(root))
+Check("3 left: the Favorites tab still shown", favTab:IsShown())
 
 -- A favorite's tabs opened again: each row found by its key and clicked at
 -- its tab, top row first, a frame apart; a row not found ends it.
@@ -281,29 +293,69 @@ if default then default() end
 Check("Default icon: the page's back", default ~= nil and place.icon == nil and painted[TileOf("Keybinds").icon] == "Interface\\Icons\\INV_Misc_Spyglass_03")
 ns.SetFavorite(place, false)
 
--- The Favorites page's own star: nothing to star there, not drawn or clickable.
-local favBox = ns.FavoritesPage() and ns.FavoritesPage().searchBox
-local favStar = favBox and favBox.favoriteStar
+-- The Favorites tab is on the Cinematic page, which can't be a favorite
+-- (ShownOptionsPage "" there): no star, no Add to Favorites.
 local keptShown = ns.ShownOptionsPage
--- (the page left still read as shown, as in game: the star known by its own box)
-ns.ShownOptionsPage = function() return "Keybinds" end
-local alpha
-if favStar then
-	favStar.IsVisible = function() return true end
-	favStar.icon.SetAlpha = function(_, a) alpha = a end -- (the stand-in texture keeps no alpha)
-	ns.FavoriteStarsPaint()
-end
-Check("the Favorites page's star: not drawn, not clickable", favStar and favStar.none and alpha == 0
-	and not favStar:IsMouseEnabled(), favStar and ("none %s, alpha %s, mouse %s"):format(tostring(favStar.none), tostring(alpha), tostring(favStar:IsMouseEnabled())) or "no star on its box")
+ns.ShownOptionsPage = function() return "" end
+Check("on the Cinematic page (its Favorites tab): no place to star", ns.FavoriteHere() == nil)
 ns.ShownOptionsPage = keptShown
 
--- 2. No favorites: the Favorites line there all the same, its page saying how.
+-- 2. No favorites: no Favorites tab; the first one shows it at once, the last
+-- one gone takes it away (by a place or a page's name), unless it's the tab
+-- open (it goes as you open another). Never a line in the left list.
 local ns2, _, registered2 = Load({})
 local root2 = Root(registered2)
-Check("no favorites: the Favorites line still first", root2 and root2.subcategories[1] and root2.subcategories[1].name == "Favorites",
-	root2 and Names(root2.subcategories))
-Check("no favorites: its page made", ns2.FavoritesPage() ~= nil)
+Check("no favorites: no Favorites line under Cinematic", root2 and not HasLine(root2), root2 and Names(root2.subcategories))
 Check("no favorites: an empty saved list", ns2.Favorites() and #ns2.Favorites() == 0)
+ns2.OpenCineModeOverview() -- (the Cinematic page made, at its first tab)
+local tab2 = ns2.FavoritesTabButton()
+Check("no favorites: the Favorites tab made, not shown", tab2 and not tab2:IsShown())
+Check("first favorite (a place): the tab shown at once", ns2.SetFavorite({ page = "Profiles", tabs = {} }, true)
+	and tab2:IsShown())
+ns2.SetFavorite("Combat Text Style", true)
+ns2.SetFavorite({ page = "Profiles", tabs = {} }, false)
+Check("one of two taken off: still shown", tab2:IsShown() and #ns2.Favorites() == 1)
+Check("the last taken off (by its page's name), another tab open: the tab gone",
+	ns2.SetFavorite("Combat Text Style", false) and not tab2:IsShown())
+ns2.SetFavorite("Profiles", true)
+ns2.ShowFavoritesTab()
+Check("Favorites opened: its tab and tiles shown", tab2:IsShown() and ns2.FavoritesPage():IsShown())
+ns2.SetFavorite("Profiles", false)
+Check("the last taken off on the Favorites tab: the tab stays while open", tab2:IsShown())
+ns2.OpenCineModeOverview()
+Check("then another tab opened: the Favorites tab gone", not tab2:IsShown() and not ns2.FavoritesPage():IsShown())
+Check("still no Favorites line, nothing registered since", not HasLine(root2))
+
+-- 3. Every page's "..." menu: a Favorites submenu while you have one, its
+-- places then Edit favorites... (the Favorites tab); none without.
+local function MenuOf(nsx, page)
+	if nsx.MakeLazyPages then nsx.MakeLazyPages("favorites test") end
+	nsx.OpenOptions(page)
+	local canvas = nsx.settingsCanvases and nsx.settingsCanvases[page]
+	return canvas and canvas.pageBar
+end
+local bar2 = MenuOf(ns2, "Profiles")
+local function FavItem(bar)
+	for _, item in ipairs(bar and bar.MenuItems() or {}) do if item.sub then return item end end
+end
+Check("Profiles' page menu made", bar2 ~= nil)
+Check("no favorites: no Favorites submenu", bar2 and FavItem(bar2) == nil)
+ns2.SetFavorite("Combat Text Style", true)
+ns2.SetFavorite({ page = "HUD:cdm", tabs = { { key = "Standard Frames|Show/CDM/Settings", index = 2, label = "CDM" } } }, true)
+local item = FavItem(bar2)
+local names = {}
+for _, each in ipairs(item and item.sub or {}) do names[#names + 1] = each[1] end
+Check("a Favorites submenu: each favorite in order, then Edit favorites...", item and item[1] == "Favorites"
+	and item[2] == nil and #names == 3 and names[1] == "Combat Text" and names[3] == "Edit favorites...",
+	table.concat(names, ", "))
+local picked
+local keptOpen2 = ns2.OpenFavorite
+ns2.OpenFavorite = function(place) picked = place end
+if item then item.sub[2][2]() end
+ns2.OpenFavorite = keptOpen2
+Check("a favorite picked in it: opened there", picked == ns2.Favorites()[2])
+if item then item.sub[3][2]() end
+Check("Edit favorites...: the Favorites tab", tab2:IsShown() and ns2.FavoritesPage():IsShown())
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop
