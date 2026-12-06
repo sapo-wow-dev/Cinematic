@@ -75,7 +75,8 @@
 --  restloops      standing still, CineMode on then off: every OnUpdate of ours
 --                 set on a shown frame (so running every frame), by its profiler
 --                 name, frame name and ns path; what kept the speed watch and
---                 Quest cam up
+--                 Quest cam up; each window timed first (every loop's ms a
+--                 frame and KB a second, the update tick apart)
 --  ticklook      the update tick asleep out of CineMode: its look ("Core.lua
 --                 timer") 8 s old (ns.perfOld.offLook, ~10 a second) and 8 s
 --                 new (~1); then a tooltip, a Show me demo and chat typing
@@ -241,6 +242,115 @@ local function Bench(r, step, label, fn, opts)
 	end
 	Save(result)
 	r:Pass(("%s timed (%.3f ms a call)"):format(label, result.avg))
+	return result
+end
+
+-- Every update loop of ours timed over a window (otherloops, restloops): each
+-- by the file:line that set it (Diagnostics.lua ns.loopAudit: every
+-- ns.SetOnUpdate / ns.FeatureLoop / ns.HookOnUpdate, the update tick, the
+-- orbit), the camera director's raw guard wrapped here, its steps apart; ms a
+-- frame, runs a second, KB a second, share of frames. old: ns.perfOld for the
+-- window. Logs a line a loop, gives the window's figures.
+local LOOP_TICK, LOOP_DIRECTOR = "Core.lua main tick", "Director.lua camera director guard (raw)"
+-- (The director's steps timed apart from its guard: the guard's row holds
+-- them too, so the guard alone is its row less this one.)
+local LOOP_STEPS = "Director.lua steps (in the guard's row too)"
+local loopWindow = {}
+-- (A label from a Dev/ file: the kit's own, left out of the sums.)
+function loopWindow.Dev(label)
+	local file = tostring(label):match("([%w_]+)%.lua") or ""
+	return file:find("Test$") or file:find("^TestKit") or file:find("^TestQueue") or file:find("Probe$")
+		or file == "JumpWatch" or file == "MouseTurn" or file == "Sweep" or file == "ErrorWindow"
+end
+function loopWindow.Run(r, label, seconds, old)
+	local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+		and Enum.AddOnProfilerMetric.LastTime
+	local frames, sum, counted, fighting = 0, 0, 0, 0
+	local director = ns.directorFrame
+	local step = ns.DirectorStep
+	if step then
+		ns.DirectorStep = function(...)
+			if not ns.loopAudit then return step(...) end
+			local kb0, t0 = collectgarbage("count"), debugprofilestop()
+			local scene = step(...)
+			ns.LoopAuditAdd(LOOP_STEPS, debugprofilestop() - t0, collectgarbage("count") - kb0)
+			return scene
+		end
+	end
+	ns.perfOld = old
+	local orig, wrap, installed
+	wrap = function(self, elapsed)
+		local kb0, t0 = collectgarbage("count"), debugprofilestop()
+		if orig ~= installed then orig(self, elapsed) end
+		local ms = debugprofilestop() - t0
+		ns.LoopAuditAdd(LOOP_DIRECTOR, ms, collectgarbage("count") - kb0)
+	end
+	-- (Kept for putBack: a step cut short stops it, and the audit.)
+	local reader = CreateFrame("Frame")
+	ns.perfLoopsReader = reader
+	reader:SetScript("OnUpdate", function()
+		frames = frames + 1
+		if InCombatLockdown() then fighting = fighting + 1 end
+		-- (The director sets its script as it wakes: wrapped again each time.
+		-- Its frame's SetScript is Modules.lua's timed one, which puts in a
+		-- wrapper of wrap, not wrap: compared with what the frame holds after
+		-- our SetScript, or orig became that wrapper and wrap called itself
+		-- until a stack overflow, every frame (q82ba froze the game).)
+		local now = director and director:GetScript("OnUpdate")
+		if now and now ~= installed and now ~= wrap then
+			orig = now
+			director:SetScript("OnUpdate", wrap)
+			installed = director:GetScript("OnUpdate")
+		end
+		if metric then
+			local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
+			if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+				sum, counted = sum + value, counted + 1
+			end
+		end
+	end)
+	ns.loopAudit = {}
+	r:Sleep(seconds)
+	local audit = ns.loopAudit or {}
+	ns.loopAudit = nil
+	ns.perfOld = nil
+	if step then ns.DirectorStep = step end
+	reader:SetScript("OnUpdate", nil)
+	ns.perfLoopsReader = nil
+	if director and orig and director:GetScript("OnUpdate") == installed then director:SetScript("OnUpdate", orig) end
+	local n = math.max(1, frames)
+	local rows, loopsMs, loopsKb = {}, 0, 0
+	for name, row in pairs(audit) do
+		local item = { label = name, msFrame = row.ms / n, perSecond = row.calls / seconds,
+			kbSecond = (row.kb or 0) / seconds, share = row.calls / n, worst = row.worst,
+			collected = row.collected or 0, dev = loopWindow.Dev(name) and true or nil }
+		rows[#rows + 1] = item
+		if name ~= LOOP_TICK and name ~= LOOP_STEPS and not item.dev then
+			loopsMs, loopsKb = loopsMs + item.msFrame, loopsKb + item.kbSecond
+		end
+	end
+	table.sort(rows, function(a, b) return a.msFrame > b.msFrame end)
+	local tick = audit[LOOP_TICK]
+	local result = { label = label, seconds = seconds, frames = frames, fps = frames / seconds,
+		us = counted > 0 and sum / counted or nil, tick = tick and tick.ms / n or 0,
+		tickKb = tick and (tick.kb or 0) / seconds or 0, tickShare = tick and tick.calls / n or 0,
+		loopsMs = loopsMs, loopsKb = loopsKb, rows = rows,
+		fight = frames > 0 and fighting / frames or 0, cine = ns.lastCinematic and true or false,
+		moving = ns.playerMoving and true or false }
+	r:Log(("%s: %.0f fps, us %s ms a frame (the game's profiler); the update tick %.3f ms a frame %.1f KB a "
+		.. "second; the other loops %.3f ms a frame %.1f KB a second in all; CineMode %s, in a fight %.0f%% "
+		.. "of it"):format(label, result.fps, result.us and ("%.3f"):format(result.us) or "?", result.tick,
+		result.tickKb, loopsMs, loopsKb, tostring(result.cine), result.fight * 100))
+	for i, row in ipairs(rows) do
+		if i > 45 then r:Log(("    ... %d more"):format(#rows - 45)) break end
+		if row.label ~= LOOP_TICK then
+			r:Log(("    %s: %.4f ms a frame, %.1f runs a second (%s), %.2f KB a second, worst %.2f ms%s%s")
+				:format(row.label, row.msFrame, row.perSecond,
+					row.share >= 0.95 and "EVERY FRAME" or ("%.0f%% of frames"):format(row.share * 100),
+					row.kbSecond, row.worst, row.collected > 0 and (", %d with a collection"):format(row.collected) or "",
+					row.dev and " (the test's own)" or ""))
+		end
+	end
 	return result
 end
 
@@ -3555,106 +3665,8 @@ ns.TestKit.Define({
 				if ns.loopAudit then return r:Skip("another loop measure is running") end
 				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
 				r:Set("offWhileMoving", false) -- (walking stood in: CineMode must stay on; put back by the kit)
-				local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
-					and Enum.AddOnProfilerMetric.LastTime
-				local TICK, DIRECTOR = "Core.lua main tick", "Director.lua camera director guard (raw)"
-				-- (A label from a Dev/ file: the kit's own, left out of the sums.)
-				local function Dev(label)
-					local file = tostring(label):match("([%w_]+)%.lua") or ""
-					return file:find("Test$") or file:find("^TestKit") or file:find("^TestQueue") or file:find("Probe$")
-						or file == "JumpWatch" or file == "MouseTurn" or file == "Sweep" or file == "ErrorWindow"
-				end
-				-- (The director's steps timed apart from its guard: the guard's row
-				-- holds them too, so the guard alone is its row less this one.)
-				local STEPS = "Director.lua steps (in the guard's row too)"
-				local function Window(label, seconds, old)
-					local frames, sum, counted, fighting = 0, 0, 0, 0
-					local director = ns.directorFrame
-					local step = ns.DirectorStep
-					if step then
-						ns.DirectorStep = function(...)
-							if not ns.loopAudit then return step(...) end
-							local kb0, t0 = collectgarbage("count"), debugprofilestop()
-							local scene = step(...)
-							ns.LoopAuditAdd(STEPS, debugprofilestop() - t0, collectgarbage("count") - kb0)
-							return scene
-						end
-					end
-					ns.perfOld = old
-					local orig, wrap, installed
-					wrap = function(self, elapsed)
-						local kb0, t0 = collectgarbage("count"), debugprofilestop()
-						if orig ~= installed then orig(self, elapsed) end
-						local ms = debugprofilestop() - t0
-						ns.LoopAuditAdd(DIRECTOR, ms, collectgarbage("count") - kb0)
-					end
-					-- (Kept for putBack: a step cut short stops it, and the audit.)
-					local reader = CreateFrame("Frame")
-					ns.perfLoopsReader = reader
-					reader:SetScript("OnUpdate", function()
-						frames = frames + 1
-						if InCombatLockdown() then fighting = fighting + 1 end
-						-- (The director sets its script as it wakes: wrapped again each time.
-						-- Its frame's SetScript is Modules.lua's timed one, which puts in a
-						-- wrapper of wrap, not wrap: compared with what the frame holds after
-						-- our SetScript, or orig became that wrapper and wrap called itself
-						-- until a stack overflow, every frame (q82ba froze the game).)
-						local now = director and director:GetScript("OnUpdate")
-						if now and now ~= installed and now ~= wrap then
-							orig = now
-							director:SetScript("OnUpdate", wrap)
-							installed = director:GetScript("OnUpdate")
-						end
-						if metric then
-							local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
-							if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
-								sum, counted = sum + value, counted + 1
-							end
-						end
-					end)
-					ns.loopAudit = {}
-					r:Sleep(seconds)
-					local audit = ns.loopAudit or {}
-					ns.loopAudit = nil
-					ns.perfOld = nil
-					if step then ns.DirectorStep = step end
-					reader:SetScript("OnUpdate", nil)
-					ns.perfLoopsReader = nil
-					if director and orig and director:GetScript("OnUpdate") == installed then director:SetScript("OnUpdate", orig) end
-					local n = math.max(1, frames)
-					local rows, loopsMs, loopsKb = {}, 0, 0
-					for name, row in pairs(audit) do
-						local item = { label = name, msFrame = row.ms / n, perSecond = row.calls / seconds,
-							kbSecond = (row.kb or 0) / seconds, share = row.calls / n, worst = row.worst,
-							collected = row.collected or 0, dev = Dev(name) and true or nil }
-						rows[#rows + 1] = item
-						if name ~= TICK and name ~= STEPS and not item.dev then
-							loopsMs, loopsKb = loopsMs + item.msFrame, loopsKb + item.kbSecond
-						end
-					end
-					table.sort(rows, function(a, b) return a.msFrame > b.msFrame end)
-					local tick = audit[TICK]
-					local result = { label = label, seconds = seconds, frames = frames, fps = frames / seconds,
-						us = counted > 0 and sum / counted or nil, tick = tick and tick.ms / n or 0,
-						tickKb = tick and (tick.kb or 0) / seconds or 0, loopsMs = loopsMs, loopsKb = loopsKb, rows = rows,
-						fight = frames > 0 and fighting / frames or 0, cine = ns.lastCinematic and true or false,
-						moving = ns.playerMoving and true or false }
-					r:Log(("%s: %.0f fps, us %s ms a frame (the game's profiler); the update tick %.3f ms a frame %.1f KB a "
-						.. "second; the other loops %.3f ms a frame %.1f KB a second in all; CineMode %s, in a fight %.0f%% "
-						.. "of it"):format(label, result.fps, result.us and ("%.3f"):format(result.us) or "?", result.tick,
-						result.tickKb, loopsMs, loopsKb, tostring(result.cine), result.fight * 100))
-					for i, row in ipairs(rows) do
-						if i > 45 then r:Log(("    ... %d more"):format(#rows - 45)) break end
-						if row.label ~= TICK then
-							r:Log(("    %s: %.4f ms a frame, %.1f runs a second (%s), %.2f KB a second, worst %.2f ms%s%s")
-								:format(row.label, row.msFrame, row.perSecond,
-									row.share >= 0.95 and "EVERY FRAME" or ("%.0f%% of frames"):format(row.share * 100),
-									row.kbSecond, row.worst, row.collected > 0 and (", %d with a collection"):format(row.collected) or "",
-									row.dev and " (the test's own)" or ""))
-						end
-					end
-					return result
-				end
+				local TICK, DIRECTOR, STEPS = LOOP_TICK, LOOP_DIRECTOR, LOOP_STEPS
+				local function Window(label, seconds, old) return loopWindow.Run(r, label, seconds, old) end
 				-- Each state twice: the 12-03 loop fixes turned back (ns.perfOld: no
 				-- minimap sweep in a fight, the director's walking step, the Shoulder
 				-- Cam's resting look, the Cooldown Missing / ring / stacks looks, the
@@ -4631,7 +4643,8 @@ ns.TestKit.Define({
 		-- on then off: every frame (EnumerateFrames) whose own OnUpdate is set and
 		-- that's shown, which runs it every frame, with its profiler name
 		-- (ns.timedNames), its frame's name and where ns holds it; and what kept
-		-- the speed watch and Quest cam up (their probes). No CPU recording.
+		-- the speed watch and Quest cam up (their probes). Each window timed
+		-- first (loopWindow.Run, 2026-12-05): every loop's ms a frame and KB a second.
 		{ key = "restloops", title = "standing still: every OnUpdate of ours on a shown frame, by name, in CineMode and out",
 			seconds = 30, handsOff = true, say = "Stand still out of a fight, mouse and keys untouched; about 25 s.",
 			run = function(r)
@@ -4693,16 +4706,39 @@ ns.TestKit.Define({
 						tostring(ns.PadCameraLive and ns.PadCameraLive())))
 					return ours
 				end
+				-- (Each window timed too, 2026-12-05: q3015 named the loops but gave
+				-- no cost. loopWindow.Run: every loop of ours by ms a frame and KB a
+				-- second, hooks and feature timers included; the scan after it says
+				-- which of them sit on a shown frame.)
+				if ns.loopAudit then return r:Skip("another loop measure is running") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				local function Costs(window)
+					local every = {}
+					for _, row in ipairs(window.rows) do
+						if row.label ~= LOOP_TICK and row.label ~= LOOP_STEPS and not row.dev and row.share >= 0.95 then
+							every[#every + 1] = ("%s %.4f ms, %.2f KB/s"):format(row.label, row.msFrame, row.kbSecond)
+						end
+					end
+					r:Log(("ANSWER %s: every frame: %s; the update tick %.4f ms a frame (%.0f%% of frames), %.2f KB/s; "
+						.. "all our loops but the tick %.4f ms a frame, %.2f KB/s; us %s ms a frame, %.0f fps"):format(
+						window.label, #every > 0 and table.concat(every, "; ") or "none", window.tick, window.tickShare * 100,
+						window.tickKb, window.loopsMs, window.loopsKb, window.us and ("%.3f"):format(window.us) or "?",
+						window.fps))
+				end
 				r:Prompt("Hands off: standing still about 25 s (CineMode on, then off).", nil, 30, nil, true)
-				r:Sleep(8)
+				r:Sleep(2)
+				local onCost = loopWindow.Run(r, "a CineMode on, timed", 6)
+				Costs(onCost)
 				local on = Scan("a CineMode on")
-				local off
+				local off, offCost
 				if Cinematic_ToggleCineMode then
 					Cinematic_ToggleCineMode()
 					local snoozed = Within(r, 5, function() return not ns.lastCinematic end)
 					ns.settleCheckSnoozed = snoozed or nil -- (cut short: putBack lets go of the snooze)
 					if snoozed then
-						r:Sleep(8)
+						r:Sleep(2)
+						offCost = loopWindow.Run(r, "b CineMode off, timed", 6)
+						Costs(offCost)
 						off = Scan("b CineMode off")
 						ns.settleCheckSnoozed = nil
 						Cinematic_ToggleCineMode()
@@ -4710,6 +4746,15 @@ ns.TestKit.Define({
 					else
 						r:Log("CineMode didn't go off: the off scan left out")
 					end
+				end
+				-- (Offline no frames run: nothing to judge.)
+				if onCost.frames > 0 then
+					r:Verdict(#onCost.rows > 0, ("CineMode on: the loops timed (%d rows over %d frames)"):format(#onCost.rows,
+						onCost.frames))
+				end
+				if offCost and offCost.frames > 0 then
+					r:Verdict(#offCost.rows > 0, ("CineMode off: the loops timed (%d rows over %d frames)"):format(
+						#offCost.rows, offCost.frames))
 				end
 				r:Verdict(#on == 0, ("CineMode on: no OnUpdate of ours on a shown frame at rest (%d)"):format(#on))
 				if off then
