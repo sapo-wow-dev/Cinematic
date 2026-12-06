@@ -3398,8 +3398,10 @@ function menu.LiftTitleLine(content, holder, lineY)
 		end
 		-- (On a hub page up by most of the room above the title too: the hub's
 		-- top line has room under it already (HUD General's tabs sat ~70 px
-		-- under the path, run q9e7d's shot).)
-		local spacer, up = CreateFrame("Frame", nil, content), holder and 12 or 0
+		-- under the path, run q9e7d's shot). 24 since 2026-12-06, the user on
+		-- Interface General's gap over Combat: "that the best we can close it?",
+		-- then "all hub pages": 12 left ~25 px empty over every hub page's first row.)
+		local spacer, up = CreateFrame("Frame", nil, content), holder and 24 or 0
 		for i = 1, ns.NumPoints(title) do
 			local point, rel, relPoint, x, y = title:GetPoint(i)
 			spacer:SetPoint(point, rel, relPoint, x, (y or 0) + up)
@@ -10911,10 +10913,12 @@ local function CreateCombatPanel()
 			end
 		end
 		-- (Just a spot under the switch for the cards now: its note, what the
-		-- icons and Show in tabs are, dropped 2026-11-17.)
+		-- icons and Show in tabs are, dropped 2026-11-17. 2 under the hidden
+		-- switch, as Quality of Life's and Atmosphere's first row: 16 left a
+		-- gap over Combat, 2026-12-06.)
 		hudNote = CreateFrame("Frame", nil, content)
 		hudNote:SetSize(SECTION_WIDTH - 12, 1)
-		hudNote:SetPoint("TOPLEFT", lastCheck, "BOTTOMLEFT", 6 - lastIndent, -16)
+		hudNote:SetPoint("TOPLEFT", lastCheck, "BOTTOMLEFT", 6 - lastIndent, -2)
 		hudNote:Hide()
 		-- Every page of the hub, under the switch (2026-11-16), as every hub's
 		-- General page has them (ns.HubCards, one card a row under each band's
