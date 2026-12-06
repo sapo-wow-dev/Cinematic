@@ -216,7 +216,8 @@ local sinceStep = 0
 -- Resting between steps (the user, 2026-12-03: "at rest nothing of
 -- Cinematic wakes every frame"): standing still with nothing going on
 -- (ns.Pace quiet, not walking or in a fight), the orbit asleep, no script
--- playing, nothing woken, no gamepad on and no camera input held, its frame's
+-- steered with the mouse (one playing rests too, at its steps' pace, since
+-- 2026-12-06), nothing woken, no gamepad on and no camera input held, its frame's
 -- update loop is taken off and the next step comes on a game timer QUIET_STEP
 -- on, as the guard would have stepped it (so each decision is the one the
 -- frame's loop made, at the same time). Between steps the guard looked
@@ -294,7 +295,18 @@ local function RestNo(pace, now)
 	if not pace.quiet then return "not quiet" end
 	if not ns.DirectorLive() then return "not live" end
 	if not ns.OrbitAsleep() then return "orbit awake" end
-	if ns.PlayingCameraScript() ~= nil then return "script" end
+	-- (A script playing rests too, since 2026-12-06 (/perf: "director awake:
+	-- script" 92 a second on the run camera, q0b21): its every-frame look
+	-- between steps was only the mouse steering (ns.UpdateMouseSteer), and
+	-- steering needs mouselook, whose start rouses it (MouselookStart,
+	-- TurnOrActionStart, PLAYER_STARTED_LOOKING), as do the auto-run keys and
+	-- the left button (CameraOrSelectOrMoveStart). Awake while mouselooking or
+	-- steering, read every frame as before. Its steps keep their pace: Sleep.
+	-- ns.perfOld.directorScriptRest: awake every frame a script plays, as before.)
+	if ns.PlayingCameraScript() ~= nil then
+		if ns.perfOld and ns.perfOld.directorScriptRest then return "script" end
+		if ns.mouseSteering or (IsMouselooking and IsMouselooking()) then return "script steering" end
+	end
 	if PadInUse(now) then return "gamepad" end
 	if ns.IsMouseOnCamera and ns.IsMouseOnCamera() then return "mouse on the camera" end
 	return nil
@@ -320,6 +332,11 @@ local function Sleep(now)
 	-- (Walking: a step WALK_STEP apart, as its loop stepped it awake. ns.Pace is kept for the frame.)
 	local pace = ns.Pace and ns.Pace()
 	if pace and pace.moving and wait > WALK_STEP then wait = WALK_STEP end
+	-- (A script playing: its steps as its loop stepped them awake, StepWait.)
+	if ns.PlayingCameraScript() ~= nil then
+		local step = StepWait(pace)
+		if wait > step then wait = step end
+	end
 	wait = wait - sinceStep
 	-- (The standing-still timer's end, if it comes first: a step then.)
 	local still, delay = ns.stillSince, ns.db and ns.db.idleOrbitDelay

@@ -677,6 +677,47 @@ local function RunMode(mode)
 		Note("stray.counted", rest.stray or 0)
 		Note("stray.scriptOff", tostring(director:GetScript("OnUpdate") == nil and guard == nil))
 	end
+	-- 18. A camera script playing, standing still (2026-12-06, /perf q0b21:
+	-- "director awake: script" 92 a second): 3 s with the guard awake every
+	-- frame as before (ns.perfOld.directorScriptRest), 3 s resting at its
+	-- steps' pace: its runs and decisions. Then mouselook starting (steering
+	-- needs it): awake that frame and while it's on, resting again after.
+	if mode == "new" then
+		Run(1.5)
+		local zoomStep = ns.NewCameraScriptStep("zoom")
+		zoomStep.to, zoomStep.secs, zoomStep.past = 30, 60, "yes"
+		local played = ns.PlayCameraScript({ id = "restTest", name = "Rest test", steps = { zoomStep }, ending = {},
+			rules = {} })
+		Note("script.played", tostring(played))
+		local function Window(oldWay)
+			ns.perfOld = oldWay and { directorScriptRest = true } or nil
+			Run(0.5)
+			local b, d = Counts(), ns.directorStats.decides
+			Run(3)
+			local runs, decides = Diff(b, "Camera director guard"), ns.directorStats.decides - d
+			ns.perfOld = nil
+			return runs, decides
+		end
+		local oldRuns, oldDecides = Window(true)
+		local newRuns, newDecides = Window(false)
+		Note("script.playing", tostring(ns.PlayingCameraScript() ~= nil))
+		Note("script.runs", ("old %d, new %d"):format(oldRuns, newRuns))
+		Note("script.fewer", newRuns * 4 <= oldRuns)
+		Note("script.decides", ("old %d, new %d"):format(oldDecides, newDecides))
+		Note("script.samePace", math.abs(newDecides - oldDecides) <= 1)
+		Note("script.restingBefore", tostring((ns.DirectorResting())))
+		looking = true
+		MouselookStart()
+		Tick()
+		Note("script.lookAwake", tostring(not ns.DirectorResting()))
+		Run(0.5)
+		Note("script.lookStillAwake", tostring(not ns.DirectorResting()))
+		looking = false
+		MouselookStop()
+		Run(0.5)
+		Note("script.restsAfter", tostring((ns.DirectorResting())))
+		ns.StopCameraScript()
+	end
 
 	out.timerErrors = timerErrors
 	out.warnings = #wow.warnings
@@ -834,6 +875,19 @@ Check("its loop set again by something else while resting: counted once and take
 	new["stray.restingBefore"] == "true" and new["stray.counted"] == 1 and new["stray.scriptOff"] == "true",
 	("resting before %s, counted %s, off after %s"):format(tostring(new["stray.restingBefore"]),
 	tostring(new["stray.counted"]), tostring(new["stray.scriptOff"])))
+-- A camera script playing (2026-12-06): rests at its steps' pace; mouselook keeps it awake.
+Check("a script playing: it played (new)", new["script.played"] == "true" and new["script.playing"] == "true",
+	("played %s, still playing %s"):format(tostring(new["script.played"]), tostring(new["script.playing"])))
+Check("a script playing 3 s: the guard runs far less than awake every frame (new <= a quarter)",
+	new["script.fewer"] == true, tostring(new["script.runs"]))
+Check("a script playing 3 s: its decisions at the same pace (within 1)", new["script.samePace"] == true,
+	tostring(new["script.decides"]))
+Check("a script playing: resting before mouselook", new["script.restingBefore"] == "true",
+	tostring(new["script.restingBefore"]))
+Check("mouselook starting while it plays: awake that frame, and while it's on",
+	new["script.lookAwake"] == "true" and new["script.lookStillAwake"] == "true",
+	("frame 1 %s, 0.5 s on %s"):format(tostring(new["script.lookAwake"]), tostring(new["script.lookStillAwake"])))
+Check("mouselook let go: resting again", new["script.restsAfter"] == "true", tostring(new["script.restsAfter"]))
 Check("no errors caught in either run (an error stops Cinematic for the session)", #old.errors == 0
 	and #new.errors == 0, ("old %d, new %d"):format(#old.errors, #new.errors))
 print(fails == 0 and "ALL PASS" or ("FAILED: %d"):format(fails))

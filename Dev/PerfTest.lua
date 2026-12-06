@@ -106,9 +106,11 @@
 --                 speed and (Shoulder Cam on) a turn strength, each as
 --                 someone else's and as ours; then the run camera played 12 s
 --                 with the day's fixes turned back (ns.perfOld.scriptMinStep,
---                 .ownCameraWake) and 12 s as they are, recorded: writes a
---                 second by setting, our ms a frame, the update tick's second
---                 half's runs and the director's wakes a second
+--                 .ownCameraWake, .directorScriptRest), 12 s with only the
+--                 director's guard awake as before, and 12 s as they are,
+--                 recorded: writes a second by setting, our ms a frame, the
+--                 update tick's second half's runs, the director's wakes, its
+--                 guard's runs and ms, its decisions a second
 --  chathover     the Copy chat button on a real hover (you rest the mouse
 --                 on chat, then move off): asleep before, shown on the
 --                 hover, gone and asleep again within 4 s after
@@ -5101,7 +5103,7 @@ ns.TestKit.Define({
 		-- cost by kind, as someone else's (ours wake) and as ours (noted:
 		-- skipped); then the run camera old against new.
 		{ key = "camwrites", title = "the cameras' setting writes: a write's cost, the run camera old against new",
-			seconds = 45, handsOff = true, say = "Stand still out of a fight, mouse and keys untouched; about 40 s.",
+			seconds = 60, handsOff = true, say = "Stand still out of a fight, mouse and keys untouched; about 55 s.",
 			run = function(r)
 				if not Within(r, 20, function() return not InCombatLockdown() end) then
 					return r:Skip("in a fight: out of one first")
@@ -5112,7 +5114,7 @@ ns.TestKit.Define({
 				end
 				r:Log(("CineMode %s, Shoulder Cam %s, director live %s"):format(tostring(ns.lastCinematic),
 					tostring(ns.db.shoulderCam), tostring(ns.DirectorLive and ns.DirectorLive())))
-				r:Prompt("Hands off: standing still about 40 s (the camera moves by itself).", nil, 45, nil, true)
+				r:Prompt("Hands off: standing still about 55 s (the camera moves by itself).", nil, 60, nil, true)
 				-- 1. One write's cost: 20 writes between yours and yours + a step,
 				-- then yours put back. Noted as ours: our listeners skip it.
 				local costs = {}
@@ -5160,11 +5162,13 @@ ns.TestKit.Define({
 					r:Log(("%s: PlayCameraScript gave %s %s; playing after 1 s %s"):format(label, tostring(started),
 						tostring(why), tostring(playing)))
 					local before = ns.lastProfile
+					local decides = ns.directorStats and ns.directorStats.decides or 0
 					ns.StartProfile(17, true, false)
 					TurnStart()
 					r:Sleep(12)
 					local f = TurnStop(r, label)
 					local summary = StopQuiet(before) or {}
+					if f then f.decides = ((ns.directorStats and ns.directorStats.decides or 0) - decides) / 12 end
 					ns.StopCameraScript()
 					ns.perfOld = nil
 					r:Sleep(2) -- (the speeds put back)
@@ -5186,16 +5190,37 @@ ns.TestKit.Define({
 					end
 					table.sort(counts)
 					for _, line in ipairs(counts) do r:Log("    recorded: " .. line) end
+					-- (The director's guard: its runs a second and ms a frame, 2026-12-06.)
+					f.guardRuns, f.guardMs = 0, 0
+					for _, row in ipairs(summary.sections or {}) do
+						if tostring(row.name) == "Camera director guard" then
+							f.guardRuns, f.guardMs = (row.calls or 0) * fps, row.ms or 0
+						end
+					end
 					r:Log(("ANSWER %s: speed writes %.1f a second, our %.3f ms a frame, the tick's second half %.1f runs a "
-						.. "second, the director woken or awake %.1f a second"):format(label, f.cvars, f.ours, f.restRuns,
-						f.directorWakes))
+						.. "second, the director woken or awake %.1f a second; its guard %.1f runs a second, %.4f ms a frame; "
+						.. "decisions %.1f a second"):format(label, f.cvars, f.ours, f.restRuns, f.directorWakes, f.guardRuns,
+						f.guardMs, f.decides or 0))
 					return f
 				end
-				local old = Window("run camera, old (5% alone, every write wakes)", { scriptMinStep = true, ownCameraWake = true })
+				local old = Window("run camera, old (5% alone, every write wakes, the guard awake)",
+					{ scriptMinStep = true, ownCameraWake = true, directorScriptRest = true })
+				-- (The 12-06 writes fixes as they are, the guard awake every frame as before: the guard's own share.)
+				local guardOld = Window("run camera, the guard awake as before", { directorScriptRest = true })
 				local new = Window("run camera, new", nil)
 				local client, build = Client()
 				Save({ step = "camwrites", label = "the cameras' setting writes", at = time(), client = client, build = build,
-					costs = costs, old = old, new = new })
+					costs = costs, old = old, guardOld = guardOld, new = new })
+				if guardOld and new then
+					r:Log(("ANSWER the guard while the run camera plays, awake -> resting: %.1f -> %.1f runs a second, %.4f -> "
+						.. "%.4f ms a frame, decisions %.1f -> %.1f a second, ours %.3f -> %.3f ms a frame"):format(
+						guardOld.guardRuns, new.guardRuns, guardOld.guardMs, new.guardMs, guardOld.decides or 0, new.decides or 0,
+						guardOld.ours, new.ours))
+					r:Verdict(guardOld.guardRuns > 0 and new.guardRuns * 2 <= guardOld.guardRuns, ("the guard rests while a script plays (%.1f runs a "
+						.. "second, was %.1f)"):format(new.guardRuns, guardOld.guardRuns))
+					r:Verdict(math.abs((new.decides or 0) - (guardOld.decides or 0)) <= 2, ("the director decides at the "
+						.. "same pace (%.1f a second, was %.1f)"):format(new.decides or 0, guardOld.decides or 0))
+				end
 				if old and new then
 					r:Log(("ANSWER run camera old -> new: writes %.1f -> %.1f a second, ours %.3f -> %.3f ms a frame, the tick's "
 						.. "second half %.1f -> %.1f runs a second"):format(old.cvars, new.cvars, old.ours, new.ours, old.restRuns,
