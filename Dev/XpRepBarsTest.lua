@@ -57,11 +57,21 @@ end
 -- (q31fc: the player frame and chat were up in the rep reveal's shot, not
 -- in XP's. Which, and does Cinematic's list hold them?)
 local HUD = { "PlayerFrame", "ChatFrame1", "TargetFrame", "MinimapCluster" }
+local function HudAlpha(name)
+	local frame = _G[name]
+	local alpha = frame and frame:IsVisible() and frame:GetEffectiveAlpha() or 0
+	if issecretvalue and issecretvalue(alpha) then return 0 end
+	return alpha
+end
+-- (Up before the reveals already, your settings keeping it (q272b: a warlock's
+-- minimap at 1.00 from the start): not counted. Only what a reveal brought up.)
+local hudBefore = {}
+local function HudBaseline()
+	for _, name in ipairs(HUD) do hudBefore[name] = HudAlpha(name) > 0.5 end
+end
 local function HudUp()
 	for _, name in ipairs(HUD) do
-		local frame = _G[name]
-		local alpha = frame and frame:IsVisible() and frame:GetEffectiveAlpha()
-		if alpha and not (issecretvalue and issecretvalue(alpha)) and alpha > 0.5 then return true end
+		if HudAlpha(name) > 0.5 and not hudBefore[name] then return name end
 	end
 	return false
 end
@@ -359,6 +369,7 @@ ns.TestKit.Define({
 			r:Sleep(2.5)
 			Slots(r, "both rows down")
 			HudLine(r, "before the reveals")
+			HudBaseline()
 			SlotDetail(r, "before the reveals")
 			TraceDump(r, "the watch back on, both rows down")
 			local xpSlot, repSlot = SlotOf("xp"), SlotOf("rep")
@@ -379,7 +390,9 @@ ns.TestKit.Define({
 					Slots(r, kind .. " revealed")
 					HudLine(r, kind .. " revealed")
 					r:Verdict(Alpha(up) > 0.95 and Alpha(other) < 0.05, ("%s slot (%s) up, the other not"):format(kind, up))
-					r:Verdict(not HudUp(), kind .. ": only the bar comes up (no player frame, no chat)")
+					local hudUp = HudUp()
+					r:Verdict(not hudUp, kind .. ": only the bar comes up (nothing down before it came up with it"
+						.. (hudUp and (": " .. hudUp) or "") .. ")")
 					r:Shot(kind .. " bar revealed")
 					HudLine(r, kind .. " at its shot")
 					r:Sleep(2.5)
