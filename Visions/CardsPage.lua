@@ -520,6 +520,8 @@ local function LookGrid(kit, content, stack, fieldOf, changed, own, icon)
 		name:SetSize(at.name, 24)
 		name:SetJustifyH("LEFT")
 		name:SetJustifyV("MIDDLE")
+		-- (Wider than its box: a size smaller, "Ausrichtung" cut, run qd552.)
+		if (tonumber(name:GetUnboundedStringWidth()) or 0) > at.name then name:SetFontObject("GameFontHighlightSmall") end
 		return name
 	end
 	-- A row's name as a style row left it, narrowed; dropdown: its dropdown.
@@ -528,6 +530,10 @@ local function LookGrid(kit, content, stack, fieldOf, changed, own, icon)
 		if not dropdown then return end
 		at.last:SetSize(at.name, 24)
 		if label then at.last:SetText(label) end
+		-- (Wider than its box: a size smaller, "Animation" cut in German, run qd552.)
+		if at.last.GetUnboundedStringWidth and (tonumber(at.last:GetUnboundedStringWidth()) or 0) > at.name then
+			at.last:SetFontObject("GameFontHighlightSmall")
+		end
 		dropdown:SetWidth(width or Field())
 		return dropdown
 	end
@@ -542,6 +548,9 @@ local function LookGrid(kit, content, stack, fieldOf, changed, own, icon)
 		end
 		local name = Name(label)
 		name:SetWidth(width)
+		-- (Wider than its box: a size smaller, on up to two lines. One long
+		-- word ran out with "...", "Hinüberbewegen" in German, run qd552.)
+		if (tonumber(name:GetUnboundedStringWidth()) or 0) > width then name:SetFontObject("GameFontHighlightSmall") end
 		if second then name:SetJustifyH("RIGHT") end
 		at.x, at.y = at.x + width + 4 + CELL_BOX_NUDGE, at.y - CELL_ROW + 1
 		local line = rows.Slider(key, "", minV, maxV, step, fmt, scale, tip, test)

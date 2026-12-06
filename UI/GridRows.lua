@@ -371,8 +371,12 @@ function ns.GridHeadings(kit, parent, top, labelWidth, layout)
 	local cols, made = Columns(layout), {}
 	local function Heading(text, x, width, color)
 		local heading = kit.FrameHeading(parent, text)
-		heading:SetWidth(width)
-		heading:SetPoint("TOPLEFT", top, "TOPLEFT", labelWidth + x, 0)
+		-- (A word wider than its column (Italian "Sempre" in Always' 40) reaches
+		-- up to 8 past each side, centered, where the next column's menus
+		-- leave a margin, not cut to "Semp...". Measured once, as it's made.)
+		local over = math.min(16, math.max(0, math.ceil(tonumber(heading:GetUnboundedStringWidth()) or 0) + 2 - width))
+		heading:SetWidth(width + over)
+		heading:SetPoint("TOPLEFT", top, "TOPLEFT", labelWidth + x - over / 2, 0)
 		if color then heading:SetTextColor(color[1], color[2], color[3]) end
 		made[#made + 1] = heading
 	end

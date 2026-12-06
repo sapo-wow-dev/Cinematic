@@ -131,12 +131,13 @@ local function Shown(cvar, value)
 	return value
 end
 
--- A value for the Ours and Now columns: Off quieter than On, so the rows
--- read at a glance.
+-- A value for the Ours and Now columns: a switch as a tick (on) or a grey
+-- dash (off), so the rows read at a glance and fit in every language (the
+-- words ran past these narrow columns: "Desactivado"); the rest as words.
+local SWITCH_MARKS = { ["1"] = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t", ["0"] = DIM_COLOR .. "-|r" }
 local function Value(cvar, value)
-	local text = Shown(cvar, value)
-	if value ~= nil and tostring(value) == "0" and cvar ~= "nameplateStyle" then return DIM_COLOR .. text .. "|r" end
-	return text
+	local mark = value ~= nil and cvar ~= "nameplateStyle" and SWITCH_MARKS[tostring(value)]
+	return mark or Shown(cvar, value)
 end
 
 local function Purpose(label)
@@ -412,7 +413,9 @@ function ns.CreateGameSettingsPage(kit)
 	for i, column in ipairs(COLUMNS) do
 		local text = head:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
 		text:SetJustifyH("LEFT")
-		text:SetWordWrap(false)
+		-- (two lines at most: "Les nôtres", "기본 제공" in Ours' narrow column)
+		text:SetWordWrap(true)
+		if text.SetMaxLines then text:SetMaxLines(2) end
 		text:SetText(column[1])
 		headCells[i] = text
 	end
@@ -459,6 +462,7 @@ function ns.CreateGameSettingsPage(kit)
 			button:SetHighlightFontObject("GameFontHighlightSmall")
 			button:SetDisabledFontObject("GameFontDisableSmall")
 			button:SetHeight(ROW_H - 2)
+			button.keepWidth = true -- (sized by the row: Fit below)
 			button:SetText(label)
 			line[key] = button
 		end
@@ -581,7 +585,8 @@ function ns.CreateGameSettingsPage(kit)
 			line.check:SetPoint("LEFT", line, "LEFT", x - 2, 0)
 			line.check:SetChecked(row.yours == "1")
 			cell:SetPoint("LEFT", line.check, "RIGHT", 0, 0)
-			cell:SetText(color .. value)
+			-- (the check says on or off: no word beside it, only "(kept)")
+			cell:SetText(row.state == "kept" and (color .. L["(kept)"]) or "")
 		elseif kind == "style" then
 			line.style:ClearAllPoints()
 			line.style:SetPoint("LEFT", line, "LEFT", x, 0)
@@ -653,24 +658,26 @@ function ns.CreateGameSettingsPage(kit)
 				line.used:SetPoint("LEFT", c[2], "LEFT")
 				line.used:SetWidth(math.max(1, math.min((c[2]:GetStringWidth() or 0) + 2, width * COLUMNS[2][2] - 4)))
 				line.used:SetShown(row.find ~= nil and not repeated)
-				c[3]:SetText(row.state == "ours" and (OURS_COLOR .. Shown(row.cvar, row.ours))
+				c[3]:SetText(row.state == "ours" and (OURS_COLOR .. Value(row.cvar, row.ours))
 					or row.oursText or Value(row.cvar, row.ours))
 				c[5]:SetText(Value(row.cvar, row.now))
 				for _, cell in ipairs(c) do cell:Show() end
 				DrawYours(line, row, width)
-				-- (The buttons in the last column, each half its width: Keep yours,
-				-- then Use ours, the one shown alone taking the first spot.)
+				-- (The buttons in the last column: Keep yours, then Use ours, the
+				-- one shown alone taking the first spot.)
 				local x = width * (1 - COLUMNS[#COLUMNS][2]) + 2
-				-- (Each as wide as its words and a margin, at most half the column.)
-				local half = math.max(1, math.floor((width * COLUMNS[#COLUMNS][2] - 6) / 2))
-				local function Fit(button)
+				-- (Each as wide as its words and a margin, within the column: Use
+				-- ours at most half of it, Keep yours what's left. "Deine behalten"
+				-- ran past a fixed half in German, run q97e5.)
+				local column = math.max(1, math.floor(width * COLUMNS[#COLUMNS][2] - 6))
+				local function Fit(button, most)
 					local text = button:GetFontString()
-					local words = text and text:GetStringWidth() or 0
-					button:SetWidth(math.max(1, math.min(half, math.floor(words + 16))))
-					return button:GetWidth() or half
+					local words = text and (tonumber(text:GetUnboundedStringWidth()) or 0) or 0
+					button:SetWidth(math.max(1, math.min(most, math.floor(words + 16))))
+					return tonumber(button:GetWidth()) or most
 				end
-				local yoursWidth = Fit(line.yours)
-				Fit(line.ours)
+				local oursWidth = row.canOurs and Fit(line.ours, row.canYours and math.floor(column / 2) or column) or 0
+				local yoursWidth = Fit(line.yours, row.canOurs and math.max(1, column - oursWidth - 4) or column)
 				line.yours:ClearAllPoints()
 				line.yours:SetPoint("LEFT", line, "LEFT", x, 0)
 				line.ours:ClearAllPoints()

@@ -20136,7 +20136,14 @@ local function CreateVisionPanel()
 					tip = L["Each item lists at most this many players' rolls; click its panel to see everyone."] },
 			}
 			local NAME_W, COL_W, HEAD_H, ROW_H, PAD = 100, 110, 30, 26, 8
-			local GRID_W, GRID_H = NAME_W + COL_W * #COLUMNS, HEAD_H + ROW_H * #ROWS
+			-- (Show is wider: its menu reads "Desactivado" in Spanish, 77 wide)
+			COLUMNS[1].w = 130
+			local colX, GRID_W = {}, NAME_W
+			for c, column in ipairs(COLUMNS) do
+				colX[c] = GRID_W + (column.w or COL_W) / 2
+				GRID_W = GRID_W + (column.w or COL_W)
+			end
+			local GRID_H = HEAD_H + ROW_H * #ROWS
 			local labels, grids = {}, {}
 			local panel, ShowTab, base, tabsH
 			local picked = IsInRaid and IsInRaid() and 2 or 1 -- (the group you're in, to start)
@@ -20153,10 +20160,10 @@ local function CreateVisionPanel()
 				grids[g] = grid
 				for c, column in ipairs(COLUMNS) do
 					local head = Label(grid, "GameFontNormalSmall", column.text)
-					head:SetWidth(COL_W - 6)
+					head:SetWidth((column.w or COL_W) - 6)
 					head:SetJustifyH("CENTER")
 					head:SetJustifyV("BOTTOM")
-					head:SetPoint("BOTTOM", grid, "TOPLEFT", NAME_W + COL_W * (c - 0.5), -HEAD_H + 2)
+					head:SetPoint("BOTTOM", grid, "TOPLEFT", colX[c], -HEAD_H + 2)
 					head.searchSkip = true -- (each cell carries the words: below)
 					labels[#labels + 1] = head
 				end
@@ -20173,11 +20180,11 @@ local function CreateVisionPanel()
 					local function RowAll(db) return RollsOn(db) and db[showKey] == "all" end
 					for c, column in ipairs(COLUMNS) do
 						local key = "roll" .. column.key .. group.key .. quality
-						local x = NAME_W + COL_W * (c - 0.5)
+						local x = colX[c]
 						local tip = group.text .. ", " .. L[quality] .. ": " .. column.tip
 						local search = group.text .. " " .. L[quality] .. " " .. column.text
 						local dropdown = column.choices
-							and Dropdown(grid, key, column.choices, COL_W - 8, function() ns.RefreshRollWindow() end)
+							and Dropdown(grid, key, column.choices, (column.w or COL_W) - 8, function() ns.RefreshRollWindow() end)
 						if dropdown then
 							dropdown:SetPoint("CENTER", grid, "TOPLEFT", x, y)
 							Tooltip(dropdown, tip)
@@ -21587,9 +21594,16 @@ local function CreateExtrasPanel()
 		timeout = 0, whileDead = true, hideOnEscape = true,
 	}
 	local copyAll = ns.PanelButton(defaultRow)
-	copyAll:SetSize(80, 20)
+	copyAll.keepWidth = true -- (sized below, within the room left of the name: grown, it cut "По умолчанию", run q501f)
 	copyAll:SetPoint("RIGHT", defaultRow, "LEFT", LABEL_WIDTH - 6, 0)
 	copyAll:SetText(L["Copy to all"])
+	-- (as wide as its words, growing left toward Default: "Auf alle kopieren"
+	-- ran past its 80 into the Always column; never over the Default name)
+	do
+		local words = tonumber(copyAll:GetFontString() and copyAll:GetFontString():GetUnboundedStringWidth()) or 0
+		local room = LABEL_WIDTH - 6 - (tonumber(defaultName:GetUnboundedStringWidth()) or 0) - 8
+		copyAll:SetSize(math.max(80, math.min(room, math.ceil(words) + 16)), 20)
+	end
 	Tooltip(copyAll, L["Gives every row on this page the Default row's settings."])
 	copyAll:SetScript("OnClick", function() ns.ShowPopup("CINEMATIC_EXTRA_COPY_ALL") end)
 	local function DefaultKey() return ns.EXTRA_DEFAULT_KEY end
@@ -23627,8 +23641,30 @@ local function CreateProfilesPanel()
 		cell.label:SetPoint("TOP", cell.icon, "BOTTOM", 0, -7)
 		cell.line = S.Text(cell, "GameFontHighlightSmall", "", S.SOFT, CARD_W - 16)
 		cell.line:SetJustifyH("CENTER")
+		cell.line:SetJustifyV("TOP")
 		if cell.line.SetMaxLines then cell.line:SetMaxLines(3) end
 		cell.line:SetPoint("TOP", cell.label, "BOTTOM", 0, -4)
+		-- (its box ends inside the card: taller letters (Chinese) ran past the
+		-- card's bottom at 3 lines; now what doesn't fit ends in "...")
+		cell.line:SetPoint("BOTTOM", cell, "BOTTOM", 0, 5)
+		-- (A name wider than the card: a size smaller, then another, not cut;
+		-- measured when the name is set.)
+		local CARD_NAME_SIZES = { "GameFontHighlight", "GameFontHighlightSmall" }
+		function cell:SetName(text)
+			self.label:SetFontObject("GameFontHighlightLarge")
+			self.label:SetText(text)
+			for _, smaller in ipairs(CARD_NAME_SIZES) do
+				if (tonumber(self.label:GetUnboundedStringWidth()) or 0) <= CARD_W - 12 then break end
+				self.label:SetFontObject(smaller)
+			end
+			-- (the description: as many lines as fit under the name, 3 at most;
+			-- Chinese lines are taller and the third ran past the card, run q97e5)
+			if self.line.SetMaxLines then
+				local _, size = self.line:GetFont()
+				local room = CARD_H - 14 - 40 - 7 - (tonumber(self.label:GetStringHeight()) or 16) - 4 - 5
+				self.line:SetMaxLines(math.max(1, math.min(3, math.floor(room / ((tonumber(size) or 10) * 1.1)))))
+			end
+		end
 		cell:SetScript("OnEnter", function(self)
 			if self.name ~= active then self:SetBackdropBorderColor(unpack(S.LIT)) end
 			Describe(self.name and ProfileText(self) or self.tip)
@@ -23644,7 +23680,7 @@ local function CreateProfilesPanel()
 	local newTip = PROFILE_MENUS and L["Makes a copy of the active profile as your own."]
 		or L["Makes a copy of the active profile as your own."]
 	local newCard = Card()
-	newCard.label:SetText(L["New profile"])
+	newCard:SetName(L["New profile"])
 	newCard.line:SetText(L["From your settings now"])
 	newCard.tip = newTip
 	newCard.searchTip = newTip
@@ -23746,8 +23782,10 @@ local function CreateProfilesPanel()
 	-- tooltip, as on the welcome window.)
 	local function Button(parent, text, width, tip, onClick)
 		local button = ns.PanelButton(parent)
-		button:SetSize(width, 26)
 		button:SetText(text)
+		-- (at least its width, wider for longer words: "Резервные копии" ran out of 90)
+		local words = tonumber(button:GetFontString() and button:GetFontString():GetUnboundedStringWidth()) or 0
+		button:SetSize(math.max(width, math.ceil(words) + 20), 26)
 		button:SetScript("OnClick", onClick)
 		button.searchTip = tip
 		button:HookScript("OnEnter", function() Describe(tip) end)
@@ -23861,7 +23899,7 @@ local function CreateProfilesPanel()
 			for _, profile in ipairs(ns.BUILTIN_PROFILES) do
 				if profile.name == name then builtin = profile end
 			end
-			cell.label:SetText(ns.ProfileLabel(name))
+			cell:SetName(ns.ProfileLabel(name))
 			-- (Only a built-in's: one of yours saves as you go, so there's nothing to go back to.)
 			cell.changed:SetShown(name == active and builtin ~= nil and ns.ProfileChanged())
 			local written = ns.ProfileNote(name)

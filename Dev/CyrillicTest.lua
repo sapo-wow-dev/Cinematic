@@ -17,9 +17,37 @@
 --   4 pages    every settings page with Style's font left as it is
 --   5 styled   Style on, its font Marcellus (a Latin-only font of ours): every
 --              page again, and the screen outside the settings
+--   6 keep       the nine languages' tables kept past the load (a Reload
+--                when the test isn't queued; queued, they're kept already)
+--   7 languages  every settings page in all nine languages, Cinematic's own
+--                language left as it is: each line's text swapped for each
+--                language's, measured (cut off where the original fits,
+--                boxed for Russian, Korean and both Chinese), set back.
+--                Lines in some languages but not this one are still English
+--   8-27 toXX / builtXX  Cinematic set to each language (English first) and
+--                reloaded, every page built in it: lines cut where the
+--                English isn't (step 7's swap can't see controls that size
+--                themselves to their text when built). A Reload each
 -- A shot of each page with a finding (at most 10 a pass), behind the
 -- settings window. Into CinematicDB.cyrillicTestLog. Dev copy only.
-local _, ns = ...
+local ADDON_NAME, ns = ...
+
+-- Every language's table, as Locales/<lang>.lua filled them. Locales.lua lets
+-- go of them at ADDON_LOADED; this file keeps them past it only for a run of
+-- step 7 (the test queued, or step 6's flag): else let go then too.
+local LANGUAGES = ns.LANGUAGES
+local keeper = CreateFrame("Frame")
+keeper:RegisterEvent("ADDON_LOADED")
+keeper:SetScript("OnEvent", function(self, _, name)
+	if name ~= ADDON_NAME then return end
+	self:UnregisterEvent("ADDON_LOADED")
+	local keep = CinematicDB and CinematicDB.cyrillicTestKeepLanguages
+	local done = CinematicDB and CinematicDB.testQueueDone or {}
+	for _, entry in ipairs(type(ns.TestQueueList) == "table" and ns.TestQueueList or {}) do
+		if entry.test == "cyrillic" and not done[entry.id] then keep = true end
+	end
+	if not keep then LANGUAGES = nil end
+end)
 
 local MAX_SHOTS = 10
 local LATIN = "Fonts\\FRIZQT__.TTF" -- (the game's Friz, Latin letters only)
@@ -140,12 +168,412 @@ local function Pages(r, pass)
 	return lines, staleAll, boxedAll
 end
 
+-- All nine languages (step 7).
+local LANGS = { "deDE", "esES", "frFR", "itIT", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
+-- Alphabets the game's Latin-only fonts draw as boxes, with a sample each.
+-- Russian: "шшшш" and "гггг" the same width = boxes (Measure). Korean and
+-- Chinese letters are all one width, so their sample's width against its
+-- font size tells, at a split found by the controls (Calibrate).
+local SCRIPT = { ruRU = "cyrillic", koKR = "hangul", zhCN = "han", zhTW = "han" }
+local SAMPLE = { hangul = "가나다라", han = "一二三四" }
+local split = {} -- script -> sample width / font size below which it's boxes
+
+local function Words(text)
+	local plain = Plain(text):gsub("%%[-+#0]*%d*%.?%d*[sdifxXgcq%%]", ""):gsub("|T.-|t", ""):gsub("|A.-|a", "")
+	return plain:find("%a%a") ~= nil
+end
+
+-- Width of a sample against its font size: about 4 when drawn (each letter
+-- 1 em), less as boxes.
+local function SampleRatio(fs, sample)
+	local _, size = fs:GetFont()
+	fs:SetText(sample)
+	local width = fs:GetUnboundedStringWidth()
+	return size and size > 0 and width / size or 0, width, size
+end
+
+-- The split per alphabet, from two controls: the game's font object (draws
+-- every alphabet) and the game's Latin Friz set by file (boxes: engine rule
+-- all.font.setfont-file-latin-only). Logs both; no split when they don't part.
+local function Calibrate(r)
+	-- (Shown for one shot: run q422d's Hangul controls came out the same width,
+	-- so the shot says whether the game's font draws Korean on this client.)
+	local holder = CreateFrame("Frame", nil, UIParent)
+	holder:SetSize(420, 90)
+	holder:SetPoint("CENTER", 0, 200)
+	holder:SetFrameStrata("DIALOG")
+	local row = 0
+	for script, sample in pairs(SAMPLE) do
+		local good = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		local bad = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		bad:SetFont(LATIN, select(2, good:GetFont()) or 12, "")
+		local goodRatio, goodWidth = SampleRatio(good, sample)
+		local badRatio, badWidth = SampleRatio(bad, sample)
+		r:Log(("calibrate %s: the game's font %.2f (%.1f wide), Friz by file %.2f (%.1f wide)"):format(
+			script, goodRatio, goodWidth, badRatio, badWidth))
+		if goodRatio > badRatio + 0.5 then split[script] = (goodRatio + badRatio) / 2 end
+		r:Verdict(split[script] ~= nil, ("the controls part for %s: drawn and boxed can be told apart"):format(script))
+		local label = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		label:SetPoint("TOPLEFT", 10, -10 - row * 36)
+		label:SetText(script .. ": game font, then Friz by file")
+		good:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -4)
+		bad:SetPoint("LEFT", good, "RIGHT", 40, 0)
+		row = row + 1
+	end
+	r:Shot("Korean and Chinese samples: the game's font (left), Friz by file (right)", { behind = holder })
+	holder:Hide()
+end
+
+-- Drawn as boxes, for a line showing a language's text now (put back after).
+local function Boxed(fs, lang, text)
+	local script = SCRIPT[lang]
+	-- (A line left in Latin letters in that language, "RP", can't box: run
+	-- qeaad flagged 4 page titles whose font has no Korean but shows none.)
+	if not script or not text:find("[\128-\255]") then return false end
+	local boxed
+	if script == "cyrillic" then
+		fs:SetText("шшшш")
+		local wide = fs:GetUnboundedStringWidth()
+		fs:SetText("гггг")
+		boxed = math.abs(wide - fs:GetUnboundedStringWidth()) < 0.5
+	elseif split[script] then
+		boxed = SampleRatio(fs, SAMPLE[script]) < split[script]
+	end
+	fs:SetText(text)
+	return boxed
+end
+
+-- The Style Look panels' small-words font (ns.LOOK_TEXT, Style/StylePages.lua):
+-- a family since run q814d (its Arial Narrow by file boxed Korean and Chinese).
+-- Each alphabet drawn, its Latin size, shadow and color kept, a shot.
+local function LookFontCheck(r)
+	if not ns.LOOK_TEXT then return r:Skip("no ns.LOOK_TEXT (Style left out)") end
+	local holder = CreateFrame("Frame", nil, UIParent)
+	holder:SetSize(420, 70)
+	holder:SetPoint("CENTER", 0, 200)
+	holder:SetFrameStrata("DIALOG")
+	local fs = holder:CreateFontString(nil, "OVERLAY")
+	fs:SetFontObject(ns.LOOK_TEXT)
+	fs:SetPoint("TOPLEFT", 10, -10)
+	fs:SetText("Ab")
+	local file, size = fs:GetFont()
+	local sx, sy = fs:GetShadowOffset()
+	local cr, cg, cb = fs:GetTextColor()
+	sx, sy, cr, cg, cb = tonumber(sx), tonumber(sy), tonumber(cr), tonumber(cg), tonumber(cb)
+	size = tonumber(size)
+	r:Log(("look font: %s %s, shadow %.1f %.1f, color %.2f %.2f %.2f"):format(tostring(file), tostring(size),
+		sx or 0, sy or 0, cr or 0, cg or 0, cb or 0))
+	r:Verdict(size and math.abs(size - 12) < 0.5 and (sx or 0) > 0.5 and (sy or 0) < -0.5,
+		"the look font keeps Arial Narrow's 12 and its shadow")
+	local okRu = not Boxed(fs, "ruRU", "Бой")
+	local okKo = split.hangul and not Boxed(fs, "koKR", "기본") or false
+	local okZh = split.han and not Boxed(fs, "zhCN", "关闭") or false
+	r:Verdict(okRu and okKo and okZh, ("the look font draws Russian %s, Korean %s, Chinese %s"):format(
+		tostring(okRu), tostring(okKo), tostring(okZh)))
+	-- (One line per language: a line takes one alphabet's font, so Chinese in
+	-- a line with Korean showed boxes in run qeaad's shot.)
+	fs:SetText("Ab")
+	for i, sample in ipairs({ "Бой", "기본 테마", "关闭", "關閉" }) do
+		local line = holder:CreateFontString(nil, "OVERLAY")
+		line:SetFontObject(ns.LOOK_TEXT)
+		line:SetPoint("TOPLEFT", 10 + i * 80, -10)
+		line:SetText(sample)
+	end
+	r:Shot("the Style look font: Latin, Russian, Korean, Chinese", { behind = holder })
+	holder:Hide()
+end
+
+-- Cut off: the game's flag, wider than its room with no wrap, or past the
+-- right edge of the frame it's in (Dev/CdmGridTest.lua's Audit).
+-- (Second answer: which check: "truncated", "wide" or "spills".)
+local function Cut(fs)
+	if fs.IsTruncated and fs:IsTruncated() then return true, "truncated" end
+	local sw, w = fs:GetStringWidth(), fs:GetWidth()
+	if type(sw) == "number" and type(w) == "number" and w > 0 and not fs:CanWordWrap() and sw > w + 1 then
+		return true, "wide"
+	end
+	local parent = fs:GetParent()
+	local left, right = fs:GetLeft(), parent and parent:GetRight()
+	if left and right and parent:GetWidth() > 20 and type(sw) == "number"
+		and left + math.min(sw, (w and w > 4 and fs:CanWordWrap()) and w or sw) > right + 1 then
+		return true, "spills"
+	end
+	return false
+end
+
+-- Where a line sits under a page, the same in every language: each step up
+-- its index among its parent's regions (r) or children (c). (Run q53b2 matched
+-- lines to English by text: built text, "10 Sek.", never matched, so slider
+-- values past their slider in English too read as cut in every language.)
+local function Address(region, root)
+	local parts, at = {}, region
+	for _ = 1, 30 do
+		if at == root then break end
+		local parent = at.GetParent and at:GetParent()
+		if not parent then break end
+		local list, tag = { parent:GetChildren() }, "c"
+		if at:GetObjectType() == "FontString" or at:GetObjectType() == "Texture" then list, tag = { parent:GetRegions() }, "r" end
+		for i, each in ipairs(list) do
+			if each == at then parts[#parts + 1] = tag .. i break end
+		end
+		at = parent
+	end
+	return table.concat(parts, ".")
+end
+
+-- Every shown line of text under a frame, with its text now. An edit box's
+-- own line is left out (counted in skipped): its text set on the line may not
+-- draw (run q422d: all 76 boxed lines were there), and set on the box it
+-- would run the box's own scripts (a hover group renamed).
+local function Lines(frame, out, seen, depth, skipped)
+	if depth > 30 or seen[frame] then return end
+	seen[frame] = true
+	local okShown, shown = pcall(frame.IsVisible, frame)
+	if not okShown or not shown or (frame.IsForbidden and frame:IsForbidden()) then return end
+	if frame.GetObjectType and frame:GetObjectType() == "EditBox" then
+		skipped.n = skipped.n + 1
+		return
+	end
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region.GetObjectType and region:GetObjectType() == "FontString" and region:IsVisible() then
+			local ok, text = pcall(region.GetText, region)
+			if ok and type(text) == "string" and text ~= "" and not (issecretvalue and issecretvalue(text)) then
+				out[#out + 1] = { fs = region, text = text }
+			end
+		end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do Lines(child, out, seen, depth + 1, skipped) end
+end
+
+-- Every page in every language. Returns the counts.
+local function AllLanguages(r)
+	local own = LANGUAGES[ns.locale == "esMX" and "esES" or ns.locale]
+	local english = {}
+	for key, text in pairs(own or {}) do english[text] = key end
+	ns.MakeLazyPages("the cyrillic test")
+	local pages = ns.SettingsPages()
+	local total = { lines = 0, cut = 0, boxed = 0, english = 0, nowhere = 0, shots = 0 }
+	local per = {}
+	for _, lang in ipairs(LANGS) do per[lang] = { cut = 0, boxed = 0, english = 0 } end
+	local nowhereSeen = {}
+	local skippedBoxes = { n = 0 }
+	for _, page in ipairs(pages) do
+		local pageName = Plain(page.name or "Cinematic")
+		local ok, err = pcall(ns.OpenOptions, page.key)
+		if not ok then
+			r:Log(("  %s: couldn't open (%s)"):format(pageName, tostring(err)))
+		else
+			r:Sleep(0.35)
+			if page.canvas and page.canvas:IsVisible() then
+				local lines = {}
+				Lines(page.canvas, lines, {}, 0, skippedBoxes)
+				for _, line in ipairs(lines) do
+					line.key = english[line.text] or line.text
+					line.cutBefore = Cut(line.fs)
+				end
+				total.lines = total.lines + #lines
+				for _, lang in ipairs(LANGS) do
+					local strings = LANGUAGES[lang]
+					local swapped = {}
+					for _, line in ipairs(lines) do
+						local text = strings[line.key]
+						if text then
+							pcall(line.fs.SetText, line.fs, text)
+							swapped[#swapped + 1] = line
+							line.now = text
+						elseif Words(line.key) then
+							-- (In other languages' tables but not this one: still English.
+							-- In none: built text, or never translated; listed once.)
+							local inAny = false
+							for _, other in ipairs(LANGS) do if LANGUAGES[other][line.key] then inAny = true break end end
+							if inAny then
+								per[lang].english = per[lang].english + 1
+								r:Log(("  ENGLISH %s | %s | %q"):format(lang, pageName, Plain(line.key):sub(1, 70)))
+							elseif not nowhereSeen[line.key] then
+								nowhereSeen[line.key] = true
+								total.nowhere = total.nowhere + 1
+								if total.nowhere <= 150 then
+									r:Log(("  in no language | %s | %q"):format(pageName, Plain(line.key):sub(1, 70)))
+								end
+							end
+						end
+					end
+					r:Sleep(0.05)
+					local found = 0
+					for _, line in ipairs(swapped) do
+						local cut = not line.cutBefore and Cut(line.fs)
+						local okBox, boxed = pcall(Boxed, line.fs, lang, line.now)
+						boxed = okBox and boxed
+						if cut or boxed then
+							found = found + 1
+							if cut then per[lang].cut = per[lang].cut + 1 end
+							if boxed then per[lang].boxed = per[lang].boxed + 1 end
+							r:Log(("  %s%s%s | %s | %q (%q) | text %.0f wide, room %.0f | at %s"):format(
+								cut and "CUT " or "", boxed and "BOXED " or "", lang, pageName, Plain(line.now):sub(1, 50),
+								Plain(line.key):sub(1, 40), line.fs:GetStringWidth() or -1, line.fs:GetWidth() or -1,
+								NameOf(line.fs)))
+						end
+					end
+					if found > 0 and total.shots < MAX_SHOTS then
+						total.shots = total.shots + 1
+						r:Shot(lang .. ": " .. pageName, { behind = _G.SettingsPanel })
+					end
+					for _, line in ipairs(swapped) do pcall(line.fs.SetText, line.fs, line.text) end
+				end
+			end
+		end
+	end
+	if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+	for _, lang in ipairs(LANGS) do
+		local p = per[lang]
+		r:Log(("%s: %d cut off, %d boxed, %d still English"):format(lang, p.cut, p.boxed, p.english))
+		total.cut, total.boxed, total.english = total.cut + p.cut, total.boxed + p.boxed, total.english + p.english
+	end
+	r:Log(("%d edit boxes left out (their text isn't swapped)"):format(skippedBoxes.n))
+	r:Log(("%d pages, %d lines; %d lines' text is in no language's table (built text or never translated; %s)"):format(
+		#pages, total.lines, total.nowhere, "Tools/offline/locale_english.py names the ones never translated"))
+	return total
+end
+
+-- Built in each language (steps 8 on): step 7 swaps text into pages built in
+-- English, so a control that sizes itself to its text when built (folder
+-- tabs, Options.lua's ns.FolderTabs) reads as cut though built in that
+-- language it fits. Here Cinematic is set to each language and reloaded,
+-- every page built in it and measured as it stands. English first: the
+-- lines cut there too (a label past its tick's edge on purpose) are left out.
+local BUILT_SHOTS = 3 -- (a language's first pages with a cut line)
+-- The pages whose layout was fixed for long words (run q8a69): a shot of each
+-- in the longest languages, cut or not, to see them as drawn.
+local FIX_PAGES = { ["Personal Resources"] = true, Profiles = true, Gamepad = true, ["Game settings"] = true,
+	["Addon Frames"] = true }
+local FIX_LANGS = { deDE = true, frFR = true, ruRU = true, zhTW = true }
+-- Would the English words be cut in this same box? (Run qa945: lists sorted by
+-- their translated names, Game Settings and Profiles, put another row at the
+-- same address, so the address baseline alone counted English-too cuts:
+-- "Modern", the long Used for lines.) The box's text is put back at once.
+-- English for a line: its key, or a colored line's key in the same color.
+local function EnglishOf(english, text)
+	local key = english[text]
+	if key then return key end
+	local bare = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	key = english[bare]
+	return key and ((text:match("^|c%x%x%x%x%x%x%x%x") or "") .. key)
+end
+local function EnglishCutToo(fs, text, key)
+	fs:SetText(key)
+	local cutToo = Cut(fs)
+	fs:SetText(text)
+	return cutToo
+end
+
+-- Pages only the dev copy has (.pkgmeta leaves them out of releases).
+local DEV_PAGES = { ["Module Editor"] = true, ["Demo Commands"] = true, ["Wind Guide"] = true,
+	["Held Game Settings"] = true, ["Minimap Copy"] = true, ["Plate Switches"] = true }
+
+local function Built(r, lang)
+	if (ns.locale == "esMX" and "esES" or ns.locale) ~= lang then
+		return r:Fail(("Cinematic is in %s, not %s: run the step before it (its Reload)"):format(tostring(ns.locale), lang))
+	end
+	local english = {}
+	if lang ~= "enUS" then
+		if not LANGUAGES then return r:Fail("the languages weren't kept: run step 6 first") end
+		for key, text in pairs(LANGUAGES[lang] or {}) do english[text] = key end
+	end
+	local baseline = CinematicDB.cyrillicTestBaseline
+	if lang == "enUS" then
+		baseline = {}
+		CinematicDB.cyrillicTestBaseline = baseline
+	elseif not baseline then
+		return r:Fail("no English baseline: run the English steps first")
+	end
+	ns.MakeLazyPages("the cyrillic test")
+	local pages = ns.SettingsPages()
+	local cut, distinct, lines, shots, seen = 0, 0, 0, 0, {}
+	local skipped, englishToo, devPages, unmapped = { n = 0 }, 0, 0, { n = 0 }
+	for _, page in ipairs(pages) do
+		local pageName = Plain(page.name or "Cinematic")
+		local ok = not DEV_PAGES[page.key]
+		if not ok then devPages = devPages + 1 end
+		ok = ok and pcall(ns.OpenOptions, page.key)
+		if ok then
+			r:Sleep(0.35)
+			if page.canvas and page.canvas:IsVisible() then
+				local found = {}
+				Lines(page.canvas, found, {}, 0, skipped)
+				lines = lines + #found
+				local onPage = 0
+				for _, line in ipairs(found) do
+					local key = english[line.text] or line.text
+					local isCut, why = Cut(line.fs)
+					if isCut then
+						local id = tostring(page.key) .. "\1" .. Address(line.fs, page.canvas)
+						if lang == "enUS" then
+							baseline[id] = true
+						elseif not baseline[id] and not EnglishOf(english, line.text) then
+							-- (no translation: the game's words, built text ("10 Sek."), names)
+							if not unmapped[line.text] then
+								unmapped[line.text], unmapped.n = true, unmapped.n + 1
+								if unmapped.n <= 40 then
+									r:Log(("  NOKEY %s | %s | %q | text %.0f wide, room %.0f | %s"):format(lang, pageName,
+										Plain(line.text):sub(1, 50), line.fs:GetStringWidth() or -1, line.fs:GetWidth() or -1, why))
+								end
+							end
+						elseif not baseline[id] and EnglishCutToo(line.fs, line.text, EnglishOf(english, line.text)) then
+							englishToo = englishToo + 1
+						elseif not baseline[id] then
+							cut, onPage = cut + 1, onPage + 1
+							if not seen[key] then
+								seen[key] = true
+								distinct = distinct + 1
+							end
+							r:Log(("  CUT %s | %s | %q (%q) | text %.0f wide, room %.0f | at %s | %s"):format(lang, pageName,
+								Plain(line.text):sub(1, 50), Plain(key):sub(1, 40), line.fs:GetStringWidth() or -1,
+								line.fs:GetWidth() or -1, NameOf(line.fs), why))
+						end
+					end
+				end
+				-- (Addon Frames' key is its translated "Advanced Frames", Options.lua)
+				if FIX_LANGS[lang] and (FIX_PAGES[page.key] or page.key == ns.L["Advanced Frames"]) then
+					r:Shot(lang .. " fixed layout: " .. pageName, { behind = _G.SettingsPanel })
+				elseif onPage > 0 and shots < BUILT_SHOTS then
+					shots = shots + 1
+					r:Shot(lang .. " built: " .. pageName, { behind = _G.SettingsPanel })
+				end
+			end
+		end
+	end
+	if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+	if lang == "enUS" then
+		local count = 0
+		for _ in pairs(baseline) do count = count + 1 end
+		r:Log(("English: %d pages, %d lines, %d cut or past their frame (left out of the other languages)"):format(
+			#pages, lines, count))
+		return r:Verdict(lines > 500, ("%d lines measured in English"):format(lines))
+	end
+	r:Log(("%s built: %d pages, %d lines, %d cut where English isn't (%d different texts), %d edit boxes left out, "
+		.. "%d cut where the English words are cut too in the same box, %d cut texts with no translation (NOKEY), "
+		.. "%d dev-only pages left out"):format(lang, #pages, lines, cut, distinct, skipped.n, englishToo, unmapped.n, devPages))
+	r:Verdict(lines > 500, ("%s: %d lines measured"):format(lang, lines))
+	r:Verdict(cut == 0, ("%s: %d lines cut where the English fits (%d different texts)"):format(lang, cut, distinct))
+end
+
+local function GoTo(r, lang)
+	if (ns.locale == "esMX" and "esES" or ns.locale) == lang then
+		return r:Pass("Cinematic is in " .. lang)
+	end
+	r:Set("language", lang)
+	r:WaitFor(("Reload, to build Cinematic's pages in %s (put back at the end)"):format(lang),
+		{ check = function() return false end, buttons = { { kind = "reload" } } })
+end
+
 ns.TestKit.Define({
 	name = "cyrillic",
 	key = "cyrillicTest",
-	title = "Russian text as boxes",
-	about = "Cinematic in Russian: every settings page's Russian lines measured for boxes, Style's font off and on",
-	settings = { "language", "styleGeneral", "styleFont" },
+	title = "Russian text as boxes, and every language's text",
+	about = "Cinematic in Russian: every settings page's Russian lines measured for boxes, Style's font off and on; "
+		.. "then every page in all nine languages: cut off, boxed, still English",
+	settings = { "language", "styleGeneral", "styleFont", "cyrillicTestKeepLanguages" },
+	gamepad = false,
 	files = { "Options.lua", "Style/StyleFonts.lua", "Style/GeneralStyle.lua" },
 	context = function()
 		return ("game locale %s, Cinematic locale %s, Style %s, font %s"):format(tostring(GetLocale()),
@@ -348,5 +776,51 @@ ns.TestKit.Define({
 			r:Shot("the screen, Style on, Marcellus")
 			r:Verdict(s + b == 0, ("on screen: %d stale, %d boxed"):format(s, b))
 		end },
+		{ key = "keep", title = "keep all nine languages (a Reload unless queued)", run = function(r)
+			if LANGUAGES then
+				local count = 0
+				for _, lang in ipairs(LANGS) do if LANGUAGES[lang] then count = count + 1 end end
+				return r:Verdict(count == #LANGS, ("%d of %d languages' tables kept"):format(count, #LANGS))
+			end
+			r:Set("cyrillicTestKeepLanguages", true)
+			r:WaitFor("Reload, to keep every language's text for the next step (let go at the end)",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "languages", title = "every page in all nine languages: cut off, boxed, English", run = function(r)
+			if not LANGUAGES then return r:Fail("the languages weren't kept: run step 6 first") end
+			r:Log(("Cinematic in %s, Style %s, font %s"):format(tostring(ns.locale), tostring(ns.db.styleGeneral),
+				tostring(ns.db.styleFont)))
+			Calibrate(r)
+			LookFontCheck(r)
+			local total = AllLanguages(r)
+			r:Verdict(total.lines > 500, ("%d lines measured (the walk reached the pages)"):format(total.lines))
+			r:Verdict(total.cut == 0, ("%d lines cut off in a language where the original fits"):format(total.cut))
+			r:Verdict(total.boxed == 0, ("%d lines drawn as boxes"):format(total.boxed))
+			r:Verdict(total.english == 0, ("%d lines still English in a language that lacks them"):format(total.english))
+		end },
+		{ key = "toenUS", title = "Cinematic in enUS (a Reload)", run = function(r) GoTo(r, "enUS") end },
+		{ key = "builtenUS", title = "every page built in enUS: cut lines", run = function(r) Built(r, "enUS") end },
+		{ key = "todeDE", title = "Cinematic in deDE (a Reload)", run = function(r) GoTo(r, "deDE") end },
+		{ key = "builtdeDE", title = "every page built in deDE: cut lines", run = function(r) Built(r, "deDE") end },
+		{ key = "toesES", title = "Cinematic in esES (a Reload)", run = function(r) GoTo(r, "esES") end },
+		{ key = "builtesES", title = "every page built in esES: cut lines", run = function(r) Built(r, "esES") end },
+		{ key = "tofrFR", title = "Cinematic in frFR (a Reload)", run = function(r) GoTo(r, "frFR") end },
+		{ key = "builtfrFR", title = "every page built in frFR: cut lines", run = function(r) Built(r, "frFR") end },
+		{ key = "toitIT", title = "Cinematic in itIT (a Reload)", run = function(r) GoTo(r, "itIT") end },
+		{ key = "builtitIT", title = "every page built in itIT: cut lines", run = function(r) Built(r, "itIT") end },
+		{ key = "tokoKR", title = "Cinematic in koKR (a Reload)", run = function(r) GoTo(r, "koKR") end },
+		{ key = "builtkoKR", title = "every page built in koKR: cut lines", run = function(r) Built(r, "koKR") end },
+		{ key = "toptBR", title = "Cinematic in ptBR (a Reload)", run = function(r) GoTo(r, "ptBR") end },
+		{ key = "builtptBR", title = "every page built in ptBR: cut lines", run = function(r) Built(r, "ptBR") end },
+		{ key = "toruRU", title = "Cinematic in ruRU (a Reload)", run = function(r) GoTo(r, "ruRU") end },
+		{ key = "builtruRU", title = "every page built in ruRU: cut lines", run = function(r) Built(r, "ruRU") end },
+		{ key = "tozhCN", title = "Cinematic in zhCN (a Reload)", run = function(r) GoTo(r, "zhCN") end },
+		{ key = "builtzhCN", title = "every page built in zhCN: cut lines", run = function(r) Built(r, "zhCN") end },
+		{ key = "tozhTW", title = "Cinematic in zhTW (a Reload)", run = function(r) GoTo(r, "zhTW") end },
+		{ key = "builtzhTW", title = "every page built in zhTW: cut lines", run = function(r) Built(r, "zhTW") end },
 	},
+	putBack = function()
+		CinematicDB.cyrillicTestBaseline = nil
+		return "English baseline let go"
+	end,
 })

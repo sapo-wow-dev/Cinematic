@@ -977,6 +977,25 @@ function ns.CreatePersonalResourcesPanel(kit)
 	total = fadeLeft + FADE_W
 	local FADE_TIP = L["Fades it in as your health drops, fully shown at this amount."]
 	local function CenterX(c) return left[c] + COL_W / 2 end
+	-- (Kept to its width: a long name (German, French...) on two smaller lines
+	-- in its row, not under the boxes; a long column title on two lines.
+	-- Measured once, as the page is built.)
+	local function FitName(text, width)
+		text:SetWidth(width)
+		text:SetJustifyH("LEFT")
+		if (tonumber(text:GetUnboundedStringWidth()) or 0) > width then
+			text:SetFontObject("GameFontHighlightSmall")
+			text:SetWordWrap(true)
+			if text.SetMaxLines then text:SetMaxLines(2) end
+		end
+	end
+	local function FitHead(text, width)
+		text:SetWidth(width)
+		text:SetJustifyH("CENTER")
+		text:SetJustifyV("BOTTOM")
+		text:SetWordWrap(true)
+		if text.SetMaxLines then text:SetMaxLines(2) end
+	end
 	holder = CreateFrame("Frame", nil, content)
 	holder:SetSize(total, 1)
 	local named = {} -- { [label] = function } (the power rows: named again as the page shows)
@@ -990,7 +1009,8 @@ function ns.CreatePersonalResourcesPanel(kit)
 			head:SetSize(COL_W, 20)
 			head:SetPoint("BOTTOMLEFT", grid, "TOPLEFT", left[c], -HEAD_H)
 			local text = kit.Label(head, "GameFontNormalSmall", column[1])
-			text:SetPoint("CENTER")
+			text:SetPoint("BOTTOM")
+			FitHead(text, COL_W - 4)
 			text.searchSkip = true
 			kit.Tooltip(head, column[2])
 		end
@@ -999,7 +1019,8 @@ function ns.CreatePersonalResourcesPanel(kit)
 			head:SetSize(FADE_W, 20)
 			head:SetPoint("BOTTOMLEFT", grid, "TOPLEFT", fadeLeft, -HEAD_H)
 			local text = kit.Label(head, "GameFontNormalSmall", L["Fade to"])
-			text:SetPoint("CENTER")
+			text:SetPoint("BOTTOM")
+			FitHead(text, FADE_W)
 			text.searchSkip = true
 			kit.Tooltip(head, FADE_TIP)
 		end
@@ -1011,6 +1032,9 @@ function ns.CreatePersonalResourcesPanel(kit)
 			local label = type(row[1]) == "function" and row[1]() or row[1]
 			local text = kit.Label(name, "GameFontHighlight", label)
 			text:SetPoint("LEFT")
+			-- (up to the first box's edge: its line starts about 8 before the
+			-- column, run q97e5's shot: "Spielerrahmen: Gesundhei" under it at 181)
+			FitName(text, LABEL_W - 10)
 			text.searchSkip = true
 			if type(row[1]) == "function" then named[text] = row[1] end
 			if row[2] then kit.Tooltip(name, row[2]) end

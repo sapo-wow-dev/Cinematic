@@ -761,7 +761,7 @@ L["Cool"] = "차가움"
 L["Pale blue, crisp and wintry."] = "옅은 파란색, 산뜻하고 겨울 같은 느낌."
 L["Night"] = "밤"
 L["Deep blue and darker, like moonlight."] = "달빛처럼 짙은 파란색에 더 어둡게."
-L["Dusk gradient"] = "황혼 그라데이션"
+L["Dusk gradient"] = "황혼빛"
 L["Orange at the top fading to purple at the bottom, like a sunset."] = "노을처럼 위쪽의 주황색이 아래쪽 보라색으로 바뀝니다."
 L["Sepia-ish"] = "세피아풍"
 L["Dreamy"] = "몽환"
@@ -1186,7 +1186,7 @@ L["Buff on you"] = "나에게 걸린 강화 효과"
 L["Buff: %s"] = "강화 효과: %s"
 L["Buffs not in the Cooldown Manager now"] = "지금 재사용 대기시간 관리자에 없는 강화 효과"
 L["Building detail distance"] = "건물 세부 묘사 거리"
-L["Built in"] = "기본 제공"
+L["Built in"] = "기본"
 L["Built-in camera"] = "기본 카메라"
 L["Button"] = "버튼"
 L["Buttons"] = "버튼"
@@ -2112,7 +2112,7 @@ L["Shadows"] = "그림자"
 L["Shape:"] = "모양:"
 L["Share"] = "공유"
 L["Share %s"] = "%s 공유"
-L["Share now"] = "지금 공유"
+L["Share now"] = "현재 비중"
 L["Share theme: %s"] = "테마 공유: %s"
 L["Share wheel"] = "휠 공유"
 L["Shared by: %s"] = "공유한 사람: %s"
@@ -7321,10 +7321,10 @@ L["All NPC names"] = "모든 NPC 이름"
 L["Always show nameplates"] = "이름표 항상 표시"
 L["Always show names on nameplates"] = "이름표에 이름 항상 표시"
 L["Changed by you"] = "내가 바꿈"
-L["CineMode fades nameplates"] = "CineMode가 이름표를 흐리게 함"
+L["CineMode fades nameplates"] = "CineMode 이름표 흐리게"
 L["CineMode hides names"] = "CineMode가 이름을 숨김"
-L["CineMode hides the target circle"] = "CineMode가 대상 원을 숨김"
-L["CineMode hides your self highlight"] = "CineMode가 내 캐릭터 강조를 숨김"
+L["CineMode hides the target circle"] = "CineMode 대상 원 숨김"
+L["CineMode hides your self highlight"] = "CineMode 내 강조 숨김"
 L["CineMode in dungeons and raids"] = "던전과 공격대에서 CineMode"
 L["CineMode out of fights"] = "전투 밖 CineMode"
 L["Cinematic's now"] = "지금 Cinematic 값"
@@ -7370,7 +7370,7 @@ L["Nothing found"] = "찾지 못함"
 L["Only names on friendly player nameplates"] = "아군 플레이어 이름표는 이름만"
 L["Pet melee damage"] = "소환수 근접 피해"
 L["Pet spell damage"] = "소환수 주문 피해"
-L["Profile: Cooldown Manager"] = "프로필: 재사용 대기시간 관리자"
+L["Profile: Cooldown Manager"] = "프로필: 재사용 관리자"
 L["Profile: personal resource display"] = "프로필: 개인 자원 표시"
 L["Raid frame auras fade"] = "공격대 창 효과 흐리기"
 L["Raid frame buffs"] = "공격대 창 강화 효과"
@@ -9463,3 +9463,452 @@ L["What's new in Cinematic, newest first. Show me opens the page a feature is on
 -- Camera/ShoulderCalibrate.lua (left / right)
 L["L"] = "좌"
 L["R"] = "우"
+
+-- ===== Added 2026-12-06 (text held in tables the release scan can't see: Tools/offline/locale_english.py) =====
+
+-- (other)
+L["Sets HDR by a reference brightness in place of peak brightness."] = "최대 밝기 대신 기준 밝기로 HDR을 맞춥니다."
+
+-- AddonSupport.lua
+L["Mouse"] = "마우스"
+L["Tracker"] = "추적기"
+
+-- Atmosphere/DeathVision.lua
+L["Ghost"] = "유령"
+
+-- Atmosphere/Letterbox.lua
+L["Progress"] = "진행"
+
+-- Atmosphere/LowHealth.lua
+L["Rank"] = "등급"
+L["Who"] = "누구"
+
+-- Atmosphere/LowHealthThemes.lua
+L["Falling"] = "낙하 중"
+
+-- Atmosphere/ManaVision.lua
+L["Discord"] = "Discord"
+
+-- Atmosphere/WeatherFX.lua
+L["Rain on the lens"] = "렌즈의 빗물"
+
+-- Camera/Camera.lua
+L["Casts"] = "시전"
+L["Resting"] = "휴식"
+L["Triggers page"] = "발동 조건 페이지"
+L["Window"] = "창"
+
+-- Camera/CameraScriptsPage.lua
+L["Group steps"] = "단계 묶기"
+L["Move the camera"] = "카메라 이동"
+
+-- Camera/CameraTests.lua
+L["Pretends you've taken off on a flight path. The flight camera runs for 30 seconds where you stand, then lands (with no real route, it can't tell when you'd land). Moving or clicking Stop ends it."] = "비행 경로로 이륙한 것처럼 꾸밉니다. 비행 카메라가 제자리에서 30초 동안 돌고 착륙합니다(실제 경로가 없어 언제 착륙할지 알 수 없음). 움직이거나 중지를 누르면 끝납니다."
+
+-- Camera/CameraTriggerEditor.lua
+L["The camera it plays: one that runs where you stand, a camera script, or a shot of yours (New shot... makes one and opens My Shots). The flight, RP walk, auto-run, quest and chat cameras aren't listed here because they need you flying, walking or talking to an NPC, and they have their own scenes."] = "재생할 카메라: 제자리에서 도는 카메라, 카메라 스크립트, 또는 내 샷('새 샷...'으로 만들고 내 샷을 엽니다). 비행, RP 걷기, 자동 달리기, 퀘스트, 대화 카메라는 비행하거나 걷거나 NPC와 대화해야 하므로 여기 없으며, 각자 장면이 있습니다."
+
+-- Camera/ChatCam.lua
+L["Talking"] = "대화 중"
+
+-- Camera/Director.lua
+L["Anything"] = "무엇이든"
+
+-- Camera/QuestCam.lua
+L["Interacting"] = "상호작용 중"
+
+-- Camera/ShoulderCalibrate.lua
+L["If your character sits too far to the side or too close to the middle, calibrate it. Do it on foot, in each form and on each mount. Share sends us your numbers so everyone gets them."] = "캐릭터가 너무 옆에 있거나 너무 가운데에 있으면 보정하세요. 걸어서, 각 변신 형상에서, 각 탈것에서 하세요. 공유하면 측정값이 우리에게 전해져 모두가 받게 됩니다."
+
+-- Camera/ShoulderCam.lua
+L["Edit Mode"] = "편집 모드"
+L["Lunar"] = "월광"
+L["Tracked buffs"] = "추적 강화 효과"
+L["When unticked, the camera moves behind you while that camera plays and comes back over your shoulder when it ends. When ticked, it stays over your shoulder and you keep your spot on the screen as the camera turns around you."] = "체크를 풀면 그 카메라가 재생되는 동안 카메라가 뒤로 가고, 끝나면 다시 어깨 너머로 돌아옵니다. 체크하면 어깨 너머에 머물고, 카메라가 주위를 도는 동안 화면에서 내 자리가 유지됩니다."
+
+-- Camera/TriggersPage.lua
+L["Delete this trigger: it comes off every scene using it."] = "이 발동 조건 삭제: 이를 쓰는 모든 장면에서 빠집니다."
+L["The flight, quest, chat, RP walk, auto-run and death cameras take turns by their own rules for now: they join this list in a later update."] = "비행, 퀘스트, 대화, RP 걷기, 자동 달리기, 죽음 카메라는 당분간 자체 규칙으로 차례를 정합니다: 다음 업데이트에서 이 목록에 들어옵니다."
+
+-- Changelog.lua
+L["/cine why now covers everything Cinematic does, not just frames: the camera playing and which trigger won, each card and why it did or didn't show, your Visions, other addons, and a Recent list of what just came and went."] = "/cine why가 이제 창뿐 아니라 Cinematic이 하는 모든 것을 다룹니다: 재생 중인 카메라와 이긴 발동 조건, 각 카드와 그것이 보이거나 안 보인 이유, Visions, 다른 애드온, 그리고 방금 나타나고 사라진 것을 보여 주는 최근 목록."
+L["A new Layout tab on Nameplate Style moves, sizes and re-hangs every part of the nameplates (name, level box, marker, auras, cast bar...), and can keep the plate balanced on its unit as parts come and go."] = "이름표 스타일의 새 배치 탭에서 이름표의 모든 부분(이름, 레벨 상자, 징표, 효과, 시전 바...)을 옮기고, 크기를 바꾸고, 다시 붙일 수 있습니다. 부분이 나타나고 사라져도 이름표가 유닛 위에서 균형을 유지하게 할 수도 있습니다."
+L["A new style theme: a beach city at dusk, with sunset health bars, clean modern lettering, and names and damage numbers in sunset colors."] = "새 스타일 테마: 해 질 녘의 해변 도시. 노을빛 생명력 바, 깔끔한 현대식 글씨, 노을 색의 이름과 피해 숫자."
+L["A whole new look in one click: Silver Screen, Gilded Codex, Emberforge, Moonlit Glade and Frostbound each change your frames, fonts, panels and menus. Pick one on the Style hub's General page."] = "클릭 한 번으로 완전히 새로운 모습: 은막, 금박 고서, 잉걸불 대장간, 달빛 빈터, 서리 속박이 각각 창, 글꼴, 패널, 메뉴를 바꿉니다. 스타일 허브의 일반 페이지에서 고르세요."
+L["As your mana runs dry, the screen drains to a cold blue-gray and dark edges close in. Right-click the new Mana tab on Vitals Vision to turn it on."] = "마나가 바닥나면 화면이 차가운 청회색으로 빠지고 어두운 가장자리가 좁혀옵니다. 켜려면 Vitals Vision의 새 마나 탭을 오른쪽 클릭하세요."
+L["Chat history"] = "대화 기록"
+L["Community > Game Settings lists the game's own settings Cinematic changes for a while, with ours, yours and the value now. Keep yours on any of them, or let Cinematic use ours again."] = "커뮤니티 > 게임 설정에 Cinematic이 잠시 바꾸는 게임 자체 설정이 Cinematic 값, 내 값, 현재 값과 함께 나옵니다. 어느 것이든 내 값을 유지하거나 Cinematic 값을 다시 쓰게 할 수 있습니다."
+L["Cooldown situations"] = "재사용 대기시간 상황"
+L["Emberforge"] = "잉걸불 대장간"
+L["Every kind of frame has one icon, with when it shows, what brings it back and how it looks as its tabs, grouped into Combat, Nameplates and Info."] = "모든 종류의 창에 아이콘이 하나씩 생겼습니다. 보이는 때, 다시 불러오는 것, 모양이 탭으로 들어 있고, 전투, 이름표, 정보로 묶여 있습니다."
+L["Every trigger in one place, in the Camera hub: make your own and set what starts it, what ends it, an Only if rule, its timing and its priority, then use it in any scene. Ours take an Only if, timing and a priority of their own too."] = "모든 발동 조건이 카메라 허브 한곳에: 직접 만들어 시작 조건, 끝 조건, '다음일 때만' 규칙, 타이밍, 우선순위를 정하고 어느 장면에서든 쓰세요. 기본 발동 조건도 자체 '다음일 때만', 타이밍, 우선순위를 가질 수 있습니다."
+L["Frost creeps in on the screen's edges in snow, and melts away after."] = "눈이 오면 화면 가장자리에 서리가 스며들고, 그친 뒤에는 녹아 사라집니다."
+L["Frostbound"] = "서리 속박"
+L["Game Settings page"] = "게임 설정 페이지"
+L["Gilded Codex"] = "금박 고서"
+L["Give any frame, nameplate row or unit frame part a rule of its own instead of its ticks, like \"In combat AND (Open World OR BGs & Arenas)\". Click Edit on its row to build it with buttons."] = "모든 창, 이름표 줄, 유닛 프레임 부분에 체크 대신 자체 규칙을 줄 수 있습니다. 예: \"전투 중 AND (필드 OR 전장 및 투기장)\". 줄의 편집을 클릭해 버튼으로 만드세요."
+L["Hide or show parts of the unit frames and nameplates from one tab, whatever their Interface rows say. Themes can use it too, and an overridden row says so."] = "인터페이스 줄 설정과 상관없이 탭 하나에서 유닛 프레임과 이름표의 부분을 숨기거나 보이세요. 테마도 이를 쓸 수 있고, 재정의된 줄에는 그렇게 표시됩니다."
+L["In CineMode, vendors, trainers, flight masters, innkeepers and other NPCs with a title keep their names on their nameplates while guards and townsfolk stay hidden. Pick which kinds count, or show just their titles (<Repair Vendor>) in place of their names."] = "CineMode에서 상인, 숙련가, 비행 조련사, 여관주인처럼 직함이 있는 NPC는 이름표에 이름이 남고, 경비병과 마을 사람은 숨겨집니다. 어떤 종류를 포함할지 고르거나, 이름 대신 직함(<수리 상인>)만 보이게 하세요."
+L["Its proc alerts get a row on the Addons page, and slide over with you with Shoulder Cam's Frames follow you."] = "그 주문 발동 알림이 애드온 페이지에 줄을 받고, 어깨 카메라의 '프레임이 따라옴'으로 나와 함께 옆으로 움직입니다."
+L["Keys for groups of frames on the Keybinds page's Frames tab: press one to hide its frames (the minimap, your action bars...), press again to bring them back, in CineMode or out. They start as your Hover Groups; change their frames or make your own."] = "단축키 페이지의 프레임 탭에 창 묶음용 키가 생겼습니다: 누르면 그 창들(미니맵, 행동 단축바...)이 숨고, 다시 누르면 돌아옵니다. CineMode 안팎 모두. 처음엔 마우스오버 그룹으로 시작하며, 창을 바꾸거나 직접 만드세요."
+L["Lantern"] = "등불"
+L["Leatrix Plus support"] = "Leatrix Plus 지원"
+L["Leatrix Plus's square minimap header and its minimap button bag now fade with the Minimap rows, its flight bar gets a row of its own, and its faction-tinted tooltips are an Addon Conflicts choice."] = "Leatrix Plus의 사각 미니맵 머리글과 미니맵 버튼 가방이 이제 미니맵 줄과 함께 흐려지고, 비행 바는 전용 줄을 받으며, 진영 색 툴팁은 애드온 충돌에서 고를 수 있습니다."
+L["Low mana in Vitals Vision"] = "Vitals Vision의 마나 부족"
+L["Lying in a sleeping bag shows your Well-Rested stacks in the top bar, with a bar filling up to 3/3. Resting by a Welcoming Campfire shows a bar filling up until Camp Benefits arrives."] = "침낭에 누우면 위쪽 바에 충분한 휴식 중첩이 나오고, 3/3까지 바가 차오릅니다. 환영의 모닥불 옆에서 쉬면 야영지 혜택을 받을 때까지 바가 차오릅니다."
+L["Make your own themes"] = "나만의 테마 만들기"
+L["MinimapButtonButton support"] = "MinimapButtonButton 지원"
+L["MinimapButtonButton's button and the bar of addon buttons it gathers now fade with the minimap's Addon buttons row, and come back when you hover the minimap."] = "MinimapButtonButton의 버튼과 그것이 모은 애드온 버튼 바가 이제 미니맵의 애드온 버튼 줄과 함께 흐려지고, 미니맵에 마우스를 올리면 돌아옵니다."
+L["Moonlit Glade"] = "달빛 빈터"
+L["Name Style has a row for each kind of name (your target, group members, players, service NPCs...). Give each its own font, colors, outline color, a glow or a band behind it, and the look of the line under it."] = "이름 스타일에 이름 종류(대상, 파티원, 플레이어, 서비스 NPC...)마다 줄이 생겼습니다. 각각 글꼴, 색, 외곽선 색, 빛이나 뒤 띠, 그리고 아래 줄의 모양을 따로 정하세요."
+L["Nameplate Style and Name Style each have a strip of themes: one made from each main theme, plus Clean, Minimal, Bold, Subtle, Storybook, Subtitle and Lantern. Pick one there and it stays when you change the main theme."] = "이름표 스타일과 이름 스타일에 각각 테마 띠가 생겼습니다: 주 테마마다 하나씩, 그리고 깔끔함, 최소, 굵게, 은은함, 이야기책, 자막, 등불. 거기서 하나를 고르면 주 테마를 바꿔도 그대로 남습니다."
+L["Nameplate layout"] = "이름표 배치"
+L["Names by kind"] = "종류별 이름"
+L["Neon Coast"] = "네온 해안"
+L["Neon Coast theme"] = "네온 해안 테마"
+L["New zone"] = "새 지역"
+L["Plate Parts"] = "이름표 구성 요소"
+L["Plate and name themes"] = "이름표와 이름 테마"
+L["Profile backups"] = "프로필 백업"
+L["Repair Vendor"] = "수리 상인"
+L["Rest timers"] = "휴식 타이머"
+L["Shield drain ring"] = "보호막 소모 고리"
+L["Silver Screen"] = "은막"
+L["SpellActivationOverlay support"] = "SpellActivationOverlay 지원"
+L["Spoken support"] = "Spoken 지원"
+L["Spoken's narrator windows and subtitles get rows of their own and fade with Cinematic. With Custom dialogue frames on, Spoken's Play button sits on the box with the NPC's words, to read the quest aloud or stop it."] = "Spoken의 내레이터 창과 자막이 전용 줄을 받아 Cinematic과 함께 흐려집니다. 사용자 대화 창을 켜면 Spoken의 재생 버튼이 NPC 대사 상자에 놓여 퀘스트를 소리 내어 읽거나 멈춥니다."
+L["Style overrides"] = "스타일 재정의"
+L["Style themes"] = "스타일 테마"
+L["The Cooldown Manager page can use different spell icon settings in different places, like dungeons out of combat. Add a row, pick where and when it's used, and change just what you need."] = "재사용 대기시간 관리자 페이지가 장소마다, 예를 들어 비전투 중 던전에서 다른 주문 아이콘 설정을 쓸 수 있습니다. 줄을 추가하고 언제 어디서 쓸지 고른 뒤 필요한 것만 바꾸세요."
+L["The dim, cold screen and dark edges while you're dead now have a page of their own, with their strength, how far the edges reach in and a Test button."] = "죽어 있는 동안의 어둡고 차가운 화면과 어두운 가장자리에 이제 전용 페이지가 생겼습니다. 강도, 가장자리가 들어오는 정도, 시험 버튼이 있습니다."
+L["The welcome window's Feature List now previews almost any feature in a few seconds. Open it with /cine welcome, then See all."] = "환영 창의 기능 목록이 이제 거의 모든 기능을 몇 초 만에 미리 보여 줍니다. /cine welcome으로 열고 '모두 보기'를 누르세요."
+L["Tick Keep chat history on the Quality of life page and your chat windows bring back their last 200 lines after a reload or login, for up to a day, with the time each was said if you like."] = "편의 기능 페이지에서 '대화 기록 유지'에 체크하면 다시 불러오기나 접속 뒤에 대화창이 마지막 200줄을 최대 하루까지 되살리며, 원하면 각 줄의 시간도 보여 줍니다."
+L["Tracked buffs that absorb damage, like Power Word: Shield, can show a ring that drains as the shield takes hits, with the amount left in the middle. Turn it on per buff in the Cooldown Manager's Look, and pick its style and color on the new Cooldown Manager page in Style."] = "신의 권능: 보호막처럼 피해를 흡수하는 추적 강화 효과에, 보호막이 맞을수록 줄어드는 고리와 가운데 남은 양을 보여 줄 수 있습니다. 재사용 대기시간 관리자의 모양에서 강화 효과마다 켜고, 스타일의 새 재사용 대기시간 관리자 페이지에서 모양과 색을 고르세요."
+L["Try every feature"] = "모든 기능 체험"
+L["Turn any style theme into one of your own on Style > Themes: give it your colors, save your changes into it, and share it with friends."] = "스타일 > 테마에서 아무 스타일 테마나 나만의 테마로 만드세요: 색을 바꾸고, 변경 내용을 저장하고, 친구와 공유하세요."
+L["Vision Helper"] = "Vision 도우미"
+L["Where another addon has its own version of a Cinematic feature (DaylightUI, ElvUI, Naowh Forever, RareScanner), pick whose plays: theirs, ours or both. It's on the new Addons hub, which also holds your addon settings and addon frames."] = "다른 애드온에 Cinematic 기능의 자체 버전이 있으면(DaylightUI, ElvUI, Naowh Forever, RareScanner) 어느 쪽을 쓸지 고르세요: 그쪽 것, Cinematic 것, 둘 다. 새 애드온 허브에 있으며, 애드온 설정과 애드온 창도 그곳에 있습니다."
+L["While you cast, your mana bar's numbers can show what you'll have left after the spell."] = "시전하는 동안 마나 바의 숫자가 주문 뒤에 남을 마나를 보여 줄 수 있습니다."
+L["Why is it doing that?"] = "왜 이러는 걸까?"
+L["Your own profiles are backed up once a day when they change and just before Delete or Reset, and deleted ones are kept for 30 days. Bring one back with Backups on the Profiles page."] = "내 프로필은 바뀌었을 때 하루에 한 번, 그리고 삭제나 초기화 직전에 백업되며, 지운 프로필은 30일 동안 보관됩니다. 프로필 페이지의 백업에서 되살리세요."
+L["Your story"] = "나의 이야기"
+
+-- Core.lua
+L["Critter"] = "동물"
+L["Slate"] = "점판암"
+L["Uncommon"] = "고급"
+
+-- Effects.lua
+L["PvP fight"] = "PvP 전투"
+L["Quest mob"] = "퀘스트 몹"
+
+-- Frames.lua
+L["An NPC's or a service window open, the mailbox and a trade too."] = "NPC 창이나 서비스 창이 열려 있음. 우편함과 거래도 포함."
+L["Fel Pact"] = "지옥 계약"
+L["Focus target"] = "주시 대상의 대상"
+L["Linen"] = "리넨"
+L["Scenarios"] = "시나리오"
+L["Under water"] = "물속"
+
+-- Migrations.lua
+L["November"] = "11월"
+
+-- Options.lua
+L[" Your target's name, even with its kind's names off. With a rule, the rule alone decides your target's name."] = " 그 종류의 이름이 꺼져 있어도 대상의 이름은 보입니다. 규칙이 있으면 규칙만으로 대상 이름을 정합니다."
+L["Banker"] = "은행원"
+L["Bread Merchant"] = "빵 상인"
+L["Fisherman"] = "낚시꾼"
+L["Friendly players' names or nameplates stay faded until they need healing, where Heal Vision is on (not dungeons or raids)."] = "Heal Vision이 켜진 곳(던전과 공격대 제외)에서는 아군 플레이어의 이름이나 이름표가 치유가 필요할 때까지 흐리게 남습니다."
+L["General Supplies"] = "잡화 상인"
+L["Gryphon Master"] = "그리폰 조련사"
+L["Mage Trainer"] = "마법사 숙련가"
+L["Modifiers"] = "조합 키"
+L["Nameplates and Names don't work in dungeons and raids: the game locks friendly nameplates from addons there. Heal Vision on your party and raid frames still works there."] = "던전과 공격대에서는 이름표와 이름이 작동하지 않습니다: 게임이 그곳에서 아군 이름표를 애드온으로부터 잠급니다. 파티 및 공격대 창의 Heal Vision은 그곳에서도 작동합니다."
+L["Press a group's key to hide its frames and press it again to bring them back, in or out of CineMode. The list starts with your Hover Groups."] = "묶음의 키를 누르면 그 창들이 숨고, 다시 누르면 돌아옵니다. CineMode 안팎 모두. 목록은 마우스오버 그룹으로 시작합니다."
+L["Runestone"] = "룬석"
+L["Same width"] = "같은 너비"
+L["Sets HDR by your monitor's peak brightness; turn this or reference brightness on, or the picture goes dark."] = "모니터의 최대 밝기로 HDR을 맞춥니다. 이것이나 기준 밝기 중 하나를 켜야 합니다. 아니면 화면이 어두워집니다."
+L["Shows a panel as soon as the item drops, with everyone's picks and rolls as they come in, then the winner."] = "아이템이 떨어지자마자 패널을 띄워, 모두의 선택과 주사위 결과를 들어오는 대로 보여 주고, 마지막에 승자를 보여 줍니다."
+
+-- Plates/PlateLayoutPage.lua
+L["Lines behind the plate. White: where the game anchors the plate on its unit, across and down. Blue (with Balanced or Custom): the middle of what's showing. The line at the top says how far off it is."] = "이름표 뒤의 선. 흰색: 게임이 유닛 위에 이름표를 고정하는 곳(가로, 세로). 파란색(균형 또는 사용자 지정일 때): 보이는 부분의 가운데. 위의 줄은 얼마나 어긋났는지 알려 줍니다."
+L["Shows every part on the preview at once (a cast, a marker, debuffs, crowd control, the soft target icon), to lay them all out. Pick what shows in the State list."] = "미리 보기에 모든 부분(시전, 징표, 약화 효과, 군중 제어, 소프트 대상 아이콘)을 한꺼번에 보여 주어 전부 배치할 수 있게 합니다. 무엇을 보일지는 상태 목록에서 고르세요."
+
+-- ProfilerPage.lua
+L["Mouse over"] = "마우스오버"
+
+-- Profiles/FollowHud.lua
+L["Center stack"] = "가운데 묶음"
+L["Hide portrait while it's up"] = "자원 표시 중 초상화 숨기기"
+L["Makes the Personal Resource Display, cast bar and swing timers the same width. Turn this off to keep your own sizes."] = "개인 자원 표시, 시전 바, 평타 타이머의 너비를 맞춥니다. 끄면 직접 정한 크기를 유지합니다."
+L["Portraits each side"] = "양옆 초상화"
+L["Up in fights"] = "전투 중 표시"
+L["Up with an enemy targeted"] = "적을 대상으로 잡으면 표시"
+L["Your Personal Resource Display at the bottom middle, under you, sliding with you as the rest do."] = "개인 자원 표시를 화면 아래 가운데, 캐릭터 밑에 두고, 다른 것들처럼 나와 함께 움직입니다."
+L["Your health and power (picked above) at the bottom middle, with the cast bar, Cooldown Manager and swing timers, so they slide with you as one. Makes an Edit Mode layout called Follow HUD from the one you're on: everything else in it stays as you had it."] = "생명력과 자원(위에서 고른 것)을 시전 바, 재사용 대기시간 관리자, 평타 타이머와 함께 화면 아래 가운데에 두어 하나로 함께 움직입니다. 지금 쓰는 편집 모드 레이아웃으로 'Follow HUD'라는 레이아웃을 만들며, 나머지는 그대로 둡니다."
+L["Your health and power (picked above) come up in fights, and stay up while your health or power isn't full with the player frame picked."] = "생명력과 자원(위에서 고른 것)이 전투 중에 나타나고, 플레이어 창을 고른 경우 생명력이나 자원이 가득 차지 않은 동안 계속 떠 있습니다."
+L["Your health and power (picked above) come up with an enemy targeted."] = "적을 대상으로 잡으면 생명력과 자원(위에서 고른 것)이 나타납니다."
+L["Your player and target frames each side of the stack (with the player frame picked above, the target frame alone). They don't slide with you: the game locks them in fights."] = "묶음 양옆에 플레이어 창과 대상 창(위에서 플레이어 창을 고르면 대상 창만). 나와 함께 움직이지 않습니다: 게임이 전투 중에 잠급니다."
+L["Your player frame at the bottom middle, under the rest. It stays put while they slide over to you: the game locks it in fights, so it can't follow you."] = "플레이어 창을 화면 아래 가운데, 나머지 밑에 둡니다. 다른 것들이 나에게 옮겨 가는 동안 제자리에 있습니다: 게임이 전투 중에 잠가서 따라올 수 없습니다."
+L["Your portrait stays down in fights and with an enemy targeted, and the Personal Resource Display stays up while your health or power isn't full."] = "전투 중과 적을 대상으로 잡았을 때 초상화는 내려가 있고, 생명력이나 자원이 가득 차지 않은 동안 개인 자원 표시가 떠 있습니다."
+
+-- Profiles/Welcome.lua
+L["You're in a fight."] = "전투 중입니다."
+
+-- QoL/DragEquip.lua
+L["Worn"] = "낡음"
+
+-- QoL/KeyboardMap.lua
+L["Empty action slots"] = "빈 행동 칸"
+L["Keys bound to an action button with a spell, item or macro on it."] = "주문, 아이템, 매크로가 놓인 행동 버튼에 지정된 키."
+L["Keys bound to an action button with nothing on it yet: drag something to that button to use the key."] = "아직 아무것도 없는 행동 버튼에 지정된 키: 그 버튼에 무언가를 끌어다 놓으면 키를 쓸 수 있습니다."
+L["Keys bound to anything else: moving, targeting, opening windows, other addons' commands."] = "그 밖의 것에 지정된 키: 이동, 대상 지정, 창 열기, 다른 애드온의 명령."
+L["Keys with nothing bound to them with the modifiers shown (Ctrl plus the key, for example): free to use."] = "표시된 조합 키(예: Ctrl과 그 키)와 함께 아무것도 지정되지 않은 키: 자유롭게 쓸 수 있습니다."
+L["Menus and movement"] = "메뉴와 이동"
+L["Shift, Ctrl and Alt: lit while you hold them, or after clicking them on the map."] = "Shift, Ctrl, Alt: 누르고 있는 동안, 또는 지도에서 클릭한 뒤에 밝게 표시됩니다."
+L["Unbound keys"] = "지정 안 된 키"
+
+-- Style/CombatTextTexts.lua
+L["A weaker swing against a higher-level mob."] = "레벨이 더 높은 몹에게 약하게 들어간 공격."
+L["Everything you cast or press."] = "시전하거나 누르는 모든 것."
+L["Spells and abilities that didn't land, in the game's words."] = "적중하지 못한 주문과 능력, 게임의 표현 그대로."
+L["Swings that didn't land, in the game's words."] = "적중하지 못한 평타, 게임의 표현 그대로."
+L["What every text starts from."] = "모든 문자의 출발점."
+L["Your heals' crits."] = "내 치유의 치명타."
+L["Your melee auto attacks."] = "내 근접 자동 공격."
+L["Your pet's crits."] = "내 소환수의 치명타."
+L["Your pet's hits, smaller than yours."] = "내 소환수의 타격, 내 것보다 작게."
+L["Your physical abilities, like Claw."] = "할퀴기 같은 내 물리 능력."
+L["Your spells' and abilities' crits."] = "내 주문과 능력의 치명타."
+L["Your swings' crits."] = "내 평타의 치명타."
+
+-- Style/LetterboxStyle.lua
+L["Drops and trails run down the screen in rain."] = "비가 오면 빗방울과 물줄기가 화면을 타고 흘러내립니다."
+L["Now and then a flash lights up a storm, with thunder."] = "폭풍 속에서 이따금 번개가 번쩍이고 천둥이 칩니다."
+
+-- Style/PersonalStyle.lua
+L["Sunset"] = "노을"
+
+-- Style/QuestTrackerStyle.lua
+L["Accent"] = "강조"
+
+-- Style/StylePages.lua
+L["Brushed"] = "결 무늬"
+L["Forged"] = "단조"
+L["Gilt"] = "금박"
+L["Hammered"] = "망치 자국"
+L["Satin"] = "새틴"
+L["Sunset (tall)"] = "노을 (높게)"
+
+-- Style/StyleThemes.lua
+L["A beach city at dusk: a blue, magenta and gold sky behind palm trees, under clean modern lettering."] = "해 질 녘의 해변 도시: 야자수 뒤로 파랑, 자홍, 금빛 하늘, 그 아래 깔끔한 현대식 글씨."
+L["A dash at night: amber gauges on charcoal, a steel line under them, and no portraits."] = "밤의 계기판: 숯빛 바탕에 호박색 계기, 그 아래 강철 선, 초상화 없음."
+L["A war banner in motion: blades, cut bars and diamonds in crimson and ivory."] = "휘날리는 전쟁 깃발: 진홍과 상아색의 칼날, 잘린 바, 마름모."
+L["A warlock's bargain: near black, lit by sickly fel green."] = "흑마법사의 거래: 거의 검은색에 병든 지옥 초록빛."
+L["A warm inn at the end of the road: soft round panels, capsule bars and honey light. Nothing has a sharp edge."] = "길 끝의 따뜻한 여관: 부드럽고 둥근 패널, 캡슐 모양 바, 꿀빛 조명. 날카로운 모서리는 하나도 없습니다."
+L["Adventurer"] = "모험가"
+L["An illuminated book: dark vellum, gold leaf and filigree in every corner."] = "채색 필사본: 어두운 양피지, 금박, 모든 모서리의 금세공."
+L["Black and silver, like an old movie. Thin lines, narrow lettering, nothing in the way of the picture."] = "옛 영화처럼 검은색과 은색. 가는 선, 좁은 글씨, 화면을 가리는 것은 없음."
+L["Black on black. No portraits: flat dark bars and one thin line of cold light."] = "검정 위의 검정. 초상화 없이 평평한 어두운 바와 차가운 빛 한 줄."
+L["Blackened iron, rivets and molten light. Heavy, loud and built to take a hit."] = "검게 그을린 쇠, 리벳, 녹은 빛. 묵직하고 요란하며 맞아도 끄떡없게 만들었습니다."
+L["Carbon"] = "카본"
+L["Carved from old rock: heavy cut stone, hexagons and chiseled bars, lit by a faint glow in the runes."] = "오래된 바위를 깎아 만든 모습: 무거운 마름돌, 육각형, 끌로 판 바, 룬에서 새어 나오는 희미한 빛."
+L["Cast bars on nameplates."] = "이름표의 시전 바."
+L["Cathedral"] = "대성당"
+L["Clean type on one flat bar in your class color. No portraits, no ornament, nothing else."] = "직업 색의 평평한 바 하나에 깔끔한 글씨. 초상화도, 장식도, 그 밖의 것도 없음."
+L["Crimson Vanguard"] = "진홍 선봉대"
+L["Cut ice over cold slate, with crisp lines."] = "차가운 점판암 위의 깎은 얼음, 선명한 선."
+L["Everything as the game draws it. Each Style page's own defaults."] = "모든 것을 게임이 그리는 그대로. 각 스타일 페이지의 기본값."
+L["Health bars on unit frames, the personal display and tooltips."] = "유닛 프레임, 개인 자원 표시, 툴팁의 생명력 바."
+L["Hearthside"] = "화롯가"
+L["Just the hero: a gold-ringed portrait, the name over two slim bars, and nothing around them."] = "주인공만: 금테 두른 초상화, 가는 바 두 개 위의 이름, 주변엔 아무것도 없음."
+L["Mana bars."] = "마나 바."
+L["Night in an old forest: deep teal, silver and vines climbing the edges."] = "오래된 숲의 밤: 짙은 청록, 은빛, 가장자리를 타고 오르는 덩굴."
+L["Obsidian"] = "흑요석"
+L["Portrait rings and corner art."] = "초상화 고리와 모서리 장식."
+L["Stained glass at dusk: jewel colors behind dark lead, pointed bars and arched windows for portraits."] = "해 질 녘의 스테인드글라스: 어두운 납틀 뒤의 보석빛, 뾰족한 바, 초상화용 아치형 창."
+L["The thin line around bars, panels and buttons."] = "바, 패널, 버튼 둘레의 가는 선."
+L["Titles, names and our menus' highlights."] = "제목, 이름, 우리 메뉴의 강조."
+L["Tooltips, chat bubbles and our menus' panels."] = "툴팁, 말풍선, 우리 메뉴의 패널."
+L["Void Whisper"] = "공허의 속삭임"
+L["What shadow priests hear: black, and something violet moving in it, watching from the frames."] = "암흑 사제가 듣는 것: 검은 어둠 속에서 무언가 보랏빛이 움직이며 창 너머로 지켜봅니다."
+
+-- Style/TintStyle.lua
+L["Strong"] = "강함"
+
+-- UI/CooldownMissing.lua
+L["Sanctuary"] = "성역"
+
+-- UI/FrameLinks.lua
+L["Health and power bars"] = "생명력과 자원 바"
+L["No supported addon you have loaded draws its own frames for this. To use another addon's frame for a part, pick Find a frame... in its list."] = "불러온 지원 애드온 중 이 부분의 창을 직접 그리는 것이 없습니다. 다른 애드온의 창을 쓰려면 그 목록에서 '창 찾기...'를 고르세요."
+L["Swing bars"] = "평타 바"
+L["The Essential Cooldowns bar."] = "필수 재사용 대기시간 바."
+L["The Utility Cooldowns bar."] = "보조 재사용 대기시간 바."
+L["The bar with the zone's name."] = "지역 이름이 있는 바."
+L["The buttons beside the chat. A message brings them up where the Chat page ticks Buttons."] = "대화창 옆의 버튼. 대화 페이지에서 버튼에 체크한 곳에서는 메시지가 오면 나타납니다."
+L["The chat tabs. A message brings them up where the Chat page ticks Tabs."] = "대화 탭. 대화 페이지에서 탭에 체크한 곳에서는 메시지가 오면 나타납니다."
+L["The clock by the minimap."] = "미니맵 옆의 시계."
+L["The panel behind the chat window's lines. It comes up when a message peeks that window."] = "대화창 글줄 뒤의 패널. 메시지가 그 창을 잠깐 띄울 때 나타납니다."
+L["The quest list. It comes up as the Quest tracker row and this page say."] = "퀘스트 목록. 퀘스트 추적기 줄과 이 페이지 설정대로 나타납니다."
+L["The swing timer's bars."] = "평타 타이머의 바."
+L["The tracked buffs' icons."] = "추적 강화 효과의 아이콘."
+L["Your buffs."] = "내 강화 효과."
+L["Your coordinates by the minimap."] = "미니맵 옆의 내 좌표."
+L["Your debuffs."] = "내 약화 효과."
+L["Your focus's frame."] = "주시 대상의 창."
+L["Your focus's target's frame."] = "주시 대상의 대상의 창."
+L["Your health and power bars."] = "내 생명력과 자원 바."
+L["Your target's frame."] = "대상의 창."
+L["Your target's target's frame."] = "대상의 대상의 창."
+
+-- UI/RuleCatalog.lua
+L["A critter, totem or pet."] = "동물, 토템 또는 소환수."
+L["A druid's, shaman's, priest's or warlock's form; not a stance."] = "드루이드, 주술사, 사제, 흑마법사의 변신 형상. 태세는 아님."
+L["A game cinematic or movie."] = "게임 시네마틱이나 동영상."
+L["A ghost after releasing."] = "영혼을 해방한 뒤의 유령."
+L["A mob is attacking you. Where the game hides threat, false."] = "몹이 나를 공격하는 중. 게임이 위협 수준을 숨기는 곳에서는 거짓."
+L["A mouse button held to turn."] = "회전하려고 마우스 버튼을 누르고 있음."
+L["A player character."] = "플레이어 캐릭터."
+L["A unit you can attack, red to you."] = "공격할 수 있는 유닛, 나에게 빨간색."
+L["A world boss, or a dungeon or raid boss. Boss fight is the fight itself."] = "필드 우두머리, 또는 던전이나 공격대 우두머리. 우두머리 전투는 전투 그 자체입니다."
+L["A yellow NPC, or an enemy player you can't attack yet."] = "노란색 NPC, 또는 아직 공격할 수 없는 적 플레이어."
+L["A zone where no one can fight."] = "아무도 싸울 수 없는 지역."
+L["About 28 yards."] = "약 28미터."
+L["An NPC, whatever it thinks of you."] = "NPC. 나를 어떻게 여기든 상관없음."
+L["An elite mob within 11 yards."] = "11미터 안의 정예 몹."
+L["An elite mob within 28 yards."] = "28미터 안의 정예 몹."
+L["An elite mob within 40 yards."] = "40미터 안의 정예 몹."
+L["An encounter, boss frames, or a boss targeted."] = "우두머리 교전, 우두머리 창, 또는 우두머리를 대상으로 잡음."
+L["Any NPC"] = "모든 NPC"
+L["Any player"] = "모든 플레이어"
+L["Any weather"] = "모든 날씨"
+L["Anything there at all."] = "거기 있는 무엇이든."
+L["Aura..."] = "효과..."
+L["Busy (DND)"] = "다른 용무 중 (DND)"
+L["Capital cities."] = "수도."
+L["Casting or channeling."] = "시전 또는 정신 집중 중."
+L["Contested zone"] = "분쟁 지역"
+L["Dead, or a ghost."] = "죽음, 또는 유령."
+L["Dead: a corpse to loot or skin."] = "죽음: 전리품을 줍거나 무두질할 시체."
+L["Dungeons, scenarios and raids."] = "던전, 시나리오, 공격대."
+L["Elite, rare elite or a world boss."] = "정예, 희귀 정예 또는 필드 우두머리."
+L["Faster than a 60% mount."] = "60% 탈것보다 빠름."
+L["Form..."] = "형상..."
+L["Game window open"] = "게임 창 열림"
+L["Gossip, quest text, a book or a talking head."] = "잡담, 퀘스트 글, 책 또는 말하는 얼굴."
+L["Group leader"] = "파티장"
+L["In a battleground or arena, or with an enemy player in the fight."] = "전장이나 투기장에 있거나, 적 플레이어가 전투에 있음."
+L["In a form"] = "변신 중"
+L["In a party or raid."] = "파티나 공격대에 있음."
+L["In a vehicle"] = "차량 탑승 중"
+L["In an inn or a city."] = "여관이나 도시에 있음."
+L["Inside a building or cave."] = "건물이나 동굴 안."
+L["Instance..."] = "인스턴스..."
+L["It's you."] = "나 자신."
+L["Its nameplate isn't up: behind you, off the side or far."] = "이름표가 떠 있지 않음: 뒤에 있거나, 옆으로 벗어났거나, 멀리 있음."
+L["Its target is you."] = "그 대상이 나."
+L["Just after a fight, till the Calm Timer runs out."] = "전투 직후, 진정 타이머가 끝날 때까지."
+L["Lost control"] = "제어 불가"
+L["Map open"] = "지도 열림"
+L["Mount..."] = "탈것..."
+L["Movie playing"] = "동영상 재생 중"
+L["Moving fast"] = "빠르게 이동 중"
+L["Needed for one of your quests."] = "내 퀘스트에 필요함."
+L["No fight, and the Calm Timer run out."] = "전투가 없고 진정 타이머도 끝남."
+L["On a unit frame"] = "유닛 프레임 위"
+L["One you can attack, alive."] = "공격할 수 있고 살아 있음."
+L["One you can't attack, the dead too."] = "공격할 수 없음. 죽은 대상도 포함."
+L["Pet out"] = "소환수 소환 중"
+L["Picks a buff or debuff on you now: true while you have it."] = "지금 나에게 걸린 강화 또는 약화 효과를 고릅니다: 그 효과가 있는 동안 참."
+L["Picks a kind of NPC window: true while one is open."] = "NPC 창 종류를 고릅니다: 그런 창이 열려 있는 동안 참."
+L["Picks one of your forms or stances."] = "내 변신 형상이나 태세 중 하나를 고릅니다."
+L["Picks one of your specs."] = "내 전문화 중 하나를 고릅니다."
+L["Picks the NPC you have targeted: true when you target that NPC again."] = "지금 대상으로 잡은 NPC를 고릅니다: 그 NPC를 다시 대상으로 잡으면 참."
+L["Picks the dungeon, raid or battleground you're in."] = "지금 있는 던전, 공격대, 전장을 고릅니다."
+L["Picks the mount you're on now."] = "지금 타고 있는 탈것을 고릅니다."
+L["Picks the spot you're in by its name, in your game's language."] = "지금 있는 장소를 게임 언어로 된 이름으로 고릅니다."
+L["Picks the zone you're in, or one it's inside: true there, its towns too."] = "지금 있는 지역이나 그것을 포함하는 지역을 고릅니다: 그 안과 그 마을에서 참."
+L["Picks your race."] = "내 종족을 고릅니다."
+L["Race..."] = "종족..."
+L["Rare or rare elite."] = "희귀 또는 희귀 정예."
+L["Sitting or lying down."] = "앉아 있거나 누워 있음."
+L["Spec..."] = "전문화..."
+L["Spellbook, map, character, settings and the like."] = "주문책, 지도, 캐릭터, 설정 등."
+L["Stunned, feared, charmed and the like."] = "기절, 공포, 매혹 등."
+L["Subzone..."] = "하위 지역..."
+L["Tagged by someone else: no loot or credit for you."] = "다른 사람이 선점: 나에게 전리품이나 보상 없음."
+L["Tapped by others"] = "다른 사람이 선점"
+L["Targeting you"] = "나를 대상으로 지정"
+L["The moment a fight ends."] = "전투가 끝나는 순간."
+L["The moment a fight starts."] = "전투가 시작되는 순간."
+L["The mouse on a unit frame, not out in the world."] = "마우스가 월드가 아닌 유닛 프레임 위에 있음."
+L["This NPC..."] = "이 NPC..."
+L["Turning with the mouse"] = "마우스로 회전 중"
+L["Up close, about 11 yards."] = "가까이, 약 11미터."
+L["Using a gamepad"] = "게임패드 사용 중"
+L["Window..."] = "창..."
+L["Your focus about 28 yards away."] = "약 28미터 거리의 주시 대상."
+L["Your focus up close, about 11 yards."] = "가까이, 약 11미터의 주시 대상."
+L["Zone..."] = "지역..."
+
+-- UI/WhyPanel.lua
+L["Click a row for all its reasons and its settings. It keeps itself up to date: start a fight or target something and watch it change. A frame with parts lists them under it. Not in the list? Pick it on screen."] = "줄을 클릭하면 모든 이유와 설정이 나옵니다. 스스로 최신 상태를 유지합니다: 전투를 시작하거나 무언가를 대상으로 잡고 바뀌는 것을 보세요. 부분이 있는 창은 그 아래에 부분을 나열합니다. 목록에 없나요? 화면에서 고르세요."
+L["Only frames Cinematic fades are listed: the addons it knows, and the frames you add on Addons > Frames. For any other addon's frame, use Pick a frame on screen."] = "Cinematic이 흐리게 하는 창만 나옵니다: 아는 애드온과 애드온 > 창에서 추가한 창. 그 밖의 애드온 창은 '화면에서 창 고르기'를 쓰세요."
+
+-- Visions/CardMoments.lua
+L["Explore progress"] = "탐험 진행"
+
+-- Visions/Cards.lua
+L["Bosses and rares"] = "우두머리와 희귀 몹"
+L["Places and travel"] = "장소와 여행"
+L["Player vs. player"] = "플레이어 간 전투"
+
+-- Visions/CardsPage.lua
+L["A ready-made card type."] = "미리 만들어 둔 카드 종류."
+L["Across the screen, in gold: a big win."] = "화면을 가로질러 금색으로: 큰 승리."
+L["Across the screen, in red: you died."] = "화면을 가로질러 빨간색으로: 죽었습니다."
+L["Needs Zone ticked, which takes away the game's zone text. It looks like Zone's card until you give it its own look here, and uses Zone's lines."] = "게임의 지역 글자를 없애는 '지역'에 체크해야 합니다. 여기서 자체 모양을 주기 전까지는 지역 카드처럼 보이며, 지역의 문구를 씁니다."
+L["Shows in the top bar while you're in a sleeping bag, at 3/3 too, and fades as you get up. Its font and color are on the Style tab; it plays no sound."] = "침낭에 있는 동안 위쪽 바에 나오며, 3/3일 때도 나오고, 일어나면 사라집니다. 글꼴과 색은 스타일 탭에 있습니다. 소리는 나지 않습니다."
+L["Shows it as its card or as a souls banner: PREY SLAUGHTERED across the middle of the screen, with the count and who you killed under it."] = "카드나 소울 배너로 보여 줍니다: 화면 가운데를 가로지르는 '사냥감 처치', 그 아래 횟수와 처치한 상대."
+L["Shows the dungeon's end as its card or as a souls banner: VICTORY ACHIEVED across the middle of the screen, with its name, the time and deaths under it (in place of the last boss's own card)."] = "던전의 끝을 카드나 소울 배너로 보여 줍니다: 화면 가운데를 가로지르는 '승리 달성', 그 아래 던전 이름, 시간, 죽은 횟수(마지막 우두머리의 카드 대신)."
+L["Shows the result as its card in the top bar or as a souls banner: VICTORY ACHIEVED or DEFEATED across the middle of the screen (the game's scoreboard may cover it)."] = "결과를 위쪽 바의 카드나 소울 배너로 보여 줍니다: 화면 가운데를 가로지르는 '승리 달성' 또는 '처치'(게임의 점수판이 가릴 수 있음)."
+L["The letterbox bar the line and its time go in, or that edge of the screen when no letterbox is up."] = "줄과 그 시간이 들어갈 레터박스 바, 또는 레터박스가 없을 때는 화면의 그 가장자리."
+L["The lower third, pale gold: where you are."] = "화면 아래쪽 3분의 1, 연한 금색: 지금 있는 곳."
+L["The middle of the screen, in blue: a rare."] = "화면 가운데, 파란색: 희귀 몹."
+L["The middle of the screen, in gold: a big moment."] = "화면 가운데, 금색: 중요한 순간."
+L["The top bar's left end, small: news as you play."] = "위쪽 바의 왼쪽 끝, 작게: 플레이 중의 소식."
+L["The top bar's middle, calm: a fight is over."] = "위쪽 바의 가운데, 차분하게: 전투가 끝남."
+L["The top bar's middle, in gold: a win on the way."] = "위쪽 바의 가운데, 금색: 승리가 다가옴."
+L["The top bar's middle, in red: a fight or a threat."] = "위쪽 바의 가운데, 빨간색: 전투나 위협."
+
+-- Visions/CombatSoundRules.lua
+L["How loud the sounds are, compared to your sound effects volume. Never quieter than your Ambience volume."] = "효과음 음량에 비해 소리가 얼마나 큰지. 주변 소리 음량보다 작아지지는 않습니다."
+L["Sounds for boss fights, read before the fight rules (Entering and Leaving combat). When a boss is pulled or killed, or your group wipes, the first rule that fits plays one of its sounds at random. Rules here have Boss fight in their condition; take it out and the rule moves to the fight rules. Each sound's slider sets its volume against the others, and the cue volume sets them all."] = "우두머리 전투용 소리로, 전투 규칙(전투 시작과 전투 종료)보다 먼저 읽습니다. 우두머리를 당기거나 처치하거나 파티가 전멸하면, 처음 맞는 규칙이 그 소리 중 하나를 무작위로 재생합니다. 여기 규칙은 조건에 우두머리 전투가 들어 있으며, 빼면 규칙이 전투 규칙으로 옮겨 갑니다. 각 소리의 슬라이더는 다른 소리에 대한 음량을, 신호음 음량은 전체 음량을 정합니다."
+L["When a fight starts or ends, the rules are read top to bottom, and the first one that fits plays one of its sounds at random. A rule's condition uses the rule words (Boss fight, Raids, Mounted...); with no condition it fits any fight. Each sound's slider sets its volume against the others, and the cue volume sets them all. They play on the Ambience channel, never quieter than your Ambience volume, so your ambient sounds never dip."] = "전투가 시작되거나 끝나면 규칙을 위에서 아래로 읽고, 처음 맞는 규칙이 그 소리 중 하나를 무작위로 재생합니다. 규칙의 조건에는 규칙 단어(우두머리 전투, 공격대, 탈것 탑승...)를 쓰며, 조건이 없으면 모든 전투에 맞습니다. 각 소리의 슬라이더는 다른 소리에 대한 음량을, 신호음 음량은 전체 음량을 정합니다. 주변 소리 채널에서 재생되며 주변 소리 음량보다 작아지지 않으므로, 주변 소리가 줄어들지 않습니다."
+L["When the time of day changes, the rules are read top to bottom, and the first one that fits the new time plays one of its sounds at random. A rule's condition uses the rule words (Cities, Mounted...); with no condition it fits any time. A rule with no sounds stays silent. Each sound's slider sets its volume against the others, and the cue volume sets them all (the fight sounds share it)."] = "시간대가 바뀌면 규칙을 위에서 아래로 읽고, 새 시간에 처음 맞는 규칙이 그 소리 중 하나를 무작위로 재생합니다. 규칙의 조건에는 규칙 단어(도시, 탈것 탑승...)를 쓰며, 조건이 없으면 모든 시간에 맞습니다. 소리가 없는 규칙은 조용합니다. 각 소리의 슬라이더는 다른 소리에 대한 음량을, 신호음 음량은 전체 음량을 정합니다(전투 소리와 함께 씀)."
+
+-- Visions/CombatSounds.lua
+L["Horn of Echeyakee"] = "에체야키의 뿔피리"
+
+-- Visions/EmoteVision.lua
+L["A dark band between two gold lines, with a heading like A KINDNESS or SAVED above the name. Their face isn't shown."] = "두 금색 선 사이의 어두운 띠, 이름 위에 '친절'이나 '구원받음' 같은 제목. 얼굴은 보이지 않습니다."
+L["A dark panel with the Visions Style border and the emotes as buttons."] = "Visions 스타일 테두리를 두른 어두운 패널, 감정 표현은 버튼으로."
+L["A letter on the game's mail paper with a brown edge, their face in a red seal, and the emotes on brown tabs."] = "갈색 테두리의 게임 편지지에 쓴 편지, 빨간 봉인 속 얼굴, 갈색 탭 위의 감정 표현."
+L["An enemy player keeps you targeted for 5 seconds while you're out of a fight, not in battlegrounds (needs enemy nameplates on). Once they've looked away, it can happen again."] = "전투 밖에서 적 플레이어가 나를 5초 동안 계속 대상으로 잡음. 전장 제외(적 이름표가 켜져 있어야 함). 상대가 눈을 돌린 뒤에는 다시 일어날 수 있습니다."
+L["An enemy stalks you"] = "적이 나를 노림"
+L["Outlined words on a dark band that fades out at both ends, like movie subtitles, with the emotes on dark tabs. Their face isn't shown."] = "영화 자막처럼 양 끝이 흐려지는 어두운 띠 위의 외곽선 글씨, 어두운 탭 위의 감정 표현. 얼굴은 보이지 않습니다."
+L["Someone waves, bows, hugs or the like at you: buttons that answer it (Thank for a congratulation) while this list is as it started. Same back: the one they did, or its answer."] = "누군가 나에게 손을 흔들거나, 절하거나, 포옹하는 등: 이 목록이 처음 그대로일 때 거기에 답하는 버튼(축하에는 감사). 똑같이 답하기: 상대가 한 것, 또는 그 답."
+L["Stand still and hover a campfire near the middle of the screen to sit by it in one click (CineMode or not)."] = "가만히 서서 화면 가운데 근처의 모닥불에 마우스를 올리면 클릭 한 번으로 그 옆에 앉습니다(CineMode 여부와 상관없이)."
+L["Their face in a dark disc with the emotes around it, like Cinematic's wheels."] = "어두운 원 안의 얼굴과 그 둘레의 감정 표현, Cinematic의 휠처럼."
+L["When your group kills the dungeon's last boss. The emotes go to everyone, not one person."] = "파티가 던전의 마지막 우두머리를 처치했을 때. 감정 표현은 한 사람이 아닌 모두에게 갑니다."
+L["Whether you won or lost, and whoever it was against."] = "이겼든 졌든, 상대가 누구였든."
+L["You accept a warlock's or meeting stone's summon. Shows once you're there."] = "흑마법사나 만남의 돌의 소환을 수락함. 도착한 뒤에 나옵니다."
+L["You hover a campfire"] = "모닥불에 마우스를 올림"
+L["You join someone's party or raid with one of them near you: the emotes go to everyone, or to them if it's just the two of you."] = "근처에 있는 누군가의 파티나 공격대에 들어감: 감정 표현은 모두에게, 둘뿐이면 그 사람에게 갑니다."
+L["You reach a new level: the emotes are your own celebration, at no one."] = "새 레벨에 오름: 감정 표현은 누구에게도 아닌 나만의 축하입니다."
+
+-- WhatsNew.lua
+L["December"] = "12월"
+L["October"] = "10월"
+L["Turn on the Profiler page and record some of your usual play, including a fight. Then click Copy report there and send it with your bug report."] = "프로파일러 페이지를 켜고 전투를 포함해 평소 플레이를 잠시 기록하세요. 그런 다음 거기서 '보고서 복사'를 눌러 버그 신고와 함께 보내 주세요."

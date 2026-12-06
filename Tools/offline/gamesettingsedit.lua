@@ -144,6 +144,21 @@ if page then
 		end
 	end
 	Check("7 no match: Nothing found", shown == 1 and found, shown)
+	-- (A switch's Ours and Now: a tick or a dash, never the On/Off words,
+	-- which ran past those narrow columns in Spanish and others; nothing
+	-- beside Yours' check either.)
+	page.SetFilter("ObjectSelectionCircle")
+	local switchLine
+	for _, line in ipairs(page.lines) do
+		if line:IsShown() and line.settingKey == "cvar:ObjectSelectionCircle" then switchLine = line end
+	end
+	local function Mark(text) return text:find("ReadyCheck-Ready", 1, true) ~= nil or text:find("-|r", 1, true) ~= nil end
+	local ours = switchLine and tostring(switchLine.cells[3]:GetText()) or "no line"
+	local now = switchLine and tostring(switchLine.cells[5]:GetText()) or "no line"
+	local yours = switchLine and (switchLine.cells[4]:GetText() or "") or "no line" -- (empty reads back nil)
+	Check("7 switch: Ours a tick or dash", Mark(ours), ours)
+	Check("7 switch: Now a tick or dash", Mark(now), now)
+	Check("7 switch: no word beside Yours' check", yours == "" or yours:find("(kept)", 1, true) ~= nil, yours)
 	page.SetFilter("")
 	local keyed = ns.FindableIds()
 	Check("7 /cine find cvar:nameplateStyle reaches it", keyed["cvar:nameplateStyle"] ~= nil)

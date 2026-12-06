@@ -275,10 +275,31 @@ function ns.SkinButton(button)
 	return button
 end
 
+-- A panel button is never narrower than its words and a margin: it grows
+-- when its words or its width are set (never shrinks below the width it was
+-- given). button.keepWidth: its own code sizes it. (Translations ran past
+-- the buttons made for the English, "Look kopieren", "Deine behalten",
+-- run q97e5: 381 lines.)
+local function FitWords(button)
+	if button.keepWidth or button.fittingWords then return end
+	local text = button:GetFontString()
+	local words = text and (tonumber(text:GetUnboundedStringWidth()) or 0) or 0
+	local width = tonumber(button:GetWidth()) or 0
+	if words > 0 and width > 0 and words + 16 > width then
+		button.fittingWords = true
+		button:SetWidth(math.ceil(words) + 16)
+		button.fittingWords = nil
+	end
+end
+
 -- A new UIPanelButtonTemplate button on parent, in both looks.
 function ns.PanelButton(parent)
 	if ns.PageBuildStep then ns.PageBuildStep() end -- (a settings page made ahead: may stop here till the next frame)
-	return ns.SkinButton(CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
+	local button = ns.SkinButton(CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
+	hooksecurefunc(button, "SetText", FitWords)
+	hooksecurefunc(button, "SetWidth", FitWords)
+	hooksecurefunc(button, "SetSize", FitWords)
+	return button
 end
 
 -- Every window opened from the settings (DockBeside's, and the others that
