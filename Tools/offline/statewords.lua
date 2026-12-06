@@ -79,7 +79,18 @@ local function RunClient(client)
 		frames[name] = rawget(_G, name) or CreateFrame("Frame", name, UIParent)
 		frames[name]:Hide()
 	end
-	local function Facts() now = now + 1 return ns.RuleFactsNow() end
+	-- (Each look, the game's events for the words it announces, as it sends
+	-- them with a change: since 2026-12-06 they're asked after their event,
+	-- not polled, card Tools/audits/2026-12-06-cql-event-words.md. The
+	-- events each word needs: Tools/offline/eventfactsmatrix.lua.)
+	local ANNOUNCE = { "PLAYER_ALIVE", "PLAYER_FLAGS_CHANGED", "UNIT_ENTERED_VEHICLE", "UNIT_PET",
+		"PARTY_LEADER_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_LEVEL_UP", "UNIT_THREAT_SITUATION_UPDATE",
+		"UPDATE_SHAPESHIFT_FORM", "WAR_MODE_STATUS_UPDATE", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA" }
+	local function Facts()
+		for _, event in ipairs(ANNOUNCE) do wow.Fire(event, "player") end
+		now = now + 1
+		return ns.RuleFactsNow()
+	end
 	local function Is(facts, on)
 		local wrong = {}
 		for _, word in ipairs(WORDS) do

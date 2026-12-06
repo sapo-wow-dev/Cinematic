@@ -30,7 +30,8 @@ local function Install()
 	UnitClass = function(unit)
 		if unit ~= "player" then return nil end
 		local warrior = Read("class")
-		return warrior and "Warrior" or "Mage", warrior and "WARRIOR" or "MAGE", warrior and 1 or 8
+		-- (Off: a druid, so the shapeshifted word's class reads it.)
+		return warrior and "Warrior" or "Druid", warrior and "WARRIOR" or "DRUID", warrior and 1 or 11
 	end
 	GetSpecialization = function() Read("role") return 1 end
 	GetSpecializationRole = function() return state.role and "TANK" or "DAMAGER" end
@@ -41,9 +42,56 @@ local function Install()
 	UnitIsAFK = function(unit) if unit == "player" then return Read("afk") or false end return false end
 	IsResting = function() return Read("resting") or false end
 	UnitIsDeadOrGhost = function(unit) if unit == "player" then return Read("dead") or false end return false end
-	IsMounted = function() return Read("mounted") or false end
 	UnitCastingInfo = function(unit) if unit == "player" and Read("casting") then return "Frostbolt" end end
 	UnitChannelInfo = function() return nil end
+	-- (The state words and value words moved onto events, 2026-12-06: card
+	-- Tools/audits/2026-12-06-cql-event-words.md and -cql-event-axes.md.)
+	UnitIsGhost = function(unit) if unit == "player" then return Read("ghost") or false end return false end
+	UnitIsDND = function(unit) if unit == "player" then return Read("dnd") or false end return false end
+	UnitInVehicle = function(unit) if unit == "player" then return Read("vehicle") or false end return false end
+	UnitHasVehicleUI = function() return false end
+	local exists = UnitExists
+	UnitExists = function(unit) if unit == "pet" then return Read("pet") or false end return exists(unit) end
+	IsInGroup = function() return Read("group") or state.leader or false end
+	UnitIsGroupLeader = function(unit) if unit == "player" then return Read("leader") or false end return false end
+	IsInRaid = function() return Read("raidgroup") or false end
+	GetMaxLevelForPlayerExpansion = function() return 60 end
+	GetMaxPlayerLevel = function() return 60 end
+	UnitLevel = function(unit) if unit == "player" then return Read("maxlevel") and 60 or 59 end return 60 end
+	UnitThreatSituation = function(unit) if unit == "player" then return Read("aggro") and 3 or 0 end end
+	GetShapeshiftForm = function() return Read("shapeshifted") and 1 or 0 end
+	IsStealthed = function() return Read("stealthed") or false end
+	C_PvP = C_PvP or {}
+	C_PvP.IsWarModeActive = function() return Read("warmode") or false end
+	local function ZonePvP() return Read("zonepvp") and "sanctuary" or "contested" end
+	C_PvP.GetZonePVPInfo, GetZonePVPInfo = ZonePvP, ZonePvP
+	IsInInstance = function()
+		if Read("scenario") then return true, "scenario" end
+		return false, "none"
+	end
+	GetInstanceInfo = function()
+		local delve, inside = Read("delve"), Read("instance")
+		if delve then return "Delve", "scenario", 208, "", 5, 0, false, 2600 end
+		if inside then return "Deadmines", "party", 1, "", 5, 0, false, 36 end
+		return "Elwynn Forest", "none", 0, "", 0, 0, false, 0
+	end
+	C_ChallengeMode = C_ChallengeMode or {}
+	C_ChallengeMode.IsChallengeModeActive = function() return Read("mythicplus") or false end
+	C_UnitAuras = C_UnitAuras or {}
+	C_UnitAuras.GetPlayerAuraBySpellID = function(id) if id == 465 and Read("aura") then return { spellId = 465 } end end
+	GetNumShapeshiftForms = function() return 1 end
+	GetShapeshiftFormInfo = function(i) if i == 1 then return nil, Read("form") or false, nil, 768 end end
+	GetSubZoneText = function() return Read("subzone") and "Goldshire" or "Elwynn" end
+	local specs = function() Read("spec") return state.spec and 62 or 63, "Spec", "", nil, "DAMAGER" end
+	GetSpecializationInfo = specs
+	if C_SpecializationInfo then
+		C_SpecializationInfo.GetSpecialization = function() return 1 end
+		C_SpecializationInfo.GetSpecializationInfo = specs
+	end
+	UnitRace = function() if Read("race") then return "Human", "Human", 1 end return "Orc", "Orc", 2 end
+	C_MountJournal = C_MountJournal or {}
+	C_MountJournal.GetMountInfoByID = function(id) if tonumber(id) == 6 then return "Horse", 458, nil, Read("mount") or false end end
+	IsMounted = function() return Read("mounted") or state.mount or false end
 	-- luacheck: pop
 end
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
@@ -63,6 +111,32 @@ local WORDS = {
 	{ "dead", "dead", on = { "PLAYER_DEAD" }, off = { "PLAYER_UNGHOST" } },
 	{ "mounted", "mounted", on = { "PLAYER_MOUNT_DISPLAY_CHANGED" } },
 	{ "casting", "casting", on = { "UNIT_SPELLCAST_START", "player" }, off = { "UNIT_SPELLCAST_STOP", "player" } },
+	-- (The state words, 2026-12-06: Tools/audits/2026-12-06-cql-event-words.md.)
+	{ "ghost", "ghost", on = { "PLAYER_ALIVE" }, off = { "PLAYER_UNGHOST" } },
+	{ "dnd", "dnd", on = { "PLAYER_FLAGS_CHANGED", "player" } },
+	{ "vehicle", "vehicle", on = { "UNIT_ENTERED_VEHICLE", "player" }, off = { "UNIT_EXITED_VEHICLE", "player" } },
+	{ "pet", "pet", on = { "UNIT_PET", "player" } },
+	{ "leader", "leader", on = { "PARTY_LEADER_CHANGED" } },
+	{ "raidgroup", "raidgroup", on = { "GROUP_ROSTER_UPDATE" } },
+	{ "maxlevel", "maxlevel", on = { "PLAYER_LEVEL_UP" } },
+	{ "aggro", "aggro", on = { "UNIT_THREAT_SITUATION_UPDATE", "player" } },
+	{ "shapeshifted", "shapeshifted", on = { "UPDATE_SHAPESHIFT_FORM" } },
+	{ "stealthed", "stealthed", on = { "UPDATE_STEALTH" } },
+	{ "warmode", "warmode", on = { "PLAYER_FLAGS_CHANGED", "player" } },
+	{ "zonepvp", "sanctuary", on = { "ZONE_CHANGED" } },
+	{ "scenario", "scenario", on = { "ZONE_CHANGED_NEW_AREA" } },
+	{ "delve", "delve", on = { "ZONE_CHANGED_NEW_AREA" } },
+	{ "mythicplus", "mythicplus", on = { "CHALLENGE_MODE_START" }, off = { "CHALLENGE_MODE_COMPLETED" } },
+	-- (The value words, rule = the rule's text: Tools/audits/2026-12-06-cql-event-axes.md.
+	-- classaxis and race: no event, they never change in a session.)
+	{ "aura", "aura", rule = "aura:465", on = { "UNIT_AURA", "player" } },
+	{ "form", "form", rule = "form:768", on = { "UPDATE_SHAPESHIFT_FORM" } },
+	{ "subzone", "subzone", rule = "subzone:goldshire", on = { "ZONE_CHANGED" } },
+	{ "instance", "instance", rule = "instance:36", on = { "ZONE_CHANGED_NEW_AREA" } },
+	{ "spec", "spec", rule = "spec:62", on = { "PLAYER_SPECIALIZATION_CHANGED", "player" } },
+	{ "mount", "mount", rule = "mount:6", on = { "PLAYER_MOUNT_DISPLAY_CHANGED" } },
+	{ "classaxis", "classaxis", rule = "class:warrior", reads = "class" },
+	{ "race", "race", rule = "race:human" },
 }
 
 local function Fire(event)
@@ -71,8 +145,9 @@ end
 local function Facts()
 	return ns.RuleFacts(false)
 end
-local function Word(field)
-	return ((Facts()[field]) and "on" or "off")
+-- (A rule's answer as the facts give it: the field, or a value word's test.)
+local function Word(test)
+	return (test(Facts()) and "on" or "off")
 end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
@@ -87,35 +162,37 @@ for _, w in ipairs(WORDS) do
 				for _, other in ipairs(WORDS) do state[other[1]] = false end
 				ns.fakeGroup = nil
 				-- (A rule naming it: the word read, ns.factsUsed.)
-				assert(ns.CompileRule(field), "rule " .. field)
+				local test = assert(ns.CompileRule(w.rule or field), "rule " .. (w.rule or field))
+				-- (The game's answer: class:warrior reads the class word's.)
+				local game = w.reads or word
 				-- The game's answer as the cell starts, its event as it came.
-				state[word] = c.start == "on"
+				state[game] = c.start == "on"
 				Fire(w.on)
-				if not state[word] then Fire(w.off or w.on) end
+				if not state[game] then Fire(w.off or w.on) end
 				wow.Fire("PLAYER_ENTERING_WORLD")
 				now = now + 1
 				Facts()
 				-- Then nothing new, or the answer flipped with its event.
 				if c.change == "flip" and w.on then
-					state[word] = not state[word]
-					if state[word] then Fire(w.on) else Fire(w.off or w.on) end
+					state[game] = not state[game]
+					if state[game] then Fire(w.on) else Fire(w.off or w.on) end
 				elseif c.change == "fake" then
 					ns.fakeGroup = "party"
 				end
 				now = now + 0.6 -- (past the facts' hold, idle or not)
-				local after = Word(field)
+				local after = Word(test)
 				-- A while later, nothing new: still right, and asked again or not.
-				counting, reads[word] = word, 0
+				counting, reads[game] = game, 0
 				for _ = 1, 3 do
 					now = now + 1
 					Facts()
 				end
 				counting = nil
-				local later = Word(field)
-				local want = (state[word] or ns.fakeGroup ~= nil) and "on" or "off"
+				local later = Word(test)
+				local want = (state[game] or ns.fakeGroup ~= nil) and "on" or "off"
 				ns.fakeGroup = nil
 				return ("after=%s later=%s right=%s polled=%s"):format(after, later,
-					tostring(after == want and later == want), reads[word] > 0 and "yes" or "no")
+					tostring(after == want and later == want), reads[game] > 0 and "yes" or "no")
 			end,
 			pins = {
 				-- (Right: the game's answer, asked again only after its event.)
@@ -126,6 +203,10 @@ for _, w in ipairs(WORDS) do
 				-- (class: no event, never changes in a session: flip is none.)
 				{ "word=class start=off change=flip", "after=off later=off right=true polled=no" },
 				{ "word=class start=on change=flip", "after=on later=on right=true polled=no" },
+				{ "word=classaxis start=off change=flip", "after=off later=off right=true polled=no" },
+				{ "word=classaxis start=on change=flip", "after=on later=on right=true polled=no" },
+				{ "word=race start=off change=flip", "after=off later=off right=true polled=no" },
+				{ "word=race start=on change=flip", "after=on later=on right=true polled=no" },
 				-- (/cine debug group party: in a group, either way.)
 				{ "word=group change=fake", "after=on later=on right=true polled=no" },
 			},

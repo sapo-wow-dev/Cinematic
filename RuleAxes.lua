@@ -76,6 +76,7 @@ local function Subzone()
 end
 axes.subzone = {
 	label = "Subzone",
+	events = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" },
 	read = function(set) local text = Subzone() if text then set[text:lower()] = true end end,
 	Pick = function()
 		local text = Subzone()
@@ -91,6 +92,7 @@ end
 local instanceNames = {}
 axes.instance = {
 	label = "Instance",
+	events = { "ZONE_CHANGED_NEW_AREA" },
 	read = function(set) local id = InstanceHere() if id then set[tostring(id)] = true end end,
 	Name = function(value)
 		return instanceNames[value] or (GetRealZoneText and Plain(Call(GetRealZoneText, tonumber(value)))
@@ -129,6 +131,7 @@ local WINDOW_PICKS = { { "merchant", "Vendor" }, { "gossip", "Gossip" }, { "ques
 	{ "guildbanker", "Guild bank" }, { "transmogrifier", "Transmog" }, { "barbershop", "Barber" } }
 axes.window = {
 	label = "Window",
+	events = { "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" },
 	read = function(set) for name in pairs(windowsOpen) do set[name] = true end end,
 	Name = function(value)
 		for _, pick in ipairs(WINDOW_PICKS) do if pick[1] == value then return L[pick[2]] end end
@@ -147,6 +150,8 @@ axes.window = {
 -- forever-fight-aura-apis), each keeps what it was before the fight.
 axes.aura = {
 	label = "Aura",
+	-- (A fight's edges too: in one the game may not say, held; asked again as it ends.)
+	unitEvents = { "UNIT_AURA" }, events = { "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" },
 	read = function(set, wanted, prev)
 		local get = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
 		local fight = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
@@ -188,6 +193,7 @@ local function Forms()
 end
 axes.form = {
 	label = "Form",
+	events = { "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS" },
 	read = function(set) for _, form in ipairs(Forms()) do if form.active then set[tostring(form.id)] = true end end end,
 	Name = SpellName,
 	Pick = function()
@@ -204,6 +210,7 @@ local function MountInfo(id)
 end
 axes.mount = {
 	label = "Mount",
+	events = { "PLAYER_MOUNT_DISPLAY_CHANGED" },
 	read = function(set, wanted)
 		if not ns.Flag(IsMounted()) then return end
 		for value in pairs(wanted or {}) do
@@ -226,6 +233,7 @@ axes.mount = {
 local CLASS_NAMES = _G.LOCALIZED_CLASS_NAMES_MALE or {}
 axes.class = {
 	label = "Class",
+	events = {}, -- (never changes in a session: a loading screen only)
 	read = function(set) local _, file = UnitClass("player") if file then set[file:lower()] = true end end,
 	Name = function(value) return CLASS_NAMES[value:upper()] end,
 	Pick = function()
@@ -239,6 +247,7 @@ axes.class = {
 }
 axes.race = {
 	label = "Race",
+	events = {},
 	read = function(set) local _, file = UnitRace("player") if file then set[file:lower()] = true end end,
 	Pick = function()
 		local name, file = UnitRace("player")
@@ -256,6 +265,7 @@ local function SpecHere()
 end
 axes.spec = {
 	label = "Spec",
+	events = { "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE" },
 	read = function(set) local id = SpecHere() if id then set[tostring(id)] = true end end,
 	Name = function(value)
 		local _, name = Call(GetSpecializationInfoByID, tonumber(value))
@@ -303,6 +313,7 @@ local function TargetNpcId()
 end
 axes.targetid = {
 	label = "Target NPC",
+	events = { "PLAYER_TARGET_CHANGED" },
 	read = function(set) local id = TargetNpcId() if id then set[id] = true end end,
 	Name = function(value)
 		if TargetNpcId() == value then local name = UnitName("target") return Plain(name) and name or nil end
@@ -327,21 +338,86 @@ local AXIS_WORD = setmetatable({}, { __index = function(t, name)
 	t[name] = word
 	return word
 end })
-function ns.AxisWords(facts, want)
-	facts.axes = facts.axes or {}
-	wipe(sigParts)
-	local fresh = ns.perfOld and ns.perfOld.axisSets
+-- (An axis with events (2026-12-06, the CQL audit: card
+-- Tools/audits/2026-12-06-cql-event-axes.md): read again only after one of
+-- them or a loading screen, for SETTLE seconds after (an answer the game sets
+-- a moment after its event), when a rule names a value it hadn't, or when no
+-- rule named it last time. Polled each full working out before, up to 10 a
+-- second. Without events (zone: the map can change floors with none known;
+-- camera: ours, no event): each working out, as before. stale[name]: read
+-- it next time; settleTill[name]. ns.perfOld.eventWords: every axis polled.)
+local SETTLE = 0.5
+local stale, settleTill, axisOf = {}, {}, {}
+do
+	local watch = CreateFrame("Frame")
+	local function Listen(event, unit, name)
+		if not axisOf[event] then
+			axisOf[event] = {}
+			if unit then
+				pcall(watch.RegisterUnitEvent, watch, event, unit)
+			else
+				pcall(watch.RegisterEvent, watch, event)
+			end
+		end
+		axisOf[event][#axisOf[event] + 1] = name
+	end
 	for name, axis in pairs(axes) do
-		local prev = sets[name]
-		local set = not fresh and spare[name]
-		if set then wipe(set) else set = {} end
-		if want(AXIS_WORD[name]) then axis.read(set, ns.axisWanted[name], prev) end
-		spare[name] = prev
-		sets[name], facts.axes[name] = set, set
+		stale[name], settleTill[name] = true, -math.huge
+		if axis.events then
+			Listen("PLAYER_ENTERING_WORLD", nil, name)
+			for _, event in ipairs(axis.events) do Listen(event, nil, name) end
+			for _, event in ipairs(axis.unitEvents or {}) do Listen(event, "player", name) end
+		end
+	end
+	watch:SetScript("OnEvent", function(_, event)
+		local till = GetTime() + SETTLE
+		-- (Read at the next full working out, after the facts' hold, as when
+		-- polled: UNIT_AURA comes many times a second in a fight.)
+		for _, name in ipairs(axisOf[event]) do stale[name], settleTill[name] = true, till end
+	end)
+end
+-- Whether two sets hold the same values.
+local function SameSet(a, b)
+	if a == nil or b == nil then return a == b end
+	for value in pairs(a) do if not b[value] then return false end end
+	for value in pairs(b) do if not a[value] then return false end end
+	return true
+end
+-- (The signature made again only when a set changed: a string a value and
+-- table.concat each working out while any value was true, 2026-12-06.)
+local function MakeSig()
+	wipe(sigParts)
+	for name, set in pairs(sets) do
 		for value in pairs(set) do sigParts[#sigParts + 1] = name .. ":" .. value end
 	end
 	table.sort(sigParts)
-	facts.axisSig = table.concat(sigParts, " ")
+	return table.concat(sigParts, " ")
+end
+function ns.AxisWords(facts, want)
+	facts.axes = facts.axes or {}
+	local fresh = ns.perfOld and ns.perfOld.axisSets
+	local pollAll = ns.perfOld and ns.perfOld.eventWords
+	local now, changed = GetTime(), facts.axisSig == nil
+	for name, axis in pairs(axes) do
+		local prev = sets[name]
+		local wanted = want(AXIS_WORD[name])
+		if not wanted or not axis.events or stale[name] or now <= settleTill[name] or pollAll or prev == nil then
+			local set = not fresh and spare[name]
+			if set then wipe(set) else set = {} end
+			if wanted then axis.read(set, ns.axisWanted[name], prev) end
+			-- (Not named: read again once a rule names it.)
+			stale[name] = not wanted
+			if fresh or not SameSet(set, prev) then
+				spare[name] = prev
+				sets[name] = set
+				changed = true
+			else
+				spare[name] = set
+			end
+		end
+		facts.axes[name] = sets[name]
+	end
+	if changed then facts.axisSig = MakeSig() end
 end
 
 -- The words of a rule's axis token (Frames.lua's Tokens): its values marked
@@ -351,7 +427,12 @@ function ns.AxisTest(axisName, values)
 	if not axis then return nil, ("\"%s\" isn't a word it knows"):format(axisName .. ":") end
 	if #values == 0 then return nil, ("%s: needs a value after it"):format(axisName) end
 	ns.axisWanted[axisName] = ns.axisWanted[axisName] or {}
-	for _, value in ipairs(values) do ns.axisWanted[axisName][value] = true end
+	for _, value in ipairs(values) do
+		-- (A value no rule named before: its axis read again, the aura and
+		-- mount axes look up only the values named.)
+		if not ns.axisWanted[axisName][value] then stale[axisName] = true end
+		ns.axisWanted[axisName][value] = true
+	end
 	return function(f)
 		local set = f.axes and f.axes[axisName]
 		if not set then return false end

@@ -4306,19 +4306,9 @@ ns.gamePadState:SetScript("OnEvent", function(self, _, active) self.active = act
 ns.TALK_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame", "TalkingHeadFrame" }
 function ns.StateWords(facts, want)
 	local Shown, Ask = tickTables.FrameShown, tickTables.AskFlag
-	facts.ghost = want("ghost") and Ask(UnitIsGhost, "player")
-	facts.dnd = want("dnd") and Ask(UnitIsDND, "player")
-	facts.vehicle = want("vehicle") and (Ask(UnitInVehicle, "player") or Ask(UnitHasVehicleUI, "player"))
-	facts.pet = want("pet") and Ask(UnitExists, "pet")
-	facts.leader = want("leader") and ns.InGroup() and Ask(UnitIsGroupLeader, "player") or false
-	facts.raidgroup = want("raidgroup") and Ask(IsInRaid)
-	if want("maxlevel") then
-		local cap = (GetMaxLevelForPlayerExpansion or GetMaxPlayerLevel or function() end)()
-		local level = UnitLevel("player")
-		facts.maxlevel = type(cap) == "number" and type(level) == "number" and ns.Flag(level >= cap) and true or false
-	else
-		facts.maxlevel = false
-	end
+	-- (ghost, dnd, vehicle, pet, leader, raidgroup, maxlevel, aggro,
+	-- shapeshifted, warmode, sanctuary, contested, scenario, delve and
+	-- mythicplus: by event, ns.AddEventFact, 2026-12-06.)
 	facts.falling = want("falling") and Ask(IsFalling)
 	-- (A secret answer is false: not "no control".)
 	local full = nil
@@ -4349,16 +4339,6 @@ function ns.StateWords(facts, want)
 	else
 		facts.gamepad = false
 	end
-	local pvpType
-	if want("sanctuary") or want("contested") then
-		local get = C_PvP and C_PvP.GetZonePVPInfo or GetZonePVPInfo
-		if get then
-			local ok, kind = pcall(get)
-			pvpType = ok and type(kind) == "string" and not (issecretvalue and issecretvalue(kind)) and kind or nil
-		end
-	end
-	facts.sanctuary, facts.contested = pvpType == "sanctuary", pvpType == "contested"
-	facts.scenario = want("scenario") and select(2, IsInInstance()) == "scenario" or false
 	-- (A fight against players: as the Cards' Entering a PvP fight tells it,
 	-- read out of fights, where it's plain, and held into the fight.)
 	if want("pvpfight") and ns.CardPvpFight then
@@ -4371,28 +4351,6 @@ function ns.StateWords(facts, want)
 	else
 		facts.pvpfight = false
 	end
-	if want("aggro") and UnitThreatSituation then
-		local ok, status = pcall(UnitThreatSituation, "player")
-		facts.aggro = ok and type(status) == "number" and not (issecretvalue and issecretvalue(status)) and status >= 2
-			or false
-	else
-		facts.aggro = false
-	end
-	if want("shapeshifted") and GetShapeshiftForm then
-		local _, class = UnitClass("player")
-		local form = (class == "DRUID" or class == "SHAMAN" or class == "PRIEST" or class == "WARLOCK")
-			and GetShapeshiftForm()
-		facts.shapeshifted = type(form) == "number" and not (issecretvalue and issecretvalue(form)) and form > 0 or false
-	else
-		facts.shapeshifted = false
-	end
-	facts.warmode = want("warmode") and C_PvP ~= nil and Ask(C_PvP.IsWarModeActive) or false
-	-- (A delve: by its difficulty, 208. C_PartyInfo.IsDelveInProgress said
-	-- true out in Elwynn Forest on Forever, run q4a77.)
-	local difficulty = want("delve") and select(3, GetInstanceInfo()) or nil
-	facts.delve = type(difficulty) == "number" and not (issecretvalue and issecretvalue(difficulty))
-		and difficulty == 208 or false
-	facts.mythicplus = want("mythicplus") and C_ChallengeMode ~= nil and Ask(C_ChallengeMode.IsChallengeModeActive) or false
 	facts.housing = want("housing") and C_Housing ~= nil and Ask(C_Housing.IsInsideHouseOrPlot) or false
 end
 
@@ -4660,7 +4618,10 @@ do
 	-- Whether you're casting and a rule names it: such a cast counts as a fight
 	-- for the fades (ns.FadeInTime), or the Fade in time would use up a short
 	-- cast. Worked out once a frame, the rules read only during a cast.
-	local castRuleAt, castRuleOn
+	-- (Whether a rule's text names a cast: kept per text, as it was lowered
+	-- and searched for each rule every frame of a cast, 2026-12-06 CQL audit.
+	-- ns.perfOld.castRule: searched each time, as before.)
+	local castRuleAt, castRuleOn, castNamed = nil, nil, {}
 	function ns.CastingRuleOn()
 		local now = GetTime()
 		if now == castRuleAt then
@@ -4668,10 +4629,16 @@ do
 		end
 		castRuleAt, castRuleOn = now, false
 		if ns.db.frameRules and (ns.Flag(UnitCastingInfo("player")) or ns.Flag(UnitChannelInfo("player"))) then
+			local old = ns.perfOld and ns.perfOld.castRule
 			for _, text in pairs(ns.db.frameRules) do
 				if type(text) == "string" then
-					local lower = text:lower()
-					if lower:find("%f[%w_]cast") or lower:find("%f[%w_]channeling") then
+					local named = not old and castNamed[text]
+					if named == nil or old then
+						local lower = text:lower()
+						named = (lower:find("%f[%w_]cast") or lower:find("%f[%w_]channeling")) and true or false
+						if not old then castNamed[text] = named end
+					end
+					if named then
 						castRuleOn = true
 						break
 					end
@@ -5616,6 +5583,22 @@ do
 	-- began, while an elite enemy still has a plate (40 still measured, and
 	-- true with 28).
 	local eliteAt, elitesNear, elitesKept = -math.huge, {}, {}
+	-- (The units with a plate up: the plate marks' kept set, PlateParts.lua's
+	-- ns.plateMarkCheck.units, from the game's plate events.
+	-- C_NamePlate.GetNamePlates() made a new table each look, four a second
+	-- while a rule named an elite word, 2026-12-06 CQL audit.
+	-- ns.perfOld.elitePlates: the game's list each look, as before.)
+	local oldUnits = {}
+	local function EliteUnits()
+		local kept = ns.plateMarkCheck and ns.plateMarkCheck.units
+		if kept and not (ns.perfOld and ns.perfOld.elitePlates) then return kept end
+		wipe(oldUnits)
+		for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
+			local token = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+			if token then oldUnits[token] = true end
+		end
+		return oldUnits
+	end
 	local function ElitesNear()
 		local now = GetTime()
 		if now - eliteAt < ELITE_EVERY then
@@ -5623,11 +5606,10 @@ do
 		end
 		eliteAt = now
 		elitesNear[11], elitesNear[28], elitesNear[40] = false, false, false
-		local plates = C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}
+		local units = EliteUnits()
 		if InCombatLockdown() then
 			local anyElite = false
-			for _, plate in ipairs(plates) do
-				local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+			for unit in pairs(units) do
 				if ns.EnemyNPCRank(unit) == "elite" then
 					anyElite = true
 					if UnitWithin40(unit, true) then
@@ -5641,8 +5623,7 @@ do
 			elitesNear[40] = elitesNear[40] or elitesNear[28]
 			return elitesNear
 		end
-		for _, plate in ipairs(plates) do
-			local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		for unit in pairs(units) do
 			if ns.EnemyNPCRank(unit) == "elite" then
 				-- (Each band takes in the ones inside it.)
 				if not elitesNear[11] and UnitWithin(unit, 2) then
@@ -5733,10 +5714,16 @@ do
 	end
 	ns.eventFacts.watch:SetScript("OnEvent", function(_, event)
 		local till = GetTime() + ns.eventFacts.settle
+		local now = false
 		for _, entry in ipairs(ns.eventFacts.byEvent[event] or {}) do
 			entry.fresh, entry.settleTill = false, till
+			now = now or not entry.polledBefore
 		end
-		factsAt = nil
+		-- (The words polled before 2026-12-06 (polledBefore) wait for the
+		-- facts' hold, as they did polled: some of their events come many
+		-- times a second (UPDATE_SHAPESHIFT_FORM, GROUP_ROSTER_UPDATE in a
+		-- raid), registered whether a rule names them or not.)
+		if now then factsAt = nil end
 	end)
 	-- In each full working out of ns.RuleFacts (Want: a rule names the field).
 	function ns.ReadEventFacts(f, Want, now)
@@ -5756,7 +5743,9 @@ do
 			if not wanted then
 				for _, field in ipairs(entry.fields) do f[field] = false end
 				entry.fresh = false
-			elseif not entry.fresh or now <= entry.settleTill then
+			-- (ns.perfOld.eventWords: the words moved onto events 2026-12-06,
+			-- polled each working out as before: Dev/PerfTest.lua weighs them.)
+			elseif not entry.fresh or now <= entry.settleTill or (entry.polledBefore and ns.perfOld and ns.perfOld.eventWords) then
 				entry.read(f, entry)
 				entry.fresh = true
 			end
@@ -5821,6 +5810,100 @@ do
 		"UNIT_SPELLCAST_EMPOWER_START", "UNIT_SPELLCAST_EMPOWER_STOP" }, read = function(f)
 		f.casting = (ns.Flag(UnitCastingInfo("player")) or ns.Flag(UnitChannelInfo("player"))) and true or false
 	end })
+	-- The state words the game announces (2026-12-06, the CQL audit: card
+	-- Tools/audits/2026-12-06-cql-event-words.md). Polled each full working
+	-- out before (up to 10 a second while a rule named one); now asked after
+	-- their event, and for ns.eventFacts.settle after it. Each reads as
+	-- ns.StateWords did. polledBefore: ns.perfOld.eventWords polls them again.
+	-- (Still polled, no event for them: talking, movie, mapopen, menuopen,
+	-- editmode, mouselook, falling, controlled, pvpfight, housing, indoors.)
+	do
+		local Ask = tickTables.AskFlag
+		local function Add(entry)
+			entry.polledBefore = true
+			ns.AddEventFact(entry)
+		end
+		-- (A ghost after releasing: PLAYER_ALIVE as you release, PLAYER_UNGHOST back.)
+		Add({ name = "ghost", fields = { "ghost" }, events = { "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" },
+			read = function(f) f.ghost = Ask(UnitIsGhost, "player") end })
+		-- (Busy: your flags. Secret where chat is locked down, as afk: asked again as the fight ends.)
+		Add({ name = "dnd", fields = { "dnd" }, unitEvents = { "PLAYER_FLAGS_CHANGED" },
+			events = { "PLAYER_REGEN_ENABLED" }, read = function(f)
+			f.dnd = Ask(UnitIsDND, "player")
+		end })
+		Add({ name = "vehicle", fields = { "vehicle" }, unitEvents = { "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" },
+			events = { "VEHICLE_UPDATE" }, read = function(f)
+			f.vehicle = Ask(UnitInVehicle, "player") or Ask(UnitHasVehicleUI, "player")
+		end })
+		-- (UNIT_PET: its unit is the owner, you.)
+		Add({ name = "pet", fields = { "pet" }, unitEvents = { "UNIT_PET" },
+			read = function(f) f.pet = Ask(UnitExists, "pet") end })
+		-- (In a group as ns.InGroup has it, /cine debug group too: its key.)
+		Add({ name = "leader", fields = { "leader" },
+			events = { "PARTY_LEADER_CHANGED", "GROUP_ROSTER_UPDATE", "GROUP_JOINED", "GROUP_LEFT" },
+			key = function() return ns.fakeGroup end, read = function(f)
+			f.leader = ns.InGroup() and Ask(UnitIsGroupLeader, "player") or false
+		end })
+		Add({ name = "raidgroup", fields = { "raidgroup" }, events = { "GROUP_ROSTER_UPDATE", "GROUP_JOINED", "GROUP_LEFT" },
+			read = function(f) f.raidgroup = Ask(IsInRaid) end })
+		-- (PLAYER_LEVEL_UP may come before UnitLevel says the new level: the
+		-- settle after it asks again; PLAYER_LEVEL_CHANGED and UNIT_LEVEL too.)
+		Add({ name = "maxlevel", fields = { "maxlevel" }, events = { "PLAYER_LEVEL_UP", "PLAYER_LEVEL_CHANGED" },
+			unitEvents = { "UNIT_LEVEL" }, read = function(f)
+			local cap = (GetMaxLevelForPlayerExpansion or GetMaxPlayerLevel or function() end)()
+			local level = UnitLevel("player")
+			f.maxlevel = type(cap) == "number" and type(level) == "number" and ns.Flag(level >= cap) and true or false
+		end })
+		-- (UnitThreatSituation("player"): plain in fights on Forever, engine rule
+		-- forever.unit.fight-reads; its event for you as it changes, and a fight's edges.)
+		Add({ name = "aggro", fields = { "aggro" }, unitEvents = { "UNIT_THREAT_SITUATION_UPDATE" },
+			events = { "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }, read = function(f)
+			local ok, status = false, nil
+			if UnitThreatSituation then ok, status = pcall(UnitThreatSituation, "player") end
+			f.aggro = ok and type(status) == "number" and not (issecretvalue and issecretvalue(status)) and status >= 2
+				or false
+		end })
+		Add({ name = "shapeshifted", fields = { "shapeshifted" },
+			events = { "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS" }, read = function(f)
+			local _, class = UnitClass("player")
+			local form = GetShapeshiftForm and (class == "DRUID" or class == "SHAMAN" or class == "PRIEST"
+				or class == "WARLOCK") and GetShapeshiftForm()
+			f.shapeshifted = type(form) == "number" and not (issecretvalue and issecretvalue(form)) and form > 0 or false
+		end })
+		-- (Stealth: UPDATE_STEALTH as it starts and ends, a druid's prowl too.)
+		Add({ name = "stealthed", fields = { "stealthed" }, events = { "UPDATE_STEALTH", "UPDATE_SHAPESHIFT_FORM" },
+			read = function(f) f.stealthed = IsStealthed ~= nil and Ask(IsStealthed) or false end })
+		Add({ name = "warmode", fields = { "warmode" }, unitEvents = { "PLAYER_FLAGS_CHANGED" },
+			events = { "WAR_MODE_STATUS_UPDATE" }, read = function(f)
+			f.warmode = C_PvP ~= nil and Ask(C_PvP.IsWarModeActive) or false
+		end })
+		-- (The zone's PvP: a subzone can be a sanctuary, so ZONE_CHANGED too.)
+		Add({ name = "zonepvp", fields = { "sanctuary", "contested" },
+			events = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }, read = function(f)
+			local get = C_PvP and C_PvP.GetZonePVPInfo or GetZonePVPInfo
+			local kind
+			if get then
+				local ok, value = pcall(get)
+				kind = ok and type(value) == "string" and not (issecretvalue and issecretvalue(value)) and value or nil
+			end
+			f.sanctuary, f.contested = kind == "sanctuary", kind == "contested"
+		end })
+		-- (The instance's kind: on entering one, its difficulty or a key started.)
+		local INSTANCE_EVENTS = { "ZONE_CHANGED_NEW_AREA", "PLAYER_DIFFICULTY_CHANGED", "SCENARIO_UPDATE",
+			"CHALLENGE_MODE_START", "CHALLENGE_MODE_COMPLETED", "CHALLENGE_MODE_RESET" }
+		Add({ name = "scenario", fields = { "scenario" }, events = INSTANCE_EVENTS,
+			read = function(f) f.scenario = select(2, IsInInstance()) == "scenario" or false end })
+		-- (A delve: by its difficulty, 208. C_PartyInfo.IsDelveInProgress said
+		-- true out in Elwynn Forest on Forever, run q4a77.)
+		Add({ name = "delve", fields = { "delve" }, events = INSTANCE_EVENTS, read = function(f)
+			local difficulty = select(3, GetInstanceInfo())
+			f.delve = type(difficulty) == "number" and not (issecretvalue and issecretvalue(difficulty))
+				and difficulty == 208 or false
+		end })
+		Add({ name = "mythicplus", fields = { "mythicplus" }, events = INSTANCE_EVENTS, read = function(f)
+			f.mythicplus = C_ChallengeMode ~= nil and Ask(C_ChallengeMode.IsChallengeModeActive) or false
+		end })
+	end
 	-- (target, enemy and friendly as worked out, before SetTargetWords.)
 	local anyTarget, enemyTarget = false, false -- (enemyTarget nil: the game won't say)
 	-- target, enemy and friendly mean what the grids' Enemy targeted and
@@ -6015,7 +6098,7 @@ do
 		facts.flying = Want("flying") and IsFlying and ns.Flag(IsFlying()) and true or false
 		facts.outdoors = Want("outdoors") and IsOutdoors and ns.Flag(IsOutdoors()) and true or false
 		-- (resting: by event, ns.AddEventFact.)
-		facts.stealthed = Want("stealthed") and IsStealthed and ns.Flag(IsStealthed()) and true or false
+		-- (stealthed: by event, ns.AddEventFact.)
 		facts.sitting = Want("sitting") and ns.IsSitting ~= nil and ns.IsSitting() and true or false
 		facts.gliding = Want("gliding") and ns.isRetail and ns.GlidingSpeed() ~= nil or false
 		-- (An NPC's or a service window open, the mailbox and a trade too, or

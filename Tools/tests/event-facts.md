@@ -14,6 +14,10 @@ Test: Dev/EventFactsTest.lua, `/cine debug eventfacts`
 | Q6 | The same on retail? | retail | open | a retail run, only if you bring it up |
 | Q7 | AFK in a boss fight (secret where chat is locked down) comes back after the fight? | forever | open, not this run (needs a boss fight) | the cards' Risk lines |
 | Q8 | Every place change sends one of the five place events (a capital's edge, a phased area, a portal)? | forever | partly: what this run passes through (the watcher, Q4) | run 1 |
+| Q9 | (2026-12-06, cards Tools/audits/2026-12-06-cql-event-words.md, -axes.md) At rest and riding, each moved state word (ghost ... mythicplus) and value word (subzone:, instance:, form:, spec:, aura: with your buffs) equals the game's live answer, never stale over 1.2 s? | forever | YES: every word, 132 samples over 31 s (level 33 druid, Darkshore, 4 buffs named), none stale | run 3 |
+| Q10 | A subzone change while riding (ZONE_CHANGED / _INDOORS) reaches subzone: within 1.2 s? | forever | open: 2 ZONE_CHANGED came, the subzone stayed empty; the mount step was skipped ("cant test in forever yet") | run 3 step 3 |
+| Q11 | A buff running out or added in the run (UNIT_AURA) reaches aura: within 1.2 s? | forever | open: no buff changed in the run | run 3 |
+| Q12 | A full working out now vs the 2026-12-06 words and axes polled as before (ns.perfOld.eventWords)? | forever | 0.0610 ms now vs 0.1349 ms polled (-55%), with every word named | run 3 step 4 |
 
 ## Plan tree (step 3)
 - Q1/Q3/Q4 all agree -> the fixes stand; the next run is none (confirm done), unless retail is wanted (Q6).
@@ -27,3 +31,4 @@ Test: Dev/EventFactsTest.lua, `/cine debug eventfacts`
 |-----|------|---------|----------|---------------------------------------|
 | 1 | 2026-11-25 | qa1dd: `/cine debug eventfacts full` (Forever) | Q1, Q2, Q4, Q5 (5 pass, 0 fail, errors +0, blocked +0) | Q3: no mount on the Forever character (the user's issue at step 3); Q6 retail. Steps 1, 2, 4 proven |
 | 2 | 2026-11-25 | qbdd7: `/cine debug eventfacts 1 3` (retail: you have mounts there) | waiting | |
+| 3 | 2026-12-06 | qa12f: `eventfacts full` (Forever) | Q9, Q12 (7 pass, 0 fail, 1 skip; errors +0, blocked +0) | Q10, Q11: no subzone or buff change came; step 3 skipped by the user |

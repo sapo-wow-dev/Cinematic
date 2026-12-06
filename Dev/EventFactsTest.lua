@@ -5,7 +5,11 @@
 -- resting events (ns.placeWatch, Core.lua). This checks each cached answer
 -- against the game's live one, the whole run long: a word that stays wrong
 -- for over 1.2 s FAILs, with the game's events from the 3 s before (which
--- event we'd have needed). Steps:
+-- event we'd have needed). Since 2026-12-06 (the CQL audit) the state words
+-- (ghost, dnd, vehicle, pet, leader, raidgroup, maxlevel, aggro,
+-- shapeshifted, stealthed, warmode, sanctuary/contested, scenario, delve,
+-- mythicplus) and the value words (subzone:, instance:, form:, spec:, and
+-- aura: with your buffs as the run starts) too. Steps:
 --   1 rest      every word and the place, cached vs live, for 6 s (hands off)
 --   2 fakegroup /cine debug group party and off: group follows (hands off)
 --   3 mount     YOUR ONE ACTION: mount up, then get off. mounted follows
@@ -52,9 +56,99 @@ local WORDS = {
 		return "none"
 	end, function() return tostring(ns.GetPlaceType() or "none") end },
 }
+-- (The state words and value words moved onto events 2026-12-06, the CQL
+-- audit: cards Tools/audits/2026-12-06-cql-event-words.md and -axes.md.)
+local function Ask(fn, ...) -- (the game's answer, nil when it errors or is secret)
+	if type(fn) ~= "function" then return nil end
+	local ok, v = pcall(fn, ...)
+	if not ok or (issecretvalue and issecretvalue(v)) then return nil end
+	return v
+end
+local function InstanceKind()
+	local _, kind, difficulty = GetInstanceInfo()
+	if kind == "scenario" and difficulty == 208 then return "delve" end
+	if C_ChallengeMode and Ask(C_ChallengeMode.IsChallengeModeActive) then return "mythicplus" end
+	return kind == "scenario" and "scenario" or "none"
+end
+local function Set(set) -- (an axis's values, sorted: "a,b" or "none")
+	local list = {}
+	for value in pairs(set or {}) do list[#list + 1] = value end
+	table.sort(list)
+	return #list > 0 and table.concat(list, ",") or "none"
+end
+local function Axis(name) return function(f) return Set(f.axes and f.axes[name]) end end
+local auraIds = {} -- (your buffs as the run starts: step rest names them)
+for _, w in ipairs({
+	{ "ghost", function() return Yes(Ask(UnitIsGhost, "player")) end, function(f) return Yes(f.ghost) end },
+	{ "dnd", function() return Yes(Ask(UnitIsDND, "player")) end, function(f) return Yes(f.dnd) end },
+	{ "vehicle", function() return Yes(Ask(UnitInVehicle, "player") or Ask(UnitHasVehicleUI, "player")) end,
+		function(f) return Yes(f.vehicle) end },
+	{ "pet", function() return Yes(Ask(UnitExists, "pet")) end, function(f) return Yes(f.pet) end },
+	{ "leader", function() return Yes(ns.InGroup() and Ask(UnitIsGroupLeader, "player")) end,
+		function(f) return Yes(f.leader) end },
+	{ "raidgroup", function() return Yes(Ask(IsInRaid)) end, function(f) return Yes(f.raidgroup) end },
+	{ "maxlevel", function()
+		local cap = (GetMaxLevelForPlayerExpansion or GetMaxPlayerLevel or function() end)()
+		local level = UnitLevel("player")
+		return Yes(type(cap) == "number" and type(level) == "number" and level >= cap)
+	end, function(f) return Yes(f.maxlevel) end },
+	{ "aggro", function()
+		local status = Ask(UnitThreatSituation, "player")
+		return Yes(type(status) == "number" and status >= 2)
+	end, function(f) return Yes(f.aggro) end },
+	{ "shapeshifted", function()
+		local _, class = UnitClass("player")
+		local form = (class == "DRUID" or class == "SHAMAN" or class == "PRIEST" or class == "WARLOCK")
+			and Ask(GetShapeshiftForm)
+		return Yes(type(form) == "number" and form > 0)
+	end, function(f) return Yes(f.shapeshifted) end },
+	{ "stealthed", function() return Yes(Ask(IsStealthed)) end, function(f) return Yes(f.stealthed) end },
+	{ "warmode", function() return Yes(C_PvP and Ask(C_PvP.IsWarModeActive)) end, function(f) return Yes(f.warmode) end },
+	{ "zonepvp", function()
+		local kind = Ask(C_PvP and C_PvP.GetZonePVPInfo or GetZonePVPInfo)
+		return (kind == "sanctuary" or kind == "contested") and kind or "other"
+	end, function(f) return f.sanctuary and "sanctuary" or f.contested and "contested" or "other" end },
+	{ "instancekind", InstanceKind,
+		function(f) return f.delve and "delve" or f.mythicplus and "mythicplus" or f.scenario and "scenario" or "none" end },
+	-- (Value words: the axis's values, read by the facts as a rule names them.)
+	{ "subzone:", function()
+		local text = Ask(GetSubZoneText)
+		return type(text) == "string" and text ~= "" and text:lower() or "none"
+	end, Axis("subzone") },
+	{ "instance:", function()
+		local _, kind, _, _, _, _, _, id = GetInstanceInfo()
+		return kind ~= "none" and type(id) == "number" and tostring(id) or "none"
+	end, Axis("instance") },
+	{ "form:", function()
+		local list = {}
+		for i = 1, (Ask(GetNumShapeshiftForms) or 0) do
+			local _, active, _, id = GetShapeshiftFormInfo(i)
+			if active and id then list[tostring(id)] = true end
+		end
+		return Set(list)
+	end, Axis("form") },
+	{ "spec:", function()
+		local get = C_SpecializationInfo and C_SpecializationInfo.GetSpecialization or GetSpecialization
+		local info = C_SpecializationInfo and C_SpecializationInfo.GetSpecializationInfo or GetSpecializationInfo
+		local index = Ask(get)
+		local id = index and info and Ask(info, index)
+		return type(id) == "number" and tostring(id) or "none"
+	end, Axis("spec") },
+	{ "aura:", function()
+		local list = {}
+		local get = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+		for id in pairs(auraIds) do
+			local ok, aura = pcall(get, id)
+			if ok and aura ~= nil then list[tostring(id)] = true end
+		end
+		return Set(list)
+	end, Axis("aura") },
+}) do WORDS[#WORDS + 1] = w end
 local RULE = "warrior or paladin or hunter or rogue or priest or deathknight or shaman or mage or warlock or monk"
 	.. " or druid or demonhunter or evoker or tank or healer or damage or group or flagged or afk or resting or dead"
-	.. " or mounted or casting"
+	.. " or mounted or casting or ghost or dnd or vehicle or pet or leader or raidgroup or maxlevel or aggro"
+	.. " or shapeshifted or stealthed or warmode or sanctuary or contested or scenario or delve or mythicplus"
+	.. " or subzone:none or instance:0 or form:0 or spec:0"
 
 -- The game's events, the last 3 s of them (all but the noisy ones), to say
 -- which one came before a stale word. Counts per event for the whole run.
@@ -145,9 +239,10 @@ ns.TestKit.Define({
 	name = "eventfacts",
 	key = "eventFactsTest",
 	title = "Event rule words",
-	about = "class, role, group, flags, resting, dead, mounted, casting and the place read on their events: cached vs the game",
+	about = "class, role, group, flags, resting, dead, mounted, casting, the place, the state words (ghost ... mythicplus)"
+		.. " and the value words (subzone:, aura: ...) read on their events: cached vs the game",
 	needs = "A mount, somewhere you can ride (step 3; Skip step if you can't)",
-	files = { "Frames.lua", "Core.lua" },
+	files = { "Frames.lua", "Core.lua", "RuleAxes.lua" },
 	context = function()
 		local n = 0
 		for _ in pairs(ns.factsUsed or {}) do n = n + 1 end
@@ -165,8 +260,25 @@ ns.TestKit.Define({
 			StartRecorder()
 			watch.since, watch.failed, watch.agreed, watch.compared = {}, {}, {}, 0
 			local test = ns.CompileRule(RULE)
-			r:Verdict(test ~= nil and ns.factsUsed.mounted and ns.factsUsed.casting,
-				"a rule naming every word compiled: each read (ns.factsUsed)")
+			r:Verdict(test ~= nil and ns.factsUsed.mounted and ns.factsUsed.casting and ns.factsUsed.stealthed
+				and ns.factsUsed["axis:subzone"], "a rule naming every word compiled: each read (ns.factsUsed)")
+			-- (Your buffs now, named as aura: values: one running out in the run
+			-- is UNIT_AURA's to tell.)
+			local ids = {}
+			local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+			for i = 1, 8 do
+				local ok, aura = pcall(get, "player", i, "HELPFUL")
+				if not ok or not aura then break end
+				local id = aura.spellId
+				if type(id) == "number" and not (issecretvalue and issecretvalue(id)) then
+					auraIds[id], ids[#ids + 1] = true, tostring(id)
+				end
+			end
+			if #ids > 0 then
+				r:Verdict(ns.CompileRule("aura:" .. table.concat(ids, ",")) ~= nil, "your buffs named: aura:" .. table.concat(ids, ","))
+			else
+				r:Log("no buffs on you: aura: not compared")
+			end
 			Snapshot(r, "start")
 			Watch(r, 6)
 			Snapshot(r, "after 6 s")
@@ -234,6 +346,16 @@ ns.TestKit.Define({
 				:format(now, every, N))
 			-- (Both are tiny: a margin for the timer's noise.)
 			r:Verdict(now <= every * 1.2 + 0.002, "asking only after events costs no more than asking every time")
+			-- (The 2026-12-06 words and axes polled as before: ns.perfOld.eventWords.)
+			ns.perfOld = { eventWords = true }
+			t0 = debugprofilestop()
+			for _ = 1, N do ns.RefreshRuleFacts() end
+			local polled = (debugprofilestop() - t0) / N
+			ns.perfOld = nil
+			ns.EventFactChanged()
+			r:Log(("full working out: %.4f ms now, %.4f ms with the 2026-12-06 words and axes polled as before")
+				:format(now, polled))
+			r:Verdict(now <= polled * 1.2 + 0.002, "the state and value words on events cost no more than polled")
 			Watch(r, 1)
 			local bad = {}
 			for _, w in ipairs(WORDS) do if watch.failed[w[1]] then bad[#bad + 1] = w[1] end end

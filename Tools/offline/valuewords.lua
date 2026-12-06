@@ -64,7 +64,18 @@ local function RunClient(client)
 		Merchant = 5, TaxiNode = 6, Trainer = 7, Banker = 8 })
 	local merchant = 5
 
-	local function Facts() now = now + 1 return ns.RuleFactsNow() end
+	-- (Each look, the game's events for the axes it announces, as it sends
+	-- them with a change: since 2026-12-06 those axes are read after their
+	-- event, not polled, card Tools/audits/2026-12-06-cql-event-axes.md.
+	-- The events each needs: Tools/offline/eventfactsmatrix.lua.)
+	local ANNOUNCE = { "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "UNIT_AURA", "UPDATE_SHAPESHIFT_FORM",
+		"PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_TARGET_CHANGED",
+		"PLAYER_REGEN_ENABLED" }
+	local function Facts()
+		for _, event in ipairs(ANNOUNCE) do wow.Fire(event, "player") end
+		now = now + 1
+		return ns.RuleFactsNow()
+	end
 	local function Reads(text, facts)
 		local test, err = ns.CompileRule(text)
 		if not test then return nil, err end

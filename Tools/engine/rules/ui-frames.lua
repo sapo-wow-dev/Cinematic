@@ -1954,6 +1954,6 @@ return {
     status = "tested",
     tested = "2026-11-25",
     proof = "/cine debug mousewords state step, run q4a77 (Forever): delve true in Elwynn Forest",
-    source = "the rules' delve word (Frames.lua ns.StateWords)",
+    source = "the rules' delve word (Frames.lua: its ns.AddEventFact entry, ns.StateWords before 2026-12-06)",
   },
 }

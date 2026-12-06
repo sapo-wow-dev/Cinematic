@@ -619,6 +619,117 @@ do
 	Check("plate walk: none up, an empty list", #check.PlatesUp() == 0 and check.up == 0)
 	C_NamePlate.GetNamePlates, C_NamePlate.GetNamePlateForUnit = Was.GetNamePlates, Was.GetNamePlateForUnit
 end
+
+-- (16) The CQL audit, 2026-12-06 (cards Tools/audits/2026-12-06-cql-*.md):
+-- the state words and value words the game announces asked after their
+-- event, not each working out; the elite words from the kept plate units,
+-- not a new list from the game each look; a rule's cast word found once
+-- per rule text, not lowered and searched each frame of a cast. Each: the
+-- same answers as its old code (ns.perfOld.eventWords, elitePlates, castRule).
+do
+	local calls = {}
+	local function Count(key, value) return function() calls[key] = (calls[key] or 0) + 1 return value end end
+	local Was = { UnitIsDND = UnitIsDND, IsStealthed = IsStealthed, GetShapeshiftForm = GetShapeshiftForm,
+		UnitThreatSituation = UnitThreatSituation, Aura = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID,
+		GetNamePlates = C_NamePlate.GetNamePlates, CheckInteractDistance = CheckInteractDistance,
+		EnemyNPCRank = ns.EnemyNPCRank, UnitCastingInfo = UnitCastingInfo }
+	-- luacheck: push ignore 111 112 113 121 122
+	UnitIsDND = Count("dnd", true)
+	IsStealthed = Count("stealthed", false)
+	GetShapeshiftForm = Count("form", 0)
+	UnitThreatSituation = Count("threat", 3)
+	C_UnitAuras = C_UnitAuras or {}
+	C_UnitAuras.GetPlayerAuraBySpellID = function(id) calls.aura = (calls.aura or 0) + 1 if id == 465 then return { spellId = 465 } end end
+	-- luacheck: pop
+	local test = assert(ns.CompileRule("dnd or stealthed or shapeshifted or aggro or aura:465"))
+	local function Works(n)
+		calls = {}
+		local answers = {}
+		for i = 1, n do
+			now = now + 1
+			local facts = ns.RuleFacts(false)
+			answers[i] = tostring(test(facts) and true or false) .. (facts.dnd and "d" or "") .. (facts.aggro and "a" or "")
+				.. (facts.axes and facts.axes.aura and facts.axes.aura["465"] and "u" or "")
+		end
+		return table.concat(answers, ","), (calls.dnd or 0) + (calls.stealthed or 0) + (calls.form or 0)
+			+ (calls.threat or 0) + (calls.aura or 0)
+	end
+	wow.Fire("PLAYER_ENTERING_WORLD")
+	local new, asked = Works(10)
+	local old, askedOld = Old("eventWords", function() return Works(10) end)
+	Check("event words: the same answers as polled", new == old, new .. " / old " .. old)
+	Check("event words: the game not asked again with nothing new (old: each working out)", asked == 0 and askedOld >= 30,
+		("%d calls in 10, old %d"):format(asked, askedOld))
+	wow.Fire("PLAYER_FLAGS_CHANGED", "player")
+	wow.Fire("UNIT_AURA", "player")
+	local _, afterEvent = Works(1)
+	Check("event words: asked again after their event", afterEvent >= 2, afterEvent .. " calls")
+	-- Elites near: the plate units kept, the same answers as the game's list.
+	local up = {}
+	C_NamePlate.GetNamePlates = function()
+		local list = {}
+		for _, unit in ipairs(up) do list[#list + 1] = { namePlateUnitToken = unit } end
+		return list
+	end
+	for i = 1, 20 do
+		up[i] = "nameplate" .. i
+		wow.Fire("NAME_PLATE_UNIT_ADDED", up[i])
+	end
+	ns.EnemyNPCRank = function(unit) return (unit == "nameplate7" or unit == "nameplate12") and "elite" or nil end
+	-- luacheck: push ignore 111 112 113 121 122
+	CheckInteractDistance = function(unit, index) return unit == "nameplate12" and index == 4 end
+	-- luacheck: pop
+	assert(ns.CompileRule("elite11 or elite28"))
+	local function Elites()
+		now = now + 1
+		local facts = ns.RuleFacts(false)
+		return tostring(facts.elite11) .. "," .. tostring(facts.elite28)
+	end
+	local e = Elites()
+	local eOld = Old("elitePlates", Elites)
+	Check("elites: the same answers from the kept units", e == eOld and e == "false,true", e .. " / old " .. eOld)
+	local made = KB(Elites, 200)
+	local madeOld = Old("elitePlates", function() return KB(Elites, 200) end)
+	Check("elites: less garbage a look (old: the game's list each)", made < madeOld,
+		("%.2f KB per 200, old %.2f"):format(made, madeOld))
+	-- A cast: each rule's text searched once, not each frame.
+	local lowered = 0
+	local lower = string.lower
+	string.lower = function(s) lowered = lowered + 1 return lower(s) end -- luacheck: ignore 122
+	-- luacheck: push ignore 111 112 113 121 122
+	UnitCastingInfo = function() return "Frostbolt" end
+	-- luacheck: pop
+	ns.db.frameRules = ns.db.frameRules or {}
+	local keep = { ns.db.frameRules.castProbeA, ns.db.frameRules.castProbeB }
+	ns.db.frameRules.castProbeA, ns.db.frameRules.castProbeB = "Cities AND Mounted", "In combat OR Casting"
+	local function Frames(n)
+		local out = {}
+		for i = 1, n do
+			now = now + 1
+			out[i] = tostring(ns.CastingRuleOn())
+		end
+		return table.concat(out, ",")
+	end
+	Frames(1)
+	lowered = 0
+	local c = Frames(20)
+	local loweredNew = lowered
+	lowered = 0
+	local cOld = Old("castRule", function() return Frames(20) end)
+	Check("cast rule: the same answer each frame", c == cOld and c:find("true", 1, true) ~= nil, c:sub(1, 20))
+	Check("cast rule: no rule lowered again (old: each frame)", loweredNew == 0 and lowered > 0,
+		("%d lowered in 20 frames, old %d"):format(loweredNew, lowered))
+	string.lower = lower -- luacheck: ignore 122
+	ns.db.frameRules.castProbeA, ns.db.frameRules.castProbeB = keep[1], keep[2]
+	-- luacheck: push ignore 111 112 113 121 122
+	UnitIsDND, IsStealthed, GetShapeshiftForm, UnitThreatSituation = Was.UnitIsDND, Was.IsStealthed,
+		Was.GetShapeshiftForm, Was.UnitThreatSituation
+	C_UnitAuras.GetPlayerAuraBySpellID = Was.Aura
+	C_NamePlate.GetNamePlates, CheckInteractDistance, UnitCastingInfo = Was.GetNamePlates, Was.CheckInteractDistance,
+		Was.UnitCastingInfo
+	-- luacheck: pop
+	ns.EnemyNPCRank = Was.EnemyNPCRank
+end
 -- luacheck: pop
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
