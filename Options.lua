@@ -5851,25 +5851,15 @@ local function CreateRevealPanel()
 	resetAddon.searchSkip = true
 	Tooltip(resetAddon, L["Reset Settings keeps what you made, Reset EVERYTHING deletes it all, and both reload the UI."])
 	resetAddon:SetScript("OnClick", function() ns.ShowResetPopup() end)
-	-- (The active profile, picked on the Profiles page.)
-	local profileLabel = Label(content, "GameFontHighlightSmall")
-	profileLabel:SetPoint("RIGHT", resetAddon, "LEFT", -10, 0)
-	profileLabel:SetJustifyH("RIGHT")
-	controls[#controls + 1] = { debugName = "active profile label", owner = content, Refresh = function()
-		if not ns.ProfileChosen() then
-			profileLabel:SetText(L["Profile: |cffff8000none yet|r (pick one on the Profiles page)"])
-			return
-		end
-		profileLabel:SetText(L["Profile: %s"]:format("|cffffd100" .. ns.ProfileLabel(ns.ActiveProfile()) .. "|r") ..
-			(ns.IsCharacterProfile() and L[" (this character)"] or ""))
-	end }
+	-- (No profile name here since 2026-12-06, the user: "remove the preview of
+	-- what profile you are on". The Profiles page says it.)
 	-- The theme in use, a button to Style > Themes (2026-12-05, the user: no
-	-- settings page led to the themes). Only with Style loaded.
+	-- settings page led to the themes). Only with Style loaded. Left of the
+	-- CineMode block, placed with it (placeHeader).
 	-- Its name read as the page refreshes: no table made.
 	if ns.ModuleLoaded("style") and ns.ActiveStyleTheme then
 		content.themeLink = ns.PanelButton(content)
 		content.themeLink:SetHeight(22)
-		content.themeLink:SetPoint("RIGHT", profileLabel, "LEFT", -12, 0)
 		content.themeLink.searchSkip = true
 		ns.themeLinkButton = content.themeLink -- (/cine debug favstars clicks it)
 		Tooltip(content.themeLink, L["The theme in use. Opens Themes, where you pick another or make your own."])
@@ -5957,12 +5947,14 @@ local function CreateRevealPanel()
 	-- Why window's top. A click on it while off opens the setting keeping it
 	-- off. Kept up to date while it shows. (Its height fixed, the tabs
 	-- placed on the page, not on it: one sized by its text never settled.)
-	local BANNER_TOP, BANNER_H = 16 + HEADER_H - 6, 48
-	local BIG_W, BIG_H = 52, 26
+	-- In the top row since 2026-12-06 (the user: "can we get cinemode is on in
+	-- the top row?"): one line, left of the search icon (placeHeader, where
+	-- the profile's name was); its short line hidden, its tooltip says it.
+	local BANNER_H = 26
+	local BIG_W, BIG_H = 34, 18
 	local banner = CreateFrame("Button", nil, content)
-	-- (Not the page's full width: just room for its words and switch.)
-	banner:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -BANNER_TOP)
-	banner:SetSize(400, BANNER_H)
+	-- (Just room for its words and switch.)
+	banner:SetSize(200, BANNER_H)
 	banner.searchSkip = true
 	banner.edge = banner:CreateTexture(nil, "BACKGROUND", nil, -8)
 	banner.edge:SetAllPoints()
@@ -5973,29 +5965,24 @@ local function CreateRevealPanel()
 	bannerGlow:SetAllPoints(banner.back)
 	bannerGlow:SetColorTexture(1, 1, 1, 0.03)
 	banner.icon = banner:CreateTexture(nil, "ARTWORK")
-	banner.icon:SetSize(28, 28)
-	banner.icon:SetPoint("LEFT", 12, 0)
+	banner.icon:SetSize(18, 18)
+	banner.icon:SetPoint("LEFT", 5, 0)
 	banner.icon:SetTexture("Interface\\Icons\\INV_Misc_Spyglass_02")
 	banner.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	banner.title = banner:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	banner.title:SetPoint("TOPLEFT", banner.icon, "TOPRIGHT", 12, 1)
-	banner.line = banner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	banner.line:SetPoint("TOPLEFT", banner.title, "BOTTOMLEFT", 0, -3)
-	banner.line:SetPoint("RIGHT", banner, "RIGHT", -(BIG_W + 28), 0)
-	banner.line:SetJustifyH("LEFT")
-	banner.line:SetWordWrap(false)
+	banner.title = banner:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	banner.title:SetPoint("LEFT", banner.icon, "RIGHT", 7, 0)
 	-- (The big switch: green with its knob at the right while CineMode is
 	-- set on, dark with it at the left while it's off.)
 	local big = CreateFrame("Button", nil, banner)
 	big:SetSize(BIG_W, BIG_H)
-	big:SetPoint("RIGHT", banner, "RIGHT", -14, 0)
+	big:SetPoint("RIGHT", banner, "RIGHT", -5, 0)
 	big.edge = big:CreateTexture(nil, "BACKGROUND")
 	big.edge:SetAllPoints()
 	big.track = big:CreateTexture(nil, "BORDER")
 	big.track:SetPoint("TOPLEFT", 1, -1)
 	big.track:SetPoint("BOTTOMRIGHT", -1, 1)
 	big.knob = big:CreateTexture(nil, "ARTWORK")
-	big.knob:SetSize(BIG_H - 8, BIG_H - 8)
+	big.knob:SetSize(BIG_H - 6, BIG_H - 6)
 	big.knob:SetTexture(ns.HELP_DISC) -- (round: a disc, tinted)
 	local bigHover = big:CreateTexture(nil, "HIGHLIGHT")
 	bigHover:SetAllPoints(big.track)
@@ -6030,8 +6017,6 @@ local function CreateRevealPanel()
 			banner.back:SetColorTexture(0.07, 0.15, 0.09, 0.95)
 			banner.title:SetText(L["CineMode is on"])
 			banner.title:SetTextColor(0.56, 0.89, 0.6)
-			banner.line:SetText(L["Your interface fades away but comes back when you need it to."])
-			banner.line:SetTextColor(0.62, 0.72, 0.63)
 			banner.icon:SetDesaturated(false)
 			banner.reason, banner.page = nil, nil
 		else
@@ -6041,28 +6026,22 @@ local function CreateRevealPanel()
 			banner.back:SetColorTexture(0.2, 0.07, 0.07, 0.95)
 			banner.title:SetText(L["CineMode is off"])
 			banner.title:SetTextColor(1, 0.5, 0.5)
-			banner.line:SetText(text ~= "" and text or L["Nothing fades right now."])
-			banner.line:SetTextColor(0.85, 0.63, 0.63)
 			banner.icon:SetDesaturated(true)
 			banner.reason, banner.page = text, page or "CineMode"
 		end
-		-- (As wide as its line needs, 400 at least, never past the page's edge:
-		-- at 400 the on line was cut off, "...comes back when...", 2026-11-19.)
-		local line = banner.line
-		local words = line.GetUnboundedStringWidth and line:GetUnboundedStringWidth() or line:GetStringWidth()
-		local room = (content:GetWidth() or 0) - 16
-		local want = 12 + 28 + 12 + math.ceil(tonumber(words) or 0) + BIG_W + 28 + 6
-		banner:SetWidth(math.max(400, room > 400 and math.min(want, room) or 400))
+		-- (As wide as its words and switch need: icon, words, switch.)
+		local words = banner.title:GetStringWidth()
+		banner:SetWidth(5 + 18 + 7 + math.ceil(tonumber(words) or 0) + 12 + BIG_W + 5)
 		big.knob:ClearAllPoints()
 		if ns.IsCineModeOn() then
 			big.edge:SetColorTexture(0.42, 0.78, 0.48, 1)
 			big.track:SetColorTexture(0.23, 0.56, 0.29, 1)
-			big.knob:SetPoint("RIGHT", big, "RIGHT", -4, 0)
+			big.knob:SetPoint("RIGHT", big, "RIGHT", -3, 0)
 			big.knob:SetVertexColor(0.92, 0.97, 0.92, 1)
 		else
 			big.edge:SetColorTexture(0.4, 0.4, 0.42, 1)
 			big.track:SetColorTexture(0.12, 0.12, 0.14, 1)
-			big.knob:SetPoint("LEFT", big, "LEFT", 4, 0)
+			big.knob:SetPoint("LEFT", big, "LEFT", 3, 0)
 			big.knob:SetVertexColor(0.55, 0.55, 0.57, 1)
 		end
 		for _, owner in ipairs({ banner, big }) do
@@ -6095,7 +6074,8 @@ local function CreateRevealPanel()
 		bannerWait = 0
 		PaintBanner()
 	end)
-	tabsBase:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(ns.FOLDER_TAB_HEIGHT + BANNER_TOP + BANNER_H + 14))
+	-- (The tabs right under the top row: no block between them since 2026-12-06.)
+	tabsBase:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(ns.FOLDER_TAB_HEIGHT + 16 + HEADER_H))
 	tabsPanel:SetPoint("TOPLEFT", tabsBase)
 	tabsPanel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
 	tabsPanel:SetHeight(1) -- (just its top edge, a line under the tabs)
@@ -6117,14 +6097,19 @@ local function CreateRevealPanel()
 		more = function()
 			return { { L["Reset addon"] .. "...", function() ns.ShowResetPopup() end, red = true } }
 		end })
-	-- (The profile's name left of the icon, or of the box while it's open.
-	-- The Reset addon button made, never shown: its click is the menu's.)
-	canvas.resetAddon, canvas.profileLabel, canvas.versionLabel = resetAddon, profileLabel, versionLabel -- (the tests')
+	-- (The CineMode block left of the icon, or of the box while it's open; the
+	-- Theme button left of it. The Reset addon button made, never shown: its
+	-- click is the menu's.)
+	canvas.resetAddon, canvas.cineBlock, canvas.versionLabel = resetAddon, banner, versionLabel -- (the tests')
 	resetAddon:Hide()
 	function canvas.placeHeader()
 		local open = searchBox:IsShown()
-		profileLabel:ClearAllPoints()
-		profileLabel:SetPoint("RIGHT", open and (searchBox.Left or searchBox) or canvas.pageBar.find, "LEFT", open and -14 or -10, 0)
+		banner:ClearAllPoints()
+		banner:SetPoint("RIGHT", open and (searchBox.Left or searchBox) or canvas.pageBar.find, "LEFT", open and -14 or -10, 0)
+		if content.themeLink then
+			content.themeLink:ClearAllPoints()
+			content.themeLink:SetPoint("RIGHT", banner, "LEFT", -10, 0)
+		end
 	end
 	canvas.placeHeader()
 	-- (The Reset page button never shown: its click is the menu's.)
@@ -6144,13 +6129,12 @@ local function CreateRevealPanel()
 	overview:SetPoint("RIGHT", content, "RIGHT", -16, 0)
 	overview:SetHeight(1)
 	overview.searchSkip = true -- (the settings' own pages are what search finds)
-	-- (What the tab's hub is for, at the top of its list: hidden on Settings.)
-	local sectionNote = Label(content, "GameFontDisableSmall", "")
-	sectionNote:SetPoint("TOPLEFT", overview, "TOPLEFT", 4, 0)
+	-- (No line on what the tab's hub is for over its list since 2026-12-06,
+	-- the user: "remove this". Its tab's tooltip says it.)
 	-- (Look, 2026-11-17: each group in a panel of its own with its name in a
 	-- band at the top; rows striped; a page's on/off a pill switch, its
 	-- tabs chips beside its name; Off, CineMode and Always kept as buttons.)
-	local HEAD_H, PAGE_H, TAB_H, TAB_INDENT, SEG_H = 22, 28, 22, 34, 18
+	local PAGE_H, TAB_H, TAB_INDENT, SEG_H = 28, 22, 34, 18
 	local PANEL_HEAD, PANEL_PAD, PANEL_GAP = 26, 0, 12
 	local CHIP_H, CHIP_GAP, CHIP_LINE = 16, 12, 18
 	local PILL_W, PILL_H = 32, 16
@@ -6513,11 +6497,10 @@ local function CreateRevealPanel()
 	function FillOverview()
 		if not ns.GetDB() then return end
 		local section = SECTIONS[math.min(picked, #SECTIONS)]
-		sectionNote:SetText(section[3])
 		local pages = ns.HubOverview(section[1]) or {}
 		local db = ns.GetDB()
 		local used, panelsUsed = 0, 0
-		local y = -HEAD_H
+		local y = 0 -- (the first panel at the top: no note over it since 2026-12-06)
 		local rowWidth = overview:GetWidth()
 		if not rowWidth or rowWidth < 200 then rowWidth = 640 end
 		rowWidth = rowWidth - 2 * PANEL_PAD
@@ -7056,7 +7039,6 @@ local function CreateRevealPanel()
 		overview:SetShown(i < SETTINGS_TAB)
 		host:SetShown(i == SETTINGS_TAB)
 		canvas.favHost:SetShown(i == SETTINGS_TAB + 1)
-		sectionNote:SetShown(i < SETTINGS_TAB)
 		title:SetShown(i == SETTINGS_TAB)
 		-- (Reset page: the Settings tab's alone, the only one with settings; in
 		-- "..." since 2026-12-06, canvas.pageBar's reset.)

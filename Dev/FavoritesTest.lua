@@ -652,7 +652,7 @@ ns.TestKit.Define({
 			local resetAddon = ns.L["Reset addon"] .. "..."
 			r:Verdict(bar.find:IsVisible() and bar.more:IsVisible() and not box:IsShown() and not cine.resetButton:IsShown()
 				and not cine.resetAddon:IsShown() and cine.cineBlock:IsVisible() and #over == 0,
-				("first tab: icon %s, \"...\" %s, box %s (put away wanted), Reset page button %s, Reset addon button %s (none wanted), profile %s, overlaps %s"):format(
+				("first tab: icon %s, \"...\" %s, box %s (put away wanted), Reset page button %s, Reset addon button %s (none wanted), CineMode block %s, overlaps %s"):format(
 					bar.find:IsVisible() and "shown" or "HIDDEN", bar.more:IsVisible() and "shown" or "HIDDEN",
 					box:IsShown() and "SHOWN" or "put away", cine.resetButton:IsShown() and "SHOWN" or "none",
 					cine.resetAddon:IsShown() and "SHOWN" or "none",
@@ -682,7 +682,7 @@ ns.TestKit.Define({
 			over = HeaderOverlaps(cine, bar)
 			r:Verdict(box:IsVisible() and box:HasFocus() and not bar.find:IsShown() and cine.cineBlock:IsVisible()
 				and #over == 0,
-				("icon clicked: box %s, typing %s, icon %s (hidden wanted), profile %s (left of the box), overlaps %s"):format(
+				("icon clicked: box %s, typing %s, icon %s (hidden wanted), CineMode block %s (left of the box), overlaps %s"):format(
 					box:IsVisible() and "shown" or "NOT SHOWN", box:HasFocus() and "yes" or "NO",
 					bar.find:IsShown() and "STILL" or "hidden", cine.cineBlock:IsVisible() and "shown" or "HIDDEN",
 					#over == 0 and "none" or table.concat(over, "; ")))
@@ -690,7 +690,7 @@ ns.TestKit.Define({
 			box:ClearFocus()
 			r:Sleep(1)
 			r:Verdict(not box:IsShown() and bar.find:IsVisible() and cine.cineBlock:IsVisible() and Blocked() == blocked0,
-				("emptied and left: box %s, icon %s, profile %s, blocked +%d"):format(box:IsShown() and "STILL" or "put away",
+				("emptied and left: box %s, icon %s, CineMode block %s, blocked +%d"):format(box:IsShown() and "STILL" or "put away",
 					bar.find:IsVisible() and "back" or "HIDDEN", cine.cineBlock:IsVisible() and "back" or "HIDDEN",
 					Blocked() - blocked0))
 		end },
