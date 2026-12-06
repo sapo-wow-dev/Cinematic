@@ -7388,7 +7388,7 @@ L["Used for"] = "用於"
 L["Your own value follows its %s row. Click to open it."] = "你自己的值遵循其 %s 列。點擊以開啟。"
 L["Your own value: Cinematic puts this back when it's done."] = "你自己的值：Cinematic 用完後會恢復它。"
 L["Yours. Cinematic changes it only while it needs it, then puts yours back."] = "你的。Cinematic 只在需要時變更它，之後恢復你的值。"
-L["set by its row"] = "由列設定"
+L["set by its row"] = "隨列"
 
 -- MinimapButton.lua
 L["CineMode comes back once the fight is over (Exit CineMode is set to In combat)."] = "戰鬥結束後 CineMode 會回來（退出 CineMode 設為戰鬥中）。"
