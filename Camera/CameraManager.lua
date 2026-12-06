@@ -170,6 +170,13 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 	ShowTab(1)
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
+	-- (The helper (the hub's cards, 2026-12-06) under the tabs, where a
+	-- camera's tab starts: placed by the hidden switch it sat against the
+	-- tabs' line, the user's screenshot.)
+	if helper then
+		helper:ClearAllPoints()
+		helper:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
+	end
 
 	-- The General tab: every camera, built in then yours.
 	local grid = CreateFrame("Frame", nil, content)

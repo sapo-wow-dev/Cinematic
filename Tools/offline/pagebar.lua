@@ -302,7 +302,11 @@ for _, icon in ipairs(ns.HubIcons("Quality of life")) do
 	if icon.band == (L["Wheels"] or "Wheels") then wheelPages = wheelPages + 1 end
 end
 Check(wheelPages >= 6, ("Quality of Life's Wheels band: %d wheel pages"):format(wheelPages))
-Check(ns.TestLineOf("Quality of life", "Master wheel") == nil, "no line of its own under Quality of Life")
+-- (Since 2026-12-06 Quality of Life folds open as every hub does (the user's
+-- pick, "Fold it open"): the wheels' lines under its Wheels band, no hub's.)
+local masterLine = ns.TestLineOf("Quality of life", "Master wheel")
+Check(masterLine == "Quality of life/Wheels/Master wheel",
+	"the Master Wheel's line under Quality of Life's Wheels band: " .. tostring(masterLine))
 Open("Wheels")
 local master = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Master wheel")
 local qolHub = master and master:GetParent()

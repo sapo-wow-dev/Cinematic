@@ -107,9 +107,13 @@ else
 	Check(#hidden == 0, ("all loaded: every line made (%d not: %s)"):format(#hidden, table.concat(hidden, ", ")))
 	Check(visions ~= nil and Under(visions) > 0 and atmosphere ~= nil,
 		("Visions' line (%d under it) and Atmosphere's made"):format(visions and Under(visions) or 0))
-	-- (Wheels a band of Quality of Life since 2026-12-05: no line of its own.)
-	Check(qol ~= nil and wheels == nil, ("Quality of life's line made, no Wheels line (QoL %s, Wheels %s)"):format(
-		tostring(qol ~= nil), tostring(wheels ~= nil)))
+	-- (Wheels a band of Quality of Life since 2026-12-05, its hub's line gone;
+	-- since 2026-12-06 Quality of Life folds open as every hub (the user's pick,
+	-- "Fold it open"): Wheels its band's line, under Quality of Life's.)
+	Check(qol ~= nil and wheels ~= nil and wheels.parent == qol and Under(wheels) >= 6,
+		("Quality of life's line made, Wheels a band under it (QoL %s, Wheels %s, %d under Wheels)"):format(
+		tostring(qol ~= nil), tostring(wheels ~= nil and (wheels.parent == qol and "under it" or "elsewhere") or nil),
+		wheels and Under(wheels) or 0))
 end
 
 -- The Cinematic page, made as it's first shown.

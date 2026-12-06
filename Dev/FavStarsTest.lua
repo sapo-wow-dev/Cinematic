@@ -529,15 +529,63 @@ end
 -- each of its tabs), a shot each. Then a card clicked: its page opens.
 -- ({ hub, its General page, its part (Modules.lua): left out, no page to look at })
 -- (proven: a plain run leaves it out; full looks again.)
-local PROVEN = "favstars hubcards q262c 2026-12-06: shown, all its pages, overlapping nothing"
-local PROVEN2 = "favstars hubcards q8e8b 2026-12-06: shown, all its pages (Style each tab), overlapping nothing"
+-- (Proven marks dropped 2026-12-06: every page passed overlap, but the
+-- shots, unread, had the user's "lot of formatting bugs": Camera's heading
+-- against its tabs, Atmosphere's gap, Style's tab rows touching. Each is
+-- looked at again, the gaps above and below its cards measured now too.)
 local HUB_GENERALS = {
-	{ "Camera", "Cameras", "cameras", proven = PROVEN }, { "Atmosphere", "Effects", "atmosphere", proven = PROVEN },
-	{ "Style", "Style General", "style", proven = PROVEN2 }, { "Visions", "Visions General", "visions",
-		proven = "favstars hubcards qbea9 2026-12-06: shown, all its pages, overlapping nothing in its scrolling page" },
-	{ "Quality of life", "General", "qol", proven = PROVEN2 }, { "Addons", "Addons General", proven = PROVEN },
-	{ "Help", "Help", proven = PROVEN },
+	{ "Camera", "Cameras", "cameras" }, { "Atmosphere", "Effects", "atmosphere" },
+	{ "Style", "Style General", "style" }, { "Visions", "Visions General", "visions" },
+	{ "Quality of life", "General", "qol" }, { "Addons", "Addons General" }, { "Help", "Help" },
 }
+-- The room between the cards and the nearest thing shown above them and below
+-- them, in the page's units (nil: nothing there), and what that is. Only
+-- things across the cards' width count.
+local function CardGaps(holder, root)
+	local s = holder:GetEffectiveScale()
+	local left, right, top, bottom = holder:GetLeft(), holder:GetRight(), holder:GetTop(), holder:GetBottom()
+	if not (left and top) then return end
+	left, right, top, bottom = left * s, right * s, top * s, bottom * s
+	local above, aboveWhat, below, belowWhat
+	local mine = {}
+	local function Mark(f)
+		mine[f] = true
+		if f.GetChildren then
+			for _, region in ipairs({ f:GetRegions() }) do mine[region] = true end
+			for _, child in ipairs({ f:GetChildren() }) do Mark(child) end
+		end
+	end
+	Mark(holder)
+	local function Name(f)
+		local text = f.GetText and f:GetText()
+		if type(text) == "string" and text ~= "" then return ("%q"):format(text:sub(1, 24)) end
+		return f:GetName() or f:GetObjectType()
+	end
+	local function Look(f)
+		if mine[f] or not f:IsVisible() then return end
+		local fs = f:GetEffectiveScale()
+		local l, rr, tp, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+		local text = f:GetObjectType() == "FontString" and (f:GetText() or "") ~= ""
+		local control = f:GetObjectType() ~= "FontString" and f:GetObjectType() ~= "Texture" and f:GetObjectType() ~= "Frame"
+		if (text or control) and l and tp and l * fs < right - 1 and rr * fs > left + 1 then
+			if b * fs >= top - 1 and (not above or b * fs - top < above) then above, aboveWhat = b * fs - top, Name(f) end
+			if tp * fs <= bottom + 1 and (not below or bottom - tp * fs < below) then
+				below, belowWhat = bottom - tp * fs, Name(f)
+			end
+		end
+	end
+	local function Walk(f)
+		for _, region in ipairs({ f:GetRegions() }) do Look(region) end
+		for _, child in ipairs({ f:GetChildren() }) do
+			if not mine[child] and child:IsVisible() then
+				Look(child)
+				Walk(child)
+			end
+		end
+	end
+	Walk(root)
+	return above and above / s, aboveWhat, below and below / s, belowWhat
+end
 local function HubCards(r)
 	if not (ns.OpenOptions and ns.HubCards and ns.settingsCanvases) then
 		return r:Skip("the hub cards' code isn't there (reload?)")
@@ -546,8 +594,16 @@ local function HubCards(r)
 	-- (Checked in the page's scrolling content, not its canvas: Visions' cards
 	-- go on below the fold, "past the edge" of the canvas, q262c/q8e8b.)
 	local function Look(label, holder, canvas)
-		local hits = r:Overlaps(holder, canvas.content or canvas)
+		local root = canvas.content or canvas
+		local hits = r:Overlaps(holder, root)
 		r:Verdict(#hits == 0, label .. ": the cards overlap nothing: " .. (#hits == 0 and "none" or table.concat(hits, "; ")))
+		-- (Room around them: 6 to 40 above and below, what's there named. Camera's
+		-- heading sat 2 under its tabs' line with nothing overlapping, 2026-12-06.)
+		local above, aboveWhat, below, belowWhat = CardGaps(holder, root)
+		local function Fits(gap) return gap == nil or (gap >= 6 and gap <= 40) end
+		r:Verdict(Fits(above) and Fits(below), ("%s: room above the cards %s (%s), below %s (%s)"):format(label,
+			above and ("%.0f"):format(above) or "none", tostring(aboveWhat), below and ("%.0f"):format(below) or "none",
+			tostring(belowWhat)))
 	end
 	for _, each in ipairs(HUB_GENERALS) do
 		local hub, page, part = each[1], each[2], each[3]
@@ -617,6 +673,52 @@ local function HubCards(r)
 	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
 		pcall(HideUIPanel, _G.SettingsPanel)
 	end
+end
+
+-- Every hub folds open in the left list (2026-12-06, the user: "the
+-- cascading options for pages like atmoshere"): Camera, Atmosphere, Quality
+-- of Life (Wheels a band again, the user's pick) and Addons, as Interface,
+-- Visions and Help & Community. A page of each opened: the left list folded
+-- open to its own line, lit. A band of one page (Audio, Forever's Shoulder
+-- Cam) its own line, no band line over it. A shot a hub.
+local FOLD_PAGES = {
+	{ "Atmosphere", "Tint", "Atmosphere/Visuals/Tint" }, { "Atmosphere", "Audio", "Atmosphere/Audio" },
+	{ "Camera", "Scenes", "Camera/Cameras/Scenes" }, { "Camera", "Shoulder Cam" },
+	{ "Quality of life", "Fishing", "Quality of life/Helpers/Fishing" },
+	{ "Quality of life", "Master wheel", "Quality of life/Wheels/Master wheel" },
+	{ "Addons", "Addon Links", "Addons/Addon Links" },
+}
+local function HubFold(r)
+	if not (ns.OpenOptions and ns.TestLineOf) then return r:Skip("the settings' test calls aren't there (reload?)") end
+	local panel = _G.SettingsPanel
+	local function Lit()
+		local category = panel and panel.GetCurrentCategory and panel:GetCurrentCategory()
+		return category and category.GetName and category:GetName() or "?"
+	end
+	local kitBox, shot = ns.padTestBox, {}
+	for _, each in ipairs(FOLD_PAGES) do
+		local hub, page, want = each[1], each[2], each[3]
+		if not ns.settingsCanvases[page] then
+			r:Log(hub .. ": no " .. page .. " page here (part left out, or this client has none)")
+		else
+			local line = ns.TestLineOf(hub, page)
+			r:Verdict(line ~= nil and (want == nil or line == want),
+				("%s: %s's line %s%s"):format(hub, page, tostring(line), want and (" (want " .. want .. ")") or ""))
+			ns.OpenOptions(page)
+			r:Sleep(0.8)
+			local label
+			for _, icon in ipairs(ns.HubIcons(hub)) do if icon.name == page then label = icon.label end end
+			r:Verdict(Lit() == label, ("%s: opening %s lights its own line: %q lit (want %q)"):format(hub, page,
+				Lit(), tostring(label)))
+			if not shot[hub] then
+				shot[hub] = true
+				if kitBox then kitBox:Hide() end
+				r:Shot(hub .. " folded open in the left list at " .. tostring(label), { behind = panel })
+				if kitBox then kitBox:Show() end
+			end
+		end
+	end
+	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
 end
 
 -- Style one short line (2026-12-05: hidden with redirectCategory it cost
@@ -811,6 +913,8 @@ ns.TestKit.Define({
 			end },
 		{ key = "hubcards", title = "every hub's General: its pages as cards, overlapping nothing",
 			handsOff = true, run = HubCards },
+		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Addons fold open in the left list",
+			handsOff = true, run = HubFold },
 		-- (Quality of Life left out (qea63: loadQoL false from loadparts runs): no
 		-- line or band to look at. Loaded for the next step, one Reload; put back at
 		-- the end. Its own step: a reload picks up at the step after the one asking.)

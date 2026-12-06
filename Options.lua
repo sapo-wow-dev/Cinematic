@@ -5090,9 +5090,17 @@ do
 					menu.HubLine(hub, key, label, parentKey, target)
 				end
 				local bands = {}
+				-- (A band of one page: that page's own line, no band line over it
+				-- ("Audio > Audio"), as menu.HubMenuItems lists it, 2026-12-06.)
+				local inBand = {}
+				for _, tile in ipairs(hub.tiles) do
+					local band = tile.band or tile.section
+					if band then inBand[band] = (inBand[band] or 0) + 1 end
+				end
 				for i, tile in ipairs(hub.tiles) do
 					local band = tile.band or tile.section
 					local label = L[tile.label or tile.english]
+					if band and inBand[band] == 1 and not tile.sub then band = nil end
 					if band then
 						local bandKey = hub.name .. "/" .. band
 						if not bands[band] then
@@ -8484,7 +8492,9 @@ local function CreateEffectsPanel()
 	local cards = ns.HubCards(content, "Atmosphere", "Effects", 600)
 	local above, aboveX = master, 2
 	if cards then
-		cards:SetPoint("TOPLEFT", master, "BOTTOMLEFT", 2, -12)
+		-- (2 under the hidden switch, as a stack's first row there: Quality of
+		-- Life's. 12 left a gap the other pages don't have, 2026-12-06.)
+		cards:SetPoint("TOPLEFT", master, "BOTTOMLEFT", 2, -2)
 		above, aboveX = cards, 0
 	end
 	-- Show in: the vignette's row, as the Standard Frames page's
@@ -9023,8 +9033,7 @@ local function CreateCamerasPanel()
 			-- (The hub's other pages as cards under the switch, 2026-12-06:
 			-- ns.HubCards. CameraManager's helper: the icons under them, the
 			-- cards hidden with the intro while a camera's tab is open.)
-			local cards = ns.HubCards(cameraContent, "Camera", "Cameras", 600)
-			if cards then cards:SetPoint("TOPLEFT", cameraSwitch, "BOTTOMLEFT", 2, -12) end
+			local cards = ns.HubCards(cameraContent, "Camera", "Cameras", 600) -- (placed under its tabs there)
 			-- (Every camera as an icon, each opening a tab of its own: CameraManager.lua.)
 			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch, cards)
 			cameraCanvas:SetScript("OnShow", PageShown(function()
@@ -18516,12 +18525,12 @@ end
 -- its page's name and picture, its intro's first line, a dot for its switch
 -- (on or off) and its tabs as chips; a click opens it. own: the page they're
 -- on, left out; dev pages too. Pages in no band last, under Other (the
--- hub's name when they're all there is). Made once (frames are never freed):
+-- no heading when they're all there is). Made once (frames are never freed):
 -- holder.Refresh() paints the dots as the switches are now, for the page's
 -- OnShow. opts: MakeHubCardGroups' (tabs, onPick). Nil with no pages.
 -- (On ns: this file's main chunk is near Lua's 200 locals.)
 function ns.HubCards(parent, hubName, own, width, opts)
-	local states, hubLabel = ns.HubPageStates(hubName)
+	local states = ns.HubPageStates(hubName)
 	if not states then return end
 	local groups, bySection, loose = {}, {}, nil
 	for _, page in ipairs(states) do
@@ -18543,7 +18552,9 @@ function ns.HubCards(parent, hubName, own, width, opts)
 		end
 	end
 	if loose then
-		if #groups == 0 then loose[1] = hubLabel end
+		-- (All there is: no heading, the path above says the hub. Addons' read
+		-- "Addons" under "Addons > General", 2026-12-06.)
+		if #groups == 0 then loose[1] = "" end
 		groups[#groups + 1] = loose
 	end
 	if #groups == 0 then return end
@@ -24964,6 +24975,14 @@ ns.OnLanguage(function()
 	ns.AddBandShortcuts("UI Manager") -- (a line for each of the Interface hub's bands, under it)
 	ns.AddBandShortcuts("Visions") -- (and the Visions hub's: Combat, World, each Vision under its band)
 	ns.AddBandShortcuts("Help") -- (and Help & Community's: Tools, Updates, Community)
+	-- (And every other hub's, 2026-12-06, the user: "another thing that is
+	-- missing is the cascading options for pages like atmosphere". Not Style:
+	-- one short line by the user's pick, 2026-12-05 f677c61a. A part left out:
+	-- no hub made, no lines.)
+	ns.AddBandShortcuts("Camera") -- (Cameras, Special Cams)
+	ns.AddBandShortcuts("Atmosphere") -- (Visuals; Audio its own line, a band of one)
+	ns.AddBandShortcuts("Quality of life") -- (Helpers, Wheels)
+	ns.AddBandShortcuts("Addons") -- (no bands: a line a page past General)
 	menu.Flush() -- (the left list, in menu.order)
 	menu.AutoFold()
 	Lap("(the left list)")

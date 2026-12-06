@@ -1819,7 +1819,14 @@ function ns.MakeHubCards(parent, entries, width, opts)
 		picture:SetTexture(entry.texture)
 		picture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		local name = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-		name:SetPoint("TOPLEFT", picture, "TOPRIGHT", 10, -1)
+		-- (No note nor chips: its name level with the picture's middle, not
+		-- hanging at the top over empty room, 2026-12-06.)
+		local bare = (entry.note or "") == "" and #(entry.tabs or {}) == 0
+		if bare then
+			name:SetPoint("LEFT", picture, "RIGHT", 10, 0)
+		else
+			name:SetPoint("TOPLEFT", picture, "TOPRIGHT", 10, -1)
+		end
 		name:SetText(entry.label)
 		-- (On or off: a dot at the top right, green or red. opts.dots: kept by
 		-- the page it opens, for ns.HubCards' Refresh to paint again.)
@@ -1952,10 +1959,13 @@ function ns.MakeHubCardGroups(parent, groups, width, opts)
 	for _, group in ipairs(groups) do
 		if #group[2] > 0 then
 			if y > 0 then y = y + 14 end
-			local name = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-			name:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
-			name:SetText(group[1])
-			y = y + (name:GetStringHeight() or 12) + 8
+			-- (No title (""): the cards alone, a hub of one band, 2026-12-06.)
+			if (group[1] or "") ~= "" then
+				local name = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+				name:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
+				name:SetText(group[1])
+				y = y + (name:GetStringHeight() or 12) + 8
+			end
 			local cards = ns.MakeHubCards(holder, group[2], width, opts)
 			cards:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
 			y = y + cards:GetHeight()

@@ -58,6 +58,33 @@ for _, each in ipairs(HUBS) do
 	end
 end
 
+-- Every hub folds open in the left list (2026-12-06, the user: "the
+-- cascading options for pages like atmoshere"), Style not (one short line, the
+-- user's pick 2026-12-05): each page past the first has a line, under its
+-- band's, or under the hub's when its band has only it ("Audio > Audio" not).
+for _, hub in ipairs({ "UI Manager", "Visions", "Help", "Camera", "Atmosphere", "Quality of life", "Addons" }) do
+	local icons, inBand = ns.HubIcons(hub), {}
+	for _, icon in ipairs(icons) do
+		if icon.band ~= "" then inBand[icon.band] = (inBand[icon.band] or 0) + 1 end
+	end
+	for i, icon in ipairs(icons) do
+		local line = ns.TestLineOf(hub, icon.name)
+		if i > 1 or icon.band ~= "" then
+			Check(line ~= nil, ("%s: %s has a line in the left list (%s)"):format(hub, icon.name, tostring(line)))
+			if line and icon.band ~= "" and hub ~= "UI Manager" then
+				local banded = line:find("/", #hub + 2, true) ~= nil
+				Check(banded == (inBand[icon.band] > 1), ("%s: %s under its band %s only with others there (%s)"):format(
+					hub, icon.name, icon.band, line))
+			end
+		end
+	end
+end
+local styleLines = 0
+for _, icon in ipairs(ns.HubIcons("Style")) do
+	if ns.TestLineOf("Style", icon.name) then styleLines = styleLines + 1 end
+end
+Check(styleLines == 0, ("Style: one short line, no line a look (%d)"):format(styleLines))
+
 -- The Addons hub opens on its General page now.
 local icons = ns.HubIcons("Addons")
 Check(icons[1] and icons[1].name == "Addons General", "Addons: General is its first page: " .. tostring(icons[1] and icons[1].name))

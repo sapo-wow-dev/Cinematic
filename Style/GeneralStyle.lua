@@ -537,7 +537,13 @@ function ns.CreateGeneralStylePanel(kit)
 	-- Atmosphere (2026-12-06: ns.HubCards).
 	local cards = ns.HubCards(content, "Style", "Style General", 524,
 		{ tabs = true, onPick = function() kit.FitContentHeight(content) end })
-	if cards then stack:Add(cards, "label") end
+	if cards then
+		stack:Add(cards, "label")
+		-- (Room under the page's own tabs (General, Themes): their row and the
+		-- cards' (Interface, Visions, Atmosphere) touched, 2026-12-06.)
+		local point, rel, relPoint, x, y = cards:GetPoint(1)
+		if point then cards:SetPoint(point, rel, relPoint, x, y - 10) end
+	end
 	local preview = ns.MakeStyleJumbotron(kit, content, stack, 480)
 	ns.generalStylePreview = preview -- (ns.SharePreview; the Themes tab's settings draw it again)
 	-- (The theme picked now under it, StyleThemes.lua: a click opens the Themes tab.)
