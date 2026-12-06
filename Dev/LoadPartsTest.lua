@@ -44,6 +44,9 @@ local PARTS = {
 		frames = { "CinematicCameraWheel", "CinematicShoulderEscapeButton" }, switch = "cameraModes", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks" },
 	{ part = "style", label = "Style", general = "Style General", box = "loadStyleBox",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "abSlots",
+		-- (No Style General left out since 2026-12-06: no Style line, its box on
+		-- Settings > Unloaded; the user, "style should not show in the left nav".)
+		generalGone = true,
 		-- (Not Name Style: its own feature since 2026-12-06, kept with Style left out.)
 		-- (Nor the Visions' looks: kept with Style left out, each opened from its
 		-- Vision's palette, 2026-12-06. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.)
@@ -51,7 +54,7 @@ local PARTS = {
 		stays = { "Visions Style", "Vitals Style", "Card Styles", "Damage Vision Look", "Emote Vision Style",
 			"Quest Talk Style", "Quest Item Style", ns.isDev and "Range Hint Style" or nil },
 		frames = { "CinematicSelfText" }, switch = "styleGeneral", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks",
-		recheck = "the Visions' looks kept with Style left out, 2026-12-06" },
+		recheck = "no Style line with Style left out, the Visions' looks in the Visions hub, 2026-12-06" },
 	{ part = "atmosphere", label = "Atmosphere", general = "Effects", box = "loadAtmosphereBox",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "letterboxOnDiscover", why = "atmosphere", row = "atmosphere:loaded",
 		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Style", "Letterbox Style", "Weather Style" },
@@ -530,28 +533,9 @@ ns.TestKit.Define({
 				for _, key in ipairs(hidden) do
 					if hub and key:sub(1, #hub + 1) == hub .. "/" then under = under + 1 end
 				end
-				-- (Style's line kept short with Visions loaded (the user, 2026-12-06,
-				-- "A: short Style line"): its General page, the Load box on it, and
-				-- the Visions' looks. q8827: their palettes opened Unloaded.)
-				local short = p.part == "style" and ns.ModuleLoaded("visions")
-				if short then
-					r:Verdict(hub and not hiddenSet[hub] and ns.HasOptionsPage(hub) == true
-						and ns.HasOptionsPage(p.general) == true and under == 0,
-						("%s: its line kept short (%d under it not made), %s a page %s"):format(p.label, under,
-						p.general, tostring(ns.HasOptionsPage(p.general))))
-					ns.OpenOptions(p.general)
-					r:Sleep(1)
-					local page = ns.settingsCanvases and ns.settingsCanvases[p.general]
-					local own = page and page[p.box]
-					r:Verdict(ns.PageOnScreen(p.general) and own and own:IsVisible() and own:GetChecked() == false,
-						("%s asked for: its own page shown %s, its Load box shown %s, ticked %s"):format(p.general,
-						tostring(ns.PageOnScreen(p.general)), tostring(own and own:IsVisible()),
-						tostring(own and own:GetChecked())))
-					-- (The test's box out of the way: it covered the page's Load box, qe379.)
-					if ns.padTestBox then ns.padTestBox:Hide() end
-					r:Shot(p.general .. " with " .. p.label .. " left out", { behind = _G.SettingsPanel })
-					if ns.padTestBox then ns.padTestBox:Show() end
-				else
+				-- (Style too with Visions loaded since 2026-12-06, the user: "style
+				-- should not show in the left nav when not loaded"; a short Style line
+				-- held the Visions' looks till then, now tabs in the Visions hub.)
 				-- (Quality of Life's hub line isn't even asked for with it left out,
 				-- its panel not made: no line, by HasOptionsPage, q4b93.)
 				r:Verdict(hub and (hiddenSet[hub] or ns.HasOptionsPage(hub) == false)
@@ -579,7 +563,6 @@ ns.TestKit.Define({
 				if ns.padTestBox then ns.padTestBox:Hide() end
 				r:Shot("Settings > Unloaded with " .. p.label .. " left out", { behind = _G.SettingsPanel })
 				if ns.padTestBox then ns.padTestBox:Show() end
-				end -- (not kept short)
 			end
 			-- No loop of theirs running (the leak audit, 2026-11-22: the camera
 			-- orbit's ran every frame with Cameras left out): each running loop's
@@ -627,7 +610,13 @@ ns.TestKit.Define({
 				r:Verdict(ns.StyleOn("questTalkStyled") == true and look.questTalkStyle == "dark",
 					("Quest talk keeps your look: page %s, panels %s"):format(tostring(ns.StyleOn("questTalkStyled")),
 					tostring(look.questTalkStyle)))
-				for _, pair in ipairs({ { "Quest Vision", "Quest Talk Style" }, { "Visions General", "Visions Style" } }) do
+				-- (No Style line since 2026-12-06: each look in the Visions hub, a
+				-- folder tab on its Vision's page (Quest Vision's Dialogue), or by a
+				-- palette on a page without tabs (Visions General).)
+				for _, pair in ipairs({ { "Quest Vision", "Quest Talk Style", tab = true },
+						{ "Visions General", "Visions Style" } }) do
+					r:Verdict(ns.PageHub(pair[2]) == "Visions", ("%s in the Visions hub: %s"):format(pair[2],
+						tostring(ns.PageHub(pair[2]))))
 					ns.OpenOptions(pair[1])
 					r:Sleep(1)
 					local canvas = ns.settingsCanvases and ns.settingsCanvases[pair[1]]
@@ -635,11 +624,19 @@ ns.TestKit.Define({
 					for _, each in ipairs(canvas and canvas.content and canvas.content.styleLinkIcons or {}) do
 						if each:IsVisible() and each.linkPage == pair[2] then icon = each end
 					end
-					r:Verdict(icon ~= nil, ("%s shows its palette to %s"):format(pair[1], pair[2]))
-					if icon then
-						icon:GetScript("OnClick")(icon, "LeftButton") -- (as a click: the stand-in's Click fires nothing)
+					if pair.tab then
+						r:Verdict(icon == nil, ("%s shows no palette to %s, a tab instead"):format(pair[1], pair[2]))
+					else
+						r:Verdict(icon ~= nil, ("%s shows its palette to %s"):format(pair[1], pair[2]))
+					end
+					if icon or pair.tab then
+						if icon then
+							icon:GetScript("OnClick")(icon, "LeftButton") -- (as a click: the stand-in's Click fires nothing)
+						else
+							ns.ShowHubPage(pair[2]) -- (as its folder tab's click does: ns.PageTabs)
+						end
 						r:Sleep(1)
-						r:Verdict(ns.PageOnScreen(pair[2]), ("its palette opens %s"):format(pair[2]))
+						r:Verdict(ns.PageOnScreen(pair[2]), ("its %s opens %s"):format(pair.tab and "tab" or "palette", pair[2]))
 						-- (Its Look buttons live, not greyed: qe379's shot had Quest Talk
 						-- Style's greyed, its rows going by questTalk, not a Vision look's switch.)
 						local page = ns.settingsCanvases and ns.settingsCanvases[pair[2]]

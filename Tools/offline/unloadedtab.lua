@@ -77,18 +77,19 @@ local function Under(top)
 	return n
 end
 
--- Style alone left out, Visions loaded (2026-12-06, the user: "A: short
--- Style line"): Style's line kept, nothing under it; the Visions' looks
--- (made with Visions) and its General page (the Load box) open their own
--- pages, its other pages Settings > Unloaded; its Cinematic page tab gone and
--- its box on Unloaded. Before: every Style page, the Visions' looks too, went
--- to Unloaded (loadparts q8827: their palettes opened Unloaded).
+-- Style alone left out, Visions loaded (2026-12-06, the user: "style should
+-- not show in the left nav when not loaded"): no Style line; the Visions'
+-- looks (made with Visions) open on the Visions line, each a tab of its
+-- Vision's page; Style's other pages, Style General too, Settings > Unloaded;
+-- its Cinematic page tab gone and its box on Unloaded. (Before it: a short
+-- Style line held them; before that, loadparts q8827, their palettes opened
+-- Unloaded.)
 if saved == "style" then
 	Check(not ns.ModuleLoaded("style") and ns.ModuleLoaded("visions"), "Style left out, Visions loaded")
 	local L = ns.L or setmetatable({}, { __index = function(_, k) return k end })
-	local style = Named(L["Style"])
-	Check(style ~= nil and Under(style) == 0, ("Style's line kept short: made %s, %d under it"):format(
-		tostring(style ~= nil), style and Under(style) or 0))
+	local style, visions = Named(L["Style"]), Named(L["Visions"])
+	Check(style == nil and visions ~= nil, ("no Style line (made %s), the Visions line made %s"):format(
+		tostring(style ~= nil), tostring(visions ~= nil)))
 	if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
 	local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
 	local leftOut = {}
@@ -104,14 +105,25 @@ if saved == "style" then
 		if main then main.showUnloaded = show end
 		return picked, #opened - before
 	end
-	for _, page in ipairs({ "Style", "Style General", "Visions Style", "Quest Talk Style", "Vitals Style",
+	for _, page in ipairs({ "Visions Style", "Quest Talk Style", "Quest Item Style", "Vitals Style",
 		"Damage Vision Look", "Emote Vision Style", "Card Styles", "Roll Style", "Range Hint Style" }) do
 		local picked, n = Picked(page)
-		Check(picked == 0 and n == 1 and ns.HasOptionsPage(page) == true,
-			("%s asked for: its own page (Unloaded picked %d, opened %d, a page %s)"):format(page, picked, n,
-			tostring(ns.HasOptionsPage(page))))
+		local hub = ns.PageHub(page)
+		-- (The Visions line or one under it: its Vision's own, as that page
+		-- opens, Visions > Combat > Damage Vision.)
+		local line
+		for _, c in ipairs(lines) do if c.id == opened[#opened] then line = c end end
+		local inVisions, up = false, line
+		while up and visions do
+			if up == visions then inVisions = true break end
+			up = up.parent
+		end
+		Check(picked == 0 and n == 1 and inVisions and hub == "Visions" and ns.HasOptionsPage(page) == true,
+			("%s asked for: a Visions line (Unloaded picked %d, opened %d, line %s, its hub %s, a page %s)"):format(
+			page, picked, n, tostring(line and line.name), tostring(hub), tostring(ns.HasOptionsPage(page))))
 	end
-	for _, page in ipairs({ "Unit Style", "Style Themes", "Nameplate Style", "Tooltip Style", "Tint Style" }) do
+	for _, page in ipairs({ "Style", "Style General", "Unit Style", "Style Themes", "Nameplate Style", "Tooltip Style",
+		"Tint Style" }) do
 		local picked = Picked(page)
 		Check(picked == 1 and ns.HasOptionsPage(page) == false,
 			("%s asked for: Settings > Unloaded (picked %d, a page %s)"):format(page, picked,

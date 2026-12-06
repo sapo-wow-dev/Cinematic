@@ -47,17 +47,34 @@ if noStyle then
 		end
 		return canvas, list
 	end
-	for _, pair in ipairs({ { "Visions General", "Visions Style" }, { "Vitals Vision", "Vitals Style" },
-		{ "Quest Vision", "Quest Talk Style" }, { "Damage Vision", "Damage Vision Look" }, { "Emote Vision", "Emote Vision Style" },
-		{ "Card Vision", "Card Styles" } }) do
+	-- (No Style line since 2026-12-06, the user: "style should not show in the
+	-- left nav when not loaded": the looks are in the Visions hub then, a
+	-- folder tab on each Vision's page that has tabs, no palette; Visions
+	-- General, no tabs, keeps its palette.)
+	for _, pair in ipairs({ { "Visions General", "Visions Style" }, { "Vitals Vision", "Vitals Style", tab = true },
+		{ "Quest Vision", "Quest Talk Style", tab = true }, { "Damage Vision", "Damage Vision Look", tab = true },
+		{ "Emote Vision", "Emote Vision Style", tab = true }, { "Card Vision", "Card Styles", tab = true } }) do
 		local canvas, list = Shown(pair[1])
 		local icon = list[1]
-		Check(canvas ~= nil and #list == 1 and icon.linkPage == pair[2], ("Style left out: %s shows its palette to %s (%d shown, to %s)")
-			:format(pair[1], pair[2], #list, tostring(icon and icon.linkPage)))
-		if icon then
-			icon:GetScript("OnClick")(icon)
+		if pair.tab then
+			local tab
+			for _, each in ipairs(canvas and canvas.content.pageTabs and canvas.content.pageTabs.frames or {}) do
+				if each.switchPage == pair[2] then tab = each end
+			end
+			Check(canvas ~= nil and #list == 0 and tab ~= nil and ns.PageHub(pair[2]) == "Visions",
+				("Style left out: %s shows a tab to %s, no palette (%d shown, tab %s, its hub %s)"):format(pair[1], pair[2],
+				#list, tostring(tab ~= nil), tostring(ns.PageHub(pair[2]))))
+			ns.ShowHubPage(pair[2]) -- (as the tab's click: ns.PageTabs)
 			RunTimers()
-			Check(ns.PageOnScreen(pair[2]), ("Style left out: %s's palette opens %s"):format(pair[1], pair[2]))
+			Check(ns.PageOnScreen(pair[2]), ("Style left out: %s's tab opens %s"):format(pair[1], pair[2]))
+		else
+			Check(canvas ~= nil and #list == 1 and icon.linkPage == pair[2], ("Style left out: %s shows its palette to %s (%d shown, to %s)")
+				:format(pair[1], pair[2], #list, tostring(icon and icon.linkPage)))
+			if icon then
+				icon:GetScript("OnClick")(icon)
+				RunTimers()
+				Check(ns.PageOnScreen(pair[2]), ("Style left out: %s's palette opens %s"):format(pair[1], pair[2]))
+			end
 		end
 	end
 	for _, page in ipairs({ "Tooltips", "Chat bubbles", "Minimap" }) do

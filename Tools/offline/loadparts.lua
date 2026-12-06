@@ -159,10 +159,11 @@ else
 	if start == "style" then
 		-- (Style alone, Visions loaded: the Visions' looks kept and opened from their palettes.)
 		for _, want in ipairs({ "Style not loaded after the reload", "PASS leftout: the Visions' looks kept",
-			"PASS leftout: Quest talk keeps your look", "PASS leftout: Quest Vision shows its palette to Quest Talk Style",
-			"PASS leftout: its palette opens Quest Talk Style", "PASS leftout: Visions General shows its palette to Visions Style",
+			"PASS leftout: Quest talk keeps your look", "PASS leftout: Quest Talk Style in the Visions hub: Visions",
+			"PASS leftout: Quest Vision shows no palette to Quest Talk Style, a tab instead",
+			"PASS leftout: its tab opens Quest Talk Style", "PASS leftout: Visions General shows its palette to Visions Style",
 			"PASS leftout: its palette opens Visions Style", "PASS leftout: Range Hint Style opens",
-			"PASS leftout: Style: its line kept short", "PASS leftout: Style General asked for: its own page shown true",
+			"PASS leftout: Style: no line for Style", "PASS leftout: Style General gone too",
 			"PASS leftout: Quest Talk Style's Look buttons live" }) do
 			if not text:find(want, 1, true) then problems[#problems + 1] = "style: no line " .. want end
 		end

@@ -2944,10 +2944,10 @@ local menu = { order = { "UI Manager", "Camera", "Atmosphere", "Visions", "Style
 -- while the list shows (Forever: a line taken out live taints the list,
 -- favorites-left-list). Its pages open the Cinematic page's Settings >
 -- Unloaded tab instead (ns.OpenOptions), where it's loaded again.
--- keptWith: its line kept short while that part's loaded (Style's with
--- Visions: their looks' pages, made with Visions, and its General page with
--- the Load box; the user, 2026-12-06, "A: short Style line").
-ns.PART_HUBS = { { part = "visions", hub = "Visions" }, { part = "style", hub = "Style", keptWith = "visions" },
+-- (Style left out with Visions loaded: no line either, the user 2026-12-06,
+-- "style should not show in the left nav when not loaded"; the Visions'
+-- looks are tabs in the Visions hub then, PageGroups.)
+ns.PART_HUBS = { { part = "visions", hub = "Visions" }, { part = "style", hub = "Style" },
 	{ part = "atmosphere", hub = "Atmosphere" }, { part = "cameras", hub = "Camera" },
 	{ part = "qol", hub = "Quality of life" } } -- (its Wheels band too)
 menu.hidden = {} -- (key -> true: a line not made, a left-out part's or one under it)
@@ -2956,23 +2956,13 @@ function menu.LeftOut(key, parent)
 	if parent then return menu.hidden[parent] == true end
 	for _, each in ipairs(ns.PART_HUBS) do
 		if each.hub == key then
-			return not ns.ModuleLoaded(each.part) and not (each.keptWith and ns.ModuleLoaded(each.keptWith))
-		end
-	end
-	return false
-end
--- Whether a hub's line is kept short: its part left out, kept for keptWith's.
-function menu.KeptShort(key)
-	for _, each in ipairs(ns.PART_HUBS) do
-		if each.hub == key then
-			return each.keptWith ~= nil and not ns.ModuleLoaded(each.part) and ns.ModuleLoaded(each.keptWith)
+			return not ns.ModuleLoaded(each.part)
 		end
 	end
 	return false
 end
 -- (Whether a hub's part is left out, for pages built away from menu: the
--- Cinematic page's tabs and Settings > Unloaded. Its line kept short or not:
--- Style's tab and its Load box there go by Style alone.)
+-- Cinematic page's tabs and Settings > Unloaded.)
 function ns.HubLeftOut(hubName)
 	for _, each in ipairs(ns.PART_HUBS) do
 		if each.hub == hubName then return not ns.ModuleLoaded(each.part) end
@@ -2999,7 +2989,7 @@ do
 			-- (Never a line hidden with redirectCategory, the game's list's own way
 			-- to skip one: with the gamepad UI on every page our code opened then
 			-- gave "Interface action failed" lines, Style's 10 in 4 picks against 0
-			-- (stylelinepad, q6e7e/qe0d3, 2026-12-05). Style keeps a short line.)
+			-- (stylelinepad, q6e7e/qe0d3, 2026-12-05). A left-out line isn't made.)
 			subpages[entry.key] = sub
 		elseif InterfaceOptions_AddCategory then
 			InterfaceOptions_AddCategory(entry.frame)
@@ -4094,6 +4084,31 @@ do
 	local function PageGroups()
 		if groupsDone then return end
 		groupsDone = true
+		-- (Style left out, Visions loaded: the Visions' looks, made with Visions,
+		-- go to the Visions hub, each a folder tab on its Vision's page. Style
+		-- has no line then: the user, 2026-12-06, "style should not show in the
+		-- left nav when not loaded". Once, before the first page comes in.)
+		if not ns.ModuleLoaded("style") and ns.ModuleLoaded("visions") then
+			local LOOK_OF = { ["Visions Style"] = "Visions General", ["Damage Vision Look"] = "Damage Vision",
+				["Vitals Style"] = "Vitals Vision", ["Range Hint Style"] = "Range Vision",
+				["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision",
+				["Roll Style"] = "Roll Vision", ["Emote Vision Style"] = "Emote Vision", ["Card Styles"] = "Card Vision" }
+			local styleHub, visionsHub
+			for _, hub in ipairs(HUBS) do
+				if hub.name == "Style" then styleHub = hub elseif hub.name == "Visions" then visionsHub = hub end
+			end
+			if styleHub and visionsHub then
+				for i = #styleHub.pages, 1, -1 do
+					local page = styleHub.pages[i]
+					local vision = LOOK_OF[page[1]]
+					if vision then
+						table.remove(styleHub.pages, i)
+						table.insert(visionsHub.pages, { page[1], page[2], tabOf = vision, label = page.label,
+							dev = page.dev })
+					end
+				end
+			end
+		end
 		for _, group in ipairs(PAGE_GROUPS) do
 			local have = {}
 			for _, each in ipairs(group.pages) do
@@ -5458,8 +5473,6 @@ do
 	-- their lines. ns.OpenOptions only: a loop over HUBS, no table made.)
 	function menu.PageLeftOut(name)
 		local hubName = menu.HubOfPage(name) or name
-		-- (A hub kept short (Style's with Visions): its pages not made are left out.)
-		if hubName ~= name and menu.KeptShort(hubName) and not byName[name] and not byName[L[name]] then return true end
 		for _ = 1, 3 do
 			if menu.hidden[hubName] or menu.LeftOut(hubName) then return true end
 			local under
@@ -24938,20 +24951,8 @@ ns.OnLanguage(function()
 		ns.CreateRaidStylePanel(ns.lowHealthKit)
 		Lap("CreateRaidStylePanel")
 	end
-	if not ns.ModuleLoaded("style") then
-		-- (Style left out, Modules.lua: its General page with only its Load box.)
-		local canvas, content = CreateScrollPage()
-		local title = Label(content, "GameFontNormalLarge", L["General"])
-		title:SetPoint("TOPLEFT", 16, -16)
-		local intro = PageIntro(content, title,
-			L["Style isn't loaded: only the Visions' looks run, each opened from its Vision's palette."])
-		local texts = ns.STYLE_LOAD_TEXTS()
-		texts.beside = nil
-		canvas.loadStyleBox = ns.LoadPartBox(content, title, intro, "style", texts)
-		canvas:SetScript("OnShow", PageShown(Refresh, content))
-		canvas:Hide()
-		RegisterSubpage(canvas, "Style General", L["General"])
-	end
+	-- (Style left out: no General page of its own, its Load box on Settings >
+	-- Unloaded, where Style General asked for goes: 2026-12-06, no Style line.)
 	if ns.CreateGeneralStylePanel then -- (GeneralStyle.lua)
 		ns.CreateGeneralStylePanel(ns.lowHealthKit)
 		Lap("CreateGeneralStylePanel")
