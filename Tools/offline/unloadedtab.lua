@@ -32,7 +32,13 @@ end
 local leaveOut = saved == "out"
 local lines = {} -- name -> { parent name }
 local opened = {}
+local points = setmetatable({}, { __mode = "k" }) -- frame -> its first SetPoint's { rel, x }
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(wow)
+	local setPoint = wow.Methods.SetPoint
+	wow.Methods.SetPoint = function(self, point, rel, relPoint, x, ...)
+		if not points[self] and type(rel) == "table" then points[self] = { rel = rel, x = tonumber(x) or 0 } end
+		if setPoint then return setPoint(self, point, rel, relPoint, x, ...) end
+	end
 	rawset(_G, "CinematicDB", leaveOut and { loadVisions = false, loadAtmosphere = false, loadQoL = false } or nil)
 	local ids = 0
 	local function New(name, parent)
@@ -121,6 +127,20 @@ if leaveOut then
 	local boxes = ns.unloadedBoxes or {}
 	Check(boxes.visions and boxes.atmosphere and boxes.qol and not boxes.style and not boxes.cameras,
 		"a box for Visions, Atmosphere and Quality of Life only")
+	-- (2026-12-06, the user's shot: each box after the first stepped 30 px in,
+	-- hung under the line above, which is set in. Every box's left, followed
+	-- up its anchors to the tab: one x.)
+	local xs, firstX, same = {}, nil, true
+	for _, part in ipairs({ "visions", "atmosphere", "qol" }) do
+		local f, x, hops = boxes[part], 0, 0
+		while f and points[f] and hops < 20 do
+			x, f, hops = x + points[f].x, points[f].rel, hops + 1
+		end
+		xs[#xs + 1] = ("%s %d"):format(part, x)
+		firstX = firstX or x
+		if x ~= firstX then same = false end
+	end
+	Check(same, "every Load box starts at one x: " .. table.concat(xs, ", "))
 	local box = boxes.visions
 	if box then
 		box:GetParent():GetScript("OnShow")(box:GetParent())

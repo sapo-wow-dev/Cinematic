@@ -18454,6 +18454,9 @@ function ns.MakeUnloadedTab(host, sections)
 	intro:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
 	intro:SetWidth(560)
 	intro:SetJustifyH("LEFT")
+	-- (WHAT_IN: each box's line, in under its words. The next box goes back out
+	-- by as much: 2026-12-06 each row stepped 30 px further in.)
+	local WHAT_IN = 30
 	local above, rows = intro, {}
 	for _, section in ipairs(sections) do
 		local part = section.part
@@ -18461,7 +18464,7 @@ function ns.MakeUnloadedTab(host, sections)
 		if texts then
 			local box = ns.SkinCheck(CreateFrame("CheckButton", nil, host, "UICheckButtonTemplate"))
 			box:SetSize(26, 26)
-			box:SetPoint("TOPLEFT", above, "BOTTOMLEFT", above == intro and -4 or 0, above == intro and -14 or -10)
+			box:SetPoint("TOPLEFT", above, "BOTTOMLEFT", above == intro and -4 or -WHAT_IN, above == intro and -14 or -10)
 			box.part = part
 			local text = box.Text or box.text
 			if not text then
@@ -18475,7 +18478,7 @@ function ns.MakeUnloadedTab(host, sections)
 			local what = Label(host, "GameFontDisableSmall", section.what)
 			-- (Just under the box, clear of it: loadparts q4b93 found the line
 			-- 2 px into the box's own rect.)
-			what:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 30, -1)
+			what:SetPoint("TOPLEFT", box, "BOTTOMLEFT", WHAT_IN, -1)
 			local note = Label(host, "GameFontNormalSmall", "")
 			note:SetPoint("LEFT", text, "RIGHT", 12, 0)
 			box.note = note
