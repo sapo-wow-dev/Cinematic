@@ -89,7 +89,10 @@ local SPECS = {
 		-- (And the Atmosphere effects' looks, with Atmosphere loaded: 2026-12-06,
 		-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md.)
 		staysWithAtmosphere = { "Tint Style", "Letterbox Style", "Weather Style" },
-		general = "Style General", box = "Load Style", ask = "Style",
+		-- (Left out, its General page goes too since 2026-12-06 (1a7b7d40): no
+		-- Style line, its Load box on Settings > Unloaded. The user, "style
+		-- should not show in the left nav when not loaded".)
+		general = "Style General", box = "Load Style", ask = "Style", unloaded = true,
 		setting = { "tooltipFont", "friz" },
 		demos = { "combatText" }, -- (the bubbles demo is Chat Bubbles', an Interface page)
 		switch = "styleGeneral",
