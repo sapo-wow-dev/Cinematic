@@ -27,7 +27,11 @@
 --   8-27 toXX / builtXX  Cinematic set to each language (English first) and
 --                reloaded, every page built in it: lines cut where the
 --                English isn't (step 7's swap can't see controls that size
---                themselves to their text when built). A Reload each
+--                themselves to their text when built). A Reload each, so
+--                queue only what changed: python -I Tools/cyrillicsteps.py
+--                add picks the languages whose Locales file changed since
+--                last measured, and English (then every language) only when
+--                code did; the English baseline is kept between runs
 -- A shot of each page with a finding (at most 10 a pass), behind the
 -- settings window. Into CinematicDB.cyrillicTestLog. Dev copy only.
 local ADDON_NAME, ns = ...
@@ -479,12 +483,19 @@ local function Built(r, lang)
 		if not LANGUAGES then return r:Fail("the languages weren't kept: run step 6 first") end
 		for key, text in pairs(LANGUAGES[lang] or {}) do english[text] = key end
 	end
+	-- (The English baseline stays in CinematicDB from run to run: a run of
+	-- only the languages that changed needs no English Reload. Tools/
+	-- cyrillicsteps.py queues steps 8-9 again when code outside Locales/
+	-- changed since it was measured.)
 	local baseline = CinematicDB.cyrillicTestBaseline
 	if lang == "enUS" then
 		baseline = {}
 		CinematicDB.cyrillicTestBaseline = baseline
+		CinematicDB.cyrillicTestBaselineAt = date("%Y-%m-%d %H:%M")
 	elseif not baseline then
-		return r:Fail("no English baseline: run the English steps first")
+		return r:Fail("no English baseline: queue steps 8 9 with it (python -I Tools/cyrillicsteps.py add --english)")
+	else
+		r:Log("English baseline from " .. tostring(CinematicDB.cyrillicTestBaselineAt or "an earlier run"))
 	end
 	ns.MakeLazyPages("the cyrillic test")
 	local pages = ns.SettingsPages()
@@ -820,7 +831,7 @@ ns.TestKit.Define({
 		{ key = "builtzhTW", title = "every page built in zhTW: cut lines", run = function(r) Built(r, "zhTW") end },
 	},
 	putBack = function()
-		CinematicDB.cyrillicTestBaseline = nil
-		return "English baseline let go"
+		-- (The English baseline is kept for the next run: see Built.)
+		return "English baseline kept (" .. tostring(CinematicDB.cyrillicTestBaselineAt or "none") .. ")"
 	end,
 })
