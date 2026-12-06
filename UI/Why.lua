@@ -27,6 +27,9 @@ end
 -- What UpdateFrames worked out on its last tick for the frames being looked
 -- at (ns.whyLook: the one picked and the one under the cursor), by entry.
 local notes = setmetatable({}, { __mode = "k" })
+-- (Seconds: a note this old still explains the frame; one this old asks the
+-- frames pass for a new one, Explain.)
+local NOTE_FRESH, NOTE_REFRESH = 1, 0.5
 function ns.WhyNote(entry, target, row, cinematic, hovered, triggered, tracking, listShown, fightingShown,
 		chatShowing, typingShown, deathFade, deathKept, immersive, follows, events, keepIndoors,
 		questTimerUp, durabilityUp, petUnhappyUp, hoverGroups, offWhen, combatShown)
@@ -623,7 +626,16 @@ local function Explain(entry)
 	local title = item and item.label or RowLabel(key) or entry.name or "?"
 	local out = {}
 	local n = notes[entry]
-	n = n and GetTime() - n.at < 1 and n
+	local age = n and GetTime() - n.at
+	-- (At rest the frames pass runs only when something changes, 5 s apart at
+	-- most (Core.lua's framesPass.SAFE): a note half a second old asks for a
+	-- pass at once, so the one read next is fresh. Only while a row or frame
+	-- is being explained: ~2 passes a second while the Why window is open.)
+	if not age or age >= NOTE_REFRESH then
+		ns.framesWake = ns.framesWake or "why look"
+		if ns.WakeTick then ns.WakeTick("why look") end
+	end
+	n = age and age < NOTE_FRESH and n
 	-- (The game's own personal resource display switched off: Cinematic
 	-- leaves its bars out till it's back, Frames.lua.)
 	local tick = ns.whyTick
@@ -635,7 +647,13 @@ local function Explain(entry)
 		return title, "unknown", out, key
 	end
 	if not n then
-		Add(out, "off", L["Cinematic isn't fading frames right now (it's off or paused)"], "CineMode")
+		-- (The frames resting, no row able to fade one (Core.lua's framesRest):
+		-- no pass to note it. Else the pass asked above is a tick away.)
+		if ns.framesRested then
+			Add(out, "off", L["Cinematic isn't fading frames right now (it's off or paused)"], "CineMode")
+		else
+			Add(out, "off", L["Checking..."], "CineMode")
+		end
 		return title, "unknown", out, key
 	end
 	local status = n.target >= 1 and "shown" or n.target > 0 and "partly" or "hidden"
@@ -1430,4 +1448,5 @@ ns.why = {
 	Explain = Explain, RowEntries = RowEntries, LookAtRows = LookAtRows, LookAway = LookAway,
 	RowItem = RowItem, FramePage = FramePage, EntryRect = EntryRect, StatusText = StatusText,
 	MakeBox = MakeBox, PlaceOver = PlaceOver, ICON = ICON, Columns = Columns, BubblesWhy = BubblesWhy,
+	NOTE_FRESH = NOTE_FRESH, NOTE_REFRESH = NOTE_REFRESH,
 }

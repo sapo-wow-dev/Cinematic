@@ -5351,6 +5351,7 @@ local function OnUpdate(_, elapsed)
 		and Step(ns.FramesPassWanted, ns.ChatCamImmersive and ns.ChatCamImmersive() or false) == false
 	if framesRest then framesPass.scanning = false end
 	framesPass.rested = framesRest -- (the watched rows' fallback, the second half)
+	ns.framesRested = framesRest -- (read only: Why.lua's "isn't fading" line)
 	-- (Logging in, all at once, so the frames are found quickly. Then a piece
 	-- of the scan a tick, ns.BuildManagedListStep, so no one frame takes it all.)
 	if framesPass.scanning and not starting then

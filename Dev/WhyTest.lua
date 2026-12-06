@@ -8,7 +8,8 @@
 -- Zone card (Cards and Recent), 5 sit: sitting still (the standing-still
 -- timer and the triggers), 6 map: the world map (what pauses the timer), 7
 -- recent: the Recent tab, 8 fold: the Player frame row opened and closed on
--- each filter (its parts only while open). Numbers after it run just those
+-- each filter (its parts only while open), 9 rest: the Interface tab standing
+-- still (no row "can't tell"). Numbers after it run just those
 -- steps (the kit's); names ("tabs card") too: the steps not named leave
 -- themselves out. Into CinematicDB.whytestTestLog. Dev copy only.
 --
@@ -317,10 +318,51 @@ local STEPS = {
 			if not openSeen then bad = true end
 			return not bad, table.concat(out, ", ")
 		end },
+	-- (Standing still in CineMode, the frames pass 5 s apart: every row said
+	-- CAN'T TELL "isn't fading frames (off or paused)", a report 2026-12-06 on
+	-- the Experience bar. Now Explain asks for a pass: after 1.5 s no row may
+	-- say so, the Experience bar row logged for its reason.)
+	{ name = "rest", say = "Just watch: the Interface tab while you stand still.", length = 10,
+		prep = function() ns.WhyWindowTab("interface", "xp") end,
+		tick = function(s, t)
+			Watch(s, "Experience bar row", Find("interface", "xp"))
+			Watch(s, "Gamepad experience bar row", Find("interface", "gamepadxp"))
+			if t < 1.5 then return end
+			local ok, found = pcall(ns.WhyGather, "interface")
+			if not ok then
+				s.err = tostring(found)
+				return
+			end
+			local L = ns.L
+			local stale, checking = L["Cinematic isn't fading frames right now (it's off or paused)"], L["Checking..."]
+			s.reads = (s.reads or 0) + 1
+			for _, item in ipairs(found) do
+				local main = item.main and Bare(item.main.text)
+				if not item.parent and (main == stale or main == checking) then
+					s.bad = (s.bad or 0) + 1
+					s.badRows = s.badRows or {}
+					if not s.badRows[item.key] then
+						s.badRows[item.key] = true
+						Log(("%.1fs can't tell: %s"):format(t, Line(item)))
+					end
+				end
+			end
+			if t > 5 and not s.shot then
+				s.shot = true
+				Shot("9 rest interface")
+			end
+		end,
+		verdict = function(s)
+			if s.err then return false, "WhyGather error: " .. s.err end
+			if not s.reads then return false, "the tab was never read" end
+			local rested = ns.framesRested and " (the frames resting: no row able to fade one)" or ""
+			return (s.bad or 0) == 0, ("%d reads after 1.5 s, %d rows saying can't tell%s"):format(s.reads, s.bad or 0,
+				rested)
+		end },
 }
 
 -- (Just watch: nothing for you to do in these.)
-local WATCH = { tabs = true, card = true, recent = true, fold = true }
+local WATCH = { tabs = true, card = true, recent = true, fold = true, rest = true }
 
 -- Named in the words typed ("tabs card"): only those; none named: all.
 local function Named(r, name)
@@ -371,7 +413,7 @@ ns.TestKit.Define({
 	name = "whytest",
 	key = "whytestTest",
 	title = "Why window",
-	about = "the Why window's tabs against the game: tabs, hearth, target, card, sit, map, recent, fold (names pick steps)",
+	about = "the Why window's tabs against the game: tabs, hearth, target, card, sit, map, recent, fold, rest (names pick steps)",
 	needs = "Out of a fight, a Hearthstone, something to target, somewhere to /sit",
 	cineMode = true, -- (as you play: the cameras and the timer are what it checks)
 	settings = { "teleportVision", "cards", "cameraModes", "pauseCamsInWindows" },

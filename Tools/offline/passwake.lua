@@ -195,6 +195,46 @@ swimming = false
 ns.perfOld = nil
 Run(1)
 
+-- 6b: the Why window open at rest (a player's report 2026-12-06: every row
+-- "CAN'T TELL, isn't fading frames (off or paused)" in CineMode, the pass 5 s
+-- apart and a reason trusted for 1 s). Explain asks for a pass once a note is
+-- NOTE_REFRESH old: asked 4 times a second (the card's pace), each answer
+-- after the first fresh, and no more than ~2 passes a second for it.
+local why = ns.why
+local whyEntry, whyOrder, whyFirst
+if why and why.RowEntries then
+	whyOrder, whyFirst = why.RowEntries()
+	for _, key in ipairs(whyOrder) do
+		local e = whyFirst[key].entry
+		if not (e.group == "prd" or e.group == "prdpower" or e.group == "prdmana") then whyEntry = e break end
+	end
+end
+if not whyEntry then
+	Check(false, "the Why window at rest: no frame row to explain (ns.why.RowEntries)")
+else
+	Sync()
+	Run(1.5) -- (any note from before now stale)
+	why.LookAtRows(whyOrder, whyFirst)
+	local from, unknown, statuses = #passes, 0, {}
+	for i = 1, 20 do
+		local ok, _, status = pcall(why.Explain, whyEntry)
+		status = ok and status or ("error " .. tostring(_))
+		statuses[#statuses + 1] = tostring(status)
+		if i > 1 and (status == "unknown" or not ok) then unknown = unknown + 1 end
+		Run(0.25)
+	end
+	local ran = #passes - from
+	why.LookAway()
+	Check(unknown == 0, ("the Why window at rest, %s explained 4 times a second for 5 s: %d answers after the first " ..
+		"can't tell (%s)"):format(tostring(whyEntry.name or whyEntry.group), unknown, table.concat(statuses, " ")))
+	Check(ran >= 5 and ran <= 14, ("...%d whole passes for it in 5 s (wanted ~2 a second, NOTE_REFRESH %.2f s)"):format(
+		ran, why.NOTE_REFRESH or -1))
+	Run(1)
+	from = #passes
+	Run(6)
+	Check(#passes - from <= 3, ("...closed: %d whole passes in 6 s, the timer's again"):format(#passes - from))
+end
+
 -- 7: a faded frame whose alpha the game puts back: the watch puts it back
 -- again, no whole pass.
 local frame = CreateFrame("Frame", "PassWakeTestFrame", UIParent)
