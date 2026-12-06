@@ -73,9 +73,12 @@ local SPECS = {
 		allowed = { "from @Style/LetterboxStyle.lua", "from @Style/RollStyle.lua", "from @Style/StylePages.lua",
 			"from @Style/ColorPalette.lua", "from @Style/StyleFonts.lua" },
 		pages = { "Style Themes", "Style Overrides", "Interface Recolor", "Unit Style", "Personal Style", "Raid Style",
-			"Action Style", "Combat Text Style", "Nameplate Style", "Name Style", "Bubble Style", "Tooltip Style", "Minimap Style",
+			"Action Style", "Combat Text Style", "Nameplate Style", "Bubble Style", "Tooltip Style", "Minimap Style",
 			"Tint Style", "Letterbox Style", "Weather Style", "Visions Style", "Vitals Style", "Card Styles", "Damage Vision Look",
 			"Emote Vision Style" },
+		-- (Pages that stay while it's left out: Name Style, its own feature since
+		-- 2026-12-06, the Names icon's tab. Tools/audits/2026-12-06-name-style-own-feature.md.)
+		stays = { "Name Style" },
 		general = "Style General", box = "Load Style", ask = "Style",
 		setting = { "tooltipFont", "friz" },
 		demos = { "combatText" }, -- (the bubbles demo is Chat Bubbles', an Interface page)
@@ -715,6 +718,9 @@ elseif phase == "off" then
 		if ns.ModuleLoaded(part) then Problem(spec.label .. " loaded while off") end
 		for _, name in ipairs(spec.pages) do
 			if canvases[name] then Problem(("%s page still there while left out: %s"):format(spec.label, name)) end
+		end
+		for _, name in ipairs(spec.stays or {}) do
+			if not canvases[name] then Problem(("%s page gone while %s's left out: it's not that part's"):format(name, spec.label)) end
 		end
 		-- (A part whose General page goes with it: its box on Settings > Unloaded.)
 		if spec.unloaded then

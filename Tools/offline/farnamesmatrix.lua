@@ -61,7 +61,9 @@ Matrix.Run({
 		-- (style=on: names styled for real, Enable Style on too; with it off no
 		-- names are drawn and nothing is held, the user OK'd 2026-11-23,
 		-- Tools/audits/2026-11-23-far-names-style-gate.md.)
-		db.plateNameStyle = c.style == "on"
+		-- (And the Names icon's switch, over Name Style since 2026-12-06: on, as
+		-- a player's; a fresh install has it off till a profile's picked.)
+		db.plateNameStyle, db.handleNames = c.style == "on", true
 		db.styleGeneral = c.style == "on"
 		db.handlePlates = c.plates == "on"
 		inside = c.place == "instance"

@@ -42,7 +42,8 @@ local PARTS = {
 		frames = { "CinematicCameraWheel", "CinematicShoulderEscapeButton" }, switch = "cameraModes", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks" },
 	{ part = "style", label = "Style", general = "Style General", box = "loadStyleBox",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "abSlots",
-		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Name Style", "Tooltip Style",
+		-- (Not Name Style: its own feature since 2026-12-06, kept with Style left out.)
+		pages = { "Style Themes", "Unit Style", "Action Style", "Nameplate Style", "Tooltip Style",
 			"Tint Style", "Card Styles", "Vitals Style" },
 		frames = { "CinematicSelfText" }, switch = "styleGeneral", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks" },
 	{ part = "atmosphere", label = "Atmosphere", general = "Effects", box = "loadAtmosphereBox",

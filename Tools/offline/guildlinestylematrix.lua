@@ -11,7 +11,7 @@
 -- offline), its opacity (half = ours), its size set (big = ours) and whether
 -- the Service NPCs row counts it (kept).
 -- The rule (page off = every setting on it off; a tab is a container): Name
--- Style's look only with Enable Style and Name Style on; a kind's tick only
+-- Style's look only with Name Style on (not Enable Style's since 2026-12-06); a kind's tick only
 -- with its tab on.
 local client = arg and arg[1] or "forever"
 -- (Recent allies, below: Forever's C_RecentAllies stood in for before the
@@ -110,11 +110,14 @@ Matrix.Run({
 		-- (Name Style off: the game's look, no brackets (their default), no icons.)
 		{ "tab=on", "line=Baker alpha=full size=usual kept=yes" },
 		{ "tab=off", "line=Baker alpha=full size=usual kept=no" },
-		{ "style=on page=on icons=off tab=on", "line=<Baker> alpha=half size=big kept=yes" },
-		{ "style=on page=on icons=off tab=off", "line=<Baker> alpha=half size=big kept=no" },
+		-- (Name Style on: its look whatever Enable Style says, its own feature
+		-- since 2026-12-06 (Tools/audits/2026-12-06-name-style-own-feature.md);
+		-- till then style=on only.)
+		{ "page=on icons=off tab=on", "line=<Baker> alpha=half size=big kept=yes" },
+		{ "page=on icons=off tab=off", "line=<Baker> alpha=half size=big kept=no" },
 		-- (Icons on: a Vendor's icon; with its kind off (the tab), none: the name alone.)
-		{ "style=on page=on icons=on tab=on", "line=icon alpha=half size=big kept=yes" },
-		{ "style=on page=on icons=on tab=off", "line=none alpha=- size=- kept=no" },
+		{ "page=on icons=on tab=on", "line=icon alpha=half size=big kept=yes" },
+		{ "page=on icons=on tab=off", "line=none alpha=- size=- kept=no" },
 	},
 })
 

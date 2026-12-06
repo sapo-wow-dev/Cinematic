@@ -25,10 +25,10 @@ local titleIcons = {} -- [title] = its Icons tick's icon file, or false for none
 local SERVICE_ICON_SIZE = 20 -- (its height on plates, before the name's scale)
 -- (Times Service NPCs' Icons size slider, nameServiceIconScale.)
 -- (A Name Style setting (the titles' Icons, Brackets, Icon size): its default
--- while Name Style is off, Enable Style off or Style left out; page off =
+-- while Name Style or the Names icon is off (not Style's: 2026-12-06); page off =
 -- every setting on it off. Audit 2026-11-25: read as saved.)
 local function NameStyled(key)
-	if ns.StyleOn("plateNameStyle") then return ns.db[key] end
+	if ns.NameStyleOn() then return ns.db[key] end -- (Name Style's own switch since 2026-12-06: Core.lua)
 	return ns.DEFAULTS[key]
 end
 -- (A Service NPCs kind's tick (nameService<kind>, Quest givers, Use Questie
@@ -695,7 +695,7 @@ local function Refresh(plate)
 	-- (Each value alone: NameLookValue's second, where it's from, would go into
 	-- tonumber() as a number base.)
 	guildLine.row = row
-	guildLine.styled = ns.StyleOn("plateNameStyle") -- (Audit 2026-11-25)
+	guildLine.styled = ns.NameStyleOn() -- (Audit 2026-11-25; its own switch, not Style's, 2026-12-06)
 	local S = guildLine.S
 	local lineSize = tonumber(S("Line2Size")) or 1
 	local lineColor = S("Line2Color") or "name"

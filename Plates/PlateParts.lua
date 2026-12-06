@@ -1542,7 +1542,8 @@ local function ApplyPlate(plate, personal)
 	local textAlpha = nameAlpha * (textShare[plate] or 1)
 	-- (Our own text in its place, with the Nameplates page's tick: see texts.)
 	-- (Not on an object's plate the game brought up itself: QuestGlow.lua.)
-	local ours = nameOnly and plate ~= personal and ns.StyleOn() and Style("plateNameStyle")
+	-- (Name Style's own switch, not Style's since 2026-12-06: Core.lua's ns.NameStyleOn.)
+	local ours = nameOnly and plate ~= personal and ns.NameStyleOn()
 		and not (ns.GameOwnsObjectPlate and ns.GameOwnsObjectPlate(plate.namePlateUnitToken
 			or unitFrame.unit))
 	CentreName(unitFrame, nameOnly and not ours)
@@ -1665,7 +1666,7 @@ do
 			known = ok and value ~= nil
 		end
 		if not known then return end
-		local want = ns.StyleOn() and Style("plateNameStyle") and NameStyle(nil, "Colour") == true
+		local want = ns.NameStyleOn() and NameStyle(nil, "Colour") == true
 			and NameStyle(nil, "Friends") == "class" and true or false
 		ns.ApplyCVarSet(CLASS_NAMES_SET, want)
 	end

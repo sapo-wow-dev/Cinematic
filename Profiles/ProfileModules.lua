@@ -573,7 +573,7 @@ ns.PROFILE_MODULES = {
 	{ key = "ui-pages-only", name = "Only the UI pages", scope = WithKeysOff({ "Cameras/top", "Shoulder Cam",
 		"Skyriding Cam/top", "Effects/top", "Letterbox/top", "Weather/top", "Tint/top", "Graphics+/top", "General/top",
 		"Style General/top", "Unit Style/top", "Raid Style/top", "Action Style/top", "Personal Style/top",
-		"Tooltip Style/top", "Nameplate Style/top", "Name Style/top", "Cast Bar Style/top", "Bubble Style/top",
+		"Tooltip Style/top", "Nameplate Style/top", "Cast Bar Style/top", "Bubble Style/top",
 		"Interface Recolor/top", "Minimap Style/top", "Heal Vision/top", "Damage Vision", "Vitals Vision", "Quest Vision/top",
 		"Roll Vision/top", "Teleport Vision", "Death Vision/top", "Duel Vision/top", "Emote Vision",
 		"Card Vision/top", "Fishing/top", "Hunter/top", "Cooldown Manager/top" }),
@@ -582,7 +582,9 @@ ns.PROFILE_MODULES = {
 		apply = function(set)
 			for _, key in ipairs({ "cameraModes", "shoulderCam", "skyrideCam", "visualEffects", "letterboxPage",
 				"tintPage", "weatherPage", "graphicsPlus", "styleGeneral", "ufStyle", "rfStyle", "abStyle",
-				"prdStyle", "tooltipStyle", "handlePlateStyle", "plateNameStyle", "plateCastStyle", "bubblesStyle",
+				-- (Not Name Style, its own feature since 2026-12-06: off, CineMode's
+				-- names over friendly NPCs were the game's white text. The user's OK.)
+				"prdStyle", "tooltipStyle", "handlePlateStyle", "plateCastStyle", "bubblesStyle",
 				"irStyle", "minimapStyle", "combatTextStyle", "handleHealVision", "damageVision", "lowHealth", "questVision",
 				"questTalk", "rollWindow", "teleportVision", "deathScreen", "duelPlates", "emoteVision", "cards",
 				"windGuide", "handleRangeHint", "handleQuality", "handleFishing", "handleHunter", "handleDruid",

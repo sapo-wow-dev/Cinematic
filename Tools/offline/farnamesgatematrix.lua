@@ -8,8 +8,9 @@
 -- Name Style on, off or never set, the name jump test's walk without it
 -- (ns.farNamesTestOff). Each cell: whether the set is held after a plate pass.
 -- The rule: held only where our names over heads are drawn (PlateParts styles
--- them on ns.StyleOn() and Name Style, its default when unset), every plate
--- on, Forever, the test not holding it off. A page switch off gates all.
+-- them on Name Style, its default when unset, under the Names switch:
+-- ns.NameStyleOn; till 2026-12-06 on ns.StyleOn() too), every plate on,
+-- Forever, the test not holding it off. A page switch off gates all.
 
 local client = arg and arg[1] or "forever"
 local cvars = { nameplateMinScale = "0.8", nameplateMaxScale = "1", nameplateMaxScaleDistance = "10",
@@ -55,6 +56,10 @@ Matrix.Run({
 		db.savedCVars = {}
 		cvars.nameplateMinScale, cvars.nameplateMaxScale = "0.8", "1"
 		db.handlePlates = c.plates == "on"
+		-- (The Names icon's switch on, as a player's: Name Style is under it
+		-- since 2026-12-06; a fresh install has it off till a profile's picked.
+		-- Its off states: namestylegatematrix.lua.)
+		db.handleNames = true
 		db.styleGeneral = c.styleGeneral == "on"
 		ns.LEFT_OUT_SWITCHES.styleGeneral = c.module == "out" or nil
 		if c.nameStyle == "unset" then db.plateNameStyle = nil else db.plateNameStyle = c.nameStyle == "on" end
@@ -67,7 +72,10 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "held=false min=0.8" },
-		{ "client=forever cine=on plates=on styleGeneral=on module=loaded nameStyle=on testOff=no", "held=true min=1" },
-		{ "client=forever cine=on plates=on styleGeneral=on module=loaded nameStyle=unset testOff=no", "held=true min=1" },
+		-- (Name Style its own feature since 2026-12-06 (fix card
+		-- Tools/audits/2026-12-06-name-style-own-feature.md): held whatever
+		-- Enable Style or Load Style say. Till then only with both on.)
+		{ "client=forever cine=on plates=on nameStyle=on testOff=no", "held=true min=1" },
+		{ "client=forever cine=on plates=on nameStyle=unset testOff=no", "held=true min=1" },
 	},
 })

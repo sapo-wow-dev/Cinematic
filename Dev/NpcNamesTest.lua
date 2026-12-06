@@ -13,6 +13,12 @@
 --   7 play        hands on: play among NPCs and mobs, fight one (stray names, below)
 --   8 pool        stand close to an NPC whose name shows, then hands off: the camera
 --                 turns away, CineMode off, turns back; old plate removal, then the fix
+--   9 targetplayer   target an enemy player: their plate as it changes
+--   namestyleout     Style left out (Load Style off, no Reload): our names drawn,
+--                    not white, title lines, Forever plates held; the page there
+--   namestyleload    Style loaded (one Reload if it's left out)
+--   namestyle        names on name-only plates with Name Style on, then off; then
+--                    target an NPC (the one action) and read its plate off and on
 -- Every frame, each NPC plate (not players): whether its name shows, as
 -- Effects works it out (/cine debug names' line: its alphas) and as drawn
 -- (the plate's and our name text's alpha). Each time a name with no Service
@@ -871,6 +877,239 @@ local function TargetPlayer(r)
 	run.targets = nil
 end
 
+-- Steps namestyleload + namestyle (2026-12-06, the user with Style left out:
+-- "if i target an npc the name shows which was something i thought we
+-- couldnt do before"; audit: does a profile need Name Style on by default?).
+-- CineMode on, Style loaded (namestyleload: one Reload if it's left out, put
+-- back as you had it at the end), Enable Style on. Every plate showing its
+-- name alone is read with Name Style on, then off: whose name is drawn (ours
+-- or the game's), its alpha, color and width, the title line, the plate's
+-- scale; and the far names hold (Forever: FarWanted, nameplateMinScale). Then
+-- ONE real action, Name Style off: target an NPC whose name shows; its plate
+-- read off, then on again with the same target.
+local NAMESTYLE_SETTLE = 1.5 -- seconds after a switch before reading
+local function Alphas(plate, unit)
+	local okLine, line = pcall(ns.DescribePlateNameKept, unit, plate)
+	local a, body, name = (okLine and type(line) == "string" and line or ""):match(
+		"alphas=([%d%.%-]+)/([%d%.%-]+)/([%d%.%-]+)")
+	return tonumber(a) or 0, tonumber(body) or 1, tonumber(name) or 0
+end
+-- Plates showing their name alone now (Effects' alphas: up, body under half,
+-- name kept) AND a name drawn on them, ours or the game's. (q9f35: 3 plates
+-- worked out kept but faded by the sight check, nothing drawn, read as "name
+-- shown by neither": the test's fault, 2 FAILs.)
+local function NameOnlyPlates()
+	local found = {}
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		if unit then
+			local a, body, name = Alphas(plate, unit)
+			if a > 0.05 and body < 0.5 and name > 0.05
+				and (Drawn(plate.UnitFrame and plate.UnitFrame.name) or Drawn(ns.PlateNameText and ns.PlateNameText(plate))) then
+				found[#found + 1] = plate
+			end
+		end
+	end
+	return found
+end
+local function Colour(region)
+	if not region then return "-" end
+	local ok, red, green, blue = pcall(region.GetTextColor, region)
+	if not (ok and Plain(red) and Plain(green) and Plain(blue)) then return "?" end
+	return ("%.2f/%.2f/%.2f"):format(red, green, blue)
+end
+-- One plate's name as drawn: { ours, game, line2 } drawn, and its line.
+local function NameRead(plate, unit)
+	local frame = plate.UnitFrame
+	local ours = ns.PlateNameText and ns.PlateNameText(plate)
+	local oursDrawn, oursAlpha = Drawn(ours)
+	local gameDrawn, gameAlpha = Drawn(frame and frame.name)
+	local line2 = ns.PlateLine2Text and ns.PlateLine2Text(plate)
+	local lineDrawn, lineAlpha = Drawn(line2)
+	local shown = oursDrawn and ours or (frame and frame.name)
+	local _, body = Alphas(plate, unit)
+	return {
+		ours = oursDrawn, game = gameDrawn, line2 = lineDrawn,
+		line = ("%s (reaction %s): ours %s a%s, game %s a%s color %s, width %s, line 2 %s a%s %q, plate scale %s, body %.2f")
+			:format(tostring(Ask(UnitName, unit)), tostring(Ask(UnitReaction, unit, "player")),
+			tostring(oursDrawn), tostring(oursAlpha), tostring(gameDrawn), tostring(gameAlpha),
+			Colour(shown), tostring(shown and Ask(shown.GetStringWidth, shown)), tostring(lineDrawn),
+			tostring(lineAlpha), tostring(line2 and Ask(line2.GetText, line2) or ""),
+			tostring(Ask(plate.GetEffectiveScale, plate)), body),
+	}
+end
+local function HoldLine()
+	local set = ns.plates and ns.plates.FAR_NAME_CVARS
+	-- (Name Style's own gate since 2026-12-06: Core.lua's ns.NameStyleOn, not ns.StyleOn.)
+	return ("Name Style styled %s, Style loaded %s, far names wanted %s, held %s, nameplateMinScale %s"):format(
+		tostring(ns.NameStyleOn and ns.NameStyleOn()), tostring(ns.ModuleLoaded("style")),
+		tostring(ns.plates and ns.plates.FarWanted and ns.plates.FarWanted()),
+		tostring(set and set.active), tostring(GetCVar("nameplateMinScale")))
+end
+local function NameStyleTo(r, on)
+	r:Set("plateNameStyle", on)
+	if ns.RefreshPlateNameStyle then ns.RefreshPlateNameStyle() end
+	if ns.plates and ns.plates.FarStepChanged then ns.plates.FarStepChanged() end
+	r:Sleep(NAMESTYLE_SETTLE)
+end
+-- Every name-only plate read in one state: counts and lines.
+local function NamesNow(r, label)
+	local sum = { plates = 0, ours = 0, game = 0, line2 = 0, held = ns.plates.FAR_NAME_CVARS.active and true or false,
+		wanted = ns.plates.FarWanted() and true or false }
+	r:Log(("%s: %s"):format(label, HoldLine()))
+	for _, plate in ipairs(NameOnlyPlates()) do
+		local unit = plate.namePlateUnitToken or plate.UnitFrame.unit
+		local read = NameRead(plate, unit)
+		sum.plates = sum.plates + 1
+		if read.ours then sum.ours = sum.ours + 1 end
+		if read.game then sum.game = sum.game + 1 end
+		if read.line2 then sum.line2 = sum.line2 + 1 end
+		r:Log(("  %s: %s"):format(label, read.line))
+	end
+	r:Log(("%s: %d name-only plates, ours drawn on %d, the game's on %d, title lines %d"):format(label, sum.plates,
+		sum.ours, sum.game, sum.line2))
+	r:Shot("names, " .. label)
+	return sum
+end
+local function TargetNow(r, label)
+	local plate = C_NamePlate.GetNamePlateForUnit and Ask(C_NamePlate.GetNamePlateForUnit, "target")
+	if not plate then
+		r:Log(label .. ": your target has no plate")
+		return nil
+	end
+	local look = TargetLook(plate, "target")
+	local read = NameRead(plate, "target")
+	r:Log(("%s: %s"):format(label, read.line))
+	r:Log(("%s: %s"):format(label, look.drawnLine))
+	r:Shot("target, " .. label)
+	return look.name or look.ours or read.line2
+end
+-- Step namestyleout (2026-12-06, fix card Tools/audits/2026-12-06-name-style-own-feature.md):
+-- Name Style its own feature, so with Style LEFT OUT (Load Style off, as the
+-- user plays; no Reload) our names are drawn on name-only plates, not the
+-- game's white text: our text drawn, a friendly NPC's not white (engine rule
+-- forever.plate.npc-name-white: the game's is 1/1/1), a titled NPC's title
+-- line shown, Forever's plates held one size; and the Name Style page made,
+-- the Names icon's second tab. Hands off once a name shows alone.
+local function TitleOf(plate, unit)
+	local ok, line = pcall(ns.DescribePlateTitle, plate, unit)
+	local title = ok and type(line) == "string" and line:match("^title=(.-) kinds=") or nil
+	return title
+end
+local function NameStyleOut(r)
+	if ns.ModuleLoaded("style") then return r:Skip("Style is loaded: this step is for Load Style off") end
+	if InCombatLockdown() then
+		r:WaitFor("Leave the fight first.", { check = function() return not InCombatLockdown() end })
+	end
+	r:Keep("cine", ns.lastCinematic and true or false)
+	CineOn(true)
+	Ensure(r)
+	r:Set("handleNames", true)
+	NameStyleTo(r, true)
+	-- (The page: there with Style left out, a tab of the Names icon.)
+	if ns.MakeLazyPages then pcall(ns.MakeLazyPages, "npcnames namestyleout") end
+	local tabs = {}
+	for _, tab in ipairs(ns.ShowInTabs("names")) do tabs[#tabs + 1] = tab[2] .. "@" .. tostring(ns.PageHub(tab[2])) end
+	r:Verdict(ns.PageMade("Name Style") and ns.PageHub("Name Style") == "UI Manager",
+		("Name Style page made with Style left out: %s, hub %s; Names tabs: %s"):format(tostring(ns.PageMade("Name Style")),
+			tostring(ns.PageHub("Name Style")), table.concat(tabs, ", ")))
+	if #NameOnlyPlates() == 0 then
+		r:WaitFor("Walk up to any friendly NPC (a vendor or guard in a town or camp) until you see just its NAME "
+			.. "floating over it, no health bar. Out of a fight, nothing targeted. It goes on by itself once one shows.",
+			{ check = function() return #NameOnlyPlates() > 0 end })
+		r:Sleep(NAMESTYLE_SETTLE)
+	end
+	local sum = NamesNow(r, "Style left out, Name Style on")
+	-- (Each friendly name of ours: its color; each titled one: its line.)
+	local friendly, white, titled, lines = 0, {}, 0, 0
+	for _, plate in ipairs(NameOnlyPlates()) do
+		local unit = plate.namePlateUnitToken or plate.UnitFrame.unit
+		local ours = ns.PlateNameText and ns.PlateNameText(plate)
+		local reaction = Ask(UnitReaction, unit, "player")
+		if Drawn(ours) and Plain(reaction) and reaction >= 5 and not Ask(UnitIsPlayer, unit) then
+			friendly = friendly + 1
+			local colour = Colour(ours)
+			if colour == "1.00/1.00/1.00" then white[#white + 1] = tostring(Ask(UnitName, unit)) end
+		end
+		local title = TitleOf(plate, unit)
+		if title and title ~= "nil" and title ~= "false" then
+			titled = titled + 1
+			if Drawn(ns.PlateLine2Text and ns.PlateLine2Text(plate)) then lines = lines + 1 end
+			r:Log(("  title: %s %q, line drawn %s"):format(tostring(Ask(UnitName, unit)), title,
+				tostring(Drawn(ns.PlateLine2Text and ns.PlateLine2Text(plate)))))
+		end
+	end
+	if sum.plates == 0 then return r:Skip("NO DATA: no name-only plate to read") end
+	r:Verdict(sum.ours == sum.plates and sum.game == 0, ("ours drawn on %d of %d name-only plates, the game's on %d")
+		:format(sum.ours, sum.plates, sum.game))
+	if friendly > 0 then
+		r:Verdict(#white == 0, ("friendly NPCs' names of ours not white: %d of %d white%s"):format(#white, friendly,
+			#white > 0 and (" (" .. table.concat(white, ", ") .. ")") or ""))
+	else
+		r:Log("no friendly NPC's name of ours among them: color not checked")
+	end
+	if titled > 0 then
+		r:Verdict(lines == titled, ("title lines drawn on %d of %d titled NPCs"):format(lines, titled))
+	else
+		r:Log("no titled NPC among them: title line not checked")
+	end
+	if not ns.isRetail then
+		r:Verdict(sum.held and sum.wanted, ("Forever: plates held one size %s (wanted %s), nameplateMinScale %s")
+			:format(tostring(sum.held), tostring(sum.wanted), tostring(GetCVar("nameplateMinScale"))))
+	end
+end
+local function NameStyleLoad(r)
+	if ns.ModuleLoaded("style") then return r:Pass("Style loaded already") end
+	r:Keep("loadStyle", CinematicDB.loadStyle)
+	CinematicDB.loadStyle = true
+	return r:WaitFor("Click Reload: Style loaded for the next step, left out again at the end as you had it.",
+		{ check = function() return false end, buttons = { { kind = "reload" } } })
+end
+local function NameStyle(r)
+	if not ns.ModuleLoaded("style") then return r:Skip("Style left out: the step before's Reload didn't happen") end
+	if InCombatLockdown() then
+		r:WaitFor("Leave the fight first.", { check = function() return not InCombatLockdown() end })
+	end
+	r:Keep("cine", ns.lastCinematic and true or false)
+	CineOn(true)
+	Ensure(r)
+	r:Set("styleGeneral", true)
+	if #NameOnlyPlates() == 0 then
+		-- (qc044: "name or nameplate?": the NAME alone, no health bar, is what
+		-- it waits for; a town or camp has them. Any kind counts.)
+		r:WaitFor("Walk up to any friendly NPC (a vendor or guard in a town or camp) until you see just its NAME "
+			.. "floating over it, no health bar. Out of a fight, nothing targeted. It goes on by itself once one shows.",
+			{ check = function() return #NameOnlyPlates() > 0 end })
+	end
+	NameStyleTo(r, true)
+	local on = NamesNow(r, "Name Style on")
+	NameStyleTo(r, false)
+	local off = NamesNow(r, "Name Style off")
+	if on.plates == 0 or off.plates == 0 then
+		r:Skip(("NO DATA: name-only plates on %d, off %d"):format(on.plates, off.plates))
+	else
+		r:Verdict(on.ours > 0, ("on: ours drawn on %d of %d name-only plates"):format(on.ours, on.plates))
+		r:Verdict(off.ours == 0 and off.game == off.plates, ("off: ours on %d, the game's name on %d of %d")
+			:format(off.ours, off.game, off.plates))
+		r:Verdict(off.line2 >= on.line2, ("off: title lines kept (%d on, %d off)"):format(on.line2, off.line2))
+	end
+	if not ns.isRetail then
+		r:Verdict(on.held and not off.held, ("Forever: plates held one size on %s, off %s"):format(tostring(on.held),
+			tostring(off.held)))
+	end
+	-- (The one real action: a target, with Name Style off as the user had it.)
+	r:WaitFor("Click an NPC whose name shows to target it, and stay on it. It goes on by itself.", { check = function()
+		local guid = Ask(UnitGUID, "target")
+		return type(guid) == "string" and not guid:find("^Player%-")
+	end })
+	r:Sleep(NAMESTYLE_SETTLE)
+	local targetOff = TargetNow(r, "target, Name Style off")
+	NameStyleTo(r, true)
+	local targetOn = TargetNow(r, "target, Name Style on")
+	r:Verdict(targetOff == true, "target's name drawn with Name Style off: " .. tostring(targetOff))
+	r:Log("target's name drawn with Name Style on: " .. tostring(targetOn))
+end
+
 local steps = { { key = "ready", title = "stand close to NPCs whose names show", seconds = SETUP, run = Ready } }
 for index, spec in ipairs(STEPS) do
 	steps[#steps + 1] = { key = spec.key:gsub(" ", ""), title = spec.say, seconds = STEP, handsOff = true,
@@ -881,6 +1120,11 @@ steps[#steps + 1] = { key = "pool", title = "stand close to an NPC whose name sh
 	seconds = 2 * (AWAY + 2 + BACK + 1), run = Pool }
 steps[#steps + 1] = { key = "targetplayer", title = "target a player, an NPC, a player: their plates as they change",
 	seconds = TARGETS, run = TargetPlayer }
+steps[#steps + 1] = { key = "namestyleout", title = "Style left out: our names on name-only plates, Name Style on",
+	run = NameStyleOut }
+steps[#steps + 1] = { key = "namestyleload", title = "Style loaded (one Reload if it's left out)", run = NameStyleLoad }
+steps[#steps + 1] = { key = "namestyle", title = "names with Name Style on and off; then target an NPC",
+	run = NameStyle }
 
 ns.TestKit.Define({
 	name = "npcnames",
@@ -889,12 +1133,20 @@ ns.TestKit.Define({
 	about = "NPC names with no Service NPCs match flashing up, or drawn ones dropping, as the camera turns",
 	needs = "A city among guards or a camp with vendors, out of a fight, no target",
 	cineMode = true, -- (it turns CineMode on itself)
+	gamepad = false, -- (targets are clicked with the mouse)
 	cvars = NAME_CVARS,
 	files = { "Effects.lua", "Plates/PlateParts.lua", "Plates/PlateSleep.lua", "Plates/PlateGuild.lua" },
 	putBack = function(extra)
 		Stop()
 		pcall(MoveViewLeftStop)
 		pcall(MoveViewRightStop)
+		-- (Style left out again from your next reload, as namestyleload found it.)
+		if extra.loadStyle ~= nil then
+			if extra.loadStyle == "<nil>" then CinematicDB.loadStyle = nil else CinematicDB.loadStyle = extra.loadStyle end
+		end
+		-- (Names drawn again as the settings put back say.)
+		if ns.RefreshPlateNameStyle then pcall(ns.RefreshPlateNameStyle) end
+		if ns.plates and ns.plates.FarStepChanged then pcall(ns.plates.FarStepChanged) end
 		local was = extra.cine
 		if was ~= nil and was ~= "<nil>" and (ns.lastCinematic and true or false) ~= was then
 			CineOn(was)

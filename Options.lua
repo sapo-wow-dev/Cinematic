@@ -3746,6 +3746,11 @@ do
 			{ "Nameplates", "Interface\\Icons\\Ability_Hunter_SniperShot", label = "Nameplates", section = "Nameplates" },
 			{ "Plate Icons", "Interface\\Icons\\INV_Misc_GroupNeedMore", label = "Icons", section = "Nameplates",
 				tabOf = "Nameplates" }, -- (PlateIcons.lua)
+			-- (Name Style: the Names icon's second tab, its own feature since
+			-- 2026-12-06, no longer a Style page (the user): here with Style
+			-- left out too. Under the Names switch: Core.lua's PAGE_SWITCH.)
+			{ "Name Style", "Interface\\Icons\\INV_Misc_Note_02", label = "Names", section = "Nameplates",
+				tabOf = "Nameplate Names" },
 			{ "Chat", "Interface\\Icons\\INV_Scroll_03", section = "Chat" },
 			-- (The Chat icon's Bubbles and Bubble Style tabs, 2026-11-16.)
 			{ "Chat bubbles", "Interface\\Icons\\Ability_Warrior_BattleShout", label = "Chat Bubbles", section = "Chat",
@@ -3873,8 +3878,6 @@ do
 				section = "Interface", sub = "Nameplates", tabOf = "Nameplate Style" },
 			{ "Cast Bar Style", "Interface\\Icons\\Spell_Nature_Lightning", label = "Cast Bars", section = "Interface",
 				sub = "Nameplates", tabOf = "Nameplate Style" },
-			{ "Name Style", "Interface\\Icons\\INV_Misc_Note_02", label = "Names", section = "Interface",
-				sub = "Nameplates" },
 			{ "Bubble Style", "Interface\\Icons\\Ability_Warrior_RallyingCry", label = "Chat Bubbles",
 				section = "Interface", sub = "Info" },
 			{ "Tooltip Style", "Interface\\Icons\\INV_Misc_Note_05", label = "Tooltips", section = "Interface",
@@ -12982,8 +12985,10 @@ local function CreatePlatesPanel()
 	RegisterSubpage(canvas, "Nameplates", L["Nameplates"])
 end
 
--- The Style hub's Names page: how names look on nameplates showing just the
--- name (CineMode), with a preview of them at the top. PlateParts draws them.
+-- The Name Style page: how names look on nameplates showing just the name
+-- (CineMode), with a preview of them at the top. PlateParts draws them. The
+-- Names icon's second tab: its own feature, not a Style page, since 2026-12-06
+-- (made with Style left out too; its name themes only with Style loaded).
 local function CreateNameStylePanel()
 	-- (Each row's Color tab: the colors its names can take, by NAME_ROWS' key;
 	-- a row not here, every one (Default, Your target). Friends / Enemies:
@@ -13297,25 +13302,31 @@ local function CreateNameStylePanel()
 	-- Name theme (under the scene): a whole look in one pick, under All names (NameThemes.lua).
 	-- Follow main theme first: the main theme's own names. The old presets are
 	-- among them (Bold, Subtle; Like the game's names is The game's).
-	stack:Header(content, L["Name theme"])
-	RecordKey(content, "nameTheme")
-	local nameStrip = stack:Add(ns.MakePartThemeStrip(ns.lowHealthKit, content, "name", function() Changed() end), "label")
-	local themeNow = stack:Note(content, "", 460)
-	themeNow.searchSkip = true
-	themeNow.Refresh = function(self)
-		local db = ns.GetDB()
-		local theme = ns.NameThemeNow()
-		local picked = db and db.nameTheme or "main"
-		if picked == "main" then
-			self:SetText(theme and (L["Following the main theme: %s's names."]):format(L[theme.name])
-				or L["Following the main theme: the game's names."])
-		else
-			self:SetText((L["%s, picked here, so it stays when the main theme changes."]):format(theme and L[theme.name] or ""))
+	-- (Themes are Style's (NameThemes.lua, PlateThemes.lua): no Name theme
+	-- with Style left out, the page itself kept, 2026-12-06.)
+	if ns.MakePartThemeStrip and ns.NameThemeNow then
+		stack:Header(content, L["Name theme"])
+		RecordKey(content, "nameTheme")
+		local nameStrip = stack:Add(ns.MakePartThemeStrip(ns.lowHealthKit, content, "name", function() Changed() end),
+			"label")
+		local themeNow = stack:Note(content, "", 460)
+		themeNow.searchSkip = true
+		themeNow.Refresh = function(self)
+			local db = ns.GetDB()
+			local theme = ns.NameThemeNow()
+			local picked = db and db.nameTheme or "main"
+			if picked == "main" then
+				self:SetText(theme and (L["Following the main theme: %s's names."]):format(L[theme.name])
+					or L["Following the main theme: the game's names."])
+			else
+				self:SetText((L["%s, picked here, so it stays when the main theme changes."]):format(theme and L[theme.name]
+					or ""))
+			end
+			self:SetTextColor(0.6, 0.6, 0.6)
 		end
-		self:SetTextColor(0.6, 0.6, 0.6)
+		controls[#controls + 1] = themeNow
+		controls[#controls + 1] = nameStrip
 	end
-	controls[#controls + 1] = themeNow
-	controls[#controls + 1] = nameStrip
 
 	-- Where these names are right now: a warning while they aren't drawn (out
 	-- of CineMode, or in it where plates aren't kept on), a calm line while
@@ -13411,9 +13422,9 @@ local function CreateNameStylePanel()
 			parent, short = L["Its kind's row, else Default's"], L["Its kind's"]
 		elseif from == "all" and row ~= "all" then
 			parent, short = L["Default's"], L["Default"]
-		elseif from == "theme" or (from == "all" and row == "all" and ns.NameThemeLook()
+		elseif from == "theme" or (from == "all" and row == "all" and ns.NameThemeLook and ns.NameThemeLook()
 			and ns.NameThemeLook()[setting] ~= nil) then
-			local theme = ns.NameThemeNow()
+			local theme = ns.NameThemeNow() -- (from "theme": only with NameThemes.lua there)
 			parent, short = (L["Name theme: %s"]):format(theme and L[theme.name] or ""), L["theme"]
 		end
 		if not parent then parent = L["The game's"] end
@@ -13422,7 +13433,7 @@ local function CreateNameStylePanel()
 	end
 	local function ParentValue(row, setting)
 		if row == "all" then
-			local themed = ns.NameThemeLook()
+			local themed = ns.NameThemeLook and ns.NameThemeLook() -- (none with Style left out)
 			if themed and themed[setting] ~= nil then return themed[setting] end
 			return ns.NAME_LOOK_GAME[setting]
 		end
@@ -13566,13 +13577,14 @@ local function CreateNameStylePanel()
 					if setting then return ns.NameLookColor(row, setting) end
 				end,
 				copyKind = "nameRow", copyName = label, noCopyTools = true,
-				-- (Start from a theme: a name theme's look in just this row.)
+				-- (Start from a theme: a name theme's look in just this row. None with
+				-- Style left out, no name themes then: no button.)
 				themeList = function()
 					local list = {}
 					for _, theme in ipairs(ns.NameThemeList()) do list[#list + 1] = { key = theme.key, name = L[theme.name] } end
 					return list
 				end,
-				themeLook = function(key)
+				themeLook = ns.NameThemeByKey and function(key)
 					local theme = ns.NameThemeByKey(key)
 					if not theme then return nil end
 					local look = {}
@@ -13803,7 +13815,7 @@ local function CreateNameStylePanel()
 			if #tabs > 0 then
 				self:SetText(L["Own:"] .. " " .. table.concat(tabs, " · "))
 			elseif row == "all" then
-				self:SetText(ns.NameThemeNow() and L["The name theme's"] or L["The game's"])
+				self:SetText(ns.NameThemeNow and ns.NameThemeNow() and L["The name theme's"] or L["The game's"])
 			else
 				-- (The row right above it, which it goes by (2026-11-16); Default
 				-- for the rows right under Default.)
@@ -24731,9 +24743,10 @@ ns.OnLanguage(function()
 	CreateBubblesPanel()
 	Lap("CreateBubblesPanel")
 	-- (their hub, Style, listed after Visions)
-	if ns.ModuleLoaded("style") then -- (Name Style, Nameplate Style: Style pages, none with it left out, Modules.lua)
-		CreateNameStylePanel()
-		Lap("CreateNameStylePanel")
+	-- (Name Style: the Names icon's tab, its own feature, made with Style left out too, 2026-12-06.)
+	CreateNameStylePanel()
+	Lap("CreateNameStylePanel")
+	if ns.ModuleLoaded("style") then -- (Nameplate Style's Smart: a Style page, none with it left out, Modules.lua)
 		CreateTargetArrowPanel()
 		Lap("CreateTargetArrowPanel")
 	end

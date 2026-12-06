@@ -22,7 +22,9 @@ local PAGES = {
 	{ "Minimap", "Minimap Style", {}, fixed = "Follows General" }, -- (MinimapStyle.lua, 2026-11-23)
 	{ "Personal Resource Display", part = "Frames", "Personal Style", { "prdTexture", "prdBorder" } },
 	{ "Tooltips", part = "Panels", "Tooltip Style", { "tooltipBarTexture", "tooltipFont", "tooltipOutline", "tooltipShadow", "tooltipEdge" } },
-	-- (These two go by their plate and name themes: PlateThemes.lua, NameThemes.lua.)
+	-- (These two go by their plate and name themes: PlateThemes.lua, NameThemes.lua.
+	-- Names kept since Name Style left Style (2026-12-06): its Theme tick, whether
+	-- a theme picked changes the name theme, is Style's.)
 	{ "Nameplates", part = "Plates", "Nameplate Style", {}, fixed = "Its plate theme" },
 	{ "Names", part = "Names", "Name Style", {}, fixed = "Its name theme" },
 	{ "Cast Bars", part = "Casts", "Cast Bar Style", { "plateCastFill", "plateCastFont", "plateCastOutline", "plateCastShadow", "plateCastBorder" } },

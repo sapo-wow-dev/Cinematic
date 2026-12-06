@@ -4999,15 +4999,14 @@ function ns.plates.FarStep()
 end
 -- Whether plates are held one size now: every plate on (CineMode), names
 -- styled, Forever (the name jump test's walk without it aside). "Names
--- styled" as PlateParts styles them: Enable Style on (the Style part loaded)
--- and Name Style, its default when unset (a page switch off gates all: fix
--- card Tools/audits/2026-11-23-far-names-style-gate.md).
+-- styled" as PlateParts styles them: Name Style on, its default when unset,
+-- and the Names icon's switch over it (Core.lua's ns.NameStyleOn). Not Enable
+-- Style or Load Style since 2026-12-06: Name Style is its own feature (fix
+-- cards Tools/audits/2026-11-23-far-names-style-gate.md, then
+-- 2026-12-06-name-style-own-feature.md).
 function ns.plates.FarWanted()
 	if ns.farNamesTestOff or not platesForced or ns.isRetail then return false end
-	if not (ns.StyleOn and ns.StyleOn()) then return false end
-	local named = ns.db.plateNameStyle
-	if named == nil then named = ns.DEFAULTS.plateNameStyle end
-	return named and true or false
+	return ns.NameStyleOn()
 end
 -- The old set's leftovers (once): the game kept its distances 41 and 5 with
 -- no saved value of yours to put back (zoomstep and farnames runs,
