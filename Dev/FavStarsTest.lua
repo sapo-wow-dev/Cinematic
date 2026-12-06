@@ -688,6 +688,43 @@ local FOLD_PAGES = {
 	{ "Quality of life", "Master wheel", "Quality of life/Wheels/Master wheel" },
 	{ "Addons", "Addon Links", "Addons/Addon Links" },
 }
+-- (The left list's arrows, 2026-12-06, the user: "hide the > unless one is
+-- expanded": of our lines that fold, only an open one shows its arrow. Lines
+-- with the game's +/- hidden under ours (cineToggle): shown arrows, hidden.)
+local function Arrows(panel)
+	local list = panel and panel.GetCategoryList and panel:GetCategoryList()
+	local box = list and list.ScrollBox
+	local shown, hidden = 0, 0
+	if box and box.ForEachFrame then
+		box:ForEachFrame(function(button)
+			if button.cineToggle and button.cineArrow then
+				if button.cineArrow:IsShown() then shown = shown + 1 else hidden = hidden + 1 end
+			end
+		end)
+	end
+	return shown, hidden
+end
+-- (What the list should show: from Cinematic's line down, each drawn line
+-- with lines under it open or folded. Earlier steps' hubs stay open (q888b:
+-- Camera, Atmosphere and Addons at once), so counted, not guessed.)
+local function FoldLines()
+	local open, folded = 0, 0
+	local function Walk(category)
+		for _, kid in ipairs(category.GetSubcategories and category:GetSubcategories() or {}) do
+			local kids = kid.GetSubcategories and kid:GetSubcategories() or {}
+			if #kids > 0 then
+				if kid.IsExpanded and kid:IsExpanded() then
+					open = open + 1
+					Walk(kid)
+				else
+					folded = folded + 1
+				end
+			end
+		end
+	end
+	if ns.settingsCategory then Walk(ns.settingsCategory) end
+	return open, folded
+end
 local function HubFold(r)
 	if not (ns.OpenOptions and ns.TestLineOf) then return r:Skip("the settings' test calls aren't there (reload?)") end
 	local panel = _G.SettingsPanel
@@ -710,6 +747,12 @@ local function HubFold(r)
 			for _, icon in ipairs(ns.HubIcons(hub)) do if icon.name == page then label = icon.label end end
 			r:Verdict(Lit() == label, ("%s: opening %s lights its own line: %q lit (want %q)"):format(hub, page,
 				Lit(), tostring(label)))
+			-- (An arrow on each open line, none on a folded one, and some of each.)
+			local shown, hidden = Arrows(panel)
+			local open, folded = FoldLines()
+			r:Verdict(shown == open and hidden == folded and open >= 1 and folded >= 1,
+				("%s: arrows only on open lines: %d shown (%d open), %d without (%d folded)"):format(hub,
+				shown, open, hidden, folded))
 			if not shot[hub] then
 				shot[hub] = true
 				if kitBox then kitBox:Hide() end
@@ -965,7 +1008,7 @@ ns.TestKit.Define({
 			end },
 		{ key = "hubcards", title = "every hub's General: its pages as cards, overlapping nothing",
 			handsOff = true, run = HubCards },
-		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Addons fold open in the left list",
+		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Addons fold open in the left list, arrows on open lines only",
 			handsOff = true, run = HubFold },
 		{ key = "hubchips", title = "Addons' Loaded card has Find frames, Not running and Support files as chips",
 			handsOff = true, run = HubChips },

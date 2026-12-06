@@ -474,15 +474,15 @@ local DEMO_ROW = {
 }
 -- The shelf's groups, the settings hubs, each in its hub's band color
 -- (Options.lua's HUBS); a group with nothing to play is left out.
--- (In the settings' order, Options.lua menu.order: Interface, Visions,
--- Style, Atmosphere, Camera; the user 2026-11-22. Tools/offline/shelforder.lua
--- checks they stay in step.)
+-- (In the settings' order, Options.lua menu.order: Interface, Cameras,
+-- Atmosphere, Visions, Style; the user 2026-11-22, order 2026-12-06.
+-- Tools/offline/shelforder.lua checks they stay in step.)
 local SHELF_GROUPS = {
 	{ key = "ui", label = "Interface", color = { 0.35, 0.7, 0.45 }, hub = "UI Manager" },
+	{ key = "cam", label = "Cameras", color = { 0.35, 0.6, 0.9 }, hub = "Camera" },
+	{ key = "atmo", label = "Atmosphere", color = { 0.65, 0.45, 0.9 }, hub = "Atmosphere" },
 	{ key = "vis", label = "Visions", color = { 0.85, 0.3, 0.25 }, hub = "Visions" },
 	{ key = "style", label = "Style", color = { 0.85, 0.55, 0.25 }, hub = "Style" },
-	{ key = "atmo", label = "Atmosphere", color = { 0.65, 0.45, 0.9 }, hub = "Atmosphere" },
-	{ key = "cam", label = "Cameras", color = { 0.35, 0.6, 0.9 }, hub = "Camera" },
 }
 -- The shelf's tiles besides the row's: only what plays (each feature's own
 -- Test, ShowMe.lua). Tips one sentence: they're translated.

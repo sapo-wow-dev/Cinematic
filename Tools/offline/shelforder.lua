@@ -14,11 +14,23 @@ assert(list, "menu.order not found in Options.lua")
 for name in list:gmatch('"([^"]+)"') do order[#order + 1] = name end
 local place = {}
 for i, name in ipairs(order) do place[name] = i end
+-- The left list's order itself, the user's 2026-12-06: Interface, Cameras,
+-- Atmosphere, Visions, Profiles, Addons, Help & Community, Dev (Style and
+-- Quality of life, lines left out then, in between).
+local WANT = { "UI Manager", "Camera", "Atmosphere", "Visions", "Profiles", "Addons", "Help", "Dev" }
+local listFails = 0
+for i = 2, #WANT do
+	if not (place[WANT[i - 1]] and place[WANT[i]] and place[WANT[i - 1]] < place[WANT[i]]) then
+		listFails = listFails + 1
+		print(("FAIL left list: %s not after %s"):format(WANT[i], WANT[i - 1]))
+	end
+end
+print(("left list: %s"):format(table.concat(order, ", ")))
 local groups = Read("Profiles/Welcome.lua"):match("local SHELF_GROUPS = (%b{})")
 assert(groups, "SHELF_GROUPS not found in Profiles/Welcome.lua")
 local hubs = {}
 for hub in groups:gmatch('hub = "([^"]+)"') do hubs[#hubs + 1] = hub end
-local fails, last = 0, 0
+local fails, last = listFails, 0
 for _, hub in ipairs(hubs) do
 	local at = place[hub]
 	if not at then

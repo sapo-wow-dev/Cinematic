@@ -2894,7 +2894,10 @@ local subpages = {}
 -- queued as they're made and handed to the game in this order when setup ends
 -- (menu.Flush), so the order of the Create calls doesn't matter. One not named
 -- here goes last; a hub under another (hub.under) right under that one.
-local menu = { order = { "Profiles", "UI Manager", "Addons", "Visions", "Style", "Atmosphere", "Camera",
+-- (The user's order, 2026-12-06: Interface, Cameras, Atmosphere, Visions,
+-- Profiles, Addons, Help & Community, Dev; Style and Quality of life, not
+-- shown then, kept next to the line they followed.)
+local menu = { order = { "UI Manager", "Camera", "Atmosphere", "Visions", "Style", "Profiles", "Addons",
 	"Quality of life", "Help", "Dev" }, queue = {} } -- (Community in Help since 2026-12-05)
 -- The parts you can leave out (Modules.lua), each with its hub's line. Left
 -- out, its line isn't made, nor any under it (bands, icons): the user,
@@ -3164,16 +3167,6 @@ do
 			if type(category) == "table" then ours[category] = true end
 		end
 		local seen, mine, toggles = 0, 0, 0
-		-- (While one of ours is open, the folded ones' arrows at half, 2026-11-16.)
-		local anyOpen = false
-		for category in pairs(ours) do
-			if category.IsExpanded and category:IsExpanded() or category.expanded then
-				-- (Only one with lines under it counts: a page's own line can say open.)
-				for key, each in pairs(subpages) do
-					if each == category and menu.fold[key] then anyOpen = true end
-				end
-			end
-		end
 		box:ForEachFrame(function(button)
 			seen = seen + 1
 			local category = CategoryOf(button, ours)
@@ -3202,10 +3195,12 @@ do
 				end
 				button.cineArrow:ClearAllPoints()
 				button.cineArrow:SetPoint("CENTER", toggle, "CENTER", 0, 0)
+				-- (Only an open line shows its arrow, pointing down; a folded one
+				-- none, its +/- still there to click, unseen: the user,
+				-- 2026-12-06, "hide the > unless one is expanded".)
 				local open = category.IsExpanded and category:IsExpanded() or category.expanded
-				button.cineArrow:SetRotation(open and -math.pi / 2 or 0)
-				button.cineArrow:SetAlpha((anyOpen and not open) and 0.5 or 1)
-				button.cineArrow:Show()
+				button.cineArrow:SetRotation(-math.pi / 2)
+				button.cineArrow:SetShown(open and true or false)
 				toggle:SetAlpha(0)
 				button.cineToggle = toggle
 				-- (Painted again the moment it's clicked: the list made again
