@@ -116,6 +116,30 @@ local function Layout(label, holder)
 	Check(#placed > 0 and #bad == 0, ("%s: %d cards, one a row, no holes, none stretched%s"):format(label,
 		#(holder.cards or {}), #bad == 0 and "" or (": " .. table.concat(bad, "; "))))
 end
+-- A card's edge lines off the pixel grid (2026-12-06, the user: "graphic
+-- boost missing the top part of the rectagle": snapped, a 1-unit line at a
+-- fractional spot rounded to no pixel). ns.MakeStyleEdges, every card's.
+do
+	local snap, RealCreate = {}, CreateFrame
+	CreateFrame = function(...)
+		local frame = RealCreate(...)
+		local MakeTexture = frame.CreateTexture
+		frame.CreateTexture = function(self, ...)
+			local texture = MakeTexture(self, ...)
+			texture.SetSnapToPixelGrid = function(_, on) snap[texture] = on end
+			return texture
+		end
+		return frame
+	end
+	local edges = ns.MakeStyleEdges(RealCreate("Frame", nil, UIParent))
+	CreateFrame = RealCreate
+	local off = 0
+	for _, line in ipairs(edges.lines) do
+		if snap[line] == false then off = off + 1 end
+	end
+	Check(off == 4, ("a card's 4 edge lines off the pixel grid (%d)"):format(off))
+end
+
 -- What a hub's page states should give: its pages this client made, minus
 -- dev ones and those filtered out.
 local function Want(hub, keep)

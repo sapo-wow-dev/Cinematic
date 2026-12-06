@@ -244,6 +244,11 @@ function ns.MakeStyleEdges(around, layer)
 	for i = 1, 4 do
 		local line = holder:CreateTexture(nil, layer or "OVERLAY")
 		line:SetTexture("Interface\\Buttons\\WHITE8X8")
+		-- (Off the pixel grid: snapped, a 1-unit line at a fractional spot
+		-- could round to no pixel at all, a hub card's top edge gone,
+		-- 2026-12-06, Visions > Graphics Boost's card.)
+		if line.SetSnapToPixelGrid then line:SetSnapToPixelGrid(false) end
+		if line.SetTexelSnappingBias then line:SetTexelSnappingBias(0) end
 		holder.lines[i] = line
 	end
 	return holder
