@@ -2310,6 +2310,12 @@ function Bench:PlateAdded(unit, poolTake)
 	-- Cinematic's hooks on it stay, and the game's layout pass runs through them.)
 	if taken or (not plate and self.platePool and #self.platePool > 0) then
 		plate = taken or table.remove(self.platePool)
+		local kept = rawget(plate, "_simUnitFrame")
+		if kept then -- (its unit frame back from the pool, shown: Bench:PlateRemoved)
+			rawset(plate, "UnitFrame", kept)
+			rawset(plate, "_simUnitFrame", nil)
+			self:GameMethod(kept, "Show")
+		end
 		plate.namePlateUnitToken = unit
 		plate.UnitFrame.unit = unit
 		for _, f in ipairs(rawget(plate, "_simParts") or {}) do
@@ -2338,8 +2344,24 @@ function Bench:PlateAdded(unit, poolTake)
 	self:Fire("NAME_PLATE_UNIT_ADDED", unit)
 end
 function Bench:PlateRemoved(unit)
-	self:Fire("NAME_PLATE_UNIT_REMOVED", unit)
 	local plate = self.plates[unit]
+	-- (Forever's plate driver, made before any addon, takes the event first:
+	-- ClearUnit (the unit frame's unit nil, CompactUnitFrame_SetUnit) and
+	-- ReleaseUnitFrame (back to its pool, hidden; plate.UnitFrame nil), so
+	-- Cinematic's handlers find no unit frame on the plate
+	-- (Blizzard_NamePlates.lua OnNamePlateRemoved, Blizzard_NamePlateBase.lua).
+	-- The bench fired it with both still set: the removal ran its unit frame
+	-- branch, ~0.04 ms a plate the game never pays (2026-12-06). The frame is
+	-- kept with its plate and given back when that plate is next taken: both
+	-- the game's pools are stacks, so the same order.)
+	local unitFrame = plate and rawget(plate, "UnitFrame")
+	if unitFrame and not (self.client == "retail" or self.client == "classic_era") then
+		rawset(unitFrame, "unit", nil)
+		self:GameMethod(unitFrame, "Hide")
+		rawset(plate, "_simUnitFrame", unitFrame)
+		rawset(plate, "UnitFrame", nil)
+	end
+	self:Fire("NAME_PLATE_UNIT_REMOVED", unit)
 	if plate then
 		plate:Hide()
 		self.platePool = self.platePool or {}

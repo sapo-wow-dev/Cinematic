@@ -1160,11 +1160,23 @@ local function SpotNow(name, key, elite)
 	raresSeen[key], raresSeen[name] = true, true
 	ns.Cards.Fire("rare", Clickable(RareCard(name, elite, key), name))
 end
-local function Spot(unit)
-	if not ns.CardOn("rare") or not ns.Flag(UnitExists(unit)) then return end
-	if ns.Flag(UnitIsPlayer(unit)) or ns.Flag(UnitIsDead(unit)) then return end
+-- (byPlate: a plate's coming, out of a fight only (Fight). Rare or not
+-- first: it turns away nearly every unit, and the fight, exists, player and
+-- dead reads came before it for each plate turning in a city, /perf
+-- 2026-12-06. ns.perfOld.plateReads: in the old order.)
+local function Spot(unit, byPlate)
+	if not ns.CardOn("rare") then return end
+	local old = ns.perfOld and ns.perfOld.plateReads
+	if old and byPlate and Fight() then return end
+	if old and not ns.Flag(UnitExists(unit)) then return end
+	if old and (ns.Flag(UnitIsPlayer(unit)) or ns.Flag(UnitIsDead(unit))) then return end
 	local class = Plain(UnitClassification(unit))
 	if class ~= "rare" and class ~= "rareelite" then return end
+	if not old then
+		if byPlate and Fight() then return end
+		if not ns.Flag(UnitExists(unit)) then return end
+		if ns.Flag(UnitIsPlayer(unit)) or ns.Flag(UnitIsDead(unit)) then return end
+	end
 	local name = Plain(UnitName(unit))
 	local key = Plain(UnitGUID(unit)) or name
 	if not (name and key) or raresSeen[key] or raresSeen[name] then return end
@@ -1486,7 +1498,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, even
 	elseif event == "UPDATE_MOUSEOVER_UNIT" then
 		Spot("mouseover")
 	elseif event == "NAME_PLATE_UNIT_ADDED" then
-		if not Fight() then Spot((...)) end
+		Spot((...), true)
 	elseif event == "START_TIMER" then
 		local kind, remaining = ...
 		local pvp = Enum and Enum.StartTimerType and Enum.StartTimerType.PvPBeginTimer or 0

@@ -6839,8 +6839,12 @@ ns.TestKit.Define({
 				if not held then return r:Skip("the crowd plate setup didn't take (logged above)") end
 				turn.setup = "crowd"
 				local SPEED, SETTLE, MEASURE = 0.75, 0.8, 2.5
+				-- (Round 2, 2026-12-06 later: the tick's fades stepped alone, Duel Vision's and the elite words'
+				-- plate wakes, one plate list for the quest icon looks, a new plate's reads, the fight read
+				-- once a tick. The old ways' windows take both rounds.)
 				local CITY_FIXES = { nearEvents = true, plateTickWake = true, hoverMoved = true, movingFact = true,
-					cvarsSlow = true }
+					cvarsSlow = true, fadeStep = true, duelWake = true, eliteWake = true, questLooksApart = true,
+					plateReads = true, fightOnce = true }
 				local used = ns.factsUsed or {}
 				local movingRule = used.moving or used.rpwalk or used.autorun or false
 				r:Log(("place %s (%s), plates up %d, fps %.0f, a rule names moving/auto-run/RP walk %s, slow checks %s"):format(
@@ -6850,7 +6854,39 @@ ns.TestKit.Define({
 				-- The counters, wrapped for a window (put back by putBack if cut short).
 				local function Count()
 					local c = { list = 0, tickPlate = 0, decides = 0, facts = 0, gen0 = ns.factsGen or 0, at = GetTime(),
-						near = ns.plates.NearSync, note = ns.NoteLoopWake, cvars = ns.UpdateCVars, ruleFacts = ns.RuleFacts }
+						near = ns.plates.NearSync, note = ns.NoteLoopWake, cvars = ns.UpdateCVars, ruleFacts = ns.RuleFacts,
+						plateWakes = 0, bodies = 0, steps = 0, wakeNow = ns.plates.WakeForNow, tint = ns.UpdateTint,
+						fading = ns.UpdateFadingFrames, passes = 0, farStep = ns.plates.FarStepChanged, why = {} }
+					-- (Round 2's counts: the plates pass's whole runs (FarStepChanged, asked once in each, as
+					-- Tools/offline/simturnchurn.lua counts them), plates passes woken by a plate
+					-- (ns.plates.WakeForNow's yes) with what said yes, the tick's whole body (its tint step,
+					-- once a run) and the frames' fade steps. The wakes alone don't judge: in the old ways each
+					-- wake ran the pass at once, which put the duel scan and elite words off for the next
+					-- plates, so fewer plates found them due (run qe640: 3.33 new vs 0.80 old woken, fewer
+					-- whole passes not known then).)
+					ns.plates.FarStepChanged = function(...)
+						c.passes = c.passes + 1
+						return c.farStep(...)
+					end
+					local function Why(name)
+						if type(name) == "string" and name:find("^plates woken by: ") then
+							local key = name:sub(18)
+							c.why[key] = (c.why[key] or 0) + 1
+						end
+					end
+					ns.plates.WakeForNow = function(event, unit)
+						local plateEvent = event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED"
+						local profiling, count = ns.profiling, ns.ProfileCount
+						if plateEvent and not profiling then ns.profiling, ns.ProfileCount = true, Why end
+						local yes = c.wakeNow(event, unit)
+						if plateEvent and not profiling then ns.profiling, ns.ProfileCount = profiling, count end
+						if yes and plateEvent then
+							c.plateWakes = c.plateWakes + 1
+						end
+						return yes
+					end
+					ns.UpdateTint = function(...) c.bodies = c.bodies + 1 return c.tint(...) end
+					ns.UpdateFadingFrames = function(...) c.steps = c.steps + 1 return c.fading(...) end
 					turn.city = c
 					-- (How often the rule facts were worked out: run 1 (q042f) saw the
 					-- stamp still both ways, so a window with none can't judge the moving fact.)
@@ -6871,8 +6907,16 @@ ns.TestKit.Define({
 				end
 				local function Uncount(c)
 					ns.plates.NearSync, ns.NoteLoopWake, ns.UpdateCVars, ns.RuleFacts = c.near, c.note, c.cvars, c.ruleFacts
+					ns.plates.WakeForNow, ns.UpdateTint, ns.UpdateFadingFrames = c.wakeNow, c.tint, c.fading
+					ns.plates.FarStepChanged = c.farStep
 					turn.city = nil
 					local seconds = math.max(0.1, GetTime() - c.at)
+					c.plateWakes, c.bodies, c.steps = c.plateWakes / seconds, c.bodies / seconds, c.steps / seconds
+					c.passes = c.passes / seconds
+					local why = {}
+					for key, n in pairs(c.why) do why[#why + 1] = ("%s %.2f"):format(key, n / seconds) end
+					table.sort(why)
+					c.whyText = #why > 0 and table.concat(why, ", ") or "none"
 					c.list, c.tickPlate, c.decides = c.list / seconds, c.tickPlate / seconds, c.decides / seconds
 					c.gen = ((ns.factsGen or 0) - c.gen0) / seconds
 					c.facts = c.facts / seconds
@@ -6912,11 +6956,14 @@ ns.TestKit.Define({
 					held = r:PlateLine("after " .. label) and held
 					r:Log(("%s: the near fade's whole plate list read %.2f a second; the main tick woken by a plate %.2f a "
 						.. "second; the name settings re-decided %.2f a second; the facts stamp moved %.2f a second (the facts worked out %.2f "
-						.. "a second); the Profiler's newest second marked %s"):format(label, c.list, c.tickPlate, c.decides,
-						c.gen, c.facts, tostring(doing)))
+						.. "a second); the Profiler's newest second marked %s; the plates pass woken by a plate %.2f a second; the "
+						.. "tick's whole body %.1f a second, the frames' fade steps %.1f; the plates pass's whole runs %.2f "
+						.. "a second; what said wake (a second): %s"):format(label, c.list, c.tickPlate,
+						c.decides, c.gen, c.facts, tostring(doing), c.plateWakes, c.bodies, c.steps, c.passes, c.whyText))
 					if f then
 						f.list, f.tickPlate, f.decides, f.gen, f.facts, f.doing = c.list, c.tickPlate, c.decides, c.gen,
 							c.facts, doing
+						f.plateWakes, f.bodies, f.steps, f.passes = c.plateWakes, c.bodies, c.steps, c.passes
 						results[#results + 1] = f
 					end
 					r:Sleep(0.6) -- (the turn's ease out)
@@ -6959,6 +7006,16 @@ ns.TestKit.Define({
 						("main tick: woken by a plate %.2f a second new vs %.2f old ways"):format(
 						Two(new1, new2, "tickPlate"), Two(old1, old2, "tickPlate")))
 				end
+				if churn >= 2 then
+					-- (Judged on the pass's whole runs, what costs; the wakes are logged per window.)
+					r:Verdict(Two(new1, new2, "passes") < Two(old1, old2, "passes"),
+						("plates pass: whole runs %.2f a second new vs %.2f old ways (woken by a plate %.2f vs %.2f: "
+						.. "Duel Vision, elite words)"):format(Two(new1, new2, "passes"), Two(old1, old2, "passes"),
+						Two(new1, new2, "plateWakes"), Two(old1, old2, "plateWakes")))
+				end
+				r:Log(("tick: its whole body %.1f / %.1f a second new vs %.1f / %.1f old ways; the frames' fade steps %.1f / "
+					.. "%.1f new vs %.1f / %.1f old (a fade-only stretch steps without the body)"):format(new1.bodies,
+					new2.bodies, old1.bodies, old2.bodies, new1.steps, new2.steps, old1.steps, old2.steps))
 				r:Verdict(Two(new1, new2, "decides") <= Two(old1, old2, "decides"),
 					("name settings: re-decided %.2f a second new vs %.2f old ways"):format(Two(new1, new2, "decides"),
 					Two(old1, old2, "decides")))
@@ -6971,7 +7028,9 @@ ns.TestKit.Define({
 					r:Log(("moving fact not judged: the facts worked out %.2f a second, the stamp moved %.2f, the old "
 						.. "way (offline: movingfact.lua proves it)"):format(oldSteps.facts, oldSteps.gen))
 				else
-					r:Verdict(newSteps.gen < 0.5 and oldSteps.gen > newSteps.gen + 1,
+					-- (The old way moved it 0.77 a second in run qe640, the new 0: "old > new + 1" asked more
+					-- than a 2.5 s window holds.)
+					r:Verdict(newSteps.gen < 0.3 and oldSteps.gen >= 0.3,
 						("moving fact: the facts stamp moved %.2f a second with steps new vs %.2f old ways"):format(
 						newSteps.gen, oldSteps.gen))
 				end
@@ -7012,7 +7071,7 @@ ns.TestKit.Define({
 					for i, f in ipairs(list) do
 						out[i] = { label = f.label, ours = f.ours, p95 = f.p95, oursWorst = f.oursWorst, kbs = f.kbs,
 							plates = f.plates, list = f.list, tickPlate = f.tickPlate, decides = f.decides, gen = f.gen,
-							facts = f.facts,
+							facts = f.facts, plateWakes = f.plateWakes, bodies = f.bodies, steps = f.steps, passes = f.passes,
 							doing = f.doing, fps = f.fps }
 					end
 					return out
@@ -7027,6 +7086,8 @@ ns.TestKit.Define({
 		if turn.city then -- (city1206 cut short mid-window: its counters off)
 			local c = turn.city
 			ns.plates.NearSync, ns.NoteLoopWake, ns.UpdateCVars, ns.RuleFacts = c.near, c.note, c.cvars, c.ruleFacts
+			ns.plates.WakeForNow, ns.UpdateTint, ns.UpdateFadingFrames = c.wakeNow, c.tint, c.fading
+			ns.plates.FarStepChanged = c.farStep
 			turn.city = nil
 			ns.playerMoving = false
 		end

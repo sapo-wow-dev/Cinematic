@@ -2515,9 +2515,9 @@ end
 local MET_AGAIN = 3600
 local met = {}
 local function Known(unit)
-	local guid = Plain(UnitGUID(unit))
+	local guid = nameLink.Guid(unit)
 	if not (guid and guid:find("^Player%-")) then return end
-	if guid == Plain(UnitGUID("player")) then return end
+	if guid == nameLink.MyGuid() then return end
 	if ns.Flag(UnitInParty(unit)) or ns.Flag(UnitInRaid(unit)) then return end
 	if UnitIsInMyGuild and ns.Flag(UnitIsInMyGuild(unit)) then return guid, "Guild" end
 	if MOMENT.Ally then
@@ -2529,12 +2529,17 @@ end
 -- a blank face. Asked again a second later, a few times, still the same one.)
 local SPOTTED_TRIES = 5
 local function Spotted(unit, tries)
-	if loading or Fighting() then return end
+	if loading then return end
 	-- (Guild and Ally both off: no unit read at all. Two settings read.)
 	local db = DB()
 	if not (db[MOMENT.Guild.on] or (MOMENT.Ally and db[MOMENT.Ally.on])) then return end
+	-- (Who first, the fight after: most plates are no one you know, and the
+	-- fight was two reads for each, /perf 2026-12-06. ns.perfOld.plateReads: as before.)
+	local old = ns.perfOld and ns.perfOld.plateReads
+	if old and Fighting() then return end
 	local guid, kind = Known(unit)
 	if not guid or not DB()[MOMENT[kind].on] then return end
+	if not old and Fighting() then return end
 	local now = GetTime()
 	if met[guid] and now - met[guid] < MET_AGAIN then return end
 	local name = Plain(UnitName(unit))
@@ -2606,6 +2611,21 @@ end
 -- looking away (UNIT_TARGET) or plate going starts it over; one card per
 -- look. (On nameLink, not locals: this file is at Lua's cap of 200.)
 nameLink.stalk = {} -- (enemies with you targeted, by GUID: { since, done })
+-- (A unit's GUID: a new plate's read once for Spotted and Stalking, its event
+-- handler setting guidUnit; your own read once. ns.perfOld.plateReads: each
+-- read as before. On nameLink: the main chunk's at Lua's 200 locals.)
+function nameLink.Guid(unit)
+	if unit == nameLink.guidUnit and not (ns.perfOld and ns.perfOld.plateReads) then
+		if not nameLink.guidAsked then nameLink.guid, nameLink.guidAsked = Plain(UnitGUID(unit)), true end
+		return nameLink.guid
+	end
+	return Plain(UnitGUID(unit))
+end
+function nameLink.MyGuid()
+	if ns.perfOld and ns.perfOld.plateReads then return Plain(UnitGUID("player")) end
+	nameLink.myGuid = nameLink.myGuid or Plain(UnitGUID("player"))
+	return nameLink.myGuid
+end
 -- (Its When row asked here too, not just as the card waits: one from a
 -- battleground would otherwise wait and show once you're out. Made once, not a closure a plate.)
 function nameLink.StalkHere()
@@ -2618,7 +2638,7 @@ function nameLink.Stalking(unit, event)
 	-- (Its tick off and no one timed: nothing read. 2026-12-03.)
 	if not DB()[MOMENT.Stalked.on] and next(stalk) == nil then return end
 	if not unit:find("^nameplate%d+$") then return end
-	local guid = Plain(UnitGUID(unit))
+	local guid = nameLink.Guid(unit)
 	if not guid then return end
 	if event == "NAME_PLATE_UNIT_REMOVED" then stalk[guid] = nil return end
 	-- (Players only: an NPC's plate goes no further, before the settings and the When row are asked. Most
@@ -2883,13 +2903,16 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 	elseif event == "PLAYER_LEVEL_UP" then
 		LeveledUp((...))
 	elseif event == "NAME_PLATE_UNIT_ADDED" or event == "UPDATE_MOUSEOVER_UNIT" or event == "PLAYER_TARGET_CHANGED" then
+		-- (A new plate's GUID read once for both below, nameLink.Guid.)
+		local added = event == "NAME_PLATE_UNIT_ADDED" and Plain((...)) or nil
+		nameLink.guidUnit, nameLink.guidAsked = added, false
 		if ns.Setting("emoteVision") then
-			local unit = event == "NAME_PLATE_UNIT_ADDED" and Plain((...))
-				or (event == "UPDATE_MOUSEOVER_UNIT" and "mouseover" or "target")
+			local unit = added or (event == "UPDATE_MOUSEOVER_UNIT" and "mouseover" or "target")
 			if unit then Spotted(unit) end
 		end
 		-- (A new plate may already have you targeted.)
-		if event == "NAME_PLATE_UNIT_ADDED" then nameLink.Stalking(Plain((...)), event) end
+		if added then nameLink.Stalking(added, event) end
+		nameLink.guidUnit, nameLink.guid = nil, nil
 		if event == "PLAYER_TARGET_CHANGED" then GazeTargetChanged() end
 	elseif event == "LOADING_SCREEN_ENABLED" then
 		loading = true

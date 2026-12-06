@@ -4476,7 +4476,7 @@ end
 -- cinematic and elapsed, waiting for the second half. (At low frame rates, with a
 -- tick due every frame, both halves still run in one.)
 local tickRest = {}
-local framesPass = { elapsed = 0, sinceFull = 0, fightWait = 0.125, fightSettledWait = 0.5, rowFreshAt = -math.huge } -- (sinceFull: seconds since the last whole pass)
+local framesPass = { elapsed = 0, stepped = 0, sinceFull = 0, fightWait = 0.125, fightSettledWait = 0.5, rowFreshAt = -math.huge } -- (sinceFull: seconds since the last whole pass)
 local IDLE_PASS = 0.5 -- (seconds: the frames pass out of CineMode, all settled)
 local CINE_IDLE_PASS = 0.25 -- (seconds: in CineMode, out of fights, all settled and nothing changed)
 local CINE_SLOW_PASS = 1 -- (seconds: the same, and the Calm Timer over with the settings closed, ns.SlowChecks)
@@ -4567,8 +4567,10 @@ end
 function idleTick.BusyWhy(now, fight, cine, mouseMoved, unitParts)
 	if fight and ns.perfOld and ns.perfOld.fight then return "tick busy: fight" end
 	if idleTick.Held(now) then return idleTick.CountName("tick busy: settling: ", idleTick.busyWhy) end
-	if not ns.framesSettled then return "tick busy: frames fading" end
+	-- (Fade-only first: it is never settled, so the line below took it and the
+	-- two couldn't be told apart, 2026-12-06.)
 	if ns.framesFadeOnly then return "tick busy: frames fade-only" end
+	if not ns.framesSettled then return "tick busy: frames fading" end
 	if idleTick.restFading then return idleTick.CountName("tick busy: fading: ", idleTick.restFading) end
 	if cine and ns.framesWake then return idleTick.CountName("tick busy: wake: ", ns.framesWake) end
 	if ns.playerMoving or ns.stopWhileGliding then return "tick busy: moving" end
@@ -4599,7 +4601,7 @@ function ns.Pace()
 	pace.fightStarted = fight and not pace.fight
 	pace.fight = fight
 	if not ns.db then
-		pace.quiet, pace.wait = false, 0
+		pace.quiet, pace.wait, pace.fadeStep = false, 0, false
 		return pace
 	end
 	local cine = ns.lastCinematic
@@ -4656,7 +4658,15 @@ function ns.Pace()
 	-- (The hold: idleTick.Held, let go while nothing it covers moves, back
 	-- if something starts before its end.)
 	local held = idleTick.Held(now)
-	local busy = fightOld or pace.fightStarted or held or not ns.framesSettled or ns.framesFadeOnly
+	-- (The frames' fades are kept apart: with only frames fading, each able to
+	-- go on alone (ns.framesFadeOnly) and nothing else going on, the tick steps
+	-- just those fades each frame and runs the rest at its quiet wait,
+	-- pace.fadeStep (OnUpdate). The minimap's quest giver reveal fading in and
+	-- out as givers come and go turning in a city held the whole tick every
+	-- frame, a quarter of the frames, /perf 2026-12-06. Still not quiet: the
+	-- other loops see the fades as before. ns.perfOld.fadeStep: the whole tick.)
+	local framesFading = not ns.framesSettled or ns.framesFadeOnly
+	local busy = fightOld or pace.fightStarted or held
 		or (cine and ns.framesWake) or ns.previewRows or ns.layoutFadeUntil
 		or ns.fadeDemo or ns.effectsDemo or ns.plateDemo
 		or walkOld
@@ -4667,16 +4677,24 @@ function ns.Pace()
 		-- (A fade of the tick's second half, no hold needed: idleTick.RestFading,
 		-- kept at its last run. Audit 2026-12-03, F1.)
 		or idleTick.restFading
+	-- (The slow checks' kept answer below goes by calm last frame, fades aside,
+	-- so fades going on don't ask them every frame.)
+	local calmBefore = pace.calm
+	pace.calm = false
 	if not busy then
 		-- (ns.perfOld.pace: asked every frame as before 9348222, Dev/PerfTest.lua's turn step.)
-		if not (pace.quiet and pace.slowAt and now - pace.slowAt < idleTick.CINE) or (ns.perfOld and ns.perfOld.pace) then
+		if not (calmBefore and pace.slowAt and now - pace.slowAt < idleTick.CINE) or (ns.perfOld and ns.perfOld.pace) then
 			pace.slowAt = now
 			pace.slowBusy = ns.OnTaxi() or Flag(UnitIsDeadOrGhost("player")) or IsModifierKeyDown()
 				or (ns.IsChatActive and ns.IsChatActive()) or idleTick.TooltipHolds()
 				or (ns.ChatCamImmersive and ns.ChatCamImmersive()) or false
 		end
 		busy = pace.slowBusy
+		pace.calm = not busy -- (as pace.quiet was, fades aside)
 	end
+	pace.fadeStep = not busy and not fight and ns.framesFadeOnly and not ns.framesSettled
+		and not (ns.perfOld and ns.perfOld.fadeStep) or false
+	busy = busy or framesFading
 	pace.quiet = not busy
 	if not pace.quiet then
 		pace.wait = 0
@@ -5053,7 +5071,17 @@ function idleTick.RestDue(now, fight, cinematic, restElapsed)
 end
 -- (idleTick.wake: the next tick at once, set by the CineMode key's snooze and turning it on or off.)
 
+-- (In a fight or not, once a run of the tick: OnUpdate clears it first, so
+-- no event comes between the reads. Read up to three times a run, /perf
+-- 2026-12-06. ns.perfOld.fightOnce: each read as before.)
+function idleTick.Fight()
+	if idleTick.fightRead == nil or (ns.perfOld and ns.perfOld.fightOnce) then
+		idleTick.fightRead = (InCombatLockdown() or Flag(UnitAffectingCombat("player"))) and true or false
+	end
+	return idleTick.fightRead
+end
 local function OnUpdate(_, elapsed)
+	idleTick.fightRead = nil
 	-- Every frame (with EllesmereUI, or watching with /cine debug alpha): frames
 	-- setting their own alpha are faded again before they're drawn.
 	if (ns.syncEveryFrame or ns.alphaWatch) and ns.SyncOwnAlphas then
@@ -5067,7 +5095,7 @@ local function OnUpdate(_, elapsed)
 	-- 2026-12-05.)
 	local mark = ns.profiling and debugprofilestop()
 	if tickRest.cinematic ~= nil then
-		local fightNow = (InCombatLockdown() or Flag(UnitAffectingCombat("player"))) and true or false
+		local fightNow = idleTick.Fight()
 		restNow, restElapsed, platesElapsed, platesOnly, tooltipOnly = idleTick.RestDue(GetTime(), fightNow,
 			tickRest.cinematic, tickRest.elapsed)
 		if not restNow then tickRest.cinematic = nil end
@@ -5092,7 +5120,7 @@ local function OnUpdate(_, elapsed)
 		-- kept out of fights waits out the Calm Timer after one before fading back in.
 		local now = GetTime()
 		mark = ns.profiling and debugprofilestop()
-		local inCombat = InCombatLockdown() or Flag(UnitAffectingCombat("player"))
+		local inCombat = idleTick.Fight()
 		if inCombat then
 			lastFightAt = now
 		end
@@ -5216,6 +5244,29 @@ local function OnUpdate(_, elapsed)
 	sleep.fightLatch, sleep.mouseLatch = nil, nil
 	local mouseTick = mouseMoved and not (ns.perfOld and ns.perfOld.hover) and framesPass.MouseProbe(p)
 	if mark then ns.ProfileAdd("tick: pace and mouse probe", debugprofilestop() - mark, 0, mark) end
+	-- (Only the frames' fades going on, each able to go on alone, nothing else
+	-- (ns.Pace's fadeStep): those fades stepped each TICK, ns.UpdateFadingFrames,
+	-- and the rest of the tick at its quiet wait, idleTick.CINE. The whole tick
+	-- ran every frame for them: the minimap's quest giver reveal fading in and
+	-- out turning in a city, a quarter of the frames, /perf 2026-12-06. Time
+	-- given to the steps comes off the frames pass's own (framesPass.elapsed),
+	-- so the tick's next run steps only what's left. Anything that needs the
+	-- tick at once (a wake, a fight, the mouse onto a frame, a scan, the
+	-- second half due, CineMode on or off) takes the whole tick as before.
+	-- ns.perfOld.fadeStep: the whole tick, as before.)
+	if p.fadeStep and not fightStarted and not mouseTick and idleTick.wake == nil and tickRest.cinematic == nil
+		and not (framesPass.scanning or switchedProfile or calmTrace.endedAt or ns.syncEveryFrame or ns.alphaWatch)
+		and accumulated < idleTick.CINE and GetTime() >= startSnapUntil then
+		local dt = accumulated - framesPass.stepped
+		if dt >= TICK then
+			framesPass.stepped = accumulated
+			framesPass.elapsed = framesPass.elapsed - dt
+			framesPass.sinceFull = framesPass.sinceFull + dt
+			Step(ns.UpdateFadingFrames, dt)
+			if ns.profiling then ns.ProfileCount("tick: the frames' fades stepped alone") end
+		end
+		return
+	end
 	if not fightStarted and not mouseTick and (accumulated < TICK or accumulated < idleTick.Wait(p)) then
 		-- Asleep till it's due (2026-12-03, the rest sleep): quiet, nothing of
 		-- its own under way (the second half, a scan, a start, a snooze or
@@ -5238,6 +5289,7 @@ local function OnUpdate(_, elapsed)
 		return
 	end
 	elapsed, accumulated = accumulated, 0
+	framesPass.stepped = 0 -- (the fades' own steps since the last run: off framesPass.elapsed already)
 	idleTick.runs = idleTick.runs + 1 -- (counted for the tests: Tools/offline/tickrestmatrix.lua)
 	local wakeEvent = ns.framesWake -- (for idleTick.Note: the pass below clears it)
 	-- (A wake: the second half's inputs may have changed, idleTick.RestWaits.)
@@ -5326,7 +5378,7 @@ local function OnUpdate(_, elapsed)
 	-- showed it the tick's biggest part).
 	-- (The welcome window's Fading UI demo: the frames as in CineMode, ShowMe.lua.)
 	local fadeOn = cinematic or ns.previewRows ~= nil or ns.layoutFadeUntil ~= nil or ns.fadeDemo == true
-	local fight = InCombatLockdown() or Flag(UnitAffectingCombat("player"))
+	local fight = idleTick.Fight()
 	-- (Out of CineMode the mouse only matters over a unit frame with parts
 	-- hidden, Unit Frames page: they come up under it. Where it matters, ns.Pace's
 	-- last read, every MOUSE_EVERY seconds (read here only when it had none:

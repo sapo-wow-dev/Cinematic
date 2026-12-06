@@ -5017,12 +5017,24 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 	end
 	-- (Settled with the page off: the next passes may skip the loops above. Audit 2026-11-25)
 	kindParts.idle = pageOff and not anyOver and not changed and not iconsChanged
+	-- (The three looks below, each every QUEST_ICONS_EVERY: one plate list for
+	-- all that are due (the game makes a new one each ask, ~1.5 KB with 40
+	-- plates), and once one runs the others' next is set with it, so they keep
+	-- coming due together. Each asked for its own: up to 3 lists a look turning
+	-- in a city with Questie, /perf 2026-12-06. ns.perfOld.questLooksApart: as before.)
+	local plates
+	local apart = ns.perfOld and ns.perfOld.questLooksApart
+	local now = GetTime()
 	if iconsChanged then
 		RefreshPlateLooks()
-	elseif ((levels.QuestIcon or 0) > 0 or ns.QuestMarkLevel() > 0 or next(markShare)) and GetTime() >= questIconsAt then
+	elseif ((levels.QuestIcon or 0) > 0 or ns.QuestMarkLevel() > 0 or next(markShare)) and now >= questIconsAt then
 		-- (Quest progress comes and goes without the row changing: looked at again now and then.)
-		questIconsAt = GetTime() + QUEST_ICONS_EVERY
-		for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
+		questIconsAt = now + QUEST_ICONS_EVERY
+		if not apart then
+			plates = C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}
+			ns.eqolMarksAt, ns.questieIconsAt = math.min(ns.eqolMarksAt or 0, now), math.min(ns.questieIconsAt or 0, now)
+		end
+		for _, plate in ipairs(plates or C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
 			RefreshQuestIcon(plate)
 		end
 	end
@@ -5037,17 +5049,21 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 		ns.eqolMarks = ns.AddOnLoaded("EnhanceQoL") and setmetatable({}, { __mode = "k" }) or false
 		ns.eqolHolders = ns.eqolMarks and setmetatable({}, { __mode = "k" }) or nil
 	end
-	if ns.eqolMarks and GetTime() >= (ns.eqolMarksAt or 0) and ns.Setting("eqolMoveIcons") ~= false then
-		ns.eqolMarksAt = GetTime() + QUEST_ICONS_EVERY
-		for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
+	if ns.eqolMarks and now >= (ns.eqolMarksAt or 0) and ns.Setting("eqolMoveIcons") ~= false then
+		ns.eqolMarksAt = now + QUEST_ICONS_EVERY
+		if not apart then
+			plates = plates or C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}
+			ns.questieIconsAt = math.min(ns.questieIconsAt or 0, now)
+		end
+		for _, plate in ipairs(plates or C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
 			if not ns.eqolMarks[plate] and ns.FindEQoLMark(plate) then
 				RefreshQuestIcon(plate)
 			end
 		end
 	end
-	if ns.AddonUp("Questie") and GetTime() >= (ns.questieIconsAt or 0) and ns.Setting("questieMoveIcons") ~= false then
-		ns.questieIconsAt = GetTime() + QUEST_ICONS_EVERY
-		for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
+	if ns.AddonUp("Questie") and now >= (ns.questieIconsAt or 0) and ns.Setting("questieMoveIcons") ~= false then
+		ns.questieIconsAt = now + QUEST_ICONS_EVERY
+		for _, plate in ipairs(plates or C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
 			if ns.Reachable(plate) and not QuestieIcon(plate) and FindQuestieIcon(plate) then
 				RefreshQuestIcon(plate)
 			end

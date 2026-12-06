@@ -2760,6 +2760,9 @@ do
 	-- A plate just given to a duelist (as the player comes back into view):
 	-- their border, at once, and their plate where it was.
 	function duels.Attach(plate, unit)
+		-- (The name only while a duel's info is kept: each plate coming read it
+		-- for nothing in a city, /perf 2026-12-06.)
+		if not (duels.watching and next(duels.infoByName)) and not (ns.perfOld and ns.perfOld.plateReads) then return end
 		local name = unit and UnitName(unit)
 		local info = Known(name) and name and duels.watching and duels.infoByName[name]
 		if info then
@@ -3265,6 +3268,16 @@ local personalHeld = false -- (faded last time: put back to full once)
 local function PersonalPlate()
 	return C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("player")
 end
+-- (Your target or not, once a PlateAlphas call: asked up to 3 times a plate,
+-- /perf 2026-12-06. On kindMemo: the main chunk is at Lua's 200 locals.)
+function kindMemo.Target(unit)
+	local memo = kindMemo
+	if memo.on and memo.unit == unit and memo.at == GetTime() then
+		if not memo.targetAsked then memo.target, memo.targetAsked = IsTarget(unit), true end
+		return memo.target
+	end
+	return IsTarget(unit)
+end
 -- (Your own plate, once a PlateAlphas call: see kindMemo.)
 local function MemoPersonal()
 	local memo = kindMemo
@@ -3304,7 +3317,7 @@ local function PlateAlpha(unit, plate, besidesHeal)
 	end
 	-- (The Target section's Mouseover row: the plate under the mouse, whole.)
 	alpha = math.max(alpha, ns.plates.HoverBodyLevel(plate))
-	if plate == targetFade.plate and not (unit and IsTarget(unit) and AlwaysShownTarget(unit)) then
+	if plate == targetFade.plate and not (unit and kindMemo.Target(unit) and AlwaysShownTarget(unit)) then
 		-- a frame before the target fade catches up with a new target
 		return math.max(alpha, duels.Level(plate))
 	end
@@ -3372,7 +3385,7 @@ local function PlateAlphasOnce(unit, plate, besidesHeal)
 	-- Service NPCs' row says; no title in its place. Without a rule, the row
 	-- only adds, as before. 2026-11-24: "not interacting" there left a
 	-- vendor's title up through the talk, Service NPCs keeping it.)
-	local targetDecides = platesForced and unit and notMine and IsTarget(unit)
+	local targetDecides = platesForced and unit and notMine and kindMemo.Target(unit)
 		and ns.TargetNameRow(unit) ~= nil and ns.RuleTest(ns.NameRuleKey("YourTarget")) ~= nil
 		and not ns.NameTabOff("YourTarget") or false -- (its tab off: no say. Audit 2026-11-25)
 	if body <= 0 and unit and ns.SoftPlateHidden(unit) then
@@ -3404,7 +3417,7 @@ local function PlateAlphasOnce(unit, plate, besidesHeal)
 		-- in, our name shown at the click and gone 0.6 s later, overlapping
 		-- the game's. Run q2689, the user 2026-12-05. ns.plateTargetNameOld:
 		-- as before, for the test's before half.)
-		if IsTarget(unit) then
+		if kindMemo.Target(unit) then
 			local plateWins = ns.HasTarget() and AlwaysShownTarget(unit)
 			if plateWins and not ns.plateTargetNameOld then
 				name = 0
@@ -3472,7 +3485,7 @@ function PlateAlphas(unit, plate, besidesHeal)
 		return PlateAlphasOnce(unit, plate, besidesHeal)
 	end
 	memo.on, memo.unit, memo.at, memo.kindAsked, memo.personalAsked = true, unit, GetTime(), false, false
-	memo.kind, memo.personal = nil, nil
+	memo.kind, memo.personal, memo.targetAsked, memo.target = nil, nil, false, nil
 	local a, b, c, d, e, f = PlateAlphasOnce(unit, plate, besidesHeal)
 	memo.on, memo.unit, memo.kind, memo.personal = false, nil, nil, nil
 	return a, b, c, d, e, f
@@ -5581,26 +5594,67 @@ function ns.plates.WakeForNow(event, unit)
 	-- (Duel Vision's scan and the filtered plates' timed refresh, when due:
 	-- both start only in a full pass, which these events brought.)
 	local now = GetTime()
-	if (duels.watching and now >= duels.scanAt) or (platesWereFiltered and now >= filteredRefreshAt) then
+	if platesWereFiltered and now >= filteredRefreshAt then
+		if ns.profiling then ns.ProfileCount("plates woken by: filtered refresh due") end
 		return true
+	end
+	-- (Duel Vision's scan, due every half second: a plate coming wakes it only
+	-- if it may be a duelist, a player in a fight (or the game won't say); one
+	-- going only while a duel shows. Every plate coming or going woke the whole
+	-- plates pass for it, ~2 a second turning in a city with no duel near (the
+	-- pass's plate list ~1.5 KB each): 22 wakes a second, /perf 2026-12-06. A
+	-- duel starting among plates already up is found at the pass's settled
+	-- check, as standing still. ns.perfOld.duelWake: every one, as before.)
+	if duels.watching and now >= duels.scanAt then
+		local wake = mouse or (ns.perfOld and ns.perfOld.duelWake) or type(unit) ~= "string"
+		if not wake and event == "NAME_PLATE_UNIT_REMOVED" then
+			wake = next(duels.shown) ~= nil
+		elseif not wake then
+			local ok, player = pcall(UnitIsPlayer, unit)
+			if not ok or not Known(player) or player then
+				local okFight, fighting = pcall(UnitAffectingCombat, unit)
+				wake = not okFight or not Known(fighting) or fighting and true or false
+			end
+		end
+		if wake then
+			if ns.profiling then ns.ProfileCount("plates woken by: duel scan due") end
+			return true
+		end
 	end
 	if mouse then
 		return ns.plates.HoverWanted() or ns.plates.HoverNameWanted() or ns.HoverWordsWanted() or false
 	end
 	-- (The elite words: worked out again only every 0.25 s (Frames.lua's
 	-- ELITE_EVERY), so a pass that recent has them already.)
+	-- (A rule's elite words only: a plate coming only if it's an elite enemy's,
+	-- one going only while an elite is counted near (ns.ElitesNearAny); the
+	-- words count elite enemies' plates by distance. Every plate woke the
+	-- whole pass for them, ~4 a second turning in a city once Duel Vision's
+	-- wake no longer did, /perf 2026-12-06. ns.perfOld.eliteWake: every one.)
 	local used, editor = ns.factsUsed, _G.CinematicRuleEditor
-	if (ns.factsEvery or (editor and editor:IsShown()) or (used and (used.elite11 or used.elite28 or used.elite40)))
+	local all = ns.factsEvery or (editor and editor:IsShown())
+	if (all or (used and (used.elite11 or used.elite28 or used.elite40)))
 		and now - ns.plates.passAt >= ns.plates.ELITE_WAKE then
-		return true
+		local wake = all or (ns.perfOld and ns.perfOld.eliteWake) or type(unit) ~= "string"
+		if not wake and event == "NAME_PLATE_UNIT_REMOVED" then
+			wake = not ns.ElitesNearAny or ns.ElitesNearAny()
+		elseif not wake then
+			wake = not ns.EnemyNPCRank or ns.EnemyNPCRank(unit) == "elite"
+		end
+		if wake then
+			if ns.profiling then ns.ProfileCount("plates woken by: elite words") end
+			return true
+		end
 	end
 	if type(unit) ~= "string" then
+		if ns.profiling then ns.ProfileCount("plates woken by: no unit") end
 		return true
 	end
 	-- (The game won't say (secret, an instance on Retail): woken, as before.)
 	for _, who in ipairs(ns.plates.WAKE_UNITS) do
 		local ok, same = pcall(UnitIsUnit, unit, who)
 		if not ok or not Known(same) or same then
+			if ns.profiling then ns.ProfileCount("plates woken by: target, focus or mouseover's plate") end
 			return true
 		end
 	end
@@ -5609,6 +5663,10 @@ function ns.plates.WakeForNow(event, unit)
 		return false
 	end
 	local hover = ns.plates.hover
+	if ns.profiling and (plate == targetFade.plate or plate == targetHidden.plate or leavingTargets[plate] ~= nil
+		or plate == hover.plate or hover.leaving[plate] ~= nil or duels.shown[plate] ~= nil) then
+		ns.ProfileCount("plates woken by: a plate a fade holds")
+	end
 	return plate == targetFade.plate or plate == targetHidden.plate or leavingTargets[plate] ~= nil
 		or plate == hover.plate or hover.leaving[plate] ~= nil or duels.shown[plate] ~= nil
 end

@@ -5639,6 +5639,11 @@ do
 		elitesKept[11], elitesKept[28] = elitesNear[11], elitesNear[28]
 		return elitesNear
 	end
+	-- (Whether the last count found an elite enemy near: a plate going wakes
+	-- the plates pass for the elite words only then, Effects.lua's WakeForNow.)
+	function ns.ElitesNearAny()
+		return elitesNear[40] == true or elitesNear[28] == true or elitesNear[11] == true
+	end
 
 	-- The facts for where you are now (inCombat: as the In combat column has
 	-- it). Worked out once a frame (the nameplates ask for each kind); only

@@ -159,9 +159,41 @@ ns.plates.NearSync = function(...)
 	if bench.counting then listReads = listReads + 1 end
 	return NearSync(...)
 end
+-- (Round 2, 2026-12-06: the tick's frames fades stepped alone, Duel Vision's wake only for a possible
+-- duelist, one plate list for the quest icon looks, a new plate's reads once (Effects, Emote Vision, Card
+-- Moments), the fight read once a tick. The minimap's alpha each frame, to hold the fades the same.)
+local minimapAlphas = {}
+local tickBodies = 0
+local Tint = ns.UpdateTint
+ns.UpdateTint = function(...) -- (once each run of the tick's whole body, the fade steps alone never)
+	if bench.counting then tickBodies = tickBodies + 1 end
+	return Tint(...)
+end
 local simOld = os and os.getenv and os.getenv("SIM_OLD") == "1"
-if simOld then ns.perfOld = { plateTickWake = true, nearEvents = true } end
+-- (SIM_OLD_ONLY=<switch>: that one old way alone, to tell which change moved a number.)
+local oldOnly = os and os.getenv and os.getenv("SIM_OLD_ONLY")
+if oldOnly and oldOnly ~= "" then ns.perfOld = { [oldOnly] = true } end
+if simOld then
+	ns.perfOld = { plateTickWake = true, nearEvents = true, duelWake = true, fadeStep = true, questLooksApart = true,
+		plateReads = true, fightOnce = true }
+end
+local minimapWatch = CreateFrame("Frame")
+-- (Each fade's length: from the frame the alpha leaves where it sat to the one it gets where it goes.)
+local fadeRuns, fadeFrom, fadeAt, lastAlpha = {}, nil, nil, nil
+minimapWatch:SetScript("OnUpdate", function()
+	if not (bench.counting and _G.Minimap) then return end
+	local a = _G.Minimap:GetAlpha()
+	minimapAlphas[#minimapAlphas + 1] = a
+	if lastAlpha and a ~= lastAlpha and not fadeAt then
+		fadeAt, fadeFrom = GetTime(), lastAlpha
+	elseif fadeAt and a == lastAlpha then
+		fadeRuns[#fadeRuns + 1] = ("%.2f->%.2f %.2fs"):format(fadeFrom, a, GetTime() - fadeAt)
+		fadeAt = nil
+	end
+	lastAlpha = a
+end)
 bench:Play(scenario, { profile = nil, plain = false })
+local fadeSteps = bench.count.profileCounts["tick: the frames' fades stepped alone"] or 0
 
 local frames, seconds = math.max(bench.count.frames, 1), bench:Seconds()
 -- Every job whose name matches, summed: runs, reads (the game's and frames'), garbage.
@@ -298,25 +330,108 @@ if type(WakeFor) == "function" then
 	Check("wake: the mouse on a new unit with the Mouseover row on: yes", Wakes("UPDATE_MOUSEOVER_UNIT"))
 	ns.plates.HoverWanted = function() return false end
 	ns.factsUsed = { elite28 = true }
+	local rank, near = ns.EnemyNPCRank, ns.ElitesNearAny
+	ns.EnemyNPCRank = function() return "elite" end
+	ns.ElitesNearAny = function() return false end
 	ns.plates.passAt = now
-	Check("wake: elite words, a pass just now: no", not Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+	Check("wake: elite words, an elite's plate, a pass just now: no", not Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
 	ns.plates.passAt = now - 1
-	Check("wake: elite words, no pass for a second: yes", Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+	Check("wake: elite words, an elite's plate coming, no pass for a second: yes",
+		Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+	ns.EnemyNPCRank = function() return nil end
+	Check("wake: elite words, a plate not an elite's coming: no (2026-12-06; old: yes)",
+		not Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+	Check("wake: elite words, a plate going, no elite near: no (2026-12-06)",
+		not Wakes("NAME_PLATE_UNIT_REMOVED", "nameplate7"))
+	ns.ElitesNearAny = function() return true end
+	Check("wake: elite words, a plate going with an elite near: yes", Wakes("NAME_PLATE_UNIT_REMOVED", "nameplate7"))
+	ns.perfOld = { eliteWake = true }
+	Check("wake: elite words, the old way: any plate coming: yes", Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+	ns.perfOld = nil
+	ns.EnemyNPCRank, ns.ElitesNearAny = rank, near
 	ns.factsUsed = {}
 	if duels then
 		duels.watching = true
-		local scanAt = duels.scanAt
+		local scanAt, isPlayer, fighting = duels.scanAt, _G.UnitIsPlayer, _G.UnitAffectingCombat
+		local player, inFight = true, true
+		_G.UnitIsPlayer = function() return player end
+		_G.UnitAffectingCombat = function() return inFight end
 		duels.scanAt = now - 1
-		Check("wake: Duel Vision watching, its scan due: yes", Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+		Check("wake: Duel Vision's scan due, a player in a fight coming: yes", Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+		inFight = false
+		Check("wake: Duel Vision's scan due, a player out of a fight coming: no (2026-12-06; old: yes)",
+			not Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+		player = false
+		Check("wake: Duel Vision's scan due, an NPC coming: no", not Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+		Check("wake: Duel Vision's scan due, a plate going, no duel shown: no",
+			not Wakes("NAME_PLATE_UNIT_REMOVED", "nameplate7"))
+		local secret, isSecret = {}, _G.issecretvalue
+		_G.issecretvalue = function(v) return v == secret or (isSecret and isSecret(v)) or false end
+		_G.UnitIsPlayer = function() return secret end
+		inFight = true
+		Check("wake: Duel Vision's scan due, the game won't say a player, in a fight: yes",
+			Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+		inFight = false
+		Check("wake: Duel Vision's scan due, the game won't say a player, out of a fight: no (the scan wants a fight)",
+			not Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+		_G.UnitAffectingCombat = function() return secret end
+		Check("wake: Duel Vision's scan due, the game won't say a fight either: yes",
+			Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+		_G.UnitAffectingCombat = function() return inFight end
+		_G.issecretvalue = isSecret
+		_G.UnitIsPlayer = function() return false end
+		ns.perfOld = { duelWake = true }
+		Check("wake: Duel Vision's scan due, the old way: any plate: yes", Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
+		ns.perfOld = nil
 		duels.scanAt = now + 1
+		player, inFight = true, true
+		_G.UnitIsPlayer = function() return player end
 		Check("wake: Duel Vision watching, its scan not due: no", not Wakes("NAME_PLATE_UNIT_ADDED", "nameplate7"))
-		duels.scanAt = scanAt
+		duels.scanAt, _G.UnitIsPlayer, _G.UnitAffectingCombat = scanAt, isPlayer, fighting
 	end
 	Check("wake: another event (your target changed): yes", Wakes("PLAYER_TARGET_CHANGED"))
 	ns.factsUsed, ns.hoverState.used, ns.plates.passAt = saved.used, saved.hover, saved.passAt
 	if duels then duels.watching = saved.watching end
 	ns.plates.HoverWanted, ns.plates.HoverNameWanted = saved.HW, saved.HNW
 	_G.UnitIsUnit, namePlates.GetNamePlateForUnit = saved.isUnit, saved.forUnit
+end
+
+-- Round 2 (2026-12-06), each limit between the old ways' number and the new (both printed: SIM_OLD=1).
+local reads = bench.count.reads or {}
+local pc = bench.count.profileCounts or {}
+print(("%s: the tick's whole body %.1f a second, the fades stepped alone %.1f; woken by Duel Vision's scan %.2f a "
+	.. "second; plate lists %.1f a second; UnitGUID %.0f, UnitName %.0f, UnitIsUnit %.0f, UnitClassification %.0f, "
+	.. "InCombatLockdown %.0f, UnitAffectingCombat %.0f a second; full plates passes %.2f a second"):format(
+	simOld and "OLD ways" or "now", tickBodies / seconds, fadeSteps / seconds,
+	(pc["plates woken by: duel scan due"] or 0) / seconds, (reads["C_NamePlate.GetNamePlates"] or 0) / seconds,
+	(reads.UnitGUID or 0) / seconds, (reads.UnitName or 0) / seconds, (reads.UnitIsUnit or 0) / seconds,
+	(reads.UnitClassification or 0) / seconds, (reads.InCombatLockdown or 0) / seconds,
+	(reads.UnitAffectingCombat or 0) / seconds, fullPasses / seconds))
+if not simOld then
+	Check("tick: the frames' fades stepped alone while only they move (old: the whole tick each frame)",
+		fadeSteps > 0, ("%d steps"):format(fadeSteps))
+	Check("tick: its whole body under 22 a second turning (old ~28)", tickBodies / seconds < 22,
+		("%.1f a second"):format(tickBodies / seconds))
+	Check("plates pass: Duel Vision's scan wakes it under 2 a second (old ~22: every plate coming or going)",
+		(pc["plates woken by: duel scan due"] or 0) / seconds < 2,
+		("%.2f a second"):format((pc["plates woken by: duel scan due"] or 0) / seconds))
+	Check("plates pass: under 2.8 full runs a second turning (old 3.3 here)", fullPasses / seconds < 2.8,
+		("%.2f a second"):format(fullPasses / seconds))
+	Check("plate lists: under 8 a second turning (old 12.6: each quest icon look its own)",
+		(reads["C_NamePlate.GetNamePlates"] or 0) / seconds < 8,
+		("%.1f a second"):format((reads["C_NamePlate.GetNamePlates"] or 0) / seconds))
+end
+-- The minimap fades the same either way: its alpha each frame, printed for the two ways to set side by side
+-- (a digest: count, sum, the alphas it went through).
+do
+	local sum, distinct, seen = 0, 0, {}
+	for _, a in ipairs(minimapAlphas) do
+		sum = sum + a
+		local key = ("%.2f"):format(a)
+		if not seen[key] then seen[key], distinct = true, distinct + 1 end
+	end
+	print(("minimap alpha: %d frames, mean %.4f, %d alphas, last %.2f; its fades: %s"):format(#minimapAlphas,
+		sum / math.max(#minimapAlphas, 1), distinct, minimapAlphas[#minimapAlphas] or -1, table.concat(fadeRuns, ", ")))
 end
 
 -- Errors on the bench (the stand-in's GetFontString among them, EmoteVision.lua:1616).
