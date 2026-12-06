@@ -460,6 +460,7 @@ end
 -- once, any last bit of the game's own zoom left to go happened in a frame:
 -- a hop). restoreNow: at once (you're zooming yourself).
 local ZOOM_RELEASE_TIME = 1.5
+local ZOOM_RELEASE_CHANGE = 0.15 -- (the ease back's step: changes smaller than this share aren't sent)
 local function LogZoomStop(why, speedText)
 	local zoom = GetCameraZoom()
 	ZoomLog(("stopped (%s) at %.1f yards, on the way %.1f -> %.1f (%.1f of %.1f sec): %d commands asking %+.1f yards, camera moved %+.1f; speed %s"):format(
@@ -511,8 +512,17 @@ local function StepZoomRelease(elapsed)
 		RestoreSpeed(ZOOM_CVAR)
 		return
 	end
-	-- (Geometric, so it creeps up from the crawl rather than leaping.)
-	ns.SetHeldSpeed(WHO, ZOOM_CVAR, release.from * (release.to / release.from) ^ (f * f))
+	-- (Geometric, so it creeps up from the crawl rather than leaping. Sent
+	-- past a 15% change only, as the camera scripts' ease back: each write
+	-- costs the game ~0.7 ms, and every frame was ~110 writes an ease back,
+	-- /perf 2026-12-06. ns.perfOld.questZoomRelease: every frame, as before.)
+	local speed = release.from * (release.to / release.from) ^ (f * f)
+	if release.sent and math.abs(speed - release.sent) <= release.sent * ZOOM_RELEASE_CHANGE
+		and not (ns.perfOld and ns.perfOld.questZoomRelease) then
+		return
+	end
+	release.sent = speed
+	ns.SetHeldSpeed(WHO, ZOOM_CVAR, speed)
 end
 
 -- You zoomed while ours zooms (or its speed eases back). The game takes your

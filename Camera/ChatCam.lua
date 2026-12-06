@@ -279,7 +279,9 @@ local function Note(text)
 	end
 end
 
--- The debug log (/cine chatcam debug to switch it off): as much as can be
+-- The debug log (/cine chatcam debug to switch it on; off by default since
+-- 2026-12-06, /perf: on, it walked every bubble's frames 4 times a second,
+-- read the plates every second and saved up to 40000 lines): as much as can be
 -- read about every bubble, the nameplates and the camera through each
 -- conversation, saved (ns.db.chatCamDebug) for reading after a /reload, so
 -- one run answers as much as it can (setting up a scene to test takes a
@@ -997,7 +999,7 @@ end
 -- Each frame while it's at work: the bubbles and camera every DEBUG_EVERY,
 -- the plates every DEBUG_PLATES_EVERY.
 local function DebugTick(now)
-	if not debugLog.started or ns.db.chatCamDebugOff then
+	if not debugLog.started or not ns.db.chatCamDebugOn then
 		return
 	end
 	if now >= debugLog.nextAt then
@@ -1017,7 +1019,9 @@ end
 -- A line heard (whether Chat Cam takes it or not, and why not): starts the
 -- log, once after each login or /reload.
 local function DebugLine(event, text, name, guid, ignored)
-	if ns.db.chatCamDebugOff then
+	if not ns.db.chatCamDebugOn then
+		-- (A log saved while it was on by default: let go of, with the old key.)
+		ns.db.chatCamDebug, ns.db.chatCamDebugOff = nil, nil
 		return
 	end
 	if not debugLog.started then
@@ -1784,8 +1788,8 @@ function ns.ChatCamCommand(arg)
 		end
 		return
 	elseif arg == "debug" then
-		ns.db.chatCamDebugOff = not ns.db.chatCamDebugOff or nil
-		Say("debug log of bubbles, plates and the camera: " .. (ns.db.chatCamDebugOff and "off" or "on")
+		ns.db.chatCamDebugOn = not ns.db.chatCamDebugOn or nil
+		Say("debug log of bubbles, plates and the camera: " .. (ns.db.chatCamDebugOn and "on" or "off")
 			.. " (/reload afterwards to save it)", true)
 		return
 	elseif arg == "flip" then

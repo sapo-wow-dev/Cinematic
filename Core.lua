@@ -3557,6 +3557,29 @@ function ns.NoteOwnSpeed(cvar, value)
 	if ns.db and ns.db.ownSpeeds and cvar:find("Speed$") then
 		ns.db.ownSpeeds[cvar] = tonumber(value)
 	end
+	ns.NoteOwnCameraWrite(cvar, value)
+end
+
+-- Our own camera writes (the cameras' speeds, the Shoulder Cam's offset and
+-- turn strengths), so the CVAR_UPDATE each one sends doesn't wake what waits
+-- on the player's settings: the update tick's second half, the director, the
+-- Shoulder Cam's self select and its resting driver. A camera at work writes
+-- many a second (the run camera ~23, a Shoulder Cam turn two a frame), and
+-- each woke them all (/perf 2026-12-06). Told apart by value: the setting
+-- still holding what we last wrote is ours, so a change from anyone else (the
+-- player, another addon) still wakes them, whether the event comes inside
+-- SetCVar or after. (ns.perfOld.ownCameraWake: every one wakes them, as before.)
+local ownCameraWrites = {} -- (lower-cased name -> the value we last wrote, as text)
+function ns.NoteOwnCameraWrite(cvar, value)
+	if type(cvar) == "string" then ownCameraWrites[cvar:lower()] = tostring(value) end
+end
+function ns.IsOwnCameraWrite(name)
+	if type(name) ~= "string" or (ns.perfOld and ns.perfOld.ownCameraWake) then return false end
+	local mine = ownCameraWrites[name:lower()]
+	if mine == nil then return false end
+	local ok, now = pcall(GetCVar, name)
+	if not ok or now == nil then return false end
+	return now == mine or (tonumber(now) ~= nil and tonumber(now) == tonumber(mine))
 end
 
 -- (A write of the value it has already: not sent, 2026-12-03 spike hunt. At
@@ -5634,7 +5657,9 @@ do
 		"PLAYER_FLAGS_CHANGED" }
 	for _, event in ipairs(WAKE) do pcall(watch.RegisterEvent, watch, event) end
 	pcall(watch.RegisterUnitEvent, watch, "UNIT_FLAGS", "player")
-	watch:SetScript("OnEvent", function(_, event)
+	watch:SetScript("OnEvent", function(_, event, name)
+		-- (A camera's own write: nothing the tick goes by. ns.IsOwnCameraWrite.)
+		if event == "CVAR_UPDATE" and ns.IsOwnCameraWrite(name) then return end
 		idleTick.rest.dirty = true
 		if sleep.on then idleTick.Resume(event) end
 	end)

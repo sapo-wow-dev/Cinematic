@@ -913,6 +913,7 @@ local function Write(yours, cvar, value, quiet)
 			FlushGlides(true)
 			ns.Log("cvar", ("Shoulder Cam: %s %s -> %s"):format(cvar, now, value))
 		end
+		if ns.NoteOwnCameraWrite then ns.NoteOwnCameraWrite(cvar, value) end
 		SetCVar(cvar, value)
 		if cvar == OFFSET_CVAR then drive.written = GetCVar(cvar) end
 	end
@@ -1079,8 +1080,21 @@ local function TalkingToLiving()
 	return true
 end
 
-local function SetTalkShare(yours, share)
+-- The turns' strengths go in TURN_STEPS steps, not every frame's: at 3
+-- decimals nearly every frame of a 3 s ease was a new value, two settings a
+-- frame (~360 writes a turn), each a SetCVar with a console line and the
+-- game's CVAR_UPDATE listeners (/perf 2026-12-06). A strength is how hard the
+-- game turns the view, not where it is: a step changes the pace, not the
+-- view. 0 and 1 stay exact. (ns.perfOld.shoulderTurnSteps: every frame.)
+-- (On ns, not a local: this file's at the 200 locals cap.)
+function ns.ShoulderTurnStrength(share)
 	local k = share * share * (3 - 2 * share)
+	if ns.perfOld and ns.perfOld.shoulderTurnSteps then return k end
+	return math.floor(k * 20 + 0.5) / 20 -- (20 steps)
+end
+
+local function SetTalkShare(yours, share)
+	local k = ns.ShoulderTurnStrength(share)
 	Write(yours, talk.yawCVar, ("%.3f"):format(k * talk.yaw), true)
 	Write(yours, talk.pitchCVar, ("%.3f"):format(k * talk.pitch), true)
 end
@@ -2971,7 +2985,9 @@ do
 	stand.SELF_EVENTS = { "UNIT_PET", "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED",
 		"CVAR_UPDATE", "GROUP_ROSTER_UPDATE" }
 	stand.selfEvents = CreateFrame("Frame")
-	stand.selfEvents:SetScript("OnEvent", function(_, event)
+	stand.selfEvents:SetScript("OnEvent", function(_, event, name)
+		-- (A camera's own write: not a self-cast setting. ns.IsOwnCameraWrite.)
+		if event == "CVAR_UPDATE" and ns.IsOwnCameraWrite and ns.IsOwnCameraWrite(name) then return end
 		stand.Soon(event, event == "GROUP_ROSTER_UPDATE")
 	end)
 	function stand.HookFrames()
@@ -3061,7 +3077,7 @@ local function AimOn()
 end
 
 local function SetAimShare(yours, share)
-	local k = share * share * (3 - 2 * share)
+	local k = ns.ShoulderTurnStrength(share)
 	Write(yours, aim.yawCVar, ("%.3f"):format(k * aim.yaw), true)
 	Write(yours, aim.pitchCVar, ("%.3f"):format(k * aim.pitch), true)
 end
@@ -4862,9 +4878,10 @@ events:SetScript("OnEvent", function(_, event, name)
 		if type(name) == "string" and WAKE_CVARS[name:lower()] then
 			if name:lower() == "camerafov" then sizes.view = nil end
 			Wake()
-		elseif drive.asleep then
+		elseif drive.asleep and not (ns.IsOwnCameraWrite and ns.IsOwnCameraWrite(name)) then
 			-- (Resting on its timer: any other setting (the zoom's limits)
-			-- brings the rest frame's zoom look back. 2026-12-03.)
+			-- brings the rest frame's zoom look back. 2026-12-03. A camera's
+			-- own speed write doesn't, 2026-12-06.)
 			drive.Rouse("a setting")
 		end
 		return

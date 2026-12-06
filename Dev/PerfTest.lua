@@ -101,7 +101,15 @@
 --                 rest fix turned back, as reststill): runs, timer steps and
 --                 decisions a second, every start and every frame awake by
 --                 why, stray runs, what kept the orbit awake
---  chathover      the Copy chat button on a real hover (you rest the mouse
+--  camwrites      the cameras' setting writes (/perf 2026-12-06), standing
+--                 still: one write's cost (ms) for a turn speed, the zoom
+--                 speed and (Shoulder Cam on) a turn strength, each as
+--                 someone else's and as ours; then the run camera played 12 s
+--                 with the day's fixes turned back (ns.perfOld.scriptMinStep,
+--                 .ownCameraWake) and 12 s as they are, recorded: writes a
+--                 second by setting, our ms a frame, the update tick's second
+--                 half's runs and the director's wakes a second
+--  chathover     the Copy chat button on a real hover (you rest the mouse
 --                 on chat, then move off): asleep before, shown on the
 --                 hover, gone and asleep again within 4 s after
 --  hoverprobe     the mouse's hover path in CineMode, the cursor stood in:
@@ -5083,6 +5091,121 @@ ns.TestKit.Define({
 				for _, m in pairs(res) do
 					r:Verdict(m.stray == 0 and m.balanced, ("%s: every guard run rested or was counted awake by why, no stray "
 						.. "runs (stray %d)"):format(m.label, m.stray))
+				end
+			end },
+		-- The cameras' setting writes, /perf 2026-12-06 (card
+		-- Tools/audits/2026-12-06-camera-writes.md; offline
+		-- Tools/offline/camwrites.lua). Each SetCVar costs the game, and each
+		-- of ours woke the update tick's second half, the director, the
+		-- Shoulder Cam's self select and its resting driver. Here: a write's
+		-- cost by kind, as someone else's (ours wake) and as ours (noted:
+		-- skipped); then the run camera old against new.
+		{ key = "camwrites", title = "the cameras' setting writes: a write's cost, the run camera old against new",
+			seconds = 45, handsOff = true, say = "Stand still out of a fight, mouse and keys untouched; about 40 s.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not (ns.PlayCameraScript and ns.CameraScriptToPlay and ns.StopCameraScript and ns.IsOwnCameraWrite) then
+					return r:Skip("the camera scripts or ns.IsOwnCameraWrite aren't here (Cameras left out, or an older copy)")
+				end
+				r:Log(("CineMode %s, Shoulder Cam %s, director live %s"):format(tostring(ns.lastCinematic),
+					tostring(ns.db.shoulderCam), tostring(ns.DirectorLive and ns.DirectorLive())))
+				r:Prompt("Hands off: standing still about 40 s (the camera moves by itself).", nil, 45, nil, true)
+				-- 1. One write's cost: 20 writes between yours and yours + a step,
+				-- then yours put back. Noted as ours: our listeners skip it.
+				local costs = {}
+				local function WriteCost(cvar, step, ours)
+					local yours = GetCVar(cvar)
+					if yours == nil or tonumber(yours) == nil then return nil end
+					local other = ("%.3f"):format(tonumber(yours) + step)
+					local total, worst = 0, 0
+					for i = 1, 20 do
+						local value = i % 2 == 1 and other or yours
+						if ours then ns.NoteOwnCameraWrite(cvar, value) end
+						local t = debugprofilestop()
+						SetCVar(cvar, value)
+						local ms = debugprofilestop() - t
+						total, worst = total + ms, math.max(worst, ms)
+					end
+					SetCVar(cvar, yours)
+					return total / 20, worst
+				end
+				local kinds = { { "cameraYawMoveSpeed", 1, "a turn speed" }, { "cameraZoomSpeed", 1, "the zoom speed" } }
+				if ns.db.shoulderCam then
+					kinds[#kinds + 1] = { "test_cameraTargetFocusEnemyStrengthYaw", 0.05, "a Shoulder Cam turn strength" }
+				else
+					r:Log("Shoulder Cam off: its turn strength's write not timed (an experimental setting, written only with it on)")
+				end
+				for _, kind in ipairs(kinds) do
+					local theirs, theirsWorst = WriteCost(kind[1], kind[2], false)
+					r:Sleep(0.5)
+					local ours, oursWorst = WriteCost(kind[1], kind[2], true)
+					r:Sleep(0.5)
+					if theirs then
+						costs[kind[1]] = { theirs = theirs, ours = ours }
+						r:Log(("ANSWER a write of %s (%s): %.3f ms (worst %.2f) as someone else's, %.3f ms (worst %.2f) as ours"):format(
+							kind[3], kind[1], theirs, theirsWorst, ours or 0, oursWorst or 0))
+					else
+						r:Log(("%s: no number to write (%s)"):format(kind[1], tostring(GetCVar(kind[1]))))
+					end
+				end
+				-- 2. The run camera played, old and new, recorded.
+				local function Window(label, old)
+					ns.perfOld = old
+					local started, why = ns.PlayCameraScript(ns.CameraScriptToPlay("run"))
+					r:Sleep(1)
+					local playing = ns.PlayingCameraScript() ~= nil
+					r:Log(("%s: PlayCameraScript gave %s %s; playing after 1 s %s"):format(label, tostring(started),
+						tostring(why), tostring(playing)))
+					local before = ns.lastProfile
+					ns.StartProfile(17, true, false)
+					TurnStart()
+					r:Sleep(12)
+					local f = TurnStop(r, label)
+					local summary = StopQuiet(before) or {}
+					ns.StopCameraScript()
+					ns.perfOld = nil
+					r:Sleep(2) -- (the speeds put back)
+					if not (f and playing) then
+						r:Log(label .. ": the run camera didn't play (" .. tostring(playing) .. ")")
+						return nil
+					end
+					local fps = summary.fps or f.fps
+					local counts = {}
+					f.restRuns, f.directorWakes = 0, 0
+					for name, perFrame in pairs(summary.counts or {}) do
+						if name:find("^tick rest ran: ") then f.restRuns = f.restRuns + perFrame * fps end
+						if name:find("^loop woke: Camera director") or name:find("^director awake: ") then
+							f.directorWakes = f.directorWakes + perFrame * fps
+						end
+						if name:find("^tick rest ran: ") or name:find("^loop woke: ") or name:find("^director awake: ") then
+							counts[#counts + 1] = ("%s %.1f/s"):format(name, perFrame * fps)
+						end
+					end
+					table.sort(counts)
+					for _, line in ipairs(counts) do r:Log("    recorded: " .. line) end
+					r:Log(("ANSWER %s: speed writes %.1f a second, our %.3f ms a frame, the tick's second half %.1f runs a "
+						.. "second, the director woken or awake %.1f a second"):format(label, f.cvars, f.ours, f.restRuns,
+						f.directorWakes))
+					return f
+				end
+				local old = Window("run camera, old (5% alone, every write wakes)", { scriptMinStep = true, ownCameraWake = true })
+				local new = Window("run camera, new", nil)
+				local client, build = Client()
+				Save({ step = "camwrites", label = "the cameras' setting writes", at = time(), client = client, build = build,
+					costs = costs, old = old, new = new })
+				if old and new then
+					r:Log(("ANSWER run camera old -> new: writes %.1f -> %.1f a second, ours %.3f -> %.3f ms a frame, the tick's "
+						.. "second half %.1f -> %.1f runs a second"):format(old.cvars, new.cvars, old.ours, new.ours, old.restRuns,
+						new.restRuns))
+					r:Verdict(new.cvars < old.cvars, ("the run camera writes less (%.1f a second, was %.1f)"):format(new.cvars,
+						old.cvars))
+					r:Verdict(new.restRuns <= old.restRuns, ("the tick's second half runs no more (%.1f a second, was %.1f)"):format(
+						new.restRuns, old.restRuns))
+				else
+					r:Fail("a window didn't play the run camera: nothing compared")
 				end
 			end },
 		-- The profiler's "(not timed)", 2026-12-03 (Modules.lua ns.TimedFile: a

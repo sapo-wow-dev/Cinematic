@@ -37,6 +37,11 @@ local MIN_SPEED = 1         -- degrees a second: the slowest a move goes (its en
 local CHANGE = 0.05         -- speed setting changes smaller than this share aren't sent (each
                             -- write costs the game ~0.7 ms: 2% had 20 a second; the moves'
                             -- distances stay exact, as they add up the speed sent)
+                            -- ...and none smaller than 1 (the turn's write, below; not a local:
+                            -- this file's at the 200 locals cap): near the bottom 5% is tiny (1.11,
+                            -- 1.29, 1.48...: a sway's ends sent ~40 writes in 0.3 s, ~23 a second for
+                            -- the run camera, /perf 2026-12-06); the game's low settings are coarse
+                            -- anyway (forever.moveview.low-speed-coarse). ns.perfOld.scriptMinStep: 5% only.
 local PRIME_TIME = 0.2      -- seconds the lowest setting goes in before a move starts...
 local PRIME_SHARE = 0.001   -- ...creeping meanwhile at this share of it (see FLYBY.PRIME_SHARE)
 local RESTORE_DELAY = 0.3   -- seconds after a move stops before your speed setting comes back
@@ -1892,7 +1897,8 @@ local function StepMove(m, elapsed)
 		Send(Command(m) .. "Start", m.share)
 		m.sent = MIN_SETTING
 		Resend(m)
-	elseif math.abs(setting - m.sent) > m.sent * CHANGE then
+	elseif math.abs(setting - m.sent) > m.sent * CHANGE
+		and (math.abs(setting - m.sent) >= 1 or (ns.perfOld and ns.perfOld.scriptMinStep)) then -- (the least step)
 		ns.SetHeldSpeed(m.who, m.cvar, setting)
 		m.sent = setting
 	end

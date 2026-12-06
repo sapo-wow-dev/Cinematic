@@ -473,11 +473,14 @@ if ns.OnCalmEnd then
 	ns.OnCalmEnd(function() if ns.DirectorLive() then ns.WakeDirector("Calm Timer over") end end)
 end
 local sleepEvents = CreateFrame("Frame")
-sleepEvents:SetScript("OnEvent", function(_, event)
+sleepEvents:SetScript("OnEvent", function(_, event, name)
 	if event == "ADDON_LOADED" then
 		HookWindows()
 		return
 	end
+	-- (A camera's own write (a speed, the Shoulder Cam's): not the pad's, no
+	-- rouse. ns.IsOwnCameraWrite, Core.lua.)
+	if event == "CVAR_UPDATE" and ns.IsOwnCameraWrite and ns.IsOwnCameraWrite(name) then return end
 	local padOnly = event == "CVAR_UPDATE" or event:find("^GAME_PAD") ~= nil
 	if padOnly then sleep.padAt = -math.huge end
 	if wakeNow[event] then
