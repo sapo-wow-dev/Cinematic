@@ -1814,9 +1814,10 @@ end
 -- groups: { title ("": no heading), entries, band = its band page's id (an
 -- Open » link at the heading's right), sub = true (a group inside a band,
 -- the Style hub's: a smaller heading) } each, in order; empty ones left out.
--- entries: { label, texture, note, open (the page a click opens), tabs
--- ({ label, page } each, as chips), state (true on, false off, nil: no
--- switch) } each. The card opens its page; each chip its tab.
+-- entries: { label, texture, note (its hover tip), open (the page a click
+-- opens), tabs ({ label, page, own } each: that page's tabs; only own ones,
+-- pages with no tab drawn there, as chips on the card's line), state (true
+-- on, false off, nil: no switch) } each. The card opens its page, a chip its.
 -- opts.dots: filled with each card's dot, by the page it opens (painted
 -- again by the caller's Refresh); opts.control(card, entry): a frame of the
 -- caller's at the card's top right in the dot's place (the Cinematic page's
@@ -1830,16 +1831,19 @@ end
 ns.HUB_DOTS = { [true] = "Interface\\COMMON\\Indicator-Green", [false] = "Interface\\COMMON\\Indicator-Red" }
 function ns.MakeCardList(parent, groups, width, opts)
 	local L = ns.L
-	-- (Sizes: the picture at the left, the name and note right of it.)
+	-- (Sizes: the picture at the left, the name right of it.)
 	local PAD, PICTURE = 8, 28
 	local TEXT_X = PAD + PICTURE + 10
-	local CHIP_H, CHIP_GAP, CHIP_ROW = 18, 5, 22
 	local GAP, GROUP_GAP, SUB_GAP, HEAD_GAP = 4, 16, 10, 6 -- (cards apart; groups; a heading over its cards)
 	local function Edge(frame, r, g, b)
 		local edges = ns.MakeStyleEdges(frame)
 		function frame.SetEdge(_, er, eg, eb) ns.DressStyleEdges(edges, 1, er, eg, eb, 1) end
 		frame:SetEdge(r, g, b)
 	end
+	-- (A chip: a page with no tab of its own on the page the card opens, only
+	-- its line in the left list: Loaded's Find frames, Not running, Support
+	-- files, the user's "Keep Loaded's chips", 2026-12-06.)
+	local CHIP_GAP = 5
 	local function Chip(card, text, page)
 		local chip = CreateFrame("Button", nil, card)
 		local back = chip:CreateTexture(nil, "BACKGROUND")
@@ -1874,8 +1878,23 @@ function ns.MakeCardList(parent, groups, width, opts)
 		local glow = card:CreateTexture(nil, "HIGHLIGHT")
 		glow:SetAllPoints()
 		glow:SetColorTexture(1, 0.82, 0, 0.05)
-		card:SetScript("OnEnter", function(self) self:SetEdge(0.85, 0.7, 0.2) end)
-		card:SetScript("OnLeave", function(self) self:SetEdge(0.28, 0.25, 0.2) end)
+		-- (Its note: a tip on hover, not a line under the name, 2026-12-06, the
+		-- user on the Cinematic page: "i feel like its overwhelming". One line
+		-- a card, its switch at the right; made only as it's hovered.)
+		card:SetScript("OnEnter", function(self)
+			self:SetEdge(0.85, 0.7, 0.2)
+			local tip = self.entry.note
+			if tip and tip ~= "" then
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(self.entry.label, 1, 0.82, 0)
+				GameTooltip:AddLine(tip, 1, 1, 1, true)
+				GameTooltip:Show()
+			end
+		end)
+		card:SetScript("OnLeave", function(self)
+			self:SetEdge(0.28, 0.25, 0.2)
+			if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+		end)
 		card:SetScript("OnClick", function() ns.OpenOptions(entry.open) end)
 		card.entry = entry
 		local picture = card:CreateTexture(nil, "ARTWORK")
@@ -1898,56 +1917,33 @@ function ns.MakeCardList(parent, groups, width, opts)
 			if opts and opts.dots and entry.open then opts.dots[entry.open] = mark end
 		end
 		card.dot, card.control = not control and mark or nil, control
+		-- (One line a card, 2026-12-06, the user: "i feel like its
+		-- overwhelming", then "can we do this for all the pages". The name
+		-- level with the picture's middle, the switch or dot at the right; no
+		-- note line (the hover tip, above). Chips only for tabs marked own (a
+		-- page not drawn as a tab where the card leads, Loaded's three), on
+		-- the same line, ending left of the switch; every other tab is drawn
+		-- on the page the card opens. entry.tabs kept whole, for the checks.)
 		local right = PAD + (mark and math.ceil(mark:GetWidth()) + 10 or 0)
-		local hasNote = (entry.note or "") ~= ""
-		local note
-		if hasNote then
-			note = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-			note:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
-			note:SetWidth(cardW - TEXT_X - right)
-			note:SetJustifyH("LEFT")
-			note:SetText(entry.note)
-			note:SetTextColor(0.62, 0.6, 0.56)
-		end
-		card.note = note
-		-- (Its tabs as chips: on the name's line, ending left of the dot, where
-		-- they fit beside the name; else in rows under the note.)
-		local chips, total = {}, 0
-		for _, tab in ipairs(entry.tabs or {}) do
-			local chip = Chip(card, tab[1], tab[2])
-			chips[#chips + 1] = chip
-			total = total + chip:GetWidth() + (#chips > 1 and CHIP_GAP or 0)
+		local mid = PAD + PICTURE / 2
+		local chips = {}
+		local x = cardW - right
+		for i = #(entry.tabs or {}), 1, -1 do
+			local tab = entry.tabs[i]
+			if tab.own then
+				local chip = Chip(card, tab[1], tab[2])
+				x = x - chip:GetWidth()
+				chip:SetPoint("LEFT", card, "TOPLEFT", x, -mid)
+				x = x - CHIP_GAP
+				table.insert(chips, 1, chip)
+			end
 		end
 		card.chips = chips
-		local nameH = name:GetStringHeight() or 12
-		local lineEnd = cardW - right
-		local inline = #chips > 0 and TEXT_X + math.ceil(name:GetStringWidth() or 0) + 16 + total <= lineEnd
-		-- (No note nor chips under it: its name level with the picture's
-		-- middle, not hanging at the top over empty room.)
-		local alone = not hasNote and (#chips == 0 or inline)
-		local mid = alone and PAD + PICTURE / 2 or PAD + 1 + nameH / 2
-		if alone then
-			name:SetPoint("LEFT", card, "TOPLEFT", TEXT_X, -mid)
-		else
-			name:SetPoint("TOPLEFT", card, "TOPLEFT", TEXT_X, -PAD - 1)
-		end
-		local bottom = PAD + 1 + nameH + (hasNote and 3 + (note:GetStringHeight() or 10) or 0)
-		if inline then
-			local x = lineEnd
-			for i = #chips, 1, -1 do
-				x = x - chips[i]:GetWidth()
-				chips[i]:SetPoint("LEFT", card, "TOPLEFT", x, -mid)
-				x = x - CHIP_GAP
-			end
-		elseif #chips > 0 then
-			local top, x, rows = bottom + 6, TEXT_X, 1
-			for _, chip in ipairs(chips) do
-				if x > TEXT_X and x + chip:GetWidth() > cardW - PAD then x, rows = TEXT_X, rows + 1 end
-				chip:SetPoint("TOPLEFT", card, "TOPLEFT", x, -top - (rows - 1) * CHIP_ROW)
-				x = x + chip:GetWidth() + CHIP_GAP
-			end
-			bottom = top + (rows - 1) * CHIP_ROW + CHIP_H
-		end
+		name:SetPoint("LEFT", card, "TOPLEFT", TEXT_X, -mid)
+		name:SetPoint("RIGHT", card, "TOPLEFT", math.max(TEXT_X + 40, x - 6), -mid)
+		name:SetJustifyH("LEFT")
+		name:SetWordWrap(false)
+		local bottom = PAD + PICTURE
 		if mark then mark:SetPoint("RIGHT", card, "TOPRIGHT", -PAD, -mid) end
 		-- (Its own height, kept for the checks: never set to another's.)
 		card.natural = math.max(PICTURE + PAD * 2, math.ceil(bottom) + PAD)

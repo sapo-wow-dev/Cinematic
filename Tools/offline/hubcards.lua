@@ -75,6 +75,7 @@ local function ChipsOpen(label, entries)
 		end
 	end
 end
+local ONE_LINE = 44 -- (StylePages.lua's picture, 28, and its room, 8, over and under)
 -- No holes and no stretched card (2026-12-06, the user on Visions General:
 -- "theres a lot of gaps on this page", and stretching was turned down): each
 -- heading and card the list's width, each card its own height, each the
@@ -100,6 +101,17 @@ local function Layout(label, holder)
 	end
 	for _, card in ipairs(holder.cards or {}) do
 		if not inPlace[card] then bad[#bad + 1] = "a card not laid out: " .. tostring(card.entry.open) end
+		-- (One line a card, 2026-12-06, the user: "i feel like its
+		-- overwhelming": its picture's height, no note line, a chip only for
+		-- each own tab ("Keep Loaded's chips").)
+		local own = 0
+		for _, tab in ipairs(card.entry.tabs or {}) do
+			if tab.own then own = own + 1 end
+		end
+		if card.natural ~= ONE_LINE or #(card.chips or {}) ~= own or card.note then
+			bad[#bad + 1] = ("%s not one line: %s tall, %d chips of %d own"):format(tostring(card.entry.open),
+				tostring(card.natural), #(card.chips or {}), own)
+		end
 	end
 	Check(#placed > 0 and #bad == 0, ("%s: %d cards, one a row, no holes, none stretched%s"):format(label,
 		#(holder.cards or {}), #bad == 0 and "" or (": " .. table.concat(bad, "; "))))
@@ -203,14 +215,24 @@ Check(styleLines == 0, ("Style: one short line, no line a look (%d)"):format(sty
 
 -- Addons' Loaded card: its page's other icons as chips, as the left list has
 -- them (2026-12-06, the user: "Yes, add them"), each opening its own part.
-local loadedChips = {}
-for _, entry in ipairs(Carded(made.Addons)) do
-	if entry.open == "Advanced Frames" then
-		for _, chip in ipairs(entry.tabs or {}) do loadedChips[#loadedChips + 1] = chip[2] end
+-- (Still drawn when every other card lost its chips: "Keep Loaded's chips",
+-- 2026-12-06. The only cards with any.)
+local loadedChips, chipped = {}, {}
+for _, card in ipairs(made.Addons and made.Addons.cards or {}) do
+	if card.entry.open == "Advanced Frames" then
+		for _, chip in ipairs(card.chips or {}) do loadedChips[#loadedChips + 1] = chip.text:GetText() end
 	end
 end
-Check(table.concat(loadedChips, ",") == "Addon Find Frames,Addon Not Running,Addon Support Files",
-	"Addons: the Loaded card's chips Find frames, Not running, Support files: " .. table.concat(loadedChips, ","))
+Check(table.concat(loadedChips, ",") == table.concat({ L["Find frames"], L["Not running"], L["Support files"] }, ","),
+	"Addons: the Loaded card draws Find frames, Not running, Support files: " .. table.concat(loadedChips, ","))
+for key, holder in pairs(made) do
+	for _, card in ipairs(holder.cards or {}) do
+		if #(card.chips or {}) > 0 and card.entry.open ~= "Advanced Frames" then
+			chipped[#chipped + 1] = key .. ":" .. tostring(card.entry.open)
+		end
+	end
+end
+Check(#chipped == 0, "no other card draws chips: " .. (#chipped == 0 and "none" or table.concat(chipped, ", ")))
 
 -- The Addons hub opens on its General page now.
 local icons = ns.HubIcons("Addons")
@@ -243,6 +265,25 @@ if flipped then
 	visions.Refresh()
 	Check(dot:GetTexture() == before, "Visions: back as it was")
 	Check(made.Visions == visions, "Visions: the same cards, not made again")
+end
+
+-- A card's note: its hover tip now, not a line under its name.
+local tipped
+for _, card in ipairs(visions and visions.cards or {}) do
+	if not tipped and (card.entry.note or "") ~= "" then tipped = card end
+end
+Check(tipped ~= nil, "Visions General: a card with a note")
+if tipped then
+	local lines = {}
+	local AddLine, SetText, Show = GameTooltip.AddLine, GameTooltip.SetText, GameTooltip.Show
+	GameTooltip.SetText = function(_, text) lines[#lines + 1] = text end
+	GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+	GameTooltip.Show = function() end
+	tipped:GetScript("OnEnter")(tipped)
+	GameTooltip.AddLine, GameTooltip.SetText, GameTooltip.Show = AddLine, SetText, Show
+	Check(lines[1] == tipped.entry.label and lines[2] == tipped.entry.note,
+		("Visions General: %s's hover tip is its name and note: %s"):format(tostring(tipped.entry.open), table.concat(lines, " | ")))
+	tipped:GetScript("OnLeave")(tipped)
 end
 
 -- A heading's right-click turns its group's pages off, then on again (as the

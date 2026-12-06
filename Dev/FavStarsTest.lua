@@ -636,6 +636,25 @@ local function HubCards(r)
 		end
 		r:Verdict(#(holder.placed or {}) > 0 and #bad == 0, ("%s: %d cards, one a row, no holes, none stretched: %s"):format(
 			label, #holder.cards, #bad == 0 and "none" or table.concat(bad, "; ")))
+		-- (One line a card, 2026-12-06, the user: "i feel like its
+		-- overwhelming": the picture's height, no chips, the name whole on its
+		-- one line left of the switch, not cut.)
+		local tall, cut = {}, {}
+		for _, card in ipairs(holder.cards or {}) do
+			local own = 0 -- (chips only for own tabs: Loaded's, "Keep Loaded's chips")
+			for _, tab in ipairs(card.entry.tabs or {}) do
+				if tab.own then own = own + 1 end
+			end
+			if math.abs(card:GetHeight() - 44) > 0.5 or #(card.chips or {}) ~= own then
+				tall[#tall + 1] = ("%s %.0f"):format(tostring(card.entry.open), card:GetHeight())
+			end
+			local name = card.name
+			if name and (name:GetStringWidth() or 0) > (name:GetWidth() or 0) + 1 then
+				cut[#cut + 1] = ("%s %.0f of %.0f"):format(tostring(card.entry.label), name:GetStringWidth(), name:GetWidth())
+			end
+		end
+		r:Verdict(#tall == 0 and #cut == 0, ("%s: every card one line, its name whole: %s"):format(label,
+			(#tall == 0 and #cut == 0) and "all" or ("not one line " .. table.concat(tall, ", ") .. "; cut " .. table.concat(cut, ", "))))
 	end
 	-- (The cards a list draws: a band's heading over its groups, cards =
 	-- false, holds theirs for its right-click only.)
@@ -1062,10 +1081,11 @@ local function HubFold(r)
 	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
 end
 
--- Addons' Loaded card: its page's other parts as chips, as the left list has
--- them as lines (2026-12-06, the user: "Yes, add them"): Find frames, Not
--- running, Support files shown on it, inside it, overlapping nothing; the Not
--- running chip clicked (the one real action) opens that part, its line lit.
+-- Addons' Loaded card: one line, its chips Find frames, Not running, Support
+-- files kept on it (2026-12-06, the user: "Keep Loaded's chips", the one card
+-- with chips once the rest went to one line; qea58's shot showed Loaded draws
+-- no tabs for them). Each inside the card, on its line, left of its dot; the
+-- Not running chip clicked (the one real action) opens that part, its line lit.
 local function HubChips(r)
 	if not ns.OpenOptions then
 		return r:Skip("the settings' test calls aren't there (reload?)")
@@ -1075,32 +1095,31 @@ local function HubChips(r)
 	r:Sleep(0.6)
 	local holder = ns.hubCardsMade and ns.hubCardsMade.Addons
 	if not holder then return r:Fail("Addons General's cards not made") end
-	local L = ns.L
-	local want = { L["Find frames"], L["Not running"], L["Support files"] }
-	-- (Every shown chip under the cards by its words: StylePages' Chip keeps
-	-- them in chip.text, no button font string (q4290 found none).)
-	local found = {}
-	local function Walk(frame)
-		for _, child in ipairs({ frame:GetChildren() }) do
-			local words = child:IsVisible() and type(child.text) == "table" and child.text.GetText and child.text:GetText()
-			if words then found[words] = child end
-			Walk(child)
-		end
+	local card
+	for _, each in ipairs(holder.cards or {}) do
+		if each.entry.open == "Advanced Frames" then card = each end
 	end
-	Walk(holder)
-	local card = found[L["Not running"]] and found[L["Not running"]]:GetParent()
-	for _, text in ipairs(want) do
+	if not card then return r:Fail("no Loaded card on Addons General") end
+	local L = ns.L
+	r:Verdict(math.abs(card:GetHeight() - 44) < 0.5, ("the Loaded card one line: %.0f tall"):format(card:GetHeight()))
+	-- (Each chip by its words: StylePages' Chip keeps them in chip.text.)
+	local found = {}
+	for _, chip in ipairs(card.chips or {}) do found[chip.text:GetText()] = chip end
+	local nameRight = card.name and card.name:GetLeft() and (card.name:GetLeft() + (card.name:GetStringWidth() or 0))
+	for _, text in ipairs({ L["Find frames"], L["Not running"], L["Support files"] }) do
 		local chip = found[text]
-		local inside = chip and card and chip:GetParent() == card and chip:GetRight() and card:GetRight()
+		local inside = chip and chip:IsVisible() and chip:GetRight() and card:GetRight()
 			and chip:GetRight() <= card:GetRight() + 0.5 and chip:GetBottom() >= card:GetBottom() - 0.5
-		r:Verdict(inside and true or false, ("the Loaded card's %s chip shown inside it"):format(text))
+			and chip:GetTop() <= card:GetTop() + 0.5 and nameRight and chip:GetLeft() >= nameRight
+		r:Verdict(inside and true or false, ("the Loaded card's %s chip shown inside it, right of its name"):format(text))
 	end
 	-- (Its hits returned, not said: a verdict, q7d65 judged nothing.)
 	local hits = r:Overlaps(holder, panel)
 	r:Verdict(#hits == 0, "Addons' cards overlap nothing: " .. (#hits > 0 and table.concat(hits, "; ") or "none"))
 	local kitBox = ns.padTestBox
 	if kitBox then kitBox:Hide() end
-	r:Shot("Addons > General, the Loaded card with its chips", { behind = panel })
+	if _G.GameTooltip then _G.GameTooltip:Hide() end
+	r:Shot("Addons > General, the Loaded card one line with its three chips", { behind = panel })
 	if kitBox then kitBox:Show() end
 	local chip = found[L["Not running"]]
 	if chip then
@@ -1460,7 +1479,7 @@ ns.TestKit.Define({
 			handsOff = true, run = CameraTabs },
 		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Addons fold open in the left list, arrows on open lines only",
 			handsOff = true, run = HubFold },
-		{ key = "hubchips", title = "Addons' Loaded card has Find frames, Not running and Support files as chips",
+		{ key = "hubchips", title = "Addons' Loaded card one line, its Find frames, Not running and Support files chips kept",
 			handsOff = true, run = HubChips },
 		-- (Quality of Life left out (qea63: loadQoL false from loadparts runs): no
 		-- line or band to look at. Loaded for the next step, one Reload; put back at

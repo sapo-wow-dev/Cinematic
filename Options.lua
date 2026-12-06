@@ -5369,7 +5369,9 @@ do
 		for i = 2, tabs and #tabs or 0 do
 			local tab = tabs[i]
 			if tab.own and not tab.tabOf and byName[tab.name] then
-				list[#list + 1] = { L[tab.label or tab.name], tab.name }
+				-- (own: no tab on the page drawn for it, only its line: the
+				-- one kind of chip a card still draws, 2026-12-06.)
+				list[#list + 1] = { L[tab.label or tab.name], tab.name, own = true }
 			end
 		end
 		return list
@@ -18580,9 +18582,18 @@ do
 		end
 		return list, label
 	end
-	local function TabsOf(hubName, name)
+	-- (cardOf: the hub's pages that are cards. An own tab that's one of them
+	-- is no chip: Menus & Info's own tabs are the Interface hub's other icons,
+	-- each a card somewhere in the hub; Loaded's three are cards nowhere.)
+	local function TabsOf(hubName, name, cardOf)
 		local key = hubName == "UI Manager" and HUD_TABS[name]
-		if not key then return ns.HubTabsOf(hubName, name, true) end
+		if not key then
+			local list = ns.HubTabsOf(hubName, name, true)
+			for _, tab in ipairs(list) do
+				if tab.own and cardOf[tab[2]] then tab.own = nil end
+			end
+			return list
+		end
 		local chips = {}
 		for i, tab in ipairs(ns.ShowInTabs(key)) do
 			if i > 1 then chips[#chips + 1] = { tab[1], tab[2] } end
@@ -18606,6 +18617,8 @@ do
 		local only, onlySub = opts.only, opts.sub
 		local groups, byKey, loose = {}, {}, nil
 		local bandPages = ns.bandPages or {}
+		local cardOf = {}
+		for _, page in ipairs(pages) do cardOf[page.name] = true end
 		local function Link(id)
 			if bandPages[id] and id ~= opts.here then return id end
 		end
@@ -18643,7 +18656,7 @@ do
 				local label = page.label
 				if opts.first and label == L["General"] then label = hubLabel or label end
 				local entry = { label = label, texture = page.icon, open = page.name, note = NoteOf(hubName, page),
-					tabs = TabsOf(hubName, page.name) }
+					tabs = TabsOf(hubName, page.name, cardOf) }
 				-- (Off too: "a and false or nil" gave nil, no dot, 2026-11-16.)
 				if page.hasSwitch then entry.state = page.on and not page.held end
 				entries[#entries + 1] = entry
