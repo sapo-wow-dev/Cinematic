@@ -633,7 +633,9 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 				end
 				GameTooltip:AddLine(L["Opens the rule editor for more options than the dropdowns have."], 0.8, 0.8, 0.8, true)
 			elseif rule.grid then
-				local _, why = ns.ReadGridRule(text, rule.grid)
+				-- (Its second answer is the ticks when it reads, why not only when it doesn't.)
+				local isAlways, why = ns.ReadGridRule(text, rule.grid)
+				if isAlways ~= nil then why = nil end
 				GameTooltip:SetText(L["Back to the dropdowns"], 1, 1, 1)
 				GameTooltip:AddLine(why and (L["Can't: %s. Open the rule to change it."])
 					:format(why) or L["Puts the rule's words back in the dropdowns."], 0.8, 0.8, 0.8, true)

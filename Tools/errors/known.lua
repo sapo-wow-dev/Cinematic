@@ -941,6 +941,29 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
 [CinematicDev/UI/GridRows.lua]:409: in function <CinematicDev/UI/GridRows.lua:407>]],
     source = "pasted 2026-11-23 (Atmosphere test, Haze row's editor)",
   },
+  {
+    id = "grid-edit-tip-ticks-as-why",
+    status = "fixed",
+    title = "Grid row's edit button tip: bad argument to format (string expected, got table) on hover with a rule",
+    match = { all = { "GridRows.lua", "string expected, got table" } },
+    why = {
+      call = "L[\"Can't: %s. Open the rule to change it.\"]:format(why) in the edit button's OnEnter (UI/GridRows.lua ns.GridRow)",
+      caller = "ns.GridRow's edit button OnEnter, on a row with rule.grid and a rule set (\"Back to the dropdowns\" tip)",
+      path = "local _, why = ns.ReadGridRule(text, rule.grid) took the second answer as why not; ReadGridRule gives (always, ticked) when the rule reads and (nil, why) when not, so every hover on an enabled button (enabled only when the rule reads) formatted the ticked table",
+      rule = "Lua: string.format's %s takes strings and numbers only; a table is an error (offline 5.1 says #1 to 'format', the game '?')",
+      pattern = "a two-way return (value, extra) or (nil, why) read as `local _, why =` without checking the first is nil",
+    },
+    dont = "Don't read ns.ReadGridRule's second answer as why not unless its first is nil: `local isAlways, why = ...; if isAlways ~= nil then why = nil end`.",
+    check = { pattern = [[local\s+_\s*,\s*\w+\s*=\s*ns\.ReadGridRule\(]] },
+    fix = "2026-12-06: the tip keeps why only when the rule doesn't read. Tools/offline/gridedittip.lua hovers the real button, both clients",
+    seen = { "2026-12-06" },
+    example = [[17:05:04 x1  error  (CinematicDev)
+  Interface/AddOns/CinematicDev/UI/GridRows.lua:639: bad argument #1 to '?' (string expected, got table)
+      [C]: ?
+      [C]: in function '?'
+      [CinematicDev/UI/GridRows.lua]:639: in function <CinematicDev/UI/GridRows.lua:620>]],
+    source = "pasted 2026-12-06",
+  },
 
   -- Reload ---------------------------------------------------------------------
   {
