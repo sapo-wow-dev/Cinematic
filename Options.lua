@@ -3235,6 +3235,21 @@ do
 					end
 					local picked = CategoryOf(self, live)
 					if picked then pcall(menu.FoldBeforeClick, picked) end
+					menu.lineClicked = picked
+				end)
+				-- (After the game's click: the line's own page picked again, even
+				-- with the line picked already, menu.OpenLineDefault. PostClick, not
+				-- OnClick: the list sets each button's OnClick again as it lays its
+				-- lines out (Blizzard_CategoryList.lua's Initializer), so a hook on
+				-- it was gone by the next click (run q4b73); PostClick it never sets.)
+				button:HookScript("PostClick", function()
+					local picked = menu.lineClicked
+					menu.lineClicked = nil
+					-- (ns.testNoLinePage: Tools/offline/listclick.lua's control, the old way.)
+					if picked and menu.OpenLineDefault and not ns.testNoLinePage then
+						local ok, err = pcall(menu.OpenLineDefault, picked)
+						if not ok and ns.Log then ns.Log("error", "left list line page: " .. tostring(err)) end
+					end
 				end)
 			end
 			if isOurs and toggle and toggle:IsShown() then
@@ -5162,6 +5177,31 @@ do
 		end)
 		frame:Hide() -- (made shown, its OnShow would never come as the list shows it)
 		menu.Add(key, frame, label, parentKey)
+	end
+	-- A line clicked opens its page again (2026-12-06, the user: Addons >
+	-- Loaded, then Addons clicked, and Loaded stayed): after the game's own
+	-- click, the line's page picked: a hub's
+	-- own line its first icon, a band's or icon's line its target, each at the
+	-- tab last open under it (ns.LastHubTab), as its line's OnShow picks it
+	-- (menu.PaintArrows' PostClick hook, after the game's OnClick).
+	-- A hub's own line picked again showed whatever icon was picked last (its
+	-- OnShow picks the first only while none is). Per click, a walk of the
+	-- lines (~100), no tables.
+	function menu.OpenLineDefault(category)
+		for key, each in pairs(subpages) do
+			if each == category then
+				local line, tile = menu.lineFrames and menu.lineFrames[key], nil
+				if line then
+					tile = byName[line.target]
+				else
+					for _, hub in ipairs(HUBS) do
+						if hub.name == key and hub.tiles then tile = hub.tiles[1] end
+					end
+				end
+				if tile then Select(ns.LastHubTab(tile)) end
+				return tile
+			end
+		end
 	end
 	-- Lines in the left list under a hub (2026-11-16): one for each of its
 	-- bands (Combat..., Nameplates...), each icon's line under its band's, and

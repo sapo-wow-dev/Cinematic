@@ -80,18 +80,22 @@ local ns, wowStub = dofile("Tools/offline/load.lua")("forever", "CinematicDev.to
 			if not button then
 				button = CreateFrame("Button")
 				button.Toggle = CreateFrame("Button", nil, button)
-				button:SetScript("OnClick", function(self)
-					-- (the game's: OnCategorySelected > SettingsPanel:SelectCategory)
-					panel:SelectCategory(self.elementData.data.category)
-				end)
-				-- (A click: PreClick, then OnClick, as the game runs them.)
+				-- (A click: PreClick, OnClick, then PostClick, as the game runs them.)
 				button.Click = function(self)
-					local pre = self:GetScript("PreClick")
-					if pre then pre(self, "LeftButton", false) end
-					self:GetScript("OnClick")(self, "LeftButton", false)
+					for _, script in ipairs({ "PreClick", "OnClick", "PostClick" }) do
+						local fn = self:GetScript(script)
+						if fn then fn(self, "LeftButton", false) end
+					end
 				end
 				pool[i] = button
 			end
+			-- (OnClick set again each time the list lays its lines out, as the
+			-- game's Initializer does (Blizzard_CategoryList.lua): a hook on it
+			-- is gone after the next layout, run q4b73.)
+			button:SetScript("OnClick", function(self)
+				-- (the game's: OnCategorySelected > SettingsPanel:SelectCategory)
+				panel:SelectCategory(self.elementData.data.category)
+			end)
 			button.elementData = { data = { category = c } }
 			button.GetElementData = function(self) return self.elementData end
 			if c:HasSubcategories() then button.Toggle:Show() else button.Toggle:Hide() end
@@ -139,7 +143,7 @@ end
 local list = ns_list
 for _, w in ipairs(wowStub.warnings or {}) do print("WARN " .. w) end
 
--- A user's click on a drawn line: PreClick, then OnClick (as the game runs them).
+-- A user's click on a drawn line: PreClick, OnClick, PostClick (as the game runs them).
 local function ButtonOf(category)
 	local found
 	list.ScrollBox:ForEachFrame(function(b) if b.elementData.data.category == category then found = b end end)
@@ -148,9 +152,7 @@ end
 local function Click(category)
 	local b = ButtonOf(category)
 	if not b then return false end
-	local pre = b:GetScript("PreClick")
-	if pre then pre(b, "LeftButton", false) end
-	b:GetScript("OnClick")(b, "LeftButton", false)
+	b:Click()
 	return true
 end
 local function Drawn(category)
@@ -230,6 +232,40 @@ if ui and cam then
 		("ui %s, camera %s"):format(tostring(ui.expanded), tostring(cam.expanded)))
 end
 
+-- A hub's line clicked again opens its first page (2026-12-06, the user:
+-- Addons > Loaded, then Addons clicked, and Loaded stayed). Control: the
+-- line's PostClick hook off (ns.testNoLinePage), the old bug (Loaded stays).
+local addons = ns.TestLineCategory("Addons")
+local loadedKey = ns.TestLineOf("Addons", "Advanced Frames")
+local loaded = loadedKey and ns.TestLineCategory(loadedKey)
+Check("Addons and its Loaded line", addons and loaded, loadedKey)
+local function Shown()
+	local path = ns.TestHubPath("Addons") or {}
+	return path[#path]
+end
+local general, loadedName = ns.L["General"], ns.L["Loaded"]
+if addons and loaded then
+	Click(page)
+	Click(addons)
+	Check("Addons clicked: General shown", Shown() == general, Shown())
+	Click(loaded)
+	Check("Loaded clicked: Loaded shown", Shown() == loadedName, Shown())
+	-- (Control: the game's click alone, as before.)
+	ns.testNoLinePage = true
+	Click(addons)
+	Check("control (no line page pick): Addons clicked, Loaded stays (the bug)", Shown() == loadedName, Shown())
+	ns.testNoLinePage = nil
+	Click(loaded)
+	Click(addons)
+	Check("Addons clicked again: General shown", Shown() == general, Shown())
+	Click(addons)
+	Check("Addons clicked while picked: General still", Shown() == general, Shown())
+	Click(loaded)
+	Click(addons)
+	Click(loaded)
+	Check("Loaded clicked after: Loaded shown", Shown() == loadedName, Shown())
+end
+
 -- In a fight: no list made by a click on a folded group (Fold waits for the end).
 Click(page)
 Click(style)
@@ -239,7 +275,7 @@ Click(group)
 Check("in a fight: a group click makes no list", made == made0, ("made %d time(s)"):format(made - made0))
 combat = false
 
--- The in-game check, /cine debug listfold 1 2 3 4 (Dev/ListFoldTest.lua),
+-- The in-game check, /cine debug listfold 1 2 3 4 5 (Dev/ListFoldTest.lua),
 -- through the kit on this stand-in with pretend time: it clicks the lines
 -- itself and must say 0 fail, the control seeing the bug.
 local now, timers, tickers = 100, {}, {}
@@ -267,12 +303,12 @@ HideUIPanel = function(p) p:Hide() end
 ns.PadTestBox = function() end
 ns.PadTestBoxHide = function() end
 ns.IsCineModeOn = function() return false end
-ns.HandleSlash("debug listfold 1 2 3 4")
+ns.HandleSlash("debug listfold 1 2 3 4 5")
 Advance(60)
 local kitLog = CinematicDB.listFoldTestLog or {}
 local done
 for _, line in ipairs(kitLog) do if line:find("DONE: ", 1, true) then done = line end end
-Check("/cine debug listfold 1-4 offline: DONE, 0 fail", done ~= nil and done:find(" 0 fail", 1, true) ~= nil, done)
+Check("/cine debug listfold 1-5 offline: DONE, 0 fail", done ~= nil and done:find(" 0 fail", 1, true) ~= nil, done)
 local controlLine
 for _, line in ipairs(kitLog) do if line:find("the game's click alone", 1, true) then controlLine = line end end
 Check("its control step saw the bug (PASS)", controlLine ~= nil and controlLine:find("PASS", 1, true) ~= nil, controlLine)

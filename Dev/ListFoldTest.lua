@@ -15,17 +15,19 @@
 --               both away (PASS/FAIL), a screenshot of the list
 --   sections    Interface then Camera clicked: Interface folds; Camera then
 --               Interface: Camera folds (2026-12-06) (PASS/FAIL)
---   4 close     the settings closed; the left list's tainted fields before and
+--   5 hubline   Addons, Loaded, Addons clicked: Addons shows General again,
+--               not Loaded (2026-12-06) (PASS/FAIL)
+--   6 close     the settings closed; the left list's tainted fields before and
 --               after the clicks said (our clicks are addon code: INFO)
--- Steps 5-9: the list never made again in a fight (2041 yellow "Interface
+-- Steps 7-11: the list never made again in a fight (2041 yellow "Interface
 -- action failed" lines in one fight, 2026-11-20). You start a fight and end it:
---   5 calm      pages in three hubs picked out of a fight: nothing blocked
---   6 fight     waits for you to start a fight (no time limit)
---   7 made      the list made again once by hand in the fight: how many lines
+--   7 calm      pages in three hubs picked out of a fight: nothing blocked
+--   8 fight     waits for you to start a fight (no time limit)
+--   9 made      the list made again once by hand in the fight: how many lines
 --               it blocks, to show the trigger is live (INFO, blocks on purpose)
---   8 picks     the same pages picked 6 times in the fight: list never made
+--  10 picks     the same pages picked 6 times in the fight: list never made
 --               again, the fold waiting for the end (PASS/FAIL)
---   9 after     waits for the fight to end: the waiting fold done (PASS/FAIL)
+--  11 after     waits for the fight to end: the waiting fold done (PASS/FAIL)
 -- Into CinematicDB.listFoldTestLog. Dev copy only.
 local _, ns = ...
 
@@ -142,7 +144,7 @@ ns.TestKit.Define({
 	name = "listfold",
 	key = "listFoldTest",
 	title = "Left list test",
-	about = "settings left list: group lines open on every click (1-4, nothing to do); never made again in a fight (5-9)",
+	about = "settings left list: group lines open on every click, a line clicked again opens its page (1-6, nothing to do); never made again in a fight (7-11)",
 	needs = "An enemy or training dummy to fight",
 	gamepad = false,
 	context = function()
@@ -227,6 +229,32 @@ ns.TestKit.Define({
 			r:Shot("Camera > Interface clicked", { behind = _G.SettingsPanel })
 			r:Verdict(camFolded and uiOpen, ("Camera > Interface: Camera folded %s, Interface open %s (the bug: Camera stayed open)")
 				:format(tostring(camFolded), tostring(uiOpen)))
+		end },
+		-- (2026-12-06, the user: Addons > Loaded, then Addons clicked, and Loaded
+		-- stayed: "reclicking something in the left nav should reload the page it
+		-- defaults to". menu.OpenLineDefault after the game's click.)
+		{ key = "hubline", title = "a hub's line clicked again opens its first page", run = function(r)
+			local addons = ns.TestLineCategory and ns.TestLineCategory("Addons")
+			local loadedKey = ns.TestLineOf and ns.TestLineOf("Addons", "Advanced Frames")
+			local loaded = loadedKey and ns.TestLineCategory(loadedKey)
+			if not (addons and loaded) then return r:Skip(("Addons %s, its Loaded line %s: not found")
+				:format(NameOf(addons), tostring(loadedKey))) end
+			if not (_G.SettingsPanel and _G.SettingsPanel:IsShown()) then ns.OpenOptions("Profiles"); r:Sleep(1) end
+			local function Shown()
+				local path = ns.TestHubPath("Addons") or {}
+				return tostring(path[#path])
+			end
+			local general, loadedName = L["General"] or "General", L["Loaded"] or "Loaded"
+			Click(r, addons, "Addons")
+			local first = Shown()
+			Click(r, loaded, "Loaded")
+			local onLoaded = Shown()
+			Click(r, addons, "Addons")
+			local back = Shown()
+			r:Shot("Addons > Loaded > Addons clicked", { behind = _G.SettingsPanel })
+			r:Verdict(first == general and onLoaded == loadedName and back == general,
+				("Addons shows %s, Loaded %s, Addons again %s (want %s, %s, %s; the bug: Loaded again)")
+					:format(first, onLoaded, back, general, loadedName, general))
 		end },
 		{ key = "close", title = "settings closed, taint said", run = function(r)
 			local after = TaintCount()
