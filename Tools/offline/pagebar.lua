@@ -310,45 +310,58 @@ Check(hunterPage == wantHunter, ("Hunter page made %s on a %s (%s wanted)"):form
 	tostring(class), tostring(wantHunter)))
 
 -- The Cinematic page (2026-12-06, the user's "same search as the newly made
--- one"): the other pages' search icon and "..." at its top right, Reset addon
--- left of them; no box on its tab row, no Reset page button. Its "...": no
--- Add to Favorites (never a favorite), Reset page on the Settings tab only.
+-- one"): the other pages' search icon and "..." at its top right, the
+-- profile's name left of them; no box on its tab row, no Reset page or Reset
+-- addon button. Its "...": no Add to Favorites (never a favorite), Reset page
+-- on the Settings tab only, Reset addon on every tab (the user: "reset addon
+-- was supposed to go in it"; with no favorites it was an empty menu).
 if ns.OpenCineModeOverview then ns.OpenCineModeOverview() end
 local cine = ns.settingsCanvases and ns.settingsCanvases.CineMode
 local cineBar = cine and cine.pageBar
 Check(cineBar ~= nil, "the Cinematic page has its top line")
 if cineBar then
 	local box = ns.mainSearchBox
-	-- (The stand-in keeps no points: Reset addon's recorded as it's placed. Its
+	-- (The stand-in keeps no points: the profile's recorded as it's placed. Its
 	-- page shown: the stand-in leaves earlier pages "visible", so it's said.)
 	local rel
-	local keptPoint = cine.resetAddon.SetPoint
-	cine.resetAddon.SetPoint = function(self, point, to, ...)
+	local keptPoint = cine.profileLabel.SetPoint
+	cine.profileLabel.SetPoint = function(self, point, to, ...)
 		rel = to
 		return keptPoint(self, point, to, ...)
 	end
 	local keptShown = ns.ShownOptionsPage
 	ns.ShownOptionsPage = function() return "CineMode" end
 	cine.placeHeader()
+	local resetAddon = L["Reset addon"] .. "..."
 	Check(cineBar.find:IsShown() and not box:IsShown() and box == cineBar.box,
 		"its search: the icon, the box (all settings) put away")
-	Check(rel == cineBar.find and cine.profileLabel:IsShown(), "Reset addon left of the search icon, the profile shown")
-	Check(not cine.resetButton:IsShown(), "no Reset page button")
+	Check(rel == cineBar.find and cine.profileLabel:IsShown(), "the profile left of the search icon")
+	Check(not cine.resetButton:IsShown() and not cine.resetAddon:IsShown(), "no Reset page or Reset addon button")
 	local items = Items(cineBar)
-	Check(not Has(items, L["Add to Favorites"]) and not Has(items, L["Reset page..."]),
-		"the first tab's menu: no Add to Favorites, no Reset page: " .. table.concat(items, ", "))
+	Check(Has(items, resetAddon) and not Has(items, L["Add to Favorites"]) and not Has(items, L["Reset page..."]),
+		"the first tab's menu: Reset addon, no Add to Favorites, no Reset page: " .. table.concat(items, ", "))
+	-- (Its click: the reset popup, as the button's was.)
+	local asked
+	local keptReset = ns.ShowResetPopup
+	ns.ShowResetPopup = function() asked = true end
+	for _, item in ipairs(cineBar.MenuItems()) do
+		if item[1] == resetAddon then item[2]() end
+	end
+	ns.ShowResetPopup = keptReset
+	Check(asked == true, "Reset addon picked: the reset popup asked")
 	ns.ShowKeybindsTab()
 	items = Items(cineBar)
-	Check(Has(items, L["Reset page..."]) and not Has(items, L["Add to Favorites"]) and not cine.resetButton:IsShown(),
-		"the Settings tab's menu: Reset page, no Add to Favorites, still no button: " .. table.concat(items, ", "))
+	Check(Has(items, L["Reset page..."]) and Has(items, resetAddon) and not Has(items, L["Add to Favorites"])
+		and not cine.resetButton:IsShown(),
+		"the Settings tab's menu: Reset page, Reset addon, no Add to Favorites, still no button: " .. table.concat(items, ", "))
 	cineBar.OpenSearch()
-	Check(box:IsShown() and not cineBar.find:IsShown() and (rel == box or rel == box.Left)
-		and not cine.profileLabel:IsShown(), "search opened: the box in the icon's place, Reset addon left of it, the profile hidden")
+	Check(box:IsShown() and not cineBar.find:IsShown() and (rel == box or rel == box.Left) and cine.profileLabel:IsShown(),
+		"search opened: the box in the icon's place, the profile left of it")
 	box:SetText("")
 	cineBar.ShutSearch()
-	Check(not box:IsShown() and cineBar.find:IsShown() and rel == cineBar.find and cine.profileLabel:IsShown(),
-		"shut: the icon back, Reset addon and the profile back")
-	cine.resetAddon.SetPoint = keptPoint
+	Check(not box:IsShown() and cineBar.find:IsShown() and rel == cineBar.find and not cine.resetAddon:IsShown(),
+		"shut: the icon back, the profile beside it, still no Reset addon button")
+	cine.profileLabel.SetPoint = keptPoint
 	ns.ShownOptionsPage = keptShown
 end
 

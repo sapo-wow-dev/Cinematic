@@ -3556,6 +3556,8 @@ function menu.MakePageBar(parent, box, opts)
 				ns.ShowPopup("CINEMATIC_RESET_PAGE", nil, nil, content)
 			end, red = true }
 		end
+		-- (The page's own: the Cinematic page's Reset addon.)
+		for _, item in ipairs(opts.more and opts.more() or {}) do items[#items + 1] = item end
 		return items
 	end
 	more:SetScript("OnClick", function(self)
@@ -3566,7 +3568,7 @@ function menu.MakePageBar(parent, box, opts)
 			end
 			return
 		end
-		ns.ContextMenu(self, function(_, root)
+		bar.menu = ns.ContextMenu(self, function(_, root) -- (kept: the tests' "opened")
 			for _, item in ipairs(bar.MenuItems()) do
 				local button = root:CreateButton(item.red and ("|cffff8080" .. item[1] .. "|r") or item[1], item[2])
 				if button and button.SetResponse and MenuResponse then button:SetResponse(MenuResponse.Close) end
@@ -6092,24 +6094,28 @@ local function CreateRevealPanel()
 	-- (Search over all of Cinematic's settings. Since 2026-12-06 (the user's
 	-- "same search as the newly made one") the other pages' top right: a
 	-- search icon, the box in its place while open, and "..." (Favorites,
-	-- Reset page on the Settings tab), Reset addon left of them; no longer a
-	-- box on the tab row, under the CineMode banner. Fields on canvas, not
-	-- locals: MakeBody is near Lua's 200.)
+	-- Reset page on the Settings tab, Reset addon: its button gone, the
+	-- user's), the profile's name left of them; no longer a box on the tab
+	-- row, under the CineMode banner. Fields on canvas, not locals: MakeBody
+	-- is near Lua's 200.)
 	local searchBox = CreateSearch(canvas, content)
 	ns.mainSearchBox = searchBox -- (Tools/offline/lazysearch.lua)
 	searchBox:SetWidth(200)
 	canvas.pageBar = menu.MakePageBar(content, searchBox, { anchor = { "TOPRIGHT", content, "TOPRIGHT", -16, -12 },
 		reset = function()
 			return picked == SETTINGS_TAB and not canvas.noReset and pageKeys[content] ~= nil and content or nil
-		end, left = 16, top = -19, searchMoved = function() canvas.placeHeader() end })
-	-- (Reset addon left of the icon, or of the box while it's open; the
-	-- profile's name hidden then, the line too short for both.)
+		end, left = 16, top = -19, searchMoved = function() canvas.placeHeader() end,
+		more = function()
+			return { { L["Reset addon"] .. "...", function() ns.ShowResetPopup() end, red = true } }
+		end })
+	-- (The profile's name left of the icon, or of the box while it's open.
+	-- The Reset addon button made, never shown: its click is the menu's.)
 	canvas.resetAddon, canvas.profileLabel, canvas.versionLabel = resetAddon, profileLabel, versionLabel -- (the tests')
+	resetAddon:Hide()
 	function canvas.placeHeader()
 		local open = searchBox:IsShown()
-		resetAddon:ClearAllPoints()
-		resetAddon:SetPoint("RIGHT", open and (searchBox.Left or searchBox) or canvas.pageBar.find, "LEFT", open and -14 or -8, 0)
-		profileLabel:SetShown(not open)
+		profileLabel:ClearAllPoints()
+		profileLabel:SetPoint("RIGHT", open and (searchBox.Left or searchBox) or canvas.pageBar.find, "LEFT", open and -14 or -10, 0)
 	end
 	canvas.placeHeader()
 	-- (The Reset page button never shown: its click is the menu's.)

@@ -83,7 +83,9 @@ end
 -- open tab. Nil: no Cinematic page shown.
 function ns.FavoriteHere()
 	local key = ns.ShownOptionsPage and ns.ShownOptionsPage()
-	if not key or key == "" or key == "Favorites" then return nil end
+	-- (Not the Cinematic page ("CineMode"): its tabs are the hubs' overviews
+	-- and Favorites itself; it's one click away, never a favorite.)
+	if not key or key == "" or key == "Favorites" or key == "CineMode" then return nil end
 	local canvas = ns.settingsCanvases and ns.settingsCanvases[key]
 	local name = canvas and ns.HubTileShowing and ns.HubTileShowing(canvas) or key
 	local rows = {}

@@ -35,6 +35,12 @@
 --               open (PASS/FAIL); the first tab opened: the Favorites tab
 --               gone (PASS/FAIL); Profiles' menu: no list, no left line,
 --               blocked +0 (PASS/FAIL)
+--   10 cinepage the Cinematic page (2026-12-06): search icon and "..." at its
+--               top right, the profile left of them, no overlaps, no box on
+--               the tab row, no Reset page or Reset addon button; "..."
+--               clicked: a menu, Reset addon in it, no Add to Favorites;
+--               Reset page on the Settings tab; the icon clicked: the box in
+--               its place; emptied: back (PASS/FAIL)
 -- Steps 2 on build on the ones before: run them in order. Your own favorites
 -- put back at the end (the kit's putBack, a /reload too). Dev copy only.
 local _, ns = ...
@@ -135,6 +141,44 @@ local function MenuFavorites()
 		if item.sub then return item end
 	end
 	return nil, "no Favorites submenu"
+end
+-- A page menu's entries, joined.
+local function ItemNames(bar)
+	local out = {}
+	for _, item in ipairs(bar.MenuItems()) do out[#out + 1] = item[1] end
+	return table.concat(out, ", ")
+end
+-- The Cinematic page's header drawn over itself: each pair of its parts shown
+-- (version, CineMode block, Theme, Reset addon, search icon or box, "...")
+-- whose boxes cross by more than 2 px both ways. The box's left art
+-- (box.Left) counted. (The CineMode block in the profile's place since
+-- 2026-12-06, the user: "cinemode is on in the top row", no profile.)
+local function HeaderOverlaps(cine, bar)
+	local parts = { { "version", cine.versionLabel }, { "CineMode block", cine.cineBlock },
+		{ "Theme", cine.content and cine.content.themeLink },
+		{ "Reset addon", cine.resetAddon }, { "search icon", bar.find }, { "\"...\"", bar.more },
+		{ "search box", bar.box } }
+	local boxes = {}
+	for _, part in ipairs(parts) do
+		local object = part[2]
+		if object and object:IsVisible() and object:GetLeft() then
+			local left = object:GetLeft()
+			if object == bar.box and object.Left and object.Left:GetLeft() then left = math.min(left, object.Left:GetLeft()) end
+			boxes[#boxes + 1] = { part[1], left, object:GetRight(), object:GetTop(), object:GetBottom() }
+		end
+	end
+	local found = {}
+	for i = 1, #boxes do
+		for j = i + 1, #boxes do
+			local a, b = boxes[i], boxes[j]
+			local wide = math.min(a[3], b[3]) - math.max(a[2], b[2])
+			local tall = math.min(a[4], b[4]) - math.max(a[5], b[5])
+			if wide > 2 and tall > 2 then
+				found[#found + 1] = ("%s over %s (%.0f x %.0f px)"):format(a[1], b[1], wide, tall)
+			end
+		end
+	end
+	return found
 end
 local function SubNames(item)
 	local out = {}
@@ -584,6 +628,71 @@ ns.TestKit.Define({
 				("Profiles' page menu: %s (no Favorites list wanted), left list line %s, blocked +%d"):format(
 					menuItem and ("STILL: " .. SubNames(menuItem)) or why, LeftLine() and "THERE" or "none", Blocked() - blocked0))
 			r:Sleep(1)
+		end },
+		-- The Cinematic page's top line (2026-12-06, the user's "same search as
+		-- the newly made one"): the search icon and "..." at its top right, the
+		-- CineMode block left of them (the profile's name till 2026-12-06),
+		-- nothing drawn over another; no box on the
+		-- tab row, no Reset page or Reset addon button. Its "..." clicked: a menu
+		-- opens (with no favorites it was empty, nothing opened: the user's
+		-- "this button does nothing"), Reset addon in it, no Add to Favorites;
+		-- Reset page on the Settings tab. The icon clicked: the box in its
+		-- place; emptied and left: the icon back.
+		{ key = "cinepage", title = "the Cinematic page: search icon and \"...\"", run = function(r)
+			if Missing(r) then return end
+			local blocked0 = Blocked()
+			pcall(ns.OpenCineModeOverview)
+			r:Sleep(1)
+			local cine = ns.settingsCanvases and ns.settingsCanvases.CineMode
+			local bar = cine and cine.pageBar
+			if not bar then return r:Verdict(false, "the Cinematic page has no top line") end
+			local box = bar.box
+			Shot(r, "10 cinematic")
+			local over = HeaderOverlaps(cine, bar)
+			local resetAddon = ns.L["Reset addon"] .. "..."
+			r:Verdict(bar.find:IsVisible() and bar.more:IsVisible() and not box:IsShown() and not cine.resetButton:IsShown()
+				and not cine.resetAddon:IsShown() and cine.cineBlock:IsVisible() and #over == 0,
+				("first tab: icon %s, \"...\" %s, box %s (put away wanted), Reset page button %s, Reset addon button %s (none wanted), profile %s, overlaps %s"):format(
+					bar.find:IsVisible() and "shown" or "HIDDEN", bar.more:IsVisible() and "shown" or "HIDDEN",
+					box:IsShown() and "SHOWN" or "put away", cine.resetButton:IsShown() and "SHOWN" or "none",
+					cine.resetAddon:IsShown() and "SHOWN" or "none",
+					cine.cineBlock:IsVisible() and "shown" or "HIDDEN", #over == 0 and "none" or table.concat(over, "; ")))
+			-- ("..." clicked as you would: its menu opens; shut again after the shot)
+			bar.menu = nil
+			bar.more:Click()
+			r:Sleep(1)
+			Shot(r, "10 menu")
+			local opened = bar.menu and bar.menu.IsShown and bar.menu:IsShown()
+			local items = ItemNames(bar)
+			pcall(function() Menu.GetManager():CloseMenus() end)
+			r:Verdict(opened and items:find(resetAddon, 1, true) and not items:find(ns.L["Add to Favorites"], 1, true)
+				and not items:find(ns.L["Reset page..."], 1, true),
+				("first tab's \"...\" clicked: menu %s, %q (Reset addon, no Add to Favorites, no Reset page wanted)"):format(
+					opened and "open" or "NOT OPEN", items))
+			ns.ShowKeybindsTab()
+			r:Sleep(1)
+			items = ItemNames(bar)
+			r:Verdict(items:find(ns.L["Reset page..."], 1, true) and items:find(resetAddon, 1, true)
+				and not items:find(ns.L["Add to Favorites"], 1, true) and not cine.resetButton:IsShown(),
+				("Settings tab's \"...\": %q (Reset page, Reset addon, no Add to Favorites wanted), Reset page button %s"):format(items,
+					cine.resetButton:IsShown() and "SHOWN" or "none"))
+			bar.find:Click()
+			r:Sleep(1)
+			Shot(r, "10 search open")
+			over = HeaderOverlaps(cine, bar)
+			r:Verdict(box:IsVisible() and box:HasFocus() and not bar.find:IsShown() and cine.cineBlock:IsVisible()
+				and #over == 0,
+				("icon clicked: box %s, typing %s, icon %s (hidden wanted), profile %s (left of the box), overlaps %s"):format(
+					box:IsVisible() and "shown" or "NOT SHOWN", box:HasFocus() and "yes" or "NO",
+					bar.find:IsShown() and "STILL" or "hidden", cine.cineBlock:IsVisible() and "shown" or "HIDDEN",
+					#over == 0 and "none" or table.concat(over, "; ")))
+			box:SetText("")
+			box:ClearFocus()
+			r:Sleep(1)
+			r:Verdict(not box:IsShown() and bar.find:IsVisible() and cine.cineBlock:IsVisible() and Blocked() == blocked0,
+				("emptied and left: box %s, icon %s, profile %s, blocked +%d"):format(box:IsShown() and "STILL" or "put away",
+					bar.find:IsVisible() and "back" or "HIDDEN", cine.cineBlock:IsVisible() and "back" or "HIDDEN",
+					Blocked() - blocked0))
 		end },
 	},
 })
