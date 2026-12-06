@@ -721,6 +721,58 @@ local function HubFold(r)
 	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
 end
 
+-- Addons' Loaded card: its page's other parts as chips, as the left list has
+-- them as lines (2026-12-06, the user: "Yes, add them"): Find frames, Not
+-- running, Support files shown on it, inside it, overlapping nothing; the Not
+-- running chip clicked (the one real action) opens that part, its line lit.
+local function HubChips(r)
+	if not ns.OpenOptions then
+		return r:Skip("the settings' test calls aren't there (reload?)")
+	end
+	local panel = _G.SettingsPanel
+	ns.OpenOptions("Addons General")
+	r:Sleep(0.6)
+	local holder = ns.hubCardsMade and ns.hubCardsMade.Addons
+	if not holder then return r:Fail("Addons General's cards not made") end
+	local L = ns.L
+	local want = { L["Find frames"], L["Not running"], L["Support files"] }
+	-- (Every shown chip under the cards by its words: StylePages' Chip keeps
+	-- them in chip.text, no button font string (q4290 found none).)
+	local found = {}
+	local function Walk(frame)
+		for _, child in ipairs({ frame:GetChildren() }) do
+			local words = child:IsVisible() and type(child.text) == "table" and child.text.GetText and child.text:GetText()
+			if words then found[words] = child end
+			Walk(child)
+		end
+	end
+	Walk(holder)
+	local card = found[L["Not running"]] and found[L["Not running"]]:GetParent()
+	for _, text in ipairs(want) do
+		local chip = found[text]
+		local inside = chip and card and chip:GetParent() == card and chip:GetRight() and card:GetRight()
+			and chip:GetRight() <= card:GetRight() + 0.5 and chip:GetBottom() >= card:GetBottom() - 0.5
+		r:Verdict(inside and true or false, ("the Loaded card's %s chip shown inside it"):format(text))
+	end
+	-- (Its hits returned, not said: a verdict, q7d65 judged nothing.)
+	local hits = r:Overlaps(holder, panel)
+	r:Verdict(#hits == 0, "Addons' cards overlap nothing: " .. (#hits > 0 and table.concat(hits, "; ") or "none"))
+	local kitBox = ns.padTestBox
+	if kitBox then kitBox:Hide() end
+	r:Shot("Addons > General, the Loaded card with its chips", { behind = panel })
+	if kitBox then kitBox:Show() end
+	local chip = found[L["Not running"]]
+	if chip then
+		chip:Click()
+		r:Sleep(0.8)
+		local category = panel and panel.GetCurrentCategory and panel:GetCurrentCategory()
+		local lit = category and category.GetName and category:GetName() or "?"
+		r:Verdict(lit == L["Not running"], ("the Not running chip opens its part: %q lit (want %q)"):format(lit,
+			L["Not running"]))
+	end
+	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
+end
+
 -- Style one short line (2026-12-05: hidden with redirectCategory it cost
 -- gamepad blocked lines, stylelinepad): its line drawn and lit on its pages,
 -- nothing under it, its pages opening by code with their path; Combat Text an
@@ -915,6 +967,8 @@ ns.TestKit.Define({
 			handsOff = true, run = HubCards },
 		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Addons fold open in the left list",
 			handsOff = true, run = HubFold },
+		{ key = "hubchips", title = "Addons' Loaded card has Find frames, Not running and Support files as chips",
+			handsOff = true, run = HubChips },
 		-- (Quality of Life left out (qea63: loadQoL false from loadparts runs): no
 		-- line or band to look at. Loaded for the next step, one Reload; put back at
 		-- the end. Its own step: a reload picks up at the step after the one asking.)

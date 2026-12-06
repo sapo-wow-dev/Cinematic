@@ -36,7 +36,9 @@ for _, each in ipairs(HUBS) do
 				count = count + 1
 				Check(ns.settingsCanvases[entry.open] ~= nil, ("%s: card %s opens a made page"):format(hub, entry.open))
 				for _, chip in ipairs(entry.tabs or {}) do
-					Check(ns.settingsCanvases[chip[2]] ~= nil and chip[2] ~= "Trigger Settings"
+					-- (A page's own icon opened by its name (Find frames) has no
+					-- canvas of its own: a hub page by that name, ns.IsHubPage.)
+					Check((ns.settingsCanvases[chip[2]] ~= nil or ns.IsHubPage(chip[2])) and chip[2] ~= "Trigger Settings"
 						and chip[2] ~= "Card Settings", ("%s: %s's chip %s opens a made tab"):format(hub, entry.open, chip[2]))
 				end
 			end
@@ -84,6 +86,21 @@ for _, icon in ipairs(ns.HubIcons("Style")) do
 	if ns.TestLineOf("Style", icon.name) then styleLines = styleLines + 1 end
 end
 Check(styleLines == 0, ("Style: one short line, no line a look (%d)"):format(styleLines))
+
+-- Addons' Loaded card: its page's other icons as chips, as the left list has
+-- them (2026-12-06, the user: "Yes, add them"), each opening its own part.
+local loadedChips = {}
+for _, group in ipairs(made.Addons and made.Addons.groups or {}) do
+	for _, entry in ipairs(group[2]) do
+		if entry.open == "Advanced Frames" then
+			for _, chip in ipairs(entry.tabs or {}) do loadedChips[#loadedChips + 1] = chip[2] end
+		end
+	end
+end
+Check(table.concat(loadedChips, ",") == "Addon Find Frames,Addon Not Running,Addon Support Files",
+	"Addons: the Loaded card's chips Find frames, Not running, Support files: " .. table.concat(loadedChips, ","))
+-- (Camera Settings' sections, icons not opened by name: no chips, checked
+-- with every chip above opening a page.)
 
 -- The Addons hub opens on its General page now.
 local icons = ns.HubIcons("Addons")

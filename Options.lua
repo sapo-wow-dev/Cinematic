@@ -5145,6 +5145,17 @@ do
 				end
 			end
 		end
+		-- (A card's chips also the page's other icons opened by their own
+		-- name (canvas.hubTabs' own): Addons' Loaded card, Find frames, Not
+		-- running, Support files, lines of their own in the left list, 2026-12-06.)
+		local tile = forCards and byName[page]
+		local tabs = tile and tile.canvas and tile.canvas.hubTabs
+		for i = 2, tabs and #tabs or 0 do
+			local tab = tabs[i]
+			if tab.own and not tab.tabOf and byName[tab.name] then
+				list[#list + 1] = { L[tab.label or tab.name], tab.name }
+			end
+		end
 		return list
 	end
 
