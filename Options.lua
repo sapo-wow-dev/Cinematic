@@ -3309,6 +3309,157 @@ end
 -- x, y } for "...", reset() the content Reset page puts back (nil: none
 -- there), path() the steps ({ text, open = page, list = hub, here = true }).
 -- (Fields on menu, not locals: the file's main chunk is near Lua's 200.)
+-- A page's title line taken into its top line (2026-12-05, the user: "feels
+-- like we can get rid of the header?"): the title hidden, the path's last step
+-- names the page; what sat right of the title (its "?", On/Off switch, Style
+-- link, palette, Load box...) goes after that step, and what hung under the
+-- title hangs under a spacer in its place: on a hub page 1 px tall (what's
+-- under moves up), on a page in no hub the title's own height (its top line
+-- is where the title was). holder: a hub's frame (the path isn't in the
+-- page's scroll frame): what moves goes in a frame there, shown with the page.
+-- Gives the line, or nil (no title, or a page under tabs: none to take).
+function menu.SideBySide(point, rel)
+	return (point == "LEFT" or point == "RIGHT" or point == "CENTER")
+		and (rel == "LEFT" or rel == "RIGHT" or rel == "CENTER")
+end
+function menu.LiftTitleLine(content, holder, lineY)
+	local line = content.titleLine
+	if line == false then return nil end
+	local title = content.pageTitle
+	if not line then
+		if not title or not title.GetPoint or not title:GetPoint(1) then return nil end -- (not made yet)
+		if title.dropped or content.tabbedPage then
+			content.titleLine = false
+			return nil
+		end
+		-- (On a hub page up by most of the room above the title too: the hub's
+		-- top line has room under it already (HUD General's tabs sat ~70 px
+		-- under the path, run q9e7d's shot).)
+		local spacer, up = CreateFrame("Frame", nil, content), holder and 12 or 0
+		for i = 1, ns.NumPoints(title) do
+			local point, rel, relPoint, x, y = title:GetPoint(i)
+			spacer:SetPoint(point, rel, relPoint, x, (y or 0) + up)
+		end
+		spacer:SetSize(math.max(1, title:GetStringWidth() or 1), holder and 1 or math.max(1, title:GetHeight() or 1))
+		-- (y0: where the title was. What's on its line is level with it, or,
+		-- moved, with the path: a HUD section's palette, its switch tied to a
+		-- part of the line but down by its heading, is neither (run q504e).)
+		local _, y0 = title:GetCenter()
+		line = { title = title, spacer = spacer, members = {}, direct = {}, scans = 0, y0 = y0, homes = {} }
+		if holder then
+			local box = CreateFrame("Frame", nil, holder)
+			box:SetAllPoints(holder)
+			box:SetFrameLevel(holder:GetFrameLevel() + 8)
+			box:SetShown(content:IsVisible())
+			content:HookScript("OnShow", function() box:Show() end)
+			content:HookScript("OnHide", function() box:Hide() end)
+			line.holder = box
+		end
+		title:Hide()
+		-- (kept hidden: a page that shows its title again (Camera Settings, run q504e))
+		title.Show = title.Hide
+		title.SetShown = title.Hide
+		title.lifted = true -- (the tests')
+		content.titleLine = line
+		if content.onTitleLifted then content.onTitleLifted() end
+	end
+	-- (Twice: as the page first shows, and a frame later, for what's made
+	-- then (a palette by the switch, the Load box). Not after: per page, once.)
+	if line.scans >= 2 then return line end
+	line.scans = line.scans + 1
+	local found, list = true, {}
+	for _, child in ipairs({ content:GetChildren() }) do
+		list[#list + 1] = child
+		for _, inner in ipairs({ child:GetChildren() }) do list[#list + 1] = inner end
+	end
+	for _, region in ipairs({ content:GetRegions() }) do list[#list + 1] = region end
+	local members, done = line.members, {}
+	while found do
+		found = false
+		for _, object in ipairs(list) do
+			if not done[object] and not members[object] and object ~= title and object ~= line.spacer then
+				local points, toTitle, beside, under = {}, false, false, false
+				for i = 1, ns.NumPoints(object) do
+					local point, rel, relPoint, x, y = object:GetPoint(i)
+					points[i] = { point, rel, relPoint, x, y }
+					if rel == title then
+						toTitle = true
+						if menu.SideBySide(point, relPoint) then beside = true else under = true end
+					elseif rel and members[rel] and menu.SideBySide(point, relPoint) then
+						beside = true
+					end
+				end
+				if beside and line.y0 then
+					local _, y = object:GetCenter()
+					if y and math.abs(y - line.y0) > 14 and not (lineY and math.abs(y - lineY) <= 14) then
+						beside, under = false, false
+					end
+				end
+				if beside then
+					members[object] = true
+					done[object] = true
+					found = true
+					if toTitle then line.direct[#line.direct + 1] = { object = object, points = points } end
+					if line.holder and not members[object:GetParent()] and object.SetParent then
+						line.homes[object] = object:GetParent()
+						object:SetParent(line.holder)
+					end
+				elseif under then
+					done[object] = true
+					object:ClearAllPoints()
+					for _, each in ipairs(points) do
+						object:SetPoint(each[1], each[2] == title and line.spacer or each[2], each[3], each[4], each[5])
+					end
+				end
+			end
+		end
+	end
+	return line
+end
+-- The line's parts that sat right of the title: right of target now.
+-- A part of the line its page puts elsewhere for a while (the HUD page's "?"
+-- by a section's heading): back in the page, its scroll frame's, till the
+-- line's placed again (menu.TitleLineBack).
+function menu.TitleLineLeave(content, object)
+	local line = content.titleLine
+	if not (line and line.members[object]) then return end
+	object.titleLineOut = true
+	if line.homes[object] then object:SetParent(line.homes[object]) end
+end
+-- The line placed again (its top line's star and all); false: no line.
+function menu.TitleLineBack(content)
+	local line = content.titleLine
+	if not (line and line.Place) then return false end
+	line.Place()
+	return true
+end
+-- stop: what text on it stays left of (the search icon): one line, cut
+-- short (Camera's Load note ran under it, run q504e).
+function menu.PlaceTitleLine(line, target, stop)
+	for _, each in ipairs(line.direct) do
+		local object = each.object
+		if object.titleLineOut then -- (back from where its page put it: menu.TitleLineLeave)
+			object.titleLineOut = nil
+			if line.homes[object] then object:SetParent(line.holder) end
+		end
+		object:ClearAllPoints()
+		for _, point in ipairs(each.points) do
+			object:SetPoint(point[1], point[2] == line.title and target or point[2], point[3], point[4], point[5])
+		end
+	end
+	local edge = stop and stop:GetLeft()
+	if not edge then return end
+	for object in pairs(line.members) do
+		if object:IsObjectType("FontString") and object:IsShown() then
+			local left = object:GetLeft()
+			if left and left + object:GetWidth() > edge - 8 then
+				object:SetWordWrap(false)
+				object:SetWidth(math.max(20, edge - 8 - left))
+			end
+		end
+	end
+end
+
 function menu.MakePageBar(parent, box, opts)
 	local bar = { parent = parent, box = box, opts = opts, crumbs = {} }
 	local GOLD, WHITE, DIM = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.55, 0.55, 0.55 }
@@ -3334,9 +3485,15 @@ function menu.MakePageBar(parent, box, opts)
 	-- (The star after the page's name (a hub's path) or left of the search.)
 	local function PlaceStar()
 		local star = box.favoriteStar
+		local last = bar.pageText
+		-- (The page's title line after the star while it's a favorite, else
+		-- after the page's step.)
+		if bar.line and last then
+			bar.line.Place = PlaceStar
+			menu.PlaceTitleLine(bar.line, star and star.on and star or last, box:IsShown() and box or find)
+		end
 		if not star then return end
 		star:ClearAllPoints()
-		local last = bar.pageText
 		if last and last:IsShown() then
 			star:SetPoint("LEFT", last, "RIGHT", 4, 0)
 			star.placedBy = last -- (the tests')
@@ -3375,7 +3532,7 @@ function menu.MakePageBar(parent, box, opts)
 		if here and ns.SetFavorite then
 			local on = ns.IsFavorite(here)
 			items[#items + 1] = { on and L["Remove from Favorites"] or L["Add to Favorites"],
-				function() ns.SetFavorite(here, not on) end }
+				function() ns.SetFavorite(here, not on); PlaceStar() end }
 		end
 		local content = opts.reset and opts.reset()
 		if content then
@@ -3451,6 +3608,7 @@ function menu.MakePageBar(parent, box, opts)
 		local steps = opts.path and opts.path() or {}
 		local x = 0
 		bar.pageText = nil
+
 		for i, step in ipairs(steps) do
 			local crumb = Crumb(i)
 			crumb.step = step
@@ -3479,9 +3637,22 @@ function menu.MakePageBar(parent, box, opts)
 			bar.crumbs[i]:Hide()
 			bar.crumbs[i].gap:Hide()
 		end
+		-- (The page's title line into it: menu.LiftTitleLine.)
+		local content = opts.content and opts.content()
+		local lineY = bar.pageText and select(2, bar.pageText:GetCenter())
+		bar.line = content and menu.LiftTitleLine(content, opts.holder and parent or nil, lineY)
+		if bar.line and bar.line.scans < 2 then
+			C_Timer.After(0, function()
+				if not (opts.content and opts.content() == content) then return end
+				bar.line = menu.LiftTitleLine(content, opts.holder and parent or nil, lineY)
+				PlaceStar()
+			end)
+		end
 		PlaceStar()
 	end
 	PlaceStar()
+	local star = box.favoriteStar
+	if star then star:HookScript("OnClick", function() C_Timer.After(0, PlaceStar) end) end -- (taken off: the line back)
 	return bar
 end
 
@@ -4282,7 +4453,8 @@ do
 			hub.bar = menu.MakePageBar(frame, box, { anchor = { "TOPRIGHT", frame, "TOPRIGHT", -8, -8 },
 				left = EDGE + 4, top = -19,
 				reset = function() return hub.current and hub.resetContent end,
-				path = function() return menu.HubPath(hub) end })
+				path = function() return menu.HubPath(hub) end, holder = true,
+				content = function() return hub.current and hub.current.canvas and hub.current.canvas.content end })
 			frame.pageBar = hub.bar -- (the tests')
 		end
 		frame:SetScript("OnSizeChanged", function() Layout(hub) end)
@@ -5582,8 +5754,12 @@ local function RegisterSubpage(subpanel, name, shown)
 			local reset, content = subpanel.resetButton, subpanel.content
 			reset:HookScript("OnShow", reset.Hide)
 			reset:Hide()
-			subpanel.pageBar = menu.MakePageBar(content, box, { anchor = { "TOPRIGHT", content, "TOPRIGHT", -8, -8 },
-				reset = function() return not subpanel.noReset and pageKeys[content] ~= nil and content or nil end })
+			local bar = menu.MakePageBar(content, box, { anchor = { "TOPRIGHT", content, "TOPRIGHT", -8, -8 },
+				reset = function() return not subpanel.noReset and pageKeys[content] ~= nil and content or nil end,
+				left = 16, top = -19, content = function() return content end,
+				path = function() return { { text = L["Cinematic"], open = "" }, { text = subpanel.name, here = true } } end })
+			subpanel.pageBar = bar
+			content:HookScript("OnShow", bar.Paint) -- (its title line taken in as it's first shown)
 		end
 	end
 	menu.Add(name, subpanel, L[name])
@@ -10038,8 +10214,11 @@ local function CreateCombatPanel()
 				local help = content.pageHelp -- (back by the title, shown here)
 				if help then
 					help.liveTip = nil -- (the page's own tip again)
-					help:ClearAllPoints()
-					help:SetPoint("LEFT", title, "RIGHT", 6, 0)
+					-- (the title in the top line since 2026-12-05: back on that)
+					if not menu.TitleLineBack(content) then
+						help:ClearAllPoints()
+						help:SetPoint("LEFT", title, "RIGHT", 6, 0)
+					end
 				end
 				FitContentHeight(content)
 				return
@@ -10089,6 +10268,7 @@ local function CreateCombatPanel()
 			local help = content.pageHelp
 			if help and order[1] then
 				help.liveTip = order[1].helpTip -- (that section's own tip: Tooltip)
+				menu.TitleLineLeave(content, help) -- (out of the top line, in the page)
 				help:ClearAllPoints()
 				help:SetPoint("CENTER", order[1].helpSpot)
 				help:SetFrameLevel(order[1].frame:GetFrameLevel() + 5)
@@ -18026,6 +18206,12 @@ function ns.LoadPartBox(content, title, intro, part, texts)
 		if texts.beside then
 			loadNote:SetPoint("LEFT", loadText, "RIGHT", 12, 0)
 			loadNote:SetWidth(320)
+			-- (In the top line: with the box (in its hub's frame), one line.)
+			if content.pageTitle and content.pageTitle.lifted then
+				if loadNote:GetParent() ~= load then loadNote:SetParent(load) end
+				loadNote:SetWidth(200)
+				loadNote:SetWordWrap(false)
+			end
 		else
 			loadNote:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
 			loadNote:SetWidth(580)
@@ -18035,13 +18221,21 @@ function ns.LoadPartBox(content, title, intro, part, texts)
 	PlaceLoad()
 	C_Timer.After(0, PlaceLoad) -- (after the switch's palette, made then too: asked first)
 	content:HookScript("OnShow", PlaceLoad) -- (after the switch's own OnShow: hooked later)
-	local function LoadState()
+	local LoadState
+	-- (Placed again, its note too, as the title goes into the top line: menu.LiftTitleLine.)
+	content.onTitleLifted = function()
+		PlaceLoad()
+		if LoadState then LoadState() end
+	end
+	function LoadState()
 		local wanted, loaded = ns.ModuleWanted(part), ns.ModuleLoaded(part)
 		load:SetChecked(wanted)
 		if wanted ~= loaded then
 			loadNote:SetText(L["Takes effect after a reload."])
-		elseif Tabbed() then
-			loadNote:SetText("") -- (the tab row: no room for it, its tooltip says it)
+		elseif Tabbed() or (texts.beside and content.pageTitle and content.pageTitle.lifted) then
+			-- (the tab row, or the top line (2026-12-05, run q504e: it ran under
+			-- the search icon): no room for it, its tooltip says it)
+			loadNote:SetText("")
 		else
 			loadNote:SetText(loaded and texts.on or texts.off)
 		end

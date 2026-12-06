@@ -11,6 +11,8 @@
 -- back after, and for each says:
 --   its top line there: the search icon and "..." shown, the box put away,
 --   a hub's path ending at the page shown
+--   its title line in it (2026-12-05): the page's title hidden, its "?",
+--   switch and the rest after the page's name (or star) on the path's line
 --   where it says you are (ns.FavoriteHere): that page, and its open tabs
 --   the page menu's Add to Favorites: the star drawn where it goes, then
 --   Remove (a page that's a favorite already left as it is)
@@ -122,6 +124,12 @@ local function BarParts(bar)
 	end
 	local star = bar.box.favoriteStar
 	if star and star.on then parts[#parts + 1] = { "star", star } end
+	-- (the page's title line, taken in after its name: its "?", switch...)
+	for object in pairs(bar.line and bar.line.members or {}) do
+		if object:IsVisible() and not object:IsObjectType("FontString") and not object.titleLineOut then
+			parts[#parts + 1] = { "title line's " .. Desc(object), object }
+		end
+	end
 	return parts
 end
 -- The path's steps as shown, joined.
@@ -140,12 +148,55 @@ local function BarOverlaps(bar)
 		if not ok then found[#found + 1] = part[1] .. ": " .. tostring(over)
 		else
 			for _, line in ipairs(over) do
-				-- (its own regions (a crumb's text, a button's art) aren't overlaps)
-				found[#found + 1] = part[1] .. " over " .. line
+				-- (its own regions (a crumb's text, a button's art) aren't overlaps;
+				-- a title line's part outside its frame is as made: the "?" in
+				-- PageIntro's 1 px anchor, Keybinds run q504e)
+				if not (part[1]:find("^title line's") and line:find("^OUT OF ITS FRAME")) then
+					found[#found + 1] = part[1] .. " over " .. line
+				end
 			end
 		end
 	end
 	return found
+end
+
+-- The page's title line in its top line (2026-12-05, "get rid of the
+-- header"): the title hidden, what sat right of it after the page's name (or
+-- the star), level with it. Gives problems, and a few words.
+local function LineCheck(bar)
+	local problems, line = {}, bar.line
+	local title = line and line.title
+	if not line then
+		local canvas = bar.opts and bar.opts.content and bar.opts.content()
+		local own = canvas and canvas.pageTitle
+		if own and own:IsVisible() and (own:GetText() or "") ~= "" and not own.dropped then
+			problems[1] = ("its title %q still shown under the path"):format(own:GetText())
+		end
+		return problems, "no title line taken in"
+	end
+	if title:IsVisible() then problems[#problems + 1] = "its title still shown" end
+	local name = bar.pageText
+	local star = bar.box.favoriteStar
+	local after = star and star.on and star:IsVisible() and star or name
+	local _, nameY = name:GetCenter()
+	local right = after:GetRight()
+	local count = 0
+	for object in pairs(line.members) do
+		-- (titleLineOut: put elsewhere by its page for now, the HUD's "?" by a
+		-- section's heading: menu.TitleLineLeave)
+		if object:IsVisible() and object:GetLeft() and not object.titleLineOut then
+			count = count + 1
+			local _, y = object:GetCenter()
+			if nameY and y and math.abs(y - nameY) > 6 then
+				problems[#problems + 1] = ("%s %.0f px off the path's line"):format(Desc(object), y - nameY)
+			end
+			if right and object:GetLeft() < right - 1 then
+				problems[#problems + 1] = ("%s starts %.0f px before the end of %s"):format(Desc(object),
+					right - object:GetLeft(), after == star and "the star" or "the page's name")
+			end
+		end
+	end
+	return problems, ("title line: %d part(s) after the %s"):format(count, after == star and "star" or "name")
 end
 
 -- Why a page has no star: its search box (a hub's or its own), if any.
@@ -282,6 +333,8 @@ local function Page(r, name, i)
 		local path = PathText(bar)
 		local last = bar.pageText and bar.pageText:IsVisible()
 		if #bar.crumbs > 0 and not last then problems[#problems + 1] = "its path has no page shown: " .. path end
+		local lineProblems, lineNote = LineCheck(bar)
+		for _, line in ipairs(lineProblems) do problems[#problems + 1] = line end
 		-- Add to Favorites from the page menu: the star drawn where it goes,
 		-- clear of all; then Remove. (One already a favorite: left so.)
 		local star = bar.box.favoriteStar
@@ -298,6 +351,7 @@ local function Page(r, name, i)
 			end
 			starNote = placed and (star.placedBy == bar.pageText and "star after the page's name" or "star left of the search icon")
 				or "star not placed"
+			for _, line in ipairs((LineCheck(bar))) do problems[#problems + 1] = "with the star: " .. line end
 		end
 		local over = BarOverlaps(bar)
 		if here and not was then
@@ -308,8 +362,8 @@ local function Page(r, name, i)
 		for _, line in ipairs(over) do problems[#problems + 1] = line end
 		local tabs = {}
 		for _, tab in ipairs(here and here.tabs or {}) do tabs[#tabs + 1] = tostring(tab.label) end
-		return problems, ("%s; here %q%s; %s"):format(path ~= "" and ("path " .. path) or "no path",
-			tostring(at), #tabs > 0 and (" at " .. table.concat(tabs, " > ")) or "", starNote)
+		return problems, ("%s; here %q%s; %s; %s"):format(path ~= "" and ("path " .. path) or "no path",
+			tostring(at), #tabs > 0 and (" at " .. table.concat(tabs, " > ")) or "", starNote, lineNote)
 	end)
 	if not okLook then
 		r:Fail(("%s: its top line couldn't be looked at: %s"):format(name, tostring(problems)))
@@ -322,7 +376,7 @@ local function Page(r, name, i)
 		fine and "" or ("; " .. table.concat(problems, "; ")), turned))
 	r:Verdict(fine, name .. ": " .. (fine and said or table.concat(problems, "; ")))
 	-- (A hub's page and a page in no hub, as drawn: one shot each, the first.)
-	local kind = #bar.crumbs > 0 and "hub" or "plain"
+	local kind = bar.opts and bar.opts.holder and "hub" or "plain"
 	if not run.shot[kind] then
 		run.shot[kind] = true
 		-- (The kit's box out of the way for these: it covered the top line,
