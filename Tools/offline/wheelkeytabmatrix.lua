@@ -13,9 +13,12 @@ local client = arg and arg[1] or "forever"
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local db = ns.db
 wow.Fire("PLAYER_ENTERING_WORLD")
--- (The Keybinds page's body, its tab switches with it, made on first open
--- since 2026-12-03, lazyPages: made here, as the page a right-click is on.)
-if ns.MakeLazyPages then ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases.Keybinds } }) end
+-- (The Keybinds tab's body, its sections' switches with it, made the first
+-- time the tab shows (Cinematic > Settings > Keybinds since 2026-12-05):
+-- the Cinematic page made, then the tab's body.)
+if ns.MakeLazyPages then ns.MakeLazyPages("test") end
+if ns.ShowKeybindsTab then ns.ShowKeybindsTab() end
+if ns.MakeKeybindsBody then ns.MakeKeybindsBody() end
 
 -- (The stand-in keeps no attributes: these two wheels' own, kept.)
 local WHEELS = { marker = { _G.CinematicMarkerWheel, "wheelMarkerOn" }, menu = { _G.CinematicMenuWheel, "wheelMenuOn" } }

@@ -30,7 +30,7 @@ local _, ns = ...
 
 local HOOK, CHAT = "blocked (no event)", "blocked (chat line only)"
 -- (two plain pages to pick in turn: each pick makes the game draw its list again)
-local PAGES = { "Profiles", "Keybinds" }
+local PAGES = { "Profiles", "Community" } -- (Keybinds a Settings tab since 2026-12-05)
 
 local made = 0 -- (times the game made its list again)
 local probe -- this run's: { fav, slots, line, nodeShape, cant }

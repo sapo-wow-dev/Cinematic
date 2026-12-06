@@ -119,16 +119,34 @@ if bar then
 	Check(not ns.IsFavorite(ns.FavoriteHere()), "Remove from Favorites took it off")
 end
 
--- A page in no hub (Keybinds): the icon and "..." at its top right, no Reset page button.
-Open("Keybinds")
-local keys = ns.settingsCanvases and ns.settingsCanvases.Keybinds
-local plain = keys and keys.pageBar
-Check(plain ~= nil, "Keybinds has the search icon and page menu")
+-- A page in no hub (Profiles): a short path, the icon and "..." at its top right, no Reset page button.
+Open("Profiles")
+local prof = ns.settingsCanvases and ns.settingsCanvases.Profiles
+local plain = prof and prof.pageBar
+Check(plain ~= nil, "Profiles has the search icon and page menu")
 if plain then
-	Check(not keys.resetButton:IsShown(), "its old Reset page button never shown")
-	Check(#plain.crumbs == 0, "no path on a page in no hub (its title says where)")
+	Check(not prof.resetButton:IsShown(), "its old Reset page button never shown")
+	-- (A short path since 2026-12-05, its title line taken into it: in game,
+	-- Dev/FavStarsTest.lua; the stand-in keeps no points to move.)
+	plain.Paint()
+	Check(Shown(plain) == "Cinematic > Profiles", "a short path on a page in no hub: " .. Shown(plain))
 	Check(plain.find:IsShown() and not plain.box:IsShown(), "its search: the icon, the box put away")
 end
+
+-- Keybinds: a tab of the Cinematic page's Settings since 2026-12-05 ("keybinds
+-- could go in a tab after general?"), its old tabs headings with a switch each.
+Check(ns.settingsCanvases.Keybinds == nil, "Keybinds no page of its own")
+Open("Keybinds")
+if ns.MakeKeybindsBody then ns.MakeKeybindsBody() end
+local sections = ns.keybindSections or {}
+Check(#sections >= 3, ("its sections made: %d"):format(#sections))
+local heads, switches = 0, 0
+for _, section in ipairs(sections) do
+	if section.head and section.head.text and section.head.text:GetText() == section.tab then heads = heads + 1 end
+	if section.head and section.head.switch then switches = switches + 1 end
+end
+Check(heads == #sections and heads > 0, ("each under its heading: %d of %d"):format(heads, #sections))
+Check(switches == #sections, ("each heading with its switch: %d of %d"):format(switches, #sections))
 print(("pagebar %s: %d fail"):format(client, failed))
 print(failed == 0 and "ALL PASS" or "FAILED")
 os.exit(failed == 0 and 0 or 1)

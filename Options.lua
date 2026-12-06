@@ -2895,7 +2895,7 @@ local subpages = {}
 -- (menu.Flush), so the order of the Create calls doesn't matter. One not named
 -- here goes last; a hub under another (hub.under) right under that one.
 local menu = { order = { "Favorites", "Profiles", "UI Manager", "Addons", "Visions", "Style", "Atmosphere", "Camera",
-	"Keybinds", "Quality of life", "Help", "Community", "Dev" }, queue = {} }
+	"Quality of life", "Help", "Community", "Dev" }, queue = {} }
 -- The parts you can leave out (Modules.lua), each with its hub's line. Left
 -- out, its line isn't made, nor any under it (bands, icons): the user,
 -- 2026-12-05, "hide unloaded sections from the left nav". Loading one takes a
@@ -6609,9 +6609,13 @@ local function CreateRevealPanel()
 		{ L["CineMode"], L["How fast the UI fades, the Calm Timer, and fights coming in."] },
 		{ L["Exit CineMode"], L["What takes you out of CineMode: fights, places, groups, moving and windows."] },
 		{ L["General"], L["The minimap button, /cine hints, language and the menus' look."] },
+		-- (Keybinds: its own page in the left list till 2026-12-05, the user:
+		-- "keybinds could go in a tab after general?". Its tabs now headings,
+		-- each with its switch: ns.MakeKeybindsTab. No switch of its own.)
+		{ L["Keybinds"], L["Keys for Cinematic, the same as in the game's Key Bindings under AddOns."], noSwitch = true },
 	}
 	if ns.UnloadedParts()[1] then
-		subTabs[4] = { L["Unloaded"], L["The parts of Cinematic you left out. Tick one and reload to bring it back."],
+		subTabs[5] = { L["Unloaded"], L["The parts of Cinematic you left out. Tick one and reload to bring it back."],
 			noSwitch = true }
 	end
 	local subHosts, SubPick, SubShown = ns.PageTabsBelow(content, subtitle, subTabs, "CineMode/settings")
@@ -6893,11 +6897,16 @@ local function CreateRevealPanel()
 	-- Unloaded: each left-out part, its Load box (a plain box, as on its
 	-- General page: no Reset or sweep flips it) and what it is. Ticked, the
 	-- one Reload box for every change (ns.AskModulesReload).
-	if subHosts[4] then
-		ns.MakeUnloadedTab(subHosts[4], ns.UnloadedParts())
+	ns.MakeKeybindsTab(subHosts[4], content)
+	canvas.showKeybinds = function()
+		PickTab(SETTINGS_TAB)
+		SubPick(4)
+	end
+	if subHosts[5] then
+		ns.MakeUnloadedTab(subHosts[5], ns.UnloadedParts())
 		canvas.showUnloaded = function()
 			PickTab(SETTINGS_TAB)
-			SubPick(4)
+			SubPick(5)
 		end
 	end
 
@@ -6976,6 +6985,11 @@ local function CreateRevealPanel()
 	function ns.ShowUnloadedTab()
 		MakeReveal("a left-out part's page")
 		if canvas.showUnloaded then canvas.showUnloaded() end
+	end
+	-- (The Keybinds page asked for (a link, a favorite, /cine): Settings > Keybinds.)
+	function ns.ShowKeybindsTab()
+		MakeReveal("the Keybinds tab")
+		if canvas.showKeybinds then canvas.showKeybinds() end
 	end
 end
 
@@ -17992,6 +18006,38 @@ function ns.TabContainer(tab, host, key, pageKey)
 		end)
 	end
 end
+-- A heading as a container (the Keybinds tab's sections, 2026-12-05: tabs
+-- once): TabContainer's switch over host, shown by anchor on head.
+function ns.HeadingContainer(head, anchor, host, key, pageKey)
+	if pageSwitches[host] then return end
+	if ns.DEFAULTS[key] == nil then ns.DEFAULTS[key] = true end
+	local db = ns.GetDB()
+	if db and db[key] == nil then db[key] = ns.DEFAULTS[key] end
+	-- (A tree of its own: not hung under the switch of a tab it's on (the
+	-- Settings tab's: off, it would have turned every key off), MapTabContainers.)
+	host.ownTree = true
+	PageSwitch(host, key, L["Enable Page"], L["Turns these keys on or off."], host, function(value)
+		for prefix, fn in pairs(ns.tabSwitchHooks) do
+			if key:sub(1, #prefix) == prefix then fn(value) end
+		end
+	end)
+	if pageKey then ns.SetPageMaster({ key }, pageKey) end
+	ns.tabContainers[#ns.tabContainers + 1] = { host = host, key = key, pageKey = pageKey }
+	local switch = pageSwitches[host]
+	if switch and not switch.header then
+		switch.at = { head, anchor }
+		switch.tip = L["Turns these keys on or off."]
+		MakeHeaderSwitch(host, switch)
+		head.switch = switch.header -- (the tests')
+	end
+	if not ns.tabMapPending then
+		ns.tabMapPending = true
+		C_Timer.After(0, function()
+			ns.tabMapPending = nil
+			ns.MapTabContainers()
+		end)
+	end
+end
 -- Each container's settings (on its frame now: pages adopt theirs late) hung
 -- under its switch, but for one already under another tree's switch (an
 -- icon's tab's, a tab's own): left as it is.
@@ -18013,7 +18059,7 @@ function ns.MapTabContainers()
 			step = ns.PageSwitchOf(step)
 		end
 		local function Walk(frame, depth)
-			if depth > 30 then return end
+			if depth > 30 or (frame.ownTree and frame ~= each.host) then return end
 			local key = frame.settingKey
 			if type(key) == "string" and key ~= each.key then
 				local now = ns.PageSwitchOf(key)
@@ -22148,41 +22194,45 @@ local function CreateKeybindButton(parent, action, slot)
 	return button
 end
 
-local function CreateKeybindsPanel()
-	local canvas, content = CreateScrollPage()
-
-	local title = Label(content, "GameFontNormalLarge", L["Keybinds"])
-	title:SetPoint("TOPLEFT", 16, -16)
-
-	local subtitle = PageIntro(content, title,
-		L["Keys for Cinematic, the same as in the game's Key Bindings under AddOns."])
+-- The Keybinds tab (Cinematic > Settings, 2026-12-05; its own page before):
+-- host, the tab's frame; page, the Cinematic page's content (its height fit).
+-- Each section (its tab once) under a heading with its switch, one under
+-- another. Made the first time the tab shows.
+function ns.MakeKeybindsTab(host, page)
+	local content = host
+	local subtitle = CreateFrame("Frame", nil, host)
+	subtitle:SetSize(1, 1)
+	subtitle:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
 
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
 	-- step more, to keep the change small.)
 	local function MakeBody()
-	-- Each section a folder tab of its own (ns.FolderTabs), its rows in a body
-	-- on the panel under them, the one picked shown: search still finds the
-	-- rest, and picks their tab. The tab last picked is kept across reloads
-	-- (SectionState, open its number: section names change with the language).
+	-- Each section under a heading of its own (its folder tab till
+	-- 2026-12-05), its rows in a body under it, all shown.
 	local SECTION_WIDTH = 530 -- (a row: its label, both slots and its "?")
 	local sections = {}
-	local picked = { id = "Keybinds/tab", open = 1 }
 	local panelTop = CreateFrame("Frame", nil, content)
 	panelTop:SetSize(1, 1)
-	local panel, ShowTab
+	local panel -- (true once every section is made: the key groups lay the tab out again)
+	-- Each section's heading under the last one's rows; the tab as tall as
+	-- them all (the page's height counts its frames two deep: the rows are
+	-- three), the page fit to it.
 	local function Layout()
-		SectionState.Restore(picked)
-		local shown = sections[picked.open] and picked.open or 1
-		for i, section in ipairs(sections) do section.body:SetShown(i == shown) end
-		ShowTab(shown)
-		panel:SetPoint("BOTTOMRIGHT", sections[shown].last, "BOTTOMLEFT", SECTION_WIDTH + 12, -12)
-		FitContentHeight(content)
-	end
-	local function Pick(i)
-		StopListening() -- (a slot waiting for a key may be on the tab going away)
-		SectionState.Save(picked, i)
-		Layout()
+		local above
+		for _, section in ipairs(sections) do
+			section.head:ClearAllPoints()
+			if above then
+				section.head:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -26)
+			else
+				section.head:SetPoint("TOPLEFT", panelTop, "TOPLEFT", 0, 0)
+			end
+			above = section.lastLeft or section.head
+		end
+		local top, last = host:GetTop(), sections[#sections] and sections[#sections].last
+		local bottom = last and last:GetBottom()
+		if top and bottom then host:SetHeight(math.max(1, top - bottom + 8)) end
+		FitContentHeight(page)
 	end
 
 	-- Key groups (the Frames tab, above the frames' own keys): a key for the
@@ -22418,11 +22468,14 @@ local function CreateKeybindsPanel()
 			pendingSection = nil
 			SetSection(content, name)
 			local number = #sections + 1
-			section = { tab = name, index = index, body = CreateFrame("Frame", nil, content) }
-			section.body:SetPoint("TOPLEFT", panelTop, "TOPLEFT", 12, -12)
+			-- (Its heading, the switch by it: ns.HeadingContainer, below.)
+			local head = CreateFrame("Frame", nil, content)
+			head:SetSize(SECTION_WIDTH, 22)
+			head.text = Label(head, "GameFontNormalLarge", name)
+			head.text:SetPoint("LEFT", head, "LEFT", 0, 0)
+			section = { tab = name, index = index, head = head, body = CreateFrame("Frame", nil, content) }
+			section.body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -6)
 			section.body:SetSize(1, 1)
-			section.body.searchAlways = true
-			section.body.openSection = function() Pick(number) end
 			section.last = section.body
 			sections[number] = section
 		end
@@ -22476,38 +22529,42 @@ local function CreateKeybindsPanel()
 			second:SetPoint("LEFT", first, "RIGHT", 8, 0)
 			-- What the key does, behind a "?" after its slots.
 			section.last = PageIntro(body, second, bind.tip, label)
+			section.lastLeft = label -- (the next heading under it, at the rows' left)
 		end
 	end
 
-	-- The tabs, as high as their rows, under the title.
-	local list, keyTabs, base, height = {}
-	for i, each in ipairs(sections) do list[i] = { each.tab } end
-	panel, keyTabs, ShowTab, base, height = ns.FolderTabs(content, list, Pick, nil, SECTION_WIDTH + 8)
-	-- (Each tab a container: off, its keys do nothing, Cinematic_KeyOn. Its
-	-- switch is the tab's right-click: the rows' "?"s aren't a title's, so
-	-- none is taken for one, or an On switch showed past the first row's.)
-	for i, each in ipairs(sections) do
+	-- (Each section a container: off, its keys do nothing, Cinematic_KeyOn.
+	-- Its switch by its heading: the rows' "?"s aren't a title's, so none is
+	-- taken for one, or an On switch showed past the first row's.)
+	for _, each in ipairs(sections) do
 		each.body.pageHelp, each.body.pageHelpLast, each.body.pageTitle = nil, nil, nil
-		ns.TabContainer(keyTabs[i], each.body, ("tabOn:Keybinds:%d"):format(each.index))
+		ns.HeadingContainer(each.head, each.head.text, each.body, ("tabOn:Keybinds:%d"):format(each.index))
 	end
 	ns.keybindSections = sections -- (Dev/KeybindSwitchTest.lua)
-	panelTop:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -16 - height)
-	panel:SetPoint("TOPLEFT", panelTop, "TOPLEFT")
-	-- (On panelTop, not the panel: the panel's bottom hangs on the rows under them.)
-	base:SetPoint("TOPLEFT", panelTop, "TOPLEFT")
+	panelTop:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -4)
+	panel = true
 	Layout()
 
-	canvas:RegisterEvent("UPDATE_BINDINGS")
-	canvas:SetScript("OnEvent", RefreshKeybinds)
-	canvas:SetScript("OnShow", PageShown(function()
+	local events = CreateFrame("Frame", nil, host)
+	events:RegisterEvent("UPDATE_BINDINGS")
+	events:SetScript("OnEvent", RefreshKeybinds)
+	host:HookScript("OnShow", function()
 		RefreshKeybinds()
-		Layout() -- (as last left, once the settings have loaded)
-	end, content))
-	canvas:SetScript("OnHide", StopListening)
+		Layout()
+	end)
+	host:HookScript("OnHide", StopListening)
+	RefreshKeybinds()
+	-- (Laid out again a frame after, its rows' text measured by then.)
+	C_Timer.After(0, function()
+		if host:IsVisible() then
+			RefreshKeybinds()
+			Layout()
+		end
+	end)
 	end
-	lazyPages.Add(canvas, "Keybinds", MakeBody)
-	canvas:Hide()
-	RegisterSubpage(canvas, "Keybinds")
+	-- (Made the first time the tab shows, or ahead at a quiet moment, as the
+	-- pages are: lazyPages, the tab's frame its canvas.)
+	ns.MakeKeybindsBody = lazyPages.Add(host, "Keybinds", MakeBody) -- (tests: made without showing)
 end
 
 ns.RefreshOptions = function() Refresh() end
@@ -22626,6 +22683,11 @@ end
 
 function ns.OpenOptions(page)
 	page = MOVED_PAGES[page] or page
+	-- (Keybinds: a tab of the Cinematic page's Settings since 2026-12-05.)
+	if (page == "Keybinds" or page == L["Keybinds"]) and ns.ShowKeybindsTab then
+		ns.ShowKeybindsTab()
+		page = nil
+	end
 	local asked = page -- (as asked, before its hub: picked again after a fight)
 	-- (a UI Manager page: that page, then UI Manager open at it)
 	local hubName = page and HubTab(page)
@@ -24666,7 +24728,6 @@ ns.OnLanguage(function()
 		ns.CreateKeyboardMapPage(ns.lowHealthKit)
 		Lap("CreateKeyboardMapPage")
 	end
-	CreateKeybindsPanel()
 	Lap("CreateKeybindsPanel")
 	-- Community, last (WhatsNew.lua, with the helpers it shares from here).
 	if ns.CreateWhatsNewPanels then

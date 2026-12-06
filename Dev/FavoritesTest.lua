@@ -6,13 +6,13 @@
 --
 -- A kit test (Dev/TestKit.lua), into CinematicDB.favoritesTestLog, a
 -- screenshot a step. Steps:
---   1 star      Keybinds opened: one star, left of its search icon (the box
+--   1 star      Profiles opened: one star, left of its search icon (the box
 --               put away, since 2026-12-05's top line), off (PASS/FAIL)
---   2 add       its star clicked: Keybinds in your favorites, the star on, no
+--   2 add       its star clicked: Profiles in your favorites, the star on, no
 --               popup (no reload) (PASS/FAIL)
 --   3 deep      Style General opened, its inner row's Visions tab clicked,
 --               starred: the favorite keeps that tab (PASS/FAIL); Interface
---               clicked: the star off, another place (PASS/FAIL); Keybinds
+--               clicked: the star off, another place (PASS/FAIL); Profiles
 --               opened, then the favorite: Style General back at Visions (PASS/FAIL)
 --   4 rename    Style General's favorite renamed "Test Visions" in its rename
 --               popup (typed, Enter) (PASS/FAIL)
@@ -21,10 +21,10 @@
 --               row, the new name on its tile, no popup, blocked +0 (PASS/FAIL)
 --   6 open      each tile clicked: its page at its tabs, the star on,
 --               blocked +0 (PASS/FAIL)
---   7 menu      Keybinds' tile (the first) right-clicked: its menu (Open,
+--   7 menu      Profiles' tile (the first) right-clicked: its menu (Open,
 --               Rename, Change icon, Move right, Remove) opens (PASS/FAIL); its
 --               Move right: the tiles swap at once (PASS/FAIL); you drag
---               Keybinds' tile back to the front (the test waits): first again,
+--               Profiles' tile back to the front (the test waits): first again,
 --               nothing opened (PASS/FAIL); Change icon: the picker opens
 --               (PASS/FAIL); an icon picked: on its tile (PASS/FAIL); Default
 --               icon: the page's back (PASS/FAIL); its Remove: the tile gone at
@@ -144,12 +144,12 @@ local function Missing(r)
 	end
 end
 
--- Keybinds' icon: Change icon opens the picker under its tile; an icon set
+-- Profiles' icon: Change icon opens the picker under its tile; an icon set
 -- (as a pick in it does); Default icon puts its page's back.
 local PICKED = 134400 -- (the question mark icon's file)
 local function Icons(r)
 	local L = ns.L
-	local tile = TileOf("Keybinds")
+	local tile = TileOf("Profiles")
 	local place = tile and tile.place
 	local before = tile and tile.icon:GetTexture()
 	local change
@@ -169,7 +169,7 @@ local function Icons(r)
 	if picker then picker:Hide() end
 	r:Sleep(1)
 	Shot(r, "7 icon")
-	local now = TileOf("Keybinds")
+	local now = TileOf("Profiles")
 	local got = now and now.icon:GetTexture()
 	r:Verdict(place.icon == PICKED and got == PICKED, ("an icon picked: saved %s, tile shows %s (%d wanted)"):format(
 		tostring(place.icon), tostring(got), PICKED))
@@ -181,7 +181,7 @@ local function Icons(r)
 	r:Sleep(1)
 	if default then default() end
 	r:Sleep(1)
-	local back = TileOf("Keybinds")
+	local back = TileOf("Profiles")
 	local again = back and back.icon:GetTexture()
 	local still = false
 	for _, item in ipairs(ns.FavoriteMenuItems(place)) do
@@ -219,9 +219,9 @@ ns.TestKit.Define({
 		return "your favorites put back: " .. (ns.Favorites and Favs() or "?")
 	end,
 	steps = {
-		{ key = "star", title = "Keybinds' star", run = function(r)
+		{ key = "star", title = "Profiles' star", run = function(r)
 			if Missing(r) then return end
-			pcall(ns.OpenOptions, "Keybinds")
+			pcall(ns.OpenOptions, "Profiles")
 			r:Sleep(1)
 			Shot(r, "1")
 			local star, where = Star(r)
@@ -231,10 +231,10 @@ ns.TestKit.Define({
 			-- (the click a second after the shot: a shot takes the frame's end state)
 			r:Sleep(1)
 		end },
-		{ key = "add", title = "Keybinds starred", run = function(r)
+		{ key = "add", title = "Profiles starred", run = function(r)
 			if Missing(r) then return end
 			if not PanelShown() then
-				pcall(ns.OpenOptions, "Keybinds")
+				pcall(ns.OpenOptions, "Profiles")
 				r:Sleep(1)
 			end
 			local star = ns.FavoriteStarShown()
@@ -242,7 +242,7 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			Shot(r, "2")
 			local list = ns.Favorites()
-			r:Verdict(star and star.on and #list == 1 and list[1].page == "Keybinds" and not PopupShown(),
+			r:Verdict(star and star.on and #list == 1 and list[1].page == "Profiles" and not PopupShown(),
 				("clicked: favorites %q, star %s, popup %s"):format(Favs(), OnText(star), PopupShown() or "none"))
 			r:Sleep(1)
 		end },
@@ -269,7 +269,7 @@ ns.TestKit.Define({
 			Shot(r, "3")
 			local list = ns.Favorites()
 			local saved = list[#list]
-			local deep = saved and saved.page ~= "Keybinds" and #saved.tabs >= 2
+			local deep = saved and saved.page ~= "Profiles" and #saved.tabs >= 2
 				and saved.tabs[#saved.tabs].label == ns.L["Visions"]
 			r:Verdict(deep and not PopupShown(), ("starred: %s (2 rows or more, the last at Visions), popup %s"):format(
 				Where(saved), PopupShown() or "none"))
@@ -278,7 +278,7 @@ ns.TestKit.Define({
 			local now = ns.FavoriteStarShown()
 			r:Verdict(now and now.on == false, ("Interface clicked: at %s, star %s (off wanted: another place)"):format(
 				Where(ns.FavoriteHere()), OnText(now)))
-			pcall(ns.OpenOptions, "Keybinds")
+			pcall(ns.OpenOptions, "Profiles")
 			r:Sleep(1)
 			if saved then ns.OpenFavorite(saved) end
 			r:Sleep(1.5)
@@ -286,7 +286,7 @@ ns.TestKit.Define({
 			local here = ns.FavoriteHere()
 			local back = ns.FavoriteStarShown()
 			r:Verdict(Same(here, saved) and back and back.on,
-				("Keybinds, then the favorite opened: at %s (%s wanted), star %s"):format(Where(here),
+				("Profiles, then the favorite opened: at %s (%s wanted), star %s"):format(Where(here),
 					Where(saved), OnText(back)))
 			r:Sleep(0.5)
 		end },
@@ -364,15 +364,15 @@ ns.TestKit.Define({
 				r:Sleep(0.5)
 			end
 		end },
-		-- (Keybinds' tile right-clicked: its menu, Move right, your drag back, Remove.)
+		-- (Profiles' tile right-clicked: its menu, Move right, your drag back, Remove.)
 		{ key = "menu", title = "a tile's menu, moves and Remove", run = function(r)
 			if Missing(r) then return end
 			local L = ns.L
 			pcall(ns.PickSettingsCategory, _G.SettingsPanel, FavLine())
 			r:Sleep(1)
-			local tile = TileOf("Keybinds")
-			r:Log(("Keybinds' tile %s, tiles %q"):format(tile and "found" or "NOT FOUND", Order()))
-			if not tile then return r:Fail("no Keybinds tile: steps 2 to 5 make it") end
+			local tile = TileOf("Profiles")
+			r:Log(("Profiles' tile %s, tiles %q"):format(tile and "found" or "NOT FOUND", Order()))
+			if not tile then return r:Fail("no Profiles tile: steps 2 to 5 make it") end
 			tile:GetScript("OnClick")(tile, "RightButton")
 			r:Sleep(1)
 			Shot(r, "7 menu")
@@ -382,7 +382,7 @@ ns.TestKit.Define({
 			for _, item in ipairs(ns.FavoriteMenuItems(tile.place) or {}) do items[#items + 1] = item[1] end
 			r:Verdict(open and table.concat(items, ",") == table.concat({ L["Open"], L["Rename"], L["Change icon"],
 				L["Move right"], L["Remove"] }, ","),
-				("Keybinds tile (first) right-clicked: menu %s, items %s (Open, Rename, Change icon, Move right, Remove wanted)")
+				("Profiles tile (first) right-clicked: menu %s, items %s (Open, Rename, Change icon, Move right, Remove wanted)")
 					:format(open and "open" or "NOT OPEN", table.concat(items, ", ")))
 			-- (its Move right a second after the shot: the function the menu's button runs)
 			r:Sleep(1)
@@ -393,21 +393,21 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			Shot(r, "7 moved")
 			local list = ns.Favorites()
-			r:Verdict(list[2] and list[2].page == "Keybinds" and Order():find("^Test Visions") ~= nil
+			r:Verdict(list[2] and list[2].page == "Profiles" and Order():find("^Test Visions") ~= nil
 				and ns.FavoriteTilesPerRow() == perRow,
 				("Move right: tiles %q (Test Visions first wanted), %d a row (%s wanted: as when the page showed)"):format(
 					Order(), ns.FavoriteTilesPerRow(), tostring(perRow)))
-			-- Your drag: Keybinds' tile back to the front.
+			-- Your drag: Profiles' tile back to the front.
 			local shown = ns.FavoritesPage()
-			r:WaitFor("Drag the Keybinds tile in front of Test Visions. The test waits.",
-				{ check = function() local l = ns.Favorites() return l[1] and l[1].page == "Keybinds" end })
+			r:WaitFor("Drag the Profiles tile in front of Test Visions. The test waits.",
+				{ check = function() local l = ns.Favorites() return l[1] and l[1].page == "Profiles" end })
 			r:Prompt("Got it. Just watch (hands off).", nil, 12, nil, true)
 			r:Sleep(1)
 			Shot(r, "7 dragged")
-			r:Verdict(Order():find("^Keybinds") ~= nil and shown:IsVisible() and ns.FavoriteTilesPerRow() == perRow,
-				("dragged: tiles %q (Keybinds first wanted), Favorites page %s (nothing opened), %d a row (%s wanted)"):format(
+			r:Verdict(Order():find("^Profiles") ~= nil and shown:IsVisible() and ns.FavoriteTilesPerRow() == perRow,
+				("dragged: tiles %q (Profiles first wanted), Favorites page %s (nothing opened), %d a row (%s wanted)"):format(
 					Order(), shown:IsVisible() and "still shown" or "GONE", ns.FavoriteTilesPerRow(), tostring(perRow)))
-			local first = TileOf("Keybinds")
+			local first = TileOf("Profiles")
 			r:Sleep(1)
 			Icons(r)
 			if first then
@@ -417,7 +417,7 @@ ns.TestKit.Define({
 			r:Sleep(1)
 			Shot(r, "7 removed")
 			local names = TileNames()
-			r:Verdict(first ~= nil and not ns.IsFavorite("Keybinds") and #names == 1
+			r:Verdict(first ~= nil and not ns.IsFavorite("Profiles") and #names == 1
 				and names[1] == "Test Visions" and not PopupShown(),
 				("Remove picked: favorites %q, tiles %q (Test Visions alone wanted), popup %s"):format(
 					Favs(), table.concat(names, " | "), PopupShown() or "none"))
