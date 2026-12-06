@@ -6742,6 +6742,45 @@ STEPS[#STEPS + 1] = function()
 	ns.db.xpRepSplitV1 = true
 end
 
+-- Name Style became its own feature on 2026-12-06 (14157717): before, with
+-- Load Style or Enable Style off, CineMode's names over heads were the game's
+-- (white over friendly NPCs) whatever Name Style said; now Name Style draws
+-- them by its own switch. Where Style was off, Name Style off too, so the
+-- names stay as the player had them (the user, 2026-12-06: someone who turned
+-- Style off to get the game's names back shouldn't see ours come back). Its
+-- switch, under the Names icon, turns them on. Every settings table: the live
+-- one, each saved profile and reset point (with its base: a built-in, such
+-- as Auto-Hide UI's "Only the UI pages", turns Enable Style off), each backup.
+-- (Load Style is account-wide: CinematicDB.loadStyle.)
+function ns.NameStyleKeepOff(db)
+	local unloaded = db.loadStyle == false
+	local function Fix(t, base)
+		if type(t) ~= "table" then return end
+		local styleOn = t.styleGeneral
+		if styleOn == nil and base then styleOn = base.styleGeneral end
+		if (unloaded or styleOn == false) and t.plateNameStyle ~= false then t.plateNameStyle = false end
+	end
+	local function Base(name)
+		if not ns.ProfileBase then return nil end
+		local ok, base = pcall(ns.ProfileBase, name)
+		return ok and type(base) == "table" and base or nil
+	end
+	Fix(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, saved in pairs(type(list) == "table" and list or {}) do Fix(saved, Base(name)) end
+	end
+	for _, backups in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do
+		for _, backup in ipairs(type(backups) == "table" and backups or {}) do
+			if type(backup) == "table" then Fix(backup.settings) end
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.nameStyleKeepOffV1 then return end
+	if not ns.newInstall then ns.NameStyleKeepOff(ns.db) end
+	ns.db.nameStyleKeepOffV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only
