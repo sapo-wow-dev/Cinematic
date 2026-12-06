@@ -1,0 +1,82 @@
+CineMode > 设置 > 按键绑定 > 框体: cut: 个人生命条, 个人资源条, Cine
+CineMode > 设置 > 按键绑定 > 框体: cut: 动作条1, 动作条2（左下）, 动
+CineMode > 设置 > 按键绑定 > 框体: cut: 动作条4（右侧）, 动作条5（右
+CineMode > 设置 > 按键绑定 > 框体: cut: 增益和减益效果, 折叠增益效
+CineMode > 设置 > 按键绑定 > 框体: cut: 小地图, 小地图标题, 追踪按钮
+CineMode > 设置 > 按键绑定 > 框体: cut: 小队框架, 职责图标, 名字, 状
+CineMode > 设置 > 按键绑定 > 框体: cut: 核心冷却, 辅助冷却, 追踪的增
+CineMode > 设置 > 按键绑定 > 框体: cut: 玩家, 宠物, 职责图标, 仇恨高
+CineMode > 设置 > 按键绑定 > 框体: cut: 玩家框架, 宠物框架, 图腾计时
+CineMode > 设置 > 按键绑定 > 框体: cut: 聊天窗口, 聊天标签, 聊天菜单
+保留的游戏设置: cut: 172 more
+保留的游戏设置: cut: State |TInterface\Buttons\Arrow-Up-Up:10
+保留的游戏设置: cut: enableFloatingCombatText
+保留的游戏设置: cut: floatingCombatTextCombatDamage
+保留的游戏设置: cut: floatingCombatTextCombatDamage_v2
+保留的游戏设置: cut: floatingCombatTextCombatHealing
+保留的游戏设置: cut: nameplateForceShowUnitName
+保留的游戏设置: cut: nameplateShowEnemies
+保留的游戏设置: cut: nameplateShowEnemyGuardians
+保留的游戏设置: cut: nameplateShowEnemyMinions
+保留的游戏设置: cut: nameplateShowEnemyMinus
+保留的游戏设置: cut: nameplateShowEnemyPets
+保留的游戏设置: cut: nameplateShowEnemyPlayers
+保留的游戏设置: cut: nameplateShowEnemyTotems
+保留的游戏设置: cut: nameplateShowFriendlyNPCs
+保留的游戏设置: cut: nameplateUseClassColorForFriendlyPlayerU
+卡片设置: didn't show
+姓名板开关: cut: Battlegrounds
+姓名板开关: cut: Critters, minor mobs
+姓名板开关: cut: Dungeons, raids
+姓名板开关: cut: Enemy + neutral NPCs
+姓名板开关: cut: Enemy pets, totems
+姓名板开关: cut: Friendly pets, totems
+姓名板开关: cut: Open world
+姓名板开关: cut: Outside CineMode
+模块编辑器: cut: CineMode中
+模块编辑器: cut: Retail Inspired
+模块编辑器: cut: WoW Forever的
+模块编辑器: cut: 也包括综合和交易
+模块编辑器: cut: 几乎总是隐藏，战斗中显示资
+模块编辑器: cut: 宽银幕黑边和色调
+模块编辑器: cut: 战斗中也保持
+模块编辑器: cut: 飞行、传送和暂离
+游戏设置: cut: Duel Vision, CineMode淡姓名板
+游戏设置: cut: Game's low health flash off
+游戏设置: cut: Modern
+游戏设置: cut: doNotFlashLowHealthWarning
+游戏设置: cut: 地下城和团队副本中的CineMode, 
+游戏设置: cut: 淡出的姓名板无法点击, CineMode
+游戏设置: cut: 淡出的姓名板无法点击, Duel Vis
+游戏设置: cut: 淡出的姓名板无法点击, 地下
+游戏设置: cut: 脱战CineMode, Floating combat text on
+游戏设置: cut: 脱战CineMode, Game's heal numbers off,
+游戏设置: cut: 脱战CineMode, Game's pet numbers off, 
+游戏设置: cut: 脱战CineMode, 战斗文字风格, Game
+配置文件 > 配置文件: cut: Cinema，镜头在你的肩膀上方。
+配置文件 > 配置文件: cut: 你的界面会淡出，在你需要时
+配置文件 > 配置文件: cut: 全部关闭。只开启你想要的部
+配置文件 > 配置文件: cut: 界面尽可能少，所有镜头和效
+配置文件 > 配置文件: cut: 轻度效果。只有在你随行观光
+镜头设置 > RP漫步镜头: past: 鼠标转向 (+48)
+镜头设置 > 任务镜头: past: 鼠标转向 (+48)
+镜头设置 > 暂离镜头: past: 鼠标转向 (+48)
+镜头设置 > 死亡镜头: past: 鼠标转向 (+48)
+镜头设置 > 温馨镜头: past: 鼠标转向 (+48)
+镜头设置 > 聊天镜头: past: 鼠标转向 (+48)
+镜头设置 > 自动奔跑镜头: past: 鼠标转向 (+48)
+镜头设置 > 远景镜头: past: 鼠标转向 (+48)
+镜头设置 > 钓鱼镜头: past: 鼠标转向 (+48)
+镜头设置 > 飞行镜头: past: 鼠标转向 (+48)
+镜头设置 > 鼠标转向: past: 鼠标转向 (+48)
+风格主题 > Quick Settings: under: 界面重新着色
+风格主题 > Quick Settings: under: 覆盖
+风格主题: under: 余烬熔炉
+风格主题: under: 冒险者
+风格主题: under: 炉边
+风格主题: under: 界面重新着色
+风格主题: under: 覆盖
+风格主题: under: 豺狼人蛮兵
+风格主题: under: 赤红先锋
+风格主题: under: 鎏金典籍
+风格主题: under: 银幕

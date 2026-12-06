@@ -104,7 +104,8 @@ function runs(text, base) {
 function wrapLines(g, pieces, width, wrap) {
 	const lines = [[]]; let x = 0;
 	for (const [t, c] of pieces) {
-		for (const part of t.split(/(\n|\s+)/)) {
+		// (Chinese, Japanese and Korean break between any two characters.)
+		for (const part of t.split(/(\n|\s+|[　-鿿가-힯＀-￯])/)) {
 			if (!part) continue;
 			if (part === "\n") { lines.push([]); x = 0; continue; }
 			const w = g.measureText(part).width;

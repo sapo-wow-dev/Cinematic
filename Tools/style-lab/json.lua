@@ -11,7 +11,10 @@ local function Json(value, out)
 		if value ~= value or value == math.huge or value == -math.huge then value = 0 end
 		out[#out + 1] = ("%.3f"):format(value):gsub("0+$", ""):gsub("%.$", "")
 	elseif kind == "string" then
-		out[#out + 1] = '"' .. value:gsub('[%c"\\]', function(c)
+		-- (Bytes 0-31 and 127 only: %c matched 0x81, 0x8D, 0x8F, 0x90 and 0x9D
+		-- too here (lupa on Windows), parts of Chinese and Russian letters,
+		-- written as \u0081... and the letters lost. Menu Lab zhCN, 2026-12-06.)
+		out[#out + 1] = '"' .. value:gsub('[%z\1-\31\127"\\]', function(c)
 			local named = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\t"] = "\\t", ["\r"] = "\\r" }
 			return named[c] or ("\\u%04x"):format(c:byte())
 		end) .. '"'

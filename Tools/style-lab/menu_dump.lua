@@ -229,7 +229,10 @@ local function MoreLayout(w)
 		width = width / F.Scale(self)
 		local full = self:GetStringWidth()
 		if rawget(self, "_wrap") == false then return full > width + 1 end
+		-- (Chinese, Japanese and Korean break between any two characters, as
+		-- the game wraps them: each its own word here.)
 		local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "  ")
+			:gsub("[\227-\239][\128-\191][\128-\191]", " %0 ")
 		for word in plain:gmatch("%S+") do
 			rawset(self, "_text", word)
 			local wide = self:GetStringWidth()

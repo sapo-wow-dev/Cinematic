@@ -72,7 +72,7 @@ without the game.
 ```bash
 python Tools/style-lab/build.py forever --menu              # one state
 python Tools/style-lab/build.py forever "lang=deDE" --menu  # a state: lang=xxXX, gamepad, cine, only=<page words>
-python Tools/style-lab/build.py --menu-all                  # Forever, retail, Forever gamepad UI, Forever German
+python Tools/style-lab/build.py --menu-all                  # Forever, retail, gamepad UI, German, Russian, Chinese
 ```
 
 Each writes `out/menu-lab-<state>.html` (not committed; open it through the `style-lab` server). The left column lists
@@ -98,6 +98,9 @@ How it works:
 
 What it can't show:
 
+- Any language works (`lang=` takes the addon's codes). Chinese, Japanese and Korean characters count as wide as the
+  font is high and break anywhere; that's from how those fonts are drawn, not measured in the game. The page draws
+  Cyrillic and Chinese in the browser's own fonts.
 - Text widths are `frames.lua`'s guess, made ~6% wide on purpose so a cut shows here first: a "cut" on the edge may
   fit in the game. The baseline is there for those; check a new one in game (`/cine debug pageshots <page words>`).
 - The window's art is a plain stand-in, and the left list is drawn from the categories, not the game's list.

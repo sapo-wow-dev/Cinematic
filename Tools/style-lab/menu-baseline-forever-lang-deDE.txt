@@ -83,9 +83,7 @@ Kameraeinstellungen > Todeskamera: past: Mausdrehung (+414)
 Kameraeinstellungen > Todeskamera: past: Questkamera (+238)
 Kameraeinstellungen > Todeskamera: past: Todeskamera (+152)
 Karteneinstellungen: didn't show
-Kartenstil: cut: Hinüberbewegen
 Kartenstil: cut: Untertitel
-Kartentypen: cut: Hinüberbewegen
 Kartentypen: cut: Untertitel
 Modul-Editor: cut: 24 more
 Modul-Editor: cut: Auch Allgemein und Handel

@@ -53,7 +53,7 @@ local function Json(value, out)
 		if value ~= value or value == math.huge or value == -math.huge then value = 0 end
 		out[#out + 1] = ("%.3f"):format(value):gsub("0+$", ""):gsub("%.$", "")
 	elseif kind == "string" then
-		out[#out + 1] = '"' .. value:gsub('[%c"\\]', function(c)
+		out[#out + 1] = '"' .. value:gsub('[%z\1-\31\127"\\]', function(c) -- (not %c: json.lua)
 			local named = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\t"] = "\\t", ["\r"] = "\\r" }
 			return named[c] or ("\\u%04x"):format(c:byte())
 		end) .. '"'

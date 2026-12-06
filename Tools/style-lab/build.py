@@ -148,7 +148,10 @@ def assets_of(shots):
 
 # The Menu Lab's states (--menu-all): each a load of its own (the language and
 # the gamepad UI are read as the addon loads).
-MENU_STATES = [("forever", ""), ("retail", ""), ("forever", "gamepad"), ("forever", "lang=deDE")]
+# (German: the longest words; Russian: Cyrillic; Chinese: characters as wide as
+# the font, breaking anywhere.)
+MENU_STATES = [("forever", ""), ("retail", ""), ("forever", "gamepad"), ("forever", "lang=deDE"),
+               ("forever", "lang=ruRU"), ("forever", "lang=zhCN")]
 
 
 def menu_name(client, state):
@@ -203,6 +206,8 @@ def menu(client, state, update):
 
 
 def main():
+    # (Page names in Russian or Chinese: the Windows console's code page can't print them.)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     # (--menu: the Menu Lab, every settings page and tab (menu_dump.lua). A
     # state after the client (lang=deDE,gamepad,cine,only=words); --menu-all

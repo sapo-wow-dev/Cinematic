@@ -57,6 +57,14 @@ local function TextWidth(text, size)
 		if c == "\n" then
 			width = math.max(width, line)
 			line = 0
+		elseif c:byte() >= 0xE3 and c:byte() <= 0xEF then
+			-- (A Chinese, Japanese or Korean character, or full-width punctuation:
+			-- three bytes, as wide as the font is high, as those fonts draw them.
+			-- Counted as an average Latin letter before, they came out half as
+			-- wide: koKR/zhCN showed 8 states with findings to English's 11,
+			-- 2026-12-06. Not measured in game. U+2000-2FFF ("...", "·") stays
+			-- below: lead byte 0xE2.)
+			line = line + size * 1.06
 		elseif c:byte() < 128 or c:byte() >= 192 then
 			line = line + size * 1.06 * CharWidth(c) -- (1.06: a little wide, so a cut shows here first)
 		end
