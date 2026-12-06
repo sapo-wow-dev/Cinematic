@@ -1109,7 +1109,8 @@ function ns.CardPvpFight(reads)
 	return nil
 end
 
-local function FightCard(enter, reads)
+-- Which card: Entering or Leaving combat's, or Entering a PvP fight's.
+local function FightCardPick(enter, reads)
 	local edge = enter and "enter" or "leave"
 	local id, words = enter and "combatIn" or "combatOut", enter and "combatTextIn" or "combatTextOut"
 	-- (Against players, with its row on and its Show in row saying yes: its
@@ -1122,12 +1123,45 @@ local function FightCard(enter, reads)
 			id, words = "combatPvp", "combatTextPvp"
 		end
 	end
+	return id, words, edge
+end
+local function FightCardFire(id, words, edge)
 	ns.Cards.Fire(id, {
 		name = ns.CardWords(words), edge = edge,
 		sound = function() ns.PlayCombatCueSound(edge) end, -- (CombatSoundRules.lua)
 	})
 end
+local function FightCard(enter, reads)
+	FightCardFire(FightCardPick(enter, reads))
+end
 ns.CardFightCard = FightCard -- (for the test: Dev/PvpCardTest.lua)
+
+-- Entering combat's card drawn the frame after the fight starts, picked in
+-- it (who you fight read before the lockdown, as before). Drawn in it, it
+-- was ~0.8-0.9 ms of that frame's 7-9 ms, with the UI's combat fade in and
+-- the parts walks, /perf 2026-12-05. The fight over before it: no card.
+-- ns.perfOld.fightCardNow: in that frame, as before.
+local fightCardLater = {}
+local function FightCardLater()
+	local later = fightCardLater
+	local id = later.id
+	if not id then return end
+	later.id = nil
+	FightCardFire(id, later.words, later.edge)
+end
+function ns.CardFightStart(reads)
+	if ns.perfOld and ns.perfOld.fightCardNow then
+		FightCard(true, reads)
+		return
+	end
+	local later = fightCardLater
+	later.id, later.words, later.edge = FightCardPick(true, reads)
+	ns.TimedAfter("Visions/CombatVision.lua", 0, FightCardLater)
+end
+-- (The fight over before the card's frame: none.)
+function ns.CardFightStartDrop() fightCardLater.id = nil end
+-- (For Tools/offline/fightcardlater.lua: the pending card's id, nil if none.)
+function ns.CardFightPending() return fightCardLater.id end
 
 -- Boss cards. A boss is told by the pull (ENCOUNTER_START: its name, plain)
 -- or, before it, as an enemy elite in a dungeon or raid at a skull's level,
@@ -1386,12 +1420,14 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 			bossRun.cardAt = GetTime()
 			BossCard(card)
 		elseif GetTime() - bossRun.cardAt >= PULL_GAP then
-			FightCard(true)
+			ns.CardFightStart()
 		else
 			BossLog("combat started: no Entering combat card, a boss card just played")
 		end
 	elseif event == "PLAYER_REGEN_ENABLED" then
-		-- (Entering combat's card or a boss's still showing: cut short.)
+		-- (Entering combat's card or a boss's still showing: cut short; one
+		-- waiting for its frame: dropped.)
+		ns.CardFightStartDrop()
 		ns.Cards.Cut("combatIn")
 		ns.Cards.Cut("combatPvp")
 		ns.Cards.Cut("boss")

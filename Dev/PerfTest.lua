@@ -890,6 +890,31 @@ ns.TestKit.Define({
 				r:Verdict(frames > 0, ("the walk turned %d frames' clicks off"):format(frames))
 			end
 		end },
+		-- (2026-12-05: each fight's end laid ~120 action buttons' flashes out
+		-- again in its frame, a new function and two names each. Now pinned
+		-- ones are left be, and a fight's end pins a second on. The whole look
+		-- timed new (all pinned already) against old, ns.perfOld.flashPin.)
+		{ key = "flashpin", title = "the action buttons' flashes pinned, as after a fight", seconds = 3,
+			handsOff = true, run = function(r)
+			if not ns.PinButtonFlashes then return r:Skip("the flash pinning is missing") end
+			if InCombatLockdown() then return r:Skip("in a fight: out of combat first") end
+			ns.PinButtonFlashes()
+			local new = Bench(r, "flashpin", "the flashes looked over, all pinned (ns.PinButtonFlashes)",
+				ns.PinButtonFlashes)
+			-- (Not in a pcall: Bench waits a frame between calls, and a wait
+			-- can't cross a pcall in Lua 5.1: q0b0c's old half never ran.)
+			local keep = ns.perfOld
+			ns.perfOld = { flashPin = true }
+			local old = Bench(r, "flashpin-old", "the flashes laid out again, old (ns.perfOld.flashPin)",
+				ns.PinButtonFlashes)
+			ns.perfOld = keep
+			if not old then r:Fail("the old half didn't time") end
+			if new and old then
+				r:Log(("ANSWER: the flashes after a fight: old %.3f ms, %.2f KB; new %.3f ms, %.2f KB"):format(old.avg,
+					old.kbCall, new.avg, new.kbCall))
+				r:Verdict(new.avg < old.avg, ("new %.3f ms against old %.3f"):format(new.avg, old.avg))
+			end
+		end },
 		-- (2026-11-30: ~7 KB a frame of garbage, its point reads: 273-692 KB/s.)
 		{ key = "shoulderfollow", title = "Shoulder Cam: Frames follow you", seconds = 3, run = function(r)
 			-- (The frames' part of the Shoulder Cam driver since 2026-12-02: its own loop before.)

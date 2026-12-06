@@ -385,9 +385,11 @@ ns.plates.rollOnly, ns.plates.quiet = false, true
 ns.SlowChecks = slowChecks
 ns.playerMoving = true
 -- (A fight, nothing of its own moving: its 0.1 s too since 2026-12-03, as
--- walking; it ran every tick the whole fight. Its start: at once.)
-Check(idle.RestDue(now + 0.001, true, true, 0.001), "a fight's start: at once")
-now = now + 0.001
+-- walking; it ran every tick the whole fight. Its start: the frame after
+-- the fight's first, 2026-12-05, below.)
+Check(not idle.RestDue(now + 0.001, true, true, 0.001), "a fight's first frame: waits a frame")
+Check(idle.RestDue(now + 0.002, true, true, 0.001), "a fight's start: the next frame")
+now = now + 0.002
 local fightRuns = Second(true)
 Check(fightRuns >= 9 and fightRuns <= 11, ("a fight, nothing moving: %d runs a second (10)"):format(fightRuns))
 ns.tintPace.busy = true
@@ -594,5 +596,36 @@ Check(s.reads <= 18 and s.reads >= 14 and s.ticks >= 14, ("out of CineMode, a un
 	.. "ticks a second (each move a tick: the pass decides)"):format(s.reads, s.ticks))
 ns.AnyUnitPartHidden = function() return false end
 ns.lastCinematic = true
+
+-- A fight's start (2026-12-05, q0b0c: its cooldown icons, plates pass and
+-- combat rows' warm-up sat in the fight's first frame): the second half not
+-- in the frame the fight is first seen, the next one; that frame's time
+-- carried to it. Old (ns.perfOld.restFightNow): in that frame, as before.
+local function FightStart(old)
+	ns.perfOld = old and { restFightNow = true } or nil
+	local t = now + 10
+	idle.rest.ranAt, idle.rest.dirty, idle.rest.hard, idle.rest.held = t, false, false, 0
+	idle.rest.fightSeenAt = nil
+	idle.restFight = false
+	ns.tintPace.busy = false
+	-- (Out of a fight a moment: settled, nothing to run.)
+	idle.RestDue(t + 0.2, false, true, 0.02)
+	local first = idle.RestDue(t + 0.3, true, true, 0.02)
+	local second, elapsed = idle.RestDue(t + 0.32, true, true, 0.02)
+	local third = idle.RestDue(t + 0.34, true, true, 0.02)
+	ns.perfOld = nil
+	now = t + 0.4
+	return first, second, elapsed, third
+end
+local first, second, elapsed, third = FightStart(false)
+Check(not first, "a fight's first frame: the second half waits a frame")
+Check(second and elapsed and elapsed >= 0.039, ("the next frame: it runs, with the first frame's time too (%s)")
+	:format(tostring(elapsed)))
+Check(not third, "...then its own pace again")
+local oldFirst = FightStart(true)
+Check(oldFirst, "ns.perfOld.restFightNow: in the fight's first frame, as before")
+-- (The fight's end: still at once.)
+idle.restFight = true
+Check(idle.RestDue(now + 0.01, false, true, 0.01), "the fight's end: at once, as before")
 
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

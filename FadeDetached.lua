@@ -23,6 +23,9 @@ local _, hooksecurefunc = ns.TimedFile("FadeDetached.lua")
 -- only. A walk of every faded frame at depth 6 took 37 ms on Forever, 84 ms
 -- with FlareUI: so walks share a budget per frame, the rest wait their turn.)
 local MAX_DEPTH, MAX_NODES, BUDGET_MS = 4, 800, 1.5
+-- (A root going down from this alpha or over: its walk waits for the next
+-- frame, ns.SyncDetached. On ns for Tools/offline/detachedwalk.lua.)
+ns.DETACHED_LATER_FROM = 0.9
 local OUR_FOLDER = "AddOns[/\\]" .. ADDON_NAME:gsub("%p", "%%%0") .. "[/\\]"
 local roots = setmetatable({}, { __mode = "k" }) -- root -> { owner, down, list }
 local taken = setmetatable({}, { __mode = "k" }) -- part -> { own = its own alpha, by = who detached it }
@@ -445,6 +448,17 @@ function ns.SyncDetached(root, owner)
 		-- SetEntryAlpha. 2026-11-28 audit.)
 		if not walker then walker = CreateFrame("Frame") end
 		if not walker.timedDrain and ns.Profiled then walker.timedDrain = ns.Profiled("Detached parts walk", Drain) end
+		-- (A fade's first step (still 0.9 or more): its walk from the next frame
+		-- on, the walker's, not in this one. Every frame shown only out of a
+		-- fight starts its fade out as one starts, and each walk ran here, in
+		-- the fight's first frame: ~1 ms of its 7-9 ms, /perf 2026-12-05. A part
+		-- trails its frame one frame at ~0.97. Straight to 0, or nearly: now.
+		-- ns.perfOld.detachedNow: now, as before.)
+		if alpha >= ns.DETACHED_LATER_FROM and not (ns.perfOld and ns.perfOld.detachedNow) then
+			local frame = GetTime()
+			if spentFrame ~= frame then spentFrame, spent = frame, 0 end
+			spent = BUDGET_MS -- (this frame's budget spent: Drain only sets the walker going)
+		end
 		local drain = walker.timedDrain or Drain
 		drain()
 	elseif alpha >= 1 then

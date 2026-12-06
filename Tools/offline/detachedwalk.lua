@@ -229,6 +229,67 @@ Check(paused, "the deep root's walk paused in its first frame")
 Check(tookRefusing == nil, "a frame refusing our code since the pause: its parts left alone")
 local _, tookReachable = DeepFade(false)
 Check((tookReachable or 0) > 0, "reachable all along: its loose part taken (so the check above says something)")
+-- A fade's first step (0.97, as a fight's start or the Calm Timer's end fade
+-- frames out): nothing walked in that frame, the walker set going; the next
+-- frames take the same parts as a drop to 0.5 does (inline). Old
+-- (ns.perfOld.detachedNow): taken in that frame. /perf 2026-12-05: ~1 ms of
+-- the fight's first frame.
+-- (A root never walked before each time: one walked keeps its last list,
+-- set again at once as it goes down.)
+step = 0.001
+local function FreshRoot(tag)
+	local fresh = Node(UIParent, "fresh" .. tag, false)
+	for i = 1, 40 do Node(fresh, "fpin" .. i, i == 20) end
+	local chain = Node(fresh, "fchain", false)
+	Node(chain, "fpart2", true)
+	Node(chain, "fregion2", true, true)
+	return fresh
+end
+local function FirstStep(old, tag)
+	ns.perfOld = old and { detachedNow = true } or nil
+	local fresh = FreshRoot(tag)
+	alpha = 1
+	ns.SyncDetached(fresh)
+	frameTime = frameTime + 0.02
+	for k in pairs(writes) do writes[k] = nil end
+	alpha = 0.97
+	ns.SyncDetached(fresh)
+	local inline = {}
+	for name in pairs(writes) do inline[#inline + 1] = name end
+	local set = walkerFrame:GetScript("OnUpdate") ~= nil
+	-- (Its OnUpdate later in the same frame: still nothing, the budget's spent.)
+	if set then walkerFrame:GetScript("OnUpdate")(walkerFrame, 0) end
+	local sameFrame = next(writes) == nil
+	local n = 0
+	while walkerFrame:GetScript("OnUpdate") and n < 50 do
+		frameTime = frameTime + 0.02
+		n = n + 1
+		walkerFrame:GetScript("OnUpdate")(walkerFrame, 0.02)
+	end
+	local names = {}
+	for name in pairs(writes) do names[#names + 1] = name end
+	table.sort(names)
+	ns.perfOld = nil
+	return #inline, set, sameFrame, n, table.concat(names, " ")
+end
+local newInline, newSet, newSame, newFrames, firstTook = FirstStep(false, "new")
+Check(newInline == 0 and newSet and newSame, ("first step at 0.97: nothing walked that frame (%d parts set), the walker "
+	.. "set going, nothing in its own run that frame either"):format(newInline))
+Check(newFrames >= 1 and firstTook == "fpart2 fpin20 fregion2", ("the next frame on: its parts taken (%s, %d frames)")
+	:format(firstTook, newFrames))
+local oldInline, _, _, _, oldFirstTook = FirstStep(true, "old")
+Check(oldInline > 0 and oldFirstTook == firstTook, ("old (detachedNow): taken in that frame (%d parts set), the same parts")
+	:format(oldInline))
+-- (Straight to 0 (or under 0.9): in that frame, as before.)
+local zeroRoot = FreshRoot("zero")
+alpha = 1
+ns.SyncDetached(zeroRoot)
+frameTime = frameTime + 0.02
+for k in pairs(writes) do writes[k] = nil end
+alpha = 0
+ns.SyncDetached(zeroRoot)
+Check(writes.fpin20 ~= nil, "straight to 0: its parts taken in that frame")
+alpha = 1
 debugprofilestop, GetTime = realStop, realTime
 local function BigWalk(old)
 	ns.perfOld = old and { detachedSplit = true } or nil

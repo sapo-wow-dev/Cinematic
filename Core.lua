@@ -4942,6 +4942,21 @@ function idleTick.RestDue(now, fight, cinematic, restElapsed)
 	rest.held = rest.held + restElapsed
 	rest.platesHeld = (rest.platesHeld or 0) + restElapsed
 	local why = idleTick.RestWhy(fight, cinematic)
+	-- (A fight's start: the second half the frame after, not in the fight's
+	-- first frame with the frames pass's combat fade in (the one thing that
+	-- can't wait) and the fight's events: its cooldown icons (0.6 ms), plates
+	-- pass (0.45) and combat rows' warm-up sat in that frame, /perf 2026-12-05
+	-- q0b0c. Its time is kept (rest.held); the tick that frame sets the next
+	-- one going. ns.perfOld.restFightNow: in that frame, as before.)
+	if not fight then
+		rest.fightSeenAt = nil
+	elseif why == "fight changed" and not (ns.perfOld and ns.perfOld.restFightNow) then
+		rest.fightSeenAt = rest.fightSeenAt or now
+		if rest.fightSeenAt == now then
+			if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest: a fight's first frame, the next") end
+			return false
+		end
+	end
 	-- (A hundredth under CINE: ticks a frame apart land a hair either side of it.)
 	if not why and now - rest.ranAt < idleTick.CINE - 0.01 and not (ns.perfOld and ns.perfOld.rest) then
 		if ns.profiling and ns.ProfileCount then ns.ProfileCount("tick rest: waited") end
@@ -4995,12 +5010,17 @@ local function OnUpdate(_, elapsed)
 	local frameElapsed = elapsed -- (this frame's own, for idleTick.Step)
 	accumulated = accumulated + elapsed
 	local restNow, restElapsed, platesElapsed, platesOnly, tooltipOnly
+	-- (Recording: the tick's parts no step times, as "tick: <part>". Its own
+	-- time was 1.8 ms in a fight's end frame with nothing named, /perf
+	-- 2026-12-05.)
+	local mark = ns.profiling and debugprofilestop()
 	if tickRest.cinematic ~= nil then
 		local fightNow = (InCombatLockdown() or Flag(UnitAffectingCombat("player"))) and true or false
 		restNow, restElapsed, platesElapsed, platesOnly, tooltipOnly = idleTick.RestDue(GetTime(), fightNow,
 			tickRest.cinematic, tickRest.elapsed)
 		if not restNow then tickRest.cinematic = nil end
 	end
+	if mark then ns.ProfileAdd("tick: rest due", debugprofilestop() - mark, 0, mark) end
 	-- (Only the tooltip's checks: idleTick.RestDue's tooltip-only run.)
 	if tooltipOnly then
 		tickRest.cinematic = nil
@@ -5019,6 +5039,7 @@ local function OnUpdate(_, elapsed)
 		-- The letterbox, tint, vignette and weather each show except where their grid row says. One
 		-- kept out of fights waits out the Calm Timer after one before fading back in.
 		local now = GetTime()
+		mark = ns.profiling and debugprofilestop()
 		local inCombat = InCombatLockdown() or Flag(UnitAffectingCombat("player"))
 		if inCombat then
 			lastFightAt = now
@@ -5068,6 +5089,10 @@ local function OnUpdate(_, elapsed)
 			ns.Log("calm", ("%.1f sec after the calm timer ended, still up: %s"):format(now - calmTrace.endedAt,
 				ns.NotFadedList and Step(ns.NotFadedList) or "?"))
 		end
+		if mark then
+			ns.ProfileAdd("tick: calm checks", debugprofilestop() - mark, 0, mark)
+			mark = debugprofilestop()
+		end
 		-- In CineMode; out of it only the effects ticked in Allow outside CineMode
 		-- (CineMode page, 2026-11-13: outsideCine<Effect>, off to start with).
 		local effectsOn = cinematic or false -- (a change asks the rows at once, below)
@@ -5095,6 +5120,7 @@ local function OnUpdate(_, elapsed)
 		for _, key in ipairs(GRID_EFFECTS) do
 			effectWanted[key] = effectAsk[key]
 		end
+		if mark then ns.ProfileAdd("tick: effect rows asked", debugprofilestop() - mark, 0, mark) end
 		-- (The letterbox key and a new place's few seconds: Effects.lua.)
 		if atmo and not ns.effectsDemo and ns.LetterboxExtra then
 			effectWanted.letterbox = Step(ns.LetterboxExtra, effectWanted.letterbox, inCombat, cinematic)
@@ -5128,6 +5154,7 @@ local function OnUpdate(_, elapsed)
 	-- (A fight starting: this frame, not at the next tick: the UI's combat fade
 	-- in is the one thing that can't wait. Nothing moving otherwise: a longer
 	-- wait, ns.Pace above.)
+	mark = ns.profiling and debugprofilestop()
 	local p = ns.Pace()
 	-- (The mouse moved (ns.Pace's read): the hover probe now, and the tick only
 	-- when it found something to do, framesPass.MouseProbe.)
@@ -5136,6 +5163,7 @@ local function OnUpdate(_, elapsed)
 	local fightStarted, mouseMoved = p.fightStarted or sleep.fightLatch, p.mouseMoved or sleep.mouseLatch
 	sleep.fightLatch, sleep.mouseLatch = nil, nil
 	local mouseTick = mouseMoved and not (ns.perfOld and ns.perfOld.hover) and framesPass.MouseProbe(p)
+	if mark then ns.ProfileAdd("tick: pace and mouse probe", debugprofilestop() - mark, 0, mark) end
 	if not fightStarted and not mouseTick and (accumulated < TICK or accumulated < idleTick.Wait(p)) then
 		-- Asleep till it's due (2026-12-03, the rest sleep): quiet, nothing of
 		-- its own under way (the second half, a scan, a start, a snooze or

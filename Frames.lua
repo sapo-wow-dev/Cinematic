@@ -3866,6 +3866,9 @@ local tickTables = {
 	-- (fading: the frames still fading after a pass, for ns.UpdateFadingFrames;
 	-- fadeOnly: whether every one of them can be faded on by that alone.)
 	fading = {}, fadeOnly = false,
+	-- (outStarts, outGroups: the fades out from full started this pass and
+	-- their groups, tickTables.FadeOutHeld.)
+	outStarts = 0, outGroups = {},
 	-- (chatButtons: the chat buttons' frames this pass, for their columns'
 	-- alpha in the passes in between too.)
 	chatButtons = {},
@@ -3883,6 +3886,27 @@ local tickTables = {
 		return key
 	end }),
 }
+
+-- Fades out from full, a batch a pass: past ns.FADE_OUT_BATCH frames started
+-- in one pass, a frame whose group hasn't started yet is left at full for the
+-- next step (the passes in between, or the next whole pass, which starts the
+-- next batch), its group with it; a group started goes on whole. As the Calm
+-- Timer ends every faded frame starts its fade out at once: one 9 ms frame,
+-- the fades' first steps ~3.9 ms of it, /perf 2026-12-05. A frame starts a
+-- step (~16-33 ms) later in a fade of a second or more. Fades in never wait.
+-- ns.perfOld.fadeBatch: all in one pass, as before.
+ns.FADE_OUT_BATCH = 40
+function tickTables.FadeOutHeld(entry)
+	if ns.perfOld and ns.perfOld.fadeBatch then return false end
+	local group = entry.group or entry
+	local started = tickTables.outGroups
+	if not started[group] then
+		if tickTables.outStarts >= ns.FADE_OUT_BATCH then return true end
+		started[group] = true
+	end
+	tickTables.outStarts = tickTables.outStarts + 1
+	return false
+end
 
 -- "group:<group>", a group's key in the shown lists, made once for each
 -- group: built every tick for each faded frame's group, it was garbage.
@@ -15835,6 +15859,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- fade on alone, ns.UpdateFadingFrames. Not with a fade whose pace
 	-- changes as it goes: a cast at an enemy's, the death fade's.)
 	wipe(tickTables.fading)
+	tickTables.outStarts = 0
+	wipe(tickTables.outGroups)
 	wipe(tickTables.chatButtons)
 	wipe(tickTables.prdRows)
 	-- (A cast at an enemy's fades too, since 2026-12-03: each keeps the cast's
@@ -16234,9 +16260,13 @@ function ns.UpdateFrames(cinematic, elapsed)
 			-- mouse crossing nothing faded skips the pass (Core.lua, HoverProbe),
 			-- and the skipped time, up to 0.25 s, came in this step: the whole
 			-- 0.1 s fade in one jump, chatlines run q4ac4.)
-			ns.SetEntryAlpha(entry, ns.Approach(entry.alpha, target,
-				duration == ns.CHAT_HOVER_FADE_IN and entry.fadeTarget ~= target and math.min(elapsed, duration / 4)
-					or elapsed, duration))
+			-- (A fade out from full past this pass's batch: left at full, in the
+			-- fading list below, so the next step starts it, tickTables.FadeOutHeld.)
+			if not (target < entry.alpha and entry.alpha >= 1 and not deathFade and tickTables.FadeOutHeld(entry)) then
+				ns.SetEntryAlpha(entry, ns.Approach(entry.alpha, target,
+					duration == ns.CHAT_HOVER_FADE_IN and entry.fadeTarget ~= target and math.min(elapsed, duration / 4)
+						or elapsed, duration))
+			end
 			if entry.alpha ~= target then
 				local fading = tickTables.fading
 				fading[#fading + 1] = entry
@@ -18210,6 +18240,9 @@ do
 	watcher:RegisterUnitEvent("UNIT_TARGET", "target", "focus")
 	-- (After a fight: the focus's target of target's mouse, if left waiting.)
 	watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+	-- (event -> its timed apply, while recording. A field: the file is at
+	-- Lua's 200 locals.)
+	FRAMES.partsByEvent = {}
 	-- (Timed: 2026-11-28 profiler audit, untimed hot code.)
 	watcher:SetScript("OnEvent", ns.Profiled("Unit frame parts events", function(_, event)
 		-- (A fight's end: on the next frame, 2026-12-03 spike hunt. Its whole
@@ -18219,10 +18252,46 @@ do
 		-- over; the focus's target of target's mouse comes a frame later.
 		-- ns.perfOld.partsRegenNow: at once, as before.)
 		if event == "PLAYER_REGEN_ENABLED" and not (ns.perfOld and ns.perfOld.partsRegenNow) then
-			ns.TimedAfter("Frames.lua", 0, ns.ApplyUnitFrameParts)
+			-- (Named: a "Frames.lua timer" of 1.6 ms sat in a fight's end frame
+			-- unnamed, q0b0c. Made once.)
+			FRAMES.ApplyAfterFight = FRAMES.ApplyAfterFight
+				or ns.Profiled("Unit frame parts: after a fight, next frame", function() ns.ApplyUnitFrameParts() end)
+			ns.TimedAfter("Frames.lua", 0, FRAMES.ApplyAfterFight)
 			return
 		end
-		ns.ApplyUnitFrameParts()
+		-- (The target or focus picking someone else (the mob turning to you as
+		-- a fight starts): on the next frame, once however many come in one
+		-- frame, and not at all if a whole apply ran since (a target change):
+		-- it was 0.94 ms of the fight's first frame, /perf 2026-12-05 q0b0c.
+		-- Their parts stay hidden meanwhile (the hide hook, KeepHidden); only
+		-- the target's target frames' change, a frame later.
+		-- ns.perfOld.partsTargetNow: at once, each time, as before.)
+		if event == "UNIT_TARGET" and not (ns.perfOld and ns.perfOld.partsTargetNow) then
+			if FRAMES.partsSoonAt == nil then
+				FRAMES.partsSoonAt = FRAMES.applies or 0
+				FRAMES.ApplySoon = FRAMES.ApplySoon or ns.Profiled("Unit frame parts: UNIT_TARGET, next frame", function()
+					local at = FRAMES.partsSoonAt
+					FRAMES.partsSoonAt = nil
+					if at ~= nil and (FRAMES.applies or 0) == at then ns.ApplyUnitFrameParts() end
+				end)
+				ns.TimedAfter("Frames.lua", 0, FRAMES.ApplySoon)
+			end
+			return
+		end
+		-- (Recording: its time under the event's name, "Unit frame parts:
+		-- <event>". 0.7-0.9 ms in a fight's start and end frames with no
+		-- event named, /perf 2026-12-05: UNIT_TARGET or PLAYER_TARGET_CHANGED?
+		-- Each event's timed call made once.)
+		if ns.profiling then
+			local timed = FRAMES.partsByEvent[event]
+			if not timed then
+				timed = ns.Profiled("Unit frame parts: " .. tostring(event), function() ns.ApplyUnitFrameParts() end)
+				FRAMES.partsByEvent[event] = timed
+			end
+			timed()
+		else
+			ns.ApplyUnitFrameParts()
+		end
 		if event == "PLAYER_ENTERING_WORLD" then
 			ns.TimedAfter("Frames.lua", 0, ns.ApplyUnitFrameParts)
 		end
@@ -18262,6 +18331,8 @@ do
 		local apply = ns.ApplyUnitFrameParts
 		ns.ApplyUnitFrameParts = function(...)
 			apply(...)
+			-- (Counted: a queued UNIT_TARGET apply skips if one ran since.)
+			FRAMES.applies = (FRAMES.applies or 0) + 1
 			ns.WakeUnitPartsLoop()
 		end
 	end
@@ -18273,26 +18344,48 @@ end
 -- bottom-right. Pinned to the button's edges instead, out of combat (the
 -- buttons are secure), on entering the world and after each fight.
 do
-	local BARS = { "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton",
+	-- (Fields, not locals: the file is at Lua's 200. names: the buttons'
+	-- names, built once, "ActionButton1" and the rest.)
+	local flashes = { names = {} }
+	for _, prefix in ipairs({ "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton",
 		"MultiBarRightButton", "MultiBarLeftButton", "MultiBar5Button", "MultiBar6Button",
-		"MultiBar7Button", "PetActionButton", "StanceButton" }
+		"MultiBar7Button", "PetActionButton", "StanceButton" }) do
+		for i = 1, 12 do flashes.names[#flashes.names + 1] = prefix .. i end
+	end
 
+	-- (Pinned already, to the button's corners: left be. Laid out again each
+	-- time, ~120 flashes after every fight, with a new function and two names
+	-- built for each: /perf 2026-12-05. ns.perfOld.flashPin: every time, as
+	-- before. One function, made once, for the pcall.)
+	function flashes.PinFlash(flash, button)
+		if not (ns.perfOld and ns.perfOld.flashPin) and ns.NumPoints(flash) == 2 then
+			local p1, to1, r1, x1, y1 = flash:GetPoint(1)
+			local p2, to2, r2, x2, y2 = flash:GetPoint(2)
+			if to1 == button and to2 == button and x1 == 0 and y1 == 0 and x2 == 0 and y2 == 0
+				and ((p1 == "TOPLEFT" and r1 == "TOPLEFT" and p2 == "BOTTOMRIGHT" and r2 == "BOTTOMRIGHT")
+				or (p1 == "BOTTOMRIGHT" and r1 == "BOTTOMRIGHT" and p2 == "TOPLEFT" and r2 == "TOPLEFT")) then
+				return
+			end
+		end
+		flash:ClearAllPoints()
+		flash:SetAllPoints(button)
+	end
 	local function Pin(button)
 		if not button or IsForbidden(button) then return end
-		local flash = button.Flash or (button.GetName and button:GetName() and _G[button:GetName() .. "Flash"])
+		local flash = button.Flash
+		if not flash and button.GetName then
+			local name = button:GetName()
+			flash = name and _G[name .. "Flash"]
+		end
 		if not flash or type(flash.SetAllPoints) ~= "function" then return end
-		pcall(function()
-			flash:ClearAllPoints()
-			flash:SetAllPoints(button)
-		end)
+		pcall(flashes.PinFlash, flash, button)
 	end
 
 	local function PinAll()
 		if InCombatLockdown() then return end
-		for _, prefix in ipairs(BARS) do
-			for i = 1, 12 do
-				Pin(_G[prefix .. i])
-			end
+		local names = flashes.names
+		for i = 1, #names do
+			Pin(_G[names[i]])
 		end
 		local pad = _G.GamepadMainActionBarFrame
 		if pad and type(pad.actionButtons) == "table" then
@@ -18305,10 +18398,15 @@ do
 	local watcher = ns.TimedFrame("Frames.lua")
 	watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 	watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
-	watcher:SetScript("OnEvent", function()
-		PinAll()
+	-- (A fight's end: only the second, a second on, not in the fight's end
+	-- frame with everything else that waited for it (0.2-0.4 ms, /perf
+	-- 2026-12-05). Auto attack's flash is off by then. ns.perfOld.flashPin:
+	-- at once too, as before.)
+	watcher:SetScript("OnEvent", function(_, event)
+		if event ~= "PLAYER_REGEN_ENABLED" or (ns.perfOld and ns.perfOld.flashPin) then PinAll() end
 		ns.TimedAfter("Frames.lua", 1, PinAll) -- (bars some addons and Edit Mode build a moment later)
 	end)
+	ns.PinButtonFlashes = PinAll -- (for Tools/offline/flashpin.lua)
 end
 
 -- Hide Keybinds (Standard Frames page, Action bars tab): the key names on the
