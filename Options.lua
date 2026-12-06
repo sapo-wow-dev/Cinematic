@@ -1859,18 +1859,55 @@ function ns.SettingsPages() return searchPages end
 -- settings window hides them too), for ns.OurSettingsShown: asking every
 -- page each time cost 0.1 ms a call, a profile showed, 2026-11-11.
 ns.shownSettingsCanvases = {}
+-- A solid backing under our pages (2026-12-06, the user: "add it"). The
+-- game's settings window is 80% opaque (PANEL_BACKGROUND_COLOR 0.12 0.12
+-- 0.13 a 0.80, run q2479), so frames behind it showed through our pages: the
+-- Cooldown Manager's icons, the Range Hint, the player bars. One frame of
+-- ours over the window's page area (its Container: the game's pages there
+-- too), in that color made whole, shown only while one of our pages is.
+-- Under our pages: the Container's own level, theirs above it. Made the
+-- first time one shows; per page shown or hidden, one next() and SetShown.
+-- (On ns, in a do block: this file's main chunk is at Lua's 200 locals.)
+do
+local backing
+function ns.SettingsBacking()
+	local on = next(ns.shownSettingsCanvases) ~= nil
+	if on and not backing then
+		local box = _G.SettingsPanel and _G.SettingsPanel.Container
+		if not box then return end
+		backing = CreateFrame("Frame", nil, box)
+		backing:SetAllPoints()
+		backing:SetFrameLevel(box:GetFrameLevel())
+		local texture = backing:CreateTexture(nil, "BACKGROUND", nil, -8)
+		texture:SetAllPoints()
+		local color, r, g, b = _G.PANEL_BACKGROUND_COLOR, 0.12, 0.12, 0.13
+		if color and color.GetRGB then r, g, b = color:GetRGB() end
+		texture:SetColorTexture(r, g, b, 1)
+		backing.texture = texture
+		ns.settingsBacking = backing -- (for the checks: FavStarsTest's cameratabs)
+	end
+	if backing then backing:SetShown(on) end
+end
+end
 function ns.WatchSettingsCanvas(canvas)
 	local shown = ns.shownSettingsCanvases
-	canvas:HookScript("OnShow", function(self) shown[self] = true end)
+	canvas:HookScript("OnShow", function(self)
+		shown[self] = true
+		ns.SettingsBacking()
+	end)
 	canvas:HookScript("OnHide", function(self)
 		shown[self] = nil
+		ns.SettingsBacking()
 		-- (Closed: every ns.SettingsGate asks again, Core.lua. One asked only
 		-- while it was shut would keep its answer from before.)
 		if not next(shown) and ns.BumpSettings then ns.BumpSettings() end
 	end)
 	-- (Not one with no parent yet: not in the settings window, and left
 	-- shown it would count as open till first shown and hidden there.)
-	if canvas:GetParent() and canvas:IsVisible() then shown[canvas] = true end
+	if canvas:GetParent() and canvas:IsVisible() then
+		shown[canvas] = true
+		ns.SettingsBacking()
+	end
 end
 
 -- Text as shown, without colour codes; nil if it has no words.
@@ -9045,15 +9082,19 @@ local function CreateCamerasPanel()
 	do
 		local cameraCanvas, cameraContent, cameraSwitch = canvas, content, switch -- (the Scenes page's below)
 		lazyPages.Add(canvas, "Cameras", function()
-			-- (The hub's other pages as cards under the switch, 2026-12-06:
-			-- ns.HubCards. CameraManager's helper: the icons under them, the
-			-- cards hidden with the intro while a camera's tab is open.)
-			local cards = ns.HubCards(cameraContent, "Camera", "Cameras", 600) -- (placed under its tabs there)
+			-- (The hub's other pages as cards, 2026-12-06: ns.HubCards, split
+			-- the same day (the user: scripts, scenes and triggers first
+			-- confused players): the Special Cams' under the cameras on
+			-- General, the pages that make cameras (the band Cameras) on the
+			-- Advanced tab. Placed there: CameraManager.lua.)
+			local cards = ns.HubCards(cameraContent, "Camera", "Cameras", 600, { only = "Special Cams" })
+			local making = ns.HubCards(cameraContent, "Camera", "Cameras", 600, { only = "Cameras", title = "" })
 			-- (Every camera as an icon, each opening a tab of its own: CameraManager.lua.)
-			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch, cards)
+			ns.CameraManager(ns.lowHealthKit, cameraCanvas, cameraContent, title, subtitle, cameraSwitch, cards, making)
 			cameraCanvas:SetScript("OnShow", PageShown(function()
 				Refresh()
 				if cards then cards.Refresh() end
+				if making then making.Refresh() end
 			end, cameraContent))
 		end)
 	end
@@ -18551,14 +18592,18 @@ end
 -- on, left out; dev pages too. Pages in no band last, under Other (the
 -- no heading when they're all there is). Made once (frames are never freed):
 -- holder.Refresh() paints the dots as the switches are now, for the page's
--- OnShow. opts: MakeHubCardGroups' (tabs, onPick). Nil with no pages.
+-- OnShow. opts: MakeHubCardGroups' (tabs, onPick); only: one band's pages
+-- alone (the Camera hub's, split over its General and Advanced tabs,
+-- 2026-12-06), kept as ns.hubCardsMade["<hub>:<band>"]; title: its heading
+-- instead of the band's ("": none). Nil with no pages.
 -- (On ns: this file's main chunk is near Lua's 200 locals.)
 function ns.HubCards(parent, hubName, own, width, opts)
 	local states = ns.HubPageStates(hubName)
 	if not states then return end
+	local only = opts and opts.only
 	local groups, bySection, loose = {}, {}, nil
 	for _, page in ipairs(states) do
-		if page.name ~= own and not page.dev then
+		if page.name ~= own and not page.dev and (not only or page.section == only) then
 			local key = page.section or false
 			local entries = bySection[key]
 			if not entries then
@@ -18582,6 +18627,7 @@ function ns.HubCards(parent, hubName, own, width, opts)
 		groups[#groups + 1] = loose
 	end
 	if #groups == 0 then return end
+	if opts and opts.title and groups[1] then groups[1][1] = opts.title end
 	local dots = {}
 	local cardOpts = { dots = dots }
 	if opts then cardOpts.tabs, cardOpts.onPick = opts.tabs, opts.onPick end
@@ -18589,7 +18635,7 @@ function ns.HubCards(parent, hubName, own, width, opts)
 	-- (Kept for the checks: Tools/offline/hubcards.lua, /cine debug hubcards.)
 	holder.dots, holder.groups = dots, groups
 	ns.hubCardsMade = ns.hubCardsMade or {}
-	ns.hubCardsMade[hubName] = holder
+	ns.hubCardsMade[only and (hubName .. ":" .. only) or hubName] = holder
 	function holder.Refresh()
 		for _, page in ipairs(ns.HubPageStates(hubName) or {}) do
 			local dot = dots[page.name]

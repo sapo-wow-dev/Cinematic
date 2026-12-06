@@ -533,8 +533,9 @@ end
 -- shots, unread, had the user's "lot of formatting bugs": Camera's heading
 -- against its tabs, Atmosphere's gap, Style's tab rows touching. Each is
 -- looked at again, the gaps above and below its cards measured now too.)
+-- (Camera's General: step cameratabs, its cards split over two tabs, 2026-12-06.)
 local HUB_GENERALS = {
-	{ "Camera", "Cameras", "cameras" }, { "Atmosphere", "Effects", "atmosphere" },
+	{ "Atmosphere", "Effects", "atmosphere" },
 	{ "Style", "Style General", "style" }, { "Visions", "Visions General", "visions" },
 	{ "Quality of life", "General", "qol" }, { "Addons", "Addons General" }, { "Help", "Help" },
 }
@@ -673,6 +674,207 @@ local function HubCards(r)
 	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
 		pcall(HideUIPanel, _G.SettingsPanel)
 	end
+end
+
+-- The Camera page in two tabs (2026-12-06, the user: "When a player sees this
+-- page they see all this scripts scenes triggers etc and get confused"):
+-- General, the cameras that play by themselves (each tile On, Off or Not
+-- used) then the Special Cams' cards; Advanced, the Scenes, Triggers and
+-- Scripts cards. Each tab as shown: what's on it, nothing overlapping, the
+-- room around the cards, a shot.
+local function CameraTabs(r)
+	local canvas = ns.settingsCanvases and ns.settingsCanvases.Cameras
+	if not (ns.OpenOptions and canvas) then return r:Skip("no Cameras page (Cameras left out?)") end
+	ns.OpenOptions("Cameras")
+	r:Sleep(0.8)
+	local Pick = canvas.PickCameraTab
+	local special = ns.hubCardsMade and ns.hubCardsMade["Camera:Special Cams"]
+	local making = ns.hubCardsMade and ns.hubCardsMade["Camera:Cameras"]
+	if not (Pick and special and making) then
+		return r:Fail(("the split isn't there: tabs %s, Special Cams %s, Advanced %s (reload?)"):format(
+			tostring(Pick ~= nil), tostring(special ~= nil), tostring(making ~= nil)))
+	end
+	local root = canvas.content or canvas
+	local function Look(label, holder)
+		local hits = r:Overlaps(holder, root)
+		r:Verdict(#hits == 0, label .. ": the cards overlap nothing: " .. (#hits == 0 and "none" or table.concat(hits, "; ")))
+		local above, aboveWhat, below, belowWhat = CardGaps(holder, root)
+		local function Fits(gap) return gap == nil or (gap >= 6 and gap <= 40) end
+		r:Verdict(Fits(above) and Fits(below), ("%s: room above the cards %s (%s), below %s (%s)"):format(label,
+			above and ("%.0f"):format(above) or "none", tostring(aboveWhat), below and ("%.0f"):format(below) or "none",
+			tostring(belowWhat)))
+	end
+	-- Everything drawn under the cards, in the page's view (2026-12-06, the
+	-- user: "find them": faint icons under the Shoulder Cam card on General,
+	-- two blue ones lower on Advanced, the same spots in q2c42's shots and
+	-- qbcbf's). Every frame the game has (EnumerateFrames: a test, once a tab),
+	-- each shown texture of it whose middle is in the view's width and between
+	-- the cards' bottom and the view's: named, its file, alpha, place, owner.
+	local function Name(frame)
+		if not frame then return "nil" end
+		local ok, name = pcall(frame.GetDebugName, frame)
+		if ok and name and name ~= "" then return name end
+		return frame.GetName and frame:GetName() or tostring(frame)
+	end
+	local function Below(label, holder)
+		-- (In screen pixels: frames behind the window have another scale.)
+		local view = canvas.scroll or canvas
+		local vs, hs = view:GetEffectiveScale(), holder:GetEffectiveScale()
+		local left, right, bottom = view:GetLeft(), view:GetRight(), view:GetBottom()
+		local top = holder:GetBottom()
+		if not (left and right and bottom and top) then return r:Log(label .. ": below the cards: no place to look") end
+		left, right, bottom, top = left * vs, right * vs, bottom * vs, top * hs
+		local panel = _G.SettingsPanel
+		local found, seen = {}, { inside = 0, behind = 0 }
+		-- (Plates left out: unmeasurable (q0897) and secret (qcdc5). pcall and
+		-- the secret check kept, in case.)
+		local secret = _G.issecretvalue
+		local Walk, skipped = nil, 0
+		local function Visit(frame, where)
+			if frame == panel and where == "behind" then return end -- (walked as inside)
+			-- (Forbidden first: even GetName errors on one, q670a.)
+			if frame.IsForbidden and frame:IsForbidden() then return end
+			local name = frame.GetName and frame:GetName()
+			if name and name:find("^NamePlate") then return end
+			if not (frame:IsVisible() and frame.GetRegions) then return end
+			for _, region in ipairs({ frame:GetRegions() }) do
+				if region:IsObjectType("Texture") and region:IsVisible() then
+					local ok, x, y = pcall(region.GetCenter, region)
+					if ok and secret and (secret(x) or secret(y)) then ok = false end
+					local s = ok and x and region:GetEffectiveScale() or 1
+					if ok and x then x, y = x * s, y * s end
+					if ok and x and x > left and x < right and y < top - 2 and y > bottom then
+						seen[where] = seen[where] + 1
+						if #found < 40 then
+							local file = region.GetTextureFileID and region:GetTextureFileID() or region:GetTexture()
+							local w, h = region:GetSize()
+							-- (GetEffectiveAlpha: not on Forever's textures, qde10.)
+							local alpha = region.GetEffectiveAlpha and region:GetEffectiveAlpha() or region:GetAlpha()
+							found[#found + 1] = ("%s: %s (file %s, alpha %.2f, frame alpha %.2f, %dx%d at %d,%d px, layer %s, frame %s level %d %s, parent %s)")
+								:format(where, Name(region), tostring(file), alpha or -1, frame:GetEffectiveAlpha() or -1,
+									w or 0, h or 0, x - left, top - y, tostring(region:GetDrawLayer()), Name(frame),
+									frame:GetFrameLevel(), tostring(frame:GetFrameStrata()), Name(frame:GetParent()))
+						end
+					end
+				end
+			end
+			for _, child in ipairs({ frame:GetChildren() }) do Walk(child, where) end
+		end
+		-- (Each frame on its own: one the game won't let us read is counted
+		-- and left, not the end of the walk: q0897, qcdc5, q670a stopped on one.)
+		function Walk(frame, where)
+			if not pcall(Visit, frame, where) then skipped = skipped + 1 end
+		end
+		if panel then Walk(panel, "inside") end
+		Walk(UIParent, "behind")
+		r:Log(("%s: shown textures under the cards, in the page's view: %d in the settings window, %d behind it (%d frame(s) unreadable)")
+			:format(label, seen.inside, seen.behind, skipped))
+		for _, line in ipairs(found) do r:Log("  under: " .. line) end
+	end
+	-- The settings window's own background, read as it is (2026-12-06, the
+	-- user: why does the window let things behind show through?). Blizzard's
+	-- source: SettingsFrameTemplate's Bg (FlatPanelBackgroundTemplate, its
+	-- TopSection, BottomEdge and corners tinted PANEL_BACKGROUND_COLOR, a
+	-- color the game sets, not in the exported Lua), plus the Options_InnerFrame
+	-- atlas over the middle. Logged: that color, each piece's alpha and tint,
+	-- the window's own alpha.
+	local function WindowBack()
+		local panel = _G.SettingsPanel
+		if not panel then return r:Log("window back: no SettingsPanel") end
+		local color = _G.PANEL_BACKGROUND_COLOR
+		local cr, cg, cb, ca
+		if color and color.GetRGBA then cr, cg, cb, ca = color:GetRGBA() end
+		r:Log(("window back: PANEL_BACKGROUND_COLOR %s; window alpha %.2f, effective %.2f"):format(
+			cr and ("%.2f %.2f %.2f a %.2f"):format(cr, cg, cb, ca or -1) or "nil", panel:GetAlpha(), panel:GetEffectiveAlpha()))
+		local bg = panel.Bg
+		for _, key in ipairs({ "TopSection", "BottomEdge", "BottomLeft", "BottomRight" }) do
+			local tex = bg and bg[key]
+			if tex then
+				local vr, vg, vb, va = tex:GetVertexColor()
+				r:Log(("window back: Bg.%s shown %s, alpha %.2f, tint %.2f %.2f %.2f a %.2f, file %s"):format(key,
+					tostring(tex:IsShown()), tex:GetAlpha(), vr or -1, vg or -1, vb or -1, va or -1,
+					tostring(tex.GetTextureFileID and tex:GetTextureFileID() or tex:GetTexture())))
+			else
+				r:Log("window back: no Bg." .. key)
+			end
+		end
+		if bg then
+			r:Log(("window back: Bg frame shown %s, alpha %.2f, level %d"):format(tostring(bg:IsShown()), bg:GetAlpha(),
+				bg:GetFrameLevel()))
+		end
+		for _, region in ipairs({ panel:GetRegions() }) do
+			if region:IsObjectType("Texture") then
+				local atlas = region.GetAtlas and region:GetAtlas()
+				local va = select(4, region:GetVertexColor())
+				r:Log(("window back: own texture %s, atlas %s, alpha %.2f, tint a %.2f, layer %s"):format(
+					tostring(region.GetTextureFileID and region:GetTextureFileID()), tostring(atlas), region:GetAlpha(),
+					va or -1, tostring(region:GetDrawLayer())))
+			end
+		end
+	end
+	local kitBox = ns.padTestBox
+	WindowBack()
+	-- Our solid backing under the page (Options.lua's SettingsBacking): up,
+	-- whole, and over the page's whole view, so nothing behind the 80% window
+	-- shows through (q2479 read the window's color at a 0.80).
+	local function BackingCovers(label)
+		local back = ns.settingsBacking
+		local view = canvas.scroll or canvas
+		if not back then return r:Fail(label .. ": no backing under our pages") end
+		local bs, vs = back:GetEffectiveScale(), view:GetEffectiveScale()
+		local covers = back:GetLeft() and view:GetLeft()
+			and back:GetLeft() * bs <= view:GetLeft() * vs + 1 and back:GetRight() * bs >= view:GetRight() * vs - 1
+			and back:GetTop() * bs >= view:GetTop() * vs - 1 and back:GetBottom() * bs <= view:GetBottom() * vs + 1
+		-- (Its color made whole by SetColorTexture: not read back, only the
+		-- texture's and frame's alpha.)
+		local alpha = back.texture:GetAlpha() * back:GetEffectiveAlpha()
+		r:Verdict(back:IsVisible() and back.texture:IsVisible() and covers and alpha >= 0.99,
+			("%s: our backing under the page: shown %s, covers the view %s, alpha %.2f"):format(label,
+				tostring(back:IsVisible()), tostring(covers and true or false), alpha))
+	end
+	BackingCovers("General")
+	-- (From Advanced back to General first: the page's own switch, hidden for
+	-- the header's, came back over the tabs that way, qbcbf's shot.)
+	Pick(2)
+	r:Sleep(0.2)
+	Pick(1)
+	r:Sleep(0.4)
+	local switch = canvas.cameraHeads and canvas.cameraHeads[3]
+	r:Verdict(switch ~= nil and not switch:IsVisible(),
+		"General: the page's own switch stays hidden (the header's shown): " .. tostring(switch and switch:IsVisible()))
+	r:Verdict(special:IsVisible() and not making:IsVisible(),
+		("General: Special Cams' cards %s, Advanced's %s"):format(tostring(special:IsVisible()), tostring(making:IsVisible())))
+	Look("General, Special Cams", special)
+	Below("General", special)
+	if kitBox then kitBox:Hide() end
+	r:Shot("Camera > General: automatic cameras, then Special Cams", { behind = _G.SettingsPanel })
+	if kitBox then kitBox:Show() end
+	Pick(2)
+	r:Sleep(0.4)
+	r:Verdict(making:IsVisible() and not special:IsVisible(),
+		("Advanced: its cards %s, Special Cams' %s"):format(tostring(making:IsVisible()), tostring(special:IsVisible())))
+	Look("Advanced", making)
+	Below("Advanced", making)
+	BackingCovers("Advanced")
+	if kitBox then kitBox:Hide() end
+	r:Shot("Camera > Advanced: Scenes, Triggers, Scripts", { behind = _G.SettingsPanel })
+	if kitBox then kitBox:Show() end
+	Pick(1)
+	-- (As a player sees it: no kit panel behind the window, our backing alone
+	-- keeping what's behind out of the page.)
+	r:Sleep(0.3)
+	if kitBox then kitBox:Hide() end
+	r:Shot("Camera > General as a player sees it (no test background behind the window)")
+	if kitBox then kitBox:Show() end
+	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
+		pcall(HideUIPanel, _G.SettingsPanel)
+	end
+	r:Sleep(0.3)
+	-- (Gone with our pages: none shown, the backing hidden, so a game page
+	-- opened next isn't under it.)
+	local back = ns.settingsBacking
+	r:Verdict(back ~= nil and not back:IsShown() and next(ns.shownSettingsCanvases or {}) == nil,
+		"window closed: our backing hidden: " .. tostring(back and back:IsShown()))
 end
 
 -- Every hub folds open in the left list (2026-12-06, the user: "the
@@ -1158,6 +1360,8 @@ ns.TestKit.Define({
 			end },
 		{ key = "hubcards", title = "every hub's General: its pages as cards, overlapping nothing",
 			handsOff = true, run = HubCards },
+		{ key = "cameratabs", title = "Camera: General has the automatic cameras and Special Cams, Advanced the rest",
+			handsOff = true, run = CameraTabs },
 		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Addons fold open in the left list, arrows on open lines only",
 			handsOff = true, run = HubFold },
 		{ key = "hubchips", title = "Addons' Loaded card has Find frames, Not running and Support files as chips",

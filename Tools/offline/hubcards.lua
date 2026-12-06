@@ -24,13 +24,27 @@ local HUBS = {
 	{ "Help", "Help" },
 }
 local made = ns.hubCardsMade or {}
+-- A hub's card holders: its one, or each band's alone ("<hub>:<band>", the
+-- Camera hub's split over General and Advanced, 2026-12-06).
+local function Holders(hub)
+	if made[hub] then return { made[hub] } end
+	local list = {}
+	for key, holder in pairs(made) do
+		if key:sub(1, #hub + 1) == hub .. ":" then list[#list + 1] = holder end
+	end
+	return list
+end
 for _, each in ipairs(HUBS) do
 	local hub, own = each[1], each[2]
-	local holder = made[hub]
-	Check(holder ~= nil, hub .. ": its cards made")
-	if holder then
+	local holders = Holders(hub)
+	Check(#holders > 0, hub .. ": its cards made")
+	if #holders > 0 then
+		local groups = {}
+		for _, holder in ipairs(holders) do
+			for _, group in ipairs(holder.groups) do groups[#groups + 1] = group end
+		end
 		local carded, count = {}, 0
-		for _, group in ipairs(holder.groups) do
+		for _, group in ipairs(groups) do
 			for _, entry in ipairs(group[2]) do
 				carded[entry.open] = entry
 				count = count + 1
@@ -58,6 +72,42 @@ for _, each in ipairs(HUBS) do
 		Check(count == want and count > 0, ("%s: %d cards, %d pages"):format(hub, count, want))
 		Check(not carded[own], hub .. ": no card for its own page")
 	end
+end
+
+-- The Camera page split (2026-12-06, the user: "When a player sees this page
+-- they see all this scripts scenes triggers etc and get confused"): General
+-- has the Special Cams' cards, Advanced the pages that make cameras.
+local function Opens(holder)
+	local list = {}
+	for _, group in ipairs(holder and holder.groups or {}) do
+		for _, entry in ipairs(group[2]) do list[#list + 1] = entry.open end
+	end
+	table.sort(list)
+	return table.concat(list, ",")
+end
+local special, making = made["Camera:Special Cams"], made["Camera:Cameras"]
+local wantSpecial = client == "retail" and "Shoulder Cam,Skyriding Cam" or "Shoulder Cam"
+Check(Opens(special) == wantSpecial, "Camera General: Special Cams' cards " .. Opens(special))
+-- (My Shots: no page made on either client, so no card.)
+Check(Opens(making) == "Camera Scripts,Scenes,Triggers", "Camera Advanced: its cards " .. Opens(making))
+Check(making and making.groups[1] and making.groups[1][1] == "", "Camera Advanced: no heading over its cards")
+local cameraCanvas = ns.settingsCanvases.Cameras
+local PickTab = cameraCanvas and cameraCanvas.PickCameraTab
+Check(PickTab ~= nil, "Camera: its tabs can be picked")
+if PickTab and special and making then
+	-- (Its title, intro and switch as General had them, after a trip to
+	-- Advanced: the hidden switch shown again sat over the tabs, qbcbf.)
+	local heads = cameraCanvas.cameraHeads or {}
+	local before = {}
+	for i, frame in ipairs(heads) do before[i] = frame:IsShown() end
+	Check(#heads == 3 and before[3] == false, "Camera: its own switch hidden (the header's shown)")
+	PickTab(2)
+	Check(making:IsShown() and not special:IsShown(), "Camera: Advanced shows its cards, not the Special Cams'")
+	PickTab(1)
+	Check(special:IsShown() and not making:IsShown(), "Camera: General shows the Special Cams', not Advanced's")
+	local same = true
+	for i, frame in ipairs(heads) do same = same and frame:IsShown() == before[i] end
+	Check(same, "Camera: back on General, its title, intro and switch as they were")
 end
 
 -- Every hub folds open in the left list (2026-12-06, the user: "the

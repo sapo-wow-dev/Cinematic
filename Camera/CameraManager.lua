@@ -75,6 +75,18 @@ local function ScenesLine(uses, none)
 	return #uses == 1 and L["1 scene"] or L["%d scenes"]:format(#uses), PLAIN_COLOR
 end
 
+-- A tile's line: whether the camera plays at all, not how (2026-12-06, the
+-- user: the scenes and triggers on the page confused players). On with a
+-- scene of it on, Off with all its scenes off, Not used in none.
+local ON_COLOR = { 0.35, 0.85, 0.35 }
+local function TileLine(uses)
+	if #uses == 0 then return L["Not used"], NONE_COLOR end
+	for _, use in ipairs(uses) do
+		if ns.CameraRowOn(use.row) then return L["On"], ON_COLOR end
+	end
+	return L["Off"], OFF_COLOR
+end
+
 local function Paint(text, color)
 	text:SetTextColor(color[1], color[2], color[3])
 	text:SetVertexColor(color[1], color[2], color[3]) -- (one on Forever)
@@ -149,43 +161,61 @@ local function LinkRow(parent, kit)
 	return row
 end
 
--- canvas, content: the General page's; title, intro, switch, helper (a tick
--- under the switch, if any): what's on it
--- now (hidden while a camera's tab is open).
-function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
+-- canvas, content: the General page's; title, intro, switch: what's on it
+-- now (hidden off the General tab); helper: the Special Cams' cards, under
+-- the cameras on General; advanced: the cards of the pages that make
+-- cameras (Scenes, Triggers, Scripts), the Advanced tab's.
+-- (2026-12-06, the user: players saw scripts, scenes and triggers first and
+-- got confused; General is the cameras that play by themselves, then the
+-- Special Cams.)
+-- Tabs: 1 General, 2 Advanced, 3 the open camera's.
+local GENERAL, ADVANCED, CAMERA = 1, 2, 3
+function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, advanced)
 	local openId -- (the camera whose tab is open, or nil)
 	local Pick, Menu -- (below)
 
-	-- The folder tabs: General, and the camera's (hidden while none is open).
-	-- (General holds every camera: its right-click is the page's own switch,
-	-- Enable Cameras, as a tab closing everything in it, 2026-11-17.)
+	-- The folder tabs: General, Advanced, and the camera's (hidden while none
+	-- is open). (General holds every camera: its right-click is the page's own
+	-- switch, Enable Cameras, as a tab closing everything in it, 2026-11-17.)
 	local flip = switch and type(switch.settingKey) == "string" and switch.settingKey or nil
-	local panel, tabs, ShowTab, base = ns.FolderTabs(content, { { L["General"], flip = flip }, { "" } },
+	local panel, tabs, ShowTab, base = ns.FolderTabs(content, { { L["General"], flip = flip },
+		{ L["Advanced"], L["The pages that make cameras: scenes, triggers and scripts."] }, { "" } },
 		function(i) Pick(i) end)
 	base:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(ns.FOLDER_TAB_HEIGHT + 16))
 	panel:SetPoint("TOPLEFT", base)
 	panel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
 	panel:SetHeight(1)
-	tabs[2]:Hide()
-	ShowTab(1)
+	tabs[CAMERA]:Hide()
+	ShowTab(GENERAL)
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
-	-- (The helper (the hub's cards, 2026-12-06) under the tabs, where a
-	-- camera's tab starts: placed by the hidden switch it sat against the
-	-- tabs' line, the user's screenshot.)
-	if helper then
-		helper:ClearAllPoints()
-		helper:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
-	end
 
-	-- The General tab: every camera, built in then yours.
+	-- The General tab: every camera that plays by itself (built in, then
+	-- yours, then + New camera) under the tabs, where a camera's tab starts;
+	-- the Special Cams' cards under them.
 	local grid = CreateFrame("Frame", nil, content)
 	grid:SetSize(WIDTH, 1)
-	grid:SetPoint("LEFT", switch, "LEFT", 2, 0)
-	grid:SetPoint("TOP", helper or switch, "BOTTOM", 0, -16)
-	local builtInHead = kit.Label(grid, "GameFontNormal", L["Built in"])
-	local mineHead = kit.Label(grid, "GameFontNormal", L["Yours"])
+	grid:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
+	local autoHead = kit.Label(grid, "GameFontNormal", L["Automatic cameras"])
+	autoHead:SetPoint("TOPLEFT")
+	local autoHint = kit.Label(grid, "GameFontDisableSmall",
+		L["Each plays by itself when its moment comes. Click one to change it."])
+	autoHint:SetPoint("TOPLEFT", autoHead, "BOTTOMLEFT", 0, -4)
 	local tiles = {}
+	if helper then
+		helper:ClearAllPoints()
+		helper:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -8)
+	end
+	-- The Advanced tab: the pages that make cameras, as cards.
+	local advHint = kit.Label(content, "GameFontHighlightSmall",
+		L["For making cameras of your own, or finding out why one played."])
+	advHint:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
+	advHint:Hide()
+	if advanced then
+		advanced:ClearAllPoints()
+		advanced:SetPoint("TOPLEFT", advHint, "BOTTOMLEFT", 0, -10)
+		advanced:Hide()
+	end
 
 	-- A camera's tab.
 	local view = CreateFrame("Frame", nil, content)
@@ -276,15 +306,14 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 	-- The General tab's icons, as the scripts are now.
 	local function LayoutGrid()
 		local scripts, uses = ns.CameraScripts(), Uses()
-		local builtIn, mine = {}, {}
+		-- (Built in first, then yours: one list, + New camera at its end.)
+		local list, mine = {}, {}
 		for _, script in ipairs(scripts) do
-			if not INNER[script.id] then table.insert(script.builtin and builtIn or mine, script) end
+			if not INNER[script.id] then table.insert(script.builtin and list or mine, script) end
 		end
-		local used, y = 0, 0
-		local function Place(list, head, withNew)
-			head:ClearAllPoints()
-			head:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, -y)
-			y = y + 20
+		for _, script in ipairs(mine) do list[#list + 1] = script end
+		local used, y = 0, 20 + math.ceil(autoHint:GetStringHeight() or 12) + 10
+		local function Place(withNew)
 			local count = #list + (withNew and 1 or 0)
 			for i = 1, count do
 				used = used + 1
@@ -292,14 +321,14 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 				if button == "RightButton" then
 					if self.script then Menu(self, self.script) end
 				else
-					Pick(2, self.script and self.script.id)
+					Pick(CAMERA, self.script and self.script.id)
 				end
 			end)
 				tiles[used] = tile
 				local script = list[i]
 				tile.script = script
 				if script then
-					local line, color = ScenesLine(uses[script.id] or {}, L["In no scene"])
+					local line, color = TileLine(uses[script.id] or {})
 					tile.icon:SetTexture(IconOf(script))
 					tile.icon:SetDesaturated(false)
 					tile.name:SetText(script.name)
@@ -317,8 +346,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 			end
 			y = y + math.ceil(count / PER_ROW) * (TILE_H + TILE_GAP) + 10
 		end
-		Place(builtIn, builtInHead)
-		Place(mine, mineHead, true)
+		Place(true)
 		for i = used + 1, #tiles do tiles[i]:Hide() end
 		grid:SetHeight(y)
 	end
@@ -377,7 +405,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 		run:ClearAllPoints()
 		run:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -18)
 		copy:SetShown(script.builtin and true or false)
-		local tab = tabs[2]
+		local tab = tabs[CAMERA]
 		tab:SetText(("|T%s:16:16:0:0:64:64:5:59:5:59|t %s"):format(IconOf(script), script.name))
 		tab:SetWidth(math.max(48, math.ceil(tab:GetFontString():GetStringWidth()) + 18))
 		return true
@@ -397,7 +425,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 			return
 		end
 		copied.icon = copied.icon or ICONS[script.id]
-		Pick(2, copied.id)
+		Pick(CAMERA, copied.id)
 	end
 	local picker = ns.IconBrowser(canvas, function(id, file) -- (every icon the game has: IconBrowser.lua)
 		local mine = ns.MyCameraScript(id)
@@ -428,7 +456,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 			button1 = YES, button2 = NO,
 			OnAccept = function(_, id)
 				ns.DeleteCameraScript(id)
-				if openId == id then Pick(1) else grid.Refresh() end
+				if openId == id then Pick(GENERAL) else grid.Refresh() end
 			end,
 			timeout = 0, whileDead = true, hideOnEscape = true,
 		}
@@ -438,7 +466,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 		local mine = ns.MyCameraScript(script.id) and true or false
 		ns.ContextMenu(owner, function(_, root)
 			ns.MenuTitle(root, script.name)
-			root:CreateButton(L["Open"], function() Pick(2, script.id) end)
+			root:CreateButton(L["Open"], function() Pick(CAMERA, script.id) end)
 			root:CreateButton(L["Copy"], function() CopyCamera(script) end)
 			if mine then
 				root:CreateButton(L["Rename"], function()
@@ -456,10 +484,12 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 		end)
 	end
 
-	-- Tab 1: General (the camera's tab closes); tab 2: id's (a new camera of
-	-- yours for none), or the one open.
+	local heads, kept, onGeneral = { title, intro, switch }, {}, true
+	canvas.cameraHeads = heads -- (for the checks: Tools/offline/hubcards.lua, FavStarsTest's cameratabs)
+	-- General or Advanced (the camera's tab closes); CAMERA: id's (a new
+	-- camera of yours for none), or the one open.
 	function Pick(i, id)
-		if i == 2 and id == nil and openId == nil then
+		if i == CAMERA and id == nil and openId == nil then
 			local script = ns.AddCameraScript(nil, L["My camera %d"]:format(#ns.CameraScripts() + 1))
 			if not script then
 				ns.Print(L["You have 30 camera scripts already: delete one to add another."])
@@ -467,18 +497,30 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 			end
 			id = script.id
 		end
-		if i == 2 then openId = id or openId end
-		if i == 2 and not LayoutView() then i, openId = 1, nil end
-		if i == 1 then openId = nil end
-		tabs[2]:SetShown(openId ~= nil)
+		if i == CAMERA then openId = id or openId end
+		if i == CAMERA and not LayoutView() then i, openId = GENERAL, nil end
+		if i ~= CAMERA then openId = nil end
+		tabs[CAMERA]:SetShown(openId ~= nil)
 		ShowTab(i)
-		local general = i == 1
-		title:SetShown(general)
-		intro:SetShown(general)
-		switch:SetShown(general)
+		local general = i == GENERAL
+		-- (The title, intro and switch hidden off General, back as General
+		-- left them: the switch is hidden for good (the header's is the one
+		-- shown, RegisterPageSwitch); shown again, its "Enable Cameras" sat over
+		-- the tabs, qbcbf's shot 2026-12-06.)
+		if onGeneral and not general then
+			for _, frame in ipairs(heads) do
+				kept[frame] = frame:IsShown()
+				frame:Hide()
+			end
+		elseif general and not onGeneral then
+			for _, frame in ipairs(heads) do frame:SetShown(kept[frame] or false) end
+		end
+		onGeneral = general
 		if helper then helper:SetShown(general) end
 		grid:SetShown(general)
-		view:SetShown(not general)
+		advHint:SetShown(i == ADVANCED)
+		if advanced then advanced:SetShown(i == ADVANCED) end
+		view:SetShown(i == CAMERA)
 		if general then LayoutGrid() end
 		if canvas.scroll then canvas.scroll:SetVerticalScroll(0) end
 		Fit()
@@ -490,17 +532,18 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper)
 	grid.Refresh = function()
 		if not content:IsVisible() then return end
 		if openId then
-			if not LayoutView() then Pick(1) end
-		else
+			if not LayoutView() then Pick(GENERAL) end
+		elseif grid:IsShown() then
 			LayoutGrid()
 		end
 		Fit()
 	end
+	canvas.PickCameraTab = Pick -- (for the checks: FavStarsTest's hubcards, Tools/offline/hubcards.lua)
 	kit.AddControl(grid) -- (the page's Refresh runs as it's shown too)
 	-- Off to another page (a camera tab's link to Scenes or Scripts, say):
 	-- back here, it's the General tab again, the camera's tab closed.
 	canvas:HookScript("OnHide", function()
-		if openId then Pick(1) end
+		if openId then Pick(GENERAL) end
 	end)
 
 end
