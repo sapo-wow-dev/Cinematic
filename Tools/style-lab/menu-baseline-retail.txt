@@ -1,0 +1,97 @@
+Card Settings: didn't show
+CineMode > Settings > Keybinds > Frames: cut: Action bar 1, Action bar 2, Action bar 3
+CineMode > Settings > Keybinds > Frames: cut: Action bar 6, Action bar 7, Action bar 8
+CineMode > Settings > Keybinds > Frames: cut: Buffs and debuffs, Collapse buffs button
+CineMode > Settings > Keybinds > Frames: cut: Chat window, Chat tabs, Chat menu button
+CineMode > Settings > Keybinds > Frames: cut: Essential Cooldowns, Utility Cooldowns, 
+CineMode > Settings > Keybinds > Frames: cut: Minimap, Minimap header, Tracking button
+CineMode > Settings > Keybinds > Frames: cut: Party frames, Role icons, Names, Status 
+CineMode > Settings > Keybinds > Frames: cut: Personal health bar, Personal resource b
+CineMode > Settings > Keybinds > Frames: cut: Player frame, Pet frame, Totem timers (b
+CineMode > Settings > Keybinds > Frames: cut: Players, Pets, Role icons, Threat highli
+CineMode > Settings > Keybinds > Frames: cut: Target, Target of target, Focus
+Game Settings: cut: 25 more
+Game Settings: cut: Always show names on nameplates
+Game Settings: cut: CineMode fades nameplates
+Game Settings: cut: CineMode in dungeons and raids, CineMode
+Game Settings: cut: Class colors for friendly names
+Game Settings: cut: Critter and companion names
+Game Settings: cut: Enemy guardian nameplates
+Game Settings: cut: Enemy minion nameplates
+Game Settings: cut: Faded nameplates can't be clicked, CineM
+Game Settings: cut: Friendly guardian nameplates
+Game Settings: cut: Friendly minion nameplates
+Game Settings: cut: Name Style: class colors
+Held Game Settings: cut: 172 more
+Held Game Settings: cut: State |TInterface\Buttons\Arrow-Up-Up:10
+Held Game Settings: cut: enableFloatingCombatText
+Held Game Settings: cut: floatingCombatTextCombatDamage
+Held Game Settings: cut: floatingCombatTextCombatDamage_v2
+Held Game Settings: cut: floatingCombatTextCombatHealing
+Held Game Settings: cut: nameplateForceShowUnitName
+Held Game Settings: cut: nameplateShowEnemies
+Held Game Settings: cut: nameplateShowEnemyGuardians
+Held Game Settings: cut: nameplateShowEnemyMinions
+Held Game Settings: cut: nameplateShowEnemyMinus
+Held Game Settings: cut: nameplateShowEnemyPets
+Held Game Settings: cut: nameplateShowEnemyPlayers
+Held Game Settings: cut: nameplateShowEnemyTotems
+Held Game Settings: cut: nameplateShowFriendlyNPCs
+Held Game Settings: cut: nameplateUseClassColorForFriendlyPlayerU
+Links > Links: cut: Health and power bars
+Links > Links: cut: Personal resource display
+Links: cut: Health and power bars
+Links: cut: Personal resource display
+Module Editor: cut: 14 more
+Module Editor: cut: Almost always
+Module Editor: cut: Between fights
+Module Editor: cut: Cooldown Manager
+Module Editor: cut: Flights, teleports and AFK
+Module Editor: cut: General and Trade too
+Module Editor: cut: Hover Groups
+Module Editor: cut: In CineMode
+Module Editor: cut: Letterbox and tint
+Module Editor: cut: Music on cameras
+Module Editor: cut: NPC speech
+Module Editor: cut: Personal Resource Centered
+Module Editor: cut: Retail group
+Module Editor: cut: Through fights
+Module Editor: cut: UI Auto Fade
+Plate Switches: cut: Battlegrounds
+Plate Switches: cut: Critters, minor mobs
+Plate Switches: cut: Dungeons, raids
+Plate Switches: cut: Enemy + neutral NPCs
+Plate Switches: cut: Enemy pets, totems
+Plate Switches: cut: Friendly pets, totems
+Plate Switches: cut: Open world
+Plate Switches: cut: Outside CineMode
+Profiles > Customize: cut: As little UI as possible; your personal 
+Profiles > Customize: cut: Between fights, and fights bring back le
+Profiles > Profiles: cut: A light touch. Your UI fades only when y
+Profiles > Profiles: cut: As little UI as possible, with every cam
+Profiles > Profiles: cut: Cinema, with the camera over your should
+Profiles > Profiles: cut: Everything off. Turn on only the parts y
+Profiles > Profiles: cut: Just your UI hiding. No extra features.
+Profiles > Profiles: cut: Your UI fades away, and comes back when 
+Skyriding Cam > Aerial Halt: past: Frame 673x160 in Skyriding Cam (+50)
+Skyriding Cam > Blend: past: Frame 759x130 in Skyriding Cam (+136)
+Skyriding Cam > Climbing: past: Frame 638x108 in Skyriding Cam (+15)
+Skyriding Cam > Diving: past: Frame 638x108 in Skyriding Cam (+15)
+Skyriding Cam > Landing: past: Frame 768x108 in Skyriding Cam (+145)
+Skyriding Cam > Second Wind: past: Frame 635x108 in Skyriding Cam (+12)
+Skyriding Cam > Skyward Ascent: past: Frame 635x134 in Skyriding Cam (+12)
+Skyriding Cam > Surge Forward: past: Frame 665x160 in Skyriding Cam (+42)
+Skyriding Cam > Take off: past: Frame 682x134 in Skyriding Cam (+59)
+Skyriding Cam > Turning: past: Frame 725x188 in Skyriding Cam (+102)
+Skyriding Cam > Whirling Surge: past: Frame 665x160 in Skyriding Cam (+42)
+Style Themes > Quick Settings: under: Interface Recolor
+Style Themes > Quick Settings: under: Overrides
+Style Themes: under: Adventurer
+Style Themes: under: Crimson Vanguard
+Style Themes: under: Emberforge
+Style Themes: under: Gilded Codex
+Style Themes: under: Gnoll Brute
+Style Themes: under: Hearthside
+Style Themes: under: Interface Recolor
+Style Themes: under: Overrides
+Style Themes: under: Silver Screen

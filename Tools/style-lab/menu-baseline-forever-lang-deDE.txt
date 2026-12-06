@@ -1,0 +1,168 @@
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Aktionsleiste 1, Aktionsleiste 2 (unten 
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Aktionsleiste 4 (rechts), Aktionsleiste 
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Aktionsleiste 6, Aktionsleiste 7, Aktion
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Chatfenster, Chatreiter, Chatmenü-Taste
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Essenzielle Abklingzeiten, Nützliche Ab
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Gruppenrahmen, Rollensymbole, Namen, Sta
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Minikarte, Minikarten-Kopfzeile, Aufspü
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Persönliche Gesundheitsleiste, Persönl
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Schlachtzugsrahmen-Manager
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Spieler, Begleiter, Rollensymbole, Bedro
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Spielerrahmen, Begleiterrahmen, Totem-Ti
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: cut: Stärkungs-/Schwächungszauber, Knopf zu
+CineMode > Einstellungen > Tastenbelegungen > Rahmen: over: Rahmentasten nach einem Neuladen zurück / Zurück zu ihren Zeilen Zeigen in
+Gehaltene Spieleinstellungen: cut: 172 more
+Gehaltene Spieleinstellungen: cut: State |TInterface\Buttons\Arrow-Up-Up:10
+Gehaltene Spieleinstellungen: cut: enableFloatingCombatText
+Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatDamage
+Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatDamage_v2
+Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatHealing
+Gehaltene Spieleinstellungen: cut: nameplateForceShowUnitName
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemies
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyGuardians
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyMinions
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyMinus
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyPets
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyPlayers
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyTotems
+Gehaltene Spieleinstellungen: cut: nameplateShowFriendlyNPCs
+Gehaltene Spieleinstellungen: cut: nameplateUseClassColorForFriendlyPlayerU
+Kameraeinstellungen > AFK-Kamera: past: Autolauf-Kamera (+66)
+Kameraeinstellungen > AFK-Kamera: past: Chat-Kamera (+325)
+Kameraeinstellungen > AFK-Kamera: past: Mausdrehung (+414)
+Kameraeinstellungen > AFK-Kamera: past: Questkamera (+238)
+Kameraeinstellungen > AFK-Kamera: past: Todeskamera (+152)
+Kameraeinstellungen > Angelkamera: past: Autolauf-Kamera (+66)
+Kameraeinstellungen > Angelkamera: past: Chat-Kamera (+325)
+Kameraeinstellungen > Angelkamera: past: Mausdrehung (+414)
+Kameraeinstellungen > Angelkamera: past: Questkamera (+238)
+Kameraeinstellungen > Angelkamera: past: Todeskamera (+152)
+Kameraeinstellungen > Aussichtskamera: past: Autolauf-Kamera (+66)
+Kameraeinstellungen > Aussichtskamera: past: Chat-Kamera (+325)
+Kameraeinstellungen > Aussichtskamera: past: Mausdrehung (+414)
+Kameraeinstellungen > Aussichtskamera: past: Questkamera (+238)
+Kameraeinstellungen > Aussichtskamera: past: Todeskamera (+152)
+Kameraeinstellungen > Autolauf-Kamera: past: Autolauf-Kamera (+66)
+Kameraeinstellungen > Autolauf-Kamera: past: Chat-Kamera (+325)
+Kameraeinstellungen > Autolauf-Kamera: past: Mausdrehung (+414)
+Kameraeinstellungen > Autolauf-Kamera: past: Questkamera (+238)
+Kameraeinstellungen > Autolauf-Kamera: past: Todeskamera (+152)
+Kameraeinstellungen > Chat-Kamera: past: Autolauf-Kamera (+66)
+Kameraeinstellungen > Chat-Kamera: past: Chat-Kamera (+325)
+Kameraeinstellungen > Chat-Kamera: past: Mausdrehung (+414)
+Kameraeinstellungen > Chat-Kamera: past: Questkamera (+238)
+Kameraeinstellungen > Chat-Kamera: past: Todeskamera (+152)
+Kameraeinstellungen > Flugkamera: past: Autolauf-Kamera (+66)
+Kameraeinstellungen > Flugkamera: past: Chat-Kamera (+325)
+Kameraeinstellungen > Flugkamera: past: Mausdrehung (+414)
+Kameraeinstellungen > Flugkamera: past: Questkamera (+238)
+Kameraeinstellungen > Flugkamera: past: Todeskamera (+152)
+Kameraeinstellungen > Gemütliche Kamera: past: Autolauf-Kamera (+66)
+Kameraeinstellungen > Gemütliche Kamera: past: Chat-Kamera (+325)
+Kameraeinstellungen > Gemütliche Kamera: past: Mausdrehung (+414)
+Kameraeinstellungen > Gemütliche Kamera: past: Questkamera (+238)
+Kameraeinstellungen > Gemütliche Kamera: past: Todeskamera (+152)
+Kameraeinstellungen > Mausdrehung: past: Autolauf-Kamera (+66)
+Kameraeinstellungen > Mausdrehung: past: Chat-Kamera (+325)
+Kameraeinstellungen > Mausdrehung: past: Mausdrehung (+414)
+Kameraeinstellungen > Mausdrehung: past: Questkamera (+238)
+Kameraeinstellungen > Mausdrehung: past: Todeskamera (+152)
+Kameraeinstellungen > Questkamera: past: Autolauf-Kamera (+66)
+Kameraeinstellungen > Questkamera: past: Chat-Kamera (+325)
+Kameraeinstellungen > Questkamera: past: Mausdrehung (+414)
+Kameraeinstellungen > Questkamera: past: Questkamera (+238)
+Kameraeinstellungen > Questkamera: past: Todeskamera (+152)
+Kameraeinstellungen > RP-Gang-Kamera: past: Autolauf-Kamera (+66)
+Kameraeinstellungen > RP-Gang-Kamera: past: Chat-Kamera (+325)
+Kameraeinstellungen > RP-Gang-Kamera: past: Mausdrehung (+414)
+Kameraeinstellungen > RP-Gang-Kamera: past: Questkamera (+238)
+Kameraeinstellungen > RP-Gang-Kamera: past: Todeskamera (+152)
+Kameraeinstellungen > Todeskamera: past: Autolauf-Kamera (+66)
+Kameraeinstellungen > Todeskamera: past: Chat-Kamera (+325)
+Kameraeinstellungen > Todeskamera: past: Mausdrehung (+414)
+Kameraeinstellungen > Todeskamera: past: Questkamera (+238)
+Kameraeinstellungen > Todeskamera: past: Todeskamera (+152)
+Karteneinstellungen: didn't show
+Kartenstil: cut: Hinüberbewegen
+Kartenstil: cut: Untertitel
+Kartentypen: cut: Hinüberbewegen
+Kartentypen: cut: Untertitel
+Modul-Editor: cut: 24 more
+Modul-Editor: cut: Auch Allgemein und Handel
+Modul-Editor: cut: Classic-Gruppe
+Modul-Editor: cut: Das von WoW Forever
+Modul-Editor: cut: Flüge, Teleports und AFK
+Modul-Editor: cut: In CineMode
+Modul-Editor: cut: Keine Musik
+Modul-Editor: cut: Kinobalken und Tönung
+Modul-Editor: cut: Mouseover-Gruppen
+Modul-Editor: cut: Musik bei Kameras
+Modul-Editor: cut: NPC-Sprache
+Modul-Editor: cut: Retail Inspired
+Modul-Editor: cut: UI blendet automatisch aus
+Modul-Editor: cut: Zwischen Kämpfen
+Plakettenschalter: cut: Battlegrounds
+Plakettenschalter: cut: Critters, minor mobs
+Plakettenschalter: cut: Dungeons, raids
+Plakettenschalter: cut: Enemy + neutral NPCs
+Plakettenschalter: cut: Enemy pets, totems
+Plakettenschalter: cut: Friendly pets, totems
+Plakettenschalter: cut: Open world
+Plakettenschalter: cut: Outside CineMode
+Profile > Anpassen: cut: Deine UI bleibt, wie das Spiel sie vorgi
+Profile > Anpassen: cut: So wenig UI wie möglich; im Kampf deine
+Profile > Anpassen: cut: UI blendet automatisch aus
+Profile > Anpassen: cut: Zwischen Kämpfen, und Kämpfe holen wen
+Profile > Anpassen: over: UI blendet automatisch aus / Wann blendet dein UI aus?
+Profile > Profile: cut: Alles aus. Schalte nur die Teile ein, di
+Profile > Profile: cut: Aus deinen aktuellen Einstellungen
+Profile > Profile: cut: Cinema, mit der Kamera über deiner Schu
+Profile > Profile: cut: Dein UI blendet aus und kommt zurück, w
+Profile > Profile: cut: Eine leichte Note. Deine UI blendet nur 
+Profile > Profile: cut: Nur deine UI ausblenden. Keine Extras.
+Profile > Profile: cut: So wenig UI wie möglich, mit jeder Kame
+Spieleinstellungen: cut: 21 more
+Spieleinstellungen: cut: Ausgeblendete Plaketten nicht anklickbar
+Spieleinstellungen: cut: Duel Vision, Plaketten in CineMode
+Spieleinstellungen: cut: Feindliche Namensplaketten
+Spieleinstellungen: cut: Freundl. Spieler: nur Namen
+Spieleinstellungen: cut: Freundliche Namensplaketten
+Spieleinstellungen: cut: Klassenfarben für freundliche Namen
+Spieleinstellungen: cut: Modern
+Spieleinstellungen: cut: Namen auf Namensplaketten immer zeigen
+Spieleinstellungen: cut: Namensstil: Klassenfarben
+Spieleinstellungen: cut: Plaketten am Bildschirmrand
+Spieleinstellungen: cut: Plaketten feindl. Begleiter
+Spieleinstellungen: cut: Profil: persönliche Ressourcenanzeige
+Spieleinstellungen: cut: Seite Namensplaketten: außerhalb
+Spieleinstellungen: cut: Stil: Namensplakettenstil
+Stil-Themen > Quick Settings: under: ?
+Stil-Themen > Quick Settings: under: Oberfläche umfärben
+Stil-Themen > Quick Settings: under: Schnelleinstellungen
+Stil-Themen > Quick Settings: under: Schrift für kleine Namen:
+Stil-Themen > Quick Settings: under: Überschreibungen
+Stil-Themen: under: Abenteurer
+Stil-Themen: under: Am Kamin
+Stil-Themen: under: Glutschmiede
+Stil-Themen: under: Gnollrohling
+Stil-Themen: under: Goldener Kodex
+Stil-Themen: under: Oberfläche umfärben
+Stil-Themen: under: Purpurvorhut
+Stil-Themen: under: Schnelleinstellungen
+Stil-Themen: under: Silberleinwand
+Stil-Themen: under: Überschreibungen
+Text über dir > Allgemein: past: Letzter Kampf noch keiner (+108)
+Text über dir > Arten: past: Letzter Kampf noch keiner (+108)
+Text über dir > Aussehen: past: Letzter Kampf noch keiner (+108)
+Verknüpfungen > Links: cut: Gesundheits- und Ressourcenleisten
+Verknüpfungen > Links: cut: Pers. Ressourcenanzeige
+Verknüpfungen > Links: cut: Schwächungszauber
+Verknüpfungen > Links: cut: Stärkungs-/Schwächungszauber
+Verknüpfungen > Links: cut: Verfolgte Stärkungszauber
+Verknüpfungen > Links: past: Abklingzeitenmanager (+3)
+Verknüpfungen > Links: past: Schwungtimer (+97)
+Verknüpfungen: cut: Gesundheits- und Ressourcenleisten
+Verknüpfungen: cut: Pers. Ressourcenanzeige
+Verknüpfungen: past: Abklingzeitenmanager (+3)
+Verknüpfungen: past: Schwungtimer (+97)
+Vitalwerte > Wirbel: past: Deckkraft (+12)

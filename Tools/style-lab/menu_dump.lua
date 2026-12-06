@@ -1,0 +1,559 @@
+-- The Menu Lab: every settings page, and every folder tab on it, opened by the
+-- addon's own code (ns.OpenOptions, the tab's own click) in a stand-in of the
+-- game's settings window, on real layout (frames.lua). Each state is drawn
+-- (F.Dump) and measured by the addon's own layout check
+-- (ns.PageLayoutFindings, Style/PageShots.lua: what /cine debug pageshots
+-- reports in game), so a page can be looked over and checked without the
+-- game. Writes JSON for build.py --menu. From the repo root:
+--
+--   python -I Tools/offline/run.py Tools/style-lab/menu_dump.lua <client> <out.json> [state]
+--
+-- state: comma list, any of lang=deDE (the menu's language), gamepad (the
+-- gamepad UI on), cine (CineMode on), only=<words> (pages whose name has them).
+--
+-- The window: SettingsPanel's frame from the game's own export (Forever,
+-- Blizzard_SettingsPanel.xml): 920 x 724; its CategoryList 199 wide at 18,-76
+-- down to 46 from the bottom; its Container 16 right of the list, 22 from the
+-- right edge, so 665 x 601. Its art isn't ours: a plain stand-in.
+
+local F = dofile("Tools/style-lab/frames.lua")
+local ToJson = dofile("Tools/style-lab/json.lua")
+local client, outPath, stateArg = ...
+client, outPath = client or "forever", outPath or "Tools/style-lab/out/menu.json"
+
+local state = { lang = nil, gamepad = false, cine = false, only = nil }
+for part in tostring(stateArg or ""):gmatch("[^,]+") do
+	local key, value = part:match("^%s*(%w+)%s*=%s*(.-)%s*$")
+	key = key or part:match("^%s*(%w+)%s*$")
+	if key == "lang" then state.lang = value
+	elseif key == "gamepad" then state.gamepad = true
+	elseif key == "cine" then state.cine = true
+	elseif key == "only" then state.only = value and value:lower()
+	end
+end
+
+local MAX_STATES = 30 -- (a page's looks, as pageshots: tabs in tabs can run on)
+local SETTLE = 0.6 -- (seconds of OnUpdates after a pick, as pageshots waits)
+local timers = {} -- (C_Timer's: run when the lab flushes, not on their own)
+local panel, list, categories, current
+
+-- The stand-in settings window, its left list and its page area.
+local function MakeWindow()
+	panel = CreateFrame("Frame", "SettingsPanel", UIParent)
+	panel:SetSize(920, 724)
+	panel:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+	panel:SetFrameStrata("HIGH")
+	local back = panel:CreateTexture(nil, "BACKGROUND", nil, -8)
+	back:SetAllPoints()
+	back:SetColorTexture(0.12, 0.12, 0.13, 0.8) -- (PANEL_BACKGROUND_COLOR, run q2479)
+	local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	title:SetPoint("TOP", panel, "TOP", 0, -6)
+	title:SetText("Options")
+	for i, name in ipairs({ "Game", "AddOns" }) do
+		local tab = panel:CreateTexture(nil, "ARTWORK")
+		tab:SetSize(90, 26)
+		tab:SetPoint("TOPLEFT", panel, "TOPLEFT", 32 + (i - 1) * 95, -32)
+		tab:SetColorTexture(i == 2 and 0.24 or 0.16, i == 2 and 0.2 or 0.16, i == 2 and 0.1 or 0.17, 1)
+		local label = panel:CreateFontString(nil, "OVERLAY", i == 2 and "GameFontHighlight" or "GameFontNormal")
+		label:SetPoint("CENTER", tab, "CENTER", 0, 0)
+		label:SetText(name)
+	end
+	panel.CategoryList = CreateFrame("Frame", nil, panel)
+	panel.CategoryList:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -76)
+	panel.CategoryList:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 18, 46)
+	panel.CategoryList:SetWidth(199)
+	local listBack = panel.CategoryList:CreateTexture(nil, "BACKGROUND")
+	listBack:SetAllPoints()
+	listBack:SetColorTexture(0.06, 0.06, 0.07, 0.9)
+	panel.Container = CreateFrame("Frame", nil, panel)
+	panel.Container:SetPoint("TOPLEFT", panel.CategoryList, "TOPRIGHT", 16, 0)
+	panel.Container:SetPoint("BOTTOMLEFT", panel.CategoryList, "BOTTOMRIGHT", 16, 1)
+	panel.Container:SetPoint("RIGHT", panel, "RIGHT", -22, 0)
+	panel.SettingsCanvas = CreateFrame("Frame", nil, panel.Container)
+	panel.SettingsCanvas:SetAllPoints(panel.Container)
+	panel.Container.SettingsCanvas = panel.SettingsCanvas
+	panel:Hide()
+	list = { lines = {} }
+	-- (The game's window opening a page: the old one hidden, the new one in
+	-- the Container, filling it, shown.)
+	function panel.SelectCategory(_, category) if category then Settings.OpenToCategory(category) end end
+	function panel.GetCategory(_, id)
+		for _, each in ipairs(categories) do
+			if each.id == id then return each end
+		end
+	end
+	return panel
+end
+
+-- The category list the addon registers (Settings.Register*), and a
+-- stand-in of OpenToCategory that shows its canvas.
+local function MakeSettings(stub)
+	categories = {}
+	local Category = {}
+	Category.__index = Category
+	function Category:GetID() return self.id end
+	function Category:GetName() return self.name end
+	function Category:SetExpanded(on) self.expanded = on and true or false end
+	function Category:IsExpanded() return self.expanded end
+	function Category:GetParentCategory() return self.parent end
+	function Category:HasSubcategories() return #self.subs > 0 end
+	function Category:GetSubcategories() return self.subs end
+	local function New(frame, name, parent)
+		local category = setmetatable({ id = #categories + 1, frame = frame, name = name, parent = parent, subs = {},
+			expanded = false }, Category)
+		categories[#categories + 1] = category
+		if parent then parent.subs[#parent.subs + 1] = category end
+		return category
+	end
+	local settings = setmetatable({
+		RegisterCanvasLayoutCategory = function(frame, name) return New(frame, name) end,
+		RegisterCanvasLayoutSubcategory = function(parent, frame, name) return New(frame, name, parent) end,
+		RegisterAddOnCategory = function() end,
+		GetCategory = function(id)
+			for _, each in ipairs(categories) do
+				if each.id == id or each.name == id then return each end
+			end
+		end,
+	}, { __index = function() return stub end })
+	function settings.OpenToCategory(id)
+		local category = type(id) == "table" and id or settings.GetCategory(id)
+		if not category then return false end
+		-- (As the game's SettingsPanel: ClearCurrentCategoryCanvas, the old
+		-- page off the window (SetParent(nil), ClearAllPoints, Hide), then
+		-- DisplayLayout, the new one on SettingsCanvas, filling it, shown,
+		-- its OnRefresh. Blizzard_SettingsPanel.lua, Forever's export.)
+		local frame = category.frame
+		if current == frame then return true end
+		if current then
+			current:SetParent(nil)
+			current:ClearAllPoints()
+			current:Hide()
+		end
+		panel:Show()
+		frame:SetParent(panel.SettingsCanvas)
+		frame:ClearAllPoints()
+		frame:SetAllPoints(panel.SettingsCanvas)
+		current = frame
+		list.selected = category
+		frame:Show() -- (frames.lua fires its OnShow if it was hidden: a waiting page is made here)
+		if frame.OnRefresh then pcall(frame.OnRefresh, frame) end
+		return true
+	end
+	_G.Settings = settings
+end
+
+-- What frames.lua's real layout still lacks for the menu.
+local function MoreLayout(w)
+	local M = w.Methods
+	-- (A scroll frame's child sits at its top left, as wide as it; its range
+	-- what the child runs past it.)
+	M.SetScrollChild = function(self, child)
+		child:ClearAllPoints()
+		child:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
+		self._scrollChild = child
+	end
+	M.GetScrollChild = function(self) return rawget(self, "_scrollChild") end
+	M.GetVerticalScrollRange = function(self)
+		local child = rawget(self, "_scrollChild")
+		if not child then return 0 end
+		return math.max(0, (child:GetHeight() or 0) - (self:GetHeight() or 0))
+	end
+	M.SetVerticalScroll = function(self, value) self._scrollY = value end
+	M.GetVerticalScroll = function(self) return rawget(self, "_scrollY") or 0 end
+	M.DoesClipChildren = function(self) return rawget(self, "_clips") and true or false end
+	-- Shown and hidden as the game's: a frame that comes into view fires
+	-- OnShow, and so does every shown frame under it; one that goes out of
+	-- view fires OnHide, and every shown frame under it. (frames.lua fires
+	-- the frame's own OnShow only.)
+	local function Fire(frame, script, depth)
+		if depth > 0 and rawget(frame, "_shown") == false then return end
+		local fn = frame._scripts and frame._scripts[script]
+		if fn then
+			local ok, err = pcall(fn, frame)
+			if not ok then w.Warn(script .. ": " .. tostring(err)) end
+		end
+		for _, child in ipairs(frame._children or {}) do
+			if child._scripts and depth < 60 then Fire(child, script, depth + 1) end
+		end
+	end
+	local function ParentsShown(frame)
+		local parent = rawget(frame, "_parent")
+		return parent == nil or F.Visible(parent)
+	end
+	local debugShows = os.getenv("MENU_DEBUG")
+	if os.getenv("MENU_PROBE") then
+		local scale = M.SetScale
+		M.SetScale = function(self, s)
+			self._scaleTrace = debug.traceback("", 2):sub(1, 600)
+			return scale(self, s)
+		end
+	end
+	M.Show = function(self)
+		local was = rawget(self, "_shown") ~= false
+		self._shown = true
+		if debugShows then self._showTrace = debug.traceback("", 2) end
+		if not was and ParentsShown(self) then Fire(self, "OnShow", 0) end
+	end
+	M.Hide = function(self)
+		local was = rawget(self, "_shown") ~= false
+		self._shown = false
+		if was and ParentsShown(self) then Fire(self, "OnHide", 0) end
+	end
+	M.SetShown = function(self, shown)
+		if shown then self:Show() else self:Hide() end
+	end
+	-- (A scroll frame shows only its box, as the game's: the window drawn
+	-- as it looks, the page cut at its bottom.)
+	local create = _G.CreateFrame
+	_G.CreateFrame = function(kind, ...)
+		local frame = create(kind, ...)
+		if kind == "ScrollFrame" then frame._clips = true end
+		return frame
+	end
+	-- (A click as the game's: OnClick, then PostClick.)
+	M.Click = function(self, button)
+		if rawget(self, "_disabled") then return end
+		local fn = self._scripts and self._scripts.OnClick
+		if fn then fn(self, button or "LeftButton", false) end
+		local post = self._scripts and self._scripts.PostClick
+		if post then post(self, button or "LeftButton", false) end
+	end
+	-- (Cut off, near enough the game's: one line of text wider than its
+	-- room; wrapping text with a word wider than its room, or more lines
+	-- than its height or SetMaxLines holds.)
+	M.IsTruncated = function(self)
+		local text = rawget(self, "_text")
+		if self._kind ~= "FontString" or type(text) ~= "string" or text == "" then return false end
+		local l, _, width = F.Rect(self)
+		if not l or width <= 4 then return false end
+		width = width / F.Scale(self)
+		local full = self:GetStringWidth()
+		if rawget(self, "_wrap") == false then return full > width + 1 end
+		local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "  ")
+		for word in plain:gmatch("%S+") do
+			rawset(self, "_text", word)
+			local wide = self:GetStringWidth()
+			rawset(self, "_text", text)
+			if wide > width + 1 then return true end
+		end
+		local size = rawget(self, "_fontSize") or 12
+		local lineH = size + (rawget(self, "_spacing") or 0) + 1
+		local lines = math.ceil(self:GetStringHeight() / lineH - 0.01)
+		local maxLines = rawget(self, "_maxLines")
+		if maxLines and maxLines > 0 and lines > maxLines then return true end
+		local own = rawget(self, "_h")
+		return own and own > 0 and lines * lineH > own + lineH * 0.5 or false
+	end
+	-- (Timers wait for the lab's flush: a page's "after a moment" code runs
+	-- as the game would run it, before the shot.)
+	local function Handle(fn, every)
+		local handle = { cancelled = false }
+		function handle.Cancel() handle.cancelled = true end
+		function handle.IsCancelled() return handle.cancelled end
+		timers[#timers + 1] = { fn = fn, handle = handle, every = every }
+		return handle
+	end
+	_G.C_Timer = {
+		After = function(_, fn) Handle(fn) end,
+		NewTimer = function(_, fn) return Handle(fn) end,
+		NewTicker = function(_, fn) return Handle(fn, true) end,
+	}
+end
+
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
+	F.Install(w)
+	MoreLayout(w)
+	rawset(_G, "CreateFontFamily", false)
+	_G.GetBindingKey = function() return nil end
+	_G.C_Spell = _G.C_Spell or {}
+	_G.C_Spell.GetSpellInfo = function() return { name = "Spell", iconID = 134400 } end
+	_G.GetTime = function() return F.now or 0 end
+	_G.ChatTypeInfo = { SAY = { r = 1, g = 1, b = 1 }, YELL = { r = 1, g = 0.25, b = 0.25 } }
+	_G.GetGameTime = function() return 12, 0 end -- (noon: Time of Day's title compares the hour)
+	_G.InputUtil = { IsGamepadUIEnabled = function() return state.gamepad end }
+	_G.PANEL_BACKGROUND_COLOR = { GetRGB = function() return 0.12, 0.12, 0.13 end }
+	if state.lang then rawset(_G, "CinematicDB", { language = state.lang }) end
+	MakeWindow()
+	MakeSettings(w.Stub)
+end)
+
+-- Runs the timers waiting now, and those they start, a few rounds (a ticker:
+-- once a round). Then OnUpdates for seconds under root.
+local function Flush(root, seconds)
+	for _ = 1, 4 do
+		if #timers == 0 then break end
+		local now = timers
+		timers = {}
+		for _, timer in ipairs(now) do
+			if not timer.handle.cancelled then
+				local ok, err = pcall(timer.fn, timer.handle)
+				if not ok then wow.Warn("timer: " .. tostring(err)) end
+			end
+		end
+	end
+	timers = {}
+	if root and seconds then
+		local step = 0.1
+		local function Tick(frame)
+			if rawget(frame, "_shown") == false then return end
+			local fn = frame._scripts and frame._scripts.OnUpdate
+			if fn then pcall(fn, frame, step) end
+			for _, child in ipairs(frame._children or {}) do
+				if child._scripts then Tick(child) end
+			end
+		end
+		for _ = 1, math.floor(seconds / step) do
+			F.now = (F.now or 0) + step
+			Tick(root)
+		end
+	end
+end
+
+-- The left list as the game draws it: Cinematic and its lines, a line's
+-- own lines shown while it's open (SetExpanded), the page shown lit.
+local function DrawList()
+	for _, line in ipairs(list.lines) do line:Hide() end
+	local y, n = -6, 0
+	local function Line(category, depth)
+		n = n + 1
+		local line = list.lines[n]
+		if not line then
+			line = CreateFrame("Frame", nil, panel.CategoryList)
+			line:SetHeight(20)
+			line.lit = line:CreateTexture(nil, "BACKGROUND")
+			line.lit:SetAllPoints()
+			line.lit:SetColorTexture(1, 0.82, 0, 0.18)
+			line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			line.text:SetPoint("LEFT", line, "LEFT", 0, 0)
+			line.text:SetPoint("RIGHT", line, "RIGHT", -4, 0)
+			line.text:SetJustifyH("LEFT")
+			line.text:SetWordWrap(false)
+			list.lines[n] = line
+		end
+		line:ClearAllPoints()
+		line:SetPoint("TOPLEFT", panel.CategoryList, "TOPLEFT", 6, y)
+		line:SetPoint("RIGHT", panel.CategoryList, "RIGHT", -6, 0)
+		line.text:ClearAllPoints()
+		line.text:SetPoint("LEFT", line, "LEFT", 4 + depth * 12, 0)
+		line.text:SetPoint("RIGHT", line, "RIGHT", -4, 0)
+		local lit = list.selected == category
+		line.lit:SetShown(lit)
+		line.text:SetText((#category.subs > 0 and (category.expanded and "- " or "+ ") or "") .. tostring(category.name))
+		if lit then line.text:SetTextColor(1, 1, 1, 1) else line.text:SetTextColor(1, 0.82, 0, 1) end
+		line:Show()
+		y = y - 20
+		if category.expanded or depth == 0 then
+			for _, sub in ipairs(category.subs) do Line(sub, depth + 1) end
+		end
+	end
+	for _, category in ipairs(categories) do
+		if not category.parent then Line(category, 0) end
+	end
+end
+
+local function Text(region)
+	local text = rawget(region, "_text") or (region.GetText and region:GetText())
+	if type(text) == "string" and text ~= "" then
+		return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\n", " "):sub(1, 40))
+	end
+end
+
+-- Drawn items' extent: a page's whole height, its scroll put aside.
+local function Extent(items)
+	local w, h = 0, 0
+	for _, item in ipairs(items) do
+		w, h = math.max(w, item.x + item.w), math.max(h, item.y + item.h)
+	end
+	return math.ceil(w) + 4, math.ceil(h) + 4
+end
+
+-- One state of a page: its findings, the window as shown (its top), and the
+-- whole page down to its last row.
+local function Look(page, path, entry)
+	local canvas = page.canvas
+	local findings = {}
+	local ok, cut, over, past, under, covered = pcall(ns.PageLayoutFindings, canvas)
+	if not ok then
+		wow.Warn(("%s%s: layout check: %s"):format(page.key or "Cinematic", path ~= "" and (" > " .. path) or "",
+			tostring(cut)))
+	else
+		for kind, found in pairs({ cut = cut, over = over, past = past, under = under, covered = covered }) do
+			for _, line in ipairs(found) do findings[#findings + 1] = kind .. ": " .. line end
+			if (found.total or 0) > #found then
+				findings[#findings + 1] = ("%s: %d more"):format(kind, found.total - #found)
+			end
+		end
+		table.sort(findings)
+	end
+	-- (MENU_PROBE=words: each shown text with those words, its box and why.)
+	local probe = os.getenv("MENU_PROBE")
+	if probe then
+		local function Walk(frame, depth)
+			if depth > 40 or rawget(frame, "_shown") == false then return end
+			for _, region in ipairs(frame._regions or {}) do
+				local text = rawget(region, "_text")
+				if type(text) == "string" and text:find(probe, 1, true) and rawget(region, "_shown") ~= false then
+					local l, b, w, h = F.Rect(region)
+					print(("  probe %s: %q rect %s,%s %sx%s wrap %s own w %s h %s alpha %.2f trunc %s str %.0f"):format(
+						path, text:sub(1, 30), tostring(l), tostring(b), tostring(w), tostring(h),
+						tostring(rawget(region, "_wrap")), tostring(rawget(region, "_w")), tostring(rawget(region, "_h")),
+						F.Alpha(region), tostring(region:IsTruncated()), region:GetStringWidth()))
+					if rawget(region, "_scaleTrace") then print("    scaled by" .. region._scaleTrace) end
+					local p, n = region, -1
+					while p and n < 6 do
+						local pl, pb, pw, ph = F.Rect(p)
+						local points = {}
+						for _, each in ipairs(rawget(p, "_points") or {}) do
+							points[#points + 1] = ("%s>%s %s,%s"):format(each[1], each[3], tostring(each[4]), tostring(each[5]))
+						end
+						print(("    up %d: %s rect %s,%s %sx%s own %sx%s scale %s points %s"):format(n, p._kind,
+							tostring(pl), tostring(pb), tostring(pw), tostring(ph), tostring(rawget(p, "_w")),
+							tostring(rawget(p, "_h")), tostring(rawget(p, "_scale")), table.concat(points, "; ")))
+						p, n = rawget(p, "_parent"), n + 1
+					end
+				end
+			end
+			for _, child in ipairs(frame._children or {}) do Walk(child, depth + 1) end
+		end
+		Walk(canvas, 0)
+	end
+	-- (MENU_DEBUG=1: the style previews shown, and what each hangs from.)
+	if os.getenv("MENU_DEBUG") then
+		local function Find(frame, depth)
+			if depth > 30 or rawget(frame, "_shown") == false then return end
+			if rawget(frame, "stackSpot") then
+				local chain, p = {}, frame
+				while p do
+					chain[#chain + 1] = tostring(rawget(p, "pageName") or rawget(p, "_name") or p._kind)
+					p = rawget(p, "_parent")
+				end
+				print(("  preview on %s%s: %s"):format(page.key or "Cinematic", path ~= "" and (" > " .. path) or "",
+					table.concat(chain, " < ")))
+			end
+			for _, child in ipairs(frame._children or {}) do Find(child, depth + 1) end
+		end
+		Find(panel, 0)
+		for _, child in ipairs(panel.Container._children) do
+			if rawget(child, "_shown") ~= false then
+				local names = {}
+				for _, inner in ipairs(child._children) do
+					if rawget(inner, "_shown") ~= false and rawget(inner, "pageName") then names[#names + 1] = inner.pageName end
+				end
+				print(("  shown in the window: %s (current %s) holding %s"):format(tostring(rawget(child, "pageName")),
+					tostring(child == current), table.concat(names, ", ")))
+				if child ~= current then print(tostring(rawget(child, "_showTrace")):sub(1, 900)) end
+			end
+		end
+	end
+	DrawList()
+	local window = { items = nil }
+	window.items, window.w, window.h = F.Dump(panel)
+	-- (The whole page: what scrolls, drawn unclipped from its top.)
+	local root = canvas.scroll and canvas.scroll:GetScrollChild() or canvas.content or canvas
+	local full = { items = F.Dump(root) }
+	full.w, full.h = Extent(full.items)
+	full.w = math.max(full.w, 665)
+	entry.states[#entry.states + 1] = { tabs = path ~= "" and path or nil, findings = findings, window = window,
+		full = full }
+end
+
+-- Every tab row shown on the page, each tab in turn, and the rows a tab
+-- brings up under it (tabs in tabs): Style/PageShots.lua's Explore, at once.
+local function Explore(page, entry, visited, path)
+	local canvas = page.canvas
+	local set
+	for _, each in ipairs(ns.PageTabSets(canvas.content or canvas)) do
+		if not visited[each] then set = each break end
+	end
+	if not set or #entry.states >= MAX_STATES then
+		Look(page, path, entry)
+		return
+	end
+	local inner = {}
+	for k in pairs(visited) do inner[k] = true end
+	inner[set] = true
+	local was = set.picked or 1
+	for i, tab in ipairs(set) do
+		if #entry.states >= MAX_STATES then break end
+		if tab:IsShown() then
+			local ok, err = pcall(tab.Click, tab)
+			if not ok then wow.Warn(("%s tab %d: %s"):format(page.key or "Cinematic", i, tostring(err))) end
+			Flush(panel, SETTLE)
+			if not canvas:IsVisible() then
+				entry.left = (entry.left and entry.left .. ", " or "") .. (Text(tab.label or tab) or ("tab " .. i))
+				pcall(ns.OpenOptions, page.key)
+				Flush(panel, SETTLE)
+				-- (Nothing looked at on the page yet: it is, as it opens again.)
+				if #entry.states == 0 and canvas:IsVisible() then Look(page, path, entry) end
+				break
+			end
+			local name = Text(tab.label or tab) or ("tab " .. i)
+			Explore(page, entry, inner, path ~= "" and (path .. " > " .. name) or name)
+		end
+	end
+	if set[was] and canvas:IsVisible() then
+		pcall(set[was].Click, set[was])
+		Flush(panel, SETTLE)
+	end
+end
+
+-- After login: the timers it left, the pages' made-ahead job; CineMode as asked.
+Flush()
+if state.cine and ns.db then
+	ns.db.enabled, ns.db.fadeUI = true, true
+end
+if ns.ApplyMenuSkin then pcall(ns.ApplyMenuSkin, true) end
+
+local pages = ns.SettingsPages and ns.SettingsPages() or {}
+local result = { client = client, state = stateArg or "", pages = {}, window = { w = 920, h = 724 } }
+local started = os.clock()
+for index, page in ipairs(pages) do
+	local name = tostring(page.name or page.key or "Cinematic")
+	local label = ns.PageLabel and tostring(ns.PageLabel(page.key or "Cinematic") or name) or name
+	local words = (name .. " " .. tostring(page.key) .. " " .. label):lower()
+	if not state.only or words:find(state.only, 1, true) then
+		local entry = { index = index, key = page.key or "Cinematic", name = name, label = label, states = {} }
+		result.pages[#result.pages + 1] = entry
+		local ok, err = pcall(ns.OpenOptions, page.key)
+		Flush(panel, SETTLE)
+		if not ok then
+			entry.error = tostring(err)
+		elseif not (page.canvas and page.canvas:IsVisible()) then
+			entry.error = "didn't show"
+		else
+			if ns.ApplyMenuSkin then pcall(ns.ApplyMenuSkin, true) end
+			Flush(panel, SETTLE)
+			local clock = os.clock()
+			Explore(page, entry, {}, "")
+			-- (The page's other icons on its canvas (canvas.hubTabs), each a
+			-- page of its own there.)
+			for _, part in ipairs(page.canvas.hubTabs or {}) do
+				if part.name and part.name ~= page.key and ns.ShowHubPage and #entry.states < MAX_STATES then
+					pcall(ns.ShowHubPage, part.name)
+					Flush(panel, SETTLE)
+					if page.canvas:IsVisible() then
+						Explore(page, entry, {}, tostring(part.label or part.name))
+					end
+				end
+			end
+			entry.ms = math.floor((os.clock() - clock) * 1000)
+		end
+	end
+end
+result.seconds = os.clock() - started
+result.warnings = wow.warnings
+
+local file = assert(io.open(outPath, "w"))
+file:write(ToJson(result))
+file:close()
+local states, flagged = 0, 0
+for _, entry in ipairs(result.pages) do
+	for _, each in ipairs(entry.states) do
+		states = states + 1
+		if #each.findings > 0 then flagged = flagged + 1 end
+	end
+	if entry.error then print(("%s: %s"):format(entry.label, entry.error)) end
+end
+print(("%d pages, %d states, %d with findings, %d warnings, %.1f s"):format(#result.pages, states, flagged,
+	#wow.warnings, result.seconds))
+for i = 1, math.min(#wow.warnings, 15) do print(wow.warnings[i]) end

@@ -122,8 +122,32 @@ function drawText(g, item) {
 	g.textBaseline = "alphabetic";
 	const base = item.color || [1, 1, 1, 1];
 	const fixed = item.ax == null;
-	const lines = wrapLines(g, runs(item.text, base), fixed ? item.w : 0, fixed && item.wrap !== false);
+	let lines = wrapLines(g, runs(item.text, base), fixed ? item.w : 0, fixed && item.wrap !== false);
 	const lh = size * 1.14 + (item.spacing || 0);
+	// (Cut as the game cuts: a line wider than its box, or more lines than
+	// its height holds, ends in "..." at the box's edge. The Menu Lab's
+	// Keybinds lists drew whole over the next column, 2026-12-06.)
+	if (fixed && item.w > 4) {
+		const most = item.wrap !== false && item.h > 0 ? Math.max(1, Math.floor((item.h + 2) / lh)) : lines.length;
+		const over = lines.length > most;
+		if (over) lines = lines.slice(0, most);
+		const dots = g.measureText("...").width;
+		lines = lines.map((line, i) => {
+			const lw = line.reduce((a, p) => a + p[2], 0);
+			if (lw <= item.w + 1 && !(over && i === lines.length - 1)) return line;
+			const out = []; let x = 0;
+			for (const [t, c] of line) {
+				let s = "";
+				for (const ch of t) { const w = g.measureText(s + ch).width; if (x + w + dots > item.w) break; s += ch; }
+				const w = g.measureText(s).width;
+				if (s) out.push([s, c, w]);
+				x += w;
+				if (s.length < t.length) break;
+			}
+			out.push(["...", out.length ? out[out.length - 1][1] : base, dots]);
+			return out;
+		});
+	}
 	const total = lines.length * lh;
 	const jv = item.justV || "MIDDLE";
 	let y = item.y + (jv === "TOP" ? 0 : jv === "BOTTOM" ? item.h - total : (item.h - total) / 2) + size * 0.92;

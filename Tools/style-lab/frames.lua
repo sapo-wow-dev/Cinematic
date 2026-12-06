@@ -350,6 +350,19 @@ function F.Install(wow)
 		return l / s, b / s, w / s, h / s
 	end)
 
+	-- (Frames only, as the game's: the stand-in keeps textures and text in
+	-- _children too, and a preview's fit (StylePages.lua ApplyFit) zoomed
+	-- its own title 2x off the page. Menu Lab, Style Themes, 2026-12-06.)
+	local REGION = { Texture = true, FontString = true, AnimationGroup = true, Animation = true }
+	Set("GetChildren", function(self)
+		local list = {}
+		for _, child in ipairs(rawget(self, "_children") or {}) do
+			if not REGION[child._kind] then list[#list + 1] = child end
+		end
+		return unpack(list)
+	end)
+	Set("GetNumChildren", function(self) return select("#", self:GetChildren()) end)
+
 	-- Shown, alpha, levels.
 	Set("SetAlpha", function(self, a) self._alpha = a end)
 	Set("GetAlpha", function(self) return rawget(self, "_alpha") or 1 end)

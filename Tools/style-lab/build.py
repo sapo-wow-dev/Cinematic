@@ -10,6 +10,7 @@ standin() below: the same shape and rough color, never the picture. Text uses
 web fonts near the game's for the same reason.
 """
 import base64
+import datetime
 import hashlib
 import io
 import json
@@ -126,8 +127,100 @@ def standin(name):
     return None
 
 
+def assets_of(shots):
+    """Every texture the shots draw: ours as they are, the game's as stand-ins."""
+    assets, missing = {}, {}
+    for shot in shots:
+        if not shot:
+            continue
+        for item in shot["items"]:
+            for key in ("file", "atlas", "mask", "bg", "edge"):
+                name = item.get(key)
+                if not name or name in assets or name in missing:
+                    continue
+                im = ours(name) or standin(name)
+                if im is None:
+                    missing[name] = True
+                else:
+                    assets[name] = png(im)
+    return assets, sorted(missing)
+
+
+# The Menu Lab's states (--menu-all): each a load of its own (the language and
+# the gamepad UI are read as the addon loads).
+MENU_STATES = [("forever", ""), ("retail", ""), ("forever", "gamepad"), ("forever", "lang=deDE")]
+
+
+def menu_name(client, state):
+    tag = re.sub(r"[^\w]+", "-", state).strip("-")
+    return "menu-lab-%s%s" % (client, "-" + tag if tag else "")
+
+
+def menu(client, state, update):
+    """One Menu Lab: menu_dump.lua's pages drawn into out/<name>.html, its
+    findings checked against menu-baseline-<name>.txt. Returns the new ones."""
+    name = menu_name(client, state)
+    dump = os.path.join(OUT, name + ".json")
+    run = subprocess.run([sys.executable, "-I", "Tools/offline/run.py", "Tools/style-lab/menu_dump.lua", client,
+                          dump.replace("\\", "/"), state], cwd=ROOT, capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    print("%s: %s" % (name, run.stdout.strip()))
+    if run.returncode != 0:
+        sys.exit(run.stderr or "menu_dump.lua failed")
+    # (A finding's words are cut at 40 bytes in game too: a letter can come cut in two.)
+    data = json.loads(open(dump, encoding="utf-8", errors="replace").read())
+    data["built"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    shots = [s[v] for p in data["pages"] for s in p["states"] for v in ("window", "full")]
+    data["assets"], data["missing"] = assets_of(shots)
+    # (The Style Lab's drawing code, one copy: lab_template.html's, from its
+    # fonts down to before its own page code.)
+    lab = open(os.path.join(HERE, "lab_template.html"), encoding="utf-8").read()
+    paint = lab.split("const DATA = /*DATA*/null;", 1)[1].split("\nconst state = ", 1)[0]
+    template = open(os.path.join(HERE, "menu_template.html"), encoding="utf-8").read()
+    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    html = template.replace("/*PAINT*/", paint).replace("/*DATA*/null", blob)
+    path = os.path.join(OUT, name + ".html")
+    open(path, "w", encoding="utf-8").write(html)
+    print("  %s, %.1f MB" % (path, len(html) / 1e6))
+
+    lines = sorted({"%s%s: %s" % (p["label"], " > " + s["tabs"] if s.get("tabs") else "", f)
+                    for p in data["pages"] for s in p["states"] for f in s["findings"]}
+                   | {"%s: %s" % (p["label"], p["error"]) for p in data["pages"] if p.get("error")})
+    base_path = os.path.join(HERE, "menu-baseline-%s.txt" % name[len("menu-lab-"):])
+    if update or not os.path.isfile(base_path):
+        open(base_path, "w", encoding="utf-8").write("".join(line + "\n" for line in lines))
+        print("  baseline saved: %d findings in %s" % (len(lines), os.path.relpath(base_path, ROOT)))
+        return []
+    base = set(open(base_path, encoding="utf-8").read().splitlines())
+    new = [line for line in lines if line not in base]
+    gone = [line for line in base if line and line not in set(lines)]
+    print("  %d findings: %d new, %d gone since the baseline" % (len(lines), len(new), len(gone)))
+    for line in new:
+        print("  NEW " + line)
+    for line in sorted(gone)[:20]:
+        print("  gone " + line)
+    return new
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    # (--menu: the Menu Lab, every settings page and tab (menu_dump.lua). A
+    # state after the client (lang=deDE,gamepad,cine,only=words); --menu-all
+    # runs MENU_STATES. Exit 1 on a finding the baseline doesn't have;
+    # --update saves this run's as the baseline.)
+    if "--menu" in sys.argv or "--menu-all" in sys.argv:
+        os.makedirs(OUT, exist_ok=True)
+        update = "--update" in sys.argv
+        if "--menu-all" in sys.argv:
+            runs = MENU_STATES
+        else:
+            runs = [(args[0] if args else "forever", args[1] if len(args) > 1 else "")]
+        new = []
+        for client, state in runs:
+            new += menu(client, state, update)
+        if new:
+            sys.exit("Menu Lab: %d new findings (look at them; --update if they're meant)" % len(new))
+        return
     # (--cdm: the Cooldown Manager grid's states, cdm_dump.lua, into cdm-lab.html.)
     cdm = "--cdm" in sys.argv
     client = args[0] if args else "retail"

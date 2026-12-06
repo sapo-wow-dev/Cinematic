@@ -46,8 +46,8 @@ frame takes the code's fallback, such as the cast samples' drawn bar.
 - The fonts we bundle are the real ones here. The game's four are web fonts near them, so their widths differ a little.
 - Colors and layout come from the real code, but only the game can show the final result. Check a new look there
   before trusting it.
-- Only frames with a preview or a settings page are here. The wheels, Welcome, What's new and the hub window around
-  the pages aren't.
+- Only frames with a preview or a settings page are here. The wheels, Welcome and What's new aren't. The settings
+  window around the pages is in the Menu Lab, below.
 
 ## The CDM lab
 
@@ -62,3 +62,44 @@ python Tools/style-lab/build.py forever --cdm
 That writes `out/cdm-lab.html` and prints each state's audit. `cdm-lab.html#big=s2` shows one state alone, window
 wide, for a close look. A new state: a line in `STATES` in `cdm_dump.lua`. What it can't show: the game's checkbox
 and edit box art and text typed into a box (left empty), and spell icons (stand-ins). Check those in the game.
+
+## The Menu Lab
+
+Every settings page, and every folder tab on it (tabs in tabs too), in a stand-in of the game's settings window with
+the left list, each state checked for layout problems. For looking the menu over, and catching what a change broke,
+without the game.
+
+```bash
+python Tools/style-lab/build.py forever --menu              # one state
+python Tools/style-lab/build.py forever "lang=deDE" --menu  # a state: lang=xxXX, gamepad, cine, only=<page words>
+python Tools/style-lab/build.py --menu-all                  # Forever, retail, Forever gamepad UI, Forever German
+```
+
+Each writes `out/menu-lab-<state>.html` (not committed; open it through the `style-lab` server). The left column lists
+the pages with their number of findings, a page's buttons its tab states; Window draws the window as it shows (the page
+cut at its scroll box), Whole page the page down to its last row. `#page=<n>&state=<i>&view=window|full` links one
+state.
+
+How it works:
+
+- `menu_dump.lua` loads the addon on `frames.lua`'s real layout, with a stand-in `SettingsPanel` at the game's own
+  sizes (920 x 724, its list 199 wide, its page area 665 x 601: Forever's `Blizzard_SettingsPanel.xml`) and a
+  `Settings` that records the categories the addon registers. Pages open through `ns.OpenOptions`, as the search and
+  `/cine debug pageshots` open them; the window swaps pages as the game's does (the old one `SetParent(nil)` and hidden,
+  the new one on `SettingsCanvas`, its `OnRefresh`). Tabs are clicked as `Style/PageShots.lua` clicks them.
+- Show and Hide fire `OnShow` and `OnHide` down every shown frame under them, as the game does; `C_Timer` calls wait
+  and run before each look; `OnUpdate`s run 0.6 s after each click.
+- Each state is measured by the addon's own check, `ns.PageLayoutFindings` (what pageshots reports in game): words
+  cut off, text over text, parts past the page's right edge, text under a bar, text under a preview.
+- `build.py --menu` compares the findings with `menu-baseline-<state>.txt` and exits 1 on any new one. When a change
+  is meant (or a finding fixed), run it with `--update` and commit the baseline with the change.
+- `MENU_PROBE=<words>` prints every shown text with those words: its box, scale, anchors up its parents, and what set
+  its scale. `MENU_DEBUG=1` prints the style previews shown and what's in the window, with where each was shown from.
+
+What it can't show:
+
+- Text widths are `frames.lua`'s guess, made ~6% wide on purpose so a cut shows here first: a "cut" on the edge may
+  fit in the game. The baseline is there for those; check a new one in game (`/cine debug pageshots <page words>`).
+- The window's art is a plain stand-in, and the left list is drawn from the categories, not the game's list.
+- Clicks, scrolling, drop-downs, hover and anything in a fight are the game's. Card Settings doesn't open by its own
+  name (it's a tab of Card Vision, drawn there).

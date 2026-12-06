@@ -167,7 +167,10 @@ local function Measure(canvas)
 		for _, region in ipairs({ frame:GetRegions() }) do
 			if region.IsTruncated and ns.Flag(region:IsVisible()) then
 				local words = Text(region)
-				if words then
+				-- (Cut only where it's seen: a page switched off keeps its rows
+				-- at alpha 0 under its "is off" card. The Menu Lab counted 155
+				-- cut labels on Addons > Not running, none drawn, 2026-12-06.)
+				if words and Seen(frame, region) then
 					local wide = isButton and region:GetStringWidth() > frame:GetWidth() + 1
 					if wide or ns.Flag(region:IsTruncated()) then Add(cut, words) end
 					local l, b, w, h = region:GetRect()
