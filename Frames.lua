@@ -5830,9 +5830,14 @@ do
 	-- column's rules). At a fight's edge (the Cards page's and the combat
 	-- sounds' rows) they count either way. Your target in a fight: the kind
 	-- words (hostilenpc, enemyplayer...).
-	local function SetTargetWords()
-		local counts = ns.combatEdge ~= nil
-			or not (InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")))
+	-- (fight: in a real fight now, as ns.RuleFacts read it a moment before:
+	-- asked again here, ~190 times a second each walking a city street, replay
+	-- bench 2026-12-06.)
+	local function SetTargetWords(fight)
+		if ns.perfOld and ns.perfOld.fightRead then
+			fight = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
+		end
+		local counts = ns.combatEdge ~= nil or not fight
 		facts.target = counts and anyTarget
 		facts.enemy = counts and enemyTarget == true
 		facts.friendly = counts and anyTarget and enemyTarget == false
@@ -5848,7 +5853,9 @@ do
 		ns.factsStamp = ns.factsGen * 8192 + sig
 	end
 	ns.factsGen, ns.sharedFacts = 0, facts
-	function ns.RuleFacts(inCombat)
+	-- (fightRead: the caller's read of InCombatLockdown() or UnitAffectingCombat
+	-- this moment, when it has one; else read here. ns.perfOld.fightRead: read here always.)
+	function ns.RuleFacts(inCombat, fightRead)
 		local now = GetTime()
 		inCombat = inCombat and true or false
 		-- (A fight starting or ending: only while the Cards page reads a fight
@@ -5860,7 +5867,12 @@ do
 		facts.tipenemy, facts.tipfriendly = tip and tip.tipenemy or false, tip and tip.tipfriendly or false
 		facts.tipgather, facts.tipquest = tip and tip.tipgather or false, tip and tip.tipquest or false
 		facts.tipother = tip and tip.tipother or false
-		local fight = (InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))) and true or false
+		local fight
+		if fightRead ~= nil and not (ns.perfOld and ns.perfOld.fightRead) then
+			fight = fightRead and true or false
+		else
+			fight = (InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))) and true or false
+		end
 		if factsAt and now >= factsAt and now - factsAt < (ns.SlowChecks() and FACTS_SLOW_HOLD or FACTS_HOLD)
 			and fight == factsFight then
 			facts.combat = inCombat
@@ -5883,7 +5895,7 @@ do
 			end
 			-- (The mouse words: the unit under the mouse, checked once a frame.)
 			if ns.HoverWords(facts, now) then ns.factsGen = ns.factsGen + 1 end
-			SetTargetWords()
+			SetTargetWords(fight)
 			return facts
 		end
 		factsAt, factsFight = now, fight
@@ -5914,7 +5926,7 @@ do
 		facts.nocombat = not facts.combat and not facts.calm
 		anyTarget = hasTarget and true or false
 		if not hasTarget or dead then enemyTarget = false else enemyTarget = enemy end
-		SetTargetWords()
+		SetTargetWords(fight)
 		-- Your target by what it is: yourself, else as Effects' TargetRow has it (Effects.lua: players and NPCs, enemy, neutral or friendly; the dead friendly).
 		local targetSelf = selfStandIn or hasTarget and ns.Flag(UnitIsUnit("target", "player")) and true or false
 		local row = hasTarget and not targetSelf and ns.TargetNameRow and ns.TargetNameRow("target")
@@ -6053,14 +6065,15 @@ do
 		end
 		if changed then
 			ns.factsGen = ns.factsGen + 1
-			SetTargetWords()
+			SetTargetWords(fight)
 		end
 		tickTables.factsAll, tickTables.factsUsed = wasAll, wasUsed
 		return facts
 	end
 	-- The same, in a fight only while really in one (the nameplates and unit frame parts).
 	function ns.RuleFactsNow()
-		return ns.RuleFacts(InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")))
+		local fight = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
+		return ns.RuleFacts(fight, fight and true or false)
 	end
 	-- Worked out again at once, as handed out last (ns.CompileRule, a rule
 	-- naming a word none did: see ns.factsUsed). Only once they've been worked
@@ -6115,7 +6128,8 @@ function ns.RuleFactsFor(key)
 		or key == ns.HEAL_VISION_PLATE_ROW or key:find("When$")) then
 		return ns.RuleFactsNow()
 	end
-	return ns.RuleFacts(InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) or ns.InCalm())
+	local fight = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
+	return ns.RuleFacts(fight or ns.InCalm(), fight and true or false)
 end
 
 -- Casting at an enemy out of combat (Standard Frames page, "Cast fade into
@@ -6466,7 +6480,7 @@ do
 			or false
 		local ruleCast = ns.CastingRuleOn()
 		local book = ns.SpellbookOpen()
-		ns.RuleFacts(fighting or calm) -- (its stamp brought up to date)
+		ns.RuleFacts(fighting or calm, fighting and true or false) -- (its stamp brought up to date)
 		local stamp, pad = ns.factsStamp, ns.IsGamePadOn() and true or false
 		if k0 then ns.ProfileAdd("combat list: change check", debugprofilestop() - k0, nil, k0) end
 		if keptShown and now >= keptAt and fighting == wasFighting
@@ -6514,9 +6528,9 @@ do
 	-- CineMode stays on in them).
 	function ns.RowOnNow(key, always, anyFight)
 		-- (The Calm Timer after a fight is the fight still.)
-		local fighting = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
-			or GetTime() - lastCombatAt < (ns.db.calmTime or 0)
-		local facts = ns.RuleFacts(fighting)
+		local fight = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
+		local fighting = fight or GetTime() - lastCombatAt < (ns.db.calmTime or 0)
+		local facts = ns.RuleFacts(fighting, fight and true or false)
 		local ticked = ns.RuleShows(key, facts)
 		if ticked ~= nil then
 			return ticked
@@ -14814,7 +14828,7 @@ function ns.FramesWatch()
 	local wake
 	local Word = tickTables.WatchWord
 	local fighting = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
-	local facts = ns.RuleFacts(fighting or ns.InCalm())
+	local facts = ns.RuleFacts(fighting or ns.InCalm(), fighting and true or false)
 	local skip = tickTables.WATCH_SKIP
 	for word in pairs(ns.factsUsed) do
 		if not skip[word] and Word(word, facts[word]) then wake = wake or word end

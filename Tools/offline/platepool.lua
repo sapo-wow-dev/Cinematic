@@ -52,6 +52,9 @@ ns.namesTestNoSight = true -- (names show at once: no sight wait)
 -- page's name tick on.)
 ns.db.styleGeneral, ns.db.plateNameStyle = true, true
 ns.StyleOn = function() return true end
+-- (Name Style's own gate since 2026-12-06 (Core.lua's ns.NameStyleOn): under
+-- the Names icon's switch, off on a fresh install till a profile's picked.)
+ns.db.handleNames = true
 ns.GameOwnsObjectPlate = function() return false end -- (a unit's plate, not an object's: QuestGlow.lua)
 
 local failed = 0
@@ -258,6 +261,41 @@ do
 	ns.platePartsKept.LetGo = LetGo
 	Check(touched == 0, ("a plate's second removal leaves its first frame, now another's, alone (let go %d times)")
 		:format(touched))
+end
+
+-- The removal finds the one text drawn for the plate by ns.plateTextOf, not
+-- a walk of every text (2026-12-06): the same as the walk (ns.perfOld.textWalk)
+-- in Forever's order; and with two texts claiming one plate (a frame moved
+-- plates with no removal), the removal walks every text, hiding both.
+do
+	ns.perfOld = { textWalk = true }
+	local d1, on1 = Case(false, true, true)
+	ns.perfOld = nil
+	local d2, on2 = Case(false, true, true)
+	Check(d1 and d2 and not on1 and not on2 and on1 == on2,
+		"by the plate's text index: the same as the walk of every text (nothing of ours on the next plate)")
+	n = n + 1
+	local frameF, frameG = NewFrame(), NewFrame()
+	local plateP = NewPlate()
+	local a = "nameplate" .. (n * 2)
+	Arrive(plateP, frameF, a)
+	NameOnly(plateP)
+	Check(ns.plateTextOf[plateP] == frameF, "a text drawn: the plate's index names its frame")
+	-- (Another frame on the same plate with no removal between: both texts claim it.)
+	plateP.UnitFrame, frameG.unit = frameG, a
+	frameG:SetParent(plateP)
+	ns.plateTextDouble = nil
+	wow.Fire("NAME_PLATE_UNIT_ADDED", a)
+	NameOnly(plateP)
+	local function Probe(frame) local probe = NewPlate() probe.UnitFrame = frame return probe end
+	local fOn = OursOn(Probe(frameF))
+	Check(ns.plateTextDouble == true or not fOn, "two texts claiming one plate: noted for the removal's walk")
+	Leave(plateP, a, true)
+	local hiddenF = not OursOn(Probe(frameF))
+	local hiddenG = not OursOn(Probe(frameG))
+	Check(hiddenF and hiddenG and ns.plateTextDouble == nil and ns.plateTextOf[plateP] == nil,
+		("the removal after two claims: both texts hidden (%s, %s), the index and the note cleared"):format(
+			tostring(hiddenF), tostring(hiddenG)))
 end
 
 for _, warning in ipairs(wow.warnings) do

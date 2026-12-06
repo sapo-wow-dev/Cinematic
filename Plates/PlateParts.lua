@@ -126,7 +126,29 @@ keeper:Hide()
 -- (heldOn: [part frame] = the unit frame it was faded on, Fade's 4th
 -- argument; the sweep lets go parts whose unit frame isn't on a plate now.)
 ns.platePartsKept = { held = held, polled = polled, keeper = keeper, heldOn = {} }
+-- The threat glows on WoW Forever: polled only while the game fades them.
+-- Its source (Blizzard_NamePlates.xml, NamePlateUnitFrameMixin:UpdateAggroHighlight,
+-- CompactUnitFrame_UpdateAggroFlash) sets a glow's alpha only by three
+-- animations: the highlight's fade in or out (2 s) and the flash (0.5 s),
+-- each started from CompactUnitFrame_UpdateAggroHighlight or _UpdateAggroFlash.
+-- So a glow is polled from either of those (hooked) for GLOW_WINDOW, and from
+-- its first hold while one of them plays; the rest of the time only the 0.5 s
+-- sweep looks. Before (fa84ae5b), every frame while any glow was held: 0.011
+-- ms a frame (q8ac9, 4 glows), 29% of frames walking a city street (replay).
+-- polled[frame] = "glow" for those, true for a part polled every frame (other
+-- clients, the cast bar where there's no container, ns.perfOld.glowPoll).
+-- (pollAlways: the true ones, so Sync needn't walk polled. glowUntil: [unit
+-- frame] = till when its glows are polled; glowLatest: the last of those.)
+ns.platePartsKept.pollAlways = {}
+ns.platePartsKept.glowUntil = setmetatable({}, { __mode = "k" })
+ns.platePartsKept.glowLatest = 0
+-- (The longest animation, 2 s, and a margin for the frame it ends on.)
+ns.platePartsKept.GLOW_WINDOW = 2.3
+ns.platePartsKept.glowWindowed = not ns.isRetail and not ns.isClassicEra
+	and type(_G.CompactUnitFrame_UpdateAggroHighlight) == "function"
+	and type(_G.CompactUnitFrame_UpdateAggroFlash) == "function"
 do
+local pollAlways = ns.platePartsKept.pollAlways
 local SWEEP = 0.5
 -- (The whole walk, every plate's every part's fields, only every FULL_WALK
 -- seconds as a backstop (a part's frame swapped on its unit frame, a part
@@ -220,13 +242,21 @@ local function Sweep(now)
 	end
 	if started then ns.ProfileAdd("plate parts: the sweep", debugprofilestop() - started) end
 end
+-- (Gives whether any part was due: none, the loop sleeps till a glow's
+-- window opens.)
+local glowUntil, heldOn = ns.platePartsKept.glowUntil, ns.platePartsKept.heldOn
 local function Poll()
 	local started = ns.profiling and debugprofilestop()
-	for frame in pairs(polled) do
-		if PutBack(frame, held[frame]) and started then ns.ProfileCount("plate parts: put back by the poll") end
-		if started then ns.ProfileCount("plate parts: polled") end
+	local now, due = GetTime(), false
+	for frame, kind in pairs(polled) do
+		if kind == true or (glowUntil[heldOn[frame] or false] or 0) > now then
+			due = true
+			if PutBack(frame, held[frame]) and started then ns.ProfileCount("plate parts: put back by the poll") end
+			if started then ns.ProfileCount("plate parts: polled") end
+		end
 	end
 	if started then ns.ProfileAdd("plate parts: the poll", debugprofilestop() - started) end
+	return due
 end
 -- The old keeper (ns.perfOld.keeperTimer, and the offline tests' clock): one
 -- update loop doing both, every frame while any part is held.
@@ -262,11 +292,54 @@ end
 -- go, a sweep).
 function ns.platePartsKept.Sync()
 	if (next(held) ~= nil and not OldWay()) ~= sweepOn and ns.WakeFeatureLoop then ns.WakeFeatureLoop(sweeper) end
-	if next(held) and (next(polled) or OldWay()) then
+	if next(held) and (next(pollAlways) or (next(polled) and GetTime() < ns.platePartsKept.glowLatest) or OldWay()) then
 		keeper:Show()
 	else
 		keeper:Hide()
 	end
+end
+-- A unit frame's glows polled for the next GLOW_WINDOW (the game started, or
+-- may have started, a fade on them).
+local function OpenGlow(unitFrame)
+	local kept = ns.platePartsKept
+	local untilAt = GetTime() + kept.GLOW_WINDOW
+	glowUntil[unitFrame] = untilAt
+	if untilAt > kept.glowLatest then kept.glowLatest = untilAt end
+	if next(held) then keeper:Show() end
+end
+ns.platePartsKept.OpenGlow = OpenGlow
+-- (Run for every compact unit frame, raid frames too: two field reads and a
+-- lookup unless a glow of that frame is held. Opened only with a fade playing
+-- after the call: the game calls both from CompactUnitFrame_UpdateAll too, each
+-- plate added or refreshed, so every call opening one kept the loop on every
+-- frame among 40 plates in Stormwind (q3a80, 100% of frames). counts: for the
+-- perf step, calls and windows opened.)
+ns.platePartsKept.glowCounts = { calls = 0, opened = 0 }
+local function GlowStarted(frame)
+	if type(frame) ~= "table" then return end
+	local base, flash = frame.aggroHighlightBase, frame.aggroFlash
+	if (base and polled[base] == "glow") or (flash and polled[flash] == "glow") then
+		local counts = ns.platePartsKept.glowCounts
+		counts.calls = counts.calls + 1
+		if ns.perfOld and ns.perfOld.glowAnyCall or ns.platePartsKept.GlowFading(frame) then
+			counts.opened = counts.opened + 1
+			OpenGlow(frame)
+		end
+	end
+end
+ns.platePartsKept.GlowStarted = GlowStarted
+if ns.platePartsKept.glowWindowed then
+	hooksecurefunc("CompactUnitFrame_UpdateAggroHighlight", GlowStarted)
+	hooksecurefunc("CompactUnitFrame_UpdateAggroFlash", GlowStarted)
+end
+-- A glow first held while the game is fading it: its window opened.
+local GLOW_ANIMS = { "AggroHighlightFadeInAnim", "AggroHighlightFadeOutAnim", "LoseAggroAnim" }
+function ns.platePartsKept.GlowFading(unitFrame)
+	for i = 1, #GLOW_ANIMS do
+		local anim = unitFrame[GLOW_ANIMS[i]]
+		if type(anim) == "table" and anim.IsPlaying and anim:IsPlaying() then return true end
+	end
+	return false
 end
 function ns.platePartsKept.SweepNow()
 	Sweep(GetTime())
@@ -274,8 +347,7 @@ function ns.platePartsKept.SweepNow()
 end
 function ns.platePartsKept.PollTick(self)
 	if OldWay() then return ns.platePartsKept.Tick(self) end
-	Poll()
-	if not next(polled) then self:Hide() end
+	if not Poll() then self:Hide() end
 end
 if ns.FeatureLoop then
 	ns.FeatureLoop(sweeper, ns.Profiled("Plate parts sweep", function() ns.platePartsKept.SweepNow() end), SweepWanted,
@@ -327,18 +399,24 @@ local own = {}
 -- (unitFrame: the one it's a part of, for the keeper's sweep; nil: found by
 -- its whole walk, every FULL_WALK seconds.)
 local function Fade(frame, alpha, poll, unitFrame)
+	local kept = ns.platePartsKept
 	if alpha < 1 then
-		if not held[frame] then
+		local first = not held[frame]
+		if first then
 			local base = frame:GetAlpha()
 			own[frame] = type(base) == "number" and not (issecretvalue and issecretvalue(base)) and base or 1
 		end
 		held[frame] = alpha * own[frame]
 		polled[frame] = poll or nil
-		ns.platePartsKept.heldOn[frame] = unitFrame
+		kept.pollAlways[frame] = poll == true or nil
+		kept.heldOn[frame] = unitFrame
 		frame:SetAlpha(held[frame])
+		-- (A glow first held mid-fade: polled till that fade is done.)
+		if first and poll == "glow" and unitFrame and kept.GlowFading(unitFrame) then kept.OpenGlow(unitFrame) end
 	elseif held[frame] then
 		held[frame], polled[frame] = nil, nil -- (let go: back to the game's own, then the game's again)
-		ns.platePartsKept.heldOn[frame] = nil
+		kept.pollAlways[frame] = nil
+		kept.heldOn[frame] = nil
 		local base = own[frame] or 1
 		frame:SetAlpha(base)
 		own[frame] = nil
@@ -355,21 +433,50 @@ end
 
 ns.platePartsKept.Fade = Fade
 
--- Whether a part's frames are put back every frame (see polled).
+-- Whether a part's frames are put back every frame (see polled): true, or
+-- "glow" for only while the game fades it (ns.platePartsKept.glowWindowed;
+-- ns.perfOld.glowPoll: every frame, as before).
 function ns.platePartsKept.Polled(unitFrame, part)
-	return part == "Threat" or (part == "CastBar" and not Usable(unitFrame.CastBarsContainer))
+	if part == "Threat" then
+		return ns.platePartsKept.glowWindowed and not (ns.perfOld and (ns.perfOld.glowPoll or ns.perfOld.keeperTimer))
+			and "glow" or true
+	end
+	return part == "CastBar" and not Usable(unitFrame.CastBarsContainer)
 end
 
 -- A plate gone: its parts let go (back to the game's own alpha), so the keeper
 -- no longer checks a pooled plate nobody sees. A new unit on it is faded again
 -- at once (NAME_PLATE_UNIT_ADDED's ApplyPlate).
+-- (Held asked first, the frame's reach only for a held one: EachPartFrame
+-- asked IsForbidden and InCombatLockdown of every part's every field, ~18 of
+-- each a removal, ~390 game calls a second walking a city street (replay
+-- bench, 2026-12-06). Every held field let go, not just a part's first: a
+-- held one a plate gone has is no plate's. ns.perfOld.letGo: as before.)
 do
 local function LetGoHeld(frame)
 	if held[frame] then Fade(frame, 1) end
 end
+local function LetGoFields(unitFrame, fields)
+	if not fields then return end
+	for i = 1, #fields do
+		local frame = Field(unitFrame, fields[i])
+		if frame ~= nil and held[frame] and Usable(frame) then Fade(frame, 1) end
+	end
+end
 function ns.platePartsKept.LetGo(unitFrame)
+	if ns.perfOld and ns.perfOld.letGo then
+		for _, part in ipairs(ns.PLATE_PARTS) do
+			EachPartFrame(unitFrame, part, LetGoHeld)
+		end
+		return
+	end
+	if type(unitFrame) ~= "table" then return end
 	for _, part in ipairs(ns.PLATE_PARTS) do
-		EachPartFrame(unitFrame, part, LetGoHeld)
+		local fields = PART_FRAMES[part]
+		if fields then
+			LetGoFields(unitFrame, fields)
+			LetGoFields(unitFrame, fields.fallback)
+		end
 	end
 end
 end
@@ -396,6 +503,18 @@ local function CentreName(unitFrame, on)
 		centred[name] = nil
 	end
 end
+-- A gone plate's text let go of (its removal, below): hidden, its plate
+-- forgotten (kept, the plate's next removal found this frame again, another
+-- plate's by then: release review), and with the plate's unit frame given
+-- back already (had nil), its parts let go here.
+function ns.platePartsKept.TextGone(unitFrame, text, had)
+	ns.HidePlateOwnName(unitFrame)
+	text.size, text.px, text.plate = nil, nil, nil
+	if not had and Usable(unitFrame) then
+		CentreName(unitFrame, false)
+		ns.platePartsKept.LetGo(unitFrame)
+	end
+end
 -- (Whether a name is centered here now: Layout's name alignment leaves it so. PlateLayout.lua.)
 function ns.PlateNameCentred(name) return centred[name] ~= nil end
 
@@ -409,6 +528,10 @@ function ns.PlateNameCentred(name) return centred[name] ~= nil end
 -- them (plateNameFriends). WoW Forever's colours and names can be secret: they
 -- go straight from the game to our text. [unit frame] = our text.
 local texts = {}
+-- [plate] = the unit frame whose text was last drawn for it (text.plate):
+-- a plate's removal finds it here, not by a walk of every text. (Its claim
+-- checked there: text.plate still that plate.)
+ns.plateTextOf = setmetatable({}, { __mode = "k" })
 -- [unit frame] = a copy of our text in its last band's look, fading out
 -- while the text fades in at the new one (see swaps).
 local ghosts = {}
@@ -1332,6 +1455,12 @@ local function OwnName(plate, alpha, lineAlpha)
 	local share = SwapFade(plate)
 	local into, out = SwapShares(share)
 	text.plate = plate -- (its plate: UpdateLook's far step, plateSightNear.out)
+	-- (Whose text claims it, for the plate's removal. Another text claiming it
+	-- still (its unit frame moved plates with no removal between): that removal
+	-- walks every text, as before.)
+	local was = ns.plateTextOf[plate]
+	if was and was ~= unitFrame and texts[was] and texts[was].plate == plate then ns.plateTextDouble = true end
+	ns.plateTextOf[plate] = unitFrame
 	UpdateLook(text)
 	DrawName(text, name, unit)
 	text:SetAlpha(alpha * into)
@@ -1476,6 +1605,7 @@ local function ApplyPlate(plate, personal)
 		if healHeld and part == "CastBar" then
 			EachPartFrame(unitFrame, part, function(frame)
 				held[frame], own[frame], polled[frame] = nil, nil, nil
+				ns.platePartsKept.pollAlways[frame] = nil
 				ns.platePartsKept.heldOn[frame] = nil
 			end)
 		else
@@ -4362,17 +4492,19 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		-- way, for the names test's before/after, Dev/NpcNamesTest.lua.)
 		local had = Usable(plate.UnitFrame) and plate.UnitFrame or nil
 		if not ns.plateGoneFrameOld then
-			for unitFrame, text in pairs(texts) do
-				if text.plate == plate then
-					ns.HidePlateOwnName(unitFrame)
-					-- (Its plate forgotten: kept, the plate's next removal found
-					-- this frame again, another plate's by then. Release review.)
-					text.size, text.px, text.plate = nil, nil, nil
-					if not had and Usable(unitFrame) then
-						CentreName(unitFrame, false)
-						ns.platePartsKept.LetGo(unitFrame)
-					end
+			local Gone = ns.platePartsKept.TextGone
+			-- (The one text that claims it, by ns.plateTextOf: a walk of every
+			-- text a removal before, ~40-80 texts at 11 removals a second walking
+			-- a city street. ns.perfOld.textWalk, or two claims seen: the walk.)
+			local claimer = ns.plateTextOf[plate]
+			ns.plateTextOf[plate] = nil
+			if ns.plateTextDouble or (ns.perfOld and ns.perfOld.textWalk) then
+				ns.plateTextDouble = nil
+				for unitFrame, text in pairs(texts) do
+					if text.plate == plate then Gone(unitFrame, text, had) end
 				end
+			elseif claimer and texts[claimer] and texts[claimer].plate == plate then
+				Gone(claimer, texts[claimer], had)
 			end
 		end
 		local gone = had and texts[had]

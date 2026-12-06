@@ -3222,8 +3222,22 @@ end
 
 -- The plate's alpha from the Nameplates page's rows and the fade, before any
 -- target fade lifts it.
+-- A plate's kind and your own plate, asked once while PlateAlphas works one
+-- plate out (it, PlateAlpha and KindAlpha asked them up to 4 and 2 times a
+-- plate, ~180 game reads and 32 GetNamePlateForUnit a second walking a city
+-- street, replay bench 2026-12-06). Kept for that call only: its unit, and
+-- the frame it was asked in, so an error mid-call leaves nothing stale past
+-- the frame. ns.perfOld.kindMemo: asked each time, as before.
+local kindMemo = { on = false }
+local function MemoKind(unit)
+	local memo = kindMemo
+	if memo.on and memo.unit == unit and memo.at == GetTime() and memo.kindAsked then return memo.kind end
+	local kind = PlateKind(unit)
+	if memo.on and memo.unit == unit then memo.kind, memo.kindAsked = kind, true end
+	return kind
+end
 local function KindAlpha(unit)
-	local kind = unit and PlateKind(unit)
+	local kind = unit and MemoKind(unit)
 	if kind then
 		return math.max(ns.plates.KindLevel(kind), UnitRowAlpha(unit, kind))
 	end
@@ -3239,6 +3253,15 @@ local personalHeld = false -- (faded last time: put back to full once)
 local function PersonalPlate()
 	return C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("player")
 end
+-- (Your own plate, once a PlateAlphas call: see kindMemo.)
+local function MemoPersonal()
+	local memo = kindMemo
+	if memo.on and memo.at == GetTime() then
+		if not memo.personalAsked then memo.personal, memo.personalAsked = PersonalPlate(), true end
+		return memo.personal
+	end
+	return PersonalPlate()
+end
 
 function ns.SetPersonalPlateAlpha(alpha)
 	personalAlpha = alpha
@@ -3251,7 +3274,7 @@ end
 
 local PlateAlphas -- (below: Heal Vision's plates ask it for their kept parts' level)
 local function PlateAlpha(unit, plate, besidesHeal)
-	if plate and plate == PersonalPlate() then
+	if plate and plate == MemoPersonal() then
 		return personalAlpha
 	end
 	if ns.SoftPlateHidden(unit) then
@@ -3278,7 +3301,7 @@ local function PlateAlpha(unit, plate, besidesHeal)
 		alpha = math.min(alpha, targetHidden.level)
 		-- (My pet and the group rows name the unit itself: they still keep
 		-- it up when Your target's rule leaves its kind out, your imp included.)
-		local kind = unit and PlateKind(unit)
+		local kind = unit and MemoKind(unit)
 		if kind then
 			alpha = math.max(alpha, UnitRowAlpha(unit, kind))
 		end
@@ -3327,9 +3350,10 @@ local immersiveLevel = 0
 
 -- besidesHeal: the plate's level without Heal Vision's hold (its first
 -- return alone, before the Style hub's opacity).
-function PlateAlphas(unit, plate, besidesHeal)
+-- (The call itself: PlateAlphas, below, keeps its kind and your plate asked once.)
+local function PlateAlphasOnce(unit, plate, besidesHeal)
 	local body = PlateAlpha(unit, plate, besidesHeal)
-	local notMine = plate ~= PersonalPlate() -- (asked once, not up to four times a plate a pass)
+	local notMine = plate ~= MemoPersonal() -- (asked once, not up to four times a plate a pass)
 	local name = 0
 	-- (Your target, with a rule on the Target section's Names row: that rule
 	-- alone decides its name, both ways, whatever its kind's, a group's or
@@ -3351,7 +3375,7 @@ function PlateAlphas(unit, plate, besidesHeal)
 			name = hover
 		end
 	elseif platesForced and unit and notMine then
-		local kind = PlateKind(unit)
+		local kind = MemoKind(unit)
 		name = kind and nameLevel[KIND_NAME_GROUP[kind]] or 0
 		-- (The Names grid's Group members rows: your party or raid's players, and their minions.)
 		for _, row in ipairs(ns.UNIT_NAME_ROWS) do
@@ -3388,7 +3412,7 @@ function PlateAlphas(unit, plate, besidesHeal)
 	local mark = 0
 	if unitRowLevel.QuestMobs > 0 and unit and notMine then
 		local questName, questMark = ns.QuestMobsShow("name"), ns.QuestMobsShow("mark")
-		local kind = (questName or questMark) and PlateKind(unit)
+		local kind = (questName or questMark) and MemoKind(unit)
 		if kind and InUnitRow("QuestMobs", unit, kind) then
 			if questName then
 				name = math.max(name, unitRowLevel.QuestMobs)
@@ -3404,7 +3428,7 @@ function PlateAlphas(unit, plate, besidesHeal)
 	-- (A quest giver kept by Quest givers alone shows its name: most have no title.)
 	local own, service, nameNotTitle = name, nameLevel.ServiceNPCs or 0, false
 	if service > name and not targetDecides and platesForced and unit and notMine then
-		local kind = PlateKind(unit)
+		local kind = MemoKind(unit)
 		if kind == "FriendlyNPCs" or kind == "NeutralNPCs" then
 			local match, byQuest = ns.PlateServiceMatch(plate, unit)
 			if match then
@@ -3424,6 +3448,22 @@ function PlateAlphas(unit, plate, besidesHeal)
 	-- (Last: 1 when the Service NPCs row is what keeps the name, for its far
 	-- behind-walls fade in PlateParts. A number: /cine debug names concats these.)
 	return alpha * opacity, body / alpha, name / alpha, mark / alpha, text, name > own and 1 or 0
+end
+function PlateAlphas(unit, plate, besidesHeal)
+	local memo = kindMemo
+	-- (Heal Vision's own call from inside one: the outer call's memo kept.)
+	if memo.on and memo.at == GetTime() and memo.unit == unit then
+		return PlateAlphasOnce(unit, plate, besidesHeal)
+	end
+	if ns.perfOld and ns.perfOld.kindMemo then
+		memo.on = false
+		return PlateAlphasOnce(unit, plate, besidesHeal)
+	end
+	memo.on, memo.unit, memo.at, memo.kindAsked, memo.personalAsked = true, unit, GetTime(), false, false
+	memo.kind, memo.personal = nil, nil
+	local a, b, c, d, e, f = PlateAlphasOnce(unit, plate, besidesHeal)
+	memo.on, memo.unit, memo.kind, memo.personal = false, nil, nil, nil
+	return a, b, c, d, e, f
 end
 
 -- (For tests: how much of a plate's name shows now, 0 to 1, and how much of

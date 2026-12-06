@@ -139,22 +139,33 @@ return function(bench, M, wow)
 		if kb0 then bench.benchKb = bench.benchKb + (real("count") - kb0) end
 		return rec
 	end
+	-- (Setting a hook is C in the game: the whole of it here is the bench's, the
+	-- note and the stand-in's hook alike (bench.lua's hooksecurefunc: its table,
+	-- label string, getinfo and wrapper closure). Counted as Cinematic's before,
+	-- ~97 of the 113 KB a new plate's first layout made on the replay bench,
+	-- 2026-12-06. The hook's own function, made by Cinematic before the call,
+	-- stays Cinematic's. was: benchKb before, so a part counted inside isn't twice.)
+	local function Settle(kb0, was)
+		if kb0 then bench.benchKb = was + (real("count") - kb0) end
+	end
 	_G.hooksecurefunc = function(a, b, c)
-		local kb0 = bench.counting and real("count")
+		local kb0, was = bench.counting and real("count"), bench.benchKb
 		local target, name, post
 		if type(a) == "string" then target, name, post = _G, a, b else target, name, post = a, b, c end
-		Note({ kind = "func", site = Site(3), target = target, name = name, post = post }, kb0)
-		return hookFunc(a, b, c)
+		Note({ kind = "func", site = Site(3), target = target, name = name, post = post })
+		hookFunc(a, b, c)
+		Settle(kb0, was)
 	end
 	M.HookScript = function(f, script, fn)
-		local kb0 = bench.counting and real("count")
+		local kb0, was = bench.counting and real("count"), bench.benchKb
 		local rec = { kind = "script", site = Site(3), target = f, name = script, fires = 0 }
 		local wrapped = type(fn) == "function" and function(...)
 			rec.fires = rec.fires + 1
 			return fn(...)
 		end or fn
-		Note(rec, kb0)
-		return hookScript(f, script, wrapped)
+		Note(rec)
+		hookScript(f, script, wrapped)
+		Settle(kb0, was)
 	end
 	-- (A hooksecurefunc post's runs: every run goes through RunPost.)
 	local postRuns = setmetatable({}, { __mode = "k" })

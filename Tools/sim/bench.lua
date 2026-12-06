@@ -1386,6 +1386,13 @@ function Bench:Install()
 		_G.C_PlayerInfo = Partial("C_PlayerInfo", { GetGlidingInfo = Read("C_PlayerInfo.GetGlidingInfo", function()
 			return P.gliding or false, P.gliding or false, P.gliding and (P.speed or 0) or 0
 		end) })
+		-- (Your guild and your Recent Allies: no recording has them, so nobody's
+		-- in either. The stub answered yes, every player on a plate a recent ally
+		-- and a guild member: Emote Vision's greeting path ran for each plate
+		-- added, ~1,200 reads a second walking a city street, 2026-12-06.)
+		_G.C_RecentAllies = Partial("C_RecentAllies", { IsRecentAllyByGUID = Read("C_RecentAllies.IsRecentAllyByGUID",
+			function() return false end) })
+		_G.UnitIsInMyGuild = Read("UnitIsInMyGuild", function() return false end)
 		-- (The chat input box: open when the recording says so, P.chat.)
 		_G.ChatEdit_GetActiveWindow = Read("ChatEdit_GetActiveWindow", function()
 			return P.chat and (bench.chatFrames and bench.chatFrames[1] or true) or nil

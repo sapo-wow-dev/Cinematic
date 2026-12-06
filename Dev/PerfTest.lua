@@ -151,6 +151,20 @@ local function Client()
 	return ns.CLIENT or (ns.isRetail and "retail" or "forever"), select(4, GetBuildInfo())
 end
 
+-- The Plate parts grid's Threat row as off, for the keeper's glow tests: every
+-- plate's threat glows then held faded (any plate, friendly too; the glow itself
+-- needn't be showing), wherever you are. q5d6d (Stormwind) and q01f9 (a fight) held
+-- none: the row shows there by its own columns. Gives the undo; a /reload puts it
+-- back too (the queue's own reload at its end).
+local function ThreatRowOff()
+	local Wanted = ns.PlateRowWanted
+	ns.PlateRowWanted = function(row, ...)
+		if row == "PartThreat" then return false end
+		return Wanted(row, ...)
+	end
+	return function() ns.PlateRowWanted = Wanted end
+end
+
 -- The test's own profile stopped without its report in the log or chat,
 -- and ns.lastProfile put back as it was: that's the Profiler page's last
 -- recording, saved at logout and read by Tools/perf/analyze.py. Its summary.
@@ -4463,6 +4477,239 @@ ns.TestKit.Define({
 				r:Verdict(new.runs < 0.5 and new.asleep, ("the new way asleep: %.1f runs a second, asleep %s"):format(new.runs,
 					tostring(new.asleep)))
 			end },
+		-- The plate fixes of 2026-12-06 (/perf audit of the plates and the plate
+		-- parts keeper), old against new, standing among plates in CineMode: the
+		-- keeper's update loop polling a threat glow only while the game fades it
+		-- (Forever), a removal letting go held parts only and finding its text by
+		-- the plate, the fight read handed down to the rule facts, a plate's kind
+		-- asked once a PlateAlphas call, a moved unit frame laid out on its plate
+		-- now. 10 s recorded each way (ns.perfOld turns them back), the plate rows'
+		-- ms a frame. Offline: platekeeper.lua, platepool.lua, platereads.lua,
+		-- platelayout.lua; the replay bench: reads 3,799 -> 2,717 a second walking a
+		-- busy street (calibrate-streetwalk-forever), the calls into the game the same.
+		{ key = "platereads", title = "the 12-06 plate fixes: keeper glows, removals, fight and kind reads, old vs new",
+			seconds = 40,
+			say = "Stand still in a city among players and NPCs, CineMode on, out of a fight; then hands off, about 30 s.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				local plates = #(C_NamePlate.GetNamePlates() or {})
+				if plates < 5 then
+					local answer = r:WaitFor("Walk till at least 5 nameplates are in view (no fight), then stand still.",
+						{ seconds = 120, check = function()
+							if #(C_NamePlate.GetNamePlates() or {}) >= 5 then return "in view" end
+						end })
+					if answer ~= "in view" then return r:Skip("fewer than 5 nameplates came into view") end
+					r:Sleep(2)
+				end
+				local kept = ns.platePartsKept
+				-- (A held threat glow needed for the keeper's window: q5d6d, Stormwind's 40
+				-- plates, held none; q8ac9 held 4 by hostile mobs. Ask for them.)
+				local function Glows()
+					local n = 0
+					for _ in pairs(kept and kept.polled or {}) do n = n + 1 end
+					return n
+				end
+				-- (The Threat row off for the step: every plate's glows held, anywhere.)
+				local undoThreat = ThreatRowOff()
+				if kept and kept.glowWindowed then
+					-- (q3a80: none held at 5 s, 8 by the first window: the row's fade out first.)
+					local held = Within(r, 15, function() return Glows() > 0 end)
+					r:Log(("the Threat row off for the step: %d threat glow part(s) held"):format(Glows()))
+					if not held then r:Log("NOT EXERCISED no threat glow held even with the Threat row off") end
+				end
+				local ROWS = { keeper = "Plate parts keeper", sweep = "Plate parts sweep", events = "Plate parts events",
+					tick = "Update tick", plates = "UpdatePlates" }
+				-- (A held glow keeps the poll kind it was held with: q38de's new window
+				-- still had the old window's 24 glows polled every frame, the loop on
+				-- 100% for that alone. Each window marks the held glows its own way.)
+				local THREAT = { "aggroHighlight", "aggroHighlightBase", "aggroHighlightAdditive", "aggroFlash" }
+				local function Remark()
+					for frame in pairs(kept and kept.polled or {}) do
+						local unitFrame = kept.heldOn[frame]
+						for _, field in ipairs(unitFrame and THREAT or {}) do
+							if unitFrame[field] == frame then
+								local kind = kept.Polled(unitFrame, "Threat")
+								kept.polled[frame], kept.pollAlways[frame] = kind, kind == true or nil
+								if kind == true then kept.keeper:Show() end
+								break
+							end
+						end
+					end
+				end
+				local function Recorded(label, old)
+					ns.perfOld = old
+					Remark()
+					r:Sleep(1)
+					local loopFrames, frames = 0, 0
+					-- (Why the loop ran, each frame it did: a part polled every frame, a glow
+					-- window open, or neither. And the glow hook's calls on held glows and the
+					-- windows they opened: q3a80 had the new loop on 100% of frames.)
+					local why = { always = 0, window = 0, neither = 0 }
+					local counts = kept and kept.glowCounts or { calls = 0, opened = 0 }
+					local calls0, opened0 = counts.calls, counts.opened
+					local watch = CreateFrame("Frame")
+					watch:SetScript("OnUpdate", function()
+						frames = frames + 1
+						if kept and kept.keeper:IsShown() then
+							loopFrames = loopFrames + 1
+							if next(kept.pollAlways) then
+								why.always = why.always + 1
+							elseif GetTime() < (kept.glowLatest or 0) then
+								why.window = why.window + 1
+							else
+								why.neither = why.neither + 1
+							end
+						end
+					end)
+					local before = ns.lastProfile
+					ns.StartProfile(15, true, false)
+					r:Sleep(10)
+					local summary = StopQuiet(before) or {}
+					watch:SetScript("OnUpdate", nil)
+					ns.perfOld = nil
+					local got = { total = summary.total or 0, fps = summary.fps or 0,
+						loopShare = frames > 0 and loopFrames / frames or 0 }
+					for key, name in pairs(ROWS) do
+						got[key] = 0
+						for _, row in ipairs(summary.sections or {}) do
+							if tostring(row.name) == name then got[key] = got[key] + (row.ms or 0) end
+						end
+					end
+					-- (glows: polled only while a fade plays; the rest every frame.)
+					local polled, glows = 0, 0
+					for _, kind in pairs(kept and kept.polled or {}) do
+						polled = polled + 1
+						if kind == "glow" then glows = glows + 1 end
+					end
+					got.polled, got.glows, got.always = polled, glows, why.always
+					r:Log(("%s: keeper loop %.4f ms a frame, on %.0f%% of frames; sweep %.4f; plate parts events %.4f; "
+						.. "update tick %.4f; UpdatePlates %.4f; us %.4f ms a frame, %.0f fps; %d plates, %d parts polled "
+						.. "(%d glows)"):format(label, got.keeper, got.loopShare * 100, got.sweep, got.events, got.tick,
+						got.plates, got.total, got.fps, #(C_NamePlate.GetNamePlates() or {}), polled, glows)
+					.. (" (%d every frame)"):format(polled - glows))
+					r:Log(("  the loop's frames by why: a part polled every frame %d, a glow window open %d, neither %d; "
+						.. "the glow hook: %d calls on held glows, %d windows opened"):format(why.always, why.window,
+						why.neither, counts.calls - calls0, counts.opened - opened0))
+					return got
+				end
+				r:Prompt("Hands off: standing still about 25 s.", nil, 30, nil, true)
+				local old = Recorded("a old (ns.perfOld: every fix turned back)", { glowPoll = true, glowAnyCall = true, letGo = true,
+					textWalk = true, fightRead = true, kindMemo = true, layoutOwner = true })
+				local new = Recorded("b new")
+				undoThreat()
+				r:Log(("ANSWER the 12-06 plate fixes standing among plates: us %.4f -> %.4f ms a frame; keeper loop %.4f -> "
+					.. "%.4f (on %.0f%% -> %.0f%% of frames); update tick %.4f -> %.4f; UpdatePlates %.4f -> %.4f"):format(
+					old.total, new.total, old.keeper, new.keeper, old.loopShare * 100, new.loopShare * 100, old.tick, new.tick,
+					old.plates, new.plates))
+				-- (Threat glows are held only in or near a fight: none held, the keeper's
+				-- loop isn't exercised and its verdicts would pass on two zeros. Run
+				-- q5d6d, Stormwind, 40 plates, 0 polled: logged as not exercised.)
+				if (old.polled or 0) == 0 and (new.polled or 0) == 0 then
+					r:Log("NOT EXERCISED the keeper's glow window: no threat glow held in either window (a fight brings them)")
+				else
+					if kept and kept.glowWindowed then
+						-- (q38de: the new window's glows still polled every frame, from the old.)
+						r:Verdict(new.glows == new.polled and new.always == 0, ("Forever, new: every held glow polled only "
+							.. "while it fades (%d of %d), the loop never on for a part polled every frame (%d frames)"):format(
+							new.glows, new.polled, new.always))
+						r:Verdict(new.loopShare <= old.loopShare, ("Forever: the keeper's loop on no more often (%.0f%% -> "
+							.. "%.0f%% of frames)"):format(old.loopShare * 100, new.loopShare * 100))
+					end
+					r:Verdict(new.keeper <= old.keeper + 0.002, ("the keeper's loop no dearer: %.4f -> %.4f ms a frame"):format(
+						old.keeper, new.keeper))
+				end
+				r:Verdict(true, ("ran both ways, no errors: us %.4f -> %.4f ms a frame"):format(old.total, new.total))
+			end },
+		-- The keeper's glow window in a fight (2026-12-06, row 56a): platereads ran
+		-- standing (q5d6d) with no threat glow held, so the window went unproven.
+		-- One short fight window, new code only (fights cost 20+ min: the "before"
+		-- is history, q8ac9: the loop every frame while a glow was held, 0.011 ms):
+		-- the share of frames the loop runs while glows are held, its ms, the windows
+		-- the game's fades opened, and every held glow's alpha against ours each frame
+		-- (a glow left off ours longer than the sweep's 0.5 s + a frame: FAIL).
+		{ key = "plateglowfight", title = "the keeper's threat glow window in a fight (you start a fight among plates)",
+			seconds = 60, say = "Start a fight with a mob or two among plates (any), CineMode on; keep fighting about 15 s.",
+			run = function(r)
+				local kept = ns.platePartsKept
+				if not (kept and kept.glowUntil and kept.GlowStarted) then return r:Skip("the glow window isn't loaded (/reload)") end
+				if not kept.glowWindowed then return r:Skip("not WoW Forever: glows polled every frame here, as before") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				-- (The Threat row off for the step: glows held in the fight, where the row
+				-- showed them in q01f9.)
+				local undoThreat = ThreatRowOff()
+				if not InCombatLockdown() and not Within(r, 300, InCombatLockdown) then
+					undoThreat()
+					return r:Skip("no fight started in 5 minutes")
+				end
+				r:Sleep(1)
+				local s = { frames = 0, glowFrames = 0, loopFrames = 0, off = 0, offLongest = 0, opened = 0, maxGlows = 0 }
+				local offSince = {}
+				local Open = kept.OpenGlow
+				kept.OpenGlow = function(...) s.opened = s.opened + 1 return Open(...) end
+				local watch = CreateFrame("Frame")
+				watch:SetScript("OnUpdate", function()
+					local now = GetTime()
+					s.frames = s.frames + 1
+					local glows = 0
+					for frame, kind in pairs(kept.polled) do
+						if kind == "glow" then
+							glows = glows + 1
+							local alpha, want = frame:GetAlpha(), kept.held[frame]
+							local secret = issecretvalue and issecretvalue(alpha)
+							if not secret and want and math.abs(alpha - want) > 0.01 then
+								s.off = s.off + 1
+								offSince[frame] = offSince[frame] or now
+								s.offLongest = math.max(s.offLongest, now - offSince[frame])
+							else
+								offSince[frame] = nil
+							end
+						end
+					end
+					if glows > 0 then
+						s.glowFrames = s.glowFrames + 1
+						if kept.keeper:IsShown() then s.loopFrames = s.loopFrames + 1 end
+					end
+					s.maxGlows = math.max(s.maxGlows, glows)
+				end)
+				local before = ns.lastProfile
+				ns.StartProfile(20, true, false)
+				r:Sleep(15)
+				local summary = StopQuiet(before) or {}
+				watch:SetScript("OnUpdate", nil)
+				kept.OpenGlow = Open
+				undoThreat()
+				-- (Each plate's threat glows as they are now, still in the fight: their
+				-- alpha and @ ours while held. q01f9 held none: why, from this.)
+				for i, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					if i > 4 then break end
+					if plate.UnitFrame and ns.DescribePlateParts then
+						local okD, text = pcall(ns.DescribePlateParts, plate.UnitFrame)
+						local threat = okD and type(text) == "string" and text:match("Threat=[^,]*") or "?"
+						r:Log(("  plate %d %s: %s"):format(i, tostring(plate.UnitFrame.unit), threat))
+					end
+				end
+				local keeperMs = 0
+				for _, row in ipairs(summary.sections or {}) do
+					if tostring(row.name) == "Plate parts keeper" then keeperMs = keeperMs + (row.ms or 0) end
+				end
+				local share = s.glowFrames > 0 and s.loopFrames / s.glowFrames or 0
+				r:Log(("in a fight %s: %d frames, glows held on %d (up to %d at once), the keeper's loop on %d of those "
+					.. "(%.0f%%; before: every one, q8ac9), %.4f ms a frame; windows opened %d; a glow off ours %d glow-frames, "
+					.. "longest %.2f s; us %.4f ms a frame, %.0f fps"):format(tostring(InCombatLockdown()), s.frames,
+					s.glowFrames, s.maxGlows, s.loopFrames, share * 100, keeperMs, s.opened, s.off, s.offLongest,
+					summary.total or 0, summary.fps or 0))
+				if s.glowFrames == 0 then
+					r:Log("NOT EXERCISED no threat glow held in the fight (the Threat part shown in fights, or no glow up)")
+					return r:Verdict(true, "ran in a fight, no errors (no glow held: nothing to time)")
+				end
+				r:Verdict(share < 1, ("the keeper's loop not on every frame a glow is held: %.0f%% (before: 100%%)"):format(
+					share * 100))
+				r:Verdict(s.offLongest <= 0.6, ("no glow left off ours past the sweep: longest %.2f s"):format(s.offLongest))
+			end },
 		-- The Enemies in yd fade's enemy plates kept from events, and the yards
 		-- rings after a bar slot's event, 2026-12-05 (fix cards Tools/audits/
 		-- 2026-12-05-near-enemy-list.md and 2026-12-05-ring-slot-read.md).
@@ -4717,8 +4964,16 @@ ns.TestKit.Define({
 					-- polled every frame or not) and how many plates are up.)
 					local kept = ns.platePartsKept
 					local okPlates, plates = pcall(C_NamePlate.GetNamePlates)
-					local polled = 0
-					for _ in pairs(kept and kept.polled or {}) do polled = polled + 1 end
+					-- (due: polled now. A threat glow on WoW Forever is polled only while
+					-- the game fades it, 2026-12-06: its window open, glowUntil.)
+					local polled, due, now = 0, 0, GetTime()
+					for frame, kind in pairs(kept and kept.polled or {}) do
+						polled = polled + 1
+						local uf = kept.heldOn and kept.heldOn[frame]
+						if kind == true or (uf and kept.glowUntil and (kept.glowUntil[uf] or 0) > now) then due = due + 1 end
+					end
+					-- (A window that closed this last moment: the loop hides at its next frame.)
+					local justClosed = kept and kept.glowLatest and now - kept.glowLatest < 0.1 and now >= kept.glowLatest
 					local count, lines = 0, ""
 					if kept and kept.Describe then count, lines = kept.Describe() end
 					-- (Held parts that aren't a plate's Level part: a plate look with its
@@ -4733,10 +4988,10 @@ ns.TestKit.Define({
 					for frame in pairs(kept and kept.held or {}) do
 						if not levels[frame] then other = other + 1 end
 					end
-					keptBy[label] = { count = count, other = other, polled = polled,
+					keptBy[label] = { count = count, other = other, polled = polled, due = due, justClosed = justClosed,
 						running = kept and kept.keeper and kept.keeper:IsShown() and true or false }
-					r:Log(("  plate keeper: running %s, %d part(s) held (%d polled every frame), %d plate(s) up: %s"):format(
-						tostring(kept and kept.keeper and kept.keeper:IsShown()), count, polled,
+					r:Log(("  plate keeper: running %s, %d part(s) held (%d polled, %d of them now), %d plate(s) up: %s"):format(
+						tostring(kept and kept.keeper and kept.keeper:IsShown()), count, polled, due,
 						okPlates and type(plates) == "table" and #plates or -1, lines ~= "" and lines or "none"))
 					r:Log(("  mouse: on the camera %s, pressed %s, mouselook %s, mouseover %s; the pad gate %s"):format(
 						tostring(ns.IsMouseOnCamera and ns.IsMouseOnCamera()),
@@ -4801,9 +5056,12 @@ ns.TestKit.Define({
 				-- (The keeper's update loop only while a part is polled, 2026-12-06: q265b
 				-- had it every frame for 18 Level parts, none polled. Its sweep: "Plate
 				-- parts sweep", 2 a second on a timer, in the timed rows.)
+				-- (2026-12-06: a held threat glow on Forever polled only while the game
+				-- fades it: the loop runs only with a part due now.)
 				for scanLabel, k in pairs(keptBy) do
-					r:Verdict(k.running == (k.polled > 0), ("%s: the plate keeper's update loop runs only with a part polled "
-						.. "(running %s, %d polled, %d held)"):format(scanLabel, tostring(k.running), k.polled, k.count))
+					r:Verdict(k.running == (k.due > 0) or (k.running and k.justClosed), ("%s: the plate keeper's update loop "
+						.. "runs only with a part polled now (running %s, %d polled, %d of them now, %d held)"):format(scanLabel,
+						tostring(k.running), k.polled, k.due, k.count))
 				end
 				local offKept = off and keptBy["b CineMode off"]
 				if offKept then

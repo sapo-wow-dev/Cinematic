@@ -837,5 +837,38 @@ do
 	db.handlePlateStyle, db.plateAuraNumbers = wasStyle, wasNumbers
 end
 
+-- A unit frame moved to another plate (2026-12-06): the game's unit frames come from a
+-- pool of their own (Forever's NamePlateDriverMixin:AcquireUnitFrame), set on the new
+-- plate (SetNamePlateFrame) before its layout pass. The UpdateAnchors hook lays out the
+-- plate it's on now, not the one it was first hooked on; old way (ns.perfOld.layoutOwner):
+-- the first plate, kept in track.
+do
+	-- (The file as loaded last: the measuring section above loads it again.)
+	local now = ns.plateLayoutInner
+	ns.db.plateLayout, ns.db.styleGeneral = true, nil
+	ns.db.plateLayoutData = { all = { parts = { level = { x = 10, y = -3 } } } }
+	local function Moved(old)
+		local from = MakePlate(true, 600)
+		local uf = from.UnitFrame
+		live[#live + 1] = from
+		ns.PlateLayoutChanged()
+		now.Flush()
+		for i = #live, 1, -1 do if live[i] == from then table.remove(live, i) end end
+		local to = MakePlate(true, 900)
+		to.UnitFrame, from.UnitFrame = uf, nil
+		uf.namePlateFrame = to
+		ns.perfOld = old and { layoutOwner = true } or nil
+		uf:UpdateAnchors()
+		ns.perfOld = nil
+		return now.track[uf] and now.track[uf].plate, from, to
+	end
+	local owner, from, to = Moved(true)
+	Check("old way: a moved unit frame's layout pass still names its first plate (the bug)", owner == from,
+		owner == nil and "not tracked" or owner == to and "the new one" or nil)
+	local owner2, from2, to2 = Moved(false)
+	Check("a moved unit frame's layout pass lays out the plate it's on now", owner2 == to2,
+		owner2 == nil and "not tracked" or owner2 == from2 and "the old one" or nil)
+end
+
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

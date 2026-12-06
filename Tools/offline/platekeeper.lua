@@ -301,4 +301,81 @@ ns.perfOld = nil
 kept.Sync()
 ns.WakeFeatureLoop = wake
 
+-- WoW Forever's threat glows: polled only while the game fades them (2026-12-06).
+-- The game sets a glow's alpha only by its fade animations (2 s in or out, the
+-- 0.5 s flash), started from CompactUnitFrame_UpdateAggroHighlight / _UpdateAggroFlash
+-- (hooked: GlowStarted; hooks don't run offline, so called here as the game would).
+-- Checked: a held glow with no fade going costs no update loop; a fade started
+-- polls it for GLOW_WINDOW, the game's changes undone each frame, then stops; a glow
+-- first held mid-fade polls at once; a fade's change after the window is the sweep's;
+-- another unit frame's fade (a raid frame) wakes nothing; ns.perfOld.glowPoll as before.
+kept.glowWindowed = true
+local g = UnitFrame(true)
+local animPlaying = false
+g.LoseAggroAnim = { IsPlaying = function() return animPlaying end }
+FadeParts(g, "Threat", 0.2)
+kept.Sync()
+local kinds = {}
+for _, k in pairs(kept.polled) do kinds[tostring(k)] = true end
+Check(Count(kept.polled) == 4 and kinds.glow and not kinds["true"],
+	("glows held, windowed: %d polled, each as a glow"):format(Count(kept.polled)))
+Check(not KeeperOn(), "glows held, no fade going: no update loop")
+-- The game's call with no fade playing (CompactUnitFrame_UpdateAll, each plate
+-- refreshed): no window. q3a80, Stormwind's 40 plates: every call opening one
+-- kept the loop on every frame.
+kept.GlowStarted(g)
+kept.Sync()
+Check(not KeeperOn(), "the hook with no fade playing (a plate's refresh): no update loop")
+ns.perfOld = { glowAnyCall = true }
+kept.GlowStarted(g)
+Check(KeeperOn(), "old way (ns.perfOld.glowAnyCall): any call opened the window, the loop on (the q3a80 bug)")
+ns.perfOld = nil
+now = now + kept.GLOW_WINDOW + 0.1
+kept.PollTick(kept.keeper)
+-- The game starts a fade: polled for the window.
+animPlaying = true
+kept.GlowStarted(g)
+animPlaying = false
+Check(KeeperOn(), "a fade started (the hook, its animation playing): the update loop on")
+g.aggroHighlightBase.a = 0.9
+now = now + 0.5
+kept.PollTick(kept.keeper)
+Check(math.abs(g.aggroHighlightBase.a - 0.2) < 1e-6 and KeeperOn(), "in the window: the game's fade undone next frame")
+now = now + kept.GLOW_WINDOW
+g.aggroHighlightBase.a = 1
+kept.PollTick(kept.keeper)
+Check(not KeeperOn() and g.aggroHighlightBase.a == 1, "the window over: the loop off, a late change left to the sweep")
+kept.SweepNow()
+Check(math.abs(g.aggroHighlightBase.a - 0.2) < 1e-6, "...which puts it back")
+Check(not KeeperOn(), "...and the sweep doesn't start the loop")
+-- Another frame's fade (a raid frame, nothing of it held): nothing.
+kept.GlowStarted({ aggroHighlightBase = Part(), aggroFlash = Part() })
+kept.Sync()
+Check(not KeeperOn(), "a fade on a frame we hold nothing of: no update loop")
+-- A glow first held while the game fades it: polled at once.
+FadeParts(g, "Threat", 1)
+animPlaying = true
+FadeParts(g, "Threat", 0.2)
+kept.Sync()
+Check(KeeperOn(), "a glow first held mid-fade: the update loop on")
+animPlaying = false
+now = now + kept.GLOW_WINDOW + 0.1
+kept.PollTick(kept.keeper)
+Check(not KeeperOn(), "...and off once that window is over")
+-- Old way: every frame while a glow is held.
+FadeParts(g, "Threat", 1)
+ns.perfOld = { glowPoll = true }
+FadeParts(g, "Threat", 0.2)
+kept.Sync()
+Check(KeeperOn() and kept.pollAlways[g.aggroFlash] == true, "ns.perfOld.glowPoll: polled every frame, as before")
+FadeParts(g, "Threat", 1)
+ns.perfOld = nil
+-- Other clients: every frame (no window).
+kept.glowWindowed = false
+FadeParts(g, "Threat", 0.2)
+kept.Sync()
+Check(KeeperOn(), "not windowed (retail, Classic Era): polled every frame")
+FadeParts(g, "Threat", 1)
+kept.Sync()
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

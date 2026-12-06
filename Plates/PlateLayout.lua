@@ -941,13 +941,27 @@ local layoutHooked = setmetatable({}, { __mode = "k" })
 -- (A switch over the page turned off elsewhere (Style, Nameplate Style) puts the
 -- plates back within a second: asked in the feature loops' own once-a-second look,
 -- below, not a ticker of its own. The gating audit, 2026-11-25.)
+-- (Whose plate a unit frame is on now. The game's unit frames come from a pool of
+-- their own and move from plate to plate (Forever's NamePlateDriverMixin:AcquireUnitFrame):
+-- the plate it was first hooked on, kept in track, laid out a plate it had left, the
+-- one it's on fixed a frame late, 2026-12-06. Its plate as the game set it before
+-- the layout pass (namePlateFrame, SetNamePlateFrame in AcquireUnitFrame), else
+-- the one its last apply or arrival kept. ns.perfOld.layoutOwner: as before.)
 local function HookLayout(plate, unitFrame)
-	if layoutHooked[unitFrame] then return end
+	if layoutHooked[unitFrame] then
+		if track[unitFrame] and not (ns.perfOld and ns.perfOld.layoutOwner) then track[unitFrame].plate = plate end
+		return
+	end
 	layoutHooked[unitFrame] = true
 	-- (After each of the game's layout passes: ours on at once, no frame of the game's.)
 	if type(unitFrame.UpdateAnchors) == "function" then
 		hooksecurefunc(unitFrame, "UpdateAnchors", function(self)
 			local owner = track[self] and track[self].plate or plate
+			local on = self.namePlateFrame
+			if type(on) == "table" and on.UnitFrame == self and not (ns.perfOld and ns.perfOld.layoutOwner) then
+				owner = on
+				if track[self] then track[self].plate = on end
+			end
 			-- (Only while it's ours: with the layout off, the game's passes cost nothing here.)
 			if owner and ApplyPlate and Wanted(owner) then ApplyPlate(owner) end
 		end)
@@ -971,7 +985,9 @@ local function HookLayout(plate, unitFrame)
 	end
 	local castBar = unitFrame.CastBarsContainer and unitFrame.CastBarsContainer.castBar
 	if castBar and type(castBar.ApplyStyleAndAnchoring) == "function" then
-		hooksecurefunc(castBar, "ApplyStyleAndAnchoring", function() Dirty(plate) end)
+		hooksecurefunc(castBar, "ApplyStyleAndAnchoring", function()
+			Dirty(not (ns.perfOld and ns.perfOld.layoutOwner) and track[unitFrame] and track[unitFrame].plate or plate)
+		end)
 	end
 	track[unitFrame] = track[unitFrame] or { plate = plate }
 end
@@ -1609,6 +1625,9 @@ events:SetScript("OnEvent", function(self, event, name)
 		-- already this frame, nothing; else marked, the hook or next frame's flush doing it once. A new
 		-- plate at once: that apply hooks it.)
 		if layoutHooked[plate.UnitFrame or false] then
+			-- (Its unit frame's plate is this one now: see HookLayout.)
+			local t = track[plate.UnitFrame]
+			if t and not (ns.perfOld and ns.perfOld.layoutOwner) then t.plate = plate end
 			if appliedAt[plate] ~= GetTime() then Dirty(plate) end
 		else
 			ApplyPlate(plate)
