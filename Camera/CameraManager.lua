@@ -162,7 +162,7 @@ local function LinkRow(parent, kit)
 end
 
 -- canvas, content: the General page's; title, intro, switch: what's on it
--- now (hidden off the General tab); helper: the Special Cams' cards, under
+-- now (hidden off the General tab); helper: the Special Cams' cards, over
 -- the cameras on General; advanced: the cards of the pages that make
 -- cameras (Scenes, Triggers, Scripts), the Advanced tab's.
 -- (2026-12-06, the user: players saw scripts, scenes and triggers first and
@@ -190,22 +190,24 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ad
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
 
-	-- The General tab: every camera that plays by itself (built in, then
-	-- yours, then + New camera) under the tabs, where a camera's tab starts;
-	-- the Special Cams' cards under them.
+	-- The General tab: the Special Cams' cards first under the tabs (the
+	-- user, 2026-12-06), then every camera that plays by itself (built in,
+	-- then yours, then + New camera).
 	local grid = CreateFrame("Frame", nil, content)
 	grid:SetSize(WIDTH, 1)
-	grid:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
+	if helper then
+		helper:ClearAllPoints()
+		helper:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
+		grid:SetPoint("TOPLEFT", helper, "BOTTOMLEFT", 0, -18)
+	else
+		grid:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
+	end
 	local autoHead = kit.Label(grid, "GameFontNormal", L["Automatic cameras"])
 	autoHead:SetPoint("TOPLEFT")
 	local autoHint = kit.Label(grid, "GameFontDisableSmall",
 		L["Each plays by itself when its moment comes. Click one to change it."])
 	autoHint:SetPoint("TOPLEFT", autoHead, "BOTTOMLEFT", 0, -4)
 	local tiles = {}
-	if helper then
-		helper:ClearAllPoints()
-		helper:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -8)
-	end
 	-- The Advanced tab: the pages that make cameras, as cards.
 	local advHint = kit.Label(content, "GameFontHighlightSmall",
 		L["For making cameras of your own, or finding out why one played."])

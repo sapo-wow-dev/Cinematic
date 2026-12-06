@@ -753,7 +753,7 @@ local function HubCards(r)
 		-- (No heading saying the page's title again: qe792's shots had
 		-- "Visions" under "Visions" on Style > Visions.)
 		local list = page and page.bandLists and page.bandLists[id]
-		local own, repeated = ns.L[sub or band], {}
+		local own, repeated = sub and ns.L[sub] or ns.BandLabel(band), {}
 		for _, group in ipairs(list and list.groups or {}) do
 			if group[1] == own then repeated[#repeated + 1] = tostring(group[1]) end
 		end
@@ -762,7 +762,7 @@ local function HubCards(r)
 		local bar = BarOf(id)
 		local path = bar and PathText(bar) or "no top line"
 		local _, hubLabel = ns.HubCardPages(hub)
-		local want = ns.L["Cinematic"] .. " > " .. tostring(hubLabel) .. " > " .. ns.L[band] .. (sub and (" > " .. ns.L[sub]) or "")
+		local want = ns.L["Cinematic"] .. " > " .. tostring(hubLabel) .. " > " .. ns.BandLabel(band) .. (sub and (" > " .. ns.L[sub]) or "")
 		r:Verdict(path == want, ("%s: its top line %s"):format(id, path))
 	end
 	-- A card's click opens its page (the Addons hub's, its General new).
@@ -962,7 +962,7 @@ local function CameraTabs(r)
 	Look("General, Special Cams", special)
 	Below("General", special)
 	if kitBox then kitBox:Hide() end
-	r:Shot("Camera > General: automatic cameras, then Special Cams", { behind = _G.SettingsPanel })
+	r:Shot("Camera > General: Special Cams, then automatic cameras", { behind = _G.SettingsPanel })
 	if kitBox then kitBox:Show() end
 	Pick(2)
 	r:Sleep(0.4)

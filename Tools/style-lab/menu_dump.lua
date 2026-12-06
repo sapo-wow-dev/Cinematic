@@ -9,7 +9,10 @@
 --   python -I Tools/offline/run.py Tools/style-lab/menu_dump.lua <client> <out.json> [state]
 --
 -- state: comma list, any of lang=deDE (the menu's language), gamepad (the
--- gamepad UI on), cine (CineMode on), only=<words> (pages whose name has them).
+-- gamepad UI on), cine (CineMode on), only=<words> (pages whose name has them),
+-- on=<key> (a saved setting turned on, a page's switch: on=cameraModes draws
+-- Camera's General with its cameras, not its "is off" card; more than one:
+-- on=a,on=b).
 --
 -- The window: SettingsPanel's frame from the game's own export (Forever,
 -- Blizzard_SettingsPanel.xml): 920 x 724; its CategoryList 199 wide at 18,-76
@@ -21,7 +24,7 @@ local ToJson = dofile("Tools/style-lab/json.lua")
 local client, outPath, stateArg = ...
 client, outPath = client or "forever", outPath or "Tools/style-lab/out/menu.json"
 
-local state = { lang = nil, gamepad = false, cine = false, only = nil }
+local state = { lang = nil, gamepad = false, cine = false, only = nil, on = {} }
 for part in tostring(stateArg or ""):gmatch("[^,]+") do
 	local key, value = part:match("^%s*(%w+)%s*=%s*(.-)%s*$")
 	key = key or part:match("^%s*(%w+)%s*$")
@@ -29,6 +32,7 @@ for part in tostring(stateArg or ""):gmatch("[^,]+") do
 	elseif key == "gamepad" then state.gamepad = true
 	elseif key == "cine" then state.cine = true
 	elseif key == "only" then state.only = value and value:lower()
+	elseif key == "on" and value then state.on[#state.on + 1] = value
 	end
 end
 
@@ -504,6 +508,9 @@ end
 Flush()
 if state.cine and ns.db then
 	ns.db.enabled, ns.db.fadeUI = true, true
+end
+for _, key in ipairs(state.on) do
+	if ns.db then ns.db[key] = true end
 end
 if ns.ApplyMenuSkin then pcall(ns.ApplyMenuSkin, true) end
 

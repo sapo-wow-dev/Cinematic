@@ -3761,6 +3761,15 @@ end
 -- favorites and tours go by them.)
 -- HubAdd(canvas, name, searchPage) takes a page into its hub (false: in none);
 -- HubTab(name) shows a page in its hub and gives the hub's name (false: in none).
+-- A band's shown name: its id (section = "...") kept for saves, links and
+-- checks (page-ids-vs-labels). (Camera's "Cameras" shows "Auto Cams",
+-- 2026-12-06, the user: Camera > Cameras was too confusing.)
+do
+	local BAND_LABELS = { Cameras = "Auto Cams" }
+	function ns.BandLabel(band)
+		return L[BAND_LABELS[band] or band]
+	end
+end
 do
 	-- Each hub (by English name) and its pages in order, with their icons
 	-- (or a function that gives one).
@@ -5259,7 +5268,7 @@ do
 						-- its first page before.)
 						if not bands[band] then
 							bands[band] = true
-							Line(bandKey, L[band], hub.name, ns.bandPages[bandKey] and bandKey or tile.english)
+							Line(bandKey, ns.BandLabel(band), hub.name, ns.bandPages[bandKey] and bandKey or tile.english)
 							menu.fold[bandKey] = true
 							menu.lineOf[hub.name .. "|" .. bandKey] = bandKey
 						end
@@ -5318,7 +5327,7 @@ do
 						page.name, page.pageName = hubLabel, id
 						ns.WatchSettingsCanvas(page)
 					end
-					local label = L[sub or band]
+					local label = sub and L[sub] or ns.BandLabel(band)
 					local tile = CreateTile(hub, page, id, icon, label)
 					tile:Hide()
 					n = n + 1
@@ -5331,7 +5340,7 @@ do
 					ns.settingsCanvases = ns.settingsCanvases or {}
 					ns.settingsCanvases[id] = page
 					-- (Found by its path, as the top line reads it: Visions > Combat.)
-					local name = hubLabel .. " > " .. L[band] .. (sub and (" > " .. label) or "")
+					local name = hubLabel .. " > " .. ns.BandLabel(band) .. (sub and (" > " .. label) or "")
 					local searchPage = { name = name, key = id, canvas = page, order = tile.order }
 					searchPages[#searchPages + 1] = searchPage
 					hub.searchPages[#hub.searchPages + 1] = searchPage
@@ -5399,8 +5408,8 @@ do
 			-- (Not a band named as its page: Interface > Nameplates, not twice.)
 			-- (A band's step: its own pages' list, Visions > Combat v, 2026-12-06,
 			-- the user: "combat should have links to the combat visions".)
-			if tile.band and L[tile.band] ~= text then
-				steps[#steps + 1] = { text = L[tile.band], list = hub, band = tile.band }
+			if tile.band and ns.BandLabel(tile.band) ~= text then
+				steps[#steps + 1] = { text = ns.BandLabel(tile.band), list = hub, band = tile.band }
 			end
 			steps[#steps + 1] = { text = text, here = true }
 		end
@@ -5420,7 +5429,7 @@ do
 			local section = tile.band or tile.section or nil
 			if not only or section == only then -- (another band's: not in this list)
 			if section ~= band and not only then
-				group = section and { L[section], band = true, items = {} } or nil
+				group = section and { ns.BandLabel(section), band = true, items = {} } or nil
 				if group then items[#items + 1] = group end
 			end
 			band = section
@@ -5491,7 +5500,7 @@ do
 						on, held = isOn and not isHeld, isOn and isHeld or nil
 					end
 					list[#list + 1] = { name = tile.english, label = L[tile.label or tile.english],
-						band = tile.band and L[tile.band] or "", texture = tile.icon and tile.icon:GetTexture(), on = on,
+						band = tile.band and ns.BandLabel(tile.band) or "", texture = tile.icon and tile.icon:GetTexture(), on = on,
 						held = held, key = switch and switch.key or nil, dev = tile.dev, frame = tile, sub = tile.sub }
 				end
 			end
@@ -8962,7 +8971,7 @@ local function CreateCamerasPanel()
 		lazyPages.Add(canvas, "Cameras", function()
 			-- (The hub's other pages as cards, 2026-12-06: ns.HubCards, split
 			-- the same day (the user: scripts, scenes and triggers first
-			-- confused players): the Special Cams' under the cameras on
+			-- confused players): the Special Cams' over the cameras on
 			-- General, the pages that make cameras (the band Cameras) on the
 			-- Advanced tab. Placed there: CameraManager.lua.)
 			local cards = ns.HubCards(cameraContent, "Camera", "Cameras", 600, { only = "Special Cams" })
@@ -18622,7 +18631,7 @@ do
 						-- the band's own page: its title is
 						-- that; qe792's shots had "Visions" under "Visions".)
 						if sub and not only and not byKey[band] then
-							byKey[band] = { L[band], {}, band = Link(bandId), cards = false }
+							byKey[band] = { ns.BandLabel(band), {}, band = Link(bandId), cards = false }
 							groups[#groups + 1] = byKey[band]
 						end
 						-- (opts.title on a band's page: for the heading that names
@@ -18630,7 +18639,7 @@ do
 						-- Combat in qe792.)
 						local mine = only and opts.title
 						local group = sub and { onlySub and mine or L[sub], entries, band = Link(bandId .. "/" .. sub), sub = true }
-							or { mine or L[band], entries, band = Link(bandId) }
+							or { mine or ns.BandLabel(band), entries, band = Link(bandId) }
 						groups[#groups + 1] = group
 					end
 				end

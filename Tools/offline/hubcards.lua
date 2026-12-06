@@ -209,6 +209,12 @@ if PickTab and special and making then
 	for i, frame in ipairs(heads) do same = same and frame:IsShown() == before[i] end
 	Check(same, "Camera: back on General, its title, intro and switch as they were")
 end
+-- The band of the pages that make cameras shows "Auto Cams", its id still
+-- Cameras (2026-12-06, the user: "Camera and Cameras is too confusing").
+do
+	local line = ns.TestLineFrame and ns.TestLineFrame("Camera/Cameras")
+	Check(line ~= nil and line.name == L["Auto Cams"], "Camera: its band's line reads " .. tostring(line and line.name))
+end
 
 -- Every hub folds open in the left list (2026-12-06, the user: "the
 -- cascading options for pages like atmoshere"), Style not (one short line, the
@@ -484,7 +490,7 @@ for _, id in ipairs(bandIds) do
 		Check(not selfLink, id .. ": no Open » to itself")
 		-- (No heading saying the page's title again: qe792's shots, "Visions"
 		-- under "Visions" on Style > Visions, "Combat" under "Combat".)
-		local own, repeated = L[sub or band], {}
+		local own, repeated = sub and L[sub] or ns.BandLabel(band), {}
 		for _, group in ipairs(list.groups) do
 			if group[1] == own then repeated[#repeated + 1] = tostring(group[1]) end
 		end
@@ -494,7 +500,7 @@ for _, id in ipairs(bandIds) do
 	-- Its top line: Cinematic > Visions > Combat (> a group in it, Style's).
 	local path = table.concat(ns.TestHubPath(hub) or {}, " > ")
 	local _, hubLabel = ns.HubCardPages(hub)
-	local want = L["Cinematic"] .. " > " .. tostring(hubLabel) .. " > " .. L[band] .. (sub and (" > " .. L[sub]) or "")
+	local want = L["Cinematic"] .. " > " .. tostring(hubLabel) .. " > " .. ns.BandLabel(band) .. (sub and (" > " .. L[sub]) or "")
 	Check(path == want, ("%s: its top line %s"):format(id, path))
 	-- Its band's line opens it and stays lit (menu.MarkLine by menu.lineOf).
 	local line = ns.TestLineFrame(id)
