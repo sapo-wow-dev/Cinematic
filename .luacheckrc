@@ -146,7 +146,7 @@ read_globals = {
 	"GetCVarBool",
 	"GetCameraZoom",
 	"GetFramerate",
-	"GetChannelList", "C_FriendList", "IsInGuild", "GetNumGuildMembers", "GetGuildRosterInfo", "GetGuildInfo",
+	"GetChannelList", "C_FriendList", "IsInGuild", "GetNumGuildMembers", "GetGuildRosterInfo", "GetGuildInfo", "C_GuildInfo",
 	"GetCurrentBindingSet",
 	"GetCursorInfo",
 	"CharacterFrame", "HideUIPanel", "ToggleCharacter", "ToggleTalentFrame", "UnitLevel", "EnumerateFrames", "TalentMicroButton", "PlayerSpellsUtil", "InspectLevelText", "InspectFrame", "AuctionHouseFrame", "SideDressUpFrame", "SetUpSideDressUpFrame", "CloseSideDressUpFrame", "DressUpFrame", "DressUpLink", "DressUpTexturePath", "InspectPaperDollFrame", "InspectPaperDollItemsFrame", "PlayerSpellsFrame_LoadUI", "ClassTalentFrame_LoadUI", "PlayerSpellsFrame", "ClassTalentFrame", "LoadAddOn", "InspectUnit", "UnitTokenFromGUID", "CanInspect", "INSPECT", "TALENTS", "GetUIPanel",

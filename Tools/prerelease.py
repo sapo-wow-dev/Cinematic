@@ -126,6 +126,8 @@ OFFLINE_TESTS = [
     ("tooltip cut matrix: lines cut by tooltip and part", "Tools/offline/tooltipcutmatrix.lua"),
     ("tooltipcut test's rows: a 4/15 objective whole, blanks counted", "Tools/offline/tooltipcutrows.lua"),
     ("You level up card: Cheer, Congratulate, Commend", "Tools/offline/youlevelemotes.lua"),
+    ("Emote Vision guild card: on the guild list too (Forever's Horde Lilith), forever", "Tools/offline/emoteguild.lua", "forever"),
+    ("Emote Vision guild card: on the guild list too, retail", "Tools/offline/emoteguild.lua", "retail"),
     ("Auto-Hide UI: Mouseover groups on, and back on for players on it", "Tools/offline/autohidemouseover.lua"),
     ("Cooldown Manager grid: place groups and cells", "Tools/offline/cooldowngrid.lua"),
     ("cast bar other kind's look, forever", "Tools/offline/castlook.lua", "forever"),

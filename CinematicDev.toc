@@ -362,6 +362,7 @@ Dev\MemorySizeTest.lua
 Dev\ProfilePartsTest.lua
 Dev\LevelEmoteTest.lua
 Dev\EmoteSpotTest.lua
+Dev\EmoteGuildTest.lua
 Dev\EmoteMenuTest.lua
 Dev\AuraPlateTest.lua
 Dev\RankDragonTest.lua

@@ -2514,12 +2514,54 @@ end
 -- whatever the repeats setting (a guild city would flood you otherwise).
 local MET_AGAIN = 3600
 local met = {}
+-- In your guild: the game's UnitIsInMyGuild AND on your guild list. (Forever,
+-- 2026-12-07: UnitIsInMyGuild said yes to a Horde player near an Alliance
+-- one, Lilith Hexenveil; the list's only Lilith was another, Lilith Landon.)
+-- The game's no first, so most units never reach the list; the list is read
+-- once after each GUILD_ROSTER_UPDATE (guildStale), into two kept sets, by
+-- GUID and by name. Not loaded yet (0 members): asked for, and no one counts
+-- till it comes. (On nameLink: this file is at Lua's cap of 200 locals.)
+nameLink.guildIds, nameLink.guildNames, nameLink.guildStale = {}, {}, true
+function nameLink.ReadGuild()
+	local ids, names = nameLink.guildIds, nameLink.guildNames
+	wipe(ids) wipe(names)
+	local total = GetNumGuildMembers and Plain((GetNumGuildMembers())) or 0
+	if type(total) ~= "number" then total = 0 end
+	for i = 1, total do
+		local name, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, id = GetGuildRosterInfo(i)
+		name, id = Plain(name), Plain(id)
+		if type(id) == "string" and id ~= "" then ids[id] = true end
+		if type(name) == "string" and name ~= "" then names[name] = true end
+	end
+	nameLink.guildStale = total == 0
+	if total == 0 and IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then
+		pcall(C_GuildInfo.GuildRoster)
+	end
+	return total
+end
+function nameLink.InGuild(unit, guid)
+	if not (UnitIsInMyGuild and ns.Flag(UnitIsInMyGuild(unit))) then return false end
+	if nameLink.guildStale then nameLink.ReadGuild() end
+	if guid and nameLink.guildIds[guid] then return true end
+	-- (By name, where the list has no GUIDs: Forever lists "First Last" and
+	-- UnitName gives first, last; retail "Name-Realm", the realm nil at home.)
+	local first, rest = UnitName(unit)
+	first, rest = Plain(first), Plain(rest)
+	if type(first) ~= "string" then return false end
+	local names = nameLink.guildNames
+	if type(rest) == "string" and rest ~= "" then
+		return names[first .. " " .. rest] or names[first .. "-" .. rest] or false
+	end
+	local realm = GetNormalizedRealmName and Plain(GetNormalizedRealmName())
+	return names[first] or (type(realm) == "string" and names[first .. "-" .. realm]) or false
+end
+function ns.EmoteVisionInGuild(unit) return nameLink.InGuild(unit, Plain(UnitGUID(unit))) end
 local function Known(unit)
 	local guid = nameLink.Guid(unit)
 	if not (guid and guid:find("^Player%-")) then return end
 	if guid == nameLink.MyGuid() then return end
 	if ns.Flag(UnitInParty(unit)) or ns.Flag(UnitInRaid(unit)) then return end
-	if UnitIsInMyGuild and ns.Flag(UnitIsInMyGuild(unit)) then return guid, "Guild" end
+	if nameLink.InGuild(unit, guid) then return guid, "Guild" end
 	if MOMENT.Ally then
 		local ok, ally = pcall(C_RecentAllies.IsRecentAllyByGUID, guid)
 		if ok and ns.Flag(ally) then return guid, "Ally" end
@@ -2568,7 +2610,7 @@ local function LookingBack()
 	local guid = Plain(UnitGUID("target"))
 	if not (guid and guid:find("^Player%-")) or guid == Plain(UnitGUID("player")) then return end
 	if ns.Flag(UnitInParty("target")) or ns.Flag(UnitInRaid("target")) then return end
-	if UnitIsInMyGuild and ns.Flag(UnitIsInMyGuild("target")) then return end
+	if nameLink.InGuild("target", guid) then return end
 	if not ns.Flag(UnitIsUnit("targettarget", "player")) then return end
 	if ns.emoteLately.Emoted(guid,Short(Plain(UnitName("target")))) then return end
 	return guid
@@ -2803,6 +2845,11 @@ function nameLink.Sync()
 	nameLink.ListenIf(stalk, "UNIT_TARGET")
 	nameLink.ListenIf(spot, "UPDATE_MOUSEOVER_UNIT")
 	nameLink.ListenIf(spot or eyes, "PLAYER_TARGET_CHANGED")
+	-- (The guild list read again after it changes: Guild and Eyes check it.)
+	local guild = spot or eyes
+	nameLink.ListenIf(guild, "GUILD_ROSTER_UPDATE")
+	nameLink.ListenIf(guild, "PLAYER_GUILD_UPDATE")
+	if not guild then nameLink.guildStale = true end
 	nameLink.ListenIf(buff, "UNIT_AURA", "player")
 	-- (Let go, so a tick back later learns afresh rather than comparing with
 	-- long ago: a buff, a join or a level from then isn't a moment now.)
@@ -2822,6 +2869,7 @@ function nameLink.Relearn(aurasOnly)
 		LearnEnds()
 	end
 	if aurasOnly then return end
+	nameLink.guildStale = true -- (the list read again at its next use)
 	if T("Level") then LearnLevels() end
 	if T("Join") or T("Leave") or T("Joined") then RosterChanged(true) end
 end
@@ -2886,6 +2934,8 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 			tradeWith = nil
 			FireFor("Trade", with.name, with.guid, L["traded with you"], { class = with.class })
 		end
+	elseif event == "GUILD_ROSTER_UPDATE" or event == "PLAYER_GUILD_UPDATE" then
+		nameLink.guildStale = true
 	elseif event == "UNIT_LEVEL" then
 		if nameLink.Ticked("Level") then LevelChanged(...) end
 	elseif event == "GROUP_ROSTER_UPDATE" then
@@ -3292,7 +3342,8 @@ function ns.EmoteVisionDebug()
 		end
 		ns.Print(("  target %s: unit %s; guild %s; recent ally %s; known as %s; met %s"):format(
 			tostring(Plain(UnitName("target"))), tostring(UnitFor(target)),
-			UnitIsInMyGuild and tostring(Plain(UnitIsInMyGuild("target"))) or "no API", ally,
+			(UnitIsInMyGuild and tostring(Plain(UnitIsInMyGuild("target"))) or "no API") ..
+				", on the list " .. tostring(nameLink.InGuild("target", target)), ally,
 			tostring((select(2, Known("target")))), met[target] and ("%d s ago"):format(GetTime() - met[target]) or "never"))
 	end
 end
