@@ -41,7 +41,8 @@ if not (ask and ask.Due) then return print("1 FAILED") end
 local file = io.open("Core.lua")
 local core = file:read("*a")
 file:close()
-Check(core:find("if atmo and effectAsk.Due(now, inCombat, effectsOn, ns.effectsDemo) then", 1, true) ~= nil
+Check(core:find("if atmo and effectAsk.Due(now, inCombat, effectsOn, ns.effectsDemo, idleTick.rest.changed or false) then",
+	1, true) ~= nil
 	and not core:find("local ask = atmo and (cinematic", 1, true), "the tick asks the rows only when Due says so")
 
 -- In CineMode at 80 fps, every tick asking (the tick at its full pace).
@@ -72,5 +73,28 @@ Check(not ask.Due(now + 0.001, false, true), "nothing changed, 2 ms later: not a
 now = now + 0.002
 Check(Count(0.2, false, true, { tint = true }) == 16, "the effects demo: asked every tick")
 Check(ask.Due(now + 0.001, false, true, nil), "the demo ends: asked the same tick")
+now = now + 0.001
+
+-- Since 2026-12-07 the tick passes changed (its run's rest.changed): asked
+-- only when something changed, whatever the time; the rule words' stamp
+-- (ns.factsGen) or the settings' (ns.settingsStamp) moving asks too.
+ns.factsGen, ns.settingsStamp = ns.factsGen or 0, ns.settingsStamp or 0
+ask.Due(now + 0.001, false, true, nil, true)
+now = now + 0.001
+Check(not ask.Due(now + 1, false, true, nil, false), "nothing changed, a second later: not asked (the old clock: asked)")
+now = now + 1
+Check(ask.Due(now + 0.001, false, true, nil, true), "the run says something changed: asked")
+now = now + 0.001
+ns.factsGen = ns.factsGen + 1
+Check(ask.Due(now + 0.001, false, true, nil, false), "a rule word changed (ns.factsGen): asked")
+now = now + 0.001
+Check(not ask.Due(now + 0.001, false, true, nil, false), "...then not again")
+ns.settingsStamp = ns.settingsStamp + 1
+Check(ask.Due(now + 0.002, true, true, nil, false) and ask.Due(now + 0.003, true, true, nil, false) == false,
+	"a setting bumped (in a fight too): asked once")
+now = now + 0.003
+ns.perfOld = { restEvent = true }
+Check(ask.Due(now + 0.2, true, true, nil, false), "ns.perfOld.restEvent: the old clock, asked with nothing changed")
+ns.perfOld = nil
 
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

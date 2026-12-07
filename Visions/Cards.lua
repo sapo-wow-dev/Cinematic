@@ -740,7 +740,19 @@ end
 local function Check()
 	checking = false
 	if not next(held) then return end
-	local wait = Fighting() and 1 or CALM_AFTER - (GetTime() - fightAt)
+	-- (Event audit 2026-12-07: in a fight it waits for the fight's end, not a
+	-- 1 s look: PLAYER_REGEN_ENABLED below checks again (fights:OnEvent). Out
+	-- of one, one timer for the calm's end: a known time, no event for it.
+	-- Only the combat flag on with no lockdown (no PLAYER_REGEN_ENABLED to
+	-- come for sure): its 1 s look as before.)
+	if Fighting() then
+		if not (InCombatLockdown and InCombatLockdown()) then
+			checking = true
+			C_Timer.After(1, Check)
+		end
+		return
+	end
+	local wait = CALM_AFTER - (GetTime() - fightAt)
 	if wait > 0 then
 		checking = true
 		C_Timer.After(math.max(wait, 0.1), Check)
@@ -750,7 +762,10 @@ local function Check()
 end
 local fights = CreateFrame("Frame")
 fights:RegisterEvent("PLAYER_REGEN_ENABLED")
-fights:SetScript("OnEvent", function() fightAt = GetTime() end)
+fights:SetScript("OnEvent", function()
+	fightAt = GetTime()
+	if next(held) and not checking then Check() end
+end)
 
 -- Waits another addon's support adds (Support/): fn(id, card) gives why the
 -- card waits now (another addon's own title on screen), or nil.

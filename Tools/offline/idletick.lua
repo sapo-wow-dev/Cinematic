@@ -335,10 +335,52 @@ local function Second(fight, each)
 end
 -- (Walking: ns.playerMoving. Standing still it sleeps since 2026-12-03, below.)
 ns.playerMoving = true
-local runs, longest = Second()
-Check(runs >= 9 and runs <= 11, ("walking, nothing moving: %d runs a second (10)"):format(runs))
+-- (Since 2026-12-07 the second half runs on changes, not a clock: walking
+-- with nothing changed and nothing of its own moving, none at all once the
+-- last change's follow (REST_FOLLOW) is out. ns.perfOld.restEvent: its
+-- 0.1 s as before.)
+Second() -- (the last change's follow out)
+local runs = Second()
+Check(runs == 0, ("walking, nothing changed, nothing moving: %d runs a second (0; the old clock 10)"):format(runs))
+ns.perfOld = { restEvent = true }
+local longest
+runs, longest = Second()
+ns.perfOld = nil
+Check(runs >= 9 and runs <= 11, ("ns.perfOld.restEvent: walking, its 0.1 s as before: %d runs a second (10)"):format(runs))
 Check(longest > 0.09 and longest <= idle.MAX_STEP, ("its elapsed the time held: %.3f s (0.1, MAX_STEP %.2f at most)")
 	:format(longest, idle.MAX_STEP))
+-- A part's own time (ns.RestAt): one run at it, no follow after; its slot
+-- let go once taken. Two slots: the nearer first, the far one kept.
+Second()
+idle.restDue = idle.restDue or {}
+local atRuns = {}
+ns.RestAt(now + 0.25, "test: near")
+ns.RestAt(now + 0.6, "test: far")
+for i = 1, 30 do
+	now = now + 1 / 30
+	if idle.RestDue(now, false, true, 1 / 30) then atRuns[#atRuns + 1] = i end
+end
+Check(#atRuns == 2 and atRuns[1] >= 7 and atRuns[1] <= 9 and atRuns[2] >= 18 and atRuns[2] <= 20,
+	("ns.RestAt: one run at each time, no follow (frames %s; 8 and 19)"):format(table.concat(atRuns, ",")))
+Check(idle.restDue["test: near"] == nil and idle.restDue["test: far"] == nil and idle.rest.dueAt == nil,
+	"ns.RestAt: each slot let go once taken")
+ns.RestAt(now + 0.2, "test: gone")
+ns.RestAt(nil, "test: gone")
+Check(idle.rest.dueAt == nil and Second() == 0, "ns.RestAt(nil): the time let go, no run")
+Check(idle.rest.changed == false or idle.rest.changed == nil, "a timed run isn't a change (the rows not asked again)")
+ns.RestDirty("test")
+Check(idle.RestDue(now + 0.11, false, true, 0.11) and idle.rest.changed == true,
+	"ns.RestDirty: the next run, taken as a change")
+now = now + 0.11
+Second()
+ns.RestAt(now + 0.05, "calm timer end")
+local calmRan = false
+for _ = 1, 3 do
+	now = now + 1 / 30
+	if idle.RestDue(now, false, true, 1 / 30) then calmRan = idle.rest.changed == true end
+end
+Check(calmRan, "the Calm Timer running out (no event): its run taken as a change (the rows asked)")
+Second()
 ns.tintPace.busy = true
 Check(Second() == 30, "a tint blend: every tick")
 ns.tintPace.busy = false
@@ -366,7 +408,22 @@ local slowChecks = ns.SlowChecks
 ns.SlowChecks = function() return true end
 Second() -- (the last runs' follow window out)
 local stillRuns = Second()
-Check(stillRuns >= 1 and stillRuns <= 2, ("standing still, nothing changed: %d runs a second (1)"):format(stillRuns))
+Check(stillRuns == 0, ("standing still, nothing changed: %d runs a second (0; the old clock 1)"):format(stillRuns))
+ns.perfOld = { restEvent = true }
+Second()
+stillRuns = Second()
+ns.perfOld = nil
+Check(stillRuns >= 1 and stillRuns <= 2, ("ns.perfOld.restEvent: standing still, once a second as before: %d (1)")
+	:format(stillRuns))
+-- (Our settings window open: a setting can change with no bump, so once
+-- REST_SAFE as before.)
+local settingsOpen = ns.SettingsWindowOpen
+ns.SettingsWindowOpen = function() return true end
+Second()
+stillRuns = Second()
+ns.SettingsWindowOpen = settingsOpen
+Check(stillRuns >= 1 and stillRuns <= 2, ("settings window open: once a second as before: %d (1)"):format(stillRuns))
+Second()
 idle.RestDirty()
 local dirtyAfter
 for i = 1, 4 do
@@ -390,8 +447,14 @@ ns.playerMoving = true
 Check(not idle.RestDue(now + 0.001, true, true, 0.001), "a fight's first frame: waits a frame")
 Check(idle.RestDue(now + 0.002, true, true, 0.001), "a fight's start: the next frame")
 now = now + 0.002
+Second(true) -- (the fight start's follow out)
 local fightRuns = Second(true)
-Check(fightRuns >= 9 and fightRuns <= 11, ("a fight, nothing moving: %d runs a second (10)"):format(fightRuns))
+Check(fightRuns == 0, ("a fight, nothing changed, nothing moving: %d runs a second (0; the old clock 10)")
+	:format(fightRuns))
+ns.perfOld = { restEvent = true }
+fightRuns = Second(true)
+ns.perfOld = nil
+Check(fightRuns >= 9 and fightRuns <= 11, ("ns.perfOld.restEvent: a fight, its 0.1 s as before: %d (10)"):format(fightRuns))
 ns.tintPace.busy = true
 Check(Second(true) == 30, "a fight with a tint blend: every tick")
 ns.tintPace.busy = false

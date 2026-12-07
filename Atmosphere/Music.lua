@@ -354,6 +354,17 @@ local function UpdateCombatMusic(elapsed, playerOverride)
 		combatMusic.movingPaused = true
 		combatMusic.pauseFade = true
 	end
+	-- (The tick's second half runs on changes since 2026-12-07, not a clock:
+	-- the times this waits on with no event ask for its next run. Walking on
+	-- once the cameras are left (CAM_HANDOVER after the last); the fatigue
+	-- time's end while it rests; the Calm Timer's end is Core.lua's.)
+	if ns.RestAt then
+		local handover = handlesMusic and not inCam and ns.playerMoving and not leftCams
+			and (ns.db.musicPauseWhenMoving or ns.music.managing) and combatMusic.camSeenAt
+		ns.RestAt(handover and combatMusic.camSeenAt + CAM_HANDOVER + 0.01 or nil, "music: cameras left")
+		local rests = combatMusic.rested and ns.db.musicFatigue > 0 and musicStartedAt
+		ns.RestAt(rests and musicStartedAt + ns.db.musicFatigue * 60 + 0.01 or nil, "music: fatigue over")
+	end
 	local blocked = musicOff and not fighting
 	local moving = combatMusic.movingPaused
 	-- Music the move-on pause faded right out rests until the fatigue time

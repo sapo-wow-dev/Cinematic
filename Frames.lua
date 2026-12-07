@@ -4535,6 +4535,10 @@ do
 			-- (A word no rule named before: the shared facts worked out again
 			-- now, so the caller's test reads it right the first time.)
 			if new and ns.RefreshRuleFacts then ns.RefreshRuleFacts() end
+			-- (And the facts watch looks at its next run, whatever FactsLookDue's
+			-- gates say: a word first named standing still has no last value
+			-- to compare, so its first change would pass unseen. 2026-12-07.)
+			if new then tickTables.factsEvented = true end
 		end
 		compiled[text] = { test, not test and err or nil }
 		return test, not test and err or nil
@@ -5704,7 +5708,10 @@ do
 			"UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do
 			pcall(factsWatch.RegisterUnitEvent, factsWatch, event, "player")
 		end
-		factsWatch:SetScript("OnEvent", function() factsAt = nil end)
+		factsWatch:SetScript("OnEvent", function()
+			factsAt = nil
+			tickTables.factsEvented = true -- (the watch looks at the words next: tickTables.FactsLookDue)
+		end)
 	end
 	-- Facts the game announces (the 2026-11-25 audit, fix cards
 	-- Tools/audits/2026-11-25-event-fact-*.md): asked when one of their
@@ -5754,6 +5761,7 @@ do
 			entry.fresh, entry.settleTill = false, till
 			now = now or not entry.polledBefore
 		end
+		tickTables.factsEvented = true -- (the watch looks at the words next: tickTables.FactsLookDue)
 		-- (The words polled before 2026-12-06 (polledBefore) wait for the
 		-- facts' hold, as they did polled: some of their events come many
 		-- times a second (UPDATE_SHAPESHIFT_FORM, GROUP_ROSTER_UPDATE in a
@@ -10641,11 +10649,21 @@ padModeWatch:RegisterEvent("CVAR_UPDATE")
 padModeWatch:SetScript("OnEvent", function(_, event, name)
 	if event == "PLAYER_LOGIN" then
 		local bar = _G.GamepadMainActionBarFrame
+		local hooked = false
 		if type(bar) == "table" and bar.HookScript then
 			ns.TimedHookScript("Frames.lua", bar, "OnShow", SyncPadWatcher)
 			ns.TimedHookScript("Frames.lua", bar, "OnHide", SyncPadWatcher)
+			hooked = true
 		end
-		ns.TimedTicker("Frames.lua", 1, function() SyncPadWatcher() end)
+		-- (Event audit 2026-12-07: off the clients where the gamepad bar's
+		-- own show and hide say it (WoW Forever: IsGamePadOn reads the bar
+		-- alone, hooked above). Kept elsewhere, 1 s, one CVar read: no
+		-- event: proven by nothing yet. Retail's GamePadEnable goes by
+		-- CVAR_UPDATE, not proven to come for every change (a script's
+		-- SetCVar), so "in case neither says" stays there; Not known.)
+		if not (hooked and not ns.isRetail) then
+			ns.TimedTicker("Frames.lua", 1, function() SyncPadWatcher() end)
+		end
 	elseif not (type(name) == "string" and name:lower() == "gamepadenable") then
 		return
 	end
@@ -11629,7 +11647,15 @@ end
 -- (or when it can't tell), and with Resources ticked once you can pay for it.
 local function IconShows(icon, id, now, power, earlyOn, seconds)
 	local left, length = IconTimeLeft(icon, id, now)
-	if left ~= nil and left > (ReadyEarly(earlyOn, seconds, length) or 0) then
+	local early = left ~= nil and (ReadyEarly(earlyOn, seconds, length) or 0)
+	-- (The soonest time an icon comes up, and whether one can't be told:
+	-- UpdateReadyOnly asks the tick for its next look then. A cooldown's
+	-- end has no event (below, the flash's comment); power neither.)
+	local pace = ns.readyPace
+	if (left == nil and pace.fight) or power then pace.poll = true end
+	if left ~= nil and left > early then
+		local at = now + left - early
+		if pace.nextAt == nil or at < pace.nextAt then pace.nextAt = at end
 		return false
 	end
 	return not power or ns.SpellHasPower(id)
@@ -12978,7 +13004,12 @@ ns.Guard(function()
 		pcall(watch.RegisterEvent, watch, event)
 	end
 	pcall(watch.RegisterUnitEvent, watch, "UNIT_AURA", "player")
-	watch:SetScript("OnEvent", function() ns.readyPace.due = true end)
+	-- (And the tick's second half asked to run, while a mode of the icons'
+	-- is on: it waits on changes since 2026-12-07.)
+	watch:SetScript("OnEvent", function()
+		ns.readyPace.due = true
+		if ns.readyPace.any and ns.RestAt then ns.RestAt(GetTime(), "ready icons: an event") end
+	end)
 end)
 
 -- The Cooldown Manager page's "Use the spell's cooldown, not its buff"
@@ -13232,10 +13263,25 @@ function UpdateReadyOnly(elapsed, now)
 			any = any or ns.CooldownGroupSettings(group) ~= "always"
 		end
 		pace.passes = (pace.passes or 0) + 1
+		pace.nextAt, pace.poll = nil, false
+		pace.any = any and true or false
 		if any then
 			pace.walks = (pace.walks or 0) + 1
 			passNow, passInCombat = now, InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
 			EachCooldownIcon(ReadyTarget)
+		end
+		-- (The tick's second half runs on changes since 2026-12-07, not on a
+		-- clock: the next look is asked for. At the soonest cooldown's end (no
+		-- event as one ends: ns.CooldownSpellFlash's comment); at this pace
+		-- while an icon's time can't be read (secret in fights) or waits on
+		-- power (no event per spell); none with no mode on.)
+		if ns.RestAt and not (ns.perfOld and ns.perfOld.restEvent) then
+			local at = any and pace.nextAt or nil
+			if any and pace.poll then
+				local poll = now + (fight and 0.1 or (ns.SlowChecks() and 1 or 0.3))
+				if at == nil or poll < at then at = poll end
+			end
+			ns.RestAt(at and at + 0.01 or nil, "ready icons: next look")
 		end
 		-- (Centered bars: placed again as the game lays a bar out, its own
 		-- hook, or a tracked buff shows or hides, theirs. With no spell or bar
@@ -13580,6 +13626,12 @@ do
 				anyDrawn = true
 			else
 				flash:Hide()
+				-- (Its end: the icon's fade goes by it (UpdateReadyOnly), whose
+				-- tick runs on changes since 2026-12-07: asked for now.)
+				if untilAt then
+					ns.readyPace.due = true
+					if ns.RestAt then ns.RestAt(now, "ready icons: a flash ended") end
+				end
 				flashUntil[icon], flashSpell[icon] = nil, nil
 			end
 		end
@@ -14964,45 +15016,127 @@ function tickTables.WatchWord(word, value)
 	seen[word] = value
 	return was ~= nil and was ~= value
 end
-function ns.FramesWatch()
+-- The rule words' looks (2026-12-07, the event audit): a facts working out
+-- only when one in use could have changed since the last look. Each word
+-- goes in one of:
+--   evented: worked out again after its own event (ns.AddEventFact and the
+--     facts' watch above: class, role, group, flags, resting, dead, mounted,
+--     casting, the place's words, taxi...); the event marks the look due
+--     (tickTables.factsEvented);
+--   position: change only as you move: looked at while you move or fall,
+--     and MOVED_LOOK after (a stop landing in water). No event of their own:
+--     engine rule forever.player-state.change-events (indoors NEW_WMO_CHUNK
+--     2/4, water MIRROR_TIMER_START 1/2, speed none; runs q5fc7, qd386);
+--   your target's (or focus's): while you have one (its distance: no event,
+--     CheckInteractDistance changes with no event in the same rule; its
+--     death: not proven);
+--   the rest: no event known or proven (weather (WEATHER_CHANGED exists but
+--     not proven to cover intensity), time of day, the mouse words, windows
+--     open, the boss words, zone:/aura: words...): every look, as before.
+-- Our cameras and the flight: our own state, compared each look (no game call).
+tickTables.WORD_EVENTED = {}
+for _, word in ipairs({ "warrior", "paladin", "hunter", "rogue", "priest", "deathknight", "shaman", "mage", "warlock",
+	"monk", "druid", "demonhunter", "evoker", "tank", "healer", "damage", "group", "flagged", "afk", "resting", "dead",
+	"mounted", "casting", "ghost", "dnd", "vehicle", "pet", "leader", "raidgroup", "maxlevel", "aggro", "shapeshifted",
+	"stealthed", "warmode", "sanctuary", "contested", "scenario", "delve", "mythicplus", "bg", "arena", "battleground",
+	"dungeon", "raid", "instance", "city", "inn", "world", "taxi" }) do
+	tickTables.WORD_EVENTED[word] = true
+end
+tickTables.WORD_MOVING = { indoors = true, outdoors = true, swimming = true, underwater = true, flying = true,
+	fast = true, gliding = true, falling = true, moving = true, rpwalk = true, autorun = true }
+tickTables.WORD_TARGET = { near = true, near28 = true, noplate = true, hostile = true, neutral = true, player = true,
+	npc = true, enemyplayer = true, hostilenpc = true, neutralplayer = true, neutralnpc = true, friendlyplayer = true,
+	friendlynpc = true, boss = true }
+for _, band in ipairs(ns.RANGE_BANDS or {}) do tickTables.WORD_TARGET[band.field] = true end
+tickTables.MOVED_LOOK = 0.5
+tickTables.factsEvented = true -- (the first look: always)
+tickTables.camSeen = {}
+function tickTables.FactsLookDue(now)
+	if ns.perfOld and ns.perfOld.restEvent then return true end
+	local due = tickTables.factsEvented
+	tickTables.factsEvented = false
+	local seen = tickTables.camSeen
+	local cam = ns.activeCam or false
+	local key = ns.PlayingCameraKey and ns.PlayingCameraKey() or false
+	local script = ns.PlayingCameraScript ~= nil and ns.PlayingCameraScript() ~= nil
+	local taxi = ns.Flag(ns.OnTaxi()) and true or false
+	if seen.cam ~= cam or seen.key ~= key or seen.script ~= script or seen.taxi ~= taxi then
+		seen.cam, seen.key, seen.script, seen.taxi = cam, key, script, taxi
+		due = true
+	end
+	if due then return true end
+	if ns.playerMoving or ns.stopWhileGliding or ns.Flag(IsFalling()) then tickTables.movedAt = now end
+	local moved = now - (tickTables.movedAt or -math.huge) < tickTables.MOVED_LOOK
+	local skip, evented, moving, targetWords = tickTables.WATCH_SKIP, tickTables.WORD_EVENTED, tickTables.WORD_MOVING,
+		tickTables.WORD_TARGET
+	local target, focus
+	for word in pairs(ns.factsUsed) do
+		if not skip[word] and not evented[word] then
+			if moving[word] then
+				if moved then return true end
+			elseif targetWords[word] or word:find("^target") then
+				if target == nil then target = ns.Flag(UnitExists("target")) and true or false end
+				if target then return true end
+			elseif word:find("^focus") then
+				if focus == nil then focus = ns.Flag(UnitExists("focus")) and true or false end
+				if focus then return true end
+			else
+				return true -- (no event known for it: looked at as before)
+			end
+		end
+	end
+	return false
+end
+-- framesRest: no row can fade a frame (Core.lua): only the rule words, for
+-- the tick's second half (its effects' rows), no pass woken.
+function ns.FramesWatch(_, framesRest)
 	local now = GetTime()
 	if ns.Flag(IsFalling()) then lastFallingAt = now end
 	-- (Faded frames found changed before: put back if changed again; let go
 	-- once not faded or no longer managed.)
-	for entry in pairs(ns.framesResetWatch) do
-		if entry.removed or entry.ownAlpha or entry.alpha ~= 0 or entry.applied ~= 0 then
-			ns.framesResetWatch[entry] = nil
-		else
-			ReapplyIfChanged(entry)
+	if not framesRest then
+		for entry in pairs(ns.framesResetWatch) do
+			if entry.removed or entry.ownAlpha or entry.alpha ~= 0 or entry.applied ~= 0 then
+				ns.framesResetWatch[entry] = nil
+			else
+				ReapplyIfChanged(entry)
+			end
 		end
 	end
 	local wake
 	local Word = tickTables.WatchWord
-	local fighting = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
-	local facts = ns.RuleFacts(fighting or ns.InCalm(), fighting and true or false)
-	local skip = tickTables.WATCH_SKIP
-	for word in pairs(ns.factsUsed) do
-		if not skip[word] and Word(word, facts[word]) then wake = wake or word end
+	if tickTables.FactsLookDue(now) then
+		local fighting = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
+		local facts = ns.RuleFacts(fighting or ns.InCalm(), fighting and true or false)
+		local skip = tickTables.WATCH_SKIP
+		for word in pairs(ns.factsUsed) do
+			if not skip[word] and Word(word, facts[word]) then wake = wake or word end
+		end
+		if Word("camera", facts.camera) then wake = wake or "camera" end
+		for _, cam in ipairs(ns.RULE_CAMERAS) do
+			if Word(cam[1], facts[cam[1]]) then wake = wake or cam[1] end
+		end
+		if Word("taxi", facts.taxi) then wake = wake or "taxi" end
+		if Word("axisSig", facts.axisSig) then wake = wake or "zone, aura or other value word" end
+		-- (A word changed: the tick's second half goes by them too (its
+		-- effects' rows, CVars, music, plates): marked, no clock.)
+		if wake and ns.RestDirty then ns.RestDirty("a rule word changed") end
 	end
-	if Word("camera", facts.camera) then wake = wake or "camera" end
-	for _, cam in ipairs(ns.RULE_CAMERAS) do
-		if Word(cam[1], facts[cam[1]]) then wake = wake or cam[1] end
-	end
-	if Word("taxi", facts.taxi) then wake = wake or "taxi" end
-	if Word("axisSig", facts.axisSig) then wake = wake or "zone, aura or other value word" end
-	local group = tickTables.watchGroup
-	local polled = ns.perfOld and ns.perfOld.watchEvents
-	for _, check in ipairs(tickTables.WATCH_GROUP) do
-		local evented = check.evented
-		if evented == "editMode" then evented = tickTables.editModeEvented end
-		if polled or not evented then
-			local ok, value = pcall(check[2])
-			value = ok and value and true or false
-			if group[check[1]] ~= nil and group[check[1]] ~= value then wake = wake or check[1] end
-			group[check[1]] = value
+	if not framesRest then
+		local group = tickTables.watchGroup
+		local polled = ns.perfOld and ns.perfOld.watchEvents
+		for _, check in ipairs(tickTables.WATCH_GROUP) do
+			local evented = check.evented
+			if evented == "editMode" then evented = tickTables.editModeEvented end
+			if polled or not evented then
+				local ok, value = pcall(check[2])
+				value = ok and value and true or false
+				if group[check[1]] ~= nil and group[check[1]] ~= value then wake = wake or check[1] end
+				group[check[1]] = value
+			end
 		end
 	end
-	if wake then
+	if wake and not framesRest then
 		ns.framesWake = ns.framesWake or ("watch: " .. wake)
 		if ns.profiling then ns.ProfileCount("frames watch woke the pass: " .. wake) end
 	end

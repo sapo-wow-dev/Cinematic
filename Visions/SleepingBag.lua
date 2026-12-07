@@ -557,6 +557,11 @@ end
 -- Camp Benefits' minute by the fire: watched every half second from the
 -- cursor resting on a fire till you move away. After it came (or ended),
 -- you stand up first before another minute counts.
+-- (Kept as a poll, event audit 2026-12-07: only while by a fire (CAMPFIRE_REST
+-- to CAMPFIRE_LEFT), one call of our own a look. No event: ns.IsResting is
+-- Camera.lua's own emote state (sit, kneel, lie down), which sends no signal
+-- of its own, and the game's PLAYER_UPDATE_RESTING is the rested-XP zone, not
+-- sitting; CAMP_GIVE_UP is a time with no event either.)
 local campTicker
 local function CampWatch()
 	if not camp.byFire then return end

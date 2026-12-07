@@ -13,6 +13,8 @@
 --   6 fight    the test turns CineMode on; attack any enemy: how soon your
 --              frames start coming up, then 5 s in the fight: the frames'
 --              pass a second and whether the nameplate pass rests
+--   restevent  CineMode, hands off ~24 s: the tick's second half runs a second,
+--              event-based vs the old clock; a setting bump and ns.RestAt wake it
 --   7 after    the fight over: 8 s, the UI back as after any fight
 -- Logged: each step's ticks, frames passes and nameplate passes a second,
 -- the addon's ms a frame (the profiler), the pace's answer (quiet, wait)
@@ -215,6 +217,7 @@ end
 
 local function Stop()
 	if not run then return end
+	if run.restUndo then run.restUndo() end -- (the restevent step's wrap, if it stopped midway)
 	if run.ticker then run.ticker:Cancel() end
 	run.events:UnregisterAllEvents()
 	run.events:SetScript("OnEvent", nil)
@@ -250,6 +253,7 @@ ns.TestKit.Define({
 	about = "the lighter update loops: idle tick, CineMode fades, hover, fights",
 	needs = "An enemy to fight (a training dummy), out of a fight to start",
 	cineMode = true, -- (the steps turn it on and off themselves)
+	gamepad = false,
 	settings = { "mouseover" },
 	files = { "Core.lua", "Frames.lua", "Effects.lua", "Profiler.lua" },
 	setup = function(r)
@@ -364,6 +368,85 @@ ns.TestKit.Define({
 			if InCombatLockdown() then
 				r:WaitFor("Done measuring. Finish the fight (kill it or walk away).", { events = { "PLAYER_REGEN_ENABLED" } })
 			end
+		end) },
+		-- The tick's second half on changes (event audit, 2026-12-07): hands
+		-- off in CineMode, its runs a second with the new code and with the
+		-- old clock (ns.perfOld.restEvent) in the same spot, then a setting
+		-- bumped and a part's own time (ns.RestAt) each bring a run, and a
+		-- timed run isn't taken as a change. No action of yours.
+		{ key = "restevent", title = "the tick's second half on changes", seconds = 2 * (SETTLE + STILL) + 4,
+			run = Step(function(r)
+			local idle = ns.idleTick
+			if not (idle and idle.RestDue and ns.RestAt and ns.RestDirty) then
+				return r:Skip("this copy has no event-based second half (ns.RestAt): update first")
+			end
+			if InCombatLockdown() then return r:Skip("in a fight: not standing still") end
+			SetCine(true)
+			Go("restevent")
+			r:Prompt(("Hands off: stand still and don't touch the mouse or keys for about %d seconds.")
+				:format(2 * (SETTLE + STILL) + 4), nil, 2 * (SETTLE + STILL) + 4, nil, true)
+			local runs, changed, orig, wasOld = 0, 0, idle.RestDue, ns.perfOld
+			local whys = {}
+			idle.RestDue = function(now, ...)
+				local due, a, b, c, d = orig(now, ...)
+				if due then
+					runs = runs + 1
+					if idle.rest.changed then changed = changed + 1 end
+					local why = idle.rest.dueWhy or "?"
+					whys[why] = (whys[why] or 0) + 1
+				end
+				return due, a, b, c, d
+			end
+			-- (Put back by Stop, the test's finish, whatever happens: no pcall
+			-- here, the kit's waits yield and Lua 5.1 can't yield across one.)
+			run.restUndo = function()
+				idle.RestDue = orig
+				if ns.perfOld then ns.perfOld.restEvent = nil end
+				if wasOld == nil then ns.perfOld = nil end
+			end
+			do
+				local function Measure(label, old)
+					ns.perfOld = ns.perfOld or {}
+					ns.perfOld.restEvent = old or nil
+					r:Sleep(SETTLE)
+					runs, changed = 0, 0
+					local at = GetTime()
+					r:Sleep(STILL)
+					local rate = runs / math.max(GetTime() - at, 0.001)
+					r:Log(("  %s: the second half ran %.1f times a second, %d of them as a change"):format(label, rate, changed))
+					return rate
+				end
+				local new = Measure("event-based (new)")
+				local old = Measure("old clock (ns.perfOld.restEvent)", true)
+				ns.perfOld.restEvent = nil
+				r:Verdict(new <= old, ("standing still in CineMode: second half %.1f runs a second, the old clock %.1f")
+					:format(new, old))
+				-- A setting bumped: a run within 0.3 s, taken as a change.
+				r:Sleep(1)
+				runs, changed = 0, 0
+				ns.BumpSettings()
+				local bumpAt = GetTime()
+				r:WaitFor(nil, { seconds = 1, handsOff = true, check = function()
+					return changed > 0 or GetTime() - bumpAt > 1 end })
+				r:Verdict(changed > 0 and GetTime() - bumpAt <= 0.3,
+					("a setting bumped: the second half ran as a change %.2f s after"):format(GetTime() - bumpAt))
+				-- A part's own time: one run at it, not taken as a change.
+				r:Sleep(1)
+				runs, changed = 0, 0
+				local due = GetTime() + 0.5
+				ns.RestAt(due, "kit: a part's time")
+				r:WaitFor(nil, { seconds = 2, handsOff = true, check = function()
+					return runs > 0 or GetTime() - due > 1.2 end })
+				local late = GetTime() - due
+				r:Verdict(runs > 0 and late >= -0.02 and late <= 0.25 and changed == 0,
+					("ns.RestAt in 0.5 s: ran %.2f s after its time (asleep, the tick looks every 0.1 s in CineMode),"
+					.. " %d as a change (0)"):format(late, changed))
+				local list = {}
+				for why, n in pairs(whys) do list[#list + 1] = ("%s %d"):format(tostring(why), n) end
+				r:Log("  runs by the soonest time asked then: " .. (#list > 0 and table.concat(list, ", ") or "none"))
+			end
+			run.restUndo()
+			run.restUndo = nil
 		end) },
 		{ key = "after", title = "after the fight", seconds = AFTER, run = Step(function(r)
 			Go("after")

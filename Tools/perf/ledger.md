@@ -665,6 +665,26 @@ left standing saved ~1.9 us; ~78 frames still walked and the setup (~0.6 ms; hov
 ~0.8) stay. Leads: narrow the always-walked list (chat, minimap groups whole); hover answers kept
 across calm passes (the hover probe session's area); a quest areas look landed in a bench pass at 37 KB.
 
+2026-12-07 event audit (the user: "unless something 100% has to be on a tick, it doesn't stay
+there"). The update tick's second half runs on changes, not its 0.1 s (walking, fights) / 1 s
+(standing) clock: ns.RestDirty (WAKE events, settings bumps, a rule word the facts watch saw
+change, the Calm Timer cut), ns.RestAt (a part's own known time: Calm Timer end, letterbox bars,
+tint clock/weather/zone gap/preview, music camera handover and fatigue, ready icons' next cooldown
+end, plates' filtered refresh and duel scan at the settled timer's pace, tooltip still check),
+a part moving, or our settings window open (1 s). The facts watch (FramesWatch) runs while the
+frames rest but only for words that can change now (FactsLookDue: evented words after their event,
+position words while moving, target/focus words with that unit). Effect rows asked on a change or
+when ns.factsGen / ns.settingsStamp moved; plates' skip on those stamps. Old code
+ns.perfOld.restEvent. Bench (Forever, saved settings, 60 s, profiled, tick bench ms a frame):
+city walk 0.1455 -> 0.0926, street walk 0.2348 -> 0.1642, walk + turn 0.3281 -> 0.2433, standing
+0.0493 -> 0.0429. compare.py (our Lua at the game's speed): walking -0.07 to -0.12 ms a frame
+(noisy: one run +0.03), standing -0.005; game reads 1285 -> 886/s street walk. Found on the way:
+each timed run kept the 0.6 s follow going (2.7x the runs standing), and the duel scan's own due
+time doubled whole plate passes (retail minute): both fixed before landing. Tests: idletick
+(RestAt, RestDirty, old clock), effectask, passwake (position words while moving), tickrestmatrix
+(3 speed-watch fails are HEAD's too), platefadestepmatrix; kit pace restevent. Full table:
+side-session-notes event-audit.md.
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's

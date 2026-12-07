@@ -545,6 +545,8 @@ local function BlendZoneColor(elapsed, instant)
 			if zoneMix == 0 then
 				zonePhase = "gap"
 				zoneGapUntil = GetTime() + (InTheAir() and db.zoneGapFlying or db.zoneGapTime)
+				-- (The gap's end: no event; the tick's second half then. 2026-12-07.)
+				if ns.RestAt then ns.RestAt(zoneGapUntil + 0.01, "tint: zone gap ends") end
 			end
 		end
 		if zonePhase == "gap" then
@@ -1193,6 +1195,19 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	if usesTime and tintLevel > 0 and now - timeOfDayRefreshedAt >= TIME_OF_DAY_REFRESH then
 		timeOfDayRefreshedAt = now
 		tintDirty = true
+	end
+	-- (The tick's second half runs on changes since 2026-12-07, not a clock:
+	-- what this looks at on a clock of its own asks for its next run, only
+	-- while it shows. The game's clock: no event (SystemTimeDocumentation).
+	-- The weather: WEATHER_CHANGED wakes it (Core.lua's WAKE), but whether it
+	-- comes as the intensity changes is not proven, and a roof (IsIndoors)
+	-- has no event: its WEATHER_CHECK look while the weather layer is wanted
+	-- or showing. A preview's end: its time.)
+	if ns.RestAt then
+		ns.RestAt(usesTime and tintLevel > 0 and timeOfDayRefreshedAt + TIME_OF_DAY_REFRESH or nil, "tint: the clock")
+		ns.RestAt((weatherWant == 1 or layerLevel.weather > 0) and db.weatherTint and weatherCheckedAt + WEATHER_CHECK
+			or nil, "tint: the weather")
+		ns.RestAt(preview.kind and preview.untilT or nil, "tint: preview ends")
 	end
 	if db.tintDrift and tintLevel > 0 and now - driftRefreshedAt >= DRIFT_REFRESH then
 		driftRefreshedAt = now

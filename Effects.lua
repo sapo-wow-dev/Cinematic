@@ -2819,6 +2819,21 @@ do
 				ShowOverlay(plate, info)
 			end
 		end
+		-- (Since the tick's second half runs on changes (2026-12-07): its next
+		-- scan asked for while watching, or a pair or cooldown still to run
+		-- out. No event: proven by the API docs, DuelInfoDocumentation's five
+		-- DUEL_ events are all your own duel's, none says two others started;
+		-- the scan reads the plates' names. Only with duel plates on.)
+		-- (At its old pace: the scan came with a whole plates pass, which the
+		-- plates' settled timer let through every 0.5 s, 2 s with the checks
+		-- slowed (ns.plates.SettledWait). Asked at each scan's due time it
+		-- made most whole passes on the retail minute, 2026-12-07.)
+		if ns.RestAt then
+			local wait = math.max(SCAN_EVERY, ns.plates.SettledWait())
+			local soon = duels.watching and math.max(duels.scanAt, now + wait)
+				or ((next(duels.pairs) or next(duels.ended)) and now + wait) or nil
+			ns.RestAt(soon, "plates: duel scan")
+		end
 		WatchAuras(duels.watching and next(duels.shown) ~= nil and ns.Setting("duelCC") or false)
 		duels.WatchCasts(duels.watching and next(duels.shown) ~= nil and ns.Setting("duelInstants") or false)
 		local moving = false
@@ -5464,11 +5479,18 @@ local function FilteredInputsChanged(now)
 	if platesDirty or key ~= filteredKey or placeSuffix ~= filteredPlace then
 		platesDirty, filteredKey, filteredPlace = false, key, placeSuffix
 		filteredRefreshAt = now + ns.plates.FilteredWait()
+		if ns.RestAt then ns.RestAt(filteredRefreshAt, "plates: filtered refresh") end
 		return true
 	end
 	-- (Just the timer: spread over frames, ns.plates.StartRoll.)
+	-- (Kept since the tick's second half runs on changes (2026-12-07), asked
+	-- for as its time: each plate's own state with no event the plates hear
+	-- (a mob joining your fight, tapped by others: UNIT_THREAT_LIST_UPDATE
+	-- and kin not proven to cover it) is only seen by it. Only while the
+	-- plates are filtered: this runs then only.)
 	if now >= filteredRefreshAt then
 		filteredRefreshAt = now + ns.plates.FilteredWait()
+		if ns.RestAt then ns.RestAt(filteredRefreshAt, "plates: filtered refresh") end
 		return "timer"
 	end
 	return false
@@ -5478,6 +5500,7 @@ end
 -- the slower wait, never sooner.
 function ns.plates.RefreshSoon()
 	filteredRefreshAt = math.min(filteredRefreshAt, GetTime() + FILTERED_REFRESH)
+	if ns.RestAt then ns.RestAt(filteredRefreshAt, "plates: filtered refresh") end
 end
 
 -- The Nameplates page's master switch off (handlePlates): every plate back to
@@ -5533,6 +5556,9 @@ ns.plates.SETTLED_EVERY = 0.5
 -- (2 s while the "in case" checks may slow, Core.lua's ns.SlowChecks: the
 -- events below, and a profile picked, still bring the pass at once.)
 ns.plates.SETTLED_SLOW = 2
+function ns.plates.SettledWait()
+	return ns.SlowChecks() and ns.plates.SETTLED_SLOW or ns.plates.SETTLED_EVERY
+end
 ns.plates.seen = {}
 function ns.plates.SameAsBefore(cinematic, now)
 	local seen = ns.plates.seen
@@ -5546,13 +5572,40 @@ function ns.plates.SameAsBefore(cinematic, now)
 	-- the next settled check. talknames run 3 (q0dec): All names read hidden
 	-- at 0.5 s, its names fading only from 2 s. 2026-11-24.)
 	local names = (NameKeptHere("AllNames", fight) and 1 or 0) + (NameKeptHere("YourTarget", fight) and 2 or 0)
+	-- (Since 2026-12-07 the tick's second half runs on changes, not a clock,
+	-- so this timer's "a setting, a Show in row of its own" are inputs too:
+	-- the settings' stamp and the rule facts' (ns.factsGen, which the facts
+	-- watch moves for words with no event). ns.perfOld.restEvent: the timer.)
+	-- (Our settings window open: a setting changes with no bump, so the old
+	-- timer there.)
+	local event = not (ns.perfOld and ns.perfOld.restEvent) and not (ns.SettingsWindowOpen and ns.SettingsWindowOpen())
+	-- (A rule word changing: at most every SETTLED_EVERY, as the timer took
+	-- them, the rest asked for then (ns.RestAt): the mouse words move
+	-- ns.factsGen as the mouse crosses units.)
+	local factsSame = seen.facts == ns.factsGen
+	if not factsSame and event and seen.at then
+		local at = seen.at + ns.plates.SETTLED_EVERY
+		factsSame = now < at
+		if factsSame and ns.RestAt then ns.RestAt(at, "plates: rule words changed") end
+	end
 	local same = seen.cinematic == cinematic and seen.fight == fight and seen.target == target
 		and seen.place == place and seen.immersive == immersive and seen.lingering == lingering and seen.names == names
-		and now - (seen.at or -math.huge) < (ns.SlowChecks() and ns.plates.SETTLED_SLOW or ns.plates.SETTLED_EVERY)
+		and (event and seen.settings == ns.settingsStamp and factsSame
+			-- (Duel Vision's scan and the filtered plates' refresh, each due at
+			-- its own time (they ask the tick for it, ns.RestAt): both start
+			-- only in a whole pass, which this timer brought before. The scan
+			-- at the timer's pace (SettledWait), as then: at each 0.5 s due
+			-- time it made 2x the whole passes on the retail minute.)
+			and not (duels.watching and now >= duels.scanAt and now - (seen.at or -math.huge) >= ns.plates.SettledWait())
+			and not (platesWereFiltered and now >= filteredRefreshAt)
+			or not event
+			and now - (seen.at or -math.huge) < (ns.SlowChecks() and ns.plates.SETTLED_SLOW or ns.plates.SETTLED_EVERY))
+		and seen.at ~= nil
 	if not same then
 		seen.cinematic, seen.fight, seen.target, seen.place, seen.immersive, seen.at = cinematic, fight, target, place,
 			immersive, now
 		seen.lingering, seen.names = lingering, names
+		seen.settings, seen.facts = ns.settingsStamp, ns.factsGen
 	end
 	return same
 end
@@ -6677,12 +6730,36 @@ end
 -- has stayed still too long), and shows a hidden one again while the key's
 -- down (one hidden for the mouse staying still, once it moves again; one
 -- waiting for the mouse to be still, once it has been).
+-- (Since the tick's second half runs on changes (2026-12-07): a look asked
+-- for every STILL_LOOK while a still check waits: a tooltip up with a still
+-- mode set, or one hidden that may come back. No event: proven by the API
+-- docs, InputDocumentation has no cursor-move event (only GLOBAL_MOUSE_DOWN/
+-- UP, CURSOR_CHANGED, UPDATE_MOUSEOVER_UNIT), so the mouse standing still is
+-- only seen by reading it. ns.perfOld.restEvent: none asked, the old clock.
+-- In a do block: the main chunk is at its 200-local cap.)
+do
+local STILL_LOOK = 0.1
+local function AskStillLook(pending)
+	if ns.RestAt then
+		ns.RestAt(pending and GetTime() + STILL_LOOK or nil, "tooltip: mouse still check")
+	end
+end
+local function StillPending()
+	local mode = ns.db.tooltipStillMode
+	if hid then return true end
+	if mode == "show" then return (ns.db.tooltipShowStill or 0) > 0 end
+	if mode == "hide" then return (ns.db.tooltipHideStill or 0) > 0 end
+	return false
+end
+
 function ns.UpdateTooltip()
 	if not Handling() then
 		hid, stillX = nil, nil
+		AskStillLook(false)
 		return
 	end
 	NoteCursor()
+	AskStillLook(ns.lastCinematic and (hid ~= nil or ns.Flag(GameTooltip:IsShown())) and StillPending())
 	if ns.Flag(GameTooltip:IsShown()) then
 		if not StillChecked(GameTooltip) then
 			local hide, why = CheckTooltip(GameTooltip)
@@ -6714,6 +6791,7 @@ function ns.UpdateTooltip()
 			ShowAgain(hid)
 		end
 	end
+end
 end
 
 -- The letterbox's look: the Style hub's Letterbox page's settings while

@@ -153,10 +153,22 @@ Check(d and d >= 2.6 and d <= 3.0, ("the Calm Timer's end (%d s after the fight)
 ns.CompileRule("swimming")
 Run(1)
 Sync()
+-- (Since 2026-12-07 a position word (Frames.lua's WORD_MOVING) is looked at
+-- only while moving or falling and MOVED_LOOK after: water is entered by
+-- moving or falling. Standing still it isn't read at all.)
+local sawBefore = #watchSaw
+Run(1)
+Check(not Saw("swimming") or #watchSaw == sawBefore, "standing still, nothing changed: the swimming word not looked at")
+wow.Fire("PLAYER_STARTED_MOVING")
+ns.playerMoving = true
 swimming = true
 d = NextPass(3)
-Check(d and d <= 0.6 and Saw("swimming"), "a rule naming swimming, swimming starting: the next pass at " .. Fmt(d))
+Check(d and d <= 0.6 and Saw("swimming"), "a rule naming swimming, swimming starting as you move: the next pass at "
+	.. Fmt(d))
 swimming = false
+Run(1)
+wow.Fire("PLAYER_STOPPED_MOVING")
+ns.playerMoving = false
 Run(1)
 
 -- 5: a frame group's own check (a durability alert, Durability row), and

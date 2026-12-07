@@ -2751,6 +2751,7 @@ ns.settingsStamp = 0
 function ns.BumpSettings()
 	ns.settingsStamp = ns.settingsStamp + 1
 	ns.framesWake = "settings" -- (a row or rule changed: the frames' pass at once, not at its safety timer)
+	if ns.RestDirty then ns.RestDirty("settings changed") end -- (the tick's second half: it runs on changes)
 	ns.Signal("SETTINGS_CHANGED")
 end
 local function SettingsOpen()
@@ -2758,6 +2759,9 @@ local function SettingsOpen()
 	if canvases and next(canvases) ~= nil then return true end
 	return ns.StudioOpen and ns.StudioOpen() or false
 end
+-- (The tick's second half and the plates' skip: with our settings window or
+-- Style Studio open anything can change with no bump, so they look as before.)
+ns.SettingsWindowOpen = SettingsOpen
 -- (Second return: a function that makes it ask again at its next call, for a
 -- feature's own refresh that only runs after its settings were written
 -- (a page's row, a slash command, an offline test setting ns.db by hand).
@@ -4515,11 +4519,24 @@ local EFFECT_ASK = 0.1 -- (seconds, in CineMode too: every tick, 10 rows were ~6
 -- every EFFECT_ASK, or at once on a fight's start or end, CineMode coming on
 -- or off, and while the effects demo runs and as it ends.
 -- (ns.effectAsk: for Tools/offline/effectask.lua.)
-function effectAsk.Due(now, inCombat, effectsOn, demo)
+-- (Since 2026-12-07: not on a clock. A run with something changed (changed:
+-- idleTick.rest.changed: a wake, a rule word the facts watch saw change, the
+-- Calm Timer's end, a part's time) asks them; a run only for a fade doesn't.
+-- Their answers move only with the rule facts, which move only then.
+-- ns.perfOld.restEvent: every EFFECT_ASK, as before.)
+function effectAsk.Due(now, inCombat, effectsOn, demo, changed)
+	local timed = (ns.perfOld and ns.perfOld.restEvent) or changed == nil
+	-- (Not timed, 2026-12-07: what the rows read changing asks them too: the
+	-- rule words (ns.factsGen: the frames pass's working out moves it, in a
+	-- fight too, where the facts watch doesn't run) and the settings (a bump,
+	-- or our settings window open: each run then). Two numbers compared.)
+	local inputs = not timed and (effectAsk.facts ~= ns.factsGen or effectAsk.settings ~= ns.settingsStamp
+		or (ns.SettingsWindowOpen and ns.SettingsWindowOpen()))
 	if not (demo or effectAsk.demo or effectAsk.fight ~= inCombat or effectAsk.on ~= effectsOn
-		or now - effectAsk.at >= EFFECT_ASK) then
+		or (timed and now - effectAsk.at >= EFFECT_ASK) or (not timed and (changed or inputs))) then
 		return false
 	end
+	effectAsk.facts, effectAsk.settings = ns.factsGen, ns.settingsStamp
 	effectAsk.fight, effectAsk.on, effectAsk.at = inCombat, effectsOn, now
 	effectAsk.demo = demo and true or nil
 	return true
@@ -4959,17 +4976,82 @@ idleTick.REST_SAFE = 1
 -- (The plates' timed roll, ns.plates.rollOnly: a sweep a few plates a step,
 -- every CINE till it's done, as before; asleep it took 10 times as long.)
 idleTick.REST_FOLLOW = 0.6
-idleTick.MOVING = { plates = true, tint = true, letterbox = true, music = true, ["ready icons"] = true, flight = true }
+idleTick.CALM_LOOK = 0.25 -- (Exit Calm Timer when healthy: its look while waiting, see the tick)
+idleTick.MOVING = { plates = true, tint = true, letterbox = true, music = true, ["ready icons"] = true, flight = true,
+	-- (Not a change of the whole half either, 2026-12-07: a plate coming or
+	-- going the plates pass takes (ns.plates.WakeFor) runs it once; the
+	-- follow after it made a third of the walking runs, city walks. A
+	-- tooltip's first second: its own checks, the "tooltip only" runs.)
+	["plates woken"] = true, ["tooltip hold"] = true }
+-- Event-based since 2026-12-07 (the event audit; the user: "unless something
+-- 100% has to be on a tick, it doesn't stay there"). The second half runs on
+-- what changed (rest.dirty: the WAKE events below, the frames' wakes and
+-- passes, the settings, a rule word the facts watch saw change), on a time a
+-- part of it asked for (ns.RestAt: the Calm Timer's end, a new place's bars
+-- going, the tint's weather and clock looks, the music's camera handover, a
+-- cooldown's end...), while one of its parts moves (RestMoving: fades, the
+-- plates' roll, a flight), and REST_FOLLOW after a change (its parts' own
+-- look paces, 0.2-0.5 s: bounded, ends with the change). Gone: its 0.1 s
+-- clock walking and in fights (commit 6668a330 kept it "as before", no input
+-- named) and the 1 s REST_SAFE at rest. Walking changes only the position
+-- words (indoors, swimming...): the facts watch looks at those while you move
+-- (Frames.lua tickTables.FactsLookDue). ns.perfOld.restEvent: as before.
 function idleTick.RestWaits(now, fight)
 	local rest = idleTick.rest
-	if rest.dirty or fight or ns.playerMoving or ns.stopWhileGliding or (ns.perfOld and ns.perfOld.restSleep)
-		or now < rest.followUntil or (ns.plates and ns.plates.rollOnly) then
+	if ns.perfOld and (ns.perfOld.restEvent or ns.perfOld.restSleep) then
+		if rest.dirty or fight or ns.playerMoving or ns.stopWhileGliding or ns.perfOld.restSleep
+			or now < rest.followUntil or (ns.plates and ns.plates.rollOnly) then
+			return false
+		end
+		return now - rest.ranAt < idleTick.REST_SAFE - 0.01 and ns.SlowChecks()
+	end
+	if rest.dirty or now < rest.followUntil or (ns.plates and ns.plates.rollOnly)
+		or (rest.dueAt and now >= rest.dueAt) then
 		return false
 	end
-	return now - rest.ranAt < idleTick.REST_SAFE - 0.01 and ns.SlowChecks()
+	-- (Our settings window or Style Studio open: a setting can change with no
+	-- bump (ns.SettingsGate asks each time then too), so a whole run every
+	-- REST_SAFE as before, taken as a change. Rare; the window's own rows
+	-- wake what they change at once anyway.)
+	if ns.SettingsWindowOpen and ns.SettingsWindowOpen() and now - rest.ranAt >= idleTick.REST_SAFE - 0.01 then
+		rest.settingsLook = true
+		return false
+	end
+	return true
 end
-function idleTick.RestDirty()
+-- Something the second half goes by changed (why: a fixed name): it runs
+-- at the tick's next run (asleep: its next look, CINE in CineMode).
+function ns.RestDirty(why)
 	idleTick.rest.dirty = true
+	if ns.profiling and ns.ProfileCount and why then ns.ProfileCount(idleTick.CountName("tick rest dirty: ", why)) end
+end
+idleTick.RestDirty = ns.RestDirty
+-- A part of the second half needs a run at t (GetTime) for what has no event
+-- (a known end: the Calm Timer, a new place's bars, a cooldown...). One slot
+-- each (why: a fixed name), so a far time (the Calm Timer's minute) isn't
+-- lost to a nearer one; t nil lets the slot go. rest.dueAt: the soonest.
+-- Kept when it passes till the run takes it (RestDue). No garbage.
+idleTick.restDue = {}
+-- (Times that are changes of their own when they come: RestDue.)
+idleTick.CHANGE_TIMES = { ["calm timer end"] = true }
+function idleTick.RestDueSoonest()
+	local rest, soonest, soonestWhy = idleTick.rest, nil, nil
+	for why, t in pairs(idleTick.restDue) do
+		if soonest == nil or t < soonest then soonest, soonestWhy = t, why end
+	end
+	rest.dueAt, rest.dueWhy = soonest, soonestWhy
+end
+function ns.RestAt(t, why)
+	local slots, rest = idleTick.restDue, idleTick.rest
+	why = why or "a part's time"
+	local was = slots[why]
+	if was == t then return end
+	slots[why] = t
+	if t and (rest.dueAt == nil or t < rest.dueAt) then
+		rest.dueAt, rest.dueWhy = t, why
+	elseif was and was == rest.dueAt then
+		idleTick.RestDueSoonest()
+	end
 end
 -- The tick asleep (idleTick.Sleep, below the tick): its OnUpdate off while
 -- it waits, a timer at its next due time. (on, at: since; dueAt; every: its
@@ -5067,6 +5149,8 @@ function idleTick.RestDue(now, fight, cinematic, restElapsed)
 	rest.held = rest.held + restElapsed
 	rest.platesHeld = (rest.platesHeld or 0) + restElapsed
 	local why = idleTick.RestWhy(fight, cinematic)
+	-- (A time a part asked for, ns.RestAt: due now. Taken below as it runs.)
+	local timeDue = rest.dueAt ~= nil and now >= rest.dueAt
 	-- (A fight's start: the second half the frame after, not in the fight's
 	-- first frame with the frames pass's combat fade in (the one thing that
 	-- can't wait) and the fight's events: its cooldown icons (0.6 ms), plates
@@ -5123,13 +5207,38 @@ function idleTick.RestDue(now, fight, cinematic, restElapsed)
 		return true, 0, 0, false, true
 	end
 	if ns.profiling and ns.ProfileCount then
-		ns.ProfileCount(idleTick.CountName("tick rest ran: ", why or (rest.dirty and "something changed") or "its 0.1 s"))
+		ns.ProfileCount(idleTick.CountName("tick rest ran: ", why or (rest.dirty and "something changed")
+			or (timeDue and rest.dueWhy) or (now < rest.followUntil and "after a change")
+			or (rest.settingsLook and "settings window open") or (ns.plates and ns.plates.rollOnly and "plates rolling")
+			or "its 0.1 s"))
 	end
 	local elapsed = math.min(rest.held, cap)
+	-- (Something changed for this run, not just a part moving or the follow:
+	-- the effects' rows are asked again (effectAsk.Due) and the watched rows
+	-- worked out fresh. ns.perfOld.restEvent: every EFFECT_ASK as before.
+	-- A part's own time (timeDue) is neither: the part that asked does its
+	-- look; one whose answer changes the rows marks it (the Calm Timer's end,
+	-- ns.OnCalmEnd). Each timed look also kept the follow going: the duel
+	-- scan's half second held it at CINE for good, 2.7x the runs standing
+	-- still (tickrestmatrix, 2026-12-07). The times in CHANGE_TIMES are
+	-- changes themselves: the Calm Timer running out (no event, no signal).
+	-- rest.settingsLook: our settings window's once a second, RestWaits.)
+	-- (The times passed: taken; each part asks again for what it still waits on.)
+	local timeChange = false
+	if timeDue then
+		for slot, t in pairs(idleTick.restDue) do
+			if t <= now then
+				idleTick.restDue[slot] = nil
+				if idleTick.CHANGE_TIMES[slot] then timeChange = true end
+			end
+		end
+		idleTick.RestDueSoonest()
+	end
+	rest.changed = rest.dirty or timeChange or rest.settingsLook or (why ~= nil and not idleTick.MOVING[why]) or false
 	-- (Not for a part still moving (RestMoving's answers): that runs it
 	-- already, and the tint's drift would keep it at CINE for good.)
-	if rest.dirty or (why and not idleTick.MOVING[why]) then rest.followUntil = now + idleTick.REST_FOLLOW end
-	rest.held, rest.ranAt, rest.hard, rest.dirty = 0, now, false, false
+	if rest.dirty or timeChange or (why and not idleTick.MOVING[why]) then rest.followUntil = now + idleTick.REST_FOLLOW end
+	rest.held, rest.ranAt, rest.hard, rest.dirty, rest.settingsLook = 0, now, false, false, false
 	idleTick.restFight = fight
 	return true, elapsed, platesElapsed, false
 end
@@ -5199,15 +5308,23 @@ local function OnUpdate(_, elapsed)
 		if not inCombat and ns.db.calmEndsAtFull and now - lastFightAt < ns.db.calmTime then
 			local healthy = ns.IsPlayerRecovering and Step(ns.IsPlayerRecovering) == false
 				and not (ns.db.calmEndsAtFullPet and Step(ns.IsPetRecovering) ~= false)
+			-- (Its end has no event: health and power come back by events
+			-- (UNIT_HEALTH...), but secret on Forever in and after fights, where
+			-- ns.IsPlayerRecovering goes by time windows. A look every
+			-- CALM_LOOK while it waits, only inside the Calm Timer with Exit
+			-- Calm Timer when healthy on; then its own end time.)
 			if not healthy then
 				calmHealthySince = nil
+				ns.RestAt(now + idleTick.CALM_LOOK, "calm: back to full")
 			else
 				if not calmHealthySince then
 					calmHealthySince = now
 					ns.Log("calm", ("healthy %.1f sec after the fight%s: %s"):format(now - lastFightAt,
 						ns.db.calmEndsAtFullPet and " (with pet)" or "", ns.VitalsReadout and Step(ns.VitalsReadout) or "?"))
 				end
+				ns.RestAt(calmHealthySince + (ns.db.calmFullAfter or 0), "calm: back to full")
 				if now - calmHealthySince >= (ns.db.calmFullAfter or 0) then
+					ns.RestAt(nil, "calm: back to full")
 					local sinceFight = now - lastFightAt
 					Step(ns.EndCalm, now)
 					ns.Log("calm", ("calm timer ended %.1f sec after the fight, %.1f sec after healthy; fading out over %.1f sec")
@@ -5218,6 +5335,7 @@ local function OnUpdate(_, elapsed)
 			end
 		else
 			calmHealthySince = nil
+			ns.RestAt(nil, "calm: back to full")
 		end
 		-- (For the log: how long after that the UI is all faded; a second past the
 		-- fade time, what's still up; given up after 30 sec.)
@@ -5250,7 +5368,7 @@ local function OnUpdate(_, elapsed)
 		-- (Atmosphere left out, Modules.lua: no effect's row asked at all, none
 		-- wanted; the tint's call still runs Death Vision's screen, a Vision.)
 		local atmo = not LEFT_OUT.visualEffects
-		if atmo and effectAsk.Due(now, inCombat, effectsOn, ns.effectsDemo) then
+		if atmo and effectAsk.Due(now, inCombat, effectsOn, ns.effectsDemo, idleTick.rest.changed or false) then
 			for _, key in ipairs(GRID_EFFECTS) do
 				if ns.effectsDemo then
 					effectAsk[key] = ns.effectsDemo[key] or false
@@ -5290,8 +5408,15 @@ local function OnUpdate(_, elapsed)
 		end
 		-- (Watched rows, ns.WatchRow: after CineMode's set, suspended too, where
 		-- ns.lastCinematic stays false. Fresh only while the frames rest, every
-		-- REST_SAFE: no watch or pass works the facts out then.)
-		local rowFresh = framesPass.rested and now - framesPass.rowFreshAt >= idleTick.REST_SAFE or false
+		-- REST_SAFE: no watch or pass works the facts out then. Since 2026-12-07
+		-- on a run with something changed: the facts watch looks while the
+		-- frames rest too and marks the run. ns.perfOld.restEvent: REST_SAFE.)
+		local rowFresh
+		if ns.perfOld and ns.perfOld.restEvent then
+			rowFresh = framesPass.rested and now - framesPass.rowFreshAt >= idleTick.REST_SAFE or false
+		else
+			rowFresh = framesPass.rested and idleTick.rest.changed and true or false
+		end
 		if rowFresh then framesPass.rowFreshAt = now end
 		Step(ns.CheckRowWatchers, rowFresh)
 	end
@@ -5516,10 +5641,15 @@ local function OnUpdate(_, elapsed)
 			pass.wakeAt = nil
 			ns.framesWake = ns.framesWake or pass.wakeWhy or "end: other"
 		end
-		if not fight and not framesRest and now >= pass.watchAt and ns.FramesWatch then
+		-- (While the frames rest too since 2026-12-07: it is the second half's
+		-- look at the rule words with no event too (the effects' rows), which
+		-- ran every 0.1 s walking and every second standing still for it.
+		-- ns.perfOld.restEvent: not while they rest, as before.)
+		local watchOld = ns.perfOld and ns.perfOld.restEvent
+		if not fight and (not framesRest or not watchOld) and now >= pass.watchAt and ns.FramesWatch then
 			pass.watchAt = now + pass.WATCH
-			Step(ns.FramesWatch, fadeOn)
-			Step(ns.CheckRowWatchers, true) -- (the facts just worked out: ns.WatchRow)
+			Step(ns.FramesWatch, fadeOn, framesRest)
+			if not framesRest then Step(ns.CheckRowWatchers, true) end -- (the facts just worked out: ns.WatchRow)
 		end
 	end
 	local wait = not immersive and (not fadeOn and (passOld and IDLE_PASS or pass.OFF_SAFE) or (fight and ((ns.framesSettled
@@ -5791,7 +5921,7 @@ do
 	local WAKE = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
 		"MODIFIER_STATE_CHANGED", "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "PLAYER_CONTROL_LOST",
 		"PLAYER_CONTROL_GAINED", "TAXIMAP_CLOSED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "CVAR_UPDATE",
-		"PLAYER_FLAGS_CHANGED" }
+		"PLAYER_FLAGS_CHANGED", "WEATHER_CHANGED" }
 	for _, event in ipairs(WAKE) do pcall(watch.RegisterEvent, watch, event) end
 	pcall(watch.RegisterUnitEvent, watch, "UNIT_FLAGS", "player")
 	watch:SetScript("OnEvent", function(_, event, name)
@@ -5808,8 +5938,23 @@ do
 			if ns.profiling then ns.ProfileCount("tick wake: plate not taken") end
 			return
 		end
-		idleTick.rest.dirty = true
+		-- (A plate the plates pass takes: its own wake (seen.at cleared, RestWhy's
+		-- "plates woken"), not the whole half's change and its follow, 2026-12-07.)
+		if event ~= "NAME_PLATE_UNIT_ADDED" and event ~= "NAME_PLATE_UNIT_REMOVED" then
+			idleTick.rest.dirty = true
+		end
+		-- (A fight's end: the Calm Timer's end is the next change with no
+		-- event (rows by combat or calm, the music back, the plates' and
+		-- names' fight kinds let go): the second half then, a moment after.)
+		if event == "PLAYER_REGEN_ENABLED" and ns.db then
+			ns.RestAt(GetTime() + (ns.db.calmTime or 0) + 0.1, "calm timer end")
+		end
 		if sleep.on then idleTick.Resume(event) end
+	end)
+	-- (The Calm Timer cut short (Exit Calm Timer when healthy, a key): its rows at once.)
+	ns.OnCalmEnd(function()
+		ns.RestDirty("calm timer cut")
+		ns.RestAt(nil, "calm timer end")
 	end)
 	ns.Listen("SETTINGS_CHANGED", function()
 		idleTick.rest.dirty = true

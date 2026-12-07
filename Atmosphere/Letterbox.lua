@@ -179,6 +179,12 @@ function ns.LetterboxOnDiscover()
 	local db = ns.db
 	if not (db and db.letterboxOnDiscover) then return end
 	bars.untilAt = GetTime() + (db.letterboxDiscoverTime or 8)
+	-- (The tick's second half: the bars in now, and out at untilAt: no event
+	-- ends them, and it ran on a clock that caught both. 2026-12-07.)
+	if ns.RestDirty then
+		ns.RestDirty("a new place's bars")
+		ns.RestAt(bars.untilAt + 0.05, "letterbox: a new place's bars end")
+	end
 end
 
 function ns.LetterboxExtra(wanted, inCombat, cinematic)

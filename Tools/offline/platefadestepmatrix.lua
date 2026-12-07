@@ -105,6 +105,12 @@ Matrix.Run({
 			wow.Fire("PLAYER_TARGET_CHANGED")
 		elseif c.change == "flags" then
 			wow.Fire("UNIT_FLAGS", "nameplate2")
+		else
+			-- (Nothing changing: past the filtered plates' timed refresh first
+			-- (every 2 s, its own whole pass since 2026-12-07's event-based
+			-- skip, Tools/offline/platerefreshslow.lua), which came due in
+			-- this window by the clock alone.)
+			for _ = 1, 70 do Tick() end
 		end
 		whole = 0
 		local steps0 = ns.plates.fadeSteps or 0
