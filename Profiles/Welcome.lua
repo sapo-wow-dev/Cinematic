@@ -2235,7 +2235,9 @@ if not ns.isRetail then do
 	local W = 760
 	local CW = math.floor((W - 2 * PAD - 2 * GAP) / 3)
 	local ROW_W = CW - 24
-	local PLAY = "Interface\\ChatFrame\\ChatFrameExpandArrow"
+	-- (The game's own play triangle, its Audio settings' test-sound button:
+	-- the chat frame's arrow read as "this row opens", the user 2026-12-07.)
+	local PLAY = "Interface\\OptionsFrame\\VoiceChat-Play"
 	local RETAIL_INSPIRED, SHOULDER_LAYOUT = "Retail Inspired", "Shoulder Cam"
 	local GAMEPAD_LINE = "Shoulder Cam is paused while the gamepad UI is on: the game keeps your character centered in it."
 	-- (A module's keys, from its apply or its settings: the Fade only choice.)
@@ -2536,7 +2538,8 @@ if not ns.isRetail then do
 		local b = CreateFrame("Button", nil, parent)
 		b:SetSize(16, 16)
 		b.icon = b:CreateTexture(nil, "ARTWORK")
-		b.icon:SetAllPoints()
+		b.icon:SetSize(12, 12)
+		b.icon:SetPoint("CENTER")
 		b.icon:SetTexture(PLAY)
 		b.demo = demo
 		function b:Update()
@@ -2574,19 +2577,21 @@ if not ns.isRetail then do
 			row.play = PlayButton(row, def.demo, L[def.label])
 			row.play:SetPoint("TOPLEFT", 0, -3)
 		end
+		-- (No play button: the name from the left edge, not after an empty spot.)
+		local x = row.play and 20 or 0
 		row.name = Text(row, "GameFontHighlight", L[def.label], WHITE)
-		row.name:SetPoint("TOPLEFT", 20, -3)
+		row.name:SetPoint("TOPLEFT", x, -3)
 		row.name:SetWordWrap(false)
 		if def.pick then
 			row.control = Pick2(row, def.pick[1], def.pick[2], function(value) Change(def.key, value) end)
 			row.control:SetPoint("TOPLEFT", 0, -24)
-			row.name:SetWidth(ROW_W - 20)
+			row.name:SetWidth(ROW_W - x)
 		else
 			row.control = Switch(row, function(on) Change(def.key, on) end)
 			row.control:SetPoint("TOPRIGHT", 0, -2)
-			row.name:SetWidth(ROW_W - 20 - 40)
+			row.name:SetWidth(ROW_W - x - 40)
 		end
-		row.line = Text(row, "GameFontHighlightSmall", "", SOFT, ROW_W - 20)
+		row.line = Text(row, "GameFontHighlightSmall", "", SOFT, ROW_W - x)
 		row.line:SetSpacing(1)
 		Hover(row, function() return row.Tip() end)
 		if row.control.buttons then
@@ -2668,7 +2673,7 @@ if not ns.isRetail then do
 		end
 		local shoulder = rows.shoulder
 		if shoulder then
-			shoulder.line:SetText(pad and L[GAMEPAD_LINE] or "")
+			shoulder.line:SetText(L[pad and GAMEPAD_LINE or shoulder.def.line])
 			Color(shoulder.name, pad and DIM or WHITE)
 		end
 		for _, row in pairs(rows) do
@@ -2871,17 +2876,23 @@ if not ns.isRetail then do
 		{ title = "Cameras", switch = "cams", part = "cameras", tip = "Cinematic's cameras take over the view at " ..
 			"quiet moments.", rows = {
 			{ key = "shoulder", label = "Shoulder Cam", demo = "shoulder",
-				tip = "The camera sits over your shoulder, with you to one side of the screen. It uses one of " ..
-					"Blizzard's experimental camera settings: you're asked to agree as this window closes." },
+				line = "The camera over your shoulder, you to one side.",
+				tip = "The camera sits over your shoulder, with you to one side of the screen.",
+				-- (Only till it's agreed to: a player who agreed before read it, 2026-12-07.)
+				ask = "It uses one of Blizzard's experimental camera settings: you're asked to agree as this window " ..
+					"closes." },
 			{ key = "auto", label = "Auto Cams", demo = "camera",
+				line = "The camera moves on its own at quiet moments.",
 				tip = "The camera moves on its own on flights, when you go AFK, for your Hearthstone, at cozy " ..
 					"moments and when you die. How often: the Cameras settings." },
 		} },
 		{ title = "Atmosphere", switch = "atmo", part = "atmosphere", tip = "Screen effects that set the mood.", rows = {
 			{ key = "tint", label = "Tint", demo = "tint",
+				line = "Colors shift with the time of day and the zone.",
 				tip = "The world's colors shift with the time of day and the zone, with darker edges and weather to " ..
 					"match." },
 			{ key = "letterbox", label = "Letterbox", demo = "bars",
+				line = "Black bars at the top and bottom, like a movie.",
 				tip = "Black bars at the top and bottom of the screen, like in a movie." },
 		} },
 	}
@@ -2902,11 +2913,12 @@ if not ns.isRetail then do
 			for _, def in ipairs(info.rows) do
 				if not (def.layout and not HasLayout()) then
 					local row = Row(card, def)
+					if def.line then row.line:SetText(L[def.line]) end
 					function row.Tip(which)
 						local choice = which and def.pick and def.pick[which]
 						if choice then return Titled(L[def.label] .. ": " .. L[choice.label], L[choice.tip]) end
 						if def.key == "shoulder" and PadUI() then return Titled(L[def.label], L[GAMEPAD_LINE]) end
-						return Titled(L[def.label], L[def.tip])
+						return Titled(L[def.label], L[def.tip] .. ((def.ask and not Agreed()) and (" " .. L[def.ask]) or ""))
 					end
 					card.rows[#card.rows + 1] = row
 				end
@@ -2949,7 +2961,7 @@ if not ns.isRetail then do
 		for _, info in ipairs(ROWS1) do
 			Measure(Titled(L[info.title], L[info.tip] .. "  " .. L[OFF_LINE]))
 			for _, def in ipairs(info.rows) do
-				Measure(Titled(L[def.label], L[def.tip]))
+				Measure(Titled(L[def.label], L[def.tip] .. (def.ask and (" " .. L[def.ask]) or "")))
 				for _, choice in ipairs(def.pick or {}) do
 					Measure(Titled(L[def.label] .. ": " .. L[choice.label], L[choice.tip]))
 				end

@@ -108,6 +108,21 @@ do
 	Check("new: every Vision off", anyOn == nil, anyOn)
 	Check("new: Quality of Life left out", ns.ModuleWanted("qol") == false)
 	Check("new: on page 1", W.Page() == 1)
+	-- (Page 1's look, 2026-12-07: a line under each switch row, the Layout
+	-- name from the left edge with no play button, the Shoulder Cam's
+	-- agreement words only till it's agreed to.)
+	for _, key in ipairs({ "shoulder", "auto", "tint", "letterbox" }) do
+		local row = W.Rows()[key]
+		Check("new: " .. key .. " has its line", (row.line:GetText() or "") ~= "", row.line:GetText())
+	end
+	-- (Where the names sit: in game, welcomewin step 1; the stand-in keeps no points.)
+	Check("new: Layout has no play button", W.Rows().layout.play == nil)
+	Check("new: Auto-hide UI has its play button", W.Rows().fade.play ~= nil)
+	local shoulderRow = W.Rows().shoulder
+	Check("new: Shoulder Cam's words ask to agree (not agreed yet)", shoulderRow.Tip():find("agree", 1, true) ~= nil)
+	ns.db.shoulderCamNoticed = true
+	Check("new: agreed: no asking", shoulderRow.Tip():find("agree", 1, true) == nil, shoulderRow.Tip())
+	ns.db.shoulderCamNoticed = nil
 	local rows = W.Rows()
 	local missing = {}
 	for _, key in ipairs({ "fade", "layout", "shoulder", "auto", "tint", "letterbox", "heal", "damage", "quest", "duel",
@@ -251,7 +266,7 @@ end
 -- pretend time (the stand-in has no layout: Overlaps isn't judged, no
 -- letterbox bars rise). Every FAIL line listed; your profile, the profile the
 -- window made and the Load boxes put back.
-local function KitRun(name, key, pad, prep, label)
+local function KitRun(name, key, pad, prep, label, args)
 	print("== kit " .. name .. (label and (" " .. label) or ""))
 	local nav = { activePanels = {} }
 	local manager = { shownFrames = {} }
@@ -333,7 +348,7 @@ local function KitRun(name, key, pad, prep, label)
 	Cinematic_ToggleCineMode = function() cine = not cine end
 	StaticPopup_Visible = function() return nil end
 	StaticPopup_Hide = function() end
-	ns.HandleSlash("debug " .. name)
+	ns.HandleSlash("debug " .. name .. (args and (" " .. args) or ""))
 	Advance(90)
 	local log = CinematicDB[key .. "Log"] or {}
 	local done, putBack, verdicts = false, nil, 0
@@ -361,7 +376,7 @@ local function KitRun(name, key, pad, prep, label)
 	wow.Methods.Hide = hide
 	for _, g in ipairs({ "InputUtil", "GamepadMode", "SmartNavigation", "GamepadSharedUtility" }) do rawset(_G, g, nil) end
 end
-KitRun("welcomewin", "welcomeWinTest", false)
+KitRun("welcomewin", "welcomeWinTest", false, nil, nil, "full") -- (every step, the proven ones too)
 KitRun("welcomepad", "welcomePadTest", true)
 -- (Run qd7ec's player: the Shoulder Cam profile, agreed, its layout.)
 KitRun("welcomewin", "welcomeWinTest", false, function(ns)
@@ -369,7 +384,7 @@ KitRun("welcomewin", "welcomeWinTest", false, function(ns)
 	ns.SetProfile("Shoulder Cam")
 	ns.db.editModeLayout = "Shoulder Cam" -- (the stand-in's Edit Mode keeps no layout of ours)
 	ns.ActiveLayoutName = function() return ns.db.editModeLayout end
-end, "on Shoulder Cam")
+end, "on Shoulder Cam", "full")
 
 -- retail
 do

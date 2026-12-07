@@ -173,7 +173,7 @@ ns.TestKit.Define({
 		return #said > 0 and table.concat(said, ", ") or "profile and Load boxes as they were"
 	end,
 	steps = {
-		{ key = "page1", title = "page 1: three cards", handsOff = true, proven = "q8415: cards 162 tall, every control clear", run = function(r)
+		{ key = "page1", title = "page 1: three cards", handsOff = true, run = function(r)
 			r:Require(not ns.isRetail and W() ~= nil, "WoW Forever's welcome window")
 			r:Require(not InCombatLockdown(), "out of a fight")
 			ns.ShowWelcome()
@@ -207,6 +207,36 @@ ns.TestKit.Define({
 				end
 			end
 			r:Verdict(Row("shoulder").control.usable, "Shoulder Cam usable with the gamepad UI off")
+			-- (Page 1's look, 2026-12-07: a line under each switch row; a row
+			-- with no play button has its name at the left edge.)
+			for _, key in ipairs({ "shoulder", "auto", "tint", "letterbox" }) do
+				local row = Row(key)
+				r:Verdict(row.line:IsShown() and Text(row.line) ~= "", key .. " has its line: " .. Text(row.line))
+				-- (Its name, play button and switch are its own row: Overlaps' box
+				-- round the line and its name took in the switch beside the name,
+				-- run qd340. The switch checked on its own: under it, not over.)
+				r:Verdict(Clear(r, row.line, key .. "'s line", { row.name, row.play, row.control }), key .. "'s line clear")
+				if not ns.noRealLayout then
+					local gap = row.control:GetBottom() - row.line:GetTop()
+					r:Verdict(gap >= 0, ("%s's line under its switch (%.1f px apart)"):format(key, gap))
+				end
+			end
+			local layoutRow = Row("layout")
+			if ns.noRealLayout then
+				r:Log("where the names sit: in game only (the stand-in places every frame alike)")
+			elseif layoutRow then
+				local dx = layoutRow.name:GetLeft() - layoutRow:GetLeft()
+				r:Verdict(layoutRow.play == nil and math.abs(dx) < 1, ("Layout's name at the left edge (%.1f)"):format(dx))
+			end
+			if not ns.noRealLayout then
+				local fadeRow = Row("fade")
+				local fx = fadeRow.name:GetLeft() - fadeRow:GetLeft()
+				r:Verdict(math.abs(fx - 20) < 1, ("Auto-hide UI's name after its play button (%.1f)"):format(fx))
+			end
+			local tip = Row("shoulder").Tip()
+			r:Verdict((tip:find("agree", 1, true) ~= nil) == not ns.db.shoulderCamNoticed,
+				"the Shoulder Cam's words ask to agree only till it's agreed to (agreed " ..
+				tostring(ns.db.shoulderCamNoticed) .. ")")
 			local about = W().About()
 			r:Verdict(Text(about) ~= "", "the text box says the page's words")
 			local primary, back, off = W().Buttons()
