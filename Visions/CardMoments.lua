@@ -404,6 +404,23 @@ end
 -- card stays as it is (pressing a key that isn't ready would flicker it),
 -- the game's line goes. One table per new error (the card); a repeat, none.
 local errorCard
+-- (Why a red line was left to the game, in the log: a player saw "You cannot
+-- attack that target." three times with the card ticked, 2026-12-07, and
+-- nothing said why. Only on the way out, a line the card didn't take; the
+-- same words for the same reason once per 2 s, so a key held down doesn't
+-- fill the log.)
+local leftText, leftWhy, leftAt = nil, nil, -math.huge
+local function ErrorLeft(text, why, current)
+	if current then
+		why = ("%s; on screen: %s (priority %s, up %.1f s)"):format(why, tostring(current.id),
+			tostring(current.priority), GetTime() - (current.at or GetTime()))
+	end
+	local now = GetTime()
+	if text == leftText and why == leftWhy and now - leftAt < 2 then return false end
+	leftText, leftWhy, leftAt = text, why, now
+	ns.Log("card", ("error line %q left to the game: %s"):format(text, why))
+	return false
+end
 -- True if its card has the line now (the game's line can go).
 local function ErrorLine(text)
 	text = Plain(text)
@@ -412,12 +429,20 @@ local function ErrorLine(text)
 	if current and current == errorCard and current.name == text then return true end
 	-- (A bigger card on screen: it would wait behind it. Left to the game.)
 	if current and current.id ~= "error" and (current.priority or 0) > ns.CARD_BY_ID.error.priority then
-		return false
+		return ErrorLeft(text, "a bigger card is on screen", current)
 	end
 	-- (Its priority's the lowest, and a bigger card's turned away above: so
 	-- it shows now, or cuts in on the card it replaces, never waits.)
 	local card = { name = text, sub = "" }
-	if not (ns.Cards.Fire("error", card) and OnScreen(card)) then return false end
+	if not ns.Cards.Fire("error", card) then
+		-- (Fire's own reasons, asked again only here, on a line it refused.)
+		local allowed, why = ns.CardAllowed("error")
+		if allowed then
+			why = (ns.LetterboxUp and not ns.LetterboxUp()) and "no letterbox up" or "Fire said no (stopped, or in a fight)"
+		end
+		return ErrorLeft(text, tostring(why), ns.Cards.Current())
+	end
+	if not OnScreen(card) then return ErrorLeft(text, "it would wait behind another card", ns.Cards.Current()) end
 	errorCard = card
 	return true
 end

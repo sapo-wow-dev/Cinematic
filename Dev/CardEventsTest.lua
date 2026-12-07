@@ -26,6 +26,9 @@
 --             Error messages card shows it in the top bar, the game's line
 --             gone; the same line again keeps the card; a newer one replaces
 --             it; with the bars taken out again, the game's line stays; shots
+--   9 errorcine CineMode on: "You cannot attack that target." three times
+--             through the game's own handler, each as the card, the game's
+--             line gone (the user's report, 2026-12-07); a shot
 -- Settings put back after. Into CinematicDB.cardEventsTestLog. Dev copy only.
 local _, ns = ...
 
@@ -398,6 +401,66 @@ ns.TestKit.Define({
 			else
 				r:Log("the letterbox was up already (CineMode): the no-letterbox check left out, not put down")
 			end
+		end },
+		-- (The user, 2026-12-07: "You cannot attack that target." three times
+		-- in a row, game's red lines up, no card, CineMode on. Step 8 ran with
+		-- CineMode off only. The same line three times, through the game's own
+		-- event handler, in CineMode.)
+		{ key = "errorcine", title = "in CineMode: \"You cannot attack that target.\" three times as the Error messages card", handsOff = true, run = function(r)
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
+				return r:Skip("no letterbox or CineMode toggle in this build")
+			end
+			r:Set("cards", true)
+			r:Set(COMBAT_TAB, true)
+			r:Set("cardErrorOn", true)
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			for _, id in ipairs({ "error", "questProgress", "levelUp", "zone", "subzone", "discover" }) do ns.Cards.Cut(id) end
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local t = GetTime()
+			r:WaitFor(nil, { check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			r:Sleep(1)
+			-- (The game's own kind and words for the line, found, not guessed.)
+			local text, kind = _G.ERR_BADATTACKTARGET, _G.LE_GAME_ERR_BADATTACKTARGET
+			if text ~= "You cannot attack that target." then
+				text, kind = nil, nil
+				for name, value in pairs(_G) do
+					if type(value) == "string" and value == "You cannot attack that target." and name:find("^ERR_") then
+						text, kind = value, _G["LE_GAME_" .. name]
+						r:Log(("its words found as %s"):format(name))
+						break
+					end
+				end
+			end
+			text = text or "You cannot attack that target."
+			local current = ns.Cards.Current()
+			local allowed, why = ns.CardAllowed("error")
+			r:Log(("CineMode %s, letterbox up %s; allowed %s %s; card on screen %s; kind %s"):format(
+				tostring(ns.IsCineModeOn()), tostring(ns.LetterboxUp()), tostring(allowed), tostring(why or ""),
+				tostring(current and current.id), tostring(kind)))
+			r:Verdict(ns.IsCineModeOn() and ns.LetterboxUp(), "CineMode on, its letterbox up")
+			local onEvent = UIErrorsFrame:GetScript("OnEvent")
+			for i = 1, 3 do
+				if kind and onEvent then
+					onEvent(UIErrorsFrame, "UI_ERROR_MESSAGE", kind, text)
+				else
+					UIErrorsFrame:AddMessage(text, _G.RED_FONT_COLOR:GetRGB())
+				end
+				r:Sleep(0.35)
+				local card = ns.Cards.Current()
+				local shown = kind and GameLineShown(text, kind)
+				r:Log(("line %d (%s): card %s \"%s\"; game's line shown %s"):format(i,
+					(kind and onEvent) and "the game's OnEvent" or "AddMessage", tostring(card and card.id),
+					tostring(card and card.name), tostring(shown)))
+				r:Verdict(card and card.id == "error" and card.name == text and not shown,
+					("line %d: the card has it, the game's red line gone"):format(i))
+				if i == 1 then r:Shot("CineMode: the attack error as the card", { behind = _G.CinematicCard }) end
+			end
+			ns.Cards.Cut("error")
+			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
 		end },
 	},
 })
