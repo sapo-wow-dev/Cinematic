@@ -96,7 +96,7 @@ L["Quest"] = "Quest"
 
 -- Effects.lua
 L["My name"] = "Mein Name"
-L["Critters and companions"] = "Kleintiere und Haustiere"
+L["Critters and pets"] = "Kleintiere und Haustiere"
 L["Friendly players"] = "Freundliche Spieler"
 L["Minions"] = "Diener"
 L["Enemy players"] = "Feindliche Spieler"

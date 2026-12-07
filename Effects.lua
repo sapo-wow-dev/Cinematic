@@ -44,7 +44,7 @@ ns.NAME_GROUPS = {
 	{ key = "ServiceNPCs", label = L["Service NPCs"], indent = true, plate = true, cvars = { "UnitNameInteractiveNPC" },
 		shared = true,
 		tip = L[" NPCs with a title under their name, like vendors and innkeepers."] },
-	{ key = "Critters", label = L["Critters and companions"], cvars = { "UnitNameNonCombatCreatureName" } },
+	{ key = "Critters", label = L["Critters and pets"], cvars = { "UnitNameNonCombatCreatureName" } },
 	-- (groupRow: the group's row that keeps these names up too, in dungeons and
 	-- raids: see NameKeptHere.)
 	{ key = "Friends", label = L["Friendly players"], plate = true, cvars = { "UnitNameFriendlyPlayerName" },

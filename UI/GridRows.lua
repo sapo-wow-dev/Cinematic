@@ -193,6 +193,11 @@ end
 -- at the left: what a dropdown has ticked. The arrow greys while disabled.
 function ns.GridMenuButton(parent, width)
 	local button = ns.PanelButton(parent)
+	-- (Its column's width, its words cut to it: a panel button grows to its
+	-- words (Skin.lua's FitWords), and German's "Außerhalb des Kampfes" ran
+	-- the Letterbox Combat cell 32 px wide, off its heading and over the
+	-- Target cell, the Menu Lab 2026-12-06.)
+	button.keepWidth = true
 	button:SetSize(width, 20)
 	local text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	text:SetWordWrap(false)
@@ -294,6 +299,7 @@ local MENU_GROUPS = {
 		help = "Shown the whole time while you're in any of these (Grouped means in a party or raid)." },
 }
 ns.GRID_COMBAT, ns.GRID_TARGET, ns.GRID_LOCATION = 1, 2, 3
+local MENU_COLS = { "combat", "target", "location" } -- (the layout check's column names)
 -- Which dropdown each list's in (the rest: Location).
 local LIST_GROUP = { combatShow = 1, enemyShow = 2, friendlyShow = 2 }
 local FOLLOW_COLOR = { 0.79, 0.73, 1 }
@@ -369,8 +375,9 @@ end
 -- (kit.FrameHeading's height, kit.headingHeight). Gives them, to show and hide.
 function ns.GridHeadings(kit, parent, top, labelWidth, layout)
 	local cols, made = Columns(layout), {}
-	local function Heading(text, x, width, color)
+	local function Heading(text, x, width, color, col)
 		local heading = kit.FrameHeading(parent, text)
+		heading.layoutHead = col -- (its column, for the layout check: Style/PageShots.lua)
 		-- (A word wider than its column (Italian "Sempre" in Always' 40) reaches
 		-- up to 8 past each side, centered, where the next column's menus
 		-- leave a margin, not cut to "Semp...". Measured once, as it's made.)
@@ -380,9 +387,9 @@ function ns.GridHeadings(kit, parent, top, labelWidth, layout)
 		if color then heading:SetTextColor(color[1], color[2], color[3]) end
 		made[#made + 1] = heading
 	end
-	if cols.always then Heading(layout.alwaysHeading or L["Always"], cols.always, ALWAYS_W) end
+	if cols.always then Heading(layout.alwaysHeading or L["Always"], cols.always, ALWAYS_W, nil, "always") end
 	for g, group in ipairs(MENU_GROUPS) do
-		if cols.menus[g] then Heading(L[group.heading], cols.menus[g], cols.menuW, group.color) end
+		if cols.menus[g] then Heading(L[group.heading], cols.menus[g], cols.menuW, group.color, MENU_COLS[g]) end
 	end
 	return made
 end
@@ -390,6 +397,11 @@ end
 -- A text button the width of the dropdowns, for the row's rule in their place.
 local function RuleButton(row, width)
 	local button = ns.PanelButton(row)
+	-- (Its width, its words cut to it: a panel button grows to its words
+	-- (Skin.lua's FitWords), and a long rule ran it over the Edit button and
+	-- 6 px past the Nameplates Target tab's box, /cine debug sweep boxes
+	-- 2026-12-06.)
+	button.keepWidth = true
 	button:SetSize(width, 20)
 	local text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	text:SetWordWrap(false)
@@ -477,6 +489,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 		always = ns.SkinCheck(CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate"))
 		always:SetSize(26, 26)
 		always:SetPoint("LEFT", cols.always + (ALWAYS_W - 26) / 2, 0)
+		always.layoutCell = "always" -- (under its heading: the layout check, Style/PageShots.lua)
 		always:SetScript("OnClick", function(self)
 			spec.always.set(self:GetChecked() and true or false)
 			Changed()
@@ -493,6 +506,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 			local color, heading, help = group.color, L[group.heading], spec.help and spec.help[g] or L[group.help]
 			local button = ns.GridMenuButton(row, cols.menuW)
 			button:SetPoint("LEFT", cols.menus[g], 0)
+			button.layoutCell = MENU_COLS[g]
 			button:SetSkinEdge(color[1], color[2], color[3], 0.45)
 			button:SetScript("OnClick", function(self) ns.TickMenu(self, entries, Changed) end)
 			button.sweepTicks, button.sweepChanged = entries, Changed -- (/cine debug sweep: its ticks, Dev/Sweep.lua)

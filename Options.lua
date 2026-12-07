@@ -11857,6 +11857,10 @@ function ns.FolderTabs(parent, list, onClick, width, maxWidth, onRightClick)
 	local EDGE, DIM_EDGE = { 0.42, 0.42, 0.42, 1 }, { 0.22, 0.22, 0.22, 1 }
 	local panel = CreateFrame("Frame", nil, parent)
 	panel:SetFrameLevel(parent:GetFrameLevel()) -- (under the settings on it)
+	-- (A framed box around the tab's settings: what's in it must stay in it,
+	-- the layout check's past-its-box. A 1 px panel, just the line under the
+	-- tabs, isn't one: Style/PageShots.lua skips those.)
+	panel.layoutBox = true
 	local function Line(frame, color)
 		local line = frame:CreateTexture(nil, "BORDER")
 		line:SetColorTexture(unpack(color))
@@ -12714,7 +12718,11 @@ local function CreatePlatesPanel()
 		-- all" there; the user picked this tab for it).
 		local styleShowSection = Section(L["Nameplate Style"], "PlateStyleShow", L["Style"])
 		BeginSection(styleShowSection)
+		-- (Its label narrowed so the Show in table, with its wider dropdowns, is
+		-- the box's width: at the page's own it ran 62 px past the box, the
+		-- user's screenshot 2026-12-06, /cine debug sweep boxes.)
 		local styleShowLast = ShowTable(content, styleShowSection.frame, { opts = { anyFight = true }, underHeader = true,
+			labelWidth = SECTION_WIDTH - ns.GridTableWidth(0),
 			ns.TargetMarksShowRow(function() if ns.RefreshTargetArrows then ns.RefreshTargetArrows() end end) },
 			L["Nameplates"], L["Nameplate Style"])
 		EndSection(styleShowSection, styleShowLast)

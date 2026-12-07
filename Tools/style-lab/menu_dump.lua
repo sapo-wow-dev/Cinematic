@@ -39,6 +39,7 @@ end
 local MAX_STATES = 30 -- (a page's looks, as pageshots: tabs in tabs can run on)
 local SETTLE = 0.6 -- (seconds of OnUpdates after a pick, as pageshots waits)
 local timers = {} -- (C_Timer's: run when the lab flushes, not on their own)
+local scrolls = {} -- (every scroll frame made: Flush fires their OnSizeChanged)
 local panel, list, categories, current
 
 -- The stand-in settings window, its left list and its page area.
@@ -211,7 +212,10 @@ local function MoreLayout(w)
 	local create = _G.CreateFrame
 	_G.CreateFrame = function(kind, ...)
 		local frame = create(kind, ...)
-		if kind == "ScrollFrame" then frame._clips = true end
+		if kind == "ScrollFrame" then
+			frame._clips = true
+			scrolls[#scrolls + 1] = frame
+		end
 		return frame
 	end
 	-- (A click as the game's: OnClick, then PostClick.)
@@ -287,6 +291,20 @@ end)
 -- Runs the timers waiting now, and those they start, a few rounds (a ticker:
 -- once a round). Then OnUpdates for seconds under root.
 local function Flush(root, seconds)
+	-- (A scroll box's size comes from its anchors, never SetSize, so the
+	-- stand-in never fired its OnSizeChanged: a page's content stayed 600
+	-- wide, not the box's 639, and Style's nameplate pages' settings ran 33 px
+	-- past a box that in game holds them, 2026-12-06. Fired as the game does,
+	-- once its size is new.)
+	for _, scroll in ipairs(scrolls) do
+		local fn = scroll._scripts and scroll._scripts.OnSizeChanged
+		local w, h = scroll:GetWidth(), scroll:GetHeight()
+		if fn and w and w > 0 and w ~= rawget(scroll, "_firedW") then
+			scroll._firedW = w
+			local ok, err = pcall(fn, scroll, w, h)
+			if not ok then wow.Warn("OnSizeChanged: " .. tostring(err)) end
+		end
+	end
 	for _ = 1, 4 do
 		if #timers == 0 then break end
 		local now = timers
@@ -374,17 +392,82 @@ local function Extent(items)
 	return math.ceil(w) + 4, math.ceil(h) + 4
 end
 
+-- The "<page> is off" card shown over the page now (Options.lua's
+-- CreateOffCard: its box, button and title), or nil.
+local function OffCard()
+	local function Find(frame, depth)
+		if depth > 12 or not frame:IsVisible() then return end
+		if rawget(frame, "box") and rawget(frame, "button") and rawget(frame, "title") then return frame end
+		for _, child in ipairs({ frame:GetChildren() }) do
+			local card = Find(child, depth + 1)
+			if card then return card end
+		end
+	end
+	return Find(panel, 0)
+end
+
+-- A page that's off shows only its card (2026-12-06: 177 of 242 looks were
+-- just the card, nothing under it checked): its Turn on clicked, as a player
+-- would, till the page shows. Every page drawn with its own switch on; the
+-- run's saved settings are its own, thrown away after.
+-- (The game's options the card turns on (Cooldown Manager, Personal Resource
+-- Display, Damage Meter): kept, not the stand-in's every-CVar "0".)
+local cvars, getCVar = {}, _G.GetCVar
+_G.SetCVar = function(name, value) cvars[name] = value ~= nil and tostring(value) or nil end
+_G.GetCVar = function(name) return cvars[name] or getCVar(name) end
+-- (The stand-in's addon count is nil: the Profiler page, turned on, counts
+-- the addons and threw. No addons in the lab: 0.)
+for _, owner in ipairs({ _G.C_AddOns or {}, _G }) do
+	local count = owner.GetNumAddOns
+	if count then owner.GetNumAddOns = function() return tonumber(count()) or 0 end end
+end
+-- (A page off with its hub's General switch (its button hidden): the masters
+-- over its switch turned on, Core.lua's MasterOf read from ns.MasterOff.)
+local MasterOf
+for i = 1, 20 do
+	local name, value = debug.getupvalue(ns.MasterOff, i)
+	if not name then break end
+	if name == "MasterOf" then MasterOf = value end
+end
+local function Masters(card)
+	local key = card.button.switch and card.button.switch.key
+	local master, steps = key and MasterOf and MasterOf(key), 0
+	while master and steps < 10 do
+		if ns.db[master] == false then ns.db[master] = true end
+		master, steps = MasterOf(master), steps + 1
+	end
+	if ns.PaintPageSwitches then pcall(ns.PaintPageSwitches) end
+end
+local function TurnOn()
+	for _ = 1, 3 do
+		local card = OffCard()
+		if not card then return end
+		if card.button:IsShown() then
+			pcall(card.button.Click, card.button)
+		else
+			Masters(card)
+		end
+		Flush(panel, SETTLE)
+	end
+end
+
 -- One state of a page: its findings, the window as shown (its top), and the
 -- whole page down to its last row.
 local function Look(page, path, entry)
 	local canvas = page.canvas
+	TurnOn()
 	local findings = {}
-	local ok, cut, over, past, under, covered = pcall(ns.PageLayoutFindings, canvas)
+	-- (Still off (its General page's switch off, a button that didn't take):
+	-- said, so a look that checked nothing doesn't pass as clean.)
+	local card = OffCard()
+	if card then findings[#findings + 1] = "off: " .. (Text(card.title) or "?") end
+	local ok, cut, over, past, under, covered, boxed, clash, empty, column = pcall(ns.PageLayoutFindings, canvas)
 	if not ok then
 		wow.Warn(("%s%s: layout check: %s"):format(page.key or "Cinematic", path ~= "" and (" > " .. path) or "",
 			tostring(cut)))
 	else
-		for kind, found in pairs({ cut = cut, over = over, past = past, under = under, covered = covered }) do
+		for kind, found in pairs({ cut = cut, over = over, past = past, under = under, covered = covered,
+			box = boxed or {}, clash = clash or {}, empty = empty or {}, column = column or {} }) do
 			for _, line in ipairs(found) do findings[#findings + 1] = kind .. ": " .. line end
 			if (found.total or 0) > #found then
 				findings[#findings + 1] = ("%s: %d more"):format(kind, found.total - #found)
@@ -468,6 +551,7 @@ end
 -- brings up under it (tabs in tabs): Style/PageShots.lua's Explore, at once.
 local function Explore(page, entry, visited, path)
 	local canvas = page.canvas
+	TurnOn() -- (its own rows and tabs up before its tab rows are read)
 	local set
 	for _, each in ipairs(ns.PageTabSets(canvas.content or canvas)) do
 		if not visited[each] then set = each break end

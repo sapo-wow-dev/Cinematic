@@ -96,7 +96,7 @@ L["AFK"] = "暫離"
 
 -- Effects.lua
 L["My name"] = "我的名稱"
-L["Critters and companions"] = "小動物與小寵物"
+L["Critters and pets"] = "小動物與小寵物"
 L["Friendly players"] = "友方玩家"
 L["Minions"] = "僕從"
 L["Enemy players"] = "敵方玩家"

@@ -117,7 +117,7 @@ L["AFK"] = "AFK"
 
 -- Effects.lua
 L["My name"] = "Mi nombre"
-L["Critters and companions"] = "Alimañas y compañeros"
+L["Critters and pets"] = "Alimañas y compañeros"
 L["Friendly players"] = "Jugadores amistosos"
 L["Minions"] = "Esbirros"
 L["Enemy players"] = "Jugadores enemigos"

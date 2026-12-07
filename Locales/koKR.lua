@@ -96,7 +96,7 @@ L["AFK"] = "자리 비움"
 
 -- Effects.lua
 L["My name"] = "내 이름"
-L["Critters and companions"] = "동물과 애완동물"
+L["Critters and pets"] = "동물과 애완동물"
 L["Friendly players"] = "아군 플레이어"
 L["Minions"] = "하수인"
 L["Enemy players"] = "적 플레이어"

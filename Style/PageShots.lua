@@ -112,7 +112,9 @@ end
 
 -- A page's layout by the game's measure: cut words, text over text, parts past
 -- its right edge, and text under a bar of another part (a preview's plates
--- over the rows, 2026-11-17). Only what's shown (a closed section's or
+-- over the rows, 2026-11-17); since 2026-12-06 also what runs past its framed
+-- box, controls on controls, an empty box, and grid cells off their column's
+-- heading. Only what's shown (a closed section's or
 -- another tab's not). Also ns.PageLayoutFindings, for /cine debug sweep.
 local function Measure(canvas)
 	local root = canvas.content or canvas
@@ -121,6 +123,12 @@ local function Measure(canvas)
 	local pageScroll = canvas.scroll and ns.Flag(canvas.scroll:IsShown()) and canvas.scroll or nil
 	local right = (pageScroll or root or canvas):GetRight()
 	local cut, over, past, under, covered, texts, bars = {}, {}, {}, {}, {}, {}, {}
+	-- (2026-12-06, the user's "obvious UI bugs": a row past its box (the
+	-- Nameplates Style tab's Location and Edit 75 px past its framed panel),
+	-- controls on top of each other, a box with nothing in it, a column's
+	-- cells off its heading.)
+	local boxed, clash, empty, column = {}, {}, {}, {}
+	local boxes, drawn, controls, heads, cells = {}, {}, {}, {}, {}
 	local pastSeen = {}
 	local clip -- (the box the nearest clipping frame (a scroll box, a preview) shows: walk)
 	-- (Only text in the page's view counts for overlaps: rows scrolled out of
@@ -152,6 +160,77 @@ local function Measure(canvas)
 		while frame and depth < 30 do
 			if frame.layoutCover then return frame end
 			frame, depth = frame:GetParent(), depth + 1
+		end
+	end
+	-- (What a region draws, left to right: a line of text only as wide as its
+	-- words, where its justify puts them; nil for nothing drawn.)
+	local function Span(region)
+		local l, b, w, h = region:GetRect()
+		if not (l and w and w > 0 and h and h > 0) then return end
+		local r = l + w
+		if region:GetObjectType() == "FontString" then
+			local sw = tonumber(region:GetStringWidth()) or w
+			if sw <= 0 then return end
+			if sw < w then
+				local justify = region.GetJustifyH and region:GetJustifyH() or "CENTER"
+				if justify == "LEFT" then r = l + sw
+				elseif justify == "RIGHT" then l = r - sw
+				else
+					local middle = (l + r) / 2
+					l, r = middle - sw / 2, middle + sw / 2
+				end
+			end
+		end
+		return l, b, r, b + h
+	end
+	local CONTROL = { Button = true, CheckButton = true, EditBox = true, Slider = true }
+	-- (One shown frame's part in the newer checks: its drawn regions, and the
+	-- frame itself as a box (layoutBox: a folder tab row's framed panel), a
+	-- control, or a grid cell (layoutCell) / heading (layoutHead).)
+	-- (All of it in the page's own scale: a part scaled down (a grid shrunk to
+	-- fit) gives its rect in its own, so its rows read 60 px left of where
+	-- they're drawn, 2026-12-06. clipN: the clip box the same way.)
+	local rootScale = math.max(tonumber(root:GetEffectiveScale()) or 1, 0.01)
+	local clipN
+	local edge = pageScroll or root or canvas
+	local rightN = right and right * (tonumber(edge:GetEffectiveScale()) or rootScale) / rootScale
+	local function Collect(frame, l, r, b, t, regionsOnly)
+		local preview = PreviewOf(frame)
+		local s = (tonumber(frame:GetEffectiveScale()) or rootScale) / rootScale
+		if l and r and b and t then l, r, b, t = l * s, r * s, b * s, t * s end
+		local clip = clipN
+		local el, eb, er, et -- (what the frame itself draws, all its regions together)
+		for _, region in ipairs({ frame:GetRegions() }) do
+			if ns.Flag(region:IsVisible()) and Seen(frame, region)
+				and not (region.GetDrawLayer and region:GetDrawLayer() == "HIGHLIGHT") then
+				local rl, rb, rr, rt = Span(region)
+				if rl then rl, rb, rr, rt = rl * s, rb * s, rr * s, rt * s end
+				if rl and clip then
+					rl, rr, rb, rt = math.max(rl, clip.l), math.min(rr, clip.r), math.max(rb, clip.b), math.min(rt, clip.t)
+				end
+				if rl and rr - rl > 1 and rt - rb > 1 then
+					el, eb = math.min(el or rl, rl), math.min(eb or rb, rb)
+					er, et = math.max(er or rr, rr), math.max(et or rt, rt)
+					drawn[#drawn + 1] = { l = rl, b = rb, r = rr, t = rt, frame = frame, region = region, preview = preview }
+					if region.layoutHead then
+						heads[#heads + 1] = { col = region.layoutHead, x = (rl + rr) / 2, b = rb, t = rt,
+							words = Text(region) or region.layoutHead }
+					end
+				end
+			end
+		end
+		if regionsOnly or not (l and r and b and t) or r - l < 2 or t - b < 2 then return end
+		if frame.layoutBox and t - b > 20 then
+			boxes[#boxes + 1] = { frame = frame, l = l, b = b, r = r, t = t }
+		end
+		if frame.layoutCell then
+			cells[#cells + 1] = { col = frame.layoutCell, x = (l + r) / 2, b = b, t = t }
+		end
+		-- (A control by what it draws, not where it takes clicks: a text
+		-- button's click box reaching under the next row's is nothing seen,
+		-- Quest Item Style's Gold / None, 2026-12-06. Drawing nothing: none.)
+		if CONTROL[frame:GetObjectType()] and not preview and el and er - el > 2 and et - eb > 2 then
+			controls[#controls + 1] = { frame = frame, l = el, b = eb, r = er, t = et }
 		end
 	end
 	local function walk(frame, depth)
@@ -213,10 +292,16 @@ local function Measure(canvas)
 		-- one wholly outside it is drawn nowhere.)
 		local l, r = frame:GetLeft(), frame:GetRight()
 		local b, t = frame:GetBottom(), frame:GetTop()
-		local hidden = clip and l and r and b and t and (l >= clip.r or r <= clip.l or b >= clip.t or t <= clip.b)
-		if right and r and r > right + 2 and frame ~= root and not hidden then
+		-- (In the page's own scale (n): a frame scaled down gives its rect in
+		-- its own units, and read against the page's it was "outside" and
+		-- skipped with all in it, or past the edge it isn't. 2026-12-06.)
+		local s = (tonumber(frame:GetEffectiveScale()) or rootScale) / rootScale
+		local nl, nr, nb, nt = l and l * s, r and r * s, b and b * s, t and t * s
+		local hidden = clipN and nl and nr and nb and nt
+			and (nl >= clipN.r or nr <= clipN.l or nb >= clipN.t or nt <= clipN.b)
+		if rightN and nr and nr > rightN + 2 and frame ~= root and not hidden then
 			-- (Shown past its clip's edge: only as far as the clip shows it.)
-			local shownRight = clip and math.min(r, clip.r) or r
+			local shownRight = clipN and math.min(nr, clipN.r) or nr
 			-- (Named by its words, else its kind, size and the words of what
 			-- it's in: "Frame (+2023)" told nothing.)
 			local name = FirstText(frame)
@@ -226,22 +311,29 @@ local function Measure(canvas)
 				name = ("%s %dx%d in %s"):format(frame:GetObjectType(), tonumber(w) or 0, tonumber(h) or 0,
 					parent and (FirstText(parent) or parent:GetObjectType()) or "?")
 			end
-			if shownRight > right + 2 and not pastSeen[name] then
+			if shownRight > rightN + 2 and not pastSeen[name] then
 				pastSeen[name] = true
-				Add(past, ("%s (+%d)"):format(name, shownRight - right))
+				Add(past, ("%s (+%d)"):format(name, shownRight - rightN))
 			end
 		end
-		local was = clip
+		if not hidden and Seen(frame) then
+			-- (The page itself: its own regions only (a grid's headings drawn
+			-- right on it), never a box or a control.)
+			Collect(frame, l, r, b, t, frame == root)
+		end
+		local was, wasN = clip, clipN
 		local clips = frame:GetObjectType() == "ScrollFrame"
 			or (frame.DoesClipChildren and ns.Flag(frame:DoesClipChildren()))
 		if clips and l and r and b and t then
 			clip = { l = was and math.max(l, was.l) or l, r = was and math.min(r, was.r) or r,
 				b = was and math.max(b, was.b) or b, t = was and math.min(t, was.t) or t }
+			clipN = { l = wasN and math.max(nl, wasN.l) or nl, r = wasN and math.min(nr, wasN.r) or nr,
+				b = wasN and math.max(nb, wasN.b) or nb, t = wasN and math.min(nt, wasN.t) or nt }
 		end
 		if not hidden then
 			for _, child in ipairs({ frame:GetChildren() }) do walk(child, depth + 1) end
 		end
-		clip = was
+		clip, clipN = was, wasN
 	end
 	pcall(walk, root, 0)
 	-- (Text under a cover, not on it: dropped.)
@@ -329,7 +421,122 @@ local function Measure(canvas)
 			end
 		end
 	end
-	return cut, over, past, under, covered
+	-- (Whether frame is inside, or is, of.)
+	local function Inside(frame, of)
+		local depth = 0
+		while frame and depth < 40 do
+			if frame == of then return true end
+			frame, depth = frame:GetParent(), depth + 1
+		end
+	end
+	local function Named(frame)
+		local name = FirstText(frame)
+		if name then return name end
+		local parent = frame:GetParent()
+		local w, h = frame:GetSize()
+		return ("%s %dx%d in %s"):format(frame:GetObjectType(), tonumber(w) or 0, tonumber(h) or 0,
+			parent and (FirstText(parent) or parent:GetObjectType()) or "?")
+	end
+	-- (Past its box: drawn from inside a box (its left and top in it) but on
+	-- past its right edge or its bottom. Not the box's own parts.)
+	-- (Named by its row: the leftmost words in the box on its line, "Nameplate
+	-- Style", not its own "-" (a dropdown's empty pick). Else its own words.)
+	local function RowName(d, box)
+		local best
+		for _, other in ipairs(drawn) do
+			if other.region:GetObjectType() == "FontString" and not other.preview
+				and other.l >= box.l - 1 and other.l < box.r
+				and math.min(other.t, d.t) - math.max(other.b, d.b) > (other.t - other.b) / 2
+				and (not best or other.l < best.l) then
+				best = other
+			end
+		end
+		local words = best and Text(best.region)
+		if words and words:find("%w") then return words end
+		return (d.region:GetObjectType() == "FontString" and Text(d.region)) or Named(d.frame)
+	end
+	local overs, order = {}, {}
+	for _, box in ipairs(boxes) do
+		local filled = false
+		for _, d in ipairs(drawn) do
+			local startsIn = d.l >= box.l - 1 and d.l < box.r - 2 and d.t <= box.t + 1 and d.t > box.b + 2
+			if startsIn and not Inside(d.frame, box.frame) and not d.preview then
+				local right, below = d.r - box.r, box.b - d.b
+				if right > 2 or below > 2 then
+					local name = RowName(d, box)
+					local seen = overs[name]
+					if not seen then
+						seen = { right = 0, below = 0 }
+						overs[name] = seen
+						order[#order + 1] = name
+					end
+					-- (And the part furthest out, named: in game only, the Target
+					-- tab's row ran 6 past and the lab couldn't say what.)
+					if math.max(right, below) > math.max(seen.right, seen.below) then
+						local own = d.region:GetObjectType() == "FontString" and Text(d.region)
+						seen.part = own or Named(d.frame)
+					end
+					seen.right, seen.below = math.max(seen.right, right), math.max(seen.below, below)
+				end
+				filled = true
+			end
+		end
+		-- (A box with nothing drawn in it but its own edges: a tab with no rows.)
+		if not filled then
+			Add(empty, ("box %dx%d under %s"):format(box.r - box.l, box.t - box.b,
+				FirstText(box.frame:GetParent()) or "the tabs"))
+		end
+	end
+	for _, name in ipairs(order) do
+		local seen = overs[name]
+		Add(boxed, ("%s (%s%s)"):format(name, seen.right > 2 and seen.below > 2
+			and ("+%d right, +%d below"):format(seen.right, seen.below)
+			or seen.right > 2 and ("+%d right"):format(seen.right) or ("+%d below"):format(seen.below),
+			seen.part and seen.part ~= name and (": " .. seen.part) or ""))
+	end
+	-- (Controls on controls: two buttons, ticks, boxes or sliders crossing by
+	-- more than 3 px each way, neither inside the other. Sorted by left, so
+	-- each meets only those that start before it ends.)
+	table.sort(controls, function(a, b) return a.l < b.l end)
+	for i = 1, #controls do
+		local a = controls[i]
+		for j = i + 1, #controls do
+			local b = controls[j]
+			if b.l >= a.r - 3 then break end
+			local x = math.min(a.r, b.r) - b.l
+			local y = math.min(a.t, b.t) - math.max(a.b, b.b)
+			-- (One holding the other whole isn't a clash: a row's full-width
+			-- hover button under its own ticks and boxes, Mouseover's groups.)
+			local holds = (a.l <= b.l + 1 and a.r >= b.r - 1 and a.b <= b.b + 1 and a.t >= b.t - 1)
+				or (b.l <= a.l + 1 and b.r >= a.r - 1 and b.b <= a.b + 1 and b.t >= a.t - 1)
+			if x > 3 and y > 3 and not holds and not Inside(a.frame, b.frame) and not Inside(b.frame, a.frame) then
+				Add(clash, ("%s / %s"):format(Named(a.frame), Named(b.frame)))
+			end
+		end
+	end
+	-- (A grid's cells off their heading: each cell against the nearest heading
+	-- of its column above it, more than 6 px apart; one line a heading.)
+	local off = {}
+	for _, cell in ipairs(cells) do
+		local best
+		for _, head in ipairs(heads) do
+			if head.col == cell.col and head.b >= cell.t - 2 and (not best or head.b < best.b) then best = head end
+		end
+		if best and math.abs(cell.x - best.x) > 6 then
+			local seen = off[best]
+			if not seen then
+				seen = { n = 0, by = 0 }
+				off[best] = seen
+				off[#off + 1] = best
+			end
+			seen.n = seen.n + 1
+			if math.abs(cell.x - best.x) > math.abs(seen.by) then seen.by = cell.x - best.x end
+		end
+	end
+	for _, head in ipairs(off) do
+		Add(column, ("%s: %d cells off it, up to %+d px"):format(head.words, off[head].n, off[head].by))
+	end
+	return cut, over, past, under, covered, boxed, clash, empty, column
 end
 ns.PageLayoutFindings = Measure
 
@@ -367,7 +574,8 @@ local function ShootState(ctx, path, done)
 	local canvas, entry, token = ctx.page.canvas, ctx.entry, ctx.token
 	local state = { tabs = path ~= "" and path or nil, shots = {} }
 	entry.states[#entry.states + 1] = state
-	state.cut, state.over, state.past, state.under, state.covered = Measure(canvas)
+	state.cut, state.over, state.past, state.under, state.covered, state.boxed, state.clash, state.empty,
+		state.column = Measure(canvas)
 	local scroll = canvas.scroll
 	local range, view = 0, canvas:GetHeight() or 0
 	if scroll and scroll.GetVerticalScrollRange then

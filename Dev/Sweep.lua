@@ -679,7 +679,7 @@ end
 -- Every page opened, and its tabs clicked through: each look measured.
 local OPEN_WAIT, TAB_WAIT, MAX_LOOKS = 0.5, 0.3, 30 -- (seconds; looks a page at most)
 local LAYOUT_KINDS = { "words cut off", "text over text", "past the page's right edge", "text under a bar",
-	"text under the style preview" }
+	"text under the style preview", "past its box", "control on control", "empty box", "column off its heading" }
 
 local function TabName(tab)
 	local text = tab.label and tab.label.GetText and tab.label:GetText() or (tab.GetText and tab:GetText())
@@ -1223,6 +1223,32 @@ local function SweepWords(arg)
 	return table.concat(out, " ")
 end
 
+-- One sweep run with these words, waited for, then a verdict a page and one
+-- for the run.
+local function SweepStep(r, words)
+	local result
+	local started, why = ns.SettingsSweep(words, function(finished, fails, warns, this)
+		result = { finished = finished, fails = fails, warns = warns, this = this }
+	end, true)
+	if not started then return r:Fail("didn't start: " .. tostring(why or "see chat")) end
+	r:WaitFor(("Settings sweep%s: don't touch anything, stay out of fights. Hands off."):format(
+		words ~= "" and (" (" .. words .. ")") or ""), { handsOff = true, check = function() return result end })
+	local this = result.this
+	local names = {}
+	for name, page in pairs(this.pages) do
+		if page.tested > 0 or page.fails > 0 or page.warns > 0 then names[#names + 1] = name end
+	end
+	table.sort(names)
+	for _, name in ipairs(names) do
+		local page = this.pages[name]
+		r:Verdict(page.fails == 0, ("page %s: %d settings, %d fail, %d warn"):format(name, page.tested,
+			page.fails, page.warns))
+	end
+	r:Verdict(result.finished and result.fails == 0, ("sweep %s: %d pages opened, %d of %d settings tested,"
+		.. " %d fail, %d warn, seed %d (the FAIL and WARN lines above)"):format(result.finished and "done"
+		or "stopped", this.opened, this.done, this.total, result.fails, result.warns, this.seed))
+end
+
 ns.TestKit.Define({
 	name = "sweep",
 	key = "sweep",
@@ -1242,28 +1268,46 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "sweep", title = "every page and setting: don't touch anything", handsOff = true, run = function(r)
-			local words = SweepWords(r.arg)
-			local result
-			local started, why = ns.SettingsSweep(words, function(finished, fails, warns, this)
-				result = { finished = finished, fails = fails, warns = warns, this = this }
-			end, true)
-			if not started then return r:Fail("didn't start: " .. tostring(why or "see chat")) end
-			r:WaitFor(("Settings sweep%s: don't touch anything, stay out of fights. Hands off."):format(
-				words ~= "" and (" (" .. words .. ")") or ""), { handsOff = true, check = function() return result end })
-			local this = result.this
-			local names = {}
-			for name, page in pairs(this.pages) do
-				if page.tested > 0 or page.fails > 0 or page.warns > 0 then names[#names + 1] = name end
-			end
-			table.sort(names)
-			for _, name in ipairs(names) do
-				local page = this.pages[name]
-				r:Verdict(page.fails == 0, ("page %s: %d settings, %d fail, %d warn"):format(name, page.tested,
-					page.fails, page.warns))
-			end
-			r:Verdict(result.finished and result.fails == 0, ("sweep %s: %d pages opened, %d of %d settings tested,"
-				.. " %d fail, %d warn, seed %d (the FAIL and WARN lines above)"):format(result.finished and "done"
-				or "stopped", this.opened, this.done, this.total, result.fails, result.warns, this.seed))
+			SweepStep(r, SweepWords(r.arg))
 		end },
+		-- (The layout check alone on the Nameplates pages, nothing changed: its
+		-- past-its-box rule on the Show > Style tab whose row ran 75 px past
+		-- its box, the user's 2026-12-06 screenshot. A queued run gets no
+		-- page words, so the step names its own.)
+		-- (2026-12-06, second run: the Nameplates Style row narrowed to its box
+		-- and Vitals' box widened to its table; Style General measured too, the
+		-- Menu Lab drawing its preview over its cards at the game's page width.)
+		{ key = "boxes", title = "the Nameplates, Vitals and Style General pages' layout only: don't touch anything",
+			handsOff = true, run = function(r)
+				-- (The layout rules are Style/PageShots.lua's, made only with Style
+				-- loaded: without it every page measures nothing and this passed
+				-- empty. q16ff, 2026-12-06, ran with Style left out.)
+				if not ns.PageLayoutFindings then
+					return r:Fail("Style is left out, so there's nothing to measure pages with: Settings > Unloaded > Load Style, /reload, then run it again")
+				end
+				local log = CinematicDB and CinematicDB.sweepLog
+				local from = log and #log or 0
+				-- (Style General's page is named "General": every General page, a few.)
+				for _, words in ipairs({ "pages nameplate", "pages vitals", "pages general" }) do
+					SweepStep(r, words)
+				end
+				local boxed, covered, cut = {}, {}, {}
+				log = CinematicDB and CinematicDB.sweepLog
+				for i = from + 1, log and #log or 0 do
+					if log[i]:find("past its box", 1, true) then boxed[#boxed + 1] = log[i] end
+					if log[i]:find("under the style preview", 1, true) then covered[#covered + 1] = log[i] end
+					-- (The Names tabs' labels: "Critters and companions" ran past its
+					-- 148 px, q2d4e; now "Critters and pets".)
+					if log[i]:find("Nameplates | Names", 1, true) and log[i]:find("words cut off", 1, true) then
+						cut[#cut + 1] = log[i]
+					end
+				end
+				r:Verdict(#cut == 0, #cut == 0 and "no label cut off on the Names tabs (Critters was, run q2d4e)"
+					or ("cut off on the Names tabs: %s"):format(table.concat(cut, " || ")))
+				r:Verdict(#boxed == 0, #boxed == 0 and "nothing past its box (Nameplates Style was +62, run qaaa7)"
+					or ("past its box: %s"):format(table.concat(boxed, " || ")))
+				r:Verdict(#covered == 0, #covered == 0 and "no text under a style preview (the Menu Lab: Style General's cards)"
+					or ("text under a style preview: %s"):format(table.concat(covered, " || ")))
+			end },
 	},
 })

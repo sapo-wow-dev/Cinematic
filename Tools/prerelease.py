@@ -82,6 +82,10 @@ HOME = os.path.expanduser("~")
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
 OFFLINE_TESTS = [
     ("left list: a line with lines under it opens on every click", "Tools/offline/listclick.lua"),
+    ("page layout rules: past its box, controls on controls, empty box, grid column off its heading, forever",
+     "Tools/offline/layoutrules.lua", "forever"),
+    ("page layout rules: past its box, controls on controls, empty box, grid column off its heading, retail",
+     "Tools/offline/layoutrules.lua", "retail"),
     ("Cursor Hide's driver runs only with work (Replace, or CineMode and its row), forever",
      "Tools/offline/cursorhidedrivermatrix.lua", "forever"),
     ("Cursor Hide's driver runs only with work (Replace, or CineMode and its row), retail",
