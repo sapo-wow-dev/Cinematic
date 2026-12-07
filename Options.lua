@@ -4238,6 +4238,8 @@ do
 		{ name = "Quality of life", label = "Quality of Life", colors = { Helpers = { 0.3, 0.7, 0.5 },
 			Wheels = { 0.65, 0.45, 0.9 } }, pages = {
 			{ "General", "Interface\\Icons\\INV_Misc_Bag_07" },
+			-- (Settings: General's groups and switch since 2026-12-06, the user.)
+			{ "Quality Settings", "Interface\\Icons\\INV_Misc_EngGizmos_01", label = "Settings", section = "Helpers" },
 			{ "Fishing", "Interface\\Icons\\Trade_Fishing", section = "Helpers" },
 			{ "Hunter", "Interface\\Icons\\INV_Weapon_Bow_07", section = "Helpers" },
 			{ "Druid", "Interface\\Icons\\Ability_Druid_CatForm", section = "Helpers" }, -- (Druid.lua)
@@ -11247,8 +11249,35 @@ local function CreateQualityPanel()
 	title:SetPoint("TOPLEFT", 16, -16)
 
 	local subtitle = PageIntro(content, title, L["Small helpers for getting around the world."])
+	-- Load Quality of Life (2026-12-05, Modules.lua): its top line's Load
+	-- button (ns.LoadPartButton); left out, from the next reload none of its
+	-- code runs and its pages and wheels are gone; it's loaded again from
+	-- Cinematic > Settings > Unloaded.
+	ns.LoadPartButton(content, "qol")
+	-- (Only the hub's other pages as cards since 2026-12-06, the user: "all of
+	-- this being at the bottom of this page doesnt make sense". Its groups and
+	-- its switch: the Settings page below, first in the Helpers band.)
+	local generalCanvas, generalContent, generalIntro = canvas, content, subtitle
+	lazyPages.Add(canvas, "General", function()
+		local cards = ns.HubCards(generalContent, "Quality of life", "General", 600)
+		if cards then cards:SetPoint("TOPLEFT", generalIntro, "BOTTOMLEFT", 0, -16) end
+		generalCanvas:SetScript("OnShow", PageShown(function()
+			Refresh()
+			if cards then cards.Refresh() end
+		end, generalContent))
+	end)
+	canvas:Hide()
+	-- (Quality of life's first page: "General" there.)
+	RegisterSubpage(canvas, "General")
+
+	-- Sub-page: Settings (id "Quality Settings"), the helpers for any
+	-- character: windows, gear and talents, chat, login, text on screen.
+	canvas, content = CreateScrollPage()
+	title = Label(content, "GameFontNormalLarge", L["Settings"])
+	title:SetPoint("TOPLEFT", 16, -16)
+	subtitle = PageIntro(content, title, L["Small changes to the game's windows, chat and text on screen."])
 	switch = PageSwitch(content, "handleQuality", L["Enable Page"],
-		L["Turns all the Quality of Life helpers on or off."], subtitle, function()
+		L["Turns this page's helpers on or off."], subtitle, function()
 		if ns.RefreshTalentLink then ns.RefreshTalentLink() end
 		if ns.RefreshTalentCalc then ns.RefreshTalentCalc() end
 		if ns.RefreshAhDressUp then ns.RefreshAhDressUp() end
@@ -11256,22 +11285,14 @@ local function CreateQualityPanel()
 		if ns.RefreshXpLeft then ns.RefreshXpLeft() end
 		if ns.RefreshPanelStrips then ns.RefreshPanelStrips() end
 	end)
-	-- Load Quality of Life (2026-12-05, Modules.lua): its top line's Load
-	-- button (ns.LoadPartButton); left out, from the next reload none of its
-	-- code runs and its pages and wheels are gone; it's loaded again from
-	-- Cinematic > Settings > Unloaded.
-	ns.LoadPartButton(content, "qol")
 
 	-- (Each page's body below is made the first time the page is needed, not
 	-- at login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
 	-- step more, to keep the change small.)
-	local generalCanvas, generalContent, generalSwitch = canvas, content, switch -- (the next pages reuse those)
-	lazyPages.Add(canvas, "General", function()
-	local canvas, content, switch = generalCanvas, generalContent, generalSwitch
+	local settingsCanvas, settingsContent, settingsSwitch = canvas, content, switch -- (the next pages reuse those)
+	lazyPages.Add(canvas, "Quality Settings", function()
+	local canvas, content, switch = settingsCanvas, settingsContent, settingsSwitch
 	local stack = Stack(switch, "check")
-	-- The hub's other pages as cards first (2026-12-06: ns.HubCards).
-	local cards = ns.HubCards(content, "Quality of life", "General", 600)
-	if cards then stack:Add(cards, "label") end
 	-- (Grouped 2026-11-23: was one long list.)
 	stack:Header(content, L["Windows"])
 	-- (CenterPanels.lua.)
@@ -11386,14 +11407,10 @@ local function CreateQualityPanel()
 	local errorsOutOfCombat = Check(content, "hideErrorsOutOfCombat", L["Out of combat"],
 		L["Hides the red error text while you're out of combat."])
 	stack:Add(errorsOutOfCombat, "check")
-	canvas:SetScript("OnShow", PageShown(function()
-		Refresh()
-		if cards then cards.Refresh() end
-	end, content))
+	canvas:SetScript("OnShow", PageShown(Refresh, content))
 	end)
 	canvas:Hide()
-	-- (Quality of life's first page: "General" there.)
-	RegisterSubpage(canvas, "General")
+	RegisterSubpage(canvas, "Quality Settings", L["Settings"])
 
 	-- (Not on retail, which has no ammo. Hunters only since 2026-12-05 (the
 	-- user, "do the hunter page"), as Druid's: HunterAmmo.lua only runs on

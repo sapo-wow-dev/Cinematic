@@ -128,7 +128,7 @@ local SPECS = {
 			"QoL/MenuWheel.lua", "QoL/TalentCalc.lua", "QoL/TalentLink.lua", "QoL/WheelsPage.lua", "QoL/XpLeft.lua",
 			"UI/ChatCopy.lua" },
 		allowed = {},
-		pages = { "General", "Hunter", "Druid", "Keyboard Map", "Fishing", "Your wheels" },
+		pages = { "General", "Quality Settings", "Hunter", "Druid", "Keyboard Map", "Fishing", "Your wheels" },
 		general = "General", box = "Load Quality of Life", ask = "Quality of Life", unloaded = true,
 		setting = { "kbKeySize", 44 }, noOwnDefaults = true,
 		demos = {},

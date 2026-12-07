@@ -293,6 +293,22 @@ local icons = ns.HubIcons("Addons")
 Check(icons[1] and icons[1].name == "Addons General", "Addons: General is its first page: " .. tostring(icons[1] and icons[1].name))
 Check((icons[1] or {}).label == "General", "Addons: labeled General")
 
+-- Quality of Life's General: cards only; its groups and switch on the
+-- Settings page, first in the Helpers band (2026-12-06, the user).
+do
+	local qol = made["Quality of life"]
+	local first
+	for _, card in ipairs((qol or {}).cards or {}) do
+		if not first and card.entry.open ~= "General" then first = card.entry end
+	end
+	Check(first and first.open == "Quality Settings" and first.label == L["Settings"],
+		"Quality of life: Settings is the first card: " .. tostring(first and first.open))
+	local states = {}
+	for _, page in ipairs(ns.HubPageStates("Quality of life") or {}) do states[page.name] = page end
+	Check(states["Quality Settings"] and states["Quality Settings"].hasSwitch and not (states.General or {}).hasSwitch,
+		"Quality of life: the Enable Page switch is on Settings, none on General")
+end
+
 -- A dot follows its switch on Refresh (made once, not made again).
 local visions = made.Visions
 local flipped

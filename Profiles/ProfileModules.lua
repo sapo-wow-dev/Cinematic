@@ -555,7 +555,7 @@ ns.PROFILE_MODULES = {
 	{ key = "all-pages-off", name = "Every page off", scope = WithKeysOff({ "Action Style/top", "Advanced Frames/Supported addons",
 		"Audio/top", "Bubble Style/top", "Buffs/debuffs/top", "Cameras/top", "Card Vision/top", "Cast Bar Style/top",
 		"Chat/top", "Cooldown Manager/top", "Death Vision/top", "Duel Vision/top", "Effects/top", "Fishing/top", "Gamepad/top",
-		"General/top", "Graphics+/top", "Heal Vision/top", "Hunter/top", "Letterbox/top", "Weather/top",
+		"Quality Settings/top", "Graphics+/top", "Heal Vision/top", "Hunter/top", "Letterbox/top", "Weather/top",
 		"Screen Effects/top", "Minimap/top",
 		"Interface Recolor/top", "Minimap Style/top", "Mouseover groups/top", "Name Style/top", "Nameplate Style/top", "Nameplates/top", "Personal Resources/top",
 		"Personal Style/top", "Quest Vision/top", "Quest tracker/top", "Raid Style/top", "Roll Vision/top",
@@ -573,7 +573,7 @@ ns.PROFILE_MODULES = {
 	-- only the fading and the frame pages are left.)
 	{ key = "ui-pages-only", name = "Only the UI pages", scope = WithKeysOff({ "Cameras/top", "Shoulder Cam",
 		"Skyriding Cam/top", "Effects/top", "Letterbox/top", "Weather/top", "Screen Effects/top", "Tint/top",
-		"Graphics+/top", "General/top",
+		"Graphics+/top", "Quality Settings/top",
 		"Style General/top", "Unit Style/top", "Raid Style/top", "Action Style/top", "Personal Style/top",
 		"Tooltip Style/top", "Nameplate Style/top", "Cast Bar Style/top", "Bubble Style/top",
 		"Interface Recolor/top", "Minimap Style/top", "Heal Vision/top", "Damage Vision", "Vitals Vision", "Quest Vision/top",
@@ -677,7 +677,7 @@ ns.PROFILE_MODULES = {
 			for _, event in ipairs({ "Flight", "Hearth", "Teleport", "AFK" }) do set("event" .. event .. "Cine", true) end
 		end },
 	{ key = "pure-cameras", name = "Cinema: cameras", scope = { "Scenes", "Camera Settings/Chat Cam",
-		"General/top", "Card Vision" },
+		"Quality Settings/top", "Card Vision" },
 		tip = "The cameras don't wait for things to calm down after a fight, auto-run carries on in cities " ..
 		"and instances (as RP walk always does), and the death camera runs in instances too. NPCs " ..
 		"talking bring the chat camera, those chatting nearby once you stand still 3 seconds, and it " ..

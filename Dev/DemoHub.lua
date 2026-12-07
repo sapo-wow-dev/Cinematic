@@ -156,7 +156,7 @@ local TOURS = {
 		"Card Vision", "Card Style", "Card Sounds" } },
 	{ "tour-wheels", "Wheels", { "Master wheel", "Your wheels", "Camera wheel", "Menu wheel", "Marker wheel",
 		"Ground marker wheel", "Vision wheel" } },
-	{ "tour-more", "Quality of life, Keybinds, Help, Community", { "General", "Fishing", "Hunter", "Keybinds",
+	{ "tour-more", "Quality of life, Keybinds, Help, Community", { "General", "Quality Settings", "Fishing", "Hunter", "Keybinds",
 		"New features", "All changes", "Socials", "Help", "Why showing" } },
 }
 local function TourPages(pages)

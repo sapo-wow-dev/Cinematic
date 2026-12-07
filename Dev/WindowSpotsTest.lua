@@ -1,9 +1,9 @@
 -- /cine debug windowspots: where the game's windows open (QoL/CenterPanels.lua)
--- and the General page grouped (2026-11-23). A player asked for the windows
+-- and the Settings page grouped (2026-11-23; on General till 2026-12-06). A player asked for the windows
 -- truly in the middle (Discord, 2026-11-23): Dead center, under "Open windows
 -- clear of your character".
 -- A test kit test (Dev/TestKit.lua), NOTHING to do (out of combat). Steps:
---   1 page    Quality of life > General open: its group headers, the Dead
+--   1 page    Quality of life > General: cards only; > Helpers > Settings: its group headers, the Dead
 --             center row under the windows row, nothing over either; greyed
 --             with the windows row off; the page off: its off card. Shots.
 --   2 side    windows row on, Dead center off: the character window opens
@@ -72,7 +72,7 @@ ns.TestKit.Define({
 	name = "windowspots",
 	key = "windowSpotsTest",
 	title = "Where windows open (Dead center)",
-	about = "the General page's groups, then the character and friends windows beside you, dead center, beside a dropped one; nothing to do",
+	about = "General's cards, the Settings page's groups, then the character and friends windows beside you, dead center, beside a dropped one; nothing to do",
 	needs = "be out of combat",
 	settings = { "handleQuality", "centerPanels", "centerPanelsMiddle", "dragPanels", "panelSpots" },
 	context = function()
@@ -83,13 +83,25 @@ ns.TestKit.Define({
 	end,
 	putBack = function() CloseAll() end,
 	steps = {
-		{ key = "page", title = "the General page: its groups and the Dead center row", run = function(r)
+		{ key = "page", title = "General: cards only; the Settings page: its groups and the Dead center row", run = function(r)
 			r:Set("handleQuality", true)
 			r:Set("centerPanels", true)
 			r:Set("centerPanelsMiddle", false)
+			-- (General: only the hub's cards since 2026-12-06; its groups on the
+			-- Settings page, first in the Helpers band.)
+			local panel = SettingsPanel or UIParent
 			ns.OpenOptions("General")
 			r:Sleep(0.8)
-			local panel = SettingsPanel or UIParent
+			r:Verdict(FindText(panel, ns.L["Windows"]) == nil and FindText(panel, ns.L["Open windows clear of your character"]) == nil,
+				"General: no groups left on it")
+			r:Verdict(FindText(panel, ns.L["Settings"]) ~= nil, "General: a Settings card")
+			r:Shot("General page: cards only", { behind = panel })
+			ns.OpenOptions("Quality Settings")
+			r:Sleep(0.8)
+			-- (Its title: a page's intro is only its "?"'s tooltip, never drawn:
+			-- qa06e looked for the intro's words and failed with the page open.)
+			r:Verdict(FindText(panel, ns.L["Settings"]) ~= nil and FindText(panel, ns.L["Windows"]) ~= nil,
+				"Settings page open")
 			for _, header in ipairs({ "Windows", "Gear and talents", "Chat", "Login and reload", "Text on screen",
 				"Hide error messages" }) do
 				r:Verdict(FindText(panel, ns.L[header]) ~= nil, "header " .. header)
@@ -105,7 +117,7 @@ ns.TestKit.Define({
 				local box = middle:GetParent()
 				r:Verdict(box.IsEnabled == nil or box:IsEnabled(), "Dead center usable with the windows row on")
 			end
-			r:Shot("General page, grouped", { behind = panel })
+			r:Shot("Settings page, grouped", { behind = panel })
 			r:Set("centerPanels", false)
 			if ns.RefreshOptions then ns.RefreshOptions() end
 			r:Sleep(0.4)
@@ -117,7 +129,7 @@ ns.TestKit.Define({
 			r:Set("handleQuality", false)
 			if ns.RefreshOptions then ns.RefreshOptions() end
 			r:Sleep(0.4)
-			r:Shot("General page off: its off card", { behind = panel })
+			r:Shot("Settings page off: its off card", { behind = panel })
 			r:Set("handleQuality", true)
 			r:Set("centerPanels", true)
 			if ns.RefreshOptions then ns.RefreshOptions() end

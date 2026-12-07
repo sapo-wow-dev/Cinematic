@@ -281,6 +281,7 @@ local WHEN = {
 	["My Shots"] = "Your own camera shots, for the scenes to pick", ["Skyriding Cam"] = "Plays while you skyride",
 	["Shoulder Cam"] = "An over-the-shoulder camera while you move",
 	-- (Quality of Life's and the Wheels'.)
+	["Quality Settings"] = "Helpers for windows, gear, chat and text on screen",
 	["Fishing"] = "Helps while you fish",
 	["Hunter"] = "Hunter helpers: pets, ammo...", ["Druid"] = "Cat Form and Prowl on one key",
 ["Keyboard Map"] = "Your key bindings on a keyboard; drag spells onto it to bind them",

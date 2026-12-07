@@ -68,9 +68,12 @@ local PARTS = {
 	-- (generalGone), and it's no tab on the Cinematic page (noTab).)
 	{ part = "qol", label = "Quality of Life", general = "General",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "kbNumpad", why = "qol", row = "qol:loaded",
-		pages = { "General", "Fishing", "Hunter", "Druid", "Keyboard Map", "Your wheels", "Menu wheel", "Marker wheel" },
+		pages = { "General", "Quality Settings", "Fishing", "Hunter", "Druid", "Keyboard Map", "Your wheels", "Menu wheel", "Marker wheel" },
 		frames = { "CinematicMenuWheel", "CinematicMenuWheelButton" }, switch = "handleQuality",
 		generalGone = true, noTab = true,
+		-- (Its switch on its Settings page since 2026-12-06: its General page,
+		-- only the hub's cards, has no off state.)
+		generalNoSwitch = true,
 		proven = "loadparts q4b93, qdd0a, q0e4f 2026-12-05 (49/49): left out with Visions, Settings > Unloaded, leaks" },
 }
 

@@ -67,7 +67,7 @@ ns.CHANGELOG_FEATURES = {
 	{ date = "2026-11-23", page = "Vitals Vision", title = "Low mana in Vitals Vision",
 		text = "As your mana runs dry, the screen drains to a cold blue-gray and dark edges close in. " ..
 			"Right-click the new Mana tab on Vitals Vision to turn it on." },
-	{ date = "2026-11-23", page = "General", client = "forever", title = "Dressing room at the Auction House",
+	{ date = "2026-11-23", page = "Quality Settings", client = "forever", title = "Dressing room at the Auction House",
 		text = "Ctrl+Click an auction to see it on your character in a small dressing room beside the Auction House, " ..
 		"which now stays open. Turn it on in Quality of Life." },
 	{ date = "2026-11-23", page = "Weather", title = "Weather page",
@@ -168,7 +168,7 @@ ns.CHANGELOG_FEATURES = {
 		text = "See your keyboard on screen with what every key does: its spell's icon, cooldown and count, or the " ..
 		"command's name. Hold its key to peek, tap it to keep it up, or type /cine keys. Hold Shift, Ctrl or Alt to " ..
 		"see those keys." },
-	{ date = "2026-11-06", page = "General", title = "Chat history",
+	{ date = "2026-11-06", page = "Quality Settings", title = "Chat history",
 		text = "Tick Keep chat history on the Quality of life page and your chat windows bring back their last 200 lines " ..
 		"after a reload or login, for up to a day, with the time each was said if you like." },
 	{ date = "2026-11-06", page = "Style Overrides", title = "Style overrides",
@@ -267,7 +267,7 @@ ns.CHANGELOG_FEATURES = {
 		"nearby on the Cameras page." },
 	{ date = "2026-10-29", page = "Personal Resources", title = "Mana cost",
 		text = "While you cast, your mana bar's numbers can show what you'll have left after the spell." },
-	{ date = "2026-10-29", page = "General", title = "Reload button",
+	{ date = "2026-10-29", page = "Quality Settings", title = "Reload button",
 		text = "A Reload button on the screen and a key to reload the UI in one go, and after any reload the " ..
 		"windows you had open (these settings at your page, bags, map, the game's windows) open again." },
 	{ date = "2026-10-29", page = "Style General", title = "Style hub",
@@ -327,7 +327,7 @@ ns.CHANGELOG_FEATURES = {
 	{ date = "2026-10-23", page = "Chat", title = "Speech from behind you",
 		text = "Tick Show speech from behind you on the Chat page and says and yells from people behind you " ..
 		"or out of view show as bubbles low on the screen, rising up from below, instead of bringing up chat." },
-	{ date = "2026-10-23", page = "General", title = "Copy chat",
+	{ date = "2026-10-23", page = "Quality Settings", title = "Copy chat",
 		text = "Tick Copy chat button on the Quality of life page and a small icon in a chat window's corner " ..
 		"opens its lines, ready to select and copy with Ctrl+C." },
 	{ date = "2026-10-23", page = "Advanced Frames", client = "forever", title = "Naowh Forever support",
@@ -361,7 +361,7 @@ ns.CHANGELOG_FEATURES = {
 		text = "A new Retail profile gives WoW Forever retail's look: Cinematic's own Edit Mode layout, with " ..
 		"action bars 1 to 3, the micro menu and bags, and the XP bar each coming up on its own. Switch back " ..
 		"to Default and your own layout returns." },
-	{ date = "2026-10-20", page = "General", client = "forever", title = "Talent calculator",
+	{ date = "2026-10-20", page = "Quality Settings", client = "forever", title = "Talent calculator",
 		text = "A calculator button on your talents window opens a talent planner that looks just like it, " ..
 		"starting from your talents. Plan a build, see the level it needs, then copy it over to your talents " ..
 		"window to apply." },
@@ -393,7 +393,7 @@ ns.CHANGELOG_FEATURES = {
 	{ date = "2026-10-17", page = "UI Manager", title = "Settings in hubs",
 		text = "Interface, Camera and Quality of life hold their pages behind a row of icons, " ..
 		"with one search box for all of them." },
-	{ date = "2026-10-16", page = "General", client = "forever", title = "Talents button when inspecting",
+	{ date = "2026-10-16", page = "Quality Settings", client = "forever", title = "Talents button when inspecting",
 		text = "A button on the inspect window opens the player's talents, and one on the talents " ..
 		"window takes you back." },
 	{ date = "2026-10-16", page = "Graphics+", title = "Graphics+",
@@ -405,7 +405,7 @@ ns.CHANGELOG_FEATURES = {
 	{ date = "2026-10-16", page = "Chat", title = "Attacks on the screen",
 		text = "\"Dun Algaz is under attack!\" shows in red where the zone name appears, with your " ..
 		"faction's city bell." },
-	{ date = "2026-10-16", page = "General", title = "Windows you can move",
+	{ date = "2026-10-16", page = "Quality Settings", title = "Windows you can move",
 		text = "The game's windows open in the middle of the screen, can be dragged by their title bar " ..
 		"and open where you last dropped them. The backpack too." },
 	{ date = "2026-10-16", page = "Nameplates", title = "Plate Parts",
@@ -415,7 +415,7 @@ ns.CHANGELOG_FEATURES = {
 		text = "A button on the main page puts Cinematic back to a fresh install." },
 	{ date = "2026-10-15", page = "Keybinds", title = "Menu wheel",
 		text = "Hold a key for a ring of the game's menus: character, spellbook, bags and the rest." },
-	{ date = "2026-10-15", page = "General", title = "Drag to equip",
+	{ date = "2026-10-15", page = "Quality Settings", title = "Drag to equip",
 		text = "Picking up a piece of gear opens the character window, ready to drop it on." },
 	{ date = "2026-10-15", page = "Hunter", client = "forever", title = "Hunter helpers",
 		text = "Smallest ammo stack first after Clean Up Bags, and a Fill quiver button at vendors." },
