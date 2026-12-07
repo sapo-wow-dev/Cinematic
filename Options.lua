@@ -6314,13 +6314,14 @@ local function CreateRevealPanel()
 	-- opens it), each with when it works: Off or On, or, for one with an Allow
 	-- outside CineMode tick, Off, CineMode (only while it's on) or Always
 	-- (while it's off too). Then Settings, this page's own (everything made on
-	-- it below the rows, moved onto host).
+	-- it below the rows, moved onto host). In the left list's order (menu.order,
+	-- the user 2026-12-07: "make the order of the top follow the new left nav").
 	local SECTIONS = {
 		{ "UI Manager", L["Interface"], L["What fades in CineMode, and what brings it back."] },
+		{ "Camera", L["Camera"], L["The camera coming alive."] },
+		{ "Atmosphere", L["Atmosphere"], L["How the world looks and sounds in CineMode."] },
 		{ "Visions", L["Visions"], L["Effects that play over the world when something happens."] },
 		{ "Style", L["Style"], L["How the whole interface looks."] },
-		{ "Atmosphere", L["Atmosphere"], L["How the world looks and sounds in CineMode."] },
-		{ "Camera", L["Camera"], L["The camera coming alive."] },
 	}
 	-- (A left-out part's tab isn't made: its pages aren't there. Settings >
 	-- Unloaded lists it instead. 2026-12-05.)

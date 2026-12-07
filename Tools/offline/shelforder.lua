@@ -1,6 +1,7 @@
 -- The welcome shelf's groups (Profiles/Welcome.lua SHELF_GROUPS, by their
 -- hub) in the settings' left-list order (Options.lua menu.order): the user,
--- 2026-11-22, "the order should reflect what we have in settings".
+-- 2026-11-22, "the order should reflect what we have in settings". And the
+-- Cinematic page's top tabs (Options.lua SECTIONS), 2026-12-07.
 -- Run: python -I Tools/offline/run.py Tools/offline/shelforder.lua
 local function Read(path)
 	local f = assert(io.open(path, "rb"))
@@ -49,4 +50,28 @@ if count ~= #hubs then
 	print(("FAIL %d shelf groups, %d with a hub"):format(count, #hubs))
 end
 print(("shelf order: %s"):format(table.concat(hubs, ", ")))
+-- The Cinematic page's top tabs (Options.lua SECTIONS) in the left list's
+-- order too: the user, 2026-12-07, "make the order of the top follow the new
+-- left nav order".
+local sections = Read("Options.lua"):match("local SECTIONS = (%b{})")
+assert(sections, "SECTIONS not found in Options.lua")
+local tabs, lastTab = {}, 0
+for hub in sections:gmatch('{%s*"([^"]+)"') do
+	tabs[#tabs + 1] = hub
+	local at = place[hub]
+	if not at then
+		fails = fails + 1
+		print("FAIL Cinematic tab " .. hub .. ": not in menu.order")
+	elseif at < lastTab then
+		fails = fails + 1
+		print(("FAIL Cinematic tab %s before the one left of it in the left list (%d < %d)"):format(hub, at, lastTab))
+	else
+		lastTab = at
+	end
+end
+if #tabs < 5 then
+	fails = fails + 1
+	print(("FAIL Cinematic tabs: %d found, 5 wanted"):format(#tabs))
+end
+print(("Cinematic tabs: %s"):format(table.concat(tabs, ", ")))
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
