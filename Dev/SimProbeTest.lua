@@ -10,7 +10,9 @@
 --               ticker and events within a frame, GetTime within a frame;
 --               and every console setting with its value, default and flags
 --               saved into CinematicDB.simCVarsLog (Tools/engine/cvars.py
---               makes Tools/engine/api/<client>-cvars.txt from it)
+--               makes Tools/engine/api/<client>-cvars.txt from it); and
+--               every global function and C_ namespace function, into
+--               CinematicDB.simGlobalsLog (Tools/engine/globals.py)
 --   2 events    every event heard (RegisterAllEvents) for 8 s: kinds, the
 --               combat log, BLOCKED? If it's blocked or hears nothing, the
 --               steps after use way B: each event Cinematic's code names,
@@ -655,6 +657,44 @@ local function EngineConsole(r)
 	r:Verdict(settings > 0, settings .. " console settings listed")
 end
 
+-- Every global function this client has, and every C_ namespace's, into
+-- CinematicDB.simGlobalsLog (one name a line, "C_Bank.CloseBankFrame" for a
+-- namespace's). Tools/engine/globals.py makes Tools/engine/api/<client>-globals.txt
+-- from it and names every call in our code to one that isn't there (a
+-- player's CloseBankFrame error on Forever, 2026-12-07, known error
+-- shoulder-talk-close-global-gone). Functions of the game's load-on-demand
+-- addons count only once loaded. (Once, in the test: one walk of _G.)
+local function EngineGlobals(r)
+	local version, build, _, toc = GetBuildInfo()
+	local names, spaces = {}, 0
+	for key, value in pairs(_G) do
+		if type(key) == "string" then
+			if type(value) == "function" then
+				names[#names + 1] = key
+			elseif type(value) == "table" and key:find("^C_") then
+				spaces = spaces + 1
+				for field, fn in pairs(value) do
+					if type(field) == "string" and type(fn) == "function" then names[#names + 1] = key .. "." .. field end
+				end
+			end
+		end
+	end
+	table.sort(names)
+	table.insert(names, 1, ("client %s|version %s|build %s|toc %s|at %s"):format(ClientName(), tostring(version),
+		tostring(build), tostring(toc), date("%Y-%m-%d %H:%M")))
+	CinematicDB.simGlobalsLog = names
+	local function Has(name)
+		local space, field = name:match("^(C_%w+)%.(.+)$")
+		local value = space and type(_G[space]) == "table" and _G[space][field] or _G[name]
+		return type(value) == "function"
+	end
+	r:Log(("simprobe engine|globals|%d functions (%d C_ namespaces), saved in simGlobalsLog; CloseBankFrame %s, "
+		.. "C_Bank.CloseBankFrame %s, ClosePetStables %s, C_StableInfo.ClosePetStables %s"):format(#names - 1, spaces,
+		tostring(Has("CloseBankFrame")), tostring(Has("C_Bank.CloseBankFrame")), tostring(Has("ClosePetStables")),
+		tostring(Has("C_StableInfo.ClosePetStables"))))
+	r:Verdict(Has("GetTime"), (#names - 1) .. " global functions listed, GetTime among them")
+end
+
 -- Step "facts": which game events come with each change of what Cinematic
 -- reads by polling while you walk (2026-12-07, the update tick's walking
 -- pace: its second half runs every 0.1 s walking for these). Every frame it
@@ -891,7 +931,7 @@ ns.TestKit.Define({
 			waiting > 0 and (", " .. waiting .. " after the fight") or "", resumed and ", Cinematic resumed" or "")
 	end,
 	steps = {
-		{ key = "engine", title = "how the game runs a frame; every console setting saved", seconds = 5,
+		{ key = "engine", title = "how the game runs a frame; every console setting and global function saved", seconds = 5,
 			run = function(r)
 				if not r:Proven("simprobe run 1 (2026-11-30, Forever): shown 15, under a hidden parent 0, hidden 0, no parent 15") then
 					EngineVisibility(r)
@@ -903,6 +943,7 @@ ns.TestKit.Define({
 				if not r:Proven("simprobe run 1 (2026-11-30, Forever): 1800 settings saved, Tools/engine/api/forever-cvars.txt") then
 					EngineConsole(r)
 				end
+				EngineGlobals(r)
 			end },
 		{ key = "events", title = "every event heard, the combat log, blocked?", blockedOk = true, seconds = 10,
 			proven = "simprobe run 1 (2026-11-30, Forever): RegisterAllEvents took, 8 kinds in 8 s, no BLOCKED (way A); "

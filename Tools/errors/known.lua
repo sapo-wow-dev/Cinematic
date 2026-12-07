@@ -711,6 +711,28 @@ by [C]: in function 'SetCVar' < [Blizzard_SharedXMLBase/CvarUtil.lua]:13 < ...[C
 
   -- Calls and drawing ----------------------------------------------------------
   {
+    id = "shoulder-talk-close-global-gone",
+    status = "fixed",
+    title = "attempt to call a nil value: the Shoulder Cam's held close called the global CloseBankFrame, gone on WoW Forever",
+    match = {
+      all = { "ShoulderCam.lua", "attempt to call a nil value" },
+      any = { "CloseBankFrame", "ClosePetStables", "HeldClose" },
+    },
+    why = {
+      call = "CloseBankFrame() in GAME_TALK's BankFrame entry (Camera/ShoulderCam.lua), a global the client doesn't have",
+      caller = "gameEsc.HeldClose, from a cover's OnClick over the bank's X (LeftButton) or Escape's PostClick, through ns.ShoulderTalkClose's held close",
+      path = "Shoulder Cam + talk turn on -> bank open -> the bank's X (covered) clicked -> held close through the glide back -> CloseNow -> the entry's close -> global CloseBankFrame nil (x3, a player, 2026-12-07 15:03)",
+      rule = "WoW Forever's mainline UI moved the bank and stable closes into namespaces: only C_Bank.CloseBankFrame and C_StableInfo.ClosePetStables (its own BankFrameTemplates.lua / Blizzard_StableUI.lua call those; no global shim in the export)",
+      pattern = "calling a game API by its old global name in code that runs on every client, with no lookup of where this client keeps it",
+    },
+    dont = "Don't call CloseBankFrame or ClosePetStables (or any game call that moved into a C_ namespace) by the bare global: look it up namespace first, global as fallback, and skip when neither is a function.",
+    check = { pattern = [[(?<![.\w"])(CloseBankFrame|ClosePetStables)\s*\(]] },
+    fix = "2026-12-07: GAME_TALK keeps each close call's name and namespace; GAME_TALK.Call looks it up (namespace, else global) and a window with neither is left to the game's Escape. Test: Tools/offline/shouldertalkclose.lua. Every other call checked the same day: Tools/engine/globals.py against Forever's globals (simprobe engine, q63e7): 0 missing.",
+    seen = { "2026-12-07" },
+    example = [[Interface/AddOns/Cinematic/Camera/ShoulderCam.lua:1213: attempt to call a nil value | [C]: in function 'CloseBankFrame' | [Interface/AddOns/Cinematic/Camera/ShoulderCam.lua]:1322: in function 'HeldClose']],
+    source = "player report (pasted), 2026-12-07 15:03:19",
+  },
+  {
     id = "range-click-test-plate-center",
     status = "fixed",
     title = "Can't measure restricted regions: Range Vision's Click tab Test read the target's nameplate's center",

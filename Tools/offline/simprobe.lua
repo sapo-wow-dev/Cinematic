@@ -293,8 +293,13 @@ local function RunClient(client, blockAll, opts)
 			if line:find("asked: ", 1, true) and not line:find("Move around, any of", 1, true)
 				and not line:find("Nothing has changed yet", 1, true) then other = line end
 		end
+		-- (The globals list, new 2026-12-07, isn't proven: it runs each time.)
+		local older
+		for _, line in ipairs(log or {}) do
+			if line:find("simprobe %a+|") and not line:find("simprobe engine|globals|", 1, true) then older = line end
+		end
 		Check("plain: every older step proven (simprobe runs 1-3): nothing asked but the new facts step",
-			Has(log, "simprobe %a+|") == nil and other == nil, Has(log, "simprobe %a+|") or other)
+			older == nil and other == nil, older or other)
 		Check("facts: Done with nothing changed asks again, then goes on (qee56)",
 			Has(log, "asked: Nothing has changed yet") ~= nil and Has(log, "facts change|indoors|") ~= nil,
 			Has(log, "Nothing has changed yet"))
@@ -310,6 +315,13 @@ local function RunClient(client, blockAll, opts)
 	Check("city: nothing else wrote a setting", Has(log, "simprobe foreign|city|none") ~= nil, Has(log, "simprobe foreign|city|"))
 	local console = Has(log, "simprobe engine|console|")
 	Check("engine: console settings saved", console and CinematicDB.simCVarsLog and #CinematicDB.simCVarsLog > 50, console)
+	local globalsLine = Has(log, "simprobe engine|globals|")
+	local globals = CinematicDB.simGlobalsLog or {}
+	local hasGetTime = false
+	for _, name in ipairs(globals) do if name == "GetTime" then hasGetTime = true end end
+	Check("engine: global functions saved, header first, GetTime among them (globals.py)",
+		globalsLine ~= nil and (globals[1] or ""):find("^client " .. client) ~= nil and hasGetTime,
+		globalsLine or tostring(globals[1]))
 	local secureLine
 	for _, line in ipairs(CinematicDB.simCVarsLog or {}) do
 		if line:find("^cvar\tSoftTargetInteract\t") then secureLine = line end

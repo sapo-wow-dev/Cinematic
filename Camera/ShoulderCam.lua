@@ -1204,22 +1204,42 @@ end
 -- nothing's bought, sold, banked, sent or flown to while it fades. The
 -- game's X, Goodbye, Decline and Complete Quest buttons have covers of ours over them
 -- (gameEsc.Covers) that do the same, as MultiQuestFix.lua's over Accept.
--- The frame's name, the game's close call (for the log, and the call).
+-- The frame's name, the game's close call's name (for the log, and the
+-- call) and the namespace the client may keep it in. Each call is looked up
+-- where the client has it: its namespace first, else the old global. (WoW
+-- Forever's bank and stables have only C_Bank.CloseBankFrame and
+-- C_StableInfo.ClosePetStables: the global CloseBankFrame called here was
+-- nil, a player's error at the bank, 2026-12-07. Known error
+-- shoulder-talk-close-global-gone.) A window whose close the client has
+-- neither way is left to the game's own Escape.
 local GAME_TALK = {
-	{ "GossipFrame", "CloseGossip", function() (C_GossipInfo and C_GossipInfo.CloseGossip or _G.CloseGossip)() end },
-	{ "QuestFrame", "CloseQuest", function() CloseQuest() end },
-	{ "MerchantFrame", "CloseMerchant", function() CloseMerchant() end },
-	{ "ClassTrainerFrame", "CloseTrainer", function() CloseTrainer() end },
-	{ "BankFrame", "CloseBankFrame", function() CloseBankFrame() end },
-	{ "GuildBankFrame", "CloseGuildBankFrame", function() CloseGuildBankFrame() end },
-	{ "TaxiFrame", "CloseTaxiMap", function() CloseTaxiMap() end },
-	{ "FlightMapFrame", "CloseTaxiMap", function() CloseTaxiMap() end },
-	{ "MailFrame", "CloseMail", function() CloseMail() end },
-	{ "AuctionHouseFrame", "CloseAuctionHouse", function() C_AuctionHouse.CloseAuctionHouse() end },
-	{ "AuctionFrame", "CloseAuctionHouse", function() CloseAuctionHouse() end },
-	{ "PetStableFrame", "ClosePetStables", function() ClosePetStables() end },
-	{ "StableFrame", "ClosePetStables", function() ClosePetStables() end },
+	{ "GossipFrame", "CloseGossip", "C_GossipInfo" },
+	{ "QuestFrame", "CloseQuest" },
+	{ "MerchantFrame", "CloseMerchant" },
+	{ "ClassTrainerFrame", "CloseTrainer" },
+	{ "BankFrame", "CloseBankFrame", "C_Bank" },
+	{ "GuildBankFrame", "CloseGuildBankFrame" },
+	{ "TaxiFrame", "CloseTaxiMap" },
+	{ "FlightMapFrame", "CloseTaxiMap" },
+	{ "MailFrame", "CloseMail" },
+	{ "AuctionHouseFrame", "CloseAuctionHouse", "C_AuctionHouse" },
+	{ "AuctionFrame", "CloseAuctionHouse", "C_AuctionHouse" },
+	{ "PetStableFrame", "ClosePetStables", "C_StableInfo" },
+	{ "StableFrame", "ClosePetStables", "C_StableInfo" },
 }
+-- An entry's close call as the client has it, or nil. (No memory made: a
+-- few lookups, from the poller each frame while a window's open.)
+function GAME_TALK.Call(entry) -- (a field, not a local: this file is at Lua's 200 locals)
+	local space = entry[3] and _G[entry[3]]
+	local call = type(space) == "table" and space[entry[2]] or nil
+	if type(call) ~= "function" then call = _G[entry[2]] end
+	if type(call) == "function" then return call end
+end
+ns.ShoulderGameTalkCall = function(frameName) -- (Tools/offline/shouldertalkclose.lua)
+	for _, entry in ipairs(GAME_TALK) do
+		if entry[1] == frameName then return GAME_TALK.Call(entry) end
+	end
+end
 local gameEsc = CreateFrame("Button", "CinematicShoulderEscapeButton", UIParent, "SecureActionButtonTemplate")
 gameEsc:SetAttribute("type", "macro")
 gameEsc:SetAttribute("macrotext", "")
@@ -1249,7 +1269,15 @@ gameEsc.bound = false
 local function GameTalkWindow()
 	for _, entry in ipairs(GAME_TALK) do
 		local frame = _G[entry[1]]
-		if frame and ns.Flag(frame:IsShown()) then return frame, entry[1], entry[2], entry[3] end
+		if frame and ns.Flag(frame:IsShown()) then
+			local call = GAME_TALK.Call(entry)
+			if call then return frame, entry[1], entry[2], call end
+			if gameEsc.noCall ~= entry[1] then
+				gameEsc.noCall = entry[1]
+				ns.Log("shoulder", ("escape: the game's %s has no %s on this client, left to the game"):format(
+					entry[1], entry[2]))
+			end
+		end
 	end
 end
 -- Your bags closed while a close is held, and closed again if one opens

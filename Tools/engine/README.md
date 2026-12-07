@@ -75,6 +75,16 @@ are there (lines found only in one are listed), and then:
 `/cine debug apidocs clear` drops the saved copy (it's big). Checks: `python -I Tools/engine/apidocs.py --selftest`
 and `python -I Tools/offline/run.py Tools/offline/apidocs.lua`.
 
+## The game's global functions (per client)
+
+`python -I Tools/engine/globals.py` reads the global functions list the simulation probe saves (`/cine debug
+simprobe engine`: every function in `_G` and in each `C_` namespace, into `CinematicDB.simGlobalsLog`; then /reload),
+writes `api/<client>-globals.txt` (git-ignored) and prints a MISSING line for every bare call in our code to a
+function that client doesn't have, unless it's checked first (`if Name`, `Name and`, a `C_` call the client has
+before it, pcall) or listed in its CHECKED table with why. Exit 1 on a MISSING line. Made after a player's error on
+Forever: `CloseBankFrame()` there is only `C_Bank.CloseBankFrame` (known error shoulder-talk-close-global-gone).
+Check: `python -I Tools/engine/globals.py --selftest`. Forever's list: q63e7, 2026-12-07, 10985 functions.
+
 ## The console's settings (per client)
 
 `python -I Tools/engine/cvars.py` reads the console's settings list the simulation probe saves

@@ -48,7 +48,10 @@ HEAD = ("-- The test queue's list (Tools/testqueue.py writes it, Dev/TestQueue.l
 # GetRealZoneText says it, the class token as UnitClass's second value;
 # empty = anywhere. The user, 2026-12-02: "it should be in the title".)
 FIELDS = ("id", "test", "args", "session", "note", "needs", "client", "added", "zone", "class")
-CLIENTS = ("forever", "retail")
+CLIENTS = ("forever", "retail")  # (either / both)
+# A client an entry can be for alone: Classic Era too (2026-12-07, the globals list per client; the game side,
+# Dev/TestQueue.lua, already knew it). "both" stays Forever and Retail.
+ONE_CLIENT = CLIENTS + ("classic_era",)
 ENTRY = re.compile(r"^\s*\{(.*)\},\s*$")
 FIELD = re.compile(r'(\w+) = "((?:[^"\\]|\\.)*)"')
 ISSUE = re.compile(r'\bissue client=(\S+) id=(\S+) test=(\S+) step=(\S+) msg="((?:[^"\\]|\\.)*)"')
@@ -194,7 +197,7 @@ def needed(entry):
     want = (entry or {}).get("client", "")
     if want == "both":
         return "all", CLIENTS
-    if want in CLIENTS:
+    if want in ONE_CLIENT:
         return "all", (want,)
     return "any", CLIENTS
 
@@ -216,6 +219,8 @@ def good(result):
 def client_from_needs(needs):
     """The client a --needs text names ("WoW Forever, out of a fight"), or "" for none or both.
     (2026-12-03: three Forever-only runs said so only in --needs, client either, and sat in the retail queue.)"""
+    if re.search(r"\bclassic[ _]era\b", needs or "", re.I):
+        return "classic_era"
     forever = re.search(r"\bforever\b", needs or "", re.I) is not None
     retail = re.search(r"\bretail\b", needs or "", re.I) is not None
     return "forever" if forever and not retail else "retail" if retail and not forever else ""
@@ -687,6 +692,10 @@ def _selftest(fails, sweep):
         check("wait: a clean result is exit 0, entry taken off", code == 0 and [e["id"] for e in read(path)] == [b], code)
         code = wait(path, b, 0.001, True, poll=0.01, found=lambda: {}, catalog=cat)
         check("wait: no result in time is exit 2, entry kept", code == 2 and len(read(path)) == 1, code)
+        check("classic era: named in --needs, its own client, owed by it alone",
+              client_from_needs("Classic Era, anywhere") == "classic_era"
+              and needed({"client": "classic_era"}) == ("all", ("classic_era",))
+              and client_from_needs("WoW Forever") == "forever")
         c, n = add(path, "kitcheck", "", "Both clients", "", known, catalog=cat, client="both")
         clean = (time.time(), {"result": "DONE pass=1 fail=0 skip=0", "log": "testQueue_%sLog" % c, "line": ""})
         check("both: owed by each client until each saved", owed(read(path)[-1], {}) == ["forever", "retail"]
@@ -864,7 +873,7 @@ def main():
     a.add_argument("--session", required=True)
     a.add_argument("--note", default="")
     a.add_argument("--needs", default="")
-    a.add_argument("--client", default="", choices=["", "either", "forever", "retail", "both"])
+    a.add_argument("--client", default="", choices=["", "either", "forever", "retail", "classic_era", "both"])
     a.add_argument("--zone", default="", help="the zone the run must be in, as the game names it (Stormwind City)")
     a.add_argument("--class", dest="cls", default="", help="the class it must be run on (mage, druid...)")
     a.add_argument("--pin-why", default="", help="why a --zone/--class the test's own needs don't name is needed")
@@ -874,7 +883,7 @@ def main():
     w.add_argument("--timeout", type=float, default=240)
     w.add_argument("--keep", action="store_true")
     ls = sub.add_parser("list")
-    ls.add_argument("--client", choices=["forever", "retail"])
+    ls.add_argument("--client", choices=list(ONE_CLIENT))
     sub.add_parser("catalog")
     r = sub.add_parser("remove")
     r.add_argument("ids", nargs="*")
@@ -882,7 +891,7 @@ def main():
     sub.add_parser("selftest")
     e = sub.add_parser("errors")
     e.add_argument("--session", required=True)
-    e.add_argument("--client", choices=["forever", "retail"])
+    e.add_argument("--client", choices=list(ONE_CLIENT))
     o = p.parse_args()
     if o.cmd in ("add", "errors"):
         why = session_problem(o.session)
