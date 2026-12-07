@@ -176,9 +176,17 @@ ns.TestKit.Define({
 		{ key = "page1", title = "page 1: three cards", handsOff = true, run = function(r)
 			r:Require(not ns.isRetail and W() ~= nil, "WoW Forever's welcome window")
 			r:Require(not InCombatLockdown(), "out of a fight")
-			ns.ShowWelcome()
+			-- (Not released yet, 2026-12-07: /cine welcome is still the old
+			-- window; /cine welcome demo opens this one, the old one closing.)
+			ns.HandleSlash("welcome")
+			r:Sleep(0.5)
+			local old = _G.CinematicWelcome
+			r:Verdict(old and old:IsShown() and not (Window() and Window():IsShown()),
+				"/cine welcome: the old window, still every player's")
+			ns.HandleSlash("welcome demo")
 			r:Sleep(0.5)
 			local w = Window()
+			r:Verdict(w and w:IsShown() and not (old and old:IsShown()), "/cine welcome demo: the new one, the old one closed")
 			r:Require(w and w:IsShown(), "the window opened")
 			r:Verdict(W().Page() == 1, "on page 1")
 			local same, heights = Heights(1)

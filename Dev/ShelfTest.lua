@@ -1047,7 +1047,7 @@ ns.TestKit.Define({
 	key = "shelfTest",
 	title = "Shelf test",
 	about = "the welcome window's See all shelf: size, hover, groups, search, every tile, switches, tour, links",
-	needs = "Retail. Out of a fight, standing still (the camera tiles end when you move)",
+	needs = "Out of a fight, standing still (the camera tiles end when you move)",
 	cineMode = true, -- (Start in CineMode off for the run, not the CineMode key: see above)
 	files = { "Profiles/Welcome.lua", "Profiles/ShowMe.lua", "Style/StyleDemos.lua" },
 	setup = function(r)
@@ -1071,9 +1071,6 @@ ns.TestKit.Define({
 	steps = {
 		{ key = "open", title = "the welcome window opened", handsOff = true, run = function(r)
 			kit = r
-			-- (WoW Forever's welcome window has no shelf since 2026-12-07:
-			-- Dev/WelcomeWinTest.lua tests it. Retail keeps the shelf.)
-			r:Require(ns.isRetail, "retail: Forever's welcome window has no See all shelf (welcomewin tests it)")
 			-- (Words: tile keys and parts; numbers are the kit's steps.)
 			local words = {}
 			for word in (r.arg or ""):gmatch("%S+") do

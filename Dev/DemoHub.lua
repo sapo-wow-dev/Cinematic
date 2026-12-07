@@ -258,8 +258,7 @@ Add("1. Settings & menus", { key = "welcome", name = "Welcome window", tip = "/c
 Add("1. Settings & menus", { key = "welcome-tour", name = "Welcome window: Subtle, Balanced, Cinema",
 	tip = "Opens the welcome window and picks each level in turn (the mouse over it, then a click), 3 seconds " ..
 		"each and 5 on Cinema, the UI changing with it. Your profile is put back after.",
-	needs = function() return ns.WelcomeCards ~= nil and #ns.WelcomeCards() > 0,
-		"The welcome window has no profile cards (WoW Forever's has switches)" end,
+	needs = function() return ns.WelcomeCards ~= nil, "The welcome window isn't loaded" end,
 	script = function(d)
 		local was = ns.ActiveProfile()
 		d.Cine(ns.db.enabled and true or false)

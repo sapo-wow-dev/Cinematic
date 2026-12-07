@@ -90,7 +90,7 @@ do
 	local W = ns.WelcomeForever
 	Check("new: the Forever window is there", W ~= nil)
 	Check("new: no profile picked yet", not ns.ProfileChosen())
-	ns.ShowWelcome()
+	ns.WelcomeForever.Show()
 	local db = ns.db
 	Check("new: on My setup", ns.ActiveProfile() == "My setup", ns.ActiveProfile())
 	Check("new: a profile picked", ns.ProfileChosen())
@@ -149,7 +149,7 @@ end
 do
 	print("== off")
 	local ns, _, popups = Load("forever")
-	ns.ShowWelcome()
+	ns.WelcomeForever.Show()
 	local db = ns.db
 	Flip(ns, "tint")
 	Check("off: Tint off", db.tintPage == false)
@@ -174,7 +174,7 @@ end
 do
 	print("== layout")
 	local ns, _, popups = Load("forever")
-	ns.ShowWelcome()
+	ns.WelcomeForever.Show()
 	local db = ns.db
 	Check("layout: there on Forever", Row(ns, "layout") ~= nil)
 	PickIn(ns, "layout", "cine")
@@ -187,7 +187,7 @@ do
 	Check("layout: agreed: on", db.shoulderCam == true and db.shoulderCamNoticed == true)
 	Check("layout: Cinematic + Shoulder Cam = the Shoulder Cam layout", db.editModeLayout == "Shoulder Cam",
 		db.editModeLayout)
-	ns.ShowWelcome()
+	ns.WelcomeForever.Show()
 	PickIn(ns, "layout", "default")
 	Check("layout: Default + Shoulder Cam = your own", (db.editModeLayout or "") == "", db.editModeLayout)
 	Check("layout: ... with the personal resource display on, up in fights",
@@ -205,7 +205,7 @@ do
 	ns.db.gameSettingsNoticeSeen = true
 	ns.SetProfile("Cinema")
 	local cinemaBefore = ns.db.profiles.Cinema
-	ns.ShowWelcome()
+	ns.WelcomeForever.Show()
 	local S = ns.WelcomeForever.State()
 	Check("cinema: still on Cinema", ns.ActiveProfile() == "Cinema")
 	Check("cinema: Layout reads Cinematic", S.layout == "cine", S.layout)
@@ -225,7 +225,7 @@ do
 	print("== back")
 	local ns, _, popups = Load("forever", { loadVisions = false, profileChosen = true, gameSettingsNoticeSeen = true })
 	Check("back: Visions left out", not ns.ModuleLoaded("visions"))
-	ns.ShowWelcome()
+	ns.WelcomeForever.Show()
 	local S = ns.WelcomeForever.State()
 	local on
 	for key, value in pairs(S.vis) do if value then on = key end end
@@ -248,16 +248,16 @@ do
 			FrameShown = function(_, frame) calls[#calls + 1] = "shown " .. tostring(frame:GetName()) end,
 			FrameHidden = function(_, frame) calls[#calls + 1] = "hidden " .. tostring(frame:GetName()) end } })
 	end)
-	ns.ShowWelcome()
-	Check("pad: handed to the controller once on show", #calls == 1 and calls[1] == "shown CinematicWelcome",
+	ns.WelcomeForever.Show()
+	Check("pad: handed to the controller once on show", #calls == 1 and calls[1] == "shown CinematicWelcomeNew",
 		table.concat(calls, ", "))
 	Check("pad: Shoulder Cam greyed", Row(ns, "shoulder").control.usable == false)
 	Check("pad: its line says why", (Row(ns, "shoulder").line:GetText() or ""):find("gamepad") ~= nil)
 	ns.WelcomeForever.ShowPage(2)
-	Check("pad: handed again on the page switch", calls[2] == "hidden CinematicWelcome" and
-		calls[3] == "shown CinematicWelcome", table.concat(calls, ", "))
+	Check("pad: handed again on the page switch", calls[2] == "hidden CinematicWelcomeNew" and
+		calls[3] == "shown CinematicWelcomeNew", table.concat(calls, ", "))
 	Closed(ns)
-	Check("pad: given back on close", calls[#calls] == "hidden CinematicWelcome", table.concat(calls, ", "))
+	Check("pad: given back on close", calls[#calls] == "hidden CinematicWelcomeNew", table.concat(calls, ", "))
 	rawset(_G, "InputUtil", nil)
 	rawset(_G, "GamepadMode", nil)
 end
@@ -387,6 +387,25 @@ KitRun("welcomewin", "welcomeWinTest", false, function(ns)
 end, "on Shoulder Cam", "full")
 
 -- retail
+-- demo: not released yet (the user, 2026-12-07): on Forever /cine welcome,
+-- a new install's login and the minimap button keep the old window; only
+-- /cine welcome demo opens the new one, the old one closing for it.
+do
+	print("== demo")
+	local ns = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true })
+	ns.HandleSlash("welcome")
+	local old = rawget(_G, "CinematicWelcome")
+	Check("demo: /cine welcome opens the old window", old ~= nil and old:IsShown() and #ns.WelcomeCards() > 0,
+		#ns.WelcomeCards())
+	Check("demo: the new one not built", ns.WelcomeForever.Window() == nil)
+	ns.HandleSlash("welcome demo")
+	local new = ns.WelcomeForever.Window()
+	Check("demo: /cine welcome demo opens the new one", new ~= nil and new:IsShown() and new:GetName() == "CinematicWelcomeNew",
+		new and new:GetName())
+	Check("demo: the old one closed for it", not old:IsShown())
+	Check("demo: ns.AfterWelcome is the old window's", ns.AfterWelcome(function() end) == false)
+end
+
 do
 	print("== retail")
 	local ns = Load("retail")

@@ -6495,7 +6495,7 @@ do
 			Box("Profile 1/5: Cinema", "hands off: the welcome window tries Cinema", 0.7, 0.7, 0.7)
 		end,
 		tick = function(s)
-			if not s.clicked then Verdict("cinema card", false, ns.isRetail and "no Cinema card" or "no Cinema card: WoW Forever's welcome window has switches, no profile cards (welcomewin tests its Shoulder Cam)") return true end
+			if not s.clicked then Verdict("cinema card", false, "no Cinema card") return true end
 			if s.clock < 4 then return end
 			State("cinema")
 			run.cinema = { layout = ns.ActiveLayoutName and ns.ActiveLayoutName(), camera = Camera(),
@@ -6552,7 +6552,7 @@ do
 				0.7, 0.7, 0.7)
 		end,
 		tick = function(s)
-			if not s.clicked then Verdict("shoulder card", false, ns.isRetail and "no Shoulder Cam card" or "no Shoulder Cam card: WoW Forever's welcome window has none") return true end
+			if not s.clicked then Verdict("shoulder card", false, "no Shoulder Cam card") return true end
 			s.popup = s.popup or Popup()
 			if s.clock < 5 then return end
 			State("shoulder")

@@ -2205,8 +2205,9 @@ watcher:SetScript("OnEvent", function(_, _, isLogin, isReload)
 end)
 
 -- ===========================================================================
--- WoW Forever's welcome window (the revamp, 2026-12-07; retail keeps the one
--- above for now). Two pages of the same shape: three cards side by side, the
+-- WoW Forever's new welcome window (the revamp, 2026-12-07). Not released
+-- yet: /cine welcome demo opens it, the one above is still every player's
+-- (ns.ShowWelcomeNew, below). Two pages of the same shape: three cards side by side, the
 -- same height, a play button per row (its demo on the real screen, ShowMe.lua,
 -- the window stepping aside), and a text box at the bottom that says what's
 -- under the mouse.
@@ -2986,7 +2987,9 @@ if not ns.isRetail then do
 	end
 
 	local function Build()
-		local window = CreateFrame("Frame", "CinematicWelcome", UIParent, BackdropTemplateMixin and "BackdropTemplate")
+		-- (Its own name: the window above is CinematicWelcome, still the one
+		-- players get till this one's released.)
+		local window = CreateFrame("Frame", "CinematicWelcomeNew", UIParent, BackdropTemplateMixin and "BackdropTemplate")
 		UI.window = window
 		window:SetWidth(W)
 		window:SetPoint("CENTER", 0, 60)
@@ -3000,7 +3003,7 @@ if not ns.isRetail then do
 		window:SetScript("OnDragStart", window.StartMoving)
 		window:SetScript("OnDragStop", window.StopMovingOrSizing)
 		Flat(window, { BG[1], BG[2], BG[3], 0.97 })
-		tinsert(UISpecialFrames, "CinematicWelcome") -- Escape closes it, as the X does
+		tinsert(UISpecialFrames, "CinematicWelcomeNew") -- Escape closes it, as the X does
 		CloseX(window):SetPoint("TOPRIGHT", -8, -8)
 		UI.title = Text(window, "GameFontNormalHuge", "", GOLD)
 		UI.title:SetPoint("TOPLEFT", PAD, -PAD)
@@ -3025,17 +3028,25 @@ if not ns.isRetail then do
 		window:SetScript("OnEvent", function() if window:IsShown() then Refresh() end end)
 	end
 
+	-- Not released yet (the user, 2026-12-07: "make it demo for now till im
+	-- fully ready to release"): the window above stays ns.ShowWelcome, the
+	-- one a new install, /cine welcome and the minimap button open; this one
+	-- opens only from /cine welcome demo (Slash.lua). It works for real when
+	-- opened. The release: point ns.ShowWelcome, ns.AfterWelcome and
+	-- ns.WelcomeCards (return {}) at it again (commit cedf11af did).
 	local showAfterFight = CreateFrame("Frame")
 	showAfterFight:SetScript("OnEvent", function(self)
 		self:UnregisterEvent("PLAYER_REGEN_ENABLED")
-		ns.ShowWelcome()
+		ns.ShowWelcomeNew()
 	end)
-	function ns.ShowWelcome()
+	function ns.ShowWelcomeNew()
 		-- (Not in a fight: a new player's start switches profiles; after it.)
 		if InCombatLockdown() then
 			showAfterFight:RegisterEvent("PLAYER_REGEN_ENABLED")
 			return
 		end
+		local old = _G.CinematicWelcome
+		if old and old:IsShown() then old:Hide() end
 		if not ns.ProfileChosen() and not StartNewPlayer() then return end
 		if not UI.window then Build() end
 		Read()
@@ -3043,14 +3054,9 @@ if not ns.isRetail then do
 		ShowPage(1)
 		PadJoin()
 	end
-	function ns.AfterWelcome(fn)
-		if not (UI.window and UI.window:IsShown()) then return false end
-		afterClose2 = fn
-		return true
-	end
-	function ns.WelcomeCards() return {} end
 	-- (For the tests: the rows by key, the state, the pages.)
 	ns.WelcomeForever = {
+		Show = function() ns.ShowWelcomeNew() end,
 		Rows = function() return rows end,
 		State = function() return S end,
 		Window = function() return UI.window end,

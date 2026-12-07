@@ -181,13 +181,10 @@ ns.TestKit.Define({
 	key = "fadedemoTest",
 	title = "Fading UI demo",
 	about = "the welcome window's Fading UI demo: the UI fades, the window stays at 0.3, all comes back",
-	needs = "Retail. Out of a fight",
+	needs = "Out of a fight",
 	files = { "Profiles/ShowMe.lua", "Frames.lua" },
 	setup = function(r)
 		current = r
-		-- (WoW Forever's welcome window has no Fading UI tile since 2026-12-07:
-		-- its play icon is tested by Dev/WelcomeWinTest.lua. Retail only.)
-		if not ns.isRetail then return end
 		-- (Never the Ctrl+C copy window over the game: the user's rule; its lines
 		-- are in chat and the log.)
 		ns.debugNoCopyWindow = true
@@ -216,10 +213,7 @@ ns.TestKit.Define({
 		return "Cinematic as it was"
 	end,
 	steps = {
-		{ key = "level", title = "the demo, your level's fade", handsOff = true, run = function(r)
-			r:Require(ns.isRetail, "retail: Forever's welcome window has no Fading UI tile (welcomewin tests its play icon)")
-			Demo(r, "level")
-		end },
+		{ key = "level", title = "the demo, your level's fade", handsOff = true, run = function(r) Demo(r, "level") end },
 		{ key = "whole", title = "the demo, the whole UI's fade", handsOff = true, run = function(r)
 			r:Sleep(1)
 			Demo(r, "whole")

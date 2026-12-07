@@ -30,3 +30,4 @@ Code: Profiles/Welcome.lua (the `if not ns.isRetail` block at the end; retail ke
 | 3 | 2026-12-07 | welcomewin (queue q8415) | Q4, Q7 | none: 0 fail. The run started on Shoulder Cam's layout, so run 2's put-back had brought it back |
 | 4 | 2026-12-07 | welcomewin (queue qd340) | page 1's new look (lines, play triangle, Layout name at the edge, Shoulder Cam words without the agreement once agreed) | its lines' overlap check took in the row's own switch (fixed: checked against everything but its row, and under its switch apart) |
 | 5 | 2026-12-07 | welcomewin (queue q32d1) | page 1's look: 0 fail, each line right under its switch (shot 151657) | none |
+| 6 | 2026-12-07 | welcomewin (queue qb910) | not released yet: /cine welcome opens the old window, /cine welcome demo the new one (the old one closing) | none: 0 fail |

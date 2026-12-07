@@ -27,7 +27,7 @@ watch:SetScript("OnEvent", function(_, event, addon, fn)
 	caught[#caught + 1] = { event = event, addon = tostring(addon), fn = tostring(fn) }
 end)
 
-local function Window() return _G.CinematicWelcome end
+local function Window() return ns.WelcomeForever and ns.WelcomeForever.Window() end -- (CinematicWelcomeNew)
 local function Nav() return _G.SmartNavigation end
 local function Manager() return _G.GamepadMode and _G.GamepadMode.FrameControlsManager end
 
@@ -168,7 +168,7 @@ ns.TestKit.Define({
 			r:Require(Nav() ~= nil and Manager() ~= nil, "the game's SmartNavigation and FrameControlsManager are there")
 			r:Require(ns.WelcomeForever ~= nil, "WoW Forever's welcome window")
 			local from = #caught + 1
-			ns.ShowWelcome()
+			ns.WelcomeForever.Show() -- (/cine welcome demo: not released yet)
 			r:Sleep(1)
 			Caught(r, from, "opening")
 			State(r, "opened")

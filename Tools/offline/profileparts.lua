@@ -1,5 +1,5 @@
--- /cine debug profileparts (Dev/ProfilePartsTest.lua) on the stand-in, retail
--- only (Forever's window has no cards), with pretend time: step 1 up to your click on Reload UI (the
+-- /cine debug profileparts (Dev/ProfilePartsTest.lua) on the stand-in, both
+-- clients, with pretend time: step 1 up to your click on Reload UI (the
 -- stand-in can't reload: the reloads' states are Tools/offline/modules.lua's
 -- on / off / back runs), its verdicts as the code has it, the box the Load
 -- boxes' own, its place where the game puts it; then stopped, and your
@@ -18,7 +18,7 @@ local function Has(log, pattern)
 	end
 end
 
-for _, client in ipairs({ "retail" }) do -- (Forever: no shelf or profile cards since 2026-12-07: welcomeforever.lua)
+for _, client in ipairs({ "forever", "retail" }) do
 	print("== " .. client)
 	local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 	-- (What a profile switch reads that the stand-in hasn't: Edit Mode's
