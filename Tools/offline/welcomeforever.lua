@@ -6,7 +6,7 @@
 --            no reload asked
 --   off      Tint off, Auto-hide UI off with the Letterbox on
 --            (outsideCineLetterbox ticked), then Letterbox and Auto Cams off:
---            Atmosphere and Cameras off (their cards' note), left out at the close
+--            Atmosphere and Cameras off (their cards' titles dimmed), left out at the close
 --   layout   Cinematic = Retail Inspired; the Shoulder Cam agreed at the close
 --            = the Shoulder Cam layout; Default + Shoulder Cam = your own with
 --            the personal resource display on and up in fights
@@ -99,7 +99,7 @@ do
 	-- (No card switches since 2026-12-07: a part's rows decide it.)
 	for i, card in ipairs(W.Cards(1)) do Check("new: card " .. i .. " has no switch", card.switch == nil) end
 	for i, card in ipairs(W.Cards(1)) do
-		Check("new: card " .. i .. " says nothing about loading (all on)", not card.note:IsShown())
+		Check("new: card " .. i .. ": no note under its title, not dimmed (all on)", card.note == nil and not card.off)
 	end
 	Check("new: Auto-hide UI's switch reads on", W.Rows().fade.control.on == true)
 	Check("new: Cinematic layout's switch reads off", W.Rows().layout.control.on == false)
@@ -174,11 +174,11 @@ do
 	-- (Both rows off = the part off, 2026-12-07: no card switch.)
 	Flip(ns, "letterbox")
 	Check("off: Letterbox off too: Atmosphere off", db.visualEffects == false and not ns.WelcomeForever.State().atmo)
-	Check("off: its card says it won't load", ns.WelcomeForever.Cards(1)[3].note:IsShown())
+	Check("off: its card's title dimmed", ns.WelcomeForever.Cards(1)[3].off == true)
 	Flip(ns, "auto")
 	Check("off: Auto Cams off, Shoulder Cam already off: Cameras off", db.cameraModes == false)
-	Check("off: its card says it won't load", ns.WelcomeForever.Cards(1)[2].note:IsShown())
-	Check("off: Interface never says it", not ns.WelcomeForever.Cards(1)[1].note:IsShown())
+	Check("off: its card's title dimmed", ns.WelcomeForever.Cards(1)[2].off == true)
+	Check("off: Interface never dimmed", not ns.WelcomeForever.Cards(1)[1].off)
 	Check("off: profile saved", type(db.profiles["My setup"]) == "table" and db.profiles["My setup"].tintPage == false)
 	Closed(ns)
 	Check("off: Cameras left out", ns.ModuleWanted("cameras") == false)
@@ -293,12 +293,12 @@ do
 	ns.WelcomeForever.Show()
 	local S = ns.WelcomeForever.State()
 	Check("partback: Tint and Letterbox read off", not S.tint and not S.letterbox)
-	Check("partback: Atmosphere's card says it won't load", ns.WelcomeForever.Cards(1)[3].note:IsShown())
+	Check("partback: Atmosphere's card title dimmed", ns.WelcomeForever.Cards(1)[3].off == true)
 	Check("partback: Cameras (its master off) reads off too", not S.shoulder and not S.auto and not S.cams)
 	Flip(ns, "tint")
 	Check("partback: Tint on: Atmosphere on", ns.db.visualEffects == true and ns.db.tintPage == true and S.atmo)
 	Check("partback: Letterbox stays off as it read", ns.db.letterboxPage == false and not S.letterbox)
-	Check("partback: the card's note gone", not ns.WelcomeForever.Cards(1)[3].note:IsShown())
+	Check("partback: the card's title lit again", not ns.WelcomeForever.Cards(1)[3].off)
 	Closed(ns)
 	Check("partback: Atmosphere wanted again", ns.ModuleWanted("atmosphere") == true)
 	Check("partback: asked to reload", Has(popups, "reload"), table.concat(popups, ","))

@@ -202,11 +202,18 @@ ns.TestKit.Define({
 			r:Verdict(same, "the three cards as tall as each other (" .. heights .. ")")
 			local S = W().State()
 			-- (No card switches since 2026-12-07: a part's rows decide it; a part
-			-- with every row off says so under its card's title.)
+			-- with every row off has its card's title dimmed.)
 			for i, card in ipairs(W().Cards(1)) do
 				r:Verdict(card.switch == nil, ("card %d: no switch"):format(i))
 				local off = card.part and not S[card.part] or false
-				r:Verdict(card.note:IsShown() == off, ("card %d's not-loaded note %s"):format(i, off and "shown" or "hidden"))
+				-- (No note under the title, 2026-12-07: it pushed the rows down. A
+				-- part off has its title dimmed only.)
+				r:Verdict(card.note == nil and card.off == off, ("card %d: no note, title %s"):format(i,
+					off and "dimmed" or "lit"))
+				if not ns.noRealLayout and card.rows[1] then
+					local gap = card.title:GetBottom() - card.rows[1]:GetTop()
+					r:Verdict(gap >= 0 and gap < 16, ("card %d's first row right under its title (%.1f px)"):format(i, gap))
+				end
 			end
 			for _, pair in ipairs({ { "fade", S.iface }, { "layout", S.layout == "cine" }, { "shoulder", S.shoulder },
 				{ "auto", S.auto }, { "tint", S.tint }, { "letterbox", S.letterbox } }) do

@@ -2480,7 +2480,6 @@ if not ns.isRetail then do
 			"log out.",
 		"All start off. With none on, Visions aren't even loaded from your next login.",
 	}
-	local NOT_LOADED = "Not loaded from your next login"
 	-- A tooltip: the name, then its words. (fn: worked out as the mouse
 	-- comes, they change with the state; it returns the name and the words.)
 	local function Tip(frame, name, text)
@@ -2574,7 +2573,8 @@ if not ns.isRetail then do
 
 	-- A card: its title and its rows, laid out by Lay. No switch of its own
 	-- (the user 2026-12-07): a part's card (Cameras, Atmosphere) with every
-	-- row off has its title dimmed and a note under it, "Not loaded".
+	-- row off has its title dimmed (card.off). (No "Not loaded" note under
+	-- it: it pushed the rows down, and players needn't know, the user 2026-12-07.)
 	local function Card(page, title)
 		local card = CreateFrame("Frame", nil, page, BackdropTemplateMixin and "BackdropTemplate")
 		card:SetWidth(CW)
@@ -2584,9 +2584,6 @@ if not ns.isRetail then do
 		card.title:SetPoint("TOPLEFT", 12, -12)
 		card.title:SetWordWrap(false)
 		card.title:SetWidth(CW - 24)
-		card.note = Text(card, "GameFontHighlightSmall", L[NOT_LOADED], DIM, CW - 24)
-		card.note:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -3)
-		card.note:Hide()
 		card.rows = {}
 		return card
 	end
@@ -2595,7 +2592,7 @@ if not ns.isRetail then do
 	local function Lay(cards)
 		local tallest = 0
 		for _, card in ipairs(cards) do
-			local y = 42 + (card.note and card.note:IsShown() and math.ceil(card.note:GetStringHeight()) + 3 or 0)
+			local y = 42
 			for _, row in ipairs(card.rows) do
 				row:ClearAllPoints()
 				row:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -y)
@@ -2637,9 +2634,8 @@ if not ns.isRetail then do
 		Set("letterbox", S.letterbox, true)
 		for _, v in ipairs(VISION_ROWS) do Set(v.key, S.vis[v.key], true) end
 		for _, card in ipairs(UI.cards1) do
-			local off = card.part and not S[card.part] or false
-			card.note:SetShown(off)
-			Color(card.title, off and DIM or GOLD)
+			card.off = card.part and not S[card.part] or false
+			Color(card.title, card.off and DIM or GOLD)
 		end
 		local shoulder = rows.shoulder
 		if shoulder then
