@@ -136,6 +136,7 @@ local SPECS = {
 		switch = "handleQuality",
 	},
 }
+for part, spec in pairs(SPECS) do spec.part = part end
 local ORDER = { "visions", "cameras", "style", "atmosphere", "qol", "both", "all" }
 
 -- Values as Lua source (the settings handed from one run to the next).
@@ -562,20 +563,17 @@ local function Bases()
 	return bases
 end
 
--- A part's General page's Load box, found by its label.
+-- A part's General page's Load button (its hub's top line's, since
+-- 2026-12-06: ns.LoadPartButton), as that page is opened; nil: none for it.
 local canvases = ns.settingsCanvases or {}
 local function Box(spec)
-	local box
-	local function Walk(frame)
-		for _, child in ipairs(rawget(frame, "_children") or {}) do
-			for _, region in ipairs(rawget(child, "_regions") or {}) do
-				if rawget(region, "_text") == spec.box and child._kind == "CheckButton" then box = child end
-			end
-			Walk(child)
-		end
+	local canvas = canvases[spec.general]
+	if not (canvas and canvas.content and canvas.content.loadPart == spec.part) then return nil end
+	ns.OpenOptions(spec.general)
+	for _, button in ipairs(ns.loadButtons or {}) do
+		if button.part == spec.part then return button end
 	end
-	if canvases[spec.general] then Walk(canvases[spec.general]) end
-	return box
+	return nil
 end
 
 if phase == "on" then
@@ -647,8 +645,7 @@ if phase == "on" then
 			Problem(("no %s box on %s"):format(spec.box, spec.general))
 			ns.SetModuleWanted(part, false)
 		else
-			box:SetChecked(false)
-			box._scripts.OnClick(box)
+			box._scripts.OnClick(box) -- ("Unload <part>")
 			if not (asked and asked:find("Reload now to unload ", 1, true) and asked:find(spec.ask, 1, true)) then
 				Problem(("unticking %s didn't ask to reload: %s"):format(spec.box, tostring(asked)))
 			end
@@ -748,7 +745,7 @@ elseif phase == "off" then
 		-- (A part whose General page goes with it: its box on Settings > Unloaded.)
 		if spec.unloaded then
 			if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
-			local box = ns.unloadedBoxes and ns.unloadedBoxes[part]
+			local box = ns.unloadedButtons and ns.unloadedButtons[part]
 			if not box then Problem(("no %s box on Settings > Unloaded while left out"):format(spec.label)) end
 		elseif not canvases[spec.general] then Problem(spec.general .. " gone while left out") end
 		if not spec.unloaded and not Box(spec) then Problem(("no %s box on %s while left out"):format(spec.box, spec.general)) end

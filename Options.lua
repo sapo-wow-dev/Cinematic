@@ -3723,15 +3723,46 @@ function menu.MakePageBar(parent, box, opts)
 	glass:SetVertexColor(1, 0.82, 0)
 	Tooltip(find, L["Search this page"])
 	bar.find = find
+	-- A part's General page's Load button (ns.LoadPartButton): left of the
+	-- search (its box while open), the same place on every part's page.
+	-- Made the first time one's shown. Cost: per page shown, a field read.
+	local load
+	local function PaintLoad()
+		local content = opts.content and opts.content()
+		local part = content and content.loadPart
+		if not part then
+			if load then load:Hide() end
+			return
+		end
+		if not load then
+			load = ns.MakeLoadButton(parent)
+			bar.load = load
+			-- (Every hub's, the tests': the one up for a part, by ns.ShownLoadButton.)
+			ns.loadButtons = ns.loadButtons or {}
+			ns.loadButtons[#ns.loadButtons + 1] = load
+		end
+		load.part = part
+		ns.PaintLoadButton(load)
+		load:ClearAllPoints()
+		load:SetPoint("RIGHT", find, "LEFT", -6, 0)
+		-- (Away while the search box is open in its place: the box is wide.)
+		load:SetShown(not box:IsShown())
+	end
+	bar.PaintLoad = PaintLoad
+	-- (Also as its hub shows again on the page it had, no repaint of the path
+	-- then: a profile pick may have changed what it says.)
+	parent:HookScript("OnShow", PaintLoad)
 	-- (The star after the page's name (a hub's path) or left of the search.)
 	local function PlaceStar()
+		PaintLoad()
 		local star = box.favoriteStar
 		local last = bar.pageText
+		local right = load and load:IsShown() and load or find -- (what the line stays left of)
 		-- (The page's title line after the star while it's a favorite, else
 		-- after the page's step.)
 		if bar.line and last then
 			bar.line.Place = PlaceStar
-			menu.PlaceTitleLine(bar.line, star and star.on and star or last, box:IsShown() and box or find)
+			menu.PlaceTitleLine(bar.line, star and star.on and star or last, box:IsShown() and box or right)
 		end
 		if not star then return end
 		star:ClearAllPoints()
@@ -3739,7 +3770,7 @@ function menu.MakePageBar(parent, box, opts)
 			star:SetPoint("LEFT", last, "RIGHT", 4, 0)
 			star.placedBy = last -- (the tests')
 		else
-			local edge = box:IsShown() and (box.Left and box.Left.GetLeft and box.Left or box) or find
+			local edge = box:IsShown() and (box.Left and box.Left.GetLeft and box.Left or box) or right
 			star:SetPoint("RIGHT", edge, "LEFT", -6, 0)
 			star.placedBy = edge
 		end
@@ -4955,30 +4986,9 @@ do
 			end
 			ns.PaintPageSwitches()
 		end)
-		-- A part's General page off (Style, Camera, Atmosphere...): its Load box
-		-- on the card too, under the button, so it can be left out while off
-		-- (the user, 2026-11-22: the card hid the page's own box).
-		local load = ns.SkinCheck(CreateFrame("CheckButton", nil, box, "UICheckButtonTemplate"))
-		load:SetSize(24, 24)
-		load.label = load.Text or load.text or load:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-		load.label:ClearAllPoints()
-		load.label:SetPoint("LEFT", load, "RIGHT", 2, 0)
-		load.label:SetFontObject("GameFontHighlight")
-		load:SetScript("OnClick", function(self)
-			if not self.part then return end
-			ns.SetModuleWanted(self.part, self:GetChecked() and true or false)
-			ns.AskModulesReload()
-			ns.PaintPageSwitches()
-		end)
-		load:SetScript("OnEnter", function(self)
-			if not self.tip then return end
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
-			GameTooltip:Show()
-		end)
-		load:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		load:Hide()
-		card.load = load
+		-- (A part's General page off (Style, Camera, Atmosphere...): no Load box
+		-- on the card since 2026-12-06: the top line's Load button stays up over
+		-- it, the one button, the user's "all the same".)
 		card.box = box
 		hub.offCard = card
 		return card
@@ -5063,33 +5073,9 @@ do
 		card.button.switch = box
 		card.button:SetShown(not stuck)
 		local height = math.max(32, card.title:GetStringHeight() + 3 + card.text:GetStringHeight()) + 20
-		-- (Its part's Load box, under the button: LoadPartBox's page.)
-		local loadPart = not game and tile.canvas and tile.canvas.content and tile.canvas.content.loadPart
-		local load = card.load
-		load.part = loadPart and loadPart.part or nil
-		if loadPart then
-			load.label:SetText(loadPart.texts.label)
-			load.tip = loadPart.texts.tip
-			load:SetChecked(ns.ModuleWanted(loadPart.part))
-			load:ClearAllPoints()
-			local labelW = math.ceil(load.label:GetStringWidth() or 80)
-			-- (The button and the box stacked at the top right, the card as tall
-			-- as both: the box sat on the card's bottom edge, 2026-11-22.)
-			card.button:ClearAllPoints()
-			if card.button:IsShown() then
-				card.button:SetPoint("TOPRIGHT", card.box, "TOPRIGHT", -12, -10)
-				load:SetPoint("TOPRIGHT", card.button, "BOTTOMRIGHT", -(labelW + 2), -4)
-				height = math.max(height, 10 + 24 + 4 + 24 + 10)
-			else
-				card.button:SetPoint("RIGHT", -12, 0)
-				load:SetPoint("RIGHT", card.box, "RIGHT", -(labelW + 14), 0)
-			end
-		else
-			card.button:ClearAllPoints()
-			card.button:SetPoint("RIGHT", -12, 0)
-		end
-		load:SetShown(loadPart and true or false)
-		ns.offCardLoad = load -- (/cine debug loadparts: the box as the card shows it)
+		card.button:ClearAllPoints()
+		card.button:SetPoint("RIGHT", -12, 0)
+		ns.offCardBox = card.box -- (the tests': the card as it shows)
 		card.box:SetHeight(height)
 		-- A page split into tabs (HUD, Gamepad, Cursor) keeps them over the
 		-- card, still clickable, so the other tabs' pages are a click away.
@@ -7095,9 +7081,9 @@ local function CreateRevealPanel()
 		mainSettingsTop:SetPoint("TOPLEFT", subHosts[3], "TOPLEFT", -2, 0)
 	end
 
-	-- Unloaded: each left-out part, its Load box (a plain box, as on its
-	-- General page: no Reset or sweep flips it) and what it is. Ticked, the
-	-- one Reload box for every change (ns.AskModulesReload).
+	-- Unloaded: each left-out part, its Load button (as on its General page:
+	-- no Reset or sweep flips it) and what it is. Clicked, the one Reload box
+	-- for every change (ns.AskModulesReload).
 	ns.MakeKeybindsTab(subHosts[4], content)
 	canvas.showKeybinds = function()
 		PickTab(SETTINGS_TAB)
@@ -8564,18 +8550,15 @@ local function CreateEffectsPanel()
 
 	local title = Label(content, "GameFontNormalLarge", L["Visual Effects"])
 	title:SetPoint("TOPLEFT", 16, -16)
-	-- Load Atmosphere (2026-11-22, Modules.lua): unticked, from the next
-	-- reload none of Atmosphere's code runs (the tint, letterbox, edge haze,
-	-- Graphics+ and Cinematic's music). Left out: this page has only its box,
-	-- and the hub's other pages aren't made.
-	local ATMOSPHERE_LOAD = { label = L["Load Atmosphere"],
-		tip = L["Unticked, Atmosphere doesn't load at all (takes a reload)."],
-		off = L["Tick it and reload to bring every Atmosphere page back."],
-		on = L["Turn off to keep Atmosphere from loading at all."] }
+	-- Load Atmosphere (2026-11-22, Modules.lua): its top line's Load button
+	-- (ns.LoadPartButton); left out, from the next reload none of Atmosphere's
+	-- code runs (the tint, letterbox, edge haze, Graphics+ and Cinematic's
+	-- music). Left out: this page has only that, and the hub's other pages
+	-- aren't made.
+	ns.LoadPartButton(content, "atmosphere")
 	if not ns.ModuleLoaded("atmosphere") then
-		local intro = PageIntro(content, title,
+		PageIntro(content, title,
 			L["Atmosphere isn't loaded: no tint, letterbox, haze, Graphics Boost or music runs, and their pages are gone."])
-		canvas.loadAtmosphereBox = ns.LoadPartBox(content, title, intro, "atmosphere", ATMOSPHERE_LOAD)
 		canvas:SetScript("OnShow", PageShown(Refresh, content))
 		canvas:Hide()
 		RegisterSubpage(canvas, "Effects", L["Visual Effects"])
@@ -8586,8 +8569,6 @@ local function CreateEffectsPanel()
 		L["How the game world looks in CineMode: vignette, inn glow and depth of field."])
 
 	local master = VisualEffectsSwitch(content, subtitle)
-	ATMOSPHERE_LOAD.beside = true -- (right of the page's switch, as Load Cameras)
-	canvas.loadAtmosphereBox = ns.LoadPartBox(content, title, subtitle, "atmosphere", ATMOSPHERE_LOAD)
 
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
@@ -9110,16 +9091,14 @@ local function CreateCamerasPanel()
 
 	local title = Label(content, "GameFontNormalLarge", L["General"]) -- (the Camera hub's first page)
 	title:SetPoint("TOPLEFT", 16, -16)
-	-- Load Cameras (2026-11-21, Modules.lua): unticked, from the next reload
-	-- no camera's code runs at all (Camera/: the cameras, scenes, triggers,
-	-- scripts, shots, Shoulder and Skyriding Cam). Left out: this page has
-	-- only its box, and the hub's other pages aren't made.
-	local CAMERA_LOAD = { label = L["Load Cameras"], tip = L["Unticked, Cinematic's cameras don't load at all (takes a reload)."],
-		off = L["Tick it and reload to bring every camera back."],
-		on = L["Turn off to keep the cameras from loading at all."] }
+	-- Load Cameras (2026-11-21, Modules.lua): its top line's Load button
+	-- (ns.LoadPartButton); left out, from the next reload no camera's code
+	-- runs at all (Camera/: the cameras, scenes, triggers, scripts, shots,
+	-- Shoulder and Skyriding Cam). Left out: this page has only that, and the
+	-- hub's other pages aren't made.
+	ns.LoadPartButton(content, "cameras")
 	if not ns.ModuleLoaded("cameras") then
-		local intro = PageIntro(content, title, L["Cameras aren't loaded: none of them run, and their pages are gone."])
-		canvas.loadCamerasBox = ns.LoadPartBox(content, title, intro, "cameras", CAMERA_LOAD)
+		PageIntro(content, title, L["Cameras aren't loaded: none of them run, and their pages are gone."])
 		canvas:SetScript("OnShow", PageShown(Refresh, content))
 		canvas:Hide()
 		RegisterSubpage(canvas, "Cameras")
@@ -9130,8 +9109,6 @@ local function CreateCamerasPanel()
 		L["In the camera modes, the minimap and quest tracker hover times and the buff and chat pop-up " ..
 		"times use their short defaults, so the view clears quickly."])
 	local switch = CameraModesSwitch(content, subtitle)
-	CAMERA_LOAD.beside = true -- (the cameras' icons under the intro)
-	canvas.loadCamerasBox = ns.LoadPartBox(content, title, subtitle, "cameras", CAMERA_LOAD)
 	-- (The cameras' icons, made the first time the page is needed, not at
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md.)
 	do
@@ -11264,13 +11241,11 @@ local function CreateQualityPanel()
 		if ns.RefreshXpLeft then ns.RefreshXpLeft() end
 		if ns.RefreshPanelStrips then ns.RefreshPanelStrips() end
 	end)
-	-- Load Quality of Life (2026-12-05, Modules.lua): unticked, from the next
-	-- reload none of its code runs and its pages and wheels are gone; it's
-	-- loaded again from Cinematic > Settings > Unloaded.
-	canvas.loadQoLBox = ns.LoadPartBox(content, title, subtitle, "qol", {
-		label = L["Load Quality of Life"], tip = L["Unticked, Quality of Life doesn't load at all (takes a reload)."],
-		off = L["Tick it and reload to bring every Quality of Life page and wheel back."],
-		on = L["Turn off to keep Quality of Life from loading at all."], beside = true })
+	-- Load Quality of Life (2026-12-05, Modules.lua): its top line's Load
+	-- button (ns.LoadPartButton); left out, from the next reload none of its
+	-- code runs and its pages and wheels are gone; it's loaded again from
+	-- Cinematic > Settings > Unloaded.
+	ns.LoadPartButton(content, "qol")
 
 	-- (Each page's body below is made the first time the page is needed, not
 	-- at login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
@@ -18497,105 +18472,86 @@ function ns.PageTabsBelow(content, anchor, list, id, linksTab, groupKey, adoptTa
 	return hosts, Pick, Shown, Adopt, links, panel, tabFrames
 end
 
--- A part's Load box (Modules.lua: Visions, Cameras), right of the page
--- title's On/Off switch (the user's pick 2026-11-21): unticked, from the next
--- reload that part's code doesn't run at all. The account's, as the game's
--- AddOns list is: no profile has it. (A plain box, not Check: no page Reset or
--- settings sweep flips it.) Its note under the intro says where it stands;
--- a change asks to reload (Forever: a secure Reload over the popup's button),
--- one popup for every part changed (the user, 2026-11-22: not one each).
--- texts: label, tip, off, on (the note), load, leave (the popup's words for
--- this part: "load Visions", "leave Visions out"); beside:
--- the note right of the box, not under the intro (a page with things there).
--- Returns the box, the note and its refresh (for the page's OnShow).
-function ns.LoadPartBox(content, title, intro, part, texts)
-	content.loadPart = { part = part, texts = texts } -- (the page's off card has the box too: PaintOffCard)
-	local load = ns.SkinCheck(CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate"))
-	load:SetSize(26, 26)
-	-- (That switch is made as the page first shows, so placed again then. Left
-	-- out: no switch, right of the title's "?".)
-	local loadText = load.Text or load.text
-	if not loadText then
-		loadText = load:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-		loadText:SetPoint("LEFT", load, "RIGHT", 2, 0)
-	end
-	loadText:SetFontObject("GameFontHighlight")
-	loadText:SetText(texts.label)
-	Tooltip(load, texts.tip)
-	local loadNote = Label(content, "GameFontHighlightSmall", "")
-	-- A tabbed page (Style > General) drops its header, the title's "?" and
-	-- On/Off with it (ns.DropPageHeader: its tab turns it on and off): the box
-	-- goes at the right end of the tab row instead (the user, 2026-11-22: it sat
-	-- on the Themes tab, anchored to the hidden "?"), its note left of it and
-	-- only while a reload is pending.
-	local function Tabbed()
-		local tabs = content.pageTabs
-		return tabs and tabs.panel and content.pageTitle and content.pageTitle.dropped and tabs or nil
-	end
-	local function PlaceLoad()
-		load:ClearAllPoints()
-		loadNote:ClearAllPoints()
-		local tabs = Tabbed()
-		if tabs then
-			local width = math.ceil(loadText:GetStringWidth() or 80)
-			load:SetPoint("BOTTOMRIGHT", tabs.panel, "TOPRIGHT", -(width + 6), 2)
-			loadNote:SetPoint("RIGHT", load, "LEFT", -8, 0)
-			loadNote:SetWidth(220)
-			loadNote:SetJustifyH("RIGHT")
-			return
-		end
-		-- (Past the switch's palette, if it has one: Visions General's, made a
-		-- frame after the page (MakeHeaderSwitch), 2026-11-24 /cine debug stylelinks.)
-		local link = content.styleLinkIcons and content.styleLinkIcons[1]
-		if link and not link:IsShown() then link = nil end -- (hidden: its page not there)
-		load:SetPoint("LEFT", link or content.pageSwitch or content.pageHelpLast or content.pageHelp or title, "RIGHT", 12, 0)
-		if texts.beside then
-			loadNote:SetPoint("LEFT", loadText, "RIGHT", 12, 0)
-			loadNote:SetWidth(320)
-			-- (In the top line: with the box (in its hub's frame), one line.)
-			if content.pageTitle and content.pageTitle.lifted then
-				if loadNote:GetParent() ~= load then loadNote:SetParent(load) end
-				loadNote:SetWidth(200)
-				loadNote:SetWordWrap(false)
-			end
-		else
-			loadNote:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
-			loadNote:SetWidth(580)
-		end
-		loadNote:SetJustifyH("LEFT")
-	end
-	PlaceLoad()
-	C_Timer.After(0, PlaceLoad) -- (after the switch's palette, made then too: asked first)
-	content:HookScript("OnShow", PlaceLoad) -- (after the switch's own OnShow: hooked later)
-	local LoadState
-	-- (Placed again, its note too, as the title goes into the top line: menu.LiftTitleLine.)
-	content.onTitleLifted = function()
-		PlaceLoad()
-		if LoadState then LoadState() end
-	end
-	function LoadState()
+-- A part's Load button (Modules.lua: Visions, Cameras, Style, Atmosphere,
+-- Quality of Life): one plain button, the same on every part's General page
+-- and on Settings > Unloaded (the user, 2026-12-06: "the load button is not
+-- standard at all... one clean button all the same"; a box till then, by the
+-- switch on one page, on the tab row on another, twice on a third). Its
+-- words say what a click does: "Unload Visions", "Load Visions", or "Undo"
+-- while a click waits for a reload. From the next reload a part left out
+-- runs none of its code. The account's, as the game's AddOns list is: no
+-- profile has it (no page Reset or settings sweep flips it). A click asks
+-- to reload (Forever: a secure Reload over the popup's button), one popup
+-- for every part changed (the user, 2026-11-22: not one each).
+-- Cost: a click, or the page shown: a few SetText calls, no tables.
+do
+	local PART_NAMES = { visions = "Visions", cameras = "Cameras", style = "Style",
+		atmosphere = "Atmosphere", qol = "Quality of Life" }
+	-- Its words, width and tooltip as the part stands now.
+	function ns.PaintLoadButton(button)
+		local part = button.part
+		if not part then return end
 		local wanted, loaded = ns.ModuleWanted(part), ns.ModuleLoaded(part)
-		load:SetChecked(wanted)
+		local name = L[PART_NAMES[part] or part]
+		button.wanted = wanted -- (the tests')
 		if wanted ~= loaded then
-			loadNote:SetText(L["Takes effect after a reload."])
-		elseif Tabbed() or (texts.beside and content.pageTitle and content.pageTitle.lifted) then
-			-- (the tab row, or the top line (2026-12-05, run q504e: it ran under
-			-- the search icon): no room for it, its tooltip says it)
-			loadNote:SetText("")
+			button:SetText(L["Undo"])
+			button.tip = L["Takes effect after a reload."]
+		elseif loaded then
+			button:SetText(L["Unload %s"]:format(name))
+			button.tip = L["From the next reload, none of it runs and its pages are gone."]
 		else
-			loadNote:SetText(loaded and texts.on or texts.off)
+			button:SetText(L["Load %s"]:format(name))
+			button.tip = L["Brings it back after a reload."]
 		end
+		local words = button:GetFontString()
+		local width = words and tonumber(words:GetUnboundedStringWidth()) or 80
+		button:SetWidth(math.max(button.minWidth or 0, math.ceil(width) + 24))
 	end
-	load:SetScript("OnClick", function(self)
-		local wanted = self:GetChecked() and true or false
-		ns.SetModuleWanted(part, wanted)
-		LoadState()
-		-- (Every part whose box differs from what's loaded now, in one question:
-		-- the same box a profile pick shows, Modules.lua.)
-		ns.AskModulesReload()
-	end)
-	content:HookScript("OnShow", LoadState)
-	return load, loadNote, LoadState
+	-- A new Load button on parent (part: set now, or later by its painter).
+	function ns.MakeLoadButton(parent, part)
+		local button = ns.PanelButton(parent)
+		button:SetHeight(22)
+		button.searchSkip = true
+		button.part = part
+		button:SetScript("OnClick", function(self)
+			if not self.part then return end
+			ns.SetModuleWanted(self.part, not ns.ModuleWanted(self.part))
+			ns.PaintLoadButton(self)
+			if self.onPaint then self.onPaint() end
+			-- (Every part whose button differs from what's loaded now, in one
+			-- question: the same box a profile pick shows, Modules.lua.)
+			ns.AskModulesReload()
+			if ns.PaintPageSwitches then ns.PaintPageSwitches() end
+		end)
+		button:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+			GameTooltip:SetText(self:GetText() or "", 1, 0.82, 0)
+			if self.tip then GameTooltip:AddLine(self.tip, 1, 1, 1, true) end
+			GameTooltip:Show()
+		end)
+		button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		if part then ns.PaintLoadButton(button) end
+		return button
+	end
+end
+
+-- The top line's Load button on screen for part, or nil (the tests'). Also
+-- what each one says, for a test's log when none is.
+function ns.ShownLoadButton(part)
+	local seen = {}
+	for _, button in ipairs(ns.loadButtons or {}) do
+		if button:IsVisible() and button.part == part then return button end
+		seen[#seen + 1] = ("%s %s %s"):format(tostring(button.part), button:IsShown() and "shown" or "hidden",
+			button:IsVisible() and "visible" or "not visible")
+	end
+	return nil, table.concat(seen, "; ")
+end
+
+-- Marks a page as its part's General page: its top line's Load button
+-- (menu.MakePageBar's) shows for it, left of the search icon.
+function ns.LoadPartButton(content, part)
+	content.loadPart = part
 end
 
 -- The parts left out now, in ns.PART_HUBS' order: { part, hub, what }
@@ -18618,79 +18574,43 @@ function ns.UnloadedParts()
 end
 
 -- The Cinematic page's Settings > Unloaded tab (2026-12-05): a row for each
--- part left out (ns.UnloadedParts), its Load box and its line. Made once,
--- with the page; the boxes read again as it shows. ns.unloadedBoxes[part]:
--- /cine debug loadparts.
+-- part left out (ns.UnloadedParts), its Load button (ns.MakeLoadButton, the
+-- General pages' own) and its line beside it. Made once, with the page; the
+-- buttons painted again as it shows. ns.unloadedButtons[part]: /cine debug
+-- loadparts.
 function ns.MakeUnloadedTab(host, sections)
-	-- (Each part's box words, its General page's: in here, the file's main
-	-- chunk is near Lua's 200 locals.)
-	local UNLOADED_TEXTS = {
-		visions = { "Load Visions", "Tick it and reload to bring every Vision back." },
-		cameras = { "Load Cameras", "Tick it and reload to bring every camera back." },
-		style = { "Load Style", "Tick it and reload to bring every Style page back." },
-		atmosphere = { "Load Atmosphere", "Tick it and reload to bring every Atmosphere page back." },
-		qol = { "Load Quality of Life", "Tick it and reload to bring every Quality of Life page and wheel back." },
-	}
-	ns.unloadedBoxes = {}
+	ns.unloadedButtons = {}
 	local intro = Label(host, "GameFontHighlightSmall",
 		L["These parts of Cinematic are left out: none of their code runs, and their pages are gone."])
 	intro:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
 	intro:SetWidth(560)
 	intro:SetJustifyH("LEFT")
-	-- (WHAT_IN: each box's line, in under its words. The next box goes back out
-	-- by as much: 2026-12-06 each row stepped 30 px further in.)
-	local WHAT_IN = 30
-	local above, rows = intro, {}
+	-- (Every button as wide as the widest, so the lines beside them line up.)
+	local above, rows, widest = intro, {}, 0
 	for _, section in ipairs(sections) do
 		local part = section.part
-		local texts = part and UNLOADED_TEXTS[part]
-		if texts then
-			local box = ns.SkinCheck(CreateFrame("CheckButton", nil, host, "UICheckButtonTemplate"))
-			box:SetSize(26, 26)
-			box:SetPoint("TOPLEFT", above, "BOTTOMLEFT", above == intro and -4 or -WHAT_IN, above == intro and -14 or -10)
-			box.part = part
-			local text = box.Text or box.text
-			if not text then
-				text = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-				text:SetPoint("LEFT", box, "RIGHT", 2, 0)
-			end
-			text:SetFontObject("GameFontHighlight")
-			text:SetText(L[texts[1]])
-			box.label = text
-			Tooltip(box, L[texts[2]])
+		if part then
+			local button = ns.MakeLoadButton(host, part)
+			button:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, above == intro and -14 or -8)
+			widest = math.max(widest, button:GetWidth() or 0)
 			local what = Label(host, "GameFontDisableSmall", section.what)
-			-- (Just under the box, clear of it: loadparts q4b93 found the line
-			-- 2 px into the box's own rect.)
-			what:SetPoint("TOPLEFT", box, "BOTTOMLEFT", WHAT_IN, -1)
-			local note = Label(host, "GameFontNormalSmall", "")
-			note:SetPoint("LEFT", text, "RIGHT", 12, 0)
-			box.note = note
-			box:SetScript("OnClick", function(self)
-				ns.SetModuleWanted(part, self:GetChecked() and true or false)
-				note:SetText(ns.ModuleWanted(part) ~= ns.ModuleLoaded(part) and L["Takes effect after a reload."] or "")
-				ns.AskModulesReload() -- (one box for every part changed, Modules.lua)
-			end)
-			ns.unloadedBoxes[part] = box
-			rows[#rows + 1] = box
-			above = what
+			what:SetPoint("LEFT", button, "RIGHT", 12, 0)
+			what:SetWidth(400)
+			what:SetJustifyH("LEFT")
+			button.what = what
+			ns.unloadedButtons[part] = button
+			rows[#rows + 1] = button
+			above = button
 		end
 	end
-	-- (As it shows: each box as saved now, a profile pick may have changed it.)
+	for _, button in ipairs(rows) do
+		button.minWidth = widest
+		ns.PaintLoadButton(button)
+	end
+	-- (As it shows: each as saved now, a profile pick may have changed it.)
 	host:HookScript("OnShow", function()
-		for _, box in ipairs(rows) do
-			box:SetChecked(ns.ModuleWanted(box.part))
-			box.note:SetText(ns.ModuleWanted(box.part) ~= ns.ModuleLoaded(box.part) and L["Takes effect after a reload."] or "")
-		end
+		for _, button in ipairs(rows) do ns.PaintLoadButton(button) end
 	end)
-end
-
--- Load Style's box words (Style > General: GeneralStyle.lua's page, or with
--- Style left out the one made here).
-function ns.STYLE_LOAD_TEXTS()
-	return { label = L["Load Style"], tip = L["Unticked, Style doesn't load at all (takes a reload)."],
-		off = L["Tick it and reload to bring every Style page back."],
-		on = L["Turn off to keep Style from loading at all."],
-		load = L["load Style"], leave = L["leave Style out"], beside = true }
 end
 
 -- A hub's pages as cards (StylePages.lua's ns.MakeCardList), each band's
@@ -18948,14 +18868,10 @@ function ns.CreateVisionsGeneralPanel()
 			if content.RefillCards then content.RefillCards() end -- (its cards' dots as they are now)
 		end)
 	end
-	-- Load Visions (2026-11-21, Modules.lua): unticked, from the next reload
-	-- no Vision's code runs at all (Visions/, and Vitals, Death and Teleport
-	-- in Atmosphere/).
-	local load, loadNote, LoadState = ns.LoadPartBox(content, title, intro, "visions", {
-		label = L["Load Visions"], tip = L["Unticked, Visions don't load at all (takes a reload)."],
-		off = L["Tick it and reload to bring every Vision back."],
-		on = L["Turn off to keep Visions from loading at all."] })
-	canvas.loadVisionsBox = load -- (/cine debug loadparts clicks it)
+	-- Load Visions (2026-11-21, Modules.lua): its top line's Load button
+	-- (ns.LoadPartButton); left out, from the next reload no Vision's code
+	-- runs at all (Visions/, and Vitals, Death and Teleport in Atmosphere/).
+	ns.LoadPartButton(content, "visions")
 
 	-- (The cards below are made the first time the page is needed, not at
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
@@ -18972,14 +18888,13 @@ function ns.CreateVisionsGeneralPanel()
 		end
 		cards = ns.HubCards(content, "Visions", "Visions General", 600)
 		if not cards then return end
-		cards:SetPoint("TOPLEFT", loadNote, "BOTTOMLEFT", -4, -12)
+		cards:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", -4, -14)
 		FitContentHeight(content)
 	end
 	content.RefillCards = Fill
 	Fill() -- (made with the page's body, as every hub's General's)
 	canvas:SetScript("OnShow", PageShown(function()
 		Refresh()
-		LoadState()
 		Fill()
 	end, content))
 	end
@@ -25196,7 +25111,7 @@ ns.OnLanguage(function()
 		ns.CreateRaidStylePanel(ns.lowHealthKit)
 		Lap("CreateRaidStylePanel")
 	end
-	-- (Style left out: no General page of its own, its Load box on Settings >
+	-- (Style left out: no General page of its own, its Load button on Settings >
 	-- Unloaded, where Style General asked for goes: 2026-12-06, no Style line.)
 	if ns.CreateGeneralStylePanel then -- (GeneralStyle.lua)
 		ns.CreateGeneralStylePanel(ns.lowHealthKit)

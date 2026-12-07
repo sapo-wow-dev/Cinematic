@@ -1147,7 +1147,7 @@ ns.TestKit.Define({
 				r:Set("plateLayout", false)
 				if ns.PaintPageSwitches then ns.PaintPageSwitches() end
 				r:Sleep(0.3)
-				local box = ns.offCardLoad and ns.offCardLoad:GetParent()
+				local box = ns.offCardBox
 				local card = box and box:GetParent()
 				local lpanel = led and led.holder:GetParent().pageTabs and led.holder:GetParent().pageTabs.panel
 				local cl, pl = card and card:IsVisible() and box:GetLeft(), lpanel and lpanel:GetLeft()

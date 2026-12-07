@@ -280,8 +280,8 @@ end
 -- The one Reload box of ours: every reason a reload is wanted in one box,
 -- never two at once (the user, 2026-11-22: picking Shoulder Cam showed the
 -- parts' box and Edit Mode's layout box together, "should be one popup").
--- The parts whose Load box differs from what's loaded now: from a Load box
--- (Options.lua ns.LoadPartBox) and from picking a profile that leaves parts
+-- The parts whose Load button differs from what's loaded now: from a Load
+-- button (Options.lua ns.MakeLoadButton) and from picking a profile that leaves parts
 -- out (Profiles.lua ns.ProfilePartsPicked), the same words either way ("keep
 -- everything in sync"). Other reasons by key (ns.AskReload: Edit Mode's
 -- layout and its bars, Profiles/Layouts.lua): one alone says its own words,

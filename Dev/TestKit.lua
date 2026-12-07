@@ -1639,21 +1639,37 @@ function Run:Overlaps(frame, root, also)
 		if type(text) == "string" and text ~= "" then return ("%q"):format(text:sub(1, 30)) end
 		return f:GetName() or f:GetObjectType()
 	end
-	local function Walk(f)
+	-- (clip: the nearest scroll frame's box: what's scrolled out of it isn't
+	-- drawn, so covers nothing. loadparts q1580: Style General scrolled down,
+	-- its theme tile's "Gnoll Brute" counted under the top line's button.)
+	local function Clipped(f, clip)
+		if not clip then return false end
+		local l, r, tp, b = Box(f)
+		if not l then return false end
+		-- (Only its part inside the scroll frame is drawn: that part must reach the control.)
+		l, r, tp, b = math.max(l, clip[1]), math.min(r, clip[2]), math.min(tp, clip[3]), math.max(b, clip[4])
+		return not (l < R1 - 1 and r > L1 + 1 and b < T1 - 1 and tp > B1 + 1 and l < r and b < tp)
+	end
+	local function Walk(f, clip)
 		for _, region in ipairs({ f:GetRegions() }) do
 			if not mine[region] and region:GetObjectType() == "FontString" and region:IsVisible()
-				and (region:GetText() or "") ~= "" and Hit(region) then
+				and (region:GetText() or "") ~= "" and Hit(region) and not Clipped(region, clip) then
 				hits[#hits + 1] = "text " .. Name(region)
 			end
 		end
 		for _, child in ipairs({ f:GetChildren() }) do
+			local inner = clip
+			if child:GetObjectType() == "ScrollFrame" then
+				local l, r, tp, b = Box(child)
+				if l then inner = { l, r, tp, b } end
+			end
 			if child:IsVisible() and not mine[child] then
-				if OVERLAP_KINDS[child:GetObjectType()] and Hit(child) then
+				if OVERLAP_KINDS[child:GetObjectType()] and Hit(child) and not Clipped(child, clip) then
 					hits[#hits + 1] = child:GetObjectType():lower() .. " " .. Name(child)
 				end
-				Walk(child)
+				Walk(child, inner)
 			elseif child:IsVisible() and child ~= frame then
-				Walk(child)
+				Walk(child, inner)
 			end
 		end
 	end

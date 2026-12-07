@@ -200,27 +200,15 @@ for _, page in ipairs(NONE) do
 		Check(LinkOf(content, "settings") == nil, page .. ": no gear (nowhere to go back to)")
 	end
 end
--- Visions General's Load Visions box past its palette, not on it (the
--- in-game run's one fail, 2026-11-24: placed by the switch, under the palette).
+-- Visions General's palette there, and its Load button not by it: in the
+-- hub's top line since 2026-12-06 (ns.LoadPartButton; it sat under the
+-- palette 2026-11-24, then was a box by it).
 do
 	local content = Open("Visions General")
-	local canvas = ns.settingsCanvases and ns.settingsCanvases["Visions General"]
 	local palette = LinkOf(content, "style", "Visions Style")
-	local load = canvas and canvas.loadVisionsBox
-	-- (The stand-in keeps no points: where it's put, caught as the page shows again.)
-	local to
-	if load then
-		local SetPoint = load.SetPoint
-		load.SetPoint = function(self, point, rel, ...)
-			if point == "LEFT" then to = rel end
-			return SetPoint(self, point, rel, ...)
-		end
-		local OnShow = content:GetScript("OnShow")
-		if OnShow then pcall(OnShow, content) end
-		load.SetPoint = nil
-	end
-	Check(palette ~= nil and to == palette, "Visions General: Load Visions goes right of the palette (" ..
-		tostring(to and (to == palette and "palette" or to == content.pageSwitch and "switch" or "other")) .. ")")
+	Check(palette ~= nil and content.loadPart == "visions",
+		("Visions General: its palette %s, its part's Load button in the top line (%s)"):format(
+		tostring(palette ~= nil), tostring(content and content.loadPart)))
 end
 -- Every Style hub page is in one of the lists: a new one says where it goes back to.
 -- (Its icons, and each icon's tabs.)

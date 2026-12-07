@@ -95,7 +95,7 @@ if saved == "style" then
 	local leftOut = {}
 	for _, each in ipairs(main and main.leftOut or {}) do leftOut[#leftOut + 1] = each[1] end
 	Check(#leftOut == 1 and leftOut[1] == "Style", "its Style tab taken off: " .. table.concat(leftOut, ", "))
-	Check(ns.unloadedBoxes and ns.unloadedBoxes.style ~= nil, "a Load Style box on Settings > Unloaded")
+	Check(ns.unloadedButtons and ns.unloadedButtons.style ~= nil, "a Load Style button on Settings > Unloaded")
 	local function Picked(page)
 		local picked = 0
 		local show = main and main.showUnloaded
@@ -206,9 +206,9 @@ if leaveOut then
 	Check(#leftOut == 2 and leftOut[1] == "Visions" and leftOut[2] == "Atmosphere",
 		"its Visions and Atmosphere tabs taken off: " .. table.concat(leftOut, ", "))
 	Check(main.showUnloaded ~= nil, "Settings > Unloaded there")
-	local boxes = ns.unloadedBoxes or {}
+	local boxes = ns.unloadedButtons or {}
 	Check(boxes.visions and boxes.atmosphere and boxes.qol and not boxes.style and not boxes.cameras,
-		"a box for Visions, Atmosphere and Quality of Life only")
+		"a Load button for Visions, Atmosphere and Quality of Life only")
 	-- (2026-12-06, the user's shot: each box after the first stepped 30 px in,
 	-- hung under the line above, which is set in. Every box's left, followed
 	-- up its anchors to the tab: one x.)
@@ -222,28 +222,36 @@ if leaveOut then
 		firstX = firstX or x
 		if x ~= firstX then same = false end
 	end
-	Check(same, "every Load box starts at one x: " .. table.concat(xs, ", "))
+	Check(same, "every Load button starts at one x: " .. table.concat(xs, ", "))
+	-- (One width, the widest's: the lines beside them line up, 2026-12-06.)
+	local widths, oneWidth = {}, true
+	for _, part in ipairs({ "visions", "atmosphere", "qol" }) do
+		local w = boxes[part] and boxes[part].minWidth
+		widths[#widths + 1] = ("%s %s"):format(part, tostring(w))
+		if not w or w ~= (boxes.visions and boxes.visions.minWidth) then oneWidth = false end
+	end
+	Check(oneWidth, "every Load button one width: " .. table.concat(widths, ", "))
+	-- (The same button as the General pages' top line: ns.MakeLoadButton.)
 	local box = boxes.visions
 	if box then
 		box:GetParent():GetScript("OnShow")(box:GetParent())
-		Check(box:GetChecked() == false, "Load Visions unticked as saved")
+		Check(box:GetText() == "Load Visions" and box.wanted == false,
+			("says %q as saved (wanted %s)"):format(tostring(box:GetText()), tostring(box.wanted)))
 		local asked = 0
 		local ask = ns.AskModulesReload
 		ns.AskModulesReload = function() asked = asked + 1 end
-		box:SetChecked(true)
 		box:GetScript("OnClick")(box)
-		Check(CinematicDB.loadVisions == true and asked == 1 and box.note:GetText() ~= "",
-			("ticked: saved %s, reload asked %d, note %q"):format(tostring(CinematicDB.loadVisions), asked,
-			tostring(box.note:GetText())))
-		box:SetChecked(false)
+		Check(CinematicDB.loadVisions == true and asked == 1 and box:GetText() == "Undo",
+			("clicked: saved %s, reload asked %d, says %q"):format(tostring(CinematicDB.loadVisions), asked,
+			tostring(box:GetText())))
 		box:GetScript("OnClick")(box)
 		ns.AskModulesReload = ask
-		Check(CinematicDB.loadVisions == false and (box.note:GetText() or "") == "", -- (the stand-in: "" reads back nil)
-			("unticked again: saved %s, note %q"):format(tostring(CinematicDB.loadVisions), tostring(box.note:GetText())))
+		Check(CinematicDB.loadVisions == false and box:GetText() == "Load Visions",
+			("Undo clicked: saved %s, says %q"):format(tostring(CinematicDB.loadVisions), tostring(box:GetText())))
 	end
 	-- Left-out pages asked for: the Cinematic page at Settings > Unloaded.
 	for _, page in ipairs({ "Visions", "Heal Vision", "Visions General", "Tint", "Effects",
-		"Quality of life", "General", "Hunter", "Keyboard Map", "Fishing", "Wheels", "Your wheels" }) do
+		"Quality of life", "General", "Quality Settings", "Hunter", "Keyboard Map", "Fishing", "Wheels", "Your wheels" }) do
 		local picked = 0
 		local show = main.showUnloaded
 		main.showUnloaded = function() picked = picked + 1 show() end
@@ -274,8 +282,8 @@ if leaveOut then
 	Check(#opened == before + 1 and opened[#opened] == (style and style.id), "Style asked for: its own line")
 	Check(ns.HasOptionsPage("Style") == true, "Style reads as a page")
 else
-	Check(#leftOut == 0 and main.showUnloaded == nil and next(ns.unloadedBoxes or {}) == nil,
-		"all loaded: no tab taken off, no Unloaded tab, no boxes")
+	Check(#leftOut == 0 and main.showUnloaded == nil and next(ns.unloadedButtons or {}) == nil,
+		"all loaded: no tab taken off, no Unloaded tab, no Load buttons")
 	Check(#opened == opened0, "nothing opened by the check")
 	local before = #opened
 	ns.OpenOptions("Visions")

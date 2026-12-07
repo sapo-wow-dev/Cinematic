@@ -27,7 +27,7 @@ local ADDON_NAME, ns = ...
 -- run leaves out only the parts not proven yet (a new one: just it, one
 -- reload), /cine debug loadparts full every part (the final test).
 local PARTS = {
-	{ part = "visions", label = "Visions", general = "Visions General", box = "loadVisionsBox",
+	{ part = "visions", label = "Visions", general = "Visions General",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "cardSleepBagOn", why = "visions", row = "visions:loaded",
 		pages = { "Heal Vision", "Damage Vision", "Quest Vision", "Roll Vision", "Duel Vision", "Emote Vision",
 			"Card Vision", "Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style",
@@ -38,11 +38,11 @@ local PARTS = {
 		frames = { "CinematicQuestItemButton", "CinematicQuestTalkClearTarget", ns.isDev and "CinematicRangeHint" or nil },
 		switch = "visionsAll",
 		proven = "loadparts runs 1-5, 2026-11-21/22; Range Vision qf6e7 2026-12-02 (29/29)" },
-	{ part = "cameras", label = "Cameras", general = "Cameras", box = "loadCamerasBox",
+	{ part = "cameras", label = "Cameras", general = "Cameras",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "walkCine", why = "cameras", row = "cameras:loaded",
 		pages = { "Scenes", "Triggers", "Camera Scripts", "My Shots", "Shoulder Cam", "Camera Settings" },
 		frames = { "CinematicCameraWheel", "CinematicShoulderEscapeButton" }, switch = "cameraModes", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks" },
-	{ part = "style", label = "Style", general = "Style General", box = "loadStyleBox",
+	{ part = "style", label = "Style", general = "Style General",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "abSlots",
 		-- (No Style General left out since 2026-12-06: no Style line, its box on
 		-- Settings > Unloaded; the user, "style should not show in the left nav".)
@@ -59,14 +59,14 @@ local PARTS = {
 		staysWithAtmosphere = { "Tint Style", "Letterbox Style", "Weather Style" },
 		frames = { "CinematicSelfText" }, switch = "styleGeneral", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks",
 		recheck = "no Style line with Style left out, the Visions' looks in the Visions hub, the Atmosphere effects' looks in the Atmosphere hub, 2026-12-06" },
-	{ part = "atmosphere", label = "Atmosphere", general = "Effects", box = "loadAtmosphereBox",
+	{ part = "atmosphere", label = "Atmosphere", general = "Effects",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "letterboxOnDiscover", why = "atmosphere", row = "atmosphere:loaded",
 		pages = { "Tint", "Letterbox", "Weather", "Graphics+", "Audio", "Tint Style", "Letterbox Style", "Weather Style" },
 		frames = { "CinematicTint", "CinematicLetterbox", "CinematicFocus" }, switch = "visualEffects", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks" },
 	-- (Quality of Life, 2026-12-05: its helpers, keyboard map, chat copy and
 	-- the wheels. Left out, its whole hub goes, General page too
 	-- (generalGone), and it's no tab on the Cinematic page (noTab).)
-	{ part = "qol", label = "Quality of Life", general = "General", box = "loadQoLBox",
+	{ part = "qol", label = "Quality of Life", general = "General",
 		popup = "CINEMATIC_LOAD_PARTS", setting = "kbNumpad", why = "qol", row = "qol:loaded",
 		pages = { "General", "Fishing", "Hunter", "Druid", "Keyboard Map", "Your wheels", "Menu wheel", "Marker wheel" },
 		frames = { "CinematicMenuWheel", "CinematicMenuWheelButton" }, switch = "handleQuality",
@@ -187,19 +187,20 @@ local function Flip(r, wanted, only)
 	local list = only and PARTS or Active(r)
 	for _, p in ipairs(list) do
 		if not only or only[p.part] then
-			local canvas = ns.settingsCanvases and ns.settingsCanvases[p.general]
-			local box = canvas and canvas[p.box]
-			-- (Left out: its General page has no line now; its box on Settings >
-			-- Unloaded, the one you'd click.)
-			if not ns.ModuleLoaded(p.part) then
+			-- (Its General page's top line Load button, the one you'd click; left
+			-- out, its page has no line now: the one on Settings > Unloaded.)
+			local box
+			if ns.ModuleLoaded(p.part) then
+				ns.OpenOptions(p.general)
+				box = ns.ShownLoadButton(p.part)
+			else
 				if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
-				box = ns.unloadedBoxes and ns.unloadedBoxes[p.part]
+				box = ns.unloadedButtons and ns.unloadedButtons[p.part]
 			end
 			if not box then
-				r:Fail(("no %s box on %s"):format(p.label, ns.ModuleLoaded(p.part) and p.general or "Settings > Unloaded"))
-			else
-				box:SetChecked(wanted)
-				box:GetScript("OnClick")(box)
+				r:Fail(("no %s Load button on %s"):format(p.label, ns.ModuleLoaded(p.part) and p.general or "Settings > Unloaded"))
+			elseif ns.ModuleWanted(p.part) ~= wanted then
+				box:Click()
 				local key = ns.MODULE_KEYS[p.part]
 				r:Verdict(ns.ModuleWanted(p.part) == wanted and (CinematicDB[key] ~= false) == wanted,
 					("the %s box saved it as %s (CinematicDB.%s = %s)"):format(p.label, wanted and "on" or "off", key,
@@ -353,56 +354,92 @@ ns.TestKit.Define({
 			r:Verdict(CinematicDB.moduleDefaults == nil, "no copy of their defaults while they're on")
 		end },
 		-- Each General page as you see it, its part loaded, in both states of
-		-- its switch (the user, 2026-11-22: Load Style sat on the Themes tab, and
-		-- with a page off its off card hid the box; the runs before opened the
-		-- pages with their parts left out only, and IsVisible() said "shown"
-		-- under the card). On: no off card, the page's own box clear (r:Overlaps)
-		-- and inside the page. Off: the off card, its Load box for this part,
-		-- ticked as wanted, clear. A shot of each.
-		{ key = "layout", title = "each General page, loaded, on and off",
-			proven = "loadparts 2026-11-22 14:19: all four on and off, the card's box inside it, 8 shots looked at",
+		-- its switch. Since 2026-12-06 one Load button, the same on every part's
+		-- page (the user: "the load button is not standard at all... one clean
+		-- button all the same"; a box by the switch on Visions, on the tab row on
+		-- Style, twice on Quality of Life, with the off card's). On and off: the
+		-- top line's button shown for this part, "Unload <part>", clear of
+		-- everything (r:Overlaps), at the same spot on every page; off, no box on
+		-- the off card. Then Unload and Undo on Visions' (no reload: back as it
+		-- was, the reload box gone again). A shot of each.
+		{ key = "layout", title = "each General page's Load button, page on and off",
 			run = function(r)
 			local function Hide() if ns.padTestBox then ns.padTestBox:Hide() end end
 			local function Back() if ns.padTestBox then ns.padTestBox:Show() end end
+			local spots = {}
+			local function Check(p, state)
+				local button = ns.ShownLoadButton(p.part)
+				local shown = button ~= nil
+				local want = ("Unload %s"):format(p.label)
+				local text = shown and button:GetText() or "none"
+				local hits = shown and r:Overlaps(button, button:GetParent()) or { "no button shown" }
+				local spot = shown and ("%d,%d"):format(math.floor(button:GetRight() + 0.5), math.floor(button:GetTop() + 0.5)) or "none"
+				spots[#spots + 1] = spot
+				r:Verdict(shown and text == want and #hits == 0,
+					("%s %s: Load button %s, says %q (want %q), at %s, over %s"):format(p.general, state,
+					tostring(shown), text, want, spot, #hits > 0 and table.concat(hits, ", ") or "nothing"))
+			end
 			for _, p in ipairs(PARTS) do
 				if ns.ModuleLoaded(p.part) then
 					r:Set(p.switch, true)
 					if ns.PaintPageSwitches then ns.PaintPageSwitches() end
 					ns.OpenOptions(p.general)
 					r:Sleep(1)
-					local canvas = ns.settingsCanvases and ns.settingsCanvases[p.general]
-					local box = canvas and canvas[p.box]
-					local label = box and (box.Text or box.text)
-					local card = ns.PageOffCardWanted(p.general)
-					local hits = box and box:IsVisible() and r:Overlaps(box, canvas, { label }) or { "no box shown" }
-					local inside = box and canvas and box:GetRight() and canvas:GetRight()
-						and (label and label:GetRight() or box:GetRight()) <= canvas:GetRight() + 1
-					r:Verdict(card == false and #hits == 0 and inside,
-						("%s on: off card %s, its Load box inside the page %s, over %s"):format(p.general, tostring(card),
-						tostring(inside), #hits > 0 and table.concat(hits, ", ") or "nothing"))
+					r:Verdict(ns.PageOffCardWanted(p.general) == false, p.general .. " on: no off card")
+					Check(p, "on")
 					Hide()
 					r:Shot(p.general .. " on, " .. p.label .. " loaded", { behind = _G.SettingsPanel })
 					Back()
-					-- Off: the card over the page, the box on it.
+					if p.generalNoSwitch then
+						r:Log(p.general .. ": no switch on it, no off state to check")
+					else
+					-- Off: the card over the page, the top line's button still up.
 					r:Set(p.switch, false)
 					if ns.PaintPageSwitches then ns.PaintPageSwitches() end
 					ns.OpenOptions(p.general)
 					r:Sleep(1)
-					card = ns.PageOffCardWanted(p.general)
-					local load = ns.offCardLoad
-					local shown = load and load:IsVisible() and load.part == p.part
-					local cardHits = shown and r:Overlaps(load, load:GetParent(), { load.label }) or { "no box on the card" }
-					r:Verdict(card == true and shown and load:GetChecked() == ns.ModuleWanted(p.part) and #cardHits == 0,
-						("%s off: off card %s, its Load box on it %s (%s), ticked %s, over %s"):format(p.general,
-						tostring(card), tostring(shown), tostring(load and load.part), tostring(load and load:GetChecked()),
-						#cardHits > 0 and table.concat(cardHits, ", ") or "nothing"))
+					local cardBox = ns.offCardBox
+					r:Verdict(ns.PageOffCardWanted(p.general) == true and cardBox and cardBox:IsVisible(),
+						p.general .. " off: its off card shown")
+					Check(p, "off")
 					Hide()
 					r:Shot(p.general .. " off, its card", { behind = _G.SettingsPanel })
 					Back()
 					r:Set(p.switch, true)
 					if ns.PaintPageSwitches then ns.PaintPageSwitches() end
+					end
 				else
 					r:Skip(p.label .. " isn't loaded: its page as loaded can't be seen")
+				end
+			end
+			local same = #spots > 0
+			for _, spot in ipairs(spots) do
+				if spot ~= spots[1] then same = false end
+			end
+			r:Verdict(same, "the Load button at the same spot on every General page: " .. table.concat(spots, " "))
+			-- Unload, then Undo, on Visions' page: no reload asked for after.
+			if ns.ModuleLoaded("visions") and ns.ModuleWanted("visions") then
+				ns.OpenOptions("Visions General")
+				r:Sleep(1)
+				local button, seen = ns.ShownLoadButton("visions")
+				if not button then
+					r:Fail(("no Visions Load button to click (Visions General shown %s; the buttons: %s)"):format(
+						tostring(ns.PageOnScreen and ns.PageOnScreen("Visions General")), tostring(seen)))
+				else
+					button:Click()
+					local popup = ns.PopupVisible and ns.PopupVisible(ns.MODULES_RELOAD_POPUP)
+					r:Verdict(not ns.ModuleWanted("visions") and button:GetText() == "Undo" and popup,
+						("Unload Visions clicked: wanted %s, says %q, reload box %s"):format(tostring(ns.ModuleWanted("visions")),
+						tostring(button:GetText()), tostring(popup)))
+					Hide()
+					r:Shot("Visions General after Unload Visions", { behind = _G.SettingsPanel })
+					Back()
+					button:Click()
+					popup = ns.PopupVisible and ns.PopupVisible(ns.MODULES_RELOAD_POPUP)
+					r:Verdict(ns.ModuleWanted("visions") and button:GetText() == "Unload Visions" and not popup
+						and CinematicDB.moduleDefaults == nil,
+						("Undo clicked: wanted %s, says %q, reload box %s, defaults copy %s"):format(tostring(ns.ModuleWanted("visions")),
+						tostring(button:GetText()), tostring(popup), tostring(CinematicDB.moduleDefaults ~= nil)))
 				end
 			end
 		end },
@@ -548,19 +585,21 @@ ns.TestKit.Define({
 					tostring(hub), under))
 				ns.OpenOptions(p.general)
 				r:Sleep(1)
-				local box = ns.unloadedBoxes and ns.unloadedBoxes[p.part]
+				local box = ns.unloadedButtons and ns.unloadedButtons[p.part]
 				local tabShown = false
 				for _, each in ipairs(main and main.leftOut or {}) do
 					if each[1] == hub then tabShown = true end -- (taken off the page's tabs)
 				end
 				if p.noTab then tabShown = true end -- (never a tab there)
-				local hits = box and box:IsVisible() and r:Overlaps(box, main, { box.label, box.note })
-					or { "no box shown" }
+				local hits = box and box:IsVisible() and r:Overlaps(box, main, { box.what })
+					or { "no button shown" }
+				local want = ns.ModuleWanted(p.part) and "Undo" or ("Load %s"):format(p.label)
+				local text = box and box:GetText() or "none"
 				r:Verdict(tabShown and main and main:IsVisible() and box and box:IsVisible()
-					and box:GetChecked() == ns.ModuleWanted(p.part) and #hits == 0,
-					("%s asked for: the Cinematic page shown %s, its %s tab gone %s, Settings > Unloaded's %s box shown %s, ticked %s, over %s"):format(
+					and text == want and #hits == 0,
+					("%s asked for: the Cinematic page shown %s, its %s tab gone %s, Settings > Unloaded's %s button shown %s, says %q (want %q), over %s"):format(
 					p.general, tostring(main and main:IsVisible()), tostring(hub), tostring(tabShown), p.label,
-					tostring(box and box:IsVisible()), tostring(box and box:GetChecked()),
+					tostring(box and box:IsVisible()), text, want,
 					#hits > 0 and table.concat(hits, ", ") or "nothing"))
 				-- (The test's box out of the way for the shot: it covered the page's
 				-- title and intro, loadparts 2026-11-22.)

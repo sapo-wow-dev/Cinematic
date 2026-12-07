@@ -507,10 +507,9 @@ function ns.CreateGeneralStylePanel(kit)
 
 	local switch = kit.PageSwitch(content, "styleGeneral", L["Enable Style"],
 		L["Turns all Style pages on or off."], intro, Changed)
-	-- Load Style (2026-11-22, Modules.lua): right of Enable Style, its note
-	-- beside it (the preview's under the intro). Left out: Options.lua makes
-	-- this page with only the box.
-	canvas.loadStyleBox = ns.LoadPartBox(content, title, intro, "style", ns.STYLE_LOAD_TEXTS())
+	-- Load Style (2026-11-22, Modules.lua): its top line's Load button
+	-- (Options.lua ns.LoadPartButton), as every part's General page.
+	ns.LoadPartButton(content, "style")
 
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
