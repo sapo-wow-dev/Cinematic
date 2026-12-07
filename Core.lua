@@ -19,6 +19,29 @@ ns.RECENT_ALLIES_ON = not ns.isRetail and C_RecentAllies ~= nil and C_RecentAlli
 -- them, this tells them apart where the names differ. (The line sits between
 -- those two numbers: Forever's is below 20000, so that's no test.)
 ns.isClassicEra = not ns.isRetail and GetBuildInfo ~= nil and (select(4, GetBuildInfo()) or 0) < 16000
+-- Players have a first and a last name (WoW Forever: one realm, no realms):
+-- UnitName gives them as name, "realm"; chat, system lines, the guild list
+-- and /targetexact write "First Last". Two players can share a first name,
+-- so a player is known by the whole of it.
+ns.SURNAMES = not ns.isRetail and not ns.isClassicEra
+
+-- A player's name, the one way it's compared everywhere: on Forever
+-- "First Last" (UnitName's two returns, or a name written "First-Last" or
+-- "First Last"); elsewhere the name without its realm, as before. nil for
+-- no name or a secret one. No garbage for a name already in that form.
+function ns.NameKey(name, last)
+	if type(name) ~= "string" or name == "" or (issecretvalue and (issecretvalue(name) or issecretvalue(last))) then
+		return nil
+	end
+	if not ns.SURNAMES then return name:match("^[^%-]+") or name end
+	if type(last) == "string" and last ~= "" then return name .. " " .. last end
+	if name:find("-", 1, true) then return (name:gsub("%-", " ", 1)) end
+	return name
+end
+-- The same for a unit: NameKey(UnitName(unit)).
+function ns.UnitNameKey(unit)
+	return ns.NameKey(UnitName(unit))
+end
 
 BINDING_HEADER_CINEMATIC = "Cinematic"
 -- (Set again once the language is known: see Locales.lua.)

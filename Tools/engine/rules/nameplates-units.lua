@@ -566,6 +566,18 @@ return {
     source = "session: Emote Vision guild card, Tools/offline/emoteguild.lua",
   },
   {
+    id = "forever.chat.emote-author-first-last",
+    area = "units",
+    clients = { "forever" },
+    api = { "CHAT_MSG_TEXT_EMOTE", "UnitName" },
+    when = "always",
+    rule = "CHAT_MSG_TEXT_EMOTE's author is \"First Last\" with a space (\"Sapo Druid\" for your own \"You wave.\"), its 12th argument the GUID. UnitName gives \"Sapo\", \"Druid\". Compare players with ns.NameKey (whole name), never UnitName's first return alone: two players can share a first name.",
+    status = "tested",
+    tested = "2026-12-07",
+    proof = "/cine debug emoteguild names (q78de, DoEmote WAVE none)",
+    source = "test: Dev/EmoteGuildTest.lua",
+  },
+  {
     id = "forever.guild.roster-guid-names",
     area = "units",
     clients = { "forever" },

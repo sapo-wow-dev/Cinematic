@@ -66,7 +66,14 @@ db.minimapRevealIcons = true
 local units = { softenemy = "Skeletal Warder", target = "Peacebloom" }
 C_Item = C_Item or {}
 C_Item.GetItemNameByID = function(id) return id == 2447 and "Peacebloom" or nil end -- (herb names: the server's)
-UnitName = function(unit) return unit == "player" and "Sapo" or units[unit] end
+-- (A player as Forever's UnitName gives them: first, last; "First Last" kept whole.)
+UnitName = function(unit)
+	if unit == "player" then return "Sapo", "Corto" end
+	local name = units[unit]
+	-- (NPCs whole, "Skeletal Warder"; players split.)
+	if name == "Grimtusk Ironhide" then return "Grimtusk", "Ironhide" end
+	return name
+end
 wow.Fire("PLAYER_SOFT_ENEMY_CHANGED")
 Check("target: your soft target is its own kind", ns.NodeKind("Skeletal Warder") == "target",
 	ns.NodeKind("Skeletal Warder"))
@@ -80,10 +87,18 @@ Check("target: the pin you target stays the pin", (function()
 	return ns.NodeKind("Map Pin") == "mappin"
 end)())
 Check("target: a player's mark with a surname", (function()
-	units.softenemy = "Grimtusk"
+	units.softenemy = "Grimtusk Ironhide"
 	wow.Fire("PLAYER_SOFT_ENEMY_CHANGED")
 	return ns.NodeKind("Grimtusk Ironhide") == "target"
 end)())
+-- (Forever, 2026-12-07: matched on the first word, a stranger sharing your
+-- target's first name was "target", and one sharing yours "group".)
+Check("target: a stranger sharing its first name isn't", ns.NodeKind("Grimtusk Stonefist") == "other",
+	ns.NodeKind("Grimtusk Stonefist"))
+wow.Fire("GROUP_ROSTER_UPDATE")
+Check("group: you, by your whole name", ns.NodeKind("Sapo Corto") == "group", ns.NodeKind("Sapo Corto"))
+Check("group: a stranger sharing your first name isn't", ns.NodeKind("Sapo Verde") == "other",
+	ns.NodeKind("Sapo Verde"))
 units.softenemy = nil
 wow.Fire("PLAYER_SOFT_ENEMY_CHANGED")
 Check("target: soft target gone, Other icons again", ns.NodeKind("Skeletal Warder") == "other")

@@ -1023,6 +1023,9 @@ local function IsFromPlayer(author, guid)
 	if type(author) ~= "string" or (issecretvalue and issecretvalue(author)) then
 		return false
 	end
+	-- (Forever: the author is "First Last", or "First-Last"; UnitName's
+	-- first return alone, "First", never matched it.)
+	if ns.SURNAMES then return ns.NameKey(author) == ns.UnitNameKey("player") end
 	local name = UnitName("player")
 	local realm = GetNormalizedRealmName and GetNormalizedRealmName()
 	return author == name or (realm ~= nil and author == name .. "-" .. realm)

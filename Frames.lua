@@ -6299,7 +6299,10 @@ do
 			if (name or unit == "target") and ns.IsEnemyUnit(unit) and not ns.Flag(UnitIsDeadOrGhost(unit)) then
 				if not name then return true end
 				local short, full = UnitName(unit), _G.GetUnitName and _G.GetUnitName(unit, true)
-				if (Plain(short, "string") and short == name) or (Plain(full, "string") and full == name) then
+				-- (Forever: SENT may name a player "First Last", or "First-Last";
+				-- UnitName's first return is "First" alone. By the whole name.)
+				if (Plain(short, "string") and short == name) or (Plain(full, "string") and full == name)
+					or (ns.SURNAMES and ns.UnitNameKey(unit) == ns.NameKey(name)) then
 					return true
 				end
 			end

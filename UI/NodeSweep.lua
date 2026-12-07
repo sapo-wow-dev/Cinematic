@@ -115,15 +115,17 @@ local function ReadLists()
 		units[#units + 1] = raid and ("raid" .. i) or ("party" .. i)
 		units[#units + 1] = raid and ("raidpet" .. i) or ("partypet" .. i)
 	end
+	-- (By the whole name, ns.NameKey: Forever's "Sapo Corto", as the minimap
+	-- writes it. "Sapo" alone made any "Sapo Anything" a group dot.)
 	for _, unit in ipairs(units) do
-		local name = Plain(UnitName(unit))
+		local name = ns.UnitNameKey(unit)
 		if name then groupNames[name] = true end
 	end
 	-- (The raid roster too, in case a unit's name comes back secret.)
 	if raid and GetRaidRosterInfo then
 		for i = 1, GetNumGroupMembers() do
 			local ok, name = pcall(GetRaidRosterInfo, i)
-			name = ok and Plain(name)
+			name = ok and ns.NameKey(Plain(name))
 			if name then groupNames[name] = true end
 		end
 	end
@@ -142,9 +144,13 @@ local TARGET_UNITS = { "target", "softenemy", "softfriend" }
 local function ReadTargets()
 	targetsChanged = false
 	wipe(targetNames)
+	-- (The first name as before, for the mark's width; on Forever the whole
+	-- "First Last" too, which NodeKind matches a dot's name on.)
 	for _, unit in ipairs(TARGET_UNITS) do
 		local name = Plain(UnitName(unit))
 		if name then targetNames[name] = true end
+		local whole = ns.SURNAMES and ns.UnitNameKey(unit)
+		if whole and whole ~= name then targetNames[whole] = true end
 	end
 end
 -- (A secret dot whose width is your target's name: the cursor sweep's name
@@ -235,9 +241,10 @@ end
 function ns.NodeKind(name)
 	if listsChanged then ReadLists() end
 	if herbsMissing then LoadHerbNames() end
-	-- (Forever's players have a surname: "Sapo Corto" on the minimap, just
-	-- "Sapo" from UnitName.)
-	if groupNames[name] or groupNames[name:match("^(%S+) ") or ""] then return "group" end
+	-- (Forever's players have a surname: "Sapo Corto" on the minimap, and the
+	-- lists keep it (ns.NameKey), so only the whole name matches: a stranger
+	-- sharing a first name isn't your group or your target.)
+	if groupNames[name] then return "group" end
 	-- (Under a quest area's title, its objectives: "- 0/12 Kobold Laborer slain", tested.)
 	if name:sub(1, 2) == "- " then return "line" end
 	local done = questTitles[name]
@@ -256,7 +263,7 @@ function ns.NodeKind(name)
 	-- it was without the target kind. Dev only, never saved.)
 	if ns.devTargetKindOff then return "other" end
 	local targets = TargetNames()
-	if targets[name] or targets[name:match("^(%S+) ") or ""] then return "target" end
+	if targets[name] then return "target" end
 	return "other"
 end
 

@@ -3669,9 +3669,14 @@ end
 -- the distance it was going back to is kept (db.sceneZoomBack) and gone to
 -- as you come back in, if the camera's still where the scene left it and
 -- it's the same character.
+-- (By GUID, one per character on every client: "Name-Realm" was "Lilith-"
+-- on Forever, no realm name there, so two of your characters sharing a
+-- first name got each other's. A distance kept before 2026-12-07 is
+-- dropped once.)
 function zoomer.Me()
-	local name, realm = UnitName("player"), _G.GetRealmName and _G.GetRealmName() or ""
-	return type(name) == "string" and (name .. "-" .. tostring(realm)) or nil
+	local guid = UnitGUID("player")
+	if issecretvalue and issecretvalue(guid) then return nil end
+	return type(guid) == "string" and guid or nil
 end
 watcher:SetScript("OnEvent", function(_, event)
 	if event == "PLAYER_LOGIN" then
@@ -3680,7 +3685,7 @@ watcher:SetScript("OnEvent", function(_, event)
 		if back then
 			ns.db.sceneZoomBack = nil
 			C_Timer.After(1.5, function()
-				if back.who == zoomer.Me() and not run and math.abs(Zoom() - back.at) < 1.5
+				if back.who and back.who == zoomer.Me() and not run and math.abs(Zoom() - back.at) < 1.5
 					and not (ns.Setting and ns.Setting("loginZoom")) then
 					ns.Log("zoom", ("a scene was cut off by logging out: back to %.1f yards"):format(back.to))
 					zoomer.SnapBy(back.to - Zoom())

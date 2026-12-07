@@ -1796,11 +1796,11 @@ do
 	local WINNER = DuelPattern(DUEL_WINNER or "%1$s has defeated %2$s in a duel")
 	local FLED = DuelPattern(DUEL_FLED or "%1$s has fled from %2$s in a duel")
 
-	-- A name from the duel line as UnitName gives it: no realm, and on WoW
-	-- Forever no surname ("Unholy Might" is Unholy). Names have no spaces.
-	local function ShortName(name)
-		return name and name:match("^[^%-%s]+")
-	end
+	-- A name from the duel line, as every duel table keys it (ns.NameKey): no
+	-- realm, and on WoW Forever with the surname ("Unholy Might"). (It kept
+	-- only "Unholy" till 2026-12-07: a stranger sharing your first name
+	-- dueling near you gave you the Duel card.)
+	local ShortName = ns.NameKey
 
 	-- The names a line catches, by argument: { [1] = ..., [2] = ... }.
 	local function Catch(text, format)
@@ -1858,7 +1858,7 @@ do
 		duels.ended[winner], duels.ended[loser] = now, now
 		duels.scanAt = 0
 		-- (Your own: the Duel card's result.)
-		local me = ShortName(UnitName("player"))
+		local me = ns.UnitNameKey("player")
 		if winner == me then
 			duels.MyCard("won", loser, fled)
 			if ns.EmoteVisionDuel then ns.EmoteVisionDuel("won", loser) end -- (EmoteVision.lua)
@@ -1952,7 +1952,7 @@ do
 		hooksecurefunc("StartDuel", function(unit)
 			Log("StartDuel", unit)
 			local name = unit
-			if type(unit) == "string" and Ask(UnitExists, unit) then name = UnitName(unit) end
+			if type(unit) == "string" and Ask(UnitExists, unit) then name = ns.UnitNameKey(unit) end
 			Challenge("ask", name)
 		end)
 	end
@@ -2036,7 +2036,7 @@ do
 			return false
 		end
 		local target = unit .. "target"
-		local targetName = Ask(UnitExists, target) and UnitName(target)
+		local targetName = Ask(UnitExists, target) and ns.UnitNameKey(target)
 		return Known(targetName) and targetName == name and Ask(UnitCanAttack, unit, target)
 	end
 
@@ -2128,7 +2128,7 @@ do
 		end
 		-- (Pretend duels' made-up ones, where there's no real one.)
 		if not best and duels.test then
-			local name = UnitName(unit)
+			local name = ns.UnitNameKey(unit)
 			for _, pair in pairs(duels.pairs) do
 				local cc = pair.test and pair.test.cc
 				if cc and Known(name) and cc.victim == name and cc.aura.expirationTime > GetTime() then
@@ -2277,8 +2277,7 @@ do
 			local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
 			if unit and Ask(UnitIsPlayer, unit) and Ask(UnitIsFriend, "player", unit)
 				and not Ask(UnitIsUnit, unit, "player") then
-				local name = UnitName(unit)
-				name = Known(name) and name or nil
+				local name = ns.UnitNameKey(unit) -- (nil when secret)
 				if name then
 					byName[name] = { plate = plate, unit = unit }
 				end
@@ -2763,8 +2762,8 @@ do
 		-- (The name only while a duel's info is kept: each plate coming read it
 		-- for nothing in a city, /perf 2026-12-06.)
 		if not (duels.watching and next(duels.infoByName)) and not (ns.perfOld and ns.perfOld.plateReads) then return end
-		local name = unit and UnitName(unit)
-		local info = Known(name) and name and duels.watching and duels.infoByName[name]
+		local name = unit and ns.UnitNameKey(unit)
+		local info = name and duels.watching and duels.infoByName[name]
 		if info then
 			duels.shown[plate], duels.keyOf[plate] = info, name
 			ShowOverlay(plate, info)

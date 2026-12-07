@@ -2,13 +2,18 @@
 -- player only when the game's UnitIsInMyGuild says so AND they are on your
 -- guild list (Forever, 2026-12-07: the game said yes to Lilith Hexenveil, a
 -- Horde player near an Alliance one; the list's only Lilith was Lilith Landon).
--- Offline: Tools/offline/emoteguild.lua. Hands off, one step, needs a guild:
+-- Offline: Tools/offline/emoteguild.lua, forevernames.lua. Hands off, two steps, needs a guild:
 --   1 list   your guild list as the game gives it: members, how many come
 --            with a GUID (GetGuildRosterInfo's 17th), how names are written;
 --            you found on it by GUID or by "First Last" (PASS/FAIL); the
 --            check says yes for you (PASS/FAIL); every player on a nameplate
 --            the game calls your guild's but the list doesn't (the Lilith
 --            case), with their faction, logged
+--   2 names  your name as the game writes it: UnitName's two returns, your
+--            own wave's emote line author (it's you by the whole name:
+--            PASS/FAIL), the friend list's first name, the minimap's group
+--            list (you by "First Last", not a stranger sharing your first
+--            name: PASS/FAIL)
 -- Into CinematicDB.emoteGuildTestLog. Dev copy only.
 local _, ns = ...
 
@@ -72,6 +77,50 @@ ns.TestKit.Define({
 				end
 			end
 			r:Log(("player plates: %d; game says guild but not on the list: %d"):format(seen, wrong))
+		end },
+		-- (2026-12-07: players known by the whole name, ns.NameKey. How the
+		-- game writes your name where it's compared: your own emote line's
+		-- author (Chat's own-line check, Emote Vision), the friend list, the
+		-- minimap's group list.)
+		{ key = "names", title = "your name as the game writes it", handsOff = true, seconds = 6, run = function(r)
+			local first, last = UnitName("player")
+			first, last = Plain(first), Plain(last)
+			local key = ns.UnitNameKey("player")
+			r:Log(("UnitName(player): %q, %q; key %q; SURNAMES %s"):format(tostring(first), tostring(last),
+				tostring(key), tostring(ns.SURNAMES)))
+			-- Your own emote at no one: its line's author, as chat gives it.
+			local heard
+			local ear = CreateFrame("Frame")
+			ear:RegisterEvent("CHAT_MSG_TEXT_EMOTE")
+			ear:SetScript("OnEvent", function(_, _, text, author, ...)
+				if not heard then heard = { text = Plain(text), author = Plain(author), guid = Plain((select(10, ...))) } end
+			end)
+			local ok, err = pcall(DoEmote, "WAVE", "none")
+			r:Log("DoEmote(WAVE, none): " .. (ok and "ok" or tostring(err)))
+			r:Sleep(2)
+			ear:UnregisterAllEvents()
+			if heard then
+				r:Log(("own emote line: %q by author %q, guid %s"):format(tostring(heard.text), tostring(heard.author),
+					tostring(heard.guid)))
+				r:Verdict(ns.NameKey(heard.author) == key, ("own emote author %q is you by the whole name (%q)"):format(
+					tostring(heard.author), tostring(key)))
+			else
+				r:Fail("no CHAT_MSG_TEXT_EMOTE for your own wave in 2 s")
+			end
+			-- The friend list's names.
+			local n = C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetNumFriends() or 0
+			local info = n > 0 and C_FriendList.GetFriendInfoByIndex and C_FriendList.GetFriendInfoByIndex(1)
+			r:Log(("friends: %d; first as given: %q"):format(n, tostring(info and Plain(info.name))))
+			-- The minimap's group list: you by your whole name.
+			if ns.NodeKind and key then
+				r:Verdict(ns.NodeKind(key) == "group", ("minimap: a dot named %q is your group (%s)"):format(key,
+					tostring(ns.NodeKind(key))))
+				if first and last then
+					local stranger = first .. " Zzyzx"
+					r:Verdict(ns.NodeKind(stranger) ~= "group", ("minimap: %q isn't (%s)"):format(stranger,
+						tostring(ns.NodeKind(stranger))))
+				end
+			end
 		end },
 	},
 })

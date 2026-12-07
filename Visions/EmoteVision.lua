@@ -585,10 +585,15 @@ end
 -- (By name: "Name" or, from another realm, "Name-Realm".)
 local function UnitFor(guid, name)
 	if not guid and not name then return nil end
+	-- (Forever: by the whole "First Last", however it came: "Lilith" alone
+	-- matched any Lilith near you, and "Lilith Hexenveil" matched no one.
+	-- Only for a name with no GUID: a res, a summon, a duel.)
+	local key = not guid and ns.SURNAMES and ns.NameKey(name)
 	local function Is(unit)
 		local each = Plain(UnitGUID(unit))
 		if guid then return each == guid end
 		if not each then return false end
+		if key then return ns.UnitNameKey(unit) == key end
 		local own, realm = UnitName(unit)
 		own, realm = Plain(own), Plain(realm)
 		return own == name or (type(own) == "string" and type(realm) == "string" and realm ~= ""
@@ -1045,9 +1050,11 @@ function nameLink.Aim(button)
 	local first, rest = full:match("^([^%-]+)%-(.+)$")
 	local lines = {}
 	if first then
+		-- ("First Last" last, so it wins when it finds them: "First" alone
+		-- can find another player with that first name.)
 		lines[1] = "/targetexact " .. first
-		lines[2] = "/targetexact " .. first .. " " .. rest
-		lines[3] = "/targetexact " .. full
+		lines[2] = "/targetexact " .. full
+		lines[3] = "/targetexact " .. first .. " " .. rest
 	else
 		lines[1] = "/targetexact " .. full
 	end
@@ -2071,6 +2078,9 @@ local function FireFor(kind, name, guid, line, extra)
 	-- last one where a realm would be; elsewhere it's another realm's. A
 	-- guildie seen on a plate came as just "Xiao", and the Target button's
 	-- /targetexact found no one. The button tries "Xiao Last" from this.)
+	-- (Forever names that came whole, "First Last" (a duel line, maybe chat),
+	-- kept as "First-Last" like the rest: the surname was added a second time.)
+	if ns.SURNAMES and type(name) == "string" and name:find(" ", 1, true) then name = name:gsub(" ", "-", 1) end
 	if unit and type(name) == "string" and not name:find("-", 1, true) then
 		local _, realm = UnitName(unit)
 		realm = Plain(realm)
@@ -2504,7 +2514,7 @@ local function Achieved(text, author, guid)
 	text, author, guid = Plain(text), Plain(author), Plain(guid)
 	if type(text) ~= "string" or type(author) ~= "string" then return end
 	if guid and guid == Plain(UnitGUID("player")) then return end
-	if Short(author) == Short(Plain(UnitName("player"))) then return end
+	if ns.NameKey(author) == ns.UnitNameKey("player") then return end
 	local what = text:match("%[(.-)%]") or L["an achievement"]
 	FireFor("Achievement", author, guid, L["earned %s"]:format(what))
 end
@@ -2612,7 +2622,8 @@ local function LookingBack()
 	if ns.Flag(UnitInParty("target")) or ns.Flag(UnitInRaid("target")) then return end
 	if nameLink.InGuild("target", guid) then return end
 	if not ns.Flag(UnitIsUnit("targettarget", "player")) then return end
-	if ns.emoteLately.Emoted(guid,Short(Plain(UnitName("target")))) then return end
+	-- (The whole name: on Forever "Lilith" found your wave at another Lilith.)
+	if ns.emoteLately.Emoted(guid, ns.UnitNameKey("target")) then return end
 	return guid
 end
 local function WatchGaze()
