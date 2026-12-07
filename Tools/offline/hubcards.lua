@@ -476,6 +476,63 @@ if main and main.PickTab then
 		Check(not ns.PageSwitchOff("Heal Vision"), "Cinematic > Visions: CineMode turns it on again")
 		db.outsideCineHeal = was
 	end
+	-- Unit Frames' Off / On (2026-12-07, the user: "cant off disable all these
+	-- rules?"): its card flips its three tabs' switches (Unit frames, Cast bar,
+	-- Highlight), not the HUD's; On puts back just the ones that were on.
+	local uiTab
+	for i, section in ipairs(main.hubSections) do
+		if section[1] == "UI Manager" then uiTab = i end
+	end
+	if uiTab then main.PickTab(uiTab) end
+	local unitCard
+	for _, card in ipairs(uiTab and main.hubLists[uiTab] and main.hubLists[uiTab].cards or {}) do
+		if card.entry.label == L["Unit Frames"] then unitCard = card end
+	end
+	local KEYS = { "showInUnits", "showInPlayerCast", "showInHighlight" }
+	Check(unitCard and unitCard.control and unitCard.control.choices[1]:IsShown()
+		and unitCard.control.choices[2]:IsShown(), "Cinematic > Interface: Unit Frames' card has Off and On")
+	Check(unitCard and #ns.PageSwitchKeys(unitCard.entry.open) == 3,
+		"Cinematic > Interface: Unit Frames' card goes by its three tabs' switches")
+	if unitCard and unitCard.control then
+		local db = ns.GetDB()
+		local was = {}
+		for _, key in ipairs(KEYS) do was[key] = db[key] end
+		local hudWas = db.handleFrames
+		local function Keys()
+			local list = {}
+			for _, key in ipairs(KEYS) do list[#list + 1] = key .. "=" .. tostring(db[key] ~= false) end
+			return table.concat(list, " ")
+		end
+		local choices = unitCard.control.choices
+		local list = main.hubLists[uiTab]
+		-- (Held: the HUD's frames switch off, Off picked and greyed, a click does nothing.)
+		db.handleFrames = false
+		for _, key in ipairs(KEYS) do db[key] = true end
+		list.Refresh()
+		choices[2]:GetScript("OnClick")(choices[2])
+		Check(unitCard.control.entry.held and choices[1]:IsShown() and db.showInUnits == true,
+			"Cinematic > Interface: Unit Frames held with the HUD's frames off, Off shown, a click no change")
+		db.handleFrames = true
+		db.showInHighlight = false -- (one off before: On must leave it off)
+		list.Refresh()
+		choices[1]:GetScript("OnClick")(choices[1])
+		Check(db.showInUnits == false and db.showInPlayerCast == false and db.showInHighlight == false
+			and db.handleFrames == true, "Cinematic > Interface: Unit Frames Off turns all three off, the HUD's left: " .. Keys())
+		Check(unitCard.control.entry and not unitCard.control.entry.on and choices[1].label:GetText() == L["Off"],
+			"Cinematic > Interface: Unit Frames' card painted Off")
+		choices[2]:GetScript("OnClick")(choices[2])
+		Check(db.showInUnits ~= false and db.showInPlayerCast ~= false and db.showInHighlight == false,
+			"Cinematic > Interface: Unit Frames On puts back the two that were on, Highlight left off: " .. Keys())
+		-- (None kept, Off then On from all off by their tabs: all three on.)
+		for _, key in ipairs(KEYS) do db[key] = false end
+		choices[2]:GetScript("OnClick")(choices[2])
+		Check(db.showInUnits ~= false and db.showInPlayerCast ~= false and db.showInHighlight ~= false,
+			"Cinematic > Interface: Unit Frames On with none kept turns all three on: " .. Keys())
+		for _, key in ipairs(KEYS) do db[key] = was[key] end
+		db.handleFrames = hudWas
+		list.Refresh()
+		if db.groupKept then db.groupKept[unitCard.entry.open] = nil end
+	end
 	-- A hub tab's right-click: all its pages off, then all on again.
 	if visionsTab and main.hubFlip then
 		local entries = Carded(main.hubLists[visionsTab])

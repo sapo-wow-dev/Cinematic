@@ -45,7 +45,7 @@ local BOX_STEPS = 5 -- wheel steps a number box moves in a visual run
 local QUIET = { log = true, sweepLog = true, sweepPending = true, pageTimes = true, pageTimesOn = true,
 	-- (The test kit's own records of the run: Dev/TestKit.lua.)
 	sweepPrevLog = true, sweepUndo = true, sweepResume = true,
-	sectionsOpen = true, selfTest = true, profiles = true, hubLastTab = true, hubKept = true,
+	sectionsOpen = true, selfTest = true, profiles = true, hubLastTab = true, hubKept = true, groupKept = true,
 	-- (Counters and debug lists that grow as you play: 2026-11-17's first run.)
 	slashUsage = true, chatCamDebug = true, smartFindLooks = true,
 	-- (The game settings Cinematic holds now and what they were: its own

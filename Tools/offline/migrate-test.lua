@@ -46,7 +46,7 @@ end
 -- settings. (Keys that are logs and per-session state left out, as there.)
 local QUIET = { log = true, sweepLog = true, sweepPending = true, prerelease = true, prereleaseLog = true,
 	selfTest = true, pageTimes = true, profiler = true, slashUsage = true, savedCVars = true, profiles = true,
-	hubLastTab = true, hubKept = true, sectionsOpen = true, chatCamDebug = true, smartFindLooks = true }
+	hubLastTab = true, hubKept = true, groupKept = true, sectionsOpen = true, chatCamDebug = true, smartFindLooks = true }
 local function Copy(value)
 	if type(value) ~= "table" then return value end
 	local result = {}

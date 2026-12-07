@@ -591,6 +591,99 @@ local function CardGaps(holder, root)
 	Walk(root)
 	return above and above / s, aboveWhat, below and below / s, belowWhat
 end
+-- Unit Frames' card on the Cinematic page's Interface tab (2026-12-07, the
+-- user: "cant off disable all these rules?"): Off and On of its own, over its
+-- three tabs' switches (Unit frames, Cast bar, Highlight), the HUD's left.
+-- Off: CineMode leaves the player frame alone (CineMode on, out of a fight);
+-- On: Cinematic has it again, and Highlight (off before) stays off.
+local function UnitCard(r)
+	if not (ns.OpenOptions and ns.settingsCanvases and ns.ShowInSectionOn) then
+		return r:Skip("the Cinematic page's code isn't there (reload?)")
+	end
+	local KEYS = { "showInUnits", "showInPlayerCast", "showInHighlight" }
+	local db = ns.GetDB()
+	r:Set("handleFrames", true)
+	r:Set("showInUnits", true)
+	r:Set("showInPlayerCast", true)
+	r:Set("showInHighlight", false) -- (off before: On must leave it off)
+	r:Set("groupKept", nil)
+	local function Keys()
+		local list = {}
+		for _, key in ipairs(KEYS) do list[#list + 1] = key .. "=" .. tostring(db[key] ~= false) end
+		return table.concat(list, " ")
+	end
+	local card, list
+	local function Open()
+		ns.OpenOptions("CineMode")
+		r:Sleep(0.5)
+		local main = ns.settingsCanvases.CineMode
+		for i, section in ipairs(main and main.hubSections or {}) do
+			if section[1] == "UI Manager" and main.PickTab then
+				main.PickTab(i)
+				list = main.hubLists[i]
+			end
+		end
+		r:Sleep(0.5)
+		card = nil
+		for _, each in ipairs(list and list.cards or {}) do
+			if each.entry.label == ns.L["Unit Frames"] then card = each end
+		end
+		if list then list.Refresh() end
+		return card and card.control
+	end
+	local function Choices()
+		local shown = {}
+		for _, choice in ipairs(card.control.choices) do
+			if choice:IsShown() then shown[#shown + 1] = choice.label:GetText() .. (choice:GetAlpha() < 0.9 and " (grey)" or "") end
+		end
+		return table.concat(shown, ", ")
+	end
+	if not Open() then return r:Fail("no Unit Frames card with buttons on the Cinematic page's Interface tab") end
+	r:Verdict(card.control.choices[1]:IsShown() and card.control.choices[2]:IsShown() and card.control.choices[1]:GetAlpha() > 0.9,
+		"Unit Frames' card has Off and On, both clickable: " .. Choices())
+	if _G.GameTooltip then _G.GameTooltip:Hide() end
+	r:Shot("Interface tab: Unit Frames' Off and On", { behind = _G.SettingsPanel })
+	-- (Off, as a click on it.)
+	local off = card.control.choices[1]
+	off:GetScript("OnClick")(off, "LeftButton")
+	r:Verdict(db.showInUnits == false and db.showInPlayerCast == false and db.showInHighlight == false
+		and db.handleFrames == true, "Off: its three tabs' switches off, the HUD's on: " .. Keys())
+	r:Verdict(not card.control.entry.on, "Off: the card painted Off: " .. Choices())
+	r:Shot("Unit Frames' card Off", { behind = _G.SettingsPanel })
+	ns.TestKit.CloseSettings()
+	r.cineAllowed = true
+	if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+		_G.Cinematic_ToggleCineMode()
+		r:Log("CineMode turned ON by the test")
+	end
+	r:Sleep(2)
+	local alphaOff = _G.PlayerFrame and _G.PlayerFrame:GetEffectiveAlpha() or -1
+	r:Verdict(not ns.ShowInSectionOn("player") and alphaOff > 0.9 and _G.PlayerFrame:IsVisible(),
+		("Off, CineMode on: the player frame left alone (section %s, shown %s, alpha %.2f)"):format(
+			tostring(ns.ShowInSectionOn("player")), tostring(_G.PlayerFrame and _G.PlayerFrame:IsVisible()), alphaOff))
+	r:Shot("CineMode on, Unit Frames off: the player frame", { behind = _G.PlayerFrame })
+	if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+	-- (On: just the two that were on.)
+	if not Open() then
+		r.cineAllowed = nil
+		return r:Fail("the Unit Frames card gone on opening the page again")
+	end
+	local on = card.control.choices[2]
+	on:GetScript("OnClick")(on, "LeftButton")
+	r:Verdict(db.showInUnits ~= false and db.showInPlayerCast ~= false and db.showInHighlight == false,
+		"On: Unit frames and Cast bar back on, Highlight (off before) left off: " .. Keys())
+	r:Verdict(card.control.entry.on, "On: the card painted On: " .. Choices())
+	ns.TestKit.CloseSettings()
+	if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+	r:Sleep(2)
+	local alphaOn = _G.PlayerFrame and _G.PlayerFrame:GetEffectiveAlpha() or -1
+	r:Verdict(ns.ShowInSectionOn("player"),
+		("On, CineMode on: Cinematic has the player frame again (its row's rule decides: alpha %.2f, %.2f while off)"):format(
+			alphaOn, alphaOff))
+	r:Shot("CineMode on, Unit Frames on: the player frame", { behind = _G.PlayerFrame })
+	if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+	r.cineAllowed = nil
+end
 local function HubCards(r)
 	if not (ns.OpenOptions and ns.HubCards and ns.settingsCanvases) then
 		return r:Skip("the hub cards' code isn't there (reload?)")
@@ -1470,6 +1563,8 @@ ns.TestKit.Define({
 			end },
 		{ key = "hubcards", title = "the Cinematic page, every hub's General and every band's: cards one a row, no holes",
 			handsOff = true, run = HubCards },
+		{ key = "unitcard", title = "Unit Frames' card: Off and On flip its three tabs' switches, CineMode on",
+			handsOff = true, run = UnitCard },
 		{ key = "cameratabs", title = "Camera: General has the automatic cameras and Special Cams, Advanced the rest",
 			handsOff = true, run = CameraTabs },
 		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Addons fold open in the left list, arrows on open lines only",

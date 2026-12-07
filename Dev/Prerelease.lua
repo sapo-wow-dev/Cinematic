@@ -29,7 +29,7 @@ local KEEP_RUNS = 6 -- runs kept per client and kind
 -- Saved settings that aren't settings: left out of before/after compares.
 local QUIET = { log = true, sweepLog = true, sweepPending = true, prerelease = true, prereleaseLog = true,
 	selfTest = true, pageTimes = true, profiler = true, slashUsage = true, savedCVars = true, profiles = true,
-	hubLastTab = true, hubKept = true, sectionsOpen = true, chatCamDebug = true, smartFindLooks = true }
+	hubLastTab = true, hubKept = true, groupKept = true, sectionsOpen = true, chatCamDebug = true, smartFindLooks = true }
 
 local run
 

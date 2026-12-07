@@ -5769,10 +5769,22 @@ do
 	function ns.FlipPageSwitch(name)
 		local tile = byName[name]
 		if tile and tile.groupSwitches then
+			-- (Off: the ones that were on kept, db.groupKept[name]; on, just
+			-- those back, or all of them with none kept. As ns.CascadeHub.)
 			local on = GroupOn(tile)
+			local db = ns.GetDB()
+			db.groupKept = db.groupKept or {}
+			local kept = db.groupKept[name]
+			if on then kept = {} end
 			for _, switch in ipairs(tile.groupSwitches) do
-				if (SwitchState(switch) and true or false) == on then FlipSwitch(switch) end
+				local now = SwitchState(switch) and true or false
+				if on then
+					if now then kept[switch.key] = true FlipSwitch(switch) end
+				elseif not now and (not kept or kept[switch.key]) then
+					FlipSwitch(switch)
+				end
 			end
+			db.groupKept[name] = on and kept or nil
 			return
 		end
 		local switch = tile and TileSwitch(tile, true)
@@ -6107,9 +6119,24 @@ do
 				for _, tile in ipairs(hub.tiles or {}) do
 					local own = TileSwitch(tile, true)
 					local switch = own or TileSwitch(tile)
-					local entry = StateOf(switch)
-					-- (No switch of its own, a HUD section: shows the HUD's, flipped there.)
-					if switch and not own then entry.fixed, entry.shared = true, true end
+					local entry
+					if tile.groupSwitches and #tile.groupSwitches > 0 then
+						-- (Its tabs' switches together, Unit Frames' Unit frames, Cast
+						-- bar and Highlight: its card's Off and On flip them all,
+						-- ns.FlipPageSwitch; on while any is. The HUD's till 2026-12-07,
+						-- no Off: the user's "cant off disable all these rules?")
+						local held = true
+						for _, each in ipairs(tile.groupSwitches) do
+							local _, eachHeld = SwitchState(each)
+							if not eachHeld then held = false end
+						end
+						entry = { hasSwitch = true, on = GroupOn(tile), held = held, fixed = held, group = true }
+						switch = nil
+					else
+						entry = StateOf(switch)
+						-- (No switch of its own, a HUD section: shows the HUD's, flipped there.)
+						if switch and not own then entry.fixed, entry.shared = true, true end
+					end
 					local content = tile.resetContent or (tile.canvas and tile.canvas.content)
 					entry.name, entry.label = tile.english, L[tile.label or tile.english]
 					entry.icon = tile.icon and tile.icon:GetTexture()
