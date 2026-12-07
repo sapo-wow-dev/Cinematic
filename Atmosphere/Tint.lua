@@ -1452,6 +1452,13 @@ ns.DaySweep = function(seconds, onStop, quiet)
 	tintDirty = true
 	return true
 end
+-- While the day sweep runs: the stop it's on (its title) and the clock time
+-- it shows, in minutes (the welcome window's Tint demo readout). nil otherwise.
+ns.DaySweepStop = function()
+	if not daySweep then return nil end
+	local index, minutes = DaySweepNow()
+	return daySweep.stops[index][1], minutes
+end
 -- Phase name at a given hour, for labelling the preview choices.
 ns.GetTimeOfDayPhaseAt = function(hour)
 	local minutes = hour * 60

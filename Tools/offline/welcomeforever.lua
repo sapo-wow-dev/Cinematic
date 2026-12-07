@@ -123,7 +123,8 @@ do
 	Check("new: Shoulder Cam's tooltip says Cameras goes with both off",
 		(select(2, W.Rows().shoulder.Tip())):find("Cameras isn't even loaded", 1, true) ~= nil)
 	-- (Where the names sit: in game, welcomewin step 1; the stand-in keeps no points.)
-	Check("new: Layout has no play button", W.Rows().layout.play == nil)
+	-- (Its outlines demo since 2026-12-07: the user asked for one with it off.)
+	Check("new: Layout has its play button", W.Rows().layout.play ~= nil)
 	Check("new: Auto-hide UI has its play button", W.Rows().fade.play ~= nil)
 	local shoulderRow = W.Rows().shoulder
 	Check("new: Shoulder Cam's words ask to agree (not agreed yet)",
@@ -472,6 +473,58 @@ do
 		new and new:GetName())
 	Check("demo: the old one closed for it", not old:IsShown())
 	Check("demo: ns.AfterWelcome is the old window's", ns.AfterWelcome(function() end) == false)
+end
+
+-- plays: every demo does something with its setting on and off (the user
+-- 2026-12-07): the Letterbox with its bars up starts them out (then back in
+-- by a timer), down starts them in; Auto-hide UI in CineMode starts with the
+-- UI shown, out of it faded; Layout's play button outlines its five spots;
+-- the Tint demo's notice has its readout.
+do
+	print("== plays")
+	local ns = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true })
+	ns.ShowWelcomeNew()
+	local window = ns.WelcomeForever.Window()
+	ns.LetterboxUp = function() return true end
+	ns.ShowMe("bars", window, true)
+	Check("plays: bars up: the demo starts them out", ns.effectsDemo and ns.effectsDemo.letterbox == false)
+	ns.StopShowMe()
+	Check("plays: ... and stopped, no demo effects", ns.effectsDemo == nil)
+	ns.LetterboxUp = function() return false end
+	ns.ShowMe("bars", window, true)
+	Check("plays: bars down: the demo brings them in", ns.effectsDemo and ns.effectsDemo.letterbox == true)
+	ns.AnyFramePageOn = function() return true end
+	ns.lastCinematic = false
+	ns.StopShowMe()
+	ns.ShowMe("bars", window, true)
+	Check("plays: the Letterbox demo fades the UI meanwhile", ns.fadeDemo == true, ns.fadeDemo)
+	ns.StopShowMe()
+	Check("plays: ... and it's back at its stop", ns.fadeDemo == nil)
+	ns.AnyFramePageOn = function() return true end
+	ns.lastCinematic = true
+	ns.ShowMe("fadeUI", window, true)
+	Check("plays: CineMode on: Auto-hide UI's demo shows the UI first", ns.fadeDemo == "show", ns.fadeDemo)
+	ns.StopShowMe()
+	Check("plays: ... cleared at its stop", ns.fadeDemo == nil)
+	ns.lastCinematic = false
+	ns.ShowMe("fadeUI", window, true)
+	Check("plays: CineMode off: it fades the UI", ns.fadeDemo == true, ns.fadeDemo)
+	ns.StopShowMe()
+	local layout = ns.WelcomeForever.Rows().layout
+	Check("plays: Layout has its play button", layout and layout.play ~= nil)
+	if layout and layout.play then
+		layout.play:Click()
+		local g = ns.LayoutGhost and ns.LayoutGhost()
+		Check("plays: Layout's demo: its outlines shown", ns.ShowMeRunning("layout") and g and g:IsShown()
+			and g.bar1 and g.bar3 and g.menu and g.bags)
+		ns.StopShowMe()
+		Check("plays: ... gone at its stop", g and not g:IsShown())
+	end
+	local tint = ns.WelcomeForever.Rows().tint
+	tint.play:Click()
+	local notice = ns.WelcomeForever.Notice()
+	Check("plays: the Tint demo's notice has its readout", notice and notice.tint and notice.tint:IsShown())
+	ns.StopShowMe()
 end
 
 do

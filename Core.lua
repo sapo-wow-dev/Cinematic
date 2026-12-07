@@ -4591,7 +4591,8 @@ end
 -- tick keeps its quiet pace. It held the full pace the whole move before.
 function framesPass.MouseProbe(p)
 	local pass = framesPass
-	local fadeOn = ns.lastCinematic or ns.previewRows ~= nil or ns.layoutFadeUntil ~= nil or ns.fadeDemo == true
+	local fadeOn = (ns.lastCinematic and ns.fadeDemo ~= "show") or ns.previewRows ~= nil or ns.layoutFadeUntil ~= nil
+		or ns.fadeDemo == true
 	if not (fadeOn and pass.fadeOn and pass.x and ns.HoverProbe) then return true end
 	if p.x == pass.x and p.y == pass.y then return false end
 	pass.probedAt = p.readAt
@@ -5566,8 +5567,10 @@ local function OnUpdate(_, elapsed)
 	-- nothing new since (CineMode, a fight, the mouse, a key down), every
 	-- other tick only, the skipped tick's time added to the next (a profile
 	-- showed it the tick's biggest part).
-	-- (The welcome window's Fading UI demo: the frames as in CineMode, ShowMe.lua.)
-	local fadeOn = cinematic or ns.previewRows ~= nil or ns.layoutFadeUntil ~= nil or ns.fadeDemo == true
+	-- (The welcome window's Fading UI demo: the frames as in CineMode, ShowMe.lua;
+	-- "show": as out of it, the UI CineMode had hidden back a moment.)
+	local fadeOn = (cinematic and ns.fadeDemo ~= "show") or ns.previewRows ~= nil or ns.layoutFadeUntil ~= nil
+		or ns.fadeDemo == true
 	local fight = idleTick.Fight()
 	-- (Out of CineMode the mouse only matters over a unit frame with parts
 	-- hidden, Unit Frames page: they come up under it. Where it matters, ns.Pace's

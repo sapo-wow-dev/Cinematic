@@ -14,6 +14,9 @@
 --               CineMode, the bars come up over the whole UI (a shot); back on
 --   5 play      a play button: its demo plays, the Playing notice with Stop,
 --               Stop ends it (PASS/FAIL, a shot)
+--   5b demos    each demo shows something, its setting on or off: Layout's
+--               outlines, the Letterbox's bars down (in) and up (out, back),
+--               the Tint's readout, Auto-hide UI in CineMode (back, faded again)
 --   6 vision    a Vision's switch writes the setting on your own profile
 --               (never a built-in one), then back
 --   7 shoulder  the Shoulder Cam waits for its agreement till the window
@@ -98,6 +101,26 @@ local function Click(r, button, what)
 	button:Click()
 	r:Log("clicked " .. what)
 	return true
+end
+
+-- How many of the frames Cinematic looks after are faded right out (alpha
+-- 0), and how many it looks after. (Run qddff: in CineMode some stay up by
+-- their rows, the minimap..., so "all faded" never came and the fade demo's
+-- back-and-faded-again went unchecked.)
+local function Faded()
+	local n, all = 0, 0
+	for _, entry in ipairs(ns.managed or {}) do
+		all = all + 1
+		if (entry.alpha or 1) <= 0 then n = n + 1 end
+	end
+	return n, all
+end
+-- What the letterbox bars cover now, top + bottom, in UIParent's units (as
+-- drawn: Letterbox.lua's ns.letterboxCover). Run qddff: ns.LetterboxUp says
+-- wanted, the shots couldn't tell thin bars from none.
+local function Cover()
+	local c = ns.letterboxCover or {}
+	return (c.top or 0) + (c.bottom or 0)
 end
 
 -- Up to `seconds` for fn to come true (hands off).
@@ -256,10 +279,11 @@ ns.TestKit.Define({
 			if ns.noRealLayout then
 				r:Log("where the names sit: in game only (the stand-in places every frame alike)")
 			elseif layoutRow then
-				-- (No play button, but lined up with Auto-hide UI's name above.)
+				-- (Its play button since 2026-12-07, its outlines demo: lined up with
+				-- Auto-hide UI's name above.)
 				local dx = layoutRow.name:GetLeft() - Row("fade").name:GetLeft()
-				r:Verdict(layoutRow.play == nil and math.abs(dx) < 1,
-					("Layout's name lined up with Auto-hide UI's (%.1f)"):format(dx))
+				r:Verdict(layoutRow.play ~= nil and math.abs(dx) < 1,
+					("Layout has its play button, its name lined up with Auto-hide UI's (%.1f)"):format(dx))
 			end
 			if not ns.noRealLayout then
 				local fadeRow = Row("fade")
@@ -395,6 +419,161 @@ ns.TestKit.Define({
 			local off = Within(r, 3, function() return not ns.ShowMeRunning("tint") end)
 			r:Verdict(off, "Stop ended it")
 			r:Verdict(not (notice and notice:IsShown()), "the notice gone")
+		end },
+		-- (The user 2026-12-07: "make sure something happens when something is
+		-- both on and off". Each demo in both states: Layout's outlines, the
+		-- Letterbox with its bars down then up, the Tint's readout, Auto-hide
+		-- UI with CineMode's UI hidden already.)
+		{ key = "demos", title = "every demo shows something, on or off", handsOff = true, run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if W().Page() ~= 1 then W().ShowPage(1) end
+			local real = not ns.noRealLayout
+			local notice = function() return W().Notice() end
+			local function Stop(key)
+				local n = notice()
+				if n and n.stop and n:IsShown() then Click(r, n.stop, "Stop") end
+				local off = Within(r, 3, function() return not ns.ShowMeRunning(key) end)
+				r:Verdict(off, key .. ": Stop ended it")
+			end
+			-- Layout: where it puts the bars, menu and bags, outlined.
+			local row = Row("layout")
+			if not row then
+				r:Log("no Layout row (no Edit Mode layouts here)")
+			elseif not row.play then
+				r:Fail("Layout has no play button")
+			else
+				Click(r, row.play, "Cinematic layout's play button")
+				r:Verdict(ns.ShowMeRunning("layout"), "layout: its demo playing")
+				local g = ns.LayoutGhost and ns.LayoutGhost()
+				local boxes = g and { g.bar1, g.bar2, g.bar3, g.menu, g.bags } or {}
+				local shown = 0
+				for _, b in ipairs(boxes) do if b:IsVisible() then shown = shown + 1 end end
+				r:Verdict(shown == 5, ("layout: its five outlines shown (%d)"):format(shown))
+				if real and shown == 5 then
+					local mid = (g.bar1:GetLeft() + g.bar3:GetRight()) / 2
+					local screen = (g:GetLeft() + g:GetRight()) / 2
+					r:Verdict(math.abs(mid - screen) < 2, ("layout: bars 1-3 centered (%.1f off)"):format(mid - screen))
+					r:Verdict(math.abs(g.menu:GetRight() - g:GetRight()) < 4 and g.menu:GetBottom() - g:GetBottom() < 4,
+						"layout: the menu in the bottom right corner")
+					r:Verdict(g.bags:GetBottom() >= g.menu:GetTop(), "layout: the bags over the menu")
+					r:Log(("layout: bar 1 %.0f x %.0f, menu %.0f x %.0f, bags %.0f x %.0f"):format(g.bar1:GetWidth(),
+						g.bar1:GetHeight(), g.menu:GetWidth(), g.menu:GetHeight(), g.bags:GetWidth(), g.bags:GetHeight()))
+				end
+				r:Shot("the layout demo's outlines")
+				Stop("layout")
+				r:Verdict(not (g and g:IsShown()), "layout: the outlines gone")
+			end
+			-- Letterbox: the bars down (come in), then up already (out and back).
+			local lb = Row("letterbox")
+			local why = ns.ShowMeBlocked("bars", true)
+			if not (lb and lb.play) or why then
+				r:Log("letterbox demo: can't play here: " .. tostring(why))
+			else
+				for _, up in ipairs({ false, true }) do
+					local state = up and "bars up" or "bars down"
+					r:Set("outsideCineLetterbox", up)
+					if up then r:Set("letterbox", true) end
+					if ns.RefreshOutsideCine then ns.RefreshOutsideCine(true) end
+					ns.letterboxDirty = true
+					local was = Within(r, 4, function() return ns.LetterboxUp() == up end)
+					r:Log(("%s before: up %s"):format(state, tostring(ns.LetterboxUp())))
+					if real and not was then r:Fail(state .. ": the bars didn't get there first") end
+					local wasUp = ns.LetterboxUp()
+					Click(r, lb.play, "Letterbox's play button (" .. state .. ")")
+					local opening = ns.effectsDemo and ns.effectsDemo.letterbox
+					r:Verdict(ns.ShowMeRunning("bars") and opening == not wasUp,
+						("%s: it starts with the bars %s"):format(state, opening and "in" or "out"))
+					if real and was then
+						-- (By what's drawn, not wanted: run qddff's shots couldn't tell.)
+						local before = Cover()
+						r:Log(("%s: the bars cover %.1f now"):format(state, before))
+						if up then
+							r:Verdict(before >= 2, ("%s: drawn up before it starts (%.1f)"):format(state, before))
+							local out, t1 = Within(r, 3, function() return Cover() < 1 end)
+							r:Verdict(out, ("%s: they slid out, drawn %.1f (%.2f s)"):format(state, Cover(), t1))
+							r:Shot("letterbox demo: out")
+							local back, t2 = Within(r, 4, function() return Cover() >= before - 1 end)
+							r:Verdict(back, ("%s: and back in, drawn %.1f (%.2f s more)"):format(state, Cover(), t2))
+						else
+							local came, t1 = Within(r, 3, function() return Cover() >= 2 end)
+							r:Verdict(came, ("%s: they came in, drawn %.1f (%.2f s)"):format(state, Cover(), t1))
+						end
+						-- (The UI faded meanwhile, so the bars show: run qa64c's thin
+						-- bars sat behind the action bars. Up to 3 s for its fade: run
+						-- q2c89 read it 0.25 s in, the bars quicker than the UI.)
+						local all = select(2, Faded())
+						local gone, t4 = Within(r, 3, function() return Faded() >= all / 2 end)
+						r:Verdict(gone, ("%s: the UI faded meanwhile (%d of %d, %.2f s)"):format(state, Faded(), all, t4))
+						r:Shot("letterbox demo: " .. state)
+					end
+					Stop("bars")
+					if real then
+						local back, t3 = Within(r, 4, function() return Faded() < select(2, Faded()) / 2 end)
+						r:Verdict(back, ("%s: the UI back after (%d faded, %.2f s)"):format(state, Faded(), t3))
+					end
+				end
+				r:Set("outsideCineLetterbox", false)
+				if ns.RefreshOutsideCine then ns.RefreshOutsideCine(true) end
+			end
+			-- Tint: the readout under the notice, its time of day and strength.
+			local tint = Row("tint")
+			why = ns.ShowMeBlocked("tint", true)
+			if not (tint and tint.play) or why then
+				r:Log("tint demo: can't play here: " .. tostring(why))
+			else
+				Click(r, tint.play, "Tint's play button")
+				r:Sleep(1)
+				local n = notice()
+				local box = n and n.tint
+				r:Verdict(box and box:IsVisible(), "tint: the readout under the notice")
+				local text = box and Text(box.text) or ""
+				r:Verdict(text:find("%d%%") ~= nil, "tint: it reads the strength: " .. text)
+				r:Verdict(ns.DaySweepStop and ns.DaySweepStop() ~= nil and text:find(":", 1, true) ~= nil,
+					"tint: and the time of day")
+				local first = text
+				r:Sleep(4)
+				text = box and Text(box.text) or ""
+				r:Verdict(text ~= first or not real, ("tint: it moves with the sweep (%s, then %s)"):format(first, text))
+				r:Shot("the tint demo's readout")
+				Stop("tint")
+				r:Verdict(not (box and box:IsVisible()), "tint: the readout gone with the notice")
+			end
+			-- Auto-hide UI, CineMode on: its UI hidden already, so it comes back, then fades again.
+			local fade = Row("fade")
+			why = ns.ShowMeBlocked("fadeUI", true)
+			if not (fade and fade.play) or why then
+				r:Log("fade demo: can't play here: " .. tostring(why))
+			elseif not (ns.ProfileChosen() and ns.AnyFramePageOn and ns.AnyFramePageOn()) then
+				r:Log("fade demo: nothing looked after on this profile (the whole UI fades instead)")
+			else
+				r.def.cineMode = true
+				if not ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+				local cine = Within(r, 6, function() return ns.lastCinematic end)
+				-- (By how many frames are faded out: some stay up in CineMode by
+				-- their rows, so "all faded" never comes, run qddff.)
+				r:Sleep(2.5)
+				local hidden, all = Faded()
+				r:Log(("CineMode %s: %d of %d frames faded out; still up: %s"):format(tostring(cine), hidden, all,
+					tostring(ns.NotFadedList and ns.NotFadedList())))
+				Click(r, fade.play, "Auto-hide UI's play button (CineMode on)")
+				r:Verdict(ns.fadeDemo == (cine and "show" or true), "fade: shown first with CineMode on (fadeDemo "
+					.. tostring(ns.fadeDemo) .. ")")
+				if real and cine and hidden > 0 then
+					local back, t1 = Within(r, 2.5, function() return Faded() <= hidden / 2 end)
+					r:Verdict(back, ("fade: the UI came back, %d faded out now (%.2f s)"):format(Faded(), t1))
+					r:Shot("fade demo: the UI back in CineMode")
+					local again, t2 = Within(r, 6, function() return ns.fadeDemo == nil and Faded() >= hidden end)
+					r:Verdict(again, ("fade: and faded away again, %d faded out (%.2f s more)"):format(Faded(), t2))
+					r:Shot("fade demo: faded again")
+				elseif real then
+					r:Fail("fade: CineMode faded nothing to start from")
+				end
+				Stop("fadeUI")
+				r:Verdict(ns.fadeDemo == nil, "fade: fadeDemo cleared")
+				if ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+				r.def.cineMode = nil
+			end
 		end },
 		{ key = "vision", title = "a Vision's switch, on your own profile", handsOff = true, proven = "qa949: written on My setup, saved, back", run = function(r)
 			local row = Row("heal")

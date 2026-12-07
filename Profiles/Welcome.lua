@@ -2680,6 +2680,58 @@ if not ns.isRetail then do
 		if padLeave and UI.window and not UI.window:IsShown() then PadLeave() end
 	end)
 
+	-- The Tint demo's readout under the notice: a swatch of the color drawn
+	-- now (Tint.lua's ns.tintDrawn), the time of day the sweep is on and the
+	-- tint's strength (the user 2026-12-07: "some box showing the tint
+	-- value"). Cost: its OnUpdate runs only while it shows (the Tint demo's
+	-- ~13 seconds), a text set at most 10 times a second, only on a change.
+	local function TintReadout(n)
+		local r = n.tint
+		if not r then
+			r = CreateFrame("Frame", nil, n, BackdropTemplateMixin and "BackdropTemplate")
+			r:SetPoint("TOP", n, "BOTTOM", 0, -6)
+			r:SetHeight(30)
+			Flat(r, BG, EDGE)
+			r.swatch = r:CreateTexture(nil, "ARTWORK")
+			r.swatch:SetSize(18, 18)
+			r.swatch:SetPoint("LEFT", 8, 0)
+			r.swatch:SetColorTexture(1, 1, 1)
+			r.text = Text(r, "GameFontHighlight", "", WHITE)
+			r.text:SetPoint("LEFT", r.swatch, "RIGHT", 8, 0)
+			r.wait = 0
+			r.Fill = function(self, elapsed)
+				self.wait = self.wait - elapsed
+				if self.wait > 0 then return end
+				self.wait = 0.1
+				local d = ns.tintDrawn
+				if d and not d.none and d.r then
+					-- (Its hue at full strength: drawn at 40% it read white, run qddff.)
+					local k = 1 / math.max(d.strength or 1, 0.15)
+					self.swatch:SetColorTexture(math.max(0, 1 - (1 - d.r) * k), math.max(0, 1 - (1 - d.g) * k),
+						math.max(0, 1 - (1 - d.b) * k))
+				else
+					self.swatch:SetColorTexture(0.5, 0.5, 0.5)
+				end
+				-- (Not "ns.DaySweepStop and ns.DaySweepStop()": an and keeps only the first value.)
+				local stop, minutes
+				if ns.DaySweepStop then stop, minutes = ns.DaySweepStop() end
+				local pct = d and not d.none and math.floor((d.strength or 0) * 100 + 0.5) or 0
+				local key = (stop or "") .. "|" .. math.floor((minutes or 0) / 10) .. "|" .. pct
+				if key == self.said then return end
+				self.said = key
+				local clock = minutes and ("%d:%02d"):format(math.floor(minutes / 60), math.floor(minutes % 60)) or ""
+				self.text:SetText(stop and L["%s, %s   Tint %d%%"]:format(L[stop], clock, pct) or L["Tint %d%%"]:format(pct))
+				self:SetWidth(8 + 18 + 8 + self.text:GetStringWidth() + 12)
+			end
+			r:SetScript("OnUpdate", r.Fill)
+			n.tint = r
+		end
+		-- (Filled at once: not a blank box till its first frame.)
+		r.said, r.wait = nil, 0
+		r:Fill(0)
+		r:Show()
+	end
+
 	-- The notice at the top of the screen while a demo plays: its name and
 	-- Stop. Not a child of UIParent: the Fading UI demo fades all of that.
 	local function UpdatePlaying()
@@ -2690,7 +2742,10 @@ if not ns.isRetail then do
 			if row.play then row.play:Update() end
 		end
 		if not (name and UI.window and UI.window:IsShown()) then
-			if UI.notice then UI.notice:Hide() end
+			if UI.notice then
+				UI.notice:Hide()
+				if UI.notice.tint then UI.notice.tint:Hide() end
+			end
 			return
 		end
 		local n = UI.notice
@@ -2710,6 +2765,11 @@ if not ns.isRetail then do
 		n.title:SetText(L["Playing %s"]:format("|cffffd100" .. name .. "|r"))
 		n:SetSize(n.title:GetStringWidth() + 14 + 12 + 72 + 10, 40)
 		n:Show()
+		if key == "tint" then
+			TintReadout(n)
+		elseif n.tint then
+			n.tint:Hide()
+		end
 	end
 
 	local function ShowPage(n)
@@ -2828,7 +2888,8 @@ if not ns.isRetail then do
 				tip = "Your UI fades away between fights and comes back when you need it: a fight, a quest, a look " ..
 					"with the mouse. Cinematic looks after your nameplates, tooltips, chat, minimap, buffs and quest " ..
 					"tracker too: each shows when it matters. Off: your UI stays as the game has it."},
-			{ key = "layout", label = "Cinematic layout", layout = true,
+			-- (Its demo outlines where it puts things, on or off: ShowMe.lua.)
+			{ key = "layout", label = "Cinematic layout", layout = true, demo = "layout",
 				tip = "Cinematic's own Edit Mode layout: action bars centered along the bottom, menus in the corner. " ..
 					"With the Shoulder Cam, your resources sit under you and slide along with you. Off: your own " ..
 					"layout, and with the Shoulder Cam your personal resource display comes on and up in fights." },

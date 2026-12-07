@@ -35,6 +35,7 @@ local ALL_EFFECTS = { letterbox = true, tint = true, vignette = true, weather = 
 -- (and stopped as one starts, before the lock: UIParent's alpha put back).
 local FADE_HOLD = 5   -- seconds from the start until the UI comes back
 local WHOLE_FADE = 0.8 -- seconds the whole UI takes to fade, each way
+local SHOW_HOLD = 3    -- with CineMode's UI hidden already: seconds it's back before fading again
 local fadeFrame = CreateFrame("Frame")
 local fade -- { startAt, whole, window, ignored, alpha, back }
 
@@ -74,8 +75,10 @@ end
 
 -- hold: seconds until the UI comes back (FADE_HOLD). keep: frames of ours on
 -- UIParent kept out of the whole UI's fade, as the window is (Death Vision's
--- screen, which the fade took with the rest).
-local function StartFade(window, hold, keep)
+-- screen, which the fade took with the rest). flip: the Auto-hide UI demo's,
+-- the UI shown and faded again when CineMode has it hidden already (Death
+-- Vision's keeps it hidden).
+local function StartFade(window, hold, keep, flip)
 	StopFade()
 	local whole = not ns.ProfileChosen() or not (ns.AnyFramePageOn and ns.AnyFramePageOn())
 	-- (the window kept out of the whole UI's fade: a client without the call, none)
@@ -92,7 +95,13 @@ local function StartFade(window, hold, keep)
 			end
 		end
 	else
-		ns.fadeDemo = true
+		-- (CineMode on, the UI hidden already: fading it showed nothing, the
+		-- user 2026-12-07. Then the other way: back as out of CineMode for
+		-- SHOW_HOLD, then CineMode fades it away again, its own fade times.)
+		local hidden = flip and ns.lastCinematic and true or false
+		if hidden then fade.hold = SHOW_HOLD end
+		fade.shown = hidden
+		ns.fadeDemo = hidden and "show" or true
 		ns.framesWake = "fade demo"
 		if ns.WakeTickLook then ns.WakeTickLook("fade demo") end -- (the tick's full pace, ns.Pace)
 	end
@@ -374,14 +383,127 @@ local function RollBeside(roll, window)
 	return math.max(width / 2 + 8, x), top * mine / its
 end
 
+-- Letterbox: the bars as they come in, the UI faded; with them up already (it showed
+-- nothing, the user 2026-12-07), out for BARS_OUT seconds, then back in.
+-- (One timer a play; the effects step reads ns.effectsDemo each tick while
+-- a demo's on, so the swap needs nothing else.)
+local BARS_OUT = 2.5
+local BARS_ON, BARS_OFF = { letterbox = true }, { letterbox = false }
+local barsTimer
+local function BarsStop()
+	if barsTimer then
+		barsTimer:Cancel()
+		barsTimer = nil
+	end
+end
+local function BarsOpening()
+	BarsStop()
+	if not (ns.LetterboxUp and ns.LetterboxUp()) then return BARS_ON end
+	barsTimer = C_Timer.NewTimer(BARS_OUT, function()
+		barsTimer = nil
+		if ns.effectsDemo == BARS_OFF then
+			ns.effectsDemo = BARS_ON
+			ns.letterboxDirty = true
+		end
+	end)
+	return BARS_OFF
+end
+
+-- Cinematic layout: where its Edit Mode layout (Layouts.lua's DESIGN) puts
+-- the action bars, the menu and the bags, outlined on the screen, on or off
+-- (the user 2026-12-07: a demo for it). Not the layout switched for real: one
+-- made this session moves no frame till a /reload (rule ui-frames, Edit
+-- Mode), and Edit Mode saves every switch. Bars 1 and 2 stacked, bar 3's two
+-- rows beside them, the three centered at the bottom, 42 up; the menu in the
+-- bottom right corner, the bags over it. A button's size is the game's
+-- (ActionButton1, its scale too), 45 without one. Built at the first play;
+-- nothing runs while it shows.
+local GHOST_GAP, GHOST_UP = 2, 42
+local ghost
+local function GhostBox(label)
+	local box = CreateFrame("Frame", nil, ghost, BackdropTemplateMixin and "BackdropTemplate")
+	box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
+	box:SetBackdropColor(1, 0.82, 0, 0.15)
+	box:SetBackdropBorderColor(1, 0.82, 0, 0.9)
+	box.text = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	box.text:SetPoint("CENTER")
+	box.text:SetText(label)
+	return box
+end
+-- (A frame's size in UIParent's units; fallback without one. pcall: a
+-- protected frame's size can be secret on Forever.)
+local function GhostSize(frame, w0, h0)
+	if not (frame and frame.GetWidth) then return w0, h0 end
+	local ok, w, h = pcall(function()
+		local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		local w, h = frame:GetWidth() * k, frame:GetHeight() * k
+		if w > 0 and h > 0 then return w, h end
+	end)
+	if ok and w then return w, h end
+	return w0, h0
+end
+local function LayoutStart()
+	if not ghost then
+		ghost = CreateFrame("Frame", nil, nil)
+		ghost:SetFrameStrata("FULLSCREEN")
+		ghost:SetAllPoints(UIParent)
+		ghost.bar1, ghost.bar2, ghost.bar3 = GhostBox(L["Action bars"]), GhostBox(""), GhostBox("")
+		ghost.menu, ghost.bags = GhostBox(L["Menu"]), GhostBox(L["Bags"])
+	end
+	-- (Not a child of UIParent: the UI faded, the outlines still show.)
+	ghost:SetScale(UIParent:GetEffectiveScale())
+	local b = GhostSize(_G.ActionButton1, 45, 45)
+	local g = GHOST_GAP
+	local w1, w3 = 12 * b + 11 * g, 6 * b + 5 * g
+	local x = -(w3 + g) / 2
+	ghost.bar1:SetSize(w1, b)
+	ghost.bar1:ClearAllPoints()
+	ghost.bar1:SetPoint("BOTTOM", ghost, "BOTTOM", x, GHOST_UP)
+	ghost.bar2:SetSize(w1, b)
+	ghost.bar2:ClearAllPoints()
+	ghost.bar2:SetPoint("BOTTOM", ghost, "BOTTOM", x, GHOST_UP + b + g)
+	ghost.bar3:SetSize(w3, 2 * b + g)
+	ghost.bar3:ClearAllPoints()
+	ghost.bar3:SetPoint("BOTTOMLEFT", ghost.bar1, "BOTTOMRIGHT", g, 0)
+	local mw, mh = GhostSize(_G.MicroMenuContainer or _G.MicroMenu, 300, 40)
+	ghost.menu:SetSize(mw, mh)
+	ghost.menu:ClearAllPoints()
+	ghost.menu:SetPoint("BOTTOMRIGHT", ghost, "BOTTOMRIGHT", -2, 2)
+	local bw, bh = GhostSize(_G.BagsBar, 210, 44)
+	ghost.bags:SetSize(bw, bh)
+	ghost.bags:ClearAllPoints()
+	ghost.bags:SetPoint("BOTTOMRIGHT", ghost.menu, "TOPRIGHT", 0, 4)
+	ghost:Show()
+	ns.Log("showme", ("layout: outlines drawn, button %.1f"):format(b))
+end
+local function LayoutStop()
+	if ghost then ghost:Hide() end
+end
+-- (For the test: the outlines' frames.)
+function ns.LayoutGhost() return ghost end
+
 -- seconds: how long it runs; effects: which effects show; camera: the
 -- orbit runs (stopped by your input too); start, stop, running: a
 -- Vision's own test; once: a test that shows and is done (no Stop);
 -- setting: the Vision's switch, which has to be on.
 local DEMOS = {
 	-- (start: given the window the demo fades, as the camera demos fade it)
-	fadeUI = { seconds = 7, fade = true, start = StartFade, stop = StopFade },
-	bars = { seconds = 6, effects = { letterbox = true } },
+	fadeUI = { seconds = 7, fade = true, start = function(window) StartFade(window, nil, nil, true) end,
+		stop = StopFade },
+	-- (opening: the effects it starts with, then def.effects. The bars up
+	-- already showed nothing, the user 2026-12-07: then they slide out and back.)
+	-- (The UI faded meanwhile, as CineMode fades it: out of CineMode thin bars
+	-- sat behind the action bars and showed nothing, run qa64c; the user's
+	-- pick 2026-12-07. pcall: no fade where it can't, the bars still play.)
+	bars = { seconds = 7, effects = BARS_ON, opening = BarsOpening, fade = true,
+		start = function(window) pcall(StartFade, window, 6) end,
+		stop = function()
+			BarsStop()
+			StopFade()
+		end },
+	-- (Only where the game has Edit Mode: the layout's a part of it.)
+	layout = C_EditMode and C_EditMode.GetLayouts and { seconds = 6, fade = true, start = LayoutStart,
+		stop = LayoutStop } or nil,
 	letterbox = { seconds = 6, effects = ALL_EFFECTS },
 	-- (The day's colors in turn, quietly: the tint as it is now, at night,
 	-- only darkened the scene, no color seen, 2026-11-20. The user's pick.)
@@ -1219,7 +1341,7 @@ function ns.ShowMe(key, hideFrame, force, seconds)
 	end
 	if def.once then return true end
 	if def.effects then
-		ns.effectsDemo = def.effects
+		ns.effectsDemo = def.opening and def.opening() or def.effects
 		ns.letterboxDirty = true
 		if ns.RefreshTint then ns.RefreshTint() end
 	end
