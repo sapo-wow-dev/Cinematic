@@ -6718,9 +6718,17 @@ local function IsSecretValue(value)
 end
 
 -- Does the player's power count toward recovery? (Yes when unsure.)
-local function PowerCounts()
+-- eventKind: a UNIT_POWER_UPDATE's own power kind ("MANA", "ENERGY"): only
+-- the power you're showing counts. A druid in Cat Form gets MANA events every
+-- 2 s while its hidden mana comes back, long after its energy is full: they
+-- held "recovering" 42 s after one shift where energy alone gave 15 (rule
+-- forever.unitpower.update-kind-readable, run qfd23, support case 2026-12-07:
+-- the UI up the whole Calm Timer after each fight). A secret kind counts, as before.
+local function PowerCounts(eventKind)
 	local _, powerToken = UnitPowerType("player")
-	return IsSecretValue(powerToken) or not EMPTY_AT_REST[powerToken]
+	if IsSecretValue(powerToken) then return true end
+	if EMPTY_AT_REST[powerToken] then return false end
+	return eventKind == nil or IsSecretValue(eventKind) or eventKind == powerToken
 end
 
 -- Is the player's health or power not at its resting level? Where the values
@@ -8668,7 +8676,8 @@ do
 		end)
 		return ok and costs or false
 	end
-	vitalsWatcher:SetScript("OnEvent", ns.Profiled("Health/power events", function(_, event, _, _, spellID)
+	-- (kind: UNIT_POWER_UPDATE's power kind; for UNIT_SPELLCAST_SUCCEEDED, its castGUID, unread.)
+	vitalsWatcher:SetScript("OnEvent", ns.Profiled("Health/power events", function(_, event, _, kind, spellID)
 		local now = GetTime()
 		if event == "UNIT_SPELLCAST_SUCCEEDED" then
 			lastCastAt = now
@@ -8677,7 +8686,7 @@ do
 			end
 			return
 		end
-		if event == "UNIT_POWER_UPDATE" and not PowerCounts() then
+		if event == "UNIT_POWER_UPDATE" and not PowerCounts(kind) then
 			return
 		end
 		if event == "UNIT_HEALTH" then
