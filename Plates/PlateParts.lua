@@ -591,6 +591,15 @@ local function TintUnit(unit, row)
 		local friends = NameStyle(row, "Friends")
 		return friends ~= "class" and friends
 	end
+	-- A friendly player's pet or minion: its owner's colour (the row's
+	-- Friends). The game's colour for it, UnitSelectionColor, is a pure dark
+	-- blue (0, 0, 1) that barely shows over a dark street (the user,
+	-- 2026-12-07, /cine debug petname run q0509: "GreenTony"). Class colours:
+	-- the game's, as before (a pet's class isn't its owner's).
+	if Ask(UnitPlayerControlled, unit) and not Ask(UnitCanAttack, "player", unit) then
+		local friends = NameStyle(row, "Friends")
+		if friends ~= "class" and friends then return friends end
+	end
 	return true
 end
 

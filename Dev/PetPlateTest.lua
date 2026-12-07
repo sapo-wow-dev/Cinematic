@@ -121,3 +121,217 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug petname: pet names over heads in CineMode (user, Forever
+-- 2026-12-07, screenshots of two hunters' pets in a city: "GreenTony",
+-- "Jexen Lightspire" looked bad). Run q0509 settled who and why: our text on
+-- the pet's plate, its letters sharp (plate not simplified, scale as the UI's,
+-- no SetTextHeight fallback, drawing it straight or at the UI's scale changed
+-- nothing), but in the game's UnitSelectionColor for a player's pet, pure blue
+-- (0, 0, 253 in the shot), no outline, no shadow, over a dark street. Fixed:
+-- a friendly player's pet takes the row's Friends colour, as its owner
+-- (PlateParts.lua TintUnit). This test now checks that colour.
+-- Steps:
+--   1 near  you target a pet (another player's or your own): in CineMode its
+--           name shows as your target (untargeted, none: run q1a0f)
+--   2 on    CineMode on, 3 s, every pet plate and up to 3 players' read (plate
+--           and frame scale, simplified, the game's name, our text's font,
+--           size, scale, shadow, outline, colour before your target's tint,
+--           its height in screen pixels). PASS/FAIL per pet name of ours
+--           shown (hidden ones keep their last colour, run q4351): its
+--           colour is the row's Friends colour (blue 0.4, 0.4, 1 to start),
+--           never the pure blue. Shot plain and with a background behind the
+--           pets' names
+--   3 off   CineMode off, 3 s, the same reads (the game's own look), shot
+-- CineMode put back as it was. Into CinematicDB.petNameLog. Dev copy only.
+do
+	local NAME_CVARS = { "nameplateSimplifiedTypes", "nameplateSimplifiedScale", "nameplateGlobalScale",
+		"nameplateMinScale", "nameplateMaxScale", "nameplateSelectedScale", "nameplateLargerScale",
+		"nameplateMaxDistance", "nameplateShowOnlyNames", "nameplateShowFriendlyPets", "nameplateShowFriendlyPlayerPets",
+		"nameplateShowFriendlyMinions", "nameplateShowFriendlyPlayerMinions", "UnitNameFriendlyPetName",
+		"UnitNameFriendlyMinionName", "uiScale", "useUiScale" }
+	local MAX_PETS, MAX_PLAYERS = 6, 3
+
+	local function Font(fs)
+		local ok, file, size, flags = pcall(fs.GetFont, fs)
+		if not ok then return "font ?" end
+		return ("%s %s [%s]"):format(tostring(file and file:match("[^\\/]+$") or file), Say(size), tostring(flags))
+	end
+	-- What kind of unit a plate is for: pet, player or other.
+	local function Kind(unit)
+		local okP, player = pcall(UnitIsPlayer, unit)
+		if okP and player == true then return "player" end
+		local okO, others = pcall(function() local f = _G.UnitIsOtherPlayersPet; return f and f(unit) end)
+		local okM, mine = pcall(UnitIsUnit, unit, "pet")
+		local okC, controlled = pcall(UnitPlayerControlled, unit)
+		if (okO and others == true) or (okM and mine == true) or (okC and controlled == true) then return "pet" end
+		return "other"
+	end
+	-- One plate in one log line; returns its facts.
+	local function ReadPlate(r, label, plate, unit)
+		local facts = { plate = plate, unit = unit }
+		local okN, name = pcall(UnitName, unit)
+		local okMin, minion = pcall(function() local f = _G.UnitIsMinion; return f and f(unit) end)
+		local okD, near = pcall(CheckInteractDistance, unit, 4)
+		local uf = plate.UnitFrame
+		local parts = { ("%s %s %s (%s): minion %s, within 28y %s"):format(label, unit, Kind(unit),
+			okN and Say(name) or "?", okMin and Say(minion) or "?", okD and Say(near) or "?") }
+		local ui = UIParent:GetEffectiveScale()
+		parts[#parts + 1] = ("plate scale %s eff %s alpha %s, frame eff %s, simplified %s, UI eff %s"):format(
+			Say(Call(plate, "GetScale")), Say(Call(plate, "GetEffectiveScale")), Say(Call(plate, "GetAlpha")),
+			Say(uf and Call(uf, "GetEffectiveScale")), Say(uf and (uf.IsSimplified and Call(uf, "IsSimplified") or uf.isSimplified)),
+			Say(ui))
+		local game = uf and uf.name
+		if game then
+			local okC, _, _, _, a = pcall(game.GetTextColor, game)
+			parts[#parts + 1] = ("game name shown %s alpha %s color alpha %s, %s, eff %s"):format(
+				Say(Call(game, "IsShown")), Say(Call(game, "GetAlpha")), okC and Say(a) or "?", Font(game),
+				Say(Call(game, "GetEffectiveScale")))
+		end
+		local text = ns.PlateNameText and ns.PlateNameText(plate)
+		if not text and ns.PlateNameState then text = select(5, ns.PlateNameState(plate)) end
+		facts.text = text
+		if text then
+			local okO, object = pcall(text.GetFontObject, text)
+			object = okO and object or nil
+			local family = object and ns.plateFamilyBase and ns.plateFamilyBase[object] or false
+			local objectSize = object and select(2, object:GetFont())
+			local own = ns.plateNameOwn and ns.plateNameOwn[text]
+			local set = own and own.set
+			local okS, _, fontSize = pcall(text.GetFont, text)
+			facts.size = okS and fontSize or nil
+			local fallback = family and objectSize and set and math.abs(objectSize - set) >= 0.05 or false
+			local okSh, sx, sy = pcall(text.GetShadowOffset, text)
+			local eff = Call(text, "GetEffectiveScale")
+			local high = Call(text, "GetStringHeight")
+			local _, screenHigh = GetPhysicalScreenSize()
+			local px = type(eff) == "number" and type(high) == "number" and screenHigh and high * eff * screenHigh / 768
+			facts.eff, facts.px = eff, px
+			parts[#parts + 1] = ("ours shown %s alpha %s, %s, object %s family %s object size %s, asked %s, "
+				.. "SetTextHeight fallback %s, ours on %s"):format(
+				Say(Call(text, "IsShown")), Say(Call(text, "GetAlpha")), Font(text),
+				tostring(object and (Call(object, "GetName") or tostring(object)) or "none"), tostring(family),
+				Say(objectSize), Say(set), tostring(fallback), tostring(ns.PlateNameOursOn and ns.PlateNameOursOn(text)))
+			local okRgb, cr, cg, cb = pcall(text.GetTextColor, text)
+			facts.r, facts.g, facts.b = text.baseR, text.baseG, text.baseB
+			facts.shown = Call(text, "IsShown") == true
+			local row = ns.NameRowOf and ns.NameRowOf(text:GetParent(), unit)
+			facts.friends = row and ns.NameLookValue and ns.NameLookValue(row, "Friends")
+			facts.row = row
+			parts[#parts + 1] = ("row %s Friends %s, colour now %s,%s,%s, before target tint %s,%s,%s, pvp %s"):format(
+				tostring(row), tostring(facts.friends), okRgb and Say(cr) or "?", okRgb and Say(cg) or "?",
+				okRgb and Say(cb) or "?", Say(facts.r), Say(facts.g), Say(facts.b), Say(select(2, pcall(UnitIsPVP, unit))))
+			parts[#parts + 1] = ("scale %s eff %s ignore parent %s counterIgnore %s text scale %s, shadow %s,%s rim %s, "
+				.. "size %s px %s pxPer %s pxBase %s, string height %s = %s screen px"):format(
+				Say(Call(text, "GetScale")), Say(eff), Say(Call(text, "IsIgnoringParentScale")), tostring(text.counterIgnore),
+				Say(Call(text, "GetTextScale")), okSh and Say(sx) or "?", okSh and Say(sy) or "?", tostring(text.cineRim ~= nil),
+				Say(text.size), Say(text.px), Say(text.pxPer), Say(text.pxBase), Say(high), Say(px))
+		else
+			parts[#parts + 1] = "ours: NONE on this plate"
+		end
+		r:Log(table.concat(parts, " | "))
+		return facts
+	end
+	-- Every pet plate (MAX_PETS) and up to MAX_PLAYERS players', pets nearest first.
+	local function ReadAll(r, label)
+		local pets, players, others = {}, 0, 0
+		local plates = C_NamePlate.GetNamePlates() or {}
+		for _, plate in ipairs(plates) do
+			local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+			if unit then
+				local kind = Kind(unit)
+				if kind == "pet" and #pets < MAX_PETS then
+					pets[#pets + 1] = ReadPlate(r, label, plate, unit)
+				elseif kind == "player" and players < MAX_PLAYERS then
+					players = players + 1
+					ReadPlate(r, label, plate, unit)
+				elseif kind == "other" then
+					others = others + 1
+				end
+			end
+		end
+		r:Log(("%s: %d plates, %d pet(s) read, %d player(s) read, %d other"):format(label, #plates, #pets, players, others))
+		local target = UnitExists("target") and not C_NamePlate.GetNamePlateForUnit("target")
+		if target then r:Log("your target has NO plate: the game draws its name over its head") end
+		-- (Nearest first: the one with the tallest name on screen.)
+		table.sort(pets, function(a, b) return (a.px or 0) > (b.px or 0) end)
+		return pets
+	end
+	local function PetTexts(pets)
+		local list = {}
+		for _, pet in ipairs(pets) do
+			if pet.text then list[#list + 1] = pet.text end
+		end
+		return list
+	end
+
+	ns.TestKit.Define({
+		name = "petname",
+		key = "petName",
+		title = "Pet name look",
+		about = "why pet names over heads look soft in CineMode: who draws them, their plate's scale, font and size",
+		needs = "A pet near you (another player's or your own); out of a fight",
+		cineMode = true, -- (steps 2-4 turn it on and off themselves)
+		cvars = NAME_CVARS,
+		files = { "Plates/PlateParts.lua", "Plates/PlateRowLook.lua" },
+		setup = function(r) r:Keep("cineWas", CineOn()) end,
+		putBack = function(extra)
+			local was = extra.cineWas
+			if was == nil or was == "<nil>" then return "nothing of its own" end
+			SetCine(was)
+			return "CineMode back " .. (was and "on" or "off")
+		end,
+		steps = {
+			{ key = "near", title = "by a pet", run = function(r)
+				-- (Target it: in CineMode a pet's name shows when it's your target;
+				-- untargeted there was no name of ours to read, run q1a0f.)
+				if Kind("target") == "pet" then return r:Log("a pet already targeted") end
+				r:WaitFor("Target a pet (another player's or your own), the camera as when its name looked soft.",
+					{ check = function() return UnitExists("target") and Kind("target") == "pet" end })
+			end },
+			{ key = "on", title = "CineMode on, read", handsOff = true, seconds = SETTLE, run = function(r)
+				SetCine(true)
+				r:Sleep(SETTLE)
+				local pets = ReadAll(r, "on")
+				r:Verdict(#pets > 0, "a pet's plate there with CineMode on")
+				local texts = PetTexts(pets)
+				r:Verdict(#texts > 0, "our name text on a pet's plate")
+				local colours = ns.PLATE_FRIEND_COLOURS or {}
+				for _, pet in ipairs(pets) do
+					if pet.text and type(pet.r) == "number" and type(pet.g) == "number" and type(pet.b) == "number" then
+						local okH, hostile = pcall(UnitCanAttack, "player", pet.unit)
+						local want = colours[pet.friends or ""]
+						local pvp = pet.friends == "blue" and select(2, pcall(UnitIsPVP, pet.unit)) == true
+						local who = ("%s's name (%s,%s,%s)"):format(pet.unit, Say(pet.r), Say(pet.g), Say(pet.b))
+						if not pet.shown then
+							-- (A hidden name keeps its last draw's colour, redrawn as it
+							-- shows: run q4351 checked two hidden ones, green.)
+							r:Log(who .. ": not shown, its colour not checked")
+						elseif okH and hostile == true then
+							r:Log(who .. ": an enemy's pet, left as it was")
+						else
+							r:Verdict(not (pet.r < 0.05 and pet.g < 0.05 and pet.b > 0.95), who .. " not the pure blue")
+							if want and not pvp then
+								r:Verdict(math.abs(pet.r - want[1]) < 0.02 and math.abs(pet.g - want[2]) < 0.02
+									and math.abs(pet.b - want[3]) < 0.02,
+									("%s is the row's Friends colour %s (%s,%s,%s)"):format(who, tostring(pet.friends),
+									Say(want[1]), Say(want[2]), Say(want[3])))
+							else
+								r:Log(("%s: Friends %s%s, no fixed colour to check"):format(who, tostring(pet.friends),
+									pvp and ", PvP flagged" or ""))
+							end
+						end
+					end
+				end
+				r:Shot("CineMode on, as is")
+				if #texts > 0 then r:Shot("CineMode on, pets' names", { behind = texts, pad = 6 }) end
+			end },
+			{ key = "off", title = "CineMode off, read", handsOff = true, seconds = SETTLE, run = function(r)
+				SetCine(false)
+				r:Sleep(SETTLE)
+				ReadAll(r, "off")
+				r:Shot("CineMode off")
+			end },
+		},
+	})
+end

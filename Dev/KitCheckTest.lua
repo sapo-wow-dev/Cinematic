@@ -8,8 +8,9 @@
 --   3 cinemode  CineMode off while the test runs (PASS/FAIL)
 --   4 wait      WaitFor with a check that comes true in 2 s, no time limit:
 --               it resumes, with the value (PASS/FAIL)
---   5 shots     two paced screenshots, two seconds apart, in the log, the
---               second with a background behind a small frame (PASS/FAIL)
+--   5 shots     three paced screenshots in the log, the second with a
+--               background behind a small frame, the third behind a text
+--               (PASS/FAIL)
 --   6 popupbox  the box under a popup with the secure Reload cover: placed
 --               at its spot, anchored to the screen, not to it (PASS/FAIL)
 --   7 skip      a SKIP verdict with why
@@ -67,15 +68,26 @@ ns.TestKit.Define({
 			spot:SetSize(200, 60)
 			spot:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
 			r:Shot("second, a background behind a 200x60 frame", { behind = spot })
+			-- (A text: it has no strata of its own, the kit takes its frame's.
+			-- It failed on one before, petname run q0509.)
+			local words = spot:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			words:SetPoint("CENTER")
+			words:SetText("kit check")
+			local regions = select("#", spot:GetRegions())
+			r:Shot("third, a background behind a text", { behind = words })
+			-- (On the text's own frame, under its letters: a panel on UIParent
+			-- covered a plate's name, run q4dc8.)
+			r:Verdict(select("#", spot:GetRegions()) == regions + 1,
+				"the text's background is a texture on its own frame (" .. regions .. " regions before)")
 			spot:Hide()
-			local found, backed = 0, false
+			local found, backed = 0, 0
 			for i = before + 1, #CinematicDB.kitCheckTestLog do
 				local line = CinematicDB.kitCheckTestLog[i]
 				if line:find("screenshot", 1, true) then found = found + 1 end
-				if line:find("background behind 1 of 1 frame", 1, true) then backed = true end
+				if line:find("background behind 1 of 1 frame", 1, true) then backed = backed + 1 end
 			end
-			r:Verdict(found == 2, found .. " screenshot lines (the files: check log opens them)")
-			r:Verdict(backed, "the second shot had its background: " .. tostring(backed))
+			r:Verdict(found == 3, found .. " screenshot lines (the files: check log opens them)")
+			r:Verdict(backed == 2, "the frame's and the text's shots had their backgrounds: " .. backed .. " of 2")
 		end },
 		-- The box under a popup with our secure Reload cover: placed at its
 		-- spot, not anchored to it (hung on it, a fight locked the box and

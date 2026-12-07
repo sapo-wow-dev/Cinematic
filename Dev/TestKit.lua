@@ -1267,6 +1267,17 @@ backs = {}
 local BACK_COLOR = { 0.08, 0.08, 0.1, 1 }
 local STRATA_BELOW = { TOOLTIP = "FULLSCREEN_DIALOG", FULLSCREEN_DIALOG = "FULLSCREEN", FULLSCREEN = "DIALOG",
 	DIALOG = "HIGH", HIGH = "MEDIUM", MEDIUM = "LOW", LOW = "BACKGROUND" }
+-- (A text or texture has no strata of its own: a texture on its own frame,
+-- in that frame's lowest layer, under the letters. Asked of a FontString,
+-- strata errored and no background showed, petname run q0509; a panel on
+-- UIParent at its frame's strata then covered a plate's name, run q4dc8:
+-- plates hang off WorldFrame, drawn under all of UIParent.)
+local regionBacks, regionShown = {}, {}
+local REGION_TYPES = { FontString = true, Texture = true, MaskTexture = true, Line = true }
+local function IsRegion(frame)
+	local ok, kind = pcall(frame.GetObjectType, frame)
+	return ok and REGION_TYPES[kind] or not frame.GetFrameStrata
+end
 local function ShowBacks(frames, pad, color)
 	local shown = 0
 	for i, frame in ipairs(frames) do
@@ -1277,22 +1288,47 @@ local function ShowBacks(frames, pad, color)
 			back.fill:SetAllPoints(back)
 			backs[i] = back
 		end
-		local ok = pcall(function()
-			back:ClearAllPoints()
-			back:SetPoint("TOPLEFT", frame, "TOPLEFT", -pad, pad)
-			back:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", pad, -pad)
-			local strata = frame:GetFrameStrata()
-			back:SetFrameStrata(STRATA_BELOW[strata] or strata)
-			if not STRATA_BELOW[strata] then back:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1)) end
-			back.fill:SetColorTexture(unpack(color))
-			back:Show()
-		end)
-		if ok then shown = shown + 1 else back:Hide() end
+		local ok
+		local region = IsRegion(frame)
+		if not region then
+			ok = pcall(function()
+				back:ClearAllPoints()
+				back:SetPoint("TOPLEFT", frame, "TOPLEFT", -pad, pad)
+				back:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", pad, -pad)
+				local strata = frame:GetFrameStrata()
+				back:SetFrameStrata(STRATA_BELOW[strata] or strata)
+				if not STRATA_BELOW[strata] then back:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1)) end
+				back.fill:SetColorTexture(unpack(color))
+				back:Show()
+			end)
+		else
+			back:Hide()
+			ok = pcall(function()
+				local owner = frame:GetParent()
+				local fill = regionBacks[owner]
+				if not fill then
+					fill = owner:CreateTexture(nil, "BACKGROUND", nil, -8)
+					regionBacks[owner] = fill
+				end
+				fill:ClearAllPoints()
+				fill:SetPoint("TOPLEFT", frame, "TOPLEFT", -pad, pad)
+				fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", pad, -pad)
+				fill:SetColorTexture(unpack(color))
+				fill:Show()
+				regionShown[#regionShown + 1] = fill
+			end)
+		end
+		if ok then shown = shown + 1 elseif not region then back:Hide() end
 	end
 	return shown
 end
 HideBacks = function()
 	for _, back in ipairs(backs) do back:Hide() back:ClearAllPoints() end
+	for i = #regionShown, 1, -1 do
+		regionShown[i]:Hide()
+		regionShown[i]:ClearAllPoints()
+		regionShown[i] = nil
+	end
 end
 
 -- A paced screenshot. opts (optional):
