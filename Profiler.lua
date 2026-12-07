@@ -592,6 +592,17 @@ local function BuildReport()
 		if #spikes > 0 then
 			Add("game's profiler, this addon's frames: %s", table.concat(spikes, ", "))
 		end
+		local open, closed = run.settingsOpen, run.settingsClosed
+		if open.frames > 0 then
+			local function Side(s)
+				return ("the game %.3f ms a frame, ours %.3f, not timed %.3f"):format(s.game / s.frames, s.ours / s.frames,
+					(s.game - s.ours) / s.frames)
+			end
+			Add("our settings window open %d of %d frames: open %s; closed %s", open.frames, open.frames + closed.frames,
+				Side(open), closed.frames > 0 and Side(closed) or "(no frame)")
+		else
+			Add("our settings window closed all through")
+		end
 		Add("not timed in one frame (the game's figure less ours): the worst %.2f ms", run.worstGap)
 	elseif GameMetric("addon", "RecentAverageTime") then
 		Add("game's profiler (its recent average): this addon %.3f ms a frame; all addons %.3f; the whole frame %.2f",
@@ -690,6 +701,13 @@ local function Summary(lines)
 	if run.gameFrames > 0 then
 		summary.game = { addon = run.game.addon / run.gameFrames, overall = run.game.overall / run.gameFrames,
 			app = run.game.app / run.gameFrames }
+		-- (Each side's frames and ms a frame: the game's figure and ours. The
+		-- analyzer's untimed line splits by it.)
+		summary.settings = {}
+		for key, s in pairs({ open = run.settingsOpen, closed = run.settingsClosed }) do
+			summary.settings[key] = { frames = s.frames, game = s.frames > 0 and s.game / s.frames or nil,
+				ours = s.frames > 0 and s.ours / s.frames or nil }
+		end
 	end
 	return summary
 end
@@ -761,6 +779,7 @@ function ns.StartProfile(seconds, quiet, deep)
 		kids = {}, slow = {}, startedAt = GetTime(), sinceLogin = GetTime() - loadedAt,
 		frameNow = { n = 0 }, framePrev = { n = 0 }, owners = {}, gameOwners = {}, spikeFrames = {},
 		small = { n = 0, ms = 0, byName = {} },
+		settingsOpen = { frames = 0, game = 0, ours = 0 }, settingsClosed = { frames = 0, game = 0, ours = 0 },
 	}
 	if deep then
 		WrapAll()
@@ -830,6 +849,12 @@ ns.SetOnUpdate(watcher, function(_, elapsed)
 			if gap > run.worstGap then run.worstGap = gap end
 		end
 		NoteFrameEnd(ms, addon, covered)
+		-- (With our settings window open or closed, apart: open, the game
+		-- counts ~0.3 ms a frame no timer can, most of it drawing our page.
+		-- /cine debug perf settingsopen, runs qd880 and qc9cb, 2026-12-07.)
+		local canvases = ns.shownSettingsCanvases
+		local side = canvases and next(canvases) ~= nil and run.settingsOpen or run.settingsClosed
+		side.frames, side.game, side.ours = side.frames + 1, side.game + addon, side.ours + ms
 		if addon > 5 then
 			local why = covered > 5 and "game's frame over 5 ms: ours over 5 too"
 				or gap > 2.5 and "game's frame over 5 ms: half or more not timed" or "game's frame over 5 ms: ours a part"

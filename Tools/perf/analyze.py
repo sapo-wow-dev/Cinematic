@@ -554,6 +554,40 @@ def net_ms(row, rec):
     return max(0.0, row.get("ms", 0) - wrappers), wrappers
 
 
+def settings_split(rec):
+    """The untimed gap with our settings window open and closed, apart (ms a
+    frame), or None for a recording made before 2026-12-07 (no "settings"):
+    open, the game counts ~0.3 ms a frame no timer can, most of it drawing our
+    page (/cine debug perf settingsopen, runs qd880 and qc9cb)."""
+    s = rec.get("settings")
+    if not isinstance(s, dict):
+        return None
+    out = {}
+    for key in ("open", "closed"):
+        side = s.get(key) or {}
+        frames = side.get("frames") or 0
+        game, ours = side.get("game"), side.get("ours")
+        out[key] = {"frames": frames, "gap": (game - ours) if frames and game is not None and ours is not None
+                    else None, "game": game}
+    total = out["open"]["frames"] + out["closed"]["frames"]
+    out["share"] = out["open"]["frames"] / total if total else 0.0
+    return out
+
+
+def settings_text(split):
+    """One line for the report: where the untimed time fell."""
+    if not split:
+        return None
+    if split["open"]["frames"] == 0:
+        return "our settings window closed all through"
+    def side(key):
+        s = split[key]
+        return "%.3f" % s["gap"] if s["gap"] is not None else "-"
+    return ("our settings window open %.0f%% of frames: not timed %s ms a frame open, %s closed "
+            "(open, most of it is the game drawing our page: no timer can see it)"
+            % (split["share"] * 100, side("open"), side("closed")))
+
+
 def untimed_gap(rec, game):
     """The game's figure minus the sections' (ms a frame): code no timer covers.
     In a deep run, a section's own wrapper is partly outside its time (and in
@@ -848,7 +882,8 @@ def analyze(rec, history, index, top):
                                 "%.3f ms a frame the game counts that no timer covers%s" % (
                                     real_gap, " (after the sections' own wrappers, %.3f)" % gap_wrappers
                                     if deep else ""),
-                                "events, hooks and scripts not wrapped with ns.Profiled", None, None))
+                                settings_text(settings_split(rec)) if (settings_split(rec) or {}).get("share")
+                                else "events, hooks and scripts not wrapped with ns.Profiled", None, None))
 
     # Against earlier recordings of the same kind.
     kind = kind_of(rec)
@@ -1039,6 +1074,9 @@ def report(rec, res, cov_missing, top):
         real, real * 100 / res["frame_ms"] if res["frame_ms"] else 0,
         "; game figure %.3f minus profiler wrapper %.3f" % (res["game"], res["overhead"])
         if res["game"] is not None else "; no game figure on this client"))
+    st = settings_text(settings_split(rec))
+    if st:
+        add("- Not timed, by the settings window: %s." % st)
     add("- Garbage: %.1f KB a second." % (rec.get("kb") or 0))
     sp = res["spikes"]
     if sp:
@@ -1496,6 +1534,15 @@ def selftest():
             or got["game"][0]["name"] != "(not timed: the game counted it, no timer of ours did)"
             or len(got["frames"]) != 1 or not got["frames"][0].startswith("at 1.0 s")):
         bad.append("spike owners: %r" % got)
+    # The untimed gap by the settings window (Profiler.lua's summary.settings, 2026-12-07).
+    got = settings_split({"settings": {"open": {"frames": 25, "game": 0.9, "ours": 0.6},
+                                       "closed": {"frames": 75, "game": 0.4, "ours": 0.36}}})
+    if (abs(got["share"] - 0.25) > 1e-9 or abs(got["open"]["gap"] - 0.3) > 1e-9
+            or abs(got["closed"]["gap"] - 0.04) > 1e-9 or "25%" not in settings_text(got)):
+        bad.append("settings split: %r" % got)
+    if settings_split({}) is not None or "closed all through" not in settings_text(
+            settings_split({"settings": {"open": {"frames": 0}, "closed": {"frames": 9, "game": 1, "ours": 1}}})):
+        bad.append("settings split, old or closed recordings")
     print("selftest: %s" % ("PASS" if not bad else "FAIL\n  " + "\n  ".join(bad)))
     return not bad
 

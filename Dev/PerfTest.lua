@@ -5747,6 +5747,527 @@ ns.TestKit.Define({
 					r:Verdict(#fight.rows > 0, ("the new labels name rows in a fight: %d"):format(#fight.rows))
 				end
 			end },
+		-- What the profiler's "not timed" is made of, 2026-12-07 (the user: "Not
+		-- timed by anything - what?"; recording forever-1796662394: the game 0.345
+		-- ms a frame, our rows 0.309). Standing still, hands off, each suspect
+		-- measured apart by the game's own figure (C_AddOnProfiler LastTime, read
+		-- each frame by a reader whose own time is taken out): the test's box and
+		-- the queue panel (W0 against W1), the profiler itself (on against off), a
+		-- section's bookkeeping outside its own time (a burst of wrapped no-op
+		-- sections: the outer clock against its row), what the game charges to
+		-- start one script of ours (300 empty OnUpdates, plain, then through
+		-- ns.TimedFile's wrapper, profiler off), the Lua collector stopped (W3),
+		-- the settings window open (W4), and W1 again at the end (W5: drift).
+		{ key = "untimedsplit", title = "the profiler's \"not timed\" split: test box, profiler, bookkeeping, script "
+			.. "starts, collector, settings window", seconds = 110, handsOff = true,
+			say = "Stand still out of a fight, hands off mouse and keys; about 110 s. Leave the game running till the box says the step ended.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				local P = C_AddOnProfiler
+				local metric = P and P.GetAddOnMetric and Enum.AddOnProfilerMetric and Enum.AddOnProfilerMetric.LastTime
+				if not metric then return r:Skip("the game's addon profiler isn't on this client") end
+				local me = ns.ADDON_NAME or addonName
+				local since = GetTime() - (ns.profilerLoadedAt or 0)
+				-- (Past the load watcher's minute too: it runs untimed every frame till then, ns.perfLoadWatch,
+				-- and was in the first windows of qdf04 and qc9cb.)
+				local waitTo = LOAD_SECONDS + 2
+				if since < waitTo then
+					r:Prompt("Hands off: waiting for the UI's first minute to pass (its builds and the load watcher left out).", nil, waitTo - since, nil, true)
+					r:Sleep(waitTo - since)
+				end
+				local clock = debugprofilestop
+				local SECONDS, STARTS = 8, 300
+				-- The reader: the game's figure for us, each frame (the tick before's).
+				-- Its own time is ours and untimed: summed, and taken out below.
+				local acc = { n = 0, sum = 0, sq = 0, own = 0 }
+				local reader = CreateFrame("Frame")
+				reader:SetScript("OnUpdate", function()
+					local t0 = clock()
+					local ok, v = pcall(P.GetAddOnMetric, me, metric)
+					if ok and type(v) == "number" and not (issecretvalue and issecretvalue(v)) then
+						acc.n, acc.sum, acc.sq = acc.n + 1, acc.sum + v, acc.sq + v * v
+					end
+					acc.own = acc.own + (clock() - t0)
+				end)
+				-- (300 plain frames and 300 made by ns.TimedFile, once a session.)
+				local starters = ns.perfSplitFrames
+				if not starters then
+					starters = { plain = {}, timed = {} }
+					local TimedCreate = ns.TimedFile and ns.TimedFile("PerfTest.lua untimedsplit")
+					for i = 1, STARTS do
+						starters.plain[i] = CreateFrame("Frame")
+						starters.plain[i]:Hide()
+						starters.timed[i] = TimedCreate and TimedCreate("Frame") or CreateFrame("Frame")
+						starters.timed[i]:Hide()
+					end
+					ns.perfSplitFrames = starters
+				end
+				local empty = function() end
+				local function Starters(list, on)
+					for _, f in ipairs(list) do
+						if on then
+							f:SetScript("OnUpdate", empty)
+							f:Show()
+						else
+							f:Hide()
+							f:SetScript("OnUpdate", nil)
+						end
+					end
+				end
+				local Q = ns.TestQueue
+				local trackerWas = Q and Q.tracker and Q.tracker:IsShown() and true or false
+				-- (Cut short: the reader, the starters and the collector put back. putBack.)
+				ns.perfSplitUndo = function()
+					reader:SetScript("OnUpdate", nil)
+					Starters(starters.plain, false)
+					Starters(starters.timed, false)
+					collectgarbage("restart")
+					if trackerWas and Q.ShowTracker then Q.ShowTracker() end
+				end
+				-- (The box itself stays up, its countdown showing the run goes on: q7524,
+				-- 2026-12-07, hidden it looked finished and the run was cut at 22 s by a
+				-- reload. Its own OnUpdate is timed, "Test kit box" (Frames.lua); the
+				-- buttons' holder (its glow) and the queue panel aren't.)
+				local function HideTestUI()
+					ns.TestKit.HideButtons()
+					if trackerWas and Q.HideTracker then Q.HideTracker() end
+				end
+				local lines = {} -- (logged once the box is back: a log line may show it)
+				local function Line(text) lines[#lines + 1] = text end
+				local function Ms(v) return v and ("%.4f"):format(v) or "?" end
+				-- A window: the reader's figures (the first 0.25 s left out: starting
+				-- a recording calibrates, 2000 calls in one frame), and the recording's.
+				local function Window(label, profiled)
+					local before, p = ns.lastProfile, nil
+					if profiled then ns.StartProfile(SECONDS + 10, true, false) end
+					r:Sleep(0.25)
+					acc.n, acc.sum, acc.sq, acc.own = 0, 0, 0, 0
+					local t0 = GetTime()
+					r:Sleep(SECONDS)
+					local n, sum, sq, own, took = acc.n, acc.sum, acc.sq, acc.own, GetTime() - t0
+					if profiled then p = StopQuiet(before) or {} end
+					local w = { label = label, frames = n, fps = took > 0 and n / took or 0 }
+					w.game = n > 0 and sum / n or nil
+					w.se = n > 1 and math.sqrt(math.max(0, sq / n - w.game * w.game) / n) or nil
+					w.reader = n > 0 and own / n or 0
+					w.net = w.game and (w.game - w.reader) -- (the game's figure less the reader's own time)
+					w.box = ns.padTestBox and ns.padTestBox:IsShown() or false
+					if p then
+						w.ours, w.sections, w.parts = p.total or 0, 0, 0
+						w.overhead, w.overheadIn, w.kb = p.overhead, p.overheadIn, p.kb
+						w.dev, w.prof, w.rows = 0, 0, {}
+						for _, row in ipairs(p.sections or {}) do
+							w.sections = w.sections + (row.calls or 0)
+							for _, child in ipairs(row.children or {}) do w.parts = w.parts + (child.calls or 0) end
+							local name = row.name or "?"
+							-- (Rows only the dev copy has: the test kit's and the tests'. Rows
+							-- only a recording has: the profiler's own watcher and countdown.)
+							if name:find("Test") or name:find("Kit") or name:find("Queue") then
+								w.dev = w.dev + (row.ms or 0)
+							elseif name:find("Profiler") then
+								w.prof = w.prof + (row.ms or 0)
+							end
+							if (row.ms or 0) >= 0.0005 then
+								w.rows[#w.rows + 1] = ("%s %.4f (%.2f calls)"):format(name, row.ms or 0, row.calls or 0)
+							end
+						end
+						w.gap = w.net and (w.net - w.ours)
+					end
+					Line(("%s: the game %s ms a frame (+-%s), reader's own %s, net %s; %s; %d frames, %.0f fps; box shown %s")
+						:format(label, Ms(w.game), Ms(w.se), Ms(w.reader), Ms(w.net), p and ("ours %s, not timed %s, "
+						.. "sections %.2f a frame, parts %.2f, dev rows %s, profiler rows %s, %.1f KB a second"):format(Ms(w.ours),
+						Ms(w.gap), w.sections, w.parts, Ms(w.dev), Ms(w.prof), w.kb or 0) or "not recording", n, w.fps,
+						tostring(w.box)))
+					return w
+				end
+				r:Prompt("Hands off ~110 s, no /reload: the run goes on while this box counts down (its buttons hide for most of it).", nil, 110, nil, true)
+				collectgarbage("collect")
+				r:Sleep(0.5)
+				local w0 = Window("W0 recording, the kit's buttons and queue panel up", true)
+				HideTestUI()
+				local w1 = Window("W1 recording, the kit's buttons and queue panel hidden", true)
+				local w2 = Window("W2 not recording", false)
+				Starters(starters.plain, true)
+				local s1 = Window(("S1 not recording, %d plain empty OnUpdates"):format(STARTS), false)
+				Starters(starters.plain, false)
+				Starters(starters.timed, true)
+				local s2 = Window(("S2 not recording, %d empty OnUpdates through ns.TimedFile's wrapper"):format(STARTS), false)
+				Starters(starters.timed, false)
+				local w2b = Window("W2b not recording, again", false)
+				-- The burst: a wrapped no-op as a section, in one frame of a plain
+				-- OnUpdate (the main thread: a section's pcall path, as the game runs it).
+				local burst, burstDone = {}, false
+				do
+					local N = 2000
+					local noop = ns.Profiled("(untimedsplit no-op)", empty)
+					local function Loop(fn)
+						local t0 = clock()
+						for _ = 1, N do fn() end
+						return (clock() - t0) / N
+					end
+					local f = ns.perfSplitBurst or CreateFrame("Frame")
+					ns.perfSplitBurst = f
+					f:SetScript("OnUpdate", function(self)
+						self:SetScript("OnUpdate", nil)
+						burst.plain = Loop(empty)
+						burst.off = Loop(noop)
+						local before = ns.lastProfile
+						ns.StartProfile(30, true, false)
+						burst.on = Loop(noop)
+						local p = StopQuiet(before) or {}
+						for _, row in ipairs(p.sections or {}) do
+							if row.name == "(untimedsplit no-op)" then burst.inside = row.average end
+						end
+						burstDone = true
+					end)
+					Within(r, 3, function() return burstDone end)
+				end
+				collectgarbage("collect")
+				r:Sleep(0.5)
+				local kb0 = collectgarbage("count")
+				collectgarbage("stop")
+				local w3 = Window("W3 recording, the Lua collector stopped", true)
+				local grew = collectgarbage("count") - kb0
+				collectgarbage("restart")
+				local w4
+				if not InCombatLockdown() and ns.OpenOptions then
+					ns.OpenOptions()
+					r:Sleep(3) -- (its pages built)
+					local shown = ns.OurSettingsShown and ns.OurSettingsShown()
+					w4 = Window(("W4 recording, the settings window open (ours shown %s)"):format(tostring(shown)), true)
+					ns.TestKit.CloseSettings()
+					r:Sleep(1)
+				end
+				local w5 = Window("W5 recording, as W1 (drift)", true)
+				reader:SetScript("OnUpdate", nil)
+				if trackerWas and Q.ShowTracker then Q.ShowTracker() end
+				ns.perfSplitUndo = nil
+				r:Prompt("Hands off: working it out.", nil, 2, nil, true)
+				for _, line in ipairs(lines) do r:Log(line) end
+				for _, w in ipairs({ w1, w5 }) do
+					r:Log(("rows of %s:"):format(w.label))
+					for _, row in ipairs(w.rows) do r:Log("    " .. row) end
+				end
+				-- The split, ms a frame.
+				local function Avg(a, b) return a and b and (a + b) / 2 or a or b end
+				local function Se(a, b) return math.sqrt((a or 0) ^ 2 + (b or 0) ^ 2) end
+				local offNet, offSe = Avg(w2.net, w2b.net), Se(w2.se, w2b.se) / 2
+				local start = s1.net and offNet and (s1.net - offNet) / STARTS -- (ms a script started)
+				local startSe = Se(s1.se, offSe) / STARTS
+				local wrap = s2.net and s1.net and (s2.net - s1.net) / STARTS
+				local wrapSe = Se(s2.se, s1.se) / STARTS
+				local untimedCall = burst.on and burst.inside and (burst.on - burst.inside - (burst.plain or 0))
+				r:Log(("burst, us a call: plain no-op %s, its wrapper not recording %s, recording %s, of it in its row %s; "
+					.. "outside any row %s; the recording's calibration %s (in a part %s)"):format(
+					Ms(burst.plain and burst.plain * 1000), Ms(burst.off and burst.off * 1000), Ms(burst.on and burst.on * 1000),
+					Ms(burst.inside and burst.inside * 1000), Ms(untimedCall and untimedCall * 1000),
+					Ms(w1.overhead and w1.overhead * 1000), Ms(w1.overheadIn and w1.overheadIn * 1000)))
+				r:Log(("script start, us: %s (+-%s) a plain OnUpdate; ns.TimedFile's wrapper not recording adds %s (+-%s)")
+					:format(Ms(start and start * 1000), Ms(startSe * 1000), Ms(wrap and wrap * 1000), Ms(wrapSe * 1000)))
+				local gapBase = Avg(w1.gap, w5.gap)
+				local sections = Avg(w1.sections, w5.sections) or 0
+				local bookkeeping = untimedCall and untimedCall * sections
+				-- (Each section is one start of a script of ours by the game; the
+				-- reader is one more, outside the rows.)
+				local starts = start and start * (sections + 1)
+				local residual = gapBase and gapBase - (bookkeeping or 0) - (starts or 0)
+				local profilerCost = Avg(w1.net, w5.net) and offNet and Avg(w1.net, w5.net) - offNet
+				r:Log(("ANSWER not timed while recording (W1/W5): %s ms a frame (W1 %s, W5 %s)"):format(Ms(gapBase), Ms(w1.gap),
+					Ms(w5.gap)))
+				r:Log(("ANSWER   bookkeeping outside the rows: %s (%.2f sections a frame x %s us)"):format(Ms(bookkeeping),
+					sections, Ms(untimedCall and untimedCall * 1000)))
+				r:Log(("ANSWER   the game starting our scripts: %s (%.2f starts a frame x %s us)"):format(Ms(starts),
+					sections + 1, Ms(start and start * 1000)))
+				r:Log(("ANSWER   the rest, not split: %s"):format(Ms(residual)))
+				r:Log(("ANSWER the kit's buttons and queue panel (W0 - W1): %s, of it timed %s"):format(
+					Ms(w0.net and w1.net and w0.net - w1.net), Ms(w0.ours and w1.ours and w0.ours - w1.ours)))
+				r:Log(("ANSWER the collector stopped (W1 - W3): not timed %s lower, ours %s lower, the game %s lower; "
+					.. "%.0f KB made in it"):format(Ms(w1.gap and w3.gap and w1.gap - w3.gap),
+					Ms(w1.ours and w3.ours and w1.ours - w3.ours), Ms(w1.net and w3.net and w1.net - w3.net), grew))
+				if w4 then
+					r:Log(("ANSWER the settings window open (W4 - W1): not timed %s higher, ours %s higher"):format(
+						Ms(w4.gap and w1.gap and w4.gap - w1.gap), Ms(w4.ours and w1.ours and w4.ours - w1.ours)))
+				end
+				r:Log(("ANSWER the profiler itself (recording - not, W1/W5 - W2/W2b): %s ms a frame (+-%s); its rows %s"):format(
+					Ms(profilerCost), Ms(Se(Avg(w1.se, w5.se), offSe)), Ms(Avg(w1.prof, w5.prof))))
+				local player = offNet and offNet - (start or 0) - (Avg(w1.dev, w5.dev) or 0)
+				r:Log(("ANSWER not recording, test UI hidden: the game %s ms a frame; less the reader's start and the dev "
+					.. "rows (%s): %s; wrapped handlers not recording cost %s a frame more than plain"):format(Ms(offNet),
+					Ms(Avg(w1.dev, w5.dev)), Ms(player), Ms(wrap and wrap * sections)))
+				local client, build = Client()
+				Save({ step = "untimedsplit", label = "the not timed split", at = time(), client = client, build = build,
+					gap = gapBase, bookkeeping = bookkeeping, starts = starts, residual = residual, start = start, wrap = wrap,
+					untimedCall = untimedCall, sections = sections, profiler = profilerCost, off = offNet, player = player,
+					box = w0.net and w1.net and w0.net - w1.net, gc = w1.gap and w3.gap and w1.gap - w3.gap,
+					settings = w4 and w4.gap and w1.gap and w4.gap - w1.gap })
+				local up = w1.box and w2.box and s1.box and s2.box and w2b.box and w3.box and w5.box
+				r:Verdict(up and true or false, "the test box stayed up through every window (the run seen going on)")
+				r:Verdict(w1.frames > 100 and w2.frames > 100 and s1.frames > 100 and w5.frames > 100,
+					("every window read the game's figure (W1 %d frames, W2 %d, S1 %d, W5 %d)"):format(w1.frames, w2.frames,
+					s1.frames, w5.frames))
+				r:Verdict(burst.inside ~= nil and sections > 0, "the burst's row and the sections a frame were read")
+			end },
+		-- What the settings window costs while open, 2026-12-07 (untimedsplit,
+		-- run qdf04: open, the game's figure for us 0.36 ms a frame against 0.16
+		-- closed, 0.125 of it in no row). Standing still: closed, then open at
+		-- the page it opens on; then every OnUpdate running on a shown frame of
+		-- ours that no timer covers (under our pages, on ns, or named Cinematic)
+		-- timed by name for a third window, and the rows that grew. Frames under
+		-- the game's settings window that aren't ours are only counted.
+		{ key = "settingsopen", title = "the settings window open: what runs, timed by name, and what's left untimed",
+			seconds = 50, handsOff = true,
+			say = "Stand still out of a fight, hands off mouse and keys; about 45 s. The settings window opens and closes "
+				.. "by itself.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not (ns.OpenOptions and ns.shownSettingsCanvases) then return r:Skip("no settings window to open") end
+				local P = C_AddOnProfiler
+				local metric = P and P.GetAddOnMetric and Enum.AddOnProfilerMetric and Enum.AddOnProfilerMetric.LastTime
+				if not metric then return r:Skip("the game's addon profiler isn't on this client") end
+				local me = ns.ADDON_NAME or addonName
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() r:Sleep(1) end
+				local since = GetTime() - (ns.profilerLoadedAt or 0)
+				-- (Past the load watcher's minute too: it runs untimed every frame till then, ns.perfLoadWatch,
+				-- and was in the first windows of qdf04 and qc9cb.)
+				local waitTo = LOAD_SECONDS + 2
+				if since < waitTo then
+					r:Prompt("Hands off: waiting for the UI's first minute to pass (its builds and the load watcher left out).", nil, waitTo - since, nil, true)
+					r:Sleep(waitTo - since)
+				end
+				local clock = debugprofilestop
+				local SECONDS = 8
+				local acc = { n = 0, sum = 0, sq = 0, own = 0 }
+				local reader = CreateFrame("Frame")
+				reader:SetScript("OnUpdate", function()
+					local t0 = clock()
+					local ok, v = pcall(P.GetAddOnMetric, me, metric)
+					if ok and type(v) == "number" and not (issecretvalue and issecretvalue(v)) then
+						acc.n, acc.sum, acc.sq = acc.n + 1, acc.sum + v, acc.sq + v * v
+					end
+					acc.own = acc.own + (clock() - t0)
+				end)
+				local wrapped = {} -- { frame, original, mine, rec }
+				-- (The game's own SetScript / GetScript: not ns.TimedFile's, which
+				-- wraps what it's given and hands back the handler.)
+				local function Raw(frame, key)
+					local meta = getmetatable(frame)
+					local index = meta and meta.__index
+					return type(index) == "table" and index[key] or type(index) == "function" and index(frame, key) or nil
+				end
+				local function Unwrap()
+					for _, w in ipairs(wrapped) do
+						local set, get = Raw(w.frame, "SetScript"), Raw(w.frame, "GetScript")
+						if set and get and get(w.frame, w.script) == w.mine then set(w.frame, w.script, w.original) end
+					end
+					wipe(wrapped)
+				end
+				ns.perfSettingsUndo = function()
+					reader:SetScript("OnUpdate", nil)
+					Unwrap()
+				end
+				local function Window(label)
+					local before = ns.lastProfile
+					ns.StartProfile(SECONDS + 10, true, false)
+					r:Sleep(0.25)
+					acc.n, acc.sum, acc.sq, acc.own = 0, 0, 0, 0
+					for _, w in ipairs(wrapped) do w.rec.ms, w.rec.n = 0, 0 end
+					r:Sleep(SECONDS)
+					local n, sum, sq, own = acc.n, acc.sum, acc.sq, acc.own
+					local p = StopQuiet(before) or {}
+					local w = { label = label, frames = n, rows = {} }
+					w.game = n > 0 and sum / n or nil
+					w.se = n > 1 and math.sqrt(math.max(0, sq / n - w.game * w.game) / n) or nil
+					w.net = w.game and (w.game - own / n)
+					w.ours = p.total or 0
+					w.gap = w.net and (w.net - w.ours)
+					w.kb, w.settings = p.kb or 0, p.settings
+					for _, row in ipairs(p.sections or {}) do
+						w.rows[row.name or "?"] = row
+					end
+					r:Log(("%s: the game %s ms a frame (+-%s), net of the reader %s, ours %s, not timed %s; %.1f KB a second; "
+						.. "%d frames"):format(label, ("%.4f"):format(w.game or -1), ("%.4f"):format(w.se or -1),
+						("%.4f"):format(w.net or -1), ("%.4f"):format(w.ours), ("%.4f"):format(w.gap or -1), w.kb, n))
+					return w
+				end
+				r:Prompt("Hands off ~45 s, no /reload: the settings window opens and closes by itself.", nil, 45, nil, true)
+				local closed = Window("a closed")
+				ns.OpenOptions()
+				r:Sleep(3) -- (its pages built)
+				local pages = {}
+				for canvas in pairs(ns.shownSettingsCanvases) do
+					local ok, name = pcall(canvas.GetDebugName, canvas)
+					pages[#pages + 1] = ok and tostring(name) or "?"
+				end
+				r:Log(("our pages shown: %d (%s)"):format(#pages, table.concat(pages, ", ")))
+				local open = Window("b open")
+				-- The scan: every shown frame with an OnUpdate, by owner.
+				local onNs = {}
+				for k, v in pairs(ns) do
+					if type(v) == "table" and type(v.GetObjectType) == "function" then onNs[v] = tostring(k) end
+				end
+				local function Under(frame, set)
+					local f, depth = frame, 0
+					while f and depth < 40 do
+						if set[f] then return true end
+						local ok, parent = pcall(f.GetParent, f)
+						f, depth = ok and parent or nil, depth + 1
+					end
+					return false
+				end
+				local panelSet = { [SettingsPanel or false] = true }
+				local names = ns.timedNames or {}
+				local counts = { timed = 0, mine = 0, panel = 0, other = 0 }
+				local timedList = {}
+				local frame = EnumerateFrames()
+				-- (Capped: a list that never ends (the offline stand-in's) can't hang the step.)
+				local scanned = 0
+				while type(frame) == "table" and scanned < 200000 do
+					scanned = scanned + 1
+					-- (OnUpdate on shown frames; OnEvent on any of ours, shown or not:
+					-- events reach hidden frames too. qd880 found one untimed OnUpdate,
+					-- 0.006 of the 0.31 ms, so the OnEvents are timed here as well.)
+					for _, script in ipairs({ "OnUpdate", "OnEvent" }) do
+						local ok, fn, debugName = pcall(function()
+							if frame:IsForbidden() or (script == "OnUpdate" and not frame:IsVisible()) then return nil end
+							local get = Raw(frame, "GetScript")
+							local handler = get and get(frame, script)
+							if not handler then return nil end
+							local okName, dn = pcall(frame.GetDebugName, frame)
+							return handler, okName and tostring(dn) or "?"
+						end)
+						if ok and fn and frame ~= reader then
+							local ours = Under(frame, ns.shownSettingsCanvases) or onNs[frame]
+								or (debugName and debugName:find("Cinematic") ~= nil)
+							local label = (onNs[frame] and type(onNs[frame]) == "string" and ("ns." .. onNs[frame] .. " ") or "")
+								.. debugName:gsub("^SettingsPanel%.", ""):sub(1, 100) .. " " .. script
+							if ours and (names[fn] or (ns.IsProfiledWrapper and ns.IsProfiledWrapper(fn))) then
+								counts.timed = counts.timed + 1
+								timedList[#timedList + 1] = tostring(names[fn] or "a timed wrapper") .. " | " .. label
+							elseif ours then
+								counts.mine = counts.mine + 1
+								local set = Raw(frame, "SetScript")
+								if set then
+									local rec = { label = label, ms = 0, n = 0 }
+									local original = fn
+									local mine = function(...)
+										local t0 = clock()
+										original(...)
+										rec.ms, rec.n = rec.ms + (clock() - t0), rec.n + 1
+									end
+									wrapped[#wrapped + 1] = { frame = frame, script = script, original = original, mine = mine,
+										rec = rec }
+									set(frame, script, mine)
+								end
+							elseif script == "OnUpdate" and Under(frame, panelSet) then
+								counts.panel = counts.panel + 1
+							elseif script == "OnUpdate" then
+								counts.other = counts.other + 1
+							end
+						end
+					end
+					frame = EnumerateFrames(frame)
+				end
+				r:Log(("OnUpdates (shown frames) and OnEvents of ours: timed %d, untimed %d (now timed here); shown "
+					.. "OnUpdates of the game's settings window %d, of everyone else %d"):format(counts.timed, counts.mine, counts.panel, counts.other))
+				for _, line in ipairs(timedList) do r:Log("    timed already: " .. line) end
+				local timedHere = Window("c open, ours untimed timed here")
+				local perFrame = math.max(1, timedHere.frames)
+				table.sort(wrapped, function(a, b) return a.rec.ms > b.rec.ms end)
+				local found = 0
+				for i, w in ipairs(wrapped) do
+					found = found + w.rec.ms
+					if i <= 30 then
+						r:Log(("    untimed: %s: %.4f ms a frame, %.2f calls a frame"):format(w.rec.label, w.rec.ms / perFrame,
+							w.rec.n / perFrame))
+					end
+				end
+				found = found / perFrame
+				-- (A label the same frame many times: the per-label sum.)
+				local byLabel, labels = {}, {}
+				for _, w in ipairs(wrapped) do
+					local key = w.rec.label:gsub("%d+", "#")
+					if not byLabel[key] then byLabel[key] = { ms = 0, n = 0, frames = 0 } labels[#labels + 1] = key end
+					local b = byLabel[key]
+					b.ms, b.n, b.frames = b.ms + w.rec.ms / perFrame, b.n + w.rec.n / perFrame, b.frames + 1
+				end
+				table.sort(labels, function(a, b) return byLabel[a].ms > byLabel[b].ms end)
+				for i, key in ipairs(labels) do
+					if i > 15 then break end
+					local b = byLabel[key]
+					r:Log(("    by kind: %s x%d: %.4f ms a frame, %.2f calls a frame"):format(key, b.frames, b.ms, b.n))
+				end
+				local untimedCount = #wrapped
+				Unwrap()
+				-- Our page drawn at alpha 0: still shown (its scripts, events and the
+				-- settings gates as open), nothing of it drawn. Against b: what
+				-- drawing our page costs us on the game's figure, if it's ours.
+				local alphas = {}
+				for canvas in pairs(ns.shownSettingsCanvases) do
+					alphas[canvas] = canvas:GetAlpha()
+					canvas:SetAlpha(0)
+				end
+				ns.perfSettingsUndo = function()
+					reader:SetScript("OnUpdate", nil)
+					for canvas, a in pairs(alphas) do canvas:SetAlpha(a) end
+				end
+				local clear = Window("e open, our page at alpha 0")
+				for canvas, a in pairs(alphas) do canvas:SetAlpha(a) end
+				r:Log(("ANSWER our page at alpha 0 (e against b): the game %s ms a frame, not timed %s, ours %s"):format(
+					clear.net and open.net and ("%+.4f"):format(clear.net - open.net) or "?",
+					clear.gap and open.gap and ("%+.4f"):format(clear.gap - open.gap) or "?",
+					("%+.4f"):format(clear.ours - open.ours)))
+				ns.TestKit.CloseSettings()
+				r:Sleep(1)
+				local after = Window("d closed again")
+				reader:SetScript("OnUpdate", nil)
+				ns.perfSettingsUndo = nil
+				-- The rows that grew with the window open (b against a and d).
+				local grew = {}
+				for name, row in pairs(open.rows) do
+					local base = ((closed.rows[name] and closed.rows[name].ms or 0) + (after.rows[name] and after.rows[name].ms or 0)) / 2
+					local more = (row.ms or 0) - base
+					if more >= 0.001 then grew[#grew + 1] = { name = name, more = more, calls = row.calls or 0 } end
+				end
+				table.sort(grew, function(a, b) return a.more > b.more end)
+				for i, g in ipairs(grew) do
+					if i > 15 then break end
+					r:Log(("    timed row grew: %s +%.4f ms a frame (%.2f calls a frame open)"):format(g.name, g.more, g.calls))
+				end
+				local function Ms(v) return v and ("%.4f"):format(v) or "?" end
+				local baseNet = closed.net and after.net and (closed.net + after.net) / 2
+				local baseGap = closed.gap and after.gap and (closed.gap + after.gap) / 2
+				r:Log(("ANSWER open, the game: +%s ms a frame (open %s, closed %s/%s)"):format(
+					Ms(open.net and baseNet and open.net - baseNet), Ms(open.net), Ms(closed.net), Ms(after.net)))
+				r:Log(("ANSWER open, not timed: +%s ms a frame; our untimed OnUpdates and OnEvents found and timed: %s ms a frame (%d "
+					.. "of them); left after them: %s"):format(Ms(open.gap and baseGap and open.gap - baseGap), Ms(found),
+					untimedCount, Ms(timedHere.gap and baseGap and timedHere.gap - found - baseGap)))
+				r:Log(("ANSWER open, timed rows: +%s ms a frame"):format(Ms(open.ours - (closed.ours + after.ours) / 2)))
+				local client, build = Client()
+				Save({ step = "settingsopen", label = "the settings window open", at = time(), client = client, build = build,
+					game = open.net and baseNet and open.net - baseNet, gap = open.gap and baseGap and open.gap - baseGap,
+					found = found, untimed = #wrapped, timed = counts.timed })
+				r:Verdict(#pages > 0, ("the settings window opened at a page of ours (%d shown)"):format(#pages))
+				r:Verdict(closed.frames > 100 and open.frames > 100 and timedHere.frames > 100 and after.frames > 100,
+					"every window read the game's figure")
+				r:Verdict(not (SettingsPanel and SettingsPanel:IsShown()), "the settings window closed again")
+				-- (The profiler's own split, Profiler.lua summary.settings: every frame of b open, of a and
+				-- d closed, and its open side's untimed near the window's own.)
+				local function Frames(w, key) return w.settings and w.settings[key] and w.settings[key].frames or -1 end
+				r:Verdict(Frames(open, "open") > 100 and Frames(open, "closed") <= 2 and Frames(closed, "open") == 0
+					and Frames(after, "open") == 0, ("the profiler split frames by the window: b open %d closed %d, a open %d, "
+					.. "d open %d"):format(Frames(open, "open"), Frames(open, "closed"), Frames(closed, "open"), Frames(after, "open")))
+				local side = open.settings and open.settings.open
+				local sideGap = side and side.game and side.ours and side.game - side.ours
+				r:Verdict(sideGap ~= nil and open.gap ~= nil and math.abs(sideGap - open.gap) < 0.05,
+					("its open side's not timed %s near b's %s (the reader's own time apart)"):format(
+					sideGap and ("%.4f"):format(sideGap) or "?", open.gap and ("%.4f"):format(open.gap) or "?"))
+			end },
 		-- The mouse's hover path in CineMode, 2026-12-03 (Frames.lua ns.HoverProbe,
 		-- Core.lua ns.Pace and framesPass.MouseProbe), each against its old code
 		-- (ns.perfOld.hover). The test can't move the real cursor: the cursor
@@ -7096,6 +7617,8 @@ ns.TestKit.Define({
 		ns.plateCastProbe = nil -- (the fightcost step cut short)
 		if ns.perfToTDriver then ns.perfToTDriver:SetScript("OnUpdate", nil) end -- (idlekeepers cut short)
 		if ns.perfHoverStubs then ns.perfHoverStubs() end -- (the hoverprobe step cut short: the real cursor back)
+		if ns.perfSplitUndo then ns.perfSplitUndo() ns.perfSplitUndo = nil end -- (untimedsplit cut short)
+		if ns.perfSettingsUndo then ns.perfSettingsUndo() ns.perfSettingsUndo = nil end -- (settingsopen cut short)
 		-- (The otherloops step cut short: its reader stopped, the audit off, the walk's stub gone.)
 		if ns.perfLoopsReader then
 			ns.perfLoopsReader:SetScript("OnUpdate", nil)
