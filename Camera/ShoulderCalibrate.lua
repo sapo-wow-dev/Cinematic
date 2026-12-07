@@ -113,6 +113,7 @@ local function BubbleSpot()
 	return nil, "no bubble of yours up"
 end
 ns.ShoulderBubbleSpot = BubbleSpot
+ns.ShoulderCalibrateLine = Line -- (the dev test's say probes)
 
 local function SendLine()
 	local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
@@ -306,10 +307,14 @@ local function Wait(why)
 		button:SetFrameStrata("FULLSCREEN_DIALOG")
 		button:SetSize(240, 32)
 		button:SetScript("OnClick", function(self)
-			self:Hide()
-			if not (run and run.paused) then return end
-			run.paused, run.hadBubble = nil, nil
+			if not (run and run.paused) then return self:Hide() end
+			-- (The line first, the button hidden after: hidden first, the game
+			-- blocked the send (ADDON_ACTION_BLOCKED UNKNOWN(), run q2079), while
+			-- the test box's buttons said it again and again (q38d0).)
 			SendLine()
+			self:Hide()
+			run.paused, run.hadBubble = nil, nil
+			Log(("said again at step %d of %d"):format(run.at, #run.steps))
 			Box()
 			BeginStep(run.steps[run.at])
 			stepper:Show()
@@ -337,6 +342,12 @@ ns.SetOnUpdate(stepper, function(_, elapsed)
 	run.tick = 0
 	if InCombatLockdown() then return Finish(L["A fight started."]) end
 	if UnitExists("target") then return Finish(L["You picked a target: clear it (Esc) and start again."]) end
+	-- (Dev: a test loses the bubble at this step once, to run the Say it again
+	-- path, ShoulderCamTest.lua's shouldercalgoon; nil for players.)
+	if ns.shoulderCalibrateLoseAt == run.at and not run.lost then
+		run.lost = true
+		return Wait("lost on purpose (test)")
+	end
 	local x, why = BubbleSpot()
 	run.waited = run.waited + dt
 	if not x then

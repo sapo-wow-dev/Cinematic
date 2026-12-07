@@ -8885,6 +8885,217 @@ if ns.TestKit then
 			ask = "Shift into TRAVEL FORM on open flat DRY ground and stay on the ground (clear your target with Esc)." }) })
 end
 
+-- The Calibrate run's "Say it again and go on" path, as a player met it
+-- (Discord 2026-12-07, "couldnt complete calibrating": stuck at step 11 of
+-- 12 with Settings open on the Calibrate tab). No saved run had ever reached
+-- that button: every one finished inside one bubble. Here the bubble's lost
+-- on purpose at step 11 (ns.shoulderCalibrateLoseAt), then the game's own
+-- button is clicked. Its own Define: the shoulder kit has no gamepad gate.
+if ns.TestKit then
+	local LOSE_AT = 11
+	local function GoOnButton() return ns.shoulderCalibrateGoOn end
+	local function Paused()
+		local b = GoOnButton()
+		return b and b:IsShown() and true or false
+	end
+	-- (The Calibrate folder tab (Options.lua's FolderTabs: a Button with a
+	-- .label), found in Settings and clicked. Not the tab's own Calibrate
+	-- button: that one has no .label. Once, test only.)
+	local function PickCalibrateTab(root)
+		local want = ns.L["Calibrate"]
+		local function Walk(frame, depth)
+			if depth > 14 or not frame:IsVisible() then return end
+			local label = frame.label
+			if type(label) == "table" and label.GetText and label:GetText() == want and frame:GetScript("OnClick") then
+				return frame, frame:GetScript("OnClick")
+			end
+			for _, child in ipairs({ frame:GetChildren() }) do
+				local found, click = Walk(child, depth + 1)
+				if found then return found, click end
+			end
+		end
+		return Walk(root, 0)
+	end
+	ns.TestKit.Define({ name = "shouldercalgoon", key = "shoulderCalGoOnTest", title = "Calibrate: Say it again and go on",
+		about = "the Calibrate run from Settings' Calibrate tab, its bubble lost at step 11: the game's Say it again and go on button, then the run to its end and saved",
+		needs = "on foot, outdoors on open flat ground, out of a fight, nothing targeted, somewhere quiet (it says lines in /say)",
+		gamepad = false, cvars = { "test_cameraOverShoulder", "CameraKeepCharacterCentered", "chatBubbles", "cameraFov",
+			"CameraReduceUnexpectedMovement" },
+		settings = { "shoulderCamScales", "shoulderCalibrations" },
+		context = FormCalContext,
+		putBack = function()
+			ns.shoulderCalibrateLoseAt = nil
+			if ns.ShoulderCalibrateStop then pcall(ns.ShoulderCalibrateStop) end
+			ns.TestKit.CloseSettings()
+			return "the lost-bubble hook cleared, a run left going stopped, Settings closed"
+		end,
+		steps = {
+			{ key = "goon", title = "lost at step 11, Say it again clicked, the run ends and saves", run = function(r)
+				local function Why() return ns.ShoulderCalibrateCantStart and ns.ShoulderCalibrateCantStart() end
+				-- (Run q51bd: Cameras left out at the time (loadCameras false, set by
+				-- another queued test), read as "no Calibrate run on this copy".)
+				if ns.ModuleLoaded and not ns.ModuleLoaded("cameras") then
+					return r:Skip(("Cameras aren't loaded (Load Cameras is %s now): tick it, /reload, Requeue")
+						:format(ns.db and ns.db.loadCameras == false and "off" or "on, but not loaded until a /reload"))
+				end
+				if not ns.ShoulderCalibrateStart then return r:Fail("no Calibrate run on this copy") end
+				if Why() then
+					r:WaitFor(("Can't start yet: %s"):format(tostring(Why())), { check = function() return not Why() end })
+				end
+				-- (Settings open on the Calibrate tab, as in the player's shot.)
+				local _, said = pcall(ns.FindSetting, "shoulderCamSide")
+				r:Log(("settings: /cine find shoulderCamSide said %s"):format(tostring(said)))
+				r:Sleep(1)
+				local tab, click
+				if SettingsPanel then tab, click = PickCalibrateTab(SettingsPanel) end
+				if tab and click then
+					local okTab, err = pcall(click, tab, "LeftButton")
+					r:Log(("settings: Calibrate tab clicked: %s"):format(okTab and "ok" or tostring(err)))
+				else
+					r:Log("settings: the Calibrate tab wasn't found (Settings stay on the Shoulder Cam page)")
+				end
+				r:Sleep(0.5)
+				-- (What the game did with each line: said, or blocked.)
+				local says, blocked = 0, {}
+				local me = UnitGUID("player")
+				local watch = CreateFrame("Frame")
+				watch:RegisterEvent("CHAT_MSG_SAY")
+				watch:RegisterEvent("ADDON_ACTION_BLOCKED")
+				watch:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+				watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
+					if event == "CHAT_MSG_SAY" then
+						local guid = select(10, ...)
+						if guid == me then
+							says = says + 1
+							r:Log(("  said in /say (%d) at %.1f"):format(says, GetTime()))
+						end
+					elseif a1 == "Cinematic" then
+						blocked[#blocked + 1] = ("%s %s"):format(event, tostring(a2))
+					end
+				end)
+				ns.shoulderCalibrateLoseAt = LOSE_AT
+				local ok, err = r:Click("CLICK Calibrate below: it says a line in /say. Then stand still, hands off the camera.",
+					function() ns.ShoulderCalibrateStart() end, "Calibrate")
+				if not ok then watch:UnregisterAllEvents() return r:Fail("didn't start: " .. tostring(err)) end
+				r:Sleep(0.5)
+				if not ns.ShoulderCalibrateRunning() then
+					watch:UnregisterAllEvents()
+					return r:Fail("the run didn't start (/cine log shoulder)")
+				end
+				r:WaitFor("Stand still, hands off: it pauses on its own at step 11.", { handsOff = true,
+					check = function() return Paused() or not ns.ShoulderCalibrateRunning() end })
+				r:Verdict(Paused(), ("it paused at step %d with the Say it again button up"):format(LOSE_AT))
+				if not Paused() then
+					watch:UnregisterAllEvents()
+					return
+				end
+				local b = GoOnButton()
+				local l, bt, w, h = b:GetRect()
+				local s = b:GetEffectiveScale()
+				local sw, sh = GetPhysicalScreenSize()
+				local focus = GetMouseFoci and GetMouseFoci() or { GetMouseFocus and GetMouseFocus() }
+				r:Log(("button: shown %s, enabled %s, mouse %s, rect %s,%s %sx%s x%.2f, screen %sx%s, strata %s level %s, parent %s, mouse over %s")
+					:format(tostring(b:IsVisible()), tostring(b:IsEnabled()), tostring(b:IsMouseEnabled()), tostring(l),
+					tostring(bt), tostring(w), tostring(h), s, tostring(sw), tostring(sh), b:GetFrameStrata(),
+					b:GetFrameLevel(), tostring(b:GetParent() and (b:GetParent():GetName() or "a frame")),
+					tostring(focus and focus[1] and (focus[1]:GetName() or focus[1]:GetObjectType()))))
+				if not b.cineGoOnWatched then
+					b.cineGoOnWatched = true
+					b:HookScript("OnMouseDown", function(_, button) r:Log("button: pressed " .. tostring(button)) end)
+				end
+				r:Shot("paused at step 11")
+				local before = says
+				-- (No prompt of ours: run q1a98, the kit's box grew over the game's
+				-- button. The game's own box, still up, says to click it.)
+				r:WaitFor(nil, { check = function() return not Paused() or not ns.ShoulderCalibrateRunning() end })
+				r:Verdict(ns.ShoulderCalibrateRunning() or says > before, "the click went on (the run didn't stop)")
+				r:WaitFor("Stand still, hands off: the last steps.", { handsOff = true,
+					check = function() return not ns.ShoulderCalibrateRunning() or Paused() end })
+				if Paused() then
+					r:Log("it paused again after the click (no bubble came back): stopping it")
+					r:Shot("paused again")
+					ns.ShoulderCalibrateStop()
+				end
+				r:Sleep(1)
+				watch:UnregisterAllEvents()
+				ns.shoulderCalibrateLoseAt = nil
+				r:Verdict(says > before, ("the line was said again after the click (said %d times in all, %d after)")
+					:format(says, says - before))
+				r:Verdict(#blocked == 0, ("nothing of ours blocked: %s"):format(#blocked == 0 and "none" or table.concat(blocked, "; ")))
+				local key = ns.ShoulderModelKey and ns.ShoulderModelKey() or "?"
+				local c = ns.db.shoulderCalibrations and ns.db.shoulderCalibrations[key]
+				r:Verdict(c ~= nil and (c.readings or 0) >= 6, ("the run ended and saved %s: %s"):format(tostring(key),
+					c and ("%.2f, spread %.3f, %d readings, %s"):format(c.factor or 0, c.spread or 0, c.readings or 0,
+						c.good and "good" or "not used") or "nothing"))
+				r:Shot("after calibrate", { behind = SettingsPanel })
+			end },
+			-- (Run q2079: the game's Say it again button's click was blocked
+			-- (ADDON_ACTION_BLOCKED UNKNOWN() at the send) though the Calibrate
+			-- click's line went out 22 s before. Which is it: a second line at
+			-- all, the same text again, or that button (parentless, hidden before
+			-- the send)? Four clicks, each one line, each judged by its own
+			-- CHAT_MSG_SAY back or block.)
+			{ key = "sayprobe", title = "which clicks may say a line: a second one, the same text, the game's kind of button", run = function(r)
+				if not ns.ShoulderCalibrateLine then return r:Fail("no ns.ShoulderCalibrateLine (Cameras loaded? /reload)") end
+				local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+				local same = ns.ShoulderCalibrateLine()
+				local says, blocks = 0, 0
+				local me = UnitGUID("player")
+				local watch = CreateFrame("Frame")
+				watch:RegisterEvent("CHAT_MSG_SAY")
+				watch:RegisterEvent("ADDON_ACTION_BLOCKED")
+				watch:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+				watch:SetScript("OnEvent", function(_, event, a1, _, ...)
+					if event == "CHAT_MSG_SAY" then
+						if select(10, ...) == me then says = says + 1 end
+					elseif a1 == "Cinematic" or a1 == "CinematicDev" then
+						blocks = blocks + 1
+					end
+				end)
+				local results = {}
+				local function Judge(name)
+					r:Sleep(3)
+					local said, blocked = says, blocks
+					says, blocks = 0, 0
+					local verdict = said > 0 and "SAID" or blocked > 0 and "BLOCKED" or "neither (no line back, no block)"
+					results[#results + 1] = ("%s: %s"):format(name, verdict)
+					r:Log(("probe %s: %s (said %d, blocked %d)"):format(name, verdict, said, blocked))
+				end
+				r:Click("1 of 4: CLICK Say below (the calibration line, from this box's button).",
+					function() send(same, "SAY") end, "Say")
+				Judge("1 box button, calibration line")
+				r:Click("2 of 4: CLICK Say again below (the SAME line again, from this box's button).",
+					function() send(same, "SAY") end, "Say again")
+				Judge("2 box button, same line again")
+				r:Click("3 of 4: CLICK Say other below (a DIFFERENT short line, from this box's button).",
+					function() send("Calibrating my camera, one more line.", "SAY") end, "Say other")
+				Judge("3 box button, other line")
+				-- (The game's kind: parentless, made at the pause, hidden, then the send.)
+				local clicked
+				local b = CreateFrame("Button", nil, nil, "UIPanelButtonTemplate")
+				b:SetFrameStrata("FULLSCREEN_DIALOG")
+				b:SetSize(240, 32)
+				b:SetText("Probe: say it")
+				b:SetPoint("CENTER", UIParent, "CENTER", 0, -120) -- (q38d0: at the top, under the box, unseen)
+				b:SetScale(UIParent:GetEffectiveScale())
+				b:SetScript("OnClick", function(self)
+					self:Hide()
+					clicked = true
+					send("Calibrating my camera, the last line.", "SAY")
+				end)
+				b:Show()
+				r:WaitFor("4 of 4: CLICK \"Probe: say it\" just BELOW the middle of the screen (built like the game's Say it again button).",
+					{ check = function() return clicked end })
+				b:Hide()
+				Judge("4 parentless button, hidden first, other line")
+				watch:UnregisterAllEvents()
+				r:Log("probes: " .. table.concat(results, "; "))
+				r:Verdict(#results == 4, "all four probes ran: " .. table.concat(results, "; "))
+			end },
+		},
+	})
+end
+
 -- (The fix it pins: a mount's sides by their own sizes, ShoulderCam.lua's
 -- ScaleOf and MOUNT_SIDE_ESTIMATE, and the Calibrate run saving each side;
 -- offline, Tools/offline/shouldermountsides.lua. Here: where you really sit
