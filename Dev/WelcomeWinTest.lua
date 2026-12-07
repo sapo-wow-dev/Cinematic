@@ -49,7 +49,41 @@ end
 -- What a control covers in the window, logged; true when nothing.
 local function Clear(r, control, label, also)
 	local hits = r:Overlaps(control, Window(), also)
-	if #hits > 0 then r:Log(("  %s covers: %s"):format(label, table.concat(hits, "; "))) end
+	if #hits > 0 then
+		r:Log(("  %s covers: %s"):format(label, table.concat(hits, "; ")))
+		-- (Overlaps names an unnamed button "Button": run qd7ec. Which row's
+		-- part it is, and both places, so the log says what to move.)
+		local function Box(f)
+			local s = f:GetEffectiveScale()
+			return (f:GetLeft() or 0) * s, (f:GetRight() or 0) * s, (f:GetTop() or 0) * s, (f:GetBottom() or 0) * s
+		end
+		local function Mine(f)
+			while f do
+				if f == control then return true end
+				f = f:GetParent()
+			end
+		end
+		local l1, r1, t1, b1 = Box(control)
+		r:Log(("    %s at %.0f..%.0f x %.0f..%.0f"):format(label, l1, r1, b1, t1))
+		for key, row in pairs(W().Rows()) do
+			for _, part in ipairs({ row.play or false, row.control or false, unpack(row.control and row.control.buttons or {}) }) do
+				if part and part:IsVisible() and not Mine(part) then
+					local l2, r2, t2, b2 = Box(part)
+					if l2 < r1 and r2 > l1 and b2 < t1 and t2 > b1 then
+						r:Log(("    over %s's %s at %.0f..%.0f x %.0f..%.0f"):format(key,
+							part == row.play and "play button" or "control", l2, r2, b2, t2))
+					end
+				end
+			end
+		end
+		for i, card in ipairs(W().Cards(W().Page())) do
+			local sw = card.switch
+			if sw and sw:IsVisible() then
+				local l2, r2, t2, b2 = Box(sw)
+				if l2 < r1 and r2 > l1 and b2 < t1 and t2 > b1 then r:Log(("    over card %d's switch"):format(i)) end
+			end
+		end
+	end
 	return #hits == 0
 end
 
@@ -139,7 +173,7 @@ ns.TestKit.Define({
 		return #said > 0 and table.concat(said, ", ") or "profile and Load boxes as they were"
 	end,
 	steps = {
-		{ key = "page1", title = "page 1: three cards", handsOff = true, run = function(r)
+		{ key = "page1", title = "page 1: three cards", handsOff = true, proven = "q8415: cards 162 tall, every control clear", run = function(r)
 			r:Require(not ns.isRetail and W() ~= nil, "WoW Forever's welcome window")
 			r:Require(not InCombatLockdown(), "out of a fight")
 			ns.ShowWelcome()
@@ -165,7 +199,11 @@ ns.TestKit.Define({
 					r:Fail("no " .. key .. " row")
 				else
 					r:Verdict(row.play ~= nil, key .. " has its play button")
-					r:Verdict(Clear(r, row.control, key .. "'s control", { row.name }), key .. "'s control clear")
+					-- (With its name and play button, its own: Overlaps takes the box
+					-- round the control and its name, which for the two choices
+					-- under the name reaches the play button. Run qa949's "button
+					-- Button" over Auto-hide UI's choices was the row's own.)
+					r:Verdict(Clear(r, row.control, key .. "'s control", { row.name, row.play }), key .. "'s control clear")
 				end
 			end
 			r:Verdict(Row("shoulder").control.usable, "Shoulder Cam usable with the gamepad UI off")
@@ -175,7 +213,7 @@ ns.TestKit.Define({
 			r:Verdict(primary:IsVisible() and off:IsVisible() and not back:IsVisible(), "Next and Turn off, no Back")
 			r:Shot("welcome page 1", { behind = w })
 		end },
-		{ key = "page2", title = "page 2: the Visions", handsOff = true, run = function(r)
+		{ key = "page2", title = "page 2: the Visions", handsOff = true, proven = "qd7ec: nine rows, lines, play buttons, all clear, cards 162 tall", run = function(r)
 			local w = Window()
 			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
 			local primary, back = W().Buttons()
@@ -209,7 +247,7 @@ ns.TestKit.Define({
 			r:Sleep(0.3)
 			r:Verdict(W().Page() == 1, "back on page 1")
 		end },
-		{ key = "hover", title = "the text box follows the mouse", handsOff = true, run = function(r)
+		{ key = "hover", title = "the text box follows the mouse", handsOff = true, proven = "qd7ec: the Letterbox's words, then the page's", run = function(r)
 			local row = Row("letterbox")
 			if not row then return r:Skip("no window (step 1)") end
 			local about = W().About()
@@ -221,15 +259,17 @@ ns.TestKit.Define({
 			local back = Within(r, 2, function() return Text(about) == page end)
 			r:Verdict(back, "left: the page's words again")
 		end },
-		{ key = "letterbox", title = "Letterbox over a full UI", handsOff = true, run = function(r)
+		{ key = "letterbox", title = "Letterbox over a full UI", handsOff = true,
+			proven = "q8415: ticked, bars up, the UI back over them, the layout back", run = function(r)
 			local w = Window()
 			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
 			r:Require(ns.ModuleLoaded("atmosphere"), "Atmosphere loaded")
 			local S = W().State()
-			-- (Auto-hide UI's flip moves a Cinematic layout to your own: not here.)
-			if S.layout == "cine" and Row("layout") then
-				return r:Skip("your layout is Cinematic's: turning Auto-hide UI off would change it (offline checks it)")
-			end
+			-- (With a Cinematic layout, Auto-hide UI off moves Edit Mode to your
+			-- own and back on brings it back: checked below. Run qd7ec skipped
+			-- this step on it, and the letterbox went unchecked.)
+			local layoutWas = ns.ActiveLayoutName and ns.ActiveLayoutName()
+			r:Log("Edit Mode layout before: " .. tostring(layoutWas) .. ", window's layout " .. tostring(S.layout))
 			local cards = W().Cards(1)
 			if not S.atmo then Click(r, cards[3].switch, "the Atmosphere switch on") end
 			if not S.letterbox then Click(r, Row("letterbox").control, "Letterbox on") end
@@ -240,15 +280,30 @@ ns.TestKit.Define({
 			if S.tint then r:Verdict(ns.db.outsideCineTint == true, "and for the Tint") end
 			local up, took = Within(r, 4, function() return ns.LetterboxUp() end)
 			r:Verdict(up, ("the letterbox bars up over the full UI (%.2f s)"):format(took))
+			-- (A layout switch fades the whole UI out while its frames move, up
+			-- to 2.5 s: run qa949's shot caught it faded, the bars over nothing.
+			-- The shot after it, with the UI back.)
+			local settled, waited = Within(r, 5, function() return not ns.layoutFadeUntil end)
+			r:Log(("layout switch settled %s after %.2f s; Edit Mode layout now %s"):format(tostring(settled), waited,
+				tostring(ns.ActiveLayoutName and ns.ActiveLayoutName())))
+			r:Sleep(1.5)
+			r:Verdict(ns.LetterboxUp(), "the bars still up with the UI back")
 			w:SetAlpha(0.35)
 			r:Shot("letterbox over the full UI, the window faint")
 			w:SetAlpha(1)
 			if wasIface then
 				Click(r, cards[1].switch, "the Interface switch on")
 				r:Verdict(ns.db.fadeUI ~= false, "Auto-hide UI on again")
+				-- (A layout switch waits for the UI to fade, up to 2.5 s:
+				-- Layouts.lua's LAYOUT_FADE_MAX. Run qa949 read it at 1 s: Modern.)
+				local back, took = Within(r, 5, function()
+					return (ns.ActiveLayoutName and ns.ActiveLayoutName()) == layoutWas
+				end)
+				r:Verdict(back, ("the Edit Mode layout back (%s, %.2f s)"):format(
+					tostring(ns.ActiveLayoutName and ns.ActiveLayoutName()), took))
 			end
 		end },
-		{ key = "play", title = "a play button plays its demo", handsOff = true, run = function(r)
+		{ key = "play", title = "a play button plays its demo", handsOff = true, proven = "qd7ec: Tint played, the notice named it, Stop ended it", run = function(r)
 			local row = Row("tint")
 			if not (row and row.play) then return r:Skip("no Tint play button") end
 			local why = ns.ShowMeBlocked and ns.ShowMeBlocked("tint", true)
@@ -265,9 +320,12 @@ ns.TestKit.Define({
 			r:Verdict(off, "Stop ended it")
 			r:Verdict(not (notice and notice:IsShown()), "the notice gone")
 		end },
-		{ key = "vision", title = "a Vision's switch, on your own profile", handsOff = true, run = function(r)
+		{ key = "vision", title = "a Vision's switch, on your own profile", handsOff = true, proven = "qa949: written on My setup, saved, back", run = function(r)
 			local row = Row("heal")
 			if not row then return r:Skip("no Heal row") end
+			-- (Page 2's switches: run qd7ec clicked them with page 1 up.)
+			if W().Page() ~= 2 then Click(r, (W().Buttons()), "Next") end
+			r:Sleep(0.3)
 			local was = ns.db.handleHealVision == true
 			Click(r, row.control, "Heal Vision's switch")
 			r:Verdict((ns.db.handleHealVision == true) == not was, "handleHealVision now " .. tostring(not was))
@@ -280,6 +338,8 @@ ns.TestKit.Define({
 			r:Verdict((saved == true) == not was, "saved in it (" .. tostring(saved) .. ")")
 			Click(r, row.control, "Heal Vision's switch back")
 			r:Verdict((ns.db.handleHealVision == true) == was, "back as it was")
+			local _, back = W().Buttons()
+			Click(r, back, "Back") -- (the Shoulder Cam's step is on page 1)
 		end },
 		{ key = "shoulder", title = "the Shoulder Cam waits for its agreement", handsOff = true, run = function(r)
 			local row = Row("shoulder")
@@ -294,9 +354,11 @@ ns.TestKit.Define({
 			Click(r, row.control, "Shoulder Cam off")
 			r:Verdict(not W().State().shoulderAsk, "nothing asked at close now")
 		end },
-		{ key = "close", title = "closed with every Vision off", handsOff = true, run = function(r)
+		{ key = "close", title = "closed with every Vision off", handsOff = true, proven = "qa949: Visions left out, no box, Cinematic on", run = function(r)
 			local w = Window()
 			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			if W().Page() ~= 2 then Click(r, (W().Buttons()), "Next") end
+			r:Sleep(0.3)
 			local wanted = ns.ModuleWanted("visions")
 			for _, v in ipairs(W().Visions) do
 				local row = Row(v.key)

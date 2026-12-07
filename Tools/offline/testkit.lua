@@ -26,6 +26,10 @@ local function RunClient(client)
 	local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
 		issecretvalue = function(value) return value == SECRET end
 	end)
+	-- (Edit Mode's layouts: a fresh install's welcome window on Forever picks
+	-- a profile as it opens at login, and a profile switch reads them.)
+	C_EditMode = C_EditMode or {}
+	C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
 	local now = 100
 	local timers, tickers = {}, {}
 	GetTime = function() return now end

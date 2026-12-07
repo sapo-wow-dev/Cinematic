@@ -251,8 +251,8 @@ end
 -- pretend time (the stand-in has no layout: Overlaps isn't judged, no
 -- letterbox bars rise). Every FAIL line listed; your profile, the profile the
 -- window made and the Load boxes put back.
-local function KitRun(name, key, pad)
-	print("== kit " .. name)
+local function KitRun(name, key, pad, prep, label)
+	print("== kit " .. name .. (label and (" " .. label) or ""))
 	local nav = { activePanels = {} }
 	local manager = { shownFrames = {} }
 	local function Off(list, frame)
@@ -284,7 +284,7 @@ local function KitRun(name, key, pad)
 		Off(self.shownFrames, frame)
 		Off(nav.activePanels, frame)
 	end
-	local ns, wow = Load("forever", nil, function()
+	local ns, wow = Load("forever", prep and { profileChosen = true, gameSettingsNoticeSeen = true }, function()
 		rawset(_G, "InputUtil", { IsGamepadUIEnabled = function() return pad end })
 		if pad then
 			rawset(_G, "GamepadMode", { FrameControlsManager = manager })
@@ -305,6 +305,7 @@ local function KitRun(name, key, pad)
 		local fn = was and self:GetScript("OnHide")
 		if fn then fn(self) end
 	end
+	if prep then prep(ns) end
 	local started = ns.ActiveProfile()
 	local now = 100
 	local timers = {}
@@ -362,6 +363,13 @@ local function KitRun(name, key, pad)
 end
 KitRun("welcomewin", "welcomeWinTest", false)
 KitRun("welcomepad", "welcomePadTest", true)
+-- (Run qd7ec's player: the Shoulder Cam profile, agreed, its layout.)
+KitRun("welcomewin", "welcomeWinTest", false, function(ns)
+	ns.db.shoulderCamNoticed = true
+	ns.SetProfile("Shoulder Cam")
+	ns.db.editModeLayout = "Shoulder Cam" -- (the stand-in's Edit Mode keeps no layout of ours)
+	ns.ActiveLayoutName = function() return ns.db.editModeLayout end
+end, "on Shoulder Cam")
 
 -- retail
 do
