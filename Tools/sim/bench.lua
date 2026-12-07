@@ -3347,6 +3347,16 @@ function Bench:Report()
 		Say("-- the profiler's counts (a frame: the game's recording's measure; top 40)")
 		for _, e in ipairs(pcounts) do Say("  %7.3f  %s", e[2] / math.max(c.frames, 1), e[1]) end
 		if pn > #pcounts then Say("  (%d more)", pn - #pcounts) end
+		-- (The camera director's own counts, however small, past the top 40:
+		-- "director: camera changed on a tick (fight)" says whether a fight's
+		-- timer steps ever change the camera, 2026-12-07.)
+		local shown = {}
+		for _, e in ipairs(pcounts) do shown[e[1]] = true end
+		for name, n in pairs(c.profileCounts) do
+			if not shown[name] and tostring(name):find("^director") then
+				Say("  %7.3f  %s (%d in all)", n / math.max(c.frames, 1), name, n)
+			end
+		end
 		Say("")
 	end
 	Say("-- reads of the game (a second)")

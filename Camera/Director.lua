@@ -245,7 +245,8 @@ local sinceStep = 0
 --     (GamePadEnable, read once a second and on CVAR_UPDATE) it never rests;
 --   walking or a fight starting (pace.moving, pace.fight): PLAYER_STARTED_MOVING,
 --     PLAYER_REGEN_DISABLED (a wake event already), UNIT_FLAGS; a fight rests
---     too since 2026-12-07, its steps REST_STEP apart;
+--     too since 2026-12-07, its steps REST_STEP apart its first FIGHT_SETTLE
+--     seconds, FIGHT_STEP after, walking or not;
 --   the pace busy (ns.Pace not quiet): rests too since 2026-12-07 (RestNo);
 --   the orbit waking or a script starting: the orbit steps the director every
 --     frame itself while awake; ns.PlayCameraScript hooked.
@@ -278,6 +279,14 @@ local sinceStep = 0
 -- (ns.perfOld.directorSleep: every frame, as before, for the bench.
 -- ns.perfOld.directorQuiet: a step QUIET_STEP apart at rest, as before.)
 local REST_STEP = 1 -- seconds
+-- (A fight past its first FIGHT_SETTLE seconds: a step FIGHT_STEP apart. No camera can start in a fight
+-- (the orbit's want needs no InCombatLockdown, Camera.lua; scripts refuse, CameraScripts.lua), and what
+-- changes the scene in one has a wake (death, casts, auras, moving, mouselook, Chat Cam, the fight's
+-- end). Its first seconds keep REST_STEP: the quest camera a fight ends (QuestCam.lua) goes on its next
+-- step, after the fight's start decided. Replay bench 2026-12-07, calibrate-quest-forever (15% of its
+-- frames in a fight): no step ever changed the camera ("director: camera changed on a tick" 0).
+-- ns.perfOld.directorFightRest: REST_STEP the whole fight, and walking in one WALK_STEP, as before.)
+local FIGHT_STEP, FIGHT_SETTLE = 5, 3
 local SHEATH_WINDOW = 1.5 -- seconds (Camera.lua's WeaponCozy: drawn within 1.5 s of the key)
 local sleep = { frameOn = false, sleptAt = 0, dueAt = 0, dueWhy = nil, quickUntil = 0, padOn = false,
 	padAt = -math.huge, hooked = false }
@@ -304,7 +313,7 @@ local function RestNo(pace, now)
 	-- 0.23, "fight" 0.18, the guard 0.038 ms a frame). None of the pace's busy reasons is a scene input
 	-- without a wake of its own (fades, the settle after a target, a tooltip, a modifier key, chat typing:
 	-- the scene never reads them; taxi, death and a fight's start wake it; Chat Cam's conversation wakes it,
-	-- ChatCam.lua). In a fight its steps come REST_STEP apart on the timer (Sleep), as at rest;
+	-- ChatCam.lua). In a fight its steps come REST_STEP apart, then FIGHT_STEP, on the timer (Sleep);
 	-- UNIT_FLAGS rouses it for a fight seen by UnitAffectingCombat alone. Held on the camera, nothing is
 	-- noted every frame: ns.GetLastCameraInput reads the hold as asked, the let-go is stamped by its hooks
 	-- (Camera.lua). ns.perfOld.directorBusyRest: awake for each, as before.)
@@ -372,7 +381,18 @@ local function Sleep(now)
 	-- ns.perfOld.directorFightTick: TICK apart, as the first rest in a fight.)
 	local pace = ns.Pace and ns.Pace()
 	local fightTick = pace and pace.fight and ns.perfOld and ns.perfOld.directorFightTick
-	if pace and (pace.moving or fightTick) and wait > WALK_STEP then wait = WALK_STEP end
+	local fightRest = pace and pace.fight and not fightTick and not (ns.perfOld and ns.perfOld.directorFightRest)
+	if pace and pace.fight then
+		sleep.fightAt = sleep.fightAt or now
+	else
+		sleep.fightAt = nil
+	end
+	if fightRest then
+		-- (Walking in one too: the walk and run cameras can't start in a fight.)
+		if not old and now >= sleep.quickUntil and now - sleep.fightAt >= FIGHT_SETTLE then wait = FIGHT_STEP end
+	elseif pace and (pace.moving or fightTick) and wait > WALK_STEP then
+		wait = WALK_STEP
+	end
 	-- (The orbit awake steps it every frame: the timer's step a second only stands by. 2026-12-07.)
 	local orbitSteps = not ns.OrbitAsleep()
 	if orbitSteps then wait = REST_STEP end
@@ -385,7 +405,8 @@ local function Sleep(now)
 	-- (The standing-still timer's end, if it comes first: a step then.)
 	local still, delay = ns.stillSince, ns.db and ns.db.idleOrbitDelay
 	sleep.dueWhy = nil
-	if still and type(delay) == "number" then
+	-- (Not in a fight: the AFK camera can't start in one; the fight's end decides at once.)
+	if still and type(delay) == "number" and not fightRest then
 		local left = still + delay - now
 		if left > 0 and left < wait then wait, sleep.dueWhy = left, "standing still" end
 	end

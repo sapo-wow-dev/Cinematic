@@ -751,11 +751,11 @@ local function RunMode(mode)
 	-- PLAYER_REGEN_DISABLED): the frame it's decided.
 	if mode == "new" then
 		Run(1.5)
-		local function Window(oldWay)
+		local function Window(oldWay, secs)
 			ns.perfOld = type(oldWay) == "table" and oldWay or oldWay and { directorBusyRest = true } or nil
 			Run(0.5)
 			local b, d = Counts(), ns.directorStats.decides
-			Run(3)
+			Run(secs or 3)
 			local runs, decides = Diff(b, "Camera director guard"), ns.directorStats.decides - d
 			local resting = tostring((ns.DirectorResting()))
 			ns.perfOld = nil
@@ -781,9 +781,58 @@ local function RunMode(mode)
 		-- first fight rest), resting with REST_STEP steps (now, 2026-12-07).)
 		local oldFight, oldFightRuns = Window(true)
 		local tickFight, tickFightRuns, tickFightDecides = Window({ directorFightTick = true })
-		local newFight, newFightRuns, newFightDecides = Window(false)
-		Note("fight.runs", ("awake %s, TICK steps %s, new %s (runs/decisions/resting)"):format(oldFight, tickFight,
+		local newFight, newFightRuns, newFightDecides = Window({ directorFightRest = true })
+		-- (And past its first seconds now: FIGHT_STEP apart, 2026-12-07 (12 s: two steps or three).)
+		local longFight, _, longFightDecides = Window(false, 12)
+		Note("fight.long", longFight)
+		Note("fight.longDecides", longFightDecides)
+		Note("fight.runs", ("awake %s, TICK steps %s, REST_STEP %s (runs/decisions/resting)"):format(oldFight, tickFight,
 			newFight))
+		-- (A fight's first seconds: REST_STEP apart still (the quest camera a fight ends goes on its next step),
+		-- then FIGHT_STEP. A fresh fight: decisions over its first 3 s, then the 5 s after.)
+		inFight = false
+		wow.Fire("PLAYER_REGEN_ENABLED")
+		Run(1.5)
+		inFight = true
+		wow.Fire("PLAYER_REGEN_DISABLED")
+		local f0 = ns.directorStats.decides
+		Run(3)
+		local f1 = ns.directorStats.decides
+		Run(5)
+		Note("fight.settle", ("%d in its first 3 s, %d in the 5 s after"):format(f1 - f0, ns.directorStats.decides - f1))
+		Note("fight.settleFirst", f1 - f0)
+		Note("fight.settleAfter", ns.directorStats.decides - f1)
+		-- (Walking in a fight: the walk and run cameras can't start in one. 4 s by hand, REST_STEP's old way
+		-- (WALK_STEP steps) against now.)
+		local function FightWalk(oldWay)
+			ns.perfOld = oldWay
+			MoveForwardStart()
+			wow.Fire("PLAYER_STARTED_MOVING")
+			Run(0.3)
+			local d = ns.directorStats.decides
+			Run(4)
+			local n = ns.directorStats.decides - d
+			MoveForwardStop()
+			wow.Fire("PLAYER_STOPPED_MOVING")
+			Run(1)
+			ns.perfOld = nil
+			return n
+		end
+		local walkOld, walkNew = FightWalk({ directorFightRest = true }), FightWalk(nil)
+		Note("fight.walk", ("old %d, new %d decisions in 4 s"):format(walkOld, walkNew))
+		Note("fight.walkFewer", walkNew * 4 <= walkOld)
+		-- (Dying in one: decided on its first frame, though steps are FIGHT_STEP apart.)
+		Run(6)
+		local deadRest, d1, deadAt = tostring((ns.DirectorResting())), ns.directorStats.decides, nil
+		wow.Fire("PLAYER_DEAD")
+		for i = 1, 30 do
+			Tick()
+			if not deadAt and ns.directorStats.decides > d1 then deadAt = i end
+		end
+		Note("fight.deadRest", deadRest)
+		Note("fight.deadAt", deadAt or "never")
+		wow.Fire("PLAYER_ALIVE")
+		Run(1)
 		Note("fight.fewer", newFightRuns * 4 <= oldFightRuns and newFightRuns * 4 <= tickFightRuns)
 		Note("fight.tickDecides", tickFightDecides)
 		Note("fight.decides", newFightDecides)
@@ -1060,9 +1109,21 @@ Check("a fight 3 s: resting, the guard's runs far fewer (new <= a quarter of awa
 Check("a fight 3 s with TICK steps (ns.perfOld.directorFightTick): decisions ten a second (28-31)",
 	type(new["fight.tickDecides"]) == "number" and new["fight.tickDecides"] >= 28 and new["fight.tickDecides"] <= 31,
 	tostring(new["fight.runs"]))
-Check("a fight 3 s: decisions REST_STEP apart, as standing still (2-4)",
+Check("a fight 3 s, REST_STEP (ns.perfOld.directorFightRest): decisions a second apart (2-4)",
 	type(new["fight.decides"]) == "number" and new["fight.decides"] >= 2 and new["fight.decides"] <= 4,
 	tostring(new["fight.runs"]))
+Check("a fight past its first seconds, 12 s: decisions FIGHT_STEP apart (2-3)",
+	type(new["fight.longDecides"]) == "number" and new["fight.longDecides"] >= 2 and new["fight.longDecides"] <= 3,
+	tostring(new["fight.long"]))
+Check("a fight's first 3 s: still REST_STEP apart (2-4), then FIGHT_STEP (the 5 s after: 1-2)",
+	type(new["fight.settleFirst"]) == "number" and new["fight.settleFirst"] >= 2 and new["fight.settleFirst"] <= 4
+	and type(new["fight.settleAfter"]) == "number" and new["fight.settleAfter"] >= 1 and new["fight.settleAfter"] <= 2,
+	tostring(new["fight.settle"]))
+Check("walking in a fight: no WALK_STEP steps (new <= a quarter of the old way's)", new["fight.walkFewer"] == true,
+	tostring(new["fight.walk"]))
+Check("dying in a fight, resting FIGHT_STEP apart: decided on its first frame",
+	new["fight.deadRest"] == "true" and new["fight.deadAt"] == 1, ("resting %s, decided at frame %s"):format(
+	tostring(new["fight.deadRest"]), tostring(new["fight.deadAt"])))
 Check("a fight's end: the Calm Timer's cameras wait from it, both ways (not over at 1.9 s, over at 2.1)",
 	new["calmEnd.tick"] == "false/true" and new["calmEnd.new"] == "false/true",
 	("TICK steps %s, new %s"):format(tostring(new["calmEnd.tick"]), tostring(new["calmEnd.new"])))
