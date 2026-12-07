@@ -3254,9 +3254,13 @@ do
 			if scale and scale > 0 then thin = math.max(1, PixelUtil.GetPixelToUIUnitFactor() / scale) end
 		end
 		tex:SetSize(math.max(thin, x2 - x1), math.max(thin, y2 - y1))
-		tex:SetAlpha(lit and 0.5 or 0.22)
+		tex:SetAlpha(lit and menu.GUIDE_LIT or menu.GUIDE_DIM)
 		tex:Show()
 	end
+	-- (How strong: the path to the page shown, and every other line. Dim 0.12
+	-- since 2026-12-06, the user on a long open group: "a little bit more
+	-- faded? its just a lot sometimes"; 0.22 before.)
+	menu.GUIDE_LIT, menu.GUIDE_DIM = 0.5, 0.12
 	-- (The rounded turn from a line into a tick: size units square, its top
 	-- left at x, y. Textures/ListElbow: white, a quarter circle 1 unit wide at
 	-- this size, tinted as the bars.)
@@ -3273,7 +3277,7 @@ do
 		tex:ClearAllPoints()
 		tex:SetPoint("TOPLEFT", button, "TOPLEFT", x, -y)
 		tex:SetSize(size, size)
-		tex:SetAlpha(lit and 0.5 or 0.22)
+		tex:SetAlpha(lit and menu.GUIDE_LIT or menu.GUIDE_DIM)
 		tex:Show()
 	end
 	-- (A label gold while the page shown is under its line; put back after.)

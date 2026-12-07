@@ -203,7 +203,15 @@ Check("group line: Interface's line above its middle bright", uiTop and uiTop.a 
 -- Interface's last line (past the group): its bar dim (past the path).
 local lastBars = Bars(ButtonOf(lastUi))
 local lastBar = Find(lastBars, function(b) return math.abs(b.x - uiX) < 0.01 end)
-Check("Interface's last line: its line dim (past the page shown)", lastBar and lastBar.a < 0.3, lastBar and lastBar.a)
+-- (Dim 0.12 since 2026-12-06, the user: "a little bit more faded"; was 0.22.)
+Check("Interface's last line: its line dim, 0.12 (past the page shown)", lastBar and math.abs(lastBar.a - 0.12) < 0.001,
+	lastBar and lastBar.a)
+-- Every line off the path the same dim, the turns too: the group's last page.
+local dimAll = true
+for _, bar in ipairs(Bars(lb)) do
+	if math.abs(bar.a - 0.12) > 0.001 then dimAll = false end
+end
+Check("the group's last page (off the path): every bar and turn at 0.12", dimAll and #Bars(lb) > 0, #Bars(lb))
 -- Labels: Interface and the group gold, the page itself and Cinematic not.
 Check("lit path: Interface and the group labels gold", Gold(ub) and Gold(gb))
 Check("lit path: the page shown's own label not gold", not Gold(pb))
