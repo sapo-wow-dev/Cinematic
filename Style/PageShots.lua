@@ -167,7 +167,15 @@ local function Measure(canvas)
 		if frame.GetObjectType and frame:GetObjectType() == "StatusBar" and Seen(frame) then
 			local l, b, w, h = frame:GetRect()
 			if l and w and w > 0 and h > 0 then
-				bars[#bars + 1] = { frame = frame, l = l, b = b, r = l + w, t = b + h, preview = PreviewOf(frame) }
+				local bar = { frame = frame, l = l, b = b, r = l + w, t = b + h, preview = PreviewOf(frame) }
+				-- (Only the part its clip shows, as a text's: a preview's unit bars
+				-- hanging past its bottom read as over the theme strip under it,
+				-- Style General 2026-12-06, drawn nowhere.)
+				if clip then
+					bar.l, bar.r = math.max(bar.l, clip.l), math.min(bar.r, clip.r)
+					bar.b, bar.t = math.max(bar.b, clip.b), math.min(bar.t, clip.t)
+				end
+				if bar.r - bar.l > 1 and bar.t - bar.b > 1 then bars[#bars + 1] = bar end
 			end
 		end
 		for _, region in ipairs({ frame:GetRegions() }) do

@@ -363,6 +363,9 @@ function Methods:GetValue() return self._value or 0 end
 function Methods:SetValue(value) self._value = value end
 function Methods:GetMinMaxValues() return 0, 1 end
 function Methods:GetStringWidth() return 50 end
+-- (The stub's table before: Style General's theme strip's name fitting compared it
+-- to a number, StyleThemes.lua:1843, on Style > Pages' offline check 2026-12-06.)
+function Methods:GetUnboundedStringWidth() return 50 end
 function Methods:GetStringHeight() return 12 end
 function Methods:GetLineHeight() return 12 end
 function Methods:GetNumLines() return 1 end

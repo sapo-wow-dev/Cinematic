@@ -1827,7 +1827,10 @@ end
 -- again by the caller's Refresh); opts.control(card, entry): a frame of the
 -- caller's at the card's top right in the dot's place (the Cinematic page's
 -- Off, CineMode, Always); opts.onFlip(): after a heading's right-click
--- turned its group's pages off or on.
+-- turned its group's pages off or on. opts.columns: cards a row (Style >
+-- Pages' two; one else); opts.leadWidth / opts.rightRoom: room on a card's
+-- left / left of its dot for the caller's controls (card.mid, card.right:
+-- where); opts.tip(entry): a line more in its hover tip.
 -- Gives the frame, sized to them. Made once (frames are never freed): kept
 -- for the checks, holder.cards, holder.heads (Tools/offline/hubcards.lua,
 -- /cine debug favstars); holder.PaintHeads() greys a heading whose pages
@@ -1886,13 +1889,17 @@ function ns.MakeCardList(parent, groups, width, opts)
 		-- (Its note: a tip on hover, not a line under the name, 2026-12-06, the
 		-- user on the Cinematic page: "i feel like its overwhelming". One line
 		-- a card, its switch at the right; made only as it's hovered.)
+		-- (opts.tip(entry): a line more under the note, made as it's hovered:
+		-- Style > Pages' "Follows General", 2026-12-06.)
 		card:SetScript("OnEnter", function(self)
 			self:SetEdge(0.85, 0.7, 0.2)
 			local tip = self.entry.note
-			if tip and tip ~= "" then
+			local more = opts and opts.tip and opts.tip(self.entry)
+			if (tip and tip ~= "") or more then
 				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 				GameTooltip:SetText(self.entry.label, 1, 0.82, 0)
-				GameTooltip:AddLine(tip, 1, 1, 1, true)
+				if tip and tip ~= "" then GameTooltip:AddLine(tip, 1, 1, 1, true) end
+				if more then GameTooltip:AddLine(more, 0.6, 0.6, 0.6, true) end
 				GameTooltip:Show()
 			end
 		end)
@@ -1902,9 +1909,13 @@ function ns.MakeCardList(parent, groups, width, opts)
 		end)
 		card:SetScript("OnClick", function() ns.OpenOptions(entry.open) end)
 		card.entry = entry
+		-- (opts.leadWidth: room at the card's left for the caller's control,
+		-- Style > Pages' Theme tick; opts.rightRoom: room left of the dot.)
+		local lead = opts and opts.leadWidth or 0
+		local textX = TEXT_X + lead
 		local picture = card:CreateTexture(nil, "ARTWORK")
 		picture:SetSize(PICTURE, PICTURE)
-		picture:SetPoint("TOPLEFT", PAD, -PAD)
+		picture:SetPoint("TOPLEFT", PAD + lead, -PAD)
 		picture:SetTexture(entry.texture)
 		picture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		card.picture = picture
@@ -1929,7 +1940,7 @@ function ns.MakeCardList(parent, groups, width, opts)
 		-- page not drawn as a tab where the card leads, Loaded's three), on
 		-- the same line, ending left of the switch; every other tab is drawn
 		-- on the page the card opens. entry.tabs kept whole, for the checks.)
-		local right = PAD + (mark and math.ceil(mark:GetWidth()) + 10 or 0)
+		local right = PAD + (mark and math.ceil(mark:GetWidth()) + 10 or 0) + (opts and opts.rightRoom or 0)
 		local mid = PAD + PICTURE / 2
 		local chips = {}
 		local x = cardW - right
@@ -1944,8 +1955,9 @@ function ns.MakeCardList(parent, groups, width, opts)
 			end
 		end
 		card.chips = chips
-		name:SetPoint("LEFT", card, "TOPLEFT", TEXT_X, -mid)
-		name:SetPoint("RIGHT", card, "TOPLEFT", math.max(TEXT_X + 40, x - 6), -mid)
+		name:SetPoint("LEFT", card, "TOPLEFT", textX, -mid)
+		name:SetPoint("RIGHT", card, "TOPLEFT", math.max(textX + 40, x - 6), -mid)
+		card.mid, card.right = mid, right -- (where the caller's own controls go)
 		name:SetJustifyH("LEFT")
 		name:SetWordWrap(false)
 		local bottom = PAD + PICTURE
@@ -2031,6 +2043,9 @@ function ns.MakeCardList(parent, groups, width, opts)
 	end
 	local holder = CreateFrame("Frame", nil, parent)
 	holder.cards, holder.heads, holder.groups = {}, {}, groups
+	local columns = math.max(1, opts and opts.columns or 1)
+	local cardW = columns == 1 and width or math.floor((width - GAP * (columns - 1)) / columns)
+	holder.columns, holder.cardWidth = columns, cardW -- (the checks')
 	-- (Each heading and card top to bottom, with the room left over it: the
 	-- checks' hole test. holder.gaps: the room allowed.)
 	holder.placed, holder.gaps = {}, { GAP, HEAD_GAP, GROUP_GAP, SUB_GAP, 0 }
@@ -2052,12 +2067,19 @@ function ns.MakeCardList(parent, groups, width, opts)
 				holder.placed[#holder.placed + 1] = { frame = head, top = y, height = headH, width = width }
 				y = y + headH + (cards and HEAD_GAP or 0)
 			end
-			for _, entry in ipairs(cards and entries or {}) do
-				local card = Card(holder, entry, width)
-				card:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
+			-- (opts.columns: cards side by side, left to right then down, each
+			-- the same width, GAP between them: Style > Pages' two, 2026-12-06,
+			-- the user: "maybe two columns on a different page?")
+			local list = cards and entries or {}
+			for n, entry in ipairs(list) do
+				local col = (n - 1) % columns
+				local left = col * (cardW + GAP)
+				local card = Card(holder, entry, cardW)
+				card:SetPoint("TOPLEFT", holder, "TOPLEFT", left, -y)
 				holder.cards[#holder.cards + 1] = card
-				holder.placed[#holder.placed + 1] = { frame = card, top = y, height = card.natural, width = width }
-				y = y + card.natural + GAP
+				holder.placed[#holder.placed + 1] = { frame = card, top = y, height = card.natural, width = cardW,
+					left = left, col = col }
+				if col == columns - 1 or n == #list then y = y + card.natural + GAP end
 			end
 			if cards then y = y - GAP end
 		end

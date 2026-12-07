@@ -1072,7 +1072,9 @@ function Finish(done)
 			this.fails, this.warns, GetTime() - this.at, this.seed))
 		Watch(false)
 		run = nil
-		ns.MenuTestBackdrop("sweep", false)
+		-- (Style/PageShots.lua's, made only with Style loaded: none with it left
+		-- out, Sweep.lua:1075 "attempt to call a nil value", 2026-12-06.)
+		if ns.MenuTestBackdrop then ns.MenuTestBackdrop("sweep", false) end
 		if not this.kit then
 			ns.PadTestBox(("Sweep %s: %d fail, %d warn. /reload, then say \"check log\"."):format(
 				done and "done" or "stopped", this.fails, this.warns), "", 1, 0.82, 0)
@@ -1200,7 +1202,7 @@ function ns.SettingsSweep(args, onDone, kit)
 	end
 	-- (A dark screen for the world while the settings are up; not in visual
 	-- mode, which shows each setting's effect, on the world as much as not.)
-	ns.MenuTestBackdrop("sweep", not visual)
+	if ns.MenuTestBackdrop then ns.MenuTestBackdrop("sweep", not visual) end -- (Style loaded only)
 	ns.debugNoCopyWindow = true -- (its copy window would sit over the pages)
 	ns.SetOnUpdate(driver, Tick)
 	return true

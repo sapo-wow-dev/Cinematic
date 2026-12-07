@@ -107,7 +107,8 @@ do
 	for _, line in ipairs(CinematicDB.previewLoopTestLog or {}) do
 		if line:find("verdict FAIL", 1, true) then print("  " .. line) end
 	end
-	Check("/cine debug previewloop: DONE, 9 pass, 0 fail", done and done:find("9 pass, 0 fail", 1, true) ~= nil, done)
+	-- (13: each click's preview shown on General, hidden on Pages too, 2026-12-06.)
+	Check("/cine debug previewloop: DONE, 13 pass, 0 fail", done and done:find(" 13 pass, 0 fail", 1, true) ~= nil, done)
 end
 -- luacheck: pop
 

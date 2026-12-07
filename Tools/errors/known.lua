@@ -4,6 +4,26 @@
 return {
   -- Our dev tools ---------------------------------------------------------
   {
+    id = "sweep-menu-backdrop-style-left-out",
+    status = "fixed",
+    title = "attempt to call a nil value: the settings sweep called ns.MenuTestBackdrop with Style left out",
+    match = {
+      all = { "Sweep.lua", "attempt to call a nil value" },
+    },
+    why = {
+      call = "ns.MenuTestBackdrop(\"sweep\", ...) at the sweep's start and stop (Dev/Sweep.lua)",
+      caller = "the settings sweep, run from the test queue",
+      path = "Style left out (Load Style off, Modules.lua) -> Style/PageShots.lua's ns.Module(\"style\") body never runs -> ns.MenuTestBackdrop nil -> the sweep's Finish called it (x2, test queue after q49ef, Forever 2026-12-06 20:06:32)",
+      rule = "a function a part's file makes (ns.Module) is nil while that part is left out",
+      pattern = "a file outside a part (Dev/, Core, UI) calling a function one of the part's files makes, without a nil check",
+    },
+    dont = "Don't call a Style, Visions, Camera, Atmosphere or QoL file's ns function from outside that part unguarded: check it's there first.",
+    fix = "2026-12-06: both sweep calls guarded (if ns.MenuTestBackdrop then).",
+    seen = { "2026-12-06" },
+    example = [[Lua Error: Interface/AddOns/CinematicDev/Dev/Sweep.lua:1075: attempt to call a nil value | [CinematicDev/Dev/Sweep.lua]:1075 | [CinematicDev/Diagnostics.lua]:619: in function 'Guard']],
+    source = "test queue, settings sweep after q49ef, Forever, 2026-12-06 20:06:32",
+  },
+  {
     id = "simcalturn-probe-getpoint-on-plate",
     status = "fixed",
     title = "Can't measure restricted regions: /cine debug simcalturn's frame-read probe read GetPoint off its own text on a nameplate",

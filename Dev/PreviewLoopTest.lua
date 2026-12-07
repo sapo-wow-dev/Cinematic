@@ -2,13 +2,16 @@
 -- region dependent on it" (UnitStyle.lua DressUnit, the health bar pinned to
 -- the portrait), seen as its Visions tab opened (2026-11-20, the Favorites
 -- test). A test kit test (Dev/TestKit.lua), nothing to do: it opens Style
--- General, then clicks its inner row's Interface and Visions tabs in turn
--- (twice, a second apart). Steps:
+-- General, then clicks its top row's Pages and General tabs in turn (twice,
+-- a second apart): Pages hides the preview, General shows it again (its
+-- Interface and Visions tabs till 2026-12-06, gone with the list under the
+-- preview: Style > Pages). Steps:
 --   1 open        Style General opened, its preview there (PASS/FAIL)
---   2-5 clicks    Interface, Visions, Interface, Visions: per click, the units
+--   2-5 clicks    Pages, General, Pages, General: per click, the units
 --                 whose portrait hangs on their own health bar with the chain
 --                 of anchors (ns.PreviewAnchorCheck), the addon log's preview
---                 lines; PASS when no loop was seen; a screenshot at each Visions
+--                 lines; PASS when no loop was seen; on Pages the preview
+--                 hidden (or popped out), on General shown; a screenshot of each
 -- Into CinematicDB.previewLoopTestLog. Dev copy only.
 local _, ns = ...
 
@@ -44,7 +47,13 @@ local function Click(number, label)
 		local ok, err = pcall(row.click, index)
 		r:Verdict(ok, ("clicked %s (tab %d)%s"):format(label, index, ok and "" or (": " .. tostring(err))))
 		r:Sleep(1)
-		if label == "Visions" then r:Shot(label .. " " .. number, { behind = ns.generalStylePreview }) end
+		r:Shot(label .. " " .. number, { behind = ns.generalStylePreview })
+		-- (The preview on General only, unless popped out: its window kept.)
+		local preview = ns.generalStylePreview
+		local popped = preview and ns.StylePreviewIsPopped and ns.StylePreviewIsPopped(preview)
+		local shown = preview and preview:IsVisible()
+		r:Verdict(popped or shown == (label == "General"), ("preview %s on %s%s"):format(shown and "shown" or "hidden",
+			label, popped and " (popped out)" or ""))
 		local lines = NewLines(mark)
 		for _, line in ipairs(lines) do r:Log("log: " .. line) end
 		local seen = (ns.previewLoops or 0) - loops
@@ -56,14 +65,20 @@ ns.TestKit.Define({
 	name = "previewloop",
 	key = "previewLoopTest",
 	title = "Preview loop test",
-	about = "Style General's preview tabs clicked in turn: no portrait/health anchor loop, nothing to do",
+	about = "Style General's Pages and General tabs clicked in turn: no portrait/health anchor loop, nothing to do",
 	settings = { "styleTheme", "ufShape", "styleGeneral" },
+	gamepad = false, -- (the settings' tabs are clicked as with the mouse)
 	context = function()
 		return ("preview check %s, loops so far %s"):format(tostring(ns.PreviewAnchorCheck ~= nil),
 			tostring(ns.previewLoops or 0))
 	end,
 	steps = {
 		{ key = "open", title = "Style General opened", seconds = 2, run = function(r)
+			-- (Style left out: none of its pages or checks are made, q49ef 2026-12-06.)
+			if ns.ModuleLoaded and not ns.ModuleLoaded("style") then
+				r:Fail("Style is left out on this login: Load Style (its General page's top line), /reload, run again")
+				return
+			end
 			if not (ns.OpenOptions and ns.PreviewAnchorCheck) then
 				r:Fail("the settings or the preview check aren't there")
 				return
@@ -75,9 +90,9 @@ ns.TestKit.Define({
 			r:Verdict(ok and ns.generalStylePreview ~= nil, ("opened %s, preview %s"):format(
 				ok and "ok" or tostring(err), tostring(ns.generalStylePreview ~= nil)))
 		end },
-		Click(1, "Interface"),
-		Click(2, "Visions"),
-		Click(3, "Interface"),
-		Click(4, "Visions"),
+		Click(1, "Pages"),
+		Click(2, "General"),
+		Click(3, "Pages"),
+		Click(4, "General"),
 	},
 })

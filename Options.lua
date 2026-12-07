@@ -18762,14 +18762,25 @@ do
 		-- (Pages in no band first, no heading: the hub's own General on the
 		-- Cinematic page's tabs, Addons' every page under "Addons > General".)
 		if loose then table.insert(groups, 1, loose) end
+		-- (opts.extra: { ["band/sub"] = { entry, ... } }, cards for pages that are
+		-- no icon of the hub, at the end of that group: Style > Pages' Cast Bars
+		-- and Names, each with a Theme tick, 2026-12-06.)
+		for key, more in pairs(opts.extra or {}) do
+			local entries = byKey[key]
+			for _, entry in ipairs(entries and more or {}) do
+				if ns.settingsCanvases[entry.open] or ns.IsHubPage(entry.open) then entries[#entries + 1] = entry end
+			end
+		end
 		if #groups == 0 then return end
 		if opts.title and not only then groups[1][1] = opts.title end
 		local dots = {}
 		local holder
 		-- (A heading's right-click: this list painted again, the page's
-		-- controls by ns.RefreshOptions.)
+		-- controls by ns.RefreshOptions. columns, leadWidth, rightRoom, tip:
+		-- ns.MakeCardList's.)
 		holder = ns.MakeCardList(parent, groups, width, { dots = dots, control = opts.control,
-			onFlip = function() holder.Refresh() end })
+			onFlip = function() holder.Refresh() end, columns = opts.columns, leadWidth = opts.leadWidth,
+			rightRoom = opts.rightRoom, tip = opts.tip })
 		-- (Kept for the checks: Tools/offline/hubcards.lua, /cine debug favstars.)
 		holder.dots, holder.hub = dots, hubName
 		ns.hubCardsMade = ns.hubCardsMade or {}

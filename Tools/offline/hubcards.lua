@@ -80,21 +80,40 @@ local ONE_LINE = 44 -- (StylePages.lua's picture, 28, and its room, 8, over and 
 -- "theres a lot of gaps on this page", and stretching was turned down): each
 -- heading and card the list's width, each card its own height, each the
 -- builder's room under the one before it, the list as tall as they reach.
+-- (Two a row on Style > Pages, 2026-12-06, the user: "maybe two columns on a
+-- different page?": a card past a row's first beside the one before it, the
+-- same top, the card gap between; every card holder.cardWidth wide, a heading
+-- the list's width.)
 local function Layout(label, holder)
 	local bad = {}
 	local allowed = {}
 	for _, gap in ipairs(holder.gaps or {}) do allowed[gap] = true end
+	local cardGap = (holder.gaps or {})[1] or 0
+	local cardW = holder.cardWidth or holder.layoutWidth
 	local placed, inPlace = holder.placed or {}, {}
 	local bottom
 	for i, p in ipairs(placed) do
 		inPlace[p.frame] = true
-		if p.width ~= holder.layoutWidth then bad[#bad + 1] = ("#%d %s of %s wide"):format(i, p.width, holder.layoutWidth) end
+		local wantW = p.frame.natural and cardW or holder.layoutWidth
+		if p.width ~= wantW then bad[#bad + 1] = ("#%d %s of %s wide"):format(i, p.width, wantW) end
 		if p.frame.natural and p.height ~= p.frame.natural then
 			bad[#bad + 1] = ("#%d stretched: %s, its own %s"):format(i, p.height, p.frame.natural)
 		end
-		local gap = bottom and p.top - bottom or p.top
-		if bottom and not allowed[gap] or not bottom and gap ~= 0 then bad[#bad + 1] = ("#%d %s of room over it"):format(i, gap) end
-		bottom = p.top + p.height
+		if (p.col or 0) > 0 then
+			local prev = placed[i - 1]
+			if not (prev and prev.top == p.top and p.left == (prev.left or 0) + prev.width + cardGap) then
+				bad[#bad + 1] = ("#%d not beside the card before it"):format(i)
+			end
+			bottom = math.max(bottom or 0, p.top + p.height)
+		else
+			local gap = bottom and p.top - bottom or p.top
+			if bottom and not allowed[gap] or not bottom and gap ~= 0 then bad[#bad + 1] = ("#%d %s of room over it"):format(i, gap) end
+			if (p.left or 0) ~= 0 then bad[#bad + 1] = ("#%d a row's first not at the left (%s)"):format(i, p.left) end
+			bottom = p.top + p.height
+		end
+	end
+	if (holder.columns or 1) * cardW + ((holder.columns or 1) - 1) * cardGap > holder.layoutWidth then
+		bad[#bad + 1] = ("%d cards of %s wider than the list's %s"):format(holder.columns, cardW, holder.layoutWidth)
 	end
 	if bottom ~= holder.layoutHeight then
 		bad[#bad + 1] = ("the list %s tall, its cards reach %s"):format(tostring(holder.layoutHeight), tostring(bottom))
@@ -175,6 +194,11 @@ for _, each in ipairs(HUBS) do
 		end
 		ChipsOpen(hub .. " General", entries)
 		local want = Want(hub, function(page) return page.name ~= own end)
+		-- (Style > Pages: Cast Bars, Names and Quest Item Button too, no icons
+		-- of the hub, for their Theme ticks; where this client made them.)
+		for _, name in ipairs(hub == "Style" and { "Cast Bar Style", "Name Style", "Quest Item Style" } or {}) do
+			if ns.settingsCanvases[name] or ns.IsHubPage(name) then want[#want + 1] = { name = name } end
+		end
 		Check(Names(entries) == Names(want) and #entries > 0, ("%s General: a card a page: %s"):format(hub, Names(entries)))
 		local ownCard = false
 		for _, entry in ipairs(entries) do ownCard = ownCard or entry.open == own end
@@ -451,6 +475,100 @@ if main and main.PickTab then
 	-- Favorites: its tab only while you have one.
 	Check(main.favTab ~= nil and main.favTab:IsShown() == (ns.HasFavorites and ns.HasFavorites() or false),
 		"Cinematic page: the Favorites tab only with a favorite")
+end
+
+-- Style > General and Pages (2026-12-06, the user: "style in the new menu
+-- layout is not great. its like a mile long", then "Tab next to General"):
+-- General the preview and the theme strip, no cards; Pages the cards, two a
+-- row, each Style page's Theme tick and Use General arrow on its card; the
+-- top row General, Pages, Themes, the one shown lit.
+do
+	local styleCards = made.Style
+	local canvas = ns.settingsCanvases["Style General"]
+	local preview = ns.generalStylePreview
+	Check(styleCards ~= nil and styleCards == ns.stylePagesCards and styleCards.columns == 2,
+		"Style Pages: its cards two a row (" .. tostring(styleCards and styleCards.columns) .. ")")
+	local labels = {}
+	local tabs = canvas and canvas.content and canvas.content.pageTabs and canvas.content.pageTabs.frames or {}
+	for _, tab in ipairs(tabs) do
+		local text = tab.text or tab.label or tab.Text
+		labels[#labels + 1] = tostring(text and text.GetText and text:GetText() or tab.GetText and tab:GetText())
+	end
+	Check(table.concat(labels, ",") == table.concat({ L["General"], L["Pages"], L["Themes"] }, ","),
+		"Style General: its tabs " .. table.concat(labels, ","))
+	-- (The stand-in's IsVisible is the frame's own: its part's frame asked.)
+	local part = styleCards and styleCards:GetParent()
+	ns.OpenOptions("Style General")
+	Check(canvas and canvas:IsShown() and preview and preview:IsShown() and part and not part:IsShown(),
+		"Style General: the preview, no cards")
+	ns.OpenOptions("Style Pages")
+	Check(canvas and canvas:IsShown() and part and part:IsShown() and preview
+		and (not preview:IsShown() or ns.StylePreviewIsPopped(preview)), "Style Pages: the cards, no preview")
+	-- (A tick on each card of a page with a theme part, those only; Cast
+	-- Bars' and Names' cards among them.)
+	local parts = { ["Unit Style"] = true, ["Raid Style"] = true, ["Action Style"] = true, ["Personal Style"] = true,
+		["Tooltip Style"] = true, ["Nameplate Style"] = true, ["Name Style"] = true, ["Cast Bar Style"] = true,
+		["Bubble Style"] = true, ["Visions Style"] = true, ["Damage Vision Look"] = true, ["Quest Talk Style"] = true,
+		["Quest Item Style"] = true, ["Roll Style"] = true, ["Card Styles"] = true, ["Emote Vision Style"] = true }
+	local wrong, ticked = {}, {}
+	for _, card in ipairs(styleCards and styleCards.cards or {}) do
+		local open = card.entry.open
+		if card.themeTick then ticked[#ticked + 1] = open end
+		if (card.themeTick ~= nil) ~= (parts[open] == true and (ns.settingsCanvases[open] ~= nil or ns.IsHubPage(open))) then
+			wrong[#wrong + 1] = open
+		end
+	end
+	Check(#wrong == 0, "Style Pages: a Theme tick on each card of a theme part, those only: "
+		.. (#wrong == 0 and table.concat(ticked, ",") or ("wrong " .. table.concat(wrong, ","))))
+	-- (Every page the list under the preview had a Use General for, before
+	-- 2026-12-06: its arrow on a card here, none lost to a page that's no icon.)
+	local shared = { "Unit Style", "Raid Style", "Personal Style", "Tooltip Style", "Cast Bar Style", "Bubble Style",
+		"Visions Style", "Damage Vision Look", "Quest Talk Style", "Quest Item Style", "Roll Style", "Card Styles",
+		"Emote Vision Style" }
+	local arrowed, lost = {}, {}
+	for _, card in ipairs(styleCards and styleCards.cards or {}) do
+		if card.useGeneral then arrowed[card.entry.open] = true end
+	end
+	for _, name in ipairs(shared) do
+		if (ns.settingsCanvases[name] or ns.IsHubPage(name)) and not arrowed[name] then lost[#lost + 1] = name end
+	end
+	Check(#lost == 0, "Style Pages: a Use General arrow for each page with shared settings: "
+		.. (#lost == 0 and "all" or ("missing " .. table.concat(lost, ","))))
+	-- (Use General: shown while a page has its own font, a click puts it back.)
+	local tooltipCard
+	for _, card in ipairs(styleCards and styleCards.cards or {}) do
+		if card.entry.open == "Tooltip Style" then tooltipCard = card end
+	end
+	local back = tooltipCard and tooltipCard.useGeneral
+	Check(back ~= nil, "Style Pages: Tooltips' card has a Use General arrow")
+	if back and canvas then
+		local db = ns.GetDB()
+		local was = db.tooltipFont
+		db.tooltipFont = "Cinematic test font"
+		canvas:Hide()
+		ns.OpenOptions("Style Pages")
+		Check(back:IsShown(), "Style Pages: its own font, the arrow shows")
+		back:GetScript("OnClick")(back)
+		Check(db.tooltipFont ~= "Cinematic test font" and not back:IsShown(), "Style Pages: a click puts it back, the arrow gone ("
+			.. tostring(db.tooltipFont) .. ")")
+		db.tooltipFont = was
+		canvas:Hide()
+	end
+	-- (Hovered: its tip says what it follows.)
+	if tooltipCard then
+		local lines = {}
+		local AddLine, SetText, Show = GameTooltip.AddLine, GameTooltip.SetText, GameTooltip.Show
+		GameTooltip.SetText = function(_, text) lines[#lines + 1] = text end
+		GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+		GameTooltip.Show = function() end
+		tooltipCard:GetScript("OnEnter")(tooltipCard)
+		GameTooltip.AddLine, GameTooltip.SetText, GameTooltip.Show = AddLine, SetText, Show
+		tooltipCard:GetScript("OnLeave")(tooltipCard)
+		local last = lines[#lines]
+		Check(last == L["Follows General"] or last == L["From the theme"] or (last or ""):find(L["Its own:"], 1, true) ~= nil,
+			"Style Pages: Tooltips' tip says what it follows: " .. table.concat(lines, " | "))
+	end
+	ns.OpenOptions("Style General")
 end
 
 -- Every band's General page.
