@@ -98,7 +98,11 @@ local CASES = {
 	{ "no name, tracking herbs", { "herb" }, DOT, nil, "herb" },
 	{ "no name, tracking none", {}, DOT, nil, "unknown" },
 	{ "no name, tracking two", { "ore", "herb" }, DOT, nil, "unknown" },
-	{ "no name fits, tracking ore", { "ore" }, DOT, { fits = {} }, "ore" },
+	-- (Read but no name fits: "unknown", not the kind you track. A quest
+	-- giver's "!" is heard so and was pinged as herbs, the user 2026-12-07.)
+	{ "no name fits, tracking ore", { "ore" }, DOT, { fits = {} }, "unknown" },
+	{ "no name fits, tracking herbs", { "herb" }, DOT, { fits = {}, w = 1329.65, h = 140.48 }, "unknown" },
+	{ "three nodes, tracking herbs", { "herb" }, DOT, { fits = {}, many = 3 }, "unknown" },
 	-- (Since 3b392ae2 a tall tooltip isn't "3 nodes": a dot it can't name.)
 	{ "three nodes, tracking two", { "ore", "herb" }, DOT, { fits = {}, many = 3 }, "unknown" },
 	{ "three nodes, tracking none", {}, DOT, { fits = {}, many = 3 }, "unknown" },
@@ -132,6 +136,14 @@ local last = ns.DotMarkTry(DOT, Fit("ore"))
 Check("Mark: an ore find with herbs ticked doesn't ping", pinged == 0 and last.pinged == false, pinged)
 last = ns.DotMarkTry(DOT, Fit("herb"))
 Check("Mark: a herb find pings", pinged == 1 and last.pinged == true and last.kinds == "herb", pinged)
+-- A quest giver's "!" as the log heard it (2026-12-07 11:26:16: width 1329.65,
+-- height 140.48, 0 fits), Find Herbs on, ore and herbs ticked: no ping.
+tracking = { "herb" }
+db.minimapDotPing = "ore,herb"
+last = ns.DotMarkTry(DOT, { fits = {}, w = 1329.65, h = 140.48 })
+Check("Mark: a dot no name fits (a quest giver's !) doesn't ping, herbs tracked",
+	pinged == 1 and last.pinged == false and last.kinds == "unknown", last.kinds)
+tracking = {}
 
 -- The Reveal tab as WoW Forever builds it (the cursor sweep): the Nearby Dots
 -- row with its tick, the ping dropdown, Reveal for, each found by /cine find.

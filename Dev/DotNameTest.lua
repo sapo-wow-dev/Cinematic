@@ -1161,8 +1161,10 @@ ns.TestKit.Define({
 				{ "a chest", DOT, Fit("treasure"), "treasure" },
 				{ "two nodes: ore + herb", DOT, Fit("ore", "herb"), "herb,ore" },
 				{ "no name (names off)", DOT, nil, unnamed },
-				{ "no name fits", DOT, { fits = {}, w = 1, h = 1 }, unnamed },
-				{ "three lines (not known to be nodes)", DOT, { fits = {}, many = 3 }, unnamed },
+				-- (Read but no name fits: "unknown" whatever you track, 2026-12-07:
+				-- a quest giver's "!" was pinged as the herb tracked.)
+				{ "no name fits", DOT, { fits = {}, w = 1, h = 1 }, "unknown" },
+				{ "three lines (not known to be nodes)", DOT, { fits = {}, many = 3 }, "unknown" },
 			}
 			for _, case in ipairs(cases) do
 				local got = Kinds(ns.DotKinds(case[2], case[3]))

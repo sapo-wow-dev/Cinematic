@@ -2319,22 +2319,27 @@ end
 -- "herb", "treasure", or { unknown = true }. name: what the sweep heard
 -- (cursor.DOT for a secret dot); result: Show ore and herb names by the minimap's (NameDot), nil
 -- when it's off or couldn't read the dot. A named dot: its names' kinds
--- (two that fit, both kinds). No name, or three or more lines (not known to
--- be nodes): the one kind you track; tracking none or more, "unknown".
+-- (two that fit, both kinds). Read but no name fits, or three or more lines:
+-- "unknown" (a quest giver's "!" is heard so, its NPC's name fitting no node:
+-- it was pinged as the herb you track, the user 2026-12-07). Not read (names
+-- off, or the measure failed): the one kind you track; none or more, "unknown".
 function cursor.DotKinds(name, result)
 	if name ~= cursor.DOT then
 		local kind = ns.NodeKind(name)
 		if kind == "ore" or kind == "herb" or kind == "treasure" then return { [kind] = true } end
 		return { unknown = true }
 	end
-	if result and not result.many then
+	if result then
 		local kinds, any = {}, false
-		for _, fit in ipairs(result.fits or {}) do
-			for _, entry in ipairs(fit) do
-				if entry.kind then kinds[entry.kind], any = true, true end
+		if not result.many then
+			for _, fit in ipairs(result.fits or {}) do
+				for _, entry in ipairs(fit) do
+					if entry.kind then kinds[entry.kind], any = true, true end
+				end
 			end
 		end
 		if any then return kinds end
+		return { unknown = true }
 	end
 	local tracked, count = cursor.TrackedKinds()
 	if count == 1 then return tracked end
