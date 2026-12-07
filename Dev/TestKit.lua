@@ -1090,6 +1090,7 @@ end
 -- The run's row: the prompt's own buttons, then Skip step and Stop.
 function Run:Buttons(extra)
 	local run, entries = self, {}
+	self.lastButtons = extra -- (drawn again once the test queue hooks in after a reload: TestQueue's Q.Login)
 	for _, entry in ipairs(extra or {}) do
 		if type(entry) == "string" then entry = { label = entry, answer = entry } end
 		local mine = {}

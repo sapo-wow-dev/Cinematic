@@ -2944,8 +2944,32 @@ end
 
 -- The Look panels' small words (tiles, the preview's picks, the footer): the
 -- game's Arial Narrow, crisp at small sizes, 12 high; the game's own small
--- font on clients whose letters it lacks (Chinese, Korean).
+-- font on clients whose letters it lacks (Chinese, Korean). Elsewhere a font
+-- family: Arial Narrow for Latin and Cyrillic letters (it has both), the
+-- game's small font's own for Korean and Chinese, so Cinematic set to Korean
+-- or Chinese on another client draws them (Arial Narrow alone showed boxes,
+-- run q814d).
+local LOOK_ALPHABETS = { "korean", "simplifiedchinese", "traditionalchinese" }
 local function LookFont(name, r, g, b, own)
+	local family
+	if CreateFontFamily and not ({ koKR = true, zhCN = true, zhTW = true })[GetLocale and GetLocale() or ""] then
+		local members = { { alphabet = "roman", file = "Fonts\\ARIALN.TTF", height = 12, flags = "" },
+			{ alphabet = "russian", file = "Fonts\\ARIALN.TTF", height = 12, flags = "" } }
+		for _, alphabet in ipairs(LOOK_ALPHABETS) do
+			local ok, member = pcall(own.GetFontObjectForAlphabet, own, alphabet)
+			local file, size = nil, nil
+			if ok and member and member.GetFont then file, size = member:GetFont() end
+			if file then members[#members + 1] = { alphabet = alphabet, file = file, height = size or 12, flags = "" } end
+		end
+		local ok, made = pcall(CreateFontFamily, name, members)
+		family = ok and made or nil
+	end
+	if family then
+		family:SetShadowOffset(1, -1)
+		family:SetShadowColor(0, 0, 0, 0.9)
+		family:SetTextColor(r, g, b)
+		return name
+	end
 	local font = _G.CreateFont(name)
 	if ({ koKR = true, zhCN = true, zhTW = true })[GetLocale and GetLocale() or ""] then
 		font:CopyFontObject(own)

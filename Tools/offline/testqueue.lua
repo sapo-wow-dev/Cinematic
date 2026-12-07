@@ -427,6 +427,12 @@ local function RunClient(client)
 	ns.TestQueueList = {}
 
 	-- A test's Reload button: the queue goes on after the reload.
+	local function Labels(buttons)
+		local list = {}
+		for label in pairs(buttons or {}) do list[#list + 1] = label end
+		table.sort(list)
+		return list
+	end
 	ns.TestQueueList = { { id = "qe", test = "kitcheck", args = "", session = "S" }, { id = "qf", test = "kitcheck", args = "1", session = "S" } }
 	Q.Start()
 	Advance(4)
@@ -434,9 +440,27 @@ local function RunClient(client)
 	run:SaveResume()
 	run.stopped = true -- (the reload)
 	Login(false, true)
-	Advance(6)
+	-- (A box asking you, drawn after the kit's pickup and before the queue
+	-- hooks in (its Q.Login, 5 s after the login): drawn again with Later,
+	-- Requeue and Stop queue then. qa913, the user 2026-12-06: "no later button".)
+	-- (A real reload starts the queue's file afresh: no hooks till Q.Login.)
+	Kit.queueLater, Kit.queueRequeue, Kit.queueStop = nil, nil, nil
+	Advance(3)
+	local pickedUp = Kit.Running()
+	local hookedEarly = Kit.queueLater ~= nil
+	if pickedUp then
+		pickedUp.waiting = pickedUp.waiting or {}
+		pickedUp:Prompt("asks you", nil, nil, { "Yes" })
+	end
+	local before = pickedUp and pickedUp.buttons and pickedUp.buttons.Later ~= nil
+	Advance(3)
 	Check("picked up after the test's Reload", Has(CinematicDB.testQueueLog, "picked up after the reload: id=qe") ~= nil
 		and Kit.Running() ~= nil)
+	Check("after the pickup: the box asking you gets Later and Requeue", pickedUp and pickedUp.buttons
+		and pickedUp.buttons.Later ~= nil and pickedUp.buttons.Requeue ~= nil,
+		("run %s, hooked before %s, Later before %s, now: %s"):format(tostring(pickedUp ~= nil), tostring(hookedEarly),
+		tostring(before), table.concat(Labels(pickedUp and pickedUp.buttons), ", ")))
+	if pickedUp then pickedUp.waiting = nil end
 	Advance(120)
 	Check("qe DONE after the reload", (Result("qe") or ""):find("result=DONE", 1, true) ~= nil, Result("qe"))
 	Check("then qf ran too", (Result("qf") or ""):find("result=DONE", 1, true) ~= nil, Result("qf"))

@@ -6233,7 +6233,9 @@ local function RegisterSubpage(subpanel, name, shown)
 			local bar = menu.MakePageBar(content, box, { anchor = { "TOPRIGHT", content, "TOPRIGHT", -8, -8 },
 				reset = function() return not subpanel.noReset and pageKeys[content] ~= nil and content or nil end,
 				left = 16, top = -19, content = function() return content end,
-				path = function() return { { text = L["Cinematic"], open = "" }, { text = subpanel.name, here = true } } end })
+				path = function()
+					return { { text = L["Cinematic"], open = "" }, { text = subpanel.name, here = true } }
+				end })
 			subpanel.pageBar = bar
 			content:HookScript("OnShow", bar.Paint) -- (its title line taken in as it's first shown)
 		end

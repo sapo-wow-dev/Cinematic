@@ -137,7 +137,7 @@ local SPECS = {
 	},
 }
 for part, spec in pairs(SPECS) do spec.part = part end
-local ORDER = { "visions", "cameras", "style", "atmosphere", "qol", "both", "all" }
+local ORDER ={ "visions", "cameras", "style", "atmosphere", "qol", "both", "all" }
 
 -- Values as Lua source (the settings handed from one run to the next).
 local function Dump(value)

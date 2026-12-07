@@ -388,6 +388,18 @@ return {
     source = "memory: forced-plates-lag",
   },
   {
+    id = "forever.plate.npc-name-white",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "UnitFrame.name", "FontString:GetTextColor" },
+    when = "a friendly NPC's plate faded to its name (CineMode), our Name Style text off",
+    rule = "The game's own name text on a friendly NPC's plate is white (GetTextColor 1/1/1), not green by reaction as its names over heads are. Our Name Style text on the same plate read 0/1/0. Both readable, not secret, out of a fight.",
+    status = "tested",
+    tested = "2026-12-06",
+    proof = "/cine debug npcnames step namestyle, queue q9f35 (Forever 71309, Stormwind, Carla Granger targeted): off 1.00/1.00/1.00, on 0.00/1.00/0.00; WoWScrnShot_120626_081038 / 081042",
+    source = "Name Style default audit, 2026-12-06",
+  },
+  {
     id = "forever.plate.cap-skips-target",
     area = "nameplates",
     clients = { "forever" },

@@ -65,6 +65,8 @@ local TESTS = {
 	{ cmd = "euicd", old = "EuiCooldownTest", key = "euiCdTest" },
 	{ cmd = "euicd", args = "bars", old = "EuiCooldownTest", key = "euiCdTest" },
 	{ cmd = "npcnames", old = "NpcNamesTest", key = "npcNames" },
+	-- (Name Style on vs off, 2026-12-06: Style loaded, both states read.)
+	{ cmd = "npcnames", args = "namestyleload namestyle", old = "NpcNamesTest", key = "npcNames" },
 	{ cmd = "platecost", old = "PlateCostTest", key = "plateCost" },
 	{ cmd = "gradtest", old = "GradientTest", key = "gradientTest" },
 	{ cmd = "offscreen", old = "OffscreenProbe", key = "offscreenProbe" },

@@ -1842,6 +1842,10 @@ function Q.Login()
 		local entry = state.current and ById(state.current)
 		if running and entry and running.def.name == entry.test then
 			Hook(true)
+			-- (Its box's buttons drawn again with the queue's: the kit picks the
+			-- run up before this, so the step after a Reload button had no Later,
+			-- Requeue or Stop queue (qa913, the user: "no later button").)
+			if running.Buttons then pcall(running.Buttons, running, running.lastButtons) end
 			Note(("picked up after the reload: id=%s (%d/%d)"):format(entry.id, state.index or 0, #state.ids))
 			return
 		end
