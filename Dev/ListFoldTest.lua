@@ -20,6 +20,9 @@
 --   guides      Interface > its group > a page clicked: guide lines drawn, the
 --               path to the page bright with a rounded turn, Interface and the
 --               group labels gold (still after a hover), a shot (2026-12-06)
+--   tint        Visions, Addons, Profiles clicked: every line's label gold only
+--               on the lit path (or a top line), at once and after hover; whether
+--               the game's SetFontObject keeps a set color (INFO) (2026-12-07)
 --   close       the settings closed; the left list's tainted fields before and
 --               after the clicks said (our clicks are addon code: INFO)
 -- Then: the list never made again in a fight (2041 yellow "Interface
@@ -39,6 +42,7 @@ local L = ns.L or {}
 local PAGES = { "Chat", "Card Vision", "Style General", "Nameplates", "Death Vision", "Style Themes" }
 
 local made = 0 -- (times the game's list was made)
+local listFoldOldLog -- (the tint step: ns.Log before its hook, { fn }, put back by it or by finish)
 local hooked
 local function List()
 	local panel = _G.SettingsPanel
@@ -154,7 +158,10 @@ ns.TestKit.Define({
 		return ("left list: %s, gamepad UI %s"):format(List() and "found" or "NOT found",
 			_G.SmartNavigation and "there" or "not there")
 	end,
-	finish = function() ns.testNoFoldBeforeClick = nil end,
+	finish = function()
+		ns.testNoFoldBeforeClick = nil
+		if listFoldOldLog then ns.Log, listFoldOldLog = listFoldOldLog[1], nil end -- (the tint step's log hook)
+	end,
 	steps = {
 		{ key = "open", title = "settings opened, lines found", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: start it out of one") end
@@ -316,6 +323,105 @@ ns.TestKit.Define({
 			local hovered = Gold(ub)
 			if leave then pcall(leave, ub) end
 			r:Verdict(hovered and Gold(ub), ("Interface hovered: gold %s, after %s"):format(tostring(hovered), tostring(Gold(ub))))
+		end },
+		-- (2026-12-07, the user's shot: Visions and Addons labels gold with
+		-- Profiles shown, now and then, never reproduced. GuideTint now works the
+		-- color out each time, after every font set of the game's. Offline:
+		-- Tools/offline/listguides.lua, both ways the font set may go.)
+		{ key = "tint", title = "no label left gold: Visions, Addons, Profiles", handsOff = true, run = function(r)
+			local root = lines.root or ns.settingsCategory
+			local visions, addons = Child(root, L["Visions"] or "Visions"), Child(root, L["Addons"] or "Addons")
+			local profiles = Child(root, L["Profiles"] or "Profiles")
+			if not (addons and profiles) then return r:Skip(("Addons %s, Profiles %s: not found")
+				:format(NameOf(addons), NameOf(profiles))) end
+			if not (_G.SettingsPanel and _G.SettingsPanel:IsShown()) then ns.OpenOptions("Profiles"); r:Sleep(1) end
+			-- (The open question first: does the game's SetFontObject set the color,
+			-- or leave one set before? On a label of our own, nothing else touching it.)
+			local probe = _G.SettingsPanel:CreateFontString(nil, "ARTWORK")
+			probe:SetFontObject("GameFontHighlight")
+			probe:SetTextColor(1, 0, 1, 1)
+			probe:SetFontObject("GameFontHighlight")
+			local sr, sg, sb = probe:GetTextColor()
+			probe:SetTextColor(1, 0, 1, 1)
+			probe:SetFontObject("GameFontNormal")
+			local or2, og, ob = probe:GetTextColor()
+			probe:Hide()
+			r:Log(("  INFO SetFontObject after SetTextColor(1,0,1): same font %.2f %.2f %.2f, another font %.2f %.2f %.2f (1 0 1 = kept)")
+				:format(sr, sg, sb, or2, og, ob))
+			-- (Ours: Cinematic's line and every line under it.)
+			local function Ours(c)
+				while c do
+					if c == root then return true end
+					c = c.GetParentCategory and c:GetParentCategory()
+				end
+				return false
+			end
+			-- (Every line drawn: gold only for a top line not picked, or one of
+			-- ours the page shown is under.)
+			local function Wrong()
+				local shown = _G.SettingsPanel.GetCurrentCategory and _G.SettingsPanel:GetCurrentCategory()
+				local wrong, seen = {}, 0
+				local box = List() and List().ScrollBox
+				if not (box and box.ForEachFrame) then return { "no list" }, 0 end
+				box:ForEachFrame(function(button)
+					local c = CategoryOfData(button.GetElementData and button:GetElementData())
+					local label = button.Label
+					if not (c and label and label.GetTextColor) then return end
+					seen = seen + 1
+					local want
+					local parent = c.GetParentCategory and c:GetParentCategory()
+					if not parent then
+						want = c ~= shown
+					else
+						local up = shown
+						while up and up ~= c do up = up.GetParentCategory and up:GetParentCategory() end
+						want = Ours(c) and up == c and c ~= shown
+					end
+					local red, green, blue = label:GetTextColor()
+					local gold = math.abs(red - 1) < 0.02 and math.abs(green - 0.82) < 0.02 and blue < 0.02
+					if gold ~= want then wrong[#wrong + 1] = NameOf(c) .. (want and " white" or " GOLD") end
+				end)
+				return wrong, seen
+			end
+			local function HoverAll()
+				local box = List() and List().ScrollBox
+				if not (box and box.ForEachFrame) then return end
+				local buttons = {}
+				box:ForEachFrame(function(button) buttons[#buttons + 1] = button end)
+				for _, button in ipairs(buttons) do
+					local enter, leave = button:GetScript("OnEnter"), button:GetScript("OnLeave")
+					if enter then pcall(enter, button) end
+					if leave then pcall(leave, button) end
+				end
+			end
+			-- (No pcall around the walk: its clicks wait (r:Sleep), and a wait can't
+			-- yield out of a pcall in Lua 5.1, run qa32c. The log put back after,
+			-- and by finish if the step stops part way.)
+			local odd = 0
+			listFoldOldLog = listFoldOldLog or { ns.Log }
+			local oldLog = listFoldOldLog[1]
+			ns.Log = function(kind, text, ...)
+				if type(text) == "string" and text:find("not by us", 1, true) then odd = odd + 1 end
+				if oldLog then return oldLog(kind, text, ...) end
+			end
+			for _, step in ipairs({ { visions, "Visions" }, { addons, "Addons" }, { profiles, "Profiles" } }) do
+				if step[1] then
+					Click(r, step[1], step[2])
+					r:Sleep(0.3)
+					-- (Checked at once, before our next paint as well as after hover.)
+					local now, seen = Wrong()
+					HoverAll()
+					local after = Wrong()
+					r:Verdict(#now == 0 and #after == 0 and seen > 0, ("%s clicked: %d lines, wrong now: %s; after hover: %s")
+						:format(step[2], seen, #now > 0 and table.concat(now, ", ") or "none",
+							#after > 0 and table.concat(after, ", ") or "none"))
+				else
+					r:Log(("  %s: no line (left out), skipped"):format(step[2]))
+				end
+			end
+			ns.Log, listFoldOldLog = oldLog, nil
+			r:Shot("Visions > Addons > Profiles clicked: only the top line gold", { behind = _G.SettingsPanel })
+			r:Verdict(odd == 0, ("lines logged as gold not by us: %d (0 wanted)"):format(odd))
 		end },
 		{ key = "close", title = "settings closed, taint said", run = function(r)
 			local after = TaintCount()

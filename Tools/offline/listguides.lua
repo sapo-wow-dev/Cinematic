@@ -15,6 +15,7 @@
 -- luacheck: push ignore 111 112 113 121 122 212 432
 local F = dofile("Tools/style-lab/frames.lua")
 local panel, list, roots, pool, drawn = nil, nil, {}, {}, {}
+fontKeepsColor = false -- (the stand-in's SetFontObject leaves the color, as the real one may)
 
 local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function(wow)
 	F.Install(wow)
@@ -58,8 +59,12 @@ local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", funct
 	list = { ScrollBox = CreateFrame("Frame", nil, panel) }
 	list.ScrollBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -76)
 	list.ScrollBox:SetSize(199, 600)
-	-- (The game's CreateSection: a line, then its lines if it's open, 10 in.)
-	function list:CreateCategories()
+	-- (The game's CreateSection: a line, then its lines if it's open, 10 in.
+	-- Layout: the game's own work, reusing buttons; CreateCategories, which
+	-- our hook paints after, calls it. Layout alone: lines reused before our
+	-- next paint.)
+	function list:CreateCategories() self:Layout() end
+	function list:Layout()
 		drawn = {}
 		local function Walk(c, indent)
 			drawn[#drawn + 1] = { category = c, indent = indent }
@@ -77,10 +82,22 @@ local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", funct
 				b.Label = b:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 				b.Label:SetPoint("TOPLEFT", b, "TOPLEFT", 36, 1)
 				b.Label:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 1)
-				-- (Hover: the game's UpdateStateInternal sets the font again.)
-				b:SetScript("OnEnter", function(self)
-					self.Label:SetFontObject(self.elementData.data.category.parent and "GameFontHighlight" or "GameFontNormal")
-				end)
+				-- (SetFontObject: whether it also sets the color on the real
+				-- client isn't known; fontKeepsColor runs each check both ways.)
+				local setFont = b.Label.SetFontObject
+				b.Label.SetFontObject = function(self, font)
+					local r, g, bl, a = self:GetTextColor()
+					setFont(self, font)
+					if fontKeepsColor then self:SetTextColor(r, g, bl, a) end
+				end
+				-- (The game's UpdateStateInternal, Blizzard_CategoryList.lua: the
+				-- line picked white, else a top line gold, a line under one white.)
+				b.UpdateStateInternal = function(self)
+					local c = self.elementData.data.category
+					self.Label:SetFontObject((panel.current == c or c.parent) and "GameFontHighlight" or "GameFontNormal")
+				end
+				-- (Hover: the game's OnButtonStateChanged, UpdateStateInternal again.)
+				b:SetScript("OnEnter", function(self) self:UpdateStateInternal() end)
 				pool[i] = b
 			end
 			b:ClearAllPoints()
@@ -88,7 +105,7 @@ local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", funct
 			b.elementData = { data = { category = line.category, indent = line.indent } }
 			b.GetElementData = function(self) return self.elementData end
 			b.Label:SetText(line.category.name)
-			b.Label:SetFontObject(line.category.parent and "GameFontHighlight" or "GameFontNormal")
+			b:UpdateStateInternal() -- (the game's Init: SetSelected)
 			if line.category:HasSubcategories() then b.Toggle:Show() else b.Toggle:Hide() end
 			b:Show()
 		end
@@ -238,5 +255,92 @@ local ob = ButtonOf(otherLine)
 Check("another addon's line in Interface's old button: no guides, no gold", ob == before and #Bars(ob) == 0
 	and not Gold(ob) and not ob.cineTinted, ("same button %s, bars %d"):format(tostring(ob == before), #Bars(ob)))
 table.remove(roots, 1)
+list:CreateCategories()
+
+-- No line stays gold (2026-12-07, the user's shot: Visions and Addons gold
+-- with Profiles shown, now and then, never reproduced). Each way the game's
+-- font set may go (color set with it, or left), a page under Visions, then
+-- one under Addons, then Profiles: hover on every line, and lines reused by
+-- the game before our next paint (Layout alone). Only the lit path gold, and
+-- the top line (the game's own gold).
+local visions, addons = Named(root, ns.L["Visions"]), Named(root, ns.L["Addons"])
+local profiles = Named(root, ns.L["Profiles"])
+Check("Visions, Addons (each with pages) and Profiles lines", visions and addons and profiles
+	and visions.subcategories[1] and addons.subcategories[1])
+local oddLogs = 0
+local oldLog = ns.Log
+ns.Log = function(kind, text, ...)
+	if type(text) == "string" and text:find("not by us", 1, true) then oddLogs = oddLogs + 1 end
+	if oldLog then return oldLog(kind, text, ...) end
+end
+-- (Every drawn line: gold only if it should be; the lines that aren't, named.)
+local function WrongGold()
+	local shown, wrong = panel.current, {}
+	for i, l in ipairs(drawn) do
+		local c = l.category
+		local want
+		if not c.parent then
+			want = shown ~= c
+		else
+			local up = shown
+			while up and up ~= c do up = up.parent end
+			want = up == c and shown ~= c
+		end
+		if Gold(pool[i]) ~= want then wrong[#wrong + 1] = c.name .. (want and " (white)" or " (gold)") end
+	end
+	return #wrong == 0, table.concat(wrong, ", ")
+end
+local function HoverAll()
+	for i = 1, #drawn do pool[i]:GetScript("OnEnter")(pool[i]) end
+end
+local function Go(c, open)
+	for _, top in ipairs(root.subcategories) do top.expanded = false end
+	ui.expanded, group.expanded = false, false
+	if open then open.expanded = true end
+	panel.current = c
+end
+if visions and addons and profiles and visions.subcategories[1] and addons.subcategories[1] then
+	for _, keeps in ipairs({ false, true }) do
+		fontKeepsColor = keeps
+		local how = keeps and "font keeps color" or "font sets color"
+		Go(visions.subcategories[1], visions)
+		list:CreateCategories()
+		HoverAll()
+		local ok, wrong = WrongGold()
+		Check(how .. ": a Visions page shown: only Visions gold", ok and Gold(ButtonOf(visions)), wrong)
+		Go(addons.subcategories[1], addons)
+		list:Layout() -- (reused by the game, not painted yet)
+		_, wrong = WrongGold()
+		Check(how .. ": an Addons page, lines reused before our paint: Visions not gold", not Gold(ButtonOf(visions)), wrong)
+		list:CreateCategories()
+		HoverAll()
+		ok, wrong = WrongGold()
+		Check(how .. ": an Addons page shown, after hover: only Addons gold", ok and Gold(ButtonOf(addons)), wrong)
+		Go(profiles)
+		list:Layout()
+		ok, wrong = WrongGold()
+		Check(how .. ": Profiles, lines reused before our paint: nothing gold but the top line", ok, wrong)
+		list:CreateCategories()
+		HoverAll()
+		list:Layout()
+		HoverAll()
+		ok, wrong = WrongGold()
+		Check(how .. ": Profiles, after paint, hover and reuse: nothing gold but the top line", ok, wrong)
+	end
+	fontKeepsColor = false
+	Check("no line logged as gold not by us in all that", oddLogs == 0, oddLogs)
+	-- Control: a line turned gold by someone else is logged (once), and painted
+	-- back (the font set leaving the color, so the gold is still there for us).
+	fontKeepsColor = true
+	local pb2 = ButtonOf(profiles)
+	pb2.Label:SetTextColor(1, 0.82, 0, 1)
+	list:CreateCategories()
+	Check("control: a line gold not by us is logged, and white again", oddLogs == 1 and not Gold(pb2), oddLogs)
+	ButtonOf(visions).Label:SetTextColor(1, 0.82, 0, 1)
+	list:CreateCategories()
+	Check("control: logged once only", oddLogs == 1, oddLogs)
+	fontKeepsColor = false
+end
+ns.Log = oldLog
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop

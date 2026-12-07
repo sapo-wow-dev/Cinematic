@@ -658,6 +658,8 @@ function F.Install(wow)
 		local object = NewObject("Font", name)
 		object._fontInfo = info
 		object._font, object._fontSize, object._fontFlags = info[1], info[2], info[4] or ""
+		-- (Font:GetTextColor, its own color: the left list's labels put it back.)
+		object._textColor = { info[3][1], info[3][2], info[3][3], 1 }
 		_G[name] = object
 	end
 	_G.GetScreenWidth = function() return UI_W end

@@ -3280,21 +3280,57 @@ do
 		tex:SetAlpha(lit and menu.GUIDE_LIT or menu.GUIDE_DIM)
 		tex:Show()
 	end
-	-- (A label gold while the page shown is under its line; put back after.)
+	-- (A label gold while the page shown is under its line, else the color
+	-- of the font the game gave it. Set from scratch on every call, nothing
+	-- remembered: till 2026-12-07 a flag said what to put back, and now and
+	-- then a line stayed gold with another page shown (the user's shot:
+	-- Visions and Addons gold, Profiles shown; never reproduced). Called on
+	-- each paint, and after each of the game's own font sets on the line
+	-- (UpdateStateInternal: hover, picked, a line reused), so its color is
+	-- never the game's or a stale one for long.)
+	local function LineCategory(button)
+		local data = button.GetElementData and button:GetElementData()
+		local inner = type(data) == "table" and data.data
+		return type(inner) == "table" and inner.category or nil
+	end
+	-- (Numbers checked: an error here would stop the whole paint, arrows and click hooks too.)
+	local function IsGold(r, g, b)
+		return type(r) == "number" and type(g) == "number" and type(b) == "number"
+			and math.abs(r - 1) < 0.02 and math.abs(g - 0.82) < 0.02 and b < 0.02
+	end
 	function menu.GuideTint(button)
 		local label = button.Label
-		if not (label and label.SetTextColor) then return end
-		if button.cineTinted then
-			label:SetTextColor(1, 0.82, 0, 1)
-		elseif button.cineWasTinted then
-			button.cineWasTinted = nil
+		if not (label and label.SetTextColor and label.GetTextColor) then return end
+		local line = LineCategory(button)
+		if line == nil then return end -- (not a page's line: a header, left alone)
+		-- (Gold worked out here and now, from the page shown, never kept on the
+		-- button: one reused for another line, or the page moved, before our
+		-- next paint, is right at once. menu.ours: our lines, kept by each paint.)
+		local shown = SettingsPanel and SettingsPanel.GetCurrentCategory and SettingsPanel:GetCurrentCategory()
+		local gold = menu.ours ~= nil and menu.ours[line] == true and shown ~= nil and shown ~= line
+			and menu.GuidePathChild(line, shown) ~= nil
+		local r, g, b
+		if gold then
+			r, g, b = 1, 0.82, 0
+		else
 			local font = label.GetFontObject and label:GetFontObject()
-			if font and font.GetTextColor then
-				label:SetTextColor(font:GetTextColor())
-			else
-				label:SetTextColor(1, 1, 1, 1)
+			if font and font.GetTextColor then r, g, b = font:GetTextColor() end
+			if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then r, g, b = 1, 1, 1 end
+		end
+		-- (A line gold that neither we nor its font made gold: logged once, the
+		-- line and the page shown, so a stuck line seen in play names its cause.)
+		if not menu.tintOddLogged and button.cineLastGold == false and not IsGold(r, g, b) then
+			local cr, cg, cb = label:GetTextColor()
+			if IsGold(cr, cg, cb) and ns.Log then
+				menu.tintOddLogged = true
+				ns.Log("ui", ("left list: %s gold, not by us (page shown %s, font %s)"):format(
+					tostring(line.GetName and line:GetName()), tostring(shown and shown.GetName and shown:GetName()),
+					tostring(label.GetFontObject and label:GetFontObject() and label:GetFontObject().GetName
+						and label:GetFontObject():GetName())))
 			end
 		end
+		label:SetTextColor(r, g, b, 1)
+		button.cineLastGold = gold and true or false
 	end
 	-- ours: the categories that are ours; shown: the page shown's category.
 	-- category: this line's if it's ours (else its guides go).
@@ -3343,13 +3379,8 @@ do
 				n = n + 1
 				menu.GuideBar(button, n, 20, mid + 6, 21, height + 1, menu.GuidePathChild(category, shown) ~= nil)
 			end
-			-- (Lit path: its label gold while the page shown is under it.)
-			local tinted = shown ~= category and menu.GuidePathChild(category, shown) ~= nil or nil
-			if tinted then button.cineWasTinted = true end
-			button.cineTinted = tinted
-		else
-			button.cineTinted = nil
 		end
+		-- (Lit path: its label gold while the page shown is under it, GuideTint.)
 		menu.GuideTint(button)
 		local pool = button.cineGuides
 		if pool then
@@ -3374,6 +3405,7 @@ do
 		for _, category in pairs(subpages) do
 			if type(category) == "table" then ours[category] = true end
 		end
+		menu.ours = ours
 		local seen, mine, toggles = 0, 0, 0
 		local shown = SettingsPanel.GetCurrentCategory and SettingsPanel:GetCurrentCategory() or nil
 		box:ForEachFrame(function(button)
@@ -3442,11 +3474,20 @@ do
 			end
 			-- (Guides and the lit path, after the arrow: the tick stops at it.)
 			menu.PaintGuides(button, category, ours, shown)
-			-- (Hover sets the label's font again, its color with it: gold put back.)
-			if not button.cineTintHooked and button.HookScript then
+			-- (The game sets the label's font again on hover, as it's picked and as
+			-- the line is reused (UpdateStateInternal, Blizzard_CategoryList.lua),
+			-- but on Forever that leaves our color as it was (rule
+			-- forever.fontstring.setfontobject-keeps-textcolor, run qa32c): its
+			-- color set again right after, every time. Hover hooks as well,
+			-- for a client whose line has no UpdateStateInternal.)
+			if not button.cineTintHooked then
 				button.cineTintHooked = true
-				button:HookScript("OnEnter", menu.GuideTint)
-				button:HookScript("OnLeave", menu.GuideTint)
+				if type(button.UpdateStateInternal) == "function" then
+					hooksecurefunc(button, "UpdateStateInternal", menu.GuideTint)
+				elseif button.HookScript then
+					button:HookScript("OnEnter", menu.GuideTint)
+					button:HookScript("OnLeave", menu.GuideTint)
+				end
 			end
 		end)
 		-- (Logged once it's found ours, or what a line holds if it can't.)
