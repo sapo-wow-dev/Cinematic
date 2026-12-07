@@ -73,6 +73,11 @@ local EVENTS = {
 	{ id = "combatPvp", name = "Entering a PvP fight", on = "cardCombatPvpOn", priority = 50,
 		icon = "Interface\\Icons\\Ability_Warrior_OffensiveStance", parent = "combatIn", needs = "combatIn", fight = true },
 	{ id = "combatOut", name = "Leaving combat", on = "combatOnLeave", priority = 50, icon = 132320, fight = true },
+	-- (The game's red error line, "Ability is not ready yet.", in its place:
+	-- CardMoments.lua. Letterbox only; the newest replaces the last, and one
+	-- that can't show now leaves the game's line, never waits.)
+	{ id = "error", name = "Error messages", on = "cardErrorOn", priority = 15,
+		icon = "Interface\\Icons\\INV_Misc_QuestionMark", inFight = "show" },
 	{ id = "boss", name = "Boss", on = "cardBossOn", priority = 80,
 		icon = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull", fight = true },
 	-- (Over Dungeon cleared's: the kill's own banner first, the run's after.)
@@ -162,7 +167,7 @@ ns.CARD_BY_ID = BY_ID
 -- The Events tab's groups, in its order, a title over each (as the emote
 -- page's moments). An event left out of them goes in the last.
 ns.CARD_GROUPS = {
-	{ name = "Combat", "combatIn", "combatPvp", "combatOut", "attack", "streak", "death", "revived" },
+	{ name = "Combat", "combatIn", "combatPvp", "combatOut", "error", "attack", "streak", "death", "revived" },
 	{ name = "Bosses and rares", "boss", "bossDown", "cleared", "rare", "felled" },
 	{ name = "Places and travel", "zone", "subzone", "discover", "newZone", "departure", "arrival", "rested", "sleepBag" },
 	{ name = "Your story", "login", "time", "quest", "questProgress" },
@@ -317,7 +322,7 @@ for _, style in ipairs(STYLES) do STYLE_BY_ID[style.id] = style end
 ns.CARD_STYLE_BY_ID = STYLE_BY_ID
 -- The style each event starts from ("follow": the one its parent starts
 -- from).
-local BASES = { combatIn = "danger", combatPvp = "follow", combatOut = "respite", attack = "danger", death = "death",
+local BASES = { combatIn = "danger", combatPvp = "follow", combatOut = "respite", error = "danger", attack = "danger", death = "death",
 	levelUp = "milestone", achievement = "milestone", cleared = "milestone", discover = "milestone",
 	newZone = "headline", quest = "milestone", battleground = "place",
 	zone = "place", subzone = "follow", departure = "follow", arrival = "follow", login = "place", boss = "place", duel = "place",
@@ -349,6 +354,10 @@ DEFAULTS.cardBarFallback_combatOut = "none"
 -- (...and with no edge pulse: their styles' is left for the other cards on them.)
 DEFAULTS.cardPulse_combatIn = 0
 DEFAULTS.cardPulse_combatOut = 0
+-- (Error messages: the letterbox's bar only, as they; no letterbox up, the
+-- game's red line stays. No pulse.)
+DEFAULTS.cardBarFallback_error = "none"
+DEFAULTS.cardPulse_error = 0
 
 -- (cardScale, all the cards bigger or smaller at once, is gone since
 -- 2026-11-18: each card type has its Size on the Events tab, and the update

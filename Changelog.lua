@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-07", page = "Card Vision", title = "Error message card",
+		text = "The game's red error lines, like \"Ability is not ready yet.\", show in the letterbox's top bar " ..
+			"in place of the red text, only the newest one. Turn it on in Card Vision > Events > Combat." },
 	{ date = "2026-12-07", page = "Advanced Frames", client = "forever", title = "OneMoreQuest support",
 		text = "OneMoreQuest's quest tracker and quest item buttons fade with the Quest tracker row, and Show just " ..
 			"that quest works on its tracker. An Addon Conflicts row picks its quest marks on nameplates, Quest " ..

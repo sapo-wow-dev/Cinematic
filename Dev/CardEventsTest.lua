@@ -21,6 +21,11 @@
 --             through its line frame as the game writes it): the Quest
 --             progress card shows it in the top bar's left end and the
 --             game's line is gone; a newer count replaces it; a shot
+--   8 errorline the game's own red line ("Ability is not ready yet.", as the
+--             game writes it), the letterbox brought in if it's not up: the
+--             Error messages card shows it in the top bar, the game's line
+--             gone; the same line again keeps the card; a newer one replaces
+--             it; with the bars taken out again, the game's line stays; shots
 -- Settings put back after. Into CinematicDB.cardEventsTestLog. Dev copy only.
 local _, ns = ...
 
@@ -106,10 +111,14 @@ ns.TestKit.Define({
 	name = "cardevents",
 	key = "cardEventsTest",
 	title = "Card Vision Events tab",
-	about = "the Events tab's type tiles and situation tabs, and the Quest progress card, nothing to do",
+	about = "the Events tab's type tiles and situation tabs, the Quest progress and Error messages cards, nothing to do",
 	gamepad = false,
-	settings = { "cards", COMBAT_TAB, STORY_TAB, "cardQuestProgressOn" },
-	putBack = function() ns.Cards.Cut("questProgress") return "Quest progress card put away" end,
+	settings = { "cards", COMBAT_TAB, STORY_TAB, "cardQuestProgressOn", "cardErrorOn", "visualEffects", "letterboxPage" },
+	putBack = function()
+		ns.Cards.Cut("questProgress")
+		ns.Cards.Cut("error")
+		return "Quest progress and Error messages cards put away"
+	end,
 	context = function()
 		return ("cards %s, Combat tab %s, picked %s"):format(tostring(ns.db.cards), tostring(ns.db[COMBAT_TAB]),
 			tostring(ns.cardEventsPage and ns.cardEventsPage.Picked()))
@@ -304,6 +313,91 @@ ns.TestKit.Define({
 			r:Verdict(card and card.id == "questProgress" and card.sub == "6/8" and not GameLineShown(text, kind),
 				"a newer count replaces it, the game's line gone again")
 			ns.Cards.Cut("questProgress")
+		end },
+		{ key = "errorline", title = "the game's red error line as the Error messages card", handsOff = true, run = function(r)
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			if not (Cinematic_ToggleLetterbox and ns.LetterboxUp) then
+				return r:Skip("Atmosphere left out (Modules.lua): no letterbox to test")
+			end
+			r:Set("cards", true)
+			r:Set(COMBAT_TAB, true)
+			r:Set("cardErrorOn", true)
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			for _, id in ipairs({ "error", "questProgress", "levelUp", "zone", "subzone", "discover" }) do ns.Cards.Cut(id) end
+			-- (The bars brought in by their key if they're not up; taken out after.
+			-- CineMode turned off for the test: its bars given 3 s to go out first,
+			-- run 1 (qb06f) found them still fading and left the no-letterbox check out.)
+			local settle = GetTime()
+			r:WaitFor(nil, { check = function() return not ns.LetterboxUp() or GetTime() - settle > 3 end })
+			local raised = not ns.LetterboxUp()
+			if raised then
+				Cinematic_ToggleLetterbox()
+				local t = GetTime()
+				r:WaitFor(nil, { check = function() return ns.LetterboxUp() or GetTime() - t > 5 end })
+			end
+			r:Sleep(1)
+			local look = ns.CardLook("error")
+			local allowed, why = ns.CardAllowed("error")
+			r:Log(("look: base %s, place %s, no letterbox %s; letterbox up %s (raised by the test %s); allowed %s %s"):format(
+				tostring(ns.CardBase("error")), tostring(look.combatPlace), tostring(look.combatBarFallback),
+				tostring(ns.LetterboxUp()), tostring(raised), tostring(allowed), tostring(why or "")))
+			if not allowed then return r:Fail("the card isn't allowed here: " .. tostring(why)) end
+			-- The game's own red line, as the game writes it.
+			local function Red(kindName, text)
+				local kind = _G[kindName]
+				if kind and UIErrorsFrame.TryDisplayMessage then
+					UIErrorsFrame:TryDisplayMessage(kind, text, _G.RED_FONT_COLOR:GetRGB())
+				else
+					UIErrorsFrame:AddMessage(text, _G.RED_FONT_COLOR:GetRGB())
+				end
+				r:Log(("the game's red line \"%s\" written (kind %s)"):format(text, tostring(kind)))
+				return text, kind
+			end
+			local function Say(when, text, kind)
+				local card = ns.Cards.Current()
+				r:Log(("%s: card %s \"%s\"; game's line shown %s"):format(when, tostring(card and card.id),
+					tostring(card and card.name), tostring(GameLineShown(text, kind))))
+				return card
+			end
+			local text, kind = Red("LE_GAME_ERR_ABILITY_COOLDOWN", _G.ERR_ABILITY_COOLDOWN)
+			r:Sleep(0.4)
+			local card = Say("first", text, kind)
+			r:Verdict(card and card.id == "error" and card.name == text, "the Error messages card shows the line")
+			r:Verdict(not GameLineShown(text, kind), "the game's red line is gone")
+			-- (The same line again while the card's still up: its hold is 1.5 s,
+			-- so before the shot, which takes about 2 s. Run 1 (qb06f) wrote it
+			-- after the shot, with the card already gone.)
+			Red("LE_GAME_ERR_ABILITY_COOLDOWN", _G.ERR_ABILITY_COOLDOWN)
+			r:Sleep(0.2)
+			Say("same again", text, kind)
+			r:Verdict(ns.Cards.Current() == card and not GameLineShown(text, kind),
+				"the same line again: the same card stays, the game's line gone")
+			local _, y = CardBox("text")
+			local h = UIParent:GetHeight() * UIParent:GetEffectiveScale()
+			r:Log(("card words at y %s of %.0f"):format(tostring(y and ("%.0f"):format(y)), h))
+			r:Verdict(y and y > h * 0.8, "its words in the letterbox's top bar")
+			r:Shot("Error messages card in the letterbox", { behind = _G.CinematicCard })
+			text, kind = Red("LE_GAME_ERR_OUT_OF_RANGE", _G.ERR_OUT_OF_RANGE)
+			r:Sleep(1)
+			card = Say("newer", text, kind)
+			r:Verdict(card and card.id == "error" and card.name == text and not GameLineShown(text, kind),
+				"a newer line replaces it, the game's line gone")
+			ns.Cards.Cut("error")
+			if raised then
+				Cinematic_ToggleLetterbox()
+				local t = GetTime()
+				r:WaitFor(nil, { check = function() return not ns.LetterboxUp() or GetTime() - t > 5 end })
+				r:Sleep(0.5)
+				text, kind = Red("LE_GAME_ERR_ABILITY_COOLDOWN", _G.ERR_ABILITY_COOLDOWN)
+				r:Sleep(0.4)
+				card = Say("no letterbox", text, kind)
+				r:Verdict(not (card and card.id == "error") and GameLineShown(text, kind),
+					"no letterbox up: no card, the game's red line stays")
+				r:Shot("No letterbox: the game's red line")
+			else
+				r:Log("the letterbox was up already (CineMode): the no-letterbox check left out, not put down")
+			end
 		end },
 	},
 })

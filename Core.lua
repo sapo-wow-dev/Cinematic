@@ -1834,7 +1834,7 @@ for page, keys in pairs({
 		"cardDiscoverOn", "cardNewZoneOn", "cardDepartureOn", "cardArrivalOn", "cardRestedOn", "cardSleepBagOn", "cardAchievementOn", "cardExploreOn", "cardAlmostOn", "cardStepOn",
 		"cardReputationOn", "cardCollectOn",
 		"cardProfessionOn", "cardQuestOn", "cardClearedOn", "cardRareOn", "cardBattlegroundOn", "cardStreakOn",
-		"cardBossDownOn", "cardFelledOn", "cardRevivedOn", "cardCombatPvpOn", "cardQuestProgressOn" },
+		"cardBossDownOn", "cardFelledOn", "cardRevivedOn", "cardCombatPvpOn", "cardQuestProgressOn", "cardErrorOn" },
 	cameraModes = { "shoulderCam", "skyrideCam" }, -- Cameras > General's Enable Cameras: Shoulder Cam, Skyriding Cam
 	-- The Names icon's Show over its Name Style tab (the layout is the tree; the user, 2026-12-06).
 	handleNames = { "plateNameStyle" },

@@ -910,7 +910,9 @@ local TIPS = {
 		"words and look in place of the Entering combat card.",
 	combatOut = "As a fight ends: a word (Respite) and a sound. Skipped after fights shorter than the time set " ..
 		"on the Settings tab.",
-	boss = "A boss's name as its fight starts, or earlier as you first target it or get near it, with the " ..
+	error = "The game's red error line (\"Ability is not ready yet.\") in the letterbox, in its place. Only " ..
+		"the newest; with no letterbox up, the game's line shows.",
+	boss ="A boss's name as its fight starts, or earlier as you first target it or get near it, with the " ..
 		"dungeon under it and \"Boss 2 of 3\" over it. Once per boss each run, in place of the Entering " ..
 		"combat card.",
 	zone = "As you come into a new zone, its name as a card in place of the game's own. At login it also " ..
@@ -2222,7 +2224,7 @@ function ns.CreateCardSettingsPanel(kit)
 	end)
 	for _, id in ipairs({ "cleared", "discover", "newZone", "arrival", "rested", "levelUp", "achievement", "explore", "almost", "step",
 		"reputation", "collect",
-		"profession", "quest", "questProgress", "rare", "battleground", "streak" }) do
+		"profession", "quest", "questProgress", "error", "rare", "battleground", "streak" }) do
 		parts.Part(id, function()
 			if SOULS_TIPS[id] then SoulsRow(id, L[SOULS_TIPS[id]]) end
 			-- (Whose alert a rare RareScanner finds shows as: only with it

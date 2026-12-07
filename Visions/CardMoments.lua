@@ -43,6 +43,10 @@ DEFAULTS.cardStreakOn = false
 DEFAULTS.cardBossDownOn = false
 DEFAULTS.cardFelledOn = false
 DEFAULTS.cardRevivedOn = false
+-- (The game's red error lines as a card in the letterbox. On to start with,
+-- as Quest progress: off for players from before it, Migrations.lua's
+-- errorCardOffV1; a profile's Reset brings it on.)
+DEFAULTS.cardErrorOn = true
 
 local SEPARATOR = " · "
 local samples = ns.CardSamples
@@ -390,11 +394,43 @@ ns.CardSequences.questProgress = function()
 		{ name = L["Handful of Oats"], sub = L["Complete"] } }
 end
 
+---------------------------------------------------------------------------
+-- Error messages: the game's red line ("Ability is not ready yet.") as a
+-- card in the letterbox's bar, as Entering combat's, in place of the line.
+-- Only the newest: one replaces the last on screen (Cards.lua: the same
+-- priority replaces). One that can't show now (no letterbox up, a bigger card
+-- on screen, the row off) leaves the game's line, never waits: an error
+-- shown late reads wrong. The same words again while their card's up: the
+-- card stays as it is (pressing a key that isn't ready would flicker it),
+-- the game's line goes. One table per new error (the card); a repeat, none.
+local errorCard
+-- True if its card has the line now (the game's line can go).
+local function ErrorLine(text)
+	text = Plain(text)
+	if not (text and text ~= "" and ns.db and ns.CardOn("error")) then return false end
+	local current = ns.Cards.Current()
+	if current and current == errorCard and current.name == text then return true end
+	-- (A bigger card on screen: it would wait behind it. Left to the game.)
+	if current and current.id ~= "error" and (current.priority or 0) > ns.CARD_BY_ID.error.priority then
+		return false
+	end
+	-- (Its priority's the lowest, and a bigger card's turned away above: so
+	-- it shows now, or cuts in on the card it replaces, never waits.)
+	local card = { name = text, sub = "" }
+	if not (ns.Cards.Fire("error", card) and OnScreen(card)) then return false end
+	errorCard = card
+	return true
+end
+ns.CardErrorLine = ErrorLine -- (for tests)
+samples.error = function()
+	return { name = _G.ERR_ABILITY_COOLDOWN or "Ability is not ready yet.", sub = "" }
+end
+
 -- (The game's yellow "Discovered:" line goes the moment it's written, so
 -- it never draws: the card's fired right here if its event hasn't come yet,
 -- and the event's own call after is the same place again, skipped. A
--- quest's progress line the same way, above. Red lines are errors: not
--- either.)
+-- quest's progress line the same way, above. Red lines are errors: neither,
+-- Error messages' card or the game's line.)
 -- (A card's row ticked as its settings say, whatever CineMode and other
 -- addons say now: ns.CardOn's settings alone, so a kept answer (ns.SettingsGate)
 -- can't miss one coming on. For the gates below: on but nothing ticked, its
@@ -407,7 +443,8 @@ local function Ticked(id)
 	return not event.needs or Ticked(event.needs)
 end
 ns.CardTicked = Ticked -- (for tests)
-local LinesWanted = ns.SettingsGate(function() return Ticked("questProgress") or Ticked("discover") end)
+local LinesWanted = ns.SettingsGate(function() return Ticked("questProgress") or Ticked("discover")
+	or Ticked("error") end)
 if UIErrorsFrame and UIErrorsFrame.AddMessage then
 	-- (kind: the game's own lines carry it, UIErrorsMixin:TryDisplayMessage;
 	-- one written straight here, as the quest map's, doesn't.)
@@ -415,7 +452,12 @@ if UIErrorsFrame and UIErrorsFrame.AddMessage then
 		-- (Quest progress and Discovered both off: nothing read. A kept answer.)
 		-- (ns.db first: a kept answer from before the settings load would stay.)
 		if not ns.db or not LinesWanted() then return end
-		if not (Plain(g) and g < 0.5) and QuestLine(text, MessageKind(kind)) then
+		-- (Red: an error's, RED_FONT_COLOR. Its own card, or the game's line.)
+		if Plain(g) and g < 0.5 then
+			if ErrorLine(text) and frame.Clear then pcall(frame.Clear, frame) end
+			return
+		end
+		if QuestLine(text, MessageKind(kind)) then
 			if frame.Clear then pcall(frame.Clear, frame) end
 			return
 		end

@@ -5750,6 +5750,24 @@ STEPS[#STEPS + 1] = function()
 	ns.db.questProgressOffV1 = true
 end
 
+-- The Error messages card (CardMoments.lua, 2026-12-07) the same way: on for a
+-- new install, off for a player who had Cinematic before it (their settings
+-- and saved profile copies), not their reset points, so a profile's Reset
+-- brings it on (the user, 2026-12-07). Once.
+-- (db: the saved settings; Tools/offline/errorcard.lua hands in pretend ones.)
+function ns.ErrorCardOffForOld(db)
+	local function Off(store)
+		if type(store) == "table" and store.cardErrorOn == nil then store.cardErrorOn = false end
+	end
+	Off(db)
+	for _, saved in pairs(type(db.profiles) == "table" and db.profiles or {}) do Off(saved) end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.errorCardOffV1 then return end
+	if not ns.newInstall then ns.ErrorCardOffForOld(ns.db) end
+	ns.db.errorCardOffV1 = true
+end
+
 -- The minimap's look moved off Interface Recolor onto a Minimap page of its
 -- own (Style/MinimapStyle.lua, 2026-11-23), its switch minimapStyle: off for
 -- anyone whose Interface Recolor was off, so their minimap stays the game's.

@@ -7110,6 +7110,8 @@ L["Tick pips for DoTs and HoTs"] = "Marcas de tics para daño y sanación en el 
 L["Your damage and heal over time spells on the Cooldown Manager can show a pip for each tick left and the seconds to the next tick. Turn on Ticks in the Look view of the spell's row."] = "Tus hechizos de daño y sanación en el tiempo del Gestor de reutilización pueden mostrar una marca por cada tic restante y los segundos hasta el siguiente tic. Activa Tics en la vista Aspecto de la fila del hechizo."
 L["XP and reputation bars apart"] = "Barras de experiencia y reputación por separado"
 L["The XP and reputation bars now hide and show on rows of their own, and can pop up for a few seconds each time they fill another few percent (you pick the step)."] = "Las barras de experiencia y de reputación ahora se ocultan y se muestran cada una con su propia fila, y pueden aparecer unos segundos cada vez que se llenan unos cuantos puntos porcentuales más (tú eliges el paso)."
+L["Error message card"] = "Tarjeta de mensajes de error"
+L["The game's red error lines, like \"Ability is not ready yet.\", show in the letterbox's top bar in place of the red text, only the newest one. Turn it on in Card Vision > Events > Combat."] = "Las líneas rojas de error del juego, como \"Esa habilidad aún no está lista.\", aparecen en la banda superior de las bandas de cine en lugar del texto rojo, solo la más reciente. Actívala en Visión de tarjetas > Eventos > Combate."
 
 -- ===== Added 2026-12-06 (every string the code had that this file lacked, table text too) =====
 
