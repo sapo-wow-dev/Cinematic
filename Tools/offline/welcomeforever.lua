@@ -4,9 +4,9 @@
 --            Shoulder Cam, Auto Cams on Sometimes, every Vision off, Quality
 --            of Life left out; closed with nothing on page 2: Visions left out,
 --            no reload asked
---   off      the Atmosphere card and Tint switched off, Auto-hide UI off with
---            the Letterbox on (outsideCineLetterbox ticked), the Cameras card
---            off: left out at the close
+--   off      Tint off, Auto-hide UI off with the Letterbox on
+--            (outsideCineLetterbox ticked), then Letterbox and Auto Cams off:
+--            Atmosphere and Cameras off (their cards' note), left out at the close
 --   layout   Cinematic = Retail Inspired; the Shoulder Cam agreed at the close
 --            = the Shoulder Cam layout; Default + Shoulder Cam = your own with
 --            the personal resource display on and up in fights
@@ -15,11 +15,15 @@
 --            Cinema's own saved settings left as they were
 --   back     Visions left out: their switches read off; one turned on loads
 --            them again and asks to reload
+--   partback Atmosphere left out, Tint switched on: back, Letterbox off as it
+--            read, a reload asked; Cameras (off, untouched) left as it was
 --   pad      the gamepad UI on: handed to the controller on show (once),
 --            again on the page switch, given back on close; Shoulder Cam greyed
 --            with its line
 --   kit      /cine debug welcomewin and welcomepad through the test kit:
 --            every verdict, then your profile and Load boxes put back
+--   fadeonly a player on Fade only: Auto-hide UI reads on, left as it is;
+--            off then on again = Full
 --   retail   retail keeps the old window (its level cards)
 --   python -I Tools/offline/run.py Tools/offline/welcomeforever.lua
 -- Exit 1 on any problem.
@@ -72,16 +76,6 @@ local function Closed(ns)
 end
 local function Row(ns, key) return ns.WelcomeForever.Rows()[key] end
 local function Flip(ns, key) Row(ns, key).control:Click() end
-local function PickIn(ns, key, value)
-	for _, b in ipairs(Row(ns, key).control.buttons) do
-		if b.choice.value == value then b:Click() end
-	end
-end
-local function CardSwitch(ns, key)
-	for _, card in ipairs(ns.WelcomeForever.Cards(1)) do
-		if card.switchKey == key then card.switch:Click() end
-	end
-end
 
 -- new
 do
@@ -101,27 +95,42 @@ do
 		("iface %s cams %s atmo %s tint %s letterbox %s auto %s"):format(tostring(S.iface), tostring(S.cams),
 			tostring(S.atmo), tostring(S.tint), tostring(S.letterbox), tostring(S.auto)))
 	Check("new: Shoulder Cam off", S.shoulder == false and db.shoulderCam == false)
-	Check("new: Full, Default", S.fade == "full" and S.layout == "default", S.fade .. " " .. S.layout)
+	Check("new: Auto-hide UI on, Cinematic layout off", S.iface and S.layout == "default", S.layout)
+	-- (No card switches since 2026-12-07: a part's rows decide it.)
+	for i, card in ipairs(W.Cards(1)) do Check("new: card " .. i .. " has no switch", card.switch == nil) end
+	for i, card in ipairs(W.Cards(1)) do
+		Check("new: card " .. i .. " says nothing about loading (all on)", not card.note:IsShown())
+	end
+	Check("new: Auto-hide UI's switch reads on", W.Rows().fade.control.on == true)
+	Check("new: Cinematic layout's switch reads off", W.Rows().layout.control.on == false)
 	Check("new: Auto Cams = Sometimes", ns.SlotPartMatches("camera", "lite"))
 	local anyOn
 	for _, v in ipairs(W.Visions) do if db[v.setting] then anyOn = v.key end end
 	Check("new: every Vision off", anyOn == nil, anyOn)
 	Check("new: Quality of Life left out", ns.ModuleWanted("qol") == false)
 	Check("new: on page 1", W.Page() == 1)
-	-- (Page 1's look, 2026-12-07: a line under each switch row, the Layout
-	-- name from the left edge with no play button, the Shoulder Cam's
-	-- agreement words only till it's agreed to.)
-	for _, key in ipairs({ "shoulder", "auto", "tint", "letterbox" }) do
+	-- (Page 1's look, 2026-12-07: no line under a row, its words in its
+	-- tooltip; one quiet line over the buttons, the game settings one; the
+	-- Shoulder Cam's agreement words only till it's agreed to.)
+	for _, key in ipairs({ "fade", "layout", "shoulder", "auto", "tint", "letterbox" }) do
 		local row = W.Rows()[key]
-		Check("new: " .. key .. " has its line", (row.line:GetText() or "") ~= "", row.line:GetText())
+		Check("new: " .. key .. " has no line", (row.line:GetText() or "") == "", row.line:GetText())
+		local name, words = row.Tip()
+		Check("new: " .. key .. "'s tooltip: its name and words", name ~= nil and (words or "") ~= "", name)
 	end
+	Check("new: the game settings line over the buttons", (W.Foot():GetText() or ""):find("game settings", 1, true) ~= nil,
+		W.Foot():GetText())
+	Check("new: Shoulder Cam's tooltip says Cameras goes with both off",
+		(select(2, W.Rows().shoulder.Tip())):find("Cameras isn't even loaded", 1, true) ~= nil)
 	-- (Where the names sit: in game, welcomewin step 1; the stand-in keeps no points.)
 	Check("new: Layout has no play button", W.Rows().layout.play == nil)
 	Check("new: Auto-hide UI has its play button", W.Rows().fade.play ~= nil)
 	local shoulderRow = W.Rows().shoulder
-	Check("new: Shoulder Cam's words ask to agree (not agreed yet)", shoulderRow.Tip():find("agree", 1, true) ~= nil)
+	Check("new: Shoulder Cam's words ask to agree (not agreed yet)",
+		(select(2, shoulderRow.Tip())):find("agree", 1, true) ~= nil)
 	ns.db.shoulderCamNoticed = true
-	Check("new: agreed: no asking", shoulderRow.Tip():find("agree", 1, true) == nil, shoulderRow.Tip())
+	Check("new: agreed: no asking", (select(2, shoulderRow.Tip())):find("agree", 1, true) == nil,
+		(select(2, shoulderRow.Tip())))
 	ns.db.shoulderCamNoticed = nil
 	local rows = W.Rows()
 	local missing = {}
@@ -139,7 +148,10 @@ do
 	primary:Click()
 	Check("new: Next shows the Visions page", W.Page() == 2)
 	Check("new: Quest and Duel have no play button", rows.quest.play == nil and rows.duel.play == nil)
-	Check("new: Visions have their lines", (rows.heal.line:GetText() or "") ~= "")
+	Check("new: Visions: no lines, words in tooltips", (rows.heal.line:GetText() or "") == ""
+		and (select(2, rows.heal.Tip()) or "") ~= "")
+	Check("new: page 2's line over the buttons", (W.Foot():GetText() or ""):find("Visions", 1, true) ~= nil,
+		W.Foot():GetText())
 	Closed(ns)
 	Check("new: closed with no Vision on: Visions left out", ns.ModuleWanted("visions") == false)
 	Check("new: Cameras and Atmosphere kept", ns.ModuleWanted("cameras") and ns.ModuleWanted("atmosphere"))
@@ -153,16 +165,20 @@ do
 	local db = ns.db
 	Flip(ns, "tint")
 	Check("off: Tint off", db.tintPage == false)
-	CardSwitch(ns, "iface")
-	Check("off: Auto-hide UI off", db.fadeUI == false)
+	Flip(ns, "fade")
+	Check("off: Auto-hide UI off", db.fadeUI == false and Row(ns, "fade").control.on == false)
 	Check("off: the letterbox ticked outside CineMode", db.outsideCineLetterbox == true)
 	Check("off: the tint (off) not ticked", db.outsideCineTint ~= true)
-	Check("off: Layout and Fade greyed", Row(ns, "fade").control.usable == false and
-		(not Row(ns, "layout") or Row(ns, "layout").control.usable == false))
-	CardSwitch(ns, "atmo")
-	Check("off: Atmosphere off", db.visualEffects == false and Row(ns, "letterbox").control.usable == false)
-	CardSwitch(ns, "cams")
-	Check("off: Cameras off", db.cameraModes == false)
+	Check("off: Cinematic layout still usable (its own switch)", not Row(ns, "layout")
+		or Row(ns, "layout").control.usable == true)
+	-- (Both rows off = the part off, 2026-12-07: no card switch.)
+	Flip(ns, "letterbox")
+	Check("off: Letterbox off too: Atmosphere off", db.visualEffects == false and not ns.WelcomeForever.State().atmo)
+	Check("off: its card says it won't load", ns.WelcomeForever.Cards(1)[3].note:IsShown())
+	Flip(ns, "auto")
+	Check("off: Auto Cams off, Shoulder Cam already off: Cameras off", db.cameraModes == false)
+	Check("off: its card says it won't load", ns.WelcomeForever.Cards(1)[2].note:IsShown())
+	Check("off: Interface never says it", not ns.WelcomeForever.Cards(1)[1].note:IsShown())
 	Check("off: profile saved", type(db.profiles["My setup"]) == "table" and db.profiles["My setup"].tintPage == false)
 	Closed(ns)
 	Check("off: Cameras left out", ns.ModuleWanted("cameras") == false)
@@ -177,8 +193,8 @@ do
 	ns.WelcomeForever.Show()
 	local db = ns.db
 	Check("layout: there on Forever", Row(ns, "layout") ~= nil)
-	PickIn(ns, "layout", "cine")
-	Check("layout: Cinematic = Retail Inspired", db.editModeLayout == "Retail Inspired", db.editModeLayout)
+	Flip(ns, "layout")
+	Check("layout: on = Retail Inspired", db.editModeLayout == "Retail Inspired", db.editModeLayout)
 	Flip(ns, "shoulder")
 	Check("layout: Shoulder Cam waits for its yes", db.shoulderCam == false and ns.WelcomeForever.State().shoulderAsk)
 	Closed(ns)
@@ -188,12 +204,40 @@ do
 	Check("layout: Cinematic + Shoulder Cam = the Shoulder Cam layout", db.editModeLayout == "Shoulder Cam",
 		db.editModeLayout)
 	ns.WelcomeForever.Show()
-	PickIn(ns, "layout", "default")
-	Check("layout: Default + Shoulder Cam = your own", (db.editModeLayout or "") == "", db.editModeLayout)
+	Flip(ns, "layout")
+	Check("layout: off + Shoulder Cam = your own", (db.editModeLayout or "") == "", db.editModeLayout)
 	Check("layout: ... with the personal resource display on, up in fights",
 		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
 	Flip(ns, "shoulder")
 	Check("layout: Shoulder Cam off: your own, no display", db.shoulderCam == false and db.prdOn ~= true)
+	Closed(ns)
+end
+
+-- fadeonly: Auto-hide UI is Full or nothing (2026-12-07). A player on Fade
+-- only reads on and is left so; off then on again gives Full.
+do
+	print("== fadeonly")
+	local ns = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true })
+	-- (The stand-in starts on Blank Slate, its UI not fading: fading on first.)
+	ns.db.fadeUI, ns.db.handleFrames = true, true
+	ns.ApplyModulesLive({ "advanced-pages-off" })
+	local keys = {}
+	local module = ns.GetModule("advanced-pages-off")
+	if module and module.apply then
+		module.apply(function(key, value) if type(value) ~= "table" then keys[#keys + 1] = key end end, ns.CLIENT)
+	elseif module and module.settings then
+		for key in pairs(module.settings) do keys[#keys + 1] = key end
+	end
+	local key = keys[1]
+	Check("fadeonly: a Fade only key to watch", key ~= nil and ns.db[key] == false, key)
+	ns.WelcomeForever.Show()
+	Check("fadeonly: Auto-hide UI reads on", Row(ns, "fade").control.on == true)
+	Check("fadeonly: shown, Fade only left as it was", key and ns.db[key] == false)
+	Flip(ns, "fade")
+	Check("fadeonly: off", ns.db.fadeUI == false)
+	Flip(ns, "fade")
+	Check("fadeonly: on again = Full", ns.db.fadeUI == true and key and ns.db[key] == ns.DEFAULTS[key],
+		key and tostring(ns.db[key]))
 	Closed(ns)
 end
 
@@ -236,6 +280,30 @@ do
 	Closed(ns)
 	Check("back: Visions wanted again", ns.ModuleWanted("visions") == true)
 	Check("back: asked to reload", Has(popups, "reload"), table.concat(popups, ","))
+end
+
+-- partback: a part left out, one of its rows switched on: the part comes
+-- back, its other row stays off as it read, and closing asks to reload. A
+-- part with both rows off that nothing here touched is left as it was.
+do
+	print("== partback")
+	local ns, _, popups = Load("forever", { loadAtmosphere = false, profileChosen = true, gameSettingsNoticeSeen = true })
+	Check("partback: Atmosphere left out", not ns.ModuleWanted("atmosphere"))
+	ns.db.cameraModes = false
+	ns.WelcomeForever.Show()
+	local S = ns.WelcomeForever.State()
+	Check("partback: Tint and Letterbox read off", not S.tint and not S.letterbox)
+	Check("partback: Atmosphere's card says it won't load", ns.WelcomeForever.Cards(1)[3].note:IsShown())
+	Check("partback: Cameras (its master off) reads off too", not S.shoulder and not S.auto and not S.cams)
+	Flip(ns, "tint")
+	Check("partback: Tint on: Atmosphere on", ns.db.visualEffects == true and ns.db.tintPage == true and S.atmo)
+	Check("partback: Letterbox stays off as it read", ns.db.letterboxPage == false and not S.letterbox)
+	Check("partback: the card's note gone", not ns.WelcomeForever.Cards(1)[3].note:IsShown())
+	Closed(ns)
+	Check("partback: Atmosphere wanted again", ns.ModuleWanted("atmosphere") == true)
+	Check("partback: asked to reload", Has(popups, "reload"), table.concat(popups, ","))
+	Check("partback: Cameras untouched: still wanted", ns.ModuleWanted("cameras") == true)
+	Check("partback: ... its master as it was", ns.db.cameraModes == false)
 end
 
 -- pad

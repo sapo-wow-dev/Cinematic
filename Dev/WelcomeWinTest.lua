@@ -2,13 +2,14 @@
 -- the revamp: Tools/tests/welcome-window.md). Hands off: the test clicks the
 -- window's own buttons, with the mouse's gamepad UI off (Dev/WelcomePadTest.lua
 -- is the controller's run). Steps:
---   1 page1     the window opened: three cards as tall as each other, every
---               row and switch there and as the settings read, nothing over
---               anything, the text box filled (PASS/FAIL, a shot)
---   2 page2     Next: the nine Visions in three cards, a line each, a play
---               button on all but Quest and Duel, then Back (PASS/FAIL, a shot)
---   3 hover     the text box: a row's words while it's pointed at, the
---               page's again after (PASS/FAIL)
+--   1 page1     the window opened: three cards as tall as each other, no
+--               card switches, every row's switch as the settings read, no
+--               lines (words in tooltips), nothing over anything, the game
+--               settings line over the buttons (PASS/FAIL, a shot)
+--   2 page2     Next: the nine Visions in three cards, words in tooltips, a
+--               play button on all but Quest and Duel, then Back (PASS/FAIL, a shot)
+--   3 hover     a row's tooltip: its name and words while it's pointed at,
+--               gone after (PASS/FAIL, a shot)
 --   4 letterbox Auto-hide UI off with the Letterbox on: it ticks Show outside
 --               CineMode, the bars come up over the whole UI (a shot); back on
 --   5 play      a play button: its demo plays, the Playing notice with Stop,
@@ -31,6 +32,8 @@ local SETTINGS = { "enabled", "fadeUI", "handleFrames", "outsideCineTint", "outs
 	"letterboxPage", "letterbox", "visualEffects", "cameraModes", "shoulderCam" }
 
 local function W() return ns.WelcomeForever end
+-- (Page 1's quiet line says it: English words, the test's own check.)
+local L_GAME = "game settings"
 local function Window() return W() and W().Window() end
 local function Row(key) return W() and W().Rows()[key] end
 
@@ -137,6 +140,12 @@ ns.TestKit.Define({
 		-- (Each setting's undo saved now, before the window's first write.)
 		for _, key in ipairs(SETTINGS) do r:Set(key, ns.db[key]) end
 		for _, v in ipairs(ns.WelcomeForever and ns.WelcomeForever.Visions or {}) do r:Set(v.setting, ns.db[v.setting]) end
+		-- (Auto-hide UI on again sets Full: every part Fade only turns off back
+		-- to its default, 2026-12-07. Each put back as it was.)
+		local module = ns.GetModule and ns.GetModule("advanced-pages-off")
+		if module and module.apply then
+			module.apply(function(key, value) if type(value) ~= "table" then r:Set(key, ns.db[key]) end end, ns.CLIENT)
+		end
 	end,
 	putBack = function(extra)
 		local said = {}
@@ -192,12 +201,20 @@ ns.TestKit.Define({
 			local same, heights = Heights(1)
 			r:Verdict(same, "the three cards as tall as each other (" .. heights .. ")")
 			local S = W().State()
-			for i, key in ipairs({ "iface", "cams", "atmo" }) do
-				local card = W().Cards(1)[i]
-				r:Verdict(card.switch ~= nil and card.switch.on == (S[key] and true or false),
-					("card %d's switch reads %s"):format(i, tostring(S[key])))
-				r:Verdict(Clear(r, card.switch, "card " .. i .. "'s switch", { card.title }),
-					("card %d's switch clear of its title"):format(i))
+			-- (No card switches since 2026-12-07: a part's rows decide it; a part
+			-- with every row off says so under its card's title.)
+			for i, card in ipairs(W().Cards(1)) do
+				r:Verdict(card.switch == nil, ("card %d: no switch"):format(i))
+				local off = card.part and not S[card.part] or false
+				r:Verdict(card.note:IsShown() == off, ("card %d's not-loaded note %s"):format(i, off and "shown" or "hidden"))
+			end
+			for _, pair in ipairs({ { "fade", S.iface }, { "layout", S.layout == "cine" }, { "shoulder", S.shoulder },
+				{ "auto", S.auto }, { "tint", S.tint }, { "letterbox", S.letterbox } }) do
+				local row = Row(pair[1])
+				if row then
+					r:Verdict(row.control.on == (pair[2] and true or false), ("%s's switch reads %s"):format(pair[1],
+						tostring(pair[2] and true or false)))
+				end
 			end
 			local layout = Row("layout") ~= nil
 			r:Log("Layout row there: " .. tostring(layout) .. " (Edit Mode layouts on this client)")
@@ -208,45 +225,53 @@ ns.TestKit.Define({
 				else
 					r:Verdict(row.play ~= nil, key .. " has its play button")
 					-- (With its name and play button, its own: Overlaps takes the box
-					-- round the control and its name, which for the two choices
-					-- under the name reaches the play button. Run qa949's "button
-					-- Button" over Auto-hide UI's choices was the row's own.)
-					r:Verdict(Clear(r, row.control, key .. "'s control", { row.name, row.play }), key .. "'s control clear")
+					-- round the control and those. Run qa949's "button Button" over
+					-- Auto-hide UI's choices was the row's own.)
+					r:Verdict(Clear(r, row.control, key .. "'s control", { row.name, row.line, row.play }),
+						key .. "'s control clear")
 				end
 			end
 			r:Verdict(Row("shoulder").control.usable, "Shoulder Cam usable with the gamepad UI off")
-			-- (Page 1's look, 2026-12-07: a line under each switch row; a row
-			-- with no play button has its name at the left edge.)
-			for _, key in ipairs({ "shoulder", "auto", "tint", "letterbox" }) do
+			-- (The addon's one switch look, 2026-12-07: green on, ns.MakeSwitchLook's
+			-- track, edge and round knob, not the window's old gold pill.)
+			for _, key in ipairs({ "fade", "layout", "shoulder", "auto", "tint", "letterbox" }) do
 				local row = Row(key)
-				r:Verdict(row.line:IsShown() and Text(row.line) ~= "", key .. " has its line: " .. Text(row.line))
-				-- (Its name, play button and switch are its own row: Overlaps' box
-				-- round the line and its name took in the switch beside the name,
-				-- run qd340. The switch checked on its own: under it, not over.)
-				r:Verdict(Clear(r, row.line, key .. "'s line", { row.name, row.play, row.control }), key .. "'s line clear")
-				if not ns.noRealLayout then
-					local gap = row.control:GetBottom() - row.line:GetTop()
-					r:Verdict(gap >= 0, ("%s's line under its switch (%.1f px apart)"):format(key, gap))
+				if row then
+					local c = row.control
+					r:Verdict(c.track ~= nil and c.edge ~= nil and c.knob ~= nil, key .. ": a switch, the addon's look")
+					-- ("Less is more", 2026-12-07: no line under a row, its words its tooltip.)
+					r:Verdict(not row.line:IsShown(), key .. ": no line under it")
+					local name, words = row.Tip()
+					r:Verdict(name ~= nil and (words or "") ~= "", key .. "'s tooltip has its words")
 				end
 			end
 			local layoutRow = Row("layout")
 			if ns.noRealLayout then
 				r:Log("where the names sit: in game only (the stand-in places every frame alike)")
 			elseif layoutRow then
-				local dx = layoutRow.name:GetLeft() - layoutRow:GetLeft()
-				r:Verdict(layoutRow.play == nil and math.abs(dx) < 1, ("Layout's name at the left edge (%.1f)"):format(dx))
+				-- (No play button, but lined up with Auto-hide UI's name above.)
+				local dx = layoutRow.name:GetLeft() - Row("fade").name:GetLeft()
+				r:Verdict(layoutRow.play == nil and math.abs(dx) < 1,
+					("Layout's name lined up with Auto-hide UI's (%.1f)"):format(dx))
 			end
 			if not ns.noRealLayout then
 				local fadeRow = Row("fade")
 				local fx = fadeRow.name:GetLeft() - fadeRow:GetLeft()
 				r:Verdict(math.abs(fx - 20) < 1, ("Auto-hide UI's name after its play button (%.1f)"):format(fx))
 			end
-			local tip = Row("shoulder").Tip()
+			local _, tip = Row("shoulder").Tip()
 			r:Verdict((tip:find("agree", 1, true) ~= nil) == not ns.db.shoulderCamNoticed,
 				"the Shoulder Cam's words ask to agree only till it's agreed to (agreed " ..
 				tostring(ns.db.shoulderCamNoticed) .. ")")
-			local about = W().About()
-			r:Verdict(Text(about) ~= "", "the text box says the page's words")
+			local foot = W().Foot()
+			r:Verdict(foot:IsVisible() and Text(foot):find(L_GAME, 1, true) ~= nil, "the game settings line over the buttons: "
+				.. Text(foot))
+			if not ns.noRealLayout then
+				local gap = foot:GetBottom() - W().Buttons():GetTop()
+				r:Verdict(gap >= 0, ("the line clear of Next (%.1f px over it)"):format(gap))
+				local cardsBottom = W().Cards(1)[1]:GetBottom()
+				r:Verdict(cardsBottom - foot:GetTop() >= 0, ("the line under the cards (%.1f px)"):format(cardsBottom - foot:GetTop()))
+			end
 			local primary, back, off = W().Buttons()
 			r:Verdict(primary:IsVisible() and off:IsVisible() and not back:IsVisible(), "Next and Turn off, no Back")
 			r:Shot("welcome page 1", { behind = w })
@@ -266,7 +291,8 @@ ns.TestKit.Define({
 				local row = Row(v.key)
 				if row then
 					n = n + 1
-					r:Verdict(Text(row.line) ~= "" and row.line:IsShown(), v.key .. " has its line")
+					r:Verdict(not row.line:IsShown() and (select(2, row.Tip()) or "") ~= "",
+						v.key .. ": no line, its words in its tooltip")
 					if not v.demo then
 						r:Verdict(row.play == nil, v.key .. ": no play button (no demo)")
 					elseif visions then
@@ -280,22 +306,30 @@ ns.TestKit.Define({
 			r:Log(("%d Vision rows (Roll window on this client %s, Visions loaded %s)"):format(n,
 				tostring(ns.hasRollWindow), tostring(visions)))
 			r:Verdict(back:IsVisible(), "Back shown")
+			r:Verdict(Text(W().Foot()):find("Visions", 1, true) ~= nil, "page 2's line: " .. Text(W().Foot()))
 			r:Shot("welcome page 2", { behind = w })
 			Click(r, back, "Back")
 			r:Sleep(0.3)
 			r:Verdict(W().Page() == 1, "back on page 1")
 		end },
-		{ key = "hover", title = "the text box follows the mouse", handsOff = true, proven = "qd7ec: the Letterbox's words, then the page's", run = function(r)
+		{ key = "hover", title = "a row's tooltip", handsOff = true, run = function(r)
+			-- (Its words in the game's tooltip since 2026-12-07: the text box went.)
 			local row = Row("letterbox")
 			if not row then return r:Skip("no window (step 1)") end
-			local about = W().About()
-			local page = Text(about)
 			row:GetScript("OnEnter")(row)
-			local over = Text(about)
-			r:Verdict(over ~= page and over:find(Text(row.name), 1, true) ~= nil, "pointed at: the Letterbox's words")
+			r:Verdict(GameTooltip:IsShown() and GameTooltip:IsOwned(row), "pointed at: a tooltip, the Letterbox's")
+			-- (Its lines: the game's own tooltip only; the stand-in's don't hold them.)
+			if not ns.noRealLayout and _G.GameTooltipTextLeft1 then
+				local first, words = Text(_G.GameTooltipTextLeft1), Text(_G.GameTooltipTextLeft2)
+				r:Verdict(first == Text(row.name), "its name first (" .. first .. ")")
+				r:Verdict(words:find("Atmosphere isn't even loaded", 1, true) ~= nil,
+					"its words say both off leaves Atmosphere out")
+			else
+				r:Log("tooltip lines: in game only")
+			end
+			r:Shot("the Letterbox's tooltip", { behind = Window() })
 			row:GetScript("OnLeave")(row)
-			local back = Within(r, 2, function() return Text(about) == page end)
-			r:Verdict(back, "left: the page's words again")
+			r:Verdict(not GameTooltip:IsShown(), "left: the tooltip gone")
 		end },
 		{ key = "letterbox", title = "Letterbox over a full UI", handsOff = true,
 			proven = "q8415: ticked, bars up, the UI back over them, the layout back", run = function(r)
@@ -303,16 +337,16 @@ ns.TestKit.Define({
 			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
 			r:Require(ns.ModuleLoaded("atmosphere"), "Atmosphere loaded")
 			local S = W().State()
-			-- (With a Cinematic layout, Auto-hide UI off moves Edit Mode to your
-			-- own and back on brings it back: checked below. Run qd7ec skipped
-			-- this step on it, and the letterbox went unchecked.)
+			-- (Auto-hide UI off leaves the Edit Mode layout alone since 2026-12-07:
+			-- Cinematic layout is its own switch. Checked below. Run qd7ec skipped
+			-- this step on a Cinematic layout, and the letterbox went unchecked.)
 			local layoutWas = ns.ActiveLayoutName and ns.ActiveLayoutName()
 			r:Log("Edit Mode layout before: " .. tostring(layoutWas) .. ", window's layout " .. tostring(S.layout))
-			local cards = W().Cards(1)
-			if not S.atmo then Click(r, cards[3].switch, "the Atmosphere switch on") end
+			-- (Letterbox on brings Atmosphere on with it: no card switch since 2026-12-07.)
 			if not S.letterbox then Click(r, Row("letterbox").control, "Letterbox on") end
+			r:Verdict(ns.db.visualEffects ~= false, "Atmosphere on with the Letterbox")
 			local wasIface = S.iface
-			if wasIface then Click(r, cards[1].switch, "the Interface switch off") end
+			if wasIface then Click(r, Row("fade").control, "Auto-hide UI off") end
 			r:Verdict(ns.db.fadeUI == false, "Auto-hide UI off (fadeUI false)")
 			r:Verdict(ns.db.outsideCineLetterbox == true, "Show outside CineMode ticked for the Letterbox")
 			if S.tint then r:Verdict(ns.db.outsideCineTint == true, "and for the Tint") end
@@ -329,16 +363,13 @@ ns.TestKit.Define({
 			w:SetAlpha(0.35)
 			r:Shot("letterbox over the full UI, the window faint")
 			w:SetAlpha(1)
+			r:Verdict((ns.ActiveLayoutName and ns.ActiveLayoutName()) == layoutWas,
+				("Auto-hide UI off: the Edit Mode layout left as it was (%s)"):format(
+					tostring(ns.ActiveLayoutName and ns.ActiveLayoutName())))
 			if wasIface then
-				Click(r, cards[1].switch, "the Interface switch on")
-				r:Verdict(ns.db.fadeUI ~= false, "Auto-hide UI on again")
-				-- (A layout switch waits for the UI to fade, up to 2.5 s:
-				-- Layouts.lua's LAYOUT_FADE_MAX. Run qa949 read it at 1 s: Modern.)
-				local back, took = Within(r, 5, function()
-					return (ns.ActiveLayoutName and ns.ActiveLayoutName()) == layoutWas
-				end)
-				r:Verdict(back, ("the Edit Mode layout back (%s, %.2f s)"):format(
-					tostring(ns.ActiveLayoutName and ns.ActiveLayoutName()), took))
+				Click(r, Row("fade").control, "Auto-hide UI on")
+				r:Verdict(ns.db.fadeUI ~= false and ns.db.handleTooltips == ns.DEFAULTS.handleTooltips,
+				"Auto-hide UI on again, Full (Tooltips as the defaults have it)")
 			end
 		end },
 		{ key = "play", title = "a play button plays its demo", handsOff = true, proven = "qd7ec: Tint played, the notice named it, Stop ended it", run = function(r)
