@@ -1548,4 +1548,16 @@ return {
     proof = "/cine debug recentallies: qd565 (api 3/3, cost) and q9349 (color table, 330 colors), Stormwind, level 6 mage",
     source = "Tools/features/requests.md",
   },
+  {
+    id = "forever.plate.stealthed-unit-none",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "C_NamePlate.GetNamePlateForUnit", "C_NamePlate.GetNamePlates", "NAME_PLATE_UNIT_ADDED" },
+    when = "a stealthed NPC you can see as a shimmer and target",
+    rule = "A stealthed mob you can target (its shimmer; Syndicate Highwayman with Sneak 22766) gets NO plate: GetNamePlateForUnit(target) nil in 8 of 8 looks over 4 s, not in the plate list, no NAME_PLATE_UNIT_ADDED, with nameplateShowEnemies and nameplateShowAll 1. The target frame still shows it. When it leaves stealth (Sneak gone) the game adds its plate (NAME_PLATE_UNIT_ADDED for it). The game's choice: no addon can give it a plate.",
+    status = "tested",
+    tested = "2026-12-07",
+    proof = "/cine debug offscreen stealth: qa54b, Arathi Highlands, level 34 druid",
+    source = "Tools/tests/logs/2026-12-07-forever-testQueue_qa54bLog-e4806551.txt",
+  },
 }

@@ -20,6 +20,10 @@
 --             plates, now pinned to the edge; then per plate, which values
 --             differ between the two, and each error text once (PASS: some
 --             plates in both)
+--   3 stealth target a stealthed mob (its shimmer): does it get a plate
+--             (GetNamePlateForUnit, the plate list, plate events), its buffs,
+--             a shot; optional: hit it out of stealth, when its plate comes
+--             (queue it alone: offscreen stealth). Any input mode.
 -- Into CinematicDB.offscreenProbeLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 
@@ -258,6 +262,100 @@ local function Behind(r)
 		#always > 0 and table.concat(always, ", ") or "none"))
 end
 
+-- Step 3: does a stealthed mob you can target (its shimmer) get a plate?
+-- Your target's own plate, the plates up and the game's plate events, read
+-- while it's stealthed; then, if you hit it out of stealth, when its plate
+-- comes. Every read is pcall'd and secret-checked (Forever).
+local function TargetPlate()
+	local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+	if not ok then return "error: " .. tostring(plate) end
+	return plate and "yes" or "no"
+end
+local function TargetBuffs()
+	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+	if not get then return "no aura API" end
+	local names = {}
+	for i = 1, 16 do
+		local ok, data = pcall(get, "target", i, "HELPFUL")
+		if not ok then names[#names + 1] = "error" break end
+		if not data then break end
+		local name = data.name
+		names[#names + 1] = Secret(name) and "secret" or tostring(name) .. " " .. Show(data.spellId)
+	end
+	return #names > 0 and table.concat(names, ", ") or "none"
+end
+local function PlateOnTarget()
+	for _, plate in ipairs(Plates()) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		local ok, same = pcall(UnitIsUnit, unit or "none", "target")
+		if ok and same == true then return true end
+	end
+	return false
+end
+local function Stealth(r)
+	run = { kit = r, errors = {}, errorIds = {} }
+	local function Hostile()
+		return UnitExists("target") and not UnitIsDead("target") and UnitCanAttack("player", "target") and "target"
+	end
+	local got = r:WaitFor("Target a STEALTHED mob (the shimmer), out of a fight. Tab or click it.",
+		{ check = Hostile, buttons = { "No stealthed mob here" } })
+	if got ~= "target" then return r:Skip("no stealthed mob to target") end
+	local events = {}
+	local watch = CreateFrame("Frame")
+	watch:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+	watch:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+	watch:SetScript("OnEvent", function(_, event, unit)
+		local ok, same = pcall(UnitIsUnit, unit, "target")
+		events[#events + 1] = ("%.1f %s %s%s"):format(GetTime(), event == "NAME_PLATE_UNIT_ADDED" and "added" or "removed",
+			tostring(unit), ok and same == true and " (TARGET)" or "")
+	end)
+	local okName, name = pcall(UnitName, "target")
+	Say(("target: %s, level %s, classification %s, visible %s, in combat %s"):format(
+		okName and not Secret(name) and tostring(name) or "?", Show(UnitLevel("target")),
+		Show(UnitClassification("target")), Show(UnitIsVisible("target")), Show(InCombatLockdown())))
+	local buffs = TargetBuffs()
+	Say("target's buffs: " .. buffs)
+	-- (Run qa54b: the Highwayman's stealth is Sneak 22766. A target with no
+	-- stealth-like buff isn't the case asked about: said, not judged.)
+	local stealthy = buffs:find("Sneak", 1, true) or buffs:find("Stealth", 1, true) or buffs:find("Prowl", 1, true)
+	Say(("CVars: nameplateShowEnemies %s, nameplateShowAll %s, nameplateMaxDistance %s"):format(
+		tostring(GetCVar("nameplateShowEnemies")), tostring(GetCVar("nameplateShowAll")),
+		tostring(GetCVar("nameplateMaxDistance"))))
+	r:Prompt("Hands off: reading its plate for 4 seconds. Keep it targeted.", nil, 4, nil, true)
+	local withPlate, byList, samples = 0, 0, 0
+	for _ = 1, 8 do
+		if UnitExists("target") then
+			samples = samples + 1
+			if TargetPlate() == "yes" then withPlate = withPlate + 1 end
+			if PlateOnTarget() then byList = byList + 1 end
+		end
+		r:Sleep(0.5)
+	end
+	Say(("stealthed: %d of %d looks with a plate (GetNamePlateForUnit), %d by the plate list; %d other plates up"):format(
+		withPlate, samples, byList, #Plates()))
+	r:Shot("stealthed target, plates as they are")
+	if not stealthy then
+		r:Skip(("the target has no Sneak/Stealth/Prowl buff (%s): not a stealthed mob"):format(buffs))
+	else
+		-- (Rule forever.plate.stealthed-unit-none: no plate, 0 of 8 in qa54b.)
+		r:Verdict(samples > 0 and withPlate == 0, ("a stealthed target has no plate (%d of %d looks had one)"):format(
+			withPlate, samples))
+	end
+	-- Optional: out of stealth, when does its plate come?
+	local from = GetTime()
+	local came = r:WaitFor("Optional: hit it so it leaves stealth. Or Skip.", { buttons = { "Skip" },
+		check = function() return UnitExists("target") and TargetPlate() == "yes" and "plate" end })
+	if came == "plate" then
+		Say(("plate came %.1f s after asking; buffs now: %s; in combat %s"):format(GetTime() - from, TargetBuffs(),
+			Show(InCombatLockdown())))
+		r:Shot("out of stealth, its plate")
+	else
+		Say("skipped the out-of-stealth part")
+	end
+	watch:UnregisterAllEvents()
+	Say(("plate events (%d): %s"):format(#events, #events > 0 and table.concat(events, "; ") or "none"))
+end
+
 ns.TestKit.Define({
 	name = "offscreen",
 	key = "offscreenProbe",
@@ -277,5 +375,6 @@ ns.TestKit.Define({
 	steps = {
 		{ key = "front", title = "plates in front of you", run = Front },
 		{ key = "behind", title = "the same plates behind you", run = Behind },
+		{ key = "stealth", title = "a stealthed target's plate", run = Stealth },
 	},
 })
