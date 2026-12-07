@@ -118,6 +118,9 @@
 --  chathover     the Copy chat button on a real hover (you rest the mouse
 --                 on chat, then move off): asleep before, shown on the
 --                 hover, gone and asleep again within 4 s after
+--  profilerpage   the Profiler page's own cost: windows on it as is, with its
+--                 old redraw, its graph or parts table hidden, nothing redrawn,
+--                 each against another page; each redraw alone, new and old
 --  hoverprobe     the mouse's hover path in CineMode, the cursor stood in:
 --                 the old probe split by kind, the probe x 60 old and new
 --                 (ms, KB, asks), then the mouse walking onto a faded frame,
@@ -6170,8 +6173,8 @@ ns.TestKit.Define({
 		-- timed by name for a third window, and the rows that grew. Frames under
 		-- the game's settings window that aren't ours are only counted.
 		{ key = "settingsopen", title = "the settings window open: what runs, timed by name, and what's left untimed",
-			seconds = 50, handsOff = true,
-			say = "Stand still out of a fight, hands off mouse and keys; about 45 s. The settings window opens and closes "
+			seconds = 62, handsOff = true,
+			say = "Stand still out of a fight, hands off mouse and keys; about 60 s. The settings window opens and closes "
 				.. "by itself.",
 			run = function(r)
 				if not Within(r, 20, function() return not InCombatLockdown() end) then
@@ -6247,7 +6250,7 @@ ns.TestKit.Define({
 						("%.4f"):format(w.net or -1), ("%.4f"):format(w.ours), ("%.4f"):format(w.gap or -1), w.kb, n))
 					return w
 				end
-				r:Prompt("Hands off ~45 s, no /reload: the settings window opens and closes by itself.", nil, 45, nil, true)
+				r:Prompt("Hands off ~60 s, no /reload: the settings window opens and closes by itself (the Profiler page last).", nil, 60, nil, true)
 				local closed = Window("a closed")
 				ns.OpenOptions()
 				r:Sleep(3) -- (its pages built)
@@ -6374,6 +6377,37 @@ ns.TestKit.Define({
 					clear.net and open.net and ("%+.4f"):format(clear.net - open.net) or "?",
 					clear.gap and open.gap and ("%+.4f"):format(clear.gap - open.gap) or "?",
 					("%+.4f"):format(clear.ours - open.ours)))
+				-- (2026-12-07, the user's screenshot: 0.87 ms a frame on the
+				-- Profiler page itself, its graph and addon table redrawn each
+				-- second. f: that page shown, against b's default page.)
+				-- (Its canvas by page name, ns.settingsCanvases: canvases have no debug
+				-- name of their own ("SettingsCanvas.<address>"), q054f's f never ran.)
+				local profilerShown = false
+				if not InCombatLockdown() then
+					pcall(ns.OpenOptions, "Profiler")
+					r:Sleep(3) -- (its body made, its graph's first samples drawn)
+					local canvas = ns.settingsCanvases and ns.settingsCanvases.Profiler
+					-- (IsVisible, not ns.shownSettingsCanvases: a hub's page shows inside the hub's canvas.)
+					profilerShown = canvas ~= nil and canvas:IsVisible() and true or false
+					r:Log(("Profiler page: canvas %s, shown %s"):format(tostring(canvas ~= nil), tostring(profilerShown)))
+				end
+				local prof = profilerShown and Window("f open, the Profiler page") or nil
+				if prof then
+					r:Log(("ANSWER the Profiler page (f against b): the game %s ms a frame, not timed %s, ours %s"):format(
+						prof.net and open.net and ("%+.4f"):format(prof.net - open.net) or "?",
+						prof.gap and open.gap and ("%+.4f"):format(prof.gap - open.gap) or "?",
+						("%+.4f"):format(prof.ours - open.ours)))
+					local more = {}
+					for name, row in pairs(prof.rows) do
+						local d = (row.ms or 0) - (open.rows[name] and open.rows[name].ms or 0)
+						if d >= 0.001 then more[#more + 1] = { name = name, d = d, calls = row.calls or 0 } end
+					end
+					table.sort(more, function(a, b) return a.d > b.d end)
+					for i, g in ipairs(more) do
+						if i > 10 then break end
+						r:Log(("    Profiler page row grew: %s +%.4f ms a frame (%.2f calls a frame)"):format(g.name, g.d, g.calls))
+					end
+				end
 				ns.TestKit.CloseSettings()
 				r:Sleep(1)
 				local after = Window("d closed again")
@@ -6408,6 +6442,7 @@ ns.TestKit.Define({
 				r:Verdict(closed.frames > 100 and open.frames > 100 and timedHere.frames > 100 and after.frames > 100,
 					"every window read the game's figure")
 				r:Verdict(not (SettingsPanel and SettingsPanel:IsShown()), "the settings window closed again")
+				r:Verdict(prof ~= nil and prof.frames > 100, "window f read the game's figure on the Profiler page")
 				-- (The profiler's own split, Profiler.lua summary.settings: every frame of b open, of a and
 				-- d closed, and its open side's untimed near the window's own.)
 				local function Frames(w, key) return w.settings and w.settings[key] and w.settings[key].frames or -1 end
@@ -6419,6 +6454,307 @@ ns.TestKit.Define({
 				r:Verdict(sideGap ~= nil and open.gap ~= nil and math.abs(sideGap - open.gap) < 0.05,
 					("its open side's not timed %s near b's %s (the reader's own time apart)"):format(
 					sideGap and ("%.4f"):format(sideGap) or "?", open.gap and ("%.4f"):format(open.gap) or "?"))
+			end },
+		-- The Profiler page's own cost, 2026-12-07 (the user's "why is the addon
+		-- so much when settings are open?": q0c2f, the page 0.98 ms a frame
+		-- against 0.28 on another page, 0.63 of it no timer of ours). Windows
+		-- with the settings open: b another page; p the Profiler page; o the
+		-- same, its old redraw (ns.perfOld.profilerPage: every bar anchored and
+		-- every text set again each second); g its graph hidden; t its recorded
+		-- parts table hidden; s nothing redrawn (ns.profilerPagePaused). Then each
+		-- redraw alone x 20, new and old: ms and KB a call.
+		{ key = "profilerpage", title = "the Profiler page's own cost: as is, old redraw, graph / parts table hidden, "
+			.. "still; where its cost is (halves hidden); each redraw's ms a call", seconds = 125, handsOff = true,
+			say = "Stand still out of a fight, hands off mouse and keys; about 2 minutes. The settings window opens at "
+				.. "the Profiler page and closes by itself.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				local P = C_AddOnProfiler
+				local metric = P and P.GetAddOnMetric and Enum.AddOnProfilerMetric and Enum.AddOnProfilerMetric.LastTime
+				if not metric then return r:Skip("the game's addon profiler isn't on this client") end
+				if not (ns.OpenOptions and ns.db) then return r:Skip("no settings window to open") end
+				local me = ns.ADDON_NAME or addonName
+				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() r:Sleep(1) end
+				local since = GetTime() - (ns.profilerLoadedAt or 0)
+				if since < LOAD_SECONDS + 2 then
+					r:Prompt("Hands off: waiting for the UI's first minute to pass.", nil, LOAD_SECONDS + 2 - since, nil, true)
+					r:Sleep(LOAD_SECONDS + 2 - since)
+				end
+				-- (The page samples only while its switch is on: on for the step, put back after.)
+				local pageWas = ns.db.profilerPage
+				ns.db.profilerPage = true
+				local clock = debugprofilestop
+				local SECONDS = 7
+				local acc = { n = 0, sum = 0, own = 0 }
+				local reader = CreateFrame("Frame")
+				reader:SetScript("OnUpdate", function()
+					local t0 = clock()
+					local ok, v = pcall(P.GetAddOnMetric, me, metric)
+					if ok and type(v) == "number" and not (issecretvalue and issecretvalue(v)) then
+						acc.n, acc.sum = acc.n + 1, acc.sum + v
+					end
+					acc.own = acc.own + (clock() - t0)
+				end)
+				local parts, bisectUndo
+				local pageCanvas = ns.settingsCanvases and ns.settingsCanvases.Profiler
+				local function Undo()
+					reader:SetScript("OnUpdate", nil)
+					ns.profilerPagePaused = nil
+					if bisectUndo then bisectUndo() bisectUndo = nil end
+					if pageCanvas then
+						pageCanvas:SetAlpha(1)
+						if pageCanvas.content then pageCanvas.content:Show() end
+					end
+					if ns.perfOld then ns.perfOld.profilerPage = nil end
+					if parts then
+						parts.graph:Show()
+						parts.partTable:Show()
+					end
+					ns.db.profilerPage = pageWas
+				end
+				ns.perfProfilerPageUndo = Undo
+				local function Window(label, seconds)
+					local before = ns.lastProfile
+					ns.StartProfile((seconds or SECONDS) + 10, true, false)
+					r:Sleep(0.25)
+					acc.n, acc.sum, acc.own = 0, 0, 0
+					r:Sleep(seconds or SECONDS)
+					local n, sum, own = acc.n, acc.sum, acc.own
+					local p = StopQuiet(before) or {}
+					local w = { label = label, frames = n, ours = p.total or 0, kb = p.kb or 0 }
+					w.net = n > 0 and (sum - own) / n or nil
+					w.gap = w.net and w.net - w.ours
+					r:Log(("%s: the game %s ms a frame (net of the reader), ours %.4f, not timed %s; %.1f KB a second; %d frames")
+						:format(label, w.net and ("%.4f"):format(w.net) or "?", w.ours,
+						w.gap and ("%.4f"):format(w.gap) or "?", w.kb, n))
+					return w
+				end
+				r:Prompt("Hands off ~2 minutes, no /reload: the settings window opens at the Profiler page and closes by itself.",
+					nil, 120, nil, true)
+				ns.OpenOptions()
+				r:Sleep(2)
+				local other = Window("b open, another page")
+				pcall(ns.OpenOptions, "Profiler")
+				r:Sleep(3)
+				parts = ns.profilerPageParts
+				local canvas = ns.settingsCanvases and ns.settingsCanvases.Profiler
+				pageCanvas = canvas
+				local shown = canvas ~= nil and canvas:IsVisible() and parts ~= nil
+				r:Log(("Profiler page shown %s; parts table rows %d, shown %s"):format(tostring(shown),
+					parts and #parts.partTable.rows or -1, tostring(parts and parts.partTable:IsShown())))
+				if not shown then
+					Undo()
+					ns.TestKit.CloseSettings()
+					return r:Verdict(false, "the Profiler page opened")
+				end
+				local function Delta(w)
+					return ("the game %s, not timed %s, ours %+.4f"):format(
+						w.net and other.net and ("%+.4f"):format(w.net - other.net) or "?",
+						w.gap and other.gap and ("%+.4f"):format(w.gap - other.gap) or "?", w.ours - other.ours)
+				end
+				-- (Old first: q12c3 took p first, right after the page opened, and
+				-- read it 0.26 ms dearer than o; the late p2 below checks that.)
+				ns.perfOld = ns.perfOld or {}
+				ns.perfOld.profilerPage = true
+				local old = Window("o the Profiler page, its old redraw")
+				ns.perfOld.profilerPage = nil
+				local new = Window("p the Profiler page")
+				parts.graph:Hide()
+				local noGraph = Window("g its graph hidden")
+				parts.graph:Show()
+				parts.partTable:Hide()
+				local noTable = Window("t its recorded parts table hidden")
+				parts.partTable:Show()
+				ns.profilerPagePaused = true
+				local still = Window("s nothing redrawn")
+				ns.profilerPagePaused = nil
+				-- (q12c3: the page cost +0.65 ms a frame with nothing redrawn, its
+				-- graph hidden or its parts table hidden alike. Where it is: the page
+				-- not drawn (alpha 0), its content hidden, then its content's height
+				-- (below).)
+				local canvasAlpha = canvas:GetAlpha()
+				canvas:SetAlpha(0)
+				local unseen = Window("a the page at alpha 0", 5)
+				canvas:SetAlpha(canvasAlpha)
+				local content = canvas.content
+				local noContent
+				if content then
+					content:Hide()
+					noContent = Window("c its scrolled content hidden", 5)
+					content:Show()
+				end
+				-- (Hiding the content took all the cost (c); which of its parts holds
+				-- it: below, with the redraw paused.)
+				local hidden = {}
+				local fullHeight = content and content:GetHeight()
+				local function ShowAgain()
+					for object in pairs(hidden) do object:Show() end
+					wipe(hidden)
+					if content and fullHeight then content:SetHeight(fullHeight) end
+					if content then content:SetAlpha(1) end
+					parts.partTable:Show()
+				end
+				bisectUndo = ShowAgain
+				local emptyTall, found
+				local function Name(object)
+					local okType, kind = pcall(object.GetObjectType, object)
+					local ok, name = pcall(object.GetDebugName, object)
+					local text = object.GetText and select(2, pcall(object.GetText, object))
+					return ("%s %s%s"):format(okType and kind or "?", ok and tostring(name):sub(-24) or "?",
+						type(text) == "string" and text ~= "" and (" \"" .. text:sub(1, 30) .. "\"") or "")
+				end
+				-- (Hidden parts something showed again during a window: named.)
+				local function Reshown(set)
+					local back = {}
+					for _, object in ipairs(set) do
+						if object:IsShown() then back[#back + 1] = Name(object) end
+					end
+					return back
+				end
+				-- (q6db3/q7189: h shrunk +0.78 and f table hidden + fitted +0.68: not
+				-- the height. Since q7189 the redraw is paused for the windows below:
+				-- 7 of 29 hidden parts came back during e, which spoiled e and
+				-- q73be's bisect.)
+				if content and fullHeight then
+					ns.profilerPagePaused = true
+					local pool = {}
+					for _, child in ipairs({ content:GetChildren() }) do
+						if child:IsShown() then pool[#pool + 1] = child end
+					end
+					for _, region in ipairs({ content:GetRegions() }) do
+						if region:IsShown() then pool[#pool + 1] = region end
+					end
+					for _, object in ipairs(pool) do object:Hide() hidden[object] = true end
+					-- (q6db3: e still cost +0.59 where the content hidden cost 0. What's
+					-- still visible under the content then, by kind, and the first few.)
+					local visible, kinds, names = 0, {}, {}
+					local function Walk(frame, depth)
+						if depth > 30 then return end
+						for _, region in ipairs({ frame:GetRegions() }) do
+							if region:IsVisible() then
+								visible = visible + 1
+								local kind = region:GetObjectType()
+								kinds[kind] = (kinds[kind] or 0) + 1
+							end
+						end
+						for _, child in ipairs({ frame:GetChildren() }) do
+							if child:IsVisible() then
+								visible = visible + 1
+								local kind = child:GetObjectType()
+								kinds[kind] = (kinds[kind] or 0) + 1
+								if #names < 8 then
+									local ok, name = pcall(child.GetDebugName, child)
+									names[#names + 1] = ok and tostring(name):sub(-60) or "?"
+								end
+							end
+							Walk(child, depth + 1)
+						end
+					end
+					Walk(content, 0)
+					local kindText = {}
+					for kind, n in pairs(kinds) do kindText[#kindText + 1] = kind .. " " .. n end
+					r:Log(("    still visible under the content with every part hidden: %d (%s); %s"):format(visible,
+						table.concat(kindText, ", "), table.concat(names, "; ")))
+					emptyTall = Window("e every part hidden, redraw paused, content shown", 5)
+					local back = Reshown(pool)
+					r:Log(("    parts hidden %d, shown again during e: %d (%s)"):format(#pool, #back,
+						table.concat(back, "; ")))
+					ShowAgain()
+					-- Halves, each hidden on its own (redraw paused): the half whose
+					-- hiding takes the most off is kept. Two windows a round, so no
+					-- "neither" guess (q73be's flaw).
+					local base = still.net
+					local round = 0
+					while #pool > 1 and round < 4 and base do
+						round = round + 1
+						local half = math.ceil(#pool / 2)
+						local first, second = {}, {}
+						for i, object in ipairs(pool) do
+							if i <= half then first[#first + 1] = object else second[#second + 1] = object end
+						end
+						local costs = {}
+						for side, set in ipairs({ first, second }) do
+							for _, object in ipairs(set) do object:Hide() hidden[object] = true end
+							local w = Window(("x%d%s %d of %d hidden"):format(round, side == 1 and "a" or "b", #set, #pool), 5)
+							local again = Reshown(set)
+							if #again > 0 then r:Log("    shown again: " .. table.concat(again, "; ")) end
+							ShowAgain()
+							costs[side] = w.net and base - w.net or 0 -- (what hiding it took off)
+						end
+						pool = costs[1] >= costs[2] and first or second
+						local names = {}
+						for i, object in ipairs(pool) do
+							if i > 8 then names[#names + 1] = "..." break end
+							names[#names + 1] = Name(object)
+						end
+						r:Log(("    round %d: hiding the first half took %+.4f, the second %+.4f; kept %d: %s"):format(round,
+							-costs[1], -costs[2], #pool, table.concat(names, "; ")))
+					end
+					found = pool
+					for _, object in ipairs(pool) do
+						local kids = object.GetChildren and select("#", object:GetChildren()) or 0
+						local regions = object.GetRegions and select("#", object:GetRegions()) or 0
+						local okH, height = pcall(object.GetHeight, object)
+						r:Log(("    left: %s, %d children, %d regions, %.0f px tall"):format(Name(object), kids, regions,
+							okH and height or -1))
+					end
+					ns.profilerPagePaused = nil
+				end
+				bisectUndo = nil
+				local again = Window("p2 the Profiler page again, last")
+				r:Log("ANSWER against another page (b), ms a frame:")
+				for _, w in ipairs({ old, new, noGraph, noTable, still, unseen, noContent, emptyTall, again }) do
+					if w then r:Log("    " .. w.label .. ": " .. Delta(w)) end
+				end
+				r:Log(("ANSWER new against old redraw (p - o): the game %s ms a frame, %.1f KB a second"):format(
+					new.net and old.net and ("%+.4f"):format(new.net - old.net) or "?", new.kb - old.kb))
+				-- Each redraw alone x 20, new and old: ms and KB a call.
+				local function Each(name, fn)
+					local line, msBy = {}, {}
+					for _, oldWay in ipairs({ false, true }) do
+						ns.perfOld.profilerPage = oldWay or nil
+						fn() -- (once first: the old way's anchors set back)
+						local kb0, t0 = collectgarbage("count"), clock()
+						for _ = 1, 20 do fn() end
+						local ms, kb = (clock() - t0) / 20, (collectgarbage("count") - kb0) / 20
+						line[#line + 1] = ("%s %.3f ms %.2f KB"):format(oldWay and "old" or "new", ms, math.max(kb, 0))
+						msBy[oldWay and "old" or "new"] = ms
+					end
+					ns.perfOld.profilerPage = nil
+					fn()
+					r:Log(("    a call: %s: %s"):format(name, table.concat(line, ", ")))
+					return msBy
+				end
+				r:Log("ANSWER each redraw alone, a call:")
+				local graphMs = Each("DrawGraph", parts.DrawGraph)
+				Each("DrawAddons", parts.DrawAddons)
+				Each("ReadAddons", parts.ReadAddons)
+				Each("DrawRecording", parts.DrawRecording)
+				local numAddons = (C_AddOns and C_AddOns.GetNumAddOns or GetNumAddOns or function() return -1 end)()
+				r:Log(("addons the game lists: %d"):format(numAddons))
+				Undo()
+				ns.perfProfilerPageUndo = nil
+				ns.TestKit.CloseSettings()
+				r:Sleep(1)
+				r:Verdict(new.frames > 100 and old.frames > 100 and still.frames > 100, "every window read the game's figure")
+				r:Verdict(not (SettingsPanel and SettingsPanel:IsShown()), "the settings window closed again")
+				-- (A call each, not the windows: q12c3's windows moved 0.26 ms a frame
+				-- with the order they ran in, the redraw's own share under 0.01.)
+				r:Verdict(graphMs.new ~= nil and graphMs.old ~= nil and graphMs.new < graphMs.old,
+					("the graph's redraw cheaper than its old one: new %.3f, old %.3f ms a call"):format(
+					graphMs.new or -1, graphMs.old or -1))
+				-- (e is the empty page it says: with the redraw paused nothing came
+				-- back, so its figure is the content frame alone.)
+				r:Verdict(emptyTall ~= nil and emptyTall.frames > 100, "window e read the game's figure")
+				r:Verdict(found ~= nil and #found >= 1, ("the halving kept %d part(s)"):format(found and #found or 0))
+				local client, build = Client()
+				Save({ step = "profilerpage", label = "the Profiler page's own cost", at = time(), client = client,
+					build = build, new = new.net and other.net and new.net - other.net,
+					old = old.net and other.net and old.net - other.net,
+					still = still.net and other.net and still.net - other.net })
 			end },
 		-- The mouse's hover path in CineMode, 2026-12-03 (Frames.lua ns.HoverProbe,
 		-- Core.lua ns.Pace and framesPass.MouseProbe), each against its old code
@@ -7771,6 +8107,7 @@ ns.TestKit.Define({
 		if ns.perfHoverStubs then ns.perfHoverStubs() end -- (the hoverprobe step cut short: the real cursor back)
 		if ns.perfSplitUndo then ns.perfSplitUndo() ns.perfSplitUndo = nil end -- (untimedsplit cut short)
 		if ns.perfSettingsUndo then ns.perfSettingsUndo() ns.perfSettingsUndo = nil end -- (settingsopen cut short)
+		if ns.perfProfilerPageUndo then ns.perfProfilerPageUndo() ns.perfProfilerPageUndo = nil end -- (profilerpage cut short)
 		-- (The otherloops step cut short: its reader stopped, the audit off, the walk's stub gone.)
 		if ns.perfLoopsReader then
 			ns.perfLoopsReader:SetScript("OnUpdate", nil)

@@ -62,6 +62,17 @@ local function CurrentState()
 end
 
 local onSample -- (the page's redraw while it's shown)
+-- (ns.profilerPagePaused: the perf test's still page, nothing redrawn.)
+
+-- A font string's text, set only when it changed (the page redraws each
+-- second, mostly the same figures). Only for strings set through it.
+-- (ns.perfOld.profilerPage: set every time, as before.)
+local function SetIf(text, value)
+	if text.cineText ~= value or (ns.perfOld and ns.perfOld.profilerPage) then
+		text.cineText = value
+		text:SetText(value)
+	end
+end
 
 local function Push(addon, app, all, state, cam, at, doing)
 	head = head % HISTORY + 1
@@ -447,7 +458,7 @@ local function Sample()
 	if ShowReadout() then
 		WriteReadout(addon, all, app)
 	end
-	if onSample then
+	if onSample and not ns.profilerPagePaused then
 		onSample()
 	end
 end
@@ -679,10 +690,14 @@ function ns.CreateProfilerPanel(kit)
 		line:SetHeight(1)
 		line:SetPoint("TOPLEFT", 0, -ROW_HEIGHT)
 		line:SetPoint("TOPRIGHT", 0, -ROW_HEIGHT)
+		local SORTED, UNSORTED = { 1, 0.82, 0 }, { 0.75, 0.75, 0.75 }
 		function tableFrame:ShowSort(key)
+			-- (Each second's redraw asks again: only a new sort redraws the headers.)
+			if self.sortShown == key and not (ns.perfOld and ns.perfOld.profilerPage) then return end
+			self.sortShown = key
 			for _, header in ipairs(self.headers) do
 				local on = header.key == key
-				header.color = on and { 1, 0.82, 0 } or { 0.75, 0.75, 0.75 }
+				header.color = on and SORTED or UNSORTED
 				header.text:SetText(on and header.label .. SORT_ARROW or header.label)
 				header.text:SetTextColor(header.color[1], header.color[2], header.color[3])
 			end
@@ -748,8 +763,15 @@ function ns.CreateProfilerPanel(kit)
 		function tableFrame.Bar(row, share, r, g, b, a)
 			local width = row.nameWidth()
 			if width <= 0 then width = 200 end
-			row.bar:SetWidth(math.max(width * math.min(share, 1), 1))
-			row.bar:SetVertexColor(r, g, b, a or 0.35)
+			-- (Whole pixels, set only when they or the color changed.)
+			local w = math.floor(math.max(width * math.min(share, 1), 1) + 0.5)
+			local old = ns.perfOld and ns.perfOld.profilerPage
+			if row.barW ~= w or old then row.bar:SetWidth(w) row.barW = w end
+			a = a or 0.35
+			if row.barR ~= r or row.barG ~= g or row.barB ~= b or row.barA ~= a or old then
+				row.bar:SetVertexColor(r, g, b, a)
+				row.barR, row.barG, row.barB, row.barA = r, g, b, a
+			end
 		end
 		return tableFrame
 	end
@@ -843,11 +865,15 @@ function ns.CreateProfilerPanel(kit)
 		tile.label:SetText(label)
 		-- (A figure too wide for its tile steps down a font size till it fits;
 		-- the text set again after, as a new font object alone shows boxes in Russian.)
-		local fitting
-		function tile.Fit()
+		-- (Since 2026-12-07 only for new text or a new width (force, FitTiles):
+		-- each second's same figure stepped through up to three fonts.)
+		local fitting, fitted
+		function tile.Fit(force)
 			if fitting then return end
-			fitting = true
 			local text = tile.value:GetText()
+			if not force and text == fitted and not (ns.perfOld and ns.perfOld.profilerPage) then return end
+			fitted = text
+			fitting = true
 			for _, font in ipairs(TILE_FONTS) do
 				tile.value:SetFontObject(font)
 				tile.value:SetText(text)
@@ -855,7 +881,7 @@ function ns.CreateProfilerPanel(kit)
 			end
 			fitting = false
 		end
-		hooksecurefunc(tile.value, "SetText", tile.Fit)
+		hooksecurefunc(tile.value, "SetText", function() tile.Fit() end)
 		return tile
 	end
 	local nowTile = Tile(L["Now"])
@@ -868,6 +894,7 @@ function ns.CreateProfilerPanel(kit)
 	stateText:SetJustifyV("TOP")
 
 	local scaleMax = 5
+	local placedWidth -- (the width the bars were placed for: DrawGraph)
 	local function DrawGraph()
 		if count == 0 then
 			empty:SetText(ns.ProfileGameMetric and ns.ProfileGameMetric("addon", "RecentAverageTime") == nil
@@ -896,22 +923,62 @@ function ns.CreateProfilerPanel(kit)
 			bySeconds[state] = bySeconds[state] + 1
 		end
 		scaleMax = math.max(5, math.ceil(peak / 5) * 5)
-		topLabel:SetText(scaleMax .. "%")
+		SetIf(topLabel, scaleMax .. "%")
 		-- (Newest on the right.)
-		for i = 1, HISTORY do
-			local bar = bars[i]
-			if i > count then
-				bar:Hide()
-			else
-				local slot = Slot(i)
-				local share = Share(addonMs[slot], appMs[slot])
-				local state = STATES[sampleState[slot]]
-				bar:ClearAllPoints()
-				bar:SetPoint("BOTTOMLEFT", graph, "BOTTOMLEFT", width - i * barWidth, 0)
-				bar:SetSize(math.max(barWidth - (barWidth > 2 and 0.5 or 0), 0.5),
-					math.max(GRAPH_HEIGHT * math.min(share, scaleMax) / scaleMax, 0.5))
-				bar:SetVertexColor(state[2], state[3], state[4], 0.9)
-				bar:Show()
+		if ns.perfOld and ns.perfOld.profilerPage then
+			-- (The old way, every bar anchored and sized again each second: the
+			-- perf test's "before".)
+			placedWidth = nil
+			for i = 1, HISTORY do
+				local bar = bars[i]
+				bar.h, bar.state, bar.on = nil, nil, i <= count
+				if i > count then
+					bar:Hide()
+				else
+					local slot = Slot(i)
+					local share = Share(addonMs[slot], appMs[slot])
+					local state = STATES[sampleState[slot]]
+					bar:ClearAllPoints()
+					bar:SetPoint("BOTTOMLEFT", graph, "BOTTOMLEFT", width - i * barWidth, 0)
+					bar:SetSize(math.max(barWidth - (barWidth > 2 and 0.5 or 0), 0.5),
+						math.max(GRAPH_HEIGHT * math.min(share, scaleMax) / scaleMax, 0.5))
+					bar:SetVertexColor(state[2], state[3], state[4], 0.9)
+					bar:Show()
+				end
+			end
+		else
+			-- (2026-12-07, the user's "why is the addon so much when settings are
+			-- open?": the bars placed once for the graph's width, then each second
+			-- only a height or color that changed, to the half pixel. Before,
+			-- all 300 anchored and sized again every second.)
+			if placedWidth ~= width then
+				placedWidth = width
+				local barW = math.max(barWidth - (barWidth > 2 and 0.5 or 0), 0.5)
+				for i = 1, HISTORY do
+					local bar = bars[i]
+					bar:ClearAllPoints()
+					bar:SetPoint("BOTTOMLEFT", graph, "BOTTOMLEFT", width - i * barWidth, 0)
+					bar:SetWidth(barW)
+				end
+			end
+			for i = 1, HISTORY do
+				local bar = bars[i]
+				if i > count then
+					if bar.on then bar:Hide() bar.on = false end
+				else
+					local slot = Slot(i)
+					local share = Share(addonMs[slot], appMs[slot])
+					local h = math.floor(GRAPH_HEIGHT * math.min(share, scaleMax) / scaleMax * 2 + 0.5) / 2
+					if h < 0.5 then h = 0.5 end
+					if bar.h ~= h then bar:SetHeight(h) bar.h = h end
+					local index = sampleState[slot]
+					if bar.state ~= index then
+						local state = STATES[index]
+						bar:SetVertexColor(state[2], state[3], state[4], 0.9)
+						bar.state = index
+					end
+					if not bar.on then bar:Show() bar.on = true end
+				end
 			end
 		end
 		local average = Share(sumAddon, sumApp)
@@ -922,7 +989,7 @@ function ns.CreateProfilerPanel(kit)
 			averageLine:Show()
 			averageLabel:ClearAllPoints()
 			averageLabel:SetPoint("LEFT", graph, "BOTTOMRIGHT", 4, GRAPH_HEIGHT * average / scaleMax)
-			averageLabel:SetText(("%.1f%%"):format(average))
+			SetIf(averageLabel, ("%.1f%%"):format(average))
 			averageLabel:Show()
 		else
 			averageLine:Hide()
@@ -930,17 +997,17 @@ function ns.CreateProfilerPanel(kit)
 		end
 		if count == 0 then
 			for _, tile in ipairs(tiles) do
-				tile.value:SetText("-")
+				SetIf(tile.value, "-")
 			end
-			stateText:SetText("")
+			SetIf(stateText, "")
 			return
 		end
 		local newest = Slot(1)
-		nowTile.value:SetText(("|cffffd100%.1f%%|r  %.2f ms"):format(Share(addonMs[newest], appMs[newest]),
+		SetIf(nowTile.value, ("|cffffd100%.1f%%|r  %.2f ms"):format(Share(addonMs[newest], appMs[newest]),
 			addonMs[newest]))
-		averageTile.value:SetText(("%.1f%%  %.2f ms"):format(average, sumAddon / count))
-		peakTile.value:SetText(("%.1f%%"):format(peak))
-		allTile.value:SetText(("%.1f%%"):format(Share(sumAll, sumApp)))
+		SetIf(averageTile.value, ("%.1f%%  %.2f ms"):format(average, sumAddon / count))
+		SetIf(peakTile.value, ("%.1f%%"):format(peak))
+		SetIf(allTile.value, ("%.1f%%"):format(Share(sumAll, sumApp)))
 		local parts = {}
 		for state = 1, #STATES do
 			if bySeconds[state] > 0 then
@@ -948,7 +1015,7 @@ function ns.CreateProfilerPanel(kit)
 					Share(byAddon[state], byApp[state]), byAddon[state] / bySeconds[state], bySeconds[state])
 			end
 		end
-		stateText:SetText(table.concat(parts, "     "))
+		SetIf(stateText, table.concat(parts, "     "))
 	end
 
 	-- Mouse over the graph: that second's figures.
@@ -1074,10 +1141,14 @@ function ns.CreateProfilerPanel(kit)
 			list = filtered
 		end
 		if filterMenu then
-			if filterMenu.OverrideText then
-				filterMenu:OverrideText(FilterText())
-			elseif filterMenu.SetDefaultText then
-				filterMenu:SetDefaultText(FilterText())
+			local text = FilterText()
+			if filterMenu.cineText ~= text or (ns.perfOld and ns.perfOld.profilerPage) then
+				filterMenu.cineText = text
+				if filterMenu.OverrideText then
+					filterMenu:OverrideText(text)
+				elseif filterMenu.SetDefaultText then
+					filterMenu:SetDefaultText(text)
+				end
 			end
 		end
 		local app = ns.ProfileGameMetric and ns.ProfileGameMetric("app", "RecentAverageTime") or 0
@@ -1089,12 +1160,14 @@ function ns.CreateProfilerPanel(kit)
 		addonTable:Fill(addonAll and #list or math.min(#list, ADDON_ROWS), function(row, i)
 			local addon = list[i]
 			local ours = addon.name == ADDON_NAME
-			row.cells[1]:SetText(addon.name)
-			row.cells[1]:SetTextColor(ours and 1 or 1, ours and 0.82 or 1, ours and 0 or 1)
-			row.cells[2]:SetText(("%.3f"):format(addon.now))
-			row.cells[3]:SetText(("%.3f"):format(addon.average))
-			row.cells[4]:SetText(("%.2f"):format(addon.peak))
-			row.cells[5]:SetText(("%.1f%%"):format(Share(addon.now, app)))
+			if row.cells[1].cineText ~= addon.name or (ns.perfOld and ns.perfOld.profilerPage) then
+				row.cells[1]:SetTextColor(ours and 1 or 1, ours and 0.82 or 1, ours and 0 or 1)
+			end
+			SetIf(row.cells[1], addon.name)
+			SetIf(row.cells[2], ("%.3f"):format(addon.now))
+			SetIf(row.cells[3], ("%.3f"):format(addon.average))
+			SetIf(row.cells[4], ("%.2f"):format(addon.peak))
+			SetIf(row.cells[5], ("%.1f%%"):format(Share(addon.now, app)))
 			if ours then
 				addonTable.Bar(row, addon[figure] / biggest, 1, 0.82, 0)
 			else
@@ -1185,7 +1258,7 @@ function ns.CreateProfilerPanel(kit)
 		if width > 0 then
 			for _, tile in ipairs(row) do
 				tile:SetWidth(width / #row)
-				tile.Fit()
+				tile.Fit(true)
 			end
 		end
 	end
@@ -1347,7 +1420,7 @@ function ns.CreateProfilerPanel(kit)
 		local now = GetTime()
 		if now - shownAt >= 1 then
 			shownAt = now
-			if PageOn() then
+			if PageOn() and not ns.profilerPagePaused then
 				DrawAddons()
 			end
 			local busy = ns.IsProfiling() or armedSeconds ~= nil
@@ -1361,6 +1434,10 @@ function ns.CreateProfilerPanel(kit)
 	end)
 	-- (The graph's width is only known once laid out.)
 	graph:SetScript("OnSizeChanged", DrawGraph)
+	-- (The page's parts, for the perf test's Profiler page windows and timings:
+	-- Dev/PerfTest.lua profilerpage.)
+	ns.profilerPageParts = { graph = graph, addonTable = addonTable, partTable = partTable,
+		DrawGraph = DrawGraph, DrawAddons = DrawAddons, DrawRecording = DrawRecording, ReadAddons = ReadAddons }
 	end
 	ns.LazyPageBody(canvas, "Profiler", MakeBody)
 	canvas:Hide()
