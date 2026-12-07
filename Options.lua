@@ -6794,7 +6794,9 @@ local function CreateRevealPanel()
 			local pages = ns.HubCardPages(section[1]) or {}
 			for _, page in ipairs(pages) do cardStates[page.name] = page end
 			list = ns.HubCards(overview, section[1], nil, width, { control = MakeControl, key = "Cinematic:" .. section[1],
-				first = true }) or false
+				first = true, bandFirst = section[1] == "Camera" and "Special Cams" or nil }) or false
+			-- (Camera's Special Cams over Auto Cams, as on Camera > General: the
+			-- user, 2026-12-07, "put special first like it is on the camera page".)
 			cardStates = nil
 			canvas.hubLists[index] = list
 			if list then list:SetPoint("TOPLEFT", overview, "TOPLEFT", 0, 0) end
@@ -18816,6 +18818,17 @@ do
 		end
 		-- (Pages in no band first, no heading: the hub's own General on the
 		-- Cinematic page's tabs, Addons' every page under "Addons > General".)
+		-- (opts.bandFirst: that band's groups next, before the others: the
+		-- Cinematic page's Camera tab, Special Cams over Auto Cams.)
+		if opts.bandFirst then
+			local front, rest = {}, {}
+			for _, group in ipairs(groups) do
+				local into = (byKey[opts.bandFirst .. "/"] == group[2] or byKey[opts.bandFirst] == group) and front or rest
+				into[#into + 1] = group
+			end
+			for _, group in ipairs(rest) do front[#front + 1] = group end
+			groups = front
+		end
 		if loose then table.insert(groups, 1, loose) end
 		-- (opts.extra: { ["band/sub"] = { entry, ... } }, cards for pages that are
 		-- no icon of the hub, at the end of that group: Style > Pages' Cast Bars

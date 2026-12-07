@@ -421,6 +421,16 @@ if main and main.PickTab then
 			Check(entries[1] and entries[1].label ~= L["General"],
 				("Cinematic > %s tab: its General's card by the hub's name (%s)"):format(hub, tostring(entries[1] and entries[1].label)))
 			Layout("Cinematic > " .. hub, list)
+			-- (Camera: Special Cams over Auto Cams, as on Camera > General: the
+			-- user, 2026-12-07.)
+			if hub == "Camera" then
+				local heads = {}
+				for _, group in ipairs(list.groups or {}) do
+					if group[1] ~= "" then heads[#heads + 1] = group[1] end
+				end
+				Check(heads[1] == L["Special Cams"] and heads[2] == L["Auto Cams"],
+					"Cinematic > Camera tab: Special Cams, then Auto Cams: " .. table.concat(heads, ", "))
+			end
 			ChipsOpen("Cinematic > " .. hub, entries)
 			-- (A page with a switch: its Off / On or CineMode / Always at its
 			-- card's top right in its dot's place; none without one.)
