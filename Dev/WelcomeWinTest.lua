@@ -1,0 +1,318 @@
+-- /cine debug welcomewin: WoW Forever's welcome window (Profiles/Welcome.lua,
+-- the revamp: Tools/tests/welcome-window.md). Hands off: the test clicks the
+-- window's own buttons, with the mouse's gamepad UI off (Dev/WelcomePadTest.lua
+-- is the controller's run). Steps:
+--   1 page1     the window opened: three cards as tall as each other, every
+--               row and switch there and as the settings read, nothing over
+--               anything, the text box filled (PASS/FAIL, a shot)
+--   2 page2     Next: the nine Visions in three cards, a line each, a play
+--               button on all but Quest and Duel, then Back (PASS/FAIL, a shot)
+--   3 hover     the text box: a row's words while it's pointed at, the
+--               page's again after (PASS/FAIL)
+--   4 letterbox Auto-hide UI off with the Letterbox on: it ticks Show outside
+--               CineMode, the bars come up over the whole UI (a shot); back on
+--   5 play      a play button: its demo plays, the Playing notice with Stop,
+--               Stop ends it (PASS/FAIL, a shot)
+--   6 vision    a Vision's switch writes the setting on your own profile
+--               (never a built-in one), then back
+--   7 shoulder  the Shoulder Cam waits for its agreement till the window
+--               closes (not written at the click), then off again
+--   8 close     every Vision off, the X: Visions left out from the next login,
+--               no box asked (no reload, no Shoulder Cam box)
+-- Your profile, its settings and the Load boxes are put back after; a profile
+-- the window made is deleted. The Layout and Auto Cams switches aren't
+-- clicked (they change your Edit Mode layout and camera: offline,
+-- Tools/offline/welcomeforever.lua). Into CinematicDB.welcomeWinTestLog. Dev copy only.
+local _, ns = ...
+
+local PARTS = { "visions", "cameras", "atmosphere", "qol" }
+-- (Every setting the window writes on the rows this test clicks.)
+local SETTINGS = { "enabled", "fadeUI", "handleFrames", "outsideCineTint", "outsideCineLetterbox", "tintPage",
+	"letterboxPage", "letterbox", "visualEffects", "cameraModes", "shoulderCam" }
+
+local function W() return ns.WelcomeForever end
+local function Window() return W() and W().Window() end
+local function Row(key) return W() and W().Rows()[key] end
+
+local function Text(fs) return fs and fs.GetText and (fs:GetText() or "") or "" end
+
+-- Every card of a page as tall as the others; each one's height.
+local function Heights(page)
+	local each, same = {}, true
+	for i, card in ipairs(W().Cards(page)) do
+		each[i] = math.floor(card:GetHeight() + 0.5)
+		if each[i] ~= each[1] then same = false end
+	end
+	return same, table.concat(each, "/")
+end
+
+-- What a control covers in the window, logged; true when nothing.
+local function Clear(r, control, label, also)
+	local hits = r:Overlaps(control, Window(), also)
+	if #hits > 0 then r:Log(("  %s covers: %s"):format(label, table.concat(hits, "; "))) end
+	return #hits == 0
+end
+
+local function Click(r, button, what)
+	if not (button and button:IsVisible()) then
+		r:Fail("no " .. what .. " to click")
+		return false
+	end
+	button:Click()
+	r:Log("clicked " .. what)
+	return true
+end
+
+-- Up to `seconds` for fn to come true (hands off).
+local function Within(r, seconds, fn)
+	local waited = 0
+	while not fn() and waited < seconds do
+		r:Sleep(0.25)
+		waited = waited + 0.25
+	end
+	return fn(), waited
+end
+
+ns.TestKit.Define({
+	name = "welcomewin",
+	key = "welcomeWinTest",
+	title = "Welcome window (WoW Forever)",
+	about = "WoW Forever's welcome window: both pages, the text box, the letterbox over a full UI, a demo, " ..
+		"closing with the Visions off; hands off",
+	needs = "WoW Forever, out of a fight",
+	gamepad = false,
+	settings = SETTINGS,
+	files = { "Profiles/Welcome.lua", "Profiles/ShowMe.lua" },
+	context = function()
+		local each = {}
+		for _, part in ipairs(PARTS) do
+			each[#each + 1] = ("%s loaded %s wanted %s"):format(part, tostring(ns.ModuleLoaded(part)),
+				tostring(ns.ModuleWanted(part)))
+		end
+		return ("profile %s, chosen %s, editModeLayout %s, shoulder agreed %s; %s"):format(
+			tostring(ns.ActiveProfile and ns.ActiveProfile()), tostring(ns.ProfileChosen and ns.ProfileChosen()),
+			tostring(ns.db.editModeLayout), tostring(ns.db.shoulderCamNoticed), table.concat(each, "; "))
+	end,
+	setup = function(r)
+		r:Keep("profile", ns.ActiveProfile())
+		local names = {}
+		for name in pairs(ns.db.profiles or {}) do names[#names + 1] = name end
+		r:Keep("profiles", names)
+		for _, part in ipairs(PARTS) do r:Keep("wanted:" .. part, ns.ModuleWanted(part)) end
+		r:Keep("shoulderNoticed", ns.db.shoulderCamNoticed or false)
+		-- (Each setting's undo saved now, before the window's first write.)
+		for _, key in ipairs(SETTINGS) do r:Set(key, ns.db[key]) end
+		for _, v in ipairs(ns.WelcomeForever and ns.WelcomeForever.Visions or {}) do r:Set(v.setting, ns.db[v.setting]) end
+	end,
+	putBack = function(extra)
+		local said = {}
+		if ns.StopShowMe then pcall(ns.StopShowMe) end
+		local w = Window()
+		if w and w:IsShown() then w:Hide() end
+		for _, which in ipairs({ "CINEMATIC_WELCOME_SHOULDER", ns.MODULES_RELOAD_POPUP }) do
+			if which and StaticPopup_Hide then StaticPopup_Hide(which) end
+		end
+		if InCombatLockdown() then return "in a fight: your profile and Load boxes are put back at the next run" end
+		local was = extra.profile
+		if type(was) == "string" and ns.ActiveProfile() ~= was and ns.ProfileExists(was) then
+			ns.SetProfile(was)
+			said[#said + 1] = "profile " .. was
+		elseif ns.ActiveProfile() == was then
+			ns.SaveProfile() -- (the settings put back, kept in it)
+		end
+		local before = {}
+		for _, name in ipairs(type(extra.profiles) == "table" and extra.profiles or {}) do before[name] = true end
+		for name in pairs(ns.db.profiles or {}) do
+			if not before[name] and name ~= ns.ActiveProfile() and ns.DeleteProfile(name) then
+				said[#said + 1] = "deleted " .. name
+			end
+		end
+		for _, part in ipairs(PARTS) do
+			local want = extra["wanted:" .. part]
+			if type(want) == "boolean" and ns.ModuleWanted(part) ~= want then
+				ns.SetModuleWanted(part, want)
+				said[#said + 1] = ("%s %s"):format(part, want and "wanted" or "left out")
+			end
+		end
+		if extra.shoulderNoticed ~= nil then ns.db.shoulderCamNoticed = extra.shoulderNoticed or nil end
+		if ns.SettingsChanged then ns.SettingsChanged() end
+		return #said > 0 and table.concat(said, ", ") or "profile and Load boxes as they were"
+	end,
+	steps = {
+		{ key = "page1", title = "page 1: three cards", handsOff = true, run = function(r)
+			r:Require(not ns.isRetail and W() ~= nil, "WoW Forever's welcome window")
+			r:Require(not InCombatLockdown(), "out of a fight")
+			ns.ShowWelcome()
+			r:Sleep(0.5)
+			local w = Window()
+			r:Require(w and w:IsShown(), "the window opened")
+			r:Verdict(W().Page() == 1, "on page 1")
+			local same, heights = Heights(1)
+			r:Verdict(same, "the three cards as tall as each other (" .. heights .. ")")
+			local S = W().State()
+			for i, key in ipairs({ "iface", "cams", "atmo" }) do
+				local card = W().Cards(1)[i]
+				r:Verdict(card.switch ~= nil and card.switch.on == (S[key] and true or false),
+					("card %d's switch reads %s"):format(i, tostring(S[key])))
+				r:Verdict(Clear(r, card.switch, "card " .. i .. "'s switch", { card.title }),
+					("card %d's switch clear of its title"):format(i))
+			end
+			local layout = Row("layout") ~= nil
+			r:Log("Layout row there: " .. tostring(layout) .. " (Edit Mode layouts on this client)")
+			for _, key in ipairs({ "fade", "shoulder", "auto", "tint", "letterbox" }) do
+				local row = Row(key)
+				if not row then
+					r:Fail("no " .. key .. " row")
+				else
+					r:Verdict(row.play ~= nil, key .. " has its play button")
+					r:Verdict(Clear(r, row.control, key .. "'s control", { row.name }), key .. "'s control clear")
+				end
+			end
+			r:Verdict(Row("shoulder").control.usable, "Shoulder Cam usable with the gamepad UI off")
+			local about = W().About()
+			r:Verdict(Text(about) ~= "", "the text box says the page's words")
+			local primary, back, off = W().Buttons()
+			r:Verdict(primary:IsVisible() and off:IsVisible() and not back:IsVisible(), "Next and Turn off, no Back")
+			r:Shot("welcome page 1", { behind = w })
+		end },
+		{ key = "page2", title = "page 2: the Visions", handsOff = true, run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			local primary, back = W().Buttons()
+			Click(r, primary, "Next")
+			r:Sleep(0.3)
+			r:Verdict(W().Page() == 2, "on page 2")
+			local same, heights = Heights(2)
+			r:Verdict(same, "the three cards as tall as each other (" .. heights .. ")")
+			local visions = ns.ModuleLoaded("visions")
+			local n = 0
+			for _, v in ipairs(W().Visions) do
+				local row = Row(v.key)
+				if row then
+					n = n + 1
+					r:Verdict(Text(row.line) ~= "" and row.line:IsShown(), v.key .. " has its line")
+					if not v.demo then
+						r:Verdict(row.play == nil, v.key .. ": no play button (no demo)")
+					elseif visions then
+						r:Verdict(row.play ~= nil, v.key .. " has its play button")
+					end
+					r:Verdict(Clear(r, row.control, v.key .. "'s switch", { row.name, row.line }), v.key .. "'s switch clear")
+				elseif not (v.needsRoll and not ns.hasRollWindow) then
+					r:Fail("no " .. v.key .. " row")
+				end
+			end
+			r:Log(("%d Vision rows (Roll window on this client %s, Visions loaded %s)"):format(n,
+				tostring(ns.hasRollWindow), tostring(visions)))
+			r:Verdict(back:IsVisible(), "Back shown")
+			r:Shot("welcome page 2", { behind = w })
+			Click(r, back, "Back")
+			r:Sleep(0.3)
+			r:Verdict(W().Page() == 1, "back on page 1")
+		end },
+		{ key = "hover", title = "the text box follows the mouse", handsOff = true, run = function(r)
+			local row = Row("letterbox")
+			if not row then return r:Skip("no window (step 1)") end
+			local about = W().About()
+			local page = Text(about)
+			row:GetScript("OnEnter")(row)
+			local over = Text(about)
+			r:Verdict(over ~= page and over:find(Text(row.name), 1, true) ~= nil, "pointed at: the Letterbox's words")
+			row:GetScript("OnLeave")(row)
+			local back = Within(r, 2, function() return Text(about) == page end)
+			r:Verdict(back, "left: the page's words again")
+		end },
+		{ key = "letterbox", title = "Letterbox over a full UI", handsOff = true, run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			r:Require(ns.ModuleLoaded("atmosphere"), "Atmosphere loaded")
+			local S = W().State()
+			-- (Auto-hide UI's flip moves a Cinematic layout to your own: not here.)
+			if S.layout == "cine" and Row("layout") then
+				return r:Skip("your layout is Cinematic's: turning Auto-hide UI off would change it (offline checks it)")
+			end
+			local cards = W().Cards(1)
+			if not S.atmo then Click(r, cards[3].switch, "the Atmosphere switch on") end
+			if not S.letterbox then Click(r, Row("letterbox").control, "Letterbox on") end
+			local wasIface = S.iface
+			if wasIface then Click(r, cards[1].switch, "the Interface switch off") end
+			r:Verdict(ns.db.fadeUI == false, "Auto-hide UI off (fadeUI false)")
+			r:Verdict(ns.db.outsideCineLetterbox == true, "Show outside CineMode ticked for the Letterbox")
+			if S.tint then r:Verdict(ns.db.outsideCineTint == true, "and for the Tint") end
+			local up, took = Within(r, 4, function() return ns.LetterboxUp() end)
+			r:Verdict(up, ("the letterbox bars up over the full UI (%.2f s)"):format(took))
+			w:SetAlpha(0.35)
+			r:Shot("letterbox over the full UI, the window faint")
+			w:SetAlpha(1)
+			if wasIface then
+				Click(r, cards[1].switch, "the Interface switch on")
+				r:Verdict(ns.db.fadeUI ~= false, "Auto-hide UI on again")
+			end
+		end },
+		{ key = "play", title = "a play button plays its demo", handsOff = true, run = function(r)
+			local row = Row("tint")
+			if not (row and row.play) then return r:Skip("no Tint play button") end
+			local why = ns.ShowMeBlocked and ns.ShowMeBlocked("tint", true)
+			if why then return r:Skip("the Tint demo can't play now: " .. tostring(why)) end
+			Click(r, row.play, "Tint's play button")
+			local on = Within(r, 2, function() return ns.ShowMeRunning("tint") end)
+			r:Verdict(on, "the Tint demo playing")
+			local notice = W().Notice()
+			r:Verdict(notice and notice:IsShown() and Text(notice.title):find(Text(row.name), 1, true) ~= nil,
+				"the Playing notice names it")
+			r:Shot("the Tint demo with its notice", { behind = notice })
+			if notice and notice.stop then Click(r, notice.stop, "Stop") end
+			local off = Within(r, 3, function() return not ns.ShowMeRunning("tint") end)
+			r:Verdict(off, "Stop ended it")
+			r:Verdict(not (notice and notice:IsShown()), "the notice gone")
+		end },
+		{ key = "vision", title = "a Vision's switch, on your own profile", handsOff = true, run = function(r)
+			local row = Row("heal")
+			if not row then return r:Skip("no Heal row") end
+			local was = ns.db.handleHealVision == true
+			Click(r, row.control, "Heal Vision's switch")
+			r:Verdict((ns.db.handleHealVision == true) == not was, "handleHealVision now " .. tostring(not was))
+			local profile = ns.ActiveProfile()
+			r:Log("profile now: " .. tostring(profile))
+			r:Verdict(not ns.IsBuiltinProfile(profile), "written on your own profile")
+			-- (A profile keeps only what differs from its base: Profiles.lua's Snapshot.)
+			local saved = ns.db.profiles[profile] and ns.db.profiles[profile].handleHealVision
+			if saved == nil and ns.ProfileBase then saved = ns.ProfileBase(profile).handleHealVision end
+			r:Verdict((saved == true) == not was, "saved in it (" .. tostring(saved) .. ")")
+			Click(r, row.control, "Heal Vision's switch back")
+			r:Verdict((ns.db.handleHealVision == true) == was, "back as it was")
+		end },
+		{ key = "shoulder", title = "the Shoulder Cam waits for its agreement", handsOff = true, run = function(r)
+			local row = Row("shoulder")
+			if not row then return r:Skip("no Shoulder Cam row") end
+			if ns.db.shoulderCamNoticed then
+				return r:Skip("you agreed to the Shoulder Cam before: its click writes at once (offline checks it)")
+			end
+			local was = ns.db.shoulderCam
+			Click(r, row.control, "Shoulder Cam on")
+			r:Verdict(W().State().shoulderAsk == true and ns.db.shoulderCam == was, "asked at close, not written now")
+			r:Verdict(row.control.on, "its switch shows on")
+			Click(r, row.control, "Shoulder Cam off")
+			r:Verdict(not W().State().shoulderAsk, "nothing asked at close now")
+		end },
+		{ key = "close", title = "closed with every Vision off", handsOff = true, run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			local wanted = ns.ModuleWanted("visions")
+			for _, v in ipairs(W().Visions) do
+				local row = Row(v.key)
+				if row and row.control.on then Click(r, row.control, v.key .. " off") end
+			end
+			r:Verdict(ns.ModuleWanted("visions") == wanted, "Visions' Load box untouched while it's open")
+			w:Hide()
+			r:Sleep(0.5)
+			r:Verdict(not w:IsShown(), "closed")
+			r:Verdict(ns.ModuleWanted("visions") == false, "Visions left out from the next login")
+			local box = false
+			for _, which in ipairs({ "CINEMATIC_WELCOME_SHOULDER", ns.MODULES_RELOAD_POPUP }) do
+				if which and StaticPopup_Visible and StaticPopup_Visible(which) then box = which end
+			end
+			r:Verdict(not box, "no box asked" .. (box and (": " .. box) or ""))
+			r:Verdict(ns.db.enabled, "Cinematic still on")
+		end },
+	},
+})

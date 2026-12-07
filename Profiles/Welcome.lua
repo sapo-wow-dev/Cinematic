@@ -2203,3 +2203,852 @@ watcher:SetScript("OnEvent", function(_, _, isLogin, isReload)
 		C_Timer.After(1, ns.ShowWelcome)
 	end
 end)
+
+-- ===========================================================================
+-- WoW Forever's welcome window (the revamp, 2026-12-07; retail keeps the one
+-- above for now). Two pages of the same shape: three cards side by side, the
+-- same height, a play button per row (its demo on the real screen, ShowMe.lua,
+-- the window stepping aside), and a text box at the bottom that says what's
+-- under the mouse.
+--   Page 1: Interface (Auto-hide UI: Fade only or Full; Layout: Default or
+--     Cinematic), Cameras (Shoulder Cam, Auto Cams), Atmosphere (Tint,
+--     Letterbox). Each card's switch turns the card on or off.
+--   Page 2: the nine Visions in three cards, each with a line.
+-- Every switch reads the live settings and writes them at once, into a
+-- profile of the player's own (a built-in's first change makes "My setup",
+-- as Customize does), so a player on Subtle, Balanced or Cinema sees their
+-- setup, not a reset. A new player starts on "My setup" from the defaults:
+-- page 1 on but the Shoulder Cam, Auto Cams on Sometimes, every Vision off,
+-- Quality of Life left out from their next login.
+-- Closing (the X, Escape, Done) keeps what's shown. Then a part with nothing
+-- on (no Vision; the Cameras or Atmosphere card off) is left out from the
+-- next login, no reload asked; one brought back asks to reload (Modules.lua's
+-- box). The Shoulder Cam's experimental-camera question comes then, only if
+-- it was switched on without it. With the gamepad UI on, the window is handed
+-- to the controller (rule forever.gamepad.addon-frameshown) and the Shoulder
+-- Cam row is greyed: the game keeps the character centered.
+-- Cost: built once at the first show; a switch's click writes a few settings
+-- and runs ns.SettingsChanged once (a click, not a frame); hovering sets one
+-- FontString's text. Nothing runs while it's closed.
+-- ===========================================================================
+if not ns.isRetail then do
+	local W = 760
+	local CW = math.floor((W - 2 * PAD - 2 * GAP) / 3)
+	local ROW_W = CW - 24
+	local PLAY = "Interface\\ChatFrame\\ChatFrameExpandArrow"
+	local RETAIL_INSPIRED, SHOULDER_LAYOUT = "Retail Inspired", "Shoulder Cam"
+	local GAMEPAD_LINE = "Shoulder Cam is paused while the gamepad UI is on: the game keeps your character centered in it."
+	-- (A module's keys, from its apply or its settings: the Fade only choice.)
+	local advKeys
+	local function AdvKeys()
+		if advKeys then return advKeys end
+		advKeys = {}
+		local module = ns.GetModule and ns.GetModule("advanced-pages-off")
+		if module and module.apply then
+			module.apply(function(key, value) if type(value) ~= "table" then advKeys[#advKeys + 1] = key end end, ns.CLIENT)
+		elseif module and module.settings then
+			for key in pairs(module.settings) do advKeys[#advKeys + 1] = key end
+		end
+		return advKeys
+	end
+
+	local S = {}       -- what the switches show: read from the live settings as the window opens
+	local UI = {}      -- the window's frames
+	local rows = {}    -- key -> row (both pages)
+	local OWN = "My setup"
+	ns.OnLanguage(function() OWN = L[OWN] end)
+
+	-- The Visions page: each one's setting, card, demo and words. (Roll only
+	-- where the game has a loot history; Quest and Duel have no demo yet.)
+	local VISION_ROWS = {
+		{ key = "heal", setting = "handleHealVision", card = 1, label = "Heal Vision", demo = "heal",
+			line = "Party and raid frames show only who needs healing",
+			tip = "Party and raid frames show only who needs healing, so a healer can keep the UI hidden." },
+		{ key = "damage", setting = "damageVision", card = 1, label = "Damage Vision", demo = "damage",
+			line = "Your race with the top of the meter, in dungeons and raids",
+			tip = "Your race with the top of the damage meter, live through a fight." },
+		{ key = "roll", setting = "rollWindow", card = 1, label = "Roll Vision", demo = "roll", needsRoll = true,
+			line = "Group loot rolls in a window: who picked what",
+			tip = "Group loot rolls in a window: who picked what." },
+		{ key = "quest", setting = "questVision", card = 2, label = "Quest Vision",
+			line = "Quest mobs keep their nameplates, with a quest mark",
+			tip = "Quest mobs keep their nameplates, with a quest mark." },
+		{ key = "duel", setting = "duelPlates", card = 2, label = "Duel Vision",
+			line = "Watch duels near you: the duelists' health shows",
+			tip = "In CineMode, the nameplates of two players dueling near you show." },
+		{ key = "emote", setting = "emoteVision", card = 2, label = "Emote Vision", demo = "emote",
+			line = "A card shows who buffed you or emoted at you",
+			tip = "A card pops up when someone emotes at you or buffs you, so you can answer in one click." },
+		{ key = "vitals", setting = "lowHealth", card = 3, label = "Vitals Vision", demo = "vitals",
+			line = "The screen's edges close in as your health drops",
+			tip = "As your health drops, the screen's edges close in, so you feel a fight without watching " ..
+				"your health bar." },
+		{ key = "tele", setting = "teleportVision", card = 3, label = "Teleport Vision", demo = "tele",
+			line = "A portal opens around you as you hearth or teleport",
+			tip = "As you cast your Hearthstone or a teleport, a portal opens around you and the screen fades out " ..
+				"as you leave." },
+		{ key = "death", setting = "deathScreen", card = 3, label = "Death Vision", demo = "deathVision",
+			line = "The world dims and goes cold while you're dead.",
+			tip = "The world dims and goes cold while you're dead." },
+	}
+	local VISION_CARDS = { "In groups", "Around you", "Your character" }
+
+	local function Ensure()
+		if not ns.db.enabled then ns.SetEnabled(true) end
+		ns.EnsureOwnProfile(OWN)
+	end
+	local function Commit()
+		ns.SaveProfile()
+		if ns.SettingsChanged then ns.SettingsChanged() end
+		if ns.RefreshOutsideCine then ns.RefreshOutsideCine(true) end
+	end
+	local function PadUI()
+		local input = _G.InputUtil
+		if input and input.IsGamepadUIEnabled then
+			local ok, on = pcall(input.IsGamepadUIEnabled)
+			if ok then return on and true or false end
+		end
+		return ns.IsGamePadOn and ns.IsGamePadOn() or false
+	end
+	local function Agreed() return ns.db.shoulderCamNoticed == true end
+	local function HasLayout()
+		return C_EditMode ~= nil and C_EditMode.GetLayouts ~= nil and ns.GetChoice ~= nil
+			and ns.GetChoice("layout", "retail") ~= nil
+	end
+
+	-- The live settings, as the switches show them.
+	local function Read()
+		local db = ns.db
+		S.iface = db.fadeUI ~= false and db.handleFrames ~= false
+		local full = false
+		for _, key in ipairs(AdvKeys()) do
+			if db[key] ~= false then full = true break end
+		end
+		S.fade = full and "full" or "fade"
+		S.layout = (db.editModeLayout == RETAIL_INSPIRED or db.editModeLayout == SHOULDER_LAYOUT) and "cine" or "default"
+		S.cams = ns.ModuleWanted("cameras") and db.cameraModes ~= false
+		S.shoulder = db.shoulderCam == true
+		S.shoulderAsk = false
+		S.auto = not ns.SlotPartMatches("camera", "off")
+		S.atmo = ns.ModuleWanted("atmosphere") and db.visualEffects ~= false
+		S.tint = db.tintPage ~= false
+		S.letterbox = db.letterboxPage ~= false and db.letterbox ~= false
+		S.vis = {}
+		for _, v in ipairs(VISION_ROWS) do S.vis[v.key] = ns.ModuleWanted("visions") and db[v.setting] == true end
+		-- (The layout as the switches have it now: changed only when that changes.)
+		S.layoutPair = (S.iface and S.layout == "cine" and "cine" or "default") .. "|"
+			.. tostring(S.cams and S.shoulder and Agreed())
+	end
+
+	-- The Edit Mode layout for Layout, the Interface card and the Shoulder Cam
+	-- together (Forever): Cinematic = Retail Inspired, with the Shoulder Cam
+	-- its layout; Default = your own, with the Shoulder Cam the personal
+	-- resource display on and up in fights.
+	local function ApplyLayout()
+		if not HasLayout() then return end
+		local cine = S.iface and S.layout == "cine"
+		local shoulder = S.cams and ns.db.shoulderCam == true and Agreed()
+		local pair = (cine and "cine" or "default") .. "|" .. tostring(shoulder)
+		if pair == S.layoutPair then return end
+		S.layoutPair = pair
+		local part = cine and (shoulder and "shoulder" or "retail") or (shoulder and "ownprd" or "own")
+		ns.ApplyPart("layout", part, OWN)
+	end
+
+	-- Each switch's change, written at once.
+	local Refresh -- (below)
+	local SET = {}
+	function SET.iface(on)
+		S.iface = on
+		ns.db.fadeUI = on
+		if on then ns.db.handleFrames = true end
+		-- (Effects only show in CineMode unless ticked to show outside it:
+		-- with the UI not fading, CineMode comes only with a camera.)
+		if not on then
+			if S.atmo and S.tint then ns.db.outsideCineTint = true end
+			if S.atmo and S.letterbox then ns.db.outsideCineLetterbox = true end
+		end
+		Commit()
+		ApplyLayout()
+	end
+	function SET.fade(mode)
+		S.fade = mode
+		if mode == "fade" then
+			ns.ApplyModulesLive({ "advanced-pages-off" })
+		else
+			for _, key in ipairs(AdvKeys()) do ns.db[key] = ns.DEFAULTS[key] end
+			Commit()
+		end
+	end
+	function SET.layout(which)
+		S.layout = which
+		ApplyLayout()
+	end
+	function SET.cams(on)
+		S.cams = on
+		ns.db.cameraModes = on
+		Commit()
+		ApplyLayout()
+	end
+	function SET.shoulder(on)
+		S.shoulder = on
+		-- (Its experimental camera setting not agreed to yet: asked as the
+		-- window closes, written only on the yes.)
+		if on and not Agreed() then
+			S.shoulderAsk = true
+			return
+		end
+		S.shoulderAsk = false
+		ns.db.shoulderCam = on
+		Commit()
+		ApplyLayout()
+	end
+	function SET.auto(on)
+		S.auto = on
+		ns.ApplyPart("camera", on and "lite" or "off", OWN)
+	end
+	function SET.atmo(on)
+		S.atmo = on
+		ns.db.visualEffects = on
+		if on and not S.iface then
+			if S.tint then ns.db.outsideCineTint = true end
+			if S.letterbox then ns.db.outsideCineLetterbox = true end
+		end
+		Commit()
+	end
+	function SET.tint(on)
+		S.tint = on
+		ns.db.tintPage = on
+		if on and not S.iface then ns.db.outsideCineTint = true end
+		Commit()
+	end
+	function SET.letterbox(on)
+		S.letterbox = on
+		ns.db.letterboxPage = on
+		if on then
+			ns.db.letterbox = true
+			if not S.iface then ns.db.outsideCineLetterbox = true end
+		end
+		Commit()
+	end
+	local VISION_APPLY = {}
+	local function SetVision(v, on)
+		S.vis[v.key] = on
+		ns.db[v.setting] = on
+		if not next(VISION_APPLY) then
+			for _, each in ipairs(ns.VISION_LIST or {}) do VISION_APPLY[each.setting] = each.Apply or false end
+		end
+		Commit()
+		local apply = VISION_APPLY[v.setting]
+		if apply then pcall(apply) end
+	end
+	-- (Not in a fight: a profile's settings changing halfway, as the old cards.)
+	local function Change(key, value)
+		if InCombatLockdown() then ns.ProfileSwitchBlocked() return end
+		Ensure()
+		if SET[key] then
+			SET[key](value)
+		else
+			for _, v in ipairs(VISION_ROWS) do
+				if v.key == key then SetVision(v, value) end
+			end
+		end
+		ns.Log("state", ("welcome: %s %s on %s"):format(key, tostring(value), ns.ActiveProfile()))
+		Refresh()
+	end
+
+	-- What the text box says: the hovered thing's words, else the page's.
+	local DEFAULT_TEXT = {
+		"Point at anything here to read what it does; the play buttons show it on your screen. Each change " ..
+			"shows straight away, and you can change it all later in Cinematic's settings.",
+		"Visions are helpers that show up only when you need them. All start off: turn on the ones you want. " ..
+			"With none on, they aren't even loaded from your next login.",
+	}
+	local GAME_SETTINGS = "Cinematic may change some game settings, like nameplates and names, which go back " ..
+		"when you log out, and add an Edit Mode layout, which Reset addon on the main settings page deletes."
+	local function Say(text) UI.about:SetText(text) end
+	local function SayPage()
+		local page = UI.page or 1
+		Say(L[DEFAULT_TEXT[page]] .. (page == 1 and ("\n" .. L[GAME_SETTINGS]) or ""))
+	end
+	-- (A moment on, and only if nothing else has put its words up meanwhile.)
+	local function SaySoon()
+		local was = UI.about:GetText()
+		C_Timer.After(LEAVE_WAIT, function()
+			if UI.about:GetText() == was then SayPage() end
+		end)
+	end
+	-- (fn: the words, worked out as the mouse comes: they change with the state)
+	local function Hover(frame, fn)
+		frame:HookScript("OnEnter", function() Say(fn()) end)
+		frame:HookScript("OnLeave", SaySoon)
+	end
+	local function Titled(name, text) return "|cffffd100" .. name .. "|r   " .. text end
+
+	-- A switch: a pill with a knob, gold on, dim while it can't be used.
+	local function Switch(parent, onClick)
+		local b = CreateFrame("Button", nil, parent, BackdropTemplateMixin and "BackdropTemplate")
+		b:SetSize(32, 16)
+		Flat(b, RAISED, EDGE)
+		b.knob = b:CreateTexture(nil, "OVERLAY")
+		b.knob:SetSize(10, 10)
+		function b:Set(on, usable)
+			self.on, self.usable = on and true or false, usable ~= false
+			self.knob:ClearAllPoints()
+			self.knob:SetPoint(on and "RIGHT" or "LEFT", on and -3 or 3, 0)
+			local knob = not self.usable and DIM or on and WHITE or SOFT
+			self.knob:SetColorTexture(knob[1], knob[2], knob[3], 1)
+			self:SetBackdropColor(unpack(on and self.usable and BUTTON or RAISED))
+			self:SetBackdropBorderColor(unpack(on and self.usable and BUTTON_LIT or EDGE))
+		end
+		b:SetScript("OnClick", function(self)
+			if self.usable then onClick(not self.on) end
+		end)
+		return b
+	end
+	-- Two choices side by side, the one picked gold.
+	local function Pick2(parent, a, b, onPick)
+		local holder = CreateFrame("Frame", nil, parent)
+		holder:SetSize(ROW_W, 22)
+		holder.buttons = {}
+		local half = (ROW_W - 6) / 2
+		for i, choice in ipairs({ a, b }) do
+			local button = FlatButton(holder, L[choice.label], "box", function()
+				if holder.usable and holder.value ~= choice.value then onPick(choice.value) end
+			end)
+			button:SetSize(half, 22)
+			button:SetPoint("LEFT", (i - 1) * (half + 6), 0)
+			button.choice = choice
+			holder.buttons[i] = button
+		end
+		function holder:Set(value, usable)
+			self.value, self.usable = value, usable ~= false
+			for _, button in ipairs(self.buttons) do
+				local picked = button.choice.value == value
+				button:SetBackdropBorderColor(unpack(picked and self.usable and GOLD or EDGE))
+				Color(button.text, not self.usable and DIM or picked and WHITE or SOFT)
+			end
+		end
+		return holder
+	end
+	-- A demo's play button: the triangle; gold while its demo plays (a click stops it).
+	local function PlayButton(parent, demo, name)
+		local b = CreateFrame("Button", nil, parent)
+		b:SetSize(16, 16)
+		b.icon = b:CreateTexture(nil, "ARTWORK")
+		b.icon:SetAllPoints()
+		b.icon:SetTexture(PLAY)
+		b.demo = demo
+		function b:Update()
+			local running = ns.ShowMeRunning and ns.ShowMeRunning(demo)
+			local blocked = not running and ns.ShowMeBlocked and ns.ShowMeBlocked(demo, true)
+			local c = blocked and DIM or running and GOLD or SOFT
+			self.icon:SetVertexColor(c[1], c[2], c[3])
+			self.blocked = blocked
+		end
+		b:SetScript("OnClick", function(self)
+			if self.blocked then return end
+			ns.ShowMe(demo, UI.window, true)
+		end)
+		b:SetScript("OnEnter", function(self)
+			self.icon:SetVertexColor(WHITE[1], WHITE[2], WHITE[3])
+			local why = ns.ShowMeBlocked and ns.ShowMeBlocked(demo, true)
+			Say(Titled(L["Play %s"]:format(name), why or (ns.ShowMeRunning(demo) and L["Playing now: click to stop it."]
+				or L["Shows it on your screen for a few seconds; the window steps aside."])))
+		end)
+		b:SetScript("OnLeave", function(self)
+			self:Update()
+			SaySoon()
+		end)
+		return b
+	end
+
+	-- A row: [play] name, its control on the right (a switch) or under it
+	-- (two choices); a line under the name on the Visions page.
+	local function Row(card, def)
+		local row = CreateFrame("Frame", nil, card)
+		row:SetWidth(ROW_W)
+		row:EnableMouse(true)
+		row.def = def
+		if def.demo and ns.ShowMeAvailable and ns.ShowMeAvailable(def.demo) then
+			row.play = PlayButton(row, def.demo, L[def.label])
+			row.play:SetPoint("TOPLEFT", 0, -3)
+		end
+		row.name = Text(row, "GameFontHighlight", L[def.label], WHITE)
+		row.name:SetPoint("TOPLEFT", 20, -3)
+		row.name:SetWordWrap(false)
+		if def.pick then
+			row.control = Pick2(row, def.pick[1], def.pick[2], function(value) Change(def.key, value) end)
+			row.control:SetPoint("TOPLEFT", 0, -24)
+			row.name:SetWidth(ROW_W - 20)
+		else
+			row.control = Switch(row, function(on) Change(def.key, on) end)
+			row.control:SetPoint("TOPRIGHT", 0, -2)
+			row.name:SetWidth(ROW_W - 20 - 40)
+		end
+		row.line = Text(row, "GameFontHighlightSmall", "", SOFT, ROW_W - 20)
+		row.line:SetSpacing(1)
+		Hover(row, function() return row.Tip() end)
+		if row.control.buttons then
+			Hover(row.control.buttons[1], function() return row.Tip(1) end)
+			Hover(row.control.buttons[2], function() return row.Tip(2) end)
+		else
+			Hover(row.control, function() return row.Tip() end)
+		end
+		rows[def.key] = row
+		return row
+	end
+
+	-- A card: its title, its switch (page 1) and its rows, laid out by Lay.
+	local function Card(page, title, switchKey)
+		local card = CreateFrame("Frame", nil, page, BackdropTemplateMixin and "BackdropTemplate")
+		card:SetWidth(CW)
+		Flat(card, RAISED, EDGE)
+		card:EnableMouse(true)
+		card.title = Text(card, "GameFontNormalLarge", L[title], GOLD)
+		card.title:SetPoint("TOPLEFT", 12, -12)
+		card.title:SetWordWrap(false)
+		card.title:SetWidth(CW - 24 - (switchKey and 40 or 0))
+		if switchKey then
+			card.switch = Switch(card, function(on) Change(switchKey, on) end)
+			card.switch:SetPoint("TOPRIGHT", -12, -12)
+			card.switchKey = switchKey
+		end
+		card.rows = {}
+		return card
+	end
+	-- The rows one under another, each as tall as it needs now (a line
+	-- shown or not); the cards of a page all as tall as the tallest.
+	local function Lay(cards)
+		local tallest = 0
+		for _, card in ipairs(cards) do
+			local y = 42
+			for _, row in ipairs(card.rows) do
+				row:ClearAllPoints()
+				row:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -y)
+				local h = row.def.pick and 48 or 22
+				local text = row.line:GetText()
+				if text and text ~= "" then
+					row.line:ClearAllPoints()
+					row.line:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
+					row.line:Show()
+					h = math.max(h, 3 + math.ceil(row.name:GetStringHeight()) + 3
+						+ math.ceil(row.line:GetStringHeight()) + 2)
+				else
+					row.line:Hide()
+				end
+				row:SetHeight(h)
+				y = y + h + 10
+			end
+			tallest = math.max(tallest, y + 4)
+		end
+		for _, card in ipairs(cards) do card:SetHeight(tallest) end
+		return tallest
+	end
+
+	-- Every switch as the state has it: greyed under a card that's off, the
+	-- Shoulder Cam greyed with the gamepad UI on (the game keeps the
+	-- character centered); the play buttons' colors; the window's height.
+	function Refresh()
+		if not UI.window then return end
+		local pad = PadUI()
+		local function Set(key, value, usable)
+			local row = rows[key]
+			if row then row.control:Set(value, usable) end
+		end
+		Set("fade", S.fade, S.iface)
+		Set("layout", S.layout, S.iface)
+		Set("shoulder", S.shoulder, S.cams and not pad)
+		Set("auto", S.auto, S.cams)
+		Set("tint", S.tint, S.atmo)
+		Set("letterbox", S.letterbox, S.atmo)
+		for _, v in ipairs(VISION_ROWS) do Set(v.key, S.vis[v.key], true) end
+		for _, card in ipairs(UI.cards1) do
+			if card.switch then card.switch:Set(S[card.switchKey], true) end
+		end
+		local shoulder = rows.shoulder
+		if shoulder then
+			shoulder.line:SetText(pad and L[GAMEPAD_LINE] or "")
+			Color(shoulder.name, pad and DIM or WHITE)
+		end
+		for _, row in pairs(rows) do
+			if row.play then row.play:Update() end
+		end
+		local h1, h2 = Lay(UI.cards1), Lay(UI.cards2)
+		UI.pages[1].height, UI.pages[2].height = UI.top + h1 + UI.bottom, UI.top + h2 + UI.bottom
+		UI.window:SetHeight(UI.pages[UI.page or 1].height)
+	end
+
+	-- The controller (Forever's gamepad UI): the window joins it as it shows
+	-- and leaves it as it hides, out of combat (rule forever.gamepad.addon-frameshown;
+	-- hidden alone, the manager kept it listed with the UI still focused).
+	local padIn, padLeave
+	local padFrame = CreateFrame("Frame")
+	local function Manager() return _G.GamepadMode and _G.GamepadMode.FrameControlsManager end
+	local function PadJoin()
+		if padIn or InCombatLockdown() or not PadUI() then return end
+		local m = Manager()
+		if not (m and m.FrameShown) then return end
+		local ok, err = pcall(m.FrameShown, m, UI.window)
+		padIn = ok
+		ns.Log("state", "welcome: handed to the controller " .. (ok and "ok" or tostring(err)))
+	end
+	local function PadLeave()
+		if not padIn then return end
+		if InCombatLockdown() then
+			padLeave = true
+			padFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+			return
+		end
+		local m = Manager()
+		if m and m.FrameHidden then pcall(m.FrameHidden, m, UI.window) end
+		padIn, padLeave = false, false
+	end
+	padFrame:SetScript("OnEvent", function(self)
+		self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+		if padLeave and UI.window and not UI.window:IsShown() then PadLeave() end
+	end)
+
+	-- The notice at the top of the screen while a demo plays: its name and
+	-- Stop. Not a child of UIParent: the Fading UI demo fades all of that.
+	local function UpdatePlaying()
+		local key = ns.ShowMeNow and ns.ShowMeNow()
+		local name
+		for _, row in pairs(rows) do
+			if key and row.def.demo == key then name = L[row.def.label] end
+			if row.play then row.play:Update() end
+		end
+		if not (name and UI.window and UI.window:IsShown()) then
+			if UI.notice then UI.notice:Hide() end
+			return
+		end
+		local n = UI.notice
+		if not n then
+			n = CreateFrame("Frame", nil, nil, BackdropTemplateMixin and "BackdropTemplate")
+			n:SetFrameStrata("FULLSCREEN_DIALOG")
+			n:SetPoint("TOP", UIParent, "TOP", 0, -60)
+			Flat(n, BG, GOLD)
+			n.title = Text(n, "GameFontNormal", "", WHITE)
+			n.title:SetPoint("LEFT", 14, 0)
+			n.stop = FlatButton(n, L["Stop"], "box", function() ns.StopShowMe() end)
+			n.stop:SetSize(72, 24)
+			n.stop:SetPoint("RIGHT", -10, 0)
+			UI.notice = n
+		end
+		n:SetScale(UIParent:GetEffectiveScale())
+		n.title:SetText(L["Playing %s"]:format("|cffffd100" .. name .. "|r"))
+		n:SetSize(n.title:GetStringWidth() + 14 + 12 + 72 + 10, 40)
+		n:Show()
+	end
+
+	local function ShowPage(n)
+		UI.page = n
+		for i, page in ipairs(UI.pages) do page:SetShown(i == n) end
+		UI.title:SetText(L[n == 1 and "Welcome to Cinematic" or "Visions"])
+		UI.sub:SetText(L[n == 1 and "Pick what you want. You can change any of it later." or
+			"Helpers that show up only when you need them."])
+		UI.primary:SetLabel(L[n == 1 and "Next" or "Done"])
+		UI.off:SetShown(n == 1)
+		UI.off:SetLabel(ns.db.enabled and L["Turn off"] or L["Turn on"])
+		UI.back:SetShown(n > 1)
+		SayPage()
+		Refresh()
+		-- (The controller's cursor onto this page: handed over again.)
+		if padIn and not InCombatLockdown() then
+			local m = Manager()
+			if m and m.FrameHidden then pcall(m.FrameHidden, m, UI.window) end
+			padIn = false
+			PadJoin()
+		end
+	end
+
+	-- Closed: what's shown is kept. Parts with nothing on are left out from
+	-- the next login (no reload asked); one brought back asks to reload.
+	local afterClose2
+	local function Part(part, want)
+		if not (ns.MODULE_KEYS and ns.MODULE_KEYS[part] and ns.SetModuleWanted) then return false end
+		if ns.ModuleWanted(part) ~= want then ns.SetModuleWanted(part, want) end
+		return want and not ns.ModuleLoaded(part)
+	end
+	-- (The Shoulder Cam's own words, ShoulderCam.lua's: its experimental setting.)
+	local function AskShoulder()
+		StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER = {
+			text = L["The Shoulder Cam uses one of Blizzard's experimental camera settings. The game would " ..
+				"warn about it every time you log in, so Cinematic keeps that warning away while the Shoulder " ..
+				"Cam is on. If the camera ever acts up, turn the Shoulder Cam off and your own camera " ..
+				"settings come back."],
+			button1 = L["Agree"], button2 = _G.CANCEL or L["Cancel"],
+			OnAccept = function()
+				if InCombatLockdown() then ns.ProfileSwitchBlocked() return end
+				ns.db.shoulderCamNoticed = true
+				if ns.ShoulderCamAgree then ns.ShoulderCamAgree() end
+				Ensure()
+				ns.db.shoulderCam = true
+				Commit()
+				ApplyLayout()
+				ns.Log("state", "welcome: Shoulder Cam agreed and on")
+			end,
+			OnCancel = function() ns.Log("state", "welcome: Shoulder Cam not agreed, stays off") end,
+			timeout = 0, whileDead = true, hideOnEscape = true,
+		}
+		ns.ShowPopup("CINEMATIC_WELCOME_SHOULDER")
+	end
+	local function OnClose()
+		if ns.StopShowMe then ns.StopShowMe() end
+		if UI.notice then UI.notice:Hide() end
+		PadLeave()
+		local any = false
+		for _, v in ipairs(VISION_ROWS) do
+			if S.vis[v.key] and rows[v.key] then any = true end
+		end
+		local reload = Part("visions", any)
+		reload = Part("cameras", S.cams) or reload
+		reload = Part("atmosphere", S.atmo) or reload
+		ns.Log("state", ("welcome closed: visions %s, cameras %s, atmosphere %s, reload %s"):format(
+			tostring(any), tostring(S.cams), tostring(S.atmo), tostring(reload)))
+		if S.shoulderAsk and S.cams and not Agreed() then AskShoulder() end
+		if reload and ns.AskModulesReload then ns.AskModulesReload() end
+		if not ns.db.enabled then
+			ns.Print(L["turned off. /cine welcome brings this window back."])
+		else
+			ns.Print(L["your setup is in your profile %s. /cine welcome brings this window back."]
+				:format(ns.ProfileLabel(ns.ActiveProfile())))
+		end
+		if afterClose2 then
+			local fn = afterClose2
+			afterClose2 = nil
+			C_Timer.After(0.2, fn)
+		end
+	end
+
+	-- A new player's start: "My setup" from the defaults, page 1 on but the
+	-- Shoulder Cam, Auto Cams on Sometimes, every Vision off, Quality of Life
+	-- left out from the next login. (The game settings line is in the text
+	-- box: no box about it first.)
+	local function StartNewPlayer()
+		local db = ns.db
+		db.gameSettingsNoticeSeen = true
+		local name, n = OWN, 1
+		while ns.ProfileExists(name) do
+			n = n + 1
+			name = OWN .. " " .. n
+		end
+		db.profiles[name] = {}
+		db.profileNotes[name] = L["Made in the welcome window."]
+		db.profileIcons[name] = ns.UnusedProfileIcon()
+		if not ns.SetProfile(name) then
+			db.profiles[name], db.profileNotes[name], db.profileIcons[name] = nil, nil, nil
+			return false
+		end
+		for _, v in ipairs(VISION_ROWS) do db[v.setting] = false end
+		db.shoulderCam = false
+		ns.ApplyPart("camera", "lite")
+		if ns.SetModuleWanted then ns.SetModuleWanted("qol", false) end
+		ns.Log("state", "welcome: a new player's start on " .. name)
+		return true
+	end
+
+	local ROWS1 = {
+		{ title = "Interface", switch = "iface", tip = "Auto-hide UI: your UI fades away between fights and comes " ..
+			"back when you need it: a fight, a quest, a look with the mouse.", rows = {
+			{ key = "fade", label = "Auto-hide UI", demo = "fadeUI",
+				tip = "Your UI fades away between fights and comes back when you need it.",
+				pick = { { value = "fade", label = "Fade only",
+					tip = "Just the fading: your frames and bars fade and come back. Nameplates, tooltips, chat, " ..
+						"the minimap and the rest keep the game's own ways." },
+					{ value = "full", label = "Full",
+						tip = "The fading, and Cinematic looks after your nameplates, tooltips, chat, minimap, buffs " ..
+							"and quest tracker too: each shows when it matters." } } },
+			{ key = "layout", label = "Layout", layout = true,
+				tip = "Where your action bars, menus and frames sit.",
+				pick = { { value = "default", label = "Default",
+					tip = "Your Edit Mode layout stays as it is. With the Shoulder Cam, your personal resource " ..
+						"display comes on and up in fights." },
+					{ value = "cine", label = "Cinematic",
+						tip = "Cinematic's own Edit Mode layout: action bars centered along the bottom, menus in " ..
+							"the corner. With the Shoulder Cam, your resources sit under you and slide along with you." } } },
+		} },
+		{ title = "Cameras", switch = "cams", part = "cameras", tip = "Cinematic's cameras take over the view at " ..
+			"quiet moments.", rows = {
+			{ key = "shoulder", label = "Shoulder Cam", demo = "shoulder",
+				tip = "The camera sits over your shoulder, with you to one side of the screen. It uses one of " ..
+					"Blizzard's experimental camera settings: you're asked to agree as this window closes." },
+			{ key = "auto", label = "Auto Cams", demo = "camera",
+				tip = "The camera moves on its own on flights, when you go AFK, for your Hearthstone, at cozy " ..
+					"moments and when you die. How often: the Cameras settings." },
+		} },
+		{ title = "Atmosphere", switch = "atmo", part = "atmosphere", tip = "Screen effects that set the mood.", rows = {
+			{ key = "tint", label = "Tint", demo = "tint",
+				tip = "The world's colors shift with the time of day and the zone, with darker edges and weather to " ..
+					"match." },
+			{ key = "letterbox", label = "Letterbox", demo = "bars",
+				tip = "Black bars at the top and bottom of the screen, like in a movie." },
+		} },
+	}
+	local OFF_LINE = "Off: not even loaded from your next login."
+
+	-- Page 1's cards, then page 2's.
+	local function BuildCards()
+		for i, info in ipairs(ROWS1) do
+			local card = Card(UI.pages[1], info.title, info.switch)
+			card:SetPoint("TOPLEFT", (i - 1) * (CW + GAP), 0)
+			local title = L[info.title]
+			Hover(card, function()
+				return Titled(title, L[info.tip] .. ((info.part and not S[info.switch]) and ("  " .. L[OFF_LINE]) or ""))
+			end)
+			Hover(card.switch, function()
+				return Titled(title, L[info.tip] .. (info.part and ("  " .. L[OFF_LINE]) or ""))
+			end)
+			for _, def in ipairs(info.rows) do
+				if not (def.layout and not HasLayout()) then
+					local row = Row(card, def)
+					function row.Tip(which)
+						local choice = which and def.pick and def.pick[which]
+						if choice then return Titled(L[def.label] .. ": " .. L[choice.label], L[choice.tip]) end
+						if def.key == "shoulder" and PadUI() then return Titled(L[def.label], L[GAMEPAD_LINE]) end
+						return Titled(L[def.label], L[def.tip])
+					end
+					card.rows[#card.rows + 1] = row
+				end
+			end
+			UI.cards1[i] = card
+		end
+		for i, title in ipairs(VISION_CARDS) do
+			local card = Card(UI.pages[2], title)
+			card:SetPoint("TOPLEFT", (i - 1) * (CW + GAP), 0)
+			for _, v in ipairs(VISION_ROWS) do
+				if v.card == i and not (v.needsRoll and not ns.hasRollWindow) then
+					local row = Row(card, v)
+					row.line:SetText(L[v.line])
+					function row.Tip() return Titled(L[v.label], L[v.tip]) end
+					card.rows[#card.rows + 1] = row
+				end
+			end
+			UI.cards2[i] = card
+		end
+	end
+	-- The text box (as tall as the longest words it can show, in this
+	-- language), then the footer.
+	local function BuildFooter(window)
+		local box = CreateFrame("Frame", nil, window, BackdropTemplateMixin and "BackdropTemplate")
+		box:SetPoint("BOTTOMLEFT", PAD, PAD + 30 + 14)
+		box:SetPoint("BOTTOMRIGHT", -PAD, PAD + 30 + 14)
+		Flat(box, BG)
+		UI.box = box
+		UI.about = Text(box, "GameFontHighlightSmall", "", SOFT, W - 2 * PAD - 24)
+		UI.about:SetPoint("TOPLEFT", 12, -10)
+		UI.about:SetSpacing(2)
+		local tallest = 0
+		local function Measure(text)
+			UI.about:SetText(text)
+			tallest = math.max(tallest, UI.about:GetStringHeight())
+		end
+		Measure(L[DEFAULT_TEXT[1]] .. "\n" .. L[GAME_SETTINGS])
+		Measure(L[DEFAULT_TEXT[2]])
+		Measure(Titled(L["Shoulder Cam"], L[GAMEPAD_LINE]))
+		for _, info in ipairs(ROWS1) do
+			Measure(Titled(L[info.title], L[info.tip] .. "  " .. L[OFF_LINE]))
+			for _, def in ipairs(info.rows) do
+				Measure(Titled(L[def.label], L[def.tip]))
+				for _, choice in ipairs(def.pick or {}) do
+					Measure(Titled(L[def.label] .. ": " .. L[choice.label], L[choice.tip]))
+				end
+			end
+		end
+		for _, v in ipairs(VISION_ROWS) do Measure(Titled(L[v.label], L[v.tip])) end
+		local boxH = math.max(48, math.ceil(tallest) + 20)
+		box:SetHeight(boxH)
+		UI.bottom = 14 + boxH + 14 + 30 + PAD
+		UI.primary = FlatButton(window, L["Next"], "main", function()
+			if UI.page == 1 then ShowPage(2) else window:Hide() end
+		end)
+		UI.primary:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+		UI.off = FlatButton(window, L["Turn off"], nil, function()
+			local on = not ns.db.enabled
+			ns.SetEnabled(on)
+			UI.off:SetLabel(on and L["Turn off"] or L["Turn on"])
+		end)
+		UI.off:SetPoint("BOTTOMLEFT", PAD - 3, PAD + 5)
+		UI.back = FlatButton(window, L["< Back"], nil, function() ShowPage(1) end)
+		UI.back:SetPoint("BOTTOMLEFT", PAD - 3, PAD + 5)
+	end
+
+	local function Build()
+		local window = CreateFrame("Frame", "CinematicWelcome", UIParent, BackdropTemplateMixin and "BackdropTemplate")
+		UI.window = window
+		window:SetWidth(W)
+		window:SetPoint("CENTER", 0, 60)
+		-- (HIGH, under the game's boxes: a box opens over it and it stays put.)
+		window:SetFrameStrata("HIGH")
+		window:SetToplevel(true)
+		window:SetClampedToScreen(true)
+		window:EnableMouse(true)
+		window:SetMovable(true)
+		window:RegisterForDrag("LeftButton")
+		window:SetScript("OnDragStart", window.StartMoving)
+		window:SetScript("OnDragStop", window.StopMovingOrSizing)
+		Flat(window, { BG[1], BG[2], BG[3], 0.97 })
+		tinsert(UISpecialFrames, "CinematicWelcome") -- Escape closes it, as the X does
+		CloseX(window):SetPoint("TOPRIGHT", -8, -8)
+		UI.title = Text(window, "GameFontNormalHuge", "", GOLD)
+		UI.title:SetPoint("TOPLEFT", PAD, -PAD)
+		UI.sub = Text(window, "GameFontHighlight", "", SOFT)
+		UI.sub:SetPoint("TOPLEFT", UI.title, "BOTTOMLEFT", 0, -6)
+		UI.top = PAD + 56
+		UI.pages, UI.cards1, UI.cards2 = {}, {}, {}
+		for i = 1, 2 do
+			local page = CreateFrame("Frame", nil, window)
+			page:SetPoint("TOPLEFT", PAD, -UI.top)
+			page:SetPoint("TOPRIGHT", -PAD, -UI.top)
+			page:SetHeight(1)
+			UI.pages[i] = page
+		end
+		BuildCards()
+		BuildFooter(window)
+		window:SetScript("OnHide", OnClose)
+		if ns.ShowMeListen then ns.ShowMeListen(function() if window:IsShown() then UpdatePlaying() end end) end
+		-- (A fight greys the play buttons; its end brings them back.)
+		window:RegisterEvent("PLAYER_REGEN_DISABLED")
+		window:RegisterEvent("PLAYER_REGEN_ENABLED")
+		window:SetScript("OnEvent", function() if window:IsShown() then Refresh() end end)
+	end
+
+	local showAfterFight = CreateFrame("Frame")
+	showAfterFight:SetScript("OnEvent", function(self)
+		self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+		ns.ShowWelcome()
+	end)
+	function ns.ShowWelcome()
+		-- (Not in a fight: a new player's start switches profiles; after it.)
+		if InCombatLockdown() then
+			showAfterFight:RegisterEvent("PLAYER_REGEN_ENABLED")
+			return
+		end
+		if not ns.ProfileChosen() and not StartNewPlayer() then return end
+		if not UI.window then Build() end
+		Read()
+		UI.window:Show()
+		ShowPage(1)
+		PadJoin()
+	end
+	function ns.AfterWelcome(fn)
+		if not (UI.window and UI.window:IsShown()) then return false end
+		afterClose2 = fn
+		return true
+	end
+	function ns.WelcomeCards() return {} end
+	-- (For the tests: the rows by key, the state, the pages.)
+	ns.WelcomeForever = {
+		Rows = function() return rows end,
+		State = function() return S end,
+		Window = function() return UI.window end,
+		Cards = function(page) return page == 2 and UI.cards2 or UI.cards1 end,
+		Page = function() return UI.page end,
+		ShowPage = function(n) ShowPage(n) end,
+		About = function() return UI.about, UI.box end,
+		Buttons = function() return UI.primary, UI.back, UI.off end,
+		PadIn = function() return padIn end,
+		Notice = function() return UI.notice end,
+		Visions = VISION_ROWS,
+	}
+end end

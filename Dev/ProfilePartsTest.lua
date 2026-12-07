@@ -348,6 +348,7 @@ ns.TestKit.Define({
 	key = "profilePartsTest",
 	title = "Profiles leave out Visions, Cameras and Style",
 	about = "Auto-Hide UI leaves Visions + Cameras out, Balanced loads them: two clicks on Reload UI",
+	needs = "Retail",
 	settings = { "fadeUI" },
 	context = function()
 		local each = {}
@@ -387,6 +388,9 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "ready", title = "all loaded to start", run = function(r)
+			-- (WoW Forever's welcome window has no profile cards since 2026-12-07:
+			-- Dev/WelcomeWinTest.lua tests its leaving parts out.)
+			r:Require(ns.isRetail, "retail: Forever's welcome window has no profile cards (welcomewin tests it)")
 			r:Keep("profile", ns.ActiveProfile())
 			r:Keep("shoulderNoticed", ns.db.shoulderCamNoticed or false)
 			for _, part in ipairs(PARTS) do r:Keep("wanted:" .. part, ns.ModuleWanted(part)) end

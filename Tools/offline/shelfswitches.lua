@@ -1,5 +1,5 @@
 -- The welcome window's See all shelf: every feature has an on/off switch
--- (the user's rule, 2026-11-22). On the stand-in, both clients: the window
+-- (the user's rule, 2026-11-22). On the stand-in, retail (Forever has no shelf): the window
 -- opened, the shelf's tiles and Also in links read; every tile that can play
 -- has a switch (ns.ShowMeCanSwitch), and each switch flips its feature over
 -- and back (ns.ShowMeSwitch, then ns.ShowMeUnswitch: as it was); Fight
@@ -25,7 +25,7 @@ local function FindRow(frame, depth)
 	end
 end
 
-for _, client in ipairs({ "forever", "retail" }) do
+for _, client in ipairs({ "retail" }) do -- (Forever: no shelf or profile cards since 2026-12-07: welcomeforever.lua)
 	print("== " .. client)
 	local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 	C_EditMode = C_EditMode or {}
