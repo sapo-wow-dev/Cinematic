@@ -278,5 +278,21 @@ Check(ns.IsCombatShowOn("rep") == true and ns.IsCombatShowOn("xp") == false, "se
 local repRow = rows.rep
 Check(repRow.page == "interface", "rep row in the Menus & Info section", repRow.page)
 
+-- 9 Hover (user 2026-12-07, "i cant mouseover my xp bar"): the mouse on a
+-- slot's bar counts as on its stand-in, the frame Cinematic fades. The bar is
+-- the slot's child, not the stand-in's: IsInside never reached the stand-in,
+-- so the faded bar never came up under the mouse.
+main.ApplyPendingBarToShow = main.ApplyPendingBarToShow or function() end
+wow.Fire("PLAYER_ENTERING_WORLD")
+local standIn1 = _G[MAIN]
+Check(ns.hoverStandIn and ns.hoverStandIn[main] == standIn1, "hover: the main slot counts as its stand-in's")
+rawset(_G, "GetMouseFoci", function() return { bar1 } end)
+rawset(_G, "GetMouseFocus", function() return bar1 end)
+standIn1:Show()
+standIn1.IsVisible = function() return true end
+standIn1.IsMouseOver = function() return true end
+Check(ns.IsEntryHovered({ frame = standIn1, name = MAIN, group = "bars", alpha = 0 }) == true,
+	"hover: the mouse on the XP bar brings its faded stand-in up")
+
 print(failed == 0 and "ALL PASS" or ("FAILED " .. failed))
 os.exit(failed == 0 and 0 or 1)

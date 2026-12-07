@@ -356,6 +356,11 @@ local function HookSlots()
 			standIn:ClearAllPoints()
 			standIn:SetAllPoints(container)
 			standIn:SetShown(container:IsShown())
+			-- (The mouse on the slot's bar counts as on the stand-in, the frame
+			-- Cinematic fades: the bar isn't its child, so hovering it never
+			-- brought the faded bar up. Frames.lua's IsInside walks this.)
+			ns.hoverStandIn = ns.hoverStandIn or setmetatable({}, { __mode = "k" })
+			ns.hoverStandIn[container] = standIn
 			container:HookScript("OnShow", function()
 				standIn:Show()
 				SB.ApplyAlpha(i) -- (shown later than load: ours on it as it comes)
