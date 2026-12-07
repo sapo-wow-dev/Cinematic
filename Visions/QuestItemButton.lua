@@ -572,7 +572,8 @@ function ns.RefreshQuestItemButton()
 	end
 	local quest = ns.QuestVisionSetting("questItemButton") and Nearest()
 	-- (Questie's button asked only with it in, its support on. Audit 2026-11-22.)
-	if not quest or (ns.AddonUp("Questie") and ns.QuestieItemButton(quest.itemID)) then
+	if not quest or (ns.AddonUp("Questie") and ns.QuestieItemButton(quest.itemID))
+		or (ns.AddonUp("OneMoreQuest") and ns.OneMoreQuestItemButton(quest.itemID)) then
 		current = nil
 		button:SetAttribute("item", nil)
 		button:Hide()

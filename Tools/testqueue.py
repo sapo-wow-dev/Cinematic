@@ -305,11 +305,18 @@ def tidy(entries):
     return keep, replaced
 
 
-def step_words(steps, words):
+# Kit tests whose words are names, not steps (their Define's mergeArgs: the queue runs them as one): every word
+# queued as given. "addonkit OneMoreQuest" was refused as "not a step", 2026-12-07, though /addon-support queues it so.
+NAMES_TAKEN = {"addonkit"}
+
+
+def step_words(steps, words, test=None):
     """A run's words for a stepped test: (words to queue, the first word that's no step, or None).
     A key written out whole and unique is kept as the key: the game picks a step by its key, and a number moves
     when a session adds a step before it (2026-12-03: run q7d17 queued "tickpace" as 18, a step was added, the
     game ran "turn"). A loop-made key ("row" .. i: the scan sees "row") or one used twice: its number, as before."""
+    if test in NAMES_TAKEN:
+        return list(words), None
     keys = [s.get("key") for s in steps]
     out = []
     for word in words:
@@ -638,6 +645,8 @@ def _selftest(fails, sweep):
         check("a step's key kept as its key (a number moves); a loop-made key as its number; numbers as given",
               words == ["hit", "2", "2", "full"] and bad is None, (words, bad))
         check("a word that's no step: refused", step_words(steps, ["nosuch"])[1] == "nosuch")
+        check("addonkit's words are addon names: kept as given, never refused",
+              step_words(steps, ["OneMoreQuest", "hit"], "addonkit") == (["OneMoreQuest", "hit"], None))
         perf_steps = [{"key": "idlekeepers"}, {"key": "reststill", "exact": True}, {"key": "chathover"}]
         check("perf reststill blocked by key, by number and by full; other steps and tests not",
               blocked_problem("perf", ["reststill", "chathover"], perf_steps)
@@ -894,7 +903,7 @@ def main():
         if why:
             print("testqueue: not queued, a hands-off --needs: " + why)
             return 1
-        fixed, bad = step_words(info.get("steps") or [], o.args)
+        fixed, bad = step_words(info.get("steps") or [], o.args, o.test)
         if bad:
             print("not a step of %s: %r. Its steps: %s" % (o.test, bad,
                   ", ".join("%d %s" % (i + 1, s.get("key")) for i, s in enumerate(info.get("steps") or []))))

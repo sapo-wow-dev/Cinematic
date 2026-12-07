@@ -1,0 +1,21 @@
+# OneMoreQuest's named frames that Support/OneMoreQuest.lua doesn't name,
+# each with why it needs no line there (Tools/addon-check.py check 3). A new
+# frame of its that's in neither = a MISS: decide it. One per line: name or
+# glob (*), a space, why. Checked against v0.21.0, 2026-12-07 (addon-check).
+
+# On screen, covered through a frame that is faded.
+OneMoreQuestTrackerResize inside OneMoreQuestTracker (Quest tracker row): its resize mode's frame
+
+# Invisible: never drawn.
+OneMoreQuestLogKey a binding click target on UIParent, no art (Log/Window.lua:1365)
+OneMoreQuestPad* gamepad binding click targets, always hidden (Gamepad/GamepadButtons.lua:175)
+OneMoreQuestTrackerPad* gamepad binding click targets, always hidden
+OneMoreQuestMenuPad* gamepad binding click targets, always hidden
+OneMoreQuestMapPad* gamepad binding click targets, always hidden
+
+# Opened by a click (windows, search boxes inside them): left as they are.
+OneMoreQuestLogSearch its quest window's search box
+OneMoreQuestAvailableSearch its quest window's search box
+OneMoreQuestJournalSearch its chronicle's search box (in its quest window)
+OneMoreQuestLogList its quest window's list
+OneMoreQuestLogDetail its quest window's page

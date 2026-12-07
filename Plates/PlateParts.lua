@@ -2334,8 +2334,11 @@ function RefreshQuestIcon(plate)
 	local stay = questie and ns.Setting("questieMoveIcons") == false
 	-- (EnhanceQoL's quest "!": held while Addon Support moves it. See ns.EQoLMark.)
 	local eqol = not personal and ns.eqolMarks and ns.EQoLMark(plate)
+	-- (OneMoreQuest's lines on the plate, its Addon Conflicts row picked
+	-- theirs: Support/OneMoreQuest.lua. Only with it in.)
 	if level > 0 and (not (unit and ns.IsQuestMob(unit)) or GameIconShows(plate, unit)
-		or (questieUp and ns.QuestieMarks(unit))) then
+		or (questieUp and ns.QuestieMarks(unit))
+		or (ns.OneMoreQuestMarks and ns.AddonUp("OneMoreQuest") and ns.OneMoreQuestMarks(unit))) then
 		level = 0
 	end
 	if level <= 0 and (not questie or stay) and not eqol then

@@ -59,6 +59,7 @@ Support\BigWigs.lua
 Support\Questie.lua
 Support\RestedXP.lua
 Support\Guidelime.lua
+Support\OneMoreQuest.lua
 Support\BattleTextForever.lua
 Support\MikScrollingBattleText.lua
 Support\ClassicUIForever.lua
@@ -419,6 +420,7 @@ Dev\FlareUISupportTest.lua
 Dev\QuestieSupportTest.lua
 Dev\GlassSupportTest.lua
 Dev\GuidelimeSupportTest.lua
+Dev\OneMoreQuestSupportTest.lua
 Dev\BattleTextForeverSupportTest.lua
 Dev\DaylightUISupportTest.lua
 Dev\EllesmereUISupportTest.lua

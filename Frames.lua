@@ -9597,6 +9597,9 @@ do
 		end
 		return nil
 	end
+	-- (Dev support tests, Dev/OneMoreQuestSupportTest.lua: that quest revealed
+	-- as its progress would, for another addon's tracker in the game's place.)
+	function ns.TestQuestReveal(questID) Reveal("questRevealOnProgress", questID) end
 	-- (The same test: whether the quest focus is on now, and how far the
 	-- others have faded.)
 	function ns.PerfQuestFocusState() return focus.on, focus.othersAlpha end

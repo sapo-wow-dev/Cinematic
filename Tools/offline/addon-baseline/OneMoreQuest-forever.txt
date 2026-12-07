@@ -1,0 +1,36 @@
+# version 0.21.0
+EnableMouse(false or a variable) in OneMoreQuest/Gamepad/GamepadLook.lua
+EnableMouse(false or a variable) in OneMoreQuest/Log/PicturePreload.lua
+EnableMouse(false or a variable) in OneMoreQuest/Log/TabRow.lua
+EnableMouse(false or a variable) in OneMoreQuest/Map/Marks/Pills.lua
+EnableMouse(false or a variable) in OneMoreQuest/Tracker/TrackerFrame.lua
+EnableMouse(false or a variable) in OneMoreQuest/UI/Widgets.lua
+frame OneMoreQuestAvailableSearch
+frame OneMoreQuestDiagram
+frame OneMoreQuestDropWindow
+frame OneMoreQuestGamepadMenu
+frame OneMoreQuestHintLadder
+frame OneMoreQuestItemButton
+frame OneMoreQuestItemButton*
+frame OneMoreQuestJournalSearch
+frame OneMoreQuestLog
+frame OneMoreQuestLogKey
+frame OneMoreQuestLogSearch
+frame OneMoreQuestReport
+frame OneMoreQuestSettings
+frame OneMoreQuestTracker
+frame OneMoreQuestTrackerResize
+hooks BattlefieldMapFrame:OnCanvasScaleChanged
+hooks BattlefieldMapFrame:OnMapChanged
+hooks GetQuestReward
+hooks Minimap_OnUpdate
+hooks TakeTaxiNode
+hooks ToggleQuestLog
+hooks UpdateUIPanelPositions
+hooks WorldMapFrame:AcquirePin
+hooks WorldMapFrame:ClickHoveredPins
+hooks WorldMapFrame:OnCanvasScaleChanged
+hooks WorldMapFrame:OnMapChanged
+hooks WorldMapFrame:SetDisplayState
+sets CVar questLogOpen
+sets CVar questPOI

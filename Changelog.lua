@@ -11,6 +11,10 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-07", page = "Advanced Frames", client = "forever", title = "OneMoreQuest support",
+		text = "OneMoreQuest's quest tracker and quest item buttons fade with the Quest tracker row, and Show just " ..
+			"that quest works on its tracker. An Addon Conflicts row picks its quest marks on nameplates, Quest " ..
+			"Vision's, or both." },
 	{ date = "2026-12-06", page = "Info bars", title = "XP and reputation bars apart",
 		text = "The XP and reputation bars now hide and show on rows of their own, and can pop up for a few " ..
 			"seconds each time they fill another few percent (you pick the step)." },

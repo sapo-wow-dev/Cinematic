@@ -1353,7 +1353,9 @@ local function QuestUnit(unit)
 	-- (Questie's too: it knows the mobs that drop a quest's items.)
 	-- (Read afresh: asked once per new unit, and a kept no can be stale. 2026-12-03)
 	return (ns.IsQuestMob ~= nil and ns.IsQuestMob(unit, true))
-		or (ns.QuestieObjectiveMob ~= nil and ns.AddonUp("Questie") and ns.QuestieObjectiveMob(unit)) or false
+		or (ns.QuestieObjectiveMob ~= nil and ns.AddonUp("Questie") and ns.QuestieObjectiveMob(unit))
+		or (ns.OneMoreQuestObjectiveMob ~= nil and ns.AddonUp("OneMoreQuest") and ns.OneMoreQuestObjectiveMob(unit))
+		or false
 end
 -- Whether two unit tokens are the same unit: false when it can't be read.
 local function IsUnit(a, b)
