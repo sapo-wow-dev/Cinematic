@@ -96,6 +96,9 @@ local DEFAULTS = {
 	-- The Weather page's Enable Page (2026-11-23: its own icon, out of General),
 	-- and its Style tab's: your color per weather and how fast it blends.
 	weatherPage = true,
+	-- The Screen Effects page's Enable Page (2026-12-06: its own icon, out of
+	-- General): off, no vignette, glow or haze; their rows keep their settings.
+	screenEffectsPage = true,
 	weatherStyle = true,
 	weatherPreviewKind = "Rain", -- (the weather its Preview shows: Rain, Snow or Sandstorm)
 	weatherBlendTime = 8,
@@ -1818,7 +1821,7 @@ for page, keys in pairs({
 	visionsAll = { "handleHealVision", "damageVision", "lowHealth", "questVision", "rollWindow", "duelPlates",
 		"deathScreen", "teleportVision", "emoteVision", "cards", "windGuide",
 		"handleRangeHint" }, -- (Range Vision, 2026-12-02: Visions/RangeHint.lua)
-	visualEffects = { "letterboxPage", "tintPage", "weatherPage", "graphicsPlus", "musicInCinematic" }, -- (the Atmosphere hub's pages' switches)
+	visualEffects = { "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic" }, -- (the Atmosphere hub's pages' switches)
 	-- Style > General's Enable Style: the Style hub's pages' switches.
 	-- (Not Name Style since 2026-12-06: its own feature, a tab on the Names icon,
 	-- so under the Names switch below. Fix card Tools/audits/2026-12-06-name-style-own-feature.md.)
@@ -1964,8 +1967,8 @@ ns.ModuleLeftOut("qol", function()
 	end
 end)
 ns.ModuleLeftOut("atmosphere", function()
-	for _, key in ipairs({ "visualEffects", "letterboxPage", "tintPage", "weatherPage", "graphicsPlus", "musicInCinematic",
-		"letterboxStyle", "tintStyle", "weatherStyle", "depthOfField" }) do
+	for _, key in ipairs({ "visualEffects", "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus",
+		"musicInCinematic", "letterboxStyle", "tintStyle", "weatherStyle", "depthOfField" }) do
 		LEFT_OUT[key] = true
 	end
 end)
@@ -4463,7 +4466,9 @@ ns.OUTSIDE_SHARED = { inn = "outsideCineTint", frost = "outsideCineWeather", rai
 -- the Weather page's four (frostPage... don't exist, so the page off left
 -- them wanted, release review 2026-11-23).
 local EFFECT_PAGE = { frost = "weatherPage", rainlens = "weatherPage", lightning = "weatherPage",
-	density = "weatherPage" }
+	density = "weatherPage",
+	-- (The Screen Effects page's three, 2026-12-06: its Enable Page.)
+	vignette = "screenEffectsPage", inn = "screenEffectsPage", haze = "screenEffectsPage" }
 -- Allow outside CineMode's tick for each (CineMode page; off: CineMode only).
 local OUTSIDE_EFFECT = { letterbox = "outsideCineLetterbox", tint = "outsideCineTint",
 	vignette = "outsideCineVignette", weather = "outsideCineWeather" }

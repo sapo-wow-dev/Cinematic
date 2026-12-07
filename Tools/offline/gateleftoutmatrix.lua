@@ -19,7 +19,8 @@ local CASES = {
 	{ "visions", "emoteVision" }, { "visions", "cards" }, { "visions", "deathScreen" },
 	{ "cameras", "cameraModes" }, { "cameras", "shoulderCam" },
 	{ "style", "styleGeneral" },
-	{ "atmosphere", "visualEffects" }, { "atmosphere", "tintPage" }, { "atmosphere", "tintStyle" },
+	{ "atmosphere", "visualEffects" }, { "atmosphere", "tintPage" }, { "atmosphere", "screenEffectsPage" },
+	{ "atmosphere", "tintStyle" },
 	{ "atmosphere", "letterboxStyle" }, { "atmosphere", "weatherStyle" },
 	{ "all", "cycle:Setting" }, { "all", "cycle:PageSetting" }, { "all", "cycle:MasterOff" },
 }

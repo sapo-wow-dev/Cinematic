@@ -4102,6 +4102,8 @@ do
 			{ "Letterbox", "Interface\\Icons\\Spell_Shadow_ShadesOfDarkness", section = "Visuals" },
 			-- (Weather: its own icon since 2026-11-23, out of General; its Style tab the Style hub's.)
 			{ "Weather", "Interface\\Icons\\Spell_Frost_IceStorm", section = "Visuals" },
+			-- (Screen Effects: its own icon since 2026-12-06, out of General.)
+			{ "Screen Effects", "Interface\\Icons\\Spell_Shadow_DetectInvisibility", section = "Visuals" },
 			{ "Graphics+", "Interface\\Icons\\INV_Misc_Gem_Pearl_04", label = "Graphics Boost", section = "Visuals" },
 			{ "Audio", "Interface\\Icons\\INV_Misc_Drum_01", section = "Audio" },
 		} },
@@ -8566,7 +8568,7 @@ local function CreateEffectsPanel()
 	end
 
 	local subtitle = PageIntro(content, title,
-		L["How the game world looks in CineMode: vignette, inn glow and depth of field."])
+		L["How the world looks and sounds in CineMode. Each card below opens its page."])
 
 	local master = VisualEffectsSwitch(content, subtitle)
 
@@ -8576,19 +8578,53 @@ local function CreateEffectsPanel()
 	local function MakeBody()
 	-- The hub's other pages as cards under the switch (2026-12-06: ns.HubCards).
 	local cards = ns.HubCards(content, "Atmosphere", "Effects", 600)
-	local above, aboveX = master, 2
 	if cards then
 		-- (2 under the hidden switch, as a stack's first row there: Quality of
 		-- Life's. 12 left a gap the other pages don't have, 2026-12-06.)
 		cards:SetPoint("TOPLEFT", master, "BOTTOMLEFT", 2, -2)
-		above, aboveX = cards, 0
 	end
-	-- Show in: the vignette's row, as the Standard Frames page's
-	-- (GridRows.lua): where and when it shows. A row off everywhere switches
-	-- it off (its own switch follows). (The letterbox's, tint's and, since
-	-- 2026-11-23, the weather's rows: their own pages, LetterboxStyle.lua.)
-	local gridHeader = Header(content, L["Show in"], above, -18)
-	gridHeader:SetPoint("TOPLEFT", above, "BOTTOMLEFT", aboveX, -18)
+	-- (The vignette's, glow's and haze's rows and strengths: the Screen
+	-- Effects icon's page since 2026-12-06, below. Under the cards they
+	-- looked left over, the user.)
+	canvas:SetScript("OnShow", PageShown(function()
+		Refresh()
+		if cards then cards.Refresh() end
+	end, content))
+	end
+	ns.lazyControlSources[#ns.lazyControlSources + 1] = lazyPages.Add(canvas, "Effects", MakeBody)
+	canvas:Hide()
+	-- (Its own name, not "General": Quality of life has a General page. Shown as
+	-- Visual Effects in search, and General on its icon.)
+	RegisterSubpage(canvas, "Effects", L["Visual Effects"])
+end
+
+-- Sub-page: Screen Effects (2026-12-06, out of the hub's General page): the
+-- vignette, inn glow and camera haze, their Show in rows and strengths.
+-- (Made with Atmosphere loaded only: CreateOptionsPanels.)
+local function CreateScreenEffectsPanel()
+	local canvas, content = CreateScrollPage()
+	local title = Label(content, "GameFontNormalLarge", L["Screen Effects"])
+	title:SetPoint("TOPLEFT", 16, -16)
+	local intro = PageIntro(content, title,
+		L["A dark vignette, a warm glow and a soft haze on the screen's edges in CineMode. The rows below set " ..
+		"where and when each shows, the sliders how strong."])
+	-- Its Enable Page (the top line's switch, as the Tint and Weather pages'):
+	-- off, none of the three shows anywhere (Core.lua's EFFECT_PAGE); the
+	-- rows and sliders keep their settings. Its card's dot on General.
+	local switch = PageSwitch(content, "screenEffectsPage", L["Enable Page"],
+		L["When on, the vignette, glow and haze show where their rows say. Turn it off for none of them " ..
+		"anywhere; this page keeps its settings for when you turn it back on."], intro, function()
+			if ns.RefreshTint then ns.RefreshTint() end
+		end)
+
+	-- (Made the first time the page is needed: lazyPages. Not indented a step
+	-- more, as the other pages'.)
+	local function MakeBody()
+	-- Show in: the rows as the Standard Frames page's (GridRows.lua): where
+	-- and when each shows. A row off everywhere switches it off (its own
+	-- switch follows). (The letterbox's, tint's and weather's rows: their own
+	-- pages, LetterboxStyle.lua.)
+	local gridHeader = Stack(switch, "check"):Header(content, L["Show in"])
 	PageIntro(content, gridHeader,
 		L["Pick where and when each effect shows in CineMode."])
 	-- (The Glow's and Haze's rows since 2026-11-23: each slider below sets how
@@ -8611,7 +8647,13 @@ local function CreateEffectsPanel()
 				end }
 		end
 	end
-	local lastGridRow = ns.ShowTable(content, gridHeader, effectRows, L["Visual Effects"])
+	local lastGridRow = ns.ShowTable(content, gridHeader, effectRows, L["Screen Effects"])
+	-- (The Glow's and Haze's switches, their rows': in Show in for Reset page
+	-- and the profile modules, before the next header. effects-in-cameras
+	-- sets depthOfField: ProfileModules.lua.)
+	RecordKey(content, "innGlow")
+	RecordKey(content, "depthOfField")
+	local strongHeader = Header(content, L["How strong"], lastGridRow, -24)
 
 	-- The vignette, inn glow and camera haze: each slider on one line with
 	-- its name, as on Graphics+, the sliders lined up past the longest name
@@ -8652,7 +8694,7 @@ local function CreateEffectsPanel()
 	local kit = ns.lowHealthKit
 
 	-- Vignette
-	local vignetteStrength = InlineSlider(lastGridRow, 24, "vignetteStrength", L["Vignette strength"], 100, 5,
+	local vignetteStrength = InlineSlider(strongHeader, 12, "vignetteStrength", L["Vignette strength"], 100, 5,
 		function() ns.RefreshTint() ns.PreviewEffect("vignette") end)
 	Tooltip(vignetteStrength, L["Darkens the edges of the screen."])
 	GreyRow(vignetteStrength, function(db) return db.vignette end)
@@ -8665,7 +8707,6 @@ local function CreateEffectsPanel()
 	local innGlowStrength = InlineSlider(vignetteStrength.rowName, 18, "innGlowAmount", L["Glow strength"], 100, 1,
 		function() ns.RefreshTint() ns.PreviewEffect("inn") end)
 	GreyRow(innGlowStrength, function(db) return db.innGlow end)
-	RecordKey(content, "innGlow") -- (for Reset page)
 	Tooltip(innGlowStrength, L["A warm firelight glow, brightest low on the screen."])
 	ns.TintPreviewButton(kit, content, innGlowStrength, "inn", L["Preview"], 80,
 		L["Shows the glow for a few seconds, in CineMode or not."],
@@ -8684,7 +8725,6 @@ local function CreateEffectsPanel()
 		if value > 0 then ns.FocusPreview(value / 100) end
 	end)
 	GreyRow(cameraHaze, function(db) return db.depthOfField end)
-	RecordKey(content, "depthOfField") -- (for Reset page)
 	-- (For /cine debug atmosphere: the sliders, moved as a drag does.)
 	ns.effectSliders = { vignette = vignetteStrength, inn = innGlowStrength, haze = cameraHaze }
 	Tooltip(cameraHaze, L["A light haze around the edges of the screen."])
@@ -8703,39 +8743,14 @@ local function CreateEffectsPanel()
 		slider:SetPoint("LEFT", slider.rowName, "LEFT", nameWidth + 20, 0)
 	end
 
-	-- How the effects look: a link to each Style page (2026-11-23: nothing
-	-- here led to them). Made with Atmosphere, Style or not (fix card
-	-- Tools/audits/2026-12-06-atmosphere-looks-without-style.md); with Style
-	-- loaded as before.
-	if (ns.ModuleLoaded("style") or ns.ModuleLoaded("atmosphere")) and ns.StyleLink then
-		local looksHeader = Header(content, L["How they look"], cameraHaze.rowName, -24)
-		local looksLine = Label(content, "GameFontHighlight", L["Style pages:"])
-		looksLine:SetPoint("TOPLEFT", looksHeader, "BOTTOMLEFT", 0, -12)
-		looksLine.searchSkip = true
-		local after = looksLine
-		for _, link in ipairs({
-			{ "Tint Style", L["Tint"], L["The tint's preset, time of day and zone moods."] },
-			{ "Letterbox Style", L["Letterbox"], L["How the letterbox bars look and come in."] },
-			{ "Weather Style", L["Weather"], L["Each weather's color, and how fast it comes in."] },
-		}) do
-			-- (Each made with Style loaded; some after this page, so not asked here.)
-			after = ns.StyleLink(content, nil, link[1], link[3], Tooltip, link[2], after)
-			after.styleLinkFor = link[1] -- (for /cine debug atmosphere)
-			ns.effectStyleLinks = ns.effectStyleLinks or {}
-			ns.effectStyleLinks[#ns.effectStyleLinks + 1] = after
-		end
-	end
+	-- (The "How they look" links to Tint, Letterbox and Weather Style gone
+	-- 2026-12-06: each effect's own page has its Style tab.)
 
-	canvas:SetScript("OnShow", PageShown(function()
-		Refresh()
-		if cards then cards.Refresh() end
-	end, content))
+	canvas:SetScript("OnShow", PageShown(Refresh, content))
 	end
-	ns.lazyControlSources[#ns.lazyControlSources + 1] = lazyPages.Add(canvas, "Effects", MakeBody)
+	ns.lazyControlSources[#ns.lazyControlSources + 1] = lazyPages.Add(canvas, "Screen Effects", MakeBody)
 	canvas:Hide()
-	-- (Its own name, not "General": Quality of life has a General page. Shown as
-	-- Visual Effects in search, and General on its icon.)
-	RegisterSubpage(canvas, "Effects", L["Visual Effects"])
+	RegisterSubpage(canvas, "Screen Effects")
 end
 
 -- (The Tint tab's Style page: TintStyle.lua.)
@@ -25152,6 +25167,8 @@ ns.OnLanguage(function()
 		Lap("CreateEffectPanel")
 		ns.CreateEffectPanel(ns.lowHealthKit, "weather") -- (and the weather's, its strength and view distance)
 		Lap("CreateEffectPanel")
+		CreateScreenEffectsPanel() -- (the vignette's, glow's and haze's rows and strengths)
+		Lap("CreateScreenEffectsPanel")
 		if ns.CreateWeatherStylePanel then -- (LetterboxStyle.lua; an effect's look: made with Style left out too)
 			ns.CreateWeatherStylePanel(ns.lowHealthKit)
 			Lap("CreateWeatherStylePanel")

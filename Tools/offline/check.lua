@@ -575,7 +575,8 @@ if arg[1] and not update then
 					print("problem\tAuto-Hide UI: " .. key .. " isn't as Balanced has it")
 				end
 			end
-			for _, key in ipairs({ "cameraModes", "visualEffects", "letterboxPage", "tintPage", "weatherPage", "styleGeneral",
+			for _, key in ipairs({ "cameraModes", "visualEffects", "letterboxPage", "tintPage", "weatherPage",
+				"screenEffectsPage", "styleGeneral",
 				"cards", "emoteVision", "teleportVision", "handleFishing", "musicInCinematic", "handleQuality",
 				"handleHealVision", "rollWindow", "cardDuelOn", "cardLevelUpOn", "storyZoneCard",
 				"shoulderCam", "skyrideCam" }) do

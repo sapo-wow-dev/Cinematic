@@ -24,8 +24,8 @@ local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local db = ns.db
 
 -- (The keys Atmosphere's ModuleLeftOut sets, Core.lua.)
-local ATMOSPHERE_OUT = { "visualEffects", "letterboxPage", "tintPage", "weatherPage", "graphicsPlus", "musicInCinematic",
-	"letterboxStyle", "tintStyle", "weatherStyle", "depthOfField" }
+local ATMOSPHERE_OUT = { "visualEffects", "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus",
+	"musicInCinematic", "letterboxStyle", "tintStyle", "weatherStyle", "depthOfField" }
 
 -- name, its page's switch, how to read its look (saved or default).
 local LOOKS = {

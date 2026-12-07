@@ -454,14 +454,16 @@ end
 -- buttons are made: a click runs its OnClick, as the game's does. The pages
 -- made on first open made first too: the Weather page's buttons are on one.)
 if ns.MakeLazyPages then ns.MakeLazyPages("atmopreview test") end
-ns.OpenOptions("Effects")
+ns.OpenOptions("Screen Effects")
 -- (Its body made on first open since 2026-12-03, lazyPages: the game's
 -- OnShow makes it; the stand-in's Show runs no scripts, so made here.)
-ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases.Effects } })
+ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Screen Effects"] } })
 for _, button in ipairs(ns.effectPreviewButtons or {}) do
 	button.Click = function(self) self:GetScript("OnClick")(self) end
 end
-ns.HandleSlash("debug atmosphere 1 2 3 4 5 6 7 8 9 10 14") -- (11-13: need the game's CineMode tick)
+-- (By key: a step added before them moves the numbers. live, innslider,
+-- hazeslider and pageswitch need the game's CineMode tick.)
+ns.HandleSlash("debug atmosphere page weatherpage stylepage vignette weather inn viewdist haze colors buttons worldwords")
 Run(80)
 local done
 for _, line in ipairs(CinematicDB.atmosphereTestLog or {}) do

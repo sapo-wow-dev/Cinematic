@@ -35,8 +35,8 @@ local KEY_ADDRESSES = {
 	prdOn = "Profiles/Edit Mode layout", -- (the game's own switch, with the layout centred on it)
 	prdOnFights = "Personal Resources", -- (the same switch, for fights that show it)
 	chatPeekChannelList = "Chat/Other",
-	-- (the effects' switches, set from their row of the Visual Effects grid, or the Letterbox page's)
-	letterbox = "Letterbox/Show in", vignette = "Effects/Show in", weatherTint = "Weather/Show in",
+	-- (the effects' switches, set from their row of the Screen Effects grid, or the Letterbox page's)
+	letterbox = "Letterbox/Show in", vignette = "Screen Effects/Show in", weatherTint = "Weather/Show in",
 }
 -- Lists whose rows go with the same rows of the grids: a row's rule, or the
 -- row it follows, is where that row is.
@@ -555,7 +555,8 @@ ns.PROFILE_MODULES = {
 	{ key = "all-pages-off", name = "Every page off", scope = WithKeysOff({ "Action Style/top", "Advanced Frames/Supported addons",
 		"Audio/top", "Bubble Style/top", "Buffs/debuffs/top", "Cameras/top", "Card Vision/top", "Cast Bar Style/top",
 		"Chat/top", "Cooldown Manager/top", "Death Vision/top", "Duel Vision/top", "Effects/top", "Fishing/top", "Gamepad/top",
-		"General/top", "Graphics+/top", "Heal Vision/top", "Hunter/top", "Letterbox/top", "Weather/top", "Minimap/top",
+		"General/top", "Graphics+/top", "Heal Vision/top", "Hunter/top", "Letterbox/top", "Weather/top",
+		"Screen Effects/top", "Minimap/top",
 		"Interface Recolor/top", "Minimap Style/top", "Mouseover groups/top", "Name Style/top", "Nameplate Style/top", "Nameplates/top", "Personal Resources/top",
 		"Personal Style/top", "Quest Vision/top", "Quest tracker/top", "Raid Style/top", "Roll Vision/top",
 		"Skyriding Cam/top", "Standard Frames/top", "Style General/top", "Swing timer/top", "Tint/top",
@@ -571,7 +572,8 @@ ns.PROFILE_MODULES = {
 	-- the cameras, effects, styles, Visions, cards, music and the rest, so
 	-- only the fading and the frame pages are left.)
 	{ key = "ui-pages-only", name = "Only the UI pages", scope = WithKeysOff({ "Cameras/top", "Shoulder Cam",
-		"Skyriding Cam/top", "Effects/top", "Letterbox/top", "Weather/top", "Tint/top", "Graphics+/top", "General/top",
+		"Skyriding Cam/top", "Effects/top", "Letterbox/top", "Weather/top", "Screen Effects/top", "Tint/top",
+		"Graphics+/top", "General/top",
 		"Style General/top", "Unit Style/top", "Raid Style/top", "Action Style/top", "Personal Style/top",
 		"Tooltip Style/top", "Nameplate Style/top", "Cast Bar Style/top", "Bubble Style/top",
 		"Interface Recolor/top", "Minimap Style/top", "Heal Vision/top", "Damage Vision", "Vitals Vision", "Quest Vision/top",
@@ -581,7 +583,7 @@ ns.PROFILE_MODULES = {
 			"wheels or Keyboard Map, and the Cooldown Manager page. Music goes by the Sound choice.",
 		apply = function(set)
 			for _, key in ipairs({ "cameraModes", "shoulderCam", "skyrideCam", "visualEffects", "letterboxPage",
-				"tintPage", "weatherPage", "graphicsPlus", "styleGeneral", "ufStyle", "rfStyle", "abStyle",
+				"tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "styleGeneral", "ufStyle", "rfStyle", "abStyle",
 				-- (Not Name Style, its own feature since 2026-12-06: off, CineMode's
 				-- names over friendly NPCs were the game's white text. The user's OK.)
 				"prdStyle", "tooltipStyle", "handlePlateStyle", "plateCastStyle", "bubblesStyle",
@@ -762,7 +764,7 @@ ns.PROFILE_MODULES = {
 	{ key = "effects-in-cinemode", name = "Weather all through CineMode", scope = { "Weather/Show in" },
 		tip = "The weather shows all through CineMode, fights too (its row set to Always).",
 		settings = { weatherAlways = true } },
-	{ key = "effects-in-cameras", name = "Effects only in cameras", scope = { "Effects/Show in", "Letterbox/Show in", "Tint/Show in",
+	{ key = "effects-in-cameras", name = "Effects only in cameras", scope = { "Screen Effects/Show in", "Letterbox/Show in", "Tint/Show in",
 		"Weather/Show in" },
 		tip = "The letterbox, tint, vignette and weather only while a camera mode runs; no soft edges.",
 		apply = function(set)

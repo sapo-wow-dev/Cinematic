@@ -3,8 +3,9 @@
 -- slider"). A test kit test (Dev/TestKit.lua), nothing to do: CineMode off
 -- (the kit's), each page open, each preview started as its slider or button
 -- does, and what was drawn read back (Tint.lua's ns.tintDrawn). Steps:
---   1 page        Visual Effects: Preview buttons and Style links shown, whole,
---                 nothing over them; no weather rows left there
+--   1 page        Screen Effects: its Preview buttons and sliders shown, whole,
+--                 nothing over them, none left on General (its card there)
+--     pageswitch  its Enable Page: off, no vignette, glow or haze wanted in CineMode; its card's dot
 --   2 weatherpage Weather: its Preview, weather dropdown and view distance's
 --   3 stylepage   Weather Style: its picture's three weather panes tinted
 --   4 vignette    5% then 50%: drawn at the eased darkness, out of CineMode;
@@ -105,8 +106,8 @@ ns.TestKit.Define({
 	name = "atmosphere",
 	key = "atmosphereTest",
 	title = "Atmosphere previews test",
-	about = "Visual Effects page: each slider's and button's preview drawn out of CineMode, nothing to do",
-	settings = { "visualEffects", "vignette", "vignetteStrength", "weatherTint", "weatherTintStrength", "innGlow",
+	about = "Atmosphere pages: each slider's and button's preview drawn out of CineMode, nothing to do",
+	settings = { "visualEffects", "screenEffectsPage", "vignetteAlways", "vignette", "vignetteStrength", "weatherTint", "weatherTintStrength", "innGlow",
 		"innGlowAmount", "tintPage", "rainViewScale", "depthOfField", "dofScale", "styleGeneral", "weatherStyle",
 		"weatherRainR", "weatherRainG", "weatherRainB", "weatherBlendTime", "innAlways", "hazeAlways", "weatherPage",
 		"frostAlways", "rainlensAlways", "densityAlways", "weatherFrost", "weatherRainLens", "weatherDensityOn",
@@ -133,7 +134,7 @@ ns.TestKit.Define({
 			tostring(w.intensity), tostring(w.indoors), tostring(ns.GetPlaceType and ns.GetPlaceType()))
 	end,
 	steps = {
-		{ key = "page", title = "Visual Effects page opened", seconds = 3, run = function(r)
+		{ key = "page", title = "Screen Effects page opened", seconds = 3, run = function(r)
 			if not (ns.PreviewEffect and ns.OpenOptions) then
 				return r:Fail("no previews: Atmosphere isn't loaded")
 			end
@@ -142,23 +143,108 @@ ns.TestKit.Define({
 			r:Set("weatherTint", true)
 			r:Set("innGlow", true)
 			r:Set("depthOfField", true)
-			-- (The weather's row and sliders moved to the Weather icon: none here.)
-			local links = {}
-			for _, link in ipairs(ns.effectStyleLinks or {}) do
-				links[#links + 1] = { link.styleLinkFor, link }
+			-- (The weather's row and sliders moved to the Weather icon: none here.
+			-- The vignette's, glow's and haze's to the Screen Effects icon,
+			-- 2026-12-06, the user: at General's bottom "looks odd". Its
+			-- controls are made on first open: made now, to list them.)
+			local canvases = ns.settingsCanvases or {}
+			if ns.MakeLazyPages then
+				ns.MakeLazyPages("atmosphere test", { { canvas = canvases["Screen Effects"] }, { canvas = canvases.Effects } })
 			end
-			local wanted = { { "vignette" }, { "inn" }, { "haze" } }
-			for _, link in ipairs(links) do wanted[#wanted + 1] = link end
-			Page(r, "Effects", "Visual Effects page", wanted)
-			r:Verdict(#links == 3, ("%d of 3 Style links (Tint, Letterbox, Weather)"):format(#links))
-			-- (None of the weather's buttons on this page: its content holds the vignette's.)
-			local here, left = Button("vignette") and Button("vignette"):GetParent(), 0
+			local sliders = ns.effectSliders or {}
+			Page(r, "Screen Effects", "Screen Effects page", { { "vignette" }, { "inn" }, { "haze" },
+				{ "vignette slider", sliders.vignette }, { "glow slider", sliders.inn }, { "haze slider", sliders.haze } })
+			-- (Each on the new page's canvas, none on General's; no weather's here.)
+			local function On(frame, canvas)
+				while frame do
+					if frame == canvas then return true end
+					frame = frame:GetParent()
+				end
+				return false
+			end
+			local mine, onGeneral, weather = 0, 0, 0
 			for _, button in ipairs(ns.effectPreviewButtons or {}) do
-				if (button.previewFor == "weather" or button.previewFor == "viewdist") and button:GetParent() == here then
-					left = left + 1
+				local kind = button.previewFor
+				if kind == "vignette" or kind == "inn" or kind == "haze" then
+					if On(button, canvases["Screen Effects"]) then mine = mine + 1 end
+					if On(button, canvases.Effects) then onGeneral = onGeneral + 1 end
+				elseif (kind == "weather" or kind == "viewdist") and On(button, canvases["Screen Effects"]) then
+					weather = weather + 1
 				end
 			end
-			r:Verdict(here ~= nil and left == 0, ("%d weather or view distance button(s) left here"):format(left))
+			for _, slider in pairs(sliders) do
+				if On(slider, canvases.Effects) then onGeneral = onGeneral + 1 end
+			end
+			r:Verdict(mine == 3 and onGeneral == 0 and weather == 0, ("Screen Effects holds %d of 3 Preview buttons; " ..
+				"%d of its controls left on General, %d weather button(s) on it"):format(mine, onGeneral, weather))
+			-- (General: its cards, a Screen Effects card among them.)
+			Page(r, "Effects", "Atmosphere General page", {})
+			local cards = ns.hubCardsMade and ns.hubCardsMade.Atmosphere
+			local card
+			for _, each in ipairs(cards and cards.cards or {}) do
+				if each.entry and each.entry.open == "Screen Effects" then card = each end
+			end
+			r:Verdict(card ~= nil and card:IsVisible(), "General's cards: a Screen Effects card shown " ..
+				tostring(card ~= nil and card:IsVisible()))
+		end },
+		-- (Its Enable Page, 2026-12-06, the user: its card had no on/off dot as
+		-- the other pages'. In CineMode, the three rows on Always: wanted with
+		-- the page on, none with it off; its card's dot follows.)
+		{ key = "pageswitch", title = "Screen Effects' Enable Page, in CineMode", seconds = 10, run = function(r)
+			r:Set("visualEffects", true)
+			for _, effect in ipairs({ "vignette", "inn", "haze" }) do
+				SetRule(r, "effect:" .. effect, "")
+				r:Set(effect .. "Always", true)
+			end
+			r:Set("vignette", true)
+			r:Set("innGlow", true)
+			r:Set("depthOfField", true)
+			local function Card()
+				for _, page in ipairs(ns.HubCardPages("Atmosphere") or {}) do
+					if page.name == "Screen Effects" then return page end
+				end
+			end
+			local function All(want)
+				local w = ns.effectWanted or {}
+				return w.vignette == want and w.inn == want and w.haze == want
+			end
+			local function Wanted()
+				local w = ns.effectWanted or {}
+				return ("vignette %s, glow %s, haze %s"):format(tostring(w.vignette), tostring(w.inn), tostring(w.haze))
+			end
+			CineOn(r)
+			r:Set("screenEffectsPage", true)
+			r:Verdict(Until(r, 3, function() return All(true) end), "page on: all three wanted: " .. Wanted())
+			local card = Card()
+			r:Verdict(card and card.hasSwitch and card.on, ("its card: a switch %s, on %s"):format(
+				tostring(card and card.hasSwitch), tostring(card and card.on)))
+			r:Set("screenEffectsPage", false)
+			if ns.RefreshTint then ns.RefreshTint() end
+			r:Verdict(Until(r, 3, function() return All(false) end), "page off: none wanted: " .. Wanted())
+			card = Card()
+			r:Verdict(card and card.hasSwitch and not card.on, ("its card: on %s (off wanted)"):format(
+				tostring(card and card.on)))
+			-- (As a player gets there: from the page, then General, whose showing
+			-- paints the dots. Run qe953 opened General while it was already up,
+			-- no OnShow: its shot kept the green dot while the verdict read off.)
+			ns.OpenOptions("Screen Effects")
+			r:Sleep(0.3)
+			ns.OpenOptions("Effects")
+			r:Sleep(0.5)
+			-- (The dot as drawn, not the page's state: the texture it shows.)
+			local holder = ns.hubCardsMade and ns.hubCardsMade.Atmosphere
+			local dot = holder and holder.dots and holder.dots["Screen Effects"]
+			local shown = dot and dot:GetTexture()
+			-- (The off dot as GetTexture gives it back: a file id on some clients, not the path.)
+			local probe = UIParent:CreateTexture()
+			probe:SetTexture(ns.HUB_DOTS and ns.HUB_DOTS[false])
+			local off = probe:GetTexture()
+			probe:Hide()
+			r:Verdict(dot ~= nil and dot:IsVisible() and shown ~= nil and shown == off,
+				("its card's dot drawn off: %s (off is %s)"):format(tostring(shown), tostring(off)))
+			r:Shot("General, Screen Effects off", { behind = _G.SettingsPanel or UIParent })
+			r:Set("screenEffectsPage", true)
+			CineOff(r)
 		end },
 		{ key = "weatherpage", title = "Weather page opened", seconds = 3, run = function(r)
 			-- (Its controls are made on first open, Options.lua's lazyPages: made now, to list them.)
@@ -248,7 +334,7 @@ ns.TestKit.Define({
 			-- "default should be 0". And a pale mist, not mid-grey: the screen's
 			-- edge measured brighter with it than without.)
 			r:Verdict(ns.DEFAULTS.dofScale == 0, "Haze strength 0 to start with: " .. tostring(ns.DEFAULTS.dofScale))
-			ns.OpenOptions("Effects")
+			ns.OpenOptions("Screen Effects")
 			r:Sleep(0.3)
 			local slider = ns.effectSliders and ns.effectSliders.haze
 			local step = slider and slider.GetValueStep and slider:GetValueStep()
@@ -405,7 +491,7 @@ ns.TestKit.Define({
 			SetRule(r, "effect:inn", "")
 			r:Set("innAlways", true)
 			CineOn(r)
-			ns.OpenOptions("Effects")
+			ns.OpenOptions("Screen Effects")
 			r:Sleep(0.5)
 			local slider = ns.effectSliders and ns.effectSliders.inn
 			if not slider then return r:Fail("no Glow slider") end
@@ -436,7 +522,7 @@ ns.TestKit.Define({
 			SetRule(r, "effect:haze", "")
 			r:Set("hazeAlways", true)
 			CineOn(r)
-			ns.OpenOptions("Effects")
+			ns.OpenOptions("Screen Effects")
 			r:Sleep(0.5)
 			local slider = ns.effectSliders and ns.effectSliders.haze
 			if not slider then return r:Fail("no Haze slider") end
@@ -501,7 +587,7 @@ ns.TestKit.Define({
 				tostring(stormFor[1]), tostring(stormFor[2]), tostring(stormFor[3])))
 			end
 			-- The editor: opened on the Haze row with a stand-in that saves nothing.
-			ns.OpenOptions("Effects")
+			ns.OpenOptions("Screen Effects")
 			r:Sleep(0.5)
 			local rule = ns.db.frameRules and ns.db.frameRules["effect:haze"] or ""
 			-- (A stand-in row: what the editor asks of one, each doing nothing.

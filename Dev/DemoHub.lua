@@ -151,7 +151,7 @@ local TOURS = {
 		"Tooltip Style", "Visions Style", "Vitals Style", "Quest Talk Style", "Quest Item Style", "Roll Style",
 		"Card Styles", "Tint Style", "Letterbox Style", "Weather Style" } },
 	{ "tour-camera", "Camera", { "Cameras", "Scenes", "Camera Scripts", "My Shots" } },
-	{ "tour-look", "Atmosphere", { "Effects", "Tint", "Letterbox", "Weather", "Graphics+", "Audio" } },
+	{ "tour-look", "Atmosphere", { "Effects", "Tint", "Letterbox", "Weather", "Screen Effects", "Graphics+", "Audio" } },
 	{ "tour-visions", "Visions", { "Heal Vision", "Vitals Vision", "Quest Vision", "Roll Vision", "Duel Vision",
 		"Card Vision", "Card Style", "Card Sounds" } },
 	{ "tour-wheels", "Wheels", { "Master wheel", "Your wheels", "Camera wheel", "Menu wheel", "Marker wheel",
