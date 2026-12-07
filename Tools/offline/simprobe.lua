@@ -178,6 +178,32 @@ local function RunClient(client, blockAll, opts)
 			end
 		end
 	end
+	-- The facts step's world (Dev/SimProbeTest.lua FactsStep): you walk indoors
+	-- (the game sends NEW_WMO_CHUNK), jump (JumpOrAscendStart, then falling a
+	-- moment) and walk out again. The movement calls get a real post hook (the
+	-- stand-in's hooksecurefunc does nothing); every other hook as before.
+	local facts = { indoors = false, falling = false }
+	IsIndoors = function() return facts.indoors end
+	IsOutdoors = function() return not facts.indoors end
+	IsFalling = function() return facts.falling end
+	for _, name in ipairs({ "IsSwimming", "IsSubmerged", "IsFlying", "IsMounted", "IsResting" }) do
+		_G[name] = function() return false end
+	end
+	UnitOnTaxi = function() return false end
+	GetUnitSpeed = function() return 0 end
+	GetRealZoneText = function() return "Elwynn Forest" end
+	GetSubZoneText = function() return "Goldshire" end
+	JumpOrAscendStart = function() end
+	local hookBefore = hooksecurefunc
+	hooksecurefunc = function(a, b, ...)
+		if a == "JumpOrAscendStart" and type(b) == "function" then
+			local orig = _G[a]
+			_G[a] = function(...) orig(...) b(...) end
+			return
+		end
+		return hookBefore(a, b, ...)
+	end
+	local factsAt -- (seconds into the facts step's wait)
 	math.randomseed(7)
 	local cine = true
 	ns.IsCineModeOn = function() return cine end
@@ -194,7 +220,18 @@ local function RunClient(client, blockAll, opts)
 		Advance(0.5)
 		local run = ns.TestKit.Running()
 		if not run then break end
-		if box:find("Ready", 1, true) and run.buttons and run.buttons.Ready and not asked[box] then
+		if box:find("Nothing has changed yet", 1, true) and run.buttons and run.buttons["Keep going"] then
+			Click(run.buttons["Keep going"])
+		elseif box:find("Press Done", 1, true) and run.buttons and run.buttons.Done then
+			factsAt = (factsAt or 0) + 0.5
+			-- (The plain run presses Done at once, as qee56 did: it must ask again, not end.)
+			if factsAt == 0.5 and opts.plain then Click(run.buttons.Done)
+			elseif factsAt == 1 then facts.indoors = true wow.Fire("NEW_WMO_CHUNK")
+			elseif factsAt == 2 then JumpOrAscendStart() facts.falling = true
+			elseif factsAt == 3 then facts.falling = false
+			elseif factsAt == 4 then facts.indoors = false wow.Fire("NEW_WMO_CHUNK")
+			elseif factsAt == 5.5 then Click(run.buttons.Done) end
+		elseif box:find("Ready", 1, true) and run.buttons and run.buttons.Ready and not asked[box] then
 			asked[box] = true
 			Click(run.buttons.Ready)
 		elseif (box:find("Pull", 1, true) or box:find("Find mobs", 1, true) or box:find("Keep fighting", 1, true))
@@ -237,9 +274,30 @@ local function RunClient(client, blockAll, opts)
 		Check("combat log: IsCombatLogRestricted logged", clog and clog:find("IsCombatLogRestricted " .. tostring(client == "forever"), 1,
 			true) ~= nil, clog)
 	end
+	-- The facts step (in every run: new, so a plain run takes it too).
+	local wentIn = Has(log, "facts change|indoors|false|true|[%d.]+|[^|]*NEW_WMO_CHUNK")
+	Check("facts: going indoors logged with NEW_WMO_CHUNK", wentIn ~= nil, Has(log, "facts change|indoors|"))
+	Check("facts: coming out logged with NEW_WMO_CHUNK", Has(log, "facts change|indoors|true|false|[%d.]+|[^|]*NEW_WMO_CHUNK") ~= nil,
+		Has(log, "facts change|indoors|true"))
+	Check("facts: the fall logged with the jump call", Has(log, "facts change|falling|false|true|[%d.]+|[^|]*h:JumpOrAscendStart")
+		~= nil, Has(log, "facts change|falling|"))
+	Check("facts: NEW_WMO_CHUNK's fires counted (2)", Has(log, "facts count|NEW_WMO_CHUNK|2$") ~= nil, Has(log, "facts count|NEW_WMO"))
+	local never = Has(log, "facts never changed: ")
+	Check("facts: swimming named as never changed", never and never:find("swimming", 1, true) ~= nil, never)
+	Check("facts: events heard " .. (blockAll and "by name (refused)" or "all"),
+		Has(log, blockAll and "facts events|list " or "facts events|all") ~= nil, Has(log, "facts events|"))
 	if opts.plain then
-		Check("plain: every step proven (simprobe runs 1-3): nothing asked", Has(log, "simprobe %a+|") == nil
-			and Has(log, "asked: ") == nil, Has(log, "simprobe %a+|") or Has(log, "asked: "))
+		-- (Proven steps leave nothing asked; the facts step, new, asks once.)
+		local other
+		for _, line in ipairs(log or {}) do
+			if line:find("asked: ", 1, true) and not line:find("Move around, any of", 1, true)
+				and not line:find("Nothing has changed yet", 1, true) then other = line end
+		end
+		Check("plain: every older step proven (simprobe runs 1-3): nothing asked but the new facts step",
+			Has(log, "simprobe %a+|") == nil and other == nil, Has(log, "simprobe %a+|") or other)
+		Check("facts: Done with nothing changed asks again, then goes on (qee56)",
+			Has(log, "asked: Nothing has changed yet") ~= nil and Has(log, "facts change|indoors|") ~= nil,
+			Has(log, "Nothing has changed yet"))
 		return
 	end
 	if opts.afk then

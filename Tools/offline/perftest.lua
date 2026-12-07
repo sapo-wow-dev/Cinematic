@@ -62,6 +62,8 @@ local function RunClient(client)
 		seenLines = #log
 	end
 	local directorRuns, loopErrors = 0, {}
+	-- (The standing step's recording: a timed row of ours, as the game's frames pass makes.)
+	local standingPart = ns.Profiled("frames pass", function() end)
 	local function Advance(seconds)
 		local stop = now + seconds
 		while now < stop do
@@ -100,6 +102,11 @@ local function RunClient(client)
 				end
 				if not ok then loopErrors[#loopErrors + 1] = tostring(err):sub(1, 120) end
 			end
+			-- (The standing step's reader a frame each step, 2026-12-07.)
+			local standing = ns.perfStandingReader
+			local standingRead = standing and standing:GetScript("OnUpdate")
+			if standingRead then standingRead(standing, 0.05) end
+			if ns.perfStandingRecording and ns.profiling then standingPart() end
 			-- (The minute after load: its watcher a frame each step, an event now and then.)
 			local watch = ns.perfLoadWatch
 			local onUpdate = watch and watch:GetScript("OnUpdate")
@@ -174,6 +181,18 @@ local function RunClient(client)
 	end
 	local cpuBefore = CpuLines()
 	CinematicDB.perfResults, CinematicDB.perfHistory = nil, nil
+	-- (The standing step: the game's figure stood in at 0.2 ms a frame, and a
+	-- like run kept before it here at 0.19, so its compare runs: no FAIL, the
+	-- last run's figure and its part's change named. An unlike one (other zone)
+	-- after it in the list, newer, must be passed over.)
+	ns.perfStandingMetric = function() return 0.2 end
+	CinematicDB.perfHistory = {
+		{ step = "standing", client = ns.CLIENT or (ns.isRetail and "retail" or "forever"), zone = "Elwynn Forest",
+			inCine = true, plates = 1, managed = 1, avg = 0.19, at = 1000, version = "old",
+			parts = { { name = "frames pass", average = 0.001 } } },
+		{ step = "standing", client = ns.CLIENT or (ns.isRetail and "retail" or "forever"), zone = "Stormwind City",
+			inCine = true, plates = 1, managed = 1, avg = 0.05, at = 2000, version = "other zone" },
+	}
 
 	local shoulderWas = ns.db.shoulderCam
 	-- (The player's own plates as a mage's: friendly players off, 41 yards.
@@ -195,6 +214,29 @@ local function RunClient(client)
 	Check("idle step: the share logged in CineMode", Has(log, "in CineMode, standing still 20 s") ~= nil,
 		Has(log, "standing still") or Has(log, "idle"))
 	Check("no FAIL verdict", not Has(log, "verdict FAIL"), Has(log, "verdict FAIL"))
+	-- (Standing as you are, 2026-12-07: where, the game's figure, the parts, and
+	-- a saved result with its zone for the next run here to compare with.)
+	Check("standing: where it stood logged", Has(log, "where: .-, CineMode .-, %d+ plates") ~= nil, Has(log, "where: "))
+	Check("standing: the game's figure read, 0.200 ms a frame",
+		Has(log, "the game's figure, our profiler off, 12 s: 0%.200 ms a frame") ~= nil,
+		Has(log, "the game's figure, our profiler off") or Has(log, "standing"))
+	Check("standing: compared with the like run here (0.190, version old), not the other zone's",
+		Has(log, "verdict PASS standing: standing still in Elwynn Forest: 0%.200 ms a frame now, 0%.190 on .- %(version old%)")
+		~= nil, Has(log, "verdict %u+ standing") or Has(log, "standing"))
+	local partLine = Has(log, "recorded 12 s at ")
+	for i, line in ipairs(log or {}) do
+		if line == partLine then partLine = tostring(log[i + 1]) break end
+	end
+	Check("standing: a part named against its last figure", Has(log, "frames pass: .-; last time 0%.0010") ~= nil,
+		partLine)
+	local standing
+	for _, result in ipairs(CinematicDB.perfHistory or {}) do
+		if result.step == "standing" then standing = result end
+	end
+	Check("standing: saved with its zone, CineMode and parts", standing ~= nil and standing.at ~= 2000
+		and standing.zone == "Elwynn Forest" and standing.inCine == true and type(standing.parts) == "table",
+		standing and ("zone %s, avg %s"):format(tostring(standing.zone), tostring(standing.avg)))
+	ns.perfStandingMetric = nil
 	-- (garbage2, 2026-12-04: the second garbage cut's old against new, and the
 	-- open leads' counts said before it asks for a fight.)
 	Check("garbage2: the list round old against new", Has(log, "verdict PASS garbage2: listround: ") ~= nil,

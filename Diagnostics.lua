@@ -3811,4 +3811,70 @@ do
 			ns.Log("cast", ("%s failed: %s | %s"):format(name, why, state))
 		end)
 	end)
+
+	-- Why your stealth (Prowl, Stealth, Shadowmeld) ended: one line as it ends,
+	-- with where you were (indoors, form, fight, moving) and what came just
+	-- before: your last spell that went off, the last emote (yours or one of
+	-- Cinematic's: both go through DoEmote/PerformEmote), the last red error and
+	-- going in or out of a building. (The user, 2026-12-07: "when i enter this
+	-- building i am leaving stealth"; the log said Prowl came on and later
+	-- failed "not ready", never when or why it ended.) Cost: work on
+	-- UPDATE_STEALTH (as stealth starts or ends) and two numbers kept per cast,
+	-- emote and indoor change; no table, no string unless the line is written.
+	local stealthed, stealthAt = false, 0
+	local lastCastID, lastCastAt = nil, 0
+	local lastEmote, lastEmoteAt = nil, 0
+	local indoorAt = 0
+	local function Stealthed()
+		local ok, s = pcall(IsStealthed)
+		return ok and s == true
+	end
+	local function Ago(at, now)
+		return at > 0 and ("%.1f s ago"):format(now - at) or "none seen"
+	end
+	-- The line, also for /cine debug druidprowl's building step.
+	function ns.StealthEndWhy()
+		local now = GetTime()
+		local okIn, inside = pcall(IsIndoors)
+		local okForm, form = pcall(GetShapeshiftForm)
+		return ("stealthed %.1f s; indoors %s (changed %s), form %s | %s | last spell %s %s, last emote %s %s, last error %s %s"):format(
+			stealthAt > 0 and now - stealthAt or 0,
+			okIn and tostring(inside) or "?", Ago(indoorAt, now),
+			okForm and not (issecretvalue and issecretvalue(form)) and tostring(form) or "?",
+			State(),
+			lastCastID and SpellName(lastCastID) or "none", Ago(lastCastAt, now),
+			lastEmote or "none", Ago(lastEmoteAt, now),
+			lastError or "none", Ago(lastError and lastErrorAt or 0, now))
+	end
+	local function OnEmote(token)
+		lastEmote, lastEmoteAt = token ~= nil and Plain(token) or "?", GetTime()
+	end
+	if DoEmote then hooksecurefunc("DoEmote", OnEmote) end
+	if C_ChatInfo and C_ChatInfo.PerformEmote then hooksecurefunc(C_ChatInfo, "PerformEmote", OnEmote) end
+	local stealthWatch = CreateFrame("Frame")
+	stealthWatch:RegisterEvent("UPDATE_STEALTH")
+	-- (In or out: the flip comes with ZONE_CHANGED_INDOORS one way and
+	-- ZONE_CHANGED the other, Forever simprobe facts 2026-12-07; both also come
+	-- with no flip, so only a change of IsIndoors counts.)
+	stealthWatch:RegisterEvent("ZONE_CHANGED_INDOORS")
+	stealthWatch:RegisterEvent("ZONE_CHANGED")
+	stealthWatch:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+	local wasIndoors = IsIndoors and IsIndoors() or false
+	stealthWatch:SetScript("OnEvent", function(_, event, _, _, spellID)
+		if event == "UNIT_SPELLCAST_SUCCEEDED" then
+			lastCastID, lastCastAt = spellID, GetTime()
+		elseif event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED" then
+			local inside = IsIndoors() and true or false
+			if inside ~= wasIndoors then wasIndoors, indoorAt = inside, GetTime() end
+		else
+			local now = Stealthed()
+			if now and not stealthed then
+				stealthAt = GetTime()
+			elseif stealthed and not now then
+				ns.Log("stealth", "ended: " .. ns.StealthEndWhy())
+			end
+			stealthed = now
+		end
+	end)
+	stealthed = Stealthed()
 end

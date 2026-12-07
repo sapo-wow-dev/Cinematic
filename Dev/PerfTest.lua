@@ -1444,6 +1444,120 @@ ns.TestKit.Define({
 				r:Verdict(true, ("standing still: %.1f%% of the frame, %.3f ms a frame (the game's profiler)"):format(inShare,
 					inGame.addon))
 			end },
+		-- Standing still as you are (2026-12-07, "standing in stormwind cpu usage
+		-- used to be really low but now its back to normal"): for when the
+		-- Profiler's readout looks high. Nothing set up or switched (CineMode
+		-- stays as it is), only the settings window closed (the Profiler page
+		-- costs ~0.3-0.7 ms a frame by itself). 12 s of the game's own figure
+		-- for us, our profiler off (what players pay, the readout's number),
+		-- then 12 s recorded for the parts. Saved to perfHistory as step
+		-- "standing" with the zone, and compared with the last like run here
+		-- (same zone, CineMode, plates and faded frames near): analyze.py --bench
+		-- lines them up too.
+		{ key = "standing", title = "standing still as you are: our ms a frame (the readout's figure), its parts, "
+				.. "against the last time here", seconds = 30, handsOff = true,
+			run = function(r)
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if InCombatLockdown() then return r:Skip("in a fight: standing still is measured out of one") end
+				local panel = _G.SettingsPanel
+				local wasOpen = panel and ns.Flag(panel:IsShown()) or false
+				if wasOpen then ns.TestKit.CloseSettings() end
+				r:Sleep(2) -- (the close's fade and the readout's own second settled)
+				local zone = GetRealZoneText and GetRealZoneText() or "?"
+				local sub = GetSubZoneText and GetSubZoneText() or ""
+				local plates = C_NamePlate and C_NamePlate.GetNamePlates and #C_NamePlate.GetNamePlates() or 0
+				local managed = #(ns.managed or {})
+				local inCine = ns.lastCinematic and true or false
+				r:Log(("where: %s%s, CineMode %s, %d plates, %d faded frames, settings window was open %s, version %s")
+					:format(zone, sub ~= "" and (" (" .. sub .. ")") or "", tostring(inCine), plates, managed, tostring(wasOpen),
+					tostring(ns.Version and ns.Version())))
+				-- (1) The game's figure, our profiler off: LastTime each frame and the
+				-- frame's own time, so the share is the readout's (ours / the frame).
+				-- (ns.perfStandingMetric: Tools/offline/perftest.lua's stand-in figure.)
+				local Metric = ns.perfStandingMetric or (C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric)
+				local which = Enum.AddOnProfilerMetric and Enum.AddOnProfilerMetric.LastTime
+					or (ns.perfStandingMetric and 1)
+				if not (Metric and which) then return r:Skip("the game's profiler gives no figures on this client") end
+				local name = ns.ADDON_NAME or addonName
+				local times, frameMs = {}, 0
+				local reader = CreateFrame("Frame")
+				ns.perfStandingReader = reader -- (offline: the stand-in runs its frames)
+				reader:SetScript("OnUpdate", function(_, elapsed)
+					local ok, value = pcall(Metric, name, which)
+					if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+						times[#times + 1] = value
+						frameMs = frameMs + elapsed * 1000
+					end
+				end)
+				r:Sleep(12)
+				reader:SetScript("OnUpdate", nil)
+				local n = #times
+				if n < 30 then return r:Skip(("only %d frames read: the game's profiler gave no figures"):format(n)) end
+				local sum = 0
+				for i = 1, n do sum = sum + times[i] end
+				table.sort(times)
+				local avg, fps = sum / n, n * 1000 / frameMs
+				local share = sum * 100 / frameMs
+				local p50, p95, worst = times[math.ceil(n * 0.5)], times[math.ceil(n * 0.95)], times[n]
+				-- (The readout's own figure right now: the game's recent averages.)
+				local readout = ns.ProfileGameMetric and ns.ProfileGameMetric("addon", "RecentAverageTime")
+				local readApp = ns.ProfileGameMetric and ns.ProfileGameMetric("app", "RecentAverageTime")
+				r:Log(("the game's figure, our profiler off, 12 s: %.3f ms a frame (median %.3f, 95th %.3f, worst %.2f), "
+					.. "%.1f%% of the frame at %.0f fps, %.1f ms a second; the readout now says %s"):format(avg, p50, p95, worst,
+					share, fps, avg * fps, (type(readout) == "number" and type(readApp) == "number" and readApp > 0)
+					and ("%.1f%%"):format(readout * 100 / readApp) or "?"))
+				-- (2) The parts: 12 s recorded (normal, not deep), every row by its ms.
+				ns.perfStandingReader = nil
+				local before = ns.lastProfile
+				ns.StartProfile(17, true, false)
+				ns.perfStandingRecording = true -- (offline: the stand-in times a part meanwhile)
+				r:Sleep(12)
+				ns.perfStandingRecording = nil
+				local summary = StopQuiet(before) or {}
+				local rows = {}
+				for _, row in ipairs(summary.sections or {}) do
+					rows[#rows + 1] = { name = row.name, average = row.ms or 0, worst = row.worst or 0, calls = row.calls or 0 }
+				end
+				table.sort(rows, function(a, b) return a.average > b.average end)
+				local parts = {}
+				for i = 1, math.min(10, #rows) do parts[i] = rows[i] end
+				r:Log(("recorded 12 s at %.0f fps: %.3f ms a frame in our rows, %.1f KB a second"):format(summary.fps or 0,
+					summary.total or 0, summary.kb or 0))
+				-- (3) The last like run here, and each part against it.
+				local last
+				for i = #(ns.db.perfHistory or {}), 1, -1 do
+					local old = ns.db.perfHistory[i]
+					if old.step == "standing" and old.zone == zone and old.inCine == inCine and old.client == (Client())
+						and math.abs((old.plates or 0) - plates) <= math.max(2, 0.25 * math.max(old.plates or 0, plates))
+						and math.abs((old.managed or 0) - managed) <= math.max(5, 0.25 * math.max(old.managed or 0, managed)) then
+						last = old
+						break
+					end
+				end
+				local oldPart = {}
+				for _, part in ipairs(last and last.parts or {}) do oldPart[part.name] = part.average end
+				for _, part in ipairs(parts) do
+					local was = oldPart[part.name]
+					r:Log(("  %s: %.4f ms a frame, %.2f calls a frame%s"):format(part.name, part.average, part.calls,
+						was and ("; last time %.4f (%+.4f)"):format(was, part.average - was) or (last and "; not in the last run's top" or "")))
+				end
+				local client, build = Client()
+				Save({ step = "standing", label = ("Standing still, %s, %s (ms a frame)"):format(zone,
+						inCine and "CineMode" or "normal UI"), client = client, build = build, at = time(),
+					avg = avg, p50 = p50, p95 = p95, worst = worst, kbCall = 0, share = share, fps = fps, zone = zone,
+					inCine = inCine, plates = plates, managed = managed, version = ns.Version and ns.Version() or nil,
+					parts = parts })
+				if not last then
+					return r:Verdict(true, ("standing still in %s: %.3f ms a frame (%.1f%%), the first one here, kept to "
+						.. "compare with next time"):format(zone, avg, share))
+				end
+				-- (Up to 0.03 ms or 15% is noise between windows; past both, slower.)
+				local rise = avg - (last.avg or 0)
+				r:Verdict(rise <= math.max(0.03, 0.15 * (last.avg or 0)), ("standing still in %s: %.3f ms a frame now, "
+					.. "%.3f on %s (version %s): %+.3f ms (%+.0f%%)"):format(zone, avg, last.avg or 0,
+					date("%m-%d %H:%M", last.at or 0), tostring(last.version), rise,
+					(last.avg or 0) > 0 and rise * 100 / last.avg or 0))
+			end },
 		-- The Cooldown Manager's icon walk and what goes over it, each alone, KB
 		-- a call (collection paused): for the replay bench, which walks the same
 		-- icons yet makes far less (UpdateReadyOnly 0.04 vs 0.49 KB a call,

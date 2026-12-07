@@ -37,6 +37,33 @@ local addonMs, appMs, allMs, sampleState, sampleCam, sampleAt = {}, {}, {}, {}, 
 -- what was standing and what moving). Marked by the game's events and hooks
 -- as they come (a boolean set each), read once a second by the sampler.
 local sampleDoing = {}
+-- Where each second was (sampleZone): an index into zoneNames, so a saved
+-- second says Stormwind City and Tools/perf/analyze.py can line up "standing
+-- in Stormwind" day by day (2026-12-07, "standing in stormwind cpu usage used
+-- to be really low": the samples couldn't say where). The zone is read on the
+-- game's zone events, not each second: a sample copies a number.
+local sampleZone, zoneNames, zoneIndex = {}, {}, {}
+-- A saved zone name's index here (restored samples: the saved list's order
+-- is the old session's).
+local function ZoneIndexOf(name)
+	if type(name) ~= "string" or name == "" then return 0 end
+	local index = zoneIndex[name]
+	if not index then
+		index = #zoneNames + 1
+		zoneNames[index], zoneIndex[name] = name, index
+	end
+	return index
+end
+local zoneNow = 0
+do
+	local function ReadZone()
+		zoneNow = ZoneIndexOf(GetRealZoneText and GetRealZoneText())
+	end
+	local watch = CreateFrame("Frame")
+	watch:RegisterEvent("PLAYER_ENTERING_WORLD")
+	watch:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+	watch:SetScript("OnEvent", ReadZone)
+end
 local DOING_MOVED, DOING_TURNED, DOING_JUMPED = 1, 2, 4
 local doingSince = { moved = false, jumped = false, turned = false, turnHeld = false, at = 0 }
 local head, count = 0, 0
@@ -74,11 +101,12 @@ local function SetIf(text, value)
 	end
 end
 
-local function Push(addon, app, all, state, cam, at, doing)
+local function Push(addon, app, all, state, cam, at, doing, zone)
 	head = head % HISTORY + 1
 	count = math.min(count + 1, HISTORY)
 	addonMs[head], appMs[head], allMs[head] = addon, app, all
 	sampleState[head], sampleCam[head], sampleAt[head], sampleDoing[head] = state, cam, at, doing or 0
+	sampleZone[head] = zone or 0
 end
 -- What you did since the last sample (DOING_*), marks cleared for the next.
 -- Turning: the camera turned since (a view key or a camera's MoveViewLeft or
@@ -154,11 +182,13 @@ local function Restore()
 	end
 	local samples = saved.samples
 	if type(samples) == "table" and type(samples.addon) == "table" then
+		local zones, names = type(samples.zone) == "table" and samples.zone, type(saved.zones) == "table" and saved.zones
 		for i = 1, #samples.addon do
 			if Sensible(samples.addon[i], samples.app[i]) then
 				Push(samples.addon[i], samples.app[i], samples.all[i] or 0, samples.state[i] or STATE_NORMAL,
 					samples.cam[i] ~= "none" and samples.cam[i] or nil, samples.at[i] or 0,
-					type(samples.doing) == "table" and samples.doing[i] or 0)
+					type(samples.doing) == "table" and samples.doing[i] or 0,
+					zones and names and ZoneIndexOf(names[zones[i]]) or 0)
 			end
 		end
 	end
@@ -350,15 +380,19 @@ local function Save()
 	if not restored then
 		Restore() -- (a reload within a second of logging in: keep what was there)
 	end
-	local samples = { addon = {}, app = {}, all = {}, state = {}, cam = {}, at = {}, doing = {} }
+	local samples = { addon = {}, app = {}, all = {}, state = {}, cam = {}, at = {}, doing = {}, zone = {} }
 	for i = count, 1, -1 do
 		local slot = Slot(i)
 		local n = #samples.addon + 1
 		samples.addon[n], samples.app[n], samples.all[n] = addonMs[slot], appMs[slot], allMs[slot]
 		samples.state[n], samples.cam[n] = sampleState[slot], tostring(sampleCam[slot] or "none")
 		samples.at[n], samples.doing[n] = sampleAt[slot], sampleDoing[slot] or 0
+		samples.zone[n] = sampleZone[slot] or 0
 	end
-	CinematicDB.profiler = { samples = samples, digest = Digest(), addons = AddonLines(), last = ns.lastProfile,
+	-- (zones: samples.zone's names; savedAt and version: which save and which
+	-- code, for analyze.py's day-by-day standing line.)
+	CinematicDB.profiler = { samples = samples, zones = zoneNames, savedAt = time(),
+		version = ns.Version and ns.Version() or nil, digest = Digest(), addons = AddonLines(), last = ns.lastProfile,
 		states = { STATES[1][1], STATES[2][1], STATES[3][1], STATES[4][1] },
 		doings = { "moved", "turned the camera", "jumped", bits = { DOING_MOVED, DOING_TURNED, DOING_JUMPED } } }
 end
@@ -454,7 +488,7 @@ local function Sample()
 		return
 	end
 	local all = metric("overall", "RecentAverageTime") or 0
-	Push(addon, app, all, CurrentState(), ns.activeCam, time(), DoingNow())
+	Push(addon, app, all, CurrentState(), ns.activeCam, time(), DoingNow(), zoneNow)
 	if ShowReadout() then
 		WriteReadout(addon, all, app)
 	end
@@ -602,7 +636,7 @@ end
 -- (The game's own figures for each addon are its own: they start again only
 -- when it does.)
 local function ClearData()
-	for _, list in ipairs({ addonMs, appMs, allMs, sampleState, sampleCam, sampleAt, sampleDoing }) do
+	for _, list in ipairs({ addonMs, appMs, allMs, sampleState, sampleCam, sampleAt, sampleDoing, sampleZone }) do
 		wipe(list)
 	end
 	head, count = 0, 0

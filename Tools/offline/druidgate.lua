@@ -45,6 +45,9 @@ local function Run(c)
 		L = setmetatable({}, { __index = function(_, k) return k end }),
 		db = { druidProwlBar = c.bar or "", druidProwlButton = 5, druidProwlWhen = c.when or "up" },
 		Setting = function() return c.on end,
+		-- (QoL/Druid.lua runs inside ns.Module("qol", ...) since ab87adab: the
+		-- module part kept, so its body runs here.)
+		Module = function(_, body) body() end,
 	}
 	assert(loadfile("Tools/offline/timedstubs.lua"))(ns, env)
 	local chunk = assert(loadfile("QoL/Druid.lua"))

@@ -14,6 +14,8 @@
 --            next press stealths you
 --   7 next   Prowl on your next press: key down holds "!Cat Form; Prowl", up nothing
 --   8 back   the slot set back to none: its keys are the action bar's again
+--   building Prowl outside, walk into a building: still stealthed 3 s in; if
+--            not, why it ended (ns.StealthEndWhy) and each spell/emote of the walk
 -- Into CinematicDB.druidProwlTestLog. Dev copy only.
 local _, ns = ...
 
@@ -149,7 +151,7 @@ ns.TestKit.Define({
 	key = "druidProwlTest",
 	title = "Druid: Cat Form and Prowl on one key",
 	about = "Quality of life > Druid: key down Cat Form, key up Prowl",
-	needs = "Your druid, out of combat, not mounted",
+	needs = "Your druid, out of combat, not mounted; building: next to a building you can walk into",
 	gamepad = false,
 	settings = { "handleDruid", "druidCatProwl", "druidProwlBar", "druidProwlButton", "druidProwlWhen" },
 	context = function()
@@ -334,6 +336,73 @@ ns.TestKit.Define({
 				r:Verdict(GetBindingAction(key, true) == slot, key .. " is " .. slot .. " again: "
 					.. tostring(GetBindingAction(key, true)))
 			end
+		end },
+		-- Prowl into a building (the user, 2026-12-07: "when i enter this building
+		-- i am leaving stealth"; the log had Prowl on, then "not ready", never
+		-- why it ended). Stealthed outside, walk in, 3 s inside: still stealthed?
+		-- If not, ns.StealthEndWhy as it ended (Diagnostics.lua) and every spell
+		-- and emote of the walk name what did it.
+		{ key = "building", title = "Prowl into a building", run = function(r)
+			if not ns.StealthEndWhy then return r:Fail("no ns.StealthEndWhy: Diagnostics.lua not loaded") end
+			if IsIndoors() then
+				r:WaitFor("Step outside the building first", { check = function()
+					return not IsIndoors() and "outside"
+				end })
+			end
+			local walk, endedWhy, walkStart = {}, nil, GetTime()
+			local seen = CreateFrame("Frame")
+			seen:RegisterEvent("UPDATE_STEALTH")
+			seen:RegisterEvent("ZONE_CHANGED_INDOORS")
+			seen:RegisterEvent("ZONE_CHANGED")
+			seen:RegisterEvent("UI_ERROR_MESSAGE")
+			seen:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+			seen:RegisterUnitEvent("UNIT_AURA", "player")
+			local was = Stealthed()
+			seen:SetScript("OnEvent", function(_, event, _, b, c)
+				local now = Stealthed()
+				if event == "UNIT_AURA" then
+					if now == was then return end -- (only the aura change that flips stealth)
+				end
+				local what = event
+				if event == "UNIT_SPELLCAST_SUCCEEDED" then
+					local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(c)
+					what = ("cast %s (%s)"):format(tostring(name), tostring(c))
+				elseif event == "UI_ERROR_MESSAGE" then
+					what = "red error: " .. tostring(b)
+				end
+				walk[#walk + 1] = ("  +%.2f s %s | stealthed %s, indoors %s"):format(GetTime() - walkStart, what,
+					tostring(now), tostring(IsIndoors()))
+				if was and not now and not endedWhy then endedWhy = ns.StealthEndWhy() end
+				was = now
+			end)
+			local function Emote(token)
+				walk[#walk + 1] = ("  +%.2f s emote %s | stealthed %s"):format(GetTime() - walkStart, tostring(token),
+					tostring(Stealthed()))
+			end
+			local hooked = true
+			hooksecurefunc("DoEmote", function(token) if hooked then Emote(token) end end)
+			if C_ChatInfo and C_ChatInfo.PerformEmote then
+				hooksecurefunc(C_ChatInfo, "PerformEmote", function(token) if hooked then Emote(token) end end)
+			end
+			local stealthedOutside = false
+			local why = r:WaitFor("Prowl outside (any way), then walk into a building and stop inside", {
+				check = function()
+					if Stealthed() then
+						if not IsIndoors() then stealthedOutside = true end
+						if stealthedOutside and IsIndoors() then return "inside" end
+					elseif stealthedOutside then
+						return "stealth ended before you got inside"
+					end
+				end })
+			if why == "inside" then r:Sleep(3) end
+			local still = Stealthed()
+			seen:UnregisterAllEvents()
+			hooked = false
+			for _, line in ipairs(walk) do r:Log(line) end
+			r:Log("  stealth ended: " .. tostring(endedWhy or "no"))
+			r:Shot("inside the building")
+			r:Verdict(why == "inside", "stealthed outside, then indoors while stealthed: " .. tostring(why))
+			r:Verdict(still, "still stealthed 3 s inside the building")
 		end },
 	},
 })

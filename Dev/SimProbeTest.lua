@@ -26,6 +26,11 @@
 --   7 fight     in fights: what reads as secret (player, target, a plate),
 --               the fight sets A/B, events with secret arguments, the
 --               combat log's payload
+--   8 facts     anywhere, as you play: which events and movement calls come
+--               with each change of the facts Cinematic polls (indoors,
+--               swimming, under water, flying, falling, mounted, resting,
+--               zone, subzone, map, weather, speed, the target's distance);
+--               Tools/sim/eventcover.py --probe reads the lines
 -- Each A/B set gets one line "simprobe set|label|group|verdict|changes" for
 -- Tools/sim/cvars.lua to read. Every setting changed is kept (r:Keep) and put
 -- back at the end, on a stop, or at the next login after a /reload. Into
@@ -650,13 +655,200 @@ local function EngineConsole(r)
 	r:Verdict(settings > 0, settings .. " console settings listed")
 end
 
+-- Step "facts": which game events come with each change of what Cinematic
+-- reads by polling while you walk (2026-12-07, the update tick's walking
+-- pace: its second half runs every 0.1 s walking for these). Every frame it
+-- reads each fact; every event (RegisterAllEvents, rule
+-- forever.events.registerallevents) and the movement calls below are kept for
+-- FACT_WINDOW s. A change logs the events FACT_WINDOW s either side of it:
+--   facts change|<fact>|<old>|<new>|<t>|<events before, comma-separated>|<after>
+-- and at the end each of those events' total fires in the step:
+--   facts count|<event>|<fires>        facts seconds|<length>
+-- Tools/sim/eventcover.py --probe <log> reads them the way it reads the
+-- recordings (the 22 recordings showed no swimming, flying, resting, zone,
+-- weather or distance change at all). Test-only reads, ~15 a frame.
+local FACT_WINDOW, FACT_MOST = 0.3, 40 -- (seconds either side; changes logged per fact at most)
+local FACT_HOOKS = { "JumpOrAscendStart", "AscendStop", "ToggleRun", "StartAutoRun", "StopAutoRun", "ToggleAutoRun",
+	"MoveForwardStart", "MoveForwardStop", "MoveBackwardStart", "MoveBackwardStop", "SitStandOrDescendStart" }
+-- (The candidates the game's docs list, by name too, for when RegisterAllEvents is refused.)
+local FACT_EVENTS = { "NEW_WMO_CHUNK", "MINIMAP_UPDATE_ZOOM", "WEATHER_CHANGED", "MIRROR_TIMER_START", "MIRROR_TIMER_STOP",
+	"PLAYER_MAP_CHANGED", "UNIT_IN_RANGE_UPDATE", "PLAYER_IS_GLIDING_CHANGED", "SPEED_UPDATE", "AREA_POIS_UPDATED",
+	"ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_UPDATE_RESTING", "PLAYER_MOUNT_DISPLAY_CHANGED" }
+local function Bool(fn, ...)
+	if type(fn) ~= "function" then return "n/a" end
+	local ok, v = pcall(fn, ...)
+	if not ok then return "err" end
+	if issecretvalue and issecretvalue(v) then return "secret" end
+	return v and true or false
+end
+local function FactsRead()
+	local okSpeed, speed = false, 0
+	if GetUnitSpeed then okSpeed, speed = pcall(GetUnitSpeed, "player") end
+	if not okSpeed or type(speed) ~= "number" or (issecretvalue and issecretvalue(speed)) then speed = -1 end
+	local weather = "n/a"
+	if C_Weather and C_Weather.GetCurrentWeather then
+		local ok, info = pcall(C_Weather.GetCurrentWeather)
+		if ok and type(info) == "table" and not (issecretvalue and issecretvalue(info)) then
+			local kind, amount = info.type, info.intensity
+			weather = (issecretvalue and (issecretvalue(kind) or issecretvalue(amount))) and "secret"
+				or (tostring(kind) .. "@" .. (type(amount) == "number" and ("%.1f"):format(amount) or "?"))
+		end
+	end
+	local map = "n/a"
+	if C_Map and C_Map.GetBestMapForUnit then
+		local ok, id = pcall(C_Map.GetBestMapForUnit, "player")
+		map = ok and not (issecretvalue and issecretvalue(id)) and tostring(id) or "err"
+	end
+	local hasTarget = UnitExists("target") and true or false
+	return {
+		indoors = Bool(IsIndoors), outdoors = Bool(IsOutdoors), swimming = Bool(IsSwimming),
+		underwater = Bool(IsSubmerged), flying = Bool(IsFlying), falling = Bool(IsFalling), mounted = Bool(IsMounted),
+		resting = Bool(IsResting), taxi = Bool(UnitOnTaxi, "player"),
+		zone = tostring(GetRealZoneText and GetRealZoneText() or ""), subzone = tostring(GetSubZoneText and GetSubZoneText() or ""),
+		map = map, weather = weather,
+		fast = speed >= 12, walkspeed = speed > 0 and speed < 7 or false, -- (rpwalk-like: under run speed while moving)
+		target28 = hasTarget and Bool(CheckInteractDistance, "target", 4) or "none", -- (the near28 word's read)
+		target10 = hasTarget and Bool(CheckInteractDistance, "target", 3) or "none",
+	}
+end
+local factProbe = { on = false, hooked = false }
+local function FactsNote(name)
+	local p = factProbe
+	if not p.on then return end
+	local now = GetTime()
+	local ring = p.ring
+	ring[#ring + 1] = { now, name }
+	p.counts[name] = (p.counts[name] or 0) + 1
+	for _, change in ipairs(p.open) do
+		if now - change.at <= FACT_WINDOW then change.after[name] = true end
+	end
+end
+local function FactsHook()
+	if factProbe.hooked then return end
+	factProbe.hooked = true
+	for _, fn in ipairs(FACT_HOOKS) do
+		if type(_G[fn]) == "function" then
+			hooksecurefunc(fn, function() FactsNote("h:" .. fn) end) -- (hooks stay; FactsNote does nothing when off)
+		end
+	end
+end
+local function FactsKeys(set)
+	local list = {}
+	for name in pairs(set) do list[#list + 1] = name end
+	table.sort(list)
+	return table.concat(list, ",")
+end
+local function FactsStep(r)
+	local p = factProbe
+	p.ring, p.counts, p.open, p.done, p.per, p.inWindow = {}, {}, {}, {}, {}, {}
+	p.last = FactsRead()
+	p.began = GetTime()
+	FactsHook()
+	local frame = p.frame or CreateFrame("Frame")
+	p.frame = frame
+	frame:SetScript("OnEvent", function(_, event) FactsNote(event) end)
+	frame:SetScript("OnUpdate", function()
+		local now = GetTime()
+		-- (The ring: only FACT_WINDOW s back.)
+		local ring, keep = p.ring, 1
+		while ring[keep] and now - ring[keep][1] > FACT_WINDOW do keep = keep + 1 end
+		if keep > 1 then
+			local moved = {}
+			for i = keep, #ring do moved[#moved + 1] = ring[i] end
+			p.ring = moved
+		end
+		-- (Changes whose after-window is over: logged.)
+		for i = #p.open, 1, -1 do
+			local change = p.open[i]
+			if now - change.at > FACT_WINDOW then
+				table.remove(p.open, i)
+				for name in pairs(change.before) do p.inWindow[name] = true end
+				for name in pairs(change.after) do p.inWindow[name] = true end
+				r:Log(("facts change|%s|%s|%s|%.3f|%s|%s"):format(change.fact, tostring(change.old), tostring(change.new),
+					change.at - p.began, FactsKeys(change.before), FactsKeys(change.after)))
+			end
+		end
+		local read = FactsRead()
+		for fact, value in pairs(read) do
+			local old = p.last[fact]
+			if value ~= old then
+				p.per[fact] = (p.per[fact] or 0) + 1
+				if p.per[fact] <= FACT_MOST then
+					local before = {}
+					for _, entry in ipairs(p.ring) do before[entry[2]] = true end
+					p.open[#p.open + 1] = { fact = fact, old = old, new = value, at = now, before = before, after = {} }
+				end
+			end
+		end
+		p.last = read
+	end)
+	-- (Every event; refused, each event Cinematic's code names (way B, ns.SIM_EVENTS).)
+	if pcall(frame.RegisterAllEvents, frame) then
+		r:Log("facts events|all")
+	else
+		local n = 0
+		for _, name in ipairs(ns.SIM_EVENTS or {}) do
+			if not SkipByName(name) and pcall(frame.RegisterEvent, frame, name) then n = n + 1 end
+		end
+		for _, name in ipairs(FACT_EVENTS) do
+			if pcall(frame.RegisterEvent, frame, name) then n = n + 1 end
+		end
+		r:Log("facts events|list " .. n .. " (RegisterAllEvents refused)")
+	end
+	p.on = true
+	r:Log("facts start|" .. FactsKeys(p.last) .. "|" .. (function()
+		local parts = {}
+		for fact, value in pairs(p.last) do parts[#parts + 1] = fact .. "=" .. tostring(value) end
+		table.sort(parts)
+		return table.concat(parts, " ")
+	end)())
+	-- (Done with nothing changed yet asks again: qee56 was over in 3 s, nothing to read.)
+	while true do
+		r:WaitFor("Move around, any of: into an inn and out, take a flight path (all the way to landing), "
+			.. "across a zone border, into water (stay at the surface, then dive), mount up or fly if you can. "
+			.. "Press Done when you've had enough.",
+			{ buttons = { "Done" } })
+		local any = next(p.per) ~= nil
+		if any then break end
+		local _, answer = r:WaitFor("Nothing has changed yet (you're where you started). Keep going, or stop here?",
+			{ buttons = { "Keep going", "Stop here" } })
+		if answer ~= "Keep going" then break end
+	end
+	frame:UnregisterAllEvents()
+	frame:SetScript("OnUpdate", nil)
+	p.on = false
+	local now = GetTime()
+	for _, change in ipairs(p.open) do -- (cut short by Done: logged with what came)
+		for name in pairs(change.before) do p.inWindow[name] = true end
+		for name in pairs(change.after) do p.inWindow[name] = true end
+		r:Log(("facts change|%s|%s|%s|%.3f|%s|%s"):format(change.fact, tostring(change.old), tostring(change.new),
+			change.at - p.began, FactsKeys(change.before), FactsKeys(change.after)))
+	end
+	local names = {}
+	for name in pairs(p.inWindow) do names[#names + 1] = name end
+	table.sort(names)
+	for _, name in ipairs(names) do r:Log(("facts count|%s|%d"):format(name, p.counts[name] or 0)) end
+	r:Log(("facts seconds|%.1f"):format(now - p.began))
+	local seen, none = {}, {}
+	for fact in pairs(p.last) do
+		if (p.per[fact] or 0) > 0 then seen[#seen + 1] = fact .. " " .. p.per[fact] else none[#none + 1] = fact end
+	end
+	table.sort(seen)
+	table.sort(none)
+	r:Log("facts changed: " .. (seen[1] and table.concat(seen, ", ") or "none"))
+	r:Log("facts never changed: " .. (none[1] and table.concat(none, ", ") or "none"))
+	r:Verdict(seen[1] ~= nil, ("%d fact(s) changed in %.0f s"):format(#seen, now - p.began))
+end
+
 -- The test -------------------------------------------------------------------------
 ns.TestKit.Define({
 	name = "simprobe",
 	key = "simProbeTest",
 	title = "Simulation probe",
 	about = "what the game sends and how Cinematic's game settings change it, for the recorder (about 15 min of play)",
-	needs = "a busy city, quest objects or NPCs nearby, then mobs to fight (about 15 minutes of play)",
+	needs = "a busy city, quest objects or NPCs nearby, then mobs to fight (about 15 minutes of play); "
+		.. "the facts step: anywhere, a building, water or a ledge near helps",
+	gamepad = false, -- (the facts step hears the keyboard's movement calls; a stick sends none)
 	files = { "Dev/SimCore.lua", "Dev/SimProbeTest.lua" },
 	cvars = { "nameplateShowAll", "nameplateShowEnemies", "nameplateShowFriends", "SoftTargetInteract" },
 	context = function()
@@ -1010,5 +1202,7 @@ ns.TestKit.Define({
 			ForeignWrites(r, "fight")
 			r:Verdict(w.total > 0, "events in the fight: " .. w.total)
 		end },
+		{ key = "facts", title = "which events come with each change of the facts read by polling (indoors, swimming...)",
+			run = FactsStep },
 	},
 })

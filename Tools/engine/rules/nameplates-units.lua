@@ -1554,7 +1554,7 @@ return {
     clients = { "forever" },
     api = { "C_NamePlate.GetNamePlateForUnit", "C_NamePlate.GetNamePlates", "NAME_PLATE_UNIT_ADDED" },
     when = "a stealthed NPC you can see as a shimmer and target",
-    rule = "A stealthed mob you can target (its shimmer; Syndicate Highwayman with Sneak 22766) gets NO plate: GetNamePlateForUnit(target) nil in 8 of 8 looks over 4 s, not in the plate list, no NAME_PLATE_UNIT_ADDED, with nameplateShowEnemies and nameplateShowAll 1. The target frame still shows it. When it leaves stealth (Sneak gone) the game adds its plate (NAME_PLATE_UNIT_ADDED for it). The game's choice: no addon can give it a plate.",
+    rule = "A stealthed mob you can target (its shimmer; Syndicate Highwayman with Sneak 22766) gets NO plate: GetNamePlateForUnit(target) nil in 8 of 8 looks over 4 s, not in the plate list, no NAME_PLATE_UNIT_ADDED, with nameplateShowEnemies and nameplateShowAll 1. The target frame still shows it. When it leaves stealth (Sneak gone) the game adds its plate (NAME_PLATE_UNIT_ADDED for it). The game's choice: no addon can give it a plate. The game plays a sound as the shimmer shows (the user heard it, 2026-12-07); it's the engine's (no UI code, CVar or event for it), so an addon can't hear it.",
     status = "tested",
     tested = "2026-12-07",
     proof = "/cine debug offscreen stealth: qa54b, Arathi Highlands, level 34 druid",

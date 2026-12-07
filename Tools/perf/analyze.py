@@ -269,6 +269,117 @@ def load_history():
     return out
 
 
+SAMPLES = os.path.join(HISTORY, "samples")
+
+
+def save_samples(client, prof):
+    """Every saved set of the Profiler page's per-second samples, on its own
+    (Tools/perf/history/samples/<client>-<savedAt>.json). Until 2026-12-07
+    they were kept only beside a new recording (save_history skips a
+    recording it has), so the seconds of a session with no new recording were
+    lost. Each second: [at, our ms a frame, the frame's ms, state, doing, zone]
+    (zone: ProfilerPage.lua's samples.zone into its zones list, since
+    2026-12-07; None before)."""
+    samples = (prof or {}).get("samples")
+    if not isinstance(samples, dict) or not samples.get("addon"):
+        return None
+    zones = prof.get("zones") or []
+    zone_of = samples.get("zone") or []
+    cols = [samples.get(k) or [] for k in ("at", "addon", "app", "state", "doing")]
+    seconds = []
+    for i in range(len(cols[1])):
+        row = [c[i] if i < len(c) else None for c in cols]
+        z = zone_of[i] if i < len(zone_of) else None
+        row.append(zones[z - 1] if isinstance(z, int) and 0 < z <= len(zones) else None)
+        seconds.append(row)
+    ats = [r[0] for r in seconds if isinstance(r[0], (int, float))]
+    key = int(prof.get("savedAt") or (max(ats) if ats else 0))
+    os.makedirs(SAMPLES, exist_ok=True)
+    path = os.path.join(SAMPLES, "%s-%d.json" % (client, key))
+    if not os.path.exists(path):
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"client": client, "savedAt": key, "version": prof.get("version"), "seconds": seconds}, f)
+    return path
+
+
+def load_seconds():
+    """Every archived second, each once: [client, at, ms, app, state, doing, zone, version]. A second
+    kept in several saves (the page restores its samples after a /reload) takes the first save's
+    version: the session that recorded it saved first. Old recordings' seconds (history/*.json,
+    summarize_samples) have no zone or version."""
+    out, seen = [], set()
+    sets = []
+    for path in glob.glob(os.path.join(SAMPLES, "*.json")):
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        sets.append((d.get("savedAt") or 0, d.get("client"), d.get("version"),
+                     [r[:6] for r in d.get("seconds") or [] if isinstance(r, list) and len(r) >= 6]))
+    for rec in load_history():
+        secs = (rec.get("samples") or {}).get("seconds") or []
+        # (summarize_samples: [at, ms, app, state, doing].)
+        sets.append((rec.get("finished") or 0, rec.get("client"), None,
+                     [[r[0], r[1], r[2], r[3], r[4], None] for r in secs if isinstance(r, list) and len(r) >= 5]))
+    sets.sort(key=lambda t: t[0])
+    for _, client, version, rows in sets:
+        for at, ms, app, state, doing, zone in rows:
+            if not isinstance(at, (int, float)) or (client, at) in seen:
+                continue
+            seen.add((client, at))
+            out.append([client, at, ms, app, state, doing, zone, version])
+    return out
+
+
+def standing_report(seconds, client=None, min_seconds=20):
+    """Standing still (nothing moved, turned or jumped; out of fights; settings closed), by
+    client, zone, CineMode or not, and day: the game's figure for us, ms a frame, and the fps.
+    The line asked for 2026-12-07 ("standing in stormwind cpu usage used to be really low but
+    now its back to normal"): one situation lined up day by day, so a step back shows when."""
+    groups = {}
+    for c, at, ms, app, state, doing, zone, version in seconds:
+        if client and c != client:
+            continue
+        if state not in (1, 2) or doing != 0 or not isinstance(ms, (int, float)) or not isinstance(app, (int, float)) \
+                or app <= 0:
+            continue
+        day = time.strftime("%Y-%m-%d", time.localtime(at))
+        g = groups.setdefault((c, zone or "(zone not saved)", state, day), {"ms": [], "app": [], "versions": []})
+        g["ms"].append(ms)
+        g["app"].append(app)
+        if version and version not in g["versions"]:
+            g["versions"].append(version)
+    out = ["## Standing still, day by day (the Profiler page's seconds)", "",
+           "Seconds with nothing moved, turned or jumped, out of fights, settings closed. The game's figure "
+           "for us (what the readout shows, as ms). Days under %d s left out." % min_seconds, ""]
+    rows = [(k, g) for k, g in groups.items() if len(g["ms"]) >= min_seconds]
+    if not rows:
+        out.append("None yet: the page saves its seconds on /reload or logout.")
+        return "\n".join(out)
+    # (Stormwind first: the case the line was made for; then by zone, mode, day.)
+    rows.sort(key=lambda kg: (kg[0][0] or "", kg[0][1] != "Stormwind City", kg[0][1], kg[0][2], kg[0][3]))
+    out.append("| Client | Zone | Mode | Day | ms a frame | median | 90th | % of frame | fps | Seconds | Version |")
+    out.append("|---|---|---|---|---|---|---|---|---|---|---|")
+    prev = {}
+    for (c, zone, state, day), g in rows:
+        ms = sorted(g["ms"])
+        mean = sum(ms) / len(ms)
+        app = sum(g["app"]) / len(g["app"])
+        last = prev.get((c, zone, state))
+        change = ""
+        if last:
+            pct = (mean - last) * 100 / last if last > 0 else 0
+            if abs(mean - last) > 0.03 and abs(pct) > 15:
+                change = " (%+.0f%%, %s)" % (pct, "higher" if pct > 0 else "lower")
+        prev[(c, zone, state)] = mean
+        out.append("| %s | %s | %s | %s | %.3f%s | %.3f | %.3f | %.1f%% | %.0f | %d | %s |" % (
+            c, zone, STATE_NAMES.get(state, state), day, mean, change, ms[len(ms) // 2],
+            ms[min(len(ms) - 1, int(len(ms) * 0.9))], sum(g["ms"]) * 100 / sum(g["app"]), 1000 / app, len(ms),
+            ", ".join(g["versions"]) or "-"))
+    return "\n".join(out)
+
+
 # ---------------------------------------------------------------- source index
 
 FUNC_RE = re.compile(r"^\s*(local\s+)?function\s+([\w.:]+)\s*\(", re.M)
@@ -1245,7 +1356,7 @@ def bench_unlike(now, prev):
         out.append("plate setup %s vs %s" % (a or "unknown", b or "unknown"))
     elif a and prev.get("plateSettings") != now.get("plateSettings"):
         out.append("plate settings differ (%s)" % a)
-    for key, what in (("build", "build"), ("inCine", "CineMode")):
+    for key, what in (("build", "build"), ("inCine", "CineMode"), ("zone", "zone")):
         if now.get(key) is not None and prev.get(key) is not None and now[key] != prev[key]:
             out.append("%s %s vs %s" % (what, prev[key], now[key]))
     for key, what, near in (("plates", "plates", 2), ("managed", "faded frames", 5)):
@@ -1310,8 +1421,9 @@ def bench_report(runs):
         out.append("")
         out.append("Parts of %s (%s):" % (r.get("label"), r.get("client")))
         for part in r["parts"][:8]:
-            out.append("- %s: %.3f ms a call, worst %.2f" % (part.get("name"), part.get("average") or 0,
-                                                            part.get("worst") or 0))
+            out.append("- %s: %.3f ms a %s, worst %.2f" % (part.get("name"), part.get("average") or 0,
+                                                          "frame" if r.get("step") == "standing" else "call",
+                                                          part.get("worst") or 0))
     return "\n".join(out)
 
 
@@ -1490,6 +1602,28 @@ def bench_check():
     return bad
 
 
+def standing_check():
+    """The standing-still line (2026-12-07): only still seconds out of fights and settings, by
+    zone and day, a rise past 0.03 ms and 15% marked, short days left out."""
+    bad = []
+    day1, day2 = 1796600000, 1796600000 + 86400
+    secs = []
+    for i in range(30):
+        secs.append(["forever", day1 + i, 0.15, 10.0, 2, 0, "Stormwind City", "2.1.40"])
+        secs.append(["forever", day2 + i, 0.30, 10.0, 2, 0, "Stormwind City", "2.1.41"])
+        secs.append(["forever", day2 + 100 + i, 2.0, 10.0, 2, 1, "Stormwind City", "2.1.41"])  # moving
+        secs.append(["forever", day2 + 200 + i, 2.0, 10.0, 4, 0, "Stormwind City", "2.1.41"])  # settings open
+        secs.append(["forever", day2 + 300 + i, 2.0, 10.0, 3, 0, "Stormwind City", "2.1.41"])  # a fight
+    for i in range(5):
+        secs.append(["forever", day2 + 400 + i, 0.5, 10.0, 2, 0, "Elwynn Forest", "2.1.41"])  # too short
+    text = standing_report(secs)
+    rows = [line for line in text.splitlines() if line.startswith("| forever")]
+    if len(rows) != 2 or "| 0.150 |" not in rows[0] or "0.300 (+100%, higher)" not in rows[1] \
+            or "2.1.41" not in rows[1] or "Elwynn" in text or "| 1.5% |" not in rows[0]:
+        bad.append("standing report: %r" % rows)
+    return bad
+
+
 def selftest():
     bad = []
     lines = ["CinematicDev: now 2.182, average 1.696, worst 216.87", "Cinematic: now 3.879, average 0.809, worst 112.35",
@@ -1543,6 +1677,7 @@ def selftest():
     if settings_split({}) is not None or "closed all through" not in settings_text(
             settings_split({"settings": {"open": {"frames": 0}, "closed": {"frames": 9, "game": 1, "ours": 1}}})):
         bad.append("settings split, old or closed recordings")
+    bad += standing_check()
     print("selftest: %s" % ("PASS" if not bad else "FAIL\n  " + "\n  ".join(bad)))
     return not bad
 
@@ -1557,9 +1692,22 @@ def main():
     ap.add_argument("--history", help="analyze this history file instead of the newest recording")
     ap.add_argument("--bench", action="store_true", help="only the /cine debug perf benchmarks")
     ap.add_argument("--selftest", action="store_true", help="check the addon ranking's parser")
+    ap.add_argument("--standing", action="store_true", help="only the standing-still line, day by day")
     args = ap.parse_args()
     if args.selftest:
         sys.exit(0 if selftest() else 1)
+
+    if args.standing:
+        for client, path in sv_files(args.client):
+            try:
+                prof, _ = read_profiler(path)
+            except Exception as e:  # noqa: BLE001
+                print("skipped %s: %s" % (path, e), file=sys.stderr)
+                continue
+            if not args.no_save:
+                save_samples(client, prof)
+        print(standing_report(load_seconds(), args.client))
+        return
 
     if args.bench:
         runs = []
@@ -1584,6 +1732,8 @@ def main():
                 print("skipped %s: %s" % (path, e), file=sys.stderr)
                 continue
             bench_runs += [r for r in getattr(read_profiler, "bench", []) if isinstance(r, dict)]
+            if not args.no_save:
+                save_samples(client, prof)
             rec = recording_from(client, path, prof)
             if rec:
                 rec["since_login"] = since_login(log, rec)
@@ -1599,7 +1749,8 @@ def main():
     _, missing = coverage(history, latest)
     for rec in latest:
         res = analyze(rec, history, index, args.top)
-        text = report(rec, res, missing, args.top) + "\n\n" + bench_report(
+        text = report(rec, res, missing, args.top) + "\n\n" + standing_report(
+            load_seconds(), rec["client"]) + "\n\n" + bench_report(
             [r for r in bench_runs if r.get("client") == rec["client"]])
         if args.json:
             print(json.dumps([{"name": m["name"], "score": m["score"],

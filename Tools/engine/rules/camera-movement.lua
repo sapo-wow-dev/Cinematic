@@ -873,6 +873,18 @@ return {
     source = "Dev/RuleWordsTest.lua",
   },
   {
+    id = "forever.player-state.change-events",
+    area = "movement",
+    clients = { "forever" },
+    api = { "IsIndoors", "IsOutdoors", "IsSwimming", "IsSubmerged", "IsFalling", "CheckInteractDistance", "GetUnitSpeed", "UnitOnTaxi", "IsMounted", "NEW_WMO_CHUNK", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "MIRROR_TIMER_START", "UI_INFO_MESSAGE", "JumpOrAscendStart", "PLAYER_CONTROL_LOST", "PLAYER_MOUNT_DISPLAY_CHANGED" },
+    when = "out of combat, walking and on a flight path (Stormwind, Westfall)",
+    rule = "Which event comes within 0.3 s of each change, read every frame (two runs, 230 s): resting 4/4 with PLAYER_UPDATE_RESTING (0 other fires); zone and map 3/3 with ZONE_CHANGED_NEW_AREA (0 other); subzone 18/18 with ZONE_CHANGED, ZONE_CHANGED_INDOORS or ZONE_CHANGED_NEW_AREA (0 other); flight path start 1/1 with PLAYER_CONTROL_LOST and landing 1/1 with PLAYER_CONTROL_GAINED (0 other; IsMounted follows the taxi, PLAYER_MOUNT_DISPLAY_CHANGED came both times). Indoors/outdoors has no single event: NEW_WMO_CHUNK came with 2/4 (none of the 2 at Stormwind's flight master, where MINIMAP_UPDATE_ZOOM came instead); AREA_POIS_UPDATED and FOG_OF_WAR_UPDATED came with 4/4 but fired 28 other times. Going under water: MIRROR_TIMER_START came with 1 of 2 dives, nothing clean with the other. A fall starts with a JumpOrAscendStart call 19/20 (walking off a ledge has no event); its landing comes with nothing 15/20. CheckInteractDistance (10/28 yd) changes from walking away come with no event. Swim/walk speed changes come with no event of their own. Not seen: mounting up (no mount yet), flying, weather, swimming at the surface without diving.",
+    status = "tested",
+    tested = "2026-12-07",
+    proof = "/cine debug simprobe facts, runs q5fc7 (Stormwind, 106 s) and qd386 (Westfall to Stormwind by flight path, 124 s); python -I Tools/sim/eventcover.py --probe <log>",
+    source = "Dev/SimProbeTest.lua (facts step), Tools/sim/eventcover.py",
+  },
+  {
     id = "forever.autorun.hook-and-keys",
     area = "movement",
     clients = { "forever" },

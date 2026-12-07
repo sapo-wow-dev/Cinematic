@@ -134,4 +134,40 @@ do
 	Check(digest:find("CineMode moving:", 1, true) ~= nil and digest:find("CineMode turning:", 1, true) ~= nil,
 		"the digest has a CineMode line by what you did")
 end
+-- Where each second was (2026-12-07, "standing in stormwind cpu usage used to
+-- be really low": the saved seconds couldn't say where). The zone read on the
+-- game's zone events, saved as an index into the saved zones list; a restored
+-- session's seconds keep their zone names when the new session's list differs.
+do
+	local zone = "Stormwind City"
+	GetRealZoneText = function() return zone end -- luacheck: ignore 121
+	wow.Fire("ZONE_CHANGED_NEW_AREA")
+	sample()
+	sample()
+	zone = "Elwynn Forest"
+	wow.Fire("ZONE_CHANGED_NEW_AREA")
+	sample()
+	wow.Fire("PLAYER_LOGOUT")
+	local saved = CinematicDB and CinematicDB.profiler or {}
+	local zones, list = saved.samples and saved.samples.zone or {}, saved.zones or {}
+	local n = #zones
+	local got = ("%s,%s,%s"):format(tostring(list[zones[n - 2]]), tostring(list[zones[n - 1]]), tostring(list[zones[n]]))
+	Check(got == "Stormwind City,Stormwind City,Elwynn Forest", "each second's zone saved: " .. got)
+	Check(type(saved.savedAt) == "number", "the save's time kept for analyze.py's day line: " .. tostring(saved.savedAt))
+	-- (A zone made per sample would be garbage a second: the zone is a number copied.)
+	local before = #list
+	for _ = 1, 20 do sample() end
+	Check(#(CinematicDB.profiler.zones or {}) == before, "no new zone names while standing in one zone")
+	-- The next session's list starts in another order: the restored seconds' names stay.
+	local restoredZones = { "Elwynn Forest", "Stormwind City" }
+	local restoredIndex = {}
+	for i = 1, n do restoredIndex[i] = list[zones[i]] == "Stormwind City" and 2 or (list[zones[i]] and 1 or 0) end
+	saved.zones, saved.samples.zone = restoredZones, restoredIndex
+	wow.Fire("PLAYER_LOGOUT")
+	local again = CinematicDB.profiler
+	local z2, l2 = again.samples.zone, again.zones
+	local m = #z2
+	local tail = ("%s,%s"):format(tostring(l2[z2[m - 1]]), tostring(l2[z2[m]]))
+	Check(tail == "Elwynn Forest,Elwynn Forest", "the samples' zones saved again unchanged: " .. tail)
+end
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))
