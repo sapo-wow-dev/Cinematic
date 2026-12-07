@@ -63,9 +63,12 @@ local function Advance(seconds)
 		end
 		table.sort(due, function(a, b) return a.at < b.at end)
 		for _, timer in ipairs(due) do pcall(timer.fn) end
-		local screen = _G.CinematicCard
-		local update = screen and screen._scripts and screen._scripts.OnUpdate
-		if update then pcall(update, screen, 0.1) end
+		-- (Every spot's frame: the main one and the letterbox bars' own.)
+		for _, slot in pairs(ns.Cards.Spots()) do
+			local screen = slot.frame
+			local update = screen and screen._scripts and screen._scripts.OnUpdate
+			if update then pcall(update, screen, 0.1) end
+		end
 	end
 end
 
@@ -200,6 +203,84 @@ Reset()
 errors:AddMessage("Handful of Oats: 5/8", 1, 1, 0)
 Advance(0.2)
 Check("quest count: its own card", Playing() == "questProgress", Playing())
+
+-- Spots (the user, 2026-12-07: an error left to the game while a Zone card
+-- played low on the screen). In CineMode with its letterbox up, the bars'
+-- left, middle and right each play their own card alongside the main spot's;
+-- the main spot (Zone, Discovered) still one at a time.
+do
+	local wasHeight, wasSound = ns.LetterboxHeight, ns.PlayCardCueSound
+	local sounds = {}
+	ns.LetterboxHeight = function() return 60, 60 end
+	ns.PlayCardCueSound = function(id) sounds[#sounds + 1] = id end
+	local function Spot(id) local card = ns.Cards.Playing(id) return card and card.spot or "none" end
+	local function CutAll()
+		for _, id in ipairs({ "error", "questProgress", "levelUp", "zone", "subzone", "discover", "combatIn" }) do
+			pcall(ns.Cards.Cut, id)
+		end
+		Advance(40)
+		errors.lines = {}
+		letterbox = true
+		sounds = {}
+	end
+	db.letterbox = true
+	ns.lastCinematic = true
+	CutAll()
+	Check("Zone's card starts low on the screen, not in a bar", ns.CardLook("zone").combatPlace ~= "top"
+		and ns.CardLook("zone").combatPlace ~= "bottom", tostring(ns.CardLook("zone").combatPlace))
+	ns.Cards.Fire("zone", { name = "Elwynn Forest", sub = "" }, true)
+	Advance(0.2)
+	Red("You cannot attack that target.")
+	Advance(0.2)
+	Check("spots: the Zone card plays in the main spot", Spot("zone") == "main", Spot("zone"))
+	Check("spots: the error plays alongside it, top middle", Spot("error") == "top_center", Spot("error"))
+	Check("spots: the game's red line gone", #errors.lines == 0, table.concat(errors.lines, ", "))
+	Check("spots: the same words twice more, still the card", (function()
+		for _ = 1, 2 do
+			Red("You cannot attack that target.")
+			Advance(0.3)
+			if Spot("error") ~= "top_center" or #errors.lines > 0 then return false end
+		end
+		return true
+	end)())
+	Check("spots: the first card's sound only", #sounds == 1 and sounds[1] == "zone", table.concat(sounds, ", "))
+	errors:AddMessage("Handful of Oats: 5/8", 1, 1, 0)
+	Advance(0.2)
+	Check("spots: a Ticker card plays too, top left", Spot("questProgress") == "top_left"
+		and Spot("zone") == "main" and Spot("error") == "top_center",
+		Spot("questProgress") .. " " .. Spot("zone") .. " " .. Spot("error"))
+	-- (The main spot as ever: Discovered cuts in on Zone, never both.)
+	ns.Cards.Fire("discover", { name = "Goldshire", sub = "" }, true)
+	Advance(1)
+	Check("spots: Discovered replaces Zone, never both", Spot("discover") == "main" and Spot("zone") == "none",
+		Spot("discover") .. " " .. Spot("zone"))
+	Check("spots: Cut finds a bar's card", (function()
+		ns.Cards.Cut("questProgress")
+		Advance(2)
+		return Spot("questProgress") == "none"
+	end)())
+	-- (Same spot: Entering combat in the top middle; the error is left to the game.)
+	CutAll()
+	ns.Cards.Fire("combatIn", { name = "Combat" }, true)
+	Advance(0.2)
+	Red("You cannot attack that target.")
+	Advance(0.2)
+	Check("same spot: Entering combat stays", Spot("combatIn") == "top_center", Spot("combatIn"))
+	Check("same spot: no error card, none waiting", Spot("error") == "none"
+		and #select(2, ns.Cards.Queue(ns.Cards.Playing("combatIn"))) == 0, Spot("error"))
+	Check("same spot: the game's line stays", #errors.lines == 1)
+	-- (Out of CineMode: one spot for all, as before.)
+	CutAll()
+	ns.lastCinematic = nil
+	ns.Cards.Fire("zone", { name = "Elwynn Forest", sub = "" }, true)
+	Advance(0.2)
+	Red("You cannot attack that target.")
+	Advance(0.2)
+	Check("out of CineMode: Zone keeps the one spot, the game's line stays", Spot("zone") == "main"
+		and Spot("error") == "none" and #errors.lines == 1, Spot("error"))
+	CutAll()
+	ns.LetterboxHeight, ns.PlayCardCueSound = wasHeight, wasSound
+end
 
 -- A profile's Reset brings it on: with its reset point from before the
 -- update, and a built-in with none.

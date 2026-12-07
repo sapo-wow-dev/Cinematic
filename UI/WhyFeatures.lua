@@ -257,7 +257,11 @@ local NOW = {
 		return rolls and rolls:IsVisible() and L["Its roll window is up"]
 	end,
 	["Card Vision"] = function()
+		-- (Any spot's: the main one first.)
 		local current = ns.Cards and ns.Cards.Queue()
+		if not current and ns.Cards and ns.Cards.Spots then
+			for _, slot in pairs(ns.Cards.Spots()) do current = current or slot.current end
+		end
 		local event = current and ns.CARD_BY_ID and ns.CARD_BY_ID[current.id]
 		return event and L["On screen: %s"]:format(L[event.name])
 	end,
@@ -366,17 +370,24 @@ local function CardName(id)
 end
 
 local function CardNow()
-	local current, waiting = ns.Cards.Queue()
+	-- (Every spot's: the letterbox's bars play their own alongside the main
+	-- one's, Cards.lua. current: the main one's, else the first found.)
+	local current = ns.Cards.Queue()
 	local held, showIn = ns.Cards.Held()
-	local reasons = {}
-	if current then
-		reasons[1] = R("on", L["On screen: %s"]:format(CardName(current.id)), "Card Vision")
+	local reasons, names, up = {}, {}, {}
+	for _, slot in pairs(ns.Cards.Spots()) do
+		if slot.current then
+			current = current or slot.current
+			up[#up + 1] = CardName(slot.current.id)
+		end
+		for _, card in ipairs(slot.waiting) do names[#names + 1] = CardName(card.id) end
+	end
+	if #up > 0 then
+		reasons[1] = R("on", L["On screen: %s"]:format(table.concat(up, ", ")), "Card Vision")
 	end
 	if not ns.Setting("cards") then
 		reasons[#reasons + 1] = R("block", L["Card Vision is off"], "Card Vision")
 	end
-	local names = {}
-	for _, card in ipairs(waiting) do names[#names + 1] = CardName(card.id) end
 	if #names > 0 then
 		reasons[#reasons + 1] = R("block", L["Waiting their turn: %s"]:format(table.concat(names, ", ")))
 	end
@@ -424,7 +435,6 @@ end
 ns.WhyProvider("cards", "Cards", "The card on screen and the ones waiting. Below that, whether each card would show if its " ..
 	"moment came now, and why not if it wouldn't.", function()
 	local sections = { { label = "Right now", rows = { CardNow() }, keepOrder = true } }
-	local current = ns.Cards.Queue()
 	local byGroup = {}
 	for _, event in ipairs(ns.CardEventsGrouped()) do
 		local group = byGroup[event.group]
@@ -433,7 +443,7 @@ ns.WhyProvider("cards", "Cards", "The card on screen and the ones waiting. Below
 			byGroup[event.group] = group
 			sections[#sections + 1] = group
 		end
-		local ok, row = pcall(CardRow, event, current and current.id == event.id)
+		local ok, row = pcall(CardRow, event, ns.Cards.Playing(event.id) ~= nil)
 		if ok then group.rows[#group.rows + 1] = row end
 	end
 	return sections

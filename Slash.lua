@@ -1871,6 +1871,13 @@ local function HandleSlash(msg)
 		ns.Print(("Card Vision %s, Style %s, in combat %s, CineMode %s, playing: %s"):format(tostring(ns.Setting("cards")),
 			tostring(ns.StyleOn("cards")), tostring(InCombatLockdown()), tostring(ns.lastCinematic and true or false),
 			current and (current.id .. " (" .. tostring(current.name) .. ")") or "none"))
+		-- (The letterbox's bars' own spots, playing alongside: Cards.lua.)
+		for spot, slot in pairs(ns.Cards.Spots and ns.Cards.Spots() or {}) do
+			if spot ~= "main" and (slot.current or #slot.waiting > 0) then
+				print(("  %s: playing %s, %d waiting"):format(spot,
+					slot.current and (slot.current.id .. " (" .. tostring(slot.current.name) .. ")") or "none", #slot.waiting))
+			end
+		end
 		-- (Held through a fight: which, and when they show.)
 		local held, showIn = ns.Cards.Held()
 		local ids = {}

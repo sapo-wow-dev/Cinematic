@@ -144,7 +144,7 @@ end
 -- is still on screen, whatever kept a new one away: it covers them, or a
 -- subzone's line with the Subzone row off showed over it, 2026-11-23.)
 local function Uncover()
-	if last and ns.Cards.Current() == last then return end
+	if last and ns.Cards.Queue(last) == last then return end -- (in its own spot)
 	standing = true
 	HideGame()
 end

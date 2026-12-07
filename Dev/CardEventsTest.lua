@@ -449,7 +449,9 @@ ns.TestKit.Define({
 					UIErrorsFrame:AddMessage(text, _G.RED_FONT_COLOR:GetRGB())
 				end
 				r:Sleep(0.35)
-				local card = ns.Cards.Current()
+				-- (In CineMode it plays in the top bar's own spot, not the main
+				-- one ns.Cards.Current gives: run q2513 read that and failed.)
+				local card = ns.Cards.Playing("error") or ns.Cards.Current()
 				local shown = kind and GameLineShown(text, kind)
 				r:Log(("line %d (%s): card %s \"%s\"; game's line shown %s"):format(i,
 					(kind and onEvent) and "the game's OnEvent" or "AddMessage", tostring(card and card.id),
@@ -459,6 +461,37 @@ ns.TestKit.Define({
 				if i == 1 then r:Shot("CineMode: the attack error as the card", { behind = _G.CinematicCard }) end
 			end
 			ns.Cards.Cut("error")
+			r:Sleep(1)
+			-- (Spots, 2026-12-07: the user's run had the error left to the game
+			-- behind a Zone card. Zone low on the screen, the error in the top
+			-- bar's middle and a Ticker card at its left, all at once; then
+			-- Entering combat in the error's own spot leaves it to the game.)
+			local function Spot(id) local c = ns.Cards.Playing(id) return c and c.spot or "none" end
+			ns.Cards.Fire("zone", { name = GetRealZoneText() or "Zone", sub = "" }, true)
+			r:Sleep(0.3)
+			if kind and onEvent then onEvent(UIErrorsFrame, "UI_ERROR_MESSAGE", kind, text)
+			else UIErrorsFrame:AddMessage(text, _G.RED_FONT_COLOR:GetRGB()) end
+			ns.Cards.Fire("questProgress", { name = ns.L["Handful of Oats"], sub = "5/8" }, true)
+			r:Sleep(0.4)
+			r:Log(("together: zone %s, error %s, quest progress %s; game's line shown %s"):format(Spot("zone"),
+				Spot("error"), Spot("questProgress"), tostring(kind and GameLineShown(text, kind))))
+			r:Verdict(Spot("zone") == "main" and Spot("error") == "top_center" and Spot("questProgress") == "top_left",
+				"Zone, the error and a Ticker card on screen together, each in its own spot")
+			r:Verdict(not (kind and GameLineShown(text, kind)), "the game's red line gone with the Zone card up")
+			r:Shot("Zone, the error and Quest progress together", { behind = _G.CinematicCard })
+			for _, id in ipairs({ "zone", "error", "questProgress" }) do ns.Cards.Cut(id) end
+			r:Sleep(1.5)
+			ns.Cards.Fire("combatIn", ns.CardSample("combatIn") or { name = "Combat" }, true)
+			r:Sleep(0.3)
+			if kind and onEvent then onEvent(UIErrorsFrame, "UI_ERROR_MESSAGE", kind, text)
+			else UIErrorsFrame:AddMessage(text, _G.RED_FONT_COLOR:GetRGB()) end
+			r:Sleep(0.3)
+			r:Log(("same spot: entering combat %s, error %s; game's line shown %s"):format(Spot("combatIn"),
+				Spot("error"), tostring(kind and GameLineShown(text, kind))))
+			r:Verdict(Spot("combatIn") == "top_center" and Spot("error") == "none"
+				and (not kind or GameLineShown(text, kind)),
+				"same spot: Entering combat stays, the error is the game's red line")
+			ns.Cards.Cut("combatIn")
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },

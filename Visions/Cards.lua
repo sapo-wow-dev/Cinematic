@@ -616,45 +616,90 @@ local function Note(card, outcome, status, text)
 	ns.WhyMoment("card", "card:" .. tostring(card.id), L[event and event.name or "Card"], outcome, status, text, "Card Vision")
 end
 
--- The real cards, one at a time over the whole screen (an overlay, kept with
--- the UI hidden).
-local screen, current
-local waiting = {}
-ns.Cards = {}
-local function Screen()
-	if not screen then
-		screen = CreateFrame("Frame", "CinematicCard", UIParent)
-		screen:SetAllPoints(UIParent)
-		screen:SetFrameStrata("LOW")
-		screen:EnableMouse(false)
-		ns.AddOverlay(screen)
+-- The real cards (overlays, kept with the UI hidden), one at a time in each
+-- spot: with CineMode's letterbox up, each of its bars' three places (top
+-- left, middle and right; the bottom's the same) is a spot of its own, so a
+-- Ticker card in the top left, an error in the top middle and a Zone card low
+-- on the screen all play at once (the user, 2026-12-07). Everywhere else (the
+-- lower third, the middle, a banner) is the one main spot: Zone, Subzone and
+-- Discovered never together. No letterbox: every card in the main spot, as
+-- before, since a card in a bar draws its own bar then and two would stack.
+-- In a spot, as ever: a more important card cuts in, a less important one
+-- waits, the same replaces.
+-- (slot: { spot, frame, current, waiting }; each made the first time a card
+-- needs it, its frame with it.)
+local slots = {}
+local function Slot(spot)
+	local slot = slots[spot]
+	if not slot then
+		slot = { spot = spot, waiting = {} }
+		slots[spot] = slot
 	end
-	return screen
+	return slot
+end
+local main = Slot("main")
+ns.Cards = {}
+local function Screen(slot)
+	if not slot.frame then
+		-- (The main spot's keeps its old name: /cine find and the tests' shots.)
+		local frame = CreateFrame("Frame", slot.spot == "main" and "CinematicCard" or ("CinematicCard_" .. slot.spot),
+			UIParent)
+		frame:SetAllPoints(UIParent)
+		frame:SetFrameStrata("LOW")
+		frame:EnableMouse(false)
+		ns.AddOverlay(frame)
+		slot.frame = frame
+	end
+	return slot.frame
+end
+-- The spot a card plays in. In a bar only while CineMode's letterbox is up
+-- there: CombatVision.lua's Setup draws it in the letterbox then, not in a bar
+-- of its own (the same test as its). A banner or a picture: the middle.
+local function SpotOf(id, card, look)
+	look = look or card.look or ns.CardLook(id)
+	local place = look.combatPlace
+	if (place ~= "top" and place ~= "bottom") or card.picture or look.combatStyle == "banner" then return "main" end
+	if not (ns.db.letterbox and ns.lastCinematic and ns.LetterboxHeight) then return "main" end
+	local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+	if select(place == "top" and 1 or 2, ns.LetterboxHeight(ns.LetterboxLook(), w, h)) < 1 then return "main" end
+	local align = look.combatAlign
+	return place .. "_" .. ((align == "left" or align == "right") and align or "center")
+end
+-- Whether any other spot has a card up (its sound left out then: one at a time).
+local function OthersUp(slot)
+	for _, other in pairs(slots) do
+		if other ~= slot and other.current then return true end
+	end
+	return false
 end
 
 local Show
--- The card done (or cut short): the next one waiting, if not waiting too long
--- (one held through a fight waits its turn however long).
-local function Next()
-	current = nil
+-- The card done (or cut short): the next one waiting in its spot, if not
+-- waiting too long (one held through a fight waits its turn however long).
+local function Next(slot)
+	slot.current = nil
+	local waiting = slot.waiting
 	while #waiting > 0 do
 		local card = table.remove(waiting, 1)
 		if card.afterFight or GetTime() - card.at <= WAIT_MAX then
-			Show(card)
+			Show(slot, card)
 			return
 		end
 		Note(card, L["dropped"], "off", L["It waited too long behind other cards"])
 	end
 end
-function Show(card)
-	current = card
+function Show(slot, card)
+	slot.current = card
 	Note(card, L["shown"], "on", card.afterFight and L["Held through a fight, shown once it was over"]
 		or (card.queuedAt and L["Waited for the card before it to finish"]) or L["Its moment came"])
 	local look = card.look or ns.CardLook(card.id) -- (look: the Card Types tab's Test, a style's)
-	ns.PlayCard(Screen(), look, UIParent:GetWidth(), UIParent:GetHeight(), 1, card, Next)
+	-- (Each spot's own "next", made once with it.)
+	slot.next = slot.next or function() Next(slot) end
+	ns.PlayCard(Screen(slot), look, UIParent:GetWidth(), UIParent:GetHeight(), 1, card, slot.next)
 	-- (Its own sound, or its event's rules on the Sounds tab: CombatSoundRules.lua.)
-	-- (Not with its Sounds tab off.)
-	if not ns.CardPartOff(card.id, "sounds") then
+	-- (Not with its Sounds tab off, nor with another spot's card up: the
+	-- first one's sound only, so a fight's burst of cards doesn't stack them.)
+	if not ns.CardPartOff(card.id, "sounds") and not OthersUp(slot) then
 		if card.sound then pcall(card.sound) elseif ns.PlayCardCueSound then pcall(ns.PlayCardCueSound, card.id) end
 	end
 end
@@ -789,6 +834,10 @@ function ns.Cards.Fire(id, card, force)
 		return true
 	end
 	card.id, card.priority, card.at = id, event.priority, GetTime()
+	-- (Its spot: what's playing there is all it waits for or cuts in on.)
+	local slot = Slot(SpotOf(id, card))
+	card.spot = slot.spot
+	local current, waiting, screen = slot.current, slot.waiting, slot.frame
 	-- (A more important one playing, or this one held through a fight: it
 	-- waits, in place of one of its own.)
 	if current and (current.priority > card.priority or card.afterFight) then
@@ -812,14 +861,39 @@ function ns.Cards.Fire(id, card, force)
 		ns.CutCard(screen)
 		return true
 	end
-	Show(card)
+	Show(slot, card)
 	return true
 end
 
--- The card on screen now (or nil) and those waiting behind it, in turn, for
--- the Why window's Cards tab. (Don't change them.)
-function ns.Cards.Queue()
-	return current, waiting
+-- The main spot's card on screen now (or nil) and those waiting behind it,
+-- in turn (Zone, Discovered...: ZoneCard.lua's and the flights' "is mine
+-- still up"). card: that card's own spot's instead. (Don't change them.)
+function ns.Cards.Queue(card)
+	local slot = card and card.spot and slots[card.spot] or main
+	return slot.current, slot.waiting
+end
+
+-- Each spot with a card up or waiting: { spot = { current, waiting } }, the
+-- real tables (don't change them), for the Why window and /cine debug cards.
+function ns.Cards.Spots()
+	return slots
+end
+
+-- The card of id's playing now in any spot, or nil.
+function ns.Cards.Playing(id)
+	for _, slot in pairs(slots) do
+		if slot.current and slot.current.id == id then return slot.current end
+	end
+	return nil
+end
+
+-- What's playing now in the spot a card of id's would take (nil: none), and
+-- that spot's name: Error messages asks first, as it never waits.
+local NO_CARD = {}
+function ns.Cards.InSpot(id, card)
+	local spot = SpotOf(id, card or NO_CARD)
+	local slot = slots[spot]
+	return slot and slot.current, spot
 end
 
 -- The cards held through a fight now ({ id = card }), and seconds till they
@@ -829,25 +903,32 @@ function ns.Cards.Held()
 	return held, not Fighting() and math.max(0, CALM_AFTER - (GetTime() - fightAt)) or nil
 end
 
--- An event's card cut short if it's playing, dropped if it's waiting.
+-- An event's card cut short if it's playing, dropped if it's waiting, in
+-- whichever spot.
 function ns.Cards.Cut(id)
-	for i = #waiting, 1, -1 do
-		if waiting[i].id == id then table.remove(waiting, i) end
+	for _, slot in pairs(slots) do
+		local waiting = slot.waiting
+		for i = #waiting, 1, -1 do
+			if waiting[i].id == id then table.remove(waiting, i) end
+		end
+		if slot.current and slot.current.id == id then ns.CutCard(slot.frame) end
 	end
-	if current and current.id == id then ns.CutCard(screen) end
 end
 
--- (A safety stop: the card on screen put away, none waiting behind it.
--- Left, it stayed frozen if its drawing was what failed. Audit 2026-11-25.)
+-- (A safety stop: the cards on screen put away, none waiting behind them.
+-- Left, one stayed frozen if its drawing was what failed. Audit 2026-11-25.)
 ns.OnSafetyStop(function()
-	wipe(waiting)
-	current = nil
-	if screen and ns.ClearCard then ns.ClearCard(screen) end
+	for _, slot in pairs(slots) do
+		wipe(slot.waiting)
+		slot.current = nil
+		if slot.frame and ns.ClearCard then ns.ClearCard(slot.frame) end
+	end
 end)
 
--- The card playing now ({ id, name... }), for Inspect (Why.lua).
+-- The main spot's card playing now ({ id, name... }), for Inspect (Why.lua).
+-- The bars' spots: ns.Cards.Spots, ns.Cards.Playing.
 function ns.Cards.Current()
-	return current
+	return main.current
 end
 
 -- Each event's made-up card, for the Test buttons and the previews: each

@@ -352,7 +352,7 @@ end
 -- On screen now, or cutting in on the one that is (a newer count replacing
 -- the last): not waiting behind a bigger card.
 local function OnScreen(card)
-	local current, waiting = ns.Cards.Queue()
+	local current, waiting = ns.Cards.Queue(card) -- (its own spot's)
 	if current == card then return true end
 	return waiting[1] == card and current ~= nil and (current.priority or 0) <= (card.priority or 0)
 end
@@ -425,11 +425,13 @@ end
 local function ErrorLine(text)
 	text = Plain(text)
 	if not (text and text ~= "" and ns.db and ns.CardOn("error")) then return false end
-	local current = ns.Cards.Current()
+	-- (What's up in its spot: the top bar's middle, with CineMode's letterbox
+	-- up; cards elsewhere play alongside it, Cards.lua's spots.)
+	local current, spot = ns.Cards.InSpot("error")
 	if current and current == errorCard and current.name == text then return true end
-	-- (A bigger card on screen: it would wait behind it. Left to the game.)
+	-- (A bigger card in its spot: it would wait behind it. Left to the game.)
 	if current and current.id ~= "error" and (current.priority or 0) > ns.CARD_BY_ID.error.priority then
-		return ErrorLeft(text, "a bigger card is on screen", current)
+		return ErrorLeft(text, "a bigger card is in its spot (" .. spot .. ")", current)
 	end
 	-- (Its priority's the lowest, and a bigger card's turned away above: so
 	-- it shows now, or cuts in on the card it replaces, never waits.)
@@ -440,9 +442,9 @@ local function ErrorLine(text)
 		if allowed then
 			why = (ns.LetterboxUp and not ns.LetterboxUp()) and "no letterbox up" or "Fire said no (stopped, or in a fight)"
 		end
-		return ErrorLeft(text, tostring(why), ns.Cards.Current())
+		return ErrorLeft(text, tostring(why), (ns.Cards.InSpot("error")))
 	end
-	if not OnScreen(card) then return ErrorLeft(text, "it would wait behind another card", ns.Cards.Current()) end
+	if not OnScreen(card) then return ErrorLeft(text, "it would wait behind another card", (ns.Cards.Queue(card))) end
 	errorCard = card
 	return true
 end
