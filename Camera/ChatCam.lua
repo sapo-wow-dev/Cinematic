@@ -589,7 +589,10 @@ local function HandOver(why, quick, hold)
 		ns.QuestCamHoldZoomOut(back, ns.db.chatCamZoomOutSpeed)
 	end
 	zoomingOut = nil
+	local hadConvo = convo ~= nil
 	turn.amount, convo, leaving = 0, nil, nil
+	-- (Stopped mid-conversation: the camera director decides now, as End. 2026-12-07.)
+	if hadConvo and ns.WakeDirector and ns.DirectorLive and ns.DirectorLive() then ns.WakeDirector("chat cam") end
 	ns.ApplyCVarSet(FOLLOW_CVARS, false)
 end
 
@@ -599,6 +602,9 @@ local function End(why)
 	Say("conversation over (" .. why .. ")" .. (Turned() and (", turning back from %+.1f deg"):format(turn.amount) or ""))
 	leaving = { zoom = convo.zoom, zoomedTo = convo.zoomedTo, startedAt = convo.startedAt, scene = convo.scene }
 	convo = nil
+	-- (The scene's "chat" over: the camera director decides now, not on its rest's next step, up to a
+	-- second later, since it rests with the pace busy too. 2026-12-07.)
+	if ns.WakeDirector and ns.DirectorLive and ns.DirectorLive() then ns.WakeDirector("chat cam") end
 	EaseToStop()
 end
 
@@ -1531,6 +1537,8 @@ local function Heard(text, name, event)
 		convo = { nextAimAt = 0, startedAt = now, gain = GAIN_START, base = 0, scene = not fake and takenBy or nil }
 		-- (Ultra immersive's full pace, ns.Pace: the update tick asleep out of CineMode, at once.)
 		if ns.WakeTickLook then ns.WakeTickLook("chat cam") end
+		-- (And the camera director: the scene's "chat" now. 2026-12-07.)
+		if ns.WakeDirector and ns.DirectorLive and ns.DirectorLive() then ns.WakeDirector("chat cam") end
 		if frameLog.on or fake then -- (a Test button run is always logged)
 			ns.db.chatCamLog = {}
 			frameLog.lines, frameLog.startedAt = ns.db.chatCamLog, now

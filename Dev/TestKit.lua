@@ -1392,7 +1392,9 @@ function Run:Next()
 				"Nothing to do: the test does this one.", 0.6, 0.9, 1, "off")
 			run:Buttons(step.buttons)
 		end
+		run.afkAllowed = nil
 		step.run(run)
+		run.afkAllowed = nil
 		local e1, b1 = Counts()
 		Say(run, ("  step %s end: errors +%d, blocked +%d"):format(step.key, e1 - e0, b1 - b0))
 		if b1 > b0 and step.blockedOk then
@@ -1415,9 +1417,12 @@ end
 
 -- (And no AFK camera while a test runs: standing through a hands-off step
 -- started it, and it paused what the test checked (Keep the shoulder, the
--- side-by-side run 8, 2026-11-21). Its still timer kept fresh each second.)
+-- side-by-side run 8, 2026-11-21). Its still timer kept fresh each second.
+-- run.afkAllowed: a step that starts the AFK camera itself, to measure it
+-- (perf orbitguard; runs qa1b8, qb20d, qf1ad found the timer reset under it).
+-- Let go at each step's start.)
 local function KeepCineOff(run)
-	if ns.stillSince then ns.stillSince = GetTime() end
+	if ns.stillSince and not run.afkAllowed then ns.stillSince = GetTime() end
 	-- (run.cineAllowed: a step that turns CineMode on itself, to test in it.)
 	if run.def.cineMode or run.cineAllowed or not ns.IsCineModeOn then return end
 	if ns.IsCineModeOn() and Cinematic_ToggleCineMode then

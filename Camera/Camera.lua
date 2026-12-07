@@ -1713,14 +1713,23 @@ function ns.HookCameraInput()
 			hooksecurefunc(name, function() OnPlayerCameraInput(name) end)
 		end
 	end
+	-- (Pressed: noted as your camera input as it counts; let go: the moment stamped, read while still
+	-- held (a quick click that doesn't count stays uncounted). The director's guard noted the hold every
+	-- frame before it rested while held, 2026-12-07: ns.GetLastCameraInput reads it as asked between.)
 	for _, name in ipairs({ "CameraOrSelectOrMoveStart", "TurnOrActionStart" }) do
 		if _G[name] then
-			hooksecurefunc(name, function() mouseCameraHeld = GetTime() end) -- (when it was pressed)
+			hooksecurefunc(name, function()
+				mouseCameraHeld = GetTime() -- (when it was pressed)
+				ns.NoteHeldCameraInput()
+			end)
 		end
 	end
 	for _, name in ipairs({ "CameraOrSelectOrMoveStop", "TurnOrActionStop" }) do
 		if _G[name] then
-			hooksecurefunc(name, function() mouseCameraHeld = false end)
+			hooksecurefunc(name, function()
+				ns.CameraHeldLetGo()
+				mouseCameraHeld = false
+			end)
 		end
 	end
 	-- Turn keys (for spotting turns where the facing direction is hidden).
@@ -3643,7 +3652,11 @@ end
 function ns.GetZoomDebug()
 	return idleZoom
 end
+-- (Held on the camera now (the mouse, mouselook, the pad's stick): your input is now, read as asked.
+-- The director's guard noted it every frame before, awake the whole hold: 0.23 of the frames in
+-- /perf forever-2026-12-07-1153. ns.perfOld.directorBusyRest: as before, the guard's note only.)
 function ns.GetLastCameraInput()
+	if not (ns.perfOld and ns.perfOld.directorBusyRest) then ns.NoteHeldCameraInput() end
 	return lastCameraInput
 end
 
@@ -4102,6 +4115,14 @@ ns.scene = scene
 function ns.DecideScene(cinematic, now, onTaxi, active)
 	if InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) then
 		lastCombatAt = now
+		ns.decideFightSeen = true
+	elseif ns.decideFightSeen then
+		-- (The first decision out of a fight: its end now. A fight's decisions came 0.1 s apart and
+		-- stamped it each time; they come a second apart since 2026-12-07 (Director.lua), and its end
+		-- (PLAYER_REGEN_ENABLED, UNIT_FLAGS) decides at once: the Calm Timer's cameras wait from it,
+		-- never from up to a second before it. A field, not a local: this chunk is near the cap.)
+		ns.decideFightSeen = false
+		if not (ns.perfOld and ns.perfOld.directorFightTick) then lastCombatAt = now end
 	end
 	WeaponCozy() -- follow the weapon every frame, moving or not
 	-- An NPC window open (auction house, vendor, quest giver...): you're busy,
@@ -4284,8 +4305,19 @@ function ns.WakeOrbit()
 end
 -- Asleep, the mouse held on the camera still counts as your camera input
 -- (camera scripts and the input pauses go by it), as the orbit noted it awake.
+-- (ns.cameraHeldSeen: a hold noted, so its let-go is stamped too: ns.CameraHeldLetGo.)
 function ns.NoteHeldCameraInput()
 	if IsMouseOnCamera() then
+		lastCameraInput = GetTime()
+		ns.lastCameraInputWhat = "mouse on the camera"
+		ns.cameraHeldSeen = true
+	end
+end
+-- Let go of the camera (the buttons' Stop hooks, read while still held; mouselook's end, Director.lua):
+-- the moment counts as your input, as the guard's last note of the hold did. Once a hold.
+function ns.CameraHeldLetGo()
+	if ns.cameraHeldSeen or IsMouseOnCamera() then
+		ns.cameraHeldSeen = false
 		lastCameraInput = GetTime()
 		ns.lastCameraInputWhat = "mouse on the camera"
 	end
@@ -4543,6 +4575,8 @@ function ns.UpdateOrbit(cinematic, elapsed)
 			if OrbitMaySleep(s) then
 				ns.mouseSteering = false
 				ns.orbitFrame:SetScript("OnUpdate", nil)
+				-- (The director's guard stood by while the orbit stepped it: back now. 2026-12-07.)
+				if ns.DirectorOrbitSlept then ns.DirectorOrbitSlept() end
 			end
 		end
 		return

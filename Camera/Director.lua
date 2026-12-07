@@ -24,6 +24,8 @@ ns.directorFrame = frame
 local sinceTick = math.huge -- (first step decides)
 local stepAt = -1 -- the frame (GetTime) it last stepped in
 local wake -- why it's to decide on its next step, or nil
+-- (Steps from the rest's timer: a millisecond short counts, below. 0 on its frame's loop, as before.)
+local timerSlack = 0
 local seen = {} -- what it last saw of the cheap things above
 local stats = { decides = 0, wakes = 0, ticks = 0, tickChanges = 0, since = GetTime() }
 -- (The guard's rest, counted for the perf bench and the offline tests: its
@@ -112,6 +114,12 @@ local function Decide(why, onTick)
 		-- A change only a tick saw: nothing woke it, up to 0.1 s late.
 		if scene.cam ~= before then
 			stats.tickChanges = stats.tickChanges + 1
+			-- (In a CPU recording too: whether the rest's slow steps ever catch a camera no wake
+			-- announced, in a fight or out. 2026-12-07, with a fight's steps a second apart.)
+			if ns.profiling and ns.ProfileCount then
+				ns.ProfileCount((InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")))
+					and "director: camera changed on a tick (fight)" or "director: camera changed on a tick")
+			end
 			if ns.directorDebug then
 				ns.Print(("director: %s -> %s on a tick (nothing woke it)"):format(tostring(before), tostring(scene.cam)))
 			end
@@ -147,7 +155,9 @@ function ns.DirectorStep()
 	if why then
 		sinceTick = 0
 		scene = Decide(why, false)
-	elseif sinceTick >= TICK then
+	-- (A millisecond short counts on the rest's timer (timerSlack): steps TICK apart there added up to 0.0999..., so only
+	-- every other one decided, a fight's decisions halved. Offline matrix, 2026-12-07.)
+	elseif sinceTick >= TICK - timerSlack then
 		sinceTick = 0
 		scene = Decide("tick", true)
 	end
@@ -227,13 +237,16 @@ local sinceStep = 0
 --   the mouse held on the camera (ns.NoteHeldCameraInput reads the camera
 --     grab, CameraOrSelectOrMove/TurnOrAction, and mouselook): their Start and
 --     Stop hooked, MouselookStart/Stop too, and PLAYER_STARTED/STOPPED_LOOKING
---     and _TURNING; while held it stays awake, noting it every frame as
---     before (the keyboard's MoveView* moves it never read: Camera.lua notes
---     those itself);
+--     and _TURNING; while held it rests too since 2026-12-07 (the hold read as
+--     asked, ns.GetLastCameraInput; the let-go stamped by those hooks), it no
+--     longer stays awake noting it every frame (the keyboard's MoveView*
+--     moves it never read: Camera.lua notes those itself);
 --   the gamepad's camera stick (no event): with a gamepad on
 --     (GamePadEnable, read once a second and on CVAR_UPDATE) it never rests;
 --   walking or a fight starting (pace.moving, pace.fight): PLAYER_STARTED_MOVING,
---     PLAYER_REGEN_DISABLED (a wake event already);
+--     PLAYER_REGEN_DISABLED (a wake event already), UNIT_FLAGS; a fight rests
+--     too since 2026-12-07, its steps REST_STEP apart;
+--   the pace busy (ns.Pace not quiet): rests too since 2026-12-07 (RestNo);
 --   the orbit waking or a script starting: the orbit steps the director every
 --     frame itself while awake; ns.PlayCameraScript hooked.
 -- And what the steps decide by that has an event now decides at once
@@ -286,15 +299,36 @@ local function RestNo(pace, now)
 	if ns.perfOld and ns.perfOld.directorSleep then return "old pace" end
 	if wake then return "woken" end
 	if not pace then return "no pace" end
-	if pace.fight then return "fight" end
+	-- (A fight, a busy pace and the mouse on the camera rest too, since 2026-12-07 (the user: "it should be
+	-- event-based"; /perf forever-2026-12-07-1153: awake "not quiet" 0.31 a frame, "mouse on the camera"
+	-- 0.23, "fight" 0.18, the guard 0.038 ms a frame). None of the pace's busy reasons is a scene input
+	-- without a wake of its own (fades, the settle after a target, a tooltip, a modifier key, chat typing:
+	-- the scene never reads them; taxi, death and a fight's start wake it; Chat Cam's conversation wakes it,
+	-- ChatCam.lua). In a fight its steps come REST_STEP apart on the timer (Sleep), as at rest;
+	-- UNIT_FLAGS rouses it for a fight seen by UnitAffectingCombat alone. Held on the camera, nothing is
+	-- noted every frame: ns.GetLastCameraInput reads the hold as asked, the let-go is stamped by its hooks
+	-- (Camera.lua). ns.perfOld.directorBusyRest: awake for each, as before.)
+	local busyOld = ns.perfOld and ns.perfOld.directorBusyRest
+	if pace.fight and busyOld then return "fight" end
 	-- (Walking rests too, its steps WALK_STEP apart on the timer (Sleep): what the guard looked at every
 	-- frame while walking has a rouse of its own (stopping, the mouse on the camera, the auto-run keys,
 	-- a fight, a wake). 2026-12-04, run q3275: awake every frame of a walk, 0.07 ms a frame in Stormwind.
 	-- ns.perfOld.walkRest or .walkStep: awake every frame walking, as before.)
 	if pace.moving and ns.perfOld and (ns.perfOld.walkRest or ns.perfOld.walkStep) then return "moving" end
-	if not pace.quiet then return "not quiet" end
+	if not pace.quiet and busyOld then return "not quiet" end
 	if not ns.DirectorLive() then return "not live" end
-	if not ns.OrbitAsleep() then return "orbit awake" end
+	-- (The orbit awake (a camera of ours moving the view): it steps the director every frame itself
+	-- (ns.UpdateOrbit: ns.UpdateMouseSteer, then ns.DirectorStep), so the guard rests, a step a second
+	-- on its timer in case the orbit stops some other way, and its falling asleep rouses it at once
+	-- (ns.DirectorOrbitSlept, Camera.lua). It stayed awake every frame alongside, doing nothing the
+	-- orbit's step didn't. Not while suspended: the orbit's Step returns early then. 2026-12-07.
+	-- ns.perfOld.directorOrbitRest: awake beside the orbit, as before.)
+	if not ns.OrbitAsleep() then
+		if (ns.perfOld and ns.perfOld.directorOrbitRest) or (ns.IsSuspended and ns.IsSuspended()) then
+			return "orbit awake"
+		end
+		return nil
+	end
 	-- (A script playing rests too, since 2026-12-06 (/perf: "director awake:
 	-- script" 92 a second on the run camera, q0b21): its every-frame look
 	-- between steps was only the mouse steering (ns.UpdateMouseSteer), and
@@ -308,7 +342,7 @@ local function RestNo(pace, now)
 		if ns.mouseSteering or (IsMouselooking and IsMouselooking()) then return "script steering" end
 	end
 	if PadInUse(now) then return "gamepad" end
-	if ns.IsMouseOnCamera and ns.IsMouseOnCamera() then return "mouse on the camera" end
+	if busyOld and ns.IsMouseOnCamera and ns.IsMouseOnCamera() then return "mouse on the camera" end
 	return nil
 end
 -- ("director awake: <why>", made once a reason.)
@@ -329,11 +363,21 @@ local function Sleep(now)
 	stats.rest.sleeps = stats.rest.sleeps + 1
 	local old = ns.perfOld and ns.perfOld.directorQuiet
 	local wait = (old or now < sleep.quickUntil) and QUIET_STEP or REST_STEP
-	-- (Walking: a step WALK_STEP apart, as its loop stepped it awake. ns.Pace is kept for the frame.)
+	-- (Walking: a step WALK_STEP apart, as its loop stepped it awake. ns.Pace is kept for the frame.
+	-- A fight standing still: REST_STEP, as at rest, since 2026-12-07. No camera starts on a fight (the
+	-- trigger rows, CameraRows.lua); what starts in one has a wake (death, casts, auras, windows, the
+	-- fight's end); its TICK steps re-decided ~9.5 times a second, ~0.2 ms each, 0.020 ms a frame in
+	-- /perf forever-2026-12-07-1233 (98% fight). The one thing they kept fresh, the fight's last moment
+	-- for the Calm Timer's cameras, is stamped at its end now (Camera.lua ns.DecideScene).
+	-- ns.perfOld.directorFightTick: TICK apart, as the first rest in a fight.)
 	local pace = ns.Pace and ns.Pace()
-	if pace and pace.moving and wait > WALK_STEP then wait = WALK_STEP end
+	local fightTick = pace and pace.fight and ns.perfOld and ns.perfOld.directorFightTick
+	if pace and (pace.moving or fightTick) and wait > WALK_STEP then wait = WALK_STEP end
+	-- (The orbit awake steps it every frame: the timer's step a second only stands by. 2026-12-07.)
+	local orbitSteps = not ns.OrbitAsleep()
+	if orbitSteps then wait = REST_STEP end
 	-- (A script playing: its steps as its loop stepped them awake, StepWait.)
-	if ns.PlayingCameraScript() ~= nil then
+	if ns.PlayingCameraScript() ~= nil and not orbitSteps then
 		local step = StepWait(pace)
 		if wait > step then wait = step end
 	end
@@ -390,7 +434,12 @@ OnUpdate = function(_, elapsed)
 	-- step was for. 2026-12-05 walkreal: 17 steps a second on the run camera,
 	-- every frame on a long auto-run. ns.perfOld.directorScriptStep: as before.)
 	local playing = ns.PlayingCameraScript() ~= nil
-	if (sinceStep < IDLE_STEP or sinceStep < StepWait(pace)) and not wake and not sleep.stepNow
+	-- (A millisecond short counts, as the tick's: a rest timer due WALK_STEP on found 0.0999... and
+	-- waited a frame more. 2026-12-07.)
+	-- (Only on the timer: on its frame's loop a millisecond short changed how often it decided awake,
+	-- the replay bench's calls into the game with it, 2026-12-07.)
+	local wait = StepWait(pace)
+	if (sinceStep < IDLE_STEP - timerSlack or sinceStep < wait - timerSlack) and not wake and not sleep.stepNow
 		and not (pace and pace.fightStarted) and ns.OrbitAsleep()
 		and not (playing and ns.perfOld and ns.perfOld.directorScriptStep) then
 		ns.NoteHeldCameraInput()
@@ -432,13 +481,23 @@ TimerStep = function()
 		wake = wake or sleep.dueWhy
 		sleep.dueWhy = nil
 	end
-	sleep.inTimer = true
+	sleep.inTimer, timerSlack = true, 0.001
 	OnUpdate(frame, elapsed)
-	sleep.inTimer = false
+	sleep.inTimer, timerSlack = false, 0
 end
 -- What brings it back (above), hooked and registered the first time it rests
 -- (everything's loaded by then). One function each, made once.
 local function RouseInput() Rouse("camera input") end
+-- (Mouselook's start and end: the hold noted, the let-go stamped (Camera.lua), as the guard noted it
+-- every frame before it rested while held. The mouse buttons' own hooks are Camera.lua's. 2026-12-07.)
+local function MouselookStarted()
+	if ns.NoteHeldCameraInput then ns.NoteHeldCameraInput() end
+	Rouse("camera input")
+end
+local function MouselookEnded()
+	if ns.CameraHeldLetGo then ns.CameraHeldLetGo() end
+	Rouse("camera input")
+end
 -- (The auto-run keys: a walk or run camera may start (Core.lua's own hooks set ns.autoRunning first,
 -- hooked before these). 2026-12-04, with walking at rest.)
 -- A wake, not a rouse: auto-run isn't among what a step looks at (WhatChanged), so a rouse stepped it
@@ -450,7 +509,7 @@ local function WakeCineMode() if ns.DirectorLive() then ns.WakeDirector("CineMod
 -- own hooks note them as camera input), and our own cameras call them many
 -- times a second, each a wake for nothing.)
 local INPUT_HOOKS = { "CameraOrSelectOrMoveStart", "CameraOrSelectOrMoveStop", "TurnOrActionStart",
-	"TurnOrActionStop", "MouselookStart", "MouselookStop" }
+	"TurnOrActionStop" }
 -- (Brings the loop back: it looks at the pace, the mouse and the pad itself.)
 local ROUSE_EVENTS = { "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING", "PLAYER_STARTED_LOOKING",
 	"PLAYER_STOPPED_LOOKING", "PLAYER_STARTED_TURNING", "PLAYER_STOPPED_TURNING", "CVAR_UPDATE",
@@ -500,7 +559,11 @@ sleepEvents:SetScript("OnEvent", function(_, event, name)
 	if event == "CVAR_UPDATE" and ns.IsOwnCameraWrite and ns.IsOwnCameraWrite(name) then return end
 	local padOnly = event == "CVAR_UPDATE" or event:find("^GAME_PAD") ~= nil
 	if padOnly then sleep.padAt = -math.huge end
-	if wakeNow[event] then
+	if event == "PLAYER_STARTED_LOOKING" then
+		MouselookStarted()
+	elseif event == "PLAYER_STOPPED_LOOKING" then
+		MouselookEnded()
+	elseif wakeNow[event] then
 		if ns.DirectorLive() then ns.WakeDirector(event) end
 	else
 		Rouse(event, padOnly)
@@ -511,7 +574,12 @@ HookWakes = function()
 	for _, name in ipairs(INPUT_HOOKS) do
 		if type(_G[name]) == "function" then hooksecurefunc(name, RouseInput) end
 	end
+	if type(_G.MouselookStart) == "function" then hooksecurefunc("MouselookStart", MouselookStarted) end
+	if type(_G.MouselookStop) == "function" then hooksecurefunc("MouselookStop", MouselookEnded) end
 	for _, event in ipairs(ROUSE_EVENTS) do pcall(sleepEvents.RegisterEvent, sleepEvents, event) end
+	-- (A fight seen by UnitAffectingCombat alone, no PLAYER_REGEN_DISABLED: its step at once, now that a
+	-- fight rests. Your own flags only. 2026-12-07.)
+	pcall(sleepEvents.RegisterUnitEvent, sleepEvents, "UNIT_FLAGS", "player")
 	for _, event in ipairs(WAKE_NOW_EVENTS) do pcall(sleepEvents.RegisterEvent, sleepEvents, event) end
 	pcall(sleepEvents.RegisterEvent, sleepEvents, "ADDON_LOADED")
 	HookWindows()
@@ -526,6 +594,11 @@ HookWakes = function()
 		if type(ns[name]) == "function" then hooksecurefunc(ns, name, WakeHandStart) end
 	end
 	if type(ns.RefreshOutsideCine) == "function" then hooksecurefunc(ns, "RefreshOutsideCine", WakeCineMode) end
+end
+-- (The orbit gone to sleep (Camera.lua): the guard back at once, as it stood by on its timer while the
+-- orbit stepped it. 2026-12-07.)
+function ns.DirectorOrbitSlept()
+	if Rouse then Rouse("orbit asleep") end
 end
 -- (The offline test: whether it rests now, and its timer's next step.)
 function ns.DirectorResting() return ns.DirectorLive() and not sleep.frameOn, sleep.dueAt, sleep.dueWhy end

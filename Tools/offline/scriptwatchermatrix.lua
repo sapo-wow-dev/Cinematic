@@ -18,6 +18,10 @@ local function Install()
 	GetCameraZoom = function() return camZoom end
 	UnitAffectingCombat = function() return false end
 	IsIndoors = function() return false end
+	-- (No mouse on the camera: the loader's stub answers "stub", which counted as held once a script's
+	-- input read asked for the hold itself, ns.GetLastCameraInput, 2026-12-07.)
+	IsMouselooking = function() return false end
+	IsMouseButtonDown = function() return false end
 	-- luacheck: pop
 	local create = CreateFrame
 	CreateFrame = function(...) -- luacheck: ignore 121
@@ -47,6 +51,29 @@ local db = ns.db
 local now = 100
 GetTime = function() return now end -- luacheck: ignore 121
 db.enabled = true
+-- (No scene's trigger on: standing in no one's scene, as at rest with no camera
+-- row. The loader's stubs put you on a flight (UnitOnTaxi answers "stub"); its
+-- truthy IsMouselooking kept that scene from starting, as if your mouse held the
+-- camera, till the honest mouse stubs above, 2026-12-07. Gives the put-back.)
+local SCENES = { "ActiveEvent", "CustomKeyScene", "CustomInteractScene", "CustomTravelScene", "SkyridingNow",
+	"OnTaxi", "DeathCinematicWanted", "IsRPWalking", "IsAutoRunning", "QuestTalkNow" }
+local function NoScene()
+	local kept = {}
+	for _, name in ipairs(SCENES) do
+		kept[name] = ns[name]
+		ns[name] = function() return nil end
+	end
+	return function() for name, fn in pairs(kept) do ns[name] = fn end end
+end
+-- (Frames of a stopped script's zoom speed easing back to yours: 1.5 s,
+-- CameraScripts.lua's ZOOM_RELEASE_TIME. The watcher runs meanwhile, rightly.)
+local function EaseBack()
+	for _ = 1, 32 do
+		now = now + 0.05
+		local update = watcher._scripts and watcher._scripts.OnUpdate
+		if update then pcall(update, watcher, 0.05) end
+	end
+end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
 Matrix.Run({
@@ -65,6 +92,8 @@ Matrix.Run({
 		{ "director", { "on", "off" } },
 	},
 	cell = function(c)
+		-- (A zoomed-out stop: no scene starts after it, so what's left is the held max.)
+		local putBack = c.script == "zoomedOut" and NoScene()
 		ns.StopCameraScript()
 		camZoom = 10
 		db.cameraModes, db.cameraScenes = true, true
@@ -77,7 +106,10 @@ Matrix.Run({
 			local zoom = ns.NewCameraScriptStep("zoom")
 			zoom.to, zoom.secs, zoom.past = 30, 20, "yes"
 			local script = { id = "watcherTest", name = "Watcher test", steps = { zoom }, ending = {}, rules = {} }
-			if ns.PlayCameraScript(script) ~= true then return "didn't play" end
+			if ns.PlayCameraScript(script) ~= true then
+				if putBack then putBack() end
+				return "didn't play"
+			end
 			-- (Stopped with the camera still out past where it began: its raised zoom
 			-- max held till you zoom back in. Run 6 of the in-game gating test.)
 			if c.script == "zoomedOut" then
@@ -89,6 +121,7 @@ Matrix.Run({
 				end
 				camZoom = 30
 				ns.StopCameraScript()
+				EaseBack()
 			end
 		end
 		db.cameraModes = c.cameras == "on"
@@ -105,6 +138,7 @@ Matrix.Run({
 		local on = watcher._scripts and watcher._scripts.OnUpdate ~= nil
 		ns.SetDirectorRunning(false)
 		ns.StopCameraScript()
+		if putBack then putBack() end
 		return on and "loop on" or "loop off"
 	end,
 	pins = {
@@ -125,6 +159,8 @@ Matrix.Run({
 -- with the camera back in: no zoom max held, nothing starts at the decision.)
 local function RunsPerDecision(oldWay)
 	ns.perfOld = oldWay and { scriptWatcher = true } or nil
+	-- (No scene's trigger, from the start: none starts while it settles either.)
+	local putBack = NoScene()
 	ns.StopCameraScript()
 	camZoom = 10
 	db.cameraModes, db.cameraScenes = true, true
@@ -148,13 +184,6 @@ local function RunsPerDecision(oldWay)
 		now = now + 0.05
 		pcall(update, watcher, 0.05)
 	end
-	-- (No scene at that decision: standing in no one's scene, as at rest with no camera row.)
-	local stubbed = {}
-	for _, name in ipairs({ "ActiveEvent", "CustomKeyScene", "CustomInteractScene", "CustomTravelScene", "SkyridingNow",
-		"OnTaxi", "DeathCinematicWanted", "IsRPWalking", "IsAutoRunning", "QuestTalkNow" }) do
-		stubbed[name] = ns[name]
-		ns[name] = function() return nil end
-	end
 	ns.DirectorSettingsChanged() -- (a new decision)
 	ns.SyncFeatureLoops()
 	local runs = 0
@@ -166,7 +195,7 @@ local function RunsPerDecision(oldWay)
 		pcall(update, watcher, 0.05)
 	end
 	local asleep = not (watcher._scripts and watcher._scripts.OnUpdate)
-	for name, fn in pairs(stubbed) do ns[name] = fn end
+	putBack()
 	ns.SetDirectorRunning(false)
 	ns.perfOld = nil
 	return runs, asleep

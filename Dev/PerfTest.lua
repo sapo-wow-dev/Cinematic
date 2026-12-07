@@ -111,6 +111,10 @@
 --                 recorded: writes a second by setting, our ms a frame, the
 --                 update tick's second half's runs, the director's wakes, its
 --                 guard's runs and ms, its decisions a second
+--  orbitguard     the camera director's guard while the AFK camera plays (the
+--                 test starts it): 3 pairs of 4 s windows recorded, the guard
+--                 awake beside the orbit as before (ns.perfOld.directorOrbitRest)
+--                 and resting on its timer: its runs and ms, ours, decisions
 --  chathover     the Copy chat button on a real hover (you rest the mouse
 --                 on chat, then move off): asleep before, shown on the
 --                 hover, gone and asleep again within 4 s after
@@ -748,7 +752,7 @@ ns.TestKit.Define({
 		.. "quest walk (nothing to do but stand still)",
 	cineMode = true,
 	gamepad = false, -- (mouse and keyboard: the loops it times are those of the mouse UI)
-	settings = { "enabled", "fadeUI", "questRevealOnProgress", "questRevealOnlyThat", "handleQuests", "questRevealTime",
+	settings = { "enabled", "idleOrbit", "scriptBuiltIns", "fadeUI", "questRevealOnProgress", "questRevealOnlyThat", "handleQuests", "questRevealTime",
 		"handleQuality", "chatCopyButton", "handleTooltips", "outsideCinePlates", "outsideCineLetterbox", "outsideCineTint",
 		"outsideCineVignette", "outsideCineWeather" },
 	context = function()
@@ -5642,6 +5646,154 @@ ns.TestKit.Define({
 					r:Fail("a window didn't play the run camera: nothing compared")
 				end
 			end },
+		-- The director's guard while a camera of ours plays (the orbit awake,
+		-- stepping the director every frame itself), 2026-12-07 (ledger row 61;
+		-- offline camerarestmatrix cell 20). The AFK camera started by setting
+		-- the standing-still time back; then 3 pairs of 4 s windows recorded,
+		-- the guard awake beside the orbit as before
+		-- (ns.perfOld.directorOrbitRest) against it resting on its timer: its
+		-- runs a second and ms a frame, our ms a frame, the game's figure,
+		-- decisions a second, frames the orbit slept.
+		{ key = "orbitguard", title = "the camera director's guard while the AFK camera plays, old against new",
+			seconds = 45, handsOff = true,
+			say = "Stand still in CineMode, out of a fight, mouse and keys untouched; the test starts the AFK camera "
+				.. "(about 40 s). Hands off.",
+			run = function(r)
+				if not Within(r, 20, function() return not InCombatLockdown() end) then
+					return r:Skip("in a fight: out of one first")
+				end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				local stats = ns.directorStats
+				if not (stats and stats.rest and ns.OrbitAsleep and ns.DirectorOrbitSlept) then
+					return r:Skip("the director's orbit rest isn't here (Cameras left out, or an older copy)")
+				end
+				r:Prompt("Hands off: the AFK camera starts, about 40 s.", nil, 45, nil, true)
+				r:Set("idleOrbit", true)
+				-- (Started as the Cameras page's Test button does (CameraTests.lua): the
+				-- key binding's way, whatever Stand still is set to. Run qa1b8: Stand
+				-- still not set to the AFK camera, so standing still never ran it.)
+				local afk = ns.CAMERA_TESTS and ns.CAMERA_TESTS["AFK Cam"]
+				if not afk then return r:Skip("the AFK camera's test start isn't here (an older copy)") end
+				-- (And ns.cameraTesting, as the Test button's runner sets it: run qb20d,
+				-- the standing-still timer stopped afresh every update (still 0.08 s),
+				-- ns.stillPausedBy logged below. The runner's own 15 s limit is too short
+				-- here: set by hand, put back at the end and by putBack.)
+				ns.cameraTesting, ns.perfCameraTesting = true, true
+				-- (The kit keeps the standing-still timer fresh each second, so no AFK camera
+				-- starts under a test: let go for this step. Runs qa1b8, qb20d, qf1ad.)
+				r.afkAllowed = true
+				-- (Our cameras play as their scripts (CameraScripts.lua ns.ScriptBuiltInsOn), the AFK
+				-- one too, and a script's camera leaves the orbit asleep (Camera.lua ns.OrbitQuiet): run
+				-- q4345, cam idle, orbit asleep. The orbit's own AFK camera only with the dev copy's
+				-- switch off, /cine script builtins: r:Set, put back by the kit.)
+				r:Set("scriptBuiltIns", false)
+				local pausedBy = {}
+				local started = afk.start()
+				local up = started and Within(r, 8, function()
+					local why = ns.stillPausedBy
+					if why then pausedBy[why] = (pausedBy[why] or 0) + 1 end
+					return not ns.OrbitAsleep() and ns.scene and ns.scene.idle
+				end)
+				local paused = {}
+				for why, n in pairs(pausedBy) do paused[#paused + 1] = ("%s x%d"):format(tostring(why), n) end
+				r:Log(("AFK camera: started %s, cam %s, idle %s, orbit awake %s, manual %s, still %s, Calm Timer over %s, "
+					.. "paused by %s, window pauses %s, NPC window %s, menu window %s, moving %s, mouse on the camera %s"):format(
+					tostring(started), tostring(ns.scene and ns.scene.cam), tostring(ns.scene and ns.scene.idle),
+					tostring(not ns.OrbitAsleep()), tostring(ns.manualCam), tostring(ns.stillSince and GetTime() - ns.stillSince),
+					tostring(ns.CombatWaitOver and ns.CombatWaitOver("idle", GetTime())),
+					#paused > 0 and table.concat(paused, ", ") or "nothing",
+					tostring(ns.WindowPausesCams and ns.WindowPausesCams()), tostring(ns.NPCWindowOpen and ns.NPCWindowOpen()),
+					tostring(ns.MenuWindowOpen and ns.MenuWindowOpen()), tostring(ns.playerMoving),
+					tostring(ns.IsMouseOnCamera and ns.IsMouseOnCamera())))
+				r:Log(("AFK camera: built-ins as scripts %s, a script playing %s (%s)"):format(
+					tostring(ns.ScriptBuiltInsOn and ns.ScriptBuiltInsOn()), tostring(ns.PlayingCameraScript() ~= nil),
+					tostring(ns.PlayingCameraKey and ns.PlayingCameraKey(true))))
+				if not up then
+					afk.stop()
+					ns.cameraTesting, ns.perfCameraTesting = false, nil
+					return r:Fail("the AFK camera didn't start (named above): nothing measured")
+				end
+				r:Sleep(2)
+				local rest = stats.rest
+				local function Window(label, old)
+					ns.perfOld = old
+					r:Sleep(1.2) -- (the guard takes up the pace: at its next timer step at most)
+					local b = { runs = rest.runs, timer = rest.timerSteps, decides = stats.decides,
+						awake = rest.awake["orbit awake"] or 0 }
+					local frames, asleep = 0, 0
+					local reader = CreateFrame("Frame")
+					ns.perfLoopsReader = reader -- (putBack stops it)
+					reader:SetScript("OnUpdate", function()
+						frames = frames + 1
+						if ns.OrbitAsleep() then asleep = asleep + 1 end
+					end)
+					local before = ns.lastProfile
+					ns.StartProfile(9, true, false)
+					r:Sleep(4)
+					local summary = StopQuiet(before) or {}
+					reader:SetScript("OnUpdate", nil)
+					ns.perfLoopsReader = nil
+					ns.perfOld = nil
+					local secs = summary.seconds or 4
+					local fps = summary.fps or 0
+					local m = { label = label, frames = frames, asleep = asleep, runs = (rest.runs - b.runs) / secs,
+						timer = (rest.timerSteps - b.timer) / secs, decides = (stats.decides - b.decides) / secs,
+						awake = (rest.awake["orbit awake"] or 0) - b.awake, guardRuns = 0, guardMs = 0, timerMs = 0,
+						ours = summary.total or 0, game = summary.game and summary.game.addon }
+					for _, row in ipairs(summary.sections or {}) do
+						local name = tostring(row.name)
+						if name == "Camera director guard" then m.guardRuns, m.guardMs = (row.calls or 0) * fps, row.ms or 0 end
+						if name == "Camera/Director.lua timer" then m.timerMs = row.ms or 0 end
+					end
+					r:Log(("%s, %.1f s, %d frames (orbit asleep %d): the guard %.1f runs a second (%d frames awake for the "
+						.. "orbit), timer steps %.1f a second, decisions %.1f a second; recorded: guard %.1f runs a second, "
+						.. "%.4f ms a frame, its timer %.4f ms a frame; ours %.3f ms a frame, the game's %s"):format(label, secs,
+						frames, asleep, m.runs, m.awake, m.timer, m.decides, m.guardRuns, m.guardMs, m.timerMs, m.ours,
+						m.game and ("%.3f"):format(m.game) or "n/a"))
+					return m
+				end
+				local sides = { old = {}, new = {} }
+				for i = 1, 3 do
+					sides.old[i] = Window(("old %d (the guard awake beside the orbit)"):format(i), { directorOrbitRest = true })
+					sides.new[i] = Window(("new %d (the guard on its timer)"):format(i), nil)
+				end
+				afk.stop()
+				ns.cameraTesting, ns.perfCameraTesting = false, nil
+				local function Mean(list, field)
+					local sum, n = 0, 0
+					for _, m in ipairs(list) do
+						if m[field] then sum, n = sum + m[field], n + 1 end
+					end
+					return n > 0 and sum / n or 0
+				end
+				local function Sum(list, field)
+					local sum = 0
+					for _, m in ipairs(list) do sum = sum + (m[field] or 0) end
+					return sum
+				end
+				local o, n = {}, {}
+				for _, f in ipairs({ "runs", "decides", "guardRuns", "guardMs", "timerMs", "ours", "game" }) do
+					o[f], n[f] = Mean(sides.old, f), Mean(sides.new, f)
+				end
+				local slept = Sum(sides.old, "asleep") + Sum(sides.new, "asleep")
+				r:Log(("ANSWER the guard while the AFK camera plays, old -> new (3 x 4 s each): %.1f -> %.1f runs a second, "
+					.. "%.4f -> %.4f ms a frame (its timer %.4f -> %.4f), decisions %.1f -> %.1f a second, ours %.3f -> %.3f ms "
+					.. "a frame, the game's %.3f -> %.3f"):format(o.guardRuns, n.guardRuns, o.guardMs, n.guardMs, o.timerMs,
+					n.timerMs, o.decides, n.decides, o.ours, n.ours, o.game, n.game))
+				local client, build = Client()
+				Save({ step = "orbitguard", label = "the director's guard while the AFK camera plays", at = time(),
+					client = client, build = build, old = sides.old, new = sides.new })
+				r:Verdict(slept == 0, ("the AFK camera played through every window (orbit asleep %d frames)"):format(slept))
+				r:Verdict(o.guardRuns > 0 and n.guardRuns * 4 <= o.guardRuns, ("the guard rests while the orbit steps the "
+					.. "director (%.1f runs a second, was %.1f)"):format(n.guardRuns, o.guardRuns))
+				r:Verdict(Sum(sides.new, "awake") == 0, ("no guard frame awake for the orbit, new (%d)"):format(
+					Sum(sides.new, "awake")))
+				r:Verdict(math.abs(n.decides - o.decides) <= 2, ("the director decides at the same pace (%.1f a second, was "
+					.. "%.1f)"):format(n.decides, o.decides))
+				r:Verdict(n.guardMs + n.timerMs <= o.guardMs + o.timerMs, ("the guard costs no more (%.4f ms a frame, was "
+					.. "%.4f)"):format(n.guardMs + n.timerMs, o.guardMs + o.timerMs))
+			end },
 		-- The profiler's "(not timed)", 2026-12-03 (Modules.lua ns.TimedFile: a
 		-- file's plain frames' events and scripts, hooks and timers timed as
 		-- "<file> <EVENT>", "<file> hook <name>", "<file> timer"...). 30 s after
@@ -7624,6 +7776,7 @@ ns.TestKit.Define({
 			ns.perfLoopsReader:SetScript("OnUpdate", nil)
 			ns.perfLoopsReader, ns.loopAudit = nil, nil
 		end
+		if ns.perfCameraTesting then ns.cameraTesting, ns.perfCameraTesting = false, nil end -- (orbitguard cut short)
 		if ns.perfAutoRunning then ns.IsAutoRunning, ns.perfAutoRunning = ns.perfAutoRunning, nil end
 		if ns.perfWalkWatch then -- (walkreal cut short: its watch stopped)
 			ns.perfWalkWatch:SetScript("OnUpdate", nil)

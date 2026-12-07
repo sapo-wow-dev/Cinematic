@@ -39,6 +39,7 @@ local function RunMode(mode)
 	local named = {}
 	local driverFrames = {}
 	local mouseHeld, looking = false, false
+	local inFight = false -- (UnitAffectingCombat: step 19's fight)
 	local timerFires = {}
 	local function Source()
 		for level = 3, 12 do
@@ -53,7 +54,7 @@ local function RunMode(mode)
 	local function Install(_, ns)
 		if mode == "old" then
 			ns.perfOld = { directorSleep = true, shoulderSleep = true, selfSelectHooks = true, triggersTicker = true,
-				walkRest = true }
+				walkRest = true, directorBusyRest = true }
 		end
 		GetTime = function() return clock end
 		debugstack = function() return "" end
@@ -80,7 +81,7 @@ local function RunMode(mode)
 		end
 		UnitIsDeadOrGhost = function() return false end
 		UnitIsDead = function() return false end
-		UnitAffectingCombat = function() return false end
+		UnitAffectingCombat = function() return inFight end
 		UnitGUID = function(unit) return unit == "npc" and "Creature-0-0-0-0-1234-0" or nil end
 		UnitOnTaxi = function() return false end
 		IsMounted = function() return false end
@@ -404,17 +405,43 @@ local function RunMode(mode)
 	local held = {}
 	mouseHeld = true
 	CameraOrSelectOrMoveStart()
+	local guardFn = ns.directorFrame:GetScript("OnUpdate") -- (roused by the grab: the guard's loop, for 17)
+	local pausedAt
 	for i = 1, 20 do
 		Tick()
+		if not pausedAt and ns.stillPausedBy == "active" then pausedAt = i end
 		if i == 1 or i == 5 or i == 20 then held[#held + 1] = ("%d:%s"):format(i, tostring(ns.GetLastCameraInput() == clock)) end
 	end
 	Note("grab.held", table.concat(held, " "))
-	local guardFn = ns.directorFrame:GetScript("OnUpdate") -- (awake: the guard's loop, for 17)
+	Note("grab.pausedAt", pausedAt or "never")
+	-- (Since 2026-12-07 it rests while held (new); awake every frame the old way.)
 	Note("grab.awake", tostring(not (ns.DirectorResting and ns.DirectorResting())))
 	mouseHeld = false
+	local letGoAt = clock
 	CameraOrSelectOrMoveStop()
+	-- (The let-go is your last input: the old guard's last note, the new Stop hook's stamp.)
+	Note("grab.letGoStamp", tostring(ns.GetLastCameraInput() == letGoAt))
+	local unpausedAt
+	for i = 1, 30 do
+		Tick()
+		if not unpausedAt and ns.stillPausedBy == nil then unpausedAt = i end
+	end
+	Note("grab.unpausedAt", unpausedAt or "never")
 	Run(1)
 	Note("grab.after", tostring(ns.GetLastCameraInput() < clock - 0.5))
+	-- 4b. Mouselook held 0.5 s (no button: MouselookStart/Stop): your input now while on, its end stamped.
+	Run(1)
+	looking = true
+	MouselookStart()
+	Run(0.5)
+	Note("look.held", tostring(ns.GetLastCameraInput() == clock))
+	Note("look.awake", tostring(not (ns.DirectorResting and ns.DirectorResting())))
+	looking = false
+	local lookStop = clock
+	MouselookStop()
+	Run(0.5)
+	Note("look.letGoStamp", tostring(ns.GetLastCameraInput() == lookStop))
+	Run(1)
 
 	-- 5. A gossip window: the frame the scene is held for it (the AFK camera's
 	-- timer paused: ns.stillPausedBy), and its close.
@@ -718,6 +745,125 @@ local function RunMode(mode)
 		Note("script.restsAfter", tostring((ns.DirectorResting())))
 		ns.StopCameraScript()
 	end
+	-- 19. A busy pace and a fight (2026-12-07, /perf forever-2026-12-07-1153: the guard awake "not quiet" 0.31
+	-- and "fight" 0.18 of the frames): 3 s each with the guard awake as before (ns.perfOld.directorBusyRest),
+	-- 3 s resting: its runs and decisions. Then a fight seen by UnitAffectingCombat alone (UNIT_FLAGS, no
+	-- PLAYER_REGEN_DISABLED): the frame it's decided.
+	if mode == "new" then
+		Run(1.5)
+		local function Window(oldWay)
+			ns.perfOld = type(oldWay) == "table" and oldWay or oldWay and { directorBusyRest = true } or nil
+			Run(0.5)
+			local b, d = Counts(), ns.directorStats.decides
+			Run(3)
+			local runs, decides = Diff(b, "Camera director guard"), ns.directorStats.decides - d
+			local resting = tostring((ns.DirectorResting()))
+			ns.perfOld = nil
+			return ("%d/%d/%s"):format(runs, decides, resting), runs, decides
+		end
+		-- (The pace busy: the frames' pass fading, as after a target change.)
+		ns.framesSettled = false
+		Note("busy.quiet", tostring(ns.Pace().quiet))
+		local oldBusy, oldBusyRuns = Window(true)
+		local newBusy, newBusyRuns, newBusyDecides = Window(false)
+		ns.framesSettled = true
+		Note("busy.runs", ("old %s, new %s (runs/decisions/resting)"):format(oldBusy, newBusy))
+		Note("busy.fewer", newBusyRuns * 4 <= oldBusyRuns)
+		Note("busy.decides", newBusyDecides)
+		Note("busy.resting", newBusy:match("/(%a+)$"))
+		Run(1.5)
+		-- (A fight: its start's step, then 3 s old way and new.)
+		inFight = true
+		wow.Fire("PLAYER_REGEN_DISABLED")
+		Run(1)
+		Note("fight.fight", tostring(ns.Pace().fight))
+		-- (Three ways: awake every frame (directorBusyRest), resting with TICK steps (directorFightTick, the
+		-- first fight rest), resting with REST_STEP steps (now, 2026-12-07).)
+		local oldFight, oldFightRuns = Window(true)
+		local tickFight, tickFightRuns, tickFightDecides = Window({ directorFightTick = true })
+		local newFight, newFightRuns, newFightDecides = Window(false)
+		Note("fight.runs", ("awake %s, TICK steps %s, new %s (runs/decisions/resting)"):format(oldFight, tickFight,
+			newFight))
+		Note("fight.fewer", newFightRuns * 4 <= oldFightRuns and newFightRuns * 4 <= tickFightRuns)
+		Note("fight.tickDecides", tickFightDecides)
+		Note("fight.decides", newFightDecides)
+		Note("fight.resting", newFight:match("/(%a+)$"))
+		-- (The fight's end: the Calm Timer's cameras wait calmTime from it, not from a step up to a second
+		-- before it. A camera that waits for it stood in; calmTime 2 s. Both ways: TICK steps and now.)
+		local waits, calmWas = ns.CameraWaitsForCalm, db.calmTime
+		ns.CameraWaitsForCalm = function() return true end
+		db.calmTime = 2
+		local function CalmFromEnd(oldWay)
+			ns.perfOld = oldWay
+			inFight = true
+			wow.Fire("PLAYER_REGEN_DISABLED")
+			Run(2.45) -- (its last step before the end: up to a second back, now)
+			inFight = false
+			local endedAt = clock
+			wow.Fire("PLAYER_REGEN_ENABLED")
+			Tick()
+			local early = ns.CombatWaitOver("idle", endedAt + 1.9)
+			local due = ns.CombatWaitOver("idle", endedAt + 2.1)
+			Run(1.5)
+			ns.perfOld = nil
+			return ("%s/%s"):format(tostring(early), tostring(due))
+		end
+		Note("calmEnd.tick", CalmFromEnd({ directorFightTick = true }))
+		Note("calmEnd.new", CalmFromEnd(nil))
+		ns.CameraWaitsForCalm, db.calmTime = waits, calmWas
+		inFight = false
+		wow.Fire("PLAYER_REGEN_ENABLED")
+		Run(1.5)
+		-- (UnitAffectingCombat alone: UNIT_FLAGS rouses it, the scene's "fight" seen then.)
+		local restingBefore = tostring((ns.DirectorResting()))
+		inFight = true
+		local d0, flagsAt = ns.directorStats.decides, nil
+		wow.Fire("UNIT_FLAGS", "player")
+		for i = 1, 30 do
+			Tick()
+			if not flagsAt and ns.directorStats.decides > d0 then flagsAt = i end
+		end
+		Note("flags.restingBefore", restingBefore)
+		Note("flags.at", flagsAt or "never")
+		inFight = false
+		wow.Fire("UNIT_FLAGS", "player")
+		Run(1)
+		-- 20. A camera of ours playing (the AFK camera: the orbit awake, stepping the director every frame
+		-- itself). The guard awake beside it the old way (ns.perfOld.directorOrbitRest), standing by on its
+		-- timer now: its runs and the decisions over 3 s. Then moving: the orbit falls asleep and rouses it.
+		-- (The fights above: the Calm Timer would hold the AFK camera. None here.)
+		-- (In CineMode: out of it the AFK scene doesn't move the view, ns.OrbitQuiet. No update tick runs
+		-- here to change it back.)
+		local orbitCalmWas, cineWas = db.calmTime, ns.lastCinematic
+		db.calmTime, ns.lastCinematic = 0, true
+		ns.stillSince = clock - 1000
+		Run(1.5)
+		Note("orbit.cam", ("%s idle %s paused %s still %s afk %s"):format(tostring(ns.scene.cam), tostring(ns.scene.idle),
+			tostring(ns.stillPausedBy), tostring(ns.stillSince and clock - ns.stillSince), tostring(ns.IsEventAFK and ns.IsEventAFK())))
+		Note("orbit.awake", tostring(not ns.OrbitAsleep()))
+		local oldOrbit, oldOrbitRuns, oldOrbitDecides = Window({ directorOrbitRest = true })
+		local newOrbit, newOrbitRuns, newOrbitDecides = Window(false)
+		Note("orbit.runs", ("awake %s, new %s (runs/decisions/resting)"):format(oldOrbit, newOrbit))
+		Note("orbit.fewer", newOrbitRuns * 4 <= oldOrbitRuns)
+		Note("orbit.samePace", math.abs(newOrbitDecides - oldOrbitDecides) <= 2)
+		Note("orbit.resting", newOrbit:match("/(%a+)$"))
+		Note("orbit.stillAwake", tostring(not ns.OrbitAsleep()))
+		local roused = ns.directorStats.rest.roused
+		local slept0 = roused["orbit asleep"] or 0
+		wow.Fire("PLAYER_STARTED_MOVING")
+		Run(0.2)
+		wow.Fire("PLAYER_STOPPED_MOVING")
+		local asleepAt
+		for i = 1, 600 do
+			Tick()
+			if not asleepAt and ns.OrbitAsleep() then asleepAt = i end
+		end
+		Note("orbit.asleepAt", asleepAt or "never")
+		Note("orbit.roused", (roused["orbit asleep"] or 0) - slept0)
+		Note("orbit.restsAfter", tostring((ns.DirectorResting())))
+		db.calmTime, ns.lastCinematic = orbitCalmWas, cineWas
+		Run(1)
+	end
 
 	out.timerErrors = timerErrors
 	out.warnings = #wow.warnings
@@ -790,7 +936,17 @@ Same("the auto-run key: the same travel scene", "walk.travel")
 NoLater("stopping: decided no later", "walk.stopAt")
 Same("stopping: the same travel scene after", "walk.travelAfter")
 Same("a camera grab: held noted on frames 1, 5, 20", "grab.held")
-Same("a camera grab: the director's loop awake while held", "grab.awake")
+NoLater("a camera grab: the scene held for it (\"active\") no later", "grab.pausedAt")
+Check("a camera grab: the director rests while held (new) / awake every frame (old)",
+	new["grab.awake"] == "false" and old["grab.awake"] == "true", Both("grab.awake"))
+Check("a camera grab let go: the let-go moment is your last input, both", old["grab.letGoStamp"] == "true"
+	and new["grab.letGoStamp"] == "true", Both("grab.letGoStamp"))
+NoLater("a camera grab let go: the scene let go no later", "grab.unpausedAt")
+Check("mouselook held: your input now while on, both", old["look.held"] == "true" and new["look.held"] == "true",
+	Both("look.held"))
+Check("mouselook held: the director rests (new)", new["look.awake"] == "false", Both("look.awake"))
+Check("mouselook let go: its end is your last input, both", old["look.letGoStamp"] == "true"
+	and new["look.letGoStamp"] == "true", Both("look.letGoStamp"))
 Same("a camera grab let go: no longer noted", "grab.after")
 NoLater("a gossip window: the scene held for it no later", "gossip.at")
 Same("a gossip window: held by the same", "gossip.by")
@@ -862,7 +1018,10 @@ for _, why in ipairs({ "turned on", "camera input", "PLAYER_STARTED_MOVING", "GO
 	Check(("a start named: %s"):format(why), Has(new["probe.roused"], why), "new: " .. tostring(new["probe.roused"]))
 end
 -- ("moving" no longer keeps it awake since 2026-12-04: walking rests.)
-for _, why in ipairs({ "gamepad", "mouse on the camera" }) do
+-- ("mouse on the camera" no longer keeps it awake since 2026-12-07: it rests while held.)
+Check("no frame awake for the mouse on the camera (new)", not Has(new["probe.awake"], "mouse on the camera"),
+	"new: " .. tostring(new["probe.awake"]))
+for _, why in ipairs({ "gamepad" }) do
 	Check(("a frame awake named: %s"):format(why), Has(new["probe.awake"], why), "new: " .. tostring(new["probe.awake"]))
 end
 Check("the old way's frames all named \"old pace\"", old["probe.awake"] == "old pace", Both("probe.awake"))
@@ -888,6 +1047,40 @@ Check("mouselook starting while it plays: awake that frame, and while it's on",
 	new["script.lookAwake"] == "true" and new["script.lookStillAwake"] == "true",
 	("frame 1 %s, 0.5 s on %s"):format(tostring(new["script.lookAwake"]), tostring(new["script.lookStillAwake"])))
 Check("mouselook let go: resting again", new["script.restsAfter"] == "true", tostring(new["script.restsAfter"]))
+-- A busy pace and a fight rest too (2026-12-07).
+Check("set up: the pace busy with the frames fading", new["busy.quiet"] == "false", tostring(new["busy.quiet"]))
+Check("the pace busy 3 s: resting, the guard's runs far fewer (new <= a quarter of awake)",
+	new["busy.fewer"] == true and new["busy.resting"] == "true", tostring(new["busy.runs"]))
+Check("the pace busy 3 s: decisions REST_STEP apart, as standing still (2-4)",
+	type(new["busy.decides"]) == "number" and new["busy.decides"] >= 2 and new["busy.decides"] <= 4,
+	tostring(new["busy.decides"]))
+Check("set up: in a fight", new["fight.fight"] == "true", tostring(new["fight.fight"]))
+Check("a fight 3 s: resting, the guard's runs far fewer (new <= a quarter of awake and of TICK steps)",
+	new["fight.fewer"] == true and new["fight.resting"] == "true", tostring(new["fight.runs"]))
+Check("a fight 3 s with TICK steps (ns.perfOld.directorFightTick): decisions ten a second (28-31)",
+	type(new["fight.tickDecides"]) == "number" and new["fight.tickDecides"] >= 28 and new["fight.tickDecides"] <= 31,
+	tostring(new["fight.runs"]))
+Check("a fight 3 s: decisions REST_STEP apart, as standing still (2-4)",
+	type(new["fight.decides"]) == "number" and new["fight.decides"] >= 2 and new["fight.decides"] <= 4,
+	tostring(new["fight.runs"]))
+Check("a fight's end: the Calm Timer's cameras wait from it, both ways (not over at 1.9 s, over at 2.1)",
+	new["calmEnd.tick"] == "false/true" and new["calmEnd.new"] == "false/true",
+	("TICK steps %s, new %s"):format(tostring(new["calmEnd.tick"]), tostring(new["calmEnd.new"])))
+Check("a fight seen by UnitAffectingCombat alone (UNIT_FLAGS): decided on its first frame from a rest",
+	new["flags.restingBefore"] == "true" and new["flags.at"] == 1, ("resting before %s, decided at frame %s"):format(
+	tostring(new["flags.restingBefore"]), tostring(new["flags.at"])))
+-- A camera of ours playing: the guard stands by while the orbit steps it (2026-12-07).
+Check("set up: the AFK camera playing, the orbit awake", new["orbit.awake"] == "true" and new["orbit.stillAwake"] == "true",
+	("camera %s, orbit awake %s / after the windows %s"):format(tostring(new["orbit.cam"]), tostring(new["orbit.awake"]),
+	tostring(new["orbit.stillAwake"])))
+Check("a camera playing 3 s: the guard rests, its runs far fewer (new <= a quarter of awake)",
+	new["orbit.fewer"] == true and new["orbit.resting"] == "true", tostring(new["orbit.runs"]))
+Check("a camera playing 3 s: the decisions at the same pace (within 2: the orbit steps it)",
+	new["orbit.samePace"] == true, tostring(new["orbit.runs"]))
+Check("the orbit falling asleep rouses the guard, and it rests again after",
+	type(new["orbit.asleepAt"]) == "number" and new["orbit.roused"] >= 1 and new["orbit.restsAfter"] == "true",
+	("orbit asleep at frame %s, roused %s, resting after %s"):format(tostring(new["orbit.asleepAt"]),
+	tostring(new["orbit.roused"]), tostring(new["orbit.restsAfter"])))
 Check("no errors caught in either run (an error stops Cinematic for the session)", #old.errors == 0
 	and #new.errors == 0, ("old %d, new %d"):format(#old.errors, #new.errors))
 print(fails == 0 and "ALL PASS" or ("FAILED: %d"):format(fails))
