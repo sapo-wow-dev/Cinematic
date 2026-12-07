@@ -3200,6 +3200,159 @@ do
 			if child.IsObjectType and child:IsObjectType("Button") and (child:GetWidth() or 99) <= 24 then return child end
 		end
 	end
+	-- Guide lines and the lit path (2026-12-06, the user picked "lines + lit
+	-- path" from a mock): a thin gold line down from each open arrow of ours,
+	-- a tick to each line under it, so what's under what reads at a glance; the
+	-- line from a group down to the page shown brighter, and the labels of the
+	-- lines it's under gold. Drawn on each line as the arrows are, from the
+	-- game's layout (Blizzard_CategoryList: lines 20 tall, 2 apart, 10 more in
+	-- per level, the toggle 9 in and 22 wide: its arrow's middle 20 in). No
+	-- line from Cinematic's own line (the game's +/- is there). Textures made
+	-- once a line and kept; nothing made per look.
+	-- (A line's place among its parent's lines drawn, and how many there are.)
+	function menu.GuideIndex(parent, child)
+		local subs = parent.GetSubcategories and parent:GetSubcategories()
+		if type(subs) ~= "table" then return nil, 0 end
+		local at, count = nil, 0
+		for _, each in ipairs(subs) do
+			if not each.redirectCategory then
+				count = count + 1
+				if each == child then at = count end
+			end
+		end
+		return at, count
+	end
+	-- (The line under parent that the page shown is in, or is: nil if none.)
+	function menu.GuidePathChild(parent, shown)
+		local each = shown
+		while type(each) == "table" and each.GetParentCategory do
+			local up = each:GetParentCategory()
+			if up == parent then return each end
+			each = up
+		end
+	end
+	-- (One bar of a line's guides, n-th: x, y from its top left, y down.)
+	function menu.GuideBar(button, n, x1, y1, x2, y2, lit)
+		local pool = button.cineGuides
+		if not pool then
+			pool = {}
+			button.cineGuides = pool
+		end
+		local tex = pool[n]
+		if not tex then
+			tex = button:CreateTexture(nil, "ARTWORK")
+			tex:SetColorTexture(1, 0.82, 0, 1)
+			pool[n] = tex
+		end
+		tex:ClearAllPoints()
+		tex:SetPoint("TOPLEFT", button, "TOPLEFT", x1, -y1)
+		-- (At least a screen pixel thick: 1 unit is under one at a small UI scale.)
+		local thin = 1
+		local PixelUtil = _G.PixelUtil
+		if PixelUtil and PixelUtil.GetPixelToUIUnitFactor and button.GetEffectiveScale then
+			local scale = button:GetEffectiveScale()
+			if scale and scale > 0 then thin = math.max(1, PixelUtil.GetPixelToUIUnitFactor() / scale) end
+		end
+		tex:SetSize(math.max(thin, x2 - x1), math.max(thin, y2 - y1))
+		tex:SetAlpha(lit and 0.5 or 0.22)
+		tex:Show()
+	end
+	-- (The rounded turn from a line into a tick: size units square, its top
+	-- left at x, y. Textures/ListElbow: white, a quarter circle 1 unit wide at
+	-- this size, tinted as the bars.)
+	menu.ELBOW_SIZE = 6
+	menu.ELBOW = ns.HELP_DISC:gsub("HelpDisc$", "ListElbow")
+	function menu.GuideElbow(button, x, y, size, lit)
+		local tex = button.cineElbow
+		if not tex then
+			tex = button:CreateTexture(nil, "ARTWORK")
+			tex:SetTexture(menu.ELBOW)
+			tex:SetVertexColor(1, 0.82, 0, 1)
+			button.cineElbow = tex
+		end
+		tex:ClearAllPoints()
+		tex:SetPoint("TOPLEFT", button, "TOPLEFT", x, -y)
+		tex:SetSize(size, size)
+		tex:SetAlpha(lit and 0.5 or 0.22)
+		tex:Show()
+	end
+	-- (A label gold while the page shown is under its line; put back after.)
+	function menu.GuideTint(button)
+		local label = button.Label
+		if not (label and label.SetTextColor) then return end
+		if button.cineTinted then
+			label:SetTextColor(1, 0.82, 0, 1)
+		elseif button.cineWasTinted then
+			button.cineWasTinted = nil
+			local font = label.GetFontObject and label:GetFontObject()
+			if font and font.GetTextColor then
+				label:SetTextColor(font:GetTextColor())
+			else
+				label:SetTextColor(1, 1, 1, 1)
+			end
+		end
+	end
+	-- ours: the categories that are ours; shown: the page shown's category.
+	-- category: this line's if it's ours (else its guides go).
+	function menu.PaintGuides(button, category, ours, shown)
+		local n, elbow = 0, false
+		if category then
+			local height = button.GetHeight and button:GetHeight() or 20
+			if height <= 0 then height = 20 end
+			local mid = math.floor(height / 2)
+			local child, up, level = category, category.GetParentCategory and category:GetParentCategory(), 1
+			while up and ours[up] do
+				local at, count = menu.GuideIndex(up, child)
+				local pathAt = menu.GuideIndex(up, menu.GuidePathChild(up, shown))
+				local x = 20 - 10 * level
+				if at then
+					local last = at == count
+					if level == 1 then
+						-- (Its parent's line: down to this line's middle, on if more
+						-- follow, then a rounded turn (ListElbow, 2026-12-06, the user's
+						-- Discord thread lines) into a tick to its label. A line with
+						-- its own open arrow: a short square tick to it, no room to turn.)
+						local open = button.cineArrow and button.cineArrow:IsShown()
+						local turn = not open and menu.ELBOW_SIZE or 0
+						n = n + 1
+						menu.GuideBar(button, n, x, -1, x + 1, mid + 1 - turn, pathAt and at <= pathAt)
+						if not last then
+							n = n + 1
+							menu.GuideBar(button, n, x, mid + 1 - turn, x + 1, height + 1, pathAt and at < pathAt)
+						end
+						if turn > 0 then
+							elbow = true
+							menu.GuideElbow(button, x, mid + 1 - turn, turn, pathAt == at)
+						end
+						n = n + 1
+						menu.GuideBar(button, n, x + (turn > 0 and turn or 1), mid, open and 13 or 32, mid + 1, pathAt == at)
+					elseif not last then
+						-- (A line further up passing by: straight through.)
+						n = n + 1
+						menu.GuideBar(button, n, x, -1, x + 1, height + 1, pathAt and at < pathAt)
+					end
+				end
+				child, up, level = up, up.GetParentCategory and up:GetParentCategory(), level + 1
+			end
+			-- (Its own line down from its open arrow, to the lines under it.)
+			if button.cineArrow and button.cineArrow:IsShown() then
+				n = n + 1
+				menu.GuideBar(button, n, 20, mid + 6, 21, height + 1, menu.GuidePathChild(category, shown) ~= nil)
+			end
+			-- (Lit path: its label gold while the page shown is under it.)
+			local tinted = shown ~= category and menu.GuidePathChild(category, shown) ~= nil or nil
+			if tinted then button.cineWasTinted = true end
+			button.cineTinted = tinted
+		else
+			button.cineTinted = nil
+		end
+		menu.GuideTint(button)
+		local pool = button.cineGuides
+		if pool then
+			for i = n + 1, #pool do pool[i]:Hide() end
+		end
+		if not elbow and button.cineElbow then button.cineElbow:Hide() end
+	end
 	function menu.PaintArrows()
 		local list = SettingsPanel and SettingsPanel.GetCategoryList and SettingsPanel:GetCategoryList()
 		local box = list and list.ScrollBox
@@ -3218,6 +3371,7 @@ do
 			if type(category) == "table" then ours[category] = true end
 		end
 		local seen, mine, toggles = 0, 0, 0
+		local shown = SettingsPanel.GetCurrentCategory and SettingsPanel:GetCurrentCategory() or nil
 		box:ForEachFrame(function(button)
 			seen = seen + 1
 			local category = CategoryOf(button, ours)
@@ -3281,6 +3435,14 @@ do
 					button.cineToggle:SetAlpha(1)
 					button.cineToggle = nil
 				end
+			end
+			-- (Guides and the lit path, after the arrow: the tick stops at it.)
+			menu.PaintGuides(button, category, ours, shown)
+			-- (Hover sets the label's font again, its color with it: gold put back.)
+			if not button.cineTintHooked and button.HookScript then
+				button.cineTintHooked = true
+				button:HookScript("OnEnter", menu.GuideTint)
+				button:HookScript("OnLeave", menu.GuideTint)
 			end
 		end)
 		-- (Logged once it's found ours, or what a line holds if it can't.)
@@ -3357,6 +3519,8 @@ do
 		EventRegistry:RegisterCallback("Settings.CategoryChanged", function(_, category)
 			local ok, err = pcall(Fold, category)
 			if not ok and ns.Log then ns.Log("error", "left list fold: " .. tostring(err)) end
+			-- (The lit path moves with the page shown: painted now, not at the next look.)
+			menu.PaintSoon()
 		end, menu)
 	end
 end

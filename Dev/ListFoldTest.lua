@@ -17,9 +17,12 @@
 --               Interface: Camera folds (2026-12-06) (PASS/FAIL)
 --   5 hubline   Addons, Loaded, Addons clicked: Addons shows General again,
 --               not Loaded (2026-12-06) (PASS/FAIL)
---   6 close     the settings closed; the left list's tainted fields before and
+--   guides      Interface > its group > a page clicked: guide lines drawn, the
+--               path to the page bright with a rounded turn, Interface and the
+--               group labels gold (still after a hover), a shot (2026-12-06)
+--   close       the settings closed; the left list's tainted fields before and
 --               after the clicks said (our clicks are addon code: INFO)
--- Steps 7-11: the list never made again in a fight (2041 yellow "Interface
+-- Then: the list never made again in a fight (2041 yellow "Interface
 -- action failed" lines in one fight, 2026-11-20). You start a fight and end it:
 --   7 calm      pages in three hubs picked out of a fight: nothing blocked
 --   8 fight     waits for you to start a fight (no time limit)
@@ -255,6 +258,64 @@ ns.TestKit.Define({
 			r:Verdict(first == general and onLoaded == loadedName and back == general,
 				("Addons shows %s, Loaded %s, Addons again %s (want %s, %s, %s; the bug: Loaded again)")
 					:format(first, onLoaded, back, general, loadedName, general))
+		end },
+		-- (2026-12-06, the user: "lines + lit path", then Discord-style rounded
+		-- turns. menu.PaintGuides; offline: Tools/offline/listguides.lua.)
+		{ key = "guides", title = "guide lines and the lit path", handsOff = true, run = function(r)
+			local ui = Child(lines.root or ns.settingsCategory, L["Interface"] or "Interface")
+			local group
+			for _, c in ipairs(Kids(ui)) do
+				if not group and #Kids(c) >= 2 then group = c end
+			end
+			local page = group and Kids(group)[1]
+			if not page then return r:Skip(("Interface %s, a group with 2+ lines under it %s: not found")
+				:format(NameOf(ui), NameOf(group))) end
+			if not (_G.SettingsPanel and _G.SettingsPanel:IsShown()) then ns.OpenOptions("Profiles"); r:Sleep(1) end
+			Click(r, ui, "Interface")
+			Click(r, group, NameOf(group))
+			Click(r, page, NameOf(page))
+			r:Sleep(0.5)
+			local function Gold(button)
+				local label = button and button.Label
+				if not (label and label.GetTextColor) then return false end
+				local red, green, blue = label:GetTextColor()
+				return math.abs(red - 1) < 0.02 and math.abs(green - 0.82) < 0.02 and blue < 0.02
+			end
+			local function Guides(button)
+				local count, bright = 0, 0
+				for _, tex in ipairs(button and button.cineGuides or {}) do
+					if tex:IsShown() then
+						count = count + 1
+						if tex:GetAlpha() > 0.4 then bright = bright + 1 end
+					end
+				end
+				return count, bright
+			end
+			local ub, gb, pb = ButtonOf(ui), ButtonOf(group), ButtonOf(page)
+			local pCount, pBright = Guides(pb)
+			local gCount, gBright = Guides(gb)
+			local elbow = pb and pb.cineElbow and pb.cineElbow:IsShown() and pb.cineElbow:GetAlpha() > 0.4
+			r:Fields("guides", {
+				page = function() return ("%d bars, %d bright, turn %s"):format(pCount, pBright, tostring(elbow)) end,
+				group = function() return ("%d bars, %d bright"):format(gCount, gBright) end,
+				elbowSize = function()
+					local tex = pb and pb.cineElbow
+					return tex and ("%.1f x %.1f, file %s"):format(tex:GetWidth(), tex:GetHeight(), tostring(tex:GetTexture())) or "none"
+				end,
+				scale = function() return pb and pb:GetEffectiveScale() end,
+			})
+			r:Shot("Interface > " .. NameOf(group) .. " > " .. NameOf(page) .. ": guide lines, path lit", { behind = _G.SettingsPanel })
+			r:Verdict(pCount >= 2 and pBright >= 1 and elbow and gCount >= 2 and gBright >= 1,
+				("guides drawn: the page line %d (%d bright, bright turn %s), the group line %d (%d bright)")
+					:format(pCount, pBright, tostring(elbow), gCount, gBright))
+			r:Verdict(Gold(ub) and Gold(gb) and not Gold(pb), ("labels: Interface gold %s, %s gold %s, the page not gold %s")
+				:format(tostring(Gold(ub)), NameOf(group), tostring(Gold(gb)), tostring(not Gold(pb))))
+			-- (Hover sets the label's font again, the game's: the gold put back.)
+			local enter, leave = ub and ub:GetScript("OnEnter"), ub and ub:GetScript("OnLeave")
+			if enter then pcall(enter, ub) end
+			local hovered = Gold(ub)
+			if leave then pcall(leave, ub) end
+			r:Verdict(hovered and Gold(ub), ("Interface hovered: gold %s, after %s"):format(tostring(hovered), tostring(Gold(ub))))
 		end },
 		{ key = "close", title = "settings closed, taint said", run = function(r)
 			local after = TaintCount()
