@@ -7015,6 +7015,14 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 			end
 			return ns.autoRunning and not ns.IsRPWalking()
 		end)
+		-- When moving with no key held turns into auto-run (above), or nil: not moving, a key held, or
+		-- auto-running already. Nothing in the game fires then: the camera director (Director.lua) rests
+		-- till that moment and steps then, rather than looking 10 times a second the whole walk. A table
+		-- walk of a few keys; asked as it rests, not each frame. 2026-12-08.
+		function ns.AutoRunInferAt()
+			if ns.autoRunning or not ns.playerMoving or not ns.movingSince or AnyMovementKey() then return nil end
+			return ns.movingSince + AUTORUN_INFER_AFTER
+		end
 		local function Hook(name, fn)
 			if _G[name] then Guard(hooksecurefunc, name, fn) end
 		end

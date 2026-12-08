@@ -213,6 +213,8 @@ ns.DirectorWalkCamsWanted = WalkCamsWanted -- (the perf bench's otherloops step)
 -- itself; the auto-run keys rouse it at once (HookWakes). Until then it decided 30 times a second the
 -- whole walk for an auto-run inferred with no key, which a step TICK apart sees up to 0.1 s later: in
 -- Stormwind, 0.05 ms a frame of decisions and 0.07 of its guard, run q3275. ns.perfOld.walkRest: as before.)
+-- (Resting, walking now steps REST_STEP apart, not WALK_STEP: Sleep, 2026-12-08. WALK_STEP stays the
+-- pace awake, and a script's.)
 local function StepWait(pace)
 	if not pace or pace.fight then return IDLE_STEP end
 	if pace.moving then
@@ -387,10 +389,17 @@ local function Sleep(now)
 	else
 		sleep.fightAt = nil
 	end
+	-- (Walking: REST_STEP apart as standing still, since 2026-12-08 (the user: "why not event based?").
+	-- What the WALK_STEP steps watched for each has its own wake now: the auto-run keys, the walk/run
+	-- toggle (ToggleRun), a movement key or the mouse buttons pressed or let go while moving, and the
+	-- moment moving with no key held turns into auto-run (a step due then, below). /perf
+	-- forever-2026-12-08: walking in a city, ~7 decisions a second, 0.072 ms a frame, none changing the
+	-- camera. ns.perfOld.walkTick: WALK_STEP apart, as before.)
+	local walkTick = pace and pace.moving and ns.perfOld and ns.perfOld.walkTick
 	if fightRest then
 		-- (Walking in one too: the walk and run cameras can't start in a fight.)
 		if not old and now >= sleep.quickUntil and now - sleep.fightAt >= FIGHT_SETTLE then wait = FIGHT_STEP end
-	elseif pace and (pace.moving or fightTick) and wait > WALK_STEP then
+	elseif (walkTick or fightTick) and wait > WALK_STEP then
 		wait = WALK_STEP
 	end
 	-- (The orbit awake steps it every frame: the timer's step a second only stands by. 2026-12-07.)
@@ -413,6 +422,13 @@ local function Sleep(now)
 	-- (The Calm Timer's end: a step just after it, for the cameras that wait for it.)
 	local calm = not old and ns.CalmLeft and ns.CalmLeft()
 	if calm and calm > 0 and calm + 0.01 < wait then wait, sleep.dueWhy = calm + 0.01, "Calm Timer over" end
+	-- (Moving with no key held: a step just after it turns into auto-run (Core.lua ns.AutoRunInferAt),
+	-- for the run camera. Not in a fight: no camera starts in one.)
+	if pace and pace.moving and not fightRest and not walkTick and ns.AutoRunInferAt then
+		local at = ns.AutoRunInferAt()
+		local left = at and at + 0.01 - now
+		if left and left > 0 and left < wait then wait, sleep.dueWhy = left, "auto-run (no key)" end
+	end
 	if wait < 0.001 then wait = 0.001 end
 	sleep.dueAt = now + wait
 	C_Timer.After(wait, TimerStep)
@@ -508,7 +524,12 @@ TimerStep = function()
 end
 -- What brings it back (above), hooked and registered the first time it rests
 -- (everything's loaded by then). One function each, made once.
-local function RouseInput() Rouse("camera input") end
+-- (Moving: both mouse buttons held or let go moves you by hand or stops it (Core.lua's AnyMovementKey),
+-- a decision at once since walking rests a second apart. 2026-12-08.)
+local function RouseInput()
+	if ns.playerMoving and ns.DirectorLive() then ns.WakeDirector("camera input while moving") return end
+	Rouse("camera input")
+end
 -- (Mouselook's start and end: the hold noted, the let-go stamped (Camera.lua), as the guard noted it
 -- every frame before it rested while held. The mouse buttons' own hooks are Camera.lua's. 2026-12-07.)
 local function MouselookStarted()
@@ -524,6 +545,22 @@ end
 -- A wake, not a rouse: auto-run isn't among what a step looks at (WhatChanged), so a rouse stepped it
 -- without a decision, up to 0.1 s late (the offline matrix, frame 8 against the old way's 1).
 local function RouseAutoRun() if ns.DirectorLive() then ns.WakeDirector("auto-run") end end
+-- (Walking rests REST_STEP apart since 2026-12-08: what its WALK_STEP steps caught, a decision at once.
+-- The walk/run toggle (Core.lua's ToggleRun hook flips ns.walking first: the walk or run camera). A
+-- movement key pressed or let go while moving (moving by hand or not, auto-run ended by a key: Core.lua's
+-- hooks first). The turn keys count only while mouselooking, where they strafe (Core.lua's KeyCounts):
+-- a keyboard turner's turns while auto-running decide nothing. Per key press, not per frame.)
+local function WakeWalkToggle() if ns.DirectorLive() then ns.WakeDirector("walk or run") end end
+local function WakeMoveKey()
+	if ns.playerMoving and ns.DirectorLive() then ns.WakeDirector("movement key") end
+end
+local function WakeStrafeKey()
+	if ns.playerMoving and IsMouselooking and ns.Flag(IsMouselooking()) and ns.DirectorLive() then
+		ns.WakeDirector("movement key")
+	end
+end
+local MOVE_KEYS = { "MoveForward", "MoveBackward", "StrafeLeft", "StrafeRight", "MoveAndSteer" }
+local TURN_KEYS = { "TurnLeft", "TurnRight" }
 local function WakeHandStart() ns.WakeDirector("a camera started or stopped") end
 local function WakeCineMode() if ns.DirectorLive() then ns.WakeDirector("CineMode") end end
 -- (Not the keyboard's MoveView* moves: the guard never read them (Camera.lua's
@@ -610,6 +647,15 @@ HookWakes = function()
 	end
 	-- (The gamepad's left stick click, Frames.lua, toggles it through this.)
 	if type(ns.OnAutoRunToggle) == "function" then hooksecurefunc(ns, "OnAutoRunToggle", RouseAutoRun) end
+	if type(_G.ToggleRun) == "function" then hooksecurefunc("ToggleRun", WakeWalkToggle) end
+	for _, list in ipairs({ MOVE_KEYS, TURN_KEYS }) do
+		local wake = list == MOVE_KEYS and WakeMoveKey or WakeStrafeKey
+		for _, key in ipairs(list) do
+			for _, edge in ipairs({ "Start", "Stop" }) do
+				if type(_G[key .. edge]) == "function" then hooksecurefunc(key .. edge, wake) end
+			end
+		end
+	end
 	if Cinematic_StartCam then hooksecurefunc("Cinematic_StartCam", WakeHandStart) end
 	for _, name in ipairs({ "StopCamera", "CameraTestStart", "PlayCameraScript" }) do
 		if type(ns[name]) == "function" then hooksecurefunc(ns, name, WakeHandStart) end

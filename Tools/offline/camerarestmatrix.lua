@@ -104,7 +104,9 @@ local function RunMode(mode)
 			"MoveViewInStop", "MoveViewOutStart", "MoveViewOutStop", "SetView", "ResetView", "MouselookStart",
 			"MouselookStop", "TurnLeftStart", "TurnLeftStop", "TurnRightStart", "TurnRightStop",
 			-- (Walking by hand and the auto-run keys: Core.lua and the director hook them, 2026-12-04.)
-			"MoveForwardStart", "MoveForwardStop", "ToggleAutoRun", "StartAutoRun", "StopAutoRun" }) do
+			"MoveForwardStart", "MoveForwardStop", "ToggleAutoRun", "StartAutoRun", "StopAutoRun",
+			-- (The walk/run toggle and a strafe key: walking's wakes, 2026-12-08.)
+			"ToggleRun", "StrafeLeftStart", "StrafeLeftStop" }) do
 			rawset(_G, name, function() end)
 		end
 		-- (The sheathe key: the director's rest hooks it.)
@@ -220,7 +222,10 @@ local function RunMode(mode)
 		"CinematicPersonalResource", "SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame",
 		"CinematicRangeHint", "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer",
 		"BuffBarCooldownViewer", "SpellActivationOverlayFrame", "SpellActivationOverlayContainerFrame", "DaylightUIProcs",
-		"LossOfControlFrame", "QuestFrame" }) do
+		"LossOfControlFrame", "QuestFrame",
+		-- (The XP and reputation bars' slots: the loader's stand-in has no children to count, StatusBars.lua's
+		-- load error in both runs since its rows, 2026-12-06. Not what this matrix tests: none here.)
+		"MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
 		rawset(_G, name, false)
 	end
 	rawset(_G, "EditModeManagerFrame", { IsEditModeActive = function() return false end,
@@ -377,8 +382,10 @@ local function RunMode(mode)
 	Note("walk.director", Diff(walkBefore, "Camera director guard"))
 	Note("walk.decides", ns.directorStats.decides - walkDecides)
 	Note("walk.resting", tostring(ns.DirectorResting and (ns.DirectorResting()) or false))
-	MoveForwardStop()
+	-- (The auto-run key before the forward key's let go: a let-go while moving wakes it too since
+	-- 2026-12-08, which would take the auto-run key's place as what started it.)
 	ToggleAutoRun()
+	MoveForwardStop()
 	local autoAt
 	local a0 = ns.directorStats.decides
 	for i = 1, 30 do
@@ -398,6 +405,69 @@ local function RunMode(mode)
 	Note("walk.stopAt", stopAt or "never")
 	Note("walk.travelAfter", tostring(ns.scene.travel))
 	Run(2)
+
+	-- 3c. What walking's steps caught with no wake before 2026-12-08 (walking rests REST_STEP apart now, the
+	-- user: "why not event based?"): each the frame a decision sees it, old against new. (No Walk or Run row
+	-- picked here, so no travel scene: the decision is what's timed. The keyless auto-run: the frame a
+	-- decision infers it, ns.autoRunning.)
+	local function DecidedAt(frames, seen)
+		local d0 = ns.directorStats.decides
+		for i = 1, frames do
+			Tick()
+			if ns.directorStats.decides > d0 and (not seen or seen()) then return i end
+		end
+		return "never"
+	end
+	local function Inferred() return ns.autoRunning == true end
+	local function TravelAt(_, frames) return DecidedAt(frames) end
+	local function StopAll()
+		MoveForwardStop()
+		StrafeLeftStop()
+		ns.autoRunning, ns.walking = false, false
+		wow.Fire("PLAYER_STOPPED_MOVING")
+		Run(2)
+	end
+	-- (a) Moving with no key held (click to move, a key missed): auto-run from its first second on
+	-- (Core.lua's inference), no event then: a step due at that moment now.
+	ns.walking = false
+	wow.Fire("PLAYER_STARTED_MOVING")
+	Run(0.2) -- (the start's own decision first)
+	local keyless = DecidedAt(120, Inferred)
+	Note("keyless.runAt", type(keyless) == "number" and keyless + 12 or keyless) -- (frames since it started)
+	-- (b) The walk/run toggle while auto-running (ToggleRun: ns.walking flipped): the walk camera.
+	ToggleRun()
+	Note("toggle.walkAt", TravelAt("walk", 60))
+	ToggleRun()
+	Note("toggle.runAt", TravelAt("run", 60))
+	-- (c) A movement key while auto-running ends it: no travel camera.
+	MoveForwardStart()
+	Note("key.endAt", TravelAt(nil, 60))
+	StopAll()
+	-- (d) Strafing 1.5 s by hand, then the key let go still moving: auto-run (past its first second).
+	StrafeLeftStart()
+	wow.Fire("PLAYER_STARTED_MOVING")
+	Run(1.5)
+	Note("letGo.before", tostring(ns.scene.travel))
+	StrafeLeftStop()
+	Note("letGo.runAt", DecidedAt(60, Inferred))
+	StopAll()
+	-- (e) Walking 4 s by hand: decisions, now (REST_STEP apart) and with ns.perfOld.walkTick (WALK_STEP).
+	if mode == "new" then
+		local function HandWalk(oldWay)
+			ns.perfOld = oldWay
+			MoveForwardStart()
+			wow.Fire("PLAYER_STARTED_MOVING")
+			Run(0.3)
+			local d = ns.directorStats.decides
+			Run(4)
+			local n = ns.directorStats.decides - d
+			ns.perfOld = nil
+			StopAll()
+			return n
+		end
+		Note("handWalk.tick", HandWalk({ walkTick = true }))
+		Note("handWalk.new", HandWalk(nil))
+	end
 
 	-- 4. A camera grab: the mouse noted held on the frames after, and let go.
 	ns.stillSince = clock
@@ -976,8 +1046,22 @@ Check("moving: the director rests between steps (new) / awake every frame (old)"
 	new["move.awake"] == "false" and old["move.awake"] == "true", Both("move.awake"))
 Check("walking 3 s by hand: the director's guard runs far less (new <= a third of old's)",
 	new["walk.director"] * 3 <= old["walk.director"], Both("walk.director"))
-Check("walking 3 s by hand: no fewer decisions than the old way (an auto-run with no key seen as soon)",
-	new["walk.decides"] >= old["walk.decides"], Both("walk.decides"))
+-- (Since 2026-12-08 walking's steps are REST_STEP apart: fewer decisions, what they caught woken instead, 3c.)
+Check("walking 3 s by hand: decisions a second apart now (new 2-4)", new["walk.decides"] >= 2
+	and new["walk.decides"] <= 4, Both("walk.decides"))
+Check("walking 4 s by hand: decisions REST_STEP apart (3-5), WALK_STEP with ns.perfOld.walkTick (36-41)",
+	type(new["handWalk.new"]) == "number" and new["handWalk.new"] >= 3 and new["handWalk.new"] <= 5
+	and type(new["handWalk.tick"]) == "number" and new["handWalk.tick"] >= 36 and new["handWalk.tick"] <= 41,
+	("new %s, walkTick %s"):format(tostring(new["handWalk.new"]), tostring(new["handWalk.tick"])))
+NoLater("moving with no key: the run camera's scene no later (its first second, then a step due)", "keyless.runAt")
+Check("moving with no key: the run scene just after its first second, on the due step (new: frame 61-63)",
+	type(new["keyless.runAt"]) == "number" and new["keyless.runAt"] >= 61 and new["keyless.runAt"] <= 63,
+	Both("keyless.runAt"))
+NoLater("the walk/run toggle while auto-running: the walk scene no later", "toggle.walkAt")
+NoLater("toggled back: the run scene no later", "toggle.runAt")
+NoLater("a movement key while auto-running: the travel scene ended no later", "key.endAt")
+Same("strafing by hand: no travel scene, both", "letGo.before")
+NoLater("the strafe key let go still moving: the run scene no later", "letGo.runAt")
 Check("walking by hand: resting on its timer (new)", new["walk.resting"] == "true", Both("walk.resting"))
 NoLater("the auto-run key while walking: decided no later", "walk.autoRunAt")
 Same("the auto-run key: auto-running, both", "walk.autoRunning")
