@@ -49,14 +49,44 @@ local function Load(client, saved, before)
 	C_ChatBubbles.GetAllChatBubbles = function() return {} end
 	wow.Methods.SetFrameStrata = function(self, strata) rawset(self, "_strata", strata) end
 	wow.Methods.GetFrameStrata = function(self) return rawget(self, "_strata") or "MEDIUM" end
-	-- (The demo buttons' eye, 2026-12-08: the game's atlas on Forever (the kit
-	-- step checks it there), its box's colors read back.)
+	-- (The demo buttons' eye, 2026-12-08: the game's green group finder eye and
+	-- its flipbooks on Forever (the kit step checks the atlases there); its
+	-- animations played by the stand-in's clock (GetTime), finished when asked.)
 	C_Texture = C_Texture or {}
+	local EYES = { ["groupfinder-eye-single"] = true, ["groupfinder-eye-flipbook-mouseover"] = true,
+		["groupfinder-eye-flipbook-searching"] = true }
 	C_Texture.GetAtlasInfo = function(atlas)
-		if atlas == "socialqueuing-icon-eye" then return { width = 16, height = 16 } end
+		if EYES[atlas] then return { width = 44, height = 44 } end
 	end
 	wow.Methods.SetAtlas = function(self, atlas) rawset(self, "_atlas", atlas) end
 	wow.Methods.GetAtlas = function(self) return rawget(self, "_atlas") end
+	wow.Methods.SetDesaturated = function(self, on) rawset(self, "_desat", on and true or false) end
+	wow.Methods.IsDesaturated = function(self) return rawget(self, "_desat") == true end
+	local makeGroup = wow.Methods.CreateAnimationGroup
+	wow.Methods.CreateAnimationGroup = function(owner, ...)
+		local g = makeGroup(owner, ...)
+		local state = { seconds = 0 }
+		rawset(g, "CreateAnimation", function(group, kind)
+			local a = wow.NewObject("Animation", nil, group)
+			rawset(a, "_kind", kind)
+			for _, m in ipairs({ "SetFlipBookRows", "SetFlipBookColumns", "SetFlipBookFrames",
+				"SetFlipBookFrameWidth", "SetFlipBookFrameHeight" }) do rawset(a, m, function() end) end
+			rawset(a, "SetDuration", function(_, s) state.seconds = s end)
+			return a
+		end)
+		rawset(g, "SetLooping", function(_, how) state.loop = how == "REPEAT" end)
+		rawset(g, "Play", function() state.playing, state.at = true, GetTime() end)
+		rawset(g, "Stop", function() state.playing = false end)
+		rawset(g, "IsPlaying", function(group)
+			if state.playing and not state.loop and GetTime() - state.at >= state.seconds then
+				state.playing = false
+				local fn = group:GetScript("OnFinished")
+				if fn then fn(group) end
+			end
+			return state.playing == true
+		end)
+		return g
+	end
 	wow.Methods.SetVertexColor = function(self, r, g, b) rawset(self, "_vertex", { r, g, b }) end
 	wow.Methods.GetVertexColor = function(self)
 		local c = rawget(self, "_vertex") or { 1, 1, 1 }
