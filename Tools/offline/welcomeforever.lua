@@ -282,7 +282,7 @@ do
 		end
 		Check("new: no tooltip explains the eye", #eyeWords == 0, table.concat(eyeWords, ", "))
 	end
-	Check("new: page 2 keeps its line under the title", W.Sub():GetText() == "Your big moments, shown as they happen",
+	Check("new: page 2 keeps its line under the title", W.Sub():GetText() == "See things differently",
 		W.Sub():GetText())
 	Closed(ns)
 	Check("new: closed with no Vision on: Visions left out", ns.ModuleWanted("visions") == false)

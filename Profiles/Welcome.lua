@@ -2970,7 +2970,7 @@ if not ns.isRetail then do
 		for i, page in ipairs(UI.pages) do page:SetShown(i == n) end
 		UI.title:SetText(L[n == 1 and "Welcome to Cinematic" or "Visions"])
 		-- (Page 1: the tagline, the user 2026-12-08, "as simple as possible".)
-		UI.sub:SetText(L[n == 1 and "Bring Azeroth to life" or "Your big moments, shown as they happen"])
+		UI.sub:SetText(L[n == 1 and "Bring Azeroth to life" or "See things differently"])
 		UI.primary:SetLabel(L[n == 1 and "Next" or "Done"])
 		UI.back:SetShown(n > 1)
 		Refresh()
