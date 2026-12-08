@@ -164,18 +164,24 @@ end
 
 local TARGET_EVENTS = { PLAYER_TARGET_CHANGED = true, PLAYER_SOFT_ENEMY_CHANGED = true, PLAYER_SOFT_FRIEND_CHANGED = true }
 local listWatcher = CreateFrame("Frame")
+-- (PLAYER_REGEN_ENABLED: a fight over, the quest widths held through it built
+-- ahead, WarmQuestWidths below.)
 for _, event in ipairs({ "QUEST_LOG_UPDATE", "GROUP_ROSTER_UPDATE", "ZONE_CHANGED_NEW_AREA",
 	"PLAYER_ENTERING_WORLD", "UNIT_PET", "PLAYER_TARGET_CHANGED", "PLAYER_SOFT_ENEMY_CHANGED",
-	"PLAYER_SOFT_FRIEND_CHANGED" }) do
+	"PLAYER_SOFT_FRIEND_CHANGED", "PLAYER_REGEN_ENABLED" }) do
 	pcall(listWatcher.RegisterEvent, listWatcher, event)
 end
+local WarmQuestWidths -- (the quest widths built ahead: below, with cursor.QuestWidths)
 listWatcher:SetScript("OnEvent", function(_, event)
 	if TARGET_EVENTS[event] then
 		targetsChanged = true
-	else
+		return
+	end
+	if event ~= "PLAYER_REGEN_ENABLED" then
 		listsChanged = true
 		if event == "PLAYER_ENTERING_WORLD" then targetsChanged = true end
 	end
+	if WarmQuestWidths then WarmQuestWidths() end
 end)
 
 local function HasWord(name, list)
@@ -405,12 +411,21 @@ local function NotReady()
 	-- (Not ns.CanSweepMinimap: /cine debug nodes still tries once the game stopped answering.)
 	if not HasSweepApi() then return "this client can't move a pretend mouse over the minimap" end
 	-- (Not in combat; nor with your own mouse there, whose tooltip it would change.)
+	-- (A fight as soon as you're in one, UnitAffectingCombat, as cursor.NotReady
+	-- asks it: InCombatLockdown comes a moment later, and a point started in
+	-- that moment ran in the fight. /perf forever-2026-12-07-1233: one point's
+	-- quest widths, 26.5 ms in a fight. ns.perfOld.sweepLockdownOnly: as before.)
 	if InCombatLockdown() then return "in combat" end
+	if not (ns.perfOld and ns.perfOld.sweepLockdownOnly) and ns.Flag(UnitAffectingCombat("player")) then
+		return "in combat"
+	end
 	-- (/cine debug nodes mouse: tried with your mouse there anyway.)
 	if ns.Flag(Minimap:IsMouseOver()) and not ns.sweepWithMouse then return "your mouse is over the minimap" end
 	local entry = MinimapEntry()
 	if entry and entry.parkedFullSize and ns.IsEntryHovered(entry) then return "your mouse is over the minimap" end
 end
+
+ns.DotSweepNotReady = function() return NotReady() end -- (Tools/offline/dotquest.lua)
 
 local function Enter(turn)
 	local entry = MinimapEntry()
@@ -2555,9 +2570,9 @@ ns.DotJudge = function(result) return cursor.Judge(result) end
 -- dot no name fits counted as the kind you track). An area's tooltip is one
 -- line in two rows: its title, then its own objective (cursor.QuestLines);
 -- where it's handed in, the title alone. Both are tried.
--- Worked out once per quest log read (and font), only once a dot no node
--- name fits is heard: a list of { width, title } (kept, reused).
-local questWidths, questWidthsFor = {}, nil
+-- Worked out once per quest log read (and font), a few texts at a time and
+-- built ahead (cursor.QuestWidths): a list of { width, title } (kept, reused).
+local questWidths = {}
 -- The objectives as the minimap writes them: a list of lines, "- " and the
 -- log's own text ("- 0/10 Daggerspine Shorehunter slain": Forever's log text
 -- already starts with the count; matched to the pixel, run qb4f6
@@ -2581,25 +2596,108 @@ function cursor.QuestLines(id)
 	end
 	return questLineList
 end
-function cursor.QuestWidths()
-	if listsChanged then ReadLists() end
-	local key = questLogReads .. "@" .. tostring(sizedFor)
-	if questWidthsFor == key then return questWidths end
-	wipe(questWidths)
-	local function Add(text, title)
-		local w = NameSize(text)
-		if w then questWidths[#questWidths + 1] = { w = w, title = title } end
+-- Built a few texts at a time (2026-12-08, /perf forever-2026-12-07-1233: one
+-- call 26.5 ms in a fight, every quest's title and objective lines measured
+-- after a kill moved the log; a text not measured yet is a tooltip drawn,
+-- ~0.4 ms): the texts gathered once per log read, then at most QUEST_MEASURES
+-- new ones measured a call, the list in use kept till the new one is whole
+-- (a changed objective's area not matched meanwhile, the rest as before).
+-- In a fight none at all: the list as the fight found it, built again after
+-- (WarmQuestWidths). ns.perfOld.questWidths: whole each time, fights too, as
+-- before.
+cursor.QUEST_MEASURES = 3
+local questWidthsReads, questWidthsFont -- (what questWidths was built for)
+local questBuild = { texts = {}, titles = {}, n = 0, at = 1, list = {}, count = 0 } -- (the one being built)
+local questWidthsAsked = false -- (a dot asked once this session: built ahead from then on)
+local function Fighting()
+	return InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
+end
+local function FontKey()
+	return tostring(HeaderFont()) .. "@" .. tostring(UIParent:GetEffectiveScale())
+end
+-- Whether questWidths is up to date (the log and the font as built).
+local function QuestWidthsCurrent(font)
+	return not listsChanged and questWidthsReads == questLogReads and questWidthsFont == font
+end
+-- all: the whole list now, whatever it costs (/cine debug dotname's step).
+function cursor.QuestWidths(all)
+	local old = ns.perfOld and ns.perfOld.questWidths
+	if not all then questWidthsAsked = true end
+	if not (old or all) and Fighting() then
+		if not QuestWidthsCurrent(questWidthsFont) and ns.profiling and ns.ProfileCount then
+			ns.ProfileCount("Minimap sweep: quest widths held (fight)")
+		end
+		return questWidths
 	end
-	for title in pairs(questTitles) do
-		Add(title, title)
-		local id = questIDs[title]
-		if id then
-			for _, line in ipairs(cursor.QuestLines(id)) do Add(title .. "\n" .. line, title) end
+	if listsChanged then ReadLists() end
+	local font = FontKey()
+	if QuestWidthsCurrent(font) then return questWidths end
+	local build = questBuild
+	-- (The texts, once per log read and font: titles, then each title with one
+	-- objective line, as the minimap draws a quest's area.)
+	if build.reads ~= questLogReads or build.font ~= font then
+		build.reads, build.font, build.n, build.at, build.count = questLogReads, font, 0, 1, 0
+		local texts, titles = build.texts, build.titles
+		for title in pairs(questTitles) do
+			build.n = build.n + 1
+			texts[build.n], titles[build.n] = title, title
+			local id = questIDs[title]
+			if id then
+				for _, line in ipairs(cursor.QuestLines(id)) do
+					build.n = build.n + 1
+					texts[build.n], titles[build.n] = title .. "\n" .. line, title
+				end
+			end
 		end
 	end
+	local budget = (old or all) and math.huge or cursor.QUEST_MEASURES
+	local spent, list = 0, build.list
+	while build.at <= build.n do
+		local text = build.texts[build.at]
+		if not (sizedFor == font and nameWidths[text] ~= nil) then
+			if spent >= budget then break end
+			spent = spent + 1
+		end
+		local w = NameSize(text)
+		if w then
+			build.count = build.count + 1
+			local entry = list[build.count] or {}
+			list[build.count] = entry
+			entry.w, entry.title = w, build.titles[build.at]
+		end
+		build.at = build.at + 1
+	end
+	if ns.profiling and ns.ProfileCount and spent > 0 then
+		ns.ProfileCount("Minimap sweep: quest texts measured", spent)
+	end
+	if build.at <= build.n then return questWidths end -- (not whole yet: the list in use)
+	-- (Whole: it becomes the list in use; the old one's tables kept for the next build.)
+	for i = build.count + 1, #list do list[i] = nil end
+	questWidths, build.list = list, questWidths
 	-- (After the sizes: NameSize may have just started over for a new font.)
-	questWidthsFor = questLogReads .. "@" .. tostring(sizedFor)
+	questWidthsReads, questWidthsFont = questLogReads, FontKey()
+	build.reads = nil
 	return questWidths
+end
+-- Built ahead, a few texts a frame: a second after the log or group changed
+-- (or a fight ended) and out of fights, once a dot has asked this session (a
+-- player whose sweep never asks pays nothing). One timer at a time.
+local warmPending = false
+local function WarmStep()
+	warmPending = false
+	if not questWidthsAsked or (ns.perfOld and ns.perfOld.questWidths) then return end
+	if Fighting() then return end -- (PLAYER_REGEN_ENABLED brings it back)
+	cursor.QuestWidths()
+	if not QuestWidthsCurrent(questWidthsFont) then
+		warmPending = true
+		C_Timer.After(0, WarmStep)
+	end
+end
+cursor.WARM_WAIT = 1 -- (seconds after the change: a kill's log updates come in a burst)
+WarmQuestWidths = function()
+	if warmPending or not questWidthsAsked then return end
+	warmPending = true
+	C_Timer.After(cursor.WARM_WAIT, WarmStep)
 end
 -- Whether a secret dot is a quest of yours: its title then, else nil.
 -- result: NameDot's (nil when Show ore and herb names by the minimap is off:
@@ -2695,7 +2793,13 @@ ns.DotQuest = function(result) return cursor.QuestDot(result) end
 -- (Tools/offline/dotquest.lua: the lines, and the log read again.)
 ns.DotQuestLines = function(id) return table.concat(cursor.QuestLines(id), "|") end
 ns.DotQuestReset = function() listsChanged = true end
-ns.DotQuestWidths = function() return cursor.QuestWidths() end
+ns.DotQuestWidths = function() return cursor.QuestWidths(true) end -- (whole, now: Dev/DotNameTest.lua)
+-- (Tools/offline/dotquest.lua: the list in use, as a dot would get it now, and
+-- whether it's up to date.)
+ns.DotQuestWidthsNow = function()
+	local list = cursor.QuestWidths()
+	return list, QuestWidthsCurrent(questWidthsFont)
+end
 -- (/cine debug dotname quest: the dot under the pointer now, line by line,
 -- as our hidden tooltip draws it: how many lines, each one's width and
 -- whether its text is secret. Test only.)
