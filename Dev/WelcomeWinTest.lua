@@ -247,6 +247,13 @@ ns.TestKit.Define({
 				ok, how = Rounded(card)
 				r:Verdict(ok, ("card %d's corners rounded (%s)"):format(i, how))
 			end
+			-- (Next too, the user 2026-12-08, still its gold.)
+			local nextButton = W().Buttons()
+			ok, how = Rounded(nextButton)
+			local fr, fg, fb = 0, 0, 0
+			if nextButton and nextButton.themeSlice then fr, fg, fb = nextButton.themeSlice.fill[5]:GetVertexColor() end
+			r:Verdict(ok and math.abs(fr - 0.5) < 0.01 and math.abs(fg - 0.38) < 0.01 and math.abs(fb - 0.05) < 0.01,
+				("Next's corners rounded, gold (%s; %.2f %.2f %.2f)"):format(how, fr, fg, fb))
 			local S = W().State()
 			-- (No card switches since 2026-12-07: a part's rows decide it; a part
 			-- with every row off has its card's title dimmed.)

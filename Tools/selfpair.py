@@ -138,9 +138,11 @@ def rect(text):
 
 
 def find_shot(shots, name):
-    path = os.path.join(shots, "WoWScrnShot_%s.jpg" % name)
-    if os.path.exists(path):
-        return path
+    # (Kit runs save PNG since 2026-12-08; older shots and plain ones are JPG.)
+    for ext in (".png", ".jpg", ".tga"):
+        path = os.path.join(shots, "WoWScrnShot_%s%s" % (name, ext))
+        if os.path.exists(path):
+            return path
     # (The name is the second the run asked for it; the file can be a second on.)
     try:
         when = datetime.strptime(name, "%m%d%y_%H%M%S")

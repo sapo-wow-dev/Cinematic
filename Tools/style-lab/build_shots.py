@@ -35,7 +35,8 @@ WIDTH = 1720
 
 
 def when(name):
-    m = re.match(r"WoWScrnShot_(\d\d)(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)\.jpg$", name)
+    # (Kit runs save PNG since 2026-12-08.)
+    m = re.match(r"WoWScrnShot_(\d\d)(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)\.(?:jpg|png)$", name)
     if not m:
         return None
     mo, d, y, h, mi, s = (int(x) for x in m.groups())

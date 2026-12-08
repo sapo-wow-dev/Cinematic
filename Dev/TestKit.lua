@@ -418,10 +418,51 @@ local function UndoKey(def) return def.key .. "Undo" end
 
 local readyRecipes = {} -- (other addons' ready recipes: Kit.DefineAddonReady, below)
 
+-- Lossless shots (the user 2026-12-08: JPG's 8 x 8 blocks showed as a "weird
+-- texture" round the welcome window's switches): a run's shots PNG at full
+-- quality, set at its first shot, the player's own format put back with the
+-- rest at its end (or Stop). Kept in CinematicDB, so a run cut off by a
+-- /reload still puts it back at the next login. A setting the game doesn't
+-- have (nil) is left alone, and the shot's line says what it got.
+local SHOT_CVARS = { screenshotFormat = "png", screenshotQuality = "10" }
+local function CVarGet(name)
+	local ok, value = pcall(C_CVar and C_CVar.GetCVar or GetCVar, name)
+	return ok and value or nil
+end
+local function CVarSet(name, value)
+	return pcall(C_CVar and C_CVar.SetCVar or SetCVar, name, value)
+end
+local function LosslessShots()
+	local was = CinematicDB.kitShotWas
+	if not was then
+		was = {}
+		for name, want in pairs(SHOT_CVARS) do
+			local old = CVarGet(name)
+			if old ~= nil then
+				was[name] = old
+				CVarSet(name, want)
+			end
+		end
+		CinematicDB.kitShotWas = was
+	end
+	local format = CVarGet("screenshotFormat")
+	return format == "png" and "png" or ("png not taken: " .. tostring(format))
+end
+local function ShotsBack()
+	local was = CinematicDB and CinematicDB.kitShotWas
+	if not was then return nil end
+	for name in pairs(SHOT_CVARS) do
+		if was[name] ~= nil then CVarSet(name, was[name]) end
+	end
+	CinematicDB.kitShotWas = nil
+	return "screenshot format put back (" .. tostring(was.screenshotFormat) .. ")"
+end
+
 local function PutBack(def)
+	local shotsBack = ShotsBack()
 	local undo = CinematicDB and CinematicDB[UndoKey(def)]
-	if not undo then return "nothing to put back" end
-	local said = {}
+	if not undo then return "nothing to put back" .. (shotsBack and ", " .. shotsBack or "") end
+	local said = { shotsBack }
 	local db = ns.db
 	if db and undo.settings then
 		local n = 0
@@ -1342,10 +1383,12 @@ function Run:Shot(label, opts)
 	-- (Out of the shot: the test queue's panel and the red error window.)
 	if Kit.onShot then pcall(Kit.onShot, true) end
 	if ns.DevErrorWindowHide then pcall(ns.DevErrorWindowHide) end
+	local format = LosslessShots()
 	self:Sleep(SHOT_BEFORE)
 	local ok = pcall(function() Screenshot() end)
-	Say(self, ("  screenshot %s: WoWScrnShot_%s%s%s"):format(tostring(label), date("%m%d%y_%H%M%S"),
-		ok and "" or " (failed)", behind and (" (background behind %d of %d frame(s))"):format(backed, #behind) or ""))
+	Say(self, ("  screenshot %s: WoWScrnShot_%s%s%s [%s]"):format(tostring(label), date("%m%d%y_%H%M%S"),
+		ok and "" or " (failed)", behind and (" (background behind %d of %d frame(s))"):format(backed, #behind) or "",
+		format))
 	self:Sleep(SHOT_AFTER)
 	if Kit.onShot then pcall(Kit.onShot, false) end
 	if behind then HideBacks() end

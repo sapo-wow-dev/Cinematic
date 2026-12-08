@@ -3090,6 +3090,15 @@ if not ns.isRetail then do
 			if UI.page == 1 then ShowPage(2) else window:Hide() end
 		end)
 		UI.primary:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+		-- (Rounded as the cards are, the user 2026-12-08: FlatButton's square
+		-- backdrop off, the Round art in its gold, lighter while pointed at:
+		-- 18 colors set a hover. Only here: FlatButton stays square for the
+		-- old window and the Profiles page.)
+		local primary = UI.primary
+		primary:SetBackdrop(nil)
+		Round(primary, BUTTON, BUTTON)
+		primary:SetScript("OnEnter", function(self) if self:IsEnabled() then Round(self, BUTTON_LIT, BUTTON_LIT) end end)
+		primary:SetScript("OnLeave", function(self) if self:IsEnabled() then Round(self, BUTTON, BUTTON) end end)
 		-- (No Turn off button: players who want Cinematic gone turn it off in
 		-- their AddOns list, the user 2026-12-08.)
 		UI.back = FlatButton(window, L["< Back"], nil, function() ShowPage(1) end)
