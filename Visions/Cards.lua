@@ -52,6 +52,7 @@ local BOOK = "Interface\\Icons\\INV_Misc_Book_09"
 local MAP = "Interface\\Icons\\INV_Misc_Map_01"
 local ROW = "card:" -- (each event's Show in row: ROW .. id)
 local WAIT_MAX = 6  -- seconds a card waits behind a more important one before it's dropped
+local NOW_MAX = 2   -- ...a now card (Error messages), at most: the game's own red line's time
 local CALM_AFTER = 5 -- seconds out of a fight before the cards held through it show (back in it: longer)
 local HELD_MAX = 300 -- a card held through a fight longer than this is dropped
 
@@ -76,8 +77,11 @@ local EVENTS = {
 	-- (The game's red error line, "Ability is not ready yet.", in its place:
 	-- CardMoments.lua. Letterbox only; the newest replaces the last, and one
 	-- that can't show now leaves the game's line, never waits.)
+	-- (now: shown now or never, never queued: a "not ready" shown seconds late,
+	-- behind a card that cut in or another addon's wait, said a ready spell
+	-- wasn't, the user 2026-12-08.)
 	{ id = "error", name = "Error messages", on = "cardErrorOn", priority = 15,
-		icon = "Interface\\Icons\\INV_Misc_QuestionMark", inFight = "show" },
+		icon = "Interface\\Icons\\INV_Misc_QuestionMark", inFight = "show", now = true },
 	{ id = "boss", name = "Boss", on = "cardBossOn", priority = 80,
 		icon = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull", fight = true },
 	-- (Over Dungeon cleared's: the kill's own banner first, the run's after.)
@@ -681,7 +685,11 @@ local function Next(slot)
 	local waiting = slot.waiting
 	while #waiting > 0 do
 		local card = table.remove(waiting, 1)
-		if card.afterFight or GetTime() - card.at <= WAIT_MAX then
+		-- (A now card: only the quick cut it cut in on, never longer than the
+		-- game's own line stays, 2 s.)
+		local event = BY_ID[card.id]
+		local maxWait = event and event.now and NOW_MAX or WAIT_MAX
+		if card.afterFight or GetTime() - card.at <= maxWait then
 			Show(slot, card)
 			return
 		end
@@ -805,7 +813,16 @@ function ns.Cards.Fire(id, card, force)
 		-- every half second, for at most CARD_WAIT_MAX seconds in all.)
 		card.waitStart = card.waitStart or GetTime()
 		local waited = GetTime() - card.waitStart
-		if waited < CARD_WAIT_MAX then
+		-- (A now card never waits for another addon: the game's line is left.)
+		if event.now then
+			for _, wait in ipairs(cardWaits) do
+				local ok, reason = pcall(wait, id, card)
+				if ok and reason then
+					Note(card, L["skipped"], "off", reason)
+					return false
+				end
+			end
+		elseif waited < CARD_WAIT_MAX then
 			for _, wait in ipairs(cardWaits) do
 				local ok, reason = pcall(wait, id, card)
 				if ok and reason then
@@ -856,6 +873,12 @@ function ns.Cards.Fire(id, card, force)
 	-- (A more important one playing, or this one held through a fight: it
 	-- waits, in place of one of its own.)
 	if current and (current.priority > card.priority or card.afterFight) then
+		-- (A now card doesn't wait its turn: left to the game.)
+		if event.now then
+			local playing = BY_ID[current.id]
+			Note(card, L["skipped"], "off", L["%s is playing, and it comes first"]:format(L[playing and playing.name or "Card"]))
+			return false
+		end
 		for i = #waiting, 1, -1 do
 			if waiting[i].id == id then table.remove(waiting, i) end
 		end
@@ -869,8 +892,11 @@ function ns.Cards.Fire(id, card, force)
 	end
 	-- (One playing: it fades out quickly first, then this one shows.)
 	if current and screen and screen:GetScript("OnUpdate") then
+		-- (A now card waiting on that cut would be pushed behind this one:
+		-- dropped instead, its moment gone.)
 		for i = #waiting, 1, -1 do
-			if waiting[i].id == id then table.remove(waiting, i) end
+			local other = BY_ID[waiting[i].id]
+			if waiting[i].id == id or (other and other.now) then table.remove(waiting, i) end
 		end
 		table.insert(waiting, 1, card)
 		ns.CutCard(screen)

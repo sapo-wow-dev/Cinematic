@@ -400,7 +400,9 @@ end
 -- Only the newest: one replaces the last on screen (Cards.lua: the same
 -- priority replaces). One that can't show now (no letterbox up, a bigger card
 -- on screen, the row off) leaves the game's line, never waits: an error
--- shown late reads wrong. The same words again while their card's up: the
+-- shown late reads wrong (Cards.lua: its row's now, never queued, 2026-12-08:
+-- it used to wait behind a card that cut in and show "not ready" seconds
+-- after the spell was). The same words again while their card's up: the
 -- card stays as it is (pressing a key that isn't ready would flicker it),
 -- the game's line goes. One table per new error (the card); a repeat, none.
 local errorCard
@@ -440,12 +442,16 @@ local function ErrorLine(text)
 		-- (Fire's own reasons, asked again only here, on a line it refused.)
 		local allowed, why = ns.CardAllowed("error")
 		if allowed then
-			why = (ns.LetterboxUp and not ns.LetterboxUp()) and "no letterbox up" or "Fire said no (stopped, or in a fight)"
+			why = (ns.LetterboxUp and not ns.LetterboxUp()) and "no letterbox up"
+				or "Fire said no (stopped, a bigger card up, or another addon's title on screen: it never waits)"
 		end
 		return ErrorLeft(text, tostring(why), (ns.Cards.InSpot("error")))
 	end
 	if not OnScreen(card) then return ErrorLeft(text, "it would wait behind another card", (ns.Cards.Queue(card))) end
 	errorCard = card
+	-- (Each new error card shown, in the log: the 2026-12-08 report had no
+	-- trace of the ones that showed. A repeat of the same words logs nothing.)
+	ns.Log("card", ("error line %q: card shows it now"):format(text))
 	return true
 end
 ns.CardErrorLine = ErrorLine -- (for tests)

@@ -492,6 +492,53 @@ ns.TestKit.Define({
 				and (not kind or GameLineShown(text, kind)),
 				"same spot: Entering combat stays, the error is the game's red line")
 			ns.Cards.Cut("combatIn")
+			-- (The user, 2026-12-08: "Spell is not ready yet." on the card with
+			-- the spell ready. The error card waited in the queue and showed
+			-- late: behind a bigger card that cut in on its cut, or behind
+			-- another addon's title. It shows now or never.)
+			local function Line(t, k)
+				if k and onEvent then onEvent(UIErrorsFrame, "UI_ERROR_MESSAGE", k, t)
+				else UIErrorsFrame:AddMessage(t, _G.RED_FONT_COLOR:GetRGB()) end
+			end
+			local function QueuedErrors(spot)
+				local _, waiting = ns.Cards.Queue({ spot = spot })
+				local n = 0
+				for _, c in ipairs(waiting or {}) do if c.id == "error" then n = n + 1 end end
+				return n
+			end
+			r:Sleep(1.5)
+			Line(text, kind)
+			r:Sleep(0.3)
+			local first = ns.Cards.Playing("error")
+			-- (A newer error cuts in on the first, then Entering combat cuts in
+			-- on that cut, in the same frame.)
+			Line(_G.ERR_OUT_OF_RANGE or "Out of range.", _G.LE_GAME_ERR_OUT_OF_RANGE)
+			ns.Cards.Fire("combatIn", ns.CardSample("combatIn") or { name = "Combat" }, true)
+			local queued = QueuedErrors(first and first.spot or "top_center")
+			r:Log(("error up %s, then a newer error and Entering combat: errors waiting %d, playing %s"):format(
+				tostring(first and first.name), queued, Spot("combatIn")))
+			r:Verdict(first and queued == 0, "a bigger card cut in on the error's cut: no error left waiting to show late")
+			r:Sleep(0.8)
+			ns.Cards.Cut("combatIn")
+			r:Sleep(0.6)
+			r:Verdict(not ns.Cards.Playing("error"), "Entering combat over: no old error card shows after it")
+			-- (Another addon's title on screen: the error doesn't wait for it.)
+			if not ns.errorWaitProbe then
+				ns.errorWaitProbe = true
+				ns.AddCardWait(function(id) return ns.errorWaitBlock and id == "error" and "test: another addon's title" or nil end)
+			end
+			r:Sleep(0.5)
+			ns.errorWaitBlock = true
+			Line(text, kind)
+			r:Sleep(0.3)
+			local blocked = ns.Cards.Playing("error")
+			r:Log(("another addon's title up: error card %s; game's line shown %s"):format(tostring(blocked and blocked.name),
+				tostring(kind and GameLineShown(text, kind))))
+			r:Verdict(not blocked and (not kind or GameLineShown(text, kind)),
+				"another addon's title up: no error card, the game's red line stays")
+			ns.errorWaitBlock = nil
+			r:Sleep(1)
+			r:Verdict(not ns.Cards.Playing("error"), "the title gone: the old error card doesn't show late")
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },

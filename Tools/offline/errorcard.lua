@@ -194,6 +194,36 @@ Check("row off: no card", Playing() == nil)
 Check("row off: the game's line stays", #errors.lines == 1)
 db.cardErrorOn = true
 
+-- Never late (the user, 2026-12-08: "Spell is not ready yet." on the card
+-- with the spell ready). A newer error cuts in on the first, then a bigger
+-- card cuts in on that cut: the newer error used to wait behind it and show
+-- once it was over, seconds after its moment.
+Reset()
+Red("Spell is not ready yet.")
+Advance(0.3)
+Red("Out of range.")
+ns.Cards.Fire("levelUp", { name = "Level 20", sub = "" }, true)
+local lateWaiting = 0
+for _, card in ipairs(select(2, ns.Cards.Queue())) do if card.id == "error" then lateWaiting = lateWaiting + 1 end end
+Check("cut in on by a bigger card: no error waiting", lateWaiting == 0, lateWaiting)
+local lateShown
+for _ = 1, 150 do
+	Advance(0.1)
+	if Playing() == "error" and Shown() == "Out of range." then lateShown = true end
+end
+Check("...and none shown after the bigger card", not lateShown)
+-- Another addon's title up: no card, the game's line, and none shown after.
+Reset()
+local titleUp = true
+ns.AddCardWait(function(id) return titleUp and id == "error" and "another addon's title" or nil end)
+Red("Spell is not ready yet.")
+Advance(0.2)
+Check("another addon's title: no card", Playing() == nil, Shown())
+Check("another addon's title: the game's line stays", #errors.lines == 1)
+titleUp = false
+Advance(3)
+Check("another addon's title gone: the old error not shown late", Playing() == nil, Shown())
+
 -- Yellow lines aren't errors; a quest's count still gets its own card.
 Reset()
 errors:AddMessage("Inventory is full.", 1, 1, 0, 1, 51)
