@@ -28,12 +28,25 @@ local party = showMe:match("local HEAL_PARTY = (%b{})")
 if not party then
 	Fail("ShowMe.lua: no HEAL_PARTY")
 else
-	local count = 0
+	local count, members = 0, {}
 	for name, class in party:gmatch('{ "([^"]+)", "(%u+)" }') do
 		count = count + 1
+		members[count] = class
 		if LORE[name] ~= class then Fail(("Heal party: %s as %s"):format(name, class)) end
 	end
 	if count ~= 5 then Fail("Heal party: " .. count .. " members, want 5") end
+	-- (A real party: the one taking the hits is a tank, and a healer is in it,
+	-- the user 2026-12-08: "theres no tank in here".)
+	local TANKS = { WARRIOR = true, PALADIN = true, DRUID = true, DEATHKNIGHT = true, MONK = true,
+		DEMONHUNTER = true }
+	local HEALERS = { PRIEST = true, PALADIN = true, DRUID = true, SHAMAN = true, MONK = true, EVOKER = true }
+	local hurt = tonumber(showMe:match("local HEAL_HURT = (%d+)"))
+	if not (hurt and TANKS[members[hurt]]) then Fail("Heal party: the one hurt isn't a tank: " .. tostring(hurt)) end
+	local healer
+	for i, class in ipairs(members) do
+		if i ~= hurt and HEALERS[class] then healer = true end
+	end
+	if not healer then Fail("Heal party: no healer") end
 end
 local duel = showMe:match("local DUEL_SIDES = (%b{})")
 local duelNames = {}

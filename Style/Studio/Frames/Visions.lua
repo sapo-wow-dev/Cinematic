@@ -423,7 +423,7 @@ end
 
 -- Emote -----------------------------------------------------------------------------
 ns.StyleFrame("emote", {
-	label = L["Emote"], band = "Visions", sub = "RP", subRank = 3, page = "Emote Vision Style", switch = "emoteStyle",
+	label = L["Emote"], band = "Visions", sub = "Moments", subRank = 3, page = "Emote Vision Style", switch = "emoteStyle",
 	shown = function() return VisionsLoaded() and ns.MakeEmoteVisionPreview ~= nil end,
 	refresh = function() if ns.RefreshEmoteVision then ns.RefreshEmoteVision() end end,
 	preview = function(parent, width) return ns.MakeEmoteVisionPreview(parent, width) end,

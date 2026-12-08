@@ -181,7 +181,22 @@ do
 	end
 	-- (2026-12-08, "as simple as possible": the tagline under the title, no line over the buttons.)
 	Check("new: the tagline under the title", W.Sub():GetText() == "Bring Azeroth to life", W.Sub():GetText())
-	Check("new: page 1's title has no tooltip", not W.TitleTip():IsShown())
+	do -- (Page 1's title: "Cinematic" alone, bigger, with its tooltip: the user 2026-12-08.)
+		local hover, tip = W.TitleTip()
+		local name, words = tip()
+		local title = W.Title()
+		Check("new: page 1's title is Cinematic, with its tooltip",
+			title:GetText() == "Cinematic" and hover:IsShown() and name == "Cinematic"
+				and (words or ""):find("^Fades your UI between fights") ~= nil, tostring(words))
+		-- (The stub's GetFont is a fixed 12: the size each page asks for, kept.)
+		local asked, setFont = {}, title.SetFont
+		title.SetFont = function(self, file, size, flags) asked[W.Page()] = size return setFont(self, file, size, flags) end
+		W.ShowPage(2)
+		W.ShowPage(1)
+		title.SetFont = setFont
+		Check("new: page 1's title bigger than page 2's", (asked[1] or 0) > (asked[2] or 0),
+			tostring(asked[1]) .. " vs " .. tostring(asked[2]))
+	end
 	Check("new: no line over the buttons", W.Foot == nil)
 	-- (No "both off" line on any row or card, the user 2026-12-08: players don't care.)
 	local bothOff = {}
@@ -243,6 +258,10 @@ do
 			end
 		end
 		Check("new: the menu's Visions sections read", #want == 3, #want)
+		-- (RP renamed Moments, the user 2026-12-08: Card Vision's cards aren't role-play.)
+		Check("new: the Visions sections are Combat, World, Moments",
+			(want[1] or {}).title == "Combat" and (want[2] or {}).title == "World" and (want[3] or {}).title == "Moments",
+			((want[1] or {}).title or "?") .. "," .. ((want[2] or {}).title or "?") .. "," .. ((want[3] or {}).title or "?"))
 		for i, card in ipairs(W.Cards(2)) do
 			local got = {}
 			for _, row in ipairs(card.rows) do got[#got + 1] = row.def and row.def.label or "?" end
@@ -366,6 +385,28 @@ do
 	Check("layout: there on Forever", Row(ns, "layout") ~= nil)
 	Flip(ns, "layout")
 	Check("layout: on = Retail Inspired", db.editModeLayout == "Retail Inspired", db.editModeLayout)
+	-- (Its hover groups go with it, 2026-12-08: Retail group on, Classic off.)
+	local function MenuGroup()
+		for _, group in ipairs(type(db.hoverGroups) == "table" and db.hoverGroups or {}) do
+			local m = group.members or {}
+			if #m == 2 and m[1] == "micro" and m[2] == "bags" then return true end
+		end
+		return false
+	end
+	Check("layout: on = Retail group (menus a hover group of their own)", MenuGroup() and ns.SlotPartMatches("bars", "split"))
+	Check("layout: on = no micro menu, bags or XP bars in fights", db.combatShow.micro == false and db.combatShow.bags == false
+		and db.combatShow.xp == false and db.combatShow.rep == false)
+	Check("layout: on = action bars 1-3 still up in fights",
+		db.combatShow.mainbar ~= false and db.combatShow.bottomleft ~= false and db.combatShow.bottomright ~= false)
+	Flip(ns, "layout")
+	Check("layout: off = Classic group again", not MenuGroup() and ns.SlotPartMatches("bars", "grouped"))
+	ns.ApplyPart("bars", "always")
+	Flip(ns, "layout")
+	Check("layout: on keeps Always show", ns.SlotPartMatches("bars", "always") and not MenuGroup())
+	ns.ApplyPart("bars", "grouped")
+	Flip(ns, "layout")
+	Flip(ns, "layout")
+	Check("layout: on again = Retail group", MenuGroup() and db.editModeLayout == "Retail Inspired")
 	Flip(ns, "shoulder")
 	Check("layout: Shoulder Cam waits for its yes", db.shoulderCam == false and ns.WelcomeForever.State().shoulderAsk)
 	Closed(ns)
@@ -798,6 +839,46 @@ do
 	-- (Its look is Duel Vision's own: one table, Effects.lua's ns.DuelLook.)
 	Check("plays: duel: Duel Vision's look shared", type(ns.DuelLook) == "table" and ns.DuelLook.colors
 		and ns.DuelLook.ccSize == 28 and ns.DuelLook.instant == 24)
+	-- Heal Vision's demo party (2026-12-08): the tank (1) takes the big hits;
+	-- one or two of the damage dealers (3-5), picked at random each play, a
+	-- smaller one each, shown while hurt; the healer (2) never hit; everyone
+	-- full and faded before the end. Forty plays, each checked across its time.
+	local heal = ns.WelcomeForever.Rows().heal
+	Check("plays: Heal Vision has its play button", heal and heal.play ~= nil)
+	if heal and heal.play then
+		local counts, struck, bad = {}, {}, {}
+		for play = 1, 40 do
+			heal.play:Click()
+			local _, tank, _, hits = ns.HealDemoState(0)
+			local n = 0
+			for i, hit in pairs(hits or {}) do
+				n = n + 1
+				struck[i] = true
+				if i < 3 or i > 5 then bad[#bad + 1] = play .. ": member " .. i .. " hit" end
+				local mid = ns.HealDemoState(hit[1] + 0.6)
+				if not (mid[i][2] < 0.9 and mid[i][1] == 1) then
+					bad[#bad + 1] = ("%d: member %d at its hit: health %.2f alpha %.2f"):format(play, i, mid[i][2], mid[i][1])
+				end
+			end
+			counts[n] = true
+			if n < 1 or n > 2 then bad[#bad + 1] = play .. ": " .. n .. " damage dealers hit" end
+			local start, middle, finish = ns.HealDemoState(0), ns.HealDemoState(5), ns.HealDemoState(9.5)
+			if tank ~= 1 or not (middle[1][2] < 0.5 and middle[1][1] == 1) then bad[#bad + 1] = play .. ": the tank not hurt" end
+			for t = 0, 10, 0.25 do
+				if ns.HealDemoState(t)[2][2] < 1 then bad[#bad + 1] = play .. ": the healer hit at " .. t break end
+			end
+			for i = 1, 5 do
+				if start[i][2] < 1 or finish[i][2] < 1 or finish[i][1] >= 0.5 then
+					bad[#bad + 1] = ("%d: member %d not full at the start or not full and faded at the end"):format(play, i)
+				end
+			end
+			ns.StopShowMe()
+		end
+		Check("plays: heal: the tank and 1-2 damage dealers hurt, shown while hurt, all full and faded at the end",
+			#bad == 0, table.concat(bad, "; ", 1, math.min(#bad, 4)))
+		Check("plays: heal: over forty plays, one and two hit, each damage dealer at least once",
+			counts[1] and counts[2] and struck[3] and struck[4] and struck[5])
+	end
 	local tint = ns.WelcomeForever.Rows().tint
 	tint.play:Click()
 	local notice = ns.WelcomeForever.Notice()

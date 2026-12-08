@@ -2284,7 +2284,7 @@ if not ns.isRetail then do
 	-- where the game has a loot history. Duel's demo is a pretend duel of its
 	-- own, ShowMe.lua, since 2026-12-08.) The cards and
 	-- their order are the settings' Visions hub's sections (Options.lua:
-	-- Combat, World, RP), the user 2026-12-08; Card Vision in Quest Vision's
+	-- Combat, World, Moments), the user 2026-12-08; Card Vision in Quest Vision's
 	-- place (Quest Vision stays in the settings, off as it starts).
 	local VISION_ROWS = {
 		{ key = "heal", setting = "handleHealVision", card = 1, label = "Heal Vision", demo = "heal",
@@ -2317,7 +2317,7 @@ if not ns.isRetail then do
 			tip = "Makes your big moments feel like a movie. A title card shows for a new zone, a level up, a " ..
 				"dungeon cleared, a new mount and more." },
 	}
-	local VISION_CARDS = { "Combat", "World", "RP" }
+	local VISION_CARDS = { "Combat", "World", "Moments" }
 
 	local function Ensure()
 		if not ns.db.enabled then ns.SetEnabled(true) end
@@ -2405,10 +2405,22 @@ if not ns.isRetail then do
 		end
 		Commit()
 	end
+	-- The hover groups that go with it (the user 2026-12-08): on, Retail
+	-- group (the bars, the micro menu and bags, and the XP bars each a group
+	-- of their own, as Retail Inspired puts the menus in the corner, and fights
+	-- bring up just the bars); off, Classic group. A player on Always show or
+	-- Cooldown Manager keeps theirs; with Bartender4 or Dominos, Classic group
+	-- stays (the choice's barAddon).
+	local function ApplyBarGroups(cine)
+		if ns.BarAddonRuns and ns.BarAddonRuns() and cine then return end
+		if ns.SlotPartMatches("bars", "always") or ns.SlotPartMatches("bars", "pure") then return end
+		ns.ApplyPart("bars", cine and "split" or "grouped", OWN)
+	end
 	-- Layout: Cinematic's Edit Mode layout on, or your own.
 	function SET.layout(on)
 		S.layout = on and "cine" or "default"
 		ApplyLayout()
+		if HasLayout() then ApplyBarGroups(on) end
 	end
 	-- A part's master as its rows have it: on while any row is (a part off
 	-- coming on: its other row written off first, as it reads, so it doesn't
@@ -2516,8 +2528,13 @@ if not ns.isRetail then do
 		frame:HookScript("OnEnter", function(self) Tip(self, fn()) end)
 		frame:HookScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
 	end
-	-- The Visions page's title tooltip: what a Vision is.
-	local function VisionsTip()
+	-- The title's tooltip: page 1, what Cinematic is; page 2, what a Vision is
+	-- (both the user's words, 2026-12-08).
+	local function TitleTip()
+		if UI.page == 1 then
+			return "Cinematic", L["Fades your UI between fights and adds cameras, letterbox bars, screen effects "
+				.. "and Visions. Turn on what you want here."]
+		end
 		return L["Visions"], L["Each Vision changes what you see when something happens: a heal needed, a hit, "
 			.. "low health, a loot roll, a duel, your death, a teleport, an emote. The rest of the time it stays "
 			.. "out of the way."]
@@ -3000,10 +3017,12 @@ if not ns.isRetail then do
 	local function ShowPage(n)
 		UI.page = n
 		for i, page in ipairs(UI.pages) do page:SetShown(i == n) end
-		UI.title:SetText(L[n == 1 and "Welcome to Cinematic" or "Visions"])
+		-- (Page 1: the addon's name alone, bigger, the user 2026-12-08: "have it
+		-- stand out"; no "Welcome to".)
+		UI.title:SetFont(UI.titleFont, n == 1 and UI.titleBig or UI.titleSize, UI.titleFlags)
+		UI.title:SetText(n == 1 and "Cinematic" or L["Visions"])
 		-- (Page 1: the tagline, the user 2026-12-08, "as simple as possible".)
 		UI.sub:SetText(L[n == 1 and "Bring Azeroth to life" or "See things differently"])
-		UI.titleHover:SetShown(n == 2)
 		UI.primary:SetLabel(L[n == 1 and "Next" or "Done"])
 		UI.back:SetShown(n > 1)
 		Refresh()
@@ -3131,7 +3150,7 @@ if not ns.isRetail then do
 				tip = "Gives every zone and hour its own mood. The world's colors shift with the time of day and " ..
 					"the zone, with darker edges and weather to match." },
 			{ key = "letterbox", label = "Letterbox", demo = "bars",
-				tip = "Makes your game look like a movie. Black bars sit at the top and bottom of the screen." },
+				tip = "Makes your game look like a movie. Black bars sit at the top and bottom of the screen, and some cards and messages show in them." },
 		} },
 	}
 	-- Page 1's cards, then page 2's.
@@ -3219,10 +3238,12 @@ if not ns.isRetail then do
 		UI.closeX:SetPoint("TOPRIGHT", -8, -8)
 		UI.title = Text(window, "GameFontNormalHuge", "", GOLD)
 		UI.title:SetPoint("TOPLEFT", PAD, -PAD)
+		UI.titleFont, UI.titleSize, UI.titleFlags = UI.title:GetFont()
+		UI.titleBig = math.floor(UI.titleSize * 1.4 + 0.5)
 		UI.sub = Text(window, "GameFontHighlight", "", SOFT)
 		UI.sub:SetPoint("TOPLEFT", UI.title, "BOTTOMLEFT", 0, -6)
-		-- Page 2's title: what a Vision is, as you point at it (the user
-		-- 2026-12-08, its words picked by them). Dragging it still moves the
+		-- The title's tooltip as you point at it (TitleTip: what Cinematic is,
+		-- what a Vision is). Dragging it still moves the
 		-- window. Cost: a tooltip per enter, nothing per frame.
 		UI.titleHover = CreateFrame("Frame", nil, window)
 		UI.titleHover:SetAllPoints(UI.title)
@@ -3230,8 +3251,7 @@ if not ns.isRetail then do
 		UI.titleHover:RegisterForDrag("LeftButton")
 		UI.titleHover:SetScript("OnDragStart", function() window:StartMoving() end)
 		UI.titleHover:SetScript("OnDragStop", function() window:StopMovingOrSizing() end)
-		UI.titleHover:Hide()
-		Hover(UI.titleHover, VisionsTip)
+		Hover(UI.titleHover, TitleTip)
 		UI.top = PAD + 56
 		UI.pages, UI.cards1, UI.cards2 = {}, {}, {}
 		for i = 1, 2 do
@@ -3288,7 +3308,7 @@ if not ns.isRetail then do
 		ShowPage = function(n) ShowPage(n) end,
 		Sub = function() return UI.sub end,
 		Title = function() return UI.title, UI.closeX end,
-		TitleTip = function() return UI.titleHover, VisionsTip end,
+		TitleTip = function() return UI.titleHover, TitleTip end,
 		Eye = EYE, EyeHover = EYE_HOVER.atlas, EyeLoop = EYE_LOOP.atlas,
 		Buttons = function() return UI.primary, UI.back end,
 		PadIn = function() return padIn end,

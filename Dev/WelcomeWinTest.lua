@@ -359,6 +359,16 @@ ns.TestKit.Define({
 			end
 			local sub = Text(W().Sub())
 			r:Verdict(sub == ns.L["Bring Azeroth to life"], "the line under the title is the tagline: " .. sub)
+			-- (The bigger "Cinematic" title, the user 2026-12-08: its tagline still
+			-- above the cards. Offline has no real layout.)
+			if not ns.noRealLayout then
+				local title = W().Title()
+				local tagline, page = W().Sub(), W().Cards(1)[1]
+				r:Verdict(title:GetText() == "Cinematic" and tagline:GetBottom() and page and page:GetTop()
+					and tagline:GetBottom() > page:GetTop() + 2,
+					("the title Cinematic, its tagline above the cards (%.0f px)"):format(
+						(tagline:GetBottom() or 0) - (page and page:GetTop() or 0)))
+			end
 			-- (Pointed at: it looks round once; then the still eye again. No
 			-- tooltip of its own since 2026-12-08, the user: "players should
 			-- understand that"; its row's tooltip, the feature's.)

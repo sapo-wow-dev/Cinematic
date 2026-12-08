@@ -328,7 +328,7 @@ local function StudioStyle()
 end
 
 ns.StyleFrame("cards", {
-	label = L["Card Types"], band = "Visions", sub = "RP", subRank = 3, page = "Card Styles",
+	label = L["Card Types"], band = "Visions", sub = "Moments", subRank = 3, page = "Card Styles",
 	-- (No switch of its own: `cards` is Card Vision's, every card on or off. Greyed with
 	-- Enable Style, each setting's test.)
 	variants = variants,

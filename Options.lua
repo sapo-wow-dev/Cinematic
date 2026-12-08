@@ -4175,7 +4175,7 @@ do
 		-- shared tab lists by hub.)
 		-- (collapse: each band just its first icon, opening as one of its pages is picked.)
 		-- (sub: a group inside its band, as its own hub's: the Interface hub's
-		-- Combat, Nameplates and Info, the Visions hub's Combat, World and RP,
+		-- Combat, Nameplates and Info, the Visions hub's Combat, World and Moments,
 		-- 2026-11-19. Each its own band under its section's name, its own line
 		-- in the left list under the section's; colors "Section/sub", as there.)
 		{ name = "Style", collapse = true, colors = { Interface = { 0.35, 0.6, 0.9 }, Visions = { 0.85, 0.3, 0.25 },
@@ -4183,7 +4183,7 @@ do
 			["Interface/Combat"] = { 0.35, 0.6, 0.9 }, ["Interface/Nameplates"] = { 0.85, 0.55, 0.25 },
 			["Interface/Info"] = { 0.45, 0.75, 0.45 },
 			["Visions/Combat"] = { 0.85, 0.3, 0.25 }, ["Visions/World"] = { 0.35, 0.6, 0.9 },
-			["Visions/RP"] = { 0.7, 0.45, 0.85 } }, pages = {
+			["Visions/Moments"] = { 0.7, 0.45, 0.85 } }, pages = {
 			{ "Style General", "Interface\\Icons\\INV_Misc_Gear_08", label = "General" },
 			{ "Style Themes", "Interface\\Icons\\INV_Misc_Gear_08", tabOf = "Style General" }, -- (GeneralStyle.lua: the theme + Quick Settings)
 			{ "Style Overrides", "Interface\\Icons\\INV_Misc_Gear_08", tabOf = "Style General" }, -- (StyleOverrides.lua)
@@ -4245,9 +4245,9 @@ do
 				tabOf = "Quest Talk Style" },
 			{ "Roll Style", "Interface\\Icons\\INV_Misc_Dice_02", label = "Roll", section = "Visions", sub = "World" },
 			{ "Emote Vision Style", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", label = "Emote",
-				section = "Visions", sub = "RP" },
+				section = "Visions", sub = "Moments" },
 			{ "Card Styles", "Interface\\Icons\\INV_Misc_Book_09", label = "Card Types", section = "Visions",
-				sub = "RP" }, -- (CardsPage.lua)
+				sub = "Moments" }, -- (CardsPage.lua)
 			-- (Atmosphere: the effects' looks.)
 			{ "Tint Style", "Interface\\Icons\\INV_Misc_Gem_Variety_02", label = "Tint", section = "Atmosphere" },
 			{ "Letterbox Style", "Interface\\Icons\\Spell_Shadow_ShadesOfDarkness", label = "Letterbox",
@@ -4259,7 +4259,7 @@ do
 		-- their looks (Look: still Style > General's Enable Style and theme;
 		-- ids kept). name: not "Nameplates", the General page's id.)
 		-- (General and the dev copy's Wind Guide in no section: plain icons)
-		{ name = "Visions", colors = { Combat = { 0.85, 0.3, 0.25 }, World = { 0.35, 0.6, 0.9 }, RP = { 0.7, 0.45, 0.85 } }, pages = {
+		{ name = "Visions", colors = { Combat = { 0.85, 0.3, 0.25 }, World = { 0.35, 0.6, 0.9 }, Moments = { 0.7, 0.45, 0.85 } }, pages = {
 			-- (General: every Vision as a card, 2026-11-16. VisionsStyle.lua: the
 			-- look they share. Each in no section, a band of its own.)
 			{ "Visions General", "Interface\\Icons\\INV_Misc_Book_11", label = "General" },
@@ -4273,16 +4273,16 @@ do
 			{ "Roll Vision", "Interface\\Icons\\INV_Misc_Dice_01", section = "World" },
 			{ "Duel Vision", "Interface\\Icons\\Ability_DualWield", section = "World" },
 			{ "Death Vision", "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", section = "World" }, -- (Tint.lua)
-			-- (RP: the role-play ones, 2026-11-17)
+			-- (Moments: was RP, the role-play ones, 2026-11-17; renamed 2026-12-08, the user: Card Vision is not role-play)
 			{ "Teleport Vision", "Interface\\Icons\\Spell_Arcane_TeleportStormWind",
-				section = "RP" }, -- (TeleportVision.lua; its tooltip: ns.TILE_TOOLTIPS)
-			{ "Emote Vision", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", section = "RP" }, -- (EmoteVision.lua)
+				section = "Moments" }, -- (TeleportVision.lua; its tooltip: ns.TILE_TOOLTIPS)
+			{ "Emote Vision", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", section = "Moments" }, -- (EmoteVision.lua)
 			{ "Emote Vision Settings", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", tabOf = "Emote Vision" },
 			-- (Its cards that need the other player's plate: EmoteVision.lua's moments with plates = true)
 			{ "Emote Vision Nameplates", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude", tabOf = "Emote Vision",
 				label = "Requires CineMode or Visible Nameplates" },
 			-- (CardsPage.lua's: Battle Vision's and Story Vision's moments, one page)
-			{ "Card Vision", "Interface\\Icons\\INV_Misc_Book_09", section = "RP" },
+			{ "Card Vision", "Interface\\Icons\\INV_Misc_Book_09", section = "Moments" },
 			-- (its Settings tab: what's for every card)
 			{ "Card General", "Interface\\Icons\\INV_Misc_Book_09", tabOf = "Card Vision", label = "Settings" },
 			-- (an event's own pages: not tabs on the page's, opened from its row)

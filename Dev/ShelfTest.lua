@@ -238,16 +238,26 @@ local SHOWS = {
 				tostring(phase), tostring(pointer), tostring(spot), tostring(where), tostring(art),
 				bar and ("%.2f"):format(bar) or "?", other and ("%.2f"):format(other) or "?")
 	end,
-	-- (mid-hits: the one hurt shown, the four at full faded away)
+	-- (mid-hits: the tank hurt and shown; the one or two damage dealers hit
+	-- at random (2026-12-08) shown while below full; the rest at full faded
+	-- away. A member hit in the last second and a half may still be fading.)
 	heal = function()
 		if not ns.HealDemoState then return false, "no demo" end
-		local members, hurt, party = ns.HealDemoState()
+		local members, hurt, party, hits, t = ns.HealDemoState()
 		if not members then return false, "not running" end
 		local near, where = BesideWelcome(party)
 		local ok, parts = near, { where }
 		for i, m in ipairs(members) do
-			parts[#parts + 1] = ("%d: alpha %.2f health %.2f"):format(i, m[1], m[2])
-			if i == hurt then ok = ok and m[1] > 0.8 and m[2] < 0.9 else ok = ok and m[1] < 0.2 end
+			local hit = hits and hits[i]
+			parts[#parts + 1] = ("%d: alpha %.2f health %.2f%s"):format(i, m[1], m[2],
+				hit and (" (hit %.1f-%.1f s)"):format(hit[1], hit[3] + 0.8) or "")
+			if i == hurt then
+				ok = ok and m[1] > 0.8 and m[2] < 0.9
+			elseif m[2] < 0.9 then
+				ok = ok and m[1] > 0.5
+			elseif m[2] >= 0.99 and not (hit and t >= hit[1] and t < hit[3] + 0.8 + 1.5) then
+				ok = ok and m[1] < 0.2
+			end
 		end
 		return ok, table.concat(parts, "; ")
 	end,

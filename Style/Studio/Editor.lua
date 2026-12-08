@@ -65,7 +65,7 @@ function Studio.Ordered()
 	end
 	-- (Groups in the Style hub's order, then each frame's rank in its group: sorting by
 	-- the frame's rank alone mixed Combat's frames into Info's, run qd398.)
-	local SUB_RANK = { Combat = 1, Nameplates = 2, Info = 3, World = 4, RP = 5, Effects = 6 }
+	local SUB_RANK = { Combat = 1, Nameplates = 2, Info = 3, World = 4, Moments = 5, Effects = 6 }
 	table.sort(list, function(a, b)
 		local ra, rb = BAND_RANK[a.f.band] or 9, BAND_RANK[b.f.band] or 9
 		if ra ~= rb then return ra < rb end

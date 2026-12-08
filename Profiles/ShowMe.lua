@@ -235,15 +235,23 @@ end
 -- (full: nothing to heal), one taking hits and coming back as their health
 -- drops, healed, and fading again. A picture of what it does, not the
 -- feature itself (Visions/HealVisionFrames.lua). Lore names, the user's pick
--- 2026-12-08 (as Roll Vision's and the unit frame preview's).
-local HEAL_PARTY = { { "Thrall", "SHAMAN" }, { "Anduin", "PRIEST" }, { "Sylvanas", "HUNTER" },
-	{ "Valeera", "ROGUE" }, { "Jaina", "MAGE" } }
-local HEAL_HURT = 2 -- the one who takes the hits
+-- 2026-12-08 (as Roll Vision's and the unit frame preview's): a real party,
+-- a tank, a healer and three damage dealers ("theres no tank in here").
+local HEAL_PARTY = { { "Varian", "WARRIOR" }, { "Anduin", "PRIEST" }, { "Thrall", "SHAMAN" },
+	{ "Sylvanas", "HUNTER" }, { "Jaina", "MAGE" } }
+local HEAL_HURT = 1 -- the one who takes the hits: the tank
 -- (seconds: faded from, hits from, hits to, healed from, healed to, end)
 local HEAL_FADE, HEAL_HIT, HEAL_LOW, HEAL_UP, HEAL_FULL, HEAL_END = 1.5, 3.2, 4.4, 6.6, 7.8, 10
 local HEAL_GONE = 0.06 -- a faded frame's alpha (Heal Vision's hidden)
+-- One or two of the damage dealers, picked at random each play, take a
+-- smaller hit too, at a random moment, and are healed (the user 2026-12-08:
+-- not just the tank). Each: hit from 2-5 s, falling for HEAL_DPS_FALL to a
+-- random low, healed 1-1.8 s later over HEAL_DPS_RISE: full again by 8.2 s,
+-- faded before the demo ends.
+local HEAL_DPS = { 3, 4, 5 }
+local HEAL_DPS_FALL, HEAL_DPS_RISE = 0.6, 0.8
 local healFrame
-local healDemo -- { startAt, tiles }
+local healDemo -- { startAt, tiles, hits = { [member] = { at, low, up } } }
 local function HealTiles()
 	if healFrame then return healFrame.tiles end
 	healFrame = CreateFrame("Frame", nil, UIParent)
@@ -278,20 +286,29 @@ local function Ease(from, to, t0, t1, t)
 	p = p * p * (3 - 2 * p)
 	return from + (to - from) * p
 end
+-- (A member's health at t seconds into the demo, and the alpha Heal Vision
+-- wants for it: worked out from the time alone, so a test can ask any moment.)
+local function HealAt(i, t, hits)
+	local health = 1
+	if i == HEAL_HURT then
+		-- (three hits down to under half, then healed back up)
+		health = t < HEAL_UP and Ease(1, 0.42, HEAL_HIT, HEAL_LOW, t) or Ease(0.42, 1, HEAL_UP, HEAL_FULL, t)
+	elseif hits and hits[i] then
+		local hit = hits[i]
+		health = t < hit[3] and Ease(1, hit[2], hit[1], hit[1] + HEAL_DPS_FALL, t)
+			or Ease(hit[2], 1, hit[3], hit[3] + HEAL_DPS_RISE, t)
+	end
+	health = math.floor(health * 20 + 0.5) / 20
+	-- (Heal Vision on from HEAL_FADE: below full shows, full fades)
+	return health, (t < HEAL_FADE or health < 0.99) and 1 or HEAL_GONE
+end
 local healStepFrame = CreateFrame("Frame")
 local function HealStep(_, elapsed)
 	local d = healDemo
 	local t = GetTime() - d.startAt
 	for i, tile in ipairs(d.tiles) do
-		local health = 1
-		if i == HEAL_HURT then
-			-- (three hits down to under half, then healed back up)
-			health = t < HEAL_UP and Ease(1, 0.42, HEAL_HIT, HEAL_LOW, t) or Ease(0.42, 1, HEAL_UP, HEAL_FULL, t)
-			health = math.floor(health * 20 + 0.5) / 20
-		end
+		local health, want = HealAt(i, t, d.hits)
 		tile.health:SetValue(health)
-		-- (Heal Vision on from HEAL_FADE: below full shows, full fades)
-		local want = (t < HEAL_FADE or health < 0.99) and 1 or HEAL_GONE
 		local alpha = tile:GetAlpha()
 		local speed = math.min(1, (elapsed or 0) * 3)
 		tile:SetAlpha(alpha + (want - alpha) * speed)
@@ -317,15 +334,32 @@ local function StartHealDemo(window)
 		tile.health:SetValue(1)
 	end
 	healFrame:Show()
-	healDemo = { startAt = GetTime(), tiles = tiles }
+	-- (Who of the damage dealers gets hit this play, and when: picked once
+	-- here. Cost: a small table or three per play, nothing per frame.)
+	local hits, first = {}, math.random(#HEAL_DPS)
+	for n = 1, math.random(2) do
+		local at = 2 + math.random() * 3
+		hits[HEAL_DPS[(first + n - 2) % #HEAL_DPS + 1]] =
+			{ at, 0.55 + math.random() * 0.25, at + HEAL_DPS_FALL + 1 + math.random() * 0.8 }
+	end
+	healDemo = { startAt = GetTime(), tiles = tiles, hits = hits }
 	ns.SetOnUpdate(healStepFrame, HealStep)
 end
--- (For the shelf's test: each member's alpha and health now.)
-function ns.HealDemoState()
+-- (For the tests: each member's { alpha, health } now, the tank's number,
+-- the frame, this play's damage dealer hits and the time into the demo; with
+-- t, each member's { wanted alpha, health } at t seconds instead.)
+function ns.HealDemoState(t)
 	if not healDemo then return nil end
 	local out = {}
-	for i, tile in ipairs(healDemo.tiles) do out[i] = { tile:GetAlpha(), tile.health:GetValue() } end
-	return out, HEAL_HURT, healFrame
+	for i, tile in ipairs(healDemo.tiles) do
+		if t then
+			local health, want = HealAt(i, t, healDemo.hits)
+			out[i] = { want, health }
+		else
+			out[i] = { tile:GetAlpha(), tile.health:GetValue() }
+		end
+	end
+	return out, HEAL_HURT, healFrame, healDemo.hits, t or GetTime() - healDemo.startAt
 end
 
 -- Duel Vision: a pretend duel of its own, two nameplates near the top of the
