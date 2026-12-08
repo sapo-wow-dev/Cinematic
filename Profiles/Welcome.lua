@@ -2205,9 +2205,9 @@ watcher:SetScript("OnEvent", function(_, _, isLogin, isReload)
 end)
 
 -- ===========================================================================
--- WoW Forever's welcome window (the revamp, 2026-12-07; every Forever
--- player's since 2026-12-08, Classic Era's only with /cine welcome demo,
--- retail's not at all: ns.ShowWelcomeNew, below). Two pages of the same shape: three cards side by side, the
+-- The new welcome window (the revamp, 2026-12-07, made on WoW Forever):
+-- every Forever and retail player's since 2026-12-08, Classic Era's only with
+-- /cine welcome demo (ns.ShowWelcomeNew, below). Two pages of the same shape: three cards side by side, the
 -- same height, each row a name, a play button (its demo on the real screen,
 -- ShowMe.lua, the window stepping aside) and a switch; what a row does is in
 -- its tooltip, and one quiet line sits over the buttons (the user
@@ -2233,7 +2233,7 @@ end)
 -- and runs ns.SettingsChanged once (a click, not a frame); hovering shows
 -- the game's tooltip. Nothing runs while it's closed.
 -- ===========================================================================
-if not ns.isRetail then do
+do
 	local W = 760
 	local CW = math.floor((W - 2 * PAD - 2 * GAP) / 3)
 	local ROW_W = CW - 24
@@ -2337,9 +2337,13 @@ if not ns.isRetail then do
 		return ns.IsGamePadOn and ns.IsGamePadOn() or false
 	end
 	local function Agreed() return ns.db.shoulderCamNoticed == true end
+	-- (Retail Inspired is Forever's (its choice's client): retail has no row,
+	-- its own Edit Mode already sits the bars along the bottom. Retail's row
+	-- switched, writing nothing, 2026-12-08's retail run.)
 	local function HasLayout()
-		return C_EditMode ~= nil and C_EditMode.GetLayouts ~= nil and ns.GetChoice ~= nil
-			and ns.GetChoice("layout", "retail") ~= nil
+		if not (C_EditMode ~= nil and C_EditMode.GetLayouts ~= nil and ns.GetChoice ~= nil) then return false end
+		local choice = ns.GetChoice("layout", "retail")
+		return choice ~= nil and (not choice.client or choice.client == ns.CLIENT)
 	end
 
 	-- The live settings, as the switches show them.
@@ -2372,9 +2376,17 @@ if not ns.isRetail then do
 	-- your own, with the Shoulder Cam the personal resource display on and up
 	-- in fights. (Its own switch, not Auto-hide UI's: no card switch over both
 	-- since 2026-12-07.)
+	-- (Retail, no layout row: the Shoulder Cam alone, as retail's Shoulder Cam
+	-- profile has it: your own layout, the personal resource display on and up
+	-- in fights (its ownprd choice, retail's).)
+	local function HasOwnPrd()
+		local choice = ns.GetChoice and ns.GetChoice("layout", "ownprd")
+		return choice ~= nil and choice.client == ns.CLIENT
+	end
 	local function ApplyLayout()
-		if not HasLayout() then return end
-		local cine = S.layout == "cine"
+		local rows = HasLayout()
+		if not (rows or HasOwnPrd()) then return end
+		local cine = rows and S.layout == "cine"
 		local shoulder = S.shoulder and ns.db.shoulderCam == true and Agreed()
 		local pair = (cine and "cine" or "default") .. "|" .. tostring(shoulder)
 		if pair == S.layoutPair then return end
@@ -3277,12 +3289,13 @@ if not ns.isRetail then do
 		window:SetScript("OnEvent", function() if window:IsShown() then Refresh() end end)
 	end
 
-	-- WoW Forever's welcome window since 2026-12-08 (the user: "make the new
-	-- welcome screen the default in wow forever. i will roll out to other
-	-- versions later"): a new install, /cine welcome and the minimap button
-	-- open it (ns.ShowWelcome, ns.AfterWelcome and ns.WelcomeCards point here,
-	-- at the end). Classic Era keeps the window above till its own release;
-	-- /cine welcome demo opens this one there (Slash.lua).
+	-- WoW Forever's and retail's welcome window since 2026-12-08 (the user:
+	-- "make the new welcome screen the default in wow forever", then "lets
+	-- work in this in retail too actually"): a new install, /cine welcome and
+	-- the minimap button open it (ns.ShowWelcome, ns.AfterWelcome and
+	-- ns.WelcomeCards point here, at the end). Classic Era keeps the window
+	-- above till its own release; /cine welcome demo opens this one there
+	-- (Slash.lua).
 	local showAfterFight = CreateFrame("Frame")
 	showAfterFight:SetScript("OnEvent", function(self)
 		self:UnregisterEvent("PLAYER_REGEN_ENABLED")
@@ -3322,7 +3335,7 @@ if not ns.isRetail then do
 		Visions = VISION_ROWS,
 		Default = false, -- (true: the one every player gets, below)
 	}
-	-- (WoW Forever only: Classic Era, also not retail, keeps the old window.)
+	-- (WoW Forever and retail: Classic Era keeps the old window.)
 	if not ns.isClassicEra then
 		ns.WelcomeForever.Default = true
 		ns.ShowWelcome = ns.ShowWelcomeNew
@@ -3333,4 +3346,4 @@ if not ns.isRetail then do
 		end
 		function ns.WelcomeCards() return {} end -- (switches, no profile cards)
 	end
-end end
+end

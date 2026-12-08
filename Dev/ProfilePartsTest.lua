@@ -394,9 +394,9 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "ready", title = "all loaded to start", run = function(r)
-			-- (WoW Forever's welcome window since 2026-12-08 has no profile
+			-- (The new welcome window (Forever, retail) since 2026-12-08 has no profile
 			-- cards: Dev/WelcomeWinTest.lua tests its leaving parts out.)
-			r:Require(not (ns.WelcomeForever and ns.WelcomeForever.Default), "the old welcome window: WoW Forever's has no profile cards (welcomewin tests it)")
+			r:Require(not (ns.WelcomeForever and ns.WelcomeForever.Default), "the old welcome window: the new one (Forever, retail) has no profile cards (welcomewin tests it)")
 			r:Keep("profile", ns.ActiveProfile())
 			r:Keep("shoulderNoticed", ns.db.shoulderCamNoticed or false)
 			for _, part in ipairs(PARTS) do r:Keep("wanted:" .. part, ns.ModuleWanted(part)) end

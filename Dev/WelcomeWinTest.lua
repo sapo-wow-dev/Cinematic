@@ -377,9 +377,9 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "page1", title = "page 1: three cards", handsOff = true, run = function(r)
-			r:Require(not ns.isRetail and W() ~= nil, "WoW Forever's welcome window")
+			r:Require(W() ~= nil, "the new welcome window (Forever, retail; Classic Era's demo)")
 			r:Require(not InCombatLockdown(), "out of a fight")
-			-- (WoW Forever's default since 2026-12-08: /cine welcome opens it, the
+			-- (Forever's and retail's default since 2026-12-08: /cine welcome opens it, the
 			-- old one never built. Classic Era keeps the old one till its own
 			-- release: /cine welcome demo opens this one there, the old closing.)
 			if W().Default then
@@ -387,7 +387,7 @@ ns.TestKit.Define({
 				r:Sleep(0.5)
 				local w = Window()
 				r:Verdict(w and w:IsShown() and rawget(_G, "CinematicWelcome") == nil,
-					"/cine welcome: the new one, every Forever player's; the old one never built")
+					"/cine welcome: the new one, every player's here; the old one never built")
 			else
 				ns.HandleSlash("welcome")
 				r:Sleep(0.5)
@@ -902,7 +902,7 @@ ns.TestKit.Define({
 		-- middle, on screen; a shot each.)
 		{ key = "near", title = "Heal and Damage Vision's demos beside the window", handsOff = true, run = function(r)
 			-- (Opens the window itself: run alone, run q42f8 skipped, "no window".)
-			r:Require(not ns.isRetail and W() ~= nil, "WoW Forever's welcome window")
+			r:Require(W() ~= nil, "the new welcome window (Forever, retail; Classic Era's demo)")
 			if not (Window() and Window():IsShown()) then
 				ns.HandleSlash("welcome demo")
 				r:Sleep(0.5)

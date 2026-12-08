@@ -27,8 +27,9 @@
 --   default  Forever: the new window is /cine welcome's and a new install's; Classic
 --            Era keeps the old one, /cine welcome demo opens the new
 --   retail   retail keeps the old window (its level cards)
---   python -I Tools/offline/run.py Tools/offline/welcomeforever.lua
--- Exit 1 on any problem.
+--   python -I Tools/offline/run.py Tools/offline/welcomeforever.lua [retail]
+-- retail: every case on the retail stand-in (the window every retail player
+-- gets too since 2026-12-08). Exit 1 on any problem.
 -- luacheck: push ignore 111 112 113 121 122 212
 local fails = 0
 local function Check(name, ok, detail)
@@ -36,7 +37,20 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
 
+-- (The client every case runs on: forever, or retail when asked. era: the
+-- Forever stand-in on Classic Era's game 11507.)
+local CLIENT = (... == "retail") and "retail" or "forever"
+print("== client " .. CLIENT)
 local function Load(client, saved, before)
+	if client == "forever" then client = CLIENT end
+	if client == "era" then
+		client = "forever"
+		local was = before
+		before = function(...)
+			rawset(_G, "GetBuildInfo", function() return "1.15.7", "0", "", 11507 end)
+			if was then return was(...) end
+		end
+	end
 	local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(stand, addonNs)
 		rawset(_G, "CinematicDB", saved) -- (nil: a fresh install; never the case before's)
 		rawset(_G, "CinematicCharDB", nil)
@@ -165,7 +179,11 @@ do
 		Check("new: card " .. i .. ": no note under its title, not dimmed (all on)", card.note == nil and not card.off)
 	end
 	Check("new: Auto-hide UI's switch reads on", W.Rows().fade.control.on == true)
-	Check("new: Cinematic layout's switch reads off", W.Rows().layout.control.on == false)
+	if CLIENT == "retail" then
+		Check("new: no Cinematic layout row on retail", W.Rows().layout == nil)
+	else
+		Check("new: Cinematic layout's switch reads off", W.Rows().layout.control.on == false)
+	end
 	Check("new: Auto Cams = Sometimes", ns.SlotPartMatches("camera", "lite"))
 	local anyOn
 	for _, v in ipairs(W.Visions) do if db[v.setting] then anyOn = v.key end end
@@ -175,7 +193,8 @@ do
 	-- (Page 1's look, 2026-12-07: no line under a row, its words in its
 	-- tooltip; one quiet line over the buttons, the game settings one; the
 	-- Shoulder Cam's agreement words only till it's agreed to.)
-	for _, key in ipairs({ "fade", "layout", "shoulder", "auto", "tint", "letterbox" }) do
+	for _, key in ipairs(CLIENT == "retail" and { "fade", "shoulder", "auto", "tint", "letterbox" }
+		or { "fade", "layout", "shoulder", "auto", "tint", "letterbox" }) do
 		local row = W.Rows()[key]
 		Check("new: " .. key .. " has no line", (row.line:GetText() or "") == "", row.line:GetText())
 		local name, words = row.Tip()
@@ -208,7 +227,7 @@ do
 	Check("new: no tooltip has a \"Both off\" line", #bothOff == 0, table.concat(bothOff, ", "))
 	-- (Where the names sit: in game, welcomewin step 1; the stand-in keeps no points.)
 	-- (Its outlines demo since 2026-12-07: the user asked for one with it off.)
-	Check("new: Layout has its play button", W.Rows().layout.play ~= nil)
+	Check("new: Layout has its play button", CLIENT == "retail" or W.Rows().layout.play ~= nil)
 	Check("new: Auto-hide UI has its play button", W.Rows().fade.play ~= nil)
 	local shoulderRow = W.Rows().shoulder
 	Check("new: Shoulder Cam's words ask to agree (not agreed yet)",
@@ -221,7 +240,7 @@ do
 	local missing = {}
 	for _, key in ipairs({ "fade", "layout", "shoulder", "auto", "tint", "letterbox", "heal", "damage", "card", "duel",
 		"emote", "vitals", "tele", "death" }) do
-		if not rows[key] then missing[#missing + 1] = key end
+		if not rows[key] and not (key == "layout" and CLIENT == "retail") then missing[#missing + 1] = key end
 	end
 	Check("new: every row there", #missing == 0, table.concat(missing, ", "))
 	Check("new: the three page 1 cards the same height", (function()
@@ -378,8 +397,26 @@ do
 	Check("off: no reload asked", not Has(popups, "reload"), table.concat(popups, ","))
 end
 
--- layout
-do
+-- layout (retail: no Cinematic layout row, Retail Inspired is Forever's; the
+-- Shoulder Cam alone gives your own layout with the personal resource display
+-- on and up in fights, retail's Shoulder Cam profile's ownprd. The row showed
+-- there and switched, writing nothing, 2026-12-08.)
+if CLIENT == "retail" then
+	print("== layout (retail)")
+	local ns = Load("forever")
+	ns.WelcomeForever.Show()
+	local db = ns.db
+	Check("layout: no Cinematic layout row on retail", Row(ns, "layout") == nil)
+	Flip(ns, "shoulder")
+	StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER.OnAccept()
+	Check("layout: Shoulder Cam on: your own layout", db.shoulderCam == true and (db.editModeLayout or "") == "",
+		db.editModeLayout)
+	Check("layout: ... with the personal resource display on, up in fights",
+		db.prdOn == true and type(db.combatShow) == "table" and db.combatShow.prd == true)
+	Flip(ns, "shoulder")
+	Check("layout: Shoulder Cam off: your own, no display", db.shoulderCam == false and db.prdOn ~= true)
+	Closed(ns)
+else
 	print("== layout")
 	local ns, _, popups = Load("forever")
 	ns.WelcomeForever.Show()
@@ -501,12 +538,15 @@ do
 	ns.WelcomeForever.Show()
 	local S = ns.WelcomeForever.State()
 	Check("cinema: still on Cinema", ns.ActiveProfile() == "Cinema")
-	Check("cinema: Layout reads Cinematic", S.layout == "cine", S.layout)
+	-- (Retail: Cinema's layout is your own, no layout row: reads default.)
+	local cineLayout = CLIENT == "retail" and "default" or "cine"
+	Check("cinema: Layout reads " .. cineLayout, S.layout == cineLayout, S.layout)
 	Check("cinema: Damage and Vitals read on", S.vis.damage and S.vis.vitals)
 	Check("cinema: Auto Cams read on", S.auto)
 	Flip(ns, "heal")
 	Check("cinema: a change makes a profile of your own", ns.ActiveProfile() ~= "Cinema", ns.ActiveProfile())
-	Check("cinema: ... with Cinema's setup", ns.db.damageVision == true and ns.db.editModeLayout == "Retail Inspired")
+	Check("cinema: ... with Cinema's setup", ns.db.damageVision == true
+		and (CLIENT == "retail" or ns.db.editModeLayout == "Retail Inspired"), ns.db.editModeLayout)
 	Check("cinema: Cinema's saved changes as they were", ns.db.profiles.Cinema == cinemaBefore
 		or ns.db.profiles.Cinema.handleHealVision == (cinemaBefore or {}).handleHealVision)
 	Closed(ns)
@@ -713,31 +753,29 @@ end, "on Shoulder Cam", "full")
 do
 	print("== default")
 	local ns = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true })
-	Check("default: Forever: the new one is the default", ns.WelcomeForever.Default == true
+	Check("default: " .. CLIENT .. ": the new one is the default", ns.WelcomeForever.Default == true
 		and ns.ShowWelcome == ns.ShowWelcomeNew and #ns.WelcomeCards() == 0)
 	ns.HandleSlash("welcome")
 	local new = ns.WelcomeForever.Window()
-	Check("default: Forever: /cine welcome opens the new one", new ~= nil and new:IsShown(), new and new:GetName())
-	Check("default: Forever: the old one never built", rawget(_G, "CinematicWelcome") == nil)
+	Check("default: " .. CLIENT .. ": /cine welcome opens the new one", new ~= nil and new:IsShown(), new and new:GetName())
+	Check("default: " .. CLIENT .. ": the old one never built", rawget(_G, "CinematicWelcome") == nil)
 	local waited = false
-	Check("default: Forever: ns.AfterWelcome waits for it", ns.AfterWelcome(function() waited = true end) == true)
+	Check("default: " .. CLIENT .. ": ns.AfterWelcome waits for it", ns.AfterWelcome(function() waited = true end) == true)
 	-- (The stand-in's C_Timer.After does nothing: run what the close queues.)
 	local after = C_Timer.After
 	C_Timer.After = function(_, fn) fn() end
 	Closed(ns)
 	C_Timer.After = after
-	Check("default: Forever: ... and runs once it closes", waited)
+	Check("default: " .. CLIENT .. ": ... and runs once it closes", waited)
 	-- (A new install's login: what it queues a second on is the new one.)
 	local queued = {}
 	local fresh, freshWow = Load("forever", nil, function()
 		C_Timer.After = function(_, fn) queued[#queued + 1] = fn end
 	end)
 	freshWow.Fire("PLAYER_ENTERING_WORLD", true, false)
-	Check("default: Forever: a new install's login opens the new one", Has(queued, fresh.ShowWelcomeNew), #queued)
+	Check("default: " .. CLIENT .. ": a new install's login opens the new one", Has(queued, fresh.ShowWelcomeNew), #queued)
 	-- (Classic Era: game 11509, below Core.lua's 16000.)
-	local era = Load("forever", { profileChosen = true, gameSettingsNoticeSeen = true }, function()
-		rawset(_G, "GetBuildInfo", function() return "1.15.7", "0", "", 11507 end)
-	end)
+	local era = Load("era", { profileChosen = true, gameSettingsNoticeSeen = true })
 	Check("default: Classic Era: the old one stays the default", era.isClassicEra == true
 		and era.WelcomeForever.Default == false and era.ShowWelcome ~= era.ShowWelcomeNew)
 	era.HandleSlash("welcome")
@@ -835,7 +873,8 @@ do
 		ns.CallCameraFunction = was.CallCameraFunction
 	end
 	local layout = ns.WelcomeForever.Rows().layout
-	Check("plays: Layout has its play button", layout and layout.play ~= nil)
+	Check("plays: Layout has its play button (retail: no row)", (CLIENT == "retail" and layout == nil)
+		or (layout and layout.play ~= nil))
 	if layout and layout.play then
 		layout.play:Click()
 		local g = ns.LayoutGhost and ns.LayoutGhost()
@@ -953,11 +992,14 @@ do
 end
 
 do
+	-- (Retail's since 2026-12-08: the new window too, the old one never built.)
 	print("== retail")
-	local ns = Load("retail")
-	Check("retail: no Forever window", ns.WelcomeForever == nil)
-	ns.ShowWelcome()
-	Check("retail: the old window, its level cards", #ns.WelcomeCards() > 0, #ns.WelcomeCards())
+	local ns = Load("retail", { profileChosen = true, gameSettingsNoticeSeen = true })
+	Check("retail: the new window is the default", ns.WelcomeForever ~= nil and ns.WelcomeForever.Default == true
+		and ns.ShowWelcome == ns.ShowWelcomeNew and #ns.WelcomeCards() == 0)
+	ns.HandleSlash("welcome")
+	local w, old = ns.WelcomeForever.Window(), rawget(_G, "CinematicWelcome")
+	Check("retail: /cine welcome opens it, not the old one", w ~= nil and w:IsShown() and not (old and old:IsShown()))
 end
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))

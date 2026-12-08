@@ -1,5 +1,5 @@
--- /cine debug profileparts (Dev/ProfilePartsTest.lua) on the stand-in, retail and Classic Era
--- (the old window's two), with pretend time: step 1 up to your click on Reload UI (the
+-- /cine debug profileparts (Dev/ProfilePartsTest.lua) on the stand-in, Classic Era
+-- (the old window's only client now), with pretend time: step 1 up to your click on Reload UI (the
 -- stand-in can't reload: the reloads' states are Tools/offline/modules.lua's
 -- on / off / back runs), its verdicts as the code has it, the box the Load
 -- boxes' own, its place where the game puts it; then stopped, and your
@@ -18,10 +18,10 @@ local function Has(log, pattern)
 	end
 end
 
--- (WoW Forever: the new welcome window since 2026-12-08, no shelf or
+-- (WoW Forever and retail: the new welcome window since 2026-12-08, no shelf or
 -- profile cards: welcomeforever.lua. Classic Era keeps the old one: the
 -- Forever stand-in on game 11507.)
-for _, client in ipairs({ "era", "retail" }) do
+for _, client in ipairs({ "era" }) do
 	print("== " .. client)
 	local ns, wow = dofile("Tools/offline/load.lua")(client == "era" and "forever" or client, "CinematicDev.toc",
 		client == "era" and function() rawset(_G, "GetBuildInfo", function() return "1.15.7", "0", "", 11507 end) end or nil)

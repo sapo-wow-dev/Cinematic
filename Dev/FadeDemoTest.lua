@@ -181,11 +181,11 @@ ns.TestKit.Define({
 	key = "fadedemoTest",
 	title = "Fading UI demo",
 	about = "the welcome window's Fading UI demo: the UI fades, the window stays at 0.3, all comes back",
-	needs = "The old welcome window (retail, Classic Era). Out of a fight",
+	needs = "The old welcome window (Classic Era). Out of a fight",
 	files = { "Profiles/ShowMe.lua", "Frames.lua" },
 	setup = function(r)
 		current = r
-		-- (WoW Forever's welcome window since 2026-12-08 has no Fading UI
+		-- (The new welcome window (Forever, retail) since 2026-12-08 has no Fading UI
 		-- tile: Dev/WelcomeWinTest.lua tests its play buttons.)
 		if ns.WelcomeForever and ns.WelcomeForever.Default then return end
 		-- (Never the Ctrl+C copy window over the game: the user's rule; its lines
@@ -217,7 +217,7 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "level", title = "the demo, your level's fade", handsOff = true, run = function(r)
-			r:Require(not (ns.WelcomeForever and ns.WelcomeForever.Default), "the old welcome window: WoW Forever's has no Fading UI tile (welcomewin tests its play buttons)")
+			r:Require(not (ns.WelcomeForever and ns.WelcomeForever.Default), "the old welcome window: the new one (Forever, retail) has no Fading UI tile (welcomewin tests its play buttons)")
 			Demo(r, "level")
 		end },
 		{ key = "whole", title = "the demo, the whole UI's fade", handsOff = true, run = function(r)
