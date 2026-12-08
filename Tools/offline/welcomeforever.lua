@@ -41,7 +41,15 @@ end
 -- Forever stand-in on Classic Era's game 11507.)
 local CLIENT = (... == "retail") and "retail" or "forever"
 print("== client " .. CLIENT)
+-- (A new install that agreed to the game settings before, as an account's
+-- other character: no page 0, started at once. A fresh load with the flag
+-- set after: a saved table would be an old install, migrations and all.
+-- The agree page is "new"'s.)
+local AGREED = {}
+local function Agreed() return AGREED end
 local function Load(client, saved, before)
+	local agreed = saved == AGREED
+	if agreed then saved = nil end
 	if client == "forever" then client = CLIENT end
 	if client == "era" then
 		client = "forever"
@@ -59,6 +67,7 @@ local function Load(client, saved, before)
 		rawset(_G, "GamepadMode", nil)
 		if before then before(stand, addonNs) end
 	end)
+	if agreed then ns.db.gameSettingsNoticeSeen = true end
 	C_EditMode = C_EditMode or {}
 	C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
 	C_ChatBubbles = C_ChatBubbles or {}
@@ -161,7 +170,50 @@ do
 	local W = ns.WelcomeForever
 	Check("new: the Forever window is there", W ~= nil)
 	Check("new: no profile picked yet", not ns.ProfileChosen())
+	-- (Page 0 first, 2026-12-08: what Cinematic changes in the game, agreed
+	-- to before anything is. Not now: closed, nothing changed; Agree: started.)
+	local before = ns.ActiveProfile()
 	ns.WelcomeForever.Show()
+	Check("new: opens on the agree page", W.Page() == 0, W.Page())
+	Check("new: nothing picked or switched before Agree", not ns.ProfileChosen() and ns.ActiveProfile() == before
+		and not ns.db.gameSettingsNoticeSeen)
+	do
+		local page, cards, later = W.Agree()
+		local primary, back = W.Buttons()
+		Check("new: page 0 shown, pages 1 and 2 not", page:IsShown() and not W.Cards(1)[1]:GetParent():IsShown()
+			and not W.Cards(2)[1]:GetParent():IsShown())
+		local titles = {}
+		for _, card in ipairs(cards) do titles[#titles + 1] = card.title:GetText() end
+		Check("new: its three cards", table.concat(titles, ",") == "Game settings,Edit Mode layout,Removing it",
+			table.concat(titles, ","))
+		local words = {}
+		for _, card in ipairs(cards) do words[#words + 1] = card.text:GetText() or "" end
+		Check("new: they say nameplates, an Edit Mode layout and Reset EVERYTHING",
+			words[1]:find("nameplates", 1, true) and words[2]:find("Edit Mode layout", 1, true)
+				and words[3]:find("Reset EVERYTHING", 1, true) and true or false, table.concat(words, " | "))
+		-- (The stand-in keeps no texture: the game's file id checked in the kit step.)
+		Check("new: each card has its icon", cards[1].icon ~= nil and cards[2].icon ~= nil and cards[3].icon ~= nil)
+		Check("new: Agree and Not now, no Back", primary.text:GetText() == "Agree" and later:IsShown()
+			and not back:IsShown(), tostring(primary.text:GetText()))
+		Check("new: the title Cinematic, the line under it", W.Title():GetText() == "Cinematic"
+			and (W.Sub():GetText() or ""):find("what Cinematic changes", 1, true) ~= nil, W.Sub():GetText())
+		local _, tip = W.TitleTip()
+		Check("new: the title's tooltip is Cinematic's", (tip()) == "Cinematic")
+		-- (A fight's end on page 0: Refresh reads no switches, nothing written.)
+		W.Window():GetScript("OnEvent")(W.Window(), "PLAYER_REGEN_ENABLED")
+		Check("new: a Refresh on page 0 changes nothing", not ns.ProfileChosen() and W.Page() == 0)
+		later:Click()
+		Check("new: Not now closes it", not W.Window():IsShown())
+		Check("new: Not now: nothing picked, not agreed", not ns.ProfileChosen() and ns.ActiveProfile() == before
+			and not ns.db.gameSettingsNoticeSeen)
+		Check("new: Not now: no part left out", ns.ModuleWanted("visions") and ns.ModuleWanted("cameras")
+			and ns.ModuleWanted("atmosphere"))
+		ns.WelcomeForever.Show()
+		Check("new: shown again: the agree page again", W.Page() == 0 and W.Window():IsShown())
+		primary:Click()
+		Check("new: Agree: on to page 1, the window open", W.Page() == 1 and W.Window():IsShown()
+			and not page:IsShown() and later:IsShown() == false)
+	end
 	local db = ns.db
 	Check("new: on My setup", ns.ActiveProfile() == "My setup", ns.ActiveProfile())
 	Check("new: a profile picked", ns.ProfileChosen())
@@ -371,7 +423,7 @@ end
 -- off
 do
 	print("== off")
-	local ns, _, popups = Load("forever")
+	local ns, _, popups = Load("forever", Agreed())
 	ns.WelcomeForever.Show()
 	local db = ns.db
 	Flip(ns, "tint")
@@ -403,7 +455,7 @@ end
 -- there and switched, writing nothing, 2026-12-08.)
 if CLIENT == "retail" then
 	print("== layout (retail)")
-	local ns = Load("forever")
+	local ns = Load("forever", Agreed())
 	ns.WelcomeForever.Show()
 	local db = ns.db
 	Check("layout: no Cinematic layout row on retail", Row(ns, "layout") == nil)
@@ -418,7 +470,7 @@ if CLIENT == "retail" then
 	Closed(ns)
 else
 	print("== layout")
-	local ns, _, popups = Load("forever")
+	local ns, _, popups = Load("forever", Agreed())
 	ns.WelcomeForever.Show()
 	local db = ns.db
 	Check("layout: there on Forever", Row(ns, "layout") ~= nil)
@@ -600,7 +652,7 @@ end
 do
 	print("== pad")
 	local calls = {}
-	local ns = Load("forever", nil, function()
+	local ns = Load("forever", Agreed(), function()
 		rawset(_G, "InputUtil", { IsGamepadUIEnabled = function() return true end })
 		rawset(_G, "GamepadMode", { FrameControlsManager = {
 			FrameShown = function(_, frame) calls[#calls + 1] = "shown " .. tostring(frame:GetName()) end,
@@ -657,7 +709,11 @@ local function KitRun(name, key, pad, prep, label, args)
 		Off(self.shownFrames, frame)
 		Off(nav.activePanels, frame)
 	end
-	local ns, wow = Load("forever", prep and { profileChosen = true, gameSettingsNoticeSeen = true }, function()
+	-- (No prep: a new install. welcomewin's agree step opens on page 0 and
+	-- clicks Agree; the pad run starts as one who agreed before, its steps
+	-- page 1's and 2's.)
+	local saved = prep and { profileChosen = true, gameSettingsNoticeSeen = true } or (pad and Agreed()) or nil
+	local ns, wow = Load("forever", saved, function()
 		rawset(_G, "InputUtil", { IsGamepadUIEnabled = function() return pad end })
 		if pad then
 			rawset(_G, "GamepadMode", { FrameControlsManager = manager })

@@ -2396,7 +2396,7 @@ do
 	end
 
 	-- Each switch's change, written at once.
-	local Refresh -- (below)
+	local Refresh, LayAgree -- (below)
 	local SET = {}
 	-- Auto-hide UI: Full or nothing (the user 2026-12-07: "just full or
 	-- nothing"; Fade only is in the settings). On: the fading and every part
@@ -2566,7 +2566,7 @@ do
 	-- The title's tooltip: page 1, what Cinematic is; page 2, what a Vision is
 	-- (both the user's words, 2026-12-08).
 	local function TitleTip()
-		if UI.page == 1 then
+		if UI.page <= 1 then
 			return "Cinematic", L["Fades your UI between fights and adds cameras, letterbox bars, screen effects "
 				.. "and Visions. Turn on what you want here."]
 		end
@@ -2841,6 +2841,11 @@ do
 	-- dimmed with every row off; the play buttons' colors; the window's height.
 	function Refresh()
 		if not UI.window then return end
+		-- (Page 0: no switches yet, nothing read; its height only.)
+		if UI.page == 0 then
+			UI.window:SetHeight(LayAgree())
+			return
+		end
 		local pad = PadUI()
 		local function Set(key, value, usable)
 			local row = rows[key]
@@ -3056,17 +3061,23 @@ do
 		NoticeUpdate(n, 0)
 	end
 
+	-- (Page 0: the agree page, a new player's first; 1 and 2 the switches.)
+	local PAGE_SUB = { [0] = "Before you start, here's what Cinematic changes in your game.",
+		"Bring Azeroth to life", "See things differently" }
+	local PAGE_BUTTON = { [0] = "Agree", "Next", "Done" }
 	local function ShowPage(n)
 		UI.page = n
 		for i, page in ipairs(UI.pages) do page:SetShown(i == n) end
-		-- (Page 1: the addon's name alone, bigger, the user 2026-12-08: "have it
-		-- stand out"; no "Welcome to".)
-		UI.title:SetFont(UI.titleFont, n == 1 and UI.titleBig or UI.titleSize, UI.titleFlags)
-		UI.title:SetText(n == 1 and "Cinematic" or L["Visions"])
+		UI.agree:SetShown(n == 0)
+		-- (Pages 0 and 1: the addon's name alone, bigger, the user 2026-12-08:
+		-- "have it stand out"; no "Welcome to".)
+		UI.title:SetFont(UI.titleFont, n <= 1 and UI.titleBig or UI.titleSize, UI.titleFlags)
+		UI.title:SetText(n <= 1 and "Cinematic" or L["Visions"])
 		-- (Page 1: the tagline, the user 2026-12-08, "as simple as possible".)
-		UI.sub:SetText(L[n == 1 and "Bring Azeroth to life" or "See things differently"])
-		UI.primary:SetLabel(L[n == 1 and "Next" or "Done"])
+		UI.sub:SetText(L[PAGE_SUB[n]])
+		UI.primary:SetLabel(L[PAGE_BUTTON[n]])
 		UI.back:SetShown(n > 1)
+		UI.later:SetShown(n == 0)
 		Refresh()
 		-- (The controller's cursor onto this page: handed over again.)
 		if padIn and not InCombatLockdown() then
@@ -3089,6 +3100,13 @@ do
 		if ns.StopShowMe then ns.StopShowMe() end
 		if UI.notice then UI.notice:Hide() end
 		PadLeave()
+		-- (Closed on page 0, not agreed: nothing picked or changed, as the old
+		-- box's Cancel. Back at the next login.)
+		if UI.page == 0 then
+			ns.Log("state", "welcome closed on the agree page: nothing changed")
+			ns.Print(L["nothing changed: no profile picked yet."])
+			return
+		end
 		local any = false
 		for _, v in ipairs(VISION_ROWS) do
 			if S.vis[v.key] and rows[v.key] then any = true end
@@ -3116,8 +3134,8 @@ do
 
 	-- A new player's start: "My setup" from the defaults, page 1 on but the
 	-- Shoulder Cam, Auto Cams on Sometimes, every Vision off, Quality of Life
-	-- left out from the next login. (The game settings line is in the text
-	-- box: no box about it first.)
+	-- left out from the next login. (Agreed to first on the window's opening
+	-- page, page 0, below: what Cinematic changes in the game.)
 	local function StartNewPlayer()
 		local db = ns.db
 		db.gameSettingsNoticeSeen = true
@@ -3212,11 +3230,18 @@ do
 			UI.cards2[i] = card
 		end
 	end
-	-- The buttons, under the cards.
+	-- The buttons, under the cards. (Page 0's Agree, page 1's Next, page 2's Done.)
+	local Agreed0 -- (below)
 	local function BuildFooter(window)
 		UI.bottom = 16 + 30 + PAD
 		UI.primary = FlatButton(window, L["Next"], "main", function()
-			if UI.page == 1 then ShowPage(2) else window:Hide() end
+			if UI.page == 0 then
+				Agreed0()
+			elseif UI.page == 1 then
+				ShowPage(2)
+			else
+				window:Hide()
+			end
 		end)
 		UI.primary:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 		-- (Rounded as the cards are, the user 2026-12-08: FlatButton's square
@@ -3232,6 +3257,80 @@ do
 		-- their AddOns list, the user 2026-12-08.)
 		UI.back = FlatButton(window, L["< Back"], nil, function() ShowPage(1) end)
 		UI.back:SetPoint("BOTTOMLEFT", PAD - 3, PAD + 5)
+		-- (Page 0's way out where Back sits: closes, nothing changed.)
+		UI.later = FlatButton(window, L["Not now"], nil, function() window:Hide() end)
+		UI.later:SetPoint("BOTTOMLEFT", PAD - 3, PAD + 5)
+	end
+
+	-- Page 0, the window's opening page for a new player (none picked, not
+	-- agreed before): what Cinematic changes in the game, asked before
+	-- anything is (the old window's Agree box, ns.GameSettingsAgreed, which the
+	-- new window had dropped; the user 2026-12-08: "a nice looking 1st page
+	-- for this"). Three cards as page 1's, each with an icon: the game
+	-- settings, the Edit Mode layout, and Reset EVERYTHING before removing it.
+	-- Agree starts the new player (StartNewPlayer) and goes on to page 1; Not
+	-- now, the X or Escape close it with nothing changed, and it comes back at
+	-- the next login (the login watcher above: no profile picked yet).
+	-- Cost: built with the window, once; nothing per frame.
+	local AGREE_CARDS = {
+		{ title = "Game settings", icon = "Interface\\Icons\\Trade_Engineering",
+			text = "Cinematic turns some game settings on or off for its features, like nameplates and names. " ..
+				"They go back to yours when you log out." },
+		{ title = "Edit Mode layout", icon = "Interface\\Icons\\INV_Misc_EngGizmos_20",
+			text = "Some features add an Edit Mode layout of Cinematic's own. Your own layouts stay as they are." },
+		{ title = "Removing it", icon = "Interface\\Icons\\Spell_Nature_TimeStop",
+			text = "Before you remove Cinematic, click Reset addon on its main settings page, then Reset " ..
+				"EVERYTHING. That deletes its layouts and puts your game settings back." },
+	}
+	local AGREE_ICON = 36
+	local function BuildAgree(window)
+		local page = CreateFrame("Frame", nil, window)
+		page:SetPoint("TOPLEFT", PAD, -UI.top)
+		page:SetPoint("TOPRIGHT", -PAD, -UI.top)
+		page:SetHeight(1)
+		page:Hide()
+		UI.agree, UI.agreeCards = page, {}
+		for i, info in ipairs(AGREE_CARDS) do
+			local card = CreateFrame("Frame", nil, page, BackdropTemplateMixin and "BackdropTemplate")
+			card:SetWidth(CW)
+			card:SetPoint("TOPLEFT", (i - 1) * (CW + GAP), 0)
+			Round(card, RAISED, SOFT_EDGE)
+			-- (The icon's drawn frame trimmed off, its corners rounded as the
+			-- cards': the old window's level cards' mask.)
+			card.icon = card:CreateTexture(nil, "ARTWORK")
+			card.icon:SetSize(AGREE_ICON, AGREE_ICON)
+			card.icon:SetPoint("TOPLEFT", 14, -14)
+			card.icon:SetTexture(info.icon)
+			card.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+			Rounded(card, card.icon)
+			card.title = Text(card, "GameFontNormalLarge", L[info.title], GOLD)
+			card.title:SetPoint("LEFT", card.icon, "RIGHT", 10, 0)
+			card.title:SetWordWrap(false)
+			card.title:SetWidth(CW - 14 - AGREE_ICON - 10 - 12)
+			card.text = Text(card, "GameFontHighlight", L[info.text], SOFT, CW - 28)
+			card.text:SetSpacing(3)
+			card.text:SetPoint("TOPLEFT", card.icon, "BOTTOMLEFT", 0, -12)
+			UI.agreeCards[i] = card
+		end
+	end
+	-- The agree cards all as tall as the tallest's words; the page's height.
+	function LayAgree()
+		local tallest = 0
+		for _, card in ipairs(UI.agreeCards) do
+			tallest = math.max(tallest, 14 + AGREE_ICON + 12 + math.ceil(card.text:GetStringHeight()) + 16)
+		end
+		for _, card in ipairs(UI.agreeCards) do card:SetHeight(tallest) end
+		return UI.top + tallest + UI.bottom
+	end
+	-- Agree: never asked again (as the old box's), the new player's start,
+	-- then page 1's switches. (Not in a fight: it switches profiles.)
+	function Agreed0()
+		if InCombatLockdown() then ns.ProfileSwitchBlocked() return end
+		ns.db.gameSettingsNoticeSeen = true
+		if not StartNewPlayer() then return end
+		ns.Log("state", "welcome: game settings agreed, started on " .. tostring(ns.ActiveProfile()))
+		Read()
+		ShowPage(1)
 	end
 
 	local function Build()
@@ -3281,6 +3380,7 @@ do
 		end
 		BuildCards()
 		BuildFooter(window)
+		BuildAgree(window)
 		window:SetScript("OnHide", OnClose)
 		if ns.ShowMeListen then ns.ShowMeListen(function() if window:IsShown() then UpdatePlaying() end end) end
 		-- (A fight greys the play buttons; its end brings them back.)
@@ -3309,12 +3409,16 @@ do
 		end
 		local old = _G.CinematicWelcome
 		if old and old:IsShown() then old:Hide() end
-		if not ns.ProfileChosen() and not StartNewPlayer() then return end
+		-- (A new player who hasn't agreed: page 0 first, nothing changed till
+		-- Agree. Agreed before (an account's other character, Reset Settings):
+		-- started at once, as the old box wasn't asked twice.)
+		local ask = not ns.ProfileChosen() and not ns.db.gameSettingsNoticeSeen
+		if not ask and not ns.ProfileChosen() and not StartNewPlayer() then return end
 		if not UI.window then Build() end
-		Read()
+		if not ask then Read() end
 		UI.window:Show()
 		UI.shownAt = GetTime() -- (the tests: shown this session, closed since or not)
-		ShowPage(1)
+		ShowPage(ask and 0 or 1)
 		PadJoin()
 	end
 	-- (For the tests: the rows by key, the state, the pages.)
@@ -3332,6 +3436,7 @@ do
 		TitleTip = function() return UI.titleHover, TitleTip end,
 		Eye = EYE, EyeHover = EYE_HOVER.atlas, EyeLoop = EYE_LOOP.atlas,
 		Buttons = function() return UI.primary, UI.back end,
+		Agree = function() return UI.agree, UI.agreeCards, UI.later end, -- (page 0)
 		PadIn = function() return padIn end,
 		Notice = function() return UI.notice end,
 		Visions = VISION_ROWS,

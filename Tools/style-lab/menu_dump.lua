@@ -660,7 +660,13 @@ if W and (not state.only or ("welcome"):find(state.only, 1, true)) then
 	else
 		window:ClearAllPoints()
 		window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
-		for page = 1, 2 do
+		-- (Page 0 first, the agree page a new install opens on; its Agree
+		-- clicked then: the new player's start, pages 1 and 2 after.)
+		for page = 0, 2 do
+			if page == 1 and W.Page() == 0 then
+				local agree = W.Buttons()
+				pcall(agree.Click, agree)
+			end
 			pcall(W.ShowPage, page)
 			Flush(UIParent, SETTLE)
 			local findings = {}
@@ -680,7 +686,8 @@ if W and (not state.only or ("welcome"):find(state.only, 1, true)) then
 			local shot = {}
 			shot.items, shot.w, shot.h = F.Dump(window)
 			if not shot.w then shot.w, shot.h = Extent(shot.items) end
-			entry.states[#entry.states + 1] = { tabs = page == 1 and "Page 1" or "Page 2: Visions", findings = findings,
+			local tabs = page == 0 and "Page 0: Agree" or page == 1 and "Page 1" or "Page 2: Visions"
+			entry.states[#entry.states + 1] = { tabs = tabs, findings = findings,
 				window = shot, full = shot }
 		end
 		window:Hide()

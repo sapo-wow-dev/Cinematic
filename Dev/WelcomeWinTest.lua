@@ -2,6 +2,9 @@
 -- the revamp: Tools/tests/welcome-window.md). Hands off: the test clicks the
 -- window's own buttons, with the mouse's gamepad UI off (Dev/WelcomePadTest.lua
 -- is the controller's run). Steps:
+--   agree       page 0, what Cinematic changes in the game: a new player opens
+--               on it (Agree clicked: started, page 1); a player who agreed
+--               before gets page 1, and page 0 is shown for a look (a shot)
 --   1 page1     the window opened: three cards as tall as each other, no
 --               card switches, every row's switch as the settings read, no
 --               lines (words in tooltips), nothing over anything, the game
@@ -66,7 +69,7 @@ local _, ns = ...
 local PARTS = { "visions", "cameras", "atmosphere", "qol" }
 -- (Every setting the window writes on the rows this test clicks.)
 local SETTINGS = { "enabled", "fadeUI", "handleFrames", "outsideCineTint", "outsideCineLetterbox", "tintPage",
-	"letterboxPage", "letterbox", "visualEffects", "cameraModes", "shoulderCam" }
+	"letterboxPage", "letterbox", "visualEffects", "cameraModes", "shoulderCam", "gameSettingsNoticeSeen" }
 
 -- A deep copy (the hover groups kept and put back by the groups step).
 local function Copy(t)
@@ -658,6 +661,76 @@ ns.TestKit.Define({
 		return #said > 0 and table.concat(said, ", ") or "profile and Load boxes as they were"
 	end,
 	steps = {
+		-- Page 0 (2026-12-08): what Cinematic changes in the game, agreed
+		-- before anything is. A new player opens on it and the test clicks
+		-- Agree; a player who agreed before gets page 1, and the test shows
+		-- page 0 for a look only (no Agree: you have your profile).
+		{ key = "agree", title = "page 0: the agree page, a new player's first", handsOff = true,
+			proven = "q9c37: opened on page 0 with nothing picked, three cards inside and as tall, Agree started My setup",
+			run = function(r)
+			r:Require(W() ~= nil, "the new welcome window (Forever, retail; Classic Era's demo)")
+			r:Require(not InCombatLockdown(), "out of a fight")
+			local fresh = not ns.ProfileChosen() and not ns.db.gameSettingsNoticeSeen
+			local profile = ns.ActiveProfile()
+			W().Show()
+			r:Sleep(0.5)
+			local w = Window()
+			r:Require(w and w:IsShown(), "the window opened")
+			if fresh then
+				r:Verdict(W().Page() == 0, "a new player: it opens on the agree page")
+				r:Verdict(not ns.ProfileChosen() and ns.ActiveProfile() == profile, "nothing picked or switched yet")
+			else
+				r:Verdict(W().Page() == 1, "agreed before: straight to page 1")
+				W().ShowPage(0)
+				r:Log("(page 0 shown for a look: you agreed before)")
+			end
+			local page, cards, later = W().Agree()
+			local primary, back = W().Buttons()
+			r:Verdict(page:IsShown() and not W().Cards(1)[1]:GetParent():IsShown()
+				and not W().Cards(2)[1]:GetParent():IsShown(), "only the agree page shows")
+			r:Verdict(#cards == 3, "three cards (" .. #cards .. ")")
+			for i, card in ipairs(cards) do
+				-- (The game's file id for the icon; the stand-in keeps none.)
+				local tex = card.icon:GetTexture()
+				r:Verdict(Text(card.title) ~= "" and Text(card.text) ~= "" and (tex ~= nil or ns.noRealLayout),
+					("card %d: %s, its words and icon (%s)"):format(i, Text(card.title), tostring(tex)))
+			end
+			r:Verdict(Text(W().Title()) == "Cinematic", "the title is Cinematic")
+			r:Verdict(Text(W().Sub()):find("what Cinematic changes", 1, true) ~= nil, "the line under it: " .. Text(W().Sub()))
+			r:Verdict(Text(primary.text) == "Agree" and later:IsVisible() and not back:IsVisible(),
+				("the buttons: %s, Not now %s, Back %s"):format(Text(primary.text), tostring(later:IsVisible()),
+					tostring(back:IsVisible())))
+			if not ns.noRealLayout then
+				local h = cards[1]:GetHeight()
+				local same = true
+				for _, card in ipairs(cards) do
+					if math.abs(card:GetHeight() - h) > 0.5 then same = false end
+					-- (Its words inside it, 8 px clear of its foot; its title on one line.)
+					local room = card.text:GetBottom() - card:GetBottom()
+					r:Verdict(room >= 8, ("%s: its words inside, %.1f px above its foot"):format(Text(card.title), room))
+					r:Verdict(card.title:GetStringWidth() <= card.title:GetWidth() + 0.5,
+						("%s: its title whole (%.0f of %.0f)"):format(Text(card.title), card.title:GetStringWidth(),
+							card.title:GetWidth()))
+				end
+				r:Verdict(same, "the three cards as tall as each other")
+				local gap = cards[1]:GetBottom() - primary:GetTop()
+				r:Verdict(gap >= 8, ("the buttons under the cards, %.1f px apart"):format(gap))
+				r:Verdict(w:GetBottom() >= 0 and w:GetTop() <= UIParent:GetTop(), "the window on screen")
+			end
+			r:Verdict(Clear(r, primary, "Agree"), "Agree clear")
+			r:Verdict(Clear(r, later, "Not now"), "Not now clear")
+			r:Shot("welcome agree page", { behind = w })
+			if fresh then
+				Click(r, primary, "Agree")
+				r:Sleep(0.5)
+				r:Verdict(W().Page() == 1 and w:IsShown(), "Agree: on to page 1, the window open")
+				r:Verdict(ns.ProfileChosen() and ns.db.gameSettingsNoticeSeen == true,
+					"Agree: started (" .. tostring(ns.ActiveProfile()) .. "), never asked again")
+			else
+				W().ShowPage(1)
+				r:Verdict(W().Page() == 1 and ns.ActiveProfile() == profile, "back on page 1, your profile as it was")
+			end
+		end },
 		{ key = "page1", title = "page 1: three cards", handsOff = true, run = function(r)
 			r:Require(W() ~= nil, "the new welcome window (Forever, retail; Classic Era's demo)")
 			r:Require(not InCombatLockdown(), "out of a fight")
