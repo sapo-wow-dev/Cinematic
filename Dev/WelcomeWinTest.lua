@@ -314,16 +314,17 @@ ns.TestKit.Define({
 			end
 			local sub = Text(W().Sub())
 			r:Verdict(sub == ns.L["Bring Azeroth to life"], "the line under the title is the tagline: " .. sub)
-			-- (Pointed at: it looks round once, its tooltip "See <name>"; then
-			-- the still eye again.)
+			-- (Pointed at: it looks round once; then the still eye again. No
+			-- tooltip of its own since 2026-12-08, the user: "players should
+			-- understand that"; its row's tooltip, the feature's.)
 			local eye = Row("tint") and Row("tint").play
 			if eye then
 				eye:GetScript("OnEnter")(eye)
-				r:Verdict(GameTooltip:IsShown() and GameTooltip:IsOwned(eye), "pointing at Tint's eye: a tooltip")
+				r:Verdict(GameTooltip:IsShown() and GameTooltip:IsOwned(Row("tint")) and not GameTooltip:IsOwned(eye),
+					"pointing at Tint's eye: Tint's row tooltip, none of the eye's own")
 				if not ns.noRealLayout and _G.GameTooltipTextLeft1 then
 					local tipName = Text(_G.GameTooltipTextLeft1)
-					r:Verdict(tipName:find("Tint", 1, true) ~= nil and tipName:find("See", 1, true) ~= nil,
-						"... its name: " .. tipName)
+					r:Verdict(tipName == Text(Row("tint").name), "... its name, Tint's: " .. tipName)
 				end
 				local h = eye.hoverAnim
 				r:Verdict(h and h:IsPlaying() and h.tex:IsShown() and not eye.icon:IsShown(),
@@ -421,6 +422,8 @@ ns.TestKit.Define({
 			r:Log("real mouse over the row: " .. tostring(row:IsMouseOver()))
 			row.control:GetScript("OnEnter")(row.control)
 			r:Verdict(lit and lit:IsShown(), "onto its switch: still lit")
+			r:Verdict(GameTooltip:IsShown() and GameTooltip:IsOwned(row),
+				"onto its switch: still the Letterbox's tooltip, held by the row")
 			r:Shot("the Letterbox's tooltip and hover band", { behind = Window() })
 			row.control:GetScript("OnLeave")(row.control)
 			row:GetScript("OnLeave")(row)

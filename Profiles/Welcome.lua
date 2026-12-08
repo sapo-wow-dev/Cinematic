@@ -2555,7 +2555,7 @@ if not ns.isRetail then do
 	-- round once; while its demo plays it keeps searching (a click stops it);
 	-- greyed and faint while it can't play. (b.eye: false where the client has
 	-- no eye atlas, the play triangle then.)
-	local function PlayButton(parent, demo, name)
+	local function PlayButton(parent, demo)
 		local b = CreateFrame("Button", nil, parent)
 		b:SetSize(PLAY_W, PLAY_W)
 		b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -2612,13 +2612,14 @@ if not ns.isRetail then do
 				self.hoverAnim.tex:Show()
 				self.hoverAnim:Play()
 			end
-			local why = ns.ShowMeBlocked and ns.ShowMeBlocked(demo, true)
-			Tip(self, L["See %s"]:format(name), why or (ns.ShowMeRunning(demo) and L["Playing now: click to stop it."]
-				or L["Shows it on your screen for a few seconds; the window steps aside."]))
+			if self.RowEnter then self.RowEnter() end
 		end)
+		-- (No tooltip of its own since 2026-12-08, the user: "players should
+		-- understand that". Its row's tooltip and band: RowEnter/RowLeave, set
+		-- by Row, called from its own scripts so GetScript runs them too.)
 		b:SetScript("OnLeave", function(self)
 			self:Update()
-			if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+			if self.RowLeave then self.RowLeave() end
 		end)
 		return b
 	end
@@ -2634,7 +2635,7 @@ if not ns.isRetail then do
 		row:EnableMouse(true)
 		row.def = def
 		if def.demo and ns.ShowMeAvailable and ns.ShowMeAvailable(def.demo) then
-			row.play = PlayButton(row, def.demo, L[def.label])
+			row.play = PlayButton(row, def.demo)
 			row.play:SetPoint("TOPLEFT", 0, 0)
 		end
 		-- (No play button and none beside it: the name from the left edge.)
@@ -2647,8 +2648,19 @@ if not ns.isRetail then do
 		row.name:SetWidth(ROW_W - x - 40)
 		row.line = Text(row, "GameFontHighlightSmall", "", SOFT, ROW_W - x)
 		row.line:SetSpacing(1)
-		Hover(row, function() return row.Tip() end)
-		Hover(row.control, function() return row.Tip() end)
+		-- The feature's tooltip over the whole row: its name, its switch and its
+		-- eye all show it, held by the row so it stays put as the mouse moves
+		-- along. (Where its demo can't play now, why goes last: the eye has no
+		-- tooltip of its own.)
+		local function RowTip()
+			local name, words = row.Tip()
+			local why = row.play and ns.ShowMeBlocked and not (ns.ShowMeRunning and ns.ShowMeRunning(def.demo))
+				and ns.ShowMeBlocked(def.demo, true)
+			Tip(row, name, why and (words .. "  " .. why) or words)
+		end
+		local function RowTipGone()
+			if GameTooltip:IsOwned(row) and not row:IsMouseOver() then GameTooltip:Hide() end
+		end
 		-- Hovered: the settings list's own hover band (Options_List_Hover,
 		-- Blizzard_CategoryList.lua), the user 2026-12-08: "the same way we do
 		-- with our nav panel". Shown while the mouse is on the row or its
@@ -2659,12 +2671,13 @@ if not ns.isRetail then do
 		row.lit:SetPoint("TOPLEFT", -8, 4)
 		row.lit:SetPoint("BOTTOMRIGHT", 8, -4)
 		row.lit:Hide()
-		local function Lit() row.lit:Show() end
-		local function Unlit() if not row:IsMouseOver() then row.lit:Hide() end end
-		for _, f in ipairs({ row, row.control, row.play }) do
+		local function Lit() row.lit:Show() RowTip() end
+		local function Unlit() if not row:IsMouseOver() then row.lit:Hide() end RowTipGone() end
+		for _, f in ipairs({ row, row.control }) do
 			f:HookScript("OnEnter", Lit)
 			f:HookScript("OnLeave", Unlit)
 		end
+		if row.play then row.play.RowEnter, row.play.RowLeave = Lit, Unlit end
 		-- (Off as its page goes: not still lit when the page comes back.)
 		row:HookScript("OnHide", function() row.lit:Hide() end)
 		rows[def.key] = row
@@ -3032,7 +3045,7 @@ if not ns.isRetail then do
 					function row.Tip()
 						if def.key == "shoulder" and PadUI() then return L[def.label], L[GAMEPAD_LINE] end
 						return L[def.label], L[def.tip] .. ((def.ask and not Agreed()) and (" " .. L[def.ask]) or "")
-							.. (def.demo and ("  " .. L[EyeAtlas() and "The eye button shows it on your screen." or "The play button shows it on your screen."]) or "") .. partLine
+							.. partLine
 					end
 					card.rows[#card.rows + 1] = row
 				end
@@ -3046,7 +3059,7 @@ if not ns.isRetail then do
 				if v.card == i and not (v.needsRoll and not ns.hasRollWindow) then
 					local row = Row(card, v)
 					function row.Tip()
-						return L[v.label], L[v.tip] .. (row.play and ("  " .. L[EyeAtlas() and "The eye button shows it on your screen." or "The play button shows it on your screen."]) or "")
+						return L[v.label], L[v.tip]
 					end
 					card.rows[#card.rows + 1] = row
 				end

@@ -265,6 +265,13 @@ do
 		end
 		Check("new: every tip on both pages says why, then what, in 150 letters or fewer", #bad == 0 and seen >= 14,
 			seen .. " rows; " .. table.concat(bad, ", "))
+		-- (No word about the eye since 2026-12-08, the user: "players should
+		-- understand that".)
+		local eyeWords = {}
+		for key, row in pairs(rows) do
+			if (select(2, row.Tip()) or ""):find("button shows it", 1, true) then eyeWords[#eyeWords + 1] = key end
+		end
+		Check("new: no tooltip explains the eye", #eyeWords == 0, table.concat(eyeWords, ", "))
 	end
 	Check("new: page 2 keeps its line under the title", W.Sub():GetText() == "Helpers that show up only when you need them.",
 		W.Sub():GetText())

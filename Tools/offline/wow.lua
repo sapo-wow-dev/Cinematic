@@ -489,6 +489,17 @@ function M.Install(client)
 	for k, v in pairs(env) do _G[k] = v end
 	-- (The game's own frames, for touch mode.)
 	for _, name in ipairs({ "UIParent", "WorldFrame", "Minimap", "GameTooltip" }) do rawset(env[name], "_game", true) end
+	-- (The tooltip's owner, as the game keeps it: SetOwner sets it, Hide clears
+	-- it, IsOwned asks for one frame. The stub's IsOwned said yes for every
+	-- frame, so "whose tooltip is it" checks passed for any frame, 2026-12-08.)
+	local tip, TipHide = env.GameTooltip, env.GameTooltip.Hide
+	rawset(tip, "SetOwner", function(self, owner) rawset(self, "_owner", owner) end)
+	rawset(tip, "GetOwner", function(self) return rawget(self, "_owner") end)
+	rawset(tip, "IsOwned", function(self, frame) return frame ~= nil and rawget(self, "_owner") == frame end)
+	rawset(tip, "Hide", function(self, ...)
+		rawset(self, "_owner", nil)
+		return TipHide(self, ...)
+	end)
 	-- (the saved settings: none yet, a fresh install)
 	local unset = { CinematicDB = true, CinematicCharDB = true }
 	-- (The game's font objects, GameFontNormal: a file and size from GetFont,
