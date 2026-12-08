@@ -3411,7 +3411,10 @@ do
 		UI.titleFont, UI.titleSize, UI.titleFlags = UI.title:GetFont()
 		UI.titleBig = math.floor(UI.titleSize * 1.4 + 0.5)
 		UI.title:SetFont(UI.titleFont, UI.titleBig, UI.titleFlags)
-		UI.sub = Text(window, "GameFontHighlight", "", SOFT)
+		-- (The line under the title as big as the cards' headings on every
+		-- page, the user 2026-12-08: "visions seems kind of small... header
+		-- level", then "the sub heading size here does not match" of page 1's.)
+		UI.sub = Text(window, "GameFontNormalLarge", "", SOFT)
 		UI.sub:SetPoint("TOPLEFT", UI.title, "BOTTOMLEFT", 0, -6)
 		-- The title's tooltip as you point at it (TitleTip: what Cinematic is,
 		-- what a Vision is). Dragging it still moves the

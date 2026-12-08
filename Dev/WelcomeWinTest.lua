@@ -701,6 +701,19 @@ ns.TestKit.Define({
 			end
 			r:Verdict(Text(W().Title()) == "Cinematic", "the title is Cinematic")
 			r:Verdict(Text(W().Sub()):find("what Cinematic changes", 1, true) ~= nil, "the line under it: " .. Text(W().Sub()))
+			if not ns.noRealLayout then
+				-- (The line under the title as big as the cards' headings on every
+				-- page, the user 2026-12-08; this page's, the longest, still inside
+				-- the window and above its cards.)
+				local s, sub = W().Sub(), select(2, W().Sub():GetFont()) or 0
+				local head = cards[1] and cards[1].title and select(2, cards[1].title:GetFont()) or 0
+				r:Verdict(math.abs(sub - head) < 0.5 and sub > 0,
+					("the line under it as big as the card headings (%.1f vs %.1f)"):format(sub, head))
+				r:Verdict(s:GetRight() and s:GetRight() < w:GetRight() - 20 and cards[1] and cards[1]:GetTop()
+					and s:GetBottom() > cards[1]:GetTop() + 2,
+					("the line under it inside the window (%.0f px spare) and above the cards (%.0f px)"):format(
+						(w:GetRight() or 0) - (s:GetRight() or 0), (s:GetBottom() or 0) - (cards[1] and cards[1]:GetTop() or 0)))
+			end
 			r:Verdict(Text(primary.text) == "Agree" and later:IsVisible() and not back:IsVisible(),
 				("the buttons: %s, Not now %s, Back %s"):format(Text(primary.text), tostring(later:IsVisible()),
 					tostring(back:IsVisible())))
@@ -919,6 +932,11 @@ ns.TestKit.Define({
 					and tagline:GetBottom() > page:GetTop() + 2,
 					("the title Cinematic, its tagline above the cards (%.0f px)"):format(
 						(tagline:GetBottom() or 0) - (page and page:GetTop() or 0)))
+				-- (As big as the cards' headings, as on every page: the user 2026-12-08.)
+				local subSize = select(2, tagline:GetFont()) or 0
+				local headSize = page and page.title and select(2, page.title:GetFont()) or 0
+				r:Verdict(math.abs(subSize - headSize) < 0.5 and subSize > 0,
+					("the tagline as big as the card headings (%.1f vs %.1f)"):format(subSize, headSize))
 			end
 			-- (Pointed at: it looks round once; then the still eye again. No
 			-- tooltip of its own since 2026-12-08, the user: "players should
@@ -996,7 +1014,13 @@ ns.TestKit.Define({
 			if not ns.noRealLayout then
 				local page = W().Cards(2)[1]
 				r:Verdict(W().Sub():GetBottom() and page and page:GetTop() and W().Sub():GetBottom() > page:GetTop() + 2,
-					"page 2's Visions line above the cards")
+					("page 2's Visions line above the cards (%.0f px)"):format(
+						(W().Sub():GetBottom() or 0) - (page and page:GetTop() or 0)))
+				-- (As big as the cards' headings, the user 2026-12-08: "header level".)
+				local subSize = select(2, W().Sub():GetFont()) or 0
+				local headSize = page and page.title and select(2, page.title:GetFont()) or 0
+				r:Verdict(math.abs(subSize - headSize) < 0.5 and subSize > 0,
+					("page 2's Visions line as big as the card headings (%.1f vs %.1f)"):format(subSize, headSize))
 			end
 			local same, heights = Heights(2)
 			r:Verdict(same, "the three cards as tall as each other (" .. heights .. ")")
