@@ -282,7 +282,7 @@ do
 		end
 		Check("new: no tooltip explains the eye", #eyeWords == 0, table.concat(eyeWords, ", "))
 	end
-	Check("new: page 2 keeps its line under the title", W.Sub():GetText() == "Helpers that show up only when you need them.",
+	Check("new: page 2 keeps its line under the title", W.Sub():GetText() == "Your big moments, shown as they happen",
 		W.Sub():GetText())
 	Closed(ns)
 	Check("new: closed with no Vision on: Visions left out", ns.ModuleWanted("visions") == false)
@@ -642,6 +642,52 @@ do
 	ns.ShowMe("fadeUI", window, true)
 	Check("plays: CineMode off: it fades the UI", ns.fadeDemo == true, ns.fadeDemo)
 	ns.StopShowMe()
+	-- Auto Cams' demo turns the camera all the way round you (the user,
+	-- 2026-12-08), the camera look's half: the orbit's frames stepped at
+	-- 60 fps on a stand-in clock, the turn added up from the speed sent
+	-- while the move's on (the game turns at the setting, a second).
+	do
+		local clock, sent, moving, step, orbitFrame, claimed = 0, nil, false, nil, nil, false
+		local was = { GetTime = GetTime, ClaimCamera = ns.ClaimCamera, CameraCall = ns.CameraCall,
+			SetHeldSpeed = ns.SetHeldSpeed, ReleaseSpeed = ns.ReleaseSpeed, SetOnUpdate = ns.SetOnUpdate,
+			CallCameraFunction = ns.CallCameraFunction }
+		GetTime = function() return clock end
+		ns.ClaimCamera = function() claimed = true return true end
+		ns.CameraCall = function(_, fn, share)
+			if fn == "MoveViewRightStart" then moving = share == 1 end
+			return true
+		end
+		ns.CallCameraFunction = function(fn) if fn == "MoveViewRightStop" then moving = false end end
+		ns.SetHeldSpeed = function(_, _, v) sent = v end
+		ns.ReleaseSpeed = function() end
+		ns.SetOnUpdate = function(frame, fn)
+			-- (the orbit's: the first set after the camera's claimed, stepped by hand)
+			if claimed and fn then orbitFrame, step, claimed = frame, fn, false
+			elseif frame == orbitFrame and not fn then step = nil end
+		end
+		local function Turn(key)
+			clock, sent, moving, step, orbitFrame, claimed = 1000, nil, false, nil, nil, false
+			local started = ns.ShowMe(key, window, true)
+			local degrees, frames = 0, 0
+			while step and frames < 60 * 20 do
+				clock = clock + 1 / 60
+				frames = frames + 1
+				step()
+				if moving and sent then degrees = degrees + sent / 60 end
+			end
+			ns.StopShowMe()
+			return started, degrees, frames / 60
+		end
+		local ok, deg, secs = Turn("camera")
+		Check("plays: Auto Cams' demo turns the camera all the way round", ok and math.abs(deg - 360) < 18,
+			("%.0f degrees in %.1f s"):format(deg, secs))
+		ok, deg, secs = Turn("cameraLook")
+		Check("plays: ... the camera look's still half way", ok and math.abs(deg - 180) < 9,
+			("%.0f degrees in %.1f s"):format(deg, secs))
+		GetTime, ns.ClaimCamera, ns.CameraCall = was.GetTime, was.ClaimCamera, was.CameraCall
+		ns.SetHeldSpeed, ns.ReleaseSpeed, ns.SetOnUpdate = was.SetHeldSpeed, was.ReleaseSpeed, was.SetOnUpdate
+		ns.CallCameraFunction = was.CallCameraFunction
+	end
 	local layout = ns.WelcomeForever.Rows().layout
 	Check("plays: Layout has its play button", layout and layout.play ~= nil)
 	if layout and layout.play then

@@ -23,6 +23,9 @@
 --               the Tint's readout, Auto-hide UI in CineMode (back, faded again)
 --   5c fadeall  every eye on both pages (not the cameras') fades the window
 --               while its demo plays, Card Vision's too; Stop puts it back
+--   5d lengths  the six demos that end by themselves (Shoulder Cam, Damage,
+--               Roll, Death, Teleport, Emote) played out: each ends on its
+--               own within 1.5 s before its set length (~80 s, hands off)
 --   6 vision    a Vision's switch writes the setting on your own profile
 --               (never a built-in one), then back
 --   7 shoulder  the Shoulder Cam waits for its agreement till the window
@@ -882,6 +885,54 @@ ns.TestKit.Define({
 				end
 			end
 			r:Verdict(tried > 0, ("%d demos tried"):format(tried))
+			W().ShowPage(1)
+		end },
+		-- (The user 2026-12-08: Roll Vision's time-left line ran from a 60 s
+		-- cap while its window closed by itself at ~15 s. Each demo that ends
+		-- by itself now has its real length: played to its end, hands off,
+		-- it must end on its own, not be cut at its time (the length too
+		-- short), and no more than 1.5 s early (too long). ~80 s.)
+		{ key = "lengths", title = "each Vision demo ends as its time-left line empties", handsOff = true,
+			run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			local EACH = { { "shoulder", 1 }, { "damage", 2 }, { "roll", 2 }, { "death", 2 }, { "tele", 2 },
+				{ "emote", 2 } }
+			local timed = 0
+			for _, each in ipairs(EACH) do
+				local key, page = each[1], each[2]
+				W().ShowPage(page)
+				r:Sleep(0.2)
+				local row = Row(key)
+				local demo = row and row.play and row.play.demo
+				local why = demo and ns.ShowMeBlocked(demo, true)
+				if not demo then
+					r:Log(key .. ": no play button here")
+				elseif why then
+					r:Log(("%s: can't play here: %s"):format(key, tostring(why)))
+				else
+					Click(r, row.play, key .. "'s eye")
+					local on = Within(r, 2, function() return ns.ShowMeRunning(demo) end)
+					local started = GetTime()
+					local _, span = ns.ShowMeLeft()
+					if not (on and span) then
+						r:Fail(key .. ": didn't start")
+					elseif ns.noRealLayout then
+						-- (Offline: no demo timers run. Its length set, not the 60 s cap.)
+						r:Verdict(span > 3 and span < 31, ("%s: its length %.1f s"):format(key, span))
+						timed = timed + 1
+					else
+						Within(r, span + 2, function() return not ns.ShowMeRunning(demo) end)
+						local took = GetTime() - started
+						timed = timed + 1
+						local said = ("%s: ended at %.1f s, its length %.1f s"):format(key, took, span)
+						r:Verdict(took < span - 0.05, said .. ": by itself, not cut at its time")
+						r:Verdict(took >= span - 1.5, said .. ": not more than 1.5 s early")
+					end
+					if ns.ShowMeRunning(demo) then ns.StopShowMe() end
+				end
+			end
+			r:Verdict(timed > 0, ("%d demos timed"):format(timed))
 			W().ShowPage(1)
 		end },
 		{ key = "vision", title = "a Vision's switch, on your own profile", handsOff = true, proven = "qa949: written on My setup, saved, back", run = function(r)

@@ -1062,6 +1062,8 @@ end
 -- 2026-11-26: "we should start standardizing our on off switches. make them look like the main
 -- cinemode menus". MakeSwitchLook(button) once (32 x 16), PaintSwitchLook(button, on, dim).
 do
+-- (Not the group finder eye's olive greens: tried 2026-12-08, the user,
+-- "gross looking".)
 local SWITCH_ON_TRACK, SWITCH_ON_EDGE = { 0.23, 0.56, 0.29 }, { 0.42, 0.78, 0.48 }
 -- A pill (since 2026-12-08, the user, with the welcome window's rounded
 -- corners: the square switch looked flat and web-like): its ends round. Each

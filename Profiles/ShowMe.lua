@@ -752,6 +752,12 @@ function ns.LayoutGhost() return ghost end
 -- orbit runs (stopped by your input too); start, stop, running: a
 -- Vision's own test; once: a test that shows and is done (no Stop);
 -- setting: the Vision's switch, which has to be on.
+-- seconds is each demo's real length, or a function giving it from your
+-- settings (the user 2026-12-08: the welcome window's time-left line ran
+-- from Roll Vision's 60 s cap while its window closed by itself at ~14 s,
+-- "looks bad"). A demo that ends by itself (running) is given the time it
+-- takes, so the line empties as it ends; the time is also its cap, its
+-- stop called then. Each is checked in game: WelcomeWinTest's lengths.
 local DEMOS = {
 	-- (start: given the window the demo fades, as the camera demos fade it)
 	fadeUI = { seconds = 7, fade = true, start = function(window) StartFade(window, nil, nil, true) end,
@@ -777,12 +783,15 @@ local DEMOS = {
 		start = function() if ns.DaySweep then ns.DaySweep(TINT_STOP, nil, true) end end,
 		stop = function() if ns.DaySweep then ns.DaySweep() end end },
 	cameraLook = { seconds = 5, camera = true, effects = ALL_EFFECTS },
-	camera = { seconds = 5, camera = true },
+	-- (turn: the orbit's degrees, ORBIT_TURN if none; Auto Cams' goes all the
+	-- way round, the user's ask, 2026-12-08)
+	camera = { seconds = 6, camera = true, turn = 360 },
 	-- (switches: its feature's switches, on while a forced demo plays, below)
 	vitals = { seconds = 5, setting = "lowHealth", switches = { "lowHealth" },
 		start = function() ns.FlashVitals(3) end,
 		stop = function() if ns.StopVitalsFlash then ns.StopVitalsFlash() end end },
-	tele = { seconds = 30, setting = "teleportVision",
+	-- (TeleportVision.lua's 8 s test cast, started 3 s in: 5 s.)
+	tele = { seconds = 5, setting = "teleportVision",
 		-- (3 seconds into its pretend cast: the portal's already opening; no
 		-- timer in the middle, the settings page's)
 		start = function() ns.TestTeleportVision(3, true) end,
@@ -790,12 +799,16 @@ local DEMOS = {
 		-- (its test again: it stops)
 		stop = function() if ns.TeleportVisionTesting() then ns.TestTeleportVision() end end },
 	-- (Emote and Roll: up until they go as they would, or Stop)
-	emote = { seconds = 60, setting = "emoteVision", start = function() ns.TestEmoteVision() end,
+	-- (Its card stays your Emote Vision hold, 10 s by default, then fades
+	-- 0.4 s; pointing at it holds it, cut at the time then.)
+	emote = { seconds = function() return (ns.db.emoteVisionHold or 10) + 0.5 end, setting = "emoteVision", start = function() ns.TestEmoteVision() end,
 		running = function() return ns.EmoteCardShown() end,
 		stop = function() ns.HideEmoteCard() end },
 	-- (Its window opened behind the welcome window, where the game's roll
 	-- frames go: beside it on the left meanwhile, the user's pick 2026-11-20.)
-	roll = { seconds = 60, setting = "rollWindow", switches = { "rollWindow" },
+	-- (RollWindow.lua's test: five picks 1.2 s apart, the rolls at 7.2 s,
+	-- revealed ~1.4 s, LINGER 3 s, three cards out 0.8 s each: ~14 s.)
+	roll = { seconds = 14.5, setting = "rollWindow", switches = { "rollWindow" },
 		start = function(window)
 			ns.rollDemoSpot = window and function(roll) return RollBeside(roll, window) end or nil
 			ns.TestRollWindow(true)
@@ -805,14 +818,17 @@ local DEMOS = {
 			ns.rollDemoSpot = nil
 			ns.CloseRollWindow()
 		end },
-	damage = { seconds = 30, setting = "damageVision", start = function() ns.TestDamageVision(true) end,
+	-- (DamageVision.lua's TEST_TIME: 25 s.)
+	damage = { seconds = 25, setting = "damageVision", start = function() ns.TestDamageVision(true) end,
 		running = function() return ns.DamageVisionTesting() end,
 		stop = function() ns.StopDamageVisionTest() end },
 	-- (The Shoulder Cam: ShoulderCam.lua's test, in and out by itself, your
 	-- settings untouched; starting it is the one-time question's yes. fade:
 	-- the window faded while it runs, as for a camera demo. blocked: why it
 	-- can't run now.)
-	shoulder = { seconds = 10, fade = true,
+	-- (ShoulderCam.lua's demo: in, swap, out at 5.2 s, then its 1.5 s ease
+	-- back: ~6.7 s; with the Shoulder Cam on already it ends at 5.2 s.)
+	shoulder = { seconds = function() return ns.Setting("shoulderCam") and 5.5 or 7 end, fade = true,
 		start = function() if not ns.ShoulderCamDemo() then error("can't start now") end end,
 		running = function() return ns.ShoulderCamDemoRunning() end,
 		stop = function() ns.StopShoulderCamDemo() end,
@@ -883,7 +899,9 @@ local DEMOS = {
 	-- (The UI fades with it, as it does while you're dead (CineMode's death
 	-- fade), the window too, the user's ask 2026-11-20; the death screen kept
 	-- out of the whole UI's fade.)
-	deathVision = { seconds = 15, switches = { "deathScreen" }, fade = true,
+	-- (DeathVision.lua's test: your vignette time, 10 s by default, + 5.)
+	deathVision = { seconds = function() return (ns.db.deathVignetteTime or 10) + 5 end,
+		switches = { "deathScreen" }, fade = true,
 		start = function(window)
 			StartFade(window, 13, { ns.DeathScreenFrame and ns.DeathScreenFrame() })
 			if not ns.DeathVisionTesting() then ns.TestDeathVision() end
@@ -1455,7 +1473,7 @@ local function OrbitStep()
 	end
 end
 
-local function StartOrbit(seconds)
+local function StartOrbit(seconds, turn)
 	if not ns.ClaimCamera(WHO) then return false end
 	ns.SetHeldSpeed(WHO, YAW, MIN_SETTING)
 	if not ns.CameraCall(WHO, "MoveViewRightStart", PRIME_SHARE) then
@@ -1463,11 +1481,11 @@ local function StartOrbit(seconds)
 		return false
 	end
 	local now = GetTime()
-	-- (Full speed for ORBIT_TURN in all: each ease covers half its time's
+	-- (Full speed for the turn in all: each ease covers half its time's
 	-- worth, so the two together one ease's.)
 	local turning = seconds - PRIME_TIME
 	orbit = { startAt = now + PRIME_TIME, endAt = now + seconds, sent = MIN_SETTING,
-		speed = ORBIT_TURN / math.max(1, turning - ORBIT_EASE) }
+		speed = (turn or ORBIT_TURN) / math.max(1, turning - ORBIT_EASE) }
 	ns.SetOnUpdate(orbitFrame, OrbitStep)
 	return true
 end
@@ -1602,7 +1620,9 @@ function ns.ShowMe(key, hideFrame, force, seconds, fadeAll)
 	local def = DEMOS[key]
 	if not def or ns.ShowMeBlocked(key, force) then return false end
 	-- (Another camera of ours moving the view, or you: none.)
-	if def.camera and not StartOrbit(seconds or def.seconds) then return false end
+	-- (def.seconds: a number, or a function giving it from your settings.)
+	seconds = seconds or (type(def.seconds) == "function" and def.seconds()) or def.seconds
+	if def.camera and not StartOrbit(seconds, def.turn) then return false end
 	-- (Not for a once demo: nothing's left running to put them back after.)
 	local switched = force and def.switches and not def.once and not InCombatLockdown()
 	if switched then SwitchesOn(def) end
@@ -1619,7 +1639,7 @@ function ns.ShowMe(key, hideFrame, force, seconds, fadeAll)
 		ns.letterboxDirty = true
 		if ns.RefreshTint then ns.RefreshTint() end
 	end
-	current = { key = key, def = def, startAt = GetTime(), untilAt = GetTime() + (seconds or def.seconds or ONCE_HOLD),
+	current = { key = key, def = def, startAt = GetTime(), untilAt = GetTime() + (seconds or ONCE_HOLD),
 		switched = switched }
 	if (def.camera or def.fade or fadeAll) and hideFrame then
 		-- (Faded, the world showing through, and the mouse passing through
@@ -1715,9 +1735,10 @@ end
 function ns.ShowMeLeft()
 	local run = current
 	if not run then return nil end
+	-- (Its length too, second: the kit test's lengths step reads it.)
 	local span = run.untilAt - run.startAt
-	if span <= 0 then return 0 end
-	return math.max(0, math.min(1, (run.untilAt - GetTime()) / span))
+	if span <= 0 then return 0, 0 end
+	return math.max(0, math.min(1, (run.untilAt - GetTime()) / span)), span
 end
 -- (A fight begins: the tour ends, before the lock.)
 local tourFrame = CreateFrame("Frame")
