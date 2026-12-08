@@ -21,6 +21,8 @@
 --   5b demos    each demo shows something, its setting on or off: Layout's
 --               outlines, the Letterbox's bars down (in) and up (out, back),
 --               the Tint's readout, Auto-hide UI in CineMode (back, faded again)
+--   5c fadeall  every eye on both pages (not the cameras') fades the window
+--               while its demo plays, Card Vision's too; Stop puts it back
 --   6 vision    a Vision's switch writes the setting on your own profile
 --               (never a built-in one), then back
 --   7 shoulder  the Shoulder Cam waits for its agreement till the window
@@ -225,6 +227,26 @@ ns.TestKit.Define({
 			r:Verdict(W().Page() == 1, "on page 1")
 			local same, heights = Heights(1)
 			r:Verdict(same, "the three cards as tall as each other (" .. heights .. ")")
+			-- (Rounded corners since 2026-12-08, the user: the square boxes
+			-- looked cheap; then "one size rounder". The window and each card:
+			-- the Round panel art shown, its corners 8 px, no square backdrop
+			-- under it.)
+			local function Rounded(f)
+				local s = f and f.themeSlice
+				local corner = s and s.fill[1]:GetWidth() or 0
+				-- (Offline, no real layout: every width 100; the size checked in game.)
+				local shown = s and s.shape == "round" and (ns.noRealLayout or math.abs(corner - 8) < 0.1)
+					and s.fill[1]:IsShown() and s.edge[1]:IsShown()
+				local square = f and f.GetBackdrop and f:GetBackdrop() ~= nil
+				return shown and not square, ("%s, corner %.1f, %s"):format(s and tostring(s.shape) or "no slice",
+					corner, square and "square backdrop too" or "no backdrop")
+			end
+			local ok, how = Rounded(w)
+			r:Verdict(ok, "the window's corners rounded (" .. how .. ")")
+			for i, card in ipairs(W().Cards(1)) do
+				ok, how = Rounded(card)
+				r:Verdict(ok, ("card %d's corners rounded (%s)"):format(i, how))
+			end
 			local S = W().State()
 			-- (No card switches since 2026-12-07: a part's rows decide it; a part
 			-- with every row off has its card's title dimmed.)
@@ -271,6 +293,14 @@ ns.TestKit.Define({
 				if row then
 					local c = row.control
 					r:Verdict(c.track ~= nil and c.edge ~= nil and c.knob ~= nil, key .. ": a switch, the addon's look")
+					-- (A pill since 2026-12-08, the user: the square switch looked
+					-- flat. Then "too pixelated", made of half discs and a bar: now
+					-- its edge and its track each one whole pill, over the switch.)
+					local tw, cw = c.track:GetWidth(), c:GetWidth()
+					r:Verdict(c.edge.cineArt == "Pill" and c.track.cineArt == "Track" and c.knob.cineArt == "Knob"
+						and c.track:IsShown() and (ns.noRealLayout or math.abs(tw - cw) < 0.1),
+						("%s: a pill, each layer one smooth piece (%s/%s/%s, %.1f of %.1f wide)"):format(key,
+						tostring(c.edge.cineArt), tostring(c.track.cineArt), tostring(c.knob.cineArt), tw, cw))
 					-- ("Less is more", 2026-12-07: no line under a row, its words its tooltip.)
 					r:Verdict(not row.line:IsShown(), key .. ": no line under it")
 					local name, words = row.Tip()
@@ -734,6 +764,48 @@ ns.TestKit.Define({
 				if ns.IsCineModeOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
 				r.def.cineMode = nil
 			end
+		end },
+		-- (The user 2026-12-08: "why dont all the demos fade the menu?" Every
+		-- eye on both pages fades the window while its demo plays, Card
+		-- Vision's card too (held a moment), and Stop puts it back.
+		-- Not the Shoulder Cam or Auto Cams: they move your camera, and fade
+		-- it by their own flag already.)
+		{ key = "fadeall", title = "every demo fades the window", handsOff = true, run = function(r)
+			local w = Window()
+			if not (w and w:IsShown()) then return r:Skip("no window (step 1)") end
+			local SKIP = { shoulder = true, auto = true }
+			local tried, done = 0, {}
+			for _, page in ipairs({ 1, 2 }) do
+				W().ShowPage(page)
+				r:Sleep(0.2)
+				for key, row in pairs(W().Rows()) do
+					local demo = row.play and row.play.demo
+					-- (done: offline every row reads visible, both pages)
+					if demo and not SKIP[key] and not done[key] and row:IsVisible() then
+						done[key] = true
+						local why = ns.ShowMeBlocked(demo, true)
+						if why then
+							r:Log(("%s: can't play here: %s"):format(key, tostring(why)))
+						else
+							tried = tried + 1
+							local before = w:GetAlpha()
+							Click(r, row.play, key .. "'s eye")
+							local on = Within(r, 2, function() return ns.ShowMeRunning(demo) end)
+							r:Verdict(on and w:GetAlpha() < 0.5, ("%s: playing, the window faded (alpha %.2f)"):format(key,
+								w:GetAlpha()))
+							-- (The notice's Stop: the faded window lets the mouse through.)
+							local n = W().Notice()
+							r:Verdict(n and n:IsShown(), key .. ": the Playing notice up")
+							if n and n.stop and n:IsShown() then Click(r, n.stop, "Stop") else ns.StopShowMe() end
+							local off = Within(r, 3, function() return not ns.ShowMeRunning(demo) end)
+							r:Verdict(off and math.abs(w:GetAlpha() - before) < 0.01,
+								("%s: stopped, the window back (alpha %.2f)"):format(key, w:GetAlpha()))
+						end
+					end
+				end
+			end
+			r:Verdict(tried > 0, ("%d demos tried"):format(tried))
+			W().ShowPage(1)
 		end },
 		{ key = "vision", title = "a Vision's switch, on your own profile", handsOff = true, proven = "qa949: written on My setup, saved, back", run = function(r)
 			local row = Row("heal")

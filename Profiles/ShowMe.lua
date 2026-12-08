@@ -8,6 +8,8 @@
 --   fades hideFrame to FADED_ALPHA while the camera moves, and lets clicks
 --   and camera drags through it to the world; as it was after. force: a
 --   Vision's test with its switch off (the levels page's See it first row).
+--   ns.ShowMe(key, hideFrame, force, seconds, fadeAll): fadeAll, every demo
+--   fades hideFrame (WoW Forever's new welcome window).
 -- ns.ShowMeRunning(key), ns.ShowMeBlocked(key) (why it can't run now, or
 -- nil), ns.StopShowMe(), ns.ShowMeListen(fn) (fn runs when one starts or
 -- stops), ns.ShowMeInProfile(key, profile) (whether a profile has that look),
@@ -1583,8 +1585,14 @@ local function Tick()
 end
 
 -- seconds: how long, in place of the demo's own (the tour's Emote Vision).
+-- fadeAll: hideFrame faded for every demo, not just the camera and fade ones;
+-- a once demo then held ONCE_HOLD seconds, the window faded, its eye
+-- searching (WoW Forever's new welcome window, the user 2026-12-08: "why
+-- dont all the demos fade the menu?"; the old window and the Profiles page
+-- as they were).
 -- True if it started (a once demo: shown).
-function ns.ShowMe(key, hideFrame, force, seconds)
+local ONCE_HOLD = 6
+function ns.ShowMe(key, hideFrame, force, seconds, fadeAll)
 	if ns.ShowMeRunning(key) then
 		ns.StopShowMe()
 		return false
@@ -1604,14 +1612,14 @@ function ns.ShowMe(key, hideFrame, force, seconds)
 		if switched then SwitchesBack() end
 		return false
 	end
-	if def.once then return true end
+	if def.once and not (fadeAll and hideFrame) then return true end
 	if def.effects then
 		ns.effectsDemo = def.opening and def.opening() or def.effects
 		ns.letterboxDirty = true
 		if ns.RefreshTint then ns.RefreshTint() end
 	end
-	current = { key = key, def = def, untilAt = GetTime() + (seconds or def.seconds), switched = switched }
-	if (def.camera or def.fade) and hideFrame then
+	current = { key = key, def = def, untilAt = GetTime() + (seconds or def.seconds or ONCE_HOLD), switched = switched }
+	if (def.camera or def.fade or fadeAll) and hideFrame then
 		-- (Faded, the world showing through, and the mouse passing through
 		-- it to the world: Escape still closes it.)
 		current.hidden, current.alpha, current.mice = hideFrame, hideFrame:GetAlpha(), {}

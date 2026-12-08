@@ -1061,38 +1061,55 @@ end
 -- knob at the right while on, dark with a grey knob at the left while off, no words. The user
 -- 2026-11-26: "we should start standardizing our on off switches. make them look like the main
 -- cinemode menus". MakeSwitchLook(button) once (32 x 16), PaintSwitchLook(button, on, dim).
+do
 local SWITCH_ON_TRACK, SWITCH_ON_EDGE = { 0.23, 0.56, 0.29 }, { 0.42, 0.78, 0.48 }
+-- A pill (since 2026-12-08, the user, with the welcome window's rounded
+-- corners: the square switch looked flat and web-like): its ends round. Each
+-- layer one whole texture, drawn at 2 times the switch's size, its edge 1.5
+-- (Media/make_shape_art.py switch): made of half discs and a bar first, its
+-- ends came out pixelated where they met; then at 4 times, shrunk that far its
+-- edges still stepped a little. The art is 2:1, as the switch is
+-- (32 x 16): a switch of another shape would stretch its ends. Made once a
+-- switch, the square one's four textures; painting sets one color a layer.
+local SWITCH_ART = (ns.HELP_DISC:gsub("HelpDisc$", "Themes\\Shapes\\Switch"))
+local function SwitchLayer(button, layer, art)
+	local t = button:CreateTexture(nil, layer)
+	t:SetAllPoints()
+	t:SetTexture(SWITCH_ART .. art)
+	t.cineArt = art -- (which one: the welcome test checks it)
+	-- (Off the pixel grid: on it, a curve this small comes out stepped.)
+	if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+	if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+	return t
+end
 function ns.MakeSwitchLook(button, w, h)
 	w, h = w or 32, h or 16
 	button:SetSize(w, h)
-	button.edge = button:CreateTexture(nil, "BACKGROUND")
-	button.edge:SetAllPoints()
-	button.track = button:CreateTexture(nil, "BORDER")
-	button.track:SetPoint("TOPLEFT", 1, -1)
-	button.track:SetPoint("BOTTOMRIGHT", -1, 1)
-	button.knob = button:CreateTexture(nil, "ARTWORK")
+	button.edge = SwitchLayer(button, "BACKGROUND", "Pill")
+	button.track = SwitchLayer(button, "BORDER", "Track")
+	button.knob = SwitchLayer(button, "ARTWORK", "Knob") -- (round: a disc, tinted)
+	button.knob:ClearAllPoints()
 	button.knob:SetSize(h - 4, h - 4)
-	button.knob:SetTexture(ns.HELP_DISC) -- (round: a disc, tinted)
-	local hover = button:CreateTexture(nil, "HIGHLIGHT")
-	hover:SetAllPoints(button.track)
-	hover:SetColorTexture(1, 1, 1, 0.1)
+	SwitchLayer(button, "HIGHLIGHT", "Track"):SetVertexColor(1, 1, 1, 0.1)
 end
+local function PaintLayer(t, r, g, b, a) t:SetVertexColor(r, g, b, a) end
 function ns.PaintSwitchLook(button, on, dim)
 	button.on = on and true or false
 	button.knob:ClearAllPoints()
 	if on then
-		button.edge:SetColorTexture(SWITCH_ON_EDGE[1], SWITCH_ON_EDGE[2], SWITCH_ON_EDGE[3], 1)
-		button.track:SetColorTexture(SWITCH_ON_TRACK[1], SWITCH_ON_TRACK[2], SWITCH_ON_TRACK[3], 1)
+		PaintLayer(button.edge, SWITCH_ON_EDGE[1], SWITCH_ON_EDGE[2], SWITCH_ON_EDGE[3], 1)
+		PaintLayer(button.track, SWITCH_ON_TRACK[1], SWITCH_ON_TRACK[2], SWITCH_ON_TRACK[3], 1)
 		button.knob:SetPoint("RIGHT", button, "RIGHT", -2, 0)
 		button.knob:SetVertexColor(0.92, 0.97, 0.92, 1)
 	else
-		button.edge:SetColorTexture(0.35, 0.35, 0.37, 1)
-		button.track:SetColorTexture(0.07, 0.07, 0.08, 1)
+		PaintLayer(button.edge, 0.35, 0.35, 0.37, 1)
+		PaintLayer(button.track, 0.07, 0.07, 0.08, 1)
 		button.knob:SetPoint("LEFT", button, "LEFT", 2, 0)
 		button.knob:SetVertexColor(0.5, 0.5, 0.52, 1)
 	end
 	button:SetAlpha(dim and 0.4 or 1)
 end
+end -- (do: the switch's locals kept in here, this file's main chunk at Lua's 200 local cap)
 
 local function PaintHeaderSwitch(toggle)
 	if not ns.GetDB() then return end

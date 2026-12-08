@@ -2603,7 +2603,7 @@ if not ns.isRetail then do
 		end
 		b:SetScript("OnClick", function(self)
 			if self.blocked then return end
-			ns.ShowMe(demo, UI.window, true)
+			ns.ShowMe(demo, UI.window, true, nil, true) -- (every demo fades the window)
 		end)
 		b:SetScript("OnEnter", function(self)
 			if not self.eye then
@@ -2685,6 +2685,21 @@ if not ns.isRetail then do
 		return row
 	end
 
+	-- Rounded corners for the window and its cards (the user 2026-12-08:
+	-- the square 1 px boxes looked cheap): the themes' Round panel art
+	-- (ns.DressThemeSlice), its 16 px corner drawn at 8, so a ~6.5 px curve and
+	-- a 1 px line, the line a little softer than EDGE. (First the Soft art at
+	-- 10, a ~4 px curve: "one size rounder", the user saw it as only a hint.)
+	-- Nine fill and nine line textures a frame, made once at Build: nothing
+	-- per frame. Where the art can't be drawn, the flat square box as before.
+	local SOFT_EDGE = { EDGE[1], EDGE[2], EDGE[3], 0.8 }
+	local function Round(frame, fill, edge)
+		frame.themeSliceCorner = 8
+		if not (ns.DressThemeSlice and ns.DressThemeSlice(frame, fill[1], fill[2], fill[3], fill[4] or 1,
+			edge[1], edge[2], edge[3], edge[4] or 1, "round")) then
+			Flat(frame, fill, edge)
+		end
+	end
 	-- A card: its title and its rows, laid out by Lay. No switch of its own
 	-- (the user 2026-12-07): a part's card (Cameras, Atmosphere) with every
 	-- row off has its title dimmed (card.off). (No "Not loaded" note under
@@ -2692,7 +2707,7 @@ if not ns.isRetail then do
 	local function Card(page, title)
 		local card = CreateFrame("Frame", nil, page, BackdropTemplateMixin and "BackdropTemplate")
 		card:SetWidth(CW)
-		Flat(card, RAISED, EDGE)
+		Round(card, RAISED, SOFT_EDGE)
 		card:EnableMouse(true)
 		card.title = Text(card, "GameFontNormalLarge", L[title], GOLD)
 		card.title:SetPoint("TOPLEFT", 12, -12)
@@ -3097,7 +3112,7 @@ if not ns.isRetail then do
 		window:RegisterForDrag("LeftButton")
 		window:SetScript("OnDragStart", window.StartMoving)
 		window:SetScript("OnDragStop", window.StopMovingOrSizing)
-		Flat(window, { BG[1], BG[2], BG[3], 0.97 })
+		Round(window, { BG[1], BG[2], BG[3], 0.97 }, SOFT_EDGE)
 		tinsert(UISpecialFrames, "CinematicWelcomeNew") -- Escape closes it, as the X does
 		CloseX(window):SetPoint("TOPRIGHT", -8, -8)
 		UI.title = Text(window, "GameFontNormalHuge", "", GOLD)

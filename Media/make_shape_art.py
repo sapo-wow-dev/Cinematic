@@ -697,7 +697,24 @@ def portraits():
     hole(big, "Square")
 
 
+def switch():
+    """The on/off switch (Options.lua's ns.MakeSwitchLook): one pill a layer, each
+    drawn whole (the user 2026-12-08: built from half discs and a bar, it came out
+    pixelated). At 2 times the switch's 32x16: drawn at 4 times, the game shrank it
+    3.4 times on a 1.2 scale screen and its edges still stepped; shrunk under 2
+    times they stay smooth. SwitchPill: the whole pill (its edge, tinted).
+    SwitchTrack: the pill 1.5 switch pixels in from every side, on the same canvas
+    (its track and hover): an edge of 1, under 2 screen pixels, landed 1 or 2 wide
+    by turns. SwitchKnob: a disc, 32x32 (drawn at 12)."""
+    save(stamp((64, 32), lambda d, s: d.rounded_rectangle(
+        (0, 0, 64 * s - 1, 32 * s - 1), radius=16 * s, fill=255)), "SwitchPill")
+    save(stamp((64, 32), lambda d, s: d.rounded_rectangle(
+        (3 * s, 3 * s, 61 * s - 1, 29 * s - 1), radius=13 * s, fill=255)), "SwitchTrack")
+    save(stamp((32, 32), lambda d, s: d.ellipse((0, 0, 32 * s - 1, 32 * s - 1), fill=255)), "SwitchKnob")
+
+
 def main():
+    switch()
     grit()
     sheen()
     collar()
@@ -720,5 +737,6 @@ def main():
 
 if __name__ == "__main__":
     import sys
-    # ("panels": just the panels, Panel<Name>.tga and their Edge.)
-    panels() if sys.argv[1:] == ["panels"] else main()
+    # ("panels": just the panels, Panel<Name>.tga and their Edge. "switch": just
+    # the switch's three.)
+    {"panels": panels, "switch": switch}.get(sys.argv[1] if sys.argv[1:] else "", main)()

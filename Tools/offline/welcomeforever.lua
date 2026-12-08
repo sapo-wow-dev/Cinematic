@@ -87,6 +87,10 @@ local function Load(client, saved, before)
 		end)
 		return g
 	end
+	-- (Alpha kept: the kit's fadeall step reads the window faded while a demo
+	-- plays, the user 2026-12-08. The stand-in's GetAlpha is always 1.)
+	wow.Methods.SetAlpha = function(self, a) rawset(self, "_alpha", a) end
+	wow.Methods.GetAlpha = function(self) return rawget(self, "_alpha") or 1 end
 	wow.Methods.SetVertexColor = function(self, r, g, b) rawset(self, "_vertex", { r, g, b }) end
 	wow.Methods.GetVertexColor = function(self)
 		local c = rawget(self, "_vertex") or { 1, 1, 1 }
@@ -102,6 +106,10 @@ local function Load(client, saved, before)
 		local c = rawget(self, "_edge") or { 1, 1, 1 }
 		return c[1], c[2], c[3], 1
 	end
+	-- (The backdrop as the game keeps it: nil till one's set. The rounded
+	-- window and cards have none, the square look's under their art.)
+	wow.Methods.SetBackdrop = function(self, b) rawset(self, "_backdrop", b or false) end
+	wow.Methods.GetBackdrop = function(self) return rawget(self, "_backdrop") or nil end
 	wow.Methods.Click = function(self, button)
 		local fn = self:GetScript("OnClick")
 		if fn then fn(self, button or "LeftButton") end
