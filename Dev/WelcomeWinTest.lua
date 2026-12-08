@@ -349,9 +349,20 @@ ns.TestKit.Define({
 					-- further out; the disc itself h - 4 across, 2 in, as before.)
 					local disc = c:GetHeight() - 4
 					local ks = c.knob:GetWidth()
-					r:Verdict(math.abs(ks - disc * 32 / 29) < 0.05 and c.knobAt
+					-- (In game only: the offline stand-in draws every frame 100 wide.)
+					r:Verdict(ns.noRealLayout or math.abs(ks - disc * 32 / 29) < 0.05 and c.knobAt
 						and math.abs(c.knobAt - (2 - (ks - disc) / 2)) < 0.05,
 						("%s: the soft knob %.2f wide for a %.1f disc, %.2f in"):format(key, ks, disc, c.knobAt or -1))
+					-- (Its clicks over the row's whole hover band, 2026-12-08, the user:
+					-- the pill alone was a small spot. Its hit box top and bottom = the
+					-- band's, so a click above or below the pill flips it.)
+					if not ns.noRealLayout then
+						local _, _, it, ib = c:GetHitRectInsets()
+						local dt = (c:GetTop() - it) - row.lit:GetTop()
+						local db = (c:GetBottom() + ib) - row.lit:GetBottom()
+						r:Verdict(math.abs(dt) < 0.5 and math.abs(db) < 0.5,
+							("%s: the switch clicks over its row's band (top %.1f, bottom %.1f off)"):format(key, dt, db))
+					end
 					-- ("Less is more", 2026-12-07: no line under a row, its words its tooltip.)
 					r:Verdict(not row.line:IsShown(), key .. ": no line under it")
 					local name, words = row.Tip()

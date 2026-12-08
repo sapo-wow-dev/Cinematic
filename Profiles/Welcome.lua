@@ -2786,6 +2786,13 @@ if not ns.isRetail then do
 					row.line:Hide()
 				end
 				row:SetHeight(h)
+				-- The switch takes clicks over its row's whole hover band, above
+				-- and below it (the user 2026-12-08: the 16 px pill was a small
+				-- spot): the band is the row 4 out, the switch 2 down and 16 tall,
+				-- 8 out on the right. The rows stay 10 apart, so 2 px between.
+				-- Cost: one call per row per layout.
+				local sw = row.control
+				sw:SetHitRectInsets(-6, -8, -6, -(h - 2 - sw:GetHeight() + 4))
 				y = y + h + 10
 			end
 			tallest = math.max(tallest, y + 4)
