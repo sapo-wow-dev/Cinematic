@@ -1464,7 +1464,7 @@ function ns.ShowMeSwitch(key, on, batch)
 	return changed
 end
 function ns.ShowMeSwitched()
-	if ns.SettingsChanged then ns.SettingsChanged() end
+	if ns.SettingsChanged then ns.SettingsChanged(true) end -- (one switch, not a profile: no snap)
 	if ns.CameraRowsChanged then ns.CameraRowsChanged() end
 	if ns.RefreshOutsideCine then ns.RefreshOutsideCine(true) end
 	Notify()

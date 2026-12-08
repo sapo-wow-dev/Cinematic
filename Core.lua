@@ -6054,11 +6054,16 @@ end
 -- Switching profiles starts afresh: CineMode comes in now rather than after
 -- the fade delay (or as soon as the settings close), hiding the UI at once,
 -- and a Calm Timer running from the last fight is dropped (not mid-fight).
-function ns.RestartTimers()
+-- oneSetting: one setting switched (the welcome window's switches, a Show me
+-- tile), not a profile: no snap. The snap sets every frame to 0 at once, the
+-- ones that stay shown too (the minimap faded out and back, 2026-12-08).
+function ns.RestartTimers(oneSetting)
 	lastBusy = GetTime()
 	quickStart = true
-	switchedProfile = true
-	snapRound = snapRound + 1
+	if not oneSetting then
+		switchedProfile = true
+		snapRound = snapRound + 1
+	end
 	if not (InCombatLockdown() or Flag(UnitAffectingCombat("player"))) then
 		lastFightAt = -math.huge
 	end

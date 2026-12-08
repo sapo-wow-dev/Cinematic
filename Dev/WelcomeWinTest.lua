@@ -5,7 +5,7 @@
 --   agree       page 0, what Cinematic changes in the game: a new player opens
 --               on it (Agree clicked: started, page 1); a player who agreed
 --               before gets page 1, and page 0 is shown for a look (a shot)
---   1 page1     the window opened: three cards as tall as each other, no
+--   1 page1    the window opened: three cards as tall as each other, no
 --               card switches, every row's switch as the settings read, no
 --               lines (words in tooltips), nothing over anything, the game
 --               settings line over the buttons, each demo button the
@@ -694,6 +694,10 @@ ns.TestKit.Define({
 				local tex = card.icon:GetTexture()
 				r:Verdict(Text(card.title) ~= "" and Text(card.text) ~= "" and (tex ~= nil or ns.noRealLayout),
 					("card %d: %s, its words and icon (%s)"):format(i, Text(card.title), tostring(tex)))
+				-- (Short words, the details in its tooltip: the user 2026-12-08.)
+				local _, tip = card.Tip()
+				r:Verdict((card:IsMouseEnabled() or ns.noRealLayout) and #(tip or "") > #Text(card.text) and #Text(card.text) <= 100,
+					("card %d: short words (%d characters), its details as you point at it"):format(i, #Text(card.text)))
 			end
 			r:Verdict(Text(W().Title()) == "Cinematic", "the title is Cinematic")
 			r:Verdict(Text(W().Sub()):find("what Cinematic changes", 1, true) ~= nil, "the line under it: " .. Text(W().Sub()))
@@ -726,6 +730,7 @@ ns.TestKit.Define({
 				r:Verdict(W().Page() == 1 and w:IsShown(), "Agree: on to page 1, the window open")
 				r:Verdict(ns.ProfileChosen() and ns.db.gameSettingsNoticeSeen == true,
 					"Agree: started (" .. tostring(ns.ActiveProfile()) .. "), never asked again")
+				r:Verdict(ns.db.shoulderCamNoticed == true, "Agree: the Shoulder Cam agreed to too, its switch asks nothing")
 			else
 				W().ShowPage(1)
 				r:Verdict(W().Page() == 1 and ns.ActiveProfile() == profile, "back on page 1, your profile as it was")
@@ -980,6 +985,19 @@ ns.TestKit.Define({
 			Click(r, primary, "Next")
 			r:Sleep(0.3)
 			r:Verdict(W().Page() == 2, "on page 2")
+			-- (The big "Cinematic" title on every page; page 2's line "Visions: See
+			-- things differently", Visions in the trailer's gradient: the user
+			-- 2026-12-08.)
+			local sub = W().Sub():GetText() or ""
+			local plain = sub:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+			r:Verdict(W().Title():GetText() == "Cinematic", "page 2's title: Cinematic")
+			r:Verdict(plain == ns.L["Visions"] .. ": " .. ns.L["See things differently"] and sub:find("^|cffff5ac8") ~= nil,
+				"page 2's line: Visions (in the gradient): See things differently: " .. plain)
+			if not ns.noRealLayout then
+				local page = W().Cards(2)[1]
+				r:Verdict(W().Sub():GetBottom() and page and page:GetTop() and W().Sub():GetBottom() > page:GetTop() + 2,
+					"page 2's Visions line above the cards")
+			end
 			local same, heights = Heights(2)
 			r:Verdict(same, "the three cards as tall as each other (" .. heights .. ")")
 			local visions = ns.ModuleLoaded("visions")
@@ -1581,7 +1599,7 @@ ns.TestKit.Define({
 			r:Verdict(timed > 0, ("%d demos timed"):format(timed))
 			W().ShowPage(1)
 		end },
-		{ key = "vision", title = "a Vision's switch, on your own profile", handsOff = true, proven = "qa949: written on My setup, saved, back", run = function(r)
+		{ key = "vision", title = "a Vision's switch, on your own profile", handsOff = true, run = function(r)
 			local row = Row("heal")
 			if not row then return r:Skip("no Heal row") end
 			-- (Page 2's switches: run qd7ec clicked them with page 1 up.)
@@ -1599,6 +1617,50 @@ ns.TestKit.Define({
 			r:Verdict((saved == true) == not was, "saved in it (" .. tostring(saved) .. ")")
 			Click(r, row.control, "Heal Vision's switch back")
 			r:Verdict((ns.db.handleHealVision == true) == was, "back as it was")
+			-- (The user 2026-12-08: a switch here faded the minimap out and back.
+			-- Every settings change snapped each frame to hidden, as a profile
+			-- switch does. With CineMode on and the minimap held up (Always),
+			-- the lowest alpha it reaches each frame over a second: first after
+			-- a profile's full refresh, which still snaps (the watch sees a dip),
+			-- then after each click, which must not.)
+			r.cineAllowed = true
+			r:Set("alwaysShowMinimap", true)
+			if ns.IsCineModeOn and not ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then
+				_G.Cinematic_ToggleCineMode()
+				r:Log("CineMode turned ON by the test")
+			end
+			r:Sleep(2)
+			local up = Minimap:GetEffectiveAlpha()
+			r:Log(("CineMode %s, the minimap's alpha %.2f before the watch"):format(
+				tostring(ns.lastCinematic), up))
+			local function Lowest(what, fn)
+				local low, frames = 1, 0
+				local watch = CreateFrame("Frame")
+				watch:SetScript("OnUpdate", function()
+					frames = frames + 1
+					local a = Minimap:GetEffectiveAlpha()
+					if a < low then low = a end
+				end)
+				fn()
+				r:Sleep(1)
+				watch:SetScript("OnUpdate", nil)
+				r:Log(("%s: the minimap's lowest alpha %.2f over %d frames"):format(what, low, frames))
+				r:Sleep(1.5) -- (back up before the next)
+				return low
+			end
+			if not (ns.lastCinematic and up >= 0.9) then
+				r:Verdict(false, "CineMode on with the minimap up (Always) to watch it")
+			else
+				local control = Lowest("a profile's full refresh (snaps)", function() ns.SettingsChanged() end)
+				r:Verdict(control < 0.5, ("the watch sees the profile snap's dip (%.2f)"):format(control))
+				local on = Lowest("Heal Vision's switch", function() Click(r, row.control, "Heal Vision's switch") end)
+				r:Verdict(on >= 0.9, ("a Vision's switch: the minimap stays up (lowest %.2f)"):format(on))
+				local off = Lowest("Heal Vision's switch back", function() Click(r, row.control, "Heal Vision's switch back") end)
+				r:Verdict(off >= 0.9, ("switched back: the minimap stays up (lowest %.2f)"):format(off))
+				r:Verdict((ns.db.handleHealVision == true) == was, "back as it was")
+			end
+			if ns.IsCineModeOn and ns.IsCineModeOn() and _G.Cinematic_ToggleCineMode then _G.Cinematic_ToggleCineMode() end
+			r.cineAllowed = nil
 			local _, back = W().Buttons()
 			Click(r, back, "Back") -- (the Shoulder Cam's step is on page 1)
 		end },

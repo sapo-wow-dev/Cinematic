@@ -494,12 +494,14 @@ end)
 -- Everything that reads settings once picks up the new ones. (optionsMs:
 -- how long the settings pages took to refresh, for SetProfile's log line.)
 local optionsMs = 0
-local function SettingsChanged()
+-- oneSetting: one setting switched, not a profile (ns.RestartTimers: no snap
+-- of every frame to hidden, so the ones that stay shown don't blink).
+local function SettingsChanged(oneSetting)
 	ns.letterboxDirty = true
 	if ns.BumpSettings then ns.BumpSettings() end -- (every ns.SettingsGate asks again: Core.lua)
 	-- (Audit 2026-11-25: the style editor's Undo/Redo were the settings left's.)
 	if ns.Studio and ns.Studio.ClearHistory then ns.Guard(ns.Studio.ClearHistory) end
-	if ns.RestartTimers then ns.RestartTimers() end
+	if ns.RestartTimers then ns.RestartTimers(oneSetting == true) end
 	if ns.RefreshTint then ns.RefreshTint() end
 	if ns.RefreshLowHealth then ns.RefreshLowHealth() end -- (Vitals: asleep with secret health, its edges stayed up. Audit 2026-11-25)
 	if ns.BuildManagedList then ns.BuildManagedList() end

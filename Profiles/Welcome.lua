@@ -2325,7 +2325,8 @@ do
 	end
 	local function Commit()
 		ns.SaveProfile()
-		if ns.SettingsChanged then ns.SettingsChanged() end
+		-- (One switch, not a profile: no snap, the minimap stays up. 2026-12-08.)
+		if ns.SettingsChanged then ns.SettingsChanged(true) end
 		if ns.RefreshOutsideCine then ns.RefreshOutsideCine(true) end
 	end
 	local function PadUI()
@@ -3065,16 +3066,45 @@ do
 	local PAGE_SUB = { [0] = "Before you start, here's what Cinematic changes in your game.",
 		"Bring Azeroth to life", "See things differently" }
 	local PAGE_BUTTON = { [0] = "Agree", "Next", "Done" }
+	-- The word "Visions" in the trailer's colors (Tools/video/cut.py ACCENT:
+	-- magenta, violet, cyan), a color per letter. Built once, at the first
+	-- page 2; UTF-8 letters so a translated word keeps whole letters.
+	local ACCENT = { { 255, 90, 200 }, { 160, 100, 255 }, { 70, 220, 255 } }
+	local function VisionsWord()
+		if UI.visionsWord then return UI.visionsWord end
+		local letters = {}
+		for ch in L["Visions"]:gmatch("[%z\1-\127\194-\244][\128-\191]*") do letters[#letters + 1] = ch end
+		local out, last = {}, math.max(#letters - 1, 1)
+		for i, ch in ipairs(letters) do
+			local t = (i - 1) / last * (#ACCENT - 1)
+			local k = math.min(math.floor(t), #ACCENT - 2)
+			local a, b, f = ACCENT[k + 1], ACCENT[k + 2], t - k
+			out[i] = ("|cff%02x%02x%02x%s|r"):format(math.floor(a[1] + (b[1] - a[1]) * f + 0.5),
+				math.floor(a[2] + (b[2] - a[2]) * f + 0.5), math.floor(a[3] + (b[3] - a[3]) * f + 0.5), ch)
+		end
+		UI.visionsWord = table.concat(out)
+		return UI.visionsWord
+	end
 	local function ShowPage(n)
 		UI.page = n
 		for i, page in ipairs(UI.pages) do page:SetShown(i == n) end
 		UI.agree:SetShown(n == 0)
-		-- (Pages 0 and 1: the addon's name alone, bigger, the user 2026-12-08:
-		-- "have it stand out"; no "Welcome to".)
-		UI.title:SetFont(UI.titleFont, n <= 1 and UI.titleBig or UI.titleSize, UI.titleFlags)
-		UI.title:SetText(n <= 1 and "Cinematic" or L["Visions"])
-		-- (Page 1: the tagline, the user 2026-12-08, "as simple as possible".)
-		UI.sub:SetText(L[PAGE_SUB[n]])
+		-- (Every page: the addon's name alone, bigger, the user 2026-12-08:
+		-- "have it stand out"; no "Welcome to". Page 2 too, the user
+		-- 2026-12-08: "keep the Cinematic text on each page".)
+		UI.title:SetFont(UI.titleFont, UI.titleBig, UI.titleFlags)
+		UI.title:SetText("Cinematic")
+		-- (Page 1: the tagline, the user 2026-12-08, "as simple as possible".
+		-- Page 2: "Visions: See things differently", Visions in the trailer's
+		-- gradient, the user 2026-12-08.)
+		if n == 2 then
+			UI.sub:SetText(VisionsWord() .. ": " .. L[PAGE_SUB[n]])
+		else
+			UI.sub:SetText(L[PAGE_SUB[n]])
+		end
+		-- (The tooltip over what names the page: the title, page 2's Visions line.)
+		UI.titleHover:ClearAllPoints()
+		UI.titleHover:SetAllPoints(n == 2 and UI.sub or UI.title)
 		UI.primary:SetLabel(L[PAGE_BUTTON[n]])
 		UI.back:SetShown(n > 1)
 		UI.later:SetShown(n == 0)
@@ -3176,7 +3206,8 @@ do
 				tip = "For the feel of a third-person action game. The camera sits over your shoulder, with you to " ..
 					"one side of the screen.",
 				-- (Only till it's agreed to: a player who agreed before read it, 2026-12-07.)
-				ask = "It uses an experimental Blizzard camera setting: you're asked to agree as this window closes." },
+				-- (Asked as its switch goes on, not at the close, since 2026-12-08.)
+				ask = "It uses an experimental Blizzard camera setting: you're asked to agree as you turn it on." },
 			{ key = "auto", label = "Auto Cams", demo = "camera",
 				tip = "Sit back and watch your adventure. The camera moves on its own on flights, AFK, your " ..
 					"Hearthstone, cozy moments and when you die." },
@@ -3272,14 +3303,24 @@ do
 	-- now, the X or Escape close it with nothing changed, and it comes back at
 	-- the next login (the login watcher above: no profile picked yet).
 	-- Cost: built with the window, once; nothing per frame.
+	-- (Short and simple words on the card, the details in its tooltip: the
+	-- user 2026-12-08, "too long for some".)
 	local AGREE_CARDS = {
+		-- (Its Shoulder Cam's experimental setting too: Agree agrees to it, no
+		-- second box when its switch goes on, the user 2026-12-08.)
 		{ title = "Game settings", icon = "Interface\\Icons\\Trade_Engineering",
-			text = "Cinematic turns some game settings on or off for its features, like nameplates and names. " ..
-				"They go back to yours when you log out." },
+			text = "Cinematic changes some game settings, like nameplates. Yours come back when you log out.",
+			tip = "Cinematic turns some game settings on or off for its features, like nameplates and names. " ..
+				"They go back to yours when you log out. The Shoulder Cam uses one of Blizzard's experimental " ..
+				"camera settings. The game would warn about it every time you log in, so Cinematic keeps that " ..
+				"warning away while the Shoulder Cam is on. Agree covers it too." },
 		{ title = "Edit Mode layout", icon = "Interface\\Icons\\INV_Misc_EngGizmos_20",
-			text = "Some features add an Edit Mode layout of Cinematic's own. Your own layouts stay as they are." },
+			text = "Some features add a layout of Cinematic's own. Yours stay as they are.",
+			tip = "Cinematic layout and the Shoulder Cam use an Edit Mode layout of Cinematic's own. Your own " ..
+				"layouts stay as they are." },
 		{ title = "Removing it", icon = "Interface\\Icons\\Spell_Nature_TimeStop",
-			text = "Before you remove Cinematic, click Reset addon on its main settings page, then Reset " ..
+			text = "Before you remove Cinematic, click Reset addon, then Reset EVERYTHING.",
+			tip = "Before you remove Cinematic, click Reset addon on its main settings page, then Reset " ..
 				"EVERYTHING. That deletes its layouts and puts your game settings back." },
 	}
 	local AGREE_ICON = 36
@@ -3310,6 +3351,15 @@ do
 			card.text = Text(card, "GameFontHighlight", L[info.text], SOFT, CW - 28)
 			card.text:SetSpacing(3)
 			card.text:SetPoint("TOPLEFT", card.icon, "BOTTOMLEFT", 0, -12)
+			-- (Pointing at the card, its header with it: the details. Dragging it
+			-- still moves the window. Cost: a tooltip per enter, nothing per frame.)
+			local title, tip = L[info.title], L[info.tip]
+			function card.Tip() return title, tip end
+			card:EnableMouse(true)
+			card:RegisterForDrag("LeftButton")
+			card:SetScript("OnDragStart", function() window:StartMoving() end)
+			card:SetScript("OnDragStop", function() window:StopMovingOrSizing() end)
+			Hover(card, card.Tip)
 			UI.agreeCards[i] = card
 		end
 	end
@@ -3328,7 +3378,10 @@ do
 		if InCombatLockdown() then ns.ProfileSwitchBlocked() return end
 		ns.db.gameSettingsNoticeSeen = true
 		if not StartNewPlayer() then return end
-		ns.Log("state", "welcome: game settings agreed, started on " .. tostring(ns.ActiveProfile()))
+		-- (The Game settings card says the Shoulder Cam's setting: agreed too.)
+		ns.db.shoulderCamNoticed = true
+		if ns.ShoulderCamAgree then ns.ShoulderCamAgree() end
+		ns.Log("state", "welcome: game settings and Shoulder Cam agreed, started on " .. tostring(ns.ActiveProfile()))
 		Read()
 		ShowPage(1)
 	end
@@ -3357,6 +3410,7 @@ do
 		UI.title:SetPoint("TOPLEFT", PAD, -PAD)
 		UI.titleFont, UI.titleSize, UI.titleFlags = UI.title:GetFont()
 		UI.titleBig = math.floor(UI.titleSize * 1.4 + 0.5)
+		UI.title:SetFont(UI.titleFont, UI.titleBig, UI.titleFlags)
 		UI.sub = Text(window, "GameFontHighlight", "", SOFT)
 		UI.sub:SetPoint("TOPLEFT", UI.title, "BOTTOMLEFT", 0, -6)
 		-- The title's tooltip as you point at it (TitleTip: what Cinematic is,

@@ -721,3 +721,96 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug profileshare: does a long profile code survive the game's own
+-- copy and paste? (Support, 2026-12-08: a player's export, sent through Steam
+-- chat, reached their friend exactly 5000 letters long, cut mid-settings, so
+-- Import said it wasn't whole. Profiles/Share.lua's box has no letter limit.)
+-- Steps:
+--   1 sizes   hands off: each of your profiles' export length (how many go
+--             past 5000), and the long test code's
+--   2 paste   you press Ctrl+V: a 12002-letter text put on the clipboard
+--             outside the game before the run; its pasted length
+--   3 copy    the long code (a real profile code, 12000+ letters) in the
+--             Export box: its length there; you press Ctrl+C, click Copied;
+--             then the Import box: you press Ctrl+V; the pasted length, where
+--             it first differs, and whether Import reads it as whole (shot)
+-- The clipboard is still the copied text after: its length read outside the game.
+-- Into CinematicDB.profileShareTestLog. Dev copy only.
+local function LongCode()
+	-- (A whole profile code: no settings, a long note-like field Import ignores.)
+	return ns.PackShared("CINE", 1, { format = 1, version = "test", name = "Long code test", settings = {},
+		npcWord = "target", pad = ("0123456789"):rep(900) })
+end
+
+ns.TestKit.Define({
+	name = "profileshare", key = "profileShareTest", title = "Profile share: a long code through copy and paste",
+	about = "a 12000-letter profile code through Export Ctrl+C and Import Ctrl+V: is any of it lost?",
+	gamepad = false,
+	steps = {
+		{ key = "sizes", title = "export lengths", handsOff = true, run = function(r)
+			local over = 0
+			for _, name in ipairs(ns.ProfileNames()) do
+				local ok, text = pcall(ns.ExportProfile, name)
+				local length = ok and type(text) == "string" and #text or -1
+				if length > 5000 then over = over + 1 end
+				r:Log(("profile %q: export %d letters%s"):format(name, length, ok and "" or " (error: " .. tostring(text) .. ")"))
+			end
+			r:Log(("%d profile(s) over 5000 letters; the test code: %d"):format(over, #LongCode()))
+			r:Pass("lengths logged")
+		end },
+		-- (Run q6132: the paste came out empty and the clipboard was empty after,
+		-- so the copy and the paste are now told apart: this round pastes a
+		-- 12000-letter text put on the clipboard outside the game, "<" ... ">"
+		-- around 1200 rounds of 0123456789, before the game copies anything.)
+		{ key = "paste", title = "Ctrl+V of a 12000-letter clipboard", run = function(r)
+			ns.ShowImport()
+			local box = _G.CinematicShareWindow.box
+			r:WaitFor("Press Ctrl+V to paste into the Import box (don't copy anything first).", {
+				check = function() return #(box:GetText() or "") > 0 end })
+			r:Sleep(0.5) -- (a long paste: let it land)
+			local raw = box:GetText() or ""
+			local want = "<" .. ("0123456789"):rep(1200) .. ">"
+			r:Log(("pasted raw %d letters (want %d); starts %q, ends %q"):format(#raw, #want, raw:sub(1, 12), raw:sub(-12)))
+			r:Verdict(raw == want, "the game's paste kept every letter of the 12002")
+			_G.CinematicShareWindow:Hide()
+		end },
+		{ key = "copy", title = "Ctrl+C from Export, Ctrl+V into Import", run = function(r)
+			local code = LongCode()
+			local back = ns.ReadSharedProfile(code)
+			r:Verdict(back ~= nil, ("the test code reads back whole before any copy (%d letters)"):format(#code))
+			ns.ShowReportText("Long code test", "Press Ctrl+C now (it's all selected), then click Copied below.", code)
+			local window = _G.CinematicShareWindow
+			local shown = window and window.box:GetText() or ""
+			r:Verdict(shown == code, ("the Export box holds all of it: %d of %d letters"):format(#shown, #code))
+			-- (Run qa5f9: the user had "issues copying", the clipboard unchanged
+			-- after: who has the keyboard while the copy is asked for.)
+			local function Focus()
+				local f = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+				return f == window.box and "the Export box" or f and (f:GetName() or tostring(f)) or "nothing"
+			end
+			r:Log("keyboard focus as the box opens: " .. Focus())
+			local ticker = C_Timer.NewTicker(1, function() r:Log("keyboard focus while asking: " .. Focus()) end, 20)
+			r:WaitFor("Press Ctrl+C (the code is selected), then click Copied.", { buttons = { "Copied" } })
+			ticker:Cancel()
+			ns.ShowImport()
+			local box = window.box
+			r:WaitFor("Press Ctrl+V to paste it into the Import box.", {
+				check = function() return #(box:GetText() or "") > 0 end })
+			r:Sleep(0.5) -- (a long paste: let it land)
+			local raw = box:GetText() or ""
+			r:Log(("pasted raw %d letters; starts %q, ends %q"):format(#raw, raw:sub(1, 12), raw:sub(-12)))
+			local got = raw:gsub("%s", "")
+			local first
+			for i = 1, math.max(#got, #code) do
+				if got:byte(i) ~= code:byte(i) then first = i break end
+			end
+			r:Log(("pasted %d letters of %d; first difference at %s"):format(#got, #code, tostring(first or "none")))
+			r:Verdict(got == code, "copy and paste kept every letter")
+			local info, why = ns.ReadSharedProfile(got)
+			r:Verdict(info ~= nil, "Import reads the pasted code as whole" .. (info and "" or " (" .. tostring(why) .. ")"))
+			r:Shot("Import box after the paste", { behind = window })
+			window:Hide()
+		end },
+	},
+})

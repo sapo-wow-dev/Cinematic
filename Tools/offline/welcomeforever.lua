@@ -166,7 +166,7 @@ local function Flip(ns, key) Row(ns, key).control:Click() end
 -- new
 do
 	print("== new")
-	local ns = Load("forever")
+	local ns, _, newPopups = Load("forever")
 	local W = ns.WelcomeForever
 	Check("new: the Forever window is there", W ~= nil)
 	Check("new: no profile picked yet", not ns.ProfileChosen())
@@ -188,9 +188,21 @@ do
 			table.concat(titles, ","))
 		local words = {}
 		for _, card in ipairs(cards) do words[#words + 1] = card.text:GetText() or "" end
-		Check("new: they say nameplates, an Edit Mode layout and Reset EVERYTHING",
-			words[1]:find("nameplates", 1, true) and words[2]:find("Edit Mode layout", 1, true)
+		Check("new: they say nameplates, a layout and Reset EVERYTHING",
+			words[1]:find("nameplates", 1, true) and words[2]:find("layout", 1, true)
 				and words[3]:find("Reset EVERYTHING", 1, true) and true or false, table.concat(words, " | "))
+		-- (Short on the card, the details in its tooltip: the user 2026-12-08,
+		-- "too long for some". 100 characters: about four lines.)
+		for i, card in ipairs(cards) do
+			Check("new: card " .. i .. "'s words short (" .. #words[i] .. " characters)", #words[i] <= 100)
+			local title, tip = card.Tip()
+			Check("new: card " .. i .. " has its details tooltip", title == card.title:GetText() and #(tip or "") > #words[i]
+				and card:GetScript("OnEnter") ~= nil, ("%s; title %s; mouse %s; OnEnter %s"):format(tostring(tip),
+				tostring(title == card.title:GetText()), tostring(card:IsMouseEnabled()), tostring(card:GetScript("OnEnter"))))
+		end
+		Check("new: the tooltips say Edit Mode and the Shoulder Cam's setting",
+			(select(2, cards[2].Tip())):find("Edit Mode layout", 1, true) ~= nil
+				and (select(2, cards[1].Tip())):find("experimental camera settings", 1, true) ~= nil)
 		-- (The stand-in keeps no texture: the game's file id checked in the kit step.)
 		Check("new: each card has its icon", cards[1].icon ~= nil and cards[2].icon ~= nil and cards[3].icon ~= nil)
 		Check("new: Agree and Not now, no Back", primary.text:GetText() == "Agree" and later:IsShown()
@@ -219,6 +231,20 @@ do
 	Check("new: a profile picked", ns.ProfileChosen())
 	Check("new: Cinematic on", db.enabled == true)
 	Check("new: no game settings box asked later", db.gameSettingsNoticeSeen == true)
+	-- (Page 0's Agree covers the Shoulder Cam's experimental setting, 2026-12-08:
+	-- its card's tooltip says so, and its switch then asks nothing.)
+	Check("new: page 0 says the Shoulder Cam's setting", (select(2, select(2, W.Agree())[1].Tip()) or "")
+		:find("Shoulder Cam", 1, true) ~= nil)
+	Check("new: Agree agreed to the Shoulder Cam too", db.shoulderCamNoticed == true)
+	do
+		local popups = newPopups
+		local asked = #popups
+		Flip(ns, "shoulder")
+		Check("new: Shoulder Cam on at once, no box", db.shoulderCam == true and Row(ns, "shoulder").control.on
+			and #popups == asked, table.concat(popups, ","))
+		Flip(ns, "shoulder")
+		Check("new: Shoulder Cam off again", db.shoulderCam == false and not Row(ns, "shoulder").control.on)
+	end
 	local S = W.State()
 	Check("new: page 1 on", S.iface and S.cams and S.atmo and S.tint and S.letterbox and S.auto,
 		("iface %s cams %s atmo %s tint %s letterbox %s auto %s"):format(tostring(S.iface), tostring(S.cams),
@@ -267,7 +293,9 @@ do
 		W.ShowPage(2)
 		W.ShowPage(1)
 		title.SetFont = setFont
-		Check("new: page 1's title bigger than page 2's", (asked[1] or 0) > (asked[2] or 0),
+		-- (Page 2 keeps the big Cinematic title since 2026-12-08, the user:
+		-- "keep the Cinematic text on each page".)
+		Check("new: page 2's title as big as page 1's", asked[1] and asked[1] == asked[2] and asked[1] > 12,
 			tostring(asked[1]) .. " vs " .. tostring(asked[2]))
 	end
 	Check("new: no line over the buttons", W.Foot == nil)
@@ -282,8 +310,11 @@ do
 	Check("new: Layout has its play button", CLIENT == "retail" or W.Rows().layout.play ~= nil)
 	Check("new: Auto-hide UI has its play button", W.Rows().fade.play ~= nil)
 	local shoulderRow = W.Rows().shoulder
-	Check("new: Shoulder Cam's words ask to agree (not agreed yet)",
-		(select(2, shoulderRow.Tip())):find("agree", 1, true) ~= nil)
+	-- (Page 0's Agree agreed to it: not agreed = a player who agreed to the old
+	-- box before, never to the Shoulder Cam.)
+	ns.db.shoulderCamNoticed = nil
+	Check("new: Shoulder Cam's words ask to agree as it goes on (not agreed yet)",
+		(select(2, shoulderRow.Tip())):find("agree as you turn it on", 1, true) ~= nil, (select(2, shoulderRow.Tip())))
 	ns.db.shoulderCamNoticed = true
 	Check("new: agreed: no asking", (select(2, shoulderRow.Tip())):find("agree", 1, true) == nil,
 		(select(2, shoulderRow.Tip())))
@@ -407,12 +438,28 @@ do
 			damageTip:find("over the game's damage meter", 1, true) ~= nil
 				and damageTip:find("until you point at it", 1, true) ~= nil, damageTip)
 	end
-	Check("new: page 2 keeps its line under the title", W.Sub():GetText() == "See things differently",
-		W.Sub():GetText())
-	do -- (The Visions title's tooltip: what a Vision is, the user 2026-12-08.)
+	do -- (Page 2 keeps the big "Cinematic" title; "Visions: See things
+		-- differently" under it, Visions in the trailer's gradient: the user
+		-- 2026-12-08.)
+		local sub = W.Sub():GetText() or ""
+		local plain = sub:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+		Check("new: page 2's title is Cinematic", W.Title():GetText() == "Cinematic", W.Title():GetText())
+		Check("new: page 2's line: Visions: See things differently", plain == "Visions: See things differently", plain)
+		Check("new: Visions in the gradient: magenta first, cyan last, a color per letter",
+			sub:find("^|cffff5ac8V|r") ~= nil and sub:find("|cff46dcffs|r: ", 1, true) ~= nil
+				and select(2, sub:gsub("|c", "")) == 7, sub)
+	end
+	do -- (The Visions tooltip, what a Vision is (the user 2026-12-08), over
+		-- page 2's Visions line now that the title is Cinematic.)
 		local hover, tip = W.TitleTip()
 		local name, words = tip()
-		Check("new: page 2's title has its tooltip: Visions, what a Vision is", hover:IsShown() and name == "Visions"
+		-- (The stub keeps no points: the frame each page asks for, kept.)
+		local rel, setAll = nil, hover.SetAllPoints
+		hover.SetAllPoints = function(self, to) rel = to return setAll(self, to) end
+		W.ShowPage(2)
+		hover.SetAllPoints = setAll
+		Check("new: page 2's Visions line has its tooltip: Visions, what a Vision is", hover:IsShown() and name == "Visions"
+			and rel == W.Sub()
 			and (words or ""):find("^Each Vision changes what you see when something happens") ~= nil, words)
 	end
 	Closed(ns)
