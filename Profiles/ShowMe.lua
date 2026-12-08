@@ -232,11 +232,12 @@ end
 -- Heal Vision: it works on the game's party and raid frames, which aren't
 -- there with no group, so a party of five of its own, drawn where the game's
 -- party frames go: all at full health, then Heal Vision fading them away
--- (full: nothing to heal), one taking hits and coming back as her health
+-- (full: nothing to heal), one taking hits and coming back as their health
 -- drops, healed, and fading again. A picture of what it does, not the
--- feature itself (Visions/HealVisionFrames.lua).
-local HEAL_PARTY = { { "Vedeth", "WARRIOR" }, { "Lumen", "PRIEST" }, { "Ashka", "HUNTER" }, { "Sly", "ROGUE" },
-	{ "Maketh", "MAGE" } }
+-- feature itself (Visions/HealVisionFrames.lua). Lore names, the user's pick
+-- 2026-12-08 (as Roll Vision's and the unit frame preview's).
+local HEAL_PARTY = { { "Thrall", "SHAMAN" }, { "Anduin", "PRIEST" }, { "Sylvanas", "HUNTER" },
+	{ "Valeera", "ROGUE" }, { "Jaina", "MAGE" } }
 local HEAL_HURT = 2 -- the one who takes the hits
 -- (seconds: faded from, hits from, hits to, healed from, healed to, end)
 local HEAL_FADE, HEAL_HIT, HEAL_LOW, HEAL_UP, HEAL_FULL, HEAL_END = 1.5, 3.2, 4.4, 6.6, 7.8, 10
@@ -342,12 +343,12 @@ local DUEL_CC_SPELL, DUEL_CC_ICON = 118, "Interface\\Icons\\Spell_Nature_Polymor
 -- Each side: name, class, health keys { at, health } (eased between), and
 -- its instant spells { at, spell id, icon if the game won't say }.
 local DUEL_SIDES = {
-	{ name = "Vedeth", class = "WARRIOR", x = -150,
+	{ name = "Varian", class = "WARRIOR", x = -150,
 		health = { { 0, 1 }, { 2.6, 1 }, { 3.6, 0.64 }, { 5.8, 0.64 }, { 6.4, 0.52 } },
 		instants = { { 1.8, 100, "Interface\\Icons\\Ability_Warrior_Charge" },
 			{ 3.0, 1715, "Interface\\Icons\\Ability_ShockWave" },
 			{ 7.3, 12294, "Interface\\Icons\\Ability_Warrior_SavageBlow" } } },
-	{ name = "Maketh", class = "MAGE", x = 150,
+	{ name = "Jaina", class = "MAGE", x = 150,
 		health = { { 0, 1 }, { 1.9, 1 }, { 3.3, 0.7 }, { 7.3, 0.7 }, { 8.5, 0.04 } },
 		instants = { { 2.6, 122, "Interface\\Icons\\Spell_Frost_FrostNova" },
 			{ 3.5, 1953, "Interface\\Icons\\Spell_Arcane_Blink" },

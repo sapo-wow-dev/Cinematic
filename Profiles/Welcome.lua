@@ -2296,8 +2296,8 @@ if not ns.isRetail then do
 			tip = "For damage dealers who want to focus on the fight. Your race up the meter sits over the game's " ..
 				"damage meter, which hides until you point at it." },
 		{ key = "vitals", setting = "lowHealth", card = 1, label = "Vitals Vision", demo = "vitals",
-			tip = "Know you're in trouble without watching your health bar. As your health drops, dark edges " ..
-				"creep in, themed to your class and spec (blood, frost, fire...), and a heartbeat quickens." },
+			tip = "Know you're in trouble without watching your health bar. As health drops, edges themed to " ..
+				"your spec creep in and a heartbeat quickens." },
 		{ key = "roll", setting = "rollWindow", card = 2, label = "Roll Vision", demo = "roll", needsRoll = true,
 			tip = "No more reading loot rolls in chat. A window shows each item rolled on, everyone's pick and " ..
 				"roll, and the winner on top." },
@@ -2702,7 +2702,15 @@ if not ns.isRetail then do
 			f:HookScript("OnEnter", Lit)
 			f:HookScript("OnLeave", Unlit)
 		end
-		if row.play then row.play.RowEnter, row.play.RowLeave = Lit, Unlit end
+		if row.play then
+			row.play.RowEnter, row.play.RowLeave = Lit, Unlit
+			-- A click anywhere on the row plays its demo, as the eye does (the
+			-- user 2026-12-08: "clicking the row should too"). The switch is a
+			-- Button of its own and keeps its clicks. Cost: per click only.
+			row:SetScript("OnMouseUp", function(self, button)
+				if button == "LeftButton" and self:IsMouseOver() then self.play:Click() end
+			end)
+		end
 		-- (Off as its page goes: not still lit when the page comes back.)
 		row:HookScript("OnHide", function() row.lit:Hide() end)
 		rows[def.key] = row

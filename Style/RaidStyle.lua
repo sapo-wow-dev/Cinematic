@@ -506,7 +506,9 @@ end)
 -- group's look says (a tile clicked opens its tab: onPick(id)).
 local CLASSES = { "WARRIOR", "PALADIN", "MAGE", "ROGUE", "HUNTER", "WARLOCK", "DRUID", "SHAMAN", "DEATHKNIGHT",
 	"MONK" }
-local NAMES = { "Vedeth", "Lumen", "Maketh", "Sly", "Ashka", "Dravin", "Oakhorn", "Tidra", "Grimm", "Pell" }
+-- (Lore names, one per CLASSES slot: the user's pick 2026-12-08.)
+local NAMES = { "Varian", "Uther", "Jaina", "Valeera", "Sylvanas", "Gul'dan", "Malfurion", "Thrall", "Darion",
+	"Chen" }
 local HEALTH = { 0.9, 0.55, 1, 0.3, 0.8, 0.85, 1, 0.5, 0.75, 0.95 }
 local GAME_FILL = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill"
 local ROMAN = not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLocale and GetLocale() or ""]

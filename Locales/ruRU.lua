@@ -6536,16 +6536,6 @@ L["Thin Bars"] = "Тонкие полосы"
 
 -- Style/RaidStyle.lua
 L["Arena"] = "Арена"
-L["Ashka"] = "Ашка"
-L["Dravin"] = "Дравин"
-L["Grimm"] = "Гримм"
-L["Lumen"] = "Люмен"
-L["Maketh"] = "Макет"
-L["Oakhorn"] = "Дубороп"
-L["Pell"] = "Пелл"
-L["Sly"] = "Слай"
-L["Tidra"] = "Тидра"
-L["Vedeth"] = "Ведет"
 
 -- Style/StylePages.lua
 L["Channel bar"] = "Полоса потокового заклинания"

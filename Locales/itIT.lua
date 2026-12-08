@@ -6537,16 +6537,6 @@ L["Thin Bars"] = "Barre sottili"
 
 -- Style/RaidStyle.lua
 L["Arena"] = "Arena"
-L["Ashka"] = "Ashka"
-L["Dravin"] = "Dravin"
-L["Grimm"] = "Grimm"
-L["Lumen"] = "Lumen"
-L["Maketh"] = "Maketh"
-L["Oakhorn"] = "Oakhorn"
-L["Pell"] = "Pell"
-L["Sly"] = "Sly"
-L["Tidra"] = "Tidra"
-L["Vedeth"] = "Vedeth"
 
 -- Style/StylePages.lua
 L["Channel bar"] = "Barra di incanalamento"

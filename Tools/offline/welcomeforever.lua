@@ -738,6 +738,17 @@ do
 			and g.bar2.text:GetText() == ns.L["Action bar 2"] and g.bar3.text:GetText() == ns.L["Action bar 3"])
 		ns.StopShowMe()
 		Check("plays: ... gone at its stop", g and not g:IsShown())
+		-- (A left click on the row, not just its eye, plays the demo, the user
+		-- 2026-12-08; a right click doesn't.)
+		local up = layout:GetScript("OnMouseUp")
+		rawset(layout, "IsMouseOver", function() return true end)
+		if up then up(layout, "RightButton") end
+		local right = ns.ShowMeRunning("layout")
+		if up then up(layout, "LeftButton") end
+		rawset(layout, "IsMouseOver", nil)
+		Check("plays: a left click on the row plays its demo", up ~= nil and not right
+			and ns.ShowMeRunning("layout"), tostring(up ~= nil) .. " " .. tostring(right))
+		ns.StopShowMe()
 	end
 	-- Duel Vision's pretend duel (2026-12-08), each moment of it as drawn:
 	-- class badges, both hit, the Warrior polymorphed with its time left,

@@ -6536,16 +6536,6 @@ L["Thin Bars"] = "細計量條"
 
 -- Style/RaidStyle.lua
 L["Arena"] = "競技場"
-L["Ashka"] = "Ashka"
-L["Dravin"] = "Dravin"
-L["Grimm"] = "Grimm"
-L["Lumen"] = "Lumen"
-L["Maketh"] = "Maketh"
-L["Oakhorn"] = "Oakhorn"
-L["Pell"] = "Pell"
-L["Sly"] = "Sly"
-L["Tidra"] = "Tidra"
-L["Vedeth"] = "Vedeth"
 
 -- Style/StylePages.lua
 L["Channel bar"] = "引導條"

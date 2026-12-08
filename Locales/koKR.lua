@@ -6536,16 +6536,6 @@ L["Thin Bars"] = "얇은 바"
 
 -- Style/RaidStyle.lua
 L["Arena"] = "투기장"
-L["Ashka"] = "아쉬카"
-L["Dravin"] = "드라빈"
-L["Grimm"] = "그림"
-L["Lumen"] = "루멘"
-L["Maketh"] = "마케스"
-L["Oakhorn"] = "오크혼"
-L["Pell"] = "펠"
-L["Sly"] = "슬라이"
-L["Tidra"] = "티드라"
-L["Vedeth"] = "베데스"
 
 -- Style/StylePages.lua
 L["Channel bar"] = "정신 집중 바"
