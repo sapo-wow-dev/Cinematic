@@ -2809,60 +2809,94 @@ if not ns.isRetail then do
 		if padLeave and UI.window and not UI.window:IsShown() then PadLeave() end
 	end)
 
-	-- The Tint demo's readout under the notice: a swatch of the color drawn
-	-- now (Tint.lua's ns.tintDrawn), the time of day the sweep is on and the
-	-- tint's strength (the user 2026-12-07: "some box showing the tint
-	-- value"). Cost: its OnUpdate runs only while it shows (the Tint demo's
-	-- ~13 seconds), a text set at most 10 times a second, only on a change.
-	local function TintReadout(n)
+	-- The notice while a demo plays, in the window's top right, beside the
+	-- title (the user 2026-12-08: the box over the screen and the Tint's box
+	-- under it "look bad"): one rounded box, the cards' corners with a soft
+	-- gold line, "Playing <name>" and Stop, a thin gold line along its foot
+	-- that empties as the demo runs (ns.ShowMeLeft), and for the Tint a
+	-- second line: a round swatch of the color drawn now (Tint.lua's
+	-- ns.tintDrawn), the time of day the sweep is on and the strength.
+	-- Pinned to the window's corner but not its child (nor UIParent's): the
+	-- window fades to 0.3 while a demo plays, the Fading UI demo fades
+	-- UIParent; the notice stays whole. Its scale is the window's, so it
+	-- moves and sizes with it.
+	-- Cost: one OnUpdate, only while it shows (a demo's few seconds): the
+	-- line's width set only when it moves a whole pixel, the Tint line's
+	-- text at most 10 times a second and only on a change. No garbage a frame.
+	local NOTICE_STOP_W, NOTICE_X = 64, -40 -- (clear of the X at -8)
+	local SWEEP_NAMES = { "Dawn", "Morning", "Midday", "Afternoon", "Evening", "Dusk", "Night", "Day",
+		"Golden hour" }
+	local function NoticeSize(n)
+		local w = n.title:GetStringWidth()
+		-- (The Tint line's widest, not its text now: the box held one size
+		-- through the demo, the user 2026-12-08 "keep the box from resizing".)
+		if n.tint:IsShown() then w = math.max(w, 10 + 6 + (n.tint.widest or n.tint.text:GetStringWidth())) end
+		n:SetSize(math.floor(14 + w + 16 + NOTICE_STOP_W + 10 + 0.5), n.tint:IsShown() and 52 or 40)
+		n.barW = nil -- (the line measured again on its next frame)
+	end
+	local function TintFill(n, elapsed)
 		local r = n.tint
-		if not r then
-			r = CreateFrame("Frame", nil, n, BackdropTemplateMixin and "BackdropTemplate")
-			r:SetPoint("TOP", n, "BOTTOM", 0, -6)
-			r:SetHeight(30)
-			Flat(r, BG, EDGE)
-			r.swatch = r:CreateTexture(nil, "ARTWORK")
-			r.swatch:SetSize(18, 18)
-			r.swatch:SetPoint("LEFT", 8, 0)
-			r.swatch:SetColorTexture(1, 1, 1)
-			r.text = Text(r, "GameFontHighlight", "", WHITE)
-			r.text:SetPoint("LEFT", r.swatch, "RIGHT", 8, 0)
-			r.wait = 0
-			r.Fill = function(self, elapsed)
-				self.wait = self.wait - elapsed
-				if self.wait > 0 then return end
-				self.wait = 0.1
-				local d = ns.tintDrawn
-				if d and not d.none and d.r then
-					-- (Its hue at full strength: drawn at 40% it read white, run qddff.)
-					local k = 1 / math.max(d.strength or 1, 0.15)
-					self.swatch:SetColorTexture(math.max(0, 1 - (1 - d.r) * k), math.max(0, 1 - (1 - d.g) * k),
-						math.max(0, 1 - (1 - d.b) * k))
-				else
-					self.swatch:SetColorTexture(0.5, 0.5, 0.5)
-				end
-				-- (Not "ns.DaySweepStop and ns.DaySweepStop()": an and keeps only the first value.)
-				local stop, minutes
-				if ns.DaySweepStop then stop, minutes = ns.DaySweepStop() end
-				local pct = d and not d.none and math.floor((d.strength or 0) * 100 + 0.5) or 0
-				local key = (stop or "") .. "|" .. math.floor((minutes or 0) / 10) .. "|" .. pct
-				if key == self.said then return end
-				self.said = key
-				local clock = minutes and ("%d:%02d"):format(math.floor(minutes / 60), math.floor(minutes % 60)) or ""
-				self.text:SetText(stop and L["%s, %s   Tint %d%%"]:format(L[stop], clock, pct) or L["Tint %d%%"]:format(pct))
-				self:SetWidth(8 + 18 + 8 + self.text:GetStringWidth() + 12)
+		r.wait = r.wait - elapsed
+		if r.wait > 0 then return end
+		r.wait = 0.1
+		local d = ns.tintDrawn
+		if d and not d.none and d.r then
+			-- (Its hue at full strength: drawn at 40% it read white, run qddff.)
+			local k = 1 / math.max(d.strength or 1, 0.15)
+			local cr, cg, cb = math.max(0, 1 - (1 - d.r) * k), math.max(0, 1 - (1 - d.g) * k),
+				math.max(0, 1 - (1 - d.b) * k)
+			-- Saturated, its hue kept (the user 2026-12-08, run q089c: the
+			-- true color, 0.95 0.84 0.83, read white): the channels pushed
+			-- down from the brightest till the spread is 60% of it. A color
+			-- with next to no hue (spread under 0.01) left as it is.
+			local mx, mn = math.max(cr, cg, cb), math.min(cr, cg, cb)
+			local spread = mx - mn
+			if spread > 0.01 and spread < 0.6 * mx then
+				local f = 0.6 * mx / spread
+				cr, cg, cb = mx - (mx - cr) * f, mx - (mx - cg) * f, mx - (mx - cb) * f
 			end
-			r:SetScript("OnUpdate", r.Fill)
-			n.tint = r
+			r.sr, r.sg, r.sb = cr, cg, cb
+		else
+			r.sr, r.sg, r.sb = 0.5, 0.5, 0.5
 		end
-		-- (Filled at once: not a blank box till its first frame.)
-		r.said, r.wait = nil, 0
-		r:Fill(0)
-		r:Show()
+		r.swatch:SetVertexColor(r.sr, r.sg, r.sb)
+		-- The line's widest, measured once (r.widest, kept): every name
+		-- the sweep can show (Tint.lua's DAY_SWEEP_STOPS and its quiet
+		-- stops) with a two-digit clock and 100%. The box keeps that width
+		-- for the whole demo, from its first frame. (Ten SetTexts once.)
+		if not r.widest then
+			r.text:SetText(L["Tint %d%%"]:format(100))
+			local widest = r.text:GetStringWidth()
+			for _, name in ipairs(SWEEP_NAMES) do
+				r.text:SetText(L["%s · %s · Tint %d%%"]:format(L[name], "00:00", 100))
+				widest = math.max(widest, r.text:GetStringWidth())
+			end
+			r.widest = math.ceil(widest) + 2
+			r.said = nil -- (the text set again below)
+			NoticeSize(n)
+		end
+		-- (Not "ns.DaySweepStop and ns.DaySweepStop()": an and keeps only the first value.)
+		local stop, minutes
+		if ns.DaySweepStop then stop, minutes = ns.DaySweepStop() end
+		local pct = d and not d.none and math.floor((d.strength or 0) * 100 + 0.5) or 0
+		local key = (stop or "") .. "|" .. math.floor((minutes or 0) / 10) .. "|" .. pct
+		if key == r.said then return end
+		r.said = key
+		local clock = minutes and ("%d:%02d"):format(math.floor(minutes / 60), math.floor(minutes % 60)) or ""
+		r.text:SetText(stop and L["%s · %s · Tint %d%%"]:format(L[stop], clock, pct) or L["Tint %d%%"]:format(pct))
+	end
+	local function NoticeUpdate(n, elapsed)
+		local left = ns.ShowMeLeft and ns.ShowMeLeft() or 0
+		local full = n:GetWidth() - 12
+		local w = math.floor(full * left + 0.5)
+		if w ~= n.barW then
+			n.barW = w
+			n.bar:SetShown(w >= 1)
+			if w >= 1 then n.bar:SetWidth(w) end
+		end
+		if n.tint:IsShown() then TintFill(n, elapsed) end
 	end
 
-	-- The notice at the top of the screen while a demo plays: its name and
-	-- Stop. Not a child of UIParent: the Fading UI demo fades all of that.
 	local function UpdatePlaying()
 		local key = ns.ShowMeNow and ns.ShowMeNow()
 		local name
@@ -2873,7 +2907,7 @@ if not ns.isRetail then do
 		if not (name and UI.window and UI.window:IsShown()) then
 			if UI.notice then
 				UI.notice:Hide()
-				if UI.notice.tint then UI.notice.tint:Hide() end
+				UI.notice.tint:Hide() -- (shown again only for the Tint)
 			end
 			return
 		end
@@ -2881,24 +2915,54 @@ if not ns.isRetail then do
 		if not n then
 			n = CreateFrame("Frame", nil, nil, BackdropTemplateMixin and "BackdropTemplate")
 			n:SetFrameStrata("FULLSCREEN_DIALOG")
-			n:SetPoint("TOP", UIParent, "TOP", 0, -60)
-			Flat(n, BG, GOLD)
+			n:SetPoint("TOPRIGHT", UI.window, "TOPRIGHT", NOTICE_X, -12)
+			Round(n, { BG[1], BG[2], BG[3], 0.96 }, { GOLD[1], GOLD[2], GOLD[3], 0.55 })
 			n.title = Text(n, "GameFontNormal", "", WHITE)
-			n.title:SetPoint("LEFT", 14, 0)
+			n.title:SetPoint("TOPLEFT", 14, -13)
 			n.stop = FlatButton(n, L["Stop"], "box", function() ns.StopShowMe() end)
-			n.stop:SetSize(72, 24)
+			n.stop:SetSize(NOTICE_STOP_W, 24)
 			n.stop:SetPoint("RIGHT", -10, 0)
+			-- (The Tint's line: a round swatch, its time of day and strength.)
+			local r = CreateFrame("Frame", nil, n)
+			r:SetPoint("TOPLEFT", n.title, "BOTTOMLEFT", 0, -6)
+			r:SetSize(1, 12)
+			r.swatch = r:CreateTexture(nil, "ARTWORK")
+			r.swatch:SetSize(10, 10)
+			r.swatch:SetPoint("LEFT", 0, 0)
+			-- (A dot: the round portrait mask every client has, drawn as the
+			-- texture itself and colored by SetVertexColor, so its edge is
+			-- the art's smooth one. A 9 px color square under that mask read
+			-- jagged, the user 2026-12-08; Rounded's icon mask left a
+			-- rounded square, run q2ec4. Not snapped to the pixel grid.)
+			r.swatch:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+			if r.swatch.SetSnapToPixelGrid then
+				r.swatch:SetSnapToPixelGrid(false)
+				r.swatch:SetTexelSnappingBias(0)
+			end
+			r.text = Text(r, "GameFontHighlightSmall", "", SOFT)
+			r.text:SetPoint("LEFT", r.swatch, "RIGHT", 6, 0)
+			r.wait = 0
+			r:Hide()
+			n.tint = r
+			-- (Time left: inside the rounded edge, clear of its corners.)
+			n.bar = n:CreateTexture(nil, "OVERLAY")
+			n.bar:SetHeight(2)
+			n.bar:SetPoint("BOTTOMLEFT", 6, 2)
+			n.bar:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.85)
+			n:SetScript("OnUpdate", NoticeUpdate)
 			UI.notice = n
 		end
-		n:SetScale(UIParent:GetEffectiveScale())
+		n:SetScale(UI.window:GetEffectiveScale())
 		n.title:SetText(L["Playing %s"]:format("|cffffd100" .. name .. "|r"))
-		n:SetSize(n.title:GetStringWidth() + 14 + 12 + 72 + 10, 40)
-		n:Show()
+		n.tint:SetShown(key == "tint")
 		if key == "tint" then
-			TintReadout(n)
-		elseif n.tint then
-			n.tint:Hide()
+			-- (Filled at once: not a blank line till its first frame.)
+			n.tint.said, n.tint.wait = nil, 0
+			TintFill(n, 0)
 		end
+		NoticeSize(n)
+		n:Show()
+		NoticeUpdate(n, 0)
 	end
 
 	local function ShowPage(n)
@@ -3123,7 +3187,8 @@ if not ns.isRetail then do
 		window:SetScript("OnDragStop", window.StopMovingOrSizing)
 		Round(window, { BG[1], BG[2], BG[3], 0.97 }, SOFT_EDGE)
 		tinsert(UISpecialFrames, "CinematicWelcomeNew") -- Escape closes it, as the X does
-		CloseX(window):SetPoint("TOPRIGHT", -8, -8)
+		UI.closeX = CloseX(window)
+		UI.closeX:SetPoint("TOPRIGHT", -8, -8)
 		UI.title = Text(window, "GameFontNormalHuge", "", GOLD)
 		UI.title:SetPoint("TOPLEFT", PAD, -PAD)
 		UI.sub = Text(window, "GameFontHighlight", "", SOFT)
@@ -3183,6 +3248,7 @@ if not ns.isRetail then do
 		Page = function() return UI.page end,
 		ShowPage = function(n) ShowPage(n) end,
 		Sub = function() return UI.sub end,
+		Title = function() return UI.title, UI.closeX end,
 		Eye = EYE, EyeHover = EYE_HOVER.atlas, EyeLoop = EYE_LOOP.atlas,
 		Buttons = function() return UI.primary, UI.back end,
 		PadIn = function() return padIn end,

@@ -1618,7 +1618,8 @@ function ns.ShowMe(key, hideFrame, force, seconds, fadeAll)
 		ns.letterboxDirty = true
 		if ns.RefreshTint then ns.RefreshTint() end
 	end
-	current = { key = key, def = def, untilAt = GetTime() + (seconds or def.seconds or ONCE_HOLD), switched = switched }
+	current = { key = key, def = def, startAt = GetTime(), untilAt = GetTime() + (seconds or def.seconds or ONCE_HOLD),
+		switched = switched }
 	if (def.camera or def.fade or fadeAll) and hideFrame then
 		-- (Faded, the world showing through, and the mouse passing through
 		-- it to the world: Escape still closes it.)
@@ -1706,6 +1707,16 @@ function ns.ShowMeNow()
 	local key = current and current.key or (tour and tour.holdKey)
 	if not key then return nil end
 	return key, tour and tour.i, tour and #tour.steps
+end
+-- How much of the playing demo is left, 1 at its start to 0 at its end (the
+-- welcome window's time-left line); nil with none playing. (A demo that ends
+-- by itself sooner, its camera stopped, just ends before 0.)
+function ns.ShowMeLeft()
+	local run = current
+	if not run then return nil end
+	local span = run.untilAt - run.startAt
+	if span <= 0 then return 0 end
+	return math.max(0, math.min(1, (run.untilAt - GetTime()) / span))
 end
 -- (A fight begins: the tour ends, before the lock.)
 local tourFrame = CreateFrame("Frame")

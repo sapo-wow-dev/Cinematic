@@ -532,7 +532,66 @@ ns.TestKit.Define({
 			local notice = W().Notice()
 			r:Verdict(notice and notice:IsShown() and Text(notice.title):find(Text(row.name), 1, true) ~= nil,
 				"the Playing notice names it")
-			r:Shot("the Tint demo with its notice", { behind = notice })
+			-- (The notice in the window's top right, the user 2026-12-08: inside
+			-- the window, beside the title and the X, not over them; whole while
+			-- the window is faded; its time-left line emptying.)
+			local w = Window()
+			if notice and w and not ns.noRealLayout then
+				local function Box(f)
+					local s = f:GetEffectiveScale()
+					return f:GetLeft() * s, f:GetRight() * s, f:GetTop() * s, f:GetBottom() * s
+				end
+				local nl, nr, nt, nb = Box(notice)
+				local wl, wr, wt, wb = Box(w)
+				r:Log(("notice %.0f..%.0f x %.0f..%.0f, window %.0f..%.0f x %.0f..%.0f"):format(nl, nr, nb, nt,
+					wl, wr, wb, wt))
+				r:Verdict(nl >= wl and nr <= wr and nt <= wt and nb >= wb, "the notice inside the window")
+				r:Verdict(wr - nr < 60 and wt - nt < 30, "the notice in the window's top right")
+				local title, x = W().Title()
+				local tl = Box(title)
+				local textRight = tl + title:GetStringWidth() * title:GetEffectiveScale()
+				r:Verdict(textRight <= nl, ("the notice clear of the title (%.0f px apart)"):format(nl - textRight))
+				local xl = Box(x)
+				r:Verdict(nr <= xl, ("the notice clear of the X (%.0f px apart)"):format(xl - nr))
+				r:Verdict(w:GetEffectiveAlpha() < 0.5 and notice:GetEffectiveAlpha() > 0.99,
+					("the window faded (%.2f), the notice whole (%.2f)"):format(w:GetEffectiveAlpha(),
+					notice:GetEffectiveAlpha()))
+				r:Verdict(notice.tint:IsVisible() and notice.tint.text:GetBottom() > nb + 2,
+					"the Tint line inside the notice")
+				-- (Run q2ec4: a white rounded square. Now a dot in the tint's own color.)
+				local t = notice.tint
+				-- (The user 2026-12-08, q089c's masked 9 px square "pixelated":
+				-- the round art drawn as the texture, unsnapped, 10 px.)
+				local art = t.swatch:GetTexture()
+				r:Verdict(art ~= nil and math.floor(t.swatch:GetWidth() + 0.5) == 10,
+					("the swatch the round art, 10 px (%s, %.1f)"):format(tostring(art), t.swatch:GetWidth()))
+				-- (Run q089c: the true color, 0.95 0.84 0.83, still read white.
+				-- Saturated now: its spread at least half its brightest channel.)
+				local mx = t.sr and math.max(t.sr, t.sg, t.sb) or 0
+				local mn = t.sr and math.min(t.sr, t.sg, t.sb) or 0
+				local said = ("the swatch saturated (%.2f %.2f %.2f, %s)"):format(t.sr or -1, t.sg or -1, t.sb or -1,
+					Text(t.text))
+				-- (Day's tint is white: no hue to saturate.)
+				if Text(t.text):find("Day ", 1, true) == 1 then r:Log(said .. ": Day, not judged")
+				else r:Verdict(t.sr and mx - mn >= 0.5 * mx, said) end
+				local first = notice.bar:IsShown() and notice.bar:GetWidth() or 0
+				-- (The user 2026-12-08: "keep the box from resizing as it demos".
+				-- Its width checked through 4 s of the sweep, its text changing.)
+				local w0, text0 = notice:GetWidth(), Text(t.text)
+				local sizes, texts = 1, 1
+				for _ = 1, 16 do
+					r:Sleep(0.25)
+					if math.abs(notice:GetWidth() - w0) > 0.5 then sizes = sizes + 1 end
+					if Text(t.text) ~= text0 then texts, text0 = texts + 1, Text(t.text) end
+				end
+				local later = notice.bar:IsShown() and notice.bar:GetWidth() or 0
+				r:Verdict(first > 0 and later < first, ("the time-left line empties (%.0f, then %.0f)"):format(first,
+					later))
+				r:Verdict(sizes == 1 and texts > 1, ("the box one width (%.0f) through %d texts of the Tint line"):format(w0,
+					texts))
+				r:Verdict(t.text:GetRight() <= notice.stop:GetLeft(), "the Tint line clear of Stop")
+			end
+			r:Shot("the Tint demo with its notice")
 			if notice and notice.stop then Click(r, notice.stop, "Stop") end
 			local off = Within(r, 3, function() return not ns.ShowMeRunning("tint") end)
 			r:Verdict(off, "Stop ended it")
@@ -723,7 +782,7 @@ ns.TestKit.Define({
 				r:Sleep(1)
 				local n = notice()
 				local box = n and n.tint
-				r:Verdict(box and box:IsVisible(), "tint: the readout under the notice")
+				r:Verdict(box and box:IsVisible(), "tint: the readout in the notice")
 				local text = box and Text(box.text) or ""
 				r:Verdict(text:find("%d%%") ~= nil, "tint: it reads the strength: " .. text)
 				r:Verdict(ns.DaySweepStop and ns.DaySweepStop() ~= nil and text:find(":", 1, true) ~= nil,
