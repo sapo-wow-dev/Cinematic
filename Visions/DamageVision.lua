@@ -1057,11 +1057,13 @@ end
 -- quiet: no line in chat (Show me, with nothing to close).
 -- meterTest: (DamageVisionMeterTest.lua's) it crossfades with the meter as
 -- Only while it's faded out has it, for that many seconds.
-function ns.TestDamageVision(quiet, meterTest)
+-- seconds: how long, in place of TEST_TIME (the welcome window's demo:
+-- 25 s was "way too long", the user 2026-12-08; the page's Test keeps 25).
+function ns.TestDamageVision(quiet, meterTest, seconds)
 	if not frame then return end
 	local mine = UnitName("player")
 	local _, class = UnitClass("player")
-	test = { ends = GetTime() + TEST_TIME, rows = {
+	test = { ends = GetTime() + (seconds or TEST_TIME), rows = {
 		{ name = mine, isLocalPlayer = true, classFilename = class, totalAmount = 0, rate = 1 },
 		{ name = "Mage", isLocalPlayer = false, classFilename = "MAGE", totalAmount = 0, rate = 1.06 },
 		{ name = "Rogue", isLocalPlayer = false, classFilename = "ROGUE", totalAmount = 0, rate = 0.97 },

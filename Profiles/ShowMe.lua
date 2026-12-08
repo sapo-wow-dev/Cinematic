@@ -756,8 +756,11 @@ function ns.LayoutGhost() return ghost end
 -- settings (the user 2026-12-08: the welcome window's time-left line ran
 -- from Roll Vision's 60 s cap while its window closed by itself at ~14 s,
 -- "looks bad"). A demo that ends by itself (running) is given the time it
--- takes, so the line empties as it ends; the time is also its cap, its
--- stop called then. Each is checked in game: WelcomeWinTest's lengths.
+-- takes + about 0.5 s, so it ends by itself as the line empties (its own
+-- check clears a tick late: run q3cd1 cut Damage, Death and Teleport at
+-- exactly their times); the time is also its cap, its stop called then.
+-- Each is checked in game: WelcomeWinTest's lengths (ns.showMeEndedBy).
+local DAMAGE_DEMO = 10 -- seconds of Damage Vision's made-up fight in its demo
 local DEMOS = {
 	-- (start: given the window the demo fades, as the camera demos fade it)
 	fadeUI = { seconds = 7, fade = true, start = function(window) StartFade(window, nil, nil, true) end,
@@ -790,8 +793,8 @@ local DEMOS = {
 	vitals = { seconds = 5, setting = "lowHealth", switches = { "lowHealth" },
 		start = function() ns.FlashVitals(3) end,
 		stop = function() if ns.StopVitalsFlash then ns.StopVitalsFlash() end end },
-	-- (TeleportVision.lua's 8 s test cast, started 3 s in: 5 s.)
-	tele = { seconds = 5, setting = "teleportVision",
+	-- (TeleportVision.lua's 8 s test cast, started 3 s in: 5 s, + 0.5.)
+	tele = { seconds = 5.5, setting = "teleportVision",
 		-- (3 seconds into its pretend cast: the portal's already opening; no
 		-- timer in the middle, the settings page's)
 		start = function() ns.TestTeleportVision(3, true) end,
@@ -801,7 +804,7 @@ local DEMOS = {
 	-- (Emote and Roll: up until they go as they would, or Stop)
 	-- (Its card stays your Emote Vision hold, 10 s by default, then fades
 	-- 0.4 s; pointing at it holds it, cut at the time then.)
-	emote = { seconds = function() return (ns.db.emoteVisionHold or 10) + 0.5 end, setting = "emoteVision", start = function() ns.TestEmoteVision() end,
+	emote = { seconds = function() return (ns.db.emoteVisionHold or 10) + 0.9 end, setting = "emoteVision", start = function() ns.TestEmoteVision() end,
 		running = function() return ns.EmoteCardShown() end,
 		stop = function() ns.HideEmoteCard() end },
 	-- (Its window opened behind the welcome window, where the game's roll
@@ -819,7 +822,10 @@ local DEMOS = {
 			ns.CloseRollWindow()
 		end },
 	-- (DamageVision.lua's TEST_TIME: 25 s.)
-	damage = { seconds = 25, setting = "damageVision", start = function() ns.TestDamageVision(true) end,
+	-- (Its made-up fight for DAMAGE_DEMO seconds, not the page Test's 25 s:
+	-- "way too long", the user 2026-12-08. It ends by itself just before.)
+	damage = { seconds = DAMAGE_DEMO + 0.5, setting = "damageVision",
+		start = function() ns.TestDamageVision(true, nil, DAMAGE_DEMO) end,
 		running = function() return ns.DamageVisionTesting() end,
 		stop = function() ns.StopDamageVisionTest() end },
 	-- (The Shoulder Cam: ShoulderCam.lua's test, in and out by itself, your
@@ -828,7 +834,7 @@ local DEMOS = {
 	-- can't run now.)
 	-- (ShoulderCam.lua's demo: in, swap, out at 5.2 s, then its 1.5 s ease
 	-- back: ~6.7 s; with the Shoulder Cam on already it ends at 5.2 s.)
-	shoulder = { seconds = function() return ns.Setting("shoulderCam") and 5.5 or 7 end, fade = true,
+	shoulder = { seconds = function() return ns.Setting("shoulderCam") and 5.8 or 7.2 end, fade = true,
 		start = function() if not ns.ShoulderCamDemo() then error("can't start now") end end,
 		running = function() return ns.ShoulderCamDemoRunning() end,
 		stop = function() ns.StopShoulderCamDemo() end,
@@ -900,7 +906,7 @@ local DEMOS = {
 	-- fade), the window too, the user's ask 2026-11-20; the death screen kept
 	-- out of the whole UI's fade.)
 	-- (DeathVision.lua's test: your vignette time, 10 s by default, + 5.)
-	deathVision = { seconds = function() return (ns.db.deathVignetteTime or 10) + 5 end,
+	deathVision = { seconds = function() return (ns.db.deathVignetteTime or 10) + 5.5 end,
 		switches = { "deathScreen" }, fade = true,
 		start = function(window)
 			StartFade(window, 13, { ns.DeathScreenFrame and ns.DeathScreenFrame() })
@@ -1593,9 +1599,11 @@ end
 local function Tick()
 	local run = current
 	if not run then return end
-	if GetTime() >= run.untilAt or (run.def.camera and not orbit)
-		or (run.def.running and not run.def.running()) then
-		-- (Ended by itself, its time up or you moved: a tour goes on to its next.)
+	local itself = (run.def.camera and not orbit) or (run.def.running and not run.def.running())
+	if itself or GetTime() >= run.untilAt then
+		-- (Ended by itself, its time up or you moved: a tour goes on to its next.
+		-- Which, kept for the kit test's lengths step: "itself" or "time".)
+		ns.showMeEndedBy = itself and "itself" or "time"
 		advancing = true
 		ns.StopShowMe()
 		advancing = false

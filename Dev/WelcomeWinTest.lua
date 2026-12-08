@@ -922,11 +922,15 @@ ns.TestKit.Define({
 						r:Verdict(span > 3 and span < 31, ("%s: its length %.1f s"):format(key, span))
 						timed = timed + 1
 					else
+						ns.showMeEndedBy = nil
 						Within(r, span + 2, function() return not ns.ShowMeRunning(demo) end)
 						local took = GetTime() - started
 						timed = timed + 1
-						local said = ("%s: ended at %.1f s, its length %.1f s"):format(key, took, span)
-						r:Verdict(took < span - 0.05, said .. ": by itself, not cut at its time")
+						-- (By ShowMe's own record: run q3cd1 judged by times, which
+						-- couldn't tell a demo ending on its own a tick late from one cut.)
+						local by = ns.showMeEndedBy
+						local said = ("%s: ended at %.1f s (%s), its length %.1f s"):format(key, took, tostring(by), span)
+						r:Verdict(by == "itself", said .. ": by itself, not cut at its time")
 						r:Verdict(took >= span - 1.5, said .. ": not more than 1.5 s early")
 					end
 					if ns.ShowMeRunning(demo) then ns.StopShowMe() end
