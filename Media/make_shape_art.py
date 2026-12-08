@@ -27,11 +27,15 @@ OUT = os.path.join(ROOT, "Textures", "Themes", "Shapes")
 SS = 8
 
 
-def stamp(size, draw):
-    """A white shape on clear, from draw(d, scale) on a big canvas."""
+def stamp(size, draw, soft=0):
+    """A white shape on clear, from draw(d, scale) on a big canvas. soft: a blur of
+    that many output pixels on the big canvas first, a feathered edge (leave the
+    shape that far in from the canvas's sides, or its outer half is cut off)."""
     w, h = size
     mask = Image.new("L", (w * SS, h * SS), 0)
     draw(ImageDraw.Draw(mask), SS)
+    if soft:
+        mask = mask.filter(ImageFilter.GaussianBlur(soft * SS))
     return mask.resize(size, Image.LANCZOS)
 
 
@@ -705,12 +709,18 @@ def switch():
     times they stay smooth. SwitchPill: the whole pill (its edge, tinted).
     SwitchTrack: the pill 1.5 switch pixels in from every side, on the same canvas
     (its track and hover): an edge of 1, under 2 screen pixels, landed 1 or 2 wide
-    by turns. SwitchKnob: a disc, 32x32 (drawn at 12)."""
+    by turns. SwitchKnob: a disc, 32x32 (drawn at 12).
+    Soft edges (the user 2026-12-08, "softer edge", over a bigger switch): each
+    shape feathered about half a screen pixel (blur 0.9 art pixels, the knob's
+    1.2, it being shrunk 2.7 times), and drawn 1 art pixel in (the knob 1.5) so
+    the feather's outer half fits on the canvas. The track 1 more in too, so the
+    edge between them stays 1.5 switch pixels."""
     save(stamp((64, 32), lambda d, s: d.rounded_rectangle(
-        (0, 0, 64 * s - 1, 32 * s - 1), radius=16 * s, fill=255)), "SwitchPill")
+        (1 * s, 1 * s, 63 * s - 1, 31 * s - 1), radius=15 * s, fill=255), 0.9), "SwitchPill")
     save(stamp((64, 32), lambda d, s: d.rounded_rectangle(
-        (3 * s, 3 * s, 61 * s - 1, 29 * s - 1), radius=13 * s, fill=255)), "SwitchTrack")
-    save(stamp((32, 32), lambda d, s: d.ellipse((0, 0, 32 * s - 1, 32 * s - 1), fill=255)), "SwitchKnob")
+        (4 * s, 4 * s, 60 * s - 1, 28 * s - 1), radius=12 * s, fill=255), 0.9), "SwitchTrack")
+    save(stamp((32, 32), lambda d, s: d.ellipse(
+        (1.5 * s, 1.5 * s, 30.5 * s - 1, 30.5 * s - 1), fill=255), 1.2), "SwitchKnob")
 
 
 def main():

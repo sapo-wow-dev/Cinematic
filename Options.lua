@@ -1091,7 +1091,13 @@ function ns.MakeSwitchLook(button, w, h)
 	button.track = SwitchLayer(button, "BORDER", "Track")
 	button.knob = SwitchLayer(button, "ARTWORK", "Knob") -- (round: a disc, tinted)
 	button.knob:ClearAllPoints()
-	button.knob:SetSize(h - 4, h - 4)
+	-- (The knob's art keeps 1.5 of its 32 pixels clear on each side for its soft
+	-- edge, 2026-12-08: the texture drawn that much bigger and that much further
+	-- out, so the disc is h - 4 across, 2 in from the end, as before.)
+	local disc = h - 4
+	local size = disc * 32 / 29
+	button.knob:SetSize(size, size)
+	button.knobAt = 2 - (size - disc) / 2
 	SwitchLayer(button, "HIGHLIGHT", "Track"):SetVertexColor(1, 1, 1, 0.1)
 end
 local function PaintLayer(t, r, g, b, a) t:SetVertexColor(r, g, b, a) end
@@ -1101,12 +1107,12 @@ function ns.PaintSwitchLook(button, on, dim)
 	if on then
 		PaintLayer(button.edge, SWITCH_ON_EDGE[1], SWITCH_ON_EDGE[2], SWITCH_ON_EDGE[3], 1)
 		PaintLayer(button.track, SWITCH_ON_TRACK[1], SWITCH_ON_TRACK[2], SWITCH_ON_TRACK[3], 1)
-		button.knob:SetPoint("RIGHT", button, "RIGHT", -2, 0)
+		button.knob:SetPoint("RIGHT", button, "RIGHT", -button.knobAt, 0)
 		button.knob:SetVertexColor(0.92, 0.97, 0.92, 1)
 	else
 		PaintLayer(button.edge, 0.35, 0.35, 0.37, 1)
 		PaintLayer(button.track, 0.07, 0.07, 0.08, 1)
-		button.knob:SetPoint("LEFT", button, "LEFT", 2, 0)
+		button.knob:SetPoint("LEFT", button, "LEFT", button.knobAt, 0)
 		button.knob:SetVertexColor(0.5, 0.5, 0.52, 1)
 	end
 	button:SetAlpha(dim and 0.4 or 1)
