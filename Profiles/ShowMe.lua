@@ -712,7 +712,8 @@ local function LayoutStart()
 		ghost = CreateFrame("Frame", nil, nil)
 		ghost:SetFrameStrata("FULLSCREEN")
 		ghost:SetAllPoints(UIParent)
-		ghost.bar1, ghost.bar2, ghost.bar3 = GhostBox(L["Action bars"]), GhostBox(""), GhostBox("")
+		ghost.bar1, ghost.bar2, ghost.bar3 = GhostBox(L["Action bar 1"]), GhostBox(L["Action bar 2"]),
+				GhostBox(L["Action bar 3"])
 		ghost.menu, ghost.bags = GhostBox(L["Menu"]), GhostBox(L["Bags"])
 	end
 	-- (Not a child of UIParent: the UI faded, the outlines still show.)

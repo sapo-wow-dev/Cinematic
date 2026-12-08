@@ -649,6 +649,8 @@ do
 		local g = ns.LayoutGhost and ns.LayoutGhost()
 		Check("plays: Layout's demo: its outlines shown", ns.ShowMeRunning("layout") and g and g:IsShown()
 			and g.bar1 and g.bar3 and g.menu and g.bags)
+		Check("plays: Layout's bars named Action bar 1, 2, 3", g and g.bar1.text:GetText() == ns.L["Action bar 1"]
+			and g.bar2.text:GetText() == ns.L["Action bar 2"] and g.bar3.text:GetText() == ns.L["Action bar 3"])
 		ns.StopShowMe()
 		Check("plays: ... gone at its stop", g and not g:IsShown())
 	end
